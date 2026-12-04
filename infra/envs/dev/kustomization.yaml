@@ -18,16 +18,16 @@ resources:
 images:
   - name: eatbid-web
     newName: ghcr.io/lamyzm/eatbid-web
-    digest: sha256:d8a04107853da577ac1275a0f771797cacddd396078a45429ce4c473a7b05b93
+    digest: sha256:8cba4e8c7730b00d9709e79ee31dc0e793bdd006ecebe3510d5e7c08165768ff
   - name: eatbid-server
     newName: ghcr.io/lamyzm/eatbid-server
-    digest: sha256:0c6c0292fd12371c1f7d23cff6d9de8f18761f43c58895640fd71ef05961ee40
+    digest: sha256:b447e36659943599d10de7a5711890775c9d8392f170d663e2d17400693a8004
   - name: eatbid-dataplane
     newName: ghcr.io/lamyzm/eatbid-dataplane
-    digest: sha256:41b9ab30dc47fc5816a571a8140b02b3f64a9c699b1f1331e3022858b9c02fd3
+    digest: sha256:77b9bda2347b9343b10b2d9e9ecfcb93ccba2bb657cb52a294953c0ad29546fd
   - name: eatbid-migration
     newName: ghcr.io/lamyzm/eatbid-migration
-    digest: sha256:e9b9fce488cc9a98cb4ddbd1353f06262cf4c84067d9b879a435e6fb75e818fa
+    digest: sha256:9069d848ffeed8a40a76ad7ff67ec61cb694f6fc7d9fb323f3ba5bc2331ce67e
 
 patches:
   - path: patches/postgres-secret-env.patch.yaml
