@@ -49,6 +49,15 @@ CronWorkflow `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 
 세 mart를 다 만들던 때 poll-open 한 회차가 36~46분(그중 marts 16~29분)이 되어 하루 72회 계획 중 5~24회만 돌았다.
 시각의 근거(개찰 반영·기존 예약과의 분 충돌)는 ADR 0060 결정 4와 `history-marts.yaml` 주석이다.
 
+**학습 맞춤은 수집 DAG 밖의 entrypoint 둘이다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md)).** 같은 `WorkflowTemplate`의
+`learned-pick-train`이 매달 3일 03:10 KST에 개찰 달 M 모형을 2025-06부터 M−2달까지의 자료로 학습하고 M−1달로 검증해
+`mart.learned_pick_model` build로 활성화한 뒤 값 계산을 잇는다. `learned-pick-values`는 매일 17:10·21:10 KST에 스위치가 켜진
+업체와 마감 전 하한 90% 공고의 값을 `mart.learned_pick_value` build로 만든다. 둘은 과거 기록 mart와 같은 mutex
+`eatbid-mart-build`를 그보다 낮은 priority로 잡는다 — 전국 자료 읽기가 다른 mart 전량 읽기와 겹치지 않게 하려는 ADR 0060의
+이유 그대로다. 시작할 때 발행된 publication 하나를 입력 시점으로 고정하고, 값 build는 (입력 publication, 모형 build, 켜진 업체
+집합)이 같으면 다시 만들지 않는다. 실행 시간 상한과 죽은 자물쇠 풀기는 ADR 0069를 따른다. core와 `app` 스위치 표는 읽기만
+한다. 둘 다 dataplane의 `learn` 이미지 꼴에서 돈다(§5).
+
 web 읽기 캐시 무효화는 **새 pod도 새 task도 아니다**. `project`가 발행을 끝낸 뒤, `build-marts`가
 활성 포인터를 옮긴 뒤 그 프로세스가 직접 web ClusterIP Service(`EATBID_WEB_INTERNAL_URL`, 기본
 `http://web`)의 `POST /internal/cache/revalidate`를 부른다(ADR 0036). 무효화 시점을 아는 것은 새 사실을
@@ -79,6 +88,8 @@ unique가 두 번째 봉인을 막으므로 재실행이 안전하다.
 | `backfill` | 날짜×지역×상태 범위를 채움. 창을 고르는 판단은 사람이 아니라 예약이 하고 사람은 floor date를 선언한다([ADR 0052](../adr/0052-backfill-progress-recovery-and-advance.md)) | 전진 CronWorkflow |
 | `replay` | 기존 raw를 새 parser/projector version으로 재해석 | ad hoc |
 | `reference` | 정부 공개 코드 파일을 새 code release로 적재 | 월 1회 (`reference-pipeline` entrypoint) |
+| `learned-pick-train` | 개찰 달 하나의 학습 맞춤 모형을 CPU로 학습하고 이어서 값 계산(`learn` 꼴) | 매달 3일 03:10 KST |
+| `learned-pick-values` | 스위치가 켜진 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(`learn` 꼴) | 매일 17:10·21:10 KST |
 
 스케줄은 `CronWorkflow`로 선언하고 실제 네트워크 제한에 맞춰 조정한다. 수집 스케줄(`poll-open`·
 `daily-reconcile`)이 ad hoc `backfill`에 밀리지 않는 보장은 `workflowSpec.priority`가 아니라 source
@@ -460,6 +471,10 @@ GitHub monorepo
 ```
 
 - web/server/dataplane은 한 커밋의 Git SHA를 공유한다.
+- dataplane은 같은 Dockerfile·같은 커밋에서 꼴 둘을 만든다. 기본 꼴은 Alpine이고 수집·투영·mart를 돌린다. `learn` 꼴은
+  Debian slim에 `learn` 의존성 그룹(numpy·scipy·CPU torch)을 더해 학습 맞춤 두 entrypoint만 돌린다. PyTorch는 musl 휠을
+  내지 않고, 10분마다 도는 수집 파드까지 약 1GB 더 큰 이미지를 받게 하지 않으려는 것이다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 5).
+  두 꼴 모두 같은 레인·Trivy·서명을 거친다.
 - `BUILD_SHA`는 그 release commit(소문자 hex 40자)이며 64자 hex도 받는다. 세 이미지와 dataplane
   CLI·run ledger가 같은 계약을 쓴다([`ARCH-DELIVERY.md`](../ARCH-DELIVERY.md) §3). 원본 객체
   해시(content sha256)는 의미가 다른 값이므로 64자 계약을 따로 유지한다.

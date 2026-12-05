@@ -26,6 +26,10 @@ review_trigger: authority-schema-identity-or-code-scheme-change
 권장 DB 역할은 `migrator`, `ingestor`, `projector`, `api`다. API는 `core`/`mart`를 읽고
 `app`만 쓴다. ingestor는 `ingest`만, projector는 검증된 `ingest`를 읽어 `core`/`mart`를 쓴다.
 
+dataplane이 `app`을 읽는 곳은 하나다. 학습 맞춤 값을 계산할 업체를 고르려고 스위치 표 `app.learned_pick_enablement`만
+SELECT하고 `app`에는 쓰지 않는다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 3). 고객이 아닌 업체의 값을 만들지 않으려는 읽기이므로
+이 표 밖으로 넓히지 않는다. 사업자번호 → 업체 대조는 서버 한 곳에만 두고 dataplane은 스위치 줄의 업체 번호만 읽는다.
+
 어느 수집 단계가 어느 표에 어떤 transaction 경계로 쓰는지는 [수집 쓰기 지도](ingestion-write-map.md)가
 모듈 단위로 답하고, 각 스키마의 현재 표·컬럼·외래키 모양은 [생성된 ERD](generated/)가 보여 준다.
 
@@ -314,7 +318,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 
 #### 화면 장부 (`app.bid_display_record`)
 
-서버가 오늘 투찰·공고 상세에 내보낸 방법별 추천 금액(이번 달 맞춤·전국 공식·아침 갱신의 1번·2번·한 장)의 기록이다
+서버가 오늘 투찰·공고 상세에 내보낸 방법별 추천 금액(이번 달 맞춤·전국 공식·아침 갱신의 1번·2번·한 장, 학습 맞춤의 공고별 한 장)의 기록이다
 ([ADR 0068](../adr/0068-bid-display-ledger.md)). 복기가 "그때 무엇이 보였는가"를 개찰 사실과 대조하는 권위다.
 
 - **화면 숫자 그대로다.** 배수가 아니라 기초금액 대비 %와 그때 하한율을 남긴다. 사정률은 둘의 정확한 나눗셈이다(ADR 0066).
@@ -325,6 +329,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **"내보냈다"이지 "넣었다"가 아니다.** 사용자가 eaT에 넣은 값은 `core.bid_submission` 관측만이 권위다. 장부와 개찰 명단을
   같은 이름으로 부르지 않는다.
 - 장부 이전 기간의 방법 값은 복기가 그 달 자료로 다시 계산해 보이며, 장부 값과 섞지 않고 "다시 계산한 값"으로 표시한다.
+- 학습 맞춤은 방법 `learned`, 판은 모형 sha256 앞 12자리다. 학습 맞춤 값이 없어 지금 계산식으로 물러선 줄은 실제로 보인 방법
+  (이번 달 맞춤)으로 남는다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 9).
 
 #### 시장 자리와 공고 배정 (`app.market_seat`, `app.auction_amount_assignment`)
 
@@ -348,6 +354,20 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   계산이 다른 답을 낸다) `app`에 둔다. 공고마다 `superseded_at`이 빈 줄은 하나(부분 unique)이고, 넘김·확정·정정은 이전 줄을 닫고
   새 줄을 더한다. 판정에 쓴 개정본 관측 번호, 규칙 판, 후보 자리 번호 전부를 남긴다. 공고 번호에는 화면 장부와 같은 이유로 FK를
   걸지 않는다.
+
+#### 학습 맞춤 스위치 (`app.learned_pick_enablement`)
+
+어느 워크스페이스에서 어느 업체가 넣을 공고의 학습 맞춤 값을 받는지의 권위다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 7). 운영자 경로만 쓴다.
+
+- **한 줄은 (워크스페이스, 업체 `supplier_party_id`, 켠 시각·운영자, 끈 시각·운영자)다.** 행을 지우지 않고, 끄면 그 줄의 끈 시각을
+  채운다.
+- **워크스페이스마다 켜진 줄은 하나다(부분 unique).** 학습 맞춤은 업체 하나의 한 장만 연구에서 검증됐고, 같은 집 두 장은 서로
+  자리를 메울 수 있다(ADR 0071의 1.53배 → 1.01배와 같은 이유).
+- **업체 번호는 등록 연결의 사본이 아니라 운영자가 고른 대상이다.** 등록의 core 연결은 저장하지 않고 읽을 때 파생한다(ADR 0032 §7).
+  켤 때 운영자 경로가 그 워크스페이스의 등록 사업자 하나가 서버 대조로 그 업체에 이어지는지 확인하고, 읽을 때 서버가 다시
+  대조해 끊겼으면 지금 계산식으로 물러선다.
+- **이 표가 값 계산 대상이다.** dataplane은 켜진 줄의 업체만 계산하므로(§7 학습 맞춤), 다른 워크스페이스를 켜는 일은 이 표의
+  한 줄이고 값은 다음 예약 실행부터 생긴다.
 
 ### 3.6 Principal과 Workspace identity
 
@@ -608,6 +628,24 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
 강조·흐름 차트의 "같은 조건" 판정은 이 집합으로 한다. 낙찰률 분포의 `item_code_value_id` 자리는 어떤 규칙도 채우지
 않던 죽은 코호트 축이라 같은 판에서 지웠다 — 품목 코호트가 필요해지면 새 calc_version에서 명시 축으로 다시 세운다
 (PDR-0004: 품목은 코호트를 좁히지 않는다).
+
+**학습 맞춤 mart 둘([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md)).** 연구 실험실의 학습 모형 K2를 옮긴 것이고 둘 다 core 사실과 스위치 표에서
+만든다.
+
+| 표 | grain | 만드는 곳 | 읽는 자리 |
+|---|---|---|---|
+| `mart.learned_pick_model` | `(build_id)` — 개찰 달 하나에 쓸 모형 한 벌 | 매달 3일 `learned-pick-train` | 값 계산, 응답 근거(판·학습 창·검증 달 비율) |
+| `mart.learned_pick_value` | `(build_id, supplier_party_id, auction_attempt_id)` | 매일 17:10·21:10 KST `learned-pick-values` | 넣을 공고의 하한 90% 줄 |
+
+값 표는 스위치가 켜진 업체와 마감 전 하한 90% 공고 전부의 짝만 담는다. 아래 업체 성적표를 미룬 것과 같은 이유로 전국 업체의
+값을 만들지 않고, 자리 지역으로 좁히지 않아 자리 기간과 엮이지 않는다. 줄마다 계산에 쓴 `auction_revision_id`를 남기고, 서버는
+그 개정본과 지금 최신 개정본(관측 번호 순, ADR 0065)의 K2 입력 열이 모두 같을 때만 쓴다 — 개정본 번호는 상세를 다시 받을
+때마다 바뀌므로 비교하지 않는다. 금액은 저장하지 않는다 — 서버가 배수와 그때의 기초금액·하한율로 만든다.
+
+- **모형 build는 회수하지 않는다.** 다시 학습해도 같은 바이트가 나오지 않아, 지우면 화면 장부의 판(모형 sha256)이 가리킬 모형이
+  사라진다. 값 build는 다른 mart처럼 회수한다 — 보인 값은 장부가 남긴다.
+- **두 표는 Grafana 역할이 읽지 못한다.** mart 전체 SELECT 뒤에서 두 표만 거둔다. 고객 업체의 공고별 값이기 때문이다.
+- 학습 재료 창고(약 4.3GB)는 학습 파드 안에서만 만들고 버리며 어느 스키마에도 두지 않는다.
 
 업체 성적표 mart(`supplier_monthly_record`)는 `app`의 workspace 모델이 확정된 뒤로 미뤘다. 대상
 집합이 "워크스페이스가 등록한 사업자"인데 그 표가 아직 없고, 전체 업체를 빌드하는 것은 명단이
