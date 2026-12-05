@@ -178,6 +178,19 @@ test.describe('운영자 업체 둘러보기', () => {
     await expect(page.getByText('· 둘러보기')).toHaveCount(0);
   });
 
+  test('업체를 바꿔 고르면 그 업체가 칩 맨 앞에 서고 새로 고쳐도 남는다', async ({ page }) => {
+    await openWork(page, 1366);
+    const recent = page.getByRole('group', { name: '최근 본 업체' });
+    await recent.getByRole('button', { name: '다라유통' }).click();
+    await expect(page).toHaveURL(/[?&]firm=7702$/);
+    await expect(page.getByText('다라유통 · 창원시, 경남 공고 · 둘러보기')).toBeVisible();
+    await expect(recent.getByRole('button').first()).toHaveText('다라유통');
+    await page.reload();
+    await expect(
+      page.getByRole('group', { name: '최근 본 업체' }).getByRole('button').first()
+    ).toHaveText('다라유통');
+  });
+
   test('검색 칸에 이름 일부를 적으면 후보가 사업자번호·최근 개찰일과 함께 뜨고 고르면 그 업체를 둘러본다', async ({
     page
   }) => {
@@ -185,7 +198,7 @@ test.describe('운영자 업체 둘러보기', () => {
     await page.getByRole('combobox', { name: '업체 검색' }).fill('가나');
     const option = page.getByRole('option', { name: /가나식품/ });
     await expect(option).toContainText('900-00-00016');
-    await expect(option).toContainText('2026년 10월 20일 개찰 · 김해시');
+    await expect(option).toContainText('마지막 개찰 2026년 10월 20일 · 김해시 공고');
     await option.click();
     await expect(page).toHaveURL(/[?&]firm=7701\b/);
     await expect(page.getByText('가나식품 · 김해시 공고 · 둘러보기')).toBeVisible();

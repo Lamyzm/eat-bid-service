@@ -17,14 +17,14 @@ const area = (code: string, label: string | null) => ({
 });
 
 describe('업체를 부르는 글', () => {
-  test('참가제한지역은 라벨의 / 하나로 시군구나 시도만 남기고, 라벨이 없으면 코드로 부른다', () => {
+  test('참가제한지역은 라벨의 / 하나로 시군구나 시도만 남기고, 라벨이 없으면 코드 대신 확인 안 됨으로 적는다', () => {
     expect(areaText(area('15653', '경남/김해시'))).toBe('김해시');
     expect(areaText(area('15000', '경남/전체'))).toBe('경남');
     expect(areaText(area('15999', '세종'))).toBe('세종');
-    expect(areaText(area('15700', null))).toBe('지역 코드 15700');
+    expect(areaText(area('15700', null))).toBe('지역 확인 안 됨');
   });
 
-  test('이름이 관측되지 않은 업체는 사업자번호로, 그것도 없으면 이름 미관측으로 부른다', () => {
+  test('이름이 없는 업체는 사업자번호로, 그것도 없으면 이름 없음으로 부른다', () => {
     expect(
       firmName({ supplierPartyId: '1', supplierLabel: '가나식품', businessNumber: '9000000016' })
     ).toBe('가나식품');
@@ -32,7 +32,7 @@ describe('업체를 부르는 글', () => {
       firmName({ supplierPartyId: '1', supplierLabel: null, businessNumber: '9000000016' })
     ).toBe('900-00-00016');
     expect(firmName({ supplierPartyId: '1', supplierLabel: null, businessNumber: null })).toBe(
-      '이름 미관측'
+      '이름 없음'
     );
   });
 
@@ -48,7 +48,7 @@ describe('업체를 부르는 글', () => {
         eligibilityAreas: [area('15653', '경남/김해시'), area('15000', '경남/전체')]
       })
     ).toEqual({ name: '가나식품', market: '김해시, 경남 공고' });
-    expect(presentBrowseLine({ firm, eligibilityAreas: [] }).market).toBe('넣은 공고 없음');
+    expect(presentBrowseLine({ firm, eligibilityAreas: [] }).market).toBe('넣은 공고가 없어요');
   });
 
   test('지역이 셋 이상이면 둘만 적고 나머지는 외 N곳으로 접는다', () => {
@@ -76,7 +76,7 @@ describe('업체를 부르는 글', () => {
       firmId: '7701',
       name: '가나식품',
       businessNumber: '900-00-00016',
-      latest: '2026년 11월 28일 개찰 · 김해시'
+      latest: '마지막 개찰 2026년 11월 28일 · 김해시 공고'
     });
     expect(
       presentFirmOption({

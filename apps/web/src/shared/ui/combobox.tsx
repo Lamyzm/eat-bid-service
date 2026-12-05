@@ -97,9 +97,7 @@ function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Tr
         내려 펼치는 조작이므로 아래쪽 화살표다. 위아래 화살표(⇕)는 값을 위아래로 고르는 조작의 기호라
         같은 줄에 선 다른 조건 칸들과 다른 말을 한다.
       */}
-      <ComboboxPrimitive.Icon
-        render={<IconChevronDown className={controlPillIconClass} />}
-      />
+      <ComboboxPrimitive.Icon render={<IconChevronDown className={controlPillIconClass} />} />
     </ComboboxPrimitive.Trigger>
   );
 }
@@ -110,15 +108,21 @@ function ComboboxContent({
   side = 'bottom',
   sideOffset = 6,
   align = 'start',
+  anchor,
   ...props
 }: ComboboxPrimitive.Popup.Props &
-  Pick<ComboboxPrimitive.Positioner.Props, 'align' | 'side' | 'sideOffset'>) {
+  Pick<ComboboxPrimitive.Positioner.Props, 'align' | 'side' | 'sideOffset' | 'anchor'>) {
   return (
     <ComboboxPrimitive.Portal>
+      {/*
+        기본 기준은 입력 요소다. 칸이 라벨·아이콘과 한 알약 안에 들어앉은 자리에서는 팝업 왼쪽 선이 알약이 아니라 글자 자리에
+        맞아 어긋나 보이므로, 그런 호출부가 알약을 `anchor`로 준다.
+      */}
       <ComboboxPrimitive.Positioner
         side={side}
         sideOffset={sideOffset}
         align={align}
+        anchor={anchor}
         className='isolate z-50'
       >
         <ComboboxPrimitive.Popup
@@ -137,7 +141,9 @@ function ComboboxContent({
 }
 
 function ComboboxList({ className, ...props }: ComboboxPrimitive.List.Props) {
-  return <ComboboxPrimitive.List data-slot='combobox-list' className={cn('', className)} {...props} />;
+  return (
+    <ComboboxPrimitive.List data-slot='combobox-list' className={cn('', className)} {...props} />
+  );
 }
 
 function ComboboxItem({ className, children, ...props }: ComboboxPrimitive.Item.Props) {
@@ -174,7 +180,9 @@ function ComboboxEmpty({ className, ...props }: ComboboxPrimitive.Empty.Props) {
 }
 
 function ComboboxGroup({ className, ...props }: ComboboxPrimitive.Group.Props) {
-  return <ComboboxPrimitive.Group data-slot='combobox-group' className={cn('', className)} {...props} />;
+  return (
+    <ComboboxPrimitive.Group data-slot='combobox-group' className={cn('', className)} {...props} />
+  );
 }
 
 function ComboboxGroupLabel({ className, ...props }: ComboboxPrimitive.GroupLabel.Props) {

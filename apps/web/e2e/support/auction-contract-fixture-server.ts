@@ -270,6 +270,12 @@ Bun.serve({
       return new Response(null, { status: 204 });
     }
     countRequest(pathname);
+
+    // 운영자 업체 막대는 최근 본 업체를 서버에서, 검색 후보를 브라우저에서 읽고, 고른 업체를 PUT으로 남긴다(#251). 이 셋만
+    // GET 문턱 앞에 둔다 — 뒤에 두면 남기기가 405로 돌아와 화면이 "남기지 못했어요"를 띄운 채로만 검증된다.
+    const operatorFirms = operatorFirmsResponse(request);
+    if (operatorFirms) return operatorFirms;
+
     if (request.method !== 'GET') return new Response(null, { status: 405 });
 
     // 로그인 게이트가 걸린 뒤로 업무 화면은 세션 계약을 먼저 읽는다. 이 fixture가 답하지 않으면
@@ -293,10 +299,6 @@ Bun.serve({
     // 넣을 공고는 공고 한 장과 등록 사업장 목록을 읽는다.
     const bidBoard = myBidBoardResponse(request);
     if (bidBoard) return bidBoard;
-
-    // 운영자 업체 막대는 최근 본 업체를 서버에서, 검색 후보를 브라우저에서 읽는다(#251).
-    const operatorFirms = operatorFirmsResponse(request);
-    if (operatorFirms) return operatorFirms;
 
     // 목록 경로는 `:auctionId` 경로보다 앞에서 본다. 경로가 다르므로 순서는 읽기 편의일 뿐이다.
     const openAuctions = openAuctionsResponse(request);
@@ -333,8 +335,6 @@ Bun.serve({
       return Response.json(staleAuctionResponse(STALE_AUCTION_ID));
     if (pathname === auctionPath(FAILURE_AUCTION_ID)) return problemResponse(503);
     if (pathname === auctionPath(MISSING_AUCTION_ID)) return problemResponse(404);
-
-
 
     // 분석판은 공고를 읽은 직후 기본 조건의 시간축을 함께 읽는다. 이 응답이 없으면 화면이 조건 막대가
     // 아니라 오류 경계에서 멈춘다(2026-09-18 CI 회차 35288060366).

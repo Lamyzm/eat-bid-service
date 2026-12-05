@@ -7,7 +7,7 @@
  */
 'use client';
 import { useQueryStates } from 'nuqs';
-import { useId, useState, useTransition } from 'react';
+import { useId, useRef, useState, useTransition } from 'react';
 
 import { recordOperatorRecentFirm } from '@/api/operator';
 import { cn } from '@/shared/lib/cn';
@@ -58,6 +58,7 @@ function FirmOptionText({ option }: { readonly option: FirmOption }) {
  */
 export function FirmBar({ recent }: { readonly recent: readonly FirmChip[] }) {
   const id = useId();
+  const pill = useRef<HTMLSpanElement>(null);
   const [pending, startTransition] = useTransition();
   const [{ firm }, setSearch] = useQueryStates(workSearchParsers, {
     shallow: false,
@@ -95,8 +96,12 @@ export function FirmBar({ recent }: { readonly recent: readonly FirmChip[] }) {
       role='group'
       aria-label='업체 둘러보기'
       aria-busy={busy}
-      /* 휴대폰 폭에서는 검색 칸 하나가 앱 폭을 넘어 문서를 가로로 민다. 좁으면 제목 아래 제 줄로 내려 폭을 다 쓴다. */
-      className='flex w-full min-w-0 flex-wrap items-center gap-3 sm:w-auto sm:flex-1 sm:flex-nowrap sm:justify-end'
+      /*
+        휴대폰 폭에서는 검색 칸 하나가 앱 폭을 넘어 문서를 가로로 민다. 좁으면 제목 아래 제 줄로 내려 폭을 다 쓴다.
+        1024부터는 한 줄에 못 들어간 칩을 접지 않고 다음 줄로 넘긴다 — 한 줄로 묶었더니 둘째 칩이 말없이 잘렸다(2026-12-06 판정).
+        그 사이 폭(683)에서는 넘기지 않는다. 막대가 두 줄이 되면 첫 화면에 드는 공고 줄이 한 줄 깎여 e2e 문턱 아래로 떨어진다.
+      */
+      className='flex w-full min-w-0 flex-wrap items-center gap-3 sm:w-auto sm:flex-1 sm:flex-nowrap sm:justify-end lg:flex-wrap'
     >
       {/* 자리를 늘 비워 둔다. 진행 표시가 나타날 때 칸이 옆으로 밀리면 고르려던 줄이 손 밑에서 움직인다. */}
       <span className='flex size-4 shrink-0 items-center justify-center'>
@@ -117,9 +122,10 @@ export function FirmBar({ recent }: { readonly recent: readonly FirmChip[] }) {
         }}
       >
         <span
+          ref={pill}
           className={cn(
             controlPillClass,
-            'h-10 w-full min-w-0 gap-2 px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 sm:w-72 sm:shrink-0'
+            'h-10 w-full min-w-0 gap-2 px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 sm:w-64 sm:shrink-0'
           )}
         >
           <Icons.search aria-hidden className='size-4 shrink-0 text-muted-foreground' />
@@ -137,10 +143,14 @@ export function FirmBar({ recent }: { readonly recent: readonly FirmChip[] }) {
             className='h-full min-w-0 border-0 bg-transparent px-0 text-body focus-visible:ring-0'
           />
         </span>
-        <ComboboxContent className='w-96'>
-          <ComboboxEmpty>
-            {search.kind === 'found' ? '그런 업체가 없어요' : EMPTY_TEXT[search.kind]}
-          </ComboboxEmpty>
+        {/* 팝업은 글자 자리가 아니라 알약에 맞춰 선다. 안 그러면 왼쪽 선이 라벨 너비만큼 어긋난다. */}
+        <ComboboxContent anchor={pill} className='w-96'>
+          {/* 후보가 있으면 빈 자리 글을 아예 그리지 않는다. 숨은 채로 두면 팝업 머리에 빈 띠가 남는다. */}
+          {options.length === 0 ? (
+            <ComboboxEmpty>
+              {search.kind === 'found' ? '그런 업체가 없어요' : EMPTY_TEXT[search.kind]}
+            </ComboboxEmpty>
+          ) : null}
           <ComboboxList className='max-h-80 overflow-y-auto'>
             {(firmId: string) => {
               const option = options.find((entry) => entry.firmId === firmId);
@@ -157,7 +167,11 @@ export function FirmBar({ recent }: { readonly recent: readonly FirmChip[] }) {
         <div
           role='group'
           aria-label='최근 본 업체'
-          className='flex min-w-0 flex-1 items-center gap-2 overflow-x-auto'
+          /*
+            1024부터는 줄어들지 않고 제 폭을 갖는다. 줄어들게 두면 부모가 줄을 바꿀 기회 없이 칩이 칸 안에서 잘린다. 칩이 한 줄
+            폭을 넘길 만큼 많으면 그때만 가로로 민다.
+          */
+          className='flex min-w-0 flex-1 items-center gap-2 overflow-x-auto lg:max-w-full lg:flex-none'
         >
           <span aria-hidden className='shrink-0 text-label font-bold text-muted-foreground'>
             최근
@@ -183,7 +197,8 @@ export function FirmBar({ recent }: { readonly recent: readonly FirmChip[] }) {
         <Button
           variant='outline'
           size='sm'
-          className='shrink-0'
+          /* 둘러보기에서 빠져나오는 유일한 길이라 칩과 같은 높이로 선다. */
+          className='h-10 shrink-0'
           onClick={() => void setSearch({ firm: null })}
         >
           내 업체로

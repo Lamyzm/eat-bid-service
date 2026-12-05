@@ -25,7 +25,7 @@ export interface FirmOption {
   readonly name: string;
   /** "123-45-67890"이다. 관측된 번호가 없으면 null이다. */
   readonly businessNumber: string | null;
-  /** "2026년 11월 28일 개찰 · 김해시"처럼 가장 최근 명단이다. 명단이 없으면 null이다. */
+  /** "마지막 개찰 2026년 11월 28일 · 김해시 공고"처럼 가장 최근 명단이다. 명단이 없으면 null이다. */
   readonly latest: string | null;
 }
 
@@ -36,15 +36,17 @@ export interface FirmChip {
 
 export function firmName(firm: SupplierFirm): string {
   if (firm.supplierLabel !== null) return firm.supplierLabel;
-  return firm.businessNumber === null ? '이름 미관측' : businessNumberDisplay(firm.businessNumber);
+  return firm.businessNumber === null ? '이름 없음' : businessNumberDisplay(firm.businessNumber);
 }
 
 /**
- * `경남/김해시`는 `김해시`로, `경남/전체`는 `경남`으로 줄인다. 자르는 규칙은 라벨의 `/` 하나뿐이고 낱말은 바꾸지 않는다. 라벨이
- * 관측되지 않았으면 코드로 부른다.
+ * `경남/김해시`는 `김해시`로, `경남/전체`는 `경남`으로 줄인다. 자르는 규칙은 라벨의 `/` 하나뿐이고 낱말은 바꾸지 않는다.
+ *
+ * 이름이 없는 지역은 코드를 내보이지 않는다. 자리 화면(`seats/_lib/seat-text.ts`)은 운영자가 eaT에서 찾도록 코드를 그대로
+ * 보이지만, 여기는 업체 이름 옆에 붙는 문장이라 숫자가 끼면 읽히지 않는다.
  */
 export function areaText(area: Area): string {
-  if (area.label === null) return `지역 코드 ${area.code}`;
+  if (area.label === null) return '지역 확인 안 됨';
   const [sido, rest] = area.label.split('/', 2);
   if (rest === undefined || rest === '') return area.label;
   return rest === '전체' ? sido! : rest;
@@ -64,14 +66,18 @@ export function presentBrowseLine(browse: BidBoardBrowseWire): BrowseLine {
   const areas = browse.eligibilityAreas;
   return {
     name: firmName(browse.firm),
-    market: areas.length === 0 ? '넣은 공고 없음' : `${areaList(areas)} 공고`
+    market: areas.length === 0 ? '넣은 공고가 없어요' : `${areaList(areas)} 공고`
   };
 }
 
-/** 개찰일은 기기 시간대가 아니라 KST 달력으로 읽는다. eaT 개찰이 KST라 해외에서 연 화면이 날짜를 다르게 읽지 않게 한다. */
+/**
+ * 개찰일은 기기 시간대가 아니라 KST 달력으로 읽는다. eaT 개찰이 KST라 해외에서 연 화면이 날짜를 다르게 읽지 않게 한다.
+ *
+ * 연도를 늘 붙인다. 번호로 찾는 후보는 창 제한이 없어 몇 해 전 명단이 올라올 수 있고, 그때 "10월 20일"만 적으면 올해로 읽힌다.
+ */
 function openedText(lastOpenedAt: string): string {
   const date = Temporal.Instant.from(lastOpenedAt).toZonedDateTimeISO('Asia/Seoul');
-  return `${date.year}년 ${date.month}월 ${date.day}일 개찰`;
+  return `마지막 개찰 ${date.year}년 ${date.month}월 ${date.day}일`;
 }
 
 export function presentFirmOption(candidate: OperatorFirmCandidate): FirmOption {
@@ -86,7 +92,7 @@ export function presentFirmOption(candidate: OperatorFirmCandidate): FirmOption 
         ? null
         : [
             openedText(candidate.lastOpenedAt),
-            ...(areas === null || areas.length === 0 ? [] : [areaList(areas)])
+            ...(areas === null || areas.length === 0 ? [] : [`${areaList(areas)} 공고`])
           ].join(' · ')
   };
 }
