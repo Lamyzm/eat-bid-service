@@ -4,6 +4,7 @@ import { createUnitOfWork } from "../../../platform/database/unit-of-work";
 import type { RegisteredBusinessRecord } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { MARKET_PICK_FIXTURE } from "../domain/__fixtures__/market-position-pick";
+import { kstMonth } from "../domain/kst-month";
 import { floorRelativeRatio, type MarketRound } from "../domain/market-position-pick";
 import { DecideMarketPick, marketPickFor } from "./decide-market-pick";
 import type { MarketRoundQuery, MarketRoundReader } from "./market-round-reader";
@@ -71,6 +72,25 @@ describe("이번 달 맞춤 배수 결정", () => {
     if (decision.kind !== "picked") throw new Error("골라야 한다");
     expect(decision.pick.multiples).toEqual(decision.single.multiples);
     expect(decision.linkedBusinesses).toBe(1);
+  });
+
+  test("운영자가 업체 하나를 둘러보면 등록 사업자를 읽지 않고 그 업체 시장에서 한 장을 고른다 — 사업자 하나인 워크스페이스와 같다", async () => {
+    const asked: MarketRoundQuery[] = [];
+    const reader: RegisteredBusinessReader = {
+      find: async () => ({ kind: "not-found" }),
+      list: async () => { throw new Error("둘러보기는 등록 사업장을 읽지 않는다"); },
+    };
+    const market: MarketRoundReader = { findRounds: async (_snapshot, query) => { asked.push(query); return rounds; } };
+    const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
+    const browsed = await new DecideMarketPick(snapshot, reader, market, fixedClock(Temporal.Instant.from("2026-10-12T03:00:00Z")))
+      .decide({ supplierPartyId: 101n, month: kstMonth("2026-10") });
+    const owned = await decider({ businesses: [business(101n)] }).decide({ workspaceId: 4n });
+    if (browsed.kind !== "picked" || owned.kind !== "picked") throw new Error("골라야 한다");
+    expect(asked[0]?.supplierPartyIds).toEqual([101n]);
+    expect(browsed.linkedBusinesses).toBe(1);
+    expect(browsed.pick).toEqual(owned.pick);
+    expect(browsed.single).toEqual(owned.single);
+    expect(browsed.spares).toEqual(owned.spares);
   });
 
   test("관측된 등록 사업자가 없으면 시장을 읽지 않고, 창 공고가 70건 미만이면 공고 수와 함께 닫는다", async () => {

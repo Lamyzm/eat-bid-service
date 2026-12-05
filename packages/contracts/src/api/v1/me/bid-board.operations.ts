@@ -1,6 +1,7 @@
 /** @module 책임: v1 오늘 투찰 한 장 operation의 semantic route·query·상태별 schema를 소유한다. */
 import { z } from "zod";
 
+import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
 import { createOperationRegistry, defineOperation } from "../../operation";
 import { itemsFilterSchema, itemUnknownFilterSchema } from "../auctions/list-open-auctions.query";
@@ -16,6 +17,9 @@ export const myBidBoardQuerySchema = z.strictObject({
   // 아침 갱신은 요청할 때만 싣는다(응답 key 추가가 배포 중 옛 web을 깨지 않게). 이 query를 모르는 옛 server는 400을 내므로
   // web은 server가 먼저 배포된 뒤에 보낸다(ADR 0067).
   include: z.literal("morning-habit").optional(),
+  // 운영자가 업체 하나를 둘러볼 때만 준다(#251). 등록 사업장과 관심 지역 대신 그 업체 하나와 그 업체가 넣은 지역으로 그린다.
+  // 이 query를 모르는 옛 server는 400을 내므로 web은 server가 먼저 배포된 뒤에 보낸다(ADR 0067과 같은 순서).
+  firm: positiveBigintTextSchema.optional(),
 }).meta({ id: "MyBidBoardQuery" });
 
 export const myBidBoardV1Operations = {
@@ -38,6 +42,7 @@ export const myBidBoardV1Operations = {
       400: { description: "query가 유효하지 않음", schema: problemDetailsSchema },
       ...unauthenticatedProblemResponse,
       403: { description: "운영자 권한 없음, 신뢰하지 않는 Origin 또는 계정 초기화 미완료", schema: problemDetailsSchema },
+      404: { description: "둘러볼 업체(`firm`)가 없음", schema: problemDetailsSchema },
       500: { description: "예상하지 못한 서버 결함", schema: problemDetailsSchema },
       503: { description: "데이터베이스 또는 인증 의존성을 사용할 수 없음", schema: problemDetailsSchema },
     },

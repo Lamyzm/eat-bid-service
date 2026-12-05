@@ -52,3 +52,16 @@ export const businessNumberInputSchema = z.string()
   .max(24)
   .transform(normalizeBusinessNumber)
   .pipe(businessNumberTextSchema);
+
+/**
+ * eaT 원본이 관측한 사업자번호의 응답 형태다. 사용자가 적은 값이 아니라 관측이라 체크디짓을 보지 않는다 — 거르면 체크디짓이
+ * 맞지 않게 관측된 업체 하나 때문에 응답 검증이 통째로 실패한다. 열 자리 숫자로 정규화하지 못한 관측은 응답이 null로 낸다.
+ */
+export const observedBusinessNumberTextSchema = z.string()
+  .length(businessNumberLength)
+  .regex(/^[0-9]{10}$/)
+  .meta({
+    id: "ObservedBusinessNumberText",
+    description: "Ten-digit business registration number as observed in eaT source data, without check-digit validation.",
+    example: "1248100998",
+  });

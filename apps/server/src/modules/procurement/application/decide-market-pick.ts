@@ -1,14 +1,14 @@
 /**
- * @module 책임: 요청자 워크스페이스의 등록 사업자 시장에서 이번 달 맞춤 배수(두 장·한 장·예비)를 한 번 고르고, 그 결정을 공고 하나의
- * 금액으로 바꾸는 일을 소유한다.
+ * @module 책임: 요청자 워크스페이스의 등록 사업자 시장(또는 운영자가 둘러보는 업체 하나의 시장)에서 이번 달 맞춤 배수(두 장·한 장·
+ * 예비)를 한 번 고르고, 그 결정을 공고 하나의 금액으로 바꾸는 일을 소유한다.
  *
- * 공고 상세와 오늘 투찰이 같이 쓴다. 배수는 공고가 아니라 (워크스페이스, 하한율 90 시장, 현재 KST 달)의 함수라, 목록이 공고마다
+ * 공고 상세와 오늘 투찰이 같이 쓴다. 배수는 공고가 아니라 (시장의 업체 묶음, 하한율 90 시장, 현재 KST 달)의 함수라, 목록이 공고마다
  * 시장을 다시 읽으면 같은 답을 수백 번 계산하고 행마다 다른 시점을 볼 수 있다.
  */
 import { Temporal, type BidRate, type Clock, type Money } from "@eatbid/domain";
 
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
-import type { UnitOfWork } from "../../../platform/database/unit-of-work";
+import type { TransactionHandle, UnitOfWork } from "../../../platform/database/unit-of-work";
 import { KST_TIME_ZONE, kstMonthFirstDayText, kstMonthOf, shiftKstMonth, type KstMonth } from "../domain/kst-month";
 import {
   marketPositionBids,
@@ -58,6 +58,31 @@ function monthStart(month: KstMonth): Temporal.Instant {
   return Temporal.PlainDate.from(kstMonthFirstDayText(month)).toZonedDateTime(KST_TIME_ZONE).toInstant();
 }
 
+/** 금액을 쓰는 달의 맞춤 창이다. 둘러보기가 업체의 지역을 고를 때도 같은 창을 써야 값과 공고가 같은 회차 위에 선다. */
+export function marketPickWindowOf(currentMonth: KstMonth): MarketPickWindow {
+  return {
+    fromMonth: shiftKstMonth(currentMonth, -MARKET_POSITION_PICK.windowMonths),
+    throughMonth: shiftKstMonth(currentMonth, -1),
+    currentMonth,
+  };
+}
+
+/** 창의 개찰 시각 범위 `[openedFrom, openedBefore)`다. 요청한 달은 아직 끝나지 않아 넣지 않는다. */
+export function marketPickOpenedRange(window: MarketPickWindow): {
+  readonly openedFrom: Temporal.Instant;
+  readonly openedBefore: Temporal.Instant;
+} {
+  return { openedFrom: monthStart(window.fromMonth), openedBefore: monthStart(window.currentMonth) };
+}
+
+/**
+ * 시장을 이루는 업체 묶음이다. 기본은 요청자 워크스페이스의 등록 사업자이고, 운영자 둘러보기는 업체 하나다(#251). 둘러보기에
+ * 계산식을 따로 두지 않으려고 같은 결정에 입력만 바꿔 넣는다 — 업체 하나면 등록 사업자가 하나인 워크스페이스와 같은 한 장을 고른다.
+ */
+export type MarketPickScope =
+  | { readonly workspaceId: bigint; readonly supplierPartyId?: never }
+  | { readonly supplierPartyId: bigint; readonly workspaceId?: never };
+
 /**
  * 등록 판정과 시장 조회를 한 읽기 스냅샷에서 한다. 둘이 다른 시점을 보면 방금 회수된 사업자의 시장으로 금액을 고를 수 있다.
  * 창의 양끝은 주입된 clock으로 정한다(AGENTS 17).
@@ -76,19 +101,16 @@ export class DecideMarketPick {
    * 공고 하나만 볼 때는 그 공고의 하한율을 함께 넘긴다. 맞춤 밖 하한율이면 시장을 읽을 이유가 없어 읽지 않고 닫는다.
    * 목록은 하한율이 섞여 있으므로 넘기지 않고 한 번 읽는다.
    */
-  async decide(input: {
-    readonly workspaceId: bigint;
+  async decide(input: MarketPickScope & {
     readonly floorRate?: BidRate | null;
-    /** 복기가 지난 달의 맞춤을 그 달 기준 창으로 다시 고를 때만 준다. 주지 않으면 지금 KST 달이다. */
+    /**
+     * 복기가 지난 달의 맞춤을 그 달 기준 창으로 다시 고르거나, 둘러보기가 지역을 고른 창과 같은 달로 고를 때 준다. 주지 않으면 지금
+     * KST 달이다.
+     */
     readonly month?: KstMonth;
   }): Promise<MarketPickDecision> {
     const method = MARKET_POSITION_PICK;
-    const currentMonth = input.month ?? kstMonthOf(this.clock.now());
-    const window: MarketPickWindow = {
-      fromMonth: shiftKstMonth(currentMonth, -method.windowMonths),
-      throughMonth: shiftKstMonth(currentMonth, -1),
-      currentMonth,
-    };
+    const window = marketPickWindowOf(input.month ?? kstMonthOf(this.clock.now()));
     const closed = (reasons: readonly MarketPickNotApplicableReason[], marketRounds: number | null): MarketPickDecision =>
       ({ kind: "not-applicable", method, window, reasons, marketRounds });
     if (input.floorRate === null) return closed(["floor-rate-unobserved"], null);
@@ -97,17 +119,15 @@ export class DecideMarketPick {
     }
     try {
       const market = await this.snapshot.run(async (snapshot) => {
-        const businesses = await this.businesses.list(snapshot, input.workspaceId);
-        // 원본에서 아직 관측되지 않았거나 한 번호가 여러 업체를 가리키는 등록은 시장을 정할 수 없어 뺀다.
-        const supplierPartyIds = businesses.flatMap((business) =>
-          business.supplier.kind === "linked" ? [business.supplier.supplierPartyId] : []);
+        const supplierPartyIds = input.supplierPartyId === undefined
+          ? await this.linkedParties(snapshot, input.workspaceId)
+          : [input.supplierPartyId];
         if (supplierPartyIds.length === 0) return null;
         const rounds = await this.marketRounds.findRounds(snapshot, {
           supplierPartyIds,
           // 걸어가기 채점은 하한율 90 회차에서만 했다. 다른 하한율은 경쟁 배치의 축이 달라 근거가 없다.
           floorRate: method.floorRate as BidRate,
-          openedFrom: monthStart(window.fromMonth),
-          openedBefore: monthStart(currentMonth),
+          ...marketPickOpenedRange(window),
         });
         return { linkedBusinesses: supplierPartyIds.length, rounds };
       });
@@ -134,6 +154,13 @@ export class DecideMarketPick {
     } catch {
       return closed(["market-data-unavailable"], null);
     }
+  }
+
+  private async linkedParties(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly bigint[]> {
+    const businesses = await this.businesses.list(snapshot, workspaceId);
+    // 원본에서 아직 관측되지 않았거나 한 번호가 여러 업체를 가리키는 등록은 시장을 정할 수 없어 뺀다.
+    return businesses.flatMap((business) =>
+      business.supplier.kind === "linked" ? [business.supplier.supplierPartyId] : []);
   }
 }
 

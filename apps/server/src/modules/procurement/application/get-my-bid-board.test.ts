@@ -15,6 +15,8 @@ import { GetMyBidBoard } from "./get-my-bid-board";
 import { NO_BID_DISPLAY_LEDGER, QuietBidDisplayLedger, type BidDisplayLedger } from "./bid-display-ledger";
 import type { MarketRoundReader } from "./market-round-reader";
 import type { OpenAuctionQuery, OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
+import type { FirmMarketWindow, OperatorFirmMarketRecord, OperatorFirmReader } from "./operator-firm-reader";
+import { OperatorFirmNotFound } from "./operator-firms";
 
 const principal = {
   principalId: 4n,
@@ -70,6 +72,11 @@ function board(options: {
   readonly ledger?: BidDisplayLedger;
   readonly asked?: OpenAuctionQuery[];
   readonly now?: string;
+  /** 등록 사업자다. "unreadable"이면 읽는 순간 실패한다 — 둘러보기가 등록 사업장을 읽지 않는지 본다. */
+  readonly businesses?: readonly RegisteredBusinessRecord[] | "unreadable";
+  /** 운영자가 둘러보는 업체다. 주지 않으면 어느 업체도 없다. */
+  readonly firm?: OperatorFirmMarketRecord;
+  readonly firmWindows?: FirmMarketWindow[];
 }) {
   const clock = fixedClock(Temporal.Instant.from(options.now ?? "2026-10-12T14:50:00Z"));
   const pages = options.pages ?? [options.auctions ?? []];
@@ -92,21 +99,55 @@ function board(options: {
       };
     },
   };
-  const regions = { readPreference: async () => options.preference ?? confirmed } as unknown as RegionPreferenceRepository;
-  const businesses: RegisteredBusinessReader = { find: async () => ({ kind: "not-found" }), list: async () => [linked(101n), linked(102n)] };
+  const regions = {
+    readPreference: async () => {
+      if (options.firm !== undefined) throw new Error("둘러보기는 관심 지역을 읽지 않는다");
+      return options.preference ?? confirmed;
+    },
+  } as unknown as RegionPreferenceRepository;
+  const businesses: RegisteredBusinessReader = {
+    find: async () => ({ kind: "not-found" }),
+    list: async () => {
+      if (options.businesses === "unreadable") throw new Error("둘러보기는 등록 사업장을 읽지 않는다");
+      return options.businesses ?? [linked(101n), linked(102n)];
+    },
+  };
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
   const market = options.market ?? { findRounds: async () => rounds };
   const decide = new DecideMarketPick(snapshot, businesses, market, clock);
   const habitReader: MorningHabitReader = options.habit ?? { findMarketRounds: async () => [], findFirmBids: async () => [] };
   const habit = new DecideMorningHabitPick(snapshot, businesses, habitReader, clock);
-  return new GetMyBidBoard(reader, regions, decide, habit, clock, options.ledger ?? NO_BID_DISPLAY_LEDGER);
+  const firms: OperatorFirmReader = {
+    search: async () => [],
+    read: async (supplierPartyId, window) => {
+      options.firmWindows?.push(window);
+      return options.firm?.supplierPartyId === supplierPartyId ? options.firm : null;
+    },
+  };
+  return new GetMyBidBoard(reader, regions, decide, habit, clock, options.ledger ?? NO_BID_DISPLAY_LEDGER, firms);
+}
+
+function firm(areas: readonly bigint[], supplierPartyId = 101n): OperatorFirmMarketRecord {
+  return {
+    supplierPartyId,
+    supplierLabel: "가나식품",
+    businessNumber: "9000000016",
+    market: {
+      rounds: areas.length === 0 ? 0 : 40,
+      areas: areas.map((codeValueId, index) => ({
+        area: { codeValueId, code: String(codeValueId), scheme: "eat:eligibility-area", label: null },
+        rounds: 40 - index,
+      })),
+    },
+  };
 }
 
 const run = (
   subject: GetMyBidBoard,
   items: Parameters<GetMyBidBoard["execute"]>[0]["itemAtoms"] = null,
   includeMorningHabit = false,
-) => new EffectRunner().run(subject.execute({ principal, itemAtoms: items, includeUnknownItem: false, includeMorningHabit }));
+  browsed: bigint | null = null,
+) => new EffectRunner().run(subject.execute({ principal, itemAtoms: items, includeUnknownItem: false, includeMorningHabit, firm: browsed }));
 
 describe("오늘 투찰 한 장 use case", () => {
   test("관심 지역을 확인하지 않았으면 공고를 읽지 않고 unconfirmed로 답한다", async () => {
@@ -249,5 +290,73 @@ describe("오늘 투찰 화면 장부", () => {
     const record = await run(board({ auctions: [auction({ auctionAttemptId: 1n })], ledger }));
     expect(record.state).toBe("confirmed");
     expect(failures).toHaveLength(1);
+  });
+});
+
+describe("운영자 둘러보기", () => {
+  test("업체가 넣은 참가제한지역 코드로 공고를 고르고, 관심 지역·등록 사업장·장부·아침 갱신은 건드리지 않는다", async () => {
+    const asked: OpenAuctionQuery[] = [];
+    const windows: FirmMarketWindow[] = [];
+    const recorded: unknown[] = [];
+    const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
+    const browsed = firm([15653n, 15700n]);
+    const record = await run(board({
+      auctions: [auction({ auctionAttemptId: 1n })],
+      asked,
+      ledger,
+      businesses: "unreadable",
+      firm: browsed,
+      firmWindows: windows,
+    }), null, true, 101n);
+    if (record.state !== "confirmed") throw new Error("확인된 화면이어야 한다");
+    expect(asked[0]!.eligibilityAreaCodeValueIds).toEqual([15653n, 15700n]);
+    // 지역을 고른 창과 값을 고른 창이 같은 달이어야 같은 회차 위에 선다.
+    expect(windows[0]!.openedFrom.toString()).toBe("2026-06-30T15:00:00Z");
+    expect(windows[0]!.openedBefore.toString()).toBe("2026-09-30T15:00:00Z");
+    expect(record.decision).toMatchObject({ kind: "picked", linkedBusinesses: 1 });
+    expect(record.browse).toBe(browsed);
+    expect(record.habit).toBeNull();
+    expect(record.rows.map((row) => row.morningHabit)).toEqual([null]);
+    expect(recorded).toHaveLength(0);
+  });
+
+  test("창 안에 넣은 하한 90 공고가 없으면 목록을 읽지 않고 맞춤은 공고가 적다고 말한다", async () => {
+    // 빈 지역 목록은 목록 reader에서 "지역 미관측 공고만"이 된다. 그 업체와 무관한 공고를 늘어놓지 않는다.
+    const asked: OpenAuctionQuery[] = [];
+    const record = await run(board({
+      auctions: [auction({ auctionAttemptId: 1n })],
+      asked,
+      firm: firm([]),
+      market: { findRounds: async () => [] },
+    }), null, false, 101n);
+    if (record.state !== "confirmed") throw new Error("확인된 화면이어야 한다");
+    expect(asked).toHaveLength(0);
+    expect(record.rows).toEqual([]);
+    expect(record.truncated).toBe(false);
+    expect(record.closesBeforeDate).toBe("2026-11-11");
+    expect(record.decision).toMatchObject({ kind: "not-applicable", reasons: ["market-rounds-below-minimum"], marketRounds: 0 });
+  });
+
+  test("없는 업체를 고르면 공고를 읽지 않고 업체 없음으로 닫는다", async () => {
+    const asked: OpenAuctionQuery[] = [];
+    const recorded: unknown[] = [];
+    const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
+    const failure = await run(board({ asked, ledger, firm: firm([15653n]) }), null, false, 999n).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(OperatorFirmNotFound);
+    expect((failure as OperatorFirmNotFound).supplierPartyId).toBe(999n);
+    expect(asked).toHaveLength(0);
+    expect(recorded).toHaveLength(0);
+  });
+
+  test("업체 하나만 등록한 워크스페이스의 기본 화면과 그 업체 둘러보기는 같은 하한 90 값을 낸다", async () => {
+    const auctions = [auction({ auctionAttemptId: 1n })];
+    const own = await run(board({ auctions, businesses: [linked(101n)] }));
+    const browsed = await run(board({ auctions, firm: firm([15653n]) }), null, false, 101n);
+    if (own.state !== "confirmed" || browsed.state !== "confirmed") throw new Error("확인된 화면이어야 한다");
+    expect(browsed.rows[0]!.market).toEqual(own.rows[0]!.market);
+    expect(browsed.rows[0]!.rule).toEqual(own.rows[0]!.rule);
   });
 });

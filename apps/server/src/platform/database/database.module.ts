@@ -21,6 +21,13 @@ import { DrizzleMarketRoundReader } from "../../modules/procurement/infrastructu
 import { DrizzleMorningHabitReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-morning-habit-reader";
 import { DrizzleBidDisplayLedger } from "../../modules/procurement/infrastructure/drizzle/drizzle-bid-display-ledger";
 import type { BidDisplayLedger } from "../../modules/procurement/application/bid-display-ledger";
+import type { OperatorFirmReader } from "../../modules/procurement/application/operator-firm-reader";
+import type { OperatorRecentFirmStore } from "../../modules/procurement/application/operator-recent-firm-store";
+import { DrizzleOperatorFirmReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
+import {
+  DrizzleOperatorRecentFirmStore,
+  type OperatorRecentFirmDatabase,
+} from "../../modules/procurement/infrastructure/drizzle/drizzle-operator-recent-firm-store";
 import { DrizzleBidReviewReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-bid-review-reader";
 import type { AuctionReader } from "../../modules/procurement/application/auction-reader";
 import type { AuctionRosterReader } from "../../modules/procurement/application/auction-roster-reader";
@@ -76,6 +83,8 @@ import {
   MY_FLOOR_BID_READER,
   ANALYSIS_TIME_SERIES_READER,
   MARKET_SEAT_ADMIN_STORE,
+  OPERATOR_FIRM_READER,
+  OPERATOR_RECENT_FIRM_STORE,
 } from "./database.tokens";
 import { createUnitOfWork, type UnitOfWork } from "./unit-of-work";
 
@@ -101,6 +110,8 @@ export interface DatabaseModuleOverrides {
   readonly floorLineReader?: FloorLineReader;
   readonly codeReader?: CodeReader;
   readonly bidDisplayLedger?: BidDisplayLedger;
+  readonly operatorFirmReader?: OperatorFirmReader;
+  readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
 }
 
 @Global()
@@ -279,6 +290,20 @@ export class DatabaseModule {
             ?? new DrizzleMarketSeatAdminStore(connection.database as unknown as SeatAssignmentDatabase),
       },
       {
+        provide: OPERATOR_FIRM_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): OperatorFirmReader =>
+          overrides.operatorFirmReader ?? new DrizzleOperatorFirmReader(connection.database),
+      },
+      {
+        // 남기기와 잘라 내기를 한 transaction에서 하므로 연결을 든다. 넣을 값의 출처가 아니라 장부와 같은 transaction에 묶지 않는다.
+        provide: OPERATOR_RECENT_FIRM_STORE,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): OperatorRecentFirmStore =>
+          overrides.operatorRecentFirmStore
+            ?? new DrizzleOperatorRecentFirmStore(connection.database as unknown as OperatorRecentFirmDatabase),
+      },
+      {
         provide: OPEN_AUCTION_FILTER_COUNTS_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): OpenAuctionFilterCountsReader =>
@@ -295,6 +320,8 @@ export class DatabaseModule {
         REGION_PREFERENCE_REPOSITORY,
         FILTER_COMBINATION_REPOSITORY,
         MARKET_SEAT_ADMIN_STORE,
+        OPERATOR_FIRM_READER,
+        OPERATOR_RECENT_FIRM_STORE,
         OPEN_AUCTION_FILTER_COUNTS_READER,
         ELIGIBILITY_AREA_READER,
         DATABASE_READINESS,

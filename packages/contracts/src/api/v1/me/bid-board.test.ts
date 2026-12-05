@@ -95,10 +95,30 @@ describe("오늘 투찰 공개 계약", () => {
     expect(myBidBoardQuerySchema.safeParse({ eligibilityArea: "15653" }).success).toBe(false);
   });
 
+  test("둘러볼 업체는 숫자 id로만 받는다 — 이름이나 사업자번호로 업체를 가리키지 않는다", () => {
+    expect(myBidBoardQuerySchema.parse({ firm: "1946" })).toEqual({ firm: "1946" });
+    expect(myBidBoardQuerySchema.safeParse({ firm: "0" }).success).toBe(false);
+    expect(myBidBoardQuerySchema.safeParse({ firm: "청솔푸드" }).success).toBe(false);
+    expect(myBidBoardQuerySchema.safeParse({ firm: "123-45-67890" }).success).toBe(false);
+  });
+
+  test("둘러보기 머리는 요청할 때만 싣고 업체 하나와 그 업체가 넣은 지역 코드를 왕복한다", () => {
+    const browse = {
+      firm: { supplierPartyId: "1946", supplierLabel: "가나식품", businessNumber: "1234567890" },
+      eligibilityAreas: [{ codeValueId: "15653", code: "4825", scheme: "eat:eligibility-area", label: "김해시" }],
+    };
+    expect(myBidBoardV1ResponseSchema.parse({ ...boardFixture(), browse })).toEqual({ ...boardFixture(), browse });
+    // 둘러보기 없는 응답은 옛 모양 그대로다. 옛 web이 strict 응답 검증으로 깨지지 않게 key를 늘 싣지 않는다.
+    expect("browse" in myBidBoardV1ResponseSchema.parse(boardFixture())).toBe(false);
+    const named = { ...browse, firm: { ...browse.firm, canonicalName: "가나식품" } };
+    expect(myBidBoardV1ResponseSchema.safeParse({ ...boardFixture(), browse: named }).success).toBe(false);
+  });
+
   test("bid-board 경로를 server 소유 operation 하나에서 파생한다", () => {
     const operation = myBidBoardV1Operations.getMyBidBoard;
     expect(operation.buildPath({ path: undefined })).toBe("/api/v1/me/bid-board");
     expect(operation.problemResponses[403]).toBeDefined();
+    expect(operation.problemResponses[404]).toBeDefined();
     const found = publicHttpOperationRegistry.filter((candidate) => candidate.operationId === "getMyBidBoard");
     expect(found).toHaveLength(1);
     expect(found[0]?.implementationOwner).toBe("server");

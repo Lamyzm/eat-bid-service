@@ -5,8 +5,10 @@ import { kstDateTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { eligibilityAreaSchema, maxEligibilityAreaSelection } from "../../../values/eligibility-area";
 import { moneyWireSchema } from "../../../values/money";
 import { bidRateWireSchema } from "../../../values/rate";
+import { supplierFirmSchema } from "../../../values/supplier-firm";
 import {
   bidPositionMarketEvidenceSchema,
   bidPositionMarketPickReasonSchema,
@@ -72,6 +74,16 @@ export const bidBoardMarketPickSchema = bidPositionMarketPickSchema.omit({ resul
 }).meta({ id: "BidBoardMarketPick" });
 
 /**
+ * 운영자가 `firm`으로 업체 하나를 둘러볼 때만 싣는다(#251, 응답 key는 opt-in으로만 더한다). 공고는 그 업체가 맞춤 창에서 하한
+ * 90 공고에 넣은 eaT 참가제한지역 코드와 정확히 같은 지역의 공고다(AGENTS 6). 워크스페이스 관심 지역은 쓰지 않는다. 넣은 공고가
+ * 없는 업체는 지역이 비고 행도 없다.
+ */
+export const bidBoardBrowseSchema = z.strictObject({
+  firm: supplierFirmSchema,
+  eligibilityAreas: z.array(eligibilityAreaSchema).max(maxEligibilityAreaSelection),
+}).meta({ id: "BidBoardBrowse" });
+
+/**
  * 관심 지역을 확인하지 않은 워크스페이스는 행이 없다. 지역 없이 전국 공고를 펼치면 "내 시장"이 아닌 공고에 맞춤 금액이
  * 붙는다(PDR-0001: 지역은 사용자가 정한다).
  */
@@ -85,6 +97,8 @@ export const myBidBoardV1ResponseSchema = z.discriminatedUnion("regionPreference
     marketPick: bidBoardMarketPickSchema,
     // `include=morning-habit`으로 요청할 때만 싣는다. 결정 시각과 근거는 공고와 무관해 머리에 한 번 싣는다.
     morningHabit: morningHabitMethodSchema.optional(),
+    // `firm`으로 요청할 때만 싣는다. 둘러보기는 관심 지역을 보지 않으므로 늘 이 갈래다.
+    browse: bidBoardBrowseSchema.optional(),
     // 서버가 열린 공고 목록을 쪽 상한(200건 × 5쪽)까지 따라 읽고 하한율로 거른 결과다.
     rows: z.array(bidBoardRowSchema).max(1000),
     // 쪽 상한에 닿아 늦게 마감하는 공고 일부를 읽지 못했다. 빠졌다는 사실은 화면이 말해야 한다.
@@ -101,3 +115,4 @@ export type MyBidBoardV1Response = z.infer<typeof myBidBoardV1ResponseSchema>;
 export type BidBoardRowWire = z.infer<typeof bidBoardRowSchema>;
 export type BidBoardMarketCellWire = z.infer<typeof bidBoardMarketCellSchema>;
 export type BidBoardMarketPickWire = z.infer<typeof bidBoardMarketPickSchema>;
+export type BidBoardBrowseWire = z.infer<typeof bidBoardBrowseSchema>;

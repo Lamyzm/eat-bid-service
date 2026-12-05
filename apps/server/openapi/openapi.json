@@ -1713,6 +1713,26 @@
         "pattern": "^(?:0|[1-9][0-9]{0,4})\\.[0-9]{4}$",
         "type": "string"
       },
+      "BidBoardBrowse": {
+        "additionalProperties": false,
+        "properties": {
+          "eligibilityAreas": {
+            "items": {
+              "$ref": "#/components/schemas/EligibilityArea"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "firm": {
+            "$ref": "#/components/schemas/SupplierFirm"
+          }
+        },
+        "required": [
+          "firm",
+          "eligibilityAreas"
+        ],
+        "type": "object"
+      },
       "BidBoardMarketCell": {
         "oneOf": [
           {
@@ -5072,6 +5092,13 @@
               "asOf": {
                 "$ref": "#/components/schemas/InstantText"
               },
+              "browse": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/BidBoardBrowse"
+                  }
+                ]
+              },
               "closesBeforeDate": {
                 "$ref": "#/components/schemas/KstDateText"
               },
@@ -5708,6 +5735,14 @@
         "description": "Source-computed bid-rate percentage-points text with exactly three fractional digits and at most twelve integer digits, optionally negative; not capped at 100 because bids above the planned price are observed, and negative values are observed too.",
         "maxLength": 17,
         "pattern": "^(?:(?:0|[1-9][0-9]{0,11})\\.[0-9]{3}|-(?:[1-9][0-9]{0,11}\\.[0-9]{3}|0\\.(?:[0-9]{2}[1-9]|[0-9][1-9][0-9]|[1-9][0-9]{2})))$",
+        "type": "string"
+      },
+      "ObservedBusinessNumberText": {
+        "description": "Ten-digit business registration number as observed in eaT source data, without check-digit validation.",
+        "example": "1248100998",
+        "maxLength": 10,
+        "minLength": 10,
+        "pattern": "^[0-9]{10}$",
         "type": "string"
       },
       "OpenAuction": {
@@ -6371,6 +6406,68 @@
         ],
         "type": "object"
       },
+      "OperatorFirmCandidate": {
+        "additionalProperties": false,
+        "properties": {
+          "businessNumber": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ObservedBusinessNumberText"
+              }
+            ],
+            "nullable": true
+          },
+          "lastOpenedAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "latestEligibilityAreas": {
+            "items": {
+              "$ref": "#/components/schemas/EligibilityArea"
+            },
+            "maxItems": 200,
+            "nullable": true,
+            "type": "array"
+          },
+          "supplierLabel": {
+            "maxLength": 200,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "supplierPartyId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "supplierPartyId",
+          "supplierLabel",
+          "businessNumber",
+          "lastOpenedAt",
+          "latestEligibilityAreas"
+        ],
+        "type": "object"
+      },
+      "OperatorFirmSearchV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "firms": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorFirmCandidate"
+            },
+            "maxItems": 20,
+            "type": "array"
+          }
+        },
+        "required": [
+          "firms"
+        ],
+        "type": "object"
+      },
       "OperatorMarketSeat": {
         "additionalProperties": false,
         "properties": {
@@ -6436,6 +6533,54 @@
         "required": [
           "seats",
           "asOf"
+        ],
+        "type": "object"
+      },
+      "OperatorRecentFirm": {
+        "additionalProperties": false,
+        "properties": {
+          "businessNumber": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ObservedBusinessNumberText"
+              }
+            ],
+            "nullable": true
+          },
+          "supplierLabel": {
+            "maxLength": 200,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "supplierPartyId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "viewedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          }
+        },
+        "required": [
+          "supplierPartyId",
+          "supplierLabel",
+          "businessNumber",
+          "viewedAt"
+        ],
+        "type": "object"
+      },
+      "OperatorRecentFirmsV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "firms": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorRecentFirm"
+            },
+            "maxItems": 10,
+            "type": "array"
+          }
+        },
+        "required": [
+          "firms"
         ],
         "type": "object"
       },
@@ -6960,6 +7105,35 @@
         "maxLength": 64,
         "minLength": 1,
         "type": "string"
+      },
+      "SupplierFirm": {
+        "additionalProperties": false,
+        "description": "One eaT supplier party: numeric identity plus its latest observed roster name and observed business number.",
+        "properties": {
+          "businessNumber": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ObservedBusinessNumberText"
+              }
+            ],
+            "nullable": true
+          },
+          "supplierLabel": {
+            "maxLength": 200,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "supplierPartyId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "supplierPartyId",
+          "supplierLabel",
+          "businessNumber"
+        ],
+        "type": "object"
       },
       "Wgs84Coordinate": {
         "additionalProperties": false,
@@ -9256,6 +9430,17 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "firm",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              ]
+            }
           }
         ],
         "responses": {
@@ -9298,6 +9483,16 @@
               }
             },
             "description": "운영자 권한 없음, 신뢰하지 않는 Origin 또는 계정 초기화 미완료"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "둘러볼 업체(`firm`)가 없음"
           },
           "500": {
             "content": {
@@ -10764,6 +10959,89 @@
         ]
       }
     },
+    "/api/v1/operator/firms": {
+      "get": {
+        "operationId": "searchOperatorFirms",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "minLength": 2,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFirmSearchV1Response"
+                }
+              }
+            },
+            "description": "업체 검색 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "검색어가 유효하지 않음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "사업자번호(전부나 앞부분) 또는 eaT 업체명 일부로 업체를 찾는다. 후보마다 가장 최근에 오른 명단의 개찰 시각과 그 공고의 참가제한지역을 싣는다.",
+        "tags": [
+          "운영자 업체 둘러보기"
+        ]
+      }
+    },
     "/api/v1/operator/market-seats": {
       "get": {
         "operationId": "listOperatorMarketSeats",
@@ -11085,6 +11363,159 @@
         "summary": "자리를 지금 시각에서 끝낸다. 행을 지우지 않고 끝을 자르며, 마감 전 공고는 다음 요청에서 다른 후보에게 간다.",
         "tags": [
           "운영자 시장 자리"
+        ]
+      }
+    },
+    "/api/v1/operator/recent-firms": {
+      "get": {
+        "operationId": "listOperatorRecentFirms",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorRecentFirmsV1Response"
+                }
+              }
+            },
+            "description": "최근 본 업체 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "요청한 운영자가 최근에 고른 업체를 마지막으로 본 시각이 늦은 것부터 낸다.",
+        "tags": [
+          "운영자 업체 둘러보기"
+        ]
+      }
+    },
+    "/api/v1/operator/recent-firms/{supplierPartyId}": {
+      "put": {
+        "operationId": "recordOperatorRecentFirm",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "supplierPartyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorRecentFirmsV1Response"
+                }
+              }
+            },
+            "description": "남긴 뒤의 최근 본 업체"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "업체 번호 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "업체가 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "고른 업체를 요청한 운영자의 최근 본 업체 맨 앞에 남기고 바뀐 목록을 돌려준다. 같은 업체를 다시 고르면 시각만 바뀐다.",
+        "tags": [
+          "운영자 업체 둘러보기"
         ]
       }
     },

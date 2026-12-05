@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261105071440_auth_account_drop_issuer/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261205132149_operator_recent_firm/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20261105071440_auth_account_drop_issuer`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 23개.
+Drizzle 마이그레이션 `20261205132149_operator_recent_firm`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 24개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -124,6 +124,11 @@ erDiagram
         timestamptz revoked_at
         text reason
     }
+    operator_recent_firm {
+        bigint principal_id PK, FK
+        bigint supplier_party_id PK
+        timestamptz viewed_at
+    }
     principal {
         bigint principal_id PK
         timestamptz created_at
@@ -209,6 +214,7 @@ erDiagram
     principal ||--o{ market_seat_event : "actor_principal_id"
     principal ||--o{ operator_grant : "granted_by_principal_id"
     principal ||--o{ operator_grant : "principal_id"
+    principal ||--o{ operator_recent_firm : "principal_id"
     principal ||--o{ principal_default_workspace : "principal_id"
     principal ||--o{ registered_business : "registered_by_principal_id"
     principal ||--o{ registered_business_location : "updated_by_principal_id"
