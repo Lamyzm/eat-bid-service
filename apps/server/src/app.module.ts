@@ -25,6 +25,8 @@ import type { RegionPreferenceRepository } from "./modules/account/application/r
 import { AccountModule } from "./modules/account/account.module";
 import { EntitlementModule } from "./modules/entitlement/entitlement.module";
 import type { MarketSeatAdminStore } from "./modules/entitlement/application/market-seat-admin-store";
+import type { OperatorFirmReader } from "./modules/procurement/application/operator-firm-reader";
+import type { OperatorRecentFirmStore } from "./modules/procurement/application/operator-recent-firm-store";
 import { ProcurementModule } from "./modules/procurement/procurement.module";
 import { ReferenceModule } from "./modules/reference/reference.module";
 
@@ -57,6 +59,8 @@ export class AppModule {
           operatorGrantReader: runtime.operatorGrantReader,
           regionPreferenceRepository: runtime.regionPreferenceRepository,
           marketSeatAdminStore: runtime.marketSeatAdminStore,
+          operatorFirmReader: runtime.operatorFirmReader,
+          operatorRecentFirmStore: runtime.operatorRecentFirmStore,
         }),
         AuthModule.forRuntime({ sessionAuthenticator: runtime.sessionAuthenticator ?? null }),
         HealthModule.forState(runtime.readiness),
@@ -87,6 +91,8 @@ export interface AppModuleRuntime {
   readonly operatorGrantReader?: OperatorGrantReader;
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
   readonly marketSeatAdminStore?: MarketSeatAdminStore;
+  readonly operatorFirmReader?: OperatorFirmReader;
+  readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly connection?: ManagedDatabase;
   readonly sessionAuthenticator?: SessionAuthenticator | null;
   readonly testOnlyImports?: readonly Type[];

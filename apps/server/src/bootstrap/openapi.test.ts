@@ -66,9 +66,13 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/region-preference",
       // 운영자 시장 자리다(ADR 0071 결정 9). 자리 교체 뒤에도 운영자 전용이라 사장님 응답과 resource를 나눴다.
       // 연장·회수는 상태 변경 명령이라 자리 아래 동사 이름 segment다.
+      // 운영자가 업체를 찾아 둘러보는 검색과 운영자 계정마다 남는 최근 본 업체다(#251).
+      "/api/v1/operator/firms",
       "/api/v1/operator/market-seats",
       "/api/v1/operator/market-seats/{marketSeatId}/extension",
       "/api/v1/operator/market-seats/{marketSeatId}/revocation",
+      "/api/v1/operator/recent-firms",
+      "/api/v1/operator/recent-firms/{supplierPartyId}",
       "/api/v1/operator/workspaces",
       "/api/v1/session",
       "/health/live",
@@ -109,13 +113,16 @@ describe("canonical OpenAPI 산출물", () => {
         "listMyFilterCombinations",
         "listOpenAuctions",
         "listOperatorMarketSeats",
+        "listOperatorRecentFirms",
         "listOperatorWorkspaces",
         "previewRegionCoverage",
         "putMyRegionPreference",
+        "recordOperatorRecentFirm",
         "registerMyBusiness",
         "revokeMarketSeat",
         "revokeMyBusiness",
         "saveMyFilterCombination",
+        "searchOperatorFirms",
         "setMyBusinessLocation",
         "summarizeOpenAuctions",
       ]);

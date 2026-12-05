@@ -17,6 +17,7 @@ import { analysisTimeSeriesResponse } from './analysis-time-series-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
 import { floorLinesResponse } from './floor-lines-fixture';
 import { myBidBoardResponse } from './my-bid-board-fixture';
+import { operatorFirmsResponse } from './operator-firms-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
 import { myBidReviewResponse } from './my-bid-review-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
@@ -269,6 +270,12 @@ Bun.serve({
       return new Response(null, { status: 204 });
     }
     countRequest(pathname);
+
+    // 운영자 업체 막대는 최근 본 업체를 서버에서, 검색 후보를 브라우저에서 읽고, 고른 업체를 PUT으로 남긴다(#251). 이 셋만
+    // GET 문턱 앞에 둔다 — 뒤에 두면 남기기가 405로 돌아와 화면이 "남기지 못했어요"를 띄운 채로만 검증된다.
+    const operatorFirms = operatorFirmsResponse(request);
+    if (operatorFirms) return operatorFirms;
+
     if (request.method !== 'GET') return new Response(null, { status: 405 });
 
     // 로그인 게이트가 걸린 뒤로 업무 화면은 세션 계약을 먼저 읽는다. 이 fixture가 답하지 않으면
@@ -328,8 +335,6 @@ Bun.serve({
       return Response.json(staleAuctionResponse(STALE_AUCTION_ID));
     if (pathname === auctionPath(FAILURE_AUCTION_ID)) return problemResponse(503);
     if (pathname === auctionPath(MISSING_AUCTION_ID)) return problemResponse(404);
-
-
 
     // 분석판은 공고를 읽은 직후 기본 조건의 시간축을 함께 읽는다. 이 응답이 없으면 화면이 조건 막대가
     // 아니라 오류 경계에서 멈춘다(2026-09-18 CI 회차 35288060366).

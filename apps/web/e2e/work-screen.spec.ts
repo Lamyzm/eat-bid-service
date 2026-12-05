@@ -114,12 +114,17 @@ test.describe('운영자 사업장 2곳', () => {
     await expect(page.getByText('장유고등학교')).toHaveCount(0);
   });
 
-  test('본문에서 누를 수 있는 것은 마감일 칩뿐이고 링크·복사 단추가 없다', async ({ page }) => {
+  test('운영자 업체 막대 밖의 본문에서 누를 수 있는 것은 마감일 칩뿐이고 링크·복사 단추가 없다', async ({
+    page
+  }) => {
     await openWork(page, 1366);
     const screen = page.locator('[data-slot="work-screen"]');
     const chips = page.getByRole('group', { name: '마감일' }).getByRole('button');
     await expect(chips).toHaveCount(5);
-    await expect(screen.getByRole('button')).toHaveCount(5);
+    // 운영자 업체 막대의 단추는 최근 본 업체 칩 둘뿐이다. 둘러보지 않을 때는 `내 업체로`가 없다.
+    const tools = page.getByRole('group', { name: '업체 둘러보기' });
+    await expect(tools.getByRole('button')).toHaveCount(2);
+    await expect(screen.getByRole('button')).toHaveCount(5 + 2);
     await expect(screen.getByRole('link')).toHaveCount(0);
     await expect(screen.getByRole('textbox')).toHaveCount(0);
     // 본문 밖에서 누를 수 있는 것은 메뉴(넣을 공고가 지금 화면)·명암 전환·메뉴 접기·계정뿐이다. 오른쪽 도구 줄은 없다.
@@ -129,6 +134,97 @@ test.describe('운영자 사업장 2곳', () => {
       'page'
     );
     await expect(page.getByLabel('전역 바로가기')).toHaveCount(0);
+  });
+});
+
+test.describe('운영자 업체 둘러보기', () => {
+  test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
+
+  test('업체 검색과 최근 본 업체 칩은 제목 줄에 서고 둘러보지 않을 때는 내 업체로가 없다', async ({
+    page
+  }) => {
+    await openWork(page, 1366);
+    const heading = await page.getByRole('heading', { name: '넣을 공고', level: 1 }).boundingBox();
+    const search = await page.getByRole('combobox', { name: '업체 검색' }).boundingBox();
+    // 제목과 검색 칸의 세로 가운데가 같은 줄이다. 따로 한 줄을 차지하면 첫 화면 공고 줄이 한 줄씩 밀린다.
+    expect(
+      Math.abs(heading!.y + heading!.height / 2 - (search!.y + search!.height / 2))
+    ).toBeLessThan(16);
+    const recent = page.getByRole('group', { name: '최근 본 업체' });
+    await expect(recent.getByRole('button', { name: '가나식품' })).toBeVisible();
+    await expect(recent.getByRole('button', { name: '다라유통' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '내 업체로' })).toHaveCount(0);
+  });
+
+  test('최근 칩을 누르면 그 업체 하나의 값과 둘러보기 줄이 보이고 내 업체로 돌아온다', async ({
+    page
+  }) => {
+    await openWork(page, 1366);
+    await page
+      .getByRole('group', { name: '최근 본 업체' })
+      .getByRole('button', { name: '가나식품' })
+      .click();
+    await expect(page).toHaveURL(/[?&]firm=7701\b/);
+    await expect(page.getByText('가나식품 · 김해시 공고 · 둘러보기')).toBeVisible();
+    const panel = page.getByRole('complementary', { name: '10월 값' });
+    await expect(panel).toContainText('가나식품88.641%');
+    await expect(panel).not.toContainText('신성유통');
+    await expect(
+      page.getByRole('group', { name: '최근 본 업체' }).getByRole('button', { name: '가나식품' })
+    ).toHaveAttribute('aria-current', 'true');
+    await page.getByRole('button', { name: '내 업체로' }).click();
+    await expect(page).not.toHaveURL(/firm=/);
+    await expect(panel).toContainText('오뚜기축산88.641%');
+    await expect(page.getByText('· 둘러보기')).toHaveCount(0);
+  });
+
+  test('업체를 바꿔 고르면 그 업체가 칩 맨 앞에 서고 새로 고쳐도 남는다', async ({ page }) => {
+    await openWork(page, 1366);
+    const recent = page.getByRole('group', { name: '최근 본 업체' });
+    await recent.getByRole('button', { name: '다라유통' }).click();
+    await expect(page).toHaveURL(/[?&]firm=7702$/);
+    await expect(page.getByText('다라유통 · 창원시, 경남 공고 · 둘러보기')).toBeVisible();
+    await expect(recent.getByRole('button').first()).toHaveText('다라유통');
+    await page.reload();
+    await expect(
+      page.getByRole('group', { name: '최근 본 업체' }).getByRole('button').first()
+    ).toHaveText('다라유통');
+  });
+
+  test('검색 칸에 이름 일부를 적으면 후보가 사업자번호·최근 개찰일과 함께 뜨고 고르면 그 업체를 둘러본다', async ({
+    page
+  }) => {
+    await openWork(page, 1366);
+    await page.getByRole('combobox', { name: '업체 검색' }).fill('가나');
+    const option = page.getByRole('option', { name: /가나식품/ });
+    await expect(option).toContainText('900-00-00016');
+    await expect(option).toContainText('마지막 개찰 2026년 10월 20일 · 김해시 공고');
+    await option.click();
+    await expect(page).toHaveURL(/[?&]firm=7701\b/);
+    await expect(page.getByText('가나식품 · 김해시 공고 · 둘러보기')).toBeVisible();
+  });
+
+  test('모르는 업체 번호로 열면 그 업체를 찾지 못했다고 말하고 막대와 내 업체로는 남는다', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1366, height: HEIGHT });
+    await page.goto('/work?firm=999');
+    await expect(
+      page.getByText('그런 업체를 찾지 못했어요. 업체 검색에서 다시 고르세요.')
+    ).toBeVisible();
+    await expect(page.getByRole('combobox', { name: '업체 검색' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '내 업체로' })).toBeVisible();
+  });
+});
+
+test.describe('운영자가 아닌 계정', () => {
+  test.use({ storageState: signedInStorageState('127.0.0.1') });
+
+  test('운영자가 아니면 업체 막대가 없다', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: HEIGHT });
+    await page.goto('/work');
+    await expect(page.getByRole('heading', { name: '넣을 공고', level: 1 })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: '업체 검색' })).toHaveCount(0);
   });
 });
 

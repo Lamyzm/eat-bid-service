@@ -40,6 +40,8 @@ import type { EligibilityAreaReader } from "./application/eligibility-area-reade
 import { ListEligibilityAreas, PreviewRegionCoverage } from "./application/preview-region-coverage";
 import { EligibilityAreaController } from "./presentation/http/eligibility-area.controller";
 import type { OpenAuctionReader } from "./application/open-auction-reader";
+import type { OperatorFirmReader } from "./application/operator-firm-reader";
+import { OperatorFirmModule } from "./operator-firm.module";
 import { AuctionController } from "./presentation/http/auction.controller";
 import { MyBidObservationsController } from "./presentation/http/my-bid-observations.controller";
 import { AnalysisController } from "./presentation/http/analysis.controller";
@@ -64,6 +66,7 @@ import {
   ELIGIBILITY_AREA_READER,
   OPEN_AUCTION_READER,
   OPEN_AUCTION_SUMMARY_READER,
+  OPERATOR_FIRM_READER,
   OWN_BID_READER,
   MARKET_ROUND_READER,
   MORNING_HABIT_READER,
@@ -231,9 +234,13 @@ const previewRegionCoverageProvider = {
 };
 
 // 오늘 투찰은 관심 지역을 query가 아니라 저장소에서 읽고(조합 건수와 같은 이유), 맞춤 배수는 공고 상세와 같은 결정 하나를 쓴다.
+// 운영자 둘러보기(#251)는 업체 port로 지역만 정하고 나머지는 같은 port를 쓴다.
 const getMyBidBoardProvider = {
   provide: GetMyBidBoard,
-  inject: [OPEN_AUCTION_READER, REGION_PREFERENCE_REPOSITORY, DecideMarketPick, DecideMorningHabitPick, CLOCK, QuietBidDisplayLedger],
+  inject: [
+    OPEN_AUCTION_READER, REGION_PREFERENCE_REPOSITORY, DecideMarketPick, DecideMorningHabitPick, CLOCK, QuietBidDisplayLedger,
+    OPERATOR_FIRM_READER,
+  ],
   useFactory: (
     reader: OpenAuctionReader,
     regions: RegionPreferenceRepository,
@@ -241,7 +248,8 @@ const getMyBidBoardProvider = {
     decideMorningHabit: DecideMorningHabitPick,
     clock: Clock,
     ledger: QuietBidDisplayLedger,
-  ) => new GetMyBidBoard(reader, regions, decideMarketPick, decideMorningHabit, clock, ledger),
+    firms: OperatorFirmReader,
+  ) => new GetMyBidBoard(reader, regions, decideMarketPick, decideMorningHabit, clock, ledger, firms),
 };
 
 // 복기는 오늘 투찰과 같은 맞춤 결정을 그 달 기준으로 돌린다. 달 목록·회차·장부는 한 스냅샷에서 읽는다.
@@ -279,6 +287,7 @@ const findMyBidObservationsProvider = {
 };
 
 @Module({
+  imports: [OperatorFirmModule],
   controllers: [
     AnalysisController,
     FloorLinesController,

@@ -2,11 +2,12 @@
 import { moneyCodec, type BidBoardMarketPickWire, type BidBoardRowWire, type MyBidBoardV1Response } from "@eatbid/contracts";
 import { z } from "zod";
 
-import { bidRateWire, bigintText, instantText } from "../../../../platform/http/wire";
+import { bidRateWire, bigintText, codeReferenceWire, instantText } from "../../../../platform/http/wire";
 import type { MarketPickDecision } from "../../application/decide-market-pick";
 import type { MyBidBoardRecord, MyBidBoardRowRecord } from "../../application/get-my-bid-board";
 import { BID_POSITION_RULE } from "../../domain/bid-position-rule";
 import { marketPositionWire, morningHabitCellWire, morningHabitMethodWire, ruleResultWire } from "./auction-bid-position.presenter";
+import { supplierFirmWire } from "./operator-firm.presenter";
 
 function marketPickHeadWire(decision: MarketPickDecision): BidBoardMarketPickWire {
   const { method, window } = decision;
@@ -70,6 +71,13 @@ export function toMyBidBoardResponse(record: MyBidBoardRecord): MyBidBoardV1Resp
     },
     marketPick: marketPickHeadWire(record.decision),
     ...(record.habit === null ? {} : { morningHabit: morningHabitMethodWire(record.habit.method, record.habit.decidedAt) }),
+    // 둘러보기일 때만 key를 싣는다. 기본 화면 응답에 key가 생기면 배포 중 옛 web이 strict 응답 검증으로 거부한다.
+    ...(record.browse === null ? {} : {
+      browse: {
+        firm: supplierFirmWire(record.browse),
+        eligibilityAreas: record.browse.market.areas.map((entry) => codeReferenceWire(entry.area)),
+      },
+    }),
     rows: record.rows.map((row) => rowWire(row, record.habit !== null)),
     truncated: record.truncated,
   };

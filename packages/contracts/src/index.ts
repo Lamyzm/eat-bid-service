@@ -27,6 +27,7 @@ export * from "./values/money";
 export * from "./values/provenance";
 export * from "./values/rate";
 export * from "./values/source-coded-value";
+export * from "./values/supplier-firm";
 export * from "./resources/account/region-preference";
 export * from "./resources/account/workspace";
 export * from "./resources/procurement/classification";

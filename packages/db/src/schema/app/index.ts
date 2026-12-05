@@ -5,6 +5,7 @@ export * from "./bid-display-records.js";
 export * from "./filter-combinations.js";
 export * from "./market-seats.js";
 export * from "./operator-grants.js";
+export * from "./operator-recent-firms.js";
 export * from "./principals.js";
 export * from "./region-preferences.js";
 export * from "./registered-businesses.js";

@@ -9,6 +9,7 @@ import { parseEnvironment } from "../platform/config/environment";
 import type { AccountRepository } from "../modules/account/application/account-repository";
 import type { RegionPreferenceRecord, RegionPreferenceRepository } from "../modules/account/application/region-preference-repository";
 import type { OpenAuctionReader, OpenAuctionRecord } from "../modules/procurement/application/open-auction-reader";
+import type { OperatorFirmMarketRecord, OperatorFirmReader } from "../modules/procurement/application/operator-firm-reader";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
 
@@ -66,7 +67,13 @@ const kimhae: RegionPreferenceRecord = {
 const path = myBidBoardV1Operations.getMyBidBoard.buildPath({ path: undefined });
 
 async function withServer(
-  options: { readonly grants: OperatorGrantReader; readonly preference?: RegionPreferenceRecord; readonly reader?: OpenAuctionReader },
+  options: {
+    readonly grants: OperatorGrantReader;
+    readonly preference?: RegionPreferenceRecord;
+    readonly reader?: OpenAuctionReader;
+    readonly firms?: OperatorFirmReader;
+    readonly regionPreferenceRepository?: RegionPreferenceRepository;
+  },
   run: (server: Server) => Promise<void>,
 ): Promise<void> {
   const runtime = await createApp({
@@ -75,7 +82,8 @@ async function withServer(
     logWriter: () => undefined,
     databaseReadiness: { isReady: () => true },
     openAuctionReader: options.reader ?? openAuctionReader,
-    regionPreferenceRepository: regions(options.preference ?? kimhae),
+    regionPreferenceRepository: options.regionPreferenceRepository ?? regions(options.preference ?? kimhae),
+    operatorFirmReader: options.firms,
     accountRepository,
     operatorGrantReader: options.grants,
     sessionAuthenticator: signedInSessionAuthenticator,
@@ -155,6 +163,66 @@ describe("세션의 운영자 표시(배포 중 옛 web 보호)", () => {
       expect(opted.status).toBe(200);
       expect(opted.body).toMatchObject({ state: "active", operator: true });
       expect((await request(server).get(`${sessionPath}?include=everything`)).status).toBe(400);
+    });
+  });
+});
+
+describe("운영자 둘러보기 HTTP 경계", () => {
+  const browsed: OperatorFirmMarketRecord = {
+    supplierPartyId: 9_007_199_254_740_993n,
+    supplierLabel: "가나식품",
+    businessNumber: "9000000016",
+    market: {
+      rounds: 40,
+      areas: [{ area: { codeValueId: 15653n, code: "15653", scheme: "eat:eligibility-area", label: "경남/김해시" }, rounds: 40 }],
+    },
+  };
+  const firms = (reads: bigint[] = []): OperatorFirmReader => ({
+    search: async () => [],
+    read: async (supplierPartyId) => {
+      reads.push(supplierPartyId);
+      return supplierPartyId === browsed.supplierPartyId ? browsed : null;
+    },
+  });
+  // 둘러보기는 요청자 관심 지역을 읽지 않는다. 읽으면 이 저장소가 실패해 응답이 503이 된다.
+  const unreadableRegions = {
+    readPreference: async () => { throw new Error("둘러보기는 관심 지역을 읽지 않는다"); },
+  } as unknown as RegionPreferenceRepository;
+
+  test("업체를 고르면 그 업체와 공고를 고른 지역을 싣고, 고르지 않은 요청에는 그 key가 없다", async () => {
+    await withServer({ grants: granted, firms: firms(), regionPreferenceRepository: unreadableRegions }, async (server) => {
+      const response = await request(server).get(`${path}?firm=9007199254740993`);
+      expect(response.status).toBe(200);
+      expect(myBidBoardV1ResponseSchema.safeParse(response.body).success).toBe(true);
+      expect(response.body.browse).toEqual({
+        firm: { supplierPartyId: "9007199254740993", supplierLabel: "가나식품", businessNumber: "9000000016" },
+        eligibilityAreas: [{ codeValueId: "15653", code: "15653", scheme: "eat:eligibility-area", label: "경남/김해시" }],
+      });
+      expect(response.body.rows).toHaveLength(1);
+    });
+    await withServer({ grants: granted, firms: firms() }, async (server) => {
+      const plain = await request(server).get(path);
+      expect(plain.status).toBe(200);
+      expect("browse" in plain.body).toBe(false);
+    });
+  });
+
+  test("없는 업체는 404 Problem이고 형식이 틀린 업체 번호는 400이다", async () => {
+    await withServer({ grants: granted, firms: firms() }, async (server) => {
+      const missing = await request(server).get(`${path}?firm=5`);
+      expect(missing.status).toBe(404);
+      expect(missing.headers["content-type"]).toContain("application/problem+json");
+      expect(missing.body.code).toBe("NOT_FOUND");
+      expect((await request(server).get(`${path}?firm=abc`)).status).toBe(400);
+      expect((await request(server).get(`${path}?firm=0`)).status).toBe(400);
+    });
+  });
+
+  test("운영자가 아니면 업체를 골라도 403이고 업체를 읽지 않는다", async () => {
+    const reads: bigint[] = [];
+    await withServer({ grants: { hasActiveGrant: async () => false }, firms: firms(reads) }, async (server) => {
+      expect((await request(server).get(`${path}?firm=9007199254740993`)).status).toBe(403);
+      expect(reads).toEqual([]);
     });
   });
 });
