@@ -159,6 +159,10 @@ Source adapter는 transport/payload 해석만 담당하고 canonical projector�
 normalized interchange를 검증한다. dataplane은 product server HTTP를 거치지 않고 제한된 DB role로
 발행한다.
 
+학습 맞춤([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md))의 `learned-pick-train`·`learned-pick-values`는 같은 소스에서 만든 `learn` 이미지 꼴에 있다.
+CPU torch가 Alpine에 설치되지 않고, 수집 파드까지 큰 이미지를 받게 하지 않으려는 것이다. 모형과 공고별 값은 mart build이고
+서버는 값이 없거나 개정본이 바뀐 공고에서 지금 계산식(이번 달 맞춤)으로 물러선다.
+
 Application `AuctionRecord`는 내부 read port이지 public wire DTO가 아니다. PostgreSQL row adapter는
 `apps/server/src/modules/procurement/infrastructure/drizzle/drizzle-auction-reader.ts`의 `AuctionRow`,
 `postgresInstant`, `mapAuctionRow`에서만 driver `Date | string`을 받아 즉시 Temporal/domain 값으로
@@ -299,6 +303,7 @@ Accepted ADR을 우선하고 같은 변경에서 이 문서를 정정한다.
 | route-centric Web 침식 | route-private presentation, capability/API public entry와 import gate | route의 업무 권위 계산·deep import 증가 |
 | browser duplicate authority | API runtime parse, URL/query/form/local state 소유권 분리 | localStorage/Zustand에 server/user fact 복제 |
 | 계약 없는 화면 선행 | canonical vertical slice와 server-contract gate | legacy endpoint 포장·수동 DTO 재등장 |
+| 학습 모형의 연구·운영 불일치 | 연구 함수로 만든 fixture 대조, 동결 모형 실자료 대조, 화면 장부 방법 `learned`(ADR 0076) | 운영 값과 연구 재계산이 공고 단위로 갈림, 김해 재생 경고가 실제 낙찰에서 재현 |
 
 미해결이지만 즉시 막지 않는 항목: 최종 운영 PostgreSQL 형태(CNPG vs managed), 인증 제공자,
 SLO 조정, 장기 raw retention 기간. 이를 구현자가 임의 선택하지 말고 사용 시점에 ADR로 확정한다.

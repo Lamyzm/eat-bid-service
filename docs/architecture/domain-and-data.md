@@ -26,6 +26,10 @@ review_trigger: authority-schema-identity-or-code-scheme-change
 권장 DB 역할은 `migrator`, `ingestor`, `projector`, `api`다. API는 `core`/`mart`를 읽고
 `app`만 쓴다. ingestor는 `ingest`만, projector는 검증된 `ingest`를 읽어 `core`/`mart`를 쓴다.
 
+dataplane이 `app`을 읽는 곳은 하나다. 학습 맞춤 값을 계산할 업체를 고르려고 `app.market_seat`·`app.seat_business_claim`
+두 표만 SELECT하고 `app`에는 쓰지 않는다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 3). 고객이 아닌 업체의 값을 만들지 않으려는
+읽기이므로 이 두 표 밖으로 넓히지 않는다.
+
 어느 수집 단계가 어느 표에 어떤 transaction 경계로 쓰는지는 [수집 쓰기 지도](ingestion-write-map.md)가
 모듈 단위로 답하고, 각 스키마의 현재 표·컬럼·외래키 모양은 [생성된 ERD](generated/)가 보여 준다.
 
@@ -314,7 +318,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 
 #### 화면 장부 (`app.bid_display_record`)
 
-서버가 오늘 투찰·공고 상세에 내보낸 방법별 추천 금액(이번 달 맞춤·전국 공식·아침 갱신의 1번·2번·한 장)의 기록이다
+서버가 오늘 투찰·공고 상세에 내보낸 방법별 추천 금액(이번 달 맞춤·전국 공식·아침 갱신의 1번·2번·한 장, 학습 맞춤의 공고별 한 장)의 기록이다
 ([ADR 0068](../adr/0068-bid-display-ledger.md)). 복기가 "그때 무엇이 보였는가"를 개찰 사실과 대조하는 권위다.
 
 - **화면 숫자 그대로다.** 배수가 아니라 기초금액 대비 %와 그때 하한율을 남긴다. 사정률은 둘의 정확한 나눗셈이다(ADR 0066).
@@ -325,6 +329,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **"내보냈다"이지 "넣었다"가 아니다.** 사용자가 eaT에 넣은 값은 `core.bid_submission` 관측만이 권위다. 장부와 개찰 명단을
   같은 이름으로 부르지 않는다.
 - 장부 이전 기간의 방법 값은 복기가 그 달 자료로 다시 계산해 보이며, 장부 값과 섞지 않고 "다시 계산한 값"으로 표시한다.
+- 학습 맞춤은 방법 `learned`, 판은 모형 sha256 앞 12자리다. 학습 맞춤 값이 없어 지금 계산식으로 물러선 줄은 실제로 보인 방법
+  (이번 달 맞춤)으로 남는다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 9).
 
 #### 시장 자리와 공고 배정 (`app.market_seat`, `app.auction_amount_assignment`)
 
@@ -348,6 +354,17 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   계산이 다른 답을 낸다) `app`에 둔다. 공고마다 `superseded_at`이 빈 줄은 하나(부분 unique)이고, 넘김·확정·정정은 이전 줄을 닫고
   새 줄을 더한다. 판정에 쓴 개정본 관측 번호, 규칙 판, 후보 자리 번호 전부를 남긴다. 공고 번호에는 화면 장부와 같은 이유로 FK를
   걸지 않는다.
+
+#### 학습 맞춤 스위치 (`app.learned_pick_enablement`)
+
+워크스페이스가 넣을 공고에서 학습 맞춤 값을 받는지의 권위다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 7). 운영자 경로만 쓴다.
+
+- **켜고 끈 기록을 지우지 않는다.** 한 줄에 켠 시각·켠 운영자·끈 시각·끈 운영자를 두고, 워크스페이스마다 끈 시각이 빈 줄은
+  하나다(부분 unique). 끄면 그 줄의 끈 시각을 채운다.
+- **같은 시장에 사업장이 둘 이상인 워크스페이스는 켜지 못한다.** 학습 맞춤은 업체 하나의 한 장만 검증됐다. 켜는 경로가 등록
+  사업장과 자리 지역을 보고 거절한다.
+- **스위치는 값 계산 대상을 바꾸지 않는다.** 어느 업체의 값을 만드는지는 자리 claim이 정하고(§7 학습 맞춤), 스위치는 서버가
+  그 값을 응답에 쓸지만 정한다. 그래서 자리를 가진 다른 워크스페이스를 켜는 일은 이 표의 한 줄이다.
 
 ### 3.6 Principal과 Workspace identity
 
@@ -608,6 +625,19 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
 강조·흐름 차트의 "같은 조건" 판정은 이 집합으로 한다. 낙찰률 분포의 `item_code_value_id` 자리는 어떤 규칙도 채우지
 않던 죽은 코호트 축이라 같은 판에서 지웠다 — 품목 코호트가 필요해지면 새 calc_version에서 명시 축으로 다시 세운다
 (PDR-0004: 품목은 코호트를 좁히지 않는다).
+
+**학습 맞춤 mart 둘([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md)).** 연구 실험실의 학습 모형 K2를 옮긴 것이고 둘 다 core 사실과 자리 claim으로
+다시 만들 수 있다.
+
+| 표 | grain | 만드는 곳 | 읽는 자리 |
+|---|---|---|---|
+| `mart.learned_pick_model` | `(build_id)` — 개찰 달 하나에 쓸 모형 한 벌 | 매달 3일 `learned-pick-train` | 값 계산, 응답 근거(판·학습 창·검증 달 비율) |
+| `mart.learned_pick_value` | `(build_id, supplier_party_id, auction_attempt_id)` | 매일 17:10·21:10 KST `learned-pick-values` | 넣을 공고의 하한 90% 줄 |
+
+값 표는 자리 claim이 가리키는 업체와, 그 워크스페이스의 자리 지역에 걸친 마감 전 하한 90% 공고만 담는다. 아래 업체 성적표를
+미룬 것과 같은 이유로 전국 업체의 값을 만들지 않는다. 줄마다 계산에 쓴 `auction_revision_id`를 남기고, 서버는 그것이 지금
+최신 개정본(관측 번호 순, ADR 0065)과 같을 때만 쓴다. 금액은 저장하지 않는다 — 서버가 배수와 그때의 기초금액·하한율로 만든다.
+학습 재료 창고(약 4.3GB)는 학습 파드 안에서만 만들고 버리며 어느 스키마에도 두지 않는다.
 
 업체 성적표 mart(`supplier_monthly_record`)는 `app`의 workspace 모델이 확정된 뒤로 미뤘다. 대상
 집합이 "워크스페이스가 등록한 사업자"인데 그 표가 아직 없고, 전체 업체를 빌드하는 것은 명단이
