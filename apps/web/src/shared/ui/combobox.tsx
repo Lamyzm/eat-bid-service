@@ -68,6 +68,12 @@ function ComboboxInput({ className, ...props }: ComboboxPrimitive.Input.Props) {
   return (
     <ComboboxPrimitive.Input
       data-slot='combobox-input'
+      /*
+        칸의 기본 `size`는 20자이고 그 20자 폭이 선호 폭이 된다. 폭이 내용으로 정해지는 자리(알약·제목 줄 막대)에서는 그
+        선호 폭이 문서 최소 폭을 그대로 밀어 올려, 글꼴이 조금만 넓어지면 휴대폰 폭에서 화면이 가로로 밀린다
+        (2026-12-06 Linux CI에서 80px). 칸은 `flex-1`로 부모를 채우므로 선호 폭이 필요 없다.
+      */
+      size={1}
       className={cn(
         'min-w-16 flex-1 rounded-lg border border-input bg-background px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
         className
