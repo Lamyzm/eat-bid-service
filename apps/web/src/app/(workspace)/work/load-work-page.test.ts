@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { MyBusinessesV1Response } from '@eatbid/contracts/api/v1/me';
+import type { MyBidBoardV1Response, MyBusinessesV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { board } from '@/app/(workspace)/work/__fixtures__/bid-board';
 import { loadWorkPage } from './load-work-page';
@@ -19,54 +19,135 @@ const listed = (labels: readonly string[]) => async () => ({
   } as MyBusinessesV1Response
 });
 const readBoard = async () => ({ kind: 'board' as const, response: board });
+const unreadBusinesses = async (): Promise<never> => {
+  throw new Error('둘러보기는 등록 사업장을 읽지 않아야 한다');
+};
+
+type Confirmed = Extract<MyBidBoardV1Response, { regionPreference: 'confirmed' }>;
+
+function confirmed(response: MyBidBoardV1Response): Confirmed {
+  if (response.regionPreference !== 'confirmed')
+    throw new Error('표본은 관심 지역을 확인한 응답이어야 한다');
+  return response;
+}
+
+const browsed: MyBidBoardV1Response = {
+  ...confirmed(board),
+  browse: {
+    firm: { supplierPartyId: '7701', supplierLabel: '가나식품', businessNumber: '9000000016' },
+    eligibilityAreas: [
+      { codeValueId: '4901', code: '15653', scheme: 'eat:eligibility-area', label: '경남/김해시' }
+    ]
+  }
+};
 
 describe('넣을 공고 화면 조립', () => {
   test('권한이 없으면 forbidden, 조회가 실패하면 failed로 말하고 화면 전체를 오류로 만들지 않는다', async () => {
-    expect(
-      await loadWorkPage({
-        readBoard: async () => ({ kind: 'forbidden' }),
-        readBusinesses: listed(['가'])
-      })
-    ).toEqual({ kind: 'forbidden' });
-    expect(
-      await loadWorkPage({
-        readBoard: async () => {
-          throw new Error('서버 장애');
-        },
-        readBusinesses: listed(['가'])
-      })
-    ).toEqual({ kind: 'failed' });
+    const forbidden = await loadWorkPage({
+      firm: null,
+      readBoard: async () => ({ kind: 'forbidden' }),
+      readBusinesses: listed(['가'])
+    });
+    expect(forbidden.screen).toEqual({ kind: 'forbidden' });
+    const failed = await loadWorkPage({
+      firm: null,
+      readBoard: async () => {
+        throw new Error('서버 장애');
+      },
+      readBusinesses: listed(['가'])
+    });
+    expect(failed.screen).toEqual({ kind: 'failed' });
   });
 
   test('등록한 사업장이 없으면 값 판 대신 그 상태를 말한다', async () => {
-    expect(await loadWorkPage({ readBoard, readBusinesses: listed([]) })).toEqual({
+    expect(
+      (await loadWorkPage({ firm: null, readBoard, readBusinesses: listed([]) })).screen
+    ).toEqual({
       kind: 'no-business'
     });
   });
 
   test('사업장 목록을 못 읽어도 값은 감추지 않고 순번으로 부른다', async () => {
-    const view = await loadWorkPage({
+    const { screen } = await loadWorkPage({
+      firm: null,
       readBoard,
       readBusinesses: async () => {
         throw new Error('조회 실패');
       }
     });
     expect(
-      view.kind === 'board' ? view.month90.map((entry) => [entry.name, entry.value]) : null
+      screen.kind === 'board' ? screen.month90.map((entry) => [entry.name, entry.value]) : null
     ).toEqual([
       ['1번 사업장', '88.641'],
       ['2번 사업장', '89.010']
     ]);
   });
 
-  test('응답과 사업장 목록이 오면 등록 순서대로 사업장 값을 싣는다', async () => {
+  test('응답과 사업장 목록이 오면 등록 순서대로 사업장 값을 싣고 둘러보기 줄은 없다', async () => {
     const view = await loadWorkPage({
+      firm: null,
       readBoard,
       readBusinesses: listed(['오뚜기축산', '신성유통'])
     });
-    expect(view.kind === 'board' ? view.month90.map((entry) => entry.name) : null).toEqual([
-      '오뚜기축산',
-      '신성유통'
+    expect(
+      view.screen.kind === 'board' ? view.screen.month90.map((entry) => entry.name) : null
+    ).toEqual(['오뚜기축산', '신성유통']);
+    expect(view.browse).toBeNull();
+  });
+});
+
+describe('운영자 업체 둘러보기 조립', () => {
+  test('업체 하나를 둘러보면 등록 사업장을 읽지 않고 그 업체 이름과 혼자 넣는 값으로 그린다', async () => {
+    const asked: (string | null)[] = [];
+    const view = await loadWorkPage({
+      firm: '7701',
+      readBoard: async (firm) => {
+        asked.push(firm);
+        return { kind: 'board', response: browsed };
+      },
+      readBusinesses: unreadBusinesses
+    });
+    expect(asked).toEqual(['7701']);
+    expect(view.screen.kind === 'board' ? view.screen.month90 : null).toEqual([
+      { name: '가나식품', value: '88.641', reason: null }
     ]);
+    expect(view.browse).toEqual({ name: '가나식품', market: '김해시 공고' });
+  });
+
+  test('업체 하나만 등록한 워크스페이스의 기본 화면과 그 업체 둘러보기의 하한 90 값이 같다', async () => {
+    const own = await loadWorkPage({ firm: null, readBoard, readBusinesses: listed(['가나식품']) });
+    const browse = await loadWorkPage({
+      firm: '7701',
+      readBoard: async () => ({ kind: 'board', response: browsed }),
+      readBusinesses: unreadBusinesses
+    });
+    expect(own.screen.kind === 'board' ? own.screen.month90 : null).toEqual(
+      browse.screen.kind === 'board' ? browse.screen.month90 : []
+    );
+  });
+
+  test('주소의 업체 번호가 틀리면 묻지 않고, 서버가 그 업체를 모르면 둘러볼 업체 없음으로 말한다', async () => {
+    const asked: (string | null)[] = [];
+    const invalid = await loadWorkPage({
+      firm: '청솔푸드',
+      readBoard: async (firm) => {
+        asked.push(firm);
+        return { kind: 'board', response: browsed };
+      },
+      readBusinesses: unreadBusinesses
+    });
+    expect(invalid).toEqual({ screen: { kind: 'firm-not-found' }, browse: null });
+    expect(asked).toEqual([]);
+    const unknown = await loadWorkPage({
+      firm: '999',
+      readBoard: async () => ({ kind: 'firm-not-found' }),
+      readBusinesses: unreadBusinesses
+    });
+    expect(unknown).toEqual({ screen: { kind: 'firm-not-found' }, browse: null });
+  });
+
+  test('둘러보기를 물었는데 응답에 둘러보기가 없으면 내 업체 값을 그 업체 값처럼 보이지 않게 실패로 닫는다', async () => {
+    const view = await loadWorkPage({ firm: '7701', readBoard, readBusinesses: unreadBusinesses });
+    expect(view).toEqual({ screen: { kind: 'failed' }, browse: null });
   });
 });

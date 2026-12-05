@@ -1,4 +1,4 @@
-/** @module 책임: 오늘 투찰 한 장 operation을 계약 query로 호출하고 운영자 권한 없음을 결과 값으로 돌려준다. */
+/** @module 책임: 오늘 투찰 한 장 operation을 계약 query로 호출하고 운영자 권한 없음·둘러볼 업체 없음을 결과 값으로 돌려준다. */
 import {
   myBidBoardV1Operations,
   type MyBidBoardQuery,
@@ -13,11 +13,15 @@ import type { ContractRequest } from '../_transport/request-contract';
  */
 export type MyBidBoardRead =
   | { readonly kind: 'board'; readonly response: MyBidBoardV1Response }
-  | { readonly kind: 'forbidden' };
+  | { readonly kind: 'forbidden' }
+  // 둘러볼 업체(`firm`)가 없다는 404다. 주소의 업체 번호가 틀린 것이지 화면 장애가 아니다.
+  | { readonly kind: 'firm-not-found' };
 
 export interface MyBidBoardInput {
   readonly items?: readonly NonNullable<MyBidBoardQuery['items']>[number][];
   readonly itemUnknown?: MyBidBoardQuery['itemUnknown'];
+  /** 운영자가 둘러볼 업체의 `supplierPartyId`다. 없으면 등록 사업장과 관심 지역으로 그린다(#251). */
+  readonly firm?: string;
   readonly signal?: AbortSignal;
 }
 
@@ -28,12 +32,15 @@ export async function getMyBidBoardWith(request: ContractRequest, input: MyBidBo
   const query = operation.querySchema.parse({
     ...(input.items === undefined ? {} : { items: [...input.items] }),
     ...(input.itemUnknown === undefined ? {} : { itemUnknown: input.itemUnknown }),
+    // 둘러보기도 opt-in query다. 이 query를 모르는 옛 server는 400을 내므로 server 배포 뒤의 web만 보낸다(ADR 0067과 같은 순서).
+    ...(input.firm === undefined ? {} : { firm: input.firm }),
     include: 'morning-habit'
   });
   try {
     return { kind: 'board', response: await request({ operation, path: undefined, query, signal: input.signal }) };
   } catch (error) {
     if (request.isProblem(error) && error.status === 403) return { kind: 'forbidden' };
+    if (input.firm !== undefined && request.isProblem(error) && error.status === 404) return { kind: 'firm-not-found' };
     throw error;
   }
 }

@@ -51,6 +51,20 @@ describe('오늘 투찰 조회 adapter', () => {
     expect(read).toEqual({ kind: 'forbidden' });
   });
 
+  test('둘러볼 업체를 주면 firm을 query에 싣고, 그 업체가 없다는 404는 firm-not-found 결과다', async () => {
+    const inputs: unknown[] = [];
+    await getMyBidBoardWith(requestDouble(inputs), { firm: '7701' });
+    expect(inputs[0]).toMatchObject({ query: { firm: '7701', include: 'morning-habit' } });
+    const read = await getMyBidBoardWith(requestDouble([], { problem: { status: 404, code: 'NOT_FOUND' } }), { firm: '7701' });
+    expect(read).toEqual({ kind: 'firm-not-found' });
+  });
+
+  test('둘러보지 않을 때의 404는 업체 없음이 아니라 예상 밖 실패라 그대로 던진다', async () => {
+    const failure = await getMyBidBoardWith(requestDouble([], { problem: { status: 404, code: 'NOT_FOUND' } }), {})
+      .then(() => null, (error: unknown) => error);
+    expect(failure).toBeInstanceOf(HttpProblemError);
+  });
+
   test('그 밖의 실패는 그대로 던진다', async () => {
     await expect(getMyBidBoardWith(requestDouble([], { problem: { status: 503, code: 'DEPENDENCY_UNAVAILABLE' } }), {}))
       .rejects.toBeInstanceOf(HttpProblemError);

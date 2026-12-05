@@ -17,6 +17,7 @@ import { analysisTimeSeriesResponse } from './analysis-time-series-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
 import { floorLinesResponse } from './floor-lines-fixture';
 import { myBidBoardResponse } from './my-bid-board-fixture';
+import { operatorFirmsResponse } from './operator-firms-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
 import { myBidReviewResponse } from './my-bid-review-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
@@ -292,6 +293,10 @@ Bun.serve({
     // 넣을 공고는 공고 한 장과 등록 사업장 목록을 읽는다.
     const bidBoard = myBidBoardResponse(request);
     if (bidBoard) return bidBoard;
+
+    // 운영자 업체 막대는 최근 본 업체를 서버에서, 검색 후보를 브라우저에서 읽는다(#251).
+    const operatorFirms = operatorFirmsResponse(request);
+    if (operatorFirms) return operatorFirms;
 
     // 목록 경로는 `:auctionId` 경로보다 앞에서 본다. 경로가 다르므로 순서는 읽기 편의일 뿐이다.
     const openAuctions = openAuctionsResponse(request);
