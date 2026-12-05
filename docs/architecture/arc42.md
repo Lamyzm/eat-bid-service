@@ -161,7 +161,7 @@ normalized interchange를 검증한다. dataplane은 product server HTTP를 거�
 
 학습 맞춤([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md))의 `learned-pick-train`·`learned-pick-values`는 같은 소스에서 만든 `learn` 이미지 꼴에 있다.
 CPU torch가 Alpine에 설치되지 않고, 수집 파드까지 큰 이미지를 받게 하지 않으려는 것이다. 모형과 공고별 값은 mart build이고
-서버는 값이 없거나 개정본이 바뀐 공고에서 지금 계산식(이번 달 맞춤)으로 물러선다.
+서버는 값이 없거나 K2 입력 열이 바뀐 공고에서 지금 계산식(이번 달 맞춤)으로 물러선다.
 
 Application `AuctionRecord`는 내부 read port이지 public wire DTO가 아니다. PostgreSQL row adapter는
 `apps/server/src/modules/procurement/infrastructure/drizzle/drizzle-auction-reader.ts`의 `AuctionRow`,
