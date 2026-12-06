@@ -158,6 +158,8 @@ class _기록애플리케이션:
             enabled_firms=0,
             firms_below_memory_minimum=(),
             target_count=0,
+            past_round_count=0,
+            past_bid_count=0,
             narrow_margin_count=0,
             smallest_margin=None,
             read_seconds=0.0,

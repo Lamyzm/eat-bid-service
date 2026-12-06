@@ -496,6 +496,32 @@ def test_대상_공고는_마감_전이고_그_달에_열리는_하한_90_공고
     assert attempt_id not in {target.attempt_id for target in other_month.targets}
 
 
+def test_개찰_시각이_빈_대상_공고는_건너뛰고_읽기를_멈추지_않는다(
+    pipeline_services: PipelineServices,
+) -> None:
+    attempt_id, revision_id, _ = _attempt(
+        pipeline_services, _publish(pipeline_services)
+    )
+    with (
+        pipeline_services.connection.transaction(),
+        pipeline_services.connection.cursor() as cursor,
+    ):
+        cursor.execute(
+            "update core.auction_revision set opened_at = null where auction_revision_id = %s",
+            (revision_id,),
+        )
+
+    inputs = read_value_inputs(
+        pipeline_services.connection,
+        as_of=BEFORE_ROSTER_DEADLINE,
+        award_month_index=ROSTER_MONTH,
+        window_months=1,
+    )
+
+    # 개찰 달을 모르면 어느 달 모형에도 들지 않는다. 이 공고 하나 때문에 회차 전체가 멈추면 안 된다.
+    assert attempt_id not in {target.attempt_id for target in inputs.targets}
+
+
 def test_열린_트랜잭션_위에서는_core_읽기를_시작하지_않는다(
     pipeline_services: PipelineServices,
 ) -> None:

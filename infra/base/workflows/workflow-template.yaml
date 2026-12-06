@@ -1520,6 +1520,12 @@ spec:
       container:
         image: eatbid-dataplane
         imagePullPolicy: IfNotPresent
+        # 동결 모형(npz, 수 MB) 하나를 읽어 bytea 한 줄로 쓴다.
+        resources:
+          requests:
+            memory: 128Mi
+          limits:
+            memory: 512Mi
         command: [/bin/sh, -ec]
         args:
           - >-

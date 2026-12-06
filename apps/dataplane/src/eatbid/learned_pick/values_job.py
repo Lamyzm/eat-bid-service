@@ -11,6 +11,7 @@ build의 키와 겹치지 않게 하려는 것이다. 새 발행이 없고 스�
 from __future__ import annotations
 
 import hashlib
+import math
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -53,6 +54,8 @@ def _skipped(reason: str, *, enabled_firms: int = 0) -> LearnedPickValuesResult:
         enabled_firms=enabled_firms,
         firms_below_memory_minimum=(),
         target_count=0,
+        past_round_count=0,
+        past_bid_count=0,
         narrow_margin_count=0,
         smallest_margin=None,
         read_seconds=0.0,
@@ -78,6 +81,10 @@ def model_weights(model: ActiveModel) -> AttentionWeights:
             f"모형 build {model.build_id}의 가중치 sha256이 저장된 값과 다르다"
         )
     return load_weights(model.weights)
+
+
+class LearnedPickComputeError(RuntimeError):
+    """계산 결과가 값으로 낼 수 없는 꼴이다(유한하지 않은 곡선). 추측으로 메우지 않고 멈춘다."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +115,11 @@ def compute_values(
             below.append(firm)
             continue
         for pick in picks:
+            if not (math.isfinite(pick.seat_value) and math.isfinite(pick.margin)):
+                # NaN 곡선은 argmax가 첫 칸을 고르고 numeric 검사도 지나간다. 값을 내지 않고 build를 실패로 남긴다.
+                raise LearnedPickComputeError(
+                    f"업체 {firm} 공고 {pick.attempt_id}의 곡선이 유한하지 않다"
+                )
             margins.append(pick.margin)
             rows.append(
                 LearnedPickValueRow(
@@ -175,12 +187,15 @@ def build_learned_pick_values(
             enabled_firms=len(firms),
             firms_below_memory_minimum=(),
             target_count=0,
+            past_round_count=0,
+            past_bid_count=0,
             narrow_margin_count=0,
             smallest_margin=None,
             read_seconds=0.0,
             compute_seconds=0.0,
         )
     read_seconds = compute_seconds = 0.0
+    past_rounds = past_bids = 0
     computed: ComputedValues | None = None
     try:
         row_count = opened.row_count or 0
@@ -194,6 +209,8 @@ def build_learned_pick_values(
                 window_months=2 * WINDOW_MONTHS,
             )
             read_seconds = time.monotonic() - started
+            past_rounds = len(inputs.past.rounds)
+            past_bids = len(inputs.past.bids.attempt_id)
             started = time.monotonic()
             computed = compute_values(
                 PastMarket(inputs.past.rounds, inputs.past.bids),
@@ -222,6 +239,8 @@ def build_learned_pick_values(
         if computed
         else (),
         target_count=computed.target_count if computed else 0,
+        past_round_count=past_rounds,
+        past_bid_count=past_bids,
         narrow_margin_count=computed.narrow_margin_count if computed else 0,
         smallest_margin=computed.smallest_margin if computed else None,
         read_seconds=read_seconds,

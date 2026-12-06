@@ -58,6 +58,10 @@ def frozen_model(month: str) -> FrozenModel:
         raise ModelImportError(f"{month} 동결 모형이 이미지에 없다")
     # 비율·λ를 float로 거치지 않게 실수는 Decimal로 읽는다.
     meta = json.loads(meta_file.read_text(encoding="utf-8"), parse_float=Decimal)
+    if meta.get("opening_month") != month:
+        raise ModelImportError(
+            f"{month} 파일의 메타가 다른 개찰 달({meta.get('opening_month')})을 말한다"
+        )
     return FrozenModel(weights=weights_file.read_bytes(), meta=meta)
 
 

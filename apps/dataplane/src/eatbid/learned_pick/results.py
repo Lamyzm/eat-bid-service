@@ -21,6 +21,9 @@ class LearnedPickValuesResult:
     enabled_firms: int
     firms_below_memory_minimum: tuple[int, ...]
     target_count: int
+    # 읽은 지난 공고·투찰 수다. 기록만 하고 멈춤 조건으로 쓰지 않는다(ADR 0076 결정 4).
+    past_round_count: int
+    past_bid_count: int
     narrow_margin_count: int
     smallest_margin: float | None
     read_seconds: float
@@ -39,6 +42,8 @@ class LearnedPickValuesResult:
             "enabled_firms": self.enabled_firms,
             "firms_below_memory_minimum": list(self.firms_below_memory_minimum),
             "target_count": self.target_count,
+            "past_round_count": self.past_round_count,
+            "past_bid_count": self.past_bid_count,
             "narrow_margin_count": self.narrow_margin_count,
             "smallest_margin": ""
             if self.smallest_margin is None

@@ -9,7 +9,7 @@
 - 연구는 개찰 시각 구간(달·열흘·하루)마다 받아 합쳤으므로 개찰 시각이 구간을 넘어 바뀐 공고는 구간마다 최신을 따로 골랐다. 여기서는
   창 전체에서 한 번 고른다. 두 정의는 개찰 시각이 구간을 넘어 바뀐 드문 공고에서만 갈리고, 운영의 "최신 개정본" 뜻에는 이쪽이 맞다.
 - 대상 공고: 개정본 하나라도 마감이 기준 시각 뒤인 공고의 최신 개정본이 마감 전이고 기초금액이 있고 공고취소가 아니며 하한 90%인 것.
-  예정가격은 개찰 뒤에만 알므로 거르지 않는다.
+  예정가격은 개찰 뒤에만 알므로 거르지 않는다. 개찰 시각이 빈 공고는 개찰 달을 모르므로 어느 달 모형에도 들지 않는다(연구도 개찰 달로 고른다).
 """
 
 from __future__ import annotations
@@ -118,6 +118,14 @@ copy (
 ) to stdout
 """
 
+# 받은 투찰 줄 수를 같은 스냅숏의 서버 count와 견준다. 연구는 kubectl exec 출력이 조용히 잘려 구간마다 count와 대조했다. 클러스터 안
+# 연결은 그렇게 잘리지 않으므로 구간으로 나누지는 않고, 대조만 같은 꼴로 남긴다(#255).
+_BIDS_COUNT_SQL = """
+select count(*)
+  from core.bid_submission b
+ where b.auction_revision_id = any(%(revisions)s) and b.bid_rate > 0 and b.bid_rate < 200
+"""
+
 _TARGETS_SQL = f"""
 with cand as (
   select distinct r.auction_attempt_id from core.auction_revision r where r.deadline_at > %(as_of)s
@@ -130,6 +138,7 @@ latest as (
 select {_observable_select("l")}
   from latest l
  where l.deadline_at > %(as_of)s and l.base_amount > 0 and l.floor_rate = {_TARGET_FLOOR_RATE}
+   and l.opened_at is not null
    and l.source_status is distinct from '{_CANCELLED_STATUS}'
  order by l.auction_attempt_id
 """
@@ -262,6 +271,12 @@ def _read_past(cursor: Any, award_month_index: int, window_months: int) -> PastS
                 attempts.append(revision_attempt[int(revision)])
                 parties.append(-1 if party is None else int(party))
                 values.append(value)
+        cursor.execute(_BIDS_COUNT_SQL, {"revisions": bid_revisions})
+        counted = cursor.fetchone()
+        if counted is None or int(counted[0]) != len(values):
+            raise LearnedPickReadError(
+                f"투찰 줄을 {len(values)}개 받았는데 서버 count는 {None if counted is None else counted[0]}개다"
+            )
     bids = BidColumns(
         attempt_id=np.frombuffer(attempts, dtype=np.int64).copy(),
         supplier_party_id=np.frombuffer(parties, dtype=np.int64).copy(),
