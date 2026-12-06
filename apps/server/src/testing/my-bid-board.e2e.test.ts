@@ -1,4 +1,5 @@
-// docker 없이 Nest ingress만 세우고 운영자 guard·계약 경로·응답 schema를 실제 HTTP로 확인한다. 저장소는 주입한 port다.
+// docker 없이 Nest ingress만 세우고 세션 guard·둘러보기 운영자 인가·공고 배정·계약 경로·응답 schema를 실제 HTTP로 확인한다.
+// 저장소는 주입한 port다.
 import { describe, expect, test } from "bun:test";
 import type { Server } from "node:http";
 import request from "supertest";
@@ -15,6 +16,8 @@ import type { LearnedPickSwitchStore } from "../modules/procurement/application/
 import { kstMonth } from "../modules/procurement/domain/kst-month";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
+import { seatAssignmentStoreHeldBy } from "../../fixtures/amount-access.fixture";
+import type { SeatAssignmentStore } from "../modules/entitlement/application/seat-assignment-store";
 
 const environment = parseEnvironment({
   NODE_ENV: "test",
@@ -78,6 +81,8 @@ async function withServer(
     readonly regionPreferenceRepository?: RegionPreferenceRepository;
     readonly learnedPickReader?: LearnedPickReader;
     readonly learnedPickSwitchStore?: LearnedPickSwitchStore;
+    /** 공고 배정이다. 주지 않으면 요청 워크스페이스(7)가 모든 공고를 맡았다. */
+    readonly seatAssignmentStore?: SeatAssignmentStore;
   },
   run: (server: Server) => Promise<void>,
 ): Promise<void> {
@@ -91,6 +96,7 @@ async function withServer(
     operatorFirmReader: options.firms,
     learnedPickReader: options.learnedPickReader,
     learnedPickSwitchStore: options.learnedPickSwitchStore,
+    seatAssignmentStore: options.seatAssignmentStore ?? seatAssignmentStoreHeldBy(7n),
     accountRepository,
     operatorGrantReader: options.grants,
     sessionAuthenticator: signedInSessionAuthenticator,
@@ -104,10 +110,11 @@ async function withServer(
 }
 
 const granted: OperatorGrantReader = { hasActiveGrant: async () => true };
+const notOperator: OperatorGrantReader = { hasActiveGrant: async () => false };
 
 describe("오늘 투찰 HTTP 경계", () => {
-  test("운영자면 관심 지역 공고마다 전국 공식을 내고, DB 없는 맞춤 칸은 계산하지 못했다고 말한다", async () => {
-    await withServer({ grants: granted }, async (server) => {
+  test("운영자가 아니어도 공고를 맡은 워크스페이스면 관심 지역 공고마다 전국 공식을 내고, DB 없는 맞춤 칸은 계산하지 못했다고 말한다", async () => {
+    await withServer({ grants: notOperator }, async (server) => {
       const response = await request(server).get(`${path}?items=육류&items=가금류`);
       expect(response.status).toBe(200);
       expect(myBidBoardV1ResponseSchema.safeParse(response.body).success).toBe(true);
@@ -131,21 +138,37 @@ describe("오늘 투찰 HTTP 경계", () => {
     });
   });
 
-  test("운영자 권한이 없으면 403이고 공고를 읽지 않는다", async () => {
-    let reads = 0;
-    const counting: OpenAuctionReader = { listOpen: async (query) => { reads++; return openAuctionReader.listOpen(query); } };
-    await withServer({ grants: { hasActiveGrant: async () => false }, reader: counting }, async (server) => {
-      const response = await request(server).get(path);
-      expect(response.status).toBe(403);
-      expect(reads).toBe(0);
+  test("공고를 맡지 않은 워크스페이스는 운영자여도 공고만 받고 금액 칸이 비며, 까닭은 include=amount-access일 때만 싣는다", async () => {
+    await withServer({ grants: granted, seatAssignmentStore: seatAssignmentStoreHeldBy(null) }, async (server) => {
+      const plain = await request(server).get(path);
+      expect(plain.status).toBe(200);
+      expect(myBidBoardV1ResponseSchema.safeParse(plain.body).success).toBe(true);
+      expect(plain.body.rows).toHaveLength(1);
+      expect([plain.body.rows[0].rule, plain.body.rows[0].market]).toEqual([null, null]);
+      expect("amountAccess" in plain.body.rows[0]).toBe(false);
+      const opted = await request(server).get(`${path}?include=amount-access`);
+      expect(opted.status).toBe(200);
+      expect(myBidBoardV1ResponseSchema.safeParse(opted.body).success).toBe(true);
+      expect(opted.body.rows[0].amountAccess).toEqual({ state: "withheld", reason: "no-seat" });
+    });
+    await withServer({ grants: notOperator, seatAssignmentStore: seatAssignmentStoreHeldBy(99n, [7n, 99n]) }, async (server) => {
+      const response = await request(server).get(`${path}?include=amount-access`);
+      expect(response.body.rows[0].rule).toBeNull();
+      expect(response.body.rows[0].amountAccess).toEqual({ state: "withheld", reason: "other-workspace" });
+    });
+    await withServer({ grants: notOperator }, async (server) => {
+      const response = await request(server).get(`${path}?include=amount-access&include=morning-habit`);
+      expect(response.status).toBe(200);
+      expect(response.body.rows[0].amountAccess).toEqual({ state: "granted" });
     });
   });
 
-  test("권한 조회 장애는 503이고 어휘 밖 품목은 400이다", async () => {
-    await withServer({ grants: { hasActiveGrant: async () => { throw new Error("private grant failure"); } } }, async (server) => {
-      const response = await request(server).get(path);
-      expect(response.status).toBe(503);
-      expect(JSON.stringify(response.body)).not.toContain("private");
+  test("기본 화면은 운영자 권한을 묻지 않아 권한 조회 장애와 무관하고, 어휘 밖 품목은 400이다", async () => {
+    let asked = 0;
+    const broken: OperatorGrantReader = { hasActiveGrant: async () => { asked++; throw new Error("private grant failure"); } };
+    await withServer({ grants: broken }, async (server) => {
+      expect((await request(server).get(path)).status).toBe(200);
+      expect(asked).toBe(0);
     });
     await withServer({ grants: granted }, async (server) => {
       const response = await request(server).get(`${path}?items=${encodeURIComponent("축산")}`);
@@ -225,10 +248,19 @@ describe("운영자 둘러보기 HTTP 경계", () => {
     });
   });
 
-  test("운영자가 아니면 업체를 골라도 403이고 업체를 읽지 않는다", async () => {
+  test("운영자가 아니면 업체를 골라도 403이고 업체를 읽지 않으며, 권한 조회 장애는 503이다", async () => {
     const reads: bigint[] = [];
-    await withServer({ grants: { hasActiveGrant: async () => false }, firms: firms(reads) }, async (server) => {
+    await withServer({ grants: notOperator, firms: firms(reads) }, async (server) => {
       expect((await request(server).get(`${path}?firm=9007199254740993`)).status).toBe(403);
+      expect(reads).toEqual([]);
+    });
+    await withServer({
+      grants: { hasActiveGrant: async () => { throw new Error("private grant failure"); } },
+      firms: firms(reads),
+    }, async (server) => {
+      const response = await request(server).get(`${path}?firm=9007199254740993`);
+      expect(response.status).toBe(503);
+      expect(JSON.stringify(response.body)).not.toContain("private");
       expect(reads).toEqual([]);
     });
   });

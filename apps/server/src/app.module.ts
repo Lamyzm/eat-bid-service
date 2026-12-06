@@ -25,6 +25,7 @@ import type { RegionPreferenceRepository } from "./modules/account/application/r
 import { AccountModule } from "./modules/account/account.module";
 import { EntitlementModule } from "./modules/entitlement/entitlement.module";
 import type { MarketSeatAdminStore } from "./modules/entitlement/application/market-seat-admin-store";
+import type { SeatAssignmentStore } from "./modules/entitlement/application/seat-assignment-store";
 import type { OperatorFirmReader } from "./modules/procurement/application/operator-firm-reader";
 import type { OperatorRecentFirmStore } from "./modules/procurement/application/operator-recent-firm-store";
 import type { LearnedPickReader } from "./modules/procurement/application/learned-pick-reader";
@@ -61,6 +62,7 @@ export class AppModule {
           operatorGrantReader: runtime.operatorGrantReader,
           regionPreferenceRepository: runtime.regionPreferenceRepository,
           marketSeatAdminStore: runtime.marketSeatAdminStore,
+          seatAssignmentStore: runtime.seatAssignmentStore,
           operatorFirmReader: runtime.operatorFirmReader,
           operatorRecentFirmStore: runtime.operatorRecentFirmStore,
           learnedPickReader: runtime.learnedPickReader,
@@ -95,6 +97,7 @@ export interface AppModuleRuntime {
   readonly operatorGrantReader?: OperatorGrantReader;
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
   readonly marketSeatAdminStore?: MarketSeatAdminStore;
+  readonly seatAssignmentStore?: SeatAssignmentStore;
   readonly operatorFirmReader?: OperatorFirmReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly learnedPickReader?: LearnedPickReader;

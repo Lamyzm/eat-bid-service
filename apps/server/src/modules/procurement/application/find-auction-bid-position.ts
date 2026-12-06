@@ -1,6 +1,7 @@
 /**
  * @module 책임: 공고 한 건의 관측값으로 전국 추천 투찰가 규칙을 적용하고, 요청자 워크스페이스의 이번 달 맞춤·아침 갱신 결정을
- * 그 공고의 금액으로 바꾸는 use case와 그 내부 record를 소유한다.
+ * 그 공고의 금액으로 바꾸는 use case와 그 내부 record를 소유한다. 금액은 그 공고를 요청 워크스페이스의 시장 자리가 맡았을 때만 낸다
+ * (ADR 0071 결정 9).
  */
 import { Effect } from "effect";
 import { Temporal, type BidRate, type Clock, type Money } from "@eatbid/domain";
@@ -10,7 +11,7 @@ import type { AuctionId } from "../domain/auction-id";
 import type { KstMonth } from "../domain/kst-month";
 import type { MarketPickResult } from "../domain/market-position-pick";
 import type { MarketPositionPickMethod } from "../domain/market-position-pick-table";
-import type { AuctionReader, ParticipationObservationRecord } from "./auction-reader";
+import type { AuctionReader, AuctionRecord, ParticipationObservationRecord } from "./auction-reader";
 import { marketPickFor, type DecideMarketPick } from "./decide-market-pick";
 import {
   habitCompetitorCount,
@@ -19,6 +20,8 @@ import {
   type MorningHabitPickResult,
 } from "./decide-morning-habit-pick";
 import type { MorningHabitMethod } from "../domain/morning-habit-pick-table";
+import type { CheckAuctionAmountAccess } from "../../entitlement/application/auction-amount-access";
+import { AuctionAmountWithheld } from "./failures";
 import { AuctionDependencyUnavailable, AuctionNotFound } from "./find-auction";
 import { positionDisplayEntries, type BidDisplayLedger } from "./bid-display-ledger";
 
@@ -56,6 +59,9 @@ export interface AuctionBidPositionRecord {
  *
  * 이번 달 맞춤은 `DecideMarketPick`이 고르고 여기서는 이 공고의 금액으로만 바꾼다. 결정은 실패해도 던지지 않으므로 맞춤 장애가
  * 전국 규칙까지 503으로 만들지 않는다.
+ *
+ * 순서가 권한 경계다(ADR 0071 결정 3): 공고를 찾고, 배정을 확인·기록하고, 맡았을 때만 금액을 만들어 응답하고, 그 응답을 장부에
+ * 남긴다. 배정 판정이 실패하면 받을 수 있다고 추측하지 않고 금액을 내지 않는다(fail-closed).
  */
 export class FindAuctionBidPosition {
   constructor(
@@ -64,6 +70,7 @@ export class FindAuctionBidPosition {
     private readonly decideMorningHabit: DecideMorningHabitPick,
     private readonly clock: Clock,
     private readonly ledger: BidDisplayLedger,
+    private readonly amountAccess: Pick<CheckAuctionAmountAccess, "forWorkspace">,
   ) {}
 
   execute(input: {
@@ -72,15 +79,25 @@ export class FindAuctionBidPosition {
     readonly includeMorningHabit: boolean;
   }): Effect.Effect<
     AuctionBidPositionRecord,
-    AuctionNotFound | AuctionDependencyUnavailable,
+    AuctionNotFound | AuctionDependencyUnavailable | AuctionAmountWithheld,
     never
   > {
     return Effect.tryPromise({
       try: () => this.reader.findById(input.auctionId),
       catch: (cause) => new AuctionDependencyUnavailable(cause),
     }).pipe(
-      Effect.flatMap((auction) => {
+      Effect.flatMap((auction): Effect.Effect<AuctionRecord, AuctionNotFound | AuctionAmountWithheld> => {
         if (auction === null) return Effect.fail(new AuctionNotFound(input.auctionId));
+        const id: bigint = auction.auctionId;
+        return Effect.promise(() => this.amountAccess.forWorkspace({ workspaceId: input.workspaceId, auctionAttemptIds: [id] }))
+          .pipe(Effect.flatMap((access) => {
+            const decided = access.get(id);
+            return decided?.kind === "granted"
+              ? Effect.succeed(auction)
+              : Effect.fail(new AuctionAmountWithheld(decided?.reason ?? "unavailable"));
+          }));
+      }),
+      Effect.flatMap((auction) => {
         const floorRate = auction.terms?.floorRate ?? null;
         const participation = auction.participation?.latest ?? null;
         // 두 결정은 서로 기다릴 이유가 없어 함께 읽는다. 둘 다 실패를 던지지 않고 결정으로 닫는다.

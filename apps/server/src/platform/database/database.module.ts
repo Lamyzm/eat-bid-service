@@ -3,7 +3,11 @@ import { DynamicModule, Global, Module, type Provider } from "@nestjs/common";
 import type { AccountRepository } from "../../modules/account/application/account-repository";
 import type { MarketSeatAdminStore } from "../../modules/entitlement/application/market-seat-admin-store";
 import { DrizzleMarketSeatAdminStore } from "../../modules/entitlement/infrastructure/drizzle/drizzle-market-seat-admin-store";
-import type { SeatAssignmentDatabase } from "../../modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
+import type { SeatAssignmentStore } from "../../modules/entitlement/application/seat-assignment-store";
+import {
+  DrizzleSeatAssignmentStore,
+  type SeatAssignmentDatabase,
+} from "../../modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
 import { DrizzleAccountRepository } from "../../modules/account/infrastructure/drizzle/drizzle-account-repository";
 import { DrizzleOperatorGrantReader } from "../../modules/account/infrastructure/drizzle/drizzle-operator-grant-reader";
 import type { OperatorGrantReader } from "../auth/operator-grant-reader";
@@ -87,6 +91,7 @@ import {
   MY_FLOOR_BID_READER,
   ANALYSIS_TIME_SERIES_READER,
   MARKET_SEAT_ADMIN_STORE,
+  SEAT_ASSIGNMENT_STORE,
   OPERATOR_FIRM_READER,
   OPERATOR_RECENT_FIRM_STORE,
   LEARNED_PICK_READER,
@@ -103,6 +108,7 @@ export interface DatabaseModuleOverrides {
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
   readonly filterCombinationRepository?: FilterCombinationRepository;
   readonly marketSeatAdminStore?: MarketSeatAdminStore;
+  readonly seatAssignmentStore?: SeatAssignmentStore;
   readonly openAuctionFilterCountsReader?: OpenAuctionFilterCountsReader;
   readonly eligibilityAreaReader?: EligibilityAreaReader;
   readonly auctionReader?: AuctionReader;
@@ -298,6 +304,13 @@ export class DatabaseModule {
             ?? new DrizzleMarketSeatAdminStore(connection.database as unknown as SeatAssignmentDatabase),
       },
       {
+        provide: SEAT_ASSIGNMENT_STORE,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): SeatAssignmentStore =>
+          overrides.seatAssignmentStore
+            ?? new DrizzleSeatAssignmentStore(connection.database as unknown as SeatAssignmentDatabase),
+      },
+      {
         provide: OPERATOR_FIRM_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): OperatorFirmReader =>
@@ -340,6 +353,7 @@ export class DatabaseModule {
         REGION_PREFERENCE_REPOSITORY,
         FILTER_COMBINATION_REPOSITORY,
         MARKET_SEAT_ADMIN_STORE,
+        SEAT_ASSIGNMENT_STORE,
         OPERATOR_FIRM_READER,
         OPERATOR_RECENT_FIRM_STORE,
         LEARNED_PICK_READER,

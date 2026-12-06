@@ -1,11 +1,25 @@
-/** @module 책임: 오늘 투찰 operation의 운영자 인가·입력·응답과 application 실패를 HTTP 상태로 연결한다. */
-import { Controller, Get, NotFoundException, Query, ServiceUnavailableException, UseGuards, VERSION_NEUTRAL } from "@nestjs/common";
+/**
+ * @module 책임: 오늘 투찰 operation의 세션 인가·업체 둘러보기의 운영자 인가·입력·응답과 application 실패를 HTTP 상태로 연결한다.
+ */
+import {
+  Controller,
+  ForbiddenException,
+  Get,
+  Inject,
+  NotFoundException,
+  Query,
+  ServiceUnavailableException,
+  UseGuards,
+  VERSION_NEUTRAL,
+} from "@nestjs/common";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import { myBidBoardV1Operations, type MyBidBoardQuery, type MyBidBoardV1Response } from "@eatbid/contracts";
 
+import { AUTH_TOKENS } from "../../../../platform/auth/auth.tokens";
+import type { OperatorGrantReader } from "../../../../platform/auth/operator-grant-reader";
 import { CurrentPrincipal } from "../../../../platform/auth/principal.decorator";
 import type { ResolvedPrincipal } from "../../../../platform/auth/principal-reader";
-import { OperatorGuard } from "../../../../platform/auth/session.guard";
+import { PrincipalGuard } from "../../../../platform/auth/session.guard";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
@@ -17,16 +31,20 @@ import { toMyBidBoardResponse } from "./my-bid-board.presenter";
 const operation = myBidBoardV1Operations.getMyBidBoard;
 
 /**
- * 맞춤 금액이 실리는 화면이라 추천 투찰가와 같이 운영자만 본다(ADR 0062, PDR-0008). guard가 다른 controller를 섞지 않으려고
- * `me` resource의 다른 controller와 나눈다 — class 단위 guard를 handler마다 바꿔 달다 하나를 빠뜨리면 그 handler가 넓게 열린다.
+ * 금액의 권한은 운영자 권한이 아니라 공고 배정이다(ADR 0071 결정 9). 그래서 class guard는 app 계정(principal)까지만 묻고, 금액은
+ * use case가 줄마다 배정을 확인해 맡은 줄에만 싣는다. 운영자 권한은 운영자 화면에만 남는다.
  *
- * 둘러보기(`firm`, #251)도 이 guard 뒤에 있다. 손님에게 화면을 여는 날(ADR 0071 결정 9 뒤) guard를 풀더라도 `firm`은 운영자 인가를
- * 따로 받아야 한다 — 남의 업체 시장을 펼치는 query이기 때문이다.
+ * 둘러보기(`firm`, #251)는 남의 업체 시장을 펼치는 query라 운영자 인가를 따로 받는다. 업체를 읽기 전에 막아야 운영자가 아닌 요청이
+ * 업체 유무를 404로 알아내지 못한다. 권한 조회 장애는 "권한 없음"으로 뭉개지 않고 503이다(OperatorGuard와 같은 이유).
  */
-@UseGuards(OperatorGuard)
+@UseGuards(PrincipalGuard)
 @Controller({ path: operation.controllerPath, version: operation.version ?? VERSION_NEUTRAL })
 export class MyBidBoardController {
-  constructor(private readonly getMyBidBoard: GetMyBidBoard, private readonly runner: EffectRunner) {}
+  constructor(
+    private readonly getMyBidBoard: GetMyBidBoard,
+    private readonly runner: EffectRunner,
+    @Inject(AUTH_TOKENS.operatorGrantReader) private readonly grants: OperatorGrantReader,
+  ) {}
 
   @Get(operation.handlerPath)
   @ApiOperation({ operationId: operation.operationId, summary: operation.summary })
@@ -42,6 +60,7 @@ export class MyBidBoardController {
     @CurrentPrincipal() principal: ResolvedPrincipal,
     @Query(new StandardSchemaPipe(operation.querySchema)) query: MyBidBoardQuery,
   ): Promise<MyBidBoardV1Response> {
+    if (query.firm !== undefined) await this.requireOperator(principal);
     try {
       return toMyBidBoardResponse(await this.runner.run(this.getMyBidBoard.execute({
         principal,
@@ -49,6 +68,7 @@ export class MyBidBoardController {
         includeUnknownItem: query.itemUnknown !== undefined,
         includeMorningHabit: query.include?.includes("morning-habit") ?? false,
         includeLearnedPick: query.include?.includes("learned-pick") ?? false,
+        includeAmountAccess: query.include?.includes("amount-access") ?? false,
         firm: query.firm === undefined ? null : BigInt(query.firm),
       })));
     } catch (error) {
@@ -58,5 +78,15 @@ export class MyBidBoardController {
       }
       throw error;
     }
+  }
+
+  private async requireOperator(principal: ResolvedPrincipal): Promise<void> {
+    let granted: boolean;
+    try {
+      granted = await this.grants.hasActiveGrant(principal.principalId);
+    } catch (error) {
+      throw new ServiceUnavailableException(undefined, { cause: error });
+    }
+    if (!granted) throw new ForbiddenException();
   }
 }

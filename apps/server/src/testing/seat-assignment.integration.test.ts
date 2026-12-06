@@ -5,6 +5,7 @@ import { Temporal, type Clock } from "@eatbid/domain";
 
 import { withAccountDatabase } from "../../fixtures/account.fixture";
 import { AssignAuctionAmount } from "../modules/entitlement/application/assign-auction-amount";
+import { CheckAuctionAmountAccess } from "../modules/entitlement/application/auction-amount-access";
 import {
   DrizzleSeatAssignmentStore,
   type SeatAssignmentDatabase,
@@ -151,6 +152,57 @@ describe("공고 금액 배정 기록", () => {
 
       // 없는 공고는 맡을 것이 없다.
       expect(await assign(9200000000000999n)).toEqual({ kind: "unassigned", reason: "not-found" });
+    });
+  }, 120_000);
+
+  test("두 워크스페이스가 같은 공고의 금액을 동시에 물으면 한 곳만 받고, 활성 자리가 없는 워크스페이스는 배정 줄을 쓰지 않는다", async () => {
+    await withAccountDatabase(async ({ owner, api }) => {
+      await owner.unsafe(seed);
+      const odd = await workspace(api, "오뚜기축산");
+      const dongwon = await workspace(api, "동원축산");
+      const seatless = await workspace(api, "자리 없는 집");
+      const waiting = await workspace(api, "선점만 한 집");
+      // 우선권이 같으면 자리 번호가 작은 쪽이다. 동시에 물어도 어느 요청이 먼저 쓰든 결론은 하나다.
+      const oddSeat = await seat(api, odd, MEAT, "2026-11-01T15:00:00Z");
+      await seat(api, dongwon, FISH, "2026-11-01T15:00:00Z");
+      // 선점(held) 자리는 금액을 받지 않는다(PDR-0010 결정 4). 활성 자리 판정도 그 상태를 세지 않는다. 같은 (지역, 품목) 자리는
+      // 상태와 무관하게 기간이 겹칠 수 없어 다른 품목에 둔다.
+      const GRAIN = 9200000000000023n;
+      await owner.unsafe(`insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value values (${GRAIN}, ${ITEM_SCHEME}, '곡류')`);
+      await api.unsafe(`
+        insert into app.market_seat (workspace_id, region_code_value_id, item_code_value_id, state, starts_at, ends_at, priority_started_at)
+        values (${waiting}, ${GIMHAE}, ${GRAIN}, 'held', '2026-11-01T00:00:00Z', '2026-11-06T00:00:00Z', '2026-11-01T00:00:00Z')
+      `);
+
+      const clock = new MovableClock(Temporal.Instant.from("2026-11-05T01:00:00Z"));
+      const store = new DrizzleSeatAssignmentStore(drizzle({ client: api }) as unknown as SeatAssignmentDatabase);
+      const check = new CheckAuctionAmountAccess(store, new AssignAuctionAmount(store, clock), clock);
+
+      expect(await store.holdsActiveSeat({ workspaceId: odd, at: clock.now() })).toBe(true);
+      expect(await store.holdsActiveSeat({ workspaceId: waiting, at: clock.now() })).toBe(false);
+      // 기간은 반열림이다. 끝 시각에는 이미 활성이 아니다.
+      expect(await store.holdsActiveSeat({ workspaceId: odd, at: Temporal.Instant.from("2027-02-01T15:00:00Z") })).toBe(false);
+
+      const [forOdd, forDongwon, forOddAgain, forDongwonAgain] = await Promise.all([
+        check.forWorkspace({ workspaceId: odd, auctionAttemptIds: [BOTH] }),
+        check.forWorkspace({ workspaceId: dongwon, auctionAttemptIds: [BOTH] }),
+        check.forWorkspace({ workspaceId: odd, auctionAttemptIds: [BOTH] }),
+        check.forWorkspace({ workspaceId: dongwon, auctionAttemptIds: [BOTH] }),
+      ]);
+      for (const access of [forOdd, forOddAgain]) expect(access.get(BOTH)).toEqual({ kind: "granted", marketSeatId: oddSeat });
+      for (const access of [forDongwon, forDongwonAgain]) {
+        expect(access.get(BOTH)).toEqual({ kind: "withheld", reason: "other-workspace" });
+      }
+      expect(await api.unsafe(`select count(*)::int as count from app.auction_amount_assignment where auction_attempt_id = ${BOTH}`))
+        .toEqual([{ count: 1 }]);
+
+      // 자리가 없거나 선점만 한 워크스페이스의 요청은 공고마다 배정하지 않는다 — 남의 몫 배정 줄을 대신 쓰지 않는다.
+      for (const workspaceId of [seatless, waiting]) {
+        const access = await check.forWorkspace({ workspaceId, auctionAttemptIds: [CORRECTED] });
+        expect(access.get(CORRECTED)).toEqual({ kind: "withheld", reason: "no-seat" });
+      }
+      expect(await api.unsafe(`select count(*)::int as count from app.auction_amount_assignment where auction_attempt_id = ${CORRECTED}`))
+        .toEqual([{ count: 0 }]);
     });
   }, 120_000);
 

@@ -13,6 +13,8 @@ import type { LearnedPickSwitchStore } from "./application/learned-pick-switch-s
 import { LearnedPickModule } from "./learned-pick.module";
 import { DecideMorningHabitPick } from "./application/decide-morning-habit-pick";
 import type { MorningHabitReader } from "./application/morning-habit-reader";
+import { CheckAuctionAmountAccess } from "../entitlement/application/auction-amount-access";
+import { EntitlementModule } from "../entitlement/entitlement.module";
 import { FindAuctionBidPosition } from "./application/find-auction-bid-position";
 import { GetMyBidBoard } from "./application/get-my-bid-board";
 import { GetBusinessBidValue } from "./application/get-business-bid-value";
@@ -148,14 +150,15 @@ const quietBidDisplayLedgerProvider = {
 
 const findAuctionBidPositionProvider = {
   provide: FindAuctionBidPosition,
-  inject: [AUCTION_READER, DecideMarketPick, DecideMorningHabitPick, CLOCK, QuietBidDisplayLedger],
+  inject: [AUCTION_READER, DecideMarketPick, DecideMorningHabitPick, CLOCK, QuietBidDisplayLedger, CheckAuctionAmountAccess],
   useFactory: (
     reader: AuctionReader,
     decideMarketPick: DecideMarketPick,
     decideMorningHabit: DecideMorningHabitPick,
     clock: Clock,
     ledger: QuietBidDisplayLedger,
-  ) => new FindAuctionBidPosition(reader, decideMarketPick, decideMorningHabit, clock, ledger),
+    amountAccess: CheckAuctionAmountAccess,
+  ) => new FindAuctionBidPosition(reader, decideMarketPick, decideMorningHabit, clock, ledger, amountAccess),
 };
 
 // 열린 공고의 "열림" 판정은 현재 시각의 함수라 clock을 요구한다. `Temporal.Now` 직접 호출은 금지이며
@@ -260,7 +263,7 @@ const getMyBidBoardProvider = {
   provide: GetMyBidBoard,
   inject: [
     OPEN_AUCTION_READER, REGION_PREFERENCE_REPOSITORY, DecideMarketPick, DecideMorningHabitPick, CLOCK, QuietBidDisplayLedger,
-    OPERATOR_FIRM_READER, DecideLearnedPick,
+    OPERATOR_FIRM_READER, DecideLearnedPick, CheckAuctionAmountAccess,
   ],
   useFactory: (
     reader: OpenAuctionReader,
@@ -271,13 +274,17 @@ const getMyBidBoardProvider = {
     ledger: QuietBidDisplayLedger,
     firms: OperatorFirmReader,
     decideLearnedPick: DecideLearnedPick,
-  ) => new GetMyBidBoard(reader, regions, decideMarketPick, decideMorningHabit, clock, ledger, firms, decideLearnedPick),
+    amountAccess: CheckAuctionAmountAccess,
+  ) => new GetMyBidBoard(reader, regions, decideMarketPick, decideMorningHabit, clock, ledger, firms, decideLearnedPick, amountAccess),
 };
 
 // 확장 사이드 패널의 사업장 하나·공고 하나 값이다(#270). 오늘 투찰의 학습 칸과 같은 결정·같은 장부를 쓴다.
 const getBusinessBidValueProvider = {
   provide: GetBusinessBidValue,
-  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, OPEN_AUCTION_READER, DecideLearnedPick, CLOCK, QuietBidDisplayLedger],
+  inject: [
+    READ_SNAPSHOT, REGISTERED_BUSINESS_READER, OPEN_AUCTION_READER, DecideLearnedPick, CLOCK, QuietBidDisplayLedger,
+    CheckAuctionAmountAccess,
+  ],
   useFactory: (
     snapshot: UnitOfWork,
     businesses: RegisteredBusinessReader,
@@ -285,7 +292,8 @@ const getBusinessBidValueProvider = {
     decideLearnedPick: DecideLearnedPick,
     clock: Clock,
     ledger: QuietBidDisplayLedger,
-  ) => new GetBusinessBidValue(snapshot, businesses, reader, decideLearnedPick, clock, ledger),
+    amountAccess: CheckAuctionAmountAccess,
+  ) => new GetBusinessBidValue(snapshot, businesses, reader, decideLearnedPick, clock, ledger, amountAccess),
 };
 
 // 복기는 오늘 투찰과 같은 맞춤 결정을 그 달 기준으로 돌린다. 달 목록·회차·장부는 한 스냅샷에서 읽는다.
@@ -323,7 +331,8 @@ const findMyBidObservationsProvider = {
 };
 
 @Module({
-  imports: [OperatorFirmModule, LearnedPickModule],
+  // 금액 화면 셋이 공고 배정 판정을 받는다(ADR 0071 결정 9).
+  imports: [OperatorFirmModule, LearnedPickModule, EntitlementModule],
   controllers: [
     AnalysisController,
     FloorLinesController,
