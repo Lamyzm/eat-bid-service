@@ -5,12 +5,20 @@
   "type": "module",
   "scripts": {
     "dev": "wxt",
+    "prebuild": "pnpm --filter @eatbid/domain build",
     "build": "wxt zip",
+    "pretypecheck": "pnpm --filter @eatbid/domain build",
     "typecheck": "wxt prepare && tsc --noEmit -p tsconfig.json",
     "test": "bun test src scripts && pnpm typecheck",
     "scan:forbidden": "node scripts/forbidden-scan.mjs .output/chrome-mv3",
-    "test:e2e": "wxt build && playwright test",
+    "pretest:e2e": "pnpm --filter @eatbid/domain --filter @eatbid/contracts build",
+    "test:e2e": "node scripts/build-for-e2e.mjs && playwright test",
     "postinstall": "wxt prepare"
+  },
+  "dependencies": {
+    "@eatbid/contracts": "workspace:*",
+    "@eatbid/domain": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@playwright/test": "1.62.1",

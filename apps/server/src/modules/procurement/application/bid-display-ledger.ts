@@ -195,6 +195,19 @@ export function boardDisplayEntries(record: MyBidBoardRecord): readonly BidDispl
   });
 }
 
+/**
+ * 확장 사이드 패널이 사업장 하나·공고 하나에 내보낸 한 장이다(#270). 오늘 투찰의 학습 칸과 같은 방법·판으로 남겨, 같은 값이 두 화면에
+ * 보였으면 장부에서 한 줄로 합쳐진다(같은 공고·방법·판·금액은 한 줄).
+ */
+export function businessValueDisplayEntries(
+  auctionAttemptId: bigint,
+  floorRate: BidRate,
+  decision: LearnedPickDecision,
+  firm: LearnedFirmCellRecord,
+): readonly BidDisplayEntry[] {
+  return [learnedEntry(auctionAttemptId, floorRate, decision, firm)].filter(present);
+}
+
 /** 공고 상세 한 번이 내보낸 금액이다. */
 export function positionDisplayEntries(record: AuctionBidPositionRecord): readonly BidDisplayEntry[] {
   const { floorRate } = record;

@@ -1,7 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-// 이 PC(Windows)는 4401~4600을 예약해 두어 열린 4601~4617 대역의 값을 기본으로 쓴다. 다른 기기는 환경 값으로 바꾼다.
-const FAKE_EAT_PORT = process.env.EATBID_FAKE_EAT_PORT ?? '4611';
+import { E2E_FAKE_EAT_ORIGIN, E2E_FAKE_EAT_PORT, E2E_FAKE_SERVER_PORT, E2E_SITE_ORIGIN } from './e2e/ports.mjs';
 
 export default defineConfig({
   testDir: './e2e',
@@ -9,13 +8,23 @@ export default defineConfig({
   workers: 1,
   reporter: 'line',
   outputDir: 'test-results',
-  metadata: { fakeEatOrigin: `http://127.0.0.1:${FAKE_EAT_PORT}` },
+  metadata: { fakeEatOrigin: E2E_FAKE_EAT_ORIGIN, siteOrigin: E2E_SITE_ORIGIN },
   use: { trace: 'retain-on-failure' },
-  webServer: {
-    command: 'node fake-eat/serve.mjs',
-    url: `http://127.0.0.1:${FAKE_EAT_PORT}/health`,
-    env: { EATBID_FAKE_EAT_PORT: FAKE_EAT_PORT },
-    reuseExistingServer: false,
-    timeout: 15_000,
-  },
+  webServer: [
+    {
+      command: 'node fake-eat/serve.mjs',
+      url: `${E2E_FAKE_EAT_ORIGIN}/health`,
+      env: { EATBID_FAKE_EAT_PORT: E2E_FAKE_EAT_PORT },
+      reuseExistingServer: false,
+      timeout: 15_000,
+    },
+    {
+      // 진짜 사이트·Server 대신 쓰는 가짜다. 확장 시험 빌드(scripts/build-for-e2e.mjs)가 사이트 주소를 이리로 넣는다.
+      command: 'node e2e/fake-server.mjs',
+      url: `${E2E_SITE_ORIGIN}/health`,
+      env: { EATBID_FAKE_SERVER_PORT: E2E_FAKE_SERVER_PORT },
+      reuseExistingServer: false,
+      timeout: 15_000,
+    },
+  ],
 });

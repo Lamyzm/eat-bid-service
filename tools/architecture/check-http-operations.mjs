@@ -1,4 +1,4 @@
-/** @module 책임: Server와 Web endpoint가 공개 operation registry에서만 파생되는지 검사한다. */
+/** @module 책임: Server·Web·확장의 endpoint가 공개 operation registry에서만 파생되는지 검사한다. */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,7 +22,8 @@ function sourceFiles(root) {
       for (const child of readdirSync(entry)) visit(path.join(entry, child));
     } else if (sourceExtensions.test(entry)) files.push(entry);
   };
-  for (const sourceRoot of ["apps/server/src", "apps/web/src", "packages/contracts/src"]) {
+  // 확장(ADR 0078)도 우리 Server를 부르는 소비자라 같은 규칙을 받는다. 경로 사본이 생기면 계약이 바뀔 때 확장만 옛 주소를 부른다.
+  for (const sourceRoot of ["apps/server/src", "apps/web/src", "apps/extension/src", "packages/contracts/src"]) {
     visit(path.join(root, sourceRoot));
   }
   return files.toSorted();

@@ -1,0 +1,104 @@
+/**
+ * @module 책임: 확장 e2e가 쓰는 가짜 eatbid Server를 127.0.0.1에서만 연다. 사이트 로그인 쿠키를 심고, 세션·등록 사업장·공고 값 세
+ * operation에 계약 schema로 확인한 고정 응답을 주며, 받은 요청을 시험이 셀 수 있게 적어 둔다.
+ *
+ * 경로는 `@eatbid/contracts` operation에서 읽는다(AGENTS 19). 응답 본문도 같은 schema로 parse해 두어 가짜가 진짜 계약과 어긋나면
+ * 서버가 뜨지 않는다.
+ */
+import { createServer } from "node:http";
+
+import {
+  businessBidValueV1ResponseSchema,
+  meV1Operations,
+  myBusinessBidValueV1Operations,
+  myBusinessesV1ResponseSchema,
+  sessionV1Operations,
+} from "@eatbid/contracts";
+
+import { E2E_FAKE_SERVER_PORT } from "./ports.mjs";
+
+const COOKIE = "fake-eatbid-session";
+const sessionOperation = sessionV1Operations.getCurrentSession;
+const businessesOperation = meV1Operations.listMyBusinesses;
+const bidValueOperation = myBusinessBidValueV1Operations.getMyBusinessBidValue;
+const BID_VALUE_PATH = new RegExp(`^${bidValueOperation.openApiPath.replace("{businessId}", "([1-9][0-9]*)")}$`, "u");
+
+const ACTIVE_SESSION = sessionOperation.successResponses[200].schema.parse({
+  state: "active",
+  account: { displayName: "시험 계정", maskedEmail: "t***@example.com" },
+  principalId: "1",
+  workspace: { workspaceId: "1", name: "시험 워크스페이스", role: "owner" },
+});
+const SIGNED_OUT_SESSION = sessionOperation.successResponses[200].schema.parse({ state: "unauthenticated" });
+
+// 합성 번호다. 9000000016만 체크섬을 통과하지만 확장은 체크섬을 보지 않고 eaT가 보인 열 자리를 그대로 맞춘다.
+const BUSINESSES = myBusinessesV1ResponseSchema.parse({
+  businesses: [
+    { businessId: "41", businessNumber: "9000000016", registeredAt: "2026-12-01T00:00:00Z", supplier: { kind: "linked", supplierPartyId: "4101" }, location: null, supplierLabel: "청솔푸드" },
+    { businessId: "42", businessNumber: "9000000035", registeredAt: "2026-12-01T00:00:00Z", supplier: { kind: "linked", supplierPartyId: "4102" }, location: null, supplierLabel: "오뚜기축산" },
+  ],
+});
+
+const auction = (displayBidNo) => ({
+  auctionId: "2797346",
+  displayBidNo,
+  organizationLabel: "김해수남고등학교",
+  floorRate: { value: "90.000", unit: "percentage-points" },
+  closesAt: "2026-12-09T01:00:00Z",
+});
+const learned = (amount, rate) => ({
+  state: "learned",
+  version: "0123456789ab",
+  position: { amount: { amount, currency: "KRW" }, baseRelativeRate: { value: rate, unit: "percentage-points" } },
+});
+
+/** (등록 id, 공고번호)마다의 답이다. 목록에 없는 공고번호는 열린 공고에 없는 번호다. */
+const BID_VALUES = new Map(
+  Object.entries({
+    "41 E261204-702470-0": { state: "evaluated", auction: auction("E261204-702470-0"), value: learned("3532994.00", "89.2170") },
+    "42 E261204-702470-0": { state: "evaluated", auction: auction("E261204-702470-0"), value: learned("3510172.00", "88.6410") },
+    "41 E261204-702471-0": { state: "evaluated", auction: auction("E261204-702471-0"), value: null },
+    "42 E261204-702471-0": { state: "business-not-enabled", auction: auction("E261204-702471-0") },
+  }).map(([key, body]) => [key, businessBidValueV1ResponseSchema.parse(body)]),
+);
+const NOT_FOUND = businessBidValueV1ResponseSchema.parse({ state: "auction-not-found" });
+
+/** 받은 요청이다. 시험이 "값 요청이 나가지 않았다"를 이 목록으로 본다. */
+const received = [];
+
+function json(response, status, body) {
+  response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }).end(JSON.stringify(body));
+}
+
+const server = createServer((request, response) => {
+  const url = new URL(request.url ?? "/", "http://127.0.0.1");
+  const signedIn = (request.headers.cookie ?? "").split(/;\s*/u).includes(`${COOKIE}=1`);
+  if (url.pathname === "/health") return void response.writeHead(200).end("ok");
+  if (url.pathname === "/__requests") return json(response, 200, received);
+  if (url.pathname === "/__reset") {
+    received.length = 0;
+    return json(response, 200, { ok: true });
+  }
+  // 사이트 로그인·로그아웃 흉내다. 진짜 사이트처럼 HttpOnly·SameSite=Lax 세션 쿠키를 심는다 — 확장이 이 쿠키를 실어 보내는지를 본다.
+  if (url.pathname === "/login" || url.pathname === "/logout") {
+    const value = url.pathname === "/login" ? `${COOKIE}=1; Path=/; HttpOnly; SameSite=Lax` : `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+    return void response.writeHead(200, { "set-cookie": value, "content-type": "text/html; charset=utf-8" }).end("<!doctype html><title>사이트</title><p>사이트</p>");
+  }
+  if (url.pathname === "/" || url.pathname === "/setup") {
+    return void response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end("<!doctype html><title>사이트</title><p>사이트</p>");
+  }
+
+  received.push({ path: url.pathname, search: url.search, signedIn });
+  if (url.pathname === sessionOperation.openApiPath) return json(response, 200, signedIn ? ACTIVE_SESSION : SIGNED_OUT_SESSION);
+  if (!signedIn) return json(response, 401, { type: "about:blank", title: "Unauthorized", status: 401, code: "UNAUTHENTICATED" });
+  if (url.pathname === businessesOperation.openApiPath) return json(response, 200, BUSINESSES);
+  const bidValue = BID_VALUE_PATH.exec(url.pathname);
+  if (bidValue !== null) {
+    const query = bidValueOperation.querySchema.safeParse(Object.fromEntries(url.searchParams));
+    if (!query.success) return json(response, 400, { type: "about:blank", title: "Bad Request", status: 400, code: "VALIDATION_FAILED" });
+    return json(response, 200, BID_VALUES.get(`${bidValue[1]} ${query.data.bidNo}`) ?? NOT_FOUND);
+  }
+  json(response, 404, { type: "about:blank", title: "Not Found", status: 404, code: "NOT_FOUND" });
+});
+
+server.listen(Number.parseInt(E2E_FAKE_SERVER_PORT, 10), "127.0.0.1", () => console.log(`가짜 Server가 http://127.0.0.1:${E2E_FAKE_SERVER_PORT} 에서 열렸습니다.`));

@@ -4,6 +4,7 @@ import { auctionV1OperationRegistry } from "./v1/auctions/operations";
 import { codeSchemeV1OperationRegistry } from "./v1/code-schemes/operations";
 import { eligibilityAreaV1OperationRegistry } from "./v1/eligibility-areas/operations";
 import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
+import { myBusinessBidValueV1OperationRegistry } from "./v1/me/business-bid-value.operations";
 import { myBidReviewV1OperationRegistry } from "./v1/me/bid-review.operations";
 import { myFloorBidV1OperationRegistry } from "./v1/me/floor-bids.operations";
 import { myBidObservationV1OperationRegistry } from "./v1/me/bid-observations.operations";
@@ -41,6 +42,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   // 오늘 투찰 한 장은 워크스페이스의 관심 지역과 등록 사업자 시장으로 정해지는 개인 응답이라 같은 `me` resource에 산다.
   ...myBidBoardV1OperationRegistry,
   ...myBidReviewV1OperationRegistry,
+  // 확장 사이드 패널이 등록 사업장 하나·eaT 공고 하나의 값을 묻는다(ADR 0078, #270). 오늘 투찰과 같은 값이라 같은 `me` resource다.
+  ...myBusinessBidValueV1OperationRegistry,
   // 하한선 자리에 겹칠 내 사업자 투찰이다(PDR-0009). 등록 사업자로 범위가 정해지는 개인 응답이라 `me`에 산다.
   ...myFloorBidV1OperationRegistry,
   // 운영자 전용이다. 자리 목록·명령은 사장님 응답과 섞이지 않게 resource를 따로 둔다(ADR 0071 결정 9).

@@ -15,6 +15,8 @@ import { DecideMorningHabitPick } from "./application/decide-morning-habit-pick"
 import type { MorningHabitReader } from "./application/morning-habit-reader";
 import { FindAuctionBidPosition } from "./application/find-auction-bid-position";
 import { GetMyBidBoard } from "./application/get-my-bid-board";
+import { GetBusinessBidValue } from "./application/get-business-bid-value";
+import { BusinessBidValueController } from "./presentation/http/business-bid-value.controller";
 import { MyBidBoardController } from "./presentation/http/my-bid-board.controller";
 import { MyBidReviewController } from "./presentation/http/my-bid-review.controller";
 import { GetMyBidReview } from "./application/get-my-bid-review";
@@ -272,6 +274,20 @@ const getMyBidBoardProvider = {
   ) => new GetMyBidBoard(reader, regions, decideMarketPick, decideMorningHabit, clock, ledger, firms, decideLearnedPick),
 };
 
+// 확장 사이드 패널의 사업장 하나·공고 하나 값이다(#270). 오늘 투찰의 학습 칸과 같은 결정·같은 장부를 쓴다.
+const getBusinessBidValueProvider = {
+  provide: GetBusinessBidValue,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, OPEN_AUCTION_READER, DecideLearnedPick, CLOCK, QuietBidDisplayLedger],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    reader: OpenAuctionReader,
+    decideLearnedPick: DecideLearnedPick,
+    clock: Clock,
+    ledger: QuietBidDisplayLedger,
+  ) => new GetBusinessBidValue(snapshot, businesses, reader, decideLearnedPick, clock, ledger),
+};
+
 // 복기는 오늘 투찰과 같은 맞춤 결정을 그 달 기준으로 돌린다. 달 목록·회차·장부는 한 스냅샷에서 읽는다.
 const getMyBidReviewProvider = {
   provide: GetMyBidReview,
@@ -318,6 +334,7 @@ const findMyBidObservationsProvider = {
     AuctionRosterController,
     EligibilityAreaController,
     MyBidBoardController,
+    BusinessBidValueController,
     MyBidReviewController,
     MyBidObservationsController,
   ],
@@ -331,6 +348,7 @@ const findMyBidObservationsProvider = {
     quietBidDisplayLedgerProvider,
     findAuctionBidPositionProvider,
     getMyBidBoardProvider,
+    getBusinessBidValueProvider,
     getMyBidReviewProvider,
     findAnalysisTimeSeriesProvider,
     findAnalysisConditionOptionsProvider,

@@ -1,0 +1,117 @@
+import { describe, expect, test } from 'bun:test';
+
+import type { BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';
+
+import { formatKstDeadline, formatPercent, formatWon, nextRequest, panelView, type PanelFacts } from './panel-view';
+
+const FIRM = { businessNumber: '9000000016', name: '청솔푸드' };
+const READING = { bidNo: 'E261204-702470-0', firm: FIRM };
+const SIGNED_IN = { kind: 'signed-in', account: 't***@example.com' } as const;
+const MATCHED = { kind: 'matched', businessId: '41', label: '청솔푸드' } as const;
+const AUCTION = {
+  auctionId: '2797346',
+  displayBidNo: 'E261204-702470-0',
+  organizationLabel: '김해수남고등학교',
+  floorRate: { value: '90.000', unit: 'percentage-points' },
+  closesAt: '2026-12-09T01:00:00Z',
+} as const;
+const answered = (response: BusinessBidValueV1Response) => ({ kind: 'answered', response }) as const;
+const VALUE: BusinessBidValueV1Response = {
+  state: 'evaluated',
+  auction: AUCTION,
+  value: {
+    state: 'learned',
+    version: '0123456789ab',
+    position: { amount: { amount: '3532994.00', currency: 'KRW' }, baseRelativeRate: { value: '89.2170', unit: 'percentage-points' } },
+  },
+} as BusinessBidValueV1Response;
+
+describe('패널이 묻는 순서', () => {
+  test('세션 → 등록 목록 → 값 순서로 하나씩 묻고 다 모이면 멈춘다', () => {
+    expect(nextRequest({ reading: READING, session: undefined })).toEqual({ kind: 'session' });
+    expect(nextRequest({ reading: READING, session: SIGNED_IN })).toEqual({ kind: 'businesses', businessNumber: '9000000016' });
+    expect(nextRequest({ reading: READING, session: SIGNED_IN, match: MATCHED }))
+      .toEqual({ kind: 'bid-value', businessId: '41', bidNo: 'E261204-702470-0' });
+    expect(nextRequest({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE) })).toEqual({ kind: 'none' });
+  });
+
+  test('로그아웃·첫 설정 전·eaT 로그인 안 함·등록 안 됨·공고번호 없음이면 값을 묻지 않는다', () => {
+    const blocked: PanelFacts[] = [
+      { reading: READING, session: { kind: 'signed-out' } },
+      { reading: READING, session: { kind: 'needs-setup', account: null } },
+      { reading: READING, session: { kind: 'unavailable' } },
+      { reading: { bidNo: READING.bidNo, firm: null }, session: SIGNED_IN },
+      { reading: null, session: SIGNED_IN },
+      { reading: READING, session: SIGNED_IN, match: { kind: 'unregistered' } },
+      { reading: { bidNo: null, firm: FIRM }, session: SIGNED_IN, match: MATCHED },
+    ];
+    for (const facts of blocked) expect(nextRequest(facts)).toEqual({ kind: 'none' });
+  });
+});
+
+describe('패널 한 장', () => {
+  test('값이 오면 기초금액 대비 %와 원 금액, 공고 머리를 보인다', () => {
+    const view = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE) });
+    expect(view).toEqual({
+      firmName: '청솔푸드',
+      eatSignedIn: true,
+      eatbidSignedIn: true,
+      account: 't***@example.com',
+      body: {
+        kind: 'value',
+        auction: { organization: '김해수남고등학교', bidNo: 'E261204-702470-0', meta: '하한 90% · 12월 9일 10:00 마감' },
+        percent: '89.217',
+        won: '3,532,994',
+      },
+    });
+  });
+
+  test('상태마다 시안의 몸을 고른다', () => {
+    const body = (facts: PanelFacts) => panelView(facts).body.kind;
+    expect(body({ reading: READING, session: undefined })).toBe('checking');
+    expect(body({ reading: READING, session: { kind: 'signed-out' } })).toBe('eatbid-sign-in');
+    expect(body({ reading: READING, session: { kind: 'needs-setup', account: null } })).toBe('eatbid-setup');
+    expect(body({ reading: { bidNo: READING.bidNo, firm: null }, session: SIGNED_IN })).toBe('eat-sign-in');
+    expect(body({ reading: READING, session: SIGNED_IN, match: { kind: 'unregistered' } })).toBe('unregistered');
+    expect(body({ reading: { bidNo: null, firm: FIRM }, session: SIGNED_IN, match: MATCHED })).toBe('no-bid-number');
+    expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered({ state: 'auction-not-found' }) })).toBe('auction-unknown');
+    expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered({ state: 'business-not-enabled', auction: AUCTION } as BusinessBidValueV1Response) })).toBe('not-enabled');
+    expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered({ state: 'evaluated', auction: AUCTION, value: null } as BusinessBidValueV1Response) })).toBe('no-value');
+    expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: { kind: 'forbidden' } })).toBe('forbidden');
+    expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: { kind: 'unavailable' } })).toBe('unavailable');
+  });
+
+  test('eaT에 로그인하지 않았으면 업체 이름이 비고 eaT 칩이 꺼진다', () => {
+    const view = panelView({ reading: { bidNo: null, firm: null }, session: { kind: 'signed-out' } });
+    expect(view.firmName).toBeNull();
+    expect(view.eatSignedIn).toBe(false);
+    expect(view.eatbidSignedIn).toBe(false);
+    expect(view.account).toBeNull();
+  });
+
+  test('eaT 화면에서 이름을 못 읽었으면 등록의 원본 업체명을 보인다', () => {
+    const view = panelView({ reading: { bidNo: null, firm: { businessNumber: '9000000016', name: null } }, session: SIGNED_IN, match: MATCHED });
+    expect(view.firmName).toBe('청솔푸드');
+  });
+});
+
+describe('표기', () => {
+  test('%는 소수 셋째 자리까지 남기고 그 뒤의 0만 걷는다', () => {
+    expect(formatPercent('89.2170')).toBe('89.217');
+    expect(formatPercent('89.2175')).toBe('89.2175');
+    expect(formatPercent('89.0000')).toBe('89.000');
+    expect(formatPercent('90.000', 0)).toBe('90');
+    expect(formatPercent('87.745', 0)).toBe('87.745');
+  });
+
+  test('원 금액은 세 자리마다 쉼표를 넣고 0뿐인 소수는 걷는다', () => {
+    expect(formatWon('3532994.00')).toBe('3,532,994');
+    expect(formatWon('994.00')).toBe('994');
+    expect(formatWon('1000.50')).toBe('1,000.50');
+  });
+
+  test('마감은 한국 시각으로 말한다', () => {
+    expect(formatKstDeadline('2026-12-09T01:00:00Z')).toBe('12월 9일 10:00');
+    expect(formatKstDeadline('2026-12-31T15:05:00Z')).toBe('1월 1일 00:05');
+  });
+});
