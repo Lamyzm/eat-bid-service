@@ -3,7 +3,8 @@
 
 예상 참여 수 같은 시장 집계는 특징을 만드는 달 m의 앞 석 달(m−3~m−1) 하한 90% 공고에서 만든다. 대상 공고 쪽은 관측 열만
 읽고 그 공고의 예정가격·최종 참여 수·경쟁자를 읽지 않는다. 지난 공고(기억)에는 실현 참여 수를 함께 준다(지난 공고라 허용).
-집계의 덧셈은 정수 참여 수의 합이라 순서와 무관하게 정확하고, 평균·중앙값은 연구와 같은 numpy 연산을 쓴다.
+집계의 덧셈은 정수 참여 수의 합이라 순서와 무관하게 정확하고, 평균·중앙값은 연구와 같은 numpy 연산을 쓴다. 로그만은 C 라이브러리·CPU마다
+마지막 자리가 달라 `exact_log`로 정확히 반올림한다(연구 `np.log`와는 1 ULP까지 다를 수 있다).
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from collections.abc import Iterable, Mapping
 import numpy as np
 import numpy.typing as npt
 
+from eatbid.learned_pick.exact_log import correctly_rounded_log
 from eatbid.learned_pick.grid import FLOOR_RATE_PERCENT, GRID_I8, WINDOW_MONTHS
 from eatbid.learned_pick.market import PastMarket
 from eatbid.learned_pick.observable import OBSERVABLE
@@ -243,17 +245,19 @@ def round_features(market: PastMarket, month_index: int, columns: Columns) -> Fe
     with np.errstate(invalid="ignore"):
         positive = np.isfinite(base) & (base > 0)
     return {
-        "logbase": np.log(np.where(positive, base, 1e6)),
+        "logbase": correctly_rounded_log(np.where(positive, base, 1e6)),
         "weekday": weekday.astype(np.float64),
         "hour": hour.astype(np.float64),
         "lead": np.nan_to_num(lead, nan=-1.0),
         "has_label": np.asarray(columns["has_category_label"], dtype=np.float64),
         "width": eligibility_width(columns["eligibility_area"]).astype(np.float64),
-        "log_expn": np.log(
+        "log_expn": correctly_rounded_log(
             np.maximum(np.nan_to_num(expn, nan=EXPECTED_PARTICIPANTS_FALLBACK), 1.0)
         ),
-        "log_inrange": np.log(np.maximum(inrange, 0.5)),
-        "base_ratio": np.log(np.clip(np.nan_to_num(relative_base, nan=1.0), 0.05, 50)),
+        "log_inrange": correctly_rounded_log(np.maximum(inrange, 0.5)),
+        "base_ratio": correctly_rounded_log(
+            np.clip(np.nan_to_num(relative_base, nan=1.0), 0.05, 50)
+        ),
         "org": np.asarray(columns["purchaser_organization_id"], dtype=np.int64),
         "area": _crc(columns["eligibility_area"]),
         "sgg": _crc(_sgg_keys(columns["location_sido"], columns["location_sigungu"])),
@@ -283,7 +287,7 @@ def past_round_features(market: PastMarket, rows: npt.NDArray[np.int64]) -> Feat
         for k in out:
             out[k][selected] = features[k]
     out["month"] = months.astype(np.int64)
-    out["log_nbids"] = np.log(
+    out["log_nbids"] = correctly_rounded_log(
         np.maximum(market.int_column("n_bids")[rows], 1).astype(np.float64)
     )
     return out

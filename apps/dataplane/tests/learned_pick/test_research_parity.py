@@ -1,7 +1,14 @@
 """연구 동결 K2를 합성 시장에 돌린 정답(`tools/learned-pick/fixture.py`가 만든다)과 운영 numpy 계산을 단계마다 견준다(ADR 0076 결정 10).
 
-비트까지 같아야 하는 것: 업체 기억 공고, 기억 곡선, 기억·대상 특징, 겹침 특징, 짝 특징, 고른 배수. 모형 예측 곡선과 고른 칸의 값만
-허용 오차로 견준다 — 연구는 torch float32 BLAS로, 운영은 float64로 계산하므로 마지막 자리(1e-7 안팎)가 다를 수 있다.
+비트까지 같아야 하는 것: 업체 기억 공고, 기억 곡선, 기억·대상 특징(log에서 나온 다섯은 빼고), 겹침 특징, 짝 특징, 고른 배수.
+모형 예측 곡선과 고른 칸의 값만 허용 오차로 견준다 — 연구는 torch float32 BLAS로, 운영은 float64로 계산하므로 마지막 자리(1e-7 안팎)가
+다를 수 있다.
+
+log에서 나온 특징 다섯은 연구와 1 ULP까지 허용한다. 연구 정답은 Windows `np.log`(UCRT)로 만들었는데, log의 마지막 자리는 C 라이브러리와
+CPU마다 다르다 — 2026-12-06 CI(ubuntu, glibc)는 기억 공고 `base_ratio`에서, 운영 이미지(Alpine, musl)는 업체 7의 `logbase`에서
+연구와 어긋났다. 그래서 운영은 정확히 반올림한 log(`exact_log`)를 쓰고, UCRT·glibc·musl의 log는 모두 참값에서 1 ULP 안이라(같은 날
+0.05~50 입력 60,000개 실측, 최대 1 ULP) 연구와의 차이도 1 ULP를 넘지 않는다. 대신 운영 특징 자체는 아래 지문으로 어느 플랫폼에서나
+비트까지 같아야 한다.
 """
 
 from __future__ import annotations
@@ -33,6 +40,17 @@ FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "learned_pick"
 RESEARCH_MONTH_ZERO = month_index_of("2025-03")
 # torch float32 대 numpy float64. 연구 대조 도구가 실자료에서 잰 차이는 3e-7 이하였다.
 CURVE_TOLERANCE = 1e-6
+LOG_FEATURES = frozenset(
+    {"logbase", "log_expn", "log_inrange", "base_ratio", "log_nbids"}
+)
+LOG_FEATURE_ULP = 1
+# 운영 특징(정확히 반올림한 log 포함)의 지문이다. Windows·Alpine(musl)·CI(ubuntu)에서 같아야 한다. 특징 정의나 합성 시장을 바꾸면
+# 이 값을 다시 잰다 — 연구 대조(위 시험들)가 먼저 통과해야 한다.
+OUR_FEATURE_SHA256 = {
+    "firm7.memory": "996791ade995a86361fd7b97de5acd9b00e0abd505de81d4feaeb112564bd5d9",
+    "firm8.memory": "ffb4cff81faac6cc4d527e9b140889fde29336f254787733c6ddcc3830c680ae",
+    "target": "1dbda0bc47c664d00c015a192720239a79832261974275bfb5111c835aba03ec",
+}
 
 
 def _auction(row: dict[str, Any]) -> AuctionInput:
@@ -84,12 +102,34 @@ def _digest(array: np.ndarray, dtype: type) -> str:
     ).hexdigest()
 
 
+def _features_digest(features: dict[str, np.ndarray]) -> str:
+    digest = hashlib.sha256()
+    for key in sorted(features):
+        digest.update(key.encode("utf-8"))
+        digest.update(np.ascontiguousarray(features[key]).tobytes())
+    return digest.hexdigest()
+
+
+def _ulp_distance(ours: np.ndarray, research: np.ndarray) -> int:
+    """두 float64 배열의 칸마다 ULP 거리 중 가장 큰 값. NaN 자리와 부호가 같아야 한다."""
+    a = np.asarray(ours, dtype=np.float64)
+    b = np.asarray(research, dtype=np.float64)
+    assert np.array_equal(np.isnan(a), np.isnan(b))
+    a, b = a[~np.isnan(a)], b[~np.isnan(b)]
+    assert np.array_equal(np.signbit(a), np.signbit(b))
+    return int(np.abs(a.view(np.int64) - b.view(np.int64)).max(initial=0))
+
+
 def _same_feature(key: str, ours: np.ndarray, research: np.ndarray) -> None:
     if key == "month":
         ours = np.asarray(ours) - RESEARCH_MONTH_ZERO
     assert (
         np.asarray(ours).dtype.kind == np.asarray(research).dtype.kind or key == "month"
     ), key
+    if key in LOG_FEATURES:
+        distance = _ulp_distance(ours, research)
+        assert distance <= LOG_FEATURE_ULP, f"{key}: {distance} ULP"
+        return
     assert np.array_equal(np.asarray(ours), np.asarray(research)), key
 
 
@@ -121,6 +161,19 @@ def test_업체_기억_공고와_기억_곡선은_연구와_비트까지_같다(
     )
     for key, value in memory.features.items():
         _same_feature(key, value, arrays[f"firm{firm}.memory.{key}"])
+
+
+def test_운영_특징은_CPU와_C_라이브러리에_상관없이_비트까지_같다() -> None:
+    engine, targets = _engine()
+    digests = {
+        f"firm{firm}.memory": _features_digest(memory.features)
+        for firm in (7, 8)
+        if (memory := engine.firm_memory(firm)) is not None
+    }
+    digests["target"] = _features_digest(
+        target_features(engine.market, engine.month_index, observable_columns(targets))
+    )
+    assert digests == OUR_FEATURE_SHA256
 
 
 def test_기억_70건_미만_업체는_값을_내지_않는다() -> None:
