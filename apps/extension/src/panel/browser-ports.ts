@@ -1,0 +1,78 @@
+/**
+ * @module 책임: 사이드 패널이 크롬에 묻고 부탁하는 길(지금 탭의 eaT 읽기, background를 거친 Server 요청, 다시 모을 때의 신호)을 크롬
+ * API의 최소 모양 위에 세워 `PanelPorts`로 내는 panel 칸의 연결부를 소유한다.
+ */
+import { EAT_PAGE_CHANGED, READ_EAT_PAGE } from '../judge/eat-page-messages';
+import type { ServerResult } from '../judge/server-facts';
+import type { PanelPorts } from './controller';
+
+/**
+ * background 요청 이름이다. background 칸은 judge를 부를 수 없어 background/panel-requests.ts가 같은 글자를 따로 들고 있다 —
+ * 어긋나면 패널이 답을 못 받으므로 e2e가 값이 보이는지로 잡는다.
+ */
+type BackgroundRequest =
+  | { readonly type: 'eatbid:session' }
+  | { readonly type: 'eatbid:businesses' }
+  | { readonly type: 'eatbid:bid-value'; readonly businessId: string; readonly bidNo: string }
+  | { readonly type: 'eatbid:open-site'; readonly page: 'login' | 'setup' | 'home'; readonly businessNumber?: string };
+
+/** 이 모듈이 쓰는 크롬 API의 최소 모양이다. 시험에서 가짜를 넣을 수 있게 전역 대신 인자로 받는다. */
+export interface PanelBrowserHost {
+  readonly runtime: {
+    sendMessage(message: unknown): Promise<unknown>;
+    getURL(path: '/practice.html'): string;
+    getManifest(): { readonly version: string };
+    onMessage: { addListener(listener: (message: unknown) => void): void };
+  };
+  readonly tabs: {
+    query(filter: { active: true; currentWindow: true }): Promise<readonly { readonly id?: number }[]>;
+    sendMessage(tabId: number, message: unknown): Promise<unknown>;
+    create(properties: { url: string }): Promise<unknown>;
+    onActivated: { addListener(listener: () => void): void };
+    onUpdated: { addListener(listener: (tabId: number, change: { readonly status?: string }) => void): void };
+  };
+}
+
+function serverResult(value: unknown): ServerResult {
+  if (typeof value === 'object' && value !== null && typeof (value as { status?: unknown }).status === 'number') {
+    return { status: (value as { status: number }).status, body: (value as { body?: unknown }).body };
+  }
+  return { status: 0, body: null };
+}
+
+export function browserPanelPorts(host: PanelBrowserHost, document: Document): PanelPorts {
+  // 패널 주소가 읽을 탭을 정하면 그 탭을 읽는다. e2e는 패널을 사이드 패널이 아닌 보통 탭으로 열어서(Playwright는 툴바 단추를 못
+  // 누른다) "지금 탭"이 패널 자신이 되기 때문이다. 읽는 것은 같은 읽기 하나라 사용자가 이 주소로 얻는 것이 더 없다.
+  const named = Number.parseInt(new URLSearchParams(document.location.search).get('tab') ?? '', 10);
+  const namedTab = Number.isSafeInteger(named) && named > 0 ? named : undefined;
+  const ask = (request: BackgroundRequest) => host.runtime.sendMessage(request).then(serverResult, () => serverResult(null));
+  return {
+    // eaT가 아닌 탭에는 content script가 없어 sendMessage가 실패한다. 그것은 "eaT에 로그인 안 됨"과 같은 화면이다.
+    async readEatPage() {
+      const tabId = namedTab ?? (await host.tabs.query({ active: true, currentWindow: true }))[0]?.id;
+      if (tabId === undefined) return null;
+      return host.tabs.sendMessage(tabId, { type: READ_EAT_PAGE }).catch(() => null);
+    },
+    session: () => ask({ type: 'eatbid:session' }),
+    businesses: () => ask({ type: 'eatbid:businesses' }),
+    bidValue: (businessId, bidNo) => ask({ type: 'eatbid:bid-value', businessId, bidNo }),
+    openSite: (page, businessNumber) => {
+      void host.runtime.sendMessage({ type: 'eatbid:open-site', page, ...(businessNumber === undefined ? {} : { businessNumber }) }).catch(() => undefined);
+    },
+    openPractice: () => void host.tabs.create({ url: host.runtime.getURL('/practice.html') }),
+    onRefresh(listener) {
+      host.runtime.onMessage.addListener((message) => {
+        if (typeof message === 'object' && message !== null && (message as { type?: unknown }).type === EAT_PAGE_CHANGED) listener();
+      });
+      host.tabs.onActivated.addListener(listener);
+      host.tabs.onUpdated.addListener((_tabId, change) => {
+        if (change.status === 'complete') listener();
+      });
+      // 사이트에서 로그인하고 돌아오면 패널이 다시 보인다. 그때 세션부터 다시 묻는다.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') listener();
+      });
+    },
+    version: host.runtime.getManifest().version,
+  };
+}

@@ -3065,6 +3065,117 @@
         ],
         "type": "string"
       },
+      "BusinessBidValueAuction": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "closesAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "displayBidNo": {
+            "maxLength": 64,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "floorRate": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BidRate"
+              }
+            ],
+            "nullable": true
+          },
+          "organizationLabel": {
+            "maxLength": 200,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "auctionId",
+          "displayBidNo",
+          "organizationLabel",
+          "floorRate",
+          "closesAt"
+        ],
+        "type": "object"
+      },
+      "BusinessBidValueV1Response": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "auction-not-found"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "auction": {
+                "$ref": "#/components/schemas/BusinessBidValueAuction"
+              },
+              "state": {
+                "enum": [
+                  "business-not-enabled"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "auction"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "auction": {
+                "$ref": "#/components/schemas/BusinessBidValueAuction"
+              },
+              "state": {
+                "enum": [
+                  "evaluated"
+                ],
+                "type": "string"
+              },
+              "value": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/BidBoardLearnedFirmCell"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "state",
+              "auction",
+              "value"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
       "BusinessNumberText": {
         "description": "Canonical ten-digit Korean business registration number text used only as a lookup key.",
         "example": "1248100998",
@@ -4227,6 +4338,14 @@
           "meta"
         ],
         "type": "object"
+      },
+      "EatBidNumberText": {
+        "description": "eaT display bid number with round suffix as shown on the eaT detail screen; a lookup key, never an identity.",
+        "example": "E261204-702470-0",
+        "maxLength": 20,
+        "minLength": 16,
+        "pattern": "^E[0-9]{6}-[0-9]{6}-[0-9]{1,3}$",
+        "type": "string"
       },
       "EligibilityArea": {
         "allOf": [
@@ -10473,6 +10592,107 @@
           }
         },
         "summary": "내 워크스페이스가 등록한 사업자가 지정한 build·기관의 회차들에 실제로 남긴 투찰 관측을 한 번에 조회한다. 원본 대조가 안 된 사업자, 명단에 없는 회차, 명단 자체가 미관측인 회차, 증거가 어긋난 회차를 서로 다른 상태로 구분하며 미참여로 단정하지 않는다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/businesses/{businessId}/bid-value": {
+      "get": {
+        "operationId": "getMyBusinessBidValue",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "businessId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          },
+          {
+            "description": "eaT display bid number with round suffix as shown on the eaT detail screen; a lookup key, never an identity.",
+            "in": "query",
+            "name": "bidNo",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EatBidNumberText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessBidValueV1Response"
+                }
+              }
+            },
+            "description": "조회 성공. 공고를 못 찾았거나 값을 받지 않는 사업장이면 그 상태를 싣는다"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "사업장 id나 공고번호 형식이 유효하지 않음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "운영자 권한 없음, 계정 초기화 미완료 또는 남의 워크스페이스 사업장"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "등록된 사업장을 찾을 수 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "등록 사업장 하나가 eaT 공고번호로 찾은 열린 공고 하나에 넣을 학습 맞춤 값(원 금액과 기초금액 대비 %)을 조회한다. 학습 맞춤이 그 사업장에 켜지지 않았거나 공고를 찾지 못하면 그 상태를 낸다. 운영자 전용이다.",
         "tags": [
           "내 계정과 조건"
         ]

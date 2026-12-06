@@ -1,0 +1,35 @@
+/** @module 책임: 등록 사업장 하나가 eaT 공고 하나에 넣을 값 응답(공고 머리·학습 맞춤 한 장 또는 값을 못 내는 까닭)을 소유한다. */
+import { z } from "zod";
+
+import { bidBoardLearnedFirmCellSchema, bidBoardRowSchema } from "./bid-board.response";
+
+/**
+ * 사이드 패널 머리에 보일 공고 한 줄이다. 오늘 투찰 행과 같은 관측이라 같은 family에서 고른다(AGENTS 16). 공고번호는 eaT 화면에서
+ * 읽은 값과 같은 표기다.
+ */
+export const businessBidValueAuctionSchema = bidBoardRowSchema.pick({
+  auctionId: true,
+  displayBidNo: true,
+  organizationLabel: true,
+  floorRate: true,
+  closesAt: true,
+}).meta({ id: "BusinessBidValueAuction" });
+
+/**
+ * 셋을 상태로 가른다. 확장이 공고를 못 알아본 것(열린 공고 중 그 번호가 없음), 이 사업장이 값을 받지 않는 것(학습 맞춤 스위치가
+ * 다른 업체에 켜졌거나 꺼짐, 등록이 원본 업체로 이어지지 않음), 값을 따져 본 것이다. 따져 본 결과가 null이면 이 공고는 값을 만들지
+ * 않는 공고다 — 하한율이 90이 아니거나 기초금액이 아직 관측되지 않았다(ADR 0076 결정 1). 학습 칸의 `not-applicable`도 값이 없다.
+ * 값을 못 내는 까닭을 "값 없음"으로 뭉치지 않아야 화면이 사업장 문제와 공고 문제를 다르게 말한다.
+ */
+export const businessBidValueV1ResponseSchema = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.literal("auction-not-found") }),
+  z.strictObject({ state: z.literal("business-not-enabled"), auction: businessBidValueAuctionSchema }),
+  z.strictObject({
+    state: z.literal("evaluated"),
+    auction: businessBidValueAuctionSchema,
+    value: bidBoardLearnedFirmCellSchema.nullable(),
+  }),
+]).meta({ id: "BusinessBidValueV1Response" });
+
+export type BusinessBidValueV1Response = z.infer<typeof businessBidValueV1ResponseSchema>;
+export type BusinessBidValueAuctionWire = z.infer<typeof businessBidValueAuctionSchema>;

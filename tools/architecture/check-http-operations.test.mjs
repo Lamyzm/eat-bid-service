@@ -50,6 +50,17 @@ test("Server와 Web의 canonical API 문자열 및 frontend ENDPOINTS mirror를 
   ].toSorted());
 });
 
+test("확장의 canonical API 문자열도 거부하고 operation descriptor 소비는 허용한다", () => {
+  const findings = inspect({
+    "apps/extension/src/background/manual.ts": "export const path = '/api/v1/session';\n",
+    "apps/extension/src/background/derived.ts": "import { sessionV1Operations } from '@eatbid/contracts/api/v1/session'; void sessionV1Operations;\n",
+  });
+
+  assert.deepEqual(findings.map((finding) => `${finding.path} ${finding.rule}`), [
+    "apps/extension/src/background/manual.ts canonical-api-literal",
+  ]);
+});
+
 test("Nest 수동 decorator path와 Next Route Handler를 기본 거부한다", () => {
   const findings = inspect({
     "apps/server/src/manual.controller.ts": "@Controller('auctions') class ManualController { @Get(':id') find() {} }\n",

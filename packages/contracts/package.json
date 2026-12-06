@@ -17,6 +17,16 @@
       "import": "./src/atoms/code-scheme-names.ts",
       "default": "./src/atoms/code-scheme-names.ts"
     },
+    "./atoms/business-number": {
+      "types": "./src/atoms/business-number.ts",
+      "import": "./src/atoms/business-number.ts",
+      "default": "./src/atoms/business-number.ts"
+    },
+    "./atoms/eat-bid-number": {
+      "types": "./src/atoms/eat-bid-number.ts",
+      "import": "./src/atoms/eat-bid-number.ts",
+      "default": "./src/atoms/eat-bid-number.ts"
+    },
     "./values/cache-tag": {
       "types": "./src/values/cache-tag.ts",
       "import": "./src/values/cache-tag.ts",

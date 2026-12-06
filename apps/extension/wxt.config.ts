@@ -2,9 +2,17 @@ import { defineConfig } from 'wxt';
 
 import { formatFindings, scanOutputDirectory } from './scripts/forbidden-scan.mjs';
 
-// 확장의 표면은 크롬 사이드 패널 하나다(ADR 0078 결정 2). eaT 화면 위에 덧그리지 않으므로 이 조각에서는
-// content script도 host 권한도 두지 않는다. eaT 공고 화면을 읽는 권한은 그 기능을 들이는 조각(#270)이 더한다.
-// contextMenus는 확장 단추 메뉴의 "연습 화면" 항목 하나에만 쓴다(#269 범위 추가).
+// 확장의 표면은 크롬 사이드 패널 하나다(ADR 0078 결정 2). eaT 화면 위에 덧그리지 않는다. content script는 eaT 공고
+// 화면의 공고번호와 로그인 업체 글자를 읽기만 한다(#270). contextMenus는 확장 단추 메뉴의 "연습 화면" 항목 하나에만 쓴다(#269).
+//
+// 사이트 주소는 빌드 때 정한다. 배포 zip은 운영 사이트이고, e2e 빌드(scripts/build-for-e2e.mjs)만 127.0.0.1의 가짜 Server와
+// 가짜 eaT 주소를 넣는다. 권한은 그 주소에만 준다 — 로그인은 사이트의 세션 쿠키를 그대로 쓰므로(ADR 0032) 확장이 그 쿠키를
+// 실어 보낼 곳은 우리 사이트 하나여야 한다.
+const SITE_ORIGIN = new URL(process.env.EATBID_EXTENSION_SITE_ORIGIN ?? 'https://eatbid.net').origin;
+const EAT_MATCHES = ['https://ns.eat.co.kr/*'];
+const TEST_EAT_ORIGIN = process.env.EATBID_EXTENSION_TEST_EAT_ORIGIN;
+const eatMatches = TEST_EAT_ORIGIN === undefined ? EAT_MATCHES : [...EAT_MATCHES, `${new URL(TEST_EAT_ORIGIN).origin}/*`];
+
 export default defineConfig({
   srcDir: 'src',
   browser: 'chrome',
@@ -13,9 +21,17 @@ export default defineConfig({
     name: 'eatbid',
     description: 'eaT 화면 옆 사이드 패널에 eatbid 값을 띄운다.',
     permissions: ['sidePanel', 'contextMenus'],
+    // eaT는 content script matches로만 붙고 host 권한을 주지 않는다. 권한이 있으면 background가 사용자 eaT 쿠키로 eaT에
+    // 요청할 수 있게 되어, eaT 저장 주소를 부르지 않는다는 약속(ADR 0077)이 코드 규율에만 기대게 된다.
+    host_permissions: [`${SITE_ORIGIN}/*`],
     action: { default_title: 'eatbid 열기' },
   },
+  vite: () => ({ define: { EATBID_SITE_ORIGIN: JSON.stringify(SITE_ORIGIN) } }),
   hooks: {
+    // content script의 matches는 진입점 파일이 아니라 여기서 정한다. 시험 빌드만 가짜 eaT 주소를 더해야 해서다.
+    'build:manifestGenerated': (_wxt, manifest) => {
+      for (const script of manifest.content_scripts ?? []) script.matches = eatMatches;
+    },
     // 모든 빌드(zip·e2e 포함)가 끝나는 자리에서 산출물을 훑는다. 여기서 던지면 zip이 만들어지지 않는다(ADR 0077).
     'build:done': (wxt) => {
       const report = scanOutputDirectory(wxt.config.outDir);

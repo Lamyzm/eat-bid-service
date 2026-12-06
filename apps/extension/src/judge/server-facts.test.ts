@@ -1,0 +1,51 @@
+import { describe, expect, test } from 'bun:test';
+
+import { bidValueFact, matchBusiness, sessionFact } from './server-facts';
+
+const ACCOUNT = { displayName: '시험 계정', maskedEmail: 't***@example.com' };
+const BUSINESSES = {
+  businesses: [
+    { businessId: '41', businessNumber: '9000000016', registeredAt: '2026-12-01T00:00:00Z', supplier: { kind: 'linked', supplierPartyId: '4101' }, location: null, supplierLabel: '청솔푸드' },
+    { businessId: '42', businessNumber: '9000000035', registeredAt: '2026-12-01T00:00:00Z', supplier: { kind: 'unobserved' }, location: null },
+  ],
+};
+
+describe('세션 사실', () => {
+  test('세 상태와 실패를 가른다', () => {
+    expect(sessionFact({ status: 200, body: { state: 'unauthenticated' } })).toEqual({ kind: 'signed-out' });
+    expect(sessionFact({ status: 401, body: null })).toEqual({ kind: 'signed-out' });
+    expect(sessionFact({ status: 200, body: { state: 'uninitialized', account: ACCOUNT } })).toEqual({ kind: 'needs-setup', account: 't***@example.com' });
+    expect(sessionFact({
+      status: 200,
+      body: { state: 'active', account: ACCOUNT, principalId: '1', workspace: { workspaceId: '1', name: '워크스페이스', role: 'owner' } },
+    })).toEqual({ kind: 'signed-in', account: 't***@example.com' });
+    expect(sessionFact({ status: 0, body: null })).toEqual({ kind: 'unavailable' });
+    expect(sessionFact({ status: 200, body: { state: 'active' } })).toEqual({ kind: 'unavailable' });
+  });
+});
+
+describe('등록 사업장 맞추기', () => {
+  test('사업자번호 열 자리가 정확히 같은 등록 하나와 맞추고 우리 숫자 id만 낸다', () => {
+    expect(matchBusiness({ status: 200, body: BUSINESSES }, '9000000016')).toEqual({ kind: 'matched', businessId: '41', label: '청솔푸드' });
+    expect(matchBusiness({ status: 200, body: BUSINESSES }, '9000000035')).toEqual({ kind: 'matched', businessId: '42', label: null });
+    expect(matchBusiness({ status: 200, body: BUSINESSES }, '1234567890')).toEqual({ kind: 'unregistered' });
+  });
+
+  test('실패는 등록 안 됨으로 바꾸지 않는다', () => {
+    expect(matchBusiness({ status: 401, body: null }, '9000000016')).toEqual({ kind: 'signed-out' });
+    expect(matchBusiness({ status: 403, body: null }, '9000000016')).toEqual({ kind: 'forbidden' });
+    expect(matchBusiness({ status: 503, body: null }, '9000000016')).toEqual({ kind: 'unavailable' });
+    expect(matchBusiness({ status: 200, body: { businesses: 'x' } }, '9000000016')).toEqual({ kind: 'unavailable' });
+  });
+});
+
+describe('공고 값 사실', () => {
+  test('계약 모양의 답만 받고 나머지는 상태 번호로 가른다', () => {
+    expect(bidValueFact({ status: 200, body: { state: 'auction-not-found' } })).toEqual({ kind: 'answered', response: { state: 'auction-not-found' } });
+    expect(bidValueFact({ status: 200, body: { state: 'evaluated' } })).toEqual({ kind: 'unavailable' });
+    expect(bidValueFact({ status: 401, body: null })).toEqual({ kind: 'signed-out' });
+    expect(bidValueFact({ status: 403, body: null })).toEqual({ kind: 'forbidden' });
+    expect(bidValueFact({ status: 404, body: { status: 404, code: 'NOT_FOUND' } })).toEqual({ kind: 'unavailable' });
+    expect(bidValueFact({ status: 0, body: null })).toEqual({ kind: 'unavailable' });
+  });
+});

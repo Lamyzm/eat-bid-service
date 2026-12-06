@@ -6,6 +6,9 @@
   - 공고번호: 잎 DIV의 글자로 DOM에 있다(eaT는 Nexacro라 화면 글자가 잎 요소에 남는다).
   - 입찰금액 칸: 총액계약은 div_sub19BidInfo04 안의 mse_eftAllAmt 마스크 입력칸이다. 실제 DOM id 꼴은 실제 화면으로
     다시 맞춘다.
+  - 로그인 업체: 화면 위 칸에 업체 이름과 사업자번호 글자를 둔다. 실제 eaT에서 이 두 글자가 DOM 어디에 있는지는 아직
+    확인하지 못했다(eaT 화면 코드는 ds_brNo 데이터셋의 BRNO를 읽는다). 확인하면 이 흉내와 eat-adapter 선택자를 함께 고친다.
+    시험은 주소의 bidNo·firm·brno 값으로 이 칸과 공고번호를 바꾼다(none이면 비운다).
   - 입찰 단추 자리: 확장은 이 단추를 누르지 않는다(ADR 0077). 단추 id는 eaT의 진짜 이름을 쓰지 않는다. 이 화면도 확장
     산출물이라 저장 주소·입찰 단추 이름 금지 검사를 똑같이 받는다.
 -->
@@ -17,6 +20,10 @@
   </head>
   <body>
     <p role="note" data-testid="practice-banner">연습 화면</p>
+    <header id="mainframe.TopFrame.form">
+      <div id="mainframe.TopFrame.form.sta_loginCnptNm" data-testid="fake-login-firm">연습 업체</div>
+      <div id="mainframe.TopFrame.form.sta_loginBrno" data-testid="fake-login-brno">000-00-00000</div>
+    </header>
     <main id="mainframe.WorkFrame.form">
       <section id="mainframe.WorkFrame.form.div_main.form.div_baseInfo1.form.div_sub1.form">
         <div id="mainframe.WorkFrame.form.div_main.form.div_baseInfo1.form.div_sub1.form.sta_elctrnBidNo">

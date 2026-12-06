@@ -1,0 +1,77 @@
+/* 사이드 패널 시안(#270 "확장 사이드 패널 · 아홉 상태")의 값이다. 색은 토스 파랑 하나와 회색뿐이다. */
+:root {
+  --blue: #3182f6;
+  --blue-text: #1b64da;
+  --blue-soft: #e8f3ff;
+  --grey-50: #f2f4f6;
+  --grey-400: #b0b8c1;
+  --grey-600: #6b7684;
+  --grey-800: #333d4b;
+  --grey-900: #191f28;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--grey-900);
+  font-family: 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+  word-break: keep-all;
+}
+
+#app { max-width: 400px; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+
+.num { font-variant-numeric: tabular-nums; }
+
+.card { border-radius: 16px; background: #fff; display: flex; flex-direction: column; gap: 20px; }
+
+header { display: flex; flex-direction: column; gap: 10px; }
+.title { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
+.firm { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.4; overflow-wrap: anywhere; }
+.brand { font-size: 15px; font-weight: 800; color: var(--grey-900); letter-spacing: -0.01em; }
+.brand span { color: var(--blue); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; border-radius: 999px;
+  background: var(--grey-50); color: var(--grey-600);
+  font-size: 14px; font-weight: 600;
+}
+.chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--grey-400); }
+.chip.on { background: var(--blue-soft); color: var(--blue-text); }
+.chip.on .dot { background: var(--blue); }
+
+main { display: flex; flex-direction: column; gap: 14px; }
+
+.auction p { margin: 0; }
+.school { font-size: 22px; font-weight: 800; line-height: 1.4; }
+.auction .meta { font-size: 16px; color: var(--grey-600); line-height: 1.6; }
+
+.value p { margin: 0; }
+.percent { font-size: 44px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
+.won { font-size: 26px; font-weight: 700; color: var(--grey-800); line-height: 1.4; }
+
+.message { margin: 0; font-size: 20px; font-weight: 700; color: var(--grey-800); line-height: 1.5; }
+.sub { margin: 0; font-size: 17px; color: var(--grey-600); line-height: 1.5; }
+
+.actions { display: flex; flex-direction: column; gap: 8px; }
+button { font: inherit; cursor: pointer; }
+button.primary, button.secondary {
+  min-height: 60px; border: 0; border-radius: 14px;
+  font-size: 20px; font-weight: 700;
+}
+button.primary { background: var(--blue); color: #fff; }
+button.secondary { background: var(--grey-50); color: var(--grey-800); }
+button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+footer {
+  border-top: 1px solid var(--grey-50); padding-top: 12px;
+  display: flex; flex-direction: column; gap: 6px;
+  font-size: 14px; color: var(--grey-600);
+}
+footer p { margin: 0; }
+.links { display: flex; flex-wrap: wrap; gap: 12px; }
+button.link { border: 0; background: none; padding: 4px 0; color: var(--grey-600); font-size: 14px; text-decoration: underline; }
