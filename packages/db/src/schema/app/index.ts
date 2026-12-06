@@ -3,6 +3,7 @@ export * from "./auth-schema-options.js";
 export * from "./auth.js";
 export * from "./bid-display-records.js";
 export * from "./filter-combinations.js";
+export * from "./learned-pick-enablement.js";
 export * from "./market-seats.js";
 export * from "./operator-grants.js";
 export * from "./operator-recent-firms.js";

@@ -15,6 +15,9 @@ export const martNames = [
   "org_round_summary",
   "win_rate_distribution_monthly",
   "open_auction_snapshot",
+  // 학습 맞춤의 둘은 수명이 다르다. 모형 build는 회수하지 않고 값 build만 회수한다(ADR 0076 결정 2).
+  "learned_pick_model",
+  "learned_pick_value",
 ] as const;
 
 export const martBuildStatuses = ["building", "verified", "active", "superseded", "failed"] as const;
@@ -66,7 +69,8 @@ export const martBuild = martSchema.table(
     index("mart_build_mart_status_idx").on(table.martName, table.status),
     check(
       "mart_build_name_allowed",
-      sql`${table.martName} in ('org_round_summary', 'win_rate_distribution_monthly', 'open_auction_snapshot')`,
+      sql`${table.martName} in ('org_round_summary', 'win_rate_distribution_monthly', 'open_auction_snapshot',
+        'learned_pick_model', 'learned_pick_value')`,
     ),
     check(
       "mart_build_status_allowed",

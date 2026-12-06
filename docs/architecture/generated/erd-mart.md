@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261205132149_operator_recent_firm/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261206034145_learned_pick_tables/snapshot.json -->
 # `mart` 스키마 ERD
 
-Drizzle 마이그레이션 `20261205132149_operator_recent_firm`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 10개.
+Drizzle 마이그레이션 `20261206034145_learned_pick_tables`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 12개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -55,6 +55,39 @@ erDiagram
         varchar_128 scheme_namespace PK
         text fragment PK
         bigint row_count
+    }
+    learned_pick_model {
+        bigint build_id PK, FK
+        date award_month_kst
+        bytea weights
+        varchar_16 weights_format
+        char_64 model_sha256
+        varchar_24 trained_by
+        char_64 research_freeze_sha256
+        varchar_32 research_code_hash
+        date train_from_month_kst
+        date train_to_month_kst
+        date validation_month_kst
+        numeric_10_6 validation_b0_ratio
+        numeric_5_4 lambda_value
+        integer chosen_step
+        integer train_unit_count
+        integer past_round_count
+        integer memory_window_months
+        integer memory_minimum_rounds
+        varchar_32 torch_version
+        integer torch_seed
+        bigint numpy_seed
+    }
+    learned_pick_value {
+        bigint build_id PK, FK
+        bigint supplier_party_id PK
+        bigint auction_attempt_id PK
+        bigint auction_revision_id
+        integer multiple_ten_thousandths
+        numeric_12_6 expected_position_wins
+        integer memory_round_count
+        bigint model_build_id FK
     }
     open_auction_snapshot {
         bigint build_id FK, UK
@@ -140,6 +173,9 @@ erDiagram
     build ||--o{ build_exclusion_month : "build_id"
     build ||--o{ build_stale_auction : "build_id"
     build ||--o{ build_vocabulary_gap : "build_id"
+    build ||--o{ learned_pick_model : "build_id"
+    build ||--o{ learned_pick_value : "build_id"
+    build ||--o{ learned_pick_value : "model_build_id"
     build ||--o{ open_auction_snapshot : "build_id"
     build ||--o{ org_round_summary : "build_id"
     build ||--o{ win_rate_distribution_monthly : "build_id"
