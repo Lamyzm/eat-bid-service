@@ -47,7 +47,8 @@ export class MyBidBoardController {
         principal,
         itemAtoms: query.items ?? null,
         includeUnknownItem: query.itemUnknown !== undefined,
-        includeMorningHabit: query.include === "morning-habit",
+        includeMorningHabit: query.include?.includes("morning-habit") ?? false,
+        includeLearnedPick: query.include?.includes("learned-pick") ?? false,
         firm: query.firm === undefined ? null : BigInt(query.firm),
       })));
     } catch (error) {

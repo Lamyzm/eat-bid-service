@@ -27,6 +27,8 @@ import { EntitlementModule } from "./modules/entitlement/entitlement.module";
 import type { MarketSeatAdminStore } from "./modules/entitlement/application/market-seat-admin-store";
 import type { OperatorFirmReader } from "./modules/procurement/application/operator-firm-reader";
 import type { OperatorRecentFirmStore } from "./modules/procurement/application/operator-recent-firm-store";
+import type { LearnedPickReader } from "./modules/procurement/application/learned-pick-reader";
+import type { LearnedPickSwitchStore } from "./modules/procurement/application/learned-pick-switch-store";
 import { ProcurementModule } from "./modules/procurement/procurement.module";
 import { ReferenceModule } from "./modules/reference/reference.module";
 
@@ -61,6 +63,8 @@ export class AppModule {
           marketSeatAdminStore: runtime.marketSeatAdminStore,
           operatorFirmReader: runtime.operatorFirmReader,
           operatorRecentFirmStore: runtime.operatorRecentFirmStore,
+          learnedPickReader: runtime.learnedPickReader,
+          learnedPickSwitchStore: runtime.learnedPickSwitchStore,
         }),
         AuthModule.forRuntime({ sessionAuthenticator: runtime.sessionAuthenticator ?? null }),
         HealthModule.forState(runtime.readiness),
@@ -93,6 +97,8 @@ export interface AppModuleRuntime {
   readonly marketSeatAdminStore?: MarketSeatAdminStore;
   readonly operatorFirmReader?: OperatorFirmReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
+  readonly learnedPickReader?: LearnedPickReader;
+  readonly learnedPickSwitchStore?: LearnedPickSwitchStore;
   readonly connection?: ManagedDatabase;
   readonly sessionAuthenticator?: SessionAuthenticator | null;
   readonly testOnlyImports?: readonly Type[];

@@ -10,6 +10,9 @@ import type { AccountRepository } from "../modules/account/application/account-r
 import type { RegionPreferenceRecord, RegionPreferenceRepository } from "../modules/account/application/region-preference-repository";
 import type { OpenAuctionReader, OpenAuctionRecord } from "../modules/procurement/application/open-auction-reader";
 import type { OperatorFirmMarketRecord, OperatorFirmReader } from "../modules/procurement/application/operator-firm-reader";
+import type { LearnedPickReader } from "../modules/procurement/application/learned-pick-reader";
+import type { LearnedPickSwitchStore } from "../modules/procurement/application/learned-pick-switch-store";
+import { kstMonth } from "../modules/procurement/domain/kst-month";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
 
@@ -73,6 +76,8 @@ async function withServer(
     readonly reader?: OpenAuctionReader;
     readonly firms?: OperatorFirmReader;
     readonly regionPreferenceRepository?: RegionPreferenceRepository;
+    readonly learnedPickReader?: LearnedPickReader;
+    readonly learnedPickSwitchStore?: LearnedPickSwitchStore;
   },
   run: (server: Server) => Promise<void>,
 ): Promise<void> {
@@ -84,6 +89,8 @@ async function withServer(
     openAuctionReader: options.reader ?? openAuctionReader,
     regionPreferenceRepository: options.regionPreferenceRepository ?? regions(options.preference ?? kimhae),
     operatorFirmReader: options.firms,
+    learnedPickReader: options.learnedPickReader,
+    learnedPickSwitchStore: options.learnedPickSwitchStore,
     accountRepository,
     operatorGrantReader: options.grants,
     sessionAuthenticator: signedInSessionAuthenticator,
@@ -223,6 +230,123 @@ describe("운영자 둘러보기 HTTP 경계", () => {
     await withServer({ grants: { hasActiveGrant: async () => false }, firms: firms(reads) }, async (server) => {
       expect((await request(server).get(`${path}?firm=9007199254740993`)).status).toBe(403);
       expect(reads).toEqual([]);
+    });
+  });
+});
+
+describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
+  const cheongsol: OperatorFirmMarketRecord = {
+    supplierPartyId: 1946n,
+    supplierLabel: "청솔푸드",
+    businessNumber: "9000000016",
+    market: {
+      rounds: 40,
+      areas: [{ area: { codeValueId: 15653n, code: "15653", scheme: "eat:eligibility-area", label: "경남/김해시" }, rounds: 40 }],
+    },
+  };
+  const firms: OperatorFirmReader = {
+    search: async () => [],
+    read: async (supplierPartyId) => supplierPartyId === cheongsol.supplierPartyId ? cheongsol : null,
+  };
+  const learnedReader = (asked: bigint[][] = []): LearnedPickReader => ({
+    read: async ({ auctionAttemptIds }) => {
+      asked.push([...auctionAttemptIds]);
+      return {
+        valueBuild: { buildId: 900n, computedAt: Temporal.Instant.from("2026-10-11T18:10:00Z") },
+        byAuction: new Map([[row.auctionAttemptId, {
+          kind: "value",
+          multipleTenThousandths: 9956,
+          memoryRounds: 412,
+          model: {
+            modelBuildId: 77n,
+            sha256: "0123456789abcdef".repeat(4),
+            trainedBy: "research-freeze",
+            codeVersion: "learned-pick-2026.12.0",
+            openedMonth: kstMonth("2026-10"),
+            trainingFromMonth: kstMonth("2023-09"),
+            trainingThroughMonth: kstMonth("2026-08"),
+            validationMonth: kstMonth("2026-09"),
+            validationRatioToB0: canonicalDecimal("1.065600", 6),
+          },
+        }]]),
+      };
+    },
+  });
+  const countingSwitches = (reads: number[]): LearnedPickSwitchStore => ({
+    findEnabled: async () => { reads.push(1); return null; },
+    listEnabled: async () => [],
+    findWorkspaceName: async () => null,
+    enable: async () => undefined,
+    disable: async () => false,
+  });
+
+  test("include 없이 부르면 머리와 행에 학습 맞춤 key가 없고 스위치도 값 표도 읽지 않는다", async () => {
+    const reads: number[] = [];
+    const asked: bigint[][] = [];
+    await withServer({ grants: granted, learnedPickReader: learnedReader(asked), learnedPickSwitchStore: countingSwitches(reads) }, async (server) => {
+      const response = await request(server).get(path);
+      expect(response.status).toBe(200);
+      expect("learnedPick" in response.body).toBe(false);
+      expect("learnedPick" in response.body.rows[0]).toBe(false);
+      const habit = await request(server).get(`${path}?include=morning-habit`);
+      expect(habit.status).toBe(200);
+      expect("learnedPick" in habit.body).toBe(false);
+      expect("learnedPick" in habit.body.rows[0]).toBe(false);
+    });
+    expect(reads).toEqual([]);
+    expect(asked).toEqual([]);
+  });
+
+  test("운영자가 업체를 둘러보며 include=learned-pick을 주면 스위치 없이 그 업체의 학습 값과 모형 근거를 싣는다", async () => {
+    const reads: number[] = [];
+    await withServer({
+      grants: granted,
+      firms,
+      learnedPickReader: learnedReader(),
+      learnedPickSwitchStore: countingSwitches(reads),
+    }, async (server) => {
+      const response = await request(server).get(`${path}?firm=1946&include=learned-pick`);
+      expect(response.status).toBe(200);
+      expect(myBidBoardV1ResponseSchema.safeParse(response.body).success).toBe(true);
+      // 기초금액 8,756,540원 × 하한율 90% × 배수 0.9956 = 7,846,210.1원을 원 단위로 올린다.
+      expect(response.body.rows[0].learnedPick).toEqual({
+        firm: {
+          state: "learned",
+          version: "0123456789ab",
+          position: {
+            amount: { amount: "7846211.00", currency: "KRW" },
+            baseRelativeRate: { value: "89.6040", unit: "percentage-points" },
+          },
+        },
+        others: null,
+      });
+      expect(response.body.learnedPick).toMatchObject({
+        state: "on",
+        supplierPartyId: "1946",
+        valueBuild: { computedAt: "2026-10-11T18:10:00Z" },
+        models: [{ version: "0123456789ab", trainedBy: "research-freeze", openedMonth: "2026-10" }],
+        confirmation: { fromMonth: "2026-05", throughMonth: "2026-11" },
+      });
+    });
+    expect(reads).toEqual([]);
+  });
+
+  test("include 두 값을 함께 받고 어휘 밖 값은 400이다", async () => {
+    await withServer({ grants: granted, firms, learnedPickReader: learnedReader() }, async (server) => {
+      const both = await request(server).get(`${path}?firm=1946&include=morning-habit&include=learned-pick`);
+      expect(both.status).toBe(200);
+      expect(both.body.learnedPick.state).toBe("on");
+      expect((await request(server).get(`${path}?include=learned`)).status).toBe(400);
+    });
+  });
+
+  test("워크스페이스의 스위치를 읽지 못하면 꺼짐으로 삼키지 않고 503 Problem이며 내부 오류를 흘리지 않는다", async () => {
+    // 이 시험은 DB 없이 돈다. 스위치와 등록 연결을 읽을 읽기 스냅샷이 열리지 않는다.
+    await withServer({ grants: granted, learnedPickReader: learnedReader() }, async (server) => {
+      const response = await request(server).get(`${path}?include=learned-pick`);
+      expect(response.status).toBe(503);
+      expect(response.headers["content-type"]).toContain("application/problem+json");
+      expect(JSON.stringify(response.body)).not.toContain("127.0.0.1");
     });
   });
 });

@@ -10,12 +10,14 @@ import { Temporal, type BidRate, type Clock, type Money } from "@eatbid/domain";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import type { TransactionHandle, UnitOfWork } from "../../../platform/database/unit-of-work";
 import { KST_TIME_ZONE, kstMonthFirstDayText, kstMonthOf, shiftKstMonth, type KstMonth } from "../domain/kst-month";
+import { positionAmount, positionBaseRelativeRate } from "../domain/bid-position-rule";
 import {
   marketPositionBids,
   pickMarketMultiples,
   spareMarketMultiples,
   type MarketPick,
   type MarketPickNotApplicableReason,
+  type MarketPickPosition,
   type MarketPickResult,
 } from "../domain/market-position-pick";
 import { MARKET_POSITION_PICK, type MarketPositionPickMethod } from "../domain/market-position-pick-table";
@@ -76,12 +78,14 @@ export function marketPickOpenedRange(window: MarketPickWindow): {
 }
 
 /**
- * 시장을 이루는 업체 묶음이다. 기본은 요청자 워크스페이스의 등록 사업자이고, 운영자 둘러보기는 업체 하나다(#251). 둘러보기에
- * 계산식을 따로 두지 않으려고 같은 결정에 입력만 바꿔 넣는다 — 업체 하나면 등록 사업자가 하나인 워크스페이스와 같은 한 장을 고른다.
+ * 시장을 이루는 업체 묶음이다. 기본은 요청자 워크스페이스의 등록 사업자이고, 운영자 둘러보기는 업체 하나다(#251). 학습 맞춤이 켜진
+ * 워크스페이스의 다른 사업장은 학습 맞춤 업체를 뺀 업체 목록이다(ADR 0076 결정 6). 계산식을 따로 두지 않으려고 같은 결정에 입력만
+ * 바꿔 넣는다 — 업체 하나면 등록 사업자가 하나인 워크스페이스와 같은 한 장을 고른다.
  */
 export type MarketPickScope =
-  | { readonly workspaceId: bigint; readonly supplierPartyId?: never }
-  | { readonly supplierPartyId: bigint; readonly workspaceId?: never };
+  | { readonly workspaceId: bigint; readonly supplierPartyId?: never; readonly supplierPartyIds?: never }
+  | { readonly supplierPartyId: bigint; readonly workspaceId?: never; readonly supplierPartyIds?: never }
+  | { readonly supplierPartyIds: readonly bigint[]; readonly workspaceId?: never; readonly supplierPartyId?: never };
 
 /**
  * 등록 판정과 시장 조회를 한 읽기 스냅샷에서 한다. 둘이 다른 시점을 보면 방금 회수된 사업자의 시장으로 금액을 고를 수 있다.
@@ -119,9 +123,11 @@ export class DecideMarketPick {
     }
     try {
       const market = await this.snapshot.run(async (snapshot) => {
-        const supplierPartyIds = input.supplierPartyId === undefined
-          ? await this.linkedParties(snapshot, input.workspaceId)
-          : [input.supplierPartyId];
+        const supplierPartyIds = input.supplierPartyIds !== undefined
+          ? input.supplierPartyIds
+          : input.supplierPartyId === undefined
+            ? await this.linkedParties(snapshot, input.workspaceId)
+            : [input.supplierPartyId];
         if (supplierPartyIds.length === 0) return null;
         const rounds = await this.marketRounds.findRounds(snapshot, {
           supplierPartyIds,
@@ -184,4 +190,30 @@ export function marketPickFor(
     marketRounds: decision.marketRounds,
     linkedBusinesses: decision.linkedBusinesses,
   });
+}
+
+/** 공고 한 줄의 맞춤 칸이다. 예비는 두 장 뒤의 3~5순위이고, 맞춤을 고르지 못했으면 비어 있다. */
+export interface MarketPickCell {
+  readonly result: MarketPickResult;
+  readonly spares: readonly MarketPickPosition[];
+}
+
+/**
+ * 결정을 공고 한 줄의 맞춤 칸(두 장·한 장·예비)으로 바꾼다. 오늘 투찰의 워크스페이스 맞춤과 학습 맞춤 워크스페이스의 다른 사업장
+ * 맞춤이 같은 칸을 쓰도록 한곳에 둔다.
+ */
+export function marketPickCellFor(
+  decision: MarketPickDecision,
+  auction: { readonly baseAmount: Money; readonly floorRate: BidRate | null },
+): MarketPickCell {
+  const result = marketPickFor(decision, auction);
+  const { floorRate } = auction;
+  const spares = result.state === "applicable" && decision.kind === "picked" && floorRate !== null
+    ? decision.spares.map((multiple, index): MarketPickPosition => ({
+      order: index + 3,
+      amount: positionAmount(auction.baseAmount, floorRate, multiple),
+      baseRelativeRate: positionBaseRelativeRate(floorRate, multiple),
+    }))
+    : [];
+  return { result, spares };
 }

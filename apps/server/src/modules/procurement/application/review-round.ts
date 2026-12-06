@@ -22,14 +22,14 @@ import {
 import { MARKET_POSITION_PICK } from "../domain/market-position-pick-table";
 import { MORNING_HABIT_PICK } from "../domain/morning-habit-pick-table";
 import { PLANNED_RATIO_DISTRIBUTION } from "../domain/planned-ratio-distribution-table";
-import type { BidDisplayMethod } from "./bid-display-ledger";
+import type { ReviewedDisplayMethod } from "./bid-display-ledger";
 import type { BidReviewLedgerRecord, BidReviewRoundRecord } from "./bid-review-reader";
 import type { MarketPickDecision } from "./decide-market-pick";
 
 export type ReviewOwnVerdict = ReviewVerdict | "won";
 
 export interface ReviewMethodValues {
-  readonly method: BidDisplayMethod;
+  readonly method: ReviewedDisplayMethod;
   readonly source: "ledger" | "recomputed";
   readonly version: string;
   readonly positions: readonly { readonly ratio: string; readonly verdict: ReviewVerdict }[];
@@ -46,7 +46,7 @@ export interface ReviewRoundRecord {
   readonly methods: readonly ReviewMethodValues[];
 }
 
-export type ReviewSummaryKey = "own" | BidDisplayMethod;
+export type ReviewSummaryKey = "own" | ReviewedDisplayMethod;
 
 export interface ReviewSummaryRecord {
   readonly method: ReviewSummaryKey;
@@ -69,7 +69,7 @@ export const ratioText = (multiple: string) => {
 /** 장부에서 마감 전에 마지막으로 내보낸 값을 고른다. 마감을 모르면 가장 나중 것이다. 마감 뒤에만 내보냈으면 대조하지 않는다. */
 export function ledgerFor(
   rows: readonly BidReviewLedgerRecord[],
-  method: BidDisplayMethod,
+  method: ReviewedDisplayMethod,
   deadlineAt: Temporal.Instant | null,
 ): BidReviewLedgerRecord | null {
   let chosen: BidReviewLedgerRecord | null = null;
@@ -83,7 +83,7 @@ export function ledgerFor(
 
 function valuesOf(
   facts: ReviewRoundFacts,
-  method: BidDisplayMethod,
+  method: ReviewedDisplayMethod,
   source: "ledger" | "recomputed",
   version: string,
   ratios: readonly string[],
@@ -105,7 +105,7 @@ function methodsOf(
   habitRatios: readonly string[] | null,
 ): ReviewMethodValues[] {
   const methods: ReviewMethodValues[] = [];
-  const fromLedger = (method: BidDisplayMethod) => {
+  const fromLedger = (method: ReviewedDisplayMethod) => {
     const row = ledgerFor(ledger, method, round.deadlineAt);
     return row === null ? null
       : valuesOf(facts, method, "ledger", row.methodVersion, row.baseRelativeRates.map((rate) => baseRelativeRatio(rate, row.floorRate)));

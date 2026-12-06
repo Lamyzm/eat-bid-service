@@ -27,6 +27,9 @@ export const MARKET_SEAT_ADMIN_STORE = Symbol("MARKET_SEAT_ADMIN_STORE");
 /** 운영자가 업체를 찾고 둘러보는 읽기다(#251). 최근 본 업체 쓰기와 토큰을 나눠 읽기 경로가 쓰기 표면을 얻지 않게 한다. */
 export const OPERATOR_FIRM_READER = Symbol("OPERATOR_FIRM_READER");
 export const OPERATOR_RECENT_FIRM_STORE = Symbol("OPERATOR_RECENT_FIRM_STORE");
+/** 활성 학습 맞춤 값 build의 (업체, 공고 목록) 읽기다(ADR 0076 결정 6). 스위치 쓰기와 토큰을 나눠 읽기 경로가 쓰기 표면을 얻지 않게 한다. */
+export const LEARNED_PICK_READER = Symbol("LEARNED_PICK_READER");
+export const LEARNED_PICK_SWITCH_STORE = Symbol("LEARNED_PICK_SWITCH_STORE");
 export const MY_FLOOR_BID_READER = Symbol("MY_FLOOR_BID_READER");
 export const CODE_READER = Symbol("CODE_READER");
 export const ACCOUNT_REPOSITORY = Symbol("ACCOUNT_REPOSITORY");

@@ -7,10 +7,14 @@ import type { RegisteredBusinessRecord } from "../../account/application/account
 import type { RegionPreferenceRecord, RegionPreferenceRepository } from "../../account/application/region-preference-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { MARKET_PICK_FIXTURE } from "../domain/__fixtures__/market-position-pick";
+import { kstMonth } from "../domain/kst-month";
 import { floorRelativeRatio, type MarketRound } from "../domain/market-position-pick";
 import { DecideMorningHabitPick } from "./decide-morning-habit-pick";
 import type { MorningHabitReader } from "./morning-habit-reader";
 import { DecideMarketPick } from "./decide-market-pick";
+import { DecideLearnedPick } from "./decide-learned-pick";
+import type { LearnedPickModelRecord, LearnedPickReader, LearnedPickValues } from "./learned-pick-reader";
+import type { LearnedPickSwitchStore } from "./learned-pick-switch-store";
 import { GetMyBidBoard } from "./get-my-bid-board";
 import { NO_BID_DISPLAY_LEDGER, QuietBidDisplayLedger, type BidDisplayLedger } from "./bid-display-ledger";
 import type { MarketRoundReader } from "./market-round-reader";
@@ -77,6 +81,11 @@ function board(options: {
   /** 운영자가 둘러보는 업체다. 주지 않으면 어느 업체도 없다. */
   readonly firm?: OperatorFirmMarketRecord;
   readonly firmWindows?: FirmMarketWindow[];
+  /** 워크스페이스에 학습 맞춤이 켜진 업체다. 주지 않으면 꺼져 있다. */
+  readonly learnedFirm?: bigint;
+  readonly learnedValues?: LearnedPickValues;
+  /** 학습 값 표에 물은 공고를 모은다. */
+  readonly learnedAsked?: (readonly bigint[])[];
 }) {
   const clock = fixedClock(Temporal.Instant.from(options.now ?? "2026-10-12T14:50:00Z"));
   const pages = options.pages ?? [options.auctions ?? []];
@@ -124,8 +133,44 @@ function board(options: {
       return options.firm?.supplierPartyId === supplierPartyId ? options.firm : null;
     },
   };
-  return new GetMyBidBoard(reader, regions, decide, habit, clock, options.ledger ?? NO_BID_DISPLAY_LEDGER, firms);
+  const switches: LearnedPickSwitchStore = {
+    findEnabled: async (_transaction, workspaceId) => options.learnedFirm === undefined ? null : {
+      workspaceId,
+      supplierPartyId: options.learnedFirm,
+      enabledAt: Temporal.Instant.from("2026-10-01T00:00:00Z"),
+      enabledByPrincipalId: 1n,
+    },
+    listEnabled: async () => [],
+    findWorkspaceName: async () => null,
+    enable: async () => undefined,
+    disable: async () => false,
+  };
+  const learnedReader: LearnedPickReader = {
+    read: async (input) => {
+      options.learnedAsked?.push(input.auctionAttemptIds);
+      return options.learnedValues ?? { valueBuild: null, byAuction: new Map() };
+    },
+  };
+  const learned = new DecideLearnedPick(snapshot, businesses, switches, learnedReader, decide);
+  return new GetMyBidBoard(reader, regions, decide, habit, clock, options.ledger ?? NO_BID_DISPLAY_LEDGER, firms, learned);
 }
+
+const learnedModel: LearnedPickModelRecord = {
+  modelBuildId: 77n,
+  sha256: "0123456789abcdef".repeat(4),
+  trainedBy: "research-freeze",
+  codeVersion: "learned-pick-2026.12.0",
+  openedMonth: kstMonth("2026-10"),
+  trainingFromMonth: kstMonth("2023-09"),
+  trainingThroughMonth: kstMonth("2026-08"),
+  validationMonth: kstMonth("2026-09"),
+  validationRatioToB0: canonicalDecimal("1.065600", 6),
+};
+
+const learnedValues: LearnedPickValues = {
+  valueBuild: { buildId: 900n, computedAt: Temporal.Instant.from("2026-10-12T09:00:00Z") },
+  byAuction: new Map([[1n, { kind: "value", multipleTenThousandths: 9956, memoryRounds: 412, model: learnedModel }]]),
+};
 
 function firm(areas: readonly bigint[], supplierPartyId = 101n): OperatorFirmMarketRecord {
   return {
@@ -147,7 +192,10 @@ const run = (
   items: Parameters<GetMyBidBoard["execute"]>[0]["itemAtoms"] = null,
   includeMorningHabit = false,
   browsed: bigint | null = null,
-) => new EffectRunner().run(subject.execute({ principal, itemAtoms: items, includeUnknownItem: false, includeMorningHabit, firm: browsed }));
+  includeLearnedPick = false,
+) => new EffectRunner().run(subject.execute({
+  principal, itemAtoms: items, includeUnknownItem: false, includeMorningHabit, includeLearnedPick, firm: browsed,
+}));
 
 describe("오늘 투찰 한 장 use case", () => {
   test("관심 지역을 확인하지 않았으면 공고를 읽지 않고 unconfirmed로 답한다", async () => {
@@ -358,5 +406,102 @@ describe("운영자 둘러보기", () => {
     if (own.state !== "confirmed" || browsed.state !== "confirmed") throw new Error("확인된 화면이어야 한다");
     expect(browsed.rows[0]!.market).toEqual(own.rows[0]!.market);
     expect(browsed.rows[0]!.rule).toEqual(own.rows[0]!.rule);
+  });
+});
+
+describe("오늘 투찰 학습 맞춤", () => {
+  const eightyEight = bidRate(canonicalDecimal("88.000", 3));
+
+  test("요청하지 않으면 켜진 업체가 있어도 값 표를 읽지 않고 결정과 행의 학습 칸이 비어 있다", async () => {
+    const learnedAsked: (readonly bigint[])[] = [];
+    const record = await run(board({ auctions: [auction({ auctionAttemptId: 1n })], learnedFirm: 101n, learnedValues, learnedAsked }));
+    if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
+    expect(record.learned).toBeNull();
+    expect(record.rows.map((row) => row.learnedPick)).toEqual([null]);
+    expect(learnedAsked).toHaveLength(0);
+  });
+
+  test("요청해도 켜진 업체가 없으면 off 결정이고 행의 학습 칸은 비어 있다", async () => {
+    const record = await run(board({ auctions: [auction({ auctionAttemptId: 1n })] }), null, false, null, true);
+    if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
+    expect(record.learned).toEqual({ kind: "off" });
+    expect(record.rows.map((row) => row.learnedPick)).toEqual([null]);
+  });
+
+  test("요청하면 하한율 90%·기초금액 관측 공고만 값 표에 묻고, 학습 업체 값과 다른 사업장의 맞춤을 한 줄에 함께 낸다", async () => {
+    const learnedAsked: (readonly bigint[])[] = [];
+    const record = await run(board({
+      auctions: [
+        auction({ auctionAttemptId: 1n }),
+        auction({ auctionAttemptId: 2n, floorRate: eightyEight }),
+        auction({ auctionAttemptId: 3n, baseAmount: null }),
+        auction({ auctionAttemptId: 4n, floorRate: null }),
+      ],
+      learnedFirm: 101n,
+      learnedValues,
+      learnedAsked,
+    }), null, false, null, true);
+    if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
+    expect(learnedAsked).toEqual([[1n]]);
+    const [ninety, ...rest] = record.rows;
+    const firmCell = ninety?.learnedPick?.firm;
+    if (firmCell?.state !== "learned") throw new Error("학습 값이 나와야 한다");
+    expect(firmCell.memoryRounds).toBe(412);
+    expect(firmCell.position.amount.amount).toBe("8960400.00");
+    // 등록 사업자 둘 중 학습 업체(101)를 뺀 102 혼자의 맞춤이다.
+    expect(ninety?.learnedPick?.others?.result.state).toBe("applicable");
+    expect(rest.map((row) => row.learnedPick)).toEqual([null, null, null]);
+    // 기본 맞춤 칸은 학습 맞춤과 무관하게 지금 그대로다 — 옛 화면이 보던 값을 바꾸지 않는다.
+    expect(ninety?.market?.result.state).toBe("applicable");
+  });
+
+  test("학습 값이 있는 줄은 장부에 학습 방법·모형 판·기억 수로 남기고, 워크스페이스 전체 맞춤 줄은 남기지 않는다", async () => {
+    const recorded: Parameters<BidDisplayLedger["record"]>[0][] = [];
+    const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
+    await run(board({ auctions: [auction({ auctionAttemptId: 1n })], learnedFirm: 101n, learnedValues, ledger }), null, false, null, true);
+    const entries = recorded[0]!.entries;
+    expect(entries.map((entry) => entry.method).sort()).toEqual(["learned", "national-rule"]);
+    expect(entries.find((entry) => entry.method === "learned")).toMatchObject({
+      auctionAttemptId: 1n,
+      methodVersion: "0123456789ab",
+      floorRate: "90.000",
+      baseRelativeRates: ["89.6040"],
+      singleBaseRelativeRate: null,
+      basisPeriod: "2023-09~2026-08",
+      basisCount: 412,
+    });
+  });
+
+  test("학습 업체가 물러선 줄은 그 업체 혼자의 한 장을 맞춤 줄 하나로만 남겨 복기가 대조할 맞춤 줄이 공고마다 하나다", async () => {
+    const recorded: Parameters<BidDisplayLedger["record"]>[0][] = [];
+    const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
+    const record = await run(board({
+      auctions: [auction({ auctionAttemptId: 2n }), auction({ auctionAttemptId: 3n, floorRate: eightyEight })],
+      learnedFirm: 101n,
+      learnedValues,
+      ledger,
+    }), null, false, null, true);
+    if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
+    const firmCell = record.rows[0]!.learnedPick?.firm;
+    if (firmCell?.state !== "fallback") throw new Error("물러선 칸이어야 한다");
+    const markets = recorded[0]!.entries.filter((entry) => entry.method === "market-pick");
+    expect(markets).toHaveLength(1);
+    expect(markets[0]).toMatchObject({
+      auctionAttemptId: 2n,
+      baseRelativeRates: [firmCell.position.baseRelativeRate],
+      singleBaseRelativeRate: firmCell.position.baseRelativeRate,
+    });
+  });
+
+  test("운영자가 학습 업체를 둘러보면 스위치 없이 워크스페이스 화면과 같은 학습 값을 내고 장부는 쓰지 않는다", async () => {
+    const recorded: unknown[] = [];
+    const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
+    const auctions = [auction({ auctionAttemptId: 1n })];
+    const own = await run(board({ auctions, learnedFirm: 101n, learnedValues }), null, false, null, true);
+    const browsed = await run(board({ auctions, learnedValues, ledger, firm: firm([15653n]) }), null, false, 101n, true);
+    if (own.state !== "confirmed" || browsed.state !== "confirmed") throw new Error("확인된 화면이어야 한다");
+    expect(browsed.rows[0]!.learnedPick?.firm).toEqual(own.rows[0]!.learnedPick?.firm);
+    expect(browsed.rows[0]!.learnedPick?.others).toBeNull();
+    expect(recorded).toHaveLength(0);
   });
 });

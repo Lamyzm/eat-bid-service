@@ -24,6 +24,10 @@ import type { BidDisplayLedger } from "../../modules/procurement/application/bid
 import type { OperatorFirmReader } from "../../modules/procurement/application/operator-firm-reader";
 import type { OperatorRecentFirmStore } from "../../modules/procurement/application/operator-recent-firm-store";
 import { DrizzleOperatorFirmReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
+import type { LearnedPickReader } from "../../modules/procurement/application/learned-pick-reader";
+import type { LearnedPickSwitchStore } from "../../modules/procurement/application/learned-pick-switch-store";
+import { DrizzleLearnedPickReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
+import { DrizzleLearnedPickSwitchStore } from "../../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-switch-store";
 import {
   DrizzleOperatorRecentFirmStore,
   type OperatorRecentFirmDatabase,
@@ -85,6 +89,8 @@ import {
   MARKET_SEAT_ADMIN_STORE,
   OPERATOR_FIRM_READER,
   OPERATOR_RECENT_FIRM_STORE,
+  LEARNED_PICK_READER,
+  LEARNED_PICK_SWITCH_STORE,
 } from "./database.tokens";
 import { createUnitOfWork, type UnitOfWork } from "./unit-of-work";
 
@@ -112,6 +118,8 @@ export interface DatabaseModuleOverrides {
   readonly bidDisplayLedger?: BidDisplayLedger;
   readonly operatorFirmReader?: OperatorFirmReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
+  readonly learnedPickReader?: LearnedPickReader;
+  readonly learnedPickSwitchStore?: LearnedPickSwitchStore;
 }
 
 @Global()
@@ -296,6 +304,18 @@ export class DatabaseModule {
           overrides.operatorFirmReader ?? new DrizzleOperatorFirmReader(connection.database),
       },
       {
+        // 값 줄·build·모형 근거·입력 열 비교를 한 문장으로 읽는다. 읽기 스냅샷을 따로 잡지 않아도 한 build만 본다.
+        provide: LEARNED_PICK_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): LearnedPickReader =>
+          overrides.learnedPickReader ?? new DrizzleLearnedPickReader(connection.database),
+      },
+      {
+        // 호출자의 transaction handle로만 쓴다. 켤 때의 등록 대조와 쓰기가 같은 transaction에 있어야 한다.
+        provide: LEARNED_PICK_SWITCH_STORE,
+        useFactory: (): LearnedPickSwitchStore => overrides.learnedPickSwitchStore ?? new DrizzleLearnedPickSwitchStore(),
+      },
+      {
         // 남기기와 잘라 내기를 한 transaction에서 하므로 연결을 든다. 넣을 값의 출처가 아니라 장부와 같은 transaction에 묶지 않는다.
         provide: OPERATOR_RECENT_FIRM_STORE,
         inject: [DATABASE_CONNECTION],
@@ -322,6 +342,8 @@ export class DatabaseModule {
         MARKET_SEAT_ADMIN_STORE,
         OPERATOR_FIRM_READER,
         OPERATOR_RECENT_FIRM_STORE,
+        LEARNED_PICK_READER,
+        LEARNED_PICK_SWITCH_STORE,
         OPEN_AUCTION_FILTER_COUNTS_READER,
         ELIGIBILITY_AREA_READER,
         DATABASE_READINESS,

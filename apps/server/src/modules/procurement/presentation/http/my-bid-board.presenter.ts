@@ -1,11 +1,18 @@
 /** @module 책임: 오늘 투찰 application record를 공개 V1 응답으로 직렬화하는 순수 presenter다. */
-import { moneyCodec, type BidBoardMarketPickWire, type BidBoardRowWire, type MyBidBoardV1Response } from "@eatbid/contracts";
+import {
+  moneyCodec,
+  type BidBoardMarketCellWire,
+  type BidBoardMarketPickWire,
+  type BidBoardRowWire,
+  type MyBidBoardV1Response,
+} from "@eatbid/contracts";
 import { z } from "zod";
 
 import { bidRateWire, bigintText, codeReferenceWire, instantText } from "../../../../platform/http/wire";
-import type { MarketPickDecision } from "../../application/decide-market-pick";
+import type { MarketPickCell, MarketPickDecision } from "../../application/decide-market-pick";
 import type { MyBidBoardRecord, MyBidBoardRowRecord } from "../../application/get-my-bid-board";
 import { BID_POSITION_RULE } from "../../domain/bid-position-rule";
+import { learnedFirmCellWire, learnedPickHeadWire } from "./learned-pick.presenter";
 import { marketPositionWire, morningHabitCellWire, morningHabitMethodWire, ruleResultWire } from "./auction-bid-position.presenter";
 import { supplierFirmWire } from "./operator-firm.presenter";
 
@@ -24,8 +31,21 @@ function marketPickHeadWire(decision: MarketPickDecision): BidBoardMarketPickWir
   };
 }
 
-/** 아침 갱신을 요청했을 때만 행에 그 칸을 싣는다. 요청하지 않았으면 key가 없어야 옛 web이 응답을 거부하지 않는다. */
-function rowWire(row: MyBidBoardRowRecord, includeMorningHabit: boolean): BidBoardRowWire {
+function marketCellWire(market: MarketPickCell): BidBoardMarketCellWire {
+  return market.result.state === "not-applicable"
+    ? { state: "not-applicable", reasons: [...market.result.reasons] }
+    : {
+      state: "applicable",
+      positions: market.result.positions.map(marketPositionWire),
+      single: marketPositionWire(market.result.single),
+      spares: market.spares.map((spare) => ({ ...marketPositionWire(spare), order: spare.order })),
+    };
+}
+
+/**
+ * 아침 갱신·학습 맞춤을 요청했을 때만 행에 그 칸을 싣는다. 요청하지 않았으면 key가 없어야 옛 web이 응답을 거부하지 않는다.
+ */
+function rowWire(row: MyBidBoardRowRecord, include: { readonly morningHabit: boolean; readonly learnedPick: boolean }): BidBoardRowWire {
   const { auction, market } = row;
   return {
     auctionId: bigintText(auction.auctionAttemptId),
@@ -39,18 +59,17 @@ function rowWire(row: MyBidBoardRowRecord, includeMorningHabit: boolean): BidBoa
     bidCount: auction.bidCount,
     observedAt: instantText(auction.observedAt),
     rule: row.rule === null ? null : ruleResultWire(row.rule),
-    market: market === null
-      ? null
-      : market.result.state === "not-applicable"
-        ? { state: "not-applicable", reasons: [...market.result.reasons] }
-        : {
-          state: "applicable",
-          positions: market.result.positions.map(marketPositionWire),
-          single: marketPositionWire(market.result.single),
-          spares: market.spares.map((spare) => ({ ...marketPositionWire(spare), order: spare.order })),
-        },
-    ...(includeMorningHabit
+    market: market === null ? null : marketCellWire(market),
+    ...(include.morningHabit
       ? { morningHabit: row.morningHabit === null ? null : morningHabitCellWire(row.morningHabit) }
+      : {}),
+    ...(include.learnedPick
+      ? {
+        learnedPick: row.learnedPick === null ? null : {
+          firm: learnedFirmCellWire(row.learnedPick.firm),
+          others: row.learnedPick.others === null ? null : marketCellWire(row.learnedPick.others),
+        },
+      }
       : {}),
   };
 }
@@ -78,7 +97,9 @@ export function toMyBidBoardResponse(record: MyBidBoardRecord): MyBidBoardV1Resp
         eligibilityAreas: record.browse.market.areas.map((entry) => codeReferenceWire(entry.area)),
       },
     }),
-    rows: record.rows.map((row) => rowWire(row, record.habit !== null)),
+    // 학습 맞춤 머리와 칸은 요청했을 때만 싣는다. 이 key를 모르는 옛 web이 strict 응답 검증으로 거부하지 않게 한다(ADR 0076 결정 6).
+    ...(record.learned === null ? {} : { learnedPick: learnedPickHeadWire(record.learned, record.rows) }),
+    rows: record.rows.map((row) => rowWire(row, { morningHabit: record.habit !== null, learnedPick: record.learned !== null })),
     truncated: record.truncated,
   };
 }

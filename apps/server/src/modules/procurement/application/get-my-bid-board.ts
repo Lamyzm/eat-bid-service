@@ -1,7 +1,7 @@
 /**
  * @module 책임: 요청자 워크스페이스의 관심 지역(또는 운영자가 둘러보는 업체 하나가 넣은 지역)에서 앞으로 30일 안에 마감하는(사실상 열린)
- * 하한율 90·88 공고를 고르고, 공고마다 전국 공식·이번 달 맞춤 금액(두 장·한 장·예비)과 요청하면 아침 갱신 금액을 계산하는 오늘 투찰
- * use case와 그 내부 record를 소유한다.
+ * 하한율 90·88 공고를 고르고, 공고마다 전국 공식·이번 달 맞춤 금액(두 장·한 장·예비)과 요청하면 아침 갱신·학습 맞춤 금액을 계산하는
+ * 오늘 투찰 use case와 그 내부 record를 소유한다.
  */
 import type { AuctionItemAtom } from "@eatbid/contracts";
 import { Temporal, type Clock } from "@eatbid/domain";
@@ -9,11 +9,24 @@ import { Effect } from "effect";
 
 import type { ResolvedPrincipal } from "../../../platform/auth/principal-reader";
 import type { RegionPreferenceRepository } from "../../account/application/region-preference-repository";
-import { positionAmount, positionBaseRelativeRate, positionBids, type BidPositionResult } from "../domain/bid-position-rule";
+import { positionBids, type BidPositionResult } from "../domain/bid-position-rule";
 import { KST_TIME_ZONE, kstMonthOf } from "../domain/kst-month";
-import type { MarketPickPosition, MarketPickResult } from "../domain/market-position-pick";
+import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import { boardDisplayEntries, type BidDisplayLedger } from "./bid-display-ledger";
-import { marketPickFor, marketPickWindowOf, type DecideMarketPick, type MarketPickDecision } from "./decide-market-pick";
+import {
+  learnedPickFor,
+  type DecideLearnedPick,
+  type LearnedPickCellRecord,
+  type LearnedPickDecision,
+  type LearnedPickScope,
+} from "./decide-learned-pick";
+import {
+  marketPickCellFor,
+  marketPickWindowOf,
+  type DecideMarketPick,
+  type MarketPickCell,
+  type MarketPickDecision,
+} from "./decide-market-pick";
 import {
   habitCompetitorCount,
   morningHabitPickFor,
@@ -45,9 +58,11 @@ export interface MyBidBoardRowRecord {
   readonly auction: OpenAuctionRecord;
   /** 기초금액이 관측되지 않았으면 null이다. 행을 빼면 공고를 놓친다. */
   readonly rule: BidPositionResult | null;
-  readonly market: { readonly result: MarketPickResult; readonly spares: readonly MarketPickPosition[] } | null;
+  readonly market: MarketPickCell | null;
   /** 아침 갱신을 요청하지 않았거나 기초금액이 관측되지 않았으면 null이다. */
   readonly morningHabit: MorningHabitPickResult | null;
+  /** 학습 맞춤을 요청하지 않았거나, 켜진 업체가 없거나, 하한율 90% 공고가 아니거나, 기초금액이 관측되지 않았으면 null이다. */
+  readonly learnedPick: LearnedPickCellRecord | null;
 }
 
 export type MyBidBoardRecord =
@@ -62,6 +77,8 @@ export type MyBidBoardRecord =
     readonly habit: MorningHabitDecision | null;
     /** 운영자가 업체 하나를 둘러볼 때 그 업체와 공고를 고른 지역이다. 기본 화면은 null이다. */
     readonly browse: OperatorFirmMarketRecord | null;
+    /** 요청이 학습 맞춤을 고르지 않았으면 null이다. 골랐는데 켜진 업체가 없으면 `off` 결정이다. */
+    readonly learned: LearnedPickDecision | null;
     readonly rows: readonly MyBidBoardRowRecord[];
     /** 쪽 상한에 닿아 늦게 마감하는 공고 일부를 읽지 못했다. */
     readonly truncated: boolean;
@@ -72,6 +89,7 @@ export interface GetMyBidBoardInput {
   readonly itemAtoms: readonly AuctionItemAtom[] | null;
   readonly includeUnknownItem: boolean;
   readonly includeMorningHabit: boolean;
+  readonly includeLearnedPick: boolean;
   /** 운영자가 둘러볼 업체다(#251). null이면 요청자 워크스페이스의 기본 화면이다. 운영자 인가는 controller guard가 한다. */
   readonly firm: bigint | null;
 }
@@ -95,6 +113,7 @@ export class GetMyBidBoard {
     private readonly clock: Clock,
     private readonly ledger: BidDisplayLedger,
     private readonly firms: OperatorFirmReader,
+    private readonly decideLearnedPick: DecideLearnedPick,
   ) {}
 
   execute(input: GetMyBidBoardInput): Effect.Effect<MyBidBoardRecord, ProcurementDependencyUnavailable | OperatorFirmNotFound> {
@@ -112,11 +131,12 @@ export class GetMyBidBoard {
     if (preference.confirmedAt === null) return { state: "unconfirmed", asOf };
 
     const listing = await this.listBoard(asOf, preference.areas.map((area) => area.codeValueId), input);
-    // 배수는 공고와 무관해 한 번만 고른다. 하한율이 섞여 있어 하한율을 넘기지 않는다. 두 결정은 서로 기다릴 이유가 없다.
+    // 배수는 공고와 무관해 한 번만 고른다. 하한율이 섞여 있어 하한율을 넘기지 않는다. 세 결정은 서로 기다릴 이유가 없다.
     const workspaceId = input.principal.workspace.workspaceId;
-    const [decision, habit] = await Promise.all([
+    const [decision, habit, learned] = await Promise.all([
       this.decideMarketPick.decide({ workspaceId }),
       input.includeMorningHabit ? this.decideMorningHabit.decide({ workspaceId }) : Promise.resolve(null),
+      this.learned(input, { kind: "workspace", workspaceId }, asOf, listing.auctions),
     ]);
     const record: MyBidBoardRecord = {
       state: "confirmed",
@@ -125,7 +145,8 @@ export class GetMyBidBoard {
       decision,
       habit,
       browse: null,
-      rows: listing.auctions.map((auction) => rowOf(auction, decision, habit)),
+      learned,
+      rows: listing.auctions.map((auction) => rowOf(auction, decision, habit, learned)),
       truncated: listing.truncated,
     };
     // 화면에 내보낸 금액을 장부에 남긴다(ADR 0068). 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다.
@@ -153,6 +174,8 @@ export class GetMyBidBoard {
       // 지역을 고른 창과 같은 달로 고른다. 따로 시계를 읽으면 달이 바뀌는 순간 값과 공고가 다른 창을 본다.
       this.decideMarketPick.decide({ supplierPartyId, month }),
     ]);
+    // 학습 맞춤도 스위치 대신 고른 업체 하나로 같은 값 읽기를 쓴다. 장부를 쓰지 않는 것은 위와 같은 이유다.
+    const learned = await this.learned(input, { kind: "firm", supplierPartyId }, asOf, listing.auctions);
     return {
       state: "confirmed",
       asOf,
@@ -160,9 +183,24 @@ export class GetMyBidBoard {
       decision,
       habit: null,
       browse: firm,
-      rows: listing.auctions.map((auction) => rowOf(auction, decision, null)),
+      learned,
+      rows: listing.auctions.map((auction) => rowOf(auction, decision, null, learned)),
       truncated: listing.truncated,
     };
+  }
+
+  /** 학습 맞춤은 값을 낼 수 있는 공고(하한율 90%, 기초금액 관측)만 묻는다. 목록과 같은 기준 시각의 달로 물러설 맞춤을 고른다. */
+  private async learned(
+    input: GetMyBidBoardInput,
+    scope: LearnedPickScope,
+    asOf: Temporal.Instant,
+    auctions: readonly OpenAuctionRecord[],
+  ): Promise<LearnedPickDecision | null> {
+    if (!input.includeLearnedPick) return null;
+    const auctionAttemptIds = auctions
+      .filter((auction) => auction.floorRate === LEARNED_PICK_FLOOR_RATE && auction.baseAmount !== null)
+      .map((auction) => auction.auctionAttemptId);
+    return await this.decideLearnedPick.decide({ scope, month: kstMonthOf(asOf), auctionAttemptIds });
   }
 
   private async listBoard(
@@ -234,24 +272,23 @@ function emptyListing(asOf: Temporal.Instant): BoardListing {
   return { auctions: [], closesBeforeDate: boardWindow(asOf).closesBeforeDate, truncated: false };
 }
 
-function rowOf(auction: OpenAuctionRecord, decision: MarketPickDecision, habit: MorningHabitDecision | null): MyBidBoardRowRecord {
+function rowOf(
+  auction: OpenAuctionRecord,
+  decision: MarketPickDecision,
+  habit: MorningHabitDecision | null,
+  learned: LearnedPickDecision | null,
+): MyBidBoardRowRecord {
   const { baseAmount, floorRate } = auction;
-  if (baseAmount === null) return { auction, rule: null, market: null, morningHabit: null };
+  if (baseAmount === null) return { auction, rule: null, market: null, morningHabit: null, learnedPick: null };
   const participation = auction.bidCount === null ? null : { bidCount: auction.bidCount, observedAt: auction.observedAt };
   const rule = positionBids({ baseAmount, floorRate, participation, deadlineAt: auction.closesAt });
-  const result = marketPickFor(decision, { baseAmount, floorRate });
-  const spares = result.state === "applicable" && decision.kind === "picked" && floorRate !== null
-    ? decision.spares.map((multiple, index): MarketPickPosition => ({
-      order: index + 3,
-      amount: positionAmount(baseAmount, floorRate, multiple),
-      baseRelativeRate: positionBaseRelativeRate(floorRate, multiple),
-    }))
-    : [];
+  const market = marketPickCellFor(decision, { baseAmount, floorRate });
   const morningHabit = habit === null ? null : morningHabitPickFor(habit, {
     baseAmount,
     floorRate,
     deadlineAt: auction.closesAt,
     competitorCount: habitCompetitorCount({ floorRate, deadlineAt: auction.closesAt, participation }),
   });
-  return { auction, rule, market: { result, spares }, morningHabit };
+  const learnedPick = learned === null ? null : learnedPickFor(learned, { auctionAttemptId: auction.auctionAttemptId, baseAmount, floorRate });
+  return { auction, rule, market, morningHabit, learnedPick };
 }
