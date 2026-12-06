@@ -6,3 +6,5 @@ export * from "./win-rate-distribution.js";
 export * from "./open-auction-snapshot.js";
 export * from "./vocabulary-gap.js";
 export * from "./exclusion.js";
+export * from "./learned-pick-model.js";
+export * from "./learned-pick-value.js";
