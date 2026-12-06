@@ -2,8 +2,8 @@ import { defineConfig } from 'wxt';
 
 import { formatFindings, scanOutputDirectory } from './scripts/forbidden-scan.mjs';
 
-// 확장의 표면은 크롬 사이드 패널 하나다(ADR 0078 결정 2). eaT 화면 위에 덧그리지 않는다. content script는 eaT 공고
-// 화면의 공고번호와 로그인 업체 글자를 읽기만 한다(#270). contextMenus는 확장 단추 메뉴의 "연습 화면" 항목 하나에만 쓴다(#269).
+// 확장의 표면은 크롬 사이드 패널 하나다(ADR 0078 결정 2). eaT 화면 위에 덧그리지 않는다. content script 둘은 eaT 화면의
+// 공고번호·로그인 업체·판정을 읽기만 한다 — 페이지 쪽(MAIN world) 하나가 Nexacro 값을 꺼내고 격리 쪽 하나가 패널에 넘긴다(#280). contextMenus는 확장 단추 메뉴의 "연습 화면" 항목 하나에만 쓴다(#269).
 //
 // 사이트 주소는 빌드 때 정한다. 배포 zip은 운영 사이트이고, e2e 빌드(scripts/build-for-e2e.mjs)만 127.0.0.1의 가짜 Server와
 // 가짜 eaT 주소를 넣는다. 권한은 그 주소에만 준다 — 로그인은 사이트의 세션 쿠키를 그대로 쓰므로(ADR 0032) 확장이 그 쿠키를

@@ -33,6 +33,11 @@ describe('확장 금지 검사(ADR 0077)', () => {
     expect(ruleIds([{ path: 'chunks/sidepanel.js', text: pressing }])).toEqual([]);
   });
 
+  test('eaT 페이지 쪽 스크립트의 Nexacro transaction 호출을 잡는다', () => {
+    expect(ruleIds([{ path: 'content-scripts/eat-state.js', text: 'form.transaction("svc","/ep/tm/300/x.do")' }])).toEqual(['page-nexacro-transaction']);
+    expect(ruleIds([{ path: 'chunks/sidepanel.js', text: 'db.transaction("x")' }])).toEqual([]);
+  });
+
   test('산출물 폴더에 금지 문자열이 있으면 실패하고 비어 있으면 통과가 아니라 오류다', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'eatbid-forbidden-'));
     try {

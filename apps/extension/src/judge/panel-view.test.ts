@@ -5,7 +5,9 @@ import type { BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';
 import { formatKstDeadline, formatPercent, formatWon, nextRequest, panelView, type PanelFacts } from './panel-view';
 
 const FIRM = { businessNumber: '9000000016', name: '청솔푸드' };
-const READING = { bidNo: 'E261204-702470-0', firm: FIRM };
+const READING = { screen: 'bid', bidNo: 'E261204-702470-0', firm: FIRM, ability: { able: true } } as const;
+/** 공고 목록처럼 상세가 아닌 화면이다. */
+const LIST = { screen: null, bidNo: null, firm: FIRM, ability: null } as const;
 const SIGNED_IN = { kind: 'signed-in', account: 't***@example.com' } as const;
 const MATCHED = { kind: 'matched', businessId: '41', label: '청솔푸드' } as const;
 const AUCTION = {
@@ -40,10 +42,10 @@ describe('패널이 묻는 순서', () => {
       { reading: READING, session: { kind: 'signed-out' } },
       { reading: READING, session: { kind: 'needs-setup', account: null } },
       { reading: READING, session: { kind: 'unavailable' } },
-      { reading: { bidNo: READING.bidNo, firm: null }, session: SIGNED_IN },
+      { reading: { ...READING, firm: null }, session: SIGNED_IN },
       { reading: null, session: SIGNED_IN },
       { reading: READING, session: SIGNED_IN, match: { kind: 'unregistered' } },
-      { reading: { bidNo: null, firm: FIRM }, session: SIGNED_IN, match: MATCHED },
+      { reading: LIST, session: SIGNED_IN, match: MATCHED },
     ];
     for (const facts of blocked) expect(nextRequest(facts)).toEqual({ kind: 'none' });
   });
@@ -57,6 +59,7 @@ describe('패널 한 장', () => {
       eatSignedIn: true,
       eatbidSignedIn: true,
       account: 't***@example.com',
+      bidPlace: { screen: 'bid', ability: { able: true } },
       body: {
         kind: 'value',
         auction: { organization: '김해수남고등학교', bidNo: 'E261204-702470-0', meta: '하한 90% · 12월 9일 10:00 마감' },
@@ -71,9 +74,9 @@ describe('패널 한 장', () => {
     expect(body({ reading: READING, session: undefined })).toBe('checking');
     expect(body({ reading: READING, session: { kind: 'signed-out' } })).toBe('eatbid-sign-in');
     expect(body({ reading: READING, session: { kind: 'needs-setup', account: null } })).toBe('eatbid-setup');
-    expect(body({ reading: { bidNo: READING.bidNo, firm: null }, session: SIGNED_IN })).toBe('eat-sign-in');
+    expect(body({ reading: { ...READING, firm: null }, session: SIGNED_IN })).toBe('eat-sign-in');
     expect(body({ reading: READING, session: SIGNED_IN, match: { kind: 'unregistered' } })).toBe('unregistered');
-    expect(body({ reading: { bidNo: null, firm: FIRM }, session: SIGNED_IN, match: MATCHED })).toBe('no-bid-number');
+    expect(body({ reading: LIST, session: SIGNED_IN, match: MATCHED })).toBe('no-bid-number');
     expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered({ state: 'auction-not-found' }) })).toBe('auction-unknown');
     expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered({ state: 'business-not-enabled', auction: AUCTION } as BusinessBidValueV1Response) })).toBe('not-enabled');
     expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered({ state: 'evaluated', auction: AUCTION, value: null } as BusinessBidValueV1Response) })).toBe('no-value');
@@ -82,7 +85,7 @@ describe('패널 한 장', () => {
   });
 
   test('eaT에 로그인하지 않았으면 업체 이름이 비고 eaT 칩이 꺼진다', () => {
-    const view = panelView({ reading: { bidNo: null, firm: null }, session: { kind: 'signed-out' } });
+    const view = panelView({ reading: { ...LIST, firm: null }, session: { kind: 'signed-out' } });
     expect(view.firmName).toBeNull();
     expect(view.eatSignedIn).toBe(false);
     expect(view.eatbidSignedIn).toBe(false);
@@ -90,8 +93,34 @@ describe('패널 한 장', () => {
   });
 
   test('eaT 화면에서 이름을 못 읽었으면 등록의 원본 업체명을 보인다', () => {
-    const view = panelView({ reading: { bidNo: null, firm: { businessNumber: '9000000016', name: null } }, session: SIGNED_IN, match: MATCHED });
+    const view = panelView({ reading: { ...LIST, firm: { businessNumber: '9000000016', name: null } }, session: SIGNED_IN, match: MATCHED });
     expect(view.firmName).toBe('청솔푸드');
+  });
+});
+
+describe('eaT가 사업자번호를 상세 화면에만 둘 때', () => {
+  const LIST_SIGNED_IN = { ...LIST, firm: { businessNumber: null, name: '청솔푸드' } };
+
+  test('목록 화면에서는 로그인 업체 이름만 보이고 공고를 열라고 하며 등록 목록을 묻지 않는다', () => {
+    expect(nextRequest({ reading: LIST_SIGNED_IN, session: SIGNED_IN })).toEqual({ kind: 'none' });
+    const view = panelView({ reading: LIST_SIGNED_IN, session: SIGNED_IN });
+    expect(view.body.kind).toBe('no-bid-number');
+    expect(view.eatSignedIn).toBe(true);
+    expect(view.firmName).toBe('청솔푸드');
+    expect(view.bidPlace).toBeNull();
+  });
+
+  test('상세 화면인데 사업자번호가 아직 없으면 확인 중으로 둔다', () => {
+    const reading = { ...READING, firm: { businessNumber: null, name: '청솔푸드' } };
+    expect(nextRequest({ reading, session: SIGNED_IN })).toEqual({ kind: 'none' });
+    expect(panelView({ reading, session: SIGNED_IN }).body.kind).toBe('checking');
+  });
+
+  test('화면 종류와 eaT 판정을 패널에 넘긴다', () => {
+    const closed = { ...READING, ability: { able: false, reason: '마감된 공고' } } as const;
+    expect(panelView({ reading: closed, session: SIGNED_IN }).bidPlace).toEqual({ screen: 'bid', ability: { able: false, reason: '마감된 공고' } });
+    const viewOnly = { ...READING, screen: 'view-only' } as const;
+    expect(panelView({ reading: viewOnly, session: SIGNED_IN }).bidPlace).toEqual({ screen: 'view-only', ability: { able: true } });
   });
 });
 

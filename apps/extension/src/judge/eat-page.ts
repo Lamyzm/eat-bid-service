@@ -1,69 +1,143 @@
 /**
- * @module 책임: eaT 화면에서 읽은 두 사실(지금 연 공고의 공고번호, eaT에 로그인한 업체)의 모양과, 화면 글자를 그 모양으로 맞추는
- * 순수 규칙을 소유한다. 화면의 어디를 읽는지는 eat-adapter가, 읽은 값으로 무엇을 보일지는 panel이 정한다.
+ * @module 책임: eaT 탭에서 읽은 사실(지금 연 화면의 종류와 공고번호, eaT에 로그인한 업체, eaT가 낸 넣을 수 있음 판정)의 모양과,
+ * eaT 페이지 상태 값을 그 모양으로 맞추는 순수 규칙을 소유한다. 그 값을 eaT의 어디서 꺼내는지는 eat-adapter가, 읽은 값으로 무엇을
+ * 보일지는 panel이 정한다.
  */
 import { normalizeBusinessNumber } from '@eatbid/contracts/atoms/business-number';
 import { readEatBidNumber } from '@eatbid/contracts/atoms/eat-bid-number';
 
+import type { EatPageState } from './eat-page-state';
+
 /** eaT에 로그인한 업체다. 사업자번호는 우리 등록과 맞추는 데만 쓴다 — 다른 업체 정보는 읽지 않는다(#270). */
 export interface EatLoginFirm {
-  /** 하이픈을 걷은 열 자리 숫자다. 체크디짓은 보지 않는다 — eaT가 보인 번호를 그대로 맞춘다. */
-  readonly businessNumber: string;
-  /** 화면에 보인 업체 이름이다. 못 읽었으면 null이다. 이름은 표시에만 쓰고 맞추기에 쓰지 않는다(AGENTS 2). */
+  /**
+   * 하이픈을 걷은 열 자리 숫자다. 체크디짓은 보지 않는다 — eaT가 가진 번호를 그대로 맞춘다. eaT는 이 번호를 공고 상세 화면의
+   * 데이터에만 두므로(2026-12-06 실측) 목록 화면에서는 로그인했어도 null이다.
+   */
+  readonly businessNumber: string | null;
+  /** 업체 이름이다. 못 읽었으면 null이다. 이름은 표시에만 쓰고 맞추기에 쓰지 않는다(AGENTS 2). */
   readonly name: string | null;
 }
 
-/** 탭 하나에서 읽은 것이다. 공고 상세가 아니면 공고번호가, eaT에 로그인하지 않았으면 업체가 null이다. */
+/**
+ * 공고 상세 화면의 종류다. 금액 칸과 입찰 단추는 내공고현황에서 연 상세(`bid`)에만 있다. 전체공고현황에서 연 상세(`view-only`)는
+ * 같은 공고를 보여 주지만 넣을 수 없는 화면이다.
+ */
+export type EatScreen = 'bid' | 'view-only';
+
+/**
+ * eaT가 그 업체에게 낸 판정이다. 금액 칸이 보여도 넣을 수 있다는 뜻이 아니다 — 마감 공고에서도 금액 칸은 켜져 있다(실측). 사유는
+ * eaT가 쓴 글 그대로이고 비었으면 null이다.
+ */
+export type EatBidAbility = { readonly able: true } | { readonly able: false; readonly reason: string | null };
+
+/** 탭 하나에서 읽은 것이다. 공고 상세가 아니면 화면·공고번호·판정이, eaT에 로그인하지 않았으면 업체가 null이다. */
 export interface EatPageReading {
+  readonly screen: EatScreen | null;
   readonly bidNo: string | null;
   readonly firm: EatLoginFirm | null;
-}
-
-/** 화면 글자 셋이다. 그 자리가 화면에 없으면 null이다. */
-export interface EatPageTexts {
-  readonly bidNumber: string | null;
-  readonly firmName: string | null;
-  readonly businessNumber: string | null;
+  readonly ability: EatBidAbility | null;
 }
 
 const BUSINESS_NUMBER_DIGITS = /^[0-9]{10}$/u;
+/** eaT 업체 코드는 숫자다(실측 여섯 자리). 비었거나 숫자가 아니면 로그인하지 않은 것으로 본다. */
+const FIRM_CODE = /^[0-9]+$/u;
+
+/**
+ * 폼 주소의 마지막 이름으로 화면을 가른다. MDI 창 이름(`win<숫자>`)은 열 때마다 달라 쓰지 않는다. 모르는 폼은 상세가 아닌 것으로
+ * 보고 그 화면의 값을 읽지 않는다 — 다른 화면의 같은 이름 칸을 공고번호로 믿지 않기 위해서다.
+ */
+const SCREEN_FORMS: Readonly<Record<string, EatScreen>> = Object.freeze({
+  'EPTM300M02.xfdl': 'bid',
+  'EPTM301M02.xfdl': 'view-only',
+});
+
+export function screenOf(screenUrl: string | null): EatScreen | null {
+  if (screenUrl === null) return null;
+  const form = screenUrl.split(/[/:]/u).at(-1) ?? '';
+  return SCREEN_FORMS[form] ?? null;
+}
+
+function trimmed(text: string | null): string | null {
+  const value = text?.trim() ?? '';
+  return value.length > 0 ? value : null;
+}
 
 /**
  * 꼴이 맞을 때만 값을 낸다. 비슷한 글자를 고쳐 맞추면 다른 공고·다른 업체의 값을 보이게 된다 — 못 읽은 것은 못 읽은 상태로 둔다
- * (AGENTS 3).
+ * (AGENTS 3). 판정은 Y·N만 믿고 다른 글자는 모름(null)이다.
  */
-export function readingFromTexts(texts: EatPageTexts): EatPageReading {
-  const bidNo = texts.bidNumber === null ? null : readEatBidNumber(texts.bidNumber);
-  const digits = texts.businessNumber === null ? null : normalizeBusinessNumber(texts.businessNumber.trim());
-  const name = texts.firmName?.trim() ?? '';
-  const firm = digits !== null && BUSINESS_NUMBER_DIGITS.test(digits)
-    ? { businessNumber: digits, name: name.length > 0 ? name : null }
+export function readingFromState(state: EatPageState): EatPageReading {
+  const signedIn = FIRM_CODE.test(state.signedInFirmCode?.trim() ?? '');
+  const screen = screenOf(state.screenUrl);
+  const onDetail = screen !== null;
+  const digits = onDetail && state.businessNumber !== null ? normalizeBusinessNumber(state.businessNumber.trim()) : null;
+  const firm = signedIn
+    ? {
+        businessNumber: digits !== null && BUSINESS_NUMBER_DIGITS.test(digits) ? digits : null,
+        // 머리의 업체 이름 글자는 잘려 있어(실측 "(주)오뚜..") 데이터의 이름을 쓴다. 상세 데이터의 이름이 우선이다.
+        name: (onDetail ? trimmed(state.detailFirmName) : null) ?? trimmed(state.signedInFirmName),
+      }
     : null;
-  return { bidNo, firm };
+  const yn = onDetail ? state.bidAbleYn?.trim() : undefined;
+  const ability: EatBidAbility | null = yn === 'Y' ? { able: true } : yn === 'N' ? { able: false, reason: trimmed(state.bidLimitReason) } : null;
+  return {
+    screen,
+    bidNo: onDetail && state.bidNumber !== null ? readEatBidNumber(state.bidNumber) : null,
+    firm,
+    ability,
+  };
+}
+
+function sameAbility(left: EatBidAbility | null, right: EatBidAbility | null): boolean {
+  if (left === null || right === null) return left === right;
+  if (left.able !== right.able) return false;
+  return left.able || (right.able === false && left.reason === right.reason);
 }
 
 /** 같은 읽기인지다. 화면이 다시 그려질 때마다 패널을 깨우지 않으려고 본다. */
 export function sameReading(left: EatPageReading, right: EatPageReading): boolean {
-  return left.bidNo === right.bidNo
+  return left.screen === right.screen
+    && left.bidNo === right.bidNo
+    && (left.firm === null) === (right.firm === null)
     && left.firm?.businessNumber === right.firm?.businessNumber
-    && left.firm?.name === right.firm?.name;
+    && left.firm?.name === right.firm?.name
+    && sameAbility(left.ability, right.ability);
+}
+
+function parseFirm(value: unknown): EatLoginFirm | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== 'object' || value === undefined) return undefined;
+  const firm = value as { businessNumber?: unknown; name?: unknown };
+  const businessNumber = firm.businessNumber;
+  if (businessNumber !== null && (typeof businessNumber !== 'string' || !BUSINESS_NUMBER_DIGITS.test(businessNumber))) return undefined;
+  if (firm.name !== null && typeof firm.name !== 'string') return undefined;
+  return { businessNumber, name: firm.name };
+}
+
+function parseAbility(value: unknown): EatBidAbility | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== 'object' || value === undefined) return undefined;
+  const ability = value as { able?: unknown; reason?: unknown };
+  if (ability.able === true) return { able: true };
+  if (ability.able !== false || (ability.reason !== null && typeof ability.reason !== 'string')) return undefined;
+  return { able: false, reason: ability.reason };
 }
 
 /**
- * 다른 실행 맥락(eaT 탭의 content script)에서 건너온 값을 다시 확인한다. 꼴이 어긋나면 읽지 못한 것으로 본다 — 확장이 판이 다른
+ * 다른 실행 맥락(eaT 탭의 content script)에서 건너온 읽기를 다시 확인한다. 꼴이 어긋나면 읽지 못한 것으로 본다 — 확장이 판이 다른
  * content script와 섞여 돌 때(갱신 직후 열린 탭) 엉뚱한 값을 믿지 않기 위해서다.
  */
 export function parseEatPageReading(value: unknown): EatPageReading | null {
   if (typeof value !== 'object' || value === null) return null;
-  const candidate = value as { bidNo?: unknown; firm?: unknown };
+  const candidate = value as { screen?: unknown; bidNo?: unknown; firm?: unknown; ability?: unknown };
+  const screen = candidate.screen === 'bid' || candidate.screen === 'view-only' ? candidate.screen : candidate.screen === null ? null : undefined;
   const bidNo = typeof candidate.bidNo === 'string' ? readEatBidNumber(candidate.bidNo) : null;
+  const firm = parseFirm(candidate.firm);
+  const ability = parseAbility(candidate.ability);
+  if (screen === undefined || firm === undefined || ability === undefined) return null;
   if (candidate.bidNo !== null && bidNo === null) return null;
-  if (candidate.firm === null) return { bidNo, firm: null };
-  if (typeof candidate.firm !== 'object' || candidate.firm === undefined) return null;
-  const firm = candidate.firm as { businessNumber?: unknown; name?: unknown };
-  if (typeof firm.businessNumber !== 'string' || !BUSINESS_NUMBER_DIGITS.test(firm.businessNumber)) return null;
-  if (firm.name !== null && typeof firm.name !== 'string') return null;
-  return { bidNo, firm: { businessNumber: firm.businessNumber, name: firm.name } };
+  return { screen, bidNo, firm, ability };
 }
 
 /** 사람이 읽는 사업자번호 표기(123-45-67890)다. 열 자리가 아니면 그대로 둔다. */

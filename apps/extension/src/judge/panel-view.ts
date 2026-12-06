@@ -8,7 +8,7 @@
 import type { BusinessBidValueAuctionWire, BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';
 import { Temporal } from '@eatbid/domain';
 
-import type { EatPageReading } from './eat-page';
+import type { EatBidAbility, EatPageReading, EatScreen } from './eat-page';
 import type { BidValueFact, BusinessMatch, SessionFact } from './server-facts';
 
 /** 공고 머리 세 줄이다. 학교(기관) 이름, 공고번호, 하한율과 마감. 모르는 줄은 null이다. */
@@ -41,12 +41,23 @@ export type PanelBody =
   | { readonly kind: 'forbidden' }
   | { readonly kind: 'unavailable' };
 
+/**
+ * eaT가 그 화면에서 말한 것이다: 넣을 수 있는 화면인지(내공고현황에서 연 상세만 금액 칸이 있다)와 eaT의 넣을 수 있음 판정.
+ * 패널은 아직 이것을 그리지 않는다 — 아홉 상태 시안에 이 문구가 없어 시안이 정해지면 그린다(#280).
+ */
+export interface EatBidPlace {
+  readonly screen: EatScreen;
+  readonly ability: EatBidAbility | null;
+}
+
 export interface PanelView {
   readonly firmName: string | null;
   readonly eatSignedIn: boolean;
   readonly eatbidSignedIn: boolean;
   /** 설정 칸에 보일 사이트 계정이다. 로그인하지 않았으면 null이다. */
   readonly account: string | null;
+  /** 공고 상세 화면이 아니면 null이다. */
+  readonly bidPlace: EatBidPlace | null;
   readonly body: PanelBody;
 }
 
@@ -68,9 +79,9 @@ export type NextRequest =
 export function nextRequest(facts: PanelFacts): NextRequest {
   if (facts.session === undefined) return { kind: 'session' };
   if (facts.session.kind !== 'signed-in') return { kind: 'none' };
-  const firm = facts.reading?.firm ?? null;
-  if (firm === null) return { kind: 'none' };
-  if (facts.match === undefined) return { kind: 'businesses', businessNumber: firm.businessNumber };
+  const businessNumber = facts.reading?.firm?.businessNumber ?? null;
+  if (businessNumber === null) return { kind: 'none' };
+  if (facts.match === undefined) return { kind: 'businesses', businessNumber };
   const bidNo = facts.reading?.bidNo ?? null;
   if (facts.match.kind !== 'matched' || bidNo === null) return { kind: 'none' };
   if (facts.value === undefined) return { kind: 'bid-value', businessId: facts.match.businessId, bidNo };
@@ -82,11 +93,13 @@ export function panelView(facts: PanelFacts): PanelView {
   const matchedLabel = facts.match?.kind === 'matched' ? facts.match.label : null;
   const session = facts.session;
   const account = session?.kind === 'signed-in' || session?.kind === 'needs-setup' ? session.account : null;
+  const screen = facts.reading?.screen ?? null;
   const base = {
     firmName: firm === null ? null : firm.name ?? matchedLabel,
     eatSignedIn: firm !== null,
     eatbidSignedIn: session?.kind === 'signed-in' || session?.kind === 'needs-setup',
     account,
+    bidPlace: screen === null ? null : { screen, ability: facts.reading?.ability ?? null },
   };
   return { ...base, body: bodyOf(facts) };
 }
@@ -99,15 +112,19 @@ function bodyOf(facts: PanelFacts): PanelBody {
   if (session.kind === 'needs-setup') return { kind: 'eatbid-setup' };
   const firm = reading?.firm ?? null;
   if (firm === null) return { kind: 'eat-sign-in' };
+  const bidNo = reading?.bidNo ?? null;
+  // eaT는 사업자번호를 공고 상세 화면의 데이터에만 둔다. 목록 화면에서는 로그인했어도 맞출 번호가 없으니 공고를 열라고 한다. 상세인데
+  // 번호가 없으면 eaT가 그 데이터를 아직 받는 중이다.
+  const businessNumber = firm.businessNumber;
+  if (businessNumber === null) return bidNo === null ? { kind: 'no-bid-number' } : { kind: 'checking' };
   if (match === undefined) return { kind: 'checking' };
   switch (match.kind) {
     case 'signed-out': return { kind: 'eatbid-sign-in' };
     case 'forbidden': return { kind: 'forbidden' };
     case 'unavailable': return { kind: 'unavailable' };
-    case 'unregistered': return { kind: 'unregistered', businessNumber: firm.businessNumber };
+    case 'unregistered': return { kind: 'unregistered', businessNumber };
     default: break;
   }
-  const bidNo = reading?.bidNo ?? null;
   if (bidNo === null) return { kind: 'no-bid-number' };
   if (value === undefined) return { kind: 'checking' };
   switch (value.kind) {
