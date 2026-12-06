@@ -15,5 +15,6 @@ resources:
   - backfill-advance.yaml
   - mart-reap.yaml
   - history-marts.yaml
+  - learned-pick-values.yaml
   - replay-advance.yaml
   - lock-release.yaml

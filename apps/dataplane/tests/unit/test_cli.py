@@ -16,6 +16,7 @@ from eatbid.config import ApplicationSettings
 from eatbid.failures.errors import SourceContractError, SourceUnavailableError
 from eatbid.ingest.models import CapturedObservation
 from eatbid.ingest.release_models import FailedSourceRelease
+from eatbid.learned_pick.results import LearnedPickValuesResult, ModelImportResult
 from eatbid.mart.models import MartBuildResult
 from eatbid.mart.reaper import ReapReport
 from eatbid.monitoring.runner import MonitoringResult
@@ -142,6 +143,42 @@ class _기록애플리케이션:
         self.calls.append(("reap-marts", None))
         return ReapReport(as_of=args.as_of, reaped=())
 
+    def learned_pick_values(self, args: Namespace) -> LearnedPickValuesResult:
+        # 학습 맞춤 값은 원장의 최신 발행과 활성 모형을 스스로 고른다(ADR 0076 결정 4).
+        if self.error is not None:
+            raise self.error
+        self.calls.append(("learned-pick-values", None))
+        return LearnedPickValuesResult(
+            status="skipped",
+            reason="no-active-model",
+            build_id=None,
+            model_build_id=None,
+            award_month=None,
+            row_count=0,
+            enabled_firms=0,
+            firms_below_memory_minimum=(),
+            target_count=0,
+            past_round_count=0,
+            past_bid_count=0,
+            narrow_margin_count=0,
+            smallest_margin=None,
+            read_seconds=0.0,
+            compute_seconds=0.0,
+        )
+
+    def learned_pick_model_import(self, args: Namespace) -> ModelImportResult:
+        # 이미지에 실린 동결 모형을 달로 고른다. release에 매이지 않는다(ADR 0076 2026-12 한시 보완).
+        if self.error is not None:
+            raise self.error
+        self.calls.append(("learned-pick-model-import", None))
+        return ModelImportResult(
+            status="active",
+            build_id=7,
+            award_month=args.frozen_month,
+            model_sha256="0" * 64,
+            reused=False,
+        )
+
     def close_stalled_run(self, args: Namespace) -> dict[str, object]:
         # 멎은 run을 닫는 것도 release에 매이지 않는다(EAT-234).
         if self.error is not None:
@@ -177,6 +214,9 @@ RELEASE_FREE_COMMANDS = frozenset(
         "next-replay-target",
         # 멎은 run 하나를 식별자로 닫는다. release가 이미 봉인된 뒤라 release에 매이지 않는다(EAT-234).
         "close-stalled-run",
+        # 학습 맞춤 값·모형도 원장의 최신 발행을 스스로 고른다(ADR 0076).
+        "learned-pick-values",
+        "learned-pick-model-import",
     }
 )
 RELEASE_SCOPED_COMMANDS = tuple(
@@ -207,6 +247,28 @@ def _명령(command: str) -> list[str]:
             "2026-09-01T00:00:00Z",
             "--built-at",
             "2026-09-01T00:04:00Z",
+        ]
+    if command == "learned-pick-values":
+        return [
+            command,
+            "--build-sha",
+            SHA,
+            "--as-of",
+            "2026-12-08T08:10:00Z",
+            "--built-at",
+            "2026-12-08T08:10:05Z",
+        ]
+    if command == "learned-pick-model-import":
+        return [
+            command,
+            "--frozen-month",
+            "2026-12",
+            "--build-sha",
+            SHA,
+            "--as-of",
+            "2026-12-08T08:00:00Z",
+            "--built-at",
+            "2026-12-08T08:00:05Z",
         ]
     if command == "close-stalled-run":
         # 무엇이 참인지는 확인한 사람이 outcome으로 말한다(EAT-234).
