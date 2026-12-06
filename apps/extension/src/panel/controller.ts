@@ -1,9 +1,9 @@
 /**
- * @module 책임: 사이드 패널이 eaT 읽기와 Server 사실을 judge가 정한 순서대로 모으고, 바뀔 때마다 다시 모아 그리는 panel 칸의 흐름을
- * 소유한다. 크롬 API와 메시지는 진입점이 `PanelPorts`로 넘긴다.
+ * @module 책임: 사이드 패널이 eaT 읽기와 Server 사실을 judge가 정한 순서대로 모으고, 바뀔 때마다 다시 모아 그리며, 사용자가 누른 금액
+ * 넣기·복사를 바깥에 부탁하는 panel 칸의 흐름을 소유한다. 크롬 API와 메시지는 진입점이 `PanelPorts`로 넘긴다.
  */
-import { parseEatPageReading } from '../judge/eat-page';
-import { nextRequest, panelView, type PanelFacts } from '../judge/panel-view';
+import { parseEatPageReading, sameReading } from '../judge/eat-page';
+import { nextRequest, panelView, type FillOrder, type PanelFacts } from '../judge/panel-view';
 import { bidValueFact, matchBusiness, sessionFact, type ServerResult } from '../judge/server-facts';
 import { renderPanel } from './render';
 
@@ -13,10 +13,15 @@ export interface PanelPorts {
   session(): Promise<ServerResult>;
   businesses(): Promise<ServerResult>;
   bidValue(businessId: string, bidNo: string): Promise<ServerResult>;
+  /** 지금 탭의 eaT 금액 칸에 넣어 달라고 부탁한다. 넣었는지는 답이 아니라 다시 읽은 칸으로 판정한다. */
+  fillEatAmount(order: FillOrder): Promise<unknown>;
+  copyText(text: string): Promise<void>;
   openSite(page: 'login' | 'setup' | 'home', businessNumber?: string): void;
   openPractice(): void;
   /** 다시 모을 때다(탭 바뀜, eaT 화면 바뀜, 사이트 로그인 탭 닫힘, 패널이 다시 보임). */
   onRefresh(listener: () => void): void;
+  /** 같은 공고·같은 업체인 채 eaT 금액 칸만 바뀐 때다. Server에 다시 묻지 않는다. */
+  onAmountChange(listener: () => void): void;
   readonly version: string;
 }
 
@@ -24,9 +29,14 @@ export interface PanelPorts {
  * 한 번 모으기는 judge의 `nextRequest`가 "없음"을 낼 때까지 한 단계씩 묻는다. 앞 단계가 막히면 뒤 요청을 보내지 않는다.
  *
  * 모으는 사이에 다시 모으기가 시작되면 앞의 결과는 버린다. 늦게 끝난 옛 요청이 새 업체·새 공고 화면을 덮으면 다른 업체의 값이 보인다.
+ *
+ * 금액 넣기를 누른 공고번호는 패널이 들고 있다가 다른 공고로 옮기면 지운다. 넣은 뒤의 칸 값은 eaT 읽기가 주므로 넣기 답을 믿지 않는다.
  */
 export function startPanel(root: Element, ports: PanelPorts): void {
   let generation = 0;
+  let filledBidNo: string | undefined;
+  let complete: PanelFacts | null = null;
+
   const draw = (facts: PanelFacts) => renderPanel(root, panelView(facts), ports.version, {
     openPractice: ports.openPractice,
     signIn: () => ports.openSite('login'),
@@ -34,15 +44,22 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     register: (businessNumber) => ports.openSite('setup', businessNumber),
     signOutOnSite: () => ports.openSite('home'),
     retry: () => void collect(),
+    fill: (order) => void fill(order),
+    copy: (text) => void ports.copyText(text).catch(() => undefined),
   });
+
+  const withFill = (facts: PanelFacts): PanelFacts => (filledBidNo === undefined ? facts : { ...facts, filledBidNo });
 
   async function collect(): Promise<void> {
     generation += 1;
     const mine = generation;
     const current = () => mine === generation;
-    let facts: PanelFacts = { reading: parseEatPageReading(await ports.readEatPage().catch(() => null)), session: undefined };
+    complete = null;
+    const reading = parseEatPageReading(await ports.readEatPage().catch(() => null));
     if (!current()) return;
-    draw(facts);
+    if (reading?.bidNo !== filledBidNo) filledBidNo = undefined;
+    let facts: PanelFacts = { reading, session: undefined };
+    draw(withFill(facts));
     for (;;) {
       const next = nextRequest(facts);
       if (next.kind === 'none') break;
@@ -51,9 +68,32 @@ export function startPanel(root: Element, ports: PanelPorts): void {
       else facts = { ...facts, value: bidValueFact(await ports.bidValue(next.businessId, next.bidNo)) };
       if (!current()) return;
     }
-    draw(facts);
+    complete = facts;
+    draw(withFill(facts));
+  }
+
+  /** 금액 칸만 다시 읽어 그린다. 공고·업체가 바뀌었으면 처음부터 다시 모은다. */
+  async function rereadAmount(): Promise<void> {
+    const base = complete;
+    const mine = generation;
+    if (base === null) return;
+    const reading = parseEatPageReading(await ports.readEatPage().catch(() => null));
+    if (mine !== generation || complete !== base) return;
+    if (reading === null || base.reading === null || !sameReading(base.reading, reading)) {
+      await collect();
+      return;
+    }
+    complete = { ...base, reading };
+    draw(withFill(complete));
+  }
+
+  async function fill(order: FillOrder): Promise<void> {
+    await ports.fillEatAmount(order).catch(() => null);
+    filledBidNo = order.bidNo;
+    await rereadAmount();
   }
 
   ports.onRefresh(() => void collect());
+  ports.onAmountChange(() => void rereadAmount());
   void collect();
 }

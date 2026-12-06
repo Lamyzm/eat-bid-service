@@ -52,12 +52,17 @@ const learned = (amount, rate) => ({
   position: { amount: { amount, currency: "KRW" }, baseRelativeRate: { value: rate, unit: "percentage-points" } },
 });
 
-/** (등록 id, 공고번호)마다의 답이다. 목록에 없는 공고번호는 열린 공고에 없는 번호다. */
+/**
+ * (등록 id, 공고번호)마다의 답이다. 목록에 없는 공고번호는 열린 공고에 없는 번호다. 금액은 Server처럼 `올림(기초금액 × % / 100)`이고
+ * 기초금액은 가짜 eaT의 기본 기초가격 3,960,000원이다 — 확장이 두 기초금액이 같은지 이 식으로 본다.
+ */
 const BID_VALUES = new Map(
   Object.entries({
     "41 E261204-702470-0": { state: "evaluated", auction: auction("E261204-702470-0"), value: learned("3532994.00", "89.2170") },
-    "42 E261204-702470-0": { state: "evaluated", auction: auction("E261204-702470-0"), value: learned("3510172.00", "88.6410") },
+    "42 E261204-702470-0": { state: "evaluated", auction: auction("E261204-702470-0"), value: learned("3510184.00", "88.6410") },
     "41 E261204-702471-0": { state: "evaluated", auction: auction("E261204-702471-0"), value: null },
+    // 소수 넷째 자리 %다. eaT는 89.217로 보인다.
+    "41 E261204-702472-0": { state: "evaluated", auction: auction("E261204-702472-0"), value: learned("3533013.00", "89.2175") },
     "42 E261204-702471-0": { state: "business-not-enabled", auction: auction("E261204-702471-0") },
   }).map(([key, body]) => [key, businessBidValueV1ResponseSchema.parse(body)]),
 );

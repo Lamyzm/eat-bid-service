@@ -4,4 +4,6 @@ import { startPanel } from '../../panel/controller';
 import '../../panel/panel.css';
 
 const root = document.querySelector('#app');
-if (root !== null) startPanel(root, browserPanelPorts(browser as unknown as PanelBrowserHost, document));
+// 클립보드는 누를 때마다 찾는다. 패널 문서가 그 순간 가진 것을 쓴다.
+const clipboard = { writeText: (text: string) => navigator.clipboard.writeText(text) };
+if (root !== null) startPanel(root, browserPanelPorts(browser as unknown as PanelBrowserHost, document, clipboard));

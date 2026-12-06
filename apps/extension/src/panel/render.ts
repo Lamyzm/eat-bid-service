@@ -3,7 +3,8 @@
  * 무엇을 보일지는 judge의 `PanelView`가 정하고, 여기서는 그 값을 시안대로 그리기만 한다(#270 시안 "확장 사이드 패널 · 아홉 상태").
  */
 import { formatBusinessNumber } from '../judge/eat-page';
-import type { AuctionHead, PanelBody, PanelView } from '../judge/panel-view';
+import type { FillResult } from '../judge/amount-fill';
+import { formatWon, type AuctionHead, type FillOrder, type PanelBody, type PanelView } from '../judge/panel-view';
 
 /** 패널이 바깥에 부탁하는 일이다. 크롬 API는 진입점이 넘기고 panel 칸은 모른다. */
 export interface PanelActions {
@@ -13,6 +14,9 @@ export interface PanelActions {
   register(businessNumber: string): void;
   signOutOnSite(): void;
   retry(): void;
+  /** 사용자가 금액 넣기를 눌렀다(ADR 0077 조건 1). 패널이 스스로 부르지 않는다. */
+  fill(order: FillOrder): void;
+  copy(text: string): void;
 }
 
 type Children = (Node | string | null)[];
@@ -76,6 +80,57 @@ function actionsRow(document: Document, ...buttons: HTMLButtonElement[]): HTMLEl
   return element(document, 'div', { className: 'actions' }, buttons);
 }
 
+type ValueBody = Extract<PanelBody, { kind: 'value' }>;
+
+/**
+ * 금액 넣기와 복사 단추다. 넣기를 켤 조건(ADR 0077 조건 2·5)이 안 맞으면 넣기만 꺼지고 복사는 남는다. 넣은 뒤에는 "다시 넣기"다.
+ */
+function fillAndCopy(document: Document, state: ValueBody, actions: PanelActions): HTMLElement {
+  const fill = state.fill;
+  const fillButton = button(document, state.result === null ? '금액 넣기' : '다시 넣기', () => {
+    if (fill !== null) actions.fill(fill);
+  }, state.result === null ? 'primary' : 'soft');
+  fillButton.disabled = fill === null;
+  fillButton.dataset.testid = 'panel-fill';
+  const copy = state.copy;
+  const copyButton = button(document, '복사', () => {
+    if (copy !== null) actions.copy(copy);
+  }, 'secondary copy');
+  copyButton.disabled = copy === null;
+  copyButton.dataset.testid = 'panel-copy';
+  return element(document, 'div', { className: 'actions row' }, [fillButton, copyButton]);
+}
+
+/** 넣은 뒤 우리 금액과 eaT 칸에서 다시 읽은 금액을 나란히 보인다(ADR 0077 조건 4). 다르면 칸 쪽을 파랑으로 보인다. */
+function compare(document: Document, state: ValueBody, result: FillResult): HTMLElement {
+  const row = (label: string, won: string, testId: string, className = 'num') => element(document, 'div', { className: 'compare-row' }, [
+    element(document, 'span', {}, [label]),
+    element(document, 'span', { className, testId }, [`${won}원`]),
+  ]);
+  return element(document, 'div', { className: 'compare', testId: 'panel-compare' }, [
+    row('우리 금액', state.won, 'panel-ours'),
+    row('eaT 칸', formatWon(result.fieldAmount ?? '0'), 'panel-field', result.state === 'filled' ? 'num' : 'num differs'),
+  ]);
+}
+
+/** ① 값 있음, ② 채운 뒤, 넣은 금액이 다를 때(시안 ③의 문장)다. */
+function valueBody(document: Document, state: ValueBody, actions: PanelActions): Children {
+  const value = element(document, 'div', { className: 'value' }, [
+    element(document, 'p', { className: 'percent num', testId: 'panel-percent' }, [`${state.percent}%`]),
+    element(document, 'p', { className: 'won num', testId: 'panel-won' }, [`${state.won}원`]),
+  ]);
+  const result = state.result;
+  if (result === null) return [auctionHead(document, state.auction), value, fillAndCopy(document, state, actions)];
+  const filled = result.state === 'filled';
+  return [
+    auctionHead(document, state.auction),
+    filled ? value : null,
+    compare(document, state, result),
+    ...message(document, filled ? '금액 칸에 들어갔어요' : '우리 금액과 달라요'),
+    fillAndCopy(document, state, actions),
+  ];
+}
+
 /** 시안의 상태마다 몸을 그린다. 번호는 시안 판의 번호다. */
 function body(document: Document, state: PanelBody, actions: PanelActions): Children {
   switch (state.kind) {
@@ -108,14 +163,8 @@ function body(document: Document, state: PanelBody, actions: PanelActions): Chil
       return [auctionHead(document, state.auction), ...message(document, '이 업체는 값이 아직 없어요')];
     case 'no-value': // ④
       return [auctionHead(document, state.auction), ...message(document, '이 공고는 값이 없어요')];
-    case 'value': // ① 금액 넣기·복사 단추는 #271이 이 자리에 더한다.
-      return [
-        auctionHead(document, state.auction),
-        element(document, 'div', { className: 'value' }, [
-          element(document, 'p', { className: 'percent num', testId: 'panel-percent' }, [`${state.percent}%`]),
-          element(document, 'p', { className: 'won num', testId: 'panel-won' }, [`${state.won}원`]),
-        ]),
-      ];
+    case 'value': // ① ② ③
+      return valueBody(document, state, actions);
     case 'forbidden':
       return message(document, '이 계정은 아직 값을 볼 수 없어요');
     case 'unavailable':

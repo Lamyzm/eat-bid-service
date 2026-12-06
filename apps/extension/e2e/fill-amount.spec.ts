@@ -1,0 +1,161 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { fakeServerRequests, launchExtension, openPanelFor, type ExtensionBrowser } from './extension';
+
+// 금액 넣기·복사(ADR 0077 다섯 조건)를 가짜 eaT·가짜 Server로만 본다. 진짜 eaT로는 시험하지 않는다(#271).
+test.describe.configure({ mode: 'serial' });
+
+let browser: ExtensionBrowser;
+let fakeEatOrigin: string;
+let siteOrigin: string;
+
+const CHEONGSOL = { firm: '청솔푸드', brno: '900-00-00016', bidNo: 'E261204-702470-0' };
+const VALUE_PATH = /\/bid-value$/u;
+
+test.beforeAll(async ({}, testInfo) => {
+  fakeEatOrigin = String(testInfo.config.metadata.fakeEatOrigin);
+  siteOrigin = String(testInfo.config.metadata.siteOrigin);
+  browser = await launchExtension();
+});
+
+test.afterAll(async () => {
+  await browser?.context.close();
+});
+
+test.beforeEach(async () => {
+  const page = await browser.context.newPage();
+  await page.request.get(`${siteOrigin}/__reset`);
+  // 사이트 로그인 흉내다. 가짜 Server가 세션 쿠키를 심는다.
+  await page.goto(`${siteOrigin}/login`);
+  await page.close();
+});
+
+test.afterEach(() => {
+  expect(browser.outsideRequests).toEqual([]);
+});
+
+async function openEat(query: Record<string, string>): Promise<Page> {
+  const page = await browser.context.newPage();
+  await page.goto(`${fakeEatOrigin}/eat/detail?${new URLSearchParams(query).toString()}`);
+  return page;
+}
+
+/** 금액 칸과 투찰률 표시를 뺀 eaT 화면의 모든 입력·단추 상태다. 넣기 전후로 같아야 한다(조건 2). */
+async function otherControls(page: Page): Promise<unknown> {
+  return page.evaluate(() => {
+    const skip = new Set(['fake-amount', 'fake-bid-rate']);
+    return [...document.querySelectorAll('input, button, select, textarea')]
+      .filter((node) => !skip.has((node as HTMLElement).dataset.testid ?? ''))
+      .map((node) => ({
+        id: (node as HTMLElement).dataset.testid ?? node.id,
+        value: (node as HTMLInputElement).value,
+        checked: (node as HTMLInputElement).checked,
+        disabled: (node as HTMLButtonElement).disabled,
+        hidden: (node as HTMLElement).closest('[hidden]') !== null,
+      }));
+  });
+}
+
+test('화면을 열기만 해서는 칸이 그대로고 금액 넣기를 누르면 금액 칸 하나만 바뀌고 다시 읽은 값이 맞다고 보인다', async () => {
+  const eat = await openEat(CHEONGSOL);
+  const panel = await openPanelFor(browser, eat);
+  await expect(panel.getByTestId('panel-percent')).toHaveText('89.217%');
+  await expect(panel.getByTestId('panel-fill')).toBeEnabled();
+  await expect(panel.getByTestId('panel-fill')).toHaveText('금액 넣기');
+  await expect(eat.getByTestId('fake-amount')).toHaveValue('0');
+  const before = await otherControls(eat);
+
+  await panel.getByTestId('panel-fill').click();
+
+  await expect(panel.getByTestId('panel-message')).toHaveText('금액 칸에 들어갔어요');
+  await expect(panel.getByTestId('panel-ours')).toHaveText('3,532,994원');
+  await expect(panel.getByTestId('panel-field')).toHaveText('3,532,994원');
+  await expect(panel.getByTestId('panel-fill')).toHaveText('다시 넣기');
+  await expect(eat.getByTestId('fake-amount')).toHaveValue('3,532,994');
+  // eaT가 칸 옆에 보이는 %가 패널의 %와 같다. 사장님은 이 %로 맞춘다.
+  await expect(eat.getByTestId('fake-bid-rate')).toHaveText('(연습 투찰률 : 89.217%)');
+  expect(await otherControls(eat)).toEqual(before);
+  expect(await eat.evaluate(() => (window as unknown as { fakeEatBidButtonPresses: number }).fakeEatBidButtonPresses)).toBe(0);
+  await panel.close();
+  await eat.close();
+});
+
+test('소수 넷째 자리 %도 패널과 eaT 칸 옆 표시가 같은 89.217로 보인다', async () => {
+  const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702472-0' });
+  const panel = await openPanelFor(browser, eat);
+  await expect(panel.getByTestId('panel-percent')).toHaveText('89.217%');
+  await expect(panel.getByTestId('panel-won')).toHaveText('3,533,013원');
+  await panel.getByTestId('panel-fill').click();
+  await expect(panel.getByTestId('panel-message')).toHaveText('금액 칸에 들어갔어요');
+  await expect(eat.getByTestId('fake-bid-rate')).toHaveText('(연습 투찰률 : 89.217%)');
+  await panel.close();
+  await eat.close();
+});
+
+test('넣을 수 없는 화면에서는 넣기가 꺼지고 복사는 남는다', async () => {
+  const cases: Record<string, string>[] = [
+    // 마감 공고: eaT가 넣을 수 없다고 판정했지만 금액 칸은 켜져 있다.
+    { able: 'N', reason: '연습: 마감된 공고' },
+    // 전체공고현황에서 연 상세: 금액 칸이 없다.
+    { screen: 'view' },
+    // 칸을 못 찾는 변형.
+    { field: 'none' },
+    // 단가계약: 넣을 칸이 단가 칸이다. 이 조각은 총액 칸만 넣는다.
+    { contract: 'unit' },
+    // eaT 기초가격이 우리 기초금액과 다르다.
+    { base: '3970000' },
+  ];
+  for (const variant of cases) {
+    const eat = await openEat({ ...CHEONGSOL, ...variant });
+    const panel = await openPanelFor(browser, eat);
+    await expect(panel.getByTestId('panel-won'), JSON.stringify(variant)).toHaveText('3,532,994원');
+    await expect(panel.getByTestId('panel-fill'), JSON.stringify(variant)).toBeDisabled();
+    await expect(panel.getByTestId('panel-copy'), JSON.stringify(variant)).toBeEnabled();
+    await panel.close();
+    await eat.close();
+  }
+});
+
+test('eaT가 합성 키를 받지 않아 투찰률이 안 바뀌면 들어갔다고 하지 않고 다르다고 보인다', async () => {
+  const eat = await openEat({ ...CHEONGSOL, synthetic: 'ignore' });
+  const panel = await openPanelFor(browser, eat);
+  await panel.getByTestId('panel-fill').click();
+  await expect(panel.getByTestId('panel-message')).toHaveText('우리 금액과 달라요');
+  await expect(eat.getByTestId('fake-bid-rate')).toHaveText('');
+  await panel.close();
+  await eat.close();
+});
+
+test('넣은 뒤 사용자가 칸에 다른 금액을 치면 패널이 그 금액으로 다르다고 보이고 값을 다시 묻지 않는다', async () => {
+  const eat = await openEat(CHEONGSOL);
+  const panel = await openPanelFor(browser, eat);
+  await panel.getByTestId('panel-fill').click();
+  await expect(panel.getByTestId('panel-message')).toHaveText('금액 칸에 들어갔어요');
+  const valueRequests = async () => (await fakeServerRequests(panel, siteOrigin)).filter((request) => VALUE_PATH.test(request.path)).length;
+  const asked = await valueRequests();
+
+  await eat.getByTestId('fake-amount').fill('3541000');
+  await eat.getByTestId('fake-amount').press('0');
+  await expect(panel.getByTestId('panel-message')).toHaveText('우리 금액과 달라요');
+  await expect(panel.getByTestId('panel-field')).toHaveText('35,410,000원');
+  expect(await valueRequests()).toBe(asked);
+  await panel.close();
+  await eat.close();
+});
+
+test('복사는 쉼표 없는 원 금액을 클립보드에 넣고 eaT 칸은 건드리지 않는다', async () => {
+  const eat = await openEat(CHEONGSOL);
+  const panel = await openPanelFor(browser, eat);
+  await expect(panel.getByTestId('panel-copy')).toBeEnabled();
+  // 시험 브라우저의 클립보드 권한 대신 쓰기 호출을 기록한다.
+  await panel.evaluate(() => {
+    const copied: string[] = [];
+    Object.defineProperty(window, 'copied', { value: copied });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void copied.push(text) } });
+  });
+  await panel.getByTestId('panel-copy').click();
+  await expect.poll(() => panel.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual(['3532994']);
+  await expect(eat.getByTestId('fake-amount')).toHaveValue('0');
+  await panel.close();
+  await eat.close();
+});

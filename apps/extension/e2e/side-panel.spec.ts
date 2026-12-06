@@ -50,8 +50,8 @@ test('가짜 eaT 공고 화면에서 확장 단추가 사이드 패널을 열고
   await expect(panel.getByTestId('chip-eatbid')).toBeVisible();
   await panel.close();
 
-  // 뼈대는 eaT 화면을 건드리지 않는다. 금액 칸은 비어 있고 입찰 단추는 한 번도 눌리지 않았다(ADR 0077).
-  await expect(eatPage.getByTestId('fake-amount')).toHaveValue('');
+  // 뼈대는 eaT 화면을 건드리지 않는다. 금액 칸은 처음 값 0 그대로이고 입찰 단추는 한 번도 눌리지 않았다(ADR 0077).
+  await expect(eatPage.getByTestId('fake-amount')).toHaveValue('0');
   expect(await eatPage.evaluate(() => (window as unknown as { fakeEatBidButtonPresses: number }).fakeEatBidButtonPresses)).toBe(0);
 });
 
@@ -65,7 +65,7 @@ test('사이드 패널의 연습 화면 단추가 확장 안의 가짜 eaT를 �
   expect(practice.url()).toBe(`chrome-extension://${extensionId}/practice.html`);
   await expect(practice.getByTestId('practice-banner')).toHaveText('연습 화면');
   await expect(practice.getByTestId('fake-bid-number')).toHaveValue('E000000-000001-0');
-  await expect(practice.getByLabel('입찰금액(원)')).toHaveValue('');
+  await expect(practice.getByLabel('입찰금액(원)')).toHaveValue('0');
   expect(await practice.evaluate(() => (window as unknown as { fakeEatBidButtonPresses: number }).fakeEatBidButtonPresses)).toBe(0);
   await practice.close();
   await panel.close();

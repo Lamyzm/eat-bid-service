@@ -1,24 +1,31 @@
 /**
- * @module 책임: eaT 페이지의 Nexacro 객체에서 확장이 쓰는 값 여덟 개를 꺼내는 자리 표를 소유한다. eaT 화면 구조가 바뀌면 이 파일만
- * 고친다(ADR 0078 결정 3). 이 파일은 eaT 페이지 쪽(MAIN world)에서 돈다.
+ * @module 책임: eaT 페이지의 Nexacro 객체에서 확장이 쓰는 값을 꺼내는 자리 표(앞 화면, 공고번호, 로그인 업체, 판정, 기초가격, 입찰금액
+ * 칸)를 소유한다. eaT 화면 구조가 바뀌면 이 파일만 고친다(ADR 0078 결정 3). 이 파일은 eaT 페이지 쪽(MAIN world)에서 돈다.
  *
  * 읽기만 한다. 폼 함수·`set_*`·transaction은 부르지 않고, 값을 읽는 것(`getColumn`·`getRowCount`·`getActiveFrame`, 속성)만 한다 —
- * eaT에 요청을 더 만들지 않고 화면 상태를 바꾸지 않기 위해서다(ADR 0077).
+ * eaT에 요청을 더 만들지 않고 화면 상태를 바꾸지 않기 위해서다(ADR 0077). 칸에 값을 넣는 일은 fill-amount 하나가 맡는다.
  */
 import { EMPTY_EAT_PAGE_STATE, type EatPageState } from '../judge/eat-page-state';
 
 /**
- * 자리 표다(2026-12-06 로그인 eaT 실측, 저장소 밖 `eat-capture/snapshots/screens-logged-in.md`).
+ * 자리 표다(2026-12-06 로그인 eaT 실측, 저장소 밖 `eat-capture/snapshots/screens-logged-in.md`·화면 코드 `EPTM300M02`).
  *
  * - 화면: `mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK`의 앞 창(`getActiveFrame()`)이 담은 `div_work.url`. 창 이름은 열 때마다
- *   달라 쓰지 않고, 숨은 탭도 DOM에서는 보이는 것으로 나와 DOM으로 가르지 않는다.
+ *   달라 화면을 가르는 데 쓰지 않고, 숨은 탭도 DOM에서는 보이는 것으로 나와 DOM으로 가르지 않는다.
  * - 공고번호: 그 화면 `div_main.form.div_baseInfo1.form.div_sub1.form.edt_elctrnBidNo`의 value(글자가 아니라 읽기 전용 입력칸).
  * - 로그인 업체: 앱 전역 `gds_UserInfo`의 `CNPT_CD`·`CNPT_NM`. 사업자번호 열은 없다(`TELNO`가 열 자리라 꼴 검사에 걸리니 쓰지 않는다).
  * - 사업자번호: 상세 화면 데이터 `ds_brNo` 첫 행의 `BRNO`(하이픈 없는 열 자리)와 `CNPT_NM`. eaT가 인증서 창에 넘기는 그 값이다.
  * - 넣을 수 있음: 상세 화면 데이터 `ds_eftInfo` 첫 행의 `BID_ABLE_YN`·`BID_LIMIT_RES`.
+ * - 기초가격: `ds_info` 첫 행의 `BGNG_PRC`. eaT 투찰률 표시의 분모다.
+ * - 입찰금액 칸: `div_main.form.div_sub19.form.div_sub19BidInfo04.form.mse_eftAllAmt`(MaskEdit), 옆 표시 `sta_expBidPct`.
+ *   단가계약이면 `div_sub19BidInfo03`이 보인다(총액계약이면 숨김).
  */
 const WORK_FRAMES = ['VFS_MAIN', 'HFS_MAIN', 'VFS_WORK', 'FS_WORK'] as const;
 const BID_NUMBER_PATH = ['div_main', 'div_baseInfo1', 'div_sub1'] as const;
+const BID_INFO_PATH = ['div_main', 'div_sub19'] as const;
+/** 화면 DOM id의 앞부분이다. Nexacro는 부모 이름을 이어 DOM id를 만든다. 가운데에 앞 창 이름이 들어간다. */
+const WORK_DOM_PREFIX = 'mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK';
+const AMOUNT_DOM_SUFFIX = 'form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form.mse_eftAllAmt:input';
 
 /** Nexacro Dataset에서 쓰는 두 읽기다. */
 interface NexacroDataset {
@@ -26,12 +33,13 @@ interface NexacroDataset {
   getColumn(row: number, column: string): unknown;
 }
 
-/** 이 모듈이 읽는 Nexacro 전역의 최소 모양이다. 나머지는 모르는 값(unknown)으로 따라 내려간다. */
+/** 이 모듈이 읽는 Nexacro 전역과 DOM의 최소 모양이다. 나머지는 모르는 값(unknown)으로 따라 내려간다. */
 export interface NexacroHost {
   readonly nexacro?: { getApplication?: () => unknown } | undefined;
+  readonly document?: { getElementById(id: string): unknown } | undefined;
 }
 
-function property(value: unknown, name: string): unknown {
+export function property(value: unknown, name: string): unknown {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[name] : undefined;
 }
 
@@ -52,19 +60,74 @@ function firstRow(dataset: unknown, column: string): string | null {
   return text(rows.getColumn(0, column));
 }
 
-/** 앞에 있는 업무 화면 칸(`div_work`)이다. Nexacro Div는 불러온 폼을 `form`에, 그 폼 주소를 `url`에 둔다. */
-function activeWork(application: unknown): unknown {
-  let frame: unknown = property(application, 'mainframe');
-  for (const name of WORK_FRAMES) frame = property(frame, name);
-  const getActiveFrame = property(frame, 'getActiveFrame');
-  if (typeof getActiveFrame !== 'function') return undefined;
-  return property(property(getActiveFrame.call(frame), 'form'), 'div_work');
+/** `form` 아래로 Div 이름을 따라 내려간다. Nexacro Div는 불러온 폼을 `form`에 둔다. */
+function descend(form: unknown, path: readonly string[]): unknown {
+  let current = form;
+  for (const name of path) current = property(property(current, name), 'form');
+  return current;
 }
 
-function bidNumberOf(screenForm: unknown): string | null {
-  let form = screenForm;
-  for (const name of BID_NUMBER_PATH) form = property(property(form, name), 'form');
-  return text(property(property(form, 'edt_elctrnBidNo'), 'value'));
+/** Nexacro 표시 속성은 불(boolean)이거나 "false" 같은 글자다. */
+function isOff(value: unknown): boolean {
+  return value === false || value === 'false';
+}
+
+/** 앞에 있는 업무 화면이다: 앞 창 이름(DOM id에만 쓴다), 폼 주소, 불러온 화면 폼. */
+export interface ActiveScreen {
+  readonly frameName: string | null;
+  readonly url: string | null;
+  readonly form: unknown;
+}
+
+export function activeScreen(host: NexacroHost): ActiveScreen {
+  const application = host.nexacro?.getApplication?.();
+  let frameSet: unknown = property(application, 'mainframe');
+  for (const name of WORK_FRAMES) frameSet = property(frameSet, name);
+  const getActiveFrame = property(frameSet, 'getActiveFrame');
+  const frame: unknown = typeof getActiveFrame === 'function' ? getActiveFrame.call(frameSet) : undefined;
+  const work = property(property(frame, 'form'), 'div_work');
+  return { frameName: text(property(frame, 'name')), url: text(property(work, 'url')), form: property(work, 'form') };
+}
+
+/** 입찰금액 칸과 그 둘레다. 칸이 없으면 `amount`가 undefined다. */
+export interface AmountParts {
+  readonly amount: unknown;
+  readonly rateLabel: unknown;
+  readonly unitPriceGroup: unknown;
+  readonly input: unknown;
+}
+
+export function amountParts(host: NexacroHost, screen: ActiveScreen): AmountParts {
+  const info = descend(screen.form, BID_INFO_PATH);
+  const amountForm = property(property(info, 'div_sub19BidInfo04'), 'form');
+  const input = screen.frameName === null
+    ? null
+    : host.document?.getElementById(`${WORK_DOM_PREFIX}.${screen.frameName}.${AMOUNT_DOM_SUFFIX}`) ?? null;
+  return {
+    amount: property(amountForm, 'mse_eftAllAmt'),
+    rateLabel: property(amountForm, 'sta_expBidPct'),
+    unitPriceGroup: property(info, 'div_sub19BidInfo03'),
+    input,
+  };
+}
+
+/** 칸이 보이고 켜져 있고 읽기 전용이 아니면 쓸 수 있다. */
+export function amountFieldState(amount: unknown): 'editable' | 'locked' | null {
+  if (typeof amount !== 'object' || amount === null) return null;
+  const usable = !isOff(property(amount, 'visible')) && !isOff(property(amount, 'enable')) && property(amount, 'readonly') !== true;
+  return usable ? 'editable' : 'locked';
+}
+
+function amountState(host: NexacroHost, screen: ActiveScreen) {
+  const parts = amountParts(host, screen);
+  const group = parts.unitPriceGroup;
+  return {
+    amountField: amountFieldState(parts.amount),
+    amountValue: text(property(parts.amount, 'value')),
+    amountText: text(property(parts.input, 'value')),
+    bidRateText: text(property(parts.rateLabel, 'text')),
+    unitPriceShown: typeof group !== 'object' || group === null ? null : isOff(property(group, 'visible')) ? 'N' : 'Y',
+  };
 }
 
 /**
@@ -75,17 +138,19 @@ export function readNexacroState(host: NexacroHost): EatPageState {
   try {
     const application = host.nexacro?.getApplication?.();
     const user = property(application, 'gds_UserInfo');
-    const work = activeWork(application);
-    const screenForm = property(work, 'form');
+    const screen = activeScreen(host);
+    const form = screen.form;
     return {
-      screenUrl: text(property(work, 'url')),
-      bidNumber: bidNumberOf(screenForm),
+      screenUrl: screen.url,
+      bidNumber: text(property(property(descend(form, BID_NUMBER_PATH), 'edt_elctrnBidNo'), 'value')),
       signedInFirmCode: firstRow(user, 'CNPT_CD'),
       signedInFirmName: firstRow(user, 'CNPT_NM'),
-      detailFirmName: firstRow(property(screenForm, 'ds_brNo'), 'CNPT_NM'),
-      businessNumber: firstRow(property(screenForm, 'ds_brNo'), 'BRNO'),
-      bidAbleYn: firstRow(property(screenForm, 'ds_eftInfo'), 'BID_ABLE_YN'),
-      bidLimitReason: firstRow(property(screenForm, 'ds_eftInfo'), 'BID_LIMIT_RES'),
+      detailFirmName: firstRow(property(form, 'ds_brNo'), 'CNPT_NM'),
+      businessNumber: firstRow(property(form, 'ds_brNo'), 'BRNO'),
+      bidAbleYn: firstRow(property(form, 'ds_eftInfo'), 'BID_ABLE_YN'),
+      bidLimitReason: firstRow(property(form, 'ds_eftInfo'), 'BID_LIMIT_RES'),
+      baseAmount: firstRow(property(form, 'ds_info'), 'BGNG_PRC'),
+      ...amountState(host, screen),
     };
   } catch {
     return EMPTY_EAT_PAGE_STATE;

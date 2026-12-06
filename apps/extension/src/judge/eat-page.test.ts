@@ -4,6 +4,7 @@ import { formatBusinessNumber, parseEatPageReading, readingFromState, sameReadin
 import { EMPTY_EAT_PAGE_STATE, parseEatPageState, type EatPageState } from './eat-page-state';
 
 const BID_SCREEN: EatPageState = {
+  ...EMPTY_EAT_PAGE_STATE,
   screenUrl: 'ep::tm/EPTM300M02.xfdl',
   bidNumber: ' E261204-702470-0 ',
   signedInFirmCode: '900016',
@@ -30,6 +31,7 @@ describe('eaT 페이지 상태 읽기', () => {
       bidNo: 'E261204-702470-0',
       firm: { businessNumber: '9000000016', name: '청솔푸드' },
       ability: { able: true },
+      amount: { baseAmount: null, field: null },
     });
   });
 
@@ -46,12 +48,13 @@ describe('eaT 페이지 상태 읽기', () => {
       bidNo: null,
       firm: { businessNumber: null, name: '청솔푸드(전역)' },
       ability: null,
+      amount: null,
     });
   });
 
   test('eaT 업체 코드가 없으면 로그인하지 않은 것으로 본다', () => {
     expect(readingFromState({ ...BID_SCREEN, signedInFirmCode: '' }).firm).toBeNull();
-    expect(readingFromState(EMPTY_EAT_PAGE_STATE)).toEqual({ screen: null, bidNo: null, firm: null, ability: null });
+    expect(readingFromState(EMPTY_EAT_PAGE_STATE)).toEqual({ screen: null, bidNo: null, firm: null, ability: null, amount: null });
   });
 
   test('꼴이 어긋나면 고쳐 맞추지 않고 못 읽은 것으로 둔다', () => {
@@ -82,7 +85,7 @@ describe('content script에서 건너온 읽기 확인', () => {
   test('모양이 맞으면 그대로 받는다', () => {
     const reading = readingFromState(BID_SCREEN);
     expect(parseEatPageReading(reading)).toEqual(reading);
-    const listed = { screen: null, bidNo: null, firm: { businessNumber: null, name: '청솔푸드' }, ability: null };
+    const listed = { screen: null, bidNo: null, firm: { businessNumber: null, name: '청솔푸드' }, ability: null, amount: null };
     expect(parseEatPageReading(listed)).toEqual(listed);
     const closed = { ...reading, ability: { able: false, reason: null } };
     expect(parseEatPageReading(closed)).toEqual(closed);

@@ -9,5 +9,6 @@ eaT를 아는 유일한 칸이다(ADR 0078 결정 3). 공고번호·금액 칸 �
 - `read-nexacro.ts`가 읽는 자리 표를 소유한다(2026-12-06 로그인 eaT 실측). eaT 페이지 쪽(MAIN world)에서 돈다.
 - `page-bridge.ts`(페이지 쪽)는 그 값을 물으면 답하고 바뀌면 `postMessage`로 알린다. `panel-link.ts`(격리 쪽)는 받은 값을
   judge로 읽기로 바꿔 들고 있다가 패널의 읽기 요청에 답한다. 둘 사이 메시지 모양은 `eat-state-channel.ts`.
-- 페이지 쪽 코드는 값을 읽기만 한다. 폼 함수·`set_*`·`transaction`을 부르지 않는다(`transaction`은 금지 검사도 막는다).
-  금액 칸 채우기는 #271이 들인다.
+- 페이지 쪽 코드는 값을 읽기만 한다. 폼 함수·`transaction`을 부르지 않는다(`transaction`은 금지 검사도 막는다).
+- eaT에 쓰는 곳은 `fill-amount.ts` 하나다. 사용자가 패널에서 누른 부탁 하나에 입찰금액 칸 하나의 `setFocus`·`set_value`와 숫자
+  키 `keyup` 하나만 한다. 넣기 직전에 화면·공고번호·eaT 판정·단가계약 여부·칸 상태를 다시 확인한다(ADR 0077, #271).
