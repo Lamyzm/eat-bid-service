@@ -20,6 +20,7 @@ import type { AccountRepository } from "../modules/account/application/account-r
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import type { RegionPreferenceRepository } from "../modules/account/application/region-preference-repository";
 import type { MarketSeatAdminStore } from "../modules/entitlement/application/market-seat-admin-store";
+import type { SeatAssignmentStore } from "../modules/entitlement/application/seat-assignment-store";
 import type { OperatorFirmReader } from "../modules/procurement/application/operator-firm-reader";
 import type { OperatorRecentFirmStore } from "../modules/procurement/application/operator-recent-firm-store";
 import type { LearnedPickReader } from "../modules/procurement/application/learned-pick-reader";
@@ -72,6 +73,7 @@ export interface CreateAppOptions {
   readonly operatorGrantReader?: OperatorGrantReader;
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
   readonly marketSeatAdminStore?: MarketSeatAdminStore;
+  readonly seatAssignmentStore?: SeatAssignmentStore;
   readonly operatorFirmReader?: OperatorFirmReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly learnedPickReader?: LearnedPickReader;
@@ -203,6 +205,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
         operatorGrantReader: options.operatorGrantReader,
         regionPreferenceRepository: options.regionPreferenceRepository,
         marketSeatAdminStore: options.marketSeatAdminStore,
+        seatAssignmentStore: options.seatAssignmentStore,
         operatorFirmReader: options.operatorFirmReader,
         operatorRecentFirmStore: options.operatorRecentFirmStore,
         learnedPickReader: options.learnedPickReader,

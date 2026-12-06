@@ -24,6 +24,8 @@ export const ANALYSIS_HISTORY_READER = Symbol("ANALYSIS_HISTORY_READER");
 export const ANALYSIS_DISTRIBUTION_READER = Symbol("ANALYSIS_DISTRIBUTION_READER");
 export const FLOOR_LINE_READER = Symbol("FLOOR_LINE_READER");
 export const MARKET_SEAT_ADMIN_STORE = Symbol("MARKET_SEAT_ADMIN_STORE");
+/** 금액을 내기 전에 공고 배정을 읽고 쓰는 port다(ADR 0071 결정 3). 운영자 자리 관리 쓰기와 토큰을 나눈다. */
+export const SEAT_ASSIGNMENT_STORE = Symbol("SEAT_ASSIGNMENT_STORE");
 /** 운영자가 업체를 찾고 둘러보는 읽기다(#251). 최근 본 업체 쓰기와 토큰을 나눠 읽기 경로가 쓰기 표면을 얻지 않게 한다. */
 export const OPERATOR_FIRM_READER = Symbol("OPERATOR_FIRM_READER");
 export const OPERATOR_RECENT_FIRM_STORE = Symbol("OPERATOR_RECENT_FIRM_STORE");

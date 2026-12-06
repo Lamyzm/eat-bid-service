@@ -96,9 +96,10 @@ export const auctionV1Operations = {
     },
   }),
   /**
-   * 추천 투찰가는 지금 운영자만 본다(ADR 0062, 노출 범위는 기능마다 정한다). 그래서 이 operation만 요구 수준이
-   * `operator`이고 회수되지 않은 운영자 권한이 없으면 403이다(ADR 0032 §5). 공고 조회와 나누는 이유도 같다 —
-   * 같은 응답에 섞으면 권한에 따라 공고 응답 모양이 갈라진다.
+   * 추천 투찰가는 그 공고를 맡은 시장 자리의 워크스페이스만 본다(ADR 0071 결정 9). 이 operation만 요구 수준이 app 계정(principal)이고
+   * 응답 전체가 금액이라, 맡지 않은 워크스페이스는 모양을 바꾸지 않고 `FORBIDDEN` 403을 받는다. Problem code를 새로 더하지 않는 것은
+   * 옛 web이 모르는 code의 오류 본문을 거부하기 때문이다. 공고 조회와 나누는 이유도 같다 — 같은 응답에 섞으면 배정에 따라 공고 응답
+   * 모양이 갈라진다.
    */
   bidPosition: defineOperation({
     method: "get",
@@ -117,7 +118,10 @@ export const auctionV1Operations = {
     problemResponses: {
       400: { description: "공고 ID나 query가 유효하지 않음", schema: problemDetailsSchema },
       ...unauthenticatedProblemResponse,
-      403: { description: "운영자 권한이 없음", schema: problemDetailsSchema },
+      403: {
+        description: "계정 초기화 미완료, 또는 이 워크스페이스의 시장 자리가 그 공고를 맡지 않음",
+        schema: problemDetailsSchema,
+      },
       404: { description: "공고를 찾을 수 없음", schema: problemDetailsSchema },
       500: { description: "예상하지 못한 서버 결함", schema: problemDetailsSchema },
       503: { description: "데이터베이스를 사용할 수 없음", schema: problemDetailsSchema },

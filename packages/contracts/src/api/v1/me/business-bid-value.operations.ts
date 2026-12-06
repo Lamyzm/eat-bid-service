@@ -17,7 +17,7 @@ export const businessBidValueQuerySchema = z.strictObject({
 /**
  * 브라우저 확장의 사이드 패널이 부른다(ADR 0077·0078). 경로에는 등록 사업장의 우리 숫자 id만 싣는다 — 확장은 eaT에 로그인한 업체의
  * 사업자번호를 등록 목록과 맞춰 id를 고르고, 사업자번호 자체는 이 요청에 싣지 않는다(ADR 0032 §7: 번호는 대조 키일 뿐).
- * 오늘 투찰과 같은 값을 내므로 같은 운영자 인가를 받는다(ADR 0062, PDR-0008).
+ * 오늘 투찰과 같은 값을 내므로 같은 인가를 받는다 — 세션과 등록 소유, 그리고 공고마다 시장 자리 배정(ADR 0071 결정 9).
  */
 export const myBusinessBidValueV1Operations = {
   getMyBusinessBidValue: defineOperation({
@@ -27,7 +27,8 @@ export const myBusinessBidValueV1Operations = {
     operationId: "getMyBusinessBidValue",
     implementationOwner: "server",
     summary: "등록 사업장 하나가 eaT 공고번호로 찾은 열린 공고 하나에 넣을 학습 맞춤 값(원 금액과 기초금액 대비 %)을 조회한다."
-      + " 학습 맞춤이 그 사업장에 켜지지 않았거나 공고를 찾지 못하면 그 상태를 낸다. 운영자 전용이다.",
+      + " 학습 맞춤이 그 사업장에 켜지지 않았거나 그 공고를 이 워크스페이스의 시장 자리가 맡지 않았으면 값을 받지 않는 사업장으로,"
+      + " 공고를 찾지 못하면 그 상태로 낸다.",
     tags: ["내 계정과 조건"],
     pathSchema: businessBidValuePathSchema,
     querySchema: businessBidValueQuerySchema,
@@ -38,7 +39,7 @@ export const myBusinessBidValueV1Operations = {
     problemResponses: {
       400: { description: "사업장 id나 공고번호 형식이 유효하지 않음", schema: problemDetailsSchema },
       ...unauthenticatedProblemResponse,
-      403: { description: "운영자 권한 없음, 계정 초기화 미완료 또는 남의 워크스페이스 사업장", schema: problemDetailsSchema },
+      403: { description: "계정 초기화 미완료 또는 남의 워크스페이스 사업장", schema: problemDetailsSchema },
       404: { description: "등록된 사업장을 찾을 수 없음", schema: problemDetailsSchema },
       500: { description: "예상하지 못한 서버 결함", schema: problemDetailsSchema },
       503: { description: "데이터베이스 또는 인증 의존성을 사용할 수 없음", schema: problemDetailsSchema },

@@ -21,6 +21,7 @@ import type { MarketRoundReader } from "./market-round-reader";
 import type { OpenAuctionQuery, OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
 import type { FirmMarketWindow, OperatorFirmMarketRecord, OperatorFirmReader } from "./operator-firm-reader";
 import { OperatorFirmNotFound } from "./operator-firms";
+import { amountAccessGate, type AmountAccessGate } from "../../../../fixtures/amount-access.fixture";
 
 const principal = {
   principalId: 4n,
@@ -86,6 +87,8 @@ function board(options: {
   readonly learnedValues?: LearnedPickValues;
   /** 학습 값 표에 물은 공고를 모은다. */
   readonly learnedAsked?: (readonly bigint[])[];
+  /** 공고 배정 판정이다. 주지 않으면 모든 공고를 이 워크스페이스가 맡았다. */
+  readonly access?: AmountAccessGate;
 }) {
   const clock = fixedClock(Temporal.Instant.from(options.now ?? "2026-10-12T14:50:00Z"));
   const pages = options.pages ?? [options.auctions ?? []];
@@ -152,7 +155,9 @@ function board(options: {
     },
   };
   const learned = new DecideLearnedPick(snapshot, businesses, switches, learnedReader, decide);
-  return new GetMyBidBoard(reader, regions, decide, habit, clock, options.ledger ?? NO_BID_DISPLAY_LEDGER, firms, learned);
+  return new GetMyBidBoard(
+    reader, regions, decide, habit, clock, options.ledger ?? NO_BID_DISPLAY_LEDGER, firms, learned, options.access ?? amountAccessGate(),
+  );
 }
 
 const learnedModel: LearnedPickModelRecord = {
@@ -193,8 +198,9 @@ const run = (
   includeMorningHabit = false,
   browsed: bigint | null = null,
   includeLearnedPick = false,
+  includeAmountAccess = false,
 ) => new EffectRunner().run(subject.execute({
-  principal, itemAtoms: items, includeUnknownItem: false, includeMorningHabit, includeLearnedPick, firm: browsed,
+  principal, itemAtoms: items, includeUnknownItem: false, includeMorningHabit, includeLearnedPick, includeAmountAccess, firm: browsed,
 }));
 
 describe("오늘 투찰 한 장 use case", () => {
@@ -338,6 +344,71 @@ describe("오늘 투찰 화면 장부", () => {
     const record = await run(board({ auctions: [auction({ auctionAttemptId: 1n })], ledger }));
     expect(record.state).toBe("confirmed");
     expect(failures).toHaveLength(1);
+  });
+});
+
+describe("오늘 투찰 공고 배정", () => {
+  test("맡지 않은 공고는 줄을 남기되 금액 칸을 모두 비우고, 맡은 공고에만 금액을 싣는다", async () => {
+    const asked: { workspaceId: bigint; auctionAttemptIds: readonly bigint[] }[] = [];
+    const record = await run(board({
+      auctions: [
+        auction({ auctionAttemptId: 1n }),
+        auction({ auctionAttemptId: 2n }),
+        auction({ auctionAttemptId: 3n, baseAmount: null }),
+      ],
+      learnedFirm: 101n,
+      learnedValues,
+      access: amountAccessGate({ withheld: new Map([[2n, "other-workspace"]]), asked }),
+    }), null, true, null, true);
+    if (record.state !== "confirmed") throw new Error("관심 지역을 확인한 화면이어야 한다");
+    // 기초금액이 없는 공고는 금액을 만들 수 없어 배정을 묻지 않는다.
+    expect(asked).toEqual([{ workspaceId: 4n, auctionAttemptIds: [1n, 2n] }]);
+    const [granted, withheld, unknownBase] = record.rows;
+    expect(granted!.rule).not.toBeNull();
+    expect(granted!.market).not.toBeNull();
+    expect(granted!.morningHabit).not.toBeNull();
+    expect(granted!.amountAccess).toEqual({ kind: "granted", marketSeatId: 1n });
+    expect(withheld!.auction.auctionAttemptId).toBe(2n);
+    expect([withheld!.rule, withheld!.market, withheld!.morningHabit, withheld!.learnedPick]).toEqual([null, null, null, null]);
+    expect(withheld!.amountAccess).toEqual({ kind: "withheld", reason: "other-workspace" });
+    expect(unknownBase!.amountAccess).toBeNull();
+  });
+
+  test("배정 판정에 빠진 공고는 받는다고 보지 않고 판정 실패로 금액을 비운다", async () => {
+    const record = await run(board({
+      auctions: [auction({ auctionAttemptId: 1n })],
+      access: { forWorkspace: async () => new Map() },
+    }));
+    if (record.state !== "confirmed") throw new Error("관심 지역을 확인한 화면이어야 한다");
+    expect(record.rows[0]!.rule).toBeNull();
+    expect(record.rows[0]!.amountAccess).toEqual({ kind: "withheld", reason: "unavailable" });
+  });
+
+  test("배정을 먼저 정하고 맡은 공고의 금액만 장부에 남긴다", async () => {
+    const events: string[] = [];
+    const recorded: Parameters<BidDisplayLedger["record"]>[0][] = [];
+    const ledger: BidDisplayLedger = { record: async (input) => { events.push("ledger"); recorded.push(input); } };
+    await run(board({
+      auctions: [auction({ auctionAttemptId: 1n }), auction({ auctionAttemptId: 2n })],
+      ledger,
+      access: amountAccessGate({ withheld: new Map([[2n, "no-seat"]]), events }),
+    }));
+    expect(events).toEqual(["assign", "ledger"]);
+    expect([...new Set(recorded[0]!.entries.map((entry) => entry.auctionAttemptId))]).toEqual([1n]);
+  });
+
+  test("운영자 둘러보기는 배정을 묻지 않는다", async () => {
+    const asked: { workspaceId: bigint; auctionAttemptIds: readonly bigint[] }[] = [];
+    const record = await run(board({
+      auctions: [auction({ auctionAttemptId: 1n })],
+      firm: firm([15653n]),
+      businesses: "unreadable",
+      access: amountAccessGate({ asked }),
+    }), null, false, 101n, false, true);
+    if (record.state !== "confirmed") throw new Error("둘러보기는 늘 confirmed다");
+    expect(asked).toEqual([]);
+    expect(record.amountAccessRequested).toBe(false);
+    expect(record.rows[0]!.rule).not.toBeNull();
   });
 });
 

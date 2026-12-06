@@ -1,4 +1,4 @@
-// docker 없이 Nest ingress만 세우고 사업장 공고 값 operation의 운영자 guard·계약 경로·입력 검증·장애 표현을 실제 HTTP로 확인한다.
+// docker 없이 Nest ingress만 세우고 사업장 공고 값 operation의 세션 guard·계약 경로·입력 검증·장애 표현을 실제 HTTP로 확인한다.
 // 값 고르기 자체는 use case 단위 시험(get-business-bid-value.test.ts)이 본다.
 import { describe, expect, test } from "bun:test";
 import type { Server } from "node:http";
@@ -74,13 +74,16 @@ describe("사업장 공고 값 HTTP 경계", () => {
     expect(reads).toEqual([]);
   });
 
-  test("운영자 권한이 없으면 403이고 공고를 읽지 않는다", async () => {
+  test("운영자 권한은 묻지 않고 등록 소유 판정으로 간다", async () => {
+    // 값의 권한은 등록 소유·학습 맞춤 스위치·공고 배정이다(ADR 0071 결정 9). 이 시험은 DB가 없어 소유 판정에서 503으로 멈춘다.
+    let asked = 0;
     const reads: number[] = [];
-    await withServer({ grants: { hasActiveGrant: async () => false }, reads }, async (server) => {
+    await withServer({ grants: { hasActiveGrant: async () => { asked++; return false; } }, reads }, async (server) => {
       const response = await request(server).get(path);
-      expect(response.status).toBe(403);
+      expect(response.status).toBe(503);
       expect(response.headers["cache-control"]).toContain("no-store");
     });
+    expect(asked).toBe(0);
     expect(reads).toEqual([]);
   });
 
