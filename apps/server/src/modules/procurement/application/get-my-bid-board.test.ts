@@ -455,12 +455,12 @@ describe("오늘 투찰 학습 맞춤", () => {
     expect(ninety?.market?.result.state).toBe("applicable");
   });
 
-  test("학습 값이 있는 줄은 장부에 학습 방법·모형 판·기억 수로 남기고 맞춤·전국 공식 줄도 그대로 남긴다", async () => {
+  test("학습 값이 있는 줄은 장부에 학습 방법·모형 판·기억 수로 남기고, 워크스페이스 전체 맞춤 줄은 남기지 않는다", async () => {
     const recorded: Parameters<BidDisplayLedger["record"]>[0][] = [];
     const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
     await run(board({ auctions: [auction({ auctionAttemptId: 1n })], learnedFirm: 101n, learnedValues, ledger }), null, false, null, true);
     const entries = recorded[0]!.entries;
-    expect(entries.map((entry) => entry.method).sort()).toEqual(["learned", "market-pick", "national-rule"]);
+    expect(entries.map((entry) => entry.method).sort()).toEqual(["learned", "national-rule"]);
     expect(entries.find((entry) => entry.method === "learned")).toMatchObject({
       auctionAttemptId: 1n,
       methodVersion: "0123456789ab",
@@ -469,6 +469,27 @@ describe("오늘 투찰 학습 맞춤", () => {
       singleBaseRelativeRate: null,
       basisPeriod: "2023-09~2026-08",
       basisCount: 412,
+    });
+  });
+
+  test("학습 업체가 물러선 줄은 그 업체 혼자의 한 장을 맞춤 줄 하나로만 남겨 복기가 대조할 맞춤 줄이 공고마다 하나다", async () => {
+    const recorded: Parameters<BidDisplayLedger["record"]>[0][] = [];
+    const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
+    const record = await run(board({
+      auctions: [auction({ auctionAttemptId: 2n }), auction({ auctionAttemptId: 3n, floorRate: eightyEight })],
+      learnedFirm: 101n,
+      learnedValues,
+      ledger,
+    }), null, false, null, true);
+    if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
+    const firmCell = record.rows[0]!.learnedPick?.firm;
+    if (firmCell?.state !== "fallback") throw new Error("물러선 칸이어야 한다");
+    const markets = recorded[0]!.entries.filter((entry) => entry.method === "market-pick");
+    expect(markets).toHaveLength(1);
+    expect(markets[0]).toMatchObject({
+      auctionAttemptId: 2n,
+      baseRelativeRates: [firmCell.position.baseRelativeRate],
+      singleBaseRelativeRate: firmCell.position.baseRelativeRate,
     });
   });
 

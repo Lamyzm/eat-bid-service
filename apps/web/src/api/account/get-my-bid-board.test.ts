@@ -54,7 +54,8 @@ describe('오늘 투찰 조회 adapter', () => {
   test('둘러볼 업체를 주면 firm을 query에 싣고, 그 업체가 없다는 404는 firm-not-found 결과다', async () => {
     const inputs: unknown[] = [];
     await getMyBidBoardWith(requestDouble(inputs), { firm: '7701' });
-    expect(inputs[0]).toMatchObject({ query: { firm: '7701', include: 'morning-habit' } });
+    // include는 계약이 배열로 읽는다(#257). 주소는 그대로 `include=morning-habit` 한 번이라 옛 server도 받는다.
+    expect(inputs[0]).toMatchObject({ query: { firm: '7701', include: ['morning-habit'] } });
     const read = await getMyBidBoardWith(requestDouble([], { problem: { status: 404, code: 'NOT_FOUND' } }), { firm: '7701' });
     expect(read).toEqual({ kind: 'firm-not-found' });
   });

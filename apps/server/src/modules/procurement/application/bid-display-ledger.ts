@@ -180,9 +180,15 @@ export function boardDisplayEntries(record: MyBidBoardRecord): readonly BidDispl
     const floorRate = row.auction.floorRate;
     if (floorRate === null || floorRate !== BOARD_SHOWN_FLOOR_RATE) return [];
     const id = row.auction.auctionAttemptId;
+    // 학습 맞춤 칸이 있는 줄은 워크스페이스 전체 맞춤 줄을 남기지 않는다. 학습 업체가 물러선 값도 방법이 이번 달 맞춤이라, 둘 다 남기면
+    // 한 응답이 한 공고에 맞춤 줄 둘을 같은 시각으로 남겨 복기가 어느 줄을 대조할지 정할 수 없다. 켜진 화면이 그 업체에 보인 것은
+    // 학습 칸이고, 다른 사업장 칸을 어떤 방법으로 셀지는 화면 결정(PDR-0013)이 정한다.
+    const market = row.learnedPick === null
+      ? marketEntry(id, floorRate, marketBasisOf(record.decision), row.market?.result ?? null)
+      : null;
     return [
       habitVersion === null ? null : habitEntry(id, floorRate, habitVersion, row.morningHabit),
-      marketEntry(id, floorRate, marketBasisOf(record.decision), row.market?.result ?? null),
+      market,
       ruleEntry(id, floorRate, row.rule),
       learnedEntry(id, floorRate, record.learned, row.learnedPick?.firm ?? null),
     ].filter(present);
