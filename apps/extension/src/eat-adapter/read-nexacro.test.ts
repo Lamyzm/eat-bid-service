@@ -41,6 +41,12 @@ describe('Nexacro 상태 읽기', () => {
       businessNumber: '9000000016',
       bidAbleYn: 'N',
       bidLimitReason: '마감된 공고',
+      baseAmount: null,
+      amountField: null,
+      amountValue: null,
+      amountText: null,
+      bidRateText: null,
+      unitPriceShown: null,
     });
   });
 

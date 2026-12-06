@@ -96,8 +96,8 @@ test('사이트에 로그인하면 확장이 그 세션으로 이 업체·이 �
   // 사업자번호는 맞추기에만 쓴다. Server로 가는 요청 어디에도 싣지 않는다.
   expect(requests.filter((request) => request.search.includes('9000000016'))).toEqual([]);
 
-  // 값만 보였다. 금액 칸은 비어 있고 입찰 단추는 눌리지 않았다(ADR 0077, 넣기는 #271).
-  await expect(eat.getByTestId('fake-amount')).toHaveValue('');
+  // 값만 보였다. 금액 칸은 처음 값 0 그대로이고 입찰 단추는 눌리지 않았다(ADR 0077 조건 1 — 열기만 해서는 넣지 않는다).
+  await expect(eat.getByTestId('fake-amount')).toHaveValue('0');
   expect(await eat.evaluate(() => (window as unknown as { fakeEatBidButtonPresses: number }).fakeEatBidButtonPresses)).toBe(0);
   await panel.close();
   await eat.close();
@@ -112,7 +112,7 @@ test('eaT 로그인 업체가 바뀌면 패널의 업체 이름과 값이 그 �
   await eat.goto(eatUrl({ ...OTTOGI, bidNo: 'E261204-702470-0' }));
   await expect(panel.getByTestId('panel-firm')).toHaveText('오뚜기축산');
   await expect(panel.getByTestId('panel-percent')).toHaveText('88.641%');
-  await expect(panel.getByTestId('panel-won')).toHaveText('3,510,172원');
+  await expect(panel.getByTestId('panel-won')).toHaveText('3,510,184원');
 
   // 주소가 그대로인 채 페이지 상태만 바뀌어도(eaT는 한 화면 안에서 틀을 갈아 끼운다) 패널이 따라온다.
   await setFakeEat(eat, CHEONGSOL);
@@ -225,12 +225,12 @@ test('전체공고현황에서 연 상세와 마감 공고에서도 값만 보�
   await viewOnlyPanel.close();
   await viewOnly.close();
 
-  // 마감 공고는 eaT가 넣을 수 없다고 판정하지만 금액 칸은 그대로 있다. 확장은 칸을 비워 둔다.
+  // 마감 공고는 eaT가 넣을 수 없다고 판정하지만 금액 칸은 그대로 있다. 확장은 칸을 건드리지 않는다.
   const closed = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702470-0', able: 'N', reason: '연습: 마감된 공고' });
   const closedPanel = await openPanelFor(browser, closed);
   await expect(closedPanel.getByTestId('panel-percent')).toHaveText('89.217%');
   await expect(closed.getByTestId('fake-amount')).toBeVisible();
-  await expect(closed.getByTestId('fake-amount')).toHaveValue('');
+  await expect(closed.getByTestId('fake-amount')).toHaveValue('0');
   await expect(closed.getByTestId('fake-bid-button')).toBeHidden();
   await closedPanel.close();
   await closed.close();

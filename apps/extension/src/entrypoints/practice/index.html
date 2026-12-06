@@ -9,6 +9,8 @@
   - 머리의 업체 이름 글자는 진짜처럼 잘려 있다. 같은 꼴의 숨은 머리 묶음도 하나 둔다.
   - 화면 셋: 내공고현황에서 연 상세(금액 칸·입찰 단추 있음), 전체공고현황에서 연 상세(금액 칸 없음), 목록.
   - 마감 공고는 넣을 수 없다는 판정이지만 금액 칸이 그대로 있다(진짜 eaT도 그렇다). 입찰 단추는 만들지 않는다.
+  - 입찰금액 칸은 Nexacro MaskEdit처럼 칸 값(value)과 화면 글자가 따로 있고, 포커스를 가진 칸의 keyup에서만 옆 투찰률 표시를
+    eaT와 같은 식(기초가격 대비, 소수 셋째 자리 버림)으로 고친다. 단가계약 묶음, 칸 없음, 합성 키를 무시하는 변형이 있다.
   - 입찰 단추 자리: 확장은 이 단추를 누르지 않는다(ADR 0077). 단추 id는 eaT의 진짜 이름을 쓰지 않는다. 이 화면도 확장
     산출물이라 저장 주소·입찰 단추 이름 금지 검사를 똑같이 받는다.
 -->
@@ -43,6 +45,19 @@
         </div>
         <p data-testid="fake-view-only-note" hidden>연습: 이 화면에서는 넣을 수 없어요. 내공고현황에서 연 화면에서 넣어요.</p>
         <section
+          id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo03.form"
+          data-testid="fake-unit-price-row"
+          hidden
+        >
+          <label for="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo03.form.mse_ctrtUpr:input">입찰단가(원)</label>
+          <input
+            id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo03.form.mse_ctrtUpr:input"
+            data-testid="fake-unit-price"
+            inputmode="numeric"
+            autocomplete="off"
+          />
+        </section>
+        <section
           id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form"
           data-testid="fake-amount-row"
         >
@@ -53,7 +68,16 @@
             inputmode="numeric"
             autocomplete="off"
           />
+          <span
+            id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form.sta_expBidPct:text"
+            data-testid="fake-bid-rate"
+          ></span>
         </section>
+        <fieldset data-testid="fake-agreements">
+          <legend>연습 동의</legend>
+          <label><input type="checkbox" data-testid="fake-agree-0" /> 연습 동의 하나</label>
+          <label><input type="checkbox" data-testid="fake-agree-1" /> 연습 동의 둘</label>
+        </fieldset>
         <button id="practice-bid-button" data-testid="fake-bid-button" type="button">입찰</button>
       </section>
     </main>

@@ -1,8 +1,8 @@
 /**
- * @module 책임: 사이드 패널이 크롬에 묻고 부탁하는 길(지금 탭의 eaT 읽기, background를 거친 Server 요청, 다시 모을 때의 신호)을 크롬
+ * @module 책임: 사이드 패널이 크롬에 묻고 부탁하는 길(지금 탭의 eaT 읽기·금액 넣기, 클립보드 복사, background를 거친 Server 요청, 다시 모을 때의 신호)을 크롬
  * API의 최소 모양 위에 세워 `PanelPorts`로 내는 panel 칸의 연결부를 소유한다.
  */
-import { EAT_PAGE_CHANGED, READ_EAT_PAGE } from '../judge/eat-page-messages';
+import { EAT_AMOUNT_CHANGED, EAT_PAGE_CHANGED, FILL_EAT_AMOUNT, READ_EAT_PAGE } from '../judge/eat-page-messages';
 import type { ServerResult } from '../judge/server-facts';
 import type { PanelPorts } from './controller';
 
@@ -40,19 +40,32 @@ function serverResult(value: unknown): ServerResult {
   return { status: 0, body: null };
 }
 
-export function browserPanelPorts(host: PanelBrowserHost, document: Document): PanelPorts {
+/** 클립보드 쓰기의 최소 모양이다. 패널 문서의 `navigator.clipboard`를 넘긴다. */
+export interface PanelClipboard {
+  writeText(text: string): Promise<void>;
+}
+
+function messageType(message: unknown): unknown {
+  return typeof message === 'object' && message !== null ? (message as { type?: unknown }).type : undefined;
+}
+
+export function browserPanelPorts(host: PanelBrowserHost, document: Document, clipboard: PanelClipboard): PanelPorts {
   // 패널 주소가 읽을 탭을 정하면 그 탭을 읽는다. e2e는 패널을 사이드 패널이 아닌 보통 탭으로 열어서(Playwright는 툴바 단추를 못
   // 누른다) "지금 탭"이 패널 자신이 되기 때문이다. 읽는 것은 같은 읽기 하나라 사용자가 이 주소로 얻는 것이 더 없다.
   const named = Number.parseInt(new URLSearchParams(document.location.search).get('tab') ?? '', 10);
   const namedTab = Number.isSafeInteger(named) && named > 0 ? named : undefined;
   const ask = (request: BackgroundRequest) => host.runtime.sendMessage(request).then(serverResult, () => serverResult(null));
+  const toEatTab = async (message: unknown) => {
+    const tabId = namedTab ?? (await host.tabs.query({ active: true, currentWindow: true }))[0]?.id;
+    if (tabId === undefined) return null;
+    return host.tabs.sendMessage(tabId, message).catch(() => null);
+  };
   return {
     // eaT가 아닌 탭에는 content script가 없어 sendMessage가 실패한다. 그것은 "eaT에 로그인 안 됨"과 같은 화면이다.
-    async readEatPage() {
-      const tabId = namedTab ?? (await host.tabs.query({ active: true, currentWindow: true }))[0]?.id;
-      if (tabId === undefined) return null;
-      return host.tabs.sendMessage(tabId, { type: READ_EAT_PAGE }).catch(() => null);
-    },
+    readEatPage: () => toEatTab({ type: READ_EAT_PAGE }),
+    // 사용자가 단추를 누를 때만 부른다. 지금 탭에 보내고, 그 탭의 content script가 공고번호를 다시 맞춘다.
+    fillEatAmount: (order) => toEatTab({ type: FILL_EAT_AMOUNT, bidNo: order.bidNo, amount: order.amount }),
+    copyText: (text) => clipboard.writeText(text),
     session: () => ask({ type: 'eatbid:session' }),
     businesses: () => ask({ type: 'eatbid:businesses' }),
     bidValue: (businessId, bidNo) => ask({ type: 'eatbid:bid-value', businessId, bidNo }),
@@ -62,7 +75,7 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document): P
     openPractice: () => void host.tabs.create({ url: host.runtime.getURL('/practice.html') }),
     onRefresh(listener) {
       host.runtime.onMessage.addListener((message) => {
-        if (typeof message === 'object' && message !== null && (message as { type?: unknown }).type === EAT_PAGE_CHANGED) listener();
+        if (messageType(message) === EAT_PAGE_CHANGED) listener();
       });
       host.tabs.onActivated.addListener(listener);
       host.tabs.onUpdated.addListener((_tabId, change) => {
@@ -71,6 +84,11 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document): P
       // 사이트에서 로그인하고 돌아오면 패널이 다시 보인다. 그때 세션부터 다시 묻는다.
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') listener();
+      });
+    },
+    onAmountChange(listener) {
+      host.runtime.onMessage.addListener((message) => {
+        if (messageType(message) === EAT_AMOUNT_CHANGED) listener();
       });
     },
     version: host.runtime.getManifest().version,
