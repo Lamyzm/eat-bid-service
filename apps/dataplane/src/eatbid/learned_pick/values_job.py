@@ -1,7 +1,8 @@
 """모듈 책임: 활성 모형과 켜진 업체로 마감 전 하한 90% 공고의 학습 맞춤 값을 계산해 값 build 하나로 쓰고 원자적으로 활성화한다.
 
 멱등 키는 (입력 발행, 모형 build, 켜진 업체 집합)이다(ADR 0076 결정 4). 발행은 그 시각까지 발행된 마지막 것이고 `calc_version`이
-모형 build와 업체 집합의 지문을 싣는다. 새 발행이 없고 스위치·모형도 그대로면 아무것도 쓰지 않고 성공한다.
+모형 build와 업체 집합·스위치 변경 세대의 지문을 싣는다. 세대를 함께 싣는 까닭은 켰다 끈 뒤 같은 집합으로 돌아와도 이미 물린
+build의 키와 겹치지 않게 하려는 것이다. 새 발행이 없고 스위치·모형도 그대로면 아무것도 쓰지 않고 성공한다.
 
 값을 만들지 않고 성공하는 경우가 셋 있다: 활성 모형이 없다, 켜진 업체가 없다, 발행이 하나도 없다. 셋 다 "할 일이 없음"이고 실패가
 아니다 — 서버는 활성 값 build가 없으면 지금 계산식으로 물러서고 그 까닭을 응답에 싣는다(결정 6).
@@ -59,11 +60,12 @@ def _skipped(reason: str, *, enabled_firms: int = 0) -> LearnedPickValuesResult:
     )
 
 
-def value_calc_version(model_build_id: int, firms: tuple[int, ...]) -> str:
-    """`k2v1-m<모형 build>-f<업체 집합 sha256 앞 8자리>`. `mart.build.calc_version`(32자) 안에 들어간다."""
-    digest = hashlib.sha256(
-        ",".join(str(firm) for firm in sorted(set(firms))).encode()
-    ).hexdigest()[:8]
+def value_calc_version(
+    model_build_id: int, firms: tuple[int, ...], switch_generation: str
+) -> str:
+    """`k2v1-m<모형 build>-f<업체 집합·스위치 세대 sha256 앞 8자리>`. `mart.build.calc_version`(32자) 안에 들어간다."""
+    firm_text = ",".join(str(firm) for firm in sorted(set(firms)))
+    digest = hashlib.sha256(f"{firm_text}|{switch_generation}".encode()).hexdigest()[:8]
     return f"{VALUE_RULE_VERSION}-m{model_build_id}-f{digest}"
 
 
@@ -152,7 +154,9 @@ def build_learned_pick_values(
         mart_name="learned_pick_value",
         source_release_id=latest.source_release_id,
         publication_id=latest.publication_id,
-        calc_version=value_calc_version(model.build_id, firms),
+        calc_version=value_calc_version(
+            model.build_id, firms, switches.switch_generation
+        ),
         builder_version=build_sha,
         as_of=as_of,
         started_at=built_at,

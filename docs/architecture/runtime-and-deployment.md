@@ -55,8 +55,14 @@ CronWorkflow `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 
 업체와 마감 전 하한 90% 공고의 값을 `mart.learned_pick_value` build로 만든다. 둘은 과거 기록 mart와 같은 mutex
 `eatbid-mart-build`를 그보다 낮은 priority로 잡는다 — 전국 자료 읽기가 다른 mart 전량 읽기와 겹치지 않게 하려는 ADR 0060의
 이유 그대로다. 시작할 때 발행된 publication 하나를 입력 시점으로 고정하고, 값 build는 (입력 publication, 모형 build, 켜진 업체
-집합)이 같으면 다시 만들지 않는다. 실행 시간 상한과 죽은 자물쇠 풀기는 ADR 0069를 따른다. core와 `app` 스위치 표는 읽기만
-한다. 둘 다 dataplane의 `learn` 이미지 꼴에서 돈다(§5).
+집합)이 같으면 다시 만들지 않는다 — 업체 집합에는 스위치 표의 변경 세대(가장 큰 줄 번호와 끈 줄 수)를 함께 실어, 켰다 끈 뒤
+같은 집합으로 돌아와도 이미 물린 build의 키와 겹치지 않게 한다. 실행 시간 상한과 죽은 자물쇠 풀기는 ADR 0069를 따른다. core와
+`app` 스위치 표는 읽기만 한다. 둘 다 dataplane의 `learn` 이미지 꼴에서 돈다(§5).
+
+**2026-12에는 학습 없이 값만 돈다(ADR 0076 2026-12 한시 보완).** `learned-pick-train`은 아직 없고, `learned-pick-values`가
+지금 dataplane 이미지에서 numpy로 추론한다. 모형은 이미지에 실린 연구 동결본(`learned_pick/frozen/k2-2026-12.npz`)을 운영자
+entrypoint `learned-pick-model-import`(`-p frozen-month=2026-12`)로 한 번 올린다. 이 entrypoint는 어떤 예약에도 들지 않으며 운영 DB
+쓰기라 사람이 부른다.
 
 web 읽기 캐시 무효화는 **새 pod도 새 task도 아니다**. `project`가 발행을 끝낸 뒤, `build-marts`가
 활성 포인터를 옮긴 뒤 그 프로세스가 직접 web ClusterIP Service(`EATBID_WEB_INTERNAL_URL`, 기본
@@ -90,6 +96,7 @@ unique가 두 번째 봉인을 막으므로 재실행이 안전하다.
 | `reference` | 정부 공개 코드 파일을 새 code release로 적재 | 월 1회 (`reference-pipeline` entrypoint) |
 | `learned-pick-train` | 개찰 달 하나의 학습 맞춤 모형을 CPU로 학습하고 이어서 값 계산(`learn` 꼴) | 매달 3일 03:10 KST |
 | `learned-pick-values` | 스위치가 켜진 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(`learn` 꼴) | 매일 17:10·21:10 KST |
+| `learned-pick-model-import` | 이미지에 실린 연구 동결 모형을 모형 build로 올림(2026-12 한시 보완) | 운영자가 부름 |
 
 스케줄은 `CronWorkflow`로 선언하고 실제 네트워크 제한에 맞춰 조정한다. 수집 스케줄(`poll-open`·
 `daily-reconcile`)이 ad hoc `backfill`에 밀리지 않는 보장은 `workflowSpec.priority`가 아니라 source

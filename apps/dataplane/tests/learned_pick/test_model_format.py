@@ -31,7 +31,9 @@ def _random_weights(seed: int = 3, mix: float = 0.5) -> AttentionWeights:
         "net.4.bias": (1,),
     }
     return AttentionWeights(
-        layers={k: rng.normal(size=shape).astype(np.float32) for k, shape in shapes.items()},
+        layers={
+            k: rng.normal(size=shape).astype(np.float32) for k, shape in shapes.items()
+        },
         mix=mix,
     )
 
@@ -56,7 +58,10 @@ def test_키가_빠지거나_모양이_다르거나_람다가_범위_밖이면_�
     with pytest.raises(ModelFormatError):
         load_weights(dump_weights(AttentionWeights(layers=weights.layers, mix=1.5)))
     buffer = io.BytesIO()
-    with zipfile.ZipFile(io.BytesIO(dump_weights(weights))) as source, zipfile.ZipFile(buffer, "w") as target:
+    with (
+        zipfile.ZipFile(io.BytesIO(dump_weights(weights))) as source,
+        zipfile.ZipFile(buffer, "w") as target,
+    ):
         for info in source.infolist():
             if info.filename != "net.4.bias.npy":
                 target.writestr(info, source.read(info))
@@ -74,13 +79,20 @@ def test_이미지에_실린_12월_동결_모형은_메타의_지문_형식_람�
     assert row.trained_by == "research-freeze"
     assert row.validation_b0_ratio == Decimal("1.047613")
     assert row.lambda_value == Decimal("1.0000")
-    assert (row.train_from_month_kst.isoformat(), row.train_to_month_kst.isoformat()) == (
+    assert (
+        row.train_from_month_kst.isoformat(),
+        row.train_to_month_kst.isoformat(),
+    ) == (
         "2025-06-01",
         "2026-10-01",
     )
     assert row.validation_month_kst.isoformat() == "2026-11-01"
     assert row.award_month_kst.isoformat() == "2026-12-01"
-    assert (row.chosen_step, row.train_unit_count, row.past_round_count) == (600, 52194, 282436)
+    assert (row.chosen_step, row.train_unit_count, row.past_round_count) == (
+        600,
+        52194,
+        282436,
+    )
     assert (row.memory_window_months, row.memory_minimum_rounds) == (3, 70)
 
 

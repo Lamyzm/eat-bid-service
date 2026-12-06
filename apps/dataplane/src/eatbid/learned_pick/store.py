@@ -210,55 +210,37 @@ class PsycopgLearnedPickStore:
 
     def fill_model(self, build_id: int, row: LearnedPickModelRow) -> int:
         self._require_idle("model fill")
-        with self._connection.transaction():
-            started = self._fill_clock()
-            with self._connection.cursor() as cursor:
-                cursor.execute(
-                    _INSERT_MODEL_SQL, {"build_id": build_id, **_model_params(row)}
-                )
-            self._record_fill(build_id, started)
+        with self._connection.transaction(), self._connection.cursor() as cursor:
+            started = _fill_clock(cursor)
+            cursor.execute(
+                _INSERT_MODEL_SQL, {"build_id": build_id, **_model_params(row)}
+            )
+            _record_fill(cursor, build_id, started)
         return 1
 
     def fill_values(self, build_id: int, rows: Sequence[LearnedPickValueRow]) -> int:
         """값 줄을 한 트랜잭션에 넣는다. 도중에 무너지면 그 build의 줄이 함께 되감긴다."""
         self._require_idle("value fill")
-        with self._connection.transaction():
-            started = self._fill_clock()
-            with self._connection.cursor() as cursor:
-                cursor.executemany(
-                    _INSERT_VALUE_SQL,
-                    [
-                        (
-                            build_id,
-                            row.supplier_party_id,
-                            row.auction_attempt_id,
-                            row.auction_revision_id,
-                            row.multiple_ten_thousandths,
-                            row.expected_position_wins,
-                            row.memory_round_count,
-                            row.model_build_id,
-                        )
-                        for row in rows
-                    ],
-                )
-            self._record_fill(build_id, started)
+        with self._connection.transaction(), self._connection.cursor() as cursor:
+            started = _fill_clock(cursor)
+            cursor.executemany(
+                _INSERT_VALUE_SQL,
+                [
+                    (
+                        build_id,
+                        row.supplier_party_id,
+                        row.auction_attempt_id,
+                        row.auction_revision_id,
+                        row.multiple_ten_thousandths,
+                        row.expected_position_wins,
+                        row.memory_round_count,
+                        row.model_build_id,
+                    )
+                    for row in rows
+                ],
+            )
+            _record_fill(cursor, build_id, started)
         return len(rows)
-
-    def _fill_clock(self) -> Any:
-        with self._connection.cursor() as cursor:
-            cursor.execute(_FILL_CLOCK_SQL)
-            row = cursor.fetchone()
-        if row is None:
-            raise MartBuildContractError("database clock returned no row")
-        return row[0]
-
-    def _record_fill(self, build_id: int, fill_started_at: Any) -> None:
-        with self._connection.cursor() as cursor:
-            cursor.execute(_RECORD_FILL_SQL, (fill_started_at, build_id))
-            if cursor.rowcount != 1:
-                raise MartBuildContractError(
-                    f"learned pick build was not building while filling [build_id={build_id}]"
-                )
 
     def verify_build(
         self, plan: LearnedPickBuildPlan, build_id: int, row_count: int
@@ -340,6 +322,22 @@ class PsycopgLearnedPickStore:
                 )
         finally:
             connection.close()
+
+
+def _fill_clock(cursor: Any) -> Any:
+    cursor.execute(_FILL_CLOCK_SQL)
+    row = cursor.fetchone()
+    if row is None:
+        raise MartBuildContractError("database clock returned no row")
+    return row[0]
+
+
+def _record_fill(cursor: Any, build_id: int, fill_started_at: Any) -> None:
+    cursor.execute(_RECORD_FILL_SQL, (fill_started_at, build_id))
+    if cursor.rowcount != 1:
+        raise MartBuildContractError(
+            f"learned pick build was not building while filling [build_id={build_id}]"
+        )
 
 
 def _model_params(row: LearnedPickModelRow) -> dict[str, object]:

@@ -156,9 +156,7 @@ def _check_layers(layers: Mapping[str, npt.NDArray[np.generic]]) -> None:
         raise ModelFormatError(f"입력 수 {n_in}이 K2(짝 특징 18 + 겹침 5)와 다르다")
 
 
-def _f32(
-    features: Mapping[str, npt.NDArray[np.generic]], key: str
-) -> npt.NDArray[Any]:
+def _f32(features: Mapping[str, npt.NDArray[np.generic]], key: str) -> npt.NDArray[Any]:
     value = np.asarray(features[key])
     return (
         value.astype(np.int64) if key in CATEGORICAL_KEYS else value.astype(np.float32)

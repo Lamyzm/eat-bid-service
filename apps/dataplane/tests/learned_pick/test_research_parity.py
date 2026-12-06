@@ -18,7 +18,13 @@ import pytest
 
 from eatbid.learned_pick.engine import LearnedPickEngine
 from eatbid.learned_pick.features import target_features
-from eatbid.learned_pick.market import AuctionInput, BidInput, PastMarket, month_index_of, observable_columns
+from eatbid.learned_pick.market import (
+    AuctionInput,
+    BidInput,
+    PastMarket,
+    month_index_of,
+    observable_columns,
+)
 from eatbid.learned_pick.model import load_weights, pair_features, predict_curves
 from eatbid.learned_pick.model_import import frozen_model
 
@@ -47,7 +53,9 @@ def _auction(row: dict[str, Any]) -> AuctionInput:
 
 @cache
 def _fixture() -> tuple[dict[str, Any], dict[str, np.ndarray]]:
-    document = json.loads((FIXTURE / "synthetic-market.json").read_text(encoding="utf-8"))
+    document = json.loads(
+        (FIXTURE / "synthetic-market.json").read_text(encoding="utf-8")
+    )
     with np.load(FIXTURE / "research-k2-expected.npz") as archive:
         arrays = {key: archive[key] for key in archive.files}
     return document, arrays
@@ -58,32 +66,45 @@ def _engine() -> tuple[LearnedPickEngine, list[AuctionInput]]:
     document, _ = _fixture()
     rounds = [_auction(row) for row in document["rounds"]]
     bids = [
-        BidInput(attempt_id=attempt, supplier_party_id=party, floor_relative=Decimal(value))
+        BidInput(
+            attempt_id=attempt, supplier_party_id=party, floor_relative=Decimal(value)
+        )
         for attempt, party, value in document["bids"]
     ]
     weights = load_weights(frozen_model("2026-12").weights)
-    engine = LearnedPickEngine(PastMarket(rounds, bids), month_index_of(document["month"]), weights)
+    engine = LearnedPickEngine(
+        PastMarket(rounds, bids), month_index_of(document["month"]), weights
+    )
     return engine, [_auction(row) for row in document["targets"]]
 
 
 def _digest(array: np.ndarray, dtype: type) -> str:
-    return hashlib.sha256(np.ascontiguousarray(np.asarray(array, dtype=dtype)).tobytes()).hexdigest()
+    return hashlib.sha256(
+        np.ascontiguousarray(np.asarray(array, dtype=dtype)).tobytes()
+    ).hexdigest()
 
 
 def _same_feature(key: str, ours: np.ndarray, research: np.ndarray) -> None:
     if key == "month":
         ours = np.asarray(ours) - RESEARCH_MONTH_ZERO
-    assert np.asarray(ours).dtype.kind == np.asarray(research).dtype.kind or key == "month", key
+    assert (
+        np.asarray(ours).dtype.kind == np.asarray(research).dtype.kind or key == "month"
+    ), key
     assert np.array_equal(np.asarray(ours), np.asarray(research)), key
 
 
-def test_합성_시장의_정답은_기억_70건_넘는_업체_둘과_못_넘는_업체_하나를_담는다() -> None:
+def test_합성_시장의_정답은_기억_70건_넘는_업체_둘과_못_넘는_업체_하나를_담는다() -> (
+    None
+):
     document, _ = _fixture()
     firms = document["expected"]["firms"]
     assert firms["9"]["memory"] is None
     assert firms["7"]["memory"] >= 70 and firms["8"]["memory"] >= 70
     # 고른 칸이 실수 오차로 갈릴 만큼 가까운 공고가 정답에 없어야 배수 비교가 뜻을 갖는다.
-    assert min(firms["7"]["smallest_margin"], firms["8"]["smallest_margin"]) > 10 * CURVE_TOLERANCE
+    assert (
+        min(firms["7"]["smallest_margin"], firms["8"]["smallest_margin"])
+        > 10 * CURVE_TOLERANCE
+    )
 
 
 @pytest.mark.parametrize("firm", [7, 8])
@@ -94,7 +115,10 @@ def test_업체_기억_공고와_기억_곡선은_연구와_비트까지_같다(
     assert memory is not None
     attempts = np.asarray(engine.market.rounds["attempt_id"])[memory.rows]
     assert attempts.tolist() == arrays[f"firm{firm}.memory_attempt_id"].tolist()
-    assert _digest(memory.curves, np.float64) == document["expected"]["sha256"][f"firm{firm}.curves"]
+    assert (
+        _digest(memory.curves, np.float64)
+        == document["expected"]["sha256"][f"firm{firm}.curves"]
+    )
     for key, value in memory.features.items():
         _same_feature(key, value, arrays[f"firm{firm}.memory.{key}"])
 
@@ -107,20 +131,28 @@ def test_기억_70건_미만_업체는_값을_내지_않는다() -> None:
 def test_대상_공고_특징은_연구와_같다() -> None:
     _, arrays = _fixture()
     engine, targets = _engine()
-    features = target_features(engine.market, engine.month_index, observable_columns(targets))
-    expected_keys = {key.split(".", 1)[1] for key in arrays if key.startswith("target.")}
+    features = target_features(
+        engine.market, engine.month_index, observable_columns(targets)
+    )
+    expected_keys = {
+        key.split(".", 1)[1] for key in arrays if key.startswith("target.")
+    }
     assert set(features) == expected_keys
     for key, value in features.items():
         _same_feature(key, value, arrays[f"target.{key}"])
 
 
 @pytest.mark.parametrize("firm", [7, 8])
-def test_겹침_특징_짝_특징은_비트까지_같고_예측_곡선은_허용_오차_안이다(firm: int) -> None:
+def test_겹침_특징_짝_특징은_비트까지_같고_예측_곡선은_허용_오차_안이다(
+    firm: int,
+) -> None:
     document, arrays = _fixture()
     engine, targets = _engine()
     memory = engine.firm_memory(firm)
     assert memory is not None
-    target = target_features(engine.market, engine.month_index, observable_columns(targets))
+    target = target_features(
+        engine.market, engine.month_index, observable_columns(targets)
+    )
     extra = engine.overlap_index().features(
         firm,
         np.asarray(target["org"], dtype=np.int64),
@@ -142,10 +174,15 @@ def test_고른_배수는_연구와_공고마다_같다(firm: int) -> None:
     engine, targets = _engine()
     picks = engine.pick(firm, targets)
     assert picks is not None
-    assert [pick.attempt_id for pick in picks] == [target.attempt_id for target in targets]
+    assert [pick.attempt_id for pick in picks] == [
+        target.attempt_id for target in targets
+    ]
     assert [pick.multiple for pick in picks] == arrays[f"firm{firm}.multiples"].tolist()
     seat_values = np.array([pick.seat_value for pick in picks])
-    assert np.max(np.abs(seat_values - arrays[f"firm{firm}.seat_values"])) < CURVE_TOLERANCE
+    assert (
+        np.max(np.abs(seat_values - arrays[f"firm{firm}.seat_values"]))
+        < CURVE_TOLERANCE
+    )
 
 
 def test_대상_공고를_나눠_계산해도_같은_배수가_나온다() -> None:
@@ -155,4 +192,6 @@ def test_대상_공고를_나눠_계산해도_같은_배수가_나온다() -> No
     reversed_order = engine.pick(7, list(reversed(targets))) or []
     assert whole is not None
     assert [pick.multiple for pick in whole] == [pick.multiple for pick in halves]
-    assert [pick.multiple for pick in whole] == [pick.multiple for pick in reversed(reversed_order)]
+    assert [pick.multiple for pick in whole] == [
+        pick.multiple for pick in reversed(reversed_order)
+    ]

@@ -141,6 +141,15 @@ select distinct supplier_party_id
  order by supplier_party_id
 """
 
+# 스위치 표의 변경 세대다. 켜면 새 줄이 생기고(번호가 커진다) 끄면 그 줄에 끈 시각이 찍히며 되돌아가지 않으므로, 두 수의 짝은
+# 스위치가 바뀔 때마다 커지기만 한다. 업체 집합만으로 멱등 키를 만들면 켰다 끈 뒤 같은 집합으로 돌아왔을 때 이미 물린 build의
+# 키와 겹쳐, 새 발행이 올 때까지 예약이 회차마다 멈춘다.
+_SWITCH_GENERATION_SQL = """
+select coalesce(max(learned_pick_enablement_id), 0),
+       count(*) filter (where disabled_at is not null)
+  from app.learned_pick_enablement
+"""
+
 
 @dataclass(frozen=True, slots=True)
 class ActiveModel:
@@ -296,6 +305,8 @@ class ValueSwitches:
 
     model: ActiveModel | None
     enabled_firms: tuple[int, ...]
+    # `<가장 큰 스위치 줄 번호>.<끈 줄 수>`. 값 build의 멱등 키에 실린다.
+    switch_generation: str
 
 
 class LearnedPickReadScopeError(RuntimeError):
@@ -314,6 +325,8 @@ def read_switches(connection: Any) -> ValueSwitches:
         models = cursor.fetchall()
         cursor.execute(_ENABLED_FIRMS_SQL)
         firms = tuple(int(row[0]) for row in cursor.fetchall())
+        cursor.execute(_SWITCH_GENERATION_SQL)
+        generation_row = cursor.fetchone()
     if len(models) > 1:
         raise LearnedPickReadError(
             "활성 모형 build가 둘 이상이다 — mart.build 활성 유일성이 깨졌다"
@@ -328,7 +341,12 @@ def read_switches(connection: Any) -> ValueSwitches:
             weights_format=str(weights_format),
             model_sha256=str(sha).strip(),
         )
-    return ValueSwitches(model=model, enabled_firms=firms)
+    latest_switch, disabled = generation_row if generation_row is not None else (0, 0)
+    return ValueSwitches(
+        model=model,
+        enabled_firms=firms,
+        switch_generation=f"{int(latest_switch)}.{int(disabled)}",
+    )
 
 
 def read_value_inputs(

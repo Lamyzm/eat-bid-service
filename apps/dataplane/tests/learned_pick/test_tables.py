@@ -18,7 +18,9 @@ from eatbid.learned_pick.grid import (
 from eatbid.learned_pick.observable import CODE_COLUMNS, OBSERVABLE, TIME_COLUMNS
 
 REPOSITORY = Path(__file__).resolve().parents[4]
-SERVER_DOMAIN = REPOSITORY / "apps" / "server" / "src" / "modules" / "procurement" / "domain"
+SERVER_DOMAIN = (
+    REPOSITORY / "apps" / "server" / "src" / "modules" / "procurement" / "domain"
+)
 
 
 def _server_text(name: str) -> str:
@@ -29,7 +31,9 @@ def test_예정가_분포는_서버_표와_판_매듭_누적값이_모두_같다
     text = _server_text("planned-ratio-distribution-table.ts")
     assert f'version: "{distribution.VERSION}"' in text
     assert f"sourceRounds: {distribution.SOURCE_ROUNDS}," in text
-    assert f"firstKnotTenThousandths: {distribution.FIRST_KNOT_TEN_THOUSANDTHS}," in text
+    assert (
+        f"firstKnotTenThousandths: {distribution.FIRST_KNOT_TEN_THOUSANDTHS}," in text
+    )
     assert f"lastKnotTenThousandths: {distribution.LAST_KNOT_TEN_THOUSANDTHS}," in text
     body = text.split("cumulativePartsPerMillion: [", 1)[1].split("]", 1)[0]
     server_parts = tuple(int(x) for x in re.findall(r"\d+", body))
@@ -61,7 +65,9 @@ def test_누적_분포는_매듭_밖에서_끝값이고_매듭_사이는_선형�
 
 def test_입력_열_목록은_서버와_나눠_쓰는_공유_목록과_순서까지_같다() -> None:
     shared = json.loads(
-        (REPOSITORY / "tools" / "learned-pick" / "observable-inputs.json").read_text(encoding="utf-8")
+        (REPOSITORY / "tools" / "learned-pick" / "observable-inputs.json").read_text(
+            encoding="utf-8"
+        )
     )
     assert OBSERVABLE[0] == "attempt_id"
     assert list(OBSERVABLE[1:]) == shared["inputs"]
