@@ -22,7 +22,7 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0005](0005-postgresql-canonical-store.md) | Accepted | PostgreSQL canonical, canonical Parquet 보류 |
 | [0006](0006-identifiers-and-code-schemes.md) | Accepted | 내부 ID와 source-scoped code scheme |
 | [0007](0007-argo-runtime-boundary.md) | Accepted | Argo CD 배포, Argo Workflows 실행, 단일 scheduler |
-| [0008](0008-modular-monolith.md) | Accepted | web/server/dataplane 3 deployable과 모듈러 모놀리스 |
+| [0008](0008-modular-monolith.md) | Accepted | web/server/dataplane 3 deployable과 모듈러 모놀리스 (배포 단위 셋은 [0078](0078-browser-extension-as-fourth-deployable.md)이 넷으로 대체) |
 | [0009](0009-drizzle-owns-ddl.md) | Accepted | Drizzle migration이 유일한 DDL 경로 |
 | [0010](0010-append-only-observations-and-revisions.md) | Accepted | append-only 관측/revision과 원자적 발행 |
 | [0011](0011-versioned-derived-analytics.md) | Accepted | 분석은 버전된 재생성 가능 파생물 |
@@ -91,6 +91,7 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0074](0074-bid-value-shows-base-relative-percent.md) | Accepted | 사장님 화면의 투찰 값은 기초금액 대비 % 하나로 크게 보이고 사정률을 앞세우지 않는다 — 하한율 묶음 머리가 분모를 말하고 원 금액은 주 값이 아니다 (0066 결정 1·2 대체, 계약·서버는 그대로) |
 | [0075](0075-web-work-and-kind-folders-checked-by-import-graph.md) | Accepted | Web 화면 바로 아래는 Next 파일·로더 `load-*.ts`와 밑줄 종류 폴더(`_components`·`_hooks`·`_remotes`·`_utils`)만, 일 폴더 `_<일>/`·entity·capability 안은 종류 폴더 한 겹이고 이름이 종류를 고른다 — 다른 화면 사사 파일·ADR 0023 층 방향·entity 사이 import·일 폴더와 조각 순환을 `lint:web-boundaries`가 막고 옛 위반은 줄어들기만 하는 기준 목록에 싣는다 (0044의 segment 안 배치·결정 5와 0042의 "ledger 없음"을 이 규칙에 한해 대체) |
 | [0076](0076-learned-pick-as-recommended-amount-engine.md) | Accepted | 학습 모형(K2)이 고른 하한 90% 공고별 값을 "학습 맞춤"으로 낸다 — dataplane이 매달 학습·매일 저녁 계산해 mart(모형·값 build)에 두고, 서버는 값이 없거나 공고 입력이 바뀌면 이번 달 맞춤으로 물러서며 그 사실을 응답·장부에 남긴다. 계산 대상은 (워크스페이스, 업체) 스위치가 켜진 업체뿐(워크스페이스마다 하나, dataplane이 app 스위치 표 하나를 읽음), torch는 `learn` 이미지 꼴에만 |
+| [0078](0078-browser-extension-as-fourth-deployable.md) | Accepted | 브라우저 확장을 네 번째 배포 단위 `apps/extension`(WXT·MV3·크롬 사이드 패널)으로 — eaT를 아는 칸은 어댑터 하나, 가짜 eaT로 시험, 저장 주소 금지 검사, zip 배포(0008의 "배포 단위 셋" 문장 대체) |
 
 ## 새 ADR 형식
 
