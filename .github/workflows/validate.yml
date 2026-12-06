@@ -186,6 +186,9 @@ jobs:
         with:
           name: eatbid-extension-${{ steps.version.outputs.value }}
           path: apps/extension/.output/eatbid-extension-*.zip
+          # WXT 산출물 폴더가 `.output`이라 숨은 폴더다. upload-artifact v4는 숨은 경로를 기본으로 빼서, 이 줄이 없으면
+          # zip을 만들고도 "파일 없음"으로 실패한다(#269 병합 뒤 main에서 이 job이 계속 빨갰다).
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
       - name: 실패한 브라우저 검증의 증거를 올린다
