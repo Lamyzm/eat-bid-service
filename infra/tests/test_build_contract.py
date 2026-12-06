@@ -226,6 +226,7 @@ def test_CI가_full_SHA로_모든_artifact를_빌드하고_digest를_승격한�
         "web",
         "server",
         "dataplane",
+        "dataplane-learn",
         "migration",
     }
     assert all(item["dockerfile"] for item in includes)
@@ -362,7 +363,7 @@ def test_promotion이_migration을_포함한_모든_matrix_digest를_검증한�
     pin = next(step for step in steps if step.get("id") == "validate-and-pin")
     command = str(pin["run"])
 
-    assert "for app in web server dataplane migration" in command
+    assert "for app in web server dataplane dataplane-learn migration" in command
     assert "^sha256:[0-9a-f]{64}$" in command
     assert "test -s digests/migration" not in command
 
@@ -612,3 +613,57 @@ def test_Trivy_예외는_항목마다_이유와_31일_안의_만료일을_갖는
             expired_at = datetime.date.fromisoformat(expired_at)
         assert isinstance(expired_at, datetime.date)
         assert expired_at <= limit, f"{entry['id']} 만료일이 31일을 넘는다"
+
+
+def _matrix(workflow: Path) -> dict[str, dict[str, object]]:
+    parsed = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+    includes = parsed["jobs"]["build"]["strategy"]["matrix"]["include"]
+    return {str(item["app"]): item for item in includes}
+
+
+def test_learn_꼴은_두_레인에서_같은_Dockerfile의_learn_단계로_만든다() -> None:
+    """ADR 0076 결정 5: 같은 Dockerfile·같은 소스에서 `--target learn`만 다르다. 다른 꼴은 target이 없어 마지막 단계다.
+
+    target을 build-push-action에 넘기지 않으면 learn 항목이 기본 꼴을 다시 만들어 이름만 다른 같은 이미지가 나간다.
+    """
+    for workflow in (WORKFLOW, ROOT / ".github" / "workflows" / "dev-image.yml"):
+        matrix = _matrix(workflow)
+        learn = matrix["dataplane-learn"]
+        assert learn["target"] == "learn", workflow
+        assert learn["context"] == matrix["dataplane"]["context"], workflow
+        assert learn["dockerfile"] == matrix["dataplane"]["dockerfile"], workflow
+        assert all("target" not in item for app, item in matrix.items() if app != "dataplane-learn")
+        assert "target: ${{ matrix.target }}" in workflow.read_text(encoding="utf-8"), workflow
+
+
+def test_dev_레인은_learn_꼴의_취약점을_재되_dev_배포를_막지_않는다() -> None:
+    """learn 꼴 Trivy는 태그 전에 dev 레인에서 잰다(ADR 0076 결정 5). 릴리스 레인과 같은 판·심각도·예외 목록이다."""
+    dev = yaml.safe_load(
+        (ROOT / ".github" / "workflows" / "dev-image.yml").read_text(encoding="utf-8")
+    )
+    steps = dev["jobs"]["build"]["steps"]
+    scan = next(step for step in steps if step.get("name") == "learn 꼴 취약점을 잰다")
+    release_scan = next(step for step in _steps("build") if step.get("id") == "scan")
+    assert scan["if"] == "${{ matrix.app == 'dataplane-learn' }}"
+    assert scan["uses"] == release_scan["uses"]
+    for key in ("severity", "version", "trivyignores"):
+        assert scan["with"][key] == release_scan["with"][key], key
+    assert scan["with"]["exit-code"] == "0"
+    assert scan["with"]["image-ref"].endswith("@${{ steps.push.outputs.digest }}")
+    promote = str(dev["jobs"]["promote"]["steps"])
+    assert "digests/digest-dataplane-learn" in promote
+
+
+def test_learn_꼴_Dockerfile은_셸_없는_glibc_바탕에_learn_그룹만_더한다() -> None:
+    """Debian slim·distroless python 바탕은 고칠 판 없는 HIGH로 릴리스를 막았다(2026-12-06 실측, ADR 0076 보완)."""
+    text = (ROOT / "apps" / "dataplane" / "Dockerfile").read_text(encoding="utf-8")
+    stages = re.findall(r"^FROM (\S+) AS (\w+)$", text, re.MULTILINE)
+    names = [name for _, name in stages]
+    # 기본 빌드(target 없음)는 마지막 단계를 만든다. 기본 꼴이 맨 끝이어야 수집 파드가 learn 꼴을 받지 않는다.
+    assert names[-1] == "runtime"
+    learn_base = {name: image for image, name in stages}["learn"]
+    assert learn_base.startswith("gcr.io/distroless/cc-debian13:nonroot@sha256:")
+    assert "uv sync --frozen --no-dev --group learn --no-editable" in text
+    assert "UV_PYTHON_PREFERENCE=only-managed" in text
+    assert re.search(r"UV_PYTHON=\d+\.\d+\.\d+ ", text), "파이썬 판을 고정한다"
+    assert "site-packages/pip" in text

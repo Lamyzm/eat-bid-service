@@ -31,6 +31,25 @@ dev = [
     "ruff>=0.12,<1",
     "testcontainers[postgres]>=4,<5",
 ]
+# 학습 맞춤 학습(#284)만 쓰는 그룹이다. 기본 이미지(Alpine, musl)에는 깔리지 않고 Dockerfile의 `learn` 꼴에만
+# 깔린다 — PyTorch는 musl 휠을 내지 않고, 10분마다 도는 수집 파드까지 10배 큰 이미지로 바꿀 이유가 없다(ADR 0076 결정 5).
+# 버전은 연구 동결본(`FREEZE.json`, torch 2.11.0+cpu)과 같게 고정한다. 판을 바꾸면 학습 결과 바이트가 달라진다.
+learn = [
+    "torch==2.11.0",
+]
+
+[tool.uv]
+# `uv sync`는 dev만 깐다. 개발 PC와 CI 시험에 torch를 받지 않는다.
+default-groups = ["dev"]
+
+[tool.uv.sources]
+# CUDA 휠(수 GB)이 아니라 CPU 휠을 받는다. 학습은 CPU 4스레드로만 돈다(ADR 0076 결정 4).
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.pytest.ini_options]
 markers = ["lake: 로컬 원본 레이크가 있을 때만 도는 테스트"]
