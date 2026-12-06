@@ -10,6 +10,7 @@ torch 환경에서 업체마다 한 프로세스로 부른다(동결 지문 검�
 사용(이 저장소의 dataplane 환경, torch 없음):
   uv run --project apps/dataplane python tools/learned-pick/compare_research.py --model <k2-2026-12.npz> --out <폴더>
     [--firms 1946,1947,1954] [--top-firms 4] [--target-month 2026-11] [--limit 0]
+    [--reuse-research <앞서 받은 research-K2-<업체>.json 폴더>]
 """
 
 from __future__ import annotations
@@ -41,7 +42,13 @@ from eatbid.learned_pick.market import (  # noqa: E402
 from eatbid.learned_pick.model import load_weights  # noqa: E402
 from eatbid.learned_pick.observable import CODE_COLUMNS  # noqa: E402
 
-RESEARCH = Path("F:/Project/eat-bid/data/mechanism/firm-backtest/research-2026-12")
+# 운영 이미지(Alpine) 안에서 같은 대조를 돌릴 때는 연구 폴더를 읽기 전용으로 붙이고 이 변수로 가리킨다.
+RESEARCH = Path(
+    os.environ.get(
+        "EATBID_RESEARCH_ROOT",
+        "F:/Project/eat-bid/data/mechanism/firm-backtest/research-2026-12",
+    )
+)
 FORWARD = RESEARCH / "lab" / "forward"
 FIRST_RESEARCH_MONTH = "2025-03"  # 연구 채점대 달 번호 0
 RESEARCH_ENV = [
@@ -224,6 +231,9 @@ def main() -> None:
     parser.add_argument("--top-firms", type=int, default=0)
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--skip-research", action="store_true")
+    # 연구 torch 환경이 없는 곳(운영 이미지)에서는 앞서 받은 연구 결과 json을 다시 쓴다. 대상 공고 목록이 같아야 하므로
+    # 아래에서 공고 번호 순서를 그대로 대조한다.
+    parser.add_argument("--reuse-research", type=Path)
     args = parser.parse_args()
     freeze = json.loads(
         (FORWARD / args.month / "FREEZE.json").read_text(encoding="utf-8")
@@ -261,9 +271,16 @@ def main() -> None:
         t1 = time.time()
         ours = engine.pick(firm, targets)
         ours_seconds = time.time() - t1
+        reused = (
+            args.reuse_research / f"research-K2-{firm}.json"
+            if args.reuse_research
+            else None
+        )
         research = (
             None
             if args.skip_research
+            else json.loads(reused.read_text(encoding="utf-8"))
+            if reused is not None
             else research_values(
                 firm, args.month, targets_path, args.out / f"research-K2-{firm}.json"
             )
