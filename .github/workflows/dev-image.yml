@@ -47,6 +47,12 @@ jobs:
           - app: dataplane
             context: ./apps/dataplane
             dockerfile: ./apps/dataplane/Dockerfile
+          # 학습 맞춤 학습용 두 번째 꼴이다(ADR 0076 결정 5). 같은 Dockerfile·같은 소스에서 `learn` 단계만 만든다.
+          # 다른 항목은 target을 두지 않아 Dockerfile의 마지막 단계(기본 꼴)를 만든다.
+          - app: dataplane-learn
+            context: ./apps/dataplane
+            dockerfile: ./apps/dataplane/Dockerfile
+            target: learn
           - app: migration
             context: .
             dockerfile: ./packages/db/Dockerfile
@@ -63,6 +69,7 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
+          target: ${{ matrix.target }}
           push: true
           tags: ${{ env.REGISTRY }}/eatbid-${{ matrix.app }}:main-${{ github.sha }}
           # dev 이미지도 같은 Sentry 값을 받는다 — dev 화면의 오류가 같은 프로젝트에 environment만 다르게
@@ -79,6 +86,19 @@ jobs:
           sbom: false
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+      # learn 꼴의 취약점을 태그 전에 여기서 잰다(ADR 0076 결정 5). 릴리스 레인과 같은 Trivy 판·같은 심각도·
+      # 같은 예외 목록이지만 dev 레인은 막지 않고 표만 남긴다. 막으면 learn 꼴 하나 때문에 dev의 네 이미지가
+      # 함께 멈춘다. 릴리스 레인에서는 HIGH 이상이면 그대로 멈춘다.
+      - name: learn 꼴 취약점을 잰다
+        if: ${{ matrix.app == 'dataplane-learn' }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.REGISTRY }}/eatbid-${{ matrix.app }}@${{ steps.push.outputs.digest }}
+          format: table
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+          version: v0.73.0
+          trivyignores: .trivyignore.yaml
       - name: digest를 파일로 남긴다
         run: |
           set -euo pipefail
@@ -118,6 +138,12 @@ jobs:
             python3 infra/update_image_digest.py \
               --file infra/envs/dev/kustomization.yaml "eatbid-$app" "$digest"
           done
+          # dataplane-learn은 digest가 제대로 나왔는지만 본다. 쓰는 workload가 생기는 #284에서 overlay에 고정한다.
+          learn_digest="$(tr -d '\r\n' < "digests/digest-dataplane-learn")"
+          if [[ ! "$learn_digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Invalid dataplane-learn digest: $learn_digest" >&2
+            exit 2
+          fi
       - name: dev digest set을 deploy/dev에 올린다
         env:
           EATBID_DEV_COMMIT: ${{ github.sha }}

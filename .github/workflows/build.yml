@@ -268,6 +268,12 @@ jobs:
           - app: dataplane
             context: ./apps/dataplane
             dockerfile: ./apps/dataplane/Dockerfile
+          # 학습 맞춤 학습용 두 번째 꼴이다(ADR 0076 결정 5). 같은 Dockerfile·같은 소스에서 `learn` 단계만 만든다.
+          # 다른 항목은 target을 두지 않아 Dockerfile의 마지막 단계(기본 꼴)를 만든다.
+          - app: dataplane-learn
+            context: ./apps/dataplane
+            dockerfile: ./apps/dataplane/Dockerfile
+            target: learn
           - app: migration
             context: .
             dockerfile: ./packages/db/Dockerfile
@@ -290,6 +296,7 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
+          target: ${{ matrix.target }}
           load: true
           push: false
           tags: ${{ env.REGISTRY }}/eatbid-${{ matrix.app }}:${{ needs.preflight.outputs.release_commit }}
@@ -522,7 +529,10 @@ jobs:
         name: Validate every matrix digest and pin manifest consumers
         run: |
           set -euo pipefail
-          for app in web server dataplane migration; do
+          # dataplane-learn도 서명·검증까지 끝난 digest가 있어야 한다. 다만 아직 그 이미지를 쓰는 workload가 없어
+          # overlay에 고정하지 않는다 — 소비자 없는 images 줄은 진짜 digest 없이 처음 넣을 수도 없다. 첫 소비자인
+          # learned-pick-train(#284)이 overlay 줄과 아래 고정 줄을 함께 더한다.
+          for app in web server dataplane dataplane-learn migration; do
             digest="$(tr -d '\r\n' < "digests/$app")"
             if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
               echo "Invalid $app digest: $digest" >&2

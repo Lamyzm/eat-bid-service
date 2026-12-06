@@ -8,6 +8,7 @@ from typing import Any
 
 from conftest import ManifestSet
 from eatbid.monitoring.cluster_explanations import CRON_IMPACTS
+from eatbid.monitoring.expectations import EXPECTATIONS
 from eatbid.monitoring.report_schedule import (
     POLL_OPEN_EVERY_MINUTES,
     POLL_OPEN_HOURS,
@@ -90,6 +91,23 @@ def test_정시_수집_계획_수는_manifest의_schedule과_같은_규칙으로
     assert range(first_hour, last_hour + 1) == POLL_OPEN_HOURS
     first_day, last_day = (int(part) for part in weekday.split("-"))
     assert range(first_day, last_day + 1) == POLL_OPEN_ISO_WEEKDAYS
+
+
+def test_학습_맞춤_값_지연_기대의_회차_시각은_값_예약과_같다(
+    manifests: ManifestSet,
+) -> None:
+    """왜: 기대는 "가장 최근에 지난 회차"를 질의 안의 시각 목록으로 센다. 예약 시각만 옮기면 기대가 없는 회차를
+    기다리며 매일 울리거나, 실제 회차의 실패를 못 본다. 여유 2시간은 그 workflow의 실행 상한과 같다."""
+    cron = manifests.named("CronWorkflow", "eatbid-learned-pick-values")
+    assert cron["spec"]["timezone"] == "Asia/Seoul"
+    ((schedule,),) = [cron["spec"]["schedules"]]
+    minute, hours, day, month, weekday = schedule.split()
+    assert (day, month, weekday) == ("*", "*", "*")
+    expected = [f"{int(hour)} hours {int(minute)} minutes" for hour in hours.split(",")]
+    lag = next(item for item in EXPECTATIONS if item.key == "learned-pick-value-lag")
+    assert lag.parameters["slot_times"] == expected
+    assert lag.parameters["grace"] == "2 hours"
+    assert cron["spec"]["workflowSpec"]["activeDeadlineSeconds"] == 2 * 60 * 60
 
 
 def test_모든_CronWorkflow는_실패했을_때_사람에게_할_영향_문장을_갖는다(

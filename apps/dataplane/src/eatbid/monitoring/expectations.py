@@ -369,6 +369,103 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         parameters={"namespace": "eatbid:auction-item"},
         key_columns=("mart_name", "fragment"),
     ),
+    Expectation(
+        key="learned-pick-value-lag",
+        title="학습 맞춤 값 build가 지난 예약 회차의 입력을 반영했다",
+        what="학습 맞춤 값 계산이 지난 저녁 회차에 새로 들어온 공고·스위치·모형을 반영하지 못했습니다",
+        impact=(
+            "켜진 업체가 넣을 공고 화면에서 새 공고에 학습 맞춤 값을 못 받고 지금 계산식 값으로 물러섭니다. "
+            "옛 값은 공고 내용이 그대로인 곳에만 남습니다"
+        ),
+        runbook="docs/operations/collection-runbook.md#412-학습-맞춤-값이-지난-회차를-반영하지-못했다--learned-pick-value-lag-2026-12-06-256-adr-0076",
+        # ADR 0076 결정 4의 둘째 운영 기대다. "값 build가 하루 넘게 안 바뀜"으로 재지 않는다 — 값 build는 입력(발행·
+        # 모형·켜진 업체 집합)이 같으면 새로 만들지 않고 성공하므로(#255), 발행이 없는 날에는 정상인데도 울린다.
+        # 대신 "가장 최근에 지난 예약 회차가 보았어야 할 입력"과 활성 값 build를 견준다.
+        # - 회차 시각은 CronWorkflow `eatbid-learned-pick-values`의 17:10·21:10 KST다. 회차가 mutex를 기다리고 계산할
+        #   여유로 `grace`를 둔다. 그 workflow의 실행 상한(activeDeadlineSeconds 7200)과 같은 2시간이다 — 그보다
+        #   늦으면 그 회차는 이미 실패로 끝났다.
+        # - 그 회차 시각에 켜진 업체와 활성 모형이 있었을 때만 본다. 회차 뒤에 켠 업체는 다음 회차의 몫이다.
+        # - 활성 값 build가 없거나, 그 build의 입력 발행이 회차 전 최신 발행보다 이르거나, build가 회차 전 마지막
+        #   스위치 변경·모형 활성화보다 먼저 물렸으면 위반이다.
+        # 기준 시각 `at`은 운영에서 비워 `now()`를 쓴다. 시험이 회차 시각을 고정하려고 넣는 자리다.
+        # 심각도는 normal이다. 값이 밀려도 서버가 지금 계산식으로 물러서므로 화면은 비지 않고, 밤 회차(21:10)의
+        # 위반은 23:10에야 열려 그 밤에 사람이 움직이기 어렵다. 아침 요약에서 보고 낮에 손으로 다시 돌린다.
+        sql="""
+            with base as (
+                select coalesce(%(at)s::timestamptz, now()) as at_time
+            ),
+            slot as (
+                select max(slots.slot_at) as slot_at
+                  from base
+                 cross join lateral (
+                    select (date_trunc('day', base.at_time at time zone 'Asia/Seoul')
+                            + day_offset + slot_time) at time zone 'Asia/Seoul' as slot_at
+                      from unnest(array[interval '-1 day', interval '0 day']) as day_offset,
+                           unnest(%(slot_times)s::interval[]) as slot_time
+                 ) slots
+                 where slots.slot_at <= base.at_time - %(grace)s::interval
+            ),
+            expected as (
+                select p.publication_id, p.activated_at
+                  from ingest.publication p, slot
+                 where p.status = 'published'
+                   and p.activated_at < slot.slot_at
+                 order by p.activated_at desc, p.publication_id desc
+                 limit 1
+            ),
+            current_value as (
+                select b.build_id, b.activated_at, input.activated_at as input_activated_at
+                  from mart.build b
+                  left join ingest.publication input on input.publication_id = b.publication_id
+                 where b.mart_name = 'learned_pick_value'
+                   and b.status = 'active'
+                 order by b.build_id desc
+                 limit 1
+            ),
+            changes as (
+                select greatest(
+                         (select max(e.enabled_at) from app.learned_pick_enablement e
+                           where e.enabled_at < slot.slot_at),
+                         (select max(e.disabled_at) from app.learned_pick_enablement e
+                           where e.disabled_at < slot.slot_at),
+                         (select max(m.activated_at) from mart.build m
+                           where m.mart_name = 'learned_pick_model' and m.status = 'active'
+                             and m.activated_at < slot.slot_at)
+                       ) as changed_at
+                  from slot
+            )
+            select slot.slot_at as missed_slot,
+                   expected.publication_id::text as expected_publication_id,
+                   expected.activated_at as expected_published_at,
+                   current_value.build_id as active_value_build_id,
+                   current_value.activated_at as active_value_built_at
+              from slot
+              join expected on true
+              join changes on true
+              left join current_value on true
+             where exists (
+                     select 1 from mart.build m
+                      where m.mart_name = 'learned_pick_model' and m.status = 'active'
+                        and m.activated_at < slot.slot_at
+                   )
+               and exists (
+                     select 1 from app.learned_pick_enablement e
+                      where e.enabled_at < slot.slot_at
+                        and (e.disabled_at is null or e.disabled_at >= slot.slot_at)
+                   )
+               and (
+                     current_value.build_id is null
+                     or current_value.input_activated_at is null
+                     or current_value.input_activated_at < expected.activated_at
+                     or current_value.activated_at < changes.changed_at
+                   )
+        """,
+        parameters={
+            "at": None,
+            "slot_times": ["17 hours 10 minutes", "21 hours 10 minutes"],
+            "grace": "2 hours",
+        },
+    ),
 )
 
 

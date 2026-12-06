@@ -184,6 +184,31 @@
 torch로 돌아도 내보내는 것은 같은 형식이다. 운영 DB 쓰기(모형 올리기, 청솔 등록, 스위치 켜기)는 배포 뒤에 사용자가
 각각 따로 정한다.
 
+## 2026-12-06 `learn` 꼴 실측 보완 (#256)
+
+결정 5가 미뤄 둔 측정을 #256이 했다. 고칠 수 없는 HIGH가 나와 결정 5의 바탕을 다시 봤고, 아래처럼 바꿨다. 꼴을 나누는 이유와
+배포 단위(dataplane 하나)는 그대로다.
+
+1. **바탕은 Debian slim이 아니라 distroless `cc-debian13` + standalone 파이썬이다.** Trivy v0.73.0, HIGH·CRITICAL 기준이다:
+
+   | `learn` 꼴 바탕 | HIGH·CRITICAL | 비고 |
+   |---|---|---|
+   | `python:3.12-slim-trixie` | HIGH 47 | 전부 고칠 판 없는 OS 패키지(util-linux·mount·login·ncurses·perl-base·libsqlite3 등) |
+   | distroless `python3-debian13` | HIGH 38 | Debian python3.13 패키지 자체·libexpat·libsqlite3·libuuid, 고칠 판 없음 |
+   | distroless `cc-debian13` + uv standalone 3.12.14 | 0 | pip 묶음(urllib3·certifi·msgpack·setuptools 6건)은 이미지에서 지웠다 |
+
+   릴리스 행렬은 HIGH에서 멈추므로 앞의 둘은 server·web 릴리스까지 막는다. server·web이 이미 같은 distroless debian13 계열을
+   쓴다. standalone 파이썬은 OpenSSL·SQLite·expat을 정적으로 품어 Trivy가 그 판을 OS 패키지로 보지 못한다 — 그 라이브러리를
+   고치는 길은 Dockerfile의 파이썬 판(`UV_PYTHON`)을 올리는 것이다. 대가로 `learn` 꼴에는 셸과 `date`가 없어, 그 꼴로 도는
+   template은 `/bin/sh -ec`가 아니라 exec 형식 command로 쓴다.
+2. **`learn` 그룹은 CPU torch 하나다.** scipy는 #255가 겹침 색인을 numpy로 옮겨 쓰지 않고, numpy는 이미 기본 의존성이다.
+   torch는 연구 동결본과 같은 2.11.0+cpu로 고정하고 PyTorch CPU 색인에서만 받는다.
+3. **측정값**(이 PC, 바탕 이미지를 받아 둔 뒤 BuildKit 캐시 없이): 빌드 133초(그중 `uv sync` 약 51초), 이미지 1.32GB(압축 약
+   280MB), Trivy HIGH·CRITICAL 0. 기본 꼴은 259MB 그대로다. CI 첫 회차의 빌드 시간은 dev 레인에서 다시 잰다.
+4. **overlay digest 고정은 첫 소비자와 함께 한다.** 이 이미지를 쓰는 workload(`learned-pick-train`, #284)가 생기기 전에는 두
+   레인이 빌드·검사·서명과 digest 검증까지만 하고 overlay에는 줄을 두지 않는다. 진짜 digest 없이 images 줄을 처음 넣을 수 없고,
+   소비자 없는 줄은 아무것도 바꾸지 않는다.
+
 ## 결과
 
 - **dataplane이 처음으로 `app`을 읽는다**(스위치 표 하나의 SELECT). db-provisioning과 domain-and-data §1의 역할 문장을 함께 고친다.
