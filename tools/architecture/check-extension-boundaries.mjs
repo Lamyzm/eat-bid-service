@@ -32,6 +32,8 @@ function entrypointCell(relativePath) {
   if (name === "background") return "background";
   if (name === "sidepanel" || name.endsWith(".sidepanel")) return "panel";
   if (name === "content" || name.endsWith(".content")) return "eat-adapter";
+  // 연습 화면은 가짜 eaT라 어느 칸도 부르지 않는다. 자기만의 이름을 주면 다른 칸 import가 곧 경계 위반이 된다.
+  if (name === "practice") return "practice";
   return undefined;
 }
 
@@ -94,7 +96,7 @@ export function inspectExtensionBoundaries({ repoRoot: root, sourceRoot = "apps/
       continue;
     }
     if (isEntrypoint && ownCell === undefined) {
-      report(file, sourceFile, sourceFile, "unknown-entrypoint", "어느 칸을 부르는 진입점인지 정해지지 않았다. background·sidepanel·content 진입점만 둔다.");
+      report(file, sourceFile, sourceFile, "unknown-entrypoint", "어느 칸을 부르는 진입점인지 정해지지 않았다. background·sidepanel·content·practice 진입점만 둔다.");
       continue;
     }
 

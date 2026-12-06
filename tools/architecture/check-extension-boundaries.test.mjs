@@ -63,12 +63,14 @@ test("진입점이 남의 칸을 부르거나 소속 없는 진입점·칸이 �
     {
       "entrypoints/sidepanel/main.ts": "import { read } from '../../eat-adapter/read';",
       "entrypoints/popup/main.ts": "export {};",
+      "entrypoints/practice/main.ts": "import { same } from '../../judge/match';",
       "shared/util.ts": "export {};",
       "panel/render.ts": "import x from '../entrypoints/background';\nimport y from '../../../web/src/x';",
     },
     (report) =>
       assert.deepEqual(rules(report), [
         "entrypoints/popup/main.ts unknown-entrypoint",
+        "entrypoints/practice/main.ts entrypoint-crosses-cell",
         "entrypoints/sidepanel/main.ts entrypoint-crosses-cell",
         "panel/render.ts imports-entrypoint",
         "panel/render.ts outside-source",

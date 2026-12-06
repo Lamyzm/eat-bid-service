@@ -4,6 +4,7 @@ import { formatFindings, scanOutputDirectory } from './scripts/forbidden-scan.mj
 
 // 확장의 표면은 크롬 사이드 패널 하나다(ADR 0078 결정 2). eaT 화면 위에 덧그리지 않으므로 이 조각에서는
 // content script도 host 권한도 두지 않는다. eaT 공고 화면을 읽는 권한은 그 기능을 들이는 조각(#270)이 더한다.
+// contextMenus는 확장 단추 메뉴의 "연습 화면" 항목 하나에만 쓴다(#269 범위 추가).
 export default defineConfig({
   srcDir: 'src',
   browser: 'chrome',
@@ -11,7 +12,7 @@ export default defineConfig({
   manifest: {
     name: 'eatbid',
     description: 'eaT 화면 옆 사이드 패널에 eatbid 값을 띄운다.',
-    permissions: ['sidePanel'],
+    permissions: ['sidePanel', 'contextMenus'],
     action: { default_title: 'eatbid 열기' },
   },
   hooks: {
