@@ -1,6 +1,6 @@
 /**
  * @module 책임: 확장 사이드 패널이 묻는 "등록 사업장 하나가 eaT 공고번호 하나에 넣을 값"을, 등록 소유 판정·열린 공고 찾기·오늘 투찰과
- * 같은 학습 맞춤 결정으로 정하고 보인 값을 화면 장부에 남기는 use case를 소유한다(#270, ADR 0076·0078).
+ * 같은 학습 맞춤 결정·공고 배정 확인으로 정하고 보인 값을 화면 장부에 남기는 use case를 소유한다(#270, ADR 0071·0076·0078).
  *
  * 값을 새로 고르지 않는다. 오늘 투찰의 학습 칸과 같은 결정(`DecideLearnedPick`)을 공고 하나에 쓴다 — 두 화면이 같은 공고에 다른 값을
  * 보이면 사장님은 어느 값을 넣어야 할지 모른다.
@@ -12,6 +12,7 @@ import type { ResolvedPrincipal } from "../../../platform/auth/principal-reader"
 import type { UnitOfWork } from "../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden, RegisteredBusinessNotFound } from "../../account/application/account-repository";
 import type { RegisteredBusinessLookup, RegisteredBusinessReader } from "../../account/application/registered-business-reader";
+import type { CheckAuctionAmountAccess } from "../../entitlement/application/auction-amount-access";
 import { kstMonthOf } from "../domain/kst-month";
 import { businessValueDisplayEntries, type BidDisplayLedger } from "./bid-display-ledger";
 import { learnedPickFor, type DecideLearnedPick, type LearnedFirmCellRecord } from "./decide-learned-pick";
@@ -60,6 +61,7 @@ export class GetBusinessBidValue {
     private readonly decideLearnedPick: DecideLearnedPick,
     private readonly clock: Clock,
     private readonly ledger: BidDisplayLedger,
+    private readonly amountAccess: Pick<CheckAuctionAmountAccess, "forWorkspace">,
   ) {}
 
   execute(input: GetBusinessBidValueInput): Effect.Effect<
@@ -103,6 +105,13 @@ export class GetBusinessBidValue {
     }
     // 기초금액이 없으면 어느 방법도 금액을 만들 수 없다.
     if (baseAmount === null) return { state: "evaluated", auction, value: null };
+    // 순서가 권한 경계다(ADR 0071 결정 3): 배정을 확인·기록한 뒤에만 금액을 만들고, 응답한 값을 장부에 남긴다. 학습 맞춤이 켜진
+    // 업체여도 그 공고를 이 워크스페이스의 시장 자리가 맡지 않았으면 값을 내지 않는다 — 공고당 한 곳만 받아야 값의 효과가 남는다.
+    const access = (await this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: [auction.auctionAttemptId] }))
+      .get(auction.auctionAttemptId);
+    // 까닭(자리 없음·다른 곳이 맡음·판정 실패)은 지금 확장 패널이 아는 상태가 없어 "값을 받지 않는 사업장"으로 닫는다. 새 state를
+    // 응답에 더하면 배포된 확장이 응답을 통째로 거부한다 — 까닭을 싣는 갈래는 패널과 함께 opt-in으로 더한다(#271).
+    if (access?.kind !== "granted") return { state: "business-not-enabled", auction };
     const cell = learnedPickFor(decision, { auctionAttemptId: auction.auctionAttemptId, baseAmount, floorRate });
     if (cell === null) return { state: "evaluated", auction, value: null };
     if (floorRate !== null) {

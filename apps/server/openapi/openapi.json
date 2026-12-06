@@ -39,6 +39,17 @@
         ],
         "type": "object"
       },
+      "AmountWithheldReason": {
+        "enum": [
+          "no-seat",
+          "other-workspace",
+          "no-item",
+          "closed",
+          "deadline-unknown",
+          "unavailable"
+        ],
+        "type": "string"
+      },
       "AnalysisComparisonObservation": {
         "items": {
           "anyOf": [
@@ -1713,6 +1724,45 @@
         "pattern": "^(?:0|[1-9][0-9]{0,4})\\.[0-9]{4}$",
         "type": "string"
       },
+      "BidBoardAmountAccess": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "granted"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "$ref": "#/components/schemas/AmountWithheldReason"
+              },
+              "state": {
+                "enum": [
+                  "withheld"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "reason"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
       "BidBoardBrowse": {
         "additionalProperties": false,
         "properties": {
@@ -2147,6 +2197,14 @@
       "BidBoardRow": {
         "additionalProperties": false,
         "properties": {
+          "amountAccess": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BidBoardAmountAccess"
+              }
+            ],
+            "nullable": true
+          },
           "auctionId": {
             "$ref": "#/components/schemas/PositiveBigintText"
           },
@@ -9499,7 +9557,7 @@
                 }
               }
             },
-            "description": "운영자 권한이 없음"
+            "description": "계정 초기화 미완료, 또는 이 워크스페이스의 시장 자리가 그 공고를 맡지 않음"
           },
           "404": {
             "content": {
@@ -10058,11 +10116,12 @@
               "items": {
                 "enum": [
                   "morning-habit",
-                  "learned-pick"
+                  "learned-pick",
+                  "amount-access"
                 ],
                 "type": "string"
               },
-              "maxItems": 2,
+              "maxItems": 3,
               "minItems": 1,
               "type": "array"
             }
@@ -10118,7 +10177,7 @@
                 }
               }
             },
-            "description": "운영자 권한 없음, 신뢰하지 않는 Origin 또는 계정 초기화 미완료"
+            "description": "업체 둘러보기(`firm`)에 운영자 권한 없음, 신뢰하지 않는 Origin 또는 계정 초기화 미완료"
           },
           "404": {
             "content": {
@@ -10151,7 +10210,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "관심 지역의 내일 자정 전 마감 하한율 90·88 공고마다 이번 달 맞춤과 전국 공식 금액을 한 번에 낸다. 요청하면 학습 맞춤 금액도 싣는다. 운영자 전용이다.",
+        "summary": "관심 지역의 내일 자정 전 마감 하한율 90·88 공고마다 이번 달 맞춤과 전국 공식 금액을 한 번에 낸다. 요청하면 학습 맞춤 금액도 싣는다. 금액은 그 공고를 맡은 시장 자리의 워크스페이스에만 싣고 나머지 줄은 공고만 낸다.",
         "tags": [
           "내 계정과 조건"
         ]
@@ -10659,7 +10718,7 @@
                 }
               }
             },
-            "description": "운영자 권한 없음, 계정 초기화 미완료 또는 남의 워크스페이스 사업장"
+            "description": "계정 초기화 미완료 또는 남의 워크스페이스 사업장"
           },
           "404": {
             "content": {
@@ -10692,7 +10751,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "등록 사업장 하나가 eaT 공고번호로 찾은 열린 공고 하나에 넣을 학습 맞춤 값(원 금액과 기초금액 대비 %)을 조회한다. 학습 맞춤이 그 사업장에 켜지지 않았거나 공고를 찾지 못하면 그 상태를 낸다. 운영자 전용이다.",
+        "summary": "등록 사업장 하나가 eaT 공고번호로 찾은 열린 공고 하나에 넣을 학습 맞춤 값(원 금액과 기초금액 대비 %)을 조회한다. 학습 맞춤이 그 사업장에 켜지지 않았거나 그 공고를 이 워크스페이스의 시장 자리가 맡지 않았으면 값을 받지 않는 사업장으로, 공고를 찾지 못하면 그 상태로 낸다.",
         "tags": [
           "내 계정과 조건"
         ]

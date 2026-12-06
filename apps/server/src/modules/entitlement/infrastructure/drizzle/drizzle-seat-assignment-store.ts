@@ -201,6 +201,21 @@ export class DrizzleSeatAssignmentStore implements SeatAssignmentStore {
     };
   }
 
+  async holdsActiveSeat(input: { readonly workspaceId: bigint; readonly at: Temporal.Instant }): Promise<boolean> {
+    // 활성 판정은 도메인 규칙(`isActiveAt`)과 같은 반열림 기간·상태다. 여기서 틀리면 자리 가진 워크스페이스가 금액을 잃는다.
+    const result = await this.database.execute(sql`
+      select exists (
+        select 1 from app.market_seat seat
+         where seat.workspace_id = ${input.workspaceId}::bigint
+           and seat.state = 'active'
+           and seat.starts_at <= ${input.at.toString()}::timestamptz
+           and seat.ends_at > ${input.at.toString()}::timestamptz
+      ) as holds
+    `);
+    const [row] = rows<{ readonly holds: boolean }>(result);
+    return row?.holds === true;
+  }
+
   async take(input: TakeAssignmentInput): Promise<void> {
     await this.database.execute(insertAssignment(input, "took"));
   }

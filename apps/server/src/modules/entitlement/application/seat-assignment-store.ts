@@ -28,6 +28,8 @@ export interface SeatAssignmentStore {
   /** 공고가 없으면 `null`이다. 자리는 공고의 (지역, 품목) 짝에 걸친 것을 상태·기간 거르지 않고 싣는다. */
   readBasis(input: { readonly auctionAttemptId: bigint; readonly at: Temporal.Instant }): Promise<AssignmentBasis | null>;
   readCurrent(auctionAttemptId: bigint): Promise<CurrentAssignment | null>;
+  /** 워크스페이스가 `at`에 기간이 걸친 `active` 자리를 하나라도 가졌는가다. 선점·되찾기·제안 상태는 금액을 받지 않아 세지 않는다. */
+  holdsActiveSeat(input: { readonly workspaceId: bigint; readonly at: Temporal.Instant }): Promise<boolean>;
   /** 지금 줄이 없을 때만 `took` 줄을 더한다. */
   take(input: TakeAssignmentInput): Promise<void>;
   /** `from`이 아직 지금 줄일 때만 닫고 `handed_over` 줄을 더한다. 한 transaction이다. */
