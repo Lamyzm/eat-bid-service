@@ -1,0 +1,10 @@
+{
+  "extends": "./.wxt/tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "allowJs": true,
+    "noEmit": true,
+    "types": ["bun", "chrome"]
+  },
+  "include": ["src", "e2e", "scripts", "playwright.config.ts", "wxt.config.ts", ".wxt/wxt.d.ts"]
+}

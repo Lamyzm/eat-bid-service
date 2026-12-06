@@ -1,0 +1,22 @@
+{
+  "name": "@eatbid/extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt zip",
+    "typecheck": "wxt prepare && tsc --noEmit -p tsconfig.json",
+    "test": "bun test src scripts && pnpm typecheck",
+    "scan:forbidden": "node scripts/forbidden-scan.mjs .output/chrome-mv3",
+    "test:e2e": "wxt build && playwright test",
+    "postinstall": "wxt prepare"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1",
+    "@types/bun": "1.2.22",
+    "@types/chrome": "0.3.10",
+    "typescript": "5.9.3",
+    "wxt": "0.21.5"
+  }
+}

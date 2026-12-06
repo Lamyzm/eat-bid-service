@@ -58,6 +58,13 @@ export const CHECKS = Object.freeze([
     scope: [/^apps\/server\/src\/modules\//],
   },
   {
+    id: "extension-boundaries",
+    label: "확장 칸 경계",
+    script: "tools/architecture/check-extension-boundaries.mjs",
+    weight: 1,
+    scope: [/^apps\/extension\/src\//],
+  },
+  {
     id: "contracts-python-models",
     label: "Python 생성 모델 drift",
     command: "pnpm contracts:python:check",

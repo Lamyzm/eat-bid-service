@@ -454,6 +454,50 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  extension-release:
+    # 확장은 Argo가 배포하지 않는 네 번째 배포 단위다(ADR 0078 결정 6). 사용자가 받는 곳은 이 release tag의
+    # GitHub Release 자산 zip 하나다. 이미지 publication(build·promote)과 묶지 않아, 이미지 쪽 실패가 확장 zip을
+    # 막지도, 확장 실패가 운영 배포를 막지도 않는다. 같은 tag의 test job이 확장 금지 검사·단위 시험을 이미 통과해야 한다.
+    needs: [preflight, test]
+    runs-on: ubuntu-latest
+    # 첫 도입이라 실측이 없다. 설치와 1초 남짓한 빌드뿐이라 하한 15분을 쓴다(EAT-292).
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preflight.outputs.release_commit }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.20.0"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "10.12.1"
+      - name: Install TypeScript workspace from lockfile
+        run: pnpm install --frozen-lockfile
+      - name: Stamp the extension version from the release tag
+        # zip 이름과 manifest version이 사용자가 깐 판을 말한다. 저장소의 package.json version은 바꾸지 않고
+        # 이 job의 작업 사본에만 tag 번호(release/vX.Y.Z의 X.Y.Z)를 적는다.
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#release/v}"
+          (cd apps/extension && npm pkg set "version=${version}")
+      - name: Build the extension zip behind the forbidden-path scan
+        # wxt build가 끝나는 자리에서 금지 검사(saveEftPrc·입찰 단추·DO_EFT_YN=Y)가 돈다. 실패하면 zip이 없다(ADR 0077).
+        run: pnpm --filter @eatbid/extension build
+      - name: Attach the zip to the GitHub Release of this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          zip="$(ls apps/extension/.output/eatbid-extension-*-chrome.zip)"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --verify-tag --title "$tag" --notes "확장 설치: zip을 받아 압축을 풀고 크롬 chrome://extensions에서 개발자 모드를 켠 뒤 '압축해제된 확장 프로그램을 로드합니다'로 그 폴더를 고릅니다. 자세한 순서는 apps/extension/README.md."
+          fi
+          gh release upload "$tag" "$zip" --clobber
+
   promote:
     needs: [preflight, build]
     runs-on: ubuntu-latest
