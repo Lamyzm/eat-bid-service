@@ -52,6 +52,8 @@ export interface DisposableDatabase {
   readonly apiUrl: string;
   // mart 빌드를 Argo `marts` 단계가 실행하므로 dataplane 역할의 권한도 같은 배포 파일이 증명해야 한다.
   readonly dataplaneUrl: string;
+  // 대시보드가 읽지 못해야 하는 자리(학습 맞춤 mart 둘)를 증명하려면 Grafana 역할로도 붙어 봐야 한다(ADR 0076 결정 2).
+  readonly grafanaUrl: string;
   readonly owner: ReturnType<typeof postgres>;
   readonly api: ReturnType<typeof postgres>;
 }
@@ -121,6 +123,7 @@ export function disposableDatabase(options: DisposableDatabaseOptions) {
       const ownerUrl = `postgres://eatbid_owner:owner-test-secret@127.0.0.1:${port}/eatbid_test`;
       const apiUrl = `postgres://eatbid_api:api-test-secret@127.0.0.1:${port}/eatbid_test`;
       const dataplaneUrl = `postgres://eatbid_dataplane:dataplane-test-secret@127.0.0.1:${port}/eatbid_test`;
+      const grafanaUrl = `postgres://eatbid_grafana:grafana-test-secret@127.0.0.1:${port}/eatbid_test`;
       owner = postgres(ownerUrl, { max: 1, connect_timeout: 1, onnotice: () => undefined });
       const deadline = Date.now() + 30_000;
       while (true) {
@@ -159,7 +162,7 @@ export function disposableDatabase(options: DisposableDatabaseOptions) {
         connection: { statement_timeout: 5_000, lock_timeout: 2_000 },
       });
       await api`select 1`;
-      return await work({ ownerUrl, apiUrl, dataplaneUrl, owner, api });
+      return await work({ ownerUrl, apiUrl, dataplaneUrl, grafanaUrl, owner, api });
     } finally {
       if (api) await api.end({ timeout: 1 }).catch(() => undefined);
       if (owner) await owner.end({ timeout: 1 }).catch(() => undefined);

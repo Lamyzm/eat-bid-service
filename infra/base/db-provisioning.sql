@@ -79,6 +79,17 @@ begin
   execute 'grant usage, select, update on all sequences in schema ingest, core, mart '
           'to eatbid_dataplane';
   execute 'grant select on all tables in schema drizzle to eatbid_dataplane';
+  -- app에서 읽는 자리는 학습 맞춤 스위치 한 표뿐이다(ADR 0076 결정 3). 값 계산 대상이 "켜진 업체"라서 그 한 줄을
+  -- 읽어야 하고, 그 밖의 사용자 작성 상태에는 여전히 닿지 않는다 -- schema 전체 grant나 default privilege를 주면
+  -- app에 표가 늘 때마다 dataplane이 저절로 읽게 된다. 쓰기는 주지 않는다. 마이그레이션 전에 이 스크립트가 돌 수
+  -- 있으므로 표가 있을 때만 준다.
+  execute 'grant usage on schema app to eatbid_dataplane';
+  execute 'revoke create on schema app from eatbid_dataplane';
+  execute 'revoke all on all tables in schema app from eatbid_dataplane';
+  execute 'revoke all on all sequences in schema app from eatbid_dataplane';
+  if to_regclass('app.learned_pick_enablement') is not null then
+    execute 'grant select on app.learned_pick_enablement to eatbid_dataplane';
+  end if;
   -- 발행 제외 원장(ingest.publication_exclusion, ADR 0061)을 validate가 쓰는 권한도 위 ingest 전체 DML과
   -- 아래 migrator default privilege가 준다. 표마다 따로 주지 않는 이유는 수집 단계가 ingest의 어느 표에나 쓰는
   -- 것이 이 역할의 정의라서다 — 표별 grant를 두면 새 표마다 빠뜨릴 자리가 생긴다.
@@ -115,6 +126,16 @@ begin
   -- 결정 5). 마이그레이션 전에 이 스크립트가 돌 수 있으므로 표가 있을 때만 준다.
   if to_regclass('ingest.publication_exclusion') is not null then
     execute 'grant select on ingest.publication_exclusion to eatbid_grafana';
+  end if;
+  -- 학습 맞춤 mart 두 표만 Grafana에서 거둔다(ADR 0076 결정 2). 위의 mart 전체 SELECT와 아래 default privilege가
+  -- 새 표에도 자동으로 붙으므로 그 뒤에서 되돌리는 자리다. 고객 업체의 공고별 값과 모형 가중치가 대시보드 자격으로
+  -- 읽히지 않게 하려는 것이고, 대시보드가 이 둘을 읽을 이유는 없다. 표가 마이그레이션(sync-wave 1)으로 생긴 뒤
+  -- 이 Job(wave 2)이 돌기 전까지는 default privilege로 SELECT가 붙어 있으므로, 그 창은 한 동기화 안이다.
+  if to_regclass('mart.learned_pick_model') is not null then
+    execute 'revoke all on mart.learned_pick_model from eatbid_grafana';
+  end if;
+  if to_regclass('mart.learned_pick_value') is not null then
+    execute 'revoke all on mart.learned_pick_value from eatbid_grafana';
   end if;
 
   foreach grantor in array array['eatbid_migrator', current_user] loop
