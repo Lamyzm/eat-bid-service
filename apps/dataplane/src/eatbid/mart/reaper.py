@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from eatbid.mart.models import MartName
 from eatbid.mart.repository import MartTransactionScopeError
@@ -26,9 +26,14 @@ _BUILD_SIDE_DELETES: tuple[str, ...] = (
 )
 
 
+# 학습 맞춤 값 build는 일반 mart 목록(`MartName`)에 들지 않지만(과거 기록 예약이 다시 만들지 않는다) 물리면 같은 규칙으로
+# 회수한다(ADR 0076 결정 2). 모형 build는 시한을 두지 않아 여기 오지 않는다.
+ReapableMart = MartName | Literal["learned_pick_value"]
+
+
 @dataclass(frozen=True, slots=True)
 class ReapTarget:
-    mart_name: MartName
+    mart_name: ReapableMart
     table: str
 
 
@@ -40,6 +45,7 @@ REAP_TARGETS: tuple[ReapTarget, ...] = (
         mart_name="win_rate_distribution_monthly", table="win_rate_distribution_monthly"
     ),
     ReapTarget(mart_name="open_auction_snapshot", table="open_auction_snapshot"),
+    ReapTarget(mart_name="learned_pick_value", table="learned_pick_value"),
 )
 
 # 회수 시한이 지났고 아직 회수되지 않은 superseded build다. `for update`를 잡지 않는 이유는 superseded는
@@ -56,7 +62,7 @@ select build_id, mart_name, retain_until
 @dataclass(frozen=True, slots=True)
 class ReapedBuild:
     build_id: int
-    mart_name: MartName
+    mart_name: ReapableMart
     rows_deleted: int
     retain_until: datetime
 

@@ -44,6 +44,7 @@ from eatbid.ingest.postgres_run_closure import (
     close_stalled_run as close_stalled_run_in,
 )
 from eatbid.kubernetes_api import InClusterApi
+from eatbid.learned_pick.store import PsycopgLearnedPickStore
 from eatbid.mart.build_marts import (
     build_marts,
     resolve_marts,
@@ -308,6 +309,7 @@ class Application:
         replay_repository: Any = None,
         projection_repository: Any = None,
         mart_repository: Any = None,
+        learned_pick_store: Any = None,
         reference_http_client: Any = None,
         notify_cache: Any = None,
         monitoring: Any = None,
@@ -327,6 +329,8 @@ class Application:
         self._replay = replay_repository
         self._projection = projection_repository
         self._mart = mart_repository
+        # 학습 맞춤 build는 일반 mart 저장소와 다른 저장소가 쓴다(부속 표·과거 기록 예약에 끼지 않는다, ADR 0076).
+        self._learned_pick = learned_pick_store
         # 정부 파일 다운로드는 eaT client의 재시도·헤더 정책을 쓰지 않는다. 소스가 다르면 실패
         # 모양도 다르고, 한쪽 정책을 다른 쪽에 물려 두면 어느 소스의 규칙인지 알 수 없어진다.
         self._reference_http = reference_http_client
@@ -519,6 +523,42 @@ class Application:
             floor=args.floor_date,
             coverage=coverage,
         )
+
+    def learned_pick_values(self, args: argparse.Namespace) -> Any:
+        """예약 entrypoint다. 활성 모형으로 켜진 업체 × 마감 전 하한 90% 공고의 값을 새 값 build로 만든다(ADR 0076 결정 4).
+
+        계산 모듈(numpy)은 이 명령이 불릴 때만 적재한다. 다른 명령의 시작 비용에 얹지 않으려는 것이다.
+        """
+        from eatbid.learned_pick.values_job import build_learned_pick_values
+
+        return build_learned_pick_values(
+            self._connection,
+            self._require_learned_pick_store(),
+            as_of=args.as_of,
+            built_at=args.built_at,
+            build_sha=args.build_sha,
+        )
+
+    def learned_pick_model_import(self, args: argparse.Namespace) -> Any:
+        """운영자 entrypoint다. 이미지에 실린 연구 동결 모형을 모형 build로 올리고 활성화한다(ADR 0076 2026-12 한시 보완)."""
+        from eatbid.learned_pick.model_import import (
+            frozen_model,
+            import_learned_pick_model,
+        )
+
+        return import_learned_pick_model(
+            self._connection,
+            self._require_learned_pick_store(),
+            frozen_model(args.frozen_month),
+            as_of=args.as_of,
+            built_at=args.built_at,
+            build_sha=args.build_sha,
+        )
+
+    def _require_learned_pick_store(self) -> Any:
+        if self._learned_pick is None:
+            raise RuntimeError("learned pick store is not configured")
+        return self._learned_pick
 
     def reap_marts(self, args: argparse.Namespace) -> Any:
         """예약 entrypoint다. `retain_until`이 지난 superseded build의 mart 행을 회수한다(EAT-254).
@@ -1111,6 +1151,7 @@ def build_application(config: ApplicationSettings) -> Application:
         projection_repository=PsycopgCanonicalProjectionRepository(
             connection, lambda: psycopg.connect(dsn)
         ),
+        learned_pick_store=PsycopgLearnedPickStore(connection, lambda: psycopg.connect(dsn)),
         mart_repository=PsycopgMartBuildRepository(
             connection,
             lambda: psycopg.connect(dsn),
