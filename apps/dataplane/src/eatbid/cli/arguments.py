@@ -137,6 +137,8 @@ def build_parser(command_names: Iterable[str]) -> argparse.ArgumentParser:
             "build-history-marts",
             "next-replay-target",
             "close-stalled-run",
+            "learned-pick-values",
+            "learned-pick-model-import",
         }:
             add_common_arguments(command)
 
@@ -305,4 +307,20 @@ def build_parser(command_names: Iterable[str]) -> argparse.ArgumentParser:
     history_marts.add_argument("--as-of", required=True, type=aware_datetime)
     history_marts.add_argument("--region-scheme", default=DEFAULT_REGION_SCHEME)
     history_marts.add_argument("--result-dir", type=Path, default=None)
+
+    # 예약 entrypoint다(ADR 0076 결정 4). 입력 발행·모형·켜진 업체는 원장·스위치에서 명령이 고르므로 인자로 받지 않는다.
+    # `--as-of`가 "마감 전"의 기준 시각이다.
+    learned_values = commands["learned-pick-values"]
+    learned_values.add_argument("--build-sha", required=True, type=build_sha)
+    learned_values.add_argument("--built-at", required=True, type=aware_datetime)
+    learned_values.add_argument("--as-of", required=True, type=aware_datetime)
+    learned_values.add_argument("--result-dir", type=Path, default=None)
+
+    # 운영자 entrypoint다(ADR 0076 2026-12 한시 보완). 이미지에 실린 연구 동결 모형 하나를 올린다. 운영 DB 쓰기라 사람이 정한 뒤에만 부른다.
+    learned_import = commands["learned-pick-model-import"]
+    learned_import.add_argument("--frozen-month", required=True)
+    learned_import.add_argument("--build-sha", required=True, type=build_sha)
+    learned_import.add_argument("--built-at", required=True, type=aware_datetime)
+    learned_import.add_argument("--as-of", required=True, type=aware_datetime)
+    learned_import.add_argument("--result-dir", type=Path, default=None)
     return parser

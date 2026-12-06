@@ -53,6 +53,8 @@ OPERATOR_COMMANDS = (
 # 전진 판단은 예약이 부르지만 운영자 명령과 달리 DAG의 첫 task이기도 하다. 창을 고르는 것과 그 창을
 # 수집하는 것이 한 실행 안에 있어야 고른 창이 어디로 새지 않는다(EAT-209).
 ADVANCE_COMMANDS = ("next-backfill-window", "next-replay-target")
+# 학습 맞춤(ADR 0076)의 값 계산(예약)과 동결 모형 올리기(운영자)다. 어떤 수집 DAG도 task로 갖지 않는다(#255).
+LEARNED_PICK_COMMANDS = ("learned-pick-values", "learned-pick-model-import")
 PYTHON_ENTRYPOINT_TEMPLATES = ("discover", "replay")
 # 피크 월 창의 `TOT_CNT` 실측 약 17,000에 여유를 둔 상한이다. discover는 `total_count`가
 # page size × page budget을 넘으면 창을 거부하므로 그 곱이 이 값 아래로 내려가면 월 백필이 막힌다.
@@ -176,7 +178,8 @@ def test_product와_base_render가_kind_구성을_유지한다(
     # 사이 회차가 건너뛰어졌다(EAT-300, ADR 0060).
     # 개찰 결과 줄은 2026-10-11에 더했다 — 명단이 정시 수집 회차 크기에 묶여 성수기에 1~3시간 늦었다(EAT-335, ADR 0064).
     # 자물쇠 풀기는 2026-10-16에 더했다 — 재시작이 죽인 단계가 mutex를 놓지 않아 수집이 35시간 멈췄다(EAT-361, ADR 0069).
-    assert manifests.kinds.count("CronWorkflow") == 11
+    # 학습 맞춤 값은 2026-12-06에 더했다 — 켜진 업체의 마감 전 공고 값을 저녁 두 번 만든다(#255, ADR 0076).
+    assert manifests.kinds.count("CronWorkflow") == 12
     # migration(schema)과 db-provisioning(권한) 둘뿐이다. 여기를 늘리기 전에 새 Job이 왜 hook이어야
     # 하는지 먼저 답해야 한다.
     assert manifests.kinds.count("Job") == 2
@@ -266,6 +269,7 @@ def test_workflow_template가_현재_CLI와_지속_가능한_boundary를_사용�
         *CODE_VOCABULARY_COMMANDS,
         *OPERATOR_COMMANDS,
         *ADVANCE_COMMANDS,
+        *LEARNED_PICK_COMMANDS,
     )
     assert "replay" in templates
     assert "marts" in templates
@@ -422,6 +426,7 @@ def test_cron_workflow는_활성이고_pipeline만_schedule한다(
             "eatbid-history-marts",
             "eatbid-replay-advance",
             "eatbid-lock-release",
+            "eatbid-learned-pick-values",
         }
     ]
     assert {_metadata(cron)["name"] for cron in cron_workflows} == {
@@ -2022,6 +2027,82 @@ def test_mart_회수_cron은_수집이_없는_새벽에_하루_한_번_템플릿
     assert "synchronization" not in reap
     args = " ".join(str(item) for item in _sequence(_mapping(reap["container"])["args"]))
     assert "eatbid reap-marts" in args
+
+
+def test_학습_맞춤_값_예약은_저녁_두_번_mart_mutex를_낮은_우선순위로_잡고_템플릿의_값_계산을_부른다(
+    manifests: ManifestSet,
+) -> None:
+    """왜: 값 계산은 지난 여섯 달 core를 한 스냅숏으로 전량 읽는다. 과거 기록 mart와 같은 mutex를 잡아야 두 전량 읽기가
+    단일 노드 DB를 함께 누르지 않고, 우선순위가 그보다 낮아야 화면이 보는 스냅샷·과거 기록이 먼저 돈다(ADR 0076 결정 4).
+    시각의 근거는 learned-pick-values.yaml 주석이 소유한다."""
+    cron = manifests.named("CronWorkflow", "eatbid-learned-pick-values")
+    spec = _spec(cron)
+    assert spec["schedules"] == ["10 17,21 * * *"]
+    assert spec["timezone"] == "Asia/Seoul"
+    assert spec["suspend"] is False
+    assert spec["concurrencyPolicy"] == "Forbid"
+    workflow_spec = _mapping(spec["workflowSpec"])
+    assert _mapping(workflow_spec["workflowTemplateRef"])["name"] == "eatbid-dataplane"
+    assert workflow_spec["entrypoint"] == "learned-pick-values"
+    assert isinstance(workflow_spec["activeDeadlineSeconds"], int)
+    priorities = {
+        str(_metadata(item)["name"]): _mapping(_spec(item)["workflowSpec"]).get("priority")
+        for item in manifests.of_kind("CronWorkflow")
+    }
+    assert isinstance(workflow_spec["priority"], int)
+    assert workflow_spec["priority"] < priorities["eatbid-history-marts"]
+
+    # 정시 수집과는 같은 10분 칸이라 한 번 기다릴 수 있다. 다른 예약과는 같은 분에 시작하지 않는다.
+    minutes = {
+        str(_metadata(item)["name"]): {
+            minute
+            for schedule in _sequence(_spec(item)["schedules"])
+            for minute in str(schedule).split()[0].split(",")
+        }
+        for item in manifests.of_kind("CronWorkflow")
+    }
+    mine = minutes.pop("eatbid-learned-pick-values")
+    minutes.pop("eatbid-poll-open")
+    for name, other in minutes.items():
+        assert mine.isdisjoint(other), name
+
+    templates = _templates(manifests.workflow_template("eatbid-dataplane"))
+    for name in LEARNED_PICK_COMMANDS:
+        template = templates[name]
+        mutexes = [
+            _mapping(item) for item in _sequence(_mapping(template["synchronization"])["mutexes"])
+        ]
+        assert mutexes == [{"name": "eatbid-mart-build"}], name
+        for candidate in templates.values():
+            dag = candidate.get("dag")
+            if dag is None:
+                continue
+            task_templates = [
+                _mapping(task)["template"] for task in _sequence(_mapping(dag)["tasks"])
+            ]
+            assert name not in task_templates, name
+
+    environment = {**SAMPLE_STAGE_ENV, "EATBID_FROZEN_MONTH": "2026-12"}
+    values = _mapping(templates["learned-pick-values"]["container"])
+    command = str(_sequence(values["args"])[0])
+    argv = _render_shell_argv(command, environment)
+    assert argv[0:2] == ["eatbid", "learned-pick-values"]
+    parsed = build_parser().parse_args(argv[1:])
+    assert parsed.build_sha == SAMPLE_STAGE_ENV["BUILD_SHA"]
+    declared = {str(item["name"]) for item in _sequence(values["env"]) if isinstance(item, Mapping)}
+    assert set(SHELL_VARIABLE.findall(command)) - {"BUILD_SHA"} <= declared
+    limit_gib = _memory_gib(_mapping(_mapping(values["resources"])["limits"])["memory"])
+    assert limit_gib <= 12 / 4
+
+    model_import = templates["learned-pick-model-import"]
+    assert _input_names(model_import) == {"frozen-month"}
+    container = _mapping(model_import["container"])
+    command = str(_sequence(container["args"])[0])
+    argv = _render_shell_argv(command, environment)
+    assert argv[0:2] == ["eatbid", "learned-pick-model-import"]
+    parsed = build_parser().parse_args(argv[1:])
+    assert parsed.frozen_month == "2026-12"
+    assert _env(container, "EATBID_FROZEN_MONTH")["value"] == "{{inputs.parameters.frozen-month}}"
 
 
 def test_DAG_task는_부르는_template의_input을_하나도_빠뜨리지_않는다(

@@ -26,6 +26,7 @@ from eatbid.failures.categories import (
 )
 from eatbid.failures.report import render_failure
 from eatbid.ingest.release_models import FailedSourceRelease
+from eatbid.learned_pick.results import LearnedPickValuesResult, ModelImportResult
 from eatbid.mart.models import MartBuildResult
 from eatbid.mart.reaper import ReapReport
 from eatbid.monitoring.runner import MonitoringResult
@@ -78,6 +79,8 @@ class CliApplication(Protocol):
     def next_backfill_window(self, args: argparse.Namespace) -> object: ...
     def next_replay_target(self, args: argparse.Namespace) -> object: ...
     def reap_marts(self, args: argparse.Namespace) -> object: ...
+    def learned_pick_values(self, args: argparse.Namespace) -> object: ...
+    def learned_pick_model_import(self, args: argparse.Namespace) -> object: ...
 
 
 CommandHandler = Callable[
@@ -191,6 +194,15 @@ def _machine_result(method_name: str, result: object) -> dict[str, object] | Non
     if method_name == "reap_marts":
         if not isinstance(result, ReapReport):
             raise TypeError("reap-marts returned an invalid result")
+        return result.to_document()
+    if method_name == "learned_pick_values":
+        if not isinstance(result, LearnedPickValuesResult):
+            raise TypeError("learned-pick-values returned an invalid result")
+        # 값을 만들지 않고 끝난 회차도 까닭을 남긴다. 조용하면 "모형이 없다"와 "켜진 업체가 없다"가 같아 보인다.
+        return result.to_document()
+    if method_name == "learned_pick_model_import":
+        if not isinstance(result, ModelImportResult):
+            raise TypeError("learned-pick-model-import returned an invalid result")
         return result.to_document()
     if method_name == "capture_reference":
         if not isinstance(result, ReferenceCaptureResult):
@@ -337,6 +349,10 @@ COMMAND_METHODS: Mapping[str, str] = {
     "next-backfill-window": "next_backfill_window",
     # 예약 entrypoint다. 다시 시도할 가치가 있는 실패 창 하나를 고르고 아무것도 바꾸지 않는다(EAT-274).
     "next-replay-target": "next_replay_target",
+    # 예약 entrypoint다. 켜진 업체 × 마감 전 하한 90% 공고의 학습 맞춤 값을 새 값 build로 만든다(ADR 0076 결정 4).
+    "learned-pick-values": "learned_pick_values",
+    # 운영자 entrypoint다. 이미지에 실린 연구 동결 모형을 모형 build로 올린다(ADR 0076 2026-12 한시 보완).
+    "learned-pick-model-import": "learned_pick_model_import",
 }
 
 COMMAND_HANDLERS: Mapping[str, CommandHandler] = {
