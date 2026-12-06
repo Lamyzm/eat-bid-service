@@ -1,0 +1,44 @@
+<!doctype html>
+<!--
+  가짜 eaT 공고 상세(입찰정보 칸)다. 확장 시험만을 위한 로컬 페이지이며 eaT 원본 화면 코드·로고·문구를 옮기지 않았다.
+  흉내 내는 것은 확장이 다룰 세 자리의 구조뿐이다(구조 참고: 저장소 밖 F:\eatbid-local\eat-capture\forms\EPTM300M02.xfdl.js).
+  - 공고번호: 잎 DIV의 글자로 DOM에 있다(eaT는 Nexacro라 화면 글자가 잎 요소에 남는다).
+  - 입찰금액 칸: 총액계약은 div_sub19BidInfo04 안의 mse_eftAllAmt 마스크 입력칸이다. 실제 DOM id 꼴은 #270에서
+    실제 화면으로 다시 맞춘다.
+  - 입찰 단추 자리: 확장은 이 단추를 절대 누르지 않는다(ADR 0077). 눌리면 횟수를 세어 시험이 실패로 본다.
+-->
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>가짜 eaT 전자입찰 상세</title>
+  </head>
+  <body>
+    <main id="mainframe.WorkFrame.form">
+      <section id="mainframe.WorkFrame.form.div_main.form.div_baseInfo1.form.div_sub1.form">
+        <div id="mainframe.WorkFrame.form.div_main.form.div_baseInfo1.form.div_sub1.form.sta_elctrnBidNo">
+          <div>공고번호-차수</div>
+        </div>
+        <div id="mainframe.WorkFrame.form.div_main.form.div_baseInfo1.form.div_sub1.form.edt_elctrnBidNo">
+          <div data-testid="fake-bid-number">E000000-000001-0</div>
+        </div>
+      </section>
+      <section id="mainframe.WorkFrame.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form">
+        <label for="mainframe.WorkFrame.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form.mse_eftAllAmt:input">입찰금액(원)</label>
+        <input
+          id="mainframe.WorkFrame.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form.mse_eftAllAmt:input"
+          data-testid="fake-amount"
+          inputmode="numeric"
+          autocomplete="off"
+        />
+      </section>
+      <button id="mainframe.WorkFrame.form.div_main.form.btn_eftPrc" data-testid="fake-bid-button" type="button">입찰</button>
+    </main>
+    <script>
+      // 입찰 단추가 눌린 횟수다. 확장이 이 단추를 누르면 시험이 0이 아닌 값을 보고 실패한다.
+      window.fakeEatBidButtonPresses = 0;
+      document.querySelector('[data-testid="fake-bid-button"]').addEventListener('click', () => {
+        window.fakeEatBidButtonPresses += 1;
+      });
+    </script>
+  </body>
+</html>
