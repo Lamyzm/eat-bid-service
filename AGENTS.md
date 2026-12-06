@@ -33,7 +33,8 @@
    WorkflowTemplate에서 실행한다. Kubernetes CronJob이나 별도 스케줄러를 병존시키지 마라.
 10. **DDL 작성자는 Drizzle 하나뿐이다.** `packages/db` 스키마에서 마이그레이션을 생성해
     커밋한다. 운영에서 `db:push`, 수기 `schema.sql`, ConfigMap DDL을 사용하지 마라.
-11. **모듈러 모놀리스를 유지한다.** 배포 단위는 `web`, `server`, `dataplane` 세 개다.
+11. **모듈러 모놀리스를 유지한다.** 배포 단위는 `web`, `server`, `dataplane`, `extension` 네 개다.
+    `extension`은 사용자 크롬에 설치하는 zip이며 eaT 화면 옆의 사이드 패널만 맡는다(ADR 0078).
     측정된 병목이나 독립 수명주기가 없는 한 마이크로서비스·Kafka·검색 클러스터를 추가하지 마라.
 12. **레거시 호환성을 새 설계에 전염시키지 않는다.** 그린필드 전환에서 보존할 것은
     원본 XML, 검증된 외부 식별자/불변식/테스트, 소스 접근 지식, 명확히 매핑되는 사용자 상태뿐이다.
