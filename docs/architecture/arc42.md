@@ -41,6 +41,9 @@ route-private presentation, application shell, 재사용 사용자 capability와
 Server만 사용자 command와 업무 권위를 처리한다. Dataplane은 eaT 공개 endpoint를 읽고 R2와
 PostgreSQL에 기록한다. 인증 제공자는 사용자 신원을 증명하지만 workspace 권한은 eatbid가 소유한다.
 
+사용자 크롬의 eatbid 확장은 eaT 화면 옆 사이드 패널에서 우리 값을 띄우고, 사용자 본인 세션으로 넣은 금액과 eaT
+판정을 읽어 Server public API로 보낸다([ADR 0078](../adr/0078-browser-extension-as-fourth-deployable.md)).
+
 NeaT 실제 제출, eaT 원본 시스템, 인증 제공자, R2, GitHub/GHCR은 외부다. 자세한 관계는
 [c4.md](c4.md)의 System Context를 따른다.
 
@@ -220,6 +223,9 @@ install 뒤 architecture gate와 semantic mutation tests를 실행하며 image b
 이 root gate는 stack 문서, TypeScript/Python semantic AST, 한국어 테스트 명세, JSON Schema와 generated
 Pydantic drift를 check mode로 검증하고 추적 artifact를 다시 쓰지 않는다. CRLF/LF는 논리 비교에서
 정규화한다. 개별 drift 진단 명령은 `pnpm contracts:check`, `pnpm contracts:python:check`다.
+
+확장(`apps/extension`)은 이미지가 아니라 CI가 만드는 버전 붙은 zip이며 사용자가 압축을 풀어 설치한다. Argo CD가
+배포하지 않는다([ADR 0078](../adr/0078-browser-extension-as-fourth-deployable.md)).
 
 초기 k3d는 단일 장애점이다. R2 raw와 PostgreSQL backup/restore가 생존 전략이며, 고가용성이
 필요해지면 CloudNativePG 또는 managed PostgreSQL과 다중 노드 cluster를 별도 ADR로 선택한다.
