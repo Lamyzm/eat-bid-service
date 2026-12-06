@@ -8,12 +8,21 @@ import type { BaseRelativeBidRate, BidRate, Temporal } from "@eatbid/domain";
 
 import { BID_POSITION_RULE, type BidPositionResult } from "../domain/bid-position-rule";
 import type { MarketPickResult } from "../domain/market-position-pick";
+import { learnedPickVersion } from "../domain/learned-pick-table";
+import type { LearnedFirmCellRecord, LearnedPickDecision } from "./decide-learned-pick";
 import type { AuctionBidPositionRecord } from "./find-auction-bid-position";
 import type { MarketPickDecision } from "./decide-market-pick";
 import type { MorningHabitDecision, MorningHabitPickResult } from "./decide-morning-habit-pick";
 import type { MyBidBoardRecord } from "./get-my-bid-board";
 
-export type BidDisplayMethod = "market-pick" | "national-rule" | "morning-habit";
+/** `learned`는 학습 맞춤(ADR 0076 결정 9)이다. 판은 모형 sha256 앞 12자리다. */
+export type BidDisplayMethod = "market-pick" | "national-rule" | "morning-habit" | "learned";
+
+/**
+ * 복기가 대조하는 방법이다. 학습 맞춤의 복기는 같은 공고의 이번 달 맞춤 값과 나란히 다시 재는 따로 세기라(ADR 0076 결정 12) 이 복기
+ * 화면의 방법 목록에 아직 넣지 않는다 — 장부 reader가 그 줄을 거른다.
+ */
+export type ReviewedDisplayMethod = Exclude<BidDisplayMethod, "learned">;
 
 export interface BidDisplayEntry {
   readonly auctionAttemptId: bigint;
@@ -118,6 +127,49 @@ function habitEntry(
   };
 }
 
+/**
+ * 학습 맞춤 업체 한 곳의 한 장이다. 학습 값은 방법 `learned`, 판은 모형 sha256 앞 12자리, 근거는 학습 단위 달 범위·값 build 계산 시각·
+ * 기억 공고 수다. 물러선 값은 실제로 보인 방법(이번 달 맞춤)으로 남긴다 — 장부는 "무엇을 보였나"라 물러선 사실이 그대로 남는다
+ * (ADR 0076 결정 9).
+ *
+ * 같은 워크스페이스 다른 사업장의 값(`others`)은 남기지 않는다. 복기는 공고마다 이번 달 맞춤 줄 하나를 대조하는데, 이 섞인 조합을 같은
+ * 방법으로 남기면 워크스페이스 맞춤 줄과 섞여 어느 값을 대조했는지 알 수 없다. 따로 셀 방법 이름은 화면 결정(PDR-0013)과 함께 정한다.
+ */
+function learnedEntry(
+  auctionAttemptId: bigint,
+  floorRate: BidRate,
+  decision: LearnedPickDecision | null,
+  firm: LearnedFirmCellRecord | null,
+): BidDisplayEntry | null {
+  if (decision === null || decision.kind === "off" || firm === null) return null;
+  if (firm.state === "learned") {
+    return {
+      auctionAttemptId,
+      method: "learned",
+      methodVersion: learnedPickVersion(firm.model.sha256),
+      floorRate,
+      baseRelativeRates: [firm.position.baseRelativeRate],
+      singleBaseRelativeRate: null,
+      basisPeriod: `${firm.model.trainingFromMonth}~${firm.model.trainingThroughMonth}`,
+      basisObservedThrough: decision.values?.valueBuild?.computedAt ?? null,
+      basisCount: firm.memoryRounds,
+    };
+  }
+  if (firm.state !== "fallback") return null;
+  const { method, window } = decision.fallback;
+  return {
+    auctionAttemptId,
+    method: "market-pick",
+    methodVersion: method.version,
+    floorRate,
+    baseRelativeRates: [firm.position.baseRelativeRate],
+    singleBaseRelativeRate: firm.position.baseRelativeRate,
+    basisPeriod: `${window.fromMonth}~${window.throughMonth}`,
+    basisObservedThrough: null,
+    basisCount: firm.marketRounds,
+  };
+}
+
 const present = (entry: BidDisplayEntry | null): entry is BidDisplayEntry => entry !== null;
 
 /** 오늘 투찰 한 번이 내보낸 금액이다. 88% 행은 화면이 금액 없이 "직접 판단"만 달아 남기지 않는다(PDR-0008 결정 3). */
@@ -132,6 +184,7 @@ export function boardDisplayEntries(record: MyBidBoardRecord): readonly BidDispl
       habitVersion === null ? null : habitEntry(id, floorRate, habitVersion, row.morningHabit),
       marketEntry(id, floorRate, marketBasisOf(record.decision), row.market?.result ?? null),
       ruleEntry(id, floorRate, row.rule),
+      learnedEntry(id, floorRate, record.learned, row.learnedPick?.firm ?? null),
     ].filter(present);
   });
 }

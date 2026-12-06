@@ -124,3 +124,86 @@ describe("오늘 투찰 공개 계약", () => {
     expect(found[0]?.implementationOwner).toBe("server");
   });
 });
+
+describe("오늘 투찰 학습 맞춤 공개 계약", () => {
+  const learnedHead = {
+    state: "on",
+    supplierPartyId: "1946",
+    valueBuild: { computedAt: "2026-12-05T18:10:00Z" },
+    models: [{
+      version: "0123456789ab",
+      trainedBy: "research-freeze",
+      codeVersion: "learned-pick-2026.12.0",
+      openedMonth: "2026-12",
+      trainingFromMonth: "2023-11",
+      trainingThroughMonth: "2026-10",
+      validationMonth: "2026-11",
+      validationRatioToB0: "1.0656",
+    }],
+    confirmation: {
+      fromMonth: "2026-05",
+      throughMonth: "2026-11",
+      evidence: [{
+        scope: "national",
+        expectedWinsRatioToB0: "1.0656",
+        expectedWinsRatioLower: "1.0617",
+        expectedWinsRatioUpper: "1.0696",
+        replayWins: 88139,
+        replayWinsB0: 81597,
+        realizedOverExpected: "0.842",
+        realizedOverExpectedB0: "0.839",
+      }],
+    },
+  };
+  const learnedCell = {
+    firm: {
+      state: "learned",
+      version: "0123456789ab",
+      position: { amount: { amount: "7846211.00", currency: "KRW" }, baseRelativeRate: { value: "89.6040", unit: "percentage-points" } },
+    },
+    others: null,
+  };
+  const withLearned = (head: unknown, cell: unknown) => {
+    const board = boardFixture();
+    return { ...board, learnedPick: head, rows: [{ ...board.rows[0]!, learnedPick: cell }] };
+  };
+
+  test("학습 맞춤을 고르는 include는 한 값도 배열로 받고, 아침 갱신과 함께 고를 수 있으며 어휘 밖 값은 받지 않는다", () => {
+    expect(myBidBoardQuerySchema.parse({ include: "learned-pick" })).toEqual({ include: ["learned-pick"] });
+    expect(myBidBoardQuerySchema.parse({ include: ["morning-habit", "learned-pick"] }))
+      .toEqual({ include: ["morning-habit", "learned-pick"] });
+    expect(myBidBoardQuerySchema.parse({})).toEqual({});
+    expect(myBidBoardQuerySchema.safeParse({ include: "learned" }).success).toBe(false);
+    expect(myBidBoardQuerySchema.safeParse({ include: [] }).success).toBe(false);
+  });
+
+  test("머리와 행의 학습 맞춤 칸을 왕복하고, 요청하지 않은 응답에는 두 key가 없다", () => {
+    const board = withLearned(learnedHead, learnedCell);
+    expect(myBidBoardV1ResponseSchema.parse(board)).toEqual(board);
+    const plain = myBidBoardV1ResponseSchema.parse(boardFixture());
+    expect("learnedPick" in plain).toBe(false);
+    expect(plain.regionPreference === "confirmed" && "learnedPick" in plain.rows[0]!).toBe(false);
+    expect(myBidBoardV1ResponseSchema.parse(withLearned({ state: "off" }, null)).regionPreference).toBe("confirmed");
+  });
+
+  test("물러선 칸은 까닭과 그 업체 혼자의 한 장을, 그것도 없으면 까닭과 맞춤을 못 고른 이유만 싣는다", () => {
+    const fallback = { state: "fallback", fallbackReason: "auction-inputs-changed", position: learnedCell.firm.position };
+    expect(myBidBoardV1ResponseSchema.safeParse(withLearned(learnedHead, { ...learnedCell, firm: fallback })).success).toBe(true);
+    const closed = { state: "not-applicable", fallbackReason: "memory-below-minimum", reasons: ["market-rounds-below-minimum"] };
+    expect(myBidBoardV1ResponseSchema.safeParse(withLearned(learnedHead, { ...learnedCell, firm: closed })).success).toBe(true);
+    const unknownReason = { ...fallback, fallbackReason: "model-stale" };
+    expect(myBidBoardV1ResponseSchema.safeParse(withLearned(learnedHead, { ...learnedCell, firm: unknownReason })).success).toBe(false);
+  });
+
+  test("값마다의 예측 확률이나 기대 낙찰은 싣지 않는다 — 고르는 순간 잰 기대라 낙관적이다", () => {
+    const withExpected = { ...learnedCell, firm: { ...learnedCell.firm, expected: "0.42" } };
+    expect(myBidBoardV1ResponseSchema.safeParse(withLearned(learnedHead, withExpected)).success).toBe(false);
+    const fullHash = { ...learnedCell, firm: { ...learnedCell.firm, version: "0123456789abcdef".repeat(4) } };
+    expect(myBidBoardV1ResponseSchema.safeParse(withLearned(learnedHead, fullHash)).success).toBe(false);
+  });
+
+  test("다른 사업장 칸은 지금 맞춤 칸과 같은 모양이다", () => {
+    const others = boardFixture().rows[0]!.market;
+    expect(myBidBoardV1ResponseSchema.safeParse(withLearned(learnedHead, { ...learnedCell, others })).success).toBe(true);
+  });
+});

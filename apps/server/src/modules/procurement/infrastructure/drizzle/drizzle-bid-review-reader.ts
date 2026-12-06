@@ -13,7 +13,7 @@ import type {
   BidReviewReader,
   BidReviewRoundRecord,
 } from "../../application/bid-review-reader";
-import type { BidDisplayMethod } from "../../application/bid-display-ledger";
+import type { ReviewedDisplayMethod } from "../../application/bid-display-ledger";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../platform/database/unit-of-work";
 import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
@@ -152,7 +152,7 @@ function instant(value: PostgresTimestamp): Temporal.Instant {
   return parsed;
 }
 
-function isMethod(value: string): value is BidDisplayMethod {
+function isMethod(value: string): value is ReviewedDisplayMethod {
   return value === "market-pick" || value === "national-rule" || value === "morning-habit";
 }
 

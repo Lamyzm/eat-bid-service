@@ -8,15 +8,24 @@ import { itemsFilterSchema, itemUnknownFilterSchema } from "../auctions/list-ope
 import { myBidBoardV1ResponseSchema } from "./bid-board.response";
 
 /**
+ * 응답에 더 실을 칸이다. 하나만 보낸 옛 web(`include=morning-habit`)도 그대로 받도록 홑값을 목록으로 펴서 읽는다 — 아침 갱신과
+ * 학습 맞춤을 한 요청에 함께 받아야 화면이 두 번 부르지 않는다.
+ */
+export const bidBoardIncludeSchema = z.preprocess(
+  (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
+  z.array(z.enum(["morning-habit", "learned-pick"])).min(1).max(2),
+);
+
+/**
  * 품목만 받는다. 지역은 저장된 관심 지역을 서버가 읽는다 — 화면이 보낸 지역으로 남의 시장을 펼치지 않게 하는 것은 조합 건수
  * operation과 같은 이유다. 마감 창도 받지 않는다. 창(열린 공고 전부)은 서버 clock 하나로 정해야 화면마다 다른 날을 보지 않는다.
  */
 export const myBidBoardQuerySchema = z.strictObject({
   items: itemsFilterSchema.optional(),
   itemUnknown: itemUnknownFilterSchema.optional(),
-  // 아침 갱신은 요청할 때만 싣는다(응답 key 추가가 배포 중 옛 web을 깨지 않게). 이 query를 모르는 옛 server는 400을 내므로
-  // web은 server가 먼저 배포된 뒤에 보낸다(ADR 0067).
-  include: z.literal("morning-habit").optional(),
+  // 아침 갱신·학습 맞춤은 요청할 때만 싣는다(응답 key 추가가 배포 중 옛 web을 깨지 않게). 이 값을 모르는 옛 server는 400을
+  // 내므로 web은 server가 먼저 배포된 뒤에 보낸다(ADR 0067·0076).
+  include: bidBoardIncludeSchema.optional(),
   // 운영자가 업체 하나를 둘러볼 때만 준다(#251). 등록 사업장과 관심 지역 대신 그 업체 하나와 그 업체가 넣은 지역으로 그린다.
   // 이 query를 모르는 옛 server는 400을 내므로 web은 server가 먼저 배포된 뒤에 보낸다(ADR 0067과 같은 순서).
   firm: positiveBigintTextSchema.optional(),
@@ -30,7 +39,7 @@ export const myBidBoardV1Operations = {
     operationId: "getMyBidBoard",
     implementationOwner: "server",
     summary: "관심 지역의 내일 자정 전 마감 하한율 90·88 공고마다 이번 달 맞춤과 전국 공식 금액을 한 번에 낸다."
-      + " 운영자 전용이다.",
+      + " 요청하면 학습 맞춤 금액도 싣는다. 운영자 전용이다.",
     tags: ["내 계정과 조건"],
     pathSchema: z.undefined(),
     querySchema: myBidBoardQuerySchema.default({}),

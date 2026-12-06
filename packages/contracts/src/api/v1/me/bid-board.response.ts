@@ -1,8 +1,9 @@
-/** @module 책임: 오늘 투찰 화면 한 장의 공개 응답(관심 지역 상태·마감 창·맞춤과 아침 갱신 방법 머리·공고 행)을 소유한다. */
+/** @module 책임: 오늘 투찰 화면 한 장의 공개 응답(관심 지역 상태·마감 창·맞춤·아침 갱신·학습 맞춤 방법 머리·공고 행)을 소유한다. */
 import { z } from "zod";
 
-import { kstDateTextSchema } from "../../../atoms/calendar";
+import { kstDateTextSchema, kstMonthTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
+import { canonicalDecimalTextSchema } from "../../../atoms/decimal";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { eligibilityAreaSchema, maxEligibilityAreaSelection } from "../../../values/eligibility-area";
@@ -42,6 +43,47 @@ export const bidBoardMarketCellSchema = z.discriminatedUnion("state", [
   }),
 ]).meta({ id: "BidBoardMarketCell" });
 
+/** 학습 맞춤의 판이다. 모형 sha256 앞 12자리이고 화면 장부의 판과 같은 값이다(ADR 0076 결정 9). */
+export const learnedPickVersionSchema = z.string().regex(/^[0-9a-f]{12}$/).meta({ id: "LearnedPickVersion" });
+
+/**
+ * 학습 맞춤 업체가 이번 달 맞춤(그 업체 혼자의 한 장)으로 물러선 까닭이다(ADR 0076 결정 6). 공고 내용 바뀜은 값을 계산한 개정본과
+ * 지금 최신 개정본의 입력 열이 다른 것이고, 값 표를 읽지 못함은 값 표 장애다 — 장애로 넣을 공고 전체를 잃지 않으려고 물러선다.
+ */
+export const learnedPickFallbackReasonSchema = z.enum([
+  "model-missing",
+  "value-missing",
+  "auction-inputs-changed",
+  "memory-below-minimum",
+  "registration-unlinked",
+  "learned-data-unavailable",
+]).meta({ id: "LearnedPickFallbackReason" });
+
+const learnedPositionSchema = bidPositionSchema.pick({ amount: true, baseRelativeRate: true });
+
+/**
+ * 학습 맞춤 업체 한 곳이 이 공고에 넣을 한 장이다. 학습 값이거나, 물러선 까닭과 함께 그 업체 혼자의 이번 달 맞춤 값이거나, 그것도
+ * 없으면 까닭만 싣는다. 값마다의 예측 자리 값은 싣지 않는다 — 고르는 순간 잰 기대라 낙관적이다(ADR 0076 결정 8).
+ */
+export const bidBoardLearnedFirmCellSchema = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.literal("learned"), version: learnedPickVersionSchema, position: learnedPositionSchema }),
+  z.strictObject({ state: z.literal("fallback"), fallbackReason: learnedPickFallbackReasonSchema, position: learnedPositionSchema }),
+  z.strictObject({
+    state: z.literal("not-applicable"),
+    fallbackReason: learnedPickFallbackReasonSchema,
+    reasons: z.array(bidPositionMarketPickReasonSchema).min(1).max(5),
+  }),
+]).meta({ id: "BidBoardLearnedFirmCell" });
+
+/**
+ * 하한 90% 공고 한 줄의 학습 맞춤 칸이다. 같은 워크스페이스의 다른 사업장은 학습 맞춤 업체를 뺀 나머지로 지금 계산식을 돌린 값을
+ * 받는다(`others`, 다른 사업장이 없으면 null). 이 섞인 조합은 연구가 검증하지 않아 복기에서 따로 센다(ADR 0076 결정 6).
+ */
+export const bidBoardLearnedPickCellSchema = z.strictObject({
+  firm: bidBoardLearnedFirmCellSchema,
+  others: bidBoardMarketCellSchema.nullable(),
+}).meta({ id: "BidBoardLearnedPickCell" });
+
 export const bidBoardRowSchema = z.strictObject({
   auctionId: positiveBigintTextSchema,
   closesAt: instantTextSchema.nullable(),
@@ -59,6 +101,9 @@ export const bidBoardRowSchema = z.strictObject({
   market: bidBoardMarketCellSchema.nullable(),
   // `include=morning-habit`으로 요청할 때만 싣는다. 기초금액이 없는 공고는 금액을 만들 수 없어 null이다.
   morningHabit: morningHabitCellSchema.nullable().optional(),
+  // `include=learned-pick`으로 요청할 때만 싣는다. 켜진 업체가 없거나, 하한율이 90이 아니거나(88은 지금 규칙), 기초금액이 없으면
+  // null이다.
+  learnedPick: bidBoardLearnedPickCellSchema.nullable().optional(),
 }).meta({ id: "BidBoardRow" });
 
 /**
@@ -72,6 +117,55 @@ export const bidBoardMarketPickSchema = bidPositionMarketPickSchema.omit({ resul
   linkedBusinesses: nonNegativeCountSchema,
   evidence: z.array(bidPositionMarketEvidenceSchema).min(1),
 }).meta({ id: "BidBoardMarketPick" });
+
+/** 학습 맞춤 모형 한 벌의 근거다. 개찰 달마다 모형이 달라 응답에 쓰인 모형만 싣는다(ADR 0076 결정 8). */
+export const learnedPickModelSchema = z.strictObject({
+  version: learnedPickVersionSchema,
+  // 운영 학습으로 만든 모형인지, 연구 동결본을 그대로 옮긴 모형인지다(2026-12는 연구 동결본).
+  trainedBy: z.enum(["operational", "research-freeze"]),
+  codeVersion: z.string().min(1).max(64),
+  openedMonth: kstMonthTextSchema,
+  trainingFromMonth: kstMonthTextSchema,
+  trainingThroughMonth: kstMonthTextSchema,
+  validationMonth: kstMonthTextSchema,
+  // 검증 달 기대 낙찰을 같은 달 이번 달 맞춤(B0) 기대 낙찰로 나눈 값이다.
+  validationRatioToB0: canonicalDecimalTextSchema,
+}).meta({ id: "LearnedPickModel" });
+
+/**
+ * 봉인된 확인 달 성적 한 범위다. 기대 비율은 B0 대비 기대 낙찰과 95% 구간, 재생은 실제 예정가격으로 다시 센 낙찰 수, 보정 상태는
+ * 실현 ÷ 고를 때 기대다(ADR 0027·0076 결정 8). 값마다의 확률 대신 이 상수표가 근거다.
+ */
+export const learnedPickEvidenceSchema = z.strictObject({
+  scope: z.enum(["national", "gimhae"]),
+  expectedWinsRatioToB0: canonicalDecimalTextSchema,
+  expectedWinsRatioLower: canonicalDecimalTextSchema,
+  expectedWinsRatioUpper: canonicalDecimalTextSchema,
+  replayWins: nonNegativeCountSchema,
+  replayWinsB0: nonNegativeCountSchema,
+  realizedOverExpected: canonicalDecimalTextSchema,
+  realizedOverExpectedB0: canonicalDecimalTextSchema,
+}).meta({ id: "LearnedPickEvidence" });
+
+/**
+ * `include=learned-pick`일 때 머리에 한 번 싣는다. 켜진 업체가 없으면 `off`다. 둘러보기는 스위치 대신 고른 업체 하나로 늘 `on`이다 —
+ * 값 읽기는 워크스페이스 구성과 무관하게 같은 업체·같은 공고면 같은 값을 낸다(ADR 0076 결정 6). 값 build가 아직 없으면
+ * `valueBuild`가 null이고 줄은 모두 물러선다.
+ */
+export const bidBoardLearnedPickSchema = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.literal("off") }),
+  z.strictObject({
+    state: z.literal("on"),
+    supplierPartyId: positiveBigintTextSchema,
+    valueBuild: z.strictObject({ computedAt: instantTextSchema }).nullable(),
+    models: z.array(learnedPickModelSchema).max(3),
+    confirmation: z.strictObject({
+      fromMonth: kstMonthTextSchema,
+      throughMonth: kstMonthTextSchema,
+      evidence: z.array(learnedPickEvidenceSchema).min(1).max(2),
+    }),
+  }),
+]).meta({ id: "BidBoardLearnedPick" });
 
 /**
  * 운영자가 `firm`으로 업체 하나를 둘러볼 때만 싣는다(#251, 응답 key는 opt-in으로만 더한다). 공고는 그 업체가 맞춤 창에서 하한
@@ -99,6 +193,8 @@ export const myBidBoardV1ResponseSchema = z.discriminatedUnion("regionPreference
     morningHabit: morningHabitMethodSchema.optional(),
     // `firm`으로 요청할 때만 싣는다. 둘러보기는 관심 지역을 보지 않으므로 늘 이 갈래다.
     browse: bidBoardBrowseSchema.optional(),
+    // `include=learned-pick`으로 요청할 때만 싣는다.
+    learnedPick: bidBoardLearnedPickSchema.optional(),
     // 서버가 열린 공고 목록을 쪽 상한(200건 × 5쪽)까지 따라 읽고 하한율로 거른 결과다.
     rows: z.array(bidBoardRowSchema).max(1000),
     // 쪽 상한에 닿아 늦게 마감하는 공고 일부를 읽지 못했다. 빠졌다는 사실은 화면이 말해야 한다.
@@ -116,3 +212,7 @@ export type BidBoardRowWire = z.infer<typeof bidBoardRowSchema>;
 export type BidBoardMarketCellWire = z.infer<typeof bidBoardMarketCellSchema>;
 export type BidBoardMarketPickWire = z.infer<typeof bidBoardMarketPickSchema>;
 export type BidBoardBrowseWire = z.infer<typeof bidBoardBrowseSchema>;
+export type BidBoardLearnedPickWire = z.infer<typeof bidBoardLearnedPickSchema>;
+export type BidBoardLearnedPickCellWire = z.infer<typeof bidBoardLearnedPickCellSchema>;
+export type BidBoardLearnedFirmCellWire = z.infer<typeof bidBoardLearnedFirmCellSchema>;
+export type LearnedPickFallbackReason = z.infer<typeof learnedPickFallbackReasonSchema>;

@@ -68,6 +68,9 @@ describe("canonical OpenAPI 산출물", () => {
       // 연장·회수는 상태 변경 명령이라 자리 아래 동사 이름 segment다.
       // 운영자가 업체를 찾아 둘러보는 검색과 운영자 계정마다 남는 최근 본 업체다(#251).
       "/api/v1/operator/firms",
+      // 학습 맞춤 스위치다(ADR 0076 결정 7). 켜기는 목록 path의 POST, 끄기는 워크스페이스 아래 동사 이름 segment다.
+      "/api/v1/operator/learned-pick-switches",
+      "/api/v1/operator/learned-pick-switches/{workspaceId}/disabling",
       "/api/v1/operator/market-seats",
       "/api/v1/operator/market-seats/{marketSeatId}/extension",
       "/api/v1/operator/market-seats/{marketSeatId}/revocation",
@@ -86,6 +89,8 @@ describe("canonical OpenAPI 산출물", () => {
         "clearMyBusinessLocation",
         "countMyFilterCombinations",
         "deleteMyFilterCombination",
+        "disableLearnedPick",
+        "enableLearnedPick",
         "extendMarketSeat",
         "findAnalysisConditionOptions",
         "findAnalysisDistribution",
@@ -109,6 +114,7 @@ describe("canonical OpenAPI 산출물", () => {
         "initializeCurrentAccount",
         "listCodes",
         "listEligibilityAreas",
+        "listLearnedPickSwitches",
         "listMyBusinesses",
         "listMyFilterCombinations",
         "listOpenAuctions",

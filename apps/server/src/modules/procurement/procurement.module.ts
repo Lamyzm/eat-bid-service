@@ -7,6 +7,10 @@ import { GetAuctionRoster } from "./application/get-auction-roster";
 import { AuctionRosterController } from "./presentation/http/auction-roster.controller";
 import { AuctionBidPositionController } from "./presentation/http/auction-bid-position.controller";
 import { DecideMarketPick } from "./application/decide-market-pick";
+import { DecideLearnedPick } from "./application/decide-learned-pick";
+import type { LearnedPickReader } from "./application/learned-pick-reader";
+import type { LearnedPickSwitchStore } from "./application/learned-pick-switch-store";
+import { LearnedPickModule } from "./learned-pick.module";
 import { DecideMorningHabitPick } from "./application/decide-morning-habit-pick";
 import type { MorningHabitReader } from "./application/morning-habit-reader";
 import { FindAuctionBidPosition } from "./application/find-auction-bid-position";
@@ -60,6 +64,8 @@ import {
   FLOOR_LINE_READER,
   MY_FLOOR_BID_READER,
   AUCTION_READER,
+  LEARNED_PICK_READER,
+  LEARNED_PICK_SWITCH_STORE,
   AUCTION_ROSTER_READER,
   BID_DISPLAY_LEDGER,
   BID_REVIEW_READER,
@@ -233,13 +239,26 @@ const previewRegionCoverageProvider = {
   useFactory: (reader: EligibilityAreaReader, clock: Clock) => new PreviewRegionCoverage(reader, clock),
 };
 
+// 학습 맞춤은 스위치와 등록 연결을 한 읽기 스냅샷에서 보고, 물러설 값은 공고 상세·오늘 투찰과 같은 맞춤 결정으로 고른다(ADR 0076).
+const decideLearnedPickProvider = {
+  provide: DecideLearnedPick,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, LEARNED_PICK_SWITCH_STORE, LEARNED_PICK_READER, DecideMarketPick],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    switches: LearnedPickSwitchStore,
+    reader: LearnedPickReader,
+    decideMarketPick: DecideMarketPick,
+  ) => new DecideLearnedPick(snapshot, businesses, switches, reader, decideMarketPick),
+};
+
 // 오늘 투찰은 관심 지역을 query가 아니라 저장소에서 읽고(조합 건수와 같은 이유), 맞춤 배수는 공고 상세와 같은 결정 하나를 쓴다.
 // 운영자 둘러보기(#251)는 업체 port로 지역만 정하고 나머지는 같은 port를 쓴다.
 const getMyBidBoardProvider = {
   provide: GetMyBidBoard,
   inject: [
     OPEN_AUCTION_READER, REGION_PREFERENCE_REPOSITORY, DecideMarketPick, DecideMorningHabitPick, CLOCK, QuietBidDisplayLedger,
-    OPERATOR_FIRM_READER,
+    OPERATOR_FIRM_READER, DecideLearnedPick,
   ],
   useFactory: (
     reader: OpenAuctionReader,
@@ -249,7 +268,8 @@ const getMyBidBoardProvider = {
     clock: Clock,
     ledger: QuietBidDisplayLedger,
     firms: OperatorFirmReader,
-  ) => new GetMyBidBoard(reader, regions, decideMarketPick, decideMorningHabit, clock, ledger, firms),
+    decideLearnedPick: DecideLearnedPick,
+  ) => new GetMyBidBoard(reader, regions, decideMarketPick, decideMorningHabit, clock, ledger, firms, decideLearnedPick),
 };
 
 // 복기는 오늘 투찰과 같은 맞춤 결정을 그 달 기준으로 돌린다. 달 목록·회차·장부는 한 스냅샷에서 읽는다.
@@ -287,7 +307,7 @@ const findMyBidObservationsProvider = {
 };
 
 @Module({
-  imports: [OperatorFirmModule],
+  imports: [OperatorFirmModule, LearnedPickModule],
   controllers: [
     AnalysisController,
     FloorLinesController,
@@ -307,6 +327,7 @@ const findMyBidObservationsProvider = {
     findAuctionProvider,
     decideMarketPickProvider,
     decideMorningHabitPickProvider,
+    decideLearnedPickProvider,
     quietBidDisplayLedgerProvider,
     findAuctionBidPositionProvider,
     getMyBidBoardProvider,

@@ -5,7 +5,7 @@
 import type { Temporal } from "@eatbid/domain";
 
 import type { TransactionHandle } from "../../../platform/database/unit-of-work";
-import type { BidDisplayMethod } from "./bid-display-ledger";
+import type { ReviewedDisplayMethod } from "./bid-display-ledger";
 
 export interface BidReviewMonthRecord {
   /** KST 달(`2026-09`)이다. */
@@ -47,7 +47,7 @@ export interface BidReviewRoundRecord {
 
 export interface BidReviewLedgerRecord {
   readonly auctionAttemptId: bigint;
-  readonly method: BidDisplayMethod;
+  readonly method: ReviewedDisplayMethod;
   readonly methodVersion: string;
   readonly floorRate: string;
   /** 화면 숫자 그대로의 기초금액 대비 %다(1번, 있으면 2번). */

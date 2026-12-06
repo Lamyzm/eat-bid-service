@@ -1,0 +1,22 @@
+{
+  "description": "학습 맞춤(K2)이 대상 공고에서 읽는 입찰 시점 관측 열이다. 연구 채점대 OBSERVABLE에서 공고 번호(attempt_id)를 뺀 목록이고 순서도 같다. 서버는 값 줄이 쓴 개정본과 최신 개정본을 이 열로만 견주고, dataplane 특징 코드는 이 열만 읽는다. 양쪽 테스트가 이 파일과 대조한다(ADR 0076 결정 6).",
+  "inputs": [
+    "floor_rate",
+    "base_amount",
+    "announced_kst",
+    "deadline_kst",
+    "opened_kst",
+    "purchaser_organization_id",
+    "eligibility_area",
+    "location_sido",
+    "location_sigungu",
+    "award_method",
+    "planned_price_method",
+    "solo_bid_method",
+    "item",
+    "main_item_restriction",
+    "certification_kind",
+    "announcement_change_kind",
+    "has_category_label"
+  ]
+}
