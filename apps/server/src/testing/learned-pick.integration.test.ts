@@ -111,6 +111,11 @@ async function activateNewValueBuild(owner: ReturnType<typeof postgres>): Promis
   `);
 }
 
+/** 드라이버 오류가 몇 겹으로 감싸여 와도 PostgreSQL 원문(제약 이름)이 보이게 cause를 따라 메시지를 잇는다. */
+function messagesOf(error: unknown): string {
+  return error instanceof Error ? `${error.message} ${messagesOf(error.cause)}` : "";
+}
+
 const learnedDatabase = disposableDatabase({
   task: "issue257-learned-pick",
   migrationApplyCount: 1,
@@ -207,7 +212,8 @@ describe("학습 맞춤 스위치와 화면 장부 PostgreSQL 저장", () => {
             enabledAt: at,
             enabledByPrincipalId: principalId,
             workspaceName: "아버님 워크스페이스",
-            supplierLabel: expect.anything(),
+            // 픽스처 투찰에는 업체 이름 관측(`supplier_label`)이 없어 이름은 비어 있다.
+            supplierLabel: null,
             businessNumber: myBusinessNumber,
             linked: true,
           },
@@ -215,7 +221,7 @@ describe("학습 맞춤 스위치와 화면 장부 PostgreSQL 저장", () => {
       // use case를 거치지 않은 둘째 쓰기도 표의 부분 unique가 막는다.
       const second = await unitOfWork.run((transaction) =>
         store.enable(transaction, { workspaceId, supplierPartyId: RIVAL, actorPrincipalId: principalId, at }))
-        .then(() => "", (error: unknown) => String((error as { cause?: unknown }).cause ?? error));
+        .then(() => "", messagesOf);
       expect(second).toContain("learned_pick_enablement_active_key");
       expect((await runner.run(administer.list())).switches.map((entry) => [entry.supplierPartyId, entry.linked]))
         .toEqual([[MY_SUPPLIER_PARTY_ID, true]]);
