@@ -4,7 +4,7 @@
 - Date: 2026-12-06
 - Supersedes: [ADR 0008](0008-modular-monolith.md)의 "배포 단위는 `web`, `server`, `dataplane` 세 개다" 문장. Server
   모듈러 모놀리스와 나머지 결정은 그대로다. AGENTS.md 정언명령 11을 이 결정에 맞춘다.
-- 관련 작업: #227(브라우저 확장), ADR 0077(금액 칸 채우기 범위, #265)
+- 관련 작업: #227(브라우저 확장), [ADR 0077](0077-extension-fills-amount-on-user-click.md)(금액 칸 채우기 범위)
 - 승인: 사용자(제품 소유자) 결정, 2026-12-06
 
 ## Context
