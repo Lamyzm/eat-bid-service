@@ -479,9 +479,11 @@ GitHub monorepo
 
 - web/server/dataplane은 한 커밋의 Git SHA를 공유한다.
 - dataplane은 같은 Dockerfile·같은 커밋에서 꼴 둘을 만든다. 기본 꼴은 Alpine이고 수집·투영·mart를 돌린다. `learn` 꼴은
-  Debian slim에 `learn` 의존성 그룹(numpy·scipy·CPU torch)을 더해 학습 맞춤 두 entrypoint만 돌린다. PyTorch는 musl 휠을
-  내지 않고, 10분마다 도는 수집 파드까지 약 1GB 더 큰 이미지를 받게 하지 않으려는 것이다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 5).
-  두 꼴 모두 같은 레인·Trivy·서명을 거친다.
+  glibc 바탕(distroless `cc-debian13` + uv가 받는 standalone 파이썬)에 `learn` 의존성 그룹(CPU torch)을 더해 학습 맞춤
+  학습만 돌린다. PyTorch는 musl 휠을 내지 않고, 10분마다 도는 수집 파드까지 약 1GB 더 큰 이미지를 받게 하지 않으려는
+  것이다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 5와 2026-12-06 실측 보완). 두 꼴 모두 같은
+  레인·Trivy·서명을 거친다(matrix 이름 `dataplane-learn`, 이미지 `eatbid-dataplane-learn`). `learn` 꼴에는 셸이 없어 그 꼴로
+  도는 template은 exec 형식 command로 쓴다. 쓰는 workload가 생기는 #284에서 overlay digest 고정을 더한다.
 - `BUILD_SHA`는 그 release commit(소문자 hex 40자)이며 64자 hex도 받는다. 세 이미지와 dataplane
   CLI·run ledger가 같은 계약을 쓴다([`ARCH-DELIVERY.md`](../ARCH-DELIVERY.md) §3). 원본 객체
   해시(content sha256)는 의미가 다른 값이므로 64자 계약을 따로 유지한다.

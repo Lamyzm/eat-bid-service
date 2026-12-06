@@ -85,6 +85,9 @@ PRODUCT_IMAGES = {
     "eatbid-dataplane",
     "eatbid-migration",
 }
+# 릴리스 레인이 빌드·검사·서명하지만 아직 쓰는 workload가 없어 overlay에 고정하지 않는 이미지다(ADR 0076 2026-12-06 보완).
+# 첫 소비자 learned-pick-train(#284)이 overlay 줄·승격 고정 줄을 더하면서 이 집합에서 PRODUCT_IMAGES로 옮긴다.
+BUILT_NOT_YET_CONSUMED = {"eatbid-dataplane-learn"}
 
 
 def _mapping(value: object) -> Mapping[str, object]:
@@ -1867,7 +1870,7 @@ def test_product가_정확히_image_넷을_소비하고_승격한다고_선언�
 
     workflow = yaml.safe_load(BUILD_WORKFLOW.read_text(encoding="utf-8"))
     matrix = workflow["jobs"]["build"]["strategy"]["matrix"]["include"]
-    assert {f"eatbid-{item['app']}" for item in matrix} == PRODUCT_IMAGES
+    assert {f"eatbid-{item['app']}" for item in matrix} == PRODUCT_IMAGES | BUILT_NOT_YET_CONSUMED
     promote = next(
         step
         for step in workflow["jobs"]["promote"]["steps"]

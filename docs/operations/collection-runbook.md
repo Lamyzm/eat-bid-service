@@ -640,3 +640,36 @@ replay로 해소돼도 미반영 표시는 다음 poll-open 스냅샷 build까�
   예약에 맡긴다.
 - 배포 주의: 이 변경의 마이그레이션(`mart.build` 열 추가)은 mart build가 도는 동안 `lock_timeout` 5초에 걸려 실패한다.
   20:40 회차가 끝난 뒤(대략 21:30 이후, workflow 목록으로 확인)나 예약 회차 사이의 주말에 배포한다.
+
+### 4.12 학습 맞춤 값이 지난 회차를 반영하지 못했다 — `learned-pick-value-lag` (2026-12-06, #256, ADR 0076)
+
+`eatbid-learned-pick-values`가 매일 17:10·21:10 KST에 켜진 업체 × 마감 전 하한 90% 공고의 값 build를 만든다. 이 기대는
+가장 최근에 지난 회차(여유 2시간 뒤) 시각에 활성 모형과 켜진 업체가 있었는데, 활성 값 build가 그 회차 전 최신 발행이나
+마지막 스위치 변경·모형 활성화를 반영하지 못했을 때 열린다. 입력이 그대로면 값 build는 새로 생기지 않으므로 "build가
+하루 넘게 안 바뀜"은 장애가 아니다. 서버는 값이 없거나 공고 내용이 바뀐 곳에서 지금 계산식 값으로 물러선다.
+
+- 먼저 그 회차가 돌았는지 본다. `argo list -n eatbid --prefix eatbid-learned-pick-values` — 실패면 로그의 마지막 JSON 한 줄
+  (`status`·`reason`)과 오류를 본다. Pending으로 오래 섰으면 mutex `eatbid-mart-build`를 누가 쥐었는지 본다(§4.4).
+- 활성 값 build와 입력 발행(읽기 전용):
+
+  ```sql
+  select b.build_id, b.status, b.activated_at, b.publication_id, p.activated_at as input_published_at, b.row_count
+    from mart.build b left join ingest.publication p using (publication_id)
+   where b.mart_name = 'learned_pick_value'
+   order by b.build_id desc limit 5;
+  ```
+
+- 손으로 한 번 다시 돌린다(예약을 기다리지 않음). 같은 mutex를 잡으므로 업무 시간에는 poll-open 스냅샷 단계 뒤에 선다.
+
+  ```powershell
+  argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint learned-pick-values
+  ```
+
+- 2026-12에는 운영 학습이 없다(ADR 0076 2026-12 한시 보완). 그달 모형은 이미지에 실린 연구 동결본을 운영자가 한 번 올린다.
+  활성 모형이 없으면 값 회차는 `no-active-model`로 건너뛰고 이 기대도 울리지 않는다. 운영 DB 쓰기라 사람이 정한 뒤에만 부른다.
+
+  ```powershell
+  argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint learned-pick-model-import -p frozen-month=2026-12
+  ```
+
+  2027-01부터는 `learned-pick-train`(#284)이 매달 3일 새벽에 모형을 만들고, "그달 모형 없음" 기대가 함께 들어온다.
