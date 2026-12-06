@@ -81,7 +81,10 @@ export const LEARNED_PICK_CONFIRMATION = {
   readonly evidence: readonly LearnedPickEvidence[];
 };
 
-/** 화면 장부와 응답의 판이다. 모형 sha256 앞 12자리다(ADR 0076 결정 9). */
+/**
+ * 화면 장부와 응답의 판이다. 저장된 weights 바이트의 sha256(`model_sha256`) 앞 12자리다(ADR 0076 결정 9). 연구 동결본과 운영
+ * 학습본이 같은 규칙이다 — 연구 동결 파일의 sha(`research_freeze_sha256`)로 바꾸면 같은 가중치가 학습 주체에 따라 다른 판이 된다.
+ */
 export function learnedPickVersion(modelSha256: string): string {
   return modelSha256.slice(0, 12);
 }

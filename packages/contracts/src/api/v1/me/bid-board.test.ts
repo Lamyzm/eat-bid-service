@@ -189,7 +189,7 @@ describe("오늘 투찰 학습 맞춤 공개 계약", () => {
   test("물러선 칸은 까닭과 그 업체 혼자의 한 장을, 그것도 없으면 까닭과 맞춤을 못 고른 이유만 싣는다", () => {
     const fallback = { state: "fallback", fallbackReason: "auction-inputs-changed", position: learnedCell.firm.position };
     expect(myBidBoardV1ResponseSchema.safeParse(withLearned(learnedHead, { ...learnedCell, firm: fallback })).success).toBe(true);
-    const closed = { state: "not-applicable", fallbackReason: "memory-below-minimum", reasons: ["market-rounds-below-minimum"] };
+    const closed = { state: "not-applicable", fallbackReason: "no-value", reasons: ["market-rounds-below-minimum"] };
     expect(myBidBoardV1ResponseSchema.safeParse(withLearned(learnedHead, { ...learnedCell, firm: closed })).success).toBe(true);
     const unknownReason = { ...fallback, fallbackReason: "model-stale" };
     expect(myBidBoardV1ResponseSchema.safeParse(withLearned(learnedHead, { ...learnedCell, firm: unknownReason })).success).toBe(false);

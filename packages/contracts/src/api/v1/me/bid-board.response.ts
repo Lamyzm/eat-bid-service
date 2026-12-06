@@ -49,12 +49,13 @@ export const learnedPickVersionSchema = z.string().regex(/^[0-9a-f]{12}$/).meta(
 /**
  * 학습 맞춤 업체가 이번 달 맞춤(그 업체 혼자의 한 장)으로 물러선 까닭이다(ADR 0076 결정 6). 공고 내용 바뀜은 값을 계산한 개정본과
  * 지금 최신 개정본의 입력 열이 다른 것이고, 값 표를 읽지 못함은 값 표 장애다 — 장애로 넣을 공고 전체를 잃지 않으려고 물러선다.
+ * 값 없음은 그 달 모형은 있는데 값 줄이 없는 것이다. 기억 공고가 문턱보다 적어 값을 만들지 않은 것도 여기에 든다 — 값 표는 문턱을 넘은
+ * 줄만 두므로 둘을 가르려면 dataplane의 기억 창을 서버가 다시 세야 하고, 화면은 까닭을 보이지 않는다(2026-12 판단, #257).
  */
 export const learnedPickFallbackReasonSchema = z.enum([
   "model-missing",
-  "value-missing",
+  "no-value",
   "auction-inputs-changed",
-  "memory-below-minimum",
   "registration-unlinked",
   "learned-data-unavailable",
 ]).meta({ id: "LearnedPickFallbackReason" });

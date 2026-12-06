@@ -3,7 +3,8 @@
  * 이번 달 맞춤·같은 워크스페이스 다른 사업장의 맞춤을 한 번 모은 뒤, 그것을 공고 한 줄의 학습 맞춤 칸으로 바꾸는 일을 소유한다
  * (ADR 0076 결정 6·7).
  *
- * 값 자체는 dataplane이 계산해 mart에 두었다. 이 모듈은 고르지 않고, 그 값을 낼지 물러설지만 정한다.
+ * 값 자체는 dataplane이 계산해 mart에 두었다. 이 모듈은 고르지 않고, 그 값을 낼지 물러설지만 정한다. 다만 같은 워크스페이스
+ * 사업장끼리 한 공고에 같은 금액이 나가지 않게 다른 사업장 칸을 고쳐 쓰는 일은 여기서 한다 — 두 값이 처음 만나는 곳이 여기다.
  */
 import type { BidRate, Money } from "@eatbid/domain";
 
@@ -24,9 +25,8 @@ import type { LearnedPickSwitchStore } from "./learned-pick-switch-store";
 /** 학습 맞춤 업체가 지금 계산식으로 물러선 까닭이다. 공개 계약의 enum과 같은 값이다. */
 export type LearnedPickFallbackReason =
   | "model-missing"
-  | "value-missing"
+  | "no-value"
   | "auction-inputs-changed"
-  | "memory-below-minimum"
   | "registration-unlinked"
   | "learned-data-unavailable";
 
@@ -139,7 +139,8 @@ type LearnedLookupOutcome =
 
 /**
  * 물러선 까닭의 순서다. 등록이 끊겼거나 값 표를 읽지 못했으면 값 줄을 볼 수 없다. 값 줄이 없을 때는 모형이 없는 것이 먼저다 — 모형이
- * 없으면 기억이 몇 건이든 값이 없다. 기억 70건 미만은 학습 맞춤과 이번 달 맞춤이 같은 문턱이라 그 업체 혼자의 맞춤 결정으로 가린다.
+ * 없으면 기억이 몇 건이든 값이 없다. 모형이 있는데 값 줄이 없으면 기억 문턱 미달이든 다른 까닭이든 값 없음 하나다. 둘을 가르려면
+ * dataplane이 값을 만들 때 쓴 기억 창을 서버가 다시 세야 하는데, 그 창과 어긋나면 까닭이 틀린다(2026-12 판단, #257).
  */
 function lookupOf(decision: Extract<LearnedPickDecision, { kind: "on" }>, auctionAttemptId: bigint): LearnedLookupOutcome {
   const fallback = (reason: LearnedPickFallbackReason): LearnedLookupOutcome => ({ kind: "fallback", reason });
@@ -149,10 +150,7 @@ function lookupOf(decision: Extract<LearnedPickDecision, { kind: "on" }>, auctio
   if (lookup?.kind === "value") return lookup;
   if (lookup?.kind === "auction-inputs-changed") return fallback("auction-inputs-changed");
   if (lookup !== undefined && !lookup.modelAvailable) return fallback("model-missing");
-  if (decision.fallback.kind === "not-applicable" && decision.fallback.reasons.includes("market-rounds-below-minimum")) {
-    return fallback("memory-below-minimum");
-  }
-  return fallback("value-missing");
+  return fallback("no-value");
 }
 
 /**
@@ -166,25 +164,33 @@ export function learnedPickFor(
   if (decision.kind === "off") return null;
   const { baseAmount, floorRate } = auction;
   if (floorRate === null || floorRate !== LEARNED_PICK_FLOOR_RATE) return null;
-  const others = decision.others === null ? null : marketPickCellFor(decision.others, { baseAmount, floorRate });
-  const lookup = lookupOf(decision, auction.auctionAttemptId);
+  const firm = firmCellOf(decision, auction.auctionAttemptId, { baseAmount, floorRate });
+  const marketCell = decision.others === null ? null : marketPickCellFor(decision.others, { baseAmount, floorRate });
+  const others = marketCell === null || firm.state === "not-applicable" ? marketCell : apartFromFirm(marketCell, firm.position.amount);
+  return { firm, others };
+}
+
+function firmCellOf(
+  decision: Extract<LearnedPickDecision, { kind: "on" }>,
+  auctionAttemptId: bigint,
+  auction: { readonly baseAmount: Money; readonly floorRate: BidRate },
+): LearnedFirmCellRecord {
+  const { baseAmount, floorRate } = auction;
+  const lookup = lookupOf(decision, auctionAttemptId);
   if (lookup.kind === "value") {
     const multiple = multipleText(lookup.multipleTenThousandths);
     return {
-      firm: {
-        state: "learned",
-        model: lookup.model,
-        memoryRounds: lookup.memoryRounds,
-        position: {
-          amount: positionAmount(baseAmount, floorRate, multiple),
-          baseRelativeRate: positionBaseRelativeRate(floorRate, multiple),
-        },
+      state: "learned",
+      model: lookup.model,
+      memoryRounds: lookup.memoryRounds,
+      position: {
+        amount: positionAmount(baseAmount, floorRate, multiple),
+        baseRelativeRate: positionBaseRelativeRate(floorRate, multiple),
       },
-      others,
     };
   }
   const result = marketPickFor(decision.fallback, { baseAmount, floorRate });
-  const firm: LearnedFirmCellRecord = result.state === "applicable"
+  return result.state === "applicable"
     ? {
       state: "fallback",
       reason: lookup.reason,
@@ -192,5 +198,43 @@ export function learnedPickFor(
       marketRounds: result.marketRounds,
     }
     : { state: "not-applicable", reason: lookup.reason, reasons: result.reasons };
-  return { firm, others };
+}
+
+/** 금액은 모두 소수 둘째 자리 canonical 표기라 소수점을 뗀 정수로 견준다. */
+function centsOf(money: Money): bigint {
+  return BigInt(money.amount.replace(".", ""));
+}
+
+function sameAmount(left: Money, right: Money): boolean {
+  return left.currency === right.currency && left.amount === right.amount;
+}
+
+/**
+ * 같은 워크스페이스 사업장끼리 한 공고에 원 단위까지 같은 금액을 내지 않는다. 학습 업체 값과 다른 사업장 맞춤은 따로 고르지만 같은
+ * 0.0001 배수 격자를 쓰므로 같은 배수가 나올 수 있고, 같은 금액 두 장은 덮는 구간을 넓히지 못한 채 서로의 낙찰만 나눈다.
+ *
+ * 학습 업체 금액(학습 값이든 물러선 한 장이든)은 그대로 두고, 다른 사업장 칸에서 그 금액과 같은 자리(두 장·한 장)를 첫 예비 자리로
+ * 바꾼다. 예비는 이미 고른 자리에서 떨어뜨려 기대 순으로 고른 다음 자리다(PDR-0008). 두 장은 낮은 금액이 1번이 되게 다시 세우고, 쓴
+ * 예비는 예비 목록에서 뺀다. 예비는 고른 자리(두 장·한 장 모두)에서 0.0005 이상 떨어져 있어 겹친 자리가 있으면 첫 예비를 늘 쓸 수
+ * 있다 — 그래도 못 찾으면 같은 금액을 내느니 실패를 올린다.
+ */
+export function apartFromFirm(cell: MarketPickCell, firmAmount: Money): MarketPickCell {
+  const { result } = cell;
+  if (result.state !== "applicable") return cell;
+  const clashes = (position: { readonly amount: Money }) => sameAmount(position.amount, firmAmount);
+  if (!result.positions.some(clashes) && !clashes(result.single)) return cell;
+  const kept = result.positions.filter((position) => !clashes(position));
+  const replacement = cell.spares.find((spare) =>
+    !clashes(spare) && !kept.some((position) => sameAmount(position.amount, spare.amount)));
+  if (replacement === undefined) throw new Error("학습 업체 금액과 겹친 다른 사업장 자리를 대신할 예비 자리가 없다");
+  const swap = (position: MarketPickPosition): MarketPickPosition => clashes(position)
+    ? { order: position.order, amount: replacement.amount, baseRelativeRate: replacement.baseRelativeRate }
+    : position;
+  const positions = result.positions.map(swap)
+    .sort((left, right) => (centsOf(left.amount) < centsOf(right.amount) ? -1 : centsOf(left.amount) > centsOf(right.amount) ? 1 : 0))
+    .map((position, index) => ({ ...position, order: index + 1 }));
+  return {
+    result: { ...result, positions, single: swap(result.single) },
+    spares: cell.spares.filter((spare) => spare !== replacement).map((spare, index) => ({ ...spare, order: index + 3 })),
+  };
 }

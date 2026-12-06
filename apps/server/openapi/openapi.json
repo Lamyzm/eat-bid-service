@@ -4636,9 +4636,8 @@
       "LearnedPickFallbackReason": {
         "enum": [
           "model-missing",
-          "value-missing",
+          "no-value",
           "auction-inputs-changed",
-          "memory-below-minimum",
           "registration-unlinked",
           "learned-data-unavailable"
         ],

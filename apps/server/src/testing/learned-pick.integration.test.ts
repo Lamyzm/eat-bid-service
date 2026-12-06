@@ -11,6 +11,7 @@ import { DrizzleRegisteredBusinessReader } from "../modules/account/infrastructu
 import { AdministerLearnedPickSwitch } from "../modules/procurement/application/administer-learned-pick-switch";
 import type { LearnedPickModelRecord } from "../modules/procurement/application/learned-pick-reader";
 import { kstMonth } from "../modules/procurement/domain/kst-month";
+import { learnedPickVersion } from "../modules/procurement/domain/learned-pick-table";
 import {
   DrizzleBidDisplayLedger,
   type BidDisplayLedgerDatabase,
@@ -27,7 +28,10 @@ const KIMHAE = 4901n;
 const MODEL_BUILD = 701n;
 const OLD_VALUE_BUILD = 711n;
 const VALUE_BUILD = 712n;
-const modelSha256 = "0123456789abcdef".repeat(4);
+// 시드 가중치 바이트 'npz'의 sha256이다. 장부 판은 연구 동결본이든 운영 학습본이든 저장된 weights의 sha256 앞 12자리다 — 연구 동결
+// 파일의 sha(`research_freeze_sha256`)는 일부러 다른 값으로 둬 판이 그쪽을 쓰지 않는지 함께 가른다.
+const modelSha256 = "207040fa141238a4f7268fe56968eb205c799bd18b71ff34169713e15f1a00c2";
+const researchFreezeSha256 = "5".repeat(64);
 const sha = (character: string) => character.repeat(64);
 
 /**
@@ -82,7 +86,7 @@ const learnedSeed = `
      lambda_value, chosen_step, train_unit_count, past_round_count,
      memory_window_months, memory_minimum_rounds, torch_version, torch_seed, numpy_seed)
   values (${MODEL_BUILD}, '2026-09-01', '\\x6e707a'::bytea, 'npz-v1', '${modelSha256}', 'research-freeze',
-      '${modelSha256}', 'c31b5654dfefd367', '2023-08-01', '2026-07-01', '2026-08-01', 1.047613,
+      '${researchFreezeSha256}', 'c31b5654dfefd367', '2023-08-01', '2026-07-01', '2026-08-01', 1.047613,
       1.0000, 600, 52194, 282436, 3, 70, null, 7, 20261204);
   insert into mart.learned_pick_value
     (build_id, supplier_party_id, auction_attempt_id, auction_revision_id,
@@ -163,6 +167,11 @@ describe("학습 맞춤 값 PostgreSQL 읽기", () => {
       const first = after.byAuction.get(8101n);
       const last = after.byAuction.get(8109n);
       expect(first?.kind === "value" && last?.kind === "value" && first.model === last.model).toBe(true);
+      // 판은 저장된 weights 바이트에서 다시 센 sha256의 앞 12자리와 같다.
+      const [stored] = await owner<{ version: string }[]>`
+        select left(encode(sha256(weights), 'hex'), 12) as version from mart.learned_pick_model where build_id = ${MODEL_BUILD.toString()}
+      `;
+      expect(first?.kind === "value" ? learnedPickVersion(first.model.sha256) : null).toBe(stored!.version);
 
       // 다른 업체의 값은 없다. 물을 공고가 없어도 머리에 실을 값 build는 읽는다.
       expect((await reader.read({ supplierPartyId: RIVAL, auctionAttemptIds: [8101n] })).byAuction.get(8101n))
@@ -220,7 +229,7 @@ describe("학습 맞춤 스위치와 화면 장부 PostgreSQL 저장", () => {
           from app.learned_pick_enablement order by learned_pick_enablement_id
       `]).toEqual([{ firm: MY_SUPPLIER_PARTY_ID.toString(), disabled: true, by: principalId.toString() }]);
 
-      // 장부 method 체크가 `learned`를 받는다(#254 마이그레이션). 판은 모형 sha256 앞 12자리다.
+      // 장부 method 체크가 `learned`를 받는다(#254 마이그레이션). 판은 저장된 weights의 sha256 앞 12자리다.
       const ledger = new DrizzleBidDisplayLedger(database as unknown as BidDisplayLedgerDatabase);
       await ledger.record({
         workspaceId,
@@ -228,7 +237,7 @@ describe("학습 맞춤 스위치와 화면 장부 PostgreSQL 저장", () => {
         entries: [{
           auctionAttemptId: 8101n,
           method: "learned",
-          methodVersion: modelSha256.slice(0, 12),
+          methodVersion: learnedPickVersion(modelSha256),
           floorRate: bidRate(canonicalDecimal("90.000", 3)),
           baseRelativeRates: [baseRelativeBidRate(canonicalDecimal("89.6040", 4))],
           singleBaseRelativeRate: null,
@@ -240,7 +249,7 @@ describe("학습 맞춤 스위치와 화면 장부 PostgreSQL 저장", () => {
       expect([...await owner`
         select method, method_version, first_base_relative_rate::text as first, single_base_relative_rate as single, basis_count
           from app.bid_display_record
-      `]).toEqual([{ method: "learned", method_version: "0123456789ab", first: "89.6040", single: null, basis_count: 412 }]);
+      `]).toEqual([{ method: "learned", method_version: "207040fa1412", first: "89.6040", single: null, basis_count: 412 }]);
     });
   }, 240_000);
 });
