@@ -1,5 +1,5 @@
 /**
- * @module 책임: eaT 탭의 content script와 사이드 패널이 주고받는 메시지 이름 둘을 소유한다. 두 칸(eat-adapter, panel)이 모두 judge만
+ * @module 책임: eaT 탭의 content script와 사이드 패널이 주고받는 메시지 이름과 넣기 답의 모양을 소유한다. 두 칸(eat-adapter, panel)이 모두 judge만
  * 부를 수 있어 이름을 여기 한 곳에 둔다.
  */
 
@@ -8,3 +8,18 @@ export const READ_EAT_PAGE = 'eatbid:read-eat-page';
 
 /** content script가 eaT 화면의 읽기가 바뀌었다고 알린다. 패널은 다시 묻는다 — 알림에 값을 싣지 않아 늦게 온 알림이 새 값을 덮지 않는다. */
 export const EAT_PAGE_CHANGED = 'eatbid:eat-page-changed';
+
+/**
+ * content script가 같은 공고·같은 업체인 채 금액 칸 쪽만 바뀌었다고 알린다. 패널은 Server에 다시 묻지 않고 읽기만 다시 해 그린다 —
+ * 사용자가 칸에 칠 때마다 값을 다시 물으면 값 표시 장부가 부풀어 오른다.
+ */
+export const EAT_AMOUNT_CHANGED = 'eatbid:eat-amount-changed';
+
+/**
+ * 패널이 금액 넣기를 부탁한다(사용자가 단추를 눌렀을 때만, ADR 0077 조건 1). `bidNo`는 값의 공고번호다 — 페이지 쪽이 그 순간 열린
+ * 공고번호와 다시 맞춘다. 답은 `FillReply`다.
+ */
+export const FILL_EAT_AMOUNT = 'eatbid:fill-eat-amount';
+
+/** 넣기 부탁의 답이다. 넣었는지는 이 답이 아니라 칸을 다시 읽어 판정한다(조건 4). `refused`의 `reason`은 기록용이다. */
+export type FillReply = { readonly outcome: 'done' } | { readonly outcome: 'refused'; readonly reason: string };

@@ -2,12 +2,13 @@ import { describe, expect, test } from 'bun:test';
 
 import type { BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';
 
+import type { EatPageReading } from './eat-page';
 import { formatKstDeadline, formatPercent, formatWon, nextRequest, panelView, type PanelFacts } from './panel-view';
 
 const FIRM = { businessNumber: '9000000016', name: '청솔푸드' };
-const READING = { screen: 'bid', bidNo: 'E261204-702470-0', firm: FIRM, ability: { able: true } } as const;
+const READING = { screen: 'bid', bidNo: 'E261204-702470-0', firm: FIRM, ability: { able: true }, amount: null } as const;
 /** 공고 목록처럼 상세가 아닌 화면이다. */
-const LIST = { screen: null, bidNo: null, firm: FIRM, ability: null } as const;
+const LIST = { screen: null, bidNo: null, firm: FIRM, ability: null, amount: null } as const;
 const SIGNED_IN = { kind: 'signed-in', account: 't***@example.com' } as const;
 const MATCHED = { kind: 'matched', businessId: '41', label: '청솔푸드' } as const;
 const AUCTION = {
@@ -65,6 +66,10 @@ describe('패널 한 장', () => {
         auction: { organization: '김해수남고등학교', bidNo: 'E261204-702470-0', meta: '하한 90% · 12월 9일 10:00 마감' },
         percent: '89.217',
         won: '3,532,994',
+        copy: '3532994',
+        // 이 읽기에는 금액 칸이 없어 넣기는 꺼지고 복사만 남는다.
+        fill: null,
+        result: null,
       },
     });
   });
@@ -121,6 +126,26 @@ describe('eaT가 사업자번호를 상세 화면에만 둘 때', () => {
     expect(panelView({ reading: closed, session: SIGNED_IN }).bidPlace).toEqual({ screen: 'bid', ability: { able: false, reason: '마감된 공고' } });
     const viewOnly = { ...READING, screen: 'view-only' } as const;
     expect(panelView({ reading: viewOnly, session: SIGNED_IN }).bidPlace).toEqual({ screen: 'view-only', ability: { able: true } });
+  });
+});
+
+describe('금액 넣기와 넣은 뒤', () => {
+  const FIELD = { contract: 'total', editable: true, value: '0', text: '0', bidRate: null } as const;
+  const BID = { ...READING, amount: { baseAmount: '3960000', field: FIELD } };
+  const facts = (reading: EatPageReading, filledBidNo?: string): PanelFacts =>
+    ({ reading, session: SIGNED_IN, match: MATCHED, value: answered(VALUE), ...(filledBidNo === undefined ? {} : { filledBidNo }) });
+  const valueBody = (view: ReturnType<typeof panelView>) => (view.body.kind === 'value' ? view.body : null);
+
+  test('넣을 조건이 맞으면 그 공고번호와 원 금액으로 넣기를 켠다', () => {
+    expect(valueBody(panelView(facts(BID)))?.fill).toEqual({ bidNo: 'E261204-702470-0', amount: '3532994' });
+    expect(valueBody(panelView(facts(BID)))?.result).toBeNull();
+  });
+
+  test('넣기를 누른 공고에서만 다시 읽은 칸과 대조한다', () => {
+    const filled = { ...BID, amount: { baseAmount: '3960000', field: { ...FIELD, value: '3532994', text: '3532994', bidRate: '89.217' } } };
+    expect(valueBody(panelView(facts(filled)))?.result).toBeNull();
+    expect(valueBody(panelView(facts(filled, 'E261204-702470-0')))?.result).toEqual({ state: 'filled', fieldAmount: '3532994' });
+    expect(valueBody(panelView(facts(BID, 'E261204-702470-0')))?.result).toEqual({ state: 'differs', fieldAmount: '0' });
   });
 });
 

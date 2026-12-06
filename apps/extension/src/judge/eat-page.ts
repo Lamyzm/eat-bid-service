@@ -6,7 +6,10 @@
 import { normalizeBusinessNumber } from '@eatbid/contracts/atoms/business-number';
 import { readEatBidNumber } from '@eatbid/contracts/atoms/eat-bid-number';
 
-import type { EatPageState } from './eat-page-state';
+import { amountFromState, parseEatAmount, type EatAmountReading } from './eat-amount';
+import { screenOf, type EatPageState, type EatScreen } from './eat-page-state';
+
+export { screenOf, type EatScreen } from './eat-page-state';
 
 /** eaT에 로그인한 업체다. 사업자번호는 우리 등록과 맞추는 데만 쓴다 — 다른 업체 정보는 읽지 않는다(#270). */
 export interface EatLoginFirm {
@@ -20,43 +23,26 @@ export interface EatLoginFirm {
 }
 
 /**
- * 공고 상세 화면의 종류다. 금액 칸과 입찰 단추는 내공고현황에서 연 상세(`bid`)에만 있다. 전체공고현황에서 연 상세(`view-only`)는
- * 같은 공고를 보여 주지만 넣을 수 없는 화면이다.
- */
-export type EatScreen = 'bid' | 'view-only';
-
-/**
  * eaT가 그 업체에게 낸 판정이다. 금액 칸이 보여도 넣을 수 있다는 뜻이 아니다 — 마감 공고에서도 금액 칸은 켜져 있다(실측). 사유는
  * eaT가 쓴 글 그대로이고 비었으면 null이다.
  */
 export type EatBidAbility = { readonly able: true } | { readonly able: false; readonly reason: string | null };
 
-/** 탭 하나에서 읽은 것이다. 공고 상세가 아니면 화면·공고번호·판정이, eaT에 로그인하지 않았으면 업체가 null이다. */
+/**
+ * 탭 하나에서 읽은 것이다. 공고 상세가 아니면 화면·공고번호·판정·금액 쪽이, eaT에 로그인하지 않았으면 업체가 null이다.
+ * 금액 쪽(`amount`)은 사용자가 칸에 치는 동안에도 바뀐다 — 어느 공고·어느 업체인지(앞의 넷)와 따로 본다.
+ */
 export interface EatPageReading {
   readonly screen: EatScreen | null;
   readonly bidNo: string | null;
   readonly firm: EatLoginFirm | null;
   readonly ability: EatBidAbility | null;
+  readonly amount: EatAmountReading | null;
 }
 
 const BUSINESS_NUMBER_DIGITS = /^[0-9]{10}$/u;
 /** eaT 업체 코드는 숫자다(실측 여섯 자리). 비었거나 숫자가 아니면 로그인하지 않은 것으로 본다. */
 const FIRM_CODE = /^[0-9]+$/u;
-
-/**
- * 폼 주소의 마지막 이름으로 화면을 가른다. MDI 창 이름(`win<숫자>`)은 열 때마다 달라 쓰지 않는다. 모르는 폼은 상세가 아닌 것으로
- * 보고 그 화면의 값을 읽지 않는다 — 다른 화면의 같은 이름 칸을 공고번호로 믿지 않기 위해서다.
- */
-const SCREEN_FORMS: Readonly<Record<string, EatScreen>> = Object.freeze({
-  'EPTM300M02.xfdl': 'bid',
-  'EPTM301M02.xfdl': 'view-only',
-});
-
-export function screenOf(screenUrl: string | null): EatScreen | null {
-  if (screenUrl === null) return null;
-  const form = screenUrl.split(/[/:]/u).at(-1) ?? '';
-  return SCREEN_FORMS[form] ?? null;
-}
 
 function trimmed(text: string | null): string | null {
   const value = text?.trim() ?? '';
@@ -86,6 +72,7 @@ export function readingFromState(state: EatPageState): EatPageReading {
     bidNo: onDetail && state.bidNumber !== null ? readEatBidNumber(state.bidNumber) : null,
     firm,
     ability,
+    amount: onDetail ? amountFromState(state, screen === 'bid') : null,
   };
 }
 
@@ -95,7 +82,10 @@ function sameAbility(left: EatBidAbility | null, right: EatBidAbility | null): b
   return left.able || (right.able === false && left.reason === right.reason);
 }
 
-/** 같은 읽기인지다. 화면이 다시 그려질 때마다 패널을 깨우지 않으려고 본다. */
+/**
+ * 같은 공고·같은 업체의 읽기인지다(금액 쪽은 보지 않는다). 다르면 패널이 Server에 다시 묻고, 같으면 금액 쪽만 다시 그린다 — 사용자가
+ * 칸에 칠 때마다 값을 다시 물으면 값 표시 장부가 부풀어 오른다.
+ */
 export function sameReading(left: EatPageReading, right: EatPageReading): boolean {
   return left.screen === right.screen
     && left.bidNo === right.bidNo
@@ -130,14 +120,15 @@ function parseAbility(value: unknown): EatBidAbility | null | undefined {
  */
 export function parseEatPageReading(value: unknown): EatPageReading | null {
   if (typeof value !== 'object' || value === null) return null;
-  const candidate = value as { screen?: unknown; bidNo?: unknown; firm?: unknown; ability?: unknown };
+  const candidate = value as { screen?: unknown; bidNo?: unknown; firm?: unknown; ability?: unknown; amount?: unknown };
   const screen = candidate.screen === 'bid' || candidate.screen === 'view-only' ? candidate.screen : candidate.screen === null ? null : undefined;
   const bidNo = typeof candidate.bidNo === 'string' ? readEatBidNumber(candidate.bidNo) : null;
   const firm = parseFirm(candidate.firm);
   const ability = parseAbility(candidate.ability);
-  if (screen === undefined || firm === undefined || ability === undefined) return null;
+  const amount = parseEatAmount(candidate.amount);
+  if (screen === undefined || firm === undefined || ability === undefined || amount === undefined) return null;
   if (candidate.bidNo !== null && bidNo === null) return null;
-  return { screen, bidNo, firm, ability };
+  return { screen, bidNo, firm, ability, amount };
 }
 
 /** 사람이 읽는 사업자번호 표기(123-45-67890)다. 열 자리가 아니면 그대로 둔다. */

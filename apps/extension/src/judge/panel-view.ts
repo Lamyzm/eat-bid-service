@@ -8,6 +8,7 @@
 import type { BusinessBidValueAuctionWire, BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';
 import { Temporal } from '@eatbid/domain';
 
+import { displayRate, fillReady, fillResult, serverWonDigits, type FillResult, type OurValue } from './amount-fill';
 import type { EatBidAbility, EatPageReading, EatScreen } from './eat-page';
 import type { BidValueFact, BusinessMatch, SessionFact } from './server-facts';
 
@@ -18,7 +19,7 @@ export interface AuctionHead {
   readonly meta: string | null;
 }
 
-/** 시안의 상태 번호를 주석으로 단다. ②③(채운 뒤·넣은 금액 대조)은 #271이 더한다. */
+/** 시안의 상태 번호를 주석으로 단다. 이미 넣은 금액과의 대조(③의 "넣은 금액")는 그 화면을 실측한 뒤 더한다. */
 export type PanelBody =
   | { readonly kind: 'checking' }
   /** ⑥ */
@@ -36,8 +37,19 @@ export type PanelBody =
   | { readonly kind: 'not-enabled'; readonly auction: AuctionHead }
   /** ④ */
   | { readonly kind: 'no-value'; readonly auction: AuctionHead }
-  /** ① `percent`는 기초금액 대비 %, `won`은 넣을 금액이다(ADR 0074 % 주 표시). */
-  | { readonly kind: 'value'; readonly auction: AuctionHead; readonly percent: string; readonly won: string }
+  /**
+   * ① `percent`는 기초금액 대비 %(eaT 칸 옆 표시와 같은 버림), `won`은 넣을 금액이다(ADR 0074 % 주 표시). `copy`는 복사할 원 단위
+   * 숫자다. `fill`은 금액 넣기 단추를 켤지다(ADR 0077). `result`는 사용자가 금액 넣기를 누른 뒤에만 있다: ② 들어감, 다름.
+   */
+  | {
+    readonly kind: 'value';
+    readonly auction: AuctionHead;
+    readonly percent: string;
+    readonly won: string;
+    readonly copy: string | null;
+    readonly fill: FillOrder | null;
+    readonly result: FillResult | null;
+  }
   | { readonly kind: 'forbidden' }
   | { readonly kind: 'unavailable' };
 
@@ -48,6 +60,12 @@ export type PanelBody =
 export interface EatBidPlace {
   readonly screen: EatScreen;
   readonly ability: EatBidAbility | null;
+}
+
+/** 금액 넣기 단추가 페이지에 보낼 것이다. 공고번호를 함께 보내 페이지 쪽이 다시 맞춘다(조건 5). */
+export interface FillOrder {
+  readonly bidNo: string;
+  readonly amount: string;
 }
 
 export interface PanelView {
@@ -67,6 +85,8 @@ export interface PanelFacts {
   readonly session: SessionFact | undefined;
   readonly match?: BusinessMatch;
   readonly value?: BidValueFact;
+  /** 사용자가 금액 넣기를 누른 공고번호다. 다른 공고로 옮기면 패널이 지운다. */
+  readonly filledBidNo?: string;
 }
 
 /** 다음에 Server에 물을 것이다. 순서 규칙을 패널 코드가 다시 쓰지 않게 판단이 정한다. */
@@ -131,21 +151,27 @@ function bodyOf(facts: PanelFacts): PanelBody {
     case 'signed-out': return { kind: 'eatbid-sign-in' };
     case 'forbidden': return { kind: 'forbidden' };
     case 'unavailable': return { kind: 'unavailable' };
-    default: return answeredBody(value.response, bidNo);
+    default: return answeredBody(value.response, bidNo, facts);
   }
 }
 
-function answeredBody(response: BusinessBidValueV1Response, bidNo: string): PanelBody {
+function answeredBody(response: BusinessBidValueV1Response, bidNo: string, facts: PanelFacts): PanelBody {
   if (response.state === 'auction-not-found') return { kind: 'auction-unknown', bidNo };
   const auction = auctionHead(response.auction, bidNo);
   if (response.state === 'business-not-enabled') return { kind: 'not-enabled', auction };
   const cell = response.value;
   if (cell === null || cell.state === 'not-applicable') return { kind: 'no-value', auction };
+  const amount = serverWonDigits(cell.position.amount.amount);
+  const ours: OurValue | null = amount === null ? null : { bidNo: auction.bidNo, amount, rate: cell.position.baseRelativeRate.value };
+  const reading = facts.reading;
   return {
     kind: 'value',
     auction,
-    percent: formatPercent(cell.position.baseRelativeRate.value),
+    percent: ours === null ? formatPercent(cell.position.baseRelativeRate.value) : displayRate(ours, reading),
     won: formatWon(cell.position.amount.amount),
+    copy: amount,
+    fill: ours !== null && fillReady(reading, ours) ? { bidNo: ours.bidNo, amount: ours.amount } : null,
+    result: ours !== null && facts.filledBidNo === ours.bidNo ? fillResult(reading, ours) : null,
   };
 }
 
