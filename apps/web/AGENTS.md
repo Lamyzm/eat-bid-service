@@ -10,7 +10,7 @@
 - 관측 사실, 분석 파생값, 사용자 작성 상태를 같은 라벨이나 필드로 합치지 않는다.
 - 분석에는 표본 수, 기간/cohort, `as_of`, 계산 버전, 산출 시각과 원본 provenance를 함께
   표현한다. `unknown`, stale, 부분 수집을 정상값처럼 숨기지 않는다.
-- 자동 NeaT 입력으로 해석될 기본값을 만들지 않는다. 추천 투찰가는 근거(규칙 버전·검증 기간·예상 승률)와 함께
+- 자동 NeaT 입력으로 해석될 기본값을 만들지 않는다. Web은 eaT 칸을 채우지 않는다(채우기는 확장의 몫, [ADR 0077](../../docs/adr/0077-extension-fills-amount-on-user-click.md)). 추천 투찰가는 근거(규칙 버전·검증 기간·예상 승률)와 함께
   기초금액 대비 % 하나를 크게 보이고 사정률을 앞세우지 않는다([ADR 0062](../../docs/adr/0062-recommended-bid-in-scope.md),
   [ADR 0074](../../docs/adr/0074-bid-value-shows-base-relative-percent.md)). 공고 상세 칸은 다시 그릴 때 따른다.
 
