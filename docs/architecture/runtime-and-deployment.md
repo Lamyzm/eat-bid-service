@@ -630,6 +630,11 @@ k3d는 로그인 세션에 묶여 재부팅마다 클러스터가 죽고 그 동
 
 Argo Workflows UI, PostgreSQL, metrics endpoint는 공용 인터넷에 직접 노출하지 않는다.
 
+### 6.1 확장은 클러스터 밖에서 돈다 (2026-12-06, ADR 0078)
+
+`apps/extension`은 사용자 PC의 크롬 안에서 돈다. CI가 버전 붙은 zip을 만들고 사용자가 압축을 풀어 설치한다.
+Argo CD·GHCR·WorkflowTemplate과 무관하며, 확장이 부르는 곳은 eaT(사용자 세션, 조회만)와 Server public API뿐이다.
+
 ## 7. 보안
 
 - 현재 비밀값·버전·접근권한·회전 상태는 Infisical만 권위가 된다. Git에는 값이 아닌 key 계약과

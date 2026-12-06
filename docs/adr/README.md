@@ -22,7 +22,7 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0005](0005-postgresql-canonical-store.md) | Accepted | PostgreSQL canonical, canonical Parquet 보류 |
 | [0006](0006-identifiers-and-code-schemes.md) | Accepted | 내부 ID와 source-scoped code scheme |
 | [0007](0007-argo-runtime-boundary.md) | Accepted | Argo CD 배포, Argo Workflows 실행, 단일 scheduler |
-| [0008](0008-modular-monolith.md) | Accepted | web/server/dataplane 3 deployable과 모듈러 모놀리스 |
+| [0008](0008-modular-monolith.md) | Accepted | web/server/dataplane 3 deployable과 모듈러 모놀리스 (배포 단위 셋은 [0078](0078-browser-extension-as-fourth-deployable.md)이 넷으로 대체) |
 | [0009](0009-drizzle-owns-ddl.md) | Accepted | Drizzle migration이 유일한 DDL 경로 |
 | [0010](0010-append-only-observations-and-revisions.md) | Accepted | append-only 관측/revision과 원자적 발행 |
 | [0011](0011-versioned-derived-analytics.md) | Accepted | 분석은 버전된 재생성 가능 파생물 |
@@ -76,7 +76,7 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0059](0059-dataplane-transaction-ownership.md) | Accepted | dataplane 저장소는 읽기까지 명시적 트랜잭션 블록 안에서만 커서를 얻고 IDLE 연결에서만 시작하며, 실패는 원 연결을 먼저 되감은 뒤 별도 연결로 적는다. 상태 전이는 전이 행 수나 다시 센 값으로 대조하고, 관용구로만 있던 규칙은 정적 검사로 강제한다(EAT-264·273·274의 조용한 롤백 세 번) |
 | [0060](0060-history-marts-on-schedule.md) | Accepted | 발행 DAG의 mart 단계는 열린 공고 스냅샷만 만들고, 과거 기록 mart(회차 요약·낙찰률 분포)는 `eatbid-history-marts` 예약이 매일 07:40·12:40·16:40·20:40 KST에 최신 발행까지 한 번에 반영한다 — 같은 mutex, 새 발행이 없으면 아무것도 안 함. "최신 관측 반영 안 됨"은 스냅샷 build에서 읽고, `mart.build`에 채우기 시작·끝(`clock_timestamp()`)을 남긴다. 발행마다 전량 재빌드가 poll-open 한 회차를 36~46분으로 늘려 하루 72회 중 5~24회만 돌았다 (0034의 "빌드는 `marts` 단계에서만" 문장을 대체) |
 | [0061](0061-record-scoped-exclusion.md) | Accepted | 레코드 한 건에 갇힌 위반은 그 정규화 레코드 전체만 발행에서 빼고 `ingest.publication_exclusion` 원장에 적는다 — 창 전체 결함은 여전히 발행을 막고, 허용 수는 `min(50, max(1, floor(1% × N)))`, 등식은 `expected = published + excluded`. 30일 발행 실패 22건이 모두 레코드 단위(최대 5건, 0.039%)였고 창 복구에 5~170시간이 걸렸다 (0053·0056의 부분 발행 기각 항과 0049 결정 6의 수량 등식을 대체) |
-| [0062](0062-recommended-bid-in-scope.md) | Accepted | 추천 투찰가(특정 금액 지목)를 판단 재료로 들인다 — 근거(규칙 버전·검증 기간·예상 승률)와 입찰 시점 관측값만 쓰는 조건은 유지하고 자동 투찰은 계속 밖. 2026-10-07 재검증에서 투찰 위치 규칙이 2026년 봉인과 9월 운영 자료로 재현됐다 (0002 경계 조항의 추천가, 0027 결정 1과 추천가 배제, 0030 "❌ 추천가" 항을 대체) |
+| [0062](0062-recommended-bid-in-scope.md) | Accepted | 추천 투찰가(특정 금액 지목)를 판단 재료로 들인다 — 근거(규칙 버전·검증 기간·예상 승률)와 입찰 시점 관측값만 쓰는 조건은 유지하고 자동 투찰은 계속 밖. 2026-10-07 재검증에서 투찰 위치 규칙이 2026년 봉인과 9월 운영 자료로 재현됐다 (0002 경계 조항의 추천가, 0027 결정 1과 추천가 배제, 0030 "❌ 추천가" 항을 대체. 결정 1의 입력 부분은 [0077](0077-extension-fills-amount-on-user-click.md)이 대체) |
 | [0063](0063-supplier-label-lives-on-the-submission.md) | Accepted | 업체명(`SHIPPER_NM`)은 그 이름이 관측된 투찰 행의 `core.bid_submission.supplier_label`에 둔다 — 이름 관측 표의 93%(약 4,750만 행·색인 셋)가 투찰 한 줄마다 이름 한 줄이었고 읽는 곳은 같은 관측으로 다시 만나는 명단 조회 하나였다. 기관·지역 라벨은 그대로이며, 기존 행은 마이그레이션이 아니라 업체 범위로 나눠 커밋하는 `backfill-supplier-labels`가 채운다 (0033 §1의 업체명 자리 문장을 대체) |
 | [0064](0064-results-only-collection-lane.md) | Accepted | 개찰 결과는 평일 오전 5분마다 도는 전용 수집 줄(`poll-results`)이 받는다 — 목록은 다 읽고 상태 라벨이 바뀐 공고의 상세만 부르며, 기준 release를 모드별로 골라 정시 수집 기준을 흐리지 않고, 자기 semaphore key를 쓰고 marts는 잇지 않는다 (0037의 기준 선택을 보충) |
 | [0065](0065-latest-revision-is-latest-observation.md) | Accepted | 공고 시도의 최신 개정본은 개정본 번호가 아니라 관측 번호 순으로 고른다 — 재처리가 옛 관측을 늦게 투영해 2026-09 회차 대부분이 낙찰 전 상태로 보였다. 서버·mart 규칙을 한곳에 두고 mart 계산 판을 `mart-r12`로 올린다 (domain-and-data의 "최신은 id 최대" 문장을 대체) |
@@ -91,6 +91,8 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0074](0074-bid-value-shows-base-relative-percent.md) | Accepted | 사장님 화면의 투찰 값은 기초금액 대비 % 하나로 크게 보이고 사정률을 앞세우지 않는다 — 하한율 묶음 머리가 분모를 말하고 원 금액은 주 값이 아니다 (0066 결정 1·2 대체, 계약·서버는 그대로) |
 | [0075](0075-web-work-and-kind-folders-checked-by-import-graph.md) | Accepted | Web 화면 바로 아래는 Next 파일·로더 `load-*.ts`와 밑줄 종류 폴더(`_components`·`_hooks`·`_remotes`·`_utils`)만, 일 폴더 `_<일>/`·entity·capability 안은 종류 폴더 한 겹이고 이름이 종류를 고른다 — 다른 화면 사사 파일·ADR 0023 층 방향·entity 사이 import·일 폴더와 조각 순환을 `lint:web-boundaries`가 막고 옛 위반은 줄어들기만 하는 기준 목록에 싣는다 (0044의 segment 안 배치·결정 5와 0042의 "ledger 없음"을 이 규칙에 한해 대체) |
 | [0076](0076-learned-pick-as-recommended-amount-engine.md) | Accepted | 학습 모형(K2)이 고른 하한 90% 공고별 값을 "학습 맞춤"으로 낸다 — dataplane이 매달 학습·매일 저녁 계산해 mart(모형·값 build)에 두고, 서버는 값이 없거나 공고 입력이 바뀌면 이번 달 맞춤으로 물러서며 그 사실을 응답·장부에 남긴다. 계산 대상은 (워크스페이스, 업체) 스위치가 켜진 업체뿐(워크스페이스마다 하나, dataplane이 app 스위치 표 하나를 읽음), torch는 `learn` 이미지 꼴에만 |
+| [0077](0077-extension-fills-amount-on-user-click.md) | Accepted | 확장은 사용자가 누를 때만 eaT 입찰금액 칸 하나를 채운다(0062 결정 1의 입력 부분 대체, 제출·서명은 사용자) |
+| [0078](0078-browser-extension-as-fourth-deployable.md) | Accepted | 브라우저 확장을 네 번째 배포 단위 `apps/extension`(WXT·MV3·크롬 사이드 패널)으로 — eaT를 아는 칸은 어댑터 하나, 가짜 eaT로 시험, 저장 주소 금지 검사, zip 배포(0008의 "배포 단위 셋" 문장 대체) |
 
 ## 새 ADR 형식
 
