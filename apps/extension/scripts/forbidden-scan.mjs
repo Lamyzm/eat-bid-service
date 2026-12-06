@@ -22,13 +22,16 @@ export const BUNDLE_RULES = Object.freeze([
 ]);
 
 /**
- * eaT 화면 안에서 도는 content script에만 적용하는 규칙이다. 확장은 금액 칸 하나에 값을 넣을 뿐 화면의 단추를
- * 누르거나 폼을 제출하지 않는다(ADR 0077 결정 3). 사이드 패널은 우리 화면이라 자기 단추를 다루므로 대상이 아니다.
+ * eaT 화면 안에서 도는 content script에만 적용하는 규칙이다. 격리 world와 eaT 페이지 쪽(MAIN world) 스크립트가 모두
+ * `content-scripts/`에 나온다. 확장은 금액 칸 하나에 값을 넣을 뿐 화면의 단추를 누르거나 폼을 제출하지 않는다(ADR 0077 결정 3).
+ * 페이지 쪽 스크립트는 Nexacro 값을 읽기만 하므로 eaT 서버로 요청을 보내는 Nexacro `transaction` 호출도 막는다(#280).
+ * 사이드 패널은 우리 화면이라 자기 단추를 다루므로 대상이 아니다.
  */
 export const PAGE_SCRIPT_RULES = Object.freeze([
   { id: "page-click", pattern: /\.click\s*\(/u, reason: "eaT 화면 요소를 누르는 .click()" },
   { id: "page-synthetic-pointer", pattern: /new\s+(?:Mouse|Pointer)Event\s*\(/u, reason: "eaT 화면에 합성 마우스·포인터 이벤트" },
   { id: "page-form-submit", pattern: /\.(?:requestSubmit|submit)\s*\(/u, reason: "eaT 화면의 폼 제출" },
+  { id: "page-nexacro-transaction", pattern: /\.transaction\s*\(/u, reason: "eaT 서버로 요청을 보내는 Nexacro transaction 호출" },
 ]);
 
 const SCANNED_EXTENSION = /\.(?:[cm]?js|html|json|map)$/iu;

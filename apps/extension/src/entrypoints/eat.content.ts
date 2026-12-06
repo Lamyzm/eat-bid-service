@@ -1,4 +1,4 @@
-/** @module 책임: WXT content script 진입점으로, eaT 화면에 붙어 eat-adapter 칸의 읽기·패널 연결을 켜기만 한다. */
+/** @module 책임: WXT content script 진입점으로, eaT 화면에 붙어 페이지 쪽 다리와 사이드 패널을 잇는 eat-adapter 칸의 연결을 켜기만 한다. */
 import { linkEatPageToPanel } from '../eat-adapter/panel-link';
 
 export default defineContentScript({
@@ -6,6 +6,6 @@ export default defineContentScript({
   matches: ['https://ns.eat.co.kr/*'],
   runAt: 'document_idle',
   main() {
-    linkEatPageToPanel(browser as unknown as Parameters<typeof linkEatPageToPanel>[0], document);
+    linkEatPageToPanel(browser as unknown as Parameters<typeof linkEatPageToPanel>[0], window);
   },
 });
