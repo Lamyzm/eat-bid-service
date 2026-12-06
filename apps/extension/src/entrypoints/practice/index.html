@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
-  연습 화면: 가짜 eaT 공고 상세(입찰정보 칸)다. 사용자가 인터넷·로그인 없이 확장을 눌러 보는 화면이자, 확장 e2e가
-  여는 시험용 가짜 eaT다(둘은 같은 파일이다). 우리 사이트(Web)에는 두지 않는다.
-  eaT 원본 화면 코드·로고·문구를 옮기지 않았고, 확장이 다룰 세 자리의 구조만 흉내 낸다.
-  - 공고번호: 잎 DIV의 글자로 DOM에 있다(eaT는 Nexacro라 화면 글자가 잎 요소에 남는다).
-  - 입찰금액 칸: 총액계약은 div_sub19BidInfo04 안의 mse_eftAllAmt 마스크 입력칸이다. 실제 DOM id 꼴은 실제 화면으로
-    다시 맞춘다.
-  - 로그인 업체: 화면 위 칸에 업체 이름과 사업자번호 글자를 둔다. 실제 eaT에서 이 두 글자가 DOM 어디에 있는지는 아직
-    확인하지 못했다(eaT 화면 코드는 ds_brNo 데이터셋의 BRNO를 읽는다). 확인하면 이 흉내와 eat-adapter 선택자를 함께 고친다.
-    시험은 주소의 bidNo·firm·brno 값으로 이 칸과 공고번호를 바꾼다(none이면 비운다).
+  연습 화면: 가짜 eaT다. 사용자가 인터넷·로그인 없이 확장을 눌러 보는 화면이자, 확장 e2e가 여는 시험용 가짜 eaT다(둘은 같은
+  파일이다). 우리 사이트(Web)에는 두지 않는다. eaT 원본 화면 코드·로고·문구를 옮기지 않았고 값은 모두 가짜다.
+
+  2026-12-06 로그인 eaT 실측 구조를 흉내 낸다(main.ts가 화면과 가짜 Nexacro를 함께 맞춘다).
+  - 확장이 읽는 것은 화면 글자가 아니라 페이지의 Nexacro 객체다: 앞 창의 폼 주소, 공고번호 칸 value, 로그인 정보 데이터, 상세
+    데이터 ds_brNo(사업자번호)·ds_eftInfo(넣을 수 있음).
+  - 머리의 업체 이름 글자는 진짜처럼 잘려 있다. 같은 꼴의 숨은 머리 묶음도 하나 둔다.
+  - 화면 셋: 내공고현황에서 연 상세(금액 칸·입찰 단추 있음), 전체공고현황에서 연 상세(금액 칸 없음), 목록.
+  - 마감 공고는 넣을 수 없다는 판정이지만 금액 칸이 그대로 있다(진짜 eaT도 그렇다). 입찰 단추는 만들지 않는다.
   - 입찰 단추 자리: 확장은 이 단추를 누르지 않는다(ADR 0077). 단추 id는 eaT의 진짜 이름을 쓰지 않는다. 이 화면도 확장
     산출물이라 저장 주소·입찰 단추 이름 금지 검사를 똑같이 받는다.
 -->
@@ -20,29 +20,42 @@
   </head>
   <body>
     <p role="note" data-testid="practice-banner">연습 화면</p>
-    <header id="mainframe.TopFrame.form">
-      <div id="mainframe.TopFrame.form.sta_loginCnptNm" data-testid="fake-login-firm">연습 업체</div>
-      <div id="mainframe.TopFrame.form.sta_loginBrno" data-testid="fake-login-brno">000-00-00000</div>
+    <header id="mainframe.VFS_MAIN.CF_TOP.form">
+      <div id="mainframe.VFS_MAIN.CF_TOP.form.div_dtlInfoLoginSupply.form" data-testid="fake-login-head">
+        <div id="mainframe.VFS_MAIN.CF_TOP.form.div_dtlInfoLoginSupply.form.btn_userName" data-testid="fake-login-firm"></div>
+      </div>
+      <div id="mainframe.VFS_MAIN.CF_TOP.form.div_dtlInfoLogin.form" hidden>
+        <div id="mainframe.VFS_MAIN.CF_TOP.form.div_dtlInfoLogin.form.btn_userName">숨은 머리</div>
+      </div>
     </header>
-    <main id="mainframe.WorkFrame.form">
-      <section id="mainframe.WorkFrame.form.div_main.form.div_baseInfo1.form.div_sub1.form">
-        <div id="mainframe.WorkFrame.form.div_main.form.div_baseInfo1.form.div_sub1.form.sta_elctrnBidNo">
-          <div>공고번호-차수</div>
-        </div>
-        <div id="mainframe.WorkFrame.form.div_main.form.div_baseInfo1.form.div_sub1.form.edt_elctrnBidNo">
-          <div data-testid="fake-bid-number">E000000-000001-0</div>
-        </div>
+    <main id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form">
+      <section data-testid="fake-list" hidden>
+        <p>공고 목록(연습)</p>
       </section>
-      <section id="mainframe.WorkFrame.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form">
-        <label for="mainframe.WorkFrame.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form.mse_eftAllAmt:input">입찰금액(원)</label>
-        <input
-          id="mainframe.WorkFrame.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form.mse_eftAllAmt:input"
-          data-testid="fake-amount"
-          inputmode="numeric"
-          autocomplete="off"
-        />
+      <section data-testid="fake-detail">
+        <div id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_baseInfo1.form.div_sub1.form">
+          <label for="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_baseInfo1.form.div_sub1.form.edt_elctrnBidNo:input">공고번호-차수</label>
+          <input
+            id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_baseInfo1.form.div_sub1.form.edt_elctrnBidNo:input"
+            data-testid="fake-bid-number"
+            readonly
+          />
+        </div>
+        <p data-testid="fake-view-only-note" hidden>연습: 이 화면에서는 넣을 수 없어요. 내공고현황에서 연 화면에서 넣어요.</p>
+        <section
+          id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form"
+          data-testid="fake-amount-row"
+        >
+          <label for="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form.mse_eftAllAmt:input">입찰금액(원)</label>
+          <input
+            id="mainframe.VFS_MAIN.HFS_MAIN.VFS_WORK.FS_WORK.win9000001.form.div_work.form.div_main.form.div_sub19.form.div_sub19BidInfo04.form.mse_eftAllAmt:input"
+            data-testid="fake-amount"
+            inputmode="numeric"
+            autocomplete="off"
+          />
+        </section>
+        <button id="practice-bid-button" data-testid="fake-bid-button" type="button">입찰</button>
       </section>
-      <button id="practice-bid-button" data-testid="fake-bid-button" type="button">입찰</button>
     </main>
     <script type="module" src="./main.ts"></script>
   </body>
