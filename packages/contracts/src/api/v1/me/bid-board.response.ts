@@ -85,6 +85,26 @@ export const bidBoardLearnedPickCellSchema = z.strictObject({
   others: bidBoardMarketCellSchema.nullable(),
 }).meta({ id: "BidBoardLearnedPickCell" });
 
+/**
+ * 이 워크스페이스가 그 공고의 금액을 받는지다(ADR 0071 결정 9). 금액은 공고마다 자리를 가진 워크스페이스 한 곳에만 나가므로, 받지 않는
+ * 줄은 금액 칸이 모두 null이다. 까닭은 셋으로 읽힌다 — 내 자리가 그 공고에 걸치지 않음(`no-seat`), 걸쳤지만 다른 곳이 먼저 맡음
+ * (`other-workspace`), 공고 사정(`no-item`·`closed`·`deadline-unknown`)이나 판정 실패(`unavailable`). 판정 실패는 받을 수 있다고
+ * 추측하지 않고 금액을 내지 않는다.
+ */
+export const amountWithheldReasonSchema = z.enum([
+  "no-seat",
+  "other-workspace",
+  "no-item",
+  "closed",
+  "deadline-unknown",
+  "unavailable",
+]).meta({ id: "AmountWithheldReason" });
+
+export const bidBoardAmountAccessSchema = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.literal("granted") }),
+  z.strictObject({ state: z.literal("withheld"), reason: amountWithheldReasonSchema }),
+]).meta({ id: "BidBoardAmountAccess" });
+
 export const bidBoardRowSchema = z.strictObject({
   auctionId: positiveBigintTextSchema,
   closesAt: instantTextSchema.nullable(),
@@ -98,6 +118,7 @@ export const bidBoardRowSchema = z.strictObject({
   observedAt: instantTextSchema,
   // 기초금액이 아직 관측되지 않은 공고는 두 방법 모두 금액을 만들 수 없어 null이다. 행을 빼면 공고를 놓치고, 이유 enum에
   // 없는 값을 지어내면 계약이 거짓이 된다 — 화면은 `baseAmount: null`을 보고 "기초금액 미확인"이라고 말한다.
+  // 이 워크스페이스가 그 공고의 금액을 받지 않아도(ADR 0071 결정 9) 금액 칸 넷은 모두 null이다. 까닭은 `amountAccess`가 말한다.
   rule: bidPositionResultSchema.nullable(),
   market: bidBoardMarketCellSchema.nullable(),
   // `include=morning-habit`으로 요청할 때만 싣는다. 기초금액이 없는 공고는 금액을 만들 수 없어 null이다.
@@ -105,6 +126,8 @@ export const bidBoardRowSchema = z.strictObject({
   // `include=learned-pick`으로 요청할 때만 싣는다. 켜진 업체가 없거나, 하한율이 90이 아니거나(88은 지금 규칙), 기초금액이 없으면
   // null이다.
   learnedPick: bidBoardLearnedPickCellSchema.nullable().optional(),
+  // `include=amount-access`로 요청할 때만 싣는다. 기초금액이 없어 금액을 만들 수 없는 줄은 배정을 묻지 않아 null이다.
+  amountAccess: bidBoardAmountAccessSchema.nullable().optional(),
 }).meta({ id: "BidBoardRow" });
 
 /**
@@ -216,4 +239,6 @@ export type BidBoardBrowseWire = z.infer<typeof bidBoardBrowseSchema>;
 export type BidBoardLearnedPickWire = z.infer<typeof bidBoardLearnedPickSchema>;
 export type BidBoardLearnedPickCellWire = z.infer<typeof bidBoardLearnedPickCellSchema>;
 export type BidBoardLearnedFirmCellWire = z.infer<typeof bidBoardLearnedFirmCellSchema>;
+export type BidBoardAmountAccessWire = z.infer<typeof bidBoardAmountAccessSchema>;
+export type AmountWithheldReason = z.infer<typeof amountWithheldReasonSchema>;
 export type LearnedPickFallbackReason = z.infer<typeof learnedPickFallbackReasonSchema>;

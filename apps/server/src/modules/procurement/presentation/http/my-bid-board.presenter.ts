@@ -1,6 +1,7 @@
 /** @module 책임: 오늘 투찰 application record를 공개 V1 응답으로 직렬화하는 순수 presenter다. */
 import {
   moneyCodec,
+  type BidBoardAmountAccessWire,
   type BidBoardMarketCellWire,
   type BidBoardMarketPickWire,
   type BidBoardRowWire,
@@ -9,6 +10,7 @@ import {
 import { z } from "zod";
 
 import { bidRateWire, bigintText, codeReferenceWire, instantText } from "../../../../platform/http/wire";
+import type { AuctionAmountAccess } from "../../../entitlement/application/auction-amount-access";
 import type { MarketPickCell, MarketPickDecision } from "../../application/decide-market-pick";
 import type { MyBidBoardRecord, MyBidBoardRowRecord } from "../../application/get-my-bid-board";
 import { BID_POSITION_RULE } from "../../domain/bid-position-rule";
@@ -42,10 +44,20 @@ function marketCellWire(market: MarketPickCell): BidBoardMarketCellWire {
     };
 }
 
+function amountAccessWire(access: AuctionAmountAccess): BidBoardAmountAccessWire {
+  return access.kind === "granted" ? { state: "granted" } : { state: "withheld", reason: access.reason };
+}
+
+interface RowIncludes {
+  readonly morningHabit: boolean;
+  readonly learnedPick: boolean;
+  readonly amountAccess: boolean;
+}
+
 /**
- * 아침 갱신·학습 맞춤을 요청했을 때만 행에 그 칸을 싣는다. 요청하지 않았으면 key가 없어야 옛 web이 응답을 거부하지 않는다.
+ * 아침 갱신·학습 맞춤·배정 판정을 요청했을 때만 행에 그 칸을 싣는다. 요청하지 않았으면 key가 없어야 옛 web이 응답을 거부하지 않는다.
  */
-function rowWire(row: MyBidBoardRowRecord, include: { readonly morningHabit: boolean; readonly learnedPick: boolean }): BidBoardRowWire {
+function rowWire(row: MyBidBoardRowRecord, include: RowIncludes): BidBoardRowWire {
   const { auction, market } = row;
   return {
     auctionId: bigintText(auction.auctionAttemptId),
@@ -70,6 +82,9 @@ function rowWire(row: MyBidBoardRowRecord, include: { readonly morningHabit: boo
           others: row.learnedPick.others === null ? null : marketCellWire(row.learnedPick.others),
         },
       }
+      : {}),
+    ...(include.amountAccess
+      ? { amountAccess: row.amountAccess === null ? null : amountAccessWire(row.amountAccess) }
       : {}),
   };
 }
@@ -99,7 +114,11 @@ export function toMyBidBoardResponse(record: MyBidBoardRecord): MyBidBoardV1Resp
     }),
     // 학습 맞춤 머리와 칸은 요청했을 때만 싣는다. 이 key를 모르는 옛 web이 strict 응답 검증으로 거부하지 않게 한다(ADR 0076 결정 6).
     ...(record.learned === null ? {} : { learnedPick: learnedPickHeadWire(record.learned, record.rows) }),
-    rows: record.rows.map((row) => rowWire(row, { morningHabit: record.habit !== null, learnedPick: record.learned !== null })),
+    rows: record.rows.map((row) => rowWire(row, {
+      morningHabit: record.habit !== null,
+      learnedPick: record.learned !== null,
+      amountAccess: record.amountAccessRequested,
+    })),
     truncated: record.truncated,
   };
 }

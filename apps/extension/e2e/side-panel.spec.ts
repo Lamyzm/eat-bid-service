@@ -26,7 +26,7 @@ test('가짜 eaT 공고 화면에서 확장 단추가 사이드 패널을 열고
 
   const eatPage = await context.newPage();
   await eatPage.goto(`${fakeEatOrigin}/eat/detail`);
-  await expect(eatPage.getByTestId('fake-bid-number')).toHaveText('E000000-000001-0');
+  await expect(eatPage.getByTestId('fake-bid-number')).toHaveValue('E000000-000001-0');
 
   // 툴바의 확장 단추는 Playwright가 누를 수 없다. 단추를 누르면 패널이 열리도록 설정됐는지와, 이 탭에서 패널이
   // 켜져 있고 sidepanel.html을 가리키는지를 크롬 sidePanel API로 확인한다.
@@ -64,7 +64,7 @@ test('사이드 패널의 연습 화면 단추가 확장 안의 가짜 eaT를 �
   await practice.waitForLoadState();
   expect(practice.url()).toBe(`chrome-extension://${extensionId}/practice.html`);
   await expect(practice.getByTestId('practice-banner')).toHaveText('연습 화면');
-  await expect(practice.getByTestId('fake-bid-number')).toHaveText('E000000-000001-0');
+  await expect(practice.getByTestId('fake-bid-number')).toHaveValue('E000000-000001-0');
   await expect(practice.getByLabel('입찰금액(원)')).toHaveValue('');
   expect(await practice.evaluate(() => (window as unknown as { fakeEatBidButtonPresses: number }).fakeEatBidButtonPresses)).toBe(0);
   await practice.close();

@@ -14,6 +14,8 @@ import { DecideMarketPick } from "./decide-market-pick";
 import { FindAuctionBidPosition } from "./find-auction-bid-position";
 import { NO_BID_DISPLAY_LEDGER, type BidDisplayLedger } from "./bid-display-ledger";
 import type { MarketRoundQuery, MarketRoundReader } from "./market-round-reader";
+import { AuctionAmountWithheld } from "./failures";
+import { amountAccessGate, noSeatGate, type AmountAccessGate } from "../../../../fixtures/amount-access.fixture";
 
 const auction: AuctionRecord = {
   auctionId: auctionId(5_800_123n),
@@ -57,6 +59,7 @@ function useCase(options: {
   readonly asked?: MarketRoundQuery[];
   readonly habit?: MorningHabitReader;
   readonly ledger?: BidDisplayLedger;
+  readonly access?: AmountAccessGate;
 }) {
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
   const reader: RegisteredBusinessReader = {
@@ -77,6 +80,7 @@ function useCase(options: {
     new DecideMorningHabitPick(snapshot, reader, habitReader, clock),
     clock,
     options.ledger ?? NO_BID_DISPLAY_LEDGER,
+    options.access ?? amountAccessGate(),
   );
 }
 
@@ -147,6 +151,32 @@ describe("공고 상세 아침 갱신 use case", () => {
     expect(record.morningHabit?.decidedAt.toString()).toBe("2026-10-12T03:00:00Z");
     expect(record.morningHabit?.method.version).toBe("2026-10-11");
     expect(record.morningHabit?.result).toEqual({ state: "not-applicable", reasons: ["market-rounds-below-minimum"], coverage: null });
+  });
+});
+
+describe("공고 상세 공고 배정", () => {
+  test("이 워크스페이스가 공고를 맡지 않았으면 금액을 만들지 않고 시장도 장부도 건드리지 않는다", async () => {
+    const asked: MarketRoundQuery[] = [];
+    const recorded: unknown[] = [];
+    const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
+    const failure = await run(useCase({ businesses: [business(101n)], asked, ledger, access: noSeatGate() })).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(AuctionAmountWithheld);
+    expect((failure as AuctionAmountWithheld).reason).toBe("no-seat");
+    expect(asked).toEqual([]);
+    expect(recorded).toEqual([]);
+  });
+
+  test("요청 워크스페이스로 그 공고 하나의 배정을 확인한 뒤 금액을 내고 장부에 남긴다", async () => {
+    const events: string[] = [];
+    const asked: { workspaceId: bigint; auctionAttemptIds: readonly bigint[] }[] = [];
+    const ledger: BidDisplayLedger = { record: async () => { events.push("ledger"); } };
+    const result = await run(useCase({ businesses: [business(101n)], ledger, access: amountAccessGate({ asked, events }) }));
+    expect(asked).toEqual([{ workspaceId: 4n, auctionAttemptIds: [auction.auctionId] }]);
+    expect(events).toEqual(["assign", "ledger"]);
+    expect(result.marketPick.result.state).toBe("applicable");
   });
 });
 

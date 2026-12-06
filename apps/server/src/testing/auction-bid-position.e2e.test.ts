@@ -1,8 +1,8 @@
-// docker 없이 Nest ingress만 세우고 운영자 guard·계약 경로·응답 schema를 실제 HTTP로 확인한다. 저장소는 주입한 port다.
+// docker 없이 Nest ingress만 세우고 세션 guard·공고 배정·계약 경로·응답 schema를 실제 HTTP로 확인한다. 저장소는 주입한 port다.
 import { describe, expect, test } from "bun:test";
 import type { Server } from "node:http";
 import request from "supertest";
-import { auctionV1Operations } from "@eatbid/contracts";
+import { auctionBidPositionV1ResponseSchema, auctionV1Operations } from "@eatbid/contracts";
 import { bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 import { createApp } from "../bootstrap/create-app";
 import { parseEnvironment } from "../platform/config/environment";
@@ -11,6 +11,8 @@ import type { AuctionReader, AuctionRecord } from "../modules/procurement/applic
 import { auctionId } from "../modules/procurement/domain/auction-id";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
+import { seatAssignmentStoreHeldBy } from "../../fixtures/amount-access.fixture";
+import type { SeatAssignmentStore } from "../modules/entitlement/application/seat-assignment-store";
 
 const environment = parseEnvironment({
   NODE_ENV: "test",
@@ -57,7 +59,12 @@ const accountRepository = {
 const path = auctionV1Operations.bidPosition.buildPath({ path: { auctionId: "9007199254740993" } });
 
 async function withServer(
-  options: { readonly reader?: AuctionReader; readonly grants: OperatorGrantReader },
+  options: {
+    readonly reader?: AuctionReader;
+    readonly grants: OperatorGrantReader;
+    /** 공고 배정이다. 주지 않으면 요청 워크스페이스(7)가 공고를 맡았다. */
+    readonly seats?: SeatAssignmentStore;
+  },
   run: (server: Server) => Promise<void>,
 ): Promise<void> {
   const runtime = await createApp({
@@ -67,6 +74,7 @@ async function withServer(
     auctionReader: options.reader ?? { findById: async () => auction },
     accountRepository,
     operatorGrantReader: options.grants,
+    seatAssignmentStore: options.seats ?? seatAssignmentStoreHeldBy(7n),
     sessionAuthenticator: signedInSessionAuthenticator,
   });
   const server = await runtime.listen(0, "127.0.0.1");
@@ -80,12 +88,10 @@ async function withServer(
 const granted: OperatorGrantReader = { hasActiveGrant: async () => true };
 
 describe("추천 투찰가 HTTP 경계", () => {
-  test("운영자 권한이 있으면 원 단위 금액과 규칙 근거를 함께 낸다", async () => {
-    const asked: bigint[] = [];
-    await withServer({ grants: { hasActiveGrant: async (principalId) => { asked.push(principalId); return true; } } }, async (server) => {
+  test("공고를 맡은 워크스페이스면 원 단위 금액과 규칙 근거를 함께 낸다", async () => {
+    await withServer({ grants: granted }, async (server) => {
       const response = await request(server).get(path);
       expect(response.status).toBe(200);
-      expect(asked).toEqual([11n]);
       expect(response.body.auctionId).toBe("9007199254740993");
       expect(response.body.rule).toEqual({
         version: "2026-10-10", trainedThrough: "2025-12", validatedFrom: "2026-01", validatedThrough: "2026-08",
@@ -132,25 +138,27 @@ describe("추천 투찰가 HTTP 경계", () => {
     });
   });
 
-  test("운영자 권한이 없으면 403이고 공고를 읽지 않는다", async () => {
-    let reads = 0;
-    await withServer({
-      grants: { hasActiveGrant: async () => false },
-      reader: { findById: async () => { reads++; return auction; } },
-    }, async (server) => {
+  test("운영자 권한은 묻지 않고, 공고를 맡은 워크스페이스면 운영자가 아니어도 금액을 받는다", async () => {
+    let asked = 0;
+    const broken: OperatorGrantReader = { hasActiveGrant: async () => { asked++; throw new Error("private grant failure"); } };
+    await withServer({ grants: broken }, async (server) => {
       const response = await request(server).get(path);
-      expect(response.status).toBe(403);
-      expect(response.body.code).toBe("FORBIDDEN");
-      expect(reads).toBe(0);
+      expect(response.status).toBe(200);
+      expect(auctionBidPositionV1ResponseSchema.safeParse(response.body).success).toBe(true);
+      expect(asked).toBe(0);
     });
   });
 
-  test("권한 조회 장애는 403이 아니라 503이다", async () => {
-    await withServer({ grants: { hasActiveGrant: async () => { throw new Error("private grant failure"); } } }, async (server) => {
-      const response = await request(server).get(path);
-      expect(response.status).toBe(503);
-      expect(JSON.stringify(response.body)).not.toContain("private");
-    });
+  test("공고를 맡지 않은 워크스페이스는 운영자여도 응답 모양을 바꾸지 않고 FORBIDDEN 403이며 까닭을 흘리지 않는다", async () => {
+    for (const seats of [seatAssignmentStoreHeldBy(null), seatAssignmentStoreHeldBy(99n, [7n, 99n])]) {
+      await withServer({ grants: granted, seats }, async (server) => {
+        const response = await request(server).get(path);
+        expect(response.status).toBe(403);
+        expect(response.headers["content-type"]).toContain("application/problem+json");
+        expect(response.body.code).toBe("FORBIDDEN");
+        expect(JSON.stringify(response.body)).not.toContain("workspace");
+      });
+    }
   });
 
   test("표에 없는 하한율이면 금액 없이 사유만 내고, 마감 전 관측은 추정 근거를 함께 낸다", async () => {

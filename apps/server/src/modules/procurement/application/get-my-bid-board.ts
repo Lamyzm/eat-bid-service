@@ -1,13 +1,14 @@
 /**
  * @module 책임: 요청자 워크스페이스의 관심 지역(또는 운영자가 둘러보는 업체 하나가 넣은 지역)에서 앞으로 30일 안에 마감하는(사실상 열린)
  * 하한율 90·88 공고를 고르고, 공고마다 전국 공식·이번 달 맞춤 금액(두 장·한 장·예비)과 요청하면 아침 갱신·학습 맞춤 금액을 계산하는
- * 오늘 투찰 use case와 그 내부 record를 소유한다.
+ * 오늘 투찰 use case와 그 내부 record를 소유한다. 금액은 그 공고를 요청 워크스페이스의 시장 자리가 맡은 줄에만 싣는다(ADR 0071 결정 9).
  */
 import type { AuctionItemAtom } from "@eatbid/contracts";
 import { Temporal, type Clock } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import type { ResolvedPrincipal } from "../../../platform/auth/principal-reader";
+import type { AuctionAmountAccess, CheckAuctionAmountAccess } from "../../entitlement/application/auction-amount-access";
 import type { RegionPreferenceRepository } from "../../account/application/region-preference-repository";
 import { positionBids, type BidPositionResult } from "../domain/bid-position-rule";
 import { KST_TIME_ZONE, kstMonthOf } from "../domain/kst-month";
@@ -63,6 +64,11 @@ export interface MyBidBoardRowRecord {
   readonly morningHabit: MorningHabitPickResult | null;
   /** 학습 맞춤을 요청하지 않았거나, 켜진 업체가 없거나, 하한율 90% 공고가 아니거나, 기초금액이 관측되지 않았으면 null이다. */
   readonly learnedPick: LearnedPickCellRecord | null;
+  /**
+   * 이 줄의 금액을 요청 워크스페이스가 받는지다. 기초금액이 없어 금액을 만들 수 없는 줄과 운영자 둘러보기는 배정을 묻지 않아 null이다.
+   * `granted`가 아니면 위 금액 칸 넷이 모두 null이다.
+   */
+  readonly amountAccess: AuctionAmountAccess | null;
 }
 
 export type MyBidBoardRecord =
@@ -79,6 +85,8 @@ export type MyBidBoardRecord =
     readonly browse: OperatorFirmMarketRecord | null;
     /** 요청이 학습 맞춤을 고르지 않았으면 null이다. 골랐는데 켜진 업체가 없으면 `off` 결정이다. */
     readonly learned: LearnedPickDecision | null;
+    /** 요청이 줄마다 배정 판정을 응답에 싣기를 골랐는가다. 판정 자체는 고르지 않아도 늘 한다. */
+    readonly amountAccessRequested: boolean;
     readonly rows: readonly MyBidBoardRowRecord[];
     /** 쪽 상한에 닿아 늦게 마감하는 공고 일부를 읽지 못했다. */
     readonly truncated: boolean;
@@ -90,7 +98,8 @@ export interface GetMyBidBoardInput {
   readonly includeUnknownItem: boolean;
   readonly includeMorningHabit: boolean;
   readonly includeLearnedPick: boolean;
-  /** 운영자가 둘러볼 업체다(#251). null이면 요청자 워크스페이스의 기본 화면이다. 운영자 인가는 controller guard가 한다. */
+  readonly includeAmountAccess: boolean;
+  /** 운영자가 둘러볼 업체다(#251). null이면 요청자 워크스페이스의 기본 화면이다. 운영자 인가는 controller가 한다. */
   readonly firm: bigint | null;
 }
 
@@ -114,6 +123,7 @@ export class GetMyBidBoard {
     private readonly ledger: BidDisplayLedger,
     private readonly firms: OperatorFirmReader,
     private readonly decideLearnedPick: DecideLearnedPick,
+    private readonly amountAccess: Pick<CheckAuctionAmountAccess, "forWorkspace">,
   ) {}
 
   execute(input: GetMyBidBoardInput): Effect.Effect<MyBidBoardRecord, ProcurementDependencyUnavailable | OperatorFirmNotFound> {
@@ -131,12 +141,18 @@ export class GetMyBidBoard {
     if (preference.confirmedAt === null) return { state: "unconfirmed", asOf };
 
     const listing = await this.listBoard(asOf, preference.areas.map((area) => area.codeValueId), input);
-    // 배수는 공고와 무관해 한 번만 고른다. 하한율이 섞여 있어 하한율을 넘기지 않는다. 세 결정은 서로 기다릴 이유가 없다.
+    // 배수는 공고와 무관해 한 번만 고른다. 하한율이 섞여 있어 하한율을 넘기지 않는다. 세 결정과 배정 판정은 서로 기다릴 이유가 없다.
     const workspaceId = input.principal.workspace.workspaceId;
-    const [decision, habit, learned] = await Promise.all([
+    const [decision, habit, learned, access] = await Promise.all([
       this.decideMarketPick.decide({ workspaceId }),
       input.includeMorningHabit ? this.decideMorningHabit.decide({ workspaceId }) : Promise.resolve(null),
       this.learned(input, { kind: "workspace", workspaceId }, asOf, listing.auctions),
+      // 순서가 권한 경계다(ADR 0071 결정 3): 배정을 먼저 기록하고, 맡은 줄에만 금액을 싣고, 그 응답을 장부에 남긴다. 판정은 실패를
+      // 던지지 않고 `withheld`로 닫으므로 배정 장애가 공고 목록까지 503으로 만들지 않는다.
+      this.amountAccess.forWorkspace({
+        workspaceId,
+        auctionAttemptIds: listing.auctions.filter((auction) => auction.baseAmount !== null).map((auction) => auction.auctionAttemptId),
+      }),
     ]);
     const record: MyBidBoardRecord = {
       state: "confirmed",
@@ -146,7 +162,8 @@ export class GetMyBidBoard {
       habit,
       browse: null,
       learned,
-      rows: listing.auctions.map((auction) => rowOf(auction, decision, habit, learned)),
+      amountAccessRequested: input.includeAmountAccess,
+      rows: listing.auctions.map((auction) => gated(rowOf(auction, decision, habit, learned), access)),
       truncated: listing.truncated,
     };
     // 화면에 내보낸 금액을 장부에 남긴다(ADR 0068). 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다.
@@ -184,6 +201,7 @@ export class GetMyBidBoard {
       habit: null,
       browse: firm,
       learned,
+      amountAccessRequested: false,
       rows: listing.auctions.map((auction) => rowOf(auction, decision, null, learned)),
       truncated: listing.truncated,
     };
@@ -272,6 +290,17 @@ function emptyListing(asOf: Temporal.Instant): BoardListing {
   return { auctions: [], closesBeforeDate: boardWindow(asOf).closesBeforeDate, truncated: false };
 }
 
+/**
+ * 맡지 않은 줄의 금액 칸을 모두 비운다. 판정이 없는 줄(기초금액 미관측)은 이미 금액이 없다. 판정 map에 빠진 줄은 받는다고 보지 않는다
+ * — 빠진 까닭을 모르는 채로 금액을 내면 fail-closed가 깨진다.
+ */
+function gated(row: MyBidBoardRowRecord, access: ReadonlyMap<bigint, AuctionAmountAccess>): MyBidBoardRowRecord {
+  if (row.auction.baseAmount === null) return row;
+  const amountAccess: AuctionAmountAccess = access.get(row.auction.auctionAttemptId) ?? { kind: "withheld", reason: "unavailable" };
+  if (amountAccess.kind === "granted") return { ...row, amountAccess };
+  return { ...row, rule: null, market: null, morningHabit: null, learnedPick: null, amountAccess };
+}
+
 function rowOf(
   auction: OpenAuctionRecord,
   decision: MarketPickDecision,
@@ -279,7 +308,7 @@ function rowOf(
   learned: LearnedPickDecision | null,
 ): MyBidBoardRowRecord {
   const { baseAmount, floorRate } = auction;
-  if (baseAmount === null) return { auction, rule: null, market: null, morningHabit: null, learnedPick: null };
+  if (baseAmount === null) return { auction, rule: null, market: null, morningHabit: null, learnedPick: null, amountAccess: null };
   const participation = auction.bidCount === null ? null : { bidCount: auction.bidCount, observedAt: auction.observedAt };
   const rule = positionBids({ baseAmount, floorRate, participation, deadlineAt: auction.closesAt });
   const market = marketPickCellFor(decision, { baseAmount, floorRate });
@@ -290,5 +319,5 @@ function rowOf(
     competitorCount: habitCompetitorCount({ floorRate, deadlineAt: auction.closesAt, participation }),
   });
   const learnedPick = learned === null ? null : learnedPickFor(learned, { auctionAttemptId: auction.auctionAttemptId, baseAmount, floorRate });
-  return { auction, rule, market, morningHabit, learnedPick };
+  return { auction, rule, market, morningHabit, learnedPick, amountAccess: null };
 }

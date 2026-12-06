@@ -9,11 +9,12 @@ import { myBidBoardV1ResponseSchema } from "./bid-board.response";
 
 /**
  * 응답에 더 실을 칸이다. 하나만 보낸 옛 web(`include=morning-habit`)도 그대로 받도록 홑값을 목록으로 펴서 읽는다 — 아침 갱신과
- * 학습 맞춤을 한 요청에 함께 받아야 화면이 두 번 부르지 않는다.
+ * 학습 맞춤을 한 요청에 함께 받아야 화면이 두 번 부르지 않는다. `amount-access`는 줄마다 금액을 받는지와 받지 않는 까닭이다
+ * (ADR 0071 결정 9). 이 값을 모르는 옛 server는 400을 내므로 web은 server가 먼저 배포된 뒤에 보낸다.
  */
 export const bidBoardIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
-  z.array(z.enum(["morning-habit", "learned-pick"])).min(1).max(2),
+  z.array(z.enum(["morning-habit", "learned-pick", "amount-access"])).min(1).max(3),
 );
 
 /**
@@ -39,7 +40,7 @@ export const myBidBoardV1Operations = {
     operationId: "getMyBidBoard",
     implementationOwner: "server",
     summary: "관심 지역의 내일 자정 전 마감 하한율 90·88 공고마다 이번 달 맞춤과 전국 공식 금액을 한 번에 낸다."
-      + " 요청하면 학습 맞춤 금액도 싣는다. 운영자 전용이다.",
+      + " 요청하면 학습 맞춤 금액도 싣는다. 금액은 그 공고를 맡은 시장 자리의 워크스페이스에만 싣고 나머지 줄은 공고만 낸다.",
     tags: ["내 계정과 조건"],
     pathSchema: z.undefined(),
     querySchema: myBidBoardQuerySchema.default({}),
@@ -50,7 +51,7 @@ export const myBidBoardV1Operations = {
     problemResponses: {
       400: { description: "query가 유효하지 않음", schema: problemDetailsSchema },
       ...unauthenticatedProblemResponse,
-      403: { description: "운영자 권한 없음, 신뢰하지 않는 Origin 또는 계정 초기화 미완료", schema: problemDetailsSchema },
+      403: { description: "업체 둘러보기(`firm`)에 운영자 권한 없음, 신뢰하지 않는 Origin 또는 계정 초기화 미완료", schema: problemDetailsSchema },
       404: { description: "둘러볼 업체(`firm`)가 없음", schema: problemDetailsSchema },
       500: { description: "예상하지 못한 서버 결함", schema: problemDetailsSchema },
       503: { description: "데이터베이스 또는 인증 의존성을 사용할 수 없음", schema: problemDetailsSchema },
