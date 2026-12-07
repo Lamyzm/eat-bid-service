@@ -21,8 +21,10 @@ export const auctionLedgerValueSchema = z.strictObject({
 }).meta({ id: "AuctionLedgerValue" });
 
 /**
- * 개찰 결과다. 낙찰자는 개찰 1순위(RNK)가 아니라 하한 이상 투찰 중 가장 낮은 투찰이다. 하한 이상 투찰이 없으면 유찰이고, 하한율을
- * 모르면 어느 쪽인지 가리지 않는다(AGENTS 3). `winning`은 예정가격이 관측되지 않아 기초금액 대비 %로 옮길 수 없으면 null이다.
+ * 개찰 결과다. eaT 낙찰 결정이 관측되면 그것이 결과다. 관측되지 않았으면 낙찰자는 개찰 1순위(RNK)가 아니라 하한 이상 투찰 중
+ * 가장 낮은 투찰이고, 하한 이상 투찰이 없으면 유찰이다. 하한 이상이 한 업체뿐이면 단독입찰 허용안함 공고는 유찰, 처리 방법을
+ * 관측하지 못한 공고는 판정 불가다. 하한율을 모르면 어느 쪽인지 가리지 않는다(AGENTS 3). `winning`은 예정가격이 관측되지 않아
+ * 기초금액 대비 %로 옮길 수 없으면 null이다.
  */
 export const auctionLedgerOutcomeSchema = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("awarded"), winning: auctionLedgerValueSchema.nullable() }),
@@ -32,7 +34,7 @@ export const auctionLedgerOutcomeSchema = z.discriminatedUnion("state", [
 
 /**
  * 이 사업장이 넣은 값이다. 한 사업장이 같은 공고에 여러 줄을 냈으면 가장 낮은 줄이다. `belowFloor`는 하한율을 모르면 null이고,
- * `rate`는 예정가격을 모르면 null이다. `won`은 이 값이 하한 위 최저와 같다는 뜻이다.
+ * `rate`는 예정가격을 모르면 null이다. `won`은 이 업체가 결과의 낙찰자라는 뜻이다(관측된 낙찰 결정, 없으면 하한 위 최저).
  */
 export const auctionLedgerOwnBidSchema = z.strictObject({
   value: auctionLedgerValueSchema.nullable(),

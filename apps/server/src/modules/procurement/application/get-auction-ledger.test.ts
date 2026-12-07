@@ -49,6 +49,9 @@ function fact(auctionAttemptId: bigint, supplierPartyId: bigint, overrides: Part
     ownBidCount: 1,
     ownLowestRate: observedBidRate("90.002"),
     ownLowestValidRate: observedBidRate("90.002"),
+    validSupplierCount: 2,
+    soloBid: "not-allowed",
+    awardDecision: null,
     ...overrides,
   };
 }
