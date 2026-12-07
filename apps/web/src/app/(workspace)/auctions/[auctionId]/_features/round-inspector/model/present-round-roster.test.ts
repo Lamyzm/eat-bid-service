@@ -73,6 +73,16 @@ describe('선택 회차 명단 표시 모델', () => {
     expect(view.observedAtText).toBe('2026-08-27 19:40');
   });
 
+  test('명단에 업체 이름이 없으면 업체 이름 없음이라고 쓰고 낙찰 업체는 그대로 가리킨다', () => {
+    const base = roster();
+    const rows = base.rows.map((item) => ({ ...item, supplier: { ...item.supplier, name: null } }));
+    const view = presentRoundRoster({ ...base, rows }, '90.000');
+    if (view.kind !== 'observed') throw new Error('observed여야 한다');
+    expect(view.winnerName).toBe('업체 이름 없음');
+    expect(view.rows.every((item) => item.supplierName === '업체 이름 없음')).toBe(true);
+    expect(view.rows.some((item) => item.supplierName.includes('미확인'))).toBe(false);
+  });
+
   test('행은 순위 순이고 순위가 없는 행은 뒤로 가며 지어내지 않는다', () => {
     const view = presentRoundRoster(roster(), '90.000');
     if (view.kind !== 'observed') throw new Error('observed여야 한다');
