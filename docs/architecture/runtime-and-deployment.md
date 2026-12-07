@@ -637,6 +637,10 @@ Argo Workflows UI, PostgreSQL, metrics endpoint는 공용 인터넷에 직접 �
 `apps/extension`은 사용자 PC의 크롬 안에서 돈다. CI가 버전 붙은 zip을 만들고 사용자가 압축을 풀어 설치한다.
 Argo CD·GHCR·WorkflowTemplate과 무관하며, 확장이 부르는 곳은 eaT(사용자 세션, 조회만)와 Server public API뿐이다.
 
+확장이 Server에 상태를 바꾸는 요청(eaT 관측 남기기, #272)을 보내므로 Server의 Origin 허용 목록(`CORS_ORIGINS`)에 확장 origin이
+있다. 확장 id는 manifest 공개 키로 고정돼(`apps/extension/scripts/extension-identity.mjs`) 운영·dev overlay가 같은
+`chrome-extension://…` 값 하나를 적는다. 키를 바꾸면 두 overlay와 `infra/tests`를 함께 바꾼다.
+
 ## 7. 보안
 
 - 현재 비밀값·버전·접근권한·회전 상태는 Infisical만 권위가 된다. Git에는 값이 아닌 key 계약과
