@@ -92,11 +92,11 @@ describe('금액 넣기 단추를 켤지(ADR 0077 조건 2·5)', () => {
 describe('넣은 뒤 다시 읽기(ADR 0077 조건 4)', () => {
   test('칸 값·화면 글자·투찰률 표시가 모두 우리 값이면 들어간 것이다', () => {
     expect(fillResult(withField({ value: '3532994', text: '3532994', bidRate: '89.217' }), OURS))
-      .toEqual({ state: 'filled', fieldAmount: '3532994' });
+      .toEqual({ state: 'filled', fieldAmount: '3532994', fieldRate: '89.217' });
   });
 
   test('글자만 바뀌고 칸 값이 그대로면 다르다 — eaT는 칸 값으로 투찰한다', () => {
-    expect(fillResult(withField({ value: '0', text: '3532994', bidRate: '89.217' }), OURS)).toEqual({ state: 'differs', fieldAmount: '0' });
+    expect(fillResult(withField({ value: '0', text: '3532994', bidRate: '89.217' }), OURS)).toEqual({ state: 'differs', fieldAmount: '0', fieldRate: '0' });
   });
 
   test('투찰률 표시가 비었거나 다르면 다르다', () => {
@@ -106,11 +106,11 @@ describe('넣은 뒤 다시 읽기(ADR 0077 조건 4)', () => {
 
   test('사용자가 다른 금액을 치면 그 금액과 함께 다르다고 한다', () => {
     expect(fillResult(withField({ value: '3541000', text: '3541000', bidRate: '89.419' }), OURS))
-      .toEqual({ state: 'differs', fieldAmount: '3541000' });
+      .toEqual({ state: 'differs', fieldAmount: '3541000', fieldRate: '89.419' });
   });
 
   test('다른 공고 화면이면 칸을 읽지 않는다', () => {
     expect(fillResult({ ...withField({ value: '3532994', text: '3532994', bidRate: '89.217' }), bidNo: 'E261204-702471-0' }, OURS))
-      .toEqual({ state: 'differs', fieldAmount: null });
+      .toEqual({ state: 'differs', fieldAmount: null, fieldRate: null });
   });
 });

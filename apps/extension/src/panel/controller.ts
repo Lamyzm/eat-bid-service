@@ -22,12 +22,10 @@ export interface PanelPorts {
   fillEatAmount(order: FillOrder): Promise<unknown>;
   copyText(text: string): Promise<void>;
   openSite(page: 'login' | 'setup' | 'home', businessNumber?: string): void;
-  openPractice(): void;
   /** 다시 모을 때다(탭 바뀜, eaT 화면 바뀜, 사이트 로그인 탭 닫힘, 패널이 다시 보임). */
   onRefresh(listener: () => void): void;
   /** 같은 공고·같은 업체인 채 eaT 금액 칸만 바뀐 때다. Server에 다시 묻지 않는다. */
   onAmountChange(listener: () => void): void;
-  readonly version: string;
 }
 
 /**
@@ -47,8 +45,7 @@ export function startPanel(root: Element, ports: PanelPorts): void {
   let complete: PanelFacts | null = null;
   const recorded = new Set<string>();
 
-  const draw = (facts: PanelFacts) => renderPanel(root, panelView(facts), ports.version, {
-    openPractice: ports.openPractice,
+  const draw = (facts: PanelFacts) => renderPanel(root, panelView(facts), {
     signIn: () => ports.openSite('login'),
     openSetup: () => ports.openSite('setup'),
     register: (businessNumber) => ports.openSite('setup', businessNumber),

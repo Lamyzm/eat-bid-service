@@ -7,7 +7,7 @@
  * %가 새 금액으로 바뀐다. eaT 폼 함수(투찰률 계산 등)는 직접 부르지 않는다. Enter·스페이스처럼 단추를 누를 수 있는 키는 보내지 않는다.
  *
  * 넣었는지는 여기서 판정하지 않는다. 칸을 다시 읽어 우리 값과 같은지 패널이 본다(조건 4) — 진짜 eaT에서 이 길이 먹히지 않으면 패널이
- * "우리 금액과 달라요"를 보인다.
+ * "eatbid 값과 다르게 넣음"을 보인다.
  */
 import type { FillReply } from '../judge/eat-page-messages';
 import { screenOf } from '../judge/eat-page-state';

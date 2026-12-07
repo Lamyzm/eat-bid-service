@@ -1,13 +1,29 @@
-/* 사이드 패널 시안(#270 "확장 사이드 패널 · 아홉 상태")의 값이다. 색은 토스 파랑 하나와 회색뿐이다. */
+/*
+ * 사이드 패널 B안(#318, 시안 #281 업체 24px·값 32px)의 꼴이다.
+ *
+ * 색 토큰은 사이트 토큰 정본 apps/web/src/styles/themes/eatbid.css의 밝게(:root) 값을 같은 이름으로 그대로 쓴다. 확장은 사이트
+ * CSS를 불러올 수 없는 별도 배포 단위라 값을 옮겨 적고, 같은지는 tokens.test.ts가 지킨다. 초록은 쓰지 않는다.
+ * 글자는 네 단(14·17·24·32px)뿐이고 단추는 48px이다.
+ */
 :root {
-  --blue: #3182f6;
-  --blue-text: #1b64da;
-  --blue-soft: #e8f3ff;
-  --grey-50: #f2f4f6;
-  --grey-400: #b0b8c1;
-  --grey-600: #6b7684;
-  --grey-800: #333d4b;
-  --grey-900: #191f28;
+  --eb-brand: #1f6fe5;
+  --eb-brand-strong: #1b64da;
+  --eb-brand-weak: #e8f3ff;
+  --eb-on-brand: #ffffff;
+  --eb-ink-1: #191f28;
+  --eb-ink-2: #4e5968;
+  --eb-ink-3: #8b95a1;
+  --eb-line: #e5e8eb;
+  --eb-press: #f2f4f6;
+  --eb-surface: #f9fafb;
+  --eb-panel: #ffffff;
+  --eb-caution-weak: #fff3df;
+  --t-label: 14px;
+  --t-body: 17px;
+  --t-title: 24px;
+  --t-value: 32px;
+  --r-control: 12px;
+  --r-panel: 16px;
   color-scheme: light;
 }
 
@@ -15,77 +31,112 @@
 
 body {
   margin: 0;
-  background: #fff;
-  color: var(--grey-900);
-  font-family: 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+  background: var(--eb-surface);
+  color: var(--eb-ink-1);
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  font-size: var(--t-body);
+  line-height: 1.5;
   word-break: keep-all;
 }
 
-#app { max-width: 400px; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+p, h1 { margin: 0; }
+
+#app {
+  max-width: 400px;
+  min-height: 100vh;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 
 .num { font-variant-numeric: tabular-nums; }
 
-.card { border-radius: 16px; background: #fff; display: flex; flex-direction: column; gap: 20px; }
-
-header { display: flex; flex-direction: column; gap: 10px; }
-.title { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
-.firm { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.4; overflow-wrap: anywhere; }
-.brand { font-size: 15px; font-weight: 800; color: var(--grey-900); letter-spacing: -0.01em; }
-.brand span { color: var(--blue); }
-
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 5px 10px; border-radius: 999px;
-  background: var(--grey-50); color: var(--grey-600);
-  font-size: 14px; font-weight: 600;
+/* 머리: eaT 로그인 업체 이름. 두 줄까지 줄바꿈하고 넘으면 말줄임한다. */
+.firm-name {
+  font-size: var(--t-title);
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
-.chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--grey-400); }
-.chip.on { background: var(--blue-soft); color: var(--blue-text); }
-.chip.on .dot { background: var(--blue); }
 
-main { display: flex; flex-direction: column; gap: 14px; }
+main { display: flex; flex-direction: column; gap: 12px; }
 
-.auction p { margin: 0; }
-.school { font-size: 22px; font-weight: 800; line-height: 1.4; }
-.auction .meta { font-size: 16px; color: var(--grey-600); line-height: 1.6; }
+/* eatbid 값 판(판단 층). 흰 판 위에 표지 글과 % 하나. */
+.judge { background: var(--eb-panel); border-radius: var(--r-panel); padding: 16px; }
+.judge .lbl { font-size: var(--t-label); font-weight: 700; color: var(--eb-ink-2); line-height: 2; }
+.value { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.value .pct { font-size: var(--t-value); font-weight: 800; line-height: 1.2; color: var(--eb-ink-1); }
+.value .won { font-size: var(--t-body); color: var(--eb-ink-2); }
 
-.value p { margin: 0; }
-.percent { font-size: 44px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
-.won { font-size: 26px; font-weight: 700; color: var(--grey-800); line-height: 1.4; }
-
-.message { margin: 0; font-size: 20px; font-weight: 700; color: var(--grey-800); line-height: 1.5; }
-.sub { margin: 0; font-size: 17px; color: var(--grey-600); line-height: 1.5; }
-
-.actions { display: flex; flex-direction: column; gap: 8px; }
-button { font: inherit; cursor: pointer; }
-button.primary, button.secondary {
-  min-height: 60px; border: 0; border-radius: 14px;
-  font-size: 20px; font-weight: 700;
+/* 단추 */
+.acts { display: flex; gap: 8px; }
+.acts.col { flex-direction: column; }
+.acts.col .btn { width: 100%; flex: none; }
+.btn {
+  flex-shrink: 0;
+  height: 48px;
+  border: 0;
+  border-radius: var(--r-control);
+  padding: 0 16px;
+  font: inherit;
+  font-size: var(--t-body);
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
 }
-button.primary { background: var(--blue); color: #fff; }
-button.secondary { background: var(--grey-50); color: var(--grey-800); }
-button.soft { min-height: 60px; border: 0; border-radius: 14px; font-size: 20px; font-weight: 700; background: var(--blue-soft); color: var(--blue-text); }
-button:disabled { cursor: not-allowed; background: var(--grey-50); color: var(--grey-400); }
-
-/* 금액 넣기·복사는 한 줄이다(시안 ①②). 복사는 좁은 고정 폭이다. */
-.actions.row { flex-direction: row; }
-.actions.row > button { flex: 1; }
-.actions.row > button.copy { flex: 0 0 112px; }
-
-/* 넣은 뒤 우리 금액과 eaT 칸 대조(시안 ②③). */
-.compare { border-radius: 14px; background: var(--grey-50); padding: 10px 18px; }
-.compare-row { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; font-size: 17px; font-weight: 600; color: var(--grey-600); }
-.compare-row + .compare-row { border-top: 1px solid #fff; }
-.compare-row .num { font-size: 22px; font-weight: 800; color: var(--grey-900); }
-.compare-row .num.differs { color: var(--blue-text); }
-button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
-
-footer {
-  border-top: 1px solid var(--grey-50); padding-top: 12px;
-  display: flex; flex-direction: column; gap: 6px;
-  font-size: 14px; color: var(--grey-600);
+.btn.primary { flex: 1; background: var(--eb-brand); color: var(--eb-on-brand); }
+.btn.second { background: var(--eb-panel); color: var(--eb-ink-1); }
+.btn.second.grow { flex: 1; }
+.btn.full { width: 100%; flex: none; }
+.btn .bn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.btn .bl { white-space: nowrap; flex: none; }
+.btn:focus-visible, .link:focus-visible { outline: 2px solid var(--eb-brand); outline-offset: 2px; }
+@media (hover: hover) {
+  .btn.primary:hover { background: var(--eb-brand-strong); }
+  .btn.second:hover { background: var(--eb-press); }
 }
-footer p { margin: 0; }
-.links { display: flex; flex-wrap: wrap; gap: 12px; }
-button.link { border: 0; background: none; padding: 4px 0; color: var(--grey-600); font-size: 14px; text-decoration: underline; }
+
+/* 넣은 뒤 대조: 판 없이 줄만 둔다. */
+.done { padding: 0 4px; }
+.done-row { display: flex; align-items: center; gap: 8px; height: 44px; font-weight: 700; color: var(--eb-brand-strong); }
+.done-row svg path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.cmp { display: flex; align-items: center; gap: 12px; height: 36px; font-size: var(--t-label); color: var(--eb-ink-2); border-top: 1px solid var(--eb-line); }
+.cmp.first { border-top: 0; height: 44px; }
+.cmp .lbl { width: 64px; }
+.cmp .pct { font-size: var(--t-body); font-weight: 700; color: var(--eb-ink-1); }
+.cmp.tag { height: 48px; font-size: var(--t-body); font-weight: 700; }
+.cmp.tag.same { color: var(--eb-brand-strong); }
+.cmp.tag.diff { color: var(--eb-ink-2); }
+
+/* 값이 없거나 상태만 보이는 흰 판 */
+.empty { background: var(--eb-panel); border-radius: var(--r-panel); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.empty .t { font-size: var(--t-title); font-weight: 800; line-height: 1.3; }
+.reason { font-size: var(--t-value); font-weight: 800; line-height: 1.2; }
+.warn { display: flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 8px; background: var(--eb-caution-weak); font-size: var(--t-body); color: var(--eb-ink-1); }
+.empty .warn { background: none; padding: 0; min-height: auto; }
+.btn svg.out path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.kv { display: flex; justify-content: space-between; align-items: center; height: 36px; }
+.kv .k { color: var(--eb-ink-2); }
+
+/* 바닥: 계정 */
+.foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  border-top: 1px solid var(--eb-line);
+  font-size: var(--t-label);
+  color: var(--eb-ink-2);
+}
+.link { border: 0; background: none; padding: 0; font: inherit; color: var(--eb-ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

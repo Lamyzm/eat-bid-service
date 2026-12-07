@@ -21,14 +21,11 @@ type BackgroundRequest =
 export interface PanelBrowserHost {
   readonly runtime: {
     sendMessage(message: unknown): Promise<unknown>;
-    getURL(path: '/practice.html'): string;
-    getManifest(): { readonly version: string };
     onMessage: { addListener(listener: (message: unknown) => void): void };
   };
   readonly tabs: {
     query(filter: { active: true; currentWindow: true }): Promise<readonly { readonly id?: number }[]>;
     sendMessage(tabId: number, message: unknown): Promise<unknown>;
-    create(properties: { url: string }): Promise<unknown>;
     onActivated: { addListener(listener: () => void): void };
     onUpdated: { addListener(listener: (tabId: number, change: { readonly status?: string }) => void): void };
   };
@@ -74,7 +71,6 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
     openSite: (page, businessNumber) => {
       void host.runtime.sendMessage({ type: 'eatbid:open-site', page, ...(businessNumber === undefined ? {} : { businessNumber }) }).catch(() => undefined);
     },
-    openPractice: () => void host.tabs.create({ url: host.runtime.getURL('/practice.html') }),
     onRefresh(listener) {
       host.runtime.onMessage.addListener((message) => {
         if (messageType(message) === EAT_PAGE_CHANGED) listener();
@@ -93,6 +89,5 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
         if (messageType(message) === EAT_AMOUNT_CHANGED) listener();
       });
     },
-    version: host.runtime.getManifest().version,
   };
 }

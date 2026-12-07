@@ -56,10 +56,14 @@ export function fillReady(reading: EatPageReading | null, ours: OurValue): boole
   return baseAgrees(ours.amount, base, ours.rate);
 }
 
-/** 넣은 뒤 칸에서 다시 읽은 결과다. `fieldAmount`는 eaT가 투찰 때 쓸 칸 값이다. */
+/**
+ * 넣은 뒤 칸에서 다시 읽은 결과다. `fieldAmount`는 eaT가 투찰 때 쓸 칸 값이고, `fieldRate`는 그 값을 eaT 기초가격으로 eaT처럼 셈한
+ * 기초금액 대비 %다(패널의 주 표시가 %라 대조도 %로 한다). 칸 옆 eaT 표시 글자는 합성 키를 eaT가 무시하면 비므로 쓰지 않는다.
+ */
 export interface FillResult {
   readonly state: 'filled' | 'differs';
   readonly fieldAmount: string | null;
+  readonly fieldRate: string | null;
 }
 
 /**
@@ -75,5 +79,7 @@ export function fillResult(reading: EatPageReading | null, ours: OurValue): Fill
     && field.text === ours.amount
     && expectedRate !== null
     && field.bidRate === expectedRate;
-  return { state: same ? 'filled' : 'differs', fieldAmount: field?.value ?? null };
+  const fieldAmount = field?.value ?? null;
+  const fieldRate = fieldAmount === null || base === null ? null : eatBidRate(fieldAmount, base);
+  return { state: same ? 'filled' : 'differs', fieldAmount, fieldRate };
 }

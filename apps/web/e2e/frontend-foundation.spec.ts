@@ -79,7 +79,7 @@ test('색 테마는 하나라 옛 테마 cookie가 남아 있어도 같은 주 �
   await page.goto(`/auctions/${SUCCESS_AUCTION_ID}`);
   await expect(page.getByRole('heading', { name: '창원 남산초등학교', level: 1 })).toBeVisible();
   await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
-  // 주 색은 토큰 정본의 파랑(#3182f6)이다. 계산값은 rgb로 돌아온다.
+  // 주 색은 토큰 정본의 파랑(#1f6fe5, 흰 글자 4.70:1 — #304)이다. 계산값은 rgb로 돌아온다.
   const primary = await page.evaluate(() => {
     const probe = document.createElement('span');
     probe.style.color = 'var(--primary)';
@@ -88,7 +88,7 @@ test('색 테마는 하나라 옛 테마 cookie가 남아 있어도 같은 주 �
     probe.remove();
     return color;
   });
-  expect(primary).toBe('rgb(49, 130, 246)');
+  expect(primary).toBe('rgb(31, 111, 229)');
   await expect(page.getByLabel('색상 테마')).toHaveCount(0);
 });
 

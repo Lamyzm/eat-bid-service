@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import type { BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';
 
 import type { EatPageReading } from './eat-page';
-import { formatKstDeadline, formatPercent, formatWon, nextRequest, panelView, type PanelFacts } from './panel-view';
+import { formatPercent, formatWon, nextRequest, panelView, type PanelFacts } from './panel-view';
 
 const FIRM = { businessNumber: '9000000016', name: '청솔푸드' };
 const READING = { screen: 'bid', bidNo: 'E261204-702470-0', firm: FIRM, ability: { able: true }, amount: null, submission: { kind: 'none' } } as const;
@@ -53,7 +53,7 @@ describe('패널이 묻는 순서', () => {
 });
 
 describe('패널 한 장', () => {
-  test('값이 오면 기초금액 대비 %와 원 금액, 공고 머리를 보인다', () => {
+  test('값이 오면 기초금액 대비 %와 원 금액을 보이고 공고 머리는 두지 않는다', () => {
     const view = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE) });
     expect(view).toEqual({
       firmName: '청솔푸드',
@@ -63,7 +63,6 @@ describe('패널 한 장', () => {
       bidPlace: { screen: 'bid', ability: { able: true } },
       body: {
         kind: 'value',
-        auction: { organization: '김해수남고등학교', bidNo: 'E261204-702470-0', meta: '하한 90% · 12월 9일 10:00 마감' },
         percent: '89.217',
         won: '3,532,994',
         copy: '3532994',
@@ -81,12 +80,25 @@ describe('패널 한 장', () => {
     expect(body({ reading: READING, session: { kind: 'needs-setup', account: null } })).toBe('eatbid-setup');
     expect(body({ reading: { ...READING, firm: null }, session: SIGNED_IN })).toBe('eat-sign-in');
     expect(body({ reading: READING, session: SIGNED_IN, match: { kind: 'unregistered' } })).toBe('unregistered');
-    expect(body({ reading: LIST, session: SIGNED_IN, match: MATCHED })).toBe('no-bid-number');
-    expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered({ state: 'auction-not-found' }) })).toBe('auction-unknown');
-    expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered({ state: 'business-not-enabled', auction: AUCTION } as BusinessBidValueV1Response) })).toBe('not-enabled');
-    expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered({ state: 'evaluated', auction: AUCTION, value: null } as BusinessBidValueV1Response) })).toBe('no-value');
+    expect(body({ reading: LIST, session: SIGNED_IN, match: MATCHED })).toBe('not-detail');
+    expect(body({ reading: null, session: SIGNED_IN })).toBe('not-eat-page');
     expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: { kind: 'forbidden' } })).toBe('forbidden');
     expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: { kind: 'unavailable' } })).toBe('unavailable');
+  });
+
+  test('값 없음 이유는 이용권 밖과 계산 안 됨 둘로 가른다', () => {
+    const reason = (response: BusinessBidValueV1Response) => {
+      const view = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(response) });
+      return view.body.kind === 'no-value' ? view.body.reason : view.body.kind;
+    };
+    expect(reason({ state: 'business-not-enabled', auction: AUCTION } as BusinessBidValueV1Response)).toBe('outside-pass');
+    expect(reason({ state: 'evaluated', auction: AUCTION, value: null } as BusinessBidValueV1Response)).toBe('not-computed');
+    expect(reason({ state: 'auction-not-found' })).toBe('not-computed');
+  });
+
+  test('eaT 탭이 아니면 로그인 상태와 상관없이 eaT 공고가 아니라고 한다', () => {
+    expect(panelView({ reading: null, session: undefined }).body.kind).toBe('not-eat-page');
+    expect(panelView({ reading: null, session: { kind: 'signed-out' } }).body.kind).toBe('not-eat-page');
   });
 
   test('eaT에 로그인하지 않았으면 업체 이름이 비고 eaT 칩이 꺼진다', () => {
@@ -106,10 +118,10 @@ describe('패널 한 장', () => {
 describe('eaT가 사업자번호를 상세 화면에만 둘 때', () => {
   const LIST_SIGNED_IN = { ...LIST, firm: { businessNumber: null, name: '청솔푸드' } };
 
-  test('목록 화면에서는 로그인 업체 이름만 보이고 공고를 열라고 하며 등록 목록을 묻지 않는다', () => {
+  test('목록 화면에서는 로그인 업체 이름만 보이고 공고 상세가 아니라고 하며 등록 목록을 묻지 않는다', () => {
     expect(nextRequest({ reading: LIST_SIGNED_IN, session: SIGNED_IN })).toEqual({ kind: 'none' });
     const view = panelView({ reading: LIST_SIGNED_IN, session: SIGNED_IN });
-    expect(view.body.kind).toBe('no-bid-number');
+    expect(view.body.kind).toBe('not-detail');
     expect(view.eatSignedIn).toBe(true);
     expect(view.firmName).toBe('청솔푸드');
     expect(view.bidPlace).toBeNull();
@@ -144,8 +156,8 @@ describe('금액 넣기와 넣은 뒤', () => {
   test('넣기를 누른 공고에서만 다시 읽은 칸과 대조한다', () => {
     const filled = { ...BID, amount: { baseAmount: '3960000', field: { ...FIELD, value: '3532994', text: '3532994', bidRate: '89.217' } } };
     expect(valueBody(panelView(facts(filled)))?.result).toBeNull();
-    expect(valueBody(panelView(facts(filled, 'E261204-702470-0')))?.result).toEqual({ state: 'filled', fieldAmount: '3532994' });
-    expect(valueBody(panelView(facts(BID, 'E261204-702470-0')))?.result).toEqual({ state: 'differs', fieldAmount: '0' });
+    expect(valueBody(panelView(facts(filled, 'E261204-702470-0')))?.result).toEqual({ state: 'filled', fieldAmount: '3532994', fieldRate: '89.217' });
+    expect(valueBody(panelView(facts(BID, 'E261204-702470-0')))?.result).toEqual({ state: 'differs', fieldAmount: '0', fieldRate: '0' });
   });
 });
 
@@ -164,8 +176,4 @@ describe('표기', () => {
     expect(formatWon('1000.50')).toBe('1,000.50');
   });
 
-  test('마감은 한국 시각으로 말한다', () => {
-    expect(formatKstDeadline('2026-12-09T01:00:00Z')).toBe('12월 9일 10:00');
-    expect(formatKstDeadline('2026-12-31T15:05:00Z')).toBe('1월 1일 00:05');
-  });
 });
