@@ -8,6 +8,7 @@ import { useAccountSession } from '@/capabilities/account';
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert';
 import { Button, buttonVariants } from '@/shared/ui/button';
 import { isAuctionReturn, loginRouteWithReturn, returnRoute } from '@/shell/auth/return-path';
+import { AccountTabs } from '@/shell/layout/account-tabs';
 
 import { RegionPreferenceCard } from '../_features/region-preference/ui/region-preference-card';
 import { AccountInitialization } from './account-initialization';
@@ -29,6 +30,7 @@ function SetupFrame({ children }: { readonly children: React.ReactNode }) {
       aria-labelledby='setup-title'
       className='mx-auto grid w-full max-w-2xl gap-4 px-3 py-6 sm:px-4'
     >
+      <AccountTabs />
       <header>
         <h1 id='setup-title' className='text-xl font-semibold'>내 설정</h1>
         <p className='text-sm text-muted-foreground'>

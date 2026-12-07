@@ -244,9 +244,11 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await replay.close();
   });
 
-  test('전역 메뉴의 사업자 진입은 canonical 설정 하나로 모인다', async () => {
+  test('계정 메뉴의 사업장 진입은 canonical 설정 하나로 모인다', async () => {
     await firstPage.goto('/today');
-    await firstPage.getByRole('link', { name: '내 사업자' }).click();
-    await expect(firstPage).toHaveURL(`${WEB_ORIGIN}/setup`);
+    await firstPage.getByRole('button', { name: '계정 메뉴' }).click();
+    await firstPage.getByRole('menuitem', { name: '사업장' }).click();
+    // 보던 화면으로 돌아갈 길을 함께 싣는다. 받는 쪽이 같은 앱 경로인지 다시 판정한다.
+    await expect(firstPage).toHaveURL(`${WEB_ORIGIN}/setup?next=%2Ftoday`);
   });
 });

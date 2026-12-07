@@ -17,7 +17,7 @@ test('공고 화면은 공통 셸과 화면 전용 skeleton 뒤 계약 응답을
   await expect(page.getByRole('status', { name: '공고 정보를 불러오는 중' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '창원 남산초등학교', level: 1 })).toBeVisible();
   await expect(page.getByText('1,234,567,890.5원')).toBeVisible();
-  await expect(page.getByRole('button', { name: '명암 모드 전환' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: '주 메뉴' })).toBeVisible();
   await expect(page.locator('main')).toHaveCount(1);
 });
 
@@ -42,7 +42,7 @@ test('유효하지 않거나 존재하지 않는 공고 ID는 같은 셸 안에�
     await expect(
       page.getByRole('heading', { name: '공고 정보를 불러오지 못했습니다' })
     ).toHaveCount(0);
-    await expect(page.getByRole('button', { name: '명암 모드 전환' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: '주 메뉴' })).toBeVisible();
   }
 });
 
@@ -51,7 +51,7 @@ test('canonical 공고 화면의 header에는 legacy 지역 칩과 전역 설정
 }) => {
   await page.goto(`/auctions/${SUCCESS_AUCTION_ID}`);
   await expect(page.getByRole('heading', { name: '창원 남산초등학교', level: 1 })).toBeVisible();
-  await expect(page.getByRole('button', { name: '명암 모드 전환' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: '주 메뉴' })).toBeVisible();
   await expect(page.getByLabel('보는 지역')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '전역 설정' })).toHaveCount(0);
   await expect(page.getByText(/^(계정|게스트)$/)).toHaveCount(0);
@@ -92,34 +92,51 @@ test('색 테마는 하나라 옛 테마 cookie가 남아 있어도 같은 주 �
   await expect(page.getByLabel('색상 테마')).toHaveCount(0);
 });
 
-test('접힌 sidebar cookie는 shell을 static으로 둔 채 client에서 반영된다', async ({
-  page,
-  baseURL
-}) => {
-  await page.context().addCookies([{ name: 'sidebar_state', value: 'false', url: baseURL! }]);
-
+test('위 머리는 메뉴 넷과 계정 자리를 두고 옛 메뉴는 없다(#305)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(`/auctions/${SUCCESS_AUCTION_ID}`);
   await expect(page.getByRole('heading', { name: '창원 남산초등학교', level: 1 })).toBeVisible();
-  await expect(page.locator('[data-slot="sidebar"][data-state]').first()).toHaveAttribute(
-    'data-state',
-    'collapsed'
-  );
-  await expect(page.locator('html')).not.toHaveAttribute('data-sidebar-state', 'collapsed');
+
+  const menu = page.getByRole('navigation', { name: '주 메뉴' });
+  await expect(menu.getByRole('link')).toHaveText(['결과', '넣을 공고', '성적', '심화 분석']);
+  for (const old of ['오늘', '복기', '하한선 자리', '시장 자리', '내 사업자']) {
+    await expect(page.getByRole('link', { name: old, exact: true })).toHaveCount(0);
+  }
+  await expect(page.getByRole('button', { name: '계정 메뉴' })).toBeVisible();
+  // 머리 높이는 시안 결과 v6과 같은 69px(안쪽 68px + 아래 선)이다.
+  const header = page.locator('[data-slot="workspace-header"]');
+  await expect.poll(async () => (await header.boundingBox())?.height).toBe(69);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1366);
 });
 
-test('hydration 전에도 inline script가 접힘 폭을 적용한다', async ({ browser, baseURL }) => {
-  // script를 모두 막아 hydration을 없애면 남는 것은 HTML에 인라인된 script의 첫 paint 경로뿐이다.
-  const context = await browser.newContext();
-  await context.addCookies([{ name: 'sidebar_state', value: 'false', url: baseURL! }]);
-  const page = await context.newPage();
-  await page.route('**/*.js', (route) => route.abort());
+test('메뉴의 지금 화면 표시는 aria-current="page"로 달리고 바탕색이 바뀐다(#305)', async ({ page }) => {
+  await page.goto('/today');
+  const menu = page.getByRole('navigation', { name: '주 메뉴' });
+  const current = menu.getByRole('link', { name: '결과' });
+  await expect(current).toHaveAttribute('aria-current', 'page');
+  await expect(menu.getByRole('link', { name: '성적' })).not.toHaveAttribute('aria-current', /.+/);
+  // Tailwind `aria-current:` 단축은 page 값에 규칙이 없다. 실제로 칠해졌는지 계산값으로 본다.
+  const [currentBg, otherBg] = await Promise.all([
+    current.evaluate((element) => getComputedStyle(element).backgroundColor),
+    menu.getByRole('link', { name: '성적' }).evaluate((element) => getComputedStyle(element).backgroundColor)
+  ]);
+  expect(currentBg).not.toBe(otherBg);
+});
 
-  await page.goto(`/auctions/${SUCCESS_AUCTION_ID}`, { waitUntil: 'commit' });
-
-  await expect(page.locator('html')).toHaveAttribute('data-sidebar-state', 'collapsed');
-  const wrapper = page.locator('[data-slot="sidebar-wrapper"]').first();
-  await expect(wrapper).toHaveCSS('--sidebar-width', '3rem');
-  await context.close();
+test('글꼴은 저장소의 Pretendard 파일로 그린다(#305)', async ({ page }) => {
+  await page.goto(`/auctions/${SUCCESS_AUCTION_ID}`);
+  await expect(page.getByRole('heading', { name: '창원 남산초등학교', level: 1 })).toBeVisible();
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const family = getComputedStyle(document.body).fontFamily.split(',')[0]?.trim() ?? '';
+    return {
+      check: document.fonts.check(`17px ${family}`),
+      faces: [...document.fonts].filter((face) => face.status === 'loaded').length,
+      external: [...document.styleSheets].some((sheet) => sheet.href?.includes('cdn.jsdelivr.net') ?? false)
+    };
+  });
+  expect(loaded).toEqual({ check: true, faces: expect.any(Number), external: false });
+  expect(loaded.faces).toBeGreaterThan(0);
 });
 
 /**
