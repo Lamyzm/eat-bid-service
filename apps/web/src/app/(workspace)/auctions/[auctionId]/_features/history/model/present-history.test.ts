@@ -48,6 +48,6 @@ describe('전체 개찰 이력 줄 표시', () => {
     const view = presentHistoryRow(blank, 'opened');
     expect(view.itemText).toBe('품목 미확인');
     expect(view.organizationText).toBe('기관명 미확인');
-    expect(view.winnerText).toBe('업체명 미확인');
+    expect(view.winnerText).toBe('업체 이름 없음');
   });
 });

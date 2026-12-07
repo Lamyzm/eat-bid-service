@@ -55,7 +55,7 @@ export function presentHistoryRow(
     itemText: row.items === null ? '품목 미확인' : row.items.join('·'),
     rateText: row.assessmentRate.value,
     secondGapText: gap === null ? '—' : `${gap < 0 ? '−' : '+'}${rateText(Math.abs(gap))}`,
-    winnerText: row.winner === null ? '낙찰 업체 미확인' : (row.winner.name ?? '업체명 미확인'),
+    winnerText: row.winner === null ? '낙찰 업체 미확인' : (row.winner.name ?? '업체 이름 없음'),
     listText: list,
     baseAmountText: moneyText(row.baseAmount.amount)
   };

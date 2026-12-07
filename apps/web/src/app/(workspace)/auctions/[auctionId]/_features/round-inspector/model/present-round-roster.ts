@@ -123,7 +123,8 @@ export function presentRoundRoster(
       : rateMilli(roster.award.secondRate.value) - winnerRate;
   return {
     kind: 'observed',
-    winnerName: winnerRow?.supplier.name ?? null,
+    // 낙찰 줄이 있는데 이름만 없으면 낙찰 업체를 모르는 것이 아니다. 원천에 이름이 없다고 쓴다(ui-words).
+    winnerName: winnerRow === undefined ? null : (winnerRow.supplier.name ?? '업체 이름 없음'),
     winnerRateText: roster.award?.bidRate.value ?? null,
     secondGapText:
       secondGap === null ? null : `${secondGap < 0 ? '−' : '+'}${rateText(Math.abs(secondGap))}%p`,
@@ -147,7 +148,7 @@ export function presentRoundRoster(
     rows: rows.map((row, index) => ({
       key: row.submissionId,
       rankText: row.rank === null ? '순위 미확인' : `${row.rank}위`,
-      supplierName: row.supplier.name ?? '업체명 미확인',
+      supplierName: row.supplier.name ?? '업체 이름 없음',
       rateText: row.bidRate.value,
       // BID_CALC_AMT에는 하한 미만 행의 자리표시값이 섞여 있다(ADR 0041). 제출 금액만 금액으로 적는다.
       amountText:

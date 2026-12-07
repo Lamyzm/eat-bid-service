@@ -1,5 +1,5 @@
 /**
- * @module 책임: 기관·업체 이름을 그 식별 코드에 매달린 가장 나중 관측 라벨로 고르는 SQL 조각을 서버 reader들이 함께 쓰게 한다.
+ * @module 책임: 기관 이름(기관 코드의 가장 나중 관측 라벨)과 업체 이름(가장 최근 명단 줄의 라벨)을 고르는 SQL 조각을 서버 reader들이 함께 쓰게 한다.
  */
 import { sql, type SQL } from "drizzle-orm";
 
@@ -43,12 +43,22 @@ export function organizationLabelSql(organizationId: SQL): SQL {
 }
 
 /**
- * 업체 하나의 표시 이름이다. 없으면 null이다. 원천 명단의 업체 이름(SHIPPER_NM)은 그 업체의 원천 계정 코드에
- * 매달린 관측 라벨로 남는다. 한 업체가 계정을 여럿 가질 수 있어 계정 전부에서 가장 나중 것을 고른다.
+ * 업체 하나의 표시 이름이다. 없으면 null이다. 원천 명단의 업체 이름(SHIPPER_NM)은 그 이름이 관측된 투찰 행의
+ * `supplier_label`이다(ADR 0063). 이름 관측 표의 업체 계정 라벨은 EAT-314가 지웠으므로 거기를 읽으면 늘 비고,
+ * 지난 공고의 낙찰 업체가 모두 "이름 없음"으로 보였다(#303). 이름은 표시용이며 조인 키로 쓰지 않는다(AGENTS 2).
+ *
+ * 그 업체의 가장 최근 명단 한 줄을 (업체, 개찰 시각) 색인을 거꾸로 읽어 고른다. 운영자 업체 검색의
+ * `latestSupplierLabelLateral`과 같은 규칙이라 같은 업체를 두 화면이 다르게 부르지 않는다. 개찰 시각이 없는
+ * 줄은 거른다 — `desc`에서 null이 맨 앞에 와 최근 이름을 가리고, 거르면 색인 역순 한 줄로 끝난다. 같은
+ * 시각 줄이 여럿이면 투찰 행 id로 순서를 닫아 같은 입력에 같은 이름을 낸다.
  */
 export function supplierPartyLabelSql(supplierPartyId: SQL): SQL {
-  return latestLabelOf(sql`(
-    select account.account_code_value_id as code_value_id
-      from core.source_supplier_account account
-     where account.supplier_party_id = ${supplierPartyId}) owner`);
+  return sql`(
+    select bid.supplier_label
+      from core.bid_submission bid
+     where bid.supplier_party_id = ${supplierPartyId}
+       and bid.supplier_label is not null
+       and bid.opened_at is not null
+     order by bid.opened_at desc, bid.bid_submission_id desc
+     limit 1)`;
 }

@@ -63,7 +63,7 @@ export function analysisHistoryPageSql(query: AnalysisHistoryQuery): SQL {
       ${organizationLabelSql(sql`page.organization_id`)} as organization_name,
       page.announced_at, page.opened_at, page.awarded_assessment_rate, page.runner_up_assessment_rate,
       page.list_count, page.below_day_floor_count, page.winner_supplier_party_id,
-      -- 업체 이름도 관측 라벨이다. 그 업체의 원천 계정 코드에 매달린 가장 나중 라벨을 쓴다(AGENTS 2).
+      -- 업체 이름도 관측 라벨이다. 그 업체의 가장 최근 명단 줄의 이름을 쓴다(AGENTS 2, #303).
       ${supplierPartyLabelSql(sql`page.winner_supplier_party_id`)} as winner_name,
       -- 품목 원자는 다리 행의 코드다. 다리 행이 없으면 null — 공고가 품목을 말하지 않은 것이다(PDR-0007).
       (select array_agg(code.code order by code.code)
