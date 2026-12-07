@@ -22,6 +22,9 @@ import { BusinessBidValueController } from "./presentation/http/business-bid-val
 import { MyBidBoardController } from "./presentation/http/my-bid-board.controller";
 import { MyBidReviewController } from "./presentation/http/my-bid-review.controller";
 import { GetMyBidReview } from "./application/get-my-bid-review";
+import { GetAuctionLedger } from "./application/get-auction-ledger";
+import type { AuctionLedgerReader } from "./application/auction-ledger-reader";
+import { AuctionLedgerController } from "./presentation/http/auction-ledger.controller";
 import type { BidReviewReader } from "./application/bid-review-reader";
 import type { RegionPreferenceRepository } from "../account/application/region-preference-repository";
 import { FindAuction } from "./application/find-auction";
@@ -74,6 +77,7 @@ import {
   AUCTION_ROSTER_READER,
   BID_DISPLAY_LEDGER,
   BID_REVIEW_READER,
+  AUCTION_LEDGER_READER,
   ELIGIBILITY_AREA_READER,
   OPEN_AUCTION_READER,
   OPEN_AUCTION_SUMMARY_READER,
@@ -311,6 +315,19 @@ const getMyBidReviewProvider = {
   ) => new GetMyBidReview(snapshot, businesses, reader, decideMarketPick, decideMorningHabit, clock),
 };
 
+// 공고 장부는 등록 사업장 판정·개찰 사실·켜짐 이력을 한 스냅샷에서 읽고, 학습 값은 오늘 투찰과 같은 값 reader로 읽는다(#307).
+const getAuctionLedgerProvider = {
+  provide: GetAuctionLedger,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, LEARNED_PICK_READER, CLOCK],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    reader: AuctionLedgerReader,
+    learned: LearnedPickReader,
+    clock: Clock,
+  ) => new GetAuctionLedger(snapshot, businesses, reader, learned, clock),
+};
+
 const listOpenAuctionsProvider = {
   provide: ListOpenAuctions,
   inject: [OPEN_AUCTION_READER, CLOCK],
@@ -346,6 +363,7 @@ const findMyBidObservationsProvider = {
     MyBidBoardController,
     BusinessBidValueController,
     MyBidReviewController,
+    AuctionLedgerController,
     MyBidObservationsController,
   ],
   providers: [
@@ -360,6 +378,7 @@ const findMyBidObservationsProvider = {
     getMyBidBoardProvider,
     getBusinessBidValueProvider,
     getMyBidReviewProvider,
+    getAuctionLedgerProvider,
     findAnalysisTimeSeriesProvider,
     findAnalysisConditionOptionsProvider,
     findAnalysisHistoryProvider,

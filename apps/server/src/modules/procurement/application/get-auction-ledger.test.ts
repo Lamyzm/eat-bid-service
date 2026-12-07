@@ -1,0 +1,196 @@
+import { describe, expect, test } from "bun:test";
+import { bidRate, canonicalDecimal, fixedClock, krw, observedBidRate, Temporal } from "@eatbid/domain";
+import { Effect } from "effect";
+
+import { createUnitOfWork } from "../../../platform/database/unit-of-work";
+import {
+  RegisteredBusinessForbidden,
+  RegisteredBusinessNotFound,
+  type RegisteredBusinessRecord,
+} from "../../account/application/account-repository";
+import type { RegisteredBusinessLookup, RegisteredBusinessReader } from "../../account/application/registered-business-reader";
+import { kstMonth } from "../domain/kst-month";
+import type { AuctionLedgerFactRecord, AuctionLedgerReader, LearnedPickEnablementInterval } from "./auction-ledger-reader";
+import { AuctionLedgerWindowInvalid, GetAuctionLedger, type AuctionLedgerScope } from "./get-auction-ledger";
+import type { LearnedPickReader } from "./learned-pick-reader";
+import { OrganizationNotFound } from "./organization-not-found";
+
+const WORKSPACE = 4n;
+const NOW = Temporal.Instant.from("2026-12-08T03:00:00Z");
+
+const linked = (registeredBusinessId: bigint, supplierPartyId: bigint): RegisteredBusinessRecord => ({
+  registeredBusinessId,
+  businessNumber: "9000000016",
+  registeredAt: Temporal.Instant.from("2026-10-10T02:25:00Z"),
+  supplier: { kind: "linked", supplierPartyId },
+  location: null,
+});
+
+const unobserved = (registeredBusinessId: bigint): RegisteredBusinessRecord => ({
+  ...linked(registeredBusinessId, 1n),
+  supplier: { kind: "unobserved" },
+});
+
+function fact(auctionAttemptId: bigint, supplierPartyId: bigint, overrides: Partial<AuctionLedgerFactRecord> = {}): AuctionLedgerFactRecord {
+  return {
+    auctionAttemptId,
+    supplierPartyId,
+    openedAt: Temporal.Instant.from("2026-11-05T05:00:00Z"),
+    organizationId: 41n,
+    organizationLabel: "남산초",
+    displayBidNo: null,
+    title: null,
+    baseAmount: krw(canonicalDecimal("1000000.00", 2)),
+    plannedAmount: krw(canonicalDecimal("990000.00", 2)),
+    floorRate: bidRate(canonicalDecimal("90.000", 3)),
+    rosterObserved: true,
+    bidderCount: 3,
+    lowestValidRate: observedBidRate("90.002"),
+    ownBidCount: 1,
+    ownLowestRate: observedBidRate("90.002"),
+    ownLowestValidRate: observedBidRate("90.002"),
+    ...overrides,
+  };
+}
+
+interface Calls {
+  bySupplier: { supplierPartyId: bigint; openedFrom: string; openedBefore: string }[];
+  byOrganization: { organizationId: bigint; supplierPartyIds: readonly bigint[] }[];
+  learned: { supplierPartyId: bigint; auctionAttemptIds: readonly bigint[] }[];
+}
+
+function harness(options: {
+  readonly businesses?: readonly RegisteredBusinessRecord[];
+  readonly lookup?: RegisteredBusinessLookup;
+  readonly facts?: readonly AuctionLedgerFactRecord[];
+  readonly enablements?: readonly LearnedPickEnablementInterval[];
+  readonly organizationExists?: boolean;
+}) {
+  const calls: Calls = { bySupplier: [], byOrganization: [], learned: [] };
+  const businesses: RegisteredBusinessReader = {
+    find: async () => options.lookup ?? { kind: "found", business: options.businesses?.[0] ?? linked(3n, 7701n) },
+    list: async () => options.businesses ?? [linked(3n, 7701n)],
+  };
+  const facts = options.facts ?? [];
+  const reader: AuctionLedgerReader = {
+    activeRoundSummaryBuildId: async () => 601n,
+    findBySupplier: async (_snapshot, input) => {
+      calls.bySupplier.push({
+        supplierPartyId: input.supplierPartyId,
+        openedFrom: input.openedFrom.toString(),
+        openedBefore: input.openedBefore.toString(),
+      });
+      return facts.filter((row) => row.supplierPartyId === input.supplierPartyId && row.ownBidCount > 0);
+    },
+    findByOrganization: async (_snapshot, input) => {
+      calls.byOrganization.push({ organizationId: input.organizationId, supplierPartyIds: input.supplierPartyIds });
+      return facts.filter((row) => input.supplierPartyIds.includes(row.supplierPartyId));
+    },
+    organizationExists: async () => options.organizationExists ?? true,
+    listEnablements: async () => options.enablements ?? [],
+  };
+  const learned: LearnedPickReader = {
+    read: async (input) => {
+      calls.learned.push(input);
+      return {
+        valueBuild: { buildId: 712n, computedAt: Temporal.Instant.from("2026-11-01T00:00:00Z") },
+        byAuction: new Map(input.auctionAttemptIds.map((id) => [id, { kind: "no-value", modelAvailable: true } as const])),
+      };
+    },
+  };
+  const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
+  const useCase = new GetAuctionLedger(snapshot, businesses, reader, learned, fixedClock(NOW));
+  const run = (scope: AuctionLedgerScope) => Effect.runPromise(Effect.match(useCase.execute({ workspaceId: WORKSPACE, scope }), {
+    onFailure: (left) => ({ _tag: "Left" as const, left }),
+    onSuccess: (right) => ({ _tag: "Right" as const, right }),
+  }));
+  return { calls, run };
+}
+
+const businessScope = (overrides: Partial<Extract<AuctionLedgerScope, { kind: "business" }>> = {}): AuctionLedgerScope => ({
+  kind: "business",
+  registeredBusinessId: 3n,
+  fromMonth: kstMonth("2026-10"),
+  throughMonth: kstMonth("2026-12"),
+  ...overrides,
+});
+
+describe("공고 장부 use case", () => {
+  test("사업장별 창은 KST 달 경계로 열고 아직 개찰하지 않은 시각은 지금에서 자른다", async () => {
+    const { calls, run } = harness({ facts: [fact(1n, 7701n)] });
+    const result = await run(businessScope());
+    expect(result._tag).toBe("Right");
+    // KST 2026-10-01 0시 = UTC 09-30 15시, 끝은 2027-01-01 KST가 아니라 지금이다.
+    expect(calls.bySupplier).toEqual([{ supplierPartyId: 7701n, openedFrom: "2026-09-30T15:00:00Z", openedBefore: NOW.toString() }]);
+    if (result._tag === "Right") {
+      expect(result.right.window).toEqual({ fromMonth: "2026-10", throughMonth: "2026-12" });
+      expect(result.right.rows.map((row) => [row.auctionAttemptId, row.registeredBusinessId])).toEqual([[1n, 3n]]);
+    }
+  });
+
+  test("창이 뒤집혔거나 12달을 넘으면 사실을 읽기 전에 입력 오류로 닫는다", async () => {
+    const { calls, run } = harness({});
+    const reversed = await run(businessScope({ fromMonth: kstMonth("2026-12"), throughMonth: kstMonth("2026-10") }));
+    const tooLong = await run(businessScope({ fromMonth: kstMonth("2025-12"), throughMonth: kstMonth("2026-12") }));
+    expect(reversed._tag === "Left" && reversed.left instanceof AuctionLedgerWindowInvalid).toBe(true);
+    expect(tooLong._tag === "Left" && tooLong.left instanceof AuctionLedgerWindowInvalid).toBe(true);
+    expect(calls.bySupplier).toEqual([]);
+  });
+
+  test("남의 사업장과 없는 사업장, 없는 기관은 typed failure로 닫는다", async () => {
+    const forbidden = await harness({ lookup: { kind: "forbidden" } }).run(businessScope());
+    const missing = await harness({ lookup: { kind: "not-found" } }).run(businessScope());
+    const organization = await harness({ organizationExists: false }).run({ kind: "organization", organizationId: 99n, months: 12 });
+    expect(forbidden._tag === "Left" && forbidden.left instanceof RegisteredBusinessForbidden).toBe(true);
+    expect(missing._tag === "Left" && missing.left instanceof RegisteredBusinessNotFound).toBe(true);
+    expect(organization._tag === "Left" && organization.left instanceof OrganizationNotFound).toBe(true);
+  });
+
+  test("원본 업체로 이어지지 않은 사업장은 줄 없이 이어지지 않음으로 싣는다", async () => {
+    const { calls, run } = harness({ lookup: { kind: "found", business: unobserved(3n) } });
+    const result = await run(businessScope());
+    expect(result._tag === "Right" && result.right.businesses).toEqual([{ registeredBusinessId: 3n, linked: false }]);
+    expect(result._tag === "Right" && result.right.rows).toEqual([]);
+    expect(calls.bySupplier).toEqual([]);
+  });
+
+  test("기관별 장부는 지난 12달을 이어진 사업장마다 한 줄씩 싣고, 학습 값은 이용권 안의 하한율 90 공고만 묻는다", async () => {
+    const enabled: LearnedPickEnablementInterval = {
+      supplierPartyId: 7701n,
+      enabledAt: Temporal.Instant.from("2026-11-20T00:00:00Z"),
+      disabledAt: null,
+    };
+    const { calls, run } = harness({
+      businesses: [linked(3n, 7701n), linked(5n, 7702n), unobserved(6n)],
+      facts: [
+        fact(1n, 7701n),
+        fact(2n, 7701n, { floorRate: bidRate(canonicalDecimal("88.000", 3)) }),
+        fact(1n, 7702n, { ownBidCount: 0, ownLowestRate: null, ownLowestValidRate: null }),
+      ],
+      enablements: [enabled],
+    });
+    const result = await run({ kind: "organization", organizationId: 41n, months: 12 });
+    expect(calls.byOrganization).toEqual([{ organizationId: 41n, supplierPartyIds: [7701n, 7702n] }]);
+    expect(calls.learned).toEqual([{ supplierPartyId: 7701n, auctionAttemptIds: [1n] }]);
+    if (result._tag !== "Right") throw new Error("기관별 장부가 실패했다");
+    expect(result.right.window).toEqual({ fromMonth: "2026-01", throughMonth: "2026-12" });
+    expect(result.right.learnedValueBuild?.buildId).toBe(712n);
+    expect(result.right.rows.map((row) => [row.auctionAttemptId, row.registeredBusinessId, row.eatbid])).toEqual([
+      [1n, 3n, { state: "none", reason: "not-computed" }],
+      [2n, 3n, { state: "none", reason: "not-computed" }],
+      [1n, 5n, { state: "none", reason: "outside-pass" }],
+    ]);
+  });
+
+  test("같은 (공고, 사업장)은 사업장별로 읽어도 기관별로 읽어도 같은 줄이다", async () => {
+    const facts = [fact(1n, 7701n), fact(1n, 7702n, { ownBidCount: 0, ownLowestRate: null, ownLowestValidRate: null })];
+    const options = { businesses: [linked(3n, 7701n), linked(5n, 7702n)], facts };
+    const byBusiness = await harness(options).run(businessScope());
+    const byOrganization = await harness(options).run({ kind: "organization", organizationId: 41n, months: 12 });
+    if (byBusiness._tag !== "Right" || byOrganization._tag !== "Right") throw new Error("장부가 실패했다");
+    const key = (row: { auctionAttemptId: bigint; registeredBusinessId: bigint }) => `${row.auctionAttemptId}:${row.registeredBusinessId}`;
+    const fromOrganization = new Map(byOrganization.right.rows.map((row) => [key(row), row]));
+    expect(byBusiness.right.rows.length).toBe(1);
+    for (const row of byBusiness.right.rows) expect(fromOrganization.get(key(row))).toEqual(row);
+  });
+});
