@@ -1,0 +1,55 @@
+/** @module 책임: 공고 장부 record를 공개 V1 응답으로 옮기고, 결과 셋으로 나눈 분모(`counts`)를 줄에서 센다. */
+import { moneyCodec, type AuctionLedgerRowWire, type AuctionLedgerV1Response, type AuctionLedgerValueWire } from "@eatbid/contracts";
+import { z } from "zod";
+
+import { baseRelativeBidRateWire, bidRateWire, bigintText, instantText } from "../../../../platform/http/wire";
+import type { AuctionLedgerRowRecord, LedgerValue } from "../../application/auction-ledger-row";
+import type { AuctionLedgerRecord } from "../../application/get-auction-ledger";
+
+function valueWire(value: LedgerValue): AuctionLedgerValueWire;
+function valueWire(value: LedgerValue | null): AuctionLedgerValueWire | null;
+function valueWire(value: LedgerValue | null): AuctionLedgerValueWire | null {
+  return value === null ? null : { rate: baseRelativeBidRateWire(value.rate), amount: z.encode(moneyCodec, value.amount) };
+}
+
+function rowWire(row: AuctionLedgerRowRecord): AuctionLedgerRowWire {
+  const { outcome, own, eatbid } = row;
+  return {
+    auctionId: bigintText(row.auctionAttemptId),
+    businessId: bigintText(row.registeredBusinessId),
+    openedAt: instantText(row.openedAt),
+    openedMonth: row.openedMonth,
+    organization: { organizationId: bigintText(row.organizationId), label: row.organizationLabel },
+    displayBidNo: row.displayBidNo,
+    title: row.title,
+    baseAmount: z.encode(moneyCodec, row.baseAmount),
+    floorRate: bidRateWire(row.floorRate),
+    floor: valueWire(row.floor),
+    bidderCount: row.bidderCount,
+    outcome: outcome.state === "awarded" ? { state: "awarded", winning: valueWire(outcome.winning) } : { state: outcome.state },
+    own: own === null ? null : { value: valueWire(own.value), belowFloor: own.belowFloor, won: own.won },
+    eatbid: eatbid.state === "value"
+      ? { state: "value", value: valueWire(eatbid.value), modelVersion: eatbid.modelVersion }
+      : { state: "none", reason: eatbid.reason },
+  };
+}
+
+export function toAuctionLedgerResponse(record: AuctionLedgerRecord): AuctionLedgerV1Response {
+  const rows = record.rows.map(rowWire);
+  const outcomes = (state: AuctionLedgerRowRecord["outcome"]["state"]) => record.rows.filter((row) => row.outcome.state === state).length;
+  return {
+    asOf: instantText(record.asOf),
+    calculationVersion: record.calculationVersion,
+    window: record.window,
+    basis: {
+      roundSummaryBuildId: bigintText(record.roundSummaryBuildId),
+      learnedValueBuild: record.learnedValueBuild === null ? null : {
+        buildId: bigintText(record.learnedValueBuild.buildId),
+        computedAt: instantText(record.learnedValueBuild.computedAt),
+      },
+    },
+    businesses: record.businesses.map((business) => ({ businessId: bigintText(business.registeredBusinessId), linked: business.linked })),
+    counts: { rows: rows.length, awarded: outcomes("awarded"), failed: outcomes("failed"), undetermined: outcomes("undetermined") },
+    rows,
+  };
+}

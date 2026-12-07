@@ -1,0 +1,199 @@
+/**
+ * @module 책임: 공고 장부 한 줄(공고 × 사업장)의 판정 규칙 — 하한·낙찰(하한 위 최저)·내 값·eatbid 값과 그 이용권 판정, 그리고 기초금액
+ * 대비 %와 원 금액을 만드는 한 식 — 을 소유한다.
+ *
+ * 화면마다 따로 세던 숫자가 7곳에서 어긋났다(#307). 그래서 비교는 모두 투찰률(예정가격 대비 %) 정수 산술로 하고, 화면에 보일 값은
+ * 기초금액 대비 %(소수 넷째, 반올림) 하나와 그 %에서 `올림(기초금액 × % / 100)` 한 원 금액으로만 낸다. 보이는 소수로 비교하면
+ * 반올림 하나가 하한 위·아래를 뒤집는다.
+ */
+import {
+  baseRelativeBidRate,
+  canonicalDecimal,
+  krw,
+  Temporal,
+  type BaseRelativeBidRate,
+  type BidRate,
+  type Money,
+} from "@eatbid/domain";
+
+import { positionBaseRelativeRate } from "../domain/bid-position-rule";
+import { KST_TIME_ZONE, kstMonthFirstDayText, kstMonthOf, shiftKstMonth, type KstMonth } from "../domain/kst-month";
+import { LEARNED_PICK_FLOOR_RATE, learnedPickVersion } from "../domain/learned-pick-table";
+import { multipleText } from "../domain/market-position-pick";
+import type { AuctionLedgerFactRecord, LearnedPickEnablementInterval } from "./auction-ledger-reader";
+import type { LearnedPickLookup } from "./learned-pick-reader";
+
+/**
+ * 장부 규칙의 판이다. 낙찰 정의·값 환산·이용권 판정 가운데 하나라도 바꾸면 올린다 — 같은 판이면 같은 사실에서 같은 줄이 나와야
+ * 지표를 되짚을 수 있다(AGENTS 7).
+ */
+export const AUCTION_LEDGER_CALCULATION_VERSION = "auction-ledger-1";
+
+export interface LedgerValue {
+  readonly rate: BaseRelativeBidRate;
+  readonly amount: Money;
+}
+
+export type LedgerOutcome =
+  | { readonly state: "awarded"; readonly winning: LedgerValue | null }
+  | { readonly state: "failed" }
+  | { readonly state: "undetermined" };
+
+export interface LedgerOwnBid {
+  readonly value: LedgerValue | null;
+  readonly belowFloor: boolean | null;
+  readonly won: boolean;
+}
+
+export type LedgerNoValueReason = "outside-pass" | "not-computed";
+
+export type LedgerEatbid =
+  | { readonly state: "value"; readonly value: LedgerValue; readonly modelVersion: string }
+  | { readonly state: "none"; readonly reason: LedgerNoValueReason };
+
+export interface AuctionLedgerRowRecord {
+  readonly auctionAttemptId: bigint;
+  readonly registeredBusinessId: bigint;
+  readonly openedAt: Temporal.Instant;
+  readonly openedMonth: KstMonth;
+  readonly organizationId: bigint;
+  readonly organizationLabel: string | null;
+  readonly displayBidNo: string | null;
+  readonly title: string | null;
+  readonly baseAmount: Money;
+  readonly floorRate: BidRate | null;
+  readonly floor: LedgerValue | null;
+  readonly bidderCount: number;
+  readonly outcome: LedgerOutcome;
+  readonly own: LedgerOwnBid | null;
+  readonly eatbid: LedgerEatbid;
+}
+
+/** 소수점을 떼어 정수 계수로 만든다. 자리수가 scale보다 길면 던진다 — 조용히 자르면 비교가 틀린다. */
+function scaled(text: string, scale: number): bigint {
+  const [whole, fraction = ""] = text.split(".");
+  if (fraction.length > scale) throw new RangeError(`소수 자리가 ${scale}을 넘는다: ${text}`);
+  return BigInt(`${whole}${fraction.padEnd(scale, "0")}`);
+}
+
+function decimalText(coefficient: bigint, scale: number): string {
+  const digits = coefficient.toString().padStart(scale + 1, "0");
+  return `${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
+}
+
+/** 원 금액 = 올림(기초금액 × % / 100). 기초금액 소수 둘째 × % 소수 넷째라 분모는 10^8이다. */
+export function ledgerAmount(baseAmount: Money, rate: BaseRelativeBidRate): Money {
+  const numerator = scaled(baseAmount.amount, 2) * scaled(rate, 4);
+  const denominator = 10n ** 8n;
+  const won = (numerator + denominator - 1n) / denominator;
+  return krw(canonicalDecimal(`${won}.00`, 2));
+}
+
+/**
+ * 투찰률(예정가격 대비 %, 소수 셋째)을 기초금액 대비 %(소수 넷째)로 옮긴다: 투찰률 × 예정가격 ÷ 기초금액, 반올림. 하한율도 같은 길로
+ * 이 공고 하한이 된다. 기초금액이 0이면 옮길 수 없다.
+ */
+export function baseRelativeOf(rate: string, plannedAmount: Money, baseAmount: Money): BaseRelativeBidRate | null {
+  const base = scaled(baseAmount.amount, 2);
+  if (base <= 0n) return null;
+  // 소수 셋째 × 10 = 소수 넷째. 반올림은 2배 더해 나누는 정수 산술이다.
+  const numerator = scaled(rate, 3) * scaled(plannedAmount.amount, 2) * 10n;
+  const coefficient = (numerator * 2n + base) / (base * 2n);
+  return baseRelativeBidRate(canonicalDecimal(decimalText(coefficient, 4), 4));
+}
+
+function valueOf(rate: string | null, fact: AuctionLedgerFactRecord): LedgerValue | null {
+  if (rate === null || fact.plannedAmount === null) return null;
+  const relative = baseRelativeOf(rate, fact.plannedAmount, fact.baseAmount);
+  return relative === null ? null : { rate: relative, amount: ledgerAmount(fact.baseAmount, relative) };
+}
+
+function sameRate(left: string, right: string): boolean {
+  return scaled(left, 3) === scaled(right, 3);
+}
+
+/**
+ * 낙찰자는 개찰 1순위가 아니라 하한 위 최저다. 하한율을 모르면 하한 위가 무엇인지 모르고, 명단을 관측하지 못했으면 하한 위 투찰이
+ * 없었는지 모르므로 둘 다 가리지 않는다(AGENTS 3).
+ */
+function outcomeOf(fact: AuctionLedgerFactRecord): LedgerOutcome {
+  if (fact.floorRate === null || !fact.rosterObserved) return { state: "undetermined" };
+  if (fact.lowestValidRate === null) return { state: "failed" };
+  return { state: "awarded", winning: valueOf(fact.lowestValidRate, fact) };
+}
+
+function ownOf(fact: AuctionLedgerFactRecord): LedgerOwnBid | null {
+  if (fact.ownBidCount === 0) return null;
+  const rate = fact.ownLowestRate;
+  return {
+    value: valueOf(rate, fact),
+    belowFloor: rate === null || fact.floorRate === null ? null : scaled(rate, 3) < scaled(fact.floorRate, 3),
+    // 한 업체가 여러 줄을 냈으면 가장 낮은 줄이 하한 아래여도 다른 줄이 하한 위 최저일 수 있다. 낙찰은 하한 위 줄로 가린다.
+    won: fact.ownLowestValidRate !== null && fact.lowestValidRate !== null && sameRate(fact.ownLowestValidRate, fact.lowestValidRate),
+  };
+}
+
+function monthStart(month: KstMonth): Temporal.Instant {
+  return Temporal.PlainDate.from(kstMonthFirstDayText(month)).toZonedDateTime(KST_TIME_ZONE).toInstant();
+}
+
+/**
+ * 이용권은 개찰 KST 달 단위다. 그 달 어느 순간이라도 이 업체에 학습 맞춤이 켜져 있었으면 그 달 공고는 이용권 안이다. 켠 시각으로
+ * 공고 하나하나를 자르면 같은 달 성적이 켠 날짜에 따라 반쪽이 되어 달끼리 견줄 수 없다.
+ */
+export function insidePass(
+  intervals: readonly LearnedPickEnablementInterval[],
+  supplierPartyId: bigint,
+  month: KstMonth,
+): boolean {
+  const from = monthStart(month);
+  const before = monthStart(shiftKstMonth(month, 1));
+  return intervals.some((interval) => interval.supplierPartyId === supplierPartyId
+    && Temporal.Instant.compare(interval.enabledAt, before) < 0
+    && (interval.disabledAt === null || Temporal.Instant.compare(interval.disabledAt, from) > 0));
+}
+
+/**
+ * eatbid 값은 개찰 달보다 먼저 계산해 둔 학습 맞춤 값만이다(ADR 0076). 오늘 화면이 물러설 때 내는 지금 계산식 값은 장부에 넣지 않는다
+ * — 그 값은 지금 시각의 맞춤 창으로 다시 고른 것이라 "그때 계산해 둔 값"이 아니다. 이용권 판정이 먼저다: 이용권 밖 공고는 값이 있어도
+ * 내지 않는다.
+ */
+export function eatbidOf(
+  fact: AuctionLedgerFactRecord,
+  passed: boolean,
+  lookup: LearnedPickLookup | undefined,
+): LedgerEatbid {
+  if (!passed) return { state: "none", reason: "outside-pass" };
+  if (fact.floorRate !== LEARNED_PICK_FLOOR_RATE || lookup?.kind !== "value") return { state: "none", reason: "not-computed" };
+  const rate = positionBaseRelativeRate(fact.floorRate, multipleText(lookup.multipleTenThousandths));
+  return {
+    state: "value",
+    value: { rate, amount: ledgerAmount(fact.baseAmount, rate) },
+    modelVersion: learnedPickVersion(lookup.model.sha256),
+  };
+}
+
+export function ledgerRow(
+  fact: AuctionLedgerFactRecord,
+  registeredBusinessId: bigint,
+  eatbid: LedgerEatbid,
+): AuctionLedgerRowRecord {
+  const floorRate = fact.floorRate;
+  return {
+    auctionAttemptId: fact.auctionAttemptId,
+    registeredBusinessId,
+    openedAt: fact.openedAt,
+    openedMonth: kstMonthOf(fact.openedAt),
+    organizationId: fact.organizationId,
+    organizationLabel: fact.organizationLabel,
+    displayBidNo: fact.displayBidNo,
+    title: fact.title,
+    baseAmount: fact.baseAmount,
+    floorRate,
+    floor: valueOf(floorRate, fact),
+    bidderCount: fact.bidderCount,
+    outcome: outcomeOf(fact),
+    own: ownOf(fact),
+    eatbid,
+  };
+}

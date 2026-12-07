@@ -1,0 +1,73 @@
+/**
+ * @module 책임: 공고 장부가 읽는 사실(활성 회차 요약 위 개찰 회차의 하한·하한 위 최저·업체별 최저 투찰, 학습 맞춤 켜짐 이력)의 port와
+ * record를 소유한다.
+ *
+ * 사업장별과 기관별은 회차를 고르는 길만 다르고 한 회차 × 한 업체의 사실은 같은 SQL 조각이 센다. 둘이 따로 세면 같은 공고가 두
+ * 화면에서 다른 값이 된다 — 이 port가 생긴 까닭이다(#307).
+ */
+import type { BidRate, Money, ObservedBidRate, Temporal } from "@eatbid/domain";
+
+import type { TransactionHandle } from "../../../platform/database/unit-of-work";
+
+/** 회차 하나 × 업체 하나의 개찰 사실이다. 판정 재료만 싣고 판정은 하지 않는다. */
+export interface AuctionLedgerFactRecord {
+  readonly auctionAttemptId: bigint;
+  readonly supplierPartyId: bigint;
+  readonly openedAt: Temporal.Instant;
+  readonly organizationId: bigint;
+  readonly organizationLabel: string | null;
+  readonly displayBidNo: string | null;
+  readonly title: string | null;
+  readonly baseAmount: Money;
+  /** 예정가격이다. 관측되지 않았거나 eaT가 추첨 전·유찰 회차에 보내는 0이면 null이다. */
+  readonly plannedAmount: Money | null;
+  readonly floorRate: BidRate | null;
+  /**
+   * 요약 revision이 명단 블록을 관측했는가. 관측하지 못한 회차의 줄 수 0은 "아무도 안 넣음"이 아니라 "모름"이라, 유찰로 세지 않는다.
+   */
+  readonly rosterObserved: boolean;
+  /** 명단 줄 수다. */
+  readonly bidderCount: number;
+  /**
+   * 하한 이상 투찰 중 가장 낮은 투찰률(예정가격 대비 %)이다. 하한율을 모르거나 하한 이상 투찰이 없으면 null이다. 금액 열이 아니라
+   * 투찰률로 가린다 — 실격 투찰의 금액 열은 자리표시자다.
+   */
+  readonly lowestValidRate: ObservedBidRate | null;
+  /** 이 업체가 이 회차 명단에 낸 줄 수다. 0이면 넣지 않은 공고다. */
+  readonly ownBidCount: number;
+  /** 이 업체의 가장 낮은 투찰률이다. 줄은 있지만 쓸 수 있는 투찰률(0 초과 200 미만)이 없으면 null이다. */
+  readonly ownLowestRate: ObservedBidRate | null;
+  /** 이 업체의 하한 이상 투찰 중 가장 낮은 투찰률이다. 낙찰은 이 값이 `lowestValidRate`와 같은지로 가린다. */
+  readonly ownLowestValidRate: ObservedBidRate | null;
+}
+
+/** 학습 맞춤이 켜졌던 구간 하나다. 끄지 않았으면 `disabledAt`이 null이다. */
+export interface LearnedPickEnablementInterval {
+  readonly supplierPartyId: bigint;
+  readonly enabledAt: Temporal.Instant;
+  readonly disabledAt: Temporal.Instant | null;
+}
+
+export interface AuctionLedgerWindow {
+  readonly openedFrom: Temporal.Instant;
+  readonly openedBefore: Temporal.Instant;
+}
+
+/**
+ * 한 읽기 스냅샷에서 부른다. 회차 사실과 켜짐 이력이 다른 시점을 보면 방금 끈 업체의 값을 이용권 안으로 셀 수 있다.
+ * 회차는 활성 회차 요약 build(최신 revision 고정)에서 고르고 격리된 회차는 읽지 않는다.
+ */
+export interface AuctionLedgerReader {
+  /** 활성 회차 요약 build다. 없으면 null이고 장부는 비어 있다. */
+  activeRoundSummaryBuildId(snapshot: TransactionHandle): Promise<bigint | null>;
+  /** 이 업체가 그 회차의 요약 revision 명단에 줄을 낸 회차만이다(복기·맞춤 시장과 같은 "우리 공고" 정의). */
+  findBySupplier(snapshot: TransactionHandle, input: AuctionLedgerWindow & { readonly supplierPartyId: bigint }): Promise<readonly AuctionLedgerFactRecord[]>;
+  /** 기관의 개찰 회차 전부를 업체마다 한 줄씩 낸다. 업체가 넣지 않은 회차도 `ownBidCount` 0으로 싣는다. */
+  findByOrganization(snapshot: TransactionHandle, input: AuctionLedgerWindow & {
+    readonly organizationId: bigint;
+    readonly supplierPartyIds: readonly bigint[];
+  }): Promise<readonly AuctionLedgerFactRecord[]>;
+  organizationExists(snapshot: TransactionHandle, organizationId: bigint): Promise<boolean>;
+  /** 워크스페이스의 학습 맞춤 켜짐 이력 전부다. 업체별로 거르지 않는다 — 몇 줄 안 된다. */
+  listEnablements(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly LearnedPickEnablementInterval[]>;
+}

@@ -1,0 +1,79 @@
+/** @module 책임: 공고 장부 operation 둘(사업장별·기관별)의 semantic route·입력·상태별 schema를 소유한다. */
+import { z } from "zod";
+
+import { kstMonthTextSchema } from "../../../atoms/calendar";
+import { positiveBigintTextSchema } from "../../../atoms/identifier";
+import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
+import { createOperationRegistry, defineOperation, pathParameter } from "../../operation";
+import { auctionLedgerV1ResponseSchema } from "./auction-ledger.response";
+
+/** 창은 개찰 KST 달로 닫는다. 두 달을 모두 포함하며 12달을 넘기면 400이다 — 몇 년치를 한 번에 싣지 않는다. */
+export const businessAuctionLedgerQuerySchema = z.strictObject({
+  fromMonth: kstMonthTextSchema,
+  throughMonth: kstMonthTextSchema,
+}).meta({ id: "BusinessAuctionLedgerQuery" });
+
+/** 기관별 장부가 싣는 창의 달 수다. 학교·공고 상세·확장 학교 줄이 밝히는 "지난 12달"이다. */
+export const organizationAuctionLedgerMonths = 12;
+
+const commonProblems = {
+  ...unauthenticatedProblemResponse,
+  403: { description: "계정 초기화 미완료 또는 남의 워크스페이스 사업장", schema: problemDetailsSchema },
+  500: { description: "예상하지 못한 서버 결함", schema: problemDetailsSchema },
+  503: { description: "데이터베이스 또는 인증 의존성을 사용할 수 없음", schema: problemDetailsSchema },
+} as const;
+
+/**
+ * 결과·성적·공고 상세·학교·확장이 같은 공고를 같은 값으로 세도록 장부 한 줄(공고 × 사업장)을 한 곳에서 낸다(#307). 두 경로는 같은
+ * 줄 규칙을 쓴다 — 사업장별은 그 사업장이 넣은 공고를, 기관별은 그 기관의 공고 전부를 내 워크스페이스의 원본 업체로 이어진 사업장마다
+ * 싣는다. 같은 (공고, 사업장)은 어느 경로로 읽어도 같은 줄이다.
+ */
+export const auctionLedgerV1Operations = {
+  getBusinessAuctionLedger: defineOperation({
+    method: "get",
+    versioning: { kind: "uri", prefix: "api", version: "1" },
+    route: { resource: "me", segments: ["businesses", pathParameter("businessId"), "auction-ledger"] },
+    operationId: "getBusinessAuctionLedger",
+    implementationOwner: "server",
+    summary: "등록 사업장 하나가 넣은 개찰 공고를 개찰 달 창으로 모아, 공고마다 하한·낙찰(하한 위 최저)·넣은 값·eatbid 값을 싣는다.",
+    tags: ["내 계정과 조건"],
+    pathSchema: z.strictObject({ businessId: positiveBigintTextSchema }),
+    querySchema: businessAuctionLedgerQuerySchema,
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "장부 조회 성공", schema: auctionLedgerV1ResponseSchema },
+    },
+    problemResponses: {
+      400: { description: "사업장 id나 달 창이 유효하지 않음(시작이 끝보다 늦거나 12달을 넘음)", schema: problemDetailsSchema },
+      ...commonProblems,
+      404: { description: "등록된 사업장을 찾을 수 없음", schema: problemDetailsSchema },
+    },
+  }),
+  getOrganizationAuctionLedger: defineOperation({
+    method: "get",
+    versioning: { kind: "uri", prefix: "api", version: "1" },
+    route: { resource: "me", segments: ["organizations", pathParameter("organizationId"), "auction-ledger"] },
+    operationId: "getOrganizationAuctionLedger",
+    implementationOwner: "server",
+    summary: "기관 하나의 지난 12달(이번 KST 달 포함) 개찰 공고를 내 워크스페이스 사업장마다 한 줄씩, 사업장별 장부와 같은 규칙으로 싣는다.",
+    tags: ["내 계정과 조건"],
+    pathSchema: z.strictObject({ organizationId: positiveBigintTextSchema }),
+    querySchema: z.undefined(),
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "장부 조회 성공", schema: auctionLedgerV1ResponseSchema },
+    },
+    problemResponses: {
+      400: { description: "기관 id가 유효하지 않음", schema: problemDetailsSchema },
+      ...commonProblems,
+      404: { description: "기관을 찾을 수 없음", schema: problemDetailsSchema },
+    },
+  }),
+} as const;
+
+export const auctionLedgerV1OperationRegistry = createOperationRegistry([
+  auctionLedgerV1Operations.getBusinessAuctionLedger,
+  auctionLedgerV1Operations.getOrganizationAuctionLedger,
+] as const);
+
+export type BusinessAuctionLedgerQuery = z.output<typeof businessAuctionLedgerQuerySchema>;
