@@ -178,11 +178,22 @@ zip이라 `.crx` 서명이 없다. id가 바뀌면 저장소의 키와 두 환�
 
 ## 받는 곳과 설치
 
-운영 release tag(`release/vX.Y.Z`)가 붙으면 CI(`build.yml`의 `extension-release`)가 그 tag의 GitHub Release에
-`eatbid-extension-X.Y.Z-chrome.zip`을 올린다. PR마다 도는 `validate.yml`도 같은 zip을 artifact로 남긴다
-(`eatbid-extension-<package 버전>-<커밋 7자>`, 30일).
+사장님 PC는 크롬 웹 스토어의 비공개 링크로 설치하고, 업데이트는 크롬이 받는다(ADR 0079). 등록 정보 초안과 첫 게시 순서는
+[`STORE.md`](STORE.md)에 있다.
 
-설치 순서(크롬·엣지):
+운영 release tag(`release/vX.Y.Z`)가 붙으면 CI(`build.yml`의 `extension-release`)가 그 tag의 GitHub Release에 zip 둘을 올린다.
+
+- `eatbid-extension-X.Y.Z-chrome.zip`: 직접 설치용. manifest에 `key`가 있어 어느 PC에서도 id가 같다.
+- `eatbid-extension-X.Y.Z-chrome-store.zip`: 스토어 올림용. 스토어는 `key`가 있는 zip을 거절하므로 `key`만 뺐고 번들은 같다
+  (`pnpm --filter @eatbid/extension build:store`). CI가 zip 안 manifest에 `key`가 없는지 본다.
+
+스토어 비밀값 넷(`STORE.md` 5단계)이 있으면 CI가 스토어 zip을 `wxt submit`(스토어 API v2·서비스 계정)으로 제출해 심사에 넣는다.
+없으면 건너뛴다. PR마다 도는 `validate.yml`도 직접 설치용 zip을 artifact로 남긴다(`eatbid-extension-<package 버전>-<커밋 7자>`, 30일).
+
+스토어 심사가 막혔거나 스토어로 옮기기 전에는 아래처럼 직접 설치한다(개발자 모드). 크롬은 Windows·맥에서 스토어 밖 설치를 개발용으로만
+둔다.
+
+직접 설치 순서(크롬·엣지):
 
 1. 저장소의 Releases에서 가장 최근 `eatbid-extension-…-chrome.zip`을 받는다.
 2. zip을 지우지 않을 폴더(예: `문서\eatbid-extension`)에 압축을 푼다. 크롬이 이 폴더를 계속 읽으므로 옮기거나 지우면
@@ -192,4 +203,4 @@ zip이라 `.crx` 서명이 없다. id가 바뀌면 저장소의 키와 두 환�
 5. 툴바의 퍼즐 단추에서 eatbid를 고정한다. eatbid 단추를 누르면 오른쪽에 사이드 패널이 열린다.
 6. 처음이면 eatbid 단추를 오른쪽 클릭해 "연습 화면"을 열어 본다.
 
-새 판으로 바꿀 때는 새 zip을 같은 폴더에 덮어 풀고 `chrome://extensions`의 eatbid 카드에서 새로고침 단추를 누른다.
+직접 설치한 확장을 새 버전으로 바꿀 때는 새 zip을 같은 폴더에 덮어 풀고 `chrome://extensions`의 eatbid 카드에서 새로고침 단추를 누른다.

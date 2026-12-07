@@ -7,6 +7,8 @@
     "dev": "wxt",
     "prebuild": "pnpm --filter @eatbid/domain build",
     "build": "wxt zip",
+    "prebuild:store": "pnpm --filter @eatbid/domain build",
+    "build:store": "node scripts/build-store-zip.mjs",
     "pretypecheck": "pnpm --filter @eatbid/domain build",
     "typecheck": "wxt prepare && tsc --noEmit -p tsconfig.json",
     "test": "bun test src scripts && pnpm typecheck",
