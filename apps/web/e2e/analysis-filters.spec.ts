@@ -17,10 +17,10 @@ test('새 상세는 비교조건으로 바로 시작하고 적용·탭·전체�
   await expect(form.getByRole('button', { name: '전 기간', exact: true })).toBeDisabled();
   await page.screenshot({ path: testInfo.outputPath('새-상세-1440.png'), fullPage: true });
   await page.mouse.wheel(0, 500);
-  // 조건 막대는 머리 막대 바로 아래에 붙는다. PC 폭에는 머리 막대가 없으므로(#241) 창 맨 위다.
+  // 조건 막대는 위 머리(69px, #305) 바로 아래에 붙는다.
   await expect
     .poll(async () => (await page.locator('[data-slot="analysis-sticky"]').boundingBox())!.y)
-    .toBe(0);
+    .toBe(69);
   // 조건은 누르는 버튼 없이 적용된다. 적어 넣는 칸은 칸을 떠날 때 보내고, 잘못된 범위는 조회하지
   // 않고 그 자리에서 설명한다. 명단 범위는 여닫이 안에 있고 패널은 form 밖(portal)에 뜬다.
   const openListCount = async () => {

@@ -36,14 +36,15 @@ async function openWork(page: Page, width: number) {
   await expect(page.getByRole('group', { name: '마감일' })).toBeVisible();
 }
 
-// 정본 인수 기준의 첫 화면 공고 줄 수다(1366 2곳·5곳 6줄, 1024 2곳 6줄·5곳 5줄, 683 2곳 4줄·5곳 2줄 이상).
+// 정본(screen-system §10.5)의 첫 화면 공고 줄 수다(1366 2곳·5곳 5줄, 1024 2곳 5줄·5곳 3줄, 683 2곳 3줄·5곳 1줄 이상).
+// 위 머리(69px, #305)가 PC에도 서면서 옛 기준보다 한 줄씩(1024·5곳은 머리 높이가 줄 경계를 둘 넘어 두 줄) 줄었다. 넣을 공고 새 시안(#312)이 다시 정한다.
 const FOLD = [
-  { businesses: 2, width: 1366, rows: 6 },
-  { businesses: 5, width: 1366, rows: 6 },
-  { businesses: 2, width: VIEWPORT_WIDTH.lg, rows: 6 },
-  { businesses: 5, width: VIEWPORT_WIDTH.lg, rows: 5 },
-  { businesses: 2, width: 683, rows: 4 },
-  { businesses: 5, width: 683, rows: 2 }
+  { businesses: 2, width: 1366, rows: 5 },
+  { businesses: 5, width: 1366, rows: 5 },
+  { businesses: 2, width: VIEWPORT_WIDTH.lg, rows: 5 },
+  { businesses: 5, width: VIEWPORT_WIDTH.lg, rows: 3 },
+  { businesses: 2, width: 683, rows: 3 },
+  { businesses: 5, width: 683, rows: 1 }
 ] as const;
 
 for (const businesses of [2, 5] as const) {

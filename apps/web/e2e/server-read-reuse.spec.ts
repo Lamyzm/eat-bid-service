@@ -55,10 +55,10 @@ test.describe('서버가 읽은 답의 재사용', () => {
     const sessionFromBrowser = browserRequests(page, SESSION_PATH);
 
     await page.goto('/today');
-    // 계정 슬롯이 이름과 워크스페이스를 그렸다는 것은 브라우저가 세션 답을 실제로 소비했다는 뜻이다.
+    // 계정 자리 동그라미에 사업장 이름 첫 글자('검사 워크스페이스'의 '검')가 섰다는 것은 브라우저가 세션 답을 실제로
+    // 소비했다는 뜻이다. 대기 자리는 글자 없이 사람 모양만 그린다.
     const account = page.getByRole('button', { name: '계정 메뉴' });
-    await expect(account).toContainText('검사 계정');
-    await expect(account).toContainText('검사 워크스페이스');
+    await expect(account).toHaveText(/^검\s*내 계정$/);
 
     const observed = await counts(request);
     console.log(
