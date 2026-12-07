@@ -49,4 +49,19 @@ describe('글자 대비(#305)', () => {
       }
     }
   });
+
+  test('의미색 글자(주의·위험)는 밝게·어둡게 모두 판·지면·자기 옅은 바탕 위에서 4.5:1 이상이다', () => {
+    for (const selector of [':root', '.dark'] as const) {
+      const theme = tokens(selector);
+      for (const [ink, weak] of [
+        ['--eb-caution', '--eb-caution-weak'],
+        ['--eb-danger', '--eb-danger-weak']
+      ] as const) {
+        for (const ground of ['--eb-panel', '--eb-surface', weak]) {
+          const ratio = contrast(theme.get(ink) ?? '#ffffff', theme.get(ground) ?? '#ffffff');
+          expect({ selector, ink, ground, passes: ratio >= 4.5 }).toEqual({ selector, ink, ground, passes: true });
+        }
+      }
+    }
+  });
 });

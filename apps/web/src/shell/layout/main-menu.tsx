@@ -13,12 +13,13 @@ import { isCurrentRoute } from '@/routing/current-route';
 
 import type { NavItem } from './nav-config';
 
+// 초점 테두리는 안쪽에 그린다 — 좁은 폭에서 메뉴 줄이 가로로 넘치면 바깥 outline이 잘린다.
 // Tailwind의 `aria-current:` 단축은 `[aria-current="true"]`로만 컴파일되어 `page` 값에는 규칙이 없다. 값까지 적는다.
 const MENU_LINK =
-  'pressable relative block rounded-control px-3.5 py-2.5 text-body font-semibold whitespace-nowrap text-ink-2 hover:bg-press hover:text-ink-1 aria-[current=page]:bg-press aria-[current=page]:font-bold aria-[current=page]:text-ink-1';
+  'pressable relative block rounded-control px-3.5 py-2.5 text-body font-semibold whitespace-nowrap text-ink-2 hover:bg-press hover:text-ink-1 aria-[current=page]:bg-press aria-[current=page]:font-bold aria-[current=page]:text-ink-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset';
 
 const TAB_LINK =
-  'pressable relative block rounded-chip px-2.5 py-1.5 text-label font-semibold whitespace-nowrap text-ink-2 hover:bg-press hover:text-ink-1 aria-[current=page]:bg-line aria-[current=page]:font-bold aria-[current=page]:text-ink-1';
+  'pressable relative block rounded-chip px-2.5 py-1.5 text-label font-semibold whitespace-nowrap text-ink-2 hover:bg-press hover:text-ink-1 aria-[current=page]:bg-line aria-[current=page]:font-bold aria-[current=page]:text-ink-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset';
 
 interface LinkListProps {
   readonly label: string;

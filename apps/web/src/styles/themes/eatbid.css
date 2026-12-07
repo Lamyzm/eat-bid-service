@@ -27,9 +27,10 @@
   --eb-press: #f2f4f6; /* 눌림·hover: 바탕 회색 */
   --eb-surface: #f9fafb; /* 지면: 페이지 바탕 */
   --eb-panel: #ffffff; /* 판: 카드·목록 판 */
-  --eb-caution: #b86e00; /* 주의(호박): 하한 88% 칩 */
+  /* 의미색 글자도 흰 판·지면·옅은 바탕 위 4.5:1을 넘는다(#305, 시안 결과 v6 값). 옛 #b86e00·#f04452는 3.6~4.0:1이었다. */
+  --eb-caution: #8a5300; /* 주의(호박): 하한 88% 칩 */
   --eb-caution-weak: #fff3df;
-  --eb-danger: #f04452; /* 위험(빨강): 하한미달, 오류 */
+  --eb-danger: #c8202d; /* 위험(빨강): 하한미달, 오류 */
   --eb-danger-weak: #ffeeee;
   --eb-shadow-float: 0 8px 28px rgb(0 27 55 / 0.12);
 }
