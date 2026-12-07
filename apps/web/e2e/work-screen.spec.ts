@@ -36,14 +36,15 @@ async function openWork(page: Page, width: number) {
   await expect(page.getByRole('group', { name: '마감일' })).toBeVisible();
 }
 
-// 정본 인수 기준의 첫 화면 공고 줄 수다(1366 2곳·5곳 6줄, 1024 2곳 6줄·5곳 5줄, 683 2곳 4줄·5곳 2줄 이상).
+// 정본(screen-system §10.5)의 첫 화면 공고 줄 수다(1366 2곳·5곳 5줄, 1024 2곳 5줄·5곳 3줄, 683 2곳 3줄·5곳 1줄 이상).
+// 위 머리(69px, #305)가 PC에도 서면서 옛 기준보다 한 줄씩(1024·5곳은 머리 높이가 줄 경계를 둘 넘어 두 줄) 줄었다. 넣을 공고 새 시안(#312)이 다시 정한다.
 const FOLD = [
-  { businesses: 2, width: 1366, rows: 6 },
-  { businesses: 5, width: 1366, rows: 6 },
-  { businesses: 2, width: VIEWPORT_WIDTH.lg, rows: 6 },
-  { businesses: 5, width: VIEWPORT_WIDTH.lg, rows: 5 },
-  { businesses: 2, width: 683, rows: 4 },
-  { businesses: 5, width: 683, rows: 2 }
+  { businesses: 2, width: 1366, rows: 5 },
+  { businesses: 5, width: 1366, rows: 5 },
+  { businesses: 2, width: VIEWPORT_WIDTH.lg, rows: 5 },
+  { businesses: 5, width: VIEWPORT_WIDTH.lg, rows: 3 },
+  { businesses: 2, width: 683, rows: 3 },
+  { businesses: 5, width: 683, rows: 1 }
 ] as const;
 
 for (const businesses of [2, 5] as const) {
@@ -127,8 +128,8 @@ test.describe('운영자 사업장 2곳', () => {
     await expect(screen.getByRole('button')).toHaveCount(5 + 2);
     await expect(screen.getByRole('link')).toHaveCount(0);
     await expect(screen.getByRole('textbox')).toHaveCount(0);
-    // 본문 밖에서 누를 수 있는 것은 메뉴(넣을 공고가 지금 화면)·명암 전환·메뉴 접기·계정뿐이다. 오른쪽 도구 줄은 없다.
-    await expect(page.getByRole('button', { name: '메뉴 접기·펴기' })).toBeVisible();
+    // 본문 밖에서 누를 수 있는 것은 위 머리의 로고·메뉴(넣을 공고가 지금 화면)·계정뿐이다. 오른쪽 도구 줄은 없다.
+    await expect(page.getByRole('button', { name: '계정 메뉴' })).toBeVisible();
     await expect(page.getByRole('link', { name: '넣을 공고' })).toHaveAttribute(
       'aria-current',
       'page'

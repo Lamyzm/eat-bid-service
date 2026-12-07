@@ -71,7 +71,7 @@
 - `src/` 최상위는 ADR 0023의 일곱 층(`app`·`shell`·`capabilities`·`api`·`routing`·`entities`·`shared`)과
   Next가 요구하는 파일(`proxy.ts`·`instrumentation*.ts`·`styles`·ambient 선언만 두는 `types`)뿐이다. 스타터가
   쓰던 수평 폴더 `components`·`hooks`·`lib`·`config`는 EAT-148에서 없앴으므로 다시 만들지 않는다. 범용
-  primitive는 `shared/ui`, 범용 helper와 hook은 `shared/lib`, 탐색·헤더·사이드바·명령 palette 같은 chrome은
+  primitive는 `shared/ui`, 범용 helper와 hook은 `shared/lib`, 위 머리·메뉴·계정 탭·명령 palette 같은 chrome은
   `shell/layout`, 한 화면 전용은 그 segment의 private 폴더가 소유한다.
 - `entities`는 도메인을 알지만 화면에 매이지 않은 표시 조각의 자리다(ADR 0044-6). 올리는 조건은 하나,
   **두 화면 이상에서 실제로 쓴다**이며 미리 만들지 않는다. entity끼리 서로 import하지 않는다(`entity-cross-import`).
@@ -100,7 +100,7 @@
   변환하지 않는다. 상세 계약은 ADR 0018을 따른다.
 - Button primitive는 시각·접근성·공통 press motion만 소유한다. 인증·권한·로깅·command는 capability의
   action component에서 합성한다.
-- canonical 업무 route와 dashboard는 `ApplicationShell`의 탐색·테마·사이드바 chrome을 공유한다.
+- canonical 업무 route는 `ApplicationShell`의 위 머리(로고·메뉴 넷·계정 자리) chrome을 공유한다(screen-system §4).
   route layout에서 같은 셸 markup을 복제하거나 기획 없이 navigation 항목을 추가하지 않는다.
 - `loading.tsx`는 sibling 화면 전용 `ScreenSkeleton` 하나만 반환한다. 실제 화면과 skeleton은 같은 frame과
   section 순서를 공유하며 refetch·mutation을 최초 route loading으로 위장하지 않는다.
@@ -142,7 +142,7 @@
   두 번째 테마 파일, 초록 계열 클래스, 그 파일 밖의 색 글자값(`#hex`·`rgb()`·`oklch()`)은 `lint:web-boundaries`가 막는다.
 - 글자는 네 단(`text-label`·`text-body`·`text-title`·`text-value`), 반경은 셋(`rounded-chip`·`rounded-control`·`rounded-panel`)이다.
   `text-[Npx]`와 `w-[Npx]`·`max-w-[…]` 같은 임의 값을 새로 쓰지 않는다.
-- 화면은 `PageFrame`·`PageHeader`(`@/shared/ui/page-frame`)로 시작하고 뼈대도 같은 틀을 쓴다. 누르는 것은 `Button` 또는
+- 화면은 `PageFrame`·`PageHeader`(`@/shared/ui/page-frame`)로 시작하고 뼈대도 같은 틀을 쓴다. 틀의 가운데 정렬은 shell CSS가 머리와 함께 정한다. 누르는 것은 `Button` 또는
   `pressable`, 토스트는 `@/shared/ui/notify`, 숫자 표기는 `@/shared/lib/number-format`만 쓴다.
 - 옛 위반은 폴더 꼴과 같은 기준 목록에서 줄어들기만 한다. 화면 글은 `pnpm copy:lint`가 따로 본다.
 

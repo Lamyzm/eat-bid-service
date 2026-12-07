@@ -1,4 +1,4 @@
-/** @module 책임: 사이드바 계정 슬롯에서 세션 상태를 그대로 보여 주고 로그인·설정·로그아웃 진입만 제공한다. */
+/** @module 책임: 위 머리의 내 계정 자리에서 세션 상태를 그대로 보여 주고 로그인·사업장·로그아웃 진입만 제공한다. */
 'use client';
 
 import { notifyFailure } from '@/shared/ui/notify';
@@ -22,7 +22,8 @@ import {
 import { IconLogin, IconLogout, IconSettings } from '@/shared/ui/workspace-icons';
 import { isProviderAuthError, signInWithGoogle } from '@/shell/auth/auth-client';
 import { setupRouteWithReturn } from '@/shell/auth/return-path';
-import { AccountSlotFace } from './account-slot-face';
+import { accountRoutes, isCurrentRoute } from '@/routing/current-route';
+import { ACCOUNT_TRIGGER, AccountSlotFace } from './account-slot-face';
 import { useAccountSession, signOutAndDiscardAccountCache } from './use-account-session';
 
 /** 화면 문구는 세션 계약의 상태를 그대로 옮긴다. 여기서 새 역할 판정을 만들지 않는다(ADR 0032 §5). */
@@ -34,12 +35,15 @@ function accountTitle(view: ReturnType<typeof useAccountSession>): string {
   return view.session.account.displayName ?? view.session.account.maskedEmail ?? '내 계정';
 }
 
-function accountDetail(view: ReturnType<typeof useAccountSession>): string {
-  if (view.error != null) return '잠시 뒤 다시 시도해 주세요';
-  if (view.isPending || view.session === undefined) return '';
-  if (view.session.state === 'unauthenticated') return 'Google 계정으로 로그인합니다';
-  if (view.session.state === 'uninitialized') return '사업자 등록이 남았습니다';
-  return view.session.workspace.name;
+/** 활성 세션은 사업장 이름 첫 글자로 자기 계정을 알아보게 한다. 그 밖의 상태에는 글자가 없다. */
+function accountInitial(view: ReturnType<typeof useAccountSession>): string | undefined {
+  if (view.error != null || view.session?.state !== 'active') return undefined;
+  return Array.from(view.session.workspace.name.trim())[0];
+}
+
+/** 머리에는 활성 세션이면 `내 계정`, 아니면 그 상태를 그대로 쓴다. 상태를 감추면 로그인이 풀린 것을 모른다. */
+function accountLabel(view: ReturnType<typeof useAccountSession>): string {
+  return view.error == null && view.session?.state === 'active' ? '내 계정' : accountTitle(view);
 }
 
 /**
@@ -62,9 +66,11 @@ export function AccountHub({ initialSession }: AccountHubProps) {
 function CurrentPathAccountMenu({ initialSession }: AccountHubProps) {
   const pathname = usePathname();
   // 보던 화면에서 계정 설정으로 갔다가 그대로 돌아오게 한다. 값은 받는 쪽에서 한 번 더 판정한다.
+  const current = accountRoutes.some((route) => isCurrentRoute(pathname, route));
   return (
     <AccountMenu
-      returnPath={pathname === '/setup' ? undefined : pathname}
+      returnPath={current ? undefined : pathname}
+      current={current}
       initialSession={initialSession}
     />
   );
@@ -72,8 +78,9 @@ function CurrentPathAccountMenu({ initialSession }: AccountHubProps) {
 
 function AccountMenu({
   returnPath,
+  current = false,
   initialSession
-}: AccountHubProps & { readonly returnPath?: string }) {
+}: AccountHubProps & { readonly returnPath?: string; readonly current?: boolean }) {
   const view = useAccountSession(initialSession);
   const client = useQueryClient();
   const router = useRouter();
@@ -113,19 +120,20 @@ function AccountMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant='ghost' className='h-12 w-full justify-start px-2' />}
+        render={<Button variant='ghost' className={ACCOUNT_TRIGGER} />}
         aria-label='계정 메뉴'
+        aria-current={current ? 'page' : undefined}
       >
         <AccountSlotFace
-          title={accountTitle(view)}
-          detail={accountDetail(view)}
+          initial={accountInitial(view)}
+          label={accountLabel(view)}
           alert={unavailable}
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        className='w-(--anchor-width) min-w-56 rounded-lg'
-        side='top'
-        align='start'
+        className='min-w-56 rounded-panel'
+        side='bottom'
+        align='end'
       >
         <DropdownMenuGroup>
           <DropdownMenuLabel>{accountTitle(view)}</DropdownMenuLabel>
@@ -134,9 +142,9 @@ function AccountMenu({
         <DropdownMenuGroup>
           <DropdownMenuLinkItem
             closeOnClick
-            render={<Link href={setupRouteWithReturn(returnPath)} aria-label='내 사업자 설정' />}
+            render={<Link href={setupRouteWithReturn(returnPath)} aria-label='사업장' />}
           >
-            <IconSettings /> 내 사업자 설정
+            <IconSettings /> 사업장
           </DropdownMenuLinkItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />

@@ -19,9 +19,7 @@
     "apps/web/src/app/(workspace)/seats/_widgets/seats-frame.tsx",
     "apps/web/src/app/(workspace)/seats/_widgets/seats-screen.tsx",
     "apps/web/src/app/(workspace)/today/_ui/today-frame.tsx",
-    "apps/web/src/shared/ui/dropdown-menu.tsx",
-    "apps/web/src/shared/ui/sidebar.tsx",
-    "apps/web/src/shell/layout/breadcrumbs.tsx"
+    "apps/web/src/shared/ui/dropdown-menu.tsx"
   ],
   "color-green-class": [
     "apps/web/src/app/(workspace)/review/_features/review-board/ui/review-rows.tsx",
@@ -228,9 +226,6 @@
     "apps/web/src/capabilities/account/account-hub.tsx",
     "apps/web/src/capabilities/account/account-shell.tsx",
     "apps/web/src/capabilities/account/account-slot-face.tsx",
-    "apps/web/src/capabilities/account/operator-nav-slot.tsx",
-    "apps/web/src/capabilities/account/operator-nav.test.ts",
-    "apps/web/src/capabilities/account/operator-nav.ts",
     "apps/web/src/capabilities/account/use-account-session.test.tsx",
     "apps/web/src/capabilities/account/use-account-session.ts",
     "apps/web/src/entities/bid-figure/bid-figure-line.tsx",
@@ -254,8 +249,6 @@
     "apps/web/src/capabilities/account/account-hub.tsx -> apps/web/src/shell/auth/auth-client.ts",
     "apps/web/src/capabilities/account/account-hub.tsx -> apps/web/src/shell/auth/return-path.ts",
     "apps/web/src/capabilities/account/account-shell.tsx -> apps/web/src/shell/layout/application-shell.tsx",
-    "apps/web/src/capabilities/account/operator-nav-slot.tsx -> apps/web/src/shell/layout/nav-group-menu.tsx",
-    "apps/web/src/capabilities/account/operator-nav.ts -> apps/web/src/shell/layout/nav-config.ts",
     "apps/web/src/capabilities/account/use-account-session.ts -> apps/web/src/shell/auth/auth-client.ts",
     "apps/web/src/entities/floor-line/floor-entry.ts -> apps/web/src/routing/floor.ts"
   ],

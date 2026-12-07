@@ -1,68 +1,50 @@
-/** @module 책임: sidebar와 command palette가 함께 읽는 workspace navigation 항목과 그 항목이 가질 수 있는 형태를 선언한다. */
+/**
+ * @module 책임: 위 머리 메뉴 넷, 내 계정 아래 탭, command palette가 함께 읽는 탐색 항목을 선언한다.
+ */
 import type { Route } from 'next';
 import type { Icons } from '@/shared/ui/icons';
 
-// 제품 navigation은 `투찰 업무 /work | 복기 /review | 성과 /performance` 세 항목이다(screen-system §3).
-// `/work`(오늘 투찰)는 지금 운영자에게만 열려 있어 이 목록이 아니라 workspace layout이 세션을 보고 `내 투찰` 묶음으로
-// 주입한다(PDR-0008). 모두에게 열리는 slice에서 이 목록으로 옮긴다. 존재하지 않는 route를 미리 링크하지 않는다.
-
 /**
- * navigation 한 항목이다.
- *
- * `url`은 generated route type으로 검사하며 하위 항목이 있는 그룹 헤더만 `'#'`을 쓴다.
- * `icon`은 `Icons` registry의 key라서 임의 문자열이 들어오면 typecheck가 막는다.
+ * 탐색 한 항목이다. `url`은 generated route type으로 검사한다 — 아직 없는 화면을 미리 링크하지 않는다.
+ * `icon`은 `Icons` registry의 key라서 임의 문자열이 들어오면 typecheck가 막는다(command palette만 쓴다).
  */
 export interface NavItem {
-  title: string;
-  url: Route | '#';
-  disabled?: boolean;
-  external?: boolean;
-  shortcut?: [string, string];
-  icon?: keyof typeof Icons;
-  label?: string;
-  description?: string;
-  isActive?: boolean;
-  items?: NavItem[];
+  readonly title: string;
+  readonly url: Route;
+  readonly icon?: keyof typeof Icons;
+  readonly shortcut?: [string, string];
 }
 
-/** sidebar의 SidebarGroupLabel과 command palette의 group heading이 함께 쓰는 묶음이다. */
+/** command palette의 group heading과 같은 묶음이다. */
 export interface NavGroup {
-  label: string;
-  items: NavItem[];
-  /** 'bottom'이면 왼쪽 메뉴의 아래쪽(계정 바로 위)에 선다. 일하는 화면 묶음은 위, 계정에 딸린 묶음은 아래다. */
-  placement?: 'top' | 'bottom';
+  readonly label: string;
+  readonly items: readonly NavItem[];
 }
 
-/** sidebar와 Cmd+K가 같은 항목을 사용하며 각 group은 SidebarGroupLabel로 표시한다. */
-export const navGroups: NavGroup[] = [
-  {
-    label: '공고',
-    items: [
-      // 오늘은 canonical `/today`(EAT-39)가 소유한다.
-      {
-        title: '오늘',
-        url: '/today',
-        icon: 'sun',
-        isActive: false,
-        shortcut: ['t', 't'],
-        items: []
-      }
-    ]
-  },
-  {
-    label: '나',
-    placement: 'bottom',
-    items: [
-      // 사업자 등록의 진실 원천은 로그인 계정이다. 이 항목이 localStorage 화면을 가리키면 같은 개념의
-      // 진실 원천이 둘로 보인다. canonical `/setup`이 유일한 진입이다(ADR 0032 §5).
-      {
-        title: '내 사업자',
-        url: '/setup',
-        icon: 'settings',
-        isActive: false,
-        shortcut: ['b', 'b'],
-        items: []
-      }
-    ]
-  }
+/**
+ * 위 머리 메뉴 넷이다(#281 결정 1: 첫 화면은 결과). 순서와 이름이 메뉴의 정본이다(ui-words).
+ *
+ * 화면마다 새 주소가 생기기 전까지 각 메뉴는 그 화면이 들어설 옛 주소를 가리킨다 — 결과는 `/today`(#310),
+ * 성적은 `/review`(#311), 넣을 공고는 `/work`(#312), 심화 분석은 `/floor`(#313) 자리다. 화면 issue가 주소를 바꾸면
+ * 이 줄도 같은 변경에서 바꾼다. 옛 메뉴(오늘·복기·하한선 자리·시장 자리)는 두지 않는다(#305).
+ */
+export const mainMenu: readonly NavItem[] = [
+  { title: '결과', url: '/today', icon: 'sun', shortcut: ['g', 'r'] },
+  { title: '넣을 공고', url: '/work', icon: 'post', shortcut: ['g', 'w'] },
+  { title: '성적', url: '/review', icon: 'trendingUp', shortcut: ['g', 's'] },
+  { title: '심화 분석', url: '/floor', icon: 'dashboard', shortcut: ['g', 'a'] }
+];
+
+/**
+ * 내 계정 아래 탭이다. 시안은 `사업장`·`지역·품목 이용권`·`확장 연결` 셋이지만, 주소가 있는 탭만 둔다.
+ * 이용권(#316)과 확장 연결(#317)은 그 화면을 만드는 변경이 주소와 함께 이 목록에 더한다.
+ */
+export const accountTabs: readonly NavItem[] = [
+  { title: '사업장', url: '/setup', icon: 'settings' }
+];
+
+/** command palette가 쓰는 묶음이다. 머리 메뉴와 내 계정 탭과 같은 항목을 쓴다. */
+export const navGroups: readonly NavGroup[] = [
+  { label: '메뉴', items: mainMenu },
+  { label: '내 계정', items: accountTabs }
 ];

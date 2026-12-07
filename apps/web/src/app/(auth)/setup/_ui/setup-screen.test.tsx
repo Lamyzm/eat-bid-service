@@ -74,7 +74,7 @@ describe('설정 화면 상태', () => {
     const screen = show({ session: { state: 'unauthenticated' } });
 
     expect(screen.container.textContent).toContain('로그인이 필요합니다');
-    expect(screen.container.querySelector('a')?.getAttribute('href')).toBe('/login?next=%2Fsetup');
+    expect(screen.container.querySelector('a:not([data-slot="account-tab"])')?.getAttribute('href')).toBe('/login?next=%2Fsetup');
   });
 
   test('초기화 미완료는 미로그인과 다른 화면이며 명시적 시작 버튼을 보여 준다', () => {

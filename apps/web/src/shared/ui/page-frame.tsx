@@ -1,5 +1,5 @@
 /**
- * @module 책임: 한 화면의 바깥 틀(이름 붙은 폭·왼쪽 붙임·여백)과 머리(제목·기준 시각)를 소유한다. 화면과 그 뼈대(loading)가 같은
+ * @module 책임: 한 화면의 바깥 틀(이름 붙은 폭·여백)과 머리(제목·기준 시각)를 소유한다. 화면과 그 뼈대(loading)가 같은
  * 틀을 써야 불러오는 동안과 다 불러온 뒤의 칸이 같은 자리에 선다(#240). 화면은 폭·가운데 정렬을 손으로 고르지 않는다.
  */
 import type { ReactNode } from 'react';
@@ -15,14 +15,18 @@ type PageFrameProps = {
   readonly className?: string;
 };
 
-/** 본문은 가운데가 아니라 왼쪽에 붙고 `max-w-page`에서 멈춘다. 넓은 창에서 오른쪽이 남는 것은 의도다. */
+/**
+ * 본문은 `max-w-page`에서 멈추고 위 머리 안쪽과 같은 좌우 여백을 둔다. 창 가운데 정렬은 `data-page-frame`을 읽는 shell CSS가
+ * 머리와 함께 한 곳에서 정한다(workspace-layout.css) — 둘이 따로 정하면 로고와 화면 제목의 왼쪽 끝이 어긋난다(#305).
+ */
 export function PageFrame({ labelledBy, children, slot, className }: PageFrameProps) {
   return (
     <section
       data-slot={slot ?? 'page-frame'}
+      data-page-frame
       aria-labelledby={labelledBy}
       className={cn(
-        'grid w-full max-w-page min-w-0 content-start gap-8 px-4 pt-8 pb-16 sm:px-8 lg:px-12 lg:pt-10',
+        'grid w-full max-w-page min-w-0 content-start gap-8 px-4 pt-8 pb-16 sm:px-8 lg:pt-9',
         className
       )}
     >

@@ -6,7 +6,7 @@ import { getCurrentSessionFromServer } from '@/api/account/server';
 import { Button } from '@/shared/ui/button';
 
 import { AccountHub } from './account-hub';
-import { AccountSlotFace } from './account-slot-face';
+import { ACCOUNT_TRIGGER, AccountSlotFace } from './account-slot-face';
 
 /**
  * 대기 자리는 세션을 읽지 않는다. 여기에 조회하는 컴포넌트를 두면 streaming 중에 그것이 먼저 붙어,
@@ -14,8 +14,8 @@ import { AccountSlotFace } from './account-slot-face';
  */
 function AccountSlotPending() {
   return (
-    <Button variant='ghost' className='h-12 w-full justify-start px-2' disabled>
-      <AccountSlotFace title='계정 확인 중' detail='' />
+    <Button variant='ghost' className={ACCOUNT_TRIGGER} disabled>
+      <AccountSlotFace label='내 계정' />
     </Button>
   );
 }
