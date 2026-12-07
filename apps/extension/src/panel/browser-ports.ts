@@ -14,6 +14,7 @@ type BackgroundRequest =
   | { readonly type: 'eatbid:session' }
   | { readonly type: 'eatbid:businesses' }
   | { readonly type: 'eatbid:bid-value'; readonly businessId: string; readonly bidNo: string }
+  | { readonly type: 'eatbid:eat-observation'; readonly businessId: string; readonly observation: unknown }
   | { readonly type: 'eatbid:open-site'; readonly page: 'login' | 'setup' | 'home'; readonly businessNumber?: string };
 
 /** 이 모듈이 쓰는 크롬 API의 최소 모양이다. 시험에서 가짜를 넣을 수 있게 전역 대신 인자로 받는다. */
@@ -69,6 +70,7 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
     session: () => ask({ type: 'eatbid:session' }),
     businesses: () => ask({ type: 'eatbid:businesses' }),
     bidValue: (businessId, bidNo) => ask({ type: 'eatbid:bid-value', businessId, bidNo }),
+    recordEatObservation: (businessId, observation) => ask({ type: 'eatbid:eat-observation', businessId, observation }),
     openSite: (page, businessNumber) => {
       void host.runtime.sendMessage({ type: 'eatbid:open-site', page, ...(businessNumber === undefined ? {} : { businessNumber }) }).catch(() => undefined);
     },

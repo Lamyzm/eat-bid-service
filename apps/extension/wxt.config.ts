@@ -1,5 +1,6 @@
 import { defineConfig } from 'wxt';
 
+import { EXTENSION_PUBLIC_KEY } from './scripts/extension-identity.mjs';
 import { formatFindings, scanOutputDirectory } from './scripts/forbidden-scan.mjs';
 
 // 확장의 표면은 크롬 사이드 패널 하나다(ADR 0078 결정 2). eaT 화면 위에 덧그리지 않는다. content script 둘은 eaT 화면의
@@ -24,6 +25,8 @@ export default defineConfig({
     // eaT는 content script matches로만 붙고 host 권한을 주지 않는다. 권한이 있으면 background가 사용자 eaT 쿠키로 eaT에
     // 요청할 수 있게 되어, eaT 저장 주소를 부르지 않는다는 약속(ADR 0077)이 코드 규율에만 기대게 된다.
     host_permissions: [`${SITE_ORIGIN}/*`],
+    // id를 고정한다. Server의 Origin 허용 목록(`CORS_ORIGINS`)에 확장 origin을 정확히 적어야 관측을 남길 수 있다(#272).
+    key: EXTENSION_PUBLIC_KEY,
     action: { default_title: 'eatbid 열기' },
   },
   vite: () => ({ define: { EATBID_SITE_ORIGIN: JSON.stringify(SITE_ORIGIN) } }),

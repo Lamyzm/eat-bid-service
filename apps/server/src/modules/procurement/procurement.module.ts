@@ -50,6 +50,7 @@ import { EligibilityAreaController } from "./presentation/http/eligibility-area.
 import type { OpenAuctionReader } from "./application/open-auction-reader";
 import type { OperatorFirmReader } from "./application/operator-firm-reader";
 import { OperatorFirmModule } from "./operator-firm.module";
+import { BusinessEatObservationModule } from "./business-eat-observation.module";
 import { AuctionController } from "./presentation/http/auction.controller";
 import { MyBidObservationsController } from "./presentation/http/my-bid-observations.controller";
 import { AnalysisController } from "./presentation/http/analysis.controller";
@@ -332,7 +333,7 @@ const findMyBidObservationsProvider = {
 
 @Module({
   // 금액 화면 셋이 공고 배정 판정을 받는다(ADR 0071 결정 9).
-  imports: [OperatorFirmModule, LearnedPickModule, EntitlementModule],
+  imports: [OperatorFirmModule, LearnedPickModule, EntitlementModule, BusinessEatObservationModule],
   controllers: [
     AnalysisController,
     FloorLinesController,

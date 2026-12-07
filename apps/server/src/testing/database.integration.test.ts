@@ -261,6 +261,12 @@ describe("owner 범위 PostgreSQL 경계", () => {
           has_update: false,
         },
         {
+          sequence_name: "business_eat_observation_business_eat_observation_id_seq",
+          has_usage: false,
+          has_select: false,
+          has_update: false,
+        },
+        {
           sequence_name: "identity_subject_identity_subject_id_seq",
           has_usage: false,
           has_select: false,

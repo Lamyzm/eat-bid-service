@@ -55,6 +55,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/businesses/{businessId}/bid-observations",
       // 확장 사이드 패널이 등록 사업장 하나·eaT 공고 하나의 값을 묻는다(#270). 공고번호는 query다.
       "/api/v1/me/businesses/{businessId}/bid-value",
+      // 확장이 사용자 eaT 세션에서 읽은 판정·넣은 금액을 그 사업장의 관측으로 남긴다(#272).
+      "/api/v1/me/businesses/{businessId}/eat-observations",
       "/api/v1/me/businesses/{businessId}/location",
       "/api/v1/me/filter-combinations",
       "/api/v1/me/filter-combinations/counts",
@@ -126,6 +128,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorWorkspaces",
         "previewRegionCoverage",
         "putMyRegionPreference",
+        "recordMyBusinessEatObservation",
         "recordOperatorRecentFirm",
         "registerMyBusiness",
         "revokeMarketSeat",

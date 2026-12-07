@@ -11,6 +11,7 @@
  * - `signedInFirmCode`·`signedInFirmName`: 앱 전역 로그인 정보의 eaT 업체 코드와 이름. 사업자번호는 여기에 없다.
  * - `detailFirmName`·`businessNumber`: 상세 화면 데이터의 로그인 업체 이름과 사업자번호.
  * - `bidAbleYn`·`bidLimitReason`: 상세 화면 데이터의 넣을 수 있음(Y/N)과 사유 글.
+ * - `submittedAmount`: 상세 화면 데이터의 그 업체 입찰금액(`ds_eftInfo.EFT_ALL_AMT`). eaT가 가진 투찰 값이며 안 넣었으면 비어 있다.
  * - `baseAmount`: 상세 화면 데이터의 기초가격(`ds_info.BGNG_PRC`). eaT 투찰률 표시의 분모다.
  * - `amountField`: 입찰 화면 입찰금액 칸이 있는지와 쓸 수 있는지(`editable`·`locked`). 칸을 못 찾으면 null이다.
  * - `amountValue`·`amountText`: 그 칸의 Nexacro 값과 화면 글자. eaT가 투찰 때 쓰는 것은 앞의 것이다.
@@ -26,6 +27,7 @@ export interface EatPageState {
   readonly businessNumber: string | null;
   readonly bidAbleYn: string | null;
   readonly bidLimitReason: string | null;
+  readonly submittedAmount: string | null;
   readonly baseAmount: string | null;
   readonly amountField: string | null;
   readonly amountValue: string | null;
@@ -43,6 +45,7 @@ export const EMPTY_EAT_PAGE_STATE: EatPageState = Object.freeze({
   businessNumber: null,
   bidAbleYn: null,
   bidLimitReason: null,
+  submittedAmount: null,
   baseAmount: null,
   amountField: null,
   amountValue: null,

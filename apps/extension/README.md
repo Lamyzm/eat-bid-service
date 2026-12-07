@@ -91,6 +91,35 @@ judge는 화면 종류와 eaT 판정을 패널에 넘기지만(`PanelView.bidPla
 
 아직 하지 않은 것: 이미 낸 금액과 우리 값 비교(시안 ③의 원래 뜻 — 낸 공고의 상세를 실측하지 못함), 단가 칸 넣기.
 
+## 넣은 금액과 eaT 판정 남기기(#272)
+
+패널은 한 번 모으기가 끝나면 그 공고의 eaT 관측 하나를 Server에 남긴다
+(`POST /api/v1/me/businesses/{businessId}/eat-observations`, operation `recordMyBusinessEatObservation`, ADR 0078 결정 7).
+
+- **싣는 것은 셋뿐이다.** 공고번호, eaT 판정(`ds_eftInfo.BID_ABLE_YN`·`BID_LIMIT_RES` 글 그대로), eaT가 가진 그 업체의
+  입찰금액(`ds_eftInfo.EFT_ALL_AMT`, 안 넣었으면 null). eaT 응답 원문·사업자번호·업체 이름·같은 행의 서명·보증서 칸은 읽거나
+  싣지 않는다. 사용자가 금액 칸에 치는 중인 값(제출 전)도 싣지 않는다.
+- **eaT에 요청을 더 보내지 않는다.** 이 값들은 eaT가 상세 화면을 열 때 이미 불러 둔 데이터에 있어, 페이지 쪽 스크립트가 다른
+  값과 함께 꺼낸다. 확장이 상세 조회(`selectBidDtl.do`)를 직접 부르지 않으므로 `DO_EFT_YN` 값을 고를 일도 없고, 금지 검사가
+  번들의 `DO_EFT_YN` `Y`를 막는다.
+- **셋 중 하나라도 못 읽었으면 보내지 않는다.** 판정이 Y·N이 아니거나 금액 꼴이 어긋나면(0·소수·다른 글자) 모름이다. 모름을
+  "안 넣음"으로 고쳐 남기지 않는다.
+- **같은 관측은 한 번이다.** 패널은 이 패널이 이미 남긴 (사업장, 공고, 판정, 금액)을 다시 보내지 않고, Server도 같은 내용이면
+  줄을 늘리지 않는다. 투찰 뒤 eaT가 상세를 다시 읽어 금액이 생기면 새 관측이다. 못 남겼으면 다음 모으기에서 다시 보낸다.
+  관측은 화면에 아무것도 그리지 않는다.
+- 학습 맞춤 스위치·공고 배정과 상관없이 등록한 업체면 남긴다. 열린 공고에서 그 번호를 못 찾으면 Server가 남기지 않는다.
+
+### 고정 id와 Origin
+
+Server는 상태를 바꾸는 요청의 `Origin`을 허용 목록(`CORS_ORIGINS`)과 정확히 맞춘다(ADR 0032 §9). 압축해제로 설치한 확장은
+id가 설치 폴더에서 셈해져 PC마다 다르므로, manifest에 공개 키(`key`)를 넣어 id를 `pllpmkigpbkmmcgklkfkcidfamocchik`로 고정했다
+(`scripts/extension-identity.mjs`). 운영·dev Server의 `CORS_ORIGINS`에 `chrome-extension://pllpmkigpbkmmcgklkfkcidfamocchik`가
+있다(`infra/envs/*/patches/server-secret-env.patch.yaml`). 인증 provider에는 웹 origin만 넘긴다. 개인 키는 두지 않았다 — 배포가
+zip이라 `.crx` 서명이 없다. id가 바뀌면 저장소의 키와 두 환경의 허용 목록을 함께 바꾼다.
+
+이미 깐 판(키가 없던 #272 이전 판)은 id가 다르다. 이 판으로 바꿀 때는 `chrome://extensions`에서 옛 eatbid를 지우고 새로
+"압축해제된 확장 프로그램을 로드"한다. 그다음 판부터는 아래 설치 순서의 덮어 풀기·새로고침으로 된다.
+
 ## 금지 경계
 
 `pnpm --filter @eatbid/extension build`는 빌드 산출물을 `scripts/forbidden-scan.mjs`로 훑는다. eaT 저장 주소
@@ -115,9 +144,9 @@ judge는 화면 종류와 eaT 판정을 패널에 넘기지만(`PanelView.bidPla
   주소로, 하나는 같은 파일을 `fake-eat/serve.mjs`가 127.0.0.1에서 내주는 주소로 연다(eaT 화면에 들어가는 content script는
   `chrome-extension://` 페이지에 붙지 않아서다). 연습 화면은 주소의 `bidNo`·`firm`·`brno`로 공고번호와 로그인 업체를(`none`이면 지운다),
   `screen`(`bid`·`view`·`list`)으로 화면을, `able=N`·`reason`으로 마감 공고 판정을, `base`로 기초가격을, `contract=unit`으로
-  단가계약을, `field=none`으로 칸 없음을, `synthetic=ignore`로 합성 키를 무시하는 eaT를 흉내 낸다. 같은 탭의 상태는
+  단가계약을, `field=none`으로 칸 없음을, `synthetic=ignore`로 합성 키를 무시하는 eaT를, `submitted`로 이미 넣은 금액을 흉내 낸다. 같은 탭의 상태는
   `window.fakeEat.set({...})`로 바꾼다. 우리 Server 대신 `e2e/fake-server.mjs`가 사이트 로그인 쿠키를 심고 계약 schema로 확인한 고정 응답을
-  준다. 패널은 보통 탭으로 열고 `?tab=<탭 id>`로 읽을 탭을 정한다(Playwright는 툴바 단추를 누를 수 없다). 시험 브라우저는
+  준다. eaT 관측 POST는 진짜 Server처럼 고정 확장 origin이 아니면 403으로 막는다. 패널은 보통 탭으로 열고 `?tab=<탭 id>`로 읽을 탭을 정한다(Playwright는 툴바 단추를 누를 수 없다). 시험 브라우저는
   127.0.0.1 밖의 이름을 풀지 못하고, 밖으로 나간 요청이 하나라도 있으면 실패한다. 진짜 eaT(`ns.eat.co.kr`)로는 시험하지 않는다.
 
 ## 받는 곳과 설치

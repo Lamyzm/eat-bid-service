@@ -16,6 +16,7 @@ import { EMPTY_EAT_PAGE_STATE, type EatPageState } from '../judge/eat-page-state
  * - 로그인 업체: 앱 전역 `gds_UserInfo`의 `CNPT_CD`·`CNPT_NM`. 사업자번호 열은 없다(`TELNO`가 열 자리라 꼴 검사에 걸리니 쓰지 않는다).
  * - 사업자번호: 상세 화면 데이터 `ds_brNo` 첫 행의 `BRNO`(하이픈 없는 열 자리)와 `CNPT_NM`. eaT가 인증서 창에 넘기는 그 값이다.
  * - 넣을 수 있음: 상세 화면 데이터 `ds_eftInfo` 첫 행의 `BID_ABLE_YN`·`BID_LIMIT_RES`.
+ * - 넣은 금액: 같은 행의 `EFT_ALL_AMT`. 안 넣은 공고에서는 null이다(실측). 같은 행의 서명·보증서 칸은 읽지 않는다.
  * - 기초가격: `ds_info` 첫 행의 `BGNG_PRC`. eaT 투찰률 표시의 분모다.
  * - 입찰금액 칸: `div_main.form.div_sub19.form.div_sub19BidInfo04.form.mse_eftAllAmt`(MaskEdit), 옆 표시 `sta_expBidPct`.
  *   단가계약이면 `div_sub19BidInfo03`이 보인다(총액계약이면 숨김).
@@ -31,6 +32,8 @@ const AMOUNT_DOM_SUFFIX = 'form.div_work.form.div_main.form.div_sub19.form.div_s
 interface NexacroDataset {
   getRowCount(): number;
   getColumn(row: number, column: string): unknown;
+  /** 열이 없으면 -1이다. 시험 대역에는 없을 수 있다. */
+  getColIndex?(column: string): number;
 }
 
 /** 이 모듈이 읽는 Nexacro 전역과 DOM의 최소 모양이다. 나머지는 모르는 값(unknown)으로 따라 내려간다. */
@@ -58,6 +61,18 @@ function firstRow(dataset: unknown, column: string): string | null {
   const rows = asDataset(dataset);
   if (rows === null || rows.getRowCount() < 1) return null;
   return text(rows.getColumn(0, column));
+}
+
+/**
+ * 열이 아예 없으면 null(안 넣음)과 가를 수 없으니 숫자가 아닌 글자를 돌려 판정이 "못 읽음"으로 두게 한다. eaT가 열 이름을 바꾸면
+ * 넣은 공고를 "안 넣음"으로 남기는 대신 관측을 내지 않는다(AGENTS 3).
+ */
+export const MISSING_COLUMN = '열 없음';
+
+function firstRowColumn(dataset: unknown, column: string): string | null {
+  const rows = asDataset(dataset);
+  if (rows !== null && typeof rows.getColIndex === 'function' && rows.getColIndex(column) < 0) return MISSING_COLUMN;
+  return firstRow(dataset, column);
 }
 
 /** `form` 아래로 Div 이름을 따라 내려간다. Nexacro Div는 불러온 폼을 `form`에 둔다. */
@@ -149,6 +164,7 @@ export function readNexacroState(host: NexacroHost): EatPageState {
       businessNumber: firstRow(property(form, 'ds_brNo'), 'BRNO'),
       bidAbleYn: firstRow(property(form, 'ds_eftInfo'), 'BID_ABLE_YN'),
       bidLimitReason: firstRow(property(form, 'ds_eftInfo'), 'BID_LIMIT_RES'),
+      submittedAmount: firstRowColumn(property(form, 'ds_eftInfo'), 'EFT_ALL_AMT'),
       baseAmount: firstRow(property(form, 'ds_info'), 'BGNG_PRC'),
       ...amountState(host, screen),
     };

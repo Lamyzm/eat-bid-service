@@ -1,6 +1,7 @@
 /**
  * @module 책임: 확장 e2e가 쓰는 가짜 eatbid Server를 127.0.0.1에서만 연다. 사이트 로그인 쿠키를 심고, 세션·등록 사업장·공고 값 세
- * operation에 계약 schema로 확인한 고정 응답을 주며, 받은 요청을 시험이 셀 수 있게 적어 둔다.
+ * operation에 계약 schema로 확인한 고정 응답을 주며, eaT 관측 남기기는 진짜 Server처럼 Origin·본문을 확인하고, 받은 요청을 시험이 셀 수
+ * 있게 적어 둔다.
  *
  * 경로는 `@eatbid/contracts` operation에서 읽는다(AGENTS 19). 응답 본문도 같은 schema로 parse해 두어 가짜가 진짜 계약과 어긋나면
  * 서버가 뜨지 않는다.
@@ -11,10 +12,13 @@ import {
   businessBidValueV1ResponseSchema,
   meV1Operations,
   myBusinessBidValueV1Operations,
+  myBusinessEatObservationV1Operations,
   myBusinessesV1ResponseSchema,
+  recordBusinessEatObservationV1ResponseSchema,
   sessionV1Operations,
 } from "@eatbid/contracts";
 
+import { EXTENSION_ORIGIN } from "../scripts/extension-identity.mjs";
 import { E2E_FAKE_SERVER_PORT } from "./ports.mjs";
 
 const COOKIE = "fake-eatbid-session";
@@ -22,6 +26,9 @@ const sessionOperation = sessionV1Operations.getCurrentSession;
 const businessesOperation = meV1Operations.listMyBusinesses;
 const bidValueOperation = myBusinessBidValueV1Operations.getMyBusinessBidValue;
 const BID_VALUE_PATH = new RegExp(`^${bidValueOperation.openApiPath.replace("{businessId}", "([1-9][0-9]*)")}$`, "u");
+const observationOperation = myBusinessEatObservationV1Operations.recordMyBusinessEatObservation;
+const OBSERVATION_PATH = new RegExp(`^${observationOperation.openApiPath.replace("{businessId}", "([1-9][0-9]*)")}$`, "u");
+const RECORDED = recordBusinessEatObservationV1ResponseSchema.parse({ state: "recorded" });
 
 const ACTIVE_SESSION = sessionOperation.successResponses[200].schema.parse({
   state: "active",
@@ -68,14 +75,23 @@ const BID_VALUES = new Map(
 );
 const NOT_FOUND = businessBidValueV1ResponseSchema.parse({ state: "auction-not-found" });
 
-/** 받은 요청이다. 시험이 "값 요청이 나가지 않았다"를 이 목록으로 본다. */
+/** 받은 요청이다. 시험이 "값 요청이 나가지 않았다"를 이 목록으로 본다. 관측은 본문과 Origin을 함께 적는다. */
 const received = [];
+
+function readBody(request) {
+  return new Promise((resolve) => {
+    let text = "";
+    request.setEncoding("utf8");
+    request.on("data", (chunk) => (text += chunk));
+    request.on("end", () => resolve(text));
+  });
+}
 
 function json(response, status, body) {
   response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }).end(JSON.stringify(body));
 }
 
-const server = createServer((request, response) => {
+const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
   const signedIn = (request.headers.cookie ?? "").split(/;\s*/u).includes(`${COOKIE}=1`);
   if (url.pathname === "/health") return void response.writeHead(200).end("ok");
@@ -93,6 +109,25 @@ const server = createServer((request, response) => {
     return void response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end("<!doctype html><title>사이트</title><p>사이트</p>");
   }
 
+  const observationPath = OBSERVATION_PATH.exec(url.pathname);
+  if (request.method === "POST" && observationPath !== null) {
+    const text = await readBody(request);
+    const origin = request.headers.origin ?? null;
+    let body = null;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = null;
+    }
+    received.push({ path: url.pathname, search: url.search, signedIn, method: "POST", origin, body });
+    // 진짜 Server의 Origin 검사(ADR 0032 §9)와 같다. 확장 id가 고정돼 있지 않으면 여기서 막힌다.
+    if (origin !== EXTENSION_ORIGIN) return json(response, 403, { type: "about:blank", title: "Forbidden", status: 403, code: "FORBIDDEN" });
+    if (!signedIn) return json(response, 401, { type: "about:blank", title: "Unauthorized", status: 401, code: "UNAUTHENTICATED" });
+    if (!observationOperation.bodySchema.safeParse(body).success) {
+      return json(response, 400, { type: "about:blank", title: "Bad Request", status: 400, code: "VALIDATION_FAILED" });
+    }
+    return json(response, 200, RECORDED);
+  }
   received.push({ path: url.pathname, search: url.search, signedIn });
   if (url.pathname === sessionOperation.openApiPath) return json(response, 200, signedIn ? ACTIVE_SESSION : SIGNED_OUT_SESSION);
   if (!signedIn) return json(response, 401, { type: "about:blank", title: "Unauthorized", status: 401, code: "UNAUTHENTICATED" });

@@ -6,7 +6,7 @@
 import { normalizeBusinessNumber } from '@eatbid/contracts/atoms/business-number';
 import { readEatBidNumber } from '@eatbid/contracts/atoms/eat-bid-number';
 
-import { amountFromState, parseEatAmount, type EatAmountReading } from './eat-amount';
+import { amountFromState, parseEatAmount, wonDigits, type EatAmountReading } from './eat-amount';
 import { screenOf, type EatPageState, type EatScreen } from './eat-page-state';
 
 export { screenOf, type EatScreen } from './eat-page-state';
@@ -29,6 +29,22 @@ export interface EatLoginFirm {
 export type EatBidAbility = { readonly able: true } | { readonly able: false; readonly reason: string | null };
 
 /**
+ * eaT가 그 업체의 투찰로 가진 입찰금액이다(`ds_eftInfo.EFT_ALL_AMT`). `none`은 아직 안 넣음(eaT가 값을 비워 둠, 실측), `submitted`는
+ * 쉼표 없는 원 단위 숫자 글자다. 사용자가 금액 칸에 치는 중인 값(`amount`)과 다르다 — 그것은 제출 전이다.
+ */
+export type EatSubmission = { readonly kind: 'none' } | { readonly kind: 'submitted'; readonly won: string };
+
+/**
+ * 꼴이 어긋나면(소수·음수·0·다른 글자) 못 읽은 것이라 null이다. 못 읽은 것을 "안 넣음"으로 고쳐 남기면 넣은 공고가 안 넣은 공고로
+ * 기록된다(AGENTS 3). 0원 투찰은 있을 수 없어 0도 못 읽은 것으로 둔다.
+ */
+export function submissionFromState(raw: string | null): EatSubmission | null {
+  if (raw === null || raw.trim() === '') return { kind: 'none' };
+  const won = wonDigits(raw);
+  return won === null || won === '0' ? null : { kind: 'submitted', won };
+}
+
+/**
  * 탭 하나에서 읽은 것이다. 공고 상세가 아니면 화면·공고번호·판정·금액 쪽이, eaT에 로그인하지 않았으면 업체가 null이다.
  * 금액 쪽(`amount`)은 사용자가 칸에 치는 동안에도 바뀐다 — 어느 공고·어느 업체인지(앞의 넷)와 따로 본다.
  */
@@ -38,6 +54,8 @@ export interface EatPageReading {
   readonly firm: EatLoginFirm | null;
   readonly ability: EatBidAbility | null;
   readonly amount: EatAmountReading | null;
+  /** 공고 상세가 아니거나 못 읽었으면 null이다. */
+  readonly submission: EatSubmission | null;
 }
 
 const BUSINESS_NUMBER_DIGITS = /^[0-9]{10}$/u;
@@ -73,6 +91,7 @@ export function readingFromState(state: EatPageState): EatPageReading {
     firm,
     ability,
     amount: onDetail ? amountFromState(state, screen === 'bid') : null,
+    submission: onDetail ? submissionFromState(state.submittedAmount) : null,
   };
 }
 
@@ -92,7 +111,11 @@ export function sameReading(left: EatPageReading, right: EatPageReading): boolea
     && (left.firm === null) === (right.firm === null)
     && left.firm?.businessNumber === right.firm?.businessNumber
     && left.firm?.name === right.firm?.name
-    && sameAbility(left.ability, right.ability);
+    && sameAbility(left.ability, right.ability)
+    // 넣은 금액이 생기면(투찰 뒤 eaT가 상세를 다시 읽음) 새 관측이라 다시 모은다.
+    && left.submission?.kind === right.submission?.kind
+    && (left.submission?.kind === 'submitted' ? left.submission.won : null)
+      === (right.submission?.kind === 'submitted' ? right.submission.won : null);
 }
 
 function parseFirm(value: unknown): EatLoginFirm | null | undefined {
@@ -114,21 +137,31 @@ function parseAbility(value: unknown): EatBidAbility | null | undefined {
   return { able: false, reason: ability.reason };
 }
 
+function parseSubmission(value: unknown): EatSubmission | null | undefined {
+  if (value === null) return null;
+  if (typeof value !== 'object' || value === undefined) return undefined;
+  const submission = value as { kind?: unknown; won?: unknown };
+  if (submission.kind === 'none') return { kind: 'none' };
+  if (submission.kind !== 'submitted' || typeof submission.won !== 'string' || !/^[1-9][0-9]*$/u.test(submission.won)) return undefined;
+  return { kind: 'submitted', won: submission.won };
+}
+
 /**
  * 다른 실행 맥락(eaT 탭의 content script)에서 건너온 읽기를 다시 확인한다. 꼴이 어긋나면 읽지 못한 것으로 본다 — 확장이 판이 다른
  * content script와 섞여 돌 때(갱신 직후 열린 탭) 엉뚱한 값을 믿지 않기 위해서다.
  */
 export function parseEatPageReading(value: unknown): EatPageReading | null {
   if (typeof value !== 'object' || value === null) return null;
-  const candidate = value as { screen?: unknown; bidNo?: unknown; firm?: unknown; ability?: unknown; amount?: unknown };
+  const candidate = value as { screen?: unknown; bidNo?: unknown; firm?: unknown; ability?: unknown; amount?: unknown; submission?: unknown };
   const screen = candidate.screen === 'bid' || candidate.screen === 'view-only' ? candidate.screen : candidate.screen === null ? null : undefined;
   const bidNo = typeof candidate.bidNo === 'string' ? readEatBidNumber(candidate.bidNo) : null;
   const firm = parseFirm(candidate.firm);
   const ability = parseAbility(candidate.ability);
   const amount = parseEatAmount(candidate.amount);
-  if (screen === undefined || firm === undefined || ability === undefined || amount === undefined) return null;
+  const submission = parseSubmission(candidate.submission);
+  if (screen === undefined || firm === undefined || ability === undefined || amount === undefined || submission === undefined) return null;
   if (candidate.bidNo !== null && bidNo === null) return null;
-  return { screen, bidNo, firm, ability, amount };
+  return { screen, bidNo, firm, ability, amount, submission };
 }
 
 /** 사람이 읽는 사업자번호 표기(123-45-67890)다. 열 자리가 아니면 그대로 둔다. */

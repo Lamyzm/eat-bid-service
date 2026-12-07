@@ -6,9 +6,9 @@ import type { EatPageReading } from './eat-page';
 import { formatKstDeadline, formatPercent, formatWon, nextRequest, panelView, type PanelFacts } from './panel-view';
 
 const FIRM = { businessNumber: '9000000016', name: '청솔푸드' };
-const READING = { screen: 'bid', bidNo: 'E261204-702470-0', firm: FIRM, ability: { able: true }, amount: null } as const;
+const READING = { screen: 'bid', bidNo: 'E261204-702470-0', firm: FIRM, ability: { able: true }, amount: null, submission: { kind: 'none' } } as const;
 /** 공고 목록처럼 상세가 아닌 화면이다. */
-const LIST = { screen: null, bidNo: null, firm: FIRM, ability: null, amount: null } as const;
+const LIST = { screen: null, bidNo: null, firm: FIRM, ability: null, amount: null, submission: null } as const;
 const SIGNED_IN = { kind: 'signed-in', account: 't***@example.com' } as const;
 const MATCHED = { kind: 'matched', businessId: '41', label: '청솔푸드' } as const;
 const AUCTION = {

@@ -5,7 +5,7 @@
  * 값을 새로 고르지 않는다. 오늘 투찰의 학습 칸과 같은 결정(`DecideLearnedPick`)을 공고 하나에 쓴다 — 두 화면이 같은 공고에 다른 값을
  * 보이면 사장님은 어느 값을 넣어야 할지 모른다.
  */
-import type { Clock, Temporal } from "@eatbid/domain";
+import type { Clock } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import type { ResolvedPrincipal } from "../../../platform/auth/principal-reader";
@@ -17,10 +17,8 @@ import { kstMonthOf } from "../domain/kst-month";
 import { businessValueDisplayEntries, type BidDisplayLedger } from "./bid-display-ledger";
 import { learnedPickFor, type DecideLearnedPick, type LearnedFirmCellRecord } from "./decide-learned-pick";
 import { ProcurementDependencyUnavailable } from "./failures";
+import { findOpenAuctionByBidNo } from "./open-auction-by-bid-number";
 import type { OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
-
-/** 공고번호 하나로 찾는 열린 공고는 많아야 한둘이다. 검색은 부분일치라 다른 번호를 품은 행이 섞일 수 있어 넉넉히 받고 정확히 거른다. */
-const LOOKUP_LIMIT = 20;
 
 export interface GetBusinessBidValueInput {
   readonly principal: ResolvedPrincipal;
@@ -86,7 +84,7 @@ export class GetBusinessBidValue {
     if (ownership.kind === "not-found") throw new RegisteredBusinessNotFound();
     if (ownership.kind === "forbidden") throw new RegisteredBusinessForbidden();
 
-    const auction = await this.findOpenAuction(asOf, input.bidNo);
+    const auction = await findOpenAuctionByBidNo(this.auctions, asOf, input.bidNo);
     if (auction === null) return { state: "auction-not-found" };
     if (ownership.supplierPartyId === null) return { state: "business-not-enabled", auction };
 
@@ -123,33 +121,5 @@ export class GetBusinessBidValue {
       });
     }
     return { state: "evaluated", auction, value: cell.firm };
-  }
-
-  /**
-   * 열린 공고 스냅샷에서 공고번호가 정확히 같은 공고 하나를 찾는다. 둘 이상이면 고르지 않는다 — 한 번호가 두 공고를 가리키는 것은
-   * 관측 이상이고, 하나를 골라 값을 내면 다른 공고의 값을 넣게 된다(AGENTS 3).
-   */
-  private async findOpenAuction(asOf: Temporal.Instant, bidNo: string): Promise<OpenAuctionRecord | null> {
-    const listing = await this.auctions.listOpen({
-      asOf,
-      sidoCodeValueId: null,
-      sigunguCodeValueIds: null,
-      includeUnknownRegion: false,
-      eligibilityAreaCodeValueIds: null,
-      itemAtoms: null,
-      includeUnknownItem: false,
-      searchText: bidNo,
-      onlyWithoutBids: false,
-      closesWithinHours: null,
-      closesOnKst: null,
-      announcedOnKst: null,
-      baseAmountMin: null,
-      baseAmountMax: null,
-      cursor: null,
-      limit: LOOKUP_LIMIT,
-    });
-    if (listing.kind !== "page") throw new Error("cursor 없이 보낸 목록 조회가 cursor 오류를 냈다");
-    const matches = listing.page.auctions.filter((candidate) => candidate.displayBidNo === bidNo);
-    return matches.length === 1 ? matches[0]! : null;
   }
 }

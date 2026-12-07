@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261206034145_learned_pick_tables/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261207024820_business_eat_observation/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20261206034145_learned_pick_tables`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 25개.
+Drizzle 마이그레이션 `20261207024820_business_eat_observation`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 26개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -85,6 +85,18 @@ erDiagram
         timestamptz first_served_at
         timestamptz last_served_at
         integer served_count
+    }
+    business_eat_observation {
+        bigint business_eat_observation_id PK
+        bigint workspace_id FK
+        bigint registered_business_id FK, UK
+        bigint auction_attempt_id UK
+        boolean bid_able UK
+        text bid_limit_reason UK
+        numeric_18_2 submitted_amount UK
+        timestamptz first_observed_at
+        timestamptz last_observed_at
+        integer observed_count
     }
     identity_subject {
         bigint identity_subject_id PK
@@ -232,9 +244,11 @@ erDiagram
     principal ||--o{ workspace_filter_combination : "created_by_principal_id"
     principal ||--o{ workspace_membership : "principal_id"
     principal ||--o{ workspace_region_preference : "confirmed_by_principal_id"
+    registered_business ||--o{ business_eat_observation : "registered_business_id"
     registered_business ||--o{ registered_business_location : "registered_business_id"
     workspace ||--o{ auction_amount_assignment : "workspace_id"
     workspace ||--o{ bid_display_record : "workspace_id"
+    workspace ||--o{ business_eat_observation : "workspace_id"
     workspace ||--o{ learned_pick_enablement : "workspace_id"
     workspace ||--o{ market_seat : "workspace_id"
     workspace ||--o{ principal_default_workspace : "workspace_id"

@@ -13,6 +13,7 @@ const READING: EatPageReading = {
   firm: { businessNumber: '9000000016', name: '청솔푸드' },
   ability: { able: true },
   amount: { baseAmount: '3960000', field: FIELD },
+  submission: { kind: 'none' },
 };
 const withField = (field: Partial<EatAmountField> | null): EatPageReading => ({
   ...READING,

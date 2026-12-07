@@ -28,6 +28,8 @@ interface FakeEatState {
   field: 'present' | 'none';
   /** `ignore`면 사람이 친 키(isTrusted)에만 반응한다 — 합성 키가 먹히지 않는 eaT를 흉내 낸다. */
   synthetic: 'accept' | 'ignore';
+  /** eaT가 가진 그 업체의 입찰금액(`ds_eftInfo.EFT_ALL_AMT`)이다. null이면 아직 안 넣은 공고다. */
+  submitted: string | null;
 }
 
 const FRAME_NAME = 'win9000001';
@@ -54,6 +56,7 @@ const state: FakeEatState = {
   contract: params.get('contract') === 'unit' ? 'unit' : 'total',
   field: params.get('field') === 'none' ? 'none' : 'present',
   synthetic: params.get('synthetic') === 'ignore' ? 'ignore' : 'accept',
+  submitted: params.get('submitted'),
 };
 
 const byTestId = <T extends HTMLElement>(id: string) => document.querySelector<T>(`[data-testid="${id}"]`);
@@ -69,7 +72,7 @@ bidButton?.addEventListener('click', () => {
 });
 
 /** 가짜 Dataset이다. 행이 없으면 getColumn이 undefined를 준다(Nexacro처럼). */
-function dataset(row: () => Record<string, string> | null) {
+function dataset(row: () => Record<string, string | null> | null) {
   return {
     getRowCount: () => (row() === null ? 0 : 1),
     getColumn: (index: number, column: string) => (index === 0 ? row()?.[column] : undefined),
@@ -167,7 +170,7 @@ const screenForm = {
     ? { CNPT_NM: state.firm, CNPT_CD: (digits() ?? '').slice(-6), BRNO: digits() ?? '', CRNO: '0000000000000' }
     : null)),
   ds_eftInfo: dataset(() => (onDetail() && state.firm !== null
-    ? { BID_ABLE_YN: state.able, BID_LIMIT_RES: state.able === 'Y' ? '' : state.reason, EFT_STAT_CD: '000' }
+    ? { BID_ABLE_YN: state.able, BID_LIMIT_RES: state.able === 'Y' ? '' : state.reason, EFT_STAT_CD: '000', EFT_ALL_AMT: state.submitted }
     : null)),
   ds_info: dataset(() => (onDetail() ? { BGNG_PRC: state.base } : null)),
 };

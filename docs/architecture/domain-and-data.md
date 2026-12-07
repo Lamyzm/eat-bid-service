@@ -332,6 +332,23 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - 학습 맞춤은 방법 `learned`, 판은 모형 sha256 앞 12자리다. 학습 맞춤 값이 없어 지금 계산식으로 물러선 줄은 실제로 보인 방법
   (이번 달 맞춤)으로 남는다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 9).
 
+#### 확장이 읽은 eaT 관측 (`app.business_eat_observation`)
+
+브라우저 확장이 사용자 본인 eaT 세션의 공고 상세에서 읽은 그 업체의 eaT 판정(넣을 수 있음·사유)과 eaT가 가진 그 업체의
+입찰금액이다([ADR 0078](../adr/0078-browser-extension-as-fourth-deployable.md) 결정 7, #272). eaT는 이 둘을 로그인한 업체 세션에만
+준다.
+
+- **사용자 맥락의 관측이라 `app`이다.** 공개 개찰 명단에서 온 제출 사실(`core.bid_submission`)과 합치지 않는다. 같은 금액이라도
+  출처(사용자 브라우저 vs 공개 명단)와 시점(넣은 직후 vs 개찰 뒤)이 다르다. 실제 제출의 권위는 여전히 개찰 명단이다.
+- **한 줄은 (등록 사업장, 공고, 판정, 사유, 금액)이다.** 같은 공고를 여러 번 열어도 내용이 같으면 마지막 시각과 횟수만 고치고,
+  넣기 전과 넣은 뒤처럼 내용이 바뀌면 새 줄이다(`nulls not distinct` unique). 마감한 공고는 열린 공고에서 찾지 못해 남기지
+  않는다. 시각은 Server 시계다.
+- **금액은 eaT `ds_eftInfo.EFT_ALL_AMT`, 곧 eaT가 그 업체의 투찰로 가진 값이다.** 안 넣었으면 null이다. 사용자가 금액 칸에 치는
+  중인 제출 전 값은 담지 않는다. 사유는 eaT `BID_LIMIT_RES` 글 그대로이며 우리 범주로 접지 않는다.
+- 공고는 확장이 읽은 공고번호로 Server가 열린 공고 하나를 찾아 잇는다. 정확히 하나가 아니면 남기지 않는다(번호 글자를 저장하지
+  않는다, AGENTS 2). 공고 번호에는 화면 장부와 같은 이유로 FK를 걸지 않는다.
+- eaT 응답 원문, 사업자번호, 업체 이름은 받지도 남기지도 않는다. 누구의 관측인지는 등록 사업장 id와 세션이 말한다.
+
 #### 시장 자리와 공고 배정 (`app.market_seat`, `app.auction_amount_assignment`)
 
 추천 금액을 받을 권리는 시장 자리이고, 공고 하나의 금액은 워크스페이스 한 곳만 받는다([ADR 0071](../adr/0071-market-seat-and-auction-amount-assignment.md),

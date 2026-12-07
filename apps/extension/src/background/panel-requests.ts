@@ -1,13 +1,14 @@
 /**
- * @module 책임: 사이드 패널이 background에 보내는 요청(Server 셋 부르기, 사이트 화면 열기)을 받고 확인해 처리하는 background 칸의
+ * @module 책임: 사이드 패널이 background에 보내는 요청(Server 넷 부르기, 사이트 화면 열기)을 받고 확인해 처리하는 background 칸의
  * 메시지 경계를 소유한다.
  */
-import { myBusinessBidValueV1Operations } from '@eatbid/contracts/api/v1/me';
+import { myBusinessBidValueV1Operations, myBusinessEatObservationV1Operations } from '@eatbid/contracts/api/v1/me';
 import { z } from 'zod';
 
 import type { ServerClient, ServerResult } from './server-client';
 
 const bidValueOperation = myBusinessBidValueV1Operations.getMyBusinessBidValue;
+const observationOperation = myBusinessEatObservationV1Operations.recordMyBusinessEatObservation;
 
 /**
  * 패널 진입점이 보내는 요청의 모양이다. 경계에서 다시 확인한다 — 어긋난 요청은 Server에 보내지 않는다. 사업자번호는 사이트 등록
@@ -20,6 +21,12 @@ const panelRequestSchema = z.discriminatedUnion('type', [
     type: z.literal('eatbid:bid-value'),
     businessId: bidValueOperation.pathSchema.shape.businessId,
     bidNo: bidValueOperation.querySchema.shape.bidNo,
+  }),
+  // 관측 본문은 계약 schema로 다시 확인한다. 꼴이 어긋난 본문(원문·사업자번호가 섞인 것)은 Server로 나가지 않는다.
+  z.strictObject({
+    type: z.literal('eatbid:eat-observation'),
+    businessId: observationOperation.pathSchema.shape.businessId,
+    observation: observationOperation.bodySchema,
   }),
   z.strictObject({
     type: z.literal('eatbid:open-site'),
@@ -75,7 +82,9 @@ export function registerPanelRequests(host: PanelRequestHost, client: ServerClie
       ? client.session()
       : request.type === 'eatbid:businesses'
         ? client.businesses()
-        : client.bidValue(request.businessId, request.bidNo);
+        : request.type === 'eatbid:eat-observation'
+          ? client.recordEatObservation(request.businessId, request.observation)
+          : client.bidValue(request.businessId, request.bidNo);
     void pending.then(sendResponse);
     // 응답을 나중에 보낸다고 크롬에 알린다. 이 값이 없으면 통로가 먼저 닫혀 패널이 답을 받지 못한다.
     return true;
