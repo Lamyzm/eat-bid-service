@@ -1,0 +1,155 @@
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+
+import { expect, test, type Page } from '@playwright/test';
+
+import { launchExtension, openPanelFor, type ExtensionBrowser } from './extension';
+
+// 시안 대조용 화면 모음이다(#318). 1366×768 창에 eaT 화면과 오른쪽 사이드 패널(400px)을 나란히 찍는다. 대조할 때만
+// `EATBID_PANEL_SHOTS_DIR`에 저장 폴더를 주고 돌린다 — 평소 e2e에서는 건너뛴다. 가짜 eaT·가짜 Server만 쓴다.
+const SHOTS_DIRECTORY = process.env.EATBID_PANEL_SHOTS_DIR;
+const WINDOW = { width: 1366, height: 768 } as const;
+const PANEL_WIDTH = 400;
+
+test.describe.configure({ mode: 'serial' });
+test.skip(SHOTS_DIRECTORY === undefined, '시안 대조 때만 EATBID_PANEL_SHOTS_DIR로 켠다');
+
+let browser: ExtensionBrowser;
+let fakeEatOrigin: string;
+let siteOrigin: string;
+
+test.beforeAll(async ({}, testInfo) => {
+  fakeEatOrigin = String(testInfo.config.metadata.fakeEatOrigin);
+  siteOrigin = String(testInfo.config.metadata.siteOrigin);
+  browser = await launchExtension();
+  const page = await browser.context.newPage();
+  await page.request.get(`${siteOrigin}/__reset`);
+  await page.goto(`${siteOrigin}/login`);
+  await page.close();
+});
+
+test.afterAll(async () => {
+  await browser?.context.close();
+});
+
+test.afterEach(() => {
+  expect(browser.outsideRequests).toEqual([]);
+});
+
+const CHEONGSOL = { firm: '청솔푸드', brno: '900-00-00016', bidNo: 'E261204-702470-0' };
+const OTTOGI = { firm: '(주)오뚜기축산', brno: '900-00-00035' };
+
+async function openEat(query: Record<string, string>): Promise<Page> {
+  const page = await browser.context.newPage();
+  await page.setViewportSize({ width: WINDOW.width - PANEL_WIDTH, height: WINDOW.height });
+  await page.goto(`${fakeEatOrigin}/eat/detail?${new URLSearchParams(query).toString()}`);
+  return page;
+}
+
+/** eaT 화면과 패널을 따로 찍어 한 장(1366×768)으로 붙인다. 크롬 사이드 패널은 Playwright가 열 수 없어 패널을 보통 탭으로 연다. */
+async function shoot(name: string, eat: Page, panel: Page): Promise<void> {
+  await panel.setViewportSize({ width: PANEL_WIDTH, height: WINDOW.height });
+  const [left, right] = [await eat.screenshot(), await panel.screenshot()];
+  const sheet = await browser.context.newPage();
+  await sheet.setViewportSize(WINDOW);
+  await sheet.setContent(
+    `<body style="margin:0;display:flex;background:#fff">`
+    + `<img style="width:${WINDOW.width - PANEL_WIDTH}px;height:${WINDOW.height}px" src="data:image/png;base64,${left.toString('base64')}">`
+    + `<img style="width:${PANEL_WIDTH}px;height:${WINDOW.height}px;box-shadow:-1px 0 0 #e5e8eb" src="data:image/png;base64,${right.toString('base64')}">`
+    + `</body>`,
+  );
+  const directory = SHOTS_DIRECTORY ?? '';
+  mkdirSync(directory, { recursive: true });
+  await sheet.screenshot({ path: path.join(directory, `${name}.png`) });
+  await panel.screenshot({ path: path.join(directory, `${name}-panel.png`) });
+  await sheet.close();
+}
+
+async function close(...pages: Page[]): Promise<void> {
+  for (const page of pages) await page.close();
+}
+
+test('1 값: 업체 이름 → eatbid 값 → 금액 칸에 넣기', async () => {
+  const eat = await openEat(CHEONGSOL);
+  const panel = await openPanelFor(browser, eat);
+  await expect(panel.getByTestId('panel-fill')).toBeEnabled();
+  await shoot('01-value', eat, panel);
+  await close(panel, eat);
+});
+
+test('1b 값: 금액 칸이 없는 화면은 복사만, 긴 상호는 단추를 세로로', async () => {
+  const viewOnly = await openEat({ ...CHEONGSOL, screen: 'view' });
+  const viewOnlyPanel = await openPanelFor(browser, viewOnly);
+  await expect(viewOnlyPanel.getByTestId('panel-copy')).toBeVisible();
+  await expect(viewOnlyPanel.getByTestId('panel-fill')).toHaveCount(0);
+  await shoot('01b-copy-only', viewOnly, viewOnlyPanel);
+  await close(viewOnlyPanel, viewOnly);
+
+  const long = await openEat({ ...OTTOGI, bidNo: 'E261204-702470-0' });
+  const longPanel = await openPanelFor(browser, long);
+  await expect(longPanel.getByTestId('panel-fill')).toHaveText('(주)오뚜기축산 금액 칸에 넣기');
+  await shoot('01c-long-firm', long, longPanel);
+  await close(longPanel, long);
+});
+
+test('1d eaT 로그인 안 됨', async () => {
+  const eat = await openEat({ firm: 'none', brno: 'none', bidNo: 'E261204-702470-0' });
+  const panel = await openPanelFor(browser, eat);
+  await expect(panel.getByTestId('panel-warn')).toHaveText('eaT 로그인 안 됨');
+  await shoot('01d-eat-signed-out', eat, panel);
+  await close(panel, eat);
+});
+
+test('2 채움: 넣은 뒤 eaT 칸을 다시 읽어 같게 넣음', async () => {
+  const eat = await openEat(CHEONGSOL);
+  const panel = await openPanelFor(browser, eat);
+  await panel.getByTestId('panel-fill').click();
+  await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 같게 넣음');
+  await shoot('02-filled', eat, panel);
+
+  await eat.getByTestId('fake-amount').fill('3541000');
+  await eat.getByTestId('fake-amount').press('0');
+  await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 다르게 넣음');
+  await shoot('02b-filled-differs', eat, panel);
+  await close(panel, eat);
+});
+
+test('3 값 없음: 이용권 밖과 계산 안 됨', async () => {
+  const outside = await openEat({ ...OTTOGI, bidNo: 'E261204-702471-0' });
+  const outsidePanel = await openPanelFor(browser, outside);
+  await expect(outsidePanel.getByTestId('panel-message')).toHaveText('이용권 밖');
+  await shoot('03-no-value-outside-pass', outside, outsidePanel);
+  await close(outsidePanel, outside);
+
+  const notComputed = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702471-0' });
+  const notComputedPanel = await openPanelFor(browser, notComputed);
+  await expect(notComputedPanel.getByTestId('panel-message')).toHaveText('계산 안 됨');
+  await shoot('03b-no-value-not-computed', notComputed, notComputedPanel);
+  await close(notComputedPanel, notComputed);
+});
+
+test('4 eaT 목록', async () => {
+  const eat = await openEat({ ...CHEONGSOL, screen: 'list' });
+  const panel = await openPanelFor(browser, eat);
+  await expect(panel.getByTestId('panel-message')).toHaveText('공고 상세 아님');
+  await shoot('04-eat-list', eat, panel);
+  await close(panel, eat);
+});
+
+test('5 eaT가 아닌 화면', async () => {
+  const other = await browser.context.newPage();
+  await other.setViewportSize({ width: WINDOW.width - PANEL_WIDTH, height: WINDOW.height });
+  await other.setContent('<body style="font:17px sans-serif;padding:24px">다른 사이트</body>');
+  const panel = await openPanelFor(browser, other);
+  await expect(panel.getByTestId('panel-message')).toHaveText('eaT 공고 아님');
+  await shoot('05-not-eat-page', other, panel);
+  await close(panel, other);
+});
+
+test('6 미등록 사업장', async () => {
+  const eat = await openEat({ firm: '외부 업체 A', brno: '123-45-67890' });
+  const panel = await openPanelFor(browser, eat);
+  await expect(panel.getByTestId('panel-warn')).toHaveText('등록 안 됨');
+  await shoot('06-unregistered', eat, panel);
+  await close(panel, eat);
+});
