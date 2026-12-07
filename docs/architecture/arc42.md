@@ -224,8 +224,9 @@ install 뒤 architecture gate와 semantic mutation tests를 실행하며 image b
 Pydantic drift를 check mode로 검증하고 추적 artifact를 다시 쓰지 않는다. CRLF/LF는 논리 비교에서
 정규화한다. 개별 drift 진단 명령은 `pnpm contracts:check`, `pnpm contracts:python:check`다.
 
-확장(`apps/extension`)은 이미지가 아니라 CI가 만드는 버전 붙은 zip이며 사용자가 압축을 풀어 설치한다. Argo CD가
-배포하지 않는다([ADR 0078](../adr/0078-browser-extension-as-fourth-deployable.md)).
+확장(`apps/extension`)은 이미지가 아니라 CI가 만드는 버전 붙은 zip이다. 사장님은 크롬 웹 스토어 비공개 링크로 설치하고, CI가
+release tag마다 스토어용 zip을 제출한다. Argo CD가 배포하지 않는다([ADR 0078](../adr/0078-browser-extension-as-fourth-deployable.md),
+[ADR 0079](../adr/0079-extension-distributed-via-chrome-web-store-unlisted.md)).
 
 초기 k3d는 단일 장애점이다. R2 raw와 PostgreSQL backup/restore가 생존 전략이며, 고가용성이
 필요해지면 CloudNativePG 또는 managed PostgreSQL과 다중 노드 cluster를 별도 ADR로 선택한다.

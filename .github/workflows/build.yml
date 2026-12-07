@@ -501,9 +501,48 @@ jobs:
           tag="$GITHUB_REF_NAME"
           zip="$(ls apps/extension/.output/eatbid-extension-*-chrome.zip)"
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --verify-tag --title "$tag" --notes "확장 설치: zip을 받아 압축을 풀고 크롬 chrome://extensions에서 개발자 모드를 켠 뒤 '압축해제된 확장 프로그램을 로드합니다'로 그 폴더를 고릅니다. 자세한 순서는 apps/extension/README.md."
+            gh release create "$tag" --verify-tag --title "$tag" --notes "확장 설치는 크롬 웹 스토어 비공개 링크가 기본입니다(apps/extension/STORE.md). -chrome.zip은 개발자 모드 직접 설치용, -chrome-store.zip은 스토어 올림용입니다. 자세한 순서는 apps/extension/README.md."
           fi
           gh release upload "$tag" "$zip" --clobber
+      - name: Build the Chrome Web Store zip without the manifest key
+        # 스토어는 manifest에 key가 있는 zip을 거절한다(ADR 0079). 같은 번들에서 key만 뺀 zip을 만들고, 정말 빠졌는지 여기서 본다.
+        # 첫 업로드는 사용자가 이 zip을 대시보드에 손으로 올리므로 릴리스에도 붙인다.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pnpm --filter @eatbid/extension build:store
+          store_zip="$(ls apps/extension/.output/eatbid-extension-*-chrome-store.zip)"
+          if unzip -p "$store_zip" manifest.json | node -e 'process.exit("key" in JSON.parse(require("fs").readFileSync(0, "utf8")) ? 1 : 0)'; then
+            echo "스토어 zip manifest에 key가 없다"
+          else
+            echo "::error::스토어 zip manifest에 key가 남아 있다" >&2
+            exit 1
+          fi
+          gh release upload "$GITHUB_REF_NAME" "$store_zip" --clobber
+      - name: Submit the store zip to the Chrome Web Store
+        # WXT 내장 wxt submit(publish-browser-extension)이 새 버전을 올리고 심사에 넣는다. 스토어 API v1.1은 2026-10-15에 멈췄으므로
+        # v2와 서비스 계정 인증만 쓴다(OAuth 클라이언트·refresh token 방식은 v1.1 것). 비밀값 넷이 모두 있어야 돈다 — 스토어 항목이
+        # 아직 없거나(첫 업로드는 사용자가 손으로) 비밀값을 넣기 전이면 건너뛰고 zip만 릴리스에 남는다. 공개 범위(비공개 링크)는
+        # 대시보드 설정을 따르며 여기서 바꾸지 않는다(ADR 0079).
+        env:
+          CHROME_API_VERSION: v2
+          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
+          CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$CHROME_EXTENSION_ID" || -z "$CHROME_PUBLISHER_ID" || -z "$CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL" || -z "$CHROME_SERVICE_ACCOUNT_PRIVATE_KEY" ]]; then
+            echo "::notice::크롬 웹 스토어 비밀값이 다 있지 않아 제출을 건너뛴다. zip은 릴리스에 붙었다(apps/extension/STORE.md)."
+            exit 0
+          fi
+          # JSON 키 파일의 private_key 값을 그대로 붙이면 줄바꿈이 두 글자 `\n`으로 들어온다. 진짜 줄바꿈으로 바꿔 둘 다 받는다.
+          escaped_newline='\n'
+          CHROME_SERVICE_ACCOUNT_PRIVATE_KEY="${CHROME_SERVICE_ACCOUNT_PRIVATE_KEY//"$escaped_newline"/$'\n'}"
+          export CHROME_SERVICE_ACCOUNT_PRIVATE_KEY
+          store_zip="$(ls apps/extension/.output/eatbid-extension-*-chrome-store.zip)"
+          (cd apps/extension && pnpm exec wxt submit --chrome-zip "$GITHUB_WORKSPACE/$store_zip")
 
   promote:
     needs: [preflight, build]

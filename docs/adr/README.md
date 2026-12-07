@@ -92,7 +92,8 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0075](0075-web-work-and-kind-folders-checked-by-import-graph.md) | Accepted | Web 화면 바로 아래는 Next 파일·로더 `load-*.ts`와 밑줄 종류 폴더(`_components`·`_hooks`·`_remotes`·`_utils`)만, 일 폴더 `_<일>/`·entity·capability 안은 종류 폴더 한 겹이고 이름이 종류를 고른다 — 다른 화면 사사 파일·ADR 0023 층 방향·entity 사이 import·일 폴더와 조각 순환을 `lint:web-boundaries`가 막고 옛 위반은 줄어들기만 하는 기준 목록에 싣는다 (0044의 segment 안 배치·결정 5와 0042의 "ledger 없음"을 이 규칙에 한해 대체) |
 | [0076](0076-learned-pick-as-recommended-amount-engine.md) | Accepted | 학습 모형(K2)이 고른 하한 90% 공고별 값을 "학습 맞춤"으로 낸다 — dataplane이 매달 학습·매일 저녁 계산해 mart(모형·값 build)에 두고, 서버는 값이 없거나 공고 입력이 바뀌면 이번 달 맞춤으로 물러서며 그 사실을 응답·장부에 남긴다. 계산 대상은 (워크스페이스, 업체) 스위치가 켜진 업체뿐(워크스페이스마다 하나, dataplane이 app 스위치 표 하나를 읽음), torch는 `learn` 이미지 꼴에만 |
 | [0077](0077-extension-fills-amount-on-user-click.md) | Accepted | 확장은 사용자가 누를 때만 eaT 입찰금액 칸 하나를 채운다(0062 결정 1의 입력 부분 대체, 제출·서명은 사용자) |
-| [0078](0078-browser-extension-as-fourth-deployable.md) | Accepted | 브라우저 확장을 네 번째 배포 단위 `apps/extension`(WXT·MV3·크롬 사이드 패널)으로 — eaT를 아는 칸은 어댑터 하나, 가짜 eaT로 시험, 저장 주소 금지 검사, zip 배포(0008의 "배포 단위 셋" 문장 대체) |
+| [0078](0078-browser-extension-as-fourth-deployable.md) | Accepted | 브라우저 확장을 네 번째 배포 단위 `apps/extension`(WXT·MV3·크롬 사이드 패널)으로 — eaT를 아는 칸은 어댑터 하나, 가짜 eaT로 시험, 저장 주소 금지 검사, zip 배포(0008의 "배포 단위 셋" 문장 대체. 결정 6 배포는 [0079](0079-extension-distributed-via-chrome-web-store-unlisted.md)가 대체) |
+| [0079](0079-extension-distributed-via-chrome-web-store-unlisted.md) | Accepted | 확장은 크롬 웹 스토어 비공개 링크로 배포한다 — 스토어 zip은 manifest key를 빼고, id는 스토어 것 하나로, CI가 `wxt submit`(API v2·서비스 계정)으로 제출, 개인정보처리방침은 사이트 `/privacy`(0078 결정 6 대체) |
 
 ## 새 ADR 형식
 
