@@ -1,0 +1,42 @@
+/** @module 책임: 사업장별 공고 장부 operation을 계약 query로 호출하고, 사라진 사업장을 예외가 아닌 결과 값으로 돌려준다. */
+import {
+  auctionLedgerV1Operations,
+  type AuctionLedgerV1Response
+} from '@eatbid/contracts/api/v1/me';
+
+import type { ContractRequest } from '../_transport/request-contract';
+
+/**
+ * 목록을 읽은 뒤 다른 창에서 사업장을 지우면 장부가 404를 준다. 그 사업장 하나만 빠진 것이라 화면 전체를 실패로 만들지 않도록
+ * 값으로 돌려준다. 그 밖의 실패는 그대로 던져 화면의 실패 갈래가 다룬다.
+ */
+export type BusinessAuctionLedgerRead =
+  | { readonly kind: 'ledger'; readonly response: AuctionLedgerV1Response }
+  | { readonly kind: 'not-found' };
+
+export interface BusinessAuctionLedgerInput {
+  readonly businessId: string;
+  /** KST 달(`2026-01`)이다. 두 달을 모두 포함하고 12달을 넘기지 않는다. */
+  readonly fromMonth: string;
+  readonly throughMonth: string;
+  readonly signal?: AbortSignal;
+}
+
+export async function getBusinessAuctionLedgerWith(
+  request: ContractRequest,
+  input: BusinessAuctionLedgerInput
+): Promise<BusinessAuctionLedgerRead> {
+  const operation = auctionLedgerV1Operations.getBusinessAuctionLedger;
+  try {
+    const response = await request({
+      operation,
+      path: { businessId: input.businessId },
+      query: { fromMonth: input.fromMonth, throughMonth: input.throughMonth },
+      signal: input.signal
+    });
+    return { kind: 'ledger', response };
+  } catch (error) {
+    if (request.isProblem(error) && error.status === 404) return { kind: 'not-found' };
+    throw error;
+  }
+}

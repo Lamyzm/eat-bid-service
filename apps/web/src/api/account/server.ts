@@ -18,6 +18,11 @@ import { privateServerHeavyRequest } from '../_transport/private-server-request.
 import { getCurrentSessionWith } from './get-current-session';
 import { getMyBidBoardWith, type MyBidBoardInput, type MyBidBoardRead } from './get-my-bid-board';
 import { getMyBidReviewWith, type MyBidReviewInput, type MyBidReviewRead } from './get-my-bid-review';
+import {
+  getBusinessAuctionLedgerWith,
+  type BusinessAuctionLedgerInput,
+  type BusinessAuctionLedgerRead
+} from './get-business-auction-ledger';
 import { listMyBusinessesWith } from './my-businesses';
 import {
   countFilterCombinationsWith,
@@ -141,6 +146,18 @@ export async function getMyBidReviewFromServer(input: Omit<MyBidReviewInput, 'si
 }
 
 export type { MyBidReviewRead };
+
+/**
+ * 사업장 하나의 공고 장부다. 12달 창이면 한 사업장에 천 줄을 넘길 수 있어 복기와 같은 무거운 조회 예산을 쓴다.
+ * 사라진 사업장은 `not-found`이고 그 밖의 실패는 던져 화면의 실패 갈래가 다룬다.
+ */
+export async function getBusinessAuctionLedgerFromServer(
+  input: Omit<BusinessAuctionLedgerInput, 'signal'>
+): Promise<BusinessAuctionLedgerRead> {
+  return await getBusinessAuctionLedgerWith(privateServerHeavyRequest, input);
+}
+
+export type { BusinessAuctionLedgerRead };
 
 /**
  * 서버가 읽은 목록을 브라우저 캐시의 어느 자리에 놓을지는 조회를 소유한 query factory가 정한다. 여기서

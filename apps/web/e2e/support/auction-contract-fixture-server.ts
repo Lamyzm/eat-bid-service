@@ -14,6 +14,7 @@ import {
 import { analysisConditionOptionsResponse } from './analysis-condition-options-fixture';
 import { analysisDistributionResponse } from './analysis-distribution-fixture';
 import { analysisTimeSeriesResponse } from './analysis-time-series-fixture';
+import { auctionLedgerResponse } from './auction-ledger-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
 import { floorLinesResponse } from './floor-lines-fixture';
 import { myBidBoardResponse } from './my-bid-board-fixture';
@@ -287,6 +288,10 @@ Bun.serve({
     // 보려면 이 응답이 있어야 한다.
     const businesses = myBusinessesResponse(request);
     if (businesses) return businesses;
+
+    // 결과 화면은 연결된 사업장마다 공고 장부 12달을 읽는다.
+    const ledger = auctionLedgerResponse(request);
+    if (ledger) return ledger;
 
     // 복기 화면은 한 달 대조를 한 번 읽는다.
     const review = myBidReviewResponse(request);
