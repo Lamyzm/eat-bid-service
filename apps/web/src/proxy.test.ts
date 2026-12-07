@@ -46,6 +46,11 @@ describe('로그인 게이트 proxy', () => {
     expect(redirectTarget('/setup?next=%2Ftoday')).toBeNull();
   });
 
+  it('개인정보처리방침은 세션 없이 열리고 색인 거부 헤더는 그대로 붙는다', () => {
+    expect(redirectTarget('/privacy')).toBeNull();
+    expect(proxy(requestFor('/privacy')).headers.get('x-robots-tag')).toBe('noindex, nofollow');
+  });
+
   it('세션 쿠키가 있으면 업무 화면을 그대로 통과시킨다', () => {
     expect(redirectTarget('/today', { signedIn: true })).toBeNull();
   });

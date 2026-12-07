@@ -634,8 +634,10 @@ Argo Workflows UI, PostgreSQL, metrics endpoint는 공용 인터넷에 직접 �
 
 ### 6.1 확장은 클러스터 밖에서 돈다 (2026-12-06, ADR 0078)
 
-`apps/extension`은 사용자 PC의 크롬 안에서 돈다. CI가 버전 붙은 zip을 만들고 사용자가 압축을 풀어 설치한다.
-Argo CD·GHCR·WorkflowTemplate과 무관하며, 확장이 부르는 곳은 eaT(사용자 세션, 조회만)와 Server public API뿐이다.
+`apps/extension`은 사용자 PC의 크롬 안에서 돈다. 사장님은 크롬 웹 스토어의 비공개 링크로 설치하고 업데이트는 크롬이 받는다
+(ADR 0079). release tag마다 `build.yml` `extension-release`가 직접 설치용 zip(manifest `key` 있음)과 스토어용 zip(`key` 없음)을
+GitHub Release에 붙이고, 스토어 비밀값이 있으면 `wxt submit`으로 스토어 zip을 제출한다. Argo CD·GHCR·WorkflowTemplate과 무관하며,
+확장이 부르는 곳은 eaT(사용자 세션, 조회만)와 Server public API뿐이다.
 
 확장이 Server에 상태를 바꾸는 요청(eaT 관측 남기기, #272)을 보내므로 Server의 Origin 허용 목록(`CORS_ORIGINS`)에 확장 origin이
 있다. 확장 id는 manifest 공개 키로 고정돼(`apps/extension/scripts/extension-identity.mjs`) 운영·dev overlay가 같은

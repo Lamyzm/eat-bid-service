@@ -10,12 +10,17 @@ import { formatFindings, scanOutputDirectory } from './scripts/forbidden-scan.mj
 // 가짜 eaT 주소를 넣는다. 권한은 그 주소에만 준다 — 로그인은 사이트의 세션 쿠키를 그대로 쓰므로(ADR 0032) 확장이 그 쿠키를
 // 실어 보낼 곳은 우리 사이트 하나여야 한다.
 const SITE_ORIGIN = new URL(process.env.EATBID_EXTENSION_SITE_ORIGIN ?? 'https://eatbid.net').origin;
+// 크롬 웹 스토어는 manifest에 `key`가 있는 zip을 받지 않는다("key field is not allowed in manifest") — 스토어가 id를 정한다(ADR 0079).
+// 그래서 스토어에 올리는 zip만 `key`를 빼고 만든다(scripts/build-store-zip.mjs). WXT의 빌드 mode를 바꾸면 production이 아니라서 로그
+// 코드가 번들에 남으므로, mode는 그대로 두고 이 값 하나로 `key`·산출 폴더·zip 이름만 가른다. 번들은 직접 설치용과 같다.
+const FOR_STORE = process.env.EATBID_EXTENSION_FOR_STORE === '1';
 const EAT_MATCHES = ['https://ns.eat.co.kr/*'];
 const TEST_EAT_ORIGIN = process.env.EATBID_EXTENSION_TEST_EAT_ORIGIN;
 const eatMatches = TEST_EAT_ORIGIN === undefined ? EAT_MATCHES : [...EAT_MATCHES, `${new URL(TEST_EAT_ORIGIN).origin}/*`];
 
 export default defineConfig({
   srcDir: 'src',
+  outDirTemplate: FOR_STORE ? 'chrome-mv3-store' : 'chrome-mv3',
   browser: 'chrome',
   manifestVersion: 3,
   manifest: {
@@ -26,7 +31,7 @@ export default defineConfig({
     // 요청할 수 있게 되어, eaT 저장 주소를 부르지 않는다는 약속(ADR 0077)이 코드 규율에만 기대게 된다.
     host_permissions: [`${SITE_ORIGIN}/*`],
     // id를 고정한다. Server의 Origin 허용 목록(`CORS_ORIGINS`)에 확장 origin을 정확히 적어야 관측을 남길 수 있다(#272).
-    key: EXTENSION_PUBLIC_KEY,
+    ...(FOR_STORE ? {} : { key: EXTENSION_PUBLIC_KEY }),
     action: { default_title: 'eatbid 열기' },
   },
   vite: () => ({ define: { EATBID_SITE_ORIGIN: JSON.stringify(SITE_ORIGIN) } }),
@@ -45,7 +50,7 @@ export default defineConfig({
     },
   },
   zip: {
-    // 설치용 zip 이름에 버전을 붙여 사용자가 어떤 판을 깔았는지 알 수 있게 한다(ADR 0078 결정 6).
-    artifactTemplate: 'eatbid-extension-{{version}}-{{browser}}.zip',
+    // zip 이름에 버전을 붙여 사용자가 어떤 버전을 깔았는지 알 수 있게 한다(ADR 0078 결정 6). 스토어용은 `-chrome-store.zip`이다.
+    artifactTemplate: FOR_STORE ? 'eatbid-extension-{{version}}-{{browser}}-store.zip' : 'eatbid-extension-{{version}}-{{browser}}.zip',
   },
 });
