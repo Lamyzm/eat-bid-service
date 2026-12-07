@@ -124,7 +124,7 @@ export function presentRoundRoster(
   return {
     kind: 'observed',
     // 낙찰 줄이 있는데 이름만 없으면 낙찰 업체를 모르는 것이 아니다. 원천에 이름이 없다고 쓴다(ui-words).
-    winnerName: winnerRow === undefined ? null : (winnerRow.supplier.name ?? '업체 이름 없음'),
+    winnerName: winnerRow === null ? null : (winnerRow.supplier.name ?? '업체 이름 없음'),
     winnerRateText: roster.award?.bidRate.value ?? null,
     secondGapText:
       secondGap === null ? null : `${secondGap < 0 ? '−' : '+'}${rateText(Math.abs(secondGap))}%p`,
