@@ -15,7 +15,7 @@ import {
   CommandList,
   CommandShortcut
 } from '@/shared/ui/command';
-import { navGroups, type NavGroup, type NavItem } from '../nav-config';
+import { navGroups, type NavGroup } from '../nav-config';
 import {
   CommandPaletteContext,
   type CommandPaletteAction,
@@ -25,36 +25,20 @@ import { createThemeActions } from './theme-actions';
 
 export type { CommandPaletteAction } from './context';
 
-function navigationItemActions(
-  item: NavItem,
-  group: string,
-  navigate: (url: Route) => void
-): CommandPaletteAction[] {
-  const ownAction =
-    item.url === '#'
-      ? []
-      : [
-          {
-            id: `navigation:${item.url}`,
-            label: item.title,
-            description: `${item.title} 화면으로 이동합니다`,
-            group,
-            keywords: [group, item.title],
-            shortcut: item.shortcut,
-            onSelect: () => navigate(item.url)
-          }
-        ];
-  const childActions =
-    item.items?.flatMap((child) => navigationItemActions(child, item.title, navigate)) ?? [];
-  return [...ownAction, ...childActions];
-}
-
 export function createNavigationActions(
-  groups: NavGroup[],
+  groups: readonly NavGroup[],
   navigate: (url: Route) => void
 ): CommandPaletteAction[] {
   return groups.flatMap((group) =>
-    group.items.flatMap((item) => navigationItemActions(item, group.label, navigate))
+    group.items.map((item) => ({
+      id: `navigation:${item.url}`,
+      label: item.title,
+      description: `${item.title} 화면으로 이동합니다`,
+      group: group.label,
+      keywords: [group.label, item.title],
+      shortcut: item.shortcut,
+      onSelect: () => navigate(item.url)
+    }))
   );
 }
 

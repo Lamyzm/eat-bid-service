@@ -1,57 +1,38 @@
-/** @module 책임: 탐색·헤더·화면이 주입하는 보조 패널 자리와 command palette를 단일 main landmark의 공통 workspace shell로 조립한다. */
+/** @module 책임: 위 머리·화면이 주입하는 보조 패널 자리와 command palette를 단일 main landmark의 공통 workspace shell로 조립한다. */
 import CommandPalette from './command-palette/command-palette';
-import AppSidebar from './app-sidebar';
-import Header from './header';
-import { SidebarInset, SidebarProvider } from '@/shared/ui/sidebar';
+import { TopBar } from './top-bar';
 import { DockSlotHost, DockSlotsProvider } from '@/shared/ui/workspace-dock-slots';
 import './workspace-layout.css';
 
 interface ApplicationShellProps {
   readonly children: React.ReactNode;
-  /** legacy dashboard처럼 endpoint를 읽는 header control은 shell이 아니라 상위 layout이 주입한다. */
-  readonly headerControls?: React.ReactNode;
-  /** session store를 읽는 계정 허브도 같은 이유로 상위 layout이 sidebar footer로 주입한다. */
-  readonly sidebarFooter?: React.ReactNode;
-  /** 세션에 따라 보이는 탐색 묶음도 상위 layout이 판정해 기본 묶음 뒤에 주입한다. */
-  readonly sidebarExtraNav?: React.ReactNode;
+  /** session store를 읽는 계정 자리는 shell이 아니라 상위 layout이 위 머리 오른쪽에 주입한다(ADR 0023, ADR 0032 §1). */
+  readonly account?: React.ReactNode;
 }
 
 /**
- * 업무 route들이 같은 탐색·테마·사이드바 chrome을 공유하도록 소유하는 서버 셸이다.
- * cookies()를 읽지 않아 static shell로 prerender되며, sidebar 열림 cookie는 header의 Suspense leaf가
- * request 시점에 반영한다(ADR 0028). legacy infobar는 usePathname으로 route를 읽고 dashboard 화면만
- * 쓰므로 dashboard layout이 소유한다.
+ * 업무 route들이 같은 위 머리와 본문 틀을 공유하도록 소유하는 서버 셸이다. cookies()를 읽지 않아 static shell로
+ * prerender되고(ADR 0028), 지금 화면 표시와 계정만 각자의 Suspense leaf가 request 시점에 채운다.
  */
-export function ApplicationShell({
-  children,
-  headerControls,
-  sidebarFooter,
-  sidebarExtraNav
-}: ApplicationShellProps) {
+export function ApplicationShell({ children, account }: ApplicationShellProps) {
   return (
     <CommandPalette>
       <DockSlotsProvider>
-        <SidebarProvider>
-          <a
-            href='#main-content'
-            className='bg-background ring-ring sr-only rounded-md px-3 py-2 text-sm font-medium shadow focus:not-sr-only focus:absolute focus:top-2 focus:start-2 focus:z-50 focus:ring-2'
-          >
-            본문으로 건너뛰기
-          </a>
-          <AppSidebar footer={sidebarFooter} extraNav={sidebarExtraNav} />
-          <SidebarInset
-            id='main-content'
-            tabIndex={-1}
-            className='scroll-mt-16'
-            data-workspace-shell
-          >
-            <Header controls={headerControls} />
+        <a
+          href='#main-content'
+          className='sr-only rounded-control bg-panel px-3 py-2 text-label font-semibold focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:ring-2 focus:ring-ring'
+        >
+          본문으로 건너뛰기
+        </a>
+        <div data-workspace-shell className='min-h-dvh bg-background'>
+          <TopBar account={account} />
+          <main id='main-content' tabIndex={-1} className='scroll-mt-17 outline-none'>
             <div data-slot='workspace-columns'>
               <div data-slot='workspace-page'>{children}</div>
               <DockSlotHost slot='panel' />
             </div>
-          </SidebarInset>
-        </SidebarProvider>
+          </main>
+        </div>
       </DockSlotsProvider>
     </CommandPalette>
   );

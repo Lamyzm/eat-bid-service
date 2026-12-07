@@ -103,8 +103,8 @@ test('새 상세는 비교조건으로 바로 시작하고 적용·탭·전체�
   await page.screenshot({ path: testInfo.outputPath('새-상세-전체보기.png') });
   expect(new URL(page.url()).searchParams.get('analysis')).toBe(applied);
   await page.keyboard.press('Escape');
-  // PC 폭에는 머리 막대가 없다(#241). 전체보기를 닫으면 왼쪽 메뉴가 돌아온다.
-  await expect(page.locator('[data-slot="sidebar-container"]')).toBeVisible();
+  // 전체보기를 닫으면 위 머리가 돌아온다(#305).
+  await expect(page.locator('[data-slot="workspace-header"]')).toBeVisible();
   await expect(page.getByRole('button', { name: '전체보기', exact: true })).toBeFocused();
   await page.reload();
   // 새로고침해도 고른 지역이 여닫이 이름에 그대로 남는다. 주소가 조건의 진실 원천이다.

@@ -86,6 +86,31 @@ sidebar를 이 세 항목으로 바꾸는 시점은 `/work` route가 생기는 s
 
 ## 4. 전역 shell
 
+### 위 머리 — 2026-12-08 확정(#281 결정 1, #305)
+
+왼쪽 메뉴를 걷고 위 머리 한 줄로 바꾼다. 이 절이 아래 옛 배치도·`왼쪽 업무 메뉴` 합의를 대체한다.
+
+```text
+┌────────────────────────────────────────────────────────────────────────┐
+│ ■ eatbid   결과  넣을 공고  성적  심화 분석                (오) 내 계정 │  69px(안쪽 68 + 선 1)
+├────────────────────────────────────────────────────────────────────────┤
+│ 화면 제목 · 기준 시각                                                    │
+│ 화면 본문                                                               │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+- 메뉴는 `결과`·`넣을 공고`·`성적`·`심화 분석` 넷이고 첫 화면은 결과다. 옛 메뉴(오늘·복기·하한선 자리·시장 자리)는 두지 않는다.
+  새 주소가 생기기 전까지 각 메뉴는 그 화면이 들어설 옛 주소(`/today`·`/work`·`/review`·`/floor`)를 가리키며 정본은
+  `apps/web/src/shell/layout/nav-config.ts`다.
+- 지금 화면은 `aria-current="page"`와 옅은 회색 바탕·굵은 글자로 표시한다. 파랑은 쓰지 않는다.
+- `내 계정`은 계정 메뉴(사업장·로그인·로그아웃)를 연다. 내 계정 화면들 위에는 탭 줄(`사업장`·`지역·품목 이용권`·`확장 연결`)이
+  서며, 주소가 생긴 탭만 그린다(지금은 사업장 `/setup`).
+- 머리 안쪽과 화면 틀(`PageFrame`)은 같은 이름 붙은 폭 `max-w-page`(1280px, 좌우 여백 포함)에서 멈추고 창 가운데에 선다.
+  로고와 화면 제목의 왼쪽 끝이 한 세로줄이다. 가운데 정렬은 shell CSS 한 곳이 정한다.
+- 시안의 검색칸 `학교 이름이나 공고로 찾기…`는 받을 화면·조회가 생길 때 더한다. 받을 곳 없는 입력칸을 먼저 두지 않는다.
+
+#### 옛 배치(왼쪽 메뉴) — 기록
+
 데스크톱 기준 shell은 다음 네 영역으로 구성한다.
 
 ```text
@@ -589,12 +614,12 @@ state로 표현하지 않는다.
 
 | 토대 | 쓰는 것 | 지키는 검사 |
 |---|---|---|
-| 색·면 | `bg-primary`·`text-brand-strong`·`bg-brand-weak`, 글자 `text-ink-1/2/3`, 판 `bg-card`, 의미색 `text-caution`·`text-danger` | 초록 클래스 금지, 토큰 파일 밖 색 글자값 금지, 테마 파일 하나 |
+| 색·면 | `bg-primary`·`text-brand-strong`·`bg-brand-weak`, 글자 `text-ink-1/2/3`(셋 다 판·지면·눌림 회색 위 4.5:1 이상, 더 흐린 회색은 선에만), 판 `bg-card`, 의미색 `text-caution`·`text-danger` | 초록 클래스 금지, 토큰 파일 밖 색 글자값 금지, 테마 파일 하나, 글자 대비 시험(`text-contrast.test.ts`) |
 | 반경 | `rounded-chip`(8)·`rounded-control`(12)·`rounded-panel`(16) | — |
-| 글자 | `text-label`·`text-body`·`text-title`·`text-value` | `text-[Npx]` 금지 |
+| 글자 | Pretendard 가변 글꼴 하나(저장소 `styles/fonts`, next/font로 내보냄), `text-label`·`text-body`·`text-title`·`text-value` | `text-[Npx]` 금지 |
 | 단추·입력 | `Button`(기본 48px·17px·bold, `sm` 40px·14px), `Input`(48px·17px) | — |
 | 누름 | `pressable` — 0.96배·70ms, 움직임 줄이기에서는 크기를 바꾸지 않음 | 화면의 손수 press 변형 금지 |
-| 화면 틀 | `PageFrame`·`PageHeader` — 이름 붙은 폭 `max-w-page`, 왼쪽 붙임. 뼈대(loading)도 같은 틀 | `mx-auto`+`max-w-` 틀 금지, 임의 폭 금지 |
+| 화면 틀 | `PageFrame`·`PageHeader` — 이름 붙은 폭 `max-w-page`(1280), 위 머리와 같은 가운데 정렬(§4). 뼈대(loading)도 같은 틀 | `mx-auto`+`max-w-` 틀 금지, 임의 폭 금지 |
 | 이동 대기 | `NavPending` — 누른 메뉴 링크 안, 150ms 뒤에만 보임 | — |
 | 알림 | 누른 자리의 결과는 그 자리가 말하고, 사라지는 결과만 `notifyFailure`(토스트) | `sonner` import는 `shared/ui/notify.ts`·`sonner.tsx`뿐 |
 | 빈 상태·읽기 실패 | `EmptyState`·`ReadFailure` — 구역·화면 두 크기, "다시 시도" 뒤 초점 | — |

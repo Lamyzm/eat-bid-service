@@ -88,8 +88,8 @@ test('navigation action은 선택한 내부 경로를 한 번 실행한다', () 
   const navigation = createNavigationActions(
     [
       {
-        label: '공고',
-        items: [{ title: '오늘', url: '/today', items: [] }]
+        label: '메뉴',
+        items: [{ title: '결과', url: '/today' }]
       }
     ],
     (url) => visited.push(url)

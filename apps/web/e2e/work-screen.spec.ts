@@ -127,8 +127,8 @@ test.describe('운영자 사업장 2곳', () => {
     await expect(screen.getByRole('button')).toHaveCount(5 + 2);
     await expect(screen.getByRole('link')).toHaveCount(0);
     await expect(screen.getByRole('textbox')).toHaveCount(0);
-    // 본문 밖에서 누를 수 있는 것은 메뉴(넣을 공고가 지금 화면)·명암 전환·메뉴 접기·계정뿐이다. 오른쪽 도구 줄은 없다.
-    await expect(page.getByRole('button', { name: '메뉴 접기·펴기' })).toBeVisible();
+    // 본문 밖에서 누를 수 있는 것은 위 머리의 로고·메뉴(넣을 공고가 지금 화면)·계정뿐이다. 오른쪽 도구 줄은 없다.
+    await expect(page.getByRole('button', { name: '계정 메뉴' })).toBeVisible();
     await expect(page.getByRole('link', { name: '넣을 공고' })).toHaveAttribute(
       'aria-current',
       'page'

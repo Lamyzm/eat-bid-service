@@ -1,23 +1,22 @@
-/** @module 책임: 전역 provider·글꼴·toast·navigation progress를 static root HTML에 조립하고 sidebar·명암 상태는 첫 paint 전 inline script로만 적용한다. */
+/** @module 책임: 전역 provider·글꼴·toast·navigation progress를 static root HTML에 조립하고 명암 상태는 첫 paint 전 inline script로만 적용한다. */
 import { Toaster } from '@/shared/ui/sonner';
 import { AppProviders } from '@/shell/providers/app-providers';
-import { SIDEBAR_COOKIE_NAME, SIDEBAR_STATE_ATTRIBUTE } from '@/shell/layout/sidebar-state';
 import { META_THEME_COLORS } from '@/shell/theme/meta-theme-color';
 import { ThemeProvider } from '@/shell/theme/theme-provider';
 import type { Metadata, Viewport } from 'next';
+import localFont from 'next/font/local';
 import NextTopLoader from 'nextjs-toploader';
 import '../styles/globals.css';
 
-// `</script>`나 HTML comment 열기로 script를 조기 종료시키지 못하게 직렬화 결과를 escape한다.
-function inlineJson(value: unknown): string {
-  return JSON.stringify(value).replaceAll('<', '\\u003C');
-}
-
-// root layout이 cookies()를 읽으면 감쌀 자식이 없어 모든 route의 shell이 request-bound가 된다(ADR 0028).
-// 대신 server는 펼친 sidebar로 static 렌더하고, 이 script가 HTML parsing 중 cookie를 읽어 첫 paint 전에 적용한다.
-// 색 테마는 하나뿐이라 고르는 cookie가 없다(#240). 옛 `active_theme` cookie가 남아 있어도 읽는 곳이 없어 같은 색이다.
-
-const SIDEBAR_COOKIE_SCRIPT = `(function(){try{var m=document.cookie.match(/(?:^|; )${SIDEBAR_COOKIE_NAME}=([^;]*)/);if(m&&m[1]!=="true")document.documentElement.setAttribute(${inlineJson(SIDEBAR_STATE_ATTRIBUTE)},"collapsed")}catch(e){}})()`;
+// 글꼴은 저장소에 둔 Pretendard 가변 글꼴 하나다(SIL OFL 1.1, 글꼴 파일 안에 사용 허락 문구가 있다). 외부 CDN에 기대면 그 서버를
+// 못 받는 곳에서 맑은 고딕으로 떨어져 글자 폭이 달라지고, 화면 대조의 기준이 흔들린다(#305). next/font가 파일을
+// 해시 주소로 내보내고 미리 받게 하며, 이름은 `--font-pretendard`로 테마의 글꼴 목록 맨 앞에 선다(eatbid.css).
+const pretendard = localFont({
+  src: '../styles/fonts/PretendardVariable.woff2',
+  weight: '45 920',
+  display: 'swap',
+  variable: '--font-pretendard'
+});
 
 const META_THEME_COLOR_SCRIPT = `try{if(localStorage.theme==='dark'||((!('theme' in localStorage)||localStorage.theme==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.querySelector('meta[name="theme-color"]')?.setAttribute('content','${META_THEME_COLORS.dark}')}}catch(_){}`;
 
@@ -50,16 +49,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang='ko' suppressHydrationWarning>
+    <html lang='ko' className={pretendard.variable} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: SIDEBAR_COOKIE_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: META_THEME_COLOR_SCRIPT }} />
-        <link
-          rel='stylesheet'
-          as='style'
-          crossOrigin='anonymous'
-          href='https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css'
-        />
       </head>
       <body className='bg-background text-foreground overflow-x-hidden overscroll-none font-sans antialiased'>
         <NextTopLoader color='var(--primary)' showSpinner={false} />
