@@ -221,4 +221,16 @@ describe("개발 로그인 environment", () => {
       EATBID_DEV_LOGIN: "true",
     })).toThrow("missing BETTER_AUTH_SECRET, BETTER_AUTH_URL");
   });
+
+  test("확장 origin은 고정 id 꼴만 같은 목록에 정확히 받고 인증 provider에는 넘기지 않는다", async () => {
+    const { parseEnvironment, webOrigins } = await import("./environment");
+    const extension = `chrome-extension://${"p".repeat(32)}`;
+    const environment = parseEnvironment({ ...production, CORS_ORIGINS: `https://eatbid.net,${extension}` });
+    expect(environment.corsOrigins).toEqual(["https://eatbid.net", extension]);
+    expect(webOrigins(environment.corsOrigins)).toEqual(["https://eatbid.net"]);
+    // id 꼴이 아니거나 다른 확장 scheme이면 시작하지 않는다.
+    for (const origin of ["chrome-extension://abc", `chrome-extension://${"z".repeat(32)}`, `moz-extension://${"p".repeat(32)}`]) {
+      expect(() => parseEnvironment({ ...production, CORS_ORIGINS: `https://eatbid.net,${origin}` })).toThrow();
+    }
+  });
 });

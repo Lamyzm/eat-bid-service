@@ -7480,6 +7480,41 @@
         ],
         "type": "object"
       },
+      "RecordBusinessEatObservationV1Response": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "recorded"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "auction-not-found"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
       "RegionCodeV1": {
         "additionalProperties": false,
         "description": "One region code of an active government code release with its optional observed coordinate.",
@@ -10752,6 +10787,98 @@
           }
         },
         "summary": "등록 사업장 하나가 eaT 공고번호로 찾은 열린 공고 하나에 넣을 학습 맞춤 값(원 금액과 기초금액 대비 %)을 조회한다. 학습 맞춤이 그 사업장에 켜지지 않았거나 그 공고를 이 워크스페이스의 시장 자리가 맡지 않았으면 값을 받지 않는 사업장으로, 공고를 찾지 못하면 그 상태로 낸다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/businesses/{businessId}/eat-observations": {
+      "post": {
+        "operationId": "recordMyBusinessEatObservation",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "businessId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordBusinessEatObservationV1Response"
+                }
+              }
+            },
+            "description": "관측을 남겼거나 공고를 찾지 못해 남기지 않음"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "사업장 id, 공고번호, 판정 또는 금액 형식이 유효하지 않음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin, 계정 초기화 미완료 또는 남의 워크스페이스 사업장"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "등록된 사업장을 찾을 수 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "등록 사업장 하나가 eaT 공고 상세에서 본 eaT 판정(넣을 수 있음과 사유)과 eaT가 가진 그 업체의 입찰금액을 관측으로 남긴다. 같은 내용을 다시 보내면 줄을 늘리지 않고 마지막 관측 시각만 고친다. 열린 공고 가운데 그 번호를 찾지 못하면 남기지 않는다.",
         "tags": [
           "내 계정과 조건"
         ]

@@ -27,6 +27,11 @@ import { DrizzleBidDisplayLedger } from "../../modules/procurement/infrastructur
 import type { BidDisplayLedger } from "../../modules/procurement/application/bid-display-ledger";
 import type { OperatorFirmReader } from "../../modules/procurement/application/operator-firm-reader";
 import type { OperatorRecentFirmStore } from "../../modules/procurement/application/operator-recent-firm-store";
+import type { BusinessEatObservationStore } from "../../modules/procurement/application/business-eat-observation-store";
+import {
+  DrizzleBusinessEatObservationStore,
+  type BusinessEatObservationDatabase,
+} from "../../modules/procurement/infrastructure/drizzle/drizzle-business-eat-observation-store";
 import { DrizzleOperatorFirmReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
 import type { LearnedPickReader } from "../../modules/procurement/application/learned-pick-reader";
 import type { LearnedPickSwitchStore } from "../../modules/procurement/application/learned-pick-switch-store";
@@ -96,6 +101,7 @@ import {
   OPERATOR_RECENT_FIRM_STORE,
   LEARNED_PICK_READER,
   LEARNED_PICK_SWITCH_STORE,
+  BUSINESS_EAT_OBSERVATION_STORE,
 } from "./database.tokens";
 import { createUnitOfWork, type UnitOfWork } from "./unit-of-work";
 
@@ -124,6 +130,7 @@ export interface DatabaseModuleOverrides {
   readonly bidDisplayLedger?: BidDisplayLedger;
   readonly operatorFirmReader?: OperatorFirmReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
+  readonly businessEatObservationStore?: BusinessEatObservationStore;
   readonly learnedPickReader?: LearnedPickReader;
   readonly learnedPickSwitchStore?: LearnedPickSwitchStore;
 }
@@ -337,6 +344,14 @@ export class DatabaseModule {
             ?? new DrizzleOperatorRecentFirmStore(connection.database as unknown as OperatorRecentFirmDatabase),
       },
       {
+        // 관측은 읽기 스냅샷 밖의 독립 문장으로 쓴다. 읽기 전용 transaction 안에서는 쓸 수 없다.
+        provide: BUSINESS_EAT_OBSERVATION_STORE,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): BusinessEatObservationStore =>
+          overrides.businessEatObservationStore
+            ?? new DrizzleBusinessEatObservationStore(connection.database as unknown as BusinessEatObservationDatabase),
+      },
+      {
         provide: OPEN_AUCTION_FILTER_COUNTS_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): OpenAuctionFilterCountsReader =>
@@ -356,6 +371,7 @@ export class DatabaseModule {
         SEAT_ASSIGNMENT_STORE,
         OPERATOR_FIRM_READER,
         OPERATOR_RECENT_FIRM_STORE,
+        BUSINESS_EAT_OBSERVATION_STORE,
         LEARNED_PICK_READER,
         LEARNED_PICK_SWITCH_STORE,
         OPEN_AUCTION_FILTER_COUNTS_READER,

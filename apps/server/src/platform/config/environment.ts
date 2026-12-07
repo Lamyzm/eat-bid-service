@@ -75,12 +75,25 @@ const sourceSchema = z.object({
   EATBID_DEV_LOGIN: z.enum(["true", "false"]).optional(),
 }).passthrough();
 
+/**
+ * 크롬 확장 origin이다. id는 manifest `key`에서 파생된 a~p 32자라 설치마다 같다(`apps/extension`, #272). Node `URL`은 이 scheme의
+ * origin을 `"null"`로 돌려 웹 origin처럼 정규화할 수 없으므로 글자 그대로 정확히 맞춘다. 웹 페이지는 이 origin을 위조할 수 없어
+ * Origin 검사(ADR 0032 §9)의 뜻이 그대로 남는다.
+ */
+const EXTENSION_ORIGIN = /^chrome-extension:\/\/[a-p]{32}$/u;
+
+/** 확장 origin이 아닌 웹 origin만이다. 인증 provider의 콜백·CSRF 판정은 웹 화면에만 쓴다. */
+export function webOrigins(origins: readonly string[]): readonly string[] {
+  return origins.filter((origin) => !EXTENSION_ORIGIN.test(origin));
+}
+
 function parseOrigins(value: string): readonly string[] {
   const rawOrigins = value.split(",").map((origin) => origin.trim());
   if (rawOrigins.some((origin) => origin.length === 0 || origin === "*")) {
     throw new Error("CORS_ORIGINS must be an exact, non-wildcard origin set");
   }
   const origins = rawOrigins.map((origin) => {
+    if (EXTENSION_ORIGIN.test(origin)) return origin;
     const url = new URL(origin);
     if ((url.protocol !== "http:" && url.protocol !== "https:")
       || url.pathname !== "/" || url.search || url.hash || url.username || url.password) {

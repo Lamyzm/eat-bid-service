@@ -14,7 +14,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import helmet from "helmet";
 import type { Server } from "node:http";
 import { AppModule } from "../app.module";
-import { type Environment, readEnvironment } from "../platform/config/environment";
+import { type Environment, readEnvironment, webOrigins } from "../platform/config/environment";
 import type { DatabaseReadiness } from "../platform/health/health.module";
 import type { AccountRepository } from "../modules/account/application/account-repository";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
@@ -134,7 +134,8 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
       : createAuthInstance({
         environment: environment.auth,
         database: createAuthDatabaseBinding(connection),
-        trustedOrigins: environment.corsOrigins,
+        // 확장 origin은 우리 API의 Origin 검사에만 쓴다. 로그인은 사이트 화면에서만 하므로 provider에는 웹 origin만 준다(#272).
+        trustedOrigins: webOrigins(environment.corsOrigins),
         logger,
       });
     // 인증을 켜지 않은 배포가 조용히 지나가지 않게 시작 로그에 남긴다. 공개 read는 그대로 동작한다.
