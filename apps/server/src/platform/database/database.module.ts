@@ -42,6 +42,7 @@ import {
   type OperatorRecentFirmDatabase,
 } from "../../modules/procurement/infrastructure/drizzle/drizzle-operator-recent-firm-store";
 import { DrizzleBidReviewReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-bid-review-reader";
+import { DrizzleAuctionLedgerReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-auction-ledger-reader";
 import type { AuctionReader } from "../../modules/procurement/application/auction-reader";
 import type { AuctionRosterReader } from "../../modules/procurement/application/auction-roster-reader";
 import { DrizzleAuctionRosterReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-auction-roster-reader";
@@ -85,6 +86,7 @@ import {
   MORNING_HABIT_READER,
   BID_DISPLAY_LEDGER,
   BID_REVIEW_READER,
+  AUCTION_LEDGER_READER,
   READ_SNAPSHOT,
   REGION_PREFERENCE_REPOSITORY,
   REGISTERED_BUSINESS_READER,
@@ -206,6 +208,11 @@ export class DatabaseModule {
         // 복기도 맞춤처럼 스냅샷 handle만 받아 읽는다.
         provide: BID_REVIEW_READER,
         useValue: new DrizzleBidReviewReader(),
+      },
+      {
+        // 공고 장부도 등록 사업장 판정과 같은 스냅샷 handle만 받아 읽는다.
+        provide: AUCTION_LEDGER_READER,
+        useValue: new DrizzleAuctionLedgerReader(),
       },
       {
         // 하한선 자리의 내 투찰도 등록 사업자 목록과 같은 스냅샷에서 읽는다.
@@ -385,6 +392,7 @@ export class DatabaseModule {
         MORNING_HABIT_READER,
         BID_DISPLAY_LEDGER,
         BID_REVIEW_READER,
+        AUCTION_LEDGER_READER,
         AUCTION_READER,
         AUCTION_ROSTER_READER,
         OPEN_AUCTION_READER,

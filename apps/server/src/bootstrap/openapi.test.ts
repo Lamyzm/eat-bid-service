@@ -52,6 +52,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/bid-review",
       "/api/v1/me/businesses",
       "/api/v1/me/businesses/{businessId}",
+      // 결과·성적·학교가 같은 공고를 같은 값으로 세는 공고 장부다(#307). 기관별 장부와 같은 줄 규칙이다.
+      "/api/v1/me/businesses/{businessId}/auction-ledger",
       "/api/v1/me/businesses/{businessId}/bid-observations",
       // 확장 사이드 패널이 등록 사업장 하나·eaT 공고 하나의 값을 묻는다(#270). 공고번호는 query다.
       "/api/v1/me/businesses/{businessId}/bid-value",
@@ -66,6 +68,7 @@ describe("canonical OpenAPI 산출물", () => {
       // 하한선 자리의 기본 지역이다. 내 사업자 투찰로 세어 me에 산다(EAT-360).
       "/api/v1/me/floor-region",
       "/api/v1/me/initialization",
+      "/api/v1/me/organizations/{organizationId}/auction-ledger",
       // 조회와 통째 교체 두 method가 한 path에 있다. 부분 갱신 command는 만들지 않는다.
       "/api/v1/me/region-preference",
       // 운영자 시장 자리다(ADR 0071 결정 9). 자리 교체 뒤에도 운영자 전용이라 사장님 응답과 resource를 나눴다.
@@ -108,11 +111,13 @@ describe("canonical OpenAPI 산출물", () => {
         "findMyFloorRegion",
         "getAuctionBidPosition",
         "getAuctionRoster",
+        "getBusinessAuctionLedger",
         "getCurrentSession",
         "getMyBidBoard",
         "getMyBidReview",
         "getMyBusinessBidValue",
         "getMyRegionPreference",
+        "getOrganizationAuctionLedger",
         "grantMarketSeat",
         "healthLive",
         "healthReady",
