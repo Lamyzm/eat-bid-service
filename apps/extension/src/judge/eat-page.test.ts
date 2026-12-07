@@ -32,6 +32,7 @@ describe('eaT 페이지 상태 읽기', () => {
       firm: { businessNumber: '9000000016', name: '청솔푸드' },
       ability: { able: true },
       amount: { baseAmount: null, field: null },
+      submission: { kind: 'none' },
     });
   });
 
@@ -49,12 +50,13 @@ describe('eaT 페이지 상태 읽기', () => {
       firm: { businessNumber: null, name: '청솔푸드(전역)' },
       ability: null,
       amount: null,
+      submission: null,
     });
   });
 
   test('eaT 업체 코드가 없으면 로그인하지 않은 것으로 본다', () => {
     expect(readingFromState({ ...BID_SCREEN, signedInFirmCode: '' }).firm).toBeNull();
-    expect(readingFromState(EMPTY_EAT_PAGE_STATE)).toEqual({ screen: null, bidNo: null, firm: null, ability: null, amount: null });
+    expect(readingFromState(EMPTY_EAT_PAGE_STATE)).toEqual({ screen: null, bidNo: null, firm: null, ability: null, amount: null, submission: null });
   });
 
   test('꼴이 어긋나면 고쳐 맞추지 않고 못 읽은 것으로 둔다', () => {
@@ -79,16 +81,26 @@ describe('eaT 페이지 상태 읽기', () => {
     const closed = readingFromState({ ...BID_SCREEN, bidAbleYn: 'N', bidLimitReason: '가' });
     expect(sameReading(closed, readingFromState({ ...BID_SCREEN, bidAbleYn: 'N', bidLimitReason: '나' }))).toBe(false);
   });
+
+  test('투찰 뒤 eaT가 넣은 금액을 보이면 다른 읽기다(관측을 다시 남긴다)', () => {
+    const before = readingFromState(BID_SCREEN);
+    const after = readingFromState({ ...BID_SCREEN, submittedAmount: '3532994' });
+    expect(after.submission).toEqual({ kind: 'submitted', won: '3532994' });
+    expect(sameReading(before, after)).toBe(false);
+    expect(sameReading(after, readingFromState({ ...BID_SCREEN, submittedAmount: '3,532,994' }))).toBe(true);
+  });
 });
 
 describe('content script에서 건너온 읽기 확인', () => {
   test('모양이 맞으면 그대로 받는다', () => {
     const reading = readingFromState(BID_SCREEN);
     expect(parseEatPageReading(reading)).toEqual(reading);
-    const listed = { screen: null, bidNo: null, firm: { businessNumber: null, name: '청솔푸드' }, ability: null, amount: null };
+    const listed = { screen: null, bidNo: null, firm: { businessNumber: null, name: '청솔푸드' }, ability: null, amount: null, submission: null };
     expect(parseEatPageReading(listed)).toEqual(listed);
     const closed = { ...reading, ability: { able: false, reason: null } };
     expect(parseEatPageReading(closed)).toEqual(closed);
+    const submitted = { ...reading, submission: { kind: 'submitted', won: '3532994' } } as const;
+    expect(parseEatPageReading(submitted)).toEqual(submitted);
   });
 
   test('모양이 어긋나면 읽지 못한 것으로 본다', () => {
@@ -99,6 +111,10 @@ describe('content script에서 건너온 읽기 확인', () => {
     expect(parseEatPageReading({ ...reading, firm: { businessNumber: '900-00-00016', name: null } })).toBeNull();
     expect(parseEatPageReading({ ...reading, screen: 'list' })).toBeNull();
     expect(parseEatPageReading({ ...reading, ability: { able: 'Y' } })).toBeNull();
+    expect(parseEatPageReading({ ...reading, submission: { kind: 'submitted', won: '0' } })).toBeNull();
+    expect(parseEatPageReading({ ...reading, submission: { kind: 'submitted', won: 3532994 } })).toBeNull();
+    const { submission: _dropped, ...withoutSubmission } = reading;
+    expect(parseEatPageReading(withoutSubmission)).toBeNull();
     expect(parseEatPageReading({ bidNo: null })).toBeNull();
   });
 

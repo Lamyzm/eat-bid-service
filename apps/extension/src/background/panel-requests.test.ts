@@ -20,6 +20,7 @@ function fakeHost() {
     session: async () => (calls.push('session'), ok),
     businesses: async () => (calls.push('businesses'), ok),
     bidValue: async (businessId, bidNo) => (calls.push(`bid-value ${businessId} ${bidNo}`), ok),
+    recordEatObservation: async (businessId, observation) => (calls.push(`eat-observation ${businessId} ${observation.bidNo}`), ok),
   };
   registerPanelRequests(host, client, SITE);
   const send = (message: unknown, url: string | undefined) =>
@@ -39,6 +40,21 @@ describe('패널 요청 경계', () => {
     expect(await fake.send({ type: 'eatbid:bid-value', businessId: '41', bidNo: 'E261204-702470-0' }, `${EXTENSION}sidepanel.html`))
       .toEqual({ kept: true, response: { status: 200, body: { ok: true } } });
     expect(fake.calls).toEqual(['bid-value 41 E261204-702470-0']);
+  });
+
+  test('eaT 관측은 계약 schema를 통과한 본문만 Server에 넘긴다', async () => {
+    const fake = fakeHost();
+    const from = `${EXTENSION}sidepanel.html`;
+    const observation = { bidNo: 'E261202-706533-0', ability: { able: true }, submittedAmount: { amount: '3532994.00', currency: 'KRW' } };
+    expect(await fake.send({ type: 'eatbid:eat-observation', businessId: '41', observation }, from))
+      .toEqual({ kept: true, response: { status: 200, body: { ok: true } } });
+    // 사업자번호·원문이 섞였거나 금액 꼴이 다르면 버린다.
+    await fake.send({ type: 'eatbid:eat-observation', businessId: '41', observation: { ...observation, businessNumber: '9000000016' } }, from);
+    await fake.send({ type: 'eatbid:eat-observation', businessId: '41', observation: { ...observation, raw: '<Dataset/>' } }, from);
+    await fake.send({ type: 'eatbid:eat-observation', businessId: '41', observation: { ...observation, submittedAmount: 3532994 } }, from);
+    // eaT 화면 쪽에서 온 관측은 받지 않는다.
+    await fake.send({ type: 'eatbid:eat-observation', businessId: '41', observation }, 'https://ns.eat.co.kr/ep/detail');
+    expect(fake.calls).toEqual(['eat-observation 41 E261202-706533-0']);
   });
 
   test('eaT 화면의 content script가 보낸 요청은 Server에 넘기지 않는다', async () => {
@@ -82,6 +98,20 @@ describe('Server 전송', () => {
       'https://eatbid.net/api/v1/session',
     ]);
     expect(seen[0]?.init).toMatchObject({ method: 'GET', credentials: 'include', cache: 'no-store' });
+  });
+
+  test('eaT 관측은 계약 경로로 JSON 본문을 실어 POST하고 사이트 쿠키를 싣는다', async () => {
+    const seen: { url: string; init: RequestInit }[] = [];
+    const client = createServerClient(SITE, async (url, init) => {
+      seen.push({ url, init });
+      return new Response(JSON.stringify({ state: 'recorded' }), { status: 200 });
+    });
+    const observation = { bidNo: 'E261202-706533-0', ability: { able: true }, submittedAmount: null } as const;
+    expect(await client.recordEatObservation('41', observation)).toEqual({ status: 200, body: { state: 'recorded' } });
+    expect(seen[0]?.url).toBe('https://eatbid.net/api/v1/me/businesses/41/eat-observations');
+    expect(seen[0]?.init).toMatchObject({ method: 'POST', credentials: 'include', cache: 'no-store' });
+    expect(JSON.parse(String(seen[0]?.init.body))).toEqual(observation);
+    expect(new Headers(seen[0]?.init.headers).get('content-type')).toBe('application/json');
   });
 
   test('네트워크가 실패하면 상태 0, JSON이 아닌 본문이면 본문 null로 돌려준다', async () => {

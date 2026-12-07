@@ -16,6 +16,7 @@ import { EMPTY_EAT_PAGE_STATE, type EatPageState } from '../judge/eat-page-state
  * - 로그인 업체: 앱 전역 `gds_UserInfo`의 `CNPT_CD`·`CNPT_NM`. 사업자번호 열은 없다(`TELNO`가 열 자리라 꼴 검사에 걸리니 쓰지 않는다).
  * - 사업자번호: 상세 화면 데이터 `ds_brNo` 첫 행의 `BRNO`(하이픈 없는 열 자리)와 `CNPT_NM`. eaT가 인증서 창에 넘기는 그 값이다.
  * - 넣을 수 있음: 상세 화면 데이터 `ds_eftInfo` 첫 행의 `BID_ABLE_YN`·`BID_LIMIT_RES`.
+ * - 넣은 금액: 같은 행의 `EFT_ALL_AMT`. 안 넣은 공고에서는 null이다(실측). 같은 행의 서명·보증서 칸은 읽지 않는다.
  * - 기초가격: `ds_info` 첫 행의 `BGNG_PRC`. eaT 투찰률 표시의 분모다.
  * - 입찰금액 칸: `div_main.form.div_sub19.form.div_sub19BidInfo04.form.mse_eftAllAmt`(MaskEdit), 옆 표시 `sta_expBidPct`.
  *   단가계약이면 `div_sub19BidInfo03`이 보인다(총액계약이면 숨김).
@@ -149,6 +150,7 @@ export function readNexacroState(host: NexacroHost): EatPageState {
       businessNumber: firstRow(property(form, 'ds_brNo'), 'BRNO'),
       bidAbleYn: firstRow(property(form, 'ds_eftInfo'), 'BID_ABLE_YN'),
       bidLimitReason: firstRow(property(form, 'ds_eftInfo'), 'BID_LIMIT_RES'),
+      submittedAmount: firstRow(property(form, 'ds_eftInfo'), 'EFT_ALL_AMT'),
       baseAmount: firstRow(property(form, 'ds_info'), 'BGNG_PRC'),
       ...amountState(host, screen),
     };

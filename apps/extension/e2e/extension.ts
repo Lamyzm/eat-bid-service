@@ -64,6 +64,10 @@ export interface FakeServerRequest {
   readonly path: string;
   readonly search: string;
   readonly signedIn: boolean;
+  /** eaT 관측 남기기(POST)에만 있다. */
+  readonly method?: 'POST';
+  readonly origin?: string | null;
+  readonly body?: unknown;
 }
 
 export async function fakeServerRequests(page: Page, siteOrigin: string): Promise<FakeServerRequest[]> {

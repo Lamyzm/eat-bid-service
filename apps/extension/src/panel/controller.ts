@@ -1,8 +1,11 @@
 /**
- * @module 책임: 사이드 패널이 eaT 읽기와 Server 사실을 judge가 정한 순서대로 모으고, 바뀔 때마다 다시 모아 그리며, 사용자가 누른 금액
- * 넣기·복사를 바깥에 부탁하는 panel 칸의 흐름을 소유한다. 크롬 API와 메시지는 진입점이 `PanelPorts`로 넘긴다.
+ * @module 책임: 사이드 패널이 eaT 읽기와 Server 사실을 judge가 정한 순서대로 모으고, 바뀔 때마다 다시 모아 그리며, 모은 뒤 eaT 관측을
+ * 한 번 남기고, 사용자가 누른 금액 넣기·복사를 바깥에 부탁하는 panel 칸의 흐름을 소유한다. 크롬 API와 메시지는 진입점이 `PanelPorts`로 넘긴다.
  */
+import type { RecordBusinessEatObservationCommand } from '@eatbid/contracts/api/v1/me';
+
 import { parseEatPageReading, sameReading } from '../judge/eat-page';
+import { eatObservationOrder } from '../judge/eat-observation';
 import { nextRequest, panelView, type FillOrder, type PanelFacts } from '../judge/panel-view';
 import { bidValueFact, matchBusiness, sessionFact, type ServerResult } from '../judge/server-facts';
 import { renderPanel } from './render';
@@ -13,6 +16,8 @@ export interface PanelPorts {
   session(): Promise<ServerResult>;
   businesses(): Promise<ServerResult>;
   bidValue(businessId: string, bidNo: string): Promise<ServerResult>;
+  /** 등록 사업장의 eaT 관측을 남긴다(#272). 결과는 화면에 그리지 않는다. */
+  recordEatObservation(businessId: string, observation: RecordBusinessEatObservationCommand): Promise<ServerResult>;
   /** 지금 탭의 eaT 금액 칸에 넣어 달라고 부탁한다. 넣었는지는 답이 아니라 다시 읽은 칸으로 판정한다. */
   fillEatAmount(order: FillOrder): Promise<unknown>;
   copyText(text: string): Promise<void>;
@@ -31,11 +36,16 @@ export interface PanelPorts {
  * 모으는 사이에 다시 모으기가 시작되면 앞의 결과는 버린다. 늦게 끝난 옛 요청이 새 업체·새 공고 화면을 덮으면 다른 업체의 값이 보인다.
  *
  * 금액 넣기를 누른 공고번호는 패널이 들고 있다가 다른 공고로 옮기면 지운다. 넣은 뒤의 칸 값은 eaT 읽기가 주므로 넣기 답을 믿지 않는다.
+ *
+ * eaT 관측은 한 번 모으기가 끝난 뒤 보낸다. 이 패널이 이미 남긴 관측(같은 사업장·공고·판정·금액)은 다시 보내지 않는다 — Server도
+ * 같은 내용은 한 줄로 모으지만, 화면이 바뀔 때마다 요청이 나가면 사장님 PC에서 eaT를 여는 만큼 쓰기가 생긴다. 못 남겼으면 다음
+ * 모으기에서 다시 보낸다. 관측은 화면을 막지 않는다.
  */
 export function startPanel(root: Element, ports: PanelPorts): void {
   let generation = 0;
   let filledBidNo: string | undefined;
   let complete: PanelFacts | null = null;
+  const recorded = new Set<string>();
 
   const draw = (facts: PanelFacts) => renderPanel(root, panelView(facts), ports.version, {
     openPractice: ports.openPractice,
@@ -70,6 +80,15 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     }
     complete = facts;
     draw(withFill(facts));
+    void record(facts);
+  }
+
+  async function record(facts: PanelFacts): Promise<void> {
+    const order = eatObservationOrder(facts);
+    if (order === null || recorded.has(order.key)) return;
+    recorded.add(order.key);
+    const result = await ports.recordEatObservation(order.businessId, order.observation).catch(() => null);
+    if (result?.status !== 200) recorded.delete(order.key);
   }
 
   /** 금액 칸만 다시 읽어 그린다. 공고·업체가 바뀌었으면 처음부터 다시 모은다. */

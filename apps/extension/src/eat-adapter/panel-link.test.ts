@@ -82,7 +82,7 @@ describe('eaT 페이지 쪽 다리와 패널 잇기', () => {
     linkEatPageToPanel(runtime.host, page.window);
     const question = runtime.ask();
     page.timeout();
-    expect(question.answers).toEqual([{ screen: null, bidNo: null, firm: null, ability: null, amount: null }]);
+    expect(question.answers).toEqual([{ screen: null, bidNo: null, firm: null, ability: null, amount: null, submission: null }]);
   });
 
   test('읽기가 바뀔 때만 패널에 알리고 다른 창이나 꼴이 어긋난 메시지는 버린다', () => {
