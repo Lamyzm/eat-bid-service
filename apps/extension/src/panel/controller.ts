@@ -88,7 +88,10 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     if (order === null || recorded.has(order.key)) return;
     recorded.add(order.key);
     const result = await ports.recordEatObservation(order.businessId, order.observation).catch(() => null);
-    if (result?.status !== 200) recorded.delete(order.key);
+    // 닿지 못했거나(0) Server가 아팠거나(5xx) 사이트 로그인이 풀렸으면(401) 다음에 다시 모을 때 또 보낸다. 다른 4xx는 같은 몸을
+    // 다시 보내도 같은 답이라 이 패널에서는 다시 보내지 않는다.
+    const status = result?.status ?? 0;
+    if (status === 0 || status === 401 || status >= 500) recorded.delete(order.key);
   }
 
   /** 금액 칸만 다시 읽어 그린다. 공고·업체가 바뀌었으면 처음부터 다시 모은다. */

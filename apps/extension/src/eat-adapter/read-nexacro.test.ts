@@ -7,7 +7,12 @@ import { readNexacroState } from './read-nexacro';
 
 /** 실측 구조만 흉내 낸 가짜 Nexacro Dataset이다. 값은 가짜다. */
 function dataset(row: Readonly<Record<string, string | number | null>> | null) {
-  return { getRowCount: () => (row === null ? 0 : 1), getColumn: (_row: number, column: string) => row?.[column] };
+  return {
+    getRowCount: () => (row === null ? 0 : 1),
+    getColumn: (_row: number, column: string) => row?.[column],
+    // 진짜 Dataset처럼 열 목록은 행이 없어도 있다. 여기서는 표본 행의 열이 곧 열 목록이다.
+    getColIndex: (column: string) => (row === null ? 0 : Object.keys(row).indexOf(column)),
+  };
 }
 
 function nexacroApp(options: {
@@ -20,7 +25,7 @@ function nexacroApp(options: {
   const screenForm = {
     div_main: { form: { div_baseInfo1: { form: { div_sub1: sub1 } } } },
     ds_brNo: dataset({ CNPT_NM: '청솔푸드', CNPT_CD: '900016', BRNO: '9000000016', CRNO: '0000000000000' }),
-    ds_eftInfo: dataset(options.eftInfo ?? { BID_ABLE_YN: 'N', BID_LIMIT_RES: '마감된 공고', EFT_STAT_CD: '000' }),
+    ds_eftInfo: dataset(options.eftInfo ?? { BID_ABLE_YN: 'N', BID_LIMIT_RES: '마감된 공고', EFT_STAT_CD: '000', EFT_ALL_AMT: null }),
   };
   const activeFrame = { form: { div_work: { url: options.url, form: screenForm } } };
   const fsWork = {
@@ -99,6 +104,11 @@ describe('넣은 금액과 eaT 판정 읽기(#272)', () => {
     for (const amount of [0, '0', -1, 3532994.5, '삼백만']) {
       expect(read({ ...EFT_INFO_SAMPLES.submitted, EFT_ALL_AMT: amount }).submission).toBeNull();
     }
+  });
+
+  test('넣은 금액 열이 아예 없으면(eaT가 열 이름을 바꾸면) 안 넣음이 아니라 못 읽은 것으로 둔다', () => {
+    const { EFT_ALL_AMT: _dropped, ...withoutAmount } = EFT_INFO_SAMPLES.open;
+    expect(read(withoutAmount)).toMatchObject({ ability: { able: true }, submission: null });
   });
 
   test('같은 행의 서명·보증서·업체 코드 칸은 상태로 꺼내지 않는다', () => {

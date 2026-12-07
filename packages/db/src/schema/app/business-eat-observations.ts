@@ -48,8 +48,8 @@ export const businessEatObservation = appSchema.table(
       columns: [table.registeredBusinessId],
       foreignColumns: [registeredBusiness.registeredBusinessId],
     }),
-    // 같은 공고를 여러 번 열어도 같은 내용이면 한 줄이다(#272 인수 기준). 판정·사유·금액이 바뀌면 새 줄이라, 넣기 전·넣은 뒤·마감 뒤가
-    // 각자 남는다.
+    // 같은 공고를 여러 번 열어도 같은 내용이면 한 줄이다(#272 인수 기준). 판정·사유·금액이 바뀌면 새 줄이라 넣기 전과
+    // 넣은 뒤가 각자 남는다. 마감한 공고는 Server가 열린 공고에서 찾지 못해 남기지 않는다.
     unique("business_eat_observation_content_key")
       .on(
         table.registeredBusinessId,

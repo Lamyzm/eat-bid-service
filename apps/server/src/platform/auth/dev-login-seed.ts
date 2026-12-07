@@ -11,7 +11,7 @@ import type { AccountRepository } from "../../modules/account/application/accoun
 import { InitializeCurrentAccount } from "../../modules/account/application/initialize-current-account";
 import { ListMyBusinesses, RegisterMyBusiness } from "../../modules/account/application/manage-my-businesses";
 import { DrizzleAccountRepository } from "../../modules/account/infrastructure/drizzle/drizzle-account-repository";
-import { readEnvironment, type Environment } from "../config/environment";
+import { readEnvironment, webOrigins, type Environment } from "../config/environment";
 import { createAuthDatabaseBinding } from "../database/auth-database-adapter";
 import { createManagedDatabase } from "../database/managed-database";
 import { EffectRunner } from "../effect/effect-runner";
@@ -114,7 +114,7 @@ export async function runDevLoginSeed(
     const auth = createAuthInstance({
       environment: environment.auth,
       database: createAuthDatabaseBinding(connection),
-      trustedOrigins: environment.corsOrigins,
+      trustedOrigins: webOrigins(environment.corsOrigins),
       logger: LoggingModule.create(environment, systemClock, logWriter),
     });
     return await seedDevLogin({

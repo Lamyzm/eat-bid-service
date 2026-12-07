@@ -32,6 +32,8 @@ const AMOUNT_DOM_SUFFIX = 'form.div_work.form.div_main.form.div_sub19.form.div_s
 interface NexacroDataset {
   getRowCount(): number;
   getColumn(row: number, column: string): unknown;
+  /** 열이 없으면 -1이다. 시험 대역에는 없을 수 있다. */
+  getColIndex?(column: string): number;
 }
 
 /** 이 모듈이 읽는 Nexacro 전역과 DOM의 최소 모양이다. 나머지는 모르는 값(unknown)으로 따라 내려간다. */
@@ -59,6 +61,18 @@ function firstRow(dataset: unknown, column: string): string | null {
   const rows = asDataset(dataset);
   if (rows === null || rows.getRowCount() < 1) return null;
   return text(rows.getColumn(0, column));
+}
+
+/**
+ * 열이 아예 없으면 null(안 넣음)과 가를 수 없으니 숫자가 아닌 글자를 돌려 판정이 "못 읽음"으로 두게 한다. eaT가 열 이름을 바꾸면
+ * 넣은 공고를 "안 넣음"으로 남기는 대신 관측을 내지 않는다(AGENTS 3).
+ */
+export const MISSING_COLUMN = '열 없음';
+
+function firstRowColumn(dataset: unknown, column: string): string | null {
+  const rows = asDataset(dataset);
+  if (rows !== null && typeof rows.getColIndex === 'function' && rows.getColIndex(column) < 0) return MISSING_COLUMN;
+  return firstRow(dataset, column);
 }
 
 /** `form` 아래로 Div 이름을 따라 내려간다. Nexacro Div는 불러온 폼을 `form`에 둔다. */
@@ -150,7 +164,7 @@ export function readNexacroState(host: NexacroHost): EatPageState {
       businessNumber: firstRow(property(form, 'ds_brNo'), 'BRNO'),
       bidAbleYn: firstRow(property(form, 'ds_eftInfo'), 'BID_ABLE_YN'),
       bidLimitReason: firstRow(property(form, 'ds_eftInfo'), 'BID_LIMIT_RES'),
-      submittedAmount: firstRow(property(form, 'ds_eftInfo'), 'EFT_ALL_AMT'),
+      submittedAmount: firstRowColumn(property(form, 'ds_eftInfo'), 'EFT_ALL_AMT'),
       baseAmount: firstRow(property(form, 'ds_info'), 'BGNG_PRC'),
       ...amountState(host, screen),
     };
