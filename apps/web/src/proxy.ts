@@ -23,9 +23,10 @@ const NON_SCREEN_PREFIXES = ['/api', '/internal', '/monitoring'] as const;
 
 /**
  * 세션 없이 열려야 하는 화면이다. 로그인·설정을 게이트가 막으면 로그인하러 갈 곳이 없어진다.
+ * 개인정보처리방침은 크롬 웹 스토어 심사와 설치 전 사용자가 로그인 없이 읽어야 한다(ADR 0079).
  * 나머지는 전부 막는다. 열 것을 적는 목록이라 새 업무 route가 기본으로 공개되지 않는다.
  */
-const OPEN_SCREEN_PREFIXES = ['/login', '/setup'] as const;
+const OPEN_SCREEN_PREFIXES = ['/login', '/setup', '/privacy'] as const;
 
 function startsWithSegment(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
