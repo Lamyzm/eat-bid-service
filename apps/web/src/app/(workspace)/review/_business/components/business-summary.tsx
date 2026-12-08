@@ -17,7 +17,8 @@ function Count({ count, tone }: { readonly count: number; readonly tone: 'ours' 
   return (
     <td
       className={cn(
-        'text-end text-title font-extrabold tabular-nums',
+        // 훑어 고르는 표라 숫자는 이름보다 크지 않게 둔다. 판의 큰 숫자는 사업장 판 하나에만 있다.
+        'text-end text-body font-bold tabular-nums',
         count === 0 ? 'text-ink-2' : tone === 'ours' ? 'text-brand-strong' : 'text-ink-1'
       )}
     >

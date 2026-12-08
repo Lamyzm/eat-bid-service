@@ -55,7 +55,7 @@ export function BusinessCombobox({ choices }: { readonly choices: readonly Busin
             <ComboboxValue />
           </span>
         </ComboboxTrigger>
-        <ComboboxContent align='end' className='w-80'>
+        <ComboboxContent align='end' className='w-64'>
           <div className='p-1'>
             <ComboboxInput
               aria-label='사업장 찾기'
@@ -65,7 +65,7 @@ export function BusinessCombobox({ choices }: { readonly choices: readonly Busin
             />
           </div>
           {/* 걸리는 사업장이 있으면 빈 자리 글이 비어 있다. 그 여백이 입력 칸 아래 빈 띠로 남지 않게 숨긴다. */}
-          <ComboboxEmpty className='empty:hidden'>그런 사업장이 없어요</ComboboxEmpty>
+          <ComboboxEmpty className='empty:hidden'>찾는 사업장 없음</ComboboxEmpty>
           <ComboboxList className='max-h-80 overflow-y-auto'>
             {(choice: BusinessChoice) => (
               <ComboboxItem

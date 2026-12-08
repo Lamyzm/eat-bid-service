@@ -57,6 +57,20 @@ test('요약 표의 줄을 누르면 그 사업장 판 하나만 그리고 고�
   expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
 });
 
+test('요약 표는 사업장 이름이 아닌 줄의 빈 곳을 눌러도 그 사업장으로 들어간다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/review');
+  // 결론 칸은 링크 글자 밖이다. 줄에 펼친 링크 덮개가 받아야 한다.
+  const cell = page.locator('[data-slot="review-summary-row"]').first().locator('td').last();
+  const box = await cell.boundingBox();
+  if (box === null) throw new Error('결론 칸이 화면에 없다');
+  await page.mouse.click(box.x + 8, box.y + box.height / 2);
+  await expect(page).toHaveURL(/\/review\?business=\d+$/);
+  await expect(page.locator('[data-slot="review-business"]')).toHaveCount(1);
+});
+
 test('기간 고르개는 고른 사업장을 지키며 고른 달 수를 주소에 남기고 그만큼 달을 그린다', async ({
   page
 }) => {
