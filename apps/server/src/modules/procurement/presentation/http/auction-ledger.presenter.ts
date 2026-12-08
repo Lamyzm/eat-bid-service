@@ -12,8 +12,9 @@ function valueWire(value: LedgerValue | null): AuctionLedgerValueWire | null {
   return value === null ? null : { rate: baseRelativeBidRateWire(value.rate), amount: z.encode(moneyCodec, value.amount) };
 }
 
-function rowWire(row: AuctionLedgerRowRecord): AuctionLedgerRowWire {
-  const { outcome, own, eatbid } = row;
+/** eatbid 값 칸을 뺀 장부 줄이다. 심화 분석(#313)이 같은 줄 꼴을 이 변환 하나로 싣는다. */
+export function ledgerRowBaseWire(row: Omit<AuctionLedgerRowRecord, "eatbid">): Omit<AuctionLedgerRowWire, "eatbid"> {
+  const { outcome, own } = row;
   return {
     auctionId: bigintText(row.auctionAttemptId),
     businessId: bigintText(row.registeredBusinessId),
@@ -28,6 +29,13 @@ function rowWire(row: AuctionLedgerRowRecord): AuctionLedgerRowWire {
     bidderCount: row.bidderCount,
     outcome: outcome.state === "awarded" ? { state: "awarded", winning: valueWire(outcome.winning) } : { state: outcome.state },
     own: own === null ? null : { value: valueWire(own.value), belowFloor: own.belowFloor, won: own.won },
+  };
+}
+
+function rowWire(row: AuctionLedgerRowRecord): AuctionLedgerRowWire {
+  const { eatbid } = row;
+  return {
+    ...ledgerRowBaseWire(row),
     eatbid: eatbid.state === "value"
       ? { state: "value", value: valueWire(eatbid.value), modelVersion: eatbid.modelVersion }
       : { state: "none", reason: eatbid.reason },

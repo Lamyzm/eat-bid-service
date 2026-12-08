@@ -25,7 +25,7 @@ import { bidRateValue, bigintValue, moneyValue, observedBidRateValue, observedLa
 
 type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
 
-type FactRow = Readonly<{
+export type FactRow = Readonly<{
   auction_attempt_id: string | bigint;
   supplier_party_id: string | bigint;
   opened_at: PostgresTimestamp;
@@ -63,22 +63,61 @@ type EnablementRow = Readonly<{
 }>;
 
 /** 쓸 수 있는 투찰률이다. 원천 사정률은 음수·수천도 관측되며(ADR 0053) 그런 줄은 값으로 세지 않는다. 복기와 같은 경계다. */
-function usableRate(bid: SQL): SQL {
+export function usableRate(bid: SQL): SQL {
   return sql`${bid}.bid_rate > 0 and ${bid}.bid_rate < 200`;
 }
 
-function windowPredicate(column: SQL, window: AuctionLedgerWindow): SQL {
+export function windowPredicate(column: SQL, window: AuctionLedgerWindow): SQL {
   return sql`${column} >= ${window.openedFrom.toString()}::timestamptz and ${column} < ${window.openedBefore.toString()}::timestamptz`;
 }
 
 /**
- * 고른 회차(`summary` 별칭의 FROM 조각)를 업체 목록과 곱해 장부 사실 줄로 만든다. 회차 CTE는 `materialized`다 — 인라인되면 기관
- * 이름과 명단 집계가 곱한 뒤 줄마다 다시 돈다. 업체 투찰도 회차마다 명단을 한 번만 훑어 (revision, 업체)로 묶는다 — 업체마다
- * lateral로 세면 기관별 장부가 같은 명단을 사업장 수만큼 다시 읽는다.
- *
- * 명단은 개찰 시각 등호로 붙인다. 회차 CTE가 개찰 시각 없는 회차를 이미 뺐으므로 `is not distinct from`과 답이 같고, 등호여야
- * 연도 파티션을 실행 중에 잘라 낸다.
+ * 단독입찰 처리 방법을 회차마다 lateral로 읽는 조각이다. 회차가 적은 경로(사업장별·기관별)에 쓴다. 회차가 수백을 넘는 경로는
+ * 같은 규칙을 집합으로 읽는 `latestSoloBidCte`를 쓴다 — `auction_attempt_id` 색인이 없어 lateral 한 번이 표를 훑는다.
  */
+function latestSoloBidLateral(): SQL {
+  return sql`
+        -- 단독입찰 처리 방법은 상세 해석의 코드라 명단 revision이 아니라 같은 공고의 최신 상세 해석에서 읽는다(맞춤 시장 목록과
+        -- 같은 계보). 관측한 revision이 없으면 null이고 장부는 그것을 모름으로 판정한다.
+        left join lateral (
+          select solo_value.code
+            from core.auction_revision detail
+            join core.auction_revision_code_value solo_role
+              on solo_role.auction_revision_id = detail.auction_revision_id
+             and solo_role.role = 'solo_bid_method'
+            join core.code_value solo_value on solo_value.code_value_id = solo_role.code_value_id
+            join core.code_scheme solo_scheme
+              on solo_scheme.code_scheme_id = solo_value.code_scheme_id
+             and solo_scheme.namespace = ${SOLO_BID_SCHEME}
+           where detail.auction_attempt_id = summary.auction_attempt_id
+           order by ${latestRevisionOrder("detail")}
+           limit 1
+        ) solo_bid on true
+  `;
+}
+
+/**
+ * `latestSoloBidLateral`과 같은 규칙(같은 공고의 최신 상세 해석)을 고른 회차 전체에 한 번에 읽는 CTE다. 이름은 `latest_solo_bid`이고
+ * `ledgerRoundsCte`에는 `left join latest_solo_bid solo_bid on ...`으로 붙인다. 회차마다 lateral로 읽으면 회차 하나가 상세 revision
+ * 표를 한 번씩 훑는다(복원본 김해 6달 759회차 52초 → 집합 2초).
+ */
+export function latestSoloBidCte(selectedAttempts: SQL): SQL {
+  return sql`
+    latest_solo_bid as materialized (
+      select distinct on (detail.auction_attempt_id) detail.auction_attempt_id, solo_value.code
+        from core.auction_revision detail
+        join core.auction_revision_code_value solo_role
+          on solo_role.auction_revision_id = detail.auction_revision_id
+         and solo_role.role = 'solo_bid_method'
+        join core.code_value solo_value on solo_value.code_value_id = solo_role.code_value_id
+        join core.code_scheme solo_scheme
+          on solo_scheme.code_scheme_id = solo_value.code_scheme_id
+         and solo_scheme.namespace = ${SOLO_BID_SCHEME}
+       where detail.auction_attempt_id in (${selectedAttempts})
+       order by detail.auction_attempt_id, ${latestRevisionOrder("detail")}
+    )`;
+}
+
 /**
  * 낙찰 업체 후보를 고르는 lateral이다. 관측된 낙찰 결정이 먼저이고, 없으면 하한 위 최저를 낸 업체다. 그 값을 둘 이상이 냈으면 eaT
  * 추첨을 관측하지 못하므로 null이다 — 업체 id 최소·최대가 같을 때만 하나로 본다. 결과 판정(유찰·판정 불가)은 장부 규칙이 한다.
@@ -101,16 +140,23 @@ function winnerLateral(withWinner: boolean): { readonly join: SQL; readonly colu
   };
 }
 
-function ledgerFactsSql(
+/**
+ * 고른 회차(`summary` 별칭의 FROM 조각)를 업체 목록과 곱해 장부 사실 줄로 만든다. 회차 CTE는 `materialized`다 — 인라인되면 기관
+ * 이름과 명단 집계가 곱한 뒤 줄마다 다시 돈다. 업체 투찰도 회차마다 명단을 한 번만 훑어 (revision, 업체)로 묶는다 — 업체마다
+ * lateral로 세면 기관별 장부가 같은 명단을 사업장 수만큼 다시 읽는다.
+ *
+ * 명단은 개찰 시각 등호로 붙인다. 회차 CTE가 개찰 시각 없는 회차를 이미 뺐으므로 `is not distinct from`과 답이 같고, 등호여야
+ * 연도 파티션을 실행 중에 잘라 낸다.
+ */
+export function ledgerRoundsCte(
   selectedRounds: SQL,
   window: AuctionLedgerWindow,
-  supplierPartyIds: readonly bigint[],
+  soloJoin: SQL,
   withWinner = false,
 ): SQL {
-  const parties = sql`${bigintArrayLiteral(supplierPartyIds)}::bigint[]`;
   const winner = winnerLateral(withWinner);
   return sql`
-    with rounds as materialized (
+    rounds as materialized (
       select summary.auction_attempt_id, summary.auction_revision_id, summary.opened_at, summary.organization_id,
              ${organizationLabelSql(sql`summary.organization_id`)} as organization_label,
              revision.display_bid_no, revision.title,
@@ -134,22 +180,7 @@ function ledgerFactsSql(
            where bid.auction_revision_id = summary.auction_revision_id
              and bid.opened_at = summary.opened_at
         ) roster
-        -- 단독입찰 처리 방법은 상세 해석의 코드라 명단 revision이 아니라 같은 공고의 최신 상세 해석에서 읽는다(맞춤 시장 목록과
-        -- 같은 계보). 관측한 revision이 없으면 null이고 장부는 그것을 모름으로 판정한다.
-        left join lateral (
-          select solo_value.code
-            from core.auction_revision detail
-            join core.auction_revision_code_value solo_role
-              on solo_role.auction_revision_id = detail.auction_revision_id
-             and solo_role.role = 'solo_bid_method'
-            join core.code_value solo_value on solo_value.code_value_id = solo_role.code_value_id
-            join core.code_scheme solo_scheme
-              on solo_scheme.code_scheme_id = solo_value.code_scheme_id
-             and solo_scheme.namespace = ${SOLO_BID_SCHEME}
-           where detail.auction_attempt_id = summary.auction_attempt_id
-           order by ${latestRevisionOrder("detail")}
-           limit 1
-        ) solo_bid on true
+        ${soloJoin}
         -- eaT가 이 명단 revision에 낸 낙찰 결정이다(revision마다 하나, unique). 명단 화면과 같은 연결이다.
         left join core.award_decision award on award.auction_revision_id = summary.auction_revision_id
         ${winner.join}
@@ -158,7 +189,18 @@ function ledgerFactsSql(
          and summary.quarantine_reason is null
          and summary.opened_at is not null
          and ${windowPredicate(sql`summary.opened_at`, window)}
-    ), own as (
+    )`;
+}
+
+function ledgerFactsSql(
+  selectedRounds: SQL,
+  window: AuctionLedgerWindow,
+  supplierPartyIds: readonly bigint[],
+  withWinner = false,
+): SQL {
+  const parties = sql`${bigintArrayLiteral(supplierPartyIds)}::bigint[]`;
+  return sql`
+    with ${ledgerRoundsCte(selectedRounds, window, latestSoloBidLateral(), withWinner)}, own as (
       select bid.auction_revision_id, bid.supplier_party_id, count(*)::integer as bid_count,
              min(bid.bid_rate) filter (where ${usableRate(sql`bid`)}) as lowest_rate,
              min(bid.bid_rate) filter (where ${usableRate(sql`bid`)} and bid.bid_rate >= rounds.floor_rate) as lowest_valid_rate
@@ -228,7 +270,7 @@ function instant(value: PostgresTimestamp, column: string): Temporal.Instant {
   return parsed;
 }
 
-function factOf(row: FactRow, withWinner = false): AuctionLedgerFactRecord {
+export function factOf(row: FactRow, withWinner = false): AuctionLedgerFactRecord {
   return {
     auctionAttemptId: bigintValue(row.auction_attempt_id),
     supplierPartyId: bigintValue(row.supplier_party_id),
@@ -271,7 +313,7 @@ function awardDecisionOf(row: FactRow): AuctionLedgerFactRecord["awardDecision"]
   return { supplierPartyId: bigintValue(row.award_supplier_party_id), awardedRate: rate };
 }
 
-async function rowsOf<Row>(snapshot: TransactionHandle, query: SQL): Promise<Row[]> {
+export async function rowsOf<Row>(snapshot: TransactionHandle, query: SQL): Promise<Row[]> {
   const database = transactionDatabase(snapshot) as AuctionReadDatabase;
   const result = await database.execute(query);
   return Array.isArray(result) ? result as Row[] : [];

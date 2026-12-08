@@ -5,6 +5,7 @@ import { codeSchemeV1OperationRegistry } from "./v1/code-schemes/operations";
 import { eligibilityAreaV1OperationRegistry } from "./v1/eligibility-areas/operations";
 import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
 import { auctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger.operations";
+import { areaAnalysisV1OperationRegistry } from "./v1/me/area-analysis.operations";
 import { myBusinessBidValueV1OperationRegistry } from "./v1/me/business-bid-value.operations";
 import { myBusinessEatObservationV1OperationRegistry } from "./v1/me/business-eat-observation.operations";
 import { myBidReviewV1OperationRegistry } from "./v1/me/bid-review.operations";
@@ -50,6 +51,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...myBusinessEatObservationV1OperationRegistry,
   // 결과·성적·공고 상세·학교·확장이 같은 공고를 같은 값으로 세는 공고 장부다(#307). 내 사업장 범위의 개인 응답이라 `me`에 산다.
   ...auctionLedgerV1OperationRegistry,
+  // 심화 분석은 참가제한지역 하나의 공고를 내 사업장 기준 장부 줄로 싣는다(#313). 장부와 같은 줄 규칙이라 같은 `me` resource다.
+  ...areaAnalysisV1OperationRegistry,
   // 하한선 자리에 겹칠 내 사업자 투찰이다(PDR-0009). 등록 사업자로 범위가 정해지는 개인 응답이라 `me`에 산다.
   ...myFloorBidV1OperationRegistry,
   // 운영자 전용이다. 자리 목록·명령은 사장님 응답과 섞이지 않게 resource를 따로 둔다(ADR 0071 결정 9).

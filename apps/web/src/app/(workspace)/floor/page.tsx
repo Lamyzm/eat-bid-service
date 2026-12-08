@@ -1,46 +1,40 @@
-/** @module 책임: 하한선 자리 route에서 주소·마지막 지역 쿠키·오늘 날짜를 읽어 조회를 주입하고 Suspense 안에서 화면을 조립한다. */
-import { Suspense } from 'react';
-import { cookies } from 'next/headers';
-import { NuqsAdapter } from 'nuqs/adapters/next/app';
-import { createLoader } from 'nuqs/server';
+/**
+ * @module 책임: 심화 분석 route에서 주소의 기간·사업장·지역을 읽고, 등록 사업장·지역 분석 조회를 Suspense 안에서 조립한다.
+ */
 import { systemClock } from '@eatbid/domain';
+import { createLoader } from 'nuqs/server';
+import { Suspense } from 'react';
 
 import {
-  findFloorLineRegionsFromServer,
-  findFloorLinesFromServer,
-  findMyFloorBidsFromServer,
-  findMyFloorRegionFromServer
-} from '@/api/floor-lines/server';
-import { loadFloorView } from './_features/floor-board/model/load-floor-view';
-import { FLOOR_REGION_COOKIE, floorSearchParsers } from './_lib/floor-search';
-import { FloorScreen } from './_widgets/floor-screen';
-import { FloorScreenSkeleton } from './_widgets/floor-screen-skeleton';
+  getBusinessAreaAnalysisFromServer,
+  listMyBusinessesFromServer
+} from '@/api/account/server';
+
+import { AnalysisScreen } from './_components/analysis-screen';
+import { AnalysisScreenSkeleton } from './_components/analysis-screen-skeleton';
+import { analysisSearchParsers } from './_utils/analysis-search';
+import { loadAnalysisPage } from './load-analysis-page';
 
 type Props = PageProps<'/floor'>;
-const loadSearch = createLoader(floorSearchParsers);
+const loadSearch = createLoader(analysisSearchParsers);
 
-async function FloorLoader({ searchParams }: Props) {
+async function AnalysisLoader({ searchParams }: Props) {
   const search = await loadSearch(searchParams);
-  const view = await loadFloorView(
-    {
-      search,
-      rememberedRegion: (await cookies()).get(FLOOR_REGION_COOKIE)?.value,
-      // 기간은 요청 시각의 함수다. 컴포넌트 안에서 시계를 부르지 않고 여기서 한 번 읽는다.
-      today: systemClock.now().toZonedDateTimeISO('Asia/Seoul').toPlainDate()
-    },
-    { regions: findFloorLineRegionsFromServer, lines: findFloorLinesFromServer, mine: findMyFloorBidsFromServer, myRegion: findMyFloorRegionFromServer }
-  );
-  return (
-    <NuqsAdapter>
-      <FloorScreen view={view} />
-    </NuqsAdapter>
-  );
+  const view = await loadAnalysisPage({
+    search,
+    // 오늘(KST)은 요청 시각의 함수다. 컴포넌트 안에서 시계를 부르지 않고 여기서 한 번 정한다.
+    today: systemClock.now().toZonedDateTimeISO('Asia/Seoul').toPlainDate().toString(),
+    readBusinesses: listMyBusinessesFromServer,
+    readAnalysis: getBusinessAreaAnalysisFromServer
+  });
+  return <AnalysisScreen view={view} />;
 }
 
-export default function FloorPage(props: Props) {
+// searchParams를 page 최상위에서 await하면 static shell이 사라진다(ADR 0028). Suspense 안 loader에서만 읽는다.
+export default function AnalysisPage(props: Props) {
   return (
-    <Suspense fallback={<FloorScreenSkeleton />}>
-      <FloorLoader {...props} />
+    <Suspense fallback={<AnalysisScreenSkeleton />}>
+      <AnalysisLoader {...props} />
     </Suspense>
   );
 }

@@ -14,6 +14,7 @@ import {
 import { analysisConditionOptionsResponse } from './analysis-condition-options-fixture';
 import { analysisDistributionResponse } from './analysis-distribution-fixture';
 import { analysisTimeSeriesResponse } from './analysis-time-series-fixture';
+import { areaAnalysisFixtureResponse } from './area-analysis-fixture';
 import { auctionDetailResponse } from './auction-detail-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
@@ -293,6 +294,10 @@ Bun.serve({
     // 결과·성적 화면은 연결된 사업장마다 공고 장부 12달을 읽는다.
     const ledger = auctionLedgerResponse(request);
     if (ledger) return ledger;
+
+    // 심화 분석은 참가제한지역 목록과 지역 분석 하나를 읽는다.
+    const areaAnalysis = areaAnalysisFixtureResponse(request);
+    if (areaAnalysis) return areaAnalysis;
 
     // 학교 화면(#315)은 숫자 기관 id로 그 학교 공고 장부 12달을 한 번 읽는다. 공고 상세의 기관(41)은 아래 응답기가 답한다.
     const organizationLedger = organizationLedgerResponse(request);
