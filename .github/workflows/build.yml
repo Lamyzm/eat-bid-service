@@ -681,3 +681,28 @@ jobs:
           # 파생 ref라 강제로 옮긴다. 무엇을 옮기는지는 앞 단계의 guard가 이미 증명했다 — 이 tree는
           # ${EATBID_RELEASE_COMMIT}의 tree에 digest 넷만 얹은 것이다.
           git push --force origin HEAD:refs/heads/deploy/prod
+
+  verify-production:
+    # #349: 반영 뒤 운영이 살아 있는지 사람이 열어 보지 않게 한다. 공개 서버의 빌드 헤더가 이 릴리스 커밋이 될 때까지
+    # 기다린 뒤 주요 화면·API의 응답 코드와 시간을 잰다. 실패는 issue 하나에 쌓고 이 job을 빨갛게 둔다. 자동으로
+    # 되돌리지 않는다(ADR 0082) — 마이그레이션은 되돌릴 수 없고, 되감기는 되돌리는 PR로 한다(ADR 0081 결정 4).
+    needs: [preflight, promote]
+    runs-on: ubuntu-latest
+    # 반영 마감 25분(Argo polling 3분 + 롤아웃) + 화면 확인 1분 미만.
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preflight.outputs.release_commit }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.20.0"
+      - name: Wait for the release on production and probe key pages and APIs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EATBID_RELEASE_COMMIT: ${{ needs.preflight.outputs.release_commit }}
+          EATBID_RELEASE_VERSION: ${{ github.ref_name }}
+        run: node tools/agent-workflow/post-deploy-check.mjs

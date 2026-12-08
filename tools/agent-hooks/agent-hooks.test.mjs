@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 
+import { cdCompoundReason } from './cd-compound.mjs';
 import { webFormatTarget } from './format-target.mjs';
 import { englishReplyReason, prose } from './korean-reply.mjs';
 import { opsConfirmReason } from './ops-command.mjs';
@@ -109,5 +110,29 @@ describe('한국어 답 확인', () => {
     const korean = '`pnpm workflow:tag -- v0.1.92`로 태그를 찍었어요. https://github.com/Lamyzm/eat-bid-service/pull/231 과 apps/web/src/app/work/page.tsx 를 고쳤어요.';
     assert.equal(englishReplyReason(korean), null);
     assert.equal(prose('```ts\nconst x = 1;\n```').trim(), '');
+  });
+});
+
+describe('cd 복합 명령 되돌리기', () => {
+  test('cd 뒤에 다른 명령을 이으면 되돌린다', () => {
+    assert.ok(cdCompoundReason('cd F:/repo && git status'));
+    assert.ok(cdCompoundReason('cd F:/repo; sed -n 1,5p a.txt'));
+    assert.ok(cdCompoundReason('cd "F:/my repo" || exit 1'));
+    assert.ok(cdCompoundReason('cd apps/server | tee x'));
+    assert.ok(cdCompoundReason('git fetch && cd F:/repo && pnpm test'));
+    assert.ok(cdCompoundReason('cd F:/repo\ngit status'));
+  });
+
+  test('cd 하나만 쓰거나 cd가 없는 명령은 지나간다', () => {
+    assert.equal(cdCompoundReason('cd F:/repo'), null);
+    assert.equal(cdCompoundReason('git -C F:/repo status && pnpm --dir F:/repo test'), null);
+    assert.equal(cdCompoundReason('grep -rn "abcd" src; echo done'), null);
+    assert.equal(cdCompoundReason('pnpm run build:cd && echo ok'), null);
+  });
+
+  test('heredoc 본문 안의 cd 글은 명령으로 보지 않는다', () => {
+    const commit = "git commit -F - <<'EOF'\ndocs: cd 경로; 명령 꼴을 막는다\n\ncd F:/x && y 를 쓰지 않는다\nEOF";
+    assert.equal(cdCompoundReason(commit), null);
+    assert.ok(cdCompoundReason("cd F:/x && git commit -F - <<'EOF'\n본문\nEOF"));
   });
 });
