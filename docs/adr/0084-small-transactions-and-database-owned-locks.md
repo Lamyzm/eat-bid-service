@@ -1,15 +1,15 @@
 # 0084 — 수집 쓰기는 공고 묶음 단위로 짧게 커밋하고, 자물쇠는 DB 연결이 쥐며, 백업은 WAL로 옮긴다
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-08
-- Supersedes: 채택되면 [ADR 0015](0015-canonical-projection-lineage.md)의 "원자 projection"에서 *발행 하나 = 거래 하나*라는
+- Supersedes: [ADR 0015](0015-canonical-projection-lineage.md)의 "원자 projection"에서 *발행 하나 = 거래 하나*라는
   거래 경계를 대체한다(발행 검증·봉인 단위는 그대로). [ADR 0069](0069-collection-self-heals-stuck-locks.md) 결정 2(풀기 예약)는
   4단계가 끝나면 되돌리기 조건에 따라 뺀다. [ADR 0070](0070-concurrent-projection-with-reference-locks.md) 결정 4의 남은 Argo
   mutex 둘을 DB 자물쇠로 옮긴다.
 - 보충: 백업·복제본의 방식은 ADR 0085 [PR #354](https://github.com/Lamyzm/eat-bid-service/pull/354)(CloudNativePG 전환, Proposed)가 소유한다. 이 ADR은 "매시 pg_dump를 없앤다"는
   요구와 순서만 둔다. 느린 질의 관측은 [#346](https://github.com/Lamyzm/eat-bid-service/issues/346)이 소유한다.
 - 관련 작업: [#347](https://github.com/Lamyzm/eat-bid-service/issues/347)
-- 승인: 대기(사용자 결정 목록은 아래 "정할 것")
+- 승인: 사용자 결정(2026-12-09 "알아서해줘 나머지도" — 추천안 전부를 원래 세션에 맡김. 결정 내용은 아래 "결정 기록")
 
 ## Context
 
@@ -91,8 +91,8 @@ mart :40, 학습 값 :10, 자물쇠 풀기 1·11·21…), 자물쇠 풀기 예�
    - WorkflowTemplate·CronWorkflow TTL에 `secondsAfterCompletion`을 더한다(`Error` 단계 잔해).
    - WorkflowTemplate 기본 `entrypoint`를 일부러 실패하는 안내 단계로 바꿔, entrypoint를 빠뜨린 수동 제출이 수집 semaphore를
      잡지 못하고 즉시 실패하게 한다. 수동 백필은 "백필 전진" 예약이 대신하므로 사람이 제출할 일도 줄어든다.
-   - 예약 멈춤은 git으로만 한다(`suspend: true` 커밋. ADR 0081로 병합→운영 16~19분). 급할 때 kubectl로 멈추는 길이 필요하면
-     prod Application에 `ignoreDifferences: /spec/suspend` + `RespectIgnoreDifferences=true`를 둔다. 둘 중 무엇을 쓸지는 사용자가 정한다.
+   - 예약 멈춤은 git으로만 한다(`suspend: true` 커밋. ADR 0081로 병합→운영 16~19분). prod Application에
+     `ignoreDifferences: /spec/suspend`는 두지 않는다. kubectl 멈춤은 다음 동기화가 git 값으로 되돌리는 것이 정상 동작이다.
 
 ## 이전 순서
 
@@ -105,7 +105,7 @@ mart :40, 학습 값 :10, 자물쇠 풀기 1·11·21…), 자물쇠 풀기 예�
 | 2 | 묶음 단위 반영(결정 1). 먼저 재처리·백필 경로에만, 정시 수집은 묶음 하나라 동작 같음 | 재처리 `:25`·백필 "밤으로 옮겼다 되돌리기" 같은 시각 조정, `replay_target`의 "validated에 오래 머문 발행 = 멈춤" 판정 시한, "40분 거래 동안 마이그레이션 금지" | `publication_projection_batch_size`를 무한(한 거래)으로 두는 설정 하나. 스키마는 expand–contract로 상태 값만 더함 |
 | 3 | mart·기준정보 mutex → advisory lock(결정 2) | Argo mutex 둘, mart 예약 사이 시각 맞추기(:10·:40), mart 경합을 위한 priority 값 | WorkflowTemplate에 mutex를 다시 붙임(코드의 try-lock은 같이 있어도 해롭지 않음) |
 | 4 | 자물쇠 풀기 예약 정리 | `eatbid-lock-release`(10분마다)와 그 전용 ServiceAccount, `report-outputs-completed`를 우리가 고치는 일(ADR 0069 결정 2) — 단, semaphore 죽은 보유가 3단계 뒤 30일 동안 0건일 때만 | 예약 되살리기. `stuck-lock` 감시 기대는 남긴다 |
-| 5 | 읽기 계획 검사(결정 4)와 측정된 무거운 집계의 mart 이전 | "운영에서 손 EXPLAIN" | 검사 끄기 |
+| 5 | 읽기 계획 검사(결정 4)와 측정된 무거운 집계의 mart 이전. mart 채움의 13~15분 거래(아래 실측)도 결정 1과 같은 묶음 처방 후보로 본다 | "운영에서 손 EXPLAIN" | 검사 끄기 |
 
 ## 후보와 기각
 
@@ -113,36 +113,28 @@ mart :40, 학습 값 :10, 자물쇠 풀기 1·11·21…), 자물쇠 풀기 예�
 |---|---|---|
 | **A. 공고 묶음 커밋 + 체크포인트(채택)** | 채택 | 긴 거래의 뿌리만 자른다. 공고가 서로 독립이고 반영이 이미 멱등이라 새 장치가 적다. GitLab batched background migrations, Stripe의 단계적 데이터 이전과 같은 꼴이다 |
 | B. staging 표에 반영한 뒤 원자 교체(파티션 ATTACH·표 swap·공개 포인터) | core에는 기각, mart에는 이미 씀 | core는 창마다 따로 떨어진 표가 아니다. 기관·업체·코드값을 모든 창이 함께 쓰고 FK로 묶인다. 월 파티션으로 쪼개면 공유 행과 교차 FK, 재공고 연결(다른 달 회차)을 다시 설계해야 한다. 351만 행·1.4GB 규모에 비해 비용이 크다. "창 전체가 한 순간에 바뀐다"가 꼭 필요해지면 다시 본다. 근소한 차이의 차선이다 |
-| C. 수집 쓰기와 화면 읽기를 읽기 복제본으로 분리 | 지금은 기각 | 32GB VM 하나라 같은 호스트에 복제본을 두면 메모리·디스크가 두 배이고 가용성은 그대로다. 32초의 원인은 잠금이 아니라 색인 없음이었다. hot standby에서 긴 읽기는 복제 적용과 충돌하거나(`max_standby_streaming_delay`) `hot_standby_feedback`으로 주 DB의 VACUUM을 막는다. 호스트가 둘이 되면 CloudNativePG ADR에서 다시 본다 |
+| C. 수집 쓰기와 화면 읽기를 읽기 복제본으로 분리 | 지금은 기각 | 노드가 하나(24GB VM)라 같은 호스트에 복제본을 두면 메모리·디스크가 두 배이고 가용성은 그대로다. 32초의 원인은 잠금이 아니라 색인 없음이었다. hot standby에서 긴 읽기는 복제 적용과 충돌하거나(`max_standby_streaming_delay`) `hot_standby_feedback`으로 주 DB의 VACUUM을 막는다. 호스트가 둘이 되면 CloudNativePG ADR에서 다시 본다 |
 | D. 자물쇠 대신 DB 작업 큐(`FOR UPDATE SKIP LOCKED`)와 우선순위 | 기각 | Argo가 실행하고 예약한다는 정언명령 9와 겹치는 두 번째 스케줄러가 된다. 우선순위는 Argo `priority`로 이미 있다. 결정 2의 advisory lock이 큐 없이 같은 문제(죽은 보유)를 푼다 |
 | E. 현행 유지 + 국소 개선(긴 거래는 밤에, 풀기 예약 유지, 시각 더 정교하게) | 기각 | 지난 석 달 동안 해 온 길이다(EAT-362 밤 이동, EAT-361 풀기, 매니페스트마다 시각 주석). 예약이 하나 늘 때마다 시각표를 다시 짜야 하고, 사고마다 장치가 하나씩 는다 |
 | F. Kafka·별도 큐·마이크로서비스 | 기각 | 측정된 처리량 병목이 없다(정언명령 11). 병목은 거래 크기다 |
 
-## 운영 DB에서 재야 할 것
+## 실측
 
-이 세션은 운영 DB를 질의하지 않았다. 아래는 사람이 허락한 뒤 읽기 전용으로 돌릴 질의와 이유다.
+2026-12-09 01:40 KST(백필이 도는 시각) 원래 세션이 사용자 허락 아래 운영 DB에 읽기 전용 질의를 돌렸다. 질의 원문은 이 ADR의
+PR(#352) 첫 판 "운영 DB에서 재야 할 것" 절에 있다.
 
-1. **긴 거래와 VACUUM 막힘** — 재처리가 도는 시각(:25 뒤)에:
-   `select pid, application_name, state, now()-xact_start as xact_age, backend_xmin, age(backend_xmin) from pg_stat_activity where xact_start is not null order by xact_start limit 10;`
-   이유: 40~58분 거래와 30분 pg_dump가 xmin을 붙잡아 dead tuple 회수를 막는지(결정 1·3의 근거 강도).
-2. **dead tuple과 autovacuum 지연** —
-   `select relname, n_live_tup, n_dead_tup, last_autovacuum from pg_stat_user_tables where schemaname in ('core','ingest','mart') order by n_dead_tup desc limit 15;`
-   이유: 긴 거래의 비용이 실제 부풀음으로 나타나는지.
-3. **묶음 크기 정하기** — 최근 14일 발행의 크기와 검증→활성 시간:
-   `select publication_id, published_count, validated_at, activated_at, activated_at - validated_at as to_active from ingest.publication where activated_at > now() - interval '14 days' order by to_active desc limit 20;`
-   이유: 회차당 반영 시간으로 묶음 크기(목표 수 초)를 정한다. `activated_at`이 투영 시작 시각인지 끝 시각인지는
-   `project_publication` 호출부에서 먼저 확인하고, 아니면 Argo 단계 시간과 맞춰 본다(검증 뒤 대기도 섞인다).
-4. **잠금 대기** — 재처리 중 10초 간격 몇 번:
-   `select l.locktype, l.mode, l.granted, a.application_name, now()-a.query_start from pg_locks l join pg_stat_activity a using (pid) where not l.granted;`
-   이유: 참조 잠금 뒤에도 정시 수집이 기다리는 순간이 있는지(ADR 0070 이후 "0건" 주장 재확인).
-5. **mart build 시간** — `select mart_name, status, fill_started_at, fill_finished_at, fill_finished_at - fill_started_at as fill_time, activated_at from mart.build where started_at > now() - interval '7 days' order by fill_time desc nulls last limit 20;`
-   이유: mart 채움 거래가 짧은지. 길면 결정 1과 같은 처방이 mart에도 필요하다.
-6. **백업 크기와 WAL 생성량** — `select pg_size_pretty(pg_database_size(current_database()));` 와 한 시간 간격
-   `select pg_current_wal_lsn();` 두 번의 차이. 이유: WAL 연속 백업의 R2 용량·비용 추정(CloudNativePG ADR에 넘김).
+| 무엇을 | 결과 | 판단 |
+|---|---|---|
+| 오래 열린 거래 | dataplane 거래 하나가 **37분 35초째** 열려 있었다(`insert into core.code_value`…, 투영 writer의 공유 코드값 넣기) | 백필 반영의 긴 거래가 실재한다. 결정 1의 근거 |
+| dead tuple | 가장 많은 표는 `ingest.request_unit`(374만 행에 11.8만, 마지막 autovacuum 11-24). core 표는 dead 0 | 긴 거래가 core를 부풀린다는 증거는 지금 없다. 결정 1·3의 근거는 잠금·마이그레이션 충돌이지 부풀음이 아니다. `request_unit`의 autovacuum 지연은 따로 본다 |
+| 잠금 대기 | 0건 | ADR 0070(참조 잠금) 이후 정시 수집이 백필 뒤에서 기다리지 않는다는 주장과 맞다. 긴 거래가 막는 것은 같은 행을 쓰는 수집이 아니라 표 잠금이 필요한 DDL·색인·백업 쪽이다 |
+| 발행 크기와 반영 시간 | 14일 발행 1,083건, 구성원 중앙값 9건, 최대 20,494건. `activated_at - validated_at`은 약 20초로 일정해 반영 시간을 재지 못한다 | 정시 발행은 이미 묶음 하나 크기다. 묶음 크기는 2단계에서 묶음별 반영 시간 계측을 먼저 넣고 정한다 |
+| mart 채움 시간 | `org_round_summary` 중앙값 13분·최대 15분, `win_rate_distribution_monthly` 최대 6분 | mart에도 13~15분 거래가 있다. 5단계에서 결정 1과 같은 처방 후보로 본다 |
+| DB 크기 | 67GB(문서의 50GB대는 낡았다) | WAL 생성량은 두 번째 LSN을 잰 뒤 ADR 0085 쪽에 넘긴다 |
 
 ## Consequences
 
-- 재처리·백필이 낮에 돌아도 거래가 수 초라 마이그레이션·색인 생성·VACUUM이 그 뒤에서 기다리지 않는다.
+- 재처리·백필이 낮에 돌아도 거래가 수 초라 마이그레이션·색인 생성이 그 뒤에서 기다리지 않는다(실측상 core 부풀음은 아직 없어 VACUUM 효과는 주장하지 않는다).
 - 반영 중인 창은 화면에서 "일부 회차만 새 파서로" 보일 수 있다. 각 회차는 완결이다. 그 사이 mart 빌드가 돌면 창의 일부만 반영된
   mart가 생기고, 다음 빌드가 따라잡는다. mart build 원장의 `publication_id`는 "마지막으로 active가 된 발행"이 아니라 "본 시점의
   반영 상태"가 된다는 뜻이므로, build 원장에 `projecting` 발행이 있었는지를 남긴다(정언명령 7의 재현성).
@@ -157,12 +149,14 @@ mart :40, 학습 값 :10, 자물쇠 풀기 1·11·21…), 자물쇠 풀기 예�
   원인을 본다.
 - 4단계 뒤 semaphore 죽은 보유가 다시 생기면 풀기 예약을 semaphore 전용으로 되살린다.
 
-## 정할 것(사용자)
+## 결정 기록
 
-1. 반영 중인 창이 화면에 "일부만 새 값"으로 보여도 되는가(결정 1의 유일한 성질 변화). 안 되면 후보 B로 간다.
-2. 예약 멈춤은 git으로만 할지, kubectl 멈춤을 Argo CD가 무시하게 할지(결정 5).
-3. 단계 순서. 추천은 0 → 1(CloudNativePG와 함께) → 2 → 3 → 4 → 5. 1이 늦어지면 2를 먼저 해도 된다.
-4. 운영 DB 질의 1~6을 돌려도 되는가(읽기 전용).
+2026-12-09 사용자가 추천안 확정을 원래 세션에 맡겼다("알아서해줘 나머지도").
+
+1. 반영 중인 창에서 일부 회차만 새 값으로 보이는 것을 허용한다. 후보 B(staging 뒤 원자 교체)로 가지 않는다.
+2. 예약 멈춤은 git으로만 한다. `ignoreDifferences`는 두지 않는다.
+3. 순서는 0 → 1(CloudNativePG, ADR 0085) → 2 → 3 → 4 → 5다. 1이 늦어지면 2를 먼저 한다.
+4. 운영 읽기 질의는 2026-12-09 01:40 KST에 돌렸다(위 "실측"). 묶음 크기는 2단계 계측으로 정한다.
 
 ## 출처
 
