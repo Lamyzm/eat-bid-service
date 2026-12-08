@@ -8,6 +8,7 @@ import { migrate as drizzleMigrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { minutes, seconds, toMilliseconds } from "@eatbid/domain";
 
+import { createDiagnosticClient, withLockWaitDiagnostics } from "./lock-wait-diagnostics.js";
 import { seedAuctionItems } from "./seeds/auction-items.js";
 import { seedCodeSchemes } from "./seeds/code-schemes.js";
 import {
@@ -142,21 +143,29 @@ export async function migrate(): Promise<void> {
     connect: async (databaseUrl) => {
       const client = createMigrationClient(databaseUrl);
       return {
-        database: drizzle({ client }),
+        database: { orm: drizzle({ client }), client, databaseUrl },
         close: async () => client.end(),
       };
     },
-    applyMigrations: async (database, folder) => {
-      const result = await drizzleMigrate(database, { migrationsFolder: folder });
-      if (result) {
-        throw new Error(`Drizzle migrator initialization failed: ${result.exitCode}`);
-      }
-    },
-    assertVersion: async (database, expected) => assertSchemaVersion(database, expected),
+    // 잠금 대기로 실패하면 막은 세션을 남긴다. 대기가 끝나면 차단 정보가 사라지므로 적용하는 동안 따로 표본을 뜬다.
+    applyMigrations: async ({ orm, client, databaseUrl }, folder) => withLockWaitDiagnostics(
+      {
+        migrationClient: client,
+        openDiagnosticClient: () => createDiagnosticClient(databaseUrl),
+        log: console.error,
+      },
+      async () => {
+        const result = await drizzleMigrate(orm, { migrationsFolder: folder });
+        if (result) {
+          throw new Error(`Drizzle migrator initialization failed: ${result.exitCode}`);
+        }
+      },
+    ),
+    assertVersion: async ({ orm }, expected) => assertSchemaVersion(orm, expected),
     // 순서가 있다. 품목 원자는 `eatbid:auction-item` 체계 행을 골라 심으므로 체계가 먼저 있어야 한다.
-    seed: async (database) => {
-      await seedCodeSchemes(database);
-      await seedAuctionItems(database);
+    seed: async ({ orm }) => {
+      await seedCodeSchemes(orm);
+      await seedAuctionItems(orm);
     },
     log: console.log,
   });
