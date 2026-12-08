@@ -77,8 +77,11 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     steps:
-      - name: source checkout
+      - name: 전체 이력 checkout
         uses: actions/checkout@v4
+        with:
+          # legacy route 목록 시험(tools/inventory-legacy-routes.test.ts)이 고정 커밋의 blob을 읽는다. shallow clone에는 그 커밋이 없다.
+          fetch-depth: 0
       - name: Node 설치
         uses: actions/setup-node@v4
         with:
