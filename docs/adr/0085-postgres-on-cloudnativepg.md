@@ -1,4 +1,4 @@
-# 0082 — 운영 PostgreSQL을 CloudNativePG 한 인스턴스로 옮기고 백업을 WAL 연속 보관으로 바꾼다
+# 0085 — 운영 PostgreSQL을 CloudNativePG 한 인스턴스로 옮기고 백업을 WAL 연속 보관으로 바꾼다
 
 - Status: Proposed
 - Date: 2026-12-08

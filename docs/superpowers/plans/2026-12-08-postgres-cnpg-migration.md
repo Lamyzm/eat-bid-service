@@ -1,6 +1,6 @@
 # 운영 PostgreSQL CloudNativePG 이전 계획
 
-> 이 문서는 [ADR 0082](../../adr/0082-postgres-on-cloudnativepg.md)(Proposed)의 실행 계획 초안이다. ADR이 승인되기
+> 이 문서는 [ADR 0085](../../adr/0085-postgres-on-cloudnativepg.md)(Proposed)의 실행 계획 초안이다. ADR이 승인되기
 > 전에는 아무 단계도 실행하지 않는다. 승인 뒤 단계마다 issue를 따로 만들고, 완료 상태는 그 issue가 소유한다.
 
 **목표:** 매시 `pg_dump`를 걷어내고, 운영 Postgres를 CNPG `Cluster` 한 인스턴스로 옮긴다. R2로 WAL을 계속 보관해
@@ -127,7 +127,7 @@ dev 클러스터나 이 PC의 일회용 k3d에서 한다. 원본은 R2의 최신
 
 ## 9. 사용자가 정할 것
 
-1. ADR 0082를 승인할지(CNPG 한 인스턴스, 복제본 없음, 관리형 DB 기각).
+1. ADR 0085를 승인할지(CNPG 한 인스턴스, 복제본 없음, 관리형 DB 기각).
 2. 운영 DB 읽기 질의(§1 크기·WAL 측정)를 허락할지.
 3. 옛 PV를 지금 `Retain`으로 바꿀지. 이전과 무관한 위험이라 먼저 해도 된다.
 4. 전환 밤 창과 1~2시간 쓰기 중단(사이트 점검 화면)을 받아들일지. 안 되면 논리 복제 길(§4 대안)로 간다.
