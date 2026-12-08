@@ -17,6 +17,7 @@ import {
   organizationAuctionLedgerMonths,
   type AuctionLedgerV1Response,
   type BusinessAuctionLedgerQuery,
+  type OrganizationAuctionLedgerQuery,
 } from "@eatbid/contracts";
 
 import { CurrentPrincipal } from "../../../../platform/auth/principal.decorator";
@@ -80,11 +81,13 @@ export class AuctionLedgerController {
   async findByOrganization(
     @CurrentPrincipal() principal: ResolvedPrincipal,
     @Param("organizationId", new StandardSchemaPipe(organizationOperation.pathSchema.shape.organizationId)) organizationId: string,
+    @Query(new StandardSchemaPipe(organizationOperation.querySchema)) query: OrganizationAuctionLedgerQuery,
   ): Promise<AuctionLedgerV1Response> {
     return this.run(principal, {
       kind: "organization",
       organizationId: BigInt(organizationId),
       months: organizationAuctionLedgerMonths,
+      withWinner: query.include === "winner",
     });
   }
 

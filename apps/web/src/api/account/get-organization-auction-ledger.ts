@@ -6,6 +6,11 @@ import type { BusinessAuctionLedgerRead } from './get-business-auction-ledger';
 
 export interface OrganizationAuctionLedgerInput {
   readonly organizationId: string;
+  /**
+   * `winner`면 낙찰 줄에 낙찰 업체 이름 칸이 붙는다(학교 화면 #315). 새 칸은 옛 web과 섞인 배포 중에 응답 검증을 깨지 않도록
+   * 요청한 쪽에만 오는 opt-in이다.
+   */
+  readonly include?: 'winner';
   readonly signal?: AbortSignal;
 }
 
@@ -22,7 +27,7 @@ export async function getOrganizationAuctionLedgerWith(
     const response = await request({
       operation,
       path: { organizationId: input.organizationId },
-      query: undefined,
+      query: input.include === undefined ? {} : { include: input.include },
       signal: input.signal
     });
     return { kind: 'ledger', response };
