@@ -41,7 +41,7 @@ export function ResponsiveDock({
               <IconX />
             </Button>
             <SheetDescription className='sr-only'>
-              닫으면 보고 있던 분석 화면으로 돌아갑니다.
+              닫으면 보던 화면으로 돌아가요.
             </SheetDescription>
           </SheetHeader>
           {children}

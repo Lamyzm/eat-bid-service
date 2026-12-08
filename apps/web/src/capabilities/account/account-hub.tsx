@@ -93,7 +93,7 @@ function AccountMenu({
     try {
       await signInWithGoogle(returnPath);
     } catch {
-      notifyFailure('Google 로그인을 시작하지 못했습니다.');
+      notifyFailure('Google 로그인을 시작하지 못했어요.');
       setPending(false);
     }
   }
@@ -109,8 +109,8 @@ function AccountMenu({
       // 여부를 말해 주지 않으므로 확인하지 못했다고만 한다. 네트워크 실패도 세션 생존을 보장하지 않는다.
       notifyFailure(
         isProviderAuthError(error)
-          ? '로그아웃하지 못했습니다. 다시 시도해 주세요.'
-          : '로그아웃을 확인하지 못했습니다. 화면을 새로 고쳐 주세요.'
+          ? '로그아웃하지 못했어요.'
+          : '로그아웃을 확인하지 못했어요. 새로고침해 주세요.'
       );
     } finally {
       setPending(false);

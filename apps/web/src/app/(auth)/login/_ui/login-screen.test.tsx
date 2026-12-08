@@ -89,7 +89,7 @@ describe('로그인 화면의 개발 모드 폼', () => {
     await fillAndSubmit(screen, 'dev@eatbid.local', 'eatbid-dev-login');
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('로그인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+    expect(alert.textContent).toBe('로그인하지 못했어요.');
     expect(screen.getByRole('button', { name: '이메일로 로그인' }).hasAttribute('disabled')).toBe(false);
   });
 

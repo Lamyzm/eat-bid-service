@@ -61,22 +61,17 @@ export function LoginScreen({
       <Card>
         <CardHeader>
           <CardTitle id='login-title' className='text-xl'>로그인</CardTitle>
-          <CardDescription>
-            Google 계정으로 로그인하면 공고와 개찰 기록을 보고 사업자를 등록할 수 있습니다.
-            {hasReturnScreen ? ' 로그인하면 보던 화면으로 돌아갑니다.' : null}
-          </CardDescription>
+          {hasReturnScreen ? <CardDescription>로그인하면 보던 화면으로 돌아가요.</CardDescription> : null}
         </CardHeader>
         <CardContent className='grid gap-3'>
           {authUnavailable ? (
             <Alert variant='destructive'>
-              <AlertTitle>지금은 로그인할 수 없습니다</AlertTitle>
-              <AlertDescription>잠시 뒤 다시 시도해 주세요.</AlertDescription>
+              <AlertTitle>지금은 로그인할 수 없어요</AlertTitle>
             </Alert>
           ) : null}
           {failed ? (
             <Alert variant='destructive'>
-              <AlertTitle>Google로 넘어가지 못했습니다</AlertTitle>
-              <AlertDescription>네트워크를 확인한 뒤 다시 시도해 주세요.</AlertDescription>
+              <AlertTitle>Google로 넘어가지 못했어요</AlertTitle>
             </Alert>
           ) : null}
           <LoadingButton

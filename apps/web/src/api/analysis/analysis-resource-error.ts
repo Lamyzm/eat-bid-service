@@ -10,7 +10,7 @@ class AnalysisCohortNotFoundError extends Error {
   readonly name = 'AnalysisCohortNotFoundError';
 
   constructor(cause: unknown) {
-    super('이 조건의 모집단을 찾을 수 없습니다.', { cause });
+    super('이 조건의 공고를 찾지 못했어요.', { cause });
   }
 }
 
@@ -22,7 +22,7 @@ class AnalysisSnapshotChangedError extends Error {
   readonly name = 'AnalysisSnapshotChangedError';
 
   constructor(cause: unknown) {
-    super('분석 자료의 기준이 바뀌었습니다.', { cause });
+    super('분석을 다시 불러와야 해요.', { cause });
   }
 }
 

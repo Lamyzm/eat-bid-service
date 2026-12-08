@@ -1,7 +1,7 @@
 /** @module 책임: 투찰률 그래프 표시 모델의 좌표를 SVG 표지(눈금·달 칸·띠·선·점·하한선·라벨·달별 칸 줄)로 옮긴다. 셈은 하지 않는다. */
 import type { Dot, RateChartView } from '../utils/present-rate-chart';
 
-/** 점 색 뜻: 낙찰 투찰률 파랑, 내가 넣은 값 검정, 하한미달 붉음, 넣은 공고 하나(심화 분석) 옅은 회색. */
+/** 점 색 뜻: 낙찰 값 파랑, 내 값 검정, 하한미달 붉음, 넣은 공고 하나(심화 분석) 옅은 회색. */
 const DOT_CLASS: Record<Dot['tone'], string> = {
   winning: 'fill-brand',
   mine: 'fill-ink-1',

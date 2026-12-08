@@ -79,7 +79,7 @@ describe('명령 검색창', () => {
     await user.click(screen.getByRole('button', { name: '명령 검색' }));
     await user.type(screen.getByRole('combobox', { name: '명령 검색어' }), '존재하지않는명령');
 
-    expect(screen.getByText('일치하는 명령이 없습니다.')).toBeTruthy();
+    expect(screen.getByText('맞는 명령이 없어요.')).toBeTruthy();
   });
 });
 

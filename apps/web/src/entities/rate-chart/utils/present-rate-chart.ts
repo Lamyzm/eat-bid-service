@@ -184,6 +184,6 @@ export function presentRateChart(input: RateChartInput): RateChartView {
 
 function summaryText(monthCount: number, totals: RateTotals, showMine: boolean): string {
   const head = `${monthCount}달 투찰률 그래프, 공고 ${totals.noticeCount}건`;
-  if (!showMine) return `${head}. 값은 아래 값 표에 있습니다.`;
-  return `${head}, 넣은 공고 ${totals.submitted ?? 0}건, 하한미달 ${totals.belowFloor ?? 0}건. 값은 아래 값 표에 있습니다.`;
+  if (!showMine) return `${head}. 값은 아래 값 표에 있어요.`;
+  return `${head}, 넣은 공고 ${totals.submitted ?? 0}건, 하한미달 ${totals.belowFloor ?? 0}건. 값은 아래 값 표에 있어요.`;
 }

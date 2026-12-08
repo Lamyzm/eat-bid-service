@@ -28,7 +28,7 @@ function failureText(failure: Failure): string | null {
     case 'invalid-credentials':
       return '이메일 또는 비밀번호를 확인해 주세요.';
     case 'failed':
-      return '로그인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+      return '로그인하지 못했어요.';
   }
 }
 

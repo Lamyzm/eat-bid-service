@@ -1,5 +1,5 @@
 /**
- * @module 책임: 공고 줄 하나를 그림의 점(낙찰 투찰률·내가 넣은 값·하한미달)과 공고마다 짧은 하한선으로 옮긴다. 점 색 뜻은 두 쓰임이 같다.
+ * @module 책임: 공고 줄 하나를 그림의 점(낙찰 값·내 값·하한미달)과 공고마다 짧은 하한선으로 옮긴다. 점 색 뜻은 두 쓰임이 같다.
  */
 import { dayX, spread, type MonthColumn, type YScale } from './rate-scale';
 import type { RateMonth } from './rate-months';
@@ -7,7 +7,7 @@ import { describeNotice } from './rate-text';
 import { isBelowFloor, milliOf } from './rate-values';
 
 /** `notice-points`: 공고 하나 = 점 하나(학교). `month-averages`: 달 평균 선 + 넣은 공고 점(심화 분석). */
-/** 학교 낙찰 투찰률 점·내 점, 심화 분석 넣은 공고 점의 반지름이다. 점 지름 8px 이상(dataviz 표지 규칙). */
+/** 학교 낙찰 값 점·내 점, 심화 분석 넣은 공고 점의 반지름이다. 점 지름 8px 이상(dataviz 표지 규칙). */
 const WINNING_RADIUS = 6;
 const MINE_RADIUS = 4.5;
 const SUBMITTED_RADIUS = 4;

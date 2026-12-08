@@ -28,10 +28,10 @@ export const metadata: Metadata = {
     default: 'eatbid — 학교급식 입찰 기록',
     template: '%s | eatbid'
   },
-  description: '학교급식 공고와 개찰 결과를 정리해 보여줍니다. 낙찰을 예측하지 않습니다.',
+  description: 'eaT 급식 공고마다 eatbid 값과 개찰 결과를 보여 줘요.',
   openGraph: {
     title: 'eatbid — 학교급식 입찰 기록',
-    description: '학교급식 공고와 개찰 결과를 정리해 보여줍니다. 낙찰을 예측하지 않습니다.',
+    description: 'eaT 급식 공고마다 eatbid 값과 개찰 결과를 보여 줘요.',
     siteName: 'eatbid',
     locale: 'ko_KR',
     type: 'website'
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary',
     title: 'eatbid — 학교급식 입찰 기록',
-    description: '학교급식 공고와 개찰 결과를 정리해 보여줍니다. 낙찰을 예측하지 않습니다.'
+    description: 'eaT 급식 공고마다 eatbid 값과 개찰 결과를 보여 줘요.'
   }
 };
 

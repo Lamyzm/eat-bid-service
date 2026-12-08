@@ -11,7 +11,7 @@ export type LegendItem = {
   readonly name: string;
   /** `12점`. 셀 수 없는 표지(하한선)는 null이다. */
   readonly count: string | null;
-  /** 하한미달을 범례로 접었을 때의 `가장 깊은 곳 하한보다 N%p 아래`다. */
+  /** 하한미달을 범례로 접었을 때의 `가장 낮은 값 하한보다 N%p 아래`다. */
   readonly deepest: { readonly lead: string; readonly value: string } | null;
 };
 
@@ -34,9 +34,9 @@ function item(mark: LegendMark, name: string, count: number): LegendItem {
 export function legendItems(counts: LegendCounts): readonly LegendItem[] {
   const items: LegendItem[] = [];
   if (counts.form === 'notice-points') {
-    if (counts.winning > 0) items.push(item('winning', '낙찰 투찰률 · 공고 하나', counts.winning));
-    if (counts.mine > 0) items.push(item('mine', '내가 넣은 값 · 공고 하나', counts.mine));
-    if (counts.mineWon > 0) items.push(item('mine-won', '내가 넣은 값 낙찰', counts.mineWon));
+    if (counts.winning > 0) items.push(item('winning', '낙찰 값 · 공고 하나', counts.winning));
+    if (counts.mine > 0) items.push(item('mine', '내 값 · 공고 하나', counts.mine));
+    if (counts.mineWon > 0) items.push(item('mine-won', '내 값 낙찰', counts.mineWon));
   } else if (counts.submitted > 0) {
     items.push(item('submitted', '넣은 공고 하나', counts.submitted));
   }
@@ -46,7 +46,7 @@ export function legendItems(counts: LegendCounts): readonly LegendItem[] {
       deepest:
         counts.foldedDeepest === null
           ? null
-          : { lead: '가장 깊은 곳', value: belowFloorText(counts.foldedDeepest) }
+          : { lead: '가장 낮은 값', value: belowFloorText(counts.foldedDeepest) }
     });
   }
   if (counts.form === 'notice-points' && counts.hasFloorMarks)

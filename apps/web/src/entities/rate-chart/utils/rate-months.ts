@@ -13,10 +13,10 @@ export type RateMonth = {
   readonly notices: readonly RateNotice[];
   readonly noticeCount: number;
   readonly mine: { readonly submitted: number; readonly belowFloor: number } | null;
-  /** 낙찰 투찰률 평균(유찰 뺀 공고)이다. 공고가 없거나 모두 유찰이면 null이다. */
+  /** 낙찰 값 평균(유찰 뺀 공고)이다. 공고가 없거나 모두 유찰이면 null이다. */
   readonly winningAverage: Milli | null;
   readonly winningCount: number;
-  /** 내가 넣은 값 평균이다. */
+  /** 내 값 평균이다. */
   readonly mineAverage: Milli | null;
   /** 이 달 공고 하한의 가장 낮은 값·가장 높은 값·평균이다. 공고가 없으면 null이다. */
   readonly floor: { readonly low: Milli; readonly high: Milli; readonly average: Milli } | null;
@@ -108,7 +108,7 @@ export function rateTotals(months: readonly RateMonth[]): RateTotals {
   };
 }
 
-/** 보이는 창 안에 내가 넣은 값이 하나라도 있나. 없으면 내 줄·내 범례를 통째로 뺀다(넣은 공고 없는 학교). */
+/** 보이는 창 안에 내 값이 하나라도 있나. 없으면 내 줄·내 범례를 통째로 뺀다(넣은 공고 없는 학교). */
 export function hasMine(months: readonly RateMonth[]): boolean {
   return months.some((month) => (month.mine?.submitted ?? 0) > 0);
 }
