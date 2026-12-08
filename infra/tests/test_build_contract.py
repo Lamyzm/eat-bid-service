@@ -500,6 +500,7 @@ def test_publication_preflight는_annotated_tag와_current_main_HEAD를_요구�
     assert _mapping(job["outputs"]) == {
         "release_commit": "${{ steps.resolve-release-commit.outputs.release_commit }}",
         "release_tag_object": "${{ steps.resolve-release-commit.outputs.release_tag_object }}",
+        "validated_run": "${{ steps.validation-evidence.outputs.validated_run }}",
     }
     assert RELEASE_TAG_PATTERN in command
     # actions/checkout이 만드는 local tag ref는 lightweight이므로 annotated 판정에 쓸 수 없다.
@@ -514,6 +515,44 @@ def test_publication_preflight는_annotated_tag와_current_main_HEAD를_요구�
     assert 'echo "release_commit=$release_commit" >> "$GITHUB_OUTPUT"' in command
     assert 'echo "release_tag_object=$release_tag_object" >> "$GITHUB_OUTPUT"' in command
     assert "^[0-9a-f]{40}$" in command
+
+
+# validate.yml과 같은 검사라 같은 tree의 초록 증거가 있으면 건너뛰는 단계(ADR 0080). 이 목록 밖의 test 단계는
+# 릴리스에만 있는 검사라 언제나 돌아야 한다.
+VALIDATE_DUPLICATE_COMMANDS = (
+    "pnpm architecture:check",
+    "pnpm test",
+    "uv run pytest -q",
+    "uv run ruff check src tests",
+    "uv run pyright src",
+)
+SKIP_WHEN_VALIDATED = "needs.preflight.outputs.validated_run == ''"
+
+
+def test_검증_증거는_release_commit을_정한_뒤_같은_tree로_찾고_읽기_권한만_쓴다() -> None:
+    steps = _steps("preflight")
+    resolve = _step_index(steps, "resolve-release-commit")
+    evidence = _step_index(steps, "validation-evidence")
+
+    assert resolve < evidence
+    command = str(steps[evidence]["run"])
+    assert "tools/agent-workflow/validation-evidence.mjs" in command
+    assert "steps.resolve-release-commit.outputs.release_commit" in command
+    assert _job("preflight")["permissions"] == {"contents": "read", "actions": "read", "pull-requests": "read"}
+
+
+def test_test_job은_validate와_겹치는_검사만_증거가_있을_때_건너뛴다() -> None:
+    steps = _steps("test")
+    runs = [(str(step.get("run", "")), step.get("if")) for step in steps]
+
+    for command in VALIDATE_DUPLICATE_COMMANDS:
+        matching = [condition for run, condition in runs if run.strip() == command]
+        assert matching == [SKIP_WHEN_VALIDATED], command
+    skipped = [run for run, condition in runs if condition == SKIP_WHEN_VALIDATED]
+    assert sorted(run.strip() for run in skipped) == sorted(VALIDATE_DUPLICATE_COMMANDS)
+    # 빌드·delivery 계약·Argo lint·migration은 validate에 없어 증거와 무관하게 돈다.
+    for always in ("pnpm build", "pytest infra/tests -q", "pnpm db:migrate", "argocli"):
+        assert any(always in run and condition is None for run, condition in runs), always
 
 
 def test_Cosign_검증은_release_tag_workflow_identity에_anchor된다() -> None:

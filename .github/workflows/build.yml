@@ -29,9 +29,15 @@ jobs:
           '{0}/.github/workflows/build.yml@{1}', github.repository, github.ref
         )
       }}
+    # 검증 증거 조회가 validate 회차와 병합된 PR을 읽는다(ADR 0080).
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     outputs:
       release_commit: ${{ steps.resolve-release-commit.outputs.release_commit }}
       release_tag_object: ${{ steps.resolve-release-commit.outputs.release_tag_object }}
+      validated_run: ${{ steps.validation-evidence.outputs.validated_run }}
     steps:
       - uses: actions/checkout@v4
       - id: resolve-release-commit
@@ -71,6 +77,13 @@ jobs:
           fi
           echo "release_commit=$release_commit" >> "$GITHUB_OUTPUT"
           echo "release_tag_object=$release_tag_object" >> "$GITHUB_OUTPUT"
+      - id: validation-evidence
+        name: Find a green validate run for the same tree
+        # ADR 0080: 같은 tree를 초록으로 본 validate 회차(main push 또는 병합된 PR)가 있으면 test job은 validate와
+        # 겹치는 시험을 건너뛰고 릴리스에만 있는 검사만 돈다. 증거가 없거나 조회가 깨지면 출력이 비어 시험 전부를 돈다.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/agent-workflow/validation-evidence.mjs "${{ steps.resolve-release-commit.outputs.release_commit }}"
 
   test:
     needs: preflight
@@ -130,19 +143,27 @@ jobs:
         run: |
           pnpm install --filter @eatbid/server... --frozen-lockfile --strict-peer-dependencies
           pnpm install --filter @eatbid/server... --lockfile-only --frozen-lockfile --strict-peer-dependencies
+      # 아래 다섯 단계(아키텍처, TypeScript 시험, dataplane 시험·lint·타입체크)는 validate.yml과 같은 검사다.
+      # preflight가 같은 tree의 초록 validate 회차를 찾았으면 건너뛴다 — 같은 검사를 두 고리에서 돌리지 않는다(ADR 0050
+      # 결정 3, ADR 0080). 빌드·delivery 계약·Argo lint·migration 검사는 validate에 없어 항상 돈다.
       - name: Check architecture and generated contract drift
+        if: needs.preflight.outputs.validated_run == ''
         run: pnpm architecture:check
       - name: Test TypeScript workspace
+        if: needs.preflight.outputs.validated_run == ''
         run: pnpm test
       - name: Build TypeScript workspace
         run: pnpm build
       - name: Test dataplane
+        if: needs.preflight.outputs.validated_run == ''
         working-directory: apps/dataplane
         run: uv run pytest -q
       - name: Lint dataplane
+        if: needs.preflight.outputs.validated_run == ''
         working-directory: apps/dataplane
         run: uv run ruff check src tests
       - name: Type-check dataplane
+        if: needs.preflight.outputs.validated_run == ''
         working-directory: apps/dataplane
         run: uv run pyright src
       - name: Test delivery contracts
