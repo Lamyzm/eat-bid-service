@@ -91,8 +91,8 @@ async function withServer(
 const origin = "http://localhost:3000";
 const operations = operatorFirmV1Operations;
 const granted: OperatorGrantReader = { hasActiveGrant: async () => true };
-const searchPath = (q: string) => operations.searchOperatorFirms.buildPath({ query: { q } });
-const recentPath = operations.listOperatorRecentFirms.buildPath({});
+const searchPath = (q: string) => operations.searchOperatorFirms.buildPath({ path: undefined, query: { q } });
+const recentPath = operations.listOperatorRecentFirms.buildPath({ path: undefined });
 const recordPath = (supplierPartyId: string) => operations.recordOperatorRecentFirm.buildPath({ path: { supplierPartyId } });
 
 describe("운영자 업체 검색 HTTP 경계", () => {

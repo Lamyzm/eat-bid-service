@@ -101,10 +101,10 @@ describe("최근 3개월 맞춤 금액", () => {
     });
     if (result.state !== "applicable") throw new Error("적용 대상이어야 한다");
     // 10,000,000 × 0.9 × 0.9850 = 8,865,000, × 0.9890 = 8,901,000
-    expect(result.positions.map((position) => position.amount.amount)).toEqual(["8865000.00", "8901000.00"]);
-    expect(result.positions.map((position) => position.baseRelativeRate)).toEqual(["88.6500", "89.0100"]);
+    expect(result.positions.map((position) => position.amount.amount)).toEqual<string[]>(["8865000.00", "8901000.00"]);
+    expect(result.positions.map((position) => position.baseRelativeRate)).toEqual<string[]>(["88.6500", "89.0100"]);
     // 한 장 금액은 두 장의 1번과 따로 고른다. 10,000,000 × 0.9 × 0.9849 = 8,864,100
-    expect(result.single.amount.amount).toBe("8864100.00");
+    expect(result.single.amount.amount).toBe<string>("8864100.00");
     expect(result.single.order).toBe(1);
   });
 
@@ -119,7 +119,7 @@ describe("최근 3개월 맞춤 금액", () => {
     });
     if (result.state !== "applicable") throw new Error("적용 대상이어야 한다");
     // 9,491,620 × 0.9 × 0.9845 = 8,410,049.901 → 8,410,050
-    expect(result.positions[0]!.amount.amount).toBe("8410050.00");
+    expect(result.positions[0]!.amount.amount).toBe<string>("8410050.00");
     expect(result.positions).toHaveLength(1);
   });
 });

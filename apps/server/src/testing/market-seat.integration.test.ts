@@ -118,11 +118,11 @@ describe("시장 자리 표의 겹침 제약", () => {
 
       // 동시 요청 둘 중 늦은 쪽은 아무것도 쓰지 못하고, 다시 읽으면 먼저 맡은 업체가 보인다.
       const [taken] = await api.unsafe(take(first, firstSeatId));
-      expect(await api.unsafe(take(second, secondSeatId))).toEqual([]);
+      expect(await api.unsafe(take(second, secondSeatId))).toEqual<object[]>([]);
       expect(await api.unsafe(`
         select workspace_id::text as workspace from app.auction_amount_assignment
          where auction_attempt_id = 501 and superseded_at is null
-      `)).toEqual([{ workspace: first }]);
+      `)).toEqual<object[]>([{ workspace: first }]);
 
       // 자리가 끝나 다음 후보가 맡을 때는 이전 줄을 닫고 새 줄을 더한다. 이전 줄은 지우지 않는다.
       await api.unsafe(`
@@ -130,7 +130,7 @@ describe("시장 자리 표의 겹침 제약", () => {
          where auction_amount_assignment_id = ${String(taken!.id)}
       `);
       expect(await api.unsafe(take(second, secondSeatId, "handed_over"))).toHaveLength(1);
-      expect(await api.unsafe(`select count(*)::int as count from app.auction_amount_assignment`)).toEqual([{ count: 2 }]);
+      expect(await api.unsafe(`select count(*)::int as count from app.auction_amount_assignment`)).toEqual<object[]>([{ count: 2 }]);
 
       // 후보 목록에 없는 자리로 맡을 수 없다.
       const [stray] = await api.unsafe(seat(first, fish, "2027-03-01T00:00:00Z", "2027-04-01T00:00:00Z"));

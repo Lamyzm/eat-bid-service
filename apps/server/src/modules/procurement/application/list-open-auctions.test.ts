@@ -14,13 +14,17 @@ const page: OpenAuctionPage = {
 };
 
 const input = {
-  regionCodeValueId: null,
+  sidoCodeValueId: null,
+  sigunguCodeValueIds: null,
+  includeUnknownRegion: false,
   eligibilityAreaCodeValueIds: null,
   itemAtoms: null,
   includeUnknownItem: false,
   searchText: null,
   onlyWithoutBids: false,
   closesWithinHours: null,
+  closesOnKst: null,
+  announcedOnKst: null,
   baseAmountMin: null,
   baseAmountMax: null,
   cursor: null,
