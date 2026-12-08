@@ -19,6 +19,7 @@ import { auctionRosterResponse } from './auction-roster-fixture';
 import { floorLinesResponse } from './floor-lines-fixture';
 import { myBidBoardResponse } from './my-bid-board-fixture';
 import { operatorFirmsResponse } from './operator-firms-fixture';
+import { organizationLedgerResponse } from './organization-ledger-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
 import { myBidReviewResponse } from './my-bid-review-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
@@ -292,6 +293,10 @@ Bun.serve({
     // 결과 화면은 연결된 사업장마다 공고 장부 12달을 읽는다.
     const ledger = auctionLedgerResponse(request);
     if (ledger) return ledger;
+
+    // 학교 화면은 숫자 기관 id로 그 학교 공고 장부 12달을 한 번 읽는다.
+    const organizationLedger = organizationLedgerResponse(request);
+    if (organizationLedger) return organizationLedger;
 
     // 복기 화면은 한 달 대조를 한 번 읽는다.
     const review = myBidReviewResponse(request);

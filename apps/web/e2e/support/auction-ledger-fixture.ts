@@ -14,7 +14,7 @@ import {
   ledgerResponse,
   ledgerRow,
   ledgerValue
-} from '../../src/app/(workspace)/today/__fixtures__/ledger';
+} from '../../src/entities/auction-ledger/__fixtures__/ledger';
 
 const operation = auctionLedgerV1Operations.getBusinessAuctionLedger;
 const LEDGER_PATH_PATTERN = new RegExp(

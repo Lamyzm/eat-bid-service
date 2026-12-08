@@ -11,7 +11,7 @@
 import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 import { Temporal } from '@eatbid/domain';
 
-import { eatbidStateOf } from '@/app/(workspace)/today/_utils/ledger-result';
+import { eatbidStateOf } from '@/entities/auction-ledger/utils/ledger-result';
 
 const SCORE_MONTHS = 3;
 const MIN_COMPUTED_MONTHS = 6;

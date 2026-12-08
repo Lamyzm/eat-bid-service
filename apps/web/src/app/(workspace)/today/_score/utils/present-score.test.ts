@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { ledgerRow, ledgerValue } from '@/app/(workspace)/today/__fixtures__/ledger';
+import { ledgerRow, ledgerValue } from '@/entities/auction-ledger/__fixtures__/ledger';
 import { presentScore, verdictOf } from './present-score';
 
 const value = (rate: string) => ({
