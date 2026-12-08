@@ -36,7 +36,13 @@ export type AuctionLedgerScope =
     readonly fromMonth: KstMonth;
     readonly throughMonth: KstMonth;
   }
-  | { readonly kind: "organization"; readonly organizationId: bigint; readonly months: number };
+  | {
+    readonly kind: "organization";
+    readonly organizationId: bigint;
+    readonly months: number;
+    /** 참이면 줄마다 낙찰 업체를 싣는다(`include=winner`). */
+    readonly withWinner: boolean;
+  };
 
 export interface AuctionLedgerRecord {
   readonly asOf: Temporal.Instant;
@@ -174,7 +180,12 @@ export class GetAuctionLedger {
     }
     const facts = scope.kind === "business"
       ? await this.reader.findBySupplier(handle, { ...range, supplierPartyId: parties[0]! })
-      : await this.reader.findByOrganization(handle, { ...range, organizationId: scope.organizationId, supplierPartyIds: parties });
+      : await this.reader.findByOrganization(handle, {
+        ...range,
+        organizationId: scope.organizationId,
+        supplierPartyIds: parties,
+        withWinner: scope.withWinner,
+      });
     const enablements = await this.reader.listEnablements(handle, workspaceId);
     return { businesses, linked, roundSummaryBuildId, facts, enablements };
   }

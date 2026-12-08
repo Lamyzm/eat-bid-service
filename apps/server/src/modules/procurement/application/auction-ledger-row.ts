@@ -45,6 +45,11 @@ export interface LedgerOwnBid {
   readonly won: boolean;
 }
 
+/** 낙찰 업체다. 이름은 표시용 관측 라벨이라 없을 수 있다. */
+export interface LedgerWinner {
+  readonly label: string | null;
+}
+
 export type LedgerNoValueReason = "outside-pass" | "not-computed";
 
 export type LedgerEatbid =
@@ -67,6 +72,8 @@ export interface AuctionLedgerRowRecord {
   readonly outcome: LedgerOutcome;
   readonly own: LedgerOwnBid | null;
   readonly eatbid: LedgerEatbid;
+  /** 낙찰 업체를 물었을 때만 있다. 낙찰이 아니거나 누가 땄는지 가릴 수 없으면 null이다. */
+  readonly winner?: LedgerWinner | null;
 }
 
 /** 소수점을 떼어 정수 계수로 만든다. 자리수가 scale보다 길면 던진다 — 조용히 자르면 비교가 틀린다. */
@@ -153,6 +160,16 @@ function ownOf(fact: AuctionLedgerFactRecord, outcome: LedgerOutcome): LedgerOwn
   };
 }
 
+/**
+ * 낙찰 업체는 결과와 같은 길로 고른 후보(관측된 결정 우선, 없으면 하한 위 최저 하나)에서 읽고, 결과가 낙찰일 때만 낸다. 유찰·판정
+ * 불가 공고에 하한 위 최저 업체를 적으면 장부가 없는 낙찰자를 만든다.
+ */
+function winnerOf(fact: AuctionLedgerFactRecord, outcome: LedgerOutcome): LedgerWinner | null | undefined {
+  if (fact.winnerParty === undefined) return undefined;
+  if (outcome.state !== "awarded" || fact.winnerParty === null) return null;
+  return { label: fact.winnerParty.label };
+}
+
 function monthStart(month: KstMonth): Temporal.Instant {
   return Temporal.PlainDate.from(kstMonthFirstDayText(month)).toZonedDateTime(KST_TIME_ZONE).toInstant();
 }
@@ -200,6 +217,7 @@ export function ledgerRow(
 ): AuctionLedgerRowRecord {
   const floorRate = fact.floorRate;
   const outcome = outcomeOf(fact);
+  const winner = winnerOf(fact, outcome);
   return {
     auctionAttemptId: fact.auctionAttemptId,
     registeredBusinessId,
@@ -216,5 +234,6 @@ export function ledgerRow(
     outcome,
     own: ownOf(fact, outcome),
     eatbid,
+    ...(winner === undefined ? {} : { winner }),
   };
 }

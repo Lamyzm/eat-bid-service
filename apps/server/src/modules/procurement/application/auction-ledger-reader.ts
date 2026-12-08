@@ -51,6 +51,11 @@ export interface AuctionLedgerFactRecord {
    * 최저)보다 앞선다 — 적격심사·낙찰자 승계처럼 명단 열로는 설명되지 않는 낙찰이 있기 때문이다.
    */
   readonly awardDecision: { readonly supplierPartyId: bigint; readonly awardedRate: ObservedBidRate } | null;
+  /**
+   * 낙찰 업체 후보다. 관측된 낙찰 결정의 업체, 없으면 하한 위 최저를 낸 업체 하나다. 그 값을 둘 이상이 냈으면 eaT 추첨을 관측하지
+   * 못하므로 null이다. 이름은 그 업체의 가장 최근 명단 줄 라벨이다. 기관별 장부에 낙찰 업체를 물을 때만 읽고 그 밖에는 undefined다.
+   */
+  readonly winnerParty?: { readonly supplierPartyId: bigint; readonly label: string | null } | null;
 }
 
 /** 학습 맞춤이 켜졌던 구간 하나다. 끄지 않았으면 `disabledAt`이 null이다. */
@@ -78,6 +83,8 @@ export interface AuctionLedgerReader {
   findByOrganization(snapshot: TransactionHandle, input: AuctionLedgerWindow & {
     readonly organizationId: bigint;
     readonly supplierPartyIds: readonly bigint[];
+    /** 참이면 회차마다 낙찰 업체 후보(`winnerParty`)를 함께 읽는다. 명단을 한 번 더 훑으므로 학교 화면만 켠다. */
+    readonly withWinner: boolean;
   }): Promise<readonly AuctionLedgerFactRecord[]>;
   organizationExists(snapshot: TransactionHandle, organizationId: bigint): Promise<boolean>;
   /** 워크스페이스의 학습 맞춤 켜짐 이력 전부다. 업체별로 거르지 않는다 — 몇 줄 안 된다. */
