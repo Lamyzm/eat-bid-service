@@ -5,7 +5,7 @@
  * 조회 함수를 주입받는 이유는 RSC의 서버 요청과 시험이 같은 조립을 지나게 하려는 것이다. 실패를 던지지 않고 상태로 돌려주는 이유는
  * 상태마다 사용자가 할 일이 달라서다. 장부는 서버가 정한 지난 12달(이번 달 포함) 창 하나다.
  */
-import type { MyBusinessesRead, OrganizationAuctionLedgerRead } from '@/api/account/server';
+import type { MyBusinessesRead, BusinessAuctionLedgerRead } from '@/api/account/server';
 import type { RateChartInput } from '@/entities/rate-chart/utils/present-rate-chart';
 
 import { presentSchoolChart } from './_chart/utils/present-school-chart';
@@ -50,9 +50,11 @@ interface Dependencies {
   readonly organizationId: string;
   readonly search: SchoolSearch;
   readonly readBusinesses: () => Promise<MyBusinessesRead>;
+  /** 지난 공고 줄에 낙찰 업체 이름이 있어야 하므로 `include: 'winner'`로 읽는다. */
   readonly readLedger: (input: {
     readonly organizationId: string;
-  }) => Promise<OrganizationAuctionLedgerRead>;
+    readonly include: 'winner';
+  }) => Promise<BusinessAuctionLedgerRead>;
 }
 
 /** 주소의 기관 id는 선행 0 없는 양의 10진 정수다(ADR 0018). 그 밖은 없는 학교다. */
@@ -76,7 +78,7 @@ function linkedBusinesses(
 function present(
   dependencies: Dependencies,
   businesses: readonly SchoolBusiness[],
-  ledger: Extract<OrganizationAuctionLedgerRead, { kind: 'ledger' }>['response']
+  ledger: Extract<BusinessAuctionLedgerRead, { kind: 'ledger' }>['response']
 ): SchoolBoard {
   const selected =
     businesses.find((business) => business.businessId === dependencies.search.firm) ??
@@ -102,7 +104,10 @@ export async function loadSchoolPage(dependencies: Dependencies): Promise<School
     const listed = await dependencies.readBusinesses();
     if (listed.kind !== 'businesses') return { kind: 'failed' };
     if (listed.response.businesses.length === 0) return { kind: 'no-business' };
-    const read = await dependencies.readLedger({ organizationId: dependencies.organizationId });
+    const read = await dependencies.readLedger({
+      organizationId: dependencies.organizationId,
+      include: 'winner'
+    });
     if (read.kind === 'not-found') return { kind: 'not-found' };
     // 장부가 원본 업체로 이어졌다고 본 사업장만 줄이 있다. 목록과 장부 사이에 바뀐 사업장은 장부 쪽을 따른다.
     const linkedInLedger = new Set(

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { MyBusinessesRead, OrganizationAuctionLedgerRead } from '@/api/account/server';
+import type { MyBusinessesRead, BusinessAuctionLedgerRead } from '@/api/account/server';
 import {
   ledgerResponse,
   ledgerRow,
@@ -24,7 +24,7 @@ function listed(...businesses: ReturnType<typeof business>[]): MyBusinessesRead 
 function ledger(
   rows: ReturnType<typeof ledgerRow>[],
   linked: readonly string[] = ['3']
-): OrganizationAuctionLedgerRead {
+): BusinessAuctionLedgerRead {
   const response = ledgerResponse(rows);
   return {
     kind: 'ledger',
@@ -88,6 +88,20 @@ describe('학교 화면 조립', () => {
         }
       })
     ).toEqual({ kind: 'failed' });
+  });
+
+  test('기관 장부는 주소의 기관 ID로 낙찰 업체 이름 칸을 붙여 한 번 읽는다', async () => {
+    const asked: unknown[] = [];
+    await loadSchoolPage({
+      organizationId: '41',
+      search: { firm: null },
+      readBusinesses: async () => twoFirms(),
+      readLedger: async (input) => {
+        asked.push(input);
+        return ledger([]);
+      }
+    });
+    expect(asked).toEqual([{ organizationId: '41', include: 'winner' }]);
   });
 
   test('주소의 사업장을 고르고, 없는 사업장이면 첫 사업장을 고른다', async () => {

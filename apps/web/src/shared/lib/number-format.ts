@@ -27,6 +27,11 @@ export function formatWon(amount: string | bigint): string {
   return `${groupDigits(amount)}원`;
 }
 
+/** 만 원 단위로 반올림한 금액: 1284 → "1,284만 원". 낙찰 금액 합처럼 원 단위가 읽히지 않는 큰 합계에만 쓴다. */
+export function formatManWon(tenThousands: string | bigint): string {
+  return `${groupDigits(tenThousands)}만 원`;
+}
+
 /** 비율: "89.685" → "89.685%". 자릿수는 계약이 정한 그대로 둔다. */
 export function formatPercent(value: string): string {
   return `${value}%`;

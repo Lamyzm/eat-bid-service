@@ -7,36 +7,9 @@ import Link from 'next/link';
 import { formatCount } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
 import { Icons } from '@/shared/ui/icons';
+import { VerdictMark } from '@/entities/auction-ledger/components/verdict-mark';
 
-import type { BusinessScore, ScoreView, Verdict } from '../utils/present-score';
-
-function verdictText(verdict: Verdict): string {
-  switch (verdict.kind) {
-    case 'eatbid-better':
-      return 'eatbid 값이 나아요';
-    case 'mine-better':
-      return '내 값이 나아요';
-    case 'same':
-      return '차이 없음';
-    case 'not-yet':
-      return `아직 모름(공고 ${formatCount(verdict.notices)})`;
-  }
-}
-
-function VerdictMark({ verdict }: { readonly verdict: Verdict }) {
-  return (
-    <span
-      data-slot='score-verdict'
-      data-verdict={verdict.kind}
-      className={cn(
-        'inline-flex h-8 items-center rounded-full px-3 text-label font-bold whitespace-nowrap',
-        verdict.kind === 'eatbid-better' ? 'bg-brand-weak text-brand-strong' : 'bg-press text-ink-1'
-      )}
-    >
-      {verdictText(verdict)}
-    </span>
-  );
-}
+import type { BusinessScore, ScoreView } from '../utils/present-score';
 
 function Bar({
   label,
@@ -105,7 +78,7 @@ function BusinessColumn({ score }: { readonly score: BusinessScore }) {
         </div>
         {/* 3개월에 넣은 전체 수를 여기 적으면 아래 막대 머리의 분모와 다른 수가 나란히 선다. 링크는 수 없이 둔다. */}
         <Link
-          href='/review'
+          href={`/review#business-${score.businessId}`}
           className='inline-flex items-center gap-0.5 rounded-chip py-1.5 pr-1 pl-2.5 text-label font-semibold text-ink-2 hover:bg-press'
         >
           성적 보기
@@ -130,9 +103,7 @@ export function ScoreBand({ view }: { readonly view: ScoreView }) {
         <h2 id='score-title' className='text-title font-bold'>
           최근 3개월 성적
         </h2>
-        <p className='text-label text-ink-2'>
-          {view.rangeText}
-        </p>
+        <p className='text-label text-ink-2'>{view.rangeText}</p>
       </div>
       <div className='grid gap-y-5 sm:grid-cols-2'>
         {view.businesses.map((score) => (

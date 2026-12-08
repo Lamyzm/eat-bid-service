@@ -1,0 +1,94 @@
+/**
+ * @module 책임: 성적 화면이 장부 줄에서 세는 숫자 — 두 줄의 낙찰 수와 낙찰 금액 합, 하한 위 비율·낙찰 비율과 그 분모 — 를 한 규칙으로
+ * 만든다. 위 석 달 칸과 달별 줄이 같은 함수로 세야 달 줄을 더한 값이 위 칸과 같다.
+ *
+ * 낙찰 수의 줄은 결과 화면 띠와 같은 비교 줄(`comparedRows`)이다. 금액은 계약이 준 원 금액 문자열을 Number 없이 더하고(AGENTS 15),
+ * 비율은 정수 연산의 보통 반올림 하나로 소수 첫째까지 낸다 — 반올림 방식이 칸마다 다르면 같은 분수가 다른 %로 보인다.
+ */
+import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
+
+import { comparedRows } from '@/entities/auction-ledger/utils/ledger-score';
+import { eatbidStateOf, ownStateOf } from '@/entities/auction-ledger/utils/ledger-result';
+import { sumAtScale } from '@/shared/lib/decimal-sum';
+import { formatManWon, formatWon } from '@/shared/lib/number-format';
+
+/** 원 금액 문자열의 소수 자리다(계약 moneyWire는 소수 둘째까지). */
+const MONEY_SCALE = 2;
+/** 만 원을 소수 둘째 정수 단위로 적은 값이다. */
+const TEN_THOUSAND_UNITS = BigInt(1_000_000);
+
+export interface WinTally {
+  readonly count: number;
+  /** "1,284만 원" 꼴이다. 낙찰 줄 가운데 금액을 모르는 줄이 있으면 null(모름)이다. */
+  readonly amountText: string | null;
+}
+
+export interface Ratio {
+  /** 분모다. */
+  readonly total: number;
+  /** 분자다. */
+  readonly part: number;
+  /** "54.3%" 꼴이다. 분모가 0이면 null이다. */
+  readonly percentText: string | null;
+}
+
+export interface FloorTally {
+  /** 하한 위 비율: 하한 위·하한미달로 갈린 공고 중 하한 위(낙찰 포함)다. */
+  readonly above: Ratio;
+  readonly below: number;
+  /** 낙찰 비율: 하한 위 공고 중 낙찰이다. */
+  readonly won: Ratio;
+  readonly failedExcluded: number;
+  readonly unknownExcluded: number;
+}
+
+function amountText(amounts: readonly (string | null)[]): string | null {
+  if (amounts.some((amount) => amount === null)) return null;
+  const units = sumAtScale(amounts as readonly string[], MONEY_SCALE);
+  if (units === BigInt(0)) return formatWon('0');
+  // 만 원 아래는 보통 반올림한다(절반이면 올림).
+  return formatManWon((units + TEN_THOUSAND_UNITS / BigInt(2)) / TEN_THOUSAND_UNITS);
+}
+
+/** 내 값의 낙찰 수와 금액이다. 결과 화면 띠와 같은 비교 줄에서 센다. */
+export function mineTally(rows: readonly AuctionLedgerRowWire[]): WinTally {
+  const won = comparedRows(rows).filter((row) => row.own?.won === true);
+  return {
+    count: won.length,
+    amountText: amountText(won.map((row) => row.own?.value?.amount.amount ?? null))
+  };
+}
+
+/** eatbid 값의 낙찰 수와 금액이다. 금액은 eatbid 값으로 넣었을 때의 금액이다. */
+export function oursTally(rows: readonly AuctionLedgerRowWire[]): WinTally {
+  const won = comparedRows(rows).filter((row) => eatbidStateOf(row) === 'won');
+  return {
+    count: won.length,
+    amountText: amountText(
+      won.map((row) => (row.eatbid.state === 'value' ? row.eatbid.value.amount.amount : null))
+    )
+  };
+}
+
+/** `part / total`을 %로 소수 첫째까지 보통 반올림한다. 정수로만 셈한다. */
+export function ratioOf(part: number, total: number): Ratio {
+  if (total === 0) return { total, part, percentText: null };
+  const tenths = Math.floor((2000 * part + total) / (2 * total));
+  return { total, part, percentText: `${Math.floor(tenths / 10)}.${tenths % 10}%` };
+}
+
+/** 내 값이 하한 위로 들어간 비율과 그중 딴 비율이다. 유찰·결과 모름은 분모에서 빼고 뺀 수를 따로 센다. */
+export function floorTally(rows: readonly AuctionLedgerRowWire[]): FloorTally {
+  const states = rows.map(ownStateOf);
+  const count = (state: string) => states.filter((value) => value === state).length;
+  const won = count('won');
+  const above = won + count('above');
+  const below = count('below');
+  return {
+    above: ratioOf(above, above + below),
+    below,
+    won: ratioOf(won, above),
+    failedExcluded: count('failed'),
+    unknownExcluded: count('unknown')
+  };
+}

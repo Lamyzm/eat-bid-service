@@ -1,0 +1,100 @@
+/**
+ * @module 책임: 달별 낙찰 그림과 같은 숫자를 접힌 표(달·내 값·eatbid 값·하한 위 비율)로 그리고, 달마다 결과 화면의 그 달로 가는 고리를
+ * 둔다. 그림을 못 보는 사람과 금액까지 보려는 사람이 같은 숫자를 읽는 자리다.
+ */
+import Link from 'next/link';
+
+import { formatCount } from '@/shared/lib/number-format';
+
+import type { WinTally } from '@/app/(workspace)/review/_utils/report-numbers';
+import { gapText, type TrendMonth, type TrendView } from '../utils/present-trend';
+
+function Tally({ tally }: { readonly tally: WinTally }) {
+  return (
+    <>
+      <b className='font-bold text-ink-1'>{formatCount(tally.count)}</b>
+      {tally.count === 0 ? null : (
+        <span className='ml-2 text-ink-2'>{tally.amountText ?? '모름'}</span>
+      )}
+    </>
+  );
+}
+
+function MonthRow({ cell }: { readonly cell: TrendMonth }) {
+  return (
+    <tr className='h-11'>
+      <th scope='row' className='pl-4 text-start font-semibold'>
+        <Link
+          href={`/today?month=${cell.month}`}
+          aria-label={`${cell.yearText ?? ''}${cell.yearText === null ? '' : ' '}${cell.monthText} 결과`}
+          className='text-brand-strong hover:underline'
+        >
+          {cell.yearText === null ? null : <span className='mr-1'>{cell.yearText}</span>}
+          {cell.monthText}
+        </Link>
+      </th>
+      {cell.gap === null ? (
+        <>
+          <td className='text-end'>
+            <Tally tally={cell.mine} />
+          </td>
+          <td className='text-end'>
+            <Tally tally={cell.ours} />
+          </td>
+        </>
+      ) : (
+        <td colSpan={2} className='text-end text-ink-2'>
+          {gapText(cell.gap)}
+        </td>
+      )}
+      <td className='pr-4 text-end'>
+        {cell.floorAbove.percentText === null ? (
+          <span className='text-ink-2'>–</span>
+        ) : (
+          <>
+            <b className='font-bold'>{cell.floorAbove.percentText}</b>
+            <span className='ml-2 text-ink-2'>
+              {formatCount(cell.floorAbove.total)} 중 {formatCount(cell.floorAbove.part)}
+            </span>
+          </>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+export function MonthTable({ trend, name }: { readonly trend: TrendView; readonly name: string }) {
+  return (
+    <details data-slot='month-table' className='group border-t border-line pt-3'>
+      <summary className='w-fit cursor-pointer rounded-chip px-2 py-1 text-label font-semibold text-ink-2 hover:bg-press'>
+        달별 표
+      </summary>
+      <table className='mt-3 w-full border-collapse text-label tabular-nums'>
+        <caption className='sr-only'>
+          {name} {trend.rangeText} 달별 낙찰
+        </caption>
+        <thead>
+          <tr className='h-10 border-b border-line text-ink-2'>
+            <th scope='col' className='pl-4 text-start font-semibold'>
+              달
+            </th>
+            <th scope='col' className='text-end font-semibold'>
+              내 값
+            </th>
+            <th scope='col' className='text-end font-semibold'>
+              eatbid 값
+            </th>
+            <th scope='col' className='pr-4 text-end font-semibold'>
+              하한 위 비율
+            </th>
+          </tr>
+        </thead>
+        <tbody className='divide-y divide-line'>
+          {trend.cells.toReversed().map((cell) => (
+            <MonthRow key={cell.month} cell={cell} />
+          ))}
+        </tbody>
+      </table>
+    </details>
+  );
+}

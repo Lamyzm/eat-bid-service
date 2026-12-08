@@ -18,19 +18,18 @@ import { privateServerHeavyRequest } from '../_transport/private-server-request.
 import { getCurrentSessionWith } from './get-current-session';
 import { getMyBidBoardWith, type MyBidBoardInput, type MyBidBoardRead } from './get-my-bid-board';
 import {
-  getMyBidReviewWith,
-  type MyBidReviewInput,
-  type MyBidReviewRead
-} from './get-my-bid-review';
-import {
   getBusinessAuctionLedgerWith,
   type BusinessAuctionLedgerInput,
   type BusinessAuctionLedgerRead
 } from './get-business-auction-ledger';
 import {
+  getBusinessBidValueWith,
+  type BusinessBidValueInput,
+  type BusinessBidValueRead
+} from './get-business-bid-value';
+import {
   getOrganizationAuctionLedgerWith,
-  type OrganizationAuctionLedgerInput,
-  type OrganizationAuctionLedgerRead
+  type OrganizationAuctionLedgerInput
 } from './get-organization-auction-ledger';
 import { listMyBusinessesWith } from './my-businesses';
 import {
@@ -165,15 +164,6 @@ export async function getMyBidBoardFromServer(
 
 export type { MyBidBoardRead };
 
-/** 복기 한 달이다. 운영자가 아니면 `forbidden`이고, 그 밖의 실패는 그대로 던져 화면의 실패 갈래가 다룬다. */
-export async function getMyBidReviewFromServer(
-  input: Omit<MyBidReviewInput, 'signal'>
-): Promise<MyBidReviewRead> {
-  return await getMyBidReviewWith(privateServerHeavyRequest, input);
-}
-
-export type { MyBidReviewRead };
-
 /**
  * 사업장 하나의 공고 장부다. 12달 창이면 한 사업장에 천 줄을 넘길 수 있어 복기와 같은 무거운 조회 예산을 쓴다.
  * 사라진 사업장은 `not-found`이고 그 밖의 실패는 던져 화면의 실패 갈래가 다룬다.
@@ -187,15 +177,22 @@ export async function getBusinessAuctionLedgerFromServer(
 export type { BusinessAuctionLedgerRead };
 
 /**
- * 기관 하나의 지난 12달 공고 장부다. 공고 × 사업장 줄이라 사업장별 장부와 같은 무거운 조회 예산을 쓴다. 없는 기관은 `not-found`다.
+ * 기관 하나의 지난 12달 장부다. 공고 상세가 사업장마다 결과 화면과 같은 줄을 읽는다(#314). 사업장 수만큼 줄이 곱해져 무거운 조회 예산을 쓴다.
  */
 export async function getOrganizationAuctionLedgerFromServer(
   input: Omit<OrganizationAuctionLedgerInput, 'signal'>
-): Promise<OrganizationAuctionLedgerRead> {
+): Promise<BusinessAuctionLedgerRead> {
   return await getOrganizationAuctionLedgerWith(privateServerHeavyRequest, input);
 }
 
-export type { OrganizationAuctionLedgerRead };
+/** 개찰 전 공고 하나의 사업장 값이다. 확장과 같은 조회라 같은 숫자가 나온다. 권한 없음·사라진 사업장은 결과 값이다. */
+export async function getBusinessBidValueFromServer(
+  input: Omit<BusinessBidValueInput, 'signal'>
+): Promise<BusinessBidValueRead> {
+  return await getBusinessBidValueWith(privateServerRequest, input);
+}
+
+export type { BusinessBidValueRead };
 
 /**
  * 서버가 읽은 목록을 브라우저 캐시의 어느 자리에 놓을지는 조회를 소유한 query factory가 정한다. 여기서

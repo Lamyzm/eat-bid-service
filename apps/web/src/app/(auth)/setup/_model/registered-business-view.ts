@@ -16,7 +16,7 @@ export { businessNumberDisplay };
  */
 export function businessNameText(business: RegisteredBusiness): string | null {
   if (business.supplierLabel === undefined) return null;
-  return business.supplierLabel ?? '업체명 미확인';
+  return business.supplierLabel ?? '업체 이름 없음';
 }
 
 /** 읽기 도구가 부르는 이름이다. 업체명이 있으면 번호 앞에 둔다. */

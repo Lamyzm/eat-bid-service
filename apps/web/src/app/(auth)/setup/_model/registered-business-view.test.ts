@@ -47,7 +47,7 @@ describe('등록 사업자 업체명', () => {
   });
 
   test('이름이 관측되지 않았으면 미확인이라고 말하고, 옛 서버가 이름을 싣지 않았으면 아무것도 보이지 않는다', () => {
-    expect(businessNameText({ ...linked, supplierLabel: null })).toBe('업체명 미확인');
+    expect(businessNameText({ ...linked, supplierLabel: null })).toBe('업체 이름 없음');
     expect(businessNameText(linked)).toBeNull();
     expect(businessAccessibleName(linked)).toBe('등록 사업자 124-81-00998');
   });

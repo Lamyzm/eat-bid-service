@@ -11,11 +11,7 @@ import {
   type BusinessLedger,
   type ResultState
 } from '@/entities/auction-ledger/utils/ledger-result';
-import {
-  buildResultRoute,
-  type ResultRoute,
-  type ResultSearch
-} from '@/app/(workspace)/today/_utils/result-search';
+import { buildResultRoute, type ResultRoute, type ResultSearch } from '@/app/(workspace)/today/_utils/result-search';
 
 export interface StateCount {
   readonly state: ResultState;

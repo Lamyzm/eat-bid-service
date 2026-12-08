@@ -1,26 +1,21 @@
 /**
- * @module 책임: 결과 화면 위 "최근 3개월 성적" 띠의 숫자(사업장마다 내 값 낙찰·eatbid 값 낙찰·그 분모와 뺀 줄)와
- * 결론 표지를 한 번에 계산한다. 표지는 같은 숫자에서만 나오므로 큰 결론과 아래 숫자가 어긋날 수 없다.
- *
- * 비교의 분모는 eatbid 값이 있던 공고 중 낙찰로 끝난 것이다. 값이 없던 공고(이용권 밖·계산 안 됨)까지 넣으면 eatbid 쪽은 넣지도 않은
- * 공고에서 진 것으로 세어진다. 유찰·결과 모름은 둘 다 딸 수 없던 공고라 빼고, 뺀 수를 함께 보인다(ui-words `유찰 N건 제외`).
- *
- * 결론 기준은 기획서 §1이다 — 계산된 달이 6달보다 적으면 `아직 모름`, 그 밖에는 두 낙찰 수를 견준다. 기획서의 내부 조건(아무렇게나
- * 넣었을 때의 기대)은 장부에 없어 여기서 쓰지 않는다.
+ * @module 책임: 결과 화면 위 "최근 3개월 성적" 띠의 숫자(사업장마다 내 값 낙찰·eatbid 값 낙찰·그 분모와 뺀 줄)와 결론 표지를 한 번에
+ * 계산한다. 세는 규칙은 성적 화면과 함께 쓰는 장부 규칙(`ledger-score`)이 소유하므로, 같은 석 달이면 두 화면의 낙찰 수가 같다.
  */
 import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 import { Temporal } from '@eatbid/domain';
 
-import { eatbidStateOf } from '@/entities/auction-ledger/utils/ledger-result';
+import {
+  closedMonths,
+  compareLedger,
+  computedMonthsOf,
+  verdictOf,
+  type Verdict
+} from '@/entities/auction-ledger/utils/ledger-score';
 
 const SCORE_MONTHS = 3;
-const MIN_COMPUTED_MONTHS = 6;
 
-export type Verdict =
-  | { readonly kind: 'eatbid-better' }
-  | { readonly kind: 'mine-better' }
-  | { readonly kind: 'same' }
-  | { readonly kind: 'not-yet'; readonly notices: number };
+export type { Verdict };
 
 export interface BusinessScore {
   readonly businessId: string;
@@ -42,44 +37,18 @@ export interface ScoreView {
   readonly businesses: readonly BusinessScore[];
 }
 
-export function verdictOf(input: {
-  readonly computedMonths: number;
-  readonly compared: number;
-  readonly mine: number;
-  readonly ours: number;
-}): Verdict {
-  if (input.computedMonths < MIN_COMPUTED_MONTHS)
-    return { kind: 'not-yet', notices: input.compared };
-  if (input.ours > input.mine) return { kind: 'eatbid-better' };
-  if (input.mine > input.ours) return { kind: 'mine-better' };
-  return { kind: 'same' };
-}
-
 function scoreOf(
   business: { readonly businessId: string; readonly name: string },
   rows: readonly AuctionLedgerRowWire[],
   months: ReadonlySet<string>,
-  current: string
+  current: Temporal.PlainYearMonth
 ): BusinessScore {
-  const inWindow = rows.filter((row) => row.own !== null && months.has(row.openedMonth));
-  const valued = inWindow.filter((row) => row.eatbid.state === 'value');
-  const compared = valued.filter((row) => row.outcome.state === 'awarded');
-  const mine = compared.filter((row) => row.own?.won === true).length;
-  const ours = compared.filter((row) => eatbidStateOf(row) === 'won').length;
-  const computedMonths = new Set(
-    rows
-      .filter((row) => row.eatbid.state === 'value' && row.openedMonth < current)
-      .map((row) => row.openedMonth)
-  ).size;
+  const comparison = compareLedger(rows, months);
   return {
     businessId: business.businessId,
     name: business.name,
-    compared: compared.length,
-    mine,
-    ours,
-    failedExcluded: valued.filter((row) => row.outcome.state === 'failed').length,
-    unknownExcluded: valued.filter((row) => row.outcome.state === 'undetermined').length,
-    verdict: verdictOf({ computedMonths, compared: compared.length, mine, ours })
+    ...comparison,
+    verdict: verdictOf({ computedMonths: computedMonthsOf(rows, current), ...comparison })
   };
 }
 
@@ -93,9 +62,7 @@ export function presentScore(
   today: string
 ): ScoreView {
   const current = Temporal.PlainDate.from(today).toPlainYearMonth();
-  const window = Array.from({ length: SCORE_MONTHS }, (_unused, index) =>
-    current.subtract({ months: SCORE_MONTHS - index })
-  );
+  const window = closedMonths(current, SCORE_MONTHS);
   const first = window[0] ?? current;
   const last = window[window.length - 1] ?? current;
   const months = new Set(window.map((month) => month.toString()));
@@ -103,7 +70,7 @@ export function presentScore(
     rangeText: `${first.month}~${last.month}월`,
     currentText: `${current.month}월`,
     businesses: businesses.map((business) =>
-      scoreOf(business, business.rows, months, current.toString())
+      scoreOf(business, business.rows, months, current)
     )
   };
 }

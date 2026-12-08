@@ -21,8 +21,10 @@ const PATH_PATTERN = new RegExp(
   `^${operation.openApiPath.replace('{organizationId}', '([^/]+)')}$`
 );
 
-/** 화면 검사가 여는 학교다. 다른 id는 없는 학교다. */
-export const FIXTURE_SCHOOL_ID = '41';
+/** 화면 검사가 여는 학교다. 공고 상세 fixture의 칠산초(41)와 겹치지 않게 따로 둔다. */
+export const FIXTURE_SCHOOL_ID = '42';
+/** 장부가 없다고 답하는(404 Problem) 기관이다. */
+export const MISSING_SCHOOL_ID = '999';
 const SCHOOL = '진영대창초등학교';
 
 // [개찰일, 하한선, 낙찰, 참여 수, 낙찰 업체, 첫 사업장 값, 둘째 사업장 값(null은 안 넣음)]
@@ -83,7 +85,12 @@ function rows() {
 export function organizationLedgerResponse(request: Request): Response | undefined {
   const match = PATH_PATTERN.exec(new URL(request.url).pathname);
   if (match === null) return undefined;
-  if (decodeURIComponent(match[1] ?? '') !== FIXTURE_SCHOOL_ID) {
+  const organizationId = decodeURIComponent(match[1] ?? '');
+  // 다른 기관(공고 상세 fixture의 41 등)은 그 응답기에 넘긴다.
+  if (organizationId !== FIXTURE_SCHOOL_ID && organizationId !== MISSING_SCHOOL_ID) {
+    return undefined;
+  }
+  if (organizationId === MISSING_SCHOOL_ID) {
     const problem = operation.problemResponses[404].schema.parse({
       type: 'about:blank',
       title: '기관을 찾을 수 없음',

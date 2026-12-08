@@ -1,32 +1,49 @@
 /**
- * @module 책임: 복기 화면이 휴대폰·데스크톱 폭에서 문서를 가로로 밀지 않고, 방법별 성적 표·공고별 눈금자·화면 안 거르기·달 탭이 fixture
- * 그대로 동작하는지 검사한다. 이 route는 RSC가 서버에서 복기 계약을 조회하므로 fixture 서버가 응답한다.
+ * @module 책임: 성적 화면(#311)이 PC 폭에서 사업장마다 판(결론 표지·두 줄·하한 줄·달별 낙찰)을 문서를 밀지 않고 그리는지, 기간 고르개가
+ * 주소에 남는지, 결과 화면 띠의 `성적 보기`가 그 사업장 판으로 오는지 검사한다. 장부는 fixture 서버가 응답 시각의 오늘에서 거꾸로 깐
+ * 합성 표본이다.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { VIEWPORT_WIDTH } from './support/viewports';
+import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
 
-const WIDTHS = [VIEWPORT_WIDTH.phone, VIEWPORT_WIDTH.md, VIEWPORT_WIDTH.designCanvas] as const;
-const ROWS = '[data-slot="review-screen"] article';
+async function documentOverflow(page: Page): Promise<number> {
+  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+}
 
-for (const width of WIDTHS) {
-  test(`${width}px 폭에서 복기가 성적 표와 공고 셋을 그리고 문서를 가로로 밀지 않는다`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
+test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
+
+for (const width of [1366, 1920]) {
+  test(`${width}폭에서 사업장마다 성적 판을 따로 그리고 문서를 옆으로 밀지 않는다`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 768 });
     await page.goto('/review');
-    await expect(page.getByRole('heading', { name: '복기', level: 1 })).toBeVisible();
-    await expect(page.locator(ROWS)).toHaveCount(3);
-    await expect(page.getByRole('table')).toContainText('9월 맞춤');
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
+    await expect(page.getByRole('heading', { name: '성적', level: 1 })).toBeVisible();
+    await expect(page.locator('[data-slot="review-business"]')).toHaveCount(2);
+    await expect(page.locator('[data-slot="score-verdict"]')).toHaveCount(2);
+    await expect(page.locator('[data-slot="report-ours"]').first()).toContainText('eatbid 값');
+    await expect(page.locator('[data-slot="report-mine"]').first()).toContainText('내 값');
+    await expect(page.locator('[data-slot="report-floor"]').first()).toContainText('하한 위 비율');
+    await expect(page.locator('[data-slot="review-help"]')).toHaveCount(1);
+    expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
   });
 }
 
-test('거르기는 화면 안에서 공고를 좁히고, 달 탭은 고른 달을 주소에 남긴다', async ({ page }) => {
+test('기간 고르개는 고른 달 수를 주소에 남기고 그만큼 달을 그린다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/review');
-  await expect(page.locator(ROWS)).toHaveCount(3);
-  await page.getByRole('button', { name: /^우리 낙찰/ }).click();
-  await expect(page.locator(ROWS)).toHaveCount(1);
-  await expect(page.locator(ROWS).first()).toContainText('우리 낙찰');
-  await page.getByRole('button', { name: /^8월/ }).click();
-  await expect(page).toHaveURL(/month=2026-08/);
+  const trend = page.locator('[data-slot="month-trend"]').first();
+  await expect(trend.locator('li')).toHaveCount(6);
+  await trend.getByRole('link', { name: '12달' }).click();
+  await expect(page).toHaveURL(/months=12/);
+  await expect(page.locator('[data-slot="month-trend"]').first().locator('li')).toHaveCount(12);
+});
+
+test('결과 화면 띠의 성적 보기는 그 사업장 판으로 온다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/today');
+  await page.getByRole('link', { name: '성적 보기' }).first().click();
+  await expect(page).toHaveURL(/\/review#business-/);
+  await expect(page.getByRole('heading', { name: '성적', level: 1 })).toBeVisible();
 });
