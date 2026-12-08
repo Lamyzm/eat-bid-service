@@ -6,8 +6,8 @@
   거래 경계를 대체한다(발행 검증·봉인 단위는 그대로). [ADR 0069](0069-collection-self-heals-stuck-locks.md) 결정 2(풀기 예약)는
   4단계가 끝나면 되돌리기 조건에 따라 뺀다. [ADR 0070](0070-concurrent-projection-with-reference-locks.md) 결정 4의 남은 Argo
   mutex 둘을 DB 자물쇠로 옮긴다.
-- 보충: 백업·복제본의 방식은 CloudNativePG 전환 ADR(병렬 세션 작성 중, 초안 파일 `0082-postgres-on-cloudnativepg.md` — 번호는 #346과 겹쳐 바뀔 수 있다)이 소유한다. 이 ADR은 "매시 pg_dump를 없앤다"는
-  요구와 순서만 둔다. 느린 질의 관측은 [#346](https://github.com/Lamyzm/eat-bid-service/issues/346)(ADR 0082 예약)이 소유한다.
+- 보충: 백업·복제본의 방식은 ADR 0082 [PR #354](https://github.com/Lamyzm/eat-bid-service/pull/354)(CloudNativePG 전환, Proposed, PR #354)가 소유한다. 이 ADR은 "매시 pg_dump를 없앤다"는
+  요구와 순서만 둔다. 느린 질의 관측은 [#346](https://github.com/Lamyzm/eat-bid-service/issues/346)이 소유한다.
 - 관련 작업: [#347](https://github.com/Lamyzm/eat-bid-service/issues/347)
 - 승인: 대기(사용자 결정 목록은 아래 "정할 것")
 
@@ -75,9 +75,10 @@ mart :40, 학습 값 :10, 자물쇠 풀기 1·11·21…), 자물쇠 풀기 예�
    - `eatbid-core-publication`(기준정보 투영끼리): 같은 방식.
    - 외부 소스 호출 한도(source semaphore)는 **Argo에 남긴다.** DB가 아니라 eaT를 지키는 자물쇠이고, 파드를 띄우기 전에
      줄을 세우는 것이 Argo synchronization의 본래 용도다. 죽은 보유가 semaphore에서도 생기는지는 4단계 뒤 감시로 본다.
-3. **매시 pg_dump를 WAL 연속 백업으로 바꾼다.** 방식은 CloudNativePG 전환 ADR(병렬 세션 초안, 2026-12-08 기준 결정 2·3·4)을
-   따른다. WAL 연속 보관과 주 1회 base backup을 Barman Cloud Plugin으로 R2에 두고, 원본에서 다시 만들 수 없는 `app`만 하루 한 번
-   논리 덤프를 따로 두며, 읽기 복제본은 노드가 하나인 동안 두지 않는다. 이 ADR이 거기에 기대는 성질은 셋이다. 물리 백업은 표
+3. **매시 pg_dump를 WAL 연속 백업으로 바꾼다.** 방식은 ADR 0082 [PR #354](https://github.com/Lamyzm/eat-bid-service/pull/354)(Proposed,
+   PR #354) 결정 2·3·4를 따른다. CNPG Cluster 한 인스턴스가 Barman Cloud Plugin으로 WAL을 R2에 계속 보관하고, base backup은 주 1회,
+   보존은 30일 PITR이다. 매시 pg_dump 예약은 전환 뒤 2주 안정되면 없앤다. 원본에서 다시 만들 수 없는 `app`만 하루 한 번
+   `pg_dump --schema=app`로 따로 덤프하고(잠금 몇 초), 읽기 복제본은 노드가 하나인 동안 두지 않는다. 이 ADR이 거기에 기대는 성질은 셋이다. 물리 백업은 표
    잠금을 잡지 않는다. 30분짜리 스냅숏으로 VACUUM을 막지 않는다. RPO가 1시간에서 WAL 한 조각(밤 상한 `archive_timeout`)으로
    준다. `app` 논리 덤프는 작아서 잠금 시간이 짧지만 마이그레이션과 겹칠 수 있으므로 하루 한 번 밤 시각에 둔다.
 4. **화면 읽기는 계획이 검증된 질의만 core에 닿는다.** API의 core 직접 읽기(정언명령 1의 역할 모델)는 유지한다. 대신
@@ -100,7 +101,7 @@ mart :40, 학습 값 :10, 자물쇠 풀기 1·11·21…), 자물쇠 풀기 예�
 | 단계 | 무엇을 | 없어지는 수동 장치 | 되돌리기 |
 |---|---|---|---|
 | 0 | Argo 위생 셋(결정 5) | 54일 잔해 손 청소, "entrypoint 꼭 적기" 주의문, "kubectl suspend는 동기화가 되돌린다" 주의문 | 매니페스트 되돌리기 |
-| 1 | 백업을 WAL로(결정 3, CloudNativePG 전환과 함께) | **매시 `:05` 백업 회피 시각**, 마이그레이션 "밤 :37~:59 빈틈" 손 동기화와 auto-sync 껐다 켜기의 큰 몫, `incoming/`→`hourly/` 성공 표식 장치, `backup-freshness`의 덤프 기준 | CloudNativePG ADR의 되돌리기를 따른다. 그때까지 pg_dump 예약은 suspend로 남긴다 |
+| 1 | 백업을 WAL로(결정 3, CloudNativePG 전환과 함께) | **매시 `:05` 백업 회피 시각**, 마이그레이션 "밤 :37~:59 빈틈" 손 동기화와 auto-sync 껐다 켜기의 큰 몫, `incoming/`→`hourly/` 성공 표식 장치, `backup-freshness`의 덤프 기준 | ADR 0082의 되돌리기를 따른다. 전환 뒤 2주 동안 pg_dump 예약을 함께 둔다 |
 | 2 | 묶음 단위 반영(결정 1). 먼저 재처리·백필 경로에만, 정시 수집은 묶음 하나라 동작 같음 | 재처리 `:25`·백필 "밤으로 옮겼다 되돌리기" 같은 시각 조정, `replay_target`의 "validated에 오래 머문 발행 = 멈춤" 판정 시한, "40분 거래 동안 마이그레이션 금지" | `publication_projection_batch_size`를 무한(한 거래)으로 두는 설정 하나. 스키마는 expand–contract로 상태 값만 더함 |
 | 3 | mart·기준정보 mutex → advisory lock(결정 2) | Argo mutex 둘, mart 예약 사이 시각 맞추기(:10·:40), mart 경합을 위한 priority 값 | WorkflowTemplate에 mutex를 다시 붙임(코드의 try-lock은 같이 있어도 해롭지 않음) |
 | 4 | 자물쇠 풀기 예약 정리 | `eatbid-lock-release`(10분마다)와 그 전용 ServiceAccount, `report-outputs-completed`를 우리가 고치는 일(ADR 0069 결정 2) — 단, semaphore 죽은 보유가 3단계 뒤 30일 동안 0건일 때만 | 예약 되살리기. `stuck-lock` 감시 기대는 남긴다 |
