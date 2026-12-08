@@ -310,6 +310,21 @@ Temporal KST 기간과 명단 수 규칙을 적용한다. portable schema에 run
   `contractVersion` literal wire schema와 언어 중립 manifest를 만든다. Python normalizer/projector는 생성
   상수/dispatch를 사용하며 같은 version/record-type literal을 다시 작성하지 않는다.
 
+### 응답 key 호환
+
+server와 web은 같은 sync-wave로 롤아웃되어 1~2분 동안 옛 web·새 server와 새 web·옛 server가 섞인다. web은 응답을
+같은 `strictObject` 계약으로 검증하므로 이미 있던 operation의 응답 key를 바꾸면 한쪽이 응답을 통째로 거부한다
+(2026-10-10 EAT-327 세션 응답 — 세션이 거부되면 모든 업무 화면이 오류 경계로 간다).
+
+- 새 key는 선택(optional)으로 두고 opt-in query(`include=`)를 보낸 요청에만 싣는다. 옛 web은 그 query를 보내지 않으므로
+  모르는 key를 받지 않고, 옛 server는 query를 무시해 key를 빼고 답한다.
+- 선택이던 key를 필수로 바꾸지 않는다. 필수 key를 지우려면 먼저 선택으로 바꾸고 보내지 않게 배포한 뒤 다음 변경에서 지운다.
+- 새 operation이나 새 status는 옛 web이 부르지 않으므로 해당하지 않는다.
+
+`pnpm architecture:check`의 `response-compatibility`가 기준 commit과 지금의 `apps/server/openapi/openapi.json`을 비교해
+필수 key 추가·선택→필수·필수 key 삭제를 막고, `openapi-drift`가 그 문서가 계약을 따라오는지 막는다. 선택 key를 opt-in
+없이 늘 싣는지는 문서로 알 수 없어 리뷰가 본다.
+
 ### 한 값이 API를 통과하는 실제 흐름
 
 공고 기초금액을 조회하는 경우를 예로 들면 다음 순서를 지킨다.
