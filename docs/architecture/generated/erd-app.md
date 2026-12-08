@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261208091228_auction_revision_attempt_latest_index/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261208164343_machine_credential/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20261208091228_auction_revision_attempt_latest_index`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 26개.
+Drizzle 마이그레이션 `20261208164343_machine_credential`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 27개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -114,6 +114,15 @@ erDiagram
         bigint enabled_by_principal_id FK
         timestamptz disabled_at
         bigint disabled_by_principal_id FK
+    }
+    machine_credential {
+        bigint machine_credential_id PK
+        bigint principal_id FK
+        char_64 token_sha256
+        text label
+        timestamptz issued_at
+        timestamptz expires_at
+        timestamptz revoked_at
     }
     market_seat {
         bigint market_seat_id PK
@@ -234,6 +243,7 @@ erDiagram
     principal ||--o{ identity_subject : "principal_id"
     principal ||--o{ learned_pick_enablement : "disabled_by_principal_id"
     principal ||--o{ learned_pick_enablement : "enabled_by_principal_id"
+    principal ||--o{ machine_credential : "principal_id"
     principal ||--o{ market_seat_event : "actor_principal_id"
     principal ||--o{ operator_grant : "granted_by_principal_id"
     principal ||--o{ operator_grant : "principal_id"

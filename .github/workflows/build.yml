@@ -705,4 +705,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EATBID_RELEASE_COMMIT: ${{ needs.preflight.outputs.release_commit }}
           EATBID_RELEASE_VERSION: ${{ github.ref_name }}
+          # 장부 조회 3초 확인용 읽기 전용 기계 토큰과 확인 전용 workspace의 사업장(ADR 0088). 사용자가 등록하기 전에는
+          # 비어 있고, 그때 스크립트는 장부 확인만 건너뛰고 경고한다(docs/operations/machine-credential.md).
+          EATBID_PROBE_TOKEN: ${{ secrets.EATBID_PROBE_TOKEN }}
+          EATBID_PROBE_BUSINESS_ID: ${{ vars.EATBID_PROBE_BUSINESS_ID }}
         run: node tools/agent-workflow/post-deploy-check.mjs

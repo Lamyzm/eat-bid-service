@@ -431,6 +431,12 @@ check로 좁힌다. 애플리케이션 선검사만으로는 서로의 미커밋
 하나다. 이 표를 처음 읽는 것은 추천 투찰가 조회(`getAuctionBidPosition`, [ADR 0062](../adr/0062-recommended-bid-in-scope.md))이며,
 부여 절차는 [운영자 권한 runbook](../operations/operator-grant.md)이 소유한다.
 
+**배포 뒤 확인용 기계 토큰은 `app.machine_credential`의 발급·만료·회수 이력이다.** 행마다 `principal_id`, 토큰 sha256,
+라벨(누가 왜), `issued_at`, 필수 `expires_at`(발급 뒤 400일 이내), 회수 시각 `revoked_at`을 남긴다. 토큰 원문은 저장하지 않는다.
+권한 범위는 열이 아니라 서버 코드의 `@MachineReadable()` 표시가 정하며 지금은 장부 GET 둘뿐이다. 기계 principal은 전용
+workspace의 소유자이고 자리(seat)는 갖지 않는다. 결정은 [ADR 0088](../adr/0088-read-only-machine-principal.md), 절차는
+[기계 토큰 runbook](../operations/machine-credential.md)이 소유한다.
+
 JSON은 bigint를 직접 표현하지 못하므로 HTTP path/response에서는 내부 ID를 선행 0 없는 양의 10진 문자열로
 인코딩하되 PostgreSQL signed bigint 최대값 `9223372036854775807`을 넘지 않는다. presentation boundary가
 이를 bigint로 변환하며 application/domain과 DB 관계는 계속 bigint다. `Number`로 변환하지 않고

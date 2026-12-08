@@ -5,6 +5,9 @@ import {
   BUILD_HEADER,
   SMOKE_CHECKS,
   composeFailureNote,
+  kstLedgerWindow,
+  ledgerPath,
+  judgeLedgerSetup,
   judgeRollout,
   judgeSmoke,
   judgeTimeout,
@@ -105,4 +108,61 @@ test("실패 기록은 버전·회차와 자동으로 되돌리지 않는 이유
   assert.match(note, /^## v0\.1\.101 \(aaaaaaaa\)/u);
   assert.match(note, /- 로그인 화면/u);
   assert.match(note, /자동으로 되돌리지 않는다/u);
+});
+
+test("장부 경로는 계약의 getBusinessAuctionLedger와 같다 — 이 스크립트는 계약 패키지를 못 읽어 경로를 따로 적는다", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const contract = await readFile(new URL("../../packages/contracts/src/api/v1/me/auction-ledger.operations.ts", import.meta.url), "utf8");
+  const business = contract.slice(contract.indexOf("getBusinessAuctionLedger: defineOperation"), contract.indexOf("getOrganizationAuctionLedger: defineOperation"));
+  assert.match(business, /method: "get"/u);
+  assert.match(business, /versioning: \{ kind: "uri", prefix: "api", version: "1" \}/u);
+  assert.match(business, /route: \{ resource: "me", segments: \["businesses", pathParameter\("businessId"\), "auction-ledger"\] \}/u);
+  assert.match(contract, /fromMonth: kstMonthTextSchema,\s+throughMonth: kstMonthTextSchema/u);
+  assert.equal(
+    ledgerPath({ businessId: "42", fromMonth: "2026-01", throughMonth: "2026-12" }),
+    "/api/v1/me/businesses/42/auction-ledger?fromMonth=2026-01&throughMonth=2026-12",
+  );
+});
+
+test("장부 창은 이번 KST 달까지 12달이다 — UTC로는 아직 전날·전달이어도 KST 달을 쓴다", () => {
+  assert.deepEqual(kstLedgerWindow(new Date("2026-12-08T16:00:00Z")), { fromMonth: "2026-01", throughMonth: "2026-12" });
+  assert.deepEqual(kstLedgerWindow(new Date("2026-12-31T15:30:00Z")), { fromMonth: "2026-02", throughMonth: "2027-01" });
+});
+
+test("토큰과 사업장 id가 다 있어야 장부를 재고, 없으면 실패가 아니라 경고다", () => {
+  assert.deepEqual(judgeLedgerSetup({ token: "ebm_x", businessId: "42" }), { run: true });
+  assert.match(judgeLedgerSetup({}).warning, /아직 없다/u);
+  assert.match(judgeLedgerSetup({ token: "ebm_x" }).warning, /하나가 없거나/u);
+  assert.match(judgeLedgerSetup({ token: "ebm_x", businessId: "abc" }).warning, /숫자가 아니다/u);
+});
+
+test("장부 확인은 기계 토큰을 Authorization으로 싣고 실패하면 다른 확인처럼 실패로 쌓인다", async () => {
+  const seen = [];
+  const fetchImpl = async (url, init) => {
+    const parsed = new URL(url);
+    if (parsed.pathname.endsWith("/auction-ledger")) {
+      seen.push({ path: `${parsed.pathname}${parsed.search}`, authorization: init.headers?.authorization });
+      return response({ status: 401 });
+    }
+    return healthy()(url, init);
+  };
+  const result = await runPostDeployCheck({
+    origin: "https://example.test", releaseSha: RELEASE, event: "workflow_dispatch", deadlineMs: 60_000,
+    fetchImpl, compare: () => undefined, sleep: async () => {},
+    ledger: { token: "ebm_secret", businessId: "42" }, now: () => new Date("2026-12-08T16:00:00Z"),
+  });
+  assert.equal(result.outcome, "fail");
+  assert.equal(seen.length, 3);
+  assert.deepEqual(seen[0], { path: "/api/v1/me/businesses/42/auction-ledger?fromMonth=2026-01&throughMonth=2026-12", authorization: "Bearer ebm_secret" });
+  assert.match(result.failures[0], /^장부 조회\(기계 토큰\)/u);
+  assert.doesNotMatch(result.failures[0], /ebm_secret/u);
+});
+
+test("등록 전이면 장부를 건너뛰고 경고만 남기며 결과는 통과다", async () => {
+  const result = await runPostDeployCheck({
+    origin: "https://example.test", releaseSha: RELEASE, event: "workflow_dispatch", deadlineMs: 60_000,
+    fetchImpl: healthy(), compare: () => undefined, sleep: async () => {},
+  });
+  assert.equal(result.outcome, "ok");
+  assert.equal(result.warnings.length, 1);
 });

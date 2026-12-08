@@ -48,3 +48,10 @@ export function isUniqueViolation(error: unknown): boolean {
   }
   return false;
 }
+
+export function workspaceRole(value: string): "member" | "owner" {
+  // 값의 권위는 계약 enum이고 DB check가 그 사본을 강제한다. 그래도 다른 값이 왔다면 제약이 사라진
+  // 것이므로 기본 역할로 낮춰 통과시키지 않는다.
+  if (value !== "member" && value !== "owner") throw new TypeError("Database workspace role is not supported");
+  return value;
+}

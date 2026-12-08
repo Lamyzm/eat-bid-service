@@ -40,6 +40,8 @@ export const CODE_READER = Symbol("CODE_READER");
 export const ACCOUNT_REPOSITORY = Symbol("ACCOUNT_REPOSITORY");
 /** 운영자 권한 판정만 읽는다. 계정 저장소에 붙이면 guard가 계정 쓰기 표면까지 얻는다. */
 export const OPERATOR_GRANT_READER = Symbol("OPERATOR_GRANT_READER");
+/** 기계 토큰 해소만 읽는다. 계정 저장소에 붙이면 같은 이유로 guard가 쓰기 표면을 얻는다. */
+export const MACHINE_CREDENTIAL_READER = Symbol("MACHINE_CREDENTIAL_READER");
 export const REGION_PREFERENCE_REPOSITORY = Symbol("REGION_PREFERENCE_REPOSITORY");
 export const FILTER_COMBINATION_REPOSITORY = Symbol("FILTER_COMBINATION_REPOSITORY");
 /**

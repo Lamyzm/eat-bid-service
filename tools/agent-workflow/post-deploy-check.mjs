@@ -1,4 +1,4 @@
-/** @module 책임: 릴리스가 운영에 반영됐는지 서버 빌드 헤더로 기다린 뒤 공개 주소의 주요 화면·API 응답 코드와 시간을 재고, 실패를 issue 하나에 쌓는 배포 후 확인 절차를 소유한다. */
+/** @module 책임: 릴리스가 운영에 반영됐는지 서버 빌드 헤더로 기다린 뒤 공개 주소의 주요 화면·API와 기계 토큰으로 장부 조회의 응답 코드·시간을 재고, 실패를 issue 하나에 쌓는 배포 후 확인 절차를 소유한다. */
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
@@ -21,6 +21,33 @@ export const SMOKE_CHECKS = [
   { label: "첫 화면이 로그인으로 보낸다", path: "/", status: 307, location: /^\/login\?next=/u },
   { label: "인증 API(서버)", path: "/api/auth/get-session", status: 200 },
 ];
+
+/**
+ * 장부 조회 경로다. 권위는 `packages/contracts`의 `getBusinessAuctionLedger` operation이고, 이 스크립트는 의존성 설치 없이 도는
+ * job에서 돌아 계약 패키지를 읽지 못한다. 그래서 같은 경로를 여기 적고 `post-deploy-check.test.mjs`가 계약 파일과의 일치를 지킨다.
+ */
+export function ledgerPath({ businessId, fromMonth, throughMonth }) {
+  return `/api/v1/me/businesses/${encodeURIComponent(businessId)}/auction-ledger?fromMonth=${fromMonth}&throughMonth=${throughMonth}`;
+}
+
+/** 이번 KST 달을 포함한 지난 12달이다. 사장님 성적 화면이 여는 가장 넓은 창이라 가장 무거운 조회를 잰다. */
+export function kstLedgerWindow(instant) {
+  const [year, month] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit" })
+    .format(instant).split("-").map(Number);
+  const start = new Date(Date.UTC(year, month - 1 - 11, 1));
+  const text = (y, m) => `${y}-${String(m).padStart(2, "0")}`;
+  return { fromMonth: text(start.getUTCFullYear(), start.getUTCMonth() + 1), throughMonth: text(year, month) };
+}
+
+/**
+ * 장부 확인을 할 수 있는지 낸다. 토큰과 사업장 id는 사용자가 마지막에 등록한다(docs/operations/machine-credential.md). 둘 다
+ * 없으면 아직 등록 전이라 건너뛰고 경고한다. 하나만 있으면 등록이 반쯤 된 것이라 그 사실을 경고에 적는다 — 실패로 보지 않는다.
+ */
+export function judgeLedgerSetup({ token, businessId }) {
+  if (token && /^[1-9][0-9]*$/u.test(businessId ?? "")) return { run: true };
+  if (!token && !businessId) return { run: false, warning: "장부 확인을 건너뛴다: EATBID_PROBE_TOKEN secret과 EATBID_PROBE_BUSINESS_ID 변수가 아직 없다." };
+  return { run: false, warning: "장부 확인을 건너뛴다: EATBID_PROBE_TOKEN과 EATBID_PROBE_BUSINESS_ID 중 하나가 없거나 사업장 id가 숫자가 아니다." };
+}
 
 /**
  * 공개 서버가 지금 어느 커밋인지로 반영 상태를 낸다. 더 새 릴리스가 먼저 반영됐으면(빌드가 줄을 서도 Argo
@@ -79,7 +106,11 @@ async function probe(origin, check, fetchImpl) {
   for (let index = 0; index < ATTEMPTS; index += 1) {
     const started = performance.now();
     try {
-      const response = await fetchImpl(`${origin}${check.path}`, { redirect: "manual", signal: AbortSignal.timeout(10_000) });
+      const response = await fetchImpl(`${origin}${check.path}`, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(10_000),
+        ...(check.authorization ? { headers: { authorization: check.authorization } } : {}),
+      });
       await response.arrayBuffer();
       attempts.push({ status: response.status, ms: performance.now() - started, location: response.headers.get("location") ?? undefined });
     } catch (error) {
@@ -96,7 +127,7 @@ async function probe(origin, check, fetchImpl) {
  * 반환: { outcome: "ok" | "fail" | "warn", reason, failures }
  */
 export async function runPostDeployCheck({
-  origin, releaseSha, event, deadlineMs, pollMs = 15_000,
+  origin, releaseSha, event, deadlineMs, pollMs = 15_000, ledger = { token: undefined, businessId: undefined }, now = () => new Date(),
   fetchImpl = fetch, compare, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), log = () => {},
 }) {
   const until = performance.now() + deadlineMs;
@@ -125,15 +156,26 @@ export async function runPostDeployCheck({
     await sleep(pollMs);
   }
 
+  const checks = [...SMOKE_CHECKS];
+  const setup = judgeLedgerSetup(ledger);
+  const warnings = setup.warning ? [setup.warning] : [];
+  if (setup.run) {
+    checks.push({
+      label: "장부 조회(기계 토큰)",
+      path: ledgerPath({ businessId: ledger.businessId, ...kstLedgerWindow(now()) }),
+      status: 200,
+      authorization: `Bearer ${ledger.token}`,
+    });
+  }
   const results = [];
-  for (const check of SMOKE_CHECKS) results.push(await probe(origin, check, fetchImpl));
+  for (const check of checks) results.push(await probe(origin, check, fetchImpl));
   const verdict = judgeSmoke(results);
   for (const { check, attempts } of results) {
     log(`${check.label} ${check.path}: ${attempts.map((attempt) => `${attempt.status} ${Math.round(attempt.ms)}ms`).join(", ")}`);
   }
   return verdict.ok
-    ? { outcome: "ok", reason: "반영 확인, 주요 화면·API가 예산 안에 응답한다.", failures: [] }
-    : { outcome: "fail", reason: "반영은 됐지만 주요 화면·API가 기대와 다르게 응답한다.", failures: verdict.failures };
+    ? { outcome: "ok", reason: "반영 확인, 주요 화면·API가 예산 안에 응답한다.", failures: [], warnings }
+    : { outcome: "fail", reason: "반영은 됐지만 주요 화면·API가 기대와 다르게 응답한다.", failures: verdict.failures, warnings };
 }
 
 function gh(args, { input } = {}) {
@@ -169,8 +211,10 @@ async function main() {
     event: process.env.GITHUB_EVENT_NAME,
     deadlineMs: Number(process.env.EATBID_ROLLOUT_DEADLINE_MINUTES ?? "25") * 60_000,
     compare,
+    ledger: { token: process.env.EATBID_PROBE_TOKEN || undefined, businessId: process.env.EATBID_PROBE_BUSINESS_ID || undefined },
     log: (line) => process.stdout.write(`${line}\n`),
   });
+  for (const warning of result.warnings ?? []) process.stdout.write(`::warning title=배포 후 확인::${warning}\n`);
   const summary = `### 배포 후 확인: ${result.outcome}\n\n${result.reason}\n${result.failures.map((failure) => `- ${failure}`).join("\n")}\n`;
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   process.stdout.write(summary);
