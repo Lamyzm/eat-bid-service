@@ -39,6 +39,18 @@ export interface AuctionLedgerFactRecord {
   readonly ownLowestRate: ObservedBidRate | null;
   /** 이 업체의 하한 이상 투찰 중 가장 낮은 투찰률이다. 낙찰은 이 값이 `lowestValidRate`와 같은지로 가린다. */
   readonly ownLowestValidRate: ObservedBidRate | null;
+  /** 하한 이상 투찰을 낸 업체 수다(한 업체의 여러 줄은 하나). 단독입찰 허용안함 공고에서 1곳이면 eaT는 유찰로 닫는다. */
+  readonly validSupplierCount: number;
+  /**
+   * 단독입찰 처리 방법(`eat:solo-bid-method`)이다. eat-v4 전에 해석된 공고는 관측되지 않아 null이고, 그것은 "허용함"이 아니라
+   * 모름이다(AGENTS 3, EAT-249). 원천 코드 `001` 허용함, `002` 허용안함 둘뿐이다(docs/audit-source census).
+   */
+  readonly soloBid: "allowed" | "not-allowed" | null;
+  /**
+   * 이 요약 revision에 eaT가 낸 낙찰 결정(`core.award_decision`)이다. 관측되지 않았으면 null이다. 관측된 결정은 우리 계산(하한 위
+   * 최저)보다 앞선다 — 적격심사·낙찰자 승계처럼 명단 열로는 설명되지 않는 낙찰이 있기 때문이다.
+   */
+  readonly awardDecision: { readonly supplierPartyId: bigint; readonly awardedRate: ObservedBidRate } | null;
 }
 
 /** 학습 맞춤이 켜졌던 구간 하나다. 끄지 않았으면 `disabledAt`이 null이다. */

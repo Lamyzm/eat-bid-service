@@ -1,5 +1,6 @@
 /**
- * @module 책임: 공고 장부 port를 활성 회차 요약·명단 투찰률·학습 맞춤 켜짐 이력에 대한 집합 SQL로 구현한다.
+ * @module 책임: 공고 장부 port를 활성 회차 요약·명단 투찰률·단독입찰 처리 방법·낙찰 결정·학습 맞춤 켜짐 이력에 대한 집합 SQL로
+ * 구현한다.
  *
  * 사업장별과 기관별은 회차를 고르는 FROM 조각만 다르고, 회차 하나의 사실(하한 위 최저·명단 줄 수)과 업체 하나의 사실(최저 투찰)은
  * 같은 SQL이 센다. 회차 사실은 업체와 곱하기 전에 한 번만 센다 — 기관별 장부는 회차 × 사업장이라 곱한 뒤 세면 같은 명단을 사업장
@@ -14,6 +15,7 @@ import type {
   AuctionLedgerWindow,
   LearnedPickEnablementInterval,
 } from "../../application/auction-ledger-reader";
+import { latestRevisionOrder } from "../../../../platform/database/latest-revision-order";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../platform/database/unit-of-work";
 import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
@@ -41,7 +43,16 @@ type FactRow = Readonly<{
   own_bid_count: number | string;
   own_lowest_rate: string | null;
   own_lowest_valid_rate: string | null;
+  valid_supplier_count: number | string;
+  solo_bid_code: string | null;
+  award_supplier_party_id: string | bigint | null;
+  award_rate: string | null;
 }>;
+
+/** 단독입찰 처리 방법 체계다. 코드 뜻은 원천이 함께 준 라벨(`단독입찰 허용함`/`단독입찰 허용안함`)로 확인했다(docs/audit-source census). */
+const SOLO_BID_SCHEME = "eat:solo-bid-method";
+const SOLO_BID_ALLOWED = "001";
+const SOLO_BID_NOT_ALLOWED = "002";
 
 type EnablementRow = Readonly<{
   supplier_party_id: string | bigint;
@@ -76,17 +87,40 @@ function ledgerFactsSql(selectedRounds: SQL, window: AuctionLedgerWindow, suppli
              summary.base_amount, summary.planned_amount, summary.currency, summary.floor_rate,
              -- 명단 블록을 관측하지 못한 revision은 줄 수가 null이다. 0곳과 모름을 가른다.
              revision.roster_submission_count is not null as roster_observed,
-             roster.bidder_count, roster.lowest_valid_rate
+             roster.bidder_count, roster.lowest_valid_rate, roster.valid_supplier_count,
+             solo_bid.code as solo_bid_code,
+             award.supplier_party_id as award_supplier_party_id, award.awarded_rate as award_rate
         from ${selectedRounds}
         join core.auction_revision revision on revision.auction_revision_id = summary.auction_revision_id
         cross join lateral (
           select count(*)::integer as bidder_count,
                  -- 낙찰자는 개찰 1순위(RNK)가 아니라 하한 이상 투찰 중 가장 낮은 투찰이다. 투찰률 축에서 나눗셈 없이 가린다.
-                 min(bid.bid_rate) filter (where ${usableRate(sql`bid`)} and bid.bid_rate >= summary.floor_rate) as lowest_valid_rate
+                 min(bid.bid_rate) filter (where ${usableRate(sql`bid`)} and bid.bid_rate >= summary.floor_rate) as lowest_valid_rate,
+                 -- 단독입찰 판정은 줄이 아니라 업체 수로 한다. 한 업체가 두 줄을 내도 혼자 들어온 공고다.
+                 count(distinct bid.supplier_party_id)
+                   filter (where ${usableRate(sql`bid`)} and bid.bid_rate >= summary.floor_rate)::integer as valid_supplier_count
             from core.bid_submission bid
            where bid.auction_revision_id = summary.auction_revision_id
              and bid.opened_at = summary.opened_at
         ) roster
+        -- 단독입찰 처리 방법은 상세 해석의 코드라 명단 revision이 아니라 같은 공고의 최신 상세 해석에서 읽는다(맞춤 시장 목록과
+        -- 같은 계보). 관측한 revision이 없으면 null이고 장부는 그것을 모름으로 판정한다.
+        left join lateral (
+          select solo_value.code
+            from core.auction_revision detail
+            join core.auction_revision_code_value solo_role
+              on solo_role.auction_revision_id = detail.auction_revision_id
+             and solo_role.role = 'solo_bid_method'
+            join core.code_value solo_value on solo_value.code_value_id = solo_role.code_value_id
+            join core.code_scheme solo_scheme
+              on solo_scheme.code_scheme_id = solo_value.code_scheme_id
+             and solo_scheme.namespace = ${SOLO_BID_SCHEME}
+           where detail.auction_attempt_id = summary.auction_attempt_id
+           order by ${latestRevisionOrder("detail")}
+           limit 1
+        ) solo_bid on true
+        -- eaT가 이 명단 revision에 낸 낙찰 결정이다(revision마다 하나, unique). 명단 화면과 같은 연결이다.
+        left join core.award_decision award on award.auction_revision_id = summary.auction_revision_id
        where summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
          -- 격리된 회차는 화면이 읽지 않는다(EAT-199). 개찰 시각이 없는 회차는 결과가 없다.
          and summary.quarantine_reason is null
@@ -110,7 +144,9 @@ function ledgerFactsSql(selectedRounds: SQL, window: AuctionLedgerWindow, suppli
            rounds.floor_rate::text as floor_rate, rounds.roster_observed, rounds.bidder_count,
            rounds.lowest_valid_rate::text as lowest_valid_rate,
            coalesce(own.bid_count, 0) as own_bid_count, own.lowest_rate::text as own_lowest_rate,
-           own.lowest_valid_rate::text as own_lowest_valid_rate
+           own.lowest_valid_rate::text as own_lowest_valid_rate,
+           rounds.valid_supplier_count, rounds.solo_bid_code,
+           rounds.award_supplier_party_id, rounds.award_rate::text as award_rate
       from rounds
       cross join unnest(${parties}) as party(supplier_party_id)
       left join own
@@ -176,7 +212,23 @@ function factOf(row: FactRow): AuctionLedgerFactRecord {
     ownBidCount: count(row.own_bid_count),
     ownLowestRate: observedBidRateValue(row.own_lowest_rate),
     ownLowestValidRate: observedBidRateValue(row.own_lowest_valid_rate),
+    validSupplierCount: count(row.valid_supplier_count),
+    soloBid: soloBidOf(row.solo_bid_code),
+    awardDecision: awardDecisionOf(row),
   };
+}
+
+/** 체계 밖 코드가 오면 모름으로 읽는다. 새 코드의 뜻을 허용함·허용안함 어느 쪽으로도 추측하지 않는다(AGENTS 3). */
+function soloBidOf(code: string | null): AuctionLedgerFactRecord["soloBid"] {
+  if (code === SOLO_BID_ALLOWED) return "allowed";
+  if (code === SOLO_BID_NOT_ALLOWED) return "not-allowed";
+  return null;
+}
+
+function awardDecisionOf(row: FactRow): AuctionLedgerFactRecord["awardDecision"] {
+  const rate = observedBidRateValue(row.award_rate);
+  if (row.award_supplier_party_id === null || rate === null) return null;
+  return { supplierPartyId: bigintValue(row.award_supplier_party_id), awardedRate: rate };
 }
 
 async function rowsOf<Row>(snapshot: TransactionHandle, query: SQL): Promise<Row[]> {

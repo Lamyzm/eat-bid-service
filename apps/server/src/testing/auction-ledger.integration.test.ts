@@ -35,6 +35,35 @@ const openedSeed = `
    where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8102;
 `;
 
+/**
+ * 단독입찰 처리 방법을 회차마다 정한다(8101은 학습 값이 입력 변화로 막히지 않게 새 해석 9111에도 같은 코드). 8101은 허용함이라 하한 위 한 곳(내 업체)이 그대로 낙찰이고, 8102는 허용안함인데 다른 업체가
+ * 하한 위 90.500 한 줄을 더 낸다 — 하한 위 최저만 세면 낙찰이지만 eaT는 혼자 들어온 공고를 유찰로 닫는다.
+ */
+const soloBidSeed = `
+  insert into core.code_scheme (code_scheme_id, namespace, owner, version_policy, valid_time_policy)
+  overriding system value
+  values (7600, 'eat:solo-bid-method', 'aT', 'source-managed', 'effective-dated');
+  insert into core.code_value (code_value_id, code_scheme_id, code)
+  overriding system value
+  values (7601, 7600, '001'), (7602, 7600, '002');
+  insert into core.auction_revision_code_value (auction_revision_id, code_value_id, role)
+  values (9101, 7601, 'solo_bid_method'), (9111, 7601, 'solo_bid_method'), (9102, 7602, 'solo_bid_method');
+  insert into core.bid_submission
+    (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal,
+     source_supplier_account_id, supplier_party_id, submitted_at, amount, effective_amount,
+     currency, bid_rate, rank, source_status_code_value_id, observation_id)
+  values (9102, 8102, '2026-09-06T05:00:00Z', 2, 7802, 7702, null,
+      43600000.00, 43600000.00, 'KRW', 90.500, 3, 7201, 6102);
+`;
+
+/** eaT가 8102를 다른 업체(7702)의 90.500으로 낙찰했다고 관측한 결정이다. */
+const awardSeed = `
+  insert into core.award_decision
+    (auction_revision_id, auction_attempt_id, awarded_roster_ordinal, source_supplier_account_id, supplier_party_id,
+     awarded_at, awarded_amount, currency, awarded_rate, runner_up_rate, source_status_code_value_id, observation_id)
+  values (9102, 8102, 2, 7802, 7702, '2026-09-06T00:00:00Z', 43600000.00, 'KRW', 90.500, null, 7202, 6102);
+`;
+
 /** 2026-09 개찰 달 모형 하나와 그 위 값 build 하나를 활성으로 둔다. 학습 맞춤 통합 테스트와 같은 모양이다. */
 const learnedSeed = `
   insert into mart.build (build_id, mart_name, source_release_id, calc_version, builder_version, status, as_of, started_at)
@@ -70,6 +99,7 @@ const ledgerDatabase = disposableDatabase({
   seed: async (owner) => {
     await seedOwnBid(owner, { beforeActivation: async (client) => { await client.unsafe(openedSeed); } });
     await owner.unsafe(learnedSeed);
+    await owner.unsafe(soloBidSeed);
   },
 });
 
@@ -132,12 +162,43 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         // 90.000 × 0.9956 = 89.604%
         eatbid: { state: "value", value: { rate: pct("89.6040"), amount: won("448020.00") }, modelVersion: "207040fa1412" },
       });
-      // 8102는 내 업체가 넣지 않았고 하한 위 투찰이 없어 유찰이다. 값은 이용권 안이라 학습 값을 싣는다.
+      // 8102는 내 업체가 넣지 않았고 하한 위가 다른 업체 한 곳뿐인데 단독입찰 허용안함이라 유찰이다. 값은 이용권 안이라 학습 값을 싣는다.
       expect(response.rows[1]).toMatchObject({
         auctionId: "8102",
         own: null,
         outcome: { state: "failed" },
         eatbid: { state: "value", value: { rate: pct("88.3620"), amount: won("441810.00") } },
+      });
+    });
+  }, 240_000);
+
+  test("eaT 낙찰 결정이 관측된 회차는 단독입찰 유찰 계산보다 그 결정을 결과로 싣는다", async () => {
+    await ledgerDatabase.withDatabase(async ({ api, owner }) => {
+      await owner.unsafe(awardSeed);
+      const database = drizzle({ client: api });
+      const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
+      const { workspace, principalId } = await account.initializeAccount({ subject: "ledger-310-award", workspaceName: "낙찰 결정 워크스페이스" });
+      await account.registerBusiness({ workspaceId: workspace.workspaceId, principalId, businessNumber: myBusinessNumber });
+      const snapshot = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
+      const useCase = new GetAuctionLedger(
+        snapshot,
+        new DrizzleRegisteredBusinessReader(),
+        new DrizzleAuctionLedgerReader(),
+        new DrizzleLearnedPickReader(database),
+        fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
+      );
+      const ledger = await Effect.runPromise(useCase.execute({
+        workspaceId: workspace.workspaceId,
+        scope: { kind: "organization", organizationId: TARGET_ORGANIZATION_ID, months: 12 },
+      }));
+      const response = auctionLedgerV1ResponseSchema.parse(toAuctionLedgerResponse(ledger));
+      expect(response.calculationVersion).toBe("auction-ledger-2");
+      expect(response.counts).toEqual({ rows: 2, awarded: 2, failed: 0, undetermined: 0 });
+      // 90.500 × 1.98 = 179.19% — 계산이 아니라 관측된 낙찰 투찰률을 기초금액 대비로 옮긴 값이다.
+      expect(response.rows[1]).toMatchObject({
+        auctionId: "8102",
+        own: null,
+        outcome: { state: "awarded", winning: { rate: { value: "179.1900", unit: "percentage-points" } } },
       });
     });
   }, 240_000);

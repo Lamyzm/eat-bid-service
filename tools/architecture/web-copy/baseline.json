@@ -38,7 +38,6 @@
     "apps/web/src/app/(workspace)/review/_features/review-board/ui/review-summary.tsx",
     "apps/web/src/app/(workspace)/review/_widgets/review-screen.tsx",
     "apps/web/src/app/(workspace)/seats/_widgets/seats-frame.tsx",
-    "apps/web/src/app/(workspace)/today/_model/present-open-auctions.ts",
     "apps/web/src/entities/bid-figure/bid-figure-line.tsx",
     "apps/web/src/entities/floor-line/floor-entry.ts",
     "apps/web/src/entities/market-pick-record/market-pick-record.ts"
@@ -49,5 +48,6 @@
     "apps/web/src/app/(workspace)/floor/_features/floor-months/ui/chance-card.tsx",
     "apps/web/src/app/(workspace)/floor/_features/floor-months/ui/months-panel.tsx",
     "apps/web/src/app/(workspace)/floor/_widgets/floor-screen.tsx"
-  ]
+  ],
+  "copy-screen-word": []
 }

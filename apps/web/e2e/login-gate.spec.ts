@@ -11,7 +11,7 @@ const AUCTION_ID = '9007199254740993';
 // 이 스위트만 로그인 상태를 비운다. 나머지 스위트는 config의 storageState로 로그인해 있다.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test('미로그인 브라우저는 오늘 화면 대신 로그인 화면을 본다', async ({ page }) => {
+test('미로그인 브라우저는 결과 화면 대신 로그인 화면을 본다', async ({ page }) => {
   await page.goto('/today');
   await expect(page).toHaveURL(/\/login\?next=%2Ftoday$/);
   await expect(page.getByRole('button', { name: 'Google로 로그인' })).toBeVisible();

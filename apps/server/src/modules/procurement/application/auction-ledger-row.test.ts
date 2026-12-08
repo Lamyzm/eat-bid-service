@@ -28,6 +28,9 @@ function fact(overrides: Partial<AuctionLedgerFactRecord> = {}): AuctionLedgerFa
     ownBidCount: 2,
     ownLowestRate: rate("89.001"),
     ownLowestValidRate: null,
+    validSupplierCount: 2,
+    soloBid: "not-allowed",
+    awardDecision: null,
     ...overrides,
   };
 }
@@ -95,6 +98,45 @@ describe("공고 장부 한 줄 판정", () => {
     const unknownFloor = ledgerRow(fact({ floorRate: null }), 3n, eatbid);
     expect(unknownFloor.own?.belowFloor).toBeNull();
     expect(unknownFloor.floor).toBeNull();
+  });
+
+  test("하한 위가 한 곳뿐이면 단독입찰 허용안함은 유찰, 허용함은 낙찰, 모르면 판정 불가다", () => {
+    const eatbid = { state: "none", reason: "not-computed" } as const;
+    const solo = (soloBid: AuctionLedgerFactRecord["soloBid"]) => ledgerRow(
+      fact({ validSupplierCount: 1, ownLowestValidRate: rate("90.002"), soloBid }),
+      3n,
+      eatbid,
+    );
+    expect(solo("not-allowed").outcome).toEqual({ state: "failed" });
+    // 유찰이면 혼자 하한 위였던 내 값도 낙찰이 아니다.
+    expect(solo("not-allowed").own?.won).toBe(false);
+    expect(solo("allowed").outcome.state).toBe("awarded");
+    expect(solo("allowed").own?.won).toBe(true);
+    expect(solo(null).outcome).toEqual({ state: "undetermined" });
+    expect(solo(null).own?.won).toBe(false);
+  });
+
+  test("eaT 낙찰 결정이 관측돼 있으면 하한 위 최저 계산보다 그 결정이 결과이고 낙찰 업체도 그 결정으로 가린다", () => {
+    const eatbid = { state: "none", reason: "not-computed" } as const;
+    // 하한 위 최저는 내 업체(90.002)지만 eaT는 다른 업체의 90.500을 낙찰로 냈다.
+    const decided = ledgerRow(fact({
+      ownLowestValidRate: rate("90.002"),
+      awardDecision: { supplierPartyId: 7702n, awardedRate: rate("90.500") },
+    }), 3n, eatbid);
+    expect(decided.outcome).toEqual({
+      state: "awarded",
+      // 90.500 × 0.99 = 89.595%
+      winning: { rate: baseRelativeBidRate(canonicalDecimal("89.5950", 4)), amount: money("895950.00") },
+    });
+    expect(decided.own?.won).toBe(false);
+    // 단독입찰 허용안함·하한 위 한 곳이어도 eaT가 낙찰로 냈으면 낙찰이다.
+    const soloAwarded = ledgerRow(fact({
+      validSupplierCount: 1,
+      ownLowestValidRate: rate("90.002"),
+      awardDecision: { supplierPartyId: 7701n, awardedRate: rate("90.002") },
+    }), 3n, eatbid);
+    expect(soloAwarded.outcome.state).toBe("awarded");
+    expect(soloAwarded.own?.won).toBe(true);
   });
 
   test("예정가격을 모르면 판정은 하되 기초금액 대비 %와 금액은 싣지 않는다", () => {
