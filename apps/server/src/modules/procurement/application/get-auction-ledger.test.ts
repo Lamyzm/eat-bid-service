@@ -143,7 +143,7 @@ describe("공고 장부 use case", () => {
   test("남의 사업장과 없는 사업장, 없는 기관은 typed failure로 닫는다", async () => {
     const forbidden = await harness({ lookup: { kind: "forbidden" } }).run(businessScope());
     const missing = await harness({ lookup: { kind: "not-found" } }).run(businessScope());
-    const organization = await harness({ organizationExists: false }).run({ kind: "organization", organizationId: 99n, months: 12 });
+    const organization = await harness({ organizationExists: false }).run({ kind: "organization", organizationId: 99n, months: 12, withWinner: false });
     expect(forbidden._tag === "Left" && forbidden.left instanceof RegisteredBusinessForbidden).toBe(true);
     expect(missing._tag === "Left" && missing.left instanceof RegisteredBusinessNotFound).toBe(true);
     expect(organization._tag === "Left" && organization.left instanceof OrganizationNotFound).toBe(true);
@@ -172,7 +172,7 @@ describe("공고 장부 use case", () => {
       ],
       enablements: [enabled],
     });
-    const result = await run({ kind: "organization", organizationId: 41n, months: 12 });
+    const result = await run({ kind: "organization", organizationId: 41n, months: 12, withWinner: false });
     expect(calls.byOrganization).toEqual([{ organizationId: 41n, supplierPartyIds: [7701n, 7702n] }]);
     expect(calls.learned).toEqual([{ supplierPartyId: 7701n, auctionAttemptIds: [1n] }]);
     if (result._tag !== "Right") throw new Error("기관별 장부가 실패했다");
@@ -189,7 +189,7 @@ describe("공고 장부 use case", () => {
     const facts = [fact(1n, 7701n), fact(1n, 7702n, { ownBidCount: 0, ownLowestRate: null, ownLowestValidRate: null })];
     const options = { businesses: [linked(3n, 7701n), linked(5n, 7702n)], facts };
     const byBusiness = await harness(options).run(businessScope());
-    const byOrganization = await harness(options).run({ kind: "organization", organizationId: 41n, months: 12 });
+    const byOrganization = await harness(options).run({ kind: "organization", organizationId: 41n, months: 12, withWinner: false });
     if (byBusiness._tag !== "Right" || byOrganization._tag !== "Right") throw new Error("장부가 실패했다");
     const key = (row: { auctionAttemptId: bigint; registeredBusinessId: bigint }) => `${row.auctionAttemptId}:${row.registeredBusinessId}`;
     const fromOrganization = new Map(byOrganization.right.rows.map((row) => [key(row), row]));

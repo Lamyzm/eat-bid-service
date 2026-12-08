@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { auctionLedgerV1Operations, businessAuctionLedgerQuerySchema } from "./auction-ledger.operations";
+import {
+  auctionLedgerV1Operations,
+  businessAuctionLedgerQuerySchema,
+  organizationAuctionLedgerQuerySchema,
+} from "./auction-ledger.operations";
 import { auctionLedgerV1ResponseSchema } from "./auction-ledger.response";
 
 const rate = (value: string) => ({ value, unit: "percentage-points" as const });
@@ -66,5 +70,16 @@ describe("공고 장부 계약", () => {
       .toEqual(["me", "businesses/:businessId/auction-ledger"]);
     expect([getOrganizationAuctionLedger.controllerPath, getOrganizationAuctionLedger.handlerPath])
       .toEqual(["me", "organizations/:organizationId/auction-ledger"]);
+  });
+
+  test("기관별 장부는 include=winner로만 낙찰 업체 칸을 받고 그 칸이 없는 옛 응답도 그대로 읽는다", () => {
+    expect(organizationAuctionLedgerQuerySchema.parse({})).toEqual({});
+    expect(organizationAuctionLedgerQuerySchema.parse({ include: "winner" })).toEqual({ include: "winner" });
+    expect(() => organizationAuctionLedgerQuerySchema.parse({ include: "roster" })).toThrow();
+    const withRow = (patch: Record<string, unknown>) => ({ ...response, rows: [{ ...row, ...patch }] });
+    expect(auctionLedgerV1ResponseSchema.parse(response).rows[0]?.winner).toBeUndefined();
+    expect(auctionLedgerV1ResponseSchema.parse(withRow({ winner: { name: "외부 업체" } })).rows[0]?.winner).toEqual({ name: "외부 업체" });
+    expect(auctionLedgerV1ResponseSchema.parse(withRow({ winner: null })).rows[0]?.winner).toBeNull();
+    expect(() => auctionLedgerV1ResponseSchema.parse(withRow({ winner: { name: "" } }))).toThrow();
   });
 });

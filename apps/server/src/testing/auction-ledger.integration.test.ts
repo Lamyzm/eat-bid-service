@@ -134,7 +134,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
       const businessId = registered.business.registeredBusinessId;
 
       const byBusiness = await read({ kind: "business", registeredBusinessId: businessId, fromMonth: kstMonth("2026-09"), throughMonth: kstMonth("2026-09") });
-      const byOrganization = await read({ kind: "organization", organizationId: TARGET_ORGANIZATION_ID, months: 12 });
+      const byOrganization = await read({ kind: "organization", organizationId: TARGET_ORGANIZATION_ID, months: 12, withWinner: false });
 
       // 사업장별은 내 업체가 요약 revision 명단에 줄을 낸 8101 하나다. 기관별은 개찰 시각이 있는 8101·8102를 사업장마다 싣는다.
       expect(byBusiness.rows.map((row) => row.auctionAttemptId)).toEqual([8101n]);
@@ -175,6 +175,8 @@ describe("공고 장부 PostgreSQL 읽기", () => {
   test("eaT 낙찰 결정이 관측된 회차는 단독입찰 유찰 계산보다 그 결정을 결과로 싣는다", async () => {
     await ledgerDatabase.withDatabase(async ({ api, owner }) => {
       await owner.unsafe(awardSeed);
+      // 이름은 그 업체의 가장 최근 명단 줄 라벨이다. 내 업체(7701) 줄에는 라벨이 없다.
+      await owner.unsafe("update core.bid_submission set supplier_label = '외부 업체' where supplier_party_id = 7702 and auction_revision_id = 9102");
       const database = drizzle({ client: api });
       const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
       const { workspace, principalId } = await account.initializeAccount({ subject: "ledger-310-award", workspaceName: "낙찰 결정 워크스페이스" });
@@ -189,10 +191,12 @@ describe("공고 장부 PostgreSQL 읽기", () => {
       );
       const ledger = await Effect.runPromise(useCase.execute({
         workspaceId: workspace.workspaceId,
-        scope: { kind: "organization", organizationId: TARGET_ORGANIZATION_ID, months: 12 },
+        scope: { kind: "organization", organizationId: TARGET_ORGANIZATION_ID, months: 12, withWinner: true },
       }));
       const response = auctionLedgerV1ResponseSchema.parse(toAuctionLedgerResponse(ledger));
       expect(response.calculationVersion).toBe("auction-ledger-2");
+      // 낙찰 업체는 결과와 같은 길로 고른다 — 8101은 하한 위 최저(내 업체, 라벨 없음), 8102는 관측된 결정의 업체다.
+      expect(response.rows.map((row) => row.winner)).toEqual([{ name: null }, { name: "외부 업체" }]);
       expect(response.counts).toEqual({ rows: 2, awarded: 2, failed: 0, undetermined: 0 });
       // 90.500 × 1.98 = 179.19% — 계산이 아니라 관측된 낙찰 투찰률을 기초금액 대비로 옮긴 값이다.
       expect(response.rows[1]).toMatchObject({
@@ -219,7 +223,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
       );
       const ledger = await Effect.runPromise(useCase.execute({
         workspaceId: workspace.workspaceId,
-        scope: { kind: "organization", organizationId: TARGET_ORGANIZATION_ID, months: 12 },
+        scope: { kind: "organization", organizationId: TARGET_ORGANIZATION_ID, months: 12, withWinner: false },
       }));
       expect(ledger.rows.map((row) => row.eatbid)).toEqual([
         { state: "none", reason: "outside-pass" },
@@ -229,7 +233,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
       expect(ledger.learnedValueBuild).toBeNull();
       const missing = await Effect.runPromise(Effect.flip(useCase.execute({
         workspaceId: workspace.workspaceId,
-        scope: { kind: "organization", organizationId: 999_999n, months: 12 },
+        scope: { kind: "organization", organizationId: 999_999n, months: 12, withWinner: false },
       })));
       expect(missing.name).toBe("OrganizationNotFound");
     });

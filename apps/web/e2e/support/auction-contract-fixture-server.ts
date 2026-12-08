@@ -20,6 +20,7 @@ import { auctionRosterResponse } from './auction-roster-fixture';
 import { floorLinesResponse } from './floor-lines-fixture';
 import { myBidBoardResponse } from './my-bid-board-fixture';
 import { operatorFirmsResponse } from './operator-firms-fixture';
+import { organizationLedgerResponse } from './organization-ledger-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
 import { openAuctionSummaryResponse } from './open-auctions-summary-fixture';
@@ -292,6 +293,10 @@ Bun.serve({
     // 결과·성적 화면은 연결된 사업장마다 공고 장부 12달을 읽는다.
     const ledger = auctionLedgerResponse(request);
     if (ledger) return ledger;
+
+    // 학교 화면(#315)은 숫자 기관 id로 그 학교 공고 장부 12달을 한 번 읽는다. 공고 상세의 기관(41)은 아래 응답기가 답한다.
+    const organizationLedger = organizationLedgerResponse(request);
+    if (organizationLedger) return organizationLedger;
 
     // 공고 상세(#314)는 공고·명단에 더해 기관 장부와 개찰 전 사업장 값을 읽는다. 9001 명단은 아래 회차 명단 응답기보다 먼저 답한다.
     const detail = auctionDetailResponse(request);

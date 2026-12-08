@@ -31,6 +31,7 @@ function rowWire(row: AuctionLedgerRowRecord): AuctionLedgerRowWire {
     eatbid: eatbid.state === "value"
       ? { state: "value", value: valueWire(eatbid.value), modelVersion: eatbid.modelVersion }
       : { state: "none", reason: eatbid.reason },
+    ...(row.winner === undefined ? {} : { winner: row.winner === null ? null : { name: row.winner.label } }),
   };
 }
 
