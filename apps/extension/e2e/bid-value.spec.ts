@@ -76,8 +76,8 @@ test('사이트에 로그인하면 확장이 그 세션으로 이 업체·이 �
   const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702470-0' });
   const panel = await openPanelFor(browser, eat);
 
-  await expect(panel.getByTestId('panel-percent')).toHaveText('89.217%');
-  await expect(panel.getByTestId('panel-won')).toHaveText('3,532,994원');
+  await expect(panel.getByTestId('panel-percent')).toHaveText('88.463%');
+  await expect(panel.getByTestId('panel-won')).toHaveText('3,503,135원');
   // eaT 머리의 업체 이름 글자는 잘려 있다. 패널은 eaT 데이터의 온전한 이름을 보인다.
   await expect(eat.getByTestId('fake-login-firm')).toHaveText('청솔..');
   await expect(panel.getByTestId('panel-firm')).toHaveText('청솔푸드');
@@ -102,18 +102,18 @@ test('사이트에 로그인하면 확장이 그 세션으로 이 업체·이 �
 test('eaT 로그인 업체가 바뀌면 패널의 업체 이름과 값이 그 업체 것으로 바뀐다', async () => {
   const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702470-0' });
   const panel = await openPanelFor(browser, eat);
-  await expect(panel.getByTestId('panel-percent')).toHaveText('89.217%');
+  await expect(panel.getByTestId('panel-percent')).toHaveText('88.463%');
 
   // 같은 탭에서 다른 업체로 다시 로그인한 화면이다.
   await eat.goto(eatUrl({ ...OTTOGI, bidNo: 'E261204-702470-0' }));
   await expect(panel.getByTestId('panel-firm')).toHaveText('오뚜기축산');
-  await expect(panel.getByTestId('panel-percent')).toHaveText('88.641%');
-  await expect(panel.getByTestId('panel-won')).toHaveText('3,510,184원');
+  await expect(panel.getByTestId('panel-percent')).toHaveText('88.127%');
+  await expect(panel.getByTestId('panel-won')).toHaveText('3,489,830원');
 
   // 주소가 그대로인 채 페이지 상태만 바뀌어도(eaT는 한 화면 안에서 틀을 갈아 끼운다) 패널이 따라온다.
   await setFakeEat(eat, CHEONGSOL);
   await expect(panel.getByTestId('panel-firm')).toHaveText('청솔푸드');
-  await expect(panel.getByTestId('panel-percent')).toHaveText('89.217%');
+  await expect(panel.getByTestId('panel-percent')).toHaveText('88.463%');
   await panel.close();
   await eat.close();
 });
@@ -198,7 +198,7 @@ test('목록에서 공고 상세를 열면 같은 탭에서 그 공고의 값으
 
   // 상세를 열면 공고번호 칸 value와 상세 데이터가 바뀐다. DOM 글자 바뀜이 없어도 패널이 따라와야 한다.
   await setFakeEat(eat, { screen: 'bid', bidNo: 'E261204-702470-0' });
-  await expect(panel.getByTestId('panel-percent')).toHaveText('89.217%');
+  await expect(panel.getByTestId('panel-percent')).toHaveText('88.463%');
   await panel.close();
   await eat.close();
 });
@@ -211,7 +211,7 @@ test('전체공고현황에서 연 상세와 마감 공고에서도 값만 보�
   // 전체공고현황 상세에는 금액 칸이 없다. 그래도 같은 공고라 값은 보인다(어디서 넣어야 하는지 알리는 문구는 시안이 정해지면 더한다).
   const viewOnly = await openEat({ ...CHEONGSOL, screen: 'view', bidNo: 'E261204-702470-0' });
   const viewOnlyPanel = await openPanelFor(browser, viewOnly);
-  await expect(viewOnlyPanel.getByTestId('panel-percent')).toHaveText('89.217%');
+  await expect(viewOnlyPanel.getByTestId('panel-percent')).toHaveText('88.463%');
   await expect(viewOnly.getByTestId('fake-amount')).toBeHidden();
   await viewOnlyPanel.close();
   await viewOnly.close();
@@ -219,7 +219,7 @@ test('전체공고현황에서 연 상세와 마감 공고에서도 값만 보�
   // 마감 공고는 eaT가 넣을 수 없다고 판정하지만 금액 칸은 그대로 있다. 확장은 칸을 건드리지 않는다.
   const closed = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702470-0', able: 'N', reason: '연습: 마감된 공고' });
   const closedPanel = await openPanelFor(browser, closed);
-  await expect(closedPanel.getByTestId('panel-percent')).toHaveText('89.217%');
+  await expect(closedPanel.getByTestId('panel-percent')).toHaveText('88.463%');
   await expect(closed.getByTestId('fake-amount')).toBeVisible();
   await expect(closed.getByTestId('fake-amount')).toHaveValue('0');
   await expect(closed.getByTestId('fake-bid-button')).toBeHidden();

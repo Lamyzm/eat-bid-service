@@ -59,7 +59,7 @@ async function otherControls(page: Page): Promise<unknown> {
 test('화면을 열기만 해서는 칸이 그대로고 금액 넣기를 누르면 금액 칸 하나만 바뀌고 다시 읽은 값이 맞다고 보인다', async () => {
   const eat = await openEat(CHEONGSOL);
   const panel = await openPanelFor(browser, eat);
-  await expect(panel.getByTestId('panel-percent')).toHaveText('89.217%');
+  await expect(panel.getByTestId('panel-percent')).toHaveText('88.463%');
   await expect(panel.getByTestId('panel-fill')).toBeEnabled();
   await expect(panel.getByTestId('panel-fill')).toHaveText('청솔푸드 금액 칸에 넣기');
   await expect(eat.getByTestId('fake-amount')).toHaveValue('0');
@@ -68,27 +68,27 @@ test('화면을 열기만 해서는 칸이 그대로고 금액 넣기를 누르�
   await panel.getByTestId('panel-fill').click();
 
   await expect(panel.getByTestId('panel-message')).toHaveText('금액 칸에 들어갔어요');
-  await expect(panel.getByTestId('panel-field-rate')).toHaveText('89.217%');
-  await expect(panel.getByTestId('panel-field')).toHaveText('3,532,994원');
+  await expect(panel.getByTestId('panel-field-rate')).toHaveText('88.463%');
+  await expect(panel.getByTestId('panel-field')).toHaveText('3,503,135원');
   await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 같게 넣음');
   await expect(panel.getByTestId('panel-fill')).toHaveText('청솔푸드 다시 넣기');
-  await expect(eat.getByTestId('fake-amount')).toHaveValue('3,532,994');
+  await expect(eat.getByTestId('fake-amount')).toHaveValue('3,503,135');
   // eaT가 칸 옆에 보이는 %가 패널의 %와 같다. 사장님은 이 %로 맞춘다.
-  await expect(eat.getByTestId('fake-bid-rate')).toHaveText('(연습 투찰률 : 89.217%)');
+  await expect(eat.getByTestId('fake-bid-rate')).toHaveText('(연습 투찰률 : 88.463%)');
   expect(await otherControls(eat)).toEqual(before);
   expect(await eat.evaluate(() => (window as unknown as { fakeEatBidButtonPresses: number }).fakeEatBidButtonPresses)).toBe(0);
   await panel.close();
   await eat.close();
 });
 
-test('소수 넷째 자리 %도 패널과 eaT 칸 옆 표시가 같은 89.217로 보인다', async () => {
+test('소수 넷째 자리 %도 패널과 eaT 칸 옆 표시가 같은 88.463로 보인다', async () => {
   const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702472-0' });
   const panel = await openPanelFor(browser, eat);
-  await expect(panel.getByTestId('panel-percent')).toHaveText('89.217%');
-  await expect(panel.getByTestId('panel-won')).toHaveText('3,533,013원');
+  await expect(panel.getByTestId('panel-percent')).toHaveText('88.463%');
+  await expect(panel.getByTestId('panel-won')).toHaveText('3,503,155원');
   await panel.getByTestId('panel-fill').click();
   await expect(panel.getByTestId('panel-message')).toHaveText('금액 칸에 들어갔어요');
-  await expect(eat.getByTestId('fake-bid-rate')).toHaveText('(연습 투찰률 : 89.217%)');
+  await expect(eat.getByTestId('fake-bid-rate')).toHaveText('(연습 투찰률 : 88.463%)');
   await panel.close();
   await eat.close();
 });
@@ -109,7 +109,7 @@ test('넣을 수 없는 화면에서는 넣기 단추가 없고 복사만 남는
   for (const variant of cases) {
     const eat = await openEat({ ...CHEONGSOL, ...variant });
     const panel = await openPanelFor(browser, eat);
-    await expect(panel.getByTestId('panel-won'), JSON.stringify(variant)).toHaveText('3,532,994원');
+    await expect(panel.getByTestId('panel-won'), JSON.stringify(variant)).toHaveText('3,503,135원');
     await expect(panel.getByTestId('panel-fill'), JSON.stringify(variant)).toHaveCount(0);
     await expect(panel.getByTestId('panel-copy'), JSON.stringify(variant)).toBeEnabled();
     await panel.close();
@@ -155,7 +155,7 @@ test('복사는 쉼표 없는 원 금액을 클립보드에 넣고 eaT 칸은 �
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void copied.push(text) } });
   });
   await panel.getByTestId('panel-copy').click();
-  await expect.poll(() => panel.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual(['3532994']);
+  await expect.poll(() => panel.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual(['3503135']);
   await expect(eat.getByTestId('fake-amount')).toHaveValue('0');
   await panel.close();
   await eat.close();
