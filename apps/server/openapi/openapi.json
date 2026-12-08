@@ -1167,6 +1167,14 @@
           "baseAmount": {
             "$ref": "#/components/schemas/Money"
           },
+          "beforePass": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerBeforePass"
+              }
+            ],
+            "nullable": true
+          },
           "bidderCount": {
             "$ref": "#/components/schemas/NonNegativeCount"
           },
@@ -1586,6 +1594,32 @@
         ],
         "type": "object"
       },
+      "AuctionLedgerBeforePass": {
+        "additionalProperties": false,
+        "properties": {
+          "modelVersion": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "trainingFromMonth": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "trainingThroughMonth": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "value": {
+            "$ref": "#/components/schemas/AuctionLedgerValue"
+          }
+        },
+        "required": [
+          "value",
+          "modelVersion",
+          "trainingFromMonth",
+          "trainingThroughMonth"
+        ],
+        "type": "object"
+      },
       "AuctionLedgerEatbid": {
         "oneOf": [
           {
@@ -1732,6 +1766,14 @@
           },
           "baseAmount": {
             "$ref": "#/components/schemas/Money"
+          },
+          "beforePass": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerBeforePass"
+              }
+            ],
+            "nullable": true
           },
           "bidderCount": {
             "$ref": "#/components/schemas/NonNegativeCount"
@@ -11465,6 +11507,16 @@
             "schema": {
               "$ref": "#/components/schemas/KstMonthText"
             }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "before-pass"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -11486,7 +11538,7 @@
                 }
               }
             },
-            "description": "사업장 id나 달 창이 유효하지 않음(시작이 끝보다 늦거나 12달을 넘음)"
+            "description": "사업장 id·달 창·덧붙일 칸이 유효하지 않음(시작이 끝보다 늦거나 12달을 넘음)"
           },
           "401": {
             "content": {

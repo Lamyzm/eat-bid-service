@@ -19,6 +19,8 @@ export interface BusinessAuctionLedgerInput {
   /** KST 달(`2026-01`)이다. 두 달을 모두 포함하고 12달을 넘기지 않는다. */
   readonly fromMonth: string;
   readonly throughMonth: string;
+  /** 참이면 이용권 밖 줄에 미리 낸 값(`beforePass`)을 함께 받는다. 그 칸을 그리는 화면만 켠다(#394). */
+  readonly includeBeforePass?: boolean;
   readonly signal?: AbortSignal;
 }
 
@@ -31,7 +33,11 @@ export async function getBusinessAuctionLedgerWith(
     const response = await request({
       operation,
       path: { businessId: input.businessId },
-      query: { fromMonth: input.fromMonth, throughMonth: input.throughMonth },
+      query: {
+        fromMonth: input.fromMonth,
+        throughMonth: input.throughMonth,
+        ...(input.includeBeforePass === true ? { include: 'before-pass' as const } : {})
+      },
       signal: input.signal
     });
     return { kind: 'ledger', response };
