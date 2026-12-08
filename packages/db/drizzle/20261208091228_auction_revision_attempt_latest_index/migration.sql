@@ -1,0 +1,1 @@
+CREATE INDEX "auction_revision_attempt_latest_idx" ON "core"."auction_revision" ("auction_attempt_id","observation_id" DESC,"auction_revision_id" DESC);

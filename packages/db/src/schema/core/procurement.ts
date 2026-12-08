@@ -9,6 +9,7 @@ import {
   boolean,
   char,
   check,
+  index,
   integer,
   numeric,
   primaryKey,
@@ -83,6 +84,15 @@ export const auctionRevision = coreSchema.table(
     ),
     // 명단·낙찰 행이 들고 있는 attempt가 revision의 attempt와 어긋나지 못하게 하는 복합 FK의 대상이다.
     unique("auction_revision_attempt_pair_key").on(table.auctionRevisionId, table.auctionAttemptId),
+    // attempt별 최신 개정본을 한 번에 찾는 경로다. 정렬이 최신 개정본 규칙(서버 `latest-revision-order.ts`의
+    // 관측 번호 desc, 개정본 번호 desc)과 같아야 `distinct on`·`limit 1` 조회가 정렬 없이 첫 행을 집는다. 위 pair key는
+    // revision이 앞이라 attempt로 찾으면 표 전체를 거꾸로 훑었다(장부 32초, #338). 규칙이 바뀌면 이 순서도 같이 바꾼다.
+    // SQL의 `desc`는 NULLS FIRST가 기본인데 Drizzle `.desc()`만 쓰면 NULLS LAST로 만들어 planner가 정렬 경로로 못 쓴다.
+    index("auction_revision_attempt_latest_idx").on(
+      table.auctionAttemptId,
+      table.observationId.desc().nullsFirst(),
+      table.auctionRevisionId.desc().nullsFirst(),
+    ),
   ],
 );
 
