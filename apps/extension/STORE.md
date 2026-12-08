@@ -29,8 +29,8 @@
   16·32·48·128과 같은 원본 `art/icon.svg`(#240 토큰 주 색 바탕에 흰 `e`)에서 `pnpm --filter @eatbid/extension icons:write`로 만든다.
   PNG는 손으로 고치지 않는다. 대시보드 아이콘 칸에도 이 128 파일을 올린다.
 - **스크린샷**: 1280×800 꽉 채운 그림 둘. `EATBID_STORE_SHOTS_DIR=<폴더> pnpm --filter @eatbid/extension test:e2e e2e/store-shots.spec.ts`가
-  연습 화면(가짜 eaT)과 패널을 나란히 `store-01-value.png`(값)·`store-02-filled.png`(금액 칸에 넣음)로 찍는다. 업체 이름은 `연습 업체`이고
-  진짜 eaT는 열지 않는다. 그림은 저장소에 두지 않고 올릴 때마다 만든다.
+  왼쪽 공고 상세 자리표시와 패널을 나란히 `store-01-value.png`(값)·`store-02-filled.png`(금액 칸에 넣음)로 찍는다. 확장은 연습 화면(가짜
+  eaT)에서 돌고, 왼쪽 그림만 eaT 로고·상표와 입찰 단추 없는 회색 자리표시로 바꾼다. 업체 이름은 `연습 업체`이고 진짜 eaT는 열지 않는다. 그림은 저장소에 두지 않고 올릴 때마다 만든다.
 
 ### 개인정보 보호 관행(Privacy practices)
 
