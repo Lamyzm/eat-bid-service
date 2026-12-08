@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import postgres from "postgres";
@@ -24,12 +24,28 @@ const planDatabase = disposableDatabase({
   },
 });
 
-/** DB 하나를 세 시험이 함께 쓴다. 합성 자료 채우기가 이 검사 시간의 대부분이라 시험마다 다시 세우지 않는다. */
-let database: DisposableDatabase;
+/**
+ * DB 하나를 두 시험이 함께 쓴다. 합성 자료 채우기가 이 검사 시간의 대부분이라 시험마다 다시 세우지 않는다. 처음 쓰는 시험이
+ * 띄운다 — hook에는 시간 제한을 줄 수 없어(bun 타입) 30초 기본 제한에 채우기가 걸리므로, 시험의 시간 제한 안에서 세운다.
+ */
+let opened: Promise<DisposableDatabase> | undefined;
 let release: () => void = () => undefined;
 let finished: Promise<void> = Promise.resolve();
 
+function databaseReady(): Promise<DisposableDatabase> {
+  opened ??= new Promise<DisposableDatabase>((resolveReady, rejectReady) => {
+    finished = planDatabase.withDatabase((database) => {
+      resolveReady(database);
+      return new Promise<void>((resolveDone) => {
+        release = resolveDone;
+      });
+    }).catch(rejectReady);
+  });
+  return opened;
+}
+
 async function check(scenarios = planScenarios): Promise<PlanCheckReport> {
+  const database = await databaseReady();
   const capture: PlanCapture = createPlanCapture(database.apiUrl, productionPlannerSettings());
   const sampler = postgres(database.apiUrl, { max: 1, onnotice: () => undefined });
   try {
@@ -39,23 +55,12 @@ async function check(scenarios = planScenarios): Promise<PlanCheckReport> {
   }
 }
 
-beforeAll(async () => {
-  const ready = new Promise<DisposableDatabase>((resolveReady, rejectReady) => {
-    finished = planDatabase.withDatabase((opened) => {
-      resolveReady(opened);
-      return new Promise<void>((resolveDone) => {
-        release = resolveDone;
-      });
-    }).catch(rejectReady);
-  });
-  database = await ready;
-}, 300_000);
-
 afterAll(async () => {
+  if (opened === undefined) return;
   release();
   await finished;
   await planDatabase.expectOwnedContainersCleanedUp();
-}, 60_000);
+});
 
 describe("화면 읽기 계획 검사(ADR 0084 결정 4, #375)", () => {
   test("운영 규모 통계에서 모든 화면 reader가 waiver 밖 위반·낡은 waiver·도중 실패 없이 계획된다", async () => {
@@ -77,6 +82,7 @@ describe("화면 읽기 계획 검사(ADR 0084 결정 4, #375)", () => {
   });
 
   test("auction_revision_attempt_latest_idx를 지우면 공고 회차 조회가 막힌다(2026-12-08 장부 32초 재현)", async () => {
+    const database = await databaseReady();
     await database.owner.unsafe("drop index core.auction_revision_attempt_latest_idx");
     try {
       const affected = planScenarios.filter((scenario) => /drizzle-auction-(reader|roster-reader)\.ts$/.test(scenario.reader));

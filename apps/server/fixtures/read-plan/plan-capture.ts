@@ -80,7 +80,7 @@ export function createPlanCapture(databaseUrl: string, settings: ReadonlyMap<str
     },
     async explain(statement) {
       const rows = await explainer.unsafe(`explain (format json, verbose) ${statement.text}`, statement.parameters as never[]);
-      const plan = (rows[0] as { "QUERY PLAN": readonly { Plan: PlanNode }[] } | undefined)?.["QUERY PLAN"]?.[0]?.Plan;
+      const plan = (rows[0] as unknown as { "QUERY PLAN": readonly { Plan: PlanNode }[] } | undefined)?.["QUERY PLAN"]?.[0]?.Plan;
       if (plan === undefined) throw new Error(`EXPLAIN이 계획을 돌려주지 않았다: ${statement.text.slice(0, 120)}`);
       return plan;
     },
