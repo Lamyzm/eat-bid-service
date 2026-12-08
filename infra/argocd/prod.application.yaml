@@ -4,7 +4,8 @@ metadata:
   name: eatbid
   namespace: argocd
 spec:
-  project: default
+  # sync window(백업 동안 동기화 금지)를 다른 앱과 나누지 않도록 전용 프로젝트에 둔다(ADR 0087, eatbid.appproject.yaml).
+  project: eatbid
   source:
     repoURL: https://github.com/Lamyzm/eat-bid-service
     # 운영이 보는 ref는 `main`이 아니라 기계가 소유한 `deploy/prod`다. `main`은 서버가 보호해 pull

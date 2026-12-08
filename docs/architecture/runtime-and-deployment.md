@@ -121,7 +121,7 @@ semaphore key 분리다 — 스케줄 수집은 `eatbid-source-live`, backfill�
 | `poll-open` | 오늘 하루 | CLI가 `--as-of`에서 번역, 인자로 주면 거부 |
 | `poll-results` | 오늘 하루 | poll-open과 같다. CLI가 `--as-of`에서 번역, 인자로 주면 거부 |
 | `daily-reconcile` | 오늘-6일 ~ 오늘 | CLI가 `--as-of`에서 번역, 인자로 주면 거부 |
-| `backfill` | 사람이 지정 | `argo submit --from workflowtemplate/eatbid-dataplane --entrypoint backfill-pipeline -p mode=backfill -p start-date=YYYYMMDD -p end-date=YYYYMMDD` |
+| `backfill` | 사람이 지정 | `pnpm ops:backfill -- --start YYYYMMDD --end YYYYMMDD --submit`(진입점·mode·날짜를 한 모양으로 채운다, ADR 0087) |
 
 단계 사이의 정체성은 `discover`가 workflow uid에서 결정적으로 파생해 output parameter로 넘긴다.
 `capture`는 `discover`의 `external-bid-id-chunks`로, `normalize`는 확장된 `capture`의
@@ -332,7 +332,14 @@ release의 목록과 비교해 달라진 공고에만 만든다.** 결정과 요
   Terminate와 결과 보고 완료 표시로 풀고, 주인이 놓은 자물쇠를 아직 기다리는 회차를 깨운다. 이 예약은 전용
   ServiceAccount(Workflow patch·WorkflowTaskResult patch만)로 돌고 자물쇠·DB를 쓰지 않으며 `Replace`다. 이미 끝난
   회차가 남긴 자물쇠는 감시가 critical `stuck-lock`으로 알리고 사람이 [runbook §4.4](../operations/collection-runbook.md)
-  마지막 단계로 푼다.
+  마지막 단계로 푼다. 이 예약은 Argo의 결함을 메우는 것이다. 2026-12 기준 v4.0.16·v4.1.7에도 고쳐지지 않았고 설정으로
+  막을 수도 없다(argoproj/argo-workflows#17865 2번). 고친 버전으로 올리거나 자물쇠를 DB가 쥐게 되면([ADR 0084](../adr/0084-small-transactions-and-database-owned-locks.md))
+  지운다([ADR 0087](../adr/0087-argo-hands-off-operations.md) 결정 5).
+- **끝난 회차는 단계와 무관하게 TTL로 거둔다**(ADR 0087 결정 3). 모든 `ttlStrategy`가 `secondsAfterCompletion`을 갖는다.
+  Argo의 secondsAfterFailure는 `Failed`에만 쓰여서 `Error`로 끝난 회차와 그 실패 파드는 이 값이 없으면 영원히 남는다
+  (2026-10-14 회차가 55일 남았다). 템플릿을 부르는 예약은 템플릿의 TTL을 덮어쓰지 않는다.
+- **템플릿에는 기본 진입점이 없다**(ADR 0087 결정 4). 진입점을 빠뜨린 제출은 Argo 검증에서 바로 거부되고 파드도 자물쇠도
+  만들지 않는다. 예약은 모두 진입점을 적는다.
 - pod는 stateless다. hostPath, 로컬 SQLite, 공유 JSON 파일을 단계 계약으로 쓰지 않는다.
 - 각 실행/관측/로그에 `run_id`, correlation ID, Git SHA, image digest, parser/projector version을 남긴다.
 - 목록 응답의 `TOT_CNT`와 실제 발견 건수를 request unit 단위로 정확히 대조한다. 상세 캡처 건수는
@@ -554,14 +561,22 @@ main 병합
   회차를 기다리지 않는다. 쓰인 증거는 태그 메시지에 남고, 태그 빌드의 `test` job은 같은 증거가 있으면 validate와
   겹치는 시험을 건너뛴다(ADR 0080). 장애를 고치는 배포까지 막으면 안 되므로 `--hotfix "<사유>"`를 주면 통과하되,
   사유가 annotated tag 메시지에 남는다(EAT-242). 증거가 없는 hotfix 태그는 빌드에서 시험 전부를 돈다.
-- **마이그레이션이 든 릴리스는 동기화 시점을 고르고 미리 돌려 본다(2026-10-07, EAT-316·317).** v0.1.64~66에서
+- **동기화 시각은 Argo CD가 지킨다(2026-12-09, [ADR 0087](../adr/0087-argo-hands-off-operations.md)).** 운영
+  Application은 전용 AppProject `eatbid`(`infra/argocd/eatbid.appproject.yaml`)에 있다. deny sync window 둘이
+  자동 동기화를 미룬다. 하나는 매시 :00부터 37분으로 백업 동안이다. 다른 하나는 07·12·16·20시 :35부터 30분으로 과거 기록 mart 동안이다.
+  창 안에서 끝난 빌드는 창이 닫히는 순간 반영된다. 창이 열리기 전에 시작한 동기화는 끝까지 간다(`syncOverrun`). 사람의
+  장애 동기화는 창 안에서도 된다(`manualSync`). 그 대가로 마이그레이션 없는 릴리스의 반영이 평균 십여 분 늦어진다.
+- **예약 멈춤은 Git이 소유한다**(ADR 0087 결정 2). 동기화는 kubectl로 바꾼 `suspend`를 Git 값으로 되돌린다. 이것은
+  GitOps의 정상 동작이고 `ignoreDifferences`로 빼지 않는다. 예약 멈춤은 매니페스트의 `suspend`를 바꾸는 PR로만 한다
+  ([ADR 0084](../adr/0084-small-transactions-and-database-owned-locks.md) 결정 기록 2).
+- **마이그레이션이 든 릴리스는 시각을 고르고 미리 돌려 본다(2026-10-07, EAT-316·317).** v0.1.64~66에서
   세 번 막혔다.
-  - migration Job은 `lock_timeout` 5초다. 백업(pg_dump, 매시 :05부터 약 31분)이 모든 표에 ACCESS SHARE를 쥐는
+  - migration Job은 `lock_timeout` 5초다. 백업(pg_dump, 매시 :05부터 약 30분)이 모든 표에 ACCESS SHARE를 쥐는
     동안 ALTER는 실패하고, Drizzle이 대기 마이그레이션을 한 트랜잭션으로 적용하므로 같이 대기하던 것까지 모두
-    되감긴다. 그래서 태그 전에 auto-sync를 끄고(빌드가 끝나는 순간 자동 동기화되지 않게) 백업·history marts
-    (07·12·16·20시 :40)·poll-open(평일 08~19시) 사이 빈틈에 수동 동기화한 뒤 다시 켠다. 밤 :37~:59가 가장 넓다.
-    CronWorkflow를 kubectl로 suspend해도 수동 동기화가 git 값(`suspend: false`)으로 되돌리므로 예약 멈춤에 기대지
-    않는다. 동기화 직전 `pg_locks`로 대상 표의 잠금이 비었는지 본다.
+    되감긴다. 백업과 과거 기록 mart는 위 sync window가 피한다. 그래서 auto-sync를 끄지 않는다. 창이 덮지 않는 것은
+    poll-open(평일 08~19시)의 반영 거래와 재처리(4시간마다 :25)의 긴 반영 거래다. 그래서 마이그레이션 릴리스는
+    ADR 0081대로 자동 릴리스가 보류하고, 사람이 그 거래가 없는 시각(평일 밤·주말, 재처리 회차가 끝난 뒤)에 태그한다.
+    창 안의 손 동기화는 마이그레이션 릴리스에 쓰지 않는다. 동기화 직전 `pg_locks`로 대상 표의 잠금이 비었는지 본다.
   - 태그 전에 대기 마이그레이션 SQL을 운영 DB에서 `begin; set local lock_timeout = '5s'; set local role
     eatbid_migrator; …; rollback;`으로 돌려 본다. CI의 일회용 DB는 운영의 소유자·크기·잠금을 재현하지 못한다 —
     레거시 public 표는 소유자가 database 소유자 `eatbid`라 migrator가 지울 수 없었고 CI에는 그 표가 없었다.

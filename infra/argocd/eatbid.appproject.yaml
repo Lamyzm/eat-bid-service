@@ -1,0 +1,63 @@
+# eatbid 운영 Application만 담는 Argo CD 프로젝트다(#362, ADR 0087).
+#
+# 왜 `default`가 아닌가: 같은 Argo CD가 다른 저장소의 앱(뭇별·관측 허브)과 우리 platform 앱(argo-workflows,
+# fluent-bit, openobserve, infisical-secrets-operator)도 돌린다. sync window를 `default`에 걸면 그 앱들도 함께 묶인다.
+# 그래서 이 프로젝트에 eatbid 앱 하나만 담는다. 허용 범위도 우리 저장소와 렌더에 나오는 자리로 좁힌다. 렌더가 새
+# cluster-scoped 종류나 namespace를 내면 계약 시험(infra/tests/test_argocd_project.py)이 먼저 깨진다. 그래서 이
+# 허용 목록이 운영 sync를 몰래 막지 않는다.
+#
+# 적용은 사람이 한다. 이 파일은 deploy/prod를 따라 동기화되지 않는다(Application·AppProject는 부트스트랩 자산이다).
+#   kubectl --context eatbid-prod apply -f infra/argocd/eatbid.appproject.yaml
+#   kubectl --context eatbid-prod apply -f infra/argocd/prod.application.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: eatbid
+  namespace: argocd
+spec:
+  description: eatbid 운영(deploy/prod). 백업 시간에는 자동 동기화를 미룬다(ADR 0087).
+  sourceRepos:
+    - https://github.com/Lamyzm/eat-bid-service
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: eatbid
+    # 감시가 Application을 읽는 Role·RoleBinding만 argocd에 둔다(monitoring-rbac.yaml).
+    - server: https://kubernetes.default.svc
+      namespace: argocd
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+  # 언제 동기화하지 않는가. 사람이 손으로 맞추던 "백업 사이 빈틈"(runtime-and-deployment §5.1)을 Argo CD가 지킨다.
+  # deny 창 안에서는 auto-sync도 selfHeal도 새 동기화를 시작하지 않는다. 창이 닫히면 그때 최신 deploy/prod로 동기화한다.
+  # 공식 문서: https://argo-cd.readthedocs.io/en/stable/user-guide/sync_windows/
+  syncWindows:
+    # 매시 :05 백업(pg_dump)이 약 30분 동안 모든 표에 ACCESS SHARE를 쥔다(2026-12-08 실측 11:05~11:34:55). 그동안
+    # migration Job의 ALTER는 lock_timeout 5초에 걸려 대기 마이그레이션 전체가 되감긴다(2026-10-07 v0.1.64~66).
+    # 창을 :00에 연다. 동기화가 wave 1(migration)에 닿는 몇 분과 마이그레이션 자체가 백업 전에 끝날 여유를 둔다.
+    # :37에 닫는다. 백업 30분에 몇 분 여유를 더한 값이다.
+    - kind: deny
+      schedule: "0 * * * *"
+      duration: 37m
+      timeZone: Asia/Seoul
+      applications: [eatbid]
+      # 장애를 고치는 동기화는 사람이 창을 무시하고 할 수 있다. 사람이 시각을 고르는 일이라 기계가 막지 않는다.
+      # 마이그레이션이 든 릴리스를 창 안에서 손으로 동기화하면 2026-10-07과 같은 되감김이 난다(runbook에 적었다).
+      manualSync: true
+      # 창이 열리기 전에 시작한 동기화는 끝까지 간다. 끊기면 wave 1(migration)만 지나고 wave 3(server·web)이 창이
+      # 닫힐 때까지 37분 밀려 옛 server가 새 스키마를 오래 본다.
+      syncOverrun: true
+      description: "백업(:05, 약 30분) 동안 동기화 금지 — ADR 0087"
+    # 과거 기록 mart(07·12·16·20시 :40, 실측 약 19분)는 mart 표를 새로 만들어 바꿔 끼운다. mart 스키마를 바꾸는
+    # 마이그레이션과 겹치지 않게 한다. :35에 열어 다음 시각의 백업 창(:00)과 이어 붙인다.
+    - kind: deny
+      schedule: "35 7,12,16,20 * * *"
+      duration: 30m
+      timeZone: Asia/Seoul
+      applications: [eatbid]
+      manualSync: true
+      syncOverrun: true
+      description: "과거 기록 mart 빌드 동안 동기화 금지 — ADR 0087"

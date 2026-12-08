@@ -41,6 +41,7 @@
     "contracts:python:generate": "uv run --project apps/dataplane python apps/dataplane/scripts/generate_contract_models.py --write",
     "contracts:python:check": "uv run --project apps/dataplane python apps/dataplane/scripts/generate_contract_models.py --check",
     "workflow:test": "node --test tools/agent-workflow/*.test.mjs",
+    "ops:backfill": "node tools/ops/argo-backfill.mjs",
     "ops:status": "node tools/ops/status.mjs",
     "workflow:pr": "node tools/agent-workflow/cli.mjs pr",
     "workflow:argo-smoke": "node tools/agent-workflow/cli.mjs argo-smoke",

@@ -97,6 +97,7 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0080](0080-release-reuses-same-tree-validation.md) | Accepted | 릴리스는 같은 tree를 초록으로 검증한 validate 회차(main push 또는 병합된 PR)를 증거로 받는다 — `workflow:tag`는 main 회차를 기다리지 않고, 태그 빌드는 validate와 겹치는 시험을 건너뛰며, PR CI의 무거운 job은 서버 시험 shard 셋·dataplane·나머지로 나눠 집계 job이 required 이름을 잇는다(0050 결정 3의 적용, merge queue는 개인 저장소라 불가) |
 | [0081](0081-merge-is-release-without-migrations.md) | Accepted | 마이그레이션 없는 `main` 병합은 자동으로 다음 patch 태그를 만들고 태그 ref에서 build.yml을 dispatch한다 — 마이그레이션·검증 증거 없음은 issue로 보류, promote는 "main이 품고 deploy/prod보다 옛것이 아님", 빌드는 저장소 전체 한 줄(0050 결정 6의 "매 병합마다 움직이면 안 된다" 대체) |
 | [0084](0084-small-transactions-and-database-owned-locks.md) | Accepted | 백필·재처리 반영을 발행 하나 = 거래 하나에서 공고 회차 묶음 커밋 + 체크포인트로 나누고, DB를 지키는 Argo mutex를 PostgreSQL advisory lock으로 옮기며, 매시 pg_dump를 WAL 연속 백업으로 바꾼다(단계 0~5, 각 단계가 없애는 수동 장치 명시) |
+| [0087](0087-argo-hands-off-operations.md) | Accepted | 백업·과거 기록 mart 시간에는 전용 AppProject `eatbid`의 deny sync window가 동기화를 미루고, 예약 멈춤은 Git이 소유하며(ignoreDifferences 없음), 모든 ttlStrategy에 secondsAfterCompletion을 둬 Error 회차도 거두고, WorkflowTemplate의 기본 entrypoint를 없애 손 백필은 `pnpm ops:backfill`로만 낸다 — 자물쇠 풀기 예약은 upstream 결함(#17865)이 열려 있어 남긴다 |
 
 ## 새 ADR 형식
 

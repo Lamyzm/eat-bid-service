@@ -29,6 +29,7 @@ from .cluster_explanations import (
 from .expectations import Violation
 from .explanation import check_failed_explanation
 from .stuck_locks import find_stuck_locks
+from .sync_windows import applications_held_by_deny_window
 
 __all__ = [
     "APPLICATION_RUNBOOK",
@@ -53,6 +54,7 @@ ResourceLister = Callable[[str], Sequence[Mapping[str, Any]]]
 
 NODES_PATH = "/api/v1/nodes"
 APPLICATIONS_PATH = "/apis/argoproj.io/v1alpha1/namespaces/argocd/applications"
+APPPROJECTS_PATH = "/apis/argoproj.io/v1alpha1/namespaces/argocd/appprojects"
 WORKFLOWS_PATH = "/apis/argoproj.io/v1alpha1/namespaces/eatbid/workflows"
 
 CRON_LABEL = "workflows.argoproj.io/cron-workflow"
@@ -205,8 +207,15 @@ def judge_nodes(nodes: Sequence[Mapping[str, Any]]) -> list[Violation]:
     return violations
 
 
-def judge_applications(applications: Sequence[Mapping[str, Any]]) -> list[Violation]:
+def judge_applications(
+    applications: Sequence[Mapping[str, Any]],
+    *,
+    held_by_window: frozenset[str] = frozenset(),
+) -> list[Violation]:
     """`Synced`가 아니거나 `Healthy`가 아닌 Application을 위반으로 돌려준다.
+
+    `held_by_window`는 지금 deny sync window가 동기화를 미루고 있는 앱이다(ADR 0087). 그 앱이 정상인 채
+    `OutOfSync`인 것은 창이 닫히길 기다리는 중이라 위반이 아니다. 창이 닫혀도 남으면 다음 회차가 알린다.
 
     `Synced`가 곧 배포 digest 일치다. Argo CD가 라이브 리소스와 `deploy/prod`의 manifest를 비교해 둔
     답이므로 image digest 드리프트를 여기서 함께 받는다 — 우리가 kustomization을 다시 읽어 비교하면
@@ -239,7 +248,10 @@ def judge_applications(applications: Sequence[Mapping[str, Any]]) -> list[Violat
                 health = str(health_block.get("status") or "unknown")
 
         # `Progressing`은 동기화 도중의 정상 상태다. 회차마다 울리면 배포할 때마다 알림이 온다.
-        if sync != "Synced" or health not in {"Healthy", "Progressing"}:
+        healthy = health in {"Healthy", "Progressing"}
+        if healthy and sync == "OutOfSync" and name in held_by_window:
+            continue
+        if sync != "Synced" or not healthy:
             violations.append(
                 Violation(
                     key=f"argocd-application:{name}",
@@ -289,6 +301,20 @@ def judge_stuck_locks(
     return violations
 
 
+def _held_by_window(
+    list_resources: ResourceLister,
+    applications: Sequence[Mapping[str, Any]],
+    *,
+    now: datetime,
+) -> frozenset[str]:
+    """창을 읽지 못하면 아무 앱도 기다리는 중으로 보지 않는다. 그러면 알림은 창이 없던 때처럼 울린다."""
+    try:
+        projects = list_resources(APPPROJECTS_PATH)
+    except Exception:  # noqa: BLE001 - 창을 모르면 막지 않는 쪽으로 판정한다
+        return frozenset()
+    return applications_held_by_deny_window(projects, applications, now=now)
+
+
 def evaluate_cluster(
     list_resources: ResourceLister, *, now: datetime | None = None
 ) -> list[Violation]:
@@ -306,7 +332,9 @@ def evaluate_cluster(
             "argocd-application",
             "Argo CD Application이 저장소와 같고 정상이다",
             APPLICATION_RUNBOOK,
-            judge_applications,
+            lambda items: judge_applications(
+                items, held_by_window=_held_by_window(list_resources, items, now=moment)
+            ),
         ),
         (
             WORKFLOWS_PATH,
