@@ -94,6 +94,7 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0077](0077-extension-fills-amount-on-user-click.md) | Accepted | 확장은 사용자가 누를 때만 eaT 입찰금액 칸 하나를 채운다(0062 결정 1의 입력 부분 대체, 제출·서명은 사용자) |
 | [0078](0078-browser-extension-as-fourth-deployable.md) | Accepted | 브라우저 확장을 네 번째 배포 단위 `apps/extension`(WXT·MV3·크롬 사이드 패널)으로 — eaT를 아는 칸은 어댑터 하나, 가짜 eaT로 시험, 저장 주소 금지 검사, zip 배포(0008의 "배포 단위 셋" 문장 대체. 결정 6 배포는 [0079](0079-extension-distributed-via-chrome-web-store-unlisted.md)가 대체) |
 | [0079](0079-extension-distributed-via-chrome-web-store-unlisted.md) | Accepted | 확장은 크롬 웹 스토어 비공개 링크로 배포한다 — 스토어 zip은 manifest key를 빼고, id는 스토어 것 하나로, CI가 `wxt submit`(API v2·서비스 계정)으로 제출, 개인정보처리방침은 사이트 `/privacy`(0078 결정 6 대체) |
+| [0080](0080-release-reuses-same-tree-validation.md) | Accepted | 릴리스는 같은 tree를 초록으로 검증한 validate 회차(main push 또는 병합된 PR)를 증거로 받는다 — `workflow:tag`는 main 회차를 기다리지 않고, 태그 빌드는 validate와 겹치는 시험을 건너뛰며, PR CI의 무거운 job은 서버 시험 shard 셋·dataplane·나머지로 나눠 집계 job이 required 이름을 잇는다(0050 결정 3의 적용, merge queue는 개인 저장소라 불가) |
 
 ## 새 ADR 형식
 

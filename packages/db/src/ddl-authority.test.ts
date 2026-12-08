@@ -80,7 +80,9 @@ describe("DDL package 권한 경계", () => {
     expect(root.scripts?.["db:generate"]).toBe("pnpm --filter @eatbid/db db:generate");
     expect(root.scripts?.["db:migrate"]).toBe("pnpm --filter @eatbid/db db:migrate");
     expect(root.scripts?.["db:push"]).toBeUndefined();
-    expect(root.scripts?.test).toContain("pnpm --filter @eatbid/db test");
+    // `test`는 `test:fast`(서버 밖 시험)와 서버 시험으로 나뉜다. CI는 둘을 다른 job에서 돈다(ADR 0080).
+    expect(root.scripts?.test).toContain("pnpm test:fast");
+    expect(root.scripts?.["test:fast"]).toContain("pnpm --filter @eatbid/db test");
   });
 
   test("Drizzle authoring tool을 packages/db 밖의 어느 workspace package에도 두지 않는다", () => {
