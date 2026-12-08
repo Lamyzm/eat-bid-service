@@ -25,10 +25,12 @@
   eatbid 사이트(eatbid.net)에 로그인한 계약 업체만 값을 받습니다.
   ```
 
-- **아이콘**: 128×128 PNG. 아직 없다 — manifest에도 아이콘이 없어 크롬 기본 아이콘이 보인다. 디자인 토큰(#240)으로 만든 뒤 넣는다.
-- **스크린샷**: 1280×800 한 장 이상. #318 B안 패널의 `값` 상태를 연습 화면에서 찍는다
-  (`EATBID_PANEL_SHOTS_DIR=<폴더> pnpm --filter @eatbid/extension test:e2e e2e/panel-shots.spec.ts`가 1366×768로 찍으므로
-  1280×800으로 다시 찍거나 자른다). 진짜 eaT 화면과 다른 업체 정보가 찍히지 않게 한다.
+- **아이콘**: 128×128 PNG `public/icon/128.png`(96×96 그림 + 둘레 16px 투명 여백, 스토어 규격). manifest `icons`·`action`이 쓰는
+  16·32·48·128과 같은 원본 `art/icon.svg`(#240 토큰 주 색 바탕에 흰 `e`)에서 `pnpm --filter @eatbid/extension icons:write`로 만든다.
+  PNG는 손으로 고치지 않는다. 대시보드 아이콘 칸에도 이 128 파일을 올린다.
+- **스크린샷**: 1280×800 꽉 채운 그림 둘. `EATBID_STORE_SHOTS_DIR=<폴더> pnpm --filter @eatbid/extension test:e2e e2e/store-shots.spec.ts`가
+  왼쪽 공고 상세 자리표시와 패널을 나란히 `store-01-value.png`(값)·`store-02-filled.png`(금액 칸에 넣음)로 찍는다. 확장은 연습 화면(가짜
+  eaT)에서 돌고, 왼쪽 그림만 eaT 로고·상표와 입찰 단추 없는 회색 자리표시로 바꾼다. 업체 이름은 `연습 업체`이고 진짜 eaT는 열지 않는다. 그림은 저장소에 두지 않고 올릴 때마다 만든다.
 
 ### 개인정보 보호 관행(Privacy practices)
 
@@ -121,7 +123,7 @@ WXT 안내: https://wxt.dev/guide/essentials/publishing.html
 
 ### 6. 첫 게시
 
-1. 대시보드에서 항목의 빈칸(아이콘·스크린샷 포함)을 채우고 `검토를 위해 제출(Submit for review)`을 누른다.
+1. 대시보드에서 항목의 빈칸(1부의 아이콘·스크린샷 포함)을 채우고 `검토를 위해 제출(Submit for review)`을 누른다.
 2. 심사가 끝나면 `배포` 탭의 비공개 링크 주소를 할아버님 PC 크롬에서 열고 `Chrome에 추가`를 누른다.
 3. 할아버님 PC에 개발자 모드로 깐 옛 eatbid는 3단계의 후속 PR이 배포된 뒤 `chrome://extensions`에서 지운다. 그 전에는 옛 것을
    쓰고, 스토어 것은 그 PR 뒤에 켠다 — 스토어 것은 id가 달라 그 전까지 eatbid 서버가 관측 남기기를 거절한다.
