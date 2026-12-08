@@ -52,6 +52,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/bid-review",
       "/api/v1/me/businesses",
       "/api/v1/me/businesses/{businessId}",
+      // 심화 분석은 참가제한지역 하나의 공고를 이 사업장 기준 장부 줄로 싣는다(#313).
+      "/api/v1/me/businesses/{businessId}/area-analysis",
       // 결과·성적·학교가 같은 공고를 같은 값으로 세는 공고 장부다(#307). 기관별 장부와 같은 줄 규칙이다.
       "/api/v1/me/businesses/{businessId}/auction-ledger",
       "/api/v1/me/businesses/{businessId}/bid-observations",
@@ -111,6 +113,7 @@ describe("canonical OpenAPI 산출물", () => {
         "findMyFloorRegion",
         "getAuctionBidPosition",
         "getAuctionRoster",
+        "getBusinessAreaAnalysis",
         "getBusinessAuctionLedger",
         "getCurrentSession",
         "getMyBidBoard",

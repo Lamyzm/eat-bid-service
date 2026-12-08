@@ -23,8 +23,11 @@ import { MyBidBoardController } from "./presentation/http/my-bid-board.controlle
 import { MyBidReviewController } from "./presentation/http/my-bid-review.controller";
 import { GetMyBidReview } from "./application/get-my-bid-review";
 import { GetAuctionLedger } from "./application/get-auction-ledger";
+import { GetAreaAnalysis } from "./application/get-area-analysis";
+import type { AreaAnalysisReader } from "./application/area-analysis-reader";
 import type { AuctionLedgerReader } from "./application/auction-ledger-reader";
 import { AuctionLedgerController } from "./presentation/http/auction-ledger.controller";
+import { AreaAnalysisController } from "./presentation/http/area-analysis.controller";
 import type { BidReviewReader } from "./application/bid-review-reader";
 import type { RegionPreferenceRepository } from "../account/application/region-preference-repository";
 import { FindAuction } from "./application/find-auction";
@@ -78,6 +81,7 @@ import {
   BID_DISPLAY_LEDGER,
   BID_REVIEW_READER,
   AUCTION_LEDGER_READER,
+  AREA_ANALYSIS_READER,
   ELIGIBILITY_AREA_READER,
   OPEN_AUCTION_READER,
   OPEN_AUCTION_SUMMARY_READER,
@@ -328,6 +332,19 @@ const getAuctionLedgerProvider = {
   ) => new GetAuctionLedger(snapshot, businesses, reader, learned, clock),
 };
 
+// 심화 분석은 등록 사업장 판정·활성 요약 build·지역 회차 사실을 한 스냅샷에서 읽고 줄은 장부 규칙으로 만든다(#313).
+const getAreaAnalysisProvider = {
+  provide: GetAreaAnalysis,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, AREA_ANALYSIS_READER, CLOCK],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    ledger: AuctionLedgerReader,
+    reader: AreaAnalysisReader,
+    clock: Clock,
+  ) => new GetAreaAnalysis(snapshot, businesses, ledger, reader, clock),
+};
+
 const listOpenAuctionsProvider = {
   provide: ListOpenAuctions,
   inject: [OPEN_AUCTION_READER, CLOCK],
@@ -364,6 +381,7 @@ const findMyBidObservationsProvider = {
     BusinessBidValueController,
     MyBidReviewController,
     AuctionLedgerController,
+    AreaAnalysisController,
     MyBidObservationsController,
   ],
   providers: [
@@ -379,6 +397,7 @@ const findMyBidObservationsProvider = {
     getBusinessBidValueProvider,
     getMyBidReviewProvider,
     getAuctionLedgerProvider,
+    getAreaAnalysisProvider,
     findAnalysisTimeSeriesProvider,
     findAnalysisConditionOptionsProvider,
     findAnalysisHistoryProvider,

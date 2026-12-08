@@ -1111,6 +1111,287 @@
         ],
         "type": "object"
       },
+      "AreaAnalysisFirm": {
+        "additionalProperties": false,
+        "properties": {
+          "above": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "below": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "failed": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "submitted": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "supplierPartyId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "unknown": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "won": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "supplierPartyId",
+          "label",
+          "mine",
+          "submitted",
+          "won",
+          "above",
+          "below",
+          "failed",
+          "unknown"
+        ],
+        "type": "object"
+      },
+      "AreaAnalysisRow": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "baseAmount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "bidderCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "businessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "displayBidNo": {
+            "maxLength": 64,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "floor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerValue"
+              }
+            ],
+            "nullable": true
+          },
+          "floorRate": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BidRate"
+              }
+            ],
+            "nullable": true
+          },
+          "openedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "openedMonth": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "organization": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 200,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "organizationId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "organizationId",
+              "label"
+            ],
+            "type": "object"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AuctionLedgerOutcome"
+          },
+          "own": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerOwnBid"
+              }
+            ],
+            "nullable": true
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "auctionId",
+          "businessId",
+          "openedAt",
+          "openedMonth",
+          "organization",
+          "displayBidNo",
+          "title",
+          "baseAmount",
+          "floorRate",
+          "floor",
+          "bidderCount",
+          "outcome",
+          "own"
+        ],
+        "type": "object"
+      },
+      "AreaAnalysisV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "chosenBy": {
+                "enum": [
+                  "request",
+                  "most-submitted"
+                ],
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/components/schemas/EligibilityArea"
+              }
+            },
+            "required": [
+              "value",
+              "chosenBy"
+            ],
+            "type": "object"
+          },
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "basis": {
+            "additionalProperties": false,
+            "properties": {
+              "roundSummaryBuildId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "roundSummaryBuildId"
+            ],
+            "type": "object"
+          },
+          "business": {
+            "additionalProperties": false,
+            "properties": {
+              "businessId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "linked": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "businessId",
+              "linked"
+            ],
+            "type": "object"
+          },
+          "calculationVersion": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "counts": {
+            "additionalProperties": false,
+            "properties": {
+              "awarded": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "failed": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "rows": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "undetermined": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "rows",
+              "awarded",
+              "failed",
+              "undetermined"
+            ],
+            "type": "object"
+          },
+          "firms": {
+            "items": {
+              "$ref": "#/components/schemas/AreaAnalysisFirm"
+            },
+            "maxItems": 21,
+            "type": "array"
+          },
+          "floorRate": {
+            "$ref": "#/components/schemas/BidRate"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AreaAnalysisRow"
+            },
+            "maxItems": 20000,
+            "type": "array"
+          },
+          "window": {
+            "additionalProperties": false,
+            "properties": {
+              "fromMonth": {
+                "$ref": "#/components/schemas/KstMonthText"
+              },
+              "throughMonth": {
+                "$ref": "#/components/schemas/KstMonthText"
+              }
+            },
+            "required": [
+              "fromMonth",
+              "throughMonth"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "asOf",
+          "calculationVersion",
+          "window",
+          "floorRate",
+          "basis",
+          "business",
+          "area",
+          "counts",
+          "rows",
+          "firms"
+        ],
+        "type": "object"
+      },
       "AuctionBidPositionV1Response": {
         "additionalProperties": false,
         "properties": {
@@ -10964,6 +11245,136 @@
           }
         },
         "summary": "등록한 사업자를 내 워크스페이스에서 뺀다. 워크스페이스 owner만 할 수 있고, 행을 지우지 않고 회수 시각을 남긴다. 같은 번호는 다시 등록할 수 있다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/businesses/{businessId}/area-analysis": {
+      "get": {
+        "operationId": "getBusinessAreaAnalysis",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "businessId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          },
+          {
+            "description": "Canonical KST calendar month text as YYYY-MM; the month boundary is Asia/Seoul.",
+            "in": "query",
+            "name": "fromMonth",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/KstMonthText"
+            }
+          },
+          {
+            "description": "Canonical KST calendar month text as YYYY-MM; the month boundary is Asia/Seoul.",
+            "in": "query",
+            "name": "throughMonth",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/KstMonthText"
+            }
+          },
+          {
+            "description": "Canonical bid-rate percentage-points text with exactly three fractional digits, matching numeric(6,3) mart columns; from 0.000 through 100.000.",
+            "in": "query",
+            "name": "floorRate",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/BidRateText"
+            }
+          },
+          {
+            "in": "query",
+            "name": "eligibilityAreaId",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AreaAnalysisV1Response"
+                }
+              }
+            },
+            "description": "심화 분석 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "사업장 id·달 창·하한율·지역 id가 유효하지 않음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정 초기화 미완료 또는 남의 워크스페이스 사업장"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "등록된 사업장 또는 참가제한지역을 찾을 수 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "참가제한지역 하나·하한율 하나의 개찰 공고를 이 사업장 기준 장부 줄로 싣고, 그 지역 업체마다 낙찰·하한 위·하한미달을 센다.",
         "tags": [
           "내 계정과 조건"
         ]
