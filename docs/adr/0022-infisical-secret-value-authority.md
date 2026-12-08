@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-08-31
 - Supersedes: ADR 0012의 SOPS+age 일상 secret 전달 결정
+- Superseded in part by: [ADR 0083](0083-cluster-secrets-delivered-by-infisical-operator.md) — Kubernetes 전달기는
+  ESO가 아니라 이미 운영 중인 Infisical Kubernetes Operator 하나다. 값의 권위와 로컬·CI 전달은 이 ADR이 그대로 소유한다.
 
 ## Context
 

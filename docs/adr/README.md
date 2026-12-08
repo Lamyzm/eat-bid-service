@@ -36,7 +36,7 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0019](0019-nest12-runtime-without-cli.md) | Accepted | Nest 12 runtime은 채택하되 불가능한 CLI/TypeScript peer lane은 분리 |
 | [0020](0020-semantic-values-temporal-zod-contracts.md) | Superseded | 의미 있는 값 타입, Temporal 시간 모델, Zod wire 계약 |
 | [0021](0021-zod-portable-contract-hub.md) | Accepted | Zod portable contract hub와 Python 생성 계약 |
-| [0022](0022-infisical-secret-value-authority.md) | Accepted | Infisical 비밀값 SSOT와 로컬·CI·Kubernetes 전달 경계 |
+| [0022](0022-infisical-secret-value-authority.md) | Accepted | Infisical 비밀값 SSOT와 로컬·CI 전달 경계(Kubernetes 전달기 ESO 결정은 0083이 대체) |
 | [0023](0023-nextjs-web-modular-boundaries.md) | Accepted | Next.js Web 모듈 경계와 계약 소비 (legacy 공존의 baseline 운영은 [0042](0042-legacy-ledger-retirement-and-changed-scope-checks.md)가 대체) |
 | [0024](0024-free-github-tag-gated-publication.md) | Accepted | 무료 GitHub tag 기반 publication gate |
 | [0025](0025-source-release-manifest.md) | Accepted | source release manifest와 봉인된 raw membership |
@@ -96,6 +96,7 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0079](0079-extension-distributed-via-chrome-web-store-unlisted.md) | Accepted | 확장은 크롬 웹 스토어 비공개 링크로 배포한다 — 스토어 zip은 manifest key를 빼고, id는 스토어 것 하나로, CI가 `wxt submit`(API v2·서비스 계정)으로 제출, 개인정보처리방침은 사이트 `/privacy`(0078 결정 6 대체) |
 | [0080](0080-release-reuses-same-tree-validation.md) | Accepted | 릴리스는 같은 tree를 초록으로 검증한 validate 회차(main push 또는 병합된 PR)를 증거로 받는다 — `workflow:tag`는 main 회차를 기다리지 않고, 태그 빌드는 validate와 겹치는 시험을 건너뛰며, PR CI의 무거운 job은 서버 시험 shard 셋·dataplane·나머지로 나눠 집계 job이 required 이름을 잇는다(0050 결정 3의 적용, merge queue는 개인 저장소라 불가) |
 | [0081](0081-merge-is-release-without-migrations.md) | Accepted | 마이그레이션 없는 `main` 병합은 자동으로 다음 patch 태그를 만들고 태그 ref에서 build.yml을 dispatch한다 — 마이그레이션·검증 증거 없음은 issue로 보류, promote는 "main이 품고 deploy/prod보다 옛것이 아님", 빌드는 저장소 전체 한 줄(0050 결정 6의 "매 병합마다 움직이면 안 된다" 대체) |
+| [0083](0083-cluster-secrets-delivered-by-infisical-operator.md) | Accepted | 클러스터 Secret은 Infisical Kubernetes Operator 하나가 전달한다 — 워크로드가 참조하는 Secret은 전부 InfisicalSecret이 만들고(새 선언은 템플릿으로 키를 명시하고 키가 비면 `fail`), 사람이 넣는 것은 operator 열쇠 하나, 저장소가 public이라 Argo CD 저장소 자격은 없앤다(0022의 ESO 전달기 결정 대체) |
 
 ## 새 ADR 형식
 
