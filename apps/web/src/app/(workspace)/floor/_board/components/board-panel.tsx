@@ -50,7 +50,7 @@ export function BoardPanel({
           <div
             key={cell.label}
             data-slot='analysis-head-cell'
-            className='grid gap-0.5 px-4 py-3 first:pl-0'
+            className='grid content-start gap-0.5 px-4 py-3 first:pl-0'
           >
             <dt className='flex items-center gap-2 text-body font-semibold text-ink-1'>
               <span aria-hidden className={cn('inline-block shrink-0', MARKS[cell.mark])} />
@@ -64,7 +64,11 @@ export function BoardPanel({
             >
               {cell.value}
             </dd>
-            <dd className='text-label text-ink-2 tabular-nums'>{cell.detail}</dd>
+            {cell.details.map((line) => (
+              <dd key={line} className='text-label text-ink-2 tabular-nums'>
+                {line}
+              </dd>
+            ))}
           </div>
         ))}
       </dl>

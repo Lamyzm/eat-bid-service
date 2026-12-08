@@ -1,6 +1,6 @@
 /**
  * @module 책임: 지역 업체 셈(넣은 공고·결과 다섯 칸)을 업체 표 줄(넣은 공고, 하한 위 비율, 낙찰 비율)로 옮긴다. 비율 규칙은 성적 화면과
- * 같은 `ratioOf`라 같은 업체가 두 화면에서 같은 %다.
+ * 같은 `ratioOf`라 같은 업체가 두 화면에서 같은 %다. 내 사업장은 남과 견주는 기준이라 서버 순서와 상관없이 맨 위에 둔다.
  */
 import type { AreaAnalysisFirmWire } from '@eatbid/contracts/api/v1/me';
 
@@ -22,7 +22,8 @@ export function presentFirms(
   firms: readonly AreaAnalysisFirmWire[],
   myName: string
 ): readonly FirmRow[] {
-  return firms.map((firm) => {
+  const ordered = [...firms.filter((firm) => firm.mine), ...firms.filter((firm) => !firm.mine)];
+  return ordered.map((firm) => {
     const above = firm.won + firm.above;
     return {
       key: firm.supplierPartyId,

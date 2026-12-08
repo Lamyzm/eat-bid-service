@@ -83,10 +83,11 @@ describe('심화 분석 화면 조립', () => {
     const [winning, mine, floor, below] = view.head.cells;
     // 달마다 공고 다섯·넣은 공고 넷·하한미달 하나·유찰 하나다.
     expect(chart.totals).toEqual({ noticeCount: 30, submitted: 24, belowFloor: 6 });
-    expect(winning?.detail).toBe('낙찰 24건 · 유찰 6건 제외');
-    expect(mine?.detail).toBe('넣은 공고 24건');
-    expect(floor?.detail).toMatch(/^공고 30건 · 평균 \d+\.\d{3}%$/);
-    expect(below).toMatchObject({ value: '6건', detail: '넣은 공고 24건 중', mark: 'below' });
+    expect(winning?.details).toEqual(['낙찰 24건', '유찰 6건 제외']);
+    expect(mine?.details).toEqual(['넣은 공고 24건']);
+    expect(floor?.details[0]).toBe('공고 30건');
+    expect(floor?.details[1]).toMatch(/^평균 \d+\.\d{3}%$/);
+    expect(below).toMatchObject({ value: '6건', details: ['넣은 공고 24건 중'], mark: 'below' });
   });
 
   test('지역·기간·사업장 고르개는 주소에 바뀐 것만 남긴다', async () => {
@@ -109,12 +110,12 @@ describe('심화 분석 화면 조립', () => {
     expect(asked.map((input) => input.eligibilityAreaId)).toEqual(['999', null]);
   });
 
-  test('업체 표의 비율은 하한 위·하한미달 분모와 하한 위 중 낙찰로 센다', async () => {
+  test('업체 표는 내 사업장을 맨 위에 두고 비율은 하한 위·하한미달 분모와 하한 위 중 낙찰로 센다', async () => {
     const view = (await load({})) as AnalysisBoard;
-    const other = view.firms[0]!;
+    expect(view.firms[0]).toMatchObject({ name: '(주)오뚜기축산', mine: true });
+    const other = view.firms[1]!;
     expect(other.name).toBe('(주)남해유통');
     expect(other.above).toEqual({ total: 38, part: 23, percentText: '60.5%' });
     expect(other.won).toEqual({ total: 23, part: 3, percentText: '13.0%' });
-    expect(view.firms[1]).toMatchObject({ name: '(주)오뚜기축산', mine: true });
   });
 });

@@ -53,7 +53,8 @@ export function noticesOf(rows: readonly AreaAnalysisRowWire[]): {
 export interface HeadCell {
   readonly label: string;
   readonly value: string;
-  readonly detail: string;
+  /** 칸 아래 근거 줄이다. 한 줄에 사실 하나다 — 숫자를 `·`로 잇지 않는다. */
+  readonly details: readonly string[];
   /** 그래프에서 이 칸과 짝인 표식(낙찰 값 선·내 값 선·하한선 띠·하한미달 점)이다. */
   readonly mark: 'winning' | 'mine' | 'floor' | 'below';
 }
@@ -86,13 +87,13 @@ export function presentHead(input: {
       {
         label: '낙찰 값 평균',
         value: percent(averageMilli(winning)),
-        detail: `낙찰 ${formatCount(winning.length)} · 유찰 ${formatCount(input.failed)} 제외`,
+        details: [`낙찰 ${formatCount(winning.length)}`, `유찰 ${formatCount(input.failed)} 제외`],
         mark: 'winning'
       },
       {
         label: '내 값 평균',
         value: percent(averageMilli(mine)),
-        detail: `넣은 공고 ${formatCount(submitted)}`,
+        details: [`넣은 공고 ${formatCount(submitted)}`],
         mark: 'mine'
       },
       {
@@ -101,13 +102,16 @@ export function presentHead(input: {
           floors.length === 0
             ? GAP
             : `${milliText(Math.min(...floors))}~${milliText(Math.max(...floors))}%`,
-        detail: `공고 ${formatCount(totals.noticeCount)} · 평균 ${percent(averageMilli(floors))}`,
+        details: [
+          `공고 ${formatCount(totals.noticeCount)}`,
+          `평균 ${percent(averageMilli(floors))}`
+        ],
         mark: 'floor'
       },
       {
         label: '하한미달',
         value: formatCount(below),
-        detail: `넣은 공고 ${formatCount(submitted)} 중`,
+        details: [`넣은 공고 ${formatCount(submitted)} 중`],
         mark: 'below'
       }
     ]

@@ -43,14 +43,14 @@ export function AnalysisScreen({ view }: { readonly view: AnalysisView }) {
         <SpreadPanel
           id='analysis-winning'
           title='낙찰 값 분포'
-          detail={`${view.rangeText} · 낙찰 ${formatCount(view.winning.total)}`}
+          detail={`낙찰 ${formatCount(view.winning.total)}을 0.1%p 구간으로 셌어요`}
           spread={view.winning}
           folded={false}
         />
         <SpreadPanel
           id='analysis-floor'
           title='하한선 분포'
-          detail={`${view.rangeText} · 공고 ${formatCount(view.floor.total)}`}
+          detail={`공고 ${formatCount(view.floor.total)}을 0.1%p 구간으로 셌어요`}
           spread={view.floor}
           folded
         />
