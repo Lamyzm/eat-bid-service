@@ -18,3 +18,7 @@
 - `.claude/settings.json`의 hook 넷이 위험한 손동작을 막는다(#233). main·deploy/prod로 가는 push와 손으로 만드는
   release 태그는 막고, 운영 클러스터(`eatbid-prod`)·운영 DB를 바꾸는 명령은 사람에게 묻고, 고친 web 파일은 oxfmt로
   맞추고, 영어로 쏠린 답은 다시 쓰게 한다. 판정 로직과 시험은 `tools/agent-hooks/`에 있다.
+- Bash 명령을 `cd 경로; ...`·`cd 경로 && ...`처럼 cd로 시작하는 복합 명령으로 쓰지 않는다. 앱이 bypass 모드에서도
+  승인 창을 띄워 병렬 세션이 사람을 기다리며 멈춘다(#351). 세션은 이미 자기 worktree에서 시작하므로 명령을 바로 쓰고,
+  다른 폴더는 `git -C`, `pnpm --dir`·`--filter`, `uv run --project`, 절대 경로 인자로 가리킨다. 세션·서브에이전트에
+  일을 넘길 때도 이 규칙을 brief에 넣는다.
