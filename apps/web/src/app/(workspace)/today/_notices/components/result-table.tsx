@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { cn } from '@/shared/lib/cn';
 import { Icons } from '@/shared/ui/icons';
 
-import type { ResultState } from '@/app/(workspace)/today/_utils/ledger-result';
+import type { ResultState } from '@/entities/auction-ledger/utils/ledger-result';
 import { NO_VALUE_WORD, STATE_WORD } from '@/app/(workspace)/today/_utils/result-words';
 import type { EatbidCell, NoticeLine, OwnCell } from '../utils/present-notices';
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { ledgerRow, ledgerValue } from '@/app/(workspace)/today/__fixtures__/ledger';
+import { ledgerRow, ledgerValue } from '@/entities/auction-ledger/__fixtures__/ledger';
 import { presentSummary } from './present-summary';
 
 const empty = { unit: null, month: null, day: null, firm: null, state: null } as const;
