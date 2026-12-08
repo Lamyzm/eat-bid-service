@@ -29,12 +29,12 @@ async function counts(request: APIRequestContext): Promise<Counts> {
 
 async function openDetail(page: Page): Promise<void> {
   await page.goto(DETAIL_URL);
-  await expect(page.locator(FACTS_PANEL)).toBeVisible();
+  await expect(page.locator(FACTS_PANEL).first()).toBeVisible();
 }
 
 async function reopenDetail(page: Page): Promise<void> {
   await page.reload();
-  await expect(page.locator(FACTS_PANEL)).toBeVisible();
+  await expect(page.locator(FACTS_PANEL).first()).toBeVisible();
 }
 
 test.describe('결정 화면 읽기와 무효화 endpoint', () => {
