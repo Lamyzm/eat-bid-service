@@ -6,7 +6,7 @@
   거래 경계를 대체한다(발행 검증·봉인 단위는 그대로). [ADR 0069](0069-collection-self-heals-stuck-locks.md) 결정 2(풀기 예약)는
   4단계가 끝나면 되돌리기 조건에 따라 뺀다. [ADR 0070](0070-concurrent-projection-with-reference-locks.md) 결정 4의 남은 Argo
   mutex 둘을 DB 자물쇠로 옮긴다.
-- 보충: 백업·복제본의 방식은 ADR 0082 [PR #354](https://github.com/Lamyzm/eat-bid-service/pull/354)(CloudNativePG 전환, Proposed, PR #354)가 소유한다. 이 ADR은 "매시 pg_dump를 없앤다"는
+- 보충: 백업·복제본의 방식은 ADR 0082 [PR #354](https://github.com/Lamyzm/eat-bid-service/pull/354)(CloudNativePG 전환, Proposed)가 소유한다. 이 ADR은 "매시 pg_dump를 없앤다"는
   요구와 순서만 둔다. 느린 질의 관측은 [#346](https://github.com/Lamyzm/eat-bid-service/issues/346)이 소유한다.
 - 관련 작업: [#347](https://github.com/Lamyzm/eat-bid-service/issues/347)
 - 승인: 대기(사용자 결정 목록은 아래 "정할 것")
