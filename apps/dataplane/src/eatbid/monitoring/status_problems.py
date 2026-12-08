@@ -29,11 +29,6 @@ def _problem_explanation(item: OpenViolation) -> Explanation:
     )
 
 
-def problem_line(item: OpenViolation, now: datetime) -> str:
-    """위반 하나의 줄. 같은 기대의 위반이 여럿이면 `_group_line`이 한 줄로 묶는다."""
-    return _group_line((item,), now)
-
-
 _LABELS_SHOWN = 4
 """묶은 줄에 이름을 적는 항목 수. 나머지는 "외 N"으로 접는다 — 전부는 monitoring.violation 표에 있다."""
 
