@@ -14,6 +14,7 @@ import {
 import { analysisConditionOptionsResponse } from './analysis-condition-options-fixture';
 import { analysisDistributionResponse } from './analysis-distribution-fixture';
 import { analysisTimeSeriesResponse } from './analysis-time-series-fixture';
+import { areaAnalysisFixtureResponse } from './area-analysis-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
 import { floorLinesResponse } from './floor-lines-fixture';
@@ -292,7 +293,11 @@ Bun.serve({
     const ledger = auctionLedgerResponse(request);
     if (ledger) return ledger;
 
-    // 하한선 자리는 지역 목록·공고별 하한선·내 사업자 투찰 셋을 함께 읽는다.
+    // 심화 분석은 참가제한지역 목록과 지역 분석 하나를 읽는다.
+    const areaAnalysis = areaAnalysisFixtureResponse(request);
+    if (areaAnalysis) return areaAnalysis;
+
+    // 공고 상세 입구 줄은 지역 목록·공고별 하한선·내 사업자 투찰 셋을 함께 읽는다.
     const floorLines = floorLinesResponse(request);
     if (floorLines) return floorLines;
 

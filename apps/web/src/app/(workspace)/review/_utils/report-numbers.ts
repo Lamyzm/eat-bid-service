@@ -9,6 +9,7 @@ import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 
 import { comparedRows } from '@/entities/auction-ledger/utils/ledger-score';
 import { eatbidStateOf, ownStateOf } from '@/entities/auction-ledger/utils/ledger-result';
+import { ratioOf, type Ratio } from '@/entities/auction-ledger/utils/ledger-ratio';
 import { sumAtScale } from '@/shared/lib/decimal-sum';
 import { formatManWon, formatWon } from '@/shared/lib/number-format';
 
@@ -17,19 +18,13 @@ const MONEY_SCALE = 2;
 /** 만 원을 소수 둘째 정수 단위로 적은 값이다. */
 const TEN_THOUSAND_UNITS = BigInt(1_000_000);
 
+// 비율 규칙은 심화 분석과 함께 쓴다(#313). 이 화면의 옛 import 자리를 지키려고 다시 내보낸다.
+export { ratioOf, type Ratio };
+
 export interface WinTally {
   readonly count: number;
   /** "1,284만 원" 꼴이다. 낙찰 줄 가운데 금액을 모르는 줄이 있으면 null(모름)이다. */
   readonly amountText: string | null;
-}
-
-export interface Ratio {
-  /** 분모다. */
-  readonly total: number;
-  /** 분자다. */
-  readonly part: number;
-  /** "54.3%" 꼴이다. 분모가 0이면 null이다. */
-  readonly percentText: string | null;
 }
 
 export interface FloorTally {
@@ -68,13 +63,6 @@ export function oursTally(rows: readonly AuctionLedgerRowWire[]): WinTally {
       won.map((row) => (row.eatbid.state === 'value' ? row.eatbid.value.amount.amount : null))
     )
   };
-}
-
-/** `part / total`을 %로 소수 첫째까지 보통 반올림한다. 정수로만 셈한다. */
-export function ratioOf(part: number, total: number): Ratio {
-  if (total === 0) return { total, part, percentText: null };
-  const tenths = Math.floor((2000 * part + total) / (2 * total));
-  return { total, part, percentText: `${Math.floor(tenths / 10)}.${tenths % 10}%` };
 }
 
 /** 내 값이 하한 위로 들어간 비율과 그중 딴 비율이다. 유찰·결과 모름은 분모에서 빼고 뺀 수를 따로 센다. */

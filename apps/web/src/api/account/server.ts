@@ -22,6 +22,11 @@ import {
   type BusinessAuctionLedgerInput,
   type BusinessAuctionLedgerRead
 } from './get-business-auction-ledger';
+import {
+  getBusinessAreaAnalysisWith,
+  type BusinessAreaAnalysisInput,
+  type BusinessAreaAnalysisRead
+} from './get-business-area-analysis';
 import { listMyBusinessesWith } from './my-businesses';
 import {
   countFilterCombinationsWith,
@@ -150,6 +155,17 @@ export async function getBusinessAuctionLedgerFromServer(
 }
 
 export type { BusinessAuctionLedgerRead };
+
+/**
+ * 심화 분석이다. 지역 하나의 공고 전부를 명단 업체마다 세므로 장부보다 무겁다(12달이면 수천 회차 × 명단). 같은 무거운 조회 예산을 쓴다.
+ */
+export async function getBusinessAreaAnalysisFromServer(
+  input: Omit<BusinessAreaAnalysisInput, 'signal'>
+): Promise<BusinessAreaAnalysisRead> {
+  return await getBusinessAreaAnalysisWith(privateServerHeavyRequest, input);
+}
+
+export type { BusinessAreaAnalysisRead };
 
 /**
  * 서버가 읽은 목록을 브라우저 캐시의 어느 자리에 놓을지는 조회를 소유한 query factory가 정한다. 여기서

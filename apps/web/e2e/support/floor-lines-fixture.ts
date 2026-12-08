@@ -16,7 +16,7 @@ import {
 } from '@eatbid/contracts/api/v1/analysis';
 import { myFloorBidsV1ResponseSchema, myFloorBidV1Operations, myFloorRegionV1ResponseSchema } from '@eatbid/contracts/api/v1/me';
 
-import { linesResponse, myBidsResponse, myRegionResponse, regionsResponse } from '../../src/app/(workspace)/floor/__fixtures__/floor-lines';
+import { linesResponse, myBidsResponse, myRegionResponse, regionsResponse } from './floor-lines-samples';
 
 /** 투찰이 없는 워크스페이스로 로그인한 세션 값이다. 지역을 고르라는 화면을 검사할 때 쓴다. */
 export const NO_BIDS_SESSION_VALUE = 'fixture-session-no-bids';

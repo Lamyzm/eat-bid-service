@@ -1,76 +1,66 @@
 /**
- * @module 책임: 하한선 자리가 휴대폰·데스크톱 폭에서 문서를 가로로 밀지 않고, 요약·세 탭·1~10등 층·넣을 값 칸이 fixture 그대로
- * 동작하는지 검사한다. 이 route는 RSC가 서버에서 세 조회를 부르므로 fixture 서버가 응답한다.
+ * @module 책임: 심화 분석(#313)이 PC 폭에서 첫 화면에 머리 숫자 넷과 달별 투찰률 그래프를 그리고 문서를 밀지 않는지, 지역·기간 고르개가
+ * 주소에 남는지, 업체 표가 비율을 `N건 중 M건`으로 적는지 검사한다. 조회는 fixture 서버가 묻는 창의 달마다 합성 공고로 응답한다.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { NO_BIDS_SESSION_VALUE } from './support/floor-lines-fixture';
-import { SESSION_COOKIE_NAME } from './support/session-fixture';
-import { VIEWPORT_WIDTH } from './support/viewports';
+import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
 
-const WIDTHS = [VIEWPORT_WIDTH.phone, VIEWPORT_WIDTH.md, VIEWPORT_WIDTH.designCanvas] as const;
-
-async function noSideScroll(page: import('@playwright/test').Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
+async function documentOverflow(page: Page): Promise<number> {
+  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 }
 
-for (const width of WIDTHS) {
-  test(`${width}px 폭에서 하한선 자리가 요약과 세 탭을 그리고 문서를 가로로 밀지 않는다`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/floor?region=459');
-    await expect(page.getByRole('heading', { name: '하한선 자리', level: 1 })).toBeVisible();
-    // 건수는 오늘 날짜로 정해지는 1년 창에 따라 바뀐다. 표본이 그 창 안에 있는지만 본다.
-    await expect(page.getByLabel('요약')).toContainText(/경남 김해시 · 최근 1년 하한율 90% 공고 [\d,]+건/);
-    await expect(page.getByLabel('요약')).toContainText('이 안에 넣으면 된다는 뜻이 아니에요');
-    await expect(page.getByRole('img', { name: /하한선 점 그림/ })).toBeVisible();
-    await noSideScroll(page);
-    await page.getByRole('tab', { name: '달별' }).click();
-    await expect(page.getByRole('table')).toContainText('가장 많이 나온 칸(사정률)');
-    await expect(page.getByRole('heading', { name: '몰린 칸을 따라 넣으면 맞을까?' })).toBeVisible();
-    await noSideScroll(page);
-    await page.getByRole('tab', { name: '넣을 값 따져 보기' }).click();
-    await expect(page.getByRole('heading', { name: '이 값으로 넣으면' })).toBeVisible();
-    await noSideScroll(page);
+test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
+
+for (const width of [1366, 1920]) {
+  test(`${width}폭 첫 화면에 머리 숫자 넷과 달별 투찰률 그래프를 그리고 문서를 옆으로 밀지 않는다`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 768 });
+    await page.goto('/floor');
+    await expect(page.getByRole('heading', { name: '심화 분석', level: 1 })).toBeVisible();
+    const cells = page.locator('[data-slot="analysis-head-cell"]');
+    await expect(cells).toHaveCount(4);
+    await expect(cells.nth(0)).toContainText('낙찰 값 평균');
+    await expect(cells.nth(0)).toContainText('유찰 6건 제외');
+    await expect(cells.nth(3)).toContainText('하한미달');
+    await expect(cells.nth(3)).toContainText('6건');
+    await expect(page.locator('[data-slot="rate-chart"]')).toBeVisible();
+    await expect(cells.nth(3)).toBeInViewport();
+    expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
   });
 }
 
-test('지역이 없고 내 업체 투찰도 없으면 고르라고 말하고, 시군구를 고르면 주소에 지역이 남는다', async ({ page, context }) => {
-  await context.addCookies([{ name: SESSION_COOKIE_NAME, value: NO_BIDS_SESSION_VALUE, domain: '127.0.0.1', path: '/' }]);
+test('지역과 기간 고르개는 고른 값을 주소에 남기고 그 지역 이름으로 다시 그린다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/floor');
-  await expect(page.getByText('어느 지역 공고를 볼까요?')).toBeVisible();
-  await page.getByLabel('시도').selectOption({ label: '경남' });
-  await page.getByLabel('시군구').selectOption({ label: '김해시 (240건)' });
-  await expect(page).toHaveURL(/region=459/);
-  await expect(page.getByLabel('요약')).toContainText('경남 김해시');
+  await page
+    .getByRole('navigation', { name: '지역' })
+    .getByRole('link', { name: '창원시' })
+    .click();
+  await expect(page).toHaveURL(/area=461/);
+  await expect(page.getByRole('heading', { name: '창원시 달별 투찰률' })).toBeVisible();
+  await page.getByRole('navigation', { name: '기간' }).getByRole('link', { name: '12달' }).click();
+  await expect(page).toHaveURL(/months=12/);
+  await expect(
+    page.getByRole('navigation', { name: '기간' }).getByRole('link', { name: '12달' })
+  ).toHaveAttribute('aria-current', 'true');
 });
 
-test('1~10등 층은 주소에 남아 다시 조회하고, 탭은 주소에 남는다', async ({ page }) => {
-  await page.goto('/floor?region=459');
-  await page.getByRole('button', { name: '실제 투찰 1~10등' }).click();
-  await expect(page).toHaveURL(/ranks=true/);
-  await expect(page.getByRole('button', { name: '실제 투찰 1~10등' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('tab', { name: '달별' }).click();
-  await expect(page).toHaveURL(/view=months/);
-});
-
-test('넣을 값은 사정률과 기초금액 대비 % 사이를 오가도 같은 값을 가리킨다', async ({ page }) => {
-  await page.goto('/floor?region=459&view=rule');
-  // 빈칸에서 시작한다. 미리 채운 값은 권하는 값으로 읽힌다.
-  await expect(page.getByRole('spinbutton', { name: /넣을 값/ })).toHaveValue('');
-  await page.getByRole('spinbutton', { name: /넣을 값/ }).fill('100.000');
-  const result = page.locator('[aria-live="polite"]').filter({ hasText: '하한 미달이 되는 건' });
-  await expect(result).toContainText('사정률 100.000(기초금액의 90.000%)');
-  await page.getByRole('button', { name: '기초금액 대비 %' }).click();
-  await expect(page.getByRole('spinbutton', { name: /넣을 값/ })).toHaveValue('90.000');
-  await page.getByRole('spinbutton', { name: /넣을 값/ }).fill('89.500');
-  await expect(result).toContainText('기초금액의 89.500%');
-});
-
-test('주소에 지역이 없으면 내 업체가 가장 많이 넣은 공고지역으로 열고 그 까닭을 말한다', async ({ page }) => {
+test('업체 표는 내 사업장을 표시하고 비율을 N건 중 M건으로 적는다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/floor');
-  await expect(page.getByLabel('요약')).toContainText('경남 김해시 · 최근 1년');
-  await expect(page.getByText('내 업체가 최근 1년 가장 많이 넣은 지역이라 이 지역부터 보여 줘요.')).toBeVisible();
+  const table = page.locator('[data-slot="analysis-firms"]');
+  await expect(table.getByRole('columnheader')).toHaveText([
+    '업체',
+    '넣은 공고',
+    '하한 위 비율',
+    '낙찰 비율'
+  ]);
+  await expect(table.getByRole('row', { name: /남해유통/ })).toContainText('38건 중 23건');
+  await expect(table.getByRole('row', { name: /내 사업장/ })).toBeVisible();
 });
 
 test('공고 상세의 입구 줄은 하한선 자리 요약과 같은 범위를 말한다', async ({ page }) => {

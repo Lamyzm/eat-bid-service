@@ -18,19 +18,6 @@
     "apps/web/src/app/(workspace)/auctions/[auctionId]/_features/time-series/ui/time-series-chart.tsx",
     "apps/web/src/app/(workspace)/auctions/[auctionId]/_lib/rate-milli.ts",
     "apps/web/src/app/(workspace)/auctions/[auctionId]/_widgets/analysis-evidence.tsx",
-    "apps/web/src/app/(workspace)/floor/_features/floor-months/model/present-months.ts",
-    "apps/web/src/app/(workspace)/floor/_features/floor-months/ui/chance-card.tsx",
-    "apps/web/src/app/(workspace)/floor/_features/floor-months/ui/months-ridge.tsx",
-    "apps/web/src/app/(workspace)/floor/_features/floor-months/ui/months-table.tsx",
-    "apps/web/src/app/(workspace)/floor/_features/floor-points/lib/floor-points-option.ts",
-    "apps/web/src/app/(workspace)/floor/_features/floor-points/model/points-layers.ts",
-    "apps/web/src/app/(workspace)/floor/_features/floor-points/ui/picked-card.tsx",
-    "apps/web/src/app/(workspace)/floor/_features/floor-points/ui/points-panel.tsx",
-    "apps/web/src/app/(workspace)/floor/_features/floor-rule/model/present-try.ts",
-    "apps/web/src/app/(workspace)/floor/_features/floor-rule/ui/rule-dots.tsx",
-    "apps/web/src/app/(workspace)/floor/_features/floor-rule/ui/rule-panel.tsx",
-    "apps/web/src/app/(workspace)/floor/_features/floor-summary/model/present-summary.ts",
-    "apps/web/src/app/(workspace)/floor/_widgets/floor-evidence.tsx",
     "apps/web/src/app/(workspace)/seats/_widgets/seats-frame.tsx",
     "apps/web/src/entities/bid-figure/bid-figure-line.tsx",
     "apps/web/src/entities/floor-line/floor-entry.ts",
@@ -38,10 +25,7 @@
   ],
   "copy-question": [
     "apps/web/src/app/(auth)/setup/_ui/business-revoke-button.tsx",
-    "apps/web/src/app/(workspace)/auctions/[auctionId]/_features/distribution/ui/distribution-panel.tsx",
-    "apps/web/src/app/(workspace)/floor/_features/floor-months/ui/chance-card.tsx",
-    "apps/web/src/app/(workspace)/floor/_features/floor-months/ui/months-panel.tsx",
-    "apps/web/src/app/(workspace)/floor/_widgets/floor-screen.tsx"
+    "apps/web/src/app/(workspace)/auctions/[auctionId]/_features/distribution/ui/distribution-panel.tsx"
   ],
   "copy-screen-word": []
 }
