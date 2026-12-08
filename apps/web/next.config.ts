@@ -21,7 +21,12 @@ const baseConfig: NextConfig = {
     // 질의가 달라지는 전환(기간·모집단·품목·pages)에서 되돌아올 때 방금 본 화면을 다시 받지 않게 client
     // router cache에 짧은 수명을 준다. 30초는 사용자가 조건을 견주는 왕복은 덮으면서, 개찰·명단처럼 분
     // 단위로 바뀌는 사실이 오래 묵지 않는 길이다.
-    staleTimes: { dynamic: 30 }
+    //
+    // `static`은 메뉴 링크가 미리 받아 둔 화면 틀(static shell과 loading 경계)을 다시 쓰는 시간이다. 기본 5분이 지나면 누를
+    // 때 틀부터 서버에서 다시 받아야 해서, 운영에서 한 화면을 몇 분 본 뒤 메뉴를 누르면 0.7초 동안 화면이 그대로 멈췄다(#366
+    // 실측: 막 연 탭 23ms, 6분 둔 탭 702ms). 틀에는 사용자 자료가 없다 — 세션·자료 조회는 모두 Suspense 안 loader가 한다
+    // (ADR 0028). 그래서 틀을 오래 둬도 낡은 숫자를 보이지 않고, 배포가 바뀌면 Next가 build id로 알아채 새로 받는다.
+    staleTimes: { dynamic: 30, static: 3600 }
   },
   output: process.env.BUILD_STANDALONE === 'true' ? 'standalone' : undefined,
   images: {
