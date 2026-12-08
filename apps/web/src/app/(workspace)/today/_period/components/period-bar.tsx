@@ -70,7 +70,7 @@ export function PeriodBar({ period }: { readonly period: PeriodView }) {
           icon='right'
         />
       </div>
-      <p className='ml-auto text-label text-ink-2'>값은 모두 기초금액 대비 %</p>
+      <p className='ml-auto text-label text-ink-2'>단위: 기초금액 대비 %</p>
     </div>
   );
 }

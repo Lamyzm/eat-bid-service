@@ -1,5 +1,5 @@
 /**
- * @module 책임: 결과 화면의 사업장 칸을 그린다 — 기간 전체 공고 수, 사업장마다 그 기간 낙찰 큰 숫자, 내가 넣은 값과 eatbid 값의
+ * @module 책임: 결과 화면의 사업장 칸을 그린다 — 기간 전체 공고 수, 사업장마다 그 기간 낙찰 큰 숫자, 내 값과 eatbid 값의
  * 상태별 건수(분모와 함께), 누르면 그 상태의 공고만 남기는 칸과 되돌리는 단추.
  */
 import Link from 'next/link';
@@ -25,15 +25,15 @@ function OwnRow({ business }: { readonly business: BusinessSummary }) {
   return (
     <>
       <span className='flex items-baseline gap-1.5 text-label font-semibold whitespace-nowrap text-ink-2'>
-        내가 넣은 값
-        <span className='font-medium tabular-nums'>넣은 {formatCount(business.bid)}</span>
+        내 값
+        <span className='font-medium tabular-nums'>{formatCount(business.bid)}</span>
       </span>
       {business.own.map((chip) => (
         <Link
           key={chip.state}
           href={chip.href}
           aria-current={chip.pressed ? 'true' : undefined}
-          aria-label={`${business.name} 내가 넣은 값 ${STATE_WORD[chip.state]} ${formatCount(chip.count)}`}
+          aria-label={`${business.name} 내 값 ${STATE_WORD[chip.state]} ${formatCount(chip.count)}`}
           className={cn(
             CELL,
             'hover:bg-press aria-[current=true]:bg-brand aria-[current=true]:text-on-brand',
@@ -62,7 +62,7 @@ function EatbidRow({ business }: { readonly business: BusinessSummary }) {
       <span className='mt-1 flex items-baseline gap-1.5 text-label font-semibold whitespace-nowrap text-brand-strong'>
         eatbid 값
         <span className='font-medium text-ink-2 tabular-nums'>
-          값이 뜬 {formatCount(business.valued)}
+          {formatCount(business.valued)}
         </span>
       </span>
       {business.eatbid.map((cell) => (
@@ -134,14 +134,14 @@ export function SummaryPanel({
         aria-current={view.filtered ? undefined : 'true'}
         className='grid self-stretch content-center gap-0.5 border-r border-line pr-6 pl-1 text-label font-semibold text-ink-2'
       >
-        <span className='whitespace-nowrap'>{scopeText} 전체 공고</span>
+        <span className='whitespace-nowrap'>{scopeText} 공고</span>
         <span
           className={cn(
             'text-title font-bold tabular-nums',
             view.filtered ? 'text-ink-2' : 'text-ink-1'
           )}
         >
-          {groupDigits(view.total)}
+          {formatCount(view.total)}
         </span>
       </Link>
       <div className='grid'>

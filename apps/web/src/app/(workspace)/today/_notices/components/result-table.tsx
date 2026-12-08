@@ -1,5 +1,5 @@
 /**
- * @module 책임: 결과 화면의 공고 표를 그린다 — 개찰일·기관과 공고명·낙찰 투찰률, 사업장마다 내가 넣은 값과 상태·낙찰과 차이, 그리고
+ * @module 책임: 결과 화면의 공고 표를 그린다 — 개찰일·기관과 공고명·낙찰 투찰률, 사업장마다 내 값과 상태·낙찰과 차이, 그리고
  * eatbid 값 묶음(사업장마다 결과 한 단어와 값, 값이 없으면 그 까닭). 기관 이름과 끝의 열기 단추가 공고 상세로 간다.
  */
 import Link from 'next/link';
@@ -150,7 +150,7 @@ function ColumnWidths({ businesses }: { readonly businesses: number }) {
         <ColumnGroupForOwn key={`own-${index}`} />
       ))}
       {each.map((index) => (
-        <col key={`eatbid-${index}`} className={businesses > 1 ? 'w-34' : 'w-44'} />
+        <col key={`eatbid-${index}`} className='w-34' />
       ))}
       <col className='w-10' />
     </colgroup>
@@ -204,7 +204,6 @@ export function ResultTable({
                 className='truncate border-l border-line px-2.5 pt-3.5 text-start text-body font-bold'
               >
                 {name}
-                <span className='ml-2 text-label font-medium text-ink-2'>eaT에서 본 결과</span>
               </th>
             ))}
             <th
@@ -216,15 +215,6 @@ export function ResultTable({
               )}
             >
               eatbid 값
-              {/* 사업장이 하나면 묶음 폭이 좁아 한 줄에 못 든다. 그때만 둘째 줄로 내린다. */}
-              <span
-                className={cn(
-                  'text-label font-medium text-ink-2',
-                  names.length > 1 ? 'ml-2' : 'block'
-                )}
-              >
-                그달 전에 계산해 둔 값
-              </span>
             </th>
             <td aria-hidden='true' />
           </tr>
@@ -274,7 +264,7 @@ function OwnHeads() {
   return (
     <>
       <th scope='col' className={cn(SUB_HEAD, 'border-l border-line pl-2.5 text-end')}>
-        내가 넣은 값
+        내 값
       </th>
       <th scope='col' className={cn(SUB_HEAD, 'text-start')}>
         상태

@@ -49,7 +49,7 @@ test('개찰이 없는 날은 표 자리에서 없다고 말하고 사업장 칸
 test('사업장 칸을 누르면 그 상태의 공고만 남고 전체 보기로 돌아온다', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto(`/today?unit=day&day=${kstDayBefore(1)}`);
-  const chip = page.getByRole('link', { name: '오뚜기축산 내가 넣은 값 하한미달 1건' });
+  const chip = page.getByRole('link', { name: '오뚜기축산 내 값 하한미달 1건' });
   await chip.click();
   await expect(page).toHaveURL(/state=below/);
   await expect(page.getByRole('link', { name: /하한미달 1건/ }).first()).toHaveAttribute(

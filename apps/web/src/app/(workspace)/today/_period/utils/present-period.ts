@@ -28,7 +28,7 @@ export interface PeriodView {
   readonly unit: 'month' | 'day';
   /** 기간 막대 가운데 제목이다. */
   readonly label: string;
-  /** 사업장 칸 왼쪽 "N월 전체 공고"의 앞말이다. */
+  /** 사업장 칸 왼쪽 "N월 공고"의 앞말이다. */
   readonly scopeText: string;
   readonly prev: ResultRoute | null;
   readonly next: ResultRoute | null;

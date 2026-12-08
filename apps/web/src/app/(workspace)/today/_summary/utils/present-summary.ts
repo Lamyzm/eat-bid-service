@@ -1,5 +1,5 @@
 /**
- * @module 책임: 고른 기간의 사업장 칸(이번 기간 낙찰 큰 숫자, 내가 넣은 값과 eatbid 값의 상태별 건수와 분모, 누르면 그 줄만 남기는
+ * @module 책임: 고른 기간의 사업장 칸(이번 기간 낙찰 큰 숫자, 내 값과 eatbid 값의 상태별 건수와 분모, 누르면 그 줄만 남기는
  * 주소)을 만든다. 칸의 합은 언제나 분모와 같다 — 상태 다섯이 서로 겹치지 않고 빠짐없이 나누기 때문이다.
  */
 import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
@@ -26,7 +26,7 @@ export interface OwnChip extends StateCount {
 export interface BusinessSummary {
   readonly businessId: string;
   readonly name: string;
-  /** 이 기간에 넣은 공고 수다. 내가 넣은 값 칸의 분모다. */
+  /** 이 기간에 넣은 공고 수다. 내 값 칸의 분모다. */
   readonly bid: number;
   readonly won: number;
   readonly own: readonly OwnChip[];

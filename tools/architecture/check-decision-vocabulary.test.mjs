@@ -58,8 +58,6 @@ test("과거 회차가 주어인 서술과 홀로 선 이 값이면 제목은 �
     "apps/web/src/ok.tsx": [
       "export const won = { text: '낙찰값이 이 값 이상이었던 회차', sub: '투찰률 축끼리 견줌' };",
       "export const floor = '그날 하한이 이 값보다 높았던 회차';",
-      // 성적 띠의 확정 표지다(ui-words.md). 주어가 eatbid 값이다.
-      "export const bar = 'eatbid 값을 썼다면';",
       "export function Title() { return <span>이 값이면</span>; }",
       "export const head = `${'90.000'} 기준`;",
       "export const warn = '이 눈금은 사정률입니다. NeaT에 넣는 투찰률과 분모가 다릅니다.';",

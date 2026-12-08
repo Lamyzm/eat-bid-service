@@ -13,11 +13,9 @@ export const DECISION_VOCABULARY_RULES = Object.freeze([
     pattern: /이\s*값이면\s*\d+\s*회\s*낙찰/u,
     reason: "`이 값이면 N회 낙찰`은 내가 들어가 명단이 달라진 세계를 센 수다(decision-support §9, EAT-236).",
   },
-  // `eatbid 값을 썼다면 N건`은 성적 띠의 확정 표지다(ui-words.md, #310). 주어가 사용자 값이 아니라 그달 전에 계산해 둔
-  // eatbid 값이고, 견주는 기준은 관측된 낙찰 값이라 이 문형 하나만 뺀다. 사용자 값이 주어인 다른 반사실은 그대로 잡는다.
   {
     rule: "counterfactual-subject",
-    pattern: /(?<!eatbid\s값을\s)(?:썼|냈|넣었|했)다면|(?:였|았|었)을\s*(?:회차|경우|때)/u,
+    pattern: /(?:썼|냈|넣었|했)다면|(?:였|았|었)을\s*(?:회차|경우|때)/u,
     reason: "사용자 값이 주어인 반사실 서술이다. 주어는 과거 회차여야 한다(EAT-236).",
   },
   // 추천 투찰가·추천값은 근거와 함께 내는 판단 재료로 경계 안에 들어와 여기서 뺐다(ADR 0062). 남은 것은 근거 없이
