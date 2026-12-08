@@ -139,10 +139,11 @@ judge는 화면 종류와 eaT 판정을 패널에 넘기지만(`PanelView.bidPla
 ### 고정 id와 Origin
 
 Server는 상태를 바꾸는 요청의 `Origin`을 허용 목록(`CORS_ORIGINS`)과 정확히 맞춘다(ADR 0032 §9). 압축해제로 설치한 확장은
-id가 설치 폴더에서 셈해져 PC마다 다르므로, manifest에 공개 키(`key`)를 넣어 id를 `pllpmkigpbkmmcgklkfkcidfamocchik`로 고정했다
-(`scripts/extension-identity.mjs`). 운영·dev Server의 `CORS_ORIGINS`에 `chrome-extension://pllpmkigpbkmmcgklkfkcidfamocchik`가
-있다(`infra/envs/*/patches/server-secret-env.patch.yaml`). 인증 provider에는 웹 origin만 넘긴다. 개인 키는 두지 않았다 — 배포가
-zip이라 `.crx` 서명이 없다. id가 바뀌면 저장소의 키와 두 환경의 허용 목록을 함께 바꾼다.
+id가 설치 폴더에서 셈해져 PC마다 다르므로, manifest에 크롬 웹 스토어가 정한 공개 키(`key`)를 넣어 id를
+`cioiadncpcloimkghdbabhjpdmlcignh`로 고정했다(`scripts/extension-identity.mjs`, ADR 0079). 스토어 설치본과 직접 설치본이 같은 id다.
+운영·dev Server의 `CORS_ORIGINS`에 이 origin이 있다(`infra/envs/*/patches/server-secret-env.patch.yaml`). 옛 직접 설치본의 id
+`pllpmkigpbkmmcgklkfkcidfamocchik`도 할아버님 PC가 스토어 설치본으로 옮길 때까지 함께 둔다. 인증 provider에는 웹 origin만 넘긴다.
+개인 키는 두지 않았다 — 배포가 zip이라 `.crx` 서명이 없다. id가 바뀌면 저장소의 키와 두 환경의 허용 목록을 함께 바꾼다.
 
 이미 깐 판(키가 없던 #272 이전 판)은 id가 다르다. 이 판으로 바꿀 때는 `chrome://extensions`에서 옛 eatbid를 지우고 새로
 "압축해제된 확장 프로그램을 로드"한다. 그다음 판부터는 아래 설치 순서의 덮어 풀기·새로고침으로 된다.

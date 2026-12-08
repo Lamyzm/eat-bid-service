@@ -11,11 +11,15 @@
  */
 import { createHash } from "node:crypto";
 
+/**
+ * 크롬 웹 스토어가 이 항목에 정한 공개 키다(ADR 0079 결정 3). 스토어 설치본·직접 설치본·개발·e2e 빌드가 모두 같은 id를 써야
+ * 허용 목록 하나로 끝나서, 스토어 대시보드 Package 탭의 값을 그대로 옮겼다. 스토어용 zip만 `key`를 뺀다(wxt.config).
+ */
 export const EXTENSION_PUBLIC_KEY =
-  "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArcE01T3eKHFOGPIV6KubAN4MEj+DHAxpuJyLUFHB0Hp2IbX/7tpzjVFx3mykwy3ZMVo1kDIO/DneWVphQ8ZB"
-  + "+CujNy1kC66FgsxRXd17Q2nfp+9o3PuhZ+1MVzv8xJANyVb+IF4dNlUvYclK4roT6d0XK8QUcjUbeykPirmwakNX48lj6elW0Q6wcJlc4irMiFiv4L86N870/Ms+9fv"
-  + "bnMr9eJIAG5F4ve6dAd9pH2X1tY0sPl0gav5i0lyFYvgvHiQsU8EzqWmqoHRKLn/QnsPuA04XIg8K1QHiSDwtfm7vkuHR6X9jzIcFCtcvZ0WfchRJFdmPO//sB2XIr6f"
-  + "zYwIDAQAB";
+  "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsTu/XBdd4IYIZR+uY1me+a6eIDLeXERKN2ZoPn5fbiBp87kbL7oIJZhO7801UU0kpwplNfRPqkq7WQ7H+6Awgj"
+  + "nJQ37V3hDWlX0+gRuHMqD4TOKZz6i0YWEoDfDRjlyZLRaHYKbFEjE5TYYvu8029nzYyt/IFpVhIN+6jn+JhEG/KdJdnj28XEJ000GhpEA+dRomaCwYq63ujgWBtoawenPS"
+  + "mWPy7rhs768Z3hJt2o1/rdYWH6h6V5kkxQilvKODOwikgjbVq8t1rr+xoghqxz6FSm5zjmmB3xaqWkk8weq/xBO6yfTcRRHZwjY1lM8MWjSt7FkgiaYswBG+OmOjjwIDAQ"
+  + "AB";
 
 /** 크롬의 셈이다: 공개 키(DER) sha256의 앞 16바이트를 16진 글자 0~f 대신 a~p로 쓴다. */
 export function extensionIdOf(publicKeyBase64) {
