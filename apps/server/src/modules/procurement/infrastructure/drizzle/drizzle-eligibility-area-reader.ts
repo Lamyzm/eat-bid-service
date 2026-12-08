@@ -55,6 +55,7 @@ function toGroup(row: CatalogRow): EligibilityAreaGroupRecord {
   };
 }
 
+// @plan-waiver index-without-leading-column core.auction_revision owner=#375 reason="미리보기가 창 안 모든 최신 개정본의 참가제한지역을 모아 셈한다" moveTrigger="운영 평균 3초 초과면 참가제한지역별 회차 수를 mart로 옮김(docs/operations/read-plan-check.md)"
 export class DrizzleEligibilityAreaReader implements EligibilityAreaReader {
   constructor(private readonly database: AuctionReadDatabase) {}
 
