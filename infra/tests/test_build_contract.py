@@ -800,3 +800,15 @@ def test_집계_job은_경로로_건너뛴_이미지_스캔만_성공으로_친�
     command = str(_mapping(aggregate["steps"][0])["run"])
     assert '(.key == "image-scan" and .value.result == "skipped")' in command
     assert command.count("skipped") == 1
+
+
+def test_배포_후_확인은_promote_뒤에_돌고_실패를_issue로만_남긴다() -> None:
+    """#349: 자동으로 되돌리지 않는다. 그래서 이 job은 deploy/prod에 쓸 권한이 없다."""
+    job = _job("verify-production")
+    assert job["needs"] == ["preflight", "promote"]
+    assert job["permissions"] == {"contents": "read", "issues": "write"}
+    steps = _steps("verify-production")
+    assert steps[0]["with"]["ref"] == RELEASE_COMMIT
+    probe = steps[-1]
+    assert probe["run"] == "node tools/agent-workflow/post-deploy-check.mjs"
+    assert _mapping(probe["env"])["EATBID_RELEASE_COMMIT"] == RELEASE_COMMIT
