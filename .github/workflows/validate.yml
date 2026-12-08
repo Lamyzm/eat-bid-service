@@ -146,11 +146,186 @@ jobs:
       - name: dataplane 테스트
         run: pnpm dataplane:test
 
+  # #349: 아래 세 job은 릴리스 태그 빌드(build.yml)에서만 돌던 검사다. 병합 뒤에야 터졌으므로(2026-10-07 v0.1.60·61)
+  # PR에서 먼저 돌린다. 설정은 build.yml과 같아야 하며 infra/tests/test_build_contract.py가 그 일치를 고정한다.
+  # build.yml은 이 검사를 그대로 둔다 — 새로 공개된 CVE나 PR 밖에서 바뀐 render 입력은 릴리스 때 잡혀야 한다.
+  delivery-paths:
+    name: 릴리스 검사 경로 판정
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      argo: ${{ steps.judge.outputs.argo }}
+      image: ${{ steps.judge.outputs.image }}
+    steps:
+      - name: 병합 커밋과 그 부모 checkout
+        uses: actions/checkout@v4
+        with:
+          # pull_request 회차는 base 위의 병합 커밋을 받는다. 첫 부모와의 diff가 곧 이 PR이 바꾼 경로다.
+          fetch-depth: 2
+      - name: Node 설치
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.20.0'
+      - id: judge
+        name: 바뀐 경로로 판정
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            git diff --name-only HEAD^1 HEAD | node tools/agent-workflow/delivery-paths.mjs
+          else
+            node tools/agent-workflow/delivery-paths.mjs < /dev/null
+          fi
+
+  delivery-checks:
+    name: delivery 계약·Argo 엄격 lint
+    needs: delivery-paths
+    runs-on: ubuntu-latest
+    # 로컬 실측 infra/tests 16초, Argo render·lint는 helm·argocli 이미지 pull을 더해 1~2분. 하한 15분(EAT-292).
+    timeout-minutes: 15
+    steps:
+      - name: source checkout
+        uses: actions/checkout@v4
+      - name: Node 설치
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.20.0'
+      - name: pnpm 설치
+        uses: pnpm/action-setup@v4
+        with:
+          version: '10.12.1'
+      - name: uv와 Python 설치
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: '0.12.6'
+          python-version: '3.12'
+          enable-cache: true
+      - name: dataplane 설치
+        working-directory: apps/dataplane
+        run: uv sync --frozen
+      - name: Test delivery contracts
+        run: uv run --project apps/dataplane pytest infra/tests -q
+      - name: Lint delivery code
+        run: >-
+          uv run --project apps/dataplane ruff check
+          infra/update_image_digest.py infra/generate_slsa_provenance.py
+          infra/verify_argo_platform.py infra/tests
+      - name: Verify backend strict-peer closure and immutable lockfile
+        # 의존성 잠금이 바뀐 PR에서만 돈다. 판정 경로는 이미지 스캔과 같다(package.json·lockfile).
+        if: needs.delivery-paths.outputs.image == 'true'
+        run: |
+          pnpm install --filter @eatbid/server... --frozen-lockfile --strict-peer-dependencies
+          pnpm install --filter @eatbid/server... --lockfile-only --frozen-lockfile --strict-peer-dependencies
+      - id: verify-argo-delivery
+        name: Render exact Argo chart and strictly lint product workflows
+        if: needs.delivery-paths.outputs.argo == 'true'
+        run: |
+          set -euo pipefail
+          verification_dir="$RUNNER_TEMP/eatbid-argo-verification"
+          mkdir -p "$verification_dir"
+          uv run --project apps/dataplane python infra/verify_argo_platform.py \
+            values infra/platform/argo-workflows.application.yaml \
+            > "$verification_dir/values.yaml"
+          docker run --rm \
+            --volume "$verification_dir:/verification:ro" \
+            alpine/helm@sha256:a572075a78666ad6fb1f40cb477a9e2eabbc46f3739beeb81904a6121f6ef027 \
+            template eatbid-argo-workflows argo-workflows \
+            --repo https://argoproj.github.io/argo-helm \
+            --version 1.0.23 --namespace eatbid \
+            --values /verification/values.yaml > "$verification_dir/chart.yaml"
+          uv run --project apps/dataplane python infra/verify_argo_platform.py \
+            verify "$verification_dir/chart.yaml" --namespace eatbid
+          docker run --rm \
+            --volume "$verification_dir:/verification:ro" \
+            --volume "$PWD:/workspace:ro" \
+            alpine/helm@sha256:a572075a78666ad6fb1f40cb477a9e2eabbc46f3739beeb81904a6121f6ef027 \
+            template eatbid-argo-workflows argo-workflows \
+            --repo https://argoproj.github.io/argo-helm \
+            --version 1.0.23 --namespace eatbid \
+            --values /verification/values.yaml \
+            --values /workspace/infra/tests/fixtures/argo-workflows-extra-list.values.yaml \
+            > "$verification_dir/adversarial-chart.yaml"
+          if uv run --project apps/dataplane python infra/verify_argo_platform.py \
+            verify "$verification_dir/adversarial-chart.yaml" --namespace eatbid \
+            2> "$verification_dir/adversarial-error.txt"; then
+            echo "Verifier accepted Helm extraObjects List wrapper" >&2
+            exit 1
+          fi
+          grep -F "List-like Kubernetes documents are forbidden" \
+            "$verification_dir/adversarial-error.txt"
+          kubectl kustomize infra/envs/prod > "$verification_dir/product.yaml"
+          uv run --project apps/dataplane python infra/verify_argo_platform.py \
+            filter-workflows \
+            --input "$verification_dir/product.yaml" \
+            > "$verification_dir/product-workflows.yaml"
+          docker run --rm \
+            --volume "$verification_dir:/verification:ro" \
+            quay.io/argoproj/argocli@sha256:83e93aa9149a51da998c1df4abea7ae2c504e0b0a5892052dc092740f68323e8 \
+            lint --offline --strict /verification/product-workflows.yaml
+
+  image-scan:
+    name: 이미지 취약점 스캔 (${{ matrix.app }})
+    needs: delivery-paths
+    if: needs.delivery-paths.outputs.image == 'true'
+    runs-on: ubuntu-latest
+    # 릴리스 빌드의 같은 단계 실측(빌드+스캔) 약 5분. 캐시가 없을 때를 보아 하한보다 넉넉히 둔다.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: web
+            context: .
+            dockerfile: ./Dockerfile.web
+          - app: server
+            context: .
+            dockerfile: ./Dockerfile.server
+          - app: dataplane
+            context: ./apps/dataplane
+            dockerfile: ./apps/dataplane/Dockerfile
+          - app: dataplane-learn
+            context: ./apps/dataplane
+            dockerfile: ./apps/dataplane/Dockerfile
+            target: learn
+          - app: migration
+            context: .
+            dockerfile: ./packages/db/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - id: build-local
+        name: 이미지를 로컬에만 만든다
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          target: ${{ matrix.target }}
+          load: true
+          push: false
+          tags: eatbid-${{ matrix.app }}:pr-scan
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+          provenance: false
+          sbom: false
+          # main 레인(dev-image.yml)이 같은 scope에 쓴 캐시를 읽기만 한다. PR 회차의 캐시는 main이 못 읽으니 쓰지 않는다.
+          cache-from: type=gha,scope=${{ matrix.app }}
+      - id: scan
+        name: Reject HIGH or CRITICAL vulnerabilities in the local image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: eatbid-${{ matrix.app }}:pr-scan
+          format: table
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          version: v0.73.0
+          trivyignores: .trivyignore.yaml
+
   repository:
     name: 아키텍처·테스트·빌드 검증
     # required check 이름을 이어받는 집계 job이다. 갈래 하나라도 성공이 아니면(실패·취소·건너뜀) 실패한다.
     # `if: always()`가 없으면 갈래가 실패할 때 이 job이 skipped가 되고, skipped인 required check는 병합을 막지 못한다.
-    needs: [repository-core, server-test, dataplane-test]
+    # 예외는 image-scan 하나다. 이미지에 닿는 경로가 안 바뀐 PR에서는 경로 판정으로 건너뛰는 것이 정상이다.
+    # 경로 판정 자체가 실패하면 delivery-paths가 실패로 남아 여기서 걸린다.
+    needs: [repository-core, server-test, dataplane-test, delivery-paths, delivery-checks, image-scan]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -161,7 +336,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' > /dev/null
+          echo "$RESULTS" | jq -e 'all(to_entries[]; .value.result == "success" or (.key == "image-scan" and .value.result == "skipped"))' > /dev/null
 
   argo-smoke:
     name: 로컬 Argo에 진짜 템플릿 제출 검증
