@@ -1,13 +1,17 @@
 name: build
 
-# ADR 0024: GitHub Free에서는 branch를 서버가 보호하지 못한다. 불변 annotated tag만
-# publication을 시작할 수 있고 main push와 수동 실행에는 그 권한이 없다.
+# ADR 0024·0081: 불변 annotated release tag만 publication을 시작한다. 사람이 만든 태그는 tag push로,
+# release-on-merge.yml이 만든 태그는 그 태그 ref 위의 workflow_dispatch로 온다 — GITHUB_TOKEN이 만든 tag push는
+# workflow를 띄우지 않기 때문이다. 어느 쪽이든 github.ref는 태그이고, branch ref에서 온 실행은 preflight가 닫는다.
 on:
   push:
     tags: ["release/v*"]
+  workflow_dispatch:
 
 concurrency:
-  group: build-${{ github.ref }}
+  # 저장소 전체에서 한 번에 하나만 돈다. promote가 "deploy/prod보다 새것"을 보는 순간과 force-push 사이에 다른
+  # 빌드가 끼지 않게 한다. 대기 중인 옛 빌드는 새 빌드로 바뀌며, 새 릴리스가 옛 릴리스를 품으므로 잃는 변경은 없다.
+  group: build-release
   # publication을 중간에 끊으면 서명은 됐지만 promote되지 않은 image가 남는다.
   cancel-in-progress: false
 
@@ -21,7 +25,7 @@ jobs:
     timeout-minutes: 15
     if: >-
       ${{
-        github.event_name == 'push' &&
+        (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
         startsWith(github.ref, 'refs/tags/release/v') &&
         github.repository == 'Lamyzm/eat-bid-service' &&
         github.server_url == 'https://github.com' &&
@@ -41,7 +45,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: resolve-release-commit
-        name: Require an annotated release tag on the current main HEAD
+        name: Require an annotated release tag on a commit that main contains
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [[ ! "$GITHUB_REF" =~ ^refs/tags/release/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -71,8 +77,11 @@ jobs:
               exit 2
             fi
           done
-          if [[ "$release_commit" != "$main_commit" ]]; then
-            echo "Release tag commit $release_commit is not current origin/main $main_commit" >&2
+          # ADR 0081: 태그 커밋이 main HEAD와 같을 필요는 없고 main이 품기만 하면 된다. 빌드 중 병합을 막지 않기
+          # 위해서다. 조상 판정은 원격 compare API로 한다 — 로컬 ref는 checkout이 만든 lightweight ref일 수 있다.
+          ancestry="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${release_commit}...${main_commit}" --jq .status)"
+          if [[ "$ancestry" != "ahead" && "$ancestry" != "identical" ]]; then
+            echo "Release tag commit $release_commit is not contained in origin/main $main_commit ($ancestry)" >&2
             exit 2
           fi
           echo "release_commit=$release_commit" >> "$GITHUB_OUTPUT"
@@ -575,11 +584,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          # digest 커밋은 main HEAD가 아니라 릴리스 커밋 위에 얹는다. 빌드 사이에 main이 움직여도 이 digest set은
+          # 이 커밋의 소스에서 나온 것이다(ADR 0081).
+          ref: ${{ needs.preflight.outputs.release_commit }}
           token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Refuse to promote onto a different commit
-        # release tag 이후 main이 움직였다면 이 digest set은 다른 소스의 것이 된다.
-        run: test "$(git rev-parse HEAD)" = "${{ needs.preflight.outputs.release_commit }}"
+      - name: Refuse to promote a commit main does not contain or an older release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EATBID_RELEASE_COMMIT: ${{ needs.preflight.outputs.release_commit }}
+        # 둘을 막는다. main이 품지 않는 커밋(되돌려진 소스)과, 지금 deploy/prod가 가리키는 릴리스보다 옛 커밋이다 —
+        # 옛 태그를 다시 부른 실행이 운영을 조용히 되감지 않게 한다. 되감기는 사람이 옛 커밋 위에 새 버전 태그를 찍는
+        # 일이 아니라 되돌리는 PR로 한다. 같은 커밋 재빌드(identical)는 받는다.
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EATBID_RELEASE_COMMIT"
+          main_commit="$(git ls-remote origin refs/heads/main | cut -f1)"
+          in_main="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${EATBID_RELEASE_COMMIT}...${main_commit}" --jq .status)"
+          if [[ "$in_main" != "ahead" && "$in_main" != "identical" ]]; then
+            echo "main $main_commit does not contain release $EATBID_RELEASE_COMMIT ($in_main)" >&2
+            exit 2
+          fi
+          deployed="$(gh api "repos/${GITHUB_REPOSITORY}/commits/deploy/prod" --jq '.parents[0].sha')"
+          newer="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${deployed}...${EATBID_RELEASE_COMMIT}" --jq .status)"
+          if [[ "$newer" != "ahead" && "$newer" != "identical" ]]; then
+            echo "release $EATBID_RELEASE_COMMIT is not newer than deployed $deployed ($newer)" >&2
+            exit 2
+          fi
       - uses: actions/download-artifact@v4
         with:
           pattern: image-digest-*

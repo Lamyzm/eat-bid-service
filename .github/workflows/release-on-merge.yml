@@ -1,0 +1,48 @@
+name: 병합 자동 릴리스
+
+# ADR 0081: main 병합이 마이그레이션 없는 변경이면 다음 patch 태그를 만들고 그 태그 ref에서 build.yml을 부른다.
+# 마이그레이션이 든 병합이나 검증 증거가 없는 병합은 멈추고 issue로 사람에게 남긴다. 저장소 변수
+# EATBID_AUTO_RELEASE를 off로 두면 이 workflow 전체가 멈춘다(지금 절차 — workflow:tag — 로 돌아간다).
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  # 병합이 몰리면 대기 중인 옛 회차는 새 회차로 바뀐다. 새 커밋이 옛 커밋을 품으므로 잃는 변경은 없다.
+  group: release-on-merge
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: 자동 릴리스 판정과 태그
+    if: ${{ github.repository == 'Lamyzm/eat-bid-service' && vars.EATBID_AUTO_RELEASE != 'off' }}
+    runs-on: ubuntu-latest
+    # 태그·dispatch API 몇 번과 검증 증거 조회뿐이다. 첫 도입이라 하한 15분(EAT-292).
+    timeout-minutes: 15
+    permissions:
+      # annotated tag 객체와 ref를 만든다.
+      contents: write
+      # build.yml을 workflow_dispatch로 부르고 validate 회차를 읽는다.
+      actions: write
+      # 검증 증거가 병합된 PR을 읽는다.
+      pull-requests: read
+      # 보류를 issue로 남긴다.
+      issues: write
+    steps:
+      - name: 전체 이력과 태그 checkout
+        uses: actions/checkout@v4
+        with:
+          # 직전 릴리스 태그와 이 커밋 사이의 마이그레이션 변경을 git diff로 본다.
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Node 설치
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.20.0'
+      - name: 판정하고 릴리스하거나 보류한다
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/agent-workflow/release-on-merge.mjs

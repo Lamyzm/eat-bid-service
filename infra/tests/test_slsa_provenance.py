@@ -112,7 +112,7 @@ def test_SLSA는_release_tag와_peeled_commit을_같은_subject로_사용한다(
         ("GITHUB_REPOSITORY", "someone/eat-bid-service"),
         ("GITHUB_SERVER_URL", "http://github.com"),
         ("GITHUB_EVENT_NAME", "pull_request"),
-        ("GITHUB_EVENT_NAME", "workflow_dispatch"),
+        ("GITHUB_EVENT_NAME", "workflow_run"),
         ("GITHUB_REF", "refs/heads/main"),
         ("GITHUB_REF", "refs/heads/master"),
         ("GITHUB_REF", "refs/tags/v1.4.0"),
@@ -152,6 +152,27 @@ def test_신뢰하지_않는_또는_비정규_github_identity을_거부한다(ke
 
     with pytest.raises(ProvenanceError):
         build_predicate({**VALID_ENV, key: value})
+
+
+def test_자동_릴리스의_workflow_dispatch는_release_tag_ref에서_돌_때만_받는다() -> None:
+    """ADR 0081: GITHUB_TOKEN이 만든 tag push는 workflow를 띄우지 않아 자동 릴리스는 태그 ref에서 build.yml을
+    dispatch한다. 그때도 ref와 workflow identity는 태그여야 하고, branch에서 dispatch한 실행은 거부한다."""
+    from infra.generate_slsa_provenance import ProvenanceError, build_predicate
+
+    dispatched = {**VALID_ENV, "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_SHA": RELEASE_COMMIT}
+    predicate = build_predicate(dispatched)
+    assert predicate["buildDefinition"]["internalParameters"]["github"]["event_name"] == "workflow_dispatch"
+
+    branch_ref = "refs/heads/main"
+    with pytest.raises(ProvenanceError):
+        build_predicate(
+            {
+                **dispatched,
+                "GITHUB_REF": branch_ref,
+                "GITHUB_WORKFLOW_REF": f"Lamyzm/eat-bid-service/.github/workflows/build.yml@{branch_ref}",
+                "EATBID_JOB_WORKFLOW_REF": f"Lamyzm/eat-bid-service/.github/workflows/build.yml@{branch_ref}",
+            }
+        )
 
 
 @pytest.mark.parametrize("missing_key", sorted(VALID_ENV))

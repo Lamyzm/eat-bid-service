@@ -537,10 +537,16 @@ main 병합
   Application을 `infra/envs/prod`로 바꾼 뒤(diff는 path 한 줄, prune 0) 별칭을 지웠다. 같은 함정을 다시
   만들지 않도록 `infra/tests/test_env_overlays.py`가 별칭이 없음을 지킨다.
 
-- **릴리스 중에는 병합하지 않는다.** promote는 태그 커밋이 그 시점 `origin/main`과 같을 때만 승격하므로,
-  빌드 사이에 PR이 병합되면 발행이 버려진다(v0.1.30, 2026-09-15). 태그는 `pnpm workflow:tag -- vX.Y.Z`로
-  만들며, 이 명령은 release 빌드가 돌고 있거나 auto-merge가 켜진 PR이 열려 있으면 태그를 만들지 않는다
-  (EAT-233). cosign 서명·attest는 GitHub OIDC 일시 장애에 세 번까지 스스로 다시 시도한다.
+- **마이그레이션 없는 병합은 자동으로 릴리스된다(ADR 0081).** `release-on-merge.yml`이 `main` 병합마다 판정한다.
+  - 직전 릴리스 태그 이후 `packages/db/drizzle/**`가 바뀌지 않았고 그 tree의 검증 증거가 있으면, 다음 patch 태그를
+    만들고 그 태그 ref에서 `build.yml`을 `workflow_dispatch`로 부른다.
+  - 아니면 issue "자동 릴리스 보류: 사람이 릴리스할 병합이 있다"에 남기고 멈춘다. 사람이 아래 마이그레이션 절차대로
+    `pnpm workflow:tag -- vX.Y.Z`로 그 릴리스를 낸다. 그 뒤 병합부터 자동 릴리스가 다시 돈다.
+  - 저장소 변수 `EATBID_AUTO_RELEASE=off`로 끌 수 있다.
+
+  promote는 태그 커밋이 `main`의 조상이고 `deploy/prod`가 가리키는 릴리스보다 옛것이 아닐 때 승격한다. 그래서 빌드
+  중 병합이 발행을 버리지 않는다(v0.1.30 사고의 옛 guard "main HEAD와 같다"를 대체). 빌드는 저장소 전체에서 한 번에
+  하나씩 돈다. cosign 서명·attest는 GitHub OIDC 일시 장애에 세 번까지 스스로 다시 시도한다.
 - **태그는 검증된 커밋에만 붙는다.** PR 검사가 초록이어도 병합 커밋의 `main` 회차는 따로 돌고, v0.1.36은 그
   회차가 실패로 끝난 2분 뒤에 태그됐다(main은 9월 11일부터 빨간 채로 v0.1.33~36이 나갔다). 그래서
   `workflow:tag`는 `origin/main` HEAD의 tree를 초록으로 검증한 `validate.yml` 회차가 있을 때만 태그를 만든다. main

@@ -1,18 +1,17 @@
-/** @module 책임: 릴리스 태그를 만들기 전에 "빌드 중 병합"과 "검증되지 않은 tree" 조건을 거부하고, 통과하면 origin/main HEAD에 annotated tag를 API로 만드는 절차를 소유한다. */
+/** @module 책임: 사람이 내는 릴리스(마이그레이션·hotfix)의 태그를 만들기 전에 "검증되지 않은 tree"를 거부하고, 통과하면 origin/main HEAD에 annotated tag를 API로 만드는 절차를 소유한다. */
 import { spawnSync } from "node:child_process";
 
 import { collectValidationEvidence, describeEvidence } from "./validation-evidence.mjs";
 
 const VERSION = /^v\d+\.\d+\.\d+$/u;
 const BUILD_WORKFLOW = "build.yml";
-const ACTIVE_RUN_STATUSES = new Set(["queued", "in_progress", "waiting", "pending", "requested"]);
 
 /**
  * 태그를 만들어도 되는지 판정한다. 순수 함수라 원격 없이 검증한다.
  *
- * 왜 거부하는가: build.yml의 promote는 태그 커밋이 그 시점 origin/main과 같아야 승격한다. 빌드 12분 사이에
- * PR이 병합되면 main이 움직여 "Refuse to promote onto a different commit"으로 버려진다(v0.1.30, 2026-09-15).
- * auto-merge가 켜진 PR은 CI가 초록이 되는 순간 사람 없이 병합되므로, 열려 있는 것만으로 이미 위험이다.
+ * 왜 빌드 중 병합·auto-merge PR을 더는 보지 않는가: promote가 "main HEAD와 같다"를 요구하던 때(v0.1.30, 2026-09-15)의
+ * 조건이었다. ADR 0081부터 promote는 "main이 품고 deploy/prod보다 새것"만 요구하고 빌드는 저장소 전체에서 줄을 서므로,
+ * 빌드 중 병합이 발행을 버리지 않는다. 마이그레이션이 든 병합은 자동 릴리스가 멈추므로 이 명령이 그 릴리스를 낸다.
  *
  * 왜 검증 증거를 보는가: v0.1.36은 main 회차가 실패로 끝난 2분 뒤에 태그됐고, main은 9월 11일부터 빨간 채로
  * v0.1.33~36이 나갔다(EAT-242). 증거는 main 회차만이 아니라 같은 tree를 초록으로 본 PR 회차도 된다
@@ -21,8 +20,6 @@ const ACTIVE_RUN_STATUSES = new Set(["queued", "in_progress", "waiting", "pendin
  */
 export function judgeTagPreconditions({
   version,
-  buildRuns = [],
-  pullRequests = [],
   existingTag = false,
   validation = undefined,
   hotfixReason = undefined,
@@ -35,17 +32,6 @@ export function judgeTagPreconditions({
     reasons.push(
       `origin/main HEAD의 tree를 초록으로 검증한 validate 회차가 없습니다: ${seen}. ` +
         '돌고 있으면 끝난 뒤, 실패했으면 고쳐서 병합한 뒤 발행하거나, 장애 복구라면 --hotfix "<사유>"로 사유를 남기고 발행하세요.',
-    );
-  }
-  const active = buildRuns.filter((run) => ACTIVE_RUN_STATUSES.has(run.status));
-  if (active.length > 0) {
-    reasons.push(`release 빌드가 아직 돌고 있습니다: ${active.map((run) => `#${run.databaseId}(${run.status})`).join(", ")}. 끝난 뒤 발행하세요.`);
-  }
-  const armed = pullRequests.filter((pr) => pr.autoMergeRequest);
-  if (armed.length > 0) {
-    reasons.push(
-      `auto-merge가 켜진 PR이 열려 있습니다: ${armed.map((pr) => `#${pr.number}(${pr.headRefName})`).join(", ")}. ` +
-        "빌드 중에 병합되면 promote가 거부되므로 먼저 병합을 끝내거나 auto-merge를 끄세요.",
     );
   }
   return { ok: reasons.length === 0, reasons };
@@ -76,11 +62,6 @@ function gh(args, { input } = {}) {
   return result.stdout.trim();
 }
 
-function json(args) {
-  const text = gh(args);
-  return text ? JSON.parse(text) : [];
-}
-
 export async function runTag({ argv = process.argv.slice(3) } = {}) {
   const version = argv.find((argument) => !argument.startsWith("--"));
   if (!version) throw new Error('Usage: pnpm workflow:tag -- vX.Y.Z [--message <text>] [--hotfix "<사유>"]');
@@ -92,16 +73,11 @@ export async function runTag({ argv = process.argv.slice(3) } = {}) {
 
   const repository = gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]);
   const sha = gh(["api", `repos/${repository}/commits/main`, "--jq", ".sha"]);
-  const buildRuns = [
-    ...json(["run", "list", "--workflow", BUILD_WORKFLOW, "--status", "in_progress", "--json", "databaseId,status"]),
-    ...json(["run", "list", "--workflow", BUILD_WORKFLOW, "--status", "queued", "--json", "databaseId,status"]),
-  ];
-  const pullRequests = json(["pr", "list", "--state", "open", "--json", "number,headRefName,autoMergeRequest"]);
   // 브랜치 최신이 아니라 태그할 이 sha의 tree를 본다 — 그 사이 다른 병합이 있었으면 태그 커밋과 검증된 tree가 다르다.
   const validation = collectValidationEvidence({ repository, sha });
   const existing = spawnSync("gh", ["api", `repos/${repository}/git/ref/tags/release/${version}`], { encoding: "utf8", windowsHide: true });
   const verdict = judgeTagPreconditions({
-    version, buildRuns, pullRequests, existingTag: existing.status === 0, validation, hotfixReason,
+    version, existingTag: existing.status === 0, validation, hotfixReason,
   });
   if (!verdict.ok) throw new Error(`태그를 만들지 않았습니다.\n- ${verdict.reasons.join("\n- ")}`);
 
@@ -112,5 +88,5 @@ export async function runTag({ argv = process.argv.slice(3) } = {}) {
   const tagSha = gh(["api", "-X", "POST", `repos/${repository}/git/tags`, "--input", "-", "--jq", ".sha"], { input: JSON.stringify(plan.object) });
   const ref = gh(["api", "-X", "POST", `repos/${repository}/git/refs`, "--input", "-", "--jq", ".ref"], { input: JSON.stringify(plan.ref(tagSha)) });
   process.stdout.write(`${ref} → ${sha.slice(0, 8)} (${subject})\n`);
-  process.stdout.write(`빌드가 도는 동안 main에 아무것도 병합하지 마세요. 진행: gh run list --workflow ${BUILD_WORKFLOW} --limit 1\n`);
+  process.stdout.write(`진행: gh run list --workflow ${BUILD_WORKFLOW} --limit 1\n`);
 }

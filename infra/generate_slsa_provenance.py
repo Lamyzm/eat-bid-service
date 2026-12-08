@@ -15,10 +15,11 @@ WORKFLOW_PATH = ".github/workflows/build.yml"
 BUILD_TYPE = "https://actions.github.io/buildtypes/workflow/v1"
 GITHUB_SERVER_URL = "https://github.com"
 EXPECTED_REPOSITORY = "Lamyzm/eat-bid-service"
-# ADR 0024: GitHub Free는 branch를 서버에서 보호하지 못하므로 불변 annotated tag 하나만
-# publication 경계로 신뢰한다. branch push와 workflow_dispatch는 여기서 거부한다.
+# ADR 0024·0081: 불변 annotated release tag 하나만 publication 경계로 신뢰한다. 사람이 만든 태그는 tag push로,
+# 자동 릴리스가 만든 태그는 그 태그 ref 위의 workflow_dispatch로 온다(GITHUB_TOKEN의 tag push는 workflow를 띄우지
+# 않는다). 두 경우 모두 GITHUB_REF가 release tag여야 하므로 branch에서 온 push·dispatch는 아래 ref 판정이 거부한다.
 RELEASE_TAG_REF_PATTERN = re.compile(r"refs/tags/release/v[0-9]+\.[0-9]+\.[0-9]+\Z")
-SUPPORTED_EVENTS = frozenset({"push"})
+SUPPORTED_EVENTS = frozenset({"push", "workflow_dispatch"})
 TRUSTED_RUNNER_ENVIRONMENT = "github-hosted"
 
 SHA_PATTERN = re.compile(r"[0-9a-f]{40}\Z")
