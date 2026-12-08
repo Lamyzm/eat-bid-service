@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { launchExtension, openPanelFor, type ExtensionBrowser } from './extension';
+import { launchExtension, openPanelFor, shootSideBySide, type ExtensionBrowser } from './extension';
 
 // 시안 대조용 화면 모음이다(#318). 1366×768 창에 eaT 화면과 오른쪽 사이드 패널(400px)을 나란히 찍는다. 대조할 때만
 // `EATBID_PANEL_SHOTS_DIR`에 저장 폴더를 주고 돌린다 — 평소 e2e에서는 건너뛴다. 가짜 eaT·가짜 Server만 쓴다.
@@ -46,23 +46,12 @@ async function openEat(query: Record<string, string>): Promise<Page> {
   return page;
 }
 
-/** eaT 화면과 패널을 따로 찍어 한 장(1366×768)으로 붙인다. 크롬 사이드 패널은 Playwright가 열 수 없어 패널을 보통 탭으로 연다. */
+/** eaT 화면과 패널을 한 장(1366×768)으로 붙이고 패널만 따로도 저장한다. */
 async function shoot(name: string, eat: Page, panel: Page): Promise<void> {
-  await panel.setViewportSize({ width: PANEL_WIDTH, height: WINDOW.height });
-  const [left, right] = [await eat.screenshot(), await panel.screenshot()];
-  const sheet = await browser.context.newPage();
-  await sheet.setViewportSize(WINDOW);
-  await sheet.setContent(
-    `<body style="margin:0;display:flex;background:#fff">`
-    + `<img style="width:${WINDOW.width - PANEL_WIDTH}px;height:${WINDOW.height}px" src="data:image/png;base64,${left.toString('base64')}">`
-    + `<img style="width:${PANEL_WIDTH}px;height:${WINDOW.height}px;box-shadow:-1px 0 0 #e5e8eb" src="data:image/png;base64,${right.toString('base64')}">`
-    + `</body>`,
-  );
   const directory = SHOTS_DIRECTORY ?? '';
   mkdirSync(directory, { recursive: true });
-  await sheet.screenshot({ path: path.join(directory, `${name}.png`) });
+  await shootSideBySide(browser, eat, panel, WINDOW, PANEL_WIDTH, path.join(directory, `${name}.png`));
   await panel.screenshot({ path: path.join(directory, `${name}-panel.png`) });
-  await sheet.close();
 }
 
 async function close(...pages: Page[]): Promise<void> {

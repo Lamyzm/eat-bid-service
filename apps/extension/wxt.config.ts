@@ -2,6 +2,7 @@ import { defineConfig } from 'wxt';
 
 import { EXTENSION_PUBLIC_KEY } from './scripts/extension-identity.mjs';
 import { formatFindings, scanOutputDirectory } from './scripts/forbidden-scan.mjs';
+import { MANIFEST_ICONS } from './scripts/icon-sizes.mjs';
 
 // 확장의 표면은 크롬 사이드 패널 하나다(ADR 0078 결정 2). eaT 화면 위에 덧그리지 않는다. content script 둘은 eaT 화면의
 // 공고번호·로그인 업체·판정을 읽기만 한다 — 페이지 쪽(MAIN world) 하나가 Nexacro 값을 꺼내고 격리 쪽 하나가 패널에 넘긴다(#280). contextMenus는 확장 단추 메뉴의 "연습 화면" 항목 하나에만 쓴다(#269).
@@ -32,7 +33,9 @@ export default defineConfig({
     host_permissions: [`${SITE_ORIGIN}/*`],
     // id를 고정한다. Server의 Origin 허용 목록(`CORS_ORIGINS`)에 확장 origin을 정확히 적어야 관측을 남길 수 있다(#272).
     ...(FOR_STORE ? {} : { key: EXTENSION_PUBLIC_KEY }),
-    action: { default_title: 'eatbid 열기' },
+    // 아이콘 PNG는 art/icon.svg에서 scripts/write-icons.mjs로 만든다. 128은 스토어 등록 아이콘과 같은 파일이다.
+    icons: { ...MANIFEST_ICONS },
+    action: { default_title: 'eatbid 열기', default_icon: { ...MANIFEST_ICONS } },
   },
   vite: () => ({ define: { EATBID_SITE_ORIGIN: JSON.stringify(SITE_ORIGIN) } }),
   hooks: {
