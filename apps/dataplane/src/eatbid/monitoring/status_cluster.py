@@ -1,18 +1,24 @@
-"""모듈 책임: 상태 보고의 백엔드·웹·DB 볼륨·배포 구획 사실을 Kubernetes API 응답과 클러스터 안 HTTP 응답에서 읽어 옮긴다.
+"""모듈 책임: 상태 보고의 백엔드·웹·DB 디스크·배포 구획 사실을 Kubernetes API 응답과 클러스터 안 HTTP 응답에서 읽어 옮긴다.
 
 왜 DB 질의와 나누는가: Kubernetes 객체의 모양(Deployment·Pod·PVC·Application)과 권한은 DB 스키마와 다른 이유로
-바뀐다. 이 모듈이 읽는 경로는 전부 `infra/base/workflows/monitoring-rbac.yaml`이 get·list로만 허락한 것이다.
+바뀐다. 이 모듈이 읽는 Kubernetes 경로는 전부 `infra/base/workflows/monitoring-rbac.yaml`이 get·list로만 허락한 것이다.
+노드 디스크는 Kubernetes가 아니라 클러스터 안 지표 저장소(victoria-metrics)에서 읽는다.
 """
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
 from .cluster import APPLICATIONS_PATH, ResourceLister
-from .status_facts import ApplicationFacts, Unavailable, WorkloadFacts, attempt
+from .status_facts import (
+    ApplicationFacts,
+    NodeDisk,
+    Unavailable,
+    WorkloadFacts,
+    attempt,
+)
 
 HttpProbe = Callable[[str], int]
 """URL 하나를 GET해 상태 코드를 돌려준다. 연결 자체가 안 되면 예외다."""
@@ -111,37 +117,88 @@ def collect_workloads(
     )
 
 
-_QUANTITY = re.compile(r"^(\d+)(Ki|Mi|Gi|Ti|K|M|G|T)?$")
-_UNITS: Mapping[str | None, int] = {
-    None: 1,
-    "K": 1000,
-    "M": 1000**2,
-    "G": 1000**3,
-    "T": 1000**4,
-    "Ki": 1024,
-    "Mi": 1024**2,
-    "Gi": 1024**3,
-    "Ti": 1024**4,
-}
+DATABASE_NODE_ANNOTATION = "volume.kubernetes.io/selected-node"
+LOCAL_PATH_STORAGE = "/var/lib/rancher/k3s/storage"
+"""local-path provisioner가 PVC 디렉터리를 만드는 곳(kube-system ConfigMap `local-path-config`의 기본 경로).
+pgdata의 실제 한도는 이 경로를 담은 노드 파일시스템이다."""
+
+METRICS_QUERY_URL = "http://victoria-metrics.observability.svc:8428/api/v1/query"
+"""클러스터 안 지표 저장소의 Prometheus 즉시 질의 주소. node-exporter를 긁는 곳이 이것 하나다(observability)."""
+
+MetricsQuery = Callable[[str], Mapping[str, Any]]
+"""PromQL 즉시 질의 하나를 보내 Prometheus HTTP API 응답 JSON을 돌려준다. 연결이 안 되면 예외다."""
 
 
-def parse_quantity(text: str) -> int:
-    """Kubernetes 용량 표기를 바이트로. 정수 표기만 받는다 — 소수·지수 표기는 PVC 용량에 쓰이지 않고, 모르는 꼴을
-    어림하면 틀린 사용률이 정상처럼 보인다."""
-    match = _QUANTITY.match(text.strip())
-    if match is None:
-        raise ValueError(f"읽을 수 없는 용량 표기: {text}")
-    return int(match.group(1)) * _UNITS[match.group(2)]
-
-
-def database_volume_bytes(list_resources: ResourceLister) -> int:
-    """DB 볼륨(PVC)이 받은 용량. 실제 디스크 사용량은 kubelet 통계(nodes/proxy)에서만 나오는데, 그 권한은 노드의
-    모든 파드에 명령을 보낼 수 있는 넓은 권한이라 감시에 주지 않는다 — 그래서 사용률은 DB 크기 대비로만 말한다."""
+def database_node(list_resources: ResourceLister) -> str:
+    """pgdata가 묶인 노드 이름. local-path PVC는 스케줄러가 고른 노드를 annotation으로 남긴다."""
     for claim in list_resources(PVC_PATH):
-        if _metadata(claim).get("name") == DATABASE_VOLUME:
-            capacity = _block(_block(claim, "status"), "capacity").get("storage")
-            return parse_quantity(str(capacity))
+        metadata = _metadata(claim)
+        if metadata.get("name") == DATABASE_VOLUME:
+            annotations = metadata.get("annotations")
+            node = (
+                annotations.get(DATABASE_NODE_ANNOTATION)
+                if isinstance(annotations, Mapping)
+                else None
+            )
+            if not isinstance(node, str) or not node:
+                raise LookupError(f"PVC {DATABASE_VOLUME}에 노드 annotation 없음")
+            return node
     raise LookupError(f"PVC {DATABASE_VOLUME} 없음")
+
+
+def _samples(payload: Mapping[str, Any]) -> list[tuple[Mapping[str, Any], int]]:
+    data = payload.get("data")
+    result = data.get("result") if isinstance(data, Mapping) else None
+    samples: list[tuple[Mapping[str, Any], int]] = []
+    for item in result or ():
+        if not isinstance(item, Mapping):
+            continue
+        labels, value = item.get("metric"), item.get("value")
+        if isinstance(labels, Mapping) and isinstance(value, list | tuple):
+            samples.append((labels, int(float(value[1]))))
+    return samples
+
+
+def _covering_mount(mountpoints: Sequence[str], path: str) -> str | None:
+    """`path`를 담은 마운트 가운데 가장 깊은 것. `/`만 있으면 `/`다."""
+    covering = [
+        mount
+        for mount in mountpoints
+        if path == mount or path.startswith(mount.rstrip("/") + "/")
+    ]
+    return max(covering, key=len, default=None)
+
+
+def node_disk(list_resources: ResourceLister, query_metrics: MetricsQuery) -> NodeDisk:
+    """DB 파일이 놓인 노드 파일시스템의 남은 양과 전체 크기.
+
+    왜 PVC 용량이 아닌가: local-path PVC의 선언 용량(2Gi)은 한도가 아니라 장식이다. 2026-12-08 보고가 그것을 분모로
+    "약 3338%"를 냈다(#388). 실제로 차는 것은 노드 디스크이고 2026-10-07에 90%까지 찼다(EAT-303).
+    왜 kubelet 통계가 아닌 node-exporter인가: kubelet stats는 nodes/proxy 권한이 필요한데 그것은 노드의 모든 파드에
+    명령을 보낼 수 있는 넓은 권한이다. node-exporter 값은 observability의 victoria-metrics가 이미 모은다.
+    지표가 끊기면 이 줄만 "확인 못 함"이 된다 — DB 기대 판정은 여전히 PostgreSQL에 직접 묻는다(ADR 0046 결정 4).
+    """
+    node = database_node(list_resources)
+    selector = f'{{node="{node}",fstype!~"tmpfs|overlay|squashfs"}}'
+    available = _samples(query_metrics(f"node_filesystem_avail_bytes{selector}"))
+    sizes = {
+        str(labels.get("mountpoint")): value
+        for labels, value in _samples(
+            query_metrics(f"node_filesystem_size_bytes{selector}")
+        )
+    }
+    by_mount = {str(labels.get("mountpoint")): value for labels, value in available}
+    mount = _covering_mount(tuple(by_mount), LOCAL_PATH_STORAGE)
+    if mount is None or mount not in sizes:
+        raise LookupError(
+            f"노드 {node}에서 {LOCAL_PATH_STORAGE}를 담은 파일시스템 지표 없음"
+        )
+    return NodeDisk(
+        node=node,
+        mountpoint=mount,
+        available_bytes=by_mount[mount],
+        size_bytes=sizes[mount],
+    )
 
 
 def short_image(image: str) -> str:
