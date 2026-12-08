@@ -80,7 +80,8 @@ describe("아침 습관 맞춤 결정", () => {
     expect(applied.positions).toEqual(positionsOf(tenMillion, ninety, target.pair));
     expect(applied.single).toEqual(positionsOf(tenMillion, ninety, [target.single])[0]!);
     expect(applied.coverage).toBe(canonicalDecimal(target.coverage.toFixed(6), 6) as never);
-    expect(applied.sameDayRegulars).toBe(target.regulars.filter((view) => view.kind !== "earlier").length);
+    // 이 목표 공고의 단골에는 우연히 earlier가 없어 as const 타입이 좁다. 규칙 그대로 세려고 갈래 타입만 넓힌다.
+    expect(applied.sameDayRegulars).toBe(target.regulars.filter((view: { readonly kind: string }) => view.kind !== "earlier").length);
   });
 
   test("시장은 단골 창과 유지 확률 창 가운데 넓은 쪽만큼, 단골 이력은 30일 더 앞에서부터 읽는다", async () => {

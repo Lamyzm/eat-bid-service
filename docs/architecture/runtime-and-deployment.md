@@ -782,7 +782,9 @@ namespace의 Deployment·Pod·PVC 읽기(get·list)를 더했다(`infra/base/wor
 
 - R2 raw: versioning/retention을 사용하고 content hash로 무결성을 검사한다.
 - PostgreSQL: 매시간 `pg_dump` full backup을 R2 `backup/postgres/`에 둔다(2026-09-10, EAT-127, 절차는
-  [`backup-and-restore.md`](../operations/backup-and-restore.md)). WAL/증분은 다중 노드·CloudNativePG 전환과 함께 둔다.
+  [`backup-and-restore.md`](../operations/backup-and-restore.md)). WAL/증분은 CloudNativePG 전환과 함께 둔다. 전환안은
+  [ADR 0085](../adr/0085-postgres-on-cloudnativepg.md)(Proposed)이며, 매시 덤프가 마이그레이션과 잠금으로 부딪히는
+  문제와 특정 시점 복구 부재를 단일 노드 그대로 푸는 것이 목적이다.
   덤프는 노드 디스크를 거치지 않고 파이프로 R2에 바로 흘려보낸다. 덤프를 노드에 먼저 쓰면 DB가 커질수록 노드
   여유가 퇴거 기준 밑으로 내려가 백업이 Postgres를 쫓아낸다(2026-10-01~07, EAT-301). 노드 디스크 자체는 DB 크기를
   따라 늘려야 하는 별개의 한계다.
@@ -807,7 +809,7 @@ namespace의 Deployment·Pod·PVC 읽기(get·list)를 더했다(`infra/base/wor
 
 측정 후 도입:
 
-- CloudNativePG 또는 managed PostgreSQL
+- CloudNativePG 또는 managed PostgreSQL — CloudNativePG 한 인스턴스안을 [ADR 0085](../adr/0085-postgres-on-cloudnativepg.md)가 제안했다(Proposed)
 - OpenObserve 단일 저장소(OTel 계측 자체는 보류가 아니라 §8.2의 기본값이다)
 - 복잡한 mart가 충분히 늘어난 뒤 dbt
 - 읽기 병목 뒤 read replica

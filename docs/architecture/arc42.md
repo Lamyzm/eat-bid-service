@@ -312,7 +312,7 @@ Accepted ADR을 우선하고 같은 변경에서 이 문서를 정정한다.
 | 계약 없는 화면 선행 | canonical vertical slice와 server-contract gate | legacy endpoint 포장·수동 DTO 재등장 |
 | 학습 모형의 연구·운영 불일치 | 연구 함수로 만든 fixture 대조, 동결 모형 실자료 대조, 화면 장부 방법 `learned`(ADR 0076) | 운영 값과 연구 재계산이 공고 단위로 갈림, 김해 재생 경고가 실제 낙찰에서 재현 |
 
-미해결이지만 즉시 막지 않는 항목: 최종 운영 PostgreSQL 형태(CNPG vs managed), 인증 제공자,
+미해결이지만 즉시 막지 않는 항목: 최종 운영 PostgreSQL 형태(CNPG 한 인스턴스안이 [ADR 0085](../adr/0085-postgres-on-cloudnativepg.md)로 제안됨), 인증 제공자,
 SLO 조정, 장기 raw retention 기간. 이를 구현자가 임의 선택하지 말고 사용 시점에 ADR로 확정한다.
 
 ## 12. 용어집

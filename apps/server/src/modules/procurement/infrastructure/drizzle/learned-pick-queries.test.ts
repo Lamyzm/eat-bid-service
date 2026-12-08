@@ -13,7 +13,7 @@ const shared = JSON.parse(readFileSync(join(import.meta.dir, "../../../../../../
 describe("학습 맞춤 입력 열 비교", () => {
   test("서버가 견주는 열은 dataplane과 함께 보는 공유 목록과 이름·순서가 같다", () => {
     // 목록에 열이 늘었는데 서버 비교가 없으면 그 열만 바뀐 공고에 옛 값을 낸다. 반대면 바뀌지 않은 공고를 괜히 물린다.
-    expect([...LEARNED_PICK_OBSERVABLE_INPUTS]).toEqual([...shared.inputs]);
+    expect([...LEARNED_PICK_OBSERVABLE_INPUTS]).toEqual<string[]>([...shared.inputs]);
     expect(Object.keys(LEARNED_PICK_INPUT_COMPARISONS)).toEqual([...shared.inputs]);
   });
 

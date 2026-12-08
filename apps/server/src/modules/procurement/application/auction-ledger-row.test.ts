@@ -55,9 +55,9 @@ const learned = (multipleTenThousandths: number): LearnedPickLookup => ({
 describe("공고 장부 값 환산", () => {
   test("원 금액은 기초금액 대비 %에서 올림 한 식으로만 만든다", () => {
     // 8,255,500 × 89.685% = 7,403,945.175 → 7,403,946원
-    expect(ledgerAmount(money("8255500.00"), baseRelativeBidRate(canonicalDecimal("89.6850", 4))).amount).toBe("7403946.00");
+    expect(ledgerAmount(money("8255500.00"), baseRelativeBidRate(canonicalDecimal("89.6850", 4))).amount).toBe<string>("7403946.00");
     // 나누어떨어지면 올리지 않는다.
-    expect(ledgerAmount(money("1000000.00"), baseRelativeBidRate(canonicalDecimal("89.6000", 4))).amount).toBe("896000.00");
+    expect(ledgerAmount(money("1000000.00"), baseRelativeBidRate(canonicalDecimal("89.6000", 4))).amount).toBe<string>("896000.00");
   });
 
   test("투찰률은 예정가격 ÷ 기초금액을 곱해 기초금액 대비 % 소수 넷째로 반올림한다", () => {
