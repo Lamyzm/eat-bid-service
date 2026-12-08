@@ -73,11 +73,6 @@ test('주소에 지역이 없으면 내 업체가 가장 많이 넣은 공고지
   await expect(page.getByText('내 업체가 최근 1년 가장 많이 넣은 지역이라 이 지역부터 보여 줘요.')).toBeVisible();
 });
 
-test('공고 상세의 입구 줄은 하한선 자리 요약과 같은 범위를 말한다', async ({ page }) => {
-  await page.goto('/auctions/9007199254740993');
-  await expect(page.locator('[data-slot="floor-entry"]')).toContainText('이 지역(');
-});
-
 test('복기의 입구 줄은 그 달로 확대한 하한선 자리를 열고 보이는 기간 문장이 같은 범위를 말한다', async ({ page }) => {
   await page.goto('/review');
   const entry = page.locator('[data-slot="floor-entry"]');

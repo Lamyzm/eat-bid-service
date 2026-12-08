@@ -8,7 +8,7 @@ import { formatCount } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
 import { Icons } from '@/shared/ui/icons';
 
-import type { BusinessScore, ScoreView, Verdict } from '../utils/present-score';
+import type { BusinessScore, ScoreView, Verdict } from '@/entities/auction-ledger/utils/ledger-score';
 
 function verdictText(verdict: Verdict): string {
   switch (verdict.kind) {

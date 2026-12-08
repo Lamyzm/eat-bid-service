@@ -6,7 +6,7 @@
  */
 import { parseAsString, parseAsStringLiteral } from 'nuqs/server';
 
-import { RESULT_STATES, type ResultState } from './ledger-result';
+import { RESULT_STATES, type ResultState } from '@/entities/auction-ledger/utils/ledger-result';
 
 export const resultSearchParsers = {
   unit: parseAsStringLiteral(['month', 'day'] as const),

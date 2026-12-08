@@ -14,7 +14,7 @@ import {
   ledgerResponse,
   ledgerRow,
   ledgerValue
-} from '../../src/app/(workspace)/today/__fixtures__/ledger';
+} from '../../src/entities/auction-ledger/__fixtures__/ledger';
 
 const operation = auctionLedgerV1Operations.getBusinessAuctionLedger;
 const LEDGER_PATH_PATTERN = new RegExp(
@@ -34,7 +34,8 @@ function openedBefore(daysAgo: number): {
   return { openedAt: `${day}T02:00:00Z`, openedMonth: day.slice(0, 7) };
 }
 
-function rows(businessId: string, second: boolean) {
+/** 사업장 하나의 12달 장부 줄이다. 공고 상세의 기관 장부(#314)도 같은 줄을 낸다. */
+export function ledgerRowsFor(businessId: string, second: boolean) {
   const base = { businessId };
   return [
     ledgerRow({
@@ -43,6 +44,8 @@ function rows(businessId: string, second: boolean) {
       ...openedBefore(1),
       label: '칠산초등학교',
       title: '12월 축산물 구매',
+      // 첫 사업장이 89.350으로 땄다. 낙찰 값이 그 값이어야 공고 상세 명단과 같은 공고가 된다(#314).
+      outcome: { state: 'awarded', winning: ledgerValue('89.3500') },
       own: second
         ? { value: ledgerValue('89.4500'), belowFloor: false, won: false }
         : { value: ledgerValue('89.3500'), belowFloor: false, won: true }
@@ -82,6 +85,6 @@ export function auctionLedgerResponse(request: Request): Response | undefined {
   if (match === null) return undefined;
   const businessId = decodeURIComponent(match[1] ?? '');
   // 등록 순서가 둘째인 사업장(합성 id 21)은 넣지 않은 공고가 있게 한다.
-  const body = ledgerResponse(rows(businessId, businessId === '21'), businessId);
+  const body = ledgerResponse(ledgerRowsFor(businessId, businessId === '21'), businessId);
   return Response.json(auctionLedgerV1ResponseSchema.parse(body));
 }

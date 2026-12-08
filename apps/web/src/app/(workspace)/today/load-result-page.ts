@@ -10,7 +10,7 @@ import { Temporal } from '@eatbid/domain';
 import type { MyBusinessesRead } from '@/api/account/server';
 import type { BusinessAuctionLedgerRead } from '@/api/account/server';
 
-import type { BusinessLedger } from './_utils/ledger-result';
+import type { BusinessLedger } from '@/entities/auction-ledger/utils/ledger-result';
 import type { ResultSearch } from './_utils/result-search';
 import { presentNotices, type NoticeLine } from './_notices/utils/present-notices';
 import {
@@ -20,7 +20,7 @@ import {
   presentPeriod,
   type PeriodView
 } from './_period/utils/present-period';
-import { presentScore, type ScoreView } from './_score/utils/present-score';
+import { presentScore, type ScoreView } from '@/entities/auction-ledger/utils/ledger-score';
 import { presentSummary, type SummaryView } from './_summary/utils/present-summary';
 
 export interface ResultBoard {

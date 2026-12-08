@@ -59,7 +59,7 @@ export function RegionPreview({ codeValueIds }: { readonly codeValueIds: readonl
         </div>
         <div>
           {/* 제한지역을 관측하지 못한 공고는 감추지 않는다. 숨기면 낼 수 있는 공고가 사라진다. */}
-          <div className={CAPTION}>제한지역 미관측</div>
+          <div className={CAPTION}>참가제한지역 모름</div>
           <div className={NUMBER}>
             {today.unobservedCount}
             <span className={`ml-1.5 ${CAPTION}`}>목록에 함께</span>

@@ -7,8 +7,8 @@ import Link from 'next/link';
 import { formatCount, groupDigits } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
 
-import type { ResultState } from '@/app/(workspace)/today/_utils/ledger-result';
-import { STATE_WORD } from '@/app/(workspace)/today/_utils/result-words';
+import type { ResultState } from '@/entities/auction-ledger/utils/ledger-result';
+import { STATE_WORD } from '@/entities/auction-ledger/utils/result-words';
 import type { BusinessSummary, SummaryView } from '../utils/present-summary';
 
 const CELL =

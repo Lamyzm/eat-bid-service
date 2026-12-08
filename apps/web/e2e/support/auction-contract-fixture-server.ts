@@ -14,6 +14,7 @@ import {
 import { analysisConditionOptionsResponse } from './analysis-condition-options-fixture';
 import { analysisDistributionResponse } from './analysis-distribution-fixture';
 import { analysisTimeSeriesResponse } from './analysis-time-series-fixture';
+import { auctionDetailResponse } from './auction-detail-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
 import { floorLinesResponse } from './floor-lines-fixture';
@@ -292,6 +293,10 @@ Bun.serve({
     // 결과 화면은 연결된 사업장마다 공고 장부 12달을 읽는다.
     const ledger = auctionLedgerResponse(request);
     if (ledger) return ledger;
+
+    // 공고 상세(#314)는 공고·명단에 더해 기관 장부와 개찰 전 사업장 값을 읽는다. 9001 명단은 아래 회차 명단 응답기보다 먼저 답한다.
+    const detail = auctionDetailResponse(request);
+    if (detail) return detail;
 
     // 복기 화면은 한 달 대조를 한 번 읽는다.
     const review = myBidReviewResponse(request);
