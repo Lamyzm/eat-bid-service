@@ -89,10 +89,10 @@ def test_환경마다_공개_주소가_다르다(
     assert 주소(dev_manifests) == {"https://dev.eatbid.net"}
 
 
-def test_확장_origin은_고정_id_하나로_두_환경_허용_목록에_있다(
+def test_확장_origin은_스토어_id와_옮기기_전_옛_id로_두_환경_허용_목록에_있다(
     prod_manifests: ManifestSet, dev_manifests: ManifestSet
 ) -> None:
-    """확장이 관측을 남기는 POST는 Origin 검사를 받는다(#272). id는 manifest 공개 키로 고정돼 있다."""
+    """확장이 관측을 남기는 POST는 Origin 검사를 받는다(#272). id는 스토어 공개 키로 고정돼 있다(ADR 0079)."""
 
     def 확장(manifest_set: ManifestSet) -> list[str]:
         server = manifest_set.named("Deployment", "server")
@@ -100,8 +100,13 @@ def test_확장_origin은_고정_id_하나로_두_환경_허용_목록에_있다
         origins = next(str(item["value"]) for item in container["env"] if item.get("name") == "CORS_ORIGINS")
         return [origin for origin in origins.split(",") if origin.startswith("chrome-extension://")]
 
-    assert 확장(prod_manifests) == ["chrome-extension://pllpmkigpbkmmcgklkfkcidfamocchik"]
-    assert 확장(dev_manifests) == ["chrome-extension://pllpmkigpbkmmcgklkfkcidfamocchik"]
+    # 앞은 스토어 id(ADR 0079 결정 3), 뒤는 할아버님 PC가 스토어 설치본으로 옮길 때까지 남기는 직접 설치본의 옛 id다.
+    expected = [
+        "chrome-extension://cioiadncpcloimkghdbabhjpdmlcignh",
+        "chrome-extension://pllpmkigpbkmmcgklkfkcidfamocchik",
+    ]
+    assert 확장(prod_manifests) == expected
+    assert 확장(dev_manifests) == expected
 
 
 def test_두_레인은_서로의_overlay_파일을_건드리지_않는다() -> None:
