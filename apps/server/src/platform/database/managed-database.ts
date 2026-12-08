@@ -8,6 +8,16 @@
 import type { OnApplicationShutdown } from "@nestjs/common";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { seconds, toMilliseconds } from "@eatbid/domain";
+
+/**
+ * 요청 하나가 DB에서 쓸 수 있는 가장 긴 시간이다(#337).
+ *
+ * 웹은 가장 무거운 조회도 15초에 포기하지만, 제한이 없으면 DB는 그 질의를 끝까지 돌린다. 2026-12-08 운영에서 32초짜리
+ * 장부 조회가 새로고침마다 쌓였고, 풀 10개가 다 차면 화면 하나가 아니라 서버 전체가 멈춘다. 웹 최장 예산보다 조금 길게 둔다 —
+ * 더 짧으면 평소 3초이던 화면이 매시 백업 직후 느려질 때 오류로 바뀐다. 이 값은 안전띠이고, 느린 조회는 조회 쪽에서 고친다.
+ */
+export const apiStatementTimeout = seconds(16);
 
 export class ManagedDatabase implements OnApplicationShutdown {
   readonly client: ReturnType<typeof postgres>;
@@ -16,7 +26,10 @@ export class ManagedDatabase implements OnApplicationShutdown {
   constructor(databaseUrl: string) {
     this.client = postgres(databaseUrl, {
       max: 10,
-      connection: { application_name: "eatbid-api" },
+      connection: {
+        application_name: "eatbid-api",
+        statement_timeout: toMilliseconds(apiStatementTimeout),
+      },
     });
     this.database = drizzle({ client: this.client });
   }
