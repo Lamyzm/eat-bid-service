@@ -121,7 +121,7 @@ export async function withLockWaitDiagnostics<T>(
   let lastBlockers: LockWaitBlocker[] = [];
   let lastDiagnosticError: string | undefined;
   let sampling = true;
-  const interval = options.sampleInterval ?? lockWaitSampleInterval;
+  const interval: ElapsedMilliseconds = options.sampleInterval ?? lockWaitSampleInterval;
 
   const sampler = (async () => {
     try {
