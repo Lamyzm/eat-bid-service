@@ -1,25 +1,14 @@
-/** @module 책임: 공고 route 오류에서 내부 정보를 숨기고 사용자가 요청을 다시 시도하게 한다. */
+/** @module 책임: 공고 상세 오류에서 내부 정보를 숨기고, 화면과 같은 틀 위에서 다시 시도하게 한다. */
 'use client';
 
-import { Button } from '@/shared/ui/button';
+import { ReadFailure } from '@/shared/ui/empty-state';
 
-type AuctionErrorProps = {
-  readonly reset: () => void;
-};
+import { DetailFrame } from './_components/detail-frame';
 
-export default function AuctionError({ reset }: AuctionErrorProps) {
+export default function AuctionError({ reset }: { readonly reset: () => void }) {
   return (
-    <section
-      className='mx-auto grid w-full max-w-xl gap-4 px-4 py-16 text-center'
-      aria-labelledby='auction-error-title'
-    >
-      <h1 id='auction-error-title' className='text-xl font-semibold'>
-        공고 정보를 불러오지 못했습니다
-      </h1>
-      <p className='text-sm text-muted-foreground'>잠시 후 다시 시도해 주세요.</p>
-      <div>
-        <Button onClick={reset}>다시 시도</Button>
-      </div>
-    </section>
+    <DetailFrame title='공고를 불러오지 못했어요'>
+      <ReadFailure size='page' title='잠시 뒤 다시 시도해 주세요.' onRetry={reset} />
+    </DetailFrame>
   );
 }

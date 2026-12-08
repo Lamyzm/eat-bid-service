@@ -22,6 +22,15 @@ import {
   type BusinessAuctionLedgerInput,
   type BusinessAuctionLedgerRead
 } from './get-business-auction-ledger';
+import {
+  getBusinessBidValueWith,
+  type BusinessBidValueInput,
+  type BusinessBidValueRead
+} from './get-business-bid-value';
+import {
+  getOrganizationAuctionLedgerWith,
+  type OrganizationAuctionLedgerInput
+} from './get-organization-auction-ledger';
 import { listMyBusinessesWith } from './my-businesses';
 import {
   countFilterCombinationsWith,
@@ -52,7 +61,10 @@ export type CurrentSessionRead =
 export const getCurrentSessionFromServer = cache(
   async function getCurrentSessionFromServer(): Promise<CurrentSessionRead> {
     try {
-      return { kind: 'session', response: await getCurrentSessionWith(privateServerRequest, { includeOperator: true }) };
+      return {
+        kind: 'session',
+        response: await getCurrentSessionWith(privateServerRequest, { includeOperator: true })
+      };
     } catch (error) {
       if (isAccountDependencyUnavailableError(error)) return { kind: 'auth-unavailable' };
       throw error;
@@ -69,13 +81,15 @@ export type MyBusinessesRead =
   | { readonly kind: 'businesses'; readonly response: MyBusinessesV1Response }
   | { readonly kind: 'unread' };
 
-export const listMyBusinessesFromServer = cache(async function listMyBusinessesFromServer(): Promise<MyBusinessesRead> {
-  try {
-    return { kind: 'businesses', response: await listMyBusinessesWith(privateServerRequest) };
-  } catch {
-    return { kind: 'unread' };
+export const listMyBusinessesFromServer = cache(
+  async function listMyBusinessesFromServer(): Promise<MyBusinessesRead> {
+    try {
+      return { kind: 'businesses', response: await listMyBusinessesWith(privateServerRequest) };
+    } catch {
+      return { kind: 'unread' };
+    }
   }
-});
+);
 
 /**
  * 관심 지역은 오늘 화면의 게이트 판정에 쓰인다. 읽지 못한 것과 확인하지 않은 것은 사용자가 할 일이
@@ -88,7 +102,10 @@ export type MyRegionPreferenceRead =
 export const getMyRegionPreferenceFromServer = cache(
   async function getMyRegionPreferenceFromServer(): Promise<MyRegionPreferenceRead> {
     try {
-      return { kind: 'preference', response: await getMyRegionPreferenceWith(privateServerRequest) };
+      return {
+        kind: 'preference',
+        response: await getMyRegionPreferenceWith(privateServerRequest)
+      };
     } catch {
       return { kind: 'unread' };
     }
@@ -110,7 +127,10 @@ export type FilterCombinationsRead =
 
 export async function listFilterCombinationsFromServer(): Promise<FilterCombinationsRead> {
   try {
-    return { kind: 'combinations', response: await listFilterCombinationsWith(privateServerRequest) };
+    return {
+      kind: 'combinations',
+      response: await listFilterCombinationsWith(privateServerRequest)
+    };
   } catch {
     return { kind: 'unread' };
   }
@@ -120,7 +140,10 @@ export async function countFilterCombinationsFromServer(
   input: FilterCombinationCountsInput
 ): Promise<FilterCombinationCountsRead> {
   try {
-    return { kind: 'counts', response: await countFilterCombinationsWith(privateServerRequest, input) };
+    return {
+      kind: 'counts',
+      response: await countFilterCombinationsWith(privateServerRequest, input)
+    };
   } catch {
     return { kind: 'unread' };
   }
@@ -133,7 +156,9 @@ export async function countFilterCombinationsFromServer(
  * 공고마다 추천 금액을 다시 계산해 첫 진입이 3초를 넘는다(2026-11-14 운영 3,284ms). 3초 예산이면 정상 응답을 잘라
  * 화면 전체가 실패가 되므로 복기와 같은 무거운 조회 예산을 쓴다(EAT-378).
  */
-export async function getMyBidBoardFromServer(input: Omit<MyBidBoardInput, 'signal'>): Promise<MyBidBoardRead> {
+export async function getMyBidBoardFromServer(
+  input: Omit<MyBidBoardInput, 'signal'>
+): Promise<MyBidBoardRead> {
   return await getMyBidBoardWith(privateServerHeavyRequest, input);
 }
 
@@ -150,6 +175,24 @@ export async function getBusinessAuctionLedgerFromServer(
 }
 
 export type { BusinessAuctionLedgerRead };
+
+/**
+ * 기관 하나의 지난 12달 장부다. 공고 상세가 사업장마다 결과 화면과 같은 줄을 읽는다(#314). 사업장 수만큼 줄이 곱해져 무거운 조회 예산을 쓴다.
+ */
+export async function getOrganizationAuctionLedgerFromServer(
+  input: Omit<OrganizationAuctionLedgerInput, 'signal'>
+): Promise<BusinessAuctionLedgerRead> {
+  return await getOrganizationAuctionLedgerWith(privateServerHeavyRequest, input);
+}
+
+/** 개찰 전 공고 하나의 사업장 값이다. 확장과 같은 조회라 같은 숫자가 나온다. 권한 없음·사라진 사업장은 결과 값이다. */
+export async function getBusinessBidValueFromServer(
+  input: Omit<BusinessBidValueInput, 'signal'>
+): Promise<BusinessBidValueRead> {
+  return await getBusinessBidValueWith(privateServerRequest, input);
+}
+
+export type { BusinessBidValueRead };
 
 /**
  * 서버가 읽은 목록을 브라우저 캐시의 어느 자리에 놓을지는 조회를 소유한 query factory가 정한다. 여기서
