@@ -54,9 +54,29 @@ export const FORBIDDEN_WORDS = Object.freeze([
   "놓친 기회",
   "보장",
   "반드시",
+  // 2026-12-08 짧게 쓰기(#329). 옛 화면에만 남은 말(미확인·미관측·미상·모집단·스냅샷·하한 미만)은 그 화면을 다시 짓는 PR이 더한다.
+  "비교군",
+  "자료 기준",
+  "1등 자리",
+  "실제 낸 값",
+  "명암",
+  "거두기",
+  "채점",
 ]);
 
-const FORBIDDEN_PATTERN = new RegExp(FORBIDDEN_WORDS.map((word) => word.replace(/\s+/gu, "\\s*")).join("|"), "u");
+/**
+ * 띄어 쓴 꼴만 금지하는 말이다. `하한미달`은 쓰는 말이고 `하한 미달`만 같은 대상의 두 번째 이름이라, 띄어쓰기를 무시하는
+ * 위 사전에 넣으면 쓰는 말까지 막는다.
+ */
+export const SPACED_FORBIDDEN_WORDS = Object.freeze(["하한 미달"]);
+
+const FORBIDDEN_PATTERN = new RegExp(
+  [
+    ...FORBIDDEN_WORDS.map((word) => word.replace(/\s+/gu, "\\s*")),
+    ...SPACED_FORBIDDEN_WORDS.map((word) => word.replace(/\s+/gu, "\\s+")),
+  ].join("|"),
+  "u",
+);
 // 한글 문장 뒤의 물음표만 질문형으로 본다. 주소의 `?q=`나 코드 기호는 한글 뒤에 오지 않는다.
 const QUESTION_PATTERN = /[가-힣][)"'」]?\s*[?？]/u;
 

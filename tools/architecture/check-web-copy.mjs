@@ -42,7 +42,10 @@ function baselineAtBase() {
 
 const baselineFile = path.join(repoRoot, COPY_BASELINE_PATH);
 let baseline = parseBaseline(readText(baselineFile));
-const report = inspectWebCopy({ repoRoot, sourceRoot: "apps/web/src" });
+// 확장 사이드 패널도 사장님이 읽는 화면이라 같은 사전으로 본다(#329). 옛 위반이 없어 기준 목록에 오르지 않는다.
+const SOURCE_ROOTS = ["apps/web/src", "apps/extension/src"];
+const reports = SOURCE_ROOTS.map((sourceRoot) => inspectWebCopy({ repoRoot, sourceRoot }));
+const report = { findings: reports.flatMap((item) => item.findings), fileCount: reports.reduce((sum, item) => sum + item.fileCount, 0) };
 const comparison = compareBaseline(report.findings, baseline, RULES);
 
 if (prune) {
