@@ -12,7 +12,8 @@
     "pretypecheck": "pnpm --filter @eatbid/domain build",
     "typecheck": "wxt prepare && tsc --noEmit -p tsconfig.json",
     "test": "bun test src scripts && pnpm typecheck",
-    "scan:forbidden": "node scripts/forbidden-scan.mjs .output/chrome-mv3",
+    "icons:write": "node scripts/write-icons.mjs",
+    "scan:forbidden":"node scripts/forbidden-scan.mjs .output/chrome-mv3",
     "pretest:e2e": "pnpm --filter @eatbid/domain --filter @eatbid/contracts build",
     "test:e2e": "node scripts/build-for-e2e.mjs && playwright test",
     "postinstall": "wxt prepare"

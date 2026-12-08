@@ -4,8 +4,8 @@ import { EXTENSION_ID, EXTENSION_ORIGIN, EXTENSION_PUBLIC_KEY, extensionIdOf } f
 
 describe('확장 고정 id', () => {
   test('manifest 공개 키에서 크롬과 같은 셈으로 id가 나오고 운영 허용 목록 값과 같다', () => {
-    expect(extensionIdOf(EXTENSION_PUBLIC_KEY)).toBe('pllpmkigpbkmmcgklkfkcidfamocchik');
-    expect(EXTENSION_ID).toBe('pllpmkigpbkmmcgklkfkcidfamocchik');
+    expect(extensionIdOf(EXTENSION_PUBLIC_KEY)).toBe('cioiadncpcloimkghdbabhjpdmlcignh');
+    expect(EXTENSION_ID).toBe('cioiadncpcloimkghdbabhjpdmlcignh');
     expect(EXTENSION_ORIGIN).toMatch(/^chrome-extension:\/\/[a-p]{32}$/u);
   });
 

@@ -75,12 +75,12 @@ test('투찰 뒤 eaT가 넣은 금액을 보이면 그 금액으로 새 관측�
   await expect.poll(async () => (await observations(panel)).length).toBe(1);
 
   // eaT는 투찰을 저장하면 상세를 다시 읽어 ds_eftInfo에 금액을 싣는다. 가짜 eaT는 그 결과만 흉내 낸다.
-  await eat.evaluate(() => (window as unknown as { fakeEat: { set(next: unknown): void } }).fakeEat.set({ submitted: '3532994' }));
+  await eat.evaluate(() => (window as unknown as { fakeEat: { set(next: unknown): void } }).fakeEat.set({ submitted: '3503135' }));
   await expect.poll(async () => (await observations(panel)).length).toBe(2);
   expect((await observations(panel))[1]?.body).toEqual({
     bidNo: 'E261204-702470-0',
     ability: { able: true },
-    submittedAmount: { amount: '3532994.00', currency: 'KRW' },
+    submittedAmount: { amount: '3503135.00', currency: 'KRW' },
   });
   await panel.close();
   await eat.close();

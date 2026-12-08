@@ -60,6 +60,33 @@ export async function openPanelFor(browser: ExtensionBrowser, eatPage: Page): Pr
   return panel;
 }
 
+/**
+ * eaT 화면과 패널을 따로 찍어 한 장으로 붙여 저장한다. 크롬 사이드 패널은 Playwright가 열 수 없어 패널을 보통 탭으로 열었으므로
+ * 실제 창처럼 왼쪽에 eaT, 오른쪽에 패널을 둔다. 두 페이지의 창 크기는 이 함수가 맞춘다.
+ */
+export async function shootSideBySide(
+  browser: ExtensionBrowser,
+  eat: Page,
+  panel: Page,
+  window: { readonly width: number; readonly height: number },
+  panelWidth: number,
+  file: string,
+): Promise<void> {
+  await eat.setViewportSize({ width: window.width - panelWidth, height: window.height });
+  await panel.setViewportSize({ width: panelWidth, height: window.height });
+  const [left, right] = [await eat.screenshot(), await panel.screenshot()];
+  const sheet = await browser.context.newPage();
+  await sheet.setViewportSize(window);
+  await sheet.setContent(
+    `<body style="margin:0;display:flex;background:#fff">`
+    + `<img style="width:${window.width - panelWidth}px;height:${window.height}px" src="data:image/png;base64,${left.toString('base64')}">`
+    + `<img style="width:${panelWidth}px;height:${window.height}px;box-shadow:-1px 0 0 #e5e8eb" src="data:image/png;base64,${right.toString('base64')}">`
+    + `</body>`,
+  );
+  await sheet.screenshot({ path: file });
+  await sheet.close();
+}
+
 export interface FakeServerRequest {
   readonly path: string;
   readonly search: string;
