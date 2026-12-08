@@ -153,15 +153,18 @@ def _triggers() -> dict[str, object]:
     return _mapping(parsed["on"] if "on" in parsed else parsed[True])
 
 
-def test_publication은_canonical_release_tag_push에서만_시작한다() -> None:
+def test_publication은_release_tag_push와_태그_ref_위의_dispatch에서만_시작한다() -> None:
     triggers = _triggers()
 
-    assert set(triggers) == {"push"}
+    # ADR 0081: 자동 릴리스는 GITHUB_TOKEN으로 태그를 만들어 tag push 이벤트가 생기지 않으므로 그 태그 ref에서
+    # workflow_dispatch로 부른다. dispatch는 입력을 받지 않는다 — 무엇을 빌드할지는 ref(태그) 하나가 정한다.
+    assert set(triggers) == {"push", "workflow_dispatch"}
     assert _mapping(triggers["push"]) == {"tags": ["release/v*"]}
+    assert triggers["workflow_dispatch"] is None
 
     workflow = _workflow_text()
-    assert "workflow_dispatch" not in workflow
     assert "branches:" not in workflow
+    assert "inputs:" not in workflow
 
     # publication을 시작할 수 있는 job은 preflight 하나뿐이고 나머지는 needs로만 열린다.
     jobs = _mapping(_workflow()["jobs"])
@@ -187,9 +190,12 @@ def test_context_preflight_실패가_모든_publication_job_전에_실행을_닫
         "https://github.com",
         ".github/workflows/build.yml",
         "push",
+        "workflow_dispatch",
     ):
         assert required_context in guard
-    for rejected_context in ("workflow_dispatch", "refs/heads/master", "refs/heads/main"):
+    # dispatch를 받더라도 ref는 언제나 release tag여야 한다. 두 이벤트 판정과 태그 판정이 &&로 묶인다.
+    assert "startsWith(github.ref, 'refs/tags/release/v')" in guard
+    for rejected_context in ("refs/heads/master", "refs/heads/main"):
         assert rejected_context not in guard
 
     test_steps = _steps("test")
@@ -491,7 +497,7 @@ def test_Dockerfile_넷이_full_SHA_provenance를_포함하고_root를_제거한
     ).read_text(encoding="utf-8")
 
 
-def test_publication_preflight는_annotated_tag와_current_main_HEAD를_요구한다() -> None:
+def test_publication_preflight는_annotated_tag와_main이_품는_커밋을_요구한다() -> None:
     job = _job("preflight")
     steps = _steps("preflight")
     resolve = steps[_step_index(steps, "resolve-release-commit")]
@@ -515,6 +521,9 @@ def test_publication_preflight는_annotated_tag와_current_main_HEAD를_요구�
     assert 'echo "release_commit=$release_commit" >> "$GITHUB_OUTPUT"' in command
     assert 'echo "release_tag_object=$release_tag_object" >> "$GITHUB_OUTPUT"' in command
     assert "^[0-9a-f]{40}$" in command
+    # ADR 0081: main HEAD와 같을 필요는 없고 main이 품으면 된다. 판정은 원격 compare API로 한다.
+    assert 'compare/${release_commit}...${main_commit}' in command
+    assert '"$release_commit" != "$main_commit"' not in command
 
 
 # validate.yml과 같은 검사라 같은 tree의 초록 증거가 있으면 건너뛰는 단계(ADR 0080). 이 목록 밖의 test 단계는
@@ -595,8 +604,14 @@ def test_promotion은_main이_아니라_deploy_prod에_쓰고_guard를_먼저_�
     commands = [str(step.get("run", "")) for step in steps]
     joined = " ".join(commands)
 
-    assert _mapping(checkout["with"])["ref"] == "main"
-    guard = next(index for index, command in enumerate(commands) if RELEASE_COMMIT in command and "rev-parse HEAD" in command)
+    # ADR 0081: digest 커밋은 main HEAD가 아니라 릴리스 커밋 위에 얹는다. 빌드 중 main이 움직여도 소스가 같다.
+    assert _mapping(checkout["with"])["ref"] == RELEASE_COMMIT
+    guard = next(index for index, command in enumerate(commands) if "rev-parse HEAD" in command)
+    guard_command = commands[guard]
+    # main이 품는 커밋이고, deploy/prod가 가리키는 릴리스보다 옛것이 아니어야 한다(옛 태그 재실행이 운영을 되감지 않게).
+    assert "refs/heads/main" in guard_command
+    assert "commits/deploy/prod" in guard_command
+    assert guard_command.count('!= "ahead" && ') == 2
     push = next(index for index, command in enumerate(commands) if "refs/heads/deploy/prod" in command)
     assert guard < push
     # main은 서버가 보호해 pull request만 받는다. 기계가 거기에 쓰는 경로가 남아 있으면 보호가 거짓이 된다.
@@ -706,3 +721,20 @@ def test_learn_꼴_Dockerfile은_셸_없는_glibc_바탕에_learn_그룹만_더�
     assert "UV_PYTHON_PREFERENCE=only-managed" in text
     assert re.search(r"UV_PYTHON=\d+\.\d+\.\d+ ", text), "파이썬 판을 고정한다"
     assert "site-packages/pip" in text
+
+
+def test_스토어_제출은_직전_릴리스_이후_확장이_바뀐_때만_한다() -> None:
+    """ADR 0081로 병합마다 릴리스가 나가므로, 확장이 그대로인데 새 버전을 내면 매번 스토어 심사와 사용자 업데이트가 생긴다."""
+    steps = _steps("extension-release")
+    changed = _step_index(steps, "extension-changed")
+    submit = next(index for index, step in enumerate(steps) if "wxt submit" in str(step.get("run", "")))
+
+    assert changed < submit
+    assert steps[submit]["if"] == "steps.extension-changed.outputs.changed == 'true'"
+    command = str(steps[changed]["run"])
+    for path in ("apps/extension", "packages/contracts", "packages/domain", "pnpm-lock.yaml"):
+        assert path in command
+    # 비교할 릴리스가 없으면 낸다 — 판단이 어긋날 때 제출을 빠뜨리는 쪽으로 닫히지 않게.
+    assert 'if [[ -z "$previous" ]]; then\n  echo "changed=true"' in command
+    # GitHub Release 자산(zip)은 확장이 그대로여도 언제나 붙는다.
+    assert not any("if" in step for step in steps[:submit] if "gh release upload" in str(step.get("run", "")))

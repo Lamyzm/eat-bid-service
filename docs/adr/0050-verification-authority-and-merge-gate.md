@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-09-12
 - Supersedes: [ADR 0024](0024-free-github-tag-gated-publication.md)의 "GitHub Free에서는 branch protection과 ruleset을 쓸 수 없다"는 전제와 그로부터 나온 권한 근거. 태그가 prod publication을 시작하는 유일한 canonical ref라는 결론은 유지하며 이유만 바꾼다.
+- Superseded-in-part-by: [0081](0081-merge-is-release-without-migrations.md) — 결정 6에서 태그를 남기는 이유("prod가 매 병합마다 움직이면 안 된다")만 대체한다. 태그가 publication의 시작점이라는 결론은 유효하다. 마이그레이션 없는 병합은 자동으로 태그된다.
 - 관련 작업: EAT-191 공개 전환, EAT-143 build 누락, 2026-09-11 main red
 
 ## Context
