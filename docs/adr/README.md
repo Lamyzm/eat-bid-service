@@ -96,6 +96,7 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0079](0079-extension-distributed-via-chrome-web-store-unlisted.md) | Accepted | 확장은 크롬 웹 스토어 비공개 링크로 배포한다 — 스토어 zip은 manifest key를 빼고, id는 스토어 것 하나로, CI가 `wxt submit`(API v2·서비스 계정)으로 제출, 개인정보처리방침은 사이트 `/privacy`(0078 결정 6 대체) |
 | [0080](0080-release-reuses-same-tree-validation.md) | Accepted | 릴리스는 같은 tree를 초록으로 검증한 validate 회차(main push 또는 병합된 PR)를 증거로 받는다 — `workflow:tag`는 main 회차를 기다리지 않고, 태그 빌드는 validate와 겹치는 시험을 건너뛰며, PR CI의 무거운 job은 서버 시험 shard 셋·dataplane·나머지로 나눠 집계 job이 required 이름을 잇는다(0050 결정 3의 적용, merge queue는 개인 저장소라 불가) |
 | [0081](0081-merge-is-release-without-migrations.md) | Accepted | 마이그레이션 없는 `main` 병합은 자동으로 다음 patch 태그를 만들고 태그 ref에서 build.yml을 dispatch한다 — 마이그레이션·검증 증거 없음은 issue로 보류, promote는 "main이 품고 deploy/prod보다 옛것이 아님", 빌드는 저장소 전체 한 줄(0050 결정 6의 "매 병합마다 움직이면 안 된다" 대체) |
+| [0082](0082-postgres-slow-query-visibility.md) | Accepted | 운영 postgres가 3초 넘는 질의의 계획을 auto_explain(analyze, timing off, buffers)으로 남기고, 감시 회차가 `pg_stat_statements` 창 평균으로 제품 요청 질의를 critical로 알린다 — 확장은 Drizzle이 선언하고 운영은 superuser bootstrap이 먼저 만들며 PUBLIC 권한은 거둔다, `pg_read_all_stats`는 migrator·dataplane·grafana만 |
 
 ## 새 ADR 형식
 

@@ -48,6 +48,36 @@ spec:
             - work_mem=16MB
             - -c
             - maintenance_work_mem=512MB
+            # 느린 질의를 사람이 손으로 EXPLAIN하지 않아도 남게 한다(#346, ADR 0082). 2026-12-08 장부 조회 32초는
+            # 사람이 운영에서 EXPLAIN을 돌려서야 원인(색인 없음)이 나왔다. 두 라이브러리는 서버 시작 때만 실리므로
+            # 이 줄을 바꾸면 postgres가 재시작한다(Recreate, 위 strategy 설명).
+            #
+            # 경계 3초는 Web이 서버 응답을 기다리는 한도와 같다 — 그보다 느린 질의는 화면 하나를 죽인다. 같은 값을
+            # 감시 회차의 느린 질의 probe(apps/dataplane/.../slow_statements.py)가 쓴다.
+            #
+            # auto_explain.log_analyze는 표본이 된 모든 문장에 계측을 건다(느린지 알기 전에 걸어야 하므로). 공식 문서가
+            # 경고하는 큰 비용은 노드마다 시계를 읽는 log_timing이라 그것만 끈다 — 실제 행 수와 버퍼(캐시 적중/디스크
+            # 읽기)는 남고 노드별 시간만 빠진다. 2026-09-19 208ms↔2,990ms처럼 캐시 밖 읽기가 원인인지를 가르는 것은
+            # 시간이 아니라 Buffers다. sample_rate는 1로 둔다 — 느린 질의는 드물고 놓치면 다시 사람이 EXPLAIN을 돌려야
+            # 한다. 오버헤드가 재어지면 sample_rate부터 내린다.
+            - -c
+            - shared_preload_libraries=pg_stat_statements,auto_explain
+            - -c
+            - log_min_duration_statement=3s
+            - -c
+            - auto_explain.log_min_duration=3s
+            - -c
+            - auto_explain.log_analyze=on
+            - -c
+            - auto_explain.log_timing=off
+            - -c
+            - auto_explain.log_buffers=on
+            - -c
+            - auto_explain.sample_rate=1
+            # 기본 접두사는 시각·pid뿐이라 느린 줄이 서버 요청인지 수집인지 백업인지 모른다. 역할·DB·application_name을
+            # 붙인다. 로그는 stdout → fluent-bit → OpenObserve `k8s` 흐름으로 간다(infra/platform/fluent-bit).
+            - -c
+            - "log_line_prefix=%m [%p] %q%u@%d app=%a "
           env:
             - { name: POSTGRES_USER, value: eatbid }
             - { name: POSTGRES_PASSWORD, value: eatbid }

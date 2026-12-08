@@ -130,6 +130,11 @@ OPS_DASHBOARDS = {
         "eatbid-crawler-progress",
         ("ingest.backfill_coverage", "ingest.source_hold", "ingest.publication", "ingest.normalization_attempt"),
     ),
+    # 느린 질의(#346, ADR 0082). 감시 회차의 판정 표와 확장 뷰를 함께 읽는다 — 확장 뷰 읽기는 provisioning이 Grafana에 준다.
+    "db-slow-queries.json": (
+        "eatbid-db-slow-queries",
+        ("monitoring.statement_watch", "public.pg_stat_statements", "public.pg_stat_statements_info"),
+    ),
 }
 
 
@@ -170,6 +175,7 @@ def test_base는_대시보드_ConfigMap을_hash_없이_내고_내부_Ingress가_
     assert "monitoring-round.json" in configmap["data"]  # type: ignore[operator]
     assert "ops-summary.json" in configmap["data"]  # type: ignore[operator]
     assert "crawler-progress.json" in configmap["data"]  # type: ignore[operator]
+    assert "db-slow-queries.json" in configmap["data"]  # type: ignore[operator]
 
     ingress = prod_manifests.named("Ingress", "observability-internal")
     annotations = ingress["metadata"]["annotations"]  # type: ignore[index]

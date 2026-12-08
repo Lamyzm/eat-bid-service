@@ -732,6 +732,7 @@ GitHub Release에 붙이고, 스토어 비밀값이 있으면 `wxt submit`으로
 | 발행이 실패한 달 창이 replay를 기다린다(전진이 건너뛴 창) | PostgreSQL | 있음(ADR 0053, EAT-235·240) |
 | 마지막 성공 백업이 임계 시간 안에 있다 | R2 `backup/` 객체 목록 | 있음(EAT-196, `monitoring/backup.py`) |
 | 노드와 Argo Application이 정상이고 cron의 최근 회차가 끝까지 갔다 | Kubernetes API | 있음(EAT-196, `monitoring/cluster.py`). Application의 Healthy↔Degraded·Synced 이탈은 이 기대의 열림·해소로 텔레그램에 간다 |
+| 제품 요청(`eatbid_api`) 질의의 15분 창 평균이 3초 미만이다 | PostgreSQL `pg_stat_statements` | 있음(#346, ADR 0082, `monitoring/slow_statements.py`). 창 계산의 기준값은 `monitoring.statement_watch`. 실행 계획은 auto_explain이 postgres 로그로 남긴다 |
 | 원격 `main`의 최신 CI가 초록이다 | GitHub | 있음(EAT-196, `monitoring/github.py`; 2026-09-16 `ci-main-green` 실측) |
 | 운영에 도는 image digest가 `deploy/prod`가 가리키는 것과 같다 | Kubernetes API·저장소 | 있음 — 별도 질의가 아니라 Argo CD의 `Synced` 판정을 그대로 받는다(위 Application 기대) |
 
@@ -767,6 +768,7 @@ namespace의 Deployment·Pod·PVC 읽기(get·list)를 더했다(`infra/base/wor
 | 로그·지표·추적 저장 | OpenObserve(단일 바이너리, R2 `eatbid-lake/openobserve/`, 보존 14일) — `infra/platform/openobserve.application.yaml` | 켜짐. eatbid namespace 파드의 stdout을 fluent-bit DaemonSet이 `k8s` 스트림으로 보낸다(`fluent-bit.application.yaml`). UI는 `/internal/o2` |
 | 대시보드 | Grafana(grafana-community chart, PostgreSQL을 `eatbid_grafana` 읽기 역할로 직접 datasource) — `grafana.application.yaml` | 켜짐. `monitoring.round`의 아홉 열을 그리는 대시보드 하나를 `infra/base/observability/`가 provisioning한다. UI는 `/internal/grafana` |
 | 회차 지표 | `monitoring.round`(check-expectations가 회차당 한 행, EAT-227) | 켜짐(v0.1.34) |
+| 느린 질의 | postgres `pg_stat_statements`·`auto_explain`(3초, `log_timing=off`), 로그는 위 OpenObserve 길, 대시보드 `eatbid DB 느린 질의` | #346·ADR 0082. 반영 시 postgres 재시작과 superuser bootstrap 필요 |
 | 프론트 오류 분류 | Sentry SaaS — `@sentry/nextjs`는 빌드 시점 wrapper라 값 셋(`NEXT_PUBLIC_SENTRY_ORG/PROJECT/DSN`)은 manifest env가 아니라 릴리스 빌드 인자로 들어간다 | 계정과 값 대기 |
 
 대시보드는 감시가 아니다. 사람이 볼 때만 값을 하므로 §8.3의 기대·알림과 클러스터 밖 심장박동(EAT-171)이

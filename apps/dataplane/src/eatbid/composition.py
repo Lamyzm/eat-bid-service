@@ -73,6 +73,7 @@ from eatbid.monitoring.runner import (
     ViolationProbe,
     run_expectation_check,
 )
+from eatbid.monitoring.slow_statements import evaluate_slow_statements
 from eatbid.monitoring.state import decode_state
 from eatbid.monitoring.status_collect import StatusSources
 from eatbid.monitoring.store import R2BackupLister, R2StateStore
@@ -1026,6 +1027,9 @@ class _MonitoringRunner:
         probes: list[ViolationProbe] = [
             lambda: evaluate_backups(self._list_backup_objects),
             lambda: evaluate_cluster(self._list_cluster_resources),
+            lambda: evaluate_slow_statements(
+                self._run_query, self._execute_atomic, now=datetime.now(UTC)
+            ),
         ]
         if self._config.github_repository is not None:
             probes.append(lambda: evaluate_workflows(self._fetch_workflow_runs))
@@ -1037,6 +1041,12 @@ class _MonitoringRunner:
         with self._connection.cursor() as cursor:
             cursor.execute(sql, parameters)
         self._connection.commit()
+
+    def _execute_atomic(self, sql: str, parameters: Mapping[str, Any]) -> None:
+        # 느린 질의 기준값 쓰기. 실패하면 되감아 연결을 빈 상태로 돌려놓는다 — _execute처럼 실패한 문장을 열린
+        # transaction에 남기면 같은 회차의 위반 원장 기록까지 막힌다. probe는 실패를 위반으로 바꿔 회차를 잇는다.
+        with self._connection.transaction(), self._connection.cursor() as cursor:
+            cursor.execute(sql, parameters)
 
     def _mutate(self, sql: str, parameters: Mapping[str, Any]) -> list[dict[str, Any]]:
         # 위반 표 쓰기. `returning`이 있으면 그 행을 돌려주고, 없으면 빈 목록이다. 문장마다 commit하는 이유는

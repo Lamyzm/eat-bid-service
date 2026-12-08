@@ -35,6 +35,9 @@ REQUIRED_SQL_FRAGMENTS = (
     "grant select on ingest.backfill_coverage, ingest.run, ingest.publication, ingest.normalization_attempt to eatbid_grafana",
     # 발행에서 뺀 레코드의 원장도 같은 대시보드가 읽는다. 알려진 구멍은 보여야만 허용된다(ADR 0061, EAT-294).
     "grant select on ingest.publication_exclusion to eatbid_grafana",
+    # 느린 질의 관측(#346): 확장 뷰의 PUBLIC SELECT를 거둬 API readiness를 지키고, 진단하는 세 역할만 남의 세션을 본다.
+    "revoke all on public.pg_stat_statements, public.pg_stat_statements_info from public",
+    "grant pg_read_all_stats to %i with inherit true, set false",
 )
 
 
