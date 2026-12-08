@@ -42,6 +42,10 @@ export const backfillCoverage = ingestSchema
     // 같은 자리에서 다시 죽으므로 전진이 그 창을 고르면 안 된다 — 파서를 고친 뒤 replay가 답이다
     // (2026-09-16 2026-03 창이 매시 재수집·재실패, EAT-235). replay가 성공하면 is_complete가 참이 된다.
     failedPublications: bigint("failed_publications", { mode: "bigint" }).notNull(),
+    // 이 창의 release 가운데 core에 회차 묶음으로 반영 중(`projecting`)인 발행 수(ADR 0084 결정 1). 반영된 회차는
+    // 각각 완결이라 is_complete는 지금처럼 revision으로만 판정한다 — 반영 중을 미완으로 세면 버려진 반영 하나가 그
+    // 창을 영원히 재처리 후보로 붙든다. 이 열은 "끝났지만 활성화 전"과 "반영 도중"을 대시보드가 가르게 한다.
+    projectingPublications: bigint("projecting_publications", { mode: "bigint" }).notNull(),
   })
   .as(sql`
     with window_release as (
@@ -62,6 +66,15 @@ export const backfillCoverage = ingestSchema
         from window_release w
         join ingest.source_release_run sr on sr.source_release_id = w.source_release_id
         join ingest.publication p on p.run_id = sr.run_id and p.status = 'failed'
+       group by w.window_start, w.window_end
+    ),
+    projecting_publication as (
+      select w.window_start,
+             w.window_end,
+             count(distinct p.publication_id) as projecting_publications
+        from window_release w
+        join ingest.source_release_run sr on sr.source_release_id = w.source_release_id
+        join ingest.publication p on p.run_id = sr.run_id and p.status = 'projecting'
        group by w.window_start, w.window_end
     ),
     excluded_observation as (
@@ -115,9 +128,12 @@ export const backfillCoverage = ingestSchema
            count(*) filter (where r.excluded) as excluded_ids,
            count(*) filter (where r.unresolved_exclusion) as unresolved_exclusions,
            count(*) filter (where r.published or r.excluded) = count(*) as is_complete,
-           coalesce(max(f.failed_publications), 0) as failed_publications
+           coalesce(max(f.failed_publications), 0) as failed_publications,
+           coalesce(max(pp.projecting_publications), 0) as projecting_publications
       from rolled r
       left join failed_publication f
         on f.window_start = r.window_start and f.window_end = r.window_end
+      left join projecting_publication pp
+        on pp.window_start = r.window_start and pp.window_end = r.window_end
      group by r.window_start, r.window_end
   `);

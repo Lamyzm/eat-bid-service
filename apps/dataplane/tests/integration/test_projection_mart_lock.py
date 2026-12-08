@@ -132,7 +132,10 @@ def _deadlocking_projection(
             raise psycopg.errors.DeadlockDetected("deadlock detected")
         return "projected"
 
-    monkeypatch.setattr(services.projection_repository, "_project_locked", project_locked)
+    # 교착 재시도는 거래 하나를 감싸는 `_transact`의 규칙이다. 묶음 크기 0이면 그 거래가 반영 전체라 거래 본체
+    # `_project_whole`을 바꿔 끼워 재시도만 본다. 묶음 거래도 같은 `_transact`를 지난다.
+    monkeypatch.setattr(services.projection_repository, "_commit_batch_size", 0)
+    monkeypatch.setattr(services.projection_repository, "_project_whole", project_locked)
     return calls
 
 

@@ -67,15 +67,17 @@ def _project_without_commit(
     publication_id: UUID,
 ) -> None:
     """실제 투영을 돌리되 거래를 닫지 않는다. 재처리가 2만 건을 쓰는 동안 쥐고 있는 잠금과 같은 잠금이 남는다."""
-    repository = PsycopgCanonicalProjectionRepository(connection, migrated_db.connect)
+    repository = PsycopgCanonicalProjectionRepository(
+        connection, migrated_db.connect, commit_batch_size=0
+    )
     # 공개 입구는 거래를 스스로 닫는다. 긴 거래를 흉내 내려면 시험이 거래 경계를 쥐어야 해서 안쪽을 부른다.
-    repository._project_locked(
+    # 묶음 크기 0의 거래 본체가 옛 한 거래 반영이며, 묶음 반영의 거래 하나는 그 부분집합이다.
+    repository._project_whole(
         cursor,
         publication_id=publication_id,
         projector_version=BUILD_SHA,
         activated_at=ACTIVATED_AT,
         projection_factory=build_projection,
-        require_published=False,
     )
 
 

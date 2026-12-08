@@ -13,7 +13,10 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from eatbid.pipeline.replay_target import STALLED_VALIDATED_AFTER
+from eatbid.pipeline.replay_target import (
+    STALLED_PROJECTING_AFTER,
+    STALLED_VALIDATED_AFTER,
+)
 
 from .explanation import Explanation, check_failed_explanation, urgency_for
 
@@ -292,7 +295,8 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         # 그렇게 멈췄고 사람이 prod를 뒤져서야 알았다(EAT-296). replay-advance가 멈춘 창을 한 번 다시 시도하지만,
         # 그 시도가 성공해 창이 완결될 때까지는 사람이 알아야 한다. 창이 이미 다른 release로 채워졌으면 멈춘
         # publication은 진단 기록일 뿐이라 알리지 않는다. 임계는 replay 후보와 같은 값이다(replay_target).
-        # 창을 달 전체로 좁히지 않는 이유: 멈춘 두 창이 daily-reconcile의 이레 창이었다.
+        # 창을 달 전체로 좁히지 않는 이유: 멈춘 두 창이 daily-reconcile의 이레 창이었다. 회차 묶음으로 반영 중
+        # (`projecting`)인 발행은 마지막 묶음 커밋 뒤 진행이 끊긴 것을 같은 멈춤으로 본다(ADR 0084 결정 1).
         sql="""
             with window_release as (
                 select distinct u.request_params ->> 'P_BID_BGNG_DT' as window_start,
@@ -315,12 +319,18 @@ EXPECTATIONS: tuple[Expectation, ...] = (
               join ingest.run r on r.run_id = p.run_id
               join ingest.backfill_coverage c
                 on c.window_start = w.window_start and c.window_end = w.window_end
-             where p.status = 'validated'
-               and p.validated_at < now() - %(stall_after)s::interval
+             where ((p.status = 'validated'
+                     and p.validated_at < now() - %(stall_after)s::interval)
+                    or (p.status = 'projecting'
+                        and p.projection_progressed_at
+                            < now() - %(projecting_stall_after)s::interval))
                and not c.is_complete
              order by p.validated_at, p.publication_id
         """,
-        parameters={"stall_after": STALLED_VALIDATED_AFTER},
+        parameters={
+            "stall_after": STALLED_VALIDATED_AFTER,
+            "projecting_stall_after": STALLED_PROJECTING_AFTER,
+        },
         key_columns=("publication_id",),
     ),
     Expectation(

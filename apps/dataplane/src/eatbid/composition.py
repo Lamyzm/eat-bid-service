@@ -99,6 +99,7 @@ from eatbid.pipeline.reference import (
 from eatbid.pipeline.refetch_baseline import PsycopgRefetchBaselineReader
 from eatbid.pipeline.replay import ReplayServices, replay_observations
 from eatbid.pipeline.replay_target import (
+    STALLED_PROJECTING_AFTER,
     STALLED_VALIDATED_AFTER,
     FailedPublication,
     select_replay_target,
@@ -214,7 +215,7 @@ blocked_candidate as (
 select w.source_release_id, p.publication_id, r.build_sha, w.window_start,
        case when p.status = 'failed' then 'failed' else 'stalled' end as state,
        p.validated_at,
-       case when p.status = 'validated' then (
+       case when p.status in ('validated', 'projecting') then (
            select max(rr.started_at)
              from ingest.run rr
             where rr.mode = 'replay'
@@ -234,7 +235,10 @@ select w.source_release_id, p.publication_id, r.build_sha, w.window_start,
     on p.run_id = sr.run_id
    and (p.status = 'failed'
         or (p.status = 'validated'
-            and p.validated_at < %(as_of)s::timestamptz - %(stall_after)s::interval))
+            and p.validated_at < %(as_of)s::timestamptz - %(stall_after)s::interval)
+        or (p.status = 'projecting'
+            and p.projection_progressed_at
+                < %(as_of)s::timestamptz - %(projecting_stall_after)s::interval))
   join ingest.run r on r.run_id = p.run_id
   join ingest.source_release rel on rel.source_release_id = w.source_release_id
   join ingest.backfill_coverage c
@@ -292,6 +296,15 @@ select source_release_id, publication_id, build_sha, window_start, state,
  order by window_start desc
 """
 
+
+
+def replay_candidate_parameters(as_of: datetime) -> dict[str, object]:
+    """`_REPLAY_CANDIDATES_SQL`의 매개변수다. 멈춤 임계 둘을 한 자리에서 채워 시험과 명령이 같은 값을 쓴다."""
+    return {
+        "as_of": as_of,
+        "stall_after": STALLED_VALIDATED_AFTER,
+        "projecting_stall_after": STALLED_PROJECTING_AFTER,
+    }
 
 class Application:
     """왜: 정상·예외 경로 모두 같은 concrete resource owner가 정확히 한 번 닫는다."""
@@ -582,7 +595,7 @@ class Application:
         with self._connection.transaction(), self._connection.cursor() as cursor:
             cursor.execute(
                 _REPLAY_CANDIDATES_SQL,
-                {"as_of": args.as_of, "stall_after": STALLED_VALIDATED_AFTER},
+replay_candidate_parameters(args.as_of),
             )
             candidates = tuple(
                 FailedPublication(
@@ -1149,7 +1162,9 @@ def build_application(config: ApplicationSettings) -> Application:
         publication_repository=PsycopgPublicationRepository(connection),
         replay_repository=PsycopgReplayRunRepository(connection),
         projection_repository=PsycopgCanonicalProjectionRepository(
-            connection, lambda: psycopg.connect(dsn)
+            connection,
+            lambda: psycopg.connect(dsn),
+            commit_batch_size=config.publication_projection_batch_size,
         ),
         learned_pick_store=PsycopgLearnedPickStore(connection, lambda: psycopg.connect(dsn)),
         mart_repository=PsycopgMartBuildRepository(
