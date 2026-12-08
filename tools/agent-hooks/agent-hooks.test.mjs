@@ -56,6 +56,25 @@ describe('운영 변경 확인', () => {
     assert.match(opsConfirmReason('kubectl --context eatbid-prod exec deploy/server -- sh', null), /실행/);
   });
 
+  test('메모·커밋 메시지 글 안의 kubectl 낱말에는 묻지 않는다', () => {
+    const note = "printf '# 인계\\n\\n- 병합 뒤 사람이 할 일: AppProject kubectl apply, 잔해 삭제\\n' > F:/notes/a.md";
+    assert.equal(opsConfirmReason(note, 'eatbid-prod'), null);
+    const commit = "git commit -F - <<'EOF'\nfix: kubectl --context eatbid-prod delete pod 안내를 고친다\nEOF";
+    assert.equal(opsConfirmReason(commit, 'eatbid-prod'), null);
+    assert.equal(opsConfirmReason('echo "다음에 kubectl rollout restart 할 것"', 'eatbid-prod'), null);
+  });
+
+  test('실행되는 문자열·셸에 먹이는 글·따옴표 친 문맥은 계속 묻는다', () => {
+    assert.match(opsConfirmReason('bash -c "kubectl --context eatbid-prod delete pod x"', null), /delete/);
+    assert.match(opsConfirmReason('echo "kubectl delete pod x" | sh', 'eatbid-prod'), /delete/);
+    assert.match(opsConfirmReason('kubectl --context "eatbid-prod" apply -f a.yaml', null), /apply/);
+    assert.match(opsConfirmReason("kubectl --context eatbid-prod apply -f - <<'EOF'\nkind: ConfigMap\nEOF", null), /apply/);
+    assert.match(
+      opsConfirmReason('kubectl --context eatbid-prod exec deploy/postgres -- psql -c "update app.x set y = 1"', null),
+      /실행/
+    );
+  });
+
   test('운영 Argo 제출·Argo CD 동기화는 묻고 다른 문맥은 묻지 않는다', () => {
     assert.match(opsConfirmReason('argo --context eatbid-prod -n eatbid submit --from workflowtemplate/x', null), /argo submit/);
     assert.match(opsConfirmReason('argocd app sync eatbid', null), /Argo CD/);
