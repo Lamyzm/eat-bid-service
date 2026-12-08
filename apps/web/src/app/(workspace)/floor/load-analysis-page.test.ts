@@ -4,7 +4,7 @@ import { Temporal } from '@eatbid/domain';
 import type { MyBusinessesRead } from '@/api/account/server';
 import { presentRateChart } from '@/entities/rate-chart/utils/present-rate-chart';
 
-import { areaAnalysisResponse, areasResponse } from './__fixtures__/area-analysis';
+import { areaAnalysisResponse } from './__fixtures__/area-analysis';
 import { loadAnalysisPage, type AnalysisBoard } from './load-analysis-page';
 
 const businesses = (ids: readonly string[]): MyBusinessesRead =>
@@ -31,7 +31,6 @@ function load(
     },
     today: '2026-12-07',
     readBusinesses: async () => businesses(['11', '12']),
-    readAreas: async () => ({ kind: 'areas', response: areasResponse }),
     readAnalysis: async (input) => {
       asked.push(input);
       if (input.eligibilityAreaId === '999') return { kind: 'not-found' };
@@ -67,12 +66,12 @@ describe('심화 분석 화면 조립', () => {
       }
     ]);
     expect(view.rangeText).toBe('2026년 6월~11월');
-    expect(view.areaName).toBe('김해시');
+    expect(view.areaName).toBe('경남 김해시');
+    // 이 사업장이 넣어 온 지역만, 넣은 공고 많은 순이다. 넣지 않은 지역(거창군 등)은 없다.
     expect(view.pickers.areas.map((option) => [option.label, option.selected])).toEqual([
-      ['전체', false],
-      ['김해시', true],
-      ['창원시', false],
-      ['거창군', false]
+      ['경남 김해시', true],
+      ['경남 전체', false],
+      ['경남 창원시', false]
     ]);
     expect(view.pickers.periods.find((option) => option.selected)?.href).toBe('/floor');
   });
@@ -97,10 +96,39 @@ describe('심화 분석 화면 조립', () => {
       '/floor?business=12',
       '/floor?months=12&business=12'
     ]);
+    // 사업장마다 넣어 온 지역이 다르므로 사업장을 바꾸면 지역을 비운다.
     expect(view.pickers.businesses.map((option) => option.href)).toEqual([
       '/floor?months=12',
       '/floor?months=12&business=12'
     ]);
+    expect(view.pickers.areas.map((option) => option.href)).toEqual([
+      '/floor?months=12&business=12&area=460',
+      '/floor?months=12&business=12&area=189',
+      '/floor?months=12&business=12&area=461'
+    ]);
+  });
+
+  test('창 안에 넣은 공고가 없는 사업장은 지역 칩 없이 넣은 공고 없음 상태가 된다', async () => {
+    const view = await loadAnalysisPage({
+      search: { months: null, business: null, area: null },
+      today: '2026-12-07',
+      readBusinesses: async () => businesses(['11']),
+      readAnalysis: async (input) => ({
+        kind: 'analysis',
+        response: {
+          ...areaAnalysisResponse({ months: [input.fromMonth], businessId: input.businessId }),
+          area: null,
+          rows: [],
+          firms: [],
+          submittedAreas: [],
+          counts: { rows: 0, awarded: 0, failed: 0, undetermined: 0 }
+        }
+      })
+    });
+    expect(view.kind).toBe('no-area');
+    if (view.kind !== 'no-area') return;
+    expect(view.pickers.areas).toEqual([]);
+    expect(view.pickers.periods).toHaveLength(3);
   });
 
   test('주소에 남은 지역이 참가제한지역이 아니면 기본 지역으로 다시 읽는다', async () => {

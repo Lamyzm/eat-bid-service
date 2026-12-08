@@ -12,7 +12,7 @@ import type { TransactionHandle, UnitOfWork } from "../../../platform/database/u
 import { RegisteredBusinessForbidden, RegisteredBusinessNotFound } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { KST_TIME_ZONE, kstMonthFirstDayText, kstMonthSpan, shiftKstMonth, type KstMonth } from "../domain/kst-month";
-import type { AreaAnalysisFactRecord, AreaAnalysisReader, EligibilityAreaRecord } from "./area-analysis-reader";
+import type { AreaAnalysisFactRecord, AreaAnalysisReader, EligibilityAreaRecord, SubmittedAreaRecord } from "./area-analysis-reader";
 import type { AuctionLedgerFactRecord } from "./auction-ledger-reader";
 import { AUCTION_LEDGER_CALCULATION_VERSION, ledgerRow, type AuctionLedgerRowRecord } from "./auction-ledger-row";
 import { ProcurementDependencyUnavailable } from "./failures";
@@ -44,7 +44,12 @@ export interface AreaAnalysisRecord {
   readonly area: { readonly value: EligibilityAreaRecord; readonly chosenBy: "request" | "most-submitted" } | null;
   readonly rows: readonly AreaAnalysisRowRecord[];
   readonly firms: readonly AreaAnalysisFirmRecord[];
+  /** 이 사업장이 창 안에 넣은 지역들이다(넣은 수 많은 순). 고르개가 이것만 보인다. */
+  readonly submittedAreas: readonly Pick<SubmittedAreaRecord, "area" | "submitted">[];
 }
+
+/** 고르개에 싣는 지역 수의 상한이다. 계약의 `maxAreaAnalysisSubmittedAreas`와 같다. */
+export const AREA_ANALYSIS_SUBMITTED_AREA_LIMIT = 50;
 
 /** 요청한 id가 참가제한지역 체계의 코드가 아니다. 다른 체계의 코드를 지역으로 읽지 않는다(AGENTS 6). */
 export class EligibilityAreaNotFound extends Error {
@@ -144,11 +149,20 @@ function firmsOf(
   return mine !== undefined && !top.includes(mine) ? [...top, mine] : top;
 }
 
+/**
+ * 요청이 지역을 비웠을 때 고를 지역이다. 가장 많이 넣은 시군구 코드이고, 시도 `전체` 코드는 시군구가 하나도 없을 때만 고른다 — `전체`는
+ * 거의 모든 공고에 함께 붙어 고르면 지역이 아니라 시도가 된다. 목록이 넣은 수 순이라 처음 만나는 것이 가장 많이 넣은 것이다.
+ */
+function defaultArea(areas: readonly SubmittedAreaRecord[]): EligibilityAreaRecord | null {
+  return (areas.find((area) => !area.sidoWide) ?? areas[0])?.area ?? null;
+}
+
 interface SnapshotRead {
   readonly linked: boolean;
   readonly supplierPartyId: bigint | null;
   readonly roundSummaryBuildId: bigint | null;
   readonly area: AreaAnalysisRecord["area"];
+  readonly submittedAreas: readonly SubmittedAreaRecord[];
   readonly facts: readonly AreaAnalysisFactRecord[];
 }
 
@@ -191,6 +205,7 @@ export class GetAreaAnalysis {
       area: read.area,
       rows,
       firms: firmsOf(read.facts, input.registeredBusinessId, read.supplierPartyId),
+      submittedAreas: read.submittedAreas.map(({ area, submitted }) => ({ area, submitted })),
     };
   }
 
@@ -208,22 +223,19 @@ export class GetAreaAnalysis {
     const requested = input.eligibilityAreaId === null ? null : await this.reader.findArea(handle, input.eligibilityAreaId);
     if (input.eligibilityAreaId !== null && requested === null) throw new EligibilityAreaNotFound(input.eligibilityAreaId);
     const roundSummaryBuildId = await this.ledger.activeRoundSummaryBuildId(handle);
-    if (roundSummaryBuildId === null) return { linked, supplierPartyId, roundSummaryBuildId, area: null, facts: [] };
-    const area = requested !== null ? { value: requested, chosenBy: "request" as const } : await this.defaultArea(handle, supplierPartyId, input, range);
-    if (area === null) return { linked, supplierPartyId, roundSummaryBuildId, area, facts: [] };
+    if (roundSummaryBuildId === null) return { linked, supplierPartyId, roundSummaryBuildId, area: null, submittedAreas: [], facts: [] };
+    const submittedAreas = supplierPartyId === null ? [] : await this.reader.submittedAreas(handle, {
+      ...range,
+      supplierPartyId,
+      floorRate: input.floorRate,
+      limit: AREA_ANALYSIS_SUBMITTED_AREA_LIMIT,
+    });
+    const fallback = defaultArea(submittedAreas);
+    const area = requested !== null
+      ? { value: requested, chosenBy: "request" as const }
+      : fallback === null ? null : { value: fallback, chosenBy: "most-submitted" as const };
+    if (area === null) return { linked, supplierPartyId, roundSummaryBuildId, area, submittedAreas, facts: [] };
     const facts = await this.reader.findFacts(handle, { ...range, eligibilityAreaId: area.value.codeValueId, floorRate: input.floorRate });
-    return { linked, supplierPartyId, roundSummaryBuildId, area, facts };
-  }
-
-  private async defaultArea(
-    handle: TransactionHandle,
-    supplierPartyId: bigint | null,
-    input: AreaAnalysisInput,
-    range: { readonly openedFrom: Temporal.Instant; readonly openedBefore: Temporal.Instant },
-  ): Promise<AreaAnalysisRecord["area"]> {
-    if (supplierPartyId === null) return null;
-    const chosen = await this.reader.mostSubmittedArea(handle, { ...range, supplierPartyId, floorRate: input.floorRate });
-    const value = chosen === null ? null : await this.reader.findArea(handle, chosen);
-    return value === null ? null : { value, chosenBy: "most-submitted" };
+    return { linked, supplierPartyId, roundSummaryBuildId, area, submittedAreas, facts };
   }
 }

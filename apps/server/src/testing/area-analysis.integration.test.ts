@@ -89,6 +89,8 @@ describe("심화 분석 PostgreSQL 읽기", () => {
       // 내 업체는 8101 하나를 넣었고 거기 붙은 둘 중 시도 전체(15000)가 아니라 시군구(15653)를 고른다.
       expect(chosen.area).toEqual({ value: { codeValueId: 7651n, code: "15653", scheme: "eat:eligibility-area", label: null }, chosenBy: "most-submitted" });
       expect(chosen.rows.map((row) => row.auctionAttemptId)).toEqual([8101n, 8102n]);
+      // 고르개 목록은 내가 넣은 8101에 붙은 두 코드뿐이다. 넣지 않은 8102만의 코드는 없고, 같은 수면 코드 id 순이다.
+      expect(chosen.submittedAreas.map(({ area, submitted }) => [area.code, submitted])).toEqual([["15653", 1], ["15000", 1]]);
 
       // 같은 공고는 사업장별 장부와 같은 줄이다(eatbid 값 칸만 없다).
       const ledger = await Effect.runPromise(new GetAuctionLedger(snapshot, new DrizzleRegisteredBusinessReader(), ledgerReader,
@@ -112,6 +114,7 @@ describe("심화 분석 PostgreSQL 읽기", () => {
       // 시도 전체 코드를 고르면 그 코드가 붙은 8101만이다 — 김해시 공고로 넓히지 않는다.
       const sido = await read(7652n);
       expect(sido.area?.chosenBy).toBe("request");
+      expect(sido.submittedAreas).toEqual(chosen.submittedAreas);
       expect(sido.rows.map((row) => row.auctionAttemptId)).toEqual([8101n]);
 
       // 다른 체계의 코드 id는 지역이 아니다.

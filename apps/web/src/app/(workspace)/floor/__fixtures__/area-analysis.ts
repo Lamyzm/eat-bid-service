@@ -1,8 +1,5 @@
 // 심화 분석 시험과 브라우저 검증이 함께 쓰는 합성 표본이다. 학교·업체 이름과 값은 지어낸 것이며 실측이 아니다.
-import type {
-  EligibilityArea,
-  ListEligibilityAreasV1Response
-} from '@eatbid/contracts/api/v1/eligibility-areas';
+import type { EligibilityArea } from '@eatbid/contracts/api/v1/eligibility-areas';
 import type { AreaAnalysisRowWire, AreaAnalysisV1Response } from '@eatbid/contracts/api/v1/me';
 
 const pct = (value: string) => ({ value, unit: 'percentage-points' as const });
@@ -19,18 +16,9 @@ const area = (codeValueId: string, code: string, label: string) => ({
 
 export const GIMHAE = area('460', '15653', '경남/김해시');
 export const GYEONGNAM = area('189', '15000', '경남/전체');
-
-export const areasResponse: ListEligibilityAreasV1Response = {
-  scheme: 'eat:eligibility-area',
-  groups: [
-    {
-      all: GYEONGNAM,
-      parts: [GIMHAE, area('461', '15611', '경남/창원시'), area('462', '15880', '경남/거창군')]
-    },
-    { all: area('190', '11000', '서울/전체'), parts: [area('470', '11110', '서울/종로구')] }
-  ],
-  meta: { areaCount: 6, unlabeledAreaCount: 0 }
-};
+export const CHANGWON = area('461', '15611', '경남/창원시');
+/** 이 사업장이 넣어 온 지역들이다(넣은 공고 많은 순). */
+export const SUBMITTED_AREAS: readonly EligibilityArea[] = [GIMHAE, GYEONGNAM, CHANGWON];
 
 /** 천분율 정수(89200)를 네 자리 % 글자(`89.2000`)로 바꾼다. */
 const text = (milli: number) =>
@@ -105,6 +93,11 @@ export function areaAnalysisResponse(input: {
       undetermined: 0
     },
     rows,
+    submittedAreas: [
+      { value: GIMHAE, submitted: input.months.length * 4 },
+      { value: GYEONGNAM, submitted: input.months.length * 4 },
+      { value: CHANGWON, submitted: 3 }
+    ],
     firms: [
       {
         supplierPartyId: '7702',

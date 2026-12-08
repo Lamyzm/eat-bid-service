@@ -1,17 +1,13 @@
 /**
- * @module 책임: 심화 분석의 세 조회(등록 사업장·참가제한지역 목록·지역 분석)를 주입받아 실행하고, 사업장 없음·연결된 사업장 없음·넣은
+ * @module 책임: 심화 분석의 두 조회(등록 사업장·지역 분석)를 주입받아 실행하고, 사업장 없음·연결된 사업장 없음·넣은
  * 공고 없음·조회 실패·분석(머리 넷·그래프·업체 표·분포와 고르개)을 화면 상태 하나로 모은다.
  *
  * 조회 함수를 주입받는 이유는 RSC의 서버 요청과 시험이 같은 조립을 지나게 하려는 것이다. 창은 성적과 같이 진행 중인 달을 뺀 앞 달들이다.
  */
 import { Temporal } from '@eatbid/domain';
-import type {
-  EligibilityArea,
-  EligibilityAreaGroup
-} from '@eatbid/contracts/api/v1/eligibility-areas';
+import type { EligibilityArea } from '@eatbid/contracts/api/v1/eligibility-areas';
 
 import type { BusinessAreaAnalysisRead, MyBusinessesRead } from '@/api/account/server';
-import type { EligibilityAreasRead } from '@/api/eligibility-areas/server';
 import { closedMonths } from '@/entities/auction-ledger/utils/ledger-score';
 import type { RateChartInput } from '@/entities/rate-chart/utils/present-rate-chart';
 
@@ -40,9 +36,8 @@ export interface PickOption {
 export interface AnalysisPickers {
   readonly periods: readonly PickOption[];
   readonly businesses: readonly PickOption[];
-  /** 고른 지역과 같은 시도의 지역들이다. 목록을 못 읽었으면 비어 있다. */
+  /** 이 사업장이 넣어 온 지역들이다(넣은 공고 많은 순). 넣은 공고가 없으면 비어 있다. */
   readonly areas: readonly PickOption[];
-  readonly sidos: readonly PickOption[];
 }
 
 export interface AnalysisBoard {
@@ -72,7 +67,6 @@ interface Dependencies {
   /** 오늘 KST 날짜(`2026-12-07`)다. */
   readonly today: string;
   readonly readBusinesses: () => Promise<MyBusinessesRead>;
-  readonly readAreas: () => Promise<EligibilityAreasRead>;
   readonly readAnalysis: (input: {
     readonly businessId: string;
     readonly fromMonth: string;
@@ -95,27 +89,12 @@ function rangeText(months: readonly Temporal.PlainYearMonth[]): string {
   return `${first.year}년 ${first.month}월~${tail}`;
 }
 
-/** 라벨은 `경남/김해시` 꼴이다. 칩에는 뒤쪽 이름만 쓴다. 라벨이 관측되지 않은 코드는 코드 문자열로 부른다. */
-function areaLabel(area: EligibilityArea, part: 'whole' | 'tail' | 'head'): string {
-  if (area.label === null) return area.code;
-  const [head, tail] = area.label.split('/');
-  if (part === 'head') return head ?? area.label;
-  if (part === 'tail') return tail ?? area.label;
-  return area.label;
-}
-
-/** 이 체계에서 시도 묶음은 코드 앞 두 자리가 같다(`15000 경남/전체`, `15653 경남/김해시`). 서버 목록이 같은 규칙으로 묶어 준다. */
-/** 판 제목의 짧은 이름이다(`김해시`). 시도 전체 코드는 `경남/전체`를 그대로 쓴다 — `전체`만으로는 어디인지 모른다. */
-function shortName(area: EligibilityArea): string {
-  const tail = areaLabel(area, 'tail');
-  return tail === '전체' ? areaLabel(area, 'whole') : tail;
-}
-
-function groupOf(
-  groups: readonly EligibilityAreaGroup[],
-  code: string
-): EligibilityAreaGroup | null {
-  return groups.find((group) => group.all.code.slice(0, 2) === code.slice(0, 2)) ?? null;
+/**
+ * 지역 이름은 eaT가 준 라벨(`경남/김해시`)에서 `/`만 띄어 쓴 것(`경남 김해시`)이다. 잘라 시도·시군구를 따로 부르지 않는다 — 이 체계의
+ * 시도 관계는 저장돼 있지 않고, 라벨 글자는 관계의 증거가 아니다. 라벨이 관측되지 않은 코드는 코드 문자열로 부른다.
+ */
+function areaName(area: EligibilityArea): string {
+  return area.label === null ? area.code : area.label.replaceAll('/', ' ');
 }
 
 function linkedBusinesses(read: Extract<MyBusinessesRead, { kind: 'businesses' }>) {
@@ -156,7 +135,7 @@ export async function loadAnalysisPage(dependencies: Dependencies): Promise<Anal
         floorRate: FLOOR_RATE,
         eligibilityAreaId
       });
-    const [first, areas] = await Promise.all([ask(requested), dependencies.readAreas()]);
+    const first = await ask(requested);
     // 주소에 남은 지역이 참가제한지역이 아니면 기본 지역으로 다시 읽는다.
     const read = first.kind === 'not-found' && requested !== null ? await ask(null) : first;
     if (read.kind !== 'analysis') return { kind: 'failed' };
@@ -173,10 +152,6 @@ export async function loadAnalysisPage(dependencies: Dependencies): Promise<Anal
         business: change.business === undefined ? businessKey : change.business,
         area: change.area === undefined ? areaId : change.area
       });
-    const group =
-      response.area === null || areas.kind !== 'areas'
-        ? null
-        : groupOf(areas.response.groups, response.area.value.code);
     const currentArea = response.area?.value.codeValueId ?? null;
     const pickers: AnalysisPickers = {
       periods: ANALYSIS_MONTHS.map((option) => ({
@@ -188,27 +163,17 @@ export async function loadAnalysisPage(dependencies: Dependencies): Promise<Anal
       businesses: businesses.map((business, index) => ({
         key: business.businessId,
         label: business.name,
-        href: route({ business: index === 0 ? null : business.businessId }),
+        // 지역 목록은 사업장마다 다르다. 사업장을 바꾸면 그 사업장이 가장 많이 넣은 지역으로 연다.
+        href: route({ business: index === 0 ? null : business.businessId, area: null }),
         selected: business.businessId === chosen.businessId
       })),
-      areas:
-        group === null
-          ? []
-          : [group.all, ...group.parts].map((area) => ({
-              key: area.codeValueId,
-              label: areaLabel(area, 'tail'),
-              href: route({ area: area.codeValueId }),
-              selected: area.codeValueId === currentArea
-            })),
-      sidos:
-        areas.kind !== 'areas'
-          ? []
-          : areas.response.groups.map((candidate) => ({
-              key: candidate.all.codeValueId,
-              label: areaLabel(candidate.all, 'head'),
-              href: route({ area: candidate.all.codeValueId }),
-              selected: candidate === group
-            }))
+      // 서버가 넣은 공고 많은 순으로 준다.
+      areas: response.submittedAreas.map(({ value }) => ({
+        key: value.codeValueId,
+        label: areaName(value),
+        href: route({ area: value.codeValueId }),
+        selected: value.codeValueId === currentArea
+      }))
     };
     if (response.area === null) return { kind: 'no-area', businessName: chosen.name, pickers };
     const { notices } = noticesOf(response.rows);
@@ -219,7 +184,7 @@ export async function loadAnalysisPage(dependencies: Dependencies): Promise<Anal
       kind: 'ready',
       todayText: todayText(today),
       rangeText: rangeText(months),
-      areaName: shortName(response.area.value),
+      areaName: areaName(response.area.value),
       businessName: chosen.name,
       pickers,
       head: presentHead({ months, notices, failed }),

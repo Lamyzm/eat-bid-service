@@ -7,6 +7,12 @@ import { ledgerRowBaseWire } from "./auction-ledger.presenter";
 
 export function toAreaAnalysisResponse(record: AreaAnalysisRecord): AreaAnalysisV1Response {
   const outcomes = (state: AreaAnalysisRowRecord["outcome"]["state"]) => record.rows.filter((row) => row.outcome.state === state).length;
+  const areaWire = (area: AreaAnalysisRecord["submittedAreas"][number]["area"]) => ({
+    codeValueId: bigintText(area.codeValueId),
+    code: area.code,
+    scheme: area.scheme,
+    label: area.label,
+  });
   return {
     asOf: instantText(record.asOf),
     calculationVersion: record.calculationVersion,
@@ -14,15 +20,7 @@ export function toAreaAnalysisResponse(record: AreaAnalysisRecord): AreaAnalysis
     floorRate: bidRateWire(record.floorRate),
     basis: { roundSummaryBuildId: bigintText(record.roundSummaryBuildId) },
     business: { businessId: bigintText(record.business.registeredBusinessId), linked: record.business.linked },
-    area: record.area === null ? null : {
-      value: {
-        codeValueId: bigintText(record.area.value.codeValueId),
-        code: record.area.value.code,
-        scheme: record.area.value.scheme,
-        label: record.area.value.label,
-      },
-      chosenBy: record.area.chosenBy,
-    },
+    area: record.area === null ? null : { value: areaWire(record.area.value), chosenBy: record.area.chosenBy },
     counts: {
       rows: record.rows.length,
       awarded: outcomes("awarded"),
@@ -37,5 +35,6 @@ export function toAreaAnalysisResponse(record: AreaAnalysisRecord): AreaAnalysis
       submitted: firm.submitted,
       ...firm.counts,
     })),
+    submittedAreas: record.submittedAreas.map(({ area, submitted }) => ({ value: areaWire(area), submitted })),
   };
 }

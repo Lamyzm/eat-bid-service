@@ -5,7 +5,6 @@
  * 회차 사실(하한 위 최저·명단 줄 수·단독입찰·낙찰 결정)은 공고 장부와 같은 `ledgerRoundsCte`가 센다. 지역 회차는 수백~수천이라
  * 단독입찰 처리 방법을 회차마다 lateral로 읽지 않고 `latestSoloBidCte`로 한 번에 읽는다.
  */
-import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import { sql, type SQL } from "drizzle-orm";
 
 import type { AuctionLedgerWindow } from "../../application/auction-ledger-reader";
@@ -14,6 +13,7 @@ import type {
   AreaAnalysisReader,
   AreaAnalysisScope,
   EligibilityAreaRecord,
+  SubmittedAreaRecord,
 } from "../../application/area-analysis-reader";
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
 import type { BidRate } from "@eatbid/domain";
@@ -89,15 +89,20 @@ export function areaAnalysisFactsQuery(scope: AreaAnalysisScope): SQL {
 }
 
 /** 업체가 넣은 회차(업체·개찰 시각 색인)에서 출발한다. 지역 회차 전부를 먼저 훑지 않는다. */
-export function mostSubmittedAreaQuery(input: AuctionLedgerWindow & { readonly supplierPartyId: bigint; readonly floorRate: BidRate }): SQL {
+export function submittedAreasQuery(
+  input: AuctionLedgerWindow & { readonly supplierPartyId: bigint; readonly floorRate: BidRate; readonly limit: number },
+): SQL {
   return sql`
-    with mine as (
+    with ${eligibilityAreaCodeCte()}, mine as (
       select distinct own_bid.auction_attempt_id, own_bid.auction_revision_id
         from core.bid_submission own_bid
        where own_bid.supplier_party_id = ${input.supplierPartyId}::bigint
          and ${windowPredicate(sql`own_bid.opened_at`, input)}
     )
-    select link.code_value_id
+    select code.code_value_id, code.code, code.scheme, code.label,
+           count(distinct summary.auction_attempt_id)::integer as submitted,
+           -- 시도 전체 코드(앞 두 자리 + 000)는 이 체계의 소스 형식 사실이다. 기본 지역 고르기만 이 표시를 읽는다.
+           right(code.code, 3) = '000' as sido_wide
       from mine
       join mart.org_round_summary summary
         on summary.auction_attempt_id = mine.auction_attempt_id
@@ -106,16 +111,13 @@ export function mostSubmittedAreaQuery(input: AuctionLedgerWindow & { readonly s
       join core.auction_revision_code_value link
         on link.auction_revision_id = summary.auction_revision_id
        and link.role = ${ELIGIBILITY_AREA_ROLE}
-      join core.code_value code on code.code_value_id = link.code_value_id
-      join core.code_scheme scheme
-        on scheme.code_scheme_id = code.code_scheme_id
-       and scheme.namespace = ${CODE_SCHEME_NAMES.eligibilityArea}
+      join eligibility_area_code code on code.code_value_id = link.code_value_id
      where summary.floor_rate = ${input.floorRate}::numeric
        and summary.quarantine_reason is null
-     group by link.code_value_id, code.code
-     -- 시도 전체 코드(앞 두 자리 + 000, 이 체계의 소스 형식 사실)는 시군구가 없을 때만 고른다. 같은 수면 작은 id로 정해 답이 흔들리지 않는다.
-     order by right(code.code, 3) = '000', count(distinct summary.auction_attempt_id) desc, link.code_value_id
-     limit 1
+     group by code.code_value_id, code.code, code.scheme, code.label
+     -- 넣은 수 많은 순이다. 같은 수면 작은 id로 정해 고르개 순서와 기본 지역이 흔들리지 않는다.
+     order by submitted desc, code.code_value_id
+     limit ${input.limit}
   `;
 }
 
@@ -129,25 +131,26 @@ function areaFactOf(row: AreaFactRow): AreaAnalysisFactRecord {
   };
 }
 
+type AreaCodeRow = Readonly<{ code_value_id: string | bigint; code: string; scheme: string; label: string | null }>;
+
+function areaOf(row: AreaCodeRow): EligibilityAreaRecord {
+  return { codeValueId: bigintValue(row.code_value_id), code: row.code, scheme: row.scheme, label: observedLabel(row.label) };
+}
+
 export class DrizzleAreaAnalysisReader implements AreaAnalysisReader {
   async findArea(snapshot: TransactionHandle, eligibilityAreaId: bigint): Promise<EligibilityAreaRecord | null> {
-    const [row] = await rowsOf<{ code_value_id: string | bigint; code: string; scheme: string; label: string | null }>(snapshot, sql`
+    const [row] = await rowsOf<AreaCodeRow>(snapshot, sql`
       with ${eligibilityAreaCodeCte()}
       select code_value_id, code, scheme, label from eligibility_area_code where code_value_id = ${eligibilityAreaId}::bigint`);
-    return row === undefined ? null : {
-      codeValueId: bigintValue(row.code_value_id),
-      code: row.code,
-      scheme: row.scheme,
-      label: observedLabel(row.label),
-    };
+    return row === undefined ? null : areaOf(row);
   }
 
-  async mostSubmittedArea(
+  async submittedAreas(
     snapshot: TransactionHandle,
-    input: AuctionLedgerWindow & { readonly supplierPartyId: bigint; readonly floorRate: BidRate },
-  ): Promise<bigint | null> {
-    const [row] = await rowsOf<{ code_value_id: string | bigint }>(snapshot, mostSubmittedAreaQuery(input));
-    return row === undefined ? null : bigintValue(row.code_value_id);
+    input: AuctionLedgerWindow & { readonly supplierPartyId: bigint; readonly floorRate: BidRate; readonly limit: number },
+  ): Promise<readonly SubmittedAreaRecord[]> {
+    const rows = await rowsOf<AreaCodeRow & { submitted: number; sido_wide: boolean }>(snapshot, submittedAreasQuery(input));
+    return rows.map((row) => ({ area: areaOf(row), submitted: row.submitted, sidoWide: row.sido_wide }));
   }
 
   async findFacts(snapshot: TransactionHandle, scope: AreaAnalysisScope): Promise<readonly AreaAnalysisFactRecord[]> {

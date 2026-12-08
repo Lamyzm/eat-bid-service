@@ -31,17 +31,16 @@ for (const width of [1366, 1920]) {
   });
 }
 
-test('지역과 기간 고르개는 고른 값을 주소에 남기고 그 지역 이름으로 다시 그린다', async ({
+test('지역 고르개는 넣어 온 지역만 보이고, 고른 지역과 기간을 주소에 남겨 그 지역 이름으로 다시 그린다', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/floor');
-  await page
-    .getByRole('navigation', { name: '지역' })
-    .getByRole('link', { name: '창원시' })
-    .click();
+  const areas = page.getByRole('navigation', { name: '지역' }).getByRole('link');
+  await expect(areas).toHaveText(['경남 김해시', '경남 전체', '경남 창원시']);
+  await areas.filter({ hasText: '경남 창원시' }).click();
   await expect(page).toHaveURL(/area=461/);
-  await expect(page.getByRole('heading', { name: '창원시 달별 투찰률' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '경남 창원시 달별 투찰률' })).toBeVisible();
   await page.getByRole('navigation', { name: '기간' }).getByRole('link', { name: '12달' }).click();
   await expect(page).toHaveURL(/months=12/);
   await expect(

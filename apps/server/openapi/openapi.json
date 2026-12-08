@@ -1263,6 +1263,22 @@
         ],
         "type": "object"
       },
+      "AreaAnalysisSubmittedArea": {
+        "additionalProperties": false,
+        "properties": {
+          "submitted": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "value": {
+            "$ref": "#/components/schemas/EligibilityArea"
+          }
+        },
+        "required": [
+          "value",
+          "submitted"
+        ],
+        "type": "object"
+      },
       "AreaAnalysisV1Response": {
         "additionalProperties": false,
         "properties": {
@@ -1369,6 +1385,13 @@
             "maxItems": 20000,
             "type": "array"
           },
+          "submittedAreas": {
+            "items": {
+              "$ref": "#/components/schemas/AreaAnalysisSubmittedArea"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
           "window": {
             "additionalProperties": false,
             "properties": {
@@ -1396,7 +1419,8 @@
           "area",
           "counts",
           "rows",
-          "firms"
+          "firms",
+          "submittedAreas"
         ],
         "type": "object"
       },

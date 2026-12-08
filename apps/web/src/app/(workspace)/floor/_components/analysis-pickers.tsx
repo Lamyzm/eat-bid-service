@@ -33,39 +33,18 @@ export function PickGroup({
   );
 }
 
-function SidoPicker({ options }: { readonly options: readonly PickOption[] }) {
-  if (options.length === 0) return null;
-  const current = options.find((option) => option.selected);
-  return (
-    <details className='relative'>
-      <summary className='inline-flex h-11 cursor-pointer items-center gap-1 rounded-control px-2 text-body font-bold text-ink-1'>
-        {current?.label ?? '시도'}
-      </summary>
-      <nav
-        aria-label='시도'
-        className='absolute top-full left-0 z-10 mt-1 grid w-max grid-cols-3 gap-1 rounded-panel bg-card p-2 shadow-md'
-      >
-        {options.map((option) => (
-          <Link
-            key={option.key}
-            href={option.href}
-            aria-current={option.selected ? 'true' : undefined}
-            className={SEGMENT}
-          >
-            {option.label}
-          </Link>
-        ))}
-      </nav>
-    </details>
-  );
-}
-
 /** 화면 머리 오른쪽의 지역·기간 고르개다. 사업장 고르개는 판 머리에 따로 둔다 — 시안처럼 판이 누구의 값인지 그 자리에서 말한다. */
 export function AnalysisPickerBar({ pickers }: { readonly pickers: AnalysisPickers }) {
   return (
     <div data-slot='analysis-pickers' className='flex flex-wrap items-center justify-end gap-3'>
-      <SidoPicker options={pickers.sidos} />
-      <PickGroup label='지역' options={pickers.areas} />
+      {pickers.areas.length > 0 ? (
+        <div className='flex items-center gap-2'>
+          <span aria-hidden className='text-label font-semibold text-ink-2'>
+            지역
+          </span>
+          <PickGroup label='지역' options={pickers.areas} />
+        </div>
+      ) : null}
       <PickGroup label='기간' options={pickers.periods} />
     </div>
   );
