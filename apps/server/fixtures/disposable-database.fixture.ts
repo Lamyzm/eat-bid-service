@@ -22,6 +22,18 @@ const postgresImage = "postgres:16-alpine@sha256:20edbde7749f822887a1a022ad526fd
 
 export const sqlText = (value: string): string => value.replaceAll("'", "''");
 
+// postgres.js는 실행 시 bigint 인자를 int8(type 20)로 직렬화하지만 기본 Sql 타입은 bigint 인자를 거부하므로,
+// 결과 파싱(int8은 문자열)은 그대로 둔 채 템플릿 인자 타입에만 bigint를 더한다.
+export type TestSql = postgres.Sql<{ bigint: bigint }>;
+
+/**
+ * 시험 연결을 연다. 실행 옵션은 그대로 넘기고 반환 타입만 bigint 인자를 받는 `TestSql`로 본다.
+ * `types` 옵션을 실제로 넘기면 int8 결과가 bigint로 바뀌어 기존 단언이 깨지므로 타입에서만 넓힌다.
+ */
+export function connectTestSql(url: string, options?: postgres.Options<{}>): TestSql {
+  return postgres(url, options) as unknown as TestSql;
+}
+
 export async function docker(...args: string[]): Promise<string> {
   const child = Bun.spawn(["docker", ...args], {
     cwd: repositoryRoot,
@@ -54,8 +66,8 @@ export interface DisposableDatabase {
   readonly dataplaneUrl: string;
   // 대시보드가 읽지 못해야 하는 자리(학습 맞춤 mart 둘)를 증명하려면 Grafana 역할로도 붙어 봐야 한다(ADR 0076 결정 2).
   readonly grafanaUrl: string;
-  readonly owner: ReturnType<typeof postgres>;
-  readonly api: ReturnType<typeof postgres>;
+  readonly owner: TestSql;
+  readonly api: TestSql;
 }
 
 export interface DisposableDatabaseOptions {
@@ -64,7 +76,7 @@ export interface DisposableDatabaseOptions {
   /** migration 재적용 멱등성까지 증명하는 검사만 2 이상을 쓴다. */
   readonly migrationApplyCount: number;
   /** 역할 생성과 권한 적용 전에 owner로 실행하는 fixture다. 여기서 만든 표에도 provisioning이 권한을 준다. */
-  readonly seed: (owner: ReturnType<typeof postgres>) => Promise<void>;
+  readonly seed: (owner: TestSql) => Promise<void>;
 }
 
 export function disposableDatabase(options: DisposableDatabaseOptions) {
@@ -104,8 +116,8 @@ export function disposableDatabase(options: DisposableDatabaseOptions) {
    */
   async function withDatabase<A>(work: (database: DisposableDatabase) => Promise<A>): Promise<A> {
     const name = `${ownedContainerPrefix}${Date.now()}`;
-    let owner: ReturnType<typeof postgres> | undefined;
-    let api: ReturnType<typeof postgres> | undefined;
+    let owner: TestSql | undefined;
+    let api: TestSql | undefined;
     await docker(
       "run", "--detach", "--rm",
       "--name", name,
@@ -124,7 +136,7 @@ export function disposableDatabase(options: DisposableDatabaseOptions) {
       const apiUrl = `postgres://eatbid_api:api-test-secret@127.0.0.1:${port}/eatbid_test`;
       const dataplaneUrl = `postgres://eatbid_dataplane:dataplane-test-secret@127.0.0.1:${port}/eatbid_test`;
       const grafanaUrl = `postgres://eatbid_grafana:grafana-test-secret@127.0.0.1:${port}/eatbid_test`;
-      owner = postgres(ownerUrl, { max: 1, connect_timeout: 1, onnotice: () => undefined });
+      owner = connectTestSql(ownerUrl, { max: 1, connect_timeout: 1, onnotice: () => undefined });
       const deadline = Date.now() + 30_000;
       while (true) {
         try {
@@ -156,7 +168,7 @@ export function disposableDatabase(options: DisposableDatabaseOptions) {
           nosuperuser nocreatedb nocreaterole noinherit;
       `);
       await owner.unsafe(provisioningSql);
-      api = postgres(apiUrl, {
+      api = connectTestSql(apiUrl, {
         max: 4,
         connect_timeout: 2,
         connection: { statement_timeout: 5_000, lock_timeout: 2_000 },

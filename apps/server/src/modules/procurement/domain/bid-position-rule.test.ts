@@ -17,8 +17,8 @@ describe("추천 투찰가 규칙 2026-10-10", () => {
     expect(result.bidCountBasis).toEqual({ kind: "observed", bidCount: 52 });
     expect(result.selection).toBe("training");
     // 17,159,500 × 0.9 × 0.9860 = 15,227,340.3 → 올림
-    expect(result.positions[0]!.amount.amount).toBe("15227341.00");
-    expect(result.positions[0]!.baseRelativeRate).toBe("88.7400");
+    expect(result.positions[0]!.amount.amount).toBe<string>("15227341.00");
+    expect(result.positions[0]!.baseRelativeRate).toBe<string>("88.7400");
     expect(result.holdout?.month).toBe("2026-09");
   });
 
@@ -26,7 +26,7 @@ describe("추천 투찰가 규칙 2026-10-10", () => {
     const result = positionBids({ baseAmount: base, floorRate: floor88, participation: observed(14), deadlineAt: deadline });
     if (result.state !== "applicable") throw new Error("적용 대상이어야 한다");
     expect(result.band).toEqual({ minBidCount: 10, maxBidCount: 19 });
-    expect(result.positions[0]!.baseRelativeRate).toBe("87.6480");
+    expect(result.positions[0]!.baseRelativeRate).toBe<string>("87.6480");
   });
 
   test("대역 경계 1·2·9·10·39·40·69·70곳을 정확히 나눈다", () => {
@@ -79,6 +79,6 @@ describe("추천 투찰가 규칙 2026-10-10", () => {
     const result = positionBids({ baseAmount: huge, floorRate: floor90, participation: observed(52), deadlineAt: deadline });
     if (result.state !== "applicable") throw new Error("적용 대상이어야 한다");
     // 9007199254740993 × 0.9 × 0.9860 = 7992988618657157.18... → 올림
-    expect(result.positions[0]!.amount.amount).toBe("7992988618657158.00");
+    expect(result.positions[0]!.amount.amount).toBe<string>("7992988618657158.00");
   });
 });

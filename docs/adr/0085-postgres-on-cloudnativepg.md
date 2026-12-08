@@ -5,6 +5,8 @@
 - Supersedes: 없음. [ADR 0012](0012-security-observability-and-recovery-baseline.md)의 "raw와 DB backup을 독립 위치에
   두고 restore drill을 한다"는 유지하고, 그 수단(매시 `pg_dump`)만 바꾼다. 승인되면 `runtime-and-deployment.md` §10의
   "측정 후 도입: CloudNativePG 또는 managed PostgreSQL" 항목을 이 ADR이 닫는다.
+- 관련: [ADR 0084](0084-small-transactions-and-database-owned-locks.md) 결정 3·단계 1이 "매시 pg_dump를 WAL 연속 백업으로
+  바꾼다"를 정했고 그 방식을 이 ADR에 맡긴다.
 - 관련 작업: #350, 이전 계획 [`2026-12-08-postgres-cnpg-migration.md`](../superpowers/plans/2026-12-08-postgres-cnpg-migration.md)
 
 ## Context
@@ -20,7 +22,7 @@ R2 `backup/postgres/`에 바로 올린다(hourly 2일, daily 30일). 아래는 2
 | 재시작 | 4회. 마지막은 2026-12-04 13:18 UTC, `exitCode 255, reason Unknown` |
 | 백업 회차 시간 | 11:05:00 → 11:34:55 UTC(약 30분) |
 | PVC | `pgdata`, `local-path`, 요청 2Gi(local-path는 크기를 강제하지 않는다), **reclaimPolicy `Delete`** |
-| DB 크기 | 2026-10-08 디스크 52.5GB, 그 뒤 6년 백필로 늘었다. 이전 전에 다시 잰다(계획 §1) |
+| DB 크기 | 67GB(ADR 0084 실측). 이전 직전에 다시 잰다(계획 §1) |
 
 손으로 메우는 문제는 다섯이다. 원인이 하나는 아니다.
 

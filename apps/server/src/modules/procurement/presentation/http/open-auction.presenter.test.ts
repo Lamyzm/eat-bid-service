@@ -211,7 +211,6 @@ describe("열린 공고 목록 presenter", () => {
           title: null,
           displayBidNo: null,
           soloBidMethod: null,
-      changeKind: null,
           changeKind: null,
           floorRate: null,
           termsRevisionId: null,

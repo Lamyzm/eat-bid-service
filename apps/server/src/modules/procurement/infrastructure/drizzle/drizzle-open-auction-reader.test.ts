@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { baseRelativeBidRate, canonicalDecimal } from "@eatbid/domain";
 import { mapOpenAuctionRow, type OpenAuctionRow } from "./drizzle-open-auction-reader";
 
 const row: OpenAuctionRow = {
@@ -62,7 +63,7 @@ describe("열린 공고 스냅샷 행 매핑", () => {
     expect(record.soloBidMethod).toEqual({ codeValueId: 77n, code: "002", scheme: "eat:solo-bid-method", label: "단독입찰 허용안함" });
     // 게시 종류도 같은 코드 참조 모양이다. 라벨이 아니라 코드가 판정의 근거다(EAT-262).
     expect(record.changeKind).toEqual({ codeValueId: 91n, code: "003", scheme: "eat:announcement-change-kind", label: "재입찰" });
-    expect(record.floorRate).toBe("90.000");
+    expect(record.floorRate).toBe<string>("90.000");
     expect(record.region).toEqual({
       sido: { codeValueId: 41n, code: "48", scheme: "eat:auction-location-sido", label: "경상남도" },
       sigungu: null,
@@ -80,8 +81,8 @@ describe("열린 공고 스냅샷 행 매핑", () => {
         auctionAttemptId: 5_780_681n,
         openedAt: record.orgSummary!.lastRound!.openedAt,
         // 넷째 자리를 반올림하지 않는다. 그날 하한은 이 자리에서만 회차끼리 구분된다.
-        awardedBidRate: "88.3020",
-        dayFloorBidRate: "88.0350",
+        awardedBidRate: baseRelativeBidRate(canonicalDecimal("88.3020", 4)),
+        dayFloorBidRate: baseRelativeBidRate(canonicalDecimal("88.0350", 4)),
         listCount: 17,
         belowDayFloorCount: 2,
       },
@@ -91,7 +92,7 @@ describe("열린 공고 스냅샷 행 매핑", () => {
   test("금액이 없으면 통화가 있어도 baseAmount는 null이다", () => {
     const record = mapOpenAuctionRow({ ...row, base_amount: null }, true);
     expect(record.baseAmount).toBeNull();
-    expect(mapOpenAuctionRow(row, true).baseAmount).toEqual({ amount: "2761700.00", currency: "KRW" });
+    expect(mapOpenAuctionRow(row, true).baseAmount).toEqual({ amount: canonicalDecimal("2761700.00", 2), currency: "KRW" });
   });
 
   test("상세를 아직 따지 않은 행은 품목·하한·지역·계보가 모두 null이고 기관 없는 행은 요약도 없다", () => {
