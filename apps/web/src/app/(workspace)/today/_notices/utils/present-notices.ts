@@ -11,7 +11,7 @@ import {
   shownRate,
   type BusinessLedger,
   type ResultState
-} from '@/app/(workspace)/today/_utils/ledger-result';
+} from '@/entities/auction-ledger/utils/ledger-result';
 import { kstDay } from '@/app/(workspace)/today/_period/utils/present-period';
 import type { ResultSearch } from '@/app/(workspace)/today/_utils/result-search';
 

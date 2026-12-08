@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { BusinessAuctionLedgerRead, MyBusinessesRead } from '@/api/account/server';
 
-import { ledgerResponse, ledgerRow, ledgerValue } from './__fixtures__/ledger';
+import { ledgerResponse, ledgerRow, ledgerValue } from '@/entities/auction-ledger/__fixtures__/ledger';
 import { loadResultPage, type ResultView } from './load-result-page';
 
 const empty = { unit: null, month: null, day: null, firm: null, state: null } as const;

@@ -10,7 +10,7 @@ import {
   RESULT_STATES,
   type BusinessLedger,
   type ResultState
-} from '@/app/(workspace)/today/_utils/ledger-result';
+} from '@/entities/auction-ledger/utils/ledger-result';
 import { buildResultRoute, type ResultRoute, type ResultSearch } from '@/app/(workspace)/today/_utils/result-search';
 
 export interface StateCount {
