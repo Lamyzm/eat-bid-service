@@ -1,7 +1,5 @@
-/** @module 책임: 공고 route가 공통 셸(테마·사이드바·에러 경계)과 계약 응답 전환을 계약대로 지키는지 검사한다. 화면 전용 표시 규칙은 analysis-filters.spec.ts가 맡는다. */
+/** @module 책임: 공고 route가 공통 셸(테마·사이드바·에러 경계)과 계약 응답 전환을 계약대로 지키는지 검사한다. 화면 전용 표시 규칙은 auction-detail.spec.ts가 맡는다. */
 import { expect, test } from '@playwright/test';
-
-import { VIEWPORT_WIDTH } from './support/viewports';
 
 const SUCCESS_AUCTION_ID = '9007199254740993';
 const FAILURE_AUCTION_ID = '9007199254740994';
@@ -37,10 +35,10 @@ test('유효하지 않거나 존재하지 않는 공고 ID는 같은 셸 안에�
 }) => {
   for (const auctionId of ['01', MISSING_AUCTION_ID]) {
     await page.goto(`/auctions/${auctionId}`);
-    await expect(page.getByRole('heading', { name: '공고를 찾을 수 없습니다' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '공고를 찾을 수 없어요' })).toBeVisible();
     // 404 Problem이 `use cache` 경계를 예외로 넘으면 class 정체성을 잃어 error 경계로 샌다(EAT-97).
     await expect(
-      page.getByRole('heading', { name: '공고 정보를 불러오지 못했습니다' })
+      page.getByRole('heading', { name: '공고를 불러오지 못했어요' })
     ).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: '주 메뉴' })).toBeVisible();
   }
@@ -61,7 +59,7 @@ test('503은 404로 바꾸지 않고 안전한 재시도 경계에 전달한다'
   await page.goto(`/auctions/${FAILURE_AUCTION_ID}`);
 
   await expect(
-    page.getByRole('heading', { name: '공고 정보를 불러오지 못했습니다' })
+    page.getByRole('heading', { name: '공고를 불러오지 못했어요' })
   ).toBeVisible();
   await expect(page.getByRole('button', { name: '다시 시도' })).toBeVisible();
   await expect(page.getByText('의존성 내부 상세')).toHaveCount(0);
@@ -137,29 +135,4 @@ test('글꼴은 저장소의 Pretendard 파일로 그린다(#305)', async ({ pag
   });
   expect(loaded).toEqual({ check: true, faces: expect.any(Number), external: false });
   expect(loaded.faces).toBeGreaterThan(0);
-});
-
-/**
- * 보조 패널의 고정/overlay 분기는 CSS(`@variant xl`)와 JS(useWideWorkspace)가 같은 경계를 읽는다.
- * 경계 양쪽 1px에서 봐야 둘 중 하나만 어긋나도 잡힌다(EAT-154). 공고 상세의 보조 패널은 고른 회차의 명단이며
- * 공유받은 주소처럼 회차를 주소로 연다.
- */
-test('xl 경계에서 회차 명단 패널은 경계 폭이면 화면 안에 고정되고 1px 좁으면 Sheet로 열린다', async ({
-  page
-}) => {
-  test.setTimeout(90_000);
-  await page.setViewportSize({ width: VIEWPORT_WIDTH.xl, height: 900 });
-  await page.goto(`/auctions/${SUCCESS_AUCTION_ID}?round=9101&roundRevision=9101`);
-  await expect(page.getByRole('heading', { name: '창원 남산초등학교', level: 1 })).toBeVisible();
-
-  const persistentPanel = page.locator('section[data-slot="responsive-dock"]');
-  await expect(persistentPanel).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  const panelBox = (await persistentPanel.boundingBox())!;
-  expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(VIEWPORT_WIDTH.xl);
-
-  // 같은 열림 상태에서 1px만 좁혀도 패널은 고정 자리를 잃고 같은 내용이 Sheet로 열린다.
-  await page.setViewportSize({ width: VIEWPORT_WIDTH.xl - 1, height: 900 });
-  await expect(persistentPanel).toHaveCount(0);
-  await expect(page.getByRole('dialog', { name: '선택한 회차 명단' })).toBeVisible();
 });

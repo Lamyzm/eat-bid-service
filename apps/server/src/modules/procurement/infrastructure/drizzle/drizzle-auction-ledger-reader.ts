@@ -20,7 +20,7 @@ import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../platform/database/unit-of-work";
 import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
 import { activeMartBuildId, ORG_ROUND_SUMMARY } from "./drizzle-mart-build-reader";
-import { organizationLabelSql } from "./organization-label-sql";
+import { organizationLabelSql, supplierPartyLabelSql } from "./organization-label-sql";
 import { bidRateValue, bigintValue, moneyValue, observedBidRateValue, observedLabel } from "./postgres-row-values";
 
 type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
@@ -47,6 +47,8 @@ export type FactRow = Readonly<{
   solo_bid_code: string | null;
   award_supplier_party_id: string | bigint | null;
   award_rate: string | null;
+  winner_party_id: string | bigint | null;
+  winner_label: string | null;
 }>;
 
 /** 단독입찰 처리 방법 체계다. 코드 뜻은 원천이 함께 준 라벨(`단독입찰 허용함`/`단독입찰 허용안함`)로 확인했다(docs/audit-source census). */
@@ -117,6 +119,28 @@ export function latestSoloBidCte(selectedAttempts: SQL): SQL {
 }
 
 /**
+ * 낙찰 업체 후보를 고르는 lateral이다. 관측된 낙찰 결정이 먼저이고, 없으면 하한 위 최저를 낸 업체다. 그 값을 둘 이상이 냈으면 eaT
+ * 추첨을 관측하지 못하므로 null이다 — 업체 id 최소·최대가 같을 때만 하나로 본다. 결과 판정(유찰·판정 불가)은 장부 규칙이 한다.
+ */
+function winnerLateral(withWinner: boolean): { readonly join: SQL; readonly columns: SQL } {
+  if (!withWinner) return { join: sql``, columns: sql`null::bigint as winner_party_id, null::text as winner_label` };
+  return {
+    join: sql`
+        left join lateral (
+          select coalesce(award.supplier_party_id,
+                          case when min(lowest.supplier_party_id) = max(lowest.supplier_party_id)
+                               then min(lowest.supplier_party_id) end) as supplier_party_id
+            from core.bid_submission lowest
+           where lowest.auction_revision_id = summary.auction_revision_id
+             and lowest.opened_at = summary.opened_at
+             and ${usableRate(sql`lowest`)}
+             and lowest.bid_rate = roster.lowest_valid_rate
+        ) winner on true`,
+    columns: sql`winner.supplier_party_id as winner_party_id, ${supplierPartyLabelSql(sql`winner.supplier_party_id`)} as winner_label`,
+  };
+}
+
+/**
  * 고른 회차(`summary` 별칭의 FROM 조각)를 업체 목록과 곱해 장부 사실 줄로 만든다. 회차 CTE는 `materialized`다 — 인라인되면 기관
  * 이름과 명단 집계가 곱한 뒤 줄마다 다시 돈다. 업체 투찰도 회차마다 명단을 한 번만 훑어 (revision, 업체)로 묶는다 — 업체마다
  * lateral로 세면 기관별 장부가 같은 명단을 사업장 수만큼 다시 읽는다.
@@ -124,7 +148,13 @@ export function latestSoloBidCte(selectedAttempts: SQL): SQL {
  * 명단은 개찰 시각 등호로 붙인다. 회차 CTE가 개찰 시각 없는 회차를 이미 뺐으므로 `is not distinct from`과 답이 같고, 등호여야
  * 연도 파티션을 실행 중에 잘라 낸다.
  */
-export function ledgerRoundsCte(selectedRounds: SQL, window: AuctionLedgerWindow, soloJoin: SQL): SQL {
+export function ledgerRoundsCte(
+  selectedRounds: SQL,
+  window: AuctionLedgerWindow,
+  soloJoin: SQL,
+  withWinner = false,
+): SQL {
+  const winner = winnerLateral(withWinner);
   return sql`
     rounds as materialized (
       select summary.auction_attempt_id, summary.auction_revision_id, summary.opened_at, summary.organization_id,
@@ -135,7 +165,8 @@ export function ledgerRoundsCte(selectedRounds: SQL, window: AuctionLedgerWindow
              revision.roster_submission_count is not null as roster_observed,
              roster.bidder_count, roster.lowest_valid_rate, roster.valid_supplier_count,
              solo_bid.code as solo_bid_code,
-             award.supplier_party_id as award_supplier_party_id, award.awarded_rate as award_rate
+             award.supplier_party_id as award_supplier_party_id, award.awarded_rate as award_rate,
+             ${winner.columns}
         from ${selectedRounds}
         join core.auction_revision revision on revision.auction_revision_id = summary.auction_revision_id
         cross join lateral (
@@ -152,6 +183,7 @@ export function ledgerRoundsCte(selectedRounds: SQL, window: AuctionLedgerWindow
         ${soloJoin}
         -- eaT가 이 명단 revision에 낸 낙찰 결정이다(revision마다 하나, unique). 명단 화면과 같은 연결이다.
         left join core.award_decision award on award.auction_revision_id = summary.auction_revision_id
+        ${winner.join}
        where summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
          -- 격리된 회차는 화면이 읽지 않는다(EAT-199). 개찰 시각이 없는 회차는 결과가 없다.
          and summary.quarantine_reason is null
@@ -160,10 +192,15 @@ export function ledgerRoundsCte(selectedRounds: SQL, window: AuctionLedgerWindow
     )`;
 }
 
-function ledgerFactsSql(selectedRounds: SQL, window: AuctionLedgerWindow, supplierPartyIds: readonly bigint[]): SQL {
+function ledgerFactsSql(
+  selectedRounds: SQL,
+  window: AuctionLedgerWindow,
+  supplierPartyIds: readonly bigint[],
+  withWinner = false,
+): SQL {
   const parties = sql`${bigintArrayLiteral(supplierPartyIds)}::bigint[]`;
   return sql`
-    with ${ledgerRoundsCte(selectedRounds, window, latestSoloBidLateral())}, own as (
+    with ${ledgerRoundsCte(selectedRounds, window, latestSoloBidLateral(), withWinner)}, own as (
       select bid.auction_revision_id, bid.supplier_party_id, count(*)::integer as bid_count,
              min(bid.bid_rate) filter (where ${usableRate(sql`bid`)}) as lowest_rate,
              min(bid.bid_rate) filter (where ${usableRate(sql`bid`)} and bid.bid_rate >= rounds.floor_rate) as lowest_valid_rate
@@ -183,7 +220,8 @@ function ledgerFactsSql(selectedRounds: SQL, window: AuctionLedgerWindow, suppli
            coalesce(own.bid_count, 0) as own_bid_count, own.lowest_rate::text as own_lowest_rate,
            own.lowest_valid_rate::text as own_lowest_valid_rate,
            rounds.valid_supplier_count, rounds.solo_bid_code,
-           rounds.award_supplier_party_id, rounds.award_rate::text as award_rate
+           rounds.award_supplier_party_id, rounds.award_rate::text as award_rate,
+           rounds.winner_party_id, rounds.winner_label
       from rounds
       cross join unnest(${parties}) as party(supplier_party_id)
       left join own
@@ -214,13 +252,14 @@ export function auctionLedgerBySupplierQuery(input: AuctionLedgerWindow & { read
 export function auctionLedgerByOrganizationQuery(input: AuctionLedgerWindow & {
   readonly organizationId: bigint;
   readonly supplierPartyIds: readonly bigint[];
+  readonly withWinner: boolean;
 }): SQL {
   const selected = sql`(
       select * from mart.org_round_summary by_organization
        where by_organization.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
          and by_organization.organization_id = ${input.organizationId}::bigint
     ) summary`;
-  return ledgerFactsSql(selected, input, input.supplierPartyIds);
+  return ledgerFactsSql(selected, input, input.supplierPartyIds, input.withWinner);
 }
 
 const count = (value: number | string) => Number(value);
@@ -231,7 +270,7 @@ function instant(value: PostgresTimestamp, column: string): Temporal.Instant {
   return parsed;
 }
 
-export function factOf(row: FactRow): AuctionLedgerFactRecord {
+export function factOf(row: FactRow, withWinner = false): AuctionLedgerFactRecord {
   return {
     auctionAttemptId: bigintValue(row.auction_attempt_id),
     supplierPartyId: bigintValue(row.supplier_party_id),
@@ -252,7 +291,13 @@ export function factOf(row: FactRow): AuctionLedgerFactRecord {
     validSupplierCount: count(row.valid_supplier_count),
     soloBid: soloBidOf(row.solo_bid_code),
     awardDecision: awardDecisionOf(row),
+    ...(withWinner ? { winnerParty: winnerPartyOf(row) } : {}),
   };
+}
+
+function winnerPartyOf(row: FactRow): AuctionLedgerFactRecord["winnerParty"] {
+  if (row.winner_party_id === null) return null;
+  return { supplierPartyId: bigintValue(row.winner_party_id), label: observedLabel(row.winner_label) };
 }
 
 /** 체계 밖 코드가 오면 모름으로 읽는다. 새 코드의 뜻을 허용함·허용안함 어느 쪽으로도 추측하지 않는다(AGENTS 3). */
@@ -284,15 +329,19 @@ export class DrizzleAuctionLedgerReader implements AuctionLedgerReader {
     snapshot: TransactionHandle,
     input: AuctionLedgerWindow & { readonly supplierPartyId: bigint },
   ): Promise<readonly AuctionLedgerFactRecord[]> {
-    return (await rowsOf<FactRow>(snapshot, auctionLedgerBySupplierQuery(input))).map(factOf);
+    return (await rowsOf<FactRow>(snapshot, auctionLedgerBySupplierQuery(input))).map((row) => factOf(row));
   }
 
   async findByOrganization(
     snapshot: TransactionHandle,
-    input: AuctionLedgerWindow & { readonly organizationId: bigint; readonly supplierPartyIds: readonly bigint[] },
+    input: AuctionLedgerWindow & {
+      readonly organizationId: bigint;
+      readonly supplierPartyIds: readonly bigint[];
+      readonly withWinner: boolean;
+    },
   ): Promise<readonly AuctionLedgerFactRecord[]> {
     if (input.supplierPartyIds.length === 0) return [];
-    return (await rowsOf<FactRow>(snapshot, auctionLedgerByOrganizationQuery(input))).map(factOf);
+    return (await rowsOf<FactRow>(snapshot, auctionLedgerByOrganizationQuery(input))).map((row) => factOf(row, input.withWinner));
   }
 
   async organizationExists(snapshot: TransactionHandle, organizationId: bigint): Promise<boolean> {

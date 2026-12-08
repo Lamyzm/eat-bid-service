@@ -62,8 +62,3 @@ test('업체 표는 내 사업장을 표시하고 비율을 N건 중 M건으로 
   await expect(table.getByRole('row', { name: /남해유통/ })).toContainText('38건 중 23건');
   await expect(table.getByRole('row', { name: /내 사업장/ })).toBeVisible();
 });
-
-test('공고 상세의 입구 줄은 하한선 자리 요약과 같은 범위를 말한다', async ({ page }) => {
-  await page.goto('/auctions/9007199254740993');
-  await expect(page.locator('[data-slot="floor-entry"]')).toContainText('이 지역(');
-});

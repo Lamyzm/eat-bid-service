@@ -58,6 +58,14 @@ export const auctionLedgerEatbidSchema = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("none"), reason: z.enum(["outside-pass", "not-computed"]) }),
 ]).meta({ id: "AuctionLedgerEatbid" });
 
+/**
+ * 낙찰 업체다. 관측된 낙찰 결정이 있으면 그 업체, 없으면 하한 위 최저를 낸 업체다 — 결과(`outcome`)와 같은 길로 고른다. 이름은 그
+ * 업체의 가장 최근 명단 줄 라벨이며 표시용이다(AGENTS 2). 관측되지 않았으면 null이다.
+ */
+export const auctionLedgerWinnerSchema = z.strictObject({
+  name: z.string().min(1).max(512).nullable(),
+}).meta({ id: "AuctionLedgerWinner" });
+
 export const auctionLedgerRowSchema = z.strictObject({
   auctionId: positiveBigintTextSchema,
   businessId: positiveBigintTextSchema,
@@ -81,6 +89,9 @@ export const auctionLedgerRowSchema = z.strictObject({
   /** 이 사업장이 넣지 않은 공고면 null이다. */
   own: auctionLedgerOwnBidSchema.nullable(),
   eatbid: auctionLedgerEatbidSchema,
+  // 기관별 장부를 `include=winner`로 부를 때만 싣는다. 낙찰이 아니거나 하한 위 최저를 둘 이상이 같은 값으로 내 누가 땄는지 가릴 수
+  // 없으면 null이다 — 같은 값의 추첨은 eaT가 하고 장부는 그 결과를 관측하지 못한다.
+  winner: auctionLedgerWinnerSchema.nullable().optional(),
 }).meta({ id: "AuctionLedgerRow" });
 
 /** 한 번에 싣는 줄의 상한이다. 창이 12달이고 사업장이 50곳이어도 기관 하나의 공고 수로는 넘지 않는다. */

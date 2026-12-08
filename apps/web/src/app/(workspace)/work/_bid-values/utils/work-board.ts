@@ -154,7 +154,7 @@ function noticeRow(row: BidBoardRowWire, closes: ReturnType<typeof kstOf>): Noti
     auctionId: row.auctionId,
     time,
     unusualTime: time !== '09:00' && time !== '10:00',
-    organization: row.organizationLabel ?? row.title ?? '공고명 미관측',
+    organization: row.organizationLabel ?? row.title ?? '공고명 모름',
     bidNo: row.displayBidNo
   };
 }

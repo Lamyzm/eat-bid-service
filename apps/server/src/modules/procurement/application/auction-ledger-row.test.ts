@@ -149,6 +149,18 @@ describe("공고 장부 한 줄 판정", () => {
   test("넣지 않은 공고는 내 값이 null이다", () => {
     expect(ledgerRow(fact({ ownBidCount: 0, ownLowestRate: null }), 3n, { state: "none", reason: "outside-pass" }).own).toBeNull();
   });
+
+  test("낙찰 업체는 물었을 때만 싣고 결과가 낙찰일 때만 이름을 내며 누가 땄는지 모르면 null이다", () => {
+    const none = { state: "none", reason: "not-computed" } as const;
+    expect("winner" in ledgerRow(fact(), 3n, none)).toBe(false);
+    const named = { supplierPartyId: 7702n, label: "외부 업체" };
+    expect(ledgerRow(fact({ winnerParty: named }), 3n, none).winner).toEqual({ label: "외부 업체" });
+    expect(ledgerRow(fact({ winnerParty: { supplierPartyId: 7702n, label: null } }), 3n, none).winner).toEqual({ label: null });
+    // 같은 값을 둘이 내 추첨을 관측하지 못한 공고다.
+    expect(ledgerRow(fact({ winnerParty: null }), 3n, none).winner).toBeNull();
+    // 하한 위 투찰이 없어 유찰이면 후보가 있어도 낙찰 업체가 없다.
+    expect(ledgerRow(fact({ lowestValidRate: null, winnerParty: named }), 3n, none).winner).toBeNull();
+  });
 });
 
 describe("eatbid 값과 이용권", () => {

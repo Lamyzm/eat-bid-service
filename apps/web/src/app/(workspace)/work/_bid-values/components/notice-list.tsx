@@ -1,6 +1,6 @@
 /**
  * @module 책임: 마감일 하루의 공고를 하한율 묶음으로 그린다 — 88%는 머리에 사업장별 값 타일을 둔 묶음(값이 같은 공고끼리), 90%와
- * 하한율 미확인은 공고 줄만 둔 묶음이다. 88% 공고의 값을 목록 안 묶음 머리에 두는 이유는 오른쪽 판의 90% 값과 헷갈리지 않게
+ * 하한율 모름은 공고 줄만 둔 묶음이다. 88% 공고의 값을 목록 안 묶음 머리에 두는 이유는 오른쪽 판의 90% 값과 헷갈리지 않게
  * 하려는 것이다(PDR-0011 결정 5). 줄은 읽기만 한다 — 누르는 것은 마감일 칩과 메뉴뿐이다.
  */
 import { formatCount } from '@/shared/lib/number-format';
@@ -113,8 +113,8 @@ export function NoticeList({ day }: { readonly day: ClosingDay }) {
       </section>
     ),
     day.rowsOther.length === 0 ? null : (
-      <section key='other' aria-label={`하한율 미확인 ${formatCount(day.rowsOther.length)}`}>
-        <GroupHead title='하한율 미확인' count={day.rowsOther.length} tone='plain' />
+      <section key='other' aria-label={`하한율 모름 ${formatCount(day.rowsOther.length)}`}>
+        <GroupHead title='하한율 모름' count={day.rowsOther.length} tone='plain' />
         <Rows rows={day.rowsOther} />
       </section>
     )

@@ -35,7 +35,7 @@ export function BusinessRevokeButton({ business, scope, canWrite }: BusinessRevo
   });
 
   if (!canWrite) return null;
-  // 이름이 관측되지 않았으면 "업체명 미확인을 뺄까요"가 되므로 번호로 말한다.
+  // 이름이 관측되지 않았으면 "업체 이름 없음을 뺄까요"가 되므로 번호로 말한다.
   const label = business.supplierLabel ?? businessNumberDisplay(business.businessNumber);
 
   if (!confirming) {

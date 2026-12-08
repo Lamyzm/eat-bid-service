@@ -1236,6 +1236,14 @@
             "minLength": 1,
             "nullable": true,
             "type": "string"
+          },
+          "winner": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerWinner"
+              }
+            ],
+            "nullable": true
           }
         },
         "required": [
@@ -1773,6 +1781,14 @@
             "minLength": 1,
             "nullable": true,
             "type": "string"
+          },
+          "winner": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerWinner"
+              }
+            ],
+            "nullable": true
           }
         },
         "required": [
@@ -1931,6 +1947,21 @@
         "required": [
           "rate",
           "amount"
+        ],
+        "type": "object"
+      },
+      "AuctionLedgerWinner": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -12665,6 +12696,16 @@
             "schema": {
               "$ref": "#/components/schemas/PositiveBigintText"
             }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "winner"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12686,7 +12727,7 @@
                 }
               }
             },
-            "description": "기관 id가 유효하지 않음"
+            "description": "기관 id나 덧붙일 칸이 유효하지 않음"
           },
           "401": {
             "content": {

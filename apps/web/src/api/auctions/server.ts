@@ -3,6 +3,7 @@ import 'server-only';
 
 import {
   auctionV1Operations,
+  type AuctionRosterV1Response,
   type AuctionV1Response,
   type OpenAuctionListV1Response,
   type OpenAuctionSummaryV1Response
@@ -12,6 +13,7 @@ import { privateServerRequest } from '../_transport/private-server-request.serve
 import { isAuctionNotFoundError, isOpenAuctionCursorInvalidError } from './auction-resource-error';
 import { getAuctionBidPositionWith, type AuctionBidPositionRead } from './get-auction-bid-position';
 import { getAuctionWith } from './get-auction';
+import { getAuctionRosterWith } from './get-auction-roster';
 import { listOpenAuctionsWith, type OpenAuctionListInput } from './list-open-auctions';
 import { summarizeOpenAuctionsWith, type OpenAuctionSummaryInput } from './summarize-open-auctions';
 
@@ -92,5 +94,24 @@ export async function getAuctionBidPositionFromServer(input: {
 }
 
 export type { AuctionBidPositionRead };
+
+/**
+ * 공고 하나의 최신 명단이다. 세션 게이트 뒤라 `use cache`를 쓰지 않는다(위 `getAuctionFromServer` 주석). 없는 공고만 결과 값이고
+ * 그 밖의 실패는 던져 화면이 명단 칸에서만 다룬다.
+ */
+export async function getAuctionRosterFromServer(input: {
+  readonly auctionId: string;
+}): Promise<AuctionRosterRead> {
+  try {
+    return { kind: 'roster', response: await getAuctionRosterWith(privateServerRequest, input) };
+  } catch (error) {
+    if (isAuctionNotFoundError(error)) return { kind: 'not-found' };
+    throw error;
+  }
+}
+
+export type AuctionRosterRead =
+  | { readonly kind: 'roster'; readonly response: AuctionRosterV1Response }
+  | { readonly kind: 'not-found' };
 
 export { revalidateAuctionCache, revalidateOpenAuctionSnapshotCache } from './revalidate';

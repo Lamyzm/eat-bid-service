@@ -1,4 +1,4 @@
-// 결과 화면 시험이 함께 쓰는 장부 표본이다. 숫자는 합성 값이며 실측이 아니다.
+// 결과·학교 화면 시험이 함께 쓰는 장부 표본이다. 숫자는 합성 값이며 실측이 아니다.
 import type { AuctionLedgerRowWire, AuctionLedgerV1Response } from '@eatbid/contracts/api/v1/me';
 
 const pct = (value: string) => ({ value, unit: 'percentage-points' as const });

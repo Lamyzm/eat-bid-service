@@ -13,6 +13,14 @@ export const businessAuctionLedgerQuerySchema = z.strictObject({
   throughMonth: kstMonthTextSchema,
 }).meta({ id: "BusinessAuctionLedgerQuery" });
 
+/**
+ * 기관별 장부의 덧붙일 칸이다. `include=winner`면 줄마다 낙찰 업체 이름(`winner`)을 싣는다 — 학교 화면의 지난 공고가 쓴다(#315).
+ * 명단을 한 번 더 읽어 무거우므로 켤 때만 받고, 늘 실으면 배포 중 옛 web이 응답을 통째로 거부한다.
+ */
+export const organizationAuctionLedgerQuerySchema = z.strictObject({
+  include: z.literal("winner").optional(),
+}).meta({ id: "OrganizationAuctionLedgerQuery" });
+
 /** 기관별 장부가 싣는 창의 달 수다. 학교·공고 상세·확장 학교 줄이 밝히는 "지난 12달"이다. */
 export const organizationAuctionLedgerMonths = 12;
 
@@ -58,13 +66,13 @@ export const auctionLedgerV1Operations = {
     summary: "기관 하나의 지난 12달(이번 KST 달 포함) 개찰 공고를 내 워크스페이스 사업장마다 한 줄씩, 사업장별 장부와 같은 규칙으로 싣는다.",
     tags: ["내 계정과 조건"],
     pathSchema: z.strictObject({ organizationId: positiveBigintTextSchema }),
-    querySchema: z.undefined(),
+    querySchema: organizationAuctionLedgerQuerySchema,
     bodySchema: z.undefined(),
     successResponses: {
       200: { description: "장부 조회 성공", schema: auctionLedgerV1ResponseSchema },
     },
     problemResponses: {
-      400: { description: "기관 id가 유효하지 않음", schema: problemDetailsSchema },
+      400: { description: "기관 id나 덧붙일 칸이 유효하지 않음", schema: problemDetailsSchema },
       ...commonProblems,
       404: { description: "기관을 찾을 수 없음", schema: problemDetailsSchema },
     },
@@ -77,3 +85,4 @@ export const auctionLedgerV1OperationRegistry = createOperationRegistry([
 ] as const);
 
 export type BusinessAuctionLedgerQuery = z.output<typeof businessAuctionLedgerQuerySchema>;
+export type OrganizationAuctionLedgerQuery = z.output<typeof organizationAuctionLedgerQuerySchema>;
