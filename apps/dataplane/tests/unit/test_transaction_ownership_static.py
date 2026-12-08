@@ -42,6 +42,10 @@ ALLOWED_OUTSIDE_TRANSACTION: dict[str, str] = {
     "mart/open_auction_snapshot.py::_fill_terms": (
         "스냅샷 빌더(fill_open_auction_snapshot)의 한 단계라 호출자(fill_build)의 트랜잭션 안에서 돈다"
     ),
+    "database_locks.py::advisory_lock": (
+        "자물쇠 전용 autocommit 연결이다. session advisory lock은 거래가 필요 없고, 쥐는 동안 거래를 열어 두면 VACUUM을 "
+        "막는다(ADR 0084 결정 2). 업무 쓰기는 이 연결로 하지 않는다"
+    ),
     "composition.py::_MonitoringRunner._execute": (
         "감시 회차 지표는 문장마다 commit한다 — 회차가 중간에 죽어도 그때까지의 기록을 남긴다(ADR 0054)"
     ),

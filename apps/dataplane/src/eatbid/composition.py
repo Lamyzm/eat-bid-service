@@ -24,6 +24,7 @@ from eatbid.cache_revalidation import (
 )
 from eatbid.config import ApplicationSettings
 from eatbid.core.postgres_repository import PsycopgCanonicalProjectionRepository
+from eatbid.database_locks import mart_lock_name, optional_advisory_lock
 from eatbid.failures.errors import PublicationFailedError
 from eatbid.failures.report import ApplicationConfigurationError
 from eatbid.ingest.models import CaptureRequest
@@ -315,7 +316,11 @@ class Application:
         monitoring: Any = None,
         hold_repository: Any = None,
         page_budget: int = 1,
+        lock_connect: Any = None,
     ) -> None:
+        # DB가 쥐는 자물쇠용 연결 공장(ADR 0084 결정 2). 자물쇠마다 전용 연결을 열어, 파드가 어떻게 죽든 연결이
+        # 끊기면 서버가 놓는다. 없으면(테스트 조립) 자물쇠 없이 돈다.
+        self._lock_connect = lock_connect
         # 소스 차단 보류(ADR 0055). 정시 실행은 소스를 부르기 전에 이것을 읽고, capture는 차단 응답을 보면
         # 여기에 적는다. 없으면(테스트 조립) 보류를 모르는 채 돈다.
         self._holds = hold_repository
@@ -529,15 +534,25 @@ class Application:
 
         계산 모듈(numpy)은 이 명령이 불릴 때만 적재한다. 다른 명령의 시작 비용에 얹지 않으려는 것이다.
         """
-        from eatbid.learned_pick.values_job import build_learned_pick_values
-
-        return build_learned_pick_values(
-            self._connection,
-            self._require_learned_pick_store(),
-            as_of=args.as_of,
-            built_at=args.built_at,
-            build_sha=args.build_sha,
+        from eatbid.learned_pick.values_job import (
+            build_learned_pick_values,
+            skipped_values,
         )
+
+        # 예약이라 기다리지 않는다. 모형 올리기나 앞 회차가 쥐고 있으면 이번 회차는 할 일 없음으로 끝나고 다음 회차가
+        # 따라잡는다(ADR 0084 결정 2).
+        with optional_advisory_lock(
+            self._lock_connect, "mart:learned_pick", wait=False
+        ) as acquired:
+            if not acquired:
+                return skipped_values("lock-busy")
+            return build_learned_pick_values(
+                self._connection,
+                self._require_learned_pick_store(),
+                as_of=args.as_of,
+                built_at=args.built_at,
+                build_sha=args.build_sha,
+            )
 
     def learned_pick_model_import(self, args: argparse.Namespace) -> Any:
         """운영자 entrypoint다. 이미지에 실린 연구 동결 모형을 모형 build로 올리고 활성화한다(ADR 0076 2026-12 한시 보완)."""
@@ -546,14 +561,16 @@ class Application:
             import_learned_pick_model,
         )
 
-        return import_learned_pick_model(
-            self._connection,
-            self._require_learned_pick_store(),
-            frozen_model(args.frozen_month),
-            as_of=args.as_of,
-            built_at=args.built_at,
-            build_sha=args.build_sha,
-        )
+        # 사람이 부르는 명령이라 기다린다. 값 계산 도중 활성 모형이 바뀌면 안 되므로 값 예약과 같은 자물쇠다.
+        with optional_advisory_lock(self._lock_connect, "mart:learned_pick", wait=True):
+            return import_learned_pick_model(
+                self._connection,
+                self._require_learned_pick_store(),
+                frozen_model(args.frozen_month),
+                as_of=args.as_of,
+                built_at=args.built_at,
+                build_sha=args.build_sha,
+            )
 
     def _require_learned_pick_store(self) -> Any:
         if self._learned_pick is None:
@@ -744,29 +761,33 @@ class Application:
         )
 
     def project_reference(self, args: argparse.Namespace) -> Any:
-        self._release.require_sealed(args.source_release_id)
-        self._release.require_observation_member(
-            args.source_release_id, args.observation_id
-        )
-        with self._connection.transaction(), self._connection.cursor() as cursor:
-            result = project_reference(
-                cursor,
-                store=self._store,
-                source_id=args.source,
-                dataset=args.dataset,
-                source_release_id=args.source_release_id,
-                observation_id=args.observation_id,
-                source_version=args.release_name,
-                projected_at=args.projected_at,
+        # 기준정보 투영끼리 줄을 세운다(같은 code_value를 쓴다). 월 1회라 기다려도 짧다(ADR 0084 결정 2).
+        with optional_advisory_lock(
+            self._lock_connect, "core:reference-publication", wait=True
+        ):
+            self._release.require_sealed(args.source_release_id)
+            self._release.require_observation_member(
+                args.source_release_id, args.observation_id
             )
-            # 이 lane의 마지막 단계다. 여기서 닫지 않으면 run이 영원히 `running`으로 남는다(EAT-234).
-            close_projection_run(
-                cursor,
-                run_id=args.run_id,
-                ended_at=args.projected_at,
-                published_count=1,
-            )
-            return result
+            with self._connection.transaction(), self._connection.cursor() as cursor:
+                result = project_reference(
+                    cursor,
+                    store=self._store,
+                    source_id=args.source,
+                    dataset=args.dataset,
+                    source_release_id=args.source_release_id,
+                    observation_id=args.observation_id,
+                    source_version=args.release_name,
+                    projected_at=args.projected_at,
+                )
+                # 이 lane의 마지막 단계다. 여기서 닫지 않으면 run이 영원히 `running`으로 남는다(EAT-234).
+                close_projection_run(
+                    cursor,
+                    run_id=args.run_id,
+                    ended_at=args.projected_at,
+                    published_count=1,
+                )
+                return result
 
     def capture_code_vocabulary(self, args: argparse.Namespace) -> Any:
         return capture_code_vocabulary(
@@ -790,37 +811,43 @@ class Application:
         )
 
     def project_code_vocabulary(self, args: argparse.Namespace) -> Any:
-        self._release.require_sealed(args.source_release_id)
-        self._release.require_observation_member(
-            args.source_release_id, args.observation_id
-        )
-        with self._connection.transaction(), self._connection.cursor() as cursor:
-            result = project_code_vocabulary_observation(
-                cursor,
-                store=self._store,
-                source_release_id=args.source_release_id,
-                observation_id=args.observation_id,
-                parser_version=args.parser_version,
-                projected_at=args.projected_at,
+        # 기준정보 투영끼리 줄을 세운다(같은 code_value를 쓴다). 월 1회라 기다려도 짧다(ADR 0084 결정 2).
+        with optional_advisory_lock(
+            self._lock_connect, "core:reference-publication", wait=True
+        ):
+            self._release.require_sealed(args.source_release_id)
+            self._release.require_observation_member(
+                args.source_release_id, args.observation_id
             )
-            # 관측 하나가 곧 회차인 lane이라 발행 단계가 없다. 투영이 끝난 자리에서 run을 닫는다(EAT-234).
-            close_projection_run(
-                cursor,
-                run_id=args.run_id,
-                ended_at=args.projected_at,
-                published_count=1,
-            )
-            return result
+            with self._connection.transaction(), self._connection.cursor() as cursor:
+                result = project_code_vocabulary_observation(
+                    cursor,
+                    store=self._store,
+                    source_release_id=args.source_release_id,
+                    observation_id=args.observation_id,
+                    parser_version=args.parser_version,
+                    projected_at=args.projected_at,
+                )
+                # 관측 하나가 곧 회차인 lane이라 발행 단계가 없다. 투영이 끝난 자리에서 run을 닫는다(EAT-234).
+                close_projection_run(
+                    cursor,
+                    run_id=args.run_id,
+                    ended_at=args.projected_at,
+                    published_count=1,
+                )
+                return result
 
     def build_marts(self, args: argparse.Namespace) -> Any:
         marts = resolve_marts(
             requested=args.mart, run_mode=self._mart.run_mode(args.run_id)
         )
+        # 발행 DAG의 스냅숏 빌드는 기다린다(lock_timeout이 상한). 정시 수집이 만든 발행을 화면에 내는 단계라 건너뛰면 안 된다.
         return self._build_and_announce(
             marts,
             args,
             source_release_id=args.source_release_id,
             publication_id=args.publication_id,
+            wait_for_lock=True,
         )
 
     def build_history_marts(self, args: argparse.Namespace) -> Any:
@@ -838,6 +865,9 @@ class Application:
             args,
             source_release_id=schedule.latest.source_release_id,
             publication_id=schedule.latest.publication_id,
+            # 예약이라 기다리지 않는다. 다른 build가 쥔 mart는 이번 회차에서 빼고, 다음 회차가 아직 반영하지 않은
+            # mart로 다시 고른다(ADR 0084 결정 2).
+            wait_for_lock=False,
         )
 
     def _build_and_announce(
@@ -847,6 +877,7 @@ class Application:
         *,
         source_release_id: Any,
         publication_id: Any,
+        wait_for_lock: bool,
     ) -> Any:
         def plan_for(mart_name: MartName) -> MartBuildPlan:
             return MartBuildPlan(
@@ -862,7 +893,19 @@ class Application:
                 computed_at=args.built_at,
             )
 
-        results = build_marts(marts=marts, plan_for=plan_for, repository=self._mart)
+        # mart 하나씩 자기 자물쇠를 쥐고 만든다. 한 번에 자물쇠 하나만 쥐므로 서로 다른 순서로 잡는 교착이 없다.
+        built: list[Any] = []
+        for mart_name in marts:
+            with optional_advisory_lock(
+                self._lock_connect, mart_lock_name(mart_name), wait=wait_for_lock
+            ) as acquired:
+                if acquired:
+                    built.extend(
+                        build_marts(
+                            marts=(mart_name,), plan_for=plan_for, repository=self._mart
+                        )
+                    )
+        results = tuple(built)
         # 활성 포인터가 이미 움직인 뒤다. 여기서 실패해도 전환을 되돌리지 않는다(ADR 0034·0036-3).
         self._revalidate_web_cache(mart_scope([result.mart_name for result in results]))
         return results
@@ -961,7 +1004,10 @@ class _MonitoringRunner:
             message="monitoring query requires an idle connection",
             error_type=RuntimeError,
         )
-        with self._connection.transaction(), self._connection.cursor(row_factory=dict_row) as cursor:
+        with (
+            self._connection.transaction(),
+            self._connection.cursor(row_factory=dict_row) as cursor,
+        ):
             cursor.execute(sql, parameters)
             return list(cursor.fetchall())
 
@@ -1151,7 +1197,9 @@ def build_application(config: ApplicationSettings) -> Application:
         projection_repository=PsycopgCanonicalProjectionRepository(
             connection, lambda: psycopg.connect(dsn)
         ),
-        learned_pick_store=PsycopgLearnedPickStore(connection, lambda: psycopg.connect(dsn)),
+        learned_pick_store=PsycopgLearnedPickStore(
+            connection, lambda: psycopg.connect(dsn)
+        ),
         mart_repository=PsycopgMartBuildRepository(
             connection,
             lambda: psycopg.connect(dsn),
@@ -1162,6 +1210,7 @@ def build_application(config: ApplicationSettings) -> Application:
             },
         ),
         reference_http_client=reference_client,
+        lock_connect=lambda: psycopg.connect(dsn),
         notify_cache=partial(
             revalidate_web_cache, target=_web_cache_target(config), client=httpx
         ),
@@ -1199,7 +1248,9 @@ def _close_ignoring_error(resource: Any) -> None:
         return
 
 
-def _rollback_after_failure(connection: Any, error: Exception, method_name: str) -> None:
+def _rollback_after_failure(
+    connection: Any, error: Exception, method_name: str
+) -> None:
     """실패한 명령이 남긴 트랜잭션을 되감고, 그 사실을 원래 예외에 덧붙인다. 원래 예외는 바꾸지 않는다."""
     try:
         leftover = rollback_leftover(connection)
@@ -1224,8 +1275,6 @@ def _rollback_after_failure(connection: Any, error: Exception, method_name: str)
 def _log_event(event: str, **fields: str) -> None:
     """트랜잭션 경계에서 본 사실을 stderr 한 줄 JSON으로 남긴다. stdout은 machine result의 자리라 쓰지 않는다."""
     print(
-        json.dumps(
-            {"event": event, **fields}, sort_keys=True, separators=(",", ":")
-        ),
+        json.dumps({"event": event, **fields}, sort_keys=True, separators=(",", ":")),
         file=sys.stderr,
     )
