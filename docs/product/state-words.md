@@ -11,7 +11,7 @@ review_trigger: new-state-code-or-illustration-set-change
 404, 오류, 오프라인, 빈 목록, 불러오는 중, 확장의 값 없음까지 **사용자가 보는 모든 상태**를 한 사전에 둔다. 상태 코드 하나가 제목·설명·할 일·
 그림·움직임을 정한다. 지금은 같은 뜻을 화면마다 다른 문장으로 쓰고(§5), `global-error`는 영어이며, 확장과 web이 값 없음 글을 각자 하드코딩한다.
 값을 받는 조건은 [ADR 0089](../adr/0089-account-pass-gates-values.md), 낱말은 [`ui-words.md`](ui-words.md)가 소유한다.
-시안: [운영 영역 시안 ⑥·⑦](https://claude.ai/artifact/Q7JefwxcAu4jnuCcyotGWN).
+시안: [운영 영역 시안 3판 ⑩ 고객 쪽·⑫ 상태 그림](https://claude.ai/artifact/Q7JefwxcAu4jnuCcyotGWN).
 
 ## 1. 결정
 
@@ -19,7 +19,7 @@ review_trigger: new-state-code-or-illustration-set-change
    같이 import한다. `packages/contracts`에 넣지 않는다 — 계약은 wire 모양의 권위이고, 화면 글은 바뀌는 까닭이 다르다(AGENTS 16).
 2. **서버는 코드만 보낸다.** 글·그림은 응답에 싣지 않는다. 글을 고쳐도 서버 배포가 필요 없고, 옛 확장은 자기 사전의 글을 그린다.
 3. **세부 이유 코드는 opt-in이다.** 값 응답은 옛 꼴을 그대로 두고, 새 확장이 `include=reason`을 보낼 때만 `reason`을 싣는다. **서버가 먼저
-   배포된 뒤에 확장을 낸다** — 요청 query도 strict라 새 확장이 옛 서버에 `include=reason`을 보내면 400이다(ADR 0089 결정 6).
+   배포된 뒤에 확장을 낸다** — 요청 query도 strict라 새 확장이 옛 서버에 `include=reason`을 보내면 400이다(ADR 0089 결정 7).
 4. **문구는 "무슨 일인지 + 할 일" 두 줄까지다.** 제목은 무슨 일, 단추나 둘째 줄은 할 일. 변명·안심 문장(`잠시 뒤 다시 시도해 주세요`, `걱정하지
    마세요`)은 쓰지 않는다. 할 일이 없으면 둘째 줄을 비운다. 해요체, 단추는 명사형(ui-words).
 5. **그림의 무게는 세 단이고, 같은 그림을 두 상태에 돌려 쓰지 않는다.**
@@ -27,10 +27,11 @@ review_trigger: new-state-code-or-illustration-set-change
    | 단 | 어디 | 그림 | 예 |
    |---|---|---|---|
    | 전체 화면 | web 라우트 전체 | 그 상태만의 큰 그림(움직일 수 있음) | 404 · 500 · 오프라인 · 점검 |
-   | 화면 안 블록 | 카드·패널·빈 목록 | 중간 크기 그림 | 이용권 없음 · 계산 전 · 빈 목록 · 권한 없음 · 확장 패널 상태 |
+   | 화면 안 블록 | 카드·패널·빈 목록 | 중간 크기 그림 | 이용권 기다리는 중 · 계산 전 · 빈 목록 · 권한 없음 · 확장 패널 상태 |
    | 칸·줄 | 표 칸, 입력 아래, 토스트 | 작은 아이콘이나 색과 글 | 명단 읽기 실패 · 저장 실패 |
 
-6. **그림 묶음은 사용자가 고른다**(시안 ⑦, §4). 2026-12-09 사용자: Lucide는 딱딱하다, 움직임이 있으면 좋겠다, 토스페이스도 같이 쓰자.
+6. **그림 묶음은 G다**(시안 ⑫, §4). 2026-12-09 사용자: Lucide는 딱딱하다, 움직임이 있으면 좋겠다, 토스페이스도 같이 쓰자. 같은 날 정할 것을
+   추천안대로 모두 정하면서 G로 정했다.
 7. **화면 글 검사(`pnpm copy:lint`)가 이 패키지도 본다.** 지금 검사 대상은 `apps/web/src`와 `apps/extension/src`뿐이라 검사 대상에
    `packages/state-words/src`를 더한다. 사전에 없는 상태 글을 화면 파일에 새로 쓰면 리뷰가 사전으로 돌려보낸다.
 
@@ -39,12 +40,12 @@ review_trigger: new-state-code-or-illustration-set-change
 ```ts
 // 설명용 — 실제 타입은 구현 issue가 정한다.
 interface StateEntry {
-  code: StateCode;              // 'value.no-pass' 같은 점 이름
+  code: StateCode;              // 'value.pass-waiting' 같은 점 이름
   audience: 'customer' | 'operator';
   weight: 'page' | 'block' | 'cell';
   label: string;                // 표 칸·칩에 들어가는 짧은 말(명사형)
   title: string;                // 무슨 일 — 한 문장(해요체)
-  detail?: (facts) => string;   // 사실이 있을 때만 (다시 볼 시각, 끝난 날, 참조 번호)
+  detail?: (facts) => string;   // 사실이 있을 때만 (마지막 날, 학교 이름, 하한율, 참조 번호)
   action?: { kind: 'retry' | 'sign-in' | 'open-site' | 'register' | 'go-home' | 'back' | 'contact'; label: string };
   art: ArtKey;                  // 그림 열쇠. 그림 파일과의 대응은 web·확장이 각자(번들이 다르므로)
   motion: 'none' | 'once' | 'loop' | 'shake-twice';
@@ -70,11 +71,14 @@ interface StateEntry {
 | `block.empty.*` | 블록 | 화면마다 한 줄(`이번 달 개찰된 공고가 아직 없어요`) | 할 일이 있을 때만 | 한 번 | EmptyState 문구가 화면마다 |
 | `block.no-business` | 블록 | 등록한 사업장이 없어요 | 단추 `사업장 등록` | 한 번 | 같은 블록이 다섯 화면에 복제 |
 | `loading` | 블록·칸 | 불러오는 중이에요 | — | 계속(10초 넘으면 `read-failed`) | "불러오는 중"·"…중이에요"·skeleton 이름 없음 |
-| `value.no-pass` | 블록 | 이용권이 없어요 | 단추 `문의하기`(도착지 정할 것) | 한 번 | 확장 옛 표지(`outside-pass`) |
-| `value.pass-ended` | 블록 | 이용권이 끝났어요 | `12월 1일에 끝났어요` | 한 번 | 없음(리뷰가 더함) |
-| `value.pass-ending` | 칸 | 이용권 N일 뒤 끝나요 | — (값 카드 안 칩) | 없음 | 없음 |
-| `value.not-yet` | 블록 | 아직 계산 전이에요 | `오늘 19:00에 다시 볼 수 있어요` | 한 번 | 확장 `계산 안 됨` |
-| `value.not-offered` | 블록 | 이 공고는 값을 내지 않아요 | — | 한 번 | 없음 — **정할 것 2** |
+| `value.pass-waiting` | 블록 | 이용권 기다리는 중 | `입금 확인 뒤 열려요` + 연락처 | 한 번 | 확장 옛 표지(`outside-pass`) |
+| `value.pass-ended` | 블록 | 이용권이 끝났어요 | `마지막 날 12-01` + 연락처 | 한 번 | 없음 |
+| `value.pass-ending` | 칸 | 이용권 마지막 날 12-15 | `연장 문의` + 연락처(값 아래 칩, 마지막 날 7일 안) | 없음 | 없음 |
+| `value.not-yet` | 블록 | 아직 계산 전이에요 | 학교 이름 | 한 번 | 확장 옛 표지(`not-computed`) |
+| `value.not-offered` | 블록 | 이 공고는 값을 드리지 않아요 | 학교 이름 · `하한율 88%` | 한 번 | 없음 |
+| `business.checking` | 블록 | 이 사업장은 확인 중이에요 | `운영자가 연락드려요` | 한 번 | 없음 |
+| `business.other-owner` | 블록 | 이 사업장 값은 다른 계정으로 나가요 | 연락처 | 한 번 | 없음 |
+| `firm.unobserved` | 블록 | 이 사업자번호의 투찰 기록을 아직 못 찾았어요 | 단추 `번호 다시 넣기` + 연락처 | 한 번 | web `개찰 기록 미연결` |
 | `eatbid.sign-in` | 블록 | eatbid 로그인이 필요해요 | 단추 `eatbid 로그인` | 없음 | 단추만 |
 | `eatbid.setup` | 블록 | 사이트에서 처음 설정을 해 주세요 | 단추 `사이트에서 처음 설정` | 없음 | 단추만 |
 | `eatbid.forbidden` | 블록 | 이 계정으로는 값을 볼 수 없어요 | 단추 `사이트에서 로그아웃` | 한 번 | "이 계정은 아직 값을 볼 수 없어요" |
@@ -84,28 +88,41 @@ interface StateEntry {
 | `cell.read-failed` | 칸 | {무엇}을 불러오지 못했어요 | `다시 시도` 글 단추 | 없음 | 화면마다 |
 | `cell.save-failed` | 칸 | 저장하지 못했어요 | `다시 시도` | 없음 | "…못했습니다. 잠시 뒤…" 등 |
 
-- 확장 `forbidden`(HTTP 403, 세션·소유 문제)은 `value.no-pass`와 합치지 않는다. 합치면 이용권 있는 고객에게 "이용권이 없어요"가 뜬다.
-- 확장 패널 머리에는 **로그인한 eatbid 계정**을 늘 보인다(2026-12-09 사고가 "어느 계정인가"를 몰라 생겼다).
-- `value.not-yet`의 다시 볼 시각은 값 build 예약 시각이다. 그 시각이 공고 마감보다 늦으면 시각을 비운다.
+- `이용권이 없어요`는 쓰지 않는다. 이용권이 없는 고객은 `value.pass-waiting`(받은 적 없음)과 `value.pass-ended`(끝남)로 갈린다.
+- 확장 `forbidden`(HTTP 403, 세션·소유 문제)은 이용권 상태와 합치지 않는다. 합치면 이용권 있는 고객에게 이용권 글이 뜬다.
+- 확장 패널 머리는 **사업장 상호와 로그인한 본인 메일**(가리지 않음)이다. 운영자가 붙인 고객 이름은 보이지 않는다. 2026-12-09 사고는
+  "어느 계정으로 로그인했나"를 몰라 생겼다.
+- `value.not-yet`에는 다시 볼 시각을 적지 않는다. 시각의 원천이 없다(ADR 0089 결정 7). 문의 줄도 두지 않는다 — 아침마다 전화를 부르지 않게.
+- `value.pass-ending`은 값이 있을 때 값과 넣기 단추 **아래**에 붙는 칩이다. 넣기 단추와 다투지 않게 한다.
+- **연락처 줄**(`contact`)은 운영 설정의 운영자 전화번호를 글로 보이고, 휴대폰에서는 누르면 전화다. 번호가 비어 있으면 줄을 그리지 않는다.
+  확장 PC 패널은 번호를 글로 크게 보인다(PC에는 누르면 전화가 없다).
+- 값이 있을 때 근거 줄에 값 종류 `학습 값` / `계산식 값`을 적는다(ADR 0089 결정 7, 사용자 결정 H). 상태가 아니라 값의 라벨이다.
+- 이용권이 없는 계정의 사이트는 `내 계정`만 열린다(사용자 결정 F). 다른 메뉴는 그리지 않으므로 그 화면의 상태 글이 따로 없다.
 - 429·5xx·시간 초과는 지금처럼 하나로 묶되, 오프라인(`navigator.onLine` 거짓)은 따로 가른다.
 
-### 3.2 운영자만 보는 원인 코드
+### 3.2 운영자만 보는 원인 코드와 고객 말의 짝
 
-고객에게는 §3.1의 값 없음 상태로 보이고, 운영 화면의 사업장 줄·`값 확인`에서 이 코드가 보인다.
+고객에게는 §3.1의 상태로 보이고, 운영 화면의 사업장 줄·`값 확인`에서 이 코드의 운영자 글이 보인다([`admin-area.md`](admin-area.md) §6.4).
+같은 사실을 고객에게는 할 일로, 운영자에게는 막힌 곳으로 말한다.
 
 | 원인 코드 | 운영자 글 | 고객에게 | 운영자 할 일 |
 |---|---|---|---|
-| `pass.none` | 이용권 없음 | value.no-pass | 이용권 주기 |
-| `pass.not-started` | 이용권 시작 전(시작일) | value.no-pass | — |
-| `pass.ended` | 이용권 끝남(끝난 날) | value.pass-ended | 늘리기 |
-| `pass.ended-early` | 이용권 끝냄(끝낸 날) | value.pass-ended | — |
-| `firm.unlinked` | eaT 업체 연결 없음(명단에 한 번도 없는 번호) | value.not-yet | 사업자번호 확인 |
-| `firm.ambiguous` | 한 번호가 업체 여럿을 가리킴 | value.not-yet | 업체 확정 |
-| `firm.shared` | 다른 이용권 고객에도 있는 번호 | value.no-pass | 한쪽 정하기(ADR 0089 결정 3) |
-| `auction.floor-88` | 하한율 88% 공고 | value.not-offered(정할 것 2) | — |
-| `auction.not-collected` | 공고 수집 전 · 마감 지남 | value.not-yet | — |
-| `value.pending` | 값 계산 전(다음 계산 시각) | value.not-yet + 시각 | — |
-| `check.failed` | 판정 실패 | page/block failed + 참조 번호 | 서버 기록 확인 |
+| `pass.waiting` | 이용권 기다리는 중(이력 없음) | `value.pass-waiting` | 이용권 주기 |
+| `pass.ended` | 이용권 끝남 · 마지막 날 | `value.pass-ended` | 늘리기 또는 이용권 주기 |
+| `pass.ending` | 7일 안에 끝남 · 마지막 날 | 값 + `value.pass-ending` 칩 | 늘리기 |
+| `firm.unobserved` | 투찰 기록에서 아직 못 찾음(명단에 한 번도 없는 번호) | `firm.unobserved` | 번호 확인 |
+| `firm.ambiguous` | eaT 업체가 둘 | `business.checking` | 업체 확정 |
+| `owner.undecided` | 같은 번호 · 고객 N(주인 정하기 전, 새로 등록한 쪽) | `business.checking` | 번호 주인 정하기(ADR 0089 결정 3) |
+| `owner.other` | 다른 고객 몫 · 고객 N | `business.other-owner` | 잘못이면 `주인 바꾸기` |
+| `auction.floor-88` | 하한율 88% 공고 | `value.not-offered` | — |
+| `auction.not-collected` | 공고 수집 전 · 마감 지남 | `value.not-yet` | — |
+| `value.pending` | 값 없음(기초금액 없음 · 시장 회차 부족) | `value.not-yet` | — |
+| `value.learned` | 학습 값 · 회차 시각 | 값 + `학습 값` | — |
+| `value.formula` | 계산식 값(학습 업체가 아님 · 다음 회차부터 학습 값 · 투찰 기록 적음) | 값 + `계산식 값` | 필요하면 `학습 업체로` |
+| `check.failed` | 판정 실패 | `page.failed`·`block.read-failed` + 참조 번호 | 서버 기록 확인 |
+
+- `value.formula`의 세 갈래는 build 기록의 계산한 업체 집합과 학습 기억이 모자라 건너뛴 업체 집합에서 가른다(ADR 0089 결정 6).
+- 같은 번호의 주인 쪽 고객에게는 아무것도 보이지 않는다. 누가 같은 번호를 넣었다는 사실을 드러내지 않는다.
 
 ## 4. 그림 후보 (2026-12-09 실측, 시안 ⑦)
 
@@ -148,8 +165,13 @@ interface StateEntry {
 - `등록한 사업장이 없어요.` 블록과 `개찰 기록 미연결` 문장이 네다섯 화면에 복제돼 있다.
 - 상태 그림은 404 큰 글자와 돌림 아이콘뿐이다.
 
-## 7. 정할 것
+## 7. 정한 것과 남은 것
 
-1. 그림 묶음(§4, 시안 ⑦) — 추천 G.
-2. `value.not-offered`를 셋째 고객 상태로 둘지(두 리뷰가 "기다려도 안 오는 값을 '계산 전'이라고 하면 거짓"이라고 지적).
-3. `문의하기` 도착지(카카오톡 채널 / 전화 / 메일). 정하기 전에는 단추를 그리지 않는다.
+2026-12-09 사용자가 정할 것을 추천안대로 모두 정했다(ADR 0089 결정 기록).
+
+1. 그림 묶음은 G다(§4, 시안 ⑫).
+2. `value.not-offered`를 따로 둔다(사용자 결정 E2). 기다려도 안 오는 값을 "계산 전"이라고 하면 거짓이라서다.
+3. 연락처는 운영자 전화번호다(사용자 결정 D). 운영 설정에서 넣고 비어 있으면 그리지 않는다. 카카오톡 채널·메일은 쓰지 않는다.
+
+남은 것: 기다리는 중·끝남·7일 안 상태에 **입금 계좌를 보일지는 사용자 결정 대기**다. 보인다면 계좌는 운영 설정에서 오고, 금액은 요금이 정해질 때까지
+보이지 않는다.
