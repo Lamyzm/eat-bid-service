@@ -98,6 +98,7 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0081](0081-merge-is-release-without-migrations.md) | Accepted | 마이그레이션 없는 `main` 병합은 자동으로 다음 patch 태그를 만들고 태그 ref에서 build.yml을 dispatch한다 — 마이그레이션·검증 증거 없음은 issue로 보류, promote는 "main이 품고 deploy/prod보다 옛것이 아님", 빌드는 저장소 전체 한 줄(0050 결정 6의 "매 병합마다 움직이면 안 된다" 대체) |
 | [0084](0084-small-transactions-and-database-owned-locks.md) | Accepted | 백필·재처리 반영을 발행 하나 = 거래 하나에서 공고 회차 묶음 커밋 + 체크포인트로 나누고, DB를 지키는 Argo mutex를 PostgreSQL advisory lock으로 옮기며, 매시 pg_dump를 WAL 연속 백업으로 바꾼다(단계 0~5, 각 단계가 없애는 수동 장치 명시) |
 | [0086](0086-post-deploy-check-and-release-checks-in-pr.md) | Accepted | 서버는 모든 응답에 `x-eatbid-build`를 붙이고 build.yml `verify-production`이 promote 뒤 공개 주소에서 반영을 기다려 주요 화면·API의 코드와 3초 예산을 잰다 — 실패는 issue 하나와 빨간 job, 자동 되돌리기 없음; 릴리스 전용 delivery 계약·Argo lint·Trivy를 바뀐 경로에 따라 PR CI에서도 돌린다 |
+| [0089](0089-account-pass-gates-values.md) | Proposed | 값을 받는 조건은 계정 이용권 하나(켜짐/꺼짐 + 기간)이고 그 계정의 모든 사업장이 eatbid가 값을 내는 공고에서 값을 받는다 — 시장 자리·claim·배정·스위치는 받나 안 받나 판정에서 빼되 표는 남기고, 다른 이용권 계정과 겹친 사업자번호는 운영자가 정할 때까지 값을 막는다. 사업장 여럿인 계정의 값 모양(학습 맞춤 한 업체 + 집 안 나눔)은 그대로 두는 것을 추천한다. 공고당 한 곳은 강제하지 않고 실제 투찰 기준 고객 사이 겹침을 업체당 낙찰 몫으로 재며, 판정 교체 전에 이용권을 옮기고 서버를 확장보다 먼저 배포한다 (0071 결정 1·2·3·6·9, 0072 배정 규칙, 0076 결정 3·7 일부, PDR-0010을 대체 예정) |
 
 ## 새 ADR 형식
 

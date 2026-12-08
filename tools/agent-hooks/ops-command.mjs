@@ -10,8 +10,28 @@ const KUBECTL_READ = new Set(['get', 'describe', 'logs', 'top', 'explain', 'api-
 const ARGO_READ = new Set(['get', 'list', 'logs', 'watch', 'lint', 'version', 'template', 'cron']);
 const SQL_WRITE = /\b(insert|update|delete|alter|drop|create|truncate|grant|revoke|vacuum|reindex|cluster|comment\s+on|copy\s+\S+\s+from|refresh\s+materialized|call)\b/i;
 
+const HEREDOC = /<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n[\s\S]*?\n[ \t]*\2(?=\s|$)/g;
+/** 이 뒤에 오는 문자열은 셸·psql이 실제로 실행한다. 지우면 진짜 명령을 놓친다. */
+const EXECUTED_STRING = /(?:\s-c|\s-Command|\s--command|\beval|\bssh\s+\S+)\s*$/i;
+
+/**
+ * 따옴표 문자열과 heredoc 본문(메모·커밋 메시지·인계 글)의 "kubectl apply" 같은 낱말은 명령이 아니다(#368). 그 글을 비워
+ * 판정한다. 단 `bash -c`·psql `-c`처럼 실행되는 문자열, `| sh`·`sh <<EOF`처럼 셸에 먹이는 글은 그대로 둔다.
+ */
+function withoutLiteralText(command) {
+  if (/\|\s*(?:ba|z)?sh\b/.test(command)) return command;
+  const withoutHeredoc = command.replace(HEREDOC, (match) => {
+    const head = match.split('\n')[0];
+    return /\b(?:(?:ba|z)?sh|psql|kubectl|argo)\b/.test(head) ? match : head;
+  });
+  return withoutHeredoc.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, (literal, offset, whole) =>
+    // 빈칸 없는 한 낱말(`--context "eatbid-prod"`, `"$URL"`)은 인자라 남긴다. 글로 볼 것은 빈칸이 든 문자열뿐이다.
+    !/\s/.test(literal) || EXECUTED_STRING.test(whole.slice(0, offset)) ? literal : '""'
+  );
+}
+
 function segments(command) {
-  return command.split(/&&|\|\||;|\n/).map((part) => part.trim()).filter(Boolean);
+  return withoutLiteralText(command).split(/&&|\|\||;|\n/).map((part) => part.trim()).filter(Boolean);
 }
 
 function contextOf(segment, currentContext) {

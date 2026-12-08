@@ -158,7 +158,7 @@ describe("내 투찰 관측 HTTP 경계", () => {
           buildId: ACTIVE_BUILD_ID.toString(10),
           attempts: observedAttempts,
         };
-        const ask = (businessId: string, body: unknown = command) => request(server)
+        const ask = (businessId: string, body: object = command) => request(server)
           .post(observationsPath(businessId)).set("cookie", cookie).set("origin", origin).send(body);
 
         // 원본이 아직 관측하지 않은 번호는 회차 목록 자리 자체가 없다. 빈 배열은 미참여로 읽힌다.

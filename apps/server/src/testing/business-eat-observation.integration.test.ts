@@ -55,7 +55,7 @@ describe("eaT 관측 저장", () => {
           from app.business_eat_observation
          order by first_observed_at
       `);
-      expect(rows.map((row) => ({ ...row }))).toEqual([
+      expect(rows.map((row) => ({ ...row }))).toEqual<object[]>([
         { bid_able: true, bid_limit_reason: null, amount: null, observed_count: 3, first_at: "01:00", last_at: "01:20" },
         { bid_able: true, bid_limit_reason: null, amount: "3532994.00", observed_count: 1, first_at: "02:00", last_at: "02:00" },
         { bid_able: false, bid_limit_reason: "진행중 일 때만 입찰가능합니다.", amount: "3532994.00", observed_count: 2, first_at: "09:00", last_at: "09:30" },

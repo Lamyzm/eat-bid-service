@@ -195,7 +195,6 @@ describe("열린 공고 목록 HTTP 경로", () => {
         eligibilityArea: ["9101", "9100"],
         items: ["육류", "가금류"],
         itemUnknown: "include",
-        regionUnknown: "include",
         q: "남산",
         bidState: "none",
         closesWithinHours: 72,
@@ -236,7 +235,6 @@ describe("열린 공고 목록 HTTP 경로", () => {
         eligibilityUnobservedCount: 0,
         items: ["육류", "가금류"],
         itemUnknown: "include",
-        regionUnknown: "include",
         q: "남산",
         bidState: "none",
         closesWithinHours: 72,
@@ -255,7 +253,7 @@ describe("열린 공고 목록 HTTP 경로", () => {
     await withServer({
       listOpen: async () => {
         calls += 1;
-        return { kind: "page", page: { auctions: [], nextCursor: null, sampleCount: 0, snapshotLineage: null, orgSummaryLineage: null } };
+        return { kind: "page", page: { auctions: [], nextCursor: null, sampleCount: 0, eligibilityMatchedCount: 0, eligibilityUnobservedCount: 0, snapshotLineage: null, orgSummaryLineage: null } };
       },
     }, async (server) => {
       for (const invalid of [
@@ -303,6 +301,8 @@ describe("열린 공고 목록 HTTP 경로", () => {
           auctions: [{ ...record, itemLabel: "축".repeat(513) }],
           nextCursor: null,
           sampleCount: 1,
+          eligibilityMatchedCount: 0,
+          eligibilityUnobservedCount: 0,
           snapshotLineage: lineage,
           orgSummaryLineage: lineage,
         },
