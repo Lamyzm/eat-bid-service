@@ -721,3 +721,20 @@ def test_learn_꼴_Dockerfile은_셸_없는_glibc_바탕에_learn_그룹만_더�
     assert "UV_PYTHON_PREFERENCE=only-managed" in text
     assert re.search(r"UV_PYTHON=\d+\.\d+\.\d+ ", text), "파이썬 판을 고정한다"
     assert "site-packages/pip" in text
+
+
+def test_스토어_제출은_직전_릴리스_이후_확장이_바뀐_때만_한다() -> None:
+    """ADR 0081로 병합마다 릴리스가 나가므로, 확장이 그대로인데 새 버전을 내면 매번 스토어 심사와 사용자 업데이트가 생긴다."""
+    steps = _steps("extension-release")
+    changed = _step_index(steps, "extension-changed")
+    submit = next(index for index, step in enumerate(steps) if "wxt submit" in str(step.get("run", "")))
+
+    assert changed < submit
+    assert steps[submit]["if"] == "steps.extension-changed.outputs.changed == 'true'"
+    command = str(steps[changed]["run"])
+    for path in ("apps/extension", "packages/contracts", "packages/domain", "pnpm-lock.yaml"):
+        assert path in command
+    # 비교할 릴리스가 없으면 낸다 — 판단이 어긋날 때 제출을 빠뜨리는 쪽으로 닫히지 않게.
+    assert 'if [[ -z "$previous" ]]; then\n  echo "changed=true"' in command
+    # GitHub Release 자산(zip)은 확장이 그대로여도 언제나 붙는다.
+    assert not any("if" in step for step in steps[:submit] if "gh release upload" in str(step.get("run", "")))

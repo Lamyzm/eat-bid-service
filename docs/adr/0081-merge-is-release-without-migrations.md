@@ -64,6 +64,9 @@
   polling 최대 3분이다. 사람 대기와 병합 동결이 없다. 2026-12-08 이전에는 50~60분이었다.
 - 운영 버전이 하루에 여러 번 바뀐다. "prod는 이름 붙은 걸음으로 움직인다"([ADR 0051](0051-dev-overlay-and-unsigned-main-image-lane.md)
   결정 5)는 유지된다. 걸음마다 태그가 붙는다.
+- 확장은 직전에 GitHub Release가 있는 릴리스 이후 `apps/extension`·`packages/contracts`·`packages/domain`·lockfile이
+  바뀐 때만 크롬 웹 스토어에 낸다. 그대로인데 새 버전을 내면 병합마다 심사가 걸리고 사용자 크롬이 업데이트된다. zip은
+  릴리스마다 GitHub Release에 붙는다.
 - 문서만 바뀐 병합도 릴리스한다. 이미지 digest가 같으면 promote가 deploy/prod를 옮기지 않으므로 운영에는 영향이 없다.
   빌드 시간만 쓴다.
 - auto-sync를 끈 동안 생긴 자동 릴리스는 deploy/prod에 쌓이기만 한다. 다시 켜면 그 시점의 최신이 한 번에 반영된다.
