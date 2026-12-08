@@ -25,8 +25,7 @@ function OwnRow({ business }: { readonly business: BusinessSummary }) {
   return (
     <>
       <span className='flex items-baseline gap-1.5 text-label font-semibold whitespace-nowrap text-ink-2'>
-        내 값
-        <span className='font-medium tabular-nums'>{formatCount(business.bid)}</span>
+        내 값<span className='font-medium tabular-nums'>{formatCount(business.bid)}</span>
       </span>
       {business.own.map((chip) => (
         <Link
@@ -61,9 +60,7 @@ function EatbidRow({ business }: { readonly business: BusinessSummary }) {
     <>
       <span className='mt-1 flex items-baseline gap-1.5 text-label font-semibold whitespace-nowrap text-brand-strong'>
         eatbid 값
-        <span className='font-medium text-ink-2 tabular-nums'>
-          {formatCount(business.valued)}
-        </span>
+        <span className='font-medium text-ink-2 tabular-nums'>{formatCount(business.valued)}</span>
       </span>
       {business.eatbid.map((cell) => (
         <span

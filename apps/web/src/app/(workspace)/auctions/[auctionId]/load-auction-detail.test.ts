@@ -103,7 +103,7 @@ describe('공고 상세 조립', () => {
       ['오뚜기축산', { kind: 'value', rate: '89.217', won: '892,170원', state: null, note: null }]
     ]);
     expect(asked).toContainEqual(['bid-value', '3', 'E261204-000001-0']);
-    expect(asked).toContainEqual(['ledger', '3', '2026-01', '2026-12']);
+    expect(asked).toContainEqual(['ledger', '3', '2026-09', '2026-11']);
     expect(view?.place).toBeNull();
   });
 

@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
 import { ledgerRow, ledgerValue } from '@/entities/auction-ledger/__fixtures__/ledger';
-import { presentScore, verdictOf } from './ledger-score';
+import { verdictOf } from '@/entities/auction-ledger/utils/ledger-score';
+import { presentScore } from './present-score';
 
 const value = (rate: string) => ({
   state: 'value' as const,

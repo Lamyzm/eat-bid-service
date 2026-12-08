@@ -18,11 +18,6 @@ import { privateServerHeavyRequest } from '../_transport/private-server-request.
 import { getCurrentSessionWith } from './get-current-session';
 import { getMyBidBoardWith, type MyBidBoardInput, type MyBidBoardRead } from './get-my-bid-board';
 import {
-  getMyBidReviewWith,
-  type MyBidReviewInput,
-  type MyBidReviewRead
-} from './get-my-bid-review';
-import {
   getBusinessAuctionLedgerWith,
   type BusinessAuctionLedgerInput,
   type BusinessAuctionLedgerRead
@@ -168,15 +163,6 @@ export async function getMyBidBoardFromServer(
 }
 
 export type { MyBidBoardRead };
-
-/** 복기 한 달이다. 운영자가 아니면 `forbidden`이고, 그 밖의 실패는 그대로 던져 화면의 실패 갈래가 다룬다. */
-export async function getMyBidReviewFromServer(
-  input: Omit<MyBidReviewInput, 'signal'>
-): Promise<MyBidReviewRead> {
-  return await getMyBidReviewWith(privateServerHeavyRequest, input);
-}
-
-export type { MyBidReviewRead };
 
 /**
  * 사업장 하나의 공고 장부다. 12달 창이면 한 사업장에 천 줄을 넘길 수 있어 복기와 같은 무거운 조회 예산을 쓴다.

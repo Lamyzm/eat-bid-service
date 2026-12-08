@@ -15,11 +15,6 @@ import type {
 } from '@/api/account/server';
 import type { AuctionRead, AuctionRosterRead } from '@/api/auctions/server';
 import { shownRate } from '@/entities/auction-ledger/utils/ledger-result';
-import {
-  presentScore,
-  scoreLedgerWindow,
-  type ScoreView
-} from '@/entities/auction-ledger/utils/ledger-score';
 
 import {
   presentFacts,
@@ -30,6 +25,7 @@ import {
 import { presentPlace, type PlaceView } from './_place/utils/present-place';
 import { presentRoster, type RosterView } from './_roster/utils/present-roster';
 import { auctionOutcome, type Phase } from './_utils/auction-outcome';
+import { basisWindow, presentBasis, type BasisView } from './_values/utils/present-basis';
 import {
   presentValues,
   type BusinessValueRow,
@@ -50,7 +46,7 @@ export interface AuctionDetailView {
   readonly values: readonly BusinessValueRow[] | null;
   readonly place: PlaceView | null;
   /** 사업장별 장부를 읽지 못했으면 null이다. */
-  readonly score: ScoreView | null;
+  readonly score: BasisView | null;
   /** 개찰 전이면 null이다 — 빈 명단 판을 두지 않는다. */
   readonly roster: RosterSection | null;
 }
@@ -138,13 +134,13 @@ async function readBidValues(
   );
 }
 
-/** 근거 줄은 결과 화면 성적 띠와 같은 숫자다. 같은 12달 장부를 읽어 같은 함수로 센다. 하나라도 못 읽으면 줄 전체를 내지 않는다. */
+/** 근거 줄은 결과 화면 성적 띠와 같은 숫자다. 같은 석 달 장부를 같은 함수로 센다. 하나라도 못 읽으면 줄 전체를 내지 않는다. */
 async function readScore(
   businesses: readonly LinkedBusiness[],
   dependencies: Dependencies
-): Promise<ScoreView | null> {
+): Promise<BasisView | null> {
   if (businesses.length === 0) return null;
-  const window = scoreLedgerWindow(dependencies.today);
+  const window = basisWindow(dependencies.today);
   const reads = await Promise.all(
     businesses.map(async (business) => ({
       business,
@@ -157,7 +153,7 @@ async function readScore(
   const ledgers = reads.flatMap(({ business, read }) =>
     read?.kind === 'ledger' ? [{ ...business, rows: read.response.rows }] : []
   );
-  return presentScore(ledgers, dependencies.today);
+  return presentBasis(ledgers, dependencies.today);
 }
 
 function rosterSection(

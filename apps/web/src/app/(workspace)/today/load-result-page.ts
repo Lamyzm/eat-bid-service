@@ -20,7 +20,7 @@ import {
   presentPeriod,
   type PeriodView
 } from './_period/utils/present-period';
-import { presentScore, type ScoreView } from '@/entities/auction-ledger/utils/ledger-score';
+import { presentScore, type ScoreView } from './_score/utils/present-score';
 import { presentSummary, type SummaryView } from './_summary/utils/present-summary';
 
 export interface ResultBoard {

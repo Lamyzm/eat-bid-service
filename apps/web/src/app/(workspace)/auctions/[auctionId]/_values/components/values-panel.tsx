@@ -4,7 +4,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import type { BusinessScore, ScoreView } from '@/entities/auction-ledger/utils/ledger-score';
 import { NO_VALUE_WORD, STATE_WORD } from '@/entities/auction-ledger/utils/result-words';
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
@@ -12,6 +11,7 @@ import { Icons } from '@/shared/ui/icons';
 
 import type { Phase } from '@/app/(workspace)/auctions/[auctionId]/_utils/auction-outcome';
 import type { BusinessValueRow, ValueCell } from '../utils/present-values';
+import type { BasisLine, BasisView } from '../utils/present-basis';
 
 /**
  * 내 값의 상태는 실제 결과라 칩으로, eatbid 값의 상태는 "이 값이었다면"이라 칩 없이 글자로만 둔다 — 낙찰 칩이 한 공고에 둘 보이면
@@ -121,7 +121,7 @@ function Cell({
 }
 
 /** 근거 줄은 결과 화면 성적 띠와 같은 분모를 문장으로 쓴다. */
-function scoreLine(score: BusinessScore, range: string): string {
+function scoreLine(score: BasisLine, range: string): string {
   if (score.compared === 0) return `최근 3개월(${range}) 견줄 공고가 아직 없어요.`;
   return `최근 3개월(${range}) 공고 ${formatCount(score.compared, '건')} 중 eatbid 값으로 ${formatCount(score.ours, '건')}, 내 값으로 ${formatCount(score.mine, '건')} 낙찰이에요.`;
 }
@@ -142,8 +142,8 @@ function BusinessRow({ row }: { readonly row: BusinessValueRow }) {
   );
 }
 
-/** 사업장마다 최근 3개월 근거 한 줄이다. 결과 화면 성적 띠와 같은 12달 장부·같은 함수로 센 수다. */
-function Basis({ score }: { readonly score: ScoreView }) {
+/** 사업장마다 최근 3개월 근거 한 줄이다. 결과 화면 성적 띠와 같은 석 달·같은 함수로 센 수다. */
+function Basis({ score }: { readonly score: BasisView }) {
   return (
     <ul data-slot='value-basis' className='grid gap-1 border-t border-line pt-3'>
       {score.businesses.map((business) => (
@@ -166,7 +166,7 @@ export function ValuesPanel({
 }: {
   readonly phase: Phase;
   readonly rows: readonly BusinessValueRow[];
-  readonly score: ScoreView | null;
+  readonly score: BasisView | null;
 }) {
   return (
     <section

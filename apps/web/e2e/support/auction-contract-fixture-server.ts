@@ -21,7 +21,6 @@ import { floorLinesResponse } from './floor-lines-fixture';
 import { myBidBoardResponse } from './my-bid-board-fixture';
 import { operatorFirmsResponse } from './operator-firms-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
-import { myBidReviewResponse } from './my-bid-review-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
 import { openAuctionSummaryResponse } from './open-auctions-summary-fixture';
 import { sessionResponse } from './session-fixture';
@@ -290,17 +289,13 @@ Bun.serve({
     const businesses = myBusinessesResponse(request);
     if (businesses) return businesses;
 
-    // 결과 화면은 연결된 사업장마다 공고 장부 12달을 읽는다.
+    // 결과·성적 화면은 연결된 사업장마다 공고 장부 12달을 읽는다.
     const ledger = auctionLedgerResponse(request);
     if (ledger) return ledger;
 
     // 공고 상세(#314)는 공고·명단에 더해 기관 장부와 개찰 전 사업장 값을 읽는다. 9001 명단은 아래 회차 명단 응답기보다 먼저 답한다.
     const detail = auctionDetailResponse(request);
     if (detail) return detail;
-
-    // 복기 화면은 한 달 대조를 한 번 읽는다.
-    const review = myBidReviewResponse(request);
-    if (review) return review;
 
     // 하한선 자리는 지역 목록·공고별 하한선·내 사업자 투찰 셋을 함께 읽는다.
     const floorLines = floorLinesResponse(request);
