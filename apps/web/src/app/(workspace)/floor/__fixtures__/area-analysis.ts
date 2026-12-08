@@ -32,6 +32,10 @@ export const areasResponse: ListEligibilityAreasV1Response = {
   meta: { areaCount: 6, unlabeledAreaCount: 0 }
 };
 
+/** 천분율 정수(89200)를 네 자리 % 글자(`89.2000`)로 바꾼다. */
+const text = (milli: number) =>
+  `${Math.floor(milli / 1000)}.${String(milli % 1000).padStart(3, '0')}0`;
+
 const SCHOOLS = [
   '칠산초등학교',
   '김해중학교',
@@ -48,8 +52,6 @@ export function areaRows(months: readonly string[], businessId = '11'): AreaAnal
   return months.flatMap((month, monthIndex) =>
     SCHOOLS.map((school, index): AreaAnalysisRowWire => {
       const floor = 89200 + ((monthIndex * 37 + index * 113) % 900);
-      const text = (milli: number) =>
-        `${Math.floor(milli / 1000)}.${String(milli % 1000).padStart(3, '0')}0`;
       const failed = index === 4;
       const own =
         index === 4
