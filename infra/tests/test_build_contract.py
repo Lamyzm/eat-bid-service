@@ -812,3 +812,6 @@ def test_배포_후_확인은_promote_뒤에_돌고_실패를_issue로만_남긴
     probe = steps[-1]
     assert probe["run"] == "node tools/agent-workflow/post-deploy-check.mjs"
     assert _mapping(probe["env"])["EATBID_RELEASE_COMMIT"] == RELEASE_COMMIT
+    # 장부 확인용 기계 토큰은 secret, 사업장 id는 공개 변수다(ADR 0088). 토큰을 변수로 두면 로그에 가려지지 않는다.
+    assert _mapping(probe["env"])["EATBID_PROBE_TOKEN"] == "${{ secrets.EATBID_PROBE_TOKEN }}"
+    assert _mapping(probe["env"])["EATBID_PROBE_BUSINESS_ID"] == "${{ vars.EATBID_PROBE_BUSINESS_ID }}"

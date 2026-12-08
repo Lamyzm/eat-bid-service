@@ -5,6 +5,7 @@ export * from "./bid-display-records.js";
 export * from "./business-eat-observations.js";
 export * from "./filter-combinations.js";
 export * from "./learned-pick-enablement.js";
+export * from "./machine-credentials.js";
 export * from "./market-seats.js";
 export * from "./operator-grants.js";
 export * from "./operator-recent-firms.js";

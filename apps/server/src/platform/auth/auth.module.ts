@@ -5,13 +5,14 @@
  * 네트워크 없이 주체를 주입할 방법이 없어지고, 그 자리를 메우려고 production 코드에 우회 분기가 생긴다.
  */
 import { DynamicModule, Global, Module, type Provider } from "@nestjs/common";
-import { ACCOUNT_REPOSITORY, OPERATOR_GRANT_READER } from "../database/database.tokens";
+import { ACCOUNT_REPOSITORY, MACHINE_CREDENTIAL_READER, OPERATOR_GRANT_READER } from "../database/database.tokens";
 import type { AccountRepository } from "../../modules/account/application/account-repository";
 import { AUTH_TOKENS } from "./auth.tokens";
+import type { MachineCredentialReader } from "./machine-credential";
 import type { OperatorGrantReader } from "./operator-grant-reader";
 import type { PrincipalReader } from "./principal-reader";
 import { unavailableSessionAuthenticator, type SessionAuthenticator } from "./session-authenticator";
-import { OperatorGuard, PrincipalGuard, ProviderSessionGuard } from "./session.guard";
+import { MachineGateProvider, OperatorGuard, PrincipalGuard, ProviderSessionGuard } from "./session.guard";
 
 export interface AuthModuleRuntime {
   /** 인증을 켜지 않은 배포는 `null`이며, 그때 모든 세션 조회는 의존성 없음으로 끝난다. */
@@ -40,6 +41,12 @@ export class AuthModule {
         inject: [OPERATOR_GRANT_READER],
         useFactory: (reader: OperatorGrantReader): OperatorGrantReader => reader,
       },
+      {
+        provide: AUTH_TOKENS.machineCredentialReader,
+        inject: [MACHINE_CREDENTIAL_READER],
+        useFactory: (reader: MachineCredentialReader): MachineCredentialReader => reader,
+      },
+      MachineGateProvider,
       OperatorGuard,
       PrincipalGuard,
       ProviderSessionGuard,
@@ -49,9 +56,11 @@ export class AuthModule {
       module: AuthModule,
       providers,
       exports: [
+        AUTH_TOKENS.machineCredentialReader,
         AUTH_TOKENS.operatorGrantReader,
         AUTH_TOKENS.principalReader,
         AUTH_TOKENS.sessionAuthenticator,
+        MachineGateProvider,
         OperatorGuard,
         PrincipalGuard,
         ProviderSessionGuard,

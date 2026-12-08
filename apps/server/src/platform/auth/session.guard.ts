@@ -14,9 +14,13 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import type { Clock } from "@eatbid/domain";
 import type { Request } from "express";
+import { CLOCK } from "../clock/clock.module";
 import type { AuthenticatedSubject } from "./auth-identity";
 import { AUTH_TOKENS } from "./auth.tokens";
+import { MACHINE_READABLE, type MachineCredentialReader, readMachineBearer } from "./machine-credential";
 import type { OperatorGrantReader } from "./operator-grant-reader";
 import type { PrincipalReader, ResolvedPrincipal } from "./principal-reader";
 import { webHeadersOf } from "./request-headers";
@@ -62,6 +66,14 @@ async function authenticate(
   return subject;
 }
 
+/**
+ * 기계 토큰을 실은 요청이 쿠키 세션 전용 guard(초기화 command, 운영자)에 오면 403이다. 토큰을 무시하고 쿠키 판정으로 넘기면
+ * 같은 요청에 쿠키가 함께 실렸을 때 기계가 사람 권한으로 움직인다.
+ */
+function refuseMachineBearer(request: AuthenticatedRequest): void {
+  if (readMachineBearer(request.headers?.authorization).kind !== "absent") throw new ForbiddenException();
+}
+
 /** 아직 app 계정이 없어도 되는 요청, 즉 초기화 command만 이 guard를 쓴다. */
 @Injectable()
 export class ProviderSessionGuard implements CanActivate {
@@ -70,9 +82,62 @@ export class ProviderSessionGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    await authenticate(this.authenticator, context.switchToHttp().getRequest<AuthenticatedRequest>());
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    refuseMachineBearer(request);
+    await authenticate(this.authenticator, request);
     return true;
   }
+}
+
+/** 기계 토큰 판정에 필요한 셋이다. guard 생성자를 늘리지 않고 한 묶음으로 주입한다. */
+export interface MachineGate {
+  readonly reader: MachineCredentialReader;
+  readonly reflector: Reflector;
+  readonly clock: Clock;
+}
+
+const READ_METHODS = new Set(["GET", "HEAD"]);
+
+/**
+ * 기계 토큰을 principal로 해소한다(ADR 0088). 순서가 판정이다.
+ * 1. 꼴이 틀린 토큰은 401 — 토큰이 잘렸다는 뜻이라 다시 발급하면 풀린다.
+ * 2. 표시 없는 operation이나 GET·HEAD 아닌 요청은 403 — 토큰이 유효해도 그 일을 할 권한이 없다. DB를 읽기 전에 막아 쓰기
+ *    경로가 토큰 조회조차 일으키지 않게 한다.
+ * 3. 만료·회수·없는 토큰은 401, 조회 장애는 503.
+ * 기계에는 AuthenticatedSubject를 싣지 않는다. 사람 세션 정보를 읽는 handler는 기계 요청에서 401로 끝난다.
+ */
+async function resolveMachinePrincipal(
+  gate: MachineGate,
+  context: ExecutionContext,
+  request: AuthenticatedRequest,
+): Promise<ResolvedPrincipal | null> {
+  const bearer = readMachineBearer(request.headers?.authorization);
+  if (bearer.kind === "absent") return null;
+  if (bearer.kind === "malformed") throw new UnauthorizedException();
+  const readable = gate.reflector.getAllAndOverride<boolean | undefined>(MACHINE_READABLE, [
+    context.getHandler(),
+    context.getClass(),
+  ]);
+  if (readable !== true || !READ_METHODS.has(request.method)) throw new ForbiddenException();
+  let principal: ResolvedPrincipal | null;
+  try {
+    principal = await gate.reader.findActive(bearer.tokenSha256, gate.clock.now());
+  } catch (error) {
+    throw new ServiceUnavailableException(undefined, { cause: error });
+  }
+  if (principal === null) throw new UnauthorizedException();
+  request[principalKey] = principal;
+  return principal;
+}
+
+/** Nest 주입으로 MachineGate를 만든다. 시험은 이 provider 대신 객체를 직접 넘긴다. */
+@Injectable()
+export class MachineGateProvider implements MachineGate {
+  constructor(
+    @Inject(AUTH_TOKENS.machineCredentialReader) readonly reader: MachineCredentialReader,
+    readonly reflector: Reflector,
+    @Inject(CLOCK) readonly clock: Clock,
+  ) {}
 }
 
 /**
@@ -84,10 +149,13 @@ export class PrincipalGuard implements CanActivate {
   constructor(
     @Inject(AUTH_TOKENS.sessionAuthenticator) private readonly authenticator: SessionAuthenticator,
     @Inject(AUTH_TOKENS.principalReader) private readonly reader: PrincipalReader,
+    @Inject(MachineGateProvider) private readonly machine: MachineGate,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    await resolvePrincipal(this.authenticator, this.reader, context.switchToHttp().getRequest<AuthenticatedRequest>());
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    if (await resolveMachinePrincipal(this.machine, context, request)) return true;
+    await resolvePrincipal(this.authenticator, this.reader, request);
     return true;
   }
 }
@@ -128,6 +196,8 @@ export class OperatorGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    // 기계 토큰은 운영자 권한을 갖지 않는다. 표시가 붙은 operation이라도 운영자 guard 뒤면 403이다.
+    refuseMachineBearer(request);
     const principal = await resolvePrincipal(this.authenticator, this.reader, request);
     let granted: boolean;
     try {

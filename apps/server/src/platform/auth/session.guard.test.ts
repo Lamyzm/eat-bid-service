@@ -12,7 +12,10 @@ import {
 } from "../../../fixtures/session-authenticator.fixture";
 import type { PrincipalReader, ResolvedPrincipal } from "./principal-reader";
 import { AuthDependencyUnavailable, unavailableSessionAuthenticator } from "./session-authenticator";
+import { Reflector } from "@nestjs/core";
+import { Temporal } from "@eatbid/domain";
 import {
+  type MachineGate,
   PrincipalGuard,
   ProviderSessionGuard,
   readAuthenticatedSubject,
@@ -32,20 +35,27 @@ function readerOf(findBySubject: PrincipalReader["findBySubject"]): PrincipalRea
   return { findBySubject };
 }
 
+/** 기계 토큰이 없는 요청만 다루는 시험의 기계 판정이다. 호출되면 시험이 잘못 짜인 것이다. */
+const noMachine: MachineGate = {
+  reader: { findActive: () => Promise.reject(new Error("기계 토큰 조회가 일어나면 안 된다")) },
+  reflector: new Reflector(),
+  clock: { now: () => Temporal.Instant.from("2026-12-09T00:00:00Z") },
+};
+
 async function failureOf(work: Promise<unknown>): Promise<unknown> {
   return work.then(() => undefined, (error: unknown) => error);
 }
 
 describe("세션 guard의 상태 구분", () => {
   test("미로그인은 401, 초기화 미완료는 403이며 해소된 주체와 principal은 요청에 실린다", async () => {
-    const anonymous = new PrincipalGuard(anonymousSessionAuthenticator, readerOf(() => Promise.resolve(principal)));
+    const anonymous = new PrincipalGuard(anonymousSessionAuthenticator, readerOf(() => Promise.resolve(principal)), noMachine);
     await expect(anonymous.canActivate(contextOf({ headers: {} }))).rejects.toBeInstanceOf(UnauthorizedException);
 
-    const uninitialized = new PrincipalGuard(signedInSessionAuthenticator, readerOf(() => Promise.resolve(null)));
+    const uninitialized = new PrincipalGuard(signedInSessionAuthenticator, readerOf(() => Promise.resolve(null)), noMachine);
     await expect(uninitialized.canActivate(contextOf({ headers: {} }))).rejects.toBeInstanceOf(ForbiddenException);
 
     const request = { headers: {} };
-    const resolved = new PrincipalGuard(signedInSessionAuthenticator, readerOf(() => Promise.resolve(principal)));
+    const resolved = new PrincipalGuard(signedInSessionAuthenticator, readerOf(() => Promise.resolve(principal)), noMachine);
     await expect(resolved.canActivate(contextOf(request))).resolves.toBe(true);
     expect(readAuthenticatedSubject(request)).toEqual(testSubject);
     expect(readResolvedPrincipal(request)).toBe(principal);
@@ -78,7 +88,7 @@ describe("세션 guard의 상태 구분", () => {
 
   test("principal 조회 실패는 원인을 그대로 실은 503으로 닫는다", async () => {
     const databaseCause = Object.assign(new Error("connection refused"), { code: "ECONNREFUSED" });
-    const guard = new PrincipalGuard(signedInSessionAuthenticator, readerOf(() => Promise.reject(databaseCause)));
+    const guard = new PrincipalGuard(signedInSessionAuthenticator, readerOf(() => Promise.reject(databaseCause)), noMachine);
     const failure = await failureOf(guard.canActivate(contextOf({ headers: {} })));
     expect(failure).toBeInstanceOf(ServiceUnavailableException);
     expect((failure as ServiceUnavailableException).cause).toBe(databaseCause);

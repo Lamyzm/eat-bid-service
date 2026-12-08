@@ -546,6 +546,8 @@ main 병합
   - 반영 뒤에는 build.yml `verify-production`이 공개 주소에서 서버 응답 헤더 `x-eatbid-build`가 릴리스 커밋이 될
     때까지 기다린다(마감 25분). 그다음 주요 화면·API의 응답 코드와 3초 예산을 잰다. 실패하면 issue "배포 후 확인 실패:
     운영 응답이 기대와 다르다"에 쌓이고, 자동으로 되돌리지 않는다(ADR 0086).
+    장부 조회는 읽기 전용 기계 토큰(secret `EATBID_PROBE_TOKEN`, 변수 `EATBID_PROBE_BUSINESS_ID`)으로 3초 예산을 잰다.
+    둘이 없으면 그 확인만 건너뛰고 경고한다(ADR 0088, [기계 토큰 runbook](../operations/machine-credential.md)).
   - delivery 계약 시험·Argo 엄격 lint·Trivy 스캔은 바뀐 경로에 따라 PR CI에서도 돈다. 릴리스 빌드에서도 그대로 돈다(ADR 0086).
 
   promote는 태그 커밋이 `main`의 조상이고 `deploy/prod`가 가리키는 릴리스보다 옛것이 아닐 때 승격한다. 그래서 빌드

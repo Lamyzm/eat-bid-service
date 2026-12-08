@@ -10,6 +10,8 @@ import {
 } from "../../modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
 import { DrizzleAccountRepository } from "../../modules/account/infrastructure/drizzle/drizzle-account-repository";
 import { DrizzleOperatorGrantReader } from "../../modules/account/infrastructure/drizzle/drizzle-operator-grant-reader";
+import { DrizzleMachineCredentialReader } from "../../modules/account/infrastructure/drizzle/drizzle-machine-credential-reader";
+import type { MachineCredentialReader } from "../auth/machine-credential";
 import type { OperatorGrantReader } from "../auth/operator-grant-reader";
 import { DrizzleRegisteredBusinessReader } from "../../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import type { RegionPreferenceRepository } from "../../modules/account/application/region-preference-repository";
@@ -72,6 +74,7 @@ import { createManagedDatabase, ManagedDatabase } from "./managed-database";
 import {
   ACCOUNT_REPOSITORY,
   OPERATOR_GRANT_READER,
+  MACHINE_CREDENTIAL_READER,
   AUCTION_READER,
   AUCTION_ROSTER_READER,
   CODE_READER,
@@ -115,6 +118,7 @@ export interface DatabaseModuleOverrides {
   readonly readiness?: DatabaseReadiness;
   readonly accountRepository?: AccountRepository;
   readonly operatorGrantReader?: OperatorGrantReader;
+  readonly machineCredentialReader?: MachineCredentialReader;
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
   readonly filterCombinationRepository?: FilterCombinationRepository;
   readonly marketSeatAdminStore?: MarketSeatAdminStore;
@@ -300,6 +304,12 @@ export class DatabaseModule {
           overrides.operatorGrantReader ?? new DrizzleOperatorGrantReader(connection.database),
       },
       {
+        provide: MACHINE_CREDENTIAL_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): MachineCredentialReader =>
+          overrides.machineCredentialReader ?? new DrizzleMachineCredentialReader(connection.database),
+      },
+      {
         provide: REGION_PREFERENCE_REPOSITORY,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): RegionPreferenceRepository =>
@@ -379,6 +389,7 @@ export class DatabaseModule {
       exports: [
         ACCOUNT_REPOSITORY,
         OPERATOR_GRANT_READER,
+        MACHINE_CREDENTIAL_READER,
         REGION_PREFERENCE_REPOSITORY,
         FILTER_COMBINATION_REPOSITORY,
         MARKET_SEAT_ADMIN_STORE,

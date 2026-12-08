@@ -20,6 +20,7 @@ import type { EligibilityAreaReader } from "./modules/procurement/application/el
 import type { AnalysisTimeSeriesReader } from "./modules/procurement/application/analysis-time-series-reader";
 import type { CodeReader } from "./modules/reference/application/code-reader";
 import type { AccountRepository } from "./modules/account/application/account-repository";
+import type { MachineCredentialReader } from "./platform/auth/machine-credential";
 import type { OperatorGrantReader } from "./platform/auth/operator-grant-reader";
 import type { RegionPreferenceRepository } from "./modules/account/application/region-preference-repository";
 import { AccountModule } from "./modules/account/account.module";
@@ -60,6 +61,7 @@ export class AppModule {
           codeReader: runtime.codeReader,
           accountRepository: runtime.accountRepository,
           operatorGrantReader: runtime.operatorGrantReader,
+          machineCredentialReader: runtime.machineCredentialReader,
           regionPreferenceRepository: runtime.regionPreferenceRepository,
           marketSeatAdminStore: runtime.marketSeatAdminStore,
           seatAssignmentStore: runtime.seatAssignmentStore,
@@ -95,6 +97,7 @@ export interface AppModuleRuntime {
   readonly codeReader?: CodeReader;
   readonly accountRepository?: AccountRepository;
   readonly operatorGrantReader?: OperatorGrantReader;
+  readonly machineCredentialReader?: MachineCredentialReader;
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
   readonly marketSeatAdminStore?: MarketSeatAdminStore;
   readonly seatAssignmentStore?: SeatAssignmentStore;

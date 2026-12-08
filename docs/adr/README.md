@@ -98,6 +98,7 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0081](0081-merge-is-release-without-migrations.md) | Accepted | 마이그레이션 없는 `main` 병합은 자동으로 다음 patch 태그를 만들고 태그 ref에서 build.yml을 dispatch한다 — 마이그레이션·검증 증거 없음은 issue로 보류, promote는 "main이 품고 deploy/prod보다 옛것이 아님", 빌드는 저장소 전체 한 줄(0050 결정 6의 "매 병합마다 움직이면 안 된다" 대체) |
 | [0084](0084-small-transactions-and-database-owned-locks.md) | Accepted | 백필·재처리 반영을 발행 하나 = 거래 하나에서 공고 회차 묶음 커밋 + 체크포인트로 나누고, DB를 지키는 Argo mutex를 PostgreSQL advisory lock으로 옮기며, 매시 pg_dump를 WAL 연속 백업으로 바꾼다(단계 0~5, 각 단계가 없애는 수동 장치 명시) |
 | [0086](0086-post-deploy-check-and-release-checks-in-pr.md) | Accepted | 서버는 모든 응답에 `x-eatbid-build`를 붙이고 build.yml `verify-production`이 promote 뒤 공개 주소에서 반영을 기다려 주요 화면·API의 코드와 3초 예산을 잰다 — 실패는 issue 하나와 빨간 job, 자동 되돌리기 없음; 릴리스 전용 delivery 계약·Argo lint·Trivy를 바뀐 경로에 따라 PR CI에서도 돌린다 |
+| [0088](0088-read-only-machine-principal.md) | Accepted | 배포 뒤 확인이 장부 3초 예산을 재도록 읽기 전용 기계 principal을 둔다 — `app.machine_credential`(sha256·필수 만료·회수 이력), 범위는 `@MachineReadable()` 표시가 붙은 장부 GET 둘, 운영자·초기화 guard는 403, 준비·발급·회수는 사람이 SQL로(0086 열린 질문을 닫음) |
 
 ## 새 ADR 형식
 
