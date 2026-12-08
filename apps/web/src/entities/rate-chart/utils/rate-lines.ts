@@ -1,5 +1,5 @@
 /**
- * @module 책임: 심화 분석 쓰임의 달 평균 선(낙찰 투찰률·내가 넣은 값·하한선)과 하한선 범위 띠, 선 끝 이름 자리를 정한다. 빈 달은 선을
+ * @module 책임: 심화 분석 쓰임의 달 평균 선(낙찰 값·내 값·하한선)과 하한선 범위 띠, 선 끝 이름 자리를 정한다. 빈 달은 선을
  * 끊고 표본 적은 달은 속 빈 점으로 구별한다.
  */
 import { bandWidthOf } from './rate-marks';
@@ -83,8 +83,8 @@ export function averageLine(
 }
 
 const END_LABEL_TEXT = {
-  winning: '낙찰 투찰률 평균',
-  mine: '내가 넣은 값 평균',
+  winning: '낙찰 값 평균',
+  mine: '내 값 평균',
   floor: '하한선 평균'
 } as const;
 

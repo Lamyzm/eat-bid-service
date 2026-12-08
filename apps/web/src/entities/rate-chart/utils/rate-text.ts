@@ -58,13 +58,13 @@ export function monthRows(
 
 const rate = (value: { readonly value: string }) => formatPercent(value.value);
 
-/** 점 툴팁이다. 내가 넣은 값 점은 하한과의 관계를 같이 말한다. */
+/** 점 툴팁이다. 내 값 점은 하한과의 관계를 같이 말한다. */
 export function describeNotice(notice: RateNotice, which: 'winning' | 'mine'): string {
   const head = [notice.label, dayText(notice.closedOn)].filter((part) => part !== null).join(' · ');
   const floor = `하한 ${rate(notice.floor)}`;
   if (which === 'winning')
-    return `${head} · 낙찰 투찰률 ${notice.winning === null ? '유찰' : rate(notice.winning)} · ${floor}`;
-  return `${head} · 내가 넣은 값 ${notice.mine === null ? RECORD_GAP : rate(notice.mine)} · ${noticeStatus(notice)} · ${floor}`;
+    return `${head} · 낙찰 값 ${notice.winning === null ? '유찰' : rate(notice.winning)} · ${floor}`;
+  return `${head} · 내 값 ${notice.mine === null ? RECORD_GAP : rate(notice.mine)} · ${noticeStatus(notice)} · ${floor}`;
 }
 
 /** 값 표 상태 칸이다. */
@@ -85,7 +85,7 @@ export function describeMonth(
   if (form === 'month-averages') {
     if (month.winningAverage !== null)
       lines.push(
-        `낙찰 투찰률 평균 ${milliText(month.winningAverage)}% · 낙찰 공고 ${formatCount(month.winningCount)}`
+        `낙찰 값 평균 ${milliText(month.winningAverage)}% · 낙찰 공고 ${formatCount(month.winningCount)}`
       );
     if (month.floor !== null) {
       lines.push(
@@ -97,7 +97,7 @@ export function describeMonth(
   if (showMine && month.mine !== null) {
     const average =
       form === 'month-averages' && month.mineAverage !== null
-        ? ` · 내가 넣은 값 평균 ${milliText(month.mineAverage)}%`
+        ? ` · 내 값 평균 ${milliText(month.mineAverage)}%`
         : '';
     lines.push(
       `넣은 공고 ${formatCount(month.mine.submitted)} · 하한미달 ${formatCount(month.mine.belowFloor)}${average}`

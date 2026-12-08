@@ -1,5 +1,5 @@
 /**
- * @module 책임: 결과 화면의 공고 표를 그린다 — 개찰일·기관과 공고명·낙찰 투찰률, 사업장마다 내 값과 상태·낙찰과 차이, 그리고
+ * @module 책임: 결과 화면의 공고 표를 그린다 — 개찰일·기관과 공고명·낙찰 값, 사업장마다 내 값과 상태·낙찰과 차이, 그리고
  * eatbid 값 묶음(사업장마다 결과 한 단어와 값, 값이 없으면 그 까닭). 기관 이름과 끝의 열기 단추가 공고 상세로 간다.
  */
 import Link from 'next/link';
@@ -226,7 +226,7 @@ export function ResultTable({
               공고
             </th>
             <th scope='col' className={cn(SUB_HEAD, 'text-end')}>
-              낙찰 투찰률
+              낙찰 값
             </th>
             {names.map((name) => (
               <OwnHeads key={`own-head-${name}`} />

@@ -9,7 +9,7 @@ import type { BaseRelativeRate, RateNotice } from '../utils/rate-values';
 
 const rate = (value: string): BaseRelativeRate => ({ value, unit: 'percentage-points' });
 
-/** [개찰일, 하한, 낙찰 투찰률, 오뚜기축산 값, 신성유통 값, 오뚜기축산 낙찰] */
+/** [개찰일, 하한, 낙찰 값, 오뚜기축산 값, 신성유통 값, 오뚜기축산 낙찰] */
 type SchoolRow = readonly [string, string, string, string | null, string | null, boolean?];
 
 const JINYEONG: readonly SchoolRow[] = [

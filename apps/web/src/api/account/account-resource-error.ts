@@ -9,7 +9,7 @@ class AccountUnauthenticatedError extends Error {
   readonly name = 'AccountUnauthenticatedError';
 
   constructor(cause: unknown) {
-    super('로그인이 필요합니다. 세션이 만료됐을 수 있습니다.', { cause });
+    super('로그인이 필요해요.', { cause });
   }
 }
 
@@ -17,7 +17,7 @@ class AccountForbiddenError extends Error {
   readonly name = 'AccountForbiddenError';
 
   constructor(cause: unknown) {
-    super('이 작업이 허용되지 않았습니다. 계정 초기화 또는 권한을 확인해 주세요.', { cause });
+    super('이 작업을 할 수 없어요.', { cause });
   }
 }
 
@@ -25,7 +25,7 @@ class BusinessNumberRejectedError extends Error {
   readonly name = 'BusinessNumberRejectedError';
 
   constructor(cause: unknown) {
-    super('사업자등록번호 형식이 올바르지 않습니다.', { cause });
+    super('사업자등록번호 형식이 맞지 않아요.', { cause });
   }
 }
 
@@ -33,7 +33,7 @@ class RegisteredBusinessConflictError extends Error {
   readonly name = 'RegisteredBusinessConflictError';
 
   constructor(cause: unknown) {
-    super('이미 등록된 사업자이거나 등록 가능한 수를 넘었습니다.', { cause });
+    super('이미 등록된 사업장이거나 더 등록할 수 없어요.', { cause });
   }
 }
 
@@ -41,7 +41,7 @@ class RegisteredBusinessMissingError extends Error {
   readonly name = 'RegisteredBusinessMissingError';
 
   constructor(cause: unknown) {
-    super('등록된 사업자를 찾을 수 없습니다. 목록을 새로 불러오세요.', { cause });
+    super('등록된 사업장을 찾지 못했어요.', { cause });
   }
 }
 
@@ -53,7 +53,7 @@ class AccountDependencyUnavailableError extends Error {
   readonly name = 'AccountDependencyUnavailableError';
 
   constructor(cause: unknown) {
-    super('인증 또는 데이터베이스 의존성을 지금 사용할 수 없습니다.', { cause });
+    super('지금은 계정을 확인할 수 없어요.', { cause });
   }
 }
 
@@ -65,7 +65,7 @@ class BidObservationsBuildChangedError extends Error {
   readonly name = 'BidObservationsBuildChangedError';
 
   constructor(cause: unknown) {
-    super('자료 기준이 바뀌어 내 투찰을 다시 불러와야 합니다.', { cause });
+    super('내 값을 다시 불러와야 해요.', { cause });
   }
 }
 
@@ -73,7 +73,7 @@ class BidObservationsRejectedError extends Error {
   readonly name = 'BidObservationsRejectedError';
 
   constructor(cause: unknown) {
-    super('요청한 회차 조합을 이 자료 기준에서 찾지 못했습니다.', { cause });
+    super('요청한 공고를 찾지 못했어요.', { cause });
   }
 }
 
@@ -82,7 +82,7 @@ class BidObservationsLineageError extends Error {
   readonly name = 'BidObservationsLineageError';
 
   constructor(readonly lineage: { readonly requested: Record<string, string>; readonly received: Record<string, string | null> }) {
-    super('내 투찰 응답의 자료 기준이 요청과 다릅니다.');
+    super('내 값 응답이 요청과 맞지 않아요.');
   }
 }
 

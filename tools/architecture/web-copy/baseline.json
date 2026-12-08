@@ -1,8 +1,6 @@
 {
   "$comment": "화면 글 검사(copy:lint)의 옛 위반(#240). 줄어들기만 한다 — 손으로 늘리지 않는다. 고쳐서 사라지면 `pnpm copy:lint -- --prune-baseline`으로 지운다.",
   "copy-forbidden-word": [
-    "apps/web/src/api/_transport/http-problem.ts",
-    "apps/web/src/api/account/account-resource-error.ts",
     "apps/web/src/app/(auth)/setup/_ui/business-revoke-button.tsx",
     "apps/web/src/app/(workspace)/auctions/[auctionId]/_features/analysis-filters/ui/analysis-item-field.tsx",
     "apps/web/src/app/(workspace)/auctions/[auctionId]/_features/analysis-filters/ui/analysis-organization-field.tsx",

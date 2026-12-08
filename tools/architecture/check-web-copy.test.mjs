@@ -27,6 +27,28 @@ test("금지 말 사전은 띄어쓰기가 달라도 낱말을 찾고 쓰는 말
   assert.equal(forbiddenWord("하한 88% 공고"), undefined);
 });
 
+test("`하한 미달`은 띄어 쓴 꼴만 막고 쓰는 말 `하한미달`은 통과시킨다", () => {
+  assert.equal(forbiddenWord("넣은 값이 하한 미달"), "하한 미달");
+  assert.equal(forbiddenWord("하한미달 3건"), undefined);
+  assert.equal(forbiddenWord("명암 모드 전환"), "명암");
+  assert.equal(forbiddenWord("화면 밝기"), undefined);
+});
+
+test("확장 사이드 패널 글도 같은 사전으로 보고 옛 위반 목록에 없으면 실패한다", () => {
+  const root = tree({
+    "apps/extension/src/panel/render.ts": "export const label = '맞춤 금액';\n",
+    "apps/web/src/app/a.tsx": "export const A = () => <p>11월 값</p>;\n",
+    [COPY_BASELINE_PATH]: JSON.stringify({ [COPY_RULES.FORBIDDEN_WORD]: [], [COPY_RULES.QUESTION]: [] }),
+  });
+  try {
+    const failed = spawnSync(process.execPath, [cli], { env: { ...process.env, WEB_COPY_ROOT: root }, encoding: "utf8" });
+    assert.equal(failed.status, 1);
+    assert.match(failed.stderr, /apps\/extension\/src\/panel\/render\.ts:1 \[copy-forbidden-word\] "맞춤"/u);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("한글 문장 뒤의 물음표만 질문형으로 보고 주소의 물음표는 보지 않는다", () => {
   assert.equal(isQuestion("이 사업장을 뺄까요?"), true);
   assert.equal(isQuestion("어느 구간에 모였나요 ?"), true);

@@ -33,7 +33,7 @@ export function createNavigationActions(
     group.items.map((item) => ({
       id: `navigation:${item.url}`,
       label: item.title,
-      description: `${item.title} 화면으로 이동합니다`,
+      description: `${item.title} 화면으로 가기`,
       group: group.label,
       keywords: [group.label, item.title],
       shortcut: item.shortcut,
@@ -103,12 +103,12 @@ export function CommandPaletteRoot({
         open={open}
         onOpenChange={handleOpenChange}
         title='명령 검색'
-        description='화면 이동과 테마 명령을 검색합니다.'
+        description='화면 이동과 화면 밝기 명령을 찾아요.'
       >
         <Command label='명령 검색어'>
-          <CommandInput aria-label='명령 검색어' placeholder='명령을 검색하세요...' autoFocus />
+          <CommandInput aria-label='명령 검색어' placeholder='명령 찾기…' autoFocus />
           <CommandList>
-            <CommandEmpty>일치하는 명령이 없습니다.</CommandEmpty>
+            <CommandEmpty>맞는 명령이 없어요.</CommandEmpty>
             {[...groupedActions].map(([group, groupEntries]) => (
               <CommandGroup key={group} heading={group}>
                 {groupEntries.map((action) => (

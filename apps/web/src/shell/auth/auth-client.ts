@@ -59,7 +59,7 @@ export async function signInWithGoogle(returnPath: unknown): Promise<void> {
     provider: 'google',
     callbackURL: safeReturnPath(returnPath)
   });
-  if (error) throw new ProviderAuthError('Google 로그인을 시작하지 못했습니다.', error);
+  if (error) throw new ProviderAuthError('Google 로그인을 시작하지 못했어요.', error);
 }
 
 export type EmailSignInOutcome = 'signed-in' | 'invalid-credentials';
@@ -82,7 +82,7 @@ export async function signInWithEmail(input: {
   });
   if (!error) return 'signed-in';
   if (error.status === 401) return 'invalid-credentials';
-  throw new ProviderAuthError('이메일 로그인을 시작하지 못했습니다.', error);
+  throw new ProviderAuthError('이메일 로그인을 시작하지 못했어요.', error);
 }
 
 /**
@@ -91,5 +91,5 @@ export async function signInWithEmail(input: {
  */
 export async function signOutFromProvider(): Promise<void> {
   const { error } = await authClient.signOut();
-  if (error) throw new ProviderAuthError('로그아웃하지 못했습니다.', error);
+  if (error) throw new ProviderAuthError('로그아웃하지 못했어요.', error);
 }

@@ -9,7 +9,7 @@ export class ContractResponseError extends Error {
     readonly status: number,
     options?: ErrorOptions
   ) {
-    super(`응답이 ${operationId}의 공개 계약과 일치하지 않습니다.`, options);
+    super(`${operationId} 응답의 꼴이 맞지 않아요.`, options);
   }
 }
 
@@ -34,7 +34,7 @@ export class HttpStatusError extends Error {
     readonly status: number,
     readonly requestId?: string
   ) {
-    super(`검증 가능한 Problem Details 없이 HTTP ${status} 응답을 받았습니다.`);
+    super(`HTTP ${status} 응답에 Problem Details가 없어요.`);
   }
 }
 

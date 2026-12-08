@@ -56,12 +56,12 @@ describe('투찰률 그래프 범례', () => {
     expect(view.rows.map((row) => row.key)).toEqual(['notices']);
   });
 
-  test('낙찰이 없는 사업장은 `내가 넣은 값 낙찰` 항목을 숨기고 있는 사업장은 점 수와 함께 낸다', () => {
+  test('낙찰이 없는 사업장은 `내 값 낙찰` 항목을 숨기고 있는 사업장은 점 수와 함께 낸다', () => {
     const none = presentRateChart(schoolSample('jinyeong', 'otugi', 12));
     expect(none.legend.some((item) => item.mark === 'mine-won')).toBe(false);
     const won = presentRateChart(schoolSample('daecheong', 'otugi', 24));
     expect(won.legend.find((item) => item.mark === 'mine-won')?.count).toBe('1점');
-    // 내가 딴 공고는 낙찰 투찰률 점과 같은 자리라 한 점이 둘을 겸한다.
+    // 내가 딴 공고는 낙찰 값 점과 같은 자리라 한 점이 둘을 겸한다.
     expect(won.legend.find((item) => item.mark === 'winning')?.count).toBe('13점');
   });
 
@@ -80,14 +80,14 @@ describe('투찰률 그래프 범례', () => {
     });
   });
 
-  test('하한미달 점이 셋을 넘으면 점 라벨을 빼고 범례에 가장 깊은 곳을 싣는다', () => {
+  test('하한미달 점이 셋을 넘으면 점 라벨을 빼고 범례에 가장 낮은 값을 싣는다', () => {
     const view = presentRateChart(schoolSample('jinyeong', 'sinsung', 24));
     expect(view.floorLabels).toEqual([]);
     expect(view.legend.find((item) => item.mark === 'below')).toEqual({
       mark: 'below',
       name: '하한미달',
       count: '5점',
-      deepest: { lead: '가장 깊은 곳', value: '하한보다 0.240%p 아래' }
+      deepest: { lead: '가장 낮은 값', value: '하한보다 0.240%p 아래' }
     });
   });
 
@@ -95,7 +95,7 @@ describe('투찰률 그래프 범례', () => {
     const view = presentRateChart(schoolSample('daecheong', 'otugi', 24));
     expect(view.floorLabels).toEqual([]);
     expect(view.legend.find((item) => item.mark === 'below')?.deepest).toEqual({
-      lead: '가장 깊은 곳',
+      lead: '가장 낮은 값',
       value: '하한보다 0.060%p 아래'
     });
   });

@@ -8,7 +8,7 @@ class AuctionNotFoundError extends Error {
     readonly auctionId: string,
     cause: unknown
   ) {
-    super('공고를 찾을 수 없습니다.', { cause });
+    super('공고를 찾지 못했어요.', { cause });
   }
 }
 
@@ -16,7 +16,7 @@ class OpenAuctionCursorInvalidError extends Error {
   readonly name = 'OpenAuctionCursorInvalidError';
 
   constructor(cause: unknown) {
-    super('요청한 커서가 지금 열린 공고 목록에 없습니다. 목록이 갱신됐을 수 있습니다.', { cause });
+    super('목록이 바뀌어 이어 볼 수 없어요.', { cause });
   }
 }
 

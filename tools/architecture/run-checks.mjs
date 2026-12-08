@@ -113,7 +113,7 @@ export const CHECKS = Object.freeze([
     label: "화면 글(copy:lint)",
     script: "tools/architecture/check-web-copy.mjs",
     weight: 1,
-    scope: [/^apps\/web\/src\/.*\.[cm]?tsx?$/i],
+    scope: [/^apps\/web\/src\/.*\.[cm]?tsx?$/i, /^apps\/extension\/src\/.*\.[cm]?tsx?$/i],
   },
   {
     id: "decision-vocabulary",

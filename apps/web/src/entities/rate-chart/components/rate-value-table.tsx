@@ -31,12 +31,12 @@ function NoticeTable({
             하한선
           </th>
           <th scope='col' className={`${HEAD} text-right`}>
-            낙찰 투찰률
+            낙찰 값
           </th>
           {view.showMine ? (
             <>
               <th scope='col' className={`${HEAD} text-right`}>
-                내가 넣은 값
+                내 값
               </th>
               <th scope='col' className={HEAD}>
                 상태
@@ -83,7 +83,7 @@ function MonthTable({ view }: { readonly view: RateChartView }) {
             {noticeLabel}
           </th>
           <th scope='col' className={`${HEAD} text-right`}>
-            낙찰 투찰률 평균
+            낙찰 값 평균
           </th>
           <th scope='col' className={`${HEAD} text-right`}>
             하한선 범위
@@ -97,7 +97,7 @@ function MonthTable({ view }: { readonly view: RateChartView }) {
                 넣은 공고
               </th>
               <th scope='col' className={`${HEAD} text-right`}>
-                내가 넣은 값 평균
+                내 값 평균
               </th>
               <th scope='col' className={`${HEAD} text-right`}>
                 하한미달

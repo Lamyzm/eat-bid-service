@@ -13,22 +13,21 @@ export function createThemeActions({
   return [
     {
       id: 'toggle-theme-mode',
-      label: '명암 모드 전환',
-      description: '밝은 모드와 어두운 모드를 전환합니다',
-      group: '테마',
+      label: '화면 밝기 바꾸기',
+      group: '화면 밝기',
       shortcut: ['d', 'd'],
       onSelect: () => setTheme(theme === 'light' ? 'dark' : 'light')
     },
     {
       id: 'set-light-theme',
-      label: '밝은 모드 사용',
-      group: '테마',
+      label: '밝게',
+      group: '화면 밝기',
       onSelect: () => setTheme('light')
     },
     {
       id: 'set-dark-theme',
-      label: '어두운 모드 사용',
-      group: '테마',
+      label: '어둡게',
+      group: '화면 밝기',
       onSelect: () => setTheme('dark')
     }
   ];
