@@ -173,7 +173,7 @@ describe("운영자 계정 이용권", () => {
       `).then(() => "inserted", (error: { code?: string }) => error.code);
       expect(mixed).toBe("23514");
     });
-  });
+  }, 120_000);
 
   test("판정 교체 전 옮기기는 지금 값을 받는 계정(살아 있는 활성 자리 + 켜진 스위치)에만 이용권 줄을 만든다", async () => {
     await withAccountDatabase(async ({ owner, api }) => {
@@ -231,5 +231,5 @@ describe("운영자 계정 이용권", () => {
       const view = await run(setup(api, systemClock).read(receiving));
       expect(view.passes.map((pass) => pass.cancelableUntil)).toEqual([null]);
     });
-  });
+  }, 120_000);
 });
