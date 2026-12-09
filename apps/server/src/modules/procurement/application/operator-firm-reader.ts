@@ -72,4 +72,6 @@ export interface OperatorFirmReader {
   search(query: FirmSearchQuery): Promise<readonly OperatorFirmCandidateRecord[]>;
   /** 업체가 없으면 null이다. 창 안에 넣은 공고가 없으면 `market.rounds`가 0이고 지역이 빈다. */
   read(supplierPartyId: bigint, market: FirmMarketWindow): Promise<OperatorFirmMarketRecord | null>;
+  /** 업체 하나의 정체성만이다. 없으면 null이다. 성적 장부(#403)처럼 맞춤 창 지역이 필요 없는 조회가 쓴다. */
+  identify(supplierPartyId: bigint): Promise<OperatorFirmRecord | null>;
 }

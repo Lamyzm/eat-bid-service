@@ -21,7 +21,8 @@ from .mart_support import fetch_all
 from .test_learned_pick import (
     _attempt,
     _build_values,
-    _disable_all,
+    _enable,
+    _end_all_passes,
     _import_model,
     _publish,
 )
@@ -37,7 +38,21 @@ def _lag(services: PipelineServices) -> list[tuple[Any, ...]]:
     return fetch_all(services, expectation.sql, {**expectation.parameters, "at": AT})
 
 
+def _disable_all(services: PipelineServices) -> None:
+    with services.connection.transaction(), services.connection.cursor() as cursor:
+        cursor.execute(
+            """
+            update app.learned_pick_enablement
+               set disabled_at = greatest(enabled_at, now()),
+                   disabled_by_principal_id = enabled_by_principal_id
+             where disabled_at is null
+            """
+        )
+
+
 def _enable_at(services: PipelineServices, supplier_party_id: int) -> None:
+    """이 기대는 아직 옛 스위치 표로 회차 시각의 대상을 판정한다. 값 build의 대상은 이용권 view이므로 둘을 함께 세운다."""
+    _enable(services, supplier_party_id)
     with services.connection.transaction(), services.connection.cursor() as cursor:
         cursor.execute("insert into app.principal default values returning principal_id")
         principal = cursor.fetchone()
@@ -66,8 +81,10 @@ def store(
 @pytest.fixture
 def clean_switch(pipeline_services: PipelineServices) -> Iterator[None]:
     _disable_all(pipeline_services)
+    _end_all_passes(pipeline_services)
     yield
     _disable_all(pipeline_services)
+    _end_all_passes(pipeline_services)
 
 
 def test_켜진_업체가_있는데_회차가_새_발행을_반영하지_않았으면_울리고_반영하면_멈춘다(

@@ -94,6 +94,11 @@ export class DrizzleOperatorFirmReader implements OperatorFirmReader {
     return rows<CandidateRow>(await this.database.execute(firmSearchQuery(query))).map(toCandidate);
   }
 
+  async identify(supplierPartyId: bigint): Promise<OperatorFirmRecord | null> {
+    const [row] = rows<IdentityRow>(await this.database.execute(firmIdentityQuery(supplierPartyId)));
+    return row === undefined ? null : toFirm(row);
+  }
+
   async read(supplierPartyId: bigint, market: FirmMarketWindow): Promise<OperatorFirmMarketRecord | null> {
     const [row] = rows<IdentityRow>(await this.database.execute(firmIdentityQuery(supplierPartyId)));
     if (row === undefined) return null;

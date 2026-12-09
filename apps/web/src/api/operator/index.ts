@@ -49,6 +49,8 @@ export type {
   OperatorCustomerSummary,
   OperatorCustomerV1Response,
   OperatorFirmCandidate,
+  OperatorFirmLedgerRowWire,
+  OperatorFirmLedgerV1Response,
   OperatorFirmSearchV1Response,
   OperatorRecentFirm,
   OperatorRecentFirmsV1Response,
@@ -69,6 +71,7 @@ export type {
   OperatorCustomerListRead,
   OperatorCustomerRead
 } from './customers';
+export type { OperatorFirmLedgerRead } from './firm-ledger';
 export type { OperatorContactSettingRead } from './contact-setting';
 export type {
   BankAccount,

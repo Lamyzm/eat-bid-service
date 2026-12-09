@@ -4,7 +4,7 @@
  *
  * 낙찰 수·분모·결론 표지는 결과 화면 띠와 같은 장부 규칙(`ledger-score`)으로 센다. 그래서 같은 석 달이면 두 화면의 숫자가 같다.
  */
-import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
+import type { LedgerScoreRow } from '@/entities/auction-ledger/utils/ledger-result';
 import { Temporal } from '@eatbid/domain';
 
 import {
@@ -85,7 +85,7 @@ export function presentReport(
   business: {
     readonly businessId: string;
     readonly name: string;
-    readonly rows: readonly AuctionLedgerRowWire[];
+    readonly rows: readonly LedgerScoreRow[];
   },
   period: ReportPeriod,
   current: Temporal.PlainYearMonth

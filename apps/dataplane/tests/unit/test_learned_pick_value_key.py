@@ -1,0 +1,68 @@
+"""값 build 멱등 판단(같은 활성 build인가, 키에 무엇을 싣나)을 DB 없이 고정한다(ADR 0076 결정 4, ADR 0089 결정 6)."""
+
+from __future__ import annotations
+
+from uuid import uuid4
+
+from eatbid.learned_pick.store import ActiveValueBuild
+from eatbid.learned_pick.values_job import is_same_value_build, value_calc_version
+
+RELEASE = uuid4()
+PUBLICATION = uuid4()
+
+
+def _active(
+    firms: tuple[int, ...], *, model: int = 7, build_id: int = 40
+) -> ActiveValueBuild:
+    return ActiveValueBuild(
+        build_id=build_id,
+        calc_version=value_calc_version(model, firms, 0),
+        source_release_id=RELEASE,
+        publication_id=PUBLICATION,
+        target_firms=tuple(sorted(firms)),
+    )
+
+
+def _same(
+    active: ActiveValueBuild | None, firms: tuple[int, ...], *, model: int = 7
+) -> bool:
+    return is_same_value_build(
+        active,
+        source_release_id=RELEASE,
+        publication_id=PUBLICATION,
+        model_build_id=model,
+        firms=firms,
+    )
+
+
+def test_같은_발행_모형_대상이면_활성_build를_그대로_쓴다() -> None:
+    assert _same(_active((3, 1)), (1, 3))
+
+
+def test_대상_모형_발행_중_하나라도_다르면_새로_만든다() -> None:
+    assert not _same(None, (1,))
+    assert not _same(_active((1,)), (1, 2))
+    assert not _same(_active((1,)), (1,), model=8)
+    other_publication = ActiveValueBuild(
+        build_id=40,
+        calc_version=value_calc_version(7, (1,), 0),
+        source_release_id=RELEASE,
+        publication_id=uuid4(),
+        target_firms=(1,),
+    )
+    assert not _same(other_publication, (1,))
+
+
+def test_업체_결과가_없는_옛_build는_같은_대상으로_보지_않는다() -> None:
+    # #379 전 build는 업체 결과 줄이 없다. 한 번 다시 만들어 결과 줄을 남긴다.
+    assert not _same(_active(()), (1,))
+
+
+def test_키는_직전_활성_build가_다르면_같은_대상이어도_갈리고_32자_안이다() -> None:
+    first = value_calc_version(7, (1, 2), 0)
+    returned = value_calc_version(7, (2, 1), 41)
+
+    assert first != returned
+    assert value_calc_version(7, (2, 1), 41) == returned
+    assert first.startswith("k2v1-m7-f")
+    assert len(value_calc_version(9_999_999, (1,), 9_999_999)) <= 32
