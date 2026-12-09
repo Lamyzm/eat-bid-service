@@ -1,19 +1,26 @@
 /**
- * @module 책임: 계정 이용권·시장 자리 운영자 use case·HTTP controller와, 금액 화면이 묻는 공고 배정 판정을 저장소 port·시계와 함께 Nest에
- * 조립한다.
+ * @module 책임: 계정 이용권·시장 자리 운영자 use case·HTTP controller와, 금액 화면이 묻는 계정 이용권 판정을 저장소 port·시계와 함께
+ * Nest에 조립한다.
  */
 import { Module } from "@nestjs/common";
 import type { Clock } from "@eatbid/domain";
 
 import { CLOCK } from "../../platform/clock/clock.module";
-import { ACCOUNT_PASS_STORE, MARKET_SEAT_ADMIN_STORE, SEAT_ASSIGNMENT_STORE } from "../../platform/database/database.tokens";
-import type { AccountPassStore } from "./application/account-pass-store";
+import {
+  ACCOUNT_PASS_READER,
+  ACCOUNT_PASS_STORE,
+  MARKET_SEAT_ADMIN_STORE,
+  NUMBER_LINK_STORE,
+  READ_SNAPSHOT,
+} from "../../platform/database/database.tokens";
+import type { UnitOfWork } from "../../platform/database/unit-of-work";
+import type { NumberLinkStore } from "../procurement/application/number-link-store";
+import type { AccountPassReader, AccountPassStore } from "./application/account-pass-store";
 import { AdministerAccountPasses } from "./application/administer-account-passes";
 import { AdministerMarketSeats } from "./application/administer-market-seats";
-import { AssignAuctionAmount } from "./application/assign-auction-amount";
 import { CheckAuctionAmountAccess } from "./application/auction-amount-access";
 import type { MarketSeatAdminStore } from "./application/market-seat-admin-store";
-import type { SeatAssignmentStore } from "./application/seat-assignment-store";
+import { NumberLinkWaitReader } from "./infrastructure/number-link-wait-reader";
 import { OperatorAccountPassController } from "./presentation/http/operator-account-pass.controller";
 import { OperatorMarketSeatController } from "./presentation/http/operator-market-seat.controller";
 
@@ -22,8 +29,10 @@ import { OperatorMarketSeatController } from "./presentation/http/operator-marke
   providers: [
     {
       provide: AdministerAccountPasses,
-      inject: [ACCOUNT_PASS_STORE, CLOCK],
-      useFactory: (store: AccountPassStore, clock: Clock) => new AdministerAccountPasses(store, clock),
+      // 연결 계정을 기다리는 계정에는 발급·연장을 막는다(ADR 0089 결정 3). 그 판정은 번호 연결 규칙 하나를 따른다.
+      inject: [ACCOUNT_PASS_STORE, READ_SNAPSHOT, NUMBER_LINK_STORE, CLOCK],
+      useFactory: (store: AccountPassStore, snapshot: UnitOfWork, links: NumberLinkStore, clock: Clock) =>
+        new AdministerAccountPasses(store, new NumberLinkWaitReader(snapshot, links), clock),
     },
     {
       provide: AdministerMarketSeats,
@@ -31,18 +40,12 @@ import { OperatorMarketSeatController } from "./presentation/http/operator-marke
       useFactory: (store: MarketSeatAdminStore, clock: Clock) => new AdministerMarketSeats(store, clock),
     },
     {
-      provide: AssignAuctionAmount,
-      inject: [SEAT_ASSIGNMENT_STORE, CLOCK],
-      useFactory: (store: SeatAssignmentStore, clock: Clock) => new AssignAuctionAmount(store, clock),
-    },
-    {
       provide: CheckAuctionAmountAccess,
-      inject: [SEAT_ASSIGNMENT_STORE, AssignAuctionAmount, CLOCK],
-      useFactory: (store: SeatAssignmentStore, assign: AssignAuctionAmount, clock: Clock) =>
-        new CheckAuctionAmountAccess(store, assign, clock),
+      inject: [ACCOUNT_PASS_READER, CLOCK],
+      useFactory: (passes: AccountPassReader, clock: Clock) => new CheckAuctionAmountAccess(passes, clock),
     },
   ],
-  // 금액을 내는 procurement 화면이 배정 판정 하나만 받는다. 배정 쓰기 자체(`AssignAuctionAmount`)는 내보내지 않는다.
+  // 금액을 내는 procurement 화면이 이용권 판정 하나만 받는다. 시장 자리 배정은 값 경로에서 빠졌다(ADR 0089 결정 3).
   exports: [CheckAuctionAmountAccess],
 })
 export class EntitlementModule {}
