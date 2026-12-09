@@ -40,7 +40,7 @@ const rows = [
   ledgerRow({ auctionId: 'f', ...at('2026-12') })
 ];
 
-/** 이용권 밖 줄에 미리 계산해 둔 값이다. 2026-09까지 학습한 모형의 값이다. */
+/** 입금 확인 전 줄에 미리 계산해 둔 값이다. 2026-09까지 학습한 모형의 값이다. */
 const before = (rate: string) => ({
   value: ledgerValue(rate, '893000.00'),
   modelVersion: '207040fa1412',
@@ -89,7 +89,7 @@ describe('성적 화면 달별 낙찰', () => {
     ]);
   });
 
-  test('이용권 밖 달에 미리 계산해 둔 값이 있으면 그 값으로 따로 견주고 기간 합계에는 넣지 않는다', () => {
+  test('입금 확인 전 달에 미리 계산해 둔 값이 있으면 그 값으로 따로 견주고 기간 합계에는 넣지 않는다', () => {
     const outside = { state: 'none', reason: 'outside-pass' } as const;
     const trend = presentTrend(
       [
@@ -100,7 +100,7 @@ describe('성적 화면 달별 낙찰', () => {
         },
         // 미리 계산해 둔 값이 없는 줄은 셈에 들지 않는다.
         { ...ledgerRow({ auctionId: 'q', ...at('2026-10'), eatbid: outside }), beforePass: null },
-        // 미리 계산해 둔 값도 없는 이용권 밖 달은 그대로 끊긴다.
+        // 미리 계산해 둔 값도 없는 입금 확인 전 달은 그대로 끊긴다.
         { ...ledgerRow({ auctionId: 'r', ...at('2026-11'), eatbid: outside }), beforePass: null }
       ],
       current,

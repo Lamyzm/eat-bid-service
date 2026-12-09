@@ -103,16 +103,16 @@ test('2 채움: 넣은 뒤 eaT 칸을 다시 읽어 같게 넣음', async () => 
   await close(panel, eat);
 });
 
-test('3 값 없음: 이용권 밖과 계산 안 됨', async () => {
+test('3 값 없음: 입금 확인 전과 계산 전', async () => {
   const outside = await openEat({ ...OTTOGI, bidNo: 'E261204-702471-0' });
   const outsidePanel = await openPanelFor(browser, outside);
-  await expect(outsidePanel.getByTestId('panel-message')).toHaveText('이용권 밖');
+  await expect(outsidePanel.getByTestId('panel-message')).toHaveText('입금 확인 전');
   await shoot('03-no-value-outside-pass', outside, outsidePanel);
   await close(outsidePanel, outside);
 
   const notComputed = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702471-0' });
   const notComputedPanel = await openPanelFor(browser, notComputed);
-  await expect(notComputedPanel.getByTestId('panel-message')).toHaveText('계산 안 됨');
+  await expect(notComputedPanel.getByTestId('panel-message')).toHaveText('아직 계산 전이에요');
   await shoot('03b-no-value-not-computed', notComputed, notComputedPanel);
   await close(notComputedPanel, notComputed);
 });
