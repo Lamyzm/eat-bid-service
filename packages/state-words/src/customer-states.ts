@@ -1,0 +1,126 @@
+/**
+ * @module 책임: 고객이 보는 상태(state-words §3.1)의 코드별 글·할 일·그림 열쇠·움직임을 소유한다. 글을 바꾸면 정본 문서와 이 사전을 같은
+ * 변경에서 고친다 — 시험이 정본 표의 코드 목록과 이 사전을 맞춰 본다.
+ *
+ * 문구는 "무슨 일인지 + 할 일" 두 줄까지다. 변명·안심 문장을 붙이지 않고, 할 일이 없으면 둘째 줄을 비운다(§1 결정 4).
+ */
+import { seconds, type ElapsedMilliseconds, type FloorRate, type Temporal } from "@eatbid/domain";
+import type { ArtKey } from "./art.js";
+import type { StateAction, StateDetail, StateExtraLine, StateMotion, StateText, StateTone, StateWeight } from "./entry.js";
+import { businessNumberText, dayText, objectParticle, percentText, timeText } from "./format.js";
+
+/** 상태마다 글에 끼우는 사실. 날짜를 쓰는 상태는 오늘도 받는다 — 올해가 아니면 연도까지 쓰기 때문이다. */
+export interface CustomerStateFacts {
+  "page.not-found": undefined;
+  "page.failed": { readonly referenceId?: string };
+  "page.offline": undefined;
+  "page.maintenance": { readonly endsAt?: Temporal.ZonedDateTime; readonly today: Temporal.PlainDate };
+  "page.sign-in": undefined;
+  /** `subject`는 무엇을 못 불러왔는지다(`명단`, `공고`). */
+  "block.read-failed": { readonly subject: string };
+  "block.forbidden": undefined;
+  "block.empty.results": undefined;
+  "block.no-business": undefined;
+  loading: undefined;
+  "value.pass-waiting": undefined;
+  "value.pass-ended": { readonly expiresOn: Temporal.PlainDate; readonly today: Temporal.PlainDate };
+  "value.pass-ending": { readonly expiresOn: Temporal.PlainDate; readonly today: Temporal.PlainDate };
+  "value.not-yet": { readonly schoolName: string };
+  /** 하한율은 공고의 낙찰하한율이다(`88` → `하한율 88%`). */
+  "value.not-offered": { readonly schoolName: string; readonly floorRate: FloorRate };
+  "business.checking": undefined;
+  "business.other-owner": undefined;
+  "firm.unobserved": undefined;
+  "eatbid.sign-in": undefined;
+  "eatbid.setup": undefined;
+  "eatbid.forbidden": undefined;
+  "business.unregistered": { readonly businessNumber: string };
+  "eat.sign-in": undefined;
+  "eat.open-detail": undefined;
+  "cell.read-failed": { readonly subject: string };
+  "cell.save-failed": undefined;
+}
+
+export type CustomerStateCode = keyof CustomerStateFacts;
+
+/** 불러오는 중이 이만큼 길어지면 `block.read-failed`로 바꾼다(§5). 계속 도는 그림이 실패를 숨기지 않게 한다. */
+export const LOADING_GIVES_UP_AFTER: ElapsedMilliseconds = seconds(10);
+
+export interface CustomerStateEntry<Code extends CustomerStateCode = CustomerStateCode> {
+  readonly code: Code;
+  readonly audience: "customer";
+  readonly weight: StateWeight;
+  /** 표 칸·칩에 들어가는 짧은 말. 정본에 짧은 말이 있는 상태만 갖는다. */
+  readonly label?: StateText<CustomerStateFacts[Code]>;
+  /** 무슨 일인지 한 문장(해요체). */
+  readonly title: StateText<CustomerStateFacts[Code]>;
+  readonly detail?: StateDetail<CustomerStateFacts[Code]>;
+  readonly actions: readonly StateAction[];
+  readonly lines: readonly StateExtraLine[];
+  readonly art: ArtKey;
+  readonly motion: StateMotion;
+  readonly tone: StateTone;
+}
+
+type Dictionary = { readonly [Code in CustomerStateCode]: CustomerStateEntry<Code> };
+
+const RETRY: StateAction = Object.freeze({ kind: "retry", label: "다시 시도" });
+const PASS_LINES: readonly StateExtraLine[] = Object.freeze(["contact", "bank"]);
+const NONE: readonly never[] = Object.freeze([]);
+
+function entry<Code extends CustomerStateCode>(code: Code, rest: Omit<CustomerStateEntry<Code>, "code" | "audience" | "actions" | "lines"> & Partial<Pick<CustomerStateEntry<Code>, "actions" | "lines">>): CustomerStateEntry<Code> {
+  return Object.freeze({ code, audience: "customer", actions: NONE, lines: NONE, ...rest });
+}
+
+export const CUSTOMER_STATES: Dictionary = Object.freeze({
+  "page.not-found": entry("page.not-found", { weight: "page", title: "찾는 화면이 없어요", actions: [{ kind: "back", label: "뒤로" }, { kind: "go-home", label: "결과로 가기" }], art: "not-found", motion: "once", tone: "neutral" }),
+  "page.failed": entry("page.failed", { weight: "page", title: "문제가 생겼어요", detail: ({ referenceId }) => (referenceId ? [`참조 번호 ${referenceId}`] : []), actions: [RETRY], art: "failed", motion: "shake-twice", tone: "danger" }),
+  // 다시 이어지면 상태가 저절로 사라지므로 할 일 줄이 없다.
+  "page.offline": entry("page.offline", { weight: "page", title: "인터넷이 끊겼어요", art: "offline", motion: "once", tone: "caution" }),
+  "page.maintenance": entry("page.maintenance", { weight: "page", title: "지금 점검 중이에요", detail: ({ endsAt, today }) => (endsAt ? [`끝나는 시각 ${timeText(endsAt, today)}`] : []), art: "maintenance", motion: "once", tone: "caution" }),
+  "page.sign-in": entry("page.sign-in", { weight: "page", title: "로그인이 필요해요", actions: [{ kind: "sign-in", label: "Google로 로그인" }], art: "sign-in", motion: "none", tone: "brand" }),
+  "block.read-failed": entry("block.read-failed", { weight: "block", title: ({ subject }) => `${subject}${objectParticle(subject)} 불러오지 못했어요`, actions: [RETRY], art: "read-failed", motion: "shake-twice", tone: "danger" }),
+  "block.forbidden": entry("block.forbidden", { weight: "block", title: "이 계정으로는 볼 수 없어요", actions: [{ kind: "sign-in", label: "다른 계정으로 로그인" }], art: "forbidden", motion: "once", tone: "neutral" }),
+  // 빈 목록은 화면마다 한 줄이다. 화면을 지을 때 그 화면의 코드를 `block.empty.<화면>`으로 더한다.
+  "block.empty.results": entry("block.empty.results", { weight: "block", title: "이번 달 개찰된 공고가 아직 없어요", art: "empty-results", motion: "once", tone: "neutral" }),
+  "block.no-business": entry("block.no-business", { weight: "block", title: "등록한 사업장이 없어요", actions: [{ kind: "register", label: "사업장 등록" }], art: "no-business", motion: "once", tone: "brand" }),
+  // 블록과 칸 둘 다에 쓰며 무게는 블록이다. 10초가 넘으면 `block.read-failed`로 바뀐다(LOADING_GIVES_UP_AFTER).
+  loading: entry("loading", { weight: "block", title: "불러오는 중이에요", art: "loading", motion: "loop", tone: "neutral" }),
+  "value.pass-waiting": entry("value.pass-waiting", { weight: "block", label: "입금 확인 전", title: "입금 확인 전", lines: PASS_LINES, art: "pass-waiting", motion: "once", tone: "brand" }),
+  "value.pass-ended": entry("value.pass-ended", { weight: "block", label: "만료", title: "이용권이 만료됐어요", detail: ({ expiresOn, today }) => [`만료일 ${dayText(expiresOn, today)}`], lines: PASS_LINES, art: "pass-ended", motion: "once", tone: "caution" }),
+  // 값이 있을 때 값과 넣기 단추 아래에 붙는 칩이다. 넣기 단추와 다투지 않게 움직이지 않는다.
+  "value.pass-ending": entry("value.pass-ending", { weight: "cell", label: ({ expiresOn, today }) => `${dayText(expiresOn, today)} 만료`, title: ({ expiresOn, today }) => `${dayText(expiresOn, today)} 만료`, actions: [{ kind: "contact", label: "연장 문의" }], lines: PASS_LINES, art: "pass-ending", motion: "none", tone: "caution" }),
+  // 다시 볼 시각은 원천이 없어 적지 않고, 아침마다 전화를 부르지 않게 문의 줄도 두지 않는다(§3.1).
+  "value.not-yet": entry("value.not-yet", { weight: "block", label: "계산 전", title: "아직 계산 전이에요", detail: ({ schoolName }) => [schoolName], art: "not-yet", motion: "once", tone: "neutral" }),
+  "value.not-offered": entry("value.not-offered", { weight: "block", title: "이 공고는 값을 드리지 않아요", detail: ({ schoolName, floorRate }) => [schoolName, `하한율 ${percentText(floorRate)}%`], art: "not-offered", motion: "once", tone: "neutral" }),
+  "business.checking": entry("business.checking", { weight: "block", title: "이 사업장은 확인 중이에요", detail: () => ["담당자가 연락드려요"], art: "business-checking", motion: "once", tone: "neutral" }),
+  "business.other-owner": entry("business.other-owner", { weight: "block", title: "이 사업장 값은 다른 계정에서 받고 있어요", lines: ["contact"], art: "other-owner", motion: "once", tone: "neutral" }),
+  "firm.unobserved": entry("firm.unobserved", { weight: "block", title: "이 사업자번호의 투찰 기록을 아직 못 찾았어요", actions: [{ kind: "register", label: "번호 다시 넣기" }], lines: ["contact"], art: "firm-unobserved", motion: "once", tone: "neutral" }),
+  "eatbid.sign-in": entry("eatbid.sign-in", { weight: "block", title: "eatbid 로그인이 필요해요", actions: [{ kind: "sign-in", label: "eatbid 로그인" }], art: "eatbid-sign-in", motion: "none", tone: "brand" }),
+  "eatbid.setup": entry("eatbid.setup", { weight: "block", title: "사이트에서 처음 설정을 해 주세요", actions: [{ kind: "open-site", label: "사이트에서 처음 설정" }], art: "eatbid-setup", motion: "none", tone: "brand" }),
+  // HTTP 403(세션·소유 문제)이다. 이용권 상태와 합치면 이용권 있는 고객에게 이용권 글이 뜬다(§3.1).
+  "eatbid.forbidden": entry("eatbid.forbidden", { weight: "block", title: "이 계정으로는 값을 볼 수 없어요", actions: [{ kind: "open-site", label: "사이트에서 로그아웃" }], art: "eatbid-forbidden", motion: "once", tone: "neutral" }),
+  "business.unregistered": entry("business.unregistered", { weight: "block", title: "등록 안 된 사업장이에요", detail: ({ businessNumber }) => [`사업자번호 ${businessNumberText(businessNumber)}`], actions: [{ kind: "open-site", label: "사이트에서 사업장 등록" }], art: "business-unregistered", motion: "once", tone: "neutral" }),
+  "eat.sign-in": entry("eat.sign-in", { weight: "block", title: "eaT에 로그인해 주세요", art: "eat-sign-in", motion: "none", tone: "neutral" }),
+  "eat.open-detail": entry("eat.open-detail", { weight: "block", title: "eaT 공고 상세를 열어 주세요", art: "eat-open-detail", motion: "none", tone: "neutral" }),
+  "cell.read-failed": entry("cell.read-failed", { weight: "cell", title: ({ subject }) => `${subject}${objectParticle(subject)} 불러오지 못했어요`, actions: [RETRY], art: "cell-read-failed", motion: "none", tone: "danger" }),
+  "cell.save-failed": entry("cell.save-failed", { weight: "cell", title: "저장하지 못했어요", actions: [RETRY], art: "cell-save-failed", motion: "none", tone: "danger" }),
+});
+
+/** 그리는 쪽이 받는 글. 사실을 끼운 뒤라 문자열만 남는다. */
+export interface CustomerStateCopy {
+  readonly code: CustomerStateCode;
+  readonly label?: string;
+  readonly title: string;
+  readonly detail: readonly string[];
+}
+
+const resolve = <Facts>(text: StateText<Facts>, facts: Facts): string => (typeof text === "function" ? text(facts) : text);
+
+/** 상태 코드와 사실로 그릴 글을 만든다. 사실이 없는 상태는 둘째 인자를 받지 않는다. */
+export function customerStateCopy<Code extends CustomerStateCode>(code: Code, ...facts: CustomerStateFacts[Code] extends undefined ? [] : [CustomerStateFacts[Code]]): CustomerStateCopy {
+  const state = CUSTOMER_STATES[code] as CustomerStateEntry<Code>;
+  const given = facts[0] as CustomerStateFacts[Code];
+  const label = state.label === undefined ? undefined : resolve(state.label, given);
+  return Object.freeze({ code, ...(label === undefined ? {} : { label }), title: resolve(state.title, given), detail: state.detail ? state.detail(given) : [] });
+}
