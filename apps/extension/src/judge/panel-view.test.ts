@@ -86,7 +86,7 @@ describe('패널 한 장', () => {
     expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: { kind: 'unavailable' } })).toBe('unavailable');
   });
 
-  test('값 없음 이유는 이용권 밖과 계산 안 됨 둘로 가른다', () => {
+  test('값 없음 이유는 입금 확인 전과 계산 전 둘로 가른다', () => {
     const reason = (response: BusinessBidValueV1Response) => {
       const view = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(response) });
       return view.body.kind === 'no-value' ? view.body.reason : view.body.kind;
