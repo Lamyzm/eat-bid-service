@@ -82,7 +82,6 @@
     "apps/web/src/app/(auth)/setup/_features/region-preference/ui/region-preview.tsx",
     "apps/web/src/entities/bid-figure/bid-figure-line.tsx",
     "apps/web/src/entities/floor-line/floor-entry-line.tsx",
-    "apps/web/src/shared/ui/copy-value.tsx",
-    "apps/web/src/shell/layout/command-palette/search-input.tsx"
+    "apps/web/src/shared/ui/copy-value.tsx"
   ]
 }
