@@ -110,7 +110,7 @@ export function AdminFrame({ children, account }: AdminFrameProps) {
           >
             <Icons.panelLeft aria-hidden />
           </Button>
-          <Separator orientation='vertical' className='h-6 self-center' />
+          <span aria-hidden className='h-6 w-px shrink-0 bg-line' />
           <div className='min-w-0 flex-1 md:flex-none'>
             <SearchInput />
           </div>
