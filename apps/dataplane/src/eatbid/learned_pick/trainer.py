@@ -17,8 +17,10 @@ from decimal import Decimal
 
 import numpy as np
 import numpy.typing as npt
-import torch
-from torch import nn
+
+# torch는 `learn` 의존성 그룹에만 있다. CI 타입체크·기본 이미지는 그 그룹을 받지 않으므로 이 import만 풀이 실패를 허용한다.
+import torch  # pyright: ignore[reportMissingImports]
+from torch import nn  # pyright: ignore[reportMissingImports]
 
 from eatbid.learned_pick.model import (
     CATEGORICAL_KEYS,

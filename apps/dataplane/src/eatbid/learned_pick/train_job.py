@@ -148,8 +148,8 @@ TrainFunction = Callable[[TrainingStore, int, TrainingConfig], tuple[TrainedMode
 def train_with_torch(
     store: TrainingStore, award_month_index: int, config: TrainingConfig
 ) -> tuple[TrainedModel, str]:
-    # torch는 여기서만 적재한다. `learn` 꼴 이미지에만 있다.
-    import torch
+    # torch는 여기서만 적재한다. `learn` 꼴 이미지에만 있고 CI 타입체크 환경에는 없다.
+    import torch  # pyright: ignore[reportMissingImports]
 
     from eatbid.learned_pick.trainer import Trainer
 
