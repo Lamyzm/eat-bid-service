@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { Temporal } from '@eatbid/domain';
 
-import { ledgerRow } from '@/entities/auction-ledger/__fixtures__/ledger';
+import { ledgerRow, ledgerValue } from '@/entities/auction-ledger/__fixtures__/ledger';
 
 import { presentReport, reportPeriod } from '@/app/(workspace)/review/_report/utils/present-report';
 import { presentTrend } from './present-trend';
@@ -39,6 +39,14 @@ const rows = [
   // 진행 중인 달은 그리지 않는다.
   ledgerRow({ auctionId: 'f', ...at('2026-12') })
 ];
+
+/** 입금 확인 전 줄에 미리 계산해 둔 값이다. 2026-09까지 학습한 모형의 값이다. */
+const before = (rate: string) => ({
+  value: ledgerValue(rate, '893000.00'),
+  modelVersion: '207040fa1412',
+  trainingFromMonth: '2023-08',
+  trainingThroughMonth: '2026-09'
+});
 
 describe('성적 화면 달별 낙찰', () => {
   test('고른 달 수만큼 끝난 달을 그리고 넣은 공고가 없거나 값이 없는 달은 끊는다', () => {
@@ -79,5 +87,35 @@ describe('성적 화면 달별 낙찰', () => {
       '2025-12',
       '2026-01'
     ]);
+  });
+
+  test('입금 확인 전 달에 미리 계산해 둔 값이 있으면 그 값으로 따로 견주고 기간 합계에는 넣지 않는다', () => {
+    const outside = { state: 'none', reason: 'outside-pass' } as const;
+    const trend = presentTrend(
+      [
+        // 미리 계산해 둔 값(89.300)이 낙찰(89.400)보다 낮아 딴다.
+        {
+          ...ledgerRow({ auctionId: 'p', ...at('2026-10'), eatbid: outside }),
+          beforePass: before('89.3000')
+        },
+        // 미리 계산해 둔 값이 없는 줄은 셈에 들지 않는다.
+        { ...ledgerRow({ auctionId: 'q', ...at('2026-10'), eatbid: outside }), beforePass: null },
+        // 미리 계산해 둔 값도 없는 입금 확인 전 달은 그대로 끊긴다.
+        { ...ledgerRow({ auctionId: 'r', ...at('2026-11'), eatbid: outside }), beforePass: null }
+      ],
+      current,
+      3
+    );
+    expect(trend.cells.map((cell) => [cell.monthText, cell.gap?.kind ?? null])).toEqual([
+      ['9월', 'no-notice'],
+      ['10월', 'no-value'],
+      ['11월', 'no-value']
+    ]);
+    expect(trend.cells[1]?.beforePass).toEqual({
+      mine: { count: 0, amountText: '0원' },
+      ours: { count: 1, amountText: '89만 원' }
+    });
+    expect(trend.cells[2]?.beforePass).toBeNull();
+    expect(trend.ours).toBe(0);
   });
 });

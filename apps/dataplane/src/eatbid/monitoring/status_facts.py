@@ -38,6 +38,9 @@ class CrawlerFacts:
     succeeded: int
     failed: int
     running: int
+    # 끝맺는 행(published·failed) 없이 한 시간 넘게 지난 회차. 파드가 결론 없이 죽었거나 기록이 닫히지 않은 것이라
+    # "진행 중"과 섞으면 죽은 회차가 영원히 도는 것처럼 보인다(2026-12-08 보고의 "진행 중 72", #388).
+    unfinished: int
     published: int
     excluded: int
     last_success_at: datetime | None
@@ -72,9 +75,19 @@ class WorkloadFacts:
 
 
 @dataclass(frozen=True)
+class NodeDisk:
+    """DB 파일이 놓인 노드 파일시스템. 한도는 PVC 선언 용량이 아니라 이 디스크다(local-path, #388)."""
+
+    node: str
+    mountpoint: str
+    available_bytes: int
+    size_bytes: int
+
+
+@dataclass(frozen=True)
 class DatabaseFacts:
     size_bytes: int | Unavailable
-    volume_bytes: int | Unavailable
+    disk: NodeDisk | Unavailable
     last_backup_at: datetime | None | Unavailable
 
 

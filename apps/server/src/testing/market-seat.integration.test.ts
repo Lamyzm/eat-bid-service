@@ -81,7 +81,9 @@ describe("시장 자리 표의 겹침 제약", () => {
          where contype = 'x' and connamespace = 'app'::regnamespace
          order by conname
       `);
-      expect(constraints.map((row) => row.conname)).toEqual(["market_seat_no_overlap", "seat_business_claim_one_workspace"]);
+      expect(constraints.map((row) => row.conname)).toEqual([
+        "account_pass_no_overlap", "market_seat_no_overlap", "seat_business_claim_one_workspace",
+      ]);
 
       // 운영 마이그레이션은 superuser가 아니라 migrator가 돈다. 운영이 손으로 준 database CREATE만 있으면 신뢰 확장인
       // btree_gist를 만들 수 있는지 되돌리는 transaction 안에서 확인한다.

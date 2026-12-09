@@ -1,5 +1,5 @@
 /**
- * @module 책임: 성적 화면이 쓰는 기간 말("9월부터 11월")과, 넣은 공고에 eatbid 값이 없을 때의 까닭(이용권 밖·계산 안 됨)을 정한다. 위
+ * @module 책임: 성적 화면이 쓰는 기간 말("9월부터 11월")과, 넣은 공고에 eatbid 값이 없을 때의 까닭(입금 확인 전·계산 전)을 정한다. 위
  * 석 달 칸과 달별 추이가 같은 말을 쓰게 한 곳에 둔다.
  */
 import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
@@ -22,7 +22,7 @@ export function rangeTextOf(
 export type NoValueReason = 'outside-pass' | 'not-computed';
 
 /**
- * 넣은 공고에 eatbid 값이 하나도 없을 때 그 까닭이다 — 모두 이용권 밖이면 `이용권 밖`, 하나라도 이용권 안이었으면 `계산 안 됨`.
+ * 넣은 공고에 eatbid 값이 하나도 없을 때 그 까닭이다 — 모두 입금 확인 전이면 `입금 확인 전`, 하나라도 이용권이 있었으면 `계산 전`.
  * 값이 하나라도 있거나 넣은 공고가 없으면 null이다(그때 0건은 값이 없어서가 아니라 딴 공고가 없어서다).
  */
 export function noValueOf(rows: readonly AuctionLedgerRowWire[]): NoValueReason | null {
@@ -33,6 +33,6 @@ export function noValueOf(rows: readonly AuctionLedgerRowWire[]): NoValueReason 
 }
 
 export const NO_VALUE_WORD: Readonly<Record<NoValueReason, string>> = {
-  'outside-pass': '이용권 밖',
-  'not-computed': '계산 안 됨'
+  'outside-pass': '입금 확인 전',
+  'not-computed': '계산 전'
 };

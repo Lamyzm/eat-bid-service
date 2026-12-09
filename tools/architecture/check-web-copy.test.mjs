@@ -31,7 +31,8 @@ test("`하한 미달`은 띄어 쓴 꼴만 막고 쓰는 말 `하한미달`은 �
   assert.equal(forbiddenWord("넣은 값이 하한 미달"), "하한 미달");
   assert.equal(forbiddenWord("하한미달 3건"), undefined);
   assert.equal(forbiddenWord("명암 모드 전환"), "명암");
-  assert.equal(forbiddenWord("화면 밝기"), undefined);
+  assert.equal(forbiddenWord("화면 밝기 바꾸기"), "화면 밝기");
+  assert.equal(forbiddenWord("화면 모드"), undefined);
 });
 
 test("확장 사이드 패널 글도 같은 사전으로 보고 옛 위반 목록에 없으면 실패한다", () => {
@@ -44,6 +45,21 @@ test("확장 사이드 패널 글도 같은 사전으로 보고 옛 위반 목�
     const failed = spawnSync(process.execPath, [cli], { env: { ...process.env, WEB_COPY_ROOT: root }, encoding: "utf8" });
     assert.equal(failed.status, 1);
     assert.match(failed.stderr, /apps\/extension\/src\/panel\/render\.ts:1 \[copy-forbidden-word\] "맞춤"/u);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("상태 사전 패키지 글도 같은 사전으로 보고 질문형 문구를 막는다", () => {
+  const root = tree({
+    "packages/state-words/src/customer-states.ts": "export const title = '이용권을 연장할까요?';\n",
+    "apps/web/src/app/a.tsx": "export const A = () => <p>11월 값</p>;\n",
+    [COPY_BASELINE_PATH]: JSON.stringify({ [COPY_RULES.FORBIDDEN_WORD]: [], [COPY_RULES.QUESTION]: [] }),
+  });
+  try {
+    const failed = spawnSync(process.execPath, [cli], { env: { ...process.env, WEB_COPY_ROOT: root }, encoding: "utf8" });
+    assert.equal(failed.status, 1);
+    assert.match(failed.stderr, /packages\/state-words\/src\/customer-states\.ts:1 \[copy-question\]/u);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

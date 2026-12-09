@@ -1,6 +1,6 @@
 /**
- * @module 책임: 성적 화면이 장부 줄에서 세는 숫자 — 두 줄의 낙찰 수와 낙찰 금액 합, 하한 위 비율·낙찰 비율과 그 분모 — 를 한 규칙으로
- * 만든다. 위 석 달 칸과 달별 줄이 같은 함수로 세야 달 줄을 더한 값이 위 칸과 같다.
+ * @module 책임: 성적 화면이 장부 줄에서 세는 숫자 — 두 줄의 낙찰 수와 낙찰 금액 합, 이용권 전 값으로 따로 센 낙찰, 하한 위 비율·낙찰 비율과 그
+ * 분모 — 를 한 규칙으로 만든다. 위 석 달 칸과 달별 줄이 같은 함수로 세야 달 줄을 더한 값이 위 칸과 같다.
  *
  * 낙찰 수의 줄은 결과 화면 띠와 같은 비교 줄(`comparedRows`)이다. 금액은 계약이 준 원 금액 문자열을 Number 없이 더하고(AGENTS 15),
  * 비율은 정수 연산의 보통 반올림 하나로 소수 첫째까지 낸다 — 반올림 방식이 칸마다 다르면 같은 분수가 다른 %로 보인다.
@@ -8,7 +8,11 @@
 import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 
 import { comparedRows } from '@/entities/auction-ledger/utils/ledger-score';
-import { eatbidStateOf, ownStateOf } from '@/entities/auction-ledger/utils/ledger-result';
+import {
+  beforePassStateOf,
+  eatbidStateOf,
+  ownStateOf
+} from '@/entities/auction-ledger/utils/ledger-result';
 import { ratioOf, type Ratio } from '@/entities/auction-ledger/utils/ledger-ratio';
 import { sumAtScale } from '@/shared/lib/decimal-sum';
 import { formatManWon, formatWon } from '@/shared/lib/number-format';
@@ -62,6 +66,41 @@ export function oursTally(rows: readonly AuctionLedgerRowWire[]): WinTally {
     amountText: amountText(
       won.map((row) => (row.eatbid.state === 'value' ? row.eatbid.value.amount.amount : null))
     )
+  };
+}
+
+export interface BeforePassTally {
+  /** 같은 줄(넣었고 이용권 전 값이 있고 낙찰로 끝난 공고)에서 센 내 값이다. */
+  readonly mine: WinTally;
+  /** 이용권 전 값을 넣었다면의 낙찰 수와 그 값의 금액이다. */
+  readonly ours: WinTally;
+}
+
+/**
+ * 입금 확인 전 줄을 이용권 전 값으로 견준다(#394). 실제 받은 값이 아니라 eatbid 값 합계(`oursTally`)에 넣지 않고 따로 센다. 내 값도 같은
+ * 줄에서 다시 센다 — 입금 확인 전 달은 비교 줄(`comparedRows`)이 비어 내 값 낙찰이 0으로 세어지기 때문이다. 견줄 줄이 없으면 null이다.
+ */
+export function beforePassTally(rows: readonly AuctionLedgerRowWire[]): BeforePassTally | null {
+  const compared = rows.filter(
+    (row) =>
+      row.own !== null &&
+      row.eatbid.state !== 'value' &&
+      row.beforePass !== null &&
+      row.beforePass !== undefined &&
+      row.outcome.state === 'awarded'
+  );
+  if (compared.length === 0) return null;
+  const mineWon = compared.filter((row) => row.own?.won === true);
+  const oursWon = compared.filter((row) => beforePassStateOf(row) === 'won');
+  return {
+    mine: {
+      count: mineWon.length,
+      amountText: amountText(mineWon.map((row) => row.own?.value?.amount.amount ?? null))
+    },
+    ours: {
+      count: oursWon.length,
+      amountText: amountText(oursWon.map((row) => row.beforePass?.value.amount.amount ?? null))
+    }
   };
 }
 

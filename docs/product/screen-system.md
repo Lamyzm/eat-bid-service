@@ -619,7 +619,7 @@ state로 표현하지 않는다.
 | 단추·입력 | `Button`(기본 48px·17px·bold, `sm` 40px·14px), `Input`(48px·17px) | — |
 | 누름 | `pressable` — 0.96배·70ms, 움직임 줄이기에서는 크기를 바꾸지 않음 | 화면의 손수 press 변형 금지 |
 | 화면 틀 | `PageFrame`·`PageHeader` — 이름 붙은 폭 `max-w-page`(1280), 위 머리와 같은 가운데 정렬(§4). 뼈대(loading)도 같은 틀 | `mx-auto`+`max-w-` 틀 금지, 임의 폭 금지 |
-| 이동 대기 | `NavPending` — 누른 메뉴 링크 안, 150ms 뒤에만 보임 | — |
+| 이동 | 메뉴를 누르면 그 화면의 틀과 뼈대(loading)가 바로 선다. 링크 옆 도는 표시는 두지 않는다(#366) — 틀은 미리 받아 한 시간 쓴다(`staleTimes.static`) | — |
 | 알림 | 누른 자리의 결과는 그 자리가 말하고, 사라지는 결과만 `notifyFailure`(토스트) | `sonner` import는 `shared/ui/notify.ts`·`sonner.tsx`뿐 |
 | 빈 상태·읽기 실패 | `EmptyState`·`ReadFailure` — 구역·화면 두 크기, "다시 시도" 뒤 초점 | — |
 | 숫자 표기 | `shared/lib/number-format.ts`의 `groupDigits`·`formatCount`·`formatWon`·`formatPercent` | `toLocaleString`·`Intl.NumberFormat` 직접 호출 금지 |

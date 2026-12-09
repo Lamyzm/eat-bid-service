@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -100,6 +100,54 @@ def test_켜진_업체가_있는데_회차가_새_발행을_반영하지_않았�
 
     _build_values(pipeline_services, store)
     assert _lag(pipeline_services) == []
+
+
+def _replay로_돌린다(services: PipelineServices, publication_id: str, activated_at: datetime) -> None:
+    """발행 하나를 replay 발행으로 바꾼다. replay는 시작 시각을 발행 시각으로 남긴다(#391) — 그 모양을 시각으로 흉내 낸다."""
+    with services.connection.transaction(), services.connection.cursor() as cursor:
+        cursor.execute(
+            """
+            update ingest.run r
+               set mode = 'replay'
+              from ingest.publication p
+             where p.run_id = r.run_id and p.publication_id = %s
+            """,
+            (publication_id,),
+        )
+        cursor.execute(
+            "update ingest.publication set validated_at = %s, activated_at = %s where publication_id = %s",
+            (activated_at, activated_at, publication_id),
+        )
+
+
+def test_회차_직전_시각이_찍힌_replay_발행은_기대하지_않고_실행_상한보다_앞선_replay는_기대한다(
+    pipeline_services: PipelineServices,
+    store: PsycopgLearnedPickStore,
+    clean_switch: None,
+) -> None:
+    """2026-12-09 거짓 경보: 11:25로 찍힌 replay는 12:43에야 커밋돼 12:10 값 회차가 볼 수 없었다(#388)."""
+    _, _, party_id = _attempt(pipeline_services, _publish(pipeline_services))
+    _import_model(pipeline_services, store)
+    _enable_at(pipeline_services, party_id)
+    _build_values(pipeline_services, store)
+    assert _lag(pipeline_services) == []
+
+    _publish(pipeline_services)
+    ((replay_id,),) = fetch_all(
+        pipeline_services,
+        """
+        select publication_id::text from ingest.publication
+         where status = 'published' order by activated_at desc, publication_id desc limit 1
+        """,
+    )
+    slot = datetime(2027, 6, 1, 8, 10, tzinfo=UTC)
+
+    _replay로_돌린다(pipeline_services, replay_id, slot - timedelta(minutes=45))
+    assert _lag(pipeline_services) == []
+
+    _replay로_돌린다(pipeline_services, replay_id, slot - timedelta(hours=9))
+    ((_, expected_publication, *_),) = _lag(pipeline_services)
+    assert expected_publication == replay_id
 
 
 def test_회차_시각에_켜진_업체가_없으면_울리지_않는다(

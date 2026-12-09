@@ -61,6 +61,8 @@ export const FORBIDDEN_WORDS = Object.freeze([
   "실제 낸 값",
   "명암",
   "거두기",
+  // 2026-12-09 화면 모드는 실제로 쓰는 말이다(#408, 짧게 쓰기 8).
+  "화면 밝기",
   "채점",
   // 옛 공고 상세를 걷으며 더했다(#314). 모르는 값은 `모름`이다(ui-words 짧게 쓰기 4).
   "미확인",
@@ -69,6 +71,9 @@ export const FORBIDDEN_WORDS = Object.freeze([
   "모집단",
   "스냅샷",
   "하한 미만",
+  // 옛 확장 표지(`outside-pass`·`not-computed`)의 글이다. 고객에게는 `입금 확인 전`·`아직 계산 전이에요`다(#387, state-words §3).
+  "이용권 밖",
+  "계산 안 됨",
 ]);
 
 /**

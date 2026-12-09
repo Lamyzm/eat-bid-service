@@ -162,7 +162,7 @@ function done(document: Document, result: FillResult): HTMLElement | null {
   return node;
 }
 
-const NO_VALUE: Record<NoValueReason, string> = { 'outside-pass': '이용권 밖', 'not-computed': '계산 안 됨' };
+const NO_VALUE: Record<NoValueReason, string> = { 'outside-pass': '입금 확인 전', 'not-computed': '아직 계산 전이에요' };
 
 /** 상태마다 몸을 그린다. 번호는 #281 시안의 상태 번호다. */
 function body(document: Document, view: PanelView, state: PanelBody, act: PanelActions): Children {
