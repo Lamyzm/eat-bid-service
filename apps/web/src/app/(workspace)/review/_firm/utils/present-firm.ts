@@ -24,7 +24,7 @@ export interface SameNumberFirm {
 export interface FirmHead {
   readonly firmId: string;
   readonly name: string;
-  /** "123-45-67890"이다. 관측된 번호가 없으면 null이다. */
+  /** "123-45-67890"이다. 관측된 번호가 없거나, 이름이 없어 번호가 이미 이름 자리에 섰으면 null이다. */
   readonly businessNumber: string | null;
   /** 같은 사업자번호로 투찰한 eaT 업체 전부(이 업체 포함)다. 이 업체 하나뿐이면 비어 있다. */
   readonly sameNumber: readonly SameNumberFirm[];
@@ -53,7 +53,8 @@ export function presentFirmHead(
   return {
     firmId: firm.supplierPartyId,
     name: firmName(firm),
-    businessNumber: number === null ? null : businessNumberDisplay(number),
+    businessNumber:
+      number === null || firm.supplierLabel === null ? null : businessNumberDisplay(number),
     sameNumber:
       withSelf.length < 2
         ? []

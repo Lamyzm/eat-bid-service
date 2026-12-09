@@ -146,6 +146,27 @@ describe('성적 화면 운영자 업체 둘러보기 조립', () => {
     expect(focus.head.sameNumber[1]?.href).toBe('/review?firm=8802');
   });
 
+  test('이름이 관측되지 않은 업체는 사업자번호가 이름 자리에 서고 번호를 한 번 더 쓰지 않는다', async () => {
+    const ledger = firmLedger([]);
+    if (ledger.kind !== 'ledger') throw new Error('장부여야 한다.');
+    const view = await loadReviewPage({
+      search: { months: null, business: null, firm: '7701' },
+      today: '2026-12-07',
+      readBusinesses: noBusinesses,
+      readLedger: noLedger,
+      operator: {
+        readFirmLedger: async () => ({
+          ...ledger,
+          response: { ...ledger.response, firm: { ...FIRM, supplierLabel: null } }
+        }),
+        searchFirms: async () => ({ firms: [] })
+      }
+    });
+    const focus = firmFocus(view);
+    if (focus.kind !== 'firm') throw new Error('업체 판이어야 한다.');
+    expect([focus.head.name, focus.head.businessNumber]).toEqual(['900-00-00016', null]);
+  });
+
   test('같은 번호 업체 검색이 실패해도 업체 판은 선다', async () => {
     const view = await loadReviewPage({
       search: { months: null, business: null, firm: '7701' },
