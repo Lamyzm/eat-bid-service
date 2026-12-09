@@ -5,7 +5,16 @@
  */
 import { toast } from 'sonner';
 
-/** 같은 `id`는 한 장으로 겹쳐 쌓이지 않는다. */
-export function notifyFailure(message: string, options?: { readonly id?: string }): void {
-  toast.error(message, options?.id === undefined ? undefined : { id: options.id });
+/**
+ * 같은 `id`는 한 장으로 겹쳐 쌓이지 않는다. `description`은 상태 사전의 둘째 줄(할 일)이다 — 제목과 이어 붙여 한 문장으로 만들지 않고
+ * 토스트의 둘째 줄로 둔다(state-words §1 결정 4 "무슨 일 + 할 일" 두 줄).
+ */
+export function notifyFailure(
+  message: string,
+  options?: { readonly id?: string; readonly description?: string }
+): void {
+  toast.error(message, {
+    ...(options?.id === undefined ? {} : { id: options.id }),
+    ...(options?.description === undefined ? {} : { description: options.description })
+  });
 }

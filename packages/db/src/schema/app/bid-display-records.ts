@@ -23,6 +23,10 @@ export const bidDisplayRecord = appSchema.table(
     // 하는데, 백필 투영이 그 표를 몇 시간씩 쓰는 동안에는 잠금 시간 초과로 배포가 막힌다. 공고 행은 지우지 않는 표라 끊긴
     // 번호가 생기지 않고, 복기는 조인으로 공고를 읽는다(ADR 0068).
     auctionAttemptId: bigint("auction_attempt_id", { mode: "bigint" }).notNull(),
+    // 값을 받은 업체(`core.supplier_party`)다. 한 계정의 사업장 여럿이 같은 금액을 받아도 업체마다 다른 줄이어야 중복 투찰을 업체 단위로
+    // 센다(ADR 0089 결정 5). 비어 있으면 계정 전체에 보인 값이다 — 업체 하나에 묶이지 않은 방법(전국 공식·이번 달 맞춤·아침 갱신)과
+    // 이 열이 생기기 전 줄이다. 옛 줄을 추측으로 채우지 않는다. FK를 걸지 않는 이유는 공고 번호와 같다(백필 투영과의 잠금 충돌).
+    supplierPartyId: bigint("supplier_party_id", { mode: "bigint" }),
     method: varchar("method", { length: 32 }).notNull(),
     // 방법 표의 판이다. 같은 금액이라도 판이 다르면 근거가 다르므로 다른 줄이다.
     methodVersion: varchar("method_version", { length: 32 }).notNull(),
@@ -44,11 +48,12 @@ export const bidDisplayRecord = appSchema.table(
     servedCount: integer("served_count").notNull().default(1),
   },
   (table) => [
-    // 같은 공고에 같은 판·같은 금액을 다시 내보내면 줄을 늘리지 않고 마지막 시각만 고친다. 금액이 바뀌면 새 줄이다.
+    // 같은 공고·같은 업체에 같은 판·같은 금액을 다시 내보내면 줄을 늘리지 않고 마지막 시각만 고친다. 금액이나 업체가 바뀌면 새 줄이다.
     unique("bid_display_record_shown_value_key")
       .on(
         table.workspaceId,
         table.auctionAttemptId,
+        table.supplierPartyId,
         table.method,
         table.methodVersion,
         table.floorRate,

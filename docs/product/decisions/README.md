@@ -2,7 +2,7 @@
 id: PDR-INDEX
 status: active
 canonical_for: product-decision-record-index
-last_reviewed: 2026-09-14
+last_reviewed: 2026-12-09
 review_trigger: pdr-status-vocabulary-or-supersession-rule-change
 ---
 
@@ -66,6 +66,11 @@ Active PDR은 소급 수정해 결론을 뒤집지 않는다. 판단이 바뀌�
 
 ## 배경
 왜 이 질문이 생겼는가. 어떤 관측이나 사고 실험이 계기였는가.
+
+## 참고 조사
+화면·기능을 정하는 PDR에 둔다. 이 결정이 푸는 문제를 한 문장으로 적고, 시중 서비스(다른 분야 포함)가 같은
+문제를 어떤 UI·기능으로 풀었는지 사례 3~6개를 "그들의 풀이 → 우리에게 옮길 것" 한 줄씩 적는다. 사례마다 링크와
+가져오지 않을 것·그 까닭을 함께 둔다. 겉모양만 닮은 사례는 조사가 아니다. 절차는 `apps/web/AGENTS.md` "디자인 리뷰".
 
 ## 대안과 기각 이유
 고려했지만 채택하지 않은 안과 그 이유. 나중에 "왜 그때 이걸 안 했지"에 답한다.

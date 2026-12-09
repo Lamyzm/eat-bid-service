@@ -279,7 +279,19 @@ describe("owner 범위 PostgreSQL 경계", () => {
           has_update: false,
         },
         {
+          sequence_name: "business_number_link_business_number_link_id_seq",
+          has_usage: false,
+          has_select: false,
+          has_update: false,
+        },
+        {
           sequence_name: "identity_subject_identity_subject_id_seq",
+          has_usage: false,
+          has_select: false,
+          has_update: false,
+        },
+        {
+          sequence_name: "learned_pick_designation_learned_pick_designation_id_seq",
           has_usage: false,
           has_select: false,
           has_update: false,

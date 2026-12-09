@@ -220,4 +220,24 @@ describe('성적 화면 조립', () => {
       })
     ).toEqual({ kind: 'failed' });
   });
+
+  test('사업장 목록이나 장부가 403이면 다시 시도가 아니라 권한 없음이다', async () => {
+    const search = { months: null, business: null };
+    expect(
+      await loadReviewPage({
+        search,
+        today: '2026-12-07',
+        readLedger,
+        readBusinesses: async () => ({ kind: 'forbidden' })
+      })
+    ).toEqual({ kind: 'forbidden' });
+    expect(
+      await loadReviewPage({
+        search,
+        today: '2026-12-07',
+        readBusinesses: async () => listed(business('3', true, '오뚜기축산')),
+        readLedger: async () => ({ kind: 'forbidden' })
+      })
+    ).toEqual({ kind: 'forbidden' });
+  });
 });

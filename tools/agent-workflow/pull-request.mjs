@@ -1,6 +1,9 @@
 /** @module 책임: GitHub issue branch를 원격에 올리고 그 issue를 닫는 pull request를 열어 CI 초록에 자동 병합되게 하는 절차를 소유한다. */
 import { spawnSync } from "node:child_process";
 
+import { readFileSync } from "node:fs";
+
+import { describeVerdict, judgeDesignReview } from "./design-review.mjs";
 import { repositoryContext } from "./runtime.mjs";
 
 const BASE_BRANCH = "main";
@@ -31,7 +34,7 @@ export function issueFromBranch(branch) {
  *
  * `main`을 직접 올리는 경로는 여기에 없다. 병합은 pull request의 CI가 정한다(ADR 0050 결정 1).
  */
-export function planPullRequest({ branch, subject }) {
+export function planPullRequest({ branch, subject, changedPaths = [], extraBody = "" }) {
   if (!branch || branch === BASE_BRANCH) {
     return { ok: false, message: `${BASE_BRANCH}에서는 pull request를 열 수 없습니다. issue branch로 옮기세요.` };
   }
@@ -53,8 +56,19 @@ export function planPullRequest({ branch, subject }) {
   const body = [
     reference,
     "",
+    ...(extraBody.trim() ? [extraBody.trim(), ""] : []),
     "CI가 초록이면 자동으로 병합됩니다. 병합 판정은 pull request의 `변경 검증` 하나가 합니다(ADR 0050).",
   ].join("\n");
+
+  // 화면을 바꾼 가지는 디자인 리뷰 기록 없이 원격에 닿지 않는다. CI도 같은 함수로 다시 본다(design-review.mjs).
+  // 여기서 먼저 막는 이유는 push 뒤 CI에서야 알면 그동안 자동 병합 대기에 걸린 PR이 하나 더 생기기 때문이다.
+  const designReview = judgeDesignReview({ changedPaths, body });
+  if (!designReview.ok) {
+    return {
+      ok: false,
+      message: `${describeVerdict(designReview)}\n절을 담은 파일을 \`pnpm workflow:pr -- --body-file <경로>\`로 넘기세요.`,
+    };
+  }
 
   return {
     ok: true,
@@ -67,6 +81,10 @@ export function planPullRequest({ branch, subject }) {
         args: ["pr", "create", "--base", BASE_BRANCH, "--head", branch, "--title", subject, "--body", body],
         skipWhenPullRequestExists: true,
       },
+      // 이미 연 PR에 본문 파일을 다시 넘기면 본문을 바꾼다. 디자인 리뷰 절을 나중에 채우는 길이다.
+      ...(extraBody.trim()
+        ? [{ label: "edit-body", command: "gh", args: ["pr", "edit", branch, "--body", body], onlyWhenPullRequestExists: true }]
+        : []),
       { label: "auto-merge", command: "gh", args: ["pr", "merge", branch, "--auto", "--merge"] },
     ],
   };
@@ -93,19 +111,39 @@ function pullRequestExists(worktreeRoot, branch) {
   return run(worktreeRoot, "gh", ["pr", "view", branch, "--json", "url"], { capture: true }).status === 0;
 }
 
+/** `--body-file <경로>`를 읽는다. 없으면 null이다. */
+export function bodyFileFromArgs(args) {
+  const index = args.indexOf("--body-file");
+  if (index === -1) return null;
+  const file = args[index + 1];
+  if (!file) throw new Error("--body-file 뒤에 파일 경로를 적으세요.");
+  return file;
+}
+
 /** 계획을 실제로 실행한다. 실패한 단계에서 멈추고 그 단계의 exit code를 그대로 올린다. */
-export async function runPullRequest({ cwd = process.cwd() } = {}) {
+export async function runPullRequest({ cwd = process.cwd(), args = [] } = {}) {
   const repository = repositoryContext(cwd);
   const subject = run(repository.worktreeRoot, "git", ["log", "-1", "--format=%s"], { capture: true }).stdout;
+  const bodyFile = bodyFileFromArgs(args);
+  const extraBody = bodyFile ? readFileSync(bodyFile, "utf8") : "";
+  // CI와 같은 기준(merge-base 대비)으로 바뀐 경로를 센다. origin/main이 낡았으면 merge-base가 더 옛날이라 범위가
+  // 넓어질 뿐 좁아지지 않는다 — 막아야 할 화면 변경을 놓치는 쪽으로는 틀리지 않는다.
+  const changedPaths = run(repository.worktreeRoot, "git", ["diff", "--name-only", `origin/${BASE_BRANCH}...HEAD`], {
+    capture: true,
+  })
+    .stdout.split(/\r?\n/u)
+    .filter(Boolean);
 
-  const plan = planPullRequest({ branch: repository.branch, subject });
+  const plan = planPullRequest({ branch: repository.branch, subject, changedPaths, extraBody });
   if (!plan.ok) throw new Error(plan.message);
 
+  const exists = () => pullRequestExists(repository.worktreeRoot, repository.branch);
   for (const step of plan.steps) {
-    if (step.skipWhenPullRequestExists && pullRequestExists(repository.worktreeRoot, repository.branch)) {
+    if (step.skipWhenPullRequestExists && exists()) {
       process.stdout.write(`${repository.branch}의 pull request가 이미 있어 생성은 건너뜁니다.\n`);
       continue;
     }
+    if (step.onlyWhenPullRequestExists && !exists()) continue;
     const { status } = run(repository.worktreeRoot, step.command, step.args);
     if (status !== 0) throw new Error(`${step.label} 단계가 실패했습니다(exit ${status}).`);
   }

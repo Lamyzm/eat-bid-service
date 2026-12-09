@@ -6,7 +6,8 @@ import Link from 'next/link';
 import type { CurrentSessionV1Response } from '@/api/account';
 import { useAccountSession } from '@/capabilities/account';
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert';
-import { Button, buttonVariants } from '@/shared/ui/button';
+import { buttonVariants } from '@/shared/ui/button';
+import { ReadFailure } from '@/shared/ui/empty-state';
 import { isAuctionReturn, loginRouteWithReturn, returnRoute } from '@/shell/auth/return-path';
 import { AccountTabs } from '@/shell/layout/account-tabs';
 
@@ -32,10 +33,9 @@ function SetupFrame({ children }: { readonly children: React.ReactNode }) {
     >
       <AccountTabs />
       <header>
-        <h1 id='setup-title' className='text-xl font-semibold'>내 설정</h1>
-        <p className='text-sm text-muted-foreground'>
-          여기서 정한 것이 오늘 화면에 무엇이 보일지를 정합니다.
-        </p>
+        <h1 id='setup-title' className='text-xl font-semibold'>
+          내 설정
+        </h1>
       </header>
       {children}
     </div>
@@ -62,13 +62,7 @@ export function SetupScreen({ returnPath, initialSession }: SetupScreenProps) {
   if (view.error != null) {
     return (
       <SetupFrame>
-        <Alert variant='destructive'>
-          <AlertTitle>저장된 정보를 불러오지 못했습니다</AlertTitle>
-          <AlertDescription>다시 시도해 주세요.</AlertDescription>
-        </Alert>
-        <div>
-          <Button onClick={() => view.refetch()}>다시 시도</Button>
-        </div>
+        <ReadFailure subject='저장된 정보' onRetry={() => void view.refetch()} />
       </SetupFrame>
     );
   }
@@ -93,8 +87,7 @@ export function SetupScreen({ returnPath, initialSession }: SetupScreenProps) {
     );
   }
 
-  const accountLabel =
-    view.session.account.displayName ?? view.session.account.maskedEmail ?? '이';
+  const accountLabel = view.session.account.displayName ?? view.session.account.maskedEmail ?? '이';
 
   if (view.session.state === 'uninitialized') {
     return (

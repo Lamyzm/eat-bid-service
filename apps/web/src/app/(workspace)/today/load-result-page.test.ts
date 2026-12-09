@@ -2,7 +2,11 @@ import { describe, expect, test } from 'bun:test';
 
 import type { BusinessAuctionLedgerRead, MyBusinessesRead } from '@/api/account/server';
 
-import { ledgerResponse, ledgerRow, ledgerValue } from '@/entities/auction-ledger/__fixtures__/ledger';
+import {
+  ledgerResponse,
+  ledgerRow,
+  ledgerValue
+} from '@/entities/auction-ledger/__fixtures__/ledger';
 import { loadResultPage, type ResultView } from './load-result-page';
 
 const empty = { unit: null, month: null, day: null, firm: null, state: null } as const;
@@ -48,6 +52,24 @@ describe('결과 화면 조립', () => {
         }
       })
     ).toEqual({ kind: 'failed' });
+  });
+
+  test('사업장 목록이나 장부가 403이면 다시 시도가 아니라 권한 없음이다', async () => {
+    const base = { search: empty, today: '2026-12-07' };
+    expect(
+      await loadResultPage({
+        ...base,
+        readBusinesses: async () => ({ kind: 'forbidden' }),
+        readLedger: async () => ledger([])
+      })
+    ).toEqual({ kind: 'forbidden' });
+    expect(
+      await loadResultPage({
+        ...base,
+        readBusinesses: async () => listed(business('3', true, '오뚜기축산')),
+        readLedger: async () => ({ kind: 'forbidden' })
+      })
+    ).toEqual({ kind: 'forbidden' });
   });
 
   test('장부는 오늘이 든 달까지 12달을 읽고 이어진 사업장만 읽는다', async () => {

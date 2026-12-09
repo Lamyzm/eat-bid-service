@@ -26,6 +26,11 @@ export type ReviewedDisplayMethod = Exclude<BidDisplayMethod, "learned">;
 
 export interface BidDisplayEntry {
   readonly auctionAttemptId: bigint;
+  /**
+   * 값을 받은 업체다. 업체 하나에 보인 값(학습 맞춤과 그 업체가 물러선 맞춤)만 채운다. 계정 전체에 보인 값(전국 공식·이번 달 맞춤·아침
+   * 갱신)은 null이다 — 한 계정의 사업장 여럿이 같은 금액을 받아도 업체마다 줄이 갈려야 중복 투찰을 업체 단위로 센다(ADR 0089 결정 5).
+   */
+  readonly supplierPartyId: bigint | null;
   readonly method: BidDisplayMethod;
   readonly methodVersion: string;
   readonly floorRate: BidRate;
@@ -67,6 +72,7 @@ function ruleEntry(auctionAttemptId: bigint, floorRate: BidRate, result: BidPosi
   const basis = result.bidCountBasis;
   return {
     auctionAttemptId,
+    supplierPartyId: null,
     method: "national-rule",
     methodVersion: BID_POSITION_RULE.version,
     floorRate,
@@ -94,6 +100,7 @@ function marketEntry(
   if (rates === null) return null;
   return {
     auctionAttemptId,
+    supplierPartyId: null,
     method: "market-pick",
     methodVersion: basis.version,
     floorRate,
@@ -116,6 +123,7 @@ function habitEntry(
   if (rates === null) return null;
   return {
     auctionAttemptId,
+    supplierPartyId: null,
     method: "morning-habit",
     methodVersion: version,
     floorRate,
@@ -145,6 +153,7 @@ function learnedEntry(
   if (firm.state === "learned") {
     return {
       auctionAttemptId,
+      supplierPartyId: decision.supplierPartyId,
       method: "learned",
       methodVersion: learnedPickVersion(firm.model.sha256),
       floorRate,
@@ -159,6 +168,7 @@ function learnedEntry(
   const { method, window } = decision.fallback;
   return {
     auctionAttemptId,
+    supplierPartyId: decision.supplierPartyId,
     method: "market-pick",
     methodVersion: method.version,
     floorRate,

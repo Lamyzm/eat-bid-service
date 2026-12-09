@@ -1,12 +1,15 @@
 /**
- * @module 책임: 빈 상태와 읽기 실패를 같은 꼴 두 크기(구역 안·화면 전체)로 그린다. 읽기 실패의 "다시 시도"는 누른 뒤 초점을 이
- * 덩이의 제목으로 돌려, 다시 불러온 결과를 화면 읽기 사용자도 같은 자리에서 듣게 한다(#240).
+ * @module 책임: 빈 상태와 읽기 실패를 같은 꼴 두 크기(구역 안·화면 전체)로 그린다. 읽기 실패는 상태 사전의 `block.read-failed` 한
+ * 모양이고, "다시 시도"는 누른 뒤 초점을 이 덩이의 제목으로 돌려 다시 불러온 결과를 화면 읽기 사용자도 같은 자리에서 듣게 한다(#240).
  */
 'use client';
 
-import { useRef, type ReactNode } from 'react';
+import { customerStateCopy } from '@eatbid/state-words';
+import { useRouter } from 'next/navigation';
+import { useRef, useTransition, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import { stateActionLabel } from '@/shared/lib/state-action';
 import { Button } from '@/shared/ui/button';
 
 type Size = 'section' | 'page';
@@ -68,31 +71,38 @@ export function EmptyState({
 }
 
 type ReadFailureProps = {
-  readonly title: string;
-  readonly description?: string;
-  readonly onRetry: () => void;
+  /** 무엇을 못 불러왔는지다(`결과`, `명단`). 제목은 사전이 `{무엇}을 불러오지 못했어요`로 만든다. */
+  readonly subject: string;
+  /** 없으면 서버 화면을 다시 받는다(`router.refresh`). RSC가 그린 실패에는 다시 부를 query가 없어서다. */
+  readonly onRetry?: () => void;
   readonly size?: Size;
 };
 
-/** 읽기 실패 한 덩이. 빈 상태와 같은 꼴이며 "다시 시도" 하나를 가진다. */
-export function ReadFailure({ title, description, onRetry, size = 'section' }: ReadFailureProps) {
+const RETRY_LABEL = stateActionLabel('block.read-failed', 'retry');
+
+/** 읽기 실패 한 덩이. 빈 상태와 같은 꼴이며 "다시 시도" 하나를 가진다. 설명 줄은 두지 않는다(state-words §1 결정 4). */
+export function ReadFailure({ subject, onRetry, size = 'section' }: ReadFailureProps) {
   const titleRef = useRef<HTMLParagraphElement>(null);
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const { title } = customerStateCopy('block.read-failed', { subject });
   return (
     <EmptyState
       role='alert'
       size={size}
       title={title}
-      description={description}
       titleRef={titleRef}
       action={
         <Button
           variant='secondary'
+          disabled={pending}
           onClick={() => {
-            onRetry();
+            if (onRetry === undefined) startTransition(() => router.refresh());
+            else onRetry();
             titleRef.current?.focus();
           }}
         >
-          다시 시도
+          {RETRY_LABEL}
         </Button>
       }
     />

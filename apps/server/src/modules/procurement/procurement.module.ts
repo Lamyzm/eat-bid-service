@@ -55,6 +55,7 @@ import { ListEligibilityAreas, PreviewRegionCoverage } from "./application/previ
 import { EligibilityAreaController } from "./presentation/http/eligibility-area.controller";
 import type { OpenAuctionReader } from "./application/open-auction-reader";
 import type { OperatorFirmReader } from "./application/operator-firm-reader";
+import type { BusinessAreaReader } from "./application/business-area-reader";
 import { OperatorFirmModule } from "./operator-firm.module";
 import { BusinessEatObservationModule } from "./business-eat-observation.module";
 import { AuctionController } from "./presentation/http/auction.controller";
@@ -86,6 +87,7 @@ import {
   OPEN_AUCTION_READER,
   OPEN_AUCTION_SUMMARY_READER,
   OPERATOR_FIRM_READER,
+  BUSINESS_AREA_READER,
   OWN_BID_READER,
   MARKET_ROUND_READER,
   MORNING_HABIT_READER,
@@ -272,7 +274,7 @@ const getMyBidBoardProvider = {
   provide: GetMyBidBoard,
   inject: [
     OPEN_AUCTION_READER, REGION_PREFERENCE_REPOSITORY, DecideMarketPick, DecideMorningHabitPick, CLOCK, QuietBidDisplayLedger,
-    OPERATOR_FIRM_READER, DecideLearnedPick, CheckAuctionAmountAccess,
+    OPERATOR_FIRM_READER, DecideLearnedPick, CheckAuctionAmountAccess, BUSINESS_AREA_READER,
   ],
   useFactory: (
     reader: OpenAuctionReader,
@@ -284,7 +286,10 @@ const getMyBidBoardProvider = {
     firms: OperatorFirmReader,
     decideLearnedPick: DecideLearnedPick,
     amountAccess: CheckAuctionAmountAccess,
-  ) => new GetMyBidBoard(reader, regions, decideMarketPick, decideMorningHabit, clock, ledger, firms, decideLearnedPick, amountAccess),
+    businessAreas: BusinessAreaReader,
+  ) => new GetMyBidBoard(
+    reader, regions, decideMarketPick, decideMorningHabit, clock, ledger, firms, decideLearnedPick, amountAccess, businessAreas,
+  ),
 };
 
 // 확장 사이드 패널의 사업장 하나·공고 하나 값이다(#270). 오늘 투찰의 학습 칸과 같은 결정·같은 장부를 쓴다.

@@ -15,6 +15,8 @@ import { DrizzleOperatorGrantReader } from "../../modules/account/infrastructure
 import type { OperatorGrantReader } from "../auth/operator-grant-reader";
 import { DrizzleRegisteredBusinessReader } from "../../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import type { RegionPreferenceRepository } from "../../modules/account/application/region-preference-repository";
+import type { ContactRepository } from "../../modules/account/application/contact-repository";
+import { DrizzleContactRepository } from "../../modules/account/infrastructure/drizzle/drizzle-contact-repository";
 import { DrizzleRegionPreferenceRepository } from "../../modules/account/infrastructure/drizzle/drizzle-region-preference-repository";
 import type { FilterCombinationRepository } from "../../modules/account/application/filter-combination-repository";
 import { DrizzleFilterCombinationRepository } from "../../modules/account/infrastructure/drizzle/drizzle-filter-combination-repository";
@@ -28,6 +30,9 @@ import { DrizzleMorningHabitReader } from "../../modules/procurement/infrastruct
 import { DrizzleBidDisplayLedger } from "../../modules/procurement/infrastructure/drizzle/drizzle-bid-display-ledger";
 import type { BidDisplayLedger } from "../../modules/procurement/application/bid-display-ledger";
 import type { OperatorFirmReader } from "../../modules/procurement/application/operator-firm-reader";
+import type { BusinessAreaReader } from "../../modules/procurement/application/business-area-reader";
+import type { OperatorCustomerReader } from "../../modules/account/application/operator-customer-reader";
+import { DrizzleOperatorCustomerReader } from "../../modules/account/infrastructure/drizzle/drizzle-operator-customer-reader";
 import type { OperatorRecentFirmStore } from "../../modules/procurement/application/operator-recent-firm-store";
 import type { BusinessEatObservationStore } from "../../modules/procurement/application/business-eat-observation-store";
 import {
@@ -35,10 +40,15 @@ import {
   type BusinessEatObservationDatabase,
 } from "../../modules/procurement/infrastructure/drizzle/drizzle-business-eat-observation-store";
 import { DrizzleOperatorFirmReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
+import { DrizzleBusinessAreaReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-business-area-reader";
 import type { LearnedPickReader } from "../../modules/procurement/application/learned-pick-reader";
+import type { LearnedPickDesignationStore } from "../../modules/procurement/application/learned-pick-designation-store";
 import type { LearnedPickSwitchStore } from "../../modules/procurement/application/learned-pick-switch-store";
+import type { NumberLinkStore, FirmDescriber } from "../../modules/procurement/application/number-link-store";
 import { DrizzleLearnedPickReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
+import { DrizzleLearnedPickDesignationStore } from "../../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-designation-store";
 import { DrizzleLearnedPickSwitchStore } from "../../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-switch-store";
+import { DrizzleNumberLinkStore } from "../../modules/procurement/infrastructure/drizzle/drizzle-number-link-store";
 import {
   DrizzleOperatorRecentFirmStore,
   type OperatorRecentFirmDatabase,
@@ -93,6 +103,7 @@ import {
   AREA_ANALYSIS_READER,
   READ_SNAPSHOT,
   REGION_PREFERENCE_REPOSITORY,
+  CONTACT_REPOSITORY,
   REGISTERED_BUSINESS_READER,
   UNIT_OF_WORK,
   ANALYSIS_CONDITION_OPTIONS_READER,
@@ -105,9 +116,13 @@ import {
   MARKET_SEAT_ADMIN_STORE,
   SEAT_ASSIGNMENT_STORE,
   OPERATOR_FIRM_READER,
+  BUSINESS_AREA_READER,
+  OPERATOR_CUSTOMER_READER,
   OPERATOR_RECENT_FIRM_STORE,
   LEARNED_PICK_READER,
   LEARNED_PICK_SWITCH_STORE,
+  LEARNED_PICK_DESIGNATION_STORE,
+  NUMBER_LINK_STORE,
   BUSINESS_EAT_OBSERVATION_STORE,
 } from "./database.tokens";
 import { createUnitOfWork, type UnitOfWork } from "./unit-of-work";
@@ -119,6 +134,7 @@ export interface DatabaseModuleOverrides {
   readonly accountRepository?: AccountRepository;
   readonly operatorGrantReader?: OperatorGrantReader;
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
+  readonly contactRepository?: ContactRepository;
   readonly filterCombinationRepository?: FilterCombinationRepository;
   readonly accountPassStore?: AccountPassStore;
   readonly marketSeatAdminStore?: MarketSeatAdminStore;
@@ -137,10 +153,14 @@ export interface DatabaseModuleOverrides {
   readonly codeReader?: CodeReader;
   readonly bidDisplayLedger?: BidDisplayLedger;
   readonly operatorFirmReader?: OperatorFirmReader;
+  readonly businessAreaReader?: BusinessAreaReader;
+  readonly operatorCustomerReader?: OperatorCustomerReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly businessEatObservationStore?: BusinessEatObservationStore;
   readonly learnedPickReader?: LearnedPickReader;
   readonly learnedPickSwitchStore?: LearnedPickSwitchStore;
+  readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
+  readonly numberLinkStore?: NumberLinkStore & FirmDescriber;
 }
 
 @Global()
@@ -310,6 +330,12 @@ export class DatabaseModule {
           overrides.regionPreferenceRepository ?? new DrizzleRegionPreferenceRepository(connection.database),
       },
       {
+        provide: CONTACT_REPOSITORY,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): ContactRepository =>
+          overrides.contactRepository ?? new DrizzleContactRepository(connection.database),
+      },
+      {
         provide: ELIGIBILITY_AREA_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): EligibilityAreaReader =>
@@ -343,10 +369,23 @@ export class DatabaseModule {
             ?? new DrizzleSeatAssignmentStore(connection.database as unknown as SeatAssignmentDatabase),
       },
       {
+        provide: OPERATOR_CUSTOMER_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): OperatorCustomerReader =>
+          overrides.operatorCustomerReader ?? new DrizzleOperatorCustomerReader(connection.database),
+      },
+      {
         provide: OPERATOR_FIRM_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): OperatorFirmReader =>
           overrides.operatorFirmReader ?? new DrizzleOperatorFirmReader(connection.database),
+      },
+      {
+        provide: BUSINESS_AREA_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): BusinessAreaReader =>
+          overrides.businessAreaReader
+            ?? new DrizzleBusinessAreaReader(connection.database),
       },
       {
         // 값 줄·build·모형 근거·입력 열 비교를 한 문장으로 읽는다. 읽기 스냅샷을 따로 잡지 않아도 한 build만 본다.
@@ -359,6 +398,16 @@ export class DatabaseModule {
         // 호출자의 transaction handle로만 쓴다. 켤 때의 등록 대조와 쓰기가 같은 transaction에 있어야 한다.
         provide: LEARNED_PICK_SWITCH_STORE,
         useFactory: (): LearnedPickSwitchStore => overrides.learnedPickSwitchStore ?? new DrizzleLearnedPickSwitchStore(),
+      },
+      {
+        // 학습 지정과 연결 계정 결정은 등록 대조와 같은 transaction에서 읽고 쓴다. 연결 저장소가 업체 관측 이름도 붙인다.
+        provide: LEARNED_PICK_DESIGNATION_STORE,
+        useFactory: (): LearnedPickDesignationStore =>
+          overrides.learnedPickDesignationStore ?? new DrizzleLearnedPickDesignationStore(),
+      },
+      {
+        provide: NUMBER_LINK_STORE,
+        useFactory: (): NumberLinkStore & FirmDescriber => overrides.numberLinkStore ?? new DrizzleNumberLinkStore(),
       },
       {
         // 남기기와 잘라 내기를 한 transaction에서 하므로 연결을 든다. 넣을 값의 출처가 아니라 장부와 같은 transaction에 묶지 않는다.
@@ -391,15 +440,20 @@ export class DatabaseModule {
         ACCOUNT_REPOSITORY,
         OPERATOR_GRANT_READER,
         REGION_PREFERENCE_REPOSITORY,
+        CONTACT_REPOSITORY,
         FILTER_COMBINATION_REPOSITORY,
         ACCOUNT_PASS_STORE,
         MARKET_SEAT_ADMIN_STORE,
         SEAT_ASSIGNMENT_STORE,
         OPERATOR_FIRM_READER,
+        BUSINESS_AREA_READER,
+        OPERATOR_CUSTOMER_READER,
         OPERATOR_RECENT_FIRM_STORE,
         BUSINESS_EAT_OBSERVATION_STORE,
         LEARNED_PICK_READER,
         LEARNED_PICK_SWITCH_STORE,
+  LEARNED_PICK_DESIGNATION_STORE,
+  NUMBER_LINK_STORE,
         OPEN_AUCTION_FILTER_COUNTS_READER,
         ELIGIBILITY_AREA_READER,
         DATABASE_READINESS,

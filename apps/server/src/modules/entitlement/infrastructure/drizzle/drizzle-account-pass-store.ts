@@ -18,6 +18,7 @@ import type {
 import { recordAccountPassChanged } from "../../../account/infrastructure/drizzle/operator-event-queries";
 import { firstBusinessEatFirmName } from "../../../account/infrastructure/drizzle/registered-business-queries";
 import type { SeatAssignmentDatabase } from "./drizzle-seat-assignment-store";
+import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { instantOf, rows, utc } from "./market-seat-admin-sql";
 
 /** 판 하나에 싣는 기록 상한이다. 계약의 상한과 같다. 넘는 오래된 기록은 화면의 `더 보기`가 생길 때 쪽을 나눈다. */
@@ -123,6 +124,40 @@ async function history(database: SeatAssignmentDatabase, workspaceId: bigint): P
      limit ${EVENT_LIMIT}
   `)).map(eventOf);
   return { workspaceId, passes, events };
+}
+
+/**
+ * 여러 계정의 이용권 줄과 기록을 두 질의로 읽는다. 운영 고객 목록이 쪽 하나(50줄)의 상태·취소 기한을 이용권 규칙으로 정할 때 쓴다 —
+ * 계정마다 따로 읽으면 쪽 하나에 질의가 백 번이다. 기록은 상한 없이 다 읽는다: 취소 기한이 "뒤에 해지가 있었나"를 모든 해지 기록에서 본다.
+ */
+export async function readAccountPassHistories(
+  database: SeatAssignmentDatabase,
+  workspaceIds: readonly bigint[],
+): Promise<ReadonlyMap<bigint, AccountPassHistory>> {
+  const found = new Map<bigint, { passes: StoredAccountPass[]; events: AccountPassEventRecord[] }>();
+  if (workspaceIds.length === 0) return new Map();
+  for (const id of workspaceIds) found.set(id, { passes: [], events: [] });
+  const ids = sql`${bigintArrayLiteral(workspaceIds)}::bigint[]`;
+  for (const row of rows<PassRow & { readonly workspace_id: string }>(await database.execute(sql`
+    select pass.workspace_id::text as workspace_id, pass.account_pass_id::text as account_pass_id,
+           ${utc(sql`pass.starts_at`)} as starts_at, ${utc(sql`pass.ends_at`)} as ends_at,
+           pass.reason, pass.payer_name, pass.memo, pass.request_id::text as request_id,
+           ${utc(sql`pass.created_at`)} as created_at, pass.created_by_principal_id::text as created_by_principal_id,
+           case when pass.canceled_at is null then null else ${utc(sql`pass.canceled_at`)} end as canceled_at
+      from app.account_pass pass
+     where pass.workspace_id = any(${ids})
+     order by pass.workspace_id, pass.starts_at, pass.account_pass_id
+  `))) found.get(BigInt(row.workspace_id))?.passes.push(passOf(row));
+  for (const row of rows<EventRow & { readonly workspace_id: string }>(await database.execute(sql`
+    select event.workspace_id::text as workspace_id, event.kind, event.account_pass_id::text as account_pass_id,
+           ${utc(sql`event.occurred_at`)} as occurred_at,
+           event.actor_principal_id::text as actor_principal_id, event.reason, event.payer_name, event.memo,
+           ${nullableUtc(sql`event.previous_ends_at`)} as previous_ends_at, ${nullableUtc(sql`event.next_ends_at`)} as next_ends_at
+      from app.account_pass_event event
+     where event.workspace_id = any(${ids})
+     order by event.workspace_id, event.occurred_at desc, event.account_pass_event_id desc
+  `))) found.get(BigInt(row.workspace_id))?.events.push(eventOf(row));
+  return new Map([...found].map(([workspaceId, value]) => [workspaceId, { workspaceId, ...value }]));
 }
 
 function nullableUtc(column: SQL): SQL {
