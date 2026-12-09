@@ -77,14 +77,19 @@ describe("canonical OpenAPI 산출물", () => {
       // 연장·회수는 상태 변경 명령이라 자리 아래 동사 이름 segment다.
       // 운영자가 업체를 찾아 둘러보는 검색과 운영자 계정마다 남는 최근 본 업체다(#251).
       "/api/v1/operator/firms",
+      "/api/v1/operator/learned-firm-designations",
       // 학습 맞춤 스위치다(ADR 0076 결정 7). 켜기는 목록 path의 POST, 끄기는 워크스페이스 아래 동사 이름 segment다.
       "/api/v1/operator/learned-pick-switches",
       "/api/v1/operator/learned-pick-switches/{workspaceId}/disabling",
       "/api/v1/operator/market-seats",
       "/api/v1/operator/market-seats/{marketSeatId}/extension",
       "/api/v1/operator/market-seats/{marketSeatId}/revocation",
+      "/api/v1/operator/number-links/{businessNumberLinkId}/cancellation",
       "/api/v1/operator/recent-firms",
       "/api/v1/operator/recent-firms/{supplierPartyId}",
+      "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-link-preview",
+      "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-linking",
+      "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-relinking",
       "/api/v1/operator/workspaces",
       "/api/v1/session",
       "/health/live",
@@ -95,9 +100,11 @@ describe("canonical OpenAPI 산출물", () => {
     expect(new Set(operationIds).size).toBe(operationIds.length);
     expect(operationIds.sort())
       .toEqual([
+        "cancelNumberLink",
         "clearMyBusinessLocation",
         "countMyFilterCombinations",
         "deleteMyFilterCombination",
+        "designateLearnedFirm",
         "disableLearnedPick",
         "enableLearnedPick",
         "extendMarketSeat",
@@ -125,6 +132,7 @@ describe("canonical OpenAPI 산출물", () => {
         "healthLive",
         "healthReady",
         "initializeCurrentAccount",
+        "linkBusinessNumber",
         "listCodes",
         "listEligibilityAreas",
         "listLearnedPickSwitches",
@@ -134,11 +142,13 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorMarketSeats",
         "listOperatorRecentFirms",
         "listOperatorWorkspaces",
+        "previewNumberLink",
         "previewRegionCoverage",
         "putMyRegionPreference",
         "recordMyBusinessEatObservation",
         "recordOperatorRecentFirm",
         "registerMyBusiness",
+        "relinkBusinessNumber",
         "revokeMarketSeat",
         "revokeMyBusiness",
         "saveMyFilterCombination",
