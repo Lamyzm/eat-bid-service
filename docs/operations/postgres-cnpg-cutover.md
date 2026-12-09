@@ -15,8 +15,8 @@ ADR 0084 1단계("백업을 WAL로")를 ADR 0085(CloudNativePG 전환, 아직 Pr
 
 ## 1. 결론
 
-- **쓰기 정지는 약 1.5~2시간으로 잡는다.** 그중 import(덤프+복원)가 50~65분이다. 시간은 덤프 크기보다
-  복원 단계의 인덱스 만들기에 든다(§2).
+- **쓰기 정지는 약 2시간으로 잡는다.** 그중 import(덤프+복원)가 65~75분이다. 덤프 30분과 복원(인덱스 만들기)
+  40분이 반씩이다(§2).
 - **창은 주말 밤 :40에 연다.** 평일 낮 정시 수집(poll-open 08~19시)·결과 줄(09~12시)이 없고, 매시 :05 백업이
   :35 전에 끝난 직후다. 사장님 투찰은 마감 11~15시간 전 저녁·밤이라, 다음 날 마감 공고가 적은 토요일 밤이 낫다.
 - **되돌리기는 언제나 옛 Deployment를 1로 되살리는 것이다.** 옛 pgdata PVC는 지우지 않고 2주 둔다. 전환 뒤 새
@@ -30,6 +30,7 @@ ADR 0084 1단계("백업을 WAL로")를 ADR 0085(CloudNativePG 전환, 아직 Pr
 |---|---|---|---|
 | platform 설치(cert-manager·operator·plugin) | 1분 27초 | — | 운영은 Argo 수동 sync |
 | 1단계 import → Cluster healthy | 64~95초 | 2시간 19분 | 62GB 덤프가 Docker Desktop 호스트 프록시를 거쳐 98분. 복원 `-j8` 40분, ANALYZE 11초 |
+| 같은 사본을 직결 `pg_dump -Fd -j8` | — | 30분(11.6GB) | 프록시 없는 덤프 속도. 운영 덤프 추정의 근거 |
 | 대조(`verify-import.sh`) | 수십 초 | — | 표 79개 정확한 행 수, 역할, DB·스키마·표 134개·시퀀스 40개 권한, 정렬 순서 모두 일치 |
 | 2단계 접속 전환 | 수 초 | — | Service selector와 옛 Deployment replicas 0 |
 | migration Job / provisioning Job(새 DB, eatbid 비-superuser) | 9초 / 6초 | — | 둘 다 초록 |
@@ -39,9 +40,9 @@ ADR 0084 1단계("백업을 WAL로")를 ADR 0085(CloudNativePG 전환, 아직 Pr
 | 되돌리기(옛 Deployment Ready) | 23초 | — | 새 DB에 쓴 `app` 행을 옛 DB로 옮기기 38초 |
 | 기존 시간별 pg_dump 백업(새 DB 대상) | 49초 | — | `eatbid` 역할로 그대로 됨 |
 
-운영 추정: 덤프는 같은 노드의 파드끼리라 호스트 프록시가 없다(15~25분, 직결 실측으로 갱신 예정).
-복원 35~40분(2026-10-10 이전 때 41GB 복원 23분 실측과 비례), 앞뒤 확인·hook·접속 확인 30분 →
-**쓰기 정지 1.5~2시간**. 리허설에서 import가 만든 WAL은 약 690조각(11GB, gzip 전)이고 R2로 올라간다.
+운영 추정: 덤프는 같은 노드의 파드끼리라 호스트 프록시가 없어 직결 실측 30분과 같게 본다.
+복원 35~40분(2026-10-10 이전 때 41GB 복원 23분 실측과 비례), 앞뒤 확인·hook·접속 확인 30~40분 →
+**쓰기 정지 약 2시간(1시간 45분~2시간 15분)**. 리허설에서 import가 만든 WAL은 약 690조각(11GB, gzip 전)이고 R2로 올라간다.
 
 ## 3. 리허설이 찾은 함정과 매니페스트가 막은 방법
 
@@ -78,7 +79,7 @@ ADR 0084 1단계("백업을 WAL로")를 ADR 0085(CloudNativePG 전환, 아직 Pr
 
    cloudnative-pg·plugin-barman-cloud도 같은 두 줄. 각 Application이 `Synced/Healthy`이고
    `kubectl --context eatbid-prod -n cnpg-system get deploy`가 둘 다 Ready면 끝.
-7. **사장님께 점검 시각을 알린다**(사이트가 1.5~2시간 열리지 않는다).
+7. **사장님께 점검 시각을 알린다**(사이트가 약 2시간 열리지 않는다).
 
 ## 5. 전환 밤
 
@@ -91,7 +92,7 @@ ADR 0084 1단계("백업을 WAL로")를 ADR 0085(CloudNativePG 전환, 아직 Pr
 | 2 | **app `eatbid`의 auto-sync를 끈다** | `K -n argocd get application eatbid -o jsonpath='{.spec.syncPolicy.automated}'`가 비어 있음 |
 | 3 | 쓰기를 멈춘다: `K -n eatbid scale deploy/server deploy/web --replicas=0` | 두 Deployment 0/0. 옛 postgres는 1/1 그대로 |
 | 4 | **전환 커밋 PR 병합**: `infra/envs/prod/kustomization.yaml`의 components에 `postgres-cnpg`·`postgres-cnpg-switch`를 더하고 0번의 suspend를 되돌린다. 자동 릴리스가 `deploy/prod`를 옮긴다 | `deploy/prod`가 그 릴리스 커밋. auto-sync가 꺼져 있어 클러스터는 그대로 |
-| 5 | **1단계 손 적용**(그 릴리스 커밋의 파일): `K apply -f infra/components/postgres-cnpg/owner-secret.yaml` → `K -n eatbid get secret eatbid-pg-owner`가 생기면 `services.yaml`·`backup.yaml`·`cluster.yaml` 적용 | `K -n eatbid get cluster eatbid-pg -w`가 import 뒤 `Cluster in healthy state`. 50~65분. 진행은 `K -n eatbid logs -l cnpg.io/cluster=eatbid-pg -f` |
+| 5 | **1단계 손 적용**(그 릴리스 커밋의 파일): `K apply -f infra/components/postgres-cnpg/owner-secret.yaml` → `K -n eatbid get secret eatbid-pg-owner`가 생기면 `services.yaml`·`backup.yaml`·`cluster.yaml` 적용 | `K -n eatbid get cluster eatbid-pg -w`가 import 뒤 `Cluster in healthy state`. 65~75분. 진행은 `K -n eatbid logs -l cnpg.io/cluster=eatbid-pg -f` |
 | 6 | 권한을 옮기고 대조한다: `CTX=eatbid-prod bash tools/ops/cnpg-rehearsal/copy-database-acl.sh` → `CTX=eatbid-prod bash tools/ops/cnpg-rehearsal/verify-import.sh` | verify가 exit 0(모든 줄 "일치"), `data_checksums=on`, `archive_mode=on`, `/dev/shm` 1G |
 | 7 | **2단계 손 적용**: `K -n eatbid patch svc postgres --type json -p '[{"op":"replace","path":"/spec/selector","value":{"cnpg.io/cluster":"eatbid-pg","cnpg.io/instanceRole":"primary"}}]'` 다음 `K -n eatbid scale deploy/postgres --replicas=0` | `K -n eatbid get endpoints postgres`가 CNPG primary 파드 IP |
 | 8 | **auto-sync를 다시 켠다**. sync가 wave 순서대로 migration(1)·provisioning(2)·server·web(3)을 세우고 예약을 되살린다 | `{.spec.syncPolicy.automated}`가 `{"prune":true,"selfHeal":true}`, app `Synced/Healthy`, 두 hook Job Complete |
