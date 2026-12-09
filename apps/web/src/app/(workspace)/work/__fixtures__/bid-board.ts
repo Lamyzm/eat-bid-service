@@ -283,8 +283,20 @@ export const marketPickHead: Extract<
   ]
 };
 
-export const board: MyBidBoardV1Response = {
+const gimhae = {
+  codeValueId: '4901',
+  code: '15653',
+  scheme: 'eat:eligibility-area',
+  label: '경남/김해시'
+} as const;
+
+/** 사업장 지역으로 고른 응답이다(`areaBasis=business`, #419). 두 사업장 모두 지난 투찰에서 김해시 코드를 받았다. */
+export const board: Extract<MyBidBoardV1Response, { regionPreference: 'confirmed' }> = {
   regionPreference: 'confirmed',
+  businessAreas: [
+    { registeredBusinessId: '1', source: 'past-bids', eligibilityAreas: [gimhae] },
+    { registeredBusinessId: '2', source: 'past-bids', eligibilityAreas: [gimhae] }
+  ],
   asOf: '2026-10-21T10:00:00Z',
   closesBeforeDate: '2026-11-20',
   truncated: false,

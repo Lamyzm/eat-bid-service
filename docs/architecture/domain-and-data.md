@@ -26,11 +26,13 @@ review_trigger: authority-schema-identity-or-code-scheme-change
 권장 DB 역할은 `migrator`, `ingestor`, `projector`, `api`다. API는 `core`/`mart`를 읽고
 `app`만 쓴다. ingestor는 `ingest`만, projector는 검증된 `ingest`를 읽어 `core`/`mart`를 쓴다.
 
-dataplane이 `app`을 읽는 곳은 둘이다. `app`에는 쓰지 않는다.
+dataplane이 `app`을 읽는 곳은 셋이다. `app`에는 쓰지 않는다.
 
-- 학습 맞춤 값을 계산할 업체를 고르려고 스위치 표 `app.learned_pick_enablement`를 SELECT한다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 3).
-  고객이 아닌 업체의 값을 만들지 않으려는 읽기이므로 이 표 밖으로 넓히지 않는다. 사업자번호 → 업체 대조는 서버 한 곳에만 두고
-  dataplane은 스위치 줄의 업체 번호만 읽는다.
+- 학습 맞춤 값을 계산할 업체를 고르려고 계산 대상 view `app.learned_pick_value_target`을 SELECT한다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 6).
+  view는 이용권 × 등록 × 사업자번호 대조 × 학습 지정을 묶어 "이용권 계정의 학습 업체"를 내고, 소유자 권한으로 바닥 표를 읽으므로
+  dataplane은 이용권·사업장·지정 표 자체에 닿지 않는다. 규칙의 권위는 서버이고(대조 `registered-business-queries.ts`, 학습 업체
+  `number-holding.ts`) 서버 통합 시험이 view와 같은 답인지 묶는다. 옛 스위치 표 `app.learned_pick_enablement`의 SELECT는 값 지연
+  감시(`learned-pick-value-lag`)가 아직 읽어 남아 있다.
 - 15분 감시가 운영 알림을 보내려고 운영 사건 표 `app.operator_event`를 SELECT한다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 10).
   보낼 사실은 서버가 쓰는 순간 그 줄에 굳혀 두므로 사업장·이용권·계정 표는 열지 않는다.
 
@@ -415,13 +417,12 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **업체 번호는 등록 연결의 사본이 아니라 운영자가 고른 대상이다.** 등록의 core 연결은 저장하지 않고 읽을 때 파생한다(ADR 0032 §7).
   켤 때 운영자 경로가 그 워크스페이스의 등록 사업자 하나가 서버 대조로 그 업체에 이어지는지 확인하고, 읽을 때 서버가 다시
   대조해 끊겼으면 지금 계산식으로 물러선다.
-- **이 표가 값 계산 대상이다.** dataplane은 켜진 줄의 업체만 계산하므로(§7 학습 맞춤), 다른 워크스페이스를 켜는 일은 이 표의
-  한 줄이고 값은 다음 예약 실행부터 생긴다.
+- **이 표는 더 이상 값 계산 대상이 아니다(#379).** 계산 대상은 아래 계산 대상 view가 정한다. 값 지연 감시만 아직 이 표를 읽는다.
 
 #### 학습 지정과 연결 계정 결정 (`app.learned_pick_designation`, `app.business_number_link`)
 
 [ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 3·4가 스위치를 값 판정에서 빼면서 둔 두 표다. 운영자 경로만 쓴다. 값 판정은
-#377부터 학습 지정 표를 읽고, 연결 계정 결정 표는 #473부터 읽지 않는다. 계산 대상 view가 옮겨 가기 전(#379)까지는 위 스위치 표가 여전히 dataplane 계산 대상이다.
+#377부터 학습 지정 표를 읽고, 연결 계정 결정 표는 #473부터 읽지 않는다. dataplane 계산 대상도 #379부터 학습 지정을 읽는 view다(아래).
 
 - **학습 지정은 (계정, 업체, 정한 시각·운영자, 까닭, 닫은 시각·운영자, 닫게 한 연결 결정)이다.** 계정마다 지금 줄 하나(부분 unique)이고,
   바꾸면 앞 줄을 닫고 새 줄을 쓴다. 기록이 없는 계정은 그 계정이 값을 받는 첫 등록 사업장의 업체가 학습 업체이므로, 표에는 그 기본과
@@ -436,6 +437,10 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **값 판정(#377, #473에서 고침):** 같은 번호가 다른 계정에 있어도 값을 막지 않는다. 이용권 계정은 등록한 업체 값을 모두 받고
   이용권 발급·연장도 막지 않는다. 운영자는 고객 화면 사업장 줄에서 같은 번호 고객을 보고 사업장을 빼거나 이용권을 해지한다.
   연결 계정 결정 표와 운영 API는 남아 있지만 값에 영향이 없다(다시 막을 기준은 ADR 0089 결정 3).
+- **계산 대상 view(`app.learned_pick_value_target`, #379):** 이용권이 지금 살아 있는 계정(`[시작, 끝)`, 취소 안 됨)마다 학습 업체 한 줄
+  (계정, 등록 사업장, 업체, `designated`/`first-business`)이다. 사업자번호는 서버와 같은 두 표기 정확 대조로 업체에 잇고, 업체가 둘
+  이상이거나 아직 관측되지 않은 번호는 건너뛴다. 같은 번호가 다른 계정에 있어도 빼지 않는다(#473). 표가 아니라 view인 이유는 등록 뒤
+  처음 관측된 업체와 기간이 끝난 이용권이 쓰기 없이도 다음 읽기에 반영돼야 해서다. dataplane은 업체를 중복 없이 골라 계산한다.
 - **학습 업체가 아닌 사업장의 값(사용자 결정 A, 2026-12-09):** 그 사업장들을 등록 순으로 세워 집 안 맞춤의 낮은 금액부터 1·2번 자리를
   주고, 셋째부터는 예비 자리를 차례로 준다. 하나뿐이면 한 장(`single`)이다. 한 집 사업장끼리 같은 금액을 받지 않는다.
 
@@ -747,15 +752,16 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
 않던 죽은 코호트 축이라 같은 판에서 지웠다 — 품목 코호트가 필요해지면 새 calc_version에서 명시 축으로 다시 세운다
 (PDR-0004: 품목은 코호트를 좁히지 않는다).
 
-**학습 맞춤 mart 둘([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md)).** 연구 실험실의 학습 모형 K2를 옮긴 것이고 둘 다 core 사실과 스위치 표에서
-만든다.
+**학습 맞춤 mart 둘([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md)).** 연구 실험실의 학습 모형 K2를 옮긴 것이고 core 사실과 계산 대상 view에서
+만든다. 값 build마다 대상 업체의 결과를 부속 표 하나에 남긴다.
 
 | 표 | grain | 만드는 곳 | 읽는 자리 |
 |---|---|---|---|
 | `mart.learned_pick_model` | `(build_id)` — 개찰 달 하나에 쓸 모형 한 벌 | 매달 3일 `learned-pick-train` | 값 계산, 응답 근거(판·학습 창·검증 달 비율) |
 | `mart.learned_pick_value` | `(build_id, supplier_party_id, auction_attempt_id)` | 매일 17:10·21:10 KST `learned-pick-values` | 넣을 공고의 하한 90% 줄 |
+| `mart.learned_pick_value_firm` | `(build_id, supplier_party_id)` — 대상 업체마다 `computed`/`below-memory-minimum` | 값 build와 같은 채움 transaction | 운영 화면 사업장 줄의 값 종류(`학습 값`/`계산식 값 · 투찰 기록 적음`), 값 build 멱등 판단 |
 
-값 표는 스위치가 켜진 업체와 마감 전 하한 90% 공고 전부의 짝만 담는다. 아래 업체 성적표를 미룬 것과 같은 이유로 전국 업체의
+값 표는 계산 대상 업체(이용권 계정의 학습 업체)와 마감 전 하한 90% 공고 전부의 짝만 담는다. 아래 업체 성적표를 미룬 것과 같은 이유로 전국 업체의
 값을 만들지 않고, 자리 지역으로 좁히지 않아 자리 기간과 엮이지 않는다. 줄마다 계산에 쓴 `auction_revision_id`를 남기고, 서버는
 그 개정본과 지금 최신 개정본(관측 번호 순, ADR 0065)의 K2 입력 열이 모두 같을 때만 쓴다 — 개정본 번호는 상세를 다시 받을
 때마다 바뀌므로 비교하지 않는다. 금액은 저장하지 않는다 — 서버가 배수와 그때의 기초금액·하한율로 만든다.

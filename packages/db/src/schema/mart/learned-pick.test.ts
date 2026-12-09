@@ -3,6 +3,7 @@ import { getTableConfig } from "drizzle-orm/pg-core";
 
 import { learnedPickModel } from "./learned-pick-model";
 import { learnedPickValue } from "./learned-pick-value";
+import { learnedPickValueFirm } from "./learned-pick-value-firm";
 import {
   checkNames,
   columnNames,
@@ -125,5 +126,29 @@ describe("학습 맞춤 값 표 스키마", () => {
     }
     // 두 mart 이름이 build 원장의 허용 목록에 들어가야 build를 열 수 있다.
     expect(sql).toContain("'learned_pick_model', 'learned_pick_value'");
+  });
+});
+
+describe("학습 맞춤 값 build의 업체 결과 표 스키마", () => {
+  test("한 줄은 (build, 업체)이고 결과는 계산함·기억 모자람 둘뿐이다", () => {
+    const config = getTableConfig(learnedPickValueFirm);
+
+    expect(config.schema).toBe("mart");
+    expect(config.name).toBe("learned_pick_value_firm");
+    expect(columnNames(learnedPickValueFirm)).toEqual(["build_id", "supplier_party_id", "outcome"]);
+    // 한 업체가 한 build에서 두 결과를 갖지 못하게 PK가 지킨다.
+    expect(config.primaryKeys.map((key) => key.columns.map((column) => column.name))).toEqual([
+      ["build_id", "supplier_party_id"],
+    ]);
+    expect(checkNames(learnedPickValueFirm)).toContain("learned_pick_value_firm_outcome_known");
+    expect(foreignKeyColumnSets(learnedPickValueFirm)).toEqual([{ columns: ["build_id"], foreignTable: "build" }]);
+    expect(forbiddenMartColumns(learnedPickValueFirm)).toEqual([]);
+  });
+
+  test("값 줄과 같이 building build에만 쓰게 하는 trigger를 붙인다", () => {
+    const sql = migrationSql("20261209163642_learned_pick_value_target");
+
+    expect(sql).toContain(`CREATE TRIGGER "learned_pick_value_firm_build_is_building"`);
+    expect(sql).toContain(`ON "mart"."learned_pick_value_firm"`);
   });
 });
