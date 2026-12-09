@@ -28,6 +28,13 @@ export interface SafeErrorRecord {
   readonly errorName: "Error" | "TypeError" | "SyntaxError" | "RangeError" | "URIError";
   readonly errorCode?: string;
   readonly stackFrames: readonly ("application" | "dependency" | "runtime")[];
+  /**
+   * 내장 이름 밖의 오류 class 이름(`ProcurementDependencyUnavailable`)이다. 코드 식별자 꼴만 싣는다 — message는 SQL 값·사용자 입력을
+   * 담을 수 있어 싣지 않고, class 이름과 아래 `origin`만으로 503의 원인 자리를 가린다(#445).
+   */
+  readonly errorClass?: string;
+  /** 첫 application frame의 파일 이름과 줄(`postgres-row-values.js:21`)이다. 경로·함수 인자는 싣지 않는다. */
+  readonly origin?: string;
   readonly causeClassification?: "error" | "non_error";
   readonly cause?: SafeErrorRecord;
 }
@@ -91,6 +98,35 @@ function stackFrameClassifications(error: Error): SafeErrorRecord["stackFrames"]
   }));
 }
 
+const CODE_IDENTIFIER = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const FRAME_ORIGIN = /([A-Za-z0-9_.-]{1,96}\.(?:[cm]?js|ts)):(\d{1,6}):\d{1,6}\)?$/;
+
+function errorClassOf(error: Error, name: SafeErrorRecord["errorName"]): string | undefined {
+  let className: unknown;
+  try {
+    className = error.constructor?.name;
+  } catch {
+    return undefined;
+  }
+  return typeof className === "string" && className !== name && CODE_IDENTIFIER.test(className) ? className : undefined;
+}
+
+function originOf(error: Error): string | undefined {
+  let stack: string | undefined;
+  try {
+    stack = error.stack;
+  } catch {
+    return undefined;
+  }
+  if (typeof stack !== "string") return undefined;
+  for (const frame of stack.split(/\r?\n/).slice(1, 9)) {
+    if (frame.includes("node:") || frame.includes("node_modules")) continue;
+    const match = FRAME_ORIGIN.exec(frame.trim());
+    if (match) return `${match[1]}:${match[2]}`;
+  }
+  return undefined;
+}
+
 export function serializeSafeError(error: unknown, depth = 0): SafeErrorRecord {
   // message, header, body, 원문 stack frame은 신뢰할 수 없어 이름·허용 코드·프레임 분류만 남긴다.
   if (!(error instanceof Error)) {
@@ -106,9 +142,14 @@ export function serializeSafeError(error: unknown, depth = 0): SafeErrorRecord {
     ? undefined
     : cause instanceof Error ? "error" as const : "non_error" as const;
   const code = errorCode(error);
+  const name = errorName(error);
+  const errorClass = errorClassOf(error, name);
+  const origin = originOf(error);
   return Object.freeze({
-    errorName: errorName(error),
+    errorName: name,
     ...(code ? { errorCode: code } : {}),
+    ...(errorClass ? { errorClass } : {}),
+    ...(origin ? { origin } : {}),
     stackFrames: stackFrameClassifications(error),
     ...(causeClassification ? { causeClassification } : {}),
     ...(cause instanceof Error && depth < 2 ? { cause: serializeSafeError(cause, depth + 1) } : {}),
@@ -176,6 +217,18 @@ export class RedactingJsonLogger implements LoggerService {
       status: fields.status,
       errorCode: fields.errorCode,
       ...(fields.error === undefined ? {} : serializeSafeError(fields.error)),
+    });
+  }
+
+  /**
+   * handler가 던진 503의 원인이다. 완료 로그는 상태와 code만 싣고 거부 로그는 guard가 끊은 요청만 맡으므로, 이 줄이 없으면 handler의
+   * 503은 원인 없이 사라진다(#445). 분류형 오류만 남긴다.
+   */
+  dependencyFailure(fields: DefectFields): void {
+    this.emit("warn", "request_dependency_unavailable", {
+      requestId: fields.requestId,
+      route: fields.route,
+      ...serializeSafeError(fields.error),
     });
   }
 
