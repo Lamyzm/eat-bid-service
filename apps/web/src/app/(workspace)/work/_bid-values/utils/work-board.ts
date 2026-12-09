@@ -147,7 +147,8 @@ function ruleValue(row: BidBoardRowWire, name: string, order: number): BusinessV
   if (cell.state !== 'applicable')
     return { name, value: null, reason: RULE_REASONS[cell.reasons[0]!] };
   const value = positionValue(cell.positions.find((entry) => entry.order === order));
-  return { name, value, reason: value === null ? NO_POSITION : null };
+  // 규칙은 섰지만 이 순번 자리가 없다. 기다려도 오지 않는 값이라 계산 전이 아니다.
+  return { name, value, reason: value === null ? NOT_OFFERED : null };
 }
 
 function marketMonth(head: MarketHead): number {
@@ -184,7 +185,7 @@ function month90Values(response: Confirmed, names: readonly string[]): BusinessV
     return {
       name,
       value,
-      reason: headReason === undefined ? NO_POSITION : MARKET_REASONS[headReason]
+      reason: headReason === undefined ? NOT_OFFERED : MARKET_REASONS[headReason]
     };
   });
 }
