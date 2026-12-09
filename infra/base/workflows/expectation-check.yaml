@@ -47,6 +47,10 @@ spec:
             # 복제하지 않으려고 물어보는 방향을 밖에서 안으로 잡았다. 값이 비면 그 기대는 평가하지 않는다.
             - name: EATBID_GITHUB_REPOSITORY
               value: Lamyzm/eat-bid-service
+            # 운영 알림(새 고객·아침 한 통)의 링크 주소다(ADR 0089 결정 10). 서버의 공개 주소(BETTER_AUTH_URL)와 같아야 텔레그램에서 연
+            # 링크가 운영 고객 화면으로 간다 — infra/tests/test_monitoring_contract.py가 둘을 맞춘다.
+            - name: EATBID_PUBLIC_WEB_ORIGIN
+              value: https://eatbid.net
             # 읽기만 한다. dataplane 역할은 ingest·core에 쓰기 권한이 있지만 감시 질의는 select뿐이다.
             - name: DATABASE_URL
               valueFrom:

@@ -67,6 +67,7 @@ from eatbid.monitoring.github import WorkflowExpectation, evaluate_workflows
 from eatbid.monitoring.heartbeat import beat
 from eatbid.monitoring.ledger import PostgresViolationLedger
 from eatbid.monitoring.notify import send_telegram
+from eatbid.monitoring.operator_alerts import OperatorAlertLedger, run_operator_alerts
 from eatbid.monitoring.round import record_round
 from eatbid.monitoring.runner import (
     MonitoringResult,
@@ -1095,6 +1096,24 @@ class _MonitoringRunner:
             probes=self._probes(),
             record_round=lambda metrics: record_round(self._execute, metrics),
             status_sources=self._status_sources(),
+        )
+        # 운영 알림은 위반 회차가 끝난 뒤에 보낸다. 위반 판정이 운영 사건 질의의 실패에 막히지 않게 하고, 그래도 실패는 예외로 올려 아래
+        # 심장박동에 닿지 않게 한다 — 새 고객이 조용히 묻히는 것을 바깥이 안다.
+        origin = self._config.public_web_origin
+        operator = run_operator_alerts(
+            ledger=OperatorAlertLedger(
+                query=self._run_query,
+                mutate=self._mutate,
+                environment=self._config.environment_name,
+            ),
+            notify=self._notify,
+            origin=str(origin) if origin is not None else None,
+            now=datetime.now(UTC),
+        )
+        result = replace(
+            result,
+            operator_new_customers=operator.new_customers,
+            operator_morning_sent=operator.morning_sent,
         )
         # 회차가 끝까지 끝난 뒤에만 밖에 신호를 보낸다. 위에서 예외가 나면(텔레그램 전송 실패, 상태 문서
         # 기록 실패) 여기에 닿지 않고, 그러면 바깥이 신호 끊김으로 알린다 — 그것이 의도다.

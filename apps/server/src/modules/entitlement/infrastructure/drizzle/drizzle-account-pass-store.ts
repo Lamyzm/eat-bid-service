@@ -15,6 +15,8 @@ import type {
   LockedAccountPasses,
   StoredAccountPass,
 } from "../../application/account-pass-store";
+import { recordAccountPassChanged } from "../../../account/infrastructure/drizzle/operator-event-queries";
+import { firstBusinessEatFirmName } from "../../../account/infrastructure/drizzle/registered-business-queries";
 import type { SeatAssignmentDatabase } from "./drizzle-seat-assignment-store";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { instantOf, rows, utc } from "./market-seat-admin-sql";
@@ -167,6 +169,9 @@ function at(instant: Temporal.Instant): SQL {
 }
 
 class DrizzleLockedAccountPasses implements LockedAccountPasses {
+  /** 이 거래에서 이 계정의 이용권 줄을 하나라도 바꿨는가. 바꾼 계정만 운영 사건을 남긴다 — 건너뛴 일괄 연장 계정은 일어난 일이 없다. */
+  changed = false;
+
   constructor(
     private readonly transaction: SeatAssignmentDatabase,
     private readonly workspaceId: bigint,
@@ -174,6 +179,7 @@ class DrizzleLockedAccountPasses implements LockedAccountPasses {
   ) {}
 
   async insert(input: Parameters<LockedAccountPasses["insert"]>[0]): Promise<void> {
+    this.changed = true;
     const [row] = rows<{ readonly account_pass_id: string }>(await this.transaction.execute(sql`
       insert into app.account_pass
         (workspace_id, starts_at, ends_at, reason, payer_name, memo, request_id, created_by_principal_id, created_at)
@@ -195,6 +201,7 @@ class DrizzleLockedAccountPasses implements LockedAccountPasses {
   }
 
   async cancel(input: Parameters<LockedAccountPasses["cancel"]>[0]): Promise<void> {
+    this.changed = true;
     await this.transaction.execute(sql`
       update app.account_pass
          set canceled_at = ${at(input.actor.at)}, canceled_by_principal_id = ${input.actor.principalId}::bigint
@@ -215,6 +222,7 @@ class DrizzleLockedAccountPasses implements LockedAccountPasses {
 
   async terminate(input: Parameters<LockedAccountPasses["terminate"]>[0]): Promise<void> {
     for (const change of input.changes) {
+      this.changed = true;
       await this.transaction.execute(sql`
         update app.account_pass set ends_at = ${at(change.nextEndsAt)}
          where account_pass_id = ${change.accountPassId}::bigint and workspace_id = ${this.workspaceId}::bigint
@@ -272,7 +280,7 @@ export class DrizzleAccountPassStore implements AccountPassStore {
     return this.database.transaction(async (transaction) => {
       // 번호 순으로 잠가야 계정이 겹치는 두 일괄 연장이 서로를 기다리며 멈추지 않는다.
       const ordered = [...workspaceIds].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
-      const locked = new Map<bigint, LockedAccountPasses>();
+      const locked = new Map<bigint, DrizzleLockedAccountPasses>();
       for (const workspaceId of ordered) {
         const [found] = rows<{ readonly found: number }>(await transaction.execute(sql`
           select 1 as found from app.workspace where workspace_id = ${workspaceId}::bigint for update
@@ -280,7 +288,14 @@ export class DrizzleAccountPassStore implements AccountPassStore {
         if (found === undefined) continue;
         locked.set(workspaceId, new DrizzleLockedAccountPasses(transaction, workspaceId, await history(transaction, workspaceId)));
       }
-      return work(locked);
+      const result = await work(locked);
+      // 운영 사건은 같은 거래 안에서, 그 계정의 이용권 줄을 다 바꾼 뒤에 남긴다(ADR 0089 결정 10). 담는 끝이 이 거래의 최종 상태여야 만료 알림이
+      // 맞는 날을 말하고, 거래가 되감기면 사건도 함께 사라진다. 보내기는 감시의 몫이라 서버는 줄만 쓴다(AGENTS 9).
+      for (const [workspaceId, passes] of locked) {
+        if (!passes.changed) continue;
+        await recordAccountPassChanged(transaction, workspaceId, await firstBusinessEatFirmName(transaction, workspaceId));
+      }
+      return result;
     });
   }
 }
