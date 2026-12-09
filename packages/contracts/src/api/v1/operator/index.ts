@@ -1,3 +1,5 @@
+export * from "./account-pass.operations";
+export * from "./account-pass.resource";
 export * from "./firm.operations";
 export * from "./firm.resource";
 export * from "./learned-pick.operations";
