@@ -33,6 +33,7 @@ describe("mart.build 스키마", () => {
       "computed_at",
       "fill_started_at",
       "fill_finished_at",
+      "projecting_publication_count",
       "activated_at",
       "superseded_at",
       "row_count",

@@ -7,6 +7,10 @@ from urllib.parse import urlsplit
 from pydantic import AnyHttpUrl, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from eatbid.core.postgres_projection_progress import (
+    DEFAULT_PUBLICATION_PROJECTION_BATCH_SIZE,
+)
+
 
 class ApplicationSettings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -54,6 +58,14 @@ class ApplicationSettings(BaseSettings):
     source_page_budget: int = Field(
         100, validation_alias="SOURCE_PAGE_BUDGET", ge=1, le=10_000
     )
+    # 발행 하나를 core에 반영할 때 거래 하나가 커밋하는 공고 회차 수(ADR 0084 결정 1). 0은 발행 하나를 거래 하나로
+    # 반영하는 옛 동작이며 되돌리기 스위치다. 기본값의 근거는 `postgres_projection_progress`에 있다.
+    publication_projection_batch_size: int = Field(
+        DEFAULT_PUBLICATION_PROJECTION_BATCH_SIZE,
+        validation_alias="PUBLICATION_PROJECTION_BATCH_SIZE",
+        ge=0,
+        le=100_000,
+    )
     # 왜: 재시도 상한은 manifest가 아니라 설정이 소유한다. 한 pod가 소스를 붙잡는 시간이 늘어나면
     # source semaphore 뒤의 다른 실행이 밀리므로 횟수와 총 대기 시간을 함께 bounded로 둔다.
     # 기본값의 근거: 총 30초 예산은 2026-09-07~09 backfill에서 몇 초짜리 소스 흔들림에도 한 달 창을
@@ -92,6 +104,12 @@ class ApplicationSettings(BaseSettings):
     # 친다(monitoring/heartbeat.py).
     heartbeat_url: SecretStr | None = Field(
         None, validation_alias="EATBID_HEARTBEAT_URL", repr=False
+    )
+
+    # 운영 알림(새 고객·아침 한 통)의 링크가 가리키는 공개 web 주소다(ADR 0089 결정 10). 감시만 쓰며, 비어 있으면 링크 줄 없이 보낸다 — 링크가
+    # 없다고 알림을 막으면 새 고객을 모르는 쪽이 더 나쁘다.
+    public_web_origin: AnyHttpUrl | None = Field(
+        None, validation_alias="EATBID_PUBLIC_WEB_ORIGIN"
     )
 
     @field_validator("database_url")

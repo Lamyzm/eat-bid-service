@@ -18,9 +18,9 @@ import type {
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
 import type { BidRate } from "@eatbid/domain";
 import {
-  factOf,
   latestSoloBidCte,
   ledgerRoundsCte,
+  roundFactOf,
   rowsOf,
   usableRate,
   windowPredicate,
@@ -122,10 +122,9 @@ export function submittedAreasQuery(
 }
 
 function areaFactOf(row: AreaFactRow): AreaAnalysisFactRecord {
-  // 명단 업체가 없는 회차 줄은 업체 칸만 비어 있다. 회차 칸은 장부 사실과 같은 변환을 쓴다.
-  const fact = factOf({ ...row, supplier_party_id: row.supplier_party_id ?? "0" });
+  // 명단 업체가 없는 회차 줄은 업체 칸만 비어 있다. 회차 칸은 장부 사실과 같은 변환을 쓰고, 업체 칸은 null로 둔다(#445).
   return {
-    ...fact,
+    ...roundFactOf(row),
     supplierPartyId: row.supplier_party_id === null ? null : bigintValue(row.supplier_party_id),
     supplierLabel: observedLabel(row.supplier_label),
   };

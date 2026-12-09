@@ -25,7 +25,7 @@ import type { RegionPreferenceRepository } from "./modules/account/application/r
 import type { ContactRepository } from "./modules/account/application/contact-repository";
 import { AccountModule } from "./modules/account/account.module";
 import { EntitlementModule } from "./modules/entitlement/entitlement.module";
-import type { AccountPassStore } from "./modules/entitlement/application/account-pass-store";
+import type { AccountPassReader, AccountPassStore } from "./modules/entitlement/application/account-pass-store";
 import type { MarketSeatAdminStore } from "./modules/entitlement/application/market-seat-admin-store";
 import type { SeatAssignmentStore } from "./modules/entitlement/application/seat-assignment-store";
 import type { OperatorFirmReader } from "./modules/procurement/application/operator-firm-reader";
@@ -33,6 +33,7 @@ import type { BusinessAreaReader } from "./modules/procurement/application/busin
 import type { OperatorCustomerReader } from "./modules/account/application/operator-customer-reader";
 import type { OperatorRecentFirmStore } from "./modules/procurement/application/operator-recent-firm-store";
 import type { LearnedPickReader } from "./modules/procurement/application/learned-pick-reader";
+import type { LearnedPickDesignationStore } from "./modules/procurement/application/learned-pick-designation-store";
 import type { LearnedPickSwitchStore } from "./modules/procurement/application/learned-pick-switch-store";
 import { ProcurementModule } from "./modules/procurement/procurement.module";
 import { ReferenceModule } from "./modules/reference/reference.module";
@@ -67,6 +68,7 @@ export class AppModule {
           regionPreferenceRepository: runtime.regionPreferenceRepository,
           contactRepository: runtime.contactRepository,
           accountPassStore: runtime.accountPassStore,
+          accountPassReader: runtime.accountPassReader,
           marketSeatAdminStore: runtime.marketSeatAdminStore,
           seatAssignmentStore: runtime.seatAssignmentStore,
           operatorFirmReader: runtime.operatorFirmReader,
@@ -75,6 +77,7 @@ export class AppModule {
           operatorRecentFirmStore: runtime.operatorRecentFirmStore,
           learnedPickReader: runtime.learnedPickReader,
           learnedPickSwitchStore: runtime.learnedPickSwitchStore,
+          learnedPickDesignationStore: runtime.learnedPickDesignationStore,
         }),
         AuthModule.forRuntime({ sessionAuthenticator: runtime.sessionAuthenticator ?? null }),
         HealthModule.forState(runtime.readiness),
@@ -106,6 +109,7 @@ export interface AppModuleRuntime {
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
   readonly contactRepository?: ContactRepository;
   readonly accountPassStore?: AccountPassStore;
+  readonly accountPassReader?: AccountPassReader;
   readonly marketSeatAdminStore?: MarketSeatAdminStore;
   readonly seatAssignmentStore?: SeatAssignmentStore;
   readonly operatorFirmReader?: OperatorFirmReader;
@@ -114,6 +118,7 @@ export interface AppModuleRuntime {
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly learnedPickReader?: LearnedPickReader;
   readonly learnedPickSwitchStore?: LearnedPickSwitchStore;
+  readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
   readonly connection?: ManagedDatabase;
   readonly sessionAuthenticator?: SessionAuthenticator | null;
   readonly testOnlyImports?: readonly Type[];

@@ -109,6 +109,10 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     }
     // guard가 끊은 요청은 완료 interceptor에 닿지 않아 여기가 유일한 기록 지점이다. interceptor가 이미
     // 맡은 응답(pipe·handler가 던진 예외)은 finish 시점에 완료 로그가 남으므로 여기서 다시 남기지 않는다.
+    if (completionLogClaimed(response) && problem.status === 503) {
+      // handler가 던진 503은 완료 로그가 상태만 남긴다. 원인 분류를 따로 남겨야 늘 실패하는 의존성을 가린다(#445).
+      this.logger.dependencyFailure({ requestId: problem.requestId, route: routeTemplate(request), error: exception });
+    }
     if (!completionLogClaimed(response)) {
       this.logger.rejection({
         requestId: problem.requestId,

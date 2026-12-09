@@ -11,8 +11,8 @@ import type { AuctionReader, AuctionRecord } from "../modules/procurement/applic
 import { auctionId } from "../modules/procurement/domain/auction-id";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
-import { seatAssignmentStoreHeldBy } from "../../fixtures/amount-access.fixture";
-import type { SeatAssignmentStore } from "../modules/entitlement/application/seat-assignment-store";
+import { accountPassReaderFor } from "../../fixtures/amount-access.fixture";
+import type { AccountPassReader } from "../modules/entitlement/application/account-pass-store";
 
 const environment = parseEnvironment({
   NODE_ENV: "test",
@@ -62,8 +62,8 @@ async function withServer(
   options: {
     readonly reader?: AuctionReader;
     readonly grants: OperatorGrantReader;
-    /** 공고 배정이다. 주지 않으면 요청 워크스페이스(7)가 공고를 맡았다. */
-    readonly seats?: SeatAssignmentStore;
+    /** 계정 이용권이다. 주지 않으면 요청 계정(7)이 지금 이용권을 가졌다. */
+    readonly passes?: AccountPassReader;
   },
   run: (server: Server) => Promise<void>,
 ): Promise<void> {
@@ -74,7 +74,7 @@ async function withServer(
     auctionReader: options.reader ?? { findById: async () => auction },
     accountRepository,
     operatorGrantReader: options.grants,
-    seatAssignmentStore: options.seats ?? seatAssignmentStoreHeldBy(7n),
+    accountPassReader: options.passes ?? accountPassReaderFor([7n]),
     sessionAuthenticator: signedInSessionAuthenticator,
   });
   const server = await runtime.listen(0, "127.0.0.1");
@@ -138,7 +138,7 @@ describe("추천 투찰가 HTTP 경계", () => {
     });
   });
 
-  test("운영자 권한은 묻지 않고, 공고를 맡은 워크스페이스면 운영자가 아니어도 금액을 받는다", async () => {
+  test("운영자 권한은 묻지 않고, 이용권이 있는 계정이면 운영자가 아니어도 금액을 받는다", async () => {
     let asked = 0;
     const broken: OperatorGrantReader = { hasActiveGrant: async () => { asked++; throw new Error("private grant failure"); } };
     await withServer({ grants: broken }, async (server) => {
@@ -149,9 +149,9 @@ describe("추천 투찰가 HTTP 경계", () => {
     });
   });
 
-  test("공고를 맡지 않은 워크스페이스는 운영자여도 응답 모양을 바꾸지 않고 FORBIDDEN 403이며 까닭을 흘리지 않는다", async () => {
-    for (const seats of [seatAssignmentStoreHeldBy(null), seatAssignmentStoreHeldBy(99n, [7n, 99n])]) {
-      await withServer({ grants: granted, seats }, async (server) => {
+  test("이용권이 없는 계정은 운영자여도 응답 모양을 바꾸지 않고 FORBIDDEN 403이며 까닭을 흘리지 않는다", async () => {
+    for (const passes of [accountPassReaderFor([]), accountPassReaderFor([99n])]) {
+      await withServer({ grants: granted, passes }, async (server) => {
         const response = await request(server).get(path);
         expect(response.status).toBe(403);
         expect(response.headers["content-type"]).toContain("application/problem+json");

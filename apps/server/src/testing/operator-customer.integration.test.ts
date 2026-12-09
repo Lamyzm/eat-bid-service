@@ -7,8 +7,11 @@ import { observedBusinessNumber, unobservedBusinessNumber, withAccountDatabase }
 import { AdministerAccountPasses } from "../modules/entitlement/application/administer-account-passes";
 import { DrizzleAccountPassStore } from "../modules/entitlement/infrastructure/drizzle/drizzle-account-pass-store";
 import type { SeatAssignmentDatabase } from "../modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
+import { NumberLinkWaitReader } from "../modules/entitlement/infrastructure/number-link-wait-reader";
 import { BrowseOperatorCustomers } from "../modules/account/application/browse-operator-customers";
 import type { AccountDatabase } from "../modules/account/infrastructure/drizzle/account-sql";
+import { DrizzleNumberLinkStore } from "../modules/procurement/infrastructure/drizzle/drizzle-number-link-store";
+import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { DrizzleOperatorCustomerReader } from "../modules/account/infrastructure/drizzle/drizzle-operator-customer-reader";
 
 type Sql = { unsafe: (query: string) => Promise<Array<Record<string, unknown>>> };
@@ -60,9 +63,14 @@ async function operator(api: Sql): Promise<bigint> {
 
 function setup(api: Sql, clock: Clock) {
   const database = drizzle({ client: api as never });
+  const snapshot = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
   return {
     browse: new BrowseOperatorCustomers(new DrizzleOperatorCustomerReader(database as unknown as AccountDatabase), clock),
-    passes: new AdministerAccountPasses(new DrizzleAccountPassStore(database as unknown as SeatAssignmentDatabase), clock),
+    passes: new AdministerAccountPasses(
+      new DrizzleAccountPassStore(database as unknown as SeatAssignmentDatabase),
+      new NumberLinkWaitReader(snapshot, new DrizzleNumberLinkStore()),
+      clock,
+    ),
   };
 }
 

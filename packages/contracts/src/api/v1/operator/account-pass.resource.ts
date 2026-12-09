@@ -137,6 +137,8 @@ export const accountPassRejectionSchema = z.discriminatedUnion("reason", [
   z.strictObject({ reason: z.literal("termination-in-past") }),
   z.strictObject({ reason: z.literal("termination-after-pass-end"), endsAt: instantTextSchema }),
   z.strictObject({ reason: z.literal("memo-required") }),
+  // 같은 사업자번호를 먼저 등록한 계정이 있고 연결 계정이 아직 정해지지 않았다. 연결 계정을 정한 뒤 다시 발급·연장한다(ADR 0089 결정 3).
+  z.strictObject({ reason: z.literal("number-link-pending") }),
 ]).meta({ id: "AccountPassRejection" });
 
 export const accountPassCommandResultSchema = z.discriminatedUnion("kind", [

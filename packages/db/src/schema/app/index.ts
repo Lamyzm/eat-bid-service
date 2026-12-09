@@ -10,6 +10,7 @@ export * from "./filter-combinations.js";
 export * from "./learned-pick-designations.js";
 export * from "./learned-pick-enablement.js";
 export * from "./market-seats.js";
+export * from "./operator-events.js";
 export * from "./operator-grants.js";
 export * from "./operator-recent-firms.js";
 export * from "./principals.js";
