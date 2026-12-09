@@ -25,7 +25,7 @@ for (const screen of SCREENS) {
     await expect(page.getByRole('button', { name: '다시 시도' })).toBeVisible();
     await expect(page.getByRole('heading', { name: screen.heading, level: 1 })).toBeVisible();
     await expect(page.getByRole('button', { name: '명령 검색' })).toBeVisible();
-    const menu = page.getByRole('navigation', { name: '운영', exact: true });
+    const menu = page.getByRole('navigation', { name: '운영 메뉴', exact: true });
     await expect(menu.getByRole('link', { name: '고객' })).toBeVisible();
     await expect(menu.getByRole('link', { name: '설정' })).toBeVisible();
   });

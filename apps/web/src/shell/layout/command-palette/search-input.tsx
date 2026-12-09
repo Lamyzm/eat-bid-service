@@ -15,13 +15,12 @@ export default function SearchInput() {
     <Button
       variant='outline'
       interaction='quiet'
-      aria-label='명령 검색'
       aria-keyshortcuts='Control+K Meta+K'
       className='h-10 w-full justify-start gap-2 bg-background px-3 font-normal text-ink-3 md:w-64'
       onClick={openPalette}
     >
       <Icons.search aria-hidden className='size-4' />
-      <span className='text-label'>메뉴 찾기</span>
+      <span className='text-label'>명령 검색</span>
       <KbdGroup aria-hidden className='ms-auto hidden sm:inline-flex'>
         <Kbd>Ctrl</Kbd>
         <Kbd>K</Kbd>

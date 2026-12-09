@@ -15,6 +15,41 @@ interface TablePaginationProps {
   readonly onPage: (page: number) => void;
 }
 
+/**
+ * 끝에 닿은 단추는 `disabled`가 아니라 `aria-disabled`로 둔다. `마지막 쪽`을 누른 순간 그 단추가 `disabled`가 되면 초점이 body로
+ * 떨어져 키보드 사용자가 자리를 잃는다. 누름은 여기서 무시한다.
+ */
+function PageButton({
+  label,
+  target,
+  blocked,
+  onPage,
+  className,
+  children
+}: {
+  readonly label: string;
+  readonly target: number;
+  readonly blocked: boolean;
+  readonly onPage: (page: number) => void;
+  readonly className?: string;
+  readonly children: React.ReactNode;
+}) {
+  return (
+    <Button
+      variant='outline'
+      size='icon'
+      aria-label={label}
+      aria-disabled={blocked || undefined}
+      className={className}
+      onClick={() => {
+        if (!blocked) onPage(target);
+      }}
+    >
+      {children}
+    </Button>
+  );
+}
+
 export function TablePagination({ page, pageSize, total, onPage }: TablePaginationProps) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const first = total === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -23,54 +58,40 @@ export function TablePagination({ page, pageSize, total, onPage }: TablePaginati
   const atEnd = page >= pages;
   return (
     <nav
-      aria-label='쪽'
+      aria-label='쪽 이동'
       className='flex flex-wrap items-center justify-between gap-3 px-3.5 py-3 text-label text-ink-3'
     >
       <span className='tabular-nums'>
-        {first}–{last} / {total}
+        전체 {total} 가운데 {first}–{last}
       </span>
       <span className='flex items-center gap-1.5'>
-        <span className='me-2 font-semibold text-ink-2 tabular-nums'>
-          {page} / {pages}쪽
+        <span aria-live='polite' className='me-2 font-semibold text-ink-2 tabular-nums'>
+          {page}쪽 / 전체 {pages}쪽
         </span>
-        <Button
-          variant='outline'
-          size='icon'
-          aria-label='첫 쪽'
-          disabled={atStart}
+        <PageButton
+          label='첫 쪽'
+          target={1}
+          blocked={atStart}
+          onPage={onPage}
           className='hidden sm:inline-flex'
-          onClick={() => onPage(1)}
         >
           <Icons.chevronsLeft aria-hidden />
-        </Button>
-        <Button
-          variant='outline'
-          size='icon'
-          aria-label='이전 쪽'
-          disabled={atStart}
-          onClick={() => onPage(page - 1)}
-        >
+        </PageButton>
+        <PageButton label='이전 쪽' target={page - 1} blocked={atStart} onPage={onPage}>
           <Icons.chevronLeft aria-hidden />
-        </Button>
-        <Button
-          variant='outline'
-          size='icon'
-          aria-label='다음 쪽'
-          disabled={atEnd}
-          onClick={() => onPage(page + 1)}
-        >
+        </PageButton>
+        <PageButton label='다음 쪽' target={page + 1} blocked={atEnd} onPage={onPage}>
           <Icons.chevronRight aria-hidden />
-        </Button>
-        <Button
-          variant='outline'
-          size='icon'
-          aria-label='마지막 쪽'
-          disabled={atEnd}
+        </PageButton>
+        <PageButton
+          label='마지막 쪽'
+          target={pages}
+          blocked={atEnd}
+          onPage={onPage}
           className='hidden sm:inline-flex'
-          onClick={() => onPage(pages)}
         >
           <Icons.chevronsRight aria-hidden />
-        </Button>
+        </PageButton>
       </span>
     </nav>
   );

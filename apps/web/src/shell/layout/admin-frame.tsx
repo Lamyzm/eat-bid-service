@@ -27,7 +27,6 @@ function SidebarBody({
     <div className='flex h-full flex-col gap-4 px-2 pb-3'>
       <Link
         href='/admin'
-        aria-label='eatbid 운영 처음으로'
         onClick={onNavigate}
         className={cn(
           'pressable flex h-16 shrink-0 items-center gap-2 px-2.5 text-body font-extrabold tracking-tight text-ink-1',
@@ -71,16 +70,15 @@ export function AdminFrame({ children, account }: AdminFrameProps) {
       >
         본문으로 건너뛰기
       </a>
-      <aside
+      <div
         id='admin-sidebar'
-        aria-label='운영 메뉴'
         className={cn(
           'sticky top-0 hidden h-dvh shrink-0 border-r border-line bg-panel transition-[width] duration-[var(--motion-duration-panel)] md:block',
           collapsed ? 'w-16' : 'w-64'
         )}
       >
         <SidebarBody collapsed={collapsed} />
-      </aside>
+      </div>
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent side='left' className='w-64 gap-0 bg-panel p-0'>
           <SheetTitle className='sr-only'>운영 메뉴</SheetTitle>
@@ -92,7 +90,7 @@ export function AdminFrame({ children, account }: AdminFrameProps) {
           <Button
             variant='ghost'
             size='icon'
-            aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+            aria-label='메뉴'
             aria-controls='admin-sidebar'
             aria-expanded={!collapsed}
             className='hidden md:inline-flex'
@@ -103,7 +101,8 @@ export function AdminFrame({ children, account }: AdminFrameProps) {
           <Button
             variant='ghost'
             size='icon'
-            aria-label='메뉴 열기'
+            aria-label='메뉴'
+            aria-haspopup='dialog'
             aria-expanded={sheetOpen}
             className='md:hidden'
             onClick={() => setSheetOpen(true)}
@@ -116,7 +115,7 @@ export function AdminFrame({ children, account }: AdminFrameProps) {
           </div>
           <div className='ms-auto flex shrink-0 items-center'>{account}</div>
         </header>
-        <main id='main-content' tabIndex={-1} className='min-w-0 flex-1 outline-none'>
+        <main id='main-content' tabIndex={-1} className='min-w-0 flex-1 scroll-mt-16 outline-none'>
           {children}
         </main>
       </div>
