@@ -42,11 +42,9 @@ async function readRecentChips(): Promise<readonly FirmChip[]> {
 }
 
 async function ReviewLoader({ searchParams }: Props) {
-  const [search, session] = await Promise.all([
-    loadSearch(searchParams),
-    getCurrentSessionFromServer()
-  ]);
-  const operator = isOperator(session);
+  // 주소를 먼저 읽어야 prerender가 여기서 멈춘다. 세션 조회를 함께 띄우면 빌드 때 API origin을 읽다가 죽는다(/work와 같은 순서).
+  const search = await loadSearch(searchParams);
+  const operator = isOperator(await getCurrentSessionFromServer());
   const [view, recent] = await Promise.all([
     loadReviewPage({
       search,
