@@ -41,6 +41,7 @@ describe("운영자 업체 검색 use case", () => {
     const reader: OperatorFirmReader = {
       search: async (query) => { asked.push(query); return []; },
       read: async () => null,
+      identify: async () => null,
     };
     await runner.run(new SearchOperatorFirms(reader, clock).execute({ q: "가나식품" }));
     expect(asked).toEqual([{ term: { kind: "name", text: "가나식품" }, labelSince: Temporal.Instant.from("2025-12-05T03:00:00Z"), limit: 20 }]);
@@ -57,6 +58,7 @@ describe("운영자 업체 검색 use case", () => {
     const reader: OperatorFirmReader = {
       search: async () => { throw new Error("묻지 않아야 한다"); },
       read: async () => null,
+      identify: async () => null,
     };
     expect(await runner.run(new SearchOperatorFirms(reader, clock).execute({ q: "12" }))).toEqual([]);
   });

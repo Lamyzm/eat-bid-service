@@ -51,13 +51,14 @@ CronWorkflow `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 
 
 **학습 맞춤은 수집 DAG 밖의 entrypoint 둘이다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md)).** 같은 `WorkflowTemplate`의
 `learned-pick-train`이 매달 3일 03:10 KST에 개찰 달 M 모형을 2025-06부터 M−2달까지의 자료로 학습하고 M−1달로 검증해
-`mart.learned_pick_model` build로 활성화한 뒤 값 계산을 잇는다. `learned-pick-values`는 매일 17:10·21:10 KST에 스위치가 켜진
-업체와 마감 전 하한 90% 공고의 값을 `mart.learned_pick_value` build로 만든다. 둘은 과거 기록 mart와 같은 mutex
+`mart.learned_pick_model` build로 활성화한 뒤 값 계산을 잇는다. `learned-pick-values`는 매일 17:10·21:10 KST에 계산 대상
+업체(이용권 계정의 학습 업체, `app.learned_pick_value_target` view — ADR 0089 결정 6)와 마감 전 하한 90% 공고의 값을
+`mart.learned_pick_value` build로 만들고 대상 업체마다의 결과를 `mart.learned_pick_value_firm`에 남긴다. 둘은 과거 기록 mart와 같은 mutex
 `eatbid-mart-build`를 그보다 낮은 priority로 잡는다 — 전국 자료 읽기가 다른 mart 전량 읽기와 겹치지 않게 하려는 ADR 0060의
-이유 그대로다. 시작할 때 발행된 publication 하나를 입력 시점으로 고정하고, 값 build는 (입력 publication, 모형 build, 켜진 업체
-집합)이 같으면 다시 만들지 않는다 — 업체 집합에는 스위치 표의 변경 세대(가장 큰 줄 번호와 끈 줄 수)를 함께 실어, 켰다 끈 뒤
-같은 집합으로 돌아와도 이미 물린 build의 키와 겹치지 않게 한다. 실행 시간 상한과 죽은 자물쇠 풀기는 ADR 0069를 따른다. core와
-`app` 스위치 표는 읽기만 한다. 둘 다 dataplane의 `learn` 이미지 꼴에서 돈다(§5).
+이유 그대로다. 시작할 때 발행된 publication 하나를 입력 시점으로 고정하고, 값 build는 활성 build가 (입력 publication, 모형 build, 대상
+업체 집합)이 같으면 다시 만들지 않는다 — 다르면 키에 직전 활성 build를 함께 실어, 대상이 바뀌었다 같은 집합으로 돌아와도 이미
+물린 build의 키와 겹치지 않게 한다. 실행 시간 상한과 죽은 자물쇠 풀기는 ADR 0069를 따른다. core와 `app` 계산 대상 view는
+읽기만 한다. 둘 다 dataplane의 `learn` 이미지 꼴에서 돈다(§5).
 
 **2026-12에는 학습 없이 값만 돈다(ADR 0076 2026-12 한시 보완).** `learned-pick-train`은 아직 없고, `learned-pick-values`가
 지금 dataplane 이미지에서 numpy로 추론한다. 모형은 이미지에 실린 연구 동결본(`learned_pick/frozen/k2-2026-12.npz`)을 운영자
@@ -95,7 +96,7 @@ unique가 두 번째 봉인을 막으므로 재실행이 안전하다.
 | `replay` | 기존 raw를 새 parser/projector version으로 재해석 | ad hoc |
 | `reference` | 정부 공개 코드 파일을 새 code release로 적재 | 월 1회 (`reference-pipeline` entrypoint) |
 | `learned-pick-train` | 개찰 달 하나의 학습 맞춤 모형을 CPU로 학습하고 이어서 값 계산(`learn` 꼴) | 매달 3일 03:10 KST |
-| `learned-pick-values` | 스위치가 켜진 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(`learn` 꼴, 2026-12에는 기본 이미지의 numpy) | 매일 17:10·21:10 KST |
+| `learned-pick-values` | 이용권 계정 학습 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(`learn` 꼴, 2026-12에는 기본 이미지의 numpy) | 매일 17:10·21:10 KST |
 | `learned-pick-model-import` | 이미지에 실린 연구 동결 모형을 모형 build로 올림(2026-12 한시 보완) | 운영자가 부름 |
 
 스케줄은 `CronWorkflow`로 선언하고 실제 네트워크 제한에 맞춰 조정한다. 수집 스케줄(`poll-open`·

@@ -9,21 +9,20 @@ import {
 import { z } from "zod";
 
 import { baseRelativeBidRateWire, bidRateWire, bigintText, instantText } from "../../../../platform/http/wire";
-import type { AuctionLedgerRowRecord, LedgerBeforePass, LedgerValue } from "../../application/auction-ledger-row";
+import type { AuctionLedgerRowRecord, LedgerBeforePass, LedgerRowFacts, LedgerValue } from "../../application/auction-ledger-row";
 import type { AuctionLedgerRecord } from "../../application/get-auction-ledger";
 
-function valueWire(value: LedgerValue): AuctionLedgerValueWire;
-function valueWire(value: LedgerValue | null): AuctionLedgerValueWire | null;
-function valueWire(value: LedgerValue | null): AuctionLedgerValueWire | null {
+export function valueWire(value: LedgerValue): AuctionLedgerValueWire;
+export function valueWire(value: LedgerValue | null): AuctionLedgerValueWire | null;
+export function valueWire(value: LedgerValue | null): AuctionLedgerValueWire | null {
   return value === null ? null : { rate: baseRelativeBidRateWire(value.rate), amount: z.encode(moneyCodec, value.amount) };
 }
 
-/** eatbid 값 칸을 뺀 장부 줄이다. 심화 분석(#313)이 같은 줄 꼴을 이 변환 하나로 싣는다. */
-export function ledgerRowBaseWire(row: Omit<AuctionLedgerRowRecord, "eatbid">): Omit<AuctionLedgerRowWire, "eatbid"> {
+/** 사업장·값 칸을 뺀 줄 사실이다. 운영자 업체 장부(#403)도 같은 변환으로 싣는다. */
+export function ledgerRowFactsWire(row: LedgerRowFacts): Omit<AuctionLedgerRowWire, "eatbid" | "businessId" | "winner" | "beforePass"> {
   const { outcome, own } = row;
   return {
     auctionId: bigintText(row.auctionAttemptId),
-    businessId: bigintText(row.registeredBusinessId),
     openedAt: instantText(row.openedAt),
     openedMonth: row.openedMonth,
     organization: { organizationId: bigintText(row.organizationId), label: row.organizationLabel },
@@ -36,6 +35,11 @@ export function ledgerRowBaseWire(row: Omit<AuctionLedgerRowRecord, "eatbid">): 
     outcome: outcome.state === "awarded" ? { state: "awarded", winning: valueWire(outcome.winning) } : { state: outcome.state },
     own: own === null ? null : { value: valueWire(own.value), belowFloor: own.belowFloor, won: own.won },
   };
+}
+
+/** eatbid 값 칸을 뺀 장부 줄이다. 심화 분석(#313)이 같은 줄 꼴을 이 변환 하나로 싣는다. */
+export function ledgerRowBaseWire(row: Omit<AuctionLedgerRowRecord, "eatbid">): Omit<AuctionLedgerRowWire, "eatbid"> {
+  return { ...ledgerRowFactsWire(row), businessId: bigintText(row.registeredBusinessId) };
 }
 
 function beforePassWire(beforePass: LedgerBeforePass | null): AuctionLedgerBeforePassWire | null {

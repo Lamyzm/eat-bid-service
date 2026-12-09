@@ -13,16 +13,19 @@ import {
   type CurrentSessionRead
 } from '@/api/account/server';
 import { listOperatorRecentFirmsFromServer } from '@/api/operator/server';
-import { BrowseLineText } from './_firm-browse/components/browse-line';
-import { FirmBar } from './_firm-browse/components/firm-bar';
-import { workSearchParsers } from './_firm-browse/utils/firm-search';
-import { presentFirmChip, type FirmChip } from './_firm-browse/utils/firm-text';
+import {
+  BrowseLineText,
+  FirmBar,
+  firmSearchParsers,
+  presentFirmChip,
+  type FirmChip
+} from '@/capabilities/operator-firm-browse';
 import { loadWorkPage } from './load-work-page';
 import { WorkScreen } from './_components/work-screen';
 import { WorkScreenSkeleton } from './_components/work-screen-skeleton';
 
 type Props = PageProps<'/work'>;
-const loadSearch = createLoader(workSearchParsers);
+const loadSearch = createLoader(firmSearchParsers);
 
 /** 세션을 읽지 못했거나 옛 server라 표시가 없으면 운영자가 아니라고 읽는다. 막대가 늦게 나타나는 편이 잘못 보이는 것보다 낫다. */
 function isOperator(read: CurrentSessionRead): boolean {

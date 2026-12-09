@@ -76,7 +76,6 @@
   "text-arbitrary-size": [
     "apps/web/src/entities/bid-figure/bid-figure-line.tsx",
     "apps/web/src/entities/floor-line/floor-entry-line.tsx",
-    "apps/web/src/shared/ui/copy-value.tsx",
-    "apps/web/src/shell/layout/command-palette/search-input.tsx"
+    "apps/web/src/shared/ui/copy-value.tsx"
   ]
 }
