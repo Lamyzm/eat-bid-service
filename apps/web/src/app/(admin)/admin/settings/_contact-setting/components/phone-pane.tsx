@@ -57,7 +57,7 @@ export function PhonePane({ saved, onSaved }: PhonePaneProps) {
   return (
     <SettingPane
       title='고객에게 보이는 연락처'
-      places='입금 확인 전 · 이용권 만료 · 만료일 칩(연장 문의) · 다른 계정 · 투찰 기록 못 찾음'
+      places='이용권 없음 · 이용권 만료 · 만료일 칩(연장 문의) · 다른 계정 · 투찰 기록 못 찾음'
       preview={preview}
       saving={save.isPending}
       locked={locked}
