@@ -6,6 +6,7 @@ import type { RegisteredBusinessRecord } from "../../account/application/account
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { auctionId } from "../domain/auction-id";
 import { MARKET_PICK_FIXTURE } from "../domain/__fixtures__/market-position-pick";
+import { kstMonth } from "../domain/kst-month";
 import { floorRelativeRatio, type MarketRound } from "../domain/market-position-pick";
 import type { AuctionRecord } from "./auction-reader";
 import { DecideMorningHabitPick } from "./decide-morning-habit-pick";
@@ -91,7 +92,7 @@ describe("내 시장 맞춤 금액 use case", () => {
   test("등록 사업자가 둘이면 두 장 금액과 한 장 금액을 따로 고르고, 창은 직전 3개월 KST 달이다", async () => {
     const asked: MarketRoundQuery[] = [];
     const result = await run(useCase({ businesses: [business(101n), business(102n)], asked }));
-    expect(result.marketPick.window).toEqual({ fromMonth: "2026-07", throughMonth: "2026-09" });
+    expect(result.marketPick.window).toEqual({ fromMonth: kstMonth("2026-07"), throughMonth: kstMonth("2026-09") });
     expect(asked[0]?.supplierPartyIds).toEqual([101n, 102n]);
     expect(asked[0]?.openedFrom.toString()).toBe("2026-06-30T15:00:00Z");
     expect(asked[0]?.openedBefore.toString()).toBe("2026-09-30T15:00:00Z");
@@ -99,8 +100,8 @@ describe("내 시장 맞춤 금액 use case", () => {
     if (pick.state !== "applicable") throw new Error("적용 대상이어야 한다");
     expect(pick.marketRounds).toBe(72);
     // 고정 예제 정답 두 장 0.9934·0.9960, 한 장 0.9936 → 10,000,000 × 0.9 × 배수
-    expect(pick.positions.map((position) => position.amount.amount)).toEqual(["8940600.00", "8964000.00"]);
-    expect(pick.single.amount.amount).toBe("8942400.00");
+    expect(pick.positions.map((position) => position.amount.amount)).toEqual<string[]>(["8940600.00", "8964000.00"]);
+    expect(pick.single.amount.amount).toBe<string>("8942400.00");
     // 전국 규칙은 그대로 함께 낸다.
     expect(result.result.state).toBe("applicable");
   });
@@ -194,6 +195,6 @@ describe("공고 상세 화면 장부", () => {
       [auction.auctionId, "national-rule"],
     ]);
     expect(eightyEight!.entries.map((entry) => entry.method)).toEqual(["national-rule"]);
-    expect(eightyEight!.entries[0]!.floorRate).toBe("88.000");
+    expect(eightyEight!.entries[0]!.floorRate).toBe<string>("88.000");
   });
 });

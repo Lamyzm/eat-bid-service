@@ -83,7 +83,7 @@ describe("운영자 시장 자리 관리", () => {
       expect(granted.seat.workspace.businessNumbers).toEqual([observedBusinessNumber]);
       expect(granted.seat.events.map((event) => event.kind)).toEqual(["activated"]);
       expect(await api.unsafe(`select business_number::text as number from app.seat_business_claim where workspace_id = ${odd}`))
-        .toEqual([{ number: observedBusinessNumber }]);
+        .toEqual<object[]>([{ number: observedBusinessNumber }]);
 
       // 같은 시장을 겹치는 기간에 다른 업체에 주면 누가 언제까지 쓰는지와 함께 거절한다.
       expect(await run(admin.grant({
@@ -99,7 +99,7 @@ describe("운영자 시장 자리 관리", () => {
         kind: "rejected",
         rejection: { reason: "business-claimed-elsewhere", businessNumber: observedBusinessNumber, holder: { workspaceId: odd, name: "오뚜기축산" } },
       });
-      expect(await api.unsafe(`select count(*)::int as count from app.market_seat where workspace_id = ${twin}`)).toEqual([{ count: 0 }]);
+      expect(await api.unsafe(`select count(*)::int as count from app.market_seat where workspace_id = ${twin}`)).toEqual<object[]>([{ count: 0 }]);
 
       expect((await run(admin.grant({
         ...base, workspaceId: empty, regionCodeValueId: YANGSAN, item: meat, startDate: Temporal.PlainDate.from("2026-11-05"), months: 1,

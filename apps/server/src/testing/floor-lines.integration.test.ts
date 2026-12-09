@@ -65,8 +65,8 @@ describe("하한선 자리 PostgreSQL 조회", () => {
       const points = await reader.readPoints(window, SIGUNGU);
       // 예정가격이 있는 8101·8102만 점이다. 다른 시군구(8106)와 예정가격 없는 회차는 빠진다.
       expect(points.map((point) => point.attemptId)).toEqual([8101n, 8102n]);
-      expect(points[0]!.floor).toBe("89.1000");
-      expect(points[0]!.baseAmount).toEqual({ amount: "1000000.00", currency: "KRW" });
+      expect(points[0]!.floor).toBe<string>("89.1000");
+      expect(points[0]!.baseAmount).toEqual<object>({ amount: "1000000.00", currency: "KRW" });
       expect(points[0]!.openedAt.toString()).toBe("2026-09-05T05:00:00Z");
       expect(points[0]!.organizationName).toBe("남산초");
 
@@ -74,7 +74,7 @@ describe("하한선 자리 PostgreSQL 조회", () => {
       // 8101: 7701은 89.001(하한 아래)과 101.975를 냈고 하한 위 최저 하나만 센다. 7702의 89.002는 하한 아래다.
       // 101.975 × 990,000 ÷ 1,000,000 = 100.95525 → 소수 넷째 자리 반올림 100.9553.
       // 8102는 하한 위 투찰이 없어 사다리가 없다. 새 해석(9111)의 명단은 mart가 고정한 revision이 아니라 읽지 않는다.
-      expect(ladders).toEqual([{ attemptId: 8101n, validBidderCount: 1, lowest: ["100.9553"] }]);
+      expect(ladders).toEqual<object[]>([{ attemptId: 8101n, validBidderCount: 1, lowest: ["100.9553"] }]);
 
       const regions = await reader.readRegions(window);
       const mine = regions.find((region) => region.sigunguCodeValueId === SIGUNGU);
@@ -111,7 +111,7 @@ describe("하한선 자리 PostgreSQL 조회", () => {
       }));
       // 8101 명단: 0번 7702 89.002(하한 아래), 1번 7701 101.975(하한 위, 낙찰 업체), 2번 7701 89.001(하한 아래).
       // 8102 명단: 7702의 89.002·89.003 모두 하한 아래. 투찰률 × 990,000 ÷ 1,000,000으로 기초금액 대비가 된다.
-      expect(bids.map((bid) => [bid.attemptId, bid.supplierPartyId, bid.rate, bid.outcome])).toEqual([
+      expect(bids.map((bid) => [bid.attemptId, bid.supplierPartyId, bid.rate, bid.outcome])).toEqual<unknown[][]>([
         [8101n, 7702n, "88.1120", { kind: "below-floor" }],
         [8101n, 7701n, "100.9553", { kind: "valid", rank: 1, validBidderCount: 1, won: true }],
         [8101n, 7701n, "88.1110", { kind: "below-floor" }],

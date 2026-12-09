@@ -120,7 +120,7 @@ describe("공고 금액 배정 기록", () => {
       const answers = await Promise.all([assign(BOTH), assign(BOTH), assign(BOTH)]);
       for (const answer of answers) expect(answer).toEqual({ kind: "assigned", workspaceId: odd, marketSeatId: oddSeat });
       expect(await api.unsafe(`select count(*)::int as count from app.auction_amount_assignment where auction_attempt_id = ${BOTH}`))
-        .toEqual([{ count: 1 }]);
+        .toEqual<object[]>([{ count: 1 }]);
 
       // 오뚜기 자리를 회수하면(끝을 자름) 다음 요청이 동원에게 넘긴다. 이전 줄은 닫혀 남는다.
       await api.unsafe(`update app.market_seat set ends_at = '2026-11-05T02:00:00Z' where market_seat_id = ${oddSeat}`);
@@ -129,7 +129,7 @@ describe("공고 금액 배정 기록", () => {
       expect((await api.unsafe(`
         select kind, superseded_at is not null as closed, candidate_market_seat_ids::text as candidates
           from app.auction_amount_assignment where auction_attempt_id = ${BOTH} order by auction_amount_assignment_id
-      `)).map((row) => ({ ...row }))).toEqual([
+      `)).map((row) => ({ ...row }))).toEqual<object[]>([
         { kind: "took", closed: true, candidates: `{${oddSeat},${dongwonSeat}}` },
         { kind: "handed_over", closed: false, candidates: `{${dongwonSeat}}` },
       ]);
@@ -148,7 +148,7 @@ describe("공고 금액 배정 기록", () => {
       expect(await api.unsafe(`
         select basis_observation_id::int as basis from app.auction_amount_assignment
          where auction_attempt_id = ${CORRECTED} and superseded_at is null
-      `)).toEqual([{ basis: 2 }]);
+      `)).toEqual<object[]>([{ basis: 2 }]);
 
       // 없는 공고는 맡을 것이 없다.
       expect(await assign(9200000000000999n)).toEqual({ kind: "unassigned", reason: "not-found" });
@@ -194,7 +194,7 @@ describe("공고 금액 배정 기록", () => {
         expect(access.get(BOTH)).toEqual({ kind: "withheld", reason: "other-workspace" });
       }
       expect(await api.unsafe(`select count(*)::int as count from app.auction_amount_assignment where auction_attempt_id = ${BOTH}`))
-        .toEqual([{ count: 1 }]);
+        .toEqual<object[]>([{ count: 1 }]);
 
       // 자리가 없거나 선점만 한 워크스페이스의 요청은 공고마다 배정하지 않는다 — 남의 몫 배정 줄을 대신 쓰지 않는다.
       for (const workspaceId of [seatless, waiting]) {
@@ -202,7 +202,7 @@ describe("공고 금액 배정 기록", () => {
         expect(access.get(CORRECTED)).toEqual({ kind: "withheld", reason: "no-seat" });
       }
       expect(await api.unsafe(`select count(*)::int as count from app.auction_amount_assignment where auction_attempt_id = ${CORRECTED}`))
-        .toEqual([{ count: 0 }]);
+        .toEqual<object[]>([{ count: 0 }]);
     });
   }, 120_000);
 
@@ -252,7 +252,7 @@ describe("공고 금액 배정 기록", () => {
       expect(await api.unsafe(`
         select rule_version, candidate_market_seat_ids::text as candidates from app.auction_amount_assignment
          where auction_attempt_id = ${OPEN} and superseded_at is null
-      `)).toEqual([{ rule_version: "seat-r2", candidates: `{${openSeat}}` }]);
+      `)).toEqual<object[]>([{ rule_version: "seat-r2", candidates: `{${openSeat}}` }]);
       // 품목 원자도 `N`도 없으면 품목 칸을 모른다. 지역만으로 넓히지 않는다(ADR 0071 기각안).
       expect(await assign(FLAGGED_ONLY)).toEqual({ kind: "unassigned", reason: "no-item" });
       // 기존 품목 공고는 그대로 품목 원자로 걸친다.

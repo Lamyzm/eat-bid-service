@@ -547,6 +547,10 @@ main 병합
   - 아니면 issue "자동 릴리스 보류: 사람이 릴리스할 병합이 있다"에 남기고 멈춘다. 사람이 아래 마이그레이션 절차대로
     `pnpm workflow:tag -- vX.Y.Z`로 그 릴리스를 낸다. 그 뒤 병합부터 자동 릴리스가 다시 돈다.
   - 저장소 변수 `EATBID_AUTO_RELEASE=off`로 끌 수 있다.
+  - 반영 뒤에는 build.yml `verify-production`이 공개 주소에서 서버 응답 헤더 `x-eatbid-build`가 릴리스 커밋이 될
+    때까지 기다린다(마감 25분). 그다음 주요 화면·API의 응답 코드와 3초 예산을 잰다. 실패하면 issue "배포 후 확인 실패:
+    운영 응답이 기대와 다르다"에 쌓이고, 자동으로 되돌리지 않는다(ADR 0086).
+  - delivery 계약 시험·Argo 엄격 lint·Trivy 스캔은 바뀐 경로에 따라 PR CI에서도 돈다. 릴리스 빌드에서도 그대로 돈다(ADR 0086).
 
   promote는 태그 커밋이 `main`의 조상이고 `deploy/prod`가 가리키는 릴리스보다 옛것이 아닐 때 승격한다. 그래서 빌드
   중 병합이 발행을 버리지 않는다(v0.1.30 사고의 옛 guard "main HEAD와 같다"를 대체). 빌드는 저장소 전체에서 한 번에
@@ -782,7 +786,9 @@ namespace의 Deployment·Pod·PVC 읽기(get·list)를 더했다(`infra/base/wor
 
 - R2 raw: versioning/retention을 사용하고 content hash로 무결성을 검사한다.
 - PostgreSQL: 매시간 `pg_dump` full backup을 R2 `backup/postgres/`에 둔다(2026-09-10, EAT-127, 절차는
-  [`backup-and-restore.md`](../operations/backup-and-restore.md)). WAL/증분은 다중 노드·CloudNativePG 전환과 함께 둔다.
+  [`backup-and-restore.md`](../operations/backup-and-restore.md)). WAL/증분은 CloudNativePG 전환과 함께 둔다. 전환안은
+  [ADR 0085](../adr/0085-postgres-on-cloudnativepg.md)(Proposed)이며, 매시 덤프가 마이그레이션과 잠금으로 부딪히는
+  문제와 특정 시점 복구 부재를 단일 노드 그대로 푸는 것이 목적이다.
   덤프는 노드 디스크를 거치지 않고 파이프로 R2에 바로 흘려보낸다. 덤프를 노드에 먼저 쓰면 DB가 커질수록 노드
   여유가 퇴거 기준 밑으로 내려가 백업이 Postgres를 쫓아낸다(2026-10-01~07, EAT-301). 노드 디스크 자체는 DB 크기를
   따라 늘려야 하는 별개의 한계다.
@@ -807,7 +813,7 @@ namespace의 Deployment·Pod·PVC 읽기(get·list)를 더했다(`infra/base/wor
 
 측정 후 도입:
 
-- CloudNativePG 또는 managed PostgreSQL
+- CloudNativePG 또는 managed PostgreSQL — CloudNativePG 한 인스턴스안을 [ADR 0085](../adr/0085-postgres-on-cloudnativepg.md)가 제안했다(Proposed)
 - OpenObserve 단일 저장소(OTel 계측 자체는 보류가 아니라 §8.2의 기본값이다)
 - 복잡한 mart가 충분히 늘어난 뒤 dbt
 - 읽기 병목 뒤 read replica
