@@ -87,16 +87,19 @@ export function BulkBand({ selected, nameOf, today, onDone }: BulkBandProps) {
       className='flex flex-wrap items-center gap-3 rounded-control bg-ink-1 px-3.5 py-2.5 text-body text-panel'
     >
       <span className='font-bold'>{selected.length}곳 선택</span>
-      <span className='min-w-0 flex-1 truncate opacity-85'>
-        {differing.length === 0
-          ? null
-          : `지난번 기간이 다른 곳 · ${differing
-              .map(
-                (item) =>
-                  `${names.get(item.workspaceId) ?? ''} ${item.months === null ? '직접' : `${item.months}달`}`
-              )
-              .join(' · ')}`}
-      </span>
+      <span className='flex-1' />
+      {/* 기간을 잘못 일괄 연장하지 않게 하는 유일한 안내라 말줄임하지 않고 띠 아래 줄에서 접어 내린다. */}
+      {differing.length === 0 ? null : (
+        <p className='order-last basis-full break-keep text-pretty opacity-85'>
+          지난번 기간이 다른 곳 ·{' '}
+          {differing
+            .map(
+              (item) =>
+                `${names.get(item.workspaceId) ?? ''} ${item.months === null ? '직접' : `${item.months}달`}`
+            )
+            .join(' · ')}
+        </p>
+      )}
       <OptionSelect
         label='연장 기간'
         options={MONTH_OPTIONS}
@@ -130,7 +133,7 @@ export function BulkBand({ selected, nameOf, today, onDone }: BulkBandProps) {
         선택한 {selected.length}곳 연장
       </LoadingButton>
       <Button variant='ghost' size='sm' className='text-panel hover:text-ink-1' onClick={onDone}>
-        고르기 풀기
+        선택 풀기
       </Button>
     </div>
   );

@@ -107,14 +107,27 @@ export function TerminateDialog({
     (reason !== 'other' || memo.trim() !== '');
   const rejected =
     command.data?.kind === 'rejected' ? rejectionText(command.data.rejection, today) : null;
-  const action = expiry === null ? '즉시 해지' : `만료일 ${dateText(expiry, today)}로 해지`;
+  // 해지일을 고르기 전에는 무엇을 할지 정해지지 않았으니 단추도 `해지`만 말한다.
+  const action =
+    point === null
+      ? '해지'
+      : expiry === null
+        ? '즉시 해지'
+        : `만료일 ${dateText(expiry, today)}로 해지`;
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) command.reset();
+        if (next) return;
+        // 닫았다 다시 열면 다른 고객·다른 결정처럼 처음부터 고른다. 적어 둔 고객 번호가 남으면 확인이 확인이 아니게 된다.
+        command.reset();
+        setChoice(null);
+        setOn(null);
+        setReason(null);
+        setMemo('');
+        setConfirm('');
       }}
     >
       <DialogTrigger
@@ -122,7 +135,7 @@ export function TerminateDialog({
       >
         해지
       </DialogTrigger>
-      <DialogContent className='max-w-read gap-4'>
+      <DialogContent className='gap-4 sm:max-w-read'>
         <DialogHeader>
           <DialogTitle className='text-title font-bold'>이용권 해지</DialogTitle>
         </DialogHeader>
@@ -194,7 +207,7 @@ export function TerminateDialog({
         </div>
         <div className='grid gap-1.5'>
           <Label htmlFor={`${id}-memo`} className='text-label text-ink-2'>
-            메모{reason === 'other' ? '' : ' (선택)'}
+            메모{reason === 'other' ? ' (필수)' : ' (선택)'}
           </Label>
           <Textarea
             id={`${id}-memo`}
@@ -206,7 +219,7 @@ export function TerminateDialog({
         </div>
         <div className='rounded-control bg-caution-weak px-3.5 py-3 text-body text-ink-1'>
           <b className='mb-1 block'>해지하면</b>
-          <ul className='list-disc ps-5 text-pretty'>
+          <ul className='list-disc ps-5 break-keep text-pretty'>
             <li>
               {expiry === null ? '지금부터' : `${dateText(expiry.add({ days: 1 }), today)}부터`} 이
               고객 사업장에 값이 나가지 않아요
@@ -228,7 +241,7 @@ export function TerminateDialog({
           />
         </div>
         {rejected === null ? null : (
-          <p role='status' className='text-label text-danger'>
+          <p role='alert' className='text-label text-danger'>
             {rejected}
           </p>
         )}

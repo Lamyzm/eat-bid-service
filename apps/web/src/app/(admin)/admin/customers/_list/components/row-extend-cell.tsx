@@ -56,13 +56,15 @@ export function RowExtendCell({ customer, label, today, now, extended }: RowExte
 
   if (plan === null) {
     const href = buildCustomerRoute(customer.workspaceId);
+    const shown = customer.pass.state === 'none' ? '이용권 발급…' : '연장…';
     return (
       <Link
         href={href}
-        aria-label={`${label} 고객 화면에서 고르기`}
+        // 접근 가능한 이름은 보이는 글로 시작해야 음성 명령으로 누를 수 있다(label-in-name).
+        aria-label={`${shown} ${label}`}
         className={buttonVariants({ variant: 'outline', size: 'sm' })}
       >
-        {customer.pass.state === 'none' ? '이용권 발급…' : '연장…'}
+        {shown}
       </Link>
     );
   }
@@ -83,7 +85,7 @@ export function RowExtendCell({ customer, label, today, now, extended }: RowExte
         <span className='font-medium tabular-nums'>· 만료일 {dateText(nextExpiry, today)}</span>
       </LoadingButton>
       {rejected === null ? null : (
-        <span role='status' className='text-label text-danger'>
+        <span role='alert' className='text-label text-danger'>
           {rejected}
         </span>
       )}

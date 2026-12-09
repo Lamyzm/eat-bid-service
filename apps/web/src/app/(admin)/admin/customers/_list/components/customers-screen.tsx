@@ -149,7 +149,7 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
             <Button
               variant='outline'
               size='icon'
-              aria-label='앞 쪽'
+              aria-label='이전 쪽'
               disabled={response.page <= 1}
               onClick={() => goPage(response.page - 1)}
             >
@@ -161,7 +161,7 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
             <Button
               variant='outline'
               size='icon'
-              aria-label='뒤 쪽'
+              aria-label='다음 쪽'
               disabled={response.page >= pages}
               onClick={() => goPage(response.page + 1)}
             >

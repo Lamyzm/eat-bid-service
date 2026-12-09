@@ -122,7 +122,7 @@ export function HistoryTable({
         </Table>
       )}
       {rejected === null ? null : (
-        <p role='status' className='px-3.5 pb-3 text-label text-danger'>
+        <p role='alert' className='px-3.5 pb-3 text-label text-danger'>
           {rejected}
         </p>
       )}

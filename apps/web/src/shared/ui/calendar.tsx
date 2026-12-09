@@ -142,7 +142,6 @@ export function Calendar({
                     disabled={disabled}
                     aria-label={`${day.year}년 ${day.month}월 ${day.day}일`}
                     aria-current={day.equals(today) ? 'date' : undefined}
-                    aria-pressed={selected}
                     onClick={() => {
                       setFocused(day);
                       onValueChange(day);

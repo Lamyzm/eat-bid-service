@@ -230,7 +230,7 @@ export function PassForm({
           {label}
         </LoadingButton>
         {rejected === null ? null : (
-          <span id={`${id}-rejected`} role='status' className='text-label text-danger'>
+          <span id={`${id}-rejected`} role='alert' className='text-label text-danger'>
             {rejected}
           </span>
         )}

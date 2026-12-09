@@ -38,7 +38,7 @@ function TodayBandRow({
         )}
       </span>
       {rejected === null ? null : (
-        <span role='status' className='text-label text-danger'>
+        <span role='alert' className='text-label text-danger'>
           {rejected}
         </span>
       )}
