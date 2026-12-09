@@ -1,0 +1,125 @@
+/**
+ * @module 책임: 운영 틀의 왼쪽 메뉴 여닫기 상태를 쥐고, 넓은 화면에서는 펼침·아이콘만 접힘으로, 휴대폰에서는 왼쪽 시트로 같은 메뉴를
+ * 그리며 위 머리(메뉴 단추·명령 검색·계정)와 본문을 한 자리에 놓는다.
+ */
+'use client';
+import Link from 'next/link';
+import { useState } from 'react';
+
+import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui/button';
+import { Icons } from '@/shared/ui/icons';
+import { Separator } from '@/shared/ui/separator';
+import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet';
+
+import { AdminNav, AdminNavLink } from './admin-nav';
+import SearchInput from './command-palette/search-input';
+import { adminMenu, ownerHome } from './nav-config';
+
+function SidebarBody({
+  collapsed,
+  onNavigate
+}: {
+  readonly collapsed: boolean;
+  readonly onNavigate?: () => void;
+}) {
+  return (
+    <div className='flex h-full flex-col gap-4 px-2 pb-3'>
+      <Link
+        href='/admin'
+        aria-label='eatbid 운영 처음으로'
+        onClick={onNavigate}
+        className={cn(
+          'pressable flex h-16 shrink-0 items-center gap-2 px-2.5 text-body font-extrabold tracking-tight text-ink-1',
+          collapsed && 'justify-center px-0'
+        )}
+      >
+        <span aria-hidden className='size-6 shrink-0 rounded-chip bg-brand' />
+        <span className={cn(collapsed && 'sr-only')}>eatbid 운영</span>
+      </Link>
+      <div className='min-h-0 flex-1 overflow-y-auto'>
+        <AdminNav groups={adminMenu} collapsed={collapsed} onNavigate={onNavigate} />
+      </div>
+      <Separator />
+      <AdminNavLink
+        item={ownerHome}
+        collapsed={collapsed}
+        current={false}
+        onNavigate={onNavigate}
+      />
+    </div>
+  );
+}
+
+interface AdminFrameProps {
+  readonly children: React.ReactNode;
+  readonly account?: React.ReactNode;
+}
+
+/**
+ * 여닫기 상태는 이 틀 안에만 둔다. 다시 열면 펼친 메뉴로 시작한다 — 쿠키로 기억하면 틀이 요청마다 쿠키를 읽어 static shell을
+ * 잃는다(ADR 0028). 넓은 화면 단추와 휴대폰 단추는 CSS 폭 경계(md)로 하나만 보인다. JS로 폭을 물으면 서버 그림과 첫 그림이 어긋난다.
+ */
+export function AdminFrame({ children, account }: AdminFrameProps) {
+  const [collapsed, setCollapsed] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  return (
+    <div data-admin-shell className='flex min-h-dvh bg-background'>
+      <a
+        href='#main-content'
+        className='sr-only rounded-control bg-panel px-3 py-2 text-label font-semibold focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:ring-2 focus:ring-ring'
+      >
+        본문으로 건너뛰기
+      </a>
+      <aside
+        id='admin-sidebar'
+        aria-label='운영 메뉴'
+        className={cn(
+          'sticky top-0 hidden h-dvh shrink-0 border-r border-line bg-panel transition-[width] duration-[var(--motion-duration-panel)] md:block',
+          collapsed ? 'w-16' : 'w-64'
+        )}
+      >
+        <SidebarBody collapsed={collapsed} />
+      </aside>
+      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+        <SheetContent side='left' className='w-64 gap-0 bg-panel p-0'>
+          <SheetTitle className='sr-only'>운영 메뉴</SheetTitle>
+          <SidebarBody collapsed={false} onNavigate={() => setSheetOpen(false)} />
+        </SheetContent>
+      </Sheet>
+      <div className='flex min-w-0 flex-1 flex-col'>
+        <header className='sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-panel px-4'>
+          <Button
+            variant='ghost'
+            size='icon'
+            aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+            aria-controls='admin-sidebar'
+            aria-expanded={!collapsed}
+            className='hidden md:inline-flex'
+            onClick={() => setCollapsed((previous) => !previous)}
+          >
+            <Icons.panelLeft aria-hidden />
+          </Button>
+          <Button
+            variant='ghost'
+            size='icon'
+            aria-label='메뉴 열기'
+            aria-expanded={sheetOpen}
+            className='md:hidden'
+            onClick={() => setSheetOpen(true)}
+          >
+            <Icons.panelLeft aria-hidden />
+          </Button>
+          <Separator orientation='vertical' className='h-6 self-center' />
+          <div className='min-w-0 flex-1 md:flex-none'>
+            <SearchInput />
+          </div>
+          <div className='ms-auto flex shrink-0 items-center'>{account}</div>
+        </header>
+        <main id='main-content' tabIndex={-1} className='min-w-0 flex-1 outline-none'>
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

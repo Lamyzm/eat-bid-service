@@ -1,6 +1,6 @@
 /**
  * @module 책임: 고객 목록 화면을 조립한다 — 주소의 거르기·정렬·쪽과 화면 상태인 검색어·고른 줄을 들고, 칩·검색 줄·오늘 연장 띠·일괄
- * 연장 띠·표·쪽 나누기를 한 화면에 놓는다(admin-area §7).
+ * 연장 띠·표·쪽 나누기를 한 화면에 놓는다(admin-area §7). 표는 운영 틀의 테두리 판에 담고 쪽 나누기는 공용 부품을 쓴다(#475).
  */
 'use client';
 
@@ -10,9 +10,9 @@ import { useState } from 'react';
 
 import type { OperatorCustomerListRead, OperatorCustomerSummary } from '@/api/operator';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
-import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
+import { TablePagination } from '@/shared/ui/table-pagination';
 
 import {
   customerSearchParsers,
@@ -63,9 +63,6 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
     const extension = todayExtensionOf(customer, today);
     return extension === null ? [] : [{ ...extension, name: nameOf(customer) }];
   });
-  const first = response.total === 0 ? 0 : (response.page - 1) * response.pageSize + 1;
-  const last = Math.min(response.total, response.page * response.pageSize);
-  const pages = Math.max(1, Math.ceil(response.total / response.pageSize));
 
   const goPage = (next: number) => void setSearch({ page: next === 1 ? null : next });
   const select = (workspaceId: string, checked: boolean) =>
@@ -121,7 +118,7 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
           onDone={() => setSelected(new Map())}
         />
       )}
-      <div className='rounded-panel bg-panel' aria-busy={list.fetching || undefined}>
+      <div className='rounded-panel border border-line bg-panel' aria-busy={list.fetching || undefined}>
         {response.items.length === 0 ? (
           <p className='px-4 py-10 text-center text-body text-ink-2'>
             {list.searching ? '찾는 고객이 없어요' : '이 칸에 고객이 없어요'}
@@ -138,37 +135,12 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
             now={now}
           />
         )}
-        <nav
-          aria-label='쪽'
-          className='flex items-center justify-between gap-3 px-3.5 py-3 text-label text-ink-3'
-        >
-          <span className='tabular-nums'>
-            {first}–{last} / {response.total}
-          </span>
-          <span className='flex items-center gap-1.5'>
-            <Button
-              variant='outline'
-              size='icon'
-              aria-label='이전 쪽'
-              disabled={response.page <= 1}
-              onClick={() => goPage(response.page - 1)}
-            >
-              <Icons.chevronLeft aria-hidden />
-            </Button>
-            <span className='tabular-nums'>
-              {response.page} / {pages}
-            </span>
-            <Button
-              variant='outline'
-              size='icon'
-              aria-label='다음 쪽'
-              disabled={response.page >= pages}
-              onClick={() => goPage(response.page + 1)}
-            >
-              <Icons.chevronRight aria-hidden />
-            </Button>
-          </span>
-        </nav>
+        <TablePagination
+          page={response.page}
+          pageSize={response.pageSize}
+          total={response.total}
+          onPage={goPage}
+        />
       </div>
     </PageFrame>
   );

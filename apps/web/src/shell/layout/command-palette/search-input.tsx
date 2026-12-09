@@ -1,30 +1,31 @@
-/** @module 책임: 전역 명령 palette를 여는 접근 가능한 검색형 trigger를 제공한다. */
+/** @module 책임: 명령 palette를 마우스로도 여는 검색 꼴 단추를 그리고, 같은 palette를 여는 글쇠(Ctrl K)를 옆에 보인다. */
 'use client';
 import { useCommandPalette } from './context';
 import { Icons } from '@/shared/ui/icons';
 import { Button } from '@/shared/ui/button';
+import { Kbd, KbdGroup } from '@/shared/ui/kbd';
 
 /**
- * 아직 어떤 화면에도 mount하지 않는다. 현재 palette를 여는 수단은 Cmd/Ctrl+K뿐이고, 이 trigger를 header에
- * 붙이는 것은 모든 업무 화면의 header가 바뀌는 제품 결정이라 배치 정리(EAT-148)와 같은 변경에서 하지 않는다.
- * palette가 마우스로도 열려야 한다고 정하는 issue가 이 component를 header slot에 넣는다.
+ * 운영 틀 위 머리가 쓴다(#475, shadcn-admin의 머리 검색 자리). 업무 틀 머리는 아직 palette를 Ctrl K로만 연다 — 업무 머리에
+ * 붙이는 것은 모든 사장님 화면의 머리가 바뀌는 제품 결정이라 따로 정한다.
  */
 export default function SearchInput() {
   const { openPalette } = useCommandPalette();
   return (
-    <div className='w-full space-y-2'>
-      <Button
-        variant='outline'
-        aria-label='명령 검색'
-        className='bg-background text-muted-foreground relative h-9 w-full justify-start rounded-[0.5rem] text-sm font-normal shadow-none sm:pr-12 md:w-40 lg:w-64'
-        onClick={openPalette}
-      >
-        <Icons.search className='mr-2 h-4 w-4' />
-        명령 찾기…
-        <kbd className='bg-muted pointer-events-none absolute top-[0.3rem] right-[0.3rem] hidden h-6 items-center gap-1 rounded border px-1.5 font-mono text-[10px] font-medium opacity-100 select-none sm:flex'>
-          <span className='text-xs'>⌘</span>K
-        </kbd>
-      </Button>
-    </div>
+    <Button
+      variant='outline'
+      interaction='quiet'
+      aria-label='명령 검색'
+      aria-keyshortcuts='Control+K Meta+K'
+      className='h-10 w-full justify-start gap-2 bg-background px-3 font-normal text-ink-3 md:w-64'
+      onClick={openPalette}
+    >
+      <Icons.search aria-hidden className='size-4' />
+      <span className='text-label'>메뉴 찾기</span>
+      <KbdGroup aria-hidden className='ms-auto hidden sm:inline-flex'>
+        <Kbd>Ctrl</Kbd>
+        <Kbd>K</Kbd>
+      </KbdGroup>
+    </Button>
   );
 }

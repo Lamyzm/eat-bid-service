@@ -1,6 +1,6 @@
 /**
- * @module 책임: 운영 화면 셋(#450)의 서버 읽기가 예상 밖으로 실패하면 운영 route의 오류 경계가 그 화면 자리만 바꾸고, 위 머리의 주 메뉴와
- * 운영 탭은 그대로 남는지 검사한다. 실패는 fixture 서버가 그 operation에 503으로 답해 만든다.
+ * @module 책임: 운영 화면 셋(#450)의 서버 읽기가 예상 밖으로 실패하면 운영 route의 오류 경계가 그 화면 자리만 바꾸고, 운영 틀의
+ * 왼쪽 메뉴와 위 머리 명령 검색(#475)은 그대로 남는지 검사한다. 실패는 fixture 서버가 그 operation에 503으로 답해 만든다.
  */
 import { expect, test } from '@playwright/test';
 
@@ -15,7 +15,7 @@ const SCREENS = [
 ] as const;
 
 for (const screen of SCREENS) {
-  test(`${screen.path} 읽기가 503이면 화면 자리에 다시 시도를 그리고 주 메뉴와 운영 탭은 남긴다`, async ({
+  test(`${screen.path} 읽기가 503이면 화면 자리에 다시 시도를 그리고 운영 메뉴와 명령 검색은 남긴다`, async ({
     page
   }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
@@ -24,10 +24,9 @@ for (const screen of SCREENS) {
     await expect(page.getByRole('alert').filter({ hasText: screen.failure })).toBeVisible();
     await expect(page.getByRole('button', { name: '다시 시도' })).toBeVisible();
     await expect(page.getByRole('heading', { name: screen.heading, level: 1 })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: '주 메뉴' })).toBeVisible();
-    // 위 머리에는 `운영 메뉴`가 따로 있다. 이 검사는 운영 layout이 그리는 아래 탭(`운영`)이다.
-    const tabs = page.getByRole('navigation', { name: '운영', exact: true });
-    await expect(tabs.getByRole('link', { name: '고객' })).toBeVisible();
-    await expect(tabs.getByRole('link', { name: '설정' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '명령 검색' })).toBeVisible();
+    const menu = page.getByRole('navigation', { name: '운영', exact: true });
+    await expect(menu.getByRole('link', { name: '고객' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: '설정' })).toBeVisible();
   });
 }
