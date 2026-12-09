@@ -6,10 +6,10 @@
 export type PassStatus = "waiting" | "active" | "ending" | "ended";
 
 export const PASS_STATUS_LABELS: Readonly<Record<PassStatus, string>> = Object.freeze({
-  waiting: "입금 확인 전",
+  waiting: "이용권 없음",
   active: "이용 중",
   ending: "만료 7일 전",
-  ended: "만료",
+  ended: "이용권 만료",
 });
 
 /** 운영 화면만 쓰는 고객 표지. 이용권 이력이 없고 `새 고객에서 빼기`를 누르지 않은 고객이다. */

@@ -86,8 +86,8 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   "block.no-business": entry("block.no-business", { weight: "block", title: "등록한 사업장이 없어요", actions: [{ kind: "register", label: "사업장 등록" }], art: "no-business", motion: "once", tone: "brand" }),
   // 블록과 칸 둘 다에 쓰며 무게는 블록이다. 10초가 넘으면 `block.read-failed`로 바뀐다(LOADING_GIVES_UP_AFTER).
   loading: entry("loading", { weight: "block", title: "불러오는 중이에요", art: "loading", motion: "loop", tone: "neutral" }),
-  "value.pass-waiting": entry("value.pass-waiting", { weight: "block", label: "입금 확인 전", title: "입금 확인 전", lines: PASS_LINES, art: "pass-waiting", motion: "once", tone: "brand" }),
-  "value.pass-ended": entry("value.pass-ended", { weight: "block", label: "만료", title: "이용권이 만료됐어요", detail: ({ expiresOn, today }) => [`만료일 ${dayText(expiresOn, today)}`], lines: PASS_LINES, art: "pass-ended", motion: "once", tone: "caution" }),
+  "value.pass-waiting": entry("value.pass-waiting", { weight: "block", label: "이용권 없음", title: "이용권 없음", lines: PASS_LINES, art: "pass-waiting", motion: "once", tone: "brand" }),
+  "value.pass-ended": entry("value.pass-ended", { weight: "block", label: "이용권 만료", title: "이용권 만료", detail: ({ expiresOn, today }) => [`만료일 ${dayText(expiresOn, today)}`], lines: PASS_LINES, art: "pass-ended", motion: "once", tone: "caution" }),
   // 값이 있을 때 값과 넣기 단추 아래에 붙는 칩이다. 넣기 단추와 다투지 않게 움직이지 않는다.
   "value.pass-ending": entry("value.pass-ending", { weight: "cell", label: ({ expiresOn, today }) => `${dayText(expiresOn, today)} 만료`, title: ({ expiresOn, today }) => `${dayText(expiresOn, today)} 만료`, actions: [{ kind: "contact", label: "연장 문의" }], lines: PASS_LINES, art: "pass-ending", motion: "none", tone: "caution" }),
   // 다시 볼 시각은 원천이 없어 적지 않고, 아침마다 전화를 부르지 않게 문의 줄도 두지 않는다(§3.1).

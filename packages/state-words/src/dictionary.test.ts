@@ -4,8 +4,15 @@ import path from "node:path";
 import { ART_FAMILIES, ART_SOURCES } from "./art.js";
 import { CUSTOMER_STATES, type CustomerStateCode } from "./customer-states.js";
 import { OPERATOR_REASONS } from "./operator-reasons.js";
+import { PASS_STATUS_LABELS } from "./pass-status.js";
 
 const doc = readFileSync(path.join(import.meta.dir, "../../../docs/product/state-words.md"), "utf8");
+
+/**
+ * 사전이 정본보다 먼저 바뀐 코드다. 2026-12-09 사용자가 이용권 상태 낱말을 `이용권 없음`·`이용권 만료`로 바꿨고, 정본 문서는 다른
+ * 세션(admin-plan)이 고치는 중이다. 정본이 따라오면 제목 대조 시험이 실패하니 그때 이 목록을 비운다.
+ */
+const DOC_PENDING = new Set<string>(["value.pass-waiting", "value.pass-ended"]);
 
 /** 정본 문서의 한 절에 있는 표의 첫 칸 코드(백틱 안)를 모은다. */
 function tableCodes(heading: string): string[] {
@@ -37,7 +44,9 @@ describe("상태 사전과 정본 문서", () => {
     for (const state of Object.values(CUSTOMER_STATES)) {
       if (typeof state.title !== "string" || state.code.startsWith("block.empty.")) continue;
       const row = doc.split(/\r?\n/u).find((line) => line.startsWith(`| \`${state.code}\` |`));
-      expect(row?.split("|")[3]?.trim()).toBe(state.title);
+      const documented = row?.split("|")[3]?.trim();
+      if (DOC_PENDING.has(state.code)) expect(documented).not.toBe(state.title);
+      else expect(documented).toBe(state.title);
     }
   });
 });
@@ -100,6 +109,16 @@ describe("문구 규칙", () => {
 
   test("변명·안심 꼬리를 붙이지 않는다", () => {
     for (const text of texts) expect(text).not.toMatch(/잠시 뒤|걱정|다시 시도해 주세요/u);
+  });
+
+  test("이용권이 없는 계정은 `이용권 없음`, 만료는 `이용권 만료`로 쓴다", () => {
+    expect(CUSTOMER_STATES["value.pass-waiting"].title).toBe("이용권 없음");
+    expect(CUSTOMER_STATES["value.pass-waiting"].label).toBe("이용권 없음");
+    expect(CUSTOMER_STATES["value.pass-ended"].title).toBe("이용권 만료");
+    expect(CUSTOMER_STATES["value.pass-ended"].label).toBe("이용권 만료");
+    expect(PASS_STATUS_LABELS).toEqual({ waiting: "이용권 없음", active: "이용 중", ending: "만료 7일 전", ended: "이용권 만료" });
+    expect(OPERATOR_REASONS["pass.waiting"].label).toBe("이용권 없음");
+    for (const text of texts) expect(text).not.toBe("입금 확인 전");
   });
 
   test("`이용권이 없어요`를 쓰지 않는다", () => {
