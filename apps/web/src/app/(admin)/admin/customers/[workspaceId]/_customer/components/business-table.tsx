@@ -37,7 +37,7 @@ export function BusinessTable({
 }) {
   return (
     <section aria-labelledby='business-title' className='rounded-panel bg-panel'>
-      <h2 id='business-title' className='px-3.5 pt-4 pb-1.5 text-body font-bold'>
+      <h2 id='business-title' tabIndex={-1} className='px-3.5 pt-4 pb-1.5 text-body font-bold'>
         사업장
       </h2>
       {businesses.length === 0 ? (
@@ -89,6 +89,7 @@ export function BusinessTable({
                         workspaceId={workspaceId}
                         registeredBusinessId={business.registeredBusinessId}
                         businessLabel={label}
+                        headingId='business-title'
                         sameNumberWorkspaceIds={business.sameNumberWorkspaceIds}
                       />
                     </span>
