@@ -1,0 +1,219 @@
+import { describe, expect, test } from "bun:test";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { Effect } from "effect";
+import { Temporal, type Clock } from "@eatbid/domain";
+
+import { observedBusinessNumber, unobservedBusinessNumber, withAccountDatabase } from "../../fixtures/account.fixture";
+import { AdministerAccountPasses } from "../modules/entitlement/application/administer-account-passes";
+import { DrizzleAccountPassStore } from "../modules/entitlement/infrastructure/drizzle/drizzle-account-pass-store";
+import type { SeatAssignmentDatabase } from "../modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
+import { BrowseOperatorCustomers } from "../modules/account/application/browse-operator-customers";
+import type { AccountDatabase } from "../modules/account/infrastructure/drizzle/account-sql";
+import { DrizzleOperatorCustomerReader } from "../modules/account/infrastructure/drizzle/drizzle-operator-customer-reader";
+
+type Sql = { unsafe: (query: string) => Promise<Array<Record<string, unknown>>> };
+
+class MovableClock implements Clock {
+  constructor(private instant: Temporal.Instant) {}
+  now(): Temporal.Instant {
+    return this.instant;
+  }
+  set(value: string): void {
+    this.instant = Temporal.Instant.from(value);
+  }
+}
+
+const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
+
+/** 로그인 메일까지 잇는 고객 하나를 만든다. 인증 표 행은 Better Auth가 만드는 모양 그대로다. */
+async function customer(api: Sql, input: { readonly subject: string; readonly email: string; readonly createdAt: string }): Promise<bigint> {
+  const [principal] = await api.unsafe(`insert into app.principal default values returning principal_id::text as id`);
+  const principalId = String(principal!.id);
+  await api.unsafe(`
+    insert into app.auth_user (id, name, email, "emailVerified", "createdAt", "updatedAt")
+    values ('${input.subject}', '사장님', '${input.email}', true, now(), now());
+    insert into app.identity_subject (principal_id, provider, issuer, subject)
+    values (${principalId}, 'better-auth', 'urn:eatbid:auth', '${input.subject}');
+  `);
+  const [workspace] = await api.unsafe(`
+    insert into app.workspace (name, created_at) values ('내 워크스페이스', '${input.createdAt}') returning workspace_id::text as id
+  `);
+  const workspaceId = String(workspace!.id);
+  await api.unsafe(`
+    insert into app.workspace_membership (workspace_id, principal_id, role) values (${workspaceId}, ${principalId}, 'owner');
+    insert into app.principal_default_workspace (principal_id, workspace_id) values (${principalId}, ${workspaceId});
+  `);
+  return BigInt(workspaceId);
+}
+
+async function register(api: Sql, workspaceId: bigint, businessNumber: string): Promise<void> {
+  await api.unsafe(`
+    insert into app.registered_business (workspace_id, business_number, registered_by_principal_id)
+    select ${workspaceId}, '${businessNumber}', principal_id from app.workspace_membership where workspace_id = ${workspaceId} limit 1
+  `);
+}
+
+async function operator(api: Sql): Promise<bigint> {
+  const [row] = await api.unsafe(`insert into app.principal default values returning principal_id::text as id`);
+  return BigInt(String(row!.id));
+}
+
+function setup(api: Sql, clock: Clock) {
+  const database = drizzle({ client: api as never });
+  return {
+    browse: new BrowseOperatorCustomers(new DrizzleOperatorCustomerReader(database as unknown as AccountDatabase), clock),
+    passes: new AdministerAccountPasses(new DrizzleAccountPassStore(database as unknown as SeatAssignmentDatabase), clock),
+  };
+}
+
+const listing = { state: "all", changed: "all", sort: "number", page: 1 } as const;
+
+describe("운영자 고객 조회", () => {
+  test("검색·상태 칩·정렬·이름 규칙·사업장 상태를 서버에서 정한다", async () => {
+    await withAccountDatabase(async ({ api }) => {
+      const clock = new MovableClock(Temporal.Instant.from("2026-12-09T01:00:00Z"));
+      const { browse, passes } = setup(api as unknown as Sql, clock);
+      const sql = api as unknown as Sql;
+      const operatorId = await operator(sql);
+
+      // 고객 셋: 이용 중(값 받음), 만료 7일 전(같은 번호 사업장 있음), 이용권 없음(새 고객).
+      const household = await customer(sql, { subject: "s-household", email: "father@example.com", createdAt: "2026-10-01T00:00:00Z" });
+      const ending = await customer(sql, { subject: "s-ending", email: "ending@example.com", createdAt: "2026-11-01T00:00:00Z" });
+      const fresh = await customer(sql, { subject: "s-fresh", email: "grandpa@example.com", createdAt: "2026-12-08T00:00:00Z" });
+      await register(sql, household, observedBusinessNumber);
+      await register(sql, ending, unobservedBusinessNumber);
+      await register(sql, fresh, unobservedBusinessNumber);
+
+      await run(passes.grant({ actorPrincipalId: operatorId, workspaceId: household, length: { kind: "months", months: 3 }, reason: "payment", payerName: "김오뚜기", memo: null }));
+      await run(passes.grant({ actorPrincipalId: operatorId, workspaceId: ending, length: { kind: "until", expiresOn: Temporal.PlainDate.from("2026-12-12") }, reason: "pilot", payerName: null, memo: "시범 첫 주" }));
+
+      const all = await run(browse.list(listing));
+      expect(all.total).toBe(3);
+      expect(all.counts).toEqual({ all: 3, new: 1, active: 2, ending: 1, expired: 0, noValue: 1 });
+      expect(all.items.map((item) => [item.workspaceId, item.pass.state, item.isNew])).toEqual([
+        [household, "active", false],
+        [ending, "ending", false],
+        [fresh, "none", true],
+      ]);
+      const first = all.items[0]!;
+      expect(first.loginEmails).toEqual(["father@example.com"]);
+      expect(first.pass.payerName).toBe("김오뚜기");
+      expect(first.pass.lastPass).toMatchObject({ months: 3, reason: "payment" });
+      expect(first.pass.latestEvent?.kind).toBe("granted");
+      // 오늘 발급한 줄은 오늘 안에 무를 수 있다(admin-area §7.1).
+      expect(first.pass.latestEvent?.cancelableUntil?.toString()).toBe("2026-12-09T15:00:00Z");
+      // 직접 고른 만료일로 준 줄은 한 번 누름 연장의 개월 수가 없다.
+      expect(all.items[1]!.pass.lastPass?.months).toBeNull();
+      // 같은 번호 사업장은 이용권이 있을 때만 값 못 받는 사업장으로 센다.
+      expect(all.items.map((item) => item.noValueBusinessCount)).toEqual([0, 1, 0]);
+
+      // 검색: 입금자·메모·메일·사업자번호 앞자리·고객 번호.
+      const ids = async (q: string) => (await run(browse.list({ ...listing, q }))).items.map((item) => item.workspaceId);
+      expect(await ids("오뚜기")).toEqual([household]);
+      expect(await ids("첫 주")).toEqual([ending]);
+      expect(await ids("GRANDPA@")).toEqual([fresh]);
+      expect(await ids(`${unobservedBusinessNumber.slice(0, 3)}-${unobservedBusinessNumber.slice(3, 5)}`)).toEqual([ending, fresh]);
+      expect(await ids(String(fresh))).toEqual([fresh]);
+      expect(await ids("100%")).toEqual([]);
+
+      // 칩 거르기와 칩 수는 서로 갇히지 않는다.
+      const endingOnly = await run(browse.list({ ...listing, state: "ending" }));
+      expect(endingOnly.items.map((item) => item.workspaceId)).toEqual([ending]);
+      expect(endingOnly.counts.all).toBe(3);
+      expect((await run(browse.list({ ...listing, state: "no-value" }))).items.map((item) => item.workspaceId)).toEqual([ending]);
+
+      // 만료일 가까운 순: 끝이 가까운 고객 → 먼 고객 → 이용권 없는 고객.
+      expect((await run(browse.list({ ...listing, sort: "ends" }))).items.map((item) => item.workspaceId)).toEqual([ending, household, fresh]);
+      expect((await run(browse.list({ ...listing, sort: "joined" }))).items.map((item) => item.workspaceId)).toEqual([fresh, ending, household]);
+
+      // 최근 변경: 오늘 이용권 기록이 생긴 고객과 오늘 가입한 고객만.
+      clock.set("2026-12-10T01:00:00Z");
+      expect((await run(browse.list({ ...listing, changed: "today" }))).items).toEqual([]);
+      expect((await run(browse.list({ ...listing, changed: "week" }))).items.map((item) => item.workspaceId)).toEqual([household, ending, fresh]);
+
+      // 이름 규칙: 운영자 이름 → (상호 없음) 이름 없음. 공백만 넣으면 지운다.
+      const named = await run(browse.rename(fresh, "  청솔푸드 할아버님  "));
+      expect(named.name).toEqual({ kind: "operator", text: "청솔푸드 할아버님" });
+      expect((await run(browse.list({ ...listing, sort: "name" }))).items[0]!.workspaceId).toBe(fresh);
+      expect((await run(browse.rename(fresh, "   "))).name).toEqual({ kind: "unnamed" });
+
+      // 고객 한 명: 같은 번호는 다른 고객 번호를 싣고, 이용권 없는 고객의 대조된 사업장은 이용권 상태가 원인이다.
+      const freshView = await run(browse.get(fresh));
+      expect(freshView.members.map((member) => member.email)).toEqual(["grandpa@example.com"]);
+      expect(freshView.businesses.map((business) => [business.status, business.sameNumberWorkspaceIds])).toEqual([["same-number", [ending]]]);
+      const householdView = await run(browse.get(household));
+      expect(householdView.businesses.map((business) => [business.status, business.supplier.kind])).toEqual([["formula", "linked"]]);
+
+      // 끝난 고객.
+      clock.set("2026-12-20T01:00:00Z");
+      const later = await run(browse.list(listing));
+      expect(later.counts).toMatchObject({ active: 1, ending: 0, expired: 1, noValue: 0 });
+      expect((await run(browse.get(ending))).pass.state).toBe("expired");
+
+      // 없는 고객과 끝을 넘은 쪽.
+      // bun의 `expect().rejects`는 멈출 수 있어 실패를 값으로 받는다.
+      const missing = await run(browse.get(9_999n)).then(() => null, (error: unknown) => String(error));
+      expect(missing).toContain("Operator customer was not found");
+      const beyond = await run(browse.list({ ...listing, page: 9 }));
+      expect(beyond.items).toEqual([]);
+      expect(beyond.total).toBe(3);
+    });
+  }, 180_000);
+
+  test("계정 500개에서도 한 쪽을 1초 안에 거르고 센다", async () => {
+    await withAccountDatabase(async ({ api, owner }) => {
+      const clock = new MovableClock(Temporal.Instant.from("2026-12-09T01:00:00Z"));
+      const { browse } = setup(api as unknown as Sql, clock);
+      // 계정·멤버·사업장 둘·이용권 한 줄씩을 한 번에 만든다. 사업장 번호는 고객마다 다르고 열에 하나는 다른 고객과 같다.
+      await owner.unsafe(`
+        with made as (
+          insert into app.principal (created_at) select now() from generate_series(1, 500) returning principal_id
+        ), numbered as (
+          select principal_id, row_number() over (order by principal_id) as n from made
+        ), users as (
+          insert into app.auth_user (id, name, email, "emailVerified", "createdAt", "updatedAt")
+          select 'bulk-' || n, '사장님', 'bulk' || n || '@example.com', true, now(), now() from numbered
+          returning id
+        ), identities as (
+          insert into app.identity_subject (principal_id, provider, issuer, subject)
+          select principal_id, 'better-auth', 'urn:eatbid:auth', 'bulk-' || n from numbered
+          returning principal_id
+        )
+        select count(*) from identities;
+      `);
+      await owner.unsafe(`
+        insert into app.workspace (name, created_at)
+        select '내 워크스페이스', now() - (n || ' days')::interval from generate_series(1, 500) as n;
+        insert into app.workspace_membership (workspace_id, principal_id, role)
+        select workspace.workspace_id, principal.principal_id, 'owner'
+          from (select workspace_id, row_number() over (order by workspace_id) as n from app.workspace) workspace
+          join (select principal_id, row_number() over (order by principal_id) as n from app.identity_subject) principal using (n);
+        insert into app.registered_business (workspace_id, business_number, registered_by_principal_id)
+        select membership.workspace_id, lpad((membership.workspace_id * 10 + side)::text, 10, '0'), membership.principal_id
+          from app.workspace_membership membership cross join generate_series(1, 2) as side;
+        insert into app.registered_business (workspace_id, business_number, registered_by_principal_id)
+        select membership.workspace_id, '${observedBusinessNumber}', membership.principal_id
+          from app.workspace_membership membership where membership.workspace_id % 10 = 0;
+        insert into app.account_pass (workspace_id, starts_at, ends_at, reason, payer_name, created_at)
+        select workspace_id, now() - interval '20 days', now() + ((workspace_id % 60) - 10 || ' days')::interval, 'payment',
+               '입금자' || workspace_id, now() - interval '20 days'
+          from app.workspace where workspace_id % 3 <> 0;
+        analyze;
+      `);
+
+      const timings: number[] = [];
+      for (const query of [listing, { ...listing, sort: "ends" }, { ...listing, sort: "name", q: "입금자4" }, { ...listing, state: "no-value" }] as const) {
+        const started = performance.now();
+        const page = await run(browse.list(query));
+        timings.push(performance.now() - started);
+        expect(page.items.length).toBeGreaterThan(0);
+        expect(page.items.length).toBeLessThanOrEqual(50);
+      }
+      const all = await run(browse.list(listing));
+      expect(all.total).toBe(500);
+      expect(all.counts.new).toBe(166);
+      console.info(`운영 고객 목록 500계정 쪽 하나(ms): ${timings.map((value) => value.toFixed(0)).join(", ")}`);
+      expect(Math.max(...timings)).toBeLessThan(1_000);
+    });
+  }, 240_000);
+});

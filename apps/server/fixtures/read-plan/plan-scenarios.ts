@@ -10,6 +10,7 @@ import { bidRate, canonicalDecimal, Temporal } from "@eatbid/domain";
 
 import type { UnitOfWork } from "../../src/platform/database/unit-of-work";
 import { DrizzleAccountRepository } from "../../src/modules/account/infrastructure/drizzle/drizzle-account-repository";
+import { DrizzleOperatorCustomerReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-customer-reader";
 import { DrizzleOperatorGrantReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-grant-reader";
 import { DrizzleRegisteredBusinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import { DrizzleSeatAssignmentStore } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
@@ -352,5 +353,30 @@ export const planScenarios: readonly PlanScenario[] = [
     reader: "apps/server/src/modules/account/infrastructure/drizzle/drizzle-operator-grant-reader.ts",
     name: "운영자 권한",
     run: ({ database }) => new DrizzleOperatorGrantReader(database).hasActiveGrant(1n),
+  },
+  {
+    reader: "apps/server/src/modules/account/infrastructure/drizzle/drizzle-operator-customer-reader.ts",
+    name: "운영자 고객 목록·고객 한 명",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleOperatorCustomerReader(database);
+      const now = samples.anchor;
+      const month = { start: now.subtract({ hours: 24 * 30 }), end: now };
+      const page = {
+        state: "all",
+        changed: "all",
+        sort: "ends",
+        offset: 0,
+        limit: 50,
+        now,
+        endingBefore: now.add({ hours: 24 * 7 }),
+        monthStart: month.start,
+        monthEnd: month.end,
+        changedSince: now.subtract({ hours: 24 * 7 }),
+      } as const;
+      // 첫 화면(거르기 없음)과 찾기 둘 다 운영 화면이 보내는 모양이다.
+      await reader.findPage({ ...page, query: null });
+      await reader.findPage({ ...page, query: { text: "축산", businessNumberPrefix: null } });
+      await reader.findOne(samples.workspaceId, month);
+    },
   },
 ];

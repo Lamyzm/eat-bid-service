@@ -368,6 +368,9 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   (`payment·pilot·free·correction`)와 해지 사유(`refund·correction·other`)는 묶음이 달라 기록 종류별 check가 섞이지 않게 막는다.
   만료는 기간이 지나 저절로 일어나므로 기록하지 않는다(치우는 예약 작업을 두지 않는다).
 - **일괄 연장의 요청 id는 계정마다 한 줄(부분 unique)이다.** 같은 id를 다시 보내면 이미 늘린 계정은 건너뛰고, 그사이 끝난 계정은 다시 주지 않는다.
+- **운영자가 붙인 고객 이름은 `app.workspace.operator_name`(nullable)이다(#384).** 비어 있으면 대표 사업장(먼저 등록하고 빼지 않은
+  사업장)의 eaT 상호를 읽을 때 만든다(admin-area §3.1). `workspace.name`의 기본값 `내 워크스페이스`를 표지로 쓰지 않으려고 열을 따로 뒀고,
+  표시용이라 식별자·조인 키가 되지 않는다. 운영 고객 목록의 "이용 중"은 위 이용권 줄의 취소되지 않고 비지 않은 줄의 가장 늦은 끝으로 센다.
 
 #### 시장 자리와 공고 배정 (`app.market_seat`, `app.auction_amount_assignment`)
 

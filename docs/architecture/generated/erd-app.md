@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261209080620_publication_projecting_checkpoint/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261209084505_publication_projecting_checkpoint/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20261209080620_publication_projecting_checkpoint`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 32개.
+Drizzle 마이그레이션 `20261209084505_publication_projecting_checkpoint`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 32개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -243,6 +243,7 @@ erDiagram
     workspace {
         bigint workspace_id PK
         text name
+        text operator_name
         timestamptz created_at
     }
     workspace_contact_phone {

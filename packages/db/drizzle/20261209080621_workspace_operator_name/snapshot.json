@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "cc2dc872-8cb6-418b-b286-a06a7c373ffa",
+  "id": "6cb5b50b-32f6-4816-90cc-5c03467c56aa",
   "prevIds": [
     "3899b7c9-3517-47f4-9e74-7259f503113a"
   ],
@@ -1263,32 +1263,6 @@
       "generated": null,
       "identity": null,
       "name": "projector_version",
-      "entityType": "columns",
-      "schema": "ingest",
-      "table": "publication"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "0",
-      "generated": null,
-      "identity": null,
-      "name": "projected_member_count",
-      "entityType": "columns",
-      "schema": "ingest",
-      "table": "publication"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "projection_progressed_at",
       "entityType": "columns",
       "schema": "ingest",
       "table": "publication"
@@ -6800,6 +6774,19 @@
       "table": "workspace"
     },
     {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "operator_name",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "workspace"
+    },
+    {
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": true,
@@ -7038,19 +7025,6 @@
       "generated": null,
       "identity": null,
       "name": "fill_finished_at",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "build"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "projecting_publication_count",
       "entityType": "columns",
       "schema": "mart",
       "table": "build"
@@ -14484,7 +14458,7 @@
       "table": "raw_blob"
     },
     {
-      "value": "\"status\" in ('pending', 'validated', 'projecting', 'published', 'failed')",
+      "value": "\"status\" in ('pending', 'validated', 'published', 'failed')",
       "name": "publication_status_allowed",
       "entityType": "checks",
       "schema": "ingest",
@@ -14519,13 +14493,6 @@
       "table": "publication"
     },
     {
-      "value": "\"projected_member_count\" >= 0 and \"projected_member_count\" <= \"normalized_count\"",
-      "name": "publication_projected_member_count_bounded",
-      "entityType": "checks",
-      "schema": "ingest",
-      "table": "publication"
-    },
-    {
       "value": "\"activated_at\" is null or \"validated_at\" is null or \"activated_at\" >= \"validated_at\"",
       "name": "publication_activation_chronology",
       "entityType": "checks",
@@ -14533,7 +14500,7 @@
       "table": "publication"
     },
     {
-      "value": "\"status\" not in ('validated', 'projecting', 'published') or \"validated_at\" is not null",
+      "value": "\"status\" not in ('validated', 'published') or \"validated_at\" is not null",
       "name": "publication_validated_requires_validation_timestamp",
       "entityType": "checks",
       "schema": "ingest",
@@ -15156,13 +15123,6 @@
       "table": "build"
     },
     {
-      "value": "\"projecting_publication_count\" is null or \"projecting_publication_count\" >= 0",
-      "name": "mart_build_projecting_publication_count_nonnegative",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "build"
-    },
-    {
       "value": "\"status\" not in ('verified', 'active', 'superseded')\n        or (\"computed_at\" is not null and \"row_count\" is not null)",
       "name": "mart_build_verified_requires_evidence",
       "entityType": "checks",
@@ -15527,7 +15487,7 @@
       "table": "violation"
     },
     {
-      "definition": "\n    with window_release as (\n      select distinct\n             (u.request_params ->> 'P_BID_BGNG_DT') as window_start,\n             (u.request_params ->> 'P_BID_END_DT')  as window_end,\n             sr.source_release_id\n        from ingest.request_unit u\n        join ingest.source_release_run sr on sr.run_id = u.run_id\n       where u.endpoint = 'bid-list'\n         and u.request_params ? 'P_BID_BGNG_DT'\n         and u.request_params ? 'P_BID_END_DT'\n    ),\n    failed_publication as (\n      select w.window_start,\n             w.window_end,\n             count(distinct p.publication_id) as failed_publications\n        from window_release w\n        join ingest.source_release_run sr on sr.source_release_id = w.source_release_id\n        join ingest.publication p on p.run_id = sr.run_id and p.status = 'failed'\n       group by w.window_start, w.window_end\n    ),\n    projecting_publication as (\n      select w.window_start,\n             w.window_end,\n             count(distinct p.publication_id) as projecting_publications\n        from window_release w\n        join ingest.source_release_run sr on sr.source_release_id = w.source_release_id\n        join ingest.publication p on p.run_id = sr.run_id and p.status = 'projecting'\n       group by w.window_start, w.window_end\n    ),\n    excluded_observation as (\n      select x.observation_id,\n             bool_or(rev.auction_revision_id is not null) as resolved\n        from (\n          select distinct e.observation_id\n            from ingest.publication_exclusion e\n            join ingest.publication p on p.publication_id = e.publication_id and p.status = 'published'\n        ) x\n        left join ingest.normalized_record nr on nr.observation_id = x.observation_id\n        left join core.auction_revision rev on rev.normalized_record_id = nr.normalized_record_id\n       group by x.observation_id\n    ),\n    detail as (\n      select w.window_start,\n             w.window_end,\n             (u.request_params ->> 'ELCTRN_BID_ID') as external_bid_id,\n             u.status,\n             nr.normalized_record_id,\n             rev.auction_revision_id,\n             xo.observation_id as excluded_observation_id,\n             xo.resolved as exclusion_resolved\n        from window_release w\n        join ingest.source_release_run sr on sr.source_release_id = w.source_release_id\n        join ingest.request_unit u on u.run_id = sr.run_id and u.endpoint = 'bid-detail'\n        left join ingest.raw_observation o on o.request_unit_id = u.request_unit_id\n        left join ingest.normalized_record nr on nr.observation_id = o.observation_id\n        left join core.auction_revision rev on rev.normalized_record_id = nr.normalized_record_id\n        left join excluded_observation xo on xo.observation_id = o.observation_id\n    ),\n    rolled as (\n      select window_start,\n             window_end,\n             external_bid_id,\n             bool_or(status = 'captured') as captured,\n             bool_or(normalized_record_id is not null) as normalized,\n             bool_or(auction_revision_id is not null) as published,\n             bool_or(excluded_observation_id is not null) as excluded,\n             bool_or(excluded_observation_id is not null and not exclusion_resolved) as unresolved_exclusion\n        from detail\n       group by window_start, window_end, external_bid_id\n    )\n    select r.window_start,\n           r.window_end,\n           count(*) as discovered_ids,\n           count(*) filter (where r.captured) as captured_ids,\n           count(*) filter (where not r.captured) as uncaptured_ids,\n           count(*) filter (where r.normalized) as normalized_ids,\n           count(*) filter (where r.published) as published_ids,\n           count(*) filter (where r.excluded) as excluded_ids,\n           count(*) filter (where r.unresolved_exclusion) as unresolved_exclusions,\n           count(*) filter (where r.published or r.excluded) = count(*) as is_complete,\n           coalesce(max(f.failed_publications), 0) as failed_publications,\n           coalesce(max(pp.projecting_publications), 0) as projecting_publications\n      from rolled r\n      left join failed_publication f\n        on f.window_start = r.window_start and f.window_end = r.window_end\n      left join projecting_publication pp\n        on pp.window_start = r.window_start and pp.window_end = r.window_end\n     group by r.window_start, r.window_end\n  ",
+      "definition": "\n    with window_release as (\n      select distinct\n             (u.request_params ->> 'P_BID_BGNG_DT') as window_start,\n             (u.request_params ->> 'P_BID_END_DT')  as window_end,\n             sr.source_release_id\n        from ingest.request_unit u\n        join ingest.source_release_run sr on sr.run_id = u.run_id\n       where u.endpoint = 'bid-list'\n         and u.request_params ? 'P_BID_BGNG_DT'\n         and u.request_params ? 'P_BID_END_DT'\n    ),\n    failed_publication as (\n      select w.window_start,\n             w.window_end,\n             count(distinct p.publication_id) as failed_publications\n        from window_release w\n        join ingest.source_release_run sr on sr.source_release_id = w.source_release_id\n        join ingest.publication p on p.run_id = sr.run_id and p.status = 'failed'\n       group by w.window_start, w.window_end\n    ),\n    excluded_observation as (\n      select x.observation_id,\n             bool_or(rev.auction_revision_id is not null) as resolved\n        from (\n          select distinct e.observation_id\n            from ingest.publication_exclusion e\n            join ingest.publication p on p.publication_id = e.publication_id and p.status = 'published'\n        ) x\n        left join ingest.normalized_record nr on nr.observation_id = x.observation_id\n        left join core.auction_revision rev on rev.normalized_record_id = nr.normalized_record_id\n       group by x.observation_id\n    ),\n    detail as (\n      select w.window_start,\n             w.window_end,\n             (u.request_params ->> 'ELCTRN_BID_ID') as external_bid_id,\n             u.status,\n             nr.normalized_record_id,\n             rev.auction_revision_id,\n             xo.observation_id as excluded_observation_id,\n             xo.resolved as exclusion_resolved\n        from window_release w\n        join ingest.source_release_run sr on sr.source_release_id = w.source_release_id\n        join ingest.request_unit u on u.run_id = sr.run_id and u.endpoint = 'bid-detail'\n        left join ingest.raw_observation o on o.request_unit_id = u.request_unit_id\n        left join ingest.normalized_record nr on nr.observation_id = o.observation_id\n        left join core.auction_revision rev on rev.normalized_record_id = nr.normalized_record_id\n        left join excluded_observation xo on xo.observation_id = o.observation_id\n    ),\n    rolled as (\n      select window_start,\n             window_end,\n             external_bid_id,\n             bool_or(status = 'captured') as captured,\n             bool_or(normalized_record_id is not null) as normalized,\n             bool_or(auction_revision_id is not null) as published,\n             bool_or(excluded_observation_id is not null) as excluded,\n             bool_or(excluded_observation_id is not null and not exclusion_resolved) as unresolved_exclusion\n        from detail\n       group by window_start, window_end, external_bid_id\n    )\n    select r.window_start,\n           r.window_end,\n           count(*) as discovered_ids,\n           count(*) filter (where r.captured) as captured_ids,\n           count(*) filter (where not r.captured) as uncaptured_ids,\n           count(*) filter (where r.normalized) as normalized_ids,\n           count(*) filter (where r.published) as published_ids,\n           count(*) filter (where r.excluded) as excluded_ids,\n           count(*) filter (where r.unresolved_exclusion) as unresolved_exclusions,\n           count(*) filter (where r.published or r.excluded) = count(*) as is_complete,\n           coalesce(max(f.failed_publications), 0) as failed_publications\n      from rolled r\n      left join failed_publication f\n        on f.window_start = r.window_start and f.window_end = r.window_end\n     group by r.window_start, r.window_end\n  ",
       "with": null,
       "withNoData": null,
       "using": null,
