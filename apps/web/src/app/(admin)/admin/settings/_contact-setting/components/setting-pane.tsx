@@ -52,7 +52,7 @@ export function SettingPane({
       <dl className='grid gap-3 text-label'>
         <div className='grid gap-1'>
           <dt className='font-semibold text-ink-3'>미리보기</dt>
-          <dd className='min-h-6 text-body font-semibold'>{preview}</dd>
+          <dd className='flex min-h-lh items-center text-body font-semibold'>{preview}</dd>
         </div>
       </dl>
       <div className='flex flex-wrap items-center gap-3'>
