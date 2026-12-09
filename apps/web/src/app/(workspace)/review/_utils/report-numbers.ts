@@ -77,8 +77,8 @@ export interface BeforePassTally {
 }
 
 /**
- * 이용권 밖 줄을 이용권 전 값으로 견준다(#394). 실제 받은 값이 아니라 eatbid 값 합계(`oursTally`)에 넣지 않고 따로 센다. 내 값도 같은
- * 줄에서 다시 센다 — 이용권 밖 달은 비교 줄(`comparedRows`)이 비어 내 값 낙찰이 0으로 세어지기 때문이다. 견줄 줄이 없으면 null이다.
+ * 입금 확인 전 줄을 이용권 전 값으로 견준다(#394). 실제 받은 값이 아니라 eatbid 값 합계(`oursTally`)에 넣지 않고 따로 센다. 내 값도 같은
+ * 줄에서 다시 센다 — 입금 확인 전 달은 비교 줄(`comparedRows`)이 비어 내 값 낙찰이 0으로 세어지기 때문이다. 견줄 줄이 없으면 null이다.
  */
 export function beforePassTally(rows: readonly AuctionLedgerRowWire[]): BeforePassTally | null {
   const compared = rows.filter(

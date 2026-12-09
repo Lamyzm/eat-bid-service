@@ -10,7 +10,7 @@ import { auctionLedgerV1ResponseSchema } from "./auction-ledger.response";
 /**
  * 창은 개찰 KST 달로 닫는다. 두 달을 모두 포함하며 12달을 넘기면 400이다 — 몇 년치를 한 번에 싣지 않는다.
  *
- * `include=before-pass`면 이용권 밖 공고에 미리 낸 학습 맞춤 값(`beforePass`)을 싣는다 — 성적 화면이 이용권 전 달을 구분해 그린다
+ * `include=before-pass`면 이용권이 없던 공고에 미리 낸 학습 맞춤 값(`beforePass`)을 싣는다 — 성적 화면이 이용권 전 달을 구분해 그린다
  * (#394). 늘 실으면 배포 중 옛 web이 응답을 통째로 거부하므로 켤 때만 받는다.
  */
 export const businessAuctionLedgerQuerySchema = z.strictObject({
