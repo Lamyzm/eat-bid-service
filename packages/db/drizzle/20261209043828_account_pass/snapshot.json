@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "d58db375-a1e9-4135-b993-80d25d5913c2",
+  "id": "01694cf4-c221-44ae-a985-11a7299ab857",
   "prevIds": [
     "8fd436f3-21e2-4fb3-9754-08bd7589ca1e"
   ],
@@ -232,6 +232,18 @@
     },
     {
       "isRlsEnabled": false,
+      "name": "account_pass",
+      "entityType": "tables",
+      "schema": "app"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "account_pass_event",
+      "entityType": "tables",
+      "schema": "app"
+    },
+    {
+      "isRlsEnabled": false,
       "name": "auction_amount_assignment",
       "entityType": "tables",
       "schema": "app"
@@ -275,18 +287,6 @@
     {
       "isRlsEnabled": false,
       "name": "business_eat_observation",
-      "entityType": "tables",
-      "schema": "app"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "operator_contact_setting",
-      "entityType": "tables",
-      "schema": "app"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "workspace_contact_phone",
       "entityType": "tables",
       "schema": "app"
     },
@@ -3888,6 +3888,336 @@
       "generated": null,
       "identity": {
         "type": "always",
+        "name": "account_pass_account_pass_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "name": "account_pass_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "workspace_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "starts_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "ends_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "type": "varchar(16)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "reason",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "payer_name",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "memo",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "request_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "created_by_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "canceled_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "canceled_by_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "account_pass_event_account_pass_event_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "name": "account_pass_event_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "account_pass_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "workspace_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "type": "varchar(16)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "kind",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "occurred_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "actor_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "type": "varchar(16)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "reason",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "payer_name",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "memo",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "previous_ends_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "next_ends_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "request_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
         "name": "auction_amount_assignment_auction_amount_assignment_id_seq",
         "increment": "1",
         "startWith": "1",
@@ -4880,149 +5210,6 @@
       "entityType": "columns",
       "schema": "app",
       "table": "business_eat_observation"
-    },
-    {
-      "type": "boolean",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "true",
-      "generated": null,
-      "identity": null,
-      "name": "singleton",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "phone_number",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "bank_name",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "bank_account_number",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "bank_account_holder",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "updated_at",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "updated_by_principal_id",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "workspace_id",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "workspace_contact_phone"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "phone_number",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "workspace_contact_phone"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "updated_at",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "workspace_contact_phone"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "updated_by_principal_id",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "workspace_contact_phone"
     },
     {
       "type": "bigint",
@@ -8648,6 +8835,90 @@
       "nameExplicit": true,
       "columns": [
         {
+          "value": "workspace_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "ends_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "account_pass_workspace_ends_idx",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "request_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": "\"request_id\" is not null",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "account_pass_request_key",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "occurred_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "account_pass_event_workspace_idx",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
           "value": "auction_attempt_id",
           "isExpression": false,
           "asc": true,
@@ -10753,6 +11024,108 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
+      "name": "account_pass_workspace_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "created_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "account_pass_created_by_principal_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "canceled_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "account_pass_canceled_by_principal_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "account_pass_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "account_pass",
+      "columnsTo": [
+        "account_pass_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "account_pass_event_account_pass_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "workspace_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "workspace",
+      "columnsTo": [
+        "workspace_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "account_pass_event_workspace_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "actor_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "account_pass_event_actor_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "workspace_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "workspace",
+      "columnsTo": [
+        "workspace_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
       "name": "auction_amount_assignment_workspace_fkey",
       "entityType": "fks",
       "schema": "app",
@@ -10876,57 +11249,6 @@
       "entityType": "fks",
       "schema": "app",
       "table": "business_eat_observation"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        "updated_by_principal_id"
-      ],
-      "schemaTo": "app",
-      "tableTo": "principal",
-      "columnsTo": [
-        "principal_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "operator_contact_setting_updated_by_principal_fkey",
-      "entityType": "fks",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        "workspace_id"
-      ],
-      "schemaTo": "app",
-      "tableTo": "workspace",
-      "columnsTo": [
-        "workspace_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "workspace_contact_phone_workspace_fkey",
-      "entityType": "fks",
-      "schema": "app",
-      "table": "workspace_contact_phone"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        "updated_by_principal_id"
-      ],
-      "schemaTo": "app",
-      "tableTo": "principal",
-      "columnsTo": [
-        "principal_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "workspace_contact_phone_updated_by_principal_fkey",
-      "entityType": "fks",
-      "schema": "app",
-      "table": "workspace_contact_phone"
     },
     {
       "nameExplicit": false,
@@ -12661,6 +12983,26 @@
     },
     {
       "columns": [
+        "account_pass_id"
+      ],
+      "nameExplicit": false,
+      "name": "account_pass_pkey",
+      "schema": "app",
+      "table": "account_pass",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "account_pass_event_id"
+      ],
+      "nameExplicit": false,
+      "name": "account_pass_event_pkey",
+      "schema": "app",
+      "table": "account_pass_event",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
         "auction_amount_assignment_id"
       ],
       "nameExplicit": false,
@@ -12737,26 +13079,6 @@
       "name": "business_eat_observation_pkey",
       "schema": "app",
       "table": "business_eat_observation",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "singleton"
-      ],
-      "nameExplicit": false,
-      "name": "operator_contact_setting_pkey",
-      "schema": "app",
-      "table": "operator_contact_setting",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "workspace_id"
-      ],
-      "nameExplicit": false,
-      "name": "workspace_contact_phone_pkey",
-      "schema": "app",
-      "table": "workspace_contact_phone",
       "entityType": "pks"
     },
     {
@@ -13738,6 +14060,48 @@
       "table": "auction_attempt_link"
     },
     {
+      "value": "\"reason\" in ('payment', 'pilot', 'free', 'correction')",
+      "name": "account_pass_reason_known",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "value": "\"starts_at\" <= \"ends_at\"",
+      "name": "account_pass_period_order",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "value": "(\"canceled_at\" is null) = (\"canceled_by_principal_id\" is null)",
+      "name": "account_pass_canceled_complete",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "account_pass"
+    },
+    {
+      "value": "\"kind\" in ('migrated', 'granted', 'extended', 'canceled', 'terminated')",
+      "name": "account_pass_event_kind_known",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "value": "(\"actor_principal_id\" is null) = (\"kind\" = 'migrated')",
+      "name": "account_pass_event_actor_present",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
+      "value": "case\n        when \"kind\" in ('migrated', 'granted', 'extended') then \"reason\" in ('payment', 'pilot', 'free', 'correction')\n        when \"kind\" = 'terminated' then \"reason\" in ('refund', 'correction', 'other')\n        else \"reason\" is null\n      end",
+      "name": "account_pass_event_reason_matches_kind",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "account_pass_event"
+    },
+    {
       "value": "\"kind\" in ('took', 'handed_over', 'confirmed', 'corrected')",
       "name": "auction_amount_assignment_kind_known",
       "entityType": "checks",
@@ -13813,34 +14177,6 @@
       "entityType": "checks",
       "schema": "app",
       "table": "business_eat_observation"
-    },
-    {
-      "value": "\"singleton\"",
-      "name": "operator_contact_setting_singleton",
-      "entityType": "checks",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "value": "(\"bank_name\" is null) = (\"bank_account_number\" is null)\n        and (\"bank_name\" is null) = (\"bank_account_holder\" is null)",
-      "name": "operator_contact_setting_bank_complete",
-      "entityType": "checks",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "value": "(\"phone_number\" is null or length(btrim(\"phone_number\")) > 0)\n        and (\"bank_name\" is null or length(btrim(\"bank_name\")) > 0)\n        and (\"bank_account_number\" is null or length(btrim(\"bank_account_number\")) > 0)\n        and (\"bank_account_holder\" is null or length(btrim(\"bank_account_holder\")) > 0)",
-      "name": "operator_contact_setting_values_present",
-      "entityType": "checks",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "value": "length(btrim(\"phone_number\")) > 0",
-      "name": "workspace_contact_phone_present",
-      "entityType": "checks",
-      "schema": "app",
-      "table": "workspace_contact_phone"
     },
     {
       "value": "length(btrim(\"name\")) > 0",

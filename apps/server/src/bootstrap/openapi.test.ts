@@ -77,6 +77,12 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/organizations/{organizationId}/auction-ledger",
       // 조회와 통째 교체 두 method가 한 path에 있다. 부분 갱신 command는 만들지 않는다.
       "/api/v1/me/region-preference",
+      // 운영자 계정 이용권이다(ADR 0089 결정 2). 일괄 연장은 계정 경로와 겹치지 않게 resource 이름을 따로 두었다.
+      "/api/v1/operator/account-pass-extensions",
+      "/api/v1/operator/account-passes/{workspaceId}",
+      "/api/v1/operator/account-passes/{workspaceId}/cancellation",
+      "/api/v1/operator/account-passes/{workspaceId}/extension",
+      "/api/v1/operator/account-passes/{workspaceId}/termination",
       // 운영자 시장 자리다(ADR 0071 결정 9). 자리 교체 뒤에도 운영자 전용이라 사장님 응답과 resource를 나눴다.
       // 연장·회수는 상태 변경 명령이라 자리 아래 동사 이름 segment다.
       // 운영자가 업체를 찾아 둘러보는 검색과 운영자 계정마다 남는 최근 본 업체다(#251).
@@ -101,11 +107,14 @@ describe("canonical OpenAPI 산출물", () => {
     expect(new Set(operationIds).size).toBe(operationIds.length);
     expect(operationIds.sort())
       .toEqual([
+        "bulkExtendAccountPasses",
+        "cancelAccountPass",
         "clearMyBusinessLocation",
         "countMyFilterCombinations",
         "deleteMyFilterCombination",
         "disableLearnedPick",
         "enableLearnedPick",
+        "extendAccountPass",
         "extendMarketSeat",
         "findAnalysisConditionOptions",
         "findAnalysisDistribution",
@@ -128,8 +137,10 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyContactPhone",
         "getMyOperatorContact",
         "getMyRegionPreference",
+        "getOperatorAccountPass",
         "getOperatorContactSetting",
         "getOrganizationAuctionLedger",
+        "grantAccountPass",
         "grantMarketSeat",
         "healthLive",
         "healthReady",
@@ -156,6 +167,7 @@ describe("canonical OpenAPI 산출물", () => {
         "searchOperatorFirms",
         "setMyBusinessLocation",
         "summarizeOpenAuctions",
+        "terminateAccountPass",
       ]);
     // 성공 status를 200으로 고정하지 않는다. 생성 command는 201이며, 그 사실을 registry에서 읽는다.
     const successStatusById = new Map(publicHttpOperationRegistry
