@@ -26,9 +26,13 @@ review_trigger: authority-schema-identity-or-code-scheme-change
 권장 DB 역할은 `migrator`, `ingestor`, `projector`, `api`다. API는 `core`/`mart`를 읽고
 `app`만 쓴다. ingestor는 `ingest`만, projector는 검증된 `ingest`를 읽어 `core`/`mart`를 쓴다.
 
-dataplane이 `app`을 읽는 곳은 하나다. 학습 맞춤 값을 계산할 업체를 고르려고 스위치 표 `app.learned_pick_enablement`만
-SELECT하고 `app`에는 쓰지 않는다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 3). 고객이 아닌 업체의 값을 만들지 않으려는 읽기이므로
-이 표 밖으로 넓히지 않는다. 사업자번호 → 업체 대조는 서버 한 곳에만 두고 dataplane은 스위치 줄의 업체 번호만 읽는다.
+dataplane이 `app`을 읽는 곳은 둘이다. `app`에는 쓰지 않는다.
+
+- 학습 맞춤 값을 계산할 업체를 고르려고 스위치 표 `app.learned_pick_enablement`를 SELECT한다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 3).
+  고객이 아닌 업체의 값을 만들지 않으려는 읽기이므로 이 표 밖으로 넓히지 않는다. 사업자번호 → 업체 대조는 서버 한 곳에만 두고
+  dataplane은 스위치 줄의 업체 번호만 읽는다.
+- 15분 감시가 운영 알림을 보내려고 운영 사건 표 `app.operator_event`를 SELECT한다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 10).
+  보낼 사실은 서버가 쓰는 순간 그 줄에 굳혀 두므로 사업장·이용권·계정 표는 열지 않는다.
 
 어느 수집 단계가 어느 표에 어떤 transaction 경계로 쓰는지는 [수집 쓰기 지도](ingestion-write-map.md)가
 모듈 단위로 답하고, 각 스키마의 현재 표·컬럼·외래키 모양은 [생성된 ERD](generated/)가 보여 준다.
@@ -429,6 +433,20 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **연결 결정으로 지정 업체를 잃은 계정은 지정이 닫히고** 남은 첫 사업장이 학습 업체가 된다. 닫힌 줄은 그 결정을 가리키므로, 결정을
   정한 날(KST) 안에 무르면 그 계정에 다른 지정이 없을 때 같은 업체로 되살린다.
 - 번호를 가진 계정과 학습 업체를 가르는 규칙은 서버 `procurement/domain/number-holding.ts` 한 곳이다. 미리 보기와 쓰기가 같은 계산을 쓴다.
+
+#### 운영 사건 (`app.operator_event`)
+
+운영자에게 알릴 사건의 권위다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 10). 서버가 사건이 일어난 쓰기와 **같은 transaction**에서
+한 줄을 더하고, 15분 감시가 읽어 텔레그램으로 보낸다. 서버는 텔레그램 토큰도 스케줄러도 갖지 않는다(AGENTS 9).
+
+- **한 줄은 (계정 `workspace_id`, 사건 종류, 시각)과 그때 굳힌 사실이다.** 사실은 사업자번호 앞 3자리, 그때 eaT가 붙인 상호(미관측이면
+  비움), 같은 번호를 살아 있는 등록으로 가진 다른 계정 번호, 이용권을 쓴 뒤 그 계정의 살아 있는 기간 가운데 가장 늦은 끝이다. 감시가
+  나중에 계정 상태를 다시 읽으면 그 사이 바뀐 값이 섞이므로 쓰는 순간 굳힌다. 행은 고치지도 지우지도 않는다.
+- **종류는 셋이다.** `customer_registered`(계정의 첫 사업장 등록, 계정마다 한 번 — 부분 unique), `account_pass_changed`(이용권 발급·연장·
+  취소·해지), `customer_dismissed`(운영자가 `새 고객에서 빼기`를 누름).
+- **사용자가 넣은 글(주소·전화번호·고객 이름)·Google 이름·메일 열을 두지 않는다.** 텔레그램으로 나가는 표라 실을 길을 처음부터 없앤다.
+- 같은 사건을 두 번 보내지 않는 근거는 `monitoring.notification.operator_event_id`다(FK 없음 — 감시 원장이 사용자 작성 상태 표의 수명에
+  묶이지 않게 한다).
 
 #### 운영자 최근 본 업체 (`app.operator_recent_firm`)
 

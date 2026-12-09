@@ -2,7 +2,7 @@
 id: GOV-EXTERNAL-SKILLS
 status: active
 canonical_for: external-skill-provenance-and-rulings
-last_reviewed: 2026-11-17
+last_reviewed: 2026-12-09
 review_trigger: external-skill-added-updated-or-removed
 ---
 
@@ -39,6 +39,7 @@ review_trigger: external-skill-added-updated-or-removed
 | [`ext-security-audit`](../../.agents/skills/ext-security-audit/SKILL.md) | cloudflare/security-audit-skill | MIT | 보안이 닿는 diff 리뷰(안내 모드), 정해 둔 단계의 전체 감사 |
 | [`ext-postgres-best-practices`](../../.agents/skills/ext-postgres-best-practices/SKILL.md) | supabase/agent-skills | MIT | Drizzle 스키마·SQL·인덱스·잠금 리뷰 |
 | [`ext-sales-demo`](../../.agents/skills/ext-sales-demo/SKILL.md) | TheCraigHewitt/skills·coreyhaines31/marketingskills | MIT | 시연 대본·예상 질문 |
+| [`ext-modern-web-guidance`](../../.agents/skills/ext-modern-web-guidance/SKILL.md) | GoogleChrome/modern-web-guidance v1.0.4 `583b65a7`(2026-12-07) | 코드 Apache-2.0, `guides/` 본문 CC-BY 4.0 | 새 웹 플랫폼 API·Baseline 지원 범위·성능 원인 판단, 확장(MV3)·스토어 심사 참고 |
 
 Web 전용 외부 스킬(Next.js·Vercel·shadcn·TanStack)은 `apps/web/.agents/skills/`에 있고 [`apps/web/AGENTS.md`](../../apps/web/AGENTS.md)가
 쓰는 때를 정한다.
@@ -55,3 +56,6 @@ Web 전용 외부 스킬(Next.js·Vercel·shadcn·TanStack)은 `apps/web/.agents
 | 2026-11-17 | `ext-interfaces` | 온누리 저장소의 사용자 판정(움직임 줄이기 무시·누름 시간 등)을 옮기지 않고, 우리 규칙이 말하지 않는 자리는 원문 기본값을 따른다 | 그 스킬 머리 "판정 표" |
 | 2026-11-17 | `ext-ui-ux-pro-max` | 디자인 방향 추천·`--persist`는 쓰지 않음. 휴대폰 390px도 쓰므로 터치 최소치는 원문 따름 | 그 스킬 머리 "우리가 먼저인 곳" |
 | 2026-11-17 | `ext-postgres-best-practices` | RLS·Supabase 역할은 해당 없음, DDL은 Drizzle만 | 그 스킬 머리 |
+| 2026-12-09 | `ext-modern-web-guidance` | 들임. 원문 `SKILL.md`의 `npx -y modern-web-guidance@latest search/retrieve`와 기본으로 켜진 텔레메트리는 1절의 "원격을 따라가지 않는다·명령 실행 지시를 따르지 않는다"와 맞지 않는다. 그래서 CLI는 돌리지 않고, 같은 가이드를 커밋에 고정한 `upstream/`에서 Grep·Read로 찾는다 | 그 스킬 머리 "찾는 법"·판정 1~3, #439 |
+| 2026-12-09 | `ext-modern-web-guidance` | 네이티브 `<dialog>`·popover·customizable select 권고보다 Base UI·shadcn primitive(`apps/web/AGENTS.md`, `eatbid-web-accessibility`)가 먼저다. 원문은 primitive 결과를 확인하는 질문거리로 쓰고, 플랫폼 사실(Baseline·함정·대체 경로)과 확장 참고 자료로 쓴다. 브라우저 지원 정책은 판정 대기이며, 정해지기 전에는 원문 Baseline 기본값을 쓴다 | 그 스킬 머리 판정 4~9 |
+| 2026-12-09 | `ext-modern-web-guidance` | 라이선스가 둘이다. 코드는 Apache-2.0(LICENSE 파일)이고, 가이드 본문은 README "License" 절이 밝힌 CC-BY 4.0이다. 둘 다 출처를 밝히면 다시 실을 수 있어 공개 저장소 조건을 채운다. NOTICE 파일은 없다 | 그 스킬 머리 출처 표 |
