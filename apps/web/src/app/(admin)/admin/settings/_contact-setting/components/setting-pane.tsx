@@ -1,4 +1,4 @@
-/** @module 책임: 운영 설정 칸 하나의 틀(제목·입력·보이는 곳·미리보기·저장 단추와 결과 글)을 두 칸이 같은 꼴로 쓰게 한다(#401). */
+/** @module 책임: 운영 설정 칸 하나의 틀(제목·입력·미리보기·저장 단추와 결과 글)을 두 칸이 같은 꼴로 쓰게 한다(#401). */
 'use client';
 
 import { useId, type ReactNode } from 'react';
@@ -13,7 +13,7 @@ export type PaneResult =
 
 interface SettingPaneProps {
   readonly title: string;
-  readonly places: string;
+  /** 칸이 비었거나 틀렸으면 null이다 — 미리보기 자리는 빈칸으로 남는다. */
   readonly preview: ReactNode;
   readonly saving: boolean;
   /** 다른 칸이 저장 중이다. 두 칸이 같은 설정을 통째로 바꾸므로 동시에 보내면 늦게 닿은 쪽이 앞 저장을 되돌린다. */
@@ -25,7 +25,6 @@ interface SettingPaneProps {
 
 export function SettingPane({
   title,
-  places,
   preview,
   saving,
   locked,
@@ -52,12 +51,8 @@ export function SettingPane({
       <div className='grid gap-4'>{children}</div>
       <dl className='grid gap-3 text-label'>
         <div className='grid gap-1'>
-          <dt className='font-semibold text-ink-3'>보이는 곳</dt>
-          <dd className='text-ink-2'>{places}</dd>
-        </div>
-        <div className='grid gap-1'>
           <dt className='font-semibold text-ink-3'>미리보기</dt>
-          <dd className='text-body font-semibold'>{preview}</dd>
+          <dd className='min-h-6 text-body font-semibold'>{preview}</dd>
         </div>
       </dl>
       <div className='flex flex-wrap items-center gap-3'>
