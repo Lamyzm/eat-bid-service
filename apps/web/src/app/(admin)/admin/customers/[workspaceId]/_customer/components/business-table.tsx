@@ -97,20 +97,20 @@ export function BusinessTable({
                   </TableCell>
                   <TableCell className='px-3'>
                     {business.supplierPartyId === null || business.status === 'conflict' ? null : (
-                      <span className='flex gap-x-4'>
+                      <div className='flex gap-x-4'>
                         <Link
                           href={buildFirmBrowseRoute(business.supplierPartyId)}
                           className='inline-flex h-10 items-center text-label font-semibold whitespace-nowrap text-brand-strong hover:underline'
                         >
-                          이 업체 값 보기
+                          이 업체 값 보기<span className='sr-only'> {label}</span>
                         </Link>
                         <Link
                           href={buildFirmReviewRoute(business.supplierPartyId)}
                           className='inline-flex h-10 items-center text-label font-semibold whitespace-nowrap text-brand-strong hover:underline'
                         >
-                          성적 보기
+                          성적 보기<span className='sr-only'> {label}</span>
                         </Link>
-                      </span>
+                      </div>
                     )}
                   </TableCell>
                 </TableRow>
