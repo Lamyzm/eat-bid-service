@@ -1,5 +1,5 @@
 /**
- * @module 책임: 사이드 패널이 background에 보내는 요청(Server 넷 부르기, 사이트 화면 열기)을 받고 확인해 처리하는 background 칸의
+ * @module 책임: 사이드 패널이 background에 보내는 요청(Server 다섯 부르기, 사이트 화면 열기)을 받고 확인해 처리하는 background 칸의
  * 메시지 경계를 소유한다.
  */
 import { myBusinessBidValueV1Operations, myBusinessEatObservationV1Operations } from '@eatbid/contracts/api/v1/me';
@@ -15,6 +15,7 @@ const observationOperation = myBusinessEatObservationV1Operations.recordMyBusine
  * 화면을 열 때만 받고 Server 요청에는 싣지 않는다(맞추기는 패널이 등록 목록으로 한다).
  */
 const panelRequestSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('eatbid:compatibility') }),
   z.strictObject({ type: z.literal('eatbid:session') }),
   z.strictObject({ type: z.literal('eatbid:businesses') }),
   z.strictObject({
@@ -78,13 +79,15 @@ export function registerPanelRequests(host: PanelRequestHost, client: ServerClie
       sendResponse(null);
       return undefined;
     }
-    const pending = request.type === 'eatbid:session'
-      ? client.session()
-      : request.type === 'eatbid:businesses'
-        ? client.businesses()
-        : request.type === 'eatbid:eat-observation'
-          ? client.recordEatObservation(request.businessId, request.observation)
-          : client.bidValue(request.businessId, request.bidNo);
+    const pending = request.type === 'eatbid:compatibility'
+      ? client.compatibility()
+      : request.type === 'eatbid:session'
+        ? client.session()
+        : request.type === 'eatbid:businesses'
+          ? client.businesses()
+          : request.type === 'eatbid:eat-observation'
+            ? client.recordEatObservation(request.businessId, request.observation)
+            : client.bidValue(request.businessId, request.bidNo);
     void pending.then(sendResponse);
     // 응답을 나중에 보낸다고 크롬에 알린다. 이 값이 없으면 통로가 먼저 닫혀 패널이 답을 받지 못한다.
     return true;

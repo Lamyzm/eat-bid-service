@@ -16,6 +16,8 @@ export interface PanelActions {
   /** 사용자가 금액 칸에 넣기를 눌렀다(ADR 0077 조건 1). 패널이 스스로 부르지 않는다. */
   fill(order: FillOrder): void;
   copy(text: string): void;
+  /** 서버가 이 버전을 막았을 때 새 버전을 받아 달라고 한다(#488). */
+  update(): void;
 }
 
 type Children = (Node | string | null)[];
@@ -169,6 +171,11 @@ function body(document: Document, view: PanelView, state: PanelBody, act: PanelA
   switch (state.kind) {
     case 'checking':
       return [card(document, [title(document, '불러오는 중이에요')])];
+    case 'update-required':
+      return [card(document, [
+        warn(document, '새 버전이 필요해요', 'panel-warn'),
+        button(document, ['업데이트'], act.update, 'primary full', 'panel-update'),
+      ])];
     case 'eatbid-sign-in': // 17
       return [card(document, [button(document, ['eatbid 로그인'], act.signIn, 'primary full')])];
     case 'eatbid-setup':
@@ -218,7 +225,7 @@ function foot(document: Document, view: PanelView, act: PanelActions): HTMLEleme
 }
 
 /** eaT 화면이 아니거나 eaT에 로그인하지 않았으면 업체 이름을 모른다 — 빈 머리를 두지 않는다. */
-const NO_FIRM_HEAD: ReadonlySet<PanelBody['kind']> = new Set(['not-eat-page', 'eat-sign-in']);
+const NO_FIRM_HEAD: ReadonlySet<PanelBody['kind']> = new Set(['update-required', 'not-eat-page', 'eat-sign-in']);
 
 export function renderPanel(root: Element, view: PanelView, act: PanelActions): void {
   const document = root.ownerDocument;

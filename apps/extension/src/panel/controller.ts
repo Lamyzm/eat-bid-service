@@ -7,12 +7,14 @@ import type { RecordBusinessEatObservationCommand } from '@eatbid/contracts/api/
 import { parseEatPageReading, sameReading } from '../judge/eat-page';
 import { eatObservationOrder } from '../judge/eat-observation';
 import { nextRequest, panelView, type FillOrder, type PanelFacts } from '../judge/panel-view';
-import { bidValueFact, matchBusiness, sessionFact, type ServerResult } from '../judge/server-facts';
+import { bidValueFact, compatibilityFact, matchBusiness, sessionFact, type ServerResult } from '../judge/server-facts';
 import { renderPanel } from './render';
 
 export interface PanelPorts {
   /** 지금 창에서 보고 있는 탭의 eaT 읽기다. eaT 탭이 아니거나 답이 없으면 null이다. */
   readEatPage(): Promise<unknown>;
+  /** 서버가 이 확장 버전을 아직 받는지다(#488). */
+  compatibility(): Promise<ServerResult>;
   session(): Promise<ServerResult>;
   businesses(): Promise<ServerResult>;
   bidValue(businessId: string, bidNo: string): Promise<ServerResult>;
@@ -21,6 +23,8 @@ export interface PanelPorts {
   /** 지금 탭의 eaT 금액 칸에 넣어 달라고 부탁한다. 넣었는지는 답이 아니라 다시 읽은 칸으로 판정한다. */
   fillEatAmount(order: FillOrder): Promise<unknown>;
   copyText(text: string): Promise<void>;
+  /** 웹 스토어의 새 버전을 받아 적용해 달라고 background에 부탁한다. 적용되면 패널이 닫혔다 다시 열린다. */
+  updateExtension(): void;
   openSite(page: 'login' | 'setup' | 'home', businessNumber?: string): void;
   /** 다시 모을 때다(탭 바뀜, eaT 화면 바뀜, 사이트 로그인 탭 닫힘, 패널이 다시 보임). */
   onRefresh(listener: () => void): void;
@@ -53,6 +57,7 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     retry: () => void collect(),
     fill: (order) => void fill(order),
     copy: (text) => void ports.copyText(text).catch(() => undefined),
+    update: () => ports.updateExtension(),
   });
 
   const withFill = (facts: PanelFacts): PanelFacts => (filledBidNo === undefined ? facts : { ...facts, filledBidNo });
@@ -67,6 +72,9 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     if (reading?.bidNo !== filledBidNo) filledBidNo = undefined;
     let facts: PanelFacts = { reading, session: undefined };
     draw(withFill(facts));
+    // 버전 판정은 judge의 순서 밖에서 맨 먼저 한 번 묻는다. 막히면 nextRequest가 "없음"을 내 세션·값 요청이 나가지 않는다.
+    facts = { ...facts, compatibility: compatibilityFact(await ports.compatibility()) };
+    if (!current()) return;
     for (;;) {
       const next = nextRequest(facts);
       if (next.kind === 'none') break;

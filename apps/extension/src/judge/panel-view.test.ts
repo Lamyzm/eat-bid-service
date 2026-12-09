@@ -52,6 +52,21 @@ describe('패널이 묻는 순서', () => {
   });
 });
 
+describe('서버가 옛 확장을 막을 때(#488)', () => {
+  const BLOCKED = { kind: 'update-required' } as const;
+
+  test('막히면 세션·등록·값을 하나도 묻지 않는다', () => {
+    expect(nextRequest({ compatibility: BLOCKED, reading: READING, session: undefined })).toEqual({ kind: 'none' });
+    expect(nextRequest({ compatibility: { kind: 'supported' }, reading: READING, session: undefined })).toEqual({ kind: 'session' });
+  });
+
+  test('eaT 화면이 아니어도, 값을 이미 받았어도 업데이트 안내가 먼저다', () => {
+    expect(panelView({ compatibility: BLOCKED, reading: null, session: undefined }).body).toEqual({ kind: 'update-required' });
+    const answeredFacts: PanelFacts = { compatibility: BLOCKED, reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE) };
+    expect(panelView(answeredFacts).body).toEqual({ kind: 'update-required' });
+  });
+});
+
 describe('패널 한 장', () => {
   test('값이 오면 기초금액 대비 %와 원 금액을 보이고 공고 머리는 두지 않는다', () => {
     const view = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE) });

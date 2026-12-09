@@ -11,6 +11,7 @@ import type { PanelPorts } from './controller';
  * 어긋나면 패널이 답을 못 받으므로 e2e가 값이 보이는지로 잡는다.
  */
 type BackgroundRequest =
+  | { readonly type: 'eatbid:compatibility' }
   | { readonly type: 'eatbid:session' }
   | { readonly type: 'eatbid:businesses' }
   | { readonly type: 'eatbid:bid-value'; readonly businessId: string; readonly bidNo: string }
@@ -64,10 +65,13 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
     // 사용자가 단추를 누를 때만 부른다. 지금 탭에 보내고, 그 탭의 content script가 공고번호를 다시 맞춘다.
     fillEatAmount: (order) => toEatTab({ type: FILL_EAT_AMOUNT, bidNo: order.bidNo, amount: order.amount }),
     copyText: (text) => clipboard.writeText(text),
+    compatibility: () => ask({ type: 'eatbid:compatibility' }),
     session: () => ask({ type: 'eatbid:session' }),
     businesses: () => ask({ type: 'eatbid:businesses' }),
     bidValue: (businessId, bidNo) => ask({ type: 'eatbid:bid-value', businessId, bidNo }),
     recordEatObservation: (businessId, observation) => ask({ type: 'eatbid:eat-observation', businessId, observation }),
+    // 글자는 background/self-update.ts의 SELF_UPDATE와 같다. 답을 기다리지 않는다 — 새 버전이 적용되면 패널이 다시 열린다.
+    updateExtension: () => void host.runtime.sendMessage({ type: 'eatbid:update' }).catch(() => undefined),
     openSite: (page, businessNumber) => {
       void host.runtime.sendMessage({ type: 'eatbid:open-site', page, ...(businessNumber === undefined ? {} : { businessNumber }) }).catch(() => undefined);
     },

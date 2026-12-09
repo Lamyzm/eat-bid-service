@@ -7,6 +7,7 @@ import { ClockModule } from "./platform/clock/clock.module";
 import { EffectModule } from "./platform/effect/effect.module";
 import { PlatformConfigModule } from "./platform/config/config.module";
 import type { Environment } from "./platform/config/environment";
+import { ExtensionModule } from "./platform/extension/extension.module";
 import { HealthModule, type DatabaseReadiness } from "./platform/health/health.module";
 import { ReadinessState } from "./platform/health/readiness-state";
 import { LoggingModule, type RedactingJsonLogger } from "./platform/logging/logging.module";
@@ -81,6 +82,7 @@ export class AppModule {
         }),
         AuthModule.forRuntime({ sessionAuthenticator: runtime.sessionAuthenticator ?? null }),
         HealthModule.forState(runtime.readiness),
+        ExtensionModule,
         AccountModule,
         EntitlementModule,
         ProcurementModule,

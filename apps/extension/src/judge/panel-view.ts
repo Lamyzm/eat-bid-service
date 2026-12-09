@@ -2,14 +2,14 @@
  * @module 책임: 사이드 패널이 지금 보일 한 장(머리의 업체 이름, 몸의 상태 하나)을 eaT 읽기와 Server 사실에서 정하는 순서와,
  * 값을 사람이 읽는 글자로 바꾸는 표기 규칙을 소유한다(#318 확장 패널 B안).
  *
- * 순서가 곧 규칙이다: eaT 화면인지 → eatbid 로그인 → eaT 로그인 → 등록 맞추기 → 공고번호 → 값. 앞 단계가 막히면 뒤 단계의 요청을
+ * 순서가 곧 규칙이다: 서버가 이 확장 버전을 받는지 → eaT 화면인지 → eatbid 로그인 → eaT 로그인 → 등록 맞추기 → 공고번호 → 값. 앞 단계가 막히면 뒤 단계의 요청을
  * 보내지 않는다 — 로그아웃 상태나 등록 안 된 업체로 값 요청이 나가지 않는다는 인수 기준이 이 순서에서 나온다.
  */
 import type { BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { displayRate, fillReady, fillResult, serverWonDigits, type FillResult, type OurValue } from './amount-fill';
 import type { EatBidAbility, EatPageReading, EatScreen } from './eat-page';
-import type { BidValueFact, BusinessMatch, SessionFact } from './server-facts';
+import type { BidValueFact, BusinessMatch, CompatibilityFact, SessionFact } from './server-facts';
 
 /**
  * 값이 안 뜨는 이유 표지는 둘뿐이다(ui-words). 이 사업장이 값을 받지 않는 공고(학습 맞춤 스위치·시장 자리 밖)는 `outside-pass`,
@@ -21,6 +21,8 @@ export type NoValueReason = 'outside-pass' | 'not-computed';
 /** 시안(#281 B안)의 상태다. 학교 한 줄과 근거 줄은 #307 장부가 생기면 더한다 — 그 전에는 다른 값을 셈해 넣지 않는다. */
 export type PanelBody =
   | { readonly kind: 'checking' }
+  /** 서버가 이 버전을 더 받지 않는다(#488). 다른 상태보다 먼저다 — 옛 확장의 값·관측이 화면과 서버에 닿지 않게 한다. */
+  | { readonly kind: 'update-required' }
   /** 17 eatbid 로그인 전 */
   | { readonly kind: 'eatbid-sign-in' }
   | { readonly kind: 'eatbid-setup' }
@@ -77,6 +79,8 @@ export interface PanelView {
 
 /** 패널이 모은 사실이다. 아직 묻지 않았거나 앞 단계에서 멈춰 묻지 않을 것은 undefined다. */
 export interface PanelFacts {
+  /** 패널이 모으기를 시작할 때 먼저 묻는다. 아직 묻지 않았으면 막지 않는다. */
+  readonly compatibility?: CompatibilityFact;
   readonly reading: EatPageReading | null;
   readonly session: SessionFact | undefined;
   readonly match?: BusinessMatch;
@@ -93,6 +97,7 @@ export type NextRequest =
   | { readonly kind: 'none' };
 
 export function nextRequest(facts: PanelFacts): NextRequest {
+  if (facts.compatibility?.kind === 'update-required') return { kind: 'none' };
   if (facts.session === undefined) return { kind: 'session' };
   if (facts.session.kind !== 'signed-in') return { kind: 'none' };
   const businessNumber = facts.reading?.firm?.businessNumber ?? null;
@@ -122,6 +127,7 @@ export function panelView(facts: PanelFacts): PanelView {
 
 function bodyOf(facts: PanelFacts): PanelBody {
   const { session, reading, match, value } = facts;
+  if (facts.compatibility?.kind === 'update-required') return { kind: 'update-required' };
   // eaT 탭이 아니면(다른 사이트, 답하지 않는 탭) 로그인 여부와 상관없이 eaT 공고가 아니라고만 한다. 로그인 문제가 아닌데 로그인을
   // 하라고 하면 사장님이 엉뚱한 곳을 고친다(#281 지적 ㉑).
   if (reading === null) return { kind: 'not-eat-page' };
