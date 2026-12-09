@@ -26,9 +26,13 @@ review_trigger: authority-schema-identity-or-code-scheme-change
 권장 DB 역할은 `migrator`, `ingestor`, `projector`, `api`다. API는 `core`/`mart`를 읽고
 `app`만 쓴다. ingestor는 `ingest`만, projector는 검증된 `ingest`를 읽어 `core`/`mart`를 쓴다.
 
-dataplane이 `app`을 읽는 곳은 하나다. 학습 맞춤 값을 계산할 업체를 고르려고 스위치 표 `app.learned_pick_enablement`만
-SELECT하고 `app`에는 쓰지 않는다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 3). 고객이 아닌 업체의 값을 만들지 않으려는 읽기이므로
-이 표 밖으로 넓히지 않는다. 사업자번호 → 업체 대조는 서버 한 곳에만 두고 dataplane은 스위치 줄의 업체 번호만 읽는다.
+dataplane이 `app`을 읽는 곳은 둘이다. `app`에는 쓰지 않는다.
+
+- 학습 맞춤 값을 계산할 업체를 고르려고 스위치 표 `app.learned_pick_enablement`를 SELECT한다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 3).
+  고객이 아닌 업체의 값을 만들지 않으려는 읽기이므로 이 표 밖으로 넓히지 않는다. 사업자번호 → 업체 대조는 서버 한 곳에만 두고
+  dataplane은 스위치 줄의 업체 번호만 읽는다.
+- 15분 감시가 운영 알림을 보내려고 운영 사건 표 `app.operator_event`를 SELECT한다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 10).
+  보낼 사실은 서버가 쓰는 순간 그 줄에 굳혀 두므로 사업장·이용권·계정 표는 열지 않는다.
 
 어느 수집 단계가 어느 표에 어떤 transaction 경계로 쓰는지는 [수집 쓰기 지도](ingestion-write-map.md)가
 모듈 단위로 답하고, 각 스키마의 현재 표·컬럼·외래키 모양은 [생성된 ERD](generated/)가 보여 준다.
@@ -434,6 +438,20 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **학습 업체가 아닌 사업장의 값(사용자 결정 A, 2026-12-09):** 그 사업장들을 등록 순으로 세워 집 안 맞춤의 낮은 금액부터 1·2번 자리를
   주고, 셋째부터는 예비 자리를 차례로 준다. 하나뿐이면 한 장(`single`)이다. 한 집 사업장끼리 같은 금액을 받지 않는다.
 
+#### 운영 사건 (`app.operator_event`)
+
+운영자에게 알릴 사건의 권위다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 10). 서버가 사건이 일어난 쓰기와 **같은 transaction**에서
+한 줄을 더하고, 15분 감시가 읽어 텔레그램으로 보낸다. 서버는 텔레그램 토큰도 스케줄러도 갖지 않는다(AGENTS 9).
+
+- **한 줄은 (계정 `workspace_id`, 사건 종류, 시각)과 그때 굳힌 사실이다.** 사실은 사업자번호 앞 3자리, 그때 eaT가 붙인 상호(미관측이면
+  비움), 같은 번호를 살아 있는 등록으로 가진 다른 계정 번호, 이용권을 쓴 뒤 그 계정의 살아 있는 기간 가운데 가장 늦은 끝이다. 감시가
+  나중에 계정 상태를 다시 읽으면 그 사이 바뀐 값이 섞이므로 쓰는 순간 굳힌다. 행은 고치지도 지우지도 않는다.
+- **종류는 셋이다.** `customer_registered`(계정의 첫 사업장 등록, 계정마다 한 번 — 부분 unique), `account_pass_changed`(이용권 발급·연장·
+  취소·해지), `customer_dismissed`(운영자가 `새 고객에서 빼기`를 누름).
+- **사용자가 넣은 글(주소·전화번호·고객 이름)·Google 이름·메일 열을 두지 않는다.** 텔레그램으로 나가는 표라 실을 길을 처음부터 없앤다.
+- 같은 사건을 두 번 보내지 않는 근거는 `monitoring.notification.operator_event_id`다(FK 없음 — 감시 원장이 사용자 작성 상태 표의 수명에
+  묶이지 않게 한다).
+
 #### 운영자 최근 본 업체 (`app.operator_recent_firm`)
 
 운영자가 오늘 투찰을 업체 눈으로 둘러볼 때(#251) 고른 업체를 운영자 계정마다 남긴 칩 목록이다. 운영자 경로만 쓴다.
@@ -666,14 +684,23 @@ revision을 재사용한다. 현행 뷰가 검증된 최신 revision을 선택�
 - 제외가 있는 발행의 fingerprint는 구성원 fingerprint와 원장 `(observation_id, stage, reason_code)` 정렬
   목록을 함께 봉인한 값이다. 제외가 0이면 구성원 fingerprint 그대로라 이미 발행된 publication의 재검증 값은
   바뀌지 않는다.
-- 실패/불완전 실행은 원인과 raw를 보존하지만 현재 canonical snapshot을 바꾸지 않는다.
+- **반영의 거래 단위는 공고 회차 묶음이다(ADR 0084 결정 1, #364).** 발행은 봉인·검증 단위로 남고, core 반영은
+  `validated → projecting → published`로 간다. 먼저 쓰지 않고 전 구성원을 투영·검증해 지문을 낸다(계약 위반은 여기서
+  아무것도 쓰지 않고 실패한다). 그다음 체크포인트(`ingest.publication.projected_member_count`)부터 구성원
+  `PUBLICATION_PROJECTION_BATCH_SIZE`개(기본 20)씩 짧은 거래로 쓰며 같은 거래에서 체크포인트를 옮긴다. 구성원 하나가 공고
+  회차 하나라(validate가 같은 공고 중복을 막는다) 한 회차의 개정본·기관·명단·낙찰은 한 거래에 함께 들어간다. 마지막
+  짧은 거래가 id·제외 원장·관계 집합(모든 구성원의 revision)을 다시 보고 `published`로 올린다. 반영 중인 창은 일부
+  회차만 새 값으로 보이며 각 회차는 완결이다. 반영 중 run은 `validated`에 머문다. 묶음 크기 0은 옛 동작(발행 하나 =
+  거래 하나)이다. mart build는 채울 때 `projecting` 발행 수를 `projecting_publication_count`에 남긴다.
+- 실패/불완전 실행은 원인과 raw를 보존하지만 현재 canonical snapshot을 바꾸지 않는다. 묶음 반영 도중 쓰기 충돌로
+  실패한 발행은 이미 커밋한 회차를 core에 남기고(체크포인트가 그 범위를 말한다) `failed`가 된다.
 - deterministic projection 충돌은 core write를 rollback하고 `PROJECTION_CONTRACT`로 실패시키되 이전
   `validated_at`과 frozen member를 보존한다. 실패 표시는 fresh connection transaction으로 내구화하고,
   projector는 ambient transaction이 아닌 idle connection의 repository-owned transaction만 허용한다.
   transient DB/provider 오류는 validated 상태로 남겨 retry한다.
 - mart는 영향받은 partition/cohort를 새 build ID로 만든 뒤 원자적으로 활성화한다.
 - 재처리는 `replay_input`의 raw observation 집합과 processing parser/projector version을
-  명시한다. orchestration은 manifest-only/일부 normalized/running/validated/published checkpoint에서
+  명시한다. orchestration은 manifest-only/일부 normalized/running/validated/projecting/published checkpoint에서
   단조롭게 재개한다. failed state는 저장된 typed category를 R2 접근보다 먼저 반환하고,
   published state도 저장 count만 신뢰하지 않고 exact topology/relation/fingerprint를 재검증한다.
 

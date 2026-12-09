@@ -274,4 +274,57 @@ describe("운영자 계정 이용권", () => {
       expect((await grant(late)).kind).toBe("saved");
     });
   }, 120_000);
+
+  test("이용권을 쓰면 같은 거래에서 운영 사건이 그 계정의 최종 끝을 담고, 바꾸지 않은 계정은 사건이 없다", async () => {
+    await withAccountDatabase(async ({ owner, api }) => {
+      const operator = await principal(api);
+      const household = await workspace(api, "아버님 계정");
+      const ended = await workspace(api, "끝난 계정");
+      const clock = new MovableClock(at("2026-11-01T04:00:00Z"));
+      const admin = setup(api, clock);
+      const base = { actorPrincipalId: operator, memo: null };
+      const events = async () => [...await owner.unsafe(`
+        select workspace_id::text as workspace_id, kind, eat_firm_name,
+               case when account_pass_ends_at is null then null
+                    else to_char(account_pass_ends_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end as ends
+          from app.operator_event order by operator_event_id
+      `)];
+
+      saved(await run(admin.grant({ ...base, workspaceId: ended, length: { kind: "months", months: 1 }, reason: "pilot", payerName: null })));
+      clock.set("2026-12-09T04:00:00Z");
+      saved(await run(admin.grant({ ...base, workspaceId: household, length: { kind: "months", months: 1 }, reason: "payment", payerName: null })));
+      const extended = saved(await run(admin.extend({
+        ...base, workspaceId: household, length: { kind: "months", months: 3 }, reason: "payment", payerName: null,
+      })));
+      saved(await run(admin.cancel({ actorPrincipalId: operator, workspaceId: household, accountPassId: extended.passes[1]!.accountPassId })));
+      // 끝난 계정은 일괄 연장에서 거절되어 바뀐 것이 없으므로 사건도 없다.
+      await run(admin.bulkExtend({
+        actorPrincipalId: operator, requestId: "4d0e6a1c-6a7d-4f61-9b2a-1f2e3d4c5b6a", months: 1, reason: "payment", memo: null,
+        workspaceIds: [household, ended],
+      }));
+
+      // 사업장이 없는 계정이라 상호는 비어 있다. 취소한 연장은 끝에서 빠진다.
+      expect(await events()).toEqual<object[]>([
+        { workspace_id: String(ended), kind: "account_pass_changed", eat_firm_name: null, ends: "2026-11-30T15:00:00Z" },
+        { workspace_id: String(household), kind: "account_pass_changed", eat_firm_name: null, ends: "2027-01-08T15:00:00Z" },
+        { workspace_id: String(household), kind: "account_pass_changed", eat_firm_name: null, ends: "2027-04-08T15:00:00Z" },
+        { workspace_id: String(household), kind: "account_pass_changed", eat_firm_name: null, ends: "2027-01-08T15:00:00Z" },
+        { workspace_id: String(household), kind: "account_pass_changed", eat_firm_name: null, ends: "2027-02-08T15:00:00Z" },
+      ]);
+
+      // 옮긴 이용권을 사건으로 채우는 마이그레이션 문장을 그대로 다시 돌린다: 살아 있는 이용권을 가진 계정마다 한 줄, 끝은 가장 늦은 끝이다.
+      await owner.unsafe(`delete from app.operator_event`);
+      const directory = join(import.meta.dir, "../../../../packages/db/drizzle");
+      const folder = readdirSync(directory).find((name) => name.endsWith("_operator_event"));
+      const backfill = readFileSync(join(directory, folder!, "migration.sql"), "utf8")
+        .split("--> statement-breakpoint")
+        .filter((statement) => /INSERT INTO "app"\."operator_event"/.test(statement));
+      expect(backfill).toHaveLength(1);
+      await owner.unsafe(backfill[0]!);
+      expect((await events()).map((row) => [row.workspace_id, row.ends]).sort()).toEqual([
+        [String(ended), "2026-11-30T15:00:00Z"],
+        [String(household), "2027-02-08T15:00:00Z"],
+      ].sort());
+    });
+  }, 120_000);
 });

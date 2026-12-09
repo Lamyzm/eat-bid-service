@@ -181,7 +181,7 @@ class PostgresReleaseGuardMixin:
             select count(*) from ingest.publication p
             join ingest.source_release_run sr on sr.run_id = p.run_id
             where p.publication_id = %s and p.run_id = %s
-              and sr.source_release_id = %s and p.status = 'validated'
+              and sr.source_release_id = %s and p.status in ('validated', 'projecting')
               and exists (
                 select 1 from ingest.source_release release
                 where release.source_release_id = sr.source_release_id

@@ -15,7 +15,9 @@ import { ingestSchema } from "../namespaces.js";
 import { rawObservation } from "./evidence.js";
 import { ingestRun } from "./run.js";
 
-const publicationStatuses = ["pending", "validated", "published", "failed"] as const;
+// `projecting`은 검증을 통과한 발행을 회차 묶음 거래 여럿으로 core에 반영하는 중이라는 뜻이다(ADR 0084 결정 1).
+// 반영된 회차는 각각 완결이고, 창 전체의 공개 선언은 마지막 활성화 거래가 `published`로 올릴 때다.
+const publicationStatuses = ["pending", "validated", "projecting", "published", "failed"] as const;
 
 export const normalizedRecord = ingestSchema.table(
   "normalized_record",
@@ -61,21 +63,35 @@ export const publication = ingestSchema.table(
     excludedCount: integer("excluded_count").notNull().default(0),
     canonicalFingerprint: char("canonical_fingerprint", { length: 64 }),
     projectorVersion: varchar("projector_version", { length: 128 }),
+    // 묶음 반영의 체크포인트다(ADR 0084 결정 1). manifest를 `normalized_record_id` 순으로 세운 앞에서부터 몇 구성원을
+    // core에 커밋했는지이며, 묶음 쓰기와 같은 거래에서 오르므로 core 행과 어긋나지 않는다. 죽은 뒤 다음 실행이
+    // 여기서부터 잇는다. 한 거래로 반영하던 이전 발행은 0으로 남는다.
+    projectedMemberCount: integer("projected_member_count").notNull().default(0),
+    // 마지막 묶음을 커밋한 시각이다. 멈춘 반영을 검증 시각이 아니라 마지막 진행으로 판정하려고 둔다 — 2만 건 창은
+    // 정상으로도 검증 뒤 한 시간 가까이 반영 중이다.
+    projectionProgressedAt: timestamp("projection_progressed_at", { withTimezone: true }),
   },
   (table) => [
     unique("publication_run_id_key").on(table.runId),
-    check("publication_status_allowed", sql`${table.status} in ('pending', 'validated', 'published', 'failed')`),
+    check(
+      "publication_status_allowed",
+      sql`${table.status} in ('pending', 'validated', 'projecting', 'published', 'failed')`,
+    ),
     check("publication_expected_count_nonnegative", sql`${table.expectedCount} >= 0`),
     check("publication_normalized_count_nonnegative", sql`${table.normalizedCount} >= 0`),
     check("publication_published_count_nonnegative", sql`${table.publishedCount} >= 0`),
     check("publication_excluded_count_nonnegative", sql`${table.excludedCount} >= 0`),
+    check(
+      "publication_projected_member_count_bounded",
+      sql`${table.projectedMemberCount} >= 0 and ${table.projectedMemberCount} <= ${table.normalizedCount}`,
+    ),
     check(
       "publication_activation_chronology",
       sql`${table.activatedAt} is null or ${table.validatedAt} is null or ${table.activatedAt} >= ${table.validatedAt}`,
     ),
     check(
       "publication_validated_requires_validation_timestamp",
-      sql`${table.status} not in ('validated', 'published') or ${table.validatedAt} is not null`,
+      sql`${table.status} not in ('validated', 'projecting', 'published') or ${table.validatedAt} is not null`,
     ),
     check(
       "publication_canonical_fingerprint_sha256",

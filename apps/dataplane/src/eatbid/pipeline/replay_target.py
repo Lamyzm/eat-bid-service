@@ -21,6 +21,12 @@ from uuid import UUID, uuid5
 # `stale-validated-publication`이 같은 값을 쓴다 — 둘이 갈리면 알림은 울리는데 재시도는 안 하는 창이 생긴다.
 STALLED_VALIDATED_AFTER = "6 hours"
 
+# 회차 묶음으로 반영 중(`projecting`)인 publication은 검증 시각이 아니라 마지막 묶음 커밋 시각으로 멈춤을 본다
+# (ADR 0084 결정 1). 묶음 하나는 수 초라 정상 반영이면 이 값은 늘 몇 초 전이다. 한 시간인 이유는 재개할 때 지문
+# 단계(쓰지 않고 2만 건을 다시 투영)가 체크포인트를 옮기지 않고 몇 분 돌기 때문이며, 그보다 넉넉하면 된다. 검증
+# 뒤 여섯 시간을 기다리던 판정 시한이 반영 중인 창에서는 이 값으로 줄어든다.
+STALLED_PROJECTING_AFTER = "1 hour"
+
 PublicationState = Literal["failed", "stalled", "excluded"]
 
 
@@ -37,7 +43,7 @@ class FailedPublication:
     # 성공했지만 원장에 적힌 제외가 아직 어느 revision도 얻지 못한 것이다(ADR 0061). 이 창은 원장 덕에
     # 완결이라 failed도 stalled도 아니다. 셋은 재시도할 이유가 달라 선택 규칙도 다르다.
     state: PublicationState
-    # stalled에서만 뜻이 있다. 멈춘 publication이 검증된 시각과, 그 release의 관측으로 그 뒤에 시작한
+    # stalled에서만 뜻이 있다. 멈춘(`validated`에 머물거나 `projecting`의 진행이 끊긴) publication이 검증된 시각과, 그 release의 관측으로 그 뒤에 시작한
     # replay run 가운데 가장 늦은 시작 시각이다. replay run은 `source_release_run`에 매이지 않으므로
     # 질의는 `replay_input` → `source_release_observation`으로 release를 찾는다.
     validated_at: datetime | None = None

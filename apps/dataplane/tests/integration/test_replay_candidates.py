@@ -6,8 +6,7 @@ from datetime import UTC, datetime
 
 from psycopg.rows import dict_row
 
-from eatbid.composition import _REPLAY_CANDIDATES_SQL
-from eatbid.pipeline.replay_target import STALLED_VALIDATED_AFTER
+from eatbid.composition import _REPLAY_CANDIDATES_SQL, replay_candidate_parameters
 
 from .conftest import MigratedDatabase
 
@@ -19,7 +18,7 @@ def test_재처리_후보_질의가_빈_스키마에서도_돌고_선택에_필�
     with migrated_db.connect() as connection, connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute(
             _REPLAY_CANDIDATES_SQL,
-            {"as_of": datetime(2026, 9, 29, tzinfo=UTC), "stall_after": STALLED_VALIDATED_AFTER},
+            replay_candidate_parameters(datetime(2026, 9, 29, tzinfo=UTC)),
         )
         columns = [description.name for description in cursor.description or ()]
         assert columns == [

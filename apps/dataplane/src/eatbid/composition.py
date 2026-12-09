@@ -67,6 +67,7 @@ from eatbid.monitoring.github import WorkflowExpectation, evaluate_workflows
 from eatbid.monitoring.heartbeat import beat
 from eatbid.monitoring.ledger import PostgresViolationLedger
 from eatbid.monitoring.notify import send_telegram
+from eatbid.monitoring.operator_alerts import OperatorAlertLedger, run_operator_alerts
 from eatbid.monitoring.round import record_round
 from eatbid.monitoring.runner import (
     MonitoringResult,
@@ -100,6 +101,7 @@ from eatbid.pipeline.reference import (
 from eatbid.pipeline.refetch_baseline import PsycopgRefetchBaselineReader
 from eatbid.pipeline.replay import ReplayServices, replay_observations
 from eatbid.pipeline.replay_target import (
+    STALLED_PROJECTING_AFTER,
     STALLED_VALIDATED_AFTER,
     FailedPublication,
     select_replay_target,
@@ -215,7 +217,7 @@ blocked_candidate as (
 select w.source_release_id, p.publication_id, r.build_sha, w.window_start,
        case when p.status = 'failed' then 'failed' else 'stalled' end as state,
        p.validated_at,
-       case when p.status = 'validated' then (
+       case when p.status in ('validated', 'projecting') then (
            select max(rr.started_at)
              from ingest.run rr
             where rr.mode = 'replay'
@@ -235,7 +237,10 @@ select w.source_release_id, p.publication_id, r.build_sha, w.window_start,
     on p.run_id = sr.run_id
    and (p.status = 'failed'
         or (p.status = 'validated'
-            and p.validated_at < %(as_of)s::timestamptz - %(stall_after)s::interval))
+            and p.validated_at < %(as_of)s::timestamptz - %(stall_after)s::interval)
+        or (p.status = 'projecting'
+            and p.projection_progressed_at
+                < %(as_of)s::timestamptz - %(projecting_stall_after)s::interval))
   join ingest.run r on r.run_id = p.run_id
   join ingest.source_release rel on rel.source_release_id = w.source_release_id
   join ingest.backfill_coverage c
@@ -293,6 +298,15 @@ select source_release_id, publication_id, build_sha, window_start, state,
  order by window_start desc
 """
 
+
+
+def replay_candidate_parameters(as_of: datetime) -> dict[str, object]:
+    """`_REPLAY_CANDIDATES_SQL`의 매개변수다. 멈춤 임계 둘을 한 자리에서 채워 시험과 명령이 같은 값을 쓴다."""
+    return {
+        "as_of": as_of,
+        "stall_after": STALLED_VALIDATED_AFTER,
+        "projecting_stall_after": STALLED_PROJECTING_AFTER,
+    }
 
 class Application:
     """왜: 정상·예외 경로 모두 같은 concrete resource owner가 정확히 한 번 닫는다."""
@@ -583,7 +597,7 @@ class Application:
         with self._connection.transaction(), self._connection.cursor() as cursor:
             cursor.execute(
                 _REPLAY_CANDIDATES_SQL,
-                {"as_of": args.as_of, "stall_after": STALLED_VALIDATED_AFTER},
+replay_candidate_parameters(args.as_of),
             )
             candidates = tuple(
                 FailedPublication(
@@ -1083,6 +1097,24 @@ class _MonitoringRunner:
             record_round=lambda metrics: record_round(self._execute, metrics),
             status_sources=self._status_sources(),
         )
+        # 운영 알림은 위반 회차가 끝난 뒤에 보낸다. 위반 판정이 운영 사건 질의의 실패에 막히지 않게 하고, 그래도 실패는 예외로 올려 아래
+        # 심장박동에 닿지 않게 한다 — 새 고객이 조용히 묻히는 것을 바깥이 안다.
+        origin = self._config.public_web_origin
+        operator = run_operator_alerts(
+            ledger=OperatorAlertLedger(
+                query=self._run_query,
+                mutate=self._mutate,
+                environment=self._config.environment_name,
+            ),
+            notify=self._notify,
+            origin=str(origin) if origin is not None else None,
+            now=datetime.now(UTC),
+        )
+        result = replace(
+            result,
+            operator_new_customers=operator.new_customers,
+            operator_morning_sent=operator.morning_sent,
+        )
         # 회차가 끝까지 끝난 뒤에만 밖에 신호를 보낸다. 위에서 예외가 나면(텔레그램 전송 실패, 상태 문서
         # 기록 실패) 여기에 닿지 않고, 그러면 바깥이 신호 끊김으로 알린다 — 그것이 의도다.
         url = self._config.heartbeat_url
@@ -1161,7 +1193,9 @@ def build_application(config: ApplicationSettings) -> Application:
         publication_repository=PsycopgPublicationRepository(connection),
         replay_repository=PsycopgReplayRunRepository(connection),
         projection_repository=PsycopgCanonicalProjectionRepository(
-            connection, lambda: psycopg.connect(dsn)
+            connection,
+            lambda: psycopg.connect(dsn),
+            commit_batch_size=config.publication_projection_batch_size,
         ),
         learned_pick_store=PsycopgLearnedPickStore(connection, lambda: psycopg.connect(dsn)),
         mart_repository=PsycopgMartBuildRepository(
