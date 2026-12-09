@@ -29,7 +29,7 @@ const areaJson = sql`json_agg(json_build_object(
  * 체계 CTE와 조인해 다른 체계 코드가 섞이지 않게 한다(AGENTS 6). 최신 개정본만 보는 이유는 공고가 정정으로 지역을 바꾸면 옛 지역은
  * 그 사업장이 받은 제한이 아니기 때문이다. 업체 명단은 `bid_submission_supplier_party_opened_idx`로 업체·개찰 시각 범위만 읽는다.
  */
-function businessAreaQuery(
+export function businessAreaQuery(
   businessIds: readonly bigint[],
   partyIds: readonly (bigint | null)[],
   window: BusinessAreaWindow,
