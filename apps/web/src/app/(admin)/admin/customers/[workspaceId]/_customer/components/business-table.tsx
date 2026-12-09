@@ -88,6 +88,7 @@ export function BusinessTable({
                       <SameNumberCell
                         workspaceId={workspaceId}
                         registeredBusinessId={business.registeredBusinessId}
+                        businessLabel={label}
                         sameNumberWorkspaceIds={business.sameNumberWorkspaceIds}
                       />
                     </span>
