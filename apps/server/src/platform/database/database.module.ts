@@ -31,6 +31,8 @@ import { DrizzleBidDisplayLedger } from "../../modules/procurement/infrastructur
 import type { BidDisplayLedger } from "../../modules/procurement/application/bid-display-ledger";
 import type { OperatorFirmReader } from "../../modules/procurement/application/operator-firm-reader";
 import type { BusinessAreaReader } from "../../modules/procurement/application/business-area-reader";
+import type { OperatorCustomerReader } from "../../modules/account/application/operator-customer-reader";
+import { DrizzleOperatorCustomerReader } from "../../modules/account/infrastructure/drizzle/drizzle-operator-customer-reader";
 import type { OperatorRecentFirmStore } from "../../modules/procurement/application/operator-recent-firm-store";
 import type { BusinessEatObservationStore } from "../../modules/procurement/application/business-eat-observation-store";
 import {
@@ -115,6 +117,7 @@ import {
   SEAT_ASSIGNMENT_STORE,
   OPERATOR_FIRM_READER,
   BUSINESS_AREA_READER,
+  OPERATOR_CUSTOMER_READER,
   OPERATOR_RECENT_FIRM_STORE,
   LEARNED_PICK_READER,
   LEARNED_PICK_SWITCH_STORE,
@@ -151,6 +154,7 @@ export interface DatabaseModuleOverrides {
   readonly bidDisplayLedger?: BidDisplayLedger;
   readonly operatorFirmReader?: OperatorFirmReader;
   readonly businessAreaReader?: BusinessAreaReader;
+  readonly operatorCustomerReader?: OperatorCustomerReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly businessEatObservationStore?: BusinessEatObservationStore;
   readonly learnedPickReader?: LearnedPickReader;
@@ -365,6 +369,12 @@ export class DatabaseModule {
             ?? new DrizzleSeatAssignmentStore(connection.database as unknown as SeatAssignmentDatabase),
       },
       {
+        provide: OPERATOR_CUSTOMER_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): OperatorCustomerReader =>
+          overrides.operatorCustomerReader ?? new DrizzleOperatorCustomerReader(connection.database),
+      },
+      {
         provide: OPERATOR_FIRM_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): OperatorFirmReader =>
@@ -437,6 +447,7 @@ export class DatabaseModule {
         SEAT_ASSIGNMENT_STORE,
         OPERATOR_FIRM_READER,
         BUSINESS_AREA_READER,
+        OPERATOR_CUSTOMER_READER,
         OPERATOR_RECENT_FIRM_STORE,
         BUSINESS_EAT_OBSERVATION_STORE,
         LEARNED_PICK_READER,

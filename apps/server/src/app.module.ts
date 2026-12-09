@@ -30,6 +30,7 @@ import type { MarketSeatAdminStore } from "./modules/entitlement/application/mar
 import type { SeatAssignmentStore } from "./modules/entitlement/application/seat-assignment-store";
 import type { OperatorFirmReader } from "./modules/procurement/application/operator-firm-reader";
 import type { BusinessAreaReader } from "./modules/procurement/application/business-area-reader";
+import type { OperatorCustomerReader } from "./modules/account/application/operator-customer-reader";
 import type { OperatorRecentFirmStore } from "./modules/procurement/application/operator-recent-firm-store";
 import type { LearnedPickReader } from "./modules/procurement/application/learned-pick-reader";
 import type { LearnedPickSwitchStore } from "./modules/procurement/application/learned-pick-switch-store";
@@ -70,6 +71,7 @@ export class AppModule {
           seatAssignmentStore: runtime.seatAssignmentStore,
           operatorFirmReader: runtime.operatorFirmReader,
           businessAreaReader: runtime.businessAreaReader,
+          operatorCustomerReader: runtime.operatorCustomerReader,
           operatorRecentFirmStore: runtime.operatorRecentFirmStore,
           learnedPickReader: runtime.learnedPickReader,
           learnedPickSwitchStore: runtime.learnedPickSwitchStore,
@@ -108,6 +110,7 @@ export interface AppModuleRuntime {
   readonly seatAssignmentStore?: SeatAssignmentStore;
   readonly operatorFirmReader?: OperatorFirmReader;
   readonly businessAreaReader?: BusinessAreaReader;
+  readonly operatorCustomerReader?: OperatorCustomerReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly learnedPickReader?: LearnedPickReader;
   readonly learnedPickSwitchStore?: LearnedPickSwitchStore;

@@ -1,0 +1,3 @@
+ALTER TABLE "app"."bid_display_record" ADD COLUMN "supplier_party_id" bigint;--> statement-breakpoint
+ALTER TABLE "app"."bid_display_record" DROP CONSTRAINT "bid_display_record_shown_value_key";--> statement-breakpoint
+ALTER TABLE "app"."bid_display_record" ADD CONSTRAINT "bid_display_record_shown_value_key" UNIQUE NULLS NOT DISTINCT("workspace_id","auction_attempt_id","supplier_party_id","method","method_version","floor_rate","first_base_relative_rate","second_base_relative_rate","single_base_relative_rate");

@@ -404,6 +404,8 @@ describe("오늘 투찰 화면 장부", () => {
     expect(market.floorRate).toBe<string>("90.000");
     expect(market.basisPeriod).toMatch(/^\d{4}-\d{2}~\d{4}-\d{2}$/);
     expect(entries.find((entry) => entry.method === "national-rule")?.singleBaseRelativeRate).toBeNull();
+    // 계정 전체에 보인 값이라 업체 열이 비어 있다(ADR 0089 결정 5).
+    expect(entries.map((entry) => entry.supplierPartyId)).toEqual([null, null]);
   });
 
   test("장부가 실패해도 오늘 투찰 응답은 그대로 나간다", async () => {
@@ -602,6 +604,7 @@ describe("오늘 투찰 학습 맞춤", () => {
     expect(entries.map((entry) => entry.method).sort()).toEqual(["learned", "national-rule"]);
     expect(entries.find((entry) => entry.method === "learned")).toMatchObject({
       auctionAttemptId: 1n,
+      supplierPartyId: 101n,
       methodVersion: "0123456789ab",
       floorRate: "90.000",
       baseRelativeRates: ["89.6040"],
@@ -627,6 +630,7 @@ describe("오늘 투찰 학습 맞춤", () => {
     expect(markets).toHaveLength(1);
     expect(markets[0]).toMatchObject({
       auctionAttemptId: 2n,
+      supplierPartyId: 101n,
       baseRelativeRates: [firmCell.position.baseRelativeRate],
       singleBaseRelativeRate: firmCell.position.baseRelativeRate,
     });
