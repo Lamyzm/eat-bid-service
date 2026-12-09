@@ -395,6 +395,15 @@ kubectl -n eatbid get wf <waiting-workflow> -o jsonpath='{.status.synchronizatio
 멈춘 workflow의 노드 id가 다른 workflow의 `waiting.holders`에 남아 있으면 교착이다. 그때는 §4.4로 푼다.
 `shutdown: Stop`은 workflow를 끝내지만 controller의 자물쇠 기억까지 지우지는 않는다.
 
+### 4.3.3 예약을 멈출 때 — git으로만 (2026-12-09, ADR 0084 결정 5)
+
+예약(CronWorkflow)을 멈추려면 그 파일의 `spec.suspend`를 `true`로 바꿔 커밋하고 PR로 병합한다. 커밋 메시지에 멈추는
+이유를 남기고, 다시 켤 때도 같은 길로 `false`를 커밋한다. 마이그레이션 없는 병합은 자동으로 운영에 나간다(ADR 0081).
+
+kubectl이나 argo CLI로 예약을 멈추지 않는다. 운영 Application이 `selfHeal: true`라 다음 동기화가 git 값으로
+되돌리고, 그것이 정상 동작이다(2026-10-07 v0.1.65 동기화가 멈춰 둔 백업을 깨운 사례). 병합을 기다릴 수 없을 만큼 급하면
+멈추는 대상은 예약이 아니라 도는 workflow다(§4.3.2).
+
 ### 4.4 재부팅·컨트롤러 재시작이 남긴 semaphore 교착 풀기 (2026-09-10, EAT-129)
 
 > **2026-10-16부터 1·2단계는 예약 `eatbid-lock-release`가 10분마다 한다(EAT-361, ADR 0069).** 보유 단계가 끝난 지

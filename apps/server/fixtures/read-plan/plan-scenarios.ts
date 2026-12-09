@@ -1,0 +1,356 @@
+/**
+ * @module 책임: 화면 조회 reader마다 운영 요청과 같은 모양의 호출 하나를 적어, 계획 검사가 그 reader가 보내는 SQL 전부를
+ * 가로채게 한다(#375).
+ *
+ * 시나리오의 `reader`는 waiver를 다는 파일이다. 질의 조립이 다른 파일에 있어도 계획 판정의 주인은 port를 구현한 reader다.
+ * 새 reader를 만들면 여기에 한 줄을 더해야 하고, 더하지 않으면 적용 범위 시험이 실패한다.
+ */
+import type { drizzle } from "drizzle-orm/postgres-js";
+import { bidRate, canonicalDecimal, Temporal } from "@eatbid/domain";
+
+import type { UnitOfWork } from "../../src/platform/database/unit-of-work";
+import { DrizzleAccountRepository } from "../../src/modules/account/infrastructure/drizzle/drizzle-account-repository";
+import { DrizzleOperatorGrantReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-grant-reader";
+import { DrizzleRegisteredBusinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
+import { DrizzleSeatAssignmentStore } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
+import { auctionId } from "../../src/modules/procurement/domain/auction-id";
+import { organizationId } from "../../src/modules/procurement/domain/organization-id";
+import { DrizzleAnalysisConditionOptionsReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-analysis-condition-options-reader";
+import { DrizzleAnalysisDistributionReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-analysis-distribution-reader";
+import { DrizzleAnalysisHistoryReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-analysis-history-reader";
+import { DrizzleAnalysisTimeSeriesReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-analysis-time-series-reader";
+import { DrizzleAreaAnalysisReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-area-analysis-reader";
+import { DrizzleAuctionLedgerReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-auction-ledger-reader";
+import { DrizzleAuctionReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-auction-reader";
+import { DrizzleAuctionRosterReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-auction-roster-reader";
+import { DrizzleBidReviewReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-bid-review-reader";
+import { DrizzleEligibilityAreaReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-eligibility-area-reader";
+import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
+import { DrizzleLearnedPickReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
+import { DrizzleMarketRoundReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-market-round-reader";
+import { DrizzleMorningHabitReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-morning-habit-reader";
+import { DrizzleMyFloorBidReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-floor-bid-reader";
+import { DrizzleOpenAuctionFilterCountsReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-filter-counts-reader";
+import { DrizzleOpenAuctionReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-reader";
+import { DrizzleOpenAuctionSummaryReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-summary-reader";
+import { DrizzleOperatorFirmReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
+import { DrizzleOwnBidReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-own-bid-reader";
+import { DrizzleCodeReader } from "../../src/modules/reference/infrastructure/drizzle/drizzle-code-reader";
+import type { PlanSamples } from "./plan-samples";
+
+export interface ScenarioContext {
+  readonly database: ReturnType<typeof drizzle>;
+  readonly unitOfWork: UnitOfWork;
+  readonly samples: PlanSamples;
+}
+
+export interface PlanScenario {
+  /** 저장소 루트 기준 reader 파일 경로. waiver가 사는 곳이다. */
+  readonly reader: string;
+  readonly name: string;
+  run(context: ScenarioContext): Promise<unknown>;
+}
+
+const drizzleDir = "apps/server/src/modules/procurement/infrastructure/drizzle";
+const procurement = (file: string): string => `${drizzleDir}/${file}`;
+
+/** 화면 창은 표본 회차의 개찰 시각에서 거꾸로 잰다. 운영의 "오늘"과 같은 자리다. */
+function windowBefore(samples: PlanSamples, days: number) {
+  const openedBefore = samples.anchor.add({ hours: 24 });
+  return { openedFrom: openedBefore.subtract({ hours: 24 * days }), openedBefore };
+}
+
+function floorRateOf(samples: PlanSamples) {
+  return bidRate(canonicalDecimal(samples.floorRate, 3));
+}
+
+function floorRateMilli(samples: PlanSamples): bigint {
+  return BigInt(samples.floorRate.replace(".", ""));
+}
+
+function cohort(samples: PlanSamples) {
+  const { openedFrom, openedBefore } = windowBefore(samples, 90);
+  return {
+    targetOrganizationId: organizationId(samples.organizationId),
+    excludeAttemptId: null,
+    from: openedFrom,
+    before: openedBefore,
+    dateBasis: "opened",
+    floorRateMilli: floorRateMilli(samples),
+    awardMethodCodeValueId: samples.awardMethodCodeValueId,
+    listCountMin: null,
+    listCountMax: null,
+    itemFilter: { kind: "all" },
+    overlayOrganizationIds: [],
+    comparisonScope: { kind: "national" },
+  } as const;
+}
+
+function openFilters(samples: PlanSamples) {
+  return {
+    sidoCodeValueId: samples.sidoCodeValueId,
+    sigunguCodeValueIds: [samples.sigunguCodeValueId],
+    itemAtoms: null,
+    searchText: null,
+    baseAmountMin: null,
+    baseAmountMax: null,
+  } as const;
+}
+
+/** 열린 공고 화면은 지금 열려 있는 공고를 본다. 표본 회차 개찰 전날을 "지금"으로 둔다. */
+function openAsOf(samples: PlanSamples): Temporal.Instant {
+  return samples.anchor.subtract({ hours: 24 });
+}
+
+export const planScenarios: readonly PlanScenario[] = [
+  {
+    reader: procurement("drizzle-auction-reader.ts"),
+    name: "공고 상세",
+    run: ({ database, samples }) => new DrizzleAuctionReader(database).findById(auctionId(samples.auctionAttemptId)),
+  },
+  {
+    reader: procurement("drizzle-auction-roster-reader.ts"),
+    name: "공고 명단",
+    run: ({ database, samples }) =>
+      new DrizzleAuctionRosterReader(database).find({ auctionId: auctionId(samples.auctionAttemptId), revisionId: null }),
+  },
+  {
+    reader: procurement("drizzle-auction-ledger-reader.ts"),
+    name: "장부 — 업체 회차와 기관 회차",
+    run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
+      const reader = new DrizzleAuctionLedgerReader();
+      const window = windowBefore(samples, 365);
+      await reader.activeRoundSummaryBuildId(snapshot);
+      await reader.findBySupplier(snapshot, { ...window, supplierPartyId: samples.supplierPartyId });
+      await reader.findByOrganization(snapshot, {
+        ...window,
+        organizationId: samples.organizationId,
+        supplierPartyIds: [samples.supplierPartyId],
+        withWinner: true,
+      });
+      await reader.organizationExists(snapshot, samples.organizationId);
+      await reader.listEnablements(snapshot, samples.workspaceId);
+    }),
+  },
+  {
+    reader: procurement("drizzle-bid-review-reader.ts"),
+    name: "성적 — 달 목록·회차·화면 장부",
+    run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
+      const reader = new DrizzleBidReviewReader();
+      const supplierPartyIds = [samples.supplierPartyId];
+      await reader.listMonths(snapshot, { supplierPartyIds });
+      await reader.findRounds(snapshot, { supplierPartyIds, ...windowBefore(samples, 31) });
+      await reader.findLedger(snapshot, { workspaceId: samples.workspaceId, auctionAttemptIds: [samples.auctionAttemptId] });
+    }),
+  },
+  {
+    reader: procurement("drizzle-market-round-reader.ts"),
+    name: "추천 — 시장 회차",
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) =>
+      new DrizzleMarketRoundReader().findRounds(snapshot, {
+        supplierPartyIds: [samples.supplierPartyId],
+        floorRate: floorRateOf(samples),
+        ...windowBefore(samples, 90),
+      })),
+  },
+  {
+    reader: procurement("drizzle-morning-habit-reader.ts"),
+    name: "추천 — 아침 갱신",
+    run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
+      const reader = new DrizzleMorningHabitReader();
+      const query = { supplierPartyIds: [samples.supplierPartyId], floorRate: floorRateOf(samples), ...windowBefore(samples, 90) };
+      await reader.findMarketRounds(snapshot, query);
+      await reader.findFirmBids(snapshot, query);
+    }),
+  },
+  {
+    reader: procurement("drizzle-my-floor-bid-reader.ts"),
+    name: "하한선 — 내 투찰과 내 지역",
+    run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
+      const reader = new DrizzleMyFloorBidReader();
+      const { openedFrom, openedBefore } = windowBefore(samples, 31);
+      const window = { from: openedFrom, before: openedBefore, floorRateMilli: floorRateMilli(samples) };
+      await reader.readBids(snapshot, { window, sigunguCodeValueId: samples.sigunguCodeValueId, supplierPartyIds: [samples.supplierPartyId] });
+      await reader.readTopRegion(snapshot, { window, supplierPartyIds: [samples.supplierPartyId] });
+    }),
+  },
+  {
+    reader: procurement("drizzle-floor-line-reader.ts"),
+    name: "하한선 — 지역 점·사다리·지역 목록",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleFloorLineReader(database);
+      const { openedFrom, openedBefore } = windowBefore(samples, 31);
+      const window = { from: openedFrom, before: openedBefore, floorRateMilli: floorRateMilli(samples) };
+      await reader.activeLineage();
+      await reader.regionLabel(samples.sigunguCodeValueId);
+      await reader.readPoints(window, samples.sigunguCodeValueId);
+      await reader.readLadders(window, samples.sigunguCodeValueId);
+      await reader.readRegions(window);
+    },
+  },
+  {
+    reader: procurement("drizzle-own-bid-reader.ts"),
+    name: "기관 분석 — 내 투찰",
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) =>
+      new DrizzleOwnBidReader().read(snapshot, {
+        supplierPartyId: samples.supplierPartyId,
+        organizationId: organizationId(samples.organizationId),
+        buildId: samples.roundSummaryBuildId ?? 0n,
+        attempts: [{ attemptId: samples.auctionAttemptId, revisionId: samples.auctionRevisionId }],
+      })),
+  },
+  {
+    reader: procurement("drizzle-area-analysis-reader.ts"),
+    name: "참가지역 분석",
+    run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
+      const reader = new DrizzleAreaAnalysisReader();
+      const window = windowBefore(samples, 90);
+      const floorRate = floorRateOf(samples);
+      await reader.findArea(snapshot, samples.eligibilityAreaCodeValueId);
+      await reader.submittedAreas(snapshot, { ...window, supplierPartyId: samples.supplierPartyId, floorRate, limit: 10 });
+      await reader.findFacts(snapshot, { ...window, eligibilityAreaId: samples.eligibilityAreaCodeValueId, floorRate });
+    }),
+  },
+  {
+    reader: procurement("drizzle-analysis-time-series-reader.ts"),
+    name: "분석 — 시간축",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleAnalysisTimeSeriesReader(database);
+      await reader.organizationExists(samples.organizationId);
+      await reader.regionExists("eat:auction-location-sigungu", samples.sigunguCodeValueId);
+      await reader.readTimeSeries({
+        ...cohort(samples),
+        timeResolution: "day",
+        rateBinWidthMilli: 100n,
+        targetPointLimit: 5_000,
+        comparisonPointLimit: 2_000,
+      });
+    },
+  },
+  {
+    reader: procurement("drizzle-analysis-distribution-reader.ts"),
+    name: "분석 — 분포",
+    run: ({ database, samples }) => new DrizzleAnalysisDistributionReader(database).readDistribution({
+      ...cohort(samples),
+      binFromMilli: floorRateMilli(samples),
+      binWidthMilli: 100n,
+      binCount: 10,
+    }),
+  },
+  {
+    reader: procurement("drizzle-analysis-history-reader.ts"),
+    name: "분석 — 이력 표",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleAnalysisHistoryReader(database);
+      await reader.activeLineage();
+      await reader.readPage({ ...cohort(samples), population: "target", buildId: samples.roundSummaryBuildId ?? 0n, cursorAttemptId: null, limit: 50 });
+    },
+  },
+  {
+    reader: procurement("drizzle-analysis-condition-options-reader.ts"),
+    name: "분석 — 조건 선택지",
+    run: ({ database, samples }) => new DrizzleAnalysisConditionOptionsReader(database).readConditionOptions({
+      ...cohort(samples),
+      sido: samples.sidoCodeValueId,
+      organizationQuery: null,
+      organizationLimit: 50,
+    }),
+  },
+  {
+    reader: procurement("drizzle-open-auction-reader.ts"),
+    name: "열린 공고 목록",
+    run: ({ database, samples }) => new DrizzleOpenAuctionReader(database).listOpen({
+      asOf: openAsOf(samples),
+      ...openFilters(samples),
+      includeUnknownRegion: false,
+      eligibilityAreaCodeValueIds: null,
+      includeUnknownItem: false,
+      onlyWithoutBids: false,
+      closesWithinHours: null,
+      closesOnKst: null,
+      announcedOnKst: null,
+      cursor: null,
+      limit: 50,
+    }),
+  },
+  {
+    reader: procurement("drizzle-open-auction-summary-reader.ts"),
+    name: "열린 공고 요약",
+    run: ({ database, samples }) => new DrizzleOpenAuctionSummaryReader(database).summarizeOpen({
+      asOf: openAsOf(samples),
+      ...openFilters(samples),
+      includeUnknownRegion: false,
+      eligibilityAreaCodeValueIds: null,
+      includeUnknownItem: false,
+      calendarFrom: openAsOf(samples).toZonedDateTimeISO("Asia/Seoul").toPlainDate().toString(),
+      calendarTo: samples.anchor.add({ hours: 24 * 14 }).toZonedDateTimeISO("Asia/Seoul").toPlainDate().toString(),
+    }),
+  },
+  {
+    reader: procurement("drizzle-open-auction-filter-counts-reader.ts"),
+    name: "열린 공고 필터 수",
+    run: ({ database, samples }) => new DrizzleOpenAuctionFilterCountsReader(database).countForFilters({
+      asOf: openAsOf(samples),
+      eligibilityAreaCodeValueIds: null,
+      current: { ...openFilters(samples), regionUnknownIncluded: false },
+      saved: [{ ...openFilters(samples), regionUnknownIncluded: true }],
+    }),
+  },
+  {
+    reader: procurement("drizzle-eligibility-area-reader.ts"),
+    name: "참가지역 목록·적용 범위 미리보기",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleEligibilityAreaReader(database);
+      await reader.listAreas();
+      await reader.previewCoverage({
+        asOf: samples.anchor,
+        windowStart: samples.anchor.subtract({ hours: 24 * 90 }),
+        codeValueIds: [samples.eligibilityAreaCodeValueId],
+      });
+    },
+  },
+  {
+    reader: procurement("drizzle-learned-pick-reader.ts"),
+    name: "학습 값",
+    run: ({ database, samples }) =>
+      new DrizzleLearnedPickReader(database).read({ supplierPartyId: samples.supplierPartyId, auctionAttemptIds: [samples.auctionAttemptId] }),
+  },
+  {
+    reader: procurement("drizzle-operator-firm-reader.ts"),
+    name: "운영자 업체 검색·둘러보기",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleOperatorFirmReader(database);
+      await reader.search({ term: { kind: "name", text: "축산" }, labelSince: samples.anchor.subtract({ hours: 24 * 365 }), limit: 20 });
+      await reader.read(samples.supplierPartyId, { floorRate: floorRateOf(samples), ...windowBefore(samples, 90) });
+    },
+  },
+  {
+    reader: "apps/server/src/modules/reference/infrastructure/drizzle/drizzle-code-reader.ts",
+    name: "코드 목록",
+    run: ({ database }) => new DrizzleCodeReader(database).readActiveRelease({ scheme: "eat:auction-location-sigungu", grain: null }),
+  },
+  {
+    reader: "apps/server/src/modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store.ts",
+    name: "자리 배정 근거",
+    run: async ({ database, samples }) => {
+      const store = new DrizzleSeatAssignmentStore(database);
+      await store.readBasis({ auctionAttemptId: samples.auctionAttemptId, at: samples.anchor });
+      await store.readCurrent(samples.auctionAttemptId);
+    },
+  },
+  {
+    reader: "apps/server/src/modules/account/infrastructure/drizzle/drizzle-account-repository.ts",
+    name: "업체 이름표",
+    run: ({ database, samples }) => new DrizzleAccountRepository(database).findSupplierLabels([samples.supplierPartyId]),
+  },
+  {
+    reader: "apps/server/src/modules/account/infrastructure/drizzle/drizzle-registered-business-reader.ts",
+    name: "등록 사업자 목록",
+    run: ({ unitOfWork, samples }) => unitOfWork.run((snapshot) => new DrizzleRegisteredBusinessReader().list(snapshot, samples.workspaceId)),
+  },
+  {
+    reader: "apps/server/src/modules/account/infrastructure/drizzle/drizzle-operator-grant-reader.ts",
+    name: "운영자 권한",
+    run: ({ database }) => new DrizzleOperatorGrantReader(database).hasActiveGrant(1n),
+  },
+];
