@@ -23,6 +23,8 @@ spec:
     ttlStrategy:
       secondsAfterSuccess: 3600
       secondsAfterFailure: 86400
+      # phase Error는 secondsAfterCompletion만 본다(Argo v4.0.8, ADR 0084 결정 5, #360).
+      secondsAfterCompletion: 86400
     templates:
       # 수집 WorkflowTemplate을 참조하지 않는다. 감시가 그 템플릿에 매이면 수집 정지·재개 판단과 얽히고,
       # 수집을 멈춘 동안 감시도 함께 멈춘다. 정지해야 할 때 눈이 먼저 감기면 안 된다(ADR 0046 결정 5).

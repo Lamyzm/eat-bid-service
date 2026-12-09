@@ -214,7 +214,7 @@ describe("실제 API 역할의 회차 명단 관측 시각", () => {
         select to_char(fetched_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as fetched_at
         from ingest.raw_observation where observation_id in (6002, 6003, 6004)
         order by observation_id
-      `).toEqual([
+      `).toEqual<object[]>([
         { fetched_at: REVISION_9002_OBSERVED_AT },
         { fetched_at: REVISION_9003_OBSERVED_AT },
         { fetched_at: EMPTY_ROSTER_OBSERVED_AT },

@@ -15,6 +15,7 @@ import type {
   OpenAuctionPage,
   OpenAuctionQuery,
 } from "../modules/procurement/application/open-auction-reader";
+import { kstDate } from "../modules/procurement/domain/kst-day";
 import { PreviewRegionCoverage } from "../modules/procurement/application/preview-region-coverage";
 import {
   CHANGWON,
@@ -37,6 +38,7 @@ const baseQuery: OpenAuctionQuery = {
   asOf: NOW,
   sidoCodeValueId: null,
   sigunguCodeValueIds: null,
+  includeUnknownRegion: false,
   eligibilityAreaCodeValueIds: null,
   itemAtoms: null,
   includeUnknownItem: false,
@@ -47,7 +49,6 @@ const baseQuery: OpenAuctionQuery = {
   announcedOnKst: null,
   baseAmountMin: null,
   baseAmountMax: null,
-  regionUnknownIncluded: false,
   cursor: null,
   limit: 50,
 };
@@ -189,7 +190,7 @@ describe("참가제한지역 목록과 저장 전 미리보기 PostgreSQL 경계
       const nationwide = pageOf(await new DrizzleOpenAuctionReader(drizzle({ client: api })).listOpen(baseQuery));
       expect(nationwide.sampleCount).toBe(coverage.today.nationwideCount);
       // 오늘 건수만 보면 이 제품이 쓸모없어 보인다. 성수기 하루가 같은 응답에 함께 있어야 한다.
-      expect(coverage.window.peakDay).toEqual({ date: PEAK_DATE, count: PEAK_COUNT });
+      expect(coverage.window.peakDay).toEqual({ date: kstDate(PEAK_DATE), count: PEAK_COUNT });
       expect(coverage.window.daysWithAuctions).toBe(DAYS_WITH_AUCTIONS);
       expect(coverage.window.medianDayCount).toBe(MEDIAN_DAY_COUNT);
       // 창의 양끝은 주입된 clock이 정하고 응답이 그대로 싣는다(AGENTS 7·17).

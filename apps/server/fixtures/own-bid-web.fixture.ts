@@ -109,7 +109,7 @@ export const ownBidWebDatabase = disposableDatabase({
   task: "eat40-own-bid-web",
   migrationApplyCount: 1,
   // mart 행 수정은 build가 아직 building인 활성화 직전에만 허용된다(ADR 0034 trigger).
-  seed: (owner) => seedOwnBid(owner, { beforeActivation: (client) => client.unsafe(webSeed) }),
+  seed: (owner) => seedOwnBid(owner, { beforeActivation: async (client) => { await client.unsafe(webSeed); } }),
 });
 
 /**

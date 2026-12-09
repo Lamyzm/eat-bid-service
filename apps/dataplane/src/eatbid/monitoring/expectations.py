@@ -20,6 +20,11 @@ from eatbid.pipeline.replay_target import (
 
 from .explanation import Explanation, check_failed_explanation, urgency_for
 
+REPLAY_DEADLINE = "8 hours"
+"""replay 한 회차의 실행 상한. `infra/base/workflows/replay-advance.yaml`의 activeDeadlineSeconds와 같아야 한다
+(infra 계약 시험이 묶는다). replay가 남기는 발행 시각은 시작 시각이라, 이만큼 앞선 replay 발행만 "그 시각에 보였다"고
+말할 수 있다(#388)."""
+
 QueryRunner = Callable[[str, Mapping[str, Any]], Sequence[Mapping[str, Any]]]
 
 # `ingest.backfill_coverage`의 창 가운데 전진이 보는 것은 달 전체 창뿐이다(pipeline/advance.py의
@@ -297,6 +302,14 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         # publication은 진단 기록일 뿐이라 알리지 않는다. 임계는 replay 후보와 같은 값이다(replay_target).
         # 창을 달 전체로 좁히지 않는 이유: 멈춘 두 창이 daily-reconcile의 이레 창이었다. 회차 묶음으로 반영 중
         # (`projecting`)인 발행은 마지막 묶음 커밋 뒤 진행이 끊긴 것을 같은 멈춤으로 본다(ADR 0084 결정 1).
+        #
+        # **멈춘 발행의 공고가 이미 core에 반영됐으면 알리지 않는다.** 창 완결(`backfill_coverage`)은 같은 창 요청의
+        # release만 세므로, 이레 창처럼 다시 같은 창으로 수집되지 않는 창은 공고가 전부 다른 수집으로 들어온 뒤에도
+        # 영영 미완결이다. 2026-10-02 daily-reconcile ac5f7271이 그렇게 두 달 열려 있었다 — 공고 2,461건 중 2,458건은
+        # core 최신 판이 더 새 관측이었고, 남은 3건은 core 최신 판과 정규화 내용이 같았다(2026-12-09 운영 확인, #388).
+        # 그래서 공고마다 "core 최신 판이 멈춘 관측보다 새것이거나, 내용이 같다"를 묻고 하나라도 아니면 알린다.
+        # 판이 내용이 바뀔 때만 생기므로(같은 내용은 새 판을 만들지 않는다) 시각만 보면 3건 같은 거짓 경보가 남는다.
+        # 후보가 6시간 넘게 validated인 발행뿐이라 공고별 조회는 그 발행의 관측 수만큼이다(운영 2,461건에 0.2초).
         sql="""
             with window_release as (
                 select distinct u.request_params ->> 'P_BID_BGNG_DT' as window_start,
@@ -325,11 +338,40 @@ EXPECTATIONS: tuple[Expectation, ...] = (
                         and p.projection_progressed_at
                             < now() - %(projecting_stall_after)s::interval))
                and not c.is_complete
+               and exists (
+                     select 1
+                       from ingest.request_unit u
+                       join ingest.raw_observation o on o.request_unit_id = u.request_unit_id
+                       left join ingest.normalized_record staged
+                         on staged.observation_id = o.observation_id
+                      where u.run_id = p.run_id
+                        and u.endpoint = 'bid-detail'
+                        and not exists (
+                              select 1
+                                from core.auction_attempt a
+                                join lateral (
+                                       select r.observation_id, r.normalized_record_id
+                                         from core.auction_revision r
+                                        where r.auction_attempt_id = a.auction_attempt_id
+                                        order by r.observation_id desc, r.auction_revision_id desc
+                                        limit 1
+                                     ) latest on true
+                                join ingest.normalized_record current
+                                  on current.normalized_record_id = latest.normalized_record_id
+                               where a.source_system = %(source_system)s
+                                 and a.external_bid_id = u.request_params ->> 'ELCTRN_BID_ID'
+                                 and (latest.observation_id >= o.observation_id
+                                      or (staged.normalized_record_id is not null
+                                          and current.record_type = staged.record_type
+                                          and current.normalized_payload = staged.normalized_payload))
+                            )
+                   )
              order by p.validated_at, p.publication_id
         """,
         parameters={
             "stall_after": STALLED_VALIDATED_AFTER,
             "projecting_stall_after": STALLED_PROJECTING_AFTER,
+            "source_system": "eat",
         },
         key_columns=("publication_id",),
     ),
@@ -397,6 +439,15 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         # - 그 회차 시각에 켜진 업체와 활성 모형이 있었을 때만 본다. 회차 뒤에 켠 업체는 다음 회차의 몫이다.
         # - 활성 값 build가 없거나, 그 build의 입력 발행이 회차 전 최신 발행보다 이르거나, build가 회차 전 마지막
         #   스위치 변경·모형 활성화보다 먼저 물렸으면 위반이다.
+        # - **replay 발행은 회차 시각보다 실행 상한(`replay_deadline`) 넘게 앞선 것만 기대한다.** replay run은 발행 시각
+        #   (`activated_at`)을 실행을 시작한 시각으로 남긴다 — 2026-12-08 15:25 replay는 실제로 15:26~16:43에 돌았는데
+        #   15:25:07로 적혔다(#391). 그래서 회차 직전 시각이 찍힌 replay 발행이 회차 때는 아직 커밋 전이라 보이지 않을
+        #   수 있다. 값 build는 그때 보이는 최신 발행을 바르게 골랐는데, 나중에 이 질의가 그 replay를 "회차 전에 있었다"고
+        #   읽어 2026-12-09에 거짓 경보를 냈다(missed_slot 12-08 12:10 UTC, replay 3ef2a639 11:25:08, #388). 실행 상한
+        #   (`infra/base/workflows/replay-advance.yaml`의 activeDeadlineSeconds, 8시간)보다 앞서 시작한 replay는 회차
+        #   전에 커밋됐거나 실패했다. 값 build의 입력 선택(mart/history_schedule.py)은 replay도 고르므로 replay를
+        #   통째로 빼지 않는다 — 파서를 고친 replay는 열린 공고 내용을 바꿀 수 있고, 그것을 놓친 회차는 여전히 잡는다.
+        #   지금 replay-advance는 원문 오기로 못 푸는 제외 창을 같은 지문으로 다시 발행할 뿐이다(#389).
         # 기준 시각 `at`은 운영에서 비워 `now()`를 쓴다. 시험이 회차 시각을 고정하려고 넣는 자리다.
         # 심각도는 normal이다. 값이 밀려도 서버가 지금 계산식으로 물러서므로 화면은 비지 않고, 밤 회차(21:10)의
         # 위반은 23:10에야 열려 그 밤에 사람이 움직이기 어렵다. 아침 요약에서 보고 낮에 손으로 다시 돌린다.
@@ -417,9 +468,13 @@ EXPECTATIONS: tuple[Expectation, ...] = (
             ),
             expected as (
                 select p.publication_id, p.activated_at
-                  from ingest.publication p, slot
+                  from ingest.publication p
+                  join ingest.run r on r.run_id = p.run_id
+                 cross join slot
                  where p.status = 'published'
                    and p.activated_at < slot.slot_at
+                   and (r.mode <> 'replay'
+                        or p.activated_at < slot.slot_at - %(replay_deadline)s::interval)
                  order by p.activated_at desc, p.publication_id desc
                  limit 1
             ),
@@ -474,6 +529,7 @@ EXPECTATIONS: tuple[Expectation, ...] = (
             "at": None,
             "slot_times": ["17 hours 10 minutes", "21 hours 10 minutes"],
             "grace": "2 hours",
+            "replay_deadline": REPLAY_DEADLINE,
         },
     ),
 )

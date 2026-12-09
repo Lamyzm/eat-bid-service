@@ -45,7 +45,7 @@ describe("이번 달 맞춤 배수 결정", () => {
     const asked: MarketRoundQuery[] = [];
     const decision = await decider({ businesses: [business(101n), business(102n)], asked }).decide({ workspaceId: 4n });
     if (decision.kind !== "picked") throw new Error("골라야 한다");
-    expect(decision.window).toEqual({ fromMonth: "2026-07", throughMonth: "2026-09", currentMonth: "2026-10" });
+    expect(decision.window).toEqual({ fromMonth: kstMonth("2026-07"), throughMonth: kstMonth("2026-09"), currentMonth: kstMonth("2026-10") });
     expect(asked[0]?.openedFrom.toString()).toBe("2026-06-30T15:00:00Z");
     expect(asked[0]?.openedBefore.toString()).toBe("2026-09-30T15:00:00Z");
     expect(decision.pick.multiples).toEqual(["0.9934", "0.9960"]);
@@ -59,8 +59,8 @@ describe("이번 달 맞춤 배수 결정", () => {
     const decision = await decider({ businesses: [business(101n), business(102n)] }).decide({ workspaceId: 4n });
     const applied = marketPickFor(decision, { baseAmount: tenMillion, floorRate: ninety });
     if (applied.state !== "applicable") throw new Error("적용 대상이어야 한다");
-    expect(applied.positions.map((position) => position.amount.amount)).toEqual(["8940600.00", "8964000.00"]);
-    expect(applied.single.amount.amount).toBe("8942400.00");
+    expect(applied.positions.map((position) => position.amount.amount)).toEqual<string[]>(["8940600.00", "8964000.00"]);
+    expect(applied.single.amount.amount).toBe<string>("8942400.00");
     expect(marketPickFor(decision, { baseAmount: tenMillion, floorRate: bidRate(canonicalDecimal("88.000", 3)) }))
       .toEqual({ state: "not-applicable", reasons: ["floor-rate-outside-market-pick"], marketRounds: null });
     expect(marketPickFor(decision, { baseAmount: tenMillion, floorRate: null }))

@@ -196,6 +196,9 @@ provisioning·이미지 기동에 드는 몇 분이다. 사용자 작성 상태�
    ```
    그 뒤 새 클러스터에 0번의 automated Application을 적용한다. 새 클러스터에 부트스트랩 뒤 수동으로 넣은
    CronWorkflow suspend는 이 sync가 Git 값(false)으로 되돌려 수집이 새 클러스터에서 재개된다.
+   kubectl로 예약을 멈추는 것은 이 절차뿐이다. 첫 줄에서 자동 sync를 끊어 옛 클러스터가 더는 git을 따르지 않고, 두 클러스터가
+   같은 git을 보므로 `suspend: true`를 커밋하면 새 클러스터도 멈춘다. 평소의 예약 멈춤은 커밋으로 한다
+   ([collection-runbook §4.3.3](collection-runbook.md), ADR 0084 결정 5).
 5. 새 호스트를 재부팅해 로그인 없이 `kubectl --context <새> get application -n argocd`가 Synced·Healthy이고
    eatbid.net이 응답하는지 확인한다. 이것이 수용 기준이다(2026-09-10 새 PC: 노드 Ready 186초, 전체 복구 188초).
 6. 다음 release tag로 build → 승격 커밋 → Argo sync가 사람 없이 끝나는 것을 확인한다. 옛 VM은 지우지 않고

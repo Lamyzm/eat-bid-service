@@ -738,3 +738,77 @@ def test_스토어_제출은_직전_릴리스_이후_확장이_바뀐_때만_한
     assert 'if [[ -z "$previous" ]]; then\n  echo "changed=true"' in command
     # GitHub Release 자산(zip)은 확장이 그대로여도 언제나 붙는다.
     assert not any("if" in step for step in steps[:submit] if "gh release upload" in str(step.get("run", "")))
+
+
+VALIDATE = ROOT / ".github" / "workflows" / "validate.yml"
+
+
+def _validate_job(name: str) -> dict[str, object]:
+    parsed = yaml.safe_load(VALIDATE.read_text(encoding="utf-8"))
+    return _mapping(_mapping(parsed["jobs"])[name])
+
+
+def _by_name(steps: list[dict[str, object]], name: str) -> dict[str, object]:
+    return next(step for step in steps if step.get("name") == name)
+
+
+def test_PR의_delivery_검사는_릴리스와_같은_명령을_돌린다() -> None:
+    """#349: 릴리스에서만 돌던 검사를 PR로 앞당겼다. 두 곳의 명령이 갈라지면 PR 초록이 릴리스 초록을 뜻하지 않는다."""
+    release = _steps("test")
+    pull_request = _validate_job("delivery-checks")["steps"]
+    assert isinstance(pull_request, list)
+
+    for name in (
+        "Test delivery contracts",
+        "Lint delivery code",
+        "Verify backend strict-peer closure and immutable lockfile",
+    ):
+        assert _by_name(pull_request, name)["run"] == _by_name(release, name)["run"], name
+    release_argo = release[_step_index(release, "verify-argo-delivery")]
+    pr_argo = pull_request[_step_index(pull_request, "verify-argo-delivery")]
+    assert pr_argo["run"] == release_argo["run"]
+    # 경로로 건너뛰는 것은 무거운 두 단계뿐이다. 계약 시험과 lint는 PR마다 돈다.
+    assert pr_argo["if"] == "needs.delivery-paths.outputs.argo == 'true'"
+    assert "if" not in _by_name(pull_request, "Test delivery contracts")
+
+
+def test_PR의_이미지_스캔은_릴리스와_같은_matrix와_Trivy_판정을_쓴다() -> None:
+    release_job = _job("build")
+    pr_job = _validate_job("image-scan")
+    assert _mapping(pr_job["strategy"])["matrix"] == _mapping(release_job["strategy"])["matrix"]
+    assert pr_job["if"] == "needs.delivery-paths.outputs.image == 'true'"
+
+    release_scan = _mapping(_steps("build")[_step_index(_steps("build"), "scan")])
+    pr_steps = pr_job["steps"]
+    assert isinstance(pr_steps, list)
+    pr_scan = _mapping(pr_steps[_step_index(pr_steps, "scan")])
+    assert pr_scan["uses"] == release_scan["uses"]
+    for key in ("format", "severity", "exit-code", "version", "trivyignores"):
+        assert _mapping(pr_scan["with"])[key] == _mapping(release_scan["with"])[key], key
+    # PR 회차는 레지스트리에 쓰지 않는다. 로컬에 만든 이미지만 잰다.
+    build_local = _mapping(_mapping(pr_steps[_step_index(pr_steps, "build-local")])["with"])
+    assert build_local["push"] is False and build_local["load"] is True
+    assert "cache-to" not in build_local
+    assert "packages: write" not in VALIDATE.read_text(encoding="utf-8")
+
+
+def test_집계_job은_경로로_건너뛴_이미지_스캔만_성공으로_친다() -> None:
+    aggregate = _validate_job("repository")
+    assert aggregate["name"] == "아키텍처·테스트·빌드 검증"
+    for job in ("delivery-paths", "delivery-checks", "image-scan"):
+        assert job in aggregate["needs"], job
+    command = str(_mapping(aggregate["steps"][0])["run"])
+    assert '(.key == "image-scan" and .value.result == "skipped")' in command
+    assert command.count("skipped") == 1
+
+
+def test_배포_후_확인은_promote_뒤에_돌고_실패를_issue로만_남긴다() -> None:
+    """#349: 자동으로 되돌리지 않는다. 그래서 이 job은 deploy/prod에 쓸 권한이 없다."""
+    job = _job("verify-production")
+    assert job["needs"] == ["preflight", "promote"]
+    assert job["permissions"] == {"contents": "read", "issues": "write"}
+    steps = _steps("verify-production")
+    assert steps[0]["with"]["ref"] == RELEASE_COMMIT
+    probe = steps[-1]
+    assert probe["run"] == "node tools/agent-workflow/post-deploy-check.mjs"
+    assert _mapping(probe["env"])["EATBID_RELEASE_COMMIT"] == RELEASE_COMMIT

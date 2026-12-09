@@ -80,6 +80,7 @@ test("변경 경로는 scope가 닿는 검사만 고르고 검사 도구가 바�
   assert.deepEqual(ids(selectChecks({ changedPaths: ["apps/server/src/app.test.ts"] })), [
     "http-operations",
     "korean-comments",
+    "openapi-drift",
     "region-vocabulary",
     "semantic-values",
     "test-names",
@@ -88,11 +89,14 @@ test("변경 경로는 scope가 닿는 검사만 고르고 검사 도구가 바�
   assert.deepEqual(ids(selectChecks({ changedPaths: ["apps/server/src/modules/procurement/application/find-auction.ts"] })), [
     "http-operations",
     "korean-comments",
+    "openapi-drift",
     "region-vocabulary",
     "semantic-values",
     "server-boundaries",
   ]);
   // 저장소 루트 README.md는 문서 지도의 대상이 아니라 어떤 검사도 고르지 않는다.
+  // 계약 생성물이 바뀌면 생성물 drift와 응답 key 배포 호환을 함께 본다.
+  assert.deepEqual(ids(selectChecks({ changedPaths: ["apps/server/openapi/openapi.json"] })), ["openapi-drift", "response-compatibility"]);
   assert.deepEqual(ids(selectChecks({ changedPaths: ["README.md"] })), []);
   assert.deepEqual(ids(selectChecks({ changedPaths: ["README.md", "docs/adr/0042.md"] })), ["docs"]);
 

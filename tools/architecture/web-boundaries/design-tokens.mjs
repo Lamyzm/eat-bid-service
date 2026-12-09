@@ -1,6 +1,7 @@
 /**
  * @module 책임: Web 화면 토대(#240)를 우회하는 글자값을 찾는다 — 초록 계열 클래스, 토큰 파일 밖 색 글자값, 테마 파일 수, 임의 글자
- * 크기·임의 폭, 가운데 정렬로 화면 틀을 손으로 다시 짓는 자리, 토스트·숫자 표기의 주인 밖 사용. 옛 화면의 위반은 기준 목록에서
+ * 크기·임의 폭, 가운데 정렬로 화면 틀을 손으로 다시 짓는 자리, 토스트·숫자 표기의 주인 밖 사용, 규칙이 생기지 않는 `aria-current:`
+ * 단축 변형. 옛 화면의 위반은 기준 목록에서
  * 줄어들기만 하고(ADR 0075 방식), 주인이 하나인 규칙과 테마 수는 예외 없이 판정한다.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -17,6 +18,7 @@ export const DESIGN_TOKEN_RULES = Object.freeze({
   FRAME_BYPASS: "frame-bypass",
   TOAST_OWNER: "toast-owner",
   NUMBER_FORMAT_OWNER: "number-format-owner",
+  ARIA_CURRENT_SHORTHAND: "aria-current-shorthand",
 });
 
 // 옛 화면에 이미 있는 위반은 그 화면을 지울 때 함께 사라진다. 지울 화면을 손보지 않으려고 기준 목록에 싣는다.
@@ -42,6 +44,9 @@ const GREEN_CLASS = /(?:^|[\s:'"`!(])(?:bg|text|border|ring|fill|stroke|from|via
 const COLOR_LITERAL = /(?:^|[^\w&-])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])|\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\(/i;
 const TEXT_ARBITRARY_SIZE = /(?:^|[\s:'"`!])text-\[\d+(?:\.\d+)?(?:px|rem|em)\]/;
 const ARBITRARY_WIDTH = /(?:^|[\s:'"`!])(?:min-|max-)?w-\[\d+(?:\.\d+)?(?:px|rem|em|ch)\]/;
+// Tailwind의 `aria-current:`(group-·peer- 변형 포함)는 `[aria-current="true"]`로만 컴파일된다. 탐색이 쓰는 page·date·step 값에는
+// CSS 규칙이 아예 없어, 클래스와 DOM은 멀쩡한데 스타일만 죽는다(2026-09-20 /today 탭 밑줄). 값을 적는 `aria-[current=page]:`만 허용한다.
+const ARIA_CURRENT_SHORTHAND = /(?:^|[\s:'"`!(-])aria-current:/;
 const NUMBER_FORMAT = /\btoLocaleString\s*\(|\bIntl\.NumberFormat\b/;
 
 function walkFiles(root, directory, accept) {
@@ -118,6 +123,7 @@ export function designTokenFindings(root, sourceRoot) {
     if (scanned.strings.some((value) => ARBITRARY_WIDTH.test(value))) add(DESIGN_TOKEN_RULES.ARBITRARY_WIDTH, displayPath, "폭은 이름 붙은 폭(max-w-page·max-w-read·max-w-notice)이나 간격 단위로만 고릅니다. w-[Npx] 같은 임의 폭을 쓰지 않습니다.");
     if (scanned.strings.some(bypassesFrame)) add(DESIGN_TOKEN_RULES.FRAME_BYPASS, displayPath, "화면 틀(폭·왼쪽 붙임·여백)은 PageFrame이 소유합니다. mx-auto와 max-w-로 틀을 다시 짓지 않습니다.");
     if (displayPath !== NUMBER_FORMAT_OWNER && NUMBER_FORMAT.test(scanned.code)) add(DESIGN_TOKEN_RULES.NUMBER_FORMAT_OWNER, displayPath, "숫자 표기(쉼표·원·건·%)는 shared/lib/number-format.ts 하나가 소유합니다. toLocaleString·Intl.NumberFormat을 직접 부르지 않습니다.");
+    if (scanned.strings.some((value) => ARIA_CURRENT_SHORTHAND.test(value))) add(DESIGN_TOKEN_RULES.ARIA_CURRENT_SHORTHAND, displayPath, "`aria-current:` 단축 변형은 값이 \"true\"일 때만 규칙이 생깁니다. `aria-[current=page]:`처럼 값을 적으십시오(page·date·step에는 단축이 아무것도 칠하지 않습니다).");
     if (!TOAST_OWNERS.has(displayPath) && scanned.imports.some((specifier) => specifier === "sonner" || specifier.startsWith("sonner/"))) add(DESIGN_TOKEN_RULES.TOAST_OWNER, displayPath, "토스트는 shared/ui/notify.ts 하나로만 띄웁니다. 누른 자리에서 보이는 결과(복사됨·저장됨)는 그 자리가 말합니다.");
   }
   return findings.sort((left, right) => codePointCompare(`${left.rule}\0${left.path}`, `${right.rule}\0${right.path}`));

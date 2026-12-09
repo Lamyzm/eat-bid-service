@@ -17,6 +17,8 @@ from .conftest import MigratedDatabase
 # 다른 테스트가 같은 session DB를 보므로 겹치지 않는 먼 과거의 이레 창을 쓴다(daily-reconcile 모양).
 WINDOW_START = "19980916"
 WINDOW_END = "19980922"
+# 같은 공고를 다른 창으로 받은 수집. 운영에서 이레 창의 공고는 poll-open·다음 날 대조가 다른 창으로 채운다.
+OTHER_WINDOW = ("19980901", "19980930")
 
 
 @dataclass(frozen=True)
@@ -25,6 +27,7 @@ class _멈춘_창:
     publication_id: UUID
     observation_id: int
     validated_at: datetime
+    bid_id: str
 
 
 def _해시() -> str:
@@ -37,6 +40,8 @@ def _멈춘_발행을_심는다(
     validated_at: datetime,
     status: str = "validated",
     progressed_at: datetime | None = None,
+    bid_id: str | None = None,
+    window: tuple[str, str] = (WINDOW_START, WINDOW_END),
 ) -> _멈춘_창:
     """봉인된 release 하나, 목록·상세 요청 단위, 관측 하나, 그리고 project 전에 멈춘 publication을 만든다.
 
@@ -82,11 +87,12 @@ def _멈춘_발행을_심는다(
         """,
         (
             run_id,
-            f'{{"P_BID_BGNG_DT": "{WINDOW_START}", "P_BID_END_DT": "{WINDOW_END}"}}',
+            f'{{"P_BID_BGNG_DT": "{window[0]}", "P_BID_END_DT": "{window[1]}"}}',
             _해시(),
         ),
     )
-    detail_params = f'{{"ELCTRN_BID_ID": "{uuid4().hex[:10]}"}}'
+    bid_id = bid_id or uuid4().hex[:10]
+    detail_params = f'{{"ELCTRN_BID_ID": "{bid_id}"}}'
     cursor.execute(
         """
         insert into ingest.request_unit (run_id, source, endpoint, request_params, request_params_hash,
@@ -144,7 +150,7 @@ def _멈춘_발행을_심는다(
         """,
         (publication_id, run_id, status, validated_at, progressed_at),
     )
-    return _멈춘_창(release_id, publication_id, observation_id, validated_at)
+    return _멈춘_창(release_id, publication_id, observation_id, validated_at, bid_id)
 
 
 def _replay를_남긴다(
@@ -352,5 +358,108 @@ def test_멈춘_발행_기대는_진행이_끊긴_반영_중_발행도_알린다
 
             assert str(끊긴.publication_id) in publication_ids
             assert str(도는.publication_id) not in publication_ids
+        finally:
+            connection.rollback()
+
+
+def _정규화한다(cursor: Cursor[DictRow], 창: _멈춘_창, payload: str) -> int:
+    cursor.execute(
+        """
+        insert into ingest.normalized_record (observation_id, record_type, source_entity_id,
+                                              normalized_payload, parser_version, normalized_at)
+        values (%s, 'auction.v2', %s, %s::jsonb, 'eat-v3', now())
+        returning normalized_record_id
+        """,
+        (창.observation_id, 창.bid_id, payload),
+    )
+    record = cursor.fetchone()
+    assert record is not None
+    return int(record["normalized_record_id"])
+
+
+def _core에_반영한다(cursor: Cursor[DictRow], 창: _멈춘_창, payload: str) -> None:
+    """그 관측을 정규화해 core 최신 판으로 둔다. 다른 수집이 같은 공고를 발행한 모양이다."""
+    record_id = _정규화한다(cursor, 창, payload)
+    cursor.execute(
+        """
+        insert into core.auction_attempt (source_system, external_bid_id) values ('eat', %s)
+        on conflict on constraint auction_attempt_source_external_bid_key do nothing
+        """,
+        (창.bid_id,),
+    )
+    cursor.execute(
+        """
+        insert into core.auction_revision (auction_attempt_id, normalized_record_id, observation_id,
+                                           content_sha256, source_status, title, currency, lineage_observed)
+        select auction_attempt_id, %s, %s, %s, '낙찰', '합성 공고', 'KRW', false
+          from core.auction_attempt where source_system = 'eat' and external_bid_id = %s
+        """,
+        (record_id, 창.observation_id, _해시(), 창.bid_id),
+    )
+
+
+def _알리는_발행(cursor: Cursor[DictRow]) -> set[str]:
+    기대 = next(
+        item for item in EXPECTATIONS if item.key == "stale-validated-publication"
+    )
+    cursor.execute(기대.sql, dict(기대.parameters))
+    return {row["publication_id"] for row in cursor.fetchall()}
+
+
+def test_멈춘_발행의_공고가_더_새_관측으로_core에_있으면_알리지_않는다(
+    migrated_db: MigratedDatabase,
+) -> None:
+    """이레 창은 다시 같은 창으로 수집되지 않아 공고가 다른 수집으로 다 들어온 뒤에도 영영 미완결이다. 운영
+    ac5f7271이 그렇게 두 달 열려 있었다(2026-12-09, #388)."""
+    지금 = datetime.now(UTC)
+    with (
+        migrated_db.connect() as connection,
+        connection.cursor(row_factory=dict_row) as cursor,
+    ):
+        try:
+            멈춘 = _멈춘_발행을_심는다(cursor, validated_at=지금 - timedelta(hours=7))
+            assert str(멈춘.publication_id) in _알리는_발행(cursor)
+
+            # 같은 공고를 뒤의 수집이 받아 core 최신 판이 이 관측 이후가 됐다.
+            뒤의_수집 = _멈춘_발행을_심는다(
+                cursor,
+                validated_at=지금 - timedelta(minutes=5),
+                bid_id=멈춘.bid_id,
+                window=OTHER_WINDOW,
+            )
+            _core에_반영한다(cursor, 뒤의_수집, '{"source_status": "낙찰"}')
+
+            assert str(멈춘.publication_id) not in _알리는_발행(cursor)
+        finally:
+            connection.rollback()
+
+
+def test_core_최신_판이_옛_관측이어도_내용이_같으면_알리지_않고_다르면_알린다(
+    migrated_db: MigratedDatabase,
+) -> None:
+    """판은 내용이 바뀔 때만 생긴다. 끝난 공고를 다시 받으면 새 판 없이 옛 판이 최신으로 남는다(운영 3건)."""
+    지금 = datetime.now(UTC)
+    with (
+        migrated_db.connect() as connection,
+        connection.cursor(row_factory=dict_row) as cursor,
+    ):
+        try:
+            앞의_수집 = _멈춘_발행을_심는다(
+                cursor, validated_at=지금 - timedelta(minutes=5), window=OTHER_WINDOW
+            )
+            _core에_반영한다(cursor, 앞의_수집, '{"source_status": "낙찰"}')
+            멈춘 = _멈춘_발행을_심는다(
+                cursor, validated_at=지금 - timedelta(hours=7), bid_id=앞의_수집.bid_id
+            )
+            같은_내용 = _정규화한다(cursor, 멈춘, '{"source_status": "낙찰"}')
+
+            assert str(멈춘.publication_id) not in _알리는_발행(cursor)
+
+            cursor.execute(
+                "update ingest.normalized_record set normalized_payload = %s::jsonb"
+                " where normalized_record_id = %s",
+                ('{"source_status": "유찰"}', 같은_내용),
+            )
+            assert str(멈춘.publication_id) in _알리는_발행(cursor)
         finally:
             connection.rollback()

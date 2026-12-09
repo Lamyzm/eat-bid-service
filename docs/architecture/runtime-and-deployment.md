@@ -123,6 +123,10 @@ semaphore key 분리다 — 스케줄 수집은 `eatbid-source-live`, backfill�
 | `daily-reconcile` | 오늘-6일 ~ 오늘 | CLI가 `--as-of`에서 번역, 인자로 주면 거부 |
 | `backfill` | 사람이 지정 | `argo submit --from workflowtemplate/eatbid-dataplane --entrypoint backfill-pipeline -p mode=backfill -p start-date=YYYYMMDD -p end-date=YYYYMMDD` |
 
+`eatbid-dataplane`의 기본 진입점은 일부러 실패하는 안내 단계 `entrypoint-required`다(ADR 0084 결정 5). 예약과 수동 제출은
+모두 `entrypoint`를 적는다. 빠뜨린 제출은 semaphore·DB에 닿기 전에 실패하고, `infra/tests`가 예약과 운영 문서의 제출 예시를
+검사한다.
+
 단계 사이의 정체성은 `discover`가 workflow uid에서 결정적으로 파생해 output parameter로 넘긴다.
 `capture`는 `discover`의 `external-bid-id-chunks`로, `normalize`는 확장된 `capture`의
 `observation-ids`로 fan-out하고 `validate`·`project`는 detail run 정체성으로 발행한다. CLI
@@ -546,6 +550,10 @@ main 병합
   - 아니면 issue "자동 릴리스 보류: 사람이 릴리스할 병합이 있다"에 남기고 멈춘다. 사람이 아래 마이그레이션 절차대로
     `pnpm workflow:tag -- vX.Y.Z`로 그 릴리스를 낸다. 그 뒤 병합부터 자동 릴리스가 다시 돈다.
   - 저장소 변수 `EATBID_AUTO_RELEASE=off`로 끌 수 있다.
+  - 반영 뒤에는 build.yml `verify-production`이 공개 주소에서 서버 응답 헤더 `x-eatbid-build`가 릴리스 커밋이 될
+    때까지 기다린다(마감 25분). 그다음 주요 화면·API의 응답 코드와 3초 예산을 잰다. 실패하면 issue "배포 후 확인 실패:
+    운영 응답이 기대와 다르다"에 쌓이고, 자동으로 되돌리지 않는다(ADR 0086).
+  - delivery 계약 시험·Argo 엄격 lint·Trivy 스캔은 바뀐 경로에 따라 PR CI에서도 돈다. 릴리스 빌드에서도 그대로 돈다(ADR 0086).
 
   promote는 태그 커밋이 `main`의 조상이고 `deploy/prod`가 가리키는 릴리스보다 옛것이 아닐 때 승격한다. 그래서 빌드
   중 병합이 발행을 버리지 않는다(v0.1.30 사고의 옛 guard "main HEAD와 같다"를 대체). 빌드는 저장소 전체에서 한 번에
@@ -563,8 +571,8 @@ main 병합
     동안 ALTER는 실패하고, Drizzle이 대기 마이그레이션을 한 트랜잭션으로 적용하므로 같이 대기하던 것까지 모두
     되감긴다. 그래서 태그 전에 auto-sync를 끄고(빌드가 끝나는 순간 자동 동기화되지 않게) 백업·history marts
     (07·12·16·20시 :40)·poll-open(평일 08~19시) 사이 빈틈에 수동 동기화한 뒤 다시 켠다. 밤 :37~:59가 가장 넓다.
-    CronWorkflow를 kubectl로 suspend해도 수동 동기화가 git 값(`suspend: false`)으로 되돌리므로 예약 멈춤에 기대지
-    않는다. 동기화 직전 `pg_locks`로 대상 표의 잠금이 비었는지 본다.
+    예약을 멈춰야 하면 `suspend: true`를 커밋한다(ADR 0084 결정 5). kubectl로 바꾼 suspend는 다음 동기화가 git 값으로
+    되돌리며, 그것이 정상 동작이다(`ignoreDifferences`를 두지 않는다). 동기화 직전 `pg_locks`로 대상 표의 잠금이 비었는지 본다.
   - 태그 전에 대기 마이그레이션 SQL을 운영 DB에서 `begin; set local lock_timeout = '5s'; set local role
     eatbid_migrator; …; rollback;`으로 돌려 본다. CI의 일회용 DB는 운영의 소유자·크기·잠금을 재현하지 못한다 —
     레거시 public 표는 소유자가 database 소유자 `eatbid`라 migrator가 지울 수 없었고 CI에는 그 표가 없었다.
@@ -754,12 +762,20 @@ ADR 0054가 시작값으로 둔 09:03 아침 요약은 2026-09-29(EAT-299)에 **
 목록만 싣던 요약으로는 "지금 괜찮은가"와 "감시가 눈멀었는가"가 구분되지 않았다. 08:10 KST 뒤 첫 회차가
 밤사이(전날 20:10~), 20:10 KST 뒤 첫 회차가 오늘 하루(자정~)를 보고하며, 위반이 없어도 보낸다. 구획은 크롤러
 (정시 수집 계획·실행·건너뛴 예약·마지막 성공·소요·발행·제외·일괄 대조), 발행(멈춘 발행·백필 달 창 완결·미해소
-제외), 백엔드·웹(Deployment 준비·재시작·Service HTTP), DB(크기·볼륨 대비·마지막 백업), 배포(Argo CD 동기화·이미지
-digest), 열린 문제다. 모은 값이 없으면 "확인 못 함"으로 적고 0이나 정상으로 적지 않는다. 원장 kind는 요약의
+제외), 백엔드·웹(Deployment 준비·재시작·Service HTTP), DB(노드 디스크 남은 양·DB 크기·마지막 백업), 배포(Argo CD
+동기화·이미지 digest), 열린 문제다. 모은 값이 없으면 "확인 못 함"으로 적고 0이나 정상으로 적지 않는다. 원장 kind는 요약의
 `digest`를 그대로 이어 쓰고, 보고 시각마다 한 번만 나간다. 이 보고를 위해 감시 ServiceAccount에 `eatbid`
 namespace의 Deployment·Pod·PVC 읽기(get·list)를 더했다(`infra/base/workflows/monitoring-rbac.yaml`). 위반 알림도
 같은 변경에서 기대 title과 `key=value` 대신 선언된 사람 말(무슨 일·영향·급함)을 앞세우고 내부 key·detail은 맨 아래
 한 줄로 내렸다.
+
+2026-12-09(#388)에 보고가 틀린 숫자로 신뢰를 잃어 세 가지를 바꿨다. 정시 수집과 일괄 대조는 `ingest.run`의 행이 아니라
+회차(Argo workflow 이름)로 센다 — 회차마다 끝맺는 행과 닫히지 않는 `validated` 행이 함께 남아 행으로 세면 "계획 72회 중
+144회, 진행 중 72"가 됐다. DB 구획의 분모는 local-path PVC의 선언 용량(2Gi, 한도가 아님)이 아니라 pgdata가 놓인 노드
+파일시스템이며, 그 값은 PVC의 노드 annotation과 observability `victoria-metrics`의 node-exporter 지표에서 읽는다. 지표가
+끊기면 그 줄만 "확인 못 함"이고 기대 판정은 여전히 PostgreSQL에 직접 묻는다(ADR 0046 결정 4). 열린 문제는 같은 기대끼리
+한 줄로 묶고, normal 위반의 급함 문장은 열린 기간에 따라 "오늘 안에 → 며칠째 그대로 → 일주일 넘게 그대로(저절로 풀리지
+않음)"로 바뀐다.
 
 ### 8.4 교체 가능한 자리
 
@@ -781,7 +797,9 @@ namespace의 Deployment·Pod·PVC 읽기(get·list)를 더했다(`infra/base/wor
 
 - R2 raw: versioning/retention을 사용하고 content hash로 무결성을 검사한다.
 - PostgreSQL: 매시간 `pg_dump` full backup을 R2 `backup/postgres/`에 둔다(2026-09-10, EAT-127, 절차는
-  [`backup-and-restore.md`](../operations/backup-and-restore.md)). WAL/증분은 다중 노드·CloudNativePG 전환과 함께 둔다.
+  [`backup-and-restore.md`](../operations/backup-and-restore.md)). WAL/증분은 CloudNativePG 전환과 함께 둔다. 전환안은
+  [ADR 0085](../adr/0085-postgres-on-cloudnativepg.md)(Proposed)이며, 매시 덤프가 마이그레이션과 잠금으로 부딪히는
+  문제와 특정 시점 복구 부재를 단일 노드 그대로 푸는 것이 목적이다.
   덤프는 노드 디스크를 거치지 않고 파이프로 R2에 바로 흘려보낸다. 덤프를 노드에 먼저 쓰면 DB가 커질수록 노드
   여유가 퇴거 기준 밑으로 내려가 백업이 Postgres를 쫓아낸다(2026-10-01~07, EAT-301). 노드 디스크 자체는 DB 크기를
   따라 늘려야 하는 별개의 한계다.
@@ -806,7 +824,7 @@ namespace의 Deployment·Pod·PVC 읽기(get·list)를 더했다(`infra/base/wor
 
 측정 후 도입:
 
-- CloudNativePG 또는 managed PostgreSQL
+- CloudNativePG 또는 managed PostgreSQL — CloudNativePG 한 인스턴스안을 [ADR 0085](../adr/0085-postgres-on-cloudnativepg.md)가 제안했다(Proposed)
 - OpenObserve 단일 저장소(OTel 계측 자체는 보류가 아니라 §8.2의 기본값이다)
 - 복잡한 mart가 충분히 늘어난 뒤 dbt
 - 읽기 병목 뒤 read replica

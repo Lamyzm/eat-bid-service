@@ -66,7 +66,7 @@ describe("화면 장부 저장", () => {
           from app.bid_display_record
          order by method, first_base_relative_rate
       `);
-      expect(rows.map((row) => ({ ...row }))).toEqual([
+      expect(rows.map((row) => ({ ...row }))).toEqual<object[]>([
         { method: "market-pick", first: "88.6410", second: "89.0280", single: "88.6410", basis_period: "2026-07~2026-09", basis_count: 164, served_count: 2, first_at: "01:00", last_at: "01:20" },
         { method: "market-pick", first: "88.7310", second: "89.0280", single: "88.7310", basis_period: "2026-07~2026-09", basis_count: 164, served_count: 1, first_at: "01:20", last_at: "01:20" },
         { method: "morning-habit", first: "88.6680", second: null, single: "88.6680", basis_period: null, basis_count: 5, served_count: 1, first_at: "01:00", last_at: "01:00" },
