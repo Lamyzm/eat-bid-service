@@ -139,6 +139,7 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
           page={response.page}
           pageSize={response.pageSize}
           total={response.total}
+          unit='곳'
           onPage={goPage}
         />
       </div>

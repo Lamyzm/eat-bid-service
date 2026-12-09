@@ -90,13 +90,16 @@ function CurrentPathNavGroups(props: AdminNavProps) {
   return <NavGroups {...props} pathname={usePathname()} />;
 }
 
-/** 주소를 아직 모르는 동안(static shell)은 지금 화면 표시 없이 같은 메뉴를 그린다 — main-menu의 LinkNav와 같은 까닭(ADR 0028). */
+/**
+ * 주소를 아직 모르는 동안(static shell)은 지금 화면 표시 없이 같은 메뉴를 그린다 — main-menu의 LinkNav와 같은 까닭(ADR 0028).
+ * 랜드마크(`nav`)는 로고·사장님 화면까지 감싸도록 부르는 틀이 둔다.
+ */
 export function AdminNav(props: AdminNavProps) {
   return (
-    <nav aria-label='운영 메뉴' className='grid content-start gap-5'>
+    <div className='grid content-start gap-5'>
       <Suspense fallback={<NavGroups {...props} pathname={null} />}>
         <CurrentPathNavGroups {...props} />
       </Suspense>
-    </nav>
+    </div>
   );
 }

@@ -24,7 +24,7 @@ function SidebarBody({
   readonly onNavigate?: () => void;
 }) {
   return (
-    <div className='flex h-full flex-col gap-4 px-2 pb-3'>
+    <nav aria-label='운영 메뉴' className='flex h-full flex-col gap-4 px-2 pb-3'>
       <Link
         href='/admin'
         onClick={onNavigate}
@@ -46,7 +46,7 @@ function SidebarBody({
         current={false}
         onNavigate={onNavigate}
       />
-    </div>
+    </nav>
   );
 }
 
@@ -90,9 +90,8 @@ export function AdminFrame({ children, account }: AdminFrameProps) {
           <Button
             variant='ghost'
             size='icon'
-            aria-label='메뉴'
+            aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
             aria-controls='admin-sidebar'
-            aria-expanded={!collapsed}
             className='hidden md:inline-flex'
             onClick={() => setCollapsed((previous) => !previous)}
           >
