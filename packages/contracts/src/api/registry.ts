@@ -18,6 +18,7 @@ import { analysisV1OperationRegistry } from "./v1/analysis/operations";
 import { floorLineV1OperationRegistry } from "./v1/analysis/floor-lines.operations";
 import { operatorFirmV1OperationRegistry } from "./v1/operator/firm.operations";
 import { operatorLearnedPickV1OperationRegistry } from "./v1/operator/learned-pick.operations";
+import { operatorNumberLinkV1OperationRegistry } from "./v1/operator/number-link.operations";
 import { operatorMarketSeatV1OperationRegistry } from "./v1/operator/market-seat.operations";
 import { sessionV1OperationRegistry } from "./v1/session/operations";
 import { createOperationRegistry } from "./operation";
@@ -61,5 +62,6 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...operatorFirmV1OperationRegistry,
   // 운영자가 워크스페이스마다 학습 맞춤 업체 하나를 켜고 끄는 스위치다(ADR 0076 결정 7).
   ...operatorLearnedPickV1OperationRegistry,
+  ...operatorNumberLinkV1OperationRegistry,
   ...healthOperationRegistry,
 ] as const);
