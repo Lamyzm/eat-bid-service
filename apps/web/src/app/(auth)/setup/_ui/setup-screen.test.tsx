@@ -40,9 +40,18 @@ const registered = [
 ];
 
 function show(next: Partial<AccountSessionView>, returnPath?: string) {
-  view = { session: undefined, isPending: false, error: null, principalId: null, refetch: () => undefined, ...next };
+  view = {
+    session: undefined,
+    isPending: false,
+    error: null,
+    principalId: null,
+    refetch: () => undefined,
+    ...next
+  };
   // 네트워크 없이 목록 상태를 그리기 위해 계약 응답을 캐시에 직접 심는다.
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } }
+  });
   if (next.session?.state === 'active') {
     client.setQueryData(
       accountQueries.businesses({
@@ -74,7 +83,9 @@ describe('설정 화면 상태', () => {
     const screen = show({ session: { state: 'unauthenticated' } });
 
     expect(screen.container.textContent).toContain('로그인이 필요합니다');
-    expect(screen.container.querySelector('a:not([data-slot="account-tab"])')?.getAttribute('href')).toBe('/login?next=%2Fsetup');
+    expect(
+      screen.container.querySelector('a:not([data-slot="account-tab"])')?.getAttribute('href')
+    ).toBe('/login?next=%2Fsetup');
   });
 
   test('초기화 미완료는 미로그인과 다른 화면이며 명시적 시작 버튼을 보여 준다', () => {
@@ -91,7 +102,9 @@ describe('설정 화면 상태', () => {
   test('보던 화면이 있으면 설정에서 그 화면으로 돌아가는 링크를 보여 준다', () => {
     const screen = show({ session: active, principalId: active.principalId }, '/auctions/5796468');
 
-    const links = [...screen.container.querySelectorAll('a')].map((link) => link.getAttribute('href'));
+    const links = [...screen.container.querySelectorAll('a')].map((link) =>
+      link.getAttribute('href')
+    );
     expect(links).toContain('/auctions/5796468');
     expect(screen.container.textContent).toContain('공고로 돌아가기');
   });
@@ -105,10 +118,24 @@ describe('설정 화면 상태', () => {
   test('활성 세션은 등록 입력과 서버가 돌려준 등록 목록을 보여 준다', () => {
     const screen = show({ session: active, principalId: active.principalId });
 
-    expect(screen.container.textContent).toContain('사업자 등록');
-    expect(screen.container.querySelector('input')?.getAttribute('placeholder')).toContain('숫자 열 자리');
+    expect(screen.container.textContent).toContain('사업자등록번호를 넣어 주세요');
+    expect(screen.container.querySelector('input')?.getAttribute('placeholder')).toContain(
+      '숫자 열 자리'
+    );
     expect(screen.container.textContent).toContain('124-81-00998');
     expect(screen.container.textContent).toContain('220-81-62517');
+  });
+
+  test('등록 카드는 사업자등록번호 칸과 등록 단추만 두고 설명 글을 두지 않는다', () => {
+    const screen = show({ session: active, principalId: active.principalId });
+
+    for (const removed of [
+      '여기서 정한 것이',
+      '여러 개를 등록할 수 있습니다',
+      '공고 기록에 없는 번호도'
+    ]) {
+      expect(screen.container.textContent).not.toContain(removed);
+    }
   });
 
   test('미관측 등록을 참여 기록 없음으로 바꿔 말하지 않는다', () => {
@@ -123,7 +150,7 @@ describe('설정 화면 상태', () => {
 
   test('저장된 주소는 입력에 복원되고 미설정 등록은 빈 입력으로 남는다', () => {
     const screen = show({ session: active, principalId: active.principalId });
-    const addresses = [...screen.container.querySelectorAll('input')].slice(1);
+    const addresses = [...screen.container.querySelectorAll('section input')];
 
     expect(addresses.map((input) => (input as HTMLInputElement).value)).toEqual([
       '서울특별시 중구 세종대로 110',
@@ -138,7 +165,7 @@ describe('설정 화면 상태', () => {
       principalId: active.principalId
     });
 
-    expect(screen.container.textContent).toContain('등록과 주소 변경은 관리자만 할 수 있습니다');
+    expect(screen.container.textContent).toContain('등록과 주소 변경은 관리자만 할 수 있어요');
     expect(screen.container.querySelector('input')?.hasAttribute('disabled')).toBe(true);
   });
 });
