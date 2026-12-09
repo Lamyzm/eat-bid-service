@@ -51,6 +51,8 @@ export type LearnedPickDecision =
     readonly fallback: MarketPickDecision;
     /** 같은 워크스페이스 다른 사업장의 지금 계산식 맞춤이다. 다른 사업장이 없거나 둘러보기면 null이다. */
     readonly others: MarketPickDecision | null;
+    /** `others`를 고른 업체들이다. 등록 순이며, 사업장 하나에 집 안 맞춤의 어느 자리를 줄지 이 순서가 정한다. */
+    readonly otherSupplierPartyIds: readonly bigint[];
   };
 
 export type LearnedFirmCellRecord =
@@ -115,7 +117,7 @@ export class DecideLearnedPick {
         ? Promise.resolve(null)
         : this.decideMarketPick.decide({ supplierPartyIds: target.others, month: input.month }),
     ]);
-    return { kind: "on", supplierPartyId, linked: target.linked, values, fallback, others };
+    return { kind: "on", supplierPartyId, linked: target.linked, values, fallback, others, otherSupplierPartyIds: target.others };
   }
 
   private async workspaceTarget(snapshot: TransactionHandle, workspaceId: bigint): Promise<LearnedTarget | null> {
@@ -168,6 +170,39 @@ export function learnedPickFor(
   const marketCell = decision.others === null ? null : marketPickCellFor(decision.others, { baseAmount, floorRate });
   const others = marketCell === null || firm.state === "not-applicable" ? marketCell : apartFromFirm(marketCell, firm.position.amount);
   return { firm, others };
+}
+
+/**
+ * 학습 업체가 아닌 사업장 하나가 받을 집 안 조율 값이다(ADR 0089 결정 4, 사용자 결정 A). 집 안 맞춤은 다른 사업장 전체로 한 번 고른
+ * 두 장(하나면 한 장)과 예비다. 등록 순으로 세운 사업장에 낮은 금액부터 자리를 주고, 자리가 모자라면 예비를 차례로 준다 — 한 집
+ * 사업장끼리 같은 금액을 받지 않게 하는 규칙이 학습 업체와 겹친 자리를 예비로 바꾸는 규칙(`apartFromFirm`)과 같다. 예비까지 모자라면
+ * 같은 금액을 내느니 값을 내지 않는다.
+ *
+ * 응답 계약에는 집 안 조율 값을 가르는 상태가 없다. 배포된 확장이 strict 응답을 거부하지 않도록 학습 값이 없어 물러선 칸
+ * (`fallback`·`no-value`)으로 싣는다 — 확장은 두 상태를 같은 값으로 보인다.
+ */
+export function householdPickFor(
+  decision: LearnedPickDecision,
+  auction: { readonly auctionAttemptId: bigint; readonly baseAmount: Money; readonly floorRate: BidRate | null },
+  supplierPartyId: bigint,
+): LearnedFirmCellRecord | null {
+  if (decision.kind === "off") return null;
+  const index = decision.otherSupplierPartyIds.indexOf(supplierPartyId);
+  if (index < 0) return null;
+  const cell = learnedPickFor(decision, auction)?.others ?? null;
+  if (cell === null) return null;
+  const { result } = cell;
+  if (result.state !== "applicable") {
+    return { state: "not-applicable", reason: "no-value", reasons: result.reasons };
+  }
+  const position = result.positions[index] ?? cell.spares[index - result.positions.length];
+  if (position === undefined) return { state: "not-applicable", reason: "no-value", reasons: [] };
+  return {
+    state: "fallback",
+    reason: "no-value",
+    position: { amount: position.amount, baseRelativeRate: position.baseRelativeRate },
+    marketRounds: result.marketRounds,
+  };
 }
 
 function firmCellOf(

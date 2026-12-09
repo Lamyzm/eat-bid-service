@@ -7,7 +7,7 @@ import type { RegisteredBusinessReader } from "../../account/application/registe
 import { MARKET_PICK_FIXTURE } from "../domain/__fixtures__/market-position-pick";
 import { kstMonth } from "../domain/kst-month";
 import { floorRelativeRatio, type MarketRound } from "../domain/market-position-pick";
-import { DecideLearnedPick, learnedPickFor, type LearnedPickCellRecord, type LearnedPickDecision, type LearnedPickScope } from "./decide-learned-pick";
+import { DecideLearnedPick, householdPickFor, learnedPickFor, type LearnedPickCellRecord, type LearnedPickDecision, type LearnedPickScope } from "./decide-learned-pick";
 import { DecideMarketPick, marketPickCellFor, type MarketPickCell } from "./decide-market-pick";
 import type { LearnedPickLookup, LearnedPickModelRecord, LearnedPickReader, LearnedPickValues } from "./learned-pick-reader";
 import type { LearnedPickSwitchStore } from "./learned-pick-switch-store";
@@ -274,6 +274,45 @@ describe("학습 맞춤 결정", () => {
     const [low, high] = result.positions.map((position) => BigInt(position.amount.amount.replace(".", "")));
     expect(low! < high!).toBe(true);
     expect(spareOrders(cell?.others ?? null)).toEqual([3, 4]);
+  });
+
+  test("학습 업체가 아닌 사업장은 등록 순으로 집 안 맞춤의 낮은 금액부터 한 자리씩, 모자라면 예비를 받고 서로 같은 금액이 없다", async () => {
+    const GAYA = 103n;
+    const decision = await decide(harness({ businesses: [linked(CHEONGSOL), linked(OTTOGI), linked(SHINSUNG), linked(GAYA)] }));
+    if (decision.kind !== "on") throw new Error("학습 맞춤이 켜진 결정이어야 한다");
+    expect(decision.otherSupplierPartyIds).toEqual([OTTOGI, SHINSUNG, GAYA]);
+    const target = { auctionAttemptId: 1n, ...ninety };
+    const cell = learnedPickFor(decision, target);
+    const result = cell?.others?.result;
+    if (result?.state !== "applicable" || cell?.firm.state === "not-applicable") throw new Error("두 칸이 골라져야 한다");
+    const picked = [OTTOGI, SHINSUNG, GAYA].map((party) => householdPickFor(decision, target, party));
+    expect(picked.map((record) => record?.state)).toEqual(["fallback", "fallback", "fallback"]);
+    const amounts = picked.map((record) => record?.state === "fallback" ? record.position.amount.amount : null);
+    expect(amounts).toEqual([
+      result.positions[0]!.amount.amount,
+      result.positions[1]!.amount.amount,
+      cell?.others?.spares[0]!.amount.amount ?? null,
+    ]);
+    expect(new Set([...amounts, cell?.firm.position.amount.amount]).size).toBe(4);
+    // 학습 업체 자신과 이 계정에 없는 업체는 집 안 맞춤 자리가 없다.
+    expect(householdPickFor(decision, target, CHEONGSOL)).toBeNull();
+    expect(householdPickFor(decision, target, 999n)).toBeNull();
+    // 하한율 88 공고는 학습 칸이 없으니 집 안 맞춤도 없다.
+    expect(householdPickFor(decision, { ...target, floorRate: bidRate(canonicalDecimal("88.000", 3)) }, OTTOGI)).toBeNull();
+  });
+
+  test("학습 업체가 아닌 사업장이 하나면 집 안 맞춤의 한 장을 받는다", async () => {
+    const decision = await decide(harness({}));
+    if (decision.kind !== "on") throw new Error("학습 맞춤이 켜진 결정이어야 한다");
+    const target = { auctionAttemptId: 1n, ...ninety };
+    const result = learnedPickFor(decision, target)?.others?.result;
+    if (result?.state !== "applicable") throw new Error("다른 사업장 맞춤이 골라져야 한다");
+    expect(householdPickFor(decision, target, OTTOGI)).toEqual({
+      state: "fallback",
+      reason: "no-value",
+      position: { amount: result.single.amount, baseRelativeRate: result.single.baseRelativeRate },
+      marketRounds: result.marketRounds,
+    });
   });
 
   test("다른 사업장이 없으면 다른 사업장 칸은 null이다", async () => {

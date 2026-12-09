@@ -1,6 +1,6 @@
 /**
  * @module 책임: 확장 사이드 패널이 묻는 "등록 사업장 하나가 eaT 공고번호 하나에 넣을 값"을, 등록 소유 판정·열린 공고 찾기·오늘 투찰과
- * 같은 학습 맞춤 결정·공고 배정 확인으로 정하고 보인 값을 화면 장부에 남기는 use case를 소유한다(#270, ADR 0071·0076·0078).
+ * 같은 학습 맞춤 결정·계정 이용권 확인으로 정하고 보인 값을 화면 장부에 남기는 use case를 소유한다(#270, ADR 0071·0076·0078).
  *
  * 값을 새로 고르지 않는다. 오늘 투찰의 학습 칸과 같은 결정(`DecideLearnedPick`)을 공고 하나에 쓴다 — 두 화면이 같은 공고에 다른 값을
  * 보이면 사장님은 어느 값을 넣어야 할지 모른다.
@@ -15,7 +15,7 @@ import type { RegisteredBusinessLookup, RegisteredBusinessReader } from "../../a
 import type { CheckAuctionAmountAccess } from "../../entitlement/application/auction-amount-access";
 import { kstMonthOf } from "../domain/kst-month";
 import { businessValueDisplayEntries, type BidDisplayLedger } from "./bid-display-ledger";
-import { learnedPickFor, type DecideLearnedPick, type LearnedFirmCellRecord } from "./decide-learned-pick";
+import { householdPickFor, learnedPickFor, type DecideLearnedPick, type LearnedFirmCellRecord } from "./decide-learned-pick";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { findOpenAuctionByBidNo } from "./open-auction-by-bid-number";
 import type { OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
@@ -96,21 +96,24 @@ export class GetBusinessBidValue {
       month: kstMonthOf(asOf),
       auctionAttemptIds: baseAmount === null ? [] : [auction.auctionAttemptId],
     });
-    // 학습 맞춤은 워크스페이스마다 한 업체에만 켠다(ADR 0076 결정 7). 다른 사업장에 지금 계산식 값을 내면 사장님이 그 값을
-    // 학습 값으로 읽는다 — 다른 사업장 값의 셀 방법은 화면 결정(PDR-0013)이 정할 때까지 내지 않는다.
-    if (decision.kind === "off" || decision.supplierPartyId !== ownership.supplierPartyId) {
+    // 학습 맞춤은 계정마다 한 업체다(ADR 0076 결정 7). 나머지 사업장은 그 업체를 뺀 집 안 조율 값을 받는다(ADR 0089 결정 4).
+    if (decision.kind === "off") return { state: "business-not-enabled", auction };
+    const learnedFirm = decision.supplierPartyId === ownership.supplierPartyId;
+    if (!learnedFirm && !decision.otherSupplierPartyIds.includes(ownership.supplierPartyId)) {
       return { state: "business-not-enabled", auction };
     }
     // 기초금액이 없으면 어느 방법도 금액을 만들 수 없다.
     if (baseAmount === null) return { state: "evaluated", auction, value: null };
-    // 순서가 권한 경계다(ADR 0071 결정 3): 배정을 확인·기록한 뒤에만 금액을 만들고, 응답한 값을 장부에 남긴다. 학습 맞춤이 켜진
-    // 업체여도 그 공고를 이 워크스페이스의 시장 자리가 맡지 않았으면 값을 내지 않는다 — 공고당 한 곳만 받아야 값의 효과가 남는다.
+    // 순서가 권한 경계다: 계정 이용권을 확인한 뒤에만 금액을 만들고, 응답한 값을 장부에 남긴다(ADR 0089 결정 1).
     const access = (await this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: [auction.auctionAttemptId] }))
       .get(auction.auctionAttemptId);
-    // 까닭(자리 없음·다른 곳이 맡음·판정 실패)은 지금 확장 패널이 아는 상태가 없어 "값을 받지 않는 사업장"으로 닫는다. 새 state를
+    // 까닭(이용권 없음·판정 실패)은 지금 확장 패널이 아는 상태가 없어 "값을 받지 않는 사업장"으로 닫는다. 새 state를
     // 응답에 더하면 배포된 확장이 응답을 통째로 거부한다 — 까닭을 싣는 갈래는 패널과 함께 opt-in으로 더한다(#271).
     if (access?.kind !== "granted") return { state: "business-not-enabled", auction };
-    const cell = learnedPickFor(decision, { auctionAttemptId: auction.auctionAttemptId, baseAmount, floorRate });
+    const target = { auctionAttemptId: auction.auctionAttemptId, baseAmount, floorRate };
+    // 집 안 조율 값은 장부에 남기지 않는다 — 오늘 투찰의 다른 사업장 칸과 같은 규칙이다(`learnedEntry`의 까닭).
+    if (!learnedFirm) return { state: "evaluated", auction, value: householdPickFor(decision, target, ownership.supplierPartyId) };
+    const cell = learnedPickFor(decision, target);
     if (cell === null) return { state: "evaluated", auction, value: null };
     if (floorRate !== null) {
       // 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다(ADR 0068).
