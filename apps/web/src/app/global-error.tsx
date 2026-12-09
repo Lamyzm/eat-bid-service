@@ -64,6 +64,7 @@ export default function GlobalError({
 
   return (
     <html lang='ko'>
+      <title>{copy.title}</title>
       <body style={BODY}>
         <main style={{ padding: '1rem' }}>
           <div role={online ? 'alert' : 'status'}>
@@ -71,18 +72,27 @@ export default function GlobalError({
             <div style={{ display: 'flex', justifyContent: 'center' }}>
               <PageStateArt art={CUSTOMER_STATES[code].art} />
             </div>
-            <h1 style={{ fontSize: '1.5rem', margin: '0.75rem 0 0.5rem' }}>{copy.title}</h1>
+            <h1
+              style={{
+                fontSize: '1.5rem',
+                fontWeight: 800,
+                lineHeight: 1.3,
+                margin: '0.75rem 0 0.5rem'
+              }}
+            >
+              {copy.title}
+            </h1>
             {copy.detail.map((line) => (
               <p key={line} style={{ opacity: 0.7, margin: 0 }}>
                 {line}
               </p>
             ))}
-            {online ? (
-              <button type='button' onClick={() => reset()} style={BUTTON}>
-                {stateActionLabel('page.failed', 'retry')}
-              </button>
-            ) : null}
           </div>
+          {online ? (
+            <button type='button' onClick={() => reset()} style={BUTTON}>
+              {stateActionLabel('page.failed', 'retry')}
+            </button>
+          ) : null}
         </main>
       </body>
     </html>
