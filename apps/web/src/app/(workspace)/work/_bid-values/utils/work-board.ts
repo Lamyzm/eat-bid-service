@@ -88,23 +88,30 @@ export interface WorkBoard {
 
 export type WorkBoardView = WorkBoard | { readonly kind: 'region-unconfirmed' };
 
+/**
+ * 사장님 화면의 값 없음 까닭은 상태 사전의 고객 말 셋으로만 말한다(docs/product/state-words.md §3). 기다리면 오는 값은 `계산 전`, 이 공고에
+ * 내지 않는 값은 `드리지 않아요`다 — 기다려도 안 오는 값을 계산 전이라 하면 거짓이다. 세부 원인 코드는 운영 화면에만 둔다.
+ */
+const NOT_YET = '아직 계산 전이에요';
+const NOT_OFFERED = '이 공고는 값을 드리지 않아요';
+
 const MARKET_REASONS: Record<MarketHead['reasons'][number], string> = {
-  'market-data-unavailable': '지금은 계산하지 못했어요',
-  'no-linked-business': '개찰 기록에서 이 업체를 아직 못 찾았어요',
-  'market-rounds-below-minimum': '최근 석 달 공고가 적어요',
-  'floor-rate-outside-market-pick': '하한율 90% 공고에만 내요',
-  'floor-rate-unobserved': '하한율이 아직 안 나왔어요'
+  'market-data-unavailable': NOT_YET,
+  'no-linked-business': '이 사업자번호의 투찰 기록을 아직 못 찾았어요',
+  'market-rounds-below-minimum': NOT_YET,
+  'floor-rate-outside-market-pick': NOT_OFFERED,
+  'floor-rate-unobserved': NOT_YET
 };
 
 const RULE_REASONS: Record<RuleReason, string> = {
-  'participation-unobserved': '참여 업체 수가 아직 안 나왔어요',
-  'participation-below-rule': '참여 업체가 적어요',
-  'floor-rate-unobserved': '하한율이 아직 안 나왔어요',
-  'floor-rate-outside-rule': '이 하한율에는 값을 내지 않아요'
+  'participation-unobserved': NOT_YET,
+  'participation-below-rule': NOT_OFFERED,
+  'floor-rate-unobserved': NOT_YET,
+  'floor-rate-outside-rule': NOT_OFFERED
 };
 
-const NO_BASE_AMOUNT = '기초금액이 아직 안 나왔어요';
-const NO_POSITION = '값 없음';
+const NO_BASE_AMOUNT = NOT_YET;
+const NO_POSITION = NOT_YET;
 const NO_90_NOTICE = '하한 90% 공고가 없어요';
 
 /** 하한율 문자열을 88·90으로 가른다. 끝의 0만 다른 표기("90", "90.000")를 같게 본다. 그 밖은 null이다. */

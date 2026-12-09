@@ -102,7 +102,7 @@ test('개찰 전에는 하한선·명단을 한 칸에서 한 번만 미루고 �
   await expect(first).toContainText('89.217%');
   await expect(first).toContainText('892,170원');
   await expect(business(page, '신성유통').locator('[data-value="eatbid 값"]')).toHaveText(
-    /이용권 밖/
+    /입금 확인 전/
   );
   await expect(page.locator('[data-value="내 값"]')).toHaveCount(0);
 });

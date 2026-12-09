@@ -118,10 +118,10 @@ test('eaT 로그인 업체가 바뀌면 패널의 업체 이름과 값이 그 �
   await eat.close();
 });
 
-test('열린 공고에 없는 공고번호면 값 없이 계산 안 됨만 보인다', async () => {
+test('열린 공고에 없는 공고번호면 값 없이 아직 계산 전이에요만 보인다', async () => {
   const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-999999-0' });
   const panel = await openPanelFor(browser, eat);
-  await expect(panel.getByTestId('panel-message')).toHaveText('계산 안 됨');
+  await expect(panel.getByTestId('panel-message')).toHaveText('아직 계산 전이에요');
   await expect(panel.getByTestId('panel-percent')).toHaveCount(0);
   await panel.close();
   await eat.close();
@@ -172,16 +172,16 @@ test('eaT에 로그인하지 않았으면 업체 이름 없이 eaT 로그인 안
   await eat.close();
 });
 
-test('값이 없는 공고는 계산 안 됨, 값을 받지 않는 사업장은 이용권 밖으로 가른다', async () => {
+test('값이 없는 공고는 계산 전, 값을 받지 않는 사업장은 입금 확인 전으로 가른다', async () => {
   const noValue = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702471-0' });
   const noValuePanel = await openPanelFor(browser, noValue);
-  await expect(noValuePanel.getByTestId('panel-message')).toHaveText('계산 안 됨');
+  await expect(noValuePanel.getByTestId('panel-message')).toHaveText('아직 계산 전이에요');
   await noValuePanel.close();
   await noValue.close();
 
   const notEnabled = await openEat({ ...OTTOGI, bidNo: 'E261204-702471-0' });
   const notEnabledPanel = await openPanelFor(browser, notEnabled);
-  await expect(notEnabledPanel.getByTestId('panel-message')).toHaveText('이용권 밖');
+  await expect(notEnabledPanel.getByTestId('panel-message')).toHaveText('입금 확인 전');
   await expect(notEnabledPanel.getByTestId('panel-percent')).toHaveCount(0);
   await notEnabledPanel.close();
   await notEnabled.close();

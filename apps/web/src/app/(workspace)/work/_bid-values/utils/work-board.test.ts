@@ -117,13 +117,13 @@ describe('넣을 공고 표시 모델', () => {
       '86.724',
       '87.164',
       '87.516',
-      '값 없음'
+      '아직 계산 전이에요'
     ]);
     expect(groups[1]!.values.map((entry) => entry.reason)).toEqual([
-      '참여 업체가 적어요',
-      '참여 업체가 적어요',
-      '참여 업체가 적어요',
-      '참여 업체가 적어요'
+      '이 공고는 값을 드리지 않아요',
+      '이 공고는 값을 드리지 않아요',
+      '이 공고는 값을 드리지 않아요',
+      '이 공고는 값을 드리지 않아요'
     ]);
   });
 
@@ -170,8 +170,8 @@ describe('넣을 공고 표시 모델', () => {
       ]
     } as MyBidBoardV1Response;
     expect(boardOf(response).month90.map((entry) => [entry.value, entry.reason])).toEqual([
-      [null, '최근 석 달 공고가 적어요'],
-      [null, '최근 석 달 공고가 적어요']
+      [null, '아직 계산 전이에요'],
+      [null, '아직 계산 전이에요']
     ]);
   });
 
