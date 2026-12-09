@@ -170,7 +170,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
           pg_has_role('eatbid_migrator', 'pg_read_all_stats', 'USAGE') as migrator_reads_all_stats,
           pg_has_role('eatbid_dataplane', 'pg_read_all_stats', 'USAGE') as dataplane_reads_all_stats,
           pg_has_role('eatbid_grafana', 'pg_read_all_stats', 'USAGE') as grafana_reads_all_stats
-      `).toEqual([{
+      `).toEqual<object[]>([{
         api_reads_statements: false,
         api_reads_all_stats: false,
         dataplane_reads_statements: true,
