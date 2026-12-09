@@ -13,9 +13,9 @@ node tools/ops/third-party-licenses.mjs
 플랫폼별 바이너리 패키지(`*-win32-x64`·`*-linux-x64` 등)는 생성한 PC의 것이 실린다. 라이선스는 같은 묶음의 다른 플랫폼과 같다.
 dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리고 개발 PC에는 깔지 않아 이 표에 없다.
 
-## JavaScript (pnpm, 438개)
+## JavaScript (pnpm, 439개)
 
-요약: MIT 355, Apache-2.0 31, ISC 16, BSD-2-Clause 11, BSD-3-Clause 9, BlueOak-1.0.0 5, 0BSD 2, FSL-1.1-MIT 2, Hippocratic-2.1 2, (MIT OR CC0-1.0) 1, Apache-2.0 AND LGPL-3.0-or-later 1, CC-BY-4.0 1, Python-2.0 1, Unlicense 1
+요약: MIT 356, Apache-2.0 31, ISC 16, BSD-2-Clause 11, BSD-3-Clause 9, BlueOak-1.0.0 5, 0BSD 2, FSL-1.1-MIT 2, Hippocratic-2.1 2, (MIT OR CC0-1.0) 1, Apache-2.0 AND LGPL-3.0-or-later 1, CC-BY-4.0 1, Python-2.0 1, Unlicense 1
 
 | 패키지 | 판 | 라이선스 |
 |---|---|---|
@@ -78,8 +78,8 @@ dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리
 | @nestjs/mapped-types | 12.0.0 | MIT |
 | @nestjs/platform-express | 12.0.1 | MIT |
 | @nestjs/swagger | 12.0.1 | MIT |
-| @next/env | 16.4.1 | MIT |
-| @next/swc-win32-x64-msvc | 16.4.1 | MIT |
+| @next/env | 16.4.6 | MIT |
+| @next/swc-win32-x64-msvc | 16.4.6 | MIT |
 | @noble/ciphers | 2.4.0 | MIT |
 | @noble/hashes | 2.4.0 | MIT |
 | @opentelemetry/api | 1.9.1 | Apache-2.0 |
@@ -333,10 +333,11 @@ dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리
 | msgpackr-extract | 3.0.4 | MIT |
 | multer | 2.5.0 | MIT |
 | nanoid | 3.3.18 | MIT |
+| nanoid | 3.3.20 | MIT |
 | nanostores | 1.5.2 | MIT |
 | negotiator | 1.1.0 | MIT |
 | neo-async | 2.6.2 | MIT |
-| next | 16.4.1 | MIT |
+| next | 16.4.6 | MIT |
 | next-themes | 0.4.6 | MIT |
 | nextjs-toploader | 3.9.17 | MIT |
 | node-fetch | 2.7.0 | MIT |
