@@ -1,7 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import postgres from "postgres";
-
-import { disposableDatabase, expectDenied } from "../../fixtures/disposable-database.fixture";
+import { connectTestSql, disposableDatabase, expectDenied, type TestSql } from "../../fixtures/disposable-database.fixture";
 
 const { withDatabase: withLearnedPickDatabase, expectOwnedContainersCleanedUp } = disposableDatabase({
   task: "eat254-learned-pick",
@@ -16,7 +14,7 @@ const supplierPartyId = 9007199254740995n;
 const auctionAttemptId = 9007199254740993n;
 const auctionRevisionId = 9007199254740994n;
 
-type Sql = ReturnType<typeof postgres>;
+type Sql = TestSql;
 /** postgres.js는 int8을 문자열로 돌려줄 수 있다. 되돌려 끼우는 데만 쓰므로 숫자로 바꾸지 않는다. */
 type Id = string | bigint;
 
@@ -51,7 +49,7 @@ async function activate(writer: Sql, buildId: Id, rowCount: number): Promise<voi
 describe("학습 맞춤 저장소", () => {
   test("모형과 값은 build 하나만 활성이고 활성 build의 행은 더 쓰지 못한다", async () => {
     await withLearnedPickDatabase(async ({ owner, dataplaneUrl }) => {
-      const dataplane = postgres(dataplaneUrl, {
+      const dataplane = connectTestSql(dataplaneUrl, {
         max: 2,
         connect_timeout: 2,
         connection: { statement_timeout: 5_000, lock_timeout: 2_000 },
@@ -136,7 +134,7 @@ describe("학습 맞춤 저장소", () => {
         `)).toContain("mart_build_active_key");
         expect(await owner`
           select mart_name, status from mart.build where status = 'active' order by mart_name
-        `).toEqual([
+        `).toEqual<object[]>([
           { mart_name: "learned_pick_model", status: "active" },
           { mart_name: "learned_pick_value", status: "active" },
         ]);
@@ -149,12 +147,12 @@ describe("학습 맞춤 저장소", () => {
 
   test("스위치는 워크스페이스마다 하나만 켜지고 끈 줄을 지우지 않으며 역할마다 읽는 자리가 다르다", async () => {
     await withLearnedPickDatabase(async ({ owner, api, dataplaneUrl, grafanaUrl }) => {
-      const dataplane = postgres(dataplaneUrl, {
+      const dataplane = connectTestSql(dataplaneUrl, {
         max: 2,
         connect_timeout: 2,
         connection: { statement_timeout: 5_000, lock_timeout: 2_000 },
       });
-      const grafana = postgres(grafanaUrl, {
+      const grafana = connectTestSql(grafanaUrl, {
         max: 2,
         connect_timeout: 2,
         connection: { statement_timeout: 5_000, lock_timeout: 2_000 },
@@ -203,12 +201,12 @@ describe("학습 맞춤 저장소", () => {
         expect(await api`
           select count(*)::int as rows, count(disabled_at)::int as disabled
             from app.learned_pick_enablement where workspace_id = ${workspaceId}
-        `).toEqual([{ rows: 2, disabled: 1 }]);
+        `).toEqual<object[]>([{ rows: 2, disabled: 1 }]);
 
         // dataplane이 app에서 읽는 자리는 이 한 표뿐이고 쓰지는 못한다(ADR 0076 결정 3).
         expect(await dataplane`
           select count(*)::int as count from app.learned_pick_enablement where disabled_at is null
-        `).toEqual([{ count: 2 }]);
+        `).toEqual<object[]>([{ count: 2 }]);
         await expectDenied("dataplane app write", () => dataplane`
           update app.learned_pick_enablement set disabled_at = now() where workspace_id = ${workspaceId}
         `);
@@ -216,7 +214,7 @@ describe("학습 맞춤 저장소", () => {
         await expectDenied("dataplane principal", () => dataplane`select * from app.principal`);
 
         // Grafana는 다른 mart는 읽고 학습 맞춤 둘은 읽지 못한다.
-        expect(await grafana`select count(*)::int as count from mart.org_round_summary`).toEqual([{ count: 0 }]);
+        expect(await grafana`select count(*)::int as count from mart.org_round_summary`).toEqual<object[]>([{ count: 0 }]);
         await expectDenied("grafana learned pick value", () =>
           grafana`select * from mart.learned_pick_value`);
         await expectDenied("grafana learned pick model", () =>
@@ -230,7 +228,7 @@ describe("학습 맞춤 저장소", () => {
             has_table_privilege('eatbid_grafana', 'mart.org_round_summary', 'SELECT') as other,
             has_table_privilege('eatbid_dataplane', 'app.learned_pick_enablement', 'SELECT') as switch_read,
             has_table_privilege('eatbid_dataplane', 'app.learned_pick_enablement', 'UPDATE') as switch_write
-        `).toEqual([{ model: false, value: false, other: true, switch_read: true, switch_write: false }]);
+        `).toEqual<object[]>([{ model: false, value: false, other: true, switch_read: true, switch_write: false }]);
       } finally {
         await dataplane.end({ timeout: 1 }).catch(() => undefined);
         await grafana.end({ timeout: 1 }).catch(() => undefined);

@@ -244,7 +244,7 @@ describe("오늘 투찰 한 장 use case", () => {
     if (result.state !== "confirmed") throw new Error("확인된 지역이어야 한다");
     const [ninety, eightyEight] = result.rows;
     if (ninety?.market?.result.state !== "applicable") throw new Error("맞춤이 나와야 한다");
-    expect(ninety.market.result.positions.map((position) => position.amount.amount)).toEqual(["8940600.00", "8964000.00"]);
+    expect(ninety.market.result.positions.map((position) => position.amount.amount)).toEqual<string[]>(["8940600.00", "8964000.00"]);
     expect(ninety.market.spares.map((spare) => spare.order)).toEqual([3, 4, 5]);
     expect(ninety.rule?.state).toBe("applicable");
     expect(eightyEight?.market?.result).toEqual({ state: "not-applicable", reasons: ["floor-rate-outside-market-pick"], marketRounds: null });
@@ -332,8 +332,8 @@ describe("오늘 투찰 화면 장부", () => {
     expect(entries.map((entry) => [entry.auctionAttemptId, entry.method])).toEqual([[1n, "market-pick"], [1n, "national-rule"]]);
     const market = entries.find((entry) => entry.method === "market-pick")!;
     // 화면의 기초금액 대비 % 그대로다. 사정률은 이 값을 하한율로 나눈 것이다(ADR 0066).
-    expect(market.baseRelativeRates).toEqual(["89.4060", "89.6400"]);
-    expect(market.floorRate).toBe("90.000");
+    expect(market.baseRelativeRates).toEqual<string[]>(["89.4060", "89.6400"]);
+    expect(market.floorRate).toBe<string>("90.000");
     expect(market.basisPeriod).toMatch(/^\d{4}-\d{2}~\d{4}-\d{2}$/);
     expect(entries.find((entry) => entry.method === "national-rule")?.singleBaseRelativeRate).toBeNull();
   });
@@ -518,7 +518,7 @@ describe("오늘 투찰 학습 맞춤", () => {
     const firmCell = ninety?.learnedPick?.firm;
     if (firmCell?.state !== "learned") throw new Error("학습 값이 나와야 한다");
     expect(firmCell.memoryRounds).toBe(412);
-    expect(firmCell.position.amount.amount).toBe("8960400.00");
+    expect(firmCell.position.amount.amount).toBe<string>("8960400.00");
     // 등록 사업자 둘 중 학습 업체(101)를 뺀 102 혼자의 맞춤이다.
     expect(ninety?.learnedPick?.others?.result.state).toBe("applicable");
     expect(rest.map((row) => row.learnedPick)).toEqual([null, null, null]);

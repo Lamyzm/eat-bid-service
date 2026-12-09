@@ -395,6 +395,15 @@ kubectl -n eatbid get wf <waiting-workflow> -o jsonpath='{.status.synchronizatio
 멈춘 workflow의 노드 id가 다른 workflow의 `waiting.holders`에 남아 있으면 교착이다. 그때는 §4.4로 푼다.
 `shutdown: Stop`은 workflow를 끝내지만 controller의 자물쇠 기억까지 지우지는 않는다.
 
+### 4.3.3 예약을 멈출 때 — git으로만 (2026-12-09, ADR 0084 결정 5)
+
+예약(CronWorkflow)을 멈추려면 그 파일의 `spec.suspend`를 `true`로 바꿔 커밋하고 PR로 병합한다. 커밋 메시지에 멈추는
+이유를 남기고, 다시 켤 때도 같은 길로 `false`를 커밋한다. 마이그레이션 없는 병합은 자동으로 운영에 나간다(ADR 0081).
+
+kubectl이나 argo CLI로 예약을 멈추지 않는다. 운영 Application이 `selfHeal: true`라 다음 동기화가 git 값으로
+되돌리고, 그것이 정상 동작이다(2026-10-07 v0.1.65 동기화가 멈춰 둔 백업을 깨운 사례). 병합을 기다릴 수 없을 만큼 급하면
+멈추는 대상은 예약이 아니라 도는 workflow다(§4.3.2).
+
 ### 4.4 재부팅·컨트롤러 재시작이 남긴 semaphore 교착 풀기 (2026-09-10, EAT-129)
 
 > **2026-10-16부터 1·2단계는 예약 `eatbid-lock-release`가 10분마다 한다(EAT-361, ADR 0069).** 보유 단계가 끝난 지
@@ -647,6 +656,29 @@ replay로 해소돼도 미반영 표시는 다음 poll-open 스냅샷 build까�
 가장 최근에 지난 회차(여유 2시간 뒤) 시각에 활성 모형과 켜진 업체가 있었는데, 활성 값 build가 그 회차 전 최신 발행이나
 마지막 스위치 변경·모형 활성화를 반영하지 못했을 때 열린다. 입력이 그대로면 값 build는 새로 생기지 않으므로 "build가
 하루 넘게 안 바뀜"은 장애가 아니다. 서버는 값이 없거나 공고 내용이 바뀐 곳에서 지금 계산식 값으로 물러선다.
+
+**값 build가 고르는 입력과 이 기대가 기다리는 입력(2026-12-09, #388).** 값 build는 회차 시각에 보이는 발행 가운데
+`activated_at`이 가장 늦은 것을 입력으로 적는다(`mart/history_schedule.py`, 과거 기록 mart와 같은 규칙). poll-open만이
+아니라 replay·daily-reconcile 발행도 고른다. 그런데 **replay 발행의 `activated_at`은 실행을 시작한 시각이다** — 2026-12-08
+15:25 replay는 실제로 15:26~16:43에 돌았는데 발행 시각이 15:25:07로 적혔다(#391). 그래서 회차 직전 시각이 찍힌 replay
+발행은 회차 때 아직 커밋 전이라 값 build가 볼 수 없었고, 기대가 나중에 그것을 "회차 전에 있었다"고 읽어 2026-12-09에
+거짓 경보가 났다(missed_slot 12-08 21:10 KST, replay 3ef2a639가 20:25로 찍힘, 실제 활성 build 4793은 그때 보이던
+poll-open 53a94206을 바르게 골랐다). 기대는 이제 **replay 발행을 회차 시각보다 replay 실행 상한(8시간,
+`replay-advance.yaml`의 activeDeadlineSeconds) 넘게 앞선 것만** 기다린다. 그보다 앞서 시작한 replay는 회차 전에 커밋됐거나
+실패했다. replay를 통째로 빼지 않는 이유는 파서를 고친 replay가 열린 공고 내용을 바꿀 수 있어서다 — 그런 replay를 다음 회차까지
+놓치면 여전히 울린다. 지금 replay-advance는 원문 오기로 못 푸는 제외 창을 같은 지문으로 다시 발행할 뿐이라(#389) 내용이
+바뀌지 않는다.
+
+경보가 울리면 detail의 `expected_publication_id`가 어느 수집 방식인지 먼저 본다(읽기 전용):
+
+```sql
+select p.publication_id, p.activated_at, r.mode, r.workflow_name, r.started_at, r.ended_at
+  from ingest.publication p join ingest.run r using (run_id)
+ where p.publication_id = '<expected_publication_id>';
+```
+
+`mode = replay`이고 `activated_at`이 missed_slot 8시간 안이면 이 기대의 결함이다(위 규칙이 빠졌거나 replay 상한이 바뀌었다).
+그 밖이면 아래 순서로 값 회차를 본다.
 
 - 먼저 그 회차가 돌았는지 본다. `argo list -n eatbid --prefix eatbid-learned-pick-values` — 실패면 로그의 마지막 JSON 한 줄
   (`status`·`reason`)과 오류를 본다. Pending으로 오래 섰으면 mutex `eatbid-mart-build`를 누가 쥐었는지 본다(§4.4).

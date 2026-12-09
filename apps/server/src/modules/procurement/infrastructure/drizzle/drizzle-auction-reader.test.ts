@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isMoney, Temporal } from "@eatbid/domain";
+import { bidRate, canonicalDecimal, isMoney, Temporal } from "@eatbid/domain";
 
 // 코호트 재료 열만 바꿔 가며 확인하려고 나머지 필수 열을 한 자리에 고정한다.
 function cohortRow(overrides: Record<string, unknown>): never {
@@ -124,7 +124,7 @@ describe("DrizzleAuctionReader row 경계", () => {
       item_label: "축산",
     }));
     expect(record.terms).toEqual({
-      floorRate: "90.000",
+      floorRate: bidRate(canonicalDecimal("90.000", 3)),
       awardMethod: { codeValueId: 31n, code: "003", scheme: "eat:award-method", label: "적격심사" },
     });
     expect(record.location).toEqual({
@@ -145,7 +145,7 @@ describe("DrizzleAuctionReader row 경계", () => {
   test("하한율만 관측된 행은 낙찰방식이 없어도 조건 블록을 남긴다", async () => {
     const adapter = await import("./drizzle-auction-reader");
     const record = adapter.mapAuctionRow(cohortRow({ floor_rate: "88.000" }));
-    expect(record.terms).toEqual({ floorRate: "88.000", awardMethod: null });
+    expect(record.terms).toEqual({ floorRate: bidRate(canonicalDecimal("88.000", 3)), awardMethod: null });
     expect(record.location).toBeNull();
   });
 

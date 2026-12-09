@@ -22,9 +22,9 @@ function countingClient(client: ApiClient): {
     get(target, property) {
       const value = Reflect.get(target, property) as unknown;
       if (property !== "unsafe" || typeof value !== "function") return value;
-      return (...args: readonly unknown[]) => {
+      return (...args: unknown[]) => {
         statements.push(String(args[0]));
-        return (value as (...input: readonly unknown[]) => unknown).apply(target, args);
+        return (value as (...input: unknown[]) => unknown).apply(target, args);
       };
     },
   });

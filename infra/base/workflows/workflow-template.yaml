@@ -4,7 +4,10 @@ metadata:
   name: eatbid-dataplane
   namespace: eatbid
 spec:
-  entrypoint: scheduled-pipeline
+  # 기본 진입점은 일부러 실패하는 안내 단계다(ADR 0084 결정 5, #360). 예전 기본값은 scheduled-pipeline이라
+  # entrypoint를 빠뜨린 수동 제출이 정시 수집과 같은 source semaphore(eatbid-source-live)를 잡고 조용히
+  # 돌았다. 지금은 semaphore·DB·비밀에 닿기 전에 안내만 찍고 끝난다. 예약과 제출은 모두 entrypoint를 적는다.
+  entrypoint: entrypoint-required
   serviceAccountName: eatbid-dataplane
   # fan-out 폭을 단일 노드 용량 아래로 묶는다. 2026-09-05 첫 backfill은 normalize 131개를 한꺼번에
   # 띄워 kubelet pod 상한(110)을 넘기고 postgres readiness까지 지연시켜 22건이 DB 연결 시간 초과로
@@ -17,20 +20,28 @@ spec:
   parallelism: 16
   # 완료 파드와 끝난 Workflow를 컨트롤러가 스스로 지운다. 2026-09-09 실측에서 Workflow 38개가 파드 6,561개를
   # 남겨 단일 노드 API 서버·etcd를 눌렀다(EAT-127). 성공한 파드는 즉시 지우고(로그는 단계 결과가 DB·R2에
-  # 남으므로 파드가 증거가 아니다), 실패한 파드는 원인 확인을 위해 Workflow가 지워질 때까지 둔다.
+  # 남으므로 파드가 증거가 아니다), 실패한 파드는 원인 확인을 위해 Workflow가 지워질 때까지 둔다. 실패 파드는
+  # ownerReference로 Workflow에 매여 있어 Workflow TTL이 함께 거둔다.
   # 실패 Workflow를 하루 두는 이유는 fail-release·재개(EAT-122) 판단이 그 안에서 이뤄지기 때문이다.
+  #
+  # secondsAfterCompletion은 phase `Error`를 위한 것이다(ADR 0084 결정 5, #360). Argo v4.0.8 TTL 판정은
+  # Failed에만 secondsAfterFailure를, Succeeded에만 secondsAfterSuccess를 쓰고 그 밖의 완료(Error)는
+  # secondsAfterCompletion만 본다(gc_controller.go expiresIn). 이 값이 없어 2026-10-14 Error 회차와 파드가
+  # 54일 남았다. TTL은 Workflow가 만들어질 때 status.storedWorkflowTemplateSpec에 박제되므로 이 값은 배포
+  # 뒤에 만들어진 Workflow에만 닿는다.
   podGC:
     strategy: OnPodSuccess
   ttlStrategy:
     secondsAfterSuccess: 3600
     secondsAfterFailure: 86400
+    secondsAfterCompletion: 86400
   arguments:
     parameters:
       # mode는 CLI `discover --mode`로 그대로 전달되고 날짜 창은 CLI가 번역한다. poll-open과
       # daily-reconcile은 start-date/end-date를 비워 두어야 하며, backfill submit만 두 날짜를 채운다.
       # backfill은 source semaphore도 별도 key(eatbid-source-backfill)로 잡아야 스케줄 수집을 압도하지
-      # 않으므로 entrypoint를 backfill-pipeline으로 함께 바꾼다(2026-09-11, EAT-164 — 아래 discover·
-      # discover-backfill 주석).
+      # 않으므로 entrypoint를 backfill-pipeline으로 적는다(2026-09-11, EAT-164 — 아래 discover·
+      # discover-backfill 주석). entrypoint를 빠뜨리면 entrypoint-required가 실패로 알려 준다.
       #   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-pipeline \
       #     -p mode=backfill -p start-date=20250901 -p end-date=20251130
       - name: mode
@@ -92,6 +103,20 @@ spec:
       - name: backfill-floor-date
         value: "20150901"
   templates:
+    # entrypoint를 빠뜨린 제출이 닿는 기본 진입점이다(ADR 0084 결정 5, #360). semaphore·mutex·DB·비밀을 갖지
+    # 않아 아무것도 잡지 않고 안내를 찍은 뒤 실패한다. exit 64(sysexits EX_USAGE)는 CLI가 설정 오류에 쓰는 값과 같다.
+    - name: entrypoint-required
+      container:
+        image: eatbid-dataplane
+        imagePullPolicy: IfNotPresent
+        command: [/bin/sh, -c]
+        args:
+          - >-
+            echo "entrypoint를 적어 제출하세요. 예: argo submit --from workflowtemplate/eatbid-dataplane
+            -n eatbid --entrypoint backfill-pipeline -p mode=backfill -p start-date=YYYYMMDD -p end-date=YYYYMMDD
+            (진입점 목록은 docs/architecture/runtime-and-deployment.md §2.1)" >&2;
+            exit 64
+
     - name: scheduled-pipeline
       dag:
         tasks:
@@ -201,8 +226,7 @@ spec:
     # semaphore를 쥐므로 chunk 수백 개가 자리를 전부 채운다(2026-09-18 v0.1.48로 실측). backfill을
     # 나눈 것과 같은 이유이며 같은 방법이다.
     #
-    # mode는 CronWorkflow가 daily-reconcile로 넘긴다. entrypoint를 비우면 scheduled-pipeline이 불려
-    # 다시 같은 key를 잡으므로 daily-reconcile.yaml이 entrypoint를 명시한다.
+    # mode는 CronWorkflow가 daily-reconcile로 넘기고 entrypoint는 daily-reconcile.yaml이 이 DAG로 적는다.
     - name: reconcile-pipeline
       dag:
         tasks:
@@ -224,8 +248,7 @@ spec:
     # 올려 화면이 뒤로 간다. 명단은 core에 앉으면 맞춤 금액과 공고 상세가 읽고, 목록 스냅샷은 poll-open이
     # 다음 회차에 맞춘다. core 투영 뒤 캐시 무효화는 project 단계가 한다.
     #
-    # mode는 CronWorkflow가 poll-results로 넘긴다. entrypoint를 비우면 scheduled-pipeline이 불려 live key를
-    # 잡으므로 poll-results.yaml이 entrypoint를 명시한다.
+    # mode는 CronWorkflow가 poll-results로 넘기고 entrypoint는 poll-results.yaml이 이 DAG로 적는다.
     - name: results-pipeline
       dag:
         tasks:

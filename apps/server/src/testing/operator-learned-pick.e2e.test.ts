@@ -59,8 +59,8 @@ async function withServer(
 
 const origin = "http://localhost:3000";
 const operations = operatorLearnedPickV1Operations;
-const listPath = operations.listLearnedPickSwitches.buildPath({});
-const enablePath = operations.enableLearnedPick.buildPath({});
+const listPath = operations.listLearnedPickSwitches.buildPath({ path: undefined });
+const enablePath = operations.enableLearnedPick.buildPath({ path: undefined });
 const disablePath = (workspaceId: string) => operations.disableLearnedPick.buildPath({ path: { workspaceId } });
 const granted: OperatorGrantReader = { hasActiveGrant: async () => true };
 

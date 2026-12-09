@@ -18,6 +18,7 @@ from eatbid.monitoring.status_facts import (
     ApplicationFacts,
     CrawlerFacts,
     DatabaseFacts,
+    NodeDisk,
     PublicationFacts,
     ReconcileFacts,
     StatusReport,
@@ -42,6 +43,12 @@ _저녁 = report_slot(_kst(29, 20, 18))
 assert _저녁 is not None
 
 
+def _디스크(*, 남음: int, 전체: int = 200 * 1024**3) -> NodeDisk:
+    return NodeDisk(
+        node="eatbid-k3s", mountpoint="/", available_bytes=남음, size_bytes=전체
+    )
+
+
 def _정상_보고(**바꿀것: object) -> StatusReport:
     기본 = StatusReport(
         environment="prod",
@@ -53,6 +60,7 @@ def _정상_보고(**바꿀것: object) -> StatusReport:
             succeeded=72,
             failed=0,
             running=0,
+            unfinished=0,
             published=1234,
             excluded=0,
             last_success_at=_kst(29, 19, 57),
@@ -78,7 +86,7 @@ def _정상_보고(**바꿀것: object) -> StatusReport:
         ),
         database=DatabaseFacts(
             size_bytes=3 * 1024**3,
-            volume_bytes=20 * 1024**3,
+            disk=_디스크(남음=150 * 1024**3),
             last_backup_at=_kst(29, 20, 5),
         ),
         deploy=(
@@ -146,7 +154,11 @@ def test_모두_정상이면_구획마다_정상이라고_말하고_위반이_�
     for name in ("크롤러", "발행", "백엔드·웹", "DB", "배포"):
         assert f"✅ {name} — 정상" in 문구
     assert "건너뛴 예약: 0회" in 문구
-    assert "DB 크기: 3.0GiB / 볼륨 20.0GiB (약 15%, WAL 등 제외)" in 문구
+    assert (
+        "디스크: 150.0GiB 남음 / 전체 200.0GiB (사용 25%, 경고선 80%) · 그중 DB 3.0GiB"
+        in 문구
+    )
+    assert "일괄 대조(09-29 07:00): 성공 · 공고 512건 반영 · 21분 걸림" in 문구
     assert 문구.endswith("✅ 열린 문제 0건 — 없음")
 
 
@@ -187,7 +199,7 @@ def test_모르는_값은_0이나_정상으로_뭉개지_않고_확인_못_함�
         crawler=모름,
         backend=모름,
         deploy=모름,
-        database=DatabaseFacts(size_bytes=모름, volume_bytes=모름, last_backup_at=모름),
+        database=DatabaseFacts(size_bytes=모름, disk=모름, last_backup_at=모름),
     )
 
     문구 = format_status_report(보고)
@@ -204,20 +216,86 @@ def test_모르는_값은_0이나_정상으로_뭉개지_않고_확인_못_함�
 
 def test_백업이_세_시간_넘게_없으면_DB는_문제다() -> None:
     오래됨 = DatabaseFacts(
-        size_bytes=1, volume_bytes=10, last_backup_at=_kst(29, 16, 5)
+        size_bytes=1, disk=_디스크(남음=150 * 1024**3), last_backup_at=_kst(29, 16, 5)
     )
 
     assert _판정(_정상_보고(database=오래됨))["DB"] == FAIL
 
 
-def test_DB가_볼륨의_80퍼센트를_넘으면_살펴보게_한다() -> None:
+def test_노드_디스크를_80퍼센트_넘게_쓰면_살펴보게_한다() -> None:
     찼음 = DatabaseFacts(
         size_bytes=17 * 1024**3,
-        volume_bytes=20 * 1024**3,
+        disk=_디스크(남음=30 * 1024**3),
         last_backup_at=_kst(29, 20, 5),
     )
 
     assert _판정(_정상_보고(database=찼음))["DB"] == WARN
+    assert "사용 85%" in format_status_report(_정상_보고(database=찼음))
+
+
+def test_DB가_PVC_선언_용량보다_커도_디스크가_넉넉하면_정상이다() -> None:
+    """2026-12-08 보고는 local-path PVC의 선언 용량 2Gi를 분모로 "약 3338%"라고 했다(#388). 한도는 노드 디스크다."""
+    큼 = DatabaseFacts(
+        size_bytes=67 * 1024**3,
+        disk=_디스크(남음=160 * 1024**3, 전체=290 * 1024**3),
+        last_backup_at=_kst(29, 20, 5),
+    )
+
+    문구 = format_status_report(_정상_보고(database=큼))
+
+    assert _판정(_정상_보고(database=큼))["DB"] == OK
+    assert "%" in 문구 and "3338" not in 문구 and "볼륨" not in 문구
+
+
+def test_정시_수집에서_결과_없이_끝난_회차는_진행_중과_따로_세고_살펴보게_한다() -> None:
+    """같은 회차의 닫히지 않은 쌍둥이 행이 "진행 중 72"로 보였다(2026-12-08, #388). 세는 쪽은 status_collect가 맡고,
+    여기서는 끝맺지 못한 회차가 진행 중이라는 말로 숨지 않는지 본다."""
+    크롤러 = replace(
+        _정상_보고().crawler,  # type: ignore[type-var]
+        succeeded=70,
+        unfinished=2,
+    )
+
+    문구 = format_status_report(_정상_보고(crawler=크롤러))
+
+    assert "계획 72회 중 72회 실행 (성공 70, 실패 0, 결과 없이 끝남 2)" in 문구
+    assert "진행 중" not in 문구
+    assert _판정(_정상_보고(crawler=크롤러))["크롤러"] == WARN
+
+
+@pytest.mark.parametrize(
+    ("status", "ended_at", "기대_문구", "기대_판정"),
+    [
+        ("published", _kst(29, 7, 4), "성공 · 공고 512건 반영 · 4분 걸림", OK),
+        ("failed", _kst(29, 7, 4), "실패 — 이 기간 바뀐 공고 내용이", WARN),
+        ("validated", None, "결과 없이 끝남 — 13시간 18분 지나도", WARN),
+    ],
+)
+def test_일괄_대조는_결과마다_뜻이_있는_숫자만_적는다(
+    status: str, ended_at: datetime | None, 기대_문구: str, 기대_판정: str
+) -> None:
+    """"validated · 공고 0건 · 아직 도는 중"처럼 서로 모순인 줄을 내지 않는다(2026-12-08, #388)."""
+    대조 = ReconcileFacts(
+        status=status, started_at=_kst(29, 7, 0), ended_at=ended_at, published=512
+    )
+    크롤러 = replace(_정상_보고().crawler, reconcile=대조)  # type: ignore[type-var]
+
+    문구 = format_status_report(_정상_보고(crawler=크롤러))
+
+    assert f"일괄 대조(09-29 07:00): {기대_문구}" in 문구
+    assert _판정(_정상_보고(crawler=크롤러))["크롤러"] == 기대_판정
+
+
+def test_막_시작한_일괄_대조는_도는_중이라고_적고_살펴볼_것으로_세지_않는다() -> None:
+    대조 = ReconcileFacts(
+        status="running", started_at=_kst(29, 20, 0), ended_at=None, published=0
+    )
+    크롤러 = replace(_정상_보고().crawler, reconcile=대조)  # type: ignore[type-var]
+
+    문구 = format_status_report(_정상_보고(crawler=크롤러))
+
+    assert "일괄 대조(09-29 20:00): 도는 중 (18분째)" in 문구
+    assert _판정(_정상_보고(crawler=크롤러))["크롤러"] == OK
 
 
 def test_준비가_모자라거나_응답이_오류면_백엔드는_문제고_기간_안_재시작은_살펴볼_것이다() -> (
@@ -290,3 +368,65 @@ def test_문제가_많아도_4096자를_넘지_않고_넘친_문제는_몇_건�
     # 구획 보고가 문제 목록에 밀려 잘리지 않는다.
     assert "✅ 배포 — 정상" in 문구
     assert OK in 문구
+
+
+def _위반(key: str, 처음: datetime, *, severity: str = "normal") -> OpenViolation:
+    return OpenViolation(
+        key=key,
+        first_seen_at=처음.isoformat(),
+        title="발행에서 뺀 공고가 아직 어느 revision도 얻지 못했다",
+        severity=severity,
+        explanation=explain(
+            "발행에서 뺀 공고가 아직 어느 판으로도 채워지지 않았습니다",
+            "빠진 공고 몇 건이 화면과 분석에서 보이지 않습니다",
+            severity=severity,
+        ),
+    )
+
+
+def test_같은_기대의_위반은_한_줄로_묶고_기간과_항목을_적는다() -> None:
+    """2026-12-08 보고는 같은 종류 10건을 10줄로 되풀이해 보고의 절반을 덮었다(#388)."""
+    지금 = datetime(2026, 12, 9, 8, 10, tzinfo=SEOUL)
+    창들 = tuple(
+        _위반(f"unresolved-exclusion:2021060{index}:2021063{index}", 지금 - timedelta(days=77 - index * 4))
+        for index in range(6)
+    )
+    품목 = OpenViolation(
+        key="item-vocabulary-gap:org_round_summary:떡류",
+        first_seen_at=(지금 - timedelta(days=79)).isoformat(),
+        title="품목",
+        explanation=explain("품목 이름에 우리가 모르는 낱말이 나타났습니다", "품목 미상"),
+    )
+
+    문구 = format_status_report(
+        _정상_보고(now=지금, problems=(*창들, 품목))
+    )
+
+    assert "⚠️ 열린 문제 7건(2가지)" in 문구
+    assert "⚠️ 79일째 · 품목 이름에 우리가 모르는 낱말이 나타났습니다\n" in 문구
+    assert (
+        "⚠️ 57~77일째 · 발행에서 뺀 공고가 아직 어느 판으로도 채워지지 않았습니다 — 6건 "
+        "(20210600:20210630, 20210601:20210631, 20210602:20210632, 20210603:20210633 외 2)"
+    ) in 문구
+    assert 문구.count("영향: 빠진 공고 몇 건이") == 1
+
+
+@pytest.mark.parametrize(
+    ("열린_기간", "severity", "기대_급함"),
+    [
+        (timedelta(hours=3), "normal", "오늘 안에 보면 됨"),
+        (timedelta(days=3), "normal", "며칠째 그대로"),
+        (timedelta(days=77), "normal", "일주일 넘게 그대로 — 저절로 풀리지 않습니다"),
+        (timedelta(days=77), "critical", "지금 봐야 함"),
+    ],
+)
+def test_보고의_급함은_열린_기간에_따라_바뀐다(
+    열린_기간: timedelta, severity: str, 기대_급함: str
+) -> None:
+    """"오늘 안에 보면 됨"이 77일 반복되면 급함 문장이 거짓이 된다(#388)."""
+    지금 = datetime(2026, 12, 9, 8, 10, tzinfo=SEOUL)
+    위반 = _위반("unresolved-exclusion:a:b", 지금 - 열린_기간, severity=severity)
+
+    문구 = format_status_report(_정상_보고(now=지금, problems=(위반,)))
+
+    assert f"   급함: {기대_급함}" in 문구

@@ -6,31 +6,34 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from datetime import datetime, timedelta
 
 from .backup import BACKUP_EXPECTATIONS
-from .explanation import Explanation, urgency_for
-from .notify import age_text, parse_instant, truncate
+from .notify import truncate
 from .report_schedule import SEOUL, ReportSlot
-from .state import UNOBSERVED, OpenViolation
 from .status_facts import (
     ApplicationFacts,
     CrawlerFacts,
     DatabaseFacts,
+    NodeDisk,
     PublicationFacts,
+    ReconcileFacts,
     StatusReport,
     Unavailable,
     WorkloadFacts,
 )
+from .status_problems import FAIL, OK, WARN, problem_block, problems_status
 
-OK, WARN, FAIL = "✅", "⚠️", "❌"
 _WORDS = {OK: "정상", WARN: "살펴볼 것 있음", FAIL: "문제 있음"}
 
 # 보고와 알림이 서로 다른 선으로 판정하면 "보고는 ❌인데 알림이 없다"가 생긴다. 백업 기대의 임계를 그대로 쓴다.
 BACKUP_STALE_AFTER = BACKUP_EXPECTATIONS[0].stale_after
 
 DISK_WARN_PERCENT = 80
+"""노드 디스크 사용률 경고선. 2026-10-07 물린 mart 사본이 90%까지 채웠을 때 손쓸 여유가 이 정도였다(EAT-303)."""
+
+RECONCILE_RUNNING_GRACE = timedelta(hours=2)
+"""일괄 대조가 결과 없이 이만큼 지나면 도는 중이 아니라 끝맺지 못한 것이다. 평소 3~5분 걸린다(2026-12 운영)."""
 
 
 def _clock(moment: datetime) -> str:
@@ -58,13 +61,15 @@ def _crawler(facts: CrawlerFacts | Unavailable, now: datetime) -> tuple[str, lis
     status = OK
     if facts.planned > 0 and facts.succeeded == 0 and facts.running == 0:
         status = FAIL
-    elif facts.skipped or facts.failed:
+    elif facts.skipped or facts.failed or facts.unfinished:
         status = WARN
+    outcomes = [f"성공 {facts.succeeded}", f"실패 {facts.failed}"]
+    if facts.running:
+        outcomes.append(f"진행 중 {facts.running}")
+    if facts.unfinished:
+        outcomes.append(f"결과 없이 끝남 {facts.unfinished}")
     lines = [
-        (
-            f"· 정시 수집: 계획 {facts.planned}회 중 {facts.started}회 실행 "
-            f"(성공 {facts.succeeded}, 실패 {facts.failed}, 진행 중 {facts.running})"
-        ),
+        f"· 정시 수집: 계획 {facts.planned}회 중 {facts.started}회 실행 ({', '.join(outcomes)})",
         f"· 건너뛴 예약: {facts.skipped}회"
         + (
             " — 앞 회차가 길어 겹친 예약은 기록 없이 건너뜁니다"
@@ -93,20 +98,34 @@ def _crawler(facts: CrawlerFacts | Unavailable, now: datetime) -> tuple[str, lis
         status = FAIL if status == FAIL else WARN
         lines.append("· 일괄 대조: 이 기간에 돌지 않음")
     else:
-        took = (
-            f"{_minutes(reconcile.ended_at - reconcile.started_at)} 걸림"
-            if reconcile.ended_at is not None
-            else "아직 도는 중"
-        )
-        word = {"published": "성공", "failed": "실패"}.get(
-            reconcile.status, reconcile.status
-        )
-        if reconcile.status == "failed":
+        lines.append(_reconcile_line(reconcile, now))
+        if reconcile.status != "published" and not _reconcile_running(reconcile, now):
             status = FAIL if status == FAIL else WARN
-        lines.append(
-            f"· 일괄 대조({_clock(reconcile.started_at)}): {word} · 공고 {reconcile.published:,}건 · {took}"
-        )
     return status, lines
+
+
+def _reconcile_running(reconcile: ReconcileFacts, now: datetime) -> bool:
+    return (
+        reconcile.ended_at is None
+        and now - reconcile.started_at < RECONCILE_RUNNING_GRACE
+    )
+
+
+def _reconcile_line(reconcile: ReconcileFacts, now: datetime) -> str:
+    """일괄 대조 한 줄. 결과(성공·실패·도는 중·결과 없이 끝남)마다 같이 적을 숫자가 다르다 — 성공일 때만 공고 수가
+    뜻이 있고, 끝나지 않은 회차에 "공고 0건"을 붙이면 0건을 받은 것처럼 읽힌다(2026-12-08 보고, #388)."""
+    head = f"· 일괄 대조({_clock(reconcile.started_at)}): "
+    if reconcile.status == "published" and reconcile.ended_at is not None:
+        took = _minutes(reconcile.ended_at - reconcile.started_at)
+        return head + f"성공 · 공고 {reconcile.published:,}건 반영 · {took} 걸림"
+    if reconcile.status == "failed":
+        return head + "실패 — 이 기간 바뀐 공고 내용이 반영되지 않았습니다"
+    if _reconcile_running(reconcile, now):
+        return head + f"도는 중 ({_minutes(now - reconcile.started_at)}째)"
+    return (
+        head
+        + f"결과 없이 끝남 — {_minutes(now - reconcile.started_at)} 지나도 성공·실패 기록이 없습니다"
+    )
 
 
 def _publication(facts: PublicationFacts | Unavailable) -> tuple[str, list[str]]:
@@ -155,20 +174,24 @@ def _backend(
 
 def _database(facts: DatabaseFacts, now: datetime) -> tuple[str, list[str]]:
     status = OK
-    size, volume = facts.size_bytes, facts.volume_bytes
-    if isinstance(size, int) and isinstance(volume, int) and volume > 0:
-        # 정수 백분율이다. DB 파일만 센 값이라 WAL·임시 파일이 있는 실제 디스크 사용률보다 작다.
-        used = size * 100 // volume
+    size = facts.size_bytes
+    size_text = _size(size) if isinstance(size, int) else str(size)
+    disk = facts.disk
+    if isinstance(disk, NodeDisk) and disk.size_bytes > 0:
+        used = (disk.size_bytes - disk.available_bytes) * 100 // disk.size_bytes
         if used >= DISK_WARN_PERCENT:
             status = WARN
         lines = [
-            f"· DB 크기: {_size(size)} / 볼륨 {_size(volume)} (약 {used}%, WAL 등 제외)"
+            (
+                f"· 디스크: {_size(disk.available_bytes)} 남음 / 전체 {_size(disk.size_bytes)} "
+                f"(사용 {used}%, 경고선 {DISK_WARN_PERCENT}%) · 그중 DB {size_text}"
+            )
         ]
     else:
         status = WARN
-        size_text = _size(size) if isinstance(size, int) else str(size)
-        volume_text = _size(volume) if isinstance(volume, int) else str(volume)
-        lines = [f"· DB 크기: {size_text} / 볼륨 {volume_text}"]
+        lines = [f"· 디스크: {disk} · DB {size_text}"]
+    if isinstance(size, Unavailable):
+        status = WARN
     backup = facts.last_backup_at
     if isinstance(backup, Unavailable):
         status = WARN if status == OK else status
@@ -201,32 +224,6 @@ def _deploy(facts: tuple[ApplicationFacts, ...] | Unavailable) -> tuple[str, lis
     return status, lines
 
 
-def _problem_explanation(item: OpenViolation) -> Explanation:
-    if item.explanation is not None:
-        return item.explanation
-    # 이번 회차에 관측하지 못해 표에서 물려받은 위반은 선언의 설명을 들고 오지 않는다. 지어내지 않는다.
-    return Explanation(
-        what=f"어긋난 기대: {item.title or item.key}",
-        impact="확인 못 함 — 이번 회차에 이 항목을 관측하지 못했습니다",
-        urgency=urgency_for(item.severity),
-    )
-
-
-def problem_line(item: OpenViolation, now: datetime) -> str:
-    explanation = _problem_explanation(item)
-    mark = FAIL if item.severity == "critical" else WARN
-    unobserved = " (이번엔 확인 못 함)" if item.observation == UNOBSERVED else ""
-    return (
-        f"{mark} {age_text(parse_instant(item.first_seen_at), now)} · {explanation.what}{unobserved}\n"
-        f"   영향: {explanation.impact}\n   급함: {explanation.urgency}"
-    )
-
-
-_PROBLEM_BUDGET = 1800
-"""열린 문제 구획에 쓸 글자 수. 나머지 구획이 먼저 자리를 갖고, 넘치는 문제는 "외 N건"으로 접는다 —
-문제가 많을수록 구획 보고가 잘려 나가면 "지금 괜찮은가"에 답하지 못한다."""
-
-
 def section_statuses(report: StatusReport) -> tuple[tuple[str, str, list[str]], ...]:
     """구획마다 (이름, 판정, 문장들). 검사와 조립이 같은 판정을 쓰게 한 자리에 둔다."""
     return (
@@ -238,34 +235,11 @@ def section_statuses(report: StatusReport) -> tuple[tuple[str, str, list[str]], 
     )
 
 
-def _problems_status(problems: Sequence[OpenViolation]) -> str:
-    if any(item.severity == "critical" for item in problems):
-        return FAIL
-    return WARN if problems else OK
-
-
-def _problem_block(problems: Sequence[OpenViolation], now: datetime) -> str:
-    block = f"{_problems_status(problems)} 열린 문제 {len(problems)}건"
-    if not problems:
-        return block + " — 없음"
-    used = 0
-    for index, item in enumerate(problems):
-        line = "\n" + problem_line(item, now)
-        if used + len(line) > _PROBLEM_BUDGET:
-            return (
-                block
-                + f"\n… 외 {len(problems) - index}건 (monitoring.violation 표에 전부 있음)"
-            )
-        block += line
-        used += len(line)
-    return block
-
-
 def format_status_report(report: StatusReport) -> str:
     """보고 한 통. 전체 한 줄 → 구획 다섯 → 열린 문제 순이며, 전체 줄의 표시는 가장 나쁜 판정을 따른다."""
-    problems = sorted(report.problems, key=lambda item: item.first_seen_at)
+    problems = report.problems
     sections = section_statuses(report)
-    marks = [status for _, status, _ in sections] + [_problems_status(problems)]
+    marks = [status for _, status, _ in sections] + [problems_status(problems)]
     troubled = [name for name, status, _ in sections if status != OK]
     if problems:
         troubled.append("열린 문제")
@@ -284,4 +258,4 @@ def format_status_report(report: StatusReport) -> str:
         f"\n\n{status} {name} — {_WORDS[status]}\n" + "\n".join(lines)
         for name, status, lines in sections
     )
-    return truncate(header + body + "\n\n" + _problem_block(problems, report.now))
+    return truncate(header + body + "\n\n" + problem_block(problems, report.now))
