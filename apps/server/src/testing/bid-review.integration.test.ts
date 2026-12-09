@@ -74,7 +74,7 @@ describe("복기 조회 SQL", () => {
         workspaceId: workspace.workspaceId,
         servedAt: Temporal.Instant.from("2026-09-04T12:00:00Z"),
         entries: [{
-          auctionAttemptId: 8101n, method: "market-pick", methodVersion: "2026-09-01", floorRate: bidRate(canonicalDecimal("90.000", 3)),
+          auctionAttemptId: 8101n, supplierPartyId: null, method: "market-pick", methodVersion: "2026-09-01", floorRate: bidRate(canonicalDecimal("90.000", 3)),
           baseRelativeRates: [rate("88.6410"), rate("89.0280")], singleBaseRelativeRate: rate("88.6410"),
           basisPeriod: "2026-06~2026-08", basisObservedThrough: null, basisCount: 164,
         }],

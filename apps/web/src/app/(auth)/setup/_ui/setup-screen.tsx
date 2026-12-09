@@ -36,9 +36,6 @@ function SetupFrame({ children }: { readonly children: React.ReactNode }) {
         <h1 id='setup-title' className='text-xl font-semibold'>
           내 설정
         </h1>
-        <p className='text-sm text-muted-foreground'>
-          여기서 정한 것이 오늘 화면에 무엇이 보일지를 정합니다.
-        </p>
       </header>
       {children}
     </div>

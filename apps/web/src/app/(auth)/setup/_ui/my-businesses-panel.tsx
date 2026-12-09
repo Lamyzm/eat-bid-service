@@ -31,12 +31,11 @@ export function MyBusinessesPanel({ scope, canWrite }: MyBusinessesPanelProps) {
     <div className='grid gap-4'>
       <Card>
         <CardHeader>
-          <CardTitle className='text-base'>사업자 등록</CardTitle>
-          <CardDescription>
-            {canWrite
-              ? '등록한 사업자가 내 화면의 기준이 됩니다. 여러 개를 등록할 수 있습니다.'
-              : '등록과 주소 변경은 관리자만 할 수 있습니다.'}
-          </CardDescription>
+          <CardTitle className='text-base'>사업자등록번호를 넣어 주세요</CardTitle>
+          {/* 설명 글은 두지 않는다(admin-area §5). 등록할 수 없는 계정에만 그 사실을 말한다. */}
+          {canWrite ? null : (
+            <CardDescription>등록과 주소 변경은 관리자만 할 수 있어요.</CardDescription>
+          )}
         </CardHeader>
         <CardContent>
           <BusinessRegisterForm scope={scope} canWrite={canWrite} />

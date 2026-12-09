@@ -63,7 +63,9 @@ function displayNumber(businessNumber: string): string {
 
 // 칸 이름은 업체명이 관측되면 번호 앞에 업체명을 둔다(EAT-338). 칸은 번호로 가려낸다.
 function businessSection(page: Page, businessNumber: string) {
-  return page.getByRole('region', { name: new RegExp(`^등록 사업자 (.+ )?${displayNumber(businessNumber)}$`) });
+  return page.getByRole('region', {
+    name: new RegExp(`^등록 사업자 (.+ )?${displayNumber(businessNumber)}$`)
+  });
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -75,8 +77,14 @@ test.describe('로그인 계정의 사업자 설정', () => {
   let secondPage: Page;
 
   test.beforeAll(async ({ browser }) => {
-    firstContext = await signedInContext(browser, requiredEnvironment('EATBID_E2E_SESSION_COOKIE_FIRST'));
-    secondContext = await signedInContext(browser, requiredEnvironment('EATBID_E2E_SESSION_COOKIE_SECOND'));
+    firstContext = await signedInContext(
+      browser,
+      requiredEnvironment('EATBID_E2E_SESSION_COOKIE_FIRST')
+    );
+    secondContext = await signedInContext(
+      browser,
+      requiredEnvironment('EATBID_E2E_SESSION_COOKIE_SECOND')
+    );
     firstPage = await firstContext.newPage();
     secondPage = await secondContext.newPage();
   });
@@ -111,7 +119,7 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await firstPage.goto('/setup');
     const initialize = firstPage.getByRole('button', { name: '시작하기' });
     await initialize.click();
-    await expect(firstPage.getByText('시작하지 못했습니다')).toBeVisible();
+    await expect(firstPage.getByText('시작하지 못했어요')).toBeVisible();
     // 실패했다고 로그아웃시키지 않는다. 같은 화면에 같은 버튼이 남아 있어야 복구가 사용자 손에 있다.
     await expect(initialize).toBeEnabled();
 
@@ -124,8 +132,12 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await registerBusiness(firstPage, observedNumber);
     await registerBusiness(firstPage, unobservedNumber);
 
-    await expect(businessSection(firstPage, observedNumber).getByText('수집 원본에서 이 번호를 확인했습니다')).toBeVisible();
-    await expect(businessSection(firstPage, unobservedNumber).getByText('수집 원본에 아직 이 번호가 없습니다')).toBeVisible();
+    await expect(
+      businessSection(firstPage, observedNumber).getByText('수집 원본에서 이 번호를 확인했습니다')
+    ).toBeVisible();
+    await expect(
+      businessSection(firstPage, unobservedNumber).getByText('수집 원본에 아직 이 번호가 없습니다')
+    ).toBeVisible();
     await expect(firstPage.getByText('참여 기록 없음')).toHaveCount(0);
     await firstPage.screenshot({ path: 'test-results/auth/setup-registered.png', fullPage: true });
   });
@@ -156,7 +168,9 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await firstPage.getByLabel('사업자등록번호').fill(observedNumber);
     await firstPage.getByRole('button', { name: '등록', exact: true }).click();
 
-    await expect(firstPage.getByText('이미 등록된 사업자이거나 등록 가능한 수를 넘었습니다.')).toBeVisible();
+    await expect(
+      firstPage.getByText('이미 등록된 사업장이거나 등록할 수 있는 수를 넘었어요.')
+    ).toBeVisible();
     await firstPage.getByLabel('사업자등록번호').fill('');
   });
 
@@ -168,12 +182,16 @@ test.describe('로그인 계정의 사업자 설정', () => {
 
     await firstPage.reload();
     const restored = businessSection(firstPage, observedNumber);
-    await expect(restored.getByLabel('사업장 주소 (선택)')).toHaveValue('경상남도 김해시 김해대로 2401');
+    await expect(restored.getByLabel('사업장 주소 (선택)')).toHaveValue(
+      '경상남도 김해시 김해대로 2401'
+    );
 
     await restored.getByRole('button', { name: '주소 지우기' }).click();
     await expect(restored.getByRole('button', { name: '주소 지우기' })).toHaveCount(0);
     await firstPage.reload();
-    await expect(businessSection(firstPage, observedNumber).getByLabel('사업장 주소 (선택)')).toHaveValue('');
+    await expect(
+      businessSection(firstPage, observedNumber).getByLabel('사업장 주소 (선택)')
+    ).toHaveValue('');
   });
 
   test('로그인만 끝난 계정도 보던 공고로 돌아갈 경로를 잃지 않는다', async () => {
@@ -203,15 +221,20 @@ test.describe('로그인 계정의 사업자 설정', () => {
     for (const input of await firstPage.getByLabel('사업장 주소 (선택)').all()) {
       await expect(input).not.toHaveValue(SECOND_ADDRESS);
     }
-    await expect(businessSection(firstPage, observedNumber).getByLabel('사업장 주소 (선택)')).toHaveValue('');
+    await expect(
+      businessSection(firstPage, observedNumber).getByLabel('사업장 주소 (선택)')
+    ).toHaveValue('');
     await expect(secondPage.getByText(displayNumber(unobservedNumber))).toHaveCount(0);
   });
 
   test('남의 등록 id로 보낸 위치 변경은 서버가 거부한다', async () => {
-    const businesses = await firstPage.evaluate(async (path) => {
-      const response = await fetch(path, { headers: { accept: 'application/json' } });
-      return (await response.json()) as { businesses: { businessId: string }[] };
-    }, meV1Operations.listMyBusinesses.buildPath({ path: undefined }));
+    const businesses = await firstPage.evaluate(
+      async (path) => {
+        const response = await fetch(path, { headers: { accept: 'application/json' } });
+        return (await response.json()) as { businesses: { businessId: string }[] };
+      },
+      meV1Operations.listMyBusinesses.buildPath({ path: undefined })
+    );
     const foreignId = businesses.businesses[0]?.businessId;
     expect(foreignId).toBeDefined();
 
@@ -226,13 +249,15 @@ test.describe('로그인 계정의 사업자 설정', () => {
   test('로그아웃하면 개인 자료가 사라지고 그 세션 쿠키는 다시 쓸 수 없다', async ({ browser }) => {
     const reusedCookie = requiredEnvironment('EATBID_E2E_SESSION_COOKIE_SECOND');
     // 사라졌다는 확인이 뜻을 가지려면 로그아웃 전에 실제로 보이던 값이어야 한다.
-    await expect(businessSection(secondPage, observedNumber).getByLabel('사업장 주소 (선택)')).toHaveValue(
-      SECOND_ADDRESS
-    );
+    await expect(
+      businessSection(secondPage, observedNumber).getByLabel('사업장 주소 (선택)')
+    ).toHaveValue(SECOND_ADDRESS);
 
     await secondPage.getByRole('button', { name: '계정 메뉴' }).click();
     await secondPage.getByRole('menuitem', { name: '로그아웃' }).click();
-    await expect(secondPage.getByRole('button', { name: '계정 메뉴' })).toContainText('로그인하지 않음');
+    await expect(secondPage.getByRole('button', { name: '계정 메뉴' })).toContainText(
+      '로그인하지 않음'
+    );
     // 등록 화면 자체가 사라져야 하고 주소 입력도 남지 않아야 한다.
     await expect(secondPage.getByRole('region', { name: /^등록 사업자 / })).toHaveCount(0);
     await expect(secondPage.getByLabel('사업장 주소 (선택)')).toHaveCount(0);
