@@ -14,7 +14,6 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Protocol
 
-from .notify import truncate
 from .report_schedule import MORNING, REPORT_GRACE, SEOUL
 
 Query = Callable[[str, Mapping[str, Any]], Sequence[Mapping[str, Any]]]

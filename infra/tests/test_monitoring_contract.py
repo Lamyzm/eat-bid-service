@@ -178,3 +178,5 @@ def test_운영_알림_링크_주소는_그_환경_서버의_공개_주소와_�
         )
         container = crons[0]["spec"]["workflowSpec"]["templates"][0]["container"]
         assert _env(container, "EATBID_PUBLIC_WEB_ORIGIN") == server_url
+        checked += 1
+    assert checked, "돌아가는 감시가 한 환경에도 없다 — 이 검사가 무엇도 지키지 못한다"
