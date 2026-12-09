@@ -1,9 +1,15 @@
 /** @module 책임: 공고 장부 record를 공개 V1 응답으로 옮기고, 결과 셋으로 나눈 분모(`counts`)를 줄에서 센다. */
-import { moneyCodec, type AuctionLedgerRowWire, type AuctionLedgerV1Response, type AuctionLedgerValueWire } from "@eatbid/contracts";
+import {
+  moneyCodec,
+  type AuctionLedgerBeforePassWire,
+  type AuctionLedgerRowWire,
+  type AuctionLedgerV1Response,
+  type AuctionLedgerValueWire,
+} from "@eatbid/contracts";
 import { z } from "zod";
 
 import { baseRelativeBidRateWire, bidRateWire, bigintText, instantText } from "../../../../platform/http/wire";
-import type { AuctionLedgerRowRecord, LedgerValue } from "../../application/auction-ledger-row";
+import type { AuctionLedgerRowRecord, LedgerBeforePass, LedgerValue } from "../../application/auction-ledger-row";
 import type { AuctionLedgerRecord } from "../../application/get-auction-ledger";
 
 function valueWire(value: LedgerValue): AuctionLedgerValueWire;
@@ -32,6 +38,15 @@ export function ledgerRowBaseWire(row: Omit<AuctionLedgerRowRecord, "eatbid">): 
   };
 }
 
+function beforePassWire(beforePass: LedgerBeforePass | null): AuctionLedgerBeforePassWire | null {
+  return beforePass === null ? null : {
+    value: valueWire(beforePass.value),
+    modelVersion: beforePass.modelVersion,
+    trainingFromMonth: beforePass.trainingFromMonth,
+    trainingThroughMonth: beforePass.trainingThroughMonth,
+  };
+}
+
 function rowWire(row: AuctionLedgerRowRecord): AuctionLedgerRowWire {
   const { eatbid } = row;
   return {
@@ -40,6 +55,7 @@ function rowWire(row: AuctionLedgerRowRecord): AuctionLedgerRowWire {
       ? { state: "value", value: valueWire(eatbid.value), modelVersion: eatbid.modelVersion }
       : { state: "none", reason: eatbid.reason },
     ...(row.winner === undefined ? {} : { winner: row.winner === null ? null : { name: row.winner.label } }),
+    ...(row.beforePass === undefined ? {} : { beforePass: beforePassWire(row.beforePass) }),
   };
 }
 

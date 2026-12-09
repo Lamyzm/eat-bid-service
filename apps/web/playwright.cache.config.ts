@@ -21,9 +21,13 @@ export const CACHE_REVALIDATE_TOKEN = 'cache-e2e-fixture-token';
 
 export default defineConfig({
   testDir: './e2e',
-  // 두 스위트 모두 프로덕션 build에서만 뜻이 있다. dev는 요청마다 shell을 다시 만들어 서버 렌더 횟수가
-  // 배포와 다르고, `use cache` 수명도 다르다.
-  testMatch: ['**/cache-invalidation.spec.ts', '**/server-read-reuse.spec.ts'],
+  // 세 스위트 모두 프로덕션 build에서만 뜻이 있다. dev는 요청마다 shell을 다시 만들어 서버 렌더 횟수가
+  // 배포와 다르고, `use cache` 수명도 다르며, 링크가 다음 화면 틀을 미리 받지 않는다(#366).
+  testMatch: [
+    '**/cache-invalidation.spec.ts',
+    '**/server-read-reuse.spec.ts',
+    '**/menu-instant.spec.ts'
+  ],
   fullyParallel: false,
   workers: 1,
   reporter: 'line',

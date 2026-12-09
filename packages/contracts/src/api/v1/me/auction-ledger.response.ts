@@ -59,6 +59,20 @@ export const auctionLedgerEatbidSchema = z.discriminatedUnion("state", [
 ]).meta({ id: "AuctionLedgerEatbid" });
 
 /**
+ * 이용권 전 값이다. 이 사업장이 그 개찰 달에 이용권 밖이었지만, 그 공고의 개찰 달 모형이 그 달보다 앞선 자료로만 학습해 미리 낸
+ * 값이 있으면 싣는다(ADR 0076). 실제로 받은 값이 아니므로 `eatbid`(이용권 판정)는 그대로 `outside-pass`이고, 성적의 합계에는 넣지
+ * 않는다. 지금 계산식으로 다시 고른 값은 싣지 않는다. 근거로 모형 판과 학습 기간을 함께 싣는다(AGENTS 8).
+ */
+export const auctionLedgerBeforePassSchema = z.strictObject({
+  value: auctionLedgerValueSchema,
+  /** 값을 만든 학습 모형의 판(가중치 sha256 앞 12자리)이다. */
+  modelVersion: z.string().min(1).max(32),
+  /** 모형이 학습한 자료의 첫 달과 끝 달(개찰 KST 달)이다. 끝 달은 언제나 이 공고의 개찰 달보다 앞선다. */
+  trainingFromMonth: kstMonthTextSchema,
+  trainingThroughMonth: kstMonthTextSchema,
+}).meta({ id: "AuctionLedgerBeforePass" });
+
+/**
  * 낙찰 업체다. 관측된 낙찰 결정이 있으면 그 업체, 없으면 하한 위 최저를 낸 업체다 — 결과(`outcome`)와 같은 길로 고른다. 이름은 그
  * 업체의 가장 최근 명단 줄 라벨이며 표시용이다(AGENTS 2). 관측되지 않았으면 null이다.
  */
@@ -92,6 +106,8 @@ export const auctionLedgerRowSchema = z.strictObject({
   // 기관별 장부를 `include=winner`로 부를 때만 싣는다. 낙찰이 아니거나 하한 위 최저를 둘 이상이 같은 값으로 내 누가 땄는지 가릴 수
   // 없으면 null이다 — 같은 값의 추첨은 eaT가 하고 장부는 그 결과를 관측하지 못한다.
   winner: auctionLedgerWinnerSchema.nullable().optional(),
+  // 사업장별 장부를 `include=before-pass`로 부를 때만 싣는다. 이용권 안이거나 미리 낸 값이 없으면 null이다.
+  beforePass: auctionLedgerBeforePassSchema.nullable().optional(),
 }).meta({ id: "AuctionLedgerRow" });
 
 /** 한 번에 싣는 줄의 상한이다. 창이 12달이고 사업장이 50곳이어도 기관 하나의 공고 수로는 넘지 않는다. */
@@ -125,3 +141,4 @@ export const auctionLedgerV1ResponseSchema = z.strictObject({
 export type AuctionLedgerV1Response = z.output<typeof auctionLedgerV1ResponseSchema>;
 export type AuctionLedgerRowWire = z.output<typeof auctionLedgerRowSchema>;
 export type AuctionLedgerValueWire = z.output<typeof auctionLedgerValueSchema>;
+export type AuctionLedgerBeforePassWire = z.output<typeof auctionLedgerBeforePassSchema>;

@@ -20,13 +20,15 @@ from .report_schedule import ReportSlot, planned_poll_open_ticks
 from .state import OpenViolation
 from .status_cluster import (
     HttpProbe,
+    MetricsQuery,
     collect_applications,
     collect_workloads,
-    database_volume_bytes,
+    node_disk,
 )
 from .status_facts import (
     CrawlerFacts,
     DatabaseFacts,
+    NodeDisk,
     PublicationFacts,
     ReconcileFacts,
     StatusReport,
@@ -37,17 +39,39 @@ from .status_facts import (
 NewestBackup = Callable[[], datetime | None]
 """가장 최근 백업 객체의 시각. 객체가 하나도 없으면 None이다."""
 
+# 행이 아니라 회차를 센다. 수집 회차 하나는 `ingest.run`에 행 둘을 남긴다 — 끝맺는 행(published·failed) 하나와
+# `validated`인 채 `ended_at`이 비어 있는 행 하나다(2026-12-09 운영: 30일 poll-open 1,190회차 전부, #391). 행으로
+# 세면 실행이 계획의 두 배, 진행 중이 회차 수만큼 나온다(2026-12-08 보고 "72회 중 144회, 진행 중 72", #388).
+# 회차의 정체는 Argo workflow 이름이고, 이름이 없는 행(손으로 부른 실행)은 run 하나가 회차 하나다.
+# 끝맺는 행 없이 `running_since`보다 오래된 회차는 진행 중이 아니라 끝맺지 못한 것으로 따로 센다.
 CRAWLER_RUNS_SQL = """
+    with tick as (
+        select coalesce(workflow_name, run_id::text) as tick,
+               min(started_at) as started_at,
+               max(ended_at) filter (where status in ('published', 'failed')) as ended_at,
+               bool_or(status = 'published') as succeeded,
+               bool_or(status = 'failed') as failed,
+               coalesce(sum(published_count) filter (where status = 'published'), 0) as published
+          from ingest.run
+         where mode = 'poll-open' and started_at >= %(start)s and started_at < %(end)s
+         group by 1
+    )
     select count(*) as started,
-           count(*) filter (where status = 'published') as succeeded,
-           count(*) filter (where status = 'failed') as failed,
-           count(*) filter (where ended_at is null) as running,
-           coalesce(sum(published_count) filter (where status = 'published'), 0) as published,
+           count(*) filter (where succeeded) as succeeded,
+           count(*) filter (where failed and not succeeded) as failed,
+           count(*) filter (where not succeeded and not failed
+                              and started_at >= %(running_since)s) as running,
+           count(*) filter (where not succeeded and not failed
+                              and started_at < %(running_since)s) as unfinished,
+           coalesce(sum(published), 0) as published,
            avg(ended_at - started_at) filter (where ended_at is not null) as average_duration,
            max(ended_at - started_at) filter (where ended_at is not null) as longest_duration
-      from ingest.run
-     where mode = 'poll-open' and started_at >= %(start)s and started_at < %(end)s
+      from tick
 """
+
+RUNNING_GRACE = timedelta(hours=1)
+"""끝맺는 행 없이 이만큼 지난 회차는 끝맺지 못한 것이다. 정시 수집 한 회차는 평소 1~2분, 가장 길었던 날도 46분이다
+(2026-09-29 실측, ADR 0060)."""
 
 LAST_SUCCESS_SQL = """
     select max(ended_at) as last_success_at
@@ -63,11 +87,15 @@ EXCLUDED_SQL = """
      where created_at >= %(start)s and created_at < %(end)s
 """
 
+# 같은 회차의 두 행(#391) 가운데 끝맺는 행을 먼저 고른다. 시작 시각만으로 고르면 `validated` 쌍둥이 행이 뽑혀
+# "validated · 공고 0건 · 아직 도는 중"이라는 서로 모순인 줄이 나왔다(2026-12-08 보고, #388).
 RECONCILE_SQL = """
     select status, started_at, ended_at, published_count
       from ingest.run
      where mode = 'daily-reconcile' and started_at >= %(start)s and started_at < %(end)s
-     order by started_at desc
+     order by started_at desc,
+              (status in ('published', 'failed')) desc,
+              ended_at desc nulls last
      limit 1
 """
 
@@ -91,6 +119,7 @@ class StatusSources:
     list_resources: ResourceLister | None = None
     probe_http: HttpProbe | None = None
     newest_backup: NewestBackup | None = None
+    query_metrics: MetricsQuery | None = None
 
 
 def _int(row: Mapping[str, Any], column: str) -> int:
@@ -102,9 +131,11 @@ def _one(rows: Sequence[Mapping[str, Any]]) -> Mapping[str, Any]:
     return rows[0] if rows else {}
 
 
-def _crawler(run_query: QueryRunner, slot: ReportSlot) -> CrawlerFacts:
+def _crawler(run_query: QueryRunner, slot: ReportSlot, now: datetime) -> CrawlerFacts:
     window = {"start": slot.start, "end": slot.end}
-    runs = _one(run_query(CRAWLER_RUNS_SQL, window))
+    runs = _one(
+        run_query(CRAWLER_RUNS_SQL, {**window, "running_since": now - RUNNING_GRACE})
+    )
     last = _one(run_query(LAST_SUCCESS_SQL, {})).get("last_success_at")
     reconcile_rows = run_query(RECONCILE_SQL, window)
     reconcile = None
@@ -122,6 +153,7 @@ def _crawler(run_query: QueryRunner, slot: ReportSlot) -> CrawlerFacts:
         succeeded=_int(runs, "succeeded"),
         failed=_int(runs, "failed"),
         running=_int(runs, "running"),
+        unfinished=_int(runs, "unfinished"),
         published=_int(runs, "published"),
         excluded=_int(_one(run_query(EXCLUDED_SQL, window)), "excluded"),
         last_success_at=last if isinstance(last, datetime) else None,
@@ -162,13 +194,20 @@ def _from_cluster[T](
     return attempt(lambda: read(lister))
 
 
+def _node_disk(sources: StatusSources) -> NodeDisk | Unavailable:
+    query = sources.query_metrics
+    if query is None:
+        return Unavailable("지표 조회 수단 없음")
+    return _from_cluster(sources, lambda lister: node_disk(lister, query))
+
+
 def _database(run_query: QueryRunner, sources: StatusSources) -> DatabaseFacts:
     newest = sources.newest_backup
     return DatabaseFacts(
         size_bytes=attempt(
             lambda: _int(_one(run_query(DATABASE_SIZE_SQL, {})), "size_bytes")
         ),
-        volume_bytes=_from_cluster(sources, database_volume_bytes),
+        disk=_node_disk(sources),
         last_backup_at=(
             attempt(newest)
             if newest is not None
@@ -190,7 +229,7 @@ def collect_status_report(
         environment=environment,
         slot=slot,
         now=now,
-        crawler=attempt(lambda: _crawler(run_query, slot)),
+        crawler=attempt(lambda: _crawler(run_query, slot, now)),
         publication=attempt(lambda: _publication(run_query)),
         backend=_from_cluster(
             sources, lambda lister: collect_workloads(lister, sources.probe_http)

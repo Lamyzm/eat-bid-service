@@ -1,6 +1,7 @@
 /**
  * @module 책임: 성적 화면 사업장 판 아래쪽의 달별 낙찰 그림(달마다 내 값·eatbid 값 막대 둘, 넣은 공고 수)과 기간 고르개(3·6·12달)를
- * 그린다. 넣은 공고가 없거나 값이 없는 달은 막대 없이 끊고 그 까닭을 말한다 — 0으로 채우면 진 달처럼 읽힌다.
+ * 그린다. 넣은 공고가 없거나 값이 없는 달은 막대 없이 끊고 그 까닭을 말한다 — 0으로 채우면 진 달처럼 읽힌다. 이용권 밖 달에 미리
+ * 계산해 둔 값이 있으면 그 값의 막대를 옅은 색과 `이용권 전` 말로 따로 그리고 위 합계에는 넣지 않는다(#394).
  *
  * 막대 높이는 건수에 비례하되 가장 높은 막대가 그림 칸을 넘지 않게 한 건의 높이를 줄인다. 축 눈금 대신 막대 위에 건수를 적는다.
  */
@@ -10,7 +11,7 @@ import { formatCount } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
 
 import type { TrendOption } from '@/app/(workspace)/review/_utils/review-search';
-import { gapText, type TrendMonth, type TrendView } from '../utils/present-trend';
+import { BEFORE_PASS_WORD, gapText, type TrendMonth, type TrendView } from '../utils/present-trend';
 
 /** 그림 칸 높이(px)와 한 건의 가장 큰 높이(px)다. */
 const PLOT_HEIGHT = 96;
@@ -19,6 +20,17 @@ const UNIT_HEIGHT = 24;
 const SEGMENT =
   'inline-flex h-9 min-w-14 items-center justify-center rounded-chip px-3 text-label font-semibold text-ink-2 hover:text-ink-1 aria-[current=true]:bg-panel aria-[current=true]:font-bold aria-[current=true]:text-ink-1';
 
+/**
+ * 이용권 전 달은 두 막대를 같은 색 계열로 옅게 그린다. 위 합계는 실제 받은 달끼리만 견주므로, 옅은 한 쌍이 합계 밖의 견줌으로 읽히게
+ * 한다(#394).
+ */
+const BAR_TONE = {
+  mine: 'bg-ink-3',
+  ours: 'bg-brand',
+  'before-mine': 'bg-ink-3/35',
+  before: 'bg-brand/30'
+} as const;
+
 function Bar({
   count,
   unit,
@@ -26,31 +38,40 @@ function Bar({
 }: {
   readonly count: number;
   readonly unit: number;
-  readonly tone: 'mine' | 'ours';
+  readonly tone: keyof typeof BAR_TONE;
 }) {
   return (
     <span className='grid w-5 justify-items-center gap-1'>
       <span
         className={cn(
           'text-label font-bold tabular-nums',
-          count === 0 ? 'text-ink-2' : tone === 'ours' ? 'text-brand-strong' : 'text-ink-1'
+          count === 0 || tone === 'before' || tone === 'before-mine'
+            ? 'text-ink-2'
+            : tone === 'ours'
+              ? 'text-brand-strong'
+              : 'text-ink-1'
         )}
       >
         {count}
       </span>
       <span
-        className={cn('block w-4 rounded-t-sm', tone === 'ours' ? 'bg-brand' : 'bg-ink-3')}
+        className={cn('block w-4 rounded-t-sm', BAR_TONE[tone])}
         style={{ height: `${Math.max(count * unit, 2)}px` }}
       />
     </span>
   );
 }
 
+function spokenOf(cell: TrendMonth): string {
+  if (cell.gap === null)
+    return `${cell.monthText} 공고 ${formatCount(cell.placed)}, 내 값 낙찰 ${formatCount(cell.mine.count)}, eatbid 값 낙찰 ${formatCount(cell.ours.count)}`;
+  if (cell.beforePass !== null)
+    return `${cell.monthText} ${BEFORE_PASS_WORD}, 내 값 낙찰 ${formatCount(cell.beforePass.mine.count)}, 미리 계산해 둔 eatbid 값 낙찰 ${formatCount(cell.beforePass.ours.count)}`;
+  return `${cell.monthText} ${gapText(cell.gap)}`;
+}
+
 function MonthColumn({ cell, unit }: { readonly cell: TrendMonth; readonly unit: number }) {
-  const spoken =
-    cell.gap === null
-      ? `${cell.monthText} 공고 ${formatCount(cell.placed)}, 내 값 낙찰 ${formatCount(cell.mine.count)}, eatbid 값 낙찰 ${formatCount(cell.ours.count)}`
-      : `${cell.monthText} ${gapText(cell.gap)}`;
+  const spoken = spokenOf(cell);
   return (
     <li className='grid min-w-0 content-end justify-items-center'>
       <span className='sr-only'>{spoken}</span>
@@ -67,7 +88,12 @@ function MonthColumn({ cell, unit }: { readonly cell: TrendMonth; readonly unit:
             <Bar count={cell.mine.count} unit={unit} tone='mine' />
             <Bar count={cell.ours.count} unit={unit} tone='ours' />
           </>
-        ) : null}
+        ) : cell.beforePass === null ? null : (
+          <>
+            <Bar count={cell.beforePass.mine.count} unit={unit} tone='before-mine' />
+            <Bar count={cell.beforePass.ours.count} unit={unit} tone='before' />
+          </>
+        )}
       </span>
       <span aria-hidden className='mt-2 grid justify-items-center'>
         <span className='text-label font-bold text-ink-1'>
@@ -77,7 +103,11 @@ function MonthColumn({ cell, unit }: { readonly cell: TrendMonth; readonly unit:
           {cell.monthText}
         </span>
         <span className='text-label text-ink-2 tabular-nums'>
-          {cell.gap === null ? `공고 ${formatCount(cell.placed)}` : gapText(cell.gap)}
+          {cell.gap === null
+            ? `공고 ${formatCount(cell.placed)}`
+            : cell.beforePass === null
+              ? gapText(cell.gap)
+              : BEFORE_PASS_WORD}
         </span>
       </span>
     </li>
@@ -96,9 +126,12 @@ export function MonthTrend({
   const highest = Math.max(
     1,
     ...trend.cells.map((cell) =>
-      cell.gap === null ? Math.max(cell.mine.count, cell.ours.count) : 0
+      cell.gap === null
+        ? Math.max(cell.mine.count, cell.ours.count)
+        : Math.max(cell.beforePass?.mine.count ?? 0, cell.beforePass?.ours.count ?? 0)
     )
   );
+  const hasBeforePass = trend.cells.some((cell) => cell.beforePass !== null);
   const unit = Math.min(UNIT_HEIGHT, PLOT_HEIGHT / highest);
   return (
     <section aria-labelledby={titleId} data-slot='month-trend' className='grid gap-4'>
@@ -120,6 +153,15 @@ export function MonthTrend({
               <span aria-hidden className='size-2.5 rounded-sm bg-brand' />
               eatbid 값 <b className='text-brand-strong'>{formatCount(trend.ours)}</b>
             </span>
+            {hasBeforePass ? (
+              <span data-slot='before-pass-legend' className='inline-flex items-center gap-1.5'>
+                <span aria-hidden className='flex gap-0.5'>
+                  <span className='size-2.5 rounded-sm bg-ink-3/35' />
+                  <span className='size-2.5 rounded-sm bg-brand/30' />
+                </span>
+                {BEFORE_PASS_WORD}
+              </span>
+            ) : null}
           </p>
         </div>
         <nav aria-label='달별 낙찰 기간' className='flex rounded-control bg-line p-1'>
