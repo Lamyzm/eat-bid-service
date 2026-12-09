@@ -1,9 +1,10 @@
 /**
  * @module 책임: 성적 화면의 두 조회(등록 사업장·사업장별 공고 장부)를 주입받아 실행하고, 사업장 없음·연결된 사업장 없음·조회 실패·
- * 성적(사업장마다 지난 석 달 판과 달별 추이)을 화면 상태 하나로 모은다.
+ * 성적(사업장 고르개와, 전체면 사업장마다 한 줄 요약·사업장 하나면 그 사업장의 지난 석 달 판과 달별 추이)을 화면 상태 하나로 모은다.
  *
  * 조회 함수를 주입받는 이유는 RSC의 서버 요청과 시험이 같은 조립을 지나게 하려는 것이다. 실패를 던지지 않고 상태로 돌려주는 이유는
  * 상태마다 사용자가 할 일이 달라서다. 장부는 진행 중인 달을 뺀 앞 12달을 읽는다 — 성적은 끝난 달만 세고, 12달 보기가 가장 길다.
+ * 사업장 하나를 고르면 그 사업장 장부만 읽는다. 사업장이 수십이어도 한 사업장 화면이 사업장 수만큼 느려지지 않게 한다.
  */
 import { Temporal } from '@eatbid/domain';
 
@@ -16,7 +17,9 @@ import {
   DEFAULT_TREND_MONTHS,
   TREND_MONTHS,
   buildReviewRoute,
+  type ReviewRoute,
   type ReviewSearch,
+  type TrendMonths,
   type TrendOption
 } from './_utils/review-search';
 
@@ -28,12 +31,34 @@ export interface BusinessBoard {
   readonly trend: TrendView;
 }
 
+/** 사업장 고르개의 칸 하나다. 첫 칸이 전체(`businessId` null)다. */
+export interface BusinessChoice {
+  readonly businessId: string | null;
+  readonly label: string;
+  readonly href: ReviewRoute;
+  readonly selected: boolean;
+}
+
+/** 전체 요약 표의 한 줄이다. 누르면 그 사업장으로 들어간다. */
+export interface SummaryRow {
+  readonly report: BusinessReport;
+  readonly href: ReviewRoute;
+}
+
+export type ReviewFocus =
+  | { readonly kind: 'all'; readonly rows: readonly SummaryRow[] }
+  | { readonly kind: 'business'; readonly board: BusinessBoard }
+  /** 주소의 사업장이 내 사업장 목록에 없다(지웠거나 잘못 옮겨 적은 주소). */
+  | { readonly kind: 'missing'; readonly allHref: ReviewRoute };
+
 export interface ReviewBoard {
   readonly kind: 'ready';
   /** 위 석 달 칸의 기간 "9월부터 11월"이다. */
   readonly rangeText: string;
   readonly trendOptions: readonly TrendOption[];
-  readonly businesses: readonly BusinessBoard[];
+  /** 사업장이 하나면 고를 것이 없어 비어 있다. */
+  readonly choices: readonly BusinessChoice[];
+  readonly focus: ReviewFocus;
   /** 제목 옆 "오늘 2026년 12월 7일 월요일"이다. */
   readonly todayText: string;
 }
@@ -56,8 +81,20 @@ interface Dependencies {
   }) => Promise<BusinessAuctionLedgerRead>;
 }
 
+interface LinkedBusiness {
+  readonly businessId: string;
+  readonly name: string;
+}
+
+type Selection =
+  | { readonly kind: 'all' }
+  | { readonly kind: 'business'; readonly business: LinkedBusiness }
+  | { readonly kind: 'missing' };
+
 /** 원본 업체로 이어진 사업장만 장부가 있다. 이름이 관측되지 않았으면 등록 순번으로 부른다(결과 화면과 같은 규칙). */
-function linkedBusinesses(read: Extract<MyBusinessesRead, { kind: 'businesses' }>) {
+function linkedBusinesses(
+  read: Extract<MyBusinessesRead, { kind: 'businesses' }>
+): readonly LinkedBusiness[] {
   return read.response.businesses.flatMap((business, index) =>
     business.supplier.kind === 'linked'
       ? [
@@ -88,6 +125,41 @@ export function reviewLedgerWindow(current: Temporal.PlainYearMonth): {
   };
 }
 
+/**
+ * 주소에 사업장이 없으면 사업장이 여럿일 때 전체, 하나뿐이면 그 사업장이다 — 하나뿐인데 전체 표를 먼저 보이면 같은 숫자를 한 번 더
+ * 눌러야 본다. 주소의 id가 목록에 없으면 `missing`이다. 목록과 정확히 같은 id만 받으므로 형식이 틀린 값이 서버로 가지 않는다.
+ */
+function selectionOf(businesses: readonly LinkedBusiness[], asked: string | null): Selection {
+  const only = businesses.length === 1 ? businesses[0] : undefined;
+  if (asked === null)
+    return only === undefined ? { kind: 'all' } : { kind: 'business', business: only };
+  const found = businesses.find((business) => business.businessId === asked);
+  return found === undefined ? { kind: 'missing' } : { kind: 'business', business: found };
+}
+
+function choicesOf(
+  businesses: readonly LinkedBusiness[],
+  selection: Selection,
+  months: TrendMonths
+): readonly BusinessChoice[] {
+  if (businesses.length < 2) return [];
+  const selectedId = selection.kind === 'business' ? selection.business.businessId : null;
+  return [
+    {
+      businessId: null,
+      label: '전체',
+      href: buildReviewRoute({ months, business: null }),
+      selected: selection.kind === 'all'
+    },
+    ...businesses.map((business) => ({
+      businessId: business.businessId,
+      label: business.name,
+      href: buildReviewRoute({ months, business: business.businessId }),
+      selected: business.businessId === selectedId
+    }))
+  ];
+}
+
 export async function loadReviewPage(dependencies: Dependencies): Promise<ReviewView> {
   try {
     const today = Temporal.PlainDate.from(dependencies.today);
@@ -97,9 +169,31 @@ export async function loadReviewPage(dependencies: Dependencies): Promise<Review
     if (listed.response.businesses.length === 0) return { kind: 'no-business' };
     const businesses = linkedBusinesses(listed);
     if (businesses.length === 0) return { kind: 'unlinked' };
+    const months = dependencies.search.months ?? DEFAULT_TREND_MONTHS;
+    const selection = selectionOf(businesses, dependencies.search.business);
+    const period = reportPeriod(current);
+    // 기간 고르개는 주소의 사업장을 그대로 싣는다. 사업장이 하나뿐인 화면은 사업장 없는 주소를 유지한다.
+    const asked = selection.kind === 'business' ? dependencies.search.business : null;
+    const base = {
+      kind: 'ready' as const,
+      rangeText: period.rangeText,
+      trendOptions: TREND_MONTHS.map((option) => ({
+        months: option,
+        href: buildReviewRoute({ months: option, business: asked }),
+        selected: option === months
+      })),
+      choices: choicesOf(businesses, selection, months),
+      todayText: todayText(today)
+    };
+    const missing = {
+      ...base,
+      focus: { kind: 'missing', allHref: buildReviewRoute({ months, business: null }) }
+    } satisfies ReviewBoard;
+    if (selection.kind === 'missing') return missing;
     const window = reviewLedgerWindow(current);
+    const targets = selection.kind === 'all' ? businesses : [selection.business];
     const reads = await Promise.all(
-      businesses.map(async (business) => ({
+      targets.map(async (business) => ({
         business,
         read: await dependencies.readLedger({ businessId: business.businessId, ...window })
       }))
@@ -108,22 +202,30 @@ export async function loadReviewPage(dependencies: Dependencies): Promise<Review
     const ledgers = reads.flatMap(({ business, read }) =>
       read.kind === 'ledger' ? [{ ...business, rows: read.response.rows }] : []
     );
-    if (ledgers.length === 0) return { kind: 'unlinked' };
-    const period = reportPeriod(current);
-    const months = dependencies.search.months ?? DEFAULT_TREND_MONTHS;
+    if (selection.kind === 'all') {
+      if (ledgers.length === 0) return { kind: 'unlinked' };
+      return {
+        ...base,
+        focus: {
+          kind: 'all',
+          rows: ledgers.map((ledger) => ({
+            report: presentReport(ledger, period, current),
+            href: buildReviewRoute({ months, business: ledger.businessId })
+          }))
+        }
+      };
+    }
+    const ledger = ledgers[0];
+    if (ledger === undefined) return businesses.length === 1 ? { kind: 'unlinked' } : missing;
     return {
-      kind: 'ready',
-      rangeText: period.rangeText,
-      trendOptions: TREND_MONTHS.map((option) => ({
-        months: option,
-        href: buildReviewRoute(option),
-        selected: option === months
-      })),
-      businesses: ledgers.map((ledger) => ({
-        report: presentReport(ledger, period, current),
-        trend: presentTrend(ledger.rows, current, months)
-      })),
-      todayText: todayText(today)
+      ...base,
+      focus: {
+        kind: 'business',
+        board: {
+          report: presentReport(ledger, period, current),
+          trend: presentTrend(ledger.rows, current, months)
+        }
+      }
     };
   } catch {
     return { kind: 'failed' };
