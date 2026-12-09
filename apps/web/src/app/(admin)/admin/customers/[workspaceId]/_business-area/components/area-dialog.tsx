@@ -105,12 +105,8 @@ export function AreaDialog({
   // 바뀐 것이 없으면 저장하지 않는다 — 같은 지역을 다시 저장하면 정한 시각만 바뀐다.
   const unchanged =
     chosen.length === current.length && current.every((area) => picked.has(area.codeValueId));
-  const saveLabel =
-    chosen.length > 0
-      ? `지역 ${chosen.length}곳 저장`
-      : current.length > 0
-        ? '지역 지우기'
-        : '저장';
+  // 고른 것을 모두 빼고 저장하면 운영자 지역을 지운다. 그때만 단추가 그 일을 말한다.
+  const saveLabel = chosen.length === 0 && current.length > 0 ? '지역 지우기' : '저장';
 
   return (
     <Dialog
@@ -154,7 +150,7 @@ export function AreaDialog({
           className='flex min-h-10 flex-wrap items-center gap-1.5'
         >
           <span id={`${id}-picked`} className='text-label text-ink-3 tabular-nums'>
-            고른 지역 {chosen.length}
+            지역 {chosen.length}곳
           </span>
           {chosen.map((area) => (
             <Button
@@ -162,7 +158,7 @@ export function AreaDialog({
               variant='outline'
               size='sm'
               onClick={() => toggle(area, false)}
-              aria-label={`${named(area)} 빼기`}
+              aria-label={`${named(area)} 지우기`}
             >
               {named(area)}
               <Icons.close aria-hidden className='size-4 text-ink-3' />

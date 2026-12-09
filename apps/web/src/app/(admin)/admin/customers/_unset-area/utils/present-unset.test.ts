@@ -19,7 +19,7 @@ describe('지역 정할 사업장 줄의 말', () => {
 
   test('명단에 없는 번호와 기록이 끊긴 업체를 다른 원인으로 적는다', () => {
     expect(unsetCauseText('unobserved')).toBe('투찰 기록에서 아직 못 찾음');
-    expect(unsetCauseText('linked')).toBe('지난 12달 투찰 없음');
+    expect(unsetCauseText('linked')).toBe('최근 12개월 투찰 없음');
     expect(unsetCauseText('conflict')).toBe('eaT 업체가 둘');
   });
 

@@ -83,7 +83,7 @@ export function UnsetAreaBand({ today }: { readonly today: Temporal.PlainDate })
             aria-controls='unset-area-rows'
             onClick={() => setExpanded((before) => !before)}
           >
-            {expanded ? '접기' : `나머지 ${hidden}곳 보기`}
+            {expanded ? '접기' : '더보기'}
           </Button>
         </div>
       )}

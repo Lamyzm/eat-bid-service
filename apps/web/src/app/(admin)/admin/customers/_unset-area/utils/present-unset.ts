@@ -16,7 +16,7 @@ export function unsetCauseText(supplier: OperatorUnsetBusiness['supplier']): str
     case 'unobserved':
       return '투찰 기록에서 아직 못 찾음';
     case 'linked':
-      return '지난 12달 투찰 없음';
+      return '최근 12개월 투찰 없음';
     case 'conflict':
       return 'eaT 업체가 둘';
   }

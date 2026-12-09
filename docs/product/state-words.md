@@ -76,8 +76,8 @@ interface StateEntry {
 | `value.pass-ending` | 칸 | 12-15 만료 | `연장 문의` + 연락처 + 입금 계좌(값 아래 칩, 만료일 7일 안) | 없음 | 없음 |
 | `value.not-yet` | 블록 | 아직 계산 전이에요 | 학교 이름 | 한 번 | 확장 옛 표지(`not-computed`) |
 | `value.not-offered` | 블록 | 이 공고는 값을 드리지 않아요 | 학교 이름 · `하한율 88%` | 한 번 | 없음 |
-| `business.checking` | 블록 | 이 사업장은 확인 중이에요 | `담당자가 연락드려요` | 한 번 | 없음 |
-| `business.checking-some` | 칸 | 사업장 N곳은 확인 중이에요 | 상호 목록(`청솔푸드 · 2번 사업장` — 상호가 없으면 값 칸과 같은 `N번 사업장`) · `담당자가 연락드려요` | 없음 | 없음(아는 지역 목록만 그리고 빠진 사업장을 말하지 않음) |
+| `business.checking` | 블록 | 이 사업장은 확인 중이에요 | `담당자가 연락드릴게요` | 한 번 | 없음 |
+| `business.checking-some` | 칸 | 사업장 N곳은 확인 중이에요 | 상호 목록(`청솔푸드 · 2번 사업장` — 상호가 없으면 값 칸과 같은 `N번 사업장`) · `담당자가 연락드릴게요` | 없음 | 없음(아는 지역 목록만 그리고 빠진 사업장을 말하지 않음) |
 | `business.other-owner` | 블록 | 이 사업장 값은 다른 계정에서 받고 있어요 | 연락처 | 한 번 | 없음 |
 | `firm.unobserved` | 블록 | 이 사업자번호의 투찰 기록을 아직 못 찾았어요 | 단추 `번호 다시 넣기` + 연락처 | 한 번 | web `개찰 기록 미연결` |
 | `eatbid.sign-in` | 블록 | eatbid 로그인이 필요해요 | 단추 `eatbid 로그인` | 없음 | 단추만 |
@@ -120,7 +120,7 @@ interface StateEntry {
 | `pass.ended` | 이용권 만료 · 만료일 | `value.pass-ended` | 연장 또는 이용권 발급 |
 | `pass.ending` | 만료 7일 전 · 만료일 | 값 + `value.pass-ending` 칩 | 연장 |
 | `firm.unobserved` | 투찰 기록에서 아직 못 찾음(명단에 한 번도 없는 번호) | `firm.unobserved` | 번호 확인 |
-| `area.unset` | 넣을 지역 모름(지난 12달 투찰도 운영자가 정한 지역도 없음) | `business.checking`(모든 사업장) · `business.checking-some`(일부) | 지역 정하기 |
+| `area.unset` | 지역 정하지 않음(지난 12달 투찰도 운영자가 정한 지역도 없음) | `business.checking`(모든 사업장) · `business.checking-some`(일부) | 지역 정하기 |
 | `firm.ambiguous` | eaT 업체가 둘 | `business.checking` | 업체 확정 |
 | `owner.undecided` | 같은 번호 · 고객 N(연결 계정 정하기 전, 새로 등록한 쪽) | `business.checking` | 연결 계정 정하기(ADR 0089 결정 3) |
 | `owner.other` | 연결 계정 · 고객 N | `business.other-owner` | 잘못이면 `연결 바꾸기` |

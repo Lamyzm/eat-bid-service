@@ -43,11 +43,11 @@ export function qualifiedAreaName(area: EligibilityArea, index: SidoIndex): stri
 export function sourceTag(source: OperatorBusinessArea['source']): { text: string; tone: Tone } {
   switch (source) {
     case 'past-bids':
-      return { text: '지난 12달 투찰', tone: 'neutral' };
+      return { text: '최근 12개월 투찰', tone: 'neutral' };
     case 'operator':
       return { text: '운영자가 정함', tone: 'brand' };
     case 'unset':
-      return { text: '넣을 지역 모름', tone: 'caution' };
+      return { text: '정하지 않음', tone: 'caution' };
   }
 }
 

@@ -16,7 +16,7 @@ const busan = { all: area('26000', '부산/전체'), parts: [area('26440', '부�
 
 describe('넣을 지역 판의 말', () => {
   test('지역 모름만 할 일 색이고 나머지 출처는 사실로 적는다', () => {
-    expect(sourceTag('unset')).toEqual({ text: '넣을 지역 모름', tone: 'caution' });
+    expect(sourceTag('unset')).toEqual({ text: '정하지 않음', tone: 'caution' });
     expect(sourceTag('past-bids').tone).toBe('neutral');
   });
 
