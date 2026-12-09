@@ -27,7 +27,7 @@ review_trigger: new-state-code-or-illustration-set-change
    | 단 | 어디 | 그림 | 예 |
    |---|---|---|---|
    | 전체 화면 | web 라우트 전체 | 그 상태만의 큰 그림(움직일 수 있음) | 404 · 500 · 오프라인 · 점검 |
-   | 화면 안 블록 | 카드·패널·빈 목록 | 중간 크기 그림 | 이용권 기다리는 중 · 계산 전 · 빈 목록 · 권한 없음 · 확장 패널 상태 |
+   | 화면 안 블록 | 카드·패널·빈 목록 | 중간 크기 그림 | 이용권 발급 대기 · 계산 전 · 빈 목록 · 권한 없음 · 확장 패널 상태 |
    | 칸·줄 | 표 칸, 입력 아래, 토스트 | 작은 아이콘이나 색과 글 | 명단 읽기 실패 · 저장 실패 |
 
 6. **그림 묶음은 G다**(시안 ⑫, §4). 2026-12-09 사용자: Lucide는 딱딱하다, 움직임이 있으면 좋겠다, 토스페이스도 같이 쓰자. 같은 날 정할 것을
@@ -45,7 +45,7 @@ interface StateEntry {
   weight: 'page' | 'block' | 'cell';
   label: string;                // 표 칸·칩에 들어가는 짧은 말(명사형)
   title: string;                // 무슨 일 — 한 문장(해요체)
-  detail?: (facts) => string;   // 사실이 있을 때만 (마지막 날, 학교 이름, 하한율, 참조 번호)
+  detail?: (facts) => string;   // 사실이 있을 때만 (만료일, 학교 이름, 하한율, 참조 번호)
   action?: { kind: 'retry' | 'sign-in' | 'open-site' | 'register' | 'go-home' | 'back' | 'contact'; label: string };
   art: ArtKey;                  // 그림 열쇠. 그림 파일과의 대응은 web·확장이 각자(번들이 다르므로)
   motion: 'none' | 'once' | 'loop' | 'shake-twice';
@@ -71,9 +71,9 @@ interface StateEntry {
 | `block.empty.*` | 블록 | 화면마다 한 줄(`이번 달 개찰된 공고가 아직 없어요`) | 할 일이 있을 때만 | 한 번 | EmptyState 문구가 화면마다 |
 | `block.no-business` | 블록 | 등록한 사업장이 없어요 | 단추 `사업장 등록` | 한 번 | 같은 블록이 다섯 화면에 복제 |
 | `loading` | 블록·칸 | 불러오는 중이에요 | — | 계속(10초 넘으면 `read-failed`) | "불러오는 중"·"…중이에요"·skeleton 이름 없음 |
-| `value.pass-waiting` | 블록 | 이용권 기다리는 중 | `입금 확인 뒤 열려요` + 연락처 | 한 번 | 확장 옛 표지(`outside-pass`) |
-| `value.pass-ended` | 블록 | 이용권이 끝났어요 | `마지막 날 12-01` + 연락처 | 한 번 | 없음 |
-| `value.pass-ending` | 칸 | 이용권 마지막 날 12-15 | `연장 문의` + 연락처(값 아래 칩, 마지막 날 7일 안) | 없음 | 없음 |
+| `value.pass-waiting` | 블록 | 이용권 발급 대기 | `입금 확인 뒤 열려요` + 연락처 | 한 번 | 확장 옛 표지(`outside-pass`) |
+| `value.pass-ended` | 블록 | 이용권이 만료됐어요 | `만료일 12-01` + 연락처 | 한 번 | 없음 |
+| `value.pass-ending` | 칸 | 이용권 만료일 12-15 | `연장 문의` + 연락처(값 아래 칩, 만료일 7일 안) | 없음 | 없음 |
 | `value.not-yet` | 블록 | 아직 계산 전이에요 | 학교 이름 | 한 번 | 확장 옛 표지(`not-computed`) |
 | `value.not-offered` | 블록 | 이 공고는 값을 드리지 않아요 | 학교 이름 · `하한율 88%` | 한 번 | 없음 |
 | `business.checking` | 블록 | 이 사업장은 확인 중이에요 | `운영자가 연락드려요` | 한 번 | 없음 |
@@ -88,7 +88,7 @@ interface StateEntry {
 | `cell.read-failed` | 칸 | {무엇}을 불러오지 못했어요 | `다시 시도` 글 단추 | 없음 | 화면마다 |
 | `cell.save-failed` | 칸 | 저장하지 못했어요 | `다시 시도` | 없음 | "…못했습니다. 잠시 뒤…" 등 |
 
-- `이용권이 없어요`는 쓰지 않는다. 이용권이 없는 고객은 `value.pass-waiting`(받은 적 없음)과 `value.pass-ended`(끝남)로 갈린다.
+- `이용권이 없어요`는 쓰지 않는다. 이용권이 없는 고객은 `value.pass-waiting`(받은 적 없음)과 `value.pass-ended`(만료)로 갈린다.
 - 확장 `forbidden`(HTTP 403, 세션·소유 문제)은 이용권 상태와 합치지 않는다. 합치면 이용권 있는 고객에게 이용권 글이 뜬다.
 - 확장 패널 머리는 **사업장 상호와 로그인한 본인 메일**(가리지 않음)이다. 운영자가 붙인 고객 이름은 보이지 않는다. 2026-12-09 사고는
   "어느 계정으로 로그인했나"를 몰라 생겼다.
@@ -107,13 +107,13 @@ interface StateEntry {
 
 | 원인 코드 | 운영자 글 | 고객에게 | 운영자 할 일 |
 |---|---|---|---|
-| `pass.waiting` | 이용권 기다리는 중(이력 없음) | `value.pass-waiting` | 이용권 주기 |
-| `pass.ended` | 이용권 끝남 · 마지막 날 | `value.pass-ended` | 연장 또는 이용권 주기 |
-| `pass.ending` | 7일 안에 끝남 · 마지막 날 | 값 + `value.pass-ending` 칩 | 연장 |
+| `pass.waiting` | 이용권 발급 대기(이력 없음) | `value.pass-waiting` | 이용권 발급 |
+| `pass.ended` | 이용권 만료 · 만료일 | `value.pass-ended` | 연장 또는 이용권 발급 |
+| `pass.ending` | 7일 안 만료 · 만료일 | 값 + `value.pass-ending` 칩 | 연장 |
 | `firm.unobserved` | 투찰 기록에서 아직 못 찾음(명단에 한 번도 없는 번호) | `firm.unobserved` | 번호 확인 |
 | `firm.ambiguous` | eaT 업체가 둘 | `business.checking` | 업체 확정 |
-| `owner.undecided` | 같은 번호 · 고객 N(주인 정하기 전, 새로 등록한 쪽) | `business.checking` | 번호 주인 정하기(ADR 0089 결정 3) |
-| `owner.other` | 다른 고객 몫 · 고객 N | `business.other-owner` | 잘못이면 `주인 바꾸기` |
+| `owner.undecided` | 같은 번호 · 고객 N(대표 계정 지정 전, 새로 등록한 쪽) | `business.checking` | 번호 대표 계정 지정(ADR 0089 결정 3) |
+| `owner.other` | 다른 고객 몫 · 고객 N | `business.other-owner` | 잘못이면 `대표 계정 변경` |
 | `auction.floor-88` | 하한율 88% 공고 | `value.not-offered` | — |
 | `auction.not-collected` | 공고 수집 전 · 마감 지남 | `value.not-yet` | — |
 | `value.pending` | 값 없음(기초금액 없음 · 시장 회차 부족) | `value.not-yet` | — |
@@ -122,7 +122,7 @@ interface StateEntry {
 | `check.failed` | 판정 실패 | `page.failed`·`block.read-failed` + 참조 번호 | 서버 기록 확인 |
 
 - `value.formula`의 세 갈래는 build 기록의 계산한 업체 집합과 학습 기억이 모자라 건너뛴 업체 집합에서 가른다(ADR 0089 결정 6).
-- 같은 번호의 주인 쪽 고객에게는 아무것도 보이지 않는다. 누가 같은 번호를 넣었다는 사실을 드러내지 않는다.
+- 같은 번호의 대표 계정 쪽 고객에게는 아무것도 보이지 않는다. 누가 같은 번호를 넣었다는 사실을 드러내지 않는다.
 
 ## 4. 그림 후보 (2026-12-09 실측, 시안 ⑦)
 
@@ -173,5 +173,5 @@ interface StateEntry {
 2. `value.not-offered`를 따로 둔다(사용자 결정 E2). 기다려도 안 오는 값을 "계산 전"이라고 하면 거짓이라서다.
 3. 연락처는 운영자 전화번호다(사용자 결정 D). 운영 설정에서 넣고 비어 있으면 그리지 않는다. 카카오톡 채널·메일은 쓰지 않는다.
 
-남은 것: 기다리는 중·끝남·7일 안 상태에 **입금 계좌를 보일지는 사용자 결정 대기**다. 보인다면 계좌는 운영 설정에서 오고, 금액은 요금이 정해질 때까지
+남은 것: 발급 대기·만료·7일 안 상태에 **입금 계좌를 보일지는 사용자 결정 대기**다. 보인다면 계좌는 운영 설정에서 오고, 금액은 요금이 정해질 때까지
 보이지 않는다.

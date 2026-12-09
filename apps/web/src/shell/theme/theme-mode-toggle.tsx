@@ -59,10 +59,10 @@ export function ThemeModeToggle() {
         }
       >
         <Icons.brightness />
-        <span className='sr-only'>화면 밝기 바꾸기</span>
+        <span className='sr-only'>화면 모드 바꾸기</span>
       </TooltipTrigger>
       <TooltipContent>
-        화면 밝기 바꾸기 <Kbd>⌘⇧D</Kbd> <Kbd>D D</Kbd>
+        화면 모드 바꾸기 <Kbd>⌘⇧D</Kbd> <Kbd>D D</Kbd>
       </TooltipContent>
     </Tooltip>
   );

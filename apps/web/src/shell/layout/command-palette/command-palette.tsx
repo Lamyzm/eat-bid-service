@@ -103,7 +103,7 @@ export function CommandPaletteRoot({
         open={open}
         onOpenChange={handleOpenChange}
         title='명령 검색'
-        description='화면 이동과 화면 밝기 명령을 찾아요.'
+        description='화면 이동과 화면 모드 명령을 찾아요.'
       >
         <Command label='명령 검색어'>
           <CommandInput aria-label='명령 검색어' placeholder='명령 찾기…' autoFocus />

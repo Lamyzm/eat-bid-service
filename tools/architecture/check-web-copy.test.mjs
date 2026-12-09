@@ -31,7 +31,8 @@ test("`하한 미달`은 띄어 쓴 꼴만 막고 쓰는 말 `하한미달`은 �
   assert.equal(forbiddenWord("넣은 값이 하한 미달"), "하한 미달");
   assert.equal(forbiddenWord("하한미달 3건"), undefined);
   assert.equal(forbiddenWord("명암 모드 전환"), "명암");
-  assert.equal(forbiddenWord("화면 밝기"), undefined);
+  assert.equal(forbiddenWord("화면 밝기 바꾸기"), "화면 밝기");
+  assert.equal(forbiddenWord("화면 모드"), undefined);
 });
 
 test("확장 사이드 패널 글도 같은 사전으로 보고 옛 위반 목록에 없으면 실패한다", () => {
