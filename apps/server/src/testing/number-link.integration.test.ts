@@ -24,7 +24,7 @@ const CHEONGSOL = MY_SUPPLIER_PARTY_ID;
 const OTTOGI = 7703n;
 
 const migrationFile = new URL(
-  "../../../../packages/db/drizzle/20261209044005_learned_pick_designation_and_number_link/migration.sql",
+  "../../../../packages/db/drizzle/20261209060148_learned_pick_designation_and_number_link/migration.sql",
   import.meta.url,
 );
 /** 마이그레이션의 마지막 문장(옛 스위치 옮기기)이다. 스위치 줄을 심은 뒤 같은 문장을 다시 돌려 옮김을 본다. */

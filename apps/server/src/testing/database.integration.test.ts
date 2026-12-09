@@ -249,6 +249,18 @@ describe("owner 범위 PostgreSQL 경계", () => {
         order by relation.relname
       `).toEqual<object[]>([
         {
+          sequence_name: "account_pass_account_pass_id_seq",
+          has_usage: false,
+          has_select: false,
+          has_update: false,
+        },
+        {
+          sequence_name: "account_pass_event_account_pass_event_id_seq",
+          has_usage: false,
+          has_select: false,
+          has_update: false,
+        },
+        {
           sequence_name: "auction_amount_assignment_auction_amount_assignment_id_seq",
           has_usage: false,
           has_select: false,
