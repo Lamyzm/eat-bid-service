@@ -5,7 +5,7 @@ import { runTag } from "./tag.mjs";
 
 async function main() {
   const command = process.argv[2];
-  if (command === "pr") return runPullRequest();
+  if (command === "pr") return runPullRequest({ args: process.argv.slice(3) });
   if (command === "argo-smoke") return runArgoSmoke();
   if (command === "tag") return runTag();
   throw new Error(`Unknown workflow command: ${command ?? "missing"} (pr | tag | argo-smoke)`);
