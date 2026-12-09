@@ -15,6 +15,8 @@ import { DrizzleOperatorGrantReader } from "../../modules/account/infrastructure
 import type { OperatorGrantReader } from "../auth/operator-grant-reader";
 import { DrizzleRegisteredBusinessReader } from "../../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import type { RegionPreferenceRepository } from "../../modules/account/application/region-preference-repository";
+import type { ContactRepository } from "../../modules/account/application/contact-repository";
+import { DrizzleContactRepository } from "../../modules/account/infrastructure/drizzle/drizzle-contact-repository";
 import { DrizzleRegionPreferenceRepository } from "../../modules/account/infrastructure/drizzle/drizzle-region-preference-repository";
 import type { FilterCombinationRepository } from "../../modules/account/application/filter-combination-repository";
 import { DrizzleFilterCombinationRepository } from "../../modules/account/infrastructure/drizzle/drizzle-filter-combination-repository";
@@ -97,6 +99,7 @@ import {
   AREA_ANALYSIS_READER,
   READ_SNAPSHOT,
   REGION_PREFERENCE_REPOSITORY,
+  CONTACT_REPOSITORY,
   REGISTERED_BUSINESS_READER,
   UNIT_OF_WORK,
   ANALYSIS_CONDITION_OPTIONS_READER,
@@ -125,6 +128,7 @@ export interface DatabaseModuleOverrides {
   readonly accountRepository?: AccountRepository;
   readonly operatorGrantReader?: OperatorGrantReader;
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
+  readonly contactRepository?: ContactRepository;
   readonly filterCombinationRepository?: FilterCombinationRepository;
   readonly accountPassStore?: AccountPassStore;
   readonly marketSeatAdminStore?: MarketSeatAdminStore;
@@ -318,6 +322,12 @@ export class DatabaseModule {
           overrides.regionPreferenceRepository ?? new DrizzleRegionPreferenceRepository(connection.database),
       },
       {
+        provide: CONTACT_REPOSITORY,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): ContactRepository =>
+          overrides.contactRepository ?? new DrizzleContactRepository(connection.database),
+      },
+      {
         provide: ELIGIBILITY_AREA_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): EligibilityAreaReader =>
@@ -409,6 +419,7 @@ export class DatabaseModule {
         ACCOUNT_REPOSITORY,
         OPERATOR_GRANT_READER,
         REGION_PREFERENCE_REPOSITORY,
+        CONTACT_REPOSITORY,
         FILTER_COMBINATION_REPOSITORY,
         ACCOUNT_PASS_STORE,
         MARKET_SEAT_ADMIN_STORE,

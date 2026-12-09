@@ -10,6 +10,7 @@ import {
   IconBrandGithub,
   IconBrandTwitter,
   IconBrightness,
+  IconBuildingBank,
   IconCalendar,
   IconCheck,
   IconChecks,
@@ -187,6 +188,7 @@ export const Icons = {
   palette: IconPalette,
 
   // Commerce / Plans
+  bank: IconBuildingBank,
   billing: IconCreditCard,
   creditCard: IconCreditCard,
   product: IconBox,

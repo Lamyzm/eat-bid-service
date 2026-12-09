@@ -51,6 +51,13 @@ function show(next: Partial<AccountSessionView>, returnPath?: string) {
       }).queryKey,
       { businesses: registered }
     );
+    client.setQueryData(
+      accountQueries.contactPhone({
+        principalId: next.session.principalId,
+        workspaceId: next.session.workspace.workspaceId
+      }).queryKey,
+      { phoneNumber: null }
+    );
   }
   return render(
     <QueryClientProvider client={client}>
@@ -123,7 +130,8 @@ describe('설정 화면 상태', () => {
 
   test('저장된 주소는 입력에 복원되고 미설정 등록은 빈 입력으로 남는다', () => {
     const screen = show({ session: active, principalId: active.principalId });
-    const addresses = [...screen.container.querySelectorAll('input')].slice(1);
+    // 앞 두 칸은 등록 칸(사업자등록번호·전화번호)이고 그 뒤가 사업장마다의 주소 칸이다.
+    const addresses = [...screen.container.querySelectorAll('input')].slice(2);
 
     expect(addresses.map((input) => (input as HTMLInputElement).value)).toEqual([
       '서울특별시 중구 세종대로 110',
