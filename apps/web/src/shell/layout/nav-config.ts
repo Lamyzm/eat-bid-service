@@ -36,6 +36,20 @@ export const mainMenu: readonly NavItem[] = [
 ];
 
 /**
+ * 운영자에게만 보이는 메뉴다. 메뉴 넷 오른쪽 세로 구분선 뒤에 선다(admin-area §4). 운영자인지는 세션이 답하므로 이 목록을 그리는
+ * 자리는 세션을 읽는 계정 쪽 leaf다 — 위 머리는 세션을 모른다.
+ */
+export const operatorMenu: readonly NavItem[] = [{ title: '운영', url: '/admin/customers' }];
+
+/**
+ * `운영` 아래 탭이다. 시안은 `고객`·`중복 투찰`·`설정` 셋이지만 주소가 있는 탭만 둔다. 나머지는 그 화면을 만드는 변경이 더한다.
+ */
+export const adminTabs: readonly NavItem[] = [
+  { title: '고객', url: '/admin/customers' },
+  { title: '설정', url: '/admin/settings' }
+];
+
+/**
  * 내 계정 아래 탭이다. 시안은 `사업장`·`지역·품목 이용권`·`확장 연결` 셋이지만, 주소가 있는 탭만 둔다.
  * 이용권(#316)과 확장 연결(#317)은 그 화면을 만드는 변경이 주소와 함께 이 목록에 더한다.
  */

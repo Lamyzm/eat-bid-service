@@ -42,8 +42,7 @@ export function firmName(firm: SupplierFirm): string {
 /**
  * `경남/김해시`는 `김해시`로, `경남/전체`는 `경남`으로 줄인다. 자르는 규칙은 라벨의 `/` 하나뿐이고 낱말은 바꾸지 않는다.
  *
- * 이름이 없는 지역은 코드를 내보이지 않는다. 자리 화면(`seats/_lib/seat-text.ts`)은 운영자가 eaT에서 찾도록 코드를 그대로
- * 보이지만, 여기는 업체 이름 옆에 붙는 문장이라 숫자가 끼면 읽히지 않는다.
+ * 이름이 없는 지역은 코드를 내보이지 않는다. 업체 이름 옆에 붙는 문장이라 숫자가 끼면 읽히지 않는다.
  */
 export function areaText(area: Area): string {
   if (area.label === null) return '지역 확인 안 됨';
