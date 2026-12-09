@@ -179,7 +179,8 @@ export async function loadReviewPage(dependencies: Dependencies): Promise<Review
   try {
     const today = Temporal.PlainDate.from(dependencies.today);
     const current = today.toPlainYearMonth();
-    const firm = dependencies.operator == null ? null : browseTargetOf(dependencies.search.firm ?? null);
+    const firm =
+      dependencies.operator == null ? null : browseTargetOf(dependencies.search.firm ?? null);
     if (dependencies.operator != null && firm !== null && firm.kind !== 'own') {
       const months = dependencies.search.months ?? DEFAULT_TREND_MONTHS;
       const period = reportPeriod(current);

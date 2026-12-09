@@ -104,7 +104,8 @@ describe('성적 화면 운영자 업체 둘러보기 조립', () => {
     expect(focus.head).toMatchObject({
       name: '물금유통',
       businessNumber: '900-00-00016',
-      sameNumber: []
+      sameNumber: [],
+      sameNumberUnchecked: false
     });
     // 합계 줄과 달 줄이 어떤 값으로 셈했는지 값 종류를 따로 싣는다. 값이 계산 전인 공고는 어느 쪽에도 세지 않는다.
     expect(focus.board.valueKinds).toEqual({
@@ -170,7 +171,7 @@ describe('성적 화면 운영자 업체 둘러보기 조립', () => {
     expect([focus.head.name, focus.head.businessNumber]).toEqual(['900-00-00016', null]);
   });
 
-  test('같은 번호 업체 검색이 실패해도 업체 판은 선다', async () => {
+  test('같은 번호 업체 검색이 실패해도 업체 판은 서고, 같은 번호 업체를 확인하지 못했다고 든다', async () => {
     const view = await loadReviewPage({
       search: { months: null, business: null, firm: '7701' },
       today: '2026-12-07',
@@ -184,7 +185,9 @@ describe('성적 화면 운영자 업체 둘러보기 조립', () => {
       }
     });
     const focus = firmFocus(view);
-    expect(focus.kind === 'firm' && focus.head.sameNumber).toEqual([]);
+    if (focus.kind !== 'firm') throw new Error('업체 판이어야 한다.');
+    // 빈 목록을 "이 업체 하나뿐"으로 읽지 않게 확인하지 못한 것을 따로 든다.
+    expect([focus.head.sameNumber, focus.head.sameNumberUnchecked]).toEqual([[], true]);
   });
 
   test('없는 업체 번호는 업체를 못 찾은 상태이고, 형식이 틀린 번호는 서버에 묻지 않는다', async () => {

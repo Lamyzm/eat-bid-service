@@ -13,7 +13,11 @@ import type {
 import { firmName, presentFirmOption } from '@/capabilities/operator-firm-browse';
 import { businessNumberDisplay } from '@/shared/lib/business-number-display';
 
-import { buildReviewRoute, type ReviewRoute, type TrendMonths } from '@/app/(workspace)/review/_utils/review-search';
+import {
+  buildReviewRoute,
+  type ReviewRoute,
+  type TrendMonths
+} from '@/app/(workspace)/review/_utils/review-search';
 
 export interface SameNumberFirm {
   readonly firmId: string;
@@ -30,8 +34,13 @@ export interface FirmHead {
   readonly name: string;
   /** "123-45-67890"이다. 관측된 번호가 없거나, 이름이 없어 번호가 이미 이름 자리에 섰으면 null이다. */
   readonly businessNumber: string | null;
-  /** 같은 사업자번호로 투찰한 eaT 업체 전부(이 업체 포함)다. 이 업체 하나뿐이면 비어 있다. */
+  /** 같은 사업자번호로 투찰한 eaT 업체 전부(이 업체 포함)다. 이 업체 하나뿐이거나 확인하지 못했으면 비어 있다. */
   readonly sameNumber: readonly SameNumberFirm[];
+  /**
+   * 같은 번호 업체 검색이 실패했다. 빈 목록을 "이 업체 하나뿐"으로 읽으면 번호 하나가 eaT 업체 둘로 이어진 사실이 소리 없이 사라지므로
+   * 확인하지 못했다는 것을 따로 든다.
+   */
+  readonly sameNumberUnchecked: boolean;
 }
 
 /** eatbid 값이 선 공고를 값 종류로 나눈 수다. 운영자 판만 학습 값과 계산식 값을 가른다(ADR 0089 결정 7). */
@@ -77,9 +86,11 @@ export function presentValueKinds(
 
 export function presentFirmHead(
   ledger: OperatorFirmLedgerV1Response,
-  candidates: readonly OperatorFirmCandidate[],
+  /** 같은 번호 업체 검색 결과다. 검색이 실패했으면 null이다. */
+  found: readonly OperatorFirmCandidate[] | null,
   months: TrendMonths
 ): FirmHead {
+  const candidates = found ?? [];
   const firm = ledger.firm;
   const number = firm.businessNumber;
   const same =
@@ -95,6 +106,7 @@ export function presentFirmHead(
     name: firmName(firm),
     businessNumber:
       number === null || firm.supplierLabel === null ? null : businessNumberDisplay(number),
+    sameNumberUnchecked: number !== null && found === null,
     sameNumber:
       withSelf.length < 2
         ? []

@@ -24,22 +24,33 @@ function Tally({ tally }: { readonly tally: WinTally }) {
 
 function MonthRow({
   cell,
-  note
+  note,
+  link
 }: {
   readonly cell: TrendMonth;
   readonly note: ReactNode;
+  readonly link: boolean;
 }) {
+  const label = (
+    <>
+      {cell.yearText === null ? null : <span className='mr-1'>{cell.yearText}</span>}
+      {cell.monthText}
+    </>
+  );
   return (
     <tr className='h-11'>
       <th scope='row' className='pl-4 text-start font-semibold'>
-        <Link
-          href={`/today?month=${cell.month}`}
-          aria-label={`${cell.yearText ?? ''}${cell.yearText === null ? '' : ' '}${cell.monthText} 결과`}
-          className='text-brand-strong hover:underline'
-        >
-          {cell.yearText === null ? null : <span className='mr-1'>{cell.yearText}</span>}
-          {cell.monthText}
-        </Link>
+        {link ? (
+          <Link
+            href={`/today?month=${cell.month}`}
+            aria-label={`${cell.yearText ?? ''}${cell.yearText === null ? '' : ' '}${cell.monthText} 결과`}
+            className='text-brand-strong hover:underline'
+          >
+            {label}
+          </Link>
+        ) : (
+          label
+        )}
       </th>
       {cell.gap === null ? (
         <>
@@ -88,10 +99,16 @@ function MonthRow({
 export function MonthTable({
   trend,
   name,
+  linkMonths = true,
   monthNote
 }: {
   readonly trend: TrendView;
   readonly name: string;
+  /**
+   * 달 이름을 결과 화면의 그 달로 잇는다. 결과 화면은 내 사업장만 보이므로 운영자가 남의 업체를 볼 때는 잇지 않는다 — 이으면 그 업체가
+   * 아니라 운영자 자신의 결과로 간다(#403).
+   */
+  readonly linkMonths?: boolean;
   /** 달 줄의 eatbid 값 칸 앞에 붙는 라벨이다. 운영자 판이 그 달의 값 종류를 붙인다(#403). */
   readonly monthNote?: (month: string) => ReactNode;
 }) {
@@ -122,7 +139,12 @@ export function MonthTable({
         </thead>
         <tbody className='divide-y divide-line'>
           {trend.cells.toReversed().map((cell) => (
-            <MonthRow key={cell.month} cell={cell} note={monthNote?.(cell.month) ?? null} />
+            <MonthRow
+              key={cell.month}
+              cell={cell}
+              note={monthNote?.(cell.month) ?? null}
+              link={linkMonths}
+            />
           ))}
         </tbody>
       </table>

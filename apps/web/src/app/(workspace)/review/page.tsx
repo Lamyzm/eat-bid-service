@@ -58,7 +58,10 @@ async function ReviewLoader({ searchParams }: Props) {
         getBusinessAuctionLedgerFromServer({ ...input, includeBeforePass: true }),
       // 운영자가 아니면 업체 조회를 보내지 않는다. 권한의 권위는 서버 guard다.
       operator: operator
-        ? { readFirmLedger: getOperatorFirmLedgerFromServer, searchFirms: searchOperatorFirmsFromServer }
+        ? {
+            readFirmLedger: getOperatorFirmLedgerFromServer,
+            searchFirms: searchOperatorFirmsFromServer
+          }
         : null
     }),
     operator ? readRecentChips() : Promise.resolve([])

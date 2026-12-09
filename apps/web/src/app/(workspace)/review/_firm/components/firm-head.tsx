@@ -18,13 +18,16 @@ export function FirmHeadLine({ head }: { readonly head: FirmHead }) {
         )}
         <span className='text-ink-2'>둘러보기</span>
       </p>
+      {head.sameNumberUnchecked ? (
+        <p className='text-label font-semibold text-caution'>같은 번호 업체를 확인하지 못했어요.</p>
+      ) : null}
       {head.sameNumber.length === 0 ? null : (
         <div
           role='group'
           aria-label='같은 사업자번호의 eaT 업체'
           className='flex flex-wrap items-center gap-2'
         >
-          <Badge variant='caution'>eaT 업체가 {head.sameNumber.length}곳</Badge>
+          <Badge variant='destructive'>eaT 업체가 둘</Badge>
           {head.sameNumber.map((firm) => (
             <Link
               key={firm.firmId}

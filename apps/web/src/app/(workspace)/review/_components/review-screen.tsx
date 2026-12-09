@@ -52,6 +52,7 @@ function BusinessCard({
         <MonthTable
           trend={board.trend}
           name={board.report.name}
+          linkMonths={kinds === undefined}
           monthNote={
             kinds === undefined
               ? undefined
@@ -68,7 +69,7 @@ function ReviewFocusView({ view }: { readonly view: ReviewBoard }) {
     case 'firm':
       return <BusinessCard board={view.focus.board} view={view} />;
     case 'firm-missing':
-      return <EmptyState title='이 업체의 투찰 기록을 찾지 못했어요.' />;
+      return <EmptyState title='이 업체 투찰 기록을 찾지 못했어요.' />;
     case 'all':
       return <BusinessSummary rows={view.focus.rows} rangeText={view.rangeText} />;
     case 'business':
