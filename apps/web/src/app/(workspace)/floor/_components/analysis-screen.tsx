@@ -2,10 +2,13 @@
  * @module 책임: 심화 분석 화면의 상태(분석·넣은 공고 없음·사업장 없음·원본 업체에 이어진 사업장 없음·조회 실패)를 하나씩 그린다. 분석은
  * 달별 투찰률 판을 첫 화면에 두고 그 아래 업체 표, 낙찰 값 분포, 접힌 하한선 분포와 도움말을 둔다.
  */
-import Link from 'next/link';
-
 import { formatCount } from '@/shared/lib/number-format';
-import { EmptyState } from '@/shared/ui/empty-state';
+import { ForbiddenNotice } from '@/capabilities/account';
+import {
+  NoBusinessNotice,
+  UnobservedFirmNotice
+} from '@/entities/business/components/business-notices';
+import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 
 import { BoardPanel } from '../_board/components/board-panel';
 import { FirmTable } from '../_firms/components/firm-table';
@@ -14,8 +17,6 @@ import type { AnalysisView } from '../load-analysis-page';
 import { AnalysisFrame } from './analysis-frame';
 import { AnalysisHelp } from './analysis-help';
 import { AnalysisPickerBar, PickGroup } from './analysis-pickers';
-
-const linkClass = 'text-body font-bold text-brand-strong hover:underline';
 
 export function AnalysisScreen({ view }: { readonly view: AnalysisView }) {
   if (view.kind === 'ready')
@@ -67,25 +68,24 @@ export function AnalysisScreen({ view }: { readonly view: AnalysisView }) {
   if (view.kind === 'no-business')
     return (
       <AnalysisFrame>
-        <EmptyState
-          title='등록한 사업장이 없어요.'
-          action={
-            <Link href='/setup' className={linkClass}>
-              사업장 등록하기
-            </Link>
-          }
-        />
+        <NoBusinessNotice />
+      </AnalysisFrame>
+    );
+  if (view.kind === 'forbidden')
+    return (
+      <AnalysisFrame>
+        <ForbiddenNotice />
       </AnalysisFrame>
     );
   if (view.kind === 'unlinked')
     return (
       <AnalysisFrame>
-        <EmptyState title='등록한 사업장의 eaT 투찰 기록을 아직 찾지 못했어요.' />
+        <UnobservedFirmNotice />
       </AnalysisFrame>
     );
   return (
     <AnalysisFrame>
-      <EmptyState title='심화 분석을 불러오지 못했어요.' />
+      <ReadFailure subject='심화 분석' />
     </AnalysisFrame>
   );
 }

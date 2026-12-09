@@ -60,6 +60,7 @@ export type AnalysisView =
   | { readonly kind: 'no-area'; readonly businessName: string; readonly pickers: AnalysisPickers }
   | { readonly kind: 'no-business' }
   | { readonly kind: 'unlinked' }
+  | { readonly kind: 'forbidden' }
   | { readonly kind: 'failed' };
 
 interface Dependencies {
@@ -114,6 +115,7 @@ export async function loadAnalysisPage(dependencies: Dependencies): Promise<Anal
   try {
     const today = Temporal.PlainDate.from(dependencies.today);
     const listed = await dependencies.readBusinesses();
+    if (listed.kind === 'forbidden') return { kind: 'forbidden' };
     if (listed.kind !== 'businesses') return { kind: 'failed' };
     if (listed.response.businesses.length === 0) return { kind: 'no-business' };
     const businesses = linkedBusinesses(listed);
@@ -138,6 +140,7 @@ export async function loadAnalysisPage(dependencies: Dependencies): Promise<Anal
     const first = await ask(requested);
     // 주소에 남은 지역이 참가제한지역이 아니면 기본 지역으로 다시 읽는다.
     const read = first.kind === 'not-found' && requested !== null ? await ask(null) : first;
+    if (read.kind === 'forbidden') return { kind: 'forbidden' };
     if (read.kind !== 'analysis') return { kind: 'failed' };
     const response = read.response;
     const areaId = response.area?.chosenBy === 'request' ? response.area.value.codeValueId : null;

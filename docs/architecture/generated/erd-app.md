@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261209071147_publication_projecting_checkpoint/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261209074041_publication_projecting_checkpoint/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20261209071147_publication_projecting_checkpoint`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 30개.
+Drizzle 마이그레이션 `20261209074041_publication_projecting_checkpoint`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 32개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -186,6 +186,15 @@ erDiagram
         timestamptz previous_ends_at
         timestamptz next_ends_at
     }
+    operator_contact_setting {
+        boolean singleton PK
+        text phone_number
+        text bank_name
+        text bank_account_number
+        text bank_account_holder
+        timestamptz updated_at
+        bigint updated_by_principal_id FK
+    }
     operator_grant {
         bigint operator_grant_id PK
         bigint principal_id FK
@@ -234,6 +243,12 @@ erDiagram
         bigint workspace_id PK
         text name
         timestamptz created_at
+    }
+    workspace_contact_phone {
+        bigint workspace_id PK, FK
+        text phone_number
+        timestamptz updated_at
+        bigint updated_by_principal_id FK
     }
     workspace_filter_combination {
         bigint filter_combination_id PK
@@ -293,12 +308,14 @@ erDiagram
     principal ||--o{ learned_pick_enablement : "disabled_by_principal_id"
     principal ||--o{ learned_pick_enablement : "enabled_by_principal_id"
     principal ||--o{ market_seat_event : "actor_principal_id"
+    principal ||--o{ operator_contact_setting : "updated_by_principal_id"
     principal ||--o{ operator_grant : "granted_by_principal_id"
     principal ||--o{ operator_grant : "principal_id"
     principal ||--o{ operator_recent_firm : "principal_id"
     principal ||--o{ principal_default_workspace : "principal_id"
     principal ||--o{ registered_business : "registered_by_principal_id"
     principal ||--o{ registered_business_location : "updated_by_principal_id"
+    principal ||--o{ workspace_contact_phone : "updated_by_principal_id"
     principal ||--o{ workspace_filter_combination : "created_by_principal_id"
     principal ||--o{ workspace_membership : "principal_id"
     principal ||--o{ workspace_region_preference : "confirmed_by_principal_id"
@@ -316,6 +333,7 @@ erDiagram
     workspace ||--o{ principal_default_workspace : "workspace_id"
     workspace ||--o{ registered_business : "workspace_id"
     workspace ||--o{ seat_business_claim : "workspace_id"
+    workspace ||--o{ workspace_contact_phone : "workspace_id"
     workspace ||--o{ workspace_filter_combination : "workspace_id"
     workspace ||--o{ workspace_membership : "workspace_id"
     workspace ||--o{ workspace_region_preference : "workspace_id"

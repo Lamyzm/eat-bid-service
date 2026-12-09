@@ -80,17 +80,21 @@ export const getCurrentSessionFromServer = cache(
 /**
  * 목록을 읽지 못한 것과 등록이 하나도 없는 것은 사용자가 할 일이 다르다. 실패를 빈 목록으로 바꾸면
  * 화면이 "아직 등록한 사업자가 없습니다"라고 거짓말한다. 서버가 못 읽었으면 넘길 값이 없다고만 말하고
- * 복구는 브라우저의 같은 조회가 자기 실패 상태로 안내한다.
+ * 복구는 브라우저의 같은 조회가 자기 실패 상태로 안내한다. 403은 못 읽은 것이 아니라 이 계정으로는 볼 수 없는 것이라 따로
+ * 돌려준다 — 다시 시도가 아니라 다른 계정으로 들어가는 것이 할 일이다.
  */
 export type MyBusinessesRead =
   | { readonly kind: 'businesses'; readonly response: MyBusinessesV1Response }
+  | { readonly kind: 'forbidden' }
   | { readonly kind: 'unread' };
 
 export const listMyBusinessesFromServer = cache(
   async function listMyBusinessesFromServer(): Promise<MyBusinessesRead> {
     try {
       return { kind: 'businesses', response: await listMyBusinessesWith(privateServerRequest) };
-    } catch {
+    } catch (error) {
+      if (privateServerRequest.isProblem(error) && error.status === 403)
+        return { kind: 'forbidden' };
       return { kind: 'unread' };
     }
   }
