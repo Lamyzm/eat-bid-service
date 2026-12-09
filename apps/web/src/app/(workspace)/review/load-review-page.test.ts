@@ -140,6 +140,8 @@ describe('성적 화면 조립', () => {
     const board = single(view);
     expect(board.report.name).toBe('신성유통');
     expect(board.trend.cells.length).toBe(6);
+    // 값 종류(학습 값·계산식 값)는 운영자 업체 판에만 선다(ADR 0089 결정 7).
+    expect(board.valueKinds).toBeUndefined();
     expect(ready(view).rangeText).toBe('9월부터 11월');
     // 기간을 바꿔도 고른 사업장이 주소에 남는다.
     expect(ready(view).trendOptions).toEqual([

@@ -1,6 +1,6 @@
 /**
  * @module 책임: 운영자의 업체 막대(업체 검색·최근 본 업체 칩·내 업체로)를 그리고, 고른 업체를 최근 본 업체에 남긴 뒤 주소(`firm`)에
- * 실어 서버 조회를 다시 부른다(#251).
+ * 실어 서버 조회를 다시 부른다(#251). 넣을 공고와 성적(#403)이 같은 막대를 쓴다.
  *
  * 막대를 그릴지는 page가 세션의 운영자 표시로 정한다. 권한의 권위는 서버 guard다 — 막대 없이 주소에 `firm`을 적어도 서버가 다시
  * 판정한다.
@@ -26,7 +26,7 @@ import { notifyFailure } from '@/shared/ui/notify';
 import { Spinner } from '@/shared/ui/spinner';
 
 import { firmSearchMaxLength, useFirmSearch, type FirmSearchState } from '../hooks/use-firm-search';
-import { workSearchParsers } from '../utils/firm-search';
+import { firmSearchParsers, isWholeBusinessNumber } from '../utils/firm-search';
 import type { FirmChip, FirmOption } from '../utils/firm-text';
 
 const EMPTY_TEXT: Record<Exclude<FirmSearchState['kind'], 'found'>, string> = {
@@ -60,7 +60,7 @@ export function FirmBar({ recent }: { readonly recent: readonly FirmChip[] }) {
   const id = useId();
   const pill = useRef<HTMLSpanElement>(null);
   const [pending, startTransition] = useTransition();
-  const [{ firm }, setSearch] = useQueryStates(workSearchParsers, {
+  const [{ firm }, setSearch] = useQueryStates(firmSearchParsers, {
     shallow: false,
     history: 'push',
     scroll: false,
@@ -148,7 +148,11 @@ export function FirmBar({ recent }: { readonly recent: readonly FirmChip[] }) {
           {/* 후보가 있으면 빈 자리 글을 아예 그리지 않는다. 숨은 채로 두면 팝업 머리에 빈 띠가 남는다. */}
           {options.length === 0 ? (
             <ComboboxEmpty>
-              {search.kind === 'found' ? '그런 업체가 없어요' : EMPTY_TEXT[search.kind]}
+              {search.kind !== 'found'
+                ? EMPTY_TEXT[search.kind]
+                : isWholeBusinessNumber(text)
+                  ? '이 사업자번호로 투찰한 업체가 없어요'
+                  : '그런 업체가 없어요'}
             </ComboboxEmpty>
           ) : null}
           <ComboboxList className='max-h-80 overflow-y-auto'>
