@@ -21,6 +21,7 @@ import { operatorContactSettingV1OperationRegistry } from "./v1/operator/contact
 import { operatorAccountPassV1OperationRegistry } from "./v1/operator/account-pass.operations";
 import { operatorFirmV1OperationRegistry } from "./v1/operator/firm.operations";
 import { operatorLearnedPickV1OperationRegistry } from "./v1/operator/learned-pick.operations";
+import { operatorNumberLinkV1OperationRegistry } from "./v1/operator/number-link.operations";
 import { operatorMarketSeatV1OperationRegistry } from "./v1/operator/market-seat.operations";
 import { sessionV1OperationRegistry } from "./v1/session/operations";
 import { createOperationRegistry } from "./operation";
@@ -68,6 +69,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...operatorLearnedPickV1OperationRegistry,
   // 고객에게 보일 운영자 전화번호·입금 계좌 설정이다(ADR 0089 결정 7, #401). 쓰기는 운영자만 한다.
   ...operatorContactSettingV1OperationRegistry,
+  // 운영자가 계정의 학습 업체와 같은 사업자번호의 연결 계정을 정한다(ADR 0089 결정 3·4).
+  ...operatorNumberLinkV1OperationRegistry,
   // 운영자가 계정 이용권을 발급·연장·취소·해지한다. 값을 받는 조건은 이 이용권 하나다(ADR 0089 결정 1·2).
   ...operatorAccountPassV1OperationRegistry,
   ...healthOperationRegistry,

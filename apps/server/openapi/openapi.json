@@ -6063,6 +6063,118 @@
         "minimum": -90,
         "type": "number"
       },
+      "LearnedFirmDesignation": {
+        "additionalProperties": false,
+        "properties": {
+          "cause": {
+            "enum": [
+              "operator",
+              "switch-migration",
+              "link-cancelled"
+            ],
+            "type": "string"
+          },
+          "designatedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "designatedByPrincipalId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "learnedPickDesignationId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "supplierPartyId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "learnedPickDesignationId",
+          "workspaceId",
+          "supplierPartyId",
+          "designatedAt",
+          "designatedByPrincipalId",
+          "cause"
+        ],
+        "type": "object"
+      },
+      "LearnedFirmDesignationResult": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "designation": {
+                "$ref": "#/components/schemas/LearnedFirmDesignation"
+              },
+              "kind": {
+                "enum": [
+                  "designated"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "designation"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              "rejection": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "firm-not-registered"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "firm-held-elsewhere"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  }
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "kind",
+              "rejection"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
       "LearnedPickEvidence": {
         "additionalProperties": false,
         "properties": {
@@ -7661,6 +7773,331 @@
         "maximum": 2147483647,
         "minimum": 0,
         "type": "integer"
+      },
+      "NumberLinkCommandResult": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "decision": {
+                "$ref": "#/components/schemas/NumberLinkDecision"
+              },
+              "kind": {
+                "enum": [
+                  "linked"
+                ],
+                "type": "string"
+              },
+              "situation": {
+                "$ref": "#/components/schemas/NumberLinkSituation"
+              }
+            },
+            "required": [
+              "kind",
+              "decision",
+              "situation"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "decision": {
+                "$ref": "#/components/schemas/NumberLinkDecision"
+              },
+              "kind": {
+                "enum": [
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              "situation": {
+                "$ref": "#/components/schemas/NumberLinkSituation"
+              }
+            },
+            "required": [
+              "kind",
+              "decision",
+              "situation"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              "rejection": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "number-not-shared"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "decidedWorkspaceId": {
+                        "$ref": "#/components/schemas/PositiveBigintText"
+                      },
+                      "reason": {
+                        "enum": [
+                          "already-decided"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason",
+                      "decidedWorkspaceId"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "not-decided"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "already-linked-here"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "not-latest"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "already-cancelled"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "deadline": {
+                        "$ref": "#/components/schemas/InstantText"
+                      },
+                      "reason": {
+                        "enum": [
+                          "past-deadline"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason",
+                      "deadline"
+                    ],
+                    "type": "object"
+                  }
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "kind",
+              "rejection"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "NumberLinkDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "businessNumber": {
+            "$ref": "#/components/schemas/BusinessNumberText"
+          },
+          "businessNumberLinkId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "cancelledAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "cause": {
+            "enum": [
+              "link",
+              "relink"
+            ],
+            "type": "string"
+          },
+          "decidedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "decidedByPrincipalId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "businessNumberLinkId",
+          "businessNumber",
+          "workspaceId",
+          "decidedAt",
+          "decidedByPrincipalId",
+          "cause",
+          "cancelledAt"
+        ],
+        "type": "object"
+      },
+      "NumberLinkEffect": {
+        "additionalProperties": false,
+        "properties": {
+          "firm": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupplierFirm"
+              }
+            ],
+            "nullable": true
+          },
+          "holdsAfter": {
+            "type": "boolean"
+          },
+          "holdsBefore": {
+            "type": "boolean"
+          },
+          "learnedFirmAfter": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupplierFirm"
+              }
+            ],
+            "nullable": true
+          },
+          "learnedFirmBefore": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupplierFirm"
+              }
+            ],
+            "nullable": true
+          },
+          "registeredBusinessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "workspace": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "workspaceId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "workspaceId",
+              "name"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "workspace",
+          "registeredBusinessId",
+          "firm",
+          "holdsBefore",
+          "holdsAfter",
+          "learnedFirmBefore",
+          "learnedFirmAfter"
+        ],
+        "type": "object"
+      },
+      "NumberLinkSituation": {
+        "additionalProperties": false,
+        "properties": {
+          "businessNumber": {
+            "$ref": "#/components/schemas/BusinessNumberText"
+          },
+          "currentDecision": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NumberLinkDecision"
+              }
+            ],
+            "nullable": true
+          },
+          "effects": {
+            "items": {
+              "$ref": "#/components/schemas/NumberLinkEffect"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "businessNumber",
+          "currentDecision",
+          "effects"
+        ],
+        "type": "object"
       },
       "ObservedBidRate": {
         "additionalProperties": false,
@@ -14586,6 +15023,87 @@
         ]
       }
     },
+    "/api/v1/operator/learned-firm-designations": {
+      "post": {
+        "operationId": "designateLearnedFirm",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnedFirmDesignationResult"
+                }
+              }
+            },
+            "description": "정했거나 정하지 못한 이유"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "대상 계정·등록·결정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "계정의 학습 업체를 정한다. 그 계정이 값을 받는 사업장의 업체여야 하고, 다음 값 계산 회차부터 학습 값이다.",
+        "tags": [
+          "운영자 학습 업체·연결 계정"
+        ]
+      }
+    },
     "/api/v1/operator/learned-pick-switches": {
       "get": {
         "operationId": "listLearnedPickSwitches",
@@ -15142,6 +15660,98 @@
         ]
       }
     },
+    "/api/v1/operator/number-links/{businessNumberLinkId}/cancellation": {
+      "post": {
+        "operationId": "cancelNumberLink",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "businessNumberLinkId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberLinkCommandResult"
+                }
+              }
+            },
+            "description": "물렀거나 무르지 못한 이유"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "대상 계정·등록·결정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "그 사업자번호의 가장 나중 연결 계정 결정을 정한 날(KST) 안에 무른다. 결정이 닫은 학습 지정은 되살린다.",
+        "tags": [
+          "운영자 학습 업체·연결 계정"
+        ]
+      }
+    },
     "/api/v1/operator/recent-firms": {
       "get": {
         "operationId": "listOperatorRecentFirms",
@@ -15292,6 +15902,282 @@
         "summary": "고른 업체를 요청한 운영자의 최근 본 업체 맨 앞에 남기고 바뀐 목록을 돌려준다. 같은 업체를 다시 고르면 시각만 바뀐다.",
         "tags": [
           "운영자 업체 둘러보기"
+        ]
+      }
+    },
+    "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-link-preview": {
+      "get": {
+        "operationId": "previewNumberLink",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "registeredBusinessId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberLinkSituation"
+                }
+              }
+            },
+            "description": "연결 계정 미리 보기"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "대상 계정·등록·결정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "이 등록의 계정을 그 사업자번호의 연결 계정으로 정하면 번호를 가진 계정마다 무엇이 바뀌는지 본다. 아무것도 쓰지 않는다.",
+        "tags": [
+          "운영자 학습 업체·연결 계정"
+        ]
+      }
+    },
+    "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-linking": {
+      "post": {
+        "operationId": "linkBusinessNumber",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "registeredBusinessId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberLinkCommandResult"
+                }
+              }
+            },
+            "description": "정했거나 정하지 못한 이유"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "대상 계정·등록·결정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "연결 계정이 없는 사업자번호의 연결 계정을 이 등록의 계정으로 정한다. 다른 계정의 등록은 지우지 않고, 바뀐 일을 결과로 돌려준다.",
+        "tags": [
+          "운영자 학습 업체·연결 계정"
+        ]
+      }
+    },
+    "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-relinking": {
+      "post": {
+        "operationId": "relinkBusinessNumber",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "registeredBusinessId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberLinkCommandResult"
+                }
+              }
+            },
+            "description": "옮겼거나 옮기지 못한 이유"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "대상 계정·등록·결정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "정해진 연결 계정을 이 등록의 계정으로 옮긴다. 새 결정 줄이 남고, 바뀐 일을 결과로 돌려준다.",
+        "tags": [
+          "운영자 학습 업체·연결 계정"
         ]
       }
     },

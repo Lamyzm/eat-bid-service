@@ -38,9 +38,13 @@ import {
 } from "../../modules/procurement/infrastructure/drizzle/drizzle-business-eat-observation-store";
 import { DrizzleOperatorFirmReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
 import type { LearnedPickReader } from "../../modules/procurement/application/learned-pick-reader";
+import type { LearnedPickDesignationStore } from "../../modules/procurement/application/learned-pick-designation-store";
 import type { LearnedPickSwitchStore } from "../../modules/procurement/application/learned-pick-switch-store";
+import type { NumberLinkStore, FirmDescriber } from "../../modules/procurement/application/number-link-store";
 import { DrizzleLearnedPickReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
+import { DrizzleLearnedPickDesignationStore } from "../../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-designation-store";
 import { DrizzleLearnedPickSwitchStore } from "../../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-switch-store";
+import { DrizzleNumberLinkStore } from "../../modules/procurement/infrastructure/drizzle/drizzle-number-link-store";
 import {
   DrizzleOperatorRecentFirmStore,
   type OperatorRecentFirmDatabase,
@@ -111,6 +115,8 @@ import {
   OPERATOR_RECENT_FIRM_STORE,
   LEARNED_PICK_READER,
   LEARNED_PICK_SWITCH_STORE,
+  LEARNED_PICK_DESIGNATION_STORE,
+  NUMBER_LINK_STORE,
   BUSINESS_EAT_OBSERVATION_STORE,
 } from "./database.tokens";
 import { createUnitOfWork, type UnitOfWork } from "./unit-of-work";
@@ -145,6 +151,8 @@ export interface DatabaseModuleOverrides {
   readonly businessEatObservationStore?: BusinessEatObservationStore;
   readonly learnedPickReader?: LearnedPickReader;
   readonly learnedPickSwitchStore?: LearnedPickSwitchStore;
+  readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
+  readonly numberLinkStore?: NumberLinkStore & FirmDescriber;
 }
 
 @Global()
@@ -371,6 +379,16 @@ export class DatabaseModule {
         useFactory: (): LearnedPickSwitchStore => overrides.learnedPickSwitchStore ?? new DrizzleLearnedPickSwitchStore(),
       },
       {
+        // 학습 지정과 연결 계정 결정은 등록 대조와 같은 transaction에서 읽고 쓴다. 연결 저장소가 업체 관측 이름도 붙인다.
+        provide: LEARNED_PICK_DESIGNATION_STORE,
+        useFactory: (): LearnedPickDesignationStore =>
+          overrides.learnedPickDesignationStore ?? new DrizzleLearnedPickDesignationStore(),
+      },
+      {
+        provide: NUMBER_LINK_STORE,
+        useFactory: (): NumberLinkStore & FirmDescriber => overrides.numberLinkStore ?? new DrizzleNumberLinkStore(),
+      },
+      {
         // 남기기와 잘라 내기를 한 transaction에서 하므로 연결을 든다. 넣을 값의 출처가 아니라 장부와 같은 transaction에 묶지 않는다.
         provide: OPERATOR_RECENT_FIRM_STORE,
         inject: [DATABASE_CONNECTION],
@@ -411,6 +429,8 @@ export class DatabaseModule {
         BUSINESS_EAT_OBSERVATION_STORE,
         LEARNED_PICK_READER,
         LEARNED_PICK_SWITCH_STORE,
+  LEARNED_PICK_DESIGNATION_STORE,
+  NUMBER_LINK_STORE,
         OPEN_AUCTION_FILTER_COUNTS_READER,
         ELIGIBILITY_AREA_READER,
         DATABASE_READINESS,

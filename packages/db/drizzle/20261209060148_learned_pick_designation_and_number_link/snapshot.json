@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "b3883f11-ae7d-4647-81b2-19808c05b800",
+  "id": "ac1daad2-13a1-472e-bdd3-e7cf5f05d538",
   "prevIds": [
     "1a49bda7-340a-452a-bf65-281625ab994a"
   ],
@@ -286,19 +286,13 @@
     },
     {
       "isRlsEnabled": false,
+      "name": "business_number_link",
+      "entityType": "tables",
+      "schema": "app"
+    },
+    {
+      "isRlsEnabled": false,
       "name": "business_eat_observation",
-      "entityType": "tables",
-      "schema": "app"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "operator_contact_setting",
-      "entityType": "tables",
-      "schema": "app"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "workspace_contact_phone",
       "entityType": "tables",
       "schema": "app"
     },
@@ -317,6 +311,12 @@
     {
       "isRlsEnabled": false,
       "name": "workspace_filter_combination_sigungu",
+      "entityType": "tables",
+      "schema": "app"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "learned_pick_designation",
       "entityType": "tables",
       "schema": "app"
     },
@@ -5093,6 +5093,119 @@
       "generated": null,
       "identity": {
         "type": "always",
+        "name": "business_number_link_business_number_link_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "name": "business_number_link_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "business_number_link"
+    },
+    {
+      "type": "char(10)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "business_number",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "business_number_link"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "workspace_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "business_number_link"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "decided_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "business_number_link"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "decided_by_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "business_number_link"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "cause",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "business_number_link"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "cancelled_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "business_number_link"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "cancelled_by_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "business_number_link"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
         "name": "business_eat_observation_business_eat_observation_id_seq",
         "increment": "1",
         "startWith": "1",
@@ -5222,149 +5335,6 @@
       "entityType": "columns",
       "schema": "app",
       "table": "business_eat_observation"
-    },
-    {
-      "type": "boolean",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "true",
-      "generated": null,
-      "identity": null,
-      "name": "singleton",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "phone_number",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "bank_name",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "bank_account_number",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "bank_account_holder",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "updated_at",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "updated_by_principal_id",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "workspace_id",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "workspace_contact_phone"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "phone_number",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "workspace_contact_phone"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "updated_at",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "workspace_contact_phone"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "updated_by_principal_id",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "workspace_contact_phone"
     },
     {
       "type": "bigint",
@@ -5543,6 +5513,132 @@
       "entityType": "columns",
       "schema": "app",
       "table": "workspace_filter_combination_sigungu"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "learned_pick_designation_learned_pick_designation_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "name": "learned_pick_designation_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "learned_pick_designation"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "workspace_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "learned_pick_designation"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "supplier_party_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "learned_pick_designation"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "designated_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "learned_pick_designation"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "designated_by_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "learned_pick_designation"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "cause",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "learned_pick_designation"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "ended_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "learned_pick_designation"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "ended_by_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "learned_pick_designation"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "ended_by_business_number_link_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "learned_pick_designation"
     },
     {
       "type": "bigint",
@@ -9305,6 +9401,34 @@
       "nameExplicit": true,
       "columns": [
         {
+          "value": "business_number",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "business_number_link_id",
+          "isExpression": false,
+          "asc": false,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "business_number_link_number_idx",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "business_number_link"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
           "value": "auction_attempt_id",
           "isExpression": false,
           "asc": true,
@@ -9377,6 +9501,55 @@
       "entityType": "indexes",
       "schema": "app",
       "table": "workspace_filter_combination"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": "\"ended_at\" is null",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "learned_pick_designation_current_key",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "learned_pick_designation"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "learned_pick_designation_id",
+          "isExpression": false,
+          "asc": false,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "learned_pick_designation_workspace_idx",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "learned_pick_designation"
     },
     {
       "nameExplicit": true,
@@ -11383,6 +11556,57 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
+      "name": "business_number_link_workspace_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "business_number_link"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "decided_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "business_number_link_decided_by_principal_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "business_number_link"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "cancelled_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "business_number_link_cancelled_by_principal_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "business_number_link"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "workspace_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "workspace",
+      "columnsTo": [
+        "workspace_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
       "name": "business_eat_observation_workspace_fkey",
       "entityType": "fks",
       "schema": "app",
@@ -11404,57 +11628,6 @@
       "entityType": "fks",
       "schema": "app",
       "table": "business_eat_observation"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        "updated_by_principal_id"
-      ],
-      "schemaTo": "app",
-      "tableTo": "principal",
-      "columnsTo": [
-        "principal_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "operator_contact_setting_updated_by_principal_fkey",
-      "entityType": "fks",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        "workspace_id"
-      ],
-      "schemaTo": "app",
-      "tableTo": "workspace",
-      "columnsTo": [
-        "workspace_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "workspace_contact_phone_workspace_fkey",
-      "entityType": "fks",
-      "schema": "app",
-      "table": "workspace_contact_phone"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        "updated_by_principal_id"
-      ],
-      "schemaTo": "app",
-      "tableTo": "principal",
-      "columnsTo": [
-        "principal_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "workspace_contact_phone_updated_by_principal_fkey",
-      "entityType": "fks",
-      "schema": "app",
-      "table": "workspace_contact_phone"
     },
     {
       "nameExplicit": false,
@@ -11574,6 +11747,74 @@
       "entityType": "fks",
       "schema": "app",
       "table": "workspace_filter_combination_sigungu"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "workspace_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "workspace",
+      "columnsTo": [
+        "workspace_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "learned_pick_designation_workspace_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "learned_pick_designation"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "designated_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "learned_pick_designation_designated_by_principal_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "learned_pick_designation"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "ended_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "learned_pick_designation_ended_by_principal_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "learned_pick_designation"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "ended_by_business_number_link_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "business_number_link",
+      "columnsTo": [
+        "business_number_link_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "learned_pick_designation_ended_by_link_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "learned_pick_designation"
     },
     {
       "nameExplicit": true,
@@ -13279,6 +13520,16 @@
     },
     {
       "columns": [
+        "business_number_link_id"
+      ],
+      "nameExplicit": false,
+      "name": "business_number_link_pkey",
+      "schema": "app",
+      "table": "business_number_link",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
         "business_eat_observation_id"
       ],
       "nameExplicit": false,
@@ -13289,32 +13540,22 @@
     },
     {
       "columns": [
-        "singleton"
-      ],
-      "nameExplicit": false,
-      "name": "operator_contact_setting_pkey",
-      "schema": "app",
-      "table": "operator_contact_setting",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "workspace_id"
-      ],
-      "nameExplicit": false,
-      "name": "workspace_contact_phone_pkey",
-      "schema": "app",
-      "table": "workspace_contact_phone",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
         "filter_combination_id"
       ],
       "nameExplicit": false,
       "name": "workspace_filter_combination_pkey",
       "schema": "app",
       "table": "workspace_filter_combination",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "learned_pick_designation_id"
+      ],
+      "nameExplicit": false,
+      "name": "learned_pick_designation_pkey",
+      "schema": "app",
+      "table": "learned_pick_designation",
       "entityType": "pks"
     },
     {
@@ -14377,6 +14618,34 @@
       "table": "bid_display_record"
     },
     {
+      "value": "\"business_number\" ~ '^[0-9]{10}$'",
+      "name": "business_number_link_number_digits",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "business_number_link"
+    },
+    {
+      "value": "\"cause\" in ('link', 'relink')",
+      "name": "business_number_link_cause",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "business_number_link"
+    },
+    {
+      "value": "(\"cancelled_at\" is null) = (\"cancelled_by_principal_id\" is null)",
+      "name": "business_number_link_cancelled_complete",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "business_number_link"
+    },
+    {
+      "value": "\"cancelled_at\" is null or \"cancelled_at\" >= \"decided_at\"",
+      "name": "business_number_link_cancelled_order",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "business_number_link"
+    },
+    {
       "value": "\"bid_able\" = false or \"bid_limit_reason\" is null",
       "name": "business_eat_observation_reason_only_when_unable",
       "entityType": "checks",
@@ -14405,34 +14674,6 @@
       "table": "business_eat_observation"
     },
     {
-      "value": "\"singleton\"",
-      "name": "operator_contact_setting_singleton",
-      "entityType": "checks",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "value": "(\"bank_name\" is null) = (\"bank_account_number\" is null)\n        and (\"bank_name\" is null) = (\"bank_account_holder\" is null)",
-      "name": "operator_contact_setting_bank_complete",
-      "entityType": "checks",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "value": "(\"phone_number\" is null or length(btrim(\"phone_number\")) > 0)\n        and (\"bank_name\" is null or length(btrim(\"bank_name\")) > 0)\n        and (\"bank_account_number\" is null or length(btrim(\"bank_account_number\")) > 0)\n        and (\"bank_account_holder\" is null or length(btrim(\"bank_account_holder\")) > 0)",
-      "name": "operator_contact_setting_values_present",
-      "entityType": "checks",
-      "schema": "app",
-      "table": "operator_contact_setting"
-    },
-    {
-      "value": "length(btrim(\"phone_number\")) > 0",
-      "name": "workspace_contact_phone_present",
-      "entityType": "checks",
-      "schema": "app",
-      "table": "workspace_contact_phone"
-    },
-    {
       "value": "length(btrim(\"name\")) > 0",
       "name": "workspace_filter_combination_name_present",
       "entityType": "checks",
@@ -14445,6 +14686,34 @@
       "entityType": "checks",
       "schema": "app",
       "table": "workspace_filter_combination"
+    },
+    {
+      "value": "\"cause\" in ('operator', 'switch-migration', 'link-cancelled')",
+      "name": "learned_pick_designation_cause",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "learned_pick_designation"
+    },
+    {
+      "value": "(\"ended_at\" is null) = (\"ended_by_principal_id\" is null)",
+      "name": "learned_pick_designation_ended_complete",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "learned_pick_designation"
+    },
+    {
+      "value": "\"ended_at\" is null or \"ended_at\" >= \"designated_at\"",
+      "name": "learned_pick_designation_ended_order",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "learned_pick_designation"
+    },
+    {
+      "value": "\"ended_by_business_number_link_id\" is null or \"ended_at\" is not null",
+      "name": "learned_pick_designation_ended_by_link_closed",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "learned_pick_designation"
     },
     {
       "value": "(\"disabled_at\" is null) = (\"disabled_by_principal_id\" is null)",
