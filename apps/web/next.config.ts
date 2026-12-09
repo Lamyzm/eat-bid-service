@@ -15,6 +15,8 @@ const baseConfig: NextConfig = {
       nodeEnv: process.env.NODE_ENV,
       apiUrl: process.env.API_URL ?? 'http://localhost:4400'
     }),
+  // 옛 시장 자리 화면은 운영 영역의 고객 목록이 대신한다(admin-area §4). 북마크·옛 알림 링크가 404에 닿지 않게 돌려보낸다.
+  redirects: async () => [{ source: '/seats', destination: '/admin/customers', permanent: true }],
   // ADR 0028: canonical route는 static shell + Suspense streaming이며 legacy dashboard와 /s/[token]만 instant=false로 제외한다.
   cacheComponents: true,
   experimental: {
