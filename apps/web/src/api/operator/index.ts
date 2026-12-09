@@ -1,6 +1,8 @@
 /** @module 책임: browser consumer가 쓰는 운영자 시장 자리 명령(주기·연장·회수)과 업체 검색·고른 업체 남기기 공개 표면을 제공한다. */
 import type {
   ExtendMarketSeatCommand,
+  OperatorContactSettingV1Response,
+  PutOperatorContactSettingCommand,
   GrantMarketSeatCommand,
   MarketSeatCommandResult,
   OperatorRecentFirmsV1Response,
@@ -8,6 +10,7 @@ import type {
 } from '@eatbid/contracts/api/v1/operator';
 
 import { browserRequest } from '../_transport/browser-request';
+import { putOperatorContactSettingWith } from './contact-setting';
 import { recordOperatorRecentFirmWith } from './firms';
 import { extendMarketSeatWith, grantMarketSeatWith, revokeMarketSeatWith } from './market-seats';
 import { createOperatorQueries } from './queries';
@@ -30,6 +33,9 @@ export type {
 } from '@eatbid/contracts/api/v1/operator';
 export { AUCTION_ITEM_ATOMS, maxMarketSeatMonths, type AuctionItemAtom } from '@eatbid/contracts/api/v1/operator';
 export type { OperatorMarketSeatsRead } from './market-seats';
+export type { OperatorContactSettingRead } from './contact-setting';
+export type { BankAccount, OperatorContact, OperatorContactSettingV1Response, PutOperatorContactSettingCommand } from '@eatbid/contracts/api/v1/operator';
+export { bankAccountSchema, phoneNumberInputSchema } from '@eatbid/contracts/api/v1/operator';
 export type { OperatorRecentFirmsRead } from './firms';
 export { operatorQueryKeys } from './queries';
 
@@ -50,4 +56,9 @@ export function extendMarketSeat(marketSeatId: string, command: ExtendMarketSeat
 
 export function revokeMarketSeat(marketSeatId: string, command: RevokeMarketSeatCommand): Promise<MarketSeatCommandResult> {
   return revokeMarketSeatWith(browserRequest, { marketSeatId, command });
+}
+
+/** 고객에게 보일 운영자 전화번호와 입금 계좌를 통째로 바꾼다. null인 칸은 비운다. */
+export function putOperatorContactSetting(input: PutOperatorContactSettingCommand): Promise<OperatorContactSettingV1Response> {
+  return putOperatorContactSettingWith(browserRequest, input);
 }

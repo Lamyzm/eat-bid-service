@@ -62,6 +62,8 @@ describe("canonical OpenAPI 산출물", () => {
       // 확장이 사용자 eaT 세션에서 읽은 판정·넣은 금액을 그 사업장의 관측으로 남긴다(#272).
       "/api/v1/me/businesses/{businessId}/eat-observations",
       "/api/v1/me/businesses/{businessId}/location",
+      // 내 계정 전화번호다(#401). 조회와 통째 교체 두 method가 한 path에 있고 null이면 지운다.
+      "/api/v1/me/contact-phone",
       "/api/v1/me/filter-combinations",
       "/api/v1/me/filter-combinations/counts",
       "/api/v1/me/filter-combinations/{filterCombinationId}",
@@ -70,21 +72,36 @@ describe("canonical OpenAPI 산출물", () => {
       // 하한선 자리의 기본 지역이다. 내 사업자 투찰로 세어 me에 산다(EAT-360).
       "/api/v1/me/floor-region",
       "/api/v1/me/initialization",
+      // 고객 화면·확장이 연락처·입금 계좌 줄에 그릴 운영자 연락처다(#401).
+      "/api/v1/me/operator-contact",
       "/api/v1/me/organizations/{organizationId}/auction-ledger",
       // 조회와 통째 교체 두 method가 한 path에 있다. 부분 갱신 command는 만들지 않는다.
       "/api/v1/me/region-preference",
+      // 운영자 계정 이용권이다(ADR 0089 결정 2). 일괄 연장은 계정 경로와 겹치지 않게 resource 이름을 따로 두었다.
+      "/api/v1/operator/account-pass-extensions",
+      "/api/v1/operator/account-passes/{workspaceId}",
+      "/api/v1/operator/account-passes/{workspaceId}/cancellation",
+      "/api/v1/operator/account-passes/{workspaceId}/extension",
+      "/api/v1/operator/account-passes/{workspaceId}/termination",
       // 운영자 시장 자리다(ADR 0071 결정 9). 자리 교체 뒤에도 운영자 전용이라 사장님 응답과 resource를 나눴다.
       // 연장·회수는 상태 변경 명령이라 자리 아래 동사 이름 segment다.
       // 운영자가 업체를 찾아 둘러보는 검색과 운영자 계정마다 남는 최근 본 업체다(#251).
+      // 고객에게 보일 운영자 전화번호·입금 계좌 설정이다(#401). 조회와 통째 교체가 한 path다.
+      "/api/v1/operator/contact-setting",
       "/api/v1/operator/firms",
+      "/api/v1/operator/learned-firm-designations",
       // 학습 맞춤 스위치다(ADR 0076 결정 7). 켜기는 목록 path의 POST, 끄기는 워크스페이스 아래 동사 이름 segment다.
       "/api/v1/operator/learned-pick-switches",
       "/api/v1/operator/learned-pick-switches/{workspaceId}/disabling",
       "/api/v1/operator/market-seats",
       "/api/v1/operator/market-seats/{marketSeatId}/extension",
       "/api/v1/operator/market-seats/{marketSeatId}/revocation",
+      "/api/v1/operator/number-links/{businessNumberLinkId}/cancellation",
       "/api/v1/operator/recent-firms",
       "/api/v1/operator/recent-firms/{supplierPartyId}",
+      "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-link-preview",
+      "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-linking",
+      "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-relinking",
       "/api/v1/operator/workspaces",
       "/api/v1/session",
       "/health/live",
@@ -95,11 +112,16 @@ describe("canonical OpenAPI 산출물", () => {
     expect(new Set(operationIds).size).toBe(operationIds.length);
     expect(operationIds.sort())
       .toEqual([
+        "bulkExtendAccountPasses",
+        "cancelAccountPass",
+        "cancelNumberLink",
         "clearMyBusinessLocation",
         "countMyFilterCombinations",
         "deleteMyFilterCombination",
+        "designateLearnedFirm",
         "disableLearnedPick",
         "enableLearnedPick",
+        "extendAccountPass",
         "extendMarketSeat",
         "findAnalysisConditionOptions",
         "findAnalysisDistribution",
@@ -119,12 +141,18 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyBidBoard",
         "getMyBidReview",
         "getMyBusinessBidValue",
+        "getMyContactPhone",
+        "getMyOperatorContact",
         "getMyRegionPreference",
+        "getOperatorAccountPass",
+        "getOperatorContactSetting",
         "getOrganizationAuctionLedger",
+        "grantAccountPass",
         "grantMarketSeat",
         "healthLive",
         "healthReady",
         "initializeCurrentAccount",
+        "linkBusinessNumber",
         "listCodes",
         "listEligibilityAreas",
         "listLearnedPickSwitches",
@@ -134,17 +162,22 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorMarketSeats",
         "listOperatorRecentFirms",
         "listOperatorWorkspaces",
+        "previewNumberLink",
         "previewRegionCoverage",
+        "putMyContactPhone",
         "putMyRegionPreference",
+        "putOperatorContactSetting",
         "recordMyBusinessEatObservation",
         "recordOperatorRecentFirm",
         "registerMyBusiness",
+        "relinkBusinessNumber",
         "revokeMarketSeat",
         "revokeMyBusiness",
         "saveMyFilterCombination",
         "searchOperatorFirms",
         "setMyBusinessLocation",
         "summarizeOpenAuctions",
+        "terminateAccountPass",
       ]);
     // 성공 status를 200으로 고정하지 않는다. 생성 command는 201이며, 그 사실을 registry에서 읽는다.
     const successStatusById = new Map(publicHttpOperationRegistry

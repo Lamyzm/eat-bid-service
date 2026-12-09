@@ -39,6 +39,396 @@
         ],
         "type": "object"
       },
+      "AccountPass": {
+        "additionalProperties": false,
+        "properties": {
+          "accountPassId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "cancelableUntil": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "canceledAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "createdByPrincipalId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ],
+            "nullable": true
+          },
+          "endsAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "memo": {
+            "maxLength": 500,
+            "nullable": true,
+            "type": "string"
+          },
+          "payerName": {
+            "maxLength": 100,
+            "nullable": true,
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/AccountPassGrantReason"
+          },
+          "startsAt": {
+            "$ref": "#/components/schemas/InstantText"
+          }
+        },
+        "required": [
+          "accountPassId",
+          "startsAt",
+          "endsAt",
+          "reason",
+          "payerName",
+          "memo",
+          "createdAt",
+          "createdByPrincipalId",
+          "canceledAt",
+          "cancelableUntil"
+        ],
+        "type": "object"
+      },
+      "AccountPassCommandResult": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "accountPass": {
+                "$ref": "#/components/schemas/OperatorAccountPass"
+              },
+              "kind": {
+                "enum": [
+                  "saved"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "accountPass"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              "rejection": {
+                "$ref": "#/components/schemas/AccountPassRejection"
+              }
+            },
+            "required": [
+              "kind",
+              "rejection"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "AccountPassEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "accountPassId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "actorPrincipalId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ],
+            "nullable": true
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AccountPassEventKind"
+          },
+          "memo": {
+            "maxLength": 500,
+            "nullable": true,
+            "type": "string"
+          },
+          "nextEndsAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "occurredAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "payerName": {
+            "maxLength": 100,
+            "nullable": true,
+            "type": "string"
+          },
+          "previousEndsAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountPassGrantReason"
+              },
+              {
+                "$ref": "#/components/schemas/AccountPassTerminationReason"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "accountPassId",
+          "occurredAt",
+          "actorPrincipalId",
+          "reason",
+          "payerName",
+          "memo",
+          "previousEndsAt",
+          "nextEndsAt"
+        ],
+        "type": "object"
+      },
+      "AccountPassEventKind": {
+        "enum": [
+          "migrated",
+          "granted",
+          "extended",
+          "canceled",
+          "terminated"
+        ],
+        "type": "string"
+      },
+      "AccountPassGrantReason": {
+        "enum": [
+          "payment",
+          "pilot",
+          "free",
+          "correction"
+        ],
+        "type": "string"
+      },
+      "AccountPassRejection": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "endsAt": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "reason": {
+                "enum": [
+                  "pass-active"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason",
+              "endsAt"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "expiry-before-start"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "pass-ended"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "not-latest"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "deadline": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "reason": {
+                "enum": [
+                  "cancel-deadline-passed"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason",
+              "deadline"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "not-cancelable"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "no-active-pass"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "confirmation-mismatch"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "termination-in-past"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "endsAt": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "reason": {
+                "enum": [
+                  "termination-after-pass-end"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason",
+              "endsAt"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "memo-required"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "AccountPassTerminationReason": {
+        "enum": [
+          "refund",
+          "correction",
+          "other"
+        ],
+        "type": "string"
+      },
       "AmountWithheldReason": {
         "enum": [
           "no-seat",
@@ -2425,6 +2815,36 @@
         ],
         "type": "object"
       },
+      "BankAccount": {
+        "additionalProperties": false,
+        "description": "Deposit bank account shown to customers: bank name, account number as written by the operator, and holder name.",
+        "properties": {
+          "accountHolder": {
+            "maxLength": 30,
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "type": "string"
+          },
+          "accountNumber": {
+            "maxLength": 30,
+            "minLength": 6,
+            "pattern": "^[0-9]+(?:-[0-9]+)*$",
+            "type": "string"
+          },
+          "bankName": {
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bankName",
+          "accountNumber",
+          "accountHolder"
+        ],
+        "type": "object"
+      },
       "BaseRelativeBidRate": {
         "additionalProperties": false,
         "description": "A bid rate measured against the base amount on a 100-point scale with exactly four fractional digits, matching numeric(9,4) mart columns.",
@@ -3880,6 +4300,125 @@
           "above-first"
         ],
         "type": "string"
+      },
+      "BulkAccountPassExtensionItem": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "endsAt": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "kind": {
+                "enum": [
+                  "extended"
+                ],
+                "type": "string"
+              },
+              "previousEndsAt": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "workspaceId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "kind",
+              "workspaceId",
+              "previousEndsAt",
+              "endsAt"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "endsAt": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "kind": {
+                "enum": [
+                  "already-extended"
+                ],
+                "type": "string"
+              },
+              "workspaceId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "kind",
+              "workspaceId",
+              "endsAt"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              "rejection": {
+                "$ref": "#/components/schemas/AccountPassRejection"
+              },
+              "workspaceId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "kind",
+              "workspaceId",
+              "rejection"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "not-found"
+                ],
+                "type": "string"
+              },
+              "workspaceId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "kind",
+              "workspaceId"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "BulkAccountPassExtensionResult": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BulkAccountPassExtensionItem"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "requestId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId",
+          "items"
+        ],
+        "type": "object"
       },
       "BusinessBidValueAuction": {
         "additionalProperties": false,
@@ -5524,6 +6063,118 @@
         "minimum": -90,
         "type": "number"
       },
+      "LearnedFirmDesignation": {
+        "additionalProperties": false,
+        "properties": {
+          "cause": {
+            "enum": [
+              "operator",
+              "switch-migration",
+              "link-cancelled"
+            ],
+            "type": "string"
+          },
+          "designatedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "designatedByPrincipalId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "learnedPickDesignationId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "supplierPartyId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "learnedPickDesignationId",
+          "workspaceId",
+          "supplierPartyId",
+          "designatedAt",
+          "designatedByPrincipalId",
+          "cause"
+        ],
+        "type": "object"
+      },
+      "LearnedFirmDesignationResult": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "designation": {
+                "$ref": "#/components/schemas/LearnedFirmDesignation"
+              },
+              "kind": {
+                "enum": [
+                  "designated"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "designation"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              "rejection": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "firm-not-registered"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "firm-held-elsewhere"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  }
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "kind",
+              "rejection"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
       "LearnedPickEvidence": {
         "additionalProperties": false,
         "properties": {
@@ -6863,6 +7514,23 @@
         ],
         "type": "object"
       },
+      "MyContactPhoneV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "phoneNumber": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhoneNumberText"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "phoneNumber"
+        ],
+        "type": "object"
+      },
       "MyFilterCombinationCountsV1Response": {
         "additionalProperties": false,
         "properties": {
@@ -7076,6 +7744,18 @@
         ],
         "type": "object"
       },
+      "MyOperatorContactV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "contact": {
+            "$ref": "#/components/schemas/OperatorContact"
+          }
+        },
+        "required": [
+          "contact"
+        ],
+        "type": "object"
+      },
       "MyRegionPreferenceV1Response": {
         "additionalProperties": false,
         "properties": {
@@ -7093,6 +7773,331 @@
         "maximum": 2147483647,
         "minimum": 0,
         "type": "integer"
+      },
+      "NumberLinkCommandResult": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "decision": {
+                "$ref": "#/components/schemas/NumberLinkDecision"
+              },
+              "kind": {
+                "enum": [
+                  "linked"
+                ],
+                "type": "string"
+              },
+              "situation": {
+                "$ref": "#/components/schemas/NumberLinkSituation"
+              }
+            },
+            "required": [
+              "kind",
+              "decision",
+              "situation"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "decision": {
+                "$ref": "#/components/schemas/NumberLinkDecision"
+              },
+              "kind": {
+                "enum": [
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              "situation": {
+                "$ref": "#/components/schemas/NumberLinkSituation"
+              }
+            },
+            "required": [
+              "kind",
+              "decision",
+              "situation"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              "rejection": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "number-not-shared"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "decidedWorkspaceId": {
+                        "$ref": "#/components/schemas/PositiveBigintText"
+                      },
+                      "reason": {
+                        "enum": [
+                          "already-decided"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason",
+                      "decidedWorkspaceId"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "not-decided"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "already-linked-here"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "not-latest"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "already-cancelled"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "deadline": {
+                        "$ref": "#/components/schemas/InstantText"
+                      },
+                      "reason": {
+                        "enum": [
+                          "past-deadline"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason",
+                      "deadline"
+                    ],
+                    "type": "object"
+                  }
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "kind",
+              "rejection"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "NumberLinkDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "businessNumber": {
+            "$ref": "#/components/schemas/BusinessNumberText"
+          },
+          "businessNumberLinkId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "cancelledAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "cause": {
+            "enum": [
+              "link",
+              "relink"
+            ],
+            "type": "string"
+          },
+          "decidedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "decidedByPrincipalId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "businessNumberLinkId",
+          "businessNumber",
+          "workspaceId",
+          "decidedAt",
+          "decidedByPrincipalId",
+          "cause",
+          "cancelledAt"
+        ],
+        "type": "object"
+      },
+      "NumberLinkEffect": {
+        "additionalProperties": false,
+        "properties": {
+          "firm": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupplierFirm"
+              }
+            ],
+            "nullable": true
+          },
+          "holdsAfter": {
+            "type": "boolean"
+          },
+          "holdsBefore": {
+            "type": "boolean"
+          },
+          "learnedFirmAfter": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupplierFirm"
+              }
+            ],
+            "nullable": true
+          },
+          "learnedFirmBefore": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupplierFirm"
+              }
+            ],
+            "nullable": true
+          },
+          "registeredBusinessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "workspace": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "workspaceId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "workspaceId",
+              "name"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "workspace",
+          "registeredBusinessId",
+          "firm",
+          "holdsBefore",
+          "holdsAfter",
+          "learnedFirmBefore",
+          "learnedFirmAfter"
+        ],
+        "type": "object"
+      },
+      "NumberLinkSituation": {
+        "additionalProperties": false,
+        "properties": {
+          "businessNumber": {
+            "$ref": "#/components/schemas/BusinessNumberText"
+          },
+          "currentDecision": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NumberLinkDecision"
+              }
+            ],
+            "nullable": true
+          },
+          "effects": {
+            "items": {
+              "$ref": "#/components/schemas/NumberLinkEffect"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "businessNumber",
+          "currentDecision",
+          "effects"
+        ],
+        "type": "object"
       },
       "ObservedBidRate": {
         "additionalProperties": false,
@@ -7789,6 +8794,102 @@
         ],
         "type": "object"
       },
+      "OperatorAccountPass": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/AccountPassEvent"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "passes": {
+            "items": {
+              "$ref": "#/components/schemas/AccountPass"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "passes",
+          "events",
+          "asOf"
+        ],
+        "type": "object"
+      },
+      "OperatorAccountPassV1Response": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OperatorAccountPass"
+          }
+        ]
+      },
+      "OperatorContact": {
+        "additionalProperties": false,
+        "description": "Operator phone number and deposit account shown to customers; null fields are not rendered.",
+        "properties": {
+          "bankAccount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BankAccount"
+              }
+            ],
+            "nullable": true
+          },
+          "phoneNumber": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhoneNumberText"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "phoneNumber",
+          "bankAccount"
+        ],
+        "type": "object"
+      },
+      "OperatorContactSettingV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "contact": {
+            "$ref": "#/components/schemas/OperatorContact"
+          },
+          "updatedAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "updatedByPrincipalId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "contact",
+          "updatedAt",
+          "updatedByPrincipalId"
+        ],
+        "type": "object"
+      },
       "OperatorFirmCandidate": {
         "additionalProperties": false,
         "properties": {
@@ -8096,6 +9197,13 @@
         "description": "Canonical percentage-points text from 0.000000 through 100.000000.",
         "maxLength": 10,
         "pattern": "^(?:(?:0|[1-9][0-9]?)\\.[0-9]{6}|100\\.000000)$",
+        "type": "string"
+      },
+      "PhoneNumberText": {
+        "description": "Canonical hyphenated Korean phone number text, e.g. 010-1234-5678, 02-123-4567 or 1588-1234.",
+        "example": "010-1234-5678",
+        "maxLength": 13,
+        "pattern": "^(?:02-[0-9]{3,4}-[0-9]{4}|0[1-9][0-9]-[0-9]{3,4}-[0-9]{4}|1[5-9][0-9]{2}-[0-9]{4})$",
         "type": "string"
       },
       "PositiveBigintText": {
@@ -12074,6 +13182,136 @@
         ]
       }
     },
+    "/api/v1/me/contact-phone": {
+      "get": {
+        "operationId": "getMyContactPhone",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyContactPhoneV1Response"
+                }
+              }
+            },
+            "description": "내 전화번호 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin, 계정 초기화 미완료 또는 owner 권한 부족"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "내 계정에 남긴 전화번호를 조회한다. 넣지 않았으면 null이다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      },
+      "put": {
+        "operationId": "putMyContactPhone",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyContactPhoneV1Response"
+                }
+              }
+            },
+            "description": "내 전화번호 저장 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "명령 형식 오류(전화번호 꼴이 아님)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin, 계정 초기화 미완료 또는 owner 권한 부족"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "내 계정의 전화번호를 넣거나 바꾸고, null이면 지운다. owner만 바꿀 수 있다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
     "/api/v1/me/filter-combinations": {
       "get": {
         "operationId": "listMyFilterCombinations",
@@ -12760,6 +13998,67 @@
         ]
       }
     },
+    "/api/v1/me/operator-contact": {
+      "get": {
+        "operationId": "getMyOperatorContact",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyOperatorContactV1Response"
+                }
+              }
+            },
+            "description": "운영자 연락처 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin, 계정 초기화 미완료 또는 owner 권한 부족"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "고객 화면에 보일 운영자 전화번호와 입금 계좌를 조회한다. 운영자가 넣지 않은 칸은 null이다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
     "/api/v1/me/organizations/{organizationId}/auction-ledger": {
       "get": {
         "operationId": "getOrganizationAuctionLedger",
@@ -12992,6 +14291,655 @@
         ]
       }
     },
+    "/api/v1/operator/account-pass-extensions": {
+      "post": {
+        "operationId": "bulkExtendAccountPasses",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkAccountPassExtensionResult"
+                }
+              }
+            },
+            "description": "계정마다 연장 결과"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "명령 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "여러 계정의 이용권을 같은 기간·사유로 한 transaction에서 연장한다. 같은 요청 id는 실패한 계정만 다시 한다.",
+        "tags": [
+          "운영자 계정 이용권"
+        ]
+      }
+    },
+    "/api/v1/operator/account-passes/{workspaceId}": {
+      "get": {
+        "operationId": "getOperatorAccountPass",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAccountPassV1Response"
+                }
+              }
+            },
+            "description": "이용권 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "계정 하나의 이용권 줄(취소한 줄 포함)과 변경 기록을 조회한다.",
+        "tags": [
+          "운영자 계정 이용권"
+        ]
+      },
+      "post": {
+        "operationId": "grantAccountPass",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountPassCommandResult"
+                }
+              }
+            },
+            "description": "이용권을 발급했거나 발급하지 못한 이유"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "명령 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "이용 중이 아닌 계정에 오늘부터 이용권을 발급한다. 저장하지 못하면 이유를 결과로 돌려준다.",
+        "tags": [
+          "운영자 계정 이용권"
+        ]
+      }
+    },
+    "/api/v1/operator/account-passes/{workspaceId}/cancellation": {
+      "post": {
+        "operationId": "cancelAccountPass",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountPassCommandResult"
+                }
+              }
+            },
+            "description": "이용권 줄을 물렀거나 무르지 못한 이유"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "명령 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "계정의 가장 나중 이용권 줄을 무른다. 오늘 발급한 줄은 오늘 안, 연장한 줄은 시작 전까지다.",
+        "tags": [
+          "운영자 계정 이용권"
+        ]
+      }
+    },
+    "/api/v1/operator/account-passes/{workspaceId}/extension": {
+      "post": {
+        "operationId": "extendAccountPass",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountPassCommandResult"
+                }
+              }
+            },
+            "description": "이용권을 연장했거나 연장하지 못한 이유"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "명령 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "이용권을 지금 끝 시각부터 잇는다. 끝난 계정이면 오늘부터 다시 준다.",
+        "tags": [
+          "운영자 계정 이용권"
+        ]
+      }
+    },
+    "/api/v1/operator/account-passes/{workspaceId}/termination": {
+      "post": {
+        "operationId": "terminateAccountPass",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountPassCommandResult"
+                }
+              }
+            },
+            "description": "이용권을 해지했거나 해지하지 못한 이유"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "명령 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "해지 시점 뒤의 모든 이용권 기간(뒤에 연장해 둔 줄 포함)을 닫는다. 지난 날로 되감지 않는다.",
+        "tags": [
+          "운영자 계정 이용권"
+        ]
+      }
+    },
+    "/api/v1/operator/contact-setting": {
+      "get": {
+        "operationId": "getOperatorContactSetting",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorContactSettingV1Response"
+                }
+              }
+            },
+            "description": "운영 설정 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "고객에게 보일 운영자 전화번호와 입금 계좌, 마지막으로 바꾼 시각·운영자를 조회한다.",
+        "tags": [
+          "운영 설정"
+        ]
+      },
+      "put": {
+        "operationId": "putOperatorContactSetting",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorContactSettingV1Response"
+                }
+              }
+            },
+            "description": "운영 설정 저장 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "명령 형식 오류(전화번호 꼴이 아니거나 계좌 칸 일부만 있음)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "고객에게 보일 운영자 전화번호와 입금 계좌를 통째로 바꾼다. null인 칸은 비운다.",
+        "tags": [
+          "운영 설정"
+        ]
+      }
+    },
     "/api/v1/operator/firms": {
       "get": {
         "operationId": "searchOperatorFirms",
@@ -13072,6 +15020,87 @@
         "summary": "사업자번호(전부나 앞부분) 또는 eaT 업체명 일부로 업체를 찾는다. 후보마다 가장 최근에 오른 명단의 개찰 시각과 그 공고의 참가제한지역을 싣는다.",
         "tags": [
           "운영자 업체 둘러보기"
+        ]
+      }
+    },
+    "/api/v1/operator/learned-firm-designations": {
+      "post": {
+        "operationId": "designateLearnedFirm",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnedFirmDesignationResult"
+                }
+              }
+            },
+            "description": "정했거나 정하지 못한 이유"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "대상 계정·등록·결정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "계정의 학습 업체를 정한다. 그 계정이 값을 받는 사업장의 업체여야 하고, 다음 값 계산 회차부터 학습 값이다.",
+        "tags": [
+          "운영자 학습 업체·연결 계정"
         ]
       }
     },
@@ -13631,6 +15660,98 @@
         ]
       }
     },
+    "/api/v1/operator/number-links/{businessNumberLinkId}/cancellation": {
+      "post": {
+        "operationId": "cancelNumberLink",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "businessNumberLinkId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberLinkCommandResult"
+                }
+              }
+            },
+            "description": "물렀거나 무르지 못한 이유"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "대상 계정·등록·결정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "그 사업자번호의 가장 나중 연결 계정 결정을 정한 날(KST) 안에 무른다. 결정이 닫은 학습 지정은 되살린다.",
+        "tags": [
+          "운영자 학습 업체·연결 계정"
+        ]
+      }
+    },
     "/api/v1/operator/recent-firms": {
       "get": {
         "operationId": "listOperatorRecentFirms",
@@ -13781,6 +15902,282 @@
         "summary": "고른 업체를 요청한 운영자의 최근 본 업체 맨 앞에 남기고 바뀐 목록을 돌려준다. 같은 업체를 다시 고르면 시각만 바뀐다.",
         "tags": [
           "운영자 업체 둘러보기"
+        ]
+      }
+    },
+    "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-link-preview": {
+      "get": {
+        "operationId": "previewNumberLink",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "registeredBusinessId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberLinkSituation"
+                }
+              }
+            },
+            "description": "연결 계정 미리 보기"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "대상 계정·등록·결정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "이 등록의 계정을 그 사업자번호의 연결 계정으로 정하면 번호를 가진 계정마다 무엇이 바뀌는지 본다. 아무것도 쓰지 않는다.",
+        "tags": [
+          "운영자 학습 업체·연결 계정"
+        ]
+      }
+    },
+    "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-linking": {
+      "post": {
+        "operationId": "linkBusinessNumber",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "registeredBusinessId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberLinkCommandResult"
+                }
+              }
+            },
+            "description": "정했거나 정하지 못한 이유"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "대상 계정·등록·결정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "연결 계정이 없는 사업자번호의 연결 계정을 이 등록의 계정으로 정한다. 다른 계정의 등록은 지우지 않고, 바뀐 일을 결과로 돌려준다.",
+        "tags": [
+          "운영자 학습 업체·연결 계정"
+        ]
+      }
+    },
+    "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-relinking": {
+      "post": {
+        "operationId": "relinkBusinessNumber",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "registeredBusinessId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberLinkCommandResult"
+                }
+              }
+            },
+            "description": "옮겼거나 옮기지 못한 이유"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "대상 계정·등록·결정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "정해진 연결 계정을 이 등록의 계정으로 옮긴다. 새 결정 줄이 남고, 바뀐 일을 결과로 돌려준다.",
+        "tags": [
+          "운영자 학습 업체·연결 계정"
         ]
       }
     },

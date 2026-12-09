@@ -54,7 +54,7 @@
     "dataplane:lint": "uv run --project apps/dataplane ruff check apps/dataplane/src apps/dataplane/tests apps/dataplane/scripts",
     "dataplane:typecheck": "uv run --project apps/dataplane pyright apps/dataplane/src apps/dataplane/scripts",
     "test": "pnpm test:fast && pnpm --filter @eatbid/server test",
-    "test:fast": "pnpm test:quality && pnpm --filter @eatbid/web test && pnpm --filter @eatbid/extension test && pnpm --filter @eatbid/db test && pnpm --filter @eatbid/contracts test && pnpm --filter @eatbid/domain test",
+    "test:fast": "pnpm test:quality && pnpm --filter @eatbid/web test && pnpm --filter @eatbid/extension test && pnpm --filter @eatbid/db test && pnpm --filter @eatbid/contracts test && pnpm --filter @eatbid/domain test && pnpm --filter @eatbid/state-words test",
     "prepare": "node tools/git/configure-hooks.mjs"
   },
   "devDependencies": {

@@ -7,7 +7,7 @@ import type {
   MyFilterCombinationV1Response,
   AccountInitializationV1Response
 } from '@eatbid/contracts/api/v1/me';
-import type { MyRegionPreferenceV1Response } from '@eatbid/contracts/api/v1/me';
+import type { MyContactPhoneV1Response, MyRegionPreferenceV1Response } from '@eatbid/contracts/api/v1/me';
 import type { CurrentSessionV1Response } from '@eatbid/contracts/api/v1/session';
 
 import { browserRequest } from '../_transport/browser-request';
@@ -27,6 +27,7 @@ import {
   type SaveFilterCombinationInput
 } from './filter-combinations';
 import { createAccountQueries } from './queries';
+import { putMyContactPhoneWith } from './contact';
 import { putMyRegionPreferenceWith } from './region-preference';
 
 export type {
@@ -40,7 +41,11 @@ export type {
   MyBidSubmission,
   MyBusinessesV1Response,
   MyBusinessV1Response,
+  MyContactPhoneV1Response,
   MyFilterCombinationsV1Response,
+  MyOperatorContactV1Response,
+  OperatorContact,
+  BankAccount,
   MyFilterCombinationV1Response,
   MyRegionPreferenceV1Response,
   RegisteredBusiness,
@@ -121,6 +126,16 @@ export function putMyRegionPreference(input: {
 }): Promise<MyRegionPreferenceV1Response> {
   return putMyRegionPreferenceWith(browserRequest, input);
 }
+
+/** null이면 저장된 번호를 지운다. 비워 둔 칸은 호출하지 않는 것으로 표현한다. */
+export function putMyContactPhone(input: {
+  readonly phoneNumber: string | null;
+  readonly signal?: AbortSignal;
+}): Promise<MyContactPhoneV1Response> {
+  return putMyContactPhoneWith(browserRequest, input);
+}
+
+export { phoneNumberInputSchema } from '@eatbid/contracts/api/v1/me';
 
 export const accountQueries = createAccountQueries(browserRequest);
 

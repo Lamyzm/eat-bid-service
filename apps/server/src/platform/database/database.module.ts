@@ -1,6 +1,8 @@
 /** @module 책임: PostgreSQL 연결 수명주기를 감추고 목적별 조회·트랜잭션 port만 주입 가능하게 만든다. */
 import { DynamicModule, Global, Module, type Provider } from "@nestjs/common";
 import type { AccountRepository } from "../../modules/account/application/account-repository";
+import type { AccountPassStore } from "../../modules/entitlement/application/account-pass-store";
+import { DrizzleAccountPassStore } from "../../modules/entitlement/infrastructure/drizzle/drizzle-account-pass-store";
 import type { MarketSeatAdminStore } from "../../modules/entitlement/application/market-seat-admin-store";
 import { DrizzleMarketSeatAdminStore } from "../../modules/entitlement/infrastructure/drizzle/drizzle-market-seat-admin-store";
 import type { SeatAssignmentStore } from "../../modules/entitlement/application/seat-assignment-store";
@@ -13,6 +15,8 @@ import { DrizzleOperatorGrantReader } from "../../modules/account/infrastructure
 import type { OperatorGrantReader } from "../auth/operator-grant-reader";
 import { DrizzleRegisteredBusinessReader } from "../../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import type { RegionPreferenceRepository } from "../../modules/account/application/region-preference-repository";
+import type { ContactRepository } from "../../modules/account/application/contact-repository";
+import { DrizzleContactRepository } from "../../modules/account/infrastructure/drizzle/drizzle-contact-repository";
 import { DrizzleRegionPreferenceRepository } from "../../modules/account/infrastructure/drizzle/drizzle-region-preference-repository";
 import type { FilterCombinationRepository } from "../../modules/account/application/filter-combination-repository";
 import { DrizzleFilterCombinationRepository } from "../../modules/account/infrastructure/drizzle/drizzle-filter-combination-repository";
@@ -34,9 +38,13 @@ import {
 } from "../../modules/procurement/infrastructure/drizzle/drizzle-business-eat-observation-store";
 import { DrizzleOperatorFirmReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
 import type { LearnedPickReader } from "../../modules/procurement/application/learned-pick-reader";
+import type { LearnedPickDesignationStore } from "../../modules/procurement/application/learned-pick-designation-store";
 import type { LearnedPickSwitchStore } from "../../modules/procurement/application/learned-pick-switch-store";
+import type { NumberLinkStore, FirmDescriber } from "../../modules/procurement/application/number-link-store";
 import { DrizzleLearnedPickReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
+import { DrizzleLearnedPickDesignationStore } from "../../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-designation-store";
 import { DrizzleLearnedPickSwitchStore } from "../../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-switch-store";
+import { DrizzleNumberLinkStore } from "../../modules/procurement/infrastructure/drizzle/drizzle-number-link-store";
 import {
   DrizzleOperatorRecentFirmStore,
   type OperatorRecentFirmDatabase,
@@ -91,6 +99,7 @@ import {
   AREA_ANALYSIS_READER,
   READ_SNAPSHOT,
   REGION_PREFERENCE_REPOSITORY,
+  CONTACT_REPOSITORY,
   REGISTERED_BUSINESS_READER,
   UNIT_OF_WORK,
   ANALYSIS_CONDITION_OPTIONS_READER,
@@ -99,12 +108,15 @@ import {
   FLOOR_LINE_READER,
   MY_FLOOR_BID_READER,
   ANALYSIS_TIME_SERIES_READER,
+  ACCOUNT_PASS_STORE,
   MARKET_SEAT_ADMIN_STORE,
   SEAT_ASSIGNMENT_STORE,
   OPERATOR_FIRM_READER,
   OPERATOR_RECENT_FIRM_STORE,
   LEARNED_PICK_READER,
   LEARNED_PICK_SWITCH_STORE,
+  LEARNED_PICK_DESIGNATION_STORE,
+  NUMBER_LINK_STORE,
   BUSINESS_EAT_OBSERVATION_STORE,
 } from "./database.tokens";
 import { createUnitOfWork, type UnitOfWork } from "./unit-of-work";
@@ -116,7 +128,9 @@ export interface DatabaseModuleOverrides {
   readonly accountRepository?: AccountRepository;
   readonly operatorGrantReader?: OperatorGrantReader;
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
+  readonly contactRepository?: ContactRepository;
   readonly filterCombinationRepository?: FilterCombinationRepository;
+  readonly accountPassStore?: AccountPassStore;
   readonly marketSeatAdminStore?: MarketSeatAdminStore;
   readonly seatAssignmentStore?: SeatAssignmentStore;
   readonly openAuctionFilterCountsReader?: OpenAuctionFilterCountsReader;
@@ -137,6 +151,8 @@ export interface DatabaseModuleOverrides {
   readonly businessEatObservationStore?: BusinessEatObservationStore;
   readonly learnedPickReader?: LearnedPickReader;
   readonly learnedPickSwitchStore?: LearnedPickSwitchStore;
+  readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
+  readonly numberLinkStore?: NumberLinkStore & FirmDescriber;
 }
 
 @Global()
@@ -306,6 +322,12 @@ export class DatabaseModule {
           overrides.regionPreferenceRepository ?? new DrizzleRegionPreferenceRepository(connection.database),
       },
       {
+        provide: CONTACT_REPOSITORY,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): ContactRepository =>
+          overrides.contactRepository ?? new DrizzleContactRepository(connection.database),
+      },
+      {
         provide: ELIGIBILITY_AREA_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): EligibilityAreaReader =>
@@ -316,6 +338,13 @@ export class DatabaseModule {
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): FilterCombinationRepository =>
           overrides.filterCombinationRepository ?? new DrizzleFilterCombinationRepository(connection.database),
+      },
+      {
+        provide: ACCOUNT_PASS_STORE,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): AccountPassStore =>
+          overrides.accountPassStore
+            ?? new DrizzleAccountPassStore(connection.database as unknown as SeatAssignmentDatabase),
       },
       {
         provide: MARKET_SEAT_ADMIN_STORE,
@@ -350,6 +379,16 @@ export class DatabaseModule {
         useFactory: (): LearnedPickSwitchStore => overrides.learnedPickSwitchStore ?? new DrizzleLearnedPickSwitchStore(),
       },
       {
+        // 학습 지정과 연결 계정 결정은 등록 대조와 같은 transaction에서 읽고 쓴다. 연결 저장소가 업체 관측 이름도 붙인다.
+        provide: LEARNED_PICK_DESIGNATION_STORE,
+        useFactory: (): LearnedPickDesignationStore =>
+          overrides.learnedPickDesignationStore ?? new DrizzleLearnedPickDesignationStore(),
+      },
+      {
+        provide: NUMBER_LINK_STORE,
+        useFactory: (): NumberLinkStore & FirmDescriber => overrides.numberLinkStore ?? new DrizzleNumberLinkStore(),
+      },
+      {
         // 남기기와 잘라 내기를 한 transaction에서 하므로 연결을 든다. 넣을 값의 출처가 아니라 장부와 같은 transaction에 묶지 않는다.
         provide: OPERATOR_RECENT_FIRM_STORE,
         inject: [DATABASE_CONNECTION],
@@ -380,7 +419,9 @@ export class DatabaseModule {
         ACCOUNT_REPOSITORY,
         OPERATOR_GRANT_READER,
         REGION_PREFERENCE_REPOSITORY,
+        CONTACT_REPOSITORY,
         FILTER_COMBINATION_REPOSITORY,
+        ACCOUNT_PASS_STORE,
         MARKET_SEAT_ADMIN_STORE,
         SEAT_ASSIGNMENT_STORE,
         OPERATOR_FIRM_READER,
@@ -388,6 +429,8 @@ export class DatabaseModule {
         BUSINESS_EAT_OBSERVATION_STORE,
         LEARNED_PICK_READER,
         LEARNED_PICK_SWITCH_STORE,
+  LEARNED_PICK_DESIGNATION_STORE,
+  NUMBER_LINK_STORE,
         OPEN_AUCTION_FILTER_COUNTS_READER,
         ELIGIBILITY_AREA_READER,
         DATABASE_READINESS,

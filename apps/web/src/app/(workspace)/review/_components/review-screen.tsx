@@ -5,7 +5,12 @@
  */
 import Link from 'next/link';
 
-import { EmptyState } from '@/shared/ui/empty-state';
+import { ForbiddenNotice } from '@/capabilities/account';
+import {
+  NoBusinessNotice,
+  UnobservedFirmNotice
+} from '@/entities/business/components/business-notices';
+import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 
 import { BusinessPicker } from '../_business/components/business-picker';
 import { BusinessSummary } from '../_business/components/business-summary';
@@ -80,25 +85,24 @@ export function ReviewScreen({ view }: { readonly view: ReviewView }) {
   if (view.kind === 'no-business')
     return (
       <ReviewFrame>
-        <EmptyState
-          title='등록한 사업장이 없어요.'
-          action={
-            <Link href='/setup' className={linkClass}>
-              사업장 등록하기
-            </Link>
-          }
-        />
+        <NoBusinessNotice />
+      </ReviewFrame>
+    );
+  if (view.kind === 'forbidden')
+    return (
+      <ReviewFrame>
+        <ForbiddenNotice />
       </ReviewFrame>
     );
   if (view.kind === 'unlinked')
     return (
       <ReviewFrame>
-        <EmptyState title='등록한 사업장의 eaT 투찰 기록을 아직 찾지 못했어요.' />
+        <UnobservedFirmNotice />
       </ReviewFrame>
     );
   return (
     <ReviewFrame>
-      <EmptyState title='성적을 불러오지 못했어요.' />
+      <ReadFailure subject='성적' />
     </ReviewFrame>
   );
 }
