@@ -1,9 +1,10 @@
 /**
  * @module 책임: 달별 낙찰 그림과 같은 숫자를 접힌 표(달·내 값·eatbid 값·하한 위 비율)로 그리고, 달마다 결과 화면의 그 달로 가는 고리를
- * 둔다. 그림을 못 보는 사람과 금액까지 보려는 사람이 같은 숫자를 읽는 자리다. 입금 확인 전 달은 미리 계산해 둔 값으로 견준 숫자를
+ * 둔다(사장님 판에서만 — 결과 화면은 내 사업장만 보인다). 그림을 못 보는 사람과 금액까지 보려는 사람이 같은 숫자를 읽는 자리다. 입금 확인 전 달은 미리 계산해 둔 값으로 견준 숫자를
  * `이용권 전` 표지와 함께 싣는다(#394).
  */
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 import { formatCount } from '@/shared/lib/number-format';
 
@@ -21,18 +22,35 @@ function Tally({ tally }: { readonly tally: WinTally }) {
   );
 }
 
-function MonthRow({ cell }: { readonly cell: TrendMonth }) {
+function MonthRow({
+  cell,
+  note,
+  link
+}: {
+  readonly cell: TrendMonth;
+  readonly note: ReactNode;
+  readonly link: boolean;
+}) {
+  const label = (
+    <>
+      {cell.yearText === null ? null : <span className='mr-1'>{cell.yearText}</span>}
+      {cell.monthText}
+    </>
+  );
   return (
     <tr className='h-11'>
       <th scope='row' className='pl-4 text-start font-semibold'>
-        <Link
-          href={`/today?month=${cell.month}`}
-          aria-label={`${cell.yearText ?? ''}${cell.yearText === null ? '' : ' '}${cell.monthText} 결과`}
-          className='text-brand-strong hover:underline'
-        >
-          {cell.yearText === null ? null : <span className='mr-1'>{cell.yearText}</span>}
-          {cell.monthText}
-        </Link>
+        {link ? (
+          <Link
+            href={`/today?month=${cell.month}`}
+            aria-label={`${cell.yearText ?? ''}${cell.yearText === null ? '' : ' '}${cell.monthText} 결과`}
+            className='text-brand-strong hover:underline'
+          >
+            {label}
+          </Link>
+        ) : (
+          label
+        )}
       </th>
       {cell.gap === null ? (
         <>
@@ -41,6 +59,7 @@ function MonthRow({ cell }: { readonly cell: TrendMonth }) {
           </td>
           <td className='text-end'>
             <Tally tally={cell.ours} />
+            {note === null ? null : <span className='ml-2'>{note}</span>}
           </td>
         </>
       ) : cell.beforePass === null ? (
@@ -77,7 +96,22 @@ function MonthRow({ cell }: { readonly cell: TrendMonth }) {
   );
 }
 
-export function MonthTable({ trend, name }: { readonly trend: TrendView; readonly name: string }) {
+export function MonthTable({
+  trend,
+  name,
+  linkMonths = true,
+  monthNote
+}: {
+  readonly trend: TrendView;
+  readonly name: string;
+  /**
+   * 달 이름을 결과 화면의 그 달로 잇는다. 결과 화면은 내 사업장만 보이므로 운영자가 남의 업체를 볼 때는 잇지 않는다 — 이으면 그 업체가
+   * 아니라 운영자 자신의 결과로 간다(#403).
+   */
+  readonly linkMonths?: boolean;
+  /** 달 줄의 eatbid 값 칸 앞에 붙는 라벨이다. 운영자 판이 그 달의 값 종류를 붙인다(#403). */
+  readonly monthNote?: (month: string) => ReactNode;
+}) {
   return (
     <details data-slot='month-table' className='group border-t border-line pt-3'>
       <summary className='w-fit cursor-pointer rounded-chip px-2 py-1 text-label font-semibold text-ink-2 hover:bg-press'>
@@ -105,7 +139,12 @@ export function MonthTable({ trend, name }: { readonly trend: TrendView; readonl
         </thead>
         <tbody className='divide-y divide-line'>
           {trend.cells.toReversed().map((cell) => (
-            <MonthRow key={cell.month} cell={cell} />
+            <MonthRow
+              key={cell.month}
+              cell={cell}
+              note={monthNote?.(cell.month) ?? null}
+              link={linkMonths}
+            />
           ))}
         </tbody>
       </table>

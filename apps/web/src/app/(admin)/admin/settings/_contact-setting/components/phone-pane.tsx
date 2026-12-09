@@ -50,14 +50,11 @@ export function PhonePane({ saved, onSaved }: PhonePaneProps) {
         <Icons.phone aria-hidden className='size-4 text-ink-3' />
         문의 <span className='tabular-nums'>{draft.value}</span>
       </span>
-    ) : (
-      <span className='text-ink-3'>보이지 않음</span>
-    );
+    ) : null;
 
   return (
     <SettingPane
       title='고객에게 보이는 연락처'
-      places='이용권 없음 · 이용권 만료 · 만료일 칩(연장 문의) · 다른 계정 · 투찰 기록 못 찾음'
       preview={preview}
       saving={save.isPending}
       locked={locked}

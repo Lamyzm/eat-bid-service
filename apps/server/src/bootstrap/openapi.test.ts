@@ -94,6 +94,7 @@ describe("canonical OpenAPI 산출물", () => {
       // 운영자가 업체를 찾아 둘러보는 검색과 운영자 계정마다 남는 최근 본 업체다(#251).
       // 고객에게 보일 운영자 전화번호·입금 계좌 설정이다(#401). 조회와 통째 교체가 한 path다.
       "/api/v1/operator/firms",
+      "/api/v1/operator/firms/{supplierPartyId}/auction-ledger",
       "/api/v1/operator/learned-firm-designations",
       // 학습 맞춤 스위치다(ADR 0076 결정 7). 켜기는 목록 path의 POST, 끄기는 워크스페이스 아래 동사 이름 segment다.
       "/api/v1/operator/learned-pick-switches",
@@ -152,6 +153,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getOperatorAccountPass",
         "getOperatorContactSetting",
         "getOperatorCustomer",
+        "getOperatorFirmLedger",
         "getOrganizationAuctionLedger",
         "grantAccountPass",
         "grantMarketSeat",
