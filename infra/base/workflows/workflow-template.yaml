@@ -1569,6 +1569,74 @@ spec:
           - *env-r2-access-key
           - *env-r2-secret-key
 
+    # 예약 entrypoint다(#471, ADR 0090 결정 8). 운영자 확인 대상 대기 줄 하나를 집어 지난 12달을 B0·K2로 재생하고 성적 build
+    # 하나로 물린다. 대기 줄이 없으면 아무것도 쓰지 않고 바로 끝난다. 학습 맞춤 값과 같은 mutex를 잡는다 — 지난 18달 core를
+    # 한 스냅숏으로 읽으므로 다른 전량 읽기와 겹치지 않게 하려는 것이다. 계산은 이 pod의 numpy다.
+    - name: value-check-replay
+      synchronization:
+        mutexes:
+          - name: eatbid-mart-build
+      container:
+        image: eatbid-dataplane
+        imagePullPolicy: IfNotPresent
+        # 열여덟 달 공고와 그 투찰 배수 열 배열을 메모리에 둔다. 학습 맞춤 값(여섯 달)의 세 배 창이다.
+        resources:
+          requests:
+            memory: 1Gi
+          limits:
+            memory: 3Gi
+        command: [/bin/sh, -ec]
+        args:
+          - >-
+            exec eatbid value-check-replay
+            --as-of "$EATBID_WORKFLOW_CREATED_AT"
+            --built-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            --build-sha "$BUILD_SHA"
+            --result-dir "$EATBID_RESULT_DIR"
+        env:
+          - *env-created-at
+          - *env-result-dir
+          - *env-database-url
+          # R2는 쓰지 않지만 프로세스 설정은 명령별이 아니라 다섯이 다 있어야 뜬다(next-backfill-window 주석).
+          - *env-r2-endpoint
+          - *env-r2-bucket
+          - *env-r2-access-key
+          - *env-r2-secret-key
+
+    # 운영자 entrypoint다(#471, ADR 0090 결정 6). 이미지에 실린 연구 달별 K2 모형(`value_check/archive/k2-<달>.npz`)을 활성화하지
+    # 않는 모형 build로 보관한다. 운영 DB에 쓰므로 사람이 정한 뒤에만 부른다 — 어떤 DAG·예약도 이 template을 갖지 않는다.
+    #   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint value-check-model-archive
+    # 값 build·모형 올리기와 같은 mutex를 잡는다.
+    - name: value-check-model-archive
+      synchronization:
+        mutexes:
+          - name: eatbid-mart-build
+      container:
+        image: eatbid-dataplane
+        imagePullPolicy: IfNotPresent
+        # 달별 모형(npz 수십 KB) 열다섯 벌을 읽어 bytea 줄로 쓴다.
+        resources:
+          requests:
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        command: [/bin/sh, -ec]
+        args:
+          - >-
+            exec eatbid value-check-model-archive
+            --as-of "$EATBID_WORKFLOW_CREATED_AT"
+            --built-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            --build-sha "$BUILD_SHA"
+            --result-dir "$EATBID_RESULT_DIR"
+        env:
+          - *env-created-at
+          - *env-result-dir
+          - *env-database-url
+          - *env-r2-endpoint
+          - *env-r2-bucket
+          - *env-r2-access-key
+          - *env-r2-secret-key
+
     # 운영자 entrypoint다. 어떤 DAG에도 들지 않고, 결론 없이 끝난 release를 planned → failed로 닫으며
     # 열린 run을 같은 category로 끝낸다(collection-runbook §4.3). onExit 같은 자동 핸들러로 걸지 않는
     # 이유는 planned가 같은 run으로 이어 갈 수 있는 상태이기 때문이다(EAT-122).

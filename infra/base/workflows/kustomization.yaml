@@ -16,5 +16,6 @@ resources:
   - mart-reap.yaml
   - history-marts.yaml
   - learned-pick-values.yaml
+  - value-check-replay.yaml
   - replay-advance.yaml
   - lock-release.yaml

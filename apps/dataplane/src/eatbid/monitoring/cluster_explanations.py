@@ -27,6 +27,7 @@ CRON_IMPACTS: Mapping[str, str] = {
     "eatbid-reference-refresh": "지역·기관 기준정보가 갱신되지 않았습니다",
     "eatbid-lock-release": "끝난 단계가 쥔 자물쇠를 이번에 풀지 못했습니다. 그 자물쇠를 기다리는 수집이 계속 멈춰 있을 수 있습니다",
     "eatbid-learned-pick-values": "학습 맞춤 값이 이번 회차 공고를 반영하지 못했습니다. 새로 올라온 공고는 지금 계산식 값을 받습니다",
+    "eatbid-value-check-replay": "운영자가 넣은 확인 대상 업체의 성적이 이번에 계산되지 않았습니다. 다음 회차가 다시 집습니다",
 }
 
 
