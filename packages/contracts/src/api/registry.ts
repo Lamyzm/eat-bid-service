@@ -19,6 +19,7 @@ import { floorLineV1OperationRegistry } from "./v1/analysis/floor-lines.operatio
 import { operatorAccountPassV1OperationRegistry } from "./v1/operator/account-pass.operations";
 import { operatorFirmV1OperationRegistry } from "./v1/operator/firm.operations";
 import { operatorLearnedPickV1OperationRegistry } from "./v1/operator/learned-pick.operations";
+import { operatorNumberLinkV1OperationRegistry } from "./v1/operator/number-link.operations";
 import { operatorMarketSeatV1OperationRegistry } from "./v1/operator/market-seat.operations";
 import { sessionV1OperationRegistry } from "./v1/session/operations";
 import { createOperationRegistry } from "./operation";
@@ -62,6 +63,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...operatorFirmV1OperationRegistry,
   // 운영자가 워크스페이스마다 학습 맞춤 업체 하나를 켜고 끄는 스위치다(ADR 0076 결정 7).
   ...operatorLearnedPickV1OperationRegistry,
+  // 운영자가 계정의 학습 업체와 같은 사업자번호의 연결 계정을 정한다(ADR 0089 결정 3·4).
+  ...operatorNumberLinkV1OperationRegistry,
   // 운영자가 계정 이용권을 발급·연장·취소·해지한다. 값을 받는 조건은 이 이용권 하나다(ADR 0089 결정 1·2).
   ...operatorAccountPassV1OperationRegistry,
   ...healthOperationRegistry,
