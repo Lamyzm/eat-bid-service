@@ -13,7 +13,7 @@
 - 관련 작업: 관리자 영역 기획(이 ADR과 같은 PR), [#308](https://github.com/Lamyzm/eat-bid-service/issues/308)·
   [#316](https://github.com/Lamyzm/eat-bid-service/issues/316)·[#224](https://github.com/Lamyzm/eat-bid-service/issues/224) 정본 정정,
   확장 이유 코드 [#271](https://github.com/Lamyzm/eat-bid-service/issues/271) 방식
-- 승인: 사용자 결정(2026-12-09, 원래 세션과의 질문 끝에 확정 — 아래 "결정 기록"). 사용자가 구현 착수를 지시해(2026-12-09) Accepted로 올렸다(#376).
+- 승인: 사용자 결정(2026-12-09, 원래 세션과의 질문 끝에 확정 — 아래 "결정 기록"). 사용자가 2026-12-09 Accepted를 확정했다(#376).
 
 ## Context
 

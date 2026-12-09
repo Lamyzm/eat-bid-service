@@ -218,7 +218,7 @@ describe("운영자 계정 이용권", () => {
                (select array_agg(kind) from app.account_pass_event event where event.account_pass_id = pass.account_pass_id) as kinds
           from app.account_pass pass
       `);
-      expect(moved).toEqual([{
+      expect([...moved]).toEqual<object[]>([{
         workspace_id: String(receiving),
         reason: "pilot",
         created_by_principal_id: null,
