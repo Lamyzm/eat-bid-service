@@ -1,5 +1,5 @@
 /**
- * @module 책임: 화면 장부 port를 `app.bid_display_record`에 대한 upsert 한 번으로 구현한다. 같은 공고·방법·판·금액이면 줄을 늘리지 않고
+ * @module 책임: 화면 장부 port를 `app.bid_display_record`에 대한 upsert 한 번으로 구현한다. 같은 공고·업체·방법·판·금액이면 줄을 늘리지 않고
  * 마지막으로 내보낸 시각과 횟수만 고친다.
  */
 import { sql, type SQL } from "drizzle-orm";
@@ -15,6 +15,7 @@ export interface BidDisplayLedgerDatabase {
 function keyOf(entry: BidDisplayEntry): string {
   return [
     entry.auctionAttemptId,
+    entry.supplierPartyId ?? "",
     entry.method,
     entry.methodVersion,
     entry.floorRate,
@@ -33,7 +34,8 @@ export function bidDisplayUpsert(input: {
   if (unique.length === 0) return null;
   const servedAt = input.servedAt.toString();
   const values = unique.map((entry) => sql`(
-    ${input.workspaceId}::bigint, ${entry.auctionAttemptId}::bigint, ${entry.method}, ${entry.methodVersion},
+    ${input.workspaceId}::bigint, ${entry.auctionAttemptId}::bigint, ${entry.supplierPartyId}::bigint,
+    ${entry.method}, ${entry.methodVersion},
     ${entry.floorRate}::numeric, ${entry.baseRelativeRates[0]}::numeric, ${entry.baseRelativeRates[1] ?? null}::numeric,
     ${entry.singleBaseRelativeRate}::numeric, ${entry.basisPeriod}, ${entry.basisObservedThrough?.toString() ?? null}::timestamptz,
     ${entry.basisCount}::integer, ${servedAt}::timestamptz, ${servedAt}::timestamptz
@@ -41,7 +43,7 @@ export function bidDisplayUpsert(input: {
   // 근거 열(basis_*)은 처음 내보낸 때의 것을 남긴다. 같은 금액이 다시 나간 것은 근거가 아니라 노출 횟수로 센다.
   return sql`
     insert into app.bid_display_record (
-      workspace_id, auction_attempt_id, method, method_version, floor_rate,
+      workspace_id, auction_attempt_id, supplier_party_id, method, method_version, floor_rate,
       first_base_relative_rate, second_base_relative_rate, single_base_relative_rate,
       basis_period, basis_observed_through, basis_count, first_served_at, last_served_at
     )

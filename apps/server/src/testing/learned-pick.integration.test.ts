@@ -242,6 +242,7 @@ describe("학습 맞춤 스위치와 화면 장부 PostgreSQL 저장", () => {
         servedAt: at,
         entries: [{
           auctionAttemptId: 8101n,
+          supplierPartyId: MY_SUPPLIER_PARTY_ID,
           method: "learned",
           methodVersion: learnedPickVersion(modelSha256),
           floorRate: bidRate(canonicalDecimal("90.000", 3)),
@@ -253,9 +254,12 @@ describe("학습 맞춤 스위치와 화면 장부 PostgreSQL 저장", () => {
         }],
       });
       expect([...await owner`
-        select method, method_version, first_base_relative_rate::text as first, single_base_relative_rate as single, basis_count
+        select supplier_party_id::text as firm, method, method_version, first_base_relative_rate::text as first,
+               single_base_relative_rate as single, basis_count
           from app.bid_display_record
-      `]).toEqual([{ method: "learned", method_version: "207040fa1412", first: "89.6040", single: null, basis_count: 412 }]);
+      `]).toEqual([{
+        firm: MY_SUPPLIER_PARTY_ID.toString(), method: "learned", method_version: "207040fa1412", first: "89.6040", single: null, basis_count: 412,
+      }]);
     });
   }, 240_000);
 });
