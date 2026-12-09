@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
  * 병합 시각은 코드에 박지 않고 GitHub에서 읽는다 — 리뷰 동안 병합 시각을 미리 알 수 없고, 추측한 값을 박으면
  * 그 사이에 연 PR이 갑자기 막히거나 빠진다.
  */
-export const GATE_PULL_REQUEST = 436;
+export const GATE_PULL_REQUEST = 437;
 
 /** 본문에서 찾는 절 머리. PR 템플릿과 `apps/web/AGENTS.md` "디자인 리뷰"가 같은 글자를 쓴다. */
 export const SECTION_HEADING = "## 디자인 리뷰";
