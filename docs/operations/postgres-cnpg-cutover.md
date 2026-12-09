@@ -127,7 +127,14 @@ ADR 0084 1단계("백업을 WAL로")를 ADR 0085(CloudNativePG 전환, 아직 Pr
 2. 운영 R2 자격으로 `r2-wal-probe.sh` 실행(Infisical 로그인 필요).
 3. 창 동안 expectation-check 경보를 무시할지(수집이 멈췄다는 경보가 날 수 있다).
 4. 옛 pgdata PV를 Retain으로 바꾸기(Delete인 경우).
-5. WAL용 R2 토큰을 따로 둘지(지금은 `eatbid-r2`를 같이 쓴다), 비용은 WAL 하루 수백 MB~수 GB(§9로 실측).
+5. WAL용 R2 토큰을 따로 둘지(지금은 `eatbid-r2`를 같이 쓴다)와 보존 기간(지금 30일). 용량 계산은 아래와 같다.
+   - 운영 WAL 생성량 실측(2026-12-08 16:40 → 12-09 01:21 UTC, `pg_current_wal_lsn` 두 번): 8시간 41분에 15.8GiB,
+     시간당 약 1.8GiB. 밤 백필 구간이 들어 있어 하루 44GiB는 상한 쪽 추정이다.
+   - R2에 쌓이는 양: gzip 뒤 1/3~1/5로 보면 하루 9~15GiB, 30일 보존이면 WAL 270~450GiB. 여기에 주 1회
+     base backup(gzip 약 12~15GB, 5벌)을 더하면 약 330~520GiB다. R2 저장 단가 $0.015/GB-월이면 월 $5~8이다.
+     14일로 줄이면 절반쯤이다.
+   - 요청 수: 16MiB 조각이 하루 약 2,800개, 월 약 8.5만 PUT이다. R2 무료 한도(Class A 월 100만) 안이다.
+   - gzip 압축률은 운영 WAL로 재지 않았다. 전환 뒤 첫 주에 R2 `backup/postgres-cnpg/` 크기로 확인한다.
 6. PR #356(pg-observe)과의 병합 순서. #356이 옛 Deployment에 인자를 더하면 Cluster parameter에도 같은 값이
    있어야 한다(계약 시험이 잡는다). 이 PR은 #356의 값을 이미 담았다.
 
