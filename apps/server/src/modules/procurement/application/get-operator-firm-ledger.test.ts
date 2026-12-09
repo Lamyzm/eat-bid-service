@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bidRate, canonicalDecimal, fixedClock, krw, observedBidRate, Temporal } from "@eatbid/domain";
+import { baseRelativeBidRate, bidRate, canonicalDecimal, fixedClock, krw, observedBidRate, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
 import { createUnitOfWork } from "../../../platform/database/unit-of-work";
@@ -155,13 +155,13 @@ describe("운영자 업체 장부 use case", () => {
     expect(learnedRow?.eatbid).toEqual({
       state: "value",
       kind: "learned",
-      value: { rate: canonicalDecimal("89.5500", 4), amount: krw(canonicalDecimal("895500.00", 2)) },
+      value: { rate: baseRelativeBidRate(canonicalDecimal("89.5500", 4)), amount: krw(canonicalDecimal("895500.00", 2)) },
       version: "aaaaaaaaaaaa",
     });
     expect(formulaRow?.eatbid).toEqual({
       state: "value",
       kind: "formula",
-      value: { rate: canonicalDecimal("89.1000", 4), amount: krw(canonicalDecimal("891000.00", 2)) },
+      value: { rate: baseRelativeBidRate(canonicalDecimal("89.1000", 4)), amount: krw(canonicalDecimal("891000.00", 2)) },
       version: MARKET_POSITION_PICK.version,
     });
     // 계산식은 학습 값이 없는 공고의 개찰 달만 고른다 — 그 달 앞 창이라 결과를 본 뒤의 값이 아니다.
@@ -208,7 +208,7 @@ describe("운영자 업체 장부 use case", () => {
     const { run } = harness({ facts: [fact(1n, { ownLowestRate: observedBidRate("90.002"), ownLowestValidRate: observedBidRate("90.002") })] });
     const result = await run();
     expect(result._tag === "Right" && result.right.rows[0]?.own).toEqual({
-      value: { rate: canonicalDecimal("90.0020", 4), amount: krw(canonicalDecimal("900020.00", 2)) },
+      value: { rate: baseRelativeBidRate(canonicalDecimal("90.0020", 4)), amount: krw(canonicalDecimal("900020.00", 2)) },
       belowFloor: false,
       won: true,
     });
