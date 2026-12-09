@@ -18,8 +18,9 @@ import {
   sameWeek
 } from './closing-time';
 
-type Confirmed = Extract<MyBidBoardV1Response, { regionPreference: 'confirmed' }>;
-type MarketHead = Confirmed['marketPick'];
+/** 공고 목록을 실은 응답이다. 사업장 지역으로 고른 응답(`areaBasis=business`)과 둘러보기 응답은 늘 이 갈래다. */
+export type BoardResponse = Extract<MyBidBoardV1Response, { regionPreference: 'confirmed' }>;
+type MarketHead = BoardResponse['marketPick'];
 type MarketCell = NonNullable<BidBoardRowWire['market']>;
 type RuleCell = NonNullable<BidBoardRowWire['rule']>;
 type RuleReason = Extract<RuleCell, { state: 'not-applicable' }>['reasons'][number];
@@ -85,8 +86,6 @@ export interface WorkBoard {
   /** 쪽 상한에 닿아 늦게 마감하는 공고 일부가 빠졌다는 사실이다. */
   readonly truncated: boolean;
 }
-
-export type WorkBoardView = WorkBoard | { readonly kind: 'region-unconfirmed' };
 
 /**
  * 사장님 화면의 값 없음 까닭은 상태 사전의 고객 말 셋으로만 말한다(docs/product/state-words.md §3). 기다리면 오는 값은 `계산 전`, 이 공고에
@@ -171,7 +170,7 @@ function valuesKey(values: readonly BusinessValue[]): string {
   return values.map((entry) => entry.value ?? `!${entry.reason}`).join('|');
 }
 
-function month90Values(response: Confirmed, names: readonly string[]): BusinessValue[] {
+function month90Values(response: BoardResponse, names: readonly string[]): BusinessValue[] {
   const rows90 = response.rows.filter((row) => floorKind(row.floorRate?.value) === 90);
   const cell =
     rows90
@@ -197,12 +196,11 @@ interface DayDraft {
   readonly rowsOther: NoticeRow[];
 }
 
+/** 목록을 실은 응답만 받는다. 목록이 없는 갈래는 로더가 화면 상태로 먼저 가른다. */
 export function presentWorkBoard(
-  response: MyBidBoardV1Response,
+  response: BoardResponse,
   businesses: readonly BusinessInput[]
-): WorkBoardView {
-  // 관심 지역을 확인한 응답만 맞춤 머리를 싣는다. 그 key로 두 갈래를 가른다.
-  if (!('marketPick' in response)) return { kind: 'region-unconfirmed' };
+): WorkBoard {
   const asOf = kstOf(response.asOf);
   const names = businesses.map(businessName);
   const sorted = response.rows.toSorted((left, right) =>
