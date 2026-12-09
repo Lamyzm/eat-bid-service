@@ -9,6 +9,7 @@ export * from "./contact-settings.js";
 export * from "./filter-combinations.js";
 export * from "./learned-pick-designations.js";
 export * from "./learned-pick-enablement.js";
+export * from "./learned-pick-value-targets.js";
 export * from "./market-seats.js";
 export * from "./operator-events.js";
 export * from "./operator-grants.js";
