@@ -1,23 +1,29 @@
 /**
- * @module 책임: 넣을 공고 화면의 두 조회(공고 한 장·등록 사업장)를 주입받아 실행하고 권한 없음·조회 실패·관심 지역 미확인·
- * 사업장 없음·둘러볼 업체 없음·목록을 화면 상태 하나로 모은다. 운영자가 업체 하나를 둘러보면 그 업체를 사업장 하나로 놓고 그린다.
+ * @module 책임: 넣을 공고 화면의 두 조회(공고 한 장·등록 사업장)를 주입받아 실행하고 권한 없음·조회 실패·사업장 없음·사업장 지역
+ * 모름·둘러볼 업체 없음·목록을 화면 상태 하나로 모은다. 운영자가 업체 하나를 둘러보면 그 업체를 사업장 하나로 놓고 그린다.
  *
  * 조회 함수를 주입받는 이유는 RSC의 서버 요청과 테스트가 같은 조립을 지나게 하려는 것이다. 실패를 던지지 않고 상태로 돌려주는
  * 이유는 권한·지역·장애마다 사용자가 할 일이 달라서다 — error 경계로 빠지면 그 차이를 말할 수 없다.
  */
+import type { MyBusinessesV1Response } from '@eatbid/contracts/api/v1/me';
+
 import type { MyBidBoardRead } from '@/api/account';
 import type { MyBusinessesRead } from '@/api/account/server';
 import {
   presentWorkBoard,
+  type BoardResponse,
   type BusinessInput,
-  type WorkBoardView
+  type WorkBoard
 } from './_bid-values/utils/work-board';
 import { browseTargetOf } from './_firm-browse/utils/firm-search';
 import { firmName, presentBrowseLine, type BrowseLine } from './_firm-browse/utils/firm-text';
 
 export type WorkView =
-  | WorkBoardView
+  | WorkBoard
   | { readonly kind: 'no-business' }
+  // 사업장마다 넣을 지역을 아직 모른다. 등록한 번호가 eaT 명단에 한 번도 없으면 번호부터 의심하고, 있으면 운영자가 지역을 정한다.
+  | { readonly kind: 'firm-unobserved' }
+  | { readonly kind: 'business-checking' }
   | { readonly kind: 'forbidden' }
   | { readonly kind: 'firm-not-found' }
   | { readonly kind: 'failed' };
@@ -45,16 +51,40 @@ async function loadOwn(dependencies: {
     .catch((): MyBusinessesRead => ({ kind: 'unread' }));
   const read = await dependencies.readBoard(null);
   if (read.kind !== 'board') return { kind: read.kind === 'forbidden' ? 'forbidden' : 'failed' };
+  // 사업장 지역으로 고른 응답은 늘 목록 갈래이고 `businessAreas`를 싣는다. 둘 중 하나라도 없으면 서버가 관심 지역으로 고른 것이라
+  // 그 목록을 내 사업장의 공고처럼 보이지 않게 실패로 닫는다.
+  const response = read.response;
+  if (!('marketPick' in response) || response.businessAreas === undefined)
+    return { kind: 'failed' };
   const listed = await businesses;
   if (listed.kind === 'businesses' && listed.response.businesses.length === 0)
     return { kind: 'no-business' };
+  if (response.businessAreas.length === 0) return { kind: 'no-business' };
+  const unset = areaUnsetView(response, listed);
+  if (unset !== null) return unset;
   const inputs =
     listed.kind === 'businesses'
       ? listed.response.businesses
-      : fallbackBusinesses(
-          'marketPick' in read.response ? read.response.marketPick.linkedBusinesses : 1
-        );
-  return presentWorkBoard(read.response, inputs);
+      : fallbackBusinesses(response.marketPick.linkedBusinesses);
+  return presentWorkBoard(response, inputs);
+}
+
+/**
+ * 모든 사업장의 지역이 `unset`이면 목록이 빈 까닭은 공고가 없어서가 아니라 넣을 지역을 몰라서다. 빈 목록으로 그리면 "공고 없음"으로
+ * 읽힌다. 지역을 하나라도 아는 사업장이 있으면 그 지역 목록을 그대로 그린다 — 모르는 사업장 몫을 추측해 넓히지 않는다(AGENTS 3).
+ */
+function areaUnsetView(
+  response: BoardResponse,
+  listed: MyBusinessesRead
+): Extract<WorkView, { kind: 'firm-unobserved' | 'business-checking' }> | null {
+  if (!(response.businessAreas ?? []).every((business) => business.source === 'unset')) return null;
+  return listed.kind === 'businesses' && allUnobserved(listed.response)
+    ? { kind: 'firm-unobserved' }
+    : { kind: 'business-checking' };
+}
+
+function allUnobserved(response: MyBusinessesV1Response): boolean {
+  return response.businesses.every((business) => business.supplier.kind === 'unobserved');
 }
 
 /**

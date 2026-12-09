@@ -23,16 +23,39 @@ const unreadBusinesses = async (): Promise<never> => {
   throw new Error('둘러보기는 등록 사업장을 읽지 않아야 한다');
 };
 
-type Confirmed = Extract<MyBidBoardV1Response, { regionPreference: 'confirmed' }>;
+/** 모든 사업장의 지역이 `unset`인 응답이다. */
+const unsetBoard = (ids: readonly string[]) => async () => ({
+  kind: 'board' as const,
+  response: {
+    ...board,
+    rows: [],
+    businessAreas: ids.map((id) => ({
+      registeredBusinessId: id,
+      source: 'unset' as const,
+      eligibilityAreas: []
+    }))
+  }
+});
+/** eaT 명단에서 업체를 찾은 사업장 하나다. */
+const linkedBusiness = async () => ({
+  kind: 'businesses' as const,
+  response: {
+    businesses: [
+      {
+        businessId: '1',
+        businessNumber: '9000000016',
+        registeredAt: '2026-09-09T00:00:00Z',
+        supplier: { kind: 'linked' as const, supplierPartyId: '7701' },
+        location: null
+      }
+    ]
+  } as MyBusinessesV1Response
+});
 
-function confirmed(response: MyBidBoardV1Response): Confirmed {
-  if (response.regionPreference !== 'confirmed')
-    throw new Error('표본은 관심 지역을 확인한 응답이어야 한다');
-  return response;
-}
-
+// 둘러보기 응답은 사업장 지역을 싣지 않는다(서버가 `businessAreas`를 비운다).
+const { businessAreas: _ownAreas, ...withoutAreas } = board;
 const browsed: MyBidBoardV1Response = {
-  ...confirmed(board),
+  ...withoutAreas,
   browse: {
     firm: { supplierPartyId: '7701', supplierLabel: '가나식품', businessNumber: '9000000016' },
     eligibilityAreas: [
@@ -81,6 +104,66 @@ describe('넣을 공고 화면 조립', () => {
       ['1번 사업장', '88.641'],
       ['2번 사업장', '89.010']
     ]);
+  });
+
+  test('사업장 지역으로 고르지 않은 응답(관심 지역 미확인·사업장 지역 없음)은 내 공고로 그리지 않고 실패로 닫는다', async () => {
+    const unconfirmed = await loadWorkPage({
+      firm: null,
+      readBoard: async () => ({
+        kind: 'board',
+        response: { regionPreference: 'unconfirmed', asOf: board.asOf, rows: [] }
+      }),
+      readBusinesses: listed(['가'])
+    });
+    expect(unconfirmed.screen).toEqual({ kind: 'failed' });
+    const preference = await loadWorkPage({
+      firm: null,
+      readBoard: async () => ({ kind: 'board', response: withoutAreas }),
+      readBusinesses: listed(['가'])
+    });
+    expect(preference.screen).toEqual({ kind: 'failed' });
+  });
+
+  test('모든 사업장의 지역을 모르면 빈 목록 대신 번호를 의심하거나 확인 중이라고 말한다', async () => {
+    const unobserved = await loadWorkPage({
+      firm: null,
+      readBoard: unsetBoard(['1']),
+      readBusinesses: listed(['가'])
+    });
+    expect(unobserved.screen).toEqual({ kind: 'firm-unobserved' });
+    const checking = await loadWorkPage({
+      firm: null,
+      readBoard: unsetBoard(['1']),
+      readBusinesses: linkedBusiness
+    });
+    expect(checking.screen).toEqual({ kind: 'business-checking' });
+    const unread = await loadWorkPage({
+      firm: null,
+      readBoard: unsetBoard(['1']),
+      readBusinesses: async () => {
+        throw new Error('조회 실패');
+      }
+    });
+    expect(unread.screen).toEqual({ kind: 'business-checking' });
+  });
+
+  test('지역을 아는 사업장이 하나라도 있으면 그 지역 목록을 그린다', async () => {
+    const [known] = board.businessAreas ?? [];
+    const view = await loadWorkPage({
+      firm: null,
+      readBoard: async () => ({
+        kind: 'board',
+        response: {
+          ...board,
+          businessAreas: [
+            known!,
+            { registeredBusinessId: '2', source: 'unset', eligibilityAreas: [] }
+          ]
+        }
+      }),
+      readBusinesses: listed(['오뚜기축산', '신성유통'])
+    });
+    expect(view.screen.kind).toBe('board');
   });
 
   test('응답과 사업장 목록이 오면 등록 순서대로 사업장 값을 싣고 둘러보기 줄은 없다', async () => {

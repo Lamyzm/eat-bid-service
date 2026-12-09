@@ -7,8 +7,7 @@ import 'server-only';
 import type {
   MyBusinessesV1Response,
   MyFilterCombinationCountsV1Response,
-  MyFilterCombinationsV1Response,
-  MyRegionPreferenceV1Response
+  MyFilterCombinationsV1Response
 } from '@eatbid/contracts/api/v1/me';
 import type { CurrentSessionV1Response } from '@eatbid/contracts/api/v1/session';
 import { cache } from 'react';
@@ -42,7 +41,6 @@ import {
   listFilterCombinationsWith,
   type FilterCombinationCountsInput
 } from './filter-combinations';
-import { getMyRegionPreferenceWith } from './region-preference';
 import { isAccountDependencyUnavailableError } from './account-resource-error';
 import { accountQueryKeys, type PrivateWorkspaceScope } from './queries';
 
@@ -95,27 +93,6 @@ export const listMyBusinessesFromServer = cache(
     } catch (error) {
       if (privateServerRequest.isProblem(error) && error.status === 403)
         return { kind: 'forbidden' };
-      return { kind: 'unread' };
-    }
-  }
-);
-
-/**
- * 관심 지역은 오늘 화면의 게이트 판정에 쓰인다. 읽지 못한 것과 확인하지 않은 것은 사용자가 할 일이
- * 다르므로 합치지 않는다 — 읽지 못했으면 목록을 좁힐 근거가 없고, 확인하지 않았으면 설정을 요청해야 한다.
- */
-export type MyRegionPreferenceRead =
-  | { readonly kind: 'preference'; readonly response: MyRegionPreferenceV1Response }
-  | { readonly kind: 'unread' };
-
-export const getMyRegionPreferenceFromServer = cache(
-  async function getMyRegionPreferenceFromServer(): Promise<MyRegionPreferenceRead> {
-    try {
-      return {
-        kind: 'preference',
-        response: await getMyRegionPreferenceWith(privateServerRequest)
-      };
-    } catch {
       return { kind: 'unread' };
     }
   }
@@ -220,8 +197,4 @@ export type { BusinessBidValueRead };
  */
 export function myBusinessesCacheKey(scope: PrivateWorkspaceScope): readonly unknown[] {
   return accountQueryKeys.businesses(scope.principalId, scope.workspaceId);
-}
-
-export function myRegionPreferenceCacheKey(scope: PrivateWorkspaceScope): readonly unknown[] {
-  return accountQueryKeys.regionPreference(scope.principalId, scope.workspaceId);
 }
