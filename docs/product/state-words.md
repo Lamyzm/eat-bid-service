@@ -118,7 +118,7 @@ interface StateEntry {
 | `owner.other` | 연결 계정 · 고객 N | `business.other-owner` | 잘못이면 `연결 바꾸기` |
 | `auction.floor-88` | 하한율 88% 공고 | `value.not-offered` | — |
 | `auction.not-collected` | 공고 수집 전 · 마감 지남 | `value.not-yet` | — |
-| `value.pending` | 값 없음(기초금액 없음 · 지난 낙찰 기록 부족) | `value.not-yet` | — |
+| `value.pending` | 값 없음(기초금액 없음 · 시장 회차 부족) | `value.not-yet` | — |
 | `value.learned` | 학습 값 · 계산 시각 | 값 + `학습 값` | — |
 | `value.formula` | 계산식 값(학습 업체가 아님 · 다음 계산부터 학습 값 · 투찰 기록 적음) | 값 + `계산식 값` | 필요하면 `학습 업체로 정하기` |
 | `check.failed` | 판정 실패 | `page.failed`·`block.read-failed` + 참조 번호 | 서버 기록 확인 |
