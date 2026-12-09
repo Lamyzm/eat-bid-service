@@ -17,6 +17,8 @@ export function ValueKindChips({ tally }: { readonly tally: ValueKindTally | und
   if (shown.length === 0) return null;
   return (
     <span data-slot='value-kinds' className='inline-flex flex-wrap gap-1.5 align-middle'>
+      {/* 곁의 낙찰 건수와 섞여 읽히지 않게 스크린리더에 묶음 이름을 먼저 준다. */}
+      <span className='sr-only'>값 종류</span>
       {shown.map(([key, word]) => (
         <span
           key={key}

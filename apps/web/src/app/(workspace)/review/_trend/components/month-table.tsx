@@ -1,6 +1,6 @@
 /**
  * @module 책임: 달별 낙찰 그림과 같은 숫자를 접힌 표(달·내 값·eatbid 값·하한 위 비율)로 그리고, 달마다 결과 화면의 그 달로 가는 고리를
- * 둔다. 그림을 못 보는 사람과 금액까지 보려는 사람이 같은 숫자를 읽는 자리다. 입금 확인 전 달은 미리 계산해 둔 값으로 견준 숫자를
+ * 둔다(사장님 판에서만 — 결과 화면은 내 사업장만 보인다). 그림을 못 보는 사람과 금액까지 보려는 사람이 같은 숫자를 읽는 자리다. 입금 확인 전 달은 미리 계산해 둔 값으로 견준 숫자를
  * `이용권 전` 표지와 함께 싣는다(#394).
  */
 import Link from 'next/link';
@@ -58,8 +58,8 @@ function MonthRow({
             <Tally tally={cell.mine} />
           </td>
           <td className='text-end'>
-            {note === null ? null : <span className='mr-2'>{note}</span>}
             <Tally tally={cell.ours} />
+            {note === null ? null : <span className='ml-2'>{note}</span>}
           </td>
         </>
       ) : cell.beforePass === null ? (

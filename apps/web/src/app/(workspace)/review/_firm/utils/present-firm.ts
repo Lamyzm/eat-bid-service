@@ -11,6 +11,7 @@ import type {
   OperatorFirmLedgerV1Response
 } from '@/api/operator';
 import { firmName, presentFirmOption } from '@/capabilities/operator-firm-browse';
+import { comparedRows } from '@/entities/auction-ledger/utils/ledger-score';
 import { businessNumberDisplay } from '@/shared/lib/business-number-display';
 
 import {
@@ -56,10 +57,11 @@ export interface FirmValueKinds {
   readonly byMonth: Readonly<Record<string, ValueKindTally>>;
 }
 
+/** 합계 줄 머리 `낙찰 · N 중`과 같은 줄(견준 공고)만 센다. 유찰·결과 모름까지 세면 라벨 합이 N을 넘는다. */
 function tallyOf(rows: readonly OperatorFirmLedgerRowWire[]): ValueKindTally {
   let learned = 0;
   let formula = 0;
-  for (const row of rows) {
+  for (const row of comparedRows(rows)) {
     if (row.eatbid.state !== 'value') continue;
     if (row.eatbid.kind === 'learned') learned += 1;
     else formula += 1;
