@@ -48,7 +48,7 @@ description: Jakub Krehel 의 interfaces 원문 고정본(외부 — jakubkrehel
 | 1 | 움직임 줄이기를 따른다 — `better-ui` **Gate motion behind the reduced-motion preference**, `better-accessibility` **Honor prefers-reduced-motion** | **원문 따름** — 새 움직임부터 `motion-safe:`·`prefers-reduced-motion`을 지킨다 |
 | 2 | 누름은 scale `0.96`, 150ms ease-out — `better-ui` **Press scales to 0.96** | **판정 대기** — 공용 단추를 손볼 때 시안으로 정한다 |
 | 3 | 잦은 동작은 즉시, 드문 나타남만 300ms·blur·차례 — `better-ui` **High-frequency interactions respond instantly** | **원문 따름** — 목록·필터처럼 하루 여러 번 쓰는 곳은 움직임 없이 |
-| 4 | `better-writing` — 영어 화면 글 꼴("you" 화법, 대소문자, ICU 복수형) | **우리 따름** — 화면 글은 한국어이고 [`docs/product/ui-words.md`](../../../docs/product/ui-words.md)가 낱말을 정한다. 언어와 상관없는 원칙만 아래 표에서 따른다 |
+| 4 | `better-writing` — 영어 화면 글 꼴("you" 화법, 대소문자, ICU 복수형) | **우리 따름** — 화면 글은 한국어이고 [`docs/product/ui-words.md`](../../../docs/product/ui-words.md)가 대상의 이름과 문장 근거 표를 정한다. 언어와 상관없는 원칙만 아래 표에서 따른다 |
 | 5 | `better-typography` **Natural case, typographic punctuation** — `...` → `…`, 둥근 따옴표 | **원문 따름** — 새 화면 글부터 |
 | 6 | `better-typography` **Tabular numbers on changing values** | **원문 따름** — 금액·투찰률·건수처럼 줄마다 견주는 숫자는 `tabular-nums` |
 | 7 | `better-typography` **Wrap deliberately** — 제목 `balance`, 본문 `pretty` | **원문 따름** |

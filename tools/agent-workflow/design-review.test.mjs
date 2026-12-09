@@ -6,6 +6,7 @@ import {
   DESIGN_SKILLS,
   GATE_PULL_REQUEST,
   SECTION_HEADING,
+  SENTENCE_GATE_PULL_REQUEST,
   appliesByOpenedTime,
   describeVerdict,
   isScreenPath,
@@ -14,7 +15,15 @@ import {
 
 const SCREEN = ["apps/web/src/app/(workspace)/work/_ui/work-row.tsx"];
 
-function filledSection(overrides = {}) {
+const EVIDENCE = [
+  "### 문장 근거",
+  "",
+  "| 우리 문장 | 자리 | 국내 서비스의 실제 문장 | 출처 |",
+  "|---|---|---|---|",
+  "| 결과를 불러오지 못했어요 | 결과 화면 오류 | 정보를 불러오지 못했어요 | 서비스 앱 · 내역 화면 · shots/ref.png |",
+];
+
+function filledSection(overrides = {}, evidence = EVIDENCE) {
   const fields = {
     "참고 조사": "https://claude.ai/artifacts/research — 토스증권 호가 화면의 풀이 → 금액 하나를 크게",
     리뷰어: "새 서브에이전트(구현 세션과 다른 문맥)",
@@ -24,6 +33,7 @@ function filledSection(overrides = {}) {
     "web-design-guidelines": "통과",
     "eatbid-web-accessibility": "고침 — 표 머리글 scope",
     "ext-korean-humanizer": "해당 없음 — 글을 바꾸지 않음",
+    "소리 내 읽기": "통과 — 근거 표의 문장 하나",
     "스크린샷(PC 1366×768)": "F:/eatbid-local/shots/work-1366.png",
     시안: "https://claude.ai/artifacts/abc",
     ...overrides,
@@ -37,6 +47,8 @@ function filledSection(overrides = {}) {
     SECTION_HEADING,
     "",
     ...lines,
+    "",
+    ...evidence,
     "",
     "### 지적과 처리",
     "",
@@ -110,7 +122,7 @@ test("템플릿을 비운 채 두면 줄마다 무엇이 비었는지 알려 준
 
   assert.equal(verdict.ok, false);
   const joined = verdict.problems.join("\n");
-  for (const label of ["참고 조사", "리뷰어", "독립 리뷰 회차", ...DESIGN_SKILLS, "스크린샷", "시안", "지적과 처리"]) {
+  for (const label of ["참고 조사", "리뷰어", "독립 리뷰 회차", ...DESIGN_SKILLS, "소리 내 읽기", "문장 근거", "스크린샷", "시안", "지적과 처리"]) {
     assert.match(joined, new RegExp(label.replace(/[()]/gu, "\\$&"), "u"), label);
   }
 });
@@ -167,6 +179,43 @@ test("뒤따르는 다른 절의 줄은 디자인 리뷰 절의 값으로 읽지
   const body = filledSection({ "스크린샷(PC 1366×768)": "" }) + "\n- 스크린샷(PC 1366×768): 다른 절의 값";
 
   assert.equal(judgeDesignReview({ changedPaths: SCREEN, body }).ok, false);
+});
+
+test("소리 내 읽기 줄은 정해진 결과로 시작하고 해당 없음에는 까닭이 붙어야 한다", () => {
+  const judge = (value) => judgeDesignReview({ changedPaths: SCREEN, body: filledSection({ "소리 내 읽기": value }) });
+  assert.equal(judge("고침 — '합쳐 셈'을 다시 씀").ok, true);
+  assert.equal(judge("해당 없음 — 색만 바꿈").ok, true);
+  assert.equal(judge("해당 없음").ok, false);
+  assert.equal(judge("봤음").ok, false);
+  assert.match(judge(null).problems.join("\n"), /소리 내 읽기/u);
+});
+
+test("문장 근거 표는 네 칸이 다 찬 줄이 있거나 까닭이 붙은 새 문장 없음이어야 한다", () => {
+  const judge = (evidence) => judgeDesignReview({ changedPaths: SCREEN, body: filledSection({}, evidence) });
+  const head = ["### 문장 근거", "", "| 우리 문장 | 자리 | 국내 서비스의 실제 문장 | 출처 |", "|---|---|---|---|"];
+
+  assert.equal(judge(["### 문장 근거", "", "새 문장 없음 — 간격만 고침"]).ok, true);
+  assert.equal(judge(["### 문장 근거", "", "- 새 문장 없음 — 색만 바꿈"]).ok, true);
+  assert.equal(judge(["### 문장 근거", "", "새 문장 없음"]).ok, false);
+  assert.equal(judge([...head, "| 결과를 불러오지 못했어요 | 결과 화면 | | |"]).ok, false);
+  assert.equal(judge([...head, "| <우리 문장> | <자리> | <실제 문장> | <출처> |"]).ok, false);
+  assert.equal(judge(head).ok, false);
+  const missing = judge([]);
+  assert.equal(missing.ok, false);
+  assert.match(missing.problems.join("\n"), /문장 근거/u);
+});
+
+test("문장 근거 칸을 들여온 PR 병합 전에 연 화면 PR은 옛 칸만으로 판정한다", () => {
+  const old = filledSection({ "소리 내 읽기": null }, []);
+  assert.equal(judgeDesignReview({ changedPaths: SCREEN, body: old, sentenceEvidence: false }).ok, true);
+  assert.equal(judgeDesignReview({ changedPaths: SCREEN, body: old }).ok, false);
+
+  const gateMergedAt = "2026-12-11T03:00:00Z";
+  const opened = (pullRequestNumber, createdAt) =>
+    appliesByOpenedTime({ pullRequestNumber, createdAt, gateMergedAt, gatePullRequest: SENTENCE_GATE_PULL_REQUEST });
+  assert.equal(opened(475, "2026-12-10T09:00:00Z"), false);
+  assert.equal(opened(490, "2026-12-11T04:00:00Z"), true);
+  assert.equal(opened(SENTENCE_GATE_PULL_REQUEST, "2026-12-10T09:00:00Z"), true);
 });
 
 test("게이트 병합 전에 연 PR은 건너뛰고 그 뒤에 연 PR과 게이트 PR 자신은 적용한다", () => {
