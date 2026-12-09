@@ -21,7 +21,7 @@ spec:
   workflowSpec:
     workflowTemplateRef:
       name: eatbid-dataplane
-    # 템플릿에 기본 entrypoint가 없다(ADR 0087 결정 4). 정시 수집 DAG를 이름으로 부른다.
+    # 템플릿 기본 진입점은 일부러 실패하는 안내 단계라 정시 수집도 진입점을 적는다(ADR 0084 결정 5, #360).
     entrypoint: scheduled-pipeline
     # 실행 시간 상한이다(ADR 0069). 자물쇠 대기도 이 시간에 든다. 2026-09 성수기 따라잡기 회차가 정상으로 최대 349분 걸렸다(ingest.run). 그보다 길게
     # 둔다.

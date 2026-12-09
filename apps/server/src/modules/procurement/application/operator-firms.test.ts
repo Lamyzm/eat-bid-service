@@ -48,7 +48,7 @@ describe("운영자 업체 검색 use case", () => {
 
   test("둘러보기 창은 이번 달 맞춤과 같은 석 달의 하한 90 공고다", () => {
     const window = firmMarketWindowOf({ fromMonth: kstMonth("2026-09"), throughMonth: kstMonth("2026-11"), currentMonth: kstMonth("2026-12") });
-    expect(window.floorRate).toBe("90.000");
+    expect(window.floorRate).toBe<string>("90.000");
     expect(window.openedFrom.toString()).toBe("2026-08-31T15:00:00Z");
     expect(window.openedBefore.toString()).toBe("2026-11-30T15:00:00Z");
   });

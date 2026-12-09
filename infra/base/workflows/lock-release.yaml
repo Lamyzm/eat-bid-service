@@ -72,7 +72,7 @@ spec:
     ttlStrategy:
       secondsAfterSuccess: 3600
       secondsAfterFailure: 86400
-      # Error 단계는 이 값으로만 지워진다(workflow-template.yaml의 ttlStrategy 주석, ADR 0087).
+      # phase Error는 secondsAfterCompletion만 본다(Argo v4.0.8, ADR 0084 결정 5, #360).
       secondsAfterCompletion: 86400
     templates:
       # 수집 WorkflowTemplate을 참조하지 않고 자물쇠도 잡지 않는다. 푸는 쪽이 같은 자물쇠를 기다리면 풀 수 없다.

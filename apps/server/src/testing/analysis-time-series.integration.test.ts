@@ -103,14 +103,14 @@ test("분석 시간축 질의가 KST 칸·명단 범위·품목 다리를 실제
     // 계보와 봉인 입력 기준 시각은 같은 활성 build를 가리킨다.
     expect(all.lineage?.buildId).toBe(501n);
     expect(all.sourceCutoffAt?.toString()).toBe("2026-09-04T00:00:00Z");
-    expect(all.coverage.map((entry) => [entry.month, entry.target, entry.comparison])).toEqual([
+    expect(all.coverage.map((entry) => [entry.month, entry.target, entry.comparison])).toEqual<string[][]>([
       ["2026-08", "complete", "complete"],
       ["2026-09", "unknown", "unknown"],
     ]);
 
     // 제외 공고 수는 보유율과 같은 활성 build에서 달마다 따로 읽힌다. 요청 기간 밖의 달은 읽지 않는다.
     expect(all.exclusions.map((entry) => [entry.month, entry.excludedAuctionCount, entry.unresolvedAuctionCount]))
-      .toEqual([["2026-08", 2, 1]]);
+      .toEqual<(string | number)[][]>([["2026-08", 2, 1]]);
 
     expect(await reader.organizationExists(41n)).toBe(true);
     expect(await reader.organizationExists(99_999n)).toBe(false);
@@ -152,7 +152,7 @@ test("지역 비교는 체계가 고른 열로만 좁히고 번역되지 않은 
     expect(await reader.regionExists("eat:auction-location-sigungu", 48n)).toBe(false);
 
     // 비교군 보유율은 그 지역 행만 본다. 지역 행이 없는 달은 기관 쪽 판정으로 메우지 않는다.
-    expect(sido.coverage.map((entry) => [entry.month, entry.target, entry.comparison])).toEqual([
+    expect(sido.coverage.map((entry) => [entry.month, entry.target, entry.comparison])).toEqual<string[][]>([
       ["2026-08", "complete", "none"],
       ["2026-09", "unknown", "complete"],
     ]);

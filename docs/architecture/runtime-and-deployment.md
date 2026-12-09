@@ -123,6 +123,10 @@ semaphore key 분리다 — 스케줄 수집은 `eatbid-source-live`, backfill�
 | `daily-reconcile` | 오늘-6일 ~ 오늘 | CLI가 `--as-of`에서 번역, 인자로 주면 거부 |
 | `backfill` | 사람이 지정 | `pnpm ops:backfill -- --start YYYYMMDD --end YYYYMMDD --submit`(진입점·mode·날짜를 한 모양으로 채운다, ADR 0087) |
 
+`eatbid-dataplane`의 기본 진입점은 일부러 실패하는 안내 단계 `entrypoint-required`다(ADR 0084 결정 5). 예약과 수동 제출은
+모두 `entrypoint`를 적는다. 빠뜨린 제출은 semaphore·DB에 닿기 전에 실패하고, `infra/tests`가 예약과 운영 문서의 제출 예시를
+검사한다.
+
 단계 사이의 정체성은 `discover`가 workflow uid에서 결정적으로 파생해 output parameter로 넘긴다.
 `capture`는 `discover`의 `external-bid-id-chunks`로, `normalize`는 확장된 `capture`의
 `observation-ids`로 fan-out하고 `validate`·`project`는 detail run 정체성으로 발행한다. CLI
@@ -338,8 +342,8 @@ release의 목록과 비교해 달라진 공고에만 만든다.** 결정과 요
 - **끝난 회차는 단계와 무관하게 TTL로 거둔다**(ADR 0087 결정 3). 모든 `ttlStrategy`가 `secondsAfterCompletion`을 갖는다.
   Argo의 secondsAfterFailure는 `Failed`에만 쓰여서 `Error`로 끝난 회차와 그 실패 파드는 이 값이 없으면 영원히 남는다
   (2026-10-14 회차가 55일 남았다). 템플릿을 부르는 예약은 템플릿의 TTL을 덮어쓰지 않는다.
-- **템플릿에는 기본 진입점이 없다**(ADR 0087 결정 4). 진입점을 빠뜨린 제출은 Argo 검증에서 바로 거부되고 파드도 자물쇠도
-  만들지 않는다. 예약은 모두 진입점을 적는다.
+- **손 백필은 `pnpm ops:backfill`로 낸다**(ADR 0087 결정 4). 진입점을 빠뜨린 제출은 `entrypoint-required`가 막고(위 §2.1),
+  스크립트는 mode·날짜·겹침을 더 막는다. 예약은 모두 진입점을 적는다.
 - pod는 stateless다. hostPath, 로컬 SQLite, 공유 JSON 파일을 단계 계약으로 쓰지 않는다.
 - 각 실행/관측/로그에 `run_id`, correlation ID, Git SHA, image digest, parser/projector version을 남긴다.
 - 목록 응답의 `TOT_CNT`와 실제 발견 건수를 request unit 단위로 정확히 대조한다. 상세 캡처 건수는
@@ -797,7 +801,9 @@ namespace의 Deployment·Pod·PVC 읽기(get·list)를 더했다(`infra/base/wor
 
 - R2 raw: versioning/retention을 사용하고 content hash로 무결성을 검사한다.
 - PostgreSQL: 매시간 `pg_dump` full backup을 R2 `backup/postgres/`에 둔다(2026-09-10, EAT-127, 절차는
-  [`backup-and-restore.md`](../operations/backup-and-restore.md)). WAL/증분은 다중 노드·CloudNativePG 전환과 함께 둔다.
+  [`backup-and-restore.md`](../operations/backup-and-restore.md)). WAL/증분은 CloudNativePG 전환과 함께 둔다. 전환안은
+  [ADR 0085](../adr/0085-postgres-on-cloudnativepg.md)(Proposed)이며, 매시 덤프가 마이그레이션과 잠금으로 부딪히는
+  문제와 특정 시점 복구 부재를 단일 노드 그대로 푸는 것이 목적이다.
   덤프는 노드 디스크를 거치지 않고 파이프로 R2에 바로 흘려보낸다. 덤프를 노드에 먼저 쓰면 DB가 커질수록 노드
   여유가 퇴거 기준 밑으로 내려가 백업이 Postgres를 쫓아낸다(2026-10-01~07, EAT-301). 노드 디스크 자체는 DB 크기를
   따라 늘려야 하는 별개의 한계다.
@@ -822,7 +828,7 @@ namespace의 Deployment·Pod·PVC 읽기(get·list)를 더했다(`infra/base/wor
 
 측정 후 도입:
 
-- CloudNativePG 또는 managed PostgreSQL
+- CloudNativePG 또는 managed PostgreSQL — CloudNativePG 한 인스턴스안을 [ADR 0085](../adr/0085-postgres-on-cloudnativepg.md)가 제안했다(Proposed)
 - OpenObserve 단일 저장소(OTel 계측 자체는 보류가 아니라 §8.2의 기본값이다)
 - 복잡한 mart가 충분히 늘어난 뒤 dbt
 - 읽기 병목 뒤 read replica

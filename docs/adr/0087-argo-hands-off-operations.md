@@ -2,9 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-09
-- Supersedes: 없음. [ADR 0084](0084-small-transactions-and-database-owned-locks.md) 결정 5("Argo 위생 셋")를 구현하면서 한 항목을
-  구체화한다. 0084는 기본 entrypoint를 "일부러 실패하는 안내 단계"로 바꾸라고 했다. 이 ADR은 기본 entrypoint를 아예 없앤다(결정 4).
-  목적은 같고, 파드 없이 검증 단계에서 끝난다. runtime-and-deployment §5.1의 손 동기화 절차는 sync window(결정 1)로 바꾼다.
+- Supersedes: 없음. [ADR 0084](0084-small-transactions-and-database-owned-locks.md) 결정 5("Argo 위생 셋")는 #360(PR #365)이
+  구현했다. 이 ADR은 그 위에 손 백필 제출 스크립트(결정 4)를 더하고, runtime-and-deployment §5.1의 손 동기화 절차를 sync window(결정 1)로 바꾼다.
   [ADR 0069](0069-collection-self-heals-stuck-locks.md)의 자물쇠 풀기 예약은 0084 4단계까지 남긴다.
 - 관련 작업: #362. 함께 보는 결정: [ADR 0084](0084-small-transactions-and-database-owned-locks.md)(#347), ADR 0085(CloudNativePG, PR #354)
 
@@ -46,12 +45,12 @@
 2. **예약 멈춤은 Git이 소유한다.** `ignoreDifferences`로 `spec.suspend`를 빼지 않는다. 뺀다면 kubectl로 멈춘 예약이 Git 밖에서 조용히
    남는다. 그러면 수집이 멈춘 것을 아무도 모른다. 모든 CronWorkflow는 `suspend`를 매니페스트에 bool로 적는다(계약 시험).
    멈춤은 `suspend: true`를 바꾸는 PR로만 한다(ADR 0084 결정 기록 2). 백업을 피하려고 예약을 멈추던 이유는 1번이 없앤다.
-3. **끝난 Workflow는 단계와 무관하게 TTL로 거둔다.** 모든 `ttlStrategy`에 `secondsAfterCompletion: 86400`을 둔다. 대상은 WorkflowTemplate,
+3. **끝난 Workflow는 단계와 무관하게 TTL로 거둔다.** 모든 `ttlStrategy`에 `secondsAfterCompletion: 86400`을 둔다(#360에서 먼저 들어갔다). 대상은 WorkflowTemplate,
    그리고 자기 workflowSpec을 가진 예약(백업·감시·자물쇠 풀기)이다. `Error` 회차도 하루 뒤 지워진다. 파드는 owner reference로 같이 지워진다.
    계약 시험이 셋 다 있는지, 템플릿을 부르는 예약이 TTL을 덮어쓰지 않는지 본다.
-4. **WorkflowTemplate에 기본 entrypoint를 두지 않는다.** 진입점 없는 제출은 Argo 검증에서 `spec.entrypoint is required`로 거부된다.
-   파드도 자물쇠도 만들지 않는다(argocli lint offline으로 확인). 템플릿을 부르는 예약은 모두 entrypoint를 적는다(poll-open에
-   `scheduled-pipeline` 추가, 계약 시험). 사람의 백필은 `pnpm ops:backfill`(`tools/ops/argo-backfill.mjs`)로만 낸다. 이 스크립트는
+4. **손 백필은 진입점을 채워 주는 스크립트로 낸다.** 진입점을 빠뜨린 제출은 #360이 둔 기본 진입점 `entrypoint-required`가 자물쇠·DB·비밀 없이
+   실패로 막는다(ADR 0084 결정 5). 남는 실수는 mode를 안 바꾸거나 날짜를 뒤바꾸거나 같은 백필을 두 번 내는 것이다. 그래서 사람의 백필은
+   `pnpm ops:backfill`(`tools/ops/argo-backfill.mjs`)로 낸다. 이 스크립트는
    진입점·mode·날짜를 한 모양으로 채운다. 달력에 없는 날짜나 뒤바뀐 범위, 끝나지 않은 손 백필이 있으면 거절한다. `--submit` 없이는
    매니페스트만 보여 준다.
 5. **자물쇠 풀기 예약(`eatbid-lock-release`)은 남긴다.** 고친 Argo 버전이 없고 설정으로도 막을 수 없다(Context). 없애는 길은 두 가지다.
@@ -72,7 +71,7 @@
 - 55일 된 Error 회차는 이 변경으로 지워지지 않는다. GC는 회차에 저장된 spec을 읽으므로 새 TTL은 새 회차부터 적용된다. 사람이
   한 번 지운다(아래 "사람이 할 일").
 - AppProject와 Application은 `deploy/prod`를 따라 동기화되지 않는 부트스트랩 자산이다. 병합만으로는 운영이 바뀌지 않는다. 사람이 `kubectl apply`한다.
-- 되돌리기: Application의 `project`를 `default`로 되돌려 apply하면 창이 사라진다. 템플릿의 기본 entrypoint를 되살리는 것은 권하지 않는다.
+- 되돌리기: Application의 `project`를 `default`로 되돌려 apply하면 창이 사라진다.
 
 ### 사람이 할 일(병합 뒤, 운영 쓰기)
 
@@ -91,8 +90,8 @@
   덮을 수 없다. 두 거래를 짧게 만드는 것이 ADR 0084의 일이다.
 - **workflow-controller `workflowDefaults`로 TTL·podGC를 건다.** v4.0.8에는 동시에 도는 회차가 공유 기본값을 바꿔 기본 hook을 잃는 결함이 있다
   (#17384, 4.0 계열은 #17545로 고침). 또 platform 앱은 auto-sync가 없어 별도 수동 동기화가 필요하다. 매니페스트와 계약 시험으로 같은 효과를 낸다.
-- **기본 entrypoint를 "진입점을 적어라"라고 실패하는 단계로 둔다.** 그 단계도 파드 하나를 띄운다. 프로세스 설정 다섯(DB·R2 비밀)을 선언해야
-  하는 계약도 받는다. 기본값을 없애면 파드 없이 검증에서 끝난다.
+- **기본 entrypoint를 아예 없앤다.** 진입점 없는 제출이 파드 없이 Argo 검증(`spec.entrypoint is required`)에서 끝나는 장점이 있다.
+  그러나 #360이 같은 목적으로 실패하는 안내 단계(파드 하나, 자물쇠·비밀 없음)를 먼저 병합했다. 안내 문구를 남기는 그 방식을 따른다.
 - **얇은 백필 전용 WorkflowTemplate(`templateRef`로 backfill-pipeline 호출)을 둔다.** `templateRef`는 원래 템플릿의 workflow 인자·parallelism·
   TTL·서비스 계정을 물려받지 않는다. 열 개가 넘는 인자를 복제해야 하고, 복제는 갈라진다.
 - **Argo Workflows를 v4.0.16·v4.1.7로 올려 자물쇠 문제를 푼다.** 올리면 대기열 쪽 수정(#16790 등)은 얻지만 이 결함은 고쳐지지 않았다. 버전

@@ -20,7 +20,7 @@ spec:
     ttlStrategy:
       secondsAfterSuccess: 3600
       secondsAfterFailure: 86400
-      # Error 단계는 이 값으로만 지워진다(workflow-template.yaml의 ttlStrategy 주석, ADR 0087).
+      # phase Error는 secondsAfterCompletion만 본다(Argo v4.0.8, ADR 0084 결정 5, #360).
       secondsAfterCompletion: 86400
     templates:
       # pg_dump와 R2 업로드는 서로 다른 이미지가 필요하므로 한 파드 안의 두 컨테이너가 emptyDir을 공유한다.

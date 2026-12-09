@@ -2,14 +2,15 @@ import { describe, expect, test } from "bun:test";
 import type { Server } from "node:http";
 import request from "supertest";
 import { auctionV1Operations } from "@eatbid/contracts";
-import { canonicalDecimal, krw, Temporal } from "@eatbid/domain";
+import { bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 import { createApp } from "../bootstrap/create-app";
 import { parseEnvironment } from "../platform/config/environment";
-import type { AuctionReader } from "../modules/procurement/application/auction-reader";
+import type { AuctionReader, AuctionRecord } from "../modules/procurement/application/auction-reader";
+import { auctionId } from "../modules/procurement/domain/auction-id";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
 
-const publicAuction = {
-  auctionId: 9_007_199_254_740_993n,
+const publicAuction: AuctionRecord = {
+  auctionId: auctionId(9_007_199_254_740_993n),
   revisionId: 9_007_199_254_740_995n,
   title: "Fresh produce supply",
   status: "OPEN",
@@ -20,7 +21,7 @@ const publicAuction = {
   baseAmount: krw(canonicalDecimal("1234567890.50", 2)),
   plannedAmount: null,
   organization: { organizationId: 7n, name: "서울특별시교육청", type: "education-office" },
-  terms: { floorRate: "90.000", awardMethod: null },
+  terms: { floorRate: bidRate(canonicalDecimal("90.000", 3)), awardMethod: null },
   location: {
     sido: { codeValueId: 41n, code: "48", scheme: "eat:auction-location-sido", label: "경상남도" },
     sigungu: null,
@@ -35,7 +36,7 @@ const publicAuction = {
     normalizedRecordId: 9_007_199_254_740_999n,
     contentSha256: "a".repeat(64),
   },
-} as const;
+};
 
 const environment = parseEnvironment({
   NODE_ENV: "test",
