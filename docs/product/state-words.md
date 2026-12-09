@@ -108,8 +108,8 @@ interface StateEntry {
 | 원인 코드 | 운영자 글 | 고객에게 | 운영자 할 일 |
 |---|---|---|---|
 | `pass.waiting` | 이용권 기다리는 중(이력 없음) | `value.pass-waiting` | 이용권 주기 |
-| `pass.ended` | 이용권 끝남 · 마지막 날 | `value.pass-ended` | 늘리기 또는 이용권 주기 |
-| `pass.ending` | 7일 안에 끝남 · 마지막 날 | 값 + `value.pass-ending` 칩 | 늘리기 |
+| `pass.ended` | 이용권 끝남 · 마지막 날 | `value.pass-ended` | 연장 또는 이용권 주기 |
+| `pass.ending` | 7일 안에 끝남 · 마지막 날 | 값 + `value.pass-ending` 칩 | 연장 |
 | `firm.unobserved` | 투찰 기록에서 아직 못 찾음(명단에 한 번도 없는 번호) | `firm.unobserved` | 번호 확인 |
 | `firm.ambiguous` | eaT 업체가 둘 | `business.checking` | 업체 확정 |
 | `owner.undecided` | 같은 번호 · 고객 N(주인 정하기 전, 새로 등록한 쪽) | `business.checking` | 번호 주인 정하기(ADR 0089 결정 3) |
