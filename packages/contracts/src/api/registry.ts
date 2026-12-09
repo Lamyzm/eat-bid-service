@@ -19,6 +19,7 @@ import { floorLineV1OperationRegistry } from "./v1/analysis/floor-lines.operatio
 import { myContactV1OperationRegistry } from "./v1/me/contact.operations";
 import { operatorContactSettingV1OperationRegistry } from "./v1/operator/contact-setting.operations";
 import { operatorAccountPassV1OperationRegistry } from "./v1/operator/account-pass.operations";
+import { operatorCustomerV1OperationRegistry } from "./v1/operator/customer.operations";
 import { operatorFirmV1OperationRegistry } from "./v1/operator/firm.operations";
 import { operatorLearnedPickV1OperationRegistry } from "./v1/operator/learned-pick.operations";
 import { operatorNumberLinkV1OperationRegistry } from "./v1/operator/number-link.operations";
@@ -73,5 +74,7 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...operatorNumberLinkV1OperationRegistry,
   // 운영자가 계정 이용권을 발급·연장·취소·해지한다. 값을 받는 조건은 이 이용권 하나다(ADR 0089 결정 1·2).
   ...operatorAccountPassV1OperationRegistry,
+  // 운영자가 고객(계정)을 찾고 한 명을 열어 이름을 붙인다(admin-area §6·§7, #384).
+  ...operatorCustomerV1OperationRegistry,
   ...healthOperationRegistry,
 ] as const);

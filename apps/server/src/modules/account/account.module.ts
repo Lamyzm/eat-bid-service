@@ -8,6 +8,7 @@ import {
   ACCOUNT_REPOSITORY,
   CONTACT_REPOSITORY,
   FILTER_COMBINATION_REPOSITORY,
+  OPERATOR_CUSTOMER_READER,
   OPEN_AUCTION_FILTER_COUNTS_READER,
   REGION_PREFERENCE_REPOSITORY,
 } from "../../platform/database/database.tokens";
@@ -48,6 +49,9 @@ import type { RegionPreferenceRepository } from "./application/region-preference
 import { MeController } from "./presentation/http/me.controller";
 import { RegionPreferenceController } from "./presentation/http/region-preference.controller";
 import { SessionController } from "./presentation/http/session.controller";
+import { BrowseOperatorCustomers } from "./application/browse-operator-customers";
+import type { OperatorCustomerReader } from "./application/operator-customer-reader";
+import { OperatorCustomerController } from "./presentation/http/operator-customer.controller";
 
 const repositoryUseCase = <UseCase>(create: (repository: AccountRepository) => UseCase) => ({
   inject: [ACCOUNT_REPOSITORY],
@@ -80,6 +84,7 @@ const contactUseCase = <UseCase>(create: (repository: ContactRepository) => UseC
     SessionController,
     MyContactController,
     OperatorContactSettingController,
+    OperatorCustomerController,
   ],
   providers: [
     {
@@ -103,6 +108,12 @@ const contactUseCase = <UseCase>(create: (repository: ContactRepository) => UseC
     { provide: ListMyFilterCombinations, ...filterCombinationUseCase((repository) => new ListMyFilterCombinations(repository)) },
     { provide: SaveMyFilterCombination, ...filterCombinationUseCase((repository) => new SaveMyFilterCombination(repository)) },
     { provide: DeleteMyFilterCombination, ...filterCombinationUseCase((repository) => new DeleteMyFilterCombination(repository)) },
+    {
+      // 운영자 고객 조회다(#384). 이용권 상태는 entitlement의 이용권 규칙으로 정하고 시각은 주입된 Clock에서 읽는다.
+      provide: BrowseOperatorCustomers,
+      inject: [OPERATOR_CUSTOMER_READER, CLOCK],
+      useFactory: (reader: OperatorCustomerReader, clock: Clock) => new BrowseOperatorCustomers(reader, clock),
+    },
     {
       // 조합이 몇 건인지는 열린 공고를 세는 일이라 procurement의 use case를 그대로 쓴다. 같은 질문에 두
       // 구현을 두면 조합 옆의 수와 목록이 서로 다른 열림 판정을 쓰게 된다.
