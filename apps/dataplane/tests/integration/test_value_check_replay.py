@@ -1,0 +1,211 @@
+"""확인 대상 재생이 실제 PostgreSQL에서 대기 줄을 집고, 성적 build를 앞 build의 줄과 함께 물리고, 뺀 대상을 빼고, 실패를 다시 집지 않는지 본다
+(ADR 0090 결정 6·8)."""
+
+from __future__ import annotations
+
+import itertools
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+from eatbid.value_check import job
+from eatbid.value_check.job import run_value_check_replay
+from eatbid.value_check.store import PsycopgValueCheckStore
+
+from .conftest import MigratedDatabase, PipelineServices
+from .mart_support import fetch_all
+from .test_history_marts_schedule import _publish_latest
+
+BUILD_SHA = "e" * 40
+# 과거 기록 mart(0~)·학습 맞춤(100~) 시험보다 뒤라 이 파일의 발행이 최신 발행이 된다.
+_publication_order = itertools.count(300)
+_ticks = itertools.count()
+# 원본 고정 파일의 공고는 2025-11 개찰이다. 이 시각이면 재생 달이 2025-01~2025-12라 그 달이 든다.
+AS_OF = datetime(2026, 1, 15, 3, 0, tzinfo=UTC)
+
+
+def _tick() -> datetime:
+    return AS_OF + timedelta(minutes=next(_ticks))
+
+
+@pytest.fixture
+def store(
+    pipeline_services: PipelineServices, migrated_db: MigratedDatabase
+) -> PsycopgValueCheckStore:
+    return PsycopgValueCheckStore(pipeline_services.connection, migrated_db.connect)
+
+
+@pytest.fixture
+def no_targets(pipeline_services: PipelineServices) -> None:
+    with pipeline_services.connection.transaction(), pipeline_services.connection.cursor() as cursor:
+        cursor.execute(
+            "update app.value_check_target set removed_at = now() where removed_at is null"
+        )
+
+
+def _run(services: PipelineServices, store: PsycopgValueCheckStore) -> Any:
+    at = _tick()
+    return run_value_check_replay(
+        services.connection, store, as_of=AS_OF, built_at=at, build_sha=BUILD_SHA
+    )
+
+
+def _published_firm(services: PipelineServices) -> int:
+    """원본 고정 파일을 발행하고 그 공고에 투찰한 업체 하나를 돌려준다."""
+    _, publication_id = _publish_latest(services, order=next(_publication_order))
+    ((party,),) = fetch_all(
+        services,
+        """
+        select min(b.supplier_party_id)
+          from ingest.publication_record pr
+          join core.auction_revision r using (normalized_record_id)
+          join core.bid_submission b using (auction_revision_id)
+         where pr.publication_id = %s and b.bid_rate > 0 and b.bid_rate < 200
+        """,
+        (publication_id,),
+    )
+    return int(party)
+
+
+def _add(services: PipelineServices, party: int) -> int:
+    with services.connection.transaction(), services.connection.cursor() as cursor:
+        cursor.execute("insert into app.principal default values returning principal_id")
+        principal = cursor.fetchone()
+        assert principal is not None
+        cursor.execute(
+            """
+            insert into app.value_check_target
+              (business_number, supplier_party_id, reason, added_at, added_by_principal_id)
+            values ('2482400480', %s, '영업 상담', now() - interval '1 hour', %s)
+            returning value_check_target_id
+            """,
+            (party, principal[0]),
+        )
+        row = cursor.fetchone()
+    assert row is not None
+    return int(row[0])
+
+
+def _remove(services: PipelineServices, target: int) -> None:
+    with services.connection.transaction(), services.connection.cursor() as cursor:
+        cursor.execute(
+            "update app.value_check_target set removed_at = now() where value_check_target_id = %s",
+            (target,),
+        )
+
+
+def _scores(services: PipelineServices, build_id: int) -> list[tuple[Any, ...]]:
+    return fetch_all(
+        services,
+        """
+        select value_check_target_id, award_month_kst, model_id, outcome, auction_count,
+               actual_replay_wins, actual_expected_wins, computed_in_build_id
+          from mart.value_model_score where build_id = %s
+         order by value_check_target_id, award_month_kst, model_id
+        """,
+        (build_id,),
+    )
+
+
+def _status(services: PipelineServices, build_id: int) -> str:
+    ((status,),) = fetch_all(
+        services, "select status from mart.build where build_id = %s", (build_id,)
+    )
+    return str(status)
+
+
+def test_대기_줄_하나를_재생해_12달_두_모델_줄을_올리고_다시_돌면_할_일이_없다(
+    pipeline_services: PipelineServices, store: PsycopgValueCheckStore, no_targets: None
+) -> None:
+    party = _published_firm(pipeline_services)
+    target = _add(pipeline_services, party)
+
+    result = _run(pipeline_services, store)
+
+    assert result.status == "active" and result.value_check_target_id == target
+    assert (result.from_month, result.to_month) == ("2025-01", "2025-12")
+    assert result.build_id is not None and _status(pipeline_services, result.build_id) == "active"
+    rows = _scores(pipeline_services, result.build_id)
+    assert len(rows) == result.row_count == 24
+    november = [row for row in rows if row[1] == date(2025, 11, 1)]
+    # 그 달 업체가 낸 공고 하나다. B0는 직전 석 달 기억이 없어 못 내고, K2는 그 달 모형이 없다.
+    assert [(row[2], row[3], row[4]) for row in november] == [
+        ("b0", "below-memory-minimum", 1),
+        ("k2", "no-model", 1),
+    ]
+    assert Decimal(november[0][6]) > 0
+    ((read_seconds, from_month, computed_in),) = fetch_all(
+        pipeline_services,
+        """
+        select read_seconds, from_month_kst, computed_in_build_id
+          from mart.value_model_score_target where build_id = %s
+        """,
+        (result.build_id,),
+    )
+    assert Decimal(read_seconds) > 0
+    assert from_month == date(2025, 1, 1) and computed_in == result.build_id
+
+    again = _run(pipeline_services, store)
+    assert (again.status, again.reason, again.waiting_targets) == ("skipped", "no-pending", 0)
+
+
+def test_새_대상은_앞_build의_줄을_옮겨_함께_물리고_뺀_대상은_다음_build에서_빠진다(
+    pipeline_services: PipelineServices, store: PsycopgValueCheckStore, no_targets: None
+) -> None:
+    party = _published_firm(pipeline_services)
+    first = _add(pipeline_services, party)
+    one = _run(pipeline_services, store)
+    # 관측된 공고가 없는 업체도 성적 줄은 생긴다(달마다 0건).
+    second = _add(pipeline_services, party + 900_000)
+
+    two = _run(pipeline_services, store)
+
+    assert two.kept_targets == 1 and two.value_check_target_id == second
+    assert _status(pipeline_services, one.build_id) == "superseded"
+    rows = _scores(pipeline_services, two.build_id)
+    assert len(rows) == 48
+    # 옮긴 줄은 처음 계산한 build를 가리킨다.
+    assert {row[7] for row in rows if row[0] == first} == {one.build_id}
+    assert {row[7] for row in rows if row[0] == second} == {two.build_id}
+    assert all(row[4] == 0 for row in rows if row[0] == second)
+
+    _remove(pipeline_services, first)
+    three = _run(pipeline_services, store)
+
+    assert (three.dropped_targets, three.value_check_target_id) == (1, None)
+    rows = _scores(pipeline_services, three.build_id)
+    assert {row[0] for row in rows} == {second}
+    assert {row[7] for row in rows} == {two.build_id}
+
+
+def test_재생이_실패하면_build를_failed로_남기고_그_대상은_다시_집지_않는다(
+    pipeline_services: PipelineServices,
+    store: PsycopgValueCheckStore,
+    no_targets: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    party = _published_firm(pipeline_services)
+    _add(pipeline_services, party)
+
+    def broken(*_: object, **__: object) -> list[object]:
+        raise job.ValueCheckComputeError("시험이 일부러 낸 실패")
+
+    monkeypatch.setattr(job, "score_firm", broken)
+    with pytest.raises(job.ValueCheckComputeError):
+        _run(pipeline_services, store)
+    ((build_id, status, category),) = fetch_all(
+        pipeline_services,
+        """
+        select build_id, status, failure_category from mart.build
+         where mart_name = 'value_model_score' order by build_id desc limit 1
+        """,
+    )
+    assert (status, category) == ("failed", "CONFIGURATION")
+    assert _scores(pipeline_services, int(build_id)) == []
+
+    monkeypatch.undo()
+    after = _run(pipeline_services, store)
+    # 앞 시험이 남긴 성적이 있으면 그 줄을 빼는 build는 생길 수 있다. 실패한 대상은 집지 않고 대기 수에만 남는다.
+    assert after.value_check_target_id is None and after.waiting_targets == 1
