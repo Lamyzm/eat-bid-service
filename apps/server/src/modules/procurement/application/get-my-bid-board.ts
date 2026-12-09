@@ -1,5 +1,5 @@
 /**
- * @module 책임: 요청자 워크스페이스의 관심 지역(또는 운영자가 둘러보는 업체 하나가 넣은 지역)에서 앞으로 30일 안에 마감하는(사실상 열린)
+ * @module 책임: 요청자 워크스페이스의 관심 지역이나 등록 사업장의 지역(또는 운영자가 둘러보는 업체 하나가 넣은 지역)에서 앞으로 30일 안에 마감하는(사실상 열린)
  * 하한율 90·88 공고를 고르고, 공고마다 전국 공식·이번 달 맞춤 금액(두 장·한 장·예비)과 요청하면 아침 갱신·학습 맞춤 금액을 계산하는
  * 오늘 투찰 use case와 그 내부 record를 소유한다. 금액은 그 공고를 요청 워크스페이스의 시장 자리가 맡은 줄에만 싣는다(ADR 0071 결정 9).
  */
@@ -14,6 +14,7 @@ import { positionBids, type BidPositionResult } from "../domain/bid-position-rul
 import { KST_TIME_ZONE, kstMonthOf } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import { boardDisplayEntries, type BidDisplayLedger } from "./bid-display-ledger";
+import type { BusinessAreaReader, BusinessAreaRecord, BusinessAreaWindow } from "./business-area-reader";
 import {
   learnedPickFor,
   type DecideLearnedPick,
@@ -36,25 +37,16 @@ import {
   type MorningHabitPickResult,
 } from "./decide-morning-habit-pick";
 import { ProcurementDependencyUnavailable } from "./failures";
+import { emptyListing, listOpenBoard } from "./open-board-listing";
 import type { OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
 import type { OperatorFirmMarketRecord, OperatorFirmReader } from "./operator-firm-reader";
 import { firmMarketWindowOf, OperatorFirmNotFound } from "./operator-firms";
 
-/** 열린 공고 목록 한 쪽의 상한과 같다. */
-const BOARD_PAGE_SIZE = 200;
 /**
- * 따라 읽을 쪽 수의 상한이다. 하한율은 목록을 읽은 뒤에 거르므로 다른 하한율 공고도 쪽을 차지한다. 성수기 이틀·넓은 관심 지역이
- * 겹쳐도 넉넉하게 잡고(1,000건), 그래도 남으면 잘렸다고 응답에 싣는다 — 늦게 마감하는 공고가 말없이 빠지면 안 된다.
+ * 사업장 지역을 정할 지난 투찰을 거슬러 세는 달 수다. 방학(1~2월)과 성수기를 한 번씩 넘어야 그 사업장이 실제로 넣는 지역이 다 드러난다.
+ * 자리 신청 화면이 품목을 미리 고를 때 보는 지난 투찰도 12달이다(#222).
  */
-const BOARD_MAX_PAGES = 5;
-/**
- * 마감 창의 길이(KST 날짜 수)다. 사장님은 오늘·내일만이 아니라 열린 공고를 다 보고 미리 준비한다(2026-10-14 사용자). eaT 공고는
- * 게시부터 마감까지 길어야 두세 주라 30일이면 열린 공고 전부이고, 목록 reader의 시간 창 상한(720시간)에도 든다.
- */
-const BOARD_WINDOW_DAYS = 30;
-/** 이 조각이 다루는 하한율이다. 88은 금액을 화면에 보이지 않지만 공고는 목록에 남긴다(PDR-0008). */
-const BOARD_FLOOR_RATES: readonly string[] = ["90.000", "88.000"];
-
+const BUSINESS_AREA_LOOKBACK_MONTHS = 12;
 export interface MyBidBoardRowRecord {
   readonly auction: OpenAuctionRecord;
   /** 기초금액이 관측되지 않았으면 null이다. 행을 빼면 공고를 놓친다. */
@@ -76,13 +68,15 @@ export type MyBidBoardRecord =
   | {
     readonly state: "confirmed";
     readonly asOf: Temporal.Instant;
-    /** 이 KST 날짜 0시 전에 마감하는 공고만 담았다 — 오늘부터 `BOARD_WINDOW_DAYS`일, 사실상 열린 공고 전부다. */
+    /** 이 KST 날짜 0시 전에 마감하는 공고만 담았다 — 오늘부터 30일, 사실상 열린 공고 전부다. */
     readonly closesBeforeDate: string;
     readonly decision: MarketPickDecision;
     /** 요청이 아침 갱신을 고르지 않았거나 둘러보기면 null이다. */
     readonly habit: MorningHabitDecision | null;
     /** 운영자가 업체 하나를 둘러볼 때 그 업체와 공고를 고른 지역이다. 기본 화면은 null이다. */
     readonly browse: OperatorFirmMarketRecord | null;
+    /** 사업장 지역으로 공고를 골랐을 때 사업장마다의 지역과 출처다. 관심 지역으로 골랐거나 둘러보기면 null이다. */
+    readonly businessAreas: readonly BusinessAreaRecord[] | null;
     /** 요청이 학습 맞춤을 고르지 않았으면 null이다. 골랐는데 켜진 업체가 없으면 `off` 결정이다. */
     readonly learned: LearnedPickDecision | null;
     /** 요청이 줄마다 배정 판정을 응답에 싣기를 골랐는가다. 판정 자체는 고르지 않아도 늘 한다. */
@@ -101,13 +95,16 @@ export interface GetMyBidBoardInput {
   readonly includeAmountAccess: boolean;
   /** 운영자가 둘러볼 업체다(#251). null이면 요청자 워크스페이스의 기본 화면이다. 운영자 인가는 controller가 한다. */
   readonly firm: bigint | null;
+  /**
+   * 목록 지역을 무엇으로 정하는지다. `business`는 등록 사업장마다 지난 투찰의 참가제한지역, 없으면 운영자가 정한 지역이다(#419).
+   * `preference`는 옛 web을 위한 관심 지역이고, web이 옮기면 지운다. 둘러보기(`firm`)는 이 값을 보지 않는다.
+   */
+  readonly areaBasis: "preference" | "business";
 }
 
-interface BoardListing {
-  readonly auctions: readonly OpenAuctionRecord[];
-  readonly closesBeforeDate: string;
-  readonly truncated: boolean;
-}
+type BoardAreas =
+  | { readonly kind: "unconfirmed" }
+  | { readonly kind: "areas"; readonly codeValueIds: readonly bigint[]; readonly businessAreas: readonly BusinessAreaRecord[] | null };
 
 /**
  * 관심 지역은 query가 아니라 저장소에서 읽는다. 화면이 보낸 지역으로 남의 시장을 펼치지 않게 하는 것은 조합 건수 operation과
@@ -124,6 +121,7 @@ export class GetMyBidBoard {
     private readonly firms: OperatorFirmReader,
     private readonly decideLearnedPick: DecideLearnedPick,
     private readonly amountAccess: Pick<CheckAuctionAmountAccess, "forWorkspace">,
+    private readonly businessAreas: BusinessAreaReader,
   ) {}
 
   execute(input: GetMyBidBoardInput): Effect.Effect<MyBidBoardRecord, ProcurementDependencyUnavailable | OperatorFirmNotFound> {
@@ -137,10 +135,14 @@ export class GetMyBidBoard {
     // 요청당 한 번 읽는다. 창·열림 판정·맞춤 달이 같은 기준 시각을 쓴다(AGENTS 17).
     const asOf = this.clock.now();
     if (input.firm !== null) return await this.browse(input, input.firm, asOf);
-    const preference = await this.regions.readPreference(input.principal.workspace.workspaceId);
-    if (preference.confirmedAt === null) return { state: "unconfirmed", asOf };
+    const areas = await this.boardAreas(input, asOf);
+    if (areas.kind === "unconfirmed") return { state: "unconfirmed", asOf };
 
-    const listing = await this.listBoard(asOf, preference.areas.map((area) => area.codeValueId), input);
+    // 사업장 지역이 하나도 없으면 목록을 읽지 않는다. 빈 지역 목록은 목록 reader에서 "지역 미관측 공고만"이 되어 사업장과 무관한
+    // 공고가 남는다. 관심 지역 갈래는 옛 동작을 그대로 둔다.
+    const listing = areas.businessAreas !== null && areas.codeValueIds.length === 0
+      ? emptyListing(asOf)
+      : await listOpenBoard(this.reader, asOf, areas.codeValueIds, input);
     // 배수는 공고와 무관해 한 번만 고른다. 하한율이 섞여 있어 하한율을 넘기지 않는다. 세 결정과 배정 판정은 서로 기다릴 이유가 없다.
     const workspaceId = input.principal.workspace.workspaceId;
     const [decision, habit, learned, access] = await Promise.all([
@@ -161,6 +163,7 @@ export class GetMyBidBoard {
       decision,
       habit,
       browse: null,
+      businessAreas: areas.businessAreas,
       learned,
       amountAccessRequested: input.includeAmountAccess,
       rows: listing.auctions.map((auction) => gated(rowOf(auction, decision, habit, learned), access)),
@@ -187,7 +190,7 @@ export class GetMyBidBoard {
     const areas = firm.market.areas.map((entry) => entry.area.codeValueId);
     const [listing, decision] = await Promise.all([
       // 넣은 지역이 없으면 목록을 읽지 않는다. 빈 지역 목록은 목록 reader에서 "지역 미관측 공고만"이 되어 그 업체와 무관한 공고가 남는다.
-      areas.length === 0 ? Promise.resolve(emptyListing(asOf)) : this.listBoard(asOf, areas, input),
+      areas.length === 0 ? Promise.resolve(emptyListing(asOf)) : listOpenBoard(this.reader, asOf, areas, input),
       // 지역을 고른 창과 같은 달로 고른다. 따로 시계를 읽으면 달이 바뀌는 순간 값과 공고가 다른 창을 본다.
       this.decideMarketPick.decide({ supplierPartyId, month }),
     ]);
@@ -200,11 +203,28 @@ export class GetMyBidBoard {
       decision,
       habit: null,
       browse: firm,
+      businessAreas: null,
       learned,
       amountAccessRequested: false,
       rows: listing.auctions.map((auction) => rowOf(auction, decision, null, learned)),
       truncated: listing.truncated,
     };
+  }
+
+  /**
+   * 목록 지역이다. 사업장 기준이면 사업장마다의 코드를 합친다 — 사업장 하나라도 그 지역에서 넣을 수 있으면 계정이 넣을 공고다. 코드는
+   * 넓히지 않고 그대로 쓴다(경남/김해시를 받은 사업장에 경남/전체를 더하지 않는다, AGENTS 6).
+   */
+  private async boardAreas(input: GetMyBidBoardInput, asOf: Temporal.Instant): Promise<BoardAreas> {
+    const workspaceId = input.principal.workspace.workspaceId;
+    if (input.areaBasis === "business") {
+      const businessAreas = await this.businessAreas.read(workspaceId, businessAreaWindowOf(asOf));
+      const codeValueIds = [...new Set(businessAreas.flatMap((business) => business.areas.map((area) => area.codeValueId)))];
+      return { kind: "areas", codeValueIds, businessAreas };
+    }
+    const preference = await this.regions.readPreference(workspaceId);
+    if (preference.confirmedAt === null) return { kind: "unconfirmed" };
+    return { kind: "areas", codeValueIds: preference.areas.map((area) => area.codeValueId), businessAreas: null };
   }
 
   /** 학습 맞춤은 값을 낼 수 있는 공고(하한율 90%, 기초금액 관측)만 묻는다. 목록과 같은 기준 시각의 달로 물러설 맞춤을 고른다. */
@@ -221,73 +241,14 @@ export class GetMyBidBoard {
     return await this.decideLearnedPick.decide({ scope, month: kstMonthOf(asOf), auctionAttemptIds });
   }
 
-  private async listBoard(
-    asOf: Temporal.Instant,
-    eligibilityAreaCodeValueIds: readonly bigint[],
-    input: GetMyBidBoardInput,
-  ): Promise<BoardListing> {
-    const { closesBeforeDate, closesBefore } = boardWindow(asOf);
-    // 목록 reader는 시간 창만 받는다. 올림한 만큼 넘친 행은 아래에서 날짜 경계로 다시 자른다.
-    const hours = Math.min(720, Math.max(1, Math.ceil(asOf.until(closesBefore).total({ unit: "hours" }))));
-
-    const query = {
-      asOf,
-      sidoCodeValueId: null,
-      sigunguCodeValueIds: null,
-      includeUnknownRegion: false,
-      eligibilityAreaCodeValueIds,
-      itemAtoms: input.itemAtoms,
-      includeUnknownItem: input.includeUnknownItem,
-      searchText: null,
-      onlyWithoutBids: false,
-      closesWithinHours: hours,
-      closesOnKst: null,
-      announcedOnKst: null,
-      baseAmountMin: null,
-      baseAmountMax: null,
-      limit: BOARD_PAGE_SIZE,
-    };
-    const listed: OpenAuctionRecord[] = [];
-    let cursor: bigint | null = null;
-    let truncated = false;
-    for (let page = 1; ; page += 1) {
-      const listing = await this.reader.listOpen({ ...query, cursor });
-      if (listing.kind !== "page") {
-        // 첫 쪽은 cursor 없이 읽으므로 사라진 cursor가 일어날 수 없다. 일어나면 계약 위반이라 장애로 닫는다.
-        if (cursor === null) throw new Error("cursor 없이 보낸 목록 조회가 cursor 오류를 냈다");
-        // 다음 쪽을 읽는 사이 목록이 바뀌었다. 읽은 데까지 내고 잘렸다고 말한다.
-        truncated = true;
-        break;
-      }
-      listed.push(...listing.page.auctions);
-      cursor = listing.page.nextCursor;
-      if (cursor === null) break;
-      if (page >= BOARD_MAX_PAGES) {
-        truncated = true;
-        break;
-      }
-    }
-
-    const auctions = listed.filter((auction) =>
-      auction.closesAt !== null
-      && Temporal.Instant.compare(auction.closesAt, closesBefore) < 0
-      // 하한율 미관측 공고는 남긴다. 하한율은 상세 수집에서만 오므로 그 수집이 밀린 날 행을 빼면 공고가 흔적 없이 사라진다.
-      && (auction.floorRate === null || BOARD_FLOOR_RATES.includes(auction.floorRate)));
-    return { auctions, closesBeforeDate, truncated };
-  }
 }
 
-/** 오늘부터 `BOARD_WINDOW_DAYS`일의 KST 달력 창이다. UTC로 자르면 밤 9시 이후 요청이 하루 밀린다. */
-function boardWindow(asOf: Temporal.Instant): { readonly closesBeforeDate: string; readonly closesBefore: Temporal.Instant } {
-  const closesBeforeDate = asOf.toZonedDateTimeISO(KST_TIME_ZONE).toPlainDate().add({ days: BOARD_WINDOW_DAYS });
+/** 요청 시각까지 거슬러 `BUSINESS_AREA_LOOKBACK_MONTHS`달이다. KST 달력으로 빼야 월말 요청이 하루 밀리지 않는다. */
+export function businessAreaWindowOf(asOf: Temporal.Instant): BusinessAreaWindow {
   return {
-    closesBeforeDate: closesBeforeDate.toString(),
-    closesBefore: closesBeforeDate.toZonedDateTime(KST_TIME_ZONE).toInstant(),
+    openedFrom: asOf.toZonedDateTimeISO(KST_TIME_ZONE).subtract({ months: BUSINESS_AREA_LOOKBACK_MONTHS }).toInstant(),
+    openedBefore: asOf,
   };
-}
-
-function emptyListing(asOf: Temporal.Instant): BoardListing {
-  return { auctions: [], closesBeforeDate: boardWindow(asOf).closesBeforeDate, truncated: false };
 }
 
 /**

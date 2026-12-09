@@ -35,6 +35,10 @@ import { DrizzleOpenAuctionFilterCountsReader } from "../../src/modules/procurem
 import { DrizzleOpenAuctionReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-reader";
 import { DrizzleOpenAuctionSummaryReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-summary-reader";
 import { DrizzleOperatorFirmReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
+import {
+  businessAreaQuery,
+  DrizzleBusinessAreaReader,
+} from "../../src/modules/procurement/infrastructure/drizzle/drizzle-business-area-reader";
 import { DrizzleOwnBidReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-own-bid-reader";
 import { DrizzleCodeReader } from "../../src/modules/reference/infrastructure/drizzle/drizzle-code-reader";
 import type { PlanSamples } from "./plan-samples";
@@ -323,6 +327,15 @@ export const planScenarios: readonly PlanScenario[] = [
       const reader = new DrizzleOperatorFirmReader(database);
       await reader.search({ term: { kind: "name", text: "축산" }, labelSince: samples.anchor.subtract({ hours: 24 * 365 }), limit: 20 });
       await reader.read(samples.supplierPartyId, { floorRate: floorRateOf(samples), ...windowBefore(samples, 90) });
+    },
+  },
+  {
+    reader: procurement("drizzle-business-area-reader.ts"),
+    name: "넣을 공고 — 사업장 지역",
+    // 표본 작업공간에 등록 사업장이 없으면 read()는 지역 SQL을 부르지 않는다. 표본 업체 하나를 등록 사업장으로 세워 그 SQL을 직접 잰다.
+    run: async ({ database, samples }) => {
+      await new DrizzleBusinessAreaReader(database).read(samples.workspaceId, windowBefore(samples, 365));
+      await database.execute(businessAreaQuery([1n], [samples.supplierPartyId], windowBefore(samples, 365)));
     },
   },
   {
