@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Server } from "node:http";
 import request from "supertest";
-import { operatorFirmV1Operations } from "@eatbid/contracts";
+import { operatorFirmLedgerV1Operations, operatorFirmV1Operations } from "@eatbid/contracts";
 import { fixedClock, Temporal } from "@eatbid/domain";
 
 import { createApp } from "../bootstrap/create-app";
@@ -43,7 +43,7 @@ const unseen: OperatorFirmCandidateRecord = {
 };
 
 function reader(asked: FirmSearchQuery[] = []): OperatorFirmReader {
-  return { search: async (query) => { asked.push(query); return [candidate, unseen]; }, read: async () => null };
+  return { search: async (query) => { asked.push(query); return [candidate, unseen]; }, read: async () => null, identify: async () => null };
 }
 
 interface StoreCalls {
@@ -167,6 +167,27 @@ describe("운영자 최근 본 업체 HTTP 경계", () => {
       expect(missing.status).toBe(404);
       expect(missing.headers["content-type"]).toContain("application/problem+json");
       expect((await request(server).put(recordPath("9").replace(/9$/u, "abc")).set("origin", origin)).status).toBe(400);
+    });
+  });
+});
+
+describe("운영자 업체 장부 HTTP 경계", () => {
+  const ledgerPath = (supplierPartyId: string, fromMonth = "2026-09", throughMonth = "2026-11") =>
+    operatorFirmLedgerV1Operations.getOperatorFirmLedger.buildPath({ path: { supplierPartyId }, query: { fromMonth, throughMonth } });
+
+  test("운영자 권한이 없으면 업체를 찾기 전에 403이다", async () => {
+    const identified: bigint[] = [];
+    const firms: OperatorFirmReader = { ...reader(), identify: async (id) => { identified.push(id); return null; } };
+    await withServer({ grants: { hasActiveGrant: async () => false }, firms }, async (server) => {
+      expect((await request(server).get(ledgerPath("7"))).status).toBe(403);
+      expect(identified).toEqual([]);
+    });
+  });
+
+  test("없는 업체는 404이고 뒤집힌 창은 400이다", async () => {
+    await withServer({ grants: granted }, async (server) => {
+      expect((await request(server).get(ledgerPath("7"))).status).toBe(404);
+      expect((await request(server).get(ledgerPath("7", "2026-11", "2026-09"))).status).toBe(400);
     });
   });
 });

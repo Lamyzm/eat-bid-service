@@ -9,10 +9,9 @@
  * 결론 기준은 기획서 §1이다 — 계산된 달이 6달보다 적으면 `아직 모름`, 그 밖에는 두 낙찰 수를 견준다. 기획서의 내부 조건(아무렇게나
  * 넣었을 때의 기대)은 장부에 없어 여기서 쓰지 않는다.
  */
-import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 import { Temporal } from '@eatbid/domain';
 
-import { eatbidStateOf } from './ledger-result';
+import { eatbidStateOf, type LedgerScoreRow } from './ledger-result';
 
 const MIN_COMPUTED_MONTHS = 6;
 
@@ -60,7 +59,7 @@ export function verdictOf(input: {
 }
 
 /** 넣은 공고 중 비교에 들어가는 줄(eatbid 값이 있고 낙찰로 끝난 공고)이다. 달별로 나눠 셀 때도 같은 줄을 쓴다. */
-export function comparedRows(rows: readonly AuctionLedgerRowWire[]): AuctionLedgerRowWire[] {
+export function comparedRows<Row extends LedgerScoreRow>(rows: readonly Row[]): Row[] {
   return rows.filter(
     (row) => row.own !== null && row.eatbid.state === 'value' && row.outcome.state === 'awarded'
   );
@@ -68,7 +67,7 @@ export function comparedRows(rows: readonly AuctionLedgerRowWire[]): AuctionLedg
 
 /** 고른 달들 안의 줄로 두 낙찰 수와 분모·뺀 줄을 센다. */
 export function compareLedger(
-  rows: readonly AuctionLedgerRowWire[],
+  rows: readonly LedgerScoreRow[],
   months: ReadonlySet<string>
 ): LedgerComparison {
   const valued = rows.filter(
@@ -88,7 +87,7 @@ export function compareLedger(
  * 넣은 공고에 eatbid 값이 하나도 없을 때 그 까닭이다 — 모두 이용권 밖이면 `outside-pass`, 하나라도 이용권이 있었으면 `not-computed`.
  * 값이 하나라도 있거나 넣은 공고가 없으면 null이다(그때 0건은 값이 없어서가 아니라 딴 공고가 없어서다).
  */
-export function noValueOf(rows: readonly AuctionLedgerRowWire[]): NoValueReason | null {
+export function noValueOf(rows: readonly LedgerScoreRow[]): NoValueReason | null {
   if (rows.length === 0 || rows.some((row) => row.eatbid.state === 'value')) return null;
   return rows.every((row) => row.eatbid.state === 'none' && row.eatbid.reason === 'outside-pass')
     ? 'outside-pass'
@@ -96,7 +95,7 @@ export function noValueOf(rows: readonly AuctionLedgerRowWire[]): NoValueReason 
 }
 
 /** 넣었고 낙찰로 끝난 공고다. 값이 없던 기간에 내 값 낙찰을 세는 줄이다. */
-export function awardedRows(rows: readonly AuctionLedgerRowWire[]): AuctionLedgerRowWire[] {
+export function awardedRows<Row extends LedgerScoreRow>(rows: readonly Row[]): Row[] {
   return rows.filter((row) => row.own !== null && row.outcome.state === 'awarded');
 }
 
@@ -105,7 +104,7 @@ export function awardedRows(rows: readonly AuctionLedgerRowWire[]): AuctionLedge
  * 센다. 결과 화면 띠와 성적 화면 위 칸이 이 함수 하나로 센다.
  */
 export function scoreLedger(
-  rows: readonly AuctionLedgerRowWire[],
+  rows: readonly LedgerScoreRow[],
   months: ReadonlySet<string>
 ): LedgerScore {
   const placed = rows.filter((row) => row.own !== null && months.has(row.openedMonth));
@@ -124,7 +123,7 @@ export function scoreLedger(
 
 /** eatbid 값이 하나라도 있던 달의 수다. 진행 중인 달은 빼고, 그 앞 11달만 센다. */
 export function computedMonthsOf(
-  rows: readonly AuctionLedgerRowWire[],
+  rows: readonly LedgerScoreRow[],
   current: Temporal.PlainYearMonth
 ): number {
   const first = current.subtract({ months: COMPUTED_MONTH_WINDOW }).toString();

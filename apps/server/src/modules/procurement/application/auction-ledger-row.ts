@@ -220,9 +220,9 @@ export function eatbidOf(
     : { state: "value", value: learned.value, modelVersion: learned.modelVersion };
 }
 
-type LearnedValue = { readonly value: LedgerValue; readonly modelVersion: string; readonly model: LearnedPickModelRecord };
+export type LearnedValue = { readonly value: LedgerValue; readonly modelVersion: string; readonly model: LearnedPickModelRecord };
 
-function learnedValueOf(fact: AuctionLedgerFactRecord, lookup: LearnedPickLookup | undefined): LearnedValue | null {
+export function learnedValueOf(fact: AuctionLedgerFactRecord, lookup: LearnedPickLookup | undefined): LearnedValue | null {
   if (fact.floorRate !== LEARNED_PICK_FLOOR_RATE || lookup?.kind !== "value") return null;
   const rate = positionBaseRelativeRate(fact.floorRate, multipleText(lookup.multipleTenThousandths));
   return {
@@ -256,18 +256,14 @@ export function beforePassOf(
   };
 }
 
-export function ledgerRow(
-  fact: AuctionLedgerFactRecord,
-  registeredBusinessId: bigint,
-  eatbid: LedgerEatbid,
-  beforePass?: LedgerBeforePass | null,
-): AuctionLedgerRowRecord {
+/** 사업장·값 칸을 뺀 줄 사실이다. 운영자 업체 장부(#403)도 이 한 길로 하한·결과·넣은 값을 만든다. */
+export type LedgerRowFacts = Omit<AuctionLedgerRowRecord, "registeredBusinessId" | "eatbid" | "winner" | "beforePass">;
+
+export function ledgerRowFacts(fact: AuctionLedgerFactRecord): LedgerRowFacts {
   const floorRate = fact.floorRate;
   const outcome = outcomeOf(fact);
-  const winner = winnerOf(fact, outcome);
   return {
     auctionAttemptId: fact.auctionAttemptId,
-    registeredBusinessId,
     openedAt: fact.openedAt,
     openedMonth: kstMonthOf(fact.openedAt),
     organizationId: fact.organizationId,
@@ -280,6 +276,20 @@ export function ledgerRow(
     bidderCount: fact.bidderCount,
     outcome,
     own: ownOf(fact, outcome),
+  };
+}
+
+export function ledgerRow(
+  fact: AuctionLedgerFactRecord,
+  registeredBusinessId: bigint,
+  eatbid: LedgerEatbid,
+  beforePass?: LedgerBeforePass | null,
+): AuctionLedgerRowRecord {
+  const facts = ledgerRowFacts(fact);
+  const winner = winnerOf(fact, facts.outcome);
+  return {
+    ...facts,
+    registeredBusinessId,
     eatbid,
     ...(winner === undefined ? {} : { winner }),
     ...(beforePass === undefined ? {} : { beforePass }),

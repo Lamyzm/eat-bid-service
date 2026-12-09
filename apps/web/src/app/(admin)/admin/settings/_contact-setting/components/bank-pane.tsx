@@ -79,14 +79,11 @@ export function BankPane({ saved, onSaved }: BankPaneProps) {
         <Icons.bank aria-hidden className='size-4 text-ink-3' />
         입금 계좌 <span className='tabular-nums'>{bankLineText(draft.value)}</span>
       </span>
-    ) : (
-      <span className='text-ink-3'>보이지 않음</span>
-    );
+    ) : null;
 
   return (
     <SettingPane
       title='입금 계좌'
-      places='이용권 없음 · 이용권 만료 · 만료일 칩(연장 문의)'
       preview={preview}
       saving={save.isPending}
       locked={locked}
