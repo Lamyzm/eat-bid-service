@@ -1,4 +1,4 @@
-/** @module 책임: v1 운영자 고객 목록·고객 한 명·고객 이름 바꾸기 operation의 semantic route와 상태별 schema를 소유한다(#384). */
+/** @module 책임: v1 운영자 고객 목록·고객 한 명·고객 이름 바꾸기·사업장 빼기 operation의 semantic route와 상태별 schema를 소유한다(#384·#473). */
 import { z } from "zod";
 
 import { nonNegativeCountSchema } from "../../../atoms/count";
@@ -43,6 +43,7 @@ const operatorCustomerV1ResponseSchema = z.strictObject({
 }).meta({ id: "OperatorCustomerV1Response" });
 
 const workspacePathSchema = z.strictObject({ workspaceId: positiveBigintTextSchema });
+const workspaceBusinessPathSchema = workspacePathSchema.safeExtend({ businessId: positiveBigintTextSchema });
 
 /** 운영자 권한(`app.operator_grant`)이 있어야 한다. 권한의 권위는 서버 `OperatorGuard`다(ADR 0089 결정 9). */
 const operatorProblems = {
@@ -108,12 +109,34 @@ export const operatorCustomerV1Operations = {
       404: { description: "고객이 없음", schema: problemDetailsSchema },
     },
   }),
+  revokeOperatorCustomerBusiness: defineOperation({
+    method: "delete",
+    versioning,
+    route: { resource: "operator", segments: ["customers", pathParameter("workspaceId"), "businesses", pathParameter("businessId")] },
+    operationId: "revokeOperatorCustomerBusiness",
+    implementationOwner: "server",
+    summary: "운영자가 고객 한 명의 사업장 하나를 그 계정에서 빼고 뺀 뒤의 고객을 돌려준다. 행을 지우지 않고 회수 시각을 남긴다."
+      + " 같은 사업자번호가 여러 계정에 있을 때 운영자가 하는 조치다(#473).",
+    tags,
+    pathSchema: workspaceBusinessPathSchema,
+    querySchema: z.undefined(),
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "뺀 뒤의 고객", schema: operatorCustomerV1ResponseSchema },
+    },
+    problemResponses: {
+      ...operatorProblems,
+      400: { description: "경로 형식 오류", schema: problemDetailsSchema },
+      404: { description: "고객이 없거나 그 고객의 지금 사업장이 아님", schema: problemDetailsSchema },
+    },
+  }),
 } as const;
 
 export const operatorCustomerV1OperationRegistry = createOperationRegistry([
   operatorCustomerV1Operations.listOperatorCustomers,
   operatorCustomerV1Operations.getOperatorCustomer,
   operatorCustomerV1Operations.renameOperatorCustomer,
+  operatorCustomerV1Operations.revokeOperatorCustomerBusiness,
 ] as const);
 
 export type OperatorCustomerListV1Response = z.infer<typeof operatorCustomerListV1ResponseSchema>;

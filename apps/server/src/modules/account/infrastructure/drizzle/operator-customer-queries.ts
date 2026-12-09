@@ -107,7 +107,8 @@ function customerCte(filter: OperatorCustomerFilter): SQL {
     select workspace_id,
            count(*) as business_count,
            count(*) filter (where shared) as same_number_count,
-           count(*) filter (where shared or supplier_party_id is null or supplier_party_count > 1) as blocked_count,
+           -- 같은 번호는 값을 막지 않는다(#473). 값이 안 나가는 사업장은 업체를 못 찾았거나 업체가 둘인 곳뿐이다.
+           count(*) filter (where supplier_party_id is null or supplier_party_count > 1) as blocked_count,
            max(supplier_label) filter (where position = 1) as representative_label
       from labeled
      group by workspace_id

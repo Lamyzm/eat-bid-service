@@ -79,6 +79,8 @@ describe("운영 고객 이름·이용권 요약·사업장 상태", () => {
     expect(businessStatus(linked, "expired")).toBe("expired");
     expect(businessStatus({ ...linked, supplier: { kind: "unobserved" } }, "active")).toBe("unobserved");
     expect(businessStatus({ ...linked, supplier: { kind: "conflict" } }, "active")).toBe("conflict");
-    expect(businessStatus({ ...linked, supplier: { kind: "unobserved" }, sameNumberWorkspaceIds: [1n] }, "none")).toBe("same-number");
+    // 같은 번호는 값을 막지 않아 상태가 아니다(#473). 같은 번호여도 값 상태가 그대로 보인다.
+    expect(businessStatus({ ...linked, sameNumberWorkspaceIds: [1n] }, "active")).toBe("learned");
+    expect(businessStatus({ ...linked, supplier: { kind: "unobserved" }, sameNumberWorkspaceIds: [1n] }, "none")).toBe("unobserved");
   });
 });

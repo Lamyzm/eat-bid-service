@@ -1,12 +1,12 @@
 /**
  * @module 책임: 고객 한 명의 사업장마다 지금 값을 받는지 한 줄로 그린다 — 상호·사업자번호·eaT 업체·지금 상태·이번 달 넣은 공고와 `이 업체
- * 값 보기`(admin-area §6.4). 업체가 하나로 대조된 줄에만 링크가 있다.
+ * 값 보기`(admin-area §6.4). 업체가 하나로 대조된 줄에만 링크가 있다. 같은 번호인 다른 고객과 그 조치는 상태 아래 따로 둔다(#473).
  */
 import type { Temporal } from '@eatbid/domain';
 import Link from 'next/link';
 
 import type { OperatorCustomerBusiness } from '@/api/operator';
-import { buildCustomerRoute, buildFirmBrowseRoute } from '@/routing/admin';
+import { buildFirmBrowseRoute } from '@/routing/admin';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { ToneTag } from '@/app/(admin)/admin/customers/_components/tone-tag';
@@ -17,6 +17,8 @@ import {
 } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { kstDateOfText } from '@/app/(admin)/admin/customers/_utils/pass-dates';
 
+import { SameNumberCell } from './same-number-cell';
+
 const HEAD = 'px-3 text-label font-medium text-ink-3';
 
 function supplierText(business: OperatorCustomerBusiness): string {
@@ -25,15 +27,17 @@ function supplierText(business: OperatorCustomerBusiness): string {
 }
 
 export function BusinessTable({
+  workspaceId,
   businesses,
   today
 }: {
+  readonly workspaceId: string;
   readonly businesses: readonly OperatorCustomerBusiness[];
   readonly today: Temporal.PlainDate;
 }) {
   return (
     <section aria-labelledby='business-title' className='rounded-panel bg-panel'>
-      <h2 id='business-title' className='px-3.5 pt-4 pb-1.5 text-body font-bold'>
+      <h2 id='business-title' tabIndex={-1} className='px-3.5 pt-4 pb-1.5 text-body font-bold'>
         사업장
       </h2>
       {businesses.length === 0 ? (
@@ -79,17 +83,15 @@ export function BusinessTable({
                   </TableCell>
                   <TableCell className='px-3'>{supplierText(business)}</TableCell>
                   <TableCell className='px-3'>
-                    <span className='inline-flex flex-wrap items-center gap-1.5'>
+                    <span className='flex flex-col items-start gap-1'>
                       <ToneTag tone={status.tone}>{status.text}</ToneTag>
-                      {business.sameNumberWorkspaceIds.map((other) => (
-                        <Link
-                          key={other}
-                          href={buildCustomerRoute(other)}
-                          className='text-label font-semibold text-brand-strong hover:underline'
-                        >
-                          고객 {other}
-                        </Link>
-                      ))}
+                      <SameNumberCell
+                        workspaceId={workspaceId}
+                        registeredBusinessId={business.registeredBusinessId}
+                        businessLabel={label}
+                        headingId='business-title'
+                        sameNumberWorkspaceIds={business.sameNumberWorkspaceIds}
+                      />
                     </span>
                   </TableCell>
                   <TableCell className='px-3 text-right tabular-nums'>

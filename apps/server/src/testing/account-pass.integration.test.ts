@@ -10,9 +10,6 @@ import { AccountPassWorkspaceNotFound } from "../modules/entitlement/application
 import { AdministerAccountPasses, type AccountPassCommandOutcome } from "../modules/entitlement/application/administer-account-passes";
 import { DrizzleAccountPassStore } from "../modules/entitlement/infrastructure/drizzle/drizzle-account-pass-store";
 import type { SeatAssignmentDatabase } from "../modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
-import { NumberLinkWaitReader } from "../modules/entitlement/infrastructure/number-link-wait-reader";
-import { DrizzleNumberLinkStore } from "../modules/procurement/infrastructure/drizzle/drizzle-number-link-store";
-import { createUnitOfWork } from "../platform/database/unit-of-work";
 
 type Sql = { unsafe: (query: string) => Promise<Array<Record<string, unknown>>> };
 
@@ -52,8 +49,7 @@ function counted(view: ReturnType<typeof saved>) {
 function setup(api: Sql, clock: Clock) {
   const database = drizzle({ client: api as never });
   const store = new DrizzleAccountPassStore(database as unknown as SeatAssignmentDatabase);
-  const snapshot = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
-  return new AdministerAccountPasses(store, new NumberLinkWaitReader(snapshot, new DrizzleNumberLinkStore()), clock);
+  return new AdministerAccountPasses(store, clock);
 }
 
 const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(effect);
@@ -238,7 +234,7 @@ describe("운영자 계정 이용권", () => {
     });
   }, 120_000);
 
-  test("같은 사업자번호를 늦게 등록한 계정은 연결 계정이 정해지기 전에는 발급·연장·일괄 연장이 막히고, 먼저 등록한 계정은 막히지 않는다", async () => {
+  test("같은 사업자번호를 늦게 등록한 계정도 연결 계정 결정 없이 발급·연장·일괄 연장을 받는다", async () => {
     await withAccountDatabase(async ({ api }) => {
       const operator = await principal(api);
       const first = await workspace(api, "먼저 등록한 집");
@@ -253,25 +249,17 @@ describe("운영자 계정 이용권", () => {
         actorPrincipalId: operator, workspaceId, length: { kind: "months", months: 1 }, reason: "payment", payerName: null, memo: null,
       }));
 
-      expect(await grant(late)).toEqual({ kind: "rejected", rejection: { reason: "number-link-pending" } });
-      expect(await run(use.extend({
+      // 같은 번호는 막지 않는다 — 운영자가 고객 화면에서 보고 조치한다(#473).
+      expect((await grant(late)).kind).toBe("saved");
+      expect((await run(use.extend({
         actorPrincipalId: operator, workspaceId: late, length: { kind: "months", months: 1 }, reason: "payment", payerName: null, memo: null,
-      }))).toEqual({ kind: "rejected", rejection: { reason: "number-link-pending" } });
+      }))).kind).toBe("saved");
       expect((await grant(first)).kind).toBe("saved");
       const bulk = await run(use.bulkExtend({
         actorPrincipalId: operator, requestId: "8f9d6a52-1d2e-4a43-9a7e-6c3f7a0d0b11", workspaceIds: [first, late], months: 1,
         reason: "payment", memo: null,
       }));
-      expect(bulk.map((item) => [item.workspaceId, item.kind])).toEqual([[first, "extended"], [late, "rejected"]]);
-      expect(await api.unsafe(`select count(*)::int as count from app.account_pass where workspace_id = ${late}`))
-        .toEqual<object[]>([{ count: 0 }]);
-
-      // 운영자가 연결 계정을 정하면(어느 쪽이든) 기다림이 풀린다.
-      await api.unsafe(`
-        insert into app.business_number_link (business_number, workspace_id, decided_at, decided_by_principal_id, cause)
-        values ('9000000016', ${first}, '2026-12-09T02:00:00Z', ${operator}, 'link')
-      `);
-      expect((await grant(late)).kind).toBe("saved");
+      expect(bulk.map((item) => [item.workspaceId, item.kind])).toEqual([[first, "extended"], [late, "extended"]]);
     });
   }, 120_000);
 

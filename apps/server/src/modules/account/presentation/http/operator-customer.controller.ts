@@ -1,8 +1,9 @@
-/** @module 책임: 운영자 고객 목록·고객 한 명·고객 이름 바꾸기 HTTP 계약을 운영자 인가·use case·공개 응답으로 잇는다(#384). */
+/** @module 책임: 운영자 고객 목록·고객 한 명·고객 이름 바꾸기·사업장 빼기 HTTP 계약을 운영자 인가·use case·공개 응답으로 잇는다(#384·#473). */
 import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   NotFoundException,
   Param,
@@ -27,11 +28,13 @@ import { ResponseSchema } from "../../../../platform/http/response-schema.interc
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { AccountDependencyUnavailable } from "../../application/account-repository";
 import { BrowseOperatorCustomers, OperatorCustomerNotFound } from "../../application/browse-operator-customers";
+import { RevokeOperatorCustomerBusiness } from "../../application/revoke-operator-customer-business";
 import { toOperatorCustomerListResponse, toOperatorCustomerResponse } from "./operator-customer.presenter";
 
 const list = operatorCustomerV1Operations.listOperatorCustomers;
 const read = operatorCustomerV1Operations.getOperatorCustomer;
 const rename = operatorCustomerV1Operations.renameOperatorCustomer;
+const revoke = operatorCustomerV1Operations.revokeOperatorCustomerBusiness;
 
 function identifier(raw: string): bigint {
   try {
@@ -55,7 +58,11 @@ function translate(error: unknown): never {
 @UseGuards(OperatorGuard)
 @Controller({ path: list.controllerPath, version: list.version ?? VERSION_NEUTRAL })
 export class OperatorCustomerController {
-  constructor(private readonly browse: BrowseOperatorCustomers, private readonly runner: EffectRunner) {}
+  constructor(
+    private readonly browse: BrowseOperatorCustomers,
+    private readonly revokeBusiness: RevokeOperatorCustomerBusiness,
+    private readonly runner: EffectRunner,
+  ) {}
 
   @Get(list.handlerPath)
   @ApiOperation({ operationId: list.operationId, summary: list.summary })
@@ -111,6 +118,30 @@ export class OperatorCustomerController {
   ): Promise<OperatorCustomerV1Response> {
     try {
       return toOperatorCustomerResponse(await this.runner.run(this.browse.rename(identifier(rawId), body.name)));
+    } catch (error) {
+      return translate(error);
+    }
+  }
+
+  @Delete(revoke.handlerPath)
+  @ApiOperation({ operationId: revoke.operationId, summary: revoke.summary })
+  @ApiResponse({ status: 200, description: revoke.successResponses[200].description })
+  @ApiResponse({ status: 400, description: revoke.problemResponses[400].description })
+  @ApiResponse({ status: 401, description: revoke.problemResponses[401].description })
+  @ApiResponse({ status: 403, description: revoke.problemResponses[403].description })
+  @ApiResponse({ status: 404, description: revoke.problemResponses[404].description })
+  @ApiResponse({ status: 500, description: revoke.problemResponses[500].description })
+  @ApiResponse({ status: 503, description: revoke.problemResponses[503].description })
+  @ResponseSchema(revoke.successResponses[200].schema)
+  async revokeCustomerBusiness(
+    @Param("workspaceId", new StandardSchemaPipe(revoke.pathSchema.shape.workspaceId)) rawWorkspaceId: string,
+    @Param("businessId", new StandardSchemaPipe(revoke.pathSchema.shape.businessId)) rawBusinessId: string,
+  ): Promise<OperatorCustomerV1Response> {
+    try {
+      return toOperatorCustomerResponse(await this.runner.run(this.revokeBusiness.execute({
+        workspaceId: identifier(rawWorkspaceId),
+        registeredBusinessId: identifier(rawBusinessId),
+      })));
     } catch (error) {
       return translate(error);
     }

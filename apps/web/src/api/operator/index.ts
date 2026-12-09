@@ -23,7 +23,7 @@ import {
   terminateAccountPassWith
 } from './account-passes';
 import { putOperatorContactSettingWith } from './contact-setting';
-import { renameOperatorCustomerWith } from './customers';
+import { renameOperatorCustomerWith, revokeOperatorCustomerBusinessWith } from './customers';
 import { recordOperatorRecentFirmWith } from './firms';
 import { createOperatorQueries } from './queries';
 
@@ -94,6 +94,13 @@ export function renameOperatorCustomer(
   name: string | null
 ): Promise<OperatorCustomerV1Response> {
   return renameOperatorCustomerWith(browserRequest, { workspaceId, name });
+}
+
+export function revokeOperatorCustomerBusiness(
+  workspaceId: string,
+  registeredBusinessId: string
+): Promise<OperatorCustomerV1Response> {
+  return revokeOperatorCustomerBusinessWith(browserRequest, { workspaceId, registeredBusinessId });
 }
 
 export function grantAccountPass(

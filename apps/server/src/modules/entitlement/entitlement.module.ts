@@ -6,21 +6,12 @@ import { Module } from "@nestjs/common";
 import type { Clock } from "@eatbid/domain";
 
 import { CLOCK } from "../../platform/clock/clock.module";
-import {
-  ACCOUNT_PASS_READER,
-  ACCOUNT_PASS_STORE,
-  MARKET_SEAT_ADMIN_STORE,
-  NUMBER_LINK_STORE,
-  READ_SNAPSHOT,
-} from "../../platform/database/database.tokens";
-import type { UnitOfWork } from "../../platform/database/unit-of-work";
-import type { NumberLinkStore } from "../procurement/application/number-link-store";
+import { ACCOUNT_PASS_READER, ACCOUNT_PASS_STORE, MARKET_SEAT_ADMIN_STORE } from "../../platform/database/database.tokens";
 import type { AccountPassReader, AccountPassStore } from "./application/account-pass-store";
 import { AdministerAccountPasses } from "./application/administer-account-passes";
 import { AdministerMarketSeats } from "./application/administer-market-seats";
 import { CheckAuctionAmountAccess } from "./application/auction-amount-access";
 import type { MarketSeatAdminStore } from "./application/market-seat-admin-store";
-import { NumberLinkWaitReader } from "./infrastructure/number-link-wait-reader";
 import { OperatorAccountPassController } from "./presentation/http/operator-account-pass.controller";
 import { OperatorMarketSeatController } from "./presentation/http/operator-market-seat.controller";
 
@@ -29,10 +20,9 @@ import { OperatorMarketSeatController } from "./presentation/http/operator-marke
   providers: [
     {
       provide: AdministerAccountPasses,
-      // 연결 계정을 기다리는 계정에는 발급·연장을 막는다(ADR 0089 결정 3). 그 판정은 번호 연결 규칙 하나를 따른다.
-      inject: [ACCOUNT_PASS_STORE, READ_SNAPSHOT, NUMBER_LINK_STORE, CLOCK],
-      useFactory: (store: AccountPassStore, snapshot: UnitOfWork, links: NumberLinkStore, clock: Clock) =>
-        new AdministerAccountPasses(store, new NumberLinkWaitReader(snapshot, links), clock),
+      // 같은 번호가 다른 계정에 있어도 발급·연장을 막지 않는다 — 운영자가 고객 화면에서 보고 조치한다(#473).
+      inject: [ACCOUNT_PASS_STORE, CLOCK],
+      useFactory: (store: AccountPassStore, clock: Clock) => new AdministerAccountPasses(store, clock),
     },
     {
       provide: AdministerMarketSeats,

@@ -25,7 +25,6 @@ import {
   type AccountPassStore,
   type AccountPassTerminationReasonRecord,
   type LockedAccountPasses,
-  type NumberLinkWait,
   type StoredAccountPass,
 } from "./account-pass-store";
 
@@ -40,8 +39,7 @@ export type AccountPassRejectionRecord =
   | { readonly reason: "confirmation-mismatch" }
   | { readonly reason: "termination-in-past" }
   | { readonly reason: "termination-after-pass-end"; readonly endsAt: Temporal.Instant }
-  | { readonly reason: "memo-required" }
-  | { readonly reason: "number-link-pending" };
+  | { readonly reason: "memo-required" };
 
 export interface AccountPassView extends StoredAccountPass {
   readonly cancelableUntil: Temporal.Instant | null;
@@ -153,7 +151,6 @@ type SingleWork = (locked: LockedAccountPasses, actor: AccountPassActor) => Prom
 export class AdministerAccountPasses {
   constructor(
     private readonly passes: AccountPassStore,
-    private readonly links: NumberLinkWait,
     private readonly clock: Clock,
   ) {}
 
@@ -166,7 +163,6 @@ export class AdministerAccountPasses {
 
   grant(input: GrantRequest): Effect.Effect<AccountPassCommandOutcome, AccountPassUnavailable | AccountPassWorkspaceNotFound> {
     return this.single(input.actorPrincipalId, input.workspaceId, async (locked, actor) => {
-      if (await this.awaitsLink(input.workspaceId)) return { reason: "number-link-pending" };
       const live = liveEndsAt(locked.history, actor.at);
       if (live !== null) return { reason: "pass-active", endsAt: live };
       return this.insert(locked, actor, input, null, null);
@@ -176,9 +172,7 @@ export class AdministerAccountPasses {
   /** 지금 끝 시각에서 잇는다. 끝난 계정이면 오늘부터 다시 주는 발급이 된다(기록도 발급으로 남는다). */
   extend(input: GrantRequest): Effect.Effect<AccountPassCommandOutcome, AccountPassUnavailable | AccountPassWorkspaceNotFound> {
     return this.single(input.actorPrincipalId, input.workspaceId, async (locked, actor) =>
-      await this.awaitsLink(input.workspaceId)
-        ? { reason: "number-link-pending" }
-        : this.insert(locked, actor, input, liveEndsAt(locked.history, actor.at), null));
+      this.insert(locked, actor, input, liveEndsAt(locked.history, actor.at), null));
   }
 
   /**
@@ -196,9 +190,6 @@ export class AdministerAccountPasses {
     const workspaceIds = [...new Set(input.workspaceIds)];
     const actor = { principalId: input.actorPrincipalId, at: this.clock.now() };
     return this.store(() => this.passes.change(workspaceIds, async (lockedById) => {
-      // 잠근(있는) 계정만 묻는다. 없는 계정은 아래에서 not-found로 답한다.
-      const present = [...lockedById.keys()];
-      const awaiting = present.length === 0 ? new Set<bigint>() : await this.links.awaitingWorkspaces(present);
       const items: BulkExtensionItem[] = [];
       for (const workspaceId of workspaceIds) {
         const locked = lockedById.get(workspaceId);
@@ -209,10 +200,6 @@ export class AdministerAccountPasses {
         const done = locked.history.passes.find((pass) => pass.requestId === input.requestId);
         if (done !== undefined) {
           items.push({ kind: "already-extended", workspaceId, endsAt: done.endsAt });
-          continue;
-        }
-        if (awaiting.has(workspaceId)) {
-          items.push({ kind: "rejected", workspaceId, rejection: { reason: "number-link-pending" } });
           continue;
         }
         const live = liveEndsAt(locked.history, actor.at);
@@ -319,14 +306,6 @@ export class AdministerAccountPasses {
         return this.read(workspaceId).pipe(Effect.map((accountPass): AccountPassCommandOutcome => ({ kind: "saved", accountPass })));
       }),
     );
-  }
-
-  /**
-   * 계정 잠금 안에서 묻지만 번호 연결은 다른 읽기라 같은 transaction이 아니다. 그사이 연결 계정이 정해지면 한 번 거절되거나 한 번
-   * 더 받아들여질 수 있다 — 둘 다 운영자가 판을 다시 보면 드러나는 일이고 값 판정은 매 요청 번호 연결을 다시 읽는다.
-   */
-  private async awaitsLink(workspaceId: bigint): Promise<boolean> {
-    return (await this.links.awaitingWorkspaces([workspaceId])).has(workspaceId);
   }
 
   private store<A>(work: () => Promise<A>): Effect.Effect<A, AccountPassUnavailable> {

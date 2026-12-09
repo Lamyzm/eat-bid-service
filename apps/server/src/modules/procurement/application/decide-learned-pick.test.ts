@@ -57,7 +57,6 @@ function harness(options: {
   /** 계정의 학습 업체다. null이면 값을 받는 사업장이 없고, "unreadable"이면 지정·연결을 읽는 순간 실패한다. */
   readonly enabled?: bigint | null | "unreadable";
   /** 그 번호의 값을 다른 계정이 받는 사업장의 업체다. */
-  readonly heldElsewhere?: readonly bigint[];
   readonly businesses?: readonly RegisteredBusinessRecord[];
   /** 값 표 읽기 결과다. "unreadable"이면 읽는 순간 실패한다. */
   readonly values?: LearnedPickValues | "unreadable";
@@ -76,7 +75,6 @@ function harness(options: {
   const accounts = accountLearnedFirm({
     businesses: options.businesses ?? [linked(CHEONGSOL), linked(OTTOGI)],
     learnedFirm: options.enabled === undefined ? CHEONGSOL : options.enabled,
-    heldElsewhere: options.heldElsewhere,
   });
   const reader: LearnedPickReader = {
     read: async (input) => {
@@ -203,17 +201,15 @@ describe("학습 맞춤 결정", () => {
     }
   });
 
-  test("그 번호의 값을 다른 계정이 받는 사업장은 집 안 맞춤 묶음에서 빠지고 집 안 맞춤 자리도 받지 않는다", async () => {
+  test("같은 번호가 다른 계정에 있어도 사업장은 집 안 맞춤 묶음에 남고 집 안 맞춤 자리를 받는다", async () => {
     const markets: (readonly bigint[])[] = [];
     const decision = on(await decide(harness({
       businesses: [linked(CHEONGSOL), linked(OTTOGI), linked(SHINSUNG)],
-      heldElsewhere: [OTTOGI],
       markets,
     })));
-    expect(decision.linked).toBe(true);
-    expect(decision.otherSupplierPartyIds).toEqual([SHINSUNG]);
-    expect(markets).toEqual([[CHEONGSOL], [SHINSUNG]]);
-    expect(householdPickFor(decision, { auctionAttemptId: 1n, ...ninety }, OTTOGI)).toBeNull();
+    expect(decision.otherSupplierPartyIds).toEqual([OTTOGI, SHINSUNG]);
+    expect(markets).toEqual([[CHEONGSOL], [OTTOGI, SHINSUNG]]);
+    expect(householdPickFor(decision, { auctionAttemptId: 1n, ...ninety }, OTTOGI)).not.toBeNull();
   });
 
   test("하한율 88% 공고와 하한율 미관측 공고는 학습 맞춤 칸이 없다", async () => {
