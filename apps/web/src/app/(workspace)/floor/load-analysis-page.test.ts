@@ -146,4 +146,24 @@ describe('심화 분석 화면 조립', () => {
     expect(other.above).toEqual({ total: 38, part: 23, percentText: '60.5%' });
     expect(other.won).toEqual({ total: 23, part: 3, percentText: '13.0%' });
   });
+
+  test('사업장 목록이나 분석이 403이면 다시 시도가 아니라 권한 없음이다', async () => {
+    const search = { months: null, business: null, area: null };
+    expect(
+      await loadAnalysisPage({
+        search,
+        today: '2026-12-07',
+        readBusinesses: async () => ({ kind: 'forbidden' }),
+        readAnalysis: async () => ({ kind: 'forbidden' })
+      })
+    ).toEqual({ kind: 'forbidden' });
+    expect(
+      await loadAnalysisPage({
+        search,
+        today: '2026-12-07',
+        readBusinesses: async () => businesses(['11']),
+        readAnalysis: async () => ({ kind: 'forbidden' })
+      })
+    ).toEqual({ kind: 'forbidden' });
+  });
 });

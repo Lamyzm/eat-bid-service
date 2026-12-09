@@ -35,13 +35,34 @@ test('유효하지 않거나 존재하지 않는 공고 ID는 같은 셸 안에�
 }) => {
   for (const auctionId of ['01', MISSING_AUCTION_ID]) {
     await page.goto(`/auctions/${auctionId}`);
-    await expect(page.getByRole('heading', { name: '공고를 찾을 수 없어요' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '찾는 화면이 없어요' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '결과로 가기' })).toBeVisible();
     // 404 Problem이 `use cache` 경계를 예외로 넘으면 class 정체성을 잃어 error 경계로 샌다(EAT-97).
-    await expect(
-      page.getByRole('heading', { name: '공고를 불러오지 못했어요' })
-    ).toHaveCount(0);
+    await expect(page.getByText('공고를 불러오지 못했어요')).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: '주 메뉴' })).toBeVisible();
   }
+});
+
+test('없는 주소는 상태 그림과 함께 찾는 화면이 없어요를 보이고, 들어온 뒤에 움직이는 그림을 불러온다', async ({
+  page
+}) => {
+  await page.goto('/없는-화면');
+  await expect(page.getByRole('heading', { name: '찾는 화면이 없어요', level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: '뒤로' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '결과로 가기' })).toHaveAttribute('href', '/today');
+  const art = page.locator('[data-slot="state-art"]');
+  await expect(art).toHaveAttribute('alt', '');
+  await expect(art).toHaveAttribute('data-playing', 'true');
+  await expect(art).toHaveAttribute('src', /not-found\.webp/);
+});
+
+test('움직임 줄이기면 상태 그림은 정지 그림에 머문다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/없는-화면');
+  const art = page.locator('[data-slot="state-art"]');
+  await expect(art).toHaveAttribute('src', /not-found\.png/);
+  await page.waitForLoadState('networkidle');
+  await expect(art).toHaveAttribute('data-playing', 'false');
 });
 
 test('canonical 공고 화면의 header에는 legacy 지역 칩과 전역 설정 control이 없다', async ({
@@ -59,7 +80,7 @@ test('503은 404로 바꾸지 않고 안전한 재시도 경계에 전달한다'
   await page.goto(`/auctions/${FAILURE_AUCTION_ID}`);
 
   await expect(
-    page.getByRole('heading', { name: '공고를 불러오지 못했어요' })
+    page.getByRole('alert').filter({ hasText: '공고를 불러오지 못했어요' })
   ).toBeVisible();
   await expect(page.getByRole('button', { name: '다시 시도' })).toBeVisible();
   await expect(page.getByText('의존성 내부 상세')).toHaveCount(0);
@@ -107,7 +128,9 @@ test('위 머리는 메뉴 넷과 계정 자리를 두고 옛 메뉴는 없다(#
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1366);
 });
 
-test('메뉴의 지금 화면 표시는 aria-current="page"로 달리고 바탕색이 바뀐다(#305)', async ({ page }) => {
+test('메뉴의 지금 화면 표시는 aria-current="page"로 달리고 바탕색이 바뀐다(#305)', async ({
+  page
+}) => {
   await page.goto('/today');
   const menu = page.getByRole('navigation', { name: '주 메뉴' });
   const current = menu.getByRole('link', { name: '결과' });
@@ -116,7 +139,9 @@ test('메뉴의 지금 화면 표시는 aria-current="page"로 달리고 바탕�
   // Tailwind `aria-current:` 단축은 page 값에 규칙이 없다. 실제로 칠해졌는지 계산값으로 본다.
   const [currentBg, otherBg] = await Promise.all([
     current.evaluate((element) => getComputedStyle(element).backgroundColor),
-    menu.getByRole('link', { name: '성적' }).evaluate((element) => getComputedStyle(element).backgroundColor)
+    menu
+      .getByRole('link', { name: '성적' })
+      .evaluate((element) => getComputedStyle(element).backgroundColor)
   ]);
   expect(currentBg).not.toBe(otherBg);
 });
@@ -130,7 +155,9 @@ test('글꼴은 저장소의 Pretendard 파일로 그린다(#305)', async ({ pag
     return {
       check: document.fonts.check(`17px ${family}`),
       faces: [...document.fonts].filter((face) => face.status === 'loaded').length,
-      external: [...document.styleSheets].some((sheet) => sheet.href?.includes('cdn.jsdelivr.net') ?? false)
+      external: [...document.styleSheets].some(
+        (sheet) => sheet.href?.includes('cdn.jsdelivr.net') ?? false
+      )
     };
   });
   expect(loaded).toEqual({ check: true, faces: expect.any(Number), external: false });
