@@ -147,3 +147,34 @@ def test_상태_보고가_묻는_서버_웹_주소는_Service와_readinessProbe_
 def test_DB_볼륨_이름은_postgres가_쓰는_PVC와_같다(manifests: ManifestSet) -> None:
     claim = manifests.named("PersistentVolumeClaim", DATABASE_VOLUME)
     assert claim["metadata"]["namespace"] == NAMESPACE
+
+
+def _env(container: Mapping[str, Any], name: str) -> str | None:
+    for item in container.get("env", ()):
+        if item.get("name") == name:
+            return item.get("value")
+    return None
+
+
+def test_운영_알림_링크_주소는_그_환경_서버의_공개_주소와_같다(
+    prod_manifests: ManifestSet, dev_manifests: ManifestSet
+) -> None:
+    """왜: 링크가 다른 환경을 가리키면 운영자가 텔레그램에서 연 고객 화면이 엉뚱한 DB의 고객이다. 그 사고는 화면이 열리니 조용하다
+    (ADR 0089 결정 10)."""
+    checked = 0
+    for manifest_set in (prod_manifests, dev_manifests):
+        crons = [
+            cron
+            for cron in manifest_set.of_kind("CronWorkflow")
+            # dev는 감시를 멈춘다(infra/envs/dev). 멈춘 감시는 아무 링크도 보내지 않는다.
+            if _name(cron) == "eatbid-expectation-check"
+            and not cron["spec"].get("suspend", False)
+        ]
+        if not crons:
+            continue
+        server = manifest_set.named("Deployment", "server")
+        server_url = _env(
+            server["spec"]["template"]["spec"]["containers"][0], "BETTER_AUTH_URL"
+        )
+        container = crons[0]["spec"]["workflowSpec"]["templates"][0]["container"]
+        assert _env(container, "EATBID_PUBLIC_WEB_ORIGIN") == server_url

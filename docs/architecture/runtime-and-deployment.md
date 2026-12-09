@@ -755,6 +755,12 @@ GitHub Release에 붙이고, 스토어 비밀값이 있으면 `wxt submit`으로
 main 5일 방치를 만들었다). 열린 위반과 보낸 통은 `monitoring.violation`·`monitoring.notification` 표에 남아
 Grafana와 psql이 같은 것을 읽는다(ADR 0054 결정 2).
 
+운영 알림도 같은 회차, 같은 방으로 간다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 10). 위반 회차가 끝난 뒤 `app.operator_event`
+(서버가 사업장 등록·이용권 쓰기와 같은 transaction에서 쓴 줄)를 읽어 새 고객은 사건마다 한 통씩 곧바로 보내고, 08:10 KST 자리(상태 보고와
+같은 두 시간 유예)에서는 만료 7일 안 계정과 한 시간 넘게 처리하지 않은 새 고객을 한 통으로 묶는다. 원장 kind는 `new_customer`(사건 번호를
+`operator_event_id`에 남겨 두 번 보내지 않는다)와 `operator_morning`(하루 한 번)이다. 링크는 `EATBID_PUBLIC_WEB_ORIGIN`의 운영 고객 화면이다.
+서버는 텔레그램 토큰도 스케줄러도 갖지 않는다. 학습 값 준비 알림은 build 기록(#379)이 생긴 뒤 같은 자리에 더한다.
+
 ADR 0054가 시작값으로 둔 09:03 아침 요약은 2026-09-29(EAT-299)에 **하루 두 번 상태 보고**로 바뀌었다. 위반
 목록만 싣던 요약으로는 "지금 괜찮은가"와 "감시가 눈멀었는가"가 구분되지 않았다. 08:10 KST 뒤 첫 회차가
 밤사이(전날 20:10~), 20:10 KST 뒤 첫 회차가 오늘 하루(자정~)를 보고하며, 위반이 없어도 보낸다. 구획은 크롤러

@@ -6,6 +6,7 @@ export * from "./business-eat-observations.js";
 export * from "./filter-combinations.js";
 export * from "./learned-pick-enablement.js";
 export * from "./market-seats.js";
+export * from "./operator-events.js";
 export * from "./operator-grants.js";
 export * from "./operator-recent-firms.js";
 export * from "./principals.js";

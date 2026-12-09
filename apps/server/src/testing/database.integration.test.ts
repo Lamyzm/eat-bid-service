@@ -291,6 +291,12 @@ describe("owner 범위 PostgreSQL 경계", () => {
           has_update: false,
         },
         {
+          sequence_name: "operator_event_operator_event_id_seq",
+          has_usage: false,
+          has_select: false,
+          has_update: false,
+        },
+        {
           sequence_name: "operator_grant_operator_grant_id_seq",
           has_usage: false,
           has_select: false,
@@ -793,6 +799,13 @@ describe("owner 범위 PostgreSQL 경계", () => {
         await expectDenied("dataplane mart DDL", () =>
           dataplane`create table mart.dataplane_create_attack (id bigint)`);
         await expectDenied("dataplane app read", () => dataplane`select * from app.principal`);
+        // 운영 사건 표는 감시가 알림을 보내려고 읽기만 한다(ADR 0089 결정 10). 쓰기·지우기는 서버의 것이다.
+        expect(await dataplane`select count(*)::int as count from app.operator_event`)
+          .toEqual<object[]>([{ count: 0 }]);
+        await expectDenied("dataplane operator event write", () =>
+          dataplane`insert into app.operator_event (workspace_id, kind, occurred_at) values (1, 'customer_dismissed', now())`);
+        await expectDenied("dataplane registered business read", () =>
+          dataplane`select * from app.registered_business`);
 
         // provisioning 뒤에 생긴 mart 표에도 default privileges가 붙어야 다음 migration 하나에
         // 빌드가 권한 오류로 죽지 않는다.

@@ -25,6 +25,7 @@ import {
   rows,
   type AccountDatabase,
 } from "./account-sql";
+import { recordNewCustomerIfFirst } from "./new-customer-event-queries";
 
 type BusinessRow = Readonly<{
   registered_business_id: string | bigint;
@@ -179,10 +180,9 @@ export async function registerBusiness(
     `))[0];
     if (!created) return { kind: "already-registered" };
 
-    return {
-      kind: "registered",
-      business: await readOne(transaction, input.workspaceId, identifier(created.registered_business_id)),
-    };
+    const business = await readOne(transaction, input.workspaceId, identifier(created.registered_business_id));
+    await recordNewCustomerIfFirst(transaction, input.workspaceId, business);
+    return { kind: "registered", business };
   });
 }
 
