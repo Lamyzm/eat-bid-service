@@ -1,18 +1,33 @@
-/** @module 책임: 성적 화면·로딩·오류 화면이 함께 쓰는 배치(공통 화면 틀 위의 제목과 본문 간격)를 소유한다. */
+/** @module 책임: 성적 화면·로딩·오류 화면이 함께 쓰는 배치(공통 화면 틀 위의 제목·운영자 업체 막대·둘러보기 줄과 본문 간격)를 소유한다. */
 import type { ReactNode } from 'react';
 
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 
 export function ReviewFrame({
   aside = null,
+  tools = null,
+  line = null,
   children
 }: {
   readonly aside?: ReactNode;
+  /** 운영자 업체 막대다. 제목 줄 오른쪽에 선다. 운영자가 아니면 없다(#403). */
+  readonly tools?: ReactNode;
+  /** 업체 하나를 둘러보는 중일 때만 제목 아래에 서는 줄이다. */
+  readonly line?: ReactNode;
   readonly children: ReactNode;
 }) {
+  const header = <PageHeader id='review-title' title='성적' aside={aside} />;
   return (
     <PageFrame labelledBy='review-title' slot='review-screen' className='gap-5'>
-      <PageHeader id='review-title' title='성적' aside={aside} />
+      {tools === null ? (
+        header
+      ) : (
+        <div className='flex flex-wrap items-center justify-between gap-x-6 gap-y-3'>
+          {header}
+          {tools}
+        </div>
+      )}
+      {line}
       {children}
     </PageFrame>
   );

@@ -5,7 +5,7 @@
  *
  * 달 줄은 위 석 달 칸과 같은 함수(`report-numbers`)로 센다. 그래서 석 달 보기의 달 줄 합은 위 칸과 같다.
  */
-import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
+import type { LedgerScoreRow } from '@/entities/auction-ledger/utils/ledger-result';
 import type { Temporal } from '@eatbid/domain';
 
 import { closedMonths, comparedRows } from '@/entities/auction-ledger/utils/ledger-score';
@@ -75,7 +75,7 @@ export function gapText(gap: MonthGap): string {
   return gap.failed ? '유찰' : '결과 모름';
 }
 
-function gapOf(rows: readonly AuctionLedgerRowWire[]): MonthGap | null {
+function gapOf(rows: readonly LedgerScoreRow[]): MonthGap | null {
   if (rows.length === 0) return { kind: 'no-notice' };
   const reason = noValueOf(rows);
   if (reason !== null) return { kind: 'no-value', reason };
@@ -85,7 +85,7 @@ function gapOf(rows: readonly AuctionLedgerRowWire[]): MonthGap | null {
 }
 
 export function presentTrend(
-  rows: readonly AuctionLedgerRowWire[],
+  rows: readonly LedgerScoreRow[],
   current: Temporal.PlainYearMonth,
   months: TrendMonths
 ): TrendView {

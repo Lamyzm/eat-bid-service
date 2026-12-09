@@ -23,6 +23,8 @@ export type {
   MarketSeatReason,
   MarketSeatRejection,
   OperatorFirmCandidate,
+  OperatorFirmLedgerRowWire,
+  OperatorFirmLedgerV1Response,
   OperatorFirmSearchV1Response,
   OperatorMarketSeat,
   OperatorRecentFirm,
@@ -33,6 +35,7 @@ export type {
 } from '@eatbid/contracts/api/v1/operator';
 export { AUCTION_ITEM_ATOMS, maxMarketSeatMonths, type AuctionItemAtom } from '@eatbid/contracts/api/v1/operator';
 export type { OperatorMarketSeatsRead } from './market-seats';
+export type { OperatorFirmLedgerRead } from './firm-ledger';
 export type { OperatorContactSettingRead } from './contact-setting';
 export type { BankAccount, OperatorContact, OperatorContactSettingV1Response, PutOperatorContactSettingCommand } from '@eatbid/contracts/api/v1/operator';
 export { bankAccountSchema, phoneNumberInputSchema } from '@eatbid/contracts/api/v1/operator';

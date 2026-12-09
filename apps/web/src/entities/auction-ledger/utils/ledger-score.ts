@@ -8,10 +8,9 @@
  * 결론 기준은 기획서 §1이다 — 계산된 달이 6달보다 적으면 `아직 모름`, 그 밖에는 두 낙찰 수를 견준다. 기획서의 내부 조건(아무렇게나
  * 넣었을 때의 기대)은 장부에 없어 여기서 쓰지 않는다.
  */
-import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 import { Temporal } from '@eatbid/domain';
 
-import { eatbidStateOf } from './ledger-result';
+import { eatbidStateOf, type LedgerScoreRow } from './ledger-result';
 
 const MIN_COMPUTED_MONTHS = 6;
 
@@ -50,7 +49,7 @@ export function verdictOf(input: {
 }
 
 /** 넣은 공고 중 비교에 들어가는 줄(eatbid 값이 있고 낙찰로 끝난 공고)이다. 달별로 나눠 셀 때도 같은 줄을 쓴다. */
-export function comparedRows(rows: readonly AuctionLedgerRowWire[]): AuctionLedgerRowWire[] {
+export function comparedRows<Row extends LedgerScoreRow>(rows: readonly Row[]): Row[] {
   return rows.filter(
     (row) => row.own !== null && row.eatbid.state === 'value' && row.outcome.state === 'awarded'
   );
@@ -58,7 +57,7 @@ export function comparedRows(rows: readonly AuctionLedgerRowWire[]): AuctionLedg
 
 /** 고른 달들 안의 줄로 두 낙찰 수와 분모·뺀 줄을 센다. */
 export function compareLedger(
-  rows: readonly AuctionLedgerRowWire[],
+  rows: readonly LedgerScoreRow[],
   months: ReadonlySet<string>
 ): LedgerComparison {
   const valued = rows.filter(
@@ -76,7 +75,7 @@ export function compareLedger(
 
 /** eatbid 값이 하나라도 있던 달의 수다. 진행 중인 달은 빼고, 그 앞 11달만 센다. */
 export function computedMonthsOf(
-  rows: readonly AuctionLedgerRowWire[],
+  rows: readonly LedgerScoreRow[],
   current: Temporal.PlainYearMonth
 ): number {
   const first = current.subtract({ months: COMPUTED_MONTH_WINDOW }).toString();
