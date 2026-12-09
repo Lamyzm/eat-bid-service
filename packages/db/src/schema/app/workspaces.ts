@@ -6,6 +6,9 @@ import { principal } from "./principals.js";
 export const workspace = appSchema.table("workspace", {
   workspaceId: bigint("workspace_id", { mode: "bigint" }).generatedAlwaysAsIdentity().primaryKey(),
   name: text("name").notNull(),
+  // 운영자가 붙인 고객 이름이다(admin-area §3.1). 비어 있으면 대표 사업장 eaT 상호를 읽을 때 만든다. `name`의 기본값
+  // `내 워크스페이스`를 표지로 쓰지 않으려고 열을 따로 둔다 — 문자열을 상태 표지로 쓰지 않는다(AGENTS 2).
+  operatorName: text("operator_name"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

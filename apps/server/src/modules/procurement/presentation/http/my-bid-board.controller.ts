@@ -70,6 +70,7 @@ export class MyBidBoardController {
         includeLearnedPick: query.include?.includes("learned-pick") ?? false,
         includeAmountAccess: query.include?.includes("amount-access") ?? false,
         firm: query.firm === undefined ? null : BigInt(query.firm),
+        areaBasis: query.areaBasis ?? "preference",
       })));
     } catch (error) {
       if (error instanceof OperatorFirmNotFound) throw new NotFoundException({ code: "NOT_FOUND" });

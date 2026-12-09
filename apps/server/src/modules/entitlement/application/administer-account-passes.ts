@@ -77,8 +77,8 @@ function isBefore(left: Temporal.Instant, right: Temporal.Instant): boolean {
   return Temporal.Instant.compare(left, right) < 0;
 }
 
-/** 판정에 드는 줄이다. 취소한 줄과 해지로 비운 줄(시작 = 끝)은 아무 시각도 품지 않는다. */
-function counted(pass: StoredAccountPass): boolean {
+/** 판정에 드는 줄이다. 취소한 줄과 해지로 비운 줄(시작 = 끝)은 아무 시각도 품지 않는다. 운영 고객 목록도 같은 정의로 상태를 센다. */
+export function counted(pass: StoredAccountPass): boolean {
   return pass.canceledAt === null && isBefore(pass.startsAt, pass.endsAt);
 }
 
@@ -110,7 +110,7 @@ function lastTerminatedAt(history: AccountPassHistory): Temporal.Instant | null 
   return last;
 }
 
-type CancelCheck =
+export type CancelCheck =
   | { readonly kind: "cancelable"; readonly pass: StoredAccountPass; readonly deadline: Temporal.Instant }
   | { readonly kind: "rejected"; readonly rejection: AccountPassRejectionRecord };
 
@@ -118,7 +118,7 @@ type CancelCheck =
  * 취소는 계정의 가장 나중 줄만 무른다(admin-area §7.1). 옮겨 온 줄은 운영자가 연 것이 아니라 무를 대상이 아니고, 뒤에 해지가 있었던 줄은
  * 해지가 이미 닫았으므로 무르면 해지를 거꾸로 되살리는 셈이라 받지 않는다(해지에는 되돌리기가 없다).
  */
-function cancelCheck(history: AccountPassHistory, now: Temporal.Instant): CancelCheck {
+export function cancelCheck(history: AccountPassHistory, now: Temporal.Instant): CancelCheck {
   const latest = latestCounted(history);
   if (latest === null) return { kind: "rejected", rejection: { reason: "not-latest" } };
   const terminated = lastTerminatedAt(history);
