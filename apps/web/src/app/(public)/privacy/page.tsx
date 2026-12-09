@@ -25,8 +25,8 @@ export default function PrivacyPage() {
     <PageFrame labelledBy='privacy-title' slot='privacy'>
       <PageHeader id='privacy-title' title='개인정보처리방침' aside={`시행 ${EFFECTIVE_DATE}`} />
 
-      <div className='grid max-w-prose gap-8 text-body text-ink-2'>
-        <p>
+      <div className='grid gap-8 text-body text-ink-2'>
+        <p className='max-w-prose break-keep text-pretty'>
           eatbid(이하 회사)는 개인정보 보호법에 따라 회원의 개인정보를 보호하고 관련 고충을 신속하게
           처리하기 위해 이 방침을 둡니다. 이 방침은 eatbid 사이트(eatbid.net)와 eatbid 크롬 확장
           프로그램에 적용됩니다.

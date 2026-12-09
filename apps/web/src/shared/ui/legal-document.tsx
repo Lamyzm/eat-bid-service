@@ -18,7 +18,9 @@ export function LegalSection({
 }) {
   const Heading = level === 2 ? 'h2' : 'h3';
   return (
-    <section aria-labelledby={id} className='grid gap-3'>
+    // 이름 붙은 section은 region landmark가 되어 조항 수만큼 낭독기의 landmark 목록을 채운다. 구조는 제목 단계가 말하고,
+    // id는 조항 앵커로만 쓴다. 한글이 음절에서 끊기지 않도록 낱말 단위 줄바꿈을 두고, 문단·목록만 읽기 좋은 폭에서 멈춘다.
+    <section className='grid gap-3 break-keep text-pretty [&_ol]:max-w-prose [&_p]:max-w-prose [&_ul]:max-w-prose'>
       <Heading id={id} className='text-body font-bold text-ink-1'>
         {title}
       </Heading>
@@ -47,7 +49,7 @@ export function LegalTable({
 }) {
   return (
     <div className='overflow-x-auto rounded-control border border-line'>
-      <table className='w-full border-collapse text-left text-label'>
+      <table className='w-full border-collapse text-left text-label break-keep break-words'>
         <caption className='sr-only'>{caption}</caption>
         <thead className='bg-panel'>
           <tr>

@@ -38,14 +38,18 @@ export function SiteFooter() {
         <nav aria-label='약관과 방침'>
           <ul className='flex flex-wrap gap-x-5 gap-y-2'>
             <li>
-              <Link href='/terms' className='underline-offset-4 hover:underline'>
+              <Link
+                href='/terms'
+                className='inline-block py-1 text-ink-2 underline-offset-4 hover:underline'
+              >
                 이용약관
               </Link>
             </li>
             <li>
+              {/* 개인정보처리방침은 다른 고지와 구분되게 굵게 둔다(개인정보보호위원회 처리방침 작성지침의 공개 방법). */}
               <Link
                 href='/privacy'
-                className='font-bold text-ink-2 underline-offset-4 hover:underline'
+                className='inline-block py-1 font-bold text-ink-2 underline-offset-4 hover:underline'
               >
                 개인정보처리방침
               </Link>
@@ -54,14 +58,14 @@ export function SiteFooter() {
         </nav>
         <dl className='flex flex-wrap gap-x-5 gap-y-1'>
           {BUSINESS_ROWS.map((row) => (
-            <div key={row.label} className='flex gap-1.5'>
-              <dt>{row.label}</dt>
-              <dd className='text-ink-2'>{businessFieldText(row.value)}</dd>
+            <div key={row.label} className='flex min-w-0 gap-1.5'>
+              <dt className='whitespace-nowrap'>{row.label}</dt>
+              <dd className='break-keep break-words text-ink-2'>{businessFieldText(row.value)}</dd>
             </div>
           ))}
-          <div className='flex gap-1.5'>
-            <dt>문의 메일</dt>
-            <dd className='text-ink-2'>
+          <div className='flex min-w-0 gap-1.5'>
+            <dt className='whitespace-nowrap'>문의 메일</dt>
+            <dd className='break-keep break-words text-ink-2'>
               <ContactEmail />
             </dd>
           </div>

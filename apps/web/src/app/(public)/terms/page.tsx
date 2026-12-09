@@ -24,7 +24,7 @@ export default function TermsPage() {
     <PageFrame labelledBy='terms-title' slot='terms'>
       <PageHeader id='terms-title' title='이용약관' aside={`시행 ${EFFECTIVE_DATE}`} />
 
-      <div className='grid max-w-prose gap-8 text-body text-ink-2'>
+      <div className='grid gap-8 text-body text-ink-2'>
         <LegalSection id='terms-1' title='제1조 목적'>
           <p>
             이 약관은 {businessFieldText(businessInfo.companyName)}(이하 회사)가 운영하는 eatbid
@@ -49,7 +49,7 @@ export default function TermsPage() {
 
         <LegalSection id='terms-3' title='제3조 약관의 게시와 변경'>
           <LegalOrderedList>
-            <li>회사는 이 약관을 서비스 첫 화면 아래 링크로 게시합니다.</li>
+            <li>회사는 이 약관을 서비스의 모든 화면 아래 링크로 게시합니다.</li>
             <li>
               회사는 관련 법령을 어기지 않는 범위에서 약관을 바꿀 수 있습니다. 바꿀 때는 시행 7일
               전부터, 회원에게 불리한 변경은 30일 전부터 사이트에 알리고 회원 메일로도 알립니다.
