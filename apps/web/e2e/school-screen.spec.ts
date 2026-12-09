@@ -48,7 +48,7 @@ test('숫자가 아닌 학교 주소와 없는 학교는 같은 셸 안에서 �
 }) => {
   for (const id of ['진영대창초', '999']) {
     await page.goto(`/organizations/${encodeURIComponent(id)}`);
-    await expect(page.getByText('학교를 찾지 못했어요.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '찾는 화면이 없어요' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: '주 메뉴' })).toBeVisible();
   }
 });

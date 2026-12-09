@@ -6,7 +6,9 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import { EmptyState } from '@/shared/ui/empty-state';
+import { ForbiddenNotice } from '@/capabilities/account';
+import { NoBusinessNotice } from '@/entities/business/components/business-notices';
+import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 
 import { WorkBoard } from '../_bid-values/components/work-board';
 import type { WorkView } from '../load-work-page';
@@ -32,13 +34,13 @@ export function WorkScreen({
   if (view.kind === 'forbidden')
     return (
       <WorkFrame stamp={null} tools={tools} line={line}>
-        <Notice title='이 화면을 볼 권한이 없어요.' />
+        <ForbiddenNotice />
       </WorkFrame>
     );
   if (view.kind === 'failed')
     return (
       <WorkFrame stamp={null} tools={tools} line={line}>
-        <Notice title='넣을 공고를 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.' />
+        <ReadFailure subject='넣을 공고' />
       </WorkFrame>
     );
   if (view.kind === 'firm-not-found')
@@ -64,14 +66,7 @@ export function WorkScreen({
   if (view.kind === 'no-business') {
     return (
       <WorkFrame stamp={null} tools={tools} line={line}>
-        <Notice
-          title='등록한 사업장이 없어요.'
-          action={
-            <Link href='/setup' className={linkClass}>
-              사업장 등록하기
-            </Link>
-          }
-        />
+        <NoBusinessNotice />
       </WorkFrame>
     );
   }
