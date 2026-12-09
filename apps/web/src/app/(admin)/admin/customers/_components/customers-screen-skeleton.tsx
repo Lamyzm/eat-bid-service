@@ -15,7 +15,7 @@ export function CustomersScreenSkeleton() {
           <Skeleton key={index} className='h-10 w-24 rounded-control' />
         ))}
       </div>
-      <div className='grid gap-px rounded-panel bg-panel p-3'>
+      <div className='grid gap-px rounded-panel border border-line bg-panel p-3'>
         {Array.from({ length: 8 }, (_, index) => (
           <Skeleton key={index} className='h-12 w-full' />
         ))}

@@ -1,4 +1,4 @@
-"""모듈 책임: 학습 맞춤 값 계산이 core·app·mart에서 읽는 것(지난 시장, 마감 전 대상 공고, 켜진 업체, 활성 모형)을 한 읽기 전용 스냅숏으로 모은다.
+"""모듈 책임: 학습 맞춤 값 계산이 core·app·mart에서 읽는 것(지난 시장, 마감 전 대상 공고, 계산 대상 업체, 활성 모형)을 한 읽기 전용 스냅숏으로 모은다.
 
 정의는 연구 채점대의 받기 질의(`stage1-harness/pull/pull_all`·`national-variants/pull_national`·`harness-v2/pull/pull_open`)와
 `harness.data.build`를 그대로 옮긴다. 손으로 고쳐 "더 맞게" 만들지 않는다 — 다르면 운영 값이 연구 채점과 다른 계산이 된다(ADR 0076 결정 11).
@@ -143,20 +143,12 @@ select {_observable_select("l")}
  order by l.auction_attempt_id
 """
 
-_ENABLED_FIRMS_SQL = """
+# 값 계산 대상은 Drizzle이 소유하는 view 하나가 정한다(ADR 0089 결정 6) — 이용권이 살아 있는 계정의 학습 업체다. 같은 업체가 두 계정의
+# 학습 업체여도 값은 업체 단위라 한 번만 계산한다. 규칙을 여기서 다시 적지 않는다(`packages/db/src/schema/app/learned-pick-value-targets.ts`).
+_TARGET_FIRMS_SQL = """
 select distinct supplier_party_id
-  from app.learned_pick_enablement
- where disabled_at is null
+  from app.learned_pick_value_target
  order by supplier_party_id
-"""
-
-# 스위치 표의 변경 세대다. 켜면 새 줄이 생기고(번호가 커진다) 끄면 그 줄에 끈 시각이 찍히며 되돌아가지 않으므로, 두 수의 짝은
-# 스위치가 바뀔 때마다 커지기만 한다. 업체 집합만으로 멱등 키를 만들면 켰다 끈 뒤 같은 집합으로 돌아왔을 때 이미 물린 build의
-# 키와 겹쳐, 새 발행이 올 때까지 예약이 회차마다 멈춘다.
-_SWITCH_GENERATION_SQL = """
-select coalesce(max(learned_pick_enablement_id), 0),
-       count(*) filter (where disabled_at is not null)
-  from app.learned_pick_enablement
 """
 
 
@@ -315,33 +307,30 @@ class ValueInputs:
 
 
 @dataclass(frozen=True, slots=True)
-class ValueSwitches:
+class ValueTargets:
     """값을 만들지 말지 정하는 작은 사실들이다. 무거운 core 읽기 전에 따로 읽는다."""
 
     model: ActiveModel | None
-    enabled_firms: tuple[int, ...]
-    # `<가장 큰 스위치 줄 번호>.<끈 줄 수>`. 값 build의 멱등 키에 실린다.
-    switch_generation: str
+    # 계산 대상 업체다(이용권 계정의 학습 업체, 오름차순).
+    target_firms: tuple[int, ...]
 
 
 class LearnedPickReadScopeError(RuntimeError):
     """읽기 전용 스냅숏을 열려는데 연결에 이미 트랜잭션이 있다(ADR 0059)."""
 
 
-def read_switches(connection: Any) -> ValueSwitches:
+def read_value_targets(connection: Any) -> ValueTargets:
     require_idle(
         connection,
-        message="learned pick switch read requires an idle connection",
+        message="learned pick target read requires an idle connection",
         error_type=LearnedPickReadScopeError,
     )
     with connection.transaction(), connection.cursor() as cursor:
         cursor.execute("set transaction read only")
         cursor.execute(_ACTIVE_MODEL_SQL)
         models = cursor.fetchall()
-        cursor.execute(_ENABLED_FIRMS_SQL)
+        cursor.execute(_TARGET_FIRMS_SQL)
         firms = tuple(int(row[0]) for row in cursor.fetchall())
-        cursor.execute(_SWITCH_GENERATION_SQL)
-        generation_row = cursor.fetchone()
     if len(models) > 1:
         raise LearnedPickReadError(
             "활성 모형 build가 둘 이상이다 — mart.build 활성 유일성이 깨졌다"
@@ -356,12 +345,7 @@ def read_switches(connection: Any) -> ValueSwitches:
             weights_format=str(weights_format),
             model_sha256=str(sha).strip(),
         )
-    latest_switch, disabled = generation_row if generation_row is not None else (0, 0)
-    return ValueSwitches(
-        model=model,
-        enabled_firms=firms,
-        switch_generation=f"{int(latest_switch)}.{int(disabled)}",
-    )
+    return ValueTargets(model=model, target_firms=firms)
 
 
 def read_value_inputs(

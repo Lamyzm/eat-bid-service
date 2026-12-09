@@ -1,0 +1,160 @@
+// docker PostgreSQL이 필요한 통합 테스트다. 값 계산 대상 view(`app.learned_pick_value_target`)가 서버의 세 규칙 — 이용권 판정,
+// 사업자번호→업체 대조(`readBusinesses`), 학습 업체(`learnedFirmOf`) — 과 같은 답을 내는지 계정마다 견준다(ADR 0089 결정 6).
+// view는 이 규칙을 SQL로 다시 적은 것이라, 한쪽만 바뀌면 운영 화면의 학습 업체와 dataplane이 계산한 업체가 갈린다.
+import { describe, expect, test } from "bun:test";
+import { Temporal } from "@eatbid/domain";
+import { drizzle } from "drizzle-orm/postgres-js";
+
+import { DrizzleAccountRepository, type AccountDatabase } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
+import { DrizzleRegisteredBusinessReader } from "../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
+import { DrizzleAccountPassStore } from "../modules/entitlement/infrastructure/drizzle/drizzle-account-pass-store";
+import { AccountLearnedFirmReader } from "../modules/procurement/application/account-learned-firm";
+import { DrizzleLearnedPickDesignationStore } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-designation-store";
+import { DrizzleNumberLinkStore } from "../modules/procurement/infrastructure/drizzle/drizzle-number-link-store";
+import { createUnitOfWork } from "../platform/database/unit-of-work";
+import { connectTestSql, disposableDatabase, expectDenied, type TestSql } from "../../fixtures/disposable-database.fixture";
+import {
+  conflictedBusinessNumber,
+  MY_SUPPLIER_PARTY_ID,
+  myBusinessNumber,
+  observeConflictingSupplier,
+  seedOwnBid,
+  unobservedBusinessNumber,
+} from "../../fixtures/own-bid.fixture";
+
+const CHEONGSOL = MY_SUPPLIER_PARTY_ID;
+const OTTOGI = 7703n;
+
+const targetDatabase = disposableDatabase({
+  task: "issue379-value-target",
+  migrationApplyCount: 1,
+  seed: seedOwnBid,
+});
+
+type PassShape = "live" | "none" | "canceled" | "expired" | "future";
+
+type TargetRow = Readonly<{ workspace_id: string; registered_business_id: string; supplier_party_id: string; source: string }>;
+
+/** 이용권 줄 하나를 심는다. 경계에서 갈리지 않게 지금에서 하루 넘게 떨어진 기간만 쓴다. */
+async function grantPass(owner: TestSql, workspaceId: bigint, principalId: bigint, shape: PassShape): Promise<void> {
+  if (shape === "none") return;
+  const [startsAt, endsAt] = {
+    live: ["now() - interval '2 days'", "now() + interval '30 days'"],
+    canceled: ["now() - interval '2 days'", "now() + interval '30 days'"],
+    expired: ["now() - interval '40 days'", "now() - interval '2 days'"],
+    future: ["now() + interval '2 days'", "now() + interval '30 days'"],
+  }[shape];
+  await owner.unsafe(`
+    insert into app.account_pass
+      (workspace_id, starts_at, ends_at, reason, created_by_principal_id, created_at, canceled_at, canceled_by_principal_id)
+    values (${workspaceId}, ${startsAt}, ${endsAt}, 'pilot', ${principalId}, now(),
+            ${shape === "canceled" ? "now()" : "null"}, ${shape === "canceled" ? String(principalId) : "null"})
+  `);
+}
+
+describe("값 계산 대상 view", () => {
+  test("이용권·사업자번호 대조·학습 지정이 서버 규칙과 같은 업체를 고르고, dataplane은 view만 읽는다", async () => {
+    await targetDatabase.withDatabase(async ({ api, owner, dataplaneUrl }) => {
+      const database = drizzle({ client: api });
+      const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
+      const unitOfWork = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
+      const accounts = new AccountLearnedFirmReader(
+        new DrizzleRegisteredBusinessReader(),
+        new DrizzleNumberLinkStore(),
+        new DrizzleLearnedPickDesignationStore(),
+      );
+      const passes = new DrizzleAccountPassStore(database as never);
+
+      type Scenario = { readonly name: string; readonly numbers: readonly string[]; readonly pass: PassShape; readonly designate?: bigint; readonly revokeAll?: true };
+      const scenarios: readonly Scenario[] = [
+        // 지정이 등록 업체로 이어지면 그 업체다(첫 사업장은 오뚜기).
+        { name: "지정", numbers: [conflictedBusinessNumber, myBusinessNumber], pass: "live", designate: CHEONGSOL },
+        // 같은 번호를 다른 계정도 등록했다. 막지 않는다(#473).
+        { name: "같은 번호", numbers: [myBusinessNumber], pass: "live" },
+        // 아직 eaT에 안 나온 번호는 건너뛰고 업체로 이어진 첫 사업장이다.
+        { name: "미관측 먼저", numbers: [unobservedBusinessNumber, conflictedBusinessNumber], pass: "live" },
+        // 지정 업체가 이 계정 등록에 없으면 첫 사업장으로 물러선다.
+        { name: "빠진 지정", numbers: [myBusinessNumber], pass: "live", designate: OTTOGI },
+        { name: "이용권 없음", numbers: [myBusinessNumber], pass: "none" },
+        { name: "취소", numbers: [myBusinessNumber], pass: "canceled" },
+        { name: "만료", numbers: [myBusinessNumber], pass: "expired" },
+        { name: "시작 전", numbers: [myBusinessNumber], pass: "future" },
+        { name: "등록 회수", numbers: [myBusinessNumber], pass: "live", revokeAll: true },
+      ];
+      const workspaces: bigint[] = [];
+      for (const [index, scenario] of scenarios.entries()) {
+        const resolved = await account.initializeAccount({ subject: `issue379-${index}`, workspaceName: scenario.name });
+        const workspaceId = resolved.workspace.workspaceId;
+        workspaces.push(workspaceId);
+        for (const businessNumber of scenario.numbers) {
+          const registered = await account.registerBusiness({ workspaceId, principalId: resolved.principalId, businessNumber });
+          if (registered.kind !== "registered") throw new Error(`${scenario.name} 등록 실패: ${registered.kind}`);
+          if (scenario.revokeAll) {
+            await account.revokeBusiness({
+              workspaceId,
+              registeredBusinessId: registered.business.registeredBusinessId,
+            });
+          }
+        }
+        await grantPass(owner, workspaceId, resolved.principalId, scenario.pass);
+        if (scenario.designate !== undefined) {
+          await owner`
+            insert into app.learned_pick_designation
+              (workspace_id, supplier_party_id, designated_at, designated_by_principal_id, cause)
+            values (${workspaceId}, ${scenario.designate}, now(), ${resolved.principalId}, 'operator')`;
+        }
+      }
+
+      const compare = async (): Promise<ReadonlyMap<bigint, readonly [bigint, string]>> => {
+        const [clock] = await owner<{ now: string }[]>`
+          select to_char(clock_timestamp() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as now`;
+        const at = Temporal.Instant.from(clock!.now);
+        const expected = new Map<bigint, readonly [bigint, string]>();
+        for (const workspaceId of workspaces) {
+          if (!await passes.holdsActivePass({ workspaceId, at })) continue;
+          const learned = (await unitOfWork.run((transaction) => accounts.readForValues(transaction, workspaceId))).learnedFirm;
+          if (learned !== null) expected.set(workspaceId, [learned.supplierPartyId, learned.source]);
+        }
+        const rows = await owner<TargetRow[]>`
+          select workspace_id::text, registered_business_id::text, supplier_party_id::text, source
+            from app.learned_pick_value_target`;
+        const actual = new Map(rows.map((row) => [BigInt(row.workspace_id), [BigInt(row.supplier_party_id), row.source] as const]));
+        expect(actual).toEqual(expected);
+        return actual;
+      };
+
+      const before = await compare();
+      // 시나리오가 실제로 각 갈래를 밟았는지 본다 — 둘 다 비어 있어도 위 비교는 통과한다.
+      const [designated, sameNumber, unobservedFirst, droppedDesignation] = workspaces;
+      expect(before).toEqual(new Map([
+        [designated!, [CHEONGSOL, "designated"]],
+        [sameNumber!, [CHEONGSOL, "first-business"]],
+        [unobservedFirst!, [OTTOGI, "first-business"]],
+        [droppedDesignation!, [CHEONGSOL, "first-business"]],
+      ]));
+
+      // 하이픈 표기로 같은 번호의 다른 업체가 관측되면 그 번호는 어느 업체로도 잇지 않는다(서버의 evidence-conflict).
+      await observeConflictingSupplier(owner);
+      const after = await compare();
+      expect(after.has(unobservedFirst!)).toBe(false);
+      expect(after.get(designated!)).toEqual([CHEONGSOL, "designated"]);
+
+      // dataplane은 view만 읽고 바닥 표(이용권·사업장·지정)에는 닿지 않는다. view는 소유자 권한으로 읽는다.
+      const dataplane = connectTestSql(dataplaneUrl, {
+        max: 1,
+        connect_timeout: 2,
+        connection: { statement_timeout: 5_000, lock_timeout: 2_000 },
+      });
+      try {
+        expect(await dataplane`select count(*)::int as count from app.learned_pick_value_target`)
+          .toEqual<object[]>([{ count: after.size }]);
+        await expectDenied("dataplane pass read", () => dataplane`select * from app.account_pass`);
+        await expectDenied("dataplane registration read", () => dataplane`select * from app.registered_business`);
+        await expectDenied("dataplane designation read", () => dataplane`select * from app.learned_pick_designation`);
+      } finally {
+        await dataplane.end({ timeout: 1 }).catch(() => undefined);
+      }
+    });
+    await targetDatabase.expectOwnedContainersCleanedUp();
+  }, 180_000);
+});

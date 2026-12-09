@@ -23,14 +23,19 @@ from eatbid.learned_pick.model import weights_sha256
 from eatbid.learned_pick.model_import import frozen_model, import_learned_pick_model
 from eatbid.learned_pick.reader import (
     LearnedPickReadScopeError,
-    read_switches,
     read_value_inputs,
+    read_value_targets,
 )
-from eatbid.learned_pick.store import LearnedPickValueRow, PsycopgLearnedPickStore
+from eatbid.learned_pick.store import (
+    LearnedPickValueFirmRow,
+    LearnedPickValueRow,
+    PsycopgLearnedPickStore,
+)
 from eatbid.learned_pick.values_job import ComputedValues, build_learned_pick_values
 from eatbid.mart.reaper import reap_expired_builds
 
 from .conftest import MigratedDatabase, PipelineServices
+from .mart_seed import code_value
 from .mart_support import fetch_all
 from .test_history_marts_schedule import _publish_latest
 
@@ -57,26 +62,50 @@ def store(
 
 
 @pytest.fixture
-def no_switch(pipeline_services: PipelineServices) -> Iterator[None]:
-    """다른 시험이 켠 스위치를 모두 끄고 시작하고, 이 시험이 켠 것도 끄고 끝낸다."""
-    _disable_all(pipeline_services)
+def no_target(pipeline_services: PipelineServices) -> Iterator[None]:
+    """다른 시험이 준 이용권을 모두 끝내고 시작하고, 이 시험이 준 것도 끝내고 끝낸다."""
+    _end_all_passes(pipeline_services)
     yield
-    _disable_all(pipeline_services)
+    _end_all_passes(pipeline_services)
 
 
-def _disable_all(services: PipelineServices) -> None:
+def _end_all_passes(services: PipelineServices) -> None:
+    # 해지처럼 끝을 지금으로 자른다. view는 질의 시각으로 판정하므로 다음 읽기부터 빠진다.
     with services.connection.transaction(), services.connection.cursor() as cursor:
         cursor.execute(
             """
-            update app.learned_pick_enablement
-               set disabled_at = greatest(enabled_at, now()),
-                   disabled_by_principal_id = enabled_by_principal_id
-             where disabled_at is null
+            update app.account_pass
+               set ends_at = greatest(starts_at, now())
+             where canceled_at is null and ends_at > now()
             """
         )
 
 
-def _enable(services: PipelineServices, supplier_party_id: int) -> None:
+def _business_number_of(services: PipelineServices, supplier_party_id: int) -> str:
+    """업체의 사업자번호 열 자리다. 원본 고정 파일의 업체에 번호 관측이 없으면 합성 번호를 붙인다."""
+    found = fetch_all(
+        services,
+        """
+        select v.code from core.supplier_party s
+          join core.code_value v on v.code_value_id = s.business_number_code_value_id
+         where s.supplier_party_id = %s
+        """,
+        (supplier_party_id,),
+    )
+    if found:
+        return str(found[0][0]).replace("-", "")
+    number = f"7{supplier_party_id:09d}"[-10:]
+    code_value_id = code_value(services, namespace="eat:business-number", code=number)
+    with services.connection.transaction(), services.connection.cursor() as cursor:
+        cursor.execute(
+            "update core.supplier_party set business_number_code_value_id = %s where supplier_party_id = %s",
+            (code_value_id, supplier_party_id),
+        )
+    return number
+
+
+def _grant(services: PipelineServices, business_number: str) -> int:
+    """새 계정 하나에 오늘 걸친 이용권을 주고 그 사업자번호를 등록한다. 계정 번호를 돌려준다."""
     with services.connection.transaction(), services.connection.cursor() as cursor:
         cursor.execute(
             "insert into app.principal default values returning principal_id"
@@ -90,12 +119,55 @@ def _enable(services: PipelineServices, supplier_party_id: int) -> None:
         (principal_id,), (workspace_id,) = principal, workspace
         cursor.execute(
             """
-            insert into app.learned_pick_enablement
-              (workspace_id, supplier_party_id, enabled_at, enabled_by_principal_id)
-            values (%s, %s, now(), %s)
+            insert into app.account_pass
+              (workspace_id, starts_at, ends_at, reason, created_by_principal_id, created_at)
+            values (%s, now() - interval '1 day', now() + interval '30 days', 'pilot', %s, now())
             """,
-            (workspace_id, supplier_party_id, principal_id),
+            (workspace_id, principal_id),
         )
+        cursor.execute(
+            """
+            insert into app.registered_business (workspace_id, business_number, registered_by_principal_id)
+            values (%s, %s, %s)
+            """,
+            (workspace_id, business_number, principal_id),
+        )
+    assert isinstance(workspace_id, int)
+    return workspace_id
+
+
+def _new_party(services: PipelineServices, business_number: str) -> int:
+    """그 사업자번호로 처음 관측된 합성 업체를 세운다."""
+    code_value_id = code_value(
+        services, namespace="eat:business-number", code=business_number
+    )
+    ((party,),) = fetch_all(
+        services,
+        """
+        insert into core.supplier_party (type, canonical_name, business_number_code_value_id)
+        values ('company', '합성 업체', %s) returning supplier_party_id
+        """,
+        (code_value_id,),
+    )
+    return int(party)
+
+
+def _enable(services: PipelineServices, supplier_party_id: int) -> int:
+    return _grant(services, _business_number_of(services, supplier_party_id))
+
+
+def _firm_outcomes(services: PipelineServices, build_id: int) -> list[tuple[int, str]]:
+    return [
+        (int(party), str(outcome))
+        for party, outcome in fetch_all(
+            services,
+            """
+            select supplier_party_id, outcome from mart.learned_pick_value_firm
+             where build_id = %s order by supplier_party_id
+            """,
+            (build_id,),
+        )
+    ]
 
 
 def _publish(services: PipelineServices) -> str:
@@ -218,8 +290,8 @@ def test_동결_모형을_올리면_모형_한_줄이_물리고_같은_발행에
     assert pipeline_services.connection.info.transaction_status.name == "IDLE"
 
 
-def test_켜진_업체가_없으면_값_build를_만들지_않고_성공한다(
-    pipeline_services: PipelineServices, store: PsycopgLearnedPickStore, no_switch: None
+def test_계산_대상_업체가_없으면_값_build를_만들지_않고_성공한다(
+    pipeline_services: PipelineServices, store: PsycopgLearnedPickStore, no_target: None
 ) -> None:
     _publish(pipeline_services)
     _import_model(pipeline_services, store)
@@ -232,7 +304,7 @@ def test_켜진_업체가_없으면_값_build를_만들지_않고_성공한다(
 
     assert (result.status, result.reason, result.build_id) == (
         "skipped",
-        "no-enabled-firm",
+        "no-target-firm",
         None,
     )
     ((after,),) = fetch_all(
@@ -243,7 +315,7 @@ def test_켜진_업체가_없으면_값_build를_만들지_않고_성공한다(
 
 
 def test_기억이_70건에_못_미치는_업체는_값_없이_빈_build를_물리고_같은_입력이면_다시_만들지_않는다(
-    pipeline_services: PipelineServices, store: PsycopgLearnedPickStore, no_switch: None
+    pipeline_services: PipelineServices, store: PsycopgLearnedPickStore, no_target: None
 ) -> None:
     _, _, party_id = _attempt(pipeline_services, _publish(pipeline_services))
     model_build_id = _import_model(pipeline_services, store)
@@ -266,12 +338,16 @@ def test_기억이_70건에_못_미치는_업체는_값_없이_빈_build를_물�
         "active",
         0,
     )
+    # 건너뛴 업체가 결과 파일만이 아니라 build 기록에 남는다 — 운영 화면의 `계산식 값 · 투찰 기록 적음`이 이것을 읽는다.
+    assert _firm_outcomes(pipeline_services, first.build_id) == [
+        (party_id, "below-memory-minimum")
+    ]
 
 
-def test_값_행을_쓰고_스위치가_바뀌면_새_build가_앞_build를_물리고_하루_뒤_회수된다(
+def test_값_행을_쓰고_대상이_바뀌었다_돌아와도_새_build가_앞_build를_물리고_하루_뒤_회수된다(
     pipeline_services: PipelineServices,
     store: PsycopgLearnedPickStore,
-    no_switch: None,
+    no_target: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     attempt_id, revision_id, party_id = _attempt(
@@ -297,6 +373,10 @@ def test_값_행을_쓰고_스위치가_바뀌면_새_build가_앞_build를_물�
         return ComputedValues(
             rows=rows,
             firms_below_memory_minimum=(),
+            firm_outcomes=tuple(
+                LearnedPickValueFirmRow(supplier_party_id=firm, outcome="computed")
+                for firm in firms
+            ),
             target_count=1,
             narrow_margin_count=0,
             smallest_margin=0.01,
@@ -327,17 +407,31 @@ def test_값_행을_쓰고_스위치가_바뀌면_새_build가_앞_build를_물�
         )
     ]
 
-    # 끄고 다시 같은 업체를 켜면 업체 집합은 같아도 스위치 세대가 달라 새 build가 된다 — 같은 키였다면 이미 물린
-    # build를 되살릴 수 없어 다음 발행까지 회차마다 멈췄다.
-    _disable_all(pipeline_services)
-    _enable(pipeline_services, party_id)
-    second = _build_values(pipeline_services, store)
+    assert _firm_outcomes(pipeline_services, first.build_id) == [(party_id, "computed")]
 
+    # 같은 발행에서 대상이 A → B → A로 돌아온다. 돌아온 A가 처음 A build의 키와 같았다면 이미 물린 build를 되살릴 수 없어
+    # 다음 발행까지 회차마다 멈췄다. 키에 직전 활성 build가 실려 새 build가 된다.
+    other_workspace = _grant(pipeline_services, "6000000025")
+    _new_party(pipeline_services, "6000000025")
+    second = _build_values(pipeline_services, store)
     assert second.build_id not in {None, first.build_id}
+    assert second.enabled_firms == 2
+    with (
+        pipeline_services.connection.transaction(),
+        pipeline_services.connection.cursor() as cursor,
+    ):
+        cursor.execute(
+            "update app.account_pass set ends_at = greatest(starts_at, now()) where workspace_id = %s",
+            (other_workspace,),
+        )
+    third = _build_values(pipeline_services, store)
+
+    assert third.build_id not in {None, first.build_id, second.build_id}
     _, status, _, retain_until, _, _ = _build_row(pipeline_services, first.build_id)
     assert status == "superseded" and retain_until is not None
-    assert second.build_id is not None
-    assert _build_row(pipeline_services, second.build_id)[1] == "active"
+    assert third.build_id is not None
+    assert _build_row(pipeline_services, third.build_id)[1] == "active"
+    assert _firm_outcomes(pipeline_services, third.build_id) == [(party_id, "computed")]
 
     report = reap_expired_builds(
         pipeline_services.connection, as_of=retain_until + timedelta(minutes=1)
@@ -357,7 +451,7 @@ def test_값_행을_쓰고_스위치가_바뀌면_새_build가_앞_build를_물�
 def test_값_계산이_실패하면_build를_failed로_남기고_다음_회차가_같은_키로_새로_만든다(
     pipeline_services: PipelineServices,
     store: PsycopgLearnedPickStore,
-    no_switch: None,
+    no_target: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _, _, party_id = _attempt(pipeline_services, _publish(pipeline_services))
@@ -394,21 +488,64 @@ def test_값_계산이_실패하면_build를_failed로_남기고_다음_회차�
     )
 
 
-def test_스위치는_활성_모형과_켜진_업체만_읽는다(
-    pipeline_services: PipelineServices, store: PsycopgLearnedPickStore, no_switch: None
+def test_계산_대상은_활성_모형과_이용권_계정의_학습_업체를_업체마다_한_번_읽는다(
+    pipeline_services: PipelineServices, store: PsycopgLearnedPickStore, no_target: None
 ) -> None:
     _, _, party_id = _attempt(pipeline_services, _publish(pipeline_services))
     model_build_id = _import_model(pipeline_services, store)
+    # 같은 사업자번호를 두 계정이 등록해도 막지 않는다(ADR 0089 결정 3, #473). 두 계정 모두 대상이고 값은 업체마다 한 벌이다.
     _enable(pipeline_services, party_id)
     _enable(pipeline_services, party_id)
 
-    switches = read_switches(pipeline_services.connection)
+    targets = read_value_targets(pipeline_services.connection)
 
-    assert switches.model is not None and switches.model.build_id == model_build_id
-    assert switches.model.award_month_index == month_index_of("2026-12")
-    assert switches.model.weights == frozen_model("2026-12").weights
-    # 두 작업 공간이 같은 업체를 켜도 값은 업체마다 한 벌이다.
-    assert switches.enabled_firms == (party_id,)
+    assert targets.model is not None and targets.model.build_id == model_build_id
+    assert targets.model.award_month_index == month_index_of("2026-12")
+    assert targets.model.weights == frozen_model("2026-12").weights
+    assert targets.target_firms == (party_id,)
+
+
+def test_등록_뒤_처음_관측된_업체는_다음_build에_들고_끝난_계정의_업체는_빠진다(
+    pipeline_services: PipelineServices, store: PsycopgLearnedPickStore, no_target: None
+) -> None:
+    _, _, party_id = _attempt(pipeline_services, _publish(pipeline_services))
+    _import_model(pipeline_services, store)
+    _enable(pipeline_services, party_id)
+    # 아직 eaT 명단에 나온 적 없는 업체를 등록한다. 등록 때 표에 적어 두는 방식이면 이 업체는 영영 빠진다.
+    late_number = "6000000017"
+    late_workspace = _grant(pipeline_services, late_number)
+
+    before = _build_values(pipeline_services, store)
+    assert before.status == "active" and before.build_id is not None
+    assert _firm_outcomes(pipeline_services, before.build_id) == [
+        (party_id, "below-memory-minimum")
+    ]
+
+    late_party = _new_party(pipeline_services, late_number)
+    observed = _build_values(pipeline_services, store)
+    assert observed.build_id not in {None, before.build_id}
+    assert observed.build_id is not None
+    assert {
+        firm for firm, _ in _firm_outcomes(pipeline_services, observed.build_id)
+    } == {
+        party_id,
+        late_party,
+    }
+
+    with (
+        pipeline_services.connection.transaction(),
+        pipeline_services.connection.cursor() as cursor,
+    ):
+        cursor.execute(
+            "update app.account_pass set ends_at = greatest(starts_at, now()) where workspace_id = %s",
+            (late_workspace,),
+        )
+    ended = _build_values(pipeline_services, store)
+    assert ended.build_id not in {None, observed.build_id}
+    assert ended.build_id is not None
+    assert [firm for firm, _ in _firm_outcomes(pipeline_services, ended.build_id)] == [
+        party_id
+    ]
 
 
 def _floor_relative(
