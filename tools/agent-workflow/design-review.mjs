@@ -14,7 +14,7 @@ export const GATE_PULL_REQUEST = 437;
  * 소리 내 읽기 줄과 문장 근거 표를 들여온 pull request 번호다(#479). 이 PR이 병합되기 전에 연 화면 PR은 그 둘을 빼고 판정한다 —
  * 이미 리뷰를 받는 중인 PR이 병합 직전에 새 칸 때문에 갑자기 막히지 않게 하려는 것이다. 나머지 칸은 위 게이트 시점을 따른다.
  */
-export const SENTENCE_GATE_PULL_REQUEST = 480;
+export const SENTENCE_GATE_PULL_REQUEST = 494;
 
 /** 본문에서 찾는 절 머리. PR 템플릿과 `apps/web/AGENTS.md` "디자인 리뷰"가 같은 글자를 쓴다. */
 export const SECTION_HEADING = "## 디자인 리뷰";
