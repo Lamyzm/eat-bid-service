@@ -1,0 +1,1 @@
+ALTER TABLE "app"."workspace" ADD COLUMN "operator_name" text;
