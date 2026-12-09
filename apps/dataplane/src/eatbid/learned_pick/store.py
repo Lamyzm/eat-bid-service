@@ -1,4 +1,4 @@
-"""모듈 책임: 학습 맞춤 모형 build와 값 build를 `mart.build` 원장의 멱등 개시·채움·재검증·원자 활성화·실패 내구화로 쓴다.
+"""모듈 책임: 학습 맞춤 모형 build와 값 build(대상 업체마다의 결과 포함)를 `mart.build` 원장의 멱등 개시·채움·재검증·원자 활성화·실패 내구화로 쓴다.
 
 일반 mart 저장소(`mart/postgres_repository.py`)를 쓰지 않는 이유는 두 가지다. 그 저장소의 채움은 build마다 수집 보유율·제외 부속 표를
 함께 쓰는데 이 둘은 (지역, 달) 모집단의 사실이라 학습 맞춤 값에 뜻이 없고, 그 mart 이름 목록은 과거 기록 예약이 "다시 만들 mart"로
@@ -66,6 +66,22 @@ insert into mart.learned_pick_value
 values (%s, %s, %s, %s, %s, %s, %s, %s)
 """
 
+_INSERT_VALUE_FIRM_SQL = """
+insert into mart.learned_pick_value_firm (build_id, supplier_party_id, outcome)
+values (%s, %s, %s)
+"""
+
+# 지금 활성 값 build와 그 build가 받은 대상 업체 집합이다. 같은 발행·같은 모형·같은 대상이면 다시 만들지 않는다.
+_ACTIVE_VALUE_BUILD_SQL = """
+select b.build_id, b.calc_version, b.source_release_id, b.publication_id,
+       coalesce(array_agg(f.supplier_party_id order by f.supplier_party_id)
+                  filter (where f.supplier_party_id is not null), '{}')
+  from mart.build b
+  left join mart.learned_pick_value_firm f on f.build_id = b.build_id
+ where b.mart_name = 'learned_pick_value' and b.status = 'active'
+ group by b.build_id
+"""
+
 _FILL_CLOCK_SQL = "select clock_timestamp()"
 
 _RECORD_FILL_SQL = """
@@ -113,6 +129,28 @@ class LearnedPickModelRow:
     torch_version: str | None
     torch_seed: int
     numpy_seed: int
+
+
+@dataclass(frozen=True, slots=True)
+class ActiveValueBuild:
+    """지금 공개 중인 값 build다. `target_firms`는 그 build가 계산 대상으로 받은 업체 전부다(값을 만든 업체와 건너뛴 업체)."""
+
+    build_id: int
+    calc_version: str
+    source_release_id: UUID
+    publication_id: UUID | None
+    target_firms: tuple[int, ...]
+
+
+LearnedPickValueFirmOutcome = Literal["computed", "below-memory-minimum"]
+
+
+@dataclass(frozen=True, slots=True)
+class LearnedPickValueFirmRow:
+    """값 build 하나가 대상 업체 하나에 낸 결과다. 열의 뜻은 `mart.learned_pick_value_firm` 스키마가 소유한다."""
+
+    supplier_party_id: int
+    outcome: LearnedPickValueFirmOutcome
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,6 +245,10 @@ class PsycopgLearnedPickStore:
             cursor.execute(
                 "delete from mart.learned_pick_value where build_id = %s", (build_id,)
             )
+            cursor.execute(
+                "delete from mart.learned_pick_value_firm where build_id = %s",
+                (build_id,),
+            )
 
     def fill_model(self, build_id: int, row: LearnedPickModelRow) -> int:
         self._require_idle("model fill")
@@ -218,11 +260,46 @@ class PsycopgLearnedPickStore:
             _record_fill(cursor, build_id, started)
         return 1
 
-    def fill_values(self, build_id: int, rows: Sequence[LearnedPickValueRow]) -> int:
-        """값 줄을 한 트랜잭션에 넣는다. 도중에 무너지면 그 build의 줄이 함께 되감긴다."""
+    def read_active_value_build(self) -> ActiveValueBuild | None:
+        """활성 값 build 하나를 읽는다. 없으면 None이다. 활성 유일성은 `mart_build_active_key`가 지킨다."""
+        self._require_idle("active value build read")
+        with self._connection.transaction(), self._connection.cursor() as cursor:
+            cursor.execute("set transaction read only")
+            cursor.execute(_ACTIVE_VALUE_BUILD_SQL)
+            rows = cursor.fetchall()
+        if len(rows) > 1:
+            raise MartBuildContractError(
+                "learned pick value has more than one active build"
+            )
+        if not rows:
+            return None
+        build_id, calc_version, release_id, publication_id, firms = rows[0]
+        return ActiveValueBuild(
+            build_id=int(build_id),
+            calc_version=str(calc_version),
+            source_release_id=release_id,
+            publication_id=publication_id,
+            target_firms=tuple(int(firm) for firm in firms),
+        )
+
+    def fill_values(
+        self,
+        build_id: int,
+        rows: Sequence[LearnedPickValueRow],
+        firms: Sequence[LearnedPickValueFirmRow],
+    ) -> int:
+        """값 줄과 대상 업체마다의 결과를 한 트랜잭션에 넣는다. 도중에 무너지면 그 build의 줄이 함께 되감긴다.
+
+        두 표를 한 트랜잭션에 두는 이유는 값 줄만 있고 결과 줄이 없는 build가 활성으로 올라가면 운영 화면이 값을 만든 업체를 "대상이
+        아니었다"로 읽기 때문이다.
+        """
         self._require_idle("value fill")
         with self._connection.transaction(), self._connection.cursor() as cursor:
             started = _fill_clock(cursor)
+            cursor.executemany(
+                _INSERT_VALUE_FIRM_SQL,
+                [(build_id, firm.supplier_party_id, firm.outcome) for firm in firms],
+            )
             cursor.executemany(
                 _INSERT_VALUE_SQL,
                 [
@@ -243,7 +320,11 @@ class PsycopgLearnedPickStore:
         return len(rows)
 
     def verify_build(
-        self, plan: LearnedPickBuildPlan, build_id: int, row_count: int
+        self,
+        plan: LearnedPickBuildPlan,
+        build_id: int,
+        row_count: int,
+        firm_count: int | None = None,
     ) -> None:
         """넣었다고 센 수가 아니라 저장된 줄을 다시 센다. 부분 적재가 검증됨으로 통과하지 않게 한다(ADR 0010)."""
         self._require_idle("build verification")
@@ -263,6 +344,16 @@ class PsycopgLearnedPickStore:
                 raise MartBuildContractError(
                     f"learned pick build row count differs from stored rows [build_id={build_id}]"
                 )
+            if firm_count is not None:
+                cursor.execute(
+                    "select count(*) from mart.learned_pick_value_firm where build_id = %s",
+                    (build_id,),
+                )
+                stored_firms = cursor.fetchone()
+                if stored_firms is None or int(stored_firms[0]) != firm_count:
+                    raise MartBuildContractError(
+                        f"learned pick build firm count differs from stored firms [build_id={build_id}]"
+                    )
             cursor.execute(
                 """
                 update mart.build
