@@ -47,7 +47,7 @@ def no_targets(pipeline_services: PipelineServices) -> None:
         pipeline_services.connection.cursor() as cursor,
     ):
         cursor.execute(
-            "update app.value_check_target set removed_at = now() where removed_at is null"
+            "update app.value_check_target set removed_at = now(), removed_by_principal_id = added_by_principal_id where removed_at is null"
         )
 
 
@@ -99,7 +99,7 @@ def _add(services: PipelineServices, party: int) -> int:
 def _remove(services: PipelineServices, target: int) -> None:
     with services.connection.transaction(), services.connection.cursor() as cursor:
         cursor.execute(
-            "update app.value_check_target set removed_at = now() where value_check_target_id = %s",
+            "update app.value_check_target set removed_at = now(), removed_by_principal_id = added_by_principal_id where value_check_target_id = %s",
             (target,),
         )
 
