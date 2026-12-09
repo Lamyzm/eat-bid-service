@@ -97,7 +97,6 @@
     "apps/web/src/app/(workspace)/seats/_features/seat-actions/ui/seat-actions.tsx",
     "apps/web/src/app/(workspace)/seats/_widgets/seats-frame.tsx",
     "apps/web/src/app/(workspace)/seats/_widgets/seats-screen.tsx",
-    "apps/web/src/app/not-found.tsx",
     "apps/web/src/entities/bid-figure/bid-figure-line.tsx",
     "apps/web/src/entities/floor-line/floor-entry-line.tsx",
     "apps/web/src/shared/ui/copy-value.tsx",

@@ -2,7 +2,7 @@
  * @module 책임: 공고 상세 한 화면을 위에서 아래로 조립한다 — 사실 판, 사업장 값과 값이 놓인 자리, 개찰 뒤 명단(대기·못 읽음 포함).
  */
 import { formatCount } from '@/shared/lib/number-format';
-import { EmptyState } from '@/shared/ui/empty-state';
+import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 
 import { FactsPanel } from '../_facts/components/facts-panel';
 import { PlaceChart } from '../_place/components/place-chart';
@@ -32,7 +32,7 @@ function Roster({ section }: { readonly section: RosterSection }) {
       {section.kind === 'waiting' ? (
         <p className='text-body text-ink-2'>eaT가 명단을 내면 여기에 보여요.</p>
       ) : null}
-      {section.kind === 'failed' ? <EmptyState title='명단을 불러오지 못했어요.' /> : null}
+      {section.kind === 'failed' ? <ReadFailure subject='명단' /> : null}
     </section>
   );
 }

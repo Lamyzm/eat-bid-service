@@ -4,10 +4,9 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { accountQueries, type PrivateWorkspaceScope } from '@/api/account';
-import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert';
 import { Badge } from '@/shared/ui/badge';
-import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
+import { ReadFailure } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 import {
@@ -32,12 +31,11 @@ export function MyBusinessesPanel({ scope, canWrite }: MyBusinessesPanelProps) {
     <div className='grid gap-4'>
       <Card>
         <CardHeader>
-          <CardTitle className='text-base'>사업자 등록</CardTitle>
-          <CardDescription>
-            {canWrite
-              ? '등록한 사업자가 내 화면의 기준이 됩니다. 여러 개를 등록할 수 있습니다.'
-              : '등록과 주소 변경은 관리자만 할 수 있습니다.'}
-          </CardDescription>
+          <CardTitle className='text-base'>사업자등록번호를 넣어 주세요</CardTitle>
+          {/* 설명 글은 두지 않는다(admin-area §5). 등록할 수 없는 계정에만 그 사실을 말한다. */}
+          {canWrite ? null : (
+            <CardDescription>등록과 주소 변경은 관리자만 할 수 있어요.</CardDescription>
+          )}
         </CardHeader>
         <CardContent>
           <BusinessRegisterForm scope={scope} canWrite={canWrite} />
@@ -51,16 +49,8 @@ export function MyBusinessesPanel({ scope, canWrite }: MyBusinessesPanelProps) {
         <CardContent className='grid gap-4'>
           {businesses.isPending ? <Skeleton className='h-20 w-full' /> : null}
           {businesses.isError ? (
-            <div className='grid gap-2'>
-              <Alert variant='destructive'>
-                <AlertTitle>저장된 정보를 불러오지 못했습니다</AlertTitle>
-                <AlertDescription>다시 시도해 주세요.</AlertDescription>
-              </Alert>
-              <div>
-                {/* 실패를 빈 목록으로 바꾸지 않는다. 사용자가 복구를 시작할 control을 같은 자리에 둔다. */}
-                <Button variant='outline' onClick={() => void businesses.refetch()}>다시 시도</Button>
-              </div>
-            </div>
+            // 실패를 빈 목록으로 바꾸지 않는다. 사용자가 복구를 시작할 control을 같은 자리에 둔다.
+            <ReadFailure subject='저장된 정보' onRetry={() => void businesses.refetch()} />
           ) : null}
           {businesses.data?.businesses.length === 0 ? (
             <p className='text-sm text-muted-foreground'>아직 등록한 사업자가 없습니다.</p>
@@ -75,7 +65,9 @@ export function MyBusinessesPanel({ scope, canWrite }: MyBusinessesPanelProps) {
               <div className='flex flex-wrap items-start justify-between gap-2'>
                 <div className='flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5'>
                   {businessNameText(business) === null ? null : (
-                    <span data-slot='business-name' className='text-sm font-semibold'>{businessNameText(business)}</span>
+                    <span data-slot='business-name' className='text-sm font-semibold'>
+                      {businessNameText(business)}
+                    </span>
                   )}
                   <span className='font-mono text-sm'>
                     {businessNumberDisplay(business.businessNumber)}

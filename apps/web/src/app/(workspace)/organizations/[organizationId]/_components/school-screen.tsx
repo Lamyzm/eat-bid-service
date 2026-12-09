@@ -2,9 +2,12 @@
  * @module 책임: 학교 화면의 상태(학교·사업장 없음·원본 업체에 이어진 사업장 없음·조회 실패)를 하나씩 그린다. 학교는 위에서부터 머리
  * 칸, 공고별 낙찰 값 그래프, 지난 공고 표, eatbid 값 띠 순서다. 없는 학교는 route가 `notFound()`로 보낸다.
  */
-import Link from 'next/link';
-
-import { EmptyState } from '@/shared/ui/empty-state';
+import { ForbiddenNotice } from '@/capabilities/account';
+import {
+  NoBusinessNotice,
+  UnobservedFirmNotice
+} from '@/entities/business/components/business-notices';
+import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 
 import { SchoolRatePanel } from '../_chart/components/school-rate-panel';
 import { EatbidBand } from '../_eatbid/components/eatbid-band';
@@ -13,8 +16,6 @@ import { BusinessPicker } from '../_summary/components/business-picker';
 import { SchoolSummary } from '../_summary/components/school-summary';
 import type { SchoolBoard, SchoolView } from '../load-school-page';
 import { SchoolFrame } from './school-frame';
-
-const linkClass = 'text-body font-bold text-brand-strong hover:underline';
 
 function Board({ board }: { readonly board: SchoolBoard }) {
   return (
@@ -50,25 +51,24 @@ export function SchoolScreen({
   if (view.kind === 'no-business')
     return (
       <SchoolFrame title='학교'>
-        <EmptyState
-          title='등록한 사업장이 없어요.'
-          action={
-            <Link href='/setup' className={linkClass}>
-              사업장 등록하기
-            </Link>
-          }
-        />
+        <NoBusinessNotice />
+      </SchoolFrame>
+    );
+  if (view.kind === 'forbidden')
+    return (
+      <SchoolFrame title='학교'>
+        <ForbiddenNotice />
       </SchoolFrame>
     );
   if (view.kind === 'unlinked')
     return (
       <SchoolFrame title='학교'>
-        <EmptyState title='등록한 사업장의 eaT 투찰 기록을 아직 찾지 못했어요.' />
+        <UnobservedFirmNotice />
       </SchoolFrame>
     );
   return (
     <SchoolFrame title='학교'>
-      <EmptyState title='학교를 불러오지 못했어요.' />
+      <ReadFailure subject='학교' />
     </SchoolFrame>
   );
 }
