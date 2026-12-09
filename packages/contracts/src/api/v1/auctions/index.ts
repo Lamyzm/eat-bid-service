@@ -67,3 +67,6 @@ export * from "./get-auction-roster.response";
 export * from "./get-auction-bid-position.response";
 export * from "./get-auction-roster.query";
 export * from "./get-auction-bid-position.query";
+export * from "./get-auction-item-cells.query";
+export * from "./get-auction-item-cells.response";
+export * from "./item-cells.resource";
