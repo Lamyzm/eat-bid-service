@@ -1,3 +1,4 @@
+export * from "./contact-setting.operations";
 export * from "./firm.operations";
 export * from "./firm.resource";
 export * from "./learned-pick.operations";

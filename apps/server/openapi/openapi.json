@@ -2425,6 +2425,36 @@
         ],
         "type": "object"
       },
+      "BankAccount": {
+        "additionalProperties": false,
+        "description": "Deposit bank account shown to customers: bank name, account number as written by the operator, and holder name.",
+        "properties": {
+          "accountHolder": {
+            "maxLength": 30,
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "type": "string"
+          },
+          "accountNumber": {
+            "maxLength": 30,
+            "minLength": 6,
+            "pattern": "^[0-9]+(?:-[0-9]+)*$",
+            "type": "string"
+          },
+          "bankName": {
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bankName",
+          "accountNumber",
+          "accountHolder"
+        ],
+        "type": "object"
+      },
       "BaseRelativeBidRate": {
         "additionalProperties": false,
         "description": "A bid rate measured against the base amount on a 100-point scale with exactly four fractional digits, matching numeric(9,4) mart columns.",
@@ -6863,6 +6893,23 @@
         ],
         "type": "object"
       },
+      "MyContactPhoneV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "phoneNumber": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhoneNumberText"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "phoneNumber"
+        ],
+        "type": "object"
+      },
       "MyFilterCombinationCountsV1Response": {
         "additionalProperties": false,
         "properties": {
@@ -7073,6 +7120,18 @@
             ],
             "type": "object"
           }
+        ],
+        "type": "object"
+      },
+      "MyOperatorContactV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "contact": {
+            "$ref": "#/components/schemas/OperatorContact"
+          }
+        },
+        "required": [
+          "contact"
         ],
         "type": "object"
       },
@@ -7789,6 +7848,63 @@
         ],
         "type": "object"
       },
+      "OperatorContact": {
+        "additionalProperties": false,
+        "description": "Operator phone number and deposit account shown to customers; null fields are not rendered.",
+        "properties": {
+          "bankAccount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BankAccount"
+              }
+            ],
+            "nullable": true
+          },
+          "phoneNumber": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhoneNumberText"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "phoneNumber",
+          "bankAccount"
+        ],
+        "type": "object"
+      },
+      "OperatorContactSettingV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "contact": {
+            "$ref": "#/components/schemas/OperatorContact"
+          },
+          "updatedAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "updatedByPrincipalId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "contact",
+          "updatedAt",
+          "updatedByPrincipalId"
+        ],
+        "type": "object"
+      },
       "OperatorFirmCandidate": {
         "additionalProperties": false,
         "properties": {
@@ -8096,6 +8212,13 @@
         "description": "Canonical percentage-points text from 0.000000 through 100.000000.",
         "maxLength": 10,
         "pattern": "^(?:(?:0|[1-9][0-9]?)\\.[0-9]{6}|100\\.000000)$",
+        "type": "string"
+      },
+      "PhoneNumberText": {
+        "description": "Canonical hyphenated Korean phone number text, e.g. 010-1234-5678, 02-123-4567 or 1588-1234.",
+        "example": "010-1234-5678",
+        "maxLength": 13,
+        "pattern": "^(?:02-[0-9]{3,4}-[0-9]{4}|0[1-9][0-9]-[0-9]{3,4}-[0-9]{4}|1[5-9][0-9]{2}-[0-9]{4})$",
         "type": "string"
       },
       "PositiveBigintText": {
@@ -12074,6 +12197,136 @@
         ]
       }
     },
+    "/api/v1/me/contact-phone": {
+      "get": {
+        "operationId": "getMyContactPhone",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyContactPhoneV1Response"
+                }
+              }
+            },
+            "description": "내 전화번호 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin, 계정 초기화 미완료 또는 owner 권한 부족"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "내 계정에 남긴 전화번호를 조회한다. 넣지 않았으면 null이다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      },
+      "put": {
+        "operationId": "putMyContactPhone",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyContactPhoneV1Response"
+                }
+              }
+            },
+            "description": "내 전화번호 저장 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "명령 형식 오류(전화번호 꼴이 아님)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin, 계정 초기화 미완료 또는 owner 권한 부족"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "내 계정의 전화번호를 넣거나 바꾸고, null이면 지운다. owner만 바꿀 수 있다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
     "/api/v1/me/filter-combinations": {
       "get": {
         "operationId": "listMyFilterCombinations",
@@ -12760,6 +13013,67 @@
         ]
       }
     },
+    "/api/v1/me/operator-contact": {
+      "get": {
+        "operationId": "getMyOperatorContact",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyOperatorContactV1Response"
+                }
+              }
+            },
+            "description": "운영자 연락처 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin, 계정 초기화 미완료 또는 owner 권한 부족"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "고객 화면에 보일 운영자 전화번호와 입금 계좌를 조회한다. 운영자가 넣지 않은 칸은 null이다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
     "/api/v1/me/organizations/{organizationId}/auction-ledger": {
       "get": {
         "operationId": "getOrganizationAuctionLedger",
@@ -12989,6 +13303,136 @@
         "summary": "내 워크스페이스의 관심 지역 목록을 통째로 교체하고 확인 시각을 찍는다. owner만 바꿀 수 있고 참가제한지역 체계에 없는 코드는 거절한다.",
         "tags": [
           "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/operator/contact-setting": {
+      "get": {
+        "operationId": "getOperatorContactSetting",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorContactSettingV1Response"
+                }
+              }
+            },
+            "description": "운영 설정 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "고객에게 보일 운영자 전화번호와 입금 계좌, 마지막으로 바꾼 시각·운영자를 조회한다.",
+        "tags": [
+          "운영 설정"
+        ]
+      },
+      "put": {
+        "operationId": "putOperatorContactSetting",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorContactSettingV1Response"
+                }
+              }
+            },
+            "description": "운영 설정 저장 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "명령 형식 오류(전화번호 꼴이 아니거나 계좌 칸 일부만 있음)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "고객에게 보일 운영자 전화번호와 입금 계좌를 통째로 바꾼다. null인 칸은 비운다.",
+        "tags": [
+          "운영 설정"
         ]
       }
     },

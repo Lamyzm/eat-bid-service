@@ -16,6 +16,8 @@ import { meV1OperationRegistry } from "./v1/me/operations";
 import { myRegionPreferenceV1OperationRegistry } from "./v1/me/region-preference.operations";
 import { analysisV1OperationRegistry } from "./v1/analysis/operations";
 import { floorLineV1OperationRegistry } from "./v1/analysis/floor-lines.operations";
+import { myContactV1OperationRegistry } from "./v1/me/contact.operations";
+import { operatorContactSettingV1OperationRegistry } from "./v1/operator/contact-setting.operations";
 import { operatorFirmV1OperationRegistry } from "./v1/operator/firm.operations";
 import { operatorLearnedPickV1OperationRegistry } from "./v1/operator/learned-pick.operations";
 import { operatorMarketSeatV1OperationRegistry } from "./v1/operator/market-seat.operations";
@@ -55,11 +57,15 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...areaAnalysisV1OperationRegistry,
   // 하한선 자리에 겹칠 내 사업자 투찰이다(PDR-0009). 등록 사업자로 범위가 정해지는 개인 응답이라 `me`에 산다.
   ...myFloorBidV1OperationRegistry,
+  // 고객 화면·확장이 연락처·입금 계좌 줄에 그릴 운영자 연락처와 내 계정 전화번호다(ADR 0089 결정 7, #401).
+  ...myContactV1OperationRegistry,
   // 운영자 전용이다. 자리 목록·명령은 사장님 응답과 섞이지 않게 resource를 따로 둔다(ADR 0071 결정 9).
   ...operatorMarketSeatV1OperationRegistry,
   // 운영자가 업체 하나를 골라 둘러보는 검색·최근 본 업체다(#251). 같은 `operator` resource라 손님 응답과 섞이지 않는다.
   ...operatorFirmV1OperationRegistry,
   // 운영자가 워크스페이스마다 학습 맞춤 업체 하나를 켜고 끄는 스위치다(ADR 0076 결정 7).
   ...operatorLearnedPickV1OperationRegistry,
+  // 고객에게 보일 운영자 전화번호·입금 계좌 설정이다(ADR 0089 결정 7, #401). 쓰기는 운영자만 한다.
+  ...operatorContactSettingV1OperationRegistry,
   ...healthOperationRegistry,
 ] as const);

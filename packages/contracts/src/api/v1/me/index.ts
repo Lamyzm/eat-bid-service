@@ -13,6 +13,7 @@ export * from "./business-bid-value.operations";
 export * from "./business-bid-value.response";
 export * from "./business-eat-observation.command";
 export * from "./business-eat-observation.operations";
+export * from "./contact.operations";
 // 확장은 eaT 화면 글자를 이 계약과 같은 꼴로 읽어야 한다. 같은 진입점에서 열어 꼴이 둘로 갈라지지 않게 한다.
 export { eatBidNumberTextSchema, readEatBidNumber } from "../../../atoms/eat-bid-number";
 export * from "./bid-observation.resource";

@@ -398,6 +398,19 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   출처가 아니라 운영자 점검 화면이라, 장부에 남기면 요청자 워크스페이스가 받지 않은 다른 업체의 값이 받은 값처럼 남는다(ADR 0071
   결정 3·9의 보완).
 
+#### 운영자 연락처·고객 전화번호 (`app.operator_contact_setting`, `app.workspace_contact_phone`)
+
+고객 화면의 `입금 확인 전`·만료·`연장 문의` 자리에 보일 운영자 전화번호와 입금 계좌, 그리고 계정마다 남긴 고객 전화번호다
+([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 7, #401).
+
+- **운영자 연락처는 서비스 전체에 한 줄이다.** 키 열 `singleton`이 언제나 참이라 두 번째 줄이 생기지 않는다. 줄이 없으면 운영자가
+  아직 넣지 않은 것이고 고객 쪽은 연락처·계좌 줄을 그리지 않는다. 운영자 경로(`OperatorGuard`)만 쓰고, 바꾼 운영자와 시각을 남긴다.
+- **계좌는 은행·계좌번호·예금주 세 칸이 함께 있거나 함께 비어 있다**(check). 금액 칸은 두지 않는다 — 요금이 정해지지 않았다.
+- **번호와 계좌는 코드·환경 변수·시드에 넣지 않는다.** 운영자가 `/admin/settings`에서 넣는다.
+- **고객 전화번호는 워크스페이스마다 많아야 한 줄이다.** 가입 때 받되 넣지 않아도 된다(사용자 결정 Q1). 지우면 줄을 지운다 — 지운
+  번호를 남길 업무 이유가 없다. owner만 바꾼다.
+- 전화번호는 하이픈 넣은 canonical 꼴(`010-1234-5678`)로 저장한다. 꼴은 `packages/contracts`의 `PhoneNumberText`가 정한다.
+
 ### 3.6 Principal과 Workspace identity
 
 인증 제공자의 계정 식별자와 eatbid application identity를 분리한다.
