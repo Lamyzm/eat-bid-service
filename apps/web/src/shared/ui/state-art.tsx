@@ -1,0 +1,70 @@
+/**
+ * @module 책임: 상태 사전의 그림 열쇠를 web의 그림 파일(`public/states`)에 잇고, 전체 화면 그림은 첫 장면(Fluent 3D 정지)을 먼저 보인 뒤
+ * 상태에 들어왔을 때 움직이는 그림(Fluent Animated, 한 번 재생)을 불러온다. 움직임 줄이기 사용자에게는 첫 장면만 보인다.
+ */
+'use client';
+
+import type { ArtKey } from '@eatbid/state-words';
+import Image from 'next/image';
+import { useEffect, useState } from 'react';
+
+import { cn } from '@/shared/lib/cn';
+
+interface PageArtFiles {
+  readonly still: string;
+  readonly animated: string;
+}
+
+/**
+ * 그림을 고른 전체 화면 열쇠만 파일이 있다. 사전(`ART_SOURCES`)에 원천이 없는 열쇠는 그림 없이 글만 그린다 — 시험이 이 표의 열쇠가
+ * 모두 사전에 원천을 가졌는지 본다. 움직이는 그림은 한 번만 재생하도록 반복 횟수를 1로 둔 파일이다(state-words §5).
+ */
+export const PAGE_ART_FILES: Readonly<Partial<Record<ArtKey, PageArtFiles>>> = {
+  'not-found': { still: '/states/not-found.png', animated: '/states/not-found.webp' },
+  failed: { still: '/states/failed.png', animated: '/states/failed.webp' },
+  offline: { still: '/states/offline.png', animated: '/states/offline.webp' }
+};
+
+const SIZE = 112;
+
+/**
+ * 움직이는 그림은 한 장이 수백 KB라 `loading="lazy"`로 미리 받지 않고, 상태에 들어온 뒤에야 받는다. 다 받은 다음에 바꿔 끼워 첫 장면이
+ * 빈칸으로 깜빡이지 않게 한다. 그림은 꾸밈이라 대체 글을 비우고 제목이 뜻을 말한다(§5).
+ */
+export function PageStateArt({
+  art,
+  className
+}: {
+  readonly art: ArtKey;
+  readonly className?: string;
+}) {
+  const files = PAGE_ART_FILES[art];
+  const [animatedReady, setAnimatedReady] = useState(false);
+
+  useEffect(() => {
+    if (files === undefined) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const preload = new window.Image();
+    const ready = () => setAnimatedReady(true);
+    preload.addEventListener('load', ready, { once: true });
+    preload.src = files.animated;
+    return () => preload.removeEventListener('load', ready);
+  }, [files]);
+
+  if (files === undefined) return null;
+  return (
+    <Image
+      src={animatedReady ? files.animated : files.still}
+      alt=''
+      aria-hidden
+      width={SIZE}
+      height={SIZE}
+      unoptimized
+      draggable={false}
+      data-slot='state-art'
+      data-art={art}
+      data-playing={animatedReady ? 'true' : 'false'}
+      className={cn('size-28 select-none', className)}
+    />
+  );
+}

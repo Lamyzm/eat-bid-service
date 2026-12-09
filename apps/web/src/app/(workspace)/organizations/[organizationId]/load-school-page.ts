@@ -44,6 +44,7 @@ export type SchoolView =
   | { readonly kind: 'not-found' }
   | { readonly kind: 'no-business' }
   | { readonly kind: 'unlinked' }
+  | { readonly kind: 'forbidden' }
   | { readonly kind: 'failed' };
 
 interface Dependencies {
@@ -102,6 +103,7 @@ export async function loadSchoolPage(dependencies: Dependencies): Promise<School
   if (!ORGANIZATION_ID.test(dependencies.organizationId)) return { kind: 'not-found' };
   try {
     const listed = await dependencies.readBusinesses();
+    if (listed.kind === 'forbidden') return { kind: 'forbidden' };
     if (listed.kind !== 'businesses') return { kind: 'failed' };
     if (listed.response.businesses.length === 0) return { kind: 'no-business' };
     const read = await dependencies.readLedger({
@@ -109,6 +111,7 @@ export async function loadSchoolPage(dependencies: Dependencies): Promise<School
       include: 'winner'
     });
     if (read.kind === 'not-found') return { kind: 'not-found' };
+    if (read.kind === 'forbidden') return { kind: 'forbidden' };
     // 장부가 원본 업체로 이어졌다고 본 사업장만 줄이 있다. 목록과 장부 사이에 바뀐 사업장은 장부 쪽을 따른다.
     const linkedInLedger = new Set(
       read.response.businesses.flatMap((business) => (business.linked ? [business.businessId] : []))

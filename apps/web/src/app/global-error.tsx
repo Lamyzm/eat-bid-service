@@ -1,12 +1,40 @@
-/** @module 책임: 루트 레이아웃까지 깨졌을 때를 대체하는 전역 오류 경계로, globals.css 없이 인라인 스타일만으로 최소 복구 UI와 Sentry 보고를 제공한다. */
+/**
+ * @module 책임: 루트 레이아웃까지 깨졌을 때를 대체하는 전역 오류 경계다. 상태 사전의 `page.failed`(끊겼으면 `page.offline`)를 globals.css
+ * 없이 인라인 스타일만으로 그리고 Sentry에 보고한다.
+ */
 'use client';
 
+import { CUSTOMER_STATES, customerStateCopy } from '@eatbid/state-words';
 import * as Sentry from '@sentry/nextjs';
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 
-// global-error replaces the root layout when it errors, so globals.css is not
-// loaded here — styles must be inline and self-contained. 색 토큰을 읽을 수 없으므로 색 글자값 대신 투명도와
+import { stateActionLabel } from '@/shared/lib/state-action';
+import { useOnline } from '@/shared/lib/use-online';
+import { PageStateArt } from '@/shared/ui/state-art';
+
+// global-error는 루트 레이아웃을 대신하므로 globals.css가 실리지 않는다. 색 토큰을 읽을 수 없어 색 글자값 대신 투명도와
 // currentColor만 쓴다(색 글자값 검사, #240).
+const BODY: CSSProperties = {
+  margin: 0,
+  display: 'flex',
+  minHeight: '100vh',
+  alignItems: 'center',
+  justifyContent: 'center',
+  fontFamily: 'system-ui, sans-serif',
+  textAlign: 'center'
+};
+const BUTTON: CSSProperties = {
+  marginTop: '1.5rem',
+  height: '3rem',
+  padding: '0 1.25rem',
+  borderRadius: '0.75rem',
+  border: '1px solid currentColor',
+  background: 'transparent',
+  font: 'inherit',
+  fontWeight: 700,
+  cursor: 'pointer'
+};
+
 export default function GlobalError({
   error,
   reset
@@ -14,41 +42,45 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const online = useOnline();
+
   useEffect(() => {
     Sentry.captureException(error);
   }, [error]);
 
+  // 끊긴 채로는 다시 시도해도 같은 화면이다. 다시 이어지면 스스로 경계를 푼다(state-words §3.1 page.offline).
+  useEffect(() => {
+    if (online) return;
+    const again = () => reset();
+    window.addEventListener('online', again, { once: true });
+    return () => window.removeEventListener('online', again);
+  }, [online, reset]);
+
+  const code = online ? 'page.failed' : 'page.offline';
+  const copy =
+    code === 'page.failed'
+      ? customerStateCopy('page.failed', error.digest ? { referenceId: error.digest } : {})
+      : customerStateCopy('page.offline');
+
   return (
-    <html lang='en'>
-      <body
-        style={{
-          margin: 0,
-          display: 'flex',
-          minHeight: '100vh',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontFamily: 'system-ui, sans-serif'
-        }}
-      >
-        <div style={{ textAlign: 'center', padding: '1rem' }}>
-          <h1 style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>Something went wrong</h1>
-          <p style={{ opacity: 0.7, marginBottom: '1.25rem' }}>
-            An unexpected error occurred. Please try again.
-          </p>
-          <button
-            onClick={() => reset()}
-            style={{
-              padding: '0.5rem 1.25rem',
-              borderRadius: '0.5rem',
-              border: '1px solid currentColor',
-              background: 'transparent',
-              font: 'inherit',
-              cursor: 'pointer'
-            }}
-          >
-            Try again
-          </button>
-        </div>
+    <html lang='ko'>
+      <body style={BODY}>
+        <main style={{ padding: '1rem' }}>
+          <div role={online ? 'alert' : 'status'}>
+            <PageStateArt art={CUSTOMER_STATES[code].art} />
+            <h1 style={{ fontSize: '1.5rem', margin: '0.75rem 0 0.5rem' }}>{copy.title}</h1>
+            {copy.detail.map((line) => (
+              <p key={line} style={{ opacity: 0.7, margin: 0 }}>
+                {line}
+              </p>
+            ))}
+            {online ? (
+              <button type='button' onClick={() => reset()} style={BUTTON}>
+                {stateActionLabel('page.failed', 'retry')}
+              </button>
+            ) : null}
+          </div>
+        </main>
       </body>
     </html>
   );
