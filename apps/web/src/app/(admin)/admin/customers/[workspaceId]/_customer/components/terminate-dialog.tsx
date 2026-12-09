@@ -206,7 +206,7 @@ export function TerminateDialog({
         </div>
         <div className='rounded-control bg-caution-weak px-3.5 py-3 text-body text-ink-1'>
           <b className='mb-1 block'>해지하면</b>
-          <ul className='list-disc ps-5'>
+          <ul className='list-disc ps-5 text-pretty'>
             <li>
               {expiry === null ? '지금부터' : `${dateText(expiry.add({ days: 1 }), today)}부터`} 이
               고객 사업장에 값이 나가지 않아요

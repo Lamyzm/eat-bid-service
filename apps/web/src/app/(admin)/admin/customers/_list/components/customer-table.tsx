@@ -100,7 +100,8 @@ export function CustomerTable(props: CustomerTableProps) {
               key={customer.workspaceId}
               data-state={selected.has(customer.workspaceId) ? 'selected' : undefined}
               className={cn(
-                'h-14 border-line',
+                // 고른 줄은 연한 파랑이라 회색 줄 단추가 배경에 묻히지 않는다(시안 ③).
+                'h-14 border-line data-[state=selected]:bg-brand-weak/40',
                 extended !== null && 'bg-brand-weak/40 shadow-[inset_3px_0_0_var(--color-brand)]',
                 customer.isNew && 'bg-caution-weak/40'
               )}

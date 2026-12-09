@@ -4,8 +4,12 @@ import { Skeleton } from '@/shared/ui/skeleton';
 
 export function CustomersScreenSkeleton() {
   return (
-    <PageFrame labelledBy='customers-title' slot='admin-customers' className='gap-4 pt-5'>
-      <PageHeader id='customers-title' title='고객' aside={<Skeleton className='h-5 w-12' />} />
+    <PageFrame labelledBy='customers-title-loading' slot='admin-customers' className='gap-4 pt-5'>
+      <PageHeader
+        id='customers-title-loading'
+        title='고객'
+        aside={<Skeleton className='h-5 w-12' />}
+      />
       <div className='flex gap-2'>
         {Array.from({ length: 4 }, (_, index) => (
           <Skeleton key={index} className='h-10 w-24 rounded-control' />

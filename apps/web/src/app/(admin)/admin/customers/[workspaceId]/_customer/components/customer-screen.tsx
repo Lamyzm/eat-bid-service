@@ -65,7 +65,7 @@ export function CustomerScreen({ customer, board }: CustomerScreenProps) {
         </div>
         <aside
           aria-labelledby='customer-aside-title'
-          className='grid content-start gap-1 rounded-panel bg-panel px-5 py-4.5 text-body'
+          className='grid content-start gap-1 self-start rounded-panel bg-panel px-5 py-4.5 text-body'
         >
           <h2 id='customer-aside-title' className='mb-1.5 font-bold'>
             이 고객

@@ -97,11 +97,14 @@ export function PassForm({
   const rejected = result?.kind === 'rejected' ? rejectionText(result.rejection, today) : null;
 
   const choices = [
-    ...MONTHS.map((value) => ({
-      value,
-      label: `${value}달`,
-      hint: `만료일 ${dateText(previewExpiry({ now, liveEndsAt: start, months: Number(value) }), today)}`
-    })),
+    // 첫 칩만 `만료일`을 말하고 뒤는 날짜만 둔다 — 한 줄에 다섯 칩이 들어가야 직접 달력이 다음 줄로 밀리지 않는다(시안 ④).
+    ...MONTHS.map((value, index) => {
+      const date = dateText(
+        previewExpiry({ now, liveEndsAt: start, months: Number(value) }),
+        today
+      );
+      return { value, label: `${value}달`, hint: index === 0 ? `만료일 ${date}` : date };
+    }),
     {
       value: 'until' as const,
       label: '직접',
