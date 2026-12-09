@@ -133,7 +133,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
       if (registered.kind !== "registered") throw new Error("픽스처 사업장 등록이 실패했다");
       const businessId = registered.business.registeredBusinessId;
 
-      const byBusiness = await read({ kind: "business", registeredBusinessId: businessId, fromMonth: kstMonth("2026-09"), throughMonth: kstMonth("2026-09") });
+      const byBusiness = await read({ kind: "business", registeredBusinessId: businessId, fromMonth: kstMonth("2026-09"), throughMonth: kstMonth("2026-09"), withBeforePass: false });
       const byOrganization = await read({ kind: "organization", organizationId: TARGET_ORGANIZATION_ID, months: 12, withWinner: false });
 
       // 사업장별은 내 업체가 요약 revision 명단에 줄을 낸 8101 하나다. 기관별은 개찰 시각이 있는 8101·8102를 사업장마다 싣는다.
@@ -236,6 +236,44 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         scope: { kind: "organization", organizationId: 999_999n, months: 12, withWinner: false },
       })));
       expect(missing.name).toBe("OrganizationNotFound");
+    });
+  }, 240_000);
+
+  test("켜짐 이력이 없어도 이용권 전 값을 물으면 개찰 달보다 먼저 학습한 모형의 값을 근거와 함께 따로 싣는다", async () => {
+    await ledgerDatabase.withDatabase(async ({ api }) => {
+      const database = drizzle({ client: api });
+      const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
+      const { workspace, principalId } = await account.initializeAccount({ subject: "ledger-394-before", workspaceName: "이용권 전 워크스페이스" });
+      const registered = await account.registerBusiness({ workspaceId: workspace.workspaceId, principalId, businessNumber: myBusinessNumber });
+      if (registered.kind !== "registered") throw new Error("픽스처 사업장 등록이 실패했다");
+      const snapshot = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
+      const useCase = new GetAuctionLedger(
+        snapshot,
+        new DrizzleRegisteredBusinessReader(),
+        new DrizzleAuctionLedgerReader(),
+        new DrizzleLearnedPickReader(database),
+        fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
+      );
+      const ledger = await Effect.runPromise(useCase.execute({
+        workspaceId: workspace.workspaceId,
+        scope: {
+          kind: "business",
+          registeredBusinessId: registered.business.registeredBusinessId,
+          fromMonth: kstMonth("2026-09"),
+          throughMonth: kstMonth("2026-09"),
+          withBeforePass: true,
+        },
+      }));
+      const [row] = auctionLedgerV1ResponseSchema.parse(toAuctionLedgerResponse(ledger)).rows;
+      // 이용권 판정은 그대로다. 미리 계산해 둔 값은 따로 싣고, 근거는 2026-07까지 학습한 9월 모형이다.
+      expect(row?.eatbid).toEqual({ state: "none", reason: "outside-pass" });
+      expect(row?.beforePass).toEqual({
+        value: { rate: { value: "89.6040", unit: "percentage-points" }, amount: { amount: "448020.00", currency: "KRW" } },
+        modelVersion: "207040fa1412",
+        trainingFromMonth: "2023-08",
+        trainingThroughMonth: "2026-07",
+      });
+      expect(ledger.learnedValueBuild).not.toBeNull();
     });
   }, 240_000);
 });

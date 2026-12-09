@@ -115,6 +115,7 @@ const businessScope = (overrides: Partial<Extract<AuctionLedgerScope, { kind: "b
   registeredBusinessId: 3n,
   fromMonth: kstMonth("2026-10"),
   throughMonth: kstMonth("2026-12"),
+  withBeforePass: false,
   ...overrides,
 });
 
@@ -195,5 +196,27 @@ describe("공고 장부 use case", () => {
     const fromOrganization = new Map(byOrganization.right.rows.map((row) => [key(row), row]));
     expect(byBusiness.right.rows.length).toBe(1);
     for (const row of byBusiness.right.rows) expect(fromOrganization.get(key(row))).toEqual(row);
+  });
+});
+
+describe("이용권 전 값", () => {
+  test("이용권 전 값을 묻지 않으면 이용권 밖 공고의 학습 값을 읽지 않고 줄에 이용권 전 칸도 없다", async () => {
+    const { calls, run } = harness({ facts: [fact(1n, 7701n)] });
+    const result = await run(businessScope());
+    expect(result._tag).toBe("Right");
+    if (result._tag !== "Right") return;
+    expect(calls.learned).toEqual([]);
+    expect(result.right.rows.map((row) => "beforePass" in row)).toEqual([false]);
+  });
+
+  test("이용권 전 값을 물으면 이용권 밖 공고도 학습 값을 읽고 값이 없으면 null을 싣는다", async () => {
+    const { calls, run } = harness({ facts: [fact(1n, 7701n)] });
+    const result = await run(businessScope({ withBeforePass: true }));
+    expect(result._tag).toBe("Right");
+    if (result._tag !== "Right") return;
+    expect(calls.learned).toEqual([{ supplierPartyId: 7701n, auctionAttemptIds: [1n] }]);
+    expect(result.right.rows.map((row) => [row.eatbid, row.beforePass])).toEqual([
+      [{ state: "none", reason: "outside-pass" }, null],
+    ]);
   });
 });

@@ -96,7 +96,7 @@ describe("심화 분석 PostgreSQL 읽기", () => {
       const ledger = await Effect.runPromise(new GetAuctionLedger(snapshot, new DrizzleRegisteredBusinessReader(), ledgerReader,
         new DrizzleLearnedPickReader(database), clock).execute({
         workspaceId: workspace.workspaceId,
-        scope: { kind: "business", registeredBusinessId: businessId, fromMonth: kstMonth("2026-09"), throughMonth: kstMonth("2026-09") },
+        scope: { kind: "business", registeredBusinessId: businessId, fromMonth: kstMonth("2026-09"), throughMonth: kstMonth("2026-09"), withBeforePass: false },
       }));
       const { eatbid: _eatbid, ...ledgerRow } = ledger.rows[0]!;
       expect(chosen.rows[0]).toEqual(ledgerRow);

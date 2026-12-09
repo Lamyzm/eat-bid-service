@@ -65,6 +65,7 @@ export class AuctionLedgerController {
       registeredBusinessId: BigInt(businessId),
       fromMonth: kstMonth(query.fromMonth),
       throughMonth: kstMonth(query.throughMonth),
+      withBeforePass: query.include === "before-pass",
     });
   }
 
