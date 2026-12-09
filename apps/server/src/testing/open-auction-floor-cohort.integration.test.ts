@@ -174,7 +174,6 @@ const baseQuery: OpenAuctionQuery = {
   announcedOnKst: null,
   baseAmountMin: null,
   baseAmountMax: null,
-  regionUnknownIncluded: false,
   cursor: null,
   limit: 50,
 };
@@ -193,7 +192,7 @@ describe("열린 공고 기관 요약의 하한율 코호트 PostgreSQL 경계",
       expect(page.auctions.map((row) => row.auctionAttemptId))
         .toEqual([38_599n, 38_600n, 10_486n, 10_495n, 10_505n]);
       expect(page.auctions.map((row) => row.floorRate))
-        .toEqual(["88.000", "90.000", "90.000", "90.000", "90.000"]);
+        .toEqual<(string | null)[]>(["88.000", "90.000", "90.000", "90.000", "90.000"]);
 
       // 진해남중학교: 하한율 88.000 행은 88.000 회차만, 90.000 행은 90.000 회차만 요약한다.
       const floor88 = summaryOf(38_599n);

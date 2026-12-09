@@ -93,7 +93,7 @@ describe("계정 초기화와 등록 사업자 저장", () => {
         membership: 1,
         default_workspace: 1,
       });
-    }, 180_000);
+    });
   }, 180_000);
 
   test("초기화가 principal까지만 만들고 끊긴 상태를 같은 command가 복구한다", async () => {

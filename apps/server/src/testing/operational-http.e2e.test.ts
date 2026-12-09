@@ -193,6 +193,9 @@ describe("운영 HTTP shell", () => {
         requestId: missing.headers["x-request-id"],
       }));
       expect(missing.headers["x-request-id"]).toMatch(/^[0-9a-f-]{36}$/);
+      // 배포 후 확인(#349)이 새 서버 파드를 알아보는 신호다. 성공·404 모두에 붙는다.
+      expect(accepted.headers["x-eatbid-build"]).toBe("unknown");
+      expect(missing.headers["x-eatbid-build"]).toBe("unknown");
 
       const completions = runtime.logger.records.filter((record) => record.event === "request_completed");
       expect(completions).toHaveLength(1);

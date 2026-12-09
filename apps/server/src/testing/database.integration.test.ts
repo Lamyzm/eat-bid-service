@@ -121,24 +121,24 @@ describe("owner 범위 PostgreSQL 경계", () => {
           normalizedRecordId: 9_007_199_254_740_999n,
         },
       });
-      expect(auction?.announcedAt.toString()).toBe(normalizedAuctionFixture.schedule.announcedAt);
+      expect(auction?.announcedAt.toString()).toBe<string | null | undefined>(normalizedAuctionFixture.schedule.announcedAt);
       expect(await owner`
         select normalized.record_type, normalized.normalized_payload,
                revision.source_category_label, revision.lineage_observed
         from ingest.normalized_record normalized
         join core.auction_revision revision using (normalized_record_id)
         where normalized.normalized_record_id = 9007199254740999
-      `).toEqual([{
+      `).toEqual<object[]>([{
         record_type: "auction.v1",
         normalized_payload: normalizedAuctionFixture,
         // revision은 정규화 기록의 사본을 들지 않고 읽는 값만 열로 둔다. v1 계약에는 사슬 블록이 없다(EAT-308).
         source_category_label: normalizedAuctionFixture.classification.sourceCategoryLabel,
         lineage_observed: false,
       }]);
-      expect(await api`select count(*)::int as count from core.auction_attempt`).toEqual([{ count: 1 }]);
-      expect(await api`select * from mart.api_read_probe`).toEqual([{ probe_id: "1" }]);
+      expect(await api`select count(*)::int as count from core.auction_attempt`).toEqual<object[]>([{ count: 1 }]);
+      expect(await api`select * from mart.api_read_probe`).toEqual<object[]>([{ probe_id: "1" }]);
       await api`insert into app.principal default values`;
-      expect(await api`select count(*)::int as count from app.principal`).toEqual([{ count: 1 }]);
+      expect(await api`select count(*)::int as count from app.principal`).toEqual<object[]>([{ count: 1 }]);
       await api`delete from app.principal`;
 
       for (const [name, attack] of [
@@ -210,7 +210,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
         throw typedFailure;
       })).rejects.toBe(typedFailure);
       expect(handles[0]).toBe(handles[1]);
-      expect(await api`select count(*)::int as count from app.principal`).toEqual([{ count: 0 }]);
+      expect(await api`select count(*)::int as count from app.principal`).toEqual<object[]>([{ count: 0 }]);
       let defect: unknown;
       try {
         await unitOfWork.run(async (transaction) => {
@@ -222,7 +222,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
         defect = error;
       }
       expect(defect).toBeInstanceOf(TypeError);
-      expect(await api`select count(*)::int as count from app.principal`).toEqual([{ count: 0 }]);
+      expect(await api`select count(*)::int as count from app.principal`).toEqual<object[]>([{ count: 0 }]);
 
       const runtime = await createApp({
         environment: parseEnvironment({
@@ -246,7 +246,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
         await runtime.shutdown();
       }
       expect(await owner`select count(*)::int as count from drizzle.__drizzle_migrations`)
-        .toEqual([{ count: committedMigrationCount }]);
+        .toEqual<object[]>([{ count: committedMigrationCount }]);
     });
     await expectOwnedContainersCleanedUp();
   }, 120_000);
@@ -265,7 +265,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
         join pg_namespace namespace on namespace.oid = relation.relnamespace
         where namespace.nspname = 'app' and relation.relkind = 'S'
         order by relation.relname
-      `).toEqual([
+      `).toEqual<object[]>([
         {
           sequence_name: "auction_amount_assignment_auction_amount_assignment_id_seq",
           has_usage: false,
@@ -404,7 +404,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
           from pg_class relation
           join pg_namespace namespace on namespace.oid = relation.relnamespace
           where namespace.nspname = 'app' and relation.relname = 'principal_principal_id_seq'
-        `).toEqual([{ owner: "eatbid_api" }]);
+        `).toEqual<object[]>([{ owner: "eatbid_api" }]);
         await api`alter table app.principal add column owner_attack bigint`;
         await api`alter table app.principal drop column owner_attack`;
       } finally {
@@ -495,7 +495,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
           rollbackObserved = error;
         }
         expect(rollbackObserved).toBe(rollback);
-        expect(await api`select * from mart.api_read_probe`).toEqual([{ probe_id: "1" }]);
+        expect(await api`select * from mart.api_read_probe`).toEqual<object[]>([{ probe_id: "1" }]);
       } finally {
         await owner`revoke truncate on table mart.api_read_probe from eatbid_api`;
       }
@@ -555,7 +555,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
         const session = await api.reserve();
         try {
           await session`set role api_escalation_target`;
-          expect(await session`select current_user`).toEqual([{ current_user: "api_escalation_target" }]);
+          expect(await session`select current_user`).toEqual<object[]>([{ current_user: "api_escalation_target" }]);
           await session`reset role`;
         } finally {
           session.release();
@@ -575,7 +575,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
         const session = await api.reserve();
         try {
           await session`set role api_transitive_target`;
-          expect(await session`select current_user`).toEqual([{ current_user: "api_transitive_target" }]);
+          expect(await session`select current_user`).toEqual<object[]>([{ current_user: "api_transitive_target" }]);
           await session`reset role`;
         } finally {
           session.release();
@@ -637,7 +637,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
               has_any_column_privilege(
                 'eatbid_api', '${table}', '${capability}'
               ) as column_capability
-          `), attack).toEqual([{ table_capability: false, column_capability: true }]);
+          `), attack).toEqual<object[]>([{ table_capability: false, column_capability: true }]);
           outcomes.push({ attack, ready: await readiness.isReady() });
           await dangerousOperation?.();
         } finally {
@@ -667,7 +667,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
       await probe("ingest.run", "mode", "SELECT", async () => {
         await owner`grant usage on schema ingest to eatbid_api`;
         try {
-          expect(await api`select mode from ingest.run`).toEqual([{ mode: "capture" }]);
+          expect(await api`select mode from ingest.run`).toEqual<object[]>([{ mode: "capture" }]);
         } finally {
           await owner`revoke usage on schema ingest from eatbid_api`;
         }
@@ -700,7 +700,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
       await owner`create table public.api_column_probe (id bigint primary key)`;
       try {
         await probe("public.api_column_probe", "id", "SELECT", async () => {
-          expect(await api`select id from public.api_column_probe`).toEqual([]);
+          expect(await api`select id from public.api_column_probe`).toEqual<object[]>([]);
         }, "public");
         await probe("public.api_column_probe", "id", "INSERT");
         await probe("public.api_column_probe", "id", "UPDATE");
@@ -749,9 +749,9 @@ describe("owner 범위 PostgreSQL 경계", () => {
       `);
       expect(await readiness.isReady()).toBe(true);
       expect(await api`select count(*)::int as count from core.late_core_probe`)
-        .toEqual([{ count: 0 }]);
+        .toEqual<object[]>([{ count: 0 }]);
       expect(await api`select count(*)::int as count from mart.late_mart_probe`)
-        .toEqual([{ count: 0 }]);
+        .toEqual<object[]>([{ count: 0 }]);
       await api`insert into app.late_app_probe default values`;
       await api`delete from app.late_app_probe`;
       await expectDenied("late core write", () =>
@@ -763,7 +763,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
       await owner`create table core.restored_core_probe (probe_id bigint primary key)`;
       expect(await readiness.isReady()).toBe(true);
       expect(await api`select count(*)::int as count from core.restored_core_probe`)
-        .toEqual([{ count: 0 }]);
+        .toEqual<object[]>([{ count: 0 }]);
 
       // Sync hook은 매 sync마다 다시 돈다. 두 번째 실행이 권한을 바꾸면 readiness가 흔들린다.
       await owner.unsafe(provisioningSql);
@@ -799,7 +799,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
         await dataplane`update mart.build set row_count = 0 where build_id = ${buildId}`;
         await dataplane`delete from mart.build where build_id = ${buildId}`;
         expect(await dataplane`select count(*)::int as count from mart.org_round_summary`)
-          .toEqual([{ count: 0 }]);
+          .toEqual<object[]>([{ count: 0 }]);
         // identity 키는 sequence ACL을 요구하지 않지만, mart 쪽 sequence 권한이 dataplane에는
         // 서 있어야 한다는 것이 이 배포 파일의 선언이다.
         expect(await dataplane`
@@ -823,7 +823,7 @@ describe("owner 범위 PostgreSQL 경계", () => {
         await dataplane`delete from mart.late_dataplane_probe`;
         // API는 그대로 mart 읽기 전용이다.
         expect(await api`select count(*)::int as count from mart.late_dataplane_probe`)
-          .toEqual([{ count: 0 }]);
+          .toEqual<object[]>([{ count: 0 }]);
         await expectDenied("api mart write", () =>
           api`insert into mart.late_dataplane_probe (probe_id) values (1)`);
       } finally {

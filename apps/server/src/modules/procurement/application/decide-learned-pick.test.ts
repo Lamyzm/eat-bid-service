@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bidRate, canonicalDecimal, fixedClock, krw, Temporal } from "@eatbid/domain";
+import { baseRelativeBidRate, bidRate, canonicalDecimal, fixedClock, krw, Temporal } from "@eatbid/domain";
 
 import { createUnitOfWork } from "../../../platform/database/unit-of-work";
 import type { RegisteredBusinessRecord } from "../../account/application/account-repository";
@@ -159,7 +159,7 @@ describe("학습 맞춤 결정", () => {
       memoryRounds: 412,
       position: {
         amount: krw(canonicalDecimal("8960400.00", 2)),
-        baseRelativeRate: canonicalDecimal("89.6040", 4),
+        baseRelativeRate: baseRelativeBidRate(canonicalDecimal("89.6040", 4)),
       },
     });
   });

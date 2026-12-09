@@ -83,7 +83,7 @@
   `pg_stat_statements.max`(5000)를 넘지 않는다. 배포로 질의 글이 바뀌면 옛 queryid 행이 남지만 커지는 속도는 느리다.
 - 로그에 매개변수 값이 남는다(`log_min_duration_statement`의 DETAIL). 대상은 3초 넘은 문장뿐이다. 로그는 내부 전용
   OpenObserve에 14일 보존된다.
-- CloudNativePG로 옮기면(검토 중) 이 설정은 Cluster의 `postgresql.parameters`와 `shared_preload_libraries`로 옮겨진다.
+- CloudNativePG로 옮기면([ADR 0085](0085-postgres-on-cloudnativepg.md), Proposed) 이 설정은 Cluster의 `postgresql.parameters`와 `shared_preload_libraries`로 옮겨진다.
   판정·알림·대시보드는 그대로 쓴다.
 
 ## Rejected alternatives

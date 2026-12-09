@@ -75,6 +75,7 @@ from eatbid.monitoring.runner import (
 )
 from eatbid.monitoring.slow_statements import evaluate_slow_statements
 from eatbid.monitoring.state import decode_state
+from eatbid.monitoring.status_cluster import METRICS_QUERY_URL
 from eatbid.monitoring.status_collect import StatusSources
 from eatbid.monitoring.store import R2BackupLister, R2StateStore
 from eatbid.pipeline.advance import CompletedWindow, next_window
@@ -1016,11 +1017,22 @@ class _MonitoringRunner:
         # 화면 같은 다른 경로의 실패를 이 Service의 실패로 섞지 않는다.
         return httpx.get(url, timeout=10.0, follow_redirects=False).status_code
 
+    @staticmethod
+    def _query_metrics(promql: str) -> Mapping[str, Any]:
+        # 지표 저장소가 오류 본문을 200으로 돌려주는 경우도 있어 status까지 본다. 실패는 그 줄만 "확인 못 함"이 된다.
+        response = httpx.get(METRICS_QUERY_URL, params={"query": promql}, timeout=10.0)
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, Mapping) or payload.get("status") != "success":
+            raise ValueError(f"지표 질의 실패: {promql}")
+        return payload
+
     def _status_sources(self) -> StatusSources:
         return StatusSources(
             list_resources=self._list_cluster_resources,
             probe_http=self._probe_http,
             newest_backup=self._newest_backup,
+            query_metrics=self._query_metrics,
         )
 
     def _probes(self) -> tuple[ViolationProbe, ...]:

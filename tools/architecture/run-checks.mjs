@@ -137,6 +137,22 @@ export const CHECKS = Object.freeze([
     scope: [/^packages\/contracts\//, /^apps\/web\/(?:src\/|next\.config\.ts$)/],
   },
   {
+    id: "openapi-drift",
+    label: "OpenAPI 생성물 drift",
+    // 응답 key 호환 검사가 커밋된 OpenAPI 문서끼리 비교하므로, 그 문서가 계약을 따라오지 않으면 호환 검사가 낡은 문서를 보고 통과한다.
+    command: "pnpm --filter @eatbid/server openapi:check",
+    weight: 2,
+    scope: [/^packages\/contracts\//, /^apps\/server\/src\//, /^apps\/server\/openapi\//],
+  },
+  {
+    id: "response-compatibility",
+    label: "응답 key 배포 호환",
+    script: "tools/architecture/check-response-compatibility.mjs",
+    weight: 1,
+    // 계약 변경은 OpenAPI 생성물을 함께 바꾸고 그 drift는 openapi-drift가 막는다. 그래서 생성물 하나만 보면 계약 변경을 놓치지 않는다.
+    scope: [/^apps\/server\/openapi\/openapi\.json$/],
+  },
+  {
     id: "agent-skills",
     label: "Agent Skill projection",
     script: "tools/agent-config/sync-skills.mjs",

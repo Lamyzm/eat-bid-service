@@ -129,7 +129,7 @@ describe("개발 로그인 provider와 시드 계정", () => {
                (select count(*)::int from app.auth_account where "providerId" = 'credential') as credentials,
                (select count(*)::int from app.auth_session) as sessions
       `);
-      expect(rows).toEqual({ users: 1, credentials: 1, sessions: 0 });
+      expect(rows).toEqual<object>({ users: 1, credentials: 1, sessions: 0 });
 
       await withServer(environment, async (server) => {
         const signedIn = await request(server).post(emailSignInPath).set("origin", origin).send(credentials);

@@ -20,6 +20,8 @@ spec:
     ttlStrategy:
       secondsAfterSuccess: 3600
       secondsAfterFailure: 86400
+      # phase Error는 secondsAfterCompletion만 본다(Argo v4.0.8, ADR 0084 결정 5, #360).
+      secondsAfterCompletion: 86400
     templates:
       # pg_dump와 R2 업로드는 서로 다른 이미지가 필요하므로 한 파드 안의 두 컨테이너가 emptyDir을 공유한다.
       # 두 파드로 나누면 덤프를 artifact로 옮겨야 하고 artifact repository가 없다.

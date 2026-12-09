@@ -221,7 +221,7 @@ def test_workflow_template가_현재_CLI와_지속_가능한_boundary를_사용�
 ) -> None:
     workflow_template = manifests.workflow_template("eatbid-dataplane")
     spec = _spec(workflow_template)
-    assert spec["entrypoint"] == "scheduled-pipeline"
+    assert spec["entrypoint"] == "entrypoint-required"
     assert spec["serviceAccountName"] == "eatbid-dataplane"
     # withParam fan-out은 발견 건수만큼 pod를 만들므로 workflow 전체 동시성 상한이 없으면 단일 노드의
     # kubelet pod 상한(110)과 DB 연결을 한 번에 소진한다(2026-09-05 backfill 131건 중 22건 실패).
@@ -474,9 +474,10 @@ def test_cron_workflow는_활성이고_pipeline만_schedule한다(
     expected_entrypoints = {
         "eatbid-reference-refresh": "reference-pipeline",
         "eatbid-backfill-advance": "advancing-backfill-pipeline",
-        # 재대조는 전용 진입점을 적어야 한다(2026-09-18, EAT-275). 비우면 기본값 scheduled-pipeline이
-        # 불려 poll-open과 같은 source semaphore key를 잡고, 재대조가 도는 몇 시간 동안 정시 수집이
-        # 굶는다. poll-open은 기본값을 쓰므로 여기 없는 것이 맞다.
+        # 템플릿 기본 진입점은 일부러 실패하므로 정시 수집도 진입점을 적는다(ADR 0084 결정 5, #360).
+        "eatbid-poll-open": "scheduled-pipeline",
+        # 재대조는 전용 진입점이다(2026-09-18, EAT-275). poll-open과 같은 source semaphore key를 잡으면
+        # 재대조가 도는 몇 시간 동안 정시 수집이 굶는다.
         "eatbid-daily-reconcile": "reconcile-pipeline",
         # 결과 줄도 전용 진입점이다. 비우면 scheduled-pipeline이 불려 live key를 잡는다(EAT-335).
         "eatbid-poll-results": "results-pipeline",
@@ -493,7 +494,7 @@ def test_cron_workflow는_활성이고_pipeline만_schedule한다(
         workflow_spec = _mapping(spec["workflowSpec"])
         template_ref = _mapping(workflow_spec["workflowTemplateRef"])
         assert template_ref == {"name": "eatbid-dataplane"}
-        assert workflow_spec.get("entrypoint") == expected_entrypoints.get(name)
+        assert workflow_spec["entrypoint"] == expected_entrypoints[name]
         parameters = {
             item["name"]: item["value"]
             for item in _sequence(_mapping(workflow_spec["arguments"])["parameters"])
@@ -529,7 +530,6 @@ def test_정시_수집과_아침_재대조는_같은_source_semaphore_key를_쓰
         str(template["name"]): _mapping(template)
         for template in (_mapping(item) for item in _sequence(template_spec["templates"]))
     }
-    default_entrypoint = str(template_spec["entrypoint"])
 
     def _source_keys(entrypoint: str) -> set[str]:
         """진입점 DAG가 부르는 template들이 잡는 source semaphore key를 모은다."""
@@ -547,7 +547,7 @@ def test_정시_수집과_아침_재대조는_같은_source_semaphore_key를_쓰
 
     def _entrypoint_of(cron_name: str) -> str:
         workflow_spec = _mapping(_spec(manifests.named("CronWorkflow", cron_name))["workflowSpec"])
-        return str(workflow_spec.get("entrypoint") or default_entrypoint)
+        return str(workflow_spec["entrypoint"])
 
     poll_open_keys = _source_keys(_entrypoint_of("eatbid-poll-open"))
     reconcile_keys = _source_keys(_entrypoint_of("eatbid-daily-reconcile"))
@@ -634,7 +634,11 @@ def test_DB_백업_CronWorkflow는_매시간_소유자로_덤프해_R2에_두고
     assert "workflowTemplateRef" not in workflow_spec
     assert workflow_spec["entrypoint"] == "backup"
     assert workflow_spec["podGC"] == {"strategy": "OnPodSuccess"}
-    assert workflow_spec["ttlStrategy"] == {"secondsAfterSuccess": 3600, "secondsAfterFailure": 86400}
+    assert workflow_spec["ttlStrategy"] == {
+        "secondsAfterSuccess": 3600,
+        "secondsAfterFailure": 86400,
+        "secondsAfterCompletion": 86400,
+    }
     rendered = yaml.safe_dump(backup)
     assert "semaphore" not in rendered and "mutex" not in rendered
     template = next(
@@ -714,10 +718,16 @@ def test_WorkflowTemplate은_성공_파드를_즉시_지우고_끝난_Workflow�
     manifests: ManifestSet,
 ) -> None:
     """왜: 2026-09-09 실측에서 Workflow 38개가 완료 파드 6,561개를 남겨 단일 노드를 눌렀다(EAT-127).
-    파드는 증거가 아니다(단계 결과는 DB·R2에 있다). 실패 파드는 원인 확인을 위해 Workflow TTL까지 둔다."""
+    파드는 증거가 아니다(단계 결과는 DB·R2에 있다). 실패 파드는 원인 확인을 위해 Workflow TTL까지 둔다.
+    secondsAfterCompletion이 없으면 phase Error로 끝난 Workflow는 TTL이 없는 것과 같다. Argo v4.0.8은
+    Error에 secondsAfterFailure를 쓰지 않아 2026-10-14 백필 회차가 54일 남았다(ADR 0084 결정 5)."""
     spec = _spec(manifests.workflow_template("eatbid-dataplane"))
     assert spec["podGC"] == {"strategy": "OnPodSuccess"}
-    assert spec["ttlStrategy"] == {"secondsAfterSuccess": 3600, "secondsAfterFailure": 86400}
+    assert spec["ttlStrategy"] == {
+        "secondsAfterSuccess": 3600,
+        "secondsAfterFailure": 86400,
+        "secondsAfterCompletion": 86400,
+    }
     # skill 규율: CLI가 transient/terminal 종료 범주를 제공하기 전에는 Argo retryStrategy를 두지 않는다.
     assert "retryStrategy" not in yaml.safe_dump(spec)
 
@@ -910,7 +920,7 @@ def test_reference_pipeline이_수집과_투영_둘로만_돌고_예약_DAG를_�
 
     # 예약 수집 DAG는 이 변경에서 그대로다. 지역 적재가 공고 수집 순서를 건드리면 안 된다.
     assert [task["name"] for task in _dag_tasks(workflow_template)] == list(SCHEDULED_TASKS)
-    assert _spec(workflow_template)["entrypoint"] == "scheduled-pipeline"
+    assert _spec(workflow_template)["entrypoint"] == "entrypoint-required"
 
     dag = _mapping(templates["reference-pipeline"]["dag"])
     tasks = [_mapping(task) for task in _sequence(dag["tasks"])]
@@ -1057,7 +1067,7 @@ def test_코드목록_pipeline이_수집과_투영_둘로만_돌고_예약_DAG�
 
     # 예약 수집 DAG는 이 변경에서 그대로다. 어휘 적재가 공고 수집 순서를 건드리면 안 된다.
     assert [task["name"] for task in _dag_tasks(workflow_template)] == list(SCHEDULED_TASKS)
-    assert _spec(workflow_template)["entrypoint"] == "scheduled-pipeline"
+    assert _spec(workflow_template)["entrypoint"] == "entrypoint-required"
 
     dag = _mapping(templates["code-vocabulary-pipeline"]["dag"])
     tasks = [_mapping(task) for task in _sequence(dag["tasks"])]
@@ -1980,7 +1990,8 @@ def test_dataplane_container_template은_프로세스_설정_다섯을_모두_�
     checked = 0
     for name, template in _templates(workflow_template).items():
         container = template.get("container")
-        if container is None:
+        # 기본 진입점 안내 단계는 eatbid 프로세스를 띄우지 않고, 비밀을 받지 않는 것이 그 계약이다(ADR 0084 결정 5).
+        if container is None or name == "entrypoint-required":
             continue
         checked += 1
         for key, secret in required.items():

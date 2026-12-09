@@ -110,6 +110,21 @@ test("토스트와 숫자 표기는 주인 파일 밖에서 쓰면 잡는다", (
   );
 });
 
+test("aria-current 단축 변형은 group·peer 접두까지 잡고, 값을 적은 변형과 주석은 통과시킨다", () => {
+  withTree(
+    {
+      [THEME]: themeFile,
+      "apps/web/src/shell/a.tsx": "export const A = () => <a aria-current='page' className='aria-current:text-ink'>x</a>;\n",
+      "apps/web/src/shell/b.tsx": "export const B = `group-aria-current:border-primary ${'x'}`;\n",
+      "apps/web/src/shell/c.tsx": "// `aria-current:` 단축은 쓰지 않는다\nexport const C = 'aria-[current=page]:text-ink aria-[current=date]:bg-primary';\n",
+    },
+    (root, sourceRoot) => {
+      const findings = designTokenFindings(root, sourceRoot).filter((item) => item.rule === DESIGN_TOKEN_RULES.ARIA_CURRENT_SHORTHAND);
+      assert.deepEqual(findings.map((item) => item.path).sort(), ["apps/web/src/shell/a.tsx", "apps/web/src/shell/b.tsx"]);
+    },
+  );
+});
+
 test("옛 위반은 기준 목록으로 넘어가고, 목록에 없는 새 위반과 주인 규칙 위반은 보고한다", async () => {
   await withTree(
     {

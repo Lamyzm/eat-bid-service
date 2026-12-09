@@ -1,11 +1,14 @@
 /**
- * @module 책임: 성적 화면의 상태(성적·사업장 없음·원본 업체에 이어진 사업장 없음·조회 실패)를 하나씩 그린다. 성적은 사업장마다 판 하나
- * — 위에 지난 석 달 두 줄과 하한 줄, 아래에 달별 낙찰 — 를 두고 같은 집 사업장을 합치지 않는다.
+ * @module 책임: 성적 화면의 상태(성적·사업장 없음·원본 업체에 이어진 사업장 없음·조회 실패)를 하나씩 그린다. 성적은 머리의 사업장
+ * 고르개가 정한 한 자리만 그린다 — 전체면 사업장별 요약 표, 사업장 하나면 그 판(위에 지난 석 달 두 줄과 하한 줄, 아래에 달별 낙찰).
+ * 사업장이 늘어도 화면이 아래로 길어지지 않게 판을 쌓지 않는다.
  */
 import Link from 'next/link';
 
 import { EmptyState } from '@/shared/ui/empty-state';
 
+import { BusinessPicker } from '../_business/components/business-picker';
+import { BusinessSummary } from '../_business/components/business-summary';
 import { BusinessReportHead, BusinessReportTable } from '../_report/components/business-report';
 import { MonthTable } from '../_trend/components/month-table';
 import { MonthTrend } from '../_trend/components/month-trend';
@@ -25,10 +28,9 @@ function BusinessCard({
   const id = `business-${board.report.businessId}`;
   return (
     <section
-      id={id}
       aria-labelledby={`${id}-title`}
       data-slot='review-business'
-      className='grid scroll-mt-24 gap-5 rounded-panel bg-card px-7 py-6'
+      className='grid gap-5 rounded-panel bg-card px-7 py-6'
     >
       <BusinessReportHead report={board.report} rangeText={view.rangeText} />
       <BusinessReportTable report={board.report} rangeText={view.rangeText} />
@@ -40,21 +42,24 @@ function BusinessCard({
   );
 }
 
-function BusinessJump({ view }: { readonly view: ReviewBoard }) {
-  if (view.businesses.length < 2) return null;
-  return (
-    <nav aria-label='사업장' className='flex flex-wrap gap-1 rounded-control bg-line p-1'>
-      {view.businesses.map((board) => (
-        <a
-          key={board.report.businessId}
-          href={`#business-${board.report.businessId}`}
-          className='inline-flex h-9 items-center rounded-chip px-3 text-label font-semibold text-ink-2 hover:bg-panel hover:text-ink-1'
-        >
-          {board.report.name}
-        </a>
-      ))}
-    </nav>
-  );
+function ReviewFocusView({ view }: { readonly view: ReviewBoard }) {
+  switch (view.focus.kind) {
+    case 'all':
+      return <BusinessSummary rows={view.focus.rows} rangeText={view.rangeText} />;
+    case 'business':
+      return <BusinessCard board={view.focus.board} view={view} />;
+    case 'missing':
+      return (
+        <EmptyState
+          title='고른 사업장을 찾지 못했어요.'
+          action={
+            <Link href={view.focus.allHref} className={linkClass}>
+              전체 보기
+            </Link>
+          }
+        />
+      );
+  }
 }
 
 export function ReviewScreen({ view }: { readonly view: ReviewView }) {
@@ -64,13 +69,11 @@ export function ReviewScreen({ view }: { readonly view: ReviewView }) {
         aside={
           <div className='flex flex-wrap items-center justify-end gap-x-4 gap-y-2'>
             <span>{view.todayText}</span>
-            <BusinessJump view={view} />
+            <BusinessPicker choices={view.choices} />
           </div>
         }
       >
-        {view.businesses.map((board) => (
-          <BusinessCard key={board.report.businessId} board={board} view={view} />
-        ))}
+        <ReviewFocusView view={view} />
         <ReviewHelp />
       </ReviewFrame>
     );

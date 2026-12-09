@@ -78,7 +78,7 @@ function BusinessColumn({ score }: { readonly score: BusinessScore }) {
         </div>
         {/* 3개월에 넣은 전체 수를 여기 적으면 아래 막대 머리의 분모와 다른 수가 나란히 선다. 링크는 수 없이 둔다. */}
         <Link
-          href={`/review#business-${score.businessId}`}
+          href={`/review?business=${score.businessId}`}
           className='inline-flex items-center gap-0.5 rounded-chip py-1.5 pr-1 pl-2.5 text-label font-semibold text-ink-2 hover:bg-press'
         >
           성적 보기

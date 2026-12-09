@@ -72,7 +72,7 @@ describe("실제 API 역할의 내 투찰 관측 batch 조회", () => {
       expect(submitted.rows[0]?.submittedAmount).toBeNull();
       expect(submitted.rows[0]?.sourceCalculatedAmount).toMatchObject({ amount: "10000000043768.00", currency: "KRW" });
       // 예정가격을 넘는 투찰의 사정률은 100을 넘는 관측 그대로다(ADR 0040).
-      expect(submitted.rows[0]?.bidRate).toBe("101.975");
+      expect(submitted.rows[0]?.bidRate).toBe<string>("101.975");
       expect(submitted.rows[0]?.rank).toBeNull();
       expect(submitted.rows[1]?.submittedAmount).toMatchObject({ amount: "43120180.00" });
       expect(submitted.rows[1]?.sourceStatus).toMatchObject({ code: "005", scheme: "eat:bid-status", label: "낙찰실패" });
@@ -111,7 +111,7 @@ describe("실제 API 역할의 내 투찰 관측 batch 조회", () => {
           join core.auction_revision ar on ar.auction_revision_id = bs.auction_revision_id
          where bs.auction_revision_id in (9108, 9109)
          order by bs.auction_revision_id, bs.roster_ordinal
-      `).toEqual([
+      `).toEqual<object[]>([
         { revision_id: "9108", roster_ordinal: 0, party_id: "7702", same_observation: true },
         { revision_id: "9108", roster_ordinal: 1, party_id: mine, same_observation: false },
         { revision_id: "9109", roster_ordinal: 0, party_id: "7702", same_observation: false },

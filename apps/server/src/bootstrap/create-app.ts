@@ -146,6 +146,13 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
     expressApplication.disable("x-powered-by");
     expressApplication.set("trust proxy", environment.proxyHops);
     expressApplication.use(createRequestContextMiddleware(requestContext));
+    // 배포 후 확인(tools/agent-workflow/post-deploy-check.mjs, #349)은 클러스터 밖에서 공개 주소만 본다. 새 서버
+    // 파드가 응답하기 시작했는지 아는 신호가 이 헤더 하나다. 404·401과 raw auth 전송에도 붙도록 parser·guard보다
+    // 앞에 둔다. 커밋은 공개 저장소 이력과 이미지 label에 이미 있어 새로 드러내는 정보가 아니다.
+    expressApplication.use((_request: Request, response: Response, next: NextFunction) => {
+      response.setHeader("x-eatbid-build", environment.buildSha);
+      next();
+    });
     expressApplication.use(createInflightMiddleware(tracker));
     expressApplication.use(helmet());
     adapter.enableCors({
