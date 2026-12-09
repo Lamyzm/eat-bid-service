@@ -8,12 +8,6 @@ import { PASS_STATUS_LABELS } from "./pass-status.js";
 
 const doc = readFileSync(path.join(import.meta.dir, "../../../docs/product/state-words.md"), "utf8");
 
-/**
- * 사전이 정본보다 먼저 바뀐 코드다. 2026-12-09 사용자가 이용권 상태 낱말을 `이용권 없음`·`이용권 만료`로 바꿨고, 정본 문서는 다른
- * 세션(admin-plan)이 고치는 중이다. 정본이 따라오면 제목 대조 시험이 실패하니 그때 이 목록을 비운다.
- */
-const DOC_PENDING = new Set<string>(["value.pass-waiting", "value.pass-ended"]);
-
 /** 정본 문서의 한 절에 있는 표의 첫 칸 코드(백틱 안)를 모은다. */
 function tableCodes(heading: string): string[] {
   const start = doc.indexOf(heading);
@@ -45,8 +39,7 @@ describe("상태 사전과 정본 문서", () => {
       if (typeof state.title !== "string" || state.code.startsWith("block.empty.")) continue;
       const row = doc.split(/\r?\n/u).find((line) => line.startsWith(`| \`${state.code}\` |`));
       const documented = row?.split("|")[3]?.trim();
-      if (DOC_PENDING.has(state.code)) expect(documented).not.toBe(state.title);
-      else expect(documented).toBe(state.title);
+      expect(documented).toBe(state.title);
     }
   });
 });
