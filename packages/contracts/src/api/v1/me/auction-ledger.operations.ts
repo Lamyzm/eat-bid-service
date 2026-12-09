@@ -7,10 +7,16 @@ import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../c
 import { createOperationRegistry, defineOperation, pathParameter } from "../../operation";
 import { auctionLedgerV1ResponseSchema } from "./auction-ledger.response";
 
-/** 창은 개찰 KST 달로 닫는다. 두 달을 모두 포함하며 12달을 넘기면 400이다 — 몇 년치를 한 번에 싣지 않는다. */
+/**
+ * 창은 개찰 KST 달로 닫는다. 두 달을 모두 포함하며 12달을 넘기면 400이다 — 몇 년치를 한 번에 싣지 않는다.
+ *
+ * `include=before-pass`면 이용권 밖 공고에 미리 낸 학습 맞춤 값(`beforePass`)을 싣는다 — 성적 화면이 이용권 전 달을 구분해 그린다
+ * (#394). 늘 실으면 배포 중 옛 web이 응답을 통째로 거부하므로 켤 때만 받는다.
+ */
 export const businessAuctionLedgerQuerySchema = z.strictObject({
   fromMonth: kstMonthTextSchema,
   throughMonth: kstMonthTextSchema,
+  include: z.literal("before-pass").optional(),
 }).meta({ id: "BusinessAuctionLedgerQuery" });
 
 /**
@@ -52,7 +58,7 @@ export const auctionLedgerV1Operations = {
       200: { description: "장부 조회 성공", schema: auctionLedgerV1ResponseSchema },
     },
     problemResponses: {
-      400: { description: "사업장 id나 달 창이 유효하지 않음(시작이 끝보다 늦거나 12달을 넘음)", schema: problemDetailsSchema },
+      400: { description: "사업장 id·달 창·덧붙일 칸이 유효하지 않음(시작이 끝보다 늦거나 12달을 넘음)", schema: problemDetailsSchema },
       ...commonProblems,
       404: { description: "등록된 사업장을 찾을 수 없음", schema: problemDetailsSchema },
     },

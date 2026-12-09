@@ -1,6 +1,6 @@
 /**
- * @module 책임: 공고 장부 한 줄(공고 × 사업장)의 판정 규칙 — 하한·낙찰(관측된 낙찰 결정, 없으면 하한 위 최저와 단독입찰 규칙)·내 값·eatbid 값과 그 이용권 판정, 그리고 기초금액
- * 대비 %와 원 금액을 만드는 한 식 — 을 소유한다.
+ * @module 책임: 공고 장부 한 줄(공고 × 사업장)의 판정 규칙 — 하한·낙찰(관측된 낙찰 결정, 없으면 하한 위 최저와 단독입찰 규칙)·내 값·eatbid 값과 그 이용권 판정·이용권 전
+ * 값, 그리고 기초금액 대비 %와 원 금액을 만드는 한 식 — 을 소유한다.
  *
  * 화면마다 따로 세던 숫자가 7곳에서 어긋났다(#307). 그래서 비교는 모두 투찰률(예정가격 대비 %) 정수 산술로 하고, 화면에 보일 값은
  * 기초금액 대비 %(소수 넷째, 반올림) 하나와 그 %에서 `올림(기초금액 × % / 100)` 한 원 금액으로만 낸다. 보이는 소수로 비교하면
@@ -17,11 +17,11 @@ import {
 } from "@eatbid/domain";
 
 import { positionBaseRelativeRate } from "../domain/bid-position-rule";
-import { KST_TIME_ZONE, kstMonthFirstDayText, kstMonthOf, shiftKstMonth, type KstMonth } from "../domain/kst-month";
+import { KST_TIME_ZONE, kstMonthFirstDayText, kstMonthOf, kstMonthSpan, shiftKstMonth, type KstMonth } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE, learnedPickVersion } from "../domain/learned-pick-table";
 import { multipleText } from "../domain/market-position-pick";
 import type { AuctionLedgerFactRecord, LearnedPickEnablementInterval } from "./auction-ledger-reader";
-import type { LearnedPickLookup } from "./learned-pick-reader";
+import type { LearnedPickLookup, LearnedPickModelRecord } from "./learned-pick-reader";
 
 /**
  * 장부 규칙의 판이다. 낙찰 정의·값 환산·이용권 판정 가운데 하나라도 바꾸면 올린다 — 같은 판이면 같은 사실에서 같은 줄이 나와야
@@ -56,6 +56,17 @@ export type LedgerEatbid =
   | { readonly state: "value"; readonly value: LedgerValue; readonly modelVersion: string }
   | { readonly state: "none"; readonly reason: LedgerNoValueReason };
 
+/**
+ * 이용권 전 값이다. 이용권 밖 달의 공고에 그 개찰 달 모형이 미리 낸 값이 있을 때만 있다. 실제로 받은 값이 아니라 `eatbid`는 그대로
+ * `outside-pass`이고 성적 합계에 들지 않는다(#394). 근거로 모형 판과 학습 기간을 함께 둔다.
+ */
+export interface LedgerBeforePass {
+  readonly value: LedgerValue;
+  readonly modelVersion: string;
+  readonly trainingFromMonth: KstMonth;
+  readonly trainingThroughMonth: KstMonth;
+}
+
 export interface AuctionLedgerRowRecord {
   readonly auctionAttemptId: bigint;
   readonly registeredBusinessId: bigint;
@@ -74,6 +85,8 @@ export interface AuctionLedgerRowRecord {
   readonly eatbid: LedgerEatbid;
   /** 낙찰 업체를 물었을 때만 있다. 낙찰이 아니거나 누가 땄는지 가릴 수 없으면 null이다. */
   readonly winner?: LedgerWinner | null;
+  /** 이용권 전 값을 물었을 때만 있다. 이용권 안이거나 미리 낸 값이 없으면 null이다. */
+  readonly beforePass?: LedgerBeforePass | null;
 }
 
 /** 소수점을 떼어 정수 계수로 만든다. 자리수가 scale보다 길면 던진다 — 조용히 자르면 비교가 틀린다. */
@@ -201,12 +214,45 @@ export function eatbidOf(
   lookup: LearnedPickLookup | undefined,
 ): LedgerEatbid {
   if (!passed) return { state: "none", reason: "outside-pass" };
-  if (fact.floorRate !== LEARNED_PICK_FLOOR_RATE || lookup?.kind !== "value") return { state: "none", reason: "not-computed" };
+  const learned = learnedValueOf(fact, lookup);
+  return learned === null
+    ? { state: "none", reason: "not-computed" }
+    : { state: "value", value: learned.value, modelVersion: learned.modelVersion };
+}
+
+type LearnedValue = { readonly value: LedgerValue; readonly modelVersion: string; readonly model: LearnedPickModelRecord };
+
+function learnedValueOf(fact: AuctionLedgerFactRecord, lookup: LearnedPickLookup | undefined): LearnedValue | null {
+  if (fact.floorRate !== LEARNED_PICK_FLOOR_RATE || lookup?.kind !== "value") return null;
   const rate = positionBaseRelativeRate(fact.floorRate, multipleText(lookup.multipleTenThousandths));
   return {
-    state: "value",
     value: { rate, amount: ledgerAmount(fact.baseAmount, rate) },
     modelVersion: learnedPickVersion(lookup.model.sha256),
+    model: lookup.model,
+  };
+}
+
+/**
+ * 이용권 밖 공고의 이용권 전 값이다(#394). eatbid 값과 같은 길(하한율 90, 개찰 달 모형의 값 줄, 공고 입력이 그대로)로 고르고, 모형의
+ * 학습 끝 달이 개찰 달보다 앞설 때만 낸다 — 그래야 "그 달이 오기 전에 미리 계산해 둔 값"이다. 학습 기간이 개찰 달에 닿은 모형의 값은
+ * 결과를 본 뒤의 값이라 내지 않는다. 이용권 안 공고는 이미 `eatbid`가 값을 내므로 null이다.
+ */
+export function beforePassOf(
+  fact: AuctionLedgerFactRecord,
+  passed: boolean,
+  lookup: LearnedPickLookup | undefined,
+): LedgerBeforePass | null {
+  if (passed) return null;
+  const learned = learnedValueOf(fact, lookup);
+  if (learned === null) return null;
+  const openedMonth = kstMonthOf(fact.openedAt);
+  // 양끝을 포함한 달 수가 2 이상이어야 학습 끝 달이 개찰 달보다 앞선다.
+  if (kstMonthSpan(learned.model.trainingThroughMonth, openedMonth) < 2) return null;
+  return {
+    value: learned.value,
+    modelVersion: learned.modelVersion,
+    trainingFromMonth: learned.model.trainingFromMonth,
+    trainingThroughMonth: learned.model.trainingThroughMonth,
   };
 }
 
@@ -214,6 +260,7 @@ export function ledgerRow(
   fact: AuctionLedgerFactRecord,
   registeredBusinessId: bigint,
   eatbid: LedgerEatbid,
+  beforePass?: LedgerBeforePass | null,
 ): AuctionLedgerRowRecord {
   const floorRate = fact.floorRate;
   const outcome = outcomeOf(fact);
@@ -235,5 +282,6 @@ export function ledgerRow(
     own: ownOf(fact, outcome),
     eatbid,
     ...(winner === undefined ? {} : { winner }),
+    ...(beforePass === undefined ? {} : { beforePass }),
   };
 }

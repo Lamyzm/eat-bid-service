@@ -23,7 +23,11 @@ import {
   type FloorTally,
   type WinTally
 } from '@/app/(workspace)/review/_utils/report-numbers';
-import { noValueOf, rangeTextOf, type NoValueReason } from '@/app/(workspace)/review/_utils/report-period';
+import {
+  noValueOf,
+  rangeTextOf,
+  type NoValueReason
+} from '@/app/(workspace)/review/_utils/report-period';
 
 const REPORT_MONTHS = 3;
 

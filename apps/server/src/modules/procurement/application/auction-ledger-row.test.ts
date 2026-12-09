@@ -3,7 +3,7 @@ import { baseRelativeBidRate, bidRate, canonicalDecimal, krw, observedBidRate, T
 
 import { kstMonth } from "../domain/kst-month";
 import type { AuctionLedgerFactRecord, LearnedPickEnablementInterval } from "./auction-ledger-reader";
-import { baseRelativeOf, eatbidOf, insidePass, ledgerAmount, ledgerRow } from "./auction-ledger-row";
+import { baseRelativeOf, beforePassOf, eatbidOf, insidePass, ledgerAmount, ledgerRow } from "./auction-ledger-row";
 import type { LearnedPickLookup } from "./learned-pick-reader";
 
 const money = (amount: string) => krw(canonicalDecimal(amount, 2));
@@ -193,5 +193,33 @@ describe("eatbid 값과 이용권", () => {
       .toEqual({ state: "none", reason: "not-computed" });
     expect(eatbidOf(fact(), true, { kind: "auction-inputs-changed" })).toEqual({ state: "none", reason: "not-computed" });
     expect(eatbidOf(fact(), true, undefined)).toEqual({ state: "none", reason: "not-computed" });
+  });
+
+  test("이용권 밖 공고에 개찰 달보다 먼저 학습한 모형의 값이 있으면 이용권 전 값으로 근거와 함께 낸다", () => {
+    expect(beforePassOf(fact(), false, learned(9956))).toEqual({
+      value: { rate: baseRelativeBidRate(canonicalDecimal("89.6040", 4)), amount: money("896040.00") },
+      modelVersion: "207040fa1412",
+      trainingFromMonth: kstMonth("2023-08"),
+      trainingThroughMonth: kstMonth("2026-07"),
+    });
+  });
+
+  test("이용권 안이거나 값이 없거나 학습 기간이 개찰 달에 닿은 모형이면 이용권 전 값을 내지 않는다", () => {
+    expect(beforePassOf(fact(), true, learned(9956))).toBeNull();
+    expect(beforePassOf(fact(), false, undefined)).toBeNull();
+    expect(beforePassOf(fact(), false, { kind: "auction-inputs-changed" })).toBeNull();
+    expect(beforePassOf(fact({ floorRate: bidRate(canonicalDecimal("88.000", 3)) }), false, learned(9956))).toBeNull();
+    const touching = learned(9956);
+    if (touching.kind !== "value") throw new Error("값 lookup이어야 한다");
+    // 개찰 달(2026-09)까지 학습한 모형은 결과를 본 뒤의 값이다.
+    expect(beforePassOf(fact(), false, { ...touching, model: { ...touching.model, trainingThroughMonth: kstMonth("2026-09") } }))
+      .toBeNull();
+  });
+
+  test("이용권 전 값은 물었을 때만 줄에 싣는다", () => {
+    const outside = eatbidOf(fact(), false, learned(9956));
+    expect("beforePass" in ledgerRow(fact(), 3n, outside)).toBe(false);
+    expect(ledgerRow(fact(), 3n, outside, null).beforePass).toBeNull();
+    expect(ledgerRow(fact(), 3n, outside, beforePassOf(fact(), false, learned(9956))).beforePass?.modelVersion).toBe("207040fa1412");
   });
 });
