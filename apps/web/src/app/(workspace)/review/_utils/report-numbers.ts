@@ -49,9 +49,15 @@ function amountText(amounts: readonly (string | null)[]): string | null {
   return formatManWon((units + TEN_THOUSAND_UNITS / BigInt(2)) / TEN_THOUSAND_UNITS);
 }
 
-/** 내 값의 낙찰 수와 금액이다. 결과 화면 띠와 같은 비교 줄에서 센다. */
-export function mineTally(rows: readonly LedgerScoreRow[]): WinTally {
-  const won = comparedRows(rows).filter((row) => row.own?.won === true);
+/**
+ * 내 값의 낙찰 수와 금액이다. 결과 화면 띠와 같은 비교 줄에서 센다. 기간 안에 eatbid 값이 하나도 없으면 띠가 낙찰로 끝난 공고 전체로
+ * 세므로(#438), 그때는 부르는 쪽이 그 줄(`awardedRows`)을 `pick`으로 넘긴다.
+ */
+export function mineTally(
+  rows: readonly LedgerScoreRow[],
+  pick: (rows: readonly LedgerScoreRow[]) => LedgerScoreRow[] = comparedRows
+): WinTally {
+  const won = pick(rows).filter((row) => row.own?.won === true);
   return {
     count: won.length,
     amountText: amountText(won.map((row) => row.own?.value?.amount.amount ?? null))
