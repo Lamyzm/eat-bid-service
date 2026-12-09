@@ -36,9 +36,9 @@ const PHONE_FAILED_TEXT = '전화번호를 저장하지 못했어요';
 function failureText(error: unknown): string {
   if (error instanceof ContactPhoneSaveError) return PHONE_FAILED_TEXT;
   if (isRegisteredBusinessConflictError(error)) {
-    return '이미 등록된 사업자이거나 등록 가능한 수를 넘었습니다.';
+    return '이미 등록된 사업장이거나 등록할 수 있는 수를 넘었어요.';
   }
-  return '등록하지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+  return '등록하지 못했어요. 다시 시도해 주세요.';
 }
 
 interface Submission {
@@ -113,7 +113,7 @@ export function BusinessRegisterForm({ scope, canWrite }: BusinessRegisterFormPr
   const canSubmit = canWrite && (hasBusinessNumber || phone.kind !== 'unchanged');
 
   return (
-    <form onSubmit={submit} className='grid gap-3' noValidate>
+    <form onSubmit={submit} className='grid max-w-80 gap-3' noValidate>
       <div className='grid gap-2'>
         <Label htmlFor={inputId}>사업자등록번호</Label>
         <Input
@@ -122,7 +122,7 @@ export function BusinessRegisterForm({ scope, canWrite }: BusinessRegisterFormPr
           inputMode='numeric'
           autoComplete='off'
           placeholder='숫자 열 자리 또는 123-45-67890'
-          className='max-w-60 font-mono'
+          className='font-mono'
           disabled={!canWrite}
           aria-describedby={formatMessage === null ? undefined : messageId}
           aria-invalid={formatMessage === null ? undefined : true}
@@ -139,7 +139,7 @@ export function BusinessRegisterForm({ scope, canWrite }: BusinessRegisterFormPr
           autoComplete='tel'
           maxLength={24}
           placeholder='010-0000-0000'
-          className='max-w-60 tabular-nums'
+          className='tabular-nums'
           disabled={!canWrite}
           aria-describedby={phoneMessage === null ? undefined : phoneMessageId}
           aria-invalid={phoneMessage === null ? undefined : true}
@@ -154,22 +154,18 @@ export function BusinessRegisterForm({ scope, canWrite }: BusinessRegisterFormPr
           </p>
         )}
       </div>
-      <div>
-        <LoadingButton
-          type='submit'
-          loading={register.isPending}
-          loadingLabel='등록 중…'
-          disabled={!canSubmit}
-        >
-          등록
-        </LoadingButton>
-      </div>
       <p id={messageId} role='alert' className='text-sm text-destructive empty:hidden'>
         {message}
       </p>
-      <p className='text-xs text-muted-foreground'>
-        아직 공고 기록에 없는 번호도 등록할 수 있습니다.
-      </p>
+      <LoadingButton
+        type='submit'
+        className='mt-1 w-full'
+        loading={register.isPending}
+        loadingLabel='등록 중…'
+        disabled={!canSubmit}
+      >
+        등록
+      </LoadingButton>
     </form>
   );
 }
