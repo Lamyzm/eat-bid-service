@@ -1,8 +1,8 @@
 # 0089 — 값을 받는 조건은 계정 이용권 하나이고, 공고당 한 곳은 강제하지 않고 중복 투찰을 잰다
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-09
-- Supersedes: Accepted가 되면 아래를 대체한다.
+- Supersedes: 아래를 대체한다. 판정 교체(#377)가 배포되기 전까지는 대체되는 규칙이 운영에서 그대로 돈다.
   - [ADR 0071](0071-market-seat-and-auction-amount-assignment.md) 결정 1·2·3·6·9 — 값을 받을 권리(시장 자리), 공고당 한 곳 배정,
     금액 전 배정 기록, 사업자번호 claim, 운영자 잠금 → 배정 확인. 결정 4·5(마감 뒤 확정·배정 이력)는 표를 남기되 판정에 쓰지 않는다.
   - [ADR 0072](0072-main-item-restriction-as-seat-item.md) 중 "품목 제한 없음 자리가 받는다"는 배정 규칙. 원천 코드 저장은 그대로다.
@@ -13,7 +13,7 @@
 - 관련 작업: 관리자 영역 기획(이 ADR과 같은 PR), [#308](https://github.com/Lamyzm/eat-bid-service/issues/308)·
   [#316](https://github.com/Lamyzm/eat-bid-service/issues/316)·[#224](https://github.com/Lamyzm/eat-bid-service/issues/224) 정본 정정,
   확장 이유 코드 [#271](https://github.com/Lamyzm/eat-bid-service/issues/271) 방식
-- 승인: 사용자 결정(2026-12-09, 원래 세션과의 질문 끝에 확정 — 아래 "결정 기록"). 문서는 Proposed로 두고 사용자가 Accepted로 올린다.
+- 승인: 사용자 결정(2026-12-09, 원래 세션과의 질문 끝에 확정 — 아래 "결정 기록"). 사용자가 2026-12-09 Accepted를 확정했다(#376).
 
 ## Context
 

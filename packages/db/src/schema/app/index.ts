@@ -1,3 +1,4 @@
+export * from "./account-pass.js";
 export * from "./auction-amount-assignments.js";
 export * from "./auth-schema-options.js";
 export * from "./auth.js";
