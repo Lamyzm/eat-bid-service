@@ -1,12 +1,15 @@
 /**
  * @module 책임: 마감일 하루의 공고를 하한율 묶음으로 그린다 — 88%는 머리에 사업장별 값 타일을 둔 묶음(값이 같은 공고끼리), 90%와
  * 하한율 모름은 공고 줄만 둔 묶음이다. 88% 공고의 값을 목록 안 묶음 머리에 두는 이유는 오른쪽 판의 90% 값과 헷갈리지 않게
- * 하려는 것이다(PDR-0011 결정 5). 줄은 읽기만 한다 — 누르는 것은 마감일 칩과 메뉴뿐이다.
+ * 하려는 것이다(PDR-0011 결정 5). 오른쪽 판이 빈 달은 90%도 값 타일을 둔 묶음이다(#497). 줄은 읽기만 한다 — 누르는 것은 마감일
+ * 칩과 메뉴뿐이다.
  */
 import { formatCount } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
 
-import type { BusinessValue, ClosingDay, NoticeRow } from '../utils/work-board';
+import type { BusinessValue, ClosingDay, NoticeRow, ValueGroup } from '../utils/work-board';
+
+type Tone = '88' | 'plain';
 
 function GroupHead({
   title,
@@ -15,7 +18,7 @@ function GroupHead({
 }: {
   readonly title: string;
   readonly count: number;
-  readonly tone: '88' | 'plain';
+  readonly tone: Tone;
 }) {
   return (
     <div className='flex items-center gap-2.5 px-6 pt-3.5 pb-2'>
@@ -71,9 +74,14 @@ function Rows({ rows }: { readonly rows: readonly NoticeRow[] }) {
   );
 }
 
-function ValueTile({ entry }: { readonly entry: BusinessValue }) {
+function ValueTile({ entry, tone }: { readonly entry: BusinessValue; readonly tone: Tone }) {
   return (
-    <li className='grid content-start rounded-control bg-caution-weak px-3.5 py-2.5'>
+    <li
+      className={cn(
+        'grid content-start rounded-control px-3.5 py-2.5',
+        tone === '88' ? 'bg-caution-weak' : 'bg-muted'
+      )}
+    >
       {/* 업체명은 자르지 않는다 — 사업장이 다섯이어도 누구 값인지 끝까지 읽혀야 한다(#241). */}
       <span className='text-label font-bold break-keep text-muted-foreground'>{entry.name}</span>
       {entry.value === null ? (
@@ -90,21 +98,38 @@ function ValueTile({ entry }: { readonly entry: BusinessValue }) {
   );
 }
 
+function GroupWithValues({
+  group,
+  title,
+  tone
+}: {
+  readonly group: ValueGroup;
+  readonly title: string;
+  readonly tone: Tone;
+}) {
+  return (
+    <section aria-label={`${title} ${formatCount(group.rows.length)}`}>
+      <GroupHead title={title} count={group.rows.length} tone={tone} />
+      <ul
+        aria-label='사업장별 값'
+        className='grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-2 px-6 pt-0.5 pb-3'
+      >
+        {group.values.map((entry, index) => (
+          <ValueTile key={`${index}-${entry.name}`} entry={entry} tone={tone} />
+        ))}
+      </ul>
+      <Rows rows={group.rows} />
+    </section>
+  );
+}
+
 export function NoticeList({ day }: { readonly day: ClosingDay }) {
   const groups = [
     ...day.groups88.map((group) => (
-      <section key={`88-${group.key}`} aria-label={`하한 88% ${formatCount(group.rows.length)}`}>
-        <GroupHead title='하한 88%' count={group.rows.length} tone='88' />
-        <ul
-          aria-label='사업장별 값'
-          className='grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-2 px-6 pt-0.5 pb-3'
-        >
-          {group.values.map((entry, index) => (
-            <ValueTile key={`${index}-${entry.name}`} entry={entry} />
-          ))}
-        </ul>
-        <Rows rows={group.rows} />
-      </section>
+      <GroupWithValues key={`88-${group.key}`} group={group} title='하한 88%' tone='88' />
+    )),
+    ...day.groups90.map((group) => (
+      <GroupWithValues key={`90-${group.key}`} group={group} title='하한 90%' tone='plain' />
     )),
     day.rows90.length === 0 ? null : (
       <section key='90' aria-label={`하한 90% ${formatCount(day.rows90.length)}`}>
