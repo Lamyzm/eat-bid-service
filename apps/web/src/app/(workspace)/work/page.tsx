@@ -59,6 +59,7 @@ async function WorkLoader({ searchParams }: Props) {
         view={page.screen}
         tools={operator ? <FirmBar recent={recent} /> : null}
         line={page.browse === null ? null : <BrowseLineText line={page.browse} />}
+        checkingSome={page.checkingSome}
       />
     </NuqsAdapter>
   );

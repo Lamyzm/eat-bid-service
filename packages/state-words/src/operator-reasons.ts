@@ -21,6 +21,7 @@ export interface OperatorReasonFacts {
   "pass.ending": { readonly expiresOn: Temporal.PlainDate };
   "firm.unobserved": undefined;
   "firm.ambiguous": undefined;
+  "area.unset": undefined;
   /** 운영 화면의 고객 번호다(`고객 12`). */
   "owner.undecided": { readonly customerNumber: bigint };
   "owner.other": { readonly customerNumber: bigint };
@@ -81,6 +82,8 @@ export const OPERATOR_REASONS: Dictionary = Object.freeze({
   "pass.ending": entry("pass.ending", { label: "만료 7일 전", detail: expiry, customer: Object.freeze({ kind: "value", chip: "value.pass-ending" }), operatorActions: ["연장"] }),
   // 명단에 한 번도 없는 번호다.
   "firm.unobserved": entry("firm.unobserved", { label: "투찰 기록에서 아직 못 찾음", customer: state("firm.unobserved"), operatorActions: ["번호 확인"] }),
+  // 지난 12달 투찰도 운영자가 정한 지역도 없다. 처음 들어오는 업체도 받으므로(#502 결정 4) 운영자가 지역을 정해야 넣을 공고가 열린다.
+  "area.unset": entry("area.unset", { label: "넣을 지역 모름", customer: state("business.checking", "business.checking-some"), operatorActions: ["지역 정하기"] }),
   "firm.ambiguous": entry("firm.ambiguous", { label: "eaT 업체가 둘", customer: state("business.checking"), operatorActions: ["업체 확정"] }),
   // 같은 번호가 두 고객에 있고 연결 계정을 정하기 전이다. 새로 등록한 쪽 줄에 뜬다(ADR 0089 결정 3).
   "owner.undecided": entry("owner.undecided", { label: "같은 번호", detail: customer, customer: state("business.checking"), operatorActions: ["연결 계정 정하기"] }),

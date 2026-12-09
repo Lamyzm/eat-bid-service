@@ -77,6 +77,7 @@ interface StateEntry {
 | `value.not-yet` | 블록 | 아직 계산 전이에요 | 학교 이름 | 한 번 | 확장 옛 표지(`not-computed`) |
 | `value.not-offered` | 블록 | 이 공고는 값을 드리지 않아요 | 학교 이름 · `하한율 88%` | 한 번 | 없음 |
 | `business.checking` | 블록 | 이 사업장은 확인 중이에요 | `담당자가 연락드려요` | 한 번 | 없음 |
+| `business.checking-some` | 칸 | 사업장 N곳은 확인 중이에요 | 상호 목록(`청솔푸드 · 2번 사업장` — 상호가 없으면 값 칸과 같은 `N번 사업장`) · `담당자가 연락드려요` | 없음 | 없음(아는 지역 목록만 그리고 빠진 사업장을 말하지 않음) |
 | `business.other-owner` | 블록 | 이 사업장 값은 다른 계정에서 받고 있어요 | 연락처 | 한 번 | 없음 |
 | `firm.unobserved` | 블록 | 이 사업자번호의 투찰 기록을 아직 못 찾았어요 | 단추 `번호 다시 넣기` + 연락처 | 한 번 | web `개찰 기록 미연결` |
 | `eatbid.sign-in` | 블록 | eatbid 로그인이 필요해요 | 단추 `eatbid 로그인` | 없음 | 단추만 |
@@ -119,6 +120,7 @@ interface StateEntry {
 | `pass.ended` | 이용권 만료 · 만료일 | `value.pass-ended` | 연장 또는 이용권 발급 |
 | `pass.ending` | 만료 7일 전 · 만료일 | 값 + `value.pass-ending` 칩 | 연장 |
 | `firm.unobserved` | 투찰 기록에서 아직 못 찾음(명단에 한 번도 없는 번호) | `firm.unobserved` | 번호 확인 |
+| `area.unset` | 넣을 지역 모름(지난 12달 투찰도 운영자가 정한 지역도 없음) | `business.checking`(모든 사업장) · `business.checking-some`(일부) | 지역 정하기 |
 | `firm.ambiguous` | eaT 업체가 둘 | `business.checking` | 업체 확정 |
 | `owner.undecided` | 같은 번호 · 고객 N(연결 계정 정하기 전, 새로 등록한 쪽) | `business.checking` | 연결 계정 정하기(ADR 0089 결정 3) |
 | `owner.other` | 연결 계정 · 고객 N | `business.other-owner` | 잘못이면 `연결 바꾸기` |
@@ -131,6 +133,13 @@ interface StateEntry {
 
 - `value.formula`의 세 갈래는 build 기록의 계산한 업체 집합과 학습 기억이 모자라 건너뛴 업체 집합에서 가른다(ADR 0089 결정 6).
 - 같은 번호의 연결 계정 쪽 고객에게는 아무것도 보이지 않는다. 누가 같은 번호를 넣었다는 사실을 드러내지 않는다.
+- **넣을 지역(`area.unset`, #482).** 넣을 공고는 사업장마다 지난 12달 투찰의 eaT 참가제한지역, 없으면 운영자가 정한 지역으로 고른다(ADR 0089 기록 #419).
+  투찰 기록이 없는 사업자도 가입을 받으므로(#502 결정 4) 둘 다 없는 사업장은 운영자 할 일이다 — 운영 화면 고객 목록 위 `지역 정할 사업장 N곳`과
+  고객 화면 `넣을 지역` 판에서 정한다. 지역은 고객에게 고르게 하지 않는다. 지난 투찰이 생기면 그 지역이 앞서고 운영자 지역은 쓰지 않는다.
+  - 넣을 공고 화면에서는 모든 사업장이 지역 모름이면 번호가 명단에 있든 없든 `business.checking`이다. 처음 들어오는 업체를 `firm.unobserved`
+    (`번호 다시 넣기`)로 막지 않는다. 번호 오타는 운영자가 연락하며 `번호 확인`으로 잡는다. 성적·하한선처럼 지난 투찰이 재료인 화면은 그대로
+    `firm.unobserved`다.
+  - 일부만 지역 모름이면 아는 지역 목록을 그리고 그 위에 `business.checking-some` 한 줄을 둔다. 모르는 사업장 몫을 다른 지역으로 넓혀 채우지 않는다.
 
 ## 4. 그림 후보 (2026-12-09 실측, 시안 ⑦)
 

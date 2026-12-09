@@ -38,6 +38,8 @@ type BusinessRow = Readonly<{
   location_updated_at: string | null;
 }>;
 
+type WorkspaceBusinessRow = BusinessRow & Readonly<{ workspace_id: string | bigint }>;
+
 type OwnershipRow = Readonly<{ workspace_id: string | bigint }>;
 
 /**
@@ -89,8 +91,30 @@ export async function readBusinesses(
   const scope: SQL = registeredBusinessId === undefined
     ? sql``
     : sql` and registration.registered_business_id = ${registeredBusinessId}`;
+  const found = await selectBusinesses(database, sql`registration.workspace_id = ${workspaceId}${scope}`);
+  return found.map(toBusiness);
+}
+
+/** 고객 계정 하나에 묶인 등록이다. 운영자 할 일처럼 계정을 가로질러 읽을 때만 쓴다. */
+export interface WorkspaceBusinessRecord extends RegisteredBusinessRecord {
+  readonly workspaceId: bigint;
+}
+
+/**
+ * 모든 계정의 지금 등록이다(운영자 할 일, #482). 업체 대조는 계정 하나를 읽을 때와 같은 SQL이다 — 두 벌이면 운영자 화면과 고객
+ * 화면이 같은 번호를 서로 다른 업체로 읽는다(ADR 0032 §7). 계정·등록 순서로 낸다.
+ */
+export async function readActiveBusinessesOfAllWorkspaces(
+  database: AccountDatabase,
+): Promise<readonly WorkspaceBusinessRecord[]> {
+  const found = await selectBusinesses(database, sql`true`);
+  return found.map((row) => ({ ...toBusiness(row), workspaceId: identifier(row.workspace_id) }));
+}
+
+async function selectBusinesses(database: AccountDatabase, filter: SQL): Promise<readonly WorkspaceBusinessRow[]> {
   const result = await database.execute(sql`
-    select registration.registered_business_id,
+    select registration.workspace_id,
+           registration.registered_business_id,
            registration.business_number,
            to_char(registration.registered_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as registered_at,
            party.supplier_party_id,
@@ -111,11 +135,11 @@ export async function readBusinesses(
     ) party on true
     left join app.registered_business_location location
       on location.registered_business_id = registration.registered_business_id
-    where registration.workspace_id = ${workspaceId}
-      and registration.revoked_at is null${scope}
-    order by registration.registered_at, registration.registered_business_id
+    where ${filter}
+      and registration.revoked_at is null
+    order by registration.workspace_id, registration.registered_at, registration.registered_business_id
   `);
-  return rows<BusinessRow>(result).map(toBusiness);
+  return rows<WorkspaceBusinessRow>(result);
 }
 
 /**

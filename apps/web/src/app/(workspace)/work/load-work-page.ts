@@ -1,12 +1,10 @@
 /**
  * @module 책임: 넣을 공고 화면의 두 조회(공고 한 장·등록 사업장)를 주입받아 실행하고 권한 없음·조회 실패·사업장 없음·사업장 지역
- * 모름·둘러볼 업체 없음·목록을 화면 상태 하나로 모은다. 운영자가 업체 하나를 둘러보면 그 업체를 사업장 하나로 놓고 그린다.
+ * 모름(전부·일부)·둘러볼 업체 없음·목록을 화면 상태 하나로 모은다. 운영자가 업체 하나를 둘러보면 그 업체를 사업장 하나로 놓고 그린다.
  *
  * 조회 함수를 주입받는 이유는 RSC의 서버 요청과 테스트가 같은 조립을 지나게 하려는 것이다. 실패를 던지지 않고 상태로 돌려주는
  * 이유는 권한·지역·장애마다 사용자가 할 일이 달라서다 — error 경계로 빠지면 그 차이를 말할 수 없다.
  */
-import type { MyBusinessesV1Response } from '@eatbid/contracts/api/v1/me';
-
 import type { MyBidBoardRead } from '@/api/account';
 import type { MyBusinessesRead } from '@/api/account/server';
 import {
@@ -25,8 +23,7 @@ import {
 export type WorkView =
   | WorkBoard
   | { readonly kind: 'no-business' }
-  // 사업장마다 넣을 지역을 아직 모른다. 등록한 번호가 eaT 명단에 한 번도 없으면 번호부터 의심하고, 있으면 운영자가 지역을 정한다.
-  | { readonly kind: 'firm-unobserved' }
+  // 모든 사업장의 넣을 지역을 아직 모른다. 운영자가 지역을 정한다 — 투찰 기록이 없는 처음 들어오는 업체도 받는다(#502 결정 4).
   | { readonly kind: 'business-checking' }
   | { readonly kind: 'forbidden' }
   | { readonly kind: 'firm-not-found' }
@@ -36,6 +33,11 @@ export interface WorkPageView {
   readonly screen: WorkView;
   /** 둘러보는 업체 한 줄이다. 둘러보지 않거나 그 업체를 읽지 못했으면 null이다. */
   readonly browse: BrowseLine | null;
+  /**
+   * 목록이 그려졌는데 넣을 지역을 모르는 사업장의 이름이다(`business.checking-some`). 그 사업장 몫이 목록에 빠졌다는 사실을 목록 위에
+   * 말한다. 없거나 목록이 아닌 상태면 비어 있다.
+   */
+  readonly checkingSome: readonly string[];
 }
 
 /**
@@ -49,46 +51,55 @@ function fallbackBusinesses(count: number): readonly BusinessInput[] {
 async function loadOwn(dependencies: {
   readonly readBoard: (firm: string | null) => Promise<MyBidBoardRead>;
   readonly readBusinesses: () => Promise<MyBusinessesRead>;
-}): Promise<WorkView> {
+}): Promise<Omit<WorkPageView, 'browse'>> {
   const businesses = dependencies
     .readBusinesses()
     .catch((): MyBusinessesRead => ({ kind: 'unread' }));
   const read = await dependencies.readBoard(null);
-  if (read.kind !== 'board') return { kind: read.kind === 'forbidden' ? 'forbidden' : 'failed' };
+  if (read.kind !== 'board')
+    return {
+      screen: { kind: read.kind === 'forbidden' ? 'forbidden' : 'failed' },
+      checkingSome: []
+    };
   // 사업장 지역으로 고른 응답은 늘 목록 갈래이고 `businessAreas`를 싣는다. 둘 중 하나라도 없으면 서버가 관심 지역으로 고른 것이라
   // 그 목록을 내 사업장의 공고처럼 보이지 않게 실패로 닫는다.
   const response = read.response;
   if (!('marketPick' in response) || response.businessAreas === undefined)
-    return { kind: 'failed' };
+    return { screen: { kind: 'failed' }, checkingSome: [] };
   const listed = await businesses;
   if (listed.kind === 'businesses' && listed.response.businesses.length === 0)
-    return { kind: 'no-business' };
-  if (response.businessAreas.length === 0) return { kind: 'no-business' };
-  const unset = areaUnsetView(response, listed);
-  if (unset !== null) return unset;
+    return { screen: { kind: 'no-business' }, checkingSome: [] };
+  const areas = response.businessAreas;
+  if (areas.length === 0) return { screen: { kind: 'no-business' }, checkingSome: [] };
+  // 모든 사업장의 지역을 모르면 목록이 빈 까닭은 공고가 없어서가 아니라 넣을 지역을 몰라서다. 빈 목록으로 그리면 "공고 없음"으로 읽힌다.
+  if (areas.every((business) => business.source === 'unset'))
+    return { screen: { kind: 'business-checking' }, checkingSome: [] };
   const inputs =
     listed.kind === 'businesses'
       ? listed.response.businesses
       : fallbackBusinesses(response.marketPick.linkedBusinesses);
-  return presentWorkBoard(response, inputs);
+  return {
+    screen: presentWorkBoard(response, inputs),
+    checkingSome: uncheckedNames(areas, listed)
+  };
 }
 
 /**
- * 모든 사업장의 지역이 `unset`이면 목록이 빈 까닭은 공고가 없어서가 아니라 넣을 지역을 몰라서다. 빈 목록으로 그리면 "공고 없음"으로
- * 읽힌다. 지역을 하나라도 아는 사업장이 있으면 그 지역 목록을 그대로 그린다 — 모르는 사업장 몫을 추측해 넓히지 않는다(AGENTS 3).
+ * 지역을 아는 사업장이 하나라도 있으면 그 지역 목록을 그대로 그리고, 모르는 사업장의 이름을 따로 낸다 — 그 몫을 추측해 다른 지역으로
+ * 넓히지 않는다(AGENTS 3). 이름은 바로 아래 목록·값 칸과 같은 이름이어야 고객이 어느 사업장인지 맞춘다 — eaT 상호, 없으면 사업장
+ * 목록 순서의 `N번 사업장`이다. 사업장 목록을 못 읽었으면 지역 응답의 순서(등록 순)로 센다.
  */
-function areaUnsetView(
-  response: BoardResponse,
+function uncheckedNames(
+  areas: NonNullable<BoardResponse['businessAreas']>,
   listed: MyBusinessesRead
-): Extract<WorkView, { kind: 'firm-unobserved' | 'business-checking' }> | null {
-  if (!(response.businessAreas ?? []).every((business) => business.source === 'unset')) return null;
-  return listed.kind === 'businesses' && allUnobserved(listed.response)
-    ? { kind: 'firm-unobserved' }
-    : { kind: 'business-checking' };
-}
-
-function allUnobserved(response: MyBusinessesV1Response): boolean {
-  return response.businesses.every((business) => business.supplier.kind === 'unobserved');
+): readonly string[] {
+  const ordered = listed.kind === 'businesses' ? listed.response.businesses : [];
+  return areas.flatMap((business, areaIndex) => {
+    if (business.source !== 'unset') return [];
+    const index = ordered.findIndex((entry) => entry.businessId === business.registeredBusinessId);
+    if (index < 0) return [`${areaIndex + 1}번 사업장`];
+    return [ordered[index]!.supplierLabel ?? `${index + 1}번 사업장`];
+  });
 }
 
 /**
@@ -100,13 +111,14 @@ async function loadBrowse(
   readBoard: (firm: string | null) => Promise<MyBidBoardRead>
 ): Promise<WorkPageView> {
   const read = await readBoard(firmId);
-  if (read.kind !== 'board') return { screen: { kind: read.kind }, browse: null };
+  if (read.kind !== 'board') return { screen: { kind: read.kind }, browse: null, checkingSome: [] };
   if (!('browse' in read.response) || read.response.browse === undefined)
-    return { screen: { kind: 'failed' }, browse: null };
+    return { screen: { kind: 'failed' }, browse: null, checkingSome: [] };
   const browse = read.response.browse;
   return {
     screen: presentWorkBoard(read.response, [{ supplierLabel: firmName(browse.firm) }]),
-    browse: presentBrowseLine(browse)
+    browse: presentBrowseLine(browse),
+    checkingSome: []
   };
 }
 
@@ -117,11 +129,12 @@ export async function loadWorkPage(dependencies: {
   readonly readBusinesses: () => Promise<MyBusinessesRead>;
 }): Promise<WorkPageView> {
   const target = browseTargetOf(dependencies.firm);
-  if (target.kind === 'invalid') return { screen: { kind: 'firm-not-found' }, browse: null };
+  if (target.kind === 'invalid')
+    return { screen: { kind: 'firm-not-found' }, browse: null, checkingSome: [] };
   try {
     if (target.kind === 'firm') return await loadBrowse(target.firmId, dependencies.readBoard);
-    return { screen: await loadOwn(dependencies), browse: null };
+    return { ...(await loadOwn(dependencies)), browse: null };
   } catch {
-    return { screen: { kind: 'failed' }, browse: null };
+    return { screen: { kind: 'failed' }, browse: null, checkingSome: [] };
   }
 }

@@ -20,6 +20,7 @@ import { myContactV1OperationRegistry } from "./v1/me/contact.operations";
 import { operatorContactSettingV1OperationRegistry } from "./v1/operator/contact-setting.operations";
 import { operatorAccountPassV1OperationRegistry } from "./v1/operator/account-pass.operations";
 import { operatorCustomerV1OperationRegistry } from "./v1/operator/customer.operations";
+import { operatorBusinessAreaV1OperationRegistry } from "./v1/operator/business-area.operations";
 import { operatorFirmV1OperationRegistry } from "./v1/operator/firm.operations";
 import { operatorFirmLedgerV1OperationRegistry } from "./v1/operator/firm-ledger.operations";
 import { operatorLearnedPickV1OperationRegistry } from "./v1/operator/learned-pick.operations";
@@ -79,5 +80,7 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...operatorAccountPassV1OperationRegistry,
   // 운영자가 고객(계정)을 찾고 한 명을 열어 이름을 붙인다(admin-area §6·§7, #384).
   ...operatorCustomerV1OperationRegistry,
+  // 운영자가 투찰 기록 없는 사업장의 넣을 공고 지역을 정하고, 지역 모르는 사업장을 할 일로 본다(#482).
+  ...operatorBusinessAreaV1OperationRegistry,
   ...healthOperationRegistry,
 ] as const);
