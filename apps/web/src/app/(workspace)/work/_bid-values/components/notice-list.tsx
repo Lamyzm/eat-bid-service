@@ -107,8 +107,14 @@ function GroupWithValues({
   readonly title: string;
   readonly tone: Tone;
 }) {
+  const first = group.values[0];
+  // 같은 날 같은 하한율 묶음이 여럿일 수 있어 건수만으로는 이름이 겹친다. 첫 사업장의 값(또는 까닭)을 붙여 묶음을 가른다.
+  const lead =
+    first === undefined
+      ? ''
+      : `, ${first.name} ${first.value === null ? first.reason : `${first.value}%`}`;
   return (
-    <section aria-label={`${title} ${formatCount(group.rows.length)}`}>
+    <section aria-label={`${title} ${formatCount(group.rows.length)}${lead}`}>
       <GroupHead title={title} count={group.rows.length} tone={tone} />
       <ul
         aria-label='사업장별 값'
