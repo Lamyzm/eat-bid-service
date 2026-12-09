@@ -159,7 +159,7 @@ describe("사업장 하나·eaT 공고 하나 값 use case", () => {
     expect(asked).toHaveLength(1);
     expect(asked[0]).toMatchObject({ searchText: BID_NO, eligibilityAreaCodeValueIds: null, itemAtoms: null, closesWithinHours: null });
     expect(ledger).toHaveLength(1);
-    expect(ledger[0]?.map((entry) => entry.method)).toEqual(["learned"]);
+    expect(ledger[0]?.map((entry) => [entry.method, entry.supplierPartyId])).toEqual([["learned", 1946n]]);
   });
 
   test("학습 맞춤이 다른 업체에 켜졌거나 꺼졌으면 값을 내지 않고 값을 받지 않는 사업장이라고 말한다", async () => {
