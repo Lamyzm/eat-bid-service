@@ -31,7 +31,7 @@ export function ForbiddenNotice() {
       await signOutAndDiscardAccountCache(client);
       router.refresh();
     } catch {
-      notifyFailure('로그아웃하지 못했어요.');
+      notifyFailure(customerStateCopy('cell.sign-out-failed').title);
       setPending(false);
     }
   }

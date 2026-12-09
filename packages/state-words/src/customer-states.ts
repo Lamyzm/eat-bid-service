@@ -39,6 +39,8 @@ export interface CustomerStateFacts {
   "eat.open-detail": undefined;
   "cell.read-failed": { readonly subject: string };
   "cell.save-failed": undefined;
+  "cell.sign-out-failed": undefined;
+  "cell.sign-out-unconfirmed": undefined;
 }
 
 export type CustomerStateCode = keyof CustomerStateFacts;
@@ -105,6 +107,8 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   "eat.open-detail": entry("eat.open-detail", { weight: "block", title: "eaT 공고 상세를 열어 주세요", art: "eat-open-detail", motion: "none", tone: "neutral" }),
   "cell.read-failed": entry("cell.read-failed", { weight: "cell", title: ({ subject }) => `${subject}${objectParticle(subject)} 불러오지 못했어요`, actions: [RETRY], art: "cell-read-failed", motion: "none", tone: "danger" }),
   "cell.save-failed": entry("cell.save-failed", { weight: "cell", title: "저장하지 못했어요", actions: [RETRY], art: "cell-save-failed", motion: "none", tone: "danger" }),
+  "cell.sign-out-failed": entry("cell.sign-out-failed", { weight: "cell", title: "로그아웃하지 못했어요", art: "cell-sign-out-failed", motion: "none", tone: "danger" }),
+  "cell.sign-out-unconfirmed": entry("cell.sign-out-unconfirmed", { weight: "cell", title: "로그아웃을 확인하지 못했어요", detail: () => ["새로고침해 주세요"], art: "cell-sign-out-unconfirmed", motion: "none", tone: "caution" }),
 });
 
 /** 그리는 쪽이 받는 글. 사실을 끼운 뒤라 문자열만 남는다. */
