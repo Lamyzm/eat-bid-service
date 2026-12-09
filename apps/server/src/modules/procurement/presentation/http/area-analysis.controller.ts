@@ -66,7 +66,8 @@ export class AreaAnalysisController {
       if (error instanceof RegisteredBusinessNotFound) throw new NotFoundException({ code: "NOT_FOUND" });
       if (error instanceof EligibilityAreaNotFound) throw new NotFoundException({ code: "ELIGIBILITY_AREA_NOT_FOUND" });
       if (error instanceof ProcurementDependencyUnavailable) {
-        throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
+        // 원인을 붙여야 필터가 분류형으로 남긴다. 응답 본문에는 실리지 않는다(#445).
+        throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" }, { cause: error });
       }
       throw error;
     }

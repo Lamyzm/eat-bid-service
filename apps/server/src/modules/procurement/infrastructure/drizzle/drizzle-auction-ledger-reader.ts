@@ -271,9 +271,19 @@ function instant(value: PostgresTimestamp, column: string): Temporal.Instant {
 }
 
 export function factOf(row: FactRow, withWinner = false): AuctionLedgerFactRecord {
+  return { ...roundFactOf(row, withWinner), supplierPartyId: bigintValue(row.supplier_party_id) };
+}
+
+/**
+ * 업체 칸을 뺀 회차 사실이다. 심화 분석은 명단이 없는 회차도 줄로 내므로 업체 id가 없을 수 있다 — 그 칸을 가짜 id로 채우지 않고 여기서
+ * 회차 칸만 만든다(#445: "0"을 채워 넘기면 양의 bigint 검사가 던져 화면 전체가 503이 됐다).
+ */
+export function roundFactOf(
+  row: Omit<FactRow, "supplier_party_id">,
+  withWinner = false,
+): Omit<AuctionLedgerFactRecord, "supplierPartyId"> {
   return {
     auctionAttemptId: bigintValue(row.auction_attempt_id),
-    supplierPartyId: bigintValue(row.supplier_party_id),
     openedAt: instant(row.opened_at, "opened_at"),
     organizationId: bigintValue(row.organization_id),
     organizationLabel: observedLabel(row.organization_label),
@@ -295,7 +305,7 @@ export function factOf(row: FactRow, withWinner = false): AuctionLedgerFactRecor
   };
 }
 
-function winnerPartyOf(row: FactRow): AuctionLedgerFactRecord["winnerParty"] {
+function winnerPartyOf(row: Omit<FactRow, "supplier_party_id">): AuctionLedgerFactRecord["winnerParty"] {
   if (row.winner_party_id === null) return null;
   return { supplierPartyId: bigintValue(row.winner_party_id), label: observedLabel(row.winner_label) };
 }
@@ -307,7 +317,7 @@ function soloBidOf(code: string | null): AuctionLedgerFactRecord["soloBid"] {
   return null;
 }
 
-function awardDecisionOf(row: FactRow): AuctionLedgerFactRecord["awardDecision"] {
+function awardDecisionOf(row: Omit<FactRow, "supplier_party_id">): AuctionLedgerFactRecord["awardDecision"] {
   const rate = observedBidRateValue(row.award_rate);
   if (row.award_supplier_party_id === null || rate === null) return null;
   return { supplierPartyId: bigintValue(row.award_supplier_party_id), awardedRate: rate };

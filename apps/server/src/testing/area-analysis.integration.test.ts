@@ -27,11 +27,16 @@ const openedSeed = `
   update mart.org_round_summary
      set opened_at = '2026-09-06T05:00:00Z', planned_amount = 990000.00
    where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8102;
+  update mart.org_round_summary
+     set opened_at = '2026-09-07T05:00:00Z'
+   where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8103;
 `;
 
 /**
  * 8101은 단독입찰 허용함, 8102는 허용안함이고 다른 업체(7702)가 하한 위 90.500 한 줄을 더 낸다 — 장부 통합 테스트와 같은 판이다.
  * 제한지역은 8101에 `15653 김해시`·`15000 경남/전체`, 8102에 `15653`만 붙인다. 고정되지 않은 새 해석 9111에는 붙이지 않는다.
+ * 8103은 개찰했지만 명단 줄이 하나도 없는 회차이고 `15653`이 붙는다 — 운영 하한 90% 공고의 약 11%가 이렇다. 업체 칸이 비는 이 줄을
+ * 가짜 업체 id로 채우면 양의 bigint 검사가 던져 지역 전체가 503이 됐다(#445).
  */
 const areaSeed = `
   insert into core.code_scheme (code_scheme_id, namespace, owner, version_policy, valid_time_policy)
@@ -43,7 +48,8 @@ const areaSeed = `
   values (7601, 7600, '001'), (7602, 7600, '002'), (7651, 7650, '15653'), (7652, 7650, '15000');
   insert into core.auction_revision_code_value (auction_revision_id, code_value_id, role)
   values (9101, 7601, 'solo_bid_method'), (9111, 7601, 'solo_bid_method'), (9102, 7602, 'solo_bid_method'),
-    (9101, 7651, 'eligibility_area'), (9101, 7652, 'eligibility_area'), (9102, 7651, 'eligibility_area');
+    (9101, 7651, 'eligibility_area'), (9101, 7652, 'eligibility_area'), (9102, 7651, 'eligibility_area'),
+    (9103, 7651, 'eligibility_area');
   insert into core.bid_submission
     (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal,
      source_supplier_account_id, supplier_party_id, submitted_at, amount, effective_amount,
@@ -88,7 +94,7 @@ describe("심화 분석 PostgreSQL 읽기", () => {
       const chosen = await read(null);
       // 내 업체는 8101 하나를 넣었고 거기 붙은 둘 중 시도 전체(15000)가 아니라 시군구(15653)를 고른다.
       expect(chosen.area).toEqual({ value: { codeValueId: 7651n, code: "15653", scheme: "eat:eligibility-area", label: null }, chosenBy: "most-submitted" });
-      expect(chosen.rows.map((row) => row.auctionAttemptId)).toEqual([8101n, 8102n]);
+      expect(chosen.rows.map((row) => row.auctionAttemptId)).toEqual([8101n, 8102n, 8103n]);
       // 고르개 목록은 내가 넣은 8101에 붙은 두 코드뿐이다. 넣지 않은 8102만의 코드는 없고, 같은 수면 코드 id 순이다.
       expect(chosen.submittedAreas.map(({ area, submitted }) => [area.code, submitted])).toEqual([["15653", 1], ["15000", 1]]);
 
@@ -102,7 +108,9 @@ describe("심화 분석 PostgreSQL 읽기", () => {
       expect(chosen.rows[0]).toEqual(ledgerRow);
 
       const response = areaAnalysisV1ResponseSchema.parse(toAreaAnalysisResponse(chosen));
-      expect(response.counts).toEqual({ rows: 2, awarded: 1, failed: 1, undetermined: 0 });
+      expect(response.counts).toEqual({ rows: 3, awarded: 1, failed: 1, undetermined: 1 });
+      // 명단 없는 8103은 업체 칸 없이 결과 모름 줄로 실린다. 업체 표에는 들어가지 않는다.
+      expect(response.rows[2]).toMatchObject({ auctionId: "8103", own: null, bidderCount: 0, outcome: { state: "undetermined" } });
       // 8102는 내가 넣지 않았고, 하한 위가 다른 업체 한 곳뿐인 단독입찰 허용안함 공고라 유찰이다.
       expect(response.rows[1]).toMatchObject({ auctionId: "8102", own: null, outcome: { state: "failed" } });
       // 7702는 8101에 하한 아래 89.002(하한미달), 8102는 유찰이다. 내 업체는 8101을 땄다. 넣은 공고 많은 순이다.
