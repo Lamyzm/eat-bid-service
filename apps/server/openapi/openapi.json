@@ -2541,6 +2541,38 @@
         ],
         "type": "object"
       },
+      "BidBoardBusinessArea": {
+        "additionalProperties": false,
+        "properties": {
+          "eligibilityAreas": {
+            "items": {
+              "$ref": "#/components/schemas/EligibilityArea"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "registeredBusinessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "source": {
+            "$ref": "#/components/schemas/BidBoardBusinessAreaSource"
+          }
+        },
+        "required": [
+          "registeredBusinessId",
+          "source",
+          "eligibilityAreas"
+        ],
+        "type": "object"
+      },
+      "BidBoardBusinessAreaSource": {
+        "enum": [
+          "past-bids",
+          "operator",
+          "unset"
+        ],
+        "type": "string"
+      },
       "BidBoardLearnedFirmCell": {
         "oneOf": [
           {
@@ -6474,6 +6506,13 @@
                     "$ref": "#/components/schemas/BidBoardBrowse"
                   }
                 ]
+              },
+              "businessAreas": {
+                "items": {
+                  "$ref": "#/components/schemas/BidBoardBusinessArea"
+                },
+                "maxItems": 50,
+                "type": "array"
               },
               "closesBeforeDate": {
                 "$ref": "#/components/schemas/KstDateText"
@@ -10929,6 +10968,16 @@
                 }
               ]
             }
+          },
+          {
+            "in": "query",
+            "name": "areaBasis",
+            "schema": {
+              "enum": [
+                "business"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -11003,7 +11052,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "관심 지역의 내일 자정 전 마감 하한율 90·88 공고마다 이번 달 맞춤과 전국 공식 금액을 한 번에 낸다. 요청하면 학습 맞춤 금액도 싣는다. 금액은 그 공고를 맡은 시장 자리의 워크스페이스에만 싣고 나머지 줄은 공고만 낸다.",
+        "summary": "관심 지역(또는 요청하면 계정 사업장의 지난 투찰 참가제한지역)의 30일 안 마감 하한율 90·88 공고마다 이번 달 맞춤과 전국 공식 금액을 한 번에 낸다. 요청하면 학습 맞춤 금액도 싣는다. 금액은 그 공고를 맡은 시장 자리의 워크스페이스에만 싣고 나머지 줄은 공고만 낸다.",
         "tags": [
           "내 계정과 조건"
         ]

@@ -26,6 +26,7 @@ import { DrizzleMorningHabitReader } from "../../modules/procurement/infrastruct
 import { DrizzleBidDisplayLedger } from "../../modules/procurement/infrastructure/drizzle/drizzle-bid-display-ledger";
 import type { BidDisplayLedger } from "../../modules/procurement/application/bid-display-ledger";
 import type { OperatorFirmReader } from "../../modules/procurement/application/operator-firm-reader";
+import type { BusinessAreaReader } from "../../modules/procurement/application/business-area-reader";
 import type { OperatorRecentFirmStore } from "../../modules/procurement/application/operator-recent-firm-store";
 import type { BusinessEatObservationStore } from "../../modules/procurement/application/business-eat-observation-store";
 import {
@@ -33,6 +34,7 @@ import {
   type BusinessEatObservationDatabase,
 } from "../../modules/procurement/infrastructure/drizzle/drizzle-business-eat-observation-store";
 import { DrizzleOperatorFirmReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
+import { DrizzleBusinessAreaReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-business-area-reader";
 import type { LearnedPickReader } from "../../modules/procurement/application/learned-pick-reader";
 import type { LearnedPickSwitchStore } from "../../modules/procurement/application/learned-pick-switch-store";
 import { DrizzleLearnedPickReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
@@ -102,6 +104,7 @@ import {
   MARKET_SEAT_ADMIN_STORE,
   SEAT_ASSIGNMENT_STORE,
   OPERATOR_FIRM_READER,
+  BUSINESS_AREA_READER,
   OPERATOR_RECENT_FIRM_STORE,
   LEARNED_PICK_READER,
   LEARNED_PICK_SWITCH_STORE,
@@ -133,6 +136,7 @@ export interface DatabaseModuleOverrides {
   readonly codeReader?: CodeReader;
   readonly bidDisplayLedger?: BidDisplayLedger;
   readonly operatorFirmReader?: OperatorFirmReader;
+  readonly businessAreaReader?: BusinessAreaReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly businessEatObservationStore?: BusinessEatObservationStore;
   readonly learnedPickReader?: LearnedPickReader;
@@ -338,6 +342,13 @@ export class DatabaseModule {
           overrides.operatorFirmReader ?? new DrizzleOperatorFirmReader(connection.database),
       },
       {
+        provide: BUSINESS_AREA_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): BusinessAreaReader =>
+          overrides.businessAreaReader
+            ?? new DrizzleBusinessAreaReader(connection.database),
+      },
+      {
         // 값 줄·build·모형 근거·입력 열 비교를 한 문장으로 읽는다. 읽기 스냅샷을 따로 잡지 않아도 한 build만 본다.
         provide: LEARNED_PICK_READER,
         inject: [DATABASE_CONNECTION],
@@ -384,6 +395,7 @@ export class DatabaseModule {
         MARKET_SEAT_ADMIN_STORE,
         SEAT_ASSIGNMENT_STORE,
         OPERATOR_FIRM_READER,
+        BUSINESS_AREA_READER,
         OPERATOR_RECENT_FIRM_STORE,
         BUSINESS_EAT_OBSERVATION_STORE,
         LEARNED_PICK_READER,
