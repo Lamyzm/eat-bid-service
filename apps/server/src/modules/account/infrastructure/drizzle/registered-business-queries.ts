@@ -25,7 +25,7 @@ import {
   rows,
   type AccountDatabase,
 } from "./account-sql";
-import { recordNewCustomerIfFirst } from "./new-customer-event-queries";
+import { recordNewCustomerIfFirst } from "./operator-event-queries";
 
 type BusinessRow = Readonly<{
   registered_business_id: string | bigint;
@@ -142,6 +142,21 @@ export async function readSupplierLabels(
     .map((row) => [identifier(row.supplier_party_id), row.supplier_label]));
 }
 
+/** 연결이 하나로 정해졌을 때만 상호를 낸다. 갈리거나 미관측이면 비운다 — 고르면 남의 상호가 운영 알림에 실린다. */
+async function eatFirmNameOf(database: AccountDatabase, business: RegisteredBusinessRecord): Promise<string | null> {
+  if (business.supplier.kind !== "linked") return null;
+  const labels = await readSupplierLabels(database, [business.supplier.supplierPartyId]);
+  return labels.get(business.supplier.supplierPartyId) ?? null;
+}
+
+/**
+ * 계정의 첫 살아 있는 사업장의 eaT 상호다. 운영 화면의 고객 이름 기본값과 같은 자리이고(`docs/product/admin-area.md` §9.1), 이용권 사건이 담는다.
+ */
+export async function firstBusinessEatFirmName(database: AccountDatabase, workspaceId: bigint): Promise<string | null> {
+  const [first] = await readBusinesses(database, workspaceId);
+  return first === undefined ? null : eatFirmNameOf(database, first);
+}
+
 async function readOne(
   database: AccountDatabase,
   workspaceId: bigint,
@@ -181,7 +196,7 @@ export async function registerBusiness(
     if (!created) return { kind: "already-registered" };
 
     const business = await readOne(transaction, input.workspaceId, identifier(created.registered_business_id));
-    await recordNewCustomerIfFirst(transaction, input.workspaceId, business);
+    await recordNewCustomerIfFirst(transaction, input.workspaceId, business, await eatFirmNameOf(transaction, business));
     return { kind: "registered", business };
   });
 }

@@ -1,0 +1,28 @@
+{
+  "name": "@eatbid/state-words",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist", "licenses"],
+  "exports": {
+    ".": {
+      "bun": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "prebuild": "pnpm --filter @eatbid/domain build",
+    "build": "tsc -p tsconfig.json",
+    "pretest": "pnpm --filter @eatbid/domain build",
+    "test": "bun test src && tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@eatbid/domain": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
