@@ -1,9 +1,6 @@
 {
   "$comment": "Web 폴더 꼴·import 그래프(ADR 0075)와 화면 토대(#240)의 옛 위반. 줄어들기만 한다 — 손으로 늘리지 않는다. 고쳐서 위반이 사라지면 `pnpm lint:web-boundaries -- --prune-baseline`으로 지운다.",
   "arbitrary-width": [
-    "apps/web/src/app/(workspace)/seats/_features/seat-actions/ui/seat-actions.tsx",
-    "apps/web/src/app/(workspace)/seats/_widgets/seats-frame.tsx",
-    "apps/web/src/app/(workspace)/seats/_widgets/seats-screen.tsx",
     "apps/web/src/shared/ui/dropdown-menu.tsx"
   ],
   "color-green-class": [],
@@ -16,10 +13,7 @@
     "apps/web/src/app/(auth)/login/_ui/login-screen-skeleton.tsx",
     "apps/web/src/app/(auth)/login/_ui/login-screen.tsx",
     "apps/web/src/app/(auth)/setup/_ui/setup-screen-skeleton.tsx",
-    "apps/web/src/app/(auth)/setup/_ui/setup-screen.tsx",
-    "apps/web/src/app/(workspace)/seats/_widgets/seats-frame.tsx",
-    "apps/web/src/app/(workspace)/seats/_widgets/seats-screen.tsx",
-    "apps/web/src/app/(workspace)/seats/error.tsx"
+    "apps/web/src/app/(auth)/setup/_ui/setup-screen.tsx"
   ],
   "kind-folder": [
     "apps/web/src/app/(auth)/login/_model/dev-login.test.ts",
@@ -45,13 +39,6 @@
     "apps/web/src/app/(auth)/setup/_ui/setup-screen.tsx",
     "apps/web/src/app/(workspace)/_model/session-gate.test.ts",
     "apps/web/src/app/(workspace)/_model/session-gate.ts",
-    "apps/web/src/app/(workspace)/seats/_features/grant-seat/ui/grant-seat-form.tsx",
-    "apps/web/src/app/(workspace)/seats/_features/seat-actions/ui/seat-actions.tsx",
-    "apps/web/src/app/(workspace)/seats/_lib/seat-text.test.ts",
-    "apps/web/src/app/(workspace)/seats/_lib/seat-text.ts",
-    "apps/web/src/app/(workspace)/seats/_widgets/seats-frame.tsx",
-    "apps/web/src/app/(workspace)/seats/_widgets/seats-screen-skeleton.tsx",
-    "apps/web/src/app/(workspace)/seats/_widgets/seats-screen.tsx",
     "apps/web/src/app/internal/cache/revalidate/_dispatch.test.ts",
     "apps/web/src/app/internal/cache/revalidate/_dispatch.ts",
     "apps/web/src/capabilities/account/account-hub-slot.tsx",
@@ -93,10 +80,6 @@
   "text-arbitrary-size": [
     "apps/web/src/app/(auth)/setup/_features/region-preference/ui/region-preference-card.tsx",
     "apps/web/src/app/(auth)/setup/_features/region-preference/ui/region-preview.tsx",
-    "apps/web/src/app/(workspace)/seats/_features/grant-seat/ui/grant-seat-form.tsx",
-    "apps/web/src/app/(workspace)/seats/_features/seat-actions/ui/seat-actions.tsx",
-    "apps/web/src/app/(workspace)/seats/_widgets/seats-frame.tsx",
-    "apps/web/src/app/(workspace)/seats/_widgets/seats-screen.tsx",
     "apps/web/src/entities/bid-figure/bid-figure-line.tsx",
     "apps/web/src/entities/floor-line/floor-entry-line.tsx",
     "apps/web/src/shared/ui/copy-value.tsx",

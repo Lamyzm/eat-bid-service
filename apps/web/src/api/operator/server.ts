@@ -1,4 +1,4 @@
-/** @module 책임: RSC가 요청 쿠키로 운영자 시장 자리 목록·업체 선택지·최근 본 업체·업체 장부를 읽는다. 운영자 데이터라 캐시하지 않는다. */
+/** @module 책임: RSC가 요청 쿠키로 운영자 고객 목록·고객 한 명·연락처 설정·업체 선택지·최근 본 업체·업체 장부를 읽는다. 운영자 데이터라 캐시하지 않는다. */
 import 'server-only';
 
 import type {
@@ -10,6 +10,13 @@ import { privateServerRequest } from '../_transport/private-server-request.serve
 import { privateServerHeavyRequest } from '../_transport/private-server-request.server';
 import { getOperatorContactSettingWith, type OperatorContactSettingRead } from './contact-setting';
 import {
+  getOperatorCustomerWith,
+  listOperatorCustomersWith,
+  type OperatorCustomerListInput,
+  type OperatorCustomerListRead,
+  type OperatorCustomerRead
+} from './customers';
+import {
   getOperatorFirmLedgerWith,
   type OperatorFirmLedgerInput,
   type OperatorFirmLedgerRead
@@ -19,23 +26,31 @@ import {
   searchOperatorFirmsWith,
   type OperatorRecentFirmsRead
 } from './firms';
-import { listOperatorMarketSeatsWith, type OperatorMarketSeatsRead } from './market-seats';
 
 export type {
   OperatorContactSettingRead,
+  OperatorCustomerListRead,
+  OperatorCustomerRead,
   OperatorFirmCandidate,
   OperatorFirmSearchV1Response,
   OperatorFirmLedgerRead,
-  OperatorMarketSeatsRead,
   OperatorRecentFirmsRead
 };
 
-export async function listOperatorMarketSeatsFromServer(): Promise<OperatorMarketSeatsRead> {
-  return await listOperatorMarketSeatsWith(privateServerRequest);
-}
-
 export async function listOperatorRecentFirmsFromServer(): Promise<OperatorRecentFirmsRead> {
   return await listOperatorRecentFirmsWith(privateServerRequest);
+}
+
+export async function listOperatorCustomersFromServer(
+  input: OperatorCustomerListInput
+): Promise<OperatorCustomerListRead> {
+  return await listOperatorCustomersWith(privateServerRequest, input);
+}
+
+export async function getOperatorCustomerFromServer(
+  workspaceId: string
+): Promise<OperatorCustomerRead> {
+  return await getOperatorCustomerWith(privateServerRequest, { workspaceId });
 }
 
 export async function getOperatorContactSettingFromServer(): Promise<OperatorContactSettingRead> {

@@ -83,11 +83,15 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/account-passes/{workspaceId}/cancellation",
       "/api/v1/operator/account-passes/{workspaceId}/extension",
       "/api/v1/operator/account-passes/{workspaceId}/termination",
+      // 운영자 고객 목록·고객 한 명·운영자가 붙이는 고객 이름이다(#384). 이름은 고객 아래 통째 교체 segment다.
+      "/api/v1/operator/contact-setting",
+      "/api/v1/operator/customers",
+      "/api/v1/operator/customers/{workspaceId}",
+      "/api/v1/operator/customers/{workspaceId}/name",
       // 운영자 시장 자리다(ADR 0071 결정 9). 자리 교체 뒤에도 운영자 전용이라 사장님 응답과 resource를 나눴다.
       // 연장·회수는 상태 변경 명령이라 자리 아래 동사 이름 segment다.
       // 운영자가 업체를 찾아 둘러보는 검색과 운영자 계정마다 남는 최근 본 업체다(#251).
       // 고객에게 보일 운영자 전화번호·입금 계좌 설정이다(#401). 조회와 통째 교체가 한 path다.
-      "/api/v1/operator/contact-setting",
       "/api/v1/operator/firms",
       "/api/v1/operator/firms/{supplierPartyId}/auction-ledger",
       "/api/v1/operator/learned-firm-designations",
@@ -147,6 +151,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyRegionPreference",
         "getOperatorAccountPass",
         "getOperatorContactSetting",
+        "getOperatorCustomer",
         "getOperatorFirmLedger",
         "getOrganizationAuctionLedger",
         "grantAccountPass",
@@ -161,6 +166,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listMyBusinesses",
         "listMyFilterCombinations",
         "listOpenAuctions",
+        "listOperatorCustomers",
         "listOperatorMarketSeats",
         "listOperatorRecentFirms",
         "listOperatorWorkspaces",
@@ -173,6 +179,7 @@ describe("canonical OpenAPI 산출물", () => {
         "recordOperatorRecentFirm",
         "registerMyBusiness",
         "relinkBusinessNumber",
+        "renameOperatorCustomer",
         "revokeMarketSeat",
         "revokeMyBusiness",
         "saveMyFilterCombination",

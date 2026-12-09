@@ -162,6 +162,42 @@
 - 새 글을 쓰면 [`ext-korean-humanizer`](../../.agents/skills/ext-korean-humanizer/SKILL.md)로 한 번 짚고, 낱말을 바꿀 때는 그 글을 찾는
   시험·e2e도 함께 grep한다. 리뷰는 [`REVIEW.md`](../../REVIEW.md) 1절 화면 문구 줄을 따른다.
 
+## 디자인 리뷰
+
+화면을 바꾸는 일은 이 절차를 거쳐야 PR이 열리고 병합된다. 기억이나 brief에 기대지 않도록 `pnpm workflow:pr`과 PR CI의
+`화면 PR 디자인 리뷰 기록` job이 같은 판정 함수(`tools/agent-workflow/design-review.mjs`)로 본문을 본다(#435).
+
+- **대상**: `apps/web/src` 아래의 `.tsx`·`.css`, Web의 `_ui` 폴더 전체, 확장의 `src/panel`과 `entrypoints/sidepanel`·`practice`,
+  화면 글 사전 `packages/state-words/src`. 시험(`*.test.*`·`*.spec.*`)과 `__fixtures__`만 바꾼 변경은 대상이 아니다.
+- **문구만 바꾼 작은 변경도 대상이다.** 줄 수로 "작다"를 가르면 경계 아래로 쪼개 피할 수 있고, 화면 글은 바로
+  `ext-korean-humanizer`가 봐야 하는 자리다. 닿지 않는 스킬은 `해당 없음 — 까닭` 한 줄로 끝난다. 예외 목록은 두지 않는다(ADR 0042).
+- **참고 조사가 첫 단계다.** 화면을 기획하거나 만들기 전에 한다. 먼저 이 화면이 푸는 문제를 한 문장으로 적는다.
+  그리고 시중 서비스가 같은 문제를 어떤 UI·기능으로 풀었는지 사례를 모은다. 다른 분야의 사례도 포함한다. 사례마다
+  "그들의 풀이 → 우리에게 옮길 것"을 한 줄로 적는다.
+  - 사례는 3~6개다. 사례마다 링크, 가져올 것, 가져오지 않을 것과 그 까닭을 적는다.
+  - 겉모양이 비슷한 화면만 모은 조사는 이 규칙을 채우지 못한다. 사례는 **같은 문제를 푼** 화면이어야 하고, 닮은 생김새는 사례가 될 까닭이 아니다.
+  - 디자인 뿌리는 토스증권 같은 국내 대기업 서비스다. 방향에 맞는 다른 사이트의 디자인·기능도 참고한다.
+    공식 디자인 시스템 문서와 실제 서비스 화면을 블로그 글보다 앞에 둔다.
+  - 다른 서비스를 베끼지 않는다. 옮기는 것은 풀이의 원리이고 그 서비스의 생김새·이름·그림이 아니다.
+  - 조사는 Artifact로 올리고 PR 본문 `참고 조사` 줄에 링크를 적는다. 기획 기록에도 같은 절을 둔다
+    ([`docs/product/decisions/README.md`](../../docs/product/decisions/README.md) "새 PDR 형식").
+  - 기존 화면의 문구·버그만 고치는 변경은 `참고 조사: 해당 없음 — 까닭`으로 적는다. 새 배치·새 기능·새 화면은 해당 없음이 아니다.
+- **리뷰어**: 화면을 만든 세션이 아닌 새 세션이나 서브에이전트가 한다. 만든 쪽의 채점은 통과만 돌려준다.
+- **스킬 다섯**을 리뷰어가 각각 연다: [`ext-interfaces`](../../.agents/skills/ext-interfaces/SKILL.md)(시각 마감),
+  [`ext-ui-ux-pro-max`](../../.agents/skills/ext-ui-ux-pro-max/SKILL.md)(화면 구조·UX 점검표),
+  [`web-design-guidelines`](.agents/skills/web-design-guidelines/SKILL.md)(웹 인터페이스 지침),
+  [`eatbid-web-accessibility`](../../.agents/skills/eatbid-web-accessibility/SKILL.md)(접근성),
+  [`ext-korean-humanizer`](../../.agents/skills/ext-korean-humanizer/SKILL.md)(화면 글). 여기에 독립 반증 리뷰(안이 왜 틀렸는지 찾기)를 더한다.
+- **막는 지적은 고친다.** 고친 뒤 다시 리뷰받고, 회차를 센다. 막지 않는 지적은 처리(고침·보류와 까닭)를 적는다.
+- **증거**: PC 1366×768에서 실제로 띄운 화면의 스크린샷을 남긴다. 시안을 만들었으면 Artifact로 올리고 링크를 적는다.
+- **기록 자리**: PR 본문의 `## 디자인 리뷰` 절이다(꼴은 [`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md)).
+  `참고 조사`(조사 Artifact나 사례 링크 하나 이상, 또는 `해당 없음 — 까닭`), `리뷰어`, `독립 리뷰 회차`(1 이상), 스킬 다섯 줄(각각 `통과`·`고침`·`해당 없음 — 까닭`으로 시작), `스크린샷(PC 1366×768)`,
+  `시안`(링크 또는 `없음 — 까닭`), `### 지적과 처리` 표(회차·지적·처리, 없으면 `지적 없음`)가 모두 있어야 한다.
+  `pnpm workflow:pr -- --body-file <절을 담은 파일>`로 넘긴다. 이미 연 PR이면 같은 명령이 본문을 바꾸고, CI는
+  실패한 job만 다시 돌리면(`gh run rerun <id> --failed`) 고친 본문으로 판정한다.
+- 게이트는 기록의 구조만 본다. 리뷰가 잘 됐는지는 사람이 보고, AI 지적은 advisory다(AGENTS 22).
+- 게이트 PR(#437) 병합 전에 연 PR은 건너뛴다. 그 뒤에 여는 PR부터 적용한다.
+
 ## 검증 명령
 
 변경 범위에 맞는 최소 명령을 루트에서 실행한다.

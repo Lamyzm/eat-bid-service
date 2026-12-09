@@ -11,6 +11,7 @@ import type { AccountRepository } from "../modules/account/application/account-r
 import type { RegionPreferenceRecord, RegionPreferenceRepository } from "../modules/account/application/region-preference-repository";
 import type { OpenAuctionReader, OpenAuctionRecord } from "../modules/procurement/application/open-auction-reader";
 import type { OperatorFirmMarketRecord, OperatorFirmReader } from "../modules/procurement/application/operator-firm-reader";
+import type { BusinessAreaReader } from "../modules/procurement/application/business-area-reader";
 import type { LearnedPickReader } from "../modules/procurement/application/learned-pick-reader";
 import type { LearnedPickSwitchStore } from "../modules/procurement/application/learned-pick-switch-store";
 import { kstMonth } from "../modules/procurement/domain/kst-month";
@@ -83,6 +84,7 @@ async function withServer(
     readonly learnedPickSwitchStore?: LearnedPickSwitchStore;
     /** 공고 배정이다. 주지 않으면 요청 워크스페이스(7)가 모든 공고를 맡았다. */
     readonly seatAssignmentStore?: SeatAssignmentStore;
+    readonly businessAreaReader?: BusinessAreaReader;
   },
   run: (server: Server) => Promise<void>,
 ): Promise<void> {
@@ -97,6 +99,7 @@ async function withServer(
     learnedPickReader: options.learnedPickReader,
     learnedPickSwitchStore: options.learnedPickSwitchStore,
     seatAssignmentStore: options.seatAssignmentStore ?? seatAssignmentStoreHeldBy(7n),
+    businessAreaReader: options.businessAreaReader,
     accountRepository,
     operatorGrantReader: options.grants,
     sessionAuthenticator: signedInSessionAuthenticator,
@@ -136,6 +139,39 @@ describe("오늘 투찰 HTTP 경계", () => {
       expect(response.status).toBe(200);
       expect(response.body).toEqual({ regionPreference: "unconfirmed", asOf: "2026-10-12T00:47:00Z", rows: [] });
     });
+  });
+
+  test("areaBasis=business면 관심 지역을 정하지 않았어도 사업장의 지난 투찰 지역으로 공고를 싣고, 사업장 지역은 그때만 싣는다", async () => {
+    const asked: (readonly bigint[] | null)[] = [];
+    const reader: OpenAuctionReader = {
+      listOpen: async (query) => {
+        asked.push(query.eligibilityAreaCodeValueIds);
+        return openAuctionReader.listOpen(query);
+      },
+    };
+    const businessAreaReader: BusinessAreaReader = {
+      read: async () => [{ registeredBusinessId: 31n, source: "past-bids", areas: kimhae.areas }],
+    };
+    await withServer(
+      { grants: notOperator, reader, businessAreaReader, preference: { areas: [], confirmedAt: null } },
+      async (server) => {
+        const response = await request(server).get(`${path}?areaBasis=business`);
+        expect(response.status).toBe(200);
+        expect(myBidBoardV1ResponseSchema.safeParse(response.body).success).toBe(true);
+        expect(response.body.regionPreference).toBe("confirmed");
+        expect(response.body.rows).toHaveLength(1);
+        expect(response.body.businessAreas).toEqual([{
+          registeredBusinessId: "31",
+          source: "past-bids",
+          eligibilityAreas: [{ codeValueId: "15653", code: "15653", scheme: "eat:eligibility-area", label: "경남/김해시" }],
+        }]);
+        expect(asked).toEqual([[15653n]]);
+        // query를 보내지 않은 옛 web에는 옛 응답 그대로다.
+        const old = await request(server).get(path);
+        expect(old.body).toEqual({ regionPreference: "unconfirmed", asOf: "2026-10-12T00:47:00Z", rows: [] });
+        expect((await request(server).get(`${path}?areaBasis=preference`)).status).toBe(400);
+      },
+    );
   });
 
   test("공고를 맡지 않은 워크스페이스는 운영자여도 공고만 받고 금액 칸이 비며, 까닭은 include=amount-access일 때만 싣는다", async () => {
