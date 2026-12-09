@@ -47,7 +47,8 @@ function counted(view: ReturnType<typeof saved>) {
 }
 
 function setup(api: Sql, clock: Clock) {
-  const store = new DrizzleAccountPassStore(drizzle({ client: api as never }) as unknown as SeatAssignmentDatabase);
+  const database = drizzle({ client: api as never });
+  const store = new DrizzleAccountPassStore(database as unknown as SeatAssignmentDatabase);
   return new AdministerAccountPasses(store, clock);
 }
 
@@ -230,6 +231,35 @@ describe("운영자 계정 이용권", () => {
       // 옮겨 온 줄은 운영자가 연 것이 아니라 취소 대상이 아니다.
       const view = await run(setup(api, systemClock).read(receiving));
       expect(view.passes.map((pass) => pass.cancelableUntil)).toEqual([null]);
+    });
+  }, 120_000);
+
+  test("같은 사업자번호를 늦게 등록한 계정도 연결 계정 결정 없이 발급·연장·일괄 연장을 받는다", async () => {
+    await withAccountDatabase(async ({ api }) => {
+      const operator = await principal(api);
+      const first = await workspace(api, "먼저 등록한 집");
+      const late = await workspace(api, "늦게 등록한 집");
+      await api.unsafe(`
+        insert into app.registered_business (workspace_id, business_number, registered_by_principal_id, registered_at)
+        values (${first}, '9000000016', ${operator}, '2026-12-01T00:00:00Z'),
+               (${late}, '9000000016', ${operator}, '2026-12-02T00:00:00Z')
+      `);
+      const use = setup(api, new MovableClock(at("2026-12-09T03:00:00Z")));
+      const grant = (workspaceId: bigint) => run(use.grant({
+        actorPrincipalId: operator, workspaceId, length: { kind: "months", months: 1 }, reason: "payment", payerName: null, memo: null,
+      }));
+
+      // 같은 번호는 막지 않는다 — 운영자가 고객 화면에서 보고 조치한다(#473).
+      expect((await grant(late)).kind).toBe("saved");
+      expect((await run(use.extend({
+        actorPrincipalId: operator, workspaceId: late, length: { kind: "months", months: 1 }, reason: "payment", payerName: null, memo: null,
+      }))).kind).toBe("saved");
+      expect((await grant(first)).kind).toBe("saved");
+      const bulk = await run(use.bulkExtend({
+        actorPrincipalId: operator, requestId: "8f9d6a52-1d2e-4a43-9a7e-6c3f7a0d0b11", workspaceIds: [first, late], months: 1,
+        reason: "payment", memo: null,
+      }));
+      expect(bulk.map((item) => [item.workspaceId, item.kind])).toEqual([[first, "extended"], [late, "extended"]]);
     });
   }, 120_000);
 

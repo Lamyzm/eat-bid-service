@@ -186,11 +186,11 @@ export function passSummary(history: AccountPassHistory, now: Temporal.Instant):
 }
 
 /**
- * 한 줄에 상태 하나다. 같은 번호가 맨 앞이다 — 운영자가 연결 계정을 정해야 풀리는 유일한 상태라서다. 그다음 사업장 사실(대조)이 이용권보다
- * 먼저다 — 이용권을 줘도 값이 안 나가는 까닭을 가리지 않는다.
+ * 한 줄에 상태 하나다. 사업장 사실(대조)이 이용권보다 먼저다 — 이용권을 줘도 값이 안 나가는 까닭을 가리지 않는다. 같은 번호는 상태가 아니다
+ * — 같은 번호여도 값을 막지 않으므로(#473) 값 상태를 그대로 보이고, 같은 번호인 다른 고객은 `sameNumberWorkspaceIds`가 따로 싣는다.
+ * `same-number`는 계약에 남아 있지만(배포 중 옛 web 호환) 이 판정은 내지 않는다.
  */
 export function businessStatus(business: OperatorCustomerBusinessRow, pass: OperatorPassStateRecord): OperatorBusinessStatusRecord {
-  if (business.sameNumberWorkspaceIds.length > 0) return "same-number";
   if (business.supplier.kind === "conflict") return "conflict";
   if (business.supplier.kind === "unobserved") return "unobserved";
   if (pass === "none") return "no-pass";

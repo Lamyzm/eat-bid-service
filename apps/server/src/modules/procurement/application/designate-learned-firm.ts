@@ -55,10 +55,10 @@ export class DesignateLearnedFirm {
         if (await this.workspaces.findWorkspaceName(transaction, input.workspaceId) === null) {
           throw new LearnedFirmWorkspaceNotFound(input.workspaceId);
         }
-        const account = await this.accounts.read(transaction, input.workspaceId);
+        // 번호 연결은 보지 않는다 — 같은 번호가 다른 계정에 있어도 이 계정의 업체를 지정할 수 있다(#473).
+        const account = await this.accounts.readForValues(transaction, input.workspaceId);
         const matching = account.businesses.filter((business) => business.supplierPartyId === input.supplierPartyId);
         if (matching.length === 0) return { kind: "rejected", rejection: { reason: "firm-not-registered" } };
-        if (!matching.some((business) => business.holds)) return { kind: "rejected", rejection: { reason: "firm-held-elsewhere" } };
         if (account.designation?.supplierPartyId === input.supplierPartyId) return { kind: "designated", designation: account.designation };
         const designation = await this.designations.designate(transaction, { ...input, cause: "operator", at });
         return { kind: "designated", designation };

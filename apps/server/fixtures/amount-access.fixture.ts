@@ -1,10 +1,10 @@
-// 금액 화면 use case 시험이 공고 배정 판정(ADR 0071 결정 9)을 DB 없이 고정하는 stub이다.
+// 금액 화면 use case 시험이 계정 이용권 판정(ADR 0089 결정 1)을 DB 없이 고정하는 stub이다.
 import type {
   AmountWithheldReason,
   AuctionAmountAccess,
   CheckAuctionAmountAccess,
 } from "../src/modules/entitlement/application/auction-amount-access";
-import type { SeatAssignmentStore } from "../src/modules/entitlement/application/seat-assignment-store";
+import type { AccountPassReader } from "../src/modules/entitlement/application/account-pass-store";
 
 export type AmountAccessGate = Pick<CheckAuctionAmountAccess, "forWorkspace">;
 
@@ -23,14 +23,14 @@ export function amountAccessGate(options: {
       const result = new Map<bigint, AuctionAmountAccess>();
       for (const id of input.auctionAttemptIds) {
         const reason = options.withheld?.get(id);
-        result.set(id, reason === undefined ? { kind: "granted", marketSeatId: 1n } : { kind: "withheld", reason });
+        result.set(id, reason === undefined ? { kind: "granted" } : { kind: "withheld", reason });
       }
       return result;
     },
   };
 }
 
-/** 모든 공고를 막는다. 자리가 없는 워크스페이스다. */
+/** 모든 공고를 막는다. 이용권이 없는 계정이다. */
 export function noSeatGate(): AmountAccessGate {
   return {
     forWorkspace: async (input) =>
@@ -39,24 +39,8 @@ export function noSeatGate(): AmountAccessGate {
 }
 
 /**
- * HTTP 시험용 배정 저장소다. `holder`가 있으면 그 워크스페이스가 어느 공고든 이미 확정 배정을 가진 것처럼 답하고, `null`이면 활성
- * 자리를 가진 워크스페이스가 없다. `seatHolders`는 활성 자리를 가진 워크스페이스다(맡은 곳과 다를 수 있다). 판정 규칙과 배정
- * use case는 실제 것을 그대로 지난다.
+ * HTTP 시험용 이용권 읽기다. `holders`에 든 계정만 지금 이용권이 있다. 판정 규칙(`CheckAuctionAmountAccess`)은 실제 것을 그대로 지난다.
  */
-export function seatAssignmentStoreHeldBy(
-  holder: bigint | null,
-  seatHolders: readonly bigint[] = holder === null ? [] : [holder],
-): SeatAssignmentStore {
-  const current = holder === null ? null : { assignmentId: 1n, workspaceId: holder, marketSeatId: 1n, kind: "confirmed" as const };
-  return {
-    holdsActiveSeat: async ({ workspaceId }) => seatHolders.includes(workspaceId),
-    readBasis: async ({ at }) => ({
-      basisObservationId: 1n,
-      situation: { at, hasItem: true, deadlineAt: null, coveringSeats: [], current },
-    }),
-    readCurrent: async () => current,
-    take: async () => undefined,
-    handOver: async () => undefined,
-    vacate: async () => undefined,
-  };
+export function accountPassReaderFor(holders: readonly bigint[]): AccountPassReader {
+  return { holdsActivePass: async ({ workspaceId }) => holders.includes(workspaceId) };
 }
