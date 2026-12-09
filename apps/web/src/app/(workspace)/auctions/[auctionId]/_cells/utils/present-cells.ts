@@ -45,8 +45,15 @@ export interface CellsArea {
   readonly current: boolean;
 }
 
+/** 센 조건 하나다. 조건 셋을 한 문장에 넣으면 숨이 차서 칩으로 따로 보이고, 문장은 "이 조건에 맞는 공고"로 받는다. */
+export interface CellsCondition {
+  readonly label: string;
+  readonly value: string;
+}
+
 export interface CellsView {
-  /** 무엇을 몇 건 셌는지다. */
+  readonly conditions: readonly CellsCondition[];
+  /** 조건에 맞는 공고를 몇 건 셌는지다. */
   readonly scope: readonly string[];
   /** 가운데 값 문장이다. 공고가 적어 가운데 값이 없으면 비어 있다. */
   readonly summary: readonly string[];
@@ -65,20 +72,27 @@ export type SchoolView =
 
 export type CellsSection =
   | { readonly kind: 'cells'; readonly view: CellsView }
-  | { readonly kind: 'empty'; readonly sentence: string }
+  | {
+      readonly kind: 'empty';
+      readonly conditions: readonly CellsCondition[];
+      readonly sentence: string;
+    }
   | { readonly kind: 'area-unknown' }
   | { readonly kind: 'floor-unknown' }
   | { readonly kind: 'failed' };
 
 export const EMPTY = '–';
 
-/** `subject`는 가운데 값이 어느 공고들의 값인지다(예: `이 지역 공고는`). 없으면 바로 앞 범위 문장의 공고를 받는다. */
+/**
+ * `subject`는 가운데 값이 어느 공고들의 값인지다(예: `이 지역 공고의 `). 없으면 바로 앞 범위 문장의 공고를 받는다. 두 문장은 늘 그런 값을
+ * 말하므로 같은 꼴(`…은 보통 …이에요`)로 쓴다.
+ */
 function summaryOf(statistics: ItemCellStatistics, subject = ''): string[] {
   const sentences = [
-    `${subject}기초금액이 보통 ${manWonText(statistics.medianBaseAmount.amount)}이에요.`
+    `${subject}기초금액은 보통 ${manWonText(statistics.medianBaseAmount.amount)}이에요.`
   ];
   if (statistics.medianBidderCount !== null)
-    sentences.push(`보통 ${groupDigits(statistics.medianBidderCount)}곳이 참여했어요.`);
+    sentences.push(`참여 업체는 보통 ${groupDigits(statistics.medianBidderCount)}곳이에요.`);
   return sentences;
 }
 
@@ -117,7 +131,7 @@ function rowsOf(result: CellsResult): CellsRow[] {
     const rounds = few.reduce((sum, cell) => sum + cell.roundCount, 0);
     rows.push({
       key: 'few',
-      label: `공고가 적은 품목 ${groupDigits(few.length)}가지`,
+      label: `그 밖의 품목(${groupDigits(few.length)}가지)`,
       isThisAuction: few.some((cell) => cell.matchesAuction),
       rounds: `${groupDigits(rounds)}건`,
       participation: EMPTY,
@@ -127,25 +141,28 @@ function rowsOf(result: CellsResult): CellsRow[] {
   if (result.unknownItemRoundCount > 0) {
     rows.push({
       key: 'unknown',
-      label: '품목 모름',
+      label: '품목 정보 없음',
       isThisAuction: false,
       rounds: `${groupDigits(result.unknownItemRoundCount)}건`,
       participation: EMPTY,
       baseAmount: EMPTY
     });
   }
-  rows.push(rowOf('all', '모든 품목', result.areaTotal, false));
+  rows.push(rowOf('all', '전체', result.areaTotal, false));
   return rows;
 }
 
-/** 센 범위의 앞부분이다. 칸은 지역과 하한율이 같은 공고에서 나누므로 둘을 함께 말한다. */
-function areaScope(result: CellsResult): string {
-  return `참가제한지역이 ${areaText(result.area)}이고 낙찰하한율이 ${floorRateText(result.floorRate.value)}%인 공고`;
+/** 칸은 참가제한지역과 하한율이 같은 공고에서 나누므로 두 조건은 늘 보인다. */
+function areaConditions(result: CellsResult): CellsCondition[] {
+  return [
+    { label: '참가제한지역', value: areaText(result.area) },
+    { label: '낙찰하한율', value: `${floorRateText(result.floorRate.value)}%` }
+  ];
 }
 
-function captionOf(result: CellsResult, computedAt: string | null): string {
-  const base = `${areaScope(result)}예요.`;
-  return computedAt === null ? base : `${base} ${computedAtText(computedAt)} 기준이에요.`;
+/** 표 이름이다. 숫자 옆 시각은 문장이 아니라 라벨(`… 기준`)로 쓴다. */
+function captionOf(computedAt: string | null): string {
+  return computedAt === null ? '품목별 공고' : `품목별 공고, ${computedAtText(computedAt)} 기준`;
 }
 
 function areasOf(result: CellsResult, auctionId: string): CellsArea[] {
@@ -163,18 +180,16 @@ function areasOf(result: CellsResult, auctionId: string): CellsArea[] {
 }
 
 function viewOf(result: CellsResult, auctionId: string, computedAt: string | null): CellsView {
-  const scopeHead = areaScope(result);
   const period = periodText(result.period);
   const own = result.cells.find((cell) => cell.matchesAuction) ?? null;
   if (own !== null && own.statistics !== null) {
-    const items =
-      own.items.kind === 'items' ? `품목이 ${itemsText(own.items)}인` : '품목 제한이 없는';
     return {
-      scope: [`${scopeHead} 중 ${items} 공고가 ${period} ${groupDigits(own.roundCount)}건 있었어요.`],
+      conditions: [...areaConditions(result), { label: '품목', value: itemsText(own.items) }],
+      scope: [`이 조건에 맞는 공고가 ${period} ${groupDigits(own.roundCount)}건 있었어요.`],
       summary: summaryOf(own.statistics),
       note: null,
       rows: rowsOf(result),
-      caption: captionOf(result, computedAt),
+      caption: captionOf(computedAt),
       areas: areasOf(result, auctionId)
     };
   }
@@ -182,16 +197,17 @@ function viewOf(result: CellsResult, auctionId: string, computedAt: string | nul
   const total = result.areaTotal;
   const note =
     own !== null
-      ? `이 공고와 품목이 같은 공고는 ${groupDigits(own.roundCount)}건이에요.`
+      ? `이 중 품목이 같은 공고는 ${groupDigits(own.roundCount)}건이에요.`
       : result.auctionItems === null
         ? null
-        : '이 공고와 품목이 같은 공고는 없어요.';
+        : '이 중 품목이 같은 공고는 없어요.';
   return {
-    scope: [`${scopeHead}가 ${period} ${groupDigits(total.roundCount)}건 있었어요.`],
-    summary: total.statistics === null ? [] : summaryOf(total.statistics, '이 지역 공고는 '),
+    conditions: areaConditions(result),
+    scope: [`이 조건에 맞는 공고가 ${period} ${groupDigits(total.roundCount)}건 있었어요.`],
+    summary: total.statistics === null ? [] : summaryOf(total.statistics, '이 지역 공고의 '),
     note,
     rows: rowsOf(result),
-    caption: captionOf(result, computedAt),
+    caption: captionOf(computedAt),
     areas: areasOf(result, auctionId)
   };
 }
@@ -206,14 +222,14 @@ export function presentSchool(layer: ItemCellOrganizationLayer | null): SchoolVi
     const copy = customerStateCopy('school.first-auction');
     return { kind: 'first', label: copy.label ?? copy.title };
   }
-  const period = periodText(layer.period, true);
+  // 날짜를 길게 읽으면 할 말(건수)이 뒤로 밀린다. 창은 개찰 달 앞 12달이라 "최근 1년"이고, 정확한 기간은 응답 계보에 남는다.
   if (layer.counts.roundCount === 0) {
-    return { kind: 'history', scope: `이 학교가 ${period} 낸 공고는 없어요.`, summary: [] };
+    return { kind: 'history', scope: '이 학교가 최근 1년 동안 낸 공고는 없어요.', summary: [] };
   }
   const statistics = layer.counts.statistics;
   return {
     kind: 'history',
-    scope: `이 학교는 ${period} 공고를 ${groupDigits(layer.counts.roundCount)}건 냈어요.`,
+    scope: `이 학교는 최근 1년 동안 공고를 ${groupDigits(layer.counts.roundCount)}건 냈어요.`,
     summary: statistics === null ? [] : summaryOf(statistics)
   };
 }
@@ -232,10 +248,24 @@ export function presentCells(
   if (result.areaTotal.roundCount === 0) {
     return {
       kind: 'empty',
-      sentence: `${areaScope(result)}가 ${periodText(result.period)} 없었어요.`
+      conditions: areaConditions(result),
+      sentence: `이 조건에 맞는 공고가 ${periodText(result.period)} 없었어요.`
     };
   }
   return { kind: 'cells', view: viewOf(result, auctionId, read.response.meta.build.computedAt) };
+}
+
+/** 지역 전체로 넓혔거나 조건에 맞는 공고가 없으면 품목 조건이 없으므로 층 제목도 "같은 지역"이다. */
+export function areaLayerTitle(section: CellsSection): string {
+  const conditions =
+    section.kind === 'cells'
+      ? section.view.conditions
+      : section.kind === 'empty'
+        ? section.conditions
+        : null;
+  if (conditions !== null && !conditions.some((condition) => condition.label === '품목'))
+    return '같은 지역';
+  return '같은 지역·같은 품목';
 }
 
 export interface CellsPanelView {

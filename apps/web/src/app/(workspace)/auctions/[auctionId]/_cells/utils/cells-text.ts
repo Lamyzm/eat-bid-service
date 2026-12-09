@@ -40,11 +40,11 @@ function monthText(date: string): { readonly year: string; readonly month: strin
   return { year: date.slice(0, 4), month: String(Number(date.slice(5, 7))) };
 }
 
-/** 칸 층의 석 달은 같은 해면 연도를 줄인다. 학교 층의 12달은 1월 공고면 한 해에 들어가 "올해"로 읽히므로 연도를 늘 적는다. */
-export function periodText(period: AnalysisPeriod, alwaysYear = false): string {
+/** 칸 층의 석 달은 같은 해면 연도를 줄인다. */
+export function periodText(period: AnalysisPeriod): string {
   const from = monthText(period.from);
   const to = monthText(period.to);
-  if (from.year === to.year && !alwaysYear) return `${from.month}월부터 ${to.month}월까지`;
+  if (from.year === to.year) return `${from.month}월부터 ${to.month}월까지`;
   return `${from.year}년 ${from.month}월부터 ${to.year}년 ${to.month}월까지`;
 }
 

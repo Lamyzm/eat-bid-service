@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { BANNED_COPY_RULES } from '@/app/(workspace)/auctions/[auctionId]/__fixtures__/banned-copy';
 import { itemCells } from '@/app/(workspace)/auctions/[auctionId]/__fixtures__/detail';
 import { itemsText, manWonText } from './cells-text';
-import { presentCells, presentCellsPanel, presentSchool } from './present-cells';
+import { areaLayerTitle, presentCells, presentCellsPanel, presentSchool } from './present-cells';
 
 function view(input: Parameters<typeof itemCells>[0] = {}) {
   const section = presentCells({ kind: 'cells', response: itemCells(input) }, '1');
@@ -14,33 +14,35 @@ function view(input: Parameters<typeof itemCells>[0] = {}) {
 describe('같은 지역·같은 품목 공고 판 조립', () => {
   test('이 공고 칸에 가운데 값이 있으면 그 칸의 공고 수·기초금액·참여를 문장으로 말한다', () => {
     const cells = view();
-    expect(cells.scope).toEqual([
-      '참가제한지역이 김해시이고 낙찰하한율이 90%인 공고 중 품목이 육류인 공고가 9월부터 11월까지 112건 있었어요.'
+    expect(cells.conditions).toEqual([
+      { label: '참가제한지역', value: '김해시' },
+      { label: '낙찰하한율', value: '90%' },
+      { label: '품목', value: '육류' }
     ]);
-    expect(cells.summary).toEqual(['기초금액이 보통 1,007만 원이에요.', '보통 68곳이 참여했어요.']);
+    expect(cells.scope).toEqual(['이 조건에 맞는 공고가 9월부터 11월까지 112건 있었어요.']);
+    expect(cells.summary).toEqual(['기초금액은 보통 1,007만 원이에요.', '참여 업체는 보통 68곳이에요.']);
     expect(cells.note).toBeNull();
-    expect(cells.caption).toBe(
-      '참가제한지역이 김해시이고 낙찰하한율이 90%인 공고예요. 12월 9일 오후 8시 기준이에요.'
-    );
+    expect(cells.caption).toBe('품목별 공고, 12월 9일 오후 8시 기준');
   });
 
   test('이 공고 칸이 작으면 지역 전체의 값임을 주어로 밝히고, 같은 품목 공고 수는 그 뒤에 따로 말한다', () => {
     const cells = view({ ownStatistics: false });
-    expect(cells.scope).toEqual([
-      '참가제한지역이 김해시이고 낙찰하한율이 90%인 공고가 9월부터 11월까지 198건 있었어요.'
+    expect(cells.conditions.map((condition) => condition.label)).toEqual([
+      '참가제한지역',
+      '낙찰하한율'
     ]);
-    expect(cells.summary[0]).toBe('이 지역 공고는 기초금액이 보통 981만 원이에요.');
-    expect(cells.note).toBe('이 공고와 품목이 같은 공고는 4건이에요.');
+    expect(cells.scope).toEqual(['이 조건에 맞는 공고가 9월부터 11월까지 198건 있었어요.']);
+    expect(cells.summary[0]).toBe('이 지역 공고의 기초금액은 보통 981만 원이에요.');
+    expect(cells.note).toBe('이 중 품목이 같은 공고는 4건이에요.');
   });
 
-  test('학교 층 12달이 한 해에 들어가는 1월 공고도 연도를 적는다', () => {
-    const response = itemCells();
-    const layer = response.organization;
-    if (layer === null) throw new Error('학교 층이 있어야 한다');
-    const january = { ...layer, period: { from: '2026-01-01', to: '2026-12-31' } };
-    expect(presentSchool(january)).toMatchObject({
-      scope: '이 학교는 2026년 1월부터 2026년 12월까지 공고를 14건 냈어요.'
-    });
+  test('층 제목은 품목 조건이 있을 때만 같은 품목을 말한다', () => {
+    const own = presentCells({ kind: 'cells', response: itemCells() }, '1');
+    const wide = presentCells({ kind: 'cells', response: itemCells({ ownStatistics: false }) }, '1');
+    if (own === null || wide === null) throw new Error('판이 나와야 한다');
+    expect(areaLayerTitle(own)).toBe('같은 지역·같은 품목');
+    expect(areaLayerTitle(wide)).toBe('같은 지역');
+    expect(areaLayerTitle({ kind: 'area-unknown' })).toBe('같은 지역·같은 품목');
   });
 
   test('품목별 표는 작은 칸을 한 줄로 모으고 품목 모름과 합계를 끝에 둔다', () => {
@@ -48,9 +50,9 @@ describe('같은 지역·같은 품목 공고 판 조립', () => {
     expect(rows.map((row) => row.label)).toEqual([
       '육류',
       '품목 제한 없음',
-      '공고가 적은 품목 1가지',
-      '품목 모름',
-      '모든 품목'
+      '그 밖의 품목(1가지)',
+      '품목 정보 없음',
+      '전체'
     ]);
     expect(rows[0]).toMatchObject({
       isThisAuction: true,
@@ -125,21 +127,21 @@ describe('같은 지역·같은 품목 공고 판 조립', () => {
   test('학교 층은 직전 12달 공고 수와 가운데 값을 말하고, 앞선 공고가 없을 때만 첫 공고 표지를 낸다', () => {
     expect(presentSchool(itemCells().organization)).toEqual({
       kind: 'history',
-      scope: '이 학교는 2025년 12월부터 2026년 11월까지 공고를 14건 냈어요.',
-      summary: ['기초금액이 보통 266만 원이에요.', '보통 4곳이 참여했어요.']
+      scope: '이 학교는 최근 1년 동안 공고를 14건 냈어요.',
+      summary: ['기초금액은 보통 266만 원이에요.', '참여 업체는 보통 4곳이에요.']
     });
     expect(presentSchool(itemCells({ schoolRounds: 3 }).organization)).toMatchObject({
       summary: []
     });
     expect(presentSchool(itemCells({ schoolRounds: 0 }).organization)).toEqual({
       kind: 'first',
-      label: '이 학교 첫 공고'
+      label: '첫 공고'
     });
     expect(
       presentSchool(itemCells({ schoolRounds: 0, schoolPriorRounds: 3 }).organization)
     ).toEqual({
       kind: 'history',
-      scope: '이 학교가 2025년 12월부터 2026년 11월까지 낸 공고는 없어요.',
+      scope: '이 학교가 최근 1년 동안 낸 공고는 없어요.',
       summary: []
     });
     expect(presentSchool(itemCells({ schoolRounds: null }).organization)).toBeNull();

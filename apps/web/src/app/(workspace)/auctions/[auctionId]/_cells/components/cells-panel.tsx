@@ -10,13 +10,14 @@ import { Icons } from '@/shared/ui/icons';
 
 import type {
   CellsArea,
+  CellsCondition,
   CellsPanelView,
   CellsRow,
   CellsSection,
   CellsView,
   SchoolView
 } from '../utils/present-cells';
-import { EMPTY } from '../utils/present-cells';
+import { areaLayerTitle, EMPTY } from '../utils/present-cells';
 
 const FOCUS = 'focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none';
 
@@ -90,7 +91,7 @@ function ItemTable({ view }: { readonly view: CellsView }) {
                 공고
               </th>
               <th scope='col' className='pr-3 pb-2 text-end font-semibold'>
-                보통 참여
+                보통 참여 업체 수
               </th>
               <th scope='col' className='pb-2 text-end font-semibold'>
                 보통 기초금액
@@ -127,6 +128,22 @@ function Areas({ areas }: { readonly areas: readonly CellsArea[] }) {
         </Link>
       ))}
     </nav>
+  );
+}
+
+/** 센 조건을 칩으로 보인다. 누르는 것이 아니라 읽는 표지다. */
+function Conditions({ conditions }: { readonly conditions: readonly CellsCondition[] }) {
+  return (
+    <ul aria-label='조건' className='flex flex-wrap gap-2'>
+      {conditions.map((condition) => (
+        <li
+          key={condition.label}
+          className='rounded-chip bg-muted px-2 py-0.5 text-label text-ink-2'
+        >
+          {condition.label} <span className='font-semibold text-ink-1'>{condition.value}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -174,6 +191,7 @@ function Body({ section }: { readonly section: CellsSection }) {
       return (
         <>
           {view.areas.length === 0 ? null : <Areas areas={view.areas} />}
+          <Conditions conditions={view.conditions} />
           <div className='grid gap-1'>
             {view.scope.map((sentence) => (
               <p key={sentence} className='text-label text-pretty text-ink-2'>
@@ -188,11 +206,16 @@ function Body({ section }: { readonly section: CellsSection }) {
       );
     }
     case 'empty':
-      return <EmptyState title={section.sentence} />;
+      return (
+        <>
+          <Conditions conditions={section.conditions} />
+          <EmptyState title={section.sentence} />
+        </>
+      );
     case 'area-unknown':
-      return <EmptyState title='이 공고의 참가제한지역을 몰라서 비슷한 공고를 고르지 못했어요.' />;
+      return <EmptyState title='참가제한지역 정보가 없어서 비슷한 공고를 표시할 수 없어요.' />;
     case 'floor-unknown':
-      return <EmptyState title='이 공고의 낙찰하한율을 몰라서 비슷한 공고를 고르지 못했어요.' />;
+      return <EmptyState title='낙찰하한율 정보가 없어서 비슷한 공고를 표시할 수 없어요.' />;
     case 'failed':
       return <ReadFailure subject='비슷한 공고' />;
   }
@@ -211,7 +234,7 @@ export function CellsPanel({ view }: { readonly view: CellsPanelView }) {
       {view.school === null ? null : <School school={view.school} />}
       <section aria-labelledby='cells-area-title' className='grid gap-3'>
         <h3 id='cells-area-title' className='text-label font-bold text-ink-2'>
-          같은 지역·같은 품목
+          {areaLayerTitle(view.section)}
         </h3>
         <Body section={view.section} />
       </section>
