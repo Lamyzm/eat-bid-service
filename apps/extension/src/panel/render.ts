@@ -4,7 +4,7 @@
  */
 import type { FillResult } from '../judge/amount-fill';
 import { formatBusinessNumber } from '../judge/eat-page';
-import { formatWon, type FillOrder, type NoValueReason, type PanelBody, type PanelView } from '../judge/panel-view';
+import { formatWon, type FillOrder, type NoValueReason, type PanelBody, type PanelView, type UpdateProgress } from '../judge/panel-view';
 
 /** 패널이 바깥에 부탁하는 일이다. 크롬 API는 진입점이 넘기고 panel 칸은 모른다. */
 export interface PanelActions {
@@ -164,6 +164,13 @@ function done(document: Document, result: FillResult): HTMLElement | null {
   return node;
 }
 
+const UPDATE_NOTE: Record<UpdateProgress, string | null> = {
+  idle: null,
+  fetching: null,
+  'not-yet': '아직 새 버전이 없어요. 잠시 뒤 다시 눌러 주세요',
+  failed: '확인하지 못했어요. 잠시 뒤 다시 눌러 주세요',
+};
+
 const NO_VALUE: Record<NoValueReason, string> = { 'outside-pass': '입금 확인 전', 'not-computed': '아직 계산 전이에요' };
 
 /** 상태마다 몸을 그린다. 번호는 #281 시안의 상태 번호다. */
@@ -172,15 +179,15 @@ function body(document: Document, view: PanelView, state: PanelBody, act: PanelA
     case 'checking':
       return [card(document, [title(document, '불러오는 중이에요')])];
     case 'update-required': {
-      // 받는 중에는 단추를 끄고 같은 자리에 진행을 쓴다. 스토어에 아직 새 버전이 없으면 다시 누를 수 있게 단추를 되살린다.
+      // 값이 안 나오는 까닭이 이 한 줄이라 다른 상태의 제목과 같은 크기로 둔다. 받는 중에는 단추를 끄고 글자로 진행을 보이며,
+      // 스토어에 아직 새 버전이 없거나 확인하지 못했으면 그 사실을 보조 줄로 쓰고 다시 누를 수 있게 단추를 되살린다.
       const fetching = state.progress === 'fetching';
-      const update = button(document, [fetching ? '받는 중이에요' : '업데이트'], act.update, 'primary full', 'panel-update');
+      const update = button(document, [fetching ? '받는 중이에요' : '새 버전 받기'], act.update, 'primary full', 'panel-update');
       update.disabled = fetching;
-      const note = state.progress === 'not-yet'
-        ? element(document, 'p', { className: 't', testId: 'panel-message' }, ['아직 새 버전이 없어요. 잠시 뒤 다시 눌러 주세요'])
-        : null;
+      const text = UPDATE_NOTE[state.progress];
+      const note = text === null ? null : element(document, 'p', { className: 'note', testId: 'panel-update-note' }, [text]);
       if (note !== null) note.setAttribute('role', 'status');
-      return [card(document, [warn(document, '새 버전이 필요해요', 'panel-warn'), note, update])];
+      return [card(document, [title(document, '새 버전이 필요해요'), note, update])];
     }
     case 'eatbid-sign-in': // 17
       return [card(document, [button(document, ['eatbid 로그인'], act.signIn, 'primary full')])];

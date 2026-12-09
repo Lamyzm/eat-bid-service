@@ -150,6 +150,11 @@ test('7 새 버전 필요: 서버가 이 확장 버전을 막음(#488)', async (
   const panel = await openPanelFor(browser, eat);
   await expect(panel.getByTestId('panel-update')).toBeVisible();
   await shoot('07-update-required', eat, panel);
+  // 압축 풀어 깐 시험 확장은 스토어 주소가 없어 새 버전을 받지 못한다. 누른 뒤의 안내 줄 화면이다.
+  await panel.getByTestId('panel-update').click();
+  await expect(panel.getByTestId('panel-update-note')).toBeVisible();
+  await expect(panel.getByTestId('panel-update')).toBeEnabled();
+  await shoot('07b-update-not-received', eat, panel);
   await control.request.get(`${siteOrigin}/__minimum`);
   await close(panel, eat, control);
 });

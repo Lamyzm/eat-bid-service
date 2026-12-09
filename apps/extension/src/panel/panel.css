@@ -101,9 +101,11 @@ main { display: flex; flex-direction: column; gap: 12px; }
 .btn .bn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .btn .bl { white-space: nowrap; flex: none; }
 .btn:focus-visible, .link:focus-visible { outline: 2px solid var(--eb-brand); outline-offset: 2px; }
+/* 누른 뒤 기다리는 단추(업데이트 받는 중)다. 색을 빼 눌리지 않는 상태로 보이고 hover도 받지 않는다. */
+.btn:disabled { background: var(--eb-press); color: var(--eb-ink-2); cursor: default; }
 @media (hover: hover) {
-  .btn.primary:hover { background: var(--eb-brand-strong); }
-  .btn.second:hover { background: var(--eb-press); }
+  .btn.primary:not(:disabled):hover { background: var(--eb-brand-strong); }
+  .btn.second:not(:disabled):hover { background: var(--eb-press); }
 }
 
 /* 넣은 뒤 대조: 판 없이 줄만 둔다. */
@@ -125,6 +127,7 @@ main { display: flex; flex-direction: column; gap: 12px; }
 .warn { display: flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 8px; background: var(--eb-caution-weak); font-size: var(--t-body); color: var(--eb-ink-1); }
 .empty .warn { background: none; padding: 0; min-height: auto; }
 .btn svg.out path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.empty .note { font-size: var(--t-body); color: var(--eb-ink-2); line-height: 1.5; }
 .kv { display: flex; justify-content: space-between; align-items: center; height: 36px; }
 .kv .k { color: var(--eb-ink-2); }
 

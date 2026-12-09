@@ -66,9 +66,10 @@ describe('서버가 옛 확장을 막을 때(#488)', () => {
     expect(panelView(answeredFacts).body).toEqual({ kind: 'update-required', progress: 'idle' });
   });
 
-  test('업데이트를 누른 뒤 스토어 답에 따라 받는 중과 아직 없음을 가른다', () => {
+  test('업데이트를 누른 뒤 스토어 답에 따라 받는 중·아직 없음·확인 못 함을 가른다', () => {
     expect(updateProgressOf('update_available')).toBe('fetching');
-    for (const status of ['no_update', 'throttled', 'failed', undefined]) expect(updateProgressOf(status)).toBe('not-yet');
+    expect(updateProgressOf('no_update')).toBe('not-yet');
+    for (const status of ['throttled', 'failed', undefined]) expect(updateProgressOf(status)).toBe('failed');
     const facts: PanelFacts = { compatibility: BLOCKED, reading: READING, session: undefined, update: 'not-yet' };
     expect(panelView(facts).body).toEqual({ kind: 'update-required', progress: 'not-yet' });
   });

@@ -59,10 +59,14 @@ test('서버가 이 확장 버전을 막으면 업데이트 안내만 보이고 
   const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702470-0' });
   const panel = await openPanelFor(browser, eat);
 
-  await expect(panel.getByTestId('panel-update')).toHaveText('업데이트');
-  await expect(panel.getByTestId('panel-warn')).toHaveText('새 버전이 필요해요');
+  await expect(panel.getByTestId('panel-update')).toHaveText('새 버전 받기');
+  await expect(panel.getByTestId('panel-message')).toHaveText('새 버전이 필요해요');
   await expect(panel.getByTestId('panel-value')).toHaveCount(0);
   expect(await fakeServerRequests(panel, siteOrigin)).toEqual([]);
+  // 시험 확장은 스토어에서 받을 수 없다. 누르면 받지 못했다는 안내가 보이고 단추는 다시 누를 수 있다.
+  await panel.getByTestId('panel-update').click();
+  await expect(panel.getByTestId('panel-update-note')).toBeVisible();
+  await expect(panel.getByTestId('panel-update')).toBeEnabled();
 
   // 스위치를 끄면 같은 패널이 다시 모을 때 값으로 돌아온다.
   await control.request.get(`${siteOrigin}/__minimum`);

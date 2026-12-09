@@ -18,15 +18,21 @@ import type { BidValueFact, BusinessMatch, CompatibilityFact, SessionFact } from
  */
 export type NoValueReason = 'outside-pass' | 'not-computed';
 
-/** 업데이트 단추를 누르기 전(`idle`), 스토어에서 받는 중(`fetching`), 스토어에 아직 새 버전이 없음(`not-yet`)이다. */
-export type UpdateProgress = 'idle' | 'fetching' | 'not-yet';
+/**
+ * 업데이트 단추를 누르기 전(`idle`), 스토어에서 받는 중(`fetching`), 스토어에 아직 새 버전이 없음(`not-yet`), 확인하지 못함(`failed`:
+ * 크롬이 너무 잦은 확인을 막았거나 오류, 또는 받는 중이 마감을 넘김)이다. 둘을 가르는 까닭은 실패를 "새 버전이 없다"로 말하면 사실이
+ * 아니어서다.
+ */
+export type UpdateProgress = 'idle' | 'fetching' | 'not-yet' | 'failed';
 
 /**
  * 크롬 `requestUpdateCheck`의 답을 진행으로 바꾼다. `update_available`이면 받는 중이고 다 받으면 background가 다시 띄운다.
- * `no_update`·`throttled`·실패는 지금 받을 새 버전이 없다는 뜻이다 — 사용자가 할 일은 잠시 뒤 다시 누르는 것 하나다.
+ * `no_update`만 스토어에 새 버전이 없다는 답이다. `throttled`·오류는 확인하지 못한 것이다. 어느 쪽이든 사용자가 할 일은 잠시 뒤 다시
+ * 누르는 것 하나다.
  */
 export function updateProgressOf(status: unknown): UpdateProgress {
-  return status === 'update_available' ? 'fetching' : 'not-yet';
+  if (status === 'update_available') return 'fetching';
+  return status === 'no_update' ? 'not-yet' : 'failed';
 }
 
 /** 시안(#281 B안)의 상태다. 학교 한 줄과 근거 줄은 #307 장부가 생기면 더한다 — 그 전에는 다른 값을 셈해 넣지 않는다. */

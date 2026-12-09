@@ -46,6 +46,9 @@ export interface PanelPorts {
  * 같은 내용은 한 줄로 모으지만, 화면이 바뀔 때마다 요청이 나가면 사장님 PC에서 eaT를 여는 만큼 쓰기가 생긴다. 못 남겼으면 다음
  * 모으기에서 다시 보낸다. 관측은 화면을 막지 않는다.
  */
+/** 스토어에서 새 버전을 받는 데 기다리는 마감이다. 확장 zip은 작아 보통 몇 초면 끝난다. */
+const UPDATE_DEADLINE_MS = 60_000;
+
 export function startPanel(root: Element, ports: PanelPorts): void {
   let generation = 0;
   let filledBidNo: string | undefined;
@@ -70,13 +73,29 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     return updateProgress === undefined ? filled : { ...filled, update: updateProgress };
   };
 
-  /** 누른 즉시 받는 중으로 그리고, 스토어 답이 오면 받는 중 또는 아직 없음으로 다시 그린다. 다시 모으기가 지운 화면은 건드리지 않는다. */
+  const redrawUpdate = () => {
+    if (complete === null) return;
+    draw(withFill(complete));
+    // 다시 그리면 DOM이 통째로 바뀌어 초점이 사라진다. 다시 누를 수 있는 단추면 초점을 돌려 키보드 사용자가 처음부터 찾지 않게 한다.
+    root.querySelector<HTMLButtonElement>('[data-testid="panel-update"]:not(:disabled)')?.focus();
+  };
+
+  /**
+   * 누른 즉시 받는 중으로 그리고, 스토어 답이 오면 받는 중·아직 없음·확인 못 함으로 다시 그린다. 받는 중은 새 버전을 다 받아 확장이
+   * 다시 뜨면 끝난다 — 그 신호가 오지 않을 수 있어 마감을 두고, 넘기면 확인 못 함으로 돌려 다시 누를 수 있게 한다.
+   */
   async function update(): Promise<void> {
     updateProgress = 'fetching';
-    if (complete !== null) draw(withFill(complete));
+    redrawUpdate();
     const status = await ports.updateExtension().catch(() => null);
     updateProgress = updateProgressOf(status);
-    if (complete !== null) draw(withFill(complete));
+    redrawUpdate();
+    if (updateProgress !== 'fetching') return;
+    setTimeout(() => {
+      if (updateProgress !== 'fetching') return;
+      updateProgress = 'failed';
+      redrawUpdate();
+    }, UPDATE_DEADLINE_MS);
   }
 
   async function collect(): Promise<void> {
