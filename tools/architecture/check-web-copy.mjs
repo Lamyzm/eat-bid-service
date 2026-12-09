@@ -42,8 +42,9 @@ function baselineAtBase() {
 
 const baselineFile = path.join(repoRoot, COPY_BASELINE_PATH);
 let baseline = parseBaseline(readText(baselineFile));
-// 확장 사이드 패널도 사장님이 읽는 화면이라 같은 사전으로 본다(#329). 옛 위반이 없어 기준 목록에 오르지 않는다.
-const SOURCE_ROOTS = ["apps/web/src", "apps/extension/src"];
+// 확장 사이드 패널도 사장님이 읽는 화면이라 같은 사전으로 본다(#329). 상태 사전 패키지는 web·확장이 그대로 그리는 글이라 함께 본다
+// (state-words §1 결정 7, #381). 둘 다 옛 위반이 없어 기준 목록에 오르지 않는다.
+const SOURCE_ROOTS = ["apps/web/src", "apps/extension/src", "packages/state-words/src"];
 const reports = SOURCE_ROOTS.map((sourceRoot) => inspectWebCopy({ repoRoot, sourceRoot }));
 const report = { findings: reports.flatMap((item) => item.findings), fileCount: reports.reduce((sum, item) => sum + item.fileCount, 0) };
 const comparison = compareBaseline(report.findings, baseline, RULES);

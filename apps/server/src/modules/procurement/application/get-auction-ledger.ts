@@ -17,6 +17,7 @@ import { organizationId as toOrganizationId } from "../domain/organization-id";
 import type { AuctionLedgerFactRecord, AuctionLedgerReader, LearnedPickEnablementInterval } from "./auction-ledger-reader";
 import {
   AUCTION_LEDGER_CALCULATION_VERSION,
+  beforePassOf,
   eatbidOf,
   insidePass,
   ledgerRow,
@@ -35,6 +36,8 @@ export type AuctionLedgerScope =
     readonly registeredBusinessId: bigint;
     readonly fromMonth: KstMonth;
     readonly throughMonth: KstMonth;
+    /** 참이면 이용권 밖 줄에 이용권 전 값을 싣는다(`include=before-pass`, #394). */
+    readonly withBeforePass: boolean;
   }
   | {
     readonly kind: "organization";
@@ -121,13 +124,17 @@ export class GetAuctionLedger {
       openedBefore: earlier(monthStart(shiftKstMonth(window.throughMonth, 1)), asOf),
     };
     const read = await this.snapshot.run((handle) => this.readSnapshot(handle, input, range));
-    const lookups = await this.lookups(read);
+    const withBeforePass = input.scope.kind === "business" && input.scope.withBeforePass;
+    const lookups = await this.lookups(read, withBeforePass);
     const byParty = new Map<bigint, LinkedBusiness[]>();
     for (const business of read.linked) byParty.set(business.supplierPartyId, [...byParty.get(business.supplierPartyId) ?? [], business]);
     const rows = read.facts.flatMap((fact) => {
       const passed = insidePass(read.enablements, fact.supplierPartyId, kstMonthOf(fact.openedAt));
-      const eatbid = eatbidOf(fact, passed, lookups.byParty.get(fact.supplierPartyId)?.get(fact.auctionAttemptId));
-      return (byParty.get(fact.supplierPartyId) ?? []).map((business) => ledgerRow(fact, business.registeredBusinessId, eatbid));
+      const lookup = lookups.byParty.get(fact.supplierPartyId)?.get(fact.auctionAttemptId);
+      const eatbid = eatbidOf(fact, passed, lookup);
+      const beforePass = withBeforePass ? beforePassOf(fact, passed, lookup) : undefined;
+      return (byParty.get(fact.supplierPartyId) ?? [])
+        .map((business) => ledgerRow(fact, business.registeredBusinessId, eatbid, beforePass));
     });
     return {
       asOf,
@@ -191,17 +198,17 @@ export class GetAuctionLedger {
   }
 
   /**
-   * 학습 값은 이용권 안이고 하한율 90인 회차만 묻는다 — 그 밖의 회차는 값이 있어도 내지 않는다. 값 읽기가 실패하면 503이다. "계산 안
-   * 됨"으로 삼키면 값이 있는 공고를 없다고 말한다(AGENTS 3).
+   * 학습 값은 하한율 90인 회차만, 이용권 전 값을 묻지 않았으면 이용권 안 회차만 묻는다 — 그 밖의 회차는 값이 있어도 내지 않는다. 값
+   * 읽기가 실패하면 503이다. "계산 안 됨"으로 삼키면 값이 있는 공고를 없다고 말한다(AGENTS 3).
    */
-  private async lookups(read: SnapshotFacts): Promise<{
+  private async lookups(read: SnapshotFacts, withBeforePass: boolean): Promise<{
     readonly byParty: ReadonlyMap<bigint, ReadonlyMap<bigint, LearnedPickLookup>>;
     readonly valueBuild: AuctionLedgerRecord["learnedValueBuild"];
   }> {
     const wanted = new Map<bigint, Set<bigint>>();
     for (const fact of read.facts) {
       if (fact.floorRate !== LEARNED_PICK_FLOOR_RATE) continue;
-      if (!insidePass(read.enablements, fact.supplierPartyId, kstMonthOf(fact.openedAt))) continue;
+      if (!withBeforePass && !insidePass(read.enablements, fact.supplierPartyId, kstMonthOf(fact.openedAt))) continue;
       wanted.set(fact.supplierPartyId, (wanted.get(fact.supplierPartyId) ?? new Set()).add(fact.auctionAttemptId));
     }
     const byParty = new Map<bigint, ReadonlyMap<bigint, LearnedPickLookup>>();

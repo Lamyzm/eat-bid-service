@@ -95,7 +95,7 @@ flowchart LR
 ## 계약 권위와 강제 경로
 
 `packages/domain`은 의미와 불변식, `packages/contracts`는 canonical/public Zod wire,
-`packages/db`는 Drizzle DDL, reviewed source parser/fingerprint와 known-column Pydantic은 eaT 원본 shape의 권위다. normalized Pydantic만
+`packages/db`는 Drizzle DDL, `packages/state-words`는 web·확장이 함께 그리는 상태 글·그림 열쇠, reviewed source parser/fingerprint와 known-column Pydantic은 eaT 원본 shape의 권위다. normalized Pydantic만
 versioned JSON Schema에서 생성한다. application `AuctionRecord`는 DB row와 public JSON 사이의 내부
 port이고, 공개 응답은 Zod에서 추론한 `AuctionV1Response`다. Argo Workflows의 dataplane은 generated
 ingestion contract를 검증한 뒤 product server HTTP를 거치지 않고 제한된 DB role로 PostgreSQL에

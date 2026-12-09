@@ -25,7 +25,8 @@ async function ReviewLoader({ searchParams }: Props) {
     // 오늘(KST)은 요청 시각의 함수다. 컴포넌트 안에서 시계를 부르지 않고 여기서 한 번 정한다.
     today: systemClock.now().toZonedDateTimeISO('Asia/Seoul').toPlainDate().toString(),
     readBusinesses: listMyBusinessesFromServer,
-    readLedger: getBusinessAuctionLedgerFromServer
+    // 성적 화면만 이용권 전 달을 그리므로 여기서만 그 값을 함께 받는다(#394).
+    readLedger: (input) => getBusinessAuctionLedgerFromServer({ ...input, includeBeforePass: true })
   });
   return <ReviewScreen view={view} />;
 }

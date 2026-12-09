@@ -1,13 +1,14 @@
 /**
  * @module 책임: 달별 낙찰 그림과 같은 숫자를 접힌 표(달·내 값·eatbid 값·하한 위 비율)로 그리고, 달마다 결과 화면의 그 달로 가는 고리를
- * 둔다. 그림을 못 보는 사람과 금액까지 보려는 사람이 같은 숫자를 읽는 자리다.
+ * 둔다. 그림을 못 보는 사람과 금액까지 보려는 사람이 같은 숫자를 읽는 자리다. 입금 확인 전 달은 미리 계산해 둔 값으로 견준 숫자를
+ * `이용권 전` 표지와 함께 싣는다(#394).
  */
 import Link from 'next/link';
 
 import { formatCount } from '@/shared/lib/number-format';
 
 import type { WinTally } from '@/app/(workspace)/review/_utils/report-numbers';
-import { gapText, type TrendMonth, type TrendView } from '../utils/present-trend';
+import { BEFORE_PASS_WORD, gapText, type TrendMonth, type TrendView } from '../utils/present-trend';
 
 function Tally({ tally }: { readonly tally: WinTally }) {
   return (
@@ -42,10 +43,23 @@ function MonthRow({ cell }: { readonly cell: TrendMonth }) {
             <Tally tally={cell.ours} />
           </td>
         </>
-      ) : (
+      ) : cell.beforePass === null ? (
         <td colSpan={2} className='text-end text-ink-2'>
           {gapText(cell.gap)}
         </td>
+      ) : (
+        <>
+          <td className='text-end'>
+            <Tally tally={cell.beforePass.mine} />
+          </td>
+          {/* 실제 받은 값이 아니라 옅은 바탕과 말로 가르고, 위 합계에도 넣지 않는다(#394). */}
+          <td data-slot='before-pass-cell' className='bg-brand-weak/50 text-end'>
+            <span className='mr-2 rounded-chip bg-card px-1.5 py-0.5 font-semibold text-ink-2'>
+              {BEFORE_PASS_WORD}
+            </span>
+            <Tally tally={cell.beforePass.ours} />
+          </td>
+        </>
       )}
       <td className='pr-4 text-end'>
         {cell.floorAbove.percentText === null ? (
