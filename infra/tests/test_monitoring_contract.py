@@ -8,7 +8,7 @@ from typing import Any
 
 from conftest import ManifestSet
 from eatbid.monitoring.cluster_explanations import CRON_IMPACTS
-from eatbid.monitoring.expectations import EXPECTATIONS
+from eatbid.monitoring.expectations import EXPECTATIONS, REPLAY_DEADLINE
 from eatbid.monitoring.report_schedule import (
     POLL_OPEN_EVERY_MINUTES,
     POLL_OPEN_HOURS,
@@ -108,6 +108,18 @@ def test_학습_맞춤_값_지연_기대의_회차_시각은_값_예약과_같�
     assert lag.parameters["slot_times"] == expected
     assert lag.parameters["grace"] == "2 hours"
     assert cron["spec"]["workflowSpec"]["activeDeadlineSeconds"] == 2 * 60 * 60
+
+
+def test_학습_맞춤_값_지연_기대가_믿는_replay_실행_상한은_replay_예약의_상한과_같다(
+    manifests: ManifestSet,
+) -> None:
+    """왜: replay 발행 시각은 시작 시각이라, 기대는 상한보다 앞선 replay만 "회차 때 보였다"고 본다(#388). replay 상한을
+    늘리고 이 값을 두면 커밋 전 replay를 다시 기대해 거짓 경보가 돌아온다."""
+    cron = manifests.named("CronWorkflow", "eatbid-replay-advance")
+    hours = cron["spec"]["workflowSpec"]["activeDeadlineSeconds"] / 3600
+    assert REPLAY_DEADLINE == f"{hours:g} hours"
+    lag = next(item for item in EXPECTATIONS if item.key == "learned-pick-value-lag")
+    assert lag.parameters["replay_deadline"] == REPLAY_DEADLINE
 
 
 def test_모든_CronWorkflow는_실패했을_때_사람에게_할_영향_문장을_갖는다(

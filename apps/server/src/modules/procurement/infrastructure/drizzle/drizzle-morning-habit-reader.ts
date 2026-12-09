@@ -104,6 +104,7 @@ function instant(value: PostgresTimestamp): Temporal.Instant {
 
 const ratioOf = (text: string) => floorRelativeRatio(canonicalDecimal(text, FLOOR_RELATIVE_RATIO_SCALE));
 
+// @plan-waiver large-result owner=#375 reason="아침 갱신은 업체의 지난 투찰 전부를 서버에서 다시 줄이는 집계라 행이 많다" moveTrigger="운영 pg_stat_statements 평균 3초 초과 또는 결과 30만 행 초과면 mart로 옮김(docs/operations/read-plan-check.md)"
 export class DrizzleMorningHabitReader implements MorningHabitReader {
   async findMarketRounds(snapshot: TransactionHandle, query: HabitQuery): Promise<readonly HabitMarketRoundRecord[]> {
     // 빈 목록으로 `any('{}')`를 던지면 한 행도 안 맞는 스캔을 돈다. 사업자가 없으면 시장도 없다.

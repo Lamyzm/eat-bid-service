@@ -15,7 +15,7 @@ from eatbid.monitoring.status_cluster import (
     DEPLOYMENTS_PATH,
     PODS_PATH,
     PVC_PATH,
-    parse_quantity,
+    node_disk,
     short_image,
 )
 from eatbid.monitoring.status_collect import (
@@ -31,6 +31,7 @@ from eatbid.monitoring.status_collect import (
 from eatbid.monitoring.status_facts import (
     CrawlerFacts,
     DatabaseFacts,
+    NodeDisk,
     PublicationFacts,
     Unavailable,
 )
@@ -47,6 +48,7 @@ _행: dict[str, Sequence[Mapping[str, Any]]] = {
             "succeeded": 68,
             "failed": 1,
             "running": 1,
+            "unfinished": 0,
             "published": 1204,
             "average_duration": timedelta(minutes=7),
             "longest_duration": timedelta(minutes=36),
@@ -103,7 +105,13 @@ _클러스터: dict[str, Sequence[Mapping[str, Any]]] = {
         },
     ],
     PVC_PATH: [
-        {"metadata": {"name": "pgdata"}, "status": {"capacity": {"storage": "20Gi"}}}
+        {
+            "metadata": {
+                "name": "pgdata",
+                "annotations": {"volume.kubernetes.io/selected-node": "eatbid-k3s"},
+            },
+            "status": {"capacity": {"storage": "2Gi"}},
+        }
     ],
     APPLICATIONS_PATH: [
         {
@@ -127,6 +135,30 @@ def _목록(path: str) -> Sequence[Mapping[str, Any]]:
     return _클러스터[path]
 
 
+def _시료(metric: str, mount: str, value: int, node: str = "eatbid-k3s") -> Mapping[str, Any]:
+    return {
+        "metric": {"__name__": metric, "node": node, "mountpoint": mount},
+        "value": [1796751221, str(value)],
+    }
+
+
+def _지표(promql: str) -> Mapping[str, Any]:
+    """운영 node-exporter 응답 꼴(2026-12-09 victoria-metrics). 노드 선택자가 질의에 들어가야 값을 준다."""
+    assert 'node="eatbid-k3s"' in promql, promql
+    metric = promql.split("{", 1)[0]
+    values = {
+        "node_filesystem_avail_bytes": {"/": 160 * 1024**3, "/boot": 700 * 1024**2},
+        "node_filesystem_size_bytes": {"/": 290 * 1024**3, "/boot": 900 * 1024**2},
+    }[metric]
+    return {
+        "status": "success",
+        "data": {
+            "resultType": "vector",
+            "result": [_시료(metric, mount, value) for mount, value in values.items()],
+        },
+    }
+
+
 def test_DB와_클러스터와_백업에서_구획마다_사실을_모은다() -> None:
     보고 = collect_status_report(
         environment="prod",
@@ -137,6 +169,7 @@ def test_DB와_클러스터와_백업에서_구획마다_사실을_모은다() -
             list_resources=_목록,
             probe_http=lambda url: 200 if "server" in url else 503,
             newest_backup=lambda: _지금 - timedelta(minutes=13),
+            query_metrics=_지표,
         ),
         problems=(),
     )
@@ -154,7 +187,12 @@ def test_DB와_클러스터와_백업에서_구획마다_사실을_모은다() -
     assert 보고.publication == PublicationFacts(1, 58, 60, 2, 1)
     assert 보고.database == DatabaseFacts(
         size_bytes=5 * 1024**3,
-        volume_bytes=20 * 1024**3,
+        disk=NodeDisk(
+            node="eatbid-k3s",
+            mountpoint="/",
+            available_bytes=160 * 1024**3,
+            size_bytes=290 * 1024**3,
+        ),
         last_backup_at=_지금 - timedelta(minutes=13),
     )
     assert not isinstance(보고.backend, Unavailable)
@@ -184,7 +222,9 @@ def test_클러스터_읽기가_막혀도_DB_구획은_채우고_막힌_구획�
         slot=_자리,
         now=_지금,
         run_query=_질의,
-        sources=StatusSources(list_resources=막힌_목록, probe_http=끊긴_HTTP),
+        sources=StatusSources(
+            list_resources=막힌_목록, probe_http=끊긴_HTTP, query_metrics=_지표
+        ),
         problems=(),
     )
 
@@ -196,7 +236,7 @@ def test_클러스터_읽기가_막혀도_DB_구획은_채우고_막힌_구획�
     )
     assert isinstance(보고.deploy, Unavailable)
     assert 보고.database.size_bytes == 5 * 1024**3
-    assert isinstance(보고.database.volume_bytes, Unavailable)
+    assert isinstance(보고.database.disk, Unavailable)
     assert 보고.database.last_backup_at == Unavailable("백업 조회 수단 없음")
 
 
@@ -220,22 +260,68 @@ def test_DB_질의가_깨지면_크롤러와_발행은_확인_못_함이다() ->
     assert 보고.database.size_bytes == Unavailable("RuntimeError: connection lost")
 
 
-@pytest.mark.parametrize(
-    ("text", "size"),
-    [
-        ("2Gi", 2 * 1024**3),
-        ("500Mi", 500 * 1024**2),
-        ("10G", 10 * 1000**3),
-        ("1024", 1024),
-    ],
-)
-def test_PVC_용량_표기를_바이트로_읽는다(text: str, size: int) -> None:
-    assert parse_quantity(text) == size
+def test_정시_수집_질의는_회차의_실행_중_기준_시각을_한_시간_앞으로_넘긴다() -> None:
+    받은: dict[str, Any] = {}
+
+    def 기록(sql: str, parameters: Mapping[str, Any]) -> Sequence[Mapping[str, Any]]:
+        if sql == CRAWLER_RUNS_SQL:
+            받은.update(parameters)
+        return _행[sql]
+
+    collect_status_report(
+        environment="prod",
+        slot=_자리,
+        now=_지금,
+        run_query=기록,
+        sources=StatusSources(),
+        problems=(),
+    )
+
+    assert 받은["running_since"] == _지금 - timedelta(hours=1)
 
 
-def test_읽을_수_없는_용량_표기는_어림하지_않고_실패한다() -> None:
-    with pytest.raises(ValueError):
-        parse_quantity("1.5Gi")
+def test_지표_조회_수단이_없으면_디스크는_확인_못_함이다() -> None:
+    보고 = collect_status_report(
+        environment="prod",
+        slot=_자리,
+        now=_지금,
+        run_query=_질의,
+        sources=StatusSources(list_resources=_목록),
+        problems=(),
+    )
+
+    assert 보고.database.disk == Unavailable("지표 조회 수단 없음")
+
+
+def test_노드_디스크는_local_path_저장_경로를_담은_가장_깊은_마운트를_고른다() -> None:
+    def 따로_마운트(promql: str) -> Mapping[str, Any]:
+        metric = promql.split("{", 1)[0]
+        return {
+            "status": "success",
+            "data": {
+                "result": [
+                    _시료(metric, "/", 10),
+                    _시료(metric, "/var/lib/rancher", 20),
+                    _시료(metric, "/var/lib/rancher-old", 30),
+                ]
+            },
+        }
+
+    디스크 = node_disk(_목록, 따로_마운트)
+
+    assert (디스크.node, 디스크.mountpoint, 디스크.available_bytes) == (
+        "eatbid-k3s",
+        "/var/lib/rancher",
+        20,
+    )
+
+
+def test_PVC에_노드_표시가_없으면_디스크를_어림하지_않고_실패한다() -> None:
+    def 표시_없음(path: str) -> Sequence[Mapping[str, Any]]:
+        return [{"metadata": {"name": "pgdata"}}] if path == PVC_PATH else []
+
+    with pytest.raises(LookupError):
+        node_disk(표시_없음, _지표)
 
 
 def test_이미지는_이름과_digest_앞_12자리로_줄인다() -> None:

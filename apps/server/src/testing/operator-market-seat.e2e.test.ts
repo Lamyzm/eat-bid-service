@@ -79,8 +79,8 @@ async function withServer(
 // 변경 명령은 신뢰한 Origin에서만 받는다. 403의 두 이유(Origin·운영자 권한)를 섞지 않으려고 운영자 거절 시험도 Origin을 보낸다.
 const origin = "http://localhost:3000";
 const operations = operatorMarketSeatV1Operations;
-const listPath = operations.listOperatorMarketSeats.buildPath({});
-const grantPath = operations.grantMarketSeat.buildPath({});
+const listPath = operations.listOperatorMarketSeats.buildPath({ path: undefined });
+const grantPath = operations.grantMarketSeat.buildPath({ path: undefined });
 
 describe("운영자 시장 자리 HTTP 경계", () => {
   test("운영자 권한이 없으면 목록도 명령도 403이고 저장소를 부르지 않는다", async () => {

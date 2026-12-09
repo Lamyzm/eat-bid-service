@@ -127,7 +127,7 @@ describe("공고 장부 use case", () => {
     // KST 2026-10-01 0시 = UTC 09-30 15시, 끝은 2027-01-01 KST가 아니라 지금이다.
     expect(calls.bySupplier).toEqual([{ supplierPartyId: 7701n, openedFrom: "2026-09-30T15:00:00Z", openedBefore: NOW.toString() }]);
     if (result._tag === "Right") {
-      expect(result.right.window).toEqual({ fromMonth: "2026-10", throughMonth: "2026-12" });
+      expect(result.right.window).toEqual({ fromMonth: kstMonth("2026-10"), throughMonth: kstMonth("2026-12") });
       expect(result.right.rows.map((row) => [row.auctionAttemptId, row.registeredBusinessId])).toEqual([[1n, 3n]]);
     }
   });
@@ -177,7 +177,7 @@ describe("공고 장부 use case", () => {
     expect(calls.byOrganization).toEqual([{ organizationId: 41n, supplierPartyIds: [7701n, 7702n] }]);
     expect(calls.learned).toEqual([{ supplierPartyId: 7701n, auctionAttemptIds: [1n] }]);
     if (result._tag !== "Right") throw new Error("기관별 장부가 실패했다");
-    expect(result.right.window).toEqual({ fromMonth: "2026-01", throughMonth: "2026-12" });
+    expect(result.right.window).toEqual({ fromMonth: kstMonth("2026-01"), throughMonth: kstMonth("2026-12") });
     expect(result.right.learnedValueBuild?.buildId).toBe(712n);
     expect(result.right.rows.map((row) => [row.auctionAttemptId, row.registeredBusinessId, row.eatbid])).toEqual([
       [1n, 3n, { state: "none", reason: "not-computed" }],
