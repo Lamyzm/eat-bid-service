@@ -12,7 +12,6 @@ import type { OperatorContactSettingV1Response } from '@/api/operator';
 import { PageHeader } from '@/shared/ui/page-frame';
 
 import { SETTINGS_TITLE_ID } from '@/app/(admin)/admin/settings/_utils/settings-title';
-import { savedAtText } from '../utils/contact-form';
 import { BankPane } from './bank-pane';
 import { PhonePane } from './phone-pane';
 
@@ -24,11 +23,7 @@ export function ContactSettingPanes({
   const [saved, setSaved] = useState(initial);
   return (
     <>
-      <PageHeader
-        id={SETTINGS_TITLE_ID}
-        title='설정'
-        aside={saved.updatedAt === null ? null : savedAtText(saved.updatedAt)}
-      />
+      <PageHeader id={SETTINGS_TITLE_ID} title='설정' />
       <div className='grid max-w-read gap-6'>
         <PhonePane saved={saved} onSaved={setSaved} />
         <BankPane saved={saved} onSaved={setSaved} />

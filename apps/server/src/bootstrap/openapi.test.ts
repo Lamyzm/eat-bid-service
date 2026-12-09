@@ -62,6 +62,8 @@ describe("canonical OpenAPI 산출물", () => {
       // 확장이 사용자 eaT 세션에서 읽은 판정·넣은 금액을 그 사업장의 관측으로 남긴다(#272).
       "/api/v1/me/businesses/{businessId}/eat-observations",
       "/api/v1/me/businesses/{businessId}/location",
+      // 내 계정 전화번호다(#401). 조회와 통째 교체 두 method가 한 path에 있고 null이면 지운다.
+      "/api/v1/me/contact-phone",
       "/api/v1/me/filter-combinations",
       "/api/v1/me/filter-combinations/counts",
       "/api/v1/me/filter-combinations/{filterCombinationId}",
@@ -70,12 +72,16 @@ describe("canonical OpenAPI 산출물", () => {
       // 하한선 자리의 기본 지역이다. 내 사업자 투찰로 세어 me에 산다(EAT-360).
       "/api/v1/me/floor-region",
       "/api/v1/me/initialization",
+      // 고객 화면·확장이 연락처·입금 계좌 줄에 그릴 운영자 연락처다(#401).
+      "/api/v1/me/operator-contact",
       "/api/v1/me/organizations/{organizationId}/auction-ledger",
       // 조회와 통째 교체 두 method가 한 path에 있다. 부분 갱신 command는 만들지 않는다.
       "/api/v1/me/region-preference",
       // 운영자 시장 자리다(ADR 0071 결정 9). 자리 교체 뒤에도 운영자 전용이라 사장님 응답과 resource를 나눴다.
       // 연장·회수는 상태 변경 명령이라 자리 아래 동사 이름 segment다.
       // 운영자가 업체를 찾아 둘러보는 검색과 운영자 계정마다 남는 최근 본 업체다(#251).
+      // 고객에게 보일 운영자 전화번호·입금 계좌 설정이다(#401). 조회와 통째 교체가 한 path다.
+      "/api/v1/operator/contact-setting",
       "/api/v1/operator/firms",
       // 학습 맞춤 스위치다(ADR 0076 결정 7). 켜기는 목록 path의 POST, 끄기는 워크스페이스 아래 동사 이름 segment다.
       "/api/v1/operator/learned-pick-switches",
@@ -119,7 +125,10 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyBidBoard",
         "getMyBidReview",
         "getMyBusinessBidValue",
+        "getMyContactPhone",
+        "getMyOperatorContact",
         "getMyRegionPreference",
+        "getOperatorContactSetting",
         "getOrganizationAuctionLedger",
         "grantMarketSeat",
         "healthLive",
@@ -135,7 +144,9 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorRecentFirms",
         "listOperatorWorkspaces",
         "previewRegionCoverage",
+        "putMyContactPhone",
         "putMyRegionPreference",
+        "putOperatorContactSetting",
         "recordMyBusinessEatObservation",
         "recordOperatorRecentFirm",
         "registerMyBusiness",
