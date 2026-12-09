@@ -60,7 +60,11 @@ export function CustomerScreen({ customer, board }: CustomerScreenProps) {
       <div className='grid gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]'>
         <div className='grid min-w-0 content-start gap-4'>
           <PassBoard customer={customer} board={board} name={name} />
-          <BusinessTable businesses={customer.businesses} today={today} />
+          <BusinessTable
+            workspaceId={customer.workspaceId}
+            businesses={customer.businesses}
+            today={today}
+          />
           <HistoryTable workspaceId={customer.workspaceId} board={board} />
         </div>
         <aside

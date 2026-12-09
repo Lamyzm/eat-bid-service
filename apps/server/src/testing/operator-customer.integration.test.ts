@@ -7,11 +7,10 @@ import { observedBusinessNumber, unobservedBusinessNumber, withAccountDatabase }
 import { AdministerAccountPasses } from "../modules/entitlement/application/administer-account-passes";
 import { DrizzleAccountPassStore } from "../modules/entitlement/infrastructure/drizzle/drizzle-account-pass-store";
 import type { SeatAssignmentDatabase } from "../modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
-import { NumberLinkWaitReader } from "../modules/entitlement/infrastructure/number-link-wait-reader";
 import { BrowseOperatorCustomers } from "../modules/account/application/browse-operator-customers";
+import { RevokeOperatorCustomerBusiness } from "../modules/account/application/revoke-operator-customer-business";
+import { DrizzleAccountRepository } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
 import type { AccountDatabase } from "../modules/account/infrastructure/drizzle/account-sql";
-import { DrizzleNumberLinkStore } from "../modules/procurement/infrastructure/drizzle/drizzle-number-link-store";
-import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { DrizzleOperatorCustomerReader } from "../modules/account/infrastructure/drizzle/drizzle-operator-customer-reader";
 
 type Sql = { unsafe: (query: string) => Promise<Array<Record<string, unknown>>> };
@@ -63,14 +62,11 @@ async function operator(api: Sql): Promise<bigint> {
 
 function setup(api: Sql, clock: Clock) {
   const database = drizzle({ client: api as never });
-  const snapshot = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
+  const browse = new BrowseOperatorCustomers(new DrizzleOperatorCustomerReader(database as unknown as AccountDatabase), clock);
   return {
-    browse: new BrowseOperatorCustomers(new DrizzleOperatorCustomerReader(database as unknown as AccountDatabase), clock),
-    passes: new AdministerAccountPasses(
-      new DrizzleAccountPassStore(database as unknown as SeatAssignmentDatabase),
-      new NumberLinkWaitReader(snapshot, new DrizzleNumberLinkStore()),
-      clock,
-    ),
+    browse,
+    revoke: new RevokeOperatorCustomerBusiness(new DrizzleAccountRepository(database as unknown as AccountDatabase), browse),
+    passes: new AdministerAccountPasses(new DrizzleAccountPassStore(database as unknown as SeatAssignmentDatabase), clock),
   };
 }
 
@@ -80,7 +76,7 @@ describe("운영자 고객 조회", () => {
   test("검색·상태 칩·정렬·이름 규칙·사업장 상태를 서버에서 정한다", async () => {
     await withAccountDatabase(async ({ api }) => {
       const clock = new MovableClock(Temporal.Instant.from("2026-12-09T01:00:00Z"));
-      const { browse, passes } = setup(api as unknown as Sql, clock);
+      const { browse, passes, revoke } = setup(api as unknown as Sql, clock);
       const sql = api as unknown as Sql;
       const operatorId = await operator(sql);
 
@@ -112,7 +108,7 @@ describe("운영자 고객 조회", () => {
       expect(first.pass.latestEvent?.cancelableUntil?.toString()).toBe("2026-12-09T15:00:00Z");
       // 직접 고른 만료일로 준 줄은 한 번 누름 연장의 개월 수가 없다.
       expect(all.items[1]!.pass.lastPass?.months).toBeNull();
-      // 같은 번호 사업장은 이용권이 있을 때만 값 못 받는 사업장으로 센다.
+      // 업체를 못 찾은 사업장은 이용권이 있을 때만 값 못 받는 사업장으로 센다. 같은 번호는 값을 막지 않아 세지 않는다(#473).
       expect(all.items.map((item) => item.noValueBusinessCount)).toEqual([0, 1, 0]);
 
       // 검색: 입금자·메모·메일·사업자번호 앞자리·고객 번호.
@@ -145,12 +141,25 @@ describe("운영자 고객 조회", () => {
       expect((await run(browse.list({ ...listing, sort: "name" }))).items[0]!.workspaceId).toBe(fresh);
       expect((await run(browse.rename(fresh, "   "))).name).toEqual({ kind: "unnamed" });
 
-      // 고객 한 명: 같은 번호는 다른 고객 번호를 싣고, 이용권 없는 고객의 대조된 사업장은 이용권 상태가 원인이다.
+      // 고객 한 명: 같은 번호는 다른 고객 번호를 싣고 상태는 값 상태 그대로다, 이용권 없는 고객의 대조된 사업장은 이용권 상태가 원인이다.
       const freshView = await run(browse.get(fresh));
       expect(freshView.members.map((member) => member.email)).toEqual(["grandpa@example.com"]);
-      expect(freshView.businesses.map((business) => [business.status, business.sameNumberWorkspaceIds])).toEqual([["same-number", [ending]]]);
+      expect(freshView.businesses.map((business) => [business.status, business.sameNumberWorkspaceIds])).toEqual([["unobserved", [ending]]]);
       const householdView = await run(browse.get(household));
       expect(householdView.businesses.map((business) => [business.status, business.supplier.kind])).toEqual([["formula", "linked"]]);
+
+      // 같은 번호 조치(#473): 다른 고객의 등록 번호로는 못 빼고, 그 고객의 사업장을 빼면 양쪽의 같은 번호 표지가 풀린다.
+      const endingBusiness = (await run(browse.get(ending))).businesses[0]!.registeredBusinessId;
+      const freshBusiness = freshView.businesses[0]!.registeredBusinessId;
+      const wrong = await run(revoke.execute({ workspaceId: fresh, registeredBusinessId: endingBusiness }))
+        .then(() => null, (error: unknown) => String(error));
+      expect(wrong).toContain("Operator customer was not found");
+      const afterRevoke = await run(revoke.execute({ workspaceId: fresh, registeredBusinessId: freshBusiness }));
+      expect(afterRevoke.businesses).toEqual([]);
+      expect((await run(browse.get(ending))).businesses.map((business) => business.sameNumberWorkspaceIds)).toEqual([[]]);
+      const again = await run(revoke.execute({ workspaceId: fresh, registeredBusinessId: freshBusiness }))
+        .then(() => null, (error: unknown) => String(error));
+      expect(again).toContain("Operator customer was not found");
 
       // 끝난 고객.
       clock.set("2026-12-20T01:00:00Z");

@@ -2,7 +2,7 @@
  * @module 책임: 같은 사업자번호가 여러 계정에 있을 때 그 번호의 값을 받는 계정(연결 계정)과, 계정의 학습 업체가 무엇인지를 가르는 순수 규칙을 소유한다.
  *
  * 연결 계정 결정 쓰기, 학습 지정 쓰기, 결정 전에 다른 계정에 생길 일 미리 보기가 모두 이 규칙 하나로 계산해야 미리 본 결과와
- * 실제 결과가 어긋나지 않는다(ADR 0089 결정 3·4). 값 판정(#377)과 계산 대상 view(#379)도 같은 규칙을 따른다.
+ * 실제 결과가 어긋나지 않는다(ADR 0089 결정 3·4). 값 판정은 이 연결 규칙을 보지 않는다(#473 — 같은 번호는 막지 않고 운영자가 보고 조치한다).
  */
 import { Temporal } from "@eatbid/domain";
 
@@ -25,20 +25,6 @@ export function numberHolder(
 ): bigint | null {
   if (decidedWorkspaceId !== null) return decidedWorkspaceId;
   return registrations[0]?.workspaceId ?? null;
-}
-
-/**
- * 연결 계정 결정 전에 늦게 등록한 쪽이다. 이 계정에는 연결 계정을 정하기 전까지 이용권을 줄 수 없다(ADR 0089 결정 3).
- * 등록이 하나뿐이면 같은 번호 문제가 없다.
- */
-export function awaitsNumberLink(
-  workspaceId: bigint,
-  registrations: readonly NumberRegistration[],
-  decidedWorkspaceId: bigint | null,
-): boolean {
-  if (decidedWorkspaceId !== null) return false;
-  const distinct = new Set(registrations.map((registration) => registration.workspaceId));
-  return distinct.size > 1 && distinct.has(workspaceId) && registrations[0]?.workspaceId !== workspaceId;
 }
 
 /** 계정의 사업장 하나다. 등록 순서대로 온다. `supplierPartyId`는 서버 대조로 이어진 업체이고 없으면 null이다. */

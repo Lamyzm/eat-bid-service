@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Temporal } from "@eatbid/domain";
 
-import { awaitsNumberLink, learnedFirmOf, numberHolder, numberLinkCancelDeadline } from "./number-holding";
+import { learnedFirmOf, numberHolder, numberLinkCancelDeadline } from "./number-holding";
 
 const first = { workspaceId: 1n, registeredBusinessId: 10n };
 const later = { workspaceId: 5n, registeredBusinessId: 50n };
@@ -17,18 +17,6 @@ describe("번호의 연결 계정", () => {
 
   test("등록이 없고 결정도 없으면 아무도 받지 않는다", () => {
     expect(numberHolder([], null)).toBeNull();
-  });
-});
-
-describe("연결 계정을 기다리는 쪽", () => {
-  test("결정 전에 늦게 등록한 계정만 기다린다", () => {
-    expect(awaitsNumberLink(5n, [first, later], null)).toBe(true);
-    expect(awaitsNumberLink(1n, [first, later], null)).toBe(false);
-  });
-
-  test("결정이 있거나 등록이 한 계정뿐이면 아무도 기다리지 않는다", () => {
-    expect(awaitsNumberLink(5n, [first, later], 1n)).toBe(false);
-    expect(awaitsNumberLink(1n, [first, { workspaceId: 1n, registeredBusinessId: 11n }], null)).toBe(false);
   });
 });
 

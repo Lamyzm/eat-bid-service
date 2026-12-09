@@ -22,7 +22,7 @@ describe("운영자 고객 공개 계약", () => {
     expect(renameOperatorCustomerCommandSchema.safeParse({ name: "가".repeat(61) }).success).toBe(false);
   });
 
-  test("operation 셋이 공개 registry에 있고 고객 경로 아래에 산다", () => {
+  test("operation 넷이 공개 registry에 있고 고객 경로 아래에 산다", () => {
     const ids = publicHttpOperationRegistry.map((operation) => operation.operationId);
     for (const operation of Object.values(operatorCustomerV1Operations)) {
       expect(ids).toContain(operation.operationId);
