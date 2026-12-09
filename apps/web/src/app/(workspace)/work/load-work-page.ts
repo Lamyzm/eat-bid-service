@@ -12,8 +12,12 @@ import {
   type BusinessInput,
   type WorkBoardView
 } from './_bid-values/utils/work-board';
-import { browseTargetOf } from './_firm-browse/utils/firm-search';
-import { firmName, presentBrowseLine, type BrowseLine } from './_firm-browse/utils/firm-text';
+import {
+  browseTargetOf,
+  firmName,
+  presentBrowseLine,
+  type BrowseLine
+} from '@/capabilities/operator-firm-browse';
 
 export type WorkView =
   | WorkBoardView
