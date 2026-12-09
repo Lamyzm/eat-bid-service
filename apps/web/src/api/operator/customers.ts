@@ -1,4 +1,4 @@
-/** @module 책임: 운영자 고객 목록·고객 한 명(이용권 판 포함)·고객 이름 바꾸기 operation을 계약으로 검증하고 transport 독립으로 수행한다(#384). */
+/** @module 책임: 운영자 고객 목록·고객 한 명(이용권 판 포함)·고객 이름 바꾸기·사업장 빼기 operation을 계약으로 검증하고 transport 독립으로 수행한다(#384·#473). */
 import {
   operatorAccountPassV1Operations,
   operatorCustomerV1Operations,
@@ -84,5 +84,16 @@ export async function renameOperatorCustomerWith(
     operation: operations.renameOperatorCustomer,
     path: { workspaceId: input.workspaceId },
     body: operations.renameOperatorCustomer.bodySchema.parse({ name: input.name })
+  });
+}
+
+/** 그 고객의 사업장 하나를 뺀다. 같은 번호가 여러 고객에 있을 때 운영자가 하는 조치다(#473). 뺀 뒤의 고객을 돌려받는다. */
+export async function revokeOperatorCustomerBusinessWith(
+  request: ContractRequest,
+  input: { readonly workspaceId: string; readonly registeredBusinessId: string }
+): Promise<OperatorCustomerV1Response> {
+  return await request({
+    operation: operations.revokeOperatorCustomerBusiness,
+    path: { workspaceId: input.workspaceId, businessId: input.registeredBusinessId }
   });
 }

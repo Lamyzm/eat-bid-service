@@ -87,7 +87,7 @@ interface LearnedTarget {
 export class DecideLearnedPick {
   constructor(
     private readonly snapshot: UnitOfWork,
-    private readonly accounts: Pick<AccountLearnedFirmReader, "read">,
+    private readonly accounts: Pick<AccountLearnedFirmReader, "readForValues">,
     private readonly reader: LearnedPickReader,
     private readonly decideMarketPick: DecideMarketPick,
   ) {}
@@ -119,11 +119,11 @@ export class DecideLearnedPick {
   }
 
   private async workspaceTarget(snapshot: TransactionHandle, workspaceId: bigint): Promise<LearnedTarget | null> {
-    const account = await this.accounts.read(snapshot, workspaceId);
+    const account = await this.accounts.readForValues(snapshot, workspaceId);
     if (account.learnedFirm === null) return null;
     const learned = account.learnedFirm.supplierPartyId;
-    // 그 번호의 값을 다른 계정이 받는 사업장은 뺀다 — 같은 번호에 값은 연결 계정 하나에만 나간다(ADR 0089 결정 3). 원본 업체로
-    // 이어지지 않은 등록도 업체를 정할 수 없어 뺀다(맞춤과 같은 규칙). 학습 업체는 늘 값을 받는 사업장이라 등록 끊김이 없다.
+    // 같은 번호가 다른 계정에 있어도 빼지 않는다(#473 — 막지 않고 운영자가 보고 조치한다). 원본 업체로 이어지지 않은 등록은 업체를
+    // 정할 수 없어 뺀다(맞춤과 같은 규칙).
     const heldParties = [...new Set(account.businesses.flatMap((business) =>
       business.holds && business.supplierPartyId !== null ? [business.supplierPartyId] : []))];
     return { supplierPartyId: learned, linked: true, others: heldParties.filter((party) => party !== learned) };

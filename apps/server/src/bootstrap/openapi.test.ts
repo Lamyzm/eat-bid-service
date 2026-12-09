@@ -87,6 +87,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/contact-setting",
       "/api/v1/operator/customers",
       "/api/v1/operator/customers/{workspaceId}",
+      "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}",
       "/api/v1/operator/customers/{workspaceId}/name",
       // 운영자 시장 자리다(ADR 0071 결정 9). 자리 교체 뒤에도 운영자 전용이라 사장님 응답과 resource를 나눴다.
       // 연장·회수는 상태 변경 명령이라 자리 아래 동사 이름 segment다.
@@ -180,6 +181,7 @@ describe("canonical OpenAPI 산출물", () => {
         "renameOperatorCustomer",
         "revokeMarketSeat",
         "revokeMyBusiness",
+        "revokeOperatorCustomerBusiness",
         "saveMyFilterCombination",
         "searchOperatorFirms",
         "setMyBusinessLocation",

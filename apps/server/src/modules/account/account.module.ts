@@ -50,6 +50,7 @@ import { MeController } from "./presentation/http/me.controller";
 import { RegionPreferenceController } from "./presentation/http/region-preference.controller";
 import { SessionController } from "./presentation/http/session.controller";
 import { BrowseOperatorCustomers } from "./application/browse-operator-customers";
+import { RevokeOperatorCustomerBusiness } from "./application/revoke-operator-customer-business";
 import type { OperatorCustomerReader } from "./application/operator-customer-reader";
 import { OperatorCustomerController } from "./presentation/http/operator-customer.controller";
 
@@ -113,6 +114,12 @@ const contactUseCase = <UseCase>(create: (repository: ContactRepository) => UseC
       provide: BrowseOperatorCustomers,
       inject: [OPERATOR_CUSTOMER_READER, CLOCK],
       useFactory: (reader: OperatorCustomerReader, clock: Clock) => new BrowseOperatorCustomers(reader, clock),
+    },
+    {
+      // 같은 번호를 보고 조치하는 길이다(#473). 저장 규칙은 고객이 스스로 빼는 것과 같고, 권한은 운영자 guard가 맡는다.
+      provide: RevokeOperatorCustomerBusiness,
+      inject: [ACCOUNT_REPOSITORY, BrowseOperatorCustomers],
+      useFactory: (repository: AccountRepository, browse: BrowseOperatorCustomers) => new RevokeOperatorCustomerBusiness(repository, browse),
     },
     {
       // 조합이 몇 건인지는 열린 공고를 세는 일이라 procurement의 use case를 그대로 쓴다. 같은 질문에 두

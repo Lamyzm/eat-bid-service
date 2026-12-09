@@ -152,7 +152,5 @@ export function rejectionText(rejection: AccountPassRejection, today: Temporal.P
       return `해지일이 만료일 ${expiryText(rejection.endsAt, today)} 뒤예요`;
     case 'memo-required':
       return '기타 사유는 메모를 적어 주세요';
-    case 'number-link-pending':
-      return '같은 번호의 연결 계정을 먼저 정해 주세요';
   }
 }
