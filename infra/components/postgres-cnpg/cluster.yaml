@@ -1,0 +1,188 @@
+# 운영 PostgreSQL을 CloudNativePG Cluster 한 인스턴스로 둔다(ADR 0085). 이 파일이 클러스터에 처음 적용되는 순간
+# operator가 옛 postgres Deployment(`postgres-legacy` Service)에서 database 하나를 통째로 논리 import한다.
+# 그래서 이 component는 전환 커밋 전에는 어느 overlay에도 들어가지 않는다. 절차는
+# docs/operations/postgres-cnpg-cutover.md가 소유한다.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: eatbid-pg
+  namespace: eatbid
+  annotations:
+    # Argo CD wave 0: 옛 postgres와 같은 자리. migration Job(wave 1)이 이 인스턴스가 받아들일 때까지 기다린다.
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  # 노드가 하나라 복제본은 같은 RAM·CPU·디스크를 나눠 쓸 뿐 장애 조치를 주지 못한다(ADR 0085 결정 4).
+  instances: 1
+  # major는 지금과 같은 16이다(결정 7). minimal은 contrib(btree_gist·pg_stat_statements·auto_explain)를 담는다.
+  # minor는 운영 원본과 같은 16.15다. import는 이 이미지의 pg_dump로 원본을 읽으므로 원본보다 낮으면 안 된다.
+  # 2026-12-09 리허설에서 원본이 16.16 alpine이었을 때 모든 열에 붙은 `pg_attver` 옵션을 16.13이 몰라 import가
+  # pre-data에서 멈췄다. 태그만 두면 같은 이름 아래 이미지가 바뀔 수 있어 digest로 묶는다. 올릴 때 둘을 함께 바꾼다.
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.15-minimal-trixie@sha256:ead87f904c8f46e16fa9e809d2635d1cb39cfadbfe5c60e72c764633e4769775
+  # 복제본이 없어 switchover할 곳이 없다. operator·이미지·재시작 parameter 변경은 그 자리 재시작(수십 초 중단)이다.
+  primaryUpdateStrategy: unsupervised
+  primaryUpdateMethod: restart
+
+  bootstrap:
+    initdb:
+      # 옛 DB는 alpine(musl)의 en_US.utf8이었다. musl은 이 locale에서 문자열을 바이트 순서로 비교하므로 실제 정렬은
+      # C와 같았다. CNPG 이미지는 glibc라 en_US.UTF-8을 그대로 쓰면 ORDER BY와 문자열 범위 비교의 결과가 바뀐다.
+      # glibc C.UTF-8은 코드포인트(=UTF-8 바이트) 순서로 비교하고 대소문자 분류는 UTF-8로 한다. 옛 동작과 같다.
+      encoding: UTF8
+      localeCollate: C.UTF-8
+      localeCType: C.UTF-8
+      # 2026-10-07 두 postmaster가 같은 데이터 디렉터리를 쓴 사고(EAT-317)처럼 조용한 손상을 읽을 때 잡는다.
+      # 16에서는 initdb 때만 켤 수 있고 이전이 그 한 번의 기회다.
+      dataChecksums: true
+      # database를 initdb가 C.UTF-8로 먼저 만들고 import가 그 안을 채운다. 적지 않으면 pg_restore가 원본 설정
+      # (LC_COLLATE en_US.utf8)으로 database를 다시 만들다 실패하거나(minimal 이미지에 그 locale이 없다), 있으면 glibc
+      # 정렬로 바뀐다(2026-12-09 리허설 두 갈래 모두 실측). 소유자 역할은 initdb가 먼저 만들고 import는 같은 이름을
+      # 건너뛰므로, 소유자 비밀번호는 아래 secret이 정한다. 그 값이 옛 superuser의 비밀번호와 같아야 provisioning Job과
+      # 백업이 지금의 eatbid-postgres-bootstrap으로 계속 접속한다.
+      database: eatbid
+      owner: eatbid
+      secret:
+        name: eatbid-pg-owner
+      # initdb 직후·import 전에 superuser로 한 번 돈다. 이 클러스터에서 superuser만 할 수 있는 일을 여기서 끝내고,
+      # 나머지 권한은 지금처럼 provisioning Job(infra/base/db-provisioning.sql)이 database 소유자로 세운다.
+      #
+      # pg_stat_statements: operator는 설정을 보고 확장을 public에 만들고, 그 뷰는 PUBLIC에 SELECT가 열려 있다. 그대로
+      # 두면 server readiness가 "API 역할이 public 표를 읽을 수 있다"로 거부해 사이트가 서지 않는다(2026-12-09 리허설에서
+      # 503 실측). 뷰 소유자는 superuser라 소유자가 아닌 eatbid의 REVOKE는 아무것도 거두지 못한다. 그래서 여기서 거두고,
+      # 읽을 역할을 provisioning이 고를 수 있게 eatbid에 grant option만 준다(ADR 0082, PR #356의 provisioning과 같은 결론).
+      # pg_read_all_stats도 같은 이유다. 역할 GRANT는 superuser이거나 ADMIN OPTION이 있어야 한다.
+      postInitApplicationSQL:
+        - CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public
+        - REVOKE ALL ON public.pg_stat_statements, public.pg_stat_statements_info FROM PUBLIC
+        - GRANT SELECT ON public.pg_stat_statements, public.pg_stat_statements_info TO eatbid WITH GRANT OPTION
+        - GRANT pg_read_all_stats TO eatbid WITH ADMIN OPTION
+      import:
+        type: monolith
+        databases: ["eatbid"]
+        # 역할 비밀번호는 저장소가 모른다. 원본의 역할을 그대로 가져와야 Infisical의 DATABASE_URL이 바뀌지 않는다.
+        # operator는 가져온 역할에서 SUPERUSER를 뗀다.
+        roles: ["eatbid", "eatbid_migrator", "eatbid_api", "eatbid_dataplane", "eatbid_grafana"]
+        source:
+          externalCluster: legacy
+        # 원본은 파일 시스템 덤프(-Fd)라 병렬로 뜨고 병렬로 세운다. 노드 12 vCPU 중 쓰기가 멈춘 창이라 넉넉히 쓴다.
+        pgDumpExtraOptions: ["--jobs=8"]
+        pgRestoreExtraOptions: ["--jobs=8"]
+
+  externalClusters:
+    - name: legacy
+      connectionParameters:
+        host: postgres-legacy
+        port: "5432"
+        dbname: eatbid
+        user: eatbid
+      password:
+        name: eatbid-postgres-bootstrap
+        key: POSTGRES_PASSWORD
+
+  # 역할 속성의 선언이다. import는 SUPERUSER만 뗀다고 문서에 적혀 있지만 실제로는 NOINHERIT도 INHERIT로 바뀌었다
+  # (2026-12-09 리허설). eatbid_api의 NOINHERIT는 server readiness가 검사하는 권한 계약(infra/product/secret-contract.md)이라
+  # operator가 이 속성을 계속 맞추게 둔다. passwordSecret을 두지 않으므로 비밀번호는 import가 가져온 옛 값 그대로다.
+  #
+  # 옛 superuser였던 eatbid는 database 소유자로 남고 superuser가 아니다. provisioning Job의 ALTER DEFAULT PRIVILEGES
+  # FOR ROLE eatbid_migrator는 그 역할의 멤버여야 하므로 eatbid를 eatbid_migrator에 넣는다. 백업 pg_dump도 그 상속으로
+  # migrator 소유 표를 읽는다. operator의 postgres superuser는 접속 Secret을 만들지 않는다(파드 안 peer 접속만 된다).
+  enableSuperuserAccess: false
+  managed:
+    roles:
+      - name: eatbid
+        ensure: present
+        login: true
+        inherit: true
+        superuser: false
+        createdb: false
+        createrole: false
+        replication: false
+        bypassrls: false
+        # pg_read_all_stats는 postInitApplicationSQL이 ADMIN OPTION으로 준다. 여기 적지 않으면 operator가 이 역할을
+        # 처음 맞출 때 그 소속을 지워 provisioning의 GRANT pg_read_all_stats가 권한 오류로 멈춘다(2026-12-09 리허설).
+        inRoles: ["eatbid_migrator", "pg_read_all_stats"]
+      - name: eatbid_migrator
+        ensure: present
+        login: true
+        inherit: false
+        superuser: false
+        createdb: false
+        createrole: false
+        replication: false
+        bypassrls: false
+        # 느린 질의·잠금 대기 진단이 남의 세션을 읽는 소속이다(ADR 0082). 상속은 provisioning이 grant별 INHERIT TRUE로
+        # 준다. 여기 적어 두어야 operator가 이 역할을 다시 맞출 때 소속을 지우지 않는다.
+        inRoles: ["pg_read_all_stats"]
+      - name: eatbid_api
+        ensure: present
+        login: true
+        inherit: false
+        superuser: false
+        createdb: false
+        createrole: false
+        replication: false
+        bypassrls: false
+      - name: eatbid_dataplane
+        ensure: present
+        login: true
+        inherit: false
+        superuser: false
+        createdb: false
+        createrole: false
+        replication: false
+        bypassrls: false
+        # 느린 질의·잠금 대기 진단이 남의 세션을 읽는 소속이다(ADR 0082). 상속은 provisioning이 grant별 INHERIT TRUE로
+        # 준다. 여기 적어 두어야 operator가 이 역할을 다시 맞출 때 소속을 지우지 않는다.
+        inRoles: ["pg_read_all_stats"]
+      - name: eatbid_grafana
+        ensure: present
+        login: true
+        inherit: false
+        superuser: false
+        createdb: false
+        createrole: false
+        replication: false
+        bypassrls: false
+        # 느린 질의·잠금 대기 진단이 남의 세션을 읽는 소속이다(ADR 0082). 상속은 provisioning이 grant별 INHERIT TRUE로
+        # 준다. 여기 적어 두어야 operator가 이 역할을 다시 맞출 때 소속을 지우지 않는다.
+        inRoles: ["pg_read_all_stats"]
+
+  postgresql:
+    parameters:
+      # 옛 Deployment의 args와 같은 값이다(infra/base/app.yaml의 이유 주석). 이전에서 값을 바꾸지 않는다(결정 5).
+      shared_buffers: 2GB
+      effective_cache_size: 6GB
+      work_mem: 16MB
+      maintenance_work_mem: 512MB
+      # 느린 질의 기록(ADR 0082, PR #356). operator는 pg_stat_statements·auto_explain 설정이 있으면
+      # shared_preload_libraries에 두 라이브러리를 스스로 넣는다.
+      pg_stat_statements.max: "5000"
+      log_min_duration_statement: 3s
+      auto_explain.log_min_duration: 3s
+      auto_explain.log_analyze: "on"
+      auto_explain.log_timing: "off"
+      auto_explain.log_buffers: "on"
+      auto_explain.sample_rate: "1"
+      # 쓰기가 적은 밤에도 5분마다 WAL 조각을 닫아 R2로 보낸다. RPO의 상한이다(결정 2).
+      archive_timeout: 5min
+
+  # requests만 두고 memory limit은 두지 않는다. 한도에 닿으면 OOM killer가 진실의 주인을 죽여 제품 전체가 멎는다.
+  # CNPG 문서는 Guaranteed QoS를 권하지만 이 노드에서는 백필 파드가 먼저 밀려나는 Burstable이 맞다(결정 5).
+  resources:
+    requests:
+      cpu: 500m
+      memory: 3Gi
+
+  # 컨테이너 기본 /dev/shm 64MB는 병렬 VACUUM을 죽였다(EAT-304). 옛 Deployment의 1Gi와 같다.
+  ephemeralVolumesSizeLimit:
+    shm: 1Gi
+
+  storage:
+    # local-path는 크기를 강제하지 않는다. 이 값은 노드 디스크 계획의 기록이다(DB 약 67GB의 2배 이상).
+    storageClass: local-path
+    size: 200Gi
+
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: eatbid-r2
