@@ -123,6 +123,10 @@ semaphore key 분리다 — 스케줄 수집은 `eatbid-source-live`, backfill�
 | `daily-reconcile` | 오늘-6일 ~ 오늘 | CLI가 `--as-of`에서 번역, 인자로 주면 거부 |
 | `backfill` | 사람이 지정 | `argo submit --from workflowtemplate/eatbid-dataplane --entrypoint backfill-pipeline -p mode=backfill -p start-date=YYYYMMDD -p end-date=YYYYMMDD` |
 
+`eatbid-dataplane`의 기본 진입점은 일부러 실패하는 안내 단계 `entrypoint-required`다(ADR 0084 결정 5). 예약과 수동 제출은
+모두 `entrypoint`를 적는다. 빠뜨린 제출은 semaphore·DB에 닿기 전에 실패하고, `infra/tests`가 예약과 운영 문서의 제출 예시를
+검사한다.
+
 단계 사이의 정체성은 `discover`가 workflow uid에서 결정적으로 파생해 output parameter로 넘긴다.
 `capture`는 `discover`의 `external-bid-id-chunks`로, `normalize`는 확장된 `capture`의
 `observation-ids`로 fan-out하고 `validate`·`project`는 detail run 정체성으로 발행한다. CLI
@@ -564,8 +568,8 @@ main 병합
     동안 ALTER는 실패하고, Drizzle이 대기 마이그레이션을 한 트랜잭션으로 적용하므로 같이 대기하던 것까지 모두
     되감긴다. 그래서 태그 전에 auto-sync를 끄고(빌드가 끝나는 순간 자동 동기화되지 않게) 백업·history marts
     (07·12·16·20시 :40)·poll-open(평일 08~19시) 사이 빈틈에 수동 동기화한 뒤 다시 켠다. 밤 :37~:59가 가장 넓다.
-    CronWorkflow를 kubectl로 suspend해도 수동 동기화가 git 값(`suspend: false`)으로 되돌리므로 예약 멈춤에 기대지
-    않는다. 동기화 직전 `pg_locks`로 대상 표의 잠금이 비었는지 본다.
+    예약을 멈춰야 하면 `suspend: true`를 커밋한다(ADR 0084 결정 5). kubectl로 바꾼 suspend는 다음 동기화가 git 값으로
+    되돌리며, 그것이 정상 동작이다(`ignoreDifferences`를 두지 않는다). 동기화 직전 `pg_locks`로 대상 표의 잠금이 비었는지 본다.
   - 태그 전에 대기 마이그레이션 SQL을 운영 DB에서 `begin; set local lock_timeout = '5s'; set local role
     eatbid_migrator; …; rollback;`으로 돌려 본다. CI의 일회용 DB는 운영의 소유자·크기·잠금을 재현하지 못한다 —
     레거시 public 표는 소유자가 database 소유자 `eatbid`라 migrator가 지울 수 없었고 CI에는 그 표가 없었다.
