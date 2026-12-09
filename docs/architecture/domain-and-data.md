@@ -26,9 +26,13 @@ review_trigger: authority-schema-identity-or-code-scheme-change
 권장 DB 역할은 `migrator`, `ingestor`, `projector`, `api`다. API는 `core`/`mart`를 읽고
 `app`만 쓴다. ingestor는 `ingest`만, projector는 검증된 `ingest`를 읽어 `core`/`mart`를 쓴다.
 
-dataplane이 `app`을 읽는 곳은 하나다. 학습 맞춤 값을 계산할 업체를 고르려고 스위치 표 `app.learned_pick_enablement`만
-SELECT하고 `app`에는 쓰지 않는다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 3). 고객이 아닌 업체의 값을 만들지 않으려는 읽기이므로
-이 표 밖으로 넓히지 않는다. 사업자번호 → 업체 대조는 서버 한 곳에만 두고 dataplane은 스위치 줄의 업체 번호만 읽는다.
+dataplane이 `app`을 읽는 곳은 둘이다. `app`에는 쓰지 않는다.
+
+- 학습 맞춤 값을 계산할 업체를 고르려고 스위치 표 `app.learned_pick_enablement`를 SELECT한다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 3).
+  고객이 아닌 업체의 값을 만들지 않으려는 읽기이므로 이 표 밖으로 넓히지 않는다. 사업자번호 → 업체 대조는 서버 한 곳에만 두고
+  dataplane은 스위치 줄의 업체 번호만 읽는다.
+- 15분 감시가 운영 알림을 보내려고 운영 사건 표 `app.operator_event`를 SELECT한다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 10).
+  보낼 사실은 서버가 쓰는 순간 그 줄에 굳혀 두므로 사업장·이용권·계정 표는 열지 않는다.
 
 어느 수집 단계가 어느 표에 어떤 transaction 경계로 쓰는지는 [수집 쓰기 지도](ingestion-write-map.md)가
 모듈 단위로 답하고, 각 스키마의 현재 표·컬럼·외래키 모양은 [생성된 ERD](generated/)가 보여 준다.
@@ -416,8 +420,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 
 #### 학습 지정과 연결 계정 결정 (`app.learned_pick_designation`, `app.business_number_link`)
 
-[ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 3·4가 스위치를 값 판정에서 빼면서 둔 두 표다. 운영자 경로만 쓴다. 값 판정과
-계산 대상 view가 이 두 표로 옮겨 가기 전(#377·#379)까지는 위 스위치 표가 여전히 판정과 계산 대상이다.
+[ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 3·4가 스위치를 값 판정에서 빼면서 둔 두 표다. 운영자 경로만 쓴다. 값 판정은
+#377부터 학습 지정 표를 읽고, 연결 계정 결정 표는 #473부터 읽지 않는다. 계산 대상 view가 옮겨 가기 전(#379)까지는 위 스위치 표가 여전히 dataplane 계산 대상이다.
 
 - **학습 지정은 (계정, 업체, 정한 시각·운영자, 까닭, 닫은 시각·운영자, 닫게 한 연결 결정)이다.** 계정마다 지금 줄 하나(부분 unique)이고,
   바꾸면 앞 줄을 닫고 새 줄을 쓴다. 기록이 없는 계정은 그 계정이 값을 받는 첫 등록 사업장의 업체가 학습 업체이므로, 표에는 그 기본과
@@ -429,6 +433,25 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **연결 결정으로 지정 업체를 잃은 계정은 지정이 닫히고** 남은 첫 사업장이 학습 업체가 된다. 닫힌 줄은 그 결정을 가리키므로, 결정을
   정한 날(KST) 안에 무르면 그 계정에 다른 지정이 없을 때 같은 업체로 되살린다.
 - 번호를 가진 계정과 학습 업체를 가르는 규칙은 서버 `procurement/domain/number-holding.ts` 한 곳이다. 미리 보기와 쓰기가 같은 계산을 쓴다.
+- **값 판정(#377, #473에서 고침):** 같은 번호가 다른 계정에 있어도 값을 막지 않는다. 이용권 계정은 등록한 업체 값을 모두 받고
+  이용권 발급·연장도 막지 않는다. 운영자는 고객 화면 사업장 줄에서 같은 번호 고객을 보고 사업장을 빼거나 이용권을 해지한다.
+  연결 계정 결정 표와 운영 API는 남아 있지만 값에 영향이 없다(다시 막을 기준은 ADR 0089 결정 3).
+- **학습 업체가 아닌 사업장의 값(사용자 결정 A, 2026-12-09):** 그 사업장들을 등록 순으로 세워 집 안 맞춤의 낮은 금액부터 1·2번 자리를
+  주고, 셋째부터는 예비 자리를 차례로 준다. 하나뿐이면 한 장(`single`)이다. 한 집 사업장끼리 같은 금액을 받지 않는다.
+
+#### 운영 사건 (`app.operator_event`)
+
+운영자에게 알릴 사건의 권위다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 10). 서버가 사건이 일어난 쓰기와 **같은 transaction**에서
+한 줄을 더하고, 15분 감시가 읽어 텔레그램으로 보낸다. 서버는 텔레그램 토큰도 스케줄러도 갖지 않는다(AGENTS 9).
+
+- **한 줄은 (계정 `workspace_id`, 사건 종류, 시각)과 그때 굳힌 사실이다.** 사실은 사업자번호 앞 3자리, 그때 eaT가 붙인 상호(미관측이면
+  비움), 같은 번호를 살아 있는 등록으로 가진 다른 계정 번호, 이용권을 쓴 뒤 그 계정의 살아 있는 기간 가운데 가장 늦은 끝이다. 감시가
+  나중에 계정 상태를 다시 읽으면 그 사이 바뀐 값이 섞이므로 쓰는 순간 굳힌다. 행은 고치지도 지우지도 않는다.
+- **종류는 셋이다.** `customer_registered`(계정의 첫 사업장 등록, 계정마다 한 번 — 부분 unique), `account_pass_changed`(이용권 발급·연장·
+  취소·해지), `customer_dismissed`(운영자가 `새 고객에서 빼기`를 누름).
+- **사용자가 넣은 글(주소·전화번호·고객 이름)·Google 이름·메일 열을 두지 않는다.** 텔레그램으로 나가는 표라 실을 길을 처음부터 없앤다.
+- 같은 사건을 두 번 보내지 않는 근거는 `monitoring.notification.operator_event_id`다(FK 없음 — 감시 원장이 사용자 작성 상태 표의 수명에
+  묶이지 않게 한다).
 
 #### 운영자 최근 본 업체 (`app.operator_recent_firm`)
 
@@ -662,14 +685,23 @@ revision을 재사용한다. 현행 뷰가 검증된 최신 revision을 선택�
 - 제외가 있는 발행의 fingerprint는 구성원 fingerprint와 원장 `(observation_id, stage, reason_code)` 정렬
   목록을 함께 봉인한 값이다. 제외가 0이면 구성원 fingerprint 그대로라 이미 발행된 publication의 재검증 값은
   바뀌지 않는다.
-- 실패/불완전 실행은 원인과 raw를 보존하지만 현재 canonical snapshot을 바꾸지 않는다.
+- **반영의 거래 단위는 공고 회차 묶음이다(ADR 0084 결정 1, #364).** 발행은 봉인·검증 단위로 남고, core 반영은
+  `validated → projecting → published`로 간다. 먼저 쓰지 않고 전 구성원을 투영·검증해 지문을 낸다(계약 위반은 여기서
+  아무것도 쓰지 않고 실패한다). 그다음 체크포인트(`ingest.publication.projected_member_count`)부터 구성원
+  `PUBLICATION_PROJECTION_BATCH_SIZE`개(기본 20)씩 짧은 거래로 쓰며 같은 거래에서 체크포인트를 옮긴다. 구성원 하나가 공고
+  회차 하나라(validate가 같은 공고 중복을 막는다) 한 회차의 개정본·기관·명단·낙찰은 한 거래에 함께 들어간다. 마지막
+  짧은 거래가 id·제외 원장·관계 집합(모든 구성원의 revision)을 다시 보고 `published`로 올린다. 반영 중인 창은 일부
+  회차만 새 값으로 보이며 각 회차는 완결이다. 반영 중 run은 `validated`에 머문다. 묶음 크기 0은 옛 동작(발행 하나 =
+  거래 하나)이다. mart build는 채울 때 `projecting` 발행 수를 `projecting_publication_count`에 남긴다.
+- 실패/불완전 실행은 원인과 raw를 보존하지만 현재 canonical snapshot을 바꾸지 않는다. 묶음 반영 도중 쓰기 충돌로
+  실패한 발행은 이미 커밋한 회차를 core에 남기고(체크포인트가 그 범위를 말한다) `failed`가 된다.
 - deterministic projection 충돌은 core write를 rollback하고 `PROJECTION_CONTRACT`로 실패시키되 이전
   `validated_at`과 frozen member를 보존한다. 실패 표시는 fresh connection transaction으로 내구화하고,
   projector는 ambient transaction이 아닌 idle connection의 repository-owned transaction만 허용한다.
   transient DB/provider 오류는 validated 상태로 남겨 retry한다.
 - mart는 영향받은 partition/cohort를 새 build ID로 만든 뒤 원자적으로 활성화한다.
 - 재처리는 `replay_input`의 raw observation 집합과 processing parser/projector version을
-  명시한다. orchestration은 manifest-only/일부 normalized/running/validated/published checkpoint에서
+  명시한다. orchestration은 manifest-only/일부 normalized/running/validated/projecting/published checkpoint에서
   단조롭게 재개한다. failed state는 저장된 typed category를 R2 접근보다 먼저 반환하고,
   published state도 저장 count만 신뢰하지 않고 exact topology/relation/fingerprint를 재검증한다.
 
@@ -732,6 +764,15 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
   사라진다. 값 build는 다른 mart처럼 회수한다 — 보인 값은 장부가 남긴다.
 - **두 표는 Grafana 역할이 읽지 못한다.** mart 전체 SELECT 뒤에서 두 표만 거둔다. 고객 업체의 공고별 값이기 때문이다.
 - 학습 재료 창고(약 4.3GB)는 학습 파드 안에서만 만들고 버리며 어느 스키마에도 두지 않는다.
+
+**값 모델 입구와 그림자 기록([ADR 0090](../adr/0090-value-models-behind-one-port.md), Proposed — #466·#467에서 만든다).** 위 두 학습 표는
+모델 여럿을 담는 모양으로 바뀐다. 공고별 값은 모델 열을 단 값 표(build마다 전량, 회수함)로 옮기고, 켜진 업체의 앞으로 오는 공고에
+낸 모든 모델 값은 build에 묶이지 않는 누적 그림자 기록 표에 남긴다. 이 누적 표는 ADR 0034의 "mart 행은 build에 속한다"의 예외이고
+회수하지 않는다 — 그 시각에 무엇을 냈는지는 다시 계산으로 되살릴 수 없어서다(모형 build를 회수하지 않는 것과 같은 이유). 줄마다
+입력 발행과 모형 build를 들어 계보는 남는다. 같은 값이 다음 회차에 다시 나오면 줄을 늘리지 않고 마지막 build·시각만 고친다.
+업체 × 모델 버전 × 달 성적은 달마다 다시 만드는 파생 mart이고 출처(재생 / 앞으로 기록)를 열로 나눈다. 대상은 이용권 계정 업체와
+운영자가 넣은 확인 대상 업체뿐이며 전국 업체 성적을 운영 mart에 두지 않는다(아래 업체 성적표와 같은 규칙). 어느 업체가 어느 모델을
+받는지(지정)와 확인 대상은 운영자가 쓰는 `app` 상태다.
 
 업체 성적표 mart(`supplier_monthly_record`)는 `app`의 workspace 모델이 확정된 뒤로 미뤘다. 대상
 집합이 "워크스페이스가 등록한 사업자"인데 그 표가 아직 없고, 전체 업체를 빌드하는 것은 명단이

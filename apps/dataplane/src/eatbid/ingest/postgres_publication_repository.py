@@ -422,6 +422,10 @@ class PsycopgPublicationRepository:
                 "existing run publication identity does not match"
             )
         publication_status = str(publication[1])
+        # 반영 중(`projecting`)인 발행의 run은 `validated`에 머문다(ADR 0084 결정 1). validate를 다시 불러도 같은
+        # 검증 결과를 돌려줘야 DAG가 project로 넘어가 체크포인트부터 잇는다.
+        if publication_status == "projecting" and run_status == "validated":
+            publication_status = "validated"
         if publication_status != run_status:
             raise PublicationIntegrityError(
                 "terminal run and publication status differ"

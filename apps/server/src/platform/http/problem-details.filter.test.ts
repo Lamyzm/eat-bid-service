@@ -124,4 +124,44 @@ describe("Problem Details 상태 매핑", () => {
     expect(serialized).not.toContain("raw-query");
     expect(serialized).not.toContain("db-host");
   });
+
+  test("handler가 던진 503은 원인 class와 코드 자리를 남기고 message는 싣지 않는다", () => {
+    const logger = new RecordingJsonLogger({
+      buildSha: "c".repeat(40),
+      clock: fixedClock(Temporal.Instant.from("2026-12-09T10:09:00Z")),
+      write: () => undefined,
+    });
+    const filter = new ProblemDetailsFilter(logger);
+    const response = {
+      locals: {} as Record<string, unknown>,
+      status() { return this; },
+      type() { return this; },
+      send() { return this; },
+    };
+    claimCompletionLog(response as never);
+    class ProcurementDependencyUnavailable extends Error {}
+    const root = new TypeError("Database ID must be a positive bigint: 사업자 9000000016");
+    const wrapped = new ProcurementDependencyUnavailable("Procurement repository is unavailable", { cause: root });
+    const request = { method: "GET", baseUrl: "", route: { path: "/api/v1/me/businesses/:businessId/area-analysis" } };
+    filter.catch(new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" }, { cause: wrapped }), {
+      switchToHttp: () => ({ getRequest: () => request, getResponse: () => response }),
+    } as unknown as ArgumentsHost);
+
+    const failures = logger.records.filter((record) => record.event === "request_dependency_unavailable");
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toMatchObject({
+      level: "warn",
+      route: "/api/v1/me/businesses/:businessId/area-analysis",
+      errorClass: "ServiceUnavailableException",
+      cause: { errorClass: "ProcurementDependencyUnavailable", cause: { errorName: "TypeError" } },
+    });
+    expect(String((failures[0] as { cause: { cause: { origin?: string } } }).cause.cause.origin)).toMatch(
+      /^problem-details\.filter\.test\.ts:\d+$/,
+    );
+    // 완료 로그가 맡은 응답이라 거부 로그는 남기지 않는다.
+    expect(logger.records.filter((record) => record.event === "request_rejected")).toHaveLength(0);
+    const serialized = JSON.stringify(logger.records);
+    expect(serialized).not.toContain("positive bigint");
+    expect(serialized).not.toContain("9000000016");
+  });
 });

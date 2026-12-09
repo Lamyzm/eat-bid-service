@@ -244,6 +244,111 @@ describe("사업자 등록의 소유와 대조", () => {
   }, 300_000);
 });
 
+type OperatorEventRow = {
+  workspace_id: string;
+  kind: string;
+  business_number_prefix: string | null;
+  eat_firm_name: string | null;
+  same_number_workspace_ids: string;
+};
+
+async function operatorEvents(owner: { unsafe: (query: string) => Promise<Array<Record<string, unknown>>> }) {
+  return await owner.unsafe(`
+    select workspace_id::text, kind, business_number_prefix, eat_firm_name, same_number_workspace_ids::text
+      from app.operator_event
+     order by operator_event_id
+  `) as OperatorEventRow[];
+}
+
+describe("첫 사업장 등록이 새 고객 사건을 같은 거래에서 남긴다", () => {
+  test("첫 등록만 새 고객이고 번호 앞 3자리와 같은 번호를 가진 다른 계정을 담는다", async () => {
+    await withAccountDatabase(async ({ api, owner }) => {
+      const repository = new DrizzleAccountRepository(drizzle({ client: api }) as unknown as AccountDatabase);
+      const first = await repository.initializeAccount({ subject: "first", workspaceName });
+      const second = await repository.initializeAccount({ subject: "second", workspaceName });
+
+      await repository.registerBusiness({
+        workspaceId: first.workspace.workspaceId,
+        principalId: first.principalId,
+        businessNumber: unobservedBusinessNumber,
+      });
+      // 같은 계정의 둘째 사업장은 새 고객이 아니다.
+      await repository.registerBusiness({
+        workspaceId: first.workspace.workspaceId,
+        principalId: first.principalId,
+        businessNumber: observedBusinessNumber,
+      });
+      await repository.registerBusiness({
+        workspaceId: second.workspace.workspaceId,
+        principalId: second.principalId,
+        businessNumber: observedBusinessNumber,
+      });
+
+      expect(await operatorEvents(owner)).toEqual([
+        {
+          workspace_id: String(first.workspace.workspaceId),
+          kind: "customer_registered",
+          business_number_prefix: unobservedBusinessNumber.slice(0, 3),
+          // 원본이 아직 관측하지 못한 번호라 상호는 모름이다.
+          eat_firm_name: null,
+          same_number_workspace_ids: "{}",
+        },
+        {
+          workspace_id: String(second.workspace.workspaceId),
+          kind: "customer_registered",
+          business_number_prefix: observedBusinessNumber.slice(0, 3),
+          eat_firm_name: null,
+          same_number_workspace_ids: `{${first.workspace.workspaceId}}`,
+        },
+      ]);
+    });
+  }, 180_000);
+
+  test("사업장을 지웠다가 다시 넣어도 새 고객은 두 번 나오지 않는다", async () => {
+    await withAccountDatabase(async ({ api, owner }) => {
+      const repository = new DrizzleAccountRepository(drizzle({ client: api }) as unknown as AccountDatabase);
+      const account = await repository.initializeAccount({ subject: "again", workspaceName });
+      const registered = await repository.registerBusiness({
+        workspaceId: account.workspace.workspaceId,
+        principalId: account.principalId,
+        businessNumber: unobservedBusinessNumber,
+      });
+      if (registered.kind !== "registered") throw new Error("등록이 되어야 한다");
+      await repository.revokeBusiness({
+        workspaceId: account.workspace.workspaceId,
+        registeredBusinessId: registered.business.registeredBusinessId,
+      });
+      await repository.registerBusiness({
+        workspaceId: account.workspace.workspaceId,
+        principalId: account.principalId,
+        businessNumber: unobservedBusinessNumber,
+      });
+
+      expect((await operatorEvents(owner)).map((row) => row.kind)).toEqual(["customer_registered"]);
+    });
+  }, 180_000);
+
+  test("이미 있는 번호로 막힌 등록은 사건을 하나 더 남기지 않는다", async () => {
+    await withAccountDatabase(async ({ api, owner }) => {
+      const repository = new DrizzleAccountRepository(drizzle({ client: api }) as unknown as AccountDatabase);
+      const account = await repository.initializeAccount({ subject: "duplicate", workspaceName });
+      await repository.registerBusiness({
+        workspaceId: account.workspace.workspaceId,
+        principalId: account.principalId,
+        businessNumber: unobservedBusinessNumber,
+      });
+      const duplicate = await repository.registerBusiness({
+        workspaceId: account.workspace.workspaceId,
+        principalId: account.principalId,
+        businessNumber: unobservedBusinessNumber,
+      });
+
+      expect(duplicate.kind).toBe("already-registered");
+      expect(await operatorEvents(owner)).toHaveLength(1);
+    });
+  }, 180_000);
+});
+
 describe("위치 저장의 소유 경계", () => {
   test("위치를 저장·재설정·삭제하고 남의 등록과 없는 등록을 구분한다", async () => {
     await withAccountDatabase(async ({ api }) => {

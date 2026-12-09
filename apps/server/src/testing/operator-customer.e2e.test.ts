@@ -19,11 +19,20 @@ const environment = parseEnvironment({
   DATABASE_URL: "postgres://eatbid_api:test-only@127.0.0.1:1/eatbid_test",
 });
 
+/** 사업장 빼기는 고객 4의 사업장 40만 뺄 수 있다. 다른 고객의 사업장(50)은 forbidden이다. */
+const revoked: string[] = [];
 const accountRepository = {
   findPrincipalBySubject: async () => ({
     principalId: 11n,
     workspace: { workspaceId: 7n, name: "내 워크스페이스", role: "owner" as const },
   }),
+  revokeBusiness: async (input: { readonly workspaceId: bigint; readonly registeredBusinessId: bigint }) => {
+    revoked.push(`${input.workspaceId}:${input.registeredBusinessId}`);
+    if (input.registeredBusinessId === 40n && input.workspaceId === 4n) {
+      return { kind: "revoked", revokedAt: Temporal.Instant.from("2026-12-09T05:00:00Z") };
+    }
+    return input.registeredBusinessId === 50n ? { kind: "forbidden" } : { kind: "not-found" };
+  },
 } as unknown as AccountRepository;
 
 /** 부르면 기록만 한다. 고객 4 하나만 있고 사업장·이용권이 없다. */
@@ -92,6 +101,26 @@ describe("운영자 고객 조회 HTTP 경계", () => {
     expect(operations.listOperatorCustomers.buildPath({ path: undefined, query: {} }).startsWith(`${listPath}?`)).toBe(true);
     expect(customerPath("4")).toBe("/api/v1/operator/customers/4");
     expect(operations.renameOperatorCustomer.buildPath({ path: { workspaceId: "4" } })).toBe("/api/v1/operator/customers/4/name");
+    expect(operations.revokeOperatorCustomerBusiness.buildPath({ path: { workspaceId: "4", businessId: "40" } }))
+      .toBe("/api/v1/operator/customers/4/businesses/40");
+  });
+
+  test("운영자만 고객의 사업장을 빼고 뺀 뒤의 고객을 받으며, 그 고객의 사업장이 아니면 404다", async () => {
+    revoked.length = 0;
+    const businessPath = (workspaceId: string, businessId: string) =>
+      operations.revokeOperatorCustomerBusiness.buildPath({ path: { workspaceId, businessId } });
+    await withServer({ grants: { hasActiveGrant: async () => false }, reader: countingReader([]) }, async (server) => {
+      expect((await request(server).delete(businessPath("4", "40")).set("origin", origin)).status).toBe(403);
+    });
+    expect(revoked).toEqual([]);
+    await withServer({ grants: granted, reader: countingReader([]) }, async (server) => {
+      const done = await request(server).delete(businessPath("4", "40")).set("origin", origin);
+      expect(done.status).toBe(200);
+      expect(done.body).toMatchObject({ workspaceId: "4", businesses: [] });
+      expect((await request(server).delete(businessPath("4", "50")).set("origin", origin)).status).toBe(404);
+      expect((await request(server).delete("/api/v1/operator/customers/4/businesses/0").set("origin", origin)).status).toBe(400);
+    });
+    expect(revoked).toEqual(["4:40", "4:50"]);
   });
 
   test("운영자 권한이 없으면 목록·한 명·이름 바꾸기 모두 403이고 저장소를 부르지 않는다", async () => {

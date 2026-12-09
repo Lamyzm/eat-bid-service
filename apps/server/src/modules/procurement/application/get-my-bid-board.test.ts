@@ -14,7 +14,6 @@ import type { MorningHabitReader } from "./morning-habit-reader";
 import { DecideMarketPick } from "./decide-market-pick";
 import { DecideLearnedPick } from "./decide-learned-pick";
 import type { LearnedPickModelRecord, LearnedPickReader, LearnedPickValues } from "./learned-pick-reader";
-import type { LearnedPickSwitchStore } from "./learned-pick-switch-store";
 import { GetMyBidBoard } from "./get-my-bid-board";
 import { NO_BID_DISPLAY_LEDGER, QuietBidDisplayLedger, type BidDisplayLedger } from "./bid-display-ledger";
 import type { BusinessAreaReader, BusinessAreaRecord, BusinessAreaWindow } from "./business-area-reader";
@@ -23,6 +22,7 @@ import type { OpenAuctionQuery, OpenAuctionReader, OpenAuctionRecord } from "./o
 import type { FirmMarketWindow, OperatorFirmMarketRecord, OperatorFirmReader } from "./operator-firm-reader";
 import { OperatorFirmNotFound } from "./operator-firms";
 import { amountAccessGate, type AmountAccessGate } from "../../../../fixtures/amount-access.fixture";
+import { accountLearnedFirm } from "../../../../fixtures/learned-firm.fixture";
 
 const principal = {
   principalId: 4n,
@@ -141,25 +141,17 @@ function board(options: {
     },
     identify: async () => null,
   };
-  const switches: LearnedPickSwitchStore = {
-    findEnabled: async (_transaction, workspaceId) => options.learnedFirm === undefined ? null : {
-      workspaceId,
-      supplierPartyId: options.learnedFirm,
-      enabledAt: Temporal.Instant.from("2026-10-01T00:00:00Z"),
-      enabledByPrincipalId: 1n,
-    },
-    listEnabled: async () => [],
-    findWorkspaceName: async () => null,
-    enable: async () => undefined,
-    disable: async () => false,
-  };
+  const accounts = accountLearnedFirm({
+    businesses: options.businesses === "unreadable" ? [] : options.businesses ?? [linked(101n), linked(102n)],
+    learnedFirm: options.learnedFirm ?? null,
+  });
   const learnedReader: LearnedPickReader = {
     read: async (input) => {
       options.learnedAsked?.push(input.auctionAttemptIds);
       return options.learnedValues ?? { valueBuild: null, byAuction: new Map() };
     },
   };
-  const learned = new DecideLearnedPick(snapshot, businesses, switches, learnedReader, decide);
+  const learned = new DecideLearnedPick(snapshot, accounts, learnedReader, decide);
   const businessAreas: BusinessAreaReader = {
     read: async (_workspaceId, window) => {
       options.businessAreaWindows?.push(window);
@@ -438,7 +430,7 @@ describe("오늘 투찰 공고 배정", () => {
     expect(granted!.rule).not.toBeNull();
     expect(granted!.market).not.toBeNull();
     expect(granted!.morningHabit).not.toBeNull();
-    expect(granted!.amountAccess).toEqual({ kind: "granted", marketSeatId: 1n });
+    expect(granted!.amountAccess).toEqual({ kind: "granted" });
     expect(withheld!.auction.auctionAttemptId).toBe(2n);
     expect([withheld!.rule, withheld!.market, withheld!.morningHabit, withheld!.learnedPick]).toEqual([null, null, null, null]);
     expect(withheld!.amountAccess).toEqual({ kind: "withheld", reason: "other-workspace" });

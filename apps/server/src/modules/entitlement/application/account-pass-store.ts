@@ -84,6 +84,14 @@ export interface AccountPassStore {
   ): Promise<A>;
 }
 
+/**
+ * 값을 줄지 정하는 판정의 읽기 창구다(ADR 0089 결정 1). 운영자 쓰기 port와 나눈 이유는 값 경로가 잠금·기록 쓰기에 닿을 이유가 없어서다.
+ */
+export interface AccountPassReader {
+  /** 그 시각을 품는 취소되지 않은 이용권 줄이 있는가. 해지로 비운 줄(시작 = 끝)은 아무 시각도 품지 않는다. */
+  holdsActivePass(input: { readonly workspaceId: bigint; readonly at: Temporal.Instant }): Promise<boolean>;
+}
+
 export class AccountPassUnavailable extends Error {
   readonly code = "DEPENDENCY_UNAVAILABLE" as const;
 

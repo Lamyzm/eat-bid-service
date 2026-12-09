@@ -10,7 +10,6 @@ import { DrizzleRegisteredBusinessReader } from "../modules/account/infrastructu
 import { AccountLearnedFirmReader } from "../modules/procurement/application/account-learned-firm";
 import { AdministerNumberLink, type NumberLinkOutcome } from "../modules/procurement/application/administer-number-link";
 import { DesignateLearnedFirm } from "../modules/procurement/application/designate-learned-firm";
-import { awaitsNumberLink } from "../modules/procurement/domain/number-holding";
 import { DrizzleLearnedPickDesignationStore } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-designation-store";
 import { DrizzleLearnedPickSwitchStore } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-switch-store";
 import { DrizzleNumberLinkStore } from "../modules/procurement/infrastructure/drizzle/drizzle-number-link-store";
@@ -86,14 +85,13 @@ describe("학습 지정과 연결 계정 PostgreSQL 저장", () => {
       const designate = new DesignateLearnedFirm(unitOfWork, accounts, designations, new DrizzleLearnedPickSwitchStore(), fixedClock(today));
       const read = (workspaceId: bigint) => unitOfWork.run((transaction) => accounts.read(transaction, workspaceId));
 
-      // 결정 전: 먼저 등록한 아버님이 청솔 값을 받고, 늦게 등록한 할아버님은 연결 계정을 기다린다(이용권 발급이 막히는 쪽).
+      // 결정 전: 연결 계정 규칙으로는 먼저 등록한 아버님이 청솔을 가진다.
       expect((await read(fatherId)).learnedFirm).toEqual({ supplierPartyId: CHEONGSOL, source: "designated" });
-      const standings = await unitOfWork.run((transaction) => links.listStandings(transaction, grandfatherId));
-      expect(standings.map((standing) => awaitsNumberLink(grandfatherId, standing.registrations, standing.decidedWorkspaceId)))
-        .toEqual([true]);
-      expect(await runner.run(designate.designate({
-        workspaceId: grandfatherId, supplierPartyId: CHEONGSOL, actorPrincipalId: grandfather.principalId,
-      }))).toEqual({ kind: "rejected", rejection: { reason: "firm-held-elsewhere" } });
+      // 값 판정은 번호 연결을 보지 않는다(#473): 같은 번호를 늦게 등록한 할아버님 계정도 청솔 값을 받는다.
+      const forValues = (workspaceId: bigint) => unitOfWork.run((transaction) => accounts.readForValues(transaction, workspaceId));
+      expect((await forValues(fatherId)).learnedFirm).toEqual({ supplierPartyId: CHEONGSOL, source: "designated" });
+      expect((await forValues(fatherId)).businesses.map((business) => business.holds)).toEqual([true, true]);
+      expect((await forValues(grandfatherId)).learnedFirm).toEqual({ supplierPartyId: CHEONGSOL, source: "first-business" });
       expect(await runner.run(designate.designate({
         workspaceId: grandfatherId, supplierPartyId: OTTOGI, actorPrincipalId: grandfather.principalId,
       }))).toEqual({ kind: "rejected", rejection: { reason: "firm-not-registered" } });
@@ -180,6 +178,14 @@ describe("학습 지정과 연결 계정 PostgreSQL 저장", () => {
       expect(redesignated.kind === "designated" && redesignated.designation.cause).toBe("operator");
       expect(await owner`select 1 from app.learned_pick_designation where workspace_id = ${fatherId} and ended_at is null`)
         .toHaveLength(1);
+
+      // 연결 계정이 아버님이어도 할아버님 계정에 청솔을 지정할 수 있고, 두 계정 모두 청솔 값을 받는다(#473).
+      const grandfatherDesignation = await runner.run(designate.designate({
+        workspaceId: grandfatherId, supplierPartyId: CHEONGSOL, actorPrincipalId: grandfather.principalId,
+      }));
+      expect(grandfatherDesignation.kind).toBe("designated");
+      expect((await forValues(grandfatherId)).learnedFirm).toEqual({ supplierPartyId: CHEONGSOL, source: "designated" });
+      expect((await forValues(fatherId)).learnedFirm).toEqual({ supplierPartyId: CHEONGSOL, source: "designated" });
     });
     await numberLinkDatabase.expectOwnedContainersCleanedUp();
   }, 240_000);

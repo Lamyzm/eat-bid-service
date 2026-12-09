@@ -27,6 +27,8 @@ export const ANALYSIS_DISTRIBUTION_READER = Symbol("ANALYSIS_DISTRIBUTION_READER
 export const FLOOR_LINE_READER = Symbol("FLOOR_LINE_READER");
 /** 운영자가 계정 이용권을 발급·연장·취소·해지하는 port다(ADR 0089 결정 2). */
 export const ACCOUNT_PASS_STORE = Symbol("ACCOUNT_PASS_STORE");
+/** 값을 줄지 정하는 판정이 계정 이용권을 읽는 port다(ADR 0089 결정 1). 운영자 쓰기 port와 토큰을 나눈다. */
+export const ACCOUNT_PASS_READER = Symbol("ACCOUNT_PASS_READER");
 export const MARKET_SEAT_ADMIN_STORE = Symbol("MARKET_SEAT_ADMIN_STORE");
 /** 금액을 내기 전에 공고 배정을 읽고 쓰는 port다(ADR 0071 결정 3). 운영자 자리 관리 쓰기와 토큰을 나눈다. */
 export const SEAT_ASSIGNMENT_STORE = Symbol("SEAT_ASSIGNMENT_STORE");

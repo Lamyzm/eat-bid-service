@@ -16,9 +16,9 @@ import { DecideLearnedPick } from "./decide-learned-pick";
 import { DecideMarketPick } from "./decide-market-pick";
 import { GetBusinessBidValue } from "./get-business-bid-value";
 import type { LearnedPickReader, LearnedPickValues } from "./learned-pick-reader";
-import type { LearnedPickSwitchStore } from "./learned-pick-switch-store";
 import type { OpenAuctionQuery, OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
 import { amountAccessGate, type AmountAccessGate } from "../../../../fixtures/amount-access.fixture";
+import { accountLearnedFirm } from "../../../../fixtures/learned-firm.fixture";
 
 const principal = {
   principalId: 4n,
@@ -86,9 +86,9 @@ function subject(options: {
   readonly asked?: OpenAuctionQuery[];
   readonly learnedAsked?: (readonly bigint[])[];
   readonly ledger?: BidDisplayEntry[][];
-  /** 공고 배정 판정이다. 주지 않으면 이 워크스페이스가 모든 공고를 맡았다. */
+  /** 계정 이용권 판정이다. 주지 않으면 이 계정이 지금 이용권을 가졌다. */
   readonly access?: AmountAccessGate;
-  /** 배정과 장부가 불린 순서를 모은다. */
+  /** 이용권 판정과 장부가 불린 순서를 모은다. */
   readonly events?: string[];
 }) {
   const clock = fixedClock(Temporal.Instant.from("2026-12-06T05:00:00Z"));
@@ -112,18 +112,7 @@ function subject(options: {
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
   const decide = new DecideMarketPick(snapshot, businesses, { findRounds: async () => [] }, clock);
-  const switches: LearnedPickSwitchStore = {
-    findEnabled: async (_transaction, workspaceId) => options.learnedFirm === undefined ? null : {
-      workspaceId,
-      supplierPartyId: options.learnedFirm,
-      enabledAt: Temporal.Instant.from("2026-12-04T00:00:00Z"),
-      enabledByPrincipalId: 1n,
-    },
-    listEnabled: async () => [],
-    findWorkspaceName: async () => null,
-    enable: async () => undefined,
-    disable: async () => false,
-  };
+  const accounts = accountLearnedFirm({ businesses: lookup.kind === "found" ? [lookup.business] : [], learnedFirm: options.learnedFirm ?? null });
   const learnedReader: LearnedPickReader = {
     read: async (input) => {
       options.learnedAsked?.push(input.auctionAttemptIds);
@@ -136,7 +125,7 @@ function subject(options: {
       options.ledger?.push([...input.entries]);
     },
   };
-  const learned = new DecideLearnedPick(snapshot, businesses, switches, learnedReader, decide);
+  const learned = new DecideLearnedPick(snapshot, accounts, learnedReader, decide);
   return new GetBusinessBidValue(snapshot, businesses, reader, learned, clock, ledger, options.access ?? amountAccessGate());
 }
 
@@ -162,11 +151,26 @@ describe("사업장 하나·eaT 공고 하나 값 use case", () => {
     expect(ledger[0]?.map((entry) => [entry.method, entry.supplierPartyId])).toEqual([["learned", 1946n]]);
   });
 
-  test("학습 맞춤이 다른 업체에 켜졌거나 꺼졌으면 값을 내지 않고 값을 받지 않는 사업장이라고 말한다", async () => {
+  test("학습 맞춤이 꺼졌으면 값을 내지 않고 값을 받지 않는 사업장이라고 말한다", async () => {
     const ledger: BidDisplayEntry[][] = [];
-    expect((await run(subject({ learnedFirm: 1954n, ledger }))).state).toBe("business-not-enabled");
     expect((await run(subject({ ledger }))).state).toBe("business-not-enabled");
     expect(ledger).toEqual([]);
+  });
+
+  test("학습 업체가 아닌 사업장은 이용권을 확인한 뒤 집 안 조율 칸을 받고 장부에는 남기지 않는다", async () => {
+    const ledger: BidDisplayEntry[][] = [];
+    const events: string[] = [];
+    const access = amountAccessGate({ events });
+    const record = await run(subject({ learnedFirm: 1954n, ledger, access, events }));
+    // 이 시험의 맞춤 시장은 비어 있어 금액을 고르지 못한다. 사업장 문제가 아니라 공고 사정이라 evaluated로 까닭을 단다.
+    expect(record).toMatchObject({
+      state: "evaluated",
+      value: { state: "not-applicable", reason: "no-value", reasons: ["market-rounds-below-minimum"] },
+    });
+    expect(events).toEqual(["assign"]);
+    expect(ledger).toEqual([]);
+    const withheld = amountAccessGate({ withheld: new Map([[1n, "no-seat"]]) });
+    expect((await run(subject({ learnedFirm: 1954n, access: withheld }))).state).toBe("business-not-enabled");
   });
 
   test("등록이 원본 업체로 이어지지 않았으면 결정을 부르지 않고 값을 받지 않는 사업장이다", async () => {
@@ -199,8 +203,8 @@ describe("사업장 하나·eaT 공고 하나 값 use case", () => {
     expect(learnedAsked).toEqual([[]]);
   });
 
-  test("학습 맞춤이 켜졌어도 공고를 맡지 않았으면 값도 장부도 없고 값을 받지 않는 사업장으로 말한다", async () => {
-    for (const reason of ["other-workspace", "no-seat", "unavailable"] as const) {
+  test("학습 맞춤이 켜졌어도 계정 이용권이 없거나 판정이 실패하면 값도 장부도 없고 값을 받지 않는 사업장으로 말한다", async () => {
+    for (const reason of ["no-seat", "unavailable"] as const) {
       const ledger: BidDisplayEntry[][] = [];
       const access = amountAccessGate({ withheld: new Map([[1n, reason]]) });
       expect((await run(subject({ learnedFirm: 1946n, ledger, access }))).state).toBe("business-not-enabled");
@@ -208,14 +212,14 @@ describe("사업장 하나·eaT 공고 하나 값 use case", () => {
     }
   });
 
-  test("값을 받는 사업장이면 배정을 확인한 뒤에 값을 장부에 남기고, 값을 받지 않는 사업장은 배정을 묻지 않는다", async () => {
+  test("값을 받는 사업장이면 이용권을 확인한 뒤에 값을 장부에 남기고, 학습 맞춤이 꺼진 계정은 이용권을 묻지 않는다", async () => {
     const events: string[] = [];
     const asked: { workspaceId: bigint; auctionAttemptIds: readonly bigint[] }[] = [];
     const access = amountAccessGate({ asked, events });
     await run(subject({ learnedFirm: 1946n, access, events }));
     expect(events).toEqual(["assign", "ledger"]);
     expect(asked).toEqual([{ workspaceId: 4n, auctionAttemptIds: [1n] }]);
-    await run(subject({ learnedFirm: 1954n, access }));
+    await run(subject({ access }));
     expect(asked).toHaveLength(1);
   });
 

@@ -102,8 +102,30 @@
   action component에서 합성한다.
 - canonical 업무 route는 `ApplicationShell`의 위 머리(로고·메뉴 넷·계정 자리) chrome을 공유한다(screen-system §4).
   route layout에서 같은 셸 markup을 복제하거나 기획 없이 navigation 항목을 추가하지 않는다.
+
+## 화면 상태
+
+화면이 기다리거나 실패하는 모양은 네 갈래이고 갈래마다 맡는 자리가 하나다. 새 화면은 이 표에서 고르고 손 조건을 새로 짓지 않는다.
+
+| 갈래 | 맡는 자리 | 부품 |
+|---|---|---|
+| 첫 읽기 | route의 `loading.tsx`와 page 안 `<Suspense fallback>` | 같은 `XxxScreenSkeleton` |
+| 예상된 실패·빈 상태 | 로더가 돌려주는 `{ kind }` union을 화면이 `switch`로 고른다 | `EmptyState`·`ReadFailure`(`@/shared/ui/empty-state`) |
+| 예상 밖 실패 | route의 `error.tsx` | 틀 있는 화면은 `RouteFailure`, 틀 없는 화면은 `PageErrorBoundary` |
+| 다시 읽기·저장 중 | 그 자리의 작은 표시(단추의 처리 중, 칸 안 뼈대) | `LoadingButton`, `Skeleton` |
+
 - `loading.tsx`는 sibling 화면 전용 `ScreenSkeleton` 하나만 반환한다. 실제 화면과 skeleton은 같은 frame과
   section 순서를 공유하며 refetch·mutation을 최초 route loading으로 위장하지 않는다.
+- 403·404·사라진 cursor·연결 안 된 사업장처럼 화면이 할 말이 정해진 실패는 예외가 아니라 union의 한 갈래다. 위 "`use cache`
+  read 함수" 줄의 까닭(경계를 넘은 예외는 class를 잃는다) 때문이다. `notFound()`로 갈 것은 union을 받은 화면이 부른다.
+- 5xx·시간 초과·계약 위반처럼 화면이 할 말이 없는 실패만 던진다. 던진 오류는 가장 가까운 `error.tsx`가 받으므로 화면 route마다
+  `error.tsx`를 두고, 화면과 같은 틀(`XxxFrame` 또는 뼈대와 같은 `PageFrame`·`PageHeader`) 안에 실패 한 덩이만 그린다. route
+  group(`(workspace)`·`(admin)`)의 메뉴·탭은 layout에 있으므로 `error.tsx`가 있으면 남고, 없으면 오류가 `global-error.tsx`까지 올라가 셸째 갈린다.
+- 실패·빈 칸의 문장은 `@eatbid/state-words` 상태 사전에서 가져온다. 화면에서 실패 문장을 새로 짓지 않는다.
+- 화면 안에서 브라우저가 다시 읽는 값(TanStack Query)은 `isPending`·`isError`를 화면에서 곧장 가르지 않고, hook이 위와 같은
+  `{ kind }` union으로 바꿔 돌려준다(본보기 `/work`의 `use-firm-search.ts`).
+- Suspensive(`AsyncBoundary`·`useSuspenseQuery`)와 자체 화면 캐시는 들이지 않는다. 앞의 것은 실패를 던져 경계가 받는 방식이라
+  예상된 실패를 값으로 돌려야 하는 `use cache` 경계와 맞지 않고, 뒤의 것은 Cache Components(ADR 0028)가 다시 연 route를 이미 보존한다.
 
 ## 화면과 코드
 
