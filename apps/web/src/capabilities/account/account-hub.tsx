@@ -108,10 +108,12 @@ function AccountMenu({
     } catch (error) {
       // provider 호출이 실패했을 때만 로그아웃 자체가 안 됐다고 말한다. 그 뒤 단계의 실패는 로그아웃
       // 여부를 말해 주지 않으므로 확인하지 못했다고만 한다. 네트워크 실패도 세션 생존을 보장하지 않는다.
+      const copy = customerStateCopy(
+        isProviderAuthError(error) ? 'cell.sign-out-failed' : 'cell.sign-out-unconfirmed'
+      );
       notifyFailure(
-        isProviderAuthError(error)
-          ? customerStateCopy('cell.sign-out-failed').title
-          : '로그아웃을 확인하지 못했어요. 새로고침해 주세요.'
+        copy.title,
+        copy.detail.length > 0 ? { description: copy.detail.join(' ') } : undefined
       );
     } finally {
       setPending(false);

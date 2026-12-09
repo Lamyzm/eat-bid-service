@@ -34,7 +34,8 @@ export type ArtKey =
   | "eat-open-detail"
   | "cell-read-failed"
   | "cell-save-failed"
-  | "cell-sign-out-failed";
+  | "cell-sign-out-failed"
+  | "cell-sign-out-unconfirmed";
 
 export type ArtFamilyId = "fluent-animated" | "fluent-3d" | "tossface" | "tabler";
 
