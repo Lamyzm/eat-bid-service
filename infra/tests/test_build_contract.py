@@ -56,6 +56,11 @@ def _step_index(steps: list[dict[str, object]], step_id: str) -> int:
     return next(index for index, step in enumerate(steps) if step.get("id") == step_id)
 
 
+def _uses_action(step: dict[str, object], action: str) -> bool:
+    """step이 `action`을 쓰는지 본다. 판(ref)은 SHA 고정 검사가 따로 소유하므로 이름만 비교한다."""
+    return str(step.get("uses", "")).split("@", 1)[0] == action
+
+
 # 삭제 전용 legacy ledger 검사는 고정 기준 commit의 blob을 직접 읽는다. shallow clone에서는 그
 # commit이 없어 `git rev-parse`가 죽는다.
 LEDGER_READING_COMMANDS = ("pnpm architecture:check", "pnpm quality:check")
@@ -71,7 +76,7 @@ def test_ledger를_읽는_job은_전체_이력을_checkout한다() -> None:
             continue
         checked.append(name)
         checkout = next(
-            step for step in steps if step.get("uses") == "actions/checkout@v4"
+            step for step in steps if _uses_action(step, "actions/checkout")
         )
         assert _mapping(checkout["with"]) == {
             "ref": RELEASE_COMMIT,
@@ -86,7 +91,7 @@ def test_CI가_frozen_TypeScript와_Python_및_empty_database_gate를_실행한�
     root_package = yaml.safe_load((ROOT / "package.json").read_text(encoding="utf-8"))
 
     assert "postgres:16-alpine" in workflow
-    assert "oven-sh/setup-bun@v2" in workflow
+    assert "oven-sh/setup-bun@" in workflow
     assert 'bun-version: "1.2.22"' in workflow
     assert (
         "astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0"
@@ -202,7 +207,7 @@ def test_context_preflight_실패가_모든_publication_job_전에_실행을_닫
     checkout_index = next(
         index
         for index, step in enumerate(test_steps)
-        if step.get("uses") == "actions/checkout@v4"
+        if _uses_action(step, "actions/checkout")
     )
     preflight_index = _step_index(test_steps, "provenance-preflight")
     assert preflight_index == checkout_index + 1
@@ -281,7 +286,7 @@ def test_build가_digest_출력_전에_scan_attest_sign_verify를_완료한다()
 
     by_id = {step["id"]: step for step in steps if "id" in step}
     build = by_id["build-local"]
-    assert build["uses"] == "docker/build-push-action@v6"
+    assert _uses_action(build, "docker/build-push-action")
     assert build["with"]["load"] is True
     assert build["with"]["push"] is False
     assert build["with"]["tags"] == (
@@ -600,7 +605,7 @@ def test_Cosign_검증은_release_tag_workflow_identity에_anchor된다() -> Non
 
 def test_promotion은_main이_아니라_deploy_prod에_쓰고_guard를_먼저_통과한다() -> None:
     steps = _steps("promote")
-    checkout = next(step for step in steps if step.get("uses") == "actions/checkout@v4")
+    checkout = next(step for step in steps if _uses_action(step, "actions/checkout"))
     commands = [str(step.get("run", "")) for step in steps]
     joined = " ".join(commands)
 

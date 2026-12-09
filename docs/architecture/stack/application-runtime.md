@@ -14,7 +14,7 @@ gate가 통과하기 전에는 현재 상태로 기록하지 않는다.
 
 ## 현재 기준선
 
-root와 CI는 Node `24.20.0`, root는 pnpm `10.12.1`, TypeScript `5.9.3`, Turborepo `2.10.12`를 exact로
+root와 CI는 Node `24.20.0`, root는 pnpm `10.34.9`(`packageManager`), TypeScript `5.9.3`, Turborepo `2.10.12`를 exact로
 고정한다. 현재 shell은 Node `24.2.0`이므로 이 환경의 engine warning이 있는 결과는 source 진단 증거이지
 release 증거가 아니다. CI는 Bun 1.2.22와 uv 0.12.6을 고정하고 Docker image는 digest로 고정한다. Python
 setup action은 아직 3.12 계열만 선택하므로 exact patch binary 증거는 아니다.
@@ -41,7 +41,7 @@ psycopg 3.3.4, pytest 9.1.1, Ruff 0.16.5, Pyright 1.1.411을 resolve한다.
 |---|---|---|---|---|
 | Node.js | root/CI exact `24.20.0`, 현재 shell 24.2.0 | [Node release policy](https://nodejs.org/en/about/previous-releases) | 출시 전 필수 | local 또는 CI의 exact patch에서 frozen install/test/typecheck/build/hard navigation을 다시 증명한다. Node 24 LTS 종료나 image patch 변경 시 재검토한다. |
 | TypeScript | root/Server/Web exact `5.9.3` | [TypeScript 5.9 notes](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-9.html) | 채택 | Next typegen 뒤 strict typecheck를 실행한다. compiler major 또는 strictness 변경 시 재검토한다. |
-| pnpm | `packageManager`와 engine exact `10.12.1`, frozen lock | [pnpm package manager field](https://pnpm.io/package_json#packagemanager) | 채택 | 유일한 workspace install/dependency 권위다. frozen install 결과가 lock과 달라지면 즉시 재검토한다. |
+| pnpm | `packageManager` exact `10.34.9`, engine `>=10.16.0 <11`(`minimumReleaseAge`가 동작하는 하한), frozen lock, `pnpm-workspace.yaml`의 `minimumReleaseAge` 4,320분 | [pnpm package manager field](https://pnpm.io/package_json#packagemanager), [minimumReleaseAge](https://pnpm.io/10.x/settings#minimumreleaseage) | 채택 | 유일한 workspace install/dependency 권위다. pnpm 설정은 `pnpm-workspace.yaml` 하나가 소유하고 workspace 패키지별 `.npmrc`는 두지 않는다(루트 설치에서 읽히지 않아 거짓 설정이 된다, #487). frozen install 결과가 lock과 달라지면 즉시 재검토한다. |
 | Turborepo | root exact `2.10.12` | [Turborepo releases](https://github.com/vercel/turbo/releases) | 채택 | task cache 정확성 실패 또는 major upgrade 시 재검토한다. |
 | Bun | root test가 사용하고 CI는 1.2.22 | [Bun releases](https://github.com/oven-sh/bun/releases) | 채택 | test runtime이며 workspace package manager가 아니다. Bun 변경이나 DOM 동작 차이 발생 시 재검토한다. |
 | Next.js | Web exact `16.4.1`, production build 통과(2026-11-05). 16.3.8은 GHSA-2464-fhr4-w9xw(CRITICAL, Image 인증 없는 원격 코드 실행)·GHSA-673q-mjm6-r5xr·CVE-2026-94482(HIGH, DoS)로 release 이미지 스캔에서 거부됐다(EAT-373). 그 전 16.3.6은 CVE-2026-94483로 거부(EAT-334) | [GHSA-vcvr-r3jv-pc5j](https://github.com/advisories/GHSA-vcvr-r3jv-pc5j), CVE-2026-94483 | 채택 | Active LTS security release를 exact로 유지한다. 보안 release 또는 App Router major마다 재검토한다. |
