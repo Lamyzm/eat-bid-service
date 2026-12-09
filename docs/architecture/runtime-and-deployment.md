@@ -40,6 +40,21 @@ flowchart LR
 mutex는 `eatbid-core-publication`이 아니라 **`eatbid-mart-build`**다. 같은 mutex를 쓰면 mart 빌드가
 다음 수집의 발행을 막아 소스 관측이 늦어지는데, mart는 파생물이라 stale이 정상 상태다(ADR 0011).
 
+**DB가 쥐는 자물쇠로 옮기는 중이다(2026-12, [ADR 0084](../adr/0084-small-transactions-and-database-owned-locks.md) 결정 2·이전 순서 3단계).**
+dataplane 명령이 이 mutex들과 같은 자리를 PostgreSQL session advisory lock으로도 잡는다. 자물쇠마다 전용 autocommit 연결을 열어
+거래를 열어 두지 않고, 파드가 어떻게 죽든 연결이 끊기면 서버가 놓는다. 이름과 고정 키는 `eatbid/database_locks.py`가 갖는다.
+
+| 명령 | 자물쇠 | 잡지 못하면 |
+|---|---|---|
+| `build-marts`(발행 DAG 스냅숏) | mart 종류별 `mart:<이름>` | `lock_timeout` 20분까지 기다리고, 넘으면 일시 실패 |
+| `build-history-marts`(예약) | mart 종류별 `mart:<이름>` | 그 mart만 이번 회차에서 빼고 성공. 다음 회차가 아직 반영하지 않은 mart로 다시 고른다 |
+| `learned-pick-values`(예약) | `mart:learned_pick` | `skipped`(`lock-busy`)로 성공 |
+| `learned-pick-model-import` | `mart:learned_pick` | 기다린다 |
+| `project-reference`·`project-code-vocabulary` | `core:reference-publication` | 기다린다 |
+
+Argo mutex 둘은 0단계 매니페스트 변경(#365·#367)이 병합된 뒤 따로 뗀다. 그때까지는 둘이 함께 있어도 해롭지 않다(Argo가 먼저 줄을 세우므로
+DB 자물쇠는 언제나 비어 있다). mutex를 떼면 서로 다른 mart 종류는 서로 기다리지 않는다.
+
 **`marts`는 열린 공고 스냅샷만 만든다(2026-09-29, EAT-300, [ADR 0060](../adr/0060-history-marts-on-schedule.md)).**
 열린 공고를 읽는 `scheduled-pipeline`(poll-open)·`reconcile-pipeline`(daily-reconcile)에만 붙고, backfill·replay DAG는
 `project`·`replay`에서 끝난다. 과거 기록 mart(`org_round_summary`+품목 다리표, `win_rate_distribution_monthly`)는

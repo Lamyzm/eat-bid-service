@@ -43,6 +43,11 @@ WEIGHTS_FORMAT = "npz-v1"
 NARROW_MARGIN = 1e-6
 
 
+def skipped_values(reason: str) -> LearnedPickValuesResult:
+    """계산하지 않고 끝난 회차의 결과다. 자물쇠를 다른 실행이 쥔 회차(`lock-busy`)처럼 호출부가 건너뛸 때 쓴다."""
+    return _skipped(reason)
+
+
 def _skipped(reason: str, *, enabled_firms: int = 0) -> LearnedPickValuesResult:
     return LearnedPickValuesResult(
         status="skipped",

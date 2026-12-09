@@ -10,9 +10,11 @@ from __future__ import annotations
 
 from argparse import Namespace
 from datetime import datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid4
 
 from eatbid.composition import Application
+from eatbid.database_locks import advisory_lock
 from eatbid.mart.models import DEFAULT_REGION_SCHEME
 from eatbid.mart.org_round_summary import fill_org_round_summary
 from eatbid.mart.postgres_repository import PsycopgMartBuildRepository
@@ -49,11 +51,15 @@ def _publish_latest(services: PipelineServices, *, order: int) -> tuple[UUID, UU
 
 
 def _application(
-    services: PipelineServices, migrated_db: MigratedDatabase
+    services: PipelineServices,
+    migrated_db: MigratedDatabase,
+    *,
+    lock_connect: Any = None,
 ) -> Application:
     return Application(
         connection=services.connection,
         http_client=None,
+        lock_connect=lock_connect,
         mart_repository=PsycopgMartBuildRepository(
             services.connection,
             migrated_db.connect,
@@ -148,3 +154,40 @@ def test_예약은_최신_발행을_반영하고_새_발행이_없으면_아무�
         (calc_version,),
     )
     assert active == [(newer,)]
+
+
+def test_다른_build가_쥔_mart는_이번_회차에서_빼고_다음_회차가_따라잡는다(
+    pipeline_services: PipelineServices, migrated_db: MigratedDatabase
+) -> None:
+    """왜: 예약은 자물쇠를 기다리지 않는다(ADR 0084 결정 2). 쥔 mart만 빠지고, 아직 반영하지 않은 mart를 다시 고르는
+    예약 규칙(ADR 0060)이 다음 회차에 그것을 만든다."""
+    calc_version = f"hist-{uuid4().hex[:8]}"
+    first_built = _first_built_at(pipeline_services)
+    application = _application(
+        pipeline_services, migrated_db, lock_connect=migrated_db.connect
+    )
+    _, publication = _publish_latest(pipeline_services, order=3)
+
+    with advisory_lock(
+        migrated_db.connect, "mart:org_round_summary", wait=False
+    ) as held:
+        assert held is True
+        built = application.build_history_marts(
+            _args(calc_version, built_at=first_built)
+        )
+    assert [result.mart_name for result in built] == ["win_rate_distribution_monthly"]
+
+    caught_up = application.build_history_marts(
+        _args(calc_version, built_at=first_built + timedelta(minutes=30))
+    )
+    assert [result.mart_name for result in caught_up] == ["org_round_summary"]
+    active = fetch_all(
+        pipeline_services,
+        "select mart_name, publication_id from mart.build "
+        "where calc_version = %s and status = 'active' order by mart_name",
+        (calc_version,),
+    )
+    assert active == [
+        ("org_round_summary", publication),
+        ("win_rate_distribution_monthly", publication),
+    ]
