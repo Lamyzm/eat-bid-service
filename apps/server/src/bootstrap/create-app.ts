@@ -19,6 +19,7 @@ import type { DatabaseReadiness } from "../platform/health/health.module";
 import type { AccountRepository } from "../modules/account/application/account-repository";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import type { RegionPreferenceRepository } from "../modules/account/application/region-preference-repository";
+import type { ContactRepository } from "../modules/account/application/contact-repository";
 import type { AccountPassReader, AccountPassStore } from "../modules/entitlement/application/account-pass-store";
 import type { MarketSeatAdminStore } from "../modules/entitlement/application/market-seat-admin-store";
 import type { SeatAssignmentStore } from "../modules/entitlement/application/seat-assignment-store";
@@ -74,6 +75,7 @@ export interface CreateAppOptions {
   readonly accountRepository?: AccountRepository;
   readonly operatorGrantReader?: OperatorGrantReader;
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
+  readonly contactRepository?: ContactRepository;
   readonly accountPassStore?: AccountPassStore;
   readonly accountPassReader?: AccountPassReader;
   readonly marketSeatAdminStore?: MarketSeatAdminStore;
@@ -217,6 +219,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
         accountRepository: options.accountRepository,
         operatorGrantReader: options.operatorGrantReader,
         regionPreferenceRepository: options.regionPreferenceRepository,
+        contactRepository: options.contactRepository,
         accountPassStore: options.accountPassStore,
         accountPassReader: options.accountPassReader,
         marketSeatAdminStore: options.marketSeatAdminStore,

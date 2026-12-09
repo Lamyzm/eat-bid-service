@@ -67,6 +67,7 @@ export type ReviewView =
   | ReviewBoard
   | { readonly kind: 'no-business' }
   | { readonly kind: 'unlinked' }
+  | { readonly kind: 'forbidden' }
   | { readonly kind: 'failed' };
 
 interface Dependencies {
@@ -165,6 +166,7 @@ export async function loadReviewPage(dependencies: Dependencies): Promise<Review
     const today = Temporal.PlainDate.from(dependencies.today);
     const current = today.toPlainYearMonth();
     const listed = await dependencies.readBusinesses();
+    if (listed.kind === 'forbidden') return { kind: 'forbidden' };
     if (listed.kind !== 'businesses') return { kind: 'failed' };
     if (listed.response.businesses.length === 0) return { kind: 'no-business' };
     const businesses = linkedBusinesses(listed);
@@ -198,6 +200,8 @@ export async function loadReviewPage(dependencies: Dependencies): Promise<Review
         read: await dependencies.readLedger({ businessId: business.businessId, ...window })
       }))
     );
+    // 이 계정으로 볼 수 없는 장부가 있으면 다시 시도가 아니라 다른 계정이 할 일이다.
+    if (reads.some(({ read }) => read.kind === 'forbidden')) return { kind: 'forbidden' };
     // 목록을 읽은 뒤 지운 사업장은 그 사업장만 뺀다.
     const ledgers = reads.flatMap(({ business, read }) =>
       read.kind === 'ledger' ? [{ ...business, rows: read.response.rows }] : []
