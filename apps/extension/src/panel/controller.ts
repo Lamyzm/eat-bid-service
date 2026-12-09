@@ -6,7 +6,7 @@ import type { RecordBusinessEatObservationCommand } from '@eatbid/contracts/api/
 
 import { parseEatPageReading, sameReading } from '../judge/eat-page';
 import { eatObservationOrder } from '../judge/eat-observation';
-import { nextRequest, panelView, type FillOrder, type PanelFacts } from '../judge/panel-view';
+import { nextRequest, panelView, updateProgressOf, type FillOrder, type PanelFacts, type UpdateProgress } from '../judge/panel-view';
 import { bidValueFact, compatibilityFact, matchBusiness, sessionFact, type ServerResult } from '../judge/server-facts';
 import { renderPanel } from './render';
 
@@ -23,8 +23,11 @@ export interface PanelPorts {
   /** 지금 탭의 eaT 금액 칸에 넣어 달라고 부탁한다. 넣었는지는 답이 아니라 다시 읽은 칸으로 판정한다. */
   fillEatAmount(order: FillOrder): Promise<unknown>;
   copyText(text: string): Promise<void>;
-  /** 웹 스토어의 새 버전을 받아 적용해 달라고 background에 부탁한다. 적용되면 패널이 닫혔다 다시 열린다. */
-  updateExtension(): void;
+  /**
+   * 웹 스토어의 새 버전을 받아 적용해 달라고 background에 부탁한다. 답은 크롬 `requestUpdateCheck`의 status다. 새 버전을 다 받으면
+   * 확장이 다시 떠 패널이 닫혔다 열린다.
+   */
+  updateExtension(): Promise<unknown>;
   openSite(page: 'login' | 'setup' | 'home', businessNumber?: string): void;
   /** 다시 모을 때다(탭 바뀜, eaT 화면 바뀜, 사이트 로그인 탭 닫힘, 패널이 다시 보임). */
   onRefresh(listener: () => void): void;
@@ -57,10 +60,24 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     retry: () => void collect(),
     fill: (order) => void fill(order),
     copy: (text) => void ports.copyText(text).catch(() => undefined),
-    update: () => ports.updateExtension(),
+    update: () => void update(),
   });
 
-  const withFill = (facts: PanelFacts): PanelFacts => (filledBidNo === undefined ? facts : { ...facts, filledBidNo });
+  let updateProgress: UpdateProgress | undefined;
+
+  const withFill = (facts: PanelFacts): PanelFacts => {
+    const filled = filledBidNo === undefined ? facts : { ...facts, filledBidNo };
+    return updateProgress === undefined ? filled : { ...filled, update: updateProgress };
+  };
+
+  /** 누른 즉시 받는 중으로 그리고, 스토어 답이 오면 받는 중 또는 아직 없음으로 다시 그린다. 다시 모으기가 지운 화면은 건드리지 않는다. */
+  async function update(): Promise<void> {
+    updateProgress = 'fetching';
+    if (complete !== null) draw(withFill(complete));
+    const status = await ports.updateExtension().catch(() => null);
+    updateProgress = updateProgressOf(status);
+    if (complete !== null) draw(withFill(complete));
+  }
 
   async function collect(): Promise<void> {
     generation += 1;

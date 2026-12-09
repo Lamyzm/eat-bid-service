@@ -142,3 +142,14 @@ test('6 미등록 사업장', async () => {
   await shoot('06-unregistered', eat, panel);
   await close(panel, eat);
 });
+
+test('7 새 버전 필요: 서버가 이 확장 버전을 막음(#488)', async () => {
+  const control = await browser.context.newPage();
+  await control.request.get(`${siteOrigin}/__minimum?version=99.0.0`);
+  const eat = await openEat(CHEONGSOL);
+  const panel = await openPanelFor(browser, eat);
+  await expect(panel.getByTestId('panel-update')).toBeVisible();
+  await shoot('07-update-required', eat, panel);
+  await control.request.get(`${siteOrigin}/__minimum`);
+  await close(panel, eat, control);
+});

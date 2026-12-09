@@ -70,8 +70,10 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
     businesses: () => ask({ type: 'eatbid:businesses' }),
     bidValue: (businessId, bidNo) => ask({ type: 'eatbid:bid-value', businessId, bidNo }),
     recordEatObservation: (businessId, observation) => ask({ type: 'eatbid:eat-observation', businessId, observation }),
-    // 글자는 background/self-update.ts의 SELF_UPDATE와 같다. 답을 기다리지 않는다 — 새 버전이 적용되면 패널이 다시 열린다.
-    updateExtension: () => void host.runtime.sendMessage({ type: 'eatbid:update' }).catch(() => undefined),
+    // 글자는 background/self-update.ts의 SELF_UPDATE와 같다. 답은 `{ status }`이고, 이미 받아 둔 새 버전이면 답 없이 다시 뜬다.
+    updateExtension: () => host.runtime.sendMessage({ type: 'eatbid:update' }).then(
+      (answer) => (typeof answer === 'object' && answer !== null ? (answer as { status?: unknown }).status : undefined),
+    ),
     openSite: (page, businessNumber) => {
       void host.runtime.sendMessage({ type: 'eatbid:open-site', page, ...(businessNumber === undefined ? {} : { businessNumber }) }).catch(() => undefined);
     },

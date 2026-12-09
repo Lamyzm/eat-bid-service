@@ -18,11 +18,25 @@ import type { BidValueFact, BusinessMatch, CompatibilityFact, SessionFact } from
  */
 export type NoValueReason = 'outside-pass' | 'not-computed';
 
+/** 업데이트 단추를 누르기 전(`idle`), 스토어에서 받는 중(`fetching`), 스토어에 아직 새 버전이 없음(`not-yet`)이다. */
+export type UpdateProgress = 'idle' | 'fetching' | 'not-yet';
+
+/**
+ * 크롬 `requestUpdateCheck`의 답을 진행으로 바꾼다. `update_available`이면 받는 중이고 다 받으면 background가 다시 띄운다.
+ * `no_update`·`throttled`·실패는 지금 받을 새 버전이 없다는 뜻이다 — 사용자가 할 일은 잠시 뒤 다시 누르는 것 하나다.
+ */
+export function updateProgressOf(status: unknown): UpdateProgress {
+  return status === 'update_available' ? 'fetching' : 'not-yet';
+}
+
 /** 시안(#281 B안)의 상태다. 학교 한 줄과 근거 줄은 #307 장부가 생기면 더한다 — 그 전에는 다른 값을 셈해 넣지 않는다. */
 export type PanelBody =
   | { readonly kind: 'checking' }
-  /** 서버가 이 버전을 더 받지 않는다(#488). 다른 상태보다 먼저다 — 옛 확장의 값·관측이 화면과 서버에 닿지 않게 한다. */
-  | { readonly kind: 'update-required' }
+  /**
+   * 서버가 이 버전을 더 받지 않는다(#488). 다른 상태보다 먼저다 — 옛 확장의 값·관측이 화면과 서버에 닿지 않게 한다.
+   * `progress`는 업데이트 단추를 누른 뒤의 진행이다. 새 버전을 다 받으면 확장이 다시 떠 이 화면이 사라진다.
+   */
+  | { readonly kind: 'update-required'; readonly progress: UpdateProgress }
   /** 17 eatbid 로그인 전 */
   | { readonly kind: 'eatbid-sign-in' }
   | { readonly kind: 'eatbid-setup' }
@@ -87,6 +101,8 @@ export interface PanelFacts {
   readonly value?: BidValueFact;
   /** 사용자가 금액 넣기를 누른 공고번호다. 다른 공고로 옮기면 패널이 지운다. */
   readonly filledBidNo?: string;
+  /** 업데이트 단추를 누른 뒤의 진행이다. 누르지 않았으면 없다. */
+  readonly update?: UpdateProgress;
 }
 
 /** 다음에 Server에 물을 것이다. 순서 규칙을 패널 코드가 다시 쓰지 않게 판단이 정한다. */
@@ -127,7 +143,7 @@ export function panelView(facts: PanelFacts): PanelView {
 
 function bodyOf(facts: PanelFacts): PanelBody {
   const { session, reading, match, value } = facts;
-  if (facts.compatibility?.kind === 'update-required') return { kind: 'update-required' };
+  if (facts.compatibility?.kind === 'update-required') return { kind: 'update-required', progress: facts.update ?? 'idle' };
   // eaT 탭이 아니면(다른 사이트, 답하지 않는 탭) 로그인 여부와 상관없이 eaT 공고가 아니라고만 한다. 로그인 문제가 아닌데 로그인을
   // 하라고 하면 사장님이 엉뚱한 곳을 고친다(#281 지적 ㉑).
   if (reading === null) return { kind: 'not-eat-page' };

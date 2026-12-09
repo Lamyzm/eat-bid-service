@@ -171,11 +171,17 @@ function body(document: Document, view: PanelView, state: PanelBody, act: PanelA
   switch (state.kind) {
     case 'checking':
       return [card(document, [title(document, '불러오는 중이에요')])];
-    case 'update-required':
-      return [card(document, [
-        warn(document, '새 버전이 필요해요', 'panel-warn'),
-        button(document, ['업데이트'], act.update, 'primary full', 'panel-update'),
-      ])];
+    case 'update-required': {
+      // 받는 중에는 단추를 끄고 같은 자리에 진행을 쓴다. 스토어에 아직 새 버전이 없으면 다시 누를 수 있게 단추를 되살린다.
+      const fetching = state.progress === 'fetching';
+      const update = button(document, [fetching ? '받는 중이에요' : '업데이트'], act.update, 'primary full', 'panel-update');
+      update.disabled = fetching;
+      const note = state.progress === 'not-yet'
+        ? element(document, 'p', { className: 't', testId: 'panel-message' }, ['아직 새 버전이 없어요. 잠시 뒤 다시 눌러 주세요'])
+        : null;
+      if (note !== null) note.setAttribute('role', 'status');
+      return [card(document, [warn(document, '새 버전이 필요해요', 'panel-warn'), note, update])];
+    }
     case 'eatbid-sign-in': // 17
       return [card(document, [button(document, ['eatbid 로그인'], act.signIn, 'primary full')])];
     case 'eatbid-setup':
