@@ -104,9 +104,12 @@ describe('성적 화면 운영자 업체 둘러보기 조립', () => {
     expect(focus.head).toMatchObject({
       name: '물금유통',
       businessNumber: '900-00-00016',
-      learned: 1,
-      formula: 1,
       sameNumber: []
+    });
+    // 합계 줄과 달 줄이 어떤 값으로 셈했는지 값 종류를 따로 싣는다. 값이 계산 전인 공고는 어느 쪽에도 세지 않는다.
+    expect(focus.board.valueKinds).toEqual({
+      report: { learned: 1, formula: 1 },
+      byMonth: { '2026-10': { learned: 1, formula: 0 }, '2026-11': { learned: 0, formula: 1 } }
     });
     // 값이 계산 전인 공고도 그 업체가 넣은 공고다.
     expect(focus.board.report.placed).toBe(3);

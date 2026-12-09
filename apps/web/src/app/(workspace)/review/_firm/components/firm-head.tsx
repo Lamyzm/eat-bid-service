@@ -1,10 +1,8 @@
 /**
- * @module 책임: 운영자가 업체 하나를 둘러보는 중일 때 제목 아래에 서는 머리 줄(업체 이름·사업자번호, 같은 번호로 투찰한 eaT 업체,
- * eatbid 값 종류별 공고 수)을 그린다(#403).
+ * @module 책임: 운영자가 업체 하나를 둘러보는 중일 때 제목 아래에 서는 머리 줄(업체 이름·사업자번호, 같은 번호로 투찰한 eaT 업체)을 그린다(#403).
  */
 import Link from 'next/link';
 
-import { formatCount } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
 import { Badge } from '@/shared/ui/badge';
 
@@ -19,14 +17,6 @@ export function FirmHeadLine({ head }: { readonly head: FirmHead }) {
           <span className='text-ink-2 tabular-nums'>{head.businessNumber}</span>
         )}
         <span className='text-ink-2'>둘러보기</span>
-        <span className='flex items-baseline gap-2'>
-          <span className='text-label text-ink-2'>학습 값</span>
-          <b className='text-body font-bold tabular-nums'>{formatCount(head.learned)}</b>
-        </span>
-        <span className='flex items-baseline gap-2'>
-          <span className='text-label text-ink-2'>계산식 값</span>
-          <b className='text-body font-bold tabular-nums'>{formatCount(head.formula)}</b>
-        </span>
       </p>
       {head.sameNumber.length === 0 ? null : (
         <div

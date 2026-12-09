@@ -12,7 +12,7 @@ import type { BusinessAuctionLedgerRead, MyBusinessesRead } from '@/api/account/
 import { browseTargetOf } from '@/capabilities/operator-firm-browse';
 import { closedMonths } from '@/entities/auction-ledger/utils/ledger-score';
 
-import type { FirmHead } from './_firm/utils/present-firm';
+import type { FirmHead, FirmValueKinds } from './_firm/utils/present-firm';
 import { presentReport, reportPeriod, type BusinessReport } from './_report/utils/present-report';
 import { presentTrend, type TrendView } from './_trend/utils/present-trend';
 import {
@@ -32,6 +32,8 @@ const LEDGER_MONTHS = 12;
 export interface BusinessBoard {
   readonly report: BusinessReport;
   readonly trend: TrendView;
+  /** 운영자 업체 판만 싣는다. 사장님 판은 값 종류를 가르지 않는다(ADR 0089 결정 7). */
+  readonly valueKinds?: FirmValueKinds;
 }
 
 /** 사업장 고르개의 칸 하나다. 첫 칸이 전체(`businessId` null)다. */

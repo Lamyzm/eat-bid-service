@@ -4,6 +4,7 @@
  * `이용권 전` 표지와 함께 싣는다(#394).
  */
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 import { formatCount } from '@/shared/lib/number-format';
 
@@ -21,7 +22,13 @@ function Tally({ tally }: { readonly tally: WinTally }) {
   );
 }
 
-function MonthRow({ cell }: { readonly cell: TrendMonth }) {
+function MonthRow({
+  cell,
+  note
+}: {
+  readonly cell: TrendMonth;
+  readonly note: ReactNode;
+}) {
   return (
     <tr className='h-11'>
       <th scope='row' className='pl-4 text-start font-semibold'>
@@ -40,6 +47,7 @@ function MonthRow({ cell }: { readonly cell: TrendMonth }) {
             <Tally tally={cell.mine} />
           </td>
           <td className='text-end'>
+            {note === null ? null : <span className='mr-2'>{note}</span>}
             <Tally tally={cell.ours} />
           </td>
         </>
@@ -77,7 +85,16 @@ function MonthRow({ cell }: { readonly cell: TrendMonth }) {
   );
 }
 
-export function MonthTable({ trend, name }: { readonly trend: TrendView; readonly name: string }) {
+export function MonthTable({
+  trend,
+  name,
+  monthNote
+}: {
+  readonly trend: TrendView;
+  readonly name: string;
+  /** 달 줄의 eatbid 값 칸 앞에 붙는 라벨이다. 운영자 판이 그 달의 값 종류를 붙인다(#403). */
+  readonly monthNote?: (month: string) => ReactNode;
+}) {
   return (
     <details data-slot='month-table' className='group border-t border-line pt-3'>
       <summary className='w-fit cursor-pointer rounded-chip px-2 py-1 text-label font-semibold text-ink-2 hover:bg-press'>
@@ -105,7 +122,7 @@ export function MonthTable({ trend, name }: { readonly trend: TrendView; readonl
         </thead>
         <tbody className='divide-y divide-line'>
           {trend.cells.toReversed().map((cell) => (
-            <MonthRow key={cell.month} cell={cell} />
+            <MonthRow key={cell.month} cell={cell} note={monthNote?.(cell.month) ?? null} />
           ))}
         </tbody>
       </table>

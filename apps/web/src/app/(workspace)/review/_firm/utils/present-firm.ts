@@ -1,11 +1,15 @@
 /**
- * @module 책임: 운영자가 둘러보는 업체의 머리 줄 — 이름·사업자번호·같은 번호로 투찰한 다른 eaT 업체·값 종류별 공고 수 — 를 업체 장부와
+ * @module 책임: 운영자가 둘러보는 업체의 머리 줄(이름·사업자번호·같은 번호로 투찰한 다른 eaT 업체)과 판의 값 종류별 공고 수를 업체 장부와
  * 검색 후보에서 만든다(#403).
  *
  * 사업자번호 하나가 eaT 업체 여럿으로 이어지면 어느 쪽이 그 사업장인지 우리가 고르지 않는다. 같은 번호의 업체를 모두 늘어놓고 운영자가
  * 고르게 한다.
  */
-import type { OperatorFirmCandidate, OperatorFirmLedgerV1Response } from '@/api/operator';
+import type {
+  OperatorFirmCandidate,
+  OperatorFirmLedgerRowWire,
+  OperatorFirmLedgerV1Response
+} from '@/api/operator';
 import { firmName, presentFirmOption } from '@/capabilities/operator-firm-browse';
 import { businessNumberDisplay } from '@/shared/lib/business-number-display';
 
@@ -28,9 +32,47 @@ export interface FirmHead {
   readonly businessNumber: string | null;
   /** 같은 사업자번호로 투찰한 eaT 업체 전부(이 업체 포함)다. 이 업체 하나뿐이면 비어 있다. */
   readonly sameNumber: readonly SameNumberFirm[];
-  /** 장부 창(12달) 안에서 넣은 공고 중 학습 값·계산식 값이 있던 공고 수다. */
+}
+
+/** eatbid 값이 선 공고를 값 종류로 나눈 수다. 운영자 판만 학습 값과 계산식 값을 가른다(ADR 0089 결정 7). */
+export interface ValueKindTally {
   readonly learned: number;
   readonly formula: number;
+}
+
+export interface FirmValueKinds {
+  /** 위 석 달 칸(eatbid 값 합계 줄)이 센 달들의 값 종류다. */
+  readonly report: ValueKindTally;
+  /** `2026-09` 달마다의 값 종류다. 값이 선 공고가 없는 달은 없다. */
+  readonly byMonth: Readonly<Record<string, ValueKindTally>>;
+}
+
+function tallyOf(rows: readonly OperatorFirmLedgerRowWire[]): ValueKindTally {
+  let learned = 0;
+  let formula = 0;
+  for (const row of rows) {
+    if (row.eatbid.state !== 'value') continue;
+    if (row.eatbid.kind === 'learned') learned += 1;
+    else formula += 1;
+  }
+  return { learned, formula };
+}
+
+/**
+ * 합계 줄과 달 줄이 어떤 값으로 셈했는지 값 종류별 공고 수로 낸다. 같은 판에 학습 값과 계산식 값이 섞이면 성적이 한 방법의 것이 아니므로
+ * 운영자가 숫자를 영업에 옮기기 전에 그 섞임이 보여야 한다.
+ */
+export function presentValueKinds(
+  rows: readonly OperatorFirmLedgerRowWire[],
+  reportMonths: readonly string[]
+): FirmValueKinds {
+  const months = new Set(reportMonths);
+  const byMonth: Record<string, ValueKindTally> = {};
+  for (const month of new Set(rows.map((row) => row.openedMonth))) {
+    const tally = tallyOf(rows.filter((row) => row.openedMonth === month));
+    if (tally.learned + tally.formula > 0) byMonth[month] = tally;
+  }
+  return { report: tallyOf(rows.filter((row) => months.has(row.openedMonth))), byMonth };
 }
 
 export function presentFirmHead(
@@ -48,8 +90,6 @@ export function presentFirmHead(
   )
     ? same
     : [{ ...firm, lastOpenedAt: null, latestEligibilityAreas: null }, ...same];
-  const count = (kind: 'learned' | 'formula') =>
-    ledger.rows.filter((row) => row.eatbid.state === 'value' && row.eatbid.kind === kind).length;
   return {
     firmId: firm.supplierPartyId,
     name: firmName(firm),
@@ -64,8 +104,6 @@ export function presentFirmHead(
             href: buildReviewRoute({ months, business: null, firm: candidate.supplierPartyId }),
             latest: presentFirmOption(candidate).latest,
             current: candidate.supplierPartyId === firm.supplierPartyId
-          })),
-    learned: count('learned'),
-    formula: count('formula')
+          }))
   };
 }

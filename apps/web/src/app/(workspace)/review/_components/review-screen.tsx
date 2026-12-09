@@ -16,6 +16,7 @@ import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 import { BusinessPicker } from '../_business/components/business-picker';
 import { BusinessSummary } from '../_business/components/business-summary';
 import { FirmHeadLine } from '../_firm/components/firm-head';
+import { ValueKindChips } from '../_firm/components/value-kind-chips';
 import { BusinessReportHead, BusinessReportTable } from '../_report/components/business-report';
 import { MonthTable } from '../_trend/components/month-table';
 import { MonthTrend } from '../_trend/components/month-trend';
@@ -33,6 +34,7 @@ function BusinessCard({
   readonly view: ReviewBoard;
 }) {
   const id = `business-${board.report.businessId}`;
+  const kinds = board.valueKinds;
   return (
     <section
       aria-labelledby={`${id}-title`}
@@ -40,10 +42,22 @@ function BusinessCard({
       className='grid gap-5 rounded-panel bg-card px-7 py-6'
     >
       <BusinessReportHead report={board.report} rangeText={view.rangeText} />
-      <BusinessReportTable report={board.report} rangeText={view.rangeText} />
+      <BusinessReportTable
+        report={board.report}
+        rangeText={view.rangeText}
+        oursNote={kinds === undefined ? null : <ValueKindChips tally={kinds.report} />}
+      />
       <div className='mt-4 grid gap-4'>
         <MonthTrend trend={board.trend} options={view.trendOptions} titleId={`${id}-trend`} />
-        <MonthTable trend={board.trend} name={board.report.name} />
+        <MonthTable
+          trend={board.trend}
+          name={board.report.name}
+          monthNote={
+            kinds === undefined
+              ? undefined
+              : (month) => <ValueKindChips tally={kinds.byMonth[month]} />
+          }
+        />
       </div>
     </section>
   );

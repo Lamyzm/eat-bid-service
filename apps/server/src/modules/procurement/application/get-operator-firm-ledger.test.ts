@@ -6,10 +6,11 @@ import { createUnitOfWork } from "../../../platform/database/unit-of-work";
 import { kstMonth, type KstMonth } from "../domain/kst-month";
 import { MARKET_POSITION_PICK } from "../domain/market-position-pick-table";
 import type { AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
-import { marketPickWindowOf, type MarketPickDecision } from "./decide-market-pick";
+import { DecideMarketPick, marketPickWindowOf, type MarketPickDecision } from "./decide-market-pick";
 import { AuctionLedgerWindowInvalid } from "./get-auction-ledger";
 import { GetOperatorFirmLedger } from "./get-operator-firm-ledger";
 import type { LearnedPickLookup, LearnedPickReader } from "./learned-pick-reader";
+import type { MarketRoundQuery } from "./market-round-reader";
 import type { OperatorFirmReader, OperatorFirmRecord } from "./operator-firm-reader";
 import { OperatorFirmNotFound } from "./operator-firms";
 
@@ -72,6 +73,8 @@ function harness(options: {
   readonly facts?: readonly AuctionLedgerFactRecord[];
   readonly learned?: ReadonlyMap<bigint, LearnedPickLookup>;
   readonly decide?: (month: KstMonth) => MarketPickDecision;
+  /** 주면 가짜 결정 대신 진짜 DecideMarketPick이 이 시장 회차 조회를 거친다. */
+  readonly marketQueries?: MarketRoundQuery[];
 }) {
   const calls = { factReads: 0, learned: [] as bigint[][], decided: [] as string[] };
   const firms: OperatorFirmReader = {
@@ -115,7 +118,16 @@ function harness(options: {
     };
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
-  const useCase = new GetOperatorFirmLedger(snapshot, firms, reader, learned, { decide }, fixedClock(NOW));
+  const queries = options.marketQueries;
+  const real = queries === undefined
+    ? null
+    : new DecideMarketPick(
+      snapshot,
+      { list: async () => { throw new Error("업체 하나를 주면 등록 사업자를 읽지 않는다"); } } as never,
+      { findRounds: async (_snapshot, query) => { queries.push(query); return []; } },
+      fixedClock(NOW),
+    );
+  const useCase = new GetOperatorFirmLedger(snapshot, firms, reader, learned, real ?? { decide }, fixedClock(NOW));
   const run = (input: { readonly supplierPartyId?: bigint; readonly fromMonth?: string; readonly throughMonth?: string } = {}) =>
     Effect.runPromise(Effect.match(useCase.execute({
       supplierPartyId: input.supplierPartyId ?? FIRM.supplierPartyId,
@@ -156,6 +168,26 @@ describe("운영자 업체 장부 use case", () => {
     expect(calls.decided).toEqual(["2026-10"]);
     expect(result.right.learnedValueBuild?.buildId).toBe(712n);
     expect(result.right.firm).toEqual(FIRM);
+  });
+
+  test("계산식 값은 그 공고 개찰 달 앞의 자료로만 고르고 개찰 뒤 자료를 읽지 않는다", async () => {
+    const queries: MarketRoundQuery[] = [];
+    const facts = [
+      fact(1n, { openedAt: Temporal.Instant.from("2026-10-31T14:30:00Z") }),
+      fact(2n, { openedAt: Temporal.Instant.from("2026-11-01T00:10:00Z") }),
+    ];
+    const { run } = harness({ facts, marketQueries: queries });
+    expect((await run())._tag).toBe("Right");
+    expect(queries).toHaveLength(2);
+    // 시장 창의 끝은 그 공고가 열린 KST 달의 첫 시각이다. 공고 자신과 그 뒤의 개찰은 하나도 들어가지 않는다.
+    for (const [index, query] of queries.entries()) {
+      const openedAt = facts[index]?.openedAt;
+      if (openedAt === undefined) throw new Error("공고마다 시장을 한 번 묻는다");
+      expect(Temporal.Instant.compare(query.openedBefore, openedAt)).toBeLessThanOrEqual(0);
+      expect(query.supplierPartyIds).toEqual([FIRM.supplierPartyId]);
+    }
+    // 10-31 14:30Z는 KST 10월 31일 23:30이라 10월 공고, 11-01 00:10Z는 11월 공고다. 창은 각 달의 KST 첫 시각에서 끊긴다.
+    expect(queries.map((query) => query.openedBefore.toString())).toEqual(["2026-09-30T15:00:00Z", "2026-10-31T15:00:00Z"]);
   });
 
   test("하한율 90이 아니거나 시장 공고가 모자라면 계산 전으로 둔다", async () => {

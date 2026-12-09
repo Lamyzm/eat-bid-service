@@ -13,7 +13,7 @@ import type {
   OperatorFirmSearchV1Response
 } from '@/api/operator/server';
 
-import { presentFirmHead } from './_firm/utils/present-firm';
+import { presentFirmHead, presentValueKinds } from './_firm/utils/present-firm';
 import { presentReport, type ReportPeriod } from './_report/utils/present-report';
 import { presentTrend } from './_trend/utils/present-trend';
 import { buildReviewRoute, TREND_MONTHS, type TrendMonths } from './_utils/review-search';
@@ -74,7 +74,8 @@ export async function loadFirmReview(input: FirmReviewInput): Promise<ReviewView
           input.period,
           input.current
         ),
-        trend: presentTrend(ledger.rows, input.current, months)
+        trend: presentTrend(ledger.rows, input.current, months),
+        valueKinds: presentValueKinds(ledger.rows, input.period.months)
       }
     }
   };
