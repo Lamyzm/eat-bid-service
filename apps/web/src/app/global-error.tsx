@@ -67,7 +67,10 @@ export default function GlobalError({
       <body style={BODY}>
         <main style={{ padding: '1rem' }}>
           <div role={online ? 'alert' : 'status'}>
-            <PageStateArt art={CUSTOMER_STATES[code].art} />
+            {/* 개발 서버는 preflight를 실어 그림이 block이 된다. 글 가운데 정렬에 기대지 않고 줄 자체로 가운데에 둔다. */}
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <PageStateArt art={CUSTOMER_STATES[code].art} />
+            </div>
             <h1 style={{ fontSize: '1.5rem', margin: '0.75rem 0 0.5rem' }}>{copy.title}</h1>
             {copy.detail.map((line) => (
               <p key={line} style={{ opacity: 0.7, margin: 0 }}>

@@ -40,6 +40,8 @@ export function PageStateArt({
 }) {
   const files = PAGE_ART_FILES[art];
   const [animatedReady, setAnimatedReady] = useState(false);
+  // 끊긴 뒤에 처음 그리는 그림(대개 `offline`)은 받을 길이 없다. 깨진 그림 틀을 두지 않고 블록 단처럼 글만 남긴다.
+  const [broken, setBroken] = useState(false);
 
   useEffect(() => {
     if (files === undefined) return;
@@ -51,7 +53,7 @@ export function PageStateArt({
     return () => preload.removeEventListener('load', ready);
   }, [files]);
 
-  if (files === undefined) return null;
+  if (files === undefined || broken) return null;
   return (
     <Image
       src={animatedReady ? files.animated : files.still}
@@ -64,6 +66,7 @@ export function PageStateArt({
       data-slot='state-art'
       data-art={art}
       data-playing={animatedReady ? 'true' : 'false'}
+      onError={() => setBroken(true)}
       className={cn('size-28 select-none', className)}
     />
   );
