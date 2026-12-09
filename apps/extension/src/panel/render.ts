@@ -186,7 +186,12 @@ function body(document: Document, view: PanelView, state: PanelBody, act: PanelA
       update.disabled = fetching;
       const text = UPDATE_NOTE[state.progress];
       const note = text === null ? null : element(document, 'p', { className: 'note', testId: 'panel-update-note' }, [text]);
-      if (note !== null) note.setAttribute('role', 'status');
+      if (note !== null) {
+        note.setAttribute('role', 'status');
+        // 다시 그린 뒤 초점이 단추로 돌아올 때 안내 줄이 함께 읽히게 잇는다. 새로 그린 상태 줄은 스크린리더가 놓칠 수 있다.
+        note.id = 'panel-update-note';
+        update.setAttribute('aria-describedby', note.id);
+      }
       return [card(document, [title(document, '새 버전이 필요해요'), note, update])];
     }
     case 'eatbid-sign-in': // 17

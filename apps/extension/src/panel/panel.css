@@ -127,7 +127,7 @@ main { display: flex; flex-direction: column; gap: 12px; }
 .warn { display: flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 8px; background: var(--eb-caution-weak); font-size: var(--t-body); color: var(--eb-ink-1); }
 .empty .warn { background: none; padding: 0; min-height: auto; }
 .btn svg.out path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.empty .note { font-size: var(--t-body); color: var(--eb-ink-2); line-height: 1.5; }
+.empty .note { font-size: var(--t-body); color: var(--eb-ink-2); line-height: 1.5; text-wrap: balance; }
 .kv { display: flex; justify-content: space-between; align-items: center; height: 36px; }
 .kv .k { color: var(--eb-ink-2); }
 
