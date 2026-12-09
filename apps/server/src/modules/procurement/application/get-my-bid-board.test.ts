@@ -135,6 +135,7 @@ function board(options: {
       options.firmWindows?.push(window);
       return options.firm?.supplierPartyId === supplierPartyId ? options.firm : null;
     },
+    identify: async () => null,
   };
   const switches: LearnedPickSwitchStore = {
     findEnabled: async (_transaction, workspaceId) => options.learnedFirm === undefined ? null : {

@@ -213,6 +213,7 @@ describe("운영자 둘러보기 HTTP 경계", () => {
       reads.push(supplierPartyId);
       return supplierPartyId === browsed.supplierPartyId ? browsed : null;
     },
+    identify: async () => null,
   });
   // 둘러보기는 요청자 관심 지역을 읽지 않는다. 읽으면 이 저장소가 실패해 응답이 503이 된다.
   const unreadableRegions = {
@@ -279,6 +280,7 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
   const firms: OperatorFirmReader = {
     search: async () => [],
     read: async (supplierPartyId) => supplierPartyId === cheongsol.supplierPartyId ? cheongsol : null,
+    identify: async () => null,
   };
   const learnedReader = (asked: bigint[][] = []): LearnedPickReader => ({
     read: async ({ auctionAttemptIds }) => {

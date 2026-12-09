@@ -146,6 +146,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyRegionPreference",
         "getOperatorAccountPass",
         "getOperatorContactSetting",
+        "getOperatorFirmLedger",
         "getOrganizationAuctionLedger",
         "grantAccountPass",
         "grantMarketSeat",
