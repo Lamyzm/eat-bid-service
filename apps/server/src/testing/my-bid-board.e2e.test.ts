@@ -16,8 +16,8 @@ import type { LearnedPickSwitchStore } from "../modules/procurement/application/
 import { kstMonth } from "../modules/procurement/domain/kst-month";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
-import { seatAssignmentStoreHeldBy } from "../../fixtures/amount-access.fixture";
-import type { SeatAssignmentStore } from "../modules/entitlement/application/seat-assignment-store";
+import { accountPassReaderFor } from "../../fixtures/amount-access.fixture";
+import type { AccountPassReader } from "../modules/entitlement/application/account-pass-store";
 
 const environment = parseEnvironment({
   NODE_ENV: "test",
@@ -81,8 +81,8 @@ async function withServer(
     readonly regionPreferenceRepository?: RegionPreferenceRepository;
     readonly learnedPickReader?: LearnedPickReader;
     readonly learnedPickSwitchStore?: LearnedPickSwitchStore;
-    /** 공고 배정이다. 주지 않으면 요청 워크스페이스(7)가 모든 공고를 맡았다. */
-    readonly seatAssignmentStore?: SeatAssignmentStore;
+    /** 계정 이용권이다. 주지 않으면 요청 계정(7)이 지금 이용권을 가졌다. */
+    readonly accountPassReader?: AccountPassReader;
   },
   run: (server: Server) => Promise<void>,
 ): Promise<void> {
@@ -96,7 +96,7 @@ async function withServer(
     operatorFirmReader: options.firms,
     learnedPickReader: options.learnedPickReader,
     learnedPickSwitchStore: options.learnedPickSwitchStore,
-    seatAssignmentStore: options.seatAssignmentStore ?? seatAssignmentStoreHeldBy(7n),
+    accountPassReader: options.accountPassReader ?? accountPassReaderFor([7n]),
     accountRepository,
     operatorGrantReader: options.grants,
     sessionAuthenticator: signedInSessionAuthenticator,
@@ -113,7 +113,7 @@ const granted: OperatorGrantReader = { hasActiveGrant: async () => true };
 const notOperator: OperatorGrantReader = { hasActiveGrant: async () => false };
 
 describe("오늘 투찰 HTTP 경계", () => {
-  test("운영자가 아니어도 공고를 맡은 워크스페이스면 관심 지역 공고마다 전국 공식을 내고, DB 없는 맞춤 칸은 계산하지 못했다고 말한다", async () => {
+  test("운영자가 아니어도 이용권이 있는 계정이면 관심 지역 공고마다 전국 공식을 내고, DB 없는 맞춤 칸은 계산하지 못했다고 말한다", async () => {
     await withServer({ grants: notOperator }, async (server) => {
       const response = await request(server).get(`${path}?items=육류&items=가금류`);
       expect(response.status).toBe(200);
@@ -138,8 +138,8 @@ describe("오늘 투찰 HTTP 경계", () => {
     });
   });
 
-  test("공고를 맡지 않은 워크스페이스는 운영자여도 공고만 받고 금액 칸이 비며, 까닭은 include=amount-access일 때만 싣는다", async () => {
-    await withServer({ grants: granted, seatAssignmentStore: seatAssignmentStoreHeldBy(null) }, async (server) => {
+  test("이용권이 없는 계정은 운영자여도 공고만 받고 금액 칸이 비며, 까닭은 include=amount-access일 때만 싣는다", async () => {
+    await withServer({ grants: granted, accountPassReader: accountPassReaderFor([]) }, async (server) => {
       const plain = await request(server).get(path);
       expect(plain.status).toBe(200);
       expect(myBidBoardV1ResponseSchema.safeParse(plain.body).success).toBe(true);
@@ -151,10 +151,11 @@ describe("오늘 투찰 HTTP 경계", () => {
       expect(myBidBoardV1ResponseSchema.safeParse(opted.body).success).toBe(true);
       expect(opted.body.rows[0].amountAccess).toEqual({ state: "withheld", reason: "no-seat" });
     });
-    await withServer({ grants: notOperator, seatAssignmentStore: seatAssignmentStoreHeldBy(99n, [7n, 99n]) }, async (server) => {
+    // 다른 계정의 이용권은 이 계정의 값을 열지 않는다.
+    await withServer({ grants: notOperator, accountPassReader: accountPassReaderFor([99n]) }, async (server) => {
       const response = await request(server).get(`${path}?include=amount-access`);
       expect(response.body.rows[0].rule).toBeNull();
-      expect(response.body.rows[0].amountAccess).toEqual({ state: "withheld", reason: "other-workspace" });
+      expect(response.body.rows[0].amountAccess).toEqual({ state: "withheld", reason: "no-seat" });
     });
     await withServer({ grants: notOperator }, async (server) => {
       const response = await request(server).get(`${path}?include=amount-access&include=morning-habit`);

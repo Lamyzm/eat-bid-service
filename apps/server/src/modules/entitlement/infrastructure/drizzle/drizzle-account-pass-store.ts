@@ -10,6 +10,7 @@ import type {
   AccountPassEventRecord,
   AccountPassGrantReasonRecord,
   AccountPassHistory,
+  AccountPassReader,
   AccountPassStore,
   AccountPassTerminationReasonRecord,
   LockedAccountPasses,
@@ -220,8 +221,19 @@ class DrizzleLockedAccountPasses implements LockedAccountPasses {
   }
 }
 
-export class DrizzleAccountPassStore implements AccountPassStore {
+export class DrizzleAccountPassStore implements AccountPassStore, AccountPassReader {
   constructor(private readonly database: SeatAssignmentDatabase) {}
+
+  async holdsActivePass(input: { readonly workspaceId: bigint; readonly at: Temporal.Instant }): Promise<boolean> {
+    // 반열림 `[시작, 끝)`이다. 판정 교체 뒤 값 경로가 요청마다 묻는 조회라 `(workspace_id, ends_at)` 색인 하나로 끝난다.
+    const [row] = rows<{ readonly found: number }>(await this.database.execute(sql`
+      select 1 as found from app.account_pass
+       where workspace_id = ${input.workspaceId}::bigint and canceled_at is null
+         and starts_at <= ${at(input.at)} and ends_at > ${at(input.at)}
+       limit 1
+    `));
+    return row !== undefined;
+  }
 
   async read(workspaceId: bigint): Promise<AccountPassHistory | null> {
     const [found] = rows<{ readonly found: number }>(await this.database.execute(sql`

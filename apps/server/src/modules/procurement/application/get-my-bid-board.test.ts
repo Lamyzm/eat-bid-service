@@ -367,7 +367,7 @@ describe("오늘 투찰 공고 배정", () => {
     expect(granted!.rule).not.toBeNull();
     expect(granted!.market).not.toBeNull();
     expect(granted!.morningHabit).not.toBeNull();
-    expect(granted!.amountAccess).toEqual({ kind: "granted", marketSeatId: 1n });
+    expect(granted!.amountAccess).toEqual({ kind: "granted" });
     expect(withheld!.auction.auctionAttemptId).toBe(2n);
     expect([withheld!.rule, withheld!.market, withheld!.morningHabit, withheld!.learnedPick]).toEqual([null, null, null, null]);
     expect(withheld!.amountAccess).toEqual({ kind: "withheld", reason: "other-workspace" });
