@@ -62,9 +62,9 @@ interface StateEntry {
 | 코드 | 단 | 제목 | 둘째 줄(할 일 또는 사실) | 움직임 | 지금 |
 |---|---|---|---|---|---|
 | `page.not-found` | 전체 | 찾는 화면이 없어요 | 단추 `뒤로` · `결과로 가기` | 한 번 | "찾는 화면이 없어요", 큰 글자 404 |
-| `page.failed` | 전체 | 잠깐 문제가 생겼어요 | 단추 `다시 시도` · 참조 번호 | 흔들림 두 번 | `global-error` 영어 "Something went wrong" |
+| `page.failed` | 전체 | 문제가 생겼어요 | 단추 `다시 시도` · 참조 번호 | 흔들림 두 번 | `global-error` 영어 "Something went wrong" |
 | `page.offline` | 전체 | 인터넷이 끊겼어요 | 다시 이어지면 저절로 사라짐 | 한 번 | 없음(5xx와 같은 문구) |
-| `page.maintenance` | 전체 | 지금 고치는 중이에요 | 끝나는 시각(있을 때) | 한 번 | 없음 |
+| `page.maintenance` | 전체 | 지금 점검 중이에요 | 끝나는 시각(있을 때) | 한 번 | 없음 |
 | `page.sign-in` | 전체 | 로그인이 필요해요 | 단추 `Google로 로그인` | 없음 | 문구 없이 `/login`으로 보냄 |
 | `block.read-failed` | 블록 | {무엇}을 불러오지 못했어요 | 단추 `다시 시도` | 흔들림 두 번 | 세 모양(단추·"새로고침해 주세요"·없음)이 섞임 |
 | `block.forbidden` | 블록 | 이 계정으로는 볼 수 없어요 | 단추 `다른 계정으로 로그인` | 한 번 | "이 화면을 볼 권한이 없어요" 등 셋 |
@@ -76,13 +76,13 @@ interface StateEntry {
 | `value.pass-ending` | 칸 | 12-15 만료 | `연장 문의` + 연락처 + 입금 계좌(값 아래 칩, 만료일 7일 안) | 없음 | 없음 |
 | `value.not-yet` | 블록 | 아직 계산 전이에요 | 학교 이름 | 한 번 | 확장 옛 표지(`not-computed`) |
 | `value.not-offered` | 블록 | 이 공고는 값을 드리지 않아요 | 학교 이름 · `하한율 88%` | 한 번 | 없음 |
-| `business.checking` | 블록 | 이 사업장은 확인 중이에요 | `운영자가 연락드려요` | 한 번 | 없음 |
-| `business.other-owner` | 블록 | 이 사업장 값은 다른 계정으로 나가요 | 연락처 | 한 번 | 없음 |
+| `business.checking` | 블록 | 이 사업장은 확인 중이에요 | `담당자가 연락드려요` | 한 번 | 없음 |
+| `business.other-owner` | 블록 | 이 사업장 값은 다른 계정에서 받고 있어요 | 연락처 | 한 번 | 없음 |
 | `firm.unobserved` | 블록 | 이 사업자번호의 투찰 기록을 아직 못 찾았어요 | 단추 `번호 다시 넣기` + 연락처 | 한 번 | web `개찰 기록 미연결` |
 | `eatbid.sign-in` | 블록 | eatbid 로그인이 필요해요 | 단추 `eatbid 로그인` | 없음 | 단추만 |
 | `eatbid.setup` | 블록 | 사이트에서 처음 설정을 해 주세요 | 단추 `사이트에서 처음 설정` | 없음 | 단추만 |
 | `eatbid.forbidden` | 블록 | 이 계정으로는 값을 볼 수 없어요 | 단추 `사이트에서 로그아웃` | 한 번 | "이 계정은 아직 값을 볼 수 없어요" |
-| `business.unregistered` | 블록 | 등록 안 된 사업장이에요 | 사업자번호 + 단추 `사이트에서 사업장 신청` | 한 번 | "등록 안 됨" |
+| `business.unregistered` | 블록 | 등록 안 된 사업장이에요 | 사업자번호 + 단추 `사이트에서 사업장 등록` | 한 번 | "등록 안 됨" |
 | `eat.sign-in` | 블록 | eaT에 로그인해 주세요 | — | 없음 | "eaT 로그인 안 됨" |
 | `eat.open-detail` | 블록 | eaT 공고 상세를 열어 주세요 | — | 없음 | "eaT 공고 아님"·"공고 상세 아님" 둘 |
 | `cell.read-failed` | 칸 | {무엇}을 불러오지 못했어요 | `다시 시도` 글 단추 | 없음 | 화면마다 |
@@ -115,12 +115,12 @@ interface StateEntry {
 | `firm.unobserved` | 투찰 기록에서 아직 못 찾음(명단에 한 번도 없는 번호) | `firm.unobserved` | 번호 확인 |
 | `firm.ambiguous` | eaT 업체가 둘 | `business.checking` | 업체 확정 |
 | `owner.undecided` | 같은 번호 · 고객 N(연결 계정 정하기 전, 새로 등록한 쪽) | `business.checking` | 연결 계정 정하기(ADR 0089 결정 3) |
-| `owner.other` | 다른 고객 몫 · 고객 N | `business.other-owner` | 잘못이면 `연결 바꾸기` |
+| `owner.other` | 연결 계정 · 고객 N | `business.other-owner` | 잘못이면 `연결 바꾸기` |
 | `auction.floor-88` | 하한율 88% 공고 | `value.not-offered` | — |
 | `auction.not-collected` | 공고 수집 전 · 마감 지남 | `value.not-yet` | — |
-| `value.pending` | 값 없음(기초금액 없음 · 시장 회차 부족) | `value.not-yet` | — |
-| `value.learned` | 학습 값 · 회차 시각 | 값 + `학습 값` | — |
-| `value.formula` | 계산식 값(학습 업체가 아님 · 다음 회차부터 학습 값 · 투찰 기록 적음) | 값 + `계산식 값` | 필요하면 `학습 업체로` |
+| `value.pending` | 값 없음(기초금액 없음 · 지난 낙찰 기록 부족) | `value.not-yet` | — |
+| `value.learned` | 학습 값 · 계산 시각 | 값 + `학습 값` | — |
+| `value.formula` | 계산식 값(학습 업체가 아님 · 다음 계산부터 학습 값 · 투찰 기록 적음) | 값 + `계산식 값` | 필요하면 `학습 업체로 정하기` |
 | `check.failed` | 판정 실패 | `page.failed`·`block.read-failed` + 참조 번호 | 서버 기록 확인 |
 
 - `value.formula`의 세 갈래는 build 기록의 계산한 업체 집합과 학습 기억이 모자라 건너뛴 업체 집합에서 가른다(ADR 0089 결정 6).
