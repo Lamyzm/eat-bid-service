@@ -11,7 +11,7 @@
     "cleanup": "node scripts/cleanup.js",
     "pretypecheck": "pnpm --filter @eatbid/domain build && pnpm --filter @eatbid/contracts build && pnpm --filter @eatbid/state-words build",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "bun test src --timeout 30000 && bun test e2e/support --timeout 30000 && pnpm test:node",
+    "test": "bun test src config --timeout 30000 && bun test e2e/support --timeout 30000 && pnpm test:node",
     "test:node": "node --experimental-transform-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/node-runtime/typescript-hooks.mjs --test \"test/node-runtime/*.test.ts\"",
     "pretest:e2e:foundation": "pnpm --filter @eatbid/domain build && pnpm --filter @eatbid/contracts build && pnpm --filter @eatbid/state-words build",
     "test:e2e:foundation": "playwright test frontend-foundation.spec.ts login-gate.spec.ts server-read-reuse.spec.ts admin-route-failure.spec.ts",
