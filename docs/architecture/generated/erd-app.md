@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261208091228_auction_revision_attempt_latest_index/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261209044005_learned_pick_designation_and_number_link/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20261208091228_auction_revision_attempt_latest_index`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 26개.
+Drizzle 마이그레이션 `20261209044005_learned_pick_designation_and_number_link`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 28개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -98,6 +98,16 @@ erDiagram
         timestamptz last_observed_at
         integer observed_count
     }
+    business_number_link {
+        bigint business_number_link_id PK
+        char_10 business_number
+        bigint workspace_id FK
+        timestamptz decided_at
+        bigint decided_by_principal_id FK
+        text cause
+        timestamptz cancelled_at
+        bigint cancelled_by_principal_id FK
+    }
     identity_subject {
         bigint identity_subject_id PK
         bigint principal_id FK
@@ -105,6 +115,17 @@ erDiagram
         text issuer UK
         text subject UK
         timestamptz created_at
+    }
+    learned_pick_designation {
+        bigint learned_pick_designation_id PK
+        bigint workspace_id FK
+        bigint supplier_party_id
+        timestamptz designated_at
+        bigint designated_by_principal_id FK
+        text cause
+        timestamptz ended_at
+        bigint ended_by_principal_id FK
+        bigint ended_by_business_number_link_id FK
     }
     learned_pick_enablement {
         bigint learned_pick_enablement_id PK
@@ -222,6 +243,7 @@ erDiagram
     }
     auth_user ||--o{ auth_account : "userId"
     auth_user ||--o{ auth_session : "userId"
+    business_number_link ||--o{ learned_pick_designation : "ended_by_business_number_link_id"
     core__code_value ||--o{ market_seat : "item_code_value_id"
     core__code_value ||--o{ market_seat : "region_code_value_id"
     core__code_value ||--o{ workspace_filter_combination : "sido_code_value_id"
@@ -231,7 +253,11 @@ erDiagram
     market_seat ||--o{ auction_amount_assignment : "market_seat_id"
     market_seat ||--o{ market_seat_event : "market_seat_id"
     principal ||--o{ auction_amount_assignment : "actor_principal_id"
+    principal ||--o{ business_number_link : "cancelled_by_principal_id"
+    principal ||--o{ business_number_link : "decided_by_principal_id"
     principal ||--o{ identity_subject : "principal_id"
+    principal ||--o{ learned_pick_designation : "designated_by_principal_id"
+    principal ||--o{ learned_pick_designation : "ended_by_principal_id"
     principal ||--o{ learned_pick_enablement : "disabled_by_principal_id"
     principal ||--o{ learned_pick_enablement : "enabled_by_principal_id"
     principal ||--o{ market_seat_event : "actor_principal_id"
@@ -249,6 +275,8 @@ erDiagram
     workspace ||--o{ auction_amount_assignment : "workspace_id"
     workspace ||--o{ bid_display_record : "workspace_id"
     workspace ||--o{ business_eat_observation : "workspace_id"
+    workspace ||--o{ business_number_link : "workspace_id"
+    workspace ||--o{ learned_pick_designation : "workspace_id"
     workspace ||--o{ learned_pick_enablement : "workspace_id"
     workspace ||--o{ market_seat : "workspace_id"
     workspace ||--o{ principal_default_workspace : "workspace_id"
