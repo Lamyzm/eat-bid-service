@@ -24,6 +24,7 @@ import { operatorFirmV1OperationRegistry } from "./v1/operator/firm.operations";
 import { operatorLearnedPickV1OperationRegistry } from "./v1/operator/learned-pick.operations";
 import { operatorNumberLinkV1OperationRegistry } from "./v1/operator/number-link.operations";
 import { operatorMarketSeatV1OperationRegistry } from "./v1/operator/market-seat.operations";
+import { operatorValueCheckV1OperationRegistry } from "./v1/operator/value-check.operations";
 import { sessionV1OperationRegistry } from "./v1/session/operations";
 import { createOperationRegistry } from "./operation";
 
@@ -76,5 +77,7 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...operatorAccountPassV1OperationRegistry,
   // 운영자가 고객(계정)을 찾고 한 명을 열어 이름을 붙인다(admin-area §6·§7, #384).
   ...operatorCustomerV1OperationRegistry,
+  // 영업 상담 중인 업체를 한 곳씩 넣어 재생 성적을 보는 확인 대상이다(ADR 0090 결정 8).
+  ...operatorValueCheckV1OperationRegistry,
   ...healthOperationRegistry,
 ] as const);
