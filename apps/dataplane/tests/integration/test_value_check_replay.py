@@ -10,8 +10,11 @@ from typing import Any
 
 import pytest
 
+from eatbid.learned_pick.model_import import frozen_model, import_learned_pick_model
+from eatbid.learned_pick.store import PsycopgLearnedPickStore
 from eatbid.value_check import job
 from eatbid.value_check.job import run_value_check_replay
+from eatbid.value_check.model_archive import archive_value_check_models, archived_models
 from eatbid.value_check.store import PsycopgValueCheckStore
 
 from .conftest import MigratedDatabase, PipelineServices
@@ -39,7 +42,10 @@ def store(
 
 @pytest.fixture
 def no_targets(pipeline_services: PipelineServices) -> None:
-    with pipeline_services.connection.transaction(), pipeline_services.connection.cursor() as cursor:
+    with (
+        pipeline_services.connection.transaction(),
+        pipeline_services.connection.cursor() as cursor,
+    ):
         cursor.execute(
             "update app.value_check_target set removed_at = now() where removed_at is null"
         )
@@ -71,7 +77,9 @@ def _published_firm(services: PipelineServices) -> int:
 
 def _add(services: PipelineServices, party: int) -> int:
     with services.connection.transaction(), services.connection.cursor() as cursor:
-        cursor.execute("insert into app.principal default values returning principal_id")
+        cursor.execute(
+            "insert into app.principal default values returning principal_id"
+        )
         principal = cursor.fetchone()
         assert principal is not None
         cursor.execute(
@@ -126,7 +134,10 @@ def test_대기_줄_하나를_재생해_12달_두_모델_줄을_올리고_다시
 
     assert result.status == "active" and result.value_check_target_id == target
     assert (result.from_month, result.to_month) == ("2025-01", "2025-12")
-    assert result.build_id is not None and _status(pipeline_services, result.build_id) == "active"
+    assert (
+        result.build_id is not None
+        and _status(pipeline_services, result.build_id) == "active"
+    )
     rows = _scores(pipeline_services, result.build_id)
     assert len(rows) == result.row_count == 24
     november = [row for row in rows if row[1] == date(2025, 11, 1)]
@@ -148,7 +159,11 @@ def test_대기_줄_하나를_재생해_12달_두_모델_줄을_올리고_다시
     assert from_month == date(2025, 1, 1) and computed_in == result.build_id
 
     again = _run(pipeline_services, store)
-    assert (again.status, again.reason, again.waiting_targets) == ("skipped", "no-pending", 0)
+    assert (again.status, again.reason, again.waiting_targets) == (
+        "skipped",
+        "no-pending",
+        0,
+    )
 
 
 def test_새_대상은_앞_build의_줄을_옮겨_함께_물리고_뺀_대상은_다음_build에서_빠진다(
@@ -209,3 +224,65 @@ def test_재생이_실패하면_build를_failed로_남기고_그_대상은_다�
     after = _run(pipeline_services, store)
     # 앞 시험이 남긴 성적이 있으면 그 줄을 빼는 build는 생길 수 있다. 실패한 대상은 집지 않고 대기 수에만 남는다.
     assert after.value_check_target_id is None and after.waiting_targets == 1
+
+
+def _model_builds(services: PipelineServices) -> dict[int, str]:
+    return {
+        int(build_id): str(status)
+        for build_id, status in fetch_all(
+            services,
+            "select build_id, status from mart.build where mart_name = 'learned_pick_model'",
+        )
+    }
+
+
+def test_달별_모형을_보관해도_활성_모형은_그대로고_다시_보관하면_같은_build를_쓴다(
+    pipeline_services: PipelineServices, migrated_db: MigratedDatabase
+) -> None:
+    """왜: 보관은 지난 달 K2 재생용이다. 활성 모형이 바뀌면 지금 고객 값이 바뀐다(ADR 0090 결정 6)."""
+    _publish_latest(pipeline_services, order=next(_publication_order))
+    learned = PsycopgLearnedPickStore(pipeline_services.connection, migrated_db.connect)
+    at = _tick()
+    imported = import_learned_pick_model(
+        pipeline_services.connection,
+        learned,
+        frozen_model("2026-12"),
+        as_of=at,
+        built_at=at,
+        build_sha=BUILD_SHA,
+    )
+    before = _model_builds(pipeline_services)
+    active_before = {build for build, status in before.items() if status == "active"}
+    assert imported.build_id in active_before
+
+    models = archived_models()[:2]
+    at = _tick()
+    first = archive_value_check_models(
+        pipeline_services.connection,
+        learned,
+        models,
+        as_of=at,
+        built_at=at,
+        build_sha=BUILD_SHA,
+    )
+
+    after = _model_builds(pipeline_services)
+    assert {
+        build for build, status in after.items() if status == "active"
+    } == active_before
+    assert {build: after[build] for build in before} == before
+    new = {month.build_id for month in first.months if not month.reused}
+    assert new and {after[build] for build in new} == {"verified"}
+
+    at = _tick()
+    again = archive_value_check_models(
+        pipeline_services.connection,
+        learned,
+        models,
+        as_of=at,
+        built_at=at,
+        build_sha=BUILD_SHA,
+    )
+    assert all(month.reused for month in again.months)
+    assert [m.build_id for m in again.months] == [m.build_id for m in first.months]
+    assert _model_builds(pipeline_services) == after
