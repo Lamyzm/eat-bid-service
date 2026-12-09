@@ -25,6 +25,7 @@ import type { SeatAssignmentStore } from "../modules/entitlement/application/sea
 import type { OperatorFirmReader } from "../modules/procurement/application/operator-firm-reader";
 import type { OperatorRecentFirmStore } from "../modules/procurement/application/operator-recent-firm-store";
 import type { LearnedPickReader } from "../modules/procurement/application/learned-pick-reader";
+import type { LearnedPickDesignationStore } from "../modules/procurement/application/learned-pick-designation-store";
 import type { LearnedPickSwitchStore } from "../modules/procurement/application/learned-pick-switch-store";
 import { createAuthInstance, type AuthInstance } from "../platform/auth/auth-instance";
 import { createAuthTransportMount } from "../platform/auth/auth-transport";
@@ -81,6 +82,7 @@ export interface CreateAppOptions {
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly learnedPickReader?: LearnedPickReader;
   readonly learnedPickSwitchStore?: LearnedPickSwitchStore;
+  readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
   /**
    * 실제 provider 대신 주체만 주입하는 자리다. 테스트가 Google 네트워크를 부르지 않게 하되, production
    * 코드에는 환경변수나 헤더로 인증을 건너뛰는 분기를 두지 않는다(ADR 0032 §9).
@@ -223,6 +225,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
         operatorRecentFirmStore: options.operatorRecentFirmStore,
         learnedPickReader: options.learnedPickReader,
         learnedPickSwitchStore: options.learnedPickSwitchStore,
+        learnedPickDesignationStore: options.learnedPickDesignationStore,
         connection,
         sessionAuthenticator,
         testOnlyImports: options.testOnlyImports,

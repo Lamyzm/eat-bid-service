@@ -16,9 +16,9 @@ import { DecideLearnedPick } from "./decide-learned-pick";
 import { DecideMarketPick } from "./decide-market-pick";
 import { GetBusinessBidValue } from "./get-business-bid-value";
 import type { LearnedPickReader, LearnedPickValues } from "./learned-pick-reader";
-import type { LearnedPickSwitchStore } from "./learned-pick-switch-store";
 import type { OpenAuctionQuery, OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
 import { amountAccessGate, type AmountAccessGate } from "../../../../fixtures/amount-access.fixture";
+import { accountLearnedFirm } from "../../../../fixtures/learned-firm.fixture";
 
 const principal = {
   principalId: 4n,
@@ -112,18 +112,7 @@ function subject(options: {
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
   const decide = new DecideMarketPick(snapshot, businesses, { findRounds: async () => [] }, clock);
-  const switches: LearnedPickSwitchStore = {
-    findEnabled: async (_transaction, workspaceId) => options.learnedFirm === undefined ? null : {
-      workspaceId,
-      supplierPartyId: options.learnedFirm,
-      enabledAt: Temporal.Instant.from("2026-12-04T00:00:00Z"),
-      enabledByPrincipalId: 1n,
-    },
-    listEnabled: async () => [],
-    findWorkspaceName: async () => null,
-    enable: async () => undefined,
-    disable: async () => false,
-  };
+  const accounts = accountLearnedFirm({ businesses: lookup.kind === "found" ? [lookup.business] : [], learnedFirm: options.learnedFirm ?? null });
   const learnedReader: LearnedPickReader = {
     read: async (input) => {
       options.learnedAsked?.push(input.auctionAttemptIds);
@@ -136,7 +125,7 @@ function subject(options: {
       options.ledger?.push([...input.entries]);
     },
   };
-  const learned = new DecideLearnedPick(snapshot, businesses, switches, learnedReader, decide);
+  const learned = new DecideLearnedPick(snapshot, accounts, learnedReader, decide);
   return new GetBusinessBidValue(snapshot, businesses, reader, learned, clock, ledger, options.access ?? amountAccessGate());
 }
 

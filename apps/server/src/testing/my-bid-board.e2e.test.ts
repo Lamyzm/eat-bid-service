@@ -12,7 +12,7 @@ import type { RegionPreferenceRecord, RegionPreferenceRepository } from "../modu
 import type { OpenAuctionReader, OpenAuctionRecord } from "../modules/procurement/application/open-auction-reader";
 import type { OperatorFirmMarketRecord, OperatorFirmReader } from "../modules/procurement/application/operator-firm-reader";
 import type { LearnedPickReader } from "../modules/procurement/application/learned-pick-reader";
-import type { LearnedPickSwitchStore } from "../modules/procurement/application/learned-pick-switch-store";
+import type { LearnedPickDesignationStore } from "../modules/procurement/application/learned-pick-designation-store";
 import { kstMonth } from "../modules/procurement/domain/kst-month";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
@@ -80,7 +80,7 @@ async function withServer(
     readonly firms?: OperatorFirmReader;
     readonly regionPreferenceRepository?: RegionPreferenceRepository;
     readonly learnedPickReader?: LearnedPickReader;
-    readonly learnedPickSwitchStore?: LearnedPickSwitchStore;
+    readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
     /** 계정 이용권이다. 주지 않으면 요청 계정(7)이 지금 이용권을 가졌다. */
     readonly accountPassReader?: AccountPassReader;
   },
@@ -95,7 +95,7 @@ async function withServer(
     regionPreferenceRepository: options.regionPreferenceRepository ?? regions(options.preference ?? kimhae),
     operatorFirmReader: options.firms,
     learnedPickReader: options.learnedPickReader,
-    learnedPickSwitchStore: options.learnedPickSwitchStore,
+    learnedPickDesignationStore: options.learnedPickDesignationStore,
     accountPassReader: options.accountPassReader ?? accountPassReaderFor([7n]),
     accountRepository,
     operatorGrantReader: options.grants,
@@ -305,18 +305,17 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
       };
     },
   });
-  const countingSwitches = (reads: number[]): LearnedPickSwitchStore => ({
-    findEnabled: async () => { reads.push(1); return null; },
-    listEnabled: async () => [],
-    findWorkspaceName: async () => null,
-    enable: async () => undefined,
-    disable: async () => false,
+  const countingDesignations = (reads: number[]): LearnedPickDesignationStore => ({
+    findCurrent: async () => { reads.push(1); return null; },
+    designate: async () => { throw new Error("이 시험은 지정을 쓰지 않는다"); },
+    endByLink: async () => undefined,
+    listEndedByLink: async () => [],
   });
 
-  test("include 없이 부르면 머리와 행에 학습 맞춤 key가 없고 스위치도 값 표도 읽지 않는다", async () => {
+  test("include 없이 부르면 머리와 행에 학습 맞춤 key가 없고 학습 지정도 값 표도 읽지 않는다", async () => {
     const reads: number[] = [];
     const asked: bigint[][] = [];
-    await withServer({ grants: granted, learnedPickReader: learnedReader(asked), learnedPickSwitchStore: countingSwitches(reads) }, async (server) => {
+    await withServer({ grants: granted, learnedPickReader: learnedReader(asked), learnedPickDesignationStore: countingDesignations(reads) }, async (server) => {
       const response = await request(server).get(path);
       expect(response.status).toBe(200);
       expect("learnedPick" in response.body).toBe(false);
@@ -330,13 +329,13 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
     expect(asked).toEqual([]);
   });
 
-  test("운영자가 업체를 둘러보며 include=learned-pick을 주면 스위치 없이 그 업체의 학습 값과 모형 근거를 싣는다", async () => {
+  test("운영자가 업체를 둘러보며 include=learned-pick을 주면 학습 지정 없이 그 업체의 학습 값과 모형 근거를 싣는다", async () => {
     const reads: number[] = [];
     await withServer({
       grants: granted,
       firms,
       learnedPickReader: learnedReader(),
-      learnedPickSwitchStore: countingSwitches(reads),
+      learnedPickDesignationStore: countingDesignations(reads),
     }, async (server) => {
       const response = await request(server).get(`${path}?firm=1946&include=learned-pick`);
       expect(response.status).toBe(200);
@@ -373,8 +372,8 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
     });
   });
 
-  test("워크스페이스의 스위치를 읽지 못하면 꺼짐으로 삼키지 않고 503 Problem이며 내부 오류를 흘리지 않는다", async () => {
-    // 이 시험은 DB 없이 돈다. 스위치와 등록 연결을 읽을 읽기 스냅샷이 열리지 않는다.
+  test("계정의 학습 지정·번호 연결을 읽지 못하면 꺼짐으로 삼키지 않고 503 Problem이며 내부 오류를 흘리지 않는다", async () => {
+    // 이 시험은 DB 없이 돈다. 학습 지정·등록·번호 연결을 읽을 읽기 스냅샷이 열리지 않는다.
     await withServer({ grants: granted, learnedPickReader: learnedReader() }, async (server) => {
       const response = await request(server).get(`${path}?include=learned-pick`);
       expect(response.status).toBe(503);

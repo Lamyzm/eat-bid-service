@@ -9,7 +9,9 @@ import { AuctionBidPositionController } from "./presentation/http/auction-bid-po
 import { DecideMarketPick } from "./application/decide-market-pick";
 import { DecideLearnedPick } from "./application/decide-learned-pick";
 import type { LearnedPickReader } from "./application/learned-pick-reader";
-import type { LearnedPickSwitchStore } from "./application/learned-pick-switch-store";
+import { AccountLearnedFirmReader } from "./application/account-learned-firm";
+import type { LearnedPickDesignationStore } from "./application/learned-pick-designation-store";
+import type { NumberLinkStore } from "./application/number-link-store";
 import { LearnedPickModule } from "./learned-pick.module";
 import { DecideMorningHabitPick } from "./application/decide-morning-habit-pick";
 import type { MorningHabitReader } from "./application/morning-habit-reader";
@@ -76,7 +78,7 @@ import {
   MY_FLOOR_BID_READER,
   AUCTION_READER,
   LEARNED_PICK_READER,
-  LEARNED_PICK_SWITCH_STORE,
+  LEARNED_PICK_DESIGNATION_STORE,
   AUCTION_ROSTER_READER,
   BID_DISPLAY_LEDGER,
   BID_REVIEW_READER,
@@ -89,6 +91,7 @@ import {
   OWN_BID_READER,
   MARKET_ROUND_READER,
   MORNING_HABIT_READER,
+  NUMBER_LINK_STORE,
   READ_SNAPSHOT,
   REGION_PREFERENCE_REPOSITORY,
   REGISTERED_BUSINESS_READER,
@@ -253,17 +256,20 @@ const previewRegionCoverageProvider = {
   useFactory: (reader: EligibilityAreaReader, clock: Clock) => new PreviewRegionCoverage(reader, clock),
 };
 
-// 학습 맞춤은 스위치와 등록 연결을 한 읽기 스냅샷에서 보고, 물러설 값은 공고 상세·오늘 투찰과 같은 맞춤 결정으로 고른다(ADR 0076).
+// 학습 맞춤은 학습 지정·등록·번호 연결을 한 읽기 스냅샷에서 보고(ADR 0089 결정 3·4), 물러설 값은 공고 상세·오늘 투찰과 같은 맞춤 결정으로 고른다(ADR 0076).
 const decideLearnedPickProvider = {
   provide: DecideLearnedPick,
-  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, LEARNED_PICK_SWITCH_STORE, LEARNED_PICK_READER, DecideMarketPick],
+  inject: [
+    READ_SNAPSHOT, REGISTERED_BUSINESS_READER, NUMBER_LINK_STORE, LEARNED_PICK_DESIGNATION_STORE, LEARNED_PICK_READER, DecideMarketPick,
+  ],
   useFactory: (
     snapshot: UnitOfWork,
     businesses: RegisteredBusinessReader,
-    switches: LearnedPickSwitchStore,
+    links: NumberLinkStore,
+    designations: LearnedPickDesignationStore,
     reader: LearnedPickReader,
     decideMarketPick: DecideMarketPick,
-  ) => new DecideLearnedPick(snapshot, businesses, switches, reader, decideMarketPick),
+  ) => new DecideLearnedPick(snapshot, new AccountLearnedFirmReader(businesses, links, designations), reader, decideMarketPick),
 };
 
 // 오늘 투찰은 관심 지역을 query가 아니라 저장소에서 읽고(조합 건수와 같은 이유), 맞춤 배수는 공고 상세와 같은 결정 하나를 쓴다.

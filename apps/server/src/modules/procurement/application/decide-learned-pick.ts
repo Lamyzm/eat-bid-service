@@ -1,7 +1,7 @@
 /**
- * @module 책임: 오늘 투찰 한 번에서 학습 맞춤 업체(워크스페이스 스위치 또는 운영자가 둘러보는 업체)를 정하고, 그 업체의 학습 값·물러설
+ * @module 책임: 오늘 투찰 한 번에서 학습 맞춤 업체(계정의 학습 지정 또는 운영자가 둘러보는 업체)를 정하고, 그 업체의 학습 값·물러설
  * 이번 달 맞춤·같은 워크스페이스 다른 사업장의 맞춤을 한 번 모은 뒤, 그것을 공고 한 줄의 학습 맞춤 칸으로 바꾸는 일을 소유한다
- * (ADR 0076 결정 6·7).
+ * (ADR 0076 결정 6·7, ADR 0089 결정 3·4).
  *
  * 값 자체는 dataplane이 계산해 mart에 두었다. 이 모듈은 고르지 않고, 그 값을 낼지 물러설지만 정한다. 다만 같은 워크스페이스
  * 사업장끼리 한 공고에 같은 금액이 나가지 않게 다른 사업장 칸을 고쳐 쓰는 일은 여기서 한다 — 두 값이 처음 만나는 곳이 여기다.
@@ -9,7 +9,6 @@
 import type { BidRate, Money } from "@eatbid/domain";
 
 import type { TransactionHandle, UnitOfWork } from "../../../platform/database/unit-of-work";
-import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { positionAmount, positionBaseRelativeRate } from "../domain/bid-position-rule";
 import type { KstMonth } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
@@ -18,9 +17,9 @@ import {
   type MarketPickNotApplicableReason,
   type MarketPickPosition,
 } from "../domain/market-position-pick";
+import type { AccountLearnedFirmReader } from "./account-learned-firm";
 import { marketPickCellFor, marketPickFor, type DecideMarketPick, type MarketPickCell, type MarketPickDecision } from "./decide-market-pick";
 import type { LearnedPickModelRecord, LearnedPickReader, LearnedPickValues } from "./learned-pick-reader";
-import type { LearnedPickSwitchStore } from "./learned-pick-switch-store";
 
 /** 학습 맞춤 업체가 지금 계산식으로 물러선 까닭이다. 공개 계약의 enum과 같은 값이다. */
 export type LearnedPickFallbackReason =
@@ -31,8 +30,8 @@ export type LearnedPickFallbackReason =
   | "learned-data-unavailable";
 
 /**
- * 누구의 학습 맞춤을 볼지다. 워크스페이스는 켜진 스위치 한 줄이 업체를 정하고, 둘러보기는 운영자가 고른 업체 하나다 — 둘러보기는
- * 스위치를 보지 않는다. 값 읽기가 워크스페이스와 무관하게 같은 값을 내므로 같은 업체면 같은 값이 보인다(ADR 0076 결정 6).
+ * 누구의 학습 맞춤을 볼지다. 계정은 학습 지정(없으면 값을 받는 첫 사업장)이 업체를 정하고, 둘러보기는 운영자가 고른 업체 하나다 —
+ * 둘러보기는 지정을 보지 않는다. 값 읽기가 워크스페이스와 무관하게 같은 값을 내므로 같은 업체면 같은 값이 보인다(ADR 0076 결정 6).
  */
 export type LearnedPickScope =
   | { readonly kind: "workspace"; readonly workspaceId: bigint }
@@ -88,15 +87,14 @@ interface LearnedTarget {
 export class DecideLearnedPick {
   constructor(
     private readonly snapshot: UnitOfWork,
-    private readonly businesses: RegisteredBusinessReader,
-    private readonly switches: LearnedPickSwitchStore,
+    private readonly accounts: Pick<AccountLearnedFirmReader, "read">,
     private readonly reader: LearnedPickReader,
     private readonly decideMarketPick: DecideMarketPick,
   ) {}
 
   /**
-   * 스위치와 등록 연결은 한 읽기 스냅샷에서 본다. 둘이 다른 시점을 보면 방금 끊긴 업체에 학습 값을 낼 수 있다. 스위치를 읽지 못하면
-   * 던진다 — "꺼짐"으로 삼키면 켜 둔 업체가 아무 표시 없이 지금 계산식 값을 받는다. 값 표 장애는 줄마다 까닭을 남기고 물러선다.
+   * 학습 지정·등록·번호 연결은 한 읽기 스냅샷에서 본다. 다른 시점을 보면 방금 다른 계정에 넘어간 번호에 값을 낼 수 있다. 읽지
+   * 못하면 던진다 — "꺼짐"으로 삼키면 값을 받던 업체가 아무 표시 없이 값을 잃는다. 값 표 장애는 줄마다 까닭을 남기고 물러선다.
    * 맞춤 달은 호출자가 넘긴다. 공고 목록과 같은 기준 시각의 달이어야 한다.
    */
   async decide(input: {
@@ -121,17 +119,14 @@ export class DecideLearnedPick {
   }
 
   private async workspaceTarget(snapshot: TransactionHandle, workspaceId: bigint): Promise<LearnedTarget | null> {
-    const enabled = await this.switches.findEnabled(snapshot, workspaceId);
-    if (enabled === null) return null;
-    const businesses = await this.businesses.list(snapshot, workspaceId);
-    // 원본에서 아직 관측되지 않았거나 한 번호가 여러 업체를 가리키는 등록은 업체를 정할 수 없어 뺀다(맞춤과 같은 규칙).
-    const linkedParties = [...new Set(businesses.flatMap((business) =>
-      business.supplier.kind === "linked" ? [business.supplier.supplierPartyId] : []))];
-    return {
-      supplierPartyId: enabled.supplierPartyId,
-      linked: linkedParties.includes(enabled.supplierPartyId),
-      others: linkedParties.filter((party) => party !== enabled.supplierPartyId),
-    };
+    const account = await this.accounts.read(snapshot, workspaceId);
+    if (account.learnedFirm === null) return null;
+    const learned = account.learnedFirm.supplierPartyId;
+    // 그 번호의 값을 다른 계정이 받는 사업장은 뺀다 — 같은 번호에 값은 연결 계정 하나에만 나간다(ADR 0089 결정 3). 원본 업체로
+    // 이어지지 않은 등록도 업체를 정할 수 없어 뺀다(맞춤과 같은 규칙). 학습 업체는 늘 값을 받는 사업장이라 등록 끊김이 없다.
+    const heldParties = [...new Set(account.businesses.flatMap((business) =>
+      business.holds && business.supplierPartyId !== null ? [business.supplierPartyId] : []))];
+    return { supplierPartyId: learned, linked: true, others: heldParties.filter((party) => party !== learned) };
   }
 }
 

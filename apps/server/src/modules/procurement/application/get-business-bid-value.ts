@@ -89,7 +89,7 @@ export class GetBusinessBidValue {
     if (ownership.supplierPartyId === null) return { state: "business-not-enabled", auction };
 
     const { baseAmount, floorRate } = auction;
-    // 스위치와 등록 연결은 결정이 한 스냅샷에서 본다. 위 소유 판정과 시점이 갈려도 결정은 그 순간 켜진 업체로만 값을 낸다.
+    // 학습 지정·번호 연결은 결정이 한 스냅샷에서 본다. 위 소유 판정과 시점이 갈려도 결정은 그 순간 값을 받는 사업장으로만 값을 낸다.
     // 기초금액이 없는 공고는 값 표를 묻지 않지만 결정은 부른다 — 값을 받지 않는 사업장이라는 사실이 공고 사정보다 먼저다.
     const decision = await this.decideLearnedPick.decide({
       scope: { kind: "workspace", workspaceId },

@@ -92,6 +92,15 @@ export interface AccountPassReader {
   holdsActivePass(input: { readonly workspaceId: bigint; readonly at: Temporal.Instant }): Promise<boolean>;
 }
 
+/**
+ * 같은 사업자번호를 먼저 등록한 계정이 있는데 연결 계정이 아직 정해지지 않은 계정이다(ADR 0089 결정 3). 이런 계정에는 연결 계정을
+ * 정하기 전까지 이용권을 주거나 늘리지 않는다 — 주면 그 번호의 값이 어느 계정 것인지 정하지 않은 채 두 계정이 값을 기대한다.
+ * 판정 규칙은 procurement의 `awaitsNumberLink`가 소유하고, 이 port는 그 결과만 넘긴다.
+ */
+export interface NumberLinkWait {
+  awaitingWorkspaces(workspaceIds: readonly bigint[]): Promise<ReadonlySet<bigint>>;
+}
+
 export class AccountPassUnavailable extends Error {
   readonly code = "DEPENDENCY_UNAVAILABLE" as const;
 
