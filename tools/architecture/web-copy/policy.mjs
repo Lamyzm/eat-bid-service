@@ -71,7 +71,7 @@ export const FORBIDDEN_WORDS = Object.freeze([
   "모집단",
   "스냅샷",
   "하한 미만",
-  // 옛 확장 표지(`outside-pass`·`not-computed`)의 글이다. 고객에게는 `입금 확인 전`·`아직 계산 전이에요`다(#387, state-words §3).
+  // 옛 확장 표지(`outside-pass`·`not-computed`)의 글이다. 고객에게는 `이용권 없음`·`아직 계산 전이에요`다(#387, 2026-12-09 사용자 낱말).
   "이용권 밖",
   "계산 안 됨",
 ]);

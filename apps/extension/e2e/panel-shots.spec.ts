@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { launchExtension, openPanelFor, shootSideBySide, type ExtensionBrowser } from './extension';
+import { launchExtension, openPanelFor, settlePanel, shootSideBySide, type ExtensionBrowser } from './extension';
 
 // 시안 대조용 화면 모음이다(#318). 1366×768 창에 eaT 화면과 오른쪽 사이드 패널(400px)을 나란히 찍는다. 대조할 때만
 // `EATBID_PANEL_SHOTS_DIR`에 저장 폴더를 주고 돌린다 — 평소 e2e에서는 건너뛴다. 가짜 eaT·가짜 Server만 쓴다.
@@ -51,6 +51,7 @@ async function shoot(name: string, eat: Page, panel: Page): Promise<void> {
   const directory = SHOTS_DIRECTORY ?? '';
   mkdirSync(directory, { recursive: true });
   await shootSideBySide(browser, eat, panel, WINDOW, PANEL_WIDTH, path.join(directory, `${name}.png`));
+  await settlePanel(panel);
   await panel.screenshot({ path: path.join(directory, `${name}-panel.png`) });
 }
 
@@ -103,10 +104,10 @@ test('2 채움: 넣은 뒤 eaT 칸을 다시 읽어 같게 넣음', async () => 
   await close(panel, eat);
 });
 
-test('3 값 없음: 입금 확인 전과 계산 전', async () => {
+test('3 값 없음: 이용권 없음과 계산 전', async () => {
   const outside = await openEat({ ...OTTOGI, bidNo: 'E261204-702471-0' });
   const outsidePanel = await openPanelFor(browser, outside);
-  await expect(outsidePanel.getByTestId('panel-message')).toHaveText('입금 확인 전');
+  await expect(outsidePanel.getByTestId('panel-message')).toHaveText('이용권 없음');
   await shoot('03-no-value-outside-pass', outside, outsidePanel);
   await close(outsidePanel, outside);
 

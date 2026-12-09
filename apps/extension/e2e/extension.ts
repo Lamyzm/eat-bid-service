@@ -64,6 +64,16 @@ export async function openPanelFor(browser: ExtensionBrowser, eatPage: Page): Pr
  * eaT 화면과 패널을 따로 찍어 한 장으로 붙여 저장한다. 크롬 사이드 패널은 Playwright가 열 수 없어 패널을 보통 탭으로 열었으므로
  * 실제 창처럼 왼쪽에 eaT, 오른쪽에 패널을 둔다. 두 페이지의 창 크기는 이 함수가 맞춘다.
  */
+/**
+ * 패널이 다시 그려질 때까지 기다린다. eaT 탭의 크기를 바꾸거나 찍으면 확장이 화면을 다시 읽어 패널이 잠깐 `불러오는 중이에요`로
+ * 돌아가는데, 다시 읽기는 조금 늦게 시작한다. 나타날 틈을 준 뒤 사라질 때까지 기다린다(안 나타나면 그대로 넘어간다).
+ */
+export async function settlePanel(panel: Page): Promise<void> {
+  const loading = panel.getByText('불러오는 중이에요');
+  await loading.waitFor({ state: 'visible', timeout: 1_500 }).catch(() => undefined);
+  await loading.waitFor({ state: 'detached', timeout: 10_000 }).catch(() => undefined);
+}
+
 export async function shootSideBySide(
   browser: ExtensionBrowser,
   eat: Page,
@@ -74,7 +84,9 @@ export async function shootSideBySide(
 ): Promise<void> {
   await eat.setViewportSize({ width: window.width - panelWidth, height: window.height });
   await panel.setViewportSize({ width: panelWidth, height: window.height });
-  const [left, right] = [await eat.screenshot(), await panel.screenshot()];
+  const left = await eat.screenshot();
+  await settlePanel(panel);
+  const right = await panel.screenshot();
   const sheet = await browser.context.newPage();
   await sheet.setViewportSize(window);
   await sheet.setContent(

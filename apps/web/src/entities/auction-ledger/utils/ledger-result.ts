@@ -64,7 +64,7 @@ export function eatbidStateOf(row: AuctionLedgerRowWire): ResultState | null {
 }
 
 /**
- * 이용권 전 값(입금 확인 전 달에 미리 계산해 둔 값)을 넣었다면의 결과다. 값이 없으면 null이다. eatbid 값과 같은 규칙으로 가린다 —
+ * 이용권 전 값(이용권 없던 달에 미리 계산해 둔 값)을 넣었다면의 결과다. 값이 없으면 null이다. eatbid 값과 같은 규칙으로 가린다 —
  * 칸만 다르고 판정이 다르면 같은 공고가 두 칸에서 다른 상태로 보인다(#394).
  */
 export function beforePassStateOf(row: AuctionLedgerRowWire): ResultState | null {
