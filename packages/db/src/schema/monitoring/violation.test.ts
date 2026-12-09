@@ -58,6 +58,7 @@ describe("monitoring.notification 스키마", () => {
       "sent_at",
       "ok",
       "error",
+      "operator_event_id",
     ]);
     expect(columnNullability(monitoringNotification).violation_id).toBe(false);
     expect(columnNullability(monitoringNotification).ok).toBe(true);
@@ -68,6 +69,13 @@ describe("monitoring.notification 스키마", () => {
 
     expect(checks).toContain("monitoring_notification_kind");
     expect(checks).toContain("monitoring_notification_error_only_on_failure");
+  });
+
+  test("운영 사건 번호는 새 고객 알림 행에만 붙는다", () => {
+    const checks = checkNames(monitoringNotification);
+
+    expect(checks).toContain("monitoring_notification_operator_event_only_on_new_customer");
+    expect(columnNullability(monitoringNotification).operator_event_id).toBe(false);
   });
 
   test("migration이 표 둘과 부분 unique index를 만든다", () => {

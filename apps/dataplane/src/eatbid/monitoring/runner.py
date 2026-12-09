@@ -85,6 +85,9 @@ class MonitoringResult:
     # 회차 지표 행(monitoring.round)을 남겼는가. 기록자가 없으면 거짓이며, 있는데 실패하면 값이 아니라
     # 예외다 — 심장박동과 같은 규칙이다.
     round_recorded: bool = False
+    # 이번 회차에 새 고객 알림을 보낸 고객 번호와 운영 아침 한 통을 보냈는지. 조립부가 위반 회차 뒤에 채운다(ADR 0089 결정 10).
+    operator_new_customers: tuple[int, ...] = ()
+    operator_morning_sent: bool = False
 
 
 def _send(

@@ -94,6 +94,12 @@ class ApplicationSettings(BaseSettings):
         None, validation_alias="EATBID_HEARTBEAT_URL", repr=False
     )
 
+    # 운영 알림(새 고객·아침 한 통)의 링크가 가리키는 공개 web 주소다(ADR 0089 결정 10). 감시만 쓰며, 비어 있으면 링크 줄 없이 보낸다 — 링크가
+    # 없다고 알림을 막으면 새 고객을 모르는 쪽이 더 나쁘다.
+    public_web_origin: AnyHttpUrl | None = Field(
+        None, validation_alias="EATBID_PUBLIC_WEB_ORIGIN"
+    )
+
     @field_validator("database_url")
     @classmethod
     def validate_database_url(cls, value: SecretStr) -> SecretStr:
