@@ -44,7 +44,7 @@ describe("공고 장부 계약", () => {
     expect(parsed.counts.rows).toBe(parsed.counts.awarded + parsed.counts.failed + parsed.counts.undetermined);
   });
 
-  test("값 없음 까닭은 이용권 밖과 계산 안 됨 둘뿐이고 유찰·판정 불가는 낙찰 값을 싣지 않는다", () => {
+  test("값 없음 까닭은 입금 확인 전과 계산 전 둘뿐이고 유찰·판정 불가는 낙찰 값을 싣지 않는다", () => {
     const withRow = (patch: Record<string, unknown>) => ({ ...response, rows: [{ ...row, ...patch }] });
     expect(auctionLedgerV1ResponseSchema.parse(withRow({ eatbid: { state: "none", reason: "outside-pass" } })).rows[0]?.eatbid)
       .toEqual({ state: "none", reason: "outside-pass" });

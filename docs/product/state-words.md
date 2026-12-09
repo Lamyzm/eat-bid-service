@@ -32,13 +32,13 @@ review_trigger: new-state-code-or-illustration-set-change
 
 6. **그림 묶음은 G다**(시안 ⑫, §4). 2026-12-09 사용자: Lucide는 딱딱하다, 움직임이 있으면 좋겠다, 토스페이스도 같이 쓰자. 같은 날 정할 것을
    추천안대로 모두 정하면서 G로 정했다.
-7. **화면 글 검사(`pnpm copy:lint`)가 이 패키지도 본다.** 지금 검사 대상은 `apps/web/src`와 `apps/extension/src`뿐이라 검사 대상에
-   `packages/state-words/src`를 더한다. 사전에 없는 상태 글을 화면 파일에 새로 쓰면 리뷰가 사전으로 돌려보낸다.
+7. **화면 글 검사(`pnpm copy:lint`)가 이 패키지도 본다.** 검사 대상은 `apps/web/src`·`apps/extension/src`·`packages/state-words/src`다
+   (#381). 사전에 없는 상태 글을 화면 파일에 새로 쓰면 리뷰가 사전으로 돌려보낸다.
 
 ## 2. 한 항목의 꼴
 
 ```ts
-// 설명용 — 실제 타입은 구현 issue가 정한다.
+// 설명용 — 실제 타입은 packages/state-words/src(#381)가 소유한다.
 interface StateEntry {
   code: StateCode;              // 'value.pass-waiting' 같은 점 이름
   audience: 'customer' | 'operator';
