@@ -6,7 +6,7 @@ import type { Temporal } from '@eatbid/domain';
 import Link from 'next/link';
 
 import type { OperatorCustomerBusiness } from '@/api/operator';
-import { buildCustomerRoute, buildFirmBrowseRoute } from '@/routing/admin';
+import { buildCustomerRoute, buildFirmBrowseRoute, buildFirmReviewRoute } from '@/routing/admin';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { ToneTag } from '@/app/(admin)/admin/customers/_components/tone-tag';
@@ -97,12 +97,20 @@ export function BusinessTable({
                   </TableCell>
                   <TableCell className='px-3'>
                     {business.supplierPartyId === null || business.status === 'conflict' ? null : (
-                      <Link
-                        href={buildFirmBrowseRoute(business.supplierPartyId)}
-                        className='inline-flex h-10 items-center text-label font-semibold whitespace-nowrap text-brand-strong hover:underline'
-                      >
-                        이 업체 값 보기
-                      </Link>
+                      <span className='flex gap-x-4'>
+                        <Link
+                          href={buildFirmBrowseRoute(business.supplierPartyId)}
+                          className='inline-flex h-10 items-center text-label font-semibold whitespace-nowrap text-brand-strong hover:underline'
+                        >
+                          이 업체 값 보기
+                        </Link>
+                        <Link
+                          href={buildFirmReviewRoute(business.supplierPartyId)}
+                          className='inline-flex h-10 items-center text-label font-semibold whitespace-nowrap text-brand-strong hover:underline'
+                        >
+                          성적 보기
+                        </Link>
+                      </span>
                     )}
                   </TableCell>
                 </TableRow>
