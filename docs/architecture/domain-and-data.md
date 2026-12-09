@@ -189,6 +189,11 @@ code value가 짝인 label 관측이다. `organization_identifier.observation_id
 않는다. 채울 출처가 없는 열은 결국 주소 문자열 파싱으로 채워지고 그 추측이 §4.2의 행정안전부 체계와
 같은 자리에 앉는다(규칙 6). 주소 검색과 지도 위 점은 정확한 좌표 출처를 확인한 뒤 열을 함께 추가한다.
 
+넣을 공고 목록의 지역은 사업장이 지난 투찰에서 받은 eaT 참가제한지역 코드에서 읽을 때 파생한다(#419, ADR 0089). 지난 투찰이 없는
+사업장만 운영자가 정한 지역을 `app.registered_business_eligibility_area`(등록, 참가제한지역 code value, 정한 사람·시각)에 둔다.
+관측이 있으면 이 줄은 읽지 않는다 — 운영자가 적은 값이 관측을 덮지 않는다(규칙 3). code value 열은 core를 가리키는 FK 없이 숫자로
+두고, 읽는 쪽이 참가제한지역 체계를 함께 걸어 다른 체계 코드를 버린다(규칙 6).
+
 ### 3.4 BidSubmission과 AwardDecision
 
 `won boolean`으로 개찰 사실을 축약하지 않는다.

@@ -79,6 +79,28 @@ describe("오늘 투찰 공개 계약", () => {
     expect(myBidBoardV1ResponseSchema.safeParse({ ...unconfirmed, rows: boardFixture().rows }).success).toBe(false);
   });
 
+  test("사업장 지역 기준은 opt-in query이고 그때만 사업장마다 지역과 출처를 싣는다 — 옛 web 응답에는 key가 없다", () => {
+    expect(myBidBoardQuerySchema.parse({ areaBasis: "business" })).toEqual({ areaBasis: "business" });
+    expect(myBidBoardQuerySchema.safeParse({ areaBasis: "preference" }).success).toBe(false);
+    const kimhae = { codeValueId: "15653", code: "15653", scheme: "eat:eligibility-area", label: "경남/김해시" };
+    const withAreas = {
+      ...boardFixture(),
+      businessAreas: [
+        { registeredBusinessId: "1", source: "past-bids", eligibilityAreas: [kimhae] },
+        { registeredBusinessId: "2", source: "unset", eligibilityAreas: [] },
+      ],
+    };
+    expect(myBidBoardV1ResponseSchema.safeParse(withAreas).success).toBe(true);
+    expect(myBidBoardV1ResponseSchema.safeParse({
+      ...withAreas,
+      businessAreas: [{ registeredBusinessId: "1", source: "interest", eligibilityAreas: [kimhae] }],
+    }).success).toBe(false);
+    // 옛 갈래에는 이 key가 없다. 관심 지역 미확정 응답에 사업장 지역이 섞이지 않는다.
+    expect(myBidBoardV1ResponseSchema.safeParse({
+      regionPreference: "unconfirmed", asOf: "2026-10-12T00:47:00Z", rows: [], businessAreas: [],
+    }).success).toBe(false);
+  });
+
   test("맞춤 칸의 예비 순위는 셋까지이고 계약에 없는 확률 필드를 받지 않는다", () => {
     const board = boardFixture();
     const market = board.rows[0]!.market;

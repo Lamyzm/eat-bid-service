@@ -112,6 +112,14 @@ export function toMyBidBoardResponse(record: MyBidBoardRecord): MyBidBoardV1Resp
         eligibilityAreas: record.browse.market.areas.map((entry) => codeReferenceWire(entry.area)),
       },
     }),
+    // 사업장 지역으로 골랐을 때만 key를 싣는다(#419). 옛 web이 strict 응답 검증으로 거부하지 않게 한다.
+    ...(record.businessAreas === null ? {} : {
+      businessAreas: record.businessAreas.map((business) => ({
+        registeredBusinessId: bigintText(business.registeredBusinessId),
+        source: business.source,
+        eligibilityAreas: business.areas.map((area) => codeReferenceWire(area)),
+      })),
+    }),
     // 학습 맞춤 머리와 칸은 요청했을 때만 싣는다. 이 key를 모르는 옛 web이 strict 응답 검증으로 거부하지 않게 한다(ADR 0076 결정 6).
     ...(record.learned === null ? {} : { learnedPick: learnedPickHeadWire(record.learned, record.rows) }),
     rows: record.rows.map((row) => rowWire(row, {
