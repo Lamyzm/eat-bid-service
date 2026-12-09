@@ -40,6 +40,7 @@ export const DESIGN_SKILLS = [
   "ext-korean-humanizer",
 ];
 
+const RESEARCH_LABEL = "참고 조사";
 const REVIEWER_LABEL = "리뷰어";
 const ROUNDS_LABEL = "독립 리뷰 회차";
 const SCREENSHOT_LABEL = "스크린샷(PC 1366×768)";
@@ -124,6 +125,18 @@ export function judgeDesignReview({ changedPaths = [], body = "" }) {
 
   const problems = [];
   const fields = readFields(section);
+
+  // 참고 조사는 화면이 푸는 문제를 시중 서비스가 어떻게 풀었는지 모은 것이다. 게이트는 링크가 있는지만 본다 —
+  // 겉모양만 닮은 사례인지는 리뷰어가 가린다. 기존 화면의 문구·버그만 고친 변경은 스킬 줄과 같이 까닭을 붙인
+  // `해당 없음`으로 적는다(줄 수로 작은 변경을 면제하지 않는 것과 같은 이유).
+  const research = String(fields.get(RESEARCH_LABEL) ?? "");
+  const researchHasLink = /https?:\/\/\S+/u.test(research);
+  const researchNotApplicable = /^해당 없음/u.test(research) && meaningful(research.replace(/^해당 없음/u, ""));
+  if (!researchHasLink && !researchNotApplicable) {
+    problems.push(
+      `\`${RESEARCH_LABEL}\` 줄에 조사 Artifact나 사례 링크를 하나 이상 적으세요. 기존 화면의 문구·버그만 고쳤으면 \`해당 없음 — 까닭\`을 적으세요.`,
+    );
+  }
 
   if (!meaningful(fields.get(REVIEWER_LABEL))) {
     problems.push(`\`${REVIEWER_LABEL}\` 줄이 비었습니다. 화면을 만든 쪽이 아닌 새 세션·서브에이전트를 적으세요.`);

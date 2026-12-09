@@ -16,6 +16,7 @@ const SCREEN = ["apps/web/src/app/(workspace)/work/_ui/work-row.tsx"];
 
 function filledSection(overrides = {}) {
   const fields = {
+    "참고 조사": "https://claude.ai/artifacts/research — 토스증권 호가 화면의 풀이 → 금액 하나를 크게",
     리뷰어: "새 서브에이전트(구현 세션과 다른 문맥)",
     "독립 리뷰 회차": "2",
     "ext-interfaces": "고침 — 숫자 폭 tabular-nums",
@@ -109,7 +110,7 @@ test("템플릿을 비운 채 두면 줄마다 무엇이 비었는지 알려 준
 
   assert.equal(verdict.ok, false);
   const joined = verdict.problems.join("\n");
-  for (const label of ["리뷰어", "독립 리뷰 회차", ...DESIGN_SKILLS, "스크린샷", "시안", "지적과 처리"]) {
+  for (const label of ["참고 조사", "리뷰어", "독립 리뷰 회차", ...DESIGN_SKILLS, "스크린샷", "시안", "지적과 처리"]) {
     assert.match(joined, new RegExp(label.replace(/[()]/gu, "\\$&"), "u"), label);
   }
 });
@@ -137,6 +138,15 @@ test("독립 리뷰 회차가 0이거나 숫자가 아니면 막는다", () => {
     assert.equal(verdict.ok, false, rounds);
     assert.match(verdict.problems.join("\n"), /회차/u);
   }
+});
+
+test("참고 조사는 링크가 하나 이상 있거나 까닭이 붙은 해당 없음이어야 한다", () => {
+  const judge = (value) => judgeDesignReview({ changedPaths: SCREEN, body: filledSection({ "참고 조사": value }) });
+  assert.equal(judge("https://toss.im/design → 숫자 하나를 크게").ok, true);
+  assert.equal(judge("해당 없음 — 기존 화면의 버튼 문구만 고침").ok, true);
+  assert.equal(judge("해당 없음").ok, false);
+  assert.equal(judge("토스증권을 봤음").ok, false);
+  assert.match(judge(null).problems.join("\n"), /참고 조사/u);
 });
 
 test("시안은 링크이거나 까닭이 붙은 없음이어야 한다", () => {

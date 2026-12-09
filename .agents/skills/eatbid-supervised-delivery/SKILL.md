@@ -22,6 +22,7 @@ description: Eatbid 작업을 Claude 또는 다른 AI에 위임하거나, 구현
 ## 총괄: 시작할 수 있는 작업 만들기
 
 1. 기존 GitHub issue를 먼저 찾고 없으면 만든다. 사용자 결과 하나, 비목표, 완료 조건을 고정한다.
+   화면·기능을 기획하는 일이면 기획보다 참고 조사(`apps/web/AGENTS.md` "디자인 리뷰")를 먼저 하고 그 링크를 issue에 둔다.
 2. 시작 commit, 필수 명세·결정 원문/상태/적용 절, 디자인 원본 버전, 소비 계약 commit을 명시한다.
    AGENTS 필수 읽기 목록도 실제 경로로 펼쳐 전달한다. 자동 AGENTS 주입을 원문 조회로 세지 않는다.
 3. issue·별도 worktree·writer·허용 경로와 재사용 컴포넌트를 지정한다. 계약과 경로가 겹치는 writer는 직렬화한다.
@@ -38,7 +39,9 @@ description: Eatbid 작업을 Claude 또는 다른 AI에 위임하거나, 구현
 4. 범위에 맞는 결정적 검사를 실행하고 실패를 해결한다. 명령은 작업 경로가 분명한 개별 명령으로
    실행하고 출력 축약 pipe의 성공을 원래 검사의 exit code로 쓰지 않는다. 설치 상태를 먼저 확인하며
    통과 후 새 실패 근거 없이 검사를 늘리지 않는다. 문서·계약 기준을 다시 대조하고 결과 commit을 남긴다.
-5. 화면 파일을 바꿨으면 PR 전에 `apps/web/AGENTS.md` "디자인 리뷰" 절차를 끝낸다. 만든 세션이 아닌 새
+5. 화면 파일을 바꿨으면 PR 전에 `apps/web/AGENTS.md` "디자인 리뷰" 절차를 끝낸다. 첫 단계는 참고 조사다 — 화면이 푸는
+   문제를 한 문장으로 적고, 시중 서비스(다른 분야 포함)가 같은 문제를 어떻게 풀었는지 사례 3~6개를 "그들의 풀이 →
+   우리에게 옮길 것"으로 모아 Artifact로 올린다. 겉모양만 닮은 사례는 조사로 치지 않는다. 그다음 만든 세션이 아닌 새
    리뷰어가 `ext-interfaces`·`ext-ui-ux-pro-max`·`web-design-guidelines`·`eatbid-web-accessibility`·
    `ext-korean-humanizer` 다섯과 독립 반증 리뷰를 돌리고, 막는 지적을 고치고, PC 1366×768 실기동 스크린샷과
    시안 Artifact 링크를 남긴다. 회차·지적·처리는 PR 본문 `## 디자인 리뷰` 절에 적어 `pnpm workflow:pr -- --body-file <파일>`로
