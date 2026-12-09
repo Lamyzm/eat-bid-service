@@ -384,6 +384,16 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
+  packages/state-words:
+    dependencies:
+      '@eatbid/domain':
+        specifier: workspace:*
+        version: link:../domain
+    devDependencies:
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
 packages:
 
   '@1natsu/wait-element@5.0.0':
