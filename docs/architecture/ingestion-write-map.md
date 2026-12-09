@@ -75,6 +75,7 @@ CLI 명령 하나가 Argo `WorkflowTemplate`의 task 하나다([runtime-and-depl
 | validate, fail-release, capture-reference, capture-code-vocabulary | `ingest/postgres_release_sealing.py` | `ingest.source_release`, `ingest.run` |
 | replay | `ingest/postgres_replay_repository.py` | `ingest.run`, `ingest.replay_input`, `ingest.publication` |
 | project, replay | `core/postgres_repository.py` | `ingest.publication`, `ingest.run` |
+| project, replay | `core/postgres_projection_progress.py` | `ingest.publication` (회차 묶음 반영의 projecting 전이와 체크포인트, ADR 0084 결정 1) |
 | project, replay | `core/postgres_projection_writer.py` | `core.organization`, `core.organization_identifier`, `core.auction_attempt`, `core.auction_revision`, `core.auction_organization`, `core.auction_revision_code_value` |
 | project, replay | `core/postgres_lineage_writer.py` | `core.auction_attempt_link`, `core.auction_attempt` |
 | project, replay | `core/postgres_roster_writer.py` | `core.bid_submission`, `core.award_decision` |

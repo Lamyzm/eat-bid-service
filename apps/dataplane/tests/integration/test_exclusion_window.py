@@ -10,10 +10,9 @@ from uuid import UUID, uuid4
 from psycopg import Cursor
 from psycopg.rows import DictRow, dict_row
 
-from eatbid.composition import _REPLAY_CANDIDATES_SQL
+from eatbid.composition import _REPLAY_CANDIDATES_SQL, replay_candidate_parameters
 from eatbid.monitoring.expectations import EXPECTATIONS
 from eatbid.pipeline.advance import CompletedWindow, next_window
-from eatbid.pipeline.replay_target import STALLED_VALIDATED_AFTER
 
 from .conftest import MigratedDatabase
 
@@ -180,7 +179,7 @@ def _replay를_남긴다(cursor: Cursor[DictRow], 창: _제외된_창, *, build_
 
 def _후보(cursor: Cursor[DictRow], 창: _제외된_창) -> list[dict[str, object]]:
     cursor.execute(
-        _REPLAY_CANDIDATES_SQL, {"as_of": 기준, "stall_after": STALLED_VALIDATED_AFTER}
+        _REPLAY_CANDIDATES_SQL, replay_candidate_parameters(기준)
     )
     return [dict(row) for row in cursor.fetchall() if row["source_release_id"] == 창.release_id]
 

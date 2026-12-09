@@ -680,14 +680,23 @@ revision을 재사용한다. 현행 뷰가 검증된 최신 revision을 선택�
 - 제외가 있는 발행의 fingerprint는 구성원 fingerprint와 원장 `(observation_id, stage, reason_code)` 정렬
   목록을 함께 봉인한 값이다. 제외가 0이면 구성원 fingerprint 그대로라 이미 발행된 publication의 재검증 값은
   바뀌지 않는다.
-- 실패/불완전 실행은 원인과 raw를 보존하지만 현재 canonical snapshot을 바꾸지 않는다.
+- **반영의 거래 단위는 공고 회차 묶음이다(ADR 0084 결정 1, #364).** 발행은 봉인·검증 단위로 남고, core 반영은
+  `validated → projecting → published`로 간다. 먼저 쓰지 않고 전 구성원을 투영·검증해 지문을 낸다(계약 위반은 여기서
+  아무것도 쓰지 않고 실패한다). 그다음 체크포인트(`ingest.publication.projected_member_count`)부터 구성원
+  `PUBLICATION_PROJECTION_BATCH_SIZE`개(기본 20)씩 짧은 거래로 쓰며 같은 거래에서 체크포인트를 옮긴다. 구성원 하나가 공고
+  회차 하나라(validate가 같은 공고 중복을 막는다) 한 회차의 개정본·기관·명단·낙찰은 한 거래에 함께 들어간다. 마지막
+  짧은 거래가 id·제외 원장·관계 집합(모든 구성원의 revision)을 다시 보고 `published`로 올린다. 반영 중인 창은 일부
+  회차만 새 값으로 보이며 각 회차는 완결이다. 반영 중 run은 `validated`에 머문다. 묶음 크기 0은 옛 동작(발행 하나 =
+  거래 하나)이다. mart build는 채울 때 `projecting` 발행 수를 `projecting_publication_count`에 남긴다.
+- 실패/불완전 실행은 원인과 raw를 보존하지만 현재 canonical snapshot을 바꾸지 않는다. 묶음 반영 도중 쓰기 충돌로
+  실패한 발행은 이미 커밋한 회차를 core에 남기고(체크포인트가 그 범위를 말한다) `failed`가 된다.
 - deterministic projection 충돌은 core write를 rollback하고 `PROJECTION_CONTRACT`로 실패시키되 이전
   `validated_at`과 frozen member를 보존한다. 실패 표시는 fresh connection transaction으로 내구화하고,
   projector는 ambient transaction이 아닌 idle connection의 repository-owned transaction만 허용한다.
   transient DB/provider 오류는 validated 상태로 남겨 retry한다.
 - mart는 영향받은 partition/cohort를 새 build ID로 만든 뒤 원자적으로 활성화한다.
 - 재처리는 `replay_input`의 raw observation 집합과 processing parser/projector version을
-  명시한다. orchestration은 manifest-only/일부 normalized/running/validated/published checkpoint에서
+  명시한다. orchestration은 manifest-only/일부 normalized/running/validated/projecting/published checkpoint에서
   단조롭게 재개한다. failed state는 저장된 typed category를 R2 접근보다 먼저 반환하고,
   published state도 저장 count만 신뢰하지 않고 exact topology/relation/fingerprint를 재검증한다.
 
