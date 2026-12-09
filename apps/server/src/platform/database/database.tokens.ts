@@ -46,6 +46,7 @@ export const ACCOUNT_REPOSITORY = Symbol("ACCOUNT_REPOSITORY");
 /** 운영자 권한 판정만 읽는다. 계정 저장소에 붙이면 guard가 계정 쓰기 표면까지 얻는다. */
 export const OPERATOR_GRANT_READER = Symbol("OPERATOR_GRANT_READER");
 export const REGION_PREFERENCE_REPOSITORY = Symbol("REGION_PREFERENCE_REPOSITORY");
+export const CONTACT_REPOSITORY = Symbol("CONTACT_REPOSITORY");
 export const FILTER_COMBINATION_REPOSITORY = Symbol("FILTER_COMBINATION_REPOSITORY");
 /**
  * 조합이 몇 건인지는 열린 공고를 세는 일이라 저장 port와 다른 토큰이다. 하나로 합치면 account의

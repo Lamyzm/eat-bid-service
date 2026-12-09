@@ -2,10 +2,11 @@
 import 'server-only';
 
 import { privateServerRequest } from '../_transport/private-server-request.server';
+import { getOperatorContactSettingWith, type OperatorContactSettingRead } from './contact-setting';
 import { listOperatorRecentFirmsWith, type OperatorRecentFirmsRead } from './firms';
 import { listOperatorMarketSeatsWith, type OperatorMarketSeatsRead } from './market-seats';
 
-export type { OperatorMarketSeatsRead, OperatorRecentFirmsRead };
+export type { OperatorContactSettingRead, OperatorMarketSeatsRead, OperatorRecentFirmsRead };
 
 export async function listOperatorMarketSeatsFromServer(): Promise<OperatorMarketSeatsRead> {
   return await listOperatorMarketSeatsWith(privateServerRequest);
@@ -13,4 +14,8 @@ export async function listOperatorMarketSeatsFromServer(): Promise<OperatorMarke
 
 export async function listOperatorRecentFirmsFromServer(): Promise<OperatorRecentFirmsRead> {
   return await listOperatorRecentFirmsWith(privateServerRequest);
+}
+
+export async function getOperatorContactSettingFromServer(): Promise<OperatorContactSettingRead> {
+  return await getOperatorContactSettingWith(privateServerRequest);
 }

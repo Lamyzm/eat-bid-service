@@ -6,6 +6,7 @@ import type { PrincipalReader } from "../../platform/auth/principal-reader";
 import type { SessionAuthenticator } from "../../platform/auth/session-authenticator";
 import {
   ACCOUNT_REPOSITORY,
+  CONTACT_REPOSITORY,
   FILTER_COMBINATION_REPOSITORY,
   OPEN_AUCTION_FILTER_COUNTS_READER,
   REGION_PREFERENCE_REPOSITORY,
@@ -24,6 +25,16 @@ import {
 } from "./application/manage-filter-combinations";
 import { FilterCombinationController } from "./presentation/http/filter-combination.controller";
 import type { AccountRepository } from "./application/account-repository";
+import type { ContactRepository } from "./application/contact-repository";
+import {
+  GetMyContactPhone,
+  GetMyOperatorContact,
+  GetOperatorContactSetting,
+  ReplaceMyContactPhone,
+  ReplaceOperatorContactSetting,
+} from "./application/manage-contacts";
+import { MyContactController } from "./presentation/http/my-contact.controller";
+import { OperatorContactSettingController } from "./presentation/http/operator-contact-setting.controller";
 import { GetCurrentSession } from "./application/get-current-session";
 import { InitializeCurrentAccount } from "./application/initialize-current-account";
 import {
@@ -55,8 +66,21 @@ const filterCombinationUseCase = <UseCase>(create: (repository: FilterCombinatio
   useFactory: create,
 });
 
+// 연락처는 운영자와 고객이 서로 연락하는 길의 모양이 바뀔 때 바뀐다. 관심 지역·등록 사업자와 이유가 달라 port를 따로 둔다.
+const contactUseCase = <UseCase>(create: (repository: ContactRepository) => UseCase) => ({
+  inject: [CONTACT_REPOSITORY],
+  useFactory: create,
+});
+
 @Module({
-  controllers: [MeController, RegionPreferenceController, FilterCombinationController, SessionController],
+  controllers: [
+    MeController,
+    RegionPreferenceController,
+    FilterCombinationController,
+    SessionController,
+    MyContactController,
+    OperatorContactSettingController,
+  ],
   providers: [
     {
       provide: GetCurrentSession,
@@ -71,6 +95,11 @@ const filterCombinationUseCase = <UseCase>(create: (repository: FilterCombinatio
     { provide: RevokeMyBusiness, ...repositoryUseCase((repository) => new RevokeMyBusiness(repository)) },
     { provide: GetMyRegionPreference, ...regionPreferenceUseCase((repository) => new GetMyRegionPreference(repository)) },
     { provide: ReplaceMyRegionPreference, ...regionPreferenceUseCase((repository) => new ReplaceMyRegionPreference(repository)) },
+    { provide: GetOperatorContactSetting, ...contactUseCase((repository) => new GetOperatorContactSetting(repository)) },
+    { provide: ReplaceOperatorContactSetting, ...contactUseCase((repository) => new ReplaceOperatorContactSetting(repository)) },
+    { provide: GetMyOperatorContact, ...contactUseCase((repository) => new GetMyOperatorContact(repository)) },
+    { provide: GetMyContactPhone, ...contactUseCase((repository) => new GetMyContactPhone(repository)) },
+    { provide: ReplaceMyContactPhone, ...contactUseCase((repository) => new ReplaceMyContactPhone(repository)) },
     { provide: ListMyFilterCombinations, ...filterCombinationUseCase((repository) => new ListMyFilterCombinations(repository)) },
     { provide: SaveMyFilterCombination, ...filterCombinationUseCase((repository) => new SaveMyFilterCombination(repository)) },
     { provide: DeleteMyFilterCombination, ...filterCombinationUseCase((repository) => new DeleteMyFilterCombination(repository)) },

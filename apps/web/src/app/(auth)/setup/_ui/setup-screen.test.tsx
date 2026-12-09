@@ -60,6 +60,13 @@ function show(next: Partial<AccountSessionView>, returnPath?: string) {
       }).queryKey,
       { businesses: registered }
     );
+    client.setQueryData(
+      accountQueries.contactPhone({
+        principalId: next.session.principalId,
+        workspaceId: next.session.workspace.workspaceId
+      }).queryKey,
+      { phoneNumber: null }
+    );
   }
   return render(
     <QueryClientProvider client={client}>
@@ -126,7 +133,7 @@ describe('설정 화면 상태', () => {
     expect(screen.container.textContent).toContain('220-81-62517');
   });
 
-  test('등록 카드는 사업자등록번호 칸과 등록 단추만 두고 설명 글을 두지 않는다', () => {
+  test('설정 화면과 등록 카드에 설명 글을 두지 않는다', () => {
     const screen = show({ session: active, principalId: active.principalId });
 
     for (const removed of [
@@ -150,6 +157,7 @@ describe('설정 화면 상태', () => {
 
   test('저장된 주소는 입력에 복원되고 미설정 등록은 빈 입력으로 남는다', () => {
     const screen = show({ session: active, principalId: active.principalId });
+    // 주소 칸은 사업장 줄(section) 안에만 있다. 등록 카드의 칸 수가 바뀌어도 이 시험은 흔들리지 않는다.
     const addresses = [...screen.container.querySelectorAll('section input')];
 
     expect(addresses.map((input) => (input as HTMLInputElement).value)).toEqual([
