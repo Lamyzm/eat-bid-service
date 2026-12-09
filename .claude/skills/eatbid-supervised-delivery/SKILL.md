@@ -38,7 +38,12 @@ description: Eatbid 작업을 Claude 또는 다른 AI에 위임하거나, 구현
 4. 범위에 맞는 결정적 검사를 실행하고 실패를 해결한다. 명령은 작업 경로가 분명한 개별 명령으로
    실행하고 출력 축약 pipe의 성공을 원래 검사의 exit code로 쓰지 않는다. 설치 상태를 먼저 확인하며
    통과 후 새 실패 근거 없이 검사를 늘리지 않는다. 문서·계약 기준을 다시 대조하고 결과 commit을 남긴다.
-5. 인계는 commit·변경 경로·검사 결과·증거 위치·잔여 차이·결정 필요 사항만 간결히 제출한다.
+5. 화면 파일을 바꿨으면 PR 전에 `apps/web/AGENTS.md` "디자인 리뷰" 절차를 끝낸다. 만든 세션이 아닌 새
+   리뷰어가 `ext-interfaces`·`ext-ui-ux-pro-max`·`web-design-guidelines`·`eatbid-web-accessibility`·
+   `ext-korean-humanizer` 다섯과 독립 반증 리뷰를 돌리고, 막는 지적을 고치고, PC 1366×768 실기동 스크린샷과
+   시안 Artifact 링크를 남긴다. 회차·지적·처리는 PR 본문 `## 디자인 리뷰` 절에 적어 `pnpm workflow:pr -- --body-file <파일>`로
+   넘긴다. 절이 비면 `workflow:pr`과 CI가 막는다(#435). 문구만 바꾼 변경도 같다.
+6. 인계는 commit·변경 경로·검사 결과·증거 위치·잔여 차이·결정 필요 사항만 간결히 제출한다.
    인계는 해당 issue의 댓글로 남긴다.
 
 ## 총괄: 다른 AI의 완료 문장을 검증하기

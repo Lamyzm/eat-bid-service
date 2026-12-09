@@ -1,0 +1,176 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import {
+  DESIGN_SKILLS,
+  GATE_PULL_REQUEST,
+  SECTION_HEADING,
+  appliesByOpenedTime,
+  describeVerdict,
+  isScreenPath,
+  judgeDesignReview,
+} from "./design-review.mjs";
+
+const SCREEN = ["apps/web/src/app/(workspace)/work/_ui/work-row.tsx"];
+
+function filledSection(overrides = {}) {
+  const fields = {
+    리뷰어: "새 서브에이전트(구현 세션과 다른 문맥)",
+    "독립 리뷰 회차": "2",
+    "ext-interfaces": "고침 — 숫자 폭 tabular-nums",
+    "ext-ui-ux-pro-max": "통과",
+    "web-design-guidelines": "통과",
+    "eatbid-web-accessibility": "고침 — 표 머리글 scope",
+    "ext-korean-humanizer": "해당 없음 — 글을 바꾸지 않음",
+    "스크린샷(PC 1366×768)": "F:/eatbid-local/shots/work-1366.png",
+    시안: "https://claude.ai/artifacts/abc",
+    ...overrides,
+  };
+  const lines = Object.entries(fields)
+    .filter(([, value]) => value !== null)
+    .map(([label, value]) => `- ${DESIGN_SKILLS.includes(label) ? `\`${label}\`` : label}: ${value}`);
+  return [
+    "Closes #1",
+    "",
+    SECTION_HEADING,
+    "",
+    ...lines,
+    "",
+    "### 지적과 처리",
+    "",
+    "| 회차 | 스킬·리뷰 | 지적 | 막음 | 처리 |",
+    "|---|---|---|---|---|",
+    "| 1 | ext-interfaces | 금액 숫자 폭이 흔들림 | 막음 | tabular-nums로 고침 |",
+    "",
+    "## 위험과 unknown",
+    "",
+    "- 없음",
+  ].join("\n");
+}
+
+test("화면 경로는 Web 화면·_ui·확장 패널·화면 글 사전이고 시험과 표본은 빠진다", () => {
+  for (const path of [
+    "apps/web/src/app/page.tsx",
+    "apps/web/src/app/(auth)/login/_ui/login-form.tsx",
+    "apps/web/src/app/(workspace)/work/_ui/pick-words.ts",
+    "apps/web/src/shared/ui/button.tsx",
+    "apps/web/src/styles/themes/eatbid.css",
+    "apps/extension/src/panel/render.ts",
+    "apps/extension/src/panel/panel.css",
+    "apps/extension/src/entrypoints/sidepanel/index.html",
+    "packages/state-words/src/pass-status.ts",
+  ]) {
+    assert.equal(isScreenPath(path), true, path);
+  }
+  for (const path of [
+    "apps/web/src/app/(workspace)/work/_ui/work-row.test.tsx",
+    "apps/web/e2e/today.spec.ts",
+    "apps/web/src/api/auctions/server.ts",
+    "apps/web/src/entities/rate-chart/__fixtures__/chart.tsx",
+    "apps/extension/src/panel/tokens.test.ts",
+    "apps/extension/src/judge/panel-view.ts",
+    "packages/state-words/src/copy.test.ts",
+    "apps/server/src/main.ts",
+    "docs/product/ui-words.md",
+  ]) {
+    assert.equal(isScreenPath(path), false, path);
+  }
+});
+
+test("화면 파일이 안 바뀐 PR과 시험만 바꾼 PR은 본문을 보지 않고 통과한다", () => {
+  for (const changedPaths of [
+    ["apps/server/src/main.ts", "docs/adr/README.md"],
+    ["apps/web/src/app/(workspace)/work/_ui/work-row.test.tsx", "apps/web/e2e/today.spec.ts"],
+  ]) {
+    const verdict = judgeDesignReview({ changedPaths, body: "" });
+    assert.equal(verdict.applies, false);
+    assert.equal(verdict.ok, true);
+  }
+});
+
+test("화면을 바꿨는데 디자인 리뷰 절이 없으면 막는다", () => {
+  const verdict = judgeDesignReview({ changedPaths: SCREEN, body: "Closes #1\n\n## 검증\n- pnpm test" });
+
+  assert.equal(verdict.ok, false);
+  assert.match(verdict.problems[0], /디자인 리뷰/u);
+});
+
+test("스킬 다섯·회차·리뷰어·스크린샷·시안·지적 표가 다 있으면 통과한다", () => {
+  const verdict = judgeDesignReview({ changedPaths: SCREEN, body: filledSection() });
+
+  assert.deepEqual(verdict.problems, []);
+  assert.equal(verdict.ok, true);
+});
+
+test("템플릿을 비운 채 두면 줄마다 무엇이 비었는지 알려 준다", () => {
+  const template = readFileSync(new URL("../../.github/PULL_REQUEST_TEMPLATE.md", import.meta.url), "utf8");
+  const verdict = judgeDesignReview({ changedPaths: SCREEN, body: template });
+
+  assert.equal(verdict.ok, false);
+  const joined = verdict.problems.join("\n");
+  for (const label of ["리뷰어", "독립 리뷰 회차", ...DESIGN_SKILLS, "스크린샷", "시안", "지적과 처리"]) {
+    assert.match(joined, new RegExp(label.replace(/[()]/gu, "\\$&"), "u"), label);
+  }
+});
+
+test("스킬 줄 하나가 빠지거나 정해진 결과로 시작하지 않으면 그 스킬 이름으로 막는다", () => {
+  const missing = judgeDesignReview({ changedPaths: SCREEN, body: filledSection({ "web-design-guidelines": null }) });
+  assert.equal(missing.ok, false);
+  assert.match(missing.problems.join("\n"), /web-design-guidelines/u);
+
+  const vague = judgeDesignReview({ changedPaths: SCREEN, body: filledSection({ "ext-interfaces": "봤음" }) });
+  assert.equal(vague.ok, false);
+  assert.match(vague.problems.join("\n"), /ext-interfaces/u);
+});
+
+test("해당 없음에는 까닭이 붙어야 한다", () => {
+  const verdict = judgeDesignReview({ changedPaths: SCREEN, body: filledSection({ "ext-korean-humanizer": "해당 없음" }) });
+
+  assert.equal(verdict.ok, false);
+  assert.match(verdict.problems.join("\n"), /까닭/u);
+});
+
+test("독립 리뷰 회차가 0이거나 숫자가 아니면 막는다", () => {
+  for (const rounds of ["0", "<회차>", ""]) {
+    const verdict = judgeDesignReview({ changedPaths: SCREEN, body: filledSection({ "독립 리뷰 회차": rounds }) });
+    assert.equal(verdict.ok, false, rounds);
+    assert.match(verdict.problems.join("\n"), /회차/u);
+  }
+});
+
+test("시안은 링크이거나 까닭이 붙은 없음이어야 한다", () => {
+  assert.equal(judgeDesignReview({ changedPaths: SCREEN, body: filledSection({ 시안: "없음 — 기존 화면의 낱말만 바꿈" }) }).ok, true);
+  assert.equal(judgeDesignReview({ changedPaths: SCREEN, body: filledSection({ 시안: "없음" }) }).ok, false);
+  assert.equal(judgeDesignReview({ changedPaths: SCREEN, body: filledSection({ 시안: "F:/local/mock.html" }) }).ok, false);
+});
+
+test("지적 표가 머리만 있으면 막고 지적 없음이라고 적으면 통과한다", () => {
+  const headerOnly = filledSection().replace("| 1 | ext-interfaces | 금액 숫자 폭이 흔들림 | 막음 | tabular-nums로 고침 |\n", "");
+  assert.equal(judgeDesignReview({ changedPaths: SCREEN, body: headerOnly }).ok, false);
+
+  const none = headerOnly.replace("### 지적과 처리\n", "### 지적과 처리\n\n지적 없음\n");
+  assert.equal(judgeDesignReview({ changedPaths: SCREEN, body: none }).ok, true);
+});
+
+test("뒤따르는 다른 절의 줄은 디자인 리뷰 절의 값으로 읽지 않는다", () => {
+  const body = filledSection({ "스크린샷(PC 1366×768)": "" }) + "\n- 스크린샷(PC 1366×768): 다른 절의 값";
+
+  assert.equal(judgeDesignReview({ changedPaths: SCREEN, body }).ok, false);
+});
+
+test("게이트 병합 전에 연 PR은 건너뛰고 그 뒤에 연 PR과 게이트 PR 자신은 적용한다", () => {
+  const gateMergedAt = "2026-12-10T03:00:00Z";
+  assert.equal(appliesByOpenedTime({ pullRequestNumber: 432, createdAt: "2026-12-09T10:00:00Z", gateMergedAt }), false);
+  assert.equal(appliesByOpenedTime({ pullRequestNumber: 440, createdAt: "2026-12-10T03:00:01Z", gateMergedAt }), true);
+  assert.equal(appliesByOpenedTime({ pullRequestNumber: GATE_PULL_REQUEST, createdAt: "2026-12-09T10:00:00Z", gateMergedAt }), true);
+  assert.equal(appliesByOpenedTime({ pullRequestNumber: 441, createdAt: "2026-12-09T10:00:00Z", gateMergedAt: "" }), true);
+});
+
+test("판정 글은 바뀐 화면 파일과 모자란 줄을 함께 말한다", () => {
+  const verdict = judgeDesignReview({ changedPaths: SCREEN, body: "" });
+  const text = describeVerdict(verdict);
+
+  assert.match(text, /work-row\.tsx/u);
+  assert.match(text, /PULL_REQUEST_TEMPLATE/u);
+});
