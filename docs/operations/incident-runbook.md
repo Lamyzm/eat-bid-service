@@ -32,6 +32,8 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
    [`diagnosis-map.md`](diagnosis-map.md)의 증상별 질의다.
 6. **고치기 전에 원인인지 잰다.** 급해서 멈춘 backfill이 자물쇠를 쥔 채 죽어 21시간을 멈춘 적이 있다. 멈추기·재시작도
    상태를 바꾸는 일이다([`collection-runbook.md`](collection-runbook.md) §4.3.2).
+7. **고객에게 한 줄 먼저 알린다.** 원인을 다 알기 전이라도 "지금 값이 안 나옵니다, 고치는 중입니다, ○시에 다시
+   알리겠습니다" 한 줄을 전화·문자로 보낸다. 공개 상태 페이지는 없다. 연락처는 §8 표다.
 
 ## 2. 사이트가 안 열림
 
@@ -84,7 +86,12 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
 2. 디스크: VM 안 `df -h`. 지운 행은 파일을 줄이지 않는다([`diagnosis-map.md`](diagnosis-map.md) "mart가 왜 크나").
 3. 되살려야 하면 [`backup-and-restore.md`](backup-and-restore.md) §4다. 먼저 §4.1 일회용 DB 리허설로 덤프가 열리는지
    보고, 운영 복원(§4.2)은 사람이 정한다. 원본에서 다시 만들 수 없는 것은 `app`(사용자 상태)뿐이다.
-4. 손실 허용치는 1시간(매시 덤프)이다. 그 사이 관측은 R2 raw와 `daily-reconcile`이 다시 받는다.
+4. **복원하기 전에 지금 상태를 덤프한다.** 망가진 DB라도 마지막 덤프 뒤에 쓰인 `app` 행과 원인 증거가 그 안에만 있다.
+   복원이 그것을 덮어쓰면 되찾을 길이 없다. 덤프는 매시 백업과 같은 길로 한 회 더 뜬다
+   (`argo submit --from cronwf/eatbid-db-backup`, 운영 쓰기라 사람이 한다). R2에 올라간 객체 이름을 사건 기록에 적는다.
+5. 손실 허용치는 1시간(매시 덤프)이다. 그 사이 관측은 R2 raw와 `daily-reconcile`이 다시 받는다.
+6. **보안 사고 뒤의 복원이면 복원된 DB 안의 세션도 끊는다.** 덤프에는 그 시점의 로그인 세션이 그대로 들어 있다.
+   §6.1의 세션 무효화를 복원 뒤에 한 번 더 한다.
 
 ## 5. 확장에 값이 안 나옴
 
@@ -124,6 +131,10 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
 1. **알게 된 시각을 적는다.** 통지·신고 기한 72시간은 "유출됐음을 알게 되었을 때"부터 센다.
 2. **새는 길을 막는다.** 새 자격으로 바꾸고(유출된 비밀은 [`accounts-and-secrets.md`](accounts-and-secrets.md)의
    갱신 경로), 공개된 곳을 내린다. 긴급 조치가 필요하면 통지는 그 사유가 풀린 뒤 즉시 할 수 있다(시행령 제39조 ① 1호).
+   **로그인 세션을 모두 끊는다.** 세션은 `app.auth_session` 행이고, server는 그 행을 서명한 쿠키로 60초 동안 캐시한다
+   (`apps/server/src/platform/auth/auth-instance.ts`의 `cookieCache`). 그래서 행을 지우면 늦어도 1분 뒤 모두 다시
+   로그인해야 하고, 즉시 끊으려면 `BETTER_AUTH_SECRET`을 회전해 서명을 무효로 만든다(`eatbid-auth`,
+   [`accounts-and-secrets.md`](accounts-and-secrets.md) §3). 행 삭제는 운영 DB 쓰기라 사람이 한다.
 3. **증거를 남긴다.** 로그(OpenObserve, R2 `workflow-logs/`), 접근 기록, 시간선. 지우지 않는다.
 4. **범위를 잰다.** 어떤 항목이, 몇 명의, 언제부터.
 
@@ -148,5 +159,25 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
 ## 7. 끝난 뒤
 
 - 사건 기록을 남긴다: 시간선(UTC·KST), 원인(확실/추정 구분), 영향(사이트 끊긴 시간, 빠진 백업 회차, 수집 공백),
-  재발 방지 제안. 2026-12-09 호스트 재시작 기록이 본보기다.
-- 재발 방지는 GitHub issue로 만든다. 이 문서의 표에 새 갈래가 생겼으면 줄을 더한다.
+  **감시가 왜 먼저 못 잡았나**(사람·고객이 먼저 알았다면 어느 경보가 없었나), 재발 방지 제안. 2026-12-09 호스트 재시작
+  기록이 본보기다.
+- 재발 방지는 GitHub issue로 만든다. 감시 빈틈은 경보 하나를 더하는 issue로 따로 둔다. 이 문서의 표에 새 갈래가
+  생겼으면 줄을 더한다.
+
+## 8. 미리 채워 둔 곳
+
+사고 중에 찾지 않도록 자리만 모은다. 값(비밀번호·키)은 여기에 쓰지 않는다.
+
+| 무엇 | 어디 |
+|---|---|
+| 고객 연락처 | 운영자 화면의 계정 목록(ADR 0089). 전화가 가장 빠르다 |
+| 최근 배포 되돌리기 | revert PR 병합 → Argo CD 동기화([`main-authority-cutover.md`](main-authority-cutover.md) §7). 마이그레이션은 되돌리지 않는다 |
+| 로그인 세션 모두 끊기 | §6.1 2번(`app.auth_session` 삭제, 즉시면 `BETTER_AUTH_SECRET` 회전) |
+| 수집 멈추기 | git으로 예약 suspend([`collection-runbook.md`](collection-runbook.md) §4.3.3) |
+| 확장 옛 버전 막기 | §5.1 `EXTENSION_MINIMUM_VERSION` |
+| 비밀과 외부 계정 목록 | [`accounts-and-secrets.md`](accounts-and-secrets.md) §1·§2 |
+| 복원 | [`backup-and-restore.md`](backup-and-restore.md) §4(먼저 §4 4번의 현재 상태 덤프) |
+| 유출 신고 | §6.3(brss.pipc.go.kr, 118) |
+
+아직 없는 대비(바깥 HTTP 업타임 점검, 오프사이트 백업 사본, 접속기록, 상태 페이지)와 그 결정 대기는
+[`guide-audit/d-infra-operations.md`](../architecture/guide-audit/d-infra-operations.md)가 모은다.
