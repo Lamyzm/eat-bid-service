@@ -36,11 +36,11 @@ function mergeBase(repoRoot, left, right) {
 
 /**
  * 기준 commit을 정한다. 명시한 base가 해석되지 않으면 조용히 약해지는 대신 설정 오류로 던진다.
- * 자동 탐색은 origin/main → main 순서로 HEAD와 다른 merge-base를 먼저 취한다. 여러 worktree를 쓰는
+ * 자동 탐색은 origin/main → main 순서로 처음 해석되는 후보 하나만 본다. 여러 worktree를 쓰는
  * 저장소에서 로컬 main은 루트 작업본이 쥔 채 갱신되지 않는 포인터라 믿을 수 없고, 그 뒤처진 main을
  * 기준으로 삼으면 남이 이미 병합한 경로까지 범위에 섞인다. origin/main은 fetch가 늦어 오래돼도 범위가
- * 넓어질 뿐 좁아지지 않으므로 먼저 본다. 로컬 main은 원격이 없는 저장소를 위한 대체 후보다. 둘 다 HEAD와 같으면
- * (main 자체이거나 branch에 아직 commit이 없는 경우) HEAD가 기준이 되어 작업 트리 변경만 범위가 된다.
+ * 넓어질 뿐 좁아지지 않으므로 먼저 본다. 로컬 main은 원격이 없는 저장소를 위한 대체 후보다. 고른 후보와의 merge-base가
+ * HEAD와 같으면(main 자체이거나 branch에 아직 commit이 없는 경우) HEAD가 기준이 되어 작업 트리 변경만 범위가 된다.
  * 후보 branch가 하나도 없으면 unresolved이며, 그 처리는 호출한 검사기가 정한다.
  */
 export function resolveChangedBase({ repoRoot, base, candidates = DEFAULT_BASE_CANDIDATES }) {
@@ -56,16 +56,17 @@ export function resolveChangedBase({ repoRoot, base, candidates = DEFAULT_BASE_C
     if (!merge) throw new Error(`명시한 base를 HEAD의 공통 조상으로 해석하지 못했습니다: ${base}`);
     return { kind: "explicit", ref: base, commit: merge, head };
   }
-  let sawCandidate = false;
   for (const candidate of candidates) {
     const commit = commitOf(root, candidate);
     if (!commit) continue;
     const merge = mergeBase(root, head, commit);
     if (!merge) continue;
-    sawCandidate = true;
+    // 앞선 후보에서 멈춘다. origin/main과의 merge-base가 HEAD라면 HEAD는 이미 원격에 있는 commit이다. 여기서 뒤처진
+    // 로컬 main으로 넘어가면 남이 병합한 commit까지 "바뀐 경로"로 세어, 가지에 첫 commit을 만드는 pre-commit이
+    // 1,666개 경로를 검사하고 비교형 검사는 남의 변경을 내 변경으로 판정했다(#573).
     if (merge !== head) return { kind: "merge-base", ref: candidate, commit: merge, head };
+    return { kind: "head", ref: "HEAD", commit: head, head };
   }
-  if (sawCandidate) return { kind: "head", ref: "HEAD", commit: head, head };
   return {
     kind: "unresolved",
     reason: `기준 branch(${candidates.join(", ")})를 찾지 못해 변경 범위를 정할 수 없습니다.`,
