@@ -1091,3 +1091,66 @@ test("barrel 재수출 자체는 허용하고 barrel을 거쳐 값을 쓰는 서
     ["client-value-export-import", "apps/web/src/app/page.tsx"],
   ]);
 });
+
+test("화면이 쿼리 옵션에 재시도·신선도 정책을 적으면 query-policy-owner로 막는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/hooks/use-firm.ts": [
+      "export const options = { queryKey: ['firm'], queryFn: async () => 1, retry: 3, staleTime: 1000 };",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(
+    report.findings.filter((finding) => finding.rule === "query-policy-owner").map((finding) => finding.kind),
+    ["PropertyAssignment", "PropertyAssignment"],
+  );
+});
+
+test("쿼리 정책은 전역 QueryClient와 resource queries.ts에서만 적을 수 있다", async () => {
+  const report = await inspect({
+    "apps/web/src/shell/providers/query-client.ts": "export const defaults = { queries: { retry: false, staleTime: 1 }, queryKey: ['x'] };",
+    "apps/web/src/api/account/queries.ts": "export const options = { queryKey: ['me'], queryFn: async () => 1, retry: false };",
+  });
+
+  assert.deepEqual(report.findings.filter((finding) => finding.rule === "query-policy-owner"), []);
+});
+
+test("쿼리 옵션이 아닌 객체의 retry 열쇠는 보지 않는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/hooks/use-state.ts": "export const failed = { kind: 'failed', retry: () => undefined };",
+  });
+
+  assert.deepEqual(report.findings.filter((finding) => finding.rule === "query-policy-owner"), []);
+});
+
+test("펼친 옵션 위에 덮어쓴 정책과 기본값 설정 호출도 query-policy-owner로 막는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/hooks/use-firm.ts": [
+      "declare const useQuery: (o: unknown) => unknown;",
+      "declare const useQueries: (o: unknown) => unknown;",
+      "declare const firmQueries: { one: () => object };",
+      "declare const client: { setQueryDefaults: (k: unknown, o: unknown) => void };",
+      "declare class QueryClient { constructor(o?: unknown) }",
+      "export const a = () => useQuery({ ...firmQueries.one(), retry: 3 });",
+      "export const b = () => useQueries({ queries: [{ ...firmQueries.one(), staleTime: 0 }] });",
+      "client.setQueryDefaults(['firm'], { refetchInterval: 1000 });",
+      "export const c = new QueryClient({ defaultOptions: { queries: { gcTime: 1 } } });",
+      "declare const qc: { fetchQuery: (o: unknown) => unknown; setDefaultOptions: (o: unknown) => void };",
+      "qc.fetchQuery({ ...firmQueries.one(), staleTime: 0 });",
+      "qc.setDefaultOptions({ queries: { throwOnError: true } });",
+    ].join("\n"),
+  });
+
+  assert.equal(report.findings.filter((finding) => finding.rule === "query-policy-owner").length, 6);
+});
+
+test("펼친 옵션에 enabled만 더한 호출은 막지 않는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/hooks/use-firm.ts": [
+      "declare const useQuery: (o: unknown) => unknown;",
+      "declare const firmQueries: { one: () => object };",
+      "export const a = (on: boolean) => useQuery({ ...firmQueries.one(), enabled: on });",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(report.findings.filter((finding) => finding.rule === "query-policy-owner"), []);
+});

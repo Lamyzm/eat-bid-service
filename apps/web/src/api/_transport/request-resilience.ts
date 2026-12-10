@@ -44,13 +44,17 @@ export const transportResilience = {
    * 2,974ms), 오늘 투찰 한 장(2026-11-14 첫 진입 3,284·3,391ms), 내 하한선 투찰(같은 날 2,990·2,993ms). 3초 예산은 정상
    * 응답까지 잘라 화면이 "불러오지 못했다"가 되므로 따로 넉넉히 두고, 같은 계산을 한 번 더 시키지 않게 재시도는 하지 않는다.
    * 세션·사업자·전화번호 같은 가벼운 개인 조회에 쓰면 실패를 오래 숨기므로 그쪽은 위의 3초 예산을 지킨다.
+   * 15초는 운영 DB `statement_timeout` 16초(서버 managed-database)와 짝인 값이라 혼자 줄이지 않는다. 웹이 먼저 끊으면 DB는
+   * 계속 돌고 다시 누른 계산이 쌓인다(2026-12-08 풀 고갈). 층 순서 DB < API < 바깥(가이드 템플릿 §2-6)으로 DB 8초·API 10초가
+   * 들어오는 변경(#571)과 같은 배포에서 12초로 내린다.
    */
   privateServerHeavyRead: { timeout: elapsedSeconds(15), retryLimit: 0 },
   /**
-   * 브라우저 조회. 상호작용 이후 조회라 이미 그려진 화면이 대기 상태를 말할 수 있고 모바일 네트워크의
-   * 왕복이 서버 내부 호출보다 느리므로 8초까지 허용하되 재시도는 서버 공개 조회와 같은 두 번으로 맞춘다.
+   * 브라우저 조회. 상호작용 이후 조회라 이미 그려진 화면이 대기 상태를 말할 수 있고 모바일 네트워크의 왕복이 서버 내부 호출보다
+   * 느리므로 바깥 층 예산 12초를 쓴다(가이드 템플릿 §2-6). 재시도는 TanStack Query 한 층(`shared/lib/request-failure.ts`)만
+   * 한다. 여기서도 두 번 다시 보내면 TanStack 재시도와 곱해져 한 번 읽는 데 최대 12번이 나갔다(#570 장부).
    */
-  browserRead: { timeout: elapsedSeconds(8), retryLimit: 2 }
+  browserRead: { timeout: elapsedSeconds(12), retryLimit: 0 }
 } as const satisfies Record<string, TransportResilience>;
 
 /**
