@@ -191,17 +191,20 @@ def test_0건_발행_기대는_늘_공고를_내던_모드의_마지막_회차�
 def test_실제_수집_신선도_기대는_회차가_돌았는데_공고가_안_나올_때만_연다(
     migrated_db: MigratedDatabase,
 ) -> None:
-    """회차 자체가 없는 공백은 capture-freshness 몫이라, 빈 회차가 min_runs번 돌아야 연다(#549).
+    """회차 자체가 없는 공백은 capture-freshness 몫이라, 빈 회차가 정해 둔 수만큼 돌아야 연다(#549).
 
-    영업시간 판정은 now()에 걸려 있으므로 capture-freshness 시험처럼 기대값을 파이썬 시계에서 계산한다.
+    기준과 판정 창은 마이그레이션 시드 행(`ingest.collection_source`)이 소유한다(#551). 판정 창은 now()에 걸려 있으므로
+    capture-freshness 시험처럼 기대값을 파이썬 시계와 그 행에서 계산한다.
     """
-    expectation = _기대("capture-productive-freshness")
     지금 = datetime.now(SEOUL)
-    창_안 = 지금.isoweekday() <= 5 and (
-        int(expectation.parameters["window_start_hour"])
-        <= 지금.hour
-        <= int(expectation.parameters["window_end_hour"])
-    )
+    with migrated_db.connect() as connection, connection.cursor() as cursor:
+        cursor.execute(
+            "select judge_start_hour, judge_end_hour, productive_stale_min_runs"
+            " from ingest.collection_source where source = 'eat' and mode = 'poll-open'"
+        )
+        시작, 끝, 빈_회차_문턱 = cursor.fetchone() or (None, None, None)
+    assert 빈_회차_문턱 == 3
+    창_안 = 지금.isoweekday() <= 5 and int(시작) <= 지금.hour <= int(끝)
     with _되돌리는_연결(migrated_db) as connection:
         with connection.cursor() as cursor:
             _발행_회차(
@@ -218,7 +221,9 @@ def test_실제_수집_신선도_기대는_회차가_돌았는데_공고가_안_
                     count=0,
                 )
         # 빈 회차 둘은 아직 문턱 밑이다.
-        assert _판정(connection, "capture-productive-freshness") == []
+        assert "productive-freshness:poll-open" not in _판정(
+            connection, "productive-freshness"
+        )
 
         with connection.cursor() as cursor:
             _발행_회차(
@@ -227,7 +232,10 @@ def test_실제_수집_신선도_기대는_회차가_돌았는데_공고가_안_
                 started_at=지금 - timedelta(minutes=20),
                 count=0,
             )
-        assert bool(_판정(connection, "capture-productive-freshness")) is 창_안
+        assert (
+            "productive-freshness:poll-open"
+            in _판정(connection, "productive-freshness")
+        ) is 창_안
 
         with connection.cursor() as cursor:
             _발행_회차(
@@ -236,4 +244,61 @@ def test_실제_수집_신선도_기대는_회차가_돌았는데_공고가_안_
                 started_at=지금 - timedelta(minutes=10),
                 count=3,
             )
-        assert _판정(connection, "capture-productive-freshness") == []
+        assert "productive-freshness:poll-open" not in _판정(
+            connection, "productive-freshness"
+        )
+
+
+def test_시드는_모드마다_0건과_신선도_판정_여부를_실측대로_나눈다(
+    migrated_db: MigratedDatabase,
+) -> None:
+    """0건이 정상인 모드(poll-open·poll-results)는 R1에서 빠지고, 늘 공고를 내는 모드만 min_items가 1 이상이다(#551)."""
+    with migrated_db.connect() as connection, connection.cursor() as cursor:
+        cursor.execute(
+            "select mode, min_items, productive_stale_after_minutes, rule_version, length(evidence) > 0"
+            " from ingest.collection_source where source = 'eat' order by mode"
+        )
+        행들 = {row[0]: row[1:] for row in cursor.fetchall()}
+
+    assert {mode: 값[0] for mode, 값 in 행들.items()} == {
+        "backfill": 1,
+        "daily-reconcile": 1,
+        "poll-open": 0,
+        "poll-results": 0,
+        "replay": 1,
+    }
+    assert {mode for mode, 값 in 행들.items() if 값[1] is not None} == {
+        "daily-reconcile",
+        "poll-open",
+    }
+    assert all(값[2] and 값[3] for 값 in 행들.values())
+
+
+def test_밤_대조_신선도는_창_없이_50시간이_지나면_연다(
+    migrated_db: MigratedDatabase,
+) -> None:
+    """daily-reconcile은 판정 창이 없어 언제 돌든 같은 판정이다. 2일 공백은 정상 범위, 4일 공백은 연다(#551 실측)."""
+    지금 = datetime.now(SEOUL)
+    with _되돌리는_연결(migrated_db) as connection:
+        with connection.cursor() as cursor:
+            _발행_회차(
+                cursor,
+                mode="daily-reconcile",
+                started_at=지금 - timedelta(hours=48),
+                count=500,
+            )
+        assert "productive-freshness:daily-reconcile" not in _판정(
+            connection, "productive-freshness"
+        )
+
+        with connection.cursor() as cursor:
+            cursor.execute("delete from ingest.run where mode = 'daily-reconcile'")
+            _발행_회차(
+                cursor,
+                mode="daily-reconcile",
+                started_at=지금 - timedelta(days=4),
+                count=500,
+            )
+        assert "productive-freshness:daily-reconcile" in _판정(
+            connection, "productive-freshness"
+        )

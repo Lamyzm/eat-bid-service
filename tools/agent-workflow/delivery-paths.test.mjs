@@ -37,3 +37,8 @@ test("PR이 아닌 회차는 경로를 믿지 않고 Argo lint를 돌리며 이�
   assert.deepEqual(judgeDeliveryPaths({ event: "push", changedPaths: [] }), { argo: true, image: false });
   assert.deepEqual(judgeDeliveryPaths({ event: "workflow_dispatch", changedPaths: ["Dockerfile.web"] }), { argo: true, image: false });
 });
+
+test("merge queue 회차(merge_group)는 PR 회차처럼 큐 base 대비 바뀐 경로로 판정한다 — 병합 결과의 스캔을 릴리스로 미루지 않는다", () => {
+  assert.deepEqual(judgeDeliveryPaths({ event: "merge_group", changedPaths: ["Dockerfile.web"] }), { argo: false, image: true });
+  assert.deepEqual(judgeDeliveryPaths({ event: "merge_group", changedPaths: ["apps/web/src/app/page.tsx"] }), { argo: false, image: false });
+});

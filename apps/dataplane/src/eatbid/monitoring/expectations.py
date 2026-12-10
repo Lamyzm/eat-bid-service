@@ -193,68 +193,76 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         },
     ),
     Expectation(
-        key="capture-productive-freshness",
-        title="영업시간의 정시 수집이 공고를 실제로 낸다",
-        what="영업시간에 정시 수집(poll-open)은 돌고 있는데 45분째 공고를 하나도 가져오지 못했습니다",
+        key="productive-freshness",
+        title="정해진 시간대의 수집이 공고를 실제로 낸다",
+        what="수집 회차는 돌고 있는데 정해 둔 시간 넘게 공고를 하나도 가져오지 못했습니다",
         impact="회차는 성공으로 끝나도 새 공고와 변경 내용이 화면에 들어오지 않습니다",
         # 회차가 '성공'해도 데이터가 정상이라는 뜻은 아니다(방법론 §4-1 원칙 5). capture-freshness는 회차가
         # 시작됐는지만 봐서, 소스가 빈 목록을 주거나 파서가 아무것도 못 고르는 조용한 실패를 못 본다.
         # 그래서 신선도를 "공고가 실제로 나온 회차"로 따로 잰다(#549).
+        #
+        # 기준(기준 시간·빈 회차 수·판정 창)은 코드가 아니라 `ingest.collection_source` 행이 소유한다(#551). 관제 화면이
+        # 같은 행을 읽어 같은 판정을 보여 주므로, 값을 여기 적으면 두 벌이 된다. 행마다 근거 실측이 함께 있다.
+        # 빈 회차 수 조건은 "회차 자체가 없는 공백"(capture-freshness 몫)과 겹쳐 울리지 않게 하려는 것이다.
         severity="critical",
         runbook="docs/operations/collection-runbook.md#4-capturenormalize-단계가-죽은-실행-복구-2026-09-10-eat-122",
-        # 임계 근거(2026-12-10 운영 60일 실측): poll-open 0건 회차는 거의 저녁(17~19시)에 몰린다. 평일 9~16시에
-        # 회차는 돌았는데 0건이 이어진 최장은 5회(50분, 11-02 하루)라 45분이면 60일에 한 번 열린다.
-        # 회차가 아예 없는 공백은 capture-freshness 몫이라 "그 사이 발행 회차가 min_runs번 넘게 돌았다"를
-        # 함께 건다 — 두 기대가 같은 사고로 겹쳐 울리지 않게.
-        # 창이 16시까지인 이유: 저녁 0건은 정상이라 17시부터는 이 판정이 오경보만 낸다.
         sql="""
-            with last_productive as (
-                select max(started_at) as at
-                  from ingest.run
-                 where mode = 'poll-open' and status = 'published' and expected_count > 0
+            with judged as (
+                select s.source, s.mode, s.productive_stale_after_minutes, s.productive_stale_min_runs, s.rule_version,
+                       (select max(r.started_at)
+                          from ingest.run r
+                         where r.mode = s.mode and r.status = 'published' and r.expected_count > 0) as last_productive_at
+                  from ingest.collection_source s
+                 where s.productive_stale_after_minutes is not null
+                   and (not s.judge_weekdays_only
+                        or extract(isodow from now() at time zone 'Asia/Seoul') <= 5)
+                   and (s.judge_start_hour is null
+                        or extract(hour from now() at time zone 'Asia/Seoul')
+                           between s.judge_start_hour and s.judge_end_hour)
             )
-            select lp.at as last_productive_at, count(r.run_id) as empty_runs_since
-              from last_productive lp
-              join ingest.run r
-                on r.mode = 'poll-open' and r.status = 'published'
-               and r.started_at > coalesce(lp.at, '-infinity'::timestamptz)
-             where extract(isodow from now() at time zone 'Asia/Seoul') <= 5
-               and extract(hour from now() at time zone 'Asia/Seoul')
-                   between %(window_start_hour)s and %(window_end_hour)s
-               and (lp.at is null or lp.at < now() - %(stall_after)s::interval)
-             group by lp.at
-            having count(r.run_id) >= %(min_runs)s
+            select j.mode, j.last_productive_at, j.rule_version,
+                   (select count(*)
+                      from ingest.run r
+                     where r.mode = j.mode and r.status = 'published'
+                       and r.started_at > coalesce(j.last_productive_at, '-infinity'::timestamptz)) as empty_runs_since
+              from judged j
+             where (j.last_productive_at is null
+                    or j.last_productive_at < now() - make_interval(mins => j.productive_stale_after_minutes))
+               and (select count(*)
+                      from ingest.run r
+                     where r.mode = j.mode and r.status = 'published'
+                       and r.started_at > coalesce(j.last_productive_at, '-infinity'::timestamptz))
+                   >= j.productive_stale_min_runs
+             order by j.mode
         """,
-        parameters={
-            "window_start_hour": 9,
-            "window_end_hour": 16,
-            "stall_after": "45 minutes",
-            "min_runs": 3,
-        },
+        parameters={},
+        key_columns=("mode",),
     ),
     Expectation(
         key="zero-yield-run",
-        title="늘 공고를 내는 회차가 0건으로 발행하지 않는다",
-        what="평소 수백 건을 가져오던 수집 회차가 0건으로 '성공'했습니다",
+        title="늘 공고를 내는 회차가 정해 둔 건수보다 적게 발행하지 않는다",
+        what="평소 수백 건을 가져오던 수집 회차가 0건(또는 기준 미만)으로 '성공'했습니다",
         impact="그 회차가 맡은 공고(밤 대조·과거 공고·재처리)가 화면과 분석에 반영되지 않았습니다",
         runbook="docs/operations/collection-runbook.md#4-capturenormalize-단계가-죽은-실행-복구-2026-09-10-eat-122",
-        # 방법론 R1(0건 성공). 모드마다 0건의 뜻이 달라 대상 모드를 고른다(2026-12-10 운영 실측):
-        # daily-reconcile·backfill·replay는 90일 발행 회차에 0건이 한 번도 없었다(최소 123·1,721·782건).
-        # poll-open·poll-results는 바뀐 공고만 가져오므로 0건이 정상이다(poll-results는 절반 넘게 0건).
+        # 방법론 R1(0건 성공). 모드마다 0건의 뜻이 달라 최소 건수를 `ingest.collection_source.min_items`가 정한다(#551).
+        # 0이면 0건이 정상인 모드라 보지 않는다(바뀐 것만 가져오는 poll-open·poll-results).
         # 마지막 발행 회차 하나만 본다 — 다음 생산적 발행이 오면 저절로 닫힌다(회복이 곧 증명).
         # 한 번이라도 즉시 연다(방법론 알림 3단: 0건은 연속 조건 없이).
         sql="""
-            select mode, run_id, workflow_name, started_at
-              from (
-                  select distinct on (mode) mode, run_id, workflow_name, started_at, expected_count
-                    from ingest.run
-                   where mode = any(%(modes)s) and status = 'published'
-                   order by mode, started_at desc
-              ) latest
-             where expected_count = 0
-             order by mode
+            select latest.mode, latest.run_id, latest.workflow_name, latest.started_at,
+                   latest.expected_count, s.min_items, s.rule_version
+              from ingest.collection_source s
+              join lateral (
+                  select r.mode, r.run_id, r.workflow_name, r.started_at, r.expected_count
+                    from ingest.run r
+                   where r.mode = s.mode and r.status = 'published'
+                   order by r.started_at desc
+                   limit 1
+              ) latest on true
+             where s.min_items > 0 and latest.expected_count < s.min_items
+             order by latest.mode
         """,
-        parameters={"modes": ["daily-reconcile", "backfill", "replay"]},
+        parameters={},
         key_columns=("mode",),
     ),
     Expectation(

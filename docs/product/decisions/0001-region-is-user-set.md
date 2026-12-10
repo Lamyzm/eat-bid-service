@@ -98,3 +98,4 @@ eaT 참가제한지역(`PDLC_CD`)은 별개 `CodeScheme`(`eat:eligibility-area`)
 - ADR 0032(인증·인가 경계)와 [도메인·데이터](../../architecture/domain-and-data.md) §4.2의 scheme
   분리표. 이 PDR은 그 분리를 제품 설정 축으로 확장한 것이며 데이터 권위를 대체하지 않는다.
 - [결정 화면 v2](../decision-screen-v2/README.md)를 포함한 화면 문서의 지역 축 문구.
+- [PDR-0027](0027-other-firms-main-area-and-contacts.md)이 "유추하지 않는다"의 범위를 우리 사용자의 지역 설정으로 좁혔다(다른 업체의 집계는 허용).
