@@ -136,7 +136,6 @@ function areaOf(row: AreaCodeRow): EligibilityAreaRecord {
   return { codeValueId: bigintValue(row.code_value_id), code: row.code, scheme: row.scheme, label: observedLabel(row.label) };
 }
 
-// @plan-waiver seq-scan mart.org_round_summary owner=#375 reason="활성 build 하나가 요약 전부라 참가제한지역으로 걸러도 표 대부분을 읽는다" moveTrigger="운영 평균 3초 초과 또는 요약 행 500만 초과면 요약 색인이나 월별 요약을 더함"
 export class DrizzleAreaAnalysisReader implements AreaAnalysisReader {
   async findArea(snapshot: TransactionHandle, eligibilityAreaId: bigint): Promise<EligibilityAreaRecord | null> {
     const [row] = await rowsOf<AreaCodeRow>(snapshot, sql`
