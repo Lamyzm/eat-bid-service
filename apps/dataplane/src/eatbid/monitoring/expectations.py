@@ -271,6 +271,41 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         key_columns=("mart_name",),
     ),
     Expectation(
+        key="value-check-target-waiting",
+        title="운영자가 넣은 확인 대상이 30분 안에 성적에 오른다",
+        what="운영자가 넣은 확인 대상 업체의 지난 12달 성적이 30분 넘게 계산되지 않았습니다",
+        impact="운영 성적 화면에 그 업체가 대기·계산 중·실패로만 보이고 숫자가 나오지 않습니다",
+        runbook="docs/operations/value-check-replay.md#대기-줄이-30분-넘게-남을-때",
+        # 재생 예약은 5분마다 대기 줄 하나를 집고 한 업체 재생은 몇 분이면 끝난다(ADR 0090 결정 8). 30분이 지나도 활성 성적에
+        # 없으면 예약이 멈췄거나(mart 자물쇠를 오래 못 잡음), 계산이 실패했거나, 앞 줄이 밀린 것이다. 마지막 계산 build의 상태를
+        # 함께 실어 셋을 가른다. 실패한 대상은 다시 집지 않으므로 운영자가 빼고 다시 넣을 때까지 열려 있는 것이 맞다.
+        sql="""
+            with active as (
+              select s.value_check_target_id
+                from mart.value_model_score_target s
+                join mart.build b on b.build_id = s.build_id
+               where b.mart_name = 'value_model_score' and b.status = 'active'
+            ),
+            last_run as (
+              select distinct on (s.value_check_target_id) s.value_check_target_id, b.status
+                from mart.value_model_score_target s
+                join mart.build b on b.build_id = s.build_id
+               where s.computed_in_build_id = s.build_id
+               order by s.value_check_target_id, s.build_id desc
+            )
+            select t.value_check_target_id, t.supplier_party_id, t.added_at,
+                   coalesce(r.status, 'never-picked') as last_run_status
+              from app.value_check_target t
+              left join last_run r on r.value_check_target_id = t.value_check_target_id
+             where t.removed_at is null
+               and t.added_at < now() - interval '30 minutes'
+               and not exists (select 1 from active a where a.value_check_target_id = t.value_check_target_id)
+             order by t.added_at
+        """,
+        parameters={},
+        key_columns=("value_check_target_id",),
+    ),
+    Expectation(
         key="failed-publication-window",
         title="발행이 실패한 백필 창이 replay를 기다리고 있다",
         what="과거 공고 한 달 치 묶음의 발행이 실패해 다시 돌리기를 기다리고 있습니다",

@@ -1,0 +1,46 @@
+{
+ "format": "eatbid.learned-pick.k2/1",
+ "trained_by": "research-freeze",
+ "opening_month": "2025-10",
+ "weights_sha256": "7815483e9af4ade812527737f78cf79012c0fc94baecb0514da2b7c0bbeda105",
+ "weights_bytes": 25022,
+ "source_pt_sha256": "889120af766dddc0dedd0c7672dd53c21003ef680c1b7cddbb9d77c993115968",
+ "source_pt_path": "stage2-learn/cache/attn-K2-2025-10.pt",
+ "code_hash": "8f088ae6daca1687",
+ "n_past_rounds": 100808,
+ "lambda": 0.75,
+ "hidden": 64,
+ "n_in": 23,
+ "validation_month": "2025-09",
+ "validation_ratio_vs_b0": 1.064556146924834,
+ "validation_step": 900,
+ "train_units": 9489,
+ "train_unit_months": [
+  "2025-06",
+  "2025-08"
+ ],
+ "train_args": {
+  "variant": "K2",
+  "months": "6-13",
+  "steps": 1200,
+  "batch": 8,
+  "mem_cap": 512,
+  "tgt_cap": 32,
+  "loss": "mse",
+  "beta": 200.0,
+  "hidden": 64,
+  "lr": 0.002,
+  "wd": 0.0001,
+  "first_train_month": 3,
+  "last_train_months": 0,
+  "eval_every": 300,
+  "overlap": 1,
+  "cut_month": "2025-10"
+ },
+ "seeds": {
+  "torch": 7,
+  "numpy": 20261204
+ },
+ "torch": "2.11.0+cu128",
+ "device": "cuda"
+}

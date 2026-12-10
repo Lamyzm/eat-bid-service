@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261209163642_learned_pick_value_target/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261209194005_value_check_replay/snapshot.json -->
 # `mart` 스키마 ERD
 
-Drizzle 마이그레이션 `20261209163642_learned_pick_value_target`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 13개.
+Drizzle 마이그레이션 `20261209194005_value_check_replay`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 15개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -162,6 +162,48 @@ erDiagram
         bigint auction_attempt_id PK, FK
         bigint item_code_value_id PK, FK
     }
+    value_model_score {
+        bigint build_id PK, FK
+        bigint value_check_target_id PK
+        bigint supplier_party_id
+        date award_month_kst PK
+        varchar_8 model_id PK
+        varchar_48 model_version
+        varchar_16 source PK
+        varchar_24 outcome
+        integer auction_count
+        numeric_12_6 expected_wins
+        integer replay_wins
+        numeric_20_2 expected_amount
+        numeric_20_2 replay_amount
+        numeric_12_6 actual_expected_wins
+        integer actual_replay_wins
+        numeric_20_2 actual_expected_amount
+        numeric_20_2 actual_replay_amount
+        numeric_12_6 wins_difference_low
+        numeric_12_6 wins_difference_high
+        numeric_20_2 amount_difference_low
+        numeric_20_2 amount_difference_high
+        bigint computed_in_build_id
+        uuid source_release_id
+        uuid publication_id
+        varchar_32 calc_version
+        timestamptz computed_at
+    }
+    value_model_score_target {
+        bigint build_id PK, FK
+        bigint value_check_target_id PK
+        bigint supplier_party_id
+        bigint computed_in_build_id
+        date from_month_kst
+        date to_month_kst
+        numeric_10_3 read_seconds
+        numeric_10_3 compute_seconds
+        uuid source_release_id
+        uuid publication_id
+        varchar_32 calc_version
+        timestamptz computed_at
+    }
     win_rate_distribution_monthly {
         bigint build_id FK, UK
         bigint win_rate_distribution_id PK
@@ -185,6 +227,8 @@ erDiagram
     build ||--o{ learned_pick_value_firm : "build_id"
     build ||--o{ open_auction_snapshot : "build_id"
     build ||--o{ org_round_summary : "build_id"
+    build ||--o{ value_model_score : "build_id"
+    build ||--o{ value_model_score_target : "build_id"
     build ||--o{ win_rate_distribution_monthly : "build_id"
     core__auction_attempt ||--o{ build_stale_auction : "auction_attempt_id"
     core__auction_attempt ||--o{ open_auction_snapshot : "auction_attempt_id"

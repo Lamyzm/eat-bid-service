@@ -37,6 +37,7 @@ from eatbid.pipeline.contract_scan import ScanReport
 from eatbid.pipeline.discover import DiscoveryResult
 from eatbid.pipeline.reference import ReferenceCaptureResult
 from eatbid.pipeline.replay_target import ReplayTarget
+from eatbid.value_check.results import ModelArchiveResult, ValueCheckReplayResult
 
 # 왜: exit code와 DB failure_category는 하나의 어휘여야 한다. 숫자를 여기서 다시 적으면 프로세스가
 # 끝난 이유와 run 표에 남은 이유가 조용히 갈라진다. 권위는 `eatbid.failures.categories`다.
@@ -83,6 +84,8 @@ class CliApplication(Protocol):
     def learned_pick_values(self, args: argparse.Namespace) -> object: ...
     def learned_pick_model_import(self, args: argparse.Namespace) -> object: ...
     def learned_pick_train(self, args: argparse.Namespace) -> object: ...
+    def value_check_replay(self, args: argparse.Namespace) -> object: ...
+    def value_check_model_archive(self, args: argparse.Namespace) -> object: ...
 
 
 CommandHandler = Callable[
@@ -210,6 +213,15 @@ def _machine_result(method_name: str, result: object) -> dict[str, object] | Non
         if not isinstance(result, LearnedPickTrainResult):
             raise TypeError("learned-pick-train returned an invalid result")
         # 검증 비율·고른 걸음·최대 메모리를 남긴다. 연구 대조와 파드 한도가 이 숫자로 정해진다.
+        return result.to_document()
+    if method_name == "value_check_replay":
+        if not isinstance(result, ValueCheckReplayResult):
+            raise TypeError("value-check-replay returned an invalid result")
+        # 할 일이 없어 끝난 회차도 대기 줄 수를 남긴다. 5분마다 도는 예약의 결과가 조용하면 "대기 없음"과 "못 집음"이 같아 보인다.
+        return result.to_document()
+    if method_name == "value_check_model_archive":
+        if not isinstance(result, ModelArchiveResult):
+            raise TypeError("value-check-model-archive returned an invalid result")
         return result.to_document()
     if method_name == "capture_reference":
         if not isinstance(result, ReferenceCaptureResult):
@@ -362,6 +374,10 @@ COMMAND_METHODS: Mapping[str, str] = {
     "learned-pick-model-import": "learned_pick_model_import",
     # 예약 entrypoint다. 개찰 달 M 모형을 운영에서 학습해 모형 build로 물린다(ADR 0076 결정 4, #284).
     "learned-pick-train": "learned_pick_train",
+    # 예약 entrypoint다. 운영자 확인 대상 대기 줄 하나의 지난 12달 재생 성적을 새 성적 build로 올린다(ADR 0090 결정 8).
+    "value-check-replay": "value_check_replay",
+    # 운영자 entrypoint다. 이미지에 실린 연구 달별 K2 모형을 활성화하지 않는 모형 build로 보관한다(ADR 0090 결정 6).
+    "value-check-model-archive": "value_check_model_archive",
 }
 
 COMMAND_HANDLERS: Mapping[str, CommandHandler] = {
