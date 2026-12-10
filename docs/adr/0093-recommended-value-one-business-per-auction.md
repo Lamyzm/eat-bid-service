@@ -95,7 +95,7 @@
    - 학습: `learnedPick.others`는 `null`.
    - 모두 지금 스키마 안이다(`positions` `min(1)`, `spares`·`others` 비울 수 있음).
    - **방법 version 셋을 모두 올린다.** `MARKET_POSITION_PICK`, `MORNING_HABIT_PICK`, `BID_POSITION_RULE`. 근거와 계산 뜻이 바뀌므로 판으로
-     밝힌다(AGENTS 7) — 근거 칸이 표 안 상수(`evidence`, `holdout`)이고 지금은 두 장 기준이라(표 머리 주석, `holdout.tickets: 2`) 한 장 근거로 표가
+     밝힌다(AGENTS 7) — 근거 칸이 표 안 상수(`market-position-pick-table.ts`·`morning-habit-pick-table.ts`의 `evidence`, `bid-position-rule-table.ts`의 `holdout`)이고 지금은 두 장 기준이라(표 머리 주석, `holdout.tickets: 2`) 한 장 근거로 표가
      바뀌고, 맞춤 시장(ADR 0067·PDR-0008의 "등록 사업자")과 아침 갱신의 단골 빼기("우리 업체")가 받는 업체 하나로 줄어 업체 둘 이상인 계정의
      한 장 값도 달라진다. 업체 하나인 계정도 판·업체 열이 바뀌고, 규칙 줄은 지금 업체 수와 상관없이 1번·2번을 남기므로(`ruleDisplayEntry`) 2번 칸도 빠진다. 파장:
      - 화면 장부는 판이 grain에 있어 배포 뒤 내보낸 값이 새 줄이 된다.
