@@ -1,11 +1,12 @@
 /**
- * @module 책임: 우리 Server의 공개 operation 넷(세션, 등록 사업장 목록, 사업장 공고 값, 사업장 eaT 관측 남기기)을 사이트 로그인
+ * @module 책임: 우리 Server의 공개 operation 다섯(확장 버전 판정, 세션, 등록 사업장 목록, 사업장 공고 값, 사업장 eaT 관측 남기기)을 사이트 로그인
  * 쿠키로 부르고, 상태 번호와 본문을 그대로 돌려주는 background 칸의 전송을 소유한다. 본문 해석은 judge가 한다.
  *
  * 로그인은 사이트 세션을 그대로 쓴다(ADR 0032 §1, #270). 확장은 manifest의 host 권한으로 사이트 origin에 요청하고, 브라우저가 그
  * origin의 세션 쿠키(`HttpOnly`, `SameSite=Lax`)를 싣는다. 확장은 토큰을 따로 받거나 저장하지 않는다 — 쿠키는 확장 코드가 읽을 수
  * 없고, 사이트에서 로그아웃하면 확장도 같이 로그아웃된다. 경로는 계약 operation에서만 만든다(AGENTS 19).
  */
+import { extensionV1Operations } from '@eatbid/contracts/api/v1/extension';
 import {
   meV1Operations,
   myBusinessBidValueV1Operations,
@@ -21,6 +22,8 @@ export interface ServerResult {
 }
 
 export interface ServerClient {
+  /** 이 확장 버전을 서버가 아직 받는지 묻는다(#488). 버전은 만들 때 받은 manifest 버전이다. */
+  compatibility(): Promise<ServerResult>;
   session(): Promise<ServerResult>;
   businesses(): Promise<ServerResult>;
   bidValue(businessId: string, bidNo: string): Promise<ServerResult>;
@@ -31,7 +34,7 @@ const REQUEST_TIMEOUT_MS = 10_000;
 
 type Fetch = (input: string, init: RequestInit) => Promise<Response>;
 
-export function createServerClient(siteOrigin: string, fetchImpl: Fetch): ServerClient {
+export function createServerClient(siteOrigin: string, fetchImpl: Fetch, extensionVersion: string): ServerClient {
   async function send(path: string, body?: RecordBusinessEatObservationCommand): Promise<ServerResult> {
     try {
       // 개인 응답이라 브라우저 캐시를 거치지 않는다. 서버도 `private, no-store`를 붙인다(ADR 0032 §1).
@@ -56,11 +59,16 @@ export function createServerClient(siteOrigin: string, fetchImpl: Fetch): Server
     }
   }
   return {
+    compatibility: () =>
+      send(extensionV1Operations.getExtensionCompatibility.buildPath({ path: undefined, query: { version: extensionVersion } })),
     session: () => send(sessionV1Operations.getCurrentSession.buildPath({ path: undefined })),
     // 패널 머리에 업체 이름을 보이려고 원본 업체명을 함께 받는다. eaT 화면에서 이름을 못 읽은 때만 쓴다.
     businesses: () => send(meV1Operations.listMyBusinesses.buildPath({ path: undefined, query: { include: 'supplier-label' } })),
-    bidValue: (businessId, bidNo) =>
-      send(myBusinessBidValueV1Operations.getMyBusinessBidValue.buildPath({ path: { businessId }, query: { bidNo } })),
+    // 값 칸을 넣을 공고와 같은 판정(`valued`)으로 받는다(#533). 옛 server는 이 query에 400을 내므로 server 배포 뒤의 확장만 보낸다.
+    bidValue: (businessId, bidNo) => send(myBusinessBidValueV1Operations.getMyBusinessBidValue.buildPath({
+      path: { businessId },
+      query: { bidNo, include: 'business-value' },
+    })),
     recordEatObservation: (businessId, observation) => send(
       myBusinessEatObservationV1Operations.recordMyBusinessEatObservation.buildPath({ path: { businessId }, query: undefined }),
       observation,

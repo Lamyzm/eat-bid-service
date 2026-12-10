@@ -56,7 +56,7 @@ export class BusinessBidValueController {
         principal,
         registeredBusinessId: BigInt(businessId),
         bidNo: query.bidNo,
-      })));
+      })), { businessValue: query.include === "business-value" });
     } catch (error) {
       if (error instanceof RegisteredBusinessForbidden) throw new ForbiddenException();
       if (error instanceof RegisteredBusinessNotFound) throw new NotFoundException({ code: "NOT_FOUND" });

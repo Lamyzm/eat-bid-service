@@ -51,6 +51,31 @@ const CHEONGSOL = { firm: '청솔푸드', brno: '900-00-00016' };
 const OTTOGI = { firm: '오뚜기축산', brno: '900-00-00035' };
 const isValueOrList = (request: { path: string }) => BUSINESSES_PATH.test(request.path) || VALUE_PATH.test(request.path);
 
+test('서버가 이 확장 버전을 막으면 업데이트 안내만 보이고 세션·등록 목록·값 요청을 하나도 보내지 않는다', async () => {
+  const control = await browser.context.newPage();
+  // 로그인한 사용자도 막힌다. 막힘은 세션보다 먼저다.
+  await control.goto(`${siteOrigin}/login`);
+  await control.request.get(`${siteOrigin}/__minimum?version=99.0.0`);
+  const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702470-0' });
+  const panel = await openPanelFor(browser, eat);
+
+  await expect(panel.getByTestId('panel-update')).toHaveText('새 버전 받기');
+  await expect(panel.getByTestId('panel-message')).toHaveText('새 버전이 필요해요');
+  await expect(panel.getByTestId('panel-value')).toHaveCount(0);
+  expect(await fakeServerRequests(panel, siteOrigin)).toEqual([]);
+  // 시험 확장은 스토어에서 받을 수 없다. 누르면 받지 못했다는 안내가 보이고 단추는 다시 누를 수 있다.
+  await panel.getByTestId('panel-update').click();
+  await expect(panel.getByTestId('panel-update-note')).toBeVisible();
+  await expect(panel.getByTestId('panel-update')).toBeEnabled();
+
+  // 스위치를 끄면 같은 패널이 다시 모을 때 값으로 돌아온다.
+  await control.request.get(`${siteOrigin}/__minimum`);
+  await panel.reload();
+  await expect(panel.getByTestId('panel-percent')).toHaveText('88.463%');
+  await control.goto(`${siteOrigin}/logout`);
+  await Promise.all([control.close(), panel.close(), eat.close()]);
+});
+
 test('사이트에 로그인하지 않았으면 로그인 안내만 보이고 등록 목록과 값 요청을 보내지 않는다', async () => {
   const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702470-0' });
   const panel = await openPanelFor(browser, eat);
@@ -87,7 +112,7 @@ test('사이트에 로그인하면 확장이 그 세션으로 이 업체·이 �
 
   const requests = await fakeServerRequests(panel, siteOrigin);
   expect(requests.filter((request) => VALUE_PATH.test(request.path))).toEqual([
-    { path: '/api/v1/me/businesses/41/bid-value', search: '?bidNo=E261204-702470-0', signedIn: true },
+    { path: '/api/v1/me/businesses/41/bid-value', search: '?bidNo=E261204-702470-0&include=business-value', signedIn: true },
   ]);
   // 사업자번호는 맞추기에만 쓴다. Server로 가는 요청 어디에도 싣지 않는다.
   expect(requests.filter((request) => request.search.includes('9000000016'))).toEqual([]);
@@ -172,7 +197,7 @@ test('eaT에 로그인하지 않았으면 업체 이름 없이 eaT 로그인 안
   await eat.close();
 });
 
-test('값이 없는 공고는 계산 전, 값을 받지 않는 사업장은 입금 확인 전으로 가른다', async () => {
+test('값이 없는 공고는 계산 전, 이용권이 없는 계정은 이용권 없음으로 가른다', async () => {
   const noValue = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702471-0' });
   const noValuePanel = await openPanelFor(browser, noValue);
   await expect(noValuePanel.getByTestId('panel-message')).toHaveText('아직 계산 전이에요');
@@ -181,7 +206,7 @@ test('값이 없는 공고는 계산 전, 값을 받지 않는 사업장은 입�
 
   const notEnabled = await openEat({ ...OTTOGI, bidNo: 'E261204-702471-0' });
   const notEnabledPanel = await openPanelFor(browser, notEnabled);
-  await expect(notEnabledPanel.getByTestId('panel-message')).toHaveText('입금 확인 전');
+  await expect(notEnabledPanel.getByTestId('panel-message')).toHaveText('이용권 없음');
   await expect(notEnabledPanel.getByTestId('panel-percent')).toHaveCount(0);
   await notEnabledPanel.close();
   await notEnabled.close();

@@ -1,6 +1,6 @@
 /**
- * @module 책임: 공고 상세의 조회(공고·등록 사업장·기관 장부·명단·개찰 전 사업장 값·사업장별 장부)를 주입받아 실행하고, 공고 결과 하나에서
- * 머리·사실 판·사업장 값·값이 놓인 자리·근거 줄·명단 표를 만든다.
+ * @module 책임: 공고 상세의 조회(공고·등록 사업장·기관 장부·명단·개찰 전 사업장 값·사업장별 장부·학교·같은 지역 품목 비교 층)를 주입받아 실행하고,
+ * 공고 결과 하나에서 머리·사실 판·사업장 값·값이 놓인 자리·근거 줄·명단 표·비슷한 공고 판을 만든다.
  *
  * 조회 함수를 주입받는 이유는 RSC의 서버 요청과 시험이 같은 조립을 지나게 하려는 것이다. 공고 조회만 화면의 전제다 — 사업장·장부·명단은
  * 곁가지라 읽지 못하면 그 판만 비우고(`모름`) 공고 사실은 그대로 보인다.
@@ -13,9 +13,14 @@ import type {
   BusinessBidValueRead,
   MyBusinessesRead
 } from '@/api/account/server';
-import type { AuctionRead, AuctionRosterRead } from '@/api/auctions/server';
+import type {
+  AuctionItemCellsRead,
+  AuctionRead,
+  AuctionRosterRead
+} from '@/api/auctions/server';
 import { shownRate } from '@/entities/auction-ledger/utils/ledger-result';
 
+import { presentCellsPanel, type CellsPanelView } from './_cells/utils/present-cells';
 import {
   presentFacts,
   presentHead,
@@ -49,6 +54,8 @@ export interface AuctionDetailView {
   readonly score: BasisView | null;
   /** 개찰 전이면 null이다 — 빈 명단 판을 두지 않는다. */
   readonly roster: RosterSection | null;
+  /** 비슷한 공고(학교 층과 같은 지역·같은 품목 층)다. 공고가 사라졌으면 null이다. */
+  readonly cells: CellsPanelView | null;
 }
 
 interface Dependencies {
@@ -57,6 +64,8 @@ interface Dependencies {
   readonly now: string;
   /** 오늘 KST 날짜(`2026-12-07`)다. */
   readonly today: string;
+  /** 주소에서 고른 참가제한지역 코드 값 id다. 고르지 않았으면 null이다. */
+  readonly area: string | null;
   readonly readAuction: (input: { readonly auctionId: string }) => Promise<AuctionRead>;
   readonly readBusinesses: () => Promise<MyBusinessesRead>;
   readonly readOrganizationLedger: (input: {
@@ -72,6 +81,10 @@ interface Dependencies {
     readonly fromMonth: string;
     readonly throughMonth: string;
   }) => Promise<BusinessAuctionLedgerRead>;
+  readonly readItemCells: (input: {
+    readonly auctionId: string;
+    readonly area?: string;
+  }) => Promise<AuctionItemCellsRead>;
 }
 
 /** 곁가지 조회는 실패해도 화면을 막지 않는다. 실패는 null이고 그 판이 `모름`으로 말한다. */
@@ -180,10 +193,14 @@ export async function loadAuctionDetail(
   const read = await dependencies.readAuction({ auctionId });
   if (read.kind === 'not-found') return null;
   const auction = read.response;
-  const [listed, ledgerRows, rosterRead] = await Promise.all([
+  const area = dependencies.area;
+  const [listed, ledgerRows, rosterRead, cellsRead] = await Promise.all([
     settle(dependencies.readBusinesses),
     readLedgerRows(auction, auctionId, dependencies),
-    settle(() => dependencies.readRoster({ auctionId }))
+    settle(() => dependencies.readRoster({ auctionId })),
+    settle(() =>
+      dependencies.readItemCells(area === null ? { auctionId } : { auctionId, area })
+    )
   ]);
   const businesses = linkedBusinesses(listed);
   const roster = rosterRead?.kind === 'roster' ? rosterRead.response : null;
@@ -236,6 +253,7 @@ export async function loadAuctionDetail(
             winnerName: outcome.winnerName
           }),
     score,
-    roster: rosterSection(outcome.phase, rosterRead === null ? null : roster, rosterView)
+    roster: rosterSection(outcome.phase, rosterRead === null ? null : roster, rosterView),
+    cells: presentCellsPanel(cellsRead, auctionId)
   };
 }

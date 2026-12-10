@@ -1,7 +1,7 @@
 /**
  * @module 책임: 확장 e2e가 쓰는 가짜 eatbid Server를 127.0.0.1에서만 연다. 사이트 로그인 쿠키를 심고, 세션·등록 사업장·공고 값 세
  * operation에 계약 schema로 확인한 고정 응답을 주며, eaT 관측 남기기는 진짜 Server처럼 Origin·본문을 확인하고, 받은 요청을 시험이 셀 수
- * 있게 적어 둔다.
+ * 있게 적어 둔다. 확장 버전 판정(#488)은 시험이 `/__minimum`으로 최소 버전을 켜고 끈다.
  *
  * 경로는 `@eatbid/contracts` operation에서 읽는다(AGENTS 19). 응답 본문도 같은 schema로 parse해 두어 가짜가 진짜 계약과 어긋나면
  * 서버가 뜨지 않는다.
@@ -10,6 +10,8 @@ import { createServer } from "node:http";
 
 import {
   businessBidValueV1ResponseSchema,
+  compareExtensionVersions,
+  extensionV1Operations,
   meV1Operations,
   myBusinessBidValueV1Operations,
   myBusinessEatObservationV1Operations,
@@ -22,6 +24,7 @@ import { EXTENSION_ORIGIN } from "../scripts/extension-identity.mjs";
 import { E2E_FAKE_SERVER_PORT } from "./ports.mjs";
 
 const COOKIE = "fake-eatbid-session";
+const compatibilityOperation = extensionV1Operations.getExtensionCompatibility;
 const sessionOperation = sessionV1Operations.getCurrentSession;
 const businessesOperation = meV1Operations.listMyBusinesses;
 const bidValueOperation = myBusinessBidValueV1Operations.getMyBusinessBidValue;
@@ -53,9 +56,10 @@ const auction = (displayBidNo) => ({
   floorRate: { value: "90.000", unit: "percentage-points" },
   closesAt: "2026-12-09T01:00:00Z",
 });
+// 확장은 넣을 공고와 같은 값 칸(`valued`)을 받는다(#533). 서버가 고른 방법은 패널이 보지 않으므로 학습 값 하나로 둔다.
 const learned = (amount, rate) => ({
-  state: "learned",
-  version: "0123456789ab",
+  state: "value",
+  method: "learned",
   position: { amount: { amount, currency: "KRW" }, baseRelativeRate: { value: rate, unit: "percentage-points" } },
 });
 
@@ -65,18 +69,23 @@ const learned = (amount, rate) => ({
  */
 const BID_VALUES = new Map(
   Object.entries({
-    "41 E261204-702470-0": { state: "evaluated", auction: auction("E261204-702470-0"), value: learned("3503135.00", "88.4630") },
-    "42 E261204-702470-0": { state: "evaluated", auction: auction("E261204-702470-0"), value: learned("3489830.00", "88.1270") },
-    "41 E261204-702471-0": { state: "evaluated", auction: auction("E261204-702471-0"), value: null },
+    "41 E261204-702470-0": { state: "valued", auction: auction("E261204-702470-0"), value: learned("3503135.00", "88.4630") },
+    "42 E261204-702470-0": { state: "valued", auction: auction("E261204-702470-0"), value: learned("3489830.00", "88.1270") },
+    "41 E261204-702471-0": { state: "valued", auction: auction("E261204-702471-0"), value: { state: "not-computed" } },
     // 소수 넷째 자리 %다. eaT는 88.463로 보인다.
-    "41 E261204-702472-0": { state: "evaluated", auction: auction("E261204-702472-0"), value: learned("3503155.00", "88.4635") },
-    "42 E261204-702471-0": { state: "business-not-enabled", auction: auction("E261204-702471-0") },
+    "41 E261204-702472-0": { state: "valued", auction: auction("E261204-702472-0"), value: learned("3503155.00", "88.4635") },
+    "42 E261204-702471-0": { state: "valued", auction: auction("E261204-702471-0"), value: { state: "no-pass" } },
   }).map(([key, body]) => [key, businessBidValueV1ResponseSchema.parse(body)]),
 );
 const NOT_FOUND = businessBidValueV1ResponseSchema.parse({ state: "auction-not-found" });
 
 /** 받은 요청이다. 시험이 "값 요청이 나가지 않았다"를 이 목록으로 본다. 관측은 본문과 Origin을 함께 적는다. */
 const received = [];
+/**
+ * 버전 판정은 패널이 모을 때마다 맨 먼저 나간다. `received`에 섞으면 요청 목록을 그대로 맞추는 다른 시험이 모두 흔들리므로 따로 세고,
+ * 최소 버전이 켜졌을 때 다른 요청이 하나도 나가지 않았음을 `received`로 본다. null이면 스위치가 꺼진 진짜 Server와 같다.
+ */
+let minimumVersion = null;
 
 function readBody(request) {
   return new Promise((resolve) => {
@@ -96,8 +105,22 @@ const server = createServer(async (request, response) => {
   const signedIn = (request.headers.cookie ?? "").split(/;\s*/u).includes(`${COOKIE}=1`);
   if (url.pathname === "/health") return void response.writeHead(200).end("ok");
   if (url.pathname === "/__requests") return json(response, 200, received);
+  if (url.pathname === "/__minimum") {
+    minimumVersion = url.searchParams.get("version") || null;
+    return json(response, 200, { minimumVersion });
+  }
+  if (url.pathname === compatibilityOperation.openApiPath) {
+    const query = compatibilityOperation.querySchema.safeParse(Object.fromEntries(url.searchParams));
+    if (!query.success) return json(response, 400, { type: "about:blank", title: "Bad Request", status: 400, code: "VALIDATION_FAILED" });
+    const blocked = minimumVersion !== null && compareExtensionVersions(query.data.version, minimumVersion) < 0;
+    return json(response, 200, compatibilityOperation.successResponses[200].schema.parse({
+      verdict: blocked ? "update-required" : "supported",
+      minimumVersion,
+    }));
+  }
   if (url.pathname === "/__reset") {
     received.length = 0;
+    minimumVersion = null;
     return json(response, 200, { ok: true });
   }
   // 사이트 로그인·로그아웃 흉내다. 진짜 사이트처럼 HttpOnly·SameSite=Lax 세션 쿠키를 심는다 — 확장이 이 쿠키를 실어 보내는지를 본다.

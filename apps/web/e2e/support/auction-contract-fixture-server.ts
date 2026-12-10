@@ -16,6 +16,7 @@ import { analysisDistributionResponse } from './analysis-distribution-fixture';
 import { analysisTimeSeriesResponse } from './analysis-time-series-fixture';
 import { areaAnalysisFixtureResponse } from './area-analysis-fixture';
 import { auctionDetailResponse } from './auction-detail-fixture';
+import { auctionItemCellsResponse } from './auction-item-cells-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
 import { floorLinesResponse } from './floor-lines-fixture';
@@ -344,6 +345,8 @@ Bun.serve({
     // 명단은 `:auctionId/roster`라 상세 경로와 구별되지만, 상세 분기가 pathname 완전 일치이므로 앞에 둔다.
     const roster = auctionRosterResponse(request);
     if (roster) return roster;
+    const itemCells = auctionItemCellsResponse(request);
+    if (itemCells) return itemCells;
 
     if (pathname === auctionPath(SUCCESS_AUCTION_ID)) {
       await Bun.sleep(SUCCESS_RESPONSE_DELAY_MILLISECONDS);

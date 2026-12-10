@@ -4,7 +4,7 @@
  */
 import type { FillResult } from '../judge/amount-fill';
 import { formatBusinessNumber } from '../judge/eat-page';
-import { formatWon, type FillOrder, type NoValueReason, type PanelBody, type PanelView } from '../judge/panel-view';
+import { formatWon, type FillOrder, type NoValueReason, type PanelBody, type PanelView, type UpdateProgress } from '../judge/panel-view';
 
 /** 패널이 바깥에 부탁하는 일이다. 크롬 API는 진입점이 넘기고 panel 칸은 모른다. */
 export interface PanelActions {
@@ -16,6 +16,8 @@ export interface PanelActions {
   /** 사용자가 금액 칸에 넣기를 눌렀다(ADR 0077 조건 1). 패널이 스스로 부르지 않는다. */
   fill(order: FillOrder): void;
   copy(text: string): void;
+  /** 서버가 이 버전을 막았을 때 새 버전을 받아 달라고 한다(#488). */
+  update(): void;
 }
 
 type Children = (Node | string | null)[];
@@ -162,13 +164,37 @@ function done(document: Document, result: FillResult): HTMLElement | null {
   return node;
 }
 
-const NO_VALUE: Record<NoValueReason, string> = { 'outside-pass': '입금 확인 전', 'not-computed': '아직 계산 전이에요' };
+const UPDATE_NOTE: Record<UpdateProgress, string | null> = {
+  idle: null,
+  fetching: null,
+  'not-yet': '아직 새 버전이 없어요. 잠시 뒤 다시 눌러 주세요',
+  failed: '확인하지 못했어요. 잠시 뒤 다시 눌러 주세요',
+};
+
+// 넣을 공고 화면과 같은 말이다(상태 사전 `value.pass-waiting`·`value.not-yet`). 두 화면이 같은 사실을 다른 말로 부르지 않는다(#533).
+const NO_VALUE: Record<NoValueReason, string> = { 'outside-pass': '이용권 없음', 'not-computed': '아직 계산 전이에요' };
 
 /** 상태마다 몸을 그린다. 번호는 #281 시안의 상태 번호다. */
 function body(document: Document, view: PanelView, state: PanelBody, act: PanelActions): Children {
   switch (state.kind) {
     case 'checking':
       return [card(document, [title(document, '불러오는 중이에요')])];
+    case 'update-required': {
+      // 값이 안 나오는 까닭이 이 한 줄이라 다른 상태의 제목과 같은 크기로 둔다. 받는 중에는 단추를 끄고 글자로 진행을 보이며,
+      // 스토어에 아직 새 버전이 없거나 확인하지 못했으면 그 사실을 보조 줄로 쓰고 다시 누를 수 있게 단추를 되살린다.
+      const fetching = state.progress === 'fetching';
+      const update = button(document, [fetching ? '받는 중이에요' : '새 버전 받기'], act.update, 'primary full', 'panel-update');
+      update.disabled = fetching;
+      const text = UPDATE_NOTE[state.progress];
+      const note = text === null ? null : element(document, 'p', { className: 'note', testId: 'panel-update-note' }, [text]);
+      if (note !== null) {
+        note.setAttribute('role', 'status');
+        // 다시 그린 뒤 초점이 단추로 돌아올 때 안내 줄이 함께 읽히게 잇는다. 새로 그린 상태 줄은 스크린리더가 놓칠 수 있다.
+        note.id = 'panel-update-note';
+        update.setAttribute('aria-describedby', note.id);
+      }
+      return [card(document, [title(document, '새 버전이 필요해요'), note, update])];
+    }
     case 'eatbid-sign-in': // 17
       return [card(document, [button(document, ['eatbid 로그인'], act.signIn, 'primary full')])];
     case 'eatbid-setup':
@@ -218,7 +244,7 @@ function foot(document: Document, view: PanelView, act: PanelActions): HTMLEleme
 }
 
 /** eaT 화면이 아니거나 eaT에 로그인하지 않았으면 업체 이름을 모른다 — 빈 머리를 두지 않는다. */
-const NO_FIRM_HEAD: ReadonlySet<PanelBody['kind']> = new Set(['not-eat-page', 'eat-sign-in']);
+const NO_FIRM_HEAD: ReadonlySet<PanelBody['kind']> = new Set(['update-required', 'not-eat-page', 'eat-sign-in']);
 
 export function renderPanel(root: Element, view: PanelView, act: PanelActions): void {
   const document = root.ownerDocument;

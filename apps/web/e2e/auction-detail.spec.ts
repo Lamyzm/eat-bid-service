@@ -102,7 +102,43 @@ test('개찰 전에는 하한선·명단을 한 칸에서 한 번만 미루고 �
   await expect(first).toContainText('89.217%');
   await expect(first).toContainText('892,170원');
   await expect(business(page, '신성유통').locator('[data-value="eatbid 값"]')).toHaveText(
-    /입금 확인 전/
+    /이용권 없음/
   );
   await expect(page.locator('[data-value="내 값"]')).toHaveCount(0);
+});
+
+test('같은 지역·같은 품목 공고 판은 이 공고 칸의 공고 수·기초금액·참여를 말하고 품목별 표와 지역 고르개를 둔다', async ({
+  page
+}, testInfo) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(SETTLED);
+  const panel = page.locator('[data-slot="cells-panel"]');
+  await expect(panel.getByRole('heading', { name: '비슷한 공고', level: 2 })).toBeVisible();
+  await expect(panel).toContainText('이 학교는 최근 1년 동안 공고를 14건 냈어요.');
+  await expect(panel.getByRole('list', { name: '조건' })).toContainText('품목 육류');
+  await expect(panel).toContainText('이 조건에 맞는 공고가 9월부터 11월까지 112건 있었어요.');
+  await expect(panel).toContainText('기초금액은 보통 1,007만 원이에요.');
+  await expect(panel).not.toContainText(/\d+\.\d{3}%/);
+  await panel.getByText('품목별로 보기').click();
+  const table = panel.getByRole('table');
+  await expect(table.getByRole('row', { name: /육류.*이 공고/ })).toContainText('112건');
+  await expect(table.getByRole('row', { name: /수산물/ })).toContainText('5곳');
+  await expect(table.getByRole('row', { name: /그 밖의 품목\(1가지\)/ })).toContainText('1건');
+  await panel.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('cells-panel-1366.png') });
+  expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+
+  await panel.getByRole('link', { name: '양산시' }).click();
+  await expect(page).toHaveURL(/area=15670/);
+  await expect(panel.getByRole('list', { name: '조건' })).toContainText('참가제한지역 양산시');
+  await expect(panel).toContainText('이 조건에 맞는 공고가 9월부터 11월까지 31건 있었어요.');
+  await expect(panel.getByRole('link', { name: '양산시' })).toHaveAttribute('aria-current', 'true');
+});
+
+test('참가제한지역을 몰라도 학교 층은 서고, 첫 공고인 학교는 표지로 말한다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(UPCOMING);
+  const panel = page.locator('[data-slot="cells-panel"]');
+  await expect(panel.locator('[data-slot="school-first-auction"]')).toHaveText('첫 공고');
+  await expect(panel).toContainText('참가제한지역 정보가 없어서 비슷한 공고를 표시할 수 없어요.');
 });

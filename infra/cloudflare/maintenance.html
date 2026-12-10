@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- 사이트가 응답하지 못할 때(재시작·마이그레이션·호스트 재부팅) Cloudflare가 대신 내는 점검 화면이다(#486).
+     사이트가 죽은 동안 내야 하므로 바깥 글꼴·그림·스크립트를 부르지 않는 한 장짜리다. 문장은 상태 사전의
+     `page.maintenance`("지금 점검 중이에요")와 같게 두고, 색은 apps/web/src/styles/themes/eatbid.css의 밝게 토큰을 옮겨 적는다. -->
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>지금 점검 중이에요 | eatbid</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        margin: 0; min-height: 100dvh; display: grid; place-items: center;
+        background: #f9fafb; color: #191f28;
+        font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      }
+      main { display: grid; gap: 16px; justify-items: center; padding: 32px; text-align: center; }
+      .mark { width: 40px; height: 40px; border-radius: 10px; background: #1f6fe5; }
+      h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+      p { margin: 0; font-size: 17px; color: #4e5968; }
+      a {
+        display: inline-block; margin-top: 8px; padding: 12px 20px; border-radius: 12px;
+        background: #1f6fe5; color: #ffffff; font-size: 17px; font-weight: 700; text-decoration: none;
+      }
+      @media (prefers-color-scheme: dark) {
+        body { background: #131519; color: #eceef1; }
+        p { color: #b0b8c1; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="mark" aria-hidden="true"></div>
+      <h1>지금 점검 중이에요</h1>
+      <p>잠시 뒤에 다시 열어 주세요.</p>
+      <a href="/">다시 열기</a>
+    </main>
+  </body>
+</html>
