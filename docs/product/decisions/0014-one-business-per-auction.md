@@ -8,7 +8,7 @@
   - [PDR-0012](0012-work-screen-values-only.md) 결정 1의 "화면은 사업장마다 넣을 값"(값 받는 사업장 하나의 값만 남는다), 결정 2·3의
     "사업장마다 값"과 "사업장 순번별 규칙 순위 값"
   - [PDR-0008](0008-my-bids-market-pick-and-work-screen.md) 결정 1의 "요청자 워크스페이스에 등록된 사업자 전체"로 고르는 시장과 결정 5의
-    아침 갱신 1번·2번(한 장만 남는다)
+    아침 갱신 1번·2번(한 장만 남는다), 결정 7 가운데 지난 달 복기 응답(`getMyBidReview`, 소비자 없음)의 장부 이전 달 다시 계산(응답을 지운다)
   - 나머지는 그대로다. ADR 결정의 대체는 [ADR 0093](../../adr/0093-recommended-value-one-business-per-auction.md)이 적는다.
 - Superseded-by: 없음
 - Issue: #557
