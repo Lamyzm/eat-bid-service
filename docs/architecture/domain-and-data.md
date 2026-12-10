@@ -38,6 +38,12 @@ dataplane이 `app`을 읽는 곳은 셋이다. `app`에는 쓰지 않는다.
 - 15분 감시가 운영 알림을 보내려고 운영 사건 표 `app.operator_event`를 SELECT한다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 10).
   보낼 사실은 서버가 쓰는 순간 그 줄에 굳혀 두므로 사업장·이용권·계정 표는 열지 않는다.
 
+수집이 "정상이면 어떠해야 하나"는 `ingest.collection_source`가 소유한다([ADR 0092](../adr/0092-collection-expectations-in-one-ingest-table.md)).
+(source, mode)마다 예약 주기, 최소 건수(0건 성공 판정), 공고가 실제로 나온 마지막 회차 기준의 신선도와 판정 창을 분 단위 정수로 적고,
+값마다 판정 규칙 버전과 근거 실측을 함께 든다. 행은 마이그레이션 시드로만 바뀐다. 관측(`ingest.run`)과 기준(이 표)을 나눠, 기준이
+바뀌어도 관측은 그대로다. 감시 평가기가 이 행으로 판정하고, 운영자 관제 화면은 같은 행을 읽어 보여 줄 뿐 다시 판정하지 않는다.
+`last_success_at`·연속 실패 수처럼 `ingest.run`에서 셀 수 있는 값은 저장하지 않는다.
+
 어느 수집 단계가 어느 표에 어떤 transaction 경계로 쓰는지는 [수집 쓰기 지도](ingestion-write-map.md)가
 모듈 단위로 답하고, 각 스키마의 현재 표·컬럼·외래키 모양은 [생성된 ERD](generated/)가 보여 준다.
 
