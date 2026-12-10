@@ -72,8 +72,9 @@ export class DrizzleMyFloorBidReader implements MyFloorBidReader, MyFloorRegionR
           from best
          group by 1
       ), lower_count as (
-        -- 내 투찰 줄마다 best를 다시 훑던 상관 부분질의는 운영에서 줄 850개 × best 1.6만 행으로 1.3초였다(#578). 회차로 한 번
-        -- 조인해 센다. 회차 하나에 revision이 하나라 (회차, 명단 순번)이 내 투찰 줄 하나를 가리킨다.
+        -- 내 투찰 줄마다 best를 다시 훑던 상관 부분질의 대신 회차로 한 번 조인해 센다. 운영(김해시·6개월·업체 셋, #578)에서
+        -- 이 SQL의 DB 시간이 3.8초에서 0.5초로 줄었고 결과 줄은 같았다. 회차 하나에 revision이 하나라(활성 build 하나의 요약 PK)
+        -- (회차, 명단 순번)이 내 투찰 줄 하나를 가리킨다.
         select mine.auction_attempt_id, mine.roster_ordinal, count(best.supplier_party_id) as lower_bidder_count
           from mine
           left join best
