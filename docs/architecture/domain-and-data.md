@@ -332,7 +332,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 #### 화면 장부 (`app.bid_display_record`)
 
 서버가 오늘 투찰·공고 상세에 내보낸 방법별 추천 금액(이번 달 맞춤·전국 공식·아침 갱신의 1번·2번·한 장, 학습 맞춤의 공고별 한 장)의 기록이다
-([ADR 0068](../adr/0068-bid-display-ledger.md)). 복기가 "그때 무엇이 보였는가"를 개찰 사실과 대조하는 권위다.
+([ADR 0068](../adr/0068-bid-display-ledger.md)). 복기를 다시 지을 때 "그때 무엇이 보였는가"를 개찰 사실과 대조하는 권위다.
 
 - **화면 숫자 그대로다.** 배수가 아니라 기초금액 대비 %와 그때 하한율을 남긴다. 사정률은 둘의 정확한 나눗셈이다(ADR 0066).
 - 공고 번호는 `core.auction_attempt`를 가리키지만 FK를 걸지 않는다. FK 마이그레이션이 백필 투영의 쓰기 잠금과 부딪혀 배포를
