@@ -21,7 +21,7 @@ export const CLASSIFIER_PATH = "apps/server/src/platform/database/postgres-failu
  */
 export const GUARDED_SQLSTATES = new Set([
   "23000", "23502", "23503", "23505", "23514", "23P01",
-  "25P02",
+  "25P02", "25P03",
   "40001", "40P01",
   "42501", "42P01",
   "53000", "53100", "53200", "53300",

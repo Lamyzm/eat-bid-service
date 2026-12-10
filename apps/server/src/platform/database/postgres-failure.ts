@@ -73,7 +73,10 @@ const DRIVER_CONNECTION_CODES: ReadonlySet<string> = new Set([
   "EAI_AGAIN",
 ]);
 
-/** 사용 불가로 보는 SQLSTATE다. 57014는 statement_timeout, 53300은 연결 한도, 57P0x는 종료·기동 중이다. */
+/**
+ * 사용 불가로 보는 SQLSTATE다. 57014는 statement_timeout, 53300은 연결 한도, 57P0x는 종료·기동 중, 25P03은
+ * idle_in_transaction_session_timeout이 세션을 끝낸 것이다(그 연결의 트랜잭션은 이미 되돌아갔다).
+ */
 const UNAVAILABLE_SQLSTATES: ReadonlySet<string> = new Set([
   "57014",
   "53000",
@@ -83,6 +86,7 @@ const UNAVAILABLE_SQLSTATES: ReadonlySet<string> = new Set([
   "57P01",
   "57P02",
   "57P03",
+  "25P03",
 ]);
 const CONFLICT_SQLSTATES: ReadonlySet<string> = new Set(["40001", "40P01", "55P03"]);
 const INVALID_VALUE_SQLSTATES: ReadonlySet<string> = new Set(["22001"]);

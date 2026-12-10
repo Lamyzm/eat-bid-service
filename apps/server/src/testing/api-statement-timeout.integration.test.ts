@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 
 import { disposableDatabase } from "../../fixtures/disposable-database.fixture";
 import { createManagedDatabase } from "../platform/database/managed-database";
+import { isTransientDatabaseFailure } from "../platform/database/postgres-failure";
 
 const timeoutDatabase = disposableDatabase({
   task: "api-statement-timeout-337",
@@ -53,9 +54,11 @@ describe("API DB 연결 질의 시간 제한(#337)", () => {
           })
           .then(
             () => "끝남",
-            (error: { code?: string }) => error.code ?? "코드 없음",
+            (error: unknown) => error,
           );
         expect(outcome).not.toBe("끝남");
+        // driver가 어떤 꼴(25P03·연결 끊김)로 넘기든 결함 500이 아니라 다시 하면 될 실패(503)로 분류돼야 한다.
+        expect(isTransientDatabaseFailure(outcome)).toBe(true);
       } finally {
         await managed.onApplicationShutdown();
       }

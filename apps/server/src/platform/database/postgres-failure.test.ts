@@ -50,6 +50,7 @@ describe("PostgreSQL 오류 분류", () => {
 
   test("잠금 대기 초과·교착은 다시 하면 될 수 있는 실패로 보고 값 길이 초과는 아니다", () => {
     expect(isTransientDatabaseFailure({ code: "55P03" })).toBe(true);
+    expect(isTransientDatabaseFailure({ code: "25P03" })).toBe(true);
     expect(isTransientDatabaseFailure({ code: "40P01" })).toBe(true);
     expect(isTransientDatabaseFailure({ code: "22001" })).toBe(false);
     expect(isTransientDatabaseFailure({ code: "23505", constraint_name: "unknown_key" })).toBe(false);
