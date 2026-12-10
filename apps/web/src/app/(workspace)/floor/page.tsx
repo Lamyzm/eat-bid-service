@@ -14,6 +14,9 @@ import { AnalysisScreen } from './_components/analysis-screen';
 import { AnalysisScreenSkeleton } from './_components/analysis-screen-skeleton';
 import { analysisSearchParsers } from './_utils/analysis-search';
 import { loadAnalysisPage } from './load-analysis-page';
+import { constructMetadata } from '@/shell/site/metadata';
+
+export const metadata = constructMetadata({ title: '심화 분석' });
 
 type Props = PageProps<'/floor'>;
 const loadSearch = createLoader(analysisSearchParsers);
