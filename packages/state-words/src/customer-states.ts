@@ -20,6 +20,7 @@ export interface CustomerStateFacts {
   "block.read-failed": { readonly subject: string };
   "block.forbidden": undefined;
   "block.empty.results": undefined;
+  "block.empty.area-search": undefined;
   "block.no-business": undefined;
   loading: undefined;
   "value.pass-waiting": undefined;
@@ -29,8 +30,11 @@ export interface CustomerStateFacts {
   /** 하한율은 공고의 낙찰하한율이다(`88` → `하한율 88%`). */
   "value.not-offered": { readonly schoolName: string; readonly floorRate: FloorRate };
   "business.checking": undefined;
+  /** 넣을 지역을 모르는 사업장의 이름이다(상호, 없으면 같은 화면 값 칸과 같은 `N번 사업장`). 계정의 다른 사업장 목록은 그대로 보인다. */
+  "business.checking-some": { readonly businesses: readonly string[] };
   "business.other-owner": undefined;
   "firm.unobserved": undefined;
+  "school.first-auction": undefined;
   "eatbid.sign-in": undefined;
   "eatbid.setup": undefined;
   "eatbid.forbidden": undefined;
@@ -85,6 +89,7 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   "block.forbidden": entry("block.forbidden", { weight: "block", title: "이 계정으로는 볼 수 없어요", actions: [{ kind: "sign-in", label: "다른 계정으로 로그인" }], art: "forbidden", motion: "once", tone: "neutral" }),
   // 빈 목록은 화면마다 한 줄이다. 화면을 지을 때 그 화면의 코드를 `block.empty.<화면>`으로 더한다.
   "block.empty.results": entry("block.empty.results", { weight: "block", title: "이번 달 개찰된 공고가 아직 없어요", art: "empty-results", motion: "once", tone: "neutral" }),
+  "block.empty.area-search": entry("block.empty.area-search", { weight: "block", title: "맞는 지역이 없어요", art: "empty-area-search", motion: "none", tone: "neutral" }),
   "block.no-business": entry("block.no-business", { weight: "block", title: "등록한 사업장이 없어요", actions: [{ kind: "register", label: "사업장 등록" }], art: "no-business", motion: "once", tone: "brand" }),
   // 블록과 칸 둘 다에 쓰며 무게는 블록이다. 10초가 넘으면 `block.read-failed`로 바뀐다(LOADING_GIVES_UP_AFTER).
   loading: entry("loading", { weight: "block", title: "불러오는 중이에요", art: "loading", motion: "loop", tone: "neutral" }),
@@ -95,9 +100,13 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   // 다시 볼 시각은 원천이 없어 적지 않고, 아침마다 전화를 부르지 않게 문의 줄도 두지 않는다(§3.1).
   "value.not-yet": entry("value.not-yet", { weight: "block", label: "계산 전", title: "아직 계산 전이에요", detail: ({ schoolName }) => [schoolName], art: "not-yet", motion: "once", tone: "neutral" }),
   "value.not-offered": entry("value.not-offered", { weight: "block", title: "이 공고는 값을 드리지 않아요", detail: ({ schoolName, floorRate }) => [schoolName, `하한율 ${percentText(floorRate)}%`], art: "not-offered", motion: "once", tone: "neutral" }),
-  "business.checking": entry("business.checking", { weight: "block", title: "이 사업장은 확인 중이에요", detail: () => ["담당자가 연락드려요"], art: "business-checking", motion: "once", tone: "neutral" }),
+  "business.checking": entry("business.checking", { weight: "block", title: "이 사업장은 확인 중이에요", detail: () => ["담당자가 연락드릴게요"], art: "business-checking", motion: "once", tone: "neutral" }),
+  // 일부 사업장만 지역을 모를 때 목록 위 한 줄이다. 그 사업장 몫이 목록에 빠졌다는 사실과 할 일을 말한다(#482).
+  "business.checking-some": entry("business.checking-some", { weight: "cell", title: ({ businesses }) => `사업장 ${businesses.length}곳은 확인 중이에요`, detail: ({ businesses }) => [businesses.join(" · "), "담당자가 연락드릴게요"], art: "business-checking-some", motion: "none", tone: "neutral" }),
   "business.other-owner": entry("business.other-owner", { weight: "block", title: "이 사업장 값은 다른 계정에서 받고 있어요", lines: ["contact"], art: "other-owner", motion: "once", tone: "neutral" }),
   "firm.unobserved": entry("firm.unobserved", { weight: "block", title: "이 사업자번호의 투찰 기록을 아직 못 찾았어요", actions: [{ kind: "register", label: "번호 다시 넣기" }], lines: ["contact"], art: "firm-unobserved", motion: "once", tone: "neutral" }),
+  // 학교 기록이 없어도 상세 분석을 접지 않는다 — 비워 두는 대신 첫 공고라는 사실을 말하고, 아래 칸·지역 층이 판을 잇는다(#499).
+  "school.first-auction": entry("school.first-auction", { weight: "cell", label: "첫 공고", title: "이 학교 첫 공고예요", art: "school-first-auction", motion: "none", tone: "neutral" }),
   "eatbid.sign-in": entry("eatbid.sign-in", { weight: "block", title: "eatbid 로그인이 필요해요", actions: [{ kind: "sign-in", label: "eatbid 로그인" }], art: "eatbid-sign-in", motion: "none", tone: "brand" }),
   "eatbid.setup": entry("eatbid.setup", { weight: "block", title: "사이트에서 처음 설정을 해 주세요", actions: [{ kind: "open-site", label: "사이트에서 처음 설정" }], art: "eatbid-setup", motion: "none", tone: "brand" }),
   // HTTP 403(세션·소유 문제)이다. 이용권 상태와 합치면 이용권 있는 고객에게 이용권 글이 뜬다(§3.1).

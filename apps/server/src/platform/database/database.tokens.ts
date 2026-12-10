@@ -25,6 +25,8 @@ export const ANALYSIS_CONDITION_OPTIONS_READER = Symbol("ANALYSIS_CONDITION_OPTI
 export const ANALYSIS_HISTORY_READER = Symbol("ANALYSIS_HISTORY_READER");
 export const ANALYSIS_DISTRIBUTION_READER = Symbol("ANALYSIS_DISTRIBUTION_READER");
 export const FLOOR_LINE_READER = Symbol("FLOOR_LINE_READER");
+/** 공고 상세 칸 요약(#499)이 공고 기준과 칸 집계를 읽는 port다. */
+export const ITEM_CELL_READER = Symbol("ITEM_CELL_READER");
 /** 운영자가 계정 이용권을 발급·연장·취소·해지하는 port다(ADR 0089 결정 2). */
 export const ACCOUNT_PASS_STORE = Symbol("ACCOUNT_PASS_STORE");
 /** 값을 줄지 정하는 판정이 계정 이용권을 읽는 port다(ADR 0089 결정 1). 운영자 쓰기 port와 토큰을 나눈다. */

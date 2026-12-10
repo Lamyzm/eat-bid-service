@@ -1,6 +1,6 @@
 /**
- * @module 책임: 고객 한 명 화면을 조립한다 — 머리(이름·고객 번호·가입 시각·로그인 메일), 왼쪽은 이용권 판·사업장·변경 이력, 오른쪽은 이
- * 고객 요약(admin-area §6). 좁은 폭에서는 머리 → 이용권 → 사업장 → 변경 이력 순서로 한 칸에 쌓는다.
+ * @module 책임: 고객 한 명 화면을 조립한다 — 머리(이름·고객 번호·가입 시각·로그인 메일), 왼쪽은 이용권 판·사업장·넣을 지역·변경 이력,
+ * 오른쪽은 이 고객 요약(admin-area §6). 좁은 폭에서는 머리 → 이용권 → 사업장 → 넣을 지역 → 변경 이력 순서로 한 칸에 쌓는다.
  */
 import { Temporal } from '@eatbid/domain';
 import Link from 'next/link';
@@ -9,6 +9,7 @@ import type { OperatorAccountPass, OperatorCustomerV1Response } from '@/api/oper
 import { Icons } from '@/shared/ui/icons';
 import { PageFrame } from '@/shared/ui/page-frame';
 
+import { BusinessAreaPanel } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/components/business-area-panel';
 import { kstDateOf } from '@/app/(admin)/admin/customers/_utils/pass-dates';
 import {
   customerNameText,
@@ -65,6 +66,7 @@ export function CustomerScreen({ customer, board }: CustomerScreenProps) {
             businesses={customer.businesses}
             today={today}
           />
+          <BusinessAreaPanel workspaceId={customer.workspaceId} businesses={customer.businesses} />
           <HistoryTable workspaceId={customer.workspaceId} board={board} />
         </div>
         <aside

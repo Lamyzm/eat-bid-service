@@ -16,6 +16,7 @@ import { shownRate } from '@/entities/auction-ledger/utils/ledger-result';
 import {
   detailAuction,
   detailRoster,
+  itemCells,
   learnedValue,
   notObservedRoster
 } from './__fixtures__/detail';
@@ -51,6 +52,8 @@ function dependencies(input: {
   readonly roster?: AuctionRosterRead | (() => Promise<AuctionRosterRead>);
   readonly bidValue?: BusinessBidValueRead;
   readonly asked?: unknown[];
+  readonly area?: string | null;
+  readonly cellsAsked?: unknown[];
 }) {
   const rows = input.rows ?? [];
   return {
@@ -60,6 +63,7 @@ function dependencies(input: {
     },
     now: input.now ?? AFTER,
     today: '2026-12-07',
+    area: input.area ?? null,
     readAuction: async ({ auctionId }: { readonly auctionId: string }) =>
       auctionId === '404'
         ? ({ kind: 'not-found' } as const)
@@ -84,6 +88,10 @@ function dependencies(input: {
     }) => {
       input.asked?.push(['ledger', request.businessId, request.fromMonth, request.throughMonth]);
       return ledger(rows);
+    },
+    readItemCells: async (request: { readonly auctionId: string; readonly area?: string }) => {
+      input.cellsAsked?.push(request);
+      return { kind: 'cells', response: itemCells({ areaId: request.area }) } as const;
     }
   };
 }
@@ -158,5 +166,22 @@ describe('공고 상세 조립', () => {
     expect(view?.phase).toBe('waiting');
     expect(view?.roster).toEqual({ kind: 'waiting' });
     expect(view?.facts.cells.map((cell) => cell.value)).toEqual(['명단 대기']);
+  });
+
+  test('주소에서 고른 참가제한지역으로 비슷한 공고를 읽고, 못 읽으면 그 판만 실패로 둔다', async () => {
+    const cellsAsked: unknown[] = [];
+    const view = await loadAuctionDetail('1', dependencies({ area: '15670', cellsAsked }));
+    expect(cellsAsked).toEqual([{ auctionId: '1', area: '15670' }]);
+    expect(view?.cells?.section.kind).toBe('cells');
+
+    const failing = {
+      ...dependencies({}),
+      readItemCells: async () => {
+        throw new Error('끊김');
+      }
+    };
+    const failed = await loadAuctionDetail('1', failing);
+    expect(failed?.cells).toEqual({ school: null, section: { kind: 'failed' } });
+    expect(failed?.facts.cells.length).toBeGreaterThan(0);
   });
 });

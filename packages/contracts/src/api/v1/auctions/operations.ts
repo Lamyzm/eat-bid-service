@@ -7,6 +7,8 @@ import { createOperationRegistry, defineOperation, pathParameter } from "../../o
 import { auctionV1ResponseSchema } from "./get-auction.response";
 import { auctionBidPositionQuerySchema } from "./get-auction-bid-position.query";
 import { auctionBidPositionV1ResponseSchema } from "./get-auction-bid-position.response";
+import { auctionItemCellsQuerySchema } from "./get-auction-item-cells.query";
+import { auctionItemCellsV1ResponseSchema } from "./get-auction-item-cells.response";
 import { auctionRosterV1ResponseSchema } from "./get-auction-roster.response";
 import { auctionRosterQuerySchema } from "./get-auction-roster.query";
 import { DEFAULT_OPEN_AUCTION_LIMIT, openAuctionListQuerySchema } from "./list-open-auctions.query";
@@ -127,6 +129,33 @@ export const auctionV1Operations = {
       503: { description: "데이터베이스를 사용할 수 없음", schema: problemDetailsSchema },
     },
   }),
+  /**
+   * 공고 상세의 "비슷한 공고의 낙찰 값" 판이다(#499). 같은 참가제한지역·같은 하한율·직전 석 달 개찰 공고를 품목 원자 집합(칸)으로 나눠
+   * 낙찰 값 분포를 센다. 칸은 서버가 정한다 — 웹이 칸을 다시 짜면 화면과 운영 숫자가 갈라진다. 다른 업체는 이름도 id도 싣지 않는다.
+   * 시장 조회라 요구 수준은 다른 공고 read와 같은 `provider_session`이다.
+   */
+  itemCells: defineOperation({
+    method: "get",
+    versioning: { kind: "uri", prefix: "api", version: "1" },
+    route: { resource: "auctions", segments: [pathParameter("auctionId"), "item-cells"] },
+    operationId: "getAuctionItemCells",
+    implementationOwner: "server",
+    summary: "공고의 비교 층(학교 직전 12달, 같은 참가제한지역·하한율 직전 석 달 공고를 품목 원자 집합으로 나눈 칸)의 공고 수·참여·기초금액을 조회한다",
+    tags: ["공고와 분석"],
+    pathSchema: z.strictObject({ auctionId: auctionIdPathSchema }),
+    querySchema: auctionItemCellsQuerySchema.default({}),
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "학교 층과 칸 요약, 또는 칸을 정할 수 없는 사유", schema: auctionItemCellsV1ResponseSchema },
+    },
+    problemResponses: {
+      400: { description: "공고 ID가 유효하지 않거나 고른 지역이 이 공고의 참가제한지역이 아님", schema: problemDetailsSchema },
+      ...unauthenticatedProblemResponse,
+      404: { description: "공고를 찾을 수 없음", schema: problemDetailsSchema },
+      500: { description: "예상하지 못한 서버 결함", schema: problemDetailsSchema },
+      503: { description: "데이터베이스를 사용할 수 없음", schema: problemDetailsSchema },
+    },
+  }),
   find: defineOperation({
     method: "get",
     versioning: { kind: "uri", prefix: "api", version: "1" },
@@ -156,6 +185,7 @@ export const auctionV1Operations = {
 export const auctionV1OperationRegistry = createOperationRegistry([
   auctionV1Operations.roster,
   auctionV1Operations.bidPosition,
+  auctionV1Operations.itemCells,
   auctionV1Operations.listOpen,
   auctionV1Operations.summarizeOpen,
   auctionV1Operations.find,

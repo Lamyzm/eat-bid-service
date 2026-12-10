@@ -37,6 +37,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/auctions/{auctionId}",
       // 운영자만 보는 추천 투찰가다(ADR 0062). 공고 응답과 권한 수준이 달라 path를 나눴다.
       "/api/v1/auctions/{auctionId}/bid-position",
+      "/api/v1/auctions/{auctionId}/item-cells",
       "/api/v1/auctions/{auctionId}/roster",
       // listCodes는 EAT-57이 계약을 소유하고 Nest handler는 아직 없다. registry가 OpenAPI의 단일
       // 출처이므로 계약이 열린 사실이 여기 그대로 드러나야 하고, 구현이 붙는 변경에서 handler와
@@ -85,11 +86,16 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/account-passes/{workspaceId}/cancellation",
       "/api/v1/operator/account-passes/{workspaceId}/extension",
       "/api/v1/operator/account-passes/{workspaceId}/termination",
+      // 지역을 모르는 사업장 목록이다(#482). 고객 하나에 묶이지 않는 운영자 할 일이라 고객 경로 밖에 둔다.
+      "/api/v1/operator/business-areas/unset",
       // 운영자 고객 목록·고객 한 명·운영자가 붙이는 고객 이름이다(#384). 이름은 고객 아래 통째 교체 segment다.
       "/api/v1/operator/contact-setting",
       "/api/v1/operator/customers",
       "/api/v1/operator/customers/{workspaceId}",
+      "/api/v1/operator/customers/{workspaceId}/business-areas",
       "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}",
+      // 운영자가 정한 사업장 지역의 통째 교체다(#482).
+      "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}/eligibility-areas",
       "/api/v1/operator/customers/{workspaceId}/name",
       // 운영자 시장 자리다(ADR 0071 결정 9). 자리 교체 뒤에도 운영자 전용이라 사장님 응답과 resource를 나눴다.
       // 연장·회수는 상태 변경 명령이라 자리 아래 동사 이름 segment다.
@@ -146,6 +152,7 @@ describe("canonical OpenAPI 산출물", () => {
         "findMyFloorBids",
         "findMyFloorRegion",
         "getAuctionBidPosition",
+        "getAuctionItemCells",
         "getAuctionRoster",
         "getBusinessAreaAnalysis",
         "getBusinessAuctionLedger",
@@ -158,6 +165,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyOperatorContact",
         "getMyRegionPreference",
         "getOperatorAccountPass",
+        "getOperatorBusinessAreas",
         "getOperatorContactSetting",
         "getOperatorCustomer",
         "getOperatorFirmLedger",
@@ -177,6 +185,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorCustomers",
         "listOperatorMarketSeats",
         "listOperatorRecentFirms",
+        "listOperatorUnsetBusinesses",
         "listOperatorWorkspaces",
         "listValueCheckTargets",
         "previewNumberLink",
@@ -196,6 +205,7 @@ describe("canonical OpenAPI 산출물", () => {
         "saveMyFilterCombination",
         "searchOperatorFirms",
         "setMyBusinessLocation",
+        "setOperatorBusinessAreas",
         "summarizeOpenAuctions",
         "terminateAccountPass",
       ]);

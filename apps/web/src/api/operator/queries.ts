@@ -1,7 +1,8 @@
-/** @module 책임: 운영자 업체 검색·고객 목록 query key와 queryOptions를 소유한다(#251·#384). */
+/** @module 책임: 운영자 업체 검색·고객 목록·사업장 지역 query key와 queryOptions를 소유한다(#251·#384·#482). */
 import { queryOptions } from '@tanstack/react-query';
 
 import type { ContractRequest } from '../_transport/request-contract';
+import { getOperatorBusinessAreasWith, listOperatorUnsetBusinessesWith } from './business-areas';
 import { listOperatorCustomersWith, type OperatorCustomerListInput } from './customers';
 import { searchOperatorFirmsWith } from './firms';
 
@@ -16,7 +17,12 @@ export const operatorQueryKeys = {
   firmSearch: (q: string) => [...operatorQueryKeys.all(), 'firm-search', q] as const,
   customers: () => [...operatorQueryKeys.all(), 'customers'] as const,
   customerList: (input: OperatorCustomerListInput) =>
-    [...operatorQueryKeys.customers(), 'list', input] as const
+    [...operatorQueryKeys.customers(), 'list', input] as const,
+  // 지역을 바꾸면 그 고객의 지역과 모든 고객의 지역 모름 목록이 함께 바뀐다. 둘을 한 갈래에 두어 한 번에 무효화한다.
+  businessAreas: () => [...operatorQueryKeys.all(), 'business-areas'] as const,
+  customerBusinessAreas: (workspaceId: string) =>
+    [...operatorQueryKeys.businessAreas(), 'customer', workspaceId] as const,
+  unsetBusinesses: () => [...operatorQueryKeys.businessAreas(), 'unset'] as const
 };
 
 export function createOperatorQueries(request: ContractRequest) {
@@ -33,6 +39,18 @@ export function createOperatorQueries(request: ContractRequest) {
       return queryOptions({
         queryKey: operatorQueryKeys.customerList(input),
         queryFn: ({ signal }) => listOperatorCustomersWith(request, { ...input, signal })
+      });
+    },
+    customerBusinessAreas(workspaceId: string) {
+      return queryOptions({
+        queryKey: operatorQueryKeys.customerBusinessAreas(workspaceId),
+        queryFn: ({ signal }) => getOperatorBusinessAreasWith(request, { workspaceId, signal })
+      });
+    },
+    unsetBusinesses() {
+      return queryOptions({
+        queryKey: operatorQueryKeys.unsetBusinesses(),
+        queryFn: ({ signal }) => listOperatorUnsetBusinessesWith(request, { signal })
       });
     }
   };
