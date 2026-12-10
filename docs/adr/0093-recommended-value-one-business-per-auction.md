@@ -97,17 +97,24 @@
    - **방법 version 셋을 모두 올린다.** `MARKET_POSITION_PICK`, `MORNING_HABIT_PICK`, `BID_POSITION_RULE`. 근거와 계산 뜻이 바뀌므로 판으로
      밝힌다(AGENTS 7) — 근거 칸이 표 안 상수(`evidence`, `holdout`)이고 지금은 두 장 기준이라(표 머리 주석, `holdout.tickets: 2`) 한 장 근거로 표가
      바뀌고, 맞춤 시장(ADR 0067·PDR-0008의 "등록 사업자")과 아침 갱신의 단골 빼기("우리 업체")가 받는 업체 하나로 줄어 업체 둘 이상인 계정의
-     한 장 값도 달라진다. 업체 하나인 계정은 값이 같고 근거만 바뀌어, 장부에 금액이 같은 줄이 판만 달리 하나 더 생긴다. 파장:
+     한 장 값도 달라진다. 업체 하나인 계정도 판·업체 열이 바뀌고, 규칙 줄은 지금 업체 수와 상관없이 1번·2번을 남기므로(`ruleDisplayEntry`) 2번 칸도 빠진다. 파장:
      - 화면 장부는 판이 grain에 있어 배포 뒤 내보낸 값이 새 줄이 된다.
      - 운영자 업체 장부(`get-operator-firm-ledger.ts`)가 지난 달 맞춤 한 장에 붙이는 판 표시가 바뀐다(상수를 참조해 시험은 그대로).
      - 판 문자열을 단언하는 서버 시험 두 파일을 고친다: `auction-bid-position.e2e.test.ts`(규칙·맞춤·아침 갱신 판 셋),
-       `find-auction-bid-position.test.ts`(아침 갱신 판). `find-floor-lines.test.ts`의 같은 날짜 문자열은 예정가격 분포 판이라 바꾸지 않는다.
+       `find-auction-bid-position.test.ts`(아침 갱신 판). e2e의 두 장 단언(`holdout.tickets: 2`, 아침 갱신 근거 길이)도 함께 고친다. `find-floor-lines.test.ts`의 같은 날짜 문자열은 예정가격 분포 판이라 바꾸지 않는다.
        판 이름이 박힌 글(`bid-position-rule.test.ts`의 describe 제목, web `__fixtures__/bid-board.ts`의 "서버 규칙 2026-10-10판" 주석)도 함께 고친다.
    - **맞춤·아침 갱신·규칙 줄에도 장부 업체 열을 채운다.** 이 값들이 계정 전체가 아니라 받는 사업장 하나에 보이게 되므로, 업체로 이어진 받는
-     사업장이면 그 업체를 `supplier_party_id`에 남긴다(구조 변경 없음, 쓰기 코드만). 받는 사업장이 바뀌는 흔들림(결정 1)도 장부에서 가를 수 있다.
+     사업장이면 그 업체를 `supplier_party_id`에 남긴다. 받는 사업장이 바뀌는 흔들림(결정 1)도 장부에서 가를 수 있다. 열·unique 키는 이미 있어
+     마이그레이션은 없다. 쓰기 경로 셋을 함께 바꾼다 — `boardDisplayEntries`(/work), `positionDisplayEntries`(공고 상세),
+     `decide-business-value.ts`의 `businessValueLedgerEntries`(사업장 값·확장 패널, 지금 "규칙 줄은 계정 줄 하나"로 업체를 비움). 하나라도
+     비우면 같은 공고의 같은 값이 업체가 빈 줄과 채운 줄로 갈린다. `AuctionBidPositionRecord`·`MyBidBoardRecord`에는 받는 업체가 없으므로
+     레코드나 함수 인자에 싣는다. 같은 뜻을 적은 주석(`packages/db/src/schema/app/bid-display-records.ts`의 `supplierPartyId`,
+     `BidDisplayEntry` TSDoc, `businessValueLedgerEntries`)도 고친다. 배포 뒤 업체가 빈 줄은 "업체로 이어지지 않은 받는 사업장"이고, 배포 전의
+     "계정 전체에 보인 값"과는 판(`method_version`)으로 가른다.
    - **근거도 한 장 기준이다.** 맞춤 `evidence`(계약 `.min(1)`, 값은 상수 `MARKET_POSITION_PICK.evidence`)·아침 갱신 근거·규칙 근거는 지금 두 장
-     성적이다. 구현 조각이 한 장 검증 성적을 계산해 같은 칸에 싣는다. 맞춤 근거의 `ruleExpectedWins`는 규칙 2026-10-10판과 비교한 값이라, 새
-     규칙 판과 다시 잰다. 한 장 성적을 내지 못하면 그 조각을 배포하지 않는다(계약을 바꾸지 않기 위해).
+     성적이다. 구현 조각이 한 장 검증 성적을 계산해 같은 칸에 싣는다. 맞춤 근거 네 칸(`expectedWins`·`currentExpectedWins`·`lotteryExpectedWins`·`ruleExpectedWins`)은 모두
+     두 장 기준이라(`currentExpectedWins`는 두 업체가 실제로 낸 금액, `lotteryExpectedWins`는 2/(경쟁 수+2), `ruleExpectedWins`는 규칙 2026-10-10판)
+     네 칸을 함께 한 장으로 다시 잰다. `currentExpectedWins`는 받는 업체 하나가 실제로 낸 금액으로 정의한다. 한 장 성적을 내지 못하면 그 조각을 배포하지 않는다(계약을 바꾸지 않기 위해).
 6. **/work 이달 값 카드는 값 받는 사업장 하나로 선다.** 지금 `serverMonthValues`는 모든 90% 줄의 모든 사업장 칸이 `market-pick`일 때만 카드를
    세운다(`monthly` 판정과 `value === null` 검사 둘 다). 바뀐 판정은 "기초금액이 있는 90% 줄(`based`) 전체에서 `no-pass`가 아닌 칸이 하나 이상 있고 그 칸이 모두 `market-pick`"이다
    — 빈 집합에서 참이 되지 않게. 판정을 고치지 않으면 바뀐 뒤 사업장이 둘 이상인 계정은 다른 칸이 `no-pass`라 카드가 사라진다. `no-pass` 칸을 판정에서 빼고 받는
