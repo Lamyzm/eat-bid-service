@@ -1,4 +1,4 @@
-/* 위 머리 높이, 머리·바닥글과 화면 틀의 가운데 정렬, 전역 상세 위치, 보여 주기·인쇄 때 머리에서 뺄 자리만 소유한다. 화면 데이터는 route에 남는다. */
+/* 위 머리 높이, 머리·바닥글과 화면 틀의 폭(왼쪽 정렬·폭 종류별 상한), 전역 상세 위치, 보여 주기·인쇄 때 머리에서 뺄 자리만 소유한다. 화면 데이터는 route에 남는다. */
 /* 이 파일은 globals.css와 따로 컴파일되므로 폭 경계 이름(@variant md·xl)을 쓰려면 원천을 참조해야 한다.
    @reference는 값만 읽고 CSS를 다시 내보내지 않는다. 폭 숫자를 여기에 적지 않는다(EAT-154). */
 @reference '../../styles/tokens/breakpoints.css';
@@ -25,24 +25,18 @@
   display: none;
 }
 
-/* 화면 틀(PageFrame)은 머리·바닥글과 함께 늘 셸 칸 전부를 차지하고 같은 좌우 여백을 둔다. 그래서 로고와 화면 제목의 왼쪽 끝이
-   어느 화면·어느 창 폭에서나 한 세로줄이다(#305). 상한은 머리 줄(틀의 첫 자식 — 제목·빵부스러기·도구) 아래 내용 덩이에만 걸고 그 덩이만 가운데에 세운다 — 틀째
-   가운데로 보내면 폭 종류만큼 제목이 옆으로 튄다(#569, screen-system §4). 폭 종류는 화면이 PageFrame의 width로 고르고,
-   숫자는 eatbid.css 토큰만 쓴다. 화면이 mx-auto·max-w-로 틀을 다시 짓지 않는다(#240). */
-/* 틀을 세 줄(full·content·full)로 나눈다. 첫 자식(머리 줄)은 full 전부에 서서 x가 고정되고, 나머지는 가운데 content 줄에 서서
-   폭 종류의 상한에서 멈춘다. 내용 자식이 스스로 `max-w-read`처럼 더 좁게 묶으면 content 줄의 왼쪽에 붙는다 — 자식마다 따로
-   가운데로 보내면 좁은 칸만 홀로 가운데로 떠 제목과 어긋난다. 옆 줄 사이 간격은 0이어야 해서 column-gap은 층 밖에 두어 화면의
-   `gap-*` 클래스(utilities 층)보다 앞서게 한다. 행 간격은 화면이 `gap-*`로 고른다. */
-[data-page-frame] {
-  grid-template-columns:
-    [full-start] minmax(0, 1fr)
-    [content-start] minmax(0, var(--page-content-max))
-    [content-end] minmax(0, 1fr)
-    [full-end];
-  column-gap: 0;
-}
-/* components 층에 둔다 — 층 밖에 두면 utilities보다 앞서 화면이 고른 클래스를 덮는다. */
+/* 화면 틀(PageFrame)은 머리·바닥글과 함께 늘 셸 칸 전부를 차지하고 같은 좌우 여백을 둔다. 틀 안은 폭 종류의 상한을 가진 한 줄
+   grid이고 머리 줄(제목·도구)과 내용이 모두 그 줄에 왼쪽(로고 x)부터 선다. 그래서 어느 화면·어느 창 폭에서나 로고·화면 제목·
+   내용의 왼쪽 끝이 한 세로줄이고, 제목 옆 기준 시각·검색도 내용의 오른쪽 끝에 맞는다(#305, #569).
+   가이드 P16 A안은 상한 걸린 내용을 가운데로 보내지만 그것은 셸 전폭의 흰 판이 제목과 내용을 한 덩이로 묶어 줄 때 맞는 꼴이다.
+   eatbid는 바탕 위에 카드만 떠 있어, 가운데로 보내면 제목과 내용이 두 덩이로 갈라진다(독립 리뷰 2026-12-10). 남는 폭은 오른쪽
+   바탕으로 둔다. 폭 종류는 화면이 PageFrame의 width로 고르고 숫자는 eatbid.css 토큰만 쓴다. 화면이 mx-auto·max-w-로 틀을 다시
+   짓지 않는다(#240).
+   components 층에 두어 화면이 className으로 준 grid 칸이 있으면 그것이 이긴다(틀의 기본값일 뿐 화면 배치를 빼앗지 않는다). */
 @layer components {
+  [data-page-frame] {
+    grid-template-columns: minmax(0, var(--page-content-max));
+  }
   [data-page-frame='narrow'] {
     --page-content-max: var(--container-narrow);
   }
@@ -51,13 +45,6 @@
   }
   [data-page-frame='fill'] {
     --page-content-max: var(--container-fill);
-  }
-  [data-page-frame] > * {
-    grid-column: content;
-    min-width: 0;
-  }
-  [data-page-frame] > :first-child {
-    grid-column: full;
   }
 }
 

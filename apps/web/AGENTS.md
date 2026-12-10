@@ -165,7 +165,7 @@
 - 글자는 네 단(`text-label`·`text-body`·`text-title`·`text-value`)이고 첫 방문 랜딩만 제목 두 단(`text-headline`·`text-display`)을 더 쓴다. 반경은 셋(`rounded-chip`·`rounded-control`·`rounded-panel`)이다.
   `text-[Npx]`와 `w-[Npx]`·`max-w-[…]` 같은 임의 값을 새로 쓰지 않는다.
 - 화면은 `PageFrame`·`PageHeader`(`@/shared/ui/page-frame`)로 시작하고 뼈대도 같은 틀을 쓴다. 폭은 `width`(`narrow`·`wide`·`fill`)
-  하나로 고르고 기본값은 없다. 틀의 첫 자식이 머리 줄이며 상한 밖에 남고, 나머지 내용의 상한·가운데 정렬은 shell CSS가 정한다
+  하나로 고르고 기본값은 없다. 머리 줄과 내용은 같은 상한에서 왼쪽에 붙고, 그 상한은 shell CSS가 정한다
   (screen-system §4). page·layout·`*-frame` 파일에서 `max-w-*`·`mx-auto`·`w-[Npx]`로 폭을 손으로 정하지 않는다. 누르는 것은 `Button` 또는
   `pressable`, 토스트는 `@/shared/ui/notify`, 숫자 표기는 `@/shared/lib/number-format`만 쓴다.
 - 옛 위반은 폴더 꼴과 같은 기준 목록에서 줄어들기만 한다. 화면 글은 `pnpm copy:lint`가 따로 본다.

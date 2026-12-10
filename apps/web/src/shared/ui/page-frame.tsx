@@ -26,9 +26,9 @@ type PageFrameProps = {
 };
 
 /**
- * 틀은 늘 셸 칸 전부를 차지하고 위 머리와 같은 좌우 여백을 둔다. 그래서 화면 제목의 왼쪽 끝은 어느 화면에서나 로고와 한
- * 세로줄이다. 상한과 가운데 정렬은 제목 줄 아래 내용에만 `data-page-frame`을 읽는 shell CSS가 건다(workspace-layout.css).
- * 첫 자식이 머리 줄(`PageHeader`, 또는 제목을 빵부스러기·도구와 함께 묶은 줄)이고 그 줄만 상한 밖에 남는다.
+ * 틀은 늘 셸 칸 전부를 차지하고 위 머리와 같은 좌우 여백을 둔다. 틀 안의 머리 줄과 내용은 폭 종류의 상한에서 함께 멈추고 왼쪽에
+ * 붙는다 — 화면 제목·내용의 왼쪽 끝이 어느 화면에서나 로고와 한 세로줄이다. 상한은 `data-page-frame`을 읽는 shell CSS가
+ * 건다(workspace-layout.css).
  */
 export function PageFrame({ labelledBy, width, children, slot, className }: PageFrameProps) {
   return (

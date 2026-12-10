@@ -10,8 +10,8 @@ import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/ses
 
 test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
 
-// 업무 셸(위 머리) 아래 화면을 폭 종류마다 하나 이상 넣는다. narrow는 약관·방침, wide는 결과·넣을 공고·성적·학교, fill은
-// 심화 분석·공고 상세다. 운영 화면은 왼쪽 메뉴가 있는 다른 셸이라 제목 x를 같은 줄로 대지 않는다.
+// 업무 셸(위 머리) 아래 화면을 폭 종류마다 넣는다. narrow는 약관·방침, wide는 결과·넣을 공고·성적·학교, fill은 심화 분석·공고 상세다.
+// 운영 화면은 왼쪽 메뉴가 있는 다른 셸이라 제목 x를 같은 줄로 대지 않는다.
 const ROUTES = [
   '/terms',
   '/privacy',
@@ -24,7 +24,7 @@ const ROUTES = [
 ] as const;
 
 // 상한 숫자는 eatbid.css 토큰과 같아야 한다. 토큰이 사라지거나 바뀌면 이 단언이 먼저 깨진다.
-const CONTENT_CAP = { narrow: 1120, wide: 1760, fill: 2560 } as const;
+const CONTENT_CAP = { narrow: 672, wide: 1760, fill: 2560 } as const;
 
 const SIZES = [
   [1366, 768],
@@ -45,21 +45,27 @@ for (const [width, height] of SIZES) {
     const titleX = new Set<number>();
     for (const path of ROUTES) {
       await page.goto(path);
-      const frame = page.locator('[data-page-frame]');
+      // 이동을 빠르게 하려고 미리 받아 둔 다른 화면 사본이 DOM에 함께 있을 수 있어 보이는 본문 안에서만 찾는다.
+      const frame = page.locator('#main-content [data-page-frame]');
       await expect(frame.locator('h1')).toBeVisible();
+      // 화면이 스트리밍으로 다시 그려지는 순간 잡은 요소가 떨어져 나가면 계산값이 비어 NaN이 된다. 그려지기를 마친 뒤 잰다.
+      await page.waitForLoadState('networkidle');
       const measured = await frame.evaluate((element) => {
         const box = element.getBoundingClientRect();
         const style = getComputedStyle(element);
-        // 내용 폭은 브라우저가 푼 가운데 줄(content)의 폭이다. 자식이 스스로 더 좁게 묶은 칸은 폭 종류가 아니다.
-        const tracks = style.gridTemplateColumns.split(' ').map((value) => Number.parseFloat(value));
+        // 내용 폭은 브라우저가 푼 grid 한 줄의 폭이다. 자식이 스스로 더 좁게 묶은 칸은 폭 종류가 아니다.
+        // 계산된 값에서 px 숫자만 뽑아, 화면이 칸을 더 나눴다면 한 줄이 아니라는 것도 함께 잡는다.
+        const tracks = [...style.gridTemplateColumns.matchAll(/(-?[\d.]+)px/g)].map((match) => Number.parseFloat(match[1] ?? '0'));
         const inner = element.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
         const title = element.querySelector('h1')?.getBoundingClientRect();
+        const logo = document.querySelector('[data-slot="workspace-header-inner"]')?.firstElementChild?.getBoundingClientRect();
         return {
           kind: element.getAttribute('data-page-frame'),
           frame: `${Math.round(box.left)}:${Math.round(box.width)}`,
-          content: tracks.length === 3 ? Math.round(tracks[1] ?? 0) : null,
+          content: tracks.length === 1 ? Math.round(tracks[0] ?? 0) : null,
           inner: Math.round(inner),
           titleLeft: title === undefined ? null : Math.round(title.left),
+          logoLeft: logo === undefined ? null : Math.round(logo.left),
           overflow: document.documentElement.scrollWidth - window.innerWidth
         };
       });
@@ -72,6 +78,8 @@ for (const [width, height] of SIZES) {
       if (measured.content !== null) contentWidth.add(measured.content);
       if (measured.titleLeft !== null) titleX.add(measured.titleLeft);
       expect(measured.overflow, `${path} 가로 넘침`).toBeLessThanOrEqual(0);
+      // 로고·화면 제목의 왼쪽 끝이 한 세로줄이다(#305).
+      expect(measured.titleLeft, `${path} 로고와 제목 x`).toBe(measured.logoLeft);
     }
     expect([...frameBox], '틀 자리').toHaveLength(1);
     expect(contentWidth.size, `내용 폭 ${[...contentWidth].join('·')}`).toBeLessThanOrEqual(3);
