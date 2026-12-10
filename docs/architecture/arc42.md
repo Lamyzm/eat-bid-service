@@ -176,7 +176,8 @@ Application `AuctionRecord`는 내부 read port이지 public wire DTO가 아니�
 ### 열린 공고 갱신
 
 ADR 0115(Accepted, 조각별로 구현 중)에 따라 새 공고는 2분마다 도는 감시 줄 `watch`가 같은 단계로 반영하고, 발행 활성화가 DB에 사건을 적고, 그 사건이
-제출하는 별도 Workflow가 그 공고의 값과 사업장 파생값을 잇는다. 아래는 정시 수집 회차의 단계다.
+제출하는 별도 Workflow가 그 공고의 값과 사업장 파생값을 잇는다. 값은 값 받는 업체마다 전국 열린 하한 90% 공고 전부에 미리 계산하고(2026-12-11 개정, 결정 13~17),
+분석은 전국 어느 참가제한지역이든 고를 수 있다(결정 18). 아래는 정시 수집 회차의 단계다.
 
 1. CronWorkflow가 `poll-open` Workflow를 만든다.
 2. discover가 request unit과 기대 건수를 기록한다.
