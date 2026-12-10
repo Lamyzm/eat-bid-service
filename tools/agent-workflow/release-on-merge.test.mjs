@@ -55,17 +55,18 @@ test("마이그레이션 자동 반영을 끄면 안전한 마이그레이션도
   assert.equal(judgeAutoRelease({ migrationsEnabled: false, validation: GREEN }).action, "release");
 });
 
-test("마이그레이션 변경 목록에서 새 SQL은 적용 순서로 읽고, 이미 있던 SQL을 고친 것은 따로 센다", () => {
+test("마이그레이션 변경 목록에서 새 SQL은 적용 순서로 읽고, 이미 있던 SQL을 고친 것은 따로 센다 — 입력은 git diff -z", () => {
   const read = [];
   const changes = collectMigrationChanges(
     [
-      "A\tpackages/db/drizzle/20991231000200_b/migration.sql",
-      "A\tpackages/db/drizzle/20991231000200_b/snapshot.json",
-      "A\tpackages/db/drizzle/20991231000100_a/migration.sql",
-      "M\tpackages/db/drizzle/20261209194005_value_check_replay/migration.sql",
-      "R100\tpackages/db/drizzle/20261209163642_old/migration.sql\tpackages/db/drizzle/20261209163642_renamed/migration.sql",
-      "M\tpackages/db/drizzle/20261209194005_value_check_replay/snapshot.json",
-    ].join("\n"),
+      "A", "packages/db/drizzle/20991231000200_b/migration.sql",
+      "A", "packages/db/drizzle/20991231000200_b/snapshot.json",
+      "A", "packages/db/drizzle/20991231000100_a/migration.sql",
+      "M", "packages/db/drizzle/20261209194005_value_check_replay/migration.sql",
+      "R100", "packages/db/drizzle/20261209163642_old/migration.sql", "packages/db/drizzle/20261209163642_renamed/migration.sql",
+      "M", "packages/db/drizzle/20261209194005_value_check_replay/snapshot.json",
+      "",
+    ].join("\0"),
     (path) => {
       read.push(path);
       return `-- ${path}`;
@@ -82,6 +83,20 @@ test("마이그레이션 변경 목록에서 새 SQL은 적용 순서로 읽고,
     "packages/db/drizzle/20261209163642_old/migration.sql",
   ]);
   assert.equal(changes.paths.length, 6);
+  assert.deepEqual(changes.unreadable, []);
+});
+
+test("한글 폴더 이름도 따옴표 없이 경로로 읽고, 읽지 못한 새 SQL은 unreadable로 남겨 판정기가 보류하게 한다", () => {
+  const changes = collectMigrationChanges(
+    ["A", "packages/db/drizzle/20991231000100_한글/migration.sql", "A", "packages/db/drizzle/20991231000200_b/migration.sql", ""].join("\0"),
+    (path) => {
+      if (path.includes("_b/")) throw new Error("없음");
+      return "select 1";
+    },
+  );
+
+  assert.deepEqual(changes.migrations.map(({ path }) => path), ["packages/db/drizzle/20991231000100_한글/migration.sql"]);
+  assert.deepEqual(changes.unreadable, ["packages/db/drizzle/20991231000200_b/migration.sql"]);
 });
 
 test("검증 증거가 없으면 보류한다", () => {

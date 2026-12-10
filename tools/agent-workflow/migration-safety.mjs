@@ -1,118 +1,22 @@
 /**
- * @module 책임: 직전 릴리스 이후 쌓인 마이그레이션 SQL을 문장 단위로 읽어 기계가 자동 반영해도 되는지(추가만 하는 변경)와
- * 사람이 운영 시험 뒤 반영해야 하는지(지우기·타입 바꾸기·기존 표 전체 훑기·대량 쓰기·판정 불가)를 결정적으로 가른다.
+ * @module 책임: 직전 릴리스 이후 쌓인 마이그레이션 SQL을 PostgreSQL 파서(libpg_query)의 AST로 읽어, 기계가 자동 반영해도 되는
+ * 추가만 하는 변경인지, 사람이 운영 시험 뒤 반영해야 하는 변경(지우기·이름·타입 바꾸기·행 고치기·큰 표 훑기·권한 회수·판정
+ * 불가)인지를 결정적으로 가른다.
  *
- * 왜 허용 목록인가: 잠금 재시도(ADR 0091) 뒤에 남는 위험은 두 가지다. 하나는 지운 것을 옛 server가 아직 쓰는 경우이고
- * (expand–contract의 contract 단계), 다른 하나는 잠금을 잡은 채 표 전체를 훑거나 다시 써서 앱을 몇 분씩 막는 경우다.
- * 둘 다 문장 모양으로 알 수 있으므로, 안전하다고 증명된 모양만 통과시키고 나머지는 모르는 것까지 전부 사람에게 넘긴다.
- * 표 크기는 보지 않는다. 운영 DB를 읽지 않고 저장소만으로 같은 답을 내야 재실행해도 판정이 바뀌지 않는다.
+ * 왜 허용 목록인가: 잠금 재시도(ADR 0091) 뒤에 남는 위험은 두 가지다. 지운 것을 옛 server가 아직 쓰는 경우(expand–contract의
+ * contract 단계)와, 잠금을 잡은 채 표 전체를 훑거나 다시 써서 앱을 몇 분씩 막는 경우다. 안전하다고 증명된 AST 모양만 통과시키고,
+ * 모르는 문장·모르는 하위 명령은 전부 사람에게 넘긴다. 정규식으로 SQL을 읽으면 E'\'' 문자열이나 `$$`가 든 식별자가 문장 경계를
+ * 속인다(2026-12-10 반증 리뷰). 그래서 운영과 같은 PostgreSQL 16 문법의 파서를 쓴다.
+ * 표 크기는 운영 DB에서 읽지 않는다. 저장소만으로 같은 답을 내야 재실행해도 판정이 바뀌지 않는다.
  * 분류 기준은 strong_migrations "Checks"와 GitLab "Avoiding downtime in migrations"의 위험 연산 목록을 따른다.
  */
-
-/** 주석을 지우고 따옴표·달러 인용 밖의 `;`로 문장을 나눈다. Drizzle의 `--> statement-breakpoint`도 주석으로 사라진다. */
-export function splitStatements(sqlText) {
-  const statements = [];
-  let current = "";
-  let index = 0;
-  while (index < sqlText.length) {
-    const rest = sqlText.slice(index);
-    if (rest.startsWith("--")) {
-      const end = sqlText.indexOf("\n", index);
-      index = end === -1 ? sqlText.length : end + 1;
-      current += " ";
-      continue;
-    }
-    if (rest.startsWith("/*")) {
-      const end = sqlText.indexOf("*/", index + 2);
-      index = end === -1 ? sqlText.length : end + 2;
-      current += " ";
-      continue;
-    }
-    const dollar = /^\$[A-Za-z_]*\$/u.exec(rest);
-    if (dollar) {
-      const end = sqlText.indexOf(dollar[0], index + dollar[0].length);
-      const stop = end === -1 ? sqlText.length : end + dollar[0].length;
-      current += sqlText.slice(index, stop);
-      index = stop;
-      continue;
-    }
-    const char = sqlText[index];
-    if (char === "'" || char === '"') {
-      let stop = index + 1;
-      while (stop < sqlText.length) {
-        if (sqlText[stop] === char && sqlText[stop + 1] === char) stop += 2;
-        else if (sqlText[stop] === char) break;
-        else stop += 1;
-      }
-      current += sqlText.slice(index, stop + 1);
-      index = stop + 1;
-      continue;
-    }
-    if (char === ";") {
-      if (current.trim()) statements.push(current.trim().replace(/\s+/gu, " "));
-      current = "";
-      index += 1;
-      continue;
-    }
-    current += char;
-    index += 1;
-  }
-  if (current.trim()) statements.push(current.trim().replace(/\s+/gu, " "));
-  return statements;
-}
-
-const NAME = String.raw`((?:"[^"]+"|[A-Za-z_][\w$]*)(?:\.(?:"[^"]+"|[A-Za-z_][\w$]*))?)`;
-
-/** `"core"."x"`·`core.x`·`x`를 같은 이름으로 본다. 스키마가 없으면 이름만 남긴다. */
-function tableName(raw) {
-  return raw.replaceAll('"', "").toLowerCase();
-}
-
-function matchName(statement, pattern) {
-  const match = new RegExp(pattern, "iu").exec(statement);
-  return match ? tableName(match[1]) : null;
-}
-
-/** 이번 묶음에서 새로 만든 표. 비어 있는 표라 훑기·쓰기·제약 추가가 앱을 막지 않는다. */
-export function createdTables(statements) {
-  const names = new Set();
-  for (const statement of statements) {
-    const name = matchName(statement, String.raw`^create\s+(?:unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?${NAME}`);
-    if (name) names.add(name);
-  }
-  return names;
-}
-
-/** 스키마를 뗀 끝 이름. `drop index "mart"."x"`와 `create index "x" on …`을 같은 색인으로 보려고 쓴다. */
-function lastName(qualified) {
-  return qualified.split(".").at(-1);
-}
-
-/**
- * 이번 묶음이 다시 만드는 객체. 지웠다가 같은 이름으로 다시 만드는 것은 교체라 옛 server가 잃는 것이 없다
- * (Drizzle은 CHECK 제약·view를 바꿀 때 drop 뒤 add를 낸다). 제약은 표까지 같아야 같은 것으로 본다.
- */
-export function recreatedObjects(statements) {
-  const objects = new Set();
-  for (const statement of statements) {
-    // Drizzle은 `drop constraint x, add constraint x check (…)`처럼 한 문장에 둘을 붙이기도 한다.
-    const table = matchName(statement, String.raw`^alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${NAME}`);
-    if (table !== null) {
-      for (const added of statement.matchAll(new RegExp(String.raw`\badd\s+constraint\s+${NAME}`, "giu"))) {
-        objects.add(`constraint:${table}:${tableName(added[1])}`);
-      }
-    }
-    const created = new RegExp(String.raw`^create\s+(?:or\s+replace\s+)?(?:unique\s+)?(view|index|trigger|function)\s+(?:if\s+not\s+exists\s+)?${NAME}`, "iu").exec(statement);
-    if (created) objects.add(`${created[1].toLowerCase()}:${lastName(tableName(created[2]))}`);
-  }
-  return objects;
-}
+import { loadModule, parseSync } from "libpg-query";
 
 /**
  * 표 전체를 훑거나 쓰는 연산을 자동 반영해도 되는 기존 표. 2026-12-10 운영 `pg_stat_user_tables` 실측에서 이 표들은 모두
  * 4만 행·5MB 아래였고, 그다음으로 큰 표(`mart.open_auction_snapshot`)부터는 5만7천 행·370MB 위로 크기가 크게 벌어진다.
  * `app`(사용자 작성 상태)·`monitoring`은 스키마 전체가 그 아래다. 목록에 없는 표는 크다고 보고 사람에게 넘긴다 —
- * 새로 커진 표를 놓치는 쪽보다 작은 표를 한 번 더 사람에게 보이는 쪽이 싸다.
+ * 새로 커진 표를 놓치는 쪽보다 작은 표를 한 번 더 사람에게 보이는 쪽이 싸다. 이름은 파서가 낸 그대로(따옴표 없는 이름은 소문자)다.
  */
 export const SMALL_SCHEMAS = new Set(["app", "monitoring"]);
 export const SMALL_TABLES = new Set([
@@ -129,94 +33,298 @@ export const SMALL_TABLES = new Set([
   "mart.build",
 ]);
 
-function isSmall(table) {
-  return SMALL_SCHEMAS.has(table.split(".")[0]) || SMALL_TABLES.has(table);
+const kindOf = (node) => (node && typeof node === "object" ? Object.keys(node)[0] : undefined);
+const bodyOf = (node) => node[kindOf(node)];
+const relationName = (rangeVar) => `${rangeVar.schemaname ?? "public"}.${rangeVar.relname}`;
+const isSmall = (table) => SMALL_SCHEMAS.has(table.split(".")[0]) || SMALL_TABLES.has(table);
+const stringsOf = (list) => (list ?? []).map((item) => item.String?.sval ?? "?");
+
+/** 지우는 객체의 이름(스키마.이름). 함수는 objname, 그 밖은 이름 목록이다. 이유 문구에만 쓴다. */
+function objectName(object) {
+  const parts = object.List?.items ?? object.ObjectWithArgs?.objname ?? (object.String ? [object] : []);
+  return parts.length > 0 ? stringsOf(parts).join(".") : kindOf(object);
 }
 
-const SAFE_CREATE = /^create\s+(?:schema|(?:unlogged\s+)?table|type|sequence|(?:or\s+replace\s+)?(?:view|function|procedure|trigger)|trigger|extension\s+if\s+not\s+exists)\b/iu;
-const SAFE_OTHER = /^(?:grant|revoke|comment\s+on|alter\s+(?:default\s+privileges|function|sequence|type\s+\S+\s+add\s+value))\b/iu;
-// 표 전체를 다시 쓰지 않는 기본값: 상수, 문자열, now() 계열. 그 밖의 함수 호출(gen_random_uuid 등)은 휘발성일 수 있어 다시 쓴다.
-const STABLE_DEFAULT = /\bdefault\s+(?:'[^']*'(?:::[\w\s"]+)?|-?\d+(?:\.\d+)?|true|false|null|now\(\)|current_timestamp|current_date)(?:\s|$|,)/iu;
-
-/** `alter table` 한 문장의 하위 명령을 판정한다. 새 표면 무엇이든 안전하다. */
-function judgeAlterTable(statement, context) {
-  const target = matchName(statement, String.raw`^alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${NAME}`);
-  if (target === null) return `판정할 수 없는 alter table: ${statement.slice(0, 80)}`;
-  if (context.fresh.has(target)) return null;
-  const body = statement.toLowerCase();
-  if (/\bdrop\s+column\b/u.test(body)) return `기존 표 ${target}에서 열을 지운다(옛 server가 아직 읽는다)`;
-  if (/\b(?:set\s+data\s+type|alter\s+column\s+\S+\s+type)\b/u.test(body)) return `기존 표 ${target}의 열 타입을 바꾼다(표 다시 쓰기)`;
-  if (/\brename\b/u.test(body)) return `기존 표 ${target}의 이름을 바꾼다(옛 server가 옛 이름을 쓴다)`;
-  if (/\b(?:attach|detach)\s+partition\b/u.test(body)) return `기존 표 ${target}의 파티션을 붙이거나 뗀다`;
-  const dropped = new RegExp(String.raw`\bdrop\s+constraint\s+(?:if\s+exists\s+)?${NAME}`, "iu").exec(statement);
-  if (dropped) {
-    if (!context.recreated.has(`constraint:${target}:${tableName(dropped[1])}`)) {
-      return `기존 표 ${target}에서 제약을 지운다(옛 server의 on conflict·무결성 가정이 깨질 수 있다)`;
-    }
-    // 교체다. 같은 문장에 붙은 add constraint의 훑기 판정은 아래에서 이어서 한다.
-    if (!/\badd\b/u.test(body)) return null;
+/** 표 전체를 다시 쓰지 않는 기본값: 상수(형 변환 포함)와 now()·CURRENT_TIMESTAMP 계열. 그 밖의 식은 휘발성일 수 있다. */
+function isStableDefault(expr) {
+  const kind = kindOf(expr);
+  if (kind === "A_Const") return true;
+  if (kind === "TypeCast") return isStableDefault(expr.TypeCast.arg);
+  if (kind === "SQLValueFunction") return true;
+  if (kind === "FuncCall") {
+    const name = stringsOf(expr.FuncCall.funcname).join(".");
+    return (name === "now" || name === "pg_catalog.now") && !(expr.FuncCall.args?.length);
   }
-  const large = !isSmall(target);
-  if (/\bset\s+not\s+null\b/u.test(body)) {
-    return large ? `큰 표 ${target}에 not null을 건다(잠금을 쥔 채 표 전체를 훑는다)` : null;
-  }
-  if (/\badd\s+constraint\b/u.test(body) || /\badd\s+(?:primary\s+key|unique|check|foreign\s+key|exclude)\b/u.test(body)) {
-    if (/\b(?:foreign\s+key|check)\b/u.test(body) && /\bnot\s+valid\b/u.test(body)) return null;
-    return large ? `큰 표 ${target}에 제약을 더한다(잠금을 쥔 채 표 전체를 확인한다. not valid로 더한 뒤 따로 validate)` : null;
-  }
-  if (/\badd\s+(?:column\s+)?/u.test(body)) {
-    if (/\b(?:serial|bigserial|smallserial)\b|\bgenerated\s+always\s+as\s*\(.*\)\s*stored\b|\bas\s+identity\b/u.test(body)) {
-      return `기존 표 ${target}에 다시 쓰기를 부르는 열을 더한다(serial·identity·stored generated)`;
-    }
-    if (/\bdefault\b/u.test(body) && !STABLE_DEFAULT.test(statement)) {
-      return `기존 표 ${target}에 휘발성일 수 있는 기본값 열을 더한다(표 다시 쓰기)`;
-    }
-    return null;
-  }
-  if (/\b(?:alter\s+column\s+\S+\s+(?:set|drop)\s+default|alter\s+column\s+\S+\s+drop\s+not\s+null|enable|disable|owner\s+to|set\s+\(|reset\s+\()/u.test(body)) return null;
-  return `판정할 수 없는 alter table: ${statement.slice(0, 80)}`;
+  return false;
 }
 
-/** 문장 하나를 판정한다. 안전하면 null, 아니면 사람이 읽을 이유. */
-export function judgeStatement(statement, context) {
-  const head = statement.toLowerCase();
-  if (/^alter\s+table\b/u.test(head)) return judgeAlterTable(statement, context);
-  if (/^create\s+(?:unique\s+)?index\b/u.test(head)) {
-    const target = matchName(statement, String.raw`\bon\s+(?:only\s+)?${NAME}`);
-    if (target !== null && context.fresh.has(target)) return null;
-    if (/\bconcurrently\b/u.test(head)) return "create index concurrently는 트랜잭션 안에서 돌 수 없다";
-    if (target !== null && isSmall(target)) return null;
-    return `큰 표 ${target ?? "?"}에 색인을 만든다(만드는 동안 쓰기가 막힌다)`;
+const SERIAL_TYPES = new Set(["serial", "serial4", "bigserial", "serial8", "smallserial", "serial2"]);
+
+/** 직전 릴리스까지의 마이그레이션에서 표마다 제약 이름의 종류와 만든 extension을 모은다. 교체·no-op 판정에 쓴다. */
+function priorCatalog(priorStatements) {
+  const constraints = new Map();
+  const extensions = new Set();
+  for (const node of priorStatements) {
+    const kind = kindOf(node);
+    const body = bodyOf(node);
+    if (kind === "CreateStmt") {
+      const table = relationName(body.relation);
+      for (const element of body.tableElts ?? []) {
+        if (element.Constraint?.conname) constraints.set(`${table}:${element.Constraint.conname}`, element.Constraint.contype);
+      }
+    } else if (kind === "AlterTableStmt") {
+      const table = relationName(body.relation);
+      for (const { AlterTableCmd: cmd } of body.cmds ?? []) {
+        if (cmd?.subtype === "AT_AddConstraint" && cmd.def?.Constraint?.conname) {
+          constraints.set(`${table}:${cmd.def.Constraint.conname}`, cmd.def.Constraint.contype);
+        } else if (cmd?.subtype === "AT_DropConstraint") {
+          constraints.delete(`${table}:${cmd.name}`);
+        }
+      }
+    } else if (kind === "CreateExtensionStmt") {
+      extensions.add(body.extname);
+    }
   }
-  if (SAFE_CREATE.test(head) || SAFE_OTHER.test(head)) return null;
-  const drop = new RegExp(String.raw`^drop\s+(view|index|trigger|function)\s+(?:if\s+exists\s+)?${NAME}`, "iu").exec(statement);
-  if (drop && context.recreated.has(`${drop[1].toLowerCase()}:${lastName(tableName(drop[2]))}`)) return null;
-  if (/^drop\b/u.test(head)) return `지운다: ${statement.slice(0, 80)}`;
-  if (/^truncate\b/u.test(head)) return `행을 모두 지운다: ${statement.slice(0, 80)}`;
-  const write = new RegExp(String.raw`^(insert\s+into|update|delete\s+from)\s+(?:only\s+)?${NAME}`, "iu").exec(statement);
-  if (write) {
-    const target = tableName(write[2]);
-    if (context.fresh.has(target)) return null;
-    // 지우기·고쳐 쓰기는 크기와 무관하게 되돌릴 수 없다. 더하기만 작은 표에 허용한다(account_pass 이력 채우기 같은 것).
-    if (!/^insert/u.test(head)) return `기존 표 ${target}의 행을 고치거나 지운다(되돌릴 수 없다)`;
-    if (isSmall(target) || (/\bvalues\b/u.test(head) && !/\bselect\b/u.test(head))) return null;
-    return `큰 표 ${target}에 대량으로 쓴다(backfill은 마이그레이션 밖에서 나눠 한다)`;
-  }
-  return `판정할 수 없는 문장: ${statement.slice(0, 80)}`;
+  return { constraints, extensions };
 }
 
 /**
- * 대기 마이그레이션 묶음을 판정한다. `migrations`는 적용 순서대로 `{ path, sql }`이고, `modifiedExisting`은 직전 릴리스에
- * 이미 있던 마이그레이션 파일 중 바뀌거나 지워진 경로다(운영에 이미 적용된 SQL을 고치면 운영과 저장소가 갈라진다).
+ * 이 묶음에서 지금 문장부터 다시 더하는 제약(표:이름 → 종류). 옛것과 같은 이름·같은 종류로 다시 더하면 교체다 — 옛 server는
+ * 제약을 이름으로 부르므로(`on conflict on constraint …`) 이름과 종류가 같으면 계속 돈다. 종류가 바뀌면(PK → CHECK) 교체가 아니다.
  */
-export function judgeMigrationSafety({ migrations, modifiedExisting = [] }) {
-  const reasons = modifiedExisting.map((path) => `이미 릴리스된 마이그레이션을 고쳤다: ${path}`);
-  const statements = migrations.flatMap(({ path, sql }) => splitStatements(sql).map((statement) => ({ path, statement })));
-  const texts = statements.map(({ statement }) => statement);
-  const context = { fresh: createdTables(texts), recreated: recreatedObjects(texts) };
-  for (const { path, statement } of statements) {
-    const reason = judgeStatement(statement, context);
-    if (reason) reasons.push(`${path}: ${reason}`);
+function laterConstraints(statements, fromIndex) {
+  const constraints = new Map();
+  for (const node of statements.slice(fromIndex)) {
+    if (kindOf(node) !== "AlterTableStmt") continue;
+    const table = relationName(node.AlterTableStmt.relation);
+    for (const { AlterTableCmd: cmd } of node.AlterTableStmt.cmds ?? []) {
+      const constraint = cmd?.subtype === "AT_AddConstraint" ? cmd.def?.Constraint : undefined;
+      if (constraint?.conname) constraints.set(`${table}:${constraint.conname}`, constraint.contype);
+    }
   }
+  return constraints;
+}
+
+/** 열 하나를 기존 표에 더할 때의 판정. 표를 다시 쓰거나 훑거나 실패할 모양이면 이유를 낸다. */
+function judgeAddColumn(table, column, large) {
+  const typeName = stringsOf(column.typeName?.names).at(-1);
+  if (SERIAL_TYPES.has(typeName)) return `기존 표 ${table}에 serial 열을 더한다(표 다시 쓰기)`;
+  const constraints = (column.constraints ?? []).map((item) => item.Constraint);
+  const hasDefault = constraints.some((c) => c.contype === "CONSTR_DEFAULT");
+  for (const constraint of constraints) {
+    switch (constraint.contype) {
+      case "CONSTR_DEFAULT":
+        if (!isStableDefault(constraint.raw_expr)) return `기존 표 ${table}에 휘발성일 수 있는 기본값 열을 더한다(표 다시 쓰기)`;
+        break;
+      case "CONSTR_NULL":
+        break;
+      case "CONSTR_NOTNULL":
+        if (!hasDefault) return `기존 표 ${table}에 기본값 없는 not null 열을 더한다(행이 있으면 실패한다)`;
+        break;
+      case "CONSTR_IDENTITY":
+      case "CONSTR_GENERATED":
+        return `기존 표 ${table}에 identity·generated 열을 더한다(표 다시 쓰기)`;
+      case "CONSTR_CHECK":
+      case "CONSTR_FOREIGN":
+      case "CONSTR_UNIQUE":
+      case "CONSTR_PRIMARY":
+        if (large) return `큰 표 ${table}에 제약 붙은 열을 더한다(잠금을 쥔 채 표 전체를 확인하거나 색인을 만든다)`;
+        break;
+      default:
+        return `기존 표 ${table}에 판정할 수 없는 열 제약(${constraint.contype})을 더한다`;
+    }
+  }
+  return null;
+}
+
+/** `ALTER TABLE` 하나를 하위 명령마다 판정한다. 모르는 하위 명령이 하나라도 있으면 사람에게 넘긴다. */
+function judgeAlterTable(body, context, index) {
+  if (body.objtype !== "OBJECT_TABLE") return [`표가 아닌 객체를 고친다(${body.objtype})`];
+  const table = relationName(body.relation);
+  if (context.fresh.has(table)) return [];
+  const large = !isSmall(table);
+  const reasons = [];
+  for (const { AlterTableCmd: cmd } of body.cmds ?? []) {
+    switch (cmd?.subtype) {
+      case "AT_AddColumn": {
+        const reason = judgeAddColumn(table, cmd.def.ColumnDef, large);
+        if (reason) reasons.push(reason);
+        break;
+      }
+      case "AT_ColumnDefault":
+      case "AT_DropNotNull":
+        break;
+      case "AT_SetNotNull":
+        if (large) reasons.push(`큰 표 ${table}에 not null을 건다(잠금을 쥔 채 표 전체를 훑는다)`);
+        break;
+      case "AT_AddConstraint": {
+        const constraint = cmd.def.Constraint;
+        const notValid = constraint.skip_validation && ["CONSTR_CHECK", "CONSTR_FOREIGN"].includes(constraint.contype);
+        if (large && !notValid) reasons.push(`큰 표 ${table}에 제약을 더한다(잠금을 쥔 채 표 전체를 확인한다. not valid로 더한 뒤 따로 validate)`);
+        break;
+      }
+      case "AT_ValidateConstraint":
+        if (large) reasons.push(`큰 표 ${table}의 제약을 확인한다(트랜잭션이 끝날 때까지 표 전체를 훑는다)`);
+        break;
+      case "AT_DropConstraint": {
+        const key = `${table}:${cmd.name}`;
+        const before = context.prior.constraints.get(key);
+        const replaced = before !== undefined && laterConstraints(context.statements, index).get(key) === before && cmd.behavior !== "DROP_CASCADE";
+        if (!replaced) reasons.push(`기존 표 ${table}에서 제약 ${cmd.name}을 지운다(옛 server의 on conflict·무결성 가정이 깨질 수 있다)`);
+        break;
+      }
+      case "AT_AttachPartition":
+      case "AT_DetachPartition":
+        reasons.push(`기존 표 ${table}에 파티션을 붙이거나 뗀다`);
+        break;
+      case "AT_DropColumn":
+        reasons.push(`기존 표 ${table}에서 열 ${cmd.name}을 지운다(옛 server가 아직 읽는다)`);
+        break;
+      case "AT_AlterColumnType":
+        reasons.push(`기존 표 ${table}의 열 ${cmd.name} 타입을 바꾼다(표 다시 쓰기)`);
+        break;
+      default:
+        reasons.push(`기존 표 ${table}에 판정할 수 없는 하위 명령 ${cmd?.subtype}을 쓴다`);
+    }
+  }
+  return reasons;
+}
+
+/**
+ * view 하나를 지우고 이 묶음 뒤쪽에서 같은 이름으로 다시 만드는가. Drizzle은 view 정의를 바꿀 때 drop 뒤 create를 내며, 한
+ * 트랜잭션이라 옛 server에게 view가 없는 순간은 보이지 않는다. 여러 객체를 한 번에 지우거나 cascade로 딸린 것까지 지우면 교체가 아니다.
+ */
+function isRecreatedView(body, context, index) {
+  if (body.removeType !== "OBJECT_VIEW" || body.behavior === "DROP_CASCADE" || body.objects?.length !== 1) return false;
+  const name = stringsOf(body.objects[0].List?.items);
+  const target = (name.length === 1 ? ["public", ...name] : name).join(".");
+  return context.statements
+    .slice(index + 1)
+    .some((node) => kindOf(node) === "ViewStmt" && relationName(node.ViewStmt.view) === target);
+}
+
+/** 원본 표를 모두 모은다. `INSERT … SELECT`가 큰 표를 읽는지 보려고 쓴다. */
+function sourceRelations(node, found = []) {
+  if (Array.isArray(node)) {
+    for (const item of node) sourceRelations(item, found);
+  } else if (node && typeof node === "object") {
+    if (node.RangeVar) found.push(relationName(node.RangeVar));
+    for (const value of Object.values(node)) sourceRelations(value, found);
+  }
+  return found;
+}
+
+function judgeInsert(body, context) {
+  const target = relationName(body.relation);
+  if (body.onConflictClause?.action === "ONCONFLICT_UPDATE" && !context.fresh.has(target)) {
+    return [`기존 표 ${target}의 행을 고친다(on conflict do update, 되돌릴 수 없다)`];
+  }
+  const large = sourceRelations(body.selectStmt).filter((source) => !context.fresh.has(source) && !isSmall(source));
+  if (large.length > 0) return [`큰 표 ${[...new Set(large)].join(", ")}를 읽어 넣는다(backfill은 마이그레이션 밖에서 나눠 한다)`];
+  return [];
+}
+
+function judgeGrant(body) {
+  if (!body.is_grant) return ["권한을 회수한다(옛 server와 새 server의 읽기·쓰기가 막힐 수 있다)"];
+  if (body.grant_option) return ["grant option을 준다(권한 위임)"];
+  return [];
+}
+
+/** 문장 하나의 이유 목록. 비었으면 자동 반영해도 된다. 새로 만든 표는 `context.fresh`에 더한다. */
+function judgeNode(node, context, index) {
+  const kind = kindOf(node);
+  const body = bodyOf(node);
+  switch (kind) {
+    case "CreateSchemaStmt":
+    case "CreateEnumStmt":
+    case "CompositeTypeStmt":
+    case "CreateDomainStmt":
+    case "CreateSeqStmt":
+    case "CommentStmt":
+      return [];
+    case "CreateFunctionStmt":
+      // 이미 있는 함수를 바꾸면 그 함수를 부르는 트리거·질의의 뜻이 옛 server 아래서 바뀐다.
+      return body.replace ? [`함수를 바꾼다(${stringsOf(body.funcname).join(".")}, 기존 트리거·질의의 동작이 바뀔 수 있다)`] : [];
+    case "CreateStmt": {
+      const table = relationName(body.relation);
+      if (body.partbound) return [`기존 표의 파티션을 만든다(${table})`];
+      if (!body.if_not_exists) context.fresh.add(table);
+      return [];
+    }
+    case "ViewStmt":
+      // 새 view, 또는 열을 끝에만 더할 수 있는 create or replace(PostgreSQL이 강제한다)다.
+      return [];
+    case "IndexStmt": {
+      const table = relationName(body.relation);
+      if (body.concurrent) return ["create index concurrently는 트랜잭션 안에서 돌 수 없다"];
+      if (context.fresh.has(table) || isSmall(table)) return [];
+      return [`큰 표 ${table}에 색인을 만든다(만드는 동안 쓰기가 막힌다)`];
+    }
+    case "CreateTrigStmt": {
+      const table = relationName(body.relation);
+      return context.fresh.has(table) ? [] : [`기존 표 ${table}에 트리거를 단다(옛 server의 쓰기 의미가 바뀐다)`];
+    }
+    case "AlterTableStmt":
+      return judgeAlterTable(body, context, index);
+    case "AlterEnumStmt":
+      return body.oldVal ? ["enum 값 이름을 바꾼다(옛 server가 옛 값을 쓴다)"] : [];
+    case "GrantStmt":
+      return judgeGrant(body);
+    case "AlterDefaultPrivilegesStmt":
+      return judgeGrant(body.action.GrantStmt);
+    case "CreateExtensionStmt":
+      return body.if_not_exists && context.prior.extensions.has(body.extname)
+        ? []
+        : [`extension ${body.extname}을 새로 만든다(migrator 권한·운영 이미지에 있는지 사람이 본다)`];
+    case "InsertStmt":
+      return judgeInsert(body, context);
+    case "UpdateStmt":
+    case "DeleteStmt": {
+      const target = relationName(body.relation);
+      return context.fresh.has(target) ? [] : [`기존 표 ${target}의 행을 고치거나 지운다(되돌릴 수 없다)`];
+    }
+    case "DropStmt":
+      if (isRecreatedView(body, context, index)) return [];
+      return [`지운다(${body.removeType}: ${(body.objects ?? []).map(objectName).join(", ")})`];
+    case "RenameStmt":
+      return [`이름을 바꾼다(${body.renameType}, 옛 server가 옛 이름을 쓴다)`];
+    case "TruncateStmt":
+      return ["행을 모두 지운다(truncate)"];
+    default:
+      return [`판정할 수 없는 문장(${kind})`];
+  }
+}
+
+/** SQL 하나를 문장 AST 목록으로 읽는다. 읽지 못하면 null이다. */
+function parseStatements(sql) {
+  try {
+    return (parseSync(sql).stmts ?? []).map((entry) => entry.stmt);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 대기 마이그레이션 묶음을 판정한다. `migrations`는 적용 순서대로 `{ path, sql }`이고, `priorSql`은 직전 릴리스까지 있던
+ * 마이그레이션 SQL 목록(교체·no-op 판정용), `modifiedExisting`은 직전 릴리스에 이미 있던 `migration.sql` 중 바뀌거나 지워지거나
+ * 옮겨진 경로, `unreadable`은 목록에는 있는데 내용을 읽지 못한 `migration.sql` 경로다.
+ */
+export async function judgeMigrationSafety({ migrations, priorSql = [], modifiedExisting = [], unreadable = [] }) {
+  await loadModule();
+  const reasons = [
+    ...modifiedExisting.map((path) => `이미 릴리스된 마이그레이션을 고쳤다: ${path}`),
+    ...unreadable.map((path) => `마이그레이션 SQL을 읽지 못했다: ${path}`),
+  ];
+  const prior = priorCatalog(priorSql.flatMap((sql) => parseStatements(sql) ?? []));
+  const statements = [];
+  for (const { path, sql } of migrations) {
+    const parsed = parseStatements(sql);
+    if (parsed === null) reasons.push(`${path}: PostgreSQL 16 문법으로 읽지 못했다`);
+    else statements.push(...parsed.map((node) => ({ path, node })));
+  }
+  const context = { fresh: new Set(), prior, statements: statements.map(({ node }) => node) };
+  statements.forEach(({ path, node }, index) => {
+    for (const reason of judgeNode(node, context, index)) reasons.push(`${path}: ${reason}`);
+  });
   return { safe: reasons.length === 0, reasons };
 }

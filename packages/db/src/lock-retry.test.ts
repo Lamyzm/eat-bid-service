@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { milliseconds, minutes, seconds, Temporal, toMilliseconds, type Clock } from "@eatbid/domain";
 
-import { migrationLockRetryPolicy, withLockRetries, type LockRetryPolicy } from "./lock-retry";
+import {
+  LockRetryDeferredPastDeadline,
+  migrationLockRetryPolicy,
+  withLockRetries,
+  type LockRetryPolicy,
+} from "./lock-retry";
 
 /** 쉬는 만큼 시계를 앞으로 미는 가짜 시계. 실제로 기다리지 않고 마감 계산만 본다. */
 function steppingClock() {
@@ -126,5 +131,73 @@ describe("잠금 재시도 정책", () => {
     );
 
     expect(result).toBe("applied");
+  });
+
+  test("첫 시도 전에는 백업을 묻지 않고, 잠금에 한 번 막힌 뒤에만 백업이 끝날 때까지 줄에 서지 않고 기다린다", async () => {
+    const { clock, wait } = steppingClock();
+    const lines: string[] = [];
+    const attempts: number[] = [];
+    let asked = 0;
+    const backupFor = 3;
+
+    await withLockRetries(
+      {
+        policy,
+        clock,
+        wait,
+        log: (line) => lines.push(line),
+        deferWhile: async () => {
+          asked += 1;
+          return asked <= backupFor ? "백업(pg_dump)이 표 잠금을 쥐고 있다" : null;
+        },
+      },
+      async (attempt) => {
+        attempts.push(attempt);
+        if (attempt === 1) throw lockTimeout();
+      },
+    );
+
+    expect(attempts).toEqual([1, 2]);
+    expect(asked).toBe(backupFor + 1);
+    expect(lines.map((line) => JSON.parse(line).event)).toEqual([
+      "migration_lock_retry",
+      "migration_deferred",
+      "migration_deferred",
+      "migration_deferred",
+      "migration_lock_acquired",
+    ]);
+  });
+
+  test("백업이 마감까지 끝나지 않으면 더 시도하지 않고 마감 초과로 실패한다", async () => {
+    const { clock, wait } = steppingClock();
+    const lines: string[] = [];
+    let calls = 0;
+
+    const error = await withLockRetries(
+      { policy, clock, wait, log: (line) => lines.push(line), deferWhile: async () => "백업(pg_dump)이 표 잠금을 쥐고 있다" },
+      async () => {
+        calls += 1;
+        throw lockTimeout();
+      },
+    ).then(() => undefined, (thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(LockRetryDeferredPastDeadline);
+    expect(calls).toBe(1);
+    expect(JSON.parse(lines.at(-1)!)).toMatchObject({ level: "error", event: "migration_lock_retry_exhausted" });
+  });
+
+  test("백업 여부를 묻다 실패하면 미루지 않고 그대로 다시 시도한다", async () => {
+    const { clock, wait } = steppingClock();
+    let calls = 0;
+
+    await withLockRetries(
+      { policy, clock, wait, log: () => {}, deferWhile: async () => { throw new Error("permission denied"); } },
+      async () => {
+        calls += 1;
+        if (calls === 1) throw lockTimeout();
+      },
+    );
+
+    expect(calls).toBe(2);
   });
 });

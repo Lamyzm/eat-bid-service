@@ -563,8 +563,9 @@ main 병합
   `main` 병합마다 판정한다.
   - 그 tree의 검증 증거가 있고, 직전 릴리스 태그 이후 새로 더한 `migration.sql`이 모두 자동 반영 가능한 모양이면 다음
     patch 태그를 만들고 그 태그 ref에서 `build.yml`을 `workflow_dispatch`로 부른다. 모양 판정은
-    `tools/agent-workflow/migration-safety.mjs`가 소유한다. 새 객체, 새 표에 대한 모든 것, 기존 표에 열 더하기(상수·`now()`
-    기본값), `NOT VALID` 제약, 같은 이름으로 다시 만드는 교체, 작은 표(`app`·`monitoring`과 적어 둔 기준 표)의 훑기는 자동이다.
+    `tools/agent-workflow/migration-safety.mjs`가 PostgreSQL 실제 파서(`libpg-query`)의 AST로 소유한다. 새 객체, 새 표에 대한
+    모든 것, 기존 표에 열 더하기(상수·`now()` 기본값), `NOT VALID` 제약, 같은 이름·같은 종류의 제약 교체와 view 다시 만들기,
+    작은 표(`app`·`monitoring`과 적어 둔 기준 표)의 훑기는 자동이다. 모르는 문장·하위 명령은 사람에게 간다.
   - 지우기·이름 바꾸기·타입 바꾸기·행 고치기·큰 표 훑기·판정할 수 없는 문장이 있거나, 이미 릴리스된 `migration.sql`을 고쳤거나,
     검증 증거가 없으면 issue "자동 릴리스 보류: 사람이 릴리스할 병합이 있다"에 문장별 이유를 남기고 멈춘다. 사람은 아래 "사람이
     내는 마이그레이션 릴리스" 절차대로 `pnpm workflow:tag -- vX.Y.Z`로 그 릴리스를 낸다. 누적 변경을 보므로 그 뒤 병합도 함께
@@ -591,7 +592,9 @@ main 병합
   ACCESS SHARE를 쥐는 동안 ALTER가 실패했고, Drizzle이 대기 마이그레이션을 한 트랜잭션으로 적용하므로 같이 대기하던 것까지
   모두 되감겼다.
   - 지금은 `packages/db/src/lock-retry.ts`가 시도당 `lock_timeout` 2초로 시도한다. 55P03이면 되감고 30초 쉰 뒤 처음부터 다시
-    한다. 첫 시도부터 55분(최대 120회)까지 계속한다. 잠금이 아닌 오류는 다시 하지 않는다. Job 시한은 65분이고, Argo CD는 sync
+    한다. 첫 시도부터 55분(최대 120회)까지 계속한다. 잠금이 아닌 오류는 다시 하지 않는다. 첫 시도가 막힌 뒤에는 pg_dump
+    세션(`application_name = 'pg_dump'`)이 표 잠금을 쥐는 동안 시도를 미룬다(`migration_deferred`). 백업 중의 시도는 확실히
+    실패하면서 앱 질의만 줄 세우기 때문이다. ADR 0085(CloudNativePG)로 pg_dump가 없어지면 이 대기 단계를 걷어 낸다. Job 시한은 65분이고, Argo CD는 sync
     시한이 없어(`controller.sync.timeout.seconds` 기본 0) 그동안 wave 2·3을 미룬다. 55분인 이유는 둘이다. 백업이 시작한 직후에
     동기화돼도 백업이 끝날 때까지 기다리고, 과거 기록 mart(07·12·16·20시 :40, 최장 13~15분 거래)가 바로 이어져도 기다린다.
     그러면서 다음 백업 전에 끝난다.

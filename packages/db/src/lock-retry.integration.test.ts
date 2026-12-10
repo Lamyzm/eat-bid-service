@@ -8,7 +8,7 @@ import { migrate as drizzleMigrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { milliseconds, seconds } from "@eatbid/domain";
 
-import { withLockRetries, type LockRetryPolicy } from "./lock-retry";
+import { backupHoldingLocksSql, withLockRetries, type LockRetryPolicy } from "./lock-retry";
 import { migrationClientOptions } from "./migrate";
 
 // 서버 통합 검사와 같은 고정 이미지다. 잠금 줄·트랜잭션 되감기는 실제 PostgreSQL만 증명할 수 있다.
@@ -82,8 +82,8 @@ function migrationFolder(second: string): string {
 }
 
 /** pg_dump처럼 거래 안에서 표에 ACCESS SHARE를 쥔다. 읽기만 하지만 ALTER(ACCESS EXCLUSIVE)와는 부딪힌다. */
-async function holdAccessShare() {
-  const holder = postgres(databaseUrl, { max: 1, onnotice: () => {}, connection: { application_name: "pg_dump" } });
+async function holdAccessShare(applicationName: string) {
+  const holder = postgres(databaseUrl, { max: 1, onnotice: () => {}, connection: { application_name: applicationName } });
   const reserved = await holder.reserve();
   await reserved`begin`;
   await reserved`lock table lock_target in access share mode`;
@@ -102,7 +102,11 @@ async function runMigrations(folder: string, policy: LockRetryPolicy, onAttempt:
   });
   const lines: string[] = [];
   try {
-    await withLockRetries({ policy, log: (line) => lines.push(line) }, async (attempt) => {
+    const deferWhile = async () => {
+      const [row] = await client.unsafe<Array<{ holding: boolean }>>(backupHoldingLocksSql);
+      return row?.holding ? "백업(pg_dump)이 표 잠금을 쥐고 있다" : null;
+    };
+    await withLockRetries({ policy, log: (line) => lines.push(line), deferWhile }, async (attempt) => {
       onAttempt(attempt);
       const result = await drizzleMigrate(drizzle({ client }), { migrationsFolder: folder });
       if (result) throw new Error(`Drizzle migrator initialization failed: ${result.exitCode}`);
@@ -133,8 +137,8 @@ const quickPolicy = (deadline: ReturnType<typeof seconds>): LockRetryPolicy => (
 });
 
 describe("migration 잠금 재시도 (실제 PostgreSQL)", () => {
-  test("백업이 표를 쥔 동안은 되감고 기다렸다가, 놓으면 대기 마이그레이션 전부를 한 번만 적용한다", async () => {
-    const release = await holdAccessShare();
+  test("백업이 표를 쥔 동안은 한 번 막힌 뒤 잠금 줄에 서지 않고 기다렸다가, 놓으면 대기 마이그레이션 전부를 한 번만 적용한다", async () => {
+    const release = await holdAccessShare("pg_dump");
     const releaseTimer = setTimeout(() => void release(), 1_500);
     const attempts: number[] = [];
 
@@ -146,11 +150,13 @@ describe("migration 잠금 재시도 (실제 PostgreSQL)", () => {
     clearTimeout(releaseTimer);
 
     expect(error).toBeUndefined();
-    expect(attempts.length).toBeGreaterThan(1);
+    // 첫 시도만 잠금 줄에 섰고, 그 뒤로는 pg_dump가 놓을 때까지 묻기만 했다.
+    expect(attempts).toEqual([1, 2]);
     const events = lines.map((line) => JSON.parse(line));
-    expect(events.slice(0, -1).every((event) => event.event === "migration_lock_retry" && event.level === "warn")).toBe(true);
-    expect(events.at(-1)).toMatchObject({ event: "migration_lock_acquired", attempt: attempts.length });
-    // 실패한 시도들이 첫째 마이그레이션의 insert를 남겼다면 행이 여럿이거나 journal이 어긋난다.
+    expect(events[0]).toMatchObject({ event: "migration_lock_retry", attempt: 1 });
+    expect(events.filter((event) => event.event === "migration_deferred").length).toBeGreaterThan(0);
+    expect(events.at(-1)).toMatchObject({ event: "migration_lock_acquired", attempt: 2 });
+    // 실패한 시도가 첫째 마이그레이션의 insert를 남겼다면 행이 여럿이거나 journal이 어긋난다.
     expect(await owner`select id from seed_target`).toEqual([{ id: 1 }]);
     expect((await owner`select name from drizzle.__drizzle_migrations order by id`).map((row) => row.name)).toEqual([
       "20990101000000_seed_target",
@@ -159,8 +165,48 @@ describe("migration 잠금 재시도 (실제 PostgreSQL)", () => {
     expect(await owner`select column_name from information_schema.columns where table_name = 'lock_target' and column_name = 'note'`).toHaveLength(1);
   }, 60_000);
 
+  test("백업이 아닌 거래가 표를 쥐면 되감고 다시 시도하다가, 놓으면 적용한다", async () => {
+    const release = await holdAccessShare("replay-writer");
+    const releaseTimer = setTimeout(() => void release(), 1_500);
+    const attempts: number[] = [];
+
+    const { lines, error } = await runMigrations(
+      migrationFolder("alter table lock_target add column note text;"),
+      quickPolicy(seconds(20)),
+      (attempt) => attempts.push(attempt),
+    );
+    clearTimeout(releaseTimer);
+
+    expect(error).toBeUndefined();
+    expect(attempts.length).toBeGreaterThan(2);
+    const events = lines.map((line) => JSON.parse(line));
+    expect(events.slice(0, -1).every((event) => event.event === "migration_lock_retry" && event.level === "warn")).toBe(true);
+    expect(events.at(-1)).toMatchObject({ event: "migration_lock_acquired", attempt: attempts.length });
+    expect(await owner`select id from seed_target`).toEqual([{ id: 1 }]);
+  }, 60_000);
+
+  test("새 표만 만드는 마이그레이션은 백업 중에도 기다리지 않고 바로 적용한다", async () => {
+    const release = await holdAccessShare("pg_dump");
+    const attempts: number[] = [];
+    let result;
+    try {
+      result = await runMigrations(
+        migrationFolder("create table other_target (id integer);"),
+        quickPolicy(seconds(20)),
+        (attempt) => attempts.push(attempt),
+      );
+    } finally {
+      await release();
+      await owner`drop table if exists other_target`;
+    }
+
+    expect(result.error).toBeUndefined();
+    expect(attempts).toEqual([1]);
+    expect(result.lines).toEqual([]);
+  }, 60_000);
+
   test("마감까지 잠금이 풀리지 않으면 마지막 잠금 오류로 실패하고 아무것도 적용하지 않는다", async () => {
-    const release = await holdAccessShare();
+    const release = await holdAccessShare("replay-writer");
     let result;
     const attempts: number[] = [];
     try {

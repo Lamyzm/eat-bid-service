@@ -8,7 +8,7 @@ import { migrate as drizzleMigrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { minutes, toMilliseconds } from "@eatbid/domain";
 
-import { migrationLockRetryPolicy, withLockRetries } from "./lock-retry.js";
+import { backupHoldingLocksSql, migrationLockRetryPolicy, withLockRetries } from "./lock-retry.js";
 import { createDiagnosticClient, withLockWaitDiagnostics } from "./lock-wait-diagnostics.js";
 import { seedAuctionItems } from "./seeds/auction-items.js";
 import { seedCodeSchemes } from "./seeds/code-schemes.js";
@@ -152,7 +152,14 @@ export async function migrate(): Promise<void> {
     // 잠금을 못 얻으면 대기 마이그레이션 전체가 되감기므로 쉬었다가 처음부터 다시 한다(ADR 0091). 시도마다 막은 세션을
     // 남긴다. 대기가 끝나면 차단 정보가 사라지므로 적용하는 동안 따로 표본을 뜬다.
     applyMigrations: async ({ orm, client, databaseUrl }, folder) => withLockRetries(
-      { policy: migrationLockRetryPolicy, log: console.error },
+      {
+        policy: migrationLockRetryPolicy,
+        log: console.error,
+        deferWhile: async () => {
+          const [row] = await client.unsafe<Array<{ holding: boolean }>>(backupHoldingLocksSql);
+          return row?.holding ? "백업(pg_dump)이 표 잠금을 쥐고 있다" : null;
+        },
+      },
       () => withLockWaitDiagnostics(
         {
           migrationClient: client,

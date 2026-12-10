@@ -49,11 +49,40 @@ export type LockRetryOptions = {
   readonly log: (line: string) => void;
   readonly clock?: Clock;
   readonly wait?: (duration: ElapsedMilliseconds) => Promise<void>;
+  /**
+   * 잠금에 한 번 막힌 뒤 다음 시도 전에 묻는다. 이유를 돌려주면 잠금 줄에 서지 않고 쉬었다가 다시 묻는다. 시도 횟수에는 세지 않지만 마감에는 센다.
+   * 백업(pg_dump)이 모든 표에 ACCESS SHARE를 쥔 동안에는 시도해 봐야 2초씩 남의 질의만 막고 실패하므로 아예 줄에 서지 않는다.
+   * 묻기 자체가 실패하면 미루지 않는다. 진단이 migration을 멈추면 고치려던 것보다 나쁘다.
+   */
+  readonly deferWhile?: () => Promise<string | null>;
 };
+
+export class LockRetryDeferredPastDeadline extends Error {
+  constructor(reason: string, elapsedSeconds: number) {
+    super(`migration을 마감까지 시작하지 못했다(${elapsedSeconds}초 동안 ${reason}). 잠금 대기 오류와 같게 다룬다.`);
+    this.name = "LockRetryDeferredPastDeadline";
+  }
+}
 
 function elapsedSince(clock: Clock, startedAt: ReturnType<Clock["now"]>): number {
   return clock.now().epochMilliseconds - startedAt.epochMilliseconds;
 }
+
+/**
+ * 지금 백업(pg_dump)이 표 잠금을 쥐고 있는지 본다. migrator처럼 권한이 낮은 역할도 남의 세션 `application_name`과 `pg_locks`는
+ * 읽을 수 있다(2026-12-10 postgres 16 실측: 다른 역할 세션의 state·query는 NULL이지만 application_name은 보인다). pg_dump는
+ * libpq 기본값으로 `application_name = 'pg_dump'`를 단다(우리 백업은 바꾸지 않는다, infra/base/workflows/db-backup.yaml).
+ */
+export const backupHoldingLocksSql = `
+  select exists (
+    select 1
+    from pg_stat_activity activity
+    join pg_locks lock on lock.pid = activity.pid
+    where activity.application_name = 'pg_dump'
+      and lock.locktype = 'relation'
+      and lock.granted
+  ) as holding
+`;
 
 /**
  * `attempt`를 잠금 실패가 나지 않을 때까지 정책 안에서 다시 부른다. 시도마다 JSON 한 줄을 남기고, 상한에 닿으면 마지막 잠금
@@ -77,7 +106,35 @@ export async function withLockRetries<T>(
     }
   };
 
+  const nextAttemptFits = () => elapsedSince(clock, startedAt) + toMilliseconds(policy.retryDelay)
+    + toMilliseconds(policy.attemptLockTimeout) <= toMilliseconds(policy.deadline);
+  const deferral = async (): Promise<string | null> => {
+    try {
+      return (await options.deferWhile?.()) ?? null;
+    } catch {
+      return null;
+    }
+  };
+
   for (let attemptNumber = 1; ; attemptNumber += 1) {
+    // 첫 시도는 묻지 않는다. 새 표만 만드는 마이그레이션은 pg_dump와 부딪히지 않으므로 백업 내내 기다릴 이유가 없다.
+    // 한 번 잠금에 막힌 뒤에만 백업이 끝나기를 기다린다.
+    for (let reason = attemptNumber > 1 ? await deferral() : null; reason !== null; reason = await deferral()) {
+      const elapsedSeconds = Math.round(elapsedSince(clock, startedAt) / 1_000);
+      if (!nextAttemptFits()) {
+        emit({ level: "error", event: "migration_lock_retry_exhausted", attempt: attemptNumber - 1, deferredBy: reason, elapsedSeconds });
+        throw new LockRetryDeferredPastDeadline(reason, elapsedSeconds);
+      }
+      emit({
+        level: "info",
+        event: "migration_deferred",
+        reason,
+        elapsedSeconds,
+        deadlineSeconds: Math.round(toMilliseconds(policy.deadline) / 1_000),
+        nextDelaySeconds: Math.round(toMilliseconds(policy.retryDelay) / 1_000),
+      });
+      await wait(policy.retryDelay);
+    }
     try {
       const result = await attempt(attemptNumber);
       if (attemptNumber > 1) {
@@ -92,8 +149,7 @@ export async function withLockRetries<T>(
     } catch (error) {
       if (!isLockTimeout(error)) throw error;
       const elapsed = elapsedSince(clock, startedAt);
-      const nextAttemptEndsAt = elapsed + toMilliseconds(policy.retryDelay) + toMilliseconds(policy.attemptLockTimeout);
-      const exhausted = attemptNumber >= policy.maxAttempts || nextAttemptEndsAt > toMilliseconds(policy.deadline);
+      const exhausted = attemptNumber >= policy.maxAttempts || !nextAttemptFits();
       emit({
         level: exhausted ? "error" : "warn",
         event: exhausted ? "migration_lock_retry_exhausted" : "migration_lock_retry",

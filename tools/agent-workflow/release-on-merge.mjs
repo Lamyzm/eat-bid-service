@@ -97,26 +97,54 @@ function recordHold(repository, body) {
 }
 
 /**
- * 직전 릴리스 이후 마이그레이션 변경을 모은다. 새로 더한 `migration.sql`은 적용 순서(폴더 이름 = 시각)대로 내용을 읽고,
- * 직전 릴리스에 이미 있던 `migration.sql`을 고치거나 지우거나 옮긴 것은 따로 센다.
+ * 직전 릴리스 이후 마이그레이션 변경을 모은다. 입력은 `git diff --name-status -z`의 NUL 구분 출력이다 — 줄 단위 출력은
+ * core.quotePath가 한글 등 비ASCII 경로를 따옴표로 감싸 `migration.sql` 끝맺음 판정을 속인다(2026-12-10 반증 리뷰).
+ * 새로 더한 `migration.sql`은 적용 순서(폴더 이름 = 시각)대로 내용을 읽고, 직전 릴리스에 이미 있던 `migration.sql`을
+ * 고치거나 지우거나 옮긴 것은 따로 센다. 읽지 못한 `migration.sql`은 `unreadable`에 넣어 판정기가 보류하게 한다.
  */
-export function collectMigrationChanges(nameStatusOutput, readFile) {
+export function collectMigrationChanges(nameStatusZ, readFile) {
+  const fields = nameStatusZ.split("\0");
   const paths = [];
   const added = [];
   const modifiedExisting = [];
-  for (const line of nameStatusOutput.split("\n").filter(Boolean)) {
-    const [status, ...rest] = line.split("\t");
-    const path = rest.at(-1);
+  for (let index = 0; index < fields.length; ) {
+    const status = fields[index];
+    if (!status) {
+      index += 1;
+      continue;
+    }
+    const pathCount = /^[RC]/u.test(status) ? 2 : 1;
+    const entryPaths = fields.slice(index + 1, index + 1 + pathCount);
+    index += 1 + pathCount;
+    const path = entryPaths.at(-1);
     paths.push(path);
     if (status === "A" && path.endsWith("/migration.sql")) added.push(path);
-    else if (rest.some((candidate) => candidate.endsWith("/migration.sql"))) modifiedExisting.push(rest[0]);
+    else if (entryPaths.some((candidate) => candidate.endsWith("/migration.sql"))) modifiedExisting.push(entryPaths[0]);
   }
   added.sort();
-  return { paths, modifiedExisting, migrations: added.map((path) => ({ path, sql: readFile(path) })) };
+  const migrations = [];
+  const unreadable = [];
+  for (const path of added) {
+    try {
+      migrations.push({ path, sql: readFile(path) });
+    } catch {
+      unreadable.push(path);
+    }
+  }
+  return { paths, modifiedExisting, migrations, unreadable };
+}
+
+/** 직전 릴리스 커밋에 있던 마이그레이션 SQL을 적용 순서대로 읽는다. 판정기가 제약 교체와 이미 만든 extension을 알아보는 데 쓴다. */
+function priorMigrationSql(commit) {
+  return run("git", ["-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--name-only", commit, "--", MIGRATION_PATH])
+    .split("\0")
+    .filter((path) => path.endsWith("/migration.sql"))
+    .sort()
+    .map((path) => run("git", ["show", `${commit}:${path}`]));
 }
 
 /** workflow 진입점: checkout(전체 이력·태그)에서 GITHUB_SHA를 판정한다. */
-export function runReleaseOnMerge({ env = process.env } = {}) {
+export async function runReleaseOnMerge({ env = process.env } = {}) {
   const repository = env.GITHUB_REPOSITORY;
   const sha = env.GITHUB_SHA;
   if (!repository || !sha) throw new Error("GITHUB_REPOSITORY와 GITHUB_SHA가 필요합니다.");
@@ -127,10 +155,10 @@ export function runReleaseOnMerge({ env = process.env } = {}) {
   const alreadyTagged = run("git", ["tag", "--points-at", sha, "--list", "release/v*"]).length > 0;
   const latestCommit = run("git", ["rev-parse", `${latestTag}^{commit}`]);
   const changes = collectMigrationChanges(
-    run("git", ["diff", "--name-status", "--find-renames", latestCommit, sha, "--", MIGRATION_PATH]),
+    run("git", ["-c", "core.quotePath=false", "diff", "--name-status", "-z", "--find-renames", latestCommit, sha, "--", MIGRATION_PATH]),
     (path) => run("git", ["show", `${sha}:${path}`]),
   );
-  const migrationSafety = judgeMigrationSafety(changes);
+  const migrationSafety = await judgeMigrationSafety({ ...changes, priorSql: changes.paths.length > 0 ? priorMigrationSql(latestCommit) : [] });
   const validation = alreadyTagged ? undefined : collectValidationEvidence({ repository, sha });
   const verdict = judgeAutoRelease({
     alreadyTagged,
@@ -165,7 +193,7 @@ export function runReleaseOnMerge({ env = process.env } = {}) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   try {
-    runReleaseOnMerge();
+    await runReleaseOnMerge();
   } catch (error) {
     process.stderr.write(`자동 릴리스 실패: ${error?.message ?? String(error)}\n`);
     process.exitCode = 1;
