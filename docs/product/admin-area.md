@@ -11,6 +11,7 @@ review_trigger: admin-screen-added-or-pass-rule-change
 운영자(우리)가 고객 계정을 보고 이름을 붙이는 화면을 정한다. 운영자는 이 화면에서 이용권을 발급·연장·해지·취소한다. 같은 사업자번호의
 연결 계정을 정하고 중복 투찰을 지켜보는 일도 여기서 한다. 값을 받는 조건은 [ADR 0089](../adr/0089-account-pass-gates-values.md)(Proposed)가 소유하고, 화면
 상태 글과 그림은 [`state-words.md`](state-words.md)가 소유한다. 이 문서는 운영 화면의 구성과 말만 소유한다.
+어드민 전체 메뉴 지도(`할 일`·`업체` 포함)와 연락 기록·영업 진행 같은 새 업무는 [`admin-ia/README.md`](admin-ia/README.md)(#558)가 소유한다.
 
 시안: [운영 영역 시안 3판](https://claude.ai/artifact/Q7JefwxcAu4jnuCcyotGWN). 장은 열셋이다.
 
