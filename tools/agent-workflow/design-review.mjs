@@ -1,4 +1,4 @@
-/** @module 책임: 화면을 바꾼 pull request의 본문에 디자인 스킬 다섯과 독립 리뷰를 거친 기록(`## 디자인 리뷰` 절)이 있는지 판정해 `pnpm workflow:pr`과 PR CI가 같은 규칙으로 막게 한다. */
+/** @module 책임: 화면을 바꾼 pull request의 본문에 디자인 스킬 다섯·독립 리뷰·소리 내 읽기 리뷰와 문장 근거 표를 거친 기록(`## 디자인 리뷰` 절)이 있는지 판정해 `pnpm workflow:pr`과 PR CI가 같은 규칙으로 막게 한다. */
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -9,6 +9,12 @@ import { pathToFileURL } from "node:url";
  * 그 사이에 연 PR이 갑자기 막히거나 빠진다.
  */
 export const GATE_PULL_REQUEST = 437;
+
+/**
+ * 소리 내 읽기 줄과 문장 근거 표를 들여온 pull request 번호다(#479). 이 PR이 병합되기 전에 연 화면 PR은 그 둘을 빼고 판정한다 —
+ * 이미 리뷰를 받는 중인 PR이 병합 직전에 새 칸 때문에 갑자기 막히지 않게 하려는 것이다. 나머지 칸은 위 게이트 시점을 따른다.
+ */
+export const SENTENCE_GATE_PULL_REQUEST = 494;
 
 /** 본문에서 찾는 절 머리. PR 템플릿과 `apps/web/AGENTS.md` "디자인 리뷰"가 같은 글자를 쓴다. */
 export const SECTION_HEADING = "## 디자인 리뷰";
@@ -47,6 +53,14 @@ const SCREENSHOT_LABEL = "스크린샷(PC 1366×768)";
 const MOCKUP_LABEL = "시안";
 const FINDINGS_HEADING = "### 지적과 처리";
 
+/**
+ * 고정 리뷰어 줄이다. 50대 사장님이 소리 내 읽는다고 보고 어색한 문장만 짚는다(ui-words "문장을 실제 쓰임에 댄다" 5). 낱말 금지
+ * 목록을 쓰지 않고 문장 근거 표를 보고 판정하므로 스킬 다섯과 따로 둔다.
+ */
+export const READ_ALOUD_LABEL = "소리 내 읽기";
+/** 새 문장마다 국내 서비스의 실제 문장을 붙이는 표의 머리다(ui-words "문장 근거 표"). */
+export const SENTENCE_EVIDENCE_HEADING = "### 문장 근거";
+
 /** 스킬 줄의 결과는 이 셋 가운데 하나로 시작한다. "해당 없음"은 까닭이 붙어야 한다. */
 const SKILL_VERDICT = /^(통과|고침|해당 없음)(.*)$/u;
 
@@ -83,23 +97,44 @@ function readFields(section) {
   return fields;
 }
 
-/** `### 지적과 처리` 아래에 표의 자료 줄이 하나라도 있거나 "지적 없음"이라고 적었는지 본다. */
-function hasFindingsRecord(section) {
+/** `###` 머리 아래부터 다음 머리 앞까지의 줄을 자른다. 머리가 없으면 null이다. */
+function subsection(section, heading) {
   const lines = section.split("\n");
-  const start = lines.findIndex((line) => line.trim() === FINDINGS_HEADING);
-  if (start === -1) return false;
+  const start = lines.findIndex((line) => line.trim() === heading);
+  if (start === -1) return null;
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((line) => /^#{1,3}\s/u.test(line));
-  const block = end === -1 ? rest : rest.slice(0, end);
+  return end === -1 ? rest : rest.slice(0, end);
+}
+
+/** 표의 자료 줄을 칸 배열로 돌려준다. 첫 줄은 머리, 둘째 줄은 `|---|` 구분선이라 뺀다. */
+function tableRows(block) {
+  return block
+    .filter((line) => /^\s*\|/u.test(line))
+    .slice(2)
+    .map((row) => row.split("|").slice(1, -1));
+}
+
+/** `### 지적과 처리` 아래에 표의 자료 줄이 하나라도 있거나 "지적 없음"이라고 적었는지 본다. */
+function hasFindingsRecord(section) {
+  const block = subsection(section, FINDINGS_HEADING);
+  if (block === null) return false;
   if (block.some((line) => /^\s*지적 없음/u.test(line))) return true;
-  const rows = block.filter((line) => /^\s*\|/u.test(line));
-  // 첫 줄은 머리, 둘째 줄은 `|---|` 구분선이다. 그 뒤 줄 가운데 칸이 하나라도 채워진 줄이 있어야 한다.
-  return rows.slice(2).some((row) =>
-    row
-      .split("|")
-      .slice(1, -1)
-      .some((cell) => meaningful(cell)),
-  );
+  return tableRows(block).some((cells) => cells.some((cell) => meaningful(cell)));
+}
+
+const NO_NEW_SENTENCE = /^\s*[-*]?\s*새 문장 없음/u;
+
+/**
+ * `### 문장 근거` 아래에 네 칸(우리 문장·자리·실제 문장·출처)이 모두 찬 줄이 하나 이상 있거나, 까닭을 붙인 `새 문장 없음`이 있는지
+ * 본다. 근거 문장이 정말 그 서비스에 있는지는 게이트가 알 수 없어 리뷰어가 본다 — 여기서는 칸을 비운 채 넘기지 못하게만 한다.
+ */
+function hasSentenceEvidence(section) {
+  const block = subsection(section, SENTENCE_EVIDENCE_HEADING);
+  if (block === null) return false;
+  const none = block.find((line) => NO_NEW_SENTENCE.test(line));
+  if (none !== undefined && meaningful(none.replace(NO_NEW_SENTENCE, ""))) return true;
+  return tableRows(block).some((cells) => cells.length >= 4 && cells.slice(0, 4).every((cell) => meaningful(cell)));
 }
 
 /**
@@ -109,7 +144,7 @@ function hasFindingsRecord(section) {
  * 문구만 바꾼 작은 변경도 똑같이 적용한다. "작다"를 줄 수로 가르면 경계 바로 아래로 나누어 피할 수 있고, 화면 글은
  * 바로 `ext-korean-humanizer`가 봐야 하는 자리다. 닿지 않는 스킬은 "해당 없음 — 까닭"으로 한 줄이면 된다.
  */
-export function judgeDesignReview({ changedPaths = [], body = "" }) {
+export function judgeDesignReview({ changedPaths = [], body = "", sentenceEvidence = true }) {
   const screenPaths = changedPaths.filter(isScreenPath);
   if (screenPaths.length === 0) return { applies: false, ok: true, screenPaths, problems: [] };
 
@@ -166,6 +201,22 @@ export function judgeDesignReview({ changedPaths = [], body = "" }) {
     problems.push(`\`${MOCKUP_LABEL}\` 줄에 Artifact 링크를 적거나, 시안이 없으면 \`없음 — 까닭\`을 적으세요.`);
   }
 
+  if (sentenceEvidence) {
+    const readAloud = String(fields.get(READ_ALOUD_LABEL) ?? "").match(SKILL_VERDICT);
+    if (!readAloud) {
+      problems.push(
+        `\`${READ_ALOUD_LABEL}\` 줄이 없거나 결과가 \`통과\`·\`고침\`·\`해당 없음\`으로 시작하지 않습니다. 50대 사장님이 소리 내 읽어 어색한 문장만 보는 리뷰어의 판정을 적으세요.`,
+      );
+    } else if (readAloud[1] === "해당 없음" && !meaningful(readAloud[2])) {
+      problems.push(`\`${READ_ALOUD_LABEL}\` 줄의 \`해당 없음\`에 까닭을 붙이세요.`);
+    }
+    if (!hasSentenceEvidence(section)) {
+      problems.push(
+        `\`${SENTENCE_EVIDENCE_HEADING}\` 표에 우리 문장·자리·국내 서비스의 실제 문장·출처를 모두 채운 줄을 적거나, 새 문장이 없으면 \`새 문장 없음 — 까닭\`을 적으세요.`,
+      );
+    }
+  }
+
   if (!hasFindingsRecord(section)) {
     problems.push(`\`${FINDINGS_HEADING}\` 표에 회차·지적·처리를 한 줄 이상 적거나 \`지적 없음\`을 적으세요.`);
   }
@@ -177,8 +228,8 @@ export function judgeDesignReview({ changedPaths = [], body = "" }) {
  * 적용 시점. 이 게이트가 병합되기 전에 연 PR은 이미 다른 규칙 아래에서 리뷰를 받고 있으므로 건너뛴다.
  * 게이트를 들여온 PR 자신과, 그 위에 쌓아 아직 병합 시각이 없는 PR은 적용한다.
  */
-export function appliesByOpenedTime({ pullRequestNumber, createdAt, gateMergedAt }) {
-  if (pullRequestNumber === GATE_PULL_REQUEST) return true;
+export function appliesByOpenedTime({ pullRequestNumber, createdAt, gateMergedAt, gatePullRequest = GATE_PULL_REQUEST }) {
+  if (pullRequestNumber === gatePullRequest) return true;
   if (!gateMergedAt) return true;
   return Date.parse(createdAt) >= Date.parse(gateMergedAt);
 }
@@ -221,8 +272,22 @@ function main() {
     return;
   }
 
+  // 문장 근거 칸은 그 칸을 들여온 PR(#479)의 병합 시각을 따로 본다. 그 전에 연 화면 PR은 옛 칸만으로 판정한다.
+  const sentenceGateMergedAt = gh([
+    "api",
+    `repos/${repository}/pulls/${SENTENCE_GATE_PULL_REQUEST}`,
+    "--jq",
+    ".merged_at // empty",
+  ]);
+  const sentenceEvidence = appliesByOpenedTime({
+    pullRequestNumber: number,
+    createdAt: event.pull_request.created_at,
+    gateMergedAt: sentenceGateMergedAt,
+    gatePullRequest: SENTENCE_GATE_PULL_REQUEST,
+  });
+
   const body = gh(["api", `repos/${repository}/pulls/${number}`, "--jq", ".body // empty"]);
-  const verdict = judgeDesignReview({ changedPaths, body });
+  const verdict = judgeDesignReview({ changedPaths, body, sentenceEvidence });
   process.stdout.write(`${describeVerdict(verdict)}\n`);
   if (!verdict.ok) {
     process.stdout.write(

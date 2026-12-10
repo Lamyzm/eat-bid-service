@@ -1,6 +1,7 @@
 /**
  * @module 책임: 결과 화면 위 "최근 3개월 성적" 띠를 그린다 — 사업장마다 결론 표지, 견준 공고 수(분모), eatbid 값과 내 값의
- * 낙찰 수 막대. 같은 집 사업장을 더하지 않고 사업장마다 따로 둔다(기획서 §9 결과).
+ * 낙찰 수 막대. 같은 집 사업장을 더하지 않고 사업장마다 따로 둔다(기획서 §9 결과). 석 달 내내 eatbid 값이 없었으면 eatbid 값 막대
+ * 자리에 0건 대신 그 까닭을 둔다(#438).
  */
 import Link from 'next/link';
 
@@ -8,6 +9,7 @@ import { formatCount } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
 import { Icons } from '@/shared/ui/icons';
 import { VerdictMark } from '@/entities/auction-ledger/components/verdict-mark';
+import { SCORE_NO_VALUE_WORD } from '@/entities/auction-ledger/utils/ledger-score-words';
 
 import type { BusinessScore, ScoreView } from '../utils/present-score';
 
@@ -15,12 +17,15 @@ function Bar({
   label,
   count,
   max,
-  tone
+  tone,
+  noValue = null
 }: {
   readonly label: string;
   readonly count: number;
   readonly max: number;
   readonly tone: 'mine' | 'ours';
+  /** 값이 없던 까닭이다. 있으면 막대와 수 대신 이 말을 둔다. */
+  readonly noValue?: string | null;
 }) {
   return (
     <div className='grid grid-cols-[9.5rem_minmax(0,1fr)_4rem] items-center gap-3.5'>
@@ -32,6 +37,26 @@ function Bar({
       >
         {label}
       </span>
+      {noValue === null ? (
+        <BarFill count={count} max={max} tone={tone} />
+      ) : (
+        <span className='col-span-2 text-end text-body font-semibold text-ink-2'>{noValue}</span>
+      )}
+    </div>
+  );
+}
+
+function BarFill({
+  count,
+  max,
+  tone
+}: {
+  readonly count: number;
+  readonly max: number;
+  readonly tone: 'mine' | 'ours';
+}) {
+  return (
+    <>
       <span aria-hidden className='h-3 overflow-hidden rounded-full bg-press'>
         <span
           className={cn('block h-full rounded-full', tone === 'ours' ? 'bg-brand' : 'bg-ink-3')}
@@ -46,7 +71,7 @@ function Bar({
       >
         {formatCount(count)}
       </span>
-    </div>
+    </>
   );
 }
 
@@ -86,7 +111,13 @@ function BusinessColumn({ score }: { readonly score: BusinessScore }) {
         </Link>
       </div>
       <p className='text-label text-ink-2 tabular-nums'>{compareHead(score)}</p>
-      <Bar label='eatbid 값' count={score.ours} max={max} tone='ours' />
+      <Bar
+        label='eatbid 값'
+        count={score.ours}
+        max={max}
+        tone='ours'
+        noValue={score.noValue === null ? null : SCORE_NO_VALUE_WORD[score.noValue]}
+      />
       <Bar label='내 값' count={score.mine} max={max} tone='mine' />
     </section>
   );
