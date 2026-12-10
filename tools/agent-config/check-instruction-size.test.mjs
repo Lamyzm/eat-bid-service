@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { CHAIN_LIMIT_BYTES, chainOf, judgeChains, listInstructionFiles } from "./check-instruction-size.mjs";
+import { CHANGED_BASE_ENV } from "../git/changed-paths.mjs";
+import { CHAIN_LIMIT_BYTES, baseFromArgs, chainOf, judgeChains, listInstructionFiles } from "./check-instruction-size.mjs";
 
 test("외부 스킬 사본 안의 AGENTS.md는 지침 사슬에서 뺀다", () => {
   assert.deepEqual(
@@ -82,4 +83,31 @@ test("새로 만든 지침 폴더가 처음부터 상한을 넘으면 실패한�
     failed.map((result) => result.file),
     ["apps/server/AGENTS.md"],
   );
+});
+
+test("기준은 --base가 먼저이고 드라이버의 ref@커밋에서는 끝의 커밋만 쓰며 HEAD@{1} 같은 ref는 그대로 둔다", () => {
+  assert.equal(baseFromArgs({ args: ["--base", "origin/main"], env: { [CHANGED_BASE_ENV]: "main@abc1234" } }), "origin/main");
+  assert.equal(baseFromArgs({ args: [], env: { [CHANGED_BASE_ENV]: "origin/main@f1ce5c9" } }), "f1ce5c9");
+  assert.equal(baseFromArgs({ args: [], env: { [CHANGED_BASE_ENV]: "HEAD@{1}" } }), "HEAD@{1}");
+  assert.equal(baseFromArgs({ args: [], env: {} }), undefined);
+});
+
+test("값 없는 --base는 자동 탐색으로 강등하지 않고 멈춘다", () => {
+  assert.throws(() => baseFromArgs({ args: ["--base"], env: {} }), /ref 값이 필요/u);
+  assert.throws(() => baseFromArgs({ args: ["--base", "--all"], env: {} }), /ref 값이 필요/u);
+});
+
+test("실패한 사슬은 파일마다 지금·기준 크기를 남겨 어느 파일이 늘었는지 보인다", () => {
+  const files = ["AGENTS.md", "apps/web/AGENTS.md"];
+  const size = { "AGENTS.md": 20_000, "apps/web/AGENTS.md": 10_000 };
+  const { failed } = judgeChains({
+    files,
+    sizeNow: (file) => size[file] + (file === "AGENTS.md" ? 10 : 0),
+    sizeAtBase: (file) => size[file],
+  });
+  assert.equal(failed.length, 1);
+  assert.deepEqual(failed[0].parts, [
+    { file: "AGENTS.md", now: 20_010, base: 20_000 },
+    { file: "apps/web/AGENTS.md", now: 10_000, base: 10_000 },
+  ]);
 });

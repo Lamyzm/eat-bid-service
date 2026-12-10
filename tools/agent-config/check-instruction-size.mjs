@@ -53,13 +53,32 @@ export function chainOf(file, files) {
 export function judgeChains({ files, sizeNow, sizeAtBase, limit = CHAIN_LIMIT_BYTES }) {
   const results = files.map((file) => {
     const chain = chainOf(file, files);
-    const now = chain.reduce((sum, item) => sum + sizeNow(item), 0);
-    const base = chain.reduce((sum, item) => sum + sizeAtBase(item), 0);
+    // 사슬의 파일마다 지금·기준 크기를 남긴다. 뿌리만 고친 사람이 apps/web 사슬로 막혔을 때 어느 파일이 늘었는지 보게 한다.
+    const parts = chain.map((item) => ({ file: item, now: sizeNow(item), base: sizeAtBase(item) }));
+    const now = parts.reduce((sum, part) => sum + part.now, 0);
+    const base = parts.reduce((sum, part) => sum + part.base, 0);
     const over = now > limit;
     const grew = now > base;
-    return { file, chain, now, base, over, failed: over && grew };
+    return { file, chain, parts, now, base, over, failed: over && grew };
   });
   return { results, failed: results.filter((result) => result.failed) };
+}
+
+/**
+ * 기준 ref를 정한다. `--base`가 먼저이고 값이 비면 자동 탐색으로 강등하지 않고 멈춘다. `--changed` 드라이버는 env에
+ * 사람이 읽는 `ref@짧은커밋`을 넣으므로 끝의 16진 커밋만 떼어 쓴다. `HEAD@{1}`처럼 `@`가 ref 문법의 일부인 값은 그대로 둔다.
+ */
+export function baseFromArgs({ args, env }) {
+  const index = args.indexOf("--base");
+  if (index >= 0) {
+    const value = args[index + 1];
+    if (!value || value.startsWith("--")) throw new Error("--base 옵션에는 ref 값이 필요합니다.");
+    return value;
+  }
+  const fromEnv = env[CHANGED_BASE_ENV] || undefined;
+  if (!fromEnv) return undefined;
+  const commit = /@([0-9a-f]{7,40})$/u.exec(fromEnv);
+  return commit ? commit[1] : fromEnv;
 }
 
 function formatBytes(bytes) {
@@ -70,13 +89,8 @@ function main() {
   const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
   const files = listInstructionFiles(git(repoRoot, ["ls-files", "-z"]).split("\0").filter(Boolean));
   // 드라이버가 넘긴 기준(CI의 `--base origin/main`)을 따른다. 없으면 다른 변경 범위 검사와 같은 자동 탐색이다.
-  // `--changed` 드라이버는 env에 사람이 읽는 `ref@짧은커밋`을 넣으므로 `@` 뒤의 커밋을 기준으로 쓴다.
   const args = process.argv.slice(2).filter((item) => item !== "--");
-  const baseIndex = args.indexOf("--base");
-  const fromEnv = process.env[CHANGED_BASE_ENV] || undefined;
-  const base =
-    baseIndex >= 0 ? args[baseIndex + 1] : fromEnv?.includes("@") ? fromEnv.slice(fromEnv.lastIndexOf("@") + 1) : fromEnv;
-  const scope = resolveChangedBase({ repoRoot, base });
+  const scope = resolveChangedBase({ repoRoot, base: baseFromArgs({ args, env: process.env }) });
   const baseCommit = scope.kind === "unresolved" ? null : scope.commit;
 
   const sizeNow = (file) => {
@@ -105,7 +119,12 @@ function main() {
         `AGENTS.md 사슬이 상한 ${formatBytes(CHAIN_LIMIT_BYTES)}을 넘은 채 기준(${scope.kind === "unresolved" ? "없음" : scope.ref})보다 커졌습니다.`,
         "Codex는 32KiB 뒤를 말없이 버리므로 늘어난 문장은 그 폴더에서 일하는 에이전트에게 닿지 않습니다.",
         "고치는 법: 늘린 만큼 같은 사슬에서 줄이십시오. 꺾이면 안 되는 규칙은 문장 대신 lint·architecture 검사·hook으로 옮기고,",
-        "저장소만 봐도 아는 설명(폴더 지도, 코드가 말하는 구조)은 지우십시오. 사슬은 뿌리 AGENTS.md부터 그 폴더까지입니다.",
+        "저장소만 봐도 아는 설명(폴더 지도, 코드가 말하는 구조)은 지우십시오. 사슬은 뿌리 AGENTS.md부터 그 폴더까지라,",
+        "뿌리를 늘려도 이미 넘친 폴더 사슬이 함께 커져 막힙니다. 파일별 지금/기준 크기:",
+        ...failed.flatMap((result) => [
+          `- ${result.file} 사슬`,
+          ...result.parts.map((part) => `    ${part.file}: ${formatBytes(part.now)} (기준 ${formatBytes(part.base)})${part.now > part.base ? " ← 늘었음" : ""}`),
+        ]),
       ].join("\n"),
     );
     process.exitCode = 1;
