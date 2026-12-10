@@ -3,6 +3,7 @@
  */
 import { Temporal } from "@eatbid/domain";
 import type { SQL } from "drizzle-orm";
+import { isKnownUniqueViolation, KNOWN_CONSTRAINTS } from "../../../../platform/database/postgres-failure";
 
 export interface AccountDatabase {
   execute(query: SQL): Promise<unknown>;
@@ -13,8 +14,6 @@ export interface AccountDatabase {
 // `drizzle-auction-reader.ts` 하나이므로(AGENTS 17) 조회가 표현을 먼저 좁힌다.
 export const UTC_INSTANT_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"';
 export const BUSINESS_NUMBER_SCHEME = "eat:business-number";
-
-const UNIQUE_VIOLATION = "23505";
 
 export function rows<Row>(result: unknown): Row[] {
   return Array.isArray(result) ? result as Row[] : [];
@@ -35,16 +34,10 @@ export function instantOf(value: string): Temporal.Instant {
 }
 
 /**
- * Drizzle은 driver 오류를 `DrizzleQueryError`로 감싸므로 최상위 `code`만 보면 23505를 놓친다. 놓치면
- * 동시 초기화에서 진 트랜잭션이 재시도 대신 503이 되고, 사용자는 정상 경쟁을 장애로 본다. 원인 사슬은
- * 순환이나 과도한 깊이를 만들지 않도록 제한해서만 따라간다.
+ * 계정 초기화가 동시 첫 로그인 경쟁에서 졌는가. 놓치면 진 트랜잭션이 재시도 대신 503이 되고, 사용자는 정상 경쟁을 장애로
+ * 본다. 반대로 아무 unique 위반이나 경쟁으로 읽으면 다른 제약을 어긴 결함을 조용히 한 번 더 돌린다. 그래서 초기화가 실제로
+ * 다투는 두 제약만 본다(원인 사슬 걷기와 제약 이름은 `platform/database/postgres-failure.ts`가 소유한다).
  */
-export function isUniqueViolation(error: unknown): boolean {
-  let current: unknown = error;
-  for (let depth = 0; depth < 5; depth += 1) {
-    if (typeof current !== "object" || current === null) return false;
-    if ((current as { code?: unknown }).code === UNIQUE_VIOLATION) return true;
-    current = (current as { cause?: unknown }).cause;
-  }
-  return false;
+export function isAccountInitializationRace(error: unknown): boolean {
+  return isKnownUniqueViolation(error, [KNOWN_CONSTRAINTS.identitySubject, KNOWN_CONSTRAINTS.principalDefaultWorkspace]);
 }

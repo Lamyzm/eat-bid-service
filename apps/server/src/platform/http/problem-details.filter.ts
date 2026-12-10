@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import type { ProblemCode, ProblemDetails } from "@eatbid/contracts";
 import type { Request, Response } from "express";
+import { isTransientDatabaseFailure } from "../database/postgres-failure";
 import { RedactingJsonLogger } from "../logging/logging.module";
 import { requestIdOf } from "../request-context/request-context.middleware";
 import { completionLogClaimed, routeTemplate } from "./request-completion-log";
@@ -91,16 +92,19 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const http = host.switchToHttp();
     const request = http.getRequest<Request>();
     const response = http.getResponse<Response>();
+    // adapter가 typed failure로 감싸지 못한 DB 사용 불가(질의 시간 초과·연결 실패)와 동시성 충돌(잠금 대기 초과·교착)도
+    // 500 결함이 아니라 503이다. 500으로 두면
+    // 사용자는 "고칠 수 없는 오류"를 보고 운영자는 의존성 장애를 결함 로그에서 찾아야 한다(가이드 B10a, #571).
     const requestedStatus = exception instanceof HttpException
       ? exception.getStatus()
-      : HttpStatus.INTERNAL_SERVER_ERROR;
+      : isTransientDatabaseFailure(exception) ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.INTERNAL_SERVER_ERROR;
     const problem = problemForStatus(
       requestedStatus,
       requestIdOf(request),
       definitionForException(exception, requestedStatus),
     );
     response.locals.problemCode = problem.code;
-    if (!(exception instanceof HttpException) || problem.status === 500) {
+    if (problem.status === 500) {
       this.logger.defect({
         requestId: problem.requestId,
         route: routeTemplate(request),

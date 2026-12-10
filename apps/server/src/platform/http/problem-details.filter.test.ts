@@ -73,6 +73,40 @@ describe("Problem Details 상태 매핑", () => {
     expect(JSON.stringify(logger.records)).not.toContain("person@example.com");
   });
 
+  test("감싸지 않은 DB 사용 불가 오류는 결함 500이 아니라 503 Problem과 원인 분류 한 줄로 닫는다", () => {
+    const logger = new RecordingJsonLogger({
+      buildSha: "d".repeat(40),
+      clock: fixedClock(Temporal.Instant.from("2026-12-10T09:00:00Z")),
+      write: () => undefined,
+    });
+    const filter = new ProblemDetailsFilter(logger);
+    const cases = [
+      Object.assign(new Error("Failed query"), { cause: Object.assign(new Error("canceling statement"), { code: "57014" }) }),
+      Object.assign(new Error("Failed query"), { cause: Object.assign(new Error("write CONNECT_TIMEOUT db:5432"), { code: "CONNECT_TIMEOUT" }) }),
+      Object.assign(new Error("Failed query"), { cause: Object.assign(new Error("canceling statement due to lock timeout"), { code: "55P03" }) }),
+    ];
+    for (const exception of cases) {
+      const observed: { status?: number; body?: unknown } = {};
+      const response = {
+        locals: {} as Record<string, unknown>,
+        status(value: number) { observed.status = value; return this; },
+        type() { return this; },
+        send(value: unknown) { observed.body = value; return this; },
+      };
+      const host = {
+        switchToHttp: () => ({
+          getRequest: () => ({ method: "GET", baseUrl: "", route: { path: "/api/v1/test" } }),
+          getResponse: () => response,
+        }),
+      } as unknown as ArgumentsHost;
+      filter.catch(exception, host);
+      expect(observed.status).toBe(503);
+      expect(observed.body).toEqual(expect.objectContaining({ status: 503, code: "DEPENDENCY_UNAVAILABLE" }));
+    }
+    expect(logger.records.some((record) => record.event === "request_defect")).toBe(false);
+    expect(JSON.stringify(logger.records)).not.toContain("CONNECT_TIMEOUT db");
+  });
+
   test("완료 interceptor에 닿지 못한 거부만 요약 로그로 남기고 예외 message와 원문 URL은 싣지 않는다", () => {
     const logger = new RecordingJsonLogger({
       buildSha: "c".repeat(40),

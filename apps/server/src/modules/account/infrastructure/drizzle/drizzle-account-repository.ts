@@ -27,7 +27,7 @@ import {
 import type { AccountDatabase } from "./account-sql";
 
 export type { AccountDatabase } from "./account-sql";
-export { isUniqueViolation } from "./account-sql";
+export { isAccountInitializationRace } from "./account-sql";
 
 export class DrizzleAccountRepository implements AccountRepository {
   constructor(private readonly database: AccountDatabase) {}
