@@ -1,7 +1,7 @@
 {
   "uid": "eatbid-crawler-progress",
   "title": "eatbid 크롤러 진척",
-  "description": "어느 창이 어디까지 갔고 어디서 멈췄나. 근거는 ingest.backfill_coverage(진도는 파생, ADR 0052)와 ingest.source_hold(결정은 저장, ADR 0055), 실패 발행의 run과 격리 사유다. 완료율은 원본 확보율과 발행 완료율 두 숫자로 나눈다 — 하나로 접으면 발행만 남은 창과 아직 받지 않은 창을 구분하지 못한다. 맨 위 소스 보드는 모드마다 마지막 생산적 회차의 경과를 기대 주기와, 이번 발행 건수를 직전 14회 중앙값과 비교한다(#540).",
+  "description": "어느 창이 어디까지 갔고 어디서 멈췄나. 근거는 ingest.backfill_coverage(진도는 파생, ADR 0052)와 ingest.source_hold(결정은 저장, ADR 0055), 실패 발행의 run과 격리 사유다. 완료율은 원본 확보율과 발행 완료율 두 숫자로 나눈다 — 하나로 접으면 발행만 남은 창과 아직 받지 않은 창을 구분하지 못한다. 맨 위 두 칸은 모드별 시간당 발행 공고와 회차·실패 회차 추이다(업무 숫자, #540). 소스별로 지금 어디가 아픈지는 운영자 관제 화면 몫이다(방법론 §4-1·§6).",
   "tags": ["eatbid", "crawler", "ops"],
   "timezone": "Asia/Seoul",
   "editable": false,
@@ -92,159 +92,6 @@
       ]
     },
     {
-      "id": 10,
-      "type": "table",
-      "title": "모드별 소스 보드 — 지금 어디가 아픈가",
-      "description": "수집 모드(소스)마다 한 줄. 크롤러가 스스로 남긴 ingest.run만 읽는다(회차 = workflow 이름, 행 둘이 한 회차, #391). '경과÷주기'는 마지막으로 공고를 발행한 회차(생산적 회차) 뒤 지난 시간을 기대 주기로 나눈 배수다 — 2 이상 노랑, 3 이상 빨강(방법론 R6). 도는 시간이 아니면 비운다(평일 낮만 도는 모드의 밤·주말). '이번÷중앙값'은 마지막 회차 발행 건수를 직전 성공 14회 중앙값과 비교한다 — 50% 미만이면 빨강(R2 볼륨 급락의 상대 조건). 할 일이 있을 때만 도는 replay·backfill은 주기 배수를 내지 않는다. 경보는 이 화면이 아니라 감시 회차가 낸다(cron-workflow·capture-freshness).",
-      "gridPos": {
-        "h": 7,
-        "w": 24,
-        "x": 0,
-        "y": 5
-      },
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "eatbid-postgres"
-      },
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "경과÷주기"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-background"
-                }
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "green",
-                      "value": null
-                    },
-                    {
-                      "color": "yellow",
-                      "value": 2
-                    },
-                    {
-                      "color": "red",
-                      "value": 3
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "이번÷중앙값(%)"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-background"
-                }
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "red",
-                      "value": null
-                    },
-                    {
-                      "color": "green",
-                      "value": 50
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "24시간 실패"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-background"
-                }
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "green",
-                      "value": null
-                    },
-                    {
-                      "color": "red",
-                      "value": 1
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "7일 실패"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-background"
-                }
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "transparent",
-                      "value": null
-                    },
-                    {
-                      "color": "yellow",
-                      "value": 1
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "with expect(mode, every_min, day_from, day_to, weekdays_only, note) as (\n  values ('poll-open', 10, time '08:00', time '20:00', true, '평일 08:00~19:50 10분'),\n         ('poll-results', 5, time '09:00', time '12:30', true, '평일 09:00~12:25 5분'),\n         ('daily-reconcile', 1440, null::time, null::time, false, '매일 07:00'),\n         ('replay', null, null, null, false, '재처리할 창이 있을 때만(4시간마다 확인)'),\n         ('backfill', null, null, null, false, '미완결 달 창이 있을 때만')\n),\nlocal as (select now() at time zone 'Asia/Seoul' as t),\ntick as (\n  select mode,\n         coalesce(workflow_name, run_id::text) as tick,\n         min(started_at) as started_at,\n         max(ended_at) filter (where status in ('published', 'failed')) as ended_at,\n         bool_or(status = 'published') as succeeded,\n         bool_or(status = 'failed') as failed,\n         coalesce(sum(published_count) filter (where status = 'published'), 0) as published\n    from ingest.run\n   where started_at > now() - interval '7 days'\n   group by 1, 2\n),\nranked as (\n  select t.*, row_number() over (partition by mode order by started_at desc) as nth\n    from tick t\n),\nlast_tick as (select * from ranked where nth = 1),\nbaseline as (\n  select mode, percentile_cont(0.5) within group (order by published) as median_published\n    from ranked\n   where nth between 2 and 15 and succeeded\n   group by mode\n),\nagg as (\n  select mode,\n         count(*) filter (where started_at > now() - interval '24 hours') as ticks_24h,\n         count(*) filter (where started_at > now() - interval '24 hours' and failed and not succeeded) as failed_24h,\n         count(*) filter (where failed and not succeeded) as failed_7d,\n         max(ended_at) filter (where succeeded and published > 0) as last_productive_at,\n         percentile_cont(0.5) within group (order by extract(epoch from ended_at - started_at) / 60.0)\n           filter (where ended_at is not null) as median_minutes\n    from tick\n   group by mode\n),\nactive as (\n  select e.*,\n         case\n           when e.every_min is null then null\n           when e.weekdays_only and (extract(isodow from l.t) > 5 or l.t::time < e.day_from or l.t::time >= e.day_to) then null\n           when e.weekdays_only then (date_trunc('day', l.t) + e.day_from) at time zone 'Asia/Seoul'\n           else now() - interval '7 days'\n         end as due_since\n    from expect e cross join local l\n)\nselect a.mode as \"모드\",\n       a.note as \"주기\",\n       case when a.every_min is null then '할 일 있을 때만'\n            when a.due_since is null then '쉬는 시간'\n            else '도는 시간' end as \"지금\",\n       case when lt.tick is null then '7일간 없음'\n            when lt.succeeded then '성공'\n            when lt.failed then '실패'\n            else '진행 중' end as \"마지막 회차\",\n       round(extract(epoch from now() - coalesce(lt.ended_at, lt.started_at)) / 60) as \"마지막 회차 경과(분)\",\n       round(extract(epoch from now() - g.last_productive_at) / 60) as \"마지막 공고 발행 경과(분)\",\n       case when a.due_since is null then null\n            else round((extract(epoch from now() - greatest(g.last_productive_at, a.due_since)) / 60.0 / a.every_min)::numeric, 1)\n       end as \"경과÷주기\",\n       g.ticks_24h as \"24시간 회차\",\n       g.failed_24h as \"24시간 실패\",\n       g.failed_7d as \"7일 실패\",\n       lt.published as \"이번 발행\",\n       round(b.median_published::numeric, 0) as \"직전 14회 중앙값\",\n       case when b.median_published > 0 then round((100.0 * lt.published / b.median_published)::numeric) end as \"이번÷중앙값(%)\",\n       round(g.median_minutes::numeric, 1) as \"회차 소요 중앙값(분)\"\n  from active a\n  left join agg g using (mode)\n  left join last_tick lt using (mode)\n  left join baseline b using (mode)\n order by a.every_min nulls last, a.mode"
-        }
-      ]
-    },
-    {
       "id": 11,
       "type": "timeseries",
       "title": "시간당 발행 공고 (모드별)",
@@ -253,7 +100,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 12
+        "y": 5
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -289,7 +136,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 12
+        "y": 5
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -340,7 +187,7 @@
       "type": "table",
       "title": "달 창별 진도 (전진 대상)",
       "description": "한 행이 한 달이다. 열이 단계를 따르므로 어느 단계에 일이 남았는지가 곧 무엇을 해야 하는지다(ADR 0052 결정 3).",
-      "gridPos": { "h": 12, "w": 14, "x": 0, "y": 20 },
+      "gridPos": { "h": 12, "w": 14, "x": 0, "y": 13 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "eatbid-postgres" },
       "fieldConfig": { "defaults": {}, "overrides": [] },
       "targets": [
@@ -357,7 +204,7 @@
       "type": "table",
       "title": "하루 창 (실시간 poll-open, 최근 14)",
       "description": "하루 창은 종일 discover가 공고를 더하므로 낮 동안 미완결이 정상이다. 전진 대상이 아니다.",
-      "gridPos": { "h": 12, "w": 10, "x": 14, "y": 20 },
+      "gridPos": { "h": 12, "w": 10, "x": 14, "y": 13 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "eatbid-postgres" },
       "fieldConfig": { "defaults": {}, "overrides": [] },
       "targets": [
@@ -374,7 +221,7 @@
       "type": "table",
       "title": "최근 실패 발행 (7일) — run, 격리 사유 상위 3, 로그",
       "description": "workflow_name을 누르면 OpenObserve에서 그 Workflow 파드들의 로그를 연다(파드 이름이 workflow 이름으로 시작한다). 격리 사유가 계약 쪽이면 파서를 고쳐 릴리스한 뒤 replay다(runbook §4.5).",
-      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 32 },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 25 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "eatbid-postgres" },
       "fieldConfig": {
         "defaults": {},
@@ -410,7 +257,7 @@
       "id": 8,
       "type": "table",
       "title": "열린 소스 보류",
-      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 42 },
+      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 35 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "eatbid-postgres" },
       "fieldConfig": { "defaults": {}, "overrides": [] },
       "targets": [
@@ -427,7 +274,7 @@
       "type": "table",
       "title": "최근 run (24시간)",
       "description": "mode별로 무엇이 돌았고 어떻게 끝났나. workflow_name 링크는 위와 같다.",
-      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 48 },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 41 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "eatbid-postgres" },
       "fieldConfig": {
         "defaults": {},
