@@ -8,7 +8,7 @@ describe('시간 정책 한 곳', () => {
   });
 
   test('브라우저 예산은 바깥 층 12초다', () => {
-    expect(requestBudget.browser).toBe(12_000);
+    expect(Number(requestBudget.browser)).toBe(12_000);
   });
 
   test('재시도 대기의 상한은 첫 칸보다 길다', () => {
