@@ -171,7 +171,8 @@ const UPDATE_NOTE: Record<UpdateProgress, string | null> = {
   failed: '확인하지 못했어요. 잠시 뒤 다시 눌러 주세요',
 };
 
-const NO_VALUE: Record<NoValueReason, string> = { 'outside-pass': '입금 확인 전', 'not-computed': '아직 계산 전이에요' };
+// 넣을 공고 화면과 같은 말이다(상태 사전 `value.pass-waiting`·`value.not-yet`). 두 화면이 같은 사실을 다른 말로 부르지 않는다(#533).
+const NO_VALUE: Record<NoValueReason, string> = { 'outside-pass': '이용권 없음', 'not-computed': '아직 계산 전이에요' };
 
 /** 상태마다 몸을 그린다. 번호는 #281 시안의 상태 번호다. */
 function body(document: Document, view: PanelView, state: PanelBody, act: PanelActions): Children {

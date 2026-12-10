@@ -10,11 +10,12 @@ import { myBidBoardV1ResponseSchema } from "./bid-board.response";
 /**
  * 응답에 더 실을 칸이다. 하나만 보낸 옛 web(`include=morning-habit`)도 그대로 받도록 홑값을 목록으로 펴서 읽는다 — 아침 갱신과
  * 학습 맞춤을 한 요청에 함께 받아야 화면이 두 번 부르지 않는다. `amount-access`는 줄마다 금액을 받는지와 받지 않는 까닭이다
- * (ADR 0071 결정 9). 이 값을 모르는 옛 server는 400을 내므로 web은 server가 먼저 배포된 뒤에 보낸다.
+ * (ADR 0071 결정 9). `business-values`는 사업장마다 서버가 고른 값 한 칸이다(#533). 이 값을 모르는 옛 server는 400을 내므로 web은
+ * server가 먼저 배포된 뒤에 보낸다.
  */
 export const bidBoardIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
-  z.array(z.enum(["morning-habit", "learned-pick", "amount-access"])).min(1).max(3),
+  z.array(z.enum(["morning-habit", "learned-pick", "amount-access", "business-values"])).min(1).max(4),
 );
 
 /**

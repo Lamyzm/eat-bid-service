@@ -12,9 +12,9 @@ import type { EatBidAbility, EatPageReading, EatScreen } from './eat-page';
 import type { BidValueFact, BusinessMatch, CompatibilityFact, SessionFact } from './server-facts';
 
 /**
- * 값이 안 뜨는 이유 표지는 둘뿐이다(ui-words). 이 사업장이 값을 받지 않는 공고(학습 맞춤 스위치·시장 자리 밖)는 `outside-pass`,
- * 공고가 값을 만들지 않거나(하한 90이 아님, 기초금액 미관측) 열린 공고에서 그 번호를 못 찾은 것은 `not-computed`다. 사업장 문제와
- * 공고 문제를 한 문장으로 뭉치지 않는다.
+ * 값이 안 뜨는 이유 표지는 둘뿐이다(ui-words). 계정에 이용권이 없는 것은 `outside-pass`(이용권 없음), 공고가 값을 만들지 않거나
+ * (기초금액·참여 수 미관측, 규칙 밖) 열린 공고에서 그 번호를 못 찾은 것은 `not-computed`다. 사업장 문제와 공고 문제를 한 문장으로
+ * 뭉치지 않는다. 어느 값을 낼지는 넣을 공고 화면과 같은 서버 판정이 정한다(#533) — 패널은 그 칸을 그대로 그린다.
  */
 export type NoValueReason = 'outside-pass' | 'not-computed';
 
@@ -188,7 +188,8 @@ function answeredBody(response: BusinessBidValueV1Response, bidNo: string, facts
   // 넣기는 Server가 알아본 공고번호로 다시 맞춘다. 패널이 읽은 번호와 표기가 다르면 넣기가 꺼진다(조건 5).
   const auctionBidNo = response.auction.displayBidNo ?? bidNo;
   const cell = response.value;
-  if (cell === null || cell.state === 'not-applicable') return { kind: 'no-value', reason: 'not-computed' };
+  if (response.state === 'valued' && cell?.state === 'no-pass') return { kind: 'no-value', reason: 'outside-pass' };
+  if (cell === null || !('position' in cell)) return { kind: 'no-value', reason: 'not-computed' };
   const amount = serverWonDigits(cell.position.amount.amount);
   const ours: OurValue | null = amount === null ? null : { bidNo: auctionBidNo, amount, rate: cell.position.baseRelativeRate.value };
   const reading = facts.reading;

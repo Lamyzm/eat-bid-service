@@ -106,6 +106,27 @@ export const bidBoardAmountAccessSchema = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("withheld"), reason: amountWithheldReasonSchema }),
 ]).meta({ id: "BidBoardAmountAccess" });
 
+/**
+ * 사업장 하나가 이 공고에 받을 값 한 칸이다(#533). 서버 한 곳이 학습 맞춤 → 이번 달 맞춤 → 전국 규칙 순서로 고르고, 넣을 공고 화면과
+ * 확장 패널은 이 칸을 그대로 그린다 — 두 화면이 순서를 따로 가지면 같은 공고에 다른 값을 보인다(ADR 0076 결정 6). `method`는 실제로
+ * 고른 방법이다. 값을 못 내면 까닭 셋 중 하나다: 계정 이용권이 없음(`no-pass`, ADR 0089 결정 1), 기다리면 오는 값(`not-computed` —
+ * 기초금액·참여 수 미관측 같은 공고 사정이나 판정 실패), 이 공고에는 내지 않는 값(`not-offered`).
+ */
+export const businessValueMethodSchema = z.enum(["learned", "market-pick", "national-rule"]).meta({ id: "BusinessValueMethod" });
+
+export const businessValueSchema = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.literal("value"), method: businessValueMethodSchema, position: learnedPositionSchema }),
+  z.strictObject({ state: z.literal("no-pass") }),
+  z.strictObject({ state: z.literal("not-computed") }),
+  z.strictObject({ state: z.literal("not-offered") }),
+]).meta({ id: "BusinessValue" });
+
+/** 등록 사업장 id로 값 칸을 짝짓는다. 화면이 등록 순서로 다시 맞추면 순서가 어긋날 때 남의 값을 그린다. */
+export const bidBoardBusinessValueSchema = z.strictObject({
+  registeredBusinessId: positiveBigintTextSchema,
+  value: businessValueSchema,
+}).meta({ id: "BidBoardBusinessValue" });
+
 export const bidBoardRowSchema = z.strictObject({
   auctionId: positiveBigintTextSchema,
   closesAt: instantTextSchema.nullable(),
@@ -129,6 +150,8 @@ export const bidBoardRowSchema = z.strictObject({
   learnedPick: bidBoardLearnedPickCellSchema.nullable().optional(),
   // `include=amount-access`로 요청할 때만 싣는다. 기초금액이 없어 금액을 만들 수 없는 줄은 배정을 묻지 않아 null이다.
   amountAccess: bidBoardAmountAccessSchema.nullable().optional(),
+  // `include=business-values`로 요청할 때만 싣는다. 활성 등록 사업장마다 등록 순서로 한 칸이다.
+  businessValues: z.array(bidBoardBusinessValueSchema).max(maxRegisteredBusinesses).optional(),
 }).meta({ id: "BidBoardRow" });
 
 /**
@@ -263,3 +286,6 @@ export type BidBoardLearnedFirmCellWire = z.infer<typeof bidBoardLearnedFirmCell
 export type BidBoardAmountAccessWire = z.infer<typeof bidBoardAmountAccessSchema>;
 export type AmountWithheldReason = z.infer<typeof amountWithheldReasonSchema>;
 export type LearnedPickFallbackReason = z.infer<typeof learnedPickFallbackReasonSchema>;
+export type BusinessValueWire = z.infer<typeof businessValueSchema>;
+export type BusinessValueMethod = z.infer<typeof businessValueMethodSchema>;
+export type BidBoardBusinessValueWire = z.infer<typeof bidBoardBusinessValueSchema>;

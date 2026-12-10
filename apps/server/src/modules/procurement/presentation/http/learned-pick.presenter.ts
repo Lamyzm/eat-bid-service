@@ -10,16 +10,16 @@ import { LEARNED_PICK_CONFIRMATION, learnedPickVersion } from "../../domain/lear
 /** 응답에 싣는 모형 수의 상한이다. 30일 창의 공고는 개찰 달이 많아야 둘이라 셋이면 넉넉하다. */
 const MAX_MODELS = 3;
 
-function positionWire(position: Extract<LearnedFirmCellRecord, { state: "learned" }>["position"]) {
+export function learnedPositionWire(position: Extract<LearnedFirmCellRecord, { state: "learned" }>["position"]) {
   return { amount: z.encode(moneyCodec, position.amount), baseRelativeRate: baseRelativeBidRateWire(position.baseRelativeRate) };
 }
 
 export function learnedFirmCellWire(cell: LearnedFirmCellRecord): BidBoardLearnedFirmCellWire {
   switch (cell.state) {
     case "learned":
-      return { state: "learned", version: learnedPickVersion(cell.model.sha256), position: positionWire(cell.position) };
+      return { state: "learned", version: learnedPickVersion(cell.model.sha256), position: learnedPositionWire(cell.position) };
     case "fallback":
-      return { state: "fallback", fallbackReason: cell.reason, position: positionWire(cell.position) };
+      return { state: "fallback", fallbackReason: cell.reason, position: learnedPositionWire(cell.position) };
     case "not-applicable":
       return { state: "not-applicable", fallbackReason: cell.reason, reasons: [...cell.reasons] };
   }

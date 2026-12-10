@@ -48,8 +48,9 @@ review_trigger: validate-yml-job-set-or-notification-mechanism-change
   같은 harness가 이어서 새 업체 한 바퀴(`new-firm-journey.spec.ts`, #530)를 돈다. 가입 → 운영자 지역·이용권 →
   넣을 공고 값을 거친 뒤, 확장을 같은 Nest에 붙여 다시 빌드한다. 그리고 가짜 eaT 상세 화면에서 같은 값인지
   `apps/extension/e2e/journey.spec.ts`로 본다. 조각 규칙은 조각 시험이 지고, 이 시험은 앞 단계의 결과가 다음
-  화면에 닿는지만 본다. 아직 갈리는 이음새는 `test.fail`로 남겨 #530에 적었다. 고쳐지면 그 시험이 "예상 밖
-  통과"로 빨개지니 표시를 지운다. 로컬 실측 +25초(55→80초)다. 로컬 포트는 `EATBID_AUTH_E2E_WEB_PORT`·
+  화면에 닿는지만 본다. 처음 갈렸던 이음새 넷(#533)은 서버 한 곳의 값 판정으로 고쳐 모두 통과 단언이다. 새로 갈리는
+  이음새를 찾으면 `test.fail`로 남기고 issue 번호를 적는다 — 고쳐지면 그 시험이 "예상 밖 통과"로 빨개지니 표시를 지운다.
+  로컬 실측 +25초(55→80초)다. 로컬 포트는 `EATBID_AUTH_E2E_WEB_PORT`·
   `EATBID_AUTH_E2E_API_PORT`·`EATBID_FAKE_EAT_PORT`로 바꾼다.
 - `test:e2e:own-bid` — 내 투찰 화면의 등록·증거 대조 상태·mart build 전환을 같은 방식으로 검사한다.
   **EAT-158을 wiring한 시점에는 이 step이 빨갰다.** `own-bid-e2e.ts`의 `smoke()`가 인증 없이 공고 단건을

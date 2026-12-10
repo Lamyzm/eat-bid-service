@@ -14,6 +14,7 @@ import type { AuctionAmountAccess } from "../../../entitlement/application/aucti
 import type { MarketPickCell, MarketPickDecision } from "../../application/decide-market-pick";
 import type { MyBidBoardRecord, MyBidBoardRowRecord } from "../../application/get-my-bid-board";
 import { BID_POSITION_RULE } from "../../domain/bid-position-rule";
+import { businessValueWire } from "./business-bid-value.presenter";
 import { learnedFirmCellWire, learnedPickHeadWire } from "./learned-pick.presenter";
 import { marketPositionWire, morningHabitCellWire, morningHabitMethodWire, ruleResultWire } from "./auction-bid-position.presenter";
 import { supplierFirmWire } from "./operator-firm.presenter";
@@ -86,6 +87,15 @@ function rowWire(row: MyBidBoardRowRecord, include: RowIncludes): BidBoardRowWir
     ...(include.amountAccess
       ? { amountAccess: row.amountAccess === null ? null : amountAccessWire(row.amountAccess) }
       : {}),
+    // 요청했을 때만 key를 싣는다(#533). 둘러보기 줄은 늘 null이라 key가 없다.
+    ...(row.businessValues === null
+      ? {}
+      : {
+        businessValues: row.businessValues.map((entry) => ({
+          registeredBusinessId: bigintText(entry.registeredBusinessId),
+          value: businessValueWire(entry.value),
+        })),
+      }),
   };
 }
 

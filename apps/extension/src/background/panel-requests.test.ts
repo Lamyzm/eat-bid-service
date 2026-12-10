@@ -94,7 +94,7 @@ describe('Server 전송', () => {
     await client.businesses();
     await client.session();
     expect(seen.map(({ url }) => url)).toEqual([
-      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0',
+      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value',
       'https://eatbid.net/api/v1/me/businesses?include=supplier-label',
       'https://eatbid.net/api/v1/session',
     ]);

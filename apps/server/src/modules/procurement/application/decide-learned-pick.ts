@@ -8,7 +8,7 @@
  */
 import type { BidRate, Money } from "@eatbid/domain";
 
-import type { TransactionHandle, UnitOfWork } from "../../../platform/database/unit-of-work";
+import type { UnitOfWork } from "../../../platform/database/unit-of-work";
 import { positionAmount, positionBaseRelativeRate } from "../domain/bid-position-rule";
 import type { KstMonth } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
@@ -17,7 +17,7 @@ import {
   type MarketPickNotApplicableReason,
   type MarketPickPosition,
 } from "../domain/market-position-pick";
-import type { AccountLearnedFirmReader } from "./account-learned-firm";
+import type { AccountLearnedFirm, AccountLearnedFirmReader } from "./account-learned-firm";
 import { marketPickCellFor, marketPickFor, type DecideMarketPick, type MarketPickCell, type MarketPickDecision } from "./decide-market-pick";
 import type { LearnedPickModelRecord, LearnedPickReader, LearnedPickValues } from "./learned-pick-reader";
 
@@ -78,6 +78,19 @@ export interface LearnedPickCellRecord {
   readonly others: MarketPickCell | null;
 }
 
+interface LearnedPickInput {
+  readonly scope: LearnedPickScope;
+  readonly month: KstMonth;
+  readonly auctionAttemptIds: readonly bigint[];
+}
+
+/** 계정의 활성 등록 사업장 하나다. 원본 업체로 아직 이어지지 않은 번호는 `supplierPartyId`가 null이다. `order`는 등록 순서(1부터)다. */
+export interface WorkspaceBusinessRecord {
+  readonly registeredBusinessId: bigint;
+  readonly supplierPartyId: bigint | null;
+  readonly order: number;
+}
+
 interface LearnedTarget {
   readonly supplierPartyId: bigint;
   readonly linked: boolean;
@@ -97,15 +110,34 @@ export class DecideLearnedPick {
    * 못하면 던진다 — "꺼짐"으로 삼키면 값을 받던 업체가 아무 표시 없이 값을 잃는다. 값 표 장애는 줄마다 까닭을 남기고 물러선다.
    * 맞춤 달은 호출자가 넘긴다. 공고 목록과 같은 기준 시각의 달이어야 한다.
    */
-  async decide(input: {
-    readonly scope: LearnedPickScope;
-    readonly month: KstMonth;
-    readonly auctionAttemptIds: readonly bigint[];
-  }): Promise<LearnedPickDecision> {
+  async decide(input: LearnedPickInput): Promise<LearnedPickDecision> {
     const { scope } = input;
     const target = scope.kind === "firm"
       ? { supplierPartyId: scope.supplierPartyId, linked: true, others: [] }
-      : await this.snapshot.run((snapshot) => this.workspaceTarget(snapshot, scope.workspaceId));
+      : await this.snapshot.run(async (snapshot) =>
+        targetOf(await this.accounts.readForValues(snapshot, scope.workspaceId)));
+    return await this.decideFor(input, target);
+  }
+
+  /**
+   * 계정의 활성 등록 사업장 목록과 결정을 함께 낸다(#533). 사업장 값 칸은 학습 업체·다른 사업장·아직 안 이어진 번호를 가르고 규칙 자리를
+   * 등록 순서로 주므로, 결정과 같은 스냅샷의 목록이어야 방금 바뀐 등록에 남의 자리를 주지 않는다.
+   */
+  async decideForWorkspace(input: Omit<LearnedPickInput, "scope"> & { readonly workspaceId: bigint }): Promise<{
+    readonly decision: LearnedPickDecision;
+    readonly businesses: readonly WorkspaceBusinessRecord[];
+  }> {
+    const account = await this.snapshot.run((snapshot) => this.accounts.readForValues(snapshot, input.workspaceId));
+    const decision = await this.decideFor({ ...input, scope: { kind: "workspace", workspaceId: input.workspaceId } }, targetOf(account));
+    const businesses = account.businesses.map((business, index) => ({
+      registeredBusinessId: business.registeredBusinessId,
+      supplierPartyId: business.supplierPartyId,
+      order: index + 1,
+    }));
+    return { decision, businesses };
+  }
+
+  private async decideFor(input: LearnedPickInput, target: LearnedTarget | null): Promise<LearnedPickDecision> {
     if (target === null) return { kind: "off" };
     const { supplierPartyId } = target;
     const [values, fallback, others] = await Promise.all([
@@ -117,17 +149,16 @@ export class DecideLearnedPick {
     ]);
     return { kind: "on", supplierPartyId, linked: target.linked, values, fallback, others, otherSupplierPartyIds: target.others };
   }
+}
 
-  private async workspaceTarget(snapshot: TransactionHandle, workspaceId: bigint): Promise<LearnedTarget | null> {
-    const account = await this.accounts.readForValues(snapshot, workspaceId);
-    if (account.learnedFirm === null) return null;
-    const learned = account.learnedFirm.supplierPartyId;
-    // 같은 번호가 다른 계정에 있어도 빼지 않는다(#473 — 막지 않고 운영자가 보고 조치한다). 원본 업체로 이어지지 않은 등록은 업체를
-    // 정할 수 없어 뺀다(맞춤과 같은 규칙).
-    const heldParties = [...new Set(account.businesses.flatMap((business) =>
-      business.holds && business.supplierPartyId !== null ? [business.supplierPartyId] : []))];
-    return { supplierPartyId: learned, linked: true, others: heldParties.filter((party) => party !== learned) };
-  }
+function targetOf(account: AccountLearnedFirm): LearnedTarget | null {
+  if (account.learnedFirm === null) return null;
+  const learned = account.learnedFirm.supplierPartyId;
+  // 같은 번호가 다른 계정에 있어도 빼지 않는다(#473 — 막지 않고 운영자가 보고 조치한다). 원본 업체로 이어지지 않은 등록은 업체를
+  // 정할 수 없어 뺀다(맞춤과 같은 규칙).
+  const heldParties = [...new Set(account.businesses.flatMap((business) =>
+    business.holds && business.supplierPartyId !== null ? [business.supplierPartyId] : []))];
+  return { supplierPartyId: learned, linked: true, others: heldParties.filter((party) => party !== learned) };
 }
 
 type LearnedLookupOutcome =
