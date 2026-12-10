@@ -14,14 +14,15 @@ import type { MorningHabitReader } from "./morning-habit-reader";
 import { DecideMarketPick } from "./decide-market-pick";
 import { DecideLearnedPick } from "./decide-learned-pick";
 import type { LearnedPickModelRecord, LearnedPickReader, LearnedPickValues } from "./learned-pick-reader";
-import type { LearnedPickSwitchStore } from "./learned-pick-switch-store";
 import { GetMyBidBoard } from "./get-my-bid-board";
 import { NO_BID_DISPLAY_LEDGER, QuietBidDisplayLedger, type BidDisplayLedger } from "./bid-display-ledger";
+import type { BusinessAreaReader, BusinessAreaRecord, BusinessAreaWindow } from "./business-area-reader";
 import type { MarketRoundReader } from "./market-round-reader";
 import type { OpenAuctionQuery, OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
 import type { FirmMarketWindow, OperatorFirmMarketRecord, OperatorFirmReader } from "./operator-firm-reader";
 import { OperatorFirmNotFound } from "./operator-firms";
 import { amountAccessGate, type AmountAccessGate } from "../../../../fixtures/amount-access.fixture";
+import { accountLearnedFirm } from "../../../../fixtures/learned-firm.fixture";
 
 const principal = {
   principalId: 4n,
@@ -89,6 +90,9 @@ function board(options: {
   readonly learnedAsked?: (readonly bigint[])[];
   /** 공고 배정 판정이다. 주지 않으면 모든 공고를 이 워크스페이스가 맡았다. */
   readonly access?: AmountAccessGate;
+  /** 사업장마다의 지역이다. 주지 않으면 사업장 지역을 읽는 순간 실패한다 — 관심 지역 갈래가 이 port를 부르지 않는지 본다. */
+  readonly businessAreas?: readonly BusinessAreaRecord[];
+  readonly businessAreaWindows?: BusinessAreaWindow[];
 }) {
   const clock = fixedClock(Temporal.Instant.from(options.now ?? "2026-10-12T14:50:00Z"));
   const pages = options.pages ?? [options.auctions ?? []];
@@ -135,28 +139,29 @@ function board(options: {
       options.firmWindows?.push(window);
       return options.firm?.supplierPartyId === supplierPartyId ? options.firm : null;
     },
+    identify: async () => null,
   };
-  const switches: LearnedPickSwitchStore = {
-    findEnabled: async (_transaction, workspaceId) => options.learnedFirm === undefined ? null : {
-      workspaceId,
-      supplierPartyId: options.learnedFirm,
-      enabledAt: Temporal.Instant.from("2026-10-01T00:00:00Z"),
-      enabledByPrincipalId: 1n,
-    },
-    listEnabled: async () => [],
-    findWorkspaceName: async () => null,
-    enable: async () => undefined,
-    disable: async () => false,
-  };
+  const accounts = accountLearnedFirm({
+    businesses: options.businesses === "unreadable" ? [] : options.businesses ?? [linked(101n), linked(102n)],
+    learnedFirm: options.learnedFirm ?? null,
+  });
   const learnedReader: LearnedPickReader = {
     read: async (input) => {
       options.learnedAsked?.push(input.auctionAttemptIds);
       return options.learnedValues ?? { valueBuild: null, byAuction: new Map() };
     },
   };
-  const learned = new DecideLearnedPick(snapshot, businesses, switches, learnedReader, decide);
+  const learned = new DecideLearnedPick(snapshot, accounts, learnedReader, decide);
+  const businessAreas: BusinessAreaReader = {
+    read: async (_workspaceId, window) => {
+      options.businessAreaWindows?.push(window);
+      if (options.businessAreas === undefined) throw new Error("관심 지역 갈래는 사업장 지역을 읽지 않는다");
+      return options.businessAreas;
+    },
+  };
   return new GetMyBidBoard(
     reader, regions, decide, habit, clock, options.ledger ?? NO_BID_DISPLAY_LEDGER, firms, learned, options.access ?? amountAccessGate(),
+    businessAreas,
   );
 }
 
@@ -199,9 +204,65 @@ const run = (
   browsed: bigint | null = null,
   includeLearnedPick = false,
   includeAmountAccess = false,
+  areaBasis: "preference" | "business" = "preference",
 ) => new EffectRunner().run(subject.execute({
   principal, itemAtoms: items, includeUnknownItem: false, includeMorningHabit, includeLearnedPick, includeAmountAccess, firm: browsed,
+  areaBasis,
 }));
+
+const area = (codeValueId: bigint, label: string) => ({ codeValueId, code: String(codeValueId), scheme: "eat:eligibility-area", label });
+const runByBusiness = (subject: GetMyBidBoard) => run(subject, null, false, null, false, false, "business");
+
+describe("넣을 공고를 사업장 지역으로 고르기(#419)", () => {
+  test("관심 지역을 정하지 않은 계정도 김해시 제한을 받은 사업장이면 김해시 코드 하나로만 공고를 묻는다 — 경남 전체를 끼워 넣지 않는다", async () => {
+    const asked: OpenAuctionQuery[] = [];
+    const subject = board({
+      preference: { areas: [], confirmedAt: null },
+      asked,
+      auctions: [auction({ auctionAttemptId: 1n })],
+      businessAreas: [{ registeredBusinessId: 101n, source: "past-bids", areas: [area(15653n, "경남/김해시")] }],
+    });
+    const result = await runByBusiness(subject);
+    expect(result.state).toBe("confirmed");
+    expect(asked.map((query) => query.eligibilityAreaCodeValueIds)).toEqual([[15653n]]);
+    if (result.state !== "confirmed") throw new Error("confirmed가 아니다");
+    expect(result.rows).toHaveLength(1);
+    expect(result.businessAreas).toEqual([{ registeredBusinessId: 101n, source: "past-bids", areas: [area(15653n, "경남/김해시")] }]);
+  });
+
+  test("사업장이 여럿이면 지역 코드를 겹침 없이 합치고, 운영자가 정한 지역도 그대로 쓴다", async () => {
+    const asked: OpenAuctionQuery[] = [];
+    await runByBusiness(board({
+      asked,
+      businessAreas: [
+        { registeredBusinessId: 101n, source: "past-bids", areas: [area(15653n, "경남/김해시"), area(15000n, "경남/전체")] },
+        { registeredBusinessId: 102n, source: "operator", areas: [area(15653n, "경남/김해시"), area(15110n, "경남/양산시")] },
+        { registeredBusinessId: 103n, source: "unset", areas: [] },
+      ],
+    }));
+    expect(asked.map((query) => query.eligibilityAreaCodeValueIds)).toEqual([[15653n, 15000n, 15110n]]);
+  });
+
+  test("지역을 하나도 정하지 못한 계정은 목록을 읽지 않고 빈 목록을 낸다 — 빈 지역은 지역 미관측 공고만 고르기 때문이다", async () => {
+    const asked: OpenAuctionQuery[] = [];
+    const result = await runByBusiness(board({
+      asked,
+      auctions: [auction({ auctionAttemptId: 1n })],
+      businessAreas: [{ registeredBusinessId: 101n, source: "unset", areas: [] }],
+    }));
+    expect(asked).toHaveLength(0);
+    expect(result).toMatchObject({ state: "confirmed", rows: [], truncated: false });
+  });
+
+  test("지난 투찰은 KST 달력으로 열두 달 전부터 요청 시각까지 센다", async () => {
+    const windows: BusinessAreaWindow[] = [];
+    await runByBusiness(board({ now: "2026-12-09T05:00:00Z", businessAreas: [], businessAreaWindows: windows }));
+    expect(windows).toEqual([{
+      openedFrom: Temporal.Instant.from("2025-12-09T05:00:00Z"),
+      openedBefore: Temporal.Instant.from("2026-12-09T05:00:00Z"),
+    }]);
+  });
+});
 
 describe("오늘 투찰 한 장 use case", () => {
   test("관심 지역을 확인하지 않았으면 공고를 읽지 않고 unconfirmed로 답한다", async () => {
@@ -336,6 +397,8 @@ describe("오늘 투찰 화면 장부", () => {
     expect(market.floorRate).toBe<string>("90.000");
     expect(market.basisPeriod).toMatch(/^\d{4}-\d{2}~\d{4}-\d{2}$/);
     expect(entries.find((entry) => entry.method === "national-rule")?.singleBaseRelativeRate).toBeNull();
+    // 계정 전체에 보인 값이라 업체 열이 비어 있다(ADR 0089 결정 5).
+    expect(entries.map((entry) => entry.supplierPartyId)).toEqual([null, null]);
   });
 
   test("장부가 실패해도 오늘 투찰 응답은 그대로 나간다", async () => {
@@ -367,7 +430,7 @@ describe("오늘 투찰 공고 배정", () => {
     expect(granted!.rule).not.toBeNull();
     expect(granted!.market).not.toBeNull();
     expect(granted!.morningHabit).not.toBeNull();
-    expect(granted!.amountAccess).toEqual({ kind: "granted", marketSeatId: 1n });
+    expect(granted!.amountAccess).toEqual({ kind: "granted" });
     expect(withheld!.auction.auctionAttemptId).toBe(2n);
     expect([withheld!.rule, withheld!.market, withheld!.morningHabit, withheld!.learnedPick]).toEqual([null, null, null, null]);
     expect(withheld!.amountAccess).toEqual({ kind: "withheld", reason: "other-workspace" });
@@ -534,6 +597,7 @@ describe("오늘 투찰 학습 맞춤", () => {
     expect(entries.map((entry) => entry.method).sort()).toEqual(["learned", "national-rule"]);
     expect(entries.find((entry) => entry.method === "learned")).toMatchObject({
       auctionAttemptId: 1n,
+      supplierPartyId: 101n,
       methodVersion: "0123456789ab",
       floorRate: "90.000",
       baseRelativeRates: ["89.6040"],
@@ -559,6 +623,7 @@ describe("오늘 투찰 학습 맞춤", () => {
     expect(markets).toHaveLength(1);
     expect(markets[0]).toMatchObject({
       auctionAttemptId: 2n,
+      supplierPartyId: 101n,
       baseRelativeRates: [firmCell.position.baseRelativeRate],
       singleBaseRelativeRate: firmCell.position.baseRelativeRate,
     });

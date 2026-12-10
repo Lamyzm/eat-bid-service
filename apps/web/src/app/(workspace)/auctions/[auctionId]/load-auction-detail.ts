@@ -109,7 +109,8 @@ async function readLedgerRows(
   const read = await settle(() =>
     dependencies.readOrganizationLedger({ organizationId: organization.organizationId })
   );
-  if (read === null) return null;
+  // 이 계정으로 볼 수 없는 장부는 못 읽은 명단과 같이 둔다. 공고 사실은 장부 없이도 보인다.
+  if (read === null || read.kind === 'forbidden') return null;
   if (read.kind === 'not-found') return [];
   return read.response.rows.filter((row) => row.auctionId === auctionId);
 }

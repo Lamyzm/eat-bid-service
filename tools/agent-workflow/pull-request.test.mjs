@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { issueFromBranch, planPullRequest } from "./pull-request.mjs";
+import { bodyFileFromArgs, issueFromBranch, planPullRequest } from "./pull-request.mjs";
 
 test("issue branch는 push·생성·자동 병합 셋을 순서대로 계획한다", () => {
   const plan = planPullRequest({ branch: "chore/216-remove-linear", subject: "chore: Linear를 걷는다 (#216)" });
@@ -57,4 +57,59 @@ test("가지 이름 해석은 GitHub 번호를 먼저 보고 둘 다 없으면 �
   assert.deepEqual(issueFromBranch("EAT-12-legacy"), { kind: "linear", identifier: "EAT-12" });
   assert.equal(issueFromBranch(""), null);
   assert.equal(issueFromBranch(undefined), null);
+});
+
+const SCREEN_CHANGE = ["apps/web/src/app/(workspace)/work/_ui/work-row.tsx"];
+
+test("화면 파일을 바꾼 가지는 디자인 리뷰 절 없이 원격에 닿기 전에 멈춘다", () => {
+  const plan = planPullRequest({ branch: "feat/50-work-row", subject: "제목", changedPaths: SCREEN_CHANGE });
+
+  assert.equal(plan.ok, false);
+  assert.match(plan.message, /디자인 리뷰/u);
+  assert.match(plan.message, /--body-file/u);
+});
+
+test("본문 파일에 디자인 리뷰 절을 채우면 열고, 이미 연 PR이면 본문을 바꾸는 단계를 더한다", () => {
+  const extraBody = [
+    "## 디자인 리뷰",
+    "",
+    "- 참고 조사: 해당 없음 — 기존 화면의 간격만 고침",
+    "- 리뷰어: 새 서브에이전트",
+    "- 독립 리뷰 회차: 1",
+    "- `ext-interfaces`: 통과",
+    "- `ext-ui-ux-pro-max`: 통과",
+    "- `web-design-guidelines`: 통과",
+    "- `eatbid-web-accessibility`: 통과",
+    "- `ext-korean-humanizer`: 해당 없음 — 글을 바꾸지 않음",
+    "- 소리 내 읽기: 해당 없음 — 글을 바꾸지 않음",
+    "- 스크린샷(PC 1366×768): shots/work-1366.png",
+    "- 시안: 없음 — 기존 화면의 간격만 고침",
+    "",
+    "### 문장 근거",
+    "",
+    "새 문장 없음 — 간격만 고침",
+    "",
+    "### 지적과 처리",
+    "",
+    "지적 없음",
+  ].join("\n");
+  const plan = planPullRequest({ branch: "feat/50-work-row", subject: "제목", changedPaths: SCREEN_CHANGE, extraBody });
+
+  assert.equal(plan.ok, true);
+  assert.deepEqual(plan.steps.map((step) => step.label), ["push", "create", "edit-body", "auto-merge"]);
+  const body = plan.steps[1].args.at(-1);
+  assert.match(body, /^Closes #50$/mu);
+  assert.match(body, /## 디자인 리뷰/u);
+});
+
+test("화면을 안 바꾼 가지는 본문 파일 없이 연다", () => {
+  const plan = planPullRequest({ branch: "chore/9-docs", subject: "제목", changedPaths: ["docs/adr/README.md"] });
+
+  assert.equal(plan.ok, true);
+});
+
+test("본문 파일 인자는 pnpm이 넘기는 -- 뒤에서도 읽고 경로가 빠지면 알려 준다", () => {
+  assert.equal(bodyFileFromArgs(["--", "--body-file", "pr.md"]), "pr.md");
+  assert.equal(bodyFileFromArgs([]), null);
+  assert.throws(() => bodyFileFromArgs(["--body-file"]), /경로/u);
 });

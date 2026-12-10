@@ -5,7 +5,12 @@ import { HttpProblemError } from '../_transport/http-problem';
 import type { ContractRequest } from '../_transport/request-contract';
 import { getMyBidBoardWith } from './get-my-bid-board';
 
-const unconfirmed: MyBidBoardV1Response = { regionPreference: 'unconfirmed', asOf: '2026-10-12T00:47:00Z', rows: [] };
+const unconfirmed: MyBidBoardV1Response = {
+  regionPreference: 'unconfirmed',
+  asOf: '2026-10-12T00:47:00Z',
+  rows: []
+};
+const ownQuery = { areaBasis: 'business', include: ['morning-habit'] };
 
 function requestDouble(
   inputs: unknown[],
@@ -36,18 +41,21 @@ describe('오늘 투찰 조회 adapter', () => {
     expect(read).toEqual({ kind: 'board', response: unconfirmed });
     expect(inputs[0]).toMatchObject({
       operation: myBidBoardV1Operations.getMyBidBoard,
-      query: { items: ['육류', '가금류'] }
+      query: { items: ['육류', '가금류'], ...ownQuery }
     });
   });
 
-  test('품목을 고르지 않으면 빈 query로 부른다', async () => {
+  test('품목을 고르지 않으면 사업장 지역 기준과 아침 갱신만 실어 부른다', async () => {
     const inputs: unknown[] = [];
     await getMyBidBoardWith(requestDouble(inputs), {});
-    expect(inputs[0]).toMatchObject({ query: {} });
+    expect((inputs[0] as { query: unknown }).query).toEqual(ownQuery);
   });
 
   test('운영자 권한이 없다는 403은 실패가 아니라 forbidden 결과다', async () => {
-    const read = await getMyBidBoardWith(requestDouble([], { problem: { status: 403, code: 'FORBIDDEN' } }), {});
+    const read = await getMyBidBoardWith(
+      requestDouble([], { problem: { status: 403, code: 'FORBIDDEN' } }),
+      {}
+    );
     expect(read).toEqual({ kind: 'forbidden' });
   });
 
@@ -55,19 +63,34 @@ describe('오늘 투찰 조회 adapter', () => {
     const inputs: unknown[] = [];
     await getMyBidBoardWith(requestDouble(inputs), { firm: '7701' });
     // include는 계약이 배열로 읽는다(#257). 주소는 그대로 `include=morning-habit` 한 번이라 옛 server도 받는다.
-    expect(inputs[0]).toMatchObject({ query: { firm: '7701', include: ['morning-habit'] } });
-    const read = await getMyBidBoardWith(requestDouble([], { problem: { status: 404, code: 'NOT_FOUND' } }), { firm: '7701' });
+    expect((inputs[0] as { query: unknown }).query).toEqual({
+      firm: '7701',
+      include: ['morning-habit']
+    });
+    const read = await getMyBidBoardWith(
+      requestDouble([], { problem: { status: 404, code: 'NOT_FOUND' } }),
+      { firm: '7701' }
+    );
     expect(read).toEqual({ kind: 'firm-not-found' });
   });
 
   test('둘러보지 않을 때의 404는 업체 없음이 아니라 예상 밖 실패라 그대로 던진다', async () => {
-    const failure = await getMyBidBoardWith(requestDouble([], { problem: { status: 404, code: 'NOT_FOUND' } }), {})
-      .then(() => null, (error: unknown) => error);
+    const failure = await getMyBidBoardWith(
+      requestDouble([], { problem: { status: 404, code: 'NOT_FOUND' } }),
+      {}
+    ).then(
+      () => null,
+      (error: unknown) => error
+    );
     expect(failure).toBeInstanceOf(HttpProblemError);
   });
 
   test('그 밖의 실패는 그대로 던진다', async () => {
-    await expect(getMyBidBoardWith(requestDouble([], { problem: { status: 503, code: 'DEPENDENCY_UNAVAILABLE' } }), {}))
-      .rejects.toBeInstanceOf(HttpProblemError);
+    await expect(
+      getMyBidBoardWith(
+        requestDouble([], { problem: { status: 503, code: 'DEPENDENCY_UNAVAILABLE' } }),
+        {}
+      )
+    ).rejects.toBeInstanceOf(HttpProblemError);
   });
 });

@@ -126,10 +126,10 @@ jobs:
           pattern: dev-digest-*
           path: digests
           merge-multiple: true
-      - name: dev overlay의 digest 넷을 이 커밋의 이미지로 고정한다
+      - name: dev overlay의 digest 다섯을 이 커밋의 이미지로 고정한다
         run: |
           set -euo pipefail
-          for app in web server dataplane migration; do
+          for app in web server dataplane dataplane-learn migration; do
             digest="$(tr -d '\r\n' < "digests/digest-$app")"
             if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
               echo "Invalid $app digest: $digest" >&2
@@ -138,12 +138,6 @@ jobs:
             python3 infra/update_image_digest.py \
               --file infra/envs/dev/kustomization.yaml "eatbid-$app" "$digest"
           done
-          # dataplane-learn은 digest가 제대로 나왔는지만 본다. 쓰는 workload가 생기는 #284에서 overlay에 고정한다.
-          learn_digest="$(tr -d '\r\n' < "digests/digest-dataplane-learn")"
-          if [[ ! "$learn_digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo "Invalid dataplane-learn digest: $learn_digest" >&2
-            exit 2
-          fi
       - name: dev digest set을 deploy/dev에 올린다
         env:
           EATBID_DEV_COMMIT: ${{ github.sha }}

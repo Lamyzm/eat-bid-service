@@ -13,7 +13,10 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from eatbid.pipeline.replay_target import STALLED_VALIDATED_AFTER
+from eatbid.pipeline.replay_target import (
+    STALLED_PROJECTING_AFTER,
+    STALLED_VALIDATED_AFTER,
+)
 
 from .explanation import Explanation, check_failed_explanation, urgency_for
 
@@ -297,7 +300,8 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         # 그렇게 멈췄고 사람이 prod를 뒤져서야 알았다(EAT-296). replay-advance가 멈춘 창을 한 번 다시 시도하지만,
         # 그 시도가 성공해 창이 완결될 때까지는 사람이 알아야 한다. 창이 이미 다른 release로 채워졌으면 멈춘
         # publication은 진단 기록일 뿐이라 알리지 않는다. 임계는 replay 후보와 같은 값이다(replay_target).
-        # 창을 달 전체로 좁히지 않는 이유: 멈춘 두 창이 daily-reconcile의 이레 창이었다.
+        # 창을 달 전체로 좁히지 않는 이유: 멈춘 두 창이 daily-reconcile의 이레 창이었다. 회차 묶음으로 반영 중
+        # (`projecting`)인 발행은 마지막 묶음 커밋 뒤 진행이 끊긴 것을 같은 멈춤으로 본다(ADR 0084 결정 1).
         #
         # **멈춘 발행의 공고가 이미 core에 반영됐으면 알리지 않는다.** 창 완결(`backfill_coverage`)은 같은 창 요청의
         # release만 세므로, 이레 창처럼 다시 같은 창으로 수집되지 않는 창은 공고가 전부 다른 수집으로 들어온 뒤에도
@@ -328,8 +332,11 @@ EXPECTATIONS: tuple[Expectation, ...] = (
               join ingest.run r on r.run_id = p.run_id
               join ingest.backfill_coverage c
                 on c.window_start = w.window_start and c.window_end = w.window_end
-             where p.status = 'validated'
-               and p.validated_at < now() - %(stall_after)s::interval
+             where ((p.status = 'validated'
+                     and p.validated_at < now() - %(stall_after)s::interval)
+                    or (p.status = 'projecting'
+                        and p.projection_progressed_at
+                            < now() - %(projecting_stall_after)s::interval))
                and not c.is_complete
                and exists (
                      select 1
@@ -361,7 +368,11 @@ EXPECTATIONS: tuple[Expectation, ...] = (
                    )
              order by p.validated_at, p.publication_id
         """,
-        parameters={"stall_after": STALLED_VALIDATED_AFTER, "source_system": "eat"},
+        parameters={
+            "stall_after": STALLED_VALIDATED_AFTER,
+            "projecting_stall_after": STALLED_PROJECTING_AFTER,
+            "source_system": "eat",
+        },
         key_columns=("publication_id",),
     ),
     Expectation(
@@ -520,6 +531,50 @@ EXPECTATIONS: tuple[Expectation, ...] = (
             "grace": "2 hours",
             "replay_deadline": REPLAY_DEADLINE,
         },
+    ),
+    Expectation(
+        key="learned-pick-model-missing",
+        title="그달 개찰 학습 맞춤 모형이 4일 09:00 KST까지 활성화됐다",
+        what="이번 달 개찰 공고에 쓸 학습 맞춤 모형이 4일 아침까지 만들어지지 않았습니다",
+        impact=(
+            "이번 달 개찰 공고는 학습 맞춤 값을 받지 못하고 모두 지금 계산식 값으로 물러섭니다. "
+            "모형이 생길 때까지 켜진 업체 전부에 해당합니다"
+        ),
+        runbook="docs/operations/collection-runbook.md#413-그달-학습-맞춤-모형이-없다--learned-pick-model-missing-2026-12-10-284-adr-0076",
+        # ADR 0076 결정 4의 첫째 운영 기대다. 학습 예약은 매달 3일 03:10 KST이고 실행 상한이 6시간이라, 4일 09:00이면
+        # 첫 회차와 손으로 한 번 다시 돌릴 여유가 지났다. 활성 모형 build의 개찰 달이 지금 서울 달이 아니면 위반이다 —
+        # 모형 build는 한 번에 하나만 활성이므로(mart.build 활성 유일성) 지난달 모형이 남아 있어도 위반으로 읽힌다.
+        # `first_month` 앞 달은 보지 않는다. 2026-12는 운영 학습 대신 연구 동결 모형을 손으로 올리는 달이다(2026-12 한시 보완).
+        # 기준 시각 `at`은 운영에서 비워 `now()`를 쓴다. 시험이 시각을 고정하려고 넣는 자리다.
+        # 심각도는 normal이다. 모형이 없어도 서버가 지금 계산식으로 물러서 화면은 비지 않는다. 아침 요약에서 보고 손으로 돌린다.
+        sql="""
+            with base as (
+                select coalesce(%(at)s::timestamptz, now()) as at_time
+            ),
+            month as (
+                select date_trunc('month', base.at_time at time zone 'Asia/Seoul')::date as award_month,
+                       (date_trunc('month', base.at_time at time zone 'Asia/Seoul') + %(due)s::interval)
+                         at time zone 'Asia/Seoul' as due_at,
+                       base.at_time
+                  from base
+            ),
+            active as (
+                select m.award_month_kst, m.trained_by, b.build_id
+                  from mart.learned_pick_model m
+                  join mart.build b on b.build_id = m.build_id
+                 where b.mart_name = 'learned_pick_model' and b.status = 'active'
+            )
+            select month.award_month,
+                   month.due_at,
+                   active.award_month_kst as active_award_month,
+                   active.build_id as active_model_build_id
+              from month
+              left join active on true
+             where month.at_time >= month.due_at
+               and month.award_month >= %(first_month)s::date
+               and active.award_month_kst is distinct from month.award_month
+        """,
+        parameters={"at": None, "due": "3 days 9 hours", "first_month": "2027-01-01"},
     ),
 )
 

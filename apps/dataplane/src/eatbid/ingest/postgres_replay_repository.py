@@ -206,6 +206,9 @@ class PsycopgReplayRunRepository:
             "published": "published",
             "failed": "failed",
         }.get(run_status)
+        # 반영 중인 발행의 run은 `validated`다(ADR 0084 결정 1). 재실행은 project가 체크포인트부터 잇는다.
+        if publication_status == "projecting" and run_status == "validated":
+            publication_status = "validated"
         if publication_status != expected_publication_status:
             raise ReplayIntegrityError("replay run/publication states differ")
         PsycopgReplayRunRepository._verify_state_metadata(

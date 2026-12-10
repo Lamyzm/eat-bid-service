@@ -34,17 +34,19 @@ type SetupPageProps = PageProps<'/setup'>;
 async function hydratedBusinesses(session: CurrentSessionV1Response) {
   if (session.state !== 'active') return undefined;
   const read = await listMyBusinessesFromServer();
-  if (read.kind === 'unread') return undefined;
+  if (read.kind !== 'businesses') return undefined;
   const scope = {
     principalId: session.principalId,
     workspaceId: session.workspace.workspaceId
   };
-  return dehydrateServerReads([
-    { queryKey: myBusinessesCacheKey(scope), data: read.response }
-  ]);
+  return dehydrateServerReads([{ queryKey: myBusinessesCacheKey(scope), data: read.response }]);
 }
 
-async function SetupLoader({ searchParams }: { readonly searchParams: SetupPageProps['searchParams'] }) {
+async function SetupLoader({
+  searchParams
+}: {
+  readonly searchParams: SetupPageProps['searchParams'];
+}) {
   const search = await searchParams;
   const requested = search[RETURN_PATH_PARAMETER];
   // 돌아갈 경로는 화면에 닿기 전에 좁힌다. 검증을 client로 미루면 검증 전 값이 한 번은 렌더 트리에 실린다.
@@ -56,7 +58,9 @@ async function SetupLoader({ searchParams }: { readonly searchParams: SetupPageP
   }
   const session = read.kind === 'session' ? read.response : undefined;
   return (
-    <HydrationBoundary state={session === undefined ? undefined : await hydratedBusinesses(session)}>
+    <HydrationBoundary
+      state={session === undefined ? undefined : await hydratedBusinesses(session)}
+    >
       <SetupScreen returnPath={returnPath} initialSession={session} />
     </HydrationBoundary>
   );

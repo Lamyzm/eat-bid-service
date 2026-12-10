@@ -18,6 +18,7 @@ from .conftest import MigratedDatabase, PipelineServices
 from .mart_support import create_source_release, fetch_all, mart_plan
 from .test_normalize_validate import BUILD_SHA
 from .test_project import ACTIVATED_AT
+from .test_project_batched_commit import leave_projecting
 from .test_project_v2 import ROSTER_FIXTURE, publish_v2_observation
 
 
@@ -144,7 +145,9 @@ def test_활성_build의_행은_DB가_쓰기를_거부한다(
     _publish(pipeline_services)
     plan = mart_plan(create_source_release(pipeline_services))
     result = build_mart(
-        plan, _repository(pipeline_services, migrated_db), failure_category="CONFIGURATION"
+        plan,
+        _repository(pipeline_services, migrated_db),
+        failure_category="CONFIGURATION",
     )
 
     with (
@@ -177,7 +180,9 @@ def test_실패한_build를_다시_열면_행과_함께_새로_시작한다(
     pipeline_services.connection.rollback()
 
     recovered = build_mart(
-        plan, _repository(pipeline_services, migrated_db), failure_category="CONFIGURATION"
+        plan,
+        _repository(pipeline_services, migrated_db),
+        failure_category="CONFIGURATION",
     )
 
     assert recovered.status == "active"
@@ -221,8 +226,43 @@ def test_채우기_시작과_끝을_workflow_시각이_아니라_DB_시계로_ma
     assert started != workflow_started
 
 
+def test_채우기를_시작할_때_반영_중이던_발행_수를_build_원장에_남긴다(
+    pipeline_services: PipelineServices, migrated_db: MigratedDatabase
+) -> None:
+    """왜: 회차 묶음 반영 중인 창은 일부 회차만 새 값이다(ADR 0084 결정 1). 그 순간을 읽은 build는 `publication_id`만으로
+    재현되지 않으므로 원장이 그 사실을 들고 있어야 한다(정언명령 7)."""
+    _publish(pipeline_services)
+    projecting_id = leave_projecting(pipeline_services, migrated_db)
+    ((projecting_now,),) = fetch_all(
+        pipeline_services,
+        "select count(*) from ingest.publication where status = 'projecting'",
+    )
+    plan = mart_plan(create_source_release(pipeline_services))
+
+    result = build_mart(
+        plan,
+        _repository(pipeline_services, migrated_db),
+        failure_category="CONFIGURATION",
+    )
+
+    ((recorded,),) = fetch_all(
+        pipeline_services,
+        "select projecting_publication_count from mart.build where build_id = %s",
+        (result.build_id,),
+    )
+    assert recorded == projecting_now >= 1
+    project_publication(
+        publication_id=projecting_id,
+        projector_version=BUILD_SHA,
+        activated_at=ACTIVATED_AT,
+        repository=pipeline_services.projection_repository,
+    )
+
+
 def test_mart_이름을_모르면_빌드를_시작하기_전에_끊는다() -> None:
     with pytest.raises(MartBuildContractError):
         resolve_marts(requested=["supplier_monthly_record"], run_mode="poll-open")
-    assert resolve_marts(requested=None, run_mode="poll-open") == ("open_auction_snapshot",)
+    assert resolve_marts(requested=None, run_mode="poll-open") == (
+        "open_auction_snapshot",
+    )
     assert set(resolve_marts(requested=None, run_mode="backfill")) < set(MART_NAMES)

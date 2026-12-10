@@ -21,14 +21,12 @@ export function AccountInitialization({ accountLabel }: { readonly accountLabel:
     <Card>
       <CardHeader>
         <CardTitle className='text-base'>시작하기</CardTitle>
-        <CardDescription>
-          {accountLabel} 계정으로 로그인했습니다. 시작하기를 누르면 사업자를 등록할 수 있습니다.
-        </CardDescription>
+        <CardDescription>{accountLabel} 계정으로 로그인했어요</CardDescription>
       </CardHeader>
       <CardContent className='grid gap-3'>
         {initialize.isError ? (
           <Alert variant='destructive'>
-            <AlertTitle>시작하지 못했습니다</AlertTitle>
+            <AlertTitle>시작하지 못했어요</AlertTitle>
             <AlertDescription>다시 시도해 주세요.</AlertDescription>
           </Alert>
         ) : null}

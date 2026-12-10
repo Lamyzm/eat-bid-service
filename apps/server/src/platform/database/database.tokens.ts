@@ -27,22 +27,31 @@ export const ANALYSIS_DISTRIBUTION_READER = Symbol("ANALYSIS_DISTRIBUTION_READER
 export const FLOOR_LINE_READER = Symbol("FLOOR_LINE_READER");
 /** 운영자가 계정 이용권을 발급·연장·취소·해지하는 port다(ADR 0089 결정 2). */
 export const ACCOUNT_PASS_STORE = Symbol("ACCOUNT_PASS_STORE");
+/** 값을 줄지 정하는 판정이 계정 이용권을 읽는 port다(ADR 0089 결정 1). 운영자 쓰기 port와 토큰을 나눈다. */
+export const ACCOUNT_PASS_READER = Symbol("ACCOUNT_PASS_READER");
 export const MARKET_SEAT_ADMIN_STORE = Symbol("MARKET_SEAT_ADMIN_STORE");
 /** 금액을 내기 전에 공고 배정을 읽고 쓰는 port다(ADR 0071 결정 3). 운영자 자리 관리 쓰기와 토큰을 나눈다. */
 export const SEAT_ASSIGNMENT_STORE = Symbol("SEAT_ASSIGNMENT_STORE");
 /** 운영자가 업체를 찾고 둘러보는 읽기다(#251). 최근 본 업체 쓰기와 토큰을 나눠 읽기 경로가 쓰기 표면을 얻지 않게 한다. */
 export const OPERATOR_FIRM_READER = Symbol("OPERATOR_FIRM_READER");
+export const OPERATOR_CUSTOMER_READER = Symbol("OPERATOR_CUSTOMER_READER");
 export const OPERATOR_RECENT_FIRM_STORE = Symbol("OPERATOR_RECENT_FIRM_STORE");
+/** 등록 사업장마다 넣을 공고를 고를 참가제한지역 읽기다(#419). */
+export const BUSINESS_AREA_READER = Symbol("BUSINESS_AREA_READER");
 export const BUSINESS_EAT_OBSERVATION_STORE = Symbol("BUSINESS_EAT_OBSERVATION_STORE");
 /** 활성 학습 맞춤 값 build의 (업체, 공고 목록) 읽기다(ADR 0076 결정 6). 스위치 쓰기와 토큰을 나눠 읽기 경로가 쓰기 표면을 얻지 않게 한다. */
 export const LEARNED_PICK_READER = Symbol("LEARNED_PICK_READER");
 export const LEARNED_PICK_SWITCH_STORE = Symbol("LEARNED_PICK_SWITCH_STORE");
+/** 학습 지정과 연결 계정 결정 쓰기다(ADR 0089 결정 3·4). 호출자의 transaction 안에서만 쓴다. */
+export const LEARNED_PICK_DESIGNATION_STORE = Symbol("LEARNED_PICK_DESIGNATION_STORE");
+export const NUMBER_LINK_STORE = Symbol("NUMBER_LINK_STORE");
 export const MY_FLOOR_BID_READER = Symbol("MY_FLOOR_BID_READER");
 export const CODE_READER = Symbol("CODE_READER");
 export const ACCOUNT_REPOSITORY = Symbol("ACCOUNT_REPOSITORY");
 /** 운영자 권한 판정만 읽는다. 계정 저장소에 붙이면 guard가 계정 쓰기 표면까지 얻는다. */
 export const OPERATOR_GRANT_READER = Symbol("OPERATOR_GRANT_READER");
 export const REGION_PREFERENCE_REPOSITORY = Symbol("REGION_PREFERENCE_REPOSITORY");
+export const CONTACT_REPOSITORY = Symbol("CONTACT_REPOSITORY");
 export const FILTER_COMBINATION_REPOSITORY = Symbol("FILTER_COMBINATION_REPOSITORY");
 /**
  * 조합이 몇 건인지는 열린 공고를 세는 일이라 저장 port와 다른 토큰이다. 하나로 합치면 account의

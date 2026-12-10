@@ -51,18 +51,24 @@ CronWorkflow `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 
 
 **학습 맞춤은 수집 DAG 밖의 entrypoint 둘이다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md)).** 같은 `WorkflowTemplate`의
 `learned-pick-train`이 매달 3일 03:10 KST에 개찰 달 M 모형을 2025-06부터 M−2달까지의 자료로 학습하고 M−1달로 검증해
-`mart.learned_pick_model` build로 활성화한 뒤 값 계산을 잇는다. `learned-pick-values`는 매일 17:10·21:10 KST에 스위치가 켜진
-업체와 마감 전 하한 90% 공고의 값을 `mart.learned_pick_value` build로 만든다. 둘은 과거 기록 mart와 같은 mutex
+`mart.learned_pick_model` build로 활성화한 뒤 값 계산을 잇는다. `learned-pick-values`는 매일 17:10·21:10 KST에 계산 대상
+업체(이용권 계정의 학습 업체, `app.learned_pick_value_target` view — ADR 0089 결정 6)와 마감 전 하한 90% 공고의 값을
+`mart.learned_pick_value` build로 만들고 대상 업체마다의 결과를 `mart.learned_pick_value_firm`에 남긴다. 둘은 과거 기록 mart와 같은 mutex
 `eatbid-mart-build`를 그보다 낮은 priority로 잡는다 — 전국 자료 읽기가 다른 mart 전량 읽기와 겹치지 않게 하려는 ADR 0060의
-이유 그대로다. 시작할 때 발행된 publication 하나를 입력 시점으로 고정하고, 값 build는 (입력 publication, 모형 build, 켜진 업체
-집합)이 같으면 다시 만들지 않는다 — 업체 집합에는 스위치 표의 변경 세대(가장 큰 줄 번호와 끈 줄 수)를 함께 실어, 켰다 끈 뒤
-같은 집합으로 돌아와도 이미 물린 build의 키와 겹치지 않게 한다. 실행 시간 상한과 죽은 자물쇠 풀기는 ADR 0069를 따른다. core와
-`app` 스위치 표는 읽기만 한다. 둘 다 dataplane의 `learn` 이미지 꼴에서 돈다(§5).
+이유 그대로다. 시작할 때 발행된 publication 하나를 입력 시점으로 고정하고, 값 build는 활성 build가 (입력 publication, 모형 build, 대상
+업체 집합)이 같으면 다시 만들지 않는다 — 다르면 키에 직전 활성 build를 함께 실어, 대상이 바뀌었다 같은 집합으로 돌아와도 이미
+물린 build의 키와 겹치지 않게 한다. 실행 시간 상한과 죽은 자물쇠 풀기는 ADR 0069를 따른다. core와 `app` 계산 대상 view는
+읽기만 한다. 학습 단계만 dataplane의 `learn` 이미지 꼴(CPU torch, §5)에서 돌고, 값 계산은 두 entrypoint 모두 기본 꼴에서 numpy로
+돈다 — 모형은 npz 배열로 저장되므로 추론에 torch가 필요 없다(ADR 0076 2026-12 한시 보완 2).
 
-**2026-12에는 학습 없이 값만 돈다(ADR 0076 2026-12 한시 보완).** `learned-pick-train`은 아직 없고, `learned-pick-values`가
-지금 dataplane 이미지에서 numpy로 추론한다. 모형은 이미지에 실린 연구 동결본(`learned_pick/frozen/k2-2026-12.npz`)을 운영자
-entrypoint `learned-pick-model-import`(`-p frozen-month=2026-12`)로 한 번 올린다. 이 entrypoint는 어떤 예약에도 들지 않으며 운영 DB
-쓰기라 사람이 부른다.
+`learned-pick-train`(#284)은 학습을 build를 열기 전에 하고, 그달 운영 모형이 이미 활성이면 다시 배우지 않는다. 손으로 다시 돌릴
+때는 `argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint learned-pick-train -p award-month=YYYY-MM`이고,
+`award-month`를 비우면 기준 시각의 서울 달을 배운다. 학습 파드 자원과 실측은 ADR 0076의 2026-12-10 보완에 있다. "그달 개찰 모형이
+4일 09:00 KST까지 활성화되지 않음"(`learned-pick-model-missing`)은 2027-01부터 본다.
+
+**2026-12 모형은 학습이 아니라 연구 동결본이다(ADR 0076 2026-12 한시 보완).** 이미지에 실린 연구 동결본
+(`learned_pick/frozen/k2-2026-12.npz`)을 운영자 entrypoint `learned-pick-model-import`(`-p frozen-month=2026-12`)로 한 번 올린다.
+이 entrypoint는 어떤 예약에도 들지 않으며 운영 DB 쓰기라 사람이 부른다.
 
 web 읽기 캐시 무효화는 **새 pod도 새 task도 아니다**. `project`가 발행을 끝낸 뒤, `build-marts`가
 활성 포인터를 옮긴 뒤 그 프로세스가 직접 web ClusterIP Service(`EATBID_WEB_INTERNAL_URL`, 기본
@@ -95,7 +101,7 @@ unique가 두 번째 봉인을 막으므로 재실행이 안전하다.
 | `replay` | 기존 raw를 새 parser/projector version으로 재해석 | ad hoc |
 | `reference` | 정부 공개 코드 파일을 새 code release로 적재 | 월 1회 (`reference-pipeline` entrypoint) |
 | `learned-pick-train` | 개찰 달 하나의 학습 맞춤 모형을 CPU로 학습하고 이어서 값 계산(`learn` 꼴) | 매달 3일 03:10 KST |
-| `learned-pick-values` | 스위치가 켜진 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(`learn` 꼴, 2026-12에는 기본 이미지의 numpy) | 매일 17:10·21:10 KST |
+| `learned-pick-values` | 이용권 계정 학습 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(기본 꼴의 numpy) | 매일 17:10·21:10 KST |
 | `learned-pick-model-import` | 이미지에 실린 연구 동결 모형을 모형 build로 올림(2026-12 한시 보완) | 운영자가 부름 |
 
 스케줄은 `CronWorkflow`로 선언하고 실제 네트워크 제한에 맞춰 조정한다. 수집 스케줄(`poll-open`·
@@ -302,7 +308,10 @@ release의 목록과 비교해 달라진 공고에만 만든다.** 결정과 요
 - 자원은 원인이 아니다. 재처리 파드는 CPU 0.5개·메모리 325 MiB였다. 원인은 core에 쓰는 실행을 하나씩만 두는 mutex이고, 그
   규칙(서로 다른 실행의 활성화가 엇갈리지 않게, §3)은 그대로 둔다.
 - 낮에도 무거운 줄을 돌리려면 그 줄의 발행을 짧은 조각으로 나눠 사이사이 정시 수집이 끼어들게 해야 한다. 이것은 "검증된 실행
-  단위로 원자적으로 발행한다"는 규칙을 건드리므로 별도 ADR의 결정이다.
+  단위로 원자적으로 발행한다"는 규칙을 건드리므로 별도 ADR의 결정이다. → ADR 0084 결정 1(#364)이 반영을 공고 회차 묶음
+  거래(기본 20회차, 운영 실측 회차당 0.12~0.22초라 거래 하나 2.4~4.4초)로 나눴다. 묶음마다 걸린 시간은 project 파드 stderr에
+  `{"event":"projection-batch",...}` 한 줄로 남고, 묶음 크기는 dataplane 설정 `PUBLICATION_PROJECTION_BATCH_SIZE`다(0이면
+  옛 한 거래). 멈춘 반영은 마지막 묶음 커밋(`projection_progressed_at`) 뒤 1시간으로 판정한다(`validated`는 그대로 6시간).
 - 07:00 아침 정리는 실시간 줄이라 그대로 둔다. 성수기에는 406분까지 걸려(2026-09-23) 업무 시간에 mutex를 쥘 수 있다.
 - 같은 날 EAT-366(ADR 0070)이 공고 투영·재처리의 발행 mutex를 없앴고, 위 확인 뒤 밤 전용 예약을 되돌렸다.
 - 밤 전용을 지키던 `infra/tests/test_heavy_lanes_off_hours.py`는 지웠다. 대신 project·replay에 발행 mutex가 다시 생기지 않음을
@@ -494,7 +503,8 @@ GitHub monorepo
   학습만 돌린다. PyTorch는 musl 휠을 내지 않고, 10분마다 도는 수집 파드까지 약 1GB 더 큰 이미지를 받게 하지 않으려는
   것이다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 5와 2026-12-06 실측 보완). 두 꼴 모두 같은
   레인·Trivy·서명을 거친다(matrix 이름 `dataplane-learn`, 이미지 `eatbid-dataplane-learn`). `learn` 꼴에는 셸이 없어 그 꼴로
-  도는 template은 exec 형식 command로 쓴다. 쓰는 workload가 생기는 #284에서 overlay digest 고정을 더한다.
+  도는 template은 exec 형식 command로 쓴다. 첫 소비자 `learned-pick-train-model`(#284)과 함께 dev·prod overlay가
+`eatbid-dataplane-learn` digest를 고정하고, 릴리스 승격과 dev 레인이 다섯 이미지의 digest를 함께 쓴다.
 - `BUILD_SHA`는 그 release commit(소문자 hex 40자)이며 64자 hex도 받는다. 세 이미지와 dataplane
   CLI·run ledger가 같은 계약을 쓴다([`ARCH-DELIVERY.md`](../ARCH-DELIVERY.md) §3). 원본 객체
   해시(content sha256)는 의미가 다른 값이므로 64자 계약을 따로 유지한다.
@@ -769,6 +779,12 @@ GitHub Release에 붙이고, 스토어 비밀값이 있으면 `wxt submit`으로
 나머지는 하루 두 번 상태 보고에 나이와 함께 실린다(ADR 0054 결정 1; "해소까지 반복 안 함"이 2026-09-16
 main 5일 방치를 만들었다). 열린 위반과 보낸 통은 `monitoring.violation`·`monitoring.notification` 표에 남아
 Grafana와 psql이 같은 것을 읽는다(ADR 0054 결정 2).
+
+운영 알림도 같은 회차, 같은 방으로 간다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 10). 위반 회차가 끝난 뒤 `app.operator_event`
+(서버가 사업장 등록·이용권 쓰기와 같은 transaction에서 쓴 줄)를 읽어 새 고객은 사건마다 한 통씩 곧바로 보내고, 08:10 KST 자리(상태 보고와
+같은 두 시간 유예)에서는 만료 7일 안 계정과 한 시간 넘게 처리하지 않은 새 고객을 한 통으로 묶는다. 원장 kind는 `new_customer`(사건 번호를
+`operator_event_id`에 남겨 두 번 보내지 않는다)와 `operator_morning`(하루 한 번)이다. 링크는 `EATBID_PUBLIC_WEB_ORIGIN`의 운영 고객 화면이다.
+서버는 텔레그램 토큰도 스케줄러도 갖지 않는다. 학습 값 준비 알림은 build 기록(#379)이 생긴 뒤 같은 자리에 더한다.
 
 ADR 0054가 시작값으로 둔 09:03 아침 요약은 2026-09-29(EAT-299)에 **하루 두 번 상태 보고**로 바뀌었다. 위반
 목록만 싣던 요약으로는 "지금 괜찮은가"와 "감시가 눈멀었는가"가 구분되지 않았다. 08:10 KST 뒤 첫 회차가

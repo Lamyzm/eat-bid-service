@@ -1,0 +1,29 @@
+import { describe, expect, test } from "bun:test";
+import { getViewConfig } from "drizzle-orm/pg-core";
+
+import { migrationSql } from "../mart/table-config.fixture";
+import { learnedPickValueTarget } from "./learned-pick-value-targets";
+
+const config = getViewConfig(learnedPickValueTarget);
+
+describe("값 계산 대상 view schema", () => {
+  test("app의 view이고 계정마다 학습 업체 한 줄을 낸다", () => {
+    expect(config.schema).toBe("app");
+    expect(config.name).toBe("learned_pick_value_target");
+    expect(Object.keys(config.selectedFields)).toEqual(["workspaceId", "registeredBusinessId", "supplierPartyId", "source"]);
+  });
+
+  test("이용권·등록·학습 지정을 묶고 연결 계정 결정은 묶지 않는다", () => {
+    const migration = migrationSql("20261209163642_learned_pick_value_target");
+    const start = migration.indexOf(`CREATE VIEW "app"."learned_pick_value_target"`);
+    expect(start).toBeGreaterThanOrEqual(0);
+    const definition = migration.slice(start);
+    for (const table of ["app.account_pass", "app.registered_business", "app.learned_pick_designation", "core.supplier_party"]) {
+      expect(definition).toContain(table);
+    }
+    // 같은 번호를 여러 계정에서 막지 않는다(ADR 0089 결정 3, #473).
+    expect(definition).not.toContain("business_number_link");
+    // 옛 스위치는 계산 대상이 아니다.
+    expect(definition).not.toContain("learned_pick_enablement");
+  });
+});

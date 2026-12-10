@@ -1,4 +1,4 @@
-/** @module 책임: 오늘 투찰 화면 한 장의 공개 응답(관심 지역 상태·마감 창·맞춤·아침 갱신·학습 맞춤 방법 머리·공고 행)을 소유한다. */
+/** @module 책임: 오늘 투찰 화면 한 장의 공개 응답(관심 지역 상태·사업장별 목록 지역·마감 창·맞춤·아침 갱신·학습 맞춤 방법 머리·공고 행)을 소유한다. */
 import { z } from "zod";
 
 import { kstDateTextSchema, kstMonthTextSchema } from "../../../atoms/calendar";
@@ -10,6 +10,7 @@ import { eligibilityAreaSchema, maxEligibilityAreaSelection } from "../../../val
 import { moneyWireSchema } from "../../../values/money";
 import { bidRateWireSchema } from "../../../values/rate";
 import { supplierFirmSchema } from "../../../values/supplier-firm";
+import { maxRegisteredBusinesses } from "./business.resource";
 import {
   bidPositionMarketEvidenceSchema,
   bidPositionMarketPickReasonSchema,
@@ -202,8 +203,25 @@ export const bidBoardBrowseSchema = z.strictObject({
 }).meta({ id: "BidBoardBrowse" });
 
 /**
+ * 사업장 하나의 목록 지역이 어디서 왔는지다(#222 사용자 결정, #419). 지난 투찰에서 받은 eaT 참가제한지역 코드가 먼저이고, 지난 투찰이
+ * 없으면 운영자가 정한 지역이다. 둘 다 없으면 `unset`이고 그 사업장 몫의 공고는 없다 — 지역을 추측해 넓히지 않는다(AGENTS 3).
+ */
+export const bidBoardBusinessAreaSourceSchema = z.enum(["past-bids", "operator", "unset"]).meta({ id: "BidBoardBusinessAreaSource" });
+
+/**
+ * 목록을 고른 사업장 한 곳의 지역이다. 코드가 정확히 같은 공고만 고른다 — 김해시를 고른 사업장에 경남 전체를 끼워 넣지 않는다
+ * (AGENTS 6). 이름·번호는 등록 화면이 이미 갖고 있어 등록 id만 싣는다.
+ */
+export const bidBoardBusinessAreaSchema = z.strictObject({
+  registeredBusinessId: positiveBigintTextSchema,
+  source: bidBoardBusinessAreaSourceSchema,
+  eligibilityAreas: z.array(eligibilityAreaSchema).max(maxEligibilityAreaSelection),
+}).meta({ id: "BidBoardBusinessArea" });
+
+/**
  * 관심 지역을 확인하지 않은 워크스페이스는 행이 없다. 지역 없이 전국 공고를 펼치면 "내 시장"이 아닌 공고에 맞춤 금액이
- * 붙는다(PDR-0001: 지역은 사용자가 정한다).
+ * 붙는다(PDR-0001: 지역은 사용자가 정한다). `areaBasis=business`로 요청하면 관심 지역을 읽지 않고 사업장 지역으로 고르므로
+ * `unconfirmed`가 나오지 않는다. 이 갈래는 web이 그 query로 옮긴 다음 단계에서 지운다(#419, 응답이 strict라 옛 web 보호).
  */
 export const myBidBoardV1ResponseSchema = z.discriminatedUnion("regionPreference", [
   z.strictObject({
@@ -217,6 +235,8 @@ export const myBidBoardV1ResponseSchema = z.discriminatedUnion("regionPreference
     morningHabit: morningHabitMethodSchema.optional(),
     // `firm`으로 요청할 때만 싣는다. 둘러보기는 관심 지역을 보지 않으므로 늘 이 갈래다.
     browse: bidBoardBrowseSchema.optional(),
+    // `areaBasis=business`로 요청할 때만 싣는다. 그때는 관심 지역 대신 사업장마다의 지역으로 공고를 골라 늘 이 갈래다(#419).
+    businessAreas: z.array(bidBoardBusinessAreaSchema).max(maxRegisteredBusinesses).optional(),
     // `include=learned-pick`으로 요청할 때만 싣는다.
     learnedPick: bidBoardLearnedPickSchema.optional(),
     // 서버가 열린 공고 목록을 쪽 상한(200건 × 5쪽)까지 따라 읽고 하한율로 거른 결과다.
@@ -236,6 +256,7 @@ export type BidBoardRowWire = z.infer<typeof bidBoardRowSchema>;
 export type BidBoardMarketCellWire = z.infer<typeof bidBoardMarketCellSchema>;
 export type BidBoardMarketPickWire = z.infer<typeof bidBoardMarketPickSchema>;
 export type BidBoardBrowseWire = z.infer<typeof bidBoardBrowseSchema>;
+export type BidBoardBusinessAreaWire = z.infer<typeof bidBoardBusinessAreaSchema>;
 export type BidBoardLearnedPickWire = z.infer<typeof bidBoardLearnedPickSchema>;
 export type BidBoardLearnedPickCellWire = z.infer<typeof bidBoardLearnedPickCellSchema>;
 export type BidBoardLearnedFirmCellWire = z.infer<typeof bidBoardLearnedFirmCellSchema>;

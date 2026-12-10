@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261209043839_account_pass_exclusion/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261209163642_learned_pick_value_target/snapshot.json -->
 # `mart` 스키마 ERD
 
-Drizzle 마이그레이션 `20261209043839_account_pass_exclusion`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 12개.
+Drizzle 마이그레이션 `20261209163642_learned_pick_value_target`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 13개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -21,6 +21,7 @@ erDiagram
         timestamptz computed_at
         timestamptz fill_started_at
         timestamptz fill_finished_at
+        integer projecting_publication_count
         timestamptz activated_at
         timestamptz superseded_at
         bigint row_count
@@ -88,6 +89,11 @@ erDiagram
         numeric_12_6 expected_position_wins
         integer memory_round_count
         bigint model_build_id FK
+    }
+    learned_pick_value_firm {
+        bigint build_id PK, FK
+        bigint supplier_party_id PK
+        varchar_24 outcome
     }
     open_auction_snapshot {
         bigint build_id FK, UK
@@ -176,6 +182,7 @@ erDiagram
     build ||--o{ learned_pick_model : "build_id"
     build ||--o{ learned_pick_value : "build_id"
     build ||--o{ learned_pick_value : "model_build_id"
+    build ||--o{ learned_pick_value_firm : "build_id"
     build ||--o{ open_auction_snapshot : "build_id"
     build ||--o{ org_round_summary : "build_id"
     build ||--o{ win_rate_distribution_monthly : "build_id"

@@ -44,7 +44,7 @@ CLI 명령 하나가 Argo `WorkflowTemplate`의 task 하나다([runtime-and-depl
 | `build-marts` | `mart.build`(ledger)·`build_coverage`·`org_round_summary`·`win_rate_distribution_monthly`·`open_auction_snapshot`·`open_auction_snapshot_item`(스냅샷 행의 품목 원자 다리표)·`org_round_summary_item`(회차 요약 행의 품목 원자 다리표)·`build_vocabulary_gap`(어휘 밖 조각과 행 수), 그리고 스냅샷이 가리킬 `core.auction_attempt` 행 보장 | mart마다 build 행을 `for update`로 잡고 채움 → 검증 → 활성화 순서다. 활성화는 같은 mart의 active를 superseded로 바꾸고 verified를 active로 올리는 한 commit이다. Argo mutex `eatbid-mart-build` | 활성 포인터 교체가 원자이고 stale은 정상이다 | ADR 0011, 0034 |
 | `build-history-marts`(예약) | `build-marts`와 같은 저장소·빌더로 회차 요약·품목 다리표·낙찰률 분포와 build별 부속 표를 쓴다. 스냅샷은 쓰지 않는다 | 원장에서 최신 발행과 mart별 활성 build를 한 읽기 transaction으로 본 뒤, 그 발행을 아직 반영하지 않은 mart만 `build-marts`와 같은 채움 → 검증 → 활성화로 만든다. Argo mutex `eatbid-mart-build`(발행 DAG의 스냅샷과 같다) | 새 발행이 없으면 아무것도 쓰지 않고 성공한다. build의 `publication_id`는 반영한 마지막 발행이다 | ADR 0034, 0060 |
 | `reap-marts`(예약) | `mart.org_round_summary`·`win_rate_distribution_monthly`·`open_auction_snapshot`·`learned_pick_value`(행 삭제; 스냅샷·회차 요약의 품목 다리표는 FK cascade로 함께), `build_coverage` | build 하나가 transaction 하나다. `retain_until`이 지난 `superseded` build만 고르고 build 원장 행은 남긴다. mutex 없음 — superseded는 종착 상태라 활성화와 같은 행을 다투지 않고, 표의 trigger가 build 상태로 다시 거른다 | ADR 0034가 허용한 유일한 공개 mart 행 삭제다. 회수 여부는 원장 열이 아니라 "행이 없다"로 파생된다 | ADR 0034, EAT-254 |
-| `learned-pick-values`(예약) | `mart.build`(ledger)·`mart.learned_pick_value` | 스위치·활성 모형을 한 읽기 transaction으로, core 지난 시장·대상 공고를 한 반복 가능 읽기 전용 스냅숏으로 읽은 뒤 계산한다. 쓰기는 일반 mart와 같은 개시(멱등 키 `for update`) → 채움 → 재검증 → 활성화이고 부속 표(보유율·제외)는 쓰지 않는다. Argo mutex `eatbid-mart-build` | 멱등 키는 (입력 발행, 모형 build, 켜진 업체 집합)이다. 모형·켜진 업체·발행이 없으면 쓰지 않고 성공한다 | ADR 0034, 0076 |
+| `learned-pick-values`(예약) | `mart.build`(ledger)·`mart.learned_pick_value`·`mart.learned_pick_value_firm` | 계산 대상 view·활성 모형을 한 읽기 transaction으로, core 지난 시장·대상 공고를 한 반복 가능 읽기 전용 스냅숏으로 읽은 뒤 계산한다. 쓰기는 일반 mart와 같은 개시(멱등 키 `for update`) → 채움 → 재검증 → 활성화이고 부속 표(보유율·제외)는 쓰지 않는다. 값 줄과 대상 업체마다의 결과(`computed`/`below-memory-minimum`)는 한 채움 transaction이다. Argo mutex `eatbid-mart-build` | 멱등 키는 (입력 발행, 모형 build, 대상 업체 집합)이다. 활성 build가 같은 발행·모형·대상이면 쓰지 않고 성공하고, 다르면 키에 직전 활성 build를 실어 대상이 A → B → A로 돌아와도 물린 build와 겹치지 않는다. 모형·대상 업체·발행이 없으면 쓰지 않고 성공한다 | ADR 0034, 0076, 0089 |
 | `learned-pick-model-import`(운영자) | `mart.build`(ledger)·`mart.learned_pick_model` | 이미지에 실린 연구 동결 모형의 바이트 지문을 메타와 맞춘 뒤 같은 개시 → 채움 → 재검증 → 활성화로 한 줄을 쓴다. 물린 모형 build는 회수 시한을 두지 않는다 | 같은 모형을 같은 발행에 다시 올리면 같은 build다. 운영 DB 쓰기라 사람이 정한 뒤에만 부른다 | ADR 0076 2026-12 한시 보완 |
 | `replay` | `run`(replay)·`replay_input`·`publication`, 그 뒤 `normalize`·`validate`·`project`와 같은 표 | 봉인된 release의 얼린 관측 manifest만 받는다. 같은 run 정체성으로 다시 실행하면 저장된 상태를 검증하고 이어 간다 | 재실행이 멱등이다 | ADR 0014, 0015 |
 | `capture-reference` | R2 코드 파일, `run`·`request_unit`·`raw_blob`·`raw_observation`, `source_release`(+`_dataset`·`_run`·`_observation`) | `capture`와 같은 저장 경계이되 파일 하나가 release 하나이며 즉시 봉인한다 | 파일 = release | ADR 0035 |
@@ -66,6 +66,7 @@ CLI 명령 하나가 Argo `WorkflowTemplate`의 task 하나다([runtime-and-depl
 | discover, capture, capture-reference, capture-code-vocabulary | `storage/r2_store.py` | `R2 raw/{source}/{endpoint}/{sha256}.{xml\|txt}.gz` |
 | check-expectations | `monitoring/store.py` | `R2 monitoring/{환경}/expectation-state.json` (ADR 0054 이후 쓰지 않는다. 표가 비어 있을 때 한 번 읽어 이관하는 원본으로만 남았다) |
 | check-expectations | `monitoring/ledger.py` | `monitoring.violation`, `monitoring.notification` (위반의 수명과 보낸 통. 열린 행은 환경·키당 하나, 해소 행은 이력으로 보존, 전송 실패도 행. ADR 0054) |
+| check-expectations | `monitoring/operator_alerts.py` | `monitoring.notification` (운영 알림 new_customer·operator_morning의 보낸 통. 새 고객은 사건 번호 열로 두 번 보내지 않는다. 읽는 운영 사건 표는 서버가 쓰고 감시는 SELECT만 한다, ADR 0089 결정 10) |
 | check-expectations | `monitoring/round.py` | `monitoring.round` (회차당 한 행의 모양 지표. 판정·알림이 끝난 뒤 쓰며 알림의 근거가 아니다, EAT-227) |
 | capture, validate | `ingest/postgres_release_guards.py` | `ingest.source_release_observation`, `ingest.source_release_dataset` |
 | normalize, replay | `ingest/postgres_normalization_repository.py` | `ingest.normalization_attempt`, `ingest.normalization_attempt_record`, `ingest.normalized_record` |
@@ -74,6 +75,7 @@ CLI 명령 하나가 Argo `WorkflowTemplate`의 task 하나다([runtime-and-depl
 | validate, fail-release, capture-reference, capture-code-vocabulary | `ingest/postgres_release_sealing.py` | `ingest.source_release`, `ingest.run` |
 | replay | `ingest/postgres_replay_repository.py` | `ingest.run`, `ingest.replay_input`, `ingest.publication` |
 | project, replay | `core/postgres_repository.py` | `ingest.publication`, `ingest.run` |
+| project, replay | `core/postgres_projection_progress.py` | `ingest.publication` (회차 묶음 반영의 projecting 전이와 체크포인트, ADR 0084 결정 1) |
 | project, replay | `core/postgres_projection_writer.py` | `core.organization`, `core.organization_identifier`, `core.auction_attempt`, `core.auction_revision`, `core.auction_organization`, `core.auction_revision_code_value` |
 | project, replay | `core/postgres_lineage_writer.py` | `core.auction_attempt_link`, `core.auction_attempt` |
 | project, replay | `core/postgres_roster_writer.py` | `core.bid_submission`, `core.award_decision` |
@@ -90,7 +92,7 @@ CLI 명령 하나가 Argo `WorkflowTemplate`의 task 하나다([runtime-and-depl
 | build-marts, build-history-marts | `mart/win_rate_distribution.py` | `mart.win_rate_distribution_monthly` |
 | build-marts | `mart/open_auction_snapshot.py` | `mart.open_auction_snapshot`, `mart.open_auction_snapshot_item`, `core.auction_attempt` |
 | reap-marts | `mart/reaper.py` | `mart.org_round_summary`, `mart.win_rate_distribution_monthly`, `mart.open_auction_snapshot`, `mart.learned_pick_value`, `mart.build_coverage`, `mart.build_exclusion_month`, `mart.build_stale_auction` (시한이 지난 superseded build의 행 회수. 원장 build 행은 쓰지 않는다, EAT-254) |
-| learned-pick-values, learned-pick-model-import | `learned_pick/store.py` | `mart.build`, `mart.learned_pick_model`, `mart.learned_pick_value` (재개할 때 그 build의 이전 행을 지운다. 학습 맞춤 build는 일반 mart 부속 표를 쓰지 않는다, ADR 0076) |
+| learned-pick-values, learned-pick-model-import | `learned_pick/store.py` | `mart.build`, `mart.learned_pick_model`, `mart.learned_pick_value`, `mart.learned_pick_value_firm` (재개할 때 그 build의 이전 행을 지운다. 학습 맞춤 build는 일반 mart 부속 표를 쓰지 않는다, ADR 0076) |
 
 ### 진입점에 연결되지 않은 writer
 
