@@ -9,13 +9,15 @@ import pytest
 from eatbid.failures.errors import SourceContractError
 from eatbid.source.eat.http_client import (
     ACCEPT_HEADER,
-    CONNECT_TIMEOUT_SECONDS,
     CONTENT_TYPE_HEADER,
-    POOL_TIMEOUT_SECONDS,
-    READ_TIMEOUT_SECONDS,
     USER_AGENT_HEADER,
-    WRITE_TIMEOUT_SECONDS,
     EatHttpClient,
+)
+from eatbid.source.policy import (
+    SOURCE_CONNECT_TIMEOUT,
+    SOURCE_POOL_TIMEOUT,
+    SOURCE_READ_TIMEOUT,
+    SOURCE_WRITE_TIMEOUT,
 )
 from eatbid.source.retry import TransientRetryPolicy
 
@@ -64,10 +66,10 @@ def test_fetch는_named_timeout을_모든_HTTP_phase에_고정한다() -> None:
         client.fetch(capture_request())
 
     expected = {
-        "connect": CONNECT_TIMEOUT_SECONDS,
-        "read": READ_TIMEOUT_SECONDS,
-        "write": WRITE_TIMEOUT_SECONDS,
-        "pool": POOL_TIMEOUT_SECONDS,
+        "connect": SOURCE_CONNECT_TIMEOUT.total_seconds(),
+        "read": SOURCE_READ_TIMEOUT.total_seconds(),
+        "write": SOURCE_WRITE_TIMEOUT.total_seconds(),
+        "pool": SOURCE_POOL_TIMEOUT.total_seconds(),
     }
     assert all(request.extensions["timeout"] == expected for request in transport.requests)
 

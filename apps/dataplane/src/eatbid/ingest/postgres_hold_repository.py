@@ -14,10 +14,10 @@ import psycopg
 
 from eatbid.pipeline.source_hold import (
     REASON_THROTTLED,
-    RECENT_HOLD_WINDOW,
     SourceHold,
     next_release_after,
 )
+from eatbid.source.policy import RECENT_HOLD_WINDOW
 
 _OPEN_HOLD_SQL = """
     select hold_id, source, reason, detail, held_at, release_after, held_by_run_id
