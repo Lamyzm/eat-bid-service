@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from .explanation import Explanation, explain
 
 LIVE_CRON = "eatbid-poll-open"
-"""실시간 수집 cron. 이것만 실패가 critical이다(cluster.judge_cron_workflows)."""
+"""실시간 수집 cron. 회복하지 않은 이 cron의 실패만 critical이다(cluster.judge_cron_workflows)."""
 
 # cron마다 실패가 화면에 미치는 영향이 다르다. 이름을 모르는 cron은 영향을 지어내지 않고 "확인 못 함"이다.
 CRON_IMPACTS: Mapping[str, str] = {
@@ -34,11 +34,20 @@ CRON_IMPACTS: Mapping[str, str] = {
 
 def cron_explanation(cron: str, severity: str) -> Explanation:
     return explain(
-        f"예약 작업 {cron}의 마지막 회차가 실패했습니다",
+        f"예약 작업 {cron}의 회차가 실패했습니다",
         CRON_IMPACTS.get(
             cron, "확인 못 함 — 이 예약 작업의 영향은 아직 적어 두지 않았습니다"
         ),
         severity=severity,
+    )
+
+
+def submitted_run_explanation(name: str) -> Explanation:
+    """cron이 아닌 회차(재처리·백필·닫기 제출)의 실패 설명. 다음 회차가 없어 저절로 회복하지 않는다."""
+    return explain(
+        f"손으로 제출한 회차 {name}이(가) 실패했습니다",
+        "그 회차가 맡은 재처리·백필·닫기가 끝나지 않았습니다. 다시 제출하거나 회차를 지우면 닫히고, "
+        "그대로 두면 실패 보존 24시간 뒤에 닫힙니다",
     )
 
 

@@ -62,7 +62,9 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
 
 ## 3. 수집이 멈춤
 
-텔레그램 경보가 `cron-workflow:*`·`stuck-lock:*`·`source-hold`로 오거나 새 공고가 안 보일 때다.
+텔레그램 경보가 `cron-workflow:*`·`workflow-failed:*`·`stuck-lock:*`·`source-hold`로 오거나 새 공고가 안 보일 때다.
+`cron-workflow:<cron>:<회차>`는 실패한 예약 회차 하나이고, 같은 cron의 뒤 회차가 실패가 아니면 닫힌다(회복한 실패도 끝난 뒤
+45분은 열어 둔다). `workflow-failed:<회차>`는 손으로 제출한 회차의 실패이며, 회차를 지우거나 실패 보존 24시간이 지나면 닫힌다(#538).
 
 | 증상 | 먼저 볼 곳 |
 |---|---|

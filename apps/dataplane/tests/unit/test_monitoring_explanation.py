@@ -15,6 +15,7 @@ from eatbid.monitoring.backup import (
 )
 from eatbid.monitoring.cluster import (
     APPLICATIONS_PATH,
+    CRON_WORKFLOWS_PATH,
     NODES_PATH,
     WORKFLOWS_PATH,
     evaluate_cluster,
@@ -66,6 +67,7 @@ def _목록(**경로별: Sequence[Mapping[str, Any]]):
         "nodes": NODES_PATH,
         "apps": APPLICATIONS_PATH,
         "workflows": WORKFLOWS_PATH,
+        "cronworkflows": CRON_WORKFLOWS_PATH,
     }
 
     def list_resources(path: str) -> Sequence[Mapping[str, Any]]:
@@ -133,9 +135,9 @@ def test_클러스터_판정의_모든_갈래가_설명을_든다() -> None:
     )
 
     판정 = evaluate_cluster(
-        _목록(nodes=나쁜_노드, apps=어긋난_앱, workflows=실패한_회차), now=_지금
+        _목록(nodes=나쁜_노드, apps=어긋난_앱, workflows=실패한_회차, cronworkflows=[]), now=_지금
     )
-    빈_클러스터 = evaluate_cluster(_목록(nodes=[], apps=[], workflows=[]), now=_지금)
+    빈_클러스터 = evaluate_cluster(_목록(nodes=[], apps=[], workflows=[], cronworkflows=[]), now=_지금)
     권한_없음 = evaluate_cluster(_목록(), now=_지금)
 
     _설명이_온전하다(판정)
@@ -184,14 +186,15 @@ def test_실시간_수집_cron만_지금_봐야_함이고_나머지는_오늘_�
                 }
                 for cron in ("eatbid-poll-open", "eatbid-mart-reap")
             ],
+            cronworkflows=[],
         ),
         now=_지금,
     )
 
     급함 = {v.key: v.explanation.urgency for v in 판정 if v.explanation}
     assert 급함 == {
-        "cron-workflow:eatbid-poll-open": URGENT_NOW,
-        "cron-workflow:eatbid-mart-reap": TODAY,
+        "cron-workflow:eatbid-poll-open:eatbid-poll-open-1": URGENT_NOW,
+        "cron-workflow:eatbid-mart-reap:eatbid-mart-reap-1": TODAY,
     }
 
 
