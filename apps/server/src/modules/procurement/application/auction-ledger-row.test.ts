@@ -237,6 +237,25 @@ describe("eatbid 값과 이용권", () => {
     expect(insidePass([open], foreign, 7701n, september)).toBe(true);
   });
 
+  test("이용권이 끝난 뒤 바꾼 지정은 같은 달 줄을 바꾸지 않는다 — 그 달의 이용권 기간 안 시각으로 본다", () => {
+    // 이용권이 KST 10-05 0시에 끝났고 운영자가 10-15에 7702로 지정했다. 10-20 개찰 줄도 이용권 기간에 값을 받던 7701만 안이다.
+    const ended = pass("2026-08-01T00:00:00Z", "2026-10-04T15:00:00Z");
+    const later: LedgerAccountFirms = {
+      ...firms(7701n, 7702n),
+      designations: [{ supplierPartyId: 7702n, startsAt: at("2026-10-14T15:00:00Z"), endsAt: null }],
+    };
+    expect(insidePass([ended], later, 7701n, at("2026-10-20T03:00:00Z"))).toBe(true);
+    expect(insidePass([ended], later, 7702n, at("2026-10-20T03:00:00Z"))).toBe(false);
+    // 이용권이 KST 10-15에 시작했고 그 전 10-10에 7702로 지정했다가 10-12에 닫았다. 10-01 개찰 줄은 이용권 시작 시각의 7701이다.
+    const started = pass("2026-10-14T15:00:00Z", "2027-01-01T00:00:00Z");
+    const early: LedgerAccountFirms = {
+      ...firms(7701n, 7702n),
+      designations: [{ supplierPartyId: 7702n, startsAt: at("2026-10-09T15:00:00Z"), endsAt: at("2026-10-11T15:00:00Z") }],
+    };
+    expect(insidePass([started], early, 7701n, at("2026-10-01T03:00:00Z"))).toBe(true);
+    expect(insidePass([started], early, 7702n, at("2026-10-01T03:00:00Z"))).toBe(false);
+  });
+
   test("이용권 밖이면 값이 있어도 이용권 밖이고, 안이면 하한율 90의 학습 값만 내며 나머지는 계산 안 됨이다", () => {
     expect(eatbidOf(fact(), false, learned(9956))).toEqual({ state: "none", reason: "outside-pass" });
     expect(eatbidOf(fact(), true, learned(9956))).toEqual({

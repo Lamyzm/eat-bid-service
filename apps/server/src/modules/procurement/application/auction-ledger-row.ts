@@ -28,7 +28,7 @@ import type { LearnedPickLookup, LearnedPickModelRecord } from "./learned-pick-r
  * 장부 규칙의 판이다. 낙찰 정의·값 환산·이용권 판정 가운데 하나라도 바꾸면 올린다 — 같은 판이면 같은 사실에서 같은 줄이 나와야
  * 지표를 되짚을 수 있다(AGENTS 7).
  */
-export const AUCTION_LEDGER_CALCULATION_VERSION = "auction-ledger-2";
+export const AUCTION_LEDGER_CALCULATION_VERSION = "auction-ledger-3";
 
 export interface LedgerValue {
   readonly rate: BaseRelativeBidRate;
@@ -193,7 +193,7 @@ function monthStart(month: KstMonth): Temporal.Instant {
  * - 이용권은 개찰 KST 달 단위다. 그 달 어느 순간이라도 이용권이 있었으면 그 달 공고는 안일 수 있다. 시작 시각으로 공고 하나하나를
  *   자르면 같은 달 성적이 시작 날짜에 따라 반쪽이 되어 달끼리 견줄 수 없다.
  * - 장부 줄이 찍힌 시각(개찰 시각)에 이 업체가 계정의 값 받는 업체였다(`learnedFirmAt`, 그 시각의 지정 이력으로 오늘 값 판정과 같은
- *   `learnedFirmOf`). 집 안의 나머지 사업장은 조율 B0를 받으므로, 이용권만 보고 안으로 세면 다른 계정에서 계산된 학습 값으로 이 계정
+ *   `learnedFirmOf`). 개찰 시각이 그 달의 이용권 기간 밖이면 기간 안의 가장 가까운 시각으로 본다. 집 안의 나머지 사업장은 조율 B0를 받으므로, 이용권만 보고 안으로 세면 다른 계정에서 계산된 학습 값으로 이 계정
  *   성적을 부풀린다. 지금의 값 받는 업체 하나로 지난 줄을 가르지 않는다 — 운영자가 지정을 바꾸는 순간 지난 장부가 뒤집힌다.
  * 옛 업체별 스위치(`app.learned_pick_enablement`)는 보지 않는다. 값은 이용권만으로 나가므로(ADR 0089 결정 3) 스위치 줄이 없는 새
  * 계정이 장부에서 빠지면 안 된다.
@@ -204,13 +204,20 @@ export function insidePass(
   supplierPartyId: bigint,
   openedAt: Temporal.Instant,
 ): boolean {
-  if (learnedFirmAt(account, openedAt) !== supplierPartyId) return false;
   const month = kstMonthOf(openedAt);
-  const from = monthStart(month);
-  const before = monthStart(shiftKstMonth(month, 1));
-  return periods.some((period) => Temporal.Instant.compare(period.startsAt, period.endsAt) < 0
-    && Temporal.Instant.compare(period.startsAt, before) < 0
-    && Temporal.Instant.compare(period.endsAt, from) > 0);
+  const monthFrom = monthStart(month);
+  const monthBefore = monthStart(shiftKstMonth(month, 1));
+  return periods.some((period) => {
+    const from = Temporal.Instant.compare(period.startsAt, monthFrom) > 0 ? period.startsAt : monthFrom;
+    const before = Temporal.Instant.compare(period.endsAt, monthBefore) < 0 ? period.endsAt : monthBefore;
+    if (Temporal.Instant.compare(from, before) >= 0) return false;
+    // 개찰 시각이 그 달의 이용권 기간 밖이면 기간 안의 가장 가까운 시각으로 본다. 이용권이 끝난 뒤 바꾼 지정이 같은 달의 다른 업체를
+    // 안으로 만들면, 이용권 기간에 값을 받은 적 없는 업체의 줄에 다른 계정 몫 학습 값이 실린다.
+    const at = Temporal.Instant.compare(openedAt, from) < 0
+      ? from
+      : Temporal.Instant.compare(openedAt, before) >= 0 ? before.subtract({ nanoseconds: 1 }) : openedAt;
+    return learnedFirmAt(account, at) === supplierPartyId;
+  });
 }
 
 /**
