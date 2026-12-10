@@ -46,7 +46,7 @@ export function PresentationScope({ children }: { readonly children: ReactNode }
     if (!presenting) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
-      if (document.querySelector('[role="dialog"][data-state="open"]') !== null) return;
+      if (document.querySelector('[role="dialog"][data-open]') !== null) return;
       setPresenting(false);
     };
     window.addEventListener('keydown', onKey);

@@ -104,18 +104,23 @@ export function ReviewScreen({
     // 업체 판의 운영 자리(업체 막대·내 사업장 고르개)는 그 업체에 보여 줄 때 빠진다. 고르개는 우리 사업장 이름을 담는다.
     return (
       <ReviewFrame
-          tools={tools === null ? null : <div className={hiddenWhilePresenting}>{tools}</div>}
-          line={<FirmHeadLine head={view.focus.head} />}
-          aside={
-            <div className={cn('flex flex-wrap items-center justify-end gap-x-4 gap-y-2', hiddenWhilePresenting)}>
-              <span>{view.todayText}</span>
-              <BusinessPicker choices={view.choices} />
-            </div>
-          }
-        >
-          <ReviewFocusView view={view} />
-          <ReviewHelp />
-        </ReviewFrame>
+        tools={tools === null ? null : <div className={hiddenWhilePresenting}>{tools}</div>}
+        line={<FirmHeadLine head={view.focus.head} />}
+        aside={
+          <div
+            className={cn(
+              'flex flex-wrap items-center justify-end gap-x-4 gap-y-2',
+              hiddenWhilePresenting
+            )}
+          >
+            <span>{view.todayText}</span>
+            <BusinessPicker choices={view.choices} />
+          </div>
+        }
+      >
+        <ReviewFocusView view={view} />
+        <ReviewHelp />
+      </ReviewFrame>
     );
   if (view.kind === 'ready')
     return (
@@ -156,7 +161,7 @@ export function ReviewScreen({
     );
   return (
     <ReviewFrame tools={tools}>
-        <PresentationOff />
+      <PresentationOff />
       <ReadFailure subject='성적' />
     </ReviewFrame>
   );

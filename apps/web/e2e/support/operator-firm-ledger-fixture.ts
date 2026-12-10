@@ -71,7 +71,8 @@ export function operatorFirmLedgerResponse(request: Request): Response | undefin
   if (match === null) return undefined;
   const id = decodeURIComponent(match[1] ?? '');
   const firm = [BROWSE_FIRM, OTHER_FIRM].find((each) => each.supplierPartyId === id);
-  if (firm === undefined) return Response.json({ title: '업체가 없음', status: 404 }, { status: 404 });
+  if (firm === undefined)
+    return Response.json({ title: '업체가 없음', status: 404 }, { status: 404 });
   const fromMonth = url.searchParams.get('fromMonth') ?? '2026-01';
   const throughMonth = url.searchParams.get('throughMonth') ?? '2026-11';
   const rows = monthsBetween(fromMonth, throughMonth).flatMap((month) =>
