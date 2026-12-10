@@ -187,13 +187,19 @@ export function judgeSmoke(workflow) {
   };
 }
 
-function run(cwd, command, args, { capture = false, input } = {}) {
+/**
+ * `discard`는 종료 코드만 본다. 준비 확인의 `get --raw /openapi/v2`는 수 MB를 내놓아 pipe로 받으면 spawnSync
+ * 기본 maxBuffer(1MB)를 넘겨 ENOBUFS로 smoke 전체가 죽는다(#529, 2026-12-10 CI). 출력을 읽지 않는 질의는
+ * 받지 않는다.
+ */
+function run(cwd, command, args, { capture = false, discard = false, input } = {}) {
+  const stdin = input === undefined ? "ignore" : "pipe";
   const result = spawnSync(command, args, {
     cwd,
     encoding: "utf8",
     shell: false,
     input,
-    stdio: capture ? [input === undefined ? "ignore" : "pipe", "pipe", "pipe"] : [input === undefined ? "inherit" : "pipe", "inherit", "inherit"],
+    stdio: discard ? [stdin, "ignore", "ignore"] : capture ? [stdin, "pipe", "pipe"] : [input === undefined ? "inherit" : "pipe", "inherit", "inherit"],
     windowsHide: true,
   });
   if (result.error?.code === "ENOENT") throw new Error(`${command}을(를) 찾을 수 없습니다. k3d·kubectl·helm·docker가 PATH에 있어야 합니다.`);
@@ -240,7 +246,7 @@ export async function runArgoSmoke({ cwd = process.cwd(), argv = process.argv.sl
       const { status } = run(root, step.command, step.args);
       if (status !== 0 && !step.allowFailure) throw new Error(`${step.label} 단계가 실패했습니다(exit ${status}).`);
       if (step.label === "cluster") {
-        waitFor(root, "kube-apiserver 준비", () => API_READY_PROBES.every((args) => run(root, "kubectl", args, { capture: true }).status === 0), { timeoutMs: 120_000, intervalMs: 3000 });
+        waitFor(root, "kube-apiserver 준비", () => API_READY_PROBES.every((args) => run(root, "kubectl", args, { discard: true }).status === 0), { timeoutMs: 120_000, intervalMs: 3000 });
       }
     }
 
