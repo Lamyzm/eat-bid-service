@@ -14,12 +14,12 @@ interface Call {
  * 읽은 창을 세는 대역이다. 줄은 창 시작과 창 끝 1초 전 두 줄이라 몫마다 개찰 시각이 다르고, 어느 몫에서 왔는지와 이어 붙인
  * 순서가 결과에서 보인다.
  */
-function countingReader(): AuctionLedgerReader & { readonly calls: Call[]; buildId: bigint | null; enablementReads: number } {
+function countingReader(): AuctionLedgerReader & { readonly calls: Call[]; buildId: bigint | null; userStateReads: number } {
   const calls: Call[] = [];
   return {
     calls,
     buildId: 7n,
-    enablementReads: 0,
+    userStateReads: 0,
     async activeRoundSummaryBuildId() {
       return this.buildId;
     },
@@ -38,8 +38,12 @@ function countingReader(): AuctionLedgerReader & { readonly calls: Call[]; build
     async organizationExists() {
       return true;
     },
-    async listEnablements() {
-      this.enablementReads += 1;
+    async listPassPeriods() {
+      this.userStateReads += 1;
+      return [];
+    },
+    async listDesignationPeriods() {
+      this.userStateReads += 1;
       return [];
     },
   };
@@ -202,13 +206,15 @@ describe("업체 장부의 닫힌 달 재사용", () => {
     ]);
   });
 
-  test("학습 맞춤 켜짐 이력은 사용자 상태라 매번 읽는다", async () => {
+  test("이용권 기간과 학습 지정 이력은 사용자 상태라 매번 읽는다(#628)", async () => {
     const source = countingReader();
     const reader = new CachedAuctionLedgerReader(source, movingClock(NOW));
 
-    await reader.listEnablements(snapshot, 1n);
-    await reader.listEnablements(snapshot, 1n);
+    await reader.listPassPeriods(snapshot, 1n);
+    await reader.listPassPeriods(snapshot, 1n);
+    await reader.listDesignationPeriods(snapshot, 1n);
+    await reader.listDesignationPeriods(snapshot, 1n);
 
-    expect(source.enablementReads).toBe(2);
+    expect(source.userStateReads).toBe(4);
   });
 });

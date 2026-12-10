@@ -53,6 +53,11 @@ function designationOf(row: DesignationRow): LearnedPickDesignationRecord {
 }
 
 export class DrizzleLearnedPickDesignationStore implements LearnedPickDesignationStore {
+  async workspaceExists(transaction: TransactionHandle, workspaceId: bigint): Promise<boolean> {
+    return rows(await execute(transaction, sql`
+      select 1 from app.workspace workspace where workspace.workspace_id = ${workspaceId}::bigint`)).length > 0;
+  }
+
   async findCurrent(transaction: TransactionHandle, workspaceId: bigint): Promise<LearnedPickDesignationRecord | null> {
     const [row] = rows<DesignationRow>(await execute(transaction, sql`
       select ${COLUMNS}
