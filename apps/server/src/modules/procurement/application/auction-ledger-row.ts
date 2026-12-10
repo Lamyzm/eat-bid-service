@@ -19,6 +19,7 @@ import {
 import { positionBaseRelativeRate } from "../domain/bid-position-rule";
 import { KST_TIME_ZONE, kstMonthFirstDayText, kstMonthOf, kstMonthSpan, shiftKstMonth, type KstMonth } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE, learnedPickVersion } from "../domain/learned-pick-table";
+import { learnedFirmsDuring, type LedgerAccountFirms } from "../domain/learned-firm-history";
 import { multipleText } from "../domain/market-position-pick";
 import type { AccountPassPeriod, AuctionLedgerFactRecord } from "./auction-ledger-reader";
 import type { LearnedPickLookup, LearnedPickModelRecord } from "./learned-pick-reader";
@@ -188,27 +189,28 @@ function monthStart(month: KstMonth): Temporal.Instant {
 }
 
 /**
- * 장부의 eatbid 칸은 "이 계정이 이 업체에 학습 맞춤 값을 받았나"다(ADR 0090 결정 10 조각 A). 둘 다 맞아야 안이다.
- * - 이 업체가 계정의 값 받는 업체(`learnedFirmOf`, 오늘 값 판정과 같은 규칙)다. 집 안의 나머지 사업장은 조율 B0를 받으므로, 이용권만
- *   보고 안으로 세면 다른 계정에서 계산된 학습 값으로 이 계정 성적을 부풀린다. 값 받는 업체는 지금 규칙으로 가린다 — 지정 이력을
- *   달마다 되짚지 않는다. 그래서 운영자가 값 받는 업체를 바꾸면 앞 업체의 지난달 줄도 밖이 된다(ADR 0090 결정 10이 받아들인 단순화).
- * - 이용권은 개찰 KST 달 단위다. 그 달 어느 순간이라도 이용권이 있었으면 그 달 공고는 안이다. 시작 시각으로 공고 하나하나를 자르면
- *   같은 달 성적이 시작 날짜에 따라 반쪽이 되어 달끼리 견줄 수 없다.
+ * 장부의 eatbid 칸은 "이 계정이 그 달에 이 업체에 학습 맞춤 값을 받았나"다(ADR 0090 결정 10 조각 A). 둘 다 맞아야 안이다.
+ * - 이용권은 개찰 KST 달 단위다. 그 달 어느 순간이라도 이용권이 있었으면 그 달 공고는 안일 수 있다. 시작 시각으로 공고 하나하나를
+ *   자르면 같은 달 성적이 시작 날짜에 따라 반쪽이 되어 달끼리 견줄 수 없다.
+ * - 그 달의 이용권 기간 안에서 이 업체가 한 번이라도 계정의 값 받는 업체였다(`learnedFirmsDuring`, 지정 이력마다 오늘 값 판정과 같은
+ *   `learnedFirmOf`). 집 안의 나머지 사업장은 조율 B0를 받으므로, 이용권만 보고 안으로 세면 다른 계정에서 계산된 학습 값으로 이 계정
+ *   성적을 부풀린다. 지금의 값 받는 업체 하나로 지난 달을 가르지 않는다 — 운영자가 지정을 바꾸는 순간 지난 장부가 뒤집힌다.
  * 옛 업체별 스위치(`app.learned_pick_enablement`)는 보지 않는다. 값은 이용권만으로 나가므로(ADR 0089 결정 3) 스위치 줄이 없는 새
  * 계정이 장부에서 빠지면 안 된다.
  */
 export function insidePass(
   periods: readonly AccountPassPeriod[],
-  learnedSupplierPartyId: bigint | null,
+  account: LedgerAccountFirms,
   supplierPartyId: bigint,
   month: KstMonth,
 ): boolean {
-  if (learnedSupplierPartyId !== supplierPartyId) return false;
-  const from = monthStart(month);
-  const before = monthStart(shiftKstMonth(month, 1));
-  return periods.some((period) => Temporal.Instant.compare(period.startsAt, period.endsAt) < 0
-    && Temporal.Instant.compare(period.startsAt, before) < 0
-    && Temporal.Instant.compare(period.endsAt, from) > 0);
+  const monthFrom = monthStart(month);
+  const monthBefore = monthStart(shiftKstMonth(month, 1));
+  return periods.some((period) => {
+    const from = Temporal.Instant.compare(period.startsAt, monthFrom) > 0 ? period.startsAt : monthFrom;
+    const before = Temporal.Instant.compare(period.endsAt, monthBefore) < 0 ? period.endsAt : monthBefore;
+    return learnedFirmsDuring(account, from, before).has(supplierPartyId);
+  });
 }
 
 /**

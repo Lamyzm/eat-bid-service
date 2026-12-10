@@ -10,6 +10,7 @@ import {
 } from "../../account/application/account-repository";
 import type { RegisteredBusinessLookup, RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { kstMonth } from "../domain/kst-month";
+import type { LearnedFirmDesignationPeriod } from "../domain/learned-firm-history";
 import { learnedFirmOf } from "../domain/number-holding";
 import type { AccountLearnedFirmReader } from "./account-learned-firm";
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
@@ -71,6 +72,8 @@ function harness(options: {
   readonly passPeriods?: readonly AccountPassPeriod[];
   /** 운영자가 정한 값 받는 업체다. 없으면 업체로 이어진 첫 사업장이 값 받는 업체다(오늘 값 판정과 같은 규칙). */
   readonly designatedSupplierPartyId?: bigint;
+  /** 학습 지정 이력이다. 주지 않으면 `designatedSupplierPartyId`를 오래전부터 열린 지정 하나로 본다. */
+  readonly designations?: readonly LearnedFirmDesignationPeriod[];
   readonly organizationExists?: boolean;
 }) {
   const calls: Calls = { bySupplier: [], byOrganization: [], learned: [] };
@@ -95,6 +98,10 @@ function harness(options: {
     },
     organizationExists: async () => options.organizationExists ?? true,
     listPassPeriods: async () => options.passPeriods ?? [],
+    listDesignationPeriods: async () => options.designations
+      ?? (options.designatedSupplierPartyId === undefined
+        ? []
+        : [{ supplierPartyId: options.designatedSupplierPartyId, startsAt: Temporal.Instant.from("2025-01-01T00:00:00Z"), endsAt: null }]),
   };
   const learned: LearnedPickReader = {
     read: async (input) => {
@@ -214,6 +221,23 @@ describe("공고 장부 use case", () => {
     expect(result.right.rows.map((row) => [row.registeredBusinessId, row.eatbid])).toEqual([
       [3n, { state: "none", reason: "outside-pass" }],
       [5n, { state: "none", reason: "not-computed" }],
+    ]);
+  });
+
+  test("값 받는 업체를 바꿔도 지난 달 장부는 그 달에 값을 받던 업체 기준이다(#628)", async () => {
+    // 11월 공고 뒤, 12월 1일 KST에 운영자가 값 받는 업체를 첫 사업장(7701)에서 7702로 바꿨다. 지금 지정은 7702다.
+    const { calls, run } = harness({
+      businesses: [linked(3n, 7701n), linked(5n, 7702n)],
+      facts: [fact(1n, 7701n), fact(1n, 7702n)],
+      passPeriods: [{ startsAt: Temporal.Instant.from("2026-11-01T00:00:00Z"), endsAt: Temporal.Instant.from("2026-12-31T15:00:00Z") }],
+      designations: [{ supplierPartyId: 7702n, startsAt: Temporal.Instant.from("2026-11-30T15:00:00Z"), endsAt: null }],
+    });
+    const result = await run({ kind: "organization", organizationId: 41n, months: 12, withWinner: false });
+    if (result._tag !== "Right") throw new Error("기관별 장부가 실패했다");
+    expect(calls.learned).toEqual([{ supplierPartyId: 7701n, auctionAttemptIds: [1n] }]);
+    expect(result.right.rows.map((row) => [row.registeredBusinessId, row.eatbid])).toEqual([
+      [3n, { state: "none", reason: "not-computed" }],
+      [5n, { state: "none", reason: "outside-pass" }],
     ]);
   });
 

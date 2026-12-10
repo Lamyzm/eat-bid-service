@@ -8,6 +8,7 @@
 import type { BidRate, Money, ObservedBidRate, Temporal } from "@eatbid/domain";
 
 import type { TransactionHandle } from "../../../platform/database/unit-of-work";
+import type { LearnedFirmDesignationPeriod } from "../domain/learned-firm-history";
 
 /** 회차 하나 × 업체 하나의 개찰 사실이다. 판정 재료만 싣고 판정은 하지 않는다. */
 export interface AuctionLedgerFactRecord {
@@ -91,4 +92,9 @@ export interface AuctionLedgerReader {
   organizationExists(snapshot: TransactionHandle, organizationId: bigint): Promise<boolean>;
   /** 워크스페이스의 살아 있는 이용권 기간 전부다. 시작 순이다 — 계정마다 몇 줄 안 된다. */
   listPassPeriods(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly AccountPassPeriod[]>;
+  /**
+   * 워크스페이스의 학습 지정 이력 전부다(닫힌 줄 포함, 지정 시각 순). 장부가 지난 달의 값 받는 업체를 그 달 기준으로 되짚는 데 쓴다 —
+   * 지금 지정만 읽으면 지정을 바꾸는 순간 지난 장부가 뒤집힌다(#628).
+   */
+  listDesignationPeriods(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly LearnedFirmDesignationPeriod[]>;
 }

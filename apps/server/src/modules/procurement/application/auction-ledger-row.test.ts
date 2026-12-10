@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { baseRelativeBidRate, bidRate, canonicalDecimal, krw, observedBidRate, Temporal } from "@eatbid/domain";
 
 import { kstMonth } from "../domain/kst-month";
+import type { LedgerAccountFirms } from "../domain/learned-firm-history";
 import type { AccountPassPeriod, AuctionLedgerFactRecord } from "./auction-ledger-reader";
 import { baseRelativeOf, beforePassOf, eatbidOf, insidePass, ledgerAmount, ledgerRow } from "./auction-ledger-row";
 import type { LearnedPickLookup } from "./learned-pick-reader";
@@ -169,24 +170,76 @@ describe("eatbid 값과 이용권", () => {
     endsAt: Temporal.Instant.from(endsAt),
   });
   const open = pass("2026-08-01T00:00:00Z", "2027-01-01T00:00:00Z");
+  /** 지정 이력이 없는 계정이다. 업체로 이어진 첫 사업장이 값 받는 업체다. */
+  const firms = (...supplierPartyIds: bigint[]): LedgerAccountFirms => ({
+    businesses: supplierPartyIds.map((supplierPartyId, index) => ({ registeredBusinessId: BigInt(index + 1), supplierPartyId, holds: true })),
+    designations: [],
+  });
+  const only = firms(7701n);
 
   test("이용권은 개찰 KST 달 단위라 그 달 어느 순간이라도 이용권이 있었으면 안이다", () => {
     // KST 2026-09-30 23:00에 시작했다 — 9월 공고 전부가 이용권 안이다.
-    expect(insidePass([pass("2026-09-30T14:00:00Z", "2026-10-31T15:00:00Z")], 7701n, 7701n, kstMonth("2026-09"))).toBe(true);
+    expect(insidePass([pass("2026-09-30T14:00:00Z", "2026-10-31T15:00:00Z")], only, 7701n, kstMonth("2026-09"))).toBe(true);
     // KST 10-01 0시에 시작했으면 9월은 밖이다.
-    expect(insidePass([pass("2026-09-30T15:00:00Z", "2026-10-31T15:00:00Z")], 7701n, 7701n, kstMonth("2026-09"))).toBe(false);
+    expect(insidePass([pass("2026-09-30T15:00:00Z", "2026-10-31T15:00:00Z")], only, 7701n, kstMonth("2026-09"))).toBe(false);
     // KST 9-01 0시에 끝났으면(반열림) 9월은 밖이다.
-    expect(insidePass([pass("2026-08-01T00:00:00Z", "2026-08-31T15:00:00Z")], 7701n, 7701n, kstMonth("2026-09"))).toBe(false);
+    expect(insidePass([pass("2026-08-01T00:00:00Z", "2026-08-31T15:00:00Z")], only, 7701n, kstMonth("2026-09"))).toBe(false);
     // 해지로 비운 줄(시작 = 끝)은 아무 시각도 품지 않는다.
-    expect(insidePass([pass("2026-09-10T00:00:00Z", "2026-09-10T00:00:00Z")], 7701n, 7701n, kstMonth("2026-09"))).toBe(false);
+    expect(insidePass([pass("2026-09-10T00:00:00Z", "2026-09-10T00:00:00Z")], only, 7701n, kstMonth("2026-09"))).toBe(false);
   });
 
   test("이용권 안이어도 계정의 값 받는 업체가 아니면 밖이다 — 옛 스위치 줄은 보지 않는다", () => {
-    expect(insidePass([open], 7701n, 7701n, kstMonth("2026-09"))).toBe(true);
+    expect(insidePass([open], firms(7701n, 7702n), 7701n, kstMonth("2026-09"))).toBe(true);
     // 집 안의 나머지 사업장은 조율 값을 받으므로 학습 값 성적에 들지 않는다.
-    expect(insidePass([open], 7701n, 7702n, kstMonth("2026-09"))).toBe(false);
+    expect(insidePass([open], firms(7701n, 7702n), 7702n, kstMonth("2026-09"))).toBe(false);
     // 업체로 이어진 사업장이 없는 계정은 값 받는 업체가 없다.
-    expect(insidePass([open], null, 7701n, kstMonth("2026-09"))).toBe(false);
+    expect(insidePass([open], firms(), 7701n, kstMonth("2026-09"))).toBe(false);
+  });
+
+  test("값 받는 업체는 그 달의 지정 이력으로 가린다 — 지정을 바꿔도 지난 달은 그때 값을 받던 업체가 안이다(#628)", () => {
+    // 첫 사업장은 7701(청솔), 운영자가 KST 2026-10-15 0시에 7702(오뚜기)로 지정했고 지금도 열려 있다.
+    const changed: LedgerAccountFirms = {
+      ...firms(7701n, 7702n),
+      designations: [{ supplierPartyId: 7702n, startsAt: Temporal.Instant.from("2026-10-14T15:00:00Z"), endsAt: null }],
+    };
+    // 지정 이력이 시작되기 전(지정 도입 전) 달은 지정 없는 계정과 같이 첫 등록 사업장의 업체가 값 받는 업체다.
+    expect(insidePass([open], changed, 7701n, kstMonth("2026-09"))).toBe(true);
+    expect(insidePass([open], changed, 7702n, kstMonth("2026-09"))).toBe(false);
+    // 지정을 바꾼 달은 두 업체 모두 그 달 안에 값을 받았으므로 안이다.
+    expect(insidePass([open], changed, 7701n, kstMonth("2026-10"))).toBe(true);
+    expect(insidePass([open], changed, 7702n, kstMonth("2026-10"))).toBe(true);
+    // 다음 달부터는 지정한 업체만 안이다.
+    expect(insidePass([open], changed, 7701n, kstMonth("2026-11"))).toBe(false);
+    expect(insidePass([open], changed, 7702n, kstMonth("2026-11"))).toBe(true);
+  });
+
+  test("지정을 닫으면 첫 사업장으로 돌아가고, 계정에 없는 업체 지정과 이용권 밖에서 바꾼 지정은 그 달을 바꾸지 않는다", () => {
+    // KST 9-10~10-10에만 7702를 지정했다가 닫았다.
+    const closed: LedgerAccountFirms = {
+      ...firms(7701n, 7702n),
+      designations: [{
+        supplierPartyId: 7702n,
+        startsAt: Temporal.Instant.from("2026-09-09T15:00:00Z"),
+        endsAt: Temporal.Instant.from("2026-10-09T15:00:00Z"),
+      }],
+    };
+    expect(insidePass([open], closed, 7702n, kstMonth("2026-10"))).toBe(true);
+    expect(insidePass([open], closed, 7702n, kstMonth("2026-11"))).toBe(false);
+    expect(insidePass([open], closed, 7701n, kstMonth("2026-11"))).toBe(true);
+    // 계정 사업장에 없는 업체를 가리키는 지정은 값 판정과 같이 첫 사업장으로 물러선다.
+    const foreign: LedgerAccountFirms = {
+      ...firms(7701n),
+      designations: [{ supplierPartyId: 9999n, startsAt: Temporal.Instant.from("2026-01-01T00:00:00Z"), endsAt: null }],
+    };
+    expect(insidePass([open], foreign, 7701n, kstMonth("2026-09"))).toBe(true);
+    // 이용권이 KST 10-05에 끝났고 그 뒤 10-15에 지정을 바꿨다 — 10월의 이용권 기간에는 7701만 값을 받았다.
+    const ended = pass("2026-08-01T00:00:00Z", "2026-10-04T15:00:00Z");
+    const later: LedgerAccountFirms = {
+      ...firms(7701n, 7702n),
+      designations: [{ supplierPartyId: 7702n, startsAt: Temporal.Instant.from("2026-10-14T15:00:00Z"), endsAt: null }],
+    };
+    expect(insidePass([ended], later, 7701n, kstMonth("2026-10"))).toBe(true);
+    expect(insidePass([ended], later, 7702n, kstMonth("2026-10"))).toBe(false);
   });
 
   test("이용권 밖이면 값이 있어도 이용권 밖이고, 안이면 하한율 90의 학습 값만 내며 나머지는 계산 안 됨이다", () => {

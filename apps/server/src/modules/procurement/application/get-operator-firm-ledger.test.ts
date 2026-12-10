@@ -96,6 +96,9 @@ function harness(options: {
     listPassPeriods: async () => {
       throw new Error("운영자 장부는 이용권 기간을 읽지 않는다");
     },
+    listDesignationPeriods: async () => {
+      throw new Error("운영자 장부는 학습 지정 이력을 읽지 않는다");
+    },
   };
   const learned: LearnedPickReader = {
     read: async (input) => {

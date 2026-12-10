@@ -1,6 +1,6 @@
 // docker PostgreSQL이 필요한 통합 테스트다. `own-bid.fixture.ts`의 회차 위에 개찰 사실과 학습 맞춤 값 build를 얹는다.
 // 여기서만 확인되는 것은 SQL이다 — 활성 회차 요약 위에서 하한 위 최저를 명단 투찰률로 가리는지, 사업장별(내 투찰에서 출발)과
-// 기관별((build, 기관)에서 출발)이 같은 (공고, 사업장)에 같은 줄을 내는지, 켜짐 이력·학습 값을 API 역할로 읽는지.
+// 기관별((build, 기관)에서 출발)이 같은 (공고, 사업장)에 같은 줄을 내는지, 이용권·지정 이력·학습 값을 API 역할로 읽는지.
 import { describe, expect, test } from "bun:test";
 import { fixedClock, Temporal } from "@eatbid/domain";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -254,6 +254,45 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         scope: { kind: "organization", organizationId: 999_999n, months: 12, withWinner: false },
       })));
       expect(missing.name).toBe("OrganizationNotFound");
+    });
+  }, 240_000);
+
+  test("지정 이력은 닫힌 줄까지 API 역할로 시각 순으로 읽고, 계정에 없는 업체를 가리킨 구간은 첫 사업장이 값 받는 업체다(#628)", async () => {
+    await ledgerDatabase.withDatabase(async ({ api, owner }) => {
+      const database = drizzle({ client: api });
+      const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
+      const { workspace, principalId } = await account.initializeAccount({ subject: "ledger-628-history", workspaceName: "지정 이력 워크스페이스" });
+      await account.registerBusiness({ workspaceId: workspace.workspaceId, principalId, businessNumber: myBusinessNumber });
+      await owner`
+        insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_at)
+        values (${workspace.workspaceId}, '2026-09-01T00:00:00Z', '2027-01-01T00:00:00Z', 'pilot', now())`;
+      // 9월 1일~9월 6일 0시(UTC)에 내 업체를 지정했다가 닫고, 그 뒤로는 이 계정에 없는 업체(7702)를 가리킨다.
+      await owner`
+        insert into app.learned_pick_designation
+          (workspace_id, supplier_party_id, designated_at, designated_by_principal_id, cause, ended_at, ended_by_principal_id)
+        values (${workspace.workspaceId}, ${MY_SUPPLIER_PARTY_ID}, '2026-09-01T00:00:00Z', ${principalId}, 'operator',
+            '2026-09-06T00:00:00Z', ${principalId}),
+          (${workspace.workspaceId}, 7702, '2026-09-06T00:00:00Z', ${principalId}, 'operator', null, null)`;
+      const reader = new DrizzleAuctionLedgerReader();
+      const snapshot = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
+      const periods = await snapshot.run((handle) => reader.listDesignationPeriods(handle, workspace.workspaceId));
+      expect(periods.map((period) => [period.supplierPartyId, period.startsAt.toString(), period.endsAt?.toString() ?? null])).toEqual([
+        [MY_SUPPLIER_PARTY_ID, "2026-09-01T00:00:00Z", "2026-09-06T00:00:00Z"],
+        [7702n, "2026-09-06T00:00:00Z", null],
+      ]);
+      const useCase = new GetAuctionLedger(
+        snapshot,
+        new DrizzleRegisteredBusinessReader(),
+        reader,
+        new DrizzleLearnedPickReader(database),
+        valueFirms(),
+        fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
+      );
+      const ledger = await Effect.runPromise(useCase.execute({
+        workspaceId: workspace.workspaceId,
+        scope: { kind: "organization", organizationId: TARGET_ORGANIZATION_ID, months: 12, withWinner: false },
+      }));
+      expect(ledger.rows.map((row) => row.eatbid.state)).toEqual(["value", "value"]);
     });
   }, 240_000);
 

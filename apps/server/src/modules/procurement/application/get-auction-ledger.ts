@@ -12,6 +12,7 @@ import type { TransactionHandle, UnitOfWork } from "../../../platform/database/u
 import { RegisteredBusinessForbidden, RegisteredBusinessNotFound } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { KST_TIME_ZONE, kstMonthFirstDayText, kstMonthOf, kstMonthSpan, shiftKstMonth, type KstMonth } from "../domain/kst-month";
+import type { LedgerAccountFirms } from "../domain/learned-firm-history";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import { organizationId as toOrganizationId } from "../domain/organization-id";
 import type { AccountLearnedFirmReader } from "./account-learned-firm";
@@ -84,9 +85,11 @@ interface SnapshotFacts {
   readonly roundSummaryBuildId: bigint | null;
   readonly facts: readonly AuctionLedgerFactRecord[];
   readonly passPeriods: readonly AccountPassPeriod[];
-  /** 계정의 값 받는 업체다(지정 > 업체로 이어진 첫 등록 사업장). 업체로 이어진 사업장이 없으면 null이다. */
-  readonly learnedSupplierPartyId: bigint | null;
+  /** 계정의 사업장과 학습 지정 이력이다. 달마다 그 달의 값 받는 업체를 되짚는다(`learnedFirmsDuring`). */
+  readonly account: LedgerAccountFirms;
 }
+
+const NO_ACCOUNT_FIRMS: LedgerAccountFirms = { businesses: [], designations: [] };
 
 function monthStart(month: KstMonth): Temporal.Instant {
   return Temporal.PlainDate.from(kstMonthFirstDayText(month)).toZonedDateTime(KST_TIME_ZONE).toInstant();
@@ -133,7 +136,7 @@ export class GetAuctionLedger {
     const byParty = new Map<bigint, LinkedBusiness[]>();
     for (const business of read.linked) byParty.set(business.supplierPartyId, [...byParty.get(business.supplierPartyId) ?? [], business]);
     const rows = read.facts.flatMap((fact) => {
-      const passed = insidePass(read.passPeriods, read.learnedSupplierPartyId, fact.supplierPartyId, kstMonthOf(fact.openedAt));
+      const passed = insidePass(read.passPeriods, read.account, fact.supplierPartyId, kstMonthOf(fact.openedAt));
       const lookup = lookups.byParty.get(fact.supplierPartyId)?.get(fact.auctionAttemptId);
       const eatbid = eatbidOf(fact, passed, lookup);
       const beforePass = withBeforePass ? beforePassOf(fact, passed, lookup) : undefined;
@@ -187,7 +190,7 @@ export class GetAuctionLedger {
     const roundSummaryBuildId = await this.reader.activeRoundSummaryBuildId(handle);
     const parties = [...new Set(linked.map((business) => business.supplierPartyId))];
     if (roundSummaryBuildId === null || parties.length === 0) {
-      return { businesses, linked, roundSummaryBuildId, facts: [], passPeriods: [], learnedSupplierPartyId: null };
+      return { businesses, linked, roundSummaryBuildId, facts: [], passPeriods: [], account: NO_ACCOUNT_FIRMS };
     }
     const facts = scope.kind === "business"
       ? await this.reader.findBySupplier(handle, { ...range, supplierPartyId: parties[0]! })
@@ -197,10 +200,12 @@ export class GetAuctionLedger {
         supplierPartyIds: parties,
         withWinner: scope.withWinner,
       });
-    // 값 받는 업체는 오늘 값 판정과 같은 읽기(`readForValues`)로 정한다 — 장부가 화면과 다른 업체를 "안"으로 세지 않게.
-    const [passPeriods, account] = await Promise.all([
+    // 사업장은 오늘 값 판정과 같은 읽기(`readForValues`)로 읽는다 — 장부가 화면과 다른 업체를 "안"으로 세지 않게. 지정은 지금 것이
+    // 아니라 이력 전부를 읽어 달마다 그때의 값 받는 업체를 가린다.
+    const [passPeriods, account, designations] = await Promise.all([
       this.reader.listPassPeriods(handle, workspaceId),
       this.accounts.readForValues(handle, workspaceId),
+      this.reader.listDesignationPeriods(handle, workspaceId),
     ]);
     return {
       businesses,
@@ -208,7 +213,7 @@ export class GetAuctionLedger {
       roundSummaryBuildId,
       facts,
       passPeriods,
-      learnedSupplierPartyId: account.learnedFirm?.supplierPartyId ?? null,
+      account: { businesses: account.businesses, designations },
     };
   }
 
@@ -223,7 +228,7 @@ export class GetAuctionLedger {
     const wanted = new Map<bigint, Set<bigint>>();
     for (const fact of read.facts) {
       if (fact.floorRate !== LEARNED_PICK_FLOOR_RATE) continue;
-      if (!withBeforePass && !insidePass(read.passPeriods, read.learnedSupplierPartyId, fact.supplierPartyId, kstMonthOf(fact.openedAt))) continue;
+      if (!withBeforePass && !insidePass(read.passPeriods, read.account, fact.supplierPartyId, kstMonthOf(fact.openedAt))) continue;
       wanted.set(fact.supplierPartyId, (wanted.get(fact.supplierPartyId) ?? new Set()).add(fact.auctionAttemptId));
     }
     const byParty = new Map<bigint, ReadonlyMap<bigint, LearnedPickLookup>>();

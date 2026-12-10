@@ -64,7 +64,7 @@ def store(
 
 
 @pytest.fixture
-def clean_switch(pipeline_services: PipelineServices) -> Iterator[None]:
+def clean_passes(pipeline_services: PipelineServices) -> Iterator[None]:
     _end_all_passes(pipeline_services)
     yield
     _end_all_passes(pipeline_services)
@@ -73,7 +73,7 @@ def clean_switch(pipeline_services: PipelineServices) -> Iterator[None]:
 def test_켜진_업체가_있는데_회차가_새_발행을_반영하지_않았으면_울리고_반영하면_멈춘다(
     pipeline_services: PipelineServices,
     store: PsycopgLearnedPickStore,
-    clean_switch: None,
+    clean_passes: None,
 ) -> None:
     _, _, party_id = _attempt(pipeline_services, _publish(pipeline_services))
     _import_model(pipeline_services, store)
@@ -125,7 +125,7 @@ def _replay로_돌린다(
 def test_회차_직전_시각이_찍힌_replay_발행은_기대하지_않고_실행_상한보다_앞선_replay는_기대한다(
     pipeline_services: PipelineServices,
     store: PsycopgLearnedPickStore,
-    clean_switch: None,
+    clean_passes: None,
 ) -> None:
     """2026-12-09 거짓 경보: 11:25로 찍힌 replay는 12:43에야 커밋돼 12:10 값 회차가 볼 수 없었다(#388)."""
     _, _, party_id = _attempt(pipeline_services, _publish(pipeline_services))
@@ -155,7 +155,7 @@ def test_회차_직전_시각이_찍힌_replay_발행은_기대하지_않고_실
 def test_스위치_없이_이용권만_받은_업체가_값_build에_빠졌으면_울리고_회차_뒤에_생긴_대상은_다음_회차의_몫이다(
     pipeline_services: PipelineServices,
     store: PsycopgLearnedPickStore,
-    clean_switch: None,
+    clean_passes: None,
 ) -> None:
     _, _, party_id = _attempt(pipeline_services, _publish(pipeline_services))
     _import_model(pipeline_services, store)
@@ -185,7 +185,7 @@ def test_스위치_없이_이용권만_받은_업체가_값_build에_빠졌으�
 def test_회차_시각에_켜진_업체가_없으면_울리지_않는다(
     pipeline_services: PipelineServices,
     store: PsycopgLearnedPickStore,
-    clean_switch: None,
+    clean_passes: None,
 ) -> None:
     _publish(pipeline_services)
     _import_model(pipeline_services, store)
