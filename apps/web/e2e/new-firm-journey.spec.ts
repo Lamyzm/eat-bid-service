@@ -146,8 +146,8 @@ test.describe('새 업체 한 바퀴', () => {
   });
 
   test('이용권이 없는 동안 값 칸은 이용권 없음을 말한다', async () => {
-    // 기대: 서버가 금액을 비운 까닭(이용권 없음)이 화면에 닿는다. 지금은 웹이 그 까닭을 읽지 않고 `계산 전`이라 쓴다(#530 이음새 ③).
-    test.fail(true, '#530 이음새 ③: /work가 이용권 없음을 계산 전으로 보인다');
+    // 기대: 서버가 금액을 비운 까닭(이용권 없음)이 화면에 닿는다. 지금은 웹이 그 까닭을 읽지 않고 `계산 전`이라 쓴다(#533 ③).
+    test.fail(true, '#533 ③: /work가 이용권 없음을 계산 전으로 보인다');
     const page = pages.get('many')!;
     await openWork(page);
     expect(await valueFor(page, journey.auctions.floor90.organization)).toBe(NO_PASS);
