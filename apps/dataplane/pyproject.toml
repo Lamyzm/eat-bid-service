@@ -22,7 +22,7 @@ eatbid = "eatbid.cli:main"
 
 [dependency-groups]
 dev = [
-    "datamodel-code-generator==0.76.0",
+    "datamodel-code-generator==0.108.0",
     "hypothesis>=6,<7",
     "pyright>=1.1.400,<2",
     "pytest>=8.4,<10",
@@ -35,7 +35,7 @@ dev = [
 # 깔린다 — PyTorch는 musl 휠을 내지 않고, 10분마다 도는 수집 파드까지 10배 큰 이미지로 바꿀 이유가 없다(ADR 0076 결정 5).
 # 버전은 연구 동결본(`FREEZE.json`, torch 2.11.0+cpu)과 같게 고정한다. 판을 바꾸면 학습 결과 바이트가 달라진다.
 learn = [
-    "torch==2.11.0",
+    "torch==2.15.0",
 ]
 
 [tool.uv]
