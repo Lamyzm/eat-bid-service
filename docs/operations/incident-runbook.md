@@ -84,15 +84,19 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
 1. 파드 상태와 마지막 로그: `kubectl --context eatbid-prod -n eatbid logs deploy/postgres --tail=50`.
    정상 종료 뒤 재기동이면 `database system was shut down at ...`이 보이고 복구(recovery)가 없다.
 2. 디스크: VM 안 `df -h`. 지운 행은 파일을 줄이지 않는다([`diagnosis-map.md`](diagnosis-map.md) "mart가 왜 크나").
-3. **되살려야 하면, 복원보다 먼저 두 가지를 붙잡아 둔다.** 둘 다 R2 쓰기라 사람이 한다.
-   - **마지막 정상 덤프를 정리에서 뺀다.** 매시 회차는 계속 돌며 48시간 지난 `hourly/`를 지운다
-     ([`backup-and-restore.md`](backup-and-restore.md) §2). 망가진 상태가 이틀을 넘기면 정상 덤프가 다 사라지므로,
-     복원 지점으로 쓸 `hourly/` 객체를 `backup/postgres/incident/`로 복사한다(`rclone copyto` 또는 R2 콘솔).
-   - **지금 상태를 증거로 뜬다.** 마지막 덤프 뒤에 쓰인 `app` 행과 원인 증거는 망가진 DB 안에만 있고, 복원이 덮어쓰면
-     되찾을 길이 없다. `argo submit -n eatbid --from cronwf/eatbid-db-backup`으로 한 회 더 뜨면 `hourly/`에 정상
-     덤프와 같은 꼴로 들어가므로, 끝나면 바로 `backup/postgres/incident/`로 옮기고 이름에 "사고 시점"을 붙여 사건
-     기록에 적는다. **이 덤프는 복원 지점이 아니다.** 덤프는 40분 남짓 DB를 읽으므로 매시 :05 회차와 겹치지 않게 띄우고,
-     DB가 열리지 않아 `pg_dump`가 실패하면 증거 덤프는 건너뛴다(VM 디스크의 `pgdata`는 건드리지 않고 둔다).
+3. **되살려야 하면, 복원보다 먼저 두 가지를 붙잡아 둔다.**
+   - **마지막 정상 덤프를 이 PC로 받는다.** 매시 회차는 계속 돌며 48시간 지난 `hourly/`를 지운다
+     ([`backup-and-restore.md`](backup-and-restore.md) §2). 망가진 상태가 이틀을 넘기면 정상 덤프가 다 사라진다.
+     복원 지점으로 쓸 객체 이름을 골라 `tools/ops/restore-drill.sh download <이름>`으로 받는다. R2 읽기뿐이고 자격은
+     스크립트가 Infisical의 `eatbid-r2` 값으로 채운다. 받은 이름을 사건 기록에 적는다.
+   - **지금 상태를 증거로 뜬다(사람이 한다).** 마지막 덤프 뒤에 쓰인 `app` 행과 원인 증거는 망가진 DB 안에만 있고,
+     복원이 덮어쓰면 되찾을 길이 없다. `argo submit -n eatbid --from cronwf/eatbid-db-backup`으로 한 회 더 뜬다.
+     이 덤프는 정상 덤프와 같은 꼴로 `hourly/`의 **최신**이 되고 `backup-freshness`도 정상 백업으로 센다. 그래서
+     이 뒤로 `restore-drill.sh download`를 이름 없이 부르면 망가진 덤프를 받는다 — 복원은 앞에서 받은 정상 덤프로만
+     한다. 이 덤프의 이름도 "사고 시점, 복원 지점 아님"으로 사건 기록에 적는다. 수동 제출은 `concurrencyPolicy: Forbid`의
+     보호를 받지 않으므로 매시 :05 회차가 끝난 뒤 띄우고, KST 03시대는 피한다(그 회차의 덤프는 `daily/`에도 30일 복사된다).
+     덤프 시간은 2026-09 주석의 40분 남짓 말고 실측이 없고 시한은 90분이다. DB가 열리지 않아 `pg_dump`가 실패하면 증거
+     덤프는 건너뛴다(VM 디스크의 `pgdata`는 건드리지 않고 둔다).
 4. 그다음 [`backup-and-restore.md`](backup-and-restore.md) §4다. 먼저 §4.1 일회용 DB 리허설로 덤프가 열리는지
    보고, 운영 복원(§4.2)은 사람이 정한다. 원본에서 다시 만들 수 없는 것은 `app`(사용자 상태)뿐이다.
 5. 손실 허용치는 1시간(매시 덤프)이다. 그 사이 관측은 R2 raw와 `daily-reconcile`이 다시 받는다.
@@ -139,7 +143,9 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
    갱신 경로), 공개된 곳을 내린다. 긴급 조치가 필요하면 통지는 그 사유가 풀린 뒤 즉시 할 수 있다(시행령 제39조 ① 1호).
    **로그인 세션을 모두 끊는다.** 세션은 `app.auth_session` 행이고, server는 그 행을 서명한 쿠키로 60초 동안 캐시한다
    (`apps/server/src/platform/auth/auth-instance.ts`의 `cookieCache`). 두 길이 있고 둘 다 운영 쓰기라 사람이 한다.
-   - **행 삭제:** DB 소유자 자격으로 `delete from app.auth_session;`. 늦어도 1분 뒤 모두 다시 로그인해야 한다.
+   - **행 삭제:** DB 소유자 자격으로 `delete from app.auth_session;`(접속은 `kubectl --context eatbid-prod -n eatbid exec
+     deployment/postgres -- psql -U eatbid -d eatbid -c "<sql>"`, 서버의 앱 역할로는 권한이 없다). 늦어도 1분 뒤 모두 다시
+     로그인해야 한다.
    - **즉시 끊기:** `BETTER_AUTH_SECRET`(`eatbid-auth` 수동 Secret)을 새 값으로 바꾸고 **server를 다시 띄운다**
      (`kubectl --context eatbid-prod -n eatbid rollout restart deploy/server`). 값은 시작할 때 한 번 읽으므로 Secret만
      바꾸면 아무것도 끊기지 않는다. 회전하면 진행 중인 Google 로그인도 처음부터 다시 해야 한다. 수동 Secret이라 복구
@@ -185,7 +191,7 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
 | 수집 멈추기 | git으로 예약 suspend([`collection-runbook.md`](collection-runbook.md) §4.3.3) |
 | 확장 옛 버전 막기 | §5.1 `EXTENSION_MINIMUM_VERSION` |
 | 비밀과 외부 계정 목록 | [`accounts-and-secrets.md`](accounts-and-secrets.md) §1·§2 |
-| 복원 | 이 문서 §4 3번(정상 덤프 붙잡기·증거 덤프) 다음 [`backup-and-restore.md`](backup-and-restore.md) §4 |
+| 복원 | 이 문서 §4 3번(정상 덤프를 이 PC로 받기·증거 덤프) 다음 [`backup-and-restore.md`](backup-and-restore.md) §4 |
 | 유출 신고 | §6.3(brss.pipc.go.kr, 118) |
 
 아직 없는 대비(바깥 HTTP 업타임 점검, 오프사이트 백업 사본, 접속기록, 상태 페이지)와 그 결정 대기는
