@@ -90,17 +90,3 @@ export function chartFrame() {
   const dark = isDark();
   return { text: dark ? '#a5b1c2' : '#536176', border: dark ? '#353b45' : '#e5e8ec' };
 }
-
-/** 지도 타일 — 다크는 Esri Dark Gray Canvas (OSM 라이트 타일이 다크 화면을 찢는 문제.
- *  CARTO dark_matter는 API 키 워터마크가 떠서 제외) */
-export function mapTiles() {
-  return isDark()
-    ? {
-        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-        attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, OpenStreetMap contributors'
-      }
-    : {
-        url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-        attribution: '&copy; OpenStreetMap'
-      };
-}

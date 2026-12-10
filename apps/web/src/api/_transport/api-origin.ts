@@ -1,4 +1,6 @@
 /** @module 책임: server API origin의 허용 형식과 environment fallback 경계를 검증한다. */
+import { DEVELOPMENT_API_ORIGIN } from '@/shared/lib/external-urls';
+
 // API origin은 absolute origin만 허용해 path 중복, credential 노출과 임의 protocol을 차단한다.
 export function parseApiOrigin(value: string): string {
   let url: URL;
@@ -26,7 +28,7 @@ export interface ServerApiEnvironment {
 export function readServerApiOrigin(environment: ServerApiEnvironment): string {
   const value =
     environment.API_URL ??
-    (environment.NODE_ENV === 'development' ? 'http://localhost:4400' : undefined);
+    (environment.NODE_ENV === 'development' ? DEVELOPMENT_API_ORIGIN : undefined);
   if (!value) throw new Error('API_URL이 설정되지 않았습니다.');
   return parseApiOrigin(value);
 }
