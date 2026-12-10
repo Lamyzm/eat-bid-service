@@ -2,7 +2,7 @@
  * @module 책임: 성적 화면의 상태(성적·사업장 없음·원본 업체에 이어진 사업장 없음·조회 실패)를 하나씩 그린다. 성적은 머리의 사업장
  * 고르개가 정한 한 자리만 그린다 — 전체면 사업장별 요약 표, 사업장 하나면 그 판(위에 지난 석 달 두 줄과 하한 줄, 아래에 달별 낙찰).
  * 사업장이 늘어도 화면이 아래로 길어지지 않게 판을 쌓지 않는다. 운영자가 업체를 고르면 같은 판에 그 업체를 그리고, 그 업체에 보여 줄
- * 때(보여 주기·인쇄) 운영 자리를 뺀다(#403·#444).
+ * 때(보여 주기·인쇄) 운영 자리를 뺀다(#403·#444). 업체 판 위에는 다시 계산한 성적 칸이 선다.
  */
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -15,6 +15,7 @@ import {
 import { cn } from '@/shared/lib/cn';
 import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 
+import { CheckPanel } from '../_check/components/check-panel';
 import { BusinessPicker } from '../_business/components/business-picker';
 import { BusinessSummary } from '../_business/components/business-summary';
 import { FirmHeadLine } from '../_firm/components/firm-head';
@@ -71,7 +72,15 @@ function BusinessCard({
 function ReviewFocusView({ view }: { readonly view: ReviewBoard }) {
   switch (view.focus.kind) {
     case 'firm':
-      return <BusinessCard board={view.focus.board} view={view} />;
+      // 다시 계산한 성적이 있으면 업체에 보여 줄 때 그 판 하나만 남긴다. 장부 판의 표지는 다른 규칙이라 둘이 엇갈릴 수 있다(#465).
+      return (
+        <>
+          <CheckPanel check={view.focus.check} />
+          <div className={view.focus.check.kind === 'scored' ? hiddenWhilePresenting : undefined}>
+            <BusinessCard board={view.focus.board} view={view} />
+          </div>
+        </>
+      );
     case 'firm-missing':
       return <EmptyState title='이 업체 투찰 기록을 찾지 못했어요.' />;
     case 'all':

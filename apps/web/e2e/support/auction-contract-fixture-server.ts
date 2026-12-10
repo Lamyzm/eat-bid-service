@@ -22,6 +22,7 @@ import { floorLinesResponse } from './floor-lines-fixture';
 import { myBidBoardResponse } from './my-bid-board-fixture';
 import { operatorAdminFailureResponse } from './operator-admin-failure-fixture';
 import { operatorFirmLedgerResponse } from './operator-firm-ledger-fixture';
+import { resetValueChecks, valueCheckResponse } from './value-check-fixture';
 import { operatorFirmsResponse } from './operator-firms-fixture';
 import { organizationLedgerResponse } from './organization-ledger-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
@@ -272,6 +273,7 @@ Bun.serve({
       return Response.json({ activations: activateNextBuild() });
     if (pathname === RESET_PATH) {
       resetObservations();
+      resetValueChecks();
       return new Response(null, { status: 204 });
     }
     countRequest(pathname);
@@ -280,6 +282,11 @@ Bun.serve({
     // GET 문턱 앞에 둔다 — 뒤에 두면 남기기가 405로 돌아와 화면이 "남기지 못했어요"를 띄운 채로만 검증된다.
     const operatorFirms = operatorFirmsResponse(request);
     if (operatorFirms) return operatorFirms;
+
+    // 운영자 성적 화면의 다시 계산한 성적 칸은 확인 대상 목록·성적을 읽고 넣기·빼기를 POST로 보낸다(#444). 넣기가 GET 문턱에
+    // 막히지 않게 여기 둔다.
+    const valueCheck = valueCheckResponse(request);
+    if (valueCheck) return valueCheck;
 
     if (request.method !== 'GET') return new Response(null, { status: 405 });
 

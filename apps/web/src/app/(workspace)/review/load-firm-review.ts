@@ -3,7 +3,8 @@
  * 같은 셈(`presentReport`·`presentTrend`)을 지나고, 머리 줄만 운영자 것이다.
  *
  * 사장님 사업장 목록을 읽지 않는다. 영업 상대처럼 이 계정에 등록되지 않은 업체도 보기 때문이다. 같은 번호 업체 검색이 실패해도 판은 선다 —
- * 성적 판은 업체 장부 하나로 서기 때문이다. 다만 머리 줄은 같은 번호 업체를 확인하지 못했다고 말한다.
+ * 성적 판은 업체 장부 하나로 서기 때문이다. 다만 머리 줄은 같은 번호 업체를 확인하지 못했다고 말한다. 다시 계산한 성적 칸(#444)도 같은
+ * 까닭으로 읽기 실패가 판을 넘어뜨리지 않는다.
  */
 import type { Temporal } from '@eatbid/domain';
 
@@ -13,6 +14,7 @@ import type {
   OperatorFirmSearchV1Response
 } from '@/api/operator/server';
 
+import { loadFirmCheck, type FirmCheckInput } from './_check/utils/present-check';
 import { presentFirmHead, presentValueKinds } from './_firm/utils/present-firm';
 import { presentReport, type ReportPeriod } from './_report/utils/present-report';
 import { presentTrend } from './_trend/utils/present-trend';
@@ -32,6 +34,8 @@ export interface FirmReviewInput {
     readonly throughMonth: string;
   }) => Promise<OperatorFirmLedgerRead>;
   readonly searchFirms: (q: string) => Promise<OperatorFirmSearchV1Response>;
+  readonly listCheckTargets: FirmCheckInput['listTargets'];
+  readonly readCheckScore: FirmCheckInput['readScore'];
 }
 
 async function sameNumberCandidates(
@@ -62,13 +66,22 @@ export async function loadFirmReview(input: FirmReviewInput): Promise<ReviewView
   if (read.kind === 'not-found')
     return { ...base, focus: { kind: 'firm-missing' } } satisfies ReviewBoard;
   const ledger = read.response;
-  const candidates = await sameNumberCandidates(ledger.firm.businessNumber, input.searchFirms);
+  const [candidates, check] = await Promise.all([
+    sameNumberCandidates(ledger.firm.businessNumber, input.searchFirms),
+    loadFirmCheck({
+      supplierPartyId: firmId,
+      businessNumber: ledger.firm.businessNumber,
+      listTargets: input.listCheckTargets,
+      readScore: input.readCheckScore
+    })
+  ]);
   const head = presentFirmHead(ledger, candidates, months);
   return {
     ...base,
     focus: {
       kind: 'firm',
       head,
+      check,
       board: {
         report: presentReport(
           { businessId: `firm-${firmId}`, name: head.name, rows: ledger.rows },

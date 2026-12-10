@@ -1,4 +1,7 @@
-/** @module 책임: browser consumer가 쓰는 운영자 고객·계정 이용권 명령, 연락처 설정, 업체 검색·고른 업체 남기기 공개 표면을 제공한다. */
+/**
+ * @module 책임: browser consumer가 쓰는 운영자 고객·계정 이용권 명령, 연락처 설정, 업체 검색·고른 업체 남기기, 확인 대상 넣기·빼기 공개
+ * 표면을 제공한다.
+ */
 import type {
   OperatorContactSettingV1Response,
   PutOperatorContactSettingCommand,
@@ -11,7 +14,8 @@ import type {
   OperatorAccountPass,
   OperatorCustomerV1Response,
   OperatorRecentFirmsV1Response,
-  TerminateAccountPassCommand
+  TerminateAccountPassCommand,
+  ValueCheckCommandResult
 } from '@eatbid/contracts/api/v1/operator';
 
 import { browserRequest } from '../_transport/browser-request';
@@ -26,6 +30,7 @@ import { putOperatorContactSettingWith } from './contact-setting';
 import { renameOperatorCustomerWith, revokeOperatorCustomerBusinessWith } from './customers';
 import { recordOperatorRecentFirmWith } from './firms';
 import { createOperatorQueries } from './queries';
+import { addValueCheckTargetWith, removeValueCheckTargetWith } from './value-check';
 
 export type {
   AccountPassCommandResult,
@@ -54,7 +59,13 @@ export type {
   OperatorFirmSearchV1Response,
   OperatorRecentFirm,
   OperatorRecentFirmsV1Response,
-  SupplierFirm
+  SupplierFirm,
+  ValueCheckCommandResult,
+  ValueCheckScoreMonth,
+  ValueCheckScoreV1Response,
+  ValueCheckStatus,
+  ValueCheckTarget,
+  ValueCheckTargetsV1Response
 } from '@eatbid/contracts/api/v1/operator';
 export {
   maxAccountPassMonths,
@@ -145,4 +156,19 @@ export function putOperatorContactSetting(
   input: PutOperatorContactSettingCommand
 ): Promise<OperatorContactSettingV1Response> {
   return putOperatorContactSettingWith(browserRequest, input);
+}
+
+/** 업체를 확인 대상으로 넣는다. 5분 예약이 집어 지난 12달을 다시 계산한다. */
+export function addValueCheckTarget(
+  businessNumber: string,
+  reason: string
+): Promise<ValueCheckCommandResult> {
+  return addValueCheckTargetWith(browserRequest, { businessNumber, reason });
+}
+
+/** 확인 대상에서 뺀다. 실패한 줄은 다시 집지 않으므로 다시 계산은 빼고 다시 넣는 것이다. */
+export function removeValueCheckTarget(
+  valueCheckTargetId: string
+): Promise<ValueCheckCommandResult> {
+  return removeValueCheckTargetWith(browserRequest, { valueCheckTargetId });
 }
