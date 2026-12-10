@@ -7,6 +7,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 
+from eatbid.source.policy import (
+    RETRY_BACKOFF_MULTIPLIER,
+    RETRY_INITIAL_BACKOFF,
+    RETRY_MAX_ATTEMPTS,
+    RETRY_MAX_TOTAL_BACKOFF,
+)
+
 Sleeper = Callable[[timedelta], None]
 
 # 왜: 이 분류의 기준은 "심각한가"가 아니라 "같은 요청을 다시 보내면 결과가 달라질 수 있는가"다.
@@ -47,12 +54,12 @@ class TransientRetryPolicy:
     pod 하나로 직렬화한다. 그래서 일시 실패를 다시 시도할 수 있는 유일한 자리는 semaphore 안에서
     도는 이 프로세스이며, 그 상한도 manifest가 아니라 이 값 객체가 소유한다."""
 
-    # 기본값은 config.py의 SOURCE_RETRY_* 기본값과 같다. 둘이 어긋나면 설정 없이 조립한 client와 운영
-    # pod가 서로 다른 예산으로 돈다.
-    max_attempts: int = 5
-    initial_backoff: timedelta = timedelta(seconds=5)
-    backoff_multiplier: int = 2
-    max_total_backoff: timedelta = timedelta(seconds=120)
+    # 기본값은 config.py의 SOURCE_RETRY_* 기본값과 같은 source.policy 값이다. 숫자를 여기 다시 적으면
+    # 설정 없이 조립한 client와 운영 pod가 서로 다른 예산으로 돈다.
+    max_attempts: int = RETRY_MAX_ATTEMPTS
+    initial_backoff: timedelta = RETRY_INITIAL_BACKOFF
+    backoff_multiplier: int = RETRY_BACKOFF_MULTIPLIER
+    max_total_backoff: timedelta = RETRY_MAX_TOTAL_BACKOFF
 
     def __post_init__(self) -> None:
         if self.max_attempts < 1:

@@ -94,6 +94,8 @@ body:has([data-workspace-fullscreen='true']) {
     height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* 명단이 짧아 스크롤 막대가 생겼다 사라질 때 칸 폭이 흔들리지 않게 자리를 늘 비워 둔다. */
+    scrollbar-gutter: stable;
     border: 0;
     border-radius: 0;
     background: var(--background);

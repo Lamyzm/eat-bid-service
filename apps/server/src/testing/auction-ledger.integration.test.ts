@@ -11,6 +11,7 @@ import { DrizzleRegisteredBusinessReader } from "../modules/account/infrastructu
 import { AccountLearnedFirmReader } from "../modules/procurement/application/account-learned-firm";
 import { GetAuctionLedger, type AuctionLedgerScope } from "../modules/procurement/application/get-auction-ledger";
 import { kstMonth } from "../modules/procurement/domain/kst-month";
+import { CachedAuctionLedgerReader } from "../modules/procurement/infrastructure/caching/cached-auction-ledger-reader";
 import { DrizzleAuctionLedgerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-auction-ledger-reader";
 import { DrizzleLearnedPickReader } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
 import { DrizzleLearnedPickDesignationStore } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-designation-store";
@@ -113,6 +114,32 @@ const valueFirms = () => new AccountLearnedFirmReader(
 );
 
 describe("공고 장부 PostgreSQL 읽기", () => {
+  test("닫힌 달 재사용을 거쳐도 업체 장부 줄이 원래 SQL과 같다 — 회차가 이번 달 쪽일 때와 닫힌 달 쪽일 때 모두", async () => {
+    // ADR 0113 결정 4: 창을 닫힌 달과 이번 달로 나눠 읽어 붙인 결과가 창 전체를 한 번에 읽은 결과와 같아야 한다. 9월 5일 개찰 회차가
+    // 9월 10일 시계에서는 이번 달 몫, 10월 10일 시계에서는 닫힌 달 몫에 든다. 두 번째 호출은 재사용 적중 경로다.
+    await ledgerDatabase.withDatabase(async ({ api }) => {
+      const database = drizzle({ client: api });
+      const raw = new DrizzleAuctionLedgerReader();
+      const window = {
+        supplierPartyId: MY_SUPPLIER_PARTY_ID,
+        openedFrom: Temporal.Instant.from("2025-12-31T15:00:00Z"),
+        openedBefore: Temporal.Instant.from("2026-12-08T00:00:00Z"),
+      };
+      const snapshot = createUnitOfWork({
+        transaction: (work) => database.transaction((transaction) => work(transaction), { isolationLevel: "repeatable read", accessMode: "read only" }),
+      });
+      const expected = await snapshot.run((handle) => raw.findBySupplier(handle, window));
+      expect(expected.map((fact) => fact.auctionAttemptId)).toContain(8101n);
+      for (const now of ["2026-09-10T03:00:00Z", "2026-10-10T03:00:00Z"]) {
+        const cached = new CachedAuctionLedgerReader(raw, fixedClock(Temporal.Instant.from(now)));
+        const first = await snapshot.run((handle) => cached.findBySupplier(handle, window));
+        const second = await snapshot.run((handle) => cached.findBySupplier(handle, window));
+        expect(first).toEqual(expected);
+        expect(second).toEqual(expected);
+      }
+    });
+  });
+
   test("같은 공고를 사업장별·기관별 두 경로로 읽어도 같은 줄이고, 낙찰은 하한 위 최저 투찰이다", async () => {
     await ledgerDatabase.withDatabase(async ({ api, owner }) => {
       const database = drizzle({ client: api });

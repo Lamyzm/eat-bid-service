@@ -28,6 +28,11 @@ export function kstMonthOf(instant: Temporal.Instant): KstMonth {
   return kstMonth(`${zoned.year.toString().padStart(4, "0")}-${zoned.month.toString().padStart(2, "0")}`);
 }
 
+/** KST 달이 시작하는 시각이다. 개찰 시각 창 `[openedFrom, openedBefore)`의 달 경계로 쓴다. */
+export function kstMonthStart(month: KstMonth): Temporal.Instant {
+  return Temporal.PlainDate.from(kstMonthFirstDayText(month)).toZonedDateTime(KST_TIME_ZONE).toInstant();
+}
+
 function ordinalOf(month: KstMonth): number {
   return Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
 }

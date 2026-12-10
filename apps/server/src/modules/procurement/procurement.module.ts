@@ -2,6 +2,7 @@
 import { Module } from "@nestjs/common";
 import type { AuctionReader } from "./application/auction-reader";
 import type { AuctionRosterReader } from "./application/auction-roster-reader";
+import { CachedAuctionLedgerReader } from "./infrastructure/caching/cached-auction-ledger-reader";
 import { CachedAuctionRosterReader } from "./infrastructure/caching/cached-auction-roster-reader";
 import { GetAuctionRoster } from "./application/get-auction-roster";
 import { AuctionRosterController } from "./presentation/http/auction-roster.controller";
@@ -123,6 +124,20 @@ const cachedAuctionRosterReaderProvider = {
   inject: [AUCTION_ROSTER_READER, CLOCK],
   useFactory: (reader: AuctionRosterReader, clock: Clock): AuctionRosterReader =>
     new CachedAuctionRosterReader(reader, clock),
+};
+
+/** 닫힌 달 재사용으로 감싼 장부 port의 모듈 내부 토큰이다. 명단과 같은 이유로 내보내지 않는다. */
+const CACHED_AUCTION_LEDGER_READER = Symbol("CACHED_AUCTION_LEDGER_READER");
+
+/**
+ * 장부는 사장님이 화면을 오가며 몇 분 안에 다시 열고(운영 12-09 10:09~10:17에 6번), 지난 달들의 명단 집계가 그때마다 디스크에서 다시
+ * 읽혔다(#578 실측 cold 1.2초). 닫힌 달 몫을 활성 build 키로 재사용한다. 운영자 업체 장부는 전국 어느 업체든 열어 항목이 업체 수만큼
+ * 늘고 사장님 장부를 밀어내므로 감싸지 않은 port를 그대로 쓴다.
+ */
+const cachedAuctionLedgerReaderProvider = {
+  provide: CACHED_AUCTION_LEDGER_READER,
+  inject: [AUCTION_LEDGER_READER, CLOCK],
+  useFactory: (reader: AuctionLedgerReader, clock: Clock): AuctionLedgerReader => new CachedAuctionLedgerReader(reader, clock),
 };
 
 const getAuctionRosterProvider = {
@@ -350,8 +365,8 @@ const getMyBidReviewProvider = {
 const getAuctionLedgerProvider = {
   provide: GetAuctionLedger,
   inject: [
-    READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, LEARNED_PICK_READER, NUMBER_LINK_STORE, LEARNED_PICK_DESIGNATION_STORE,
-    CLOCK,
+    READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CACHED_AUCTION_LEDGER_READER, LEARNED_PICK_READER, NUMBER_LINK_STORE,
+    LEARNED_PICK_DESIGNATION_STORE, CLOCK,
   ],
   useFactory: (
     snapshot: UnitOfWork,
@@ -441,6 +456,7 @@ const findMyBidObservationsProvider = {
   ],
   providers: [
     cachedAuctionRosterReaderProvider,
+    cachedAuctionLedgerReaderProvider,
     getAuctionRosterProvider,
     findAuctionProvider,
     decideMarketPickProvider,

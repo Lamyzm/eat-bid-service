@@ -238,6 +238,8 @@ blocked capability로 남긴다. 첫 executable slice인 `/auctions/[auctionId]`
   파일 머리 주석 `@boundary-waiver source-file-size owner=… reason="…" splitTrigger="…"` 한 줄이며, 파일이
   300줄 이하로 돌아오면 지운다(stale waiver는 실패).
 - tests: 신규·변경 test name은 한국어다.
+- 셸·폭·메타데이터: 새 프로젝트 가이드의 화면 뼈대 규칙(P16·P17·R46)을 어디까지 들였고 어느 검사기가 지키는지는
+  [guide-audit/a1-screen-skeleton.md](guide-audit/a1-screen-skeleton.md) 장부가 기록한다(#569).
 - browser: `test:e2e:foundation`은 별도 contract fixture와 Chromium으로 loading stream, exact money,
   404/503, 공통 셸과 reduced motion을 검증한다. fixture 증거를 실제 dev 데이터 증거로 부르지 않는다.
 - 변경 범위: legacy import·`hooks/`·`lib/` 규칙은 merge-base(main) 대비 변경된 파일에만 적용한다. 예외
