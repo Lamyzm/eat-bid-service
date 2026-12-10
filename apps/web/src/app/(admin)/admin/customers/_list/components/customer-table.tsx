@@ -13,7 +13,7 @@ import { cn } from '@/shared/lib/cn';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
-import { ToneTag } from '@/app/(admin)/admin/customers/_components/tone-tag';
+import { ToneTag } from '@/shared/ui/tone-tag';
 import {
   expiryText,
   maskedEmail,

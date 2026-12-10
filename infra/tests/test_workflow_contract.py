@@ -2064,7 +2064,7 @@ def test_학습_맞춤_값_예약은_저녁_두_번_mart_mutex를_낮은_우선�
     시각의 근거는 learned-pick-values.yaml 주석이 소유한다."""
     cron = manifests.named("CronWorkflow", "eatbid-learned-pick-values")
     spec = _spec(cron)
-    assert spec["schedules"] == ["10 17,21 * * *"]
+    assert spec["schedules"] == ["10 17,21 * * *", "54 7-22 * * *"]
     assert spec["timezone"] == "Asia/Seoul"
     assert spec["suspend"] is False
     assert spec["concurrencyPolicy"] == "Forbid"

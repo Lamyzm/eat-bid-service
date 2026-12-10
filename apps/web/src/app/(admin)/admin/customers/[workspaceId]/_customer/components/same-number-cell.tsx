@@ -15,7 +15,7 @@ import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 import { notifyFailure } from '@/shared/ui/notify';
 
-import { ToneTag } from '@/app/(admin)/admin/customers/_components/tone-tag';
+import { ToneTag } from '@/shared/ui/tone-tag';
 
 interface SameNumberCellProps {
   readonly workspaceId: string;
