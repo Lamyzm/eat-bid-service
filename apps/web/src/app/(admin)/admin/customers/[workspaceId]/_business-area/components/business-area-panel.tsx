@@ -10,7 +10,7 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
-import { ToneTag } from '@/app/(admin)/admin/customers/_components/tone-tag';
+import { ToneTag } from '@/shared/ui/tone-tag';
 import { useBusinessAreas, type BusinessAreaRow } from '../hooks/use-business-areas';
 import { areaSummary, sourceTag, type SidoIndex } from '../utils/present-area';
 import { AreaDialog } from './area-dialog';

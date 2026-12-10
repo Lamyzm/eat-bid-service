@@ -19,7 +19,9 @@ const pretendard = localFont({
   variable: '--font-pretendard'
 });
 
-const META_THEME_COLOR_SCRIPT = `try{if(localStorage.theme==='dark'||((!('theme' in localStorage)||localStorage.theme==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.querySelector('meta[name="theme-color"]')?.setAttribute('content','${META_THEME_COLORS.dark}')}}catch(_){}`;
+// 주소창 색은 viewport의 media 두 값이 운영체제 명암을 따라 바꾼다. 사용자가 밝게·어둡게를 직접 고른 경우에만 첫 paint 전에 두 meta를
+// 그 색으로 덮는다 — media 값만으로는 운영체제와 다르게 고른 명암을 알 수 없다.
+const META_THEME_COLOR_SCRIPT = `try{var t=localStorage.theme;if(t==='dark'||t==='light'){var c=t==='dark'?'${META_THEME_COLORS.dark}':'${META_THEME_COLORS.light}';document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content',c)})}}catch(_){}`;
 
 export const metadata: Metadata = {
   // 메신저 공유 카드는 그림 주소가 절대 주소여야 읽는다. 주소의 권위는 `shell/site/site-url` 하나다.
@@ -45,7 +47,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: META_THEME_COLORS.light
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: META_THEME_COLORS.light },
+    { media: '(prefers-color-scheme: dark)', color: META_THEME_COLORS.dark }
+  ]
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -54,7 +59,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: META_THEME_COLOR_SCRIPT }} />
       </head>
-      <body className='bg-background text-foreground overflow-x-hidden overscroll-none font-sans antialiased'>
+      <body className='bg-background text-foreground overflow-x-clip font-sans antialiased'>
         <NextTopLoader color='var(--primary)' showSpinner={false} />
         <ThemeProvider
           attribute='class'

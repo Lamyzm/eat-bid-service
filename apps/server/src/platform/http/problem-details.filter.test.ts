@@ -73,6 +73,34 @@ describe("Problem Details 상태 매핑", () => {
     expect(JSON.stringify(logger.records)).not.toContain("person@example.com");
   });
 
+  test("응답 머리가 이미 나갔으면 기록하고 소켓을 끊을 뿐 본문을 다시 쓰지 않는다", () => {
+    const logger = new RecordingJsonLogger({
+      buildSha: "b".repeat(40),
+      clock: fixedClock(Temporal.Instant.from("2026-12-10T09:00:00Z")),
+      write: () => undefined,
+    });
+    const filter = new ProblemDetailsFilter(logger);
+    let written = false;
+    let destroyed = false;
+    const response = {
+      headersSent: true,
+      locals: {} as Record<string, unknown>,
+      status() { written = true; return this; },
+      type() { written = true; return this; },
+      send() { written = true; return this; },
+    };
+    const host = {
+      switchToHttp: () => ({
+        getRequest: () => ({ method: "GET", baseUrl: "", route: { path: "/api/v1/test" }, socket: { destroy() { destroyed = true; } } }),
+        getResponse: () => response,
+      }),
+    } as unknown as ArgumentsHost;
+    filter.catch(new Error("stream broke"), host);
+    expect(written).toBe(false);
+    expect(destroyed).toBe(true);
+    expect(logger.records.some((record) => record.event === "request_defect")).toBe(true);
+  });
+
   test("완료 interceptor에 닿지 못한 거부만 요약 로그로 남기고 예외 message와 원문 URL은 싣지 않는다", () => {
     const logger = new RecordingJsonLogger({
       buildSha: "c".repeat(40),

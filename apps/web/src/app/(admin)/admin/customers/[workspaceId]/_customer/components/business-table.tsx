@@ -9,7 +9,7 @@ import type { OperatorCustomerBusiness } from '@/api/operator';
 import { buildFirmBrowseRoute, buildFirmReviewRoute } from '@/routing/admin';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
-import { ToneTag } from '@/app/(admin)/admin/customers/_components/tone-tag';
+import { ToneTag } from '@/shared/ui/tone-tag';
 import {
   businessNumberText,
   businessStatusLabel,
