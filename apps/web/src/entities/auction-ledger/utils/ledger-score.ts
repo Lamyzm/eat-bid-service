@@ -25,6 +25,8 @@ export type Verdict =
   | { readonly kind: 'eatbid-better' }
   | { readonly kind: 'mine-better' }
   | { readonly kind: 'same' }
+  // 업체 성적 확인(#444)만 낸다: 평균 차이가 운으로 생길 수 있는 폭 안이다. 고객 장부의 verdictOf는 평균을 몰라 내지 않는다.
+  | { readonly kind: 'similar' }
   | { readonly kind: 'not-yet'; readonly notices: number };
 
 export interface LedgerComparison {

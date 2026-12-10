@@ -1,7 +1,8 @@
 /**
  * @module 책임: 성적 화면 사업장 판 아래쪽의 달별 낙찰 그림(달마다 내 값·eatbid 값 막대 둘, 넣은 공고 수)과 기간 고르개(3·6·12달)를
  * 그린다. 넣은 공고가 없거나 값이 없는 달은 막대 없이 끊고 그 까닭을 말한다 — 0으로 채우면 진 달처럼 읽힌다. 입금 확인 전 달에 미리
- * 계산해 둔 값이 있으면 그 값의 막대를 옅은 색과 `이용권 전` 말로 따로 그리고 위 합계에는 넣지 않는다(#394).
+ * 계산해 둔 값이 있으면 그 값의 막대를 옅은 색과 `이용권 전` 말로 따로 그리고 위 합계에는 넣지 않는다(#394). 인쇄에는 기간 고르개를
+ * 뺀다 — 종이에서는 누를 수 없다(#444).
  *
  * 막대 높이는 건수에 비례하되 가장 높은 막대가 그림 칸을 넘지 않게 한 건의 높이를 줄인다. 축 눈금 대신 막대 위에 건수를 적는다.
  */
@@ -164,7 +165,7 @@ export function MonthTrend({
             ) : null}
           </p>
         </div>
-        <nav aria-label='달별 낙찰 기간' className='flex rounded-control bg-line p-1'>
+        <nav aria-label='달별 낙찰 기간' className='flex rounded-control bg-line p-1 print:hidden'>
           {options.map((option) => (
             <Link
               key={option.months}

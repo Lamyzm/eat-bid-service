@@ -5,6 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
+import { RESET_PATH } from './support/cache-observability';
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
 
 async function documentOverflow(page: Page): Promise<number> {
@@ -91,4 +92,107 @@ test('결과 화면 띠의 성적 보기는 그 사업장 판으로 온다', asy
   await expect(page).toHaveURL(/\/review\?business=\d+$/);
   await expect(page.getByRole('heading', { name: '성적', level: 1 })).toBeVisible();
   await expect(page.locator('[data-slot="review-business"]')).toHaveCount(1);
+});
+
+test('운영자가 업체를 보여 주거나 인쇄하면 운영 자리(업체 막대·고르개·같은 번호 업체·값 종류·운영 메뉴·계정)가 빠지고 Esc로 돌아온다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  // 다시 계산한 성적이 없는 업체다. 성적이 있으면 보여 줄 때 장부 판 대신 그 판이 남는다(아래 시험).
+  await page.goto('/review?firm=7702');
+  const show = page.getByRole('button', { name: '보여 주기' });
+  await expect(show).toHaveAttribute('aria-pressed', 'false');
+  const operatorParts = [
+    page.getByPlaceholder('사업자번호나 이름'),
+    page.locator('[data-slot="value-kinds"]').first(),
+    page.getByRole('navigation', { name: '운영 메뉴' }),
+    page.getByText('둘러보기', { exact: true }),
+    page.locator('[data-slot="firm-check"]')
+  ];
+  for (const part of operatorParts) await expect(part.first()).toBeVisible();
+
+  await show.click();
+  await expect(show).toHaveAttribute('aria-pressed', 'true');
+  for (const part of operatorParts) await expect(part.first()).toBeHidden();
+  // 업체 이름·번호와 성적 판은 남는다.
+  await expect(page.locator('[data-slot="review-firm"]')).toContainText('다라유통');
+  await expect(page.locator('[data-slot="review-business"]')).toBeVisible();
+
+  // 날짜와 내 사업장 고르개(우리 사업장 이름)도 빠진다.
+  await expect(page.getByRole('navigation', { name: '사업장' })).toBeHidden();
+
+  // 기간을 바꿔 주소가 바뀌어도 보여 주기는 이어진다. 꺼지면 상대 앞에 운영 자리가 다시 뜬다.
+  await page
+    .getByRole('navigation', { name: '달별 낙찰 기간' })
+    .getByRole('link', { name: '3달' })
+    .click();
+  await expect(page).toHaveURL(/firm=7702/);
+  await expect(page).toHaveURL(/months=3/);
+  // 새 판이 그려진 뒤에 숨김을 본다. 사라진 옛 요소의 숨김으로 통과하지 않게 한다.
+  await expect(page.locator('[data-slot="review-firm"]')).toContainText('다라유통');
+  await expect(show).toHaveAttribute('aria-pressed', 'true');
+  for (const part of operatorParts) await expect(part.first()).toBeHidden();
+
+  await page.keyboard.press('Escape');
+  await expect(show).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('navigation', { name: '운영 메뉴' })).toBeVisible();
+
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('[data-slot="workspace-header"]')).toBeHidden();
+  await expect(show).toBeHidden();
+  await expect(page.locator('[data-slot="value-kinds"]').first()).toBeHidden();
+  await expect(page.getByRole('navigation', { name: '달별 낙찰 기간' })).toBeHidden();
+  await expect(page.locator('[data-slot="review-business"]')).toBeVisible();
+});
+
+test('운영자가 계산한 업체는 다시 계산한 성적 판을 보고, 보여 줄 때는 그 판에서 운영 사실과 장부 판만 빠진다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/review?firm=7701');
+  const check = page.locator('[data-slot="firm-check"]');
+  await expect(check.getByRole('heading', { name: '다시 계산한 성적' })).toBeVisible();
+  await expect(check.locator('[data-slot="score-verdict"]')).toHaveText('비슷해요');
+  // 비슷해요에는 '거의 같다'는 문장을 두지 않는다(평균이 기울어도 운으로 생길 수 있는 폭이라는 뜻).
+  await expect(check).not.toContainText('거의 같아요');
+  // 합계 줄은 두 줄과 같은 달만 센다. eatbid 값을 못 낸 달은 합계에 넣지 않는다.
+  await expect(check.locator('[data-slot="check-total"]')).toContainText('3건');
+  await expect(check.locator('[data-counted="false"]')).toContainText('합계에 넣지 않은 달');
+  await expect(check).toContainText('eatbid 값이 나오지 않은 달은 합계에 넣지 않았어요.');
+  await expect(check.locator('[data-slot="check-ours"]')).toContainText('평균 9.0건');
+  const facts = check.locator('[data-slot="check-facts"]');
+  await expect(facts).toContainText('영업 준비 안 먹힘');
+  await expect(facts).toContainText('value-check-replay-1');
+  const recalc = check.getByRole('button', { name: '다시 계산하기' });
+  await expect(recalc).toBeVisible();
+
+  await page.getByRole('button', { name: '보여 주기' }).click();
+  await expect(check.locator('[data-slot="score-verdict"]')).toBeVisible();
+  await expect(facts).toBeHidden();
+  await expect(recalc).toBeHidden();
+  // 장부 판의 표지는 다른 규칙이라 상대 앞에 두 표지가 엇갈리지 않게 뺀다.
+  await expect(page.locator('[data-slot="review-business"]')).toBeHidden();
+  expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+});
+
+test('운영자가 계산하지 않은 업체를 계산하기로 넣으면 그 칸이 계산 중으로 바뀐다', async ({
+  page,
+  request
+}) => {
+  expect(
+    (
+      await request.get(`${String(test.info().config.metadata.fixtureOrigin)}${RESET_PATH}`)
+    ).status()
+  ).toBe(204);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/review?firm=7702');
+  const check = page.locator('[data-slot="firm-check"]');
+  await expect(check).toContainText('아직 계산한 적이 없어요.');
+  await check.getByRole('button', { name: '계산하기' }).click();
+  // 넣은 뒤 서버 화면을 다시 받는다. dev 렌더가 느려 기본 대기보다 길게 둔다.
+  await expect(check.locator('[data-slot="check-waiting"]')).toContainText('계산 중', {
+    timeout: 20_000
+  });
+  await expect(check).toContainText('곧 계산을 시작해요.');
+  await expect(check.getByRole('button', { name: '새로고침' })).toBeVisible();
 });

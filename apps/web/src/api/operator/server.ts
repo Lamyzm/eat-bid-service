@@ -1,9 +1,14 @@
-/** @module 책임: RSC가 요청 쿠키로 운영자 고객 목록·고객 한 명·연락처 설정·업체 선택지·최근 본 업체·업체 장부를 읽는다. 운영자 데이터라 캐시하지 않는다. */
+/**
+ * @module 책임: RSC가 요청 쿠키로 운영자 고객 목록·고객 한 명·연락처 설정·업체 선택지·최근 본 업체·업체 장부·확인 대상과 다시 계산한 성적을
+ * 읽는다. 운영자 데이터라 캐시하지 않는다.
+ */
 import 'server-only';
 
 import type {
   OperatorFirmCandidate,
-  OperatorFirmSearchV1Response
+  OperatorFirmSearchV1Response,
+  ValueCheckScoreV1Response,
+  ValueCheckTargetsV1Response
 } from '@eatbid/contracts/api/v1/operator';
 
 import { privateServerRequest } from '../_transport/private-server-request.server';
@@ -26,6 +31,7 @@ import {
   searchOperatorFirmsWith,
   type OperatorRecentFirmsRead
 } from './firms';
+import { getValueCheckScoreWith, listValueCheckTargetsWith } from './value-check';
 
 export type {
   OperatorContactSettingRead,
@@ -34,7 +40,9 @@ export type {
   OperatorFirmCandidate,
   OperatorFirmSearchV1Response,
   OperatorFirmLedgerRead,
-  OperatorRecentFirmsRead
+  OperatorRecentFirmsRead,
+  ValueCheckScoreV1Response,
+  ValueCheckTargetsV1Response
 };
 
 export async function listOperatorRecentFirmsFromServer(): Promise<OperatorRecentFirmsRead> {
@@ -69,4 +77,15 @@ export async function searchOperatorFirmsFromServer(
   q: string
 ): Promise<OperatorFirmSearchV1Response> {
   return await searchOperatorFirmsWith(privateServerRequest, { q });
+}
+
+/** 확인 대상 전부와 각 계산 상태다. 상태는 mart build 원장에서 파생하므로 매번 새로 읽는다. */
+export async function listValueCheckTargetsFromServer(): Promise<ValueCheckTargetsV1Response> {
+  return await listValueCheckTargetsWith(privateServerRequest);
+}
+
+export async function getValueCheckScoreFromServer(
+  valueCheckTargetId: string
+): Promise<ValueCheckScoreV1Response> {
+  return await getValueCheckScoreWith(privateServerRequest, { valueCheckTargetId });
 }

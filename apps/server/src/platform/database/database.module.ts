@@ -65,6 +65,7 @@ import type { AnalysisConditionOptionsReader } from "../../modules/procurement/a
 import type { AnalysisHistoryReader } from "../../modules/procurement/application/analysis-history-reader";
 import type { AnalysisDistributionReader } from "../../modules/procurement/application/analysis-distribution-reader";
 import type { FloorLineReader } from "../../modules/procurement/application/floor-line-reader";
+import type { ValueCheckScoreReader } from "../../modules/procurement/application/value-check-score-reader";
 import type { ItemCellReader } from "../../modules/procurement/application/item-cell-reader";
 import type { AnalysisTimeSeriesReader } from "../../modules/procurement/application/analysis-time-series-reader";
 import type { CodeReader } from "../../modules/reference/application/code-reader";
@@ -75,6 +76,7 @@ import { DrizzleAnalysisConditionOptionsReader } from "../../modules/procurement
 import { DrizzleAnalysisHistoryReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-analysis-history-reader";
 import { DrizzleAnalysisDistributionReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-analysis-distribution-reader";
 import { DrizzleFloorLineReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
+import { DrizzleValueCheckScoreReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
 import { DrizzleItemCellReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
 import { DrizzleMyFloorBidReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-my-floor-bid-reader";
 import { DrizzleAnalysisTimeSeriesReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-analysis-time-series-reader";
@@ -112,6 +114,7 @@ import {
   ANALYSIS_DISTRIBUTION_READER,
   ANALYSIS_HISTORY_READER,
   FLOOR_LINE_READER,
+  VALUE_CHECK_SCORE_READER,
   ITEM_CELL_READER,
   MY_FLOOR_BID_READER,
   ANALYSIS_TIME_SERIES_READER,
@@ -155,6 +158,7 @@ export interface DatabaseModuleOverrides {
   readonly analysisHistoryReader?: AnalysisHistoryReader;
   readonly analysisDistributionReader?: AnalysisDistributionReader;
   readonly floorLineReader?: FloorLineReader;
+  readonly valueCheckScoreReader?: ValueCheckScoreReader;
   readonly itemCellReader?: ItemCellReader;
   readonly codeReader?: CodeReader;
   readonly bidDisplayLedger?: BidDisplayLedger;
@@ -450,6 +454,12 @@ export class DatabaseModule {
         useFactory: (connection: ManagedDatabase): OpenAuctionFilterCountsReader =>
           overrides.openAuctionFilterCountsReader ?? new DrizzleOpenAuctionFilterCountsReader(connection.database),
       },
+      {
+        provide: VALUE_CHECK_SCORE_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): ValueCheckScoreReader =>
+          overrides.valueCheckScoreReader ?? new DrizzleValueCheckScoreReader(connection.database),
+      },
     ];
     return {
       global: true,
@@ -457,6 +467,7 @@ export class DatabaseModule {
       providers,
       exports: [
         ACCOUNT_REPOSITORY,
+        VALUE_CHECK_SCORE_READER,
         OPERATOR_GRANT_READER,
         REGION_PREFERENCE_REPOSITORY,
         CONTACT_REPOSITORY,

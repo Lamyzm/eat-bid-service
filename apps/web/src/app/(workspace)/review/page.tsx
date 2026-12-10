@@ -1,6 +1,6 @@
 /**
  * @module 책임: 성적 route에서 주소의 기간(달별 낙찰 3·6·12달)·사업장·둘러볼 업체를 읽고, 등록 사업장과 사업장별 공고 장부 조회(운영자면
- * 업체 막대와 업체 장부 조회까지)를 Suspense 안에서 조립한다.
+ * 업체 막대와 업체 장부·다시 계산한 성적 조회까지)를 Suspense 안에서 조립한다.
  */
 import { systemClock } from '@eatbid/domain';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
@@ -15,6 +15,8 @@ import {
 } from '@/api/account/server';
 import {
   getOperatorFirmLedgerFromServer,
+  getValueCheckScoreFromServer,
+  listValueCheckTargetsFromServer,
   listOperatorRecentFirmsFromServer,
   searchOperatorFirmsFromServer
 } from '@/api/operator/server';
@@ -58,7 +60,9 @@ async function ReviewLoader({ searchParams }: Props) {
       operator: operator
         ? {
             readFirmLedger: getOperatorFirmLedgerFromServer,
-            searchFirms: searchOperatorFirmsFromServer
+            searchFirms: searchOperatorFirmsFromServer,
+            listCheckTargets: listValueCheckTargetsFromServer,
+            readCheckScore: getValueCheckScoreFromServer
           }
         : null
     }),

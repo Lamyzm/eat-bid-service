@@ -1,5 +1,6 @@
 /**
- * @module 책임: 운영자가 업체 하나를 둘러보는 중일 때 제목 아래에 서는 머리 줄(업체 이름·사업자번호, 같은 번호로 투찰한 eaT 업체)을 그린다(#403).
+ * @module 책임: 운영자가 업체 하나를 둘러보는 중일 때 제목 아래에 서는 머리 줄(업체 이름·사업자번호, 같은 번호로 투찰한 eaT 업체,
+ * '보여 주기' 단추)을 그린다(#403·#444). 업체에 보여 줄 때는 이름과 번호만 남는다 — 같은 번호의 다른 업체는 운영 정보다.
  */
 import Link from 'next/link';
 
@@ -7,6 +8,8 @@ import { cn } from '@/shared/lib/cn';
 import { Badge } from '@/shared/ui/badge';
 
 import type { FirmHead } from '../utils/present-firm';
+import { hiddenWhilePresenting } from '../utils/presenting';
+import { PresentButton } from './presentation';
 
 export function FirmHeadLine({ head }: { readonly head: FirmHead }) {
   return (
@@ -16,16 +19,21 @@ export function FirmHeadLine({ head }: { readonly head: FirmHead }) {
         {head.businessNumber === null ? null : (
           <span className='text-ink-2 tabular-nums'>{head.businessNumber}</span>
         )}
-        <span className='text-ink-2'>둘러보기</span>
+        <span className={cn('text-ink-2', hiddenWhilePresenting)}>둘러보기</span>
+        <span className='ms-auto'>
+          <PresentButton />
+        </span>
       </p>
       {head.sameNumberUnchecked ? (
-        <p className='text-label font-semibold text-caution'>같은 번호 업체를 확인하지 못했어요.</p>
+        <p className={cn('text-label font-semibold text-caution', hiddenWhilePresenting)}>
+          같은 번호 업체를 확인하지 못했어요.
+        </p>
       ) : null}
       {head.sameNumber.length === 0 ? null : (
         <div
           role='group'
           aria-label='같은 사업자번호의 eaT 업체'
-          className='flex flex-wrap items-center gap-2'
+          className={cn('flex flex-wrap items-center gap-2', hiddenWhilePresenting)}
         >
           <Badge variant='destructive'>eaT 업체가 둘</Badge>
           {head.sameNumber.map((firm) => (
