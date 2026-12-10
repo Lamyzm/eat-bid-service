@@ -12,6 +12,8 @@ const businessBidValuePathSchema = z.strictObject({ businessId: positiveBigintTe
 /** eaT 화면에서 읽은 공고번호-차수다. 정체성이 아니라 열린 공고를 찾는 조회 키다(AGENTS 2). */
 export const businessBidValueQuerySchema = z.strictObject({
   bidNo: eatBidNumberTextSchema,
+  // 값 칸을 넣을 공고와 같은 모양(`valued`)으로 받는다(#533). 이 값을 모르는 옛 server는 400을 내므로 확장은 server가 먼저 배포된 뒤에 보낸다.
+  include: z.literal("business-value").optional(),
 }).meta({ id: "BusinessBidValueQuery" });
 
 /**

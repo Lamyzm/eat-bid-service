@@ -1,8 +1,9 @@
-/** @module 책임: RSC에서만 쓰는 공고 ID 검증과 세션 쿠키를 실어 나르는 공고·열린 공고 목록·추천 투찰가 조회를 예상된 실패까지 결과 값으로 돌려주는 표면을 제공한다. */
+/** @module 책임: RSC에서만 쓰는 공고 ID 검증과 세션 쿠키를 실어 나르는 공고·열린 공고 목록·추천 투찰가·칸 요약 조회를 예상된 실패까지 결과 값으로 돌려주는 표면을 제공한다. */
 import 'server-only';
 
 import {
   auctionV1Operations,
+  type AuctionItemCellsV1Response,
   type AuctionRosterV1Response,
   type AuctionV1Response,
   type OpenAuctionListV1Response,
@@ -13,6 +14,7 @@ import { privateServerRequest } from '../_transport/private-server-request.serve
 import { isAuctionNotFoundError, isOpenAuctionCursorInvalidError } from './auction-resource-error';
 import { getAuctionBidPositionWith, type AuctionBidPositionRead } from './get-auction-bid-position';
 import { getAuctionWith } from './get-auction';
+import { getAuctionItemCellsWith } from './get-auction-item-cells';
 import { getAuctionRosterWith } from './get-auction-roster';
 import { listOpenAuctionsWith, type OpenAuctionListInput } from './list-open-auctions';
 import { summarizeOpenAuctionsWith, type OpenAuctionSummaryInput } from './summarize-open-auctions';
@@ -112,6 +114,26 @@ export async function getAuctionRosterFromServer(input: {
 
 export type AuctionRosterRead =
   | { readonly kind: 'roster'; readonly response: AuctionRosterV1Response }
+  | { readonly kind: 'not-found' };
+
+/**
+ * 공고 하나의 칸 요약이다(#499). 세션 게이트 뒤라 `use cache`를 쓰지 않는다(위 `getAuctionFromServer` 주석). 없는 공고만 결과 값이고 그 밖의
+ * 실패는 던져 화면이 그 판에서만 다룬다.
+ */
+export async function getAuctionItemCellsFromServer(input: {
+  readonly auctionId: string;
+  readonly area?: string;
+}): Promise<AuctionItemCellsRead> {
+  try {
+    return { kind: 'cells', response: await getAuctionItemCellsWith(privateServerRequest, input) };
+  } catch (error) {
+    if (isAuctionNotFoundError(error)) return { kind: 'not-found' };
+    throw error;
+  }
+}
+
+export type AuctionItemCellsRead =
+  | { readonly kind: 'cells'; readonly response: AuctionItemCellsV1Response }
   | { readonly kind: 'not-found' };
 
 export { revalidateAuctionCache, revalidateOpenAuctionSnapshotCache } from './revalidate';

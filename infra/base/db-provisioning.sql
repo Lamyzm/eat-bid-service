@@ -101,6 +101,11 @@ begin
   if to_regclass('app.learned_pick_value_target') is not null then
     execute 'grant select on app.learned_pick_value_target to eatbid_dataplane';
   end if;
+  -- 넷째 자리는 확인 대상 표다(ADR 0090 결정 8). 운영자가 넣은 업체 한 곳씩의 재생 성적을 5분 예약이 만들려고 확인 중인 줄과
+  -- 뺀 줄을 읽는다. 계산 상태는 mart에 쓰고 이 표에는 쓰지 않으므로 SELECT만 준다.
+  if to_regclass('app.value_check_target') is not null then
+    execute 'grant select on app.value_check_target to eatbid_dataplane';
+  end if;
   -- 발행 제외 원장(ingest.publication_exclusion, ADR 0061)을 validate가 쓰는 권한도 위 ingest 전체 DML과
   -- 아래 migrator default privilege가 준다. 표마다 따로 주지 않는 이유는 수집 단계가 ingest의 어느 표에나 쓰는
   -- 것이 이 역할의 정의라서다 — 표별 grant를 두면 새 표마다 빠뜨릴 자리가 생긴다.
@@ -151,6 +156,13 @@ begin
   -- 값 build마다 계산한·건너뛴 업체 집합도 고객 업체 목록이라 같은 이유로 거둔다.
   if to_regclass('mart.learned_pick_value_firm') is not null then
     execute 'revoke all on mart.learned_pick_value_firm from eatbid_grafana';
+  end if;
+  -- 확인 대상 재생 성적은 영업 상담 중인 업체의 달별 성적이라 같은 이유로 거둔다(ADR 0090 결정 6).
+  if to_regclass('mart.value_model_score') is not null then
+    execute 'revoke all on mart.value_model_score from eatbid_grafana';
+  end if;
+  if to_regclass('mart.value_model_score_target') is not null then
+    execute 'revoke all on mart.value_model_score_target from eatbid_grafana';
   end if;
 
   foreach grantor in array array['eatbid_migrator', current_user] loop

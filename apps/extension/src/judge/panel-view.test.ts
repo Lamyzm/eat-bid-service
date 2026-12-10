@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import type { BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';
 
 import type { EatPageReading } from './eat-page';
-import { formatPercent, formatWon, nextRequest, panelView, type PanelFacts } from './panel-view';
+import { formatPercent, formatWon, nextRequest, panelView, updateProgressOf, type PanelFacts } from './panel-view';
 
 const FIRM = { businessNumber: '9000000016', name: '청솔푸드' };
 const READING = { screen: 'bid', bidNo: 'E261204-702470-0', firm: FIRM, ability: { able: true }, amount: null, submission: { kind: 'none' } } as const;
@@ -52,6 +52,29 @@ describe('패널이 묻는 순서', () => {
   });
 });
 
+describe('서버가 옛 확장을 막을 때(#488)', () => {
+  const BLOCKED = { kind: 'update-required' } as const;
+
+  test('막히면 세션·등록·값을 하나도 묻지 않는다', () => {
+    expect(nextRequest({ compatibility: BLOCKED, reading: READING, session: undefined })).toEqual({ kind: 'none' });
+    expect(nextRequest({ compatibility: { kind: 'supported' }, reading: READING, session: undefined })).toEqual({ kind: 'session' });
+  });
+
+  test('eaT 화면이 아니어도, 값을 이미 받았어도 업데이트 안내가 먼저다', () => {
+    expect(panelView({ compatibility: BLOCKED, reading: null, session: undefined }).body).toEqual({ kind: 'update-required', progress: 'idle' });
+    const answeredFacts: PanelFacts = { compatibility: BLOCKED, reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE) };
+    expect(panelView(answeredFacts).body).toEqual({ kind: 'update-required', progress: 'idle' });
+  });
+
+  test('업데이트를 누른 뒤 스토어 답에 따라 받는 중·아직 없음·확인 못 함을 가른다', () => {
+    expect(updateProgressOf('update_available')).toBe('fetching');
+    expect(updateProgressOf('no_update')).toBe('not-yet');
+    for (const status of ['throttled', 'failed', undefined]) expect(updateProgressOf(status)).toBe('failed');
+    const facts: PanelFacts = { compatibility: BLOCKED, reading: READING, session: undefined, update: 'not-yet' };
+    expect(panelView(facts).body).toEqual({ kind: 'update-required', progress: 'not-yet' });
+  });
+});
+
 describe('패널 한 장', () => {
   test('값이 오면 기초금액 대비 %와 원 금액을 보이고 공고 머리는 두지 않는다', () => {
     const view = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE) });
@@ -86,7 +109,7 @@ describe('패널 한 장', () => {
     expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: { kind: 'unavailable' } })).toBe('unavailable');
   });
 
-  test('값 없음 이유는 입금 확인 전과 계산 전 둘로 가른다', () => {
+  test('값 없음 이유는 이용권 없음과 계산 전 둘로 가른다', () => {
     const reason = (response: BusinessBidValueV1Response) => {
       const view = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(response) });
       return view.body.kind === 'no-value' ? view.body.reason : view.body.kind;
@@ -94,6 +117,28 @@ describe('패널 한 장', () => {
     expect(reason({ state: 'business-not-enabled', auction: AUCTION } as BusinessBidValueV1Response)).toBe('outside-pass');
     expect(reason({ state: 'evaluated', auction: AUCTION, value: null } as BusinessBidValueV1Response)).toBe('not-computed');
     expect(reason({ state: 'auction-not-found' })).toBe('not-computed');
+    // 넣을 공고와 같은 값 칸(#533)이다. 이용권 없음만 이용권 밖이고 나머지 값 없음은 계산 전이다.
+    expect(reason({ state: 'valued', auction: AUCTION, value: { state: 'no-pass' } } as BusinessBidValueV1Response)).toBe('outside-pass');
+    expect(reason({ state: 'valued', auction: AUCTION, value: { state: 'not-computed' } } as BusinessBidValueV1Response)).toBe('not-computed');
+    expect(reason({ state: 'valued', auction: AUCTION, value: { state: 'not-offered' } } as BusinessBidValueV1Response)).toBe('not-computed');
+  });
+
+  test('넣을 공고와 같은 값 칸이 서버가 고른 값이면 그 값을 그대로 보인다', () => {
+    const view = panelView({
+      reading: READING,
+      session: SIGNED_IN,
+      match: MATCHED,
+      value: answered({
+        state: 'valued',
+        auction: AUCTION,
+        value: {
+          state: 'value',
+          method: 'national-rule',
+          position: { amount: { amount: '3574692.00', currency: 'KRW' }, baseRelativeRate: { value: '90.2700', unit: 'percentage-points' } },
+        },
+      } as BusinessBidValueV1Response),
+    });
+    expect(view.body).toMatchObject({ kind: 'value', percent: '90.27' });
   });
 
   test('eaT 탭이 아니면 로그인 상태와 상관없이 eaT 공고가 아니라고 한다', () => {

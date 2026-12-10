@@ -3,6 +3,7 @@ import { healthOperationRegistry } from "../operations/health";
 import { auctionV1OperationRegistry } from "./v1/auctions/operations";
 import { codeSchemeV1OperationRegistry } from "./v1/code-schemes/operations";
 import { eligibilityAreaV1OperationRegistry } from "./v1/eligibility-areas/operations";
+import { extensionV1OperationRegistry } from "./v1/extension/compatibility.operations";
 import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
 import { auctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger.operations";
 import { areaAnalysisV1OperationRegistry } from "./v1/me/area-analysis.operations";
@@ -20,11 +21,13 @@ import { myContactV1OperationRegistry } from "./v1/me/contact.operations";
 import { operatorContactSettingV1OperationRegistry } from "./v1/operator/contact-setting.operations";
 import { operatorAccountPassV1OperationRegistry } from "./v1/operator/account-pass.operations";
 import { operatorCustomerV1OperationRegistry } from "./v1/operator/customer.operations";
+import { operatorBusinessAreaV1OperationRegistry } from "./v1/operator/business-area.operations";
 import { operatorFirmV1OperationRegistry } from "./v1/operator/firm.operations";
 import { operatorFirmLedgerV1OperationRegistry } from "./v1/operator/firm-ledger.operations";
 import { operatorLearnedPickV1OperationRegistry } from "./v1/operator/learned-pick.operations";
 import { operatorNumberLinkV1OperationRegistry } from "./v1/operator/number-link.operations";
 import { operatorMarketSeatV1OperationRegistry } from "./v1/operator/market-seat.operations";
+import { operatorValueCheckV1OperationRegistry } from "./v1/operator/value-check.operations";
 import { sessionV1OperationRegistry } from "./v1/session/operations";
 import { createOperationRegistry } from "./operation";
 
@@ -38,6 +41,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   // 하한선 자리(PDR-0009)다. 같은 `analysis` resource의 시장 조회이며 로그인 게이트를 공유한다.
   ...floorLineV1OperationRegistry,
   ...sessionV1OperationRegistry,
+  // 브라우저 확장이 자기 버전을 서버의 최소 버전과 맞춰 본다(#488). 개인 응답이 아니고 로그인 없이 부르므로 `me`가 아니라 따로 둔다.
+  ...extensionV1OperationRegistry,
   ...meV1OperationRegistry,
   // 같은 `me` resource라 개인 응답 헤더 prefix는 계정 registry가 이미 만든다. 관심 지역도 개인 상태이며
   // 공개 registry에 함께 있어야 OpenAPI와 경계 검사가 이 두 operation을 본다.
@@ -79,5 +84,9 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...operatorAccountPassV1OperationRegistry,
   // 운영자가 고객(계정)을 찾고 한 명을 열어 이름을 붙인다(admin-area §6·§7, #384).
   ...operatorCustomerV1OperationRegistry,
+  // 운영자가 투찰 기록 없는 사업장의 넣을 공고 지역을 정하고, 지역 모르는 사업장을 할 일로 본다(#482).
+  ...operatorBusinessAreaV1OperationRegistry,
+  // 영업 상담 중인 업체를 한 곳씩 넣어 재생 성적을 보는 확인 대상이다(ADR 0090 결정 8).
+  ...operatorValueCheckV1OperationRegistry,
   ...healthOperationRegistry,
 ] as const);

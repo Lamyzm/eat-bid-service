@@ -70,6 +70,14 @@ CronWorkflow `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 
 (`learned_pick/frozen/k2-2026-12.npz`)을 운영자 entrypoint `learned-pick-model-import`(`-p frozen-month=2026-12`)로 한 번 올린다.
 이 entrypoint는 어떤 예약에도 들지 않으며 운영 DB 쓰기라 사람이 부른다.
 
+**확인 대상 재생은 5분마다 도는 entrypoint 하나다([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 8).** 같은
+`WorkflowTemplate`의 `value-check-replay`가 app 확인 대상과 활성 성적을 읽어 대기 줄 하나를 고르고, 없으면 쓰지 않고 바로 끝난다.
+있으면 core 지난 18달을 한 스냅숏으로 읽어 그 업체의 지난 12달을 B0·K2로 재생하고 `mart.value_model_score` 새 build로 올린다. mutex는
+`eatbid-mart-build`이고 priority는 과거 기록 mart(40)·학습 맞춤(30)·재처리 전진(20)보다 낮고 회수(10)보다 높은 15다 — 정시 수집 뒤의 mart 짓기를 밀어내지 않는다. 회차마다
+대기 줄 수를 결과에 남기고, 운영 기대 `value-check-target-waiting`이 30분 넘게 성적에 오르지 않은 대상을 알린다. 지난 달 K2 모형은
+이미지에 실린 연구 달별 모형(`value_check/archive/`)을 운영자 entrypoint `value-check-model-archive`로 한 번 보관한다(활성화하지 않음).
+절차는 [확인 대상 재생 운영](../operations/value-check-replay.md)이 소유한다.
+
 web 읽기 캐시 무효화는 **새 pod도 새 task도 아니다**. `project`가 발행을 끝낸 뒤, `build-marts`가
 활성 포인터를 옮긴 뒤 그 프로세스가 직접 web ClusterIP Service(`EATBID_WEB_INTERNAL_URL`, 기본
 `http://web`)의 `POST /internal/cache/revalidate`를 부른다(ADR 0036). 무효화 시점을 아는 것은 새 사실을
@@ -558,15 +566,22 @@ main 병합
   Application을 `infra/envs/prod`로 바꾼 뒤(diff는 path 한 줄, prune 0) 별칭을 지웠다. 같은 함정을 다시
   만들지 않도록 `infra/tests/test_env_overlays.py`가 별칭이 없음을 지킨다.
 
-- **마이그레이션 없는 병합은 자동으로 릴리스된다(ADR 0081).** `release-on-merge.yml`이 `main` 병합마다 판정한다.
-  - 직전 릴리스 태그 이후 `packages/db/drizzle/**`가 바뀌지 않았고 그 tree의 검증 증거가 있으면, 다음 patch 태그를
-    만들고 그 태그 ref에서 `build.yml`을 `workflow_dispatch`로 부른다.
-  - 아니면 issue "자동 릴리스 보류: 사람이 릴리스할 병합이 있다"에 남기고 멈춘다. 사람이 아래 마이그레이션 절차대로
-    `pnpm workflow:tag -- vX.Y.Z`로 그 릴리스를 낸다. 그 뒤 병합부터 자동 릴리스가 다시 돈다.
-  - 저장소 변수 `EATBID_AUTO_RELEASE=off`로 끌 수 있다.
+- **병합은 자동으로 릴리스된다. 마이그레이션은 추가만 하는 것만 함께 나간다(ADR 0081·0091).** `release-on-merge.yml`이
+  `main` 병합마다 판정한다.
+  - 그 tree의 검증 증거가 있고, 직전 릴리스 태그 이후 새로 더한 `migration.sql`이 모두 자동 반영 가능한 모양이면 다음
+    patch 태그를 만들고 그 태그 ref에서 `build.yml`을 `workflow_dispatch`로 부른다. 모양 판정은
+    `tools/agent-workflow/migration-safety.mjs`가 PostgreSQL 실제 파서(`libpg-query`)의 AST로 소유한다. 새 객체, 새 표에 대한
+    모든 것, 기존 표에 열 더하기(상수·`now()` 기본값), `NOT VALID` 제약, 같은 이름·같은 종류의 제약 교체와 view 다시 만들기,
+    작은 표(`app`·`monitoring`과 적어 둔 기준 표)의 훑기는 자동이다. 모르는 문장·하위 명령은 사람에게 간다.
+  - 지우기·이름 바꾸기·타입 바꾸기·행 고치기·큰 표 훑기·판정할 수 없는 문장이 있거나, 이미 릴리스된 `migration.sql`을 고쳤거나,
+    검증 증거가 없으면 issue "자동 릴리스 보류: 사람이 릴리스할 병합이 있다"에 문장별 이유를 남기고 멈춘다. 사람은 아래 "사람이
+    내는 마이그레이션 릴리스" 절차대로 `pnpm workflow:tag -- vX.Y.Z`로 그 릴리스를 낸다. 누적 변경을 보므로 그 뒤 병합도 함께
+    멈췄다가 그 태그 뒤부터 다시 돈다.
+  - 저장소 변수 `EATBID_AUTO_RELEASE=off`로 전부, `EATBID_AUTO_RELEASE_MIGRATIONS=off`로 마이그레이션이 든 병합만 끌 수 있다.
   - 반영 뒤에는 build.yml `verify-production`이 공개 주소에서 서버 응답 헤더 `x-eatbid-build`가 릴리스 커밋이 될
-    때까지 기다린다(마감 25분). 그다음 주요 화면·API의 응답 코드와 3초 예산을 잰다. 실패하면 issue "배포 후 확인 실패:
-    운영 응답이 기대와 다르다"에 쌓이고, 자동으로 되돌리지 않는다(ADR 0086).
+    때까지 기다린다. 마감은 25분이고, 직전 릴리스 이후 마이그레이션이 바뀐 릴리스는 migration Job의 잠금 재시도를 품도록
+    85분이다. 그다음 주요 화면·API의 응답 코드와 3초 예산을 잰다. 실패하면 issue "배포 후 확인 실패: 운영 응답이 기대와
+    다르다"에 쌓이고, 자동으로 되돌리지 않는다(ADR 0086).
   - delivery 계약 시험·Argo 엄격 lint·Trivy 스캔은 바뀐 경로에 따라 PR CI에서도 돈다. 릴리스 빌드에서도 그대로 돈다(ADR 0086).
 
   promote는 태그 커밋이 `main`의 조상이고 `deploy/prod`가 가리키는 릴리스보다 옛것이 아닐 때 승격한다. 그래서 빌드
@@ -587,17 +602,35 @@ main 병합
 - **예약 멈춤은 Git이 소유한다**(ADR 0087 결정 2). 동기화는 kubectl로 바꾼 `suspend`를 Git 값으로 되돌린다. 이것은
   GitOps의 정상 동작이고 `ignoreDifferences`로 빼지 않는다. 예약 멈춤은 매니페스트의 `suspend`를 바꾸는 PR로만 한다
   ([ADR 0084](../adr/0084-small-transactions-and-database-owned-locks.md) 결정 기록 2).
-- **마이그레이션이 든 릴리스는 시각을 고르고 미리 돌려 본다(2026-10-07, EAT-316·317).** v0.1.64~66에서
-  세 번 막혔다.
-  - migration Job은 `lock_timeout` 5초다. 백업(pg_dump, 매시 :05부터 약 30분)이 모든 표에 ACCESS SHARE를 쥐는
-    동안 ALTER는 실패하고, Drizzle이 대기 마이그레이션을 한 트랜잭션으로 적용하므로 같이 대기하던 것까지 모두
-    되감긴다. 백업과 과거 기록 mart는 위 sync window가 피한다. 그래서 auto-sync를 끄지 않는다. 창이 덮지 않는 것은
-    poll-open(평일 08~19시)의 반영 거래와 재처리(4시간마다 :25)의 긴 반영 거래다. 그래서 마이그레이션 릴리스는
-    ADR 0081대로 자동 릴리스가 보류하고, 사람이 그 거래가 없는 시각(평일 밤·주말, 재처리 회차가 끝난 뒤)에 태그한다.
-    창 안의 손 동기화는 마이그레이션 릴리스에 쓰지 않는다. 동기화 직전 `pg_locks`로 대상 표의 잠금이 비었는지 본다.
-  - 태그 전에 대기 마이그레이션 SQL을 운영 DB에서 `begin; set local lock_timeout = '5s'; set local role
-    eatbid_migrator; …; rollback;`으로 돌려 본다. CI의 일회용 DB는 운영의 소유자·크기·잠금을 재현하지 못한다 —
-    레거시 public 표는 소유자가 database 소유자 `eatbid`라 migrator가 지울 수 없었고 CI에는 그 표가 없었다.
+- **마이그레이션은 잠금을 다시 시도하므로 동기화 시각을 고르지 않는다(ADR 0091, #535).** v0.1.64~66이 세 번 되감긴
+  사고(2026-10-07)의 원인은 migration Job이 잠금을 한 번만 시도한 것이었다. 백업(pg_dump, 매시 :05부터 약 31분)이 모든 표에
+  ACCESS SHARE를 쥐는 동안 ALTER가 실패했고, Drizzle이 대기 마이그레이션을 한 트랜잭션으로 적용하므로 같이 대기하던 것까지
+  모두 되감겼다.
+  - 지금은 `packages/db/src/lock-retry.ts`가 시도당 `lock_timeout` 2초로 시도한다. 55P03이면 되감고 30초 쉰 뒤 처음부터 다시
+    한다. 첫 시도부터 55분(최대 120회)까지 계속한다. 잠금이 아닌 오류는 다시 하지 않는다. 첫 시도가 막힌 뒤에는 pg_dump
+    세션(`application_name = 'pg_dump'`)이 표 잠금을 쥐는 동안 시도를 미룬다(`migration_deferred`). 백업 중의 시도는 확실히
+    실패하면서 앱 질의만 줄 세우기 때문이다. ADR 0085(CloudNativePG)로 pg_dump가 없어지면 이 대기 단계를 걷어 낸다. Job 시한은 65분이고, Argo CD는 sync
+    시한이 없어(`controller.sync.timeout.seconds` 기본 0) 그동안 wave 2·3을 미룬다. 55분인 이유는 둘이다. 백업이 시작한 직후에
+    동기화돼도 백업이 끝날 때까지 기다리고, 과거 기록 mart(07·12·16·20시 :40, 최장 13~15분 거래)가 바로 이어져도 기다린다.
+    그러면서 다음 백업 전에 끝난다.
+  - 시도마다 Job 로그에 JSON 한 줄이 남는다. `migration_lock_retry`(warn, 몇 번째·경과·마감)와 `migration_lock_timeout`(막은
+    세션의 pid·application_name·거래 나이·질의 머리)이 쌓이고, 성공하면 `migration_lock_acquired`, 마감에 닿으면
+    `migration_lock_retry_exhausted`(error)로 끝난다. 실패하면 트랜잭션이 통째로 되감겨 DB는 옛 스키마 그대로이고 server·web은
+    옛 버전으로 남는다. Argo 자동 동기화는 같은 커밋에서 실패한 sync를 다시 하지 않으므로 다음 릴리스나 사람의 동기화가 다시 시도한다.
+  - auto-sync를 끄거나 빈틈을 기다리지 않는다. 평일 정시 수집(08~19시) 회피도 없앴다. 수집 거래는 가장 긴 정시 반영이 2.7~4.7분이고,
+    백필·재처리 반영은 ADR 0084 2단계로 수 초 묶음이 됐다. dataplane·server에는 짧은 `lock_timeout`이 없어, 재시도하는 ALTER
+    뒤에 2초 줄을 서도 늦어질 뿐 실패하지 않는다. 백업·mart 시각에는 ADR 0087(PR #367)의 deny sync window가 동기화 시작 자체를
+    미룬다. 창이 없어도 재시도가 기다린다.
+- **사람이 내는 마이그레이션 릴리스.** 자동 판정이 보류한 마이그레이션(지우기·이름이나 타입 바꾸기·행 고치기·큰 표 훑기·판정 불가)은
+  사람이 낸다.
+  - 태그 전에 대기 마이그레이션 SQL을 운영 DB에서 `begin; set local lock_timeout = '2s'; set local role eatbid_migrator; …;
+    rollback;`으로 돌려 본다. 권한·소유자 오류가 없는지, 큰 표 훑기가 몇 초 걸리는지 잰다. CI의 일회용 DB는 운영의 소유자·크기·
+    잠금을 재현하지 못한다. 레거시 public 표는 소유자가 database 소유자 `eatbid`여서 migrator가 지울 수 없었는데, CI에는 그 표가
+    없었다.
+  - 큰 표 훑기가 앱을 오래 막으면 나눠 낸다. 제약은 `NOT VALID`로 더하고 `VALIDATE CONSTRAINT`를 따로 낸다. backfill은
+    마이그레이션 밖에서 나눠 한다. 지우기는 옛 server가 더 쓰지 않는 릴리스 다음에 낸다(expand–contract).
+  - 그다음 `pnpm workflow:tag -- vX.Y.Z`로 태그한다. 동기화 시각은 고르지 않아도 된다. 같은 migration Job이 잠금을 다시 시도한다.
+    다만 큰 표를 훑는 동안 앱이 막히는 것은 재시도가 줄이지 못하므로, 그런 릴리스는 사용자가 적은 시각에 태그한다.
   - 적용 순서는 wave 0(WorkflowTemplate·postgres 등) → 1(migration) → 2(db-provisioning) → 3(server·web)이다.
     새 dataplane 이미지는 마이그레이션보다 먼저 서고 옛 server는 새 schema를 잠깐 본다. 열을 더할 때는 그 이름이
     기존 쿼리의 `t.*`와 같은 이름 별칭과 겹치지 않는지 확인한다(겹치면 모호성 오류).

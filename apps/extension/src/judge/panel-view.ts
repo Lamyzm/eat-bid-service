@@ -2,25 +2,47 @@
  * @module 책임: 사이드 패널이 지금 보일 한 장(머리의 업체 이름, 몸의 상태 하나)을 eaT 읽기와 Server 사실에서 정하는 순서와,
  * 값을 사람이 읽는 글자로 바꾸는 표기 규칙을 소유한다(#318 확장 패널 B안).
  *
- * 순서가 곧 규칙이다: eaT 화면인지 → eatbid 로그인 → eaT 로그인 → 등록 맞추기 → 공고번호 → 값. 앞 단계가 막히면 뒤 단계의 요청을
+ * 순서가 곧 규칙이다: 서버가 이 확장 버전을 받는지 → eaT 화면인지 → eatbid 로그인 → eaT 로그인 → 등록 맞추기 → 공고번호 → 값. 앞 단계가 막히면 뒤 단계의 요청을
  * 보내지 않는다 — 로그아웃 상태나 등록 안 된 업체로 값 요청이 나가지 않는다는 인수 기준이 이 순서에서 나온다.
  */
 import type { BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { displayRate, fillReady, fillResult, serverWonDigits, type FillResult, type OurValue } from './amount-fill';
 import type { EatBidAbility, EatPageReading, EatScreen } from './eat-page';
-import type { BidValueFact, BusinessMatch, SessionFact } from './server-facts';
+import type { BidValueFact, BusinessMatch, CompatibilityFact, SessionFact } from './server-facts';
 
 /**
- * 값이 안 뜨는 이유 표지는 둘뿐이다(ui-words). 이 사업장이 값을 받지 않는 공고(학습 맞춤 스위치·시장 자리 밖)는 `outside-pass`,
- * 공고가 값을 만들지 않거나(하한 90이 아님, 기초금액 미관측) 열린 공고에서 그 번호를 못 찾은 것은 `not-computed`다. 사업장 문제와
- * 공고 문제를 한 문장으로 뭉치지 않는다.
+ * 값이 안 뜨는 이유 표지는 둘뿐이다(ui-words). 계정에 이용권이 없는 것은 `outside-pass`(이용권 없음), 공고가 값을 만들지 않거나
+ * (기초금액·참여 수 미관측, 규칙 밖) 열린 공고에서 그 번호를 못 찾은 것은 `not-computed`다. 사업장 문제와 공고 문제를 한 문장으로
+ * 뭉치지 않는다. 어느 값을 낼지는 넣을 공고 화면과 같은 서버 판정이 정한다(#533) — 패널은 그 칸을 그대로 그린다.
  */
 export type NoValueReason = 'outside-pass' | 'not-computed';
+
+/**
+ * 업데이트 단추를 누르기 전(`idle`), 스토어에서 받는 중(`fetching`), 스토어에 아직 새 버전이 없음(`not-yet`), 확인하지 못함(`failed`:
+ * 크롬이 너무 잦은 확인을 막았거나 오류, 또는 받는 중이 마감을 넘김)이다. 둘을 가르는 까닭은 실패를 "새 버전이 없다"로 말하면 사실이
+ * 아니어서다.
+ */
+export type UpdateProgress = 'idle' | 'fetching' | 'not-yet' | 'failed';
+
+/**
+ * 크롬 `requestUpdateCheck`의 답을 진행으로 바꾼다. `update_available`이면 받는 중이고 다 받으면 background가 다시 띄운다.
+ * `no_update`만 스토어에 새 버전이 없다는 답이다. `throttled`·오류는 확인하지 못한 것이다. 어느 쪽이든 사용자가 할 일은 잠시 뒤 다시
+ * 누르는 것 하나다.
+ */
+export function updateProgressOf(status: unknown): UpdateProgress {
+  if (status === 'update_available') return 'fetching';
+  return status === 'no_update' ? 'not-yet' : 'failed';
+}
 
 /** 시안(#281 B안)의 상태다. 학교 한 줄과 근거 줄은 #307 장부가 생기면 더한다 — 그 전에는 다른 값을 셈해 넣지 않는다. */
 export type PanelBody =
   | { readonly kind: 'checking' }
+  /**
+   * 서버가 이 버전을 더 받지 않는다(#488). 다른 상태보다 먼저다 — 옛 확장의 값·관측이 화면과 서버에 닿지 않게 한다.
+   * `progress`는 업데이트 단추를 누른 뒤의 진행이다. 새 버전을 다 받으면 확장이 다시 떠 이 화면이 사라진다.
+   */
+  | { readonly kind: 'update-required'; readonly progress: UpdateProgress }
   /** 17 eatbid 로그인 전 */
   | { readonly kind: 'eatbid-sign-in' }
   | { readonly kind: 'eatbid-setup' }
@@ -77,12 +99,16 @@ export interface PanelView {
 
 /** 패널이 모은 사실이다. 아직 묻지 않았거나 앞 단계에서 멈춰 묻지 않을 것은 undefined다. */
 export interface PanelFacts {
+  /** 패널이 모으기를 시작할 때 먼저 묻는다. 아직 묻지 않았으면 막지 않는다. */
+  readonly compatibility?: CompatibilityFact;
   readonly reading: EatPageReading | null;
   readonly session: SessionFact | undefined;
   readonly match?: BusinessMatch;
   readonly value?: BidValueFact;
   /** 사용자가 금액 넣기를 누른 공고번호다. 다른 공고로 옮기면 패널이 지운다. */
   readonly filledBidNo?: string;
+  /** 업데이트 단추를 누른 뒤의 진행이다. 누르지 않았으면 없다. */
+  readonly update?: UpdateProgress;
 }
 
 /** 다음에 Server에 물을 것이다. 순서 규칙을 패널 코드가 다시 쓰지 않게 판단이 정한다. */
@@ -93,6 +119,7 @@ export type NextRequest =
   | { readonly kind: 'none' };
 
 export function nextRequest(facts: PanelFacts): NextRequest {
+  if (facts.compatibility?.kind === 'update-required') return { kind: 'none' };
   if (facts.session === undefined) return { kind: 'session' };
   if (facts.session.kind !== 'signed-in') return { kind: 'none' };
   const businessNumber = facts.reading?.firm?.businessNumber ?? null;
@@ -122,6 +149,7 @@ export function panelView(facts: PanelFacts): PanelView {
 
 function bodyOf(facts: PanelFacts): PanelBody {
   const { session, reading, match, value } = facts;
+  if (facts.compatibility?.kind === 'update-required') return { kind: 'update-required', progress: facts.update ?? 'idle' };
   // eaT 탭이 아니면(다른 사이트, 답하지 않는 탭) 로그인 여부와 상관없이 eaT 공고가 아니라고만 한다. 로그인 문제가 아닌데 로그인을
   // 하라고 하면 사장님이 엉뚱한 곳을 고친다(#281 지적 ㉑).
   if (reading === null) return { kind: 'not-eat-page' };
@@ -160,7 +188,8 @@ function answeredBody(response: BusinessBidValueV1Response, bidNo: string, facts
   // 넣기는 Server가 알아본 공고번호로 다시 맞춘다. 패널이 읽은 번호와 표기가 다르면 넣기가 꺼진다(조건 5).
   const auctionBidNo = response.auction.displayBidNo ?? bidNo;
   const cell = response.value;
-  if (cell === null || cell.state === 'not-applicable') return { kind: 'no-value', reason: 'not-computed' };
+  if (response.state === 'valued' && cell?.state === 'no-pass') return { kind: 'no-value', reason: 'outside-pass' };
+  if (cell === null || !('position' in cell)) return { kind: 'no-value', reason: 'not-computed' };
   const amount = serverWonDigits(cell.position.amount.amount);
   const ours: OurValue | null = amount === null ? null : { bidNo: auctionBidNo, amount, rate: cell.position.baseRelativeRate.value };
   const reading = facts.reading;

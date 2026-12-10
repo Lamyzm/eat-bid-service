@@ -1,0 +1,378 @@
+"""모듈 책임: 확인 대상 대기 줄 하나를 집어 지난 12달 × (B0, K2)를 재생하고, 앞 성적 build의 다른 대상 줄과 함께 새 성적 build로 올린다.
+
+한 회차의 흐름(ADR 0090 결정 6·8):
+
+1. app 확인 대상과 활성 성적을 읽어 할 일을 정한다(`reader.pending_work`). 새로 계산할 대상도 뺄 대상도 없으면 아무것도 쓰지 않고 끝난다 —
+   5분마다 도는 예약이라 대부분의 회차가 여기서 끝난다.
+2. build를 열 때 새로 계산할 대상의 기록 줄을 함께 넣는다. 운영 화면은 이 줄로 "계산 중"을 안다.
+3. 지난 공고를 한 스냅숏에서 18달 읽는다. 재생 달 M의 K2 기억은 M−3~M−1, 그 기억 공고의 시장 특징은 다시 그 앞 석 달을 읽으므로
+   가장 이른 재생 달보다 여섯 달 앞까지 있어야 한다. 특징 계산은 달 M보다 앞선 달만 보므로 한 시장으로 열두 달을 재생해도 미래가 새지
+   않는다(`learned_pick/features.py`).
+4. 달마다 업체가 실제로 낸 하한 90% 공고를 B0(지금 서버 계산식)와 그 달의 K2 보관 모형으로 다시 굴리고, 업체 실제 값의 같은 숫자를 함께 낸다.
+5. 채움·검증·활성화. 도중에 실패하면 build를 `failed`로 남긴다 — 그 대상은 운영자가 빼고 다시 넣을 때까지 다시 집지 않는다.
+
+`calc_version`은 (규칙 판, 새로 계산할 대상, 옮길 대상, 뺄 대상, 직전 활성 build)의 지문이다. 직전 활성 build를 싣는 까닭은 값 build와
+같다 — 같은 대상 묶음으로 돌아왔을 때 이미 물린 build의 키와 겹치지 않게 하려는 것이다.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import math
+import time
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from eatbid.learned_pick.engine import LearnedPickEngine
+from eatbid.learned_pick.grid import WINDOW_MONTHS
+from eatbid.learned_pick.market import AuctionInput, PastMarket, month_name_of
+from eatbid.learned_pick.model import (
+    AttentionWeights,
+    ModelFormatError,
+    load_weights,
+    weights_sha256,
+)
+from eatbid.learned_pick.reader import read_value_inputs
+from eatbid.learned_pick.values_job import VALUE_RULE_VERSION, WEIGHTS_FORMAT
+from eatbid.mart.history_schedule import read_history_schedule
+from eatbid.value_check.reader import (
+    ArchivedModel,
+    PendingWork,
+    pending_work,
+    read_check_state,
+    read_models,
+    read_revision_prices,
+)
+from eatbid.value_check.replay import (
+    ActualScore,
+    ComparisonScore,
+    ReplayRound,
+    actual_score,
+    b0_pick,
+    compare,
+    replay_rounds,
+)
+from eatbid.value_check.results import ValueCheckReplayResult
+from eatbid.value_check.store import (
+    ComputeTarget,
+    PsycopgValueCheckStore,
+    ScoreBuildPlan,
+    ScoreRow,
+)
+
+# 재생 규칙의 판이다. 재생·구간·금액 계산을 바꾸면 올린다.
+REPLAY_RULE_VERSION = "vcr1"
+# 서버 B0 계산식의 판(`market-position-pick.ts`의 version)이다. 서버 계산식이 바뀌면 같이 바꾸고 대조 시험(`b0-parity.json`)을 다시 만든다.
+B0_MODEL_VERSION = "b0-2026-10-10"
+REPLAY_MONTHS = 12
+# 재생 달 가장 이른 달의 K2 기억(석 달)과 그 기억의 시장 특징(석 달)까지 읽는다.
+READ_WINDOW_MONTHS = REPLAY_MONTHS + 2 * WINDOW_MONTHS
+_KST = ZoneInfo("Asia/Seoul")
+
+
+class ValueCheckComputeError(RuntimeError):
+    """재생 결과가 성적으로 낼 수 없는 꼴이다(유한하지 않은 곡선·숫자). 추측으로 메우지 않고 멈춘다."""
+
+
+def kst_month_index(at: datetime) -> int:
+    local = at.astimezone(_KST)
+    return local.year * 12 + local.month - 1
+
+
+def replay_month_range(as_of: datetime) -> tuple[int, int]:
+    """지난 12달(재생 기준 시각이 든 KST 달은 빼고, 끝난 달만)이다."""
+    last = kst_month_index(as_of) - 1
+    return last - REPLAY_MONTHS + 1, last
+
+
+def month_first_day(month_index: int) -> date:
+    return date(month_index // 12, month_index % 12 + 1, 1)
+
+
+def score_calc_version(
+    compute: int | None,
+    keep: Sequence[int],
+    dropped: Sequence[int],
+    previous_active_build_id: int,
+    first_month: int,
+) -> str:
+    """`vcr1-<지문 16자>`. `mart.build.calc_version`(32자) 안에 든다. 재생 달이 바뀌면(달이 넘어가면) 같은 대상이라도 다른 키다."""
+    text = "|".join(
+        [
+            "" if compute is None else str(compute),
+            ",".join(str(t) for t in sorted(keep)),
+            ",".join(str(t) for t in sorted(dropped)),
+            str(previous_active_build_id),
+            str(first_month),
+        ]
+    )
+    return f"{REPLAY_RULE_VERSION}-{hashlib.sha256(text.encode()).hexdigest()[:16]}"
+
+
+@dataclass(frozen=True, slots=True)
+class ReplayModel:
+    """개찰 달 하나의 K2 모형이다. 모형 판은 규칙 판과 가중치 지문으로 적는다 — build 번호는 다시 올리면 바뀐다."""
+
+    weights: AttentionWeights
+    version: str
+
+
+def replay_model_of(model: ArchivedModel) -> ReplayModel:
+    """저장된 바이트가 그 줄이 말하는 모형인지 확인하고 읽는다. 다르면 성적을 내지 않고 멈춘다."""
+    if model.weights_format != WEIGHTS_FORMAT:
+        raise ModelFormatError(f"모르는 가중치 형식이다: {model.weights_format}")
+    if weights_sha256(model.weights) != model.model_sha256:
+        raise ModelFormatError(
+            f"모형 build {model.build_id}의 가중치 sha256이 저장된 값과 다르다"
+        )
+    return ReplayModel(
+        weights=load_weights(model.weights),
+        version=f"{VALUE_RULE_VERSION}-{model.model_sha256[:12]}",
+    )
+
+
+def _wins(value: float) -> Decimal:
+    if not math.isfinite(value):
+        raise ValueCheckComputeError("기대 낙찰이 유한하지 않다")
+    return Decimal(f"{value:.6f}")
+
+
+_CENT = Decimal("0.01")
+
+
+def _won(value: Decimal) -> Decimal:
+    if not value.is_finite():
+        raise ValueCheckComputeError("금액이 유한하지 않다")
+    # numeric(20,2) 자리로 고정한다. 반올림은 PostgreSQL numeric과 같은 사사오입이다.
+    return value.quantize(_CENT, rounding=ROUND_HALF_UP)
+
+
+def _row(
+    month: int,
+    model_id: Any,
+    version: str | None,
+    actual: ActualScore,
+    score: ComparisonScore | None,
+    outcome: Any,
+) -> ScoreRow:
+    return ScoreRow(
+        award_month=month_first_day(month),
+        model_id=model_id,
+        model_version=version,
+        outcome=outcome,
+        auction_count=actual.auction_count,
+        expected_wins=None if score is None else _wins(score.expected_wins),
+        replay_wins=None if score is None else score.replay_wins,
+        expected_amount=None if score is None else _won(score.expected_amount),
+        replay_amount=None if score is None else _won(score.replay_amount),
+        actual_expected_wins=_wins(actual.expected_wins),
+        actual_replay_wins=actual.replay_wins,
+        actual_expected_amount=_won(actual.expected_amount),
+        actual_replay_amount=_won(actual.replay_amount),
+        wins_difference_low=None if score is None else _wins(score.wins_difference_low),
+        wins_difference_high=None
+        if score is None
+        else _wins(score.wins_difference_high),
+        amount_difference_low=None
+        if score is None
+        else _won(score.amount_difference_low),
+        amount_difference_high=None
+        if score is None
+        else _won(score.amount_difference_high),
+    )
+
+
+def score_firm(
+    market: PastMarket,
+    firm: int,
+    months: Sequence[int],
+    models: Mapping[int, ReplayModel],
+    auctions: Mapping[int, AuctionInput],
+    planned_ratios: Mapping[int, Decimal],
+    base_amounts: Mapping[int, Decimal],
+) -> list[ScoreRow]:
+    """달마다 B0·K2 두 줄을 낸다. 공고 사전은 공고 번호로 찾는다."""
+    rows: list[ScoreRow] = []
+    for month in months:
+        cells = market.firm_rounds(firm, [month])
+        rounds: list[ReplayRound] = replay_rounds(
+            market, firm, cells, dict(planned_ratios), dict(base_amounts)
+        )
+        actual = actual_score(rounds)
+        b0 = b0_pick(market, firm, month)
+        if b0 is None:
+            rows.append(
+                _row(
+                    month, "b0", B0_MODEL_VERSION, actual, None, "below-memory-minimum"
+                )
+            )
+        else:
+            score = compare(rounds, [b0 / 10000] * len(rounds))
+            rows.append(_row(month, "b0", B0_MODEL_VERSION, actual, score, "computed"))
+        model = models.get(month)
+        if model is None:
+            rows.append(_row(month, "k2", None, actual, None, "no-model"))
+            continue
+        engine = LearnedPickEngine(market, month, model.weights)
+        picks = engine.pick(firm, [auctions[r.attempt_id] for r in rounds])
+        if picks is None:
+            rows.append(
+                _row(month, "k2", model.version, actual, None, "below-memory-minimum")
+            )
+            continue
+        for pick in picks:
+            if not math.isfinite(pick.seat_value):
+                raise ValueCheckComputeError(
+                    f"업체 {firm} 공고 {pick.attempt_id}의 K2 곡선이 유한하지 않다"
+                )
+        score = compare(rounds, [pick.multiple / 10000 for pick in picks])
+        rows.append(_row(month, "k2", model.version, actual, score, "computed"))
+    return rows
+
+
+def _skipped(reason: str, waiting: int, work: PendingWork) -> ValueCheckReplayResult:
+    return ValueCheckReplayResult(
+        status="skipped",
+        reason=reason,
+        build_id=None,
+        value_check_target_id=None,
+        supplier_party_id=None,
+        from_month=None,
+        to_month=None,
+        row_count=0,
+        kept_targets=len(work.keep),
+        dropped_targets=len(work.dropped),
+        waiting_targets=waiting,
+        read_seconds=0.0,
+        compute_seconds=0.0,
+    )
+
+
+def run_value_check_replay(
+    connection: Any,
+    store: PsycopgValueCheckStore,
+    *,
+    as_of: datetime,
+    built_at: datetime,
+    build_sha: str,
+    failure_category: str = "CONFIGURATION",
+) -> ValueCheckReplayResult:
+    state = read_check_state(connection)
+    work = pending_work(state)
+    in_score = {row.value_check_target_id for row in state.active_rows}
+    waiting = sum(
+        1 for target in state.targets if target.value_check_target_id not in in_score
+    )
+    if work.is_empty:
+        return _skipped("no-pending", waiting, work)
+    latest = read_history_schedule(connection).latest
+    if latest is None:
+        return _skipped("no-publication", waiting, work)
+    first, last = replay_month_range(as_of)
+    keep_ids = [row.value_check_target_id for row in work.keep]
+    plan = ScoreBuildPlan(
+        source_release_id=latest.source_release_id,
+        publication_id=latest.publication_id,
+        calc_version=score_calc_version(
+            None if work.compute is None else work.compute.value_check_target_id,
+            keep_ids,
+            work.dropped,
+            state.active_build_id or 0,
+            first,
+        ),
+        builder_version=build_sha,
+        as_of=as_of,
+        started_at=built_at,
+        computed_at=built_at,
+    )
+    compute = (
+        None
+        if work.compute is None
+        else ComputeTarget(
+            value_check_target_id=work.compute.value_check_target_id,
+            supplier_party_id=work.compute.supplier_party_id,
+            from_month=month_first_day(first),
+            to_month=month_first_day(last),
+        )
+    )
+    opened = store.open_build(plan, compute)
+    if opened.status == "active":
+        return _skipped("already-active", waiting, work)
+    read_seconds = compute_seconds = 0.0
+    row_count = opened.row_count or 0
+    target_count = len(keep_ids) + (0 if compute is None else 1)
+    try:
+        if opened.status == "building":
+            rows: list[ScoreRow] = []
+            if compute is not None:
+                started = time.monotonic()
+                inputs = read_value_inputs(
+                    connection,
+                    as_of=as_of,
+                    award_month_index=last + 1,
+                    window_months=READ_WINDOW_MONTHS,
+                )
+                archived = read_models(connection, first, last)
+                market = PastMarket(inputs.past.rounds, inputs.past.bids)
+                firm = compute.supplier_party_id
+                months = list(range(first, last + 1))
+                cells = market.firm_rounds(firm, months)
+                revisions = market.int_column("revision_id")[cells].tolist()
+                attempts = market.int_column("attempt_id")[cells].tolist()
+                prices = read_revision_prices(connection, revisions)
+                read_seconds = time.monotonic() - started
+                started = time.monotonic()
+                planned = {
+                    a: prices[r].planned_ratio
+                    for a, r in zip(attempts, revisions, strict=True)
+                }
+                bases = {
+                    a: prices[r].base_amount
+                    for a, r in zip(attempts, revisions, strict=True)
+                }
+                rows = score_firm(
+                    market,
+                    firm,
+                    months,
+                    {month: replay_model_of(m) for month, m in archived.items()},
+                    {auction.attempt_id: auction for auction in inputs.past.rounds},
+                    planned,
+                    bases,
+                )
+                compute_seconds = time.monotonic() - started
+            row_count = store.fill(
+                plan,
+                opened.build_id,
+                previous_build_id=state.active_build_id,
+                keep=keep_ids,
+                compute=compute,
+                rows=rows,
+                read_seconds=read_seconds,
+                compute_seconds=compute_seconds,
+            )
+            store.verify_build(plan, opened.build_id, row_count, target_count)
+        store.activate_build(plan, opened.build_id)
+    except Exception:
+        store.fail_build(opened.build_id, failure_category)
+        raise
+    return ValueCheckReplayResult(
+        status="active",
+        reason=None,
+        build_id=opened.build_id,
+        value_check_target_id=None
+        if compute is None
+        else compute.value_check_target_id,
+        supplier_party_id=None if compute is None else compute.supplier_party_id,
+        from_month=month_name_of(first),
+        to_month=month_name_of(last),
+        row_count=row_count,
+        kept_targets=len(keep_ids),
+        dropped_targets=len(work.dropped),
+        waiting_targets=waiting,
+        read_seconds=read_seconds,
+        compute_seconds=compute_seconds,
+    )

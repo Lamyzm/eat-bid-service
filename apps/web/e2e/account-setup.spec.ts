@@ -8,7 +8,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { meV1Operations } from '@eatbid/contracts/api/v1/me';
 
-const WEB_ORIGIN = 'http://127.0.0.1:3147';
+const WEB_ORIGIN = `http://127.0.0.1:${process.env.EATBID_AUTH_E2E_WEB_PORT ?? '3147'}`;
 /** 이 스위트는 공고 화면을 열지 않는다. 복귀 경로가 보존되는지만 URL과 링크로 확인한다. */
 const AUCTION_PATH = '/auctions/5796468';
 const ENCODED_AUCTION_PATH = encodeURIComponent(AUCTION_PATH);

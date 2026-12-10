@@ -61,6 +61,8 @@ LEARNED_PICK_MUTEX_TEMPLATES = (
     "learned-pick-model-import",
     "learned-pick-train-model",
 )
+# 운영자 확인 대상 재생(예약)과 연구 달별 모형 보관(운영자)이다(ADR 0090 결정 6·8). 어떤 수집 DAG도 task로 갖지 않는다(#471).
+VALUE_CHECK_COMMANDS = ("value-check-replay", "value-check-model-archive")
 PYTHON_ENTRYPOINT_TEMPLATES = ("discover", "replay")
 # 피크 월 창의 `TOT_CNT` 실측 약 17,000에 여유를 둔 상한이다. discover는 `total_count`가
 # page size × page budget을 넘으면 창을 거부하므로 그 곱이 이 값 아래로 내려가면 월 백필이 막힌다.
@@ -190,7 +192,8 @@ def test_product와_base_render가_kind_구성을_유지한다(
     # 자물쇠 풀기는 2026-10-16에 더했다 — 재시작이 죽인 단계가 mutex를 놓지 않아 수집이 35시간 멈췄다(EAT-361, ADR 0069).
     # 학습 맞춤 값은 2026-12-06에 더했다 — 켜진 업체의 마감 전 공고 값을 저녁 두 번 만든다(#255, ADR 0076).
     # 학습 맞춤 학습은 2026-12-10에 더했다 — 개찰 달 모형을 매달 3일 새벽 운영에서 배운다(#284, ADR 0076 결정 4).
-    assert manifests.kinds.count("CronWorkflow") == 13
+    # 확인 대상 재생은 2026-12-10에 더했다 — 운영자가 넣은 업체의 지난 12달 성적을 몇 분 안에 낸다(#471, ADR 0090).
+    assert manifests.kinds.count("CronWorkflow") == 14
     # migration(schema)과 db-provisioning(권한) 둘뿐이다. 여기를 늘리기 전에 새 Job이 왜 hook이어야
     # 하는지 먼저 답해야 한다.
     assert manifests.kinds.count("Job") == 2
@@ -286,6 +289,7 @@ def test_workflow_template가_현재_CLI와_지속_가능한_boundary를_사용�
         *OPERATOR_COMMANDS,
         *ADVANCE_COMMANDS,
         *LEARNED_PICK_COMMANDS,
+        *VALUE_CHECK_COMMANDS,
     )
     assert "replay" in templates
     assert "marts" in templates
@@ -448,6 +452,7 @@ def test_cron_workflow는_활성이고_pipeline만_schedule한다(
             "eatbid-lock-release",
             "eatbid-learned-pick-values",
             "eatbid-learned-pick-train",
+            "eatbid-value-check-replay",
         }
     ]
     assert {_metadata(cron)["name"] for cron in cron_workflows} == {
@@ -1934,7 +1939,8 @@ def test_migration은_sync_wave_1_hook이고_유한하며_secret_DATABASE_URL만
     )
     assert "argocd.argoproj.io/sync-wave" not in postgres_annotations
     spec = _spec(job)
-    assert spec["activeDeadlineSeconds"] == 600
+    # 잠금 재시도 마감 55분 + 마지막 적용·시드 여유(ADR 0091). 근거는 test_db_provisioning_contract가 함께 고정한다.
+    assert spec["activeDeadlineSeconds"] == 3900
     assert spec["backoffLimit"] == 1
     pod_spec = _mapping(_mapping(_mapping(spec["template"])["spec"])["containers"][0])
     assert re.fullmatch(
@@ -2388,6 +2394,85 @@ def test_학습_맞춤_학습_예약은_매달_3일_새벽_learn_꼴로_학습�
     limit_gib = _memory_gib(_mapping(resources["limits"])["memory"])
     request_gib = _memory_gib(_mapping(resources["requests"])["memory"])
     assert request_gib <= limit_gib <= 16
+
+
+def _cron_minutes(field: str) -> set[int]:
+    """cron 분 칸 하나를 실제 분 집합으로 편다. `*`, `a-b`, `/n`, 쉼표 목록만 쓰므로 그것만 읽는다."""
+    minutes: set[int] = set()
+    for part in field.split(","):
+        base, _, step = part.partition("/")
+        if base == "*":
+            first, last = 0, 59
+        elif "-" in base:
+            first, last = (int(value) for value in base.split("-"))
+        else:
+            first = last = int(base)
+            if step:
+                last = 59
+        minutes.update(range(first, last + 1, int(step) if step else 1))
+    return minutes
+
+
+def test_확인_대상_재생_예약은_5분마다_다른_예약과_다른_분에_mart_mutex를_낮은_우선순위로_잡는다(
+    manifests: ManifestSet,
+) -> None:
+    """왜: 재생은 지난 18달 core를 한 스냅숏으로 읽으므로 다른 전량 읽기와 같은 mutex를 잡아야 한다. 운영자 확인용이라 같은 mutex를
+    기다릴 때 고객 화면이 보는 mart와 값이 먼저다. 5분마다 돌므로 다른 예약과 같은 분에 시작하면 매번 부딪친다(ADR 0090 결정 8)."""
+    cron = manifests.named("CronWorkflow", "eatbid-value-check-replay")
+    spec = _spec(cron)
+    assert spec["schedules"] == ["2-59/5 * * * *"]
+    assert spec["timezone"] == "Asia/Seoul"
+    assert spec["suspend"] is False
+    assert spec["concurrencyPolicy"] == "Forbid"
+    workflow_spec = _mapping(spec["workflowSpec"])
+    assert _mapping(workflow_spec["workflowTemplateRef"])["name"] == "eatbid-dataplane"
+    assert workflow_spec["entrypoint"] == "value-check-replay"
+    assert isinstance(workflow_spec["activeDeadlineSeconds"], int)
+    priorities = {
+        str(_metadata(item)["name"]): _mapping(_spec(item)["workflowSpec"]).get("priority")
+        for item in manifests.of_kind("CronWorkflow")
+    }
+    for other in ("eatbid-history-marts", "eatbid-learned-pick-values", "eatbid-replay-advance"):
+        assert workflow_spec["priority"] < priorities[other], other
+
+    minutes = {
+        str(_metadata(item)["name"]): {
+            minute
+            for schedule in _sequence(_spec(item)["schedules"])
+            for minute in _cron_minutes(str(schedule).split()[0])
+        }
+        for item in manifests.of_kind("CronWorkflow")
+    }
+    mine = minutes.pop("eatbid-value-check-replay")
+    assert len(mine) == 12
+    for name, other in minutes.items():
+        assert mine.isdisjoint(other), name
+
+    templates = _templates(manifests.workflow_template("eatbid-dataplane"))
+    for name in VALUE_CHECK_COMMANDS:
+        template = templates[name]
+        mutexes = [
+            _mapping(item) for item in _sequence(_mapping(template["synchronization"])["mutexes"])
+        ]
+        assert mutexes == [{"name": "eatbid-mart-build"}], name
+        for candidate in templates.values():
+            dag = candidate.get("dag")
+            if dag is None:
+                continue
+            task_templates = [
+                _mapping(task)["template"] for task in _sequence(_mapping(dag)["tasks"])
+            ]
+            assert name not in task_templates, name
+        container = _mapping(template["container"])
+        command = str(_sequence(container["args"])[0])
+        argv = _render_shell_argv(command, SAMPLE_STAGE_ENV)
+        assert argv[0:2] == ["eatbid", name]
+        parsed = build_parser().parse_args(argv[1:])
+        assert parsed.build_sha == SAMPLE_STAGE_ENV["BUILD_SHA"]
+        declared = {
+            str(item["name"]) for item in _sequence(container["env"]) if isinstance(item, Mapping)
+        }
+        assert set(SHELL_VARIABLE.findall(command)) - {"BUILD_SHA"} <= declared
 
 
 def test_DAG_task는_부르는_template의_input을_하나도_빠뜨리지_않는다(
