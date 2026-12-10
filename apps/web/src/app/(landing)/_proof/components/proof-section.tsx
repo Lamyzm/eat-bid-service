@@ -20,6 +20,7 @@ export function ProofSection() {
     <div className='bg-surface'>
       <PageFrame
         labelledBy='proof-title'
+        width='wide'
         slot='landing-proof'
         className='pt-0 pb-12 md:pt-0 md:pb-14 lg:pt-0'
       >
