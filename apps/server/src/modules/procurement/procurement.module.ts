@@ -14,6 +14,7 @@ import type { LearnedPickDesignationStore } from "./application/learned-pick-des
 import type { NumberLinkStore } from "./application/number-link-store";
 import { LearnedPickModule } from "./learned-pick.module";
 import { BusinessAreaModule } from "./business-area.module";
+import { ValueCheckModule } from "./value-check.module";
 import { DecideMorningHabitPick } from "./application/decide-morning-habit-pick";
 import type { MorningHabitReader } from "./application/morning-habit-reader";
 import { CheckAuctionAmountAccess } from "../entitlement/application/auction-amount-access";
@@ -395,7 +396,14 @@ const findMyBidObservationsProvider = {
 
 @Module({
   // 금액 화면 셋이 공고 배정 판정을 받는다(ADR 0071 결정 9).
-  imports: [OperatorFirmModule, LearnedPickModule, BusinessAreaModule, EntitlementModule, BusinessEatObservationModule],
+  imports: [
+    OperatorFirmModule,
+    LearnedPickModule,
+    BusinessAreaModule,
+    ValueCheckModule,
+    EntitlementModule,
+    BusinessEatObservationModule,
+  ],
   controllers: [
     AnalysisController,
     FloorLinesController,

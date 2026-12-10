@@ -8,7 +8,7 @@
  * 그 판정과 뒤이은 사실 조회가 서로 다른 시점을 보면 권한과 자료가 어긋난 응답이 만들어지기 때문이다.
  */
 import type { TransactionHandle } from "../../../platform/database/unit-of-work";
-import type { RegisteredBusinessRecord } from "./account-repository";
+import type { RegisteredBusinessRecord, RegisteredSupplierEvidence } from "./account-repository";
 
 /**
  * 네 결과를 값으로 구분한다. 없는 등록과 남의 워크스페이스 등록을 합치면 화면이 "권한 없음"과 "없는
@@ -33,4 +33,13 @@ export interface RegisteredBusinessReader {
    * 등록의 기준까지 사라진다.
    */
   list(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly RegisteredBusinessRecord[]>;
+}
+
+/**
+ * 등록하지 않은 번호를 등록 사업자와 같은 규칙으로 업체에 대조한다. 운영자 확인 대상(ADR 0090 결정 8)이 부른다. 등록 reader port에
+ * 메서드를 더하지 않고 따로 두는 까닭은 소비자가 다르기 때문이다 — 등록 판정을 쓰는 모듈들이 이 대조를 알 필요가 없다.
+ */
+export interface BusinessNumberSupplierReader {
+  /** `businessNumber`는 정규화된 열 자리다. 번호가 업체 둘을 가리키면 `evidence-conflict`다. */
+  supplierOf(snapshot: TransactionHandle, businessNumber: string): Promise<RegisteredSupplierEvidence>;
 }

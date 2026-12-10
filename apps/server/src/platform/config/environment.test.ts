@@ -32,6 +32,7 @@ describe("운영 environment", () => {
       databaseUrl: "postgres://eatbid_api:test-only@127.0.0.1:5432/eatbid_test",
       // 인증 값이 하나도 없는 배포는 인증을 켜지 않은 배포다. 공개 read는 그대로 동작한다.
       auth: null,
+      extensionMinimumVersion: null,
     });
   });
 
@@ -48,6 +49,7 @@ describe("운영 environment", () => {
       buildSha: "a".repeat(40),
       databaseUrl: "postgres://eatbid_api:secret@postgres:5432/eatbid",
       auth: null,
+      extensionMinimumVersion: null,
     });
   });
 
@@ -81,6 +83,15 @@ const authSource = {
   GOOGLE_CLIENT_ID: "client-id",
   GOOGLE_CLIENT_SECRET: "client-secret",
 } as const;
+
+describe("확장 최소 버전 스위치", () => {
+  test("값이 없으면 꺼짐(null)이고 크롬 manifest 꼴만 받는다", async () => {
+    const { parseEnvironment } = await import("./environment");
+    const base = { NODE_ENV: "test", DATABASE_URL: "postgres://eatbid_api:test-only@127.0.0.1:5432/eatbid_test" };
+    expect(parseEnvironment({ ...base, EXTENSION_MINIMUM_VERSION: "0.2.0" }).extensionMinimumVersion).toBe("0.2.0");
+    expect(() => parseEnvironment({ ...base, EXTENSION_MINIMUM_VERSION: "v0.2" })).toThrow();
+  });
+});
 
 describe("인증 environment", () => {
   test("네 값이 모두 있을 때만 인증 설정이 존재한다", async () => {

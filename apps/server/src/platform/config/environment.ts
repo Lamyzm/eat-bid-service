@@ -3,6 +3,7 @@
  * 않도록 여기서 끊는다.
  */
 import { z } from "zod";
+import { extensionVersionTextSchema } from "@eatbid/contracts";
 import {
   milliseconds,
   payloadByteLimit,
@@ -50,6 +51,12 @@ export interface Environment {
   readonly buildSha: string;
   readonly databaseUrl: string;
   readonly auth: AuthEnvironment | null;
+  /**
+   * 이 버전 미만의 브라우저 확장은 값을 묻지 못하고 업데이트 안내만 본다(#488). null이면 스위치가 꺼져 모든 버전을 받는다. 배포
+   * 설정(infra의 server env) 한 줄로 켜는 운영 스위치라 코드 상수로 두지 않는다 — 옛 확장이 사고를 내면 새 server 이미지를 만들지 않고
+   * 막아야 한다.
+   */
+  readonly extensionMinimumVersion: string | null;
 }
 
 type EnvironmentSource = Readonly<Record<string, string | undefined>>;
@@ -73,6 +80,7 @@ const sourceSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   EATBID_DEV_LOGIN: z.enum(["true", "false"]).optional(),
+  EXTENSION_MINIMUM_VERSION: extensionVersionTextSchema.optional(),
 }).passthrough();
 
 /**
@@ -224,6 +232,7 @@ export function parseEnvironment(source: EnvironmentSource): Environment {
     buildSha,
     databaseUrl: parseDatabaseUrl(parsed.DATABASE_URL),
     auth: parseAuth(parsed, parsed.NODE_ENV, devLoginEnabled),
+    extensionMinimumVersion: parsed.EXTENSION_MINIMUM_VERSION ?? null,
   });
 }
 

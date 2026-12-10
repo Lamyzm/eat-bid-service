@@ -51,6 +51,31 @@ const CHEONGSOL = { firm: '청솔푸드', brno: '900-00-00016' };
 const OTTOGI = { firm: '오뚜기축산', brno: '900-00-00035' };
 const isValueOrList = (request: { path: string }) => BUSINESSES_PATH.test(request.path) || VALUE_PATH.test(request.path);
 
+test('서버가 이 확장 버전을 막으면 업데이트 안내만 보이고 세션·등록 목록·값 요청을 하나도 보내지 않는다', async () => {
+  const control = await browser.context.newPage();
+  // 로그인한 사용자도 막힌다. 막힘은 세션보다 먼저다.
+  await control.goto(`${siteOrigin}/login`);
+  await control.request.get(`${siteOrigin}/__minimum?version=99.0.0`);
+  const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702470-0' });
+  const panel = await openPanelFor(browser, eat);
+
+  await expect(panel.getByTestId('panel-update')).toHaveText('새 버전 받기');
+  await expect(panel.getByTestId('panel-message')).toHaveText('새 버전이 필요해요');
+  await expect(panel.getByTestId('panel-value')).toHaveCount(0);
+  expect(await fakeServerRequests(panel, siteOrigin)).toEqual([]);
+  // 시험 확장은 스토어에서 받을 수 없다. 누르면 받지 못했다는 안내가 보이고 단추는 다시 누를 수 있다.
+  await panel.getByTestId('panel-update').click();
+  await expect(panel.getByTestId('panel-update-note')).toBeVisible();
+  await expect(panel.getByTestId('panel-update')).toBeEnabled();
+
+  // 스위치를 끄면 같은 패널이 다시 모을 때 값으로 돌아온다.
+  await control.request.get(`${siteOrigin}/__minimum`);
+  await panel.reload();
+  await expect(panel.getByTestId('panel-percent')).toHaveText('88.463%');
+  await control.goto(`${siteOrigin}/logout`);
+  await Promise.all([control.close(), panel.close(), eat.close()]);
+});
+
 test('사이트에 로그인하지 않았으면 로그인 안내만 보이고 등록 목록과 값 요청을 보내지 않는다', async () => {
   const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702470-0' });
   const panel = await openPanelFor(browser, eat);

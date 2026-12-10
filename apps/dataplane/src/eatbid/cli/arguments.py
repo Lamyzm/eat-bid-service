@@ -51,6 +51,17 @@ def collection_date(value: str) -> date:
         raise argparse.ArgumentTypeError("date must be a real calendar date") from error
 
 
+def award_month(value: str) -> str | None:
+    """`YYYY-MM` 개찰 달. 빈 값은 "주지 않음"이다 — exec 형식 template은 빈 매개변수를 인자에서 뺄 수 없어 빈 글로 넘긴다."""
+    if value == "":
+        return None
+    if len(value) != 7 or value[4] != "-" or not (value[:4] + value[5:]).isdigit():
+        raise argparse.ArgumentTypeError("award month must be YYYY-MM")
+    if not 1 <= int(value[5:]) <= 12:
+        raise argparse.ArgumentTypeError("award month must be a real month")
+    return value
+
+
 def positive_id(value: str) -> int:
     if not value.isascii() or not value.isdecimal() or value.startswith("0"):
         raise argparse.ArgumentTypeError("must be a positive ASCII decimal")
@@ -139,6 +150,9 @@ def build_parser(command_names: Iterable[str]) -> argparse.ArgumentParser:
             "close-stalled-run",
             "learned-pick-values",
             "learned-pick-model-import",
+            "learned-pick-train",
+            "value-check-replay",
+            "value-check-model-archive",
         }:
             add_common_arguments(command)
 
@@ -267,7 +281,9 @@ def build_parser(command_names: Iterable[str]) -> argparse.ArgumentParser:
     close_stalled.add_argument("--run-id", required=True, type=UUID)
     # 무엇이 참인지는 확인한 사람이 말한다. 멎은 run이 전부 실패인 것은 아니다 — 일이 실제로 끝났는데
     # 닫는 코드가 없던 시절의 유물도 같은 모양으로 남는다.
-    close_stalled.add_argument("--outcome", required=True, choices=("published", "failed"))
+    close_stalled.add_argument(
+        "--outcome", required=True, choices=("published", "failed")
+    )
     close_stalled.add_argument(
         "--failure-category", default=None, choices=sorted(OPERATOR_CLOSE_CATEGORIES)
     )
@@ -323,4 +339,29 @@ def build_parser(command_names: Iterable[str]) -> argparse.ArgumentParser:
     learned_import.add_argument("--built-at", required=True, type=aware_datetime)
     learned_import.add_argument("--as-of", required=True, type=aware_datetime)
     learned_import.add_argument("--result-dir", type=Path, default=None)
+
+    # 예약 entrypoint다(ADR 0076 결정 4, #284). 개찰 달은 `--as-of`의 서울 달이 기본이고, 배포 직후 손으로 돌릴 때만 준다.
+    # `--built-at`이 비면 명령이 시작 시각을 쓴다 — `learn` 꼴 이미지에는 셸과 `date`가 없어 template이 시각을 만들 수 없다.
+    # `--build-sha`도 같은 까닭으로 비울 수 있다 — 비면 이미지가 구운 `BUILD_SHA`를 명령이 읽는다(그 꼴은 `$BUILD_SHA`를 펼칠 셸이 없다).
+    learned_train = commands["learned-pick-train"]
+    learned_train.add_argument("--build-sha", type=build_sha, default=None)
+    learned_train.add_argument("--as-of", required=True, type=aware_datetime)
+    learned_train.add_argument("--built-at", type=aware_datetime, default=None)
+    learned_train.add_argument("--award-month", default=None, type=award_month)
+    learned_train.add_argument("--result-dir", type=Path, default=None)
+
+    # 예약 entrypoint다(ADR 0090 결정 8). 대기 줄·입력 발행은 app·원장에서 명령이 고르므로 인자로 받지 않는다. `--as-of`가 재생할
+    # 지난 12달의 기준이다(그 시각이 든 KST 달은 빼고 끝난 달만).
+    value_replay = commands["value-check-replay"]
+    value_replay.add_argument("--build-sha", required=True, type=build_sha)
+    value_replay.add_argument("--built-at", required=True, type=aware_datetime)
+    value_replay.add_argument("--as-of", required=True, type=aware_datetime)
+    value_replay.add_argument("--result-dir", type=Path, default=None)
+
+    # 운영자 entrypoint다(ADR 0090 결정 6). 운영 DB 쓰기라 사람이 정한 뒤에만 부른다.
+    value_archive = commands["value-check-model-archive"]
+    value_archive.add_argument("--build-sha", required=True, type=build_sha)
+    value_archive.add_argument("--built-at", required=True, type=aware_datetime)
+    value_archive.add_argument("--as-of", required=True, type=aware_datetime)
+    value_archive.add_argument("--result-dir", type=Path, default=None)
     return parser

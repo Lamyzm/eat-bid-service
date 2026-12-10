@@ -1,18 +1,32 @@
-/* 위 머리 높이, 머리와 화면 틀의 가운데 정렬, 전역 상세 위치만 소유한다. 화면 데이터는 route에 남는다. */
+/* 위 머리 높이, 머리·바닥글과 화면 틀의 가운데 정렬, 전역 상세 위치만 소유한다. 화면 데이터는 route에 남는다. */
 /* 이 파일은 globals.css와 따로 컴파일되므로 폭 경계 이름(@variant md·xl)을 쓰려면 원천을 참조해야 한다.
    @reference는 값만 읽고 CSS를 다시 내보내지 않는다. 폭 숫자를 여기에 적지 않는다(EAT-154). */
 @reference '../../styles/tokens/breakpoints.css';
 
 /* 위 머리 높이의 유일한 원천이다(시안 결과 v6: 안쪽 68px + 아래 선 1px). 화면의 sticky 자리들이 이 값 아래에 붙는다. */
-[data-workspace-shell] { --workspace-header-height: 69px; }
-[data-slot='workspace-header'] { height: var(--workspace-header-height); }
-[data-slot='workspace-columns'] { display: flex; align-items: flex-start; min-width: 0; }
-[data-slot='workspace-page'] { flex: 1; min-width: 0; }
-[data-slot='workspace-columns'] > [data-dock-host='panel'] { display: none; }
+[data-workspace-shell] {
+  --workspace-header-height: 69px;
+}
+[data-slot='workspace-header'] {
+  height: var(--workspace-header-height);
+}
+[data-slot='workspace-columns'] {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+}
+[data-slot='workspace-page'] {
+  flex: 1;
+  min-width: 0;
+}
+[data-slot='workspace-columns'] > [data-dock-host='panel'] {
+  display: none;
+}
 
 /* 머리 안쪽과 화면 틀(PageFrame)은 같은 이름 붙은 폭에서 멈추고 창 가운데에 선다. 둘이 같은 폭·같은 좌우 여백이라 로고와
    화면 제목의 왼쪽 끝이 한 세로줄이다. 가운데 정렬은 여기 한 곳만 정한다 — 화면이 mx-auto로 틀을 다시 짓지 않는다(#240). */
 [data-slot='workspace-header-inner'],
+[data-slot='site-footer-inner'],
 [data-page-frame] {
   max-width: var(--container-page);
   margin-inline: auto;
@@ -21,16 +35,26 @@
 /* 차트가 같은 DOM 자리를 유지한 채 전체보기를 요청한다. 업무 route 이름을 읽거나 별도 셸을
    복제하지 않는다. display:none은 탐색과 도구를 키보드·접근성 트리에서도 제외한다(EAT-214). */
 html:has([data-workspace-fullscreen='true']),
-body:has([data-workspace-fullscreen='true']) { overflow: hidden; }
-[data-workspace-shell]:has([data-workspace-fullscreen='true']) [data-slot='workspace-header'] { display: none; }
+body:has([data-workspace-fullscreen='true']) {
+  overflow: hidden;
+}
+[data-workspace-shell]:has([data-workspace-fullscreen='true']) [data-slot='workspace-header'],
+[data-workspace-shell]:has([data-workspace-fullscreen='true']) [data-slot='site-footer'] {
+  display: none;
+}
 [data-workspace-shell]:has([data-workspace-fullscreen='true']) {
-  height: 100dvh; min-height: 0; margin: 0; border-radius: 0;
+  height: 100dvh;
+  min-height: 0;
+  margin: 0;
+  border-radius: 0;
 }
 [data-workspace-shell]:has([data-workspace-fullscreen='true']) [data-slot='workspace-columns'] {
-  height: 100dvh; min-height: 0;
+  height: 100dvh;
+  min-height: 0;
 }
 [data-workspace-shell]:has([data-workspace-fullscreen='true']) [data-dock-host='panel'] {
-  top: 0; height: 100dvh;
+  top: 0;
+  height: 100dvh;
 }
 /* 보조 패널이 본문 옆에 고정되는 xl 경계다. 같은 경계를 useWideWorkspace가 matchMedia로 읽어
    그 아래에서는 같은 내용을 Sheet로 연다. 둘이 어긋나면 패널이 두 번 그려지거나 아예 안 그려진다. */
@@ -41,17 +65,34 @@ body:has([data-workspace-fullscreen='true']) { overflow: hidden; }
     height: calc(100dvh - var(--workspace-header-height));
     flex-shrink: 0;
   }
-  [data-slot='workspace-columns'] > [data-dock-host='panel']:has([data-slot='responsive-dock']:not([hidden])) {
-    display: block; width: 320px; border-left: 1px solid var(--border); background: var(--background);
+  [data-slot='workspace-columns']
+    > [data-dock-host='panel']:has([data-slot='responsive-dock']:not([hidden])) {
+    display: block;
+    width: 320px;
+    border-left: 1px solid var(--border);
+    background: var(--background);
   }
   /* Activity가 보관하는 portal mount에도 높이를 전달해야 긴 명단이 문서 전체를 늘리지 않는다. */
-  [data-slot='workspace-columns'] > [data-dock-host='panel'] > div { height: 100%; min-height: 0; }
-  [data-dock-host='panel'] [data-slot='responsive-dock'] {
-    width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain;
-    border: 0; border-radius: 0; background: var(--background);
+  [data-slot='workspace-columns'] > [data-dock-host='panel'] > div {
+    height: 100%;
+    min-height: 0;
   }
-  [data-dock-host='panel'] [data-slot='responsive-dock'][hidden] { display: none; }
+  [data-dock-host='panel'] [data-slot='responsive-dock'] {
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 0;
+    background: var(--background);
+  }
+  [data-dock-host='panel'] [data-slot='responsive-dock'][hidden] {
+    display: none;
+  }
   [data-dock-host='panel'] [data-slot='responsive-dock'] > header {
-    position: sticky; top: 0; z-index: 10; background: var(--background);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--background);
   }
 }
