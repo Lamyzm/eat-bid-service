@@ -1,3 +1,10 @@
+/**
+ * @module 책임: 서버 DB 역할이 정확한 migration과 최소 권한(core·mart 읽기, app 쓰기, 수집 관제 표 넷 읽기만)을 갖췄는지 probe마다 판정한다.
+ *
+ * 권한 계약의 저작자는 `infra/base/db-provisioning.sql`이고 이 파일은 그 결과를 거꾸로 검사한다. 넓히는 GRANT를 더할 때는
+ * 먼저 이 검사를 "있어도 없어도 통과"로 넓힌 서버를 배포하고, GRANT는 그다음 릴리스에 낸다(ADR 0092 결정 6). 같은 릴리스에
+ * 실으면 provisioning Job(sync wave 2)이 옛 서버 파드(wave 3에서야 바뀜)를 준비 아님으로 만든다 — 옛 검사는 새 권한을 거부한다.
+ */
 import {
   expectedMigration,
   expectedMigrationInstant,
@@ -35,6 +42,7 @@ export type ReadinessRow = Readonly<{
   can_create_mart: boolean;
   can_create_app: boolean;
   can_create_ingest: boolean;
+  can_create_monitoring: boolean;
   can_create_drizzle: boolean;
   can_create_public: boolean;
   owns_relevant_objects: boolean;
@@ -45,7 +53,7 @@ export type ReadinessRow = Readonly<{
   has_required_app_table_privileges: boolean;
   has_forbidden_app_table_privilege: boolean;
   has_sequence_privilege: boolean;
-  has_ingest_table_privilege: boolean;
+  has_forbidden_observation_table_privilege: boolean;
   can_read_migrations: boolean;
   has_forbidden_drizzle_table_privilege: boolean;
   has_public_table_privilege: boolean;
@@ -87,25 +95,26 @@ const readinessQuery = sql`
     has_schema_privilege(current_user, 'mart', 'CREATE') as can_create_mart,
     has_schema_privilege(current_user, 'app', 'CREATE') as can_create_app,
     has_schema_privilege(current_user, 'ingest', 'CREATE') as can_create_ingest,
+    has_schema_privilege(current_user, 'monitoring', 'CREATE') as can_create_monitoring,
     has_schema_privilege(current_user, 'drizzle', 'CREATE') as can_create_drizzle,
     has_schema_privilege(current_user, 'public', 'CREATE') as can_create_public,
     exists (
       select 1
       from pg_class relation
       join pg_namespace namespace on namespace.oid = relation.relnamespace
-      where namespace.nspname in ('core', 'mart', 'app', 'ingest', 'drizzle', 'public')
+      where namespace.nspname in ('core', 'mart', 'app', 'ingest', 'monitoring', 'drizzle', 'public')
         and relation.relowner = role.oid
     ) or exists (
       select 1
       from pg_proc routine
       join pg_namespace namespace on namespace.oid = routine.pronamespace
-      where namespace.nspname in ('core', 'mart', 'app', 'ingest', 'drizzle', 'public')
+      where namespace.nspname in ('core', 'mart', 'app', 'ingest', 'monitoring', 'drizzle', 'public')
         and routine.proowner = role.oid
     ) or exists (
       select 1
       from pg_type owned_type
       join pg_namespace namespace on namespace.oid = owned_type.typnamespace
-      where namespace.nspname in ('core', 'mart', 'app', 'ingest', 'drizzle', 'public')
+      where namespace.nspname in ('core', 'mart', 'app', 'ingest', 'monitoring', 'drizzle', 'public')
         and owned_type.typowner = role.oid
     ) as owns_relevant_objects,
     not exists (
@@ -186,28 +195,32 @@ const readinessQuery = sql`
       select 1
       from pg_class relation
       join pg_namespace namespace on namespace.oid = relation.relnamespace
-      where namespace.nspname in ('core', 'mart', 'app', 'ingest', 'drizzle', 'public')
+      where namespace.nspname in ('core', 'mart', 'app', 'ingest', 'monitoring', 'drizzle', 'public')
         and relation.relkind = 'S'
         and has_sequence_privilege(current_user, relation.oid, 'USAGE,SELECT,UPDATE')
     ) as has_sequence_privilege,
+    -- 수집 관제(ADR 0092 결정 6)가 읽는 네 표의 SELECT만 허용한다. 그 밖의 ingest·monitoring 표는 SELECT도, 네 표에도 쓰기는 거부한다.
+    -- raw 관측·정규화 본문은 서버가 읽을 이유가 없고 쓰기는 수집기·감시 평가기의 몫이다.
     exists (
       select 1
       from pg_class relation
       join pg_namespace namespace on namespace.oid = relation.relnamespace
-      where namespace.nspname = 'ingest'
+      where namespace.nspname in ('ingest', 'monitoring')
         and relation.relkind in ('r', 'p', 'v', 'm', 'f')
         and (
-          has_table_privilege(
-            current_user,
-            relation.oid,
-            'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'
-          )
-          or has_any_column_privilege(current_user, relation.oid, 'SELECT')
+          has_table_privilege(current_user, relation.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
           or has_any_column_privilege(current_user, relation.oid, 'INSERT')
           or has_any_column_privilege(current_user, relation.oid, 'UPDATE')
           or has_any_column_privilege(current_user, relation.oid, 'REFERENCES')
+          or (namespace.nspname, relation.relname) not in (
+              ('ingest', 'collection_source'), ('ingest', 'run'), ('monitoring', 'violation'), ('monitoring', 'round')
+            )
+            and (
+              has_table_privilege(current_user, relation.oid, 'SELECT')
+              or has_any_column_privilege(current_user, relation.oid, 'SELECT')
+            )
         )
-    ) as has_ingest_table_privilege,
+    ) as has_forbidden_observation_table_privilege,
     has_table_privilege(current_user, 'drizzle.__drizzle_migrations', 'SELECT')
       as can_read_migrations,
     exists (
@@ -289,12 +302,14 @@ function isLeastPrivilegeReady(row: ReadinessRow | undefined): boolean {
     && row.can_use_core
     && row.can_use_mart
     && row.can_use_app
-    && !row.can_use_ingest
+    // ingest·monitoring USAGE는 있어도 없어도 된다. 이 검사가 먼저 배포돼 있어야 다음 릴리스의 수집 관제 GRANT가 서버 파드를
+    // 준비 아님으로 만들지 않는다(ADR 0092 결정 6). 권한이 없는 동안은 관제 조회만 503이다.
     && row.can_use_drizzle
     && !row.can_create_core
     && !row.can_create_mart
     && !row.can_create_app
     && !row.can_create_ingest
+    && !row.can_create_monitoring
     && !row.can_create_drizzle
     && !row.can_create_public
     && !row.owns_relevant_objects
@@ -305,7 +320,7 @@ function isLeastPrivilegeReady(row: ReadinessRow | undefined): boolean {
     && row.has_required_app_table_privileges
     && !row.has_forbidden_app_table_privilege
     && !row.has_sequence_privilege
-    && !row.has_ingest_table_privilege
+    && !row.has_forbidden_observation_table_privilege
     && row.can_read_migrations
     && !row.has_forbidden_drizzle_table_privilege
     && !row.has_public_table_privilege;

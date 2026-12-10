@@ -171,7 +171,8 @@ test('탭 제목은 화면 이름 뒤에 사이트 이름을 붙이고 화면을
   await expect(page).toHaveTitle('이용약관 | eatbid');
   await page.getByRole('contentinfo').getByRole('link', { name: '개인정보처리방침' }).click();
   await expect(page).toHaveTitle('개인정보처리방침 | eatbid');
-  expect(await page.locator('title').count()).toBe(1);
+  // 화면을 옮기는 동안 앞 화면의 title이 잠깐 남으므로 한 번 세지 않고 다시 세며 기다린다. 그림 안 title은 문서 제목이 아니다.
+  await expect(page.locator('title:not(svg title)')).toHaveCount(1);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     'href',
     'https://eatbid.net/privacy'
@@ -183,7 +184,9 @@ test('탭 제목은 화면 이름 뒤에 사이트 이름을 붙이고 화면을
   );
 });
 
-test('업무 화면도 저마다 탭 제목을 내고 루트의 공유 그림은 그대로 물려받는다(#569)', async ({ page }) => {
+test('업무 화면도 저마다 탭 제목을 내고 루트의 공유 그림은 그대로 물려받는다(#569)', async ({
+  page
+}) => {
   await page.goto(`/auctions/${SUCCESS_AUCTION_ID}`);
   await expect(page).toHaveTitle('공고 | eatbid');
   // 업무 화면은 제목만 내므로 루트의 공유 그림이 그대로 남는다.
