@@ -15,6 +15,7 @@ import {
   retryDelayMilliseconds,
   shouldRetryRead
 } from '@/shared/lib/request-failure';
+import { queryFreshness } from '@/shared/lib/time-policy';
 
 /**
  * Query·Mutation meta에는 아무것도 싣지 않는다. 2026-12-10까지 있던 켜는 표시(`errorPresentation: 'toast'`)는 켠 쿼리가 0곳인
@@ -31,8 +32,6 @@ export interface QueryClientResolverOptions {
   readonly isServer: boolean;
   readonly ports: QueryClientPorts;
 }
-
-const QUERY_STALE_TIME_MILLISECONDS = 60_000;
 
 /**
  * 실패는 보고만 하고 화면에 알리지 않는다.
@@ -57,7 +56,7 @@ export function createQueryClient(ports: QueryClientPorts): QueryClient {
     }),
     defaultOptions: {
       queries: {
-        staleTime: QUERY_STALE_TIME_MILLISECONDS,
+        staleTime: queryFreshness.standard,
         retry: shouldRetryRead,
         retryDelay: retryDelayMilliseconds
       },

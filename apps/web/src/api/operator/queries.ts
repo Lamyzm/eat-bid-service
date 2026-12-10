@@ -1,6 +1,7 @@
 /** @module 책임: 운영자 업체 검색·고객 목록·사업장 지역 query key와 queryOptions를 소유한다(#251·#384·#482). */
 import { queryOptions } from '@tanstack/react-query';
 
+import { queryFreshness } from '@/shared/lib/time-policy';
 import type { ContractRequest } from '../_transport/request-contract';
 import { getOperatorBusinessAreasWith, listOperatorUnsetBusinessesWith } from './business-areas';
 import { listOperatorCustomersWith, type OperatorCustomerListInput } from './customers';
@@ -31,8 +32,7 @@ export function createOperatorQueries(request: ContractRequest) {
       return queryOptions({
         queryKey: operatorQueryKeys.firmSearch(q),
         queryFn: ({ signal }) => searchOperatorFirmsWith(request, { q, signal }),
-        // 업체 이름과 최근 명단은 하루에 몇 번 바뀌는 관측이다. 같은 검색어를 되돌아 칠 때 다시 묻지 않는다.
-        staleTime: 5 * 60_000
+        staleTime: queryFreshness.firmSearch
       });
     },
     customerList(input: OperatorCustomerListInput) {
