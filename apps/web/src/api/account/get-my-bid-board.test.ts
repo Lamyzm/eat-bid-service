@@ -10,7 +10,7 @@ const unconfirmed: MyBidBoardV1Response = {
   asOf: '2026-10-12T00:47:00Z',
   rows: []
 };
-const ownQuery = { areaBasis: 'business', include: ['morning-habit'] };
+const ownQuery = { areaBasis: 'business', include: ['morning-habit', 'business-values'] };
 
 function requestDouble(
   inputs: unknown[],
@@ -45,7 +45,7 @@ describe('오늘 투찰 조회 adapter', () => {
     });
   });
 
-  test('품목을 고르지 않으면 사업장 지역 기준과 아침 갱신만 실어 부른다', async () => {
+  test('품목을 고르지 않으면 사업장 지역 기준과 아침 갱신·사업장 값 칸만 실어 부른다', async () => {
     const inputs: unknown[] = [];
     await getMyBidBoardWith(requestDouble(inputs), {});
     expect((inputs[0] as { query: unknown }).query).toEqual(ownQuery);
