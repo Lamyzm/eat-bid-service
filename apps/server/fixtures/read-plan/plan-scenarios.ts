@@ -35,6 +35,7 @@ import { DrizzleOpenAuctionFilterCountsReader } from "../../src/modules/procurem
 import { DrizzleOpenAuctionReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-reader";
 import { DrizzleOpenAuctionSummaryReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-summary-reader";
 import { DrizzleOperatorFirmReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
+import { DrizzleValueCheckScoreReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
 import {
   businessAreaQuery,
   DrizzleBusinessAreaReader,
@@ -328,6 +329,12 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.search({ term: { kind: "name", text: "축산" }, labelSince: samples.anchor.subtract({ hours: 24 * 365 }), limit: 20 });
       await reader.read(samples.supplierPartyId, { floorRate: floorRateOf(samples), ...windowBefore(samples, 90) });
     },
+  },
+  {
+    reader: procurement("drizzle-value-check-score-reader.ts"),
+    name: "운영자 확인 대상 성적",
+    // 확인 대상 번호는 표본에 없다. 활성 성적 build의 줄을 PK 앞 두 열로 찾는 모양만 같으면 되므로 첫 번호로 잰다.
+    run: ({ database }) => new DrizzleValueCheckScoreReader(database).readActive(1n),
   },
   {
     reader: procurement("drizzle-business-area-reader.ts"),

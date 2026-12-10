@@ -111,6 +111,8 @@ describe("canonical OpenAPI 산출물", () => {
       // 영업 상담 중인 업체를 넣는 확인 대상이다(ADR 0090 결정 8). 넣기는 목록 path의 POST, 빼기는 줄 아래 동사 이름 segment다.
       "/api/v1/operator/value-check-targets",
       "/api/v1/operator/value-check-targets/{valueCheckTargetId}/removal",
+      // 확인 대상의 다시 계산한 성적이다(#444). 운영자 업체 판이 읽는다.
+      "/api/v1/operator/value-check-targets/{valueCheckTargetId}/score",
       "/api/v1/operator/workspaces",
       "/api/v1/session",
       "/health/live",
@@ -159,6 +161,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getOperatorCustomer",
         "getOperatorFirmLedger",
         "getOrganizationAuctionLedger",
+        "getValueCheckScore",
         "grantAccountPass",
         "grantMarketSeat",
         "healthLive",

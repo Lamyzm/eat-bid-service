@@ -1,4 +1,4 @@
-/** @module 책임: v1 운영자 확인 대상 목록·넣기·빼기 operation의 semantic route와 상태별 schema를 소유한다(ADR 0090 결정 8). */
+/** @module 책임: v1 운영자 확인 대상 목록·넣기·빼기·성적 읽기 operation의 semantic route와 상태별 schema를 소유한다(ADR 0090 결정 8). */
 import { z } from "zod";
 
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
@@ -10,6 +10,7 @@ import {
   valueCheckCommandResultSchema,
   valueCheckTargetSchema,
 } from "./value-check.resource";
+import { valueCheckScoreV1ResponseSchema } from "./value-check-score.resource";
 
 /** 확인 중인 줄의 상한이다. 영업 상담 중인 업체만 넣으므로 몇십 줄이다. 넘으면 페이지를 만든다. */
 export const maxValueCheckTargets = 200;
@@ -88,12 +89,29 @@ export const operatorValueCheckV1Operations = {
     },
     problemResponses: commandProblems,
   }),
+  getValueCheckScore: defineOperation({
+    method: "get",
+    versioning: { kind: "uri", prefix: "api", version: "1" },
+    route: { resource: "operator", segments: ["value-check-targets", pathParameter("valueCheckTargetId"), "score"] },
+    operationId: "getValueCheckScore",
+    implementationOwner: "server",
+    summary: "확인 대상 업체의 활성 재생 성적을 달별 숫자와 결론 표지·영업 준비 판정으로 조회한다. 아직 성적이 없으면 없음을 결과로 돌려준다.",
+    tags: ["운영자 확인 대상"],
+    pathSchema: valueCheckTargetPathSchema,
+    querySchema: z.undefined(),
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "성적 조회 성공(성적이 아직 없으면 none)", schema: valueCheckScoreV1ResponseSchema },
+    },
+    problemResponses: { ...operatorProblems, 400: { description: "확인 대상 번호 형식 오류", schema: problemDetailsSchema } },
+  }),
 } as const;
 
 export const operatorValueCheckV1OperationRegistry = createOperationRegistry([
   operatorValueCheckV1Operations.listValueCheckTargets,
   operatorValueCheckV1Operations.addValueCheckTarget,
   operatorValueCheckV1Operations.removeValueCheckTarget,
+  operatorValueCheckV1Operations.getValueCheckScore,
 ] as const);
 
 export type ValueCheckTargetsV1Response = z.infer<typeof valueCheckTargetsV1ResponseSchema>;

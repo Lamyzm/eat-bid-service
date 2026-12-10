@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { canonicalDecimal, krw } from "@eatbid/domain";
 
 import {
   combineMonthlyIntervals,
@@ -7,9 +8,26 @@ import {
   type ValueCheckMonth,
 } from "./value-check-verdict";
 
+/** 테스트가 평평한 이름으로 적는 한 달이다. 실제 입력 모양(`ValueCheckMonth`)으로는 `month()`가 옮긴다. */
+interface FlatMonth {
+  auctionCount: number;
+  modelExpectedWins: string;
+  actualExpectedWins: string;
+  modelReplayWins: number;
+  actualReplayWins: number;
+  modelExpectedAmount: string;
+  actualExpectedAmount: string;
+  modelReplayAmount: string;
+  actualReplayAmount: string;
+  winsDifferenceLow: number;
+  winsDifferenceHigh: number;
+  amountDifferenceLow: number;
+  amountDifferenceHigh: number;
+}
+
 /** 한 달 30건, 모델 기대 3건·실제 기대 2건, 금액 차이 구간을 주어진 값으로 둔 달이다. */
-function month(overrides: Partial<ValueCheckMonth> = {}): ValueCheckMonth {
-  return {
+function month(overrides: Partial<FlatMonth> = {}): ValueCheckMonth {
+  const flat: FlatMonth = {
     auctionCount: 30,
     modelExpectedWins: "3.000000",
     actualExpectedWins: "2.000000",
@@ -19,11 +37,29 @@ function month(overrides: Partial<ValueCheckMonth> = {}): ValueCheckMonth {
     actualExpectedAmount: "20000000.00",
     modelReplayAmount: "30000000.00",
     actualReplayAmount: "20000000.00",
-    winsDifferenceLow: "0.000000",
-    winsDifferenceHigh: "2.000000",
-    amountDifferenceLow: "0.00",
-    amountDifferenceHigh: "20000000.00",
+    winsDifferenceLow: 0,
+    winsDifferenceHigh: 2,
+    amountDifferenceLow: 0,
+    amountDifferenceHigh: 20_000_000,
     ...overrides,
+  };
+  const won = (amount: string) => krw(canonicalDecimal(amount, 2));
+  return {
+    auctionCount: flat.auctionCount,
+    model: {
+      expectedWins: canonicalDecimal(flat.modelExpectedWins, 6),
+      replayWins: flat.modelReplayWins,
+      expectedAmount: won(flat.modelExpectedAmount),
+      replayAmount: won(flat.modelReplayAmount),
+    },
+    actual: {
+      expectedWins: canonicalDecimal(flat.actualExpectedWins, 6),
+      replayWins: flat.actualReplayWins,
+      expectedAmount: won(flat.actualExpectedAmount),
+      replayAmount: won(flat.actualReplayAmount),
+    },
+    winsDifference: { low: flat.winsDifferenceLow, high: flat.winsDifferenceHigh },
+    amountDifference: { low: flat.amountDifferenceLow, high: flat.amountDifferenceHigh },
   };
 }
 
@@ -56,12 +92,12 @@ describe("결론 표지(#465)", () => {
     const behind = month({
       modelExpectedAmount: "10000000.00",
       modelReplayAmount: "10000000.00",
-      amountDifferenceLow: "-20000000.00",
-      amountDifferenceHigh: "0.00",
+      amountDifferenceLow: -20000000,
+      amountDifferenceHigh: 0,
     });
     expect(decideValueCheckVerdict([behind, behind, behind]).mark).toBe("falls-short");
 
-    const wide = month({ amountDifferenceLow: "-40000000.00", amountDifferenceHigh: "60000000.00" });
+    const wide = month({ amountDifferenceLow: -40000000, amountDifferenceHigh: 60000000 });
     expect(decideValueCheckVerdict([wide, wide, wide]).mark).toBe("similar");
   });
 
@@ -102,7 +138,7 @@ describe("결론 표지(#465)", () => {
 });
 
 describe("영업 준비 규칙(운영자 칸)", () => {
-  const active = (overrides: Partial<ValueCheckMonth> = {}) => month({ auctionCount: 40, ...overrides });
+  const active = (overrides: Partial<FlatMonth> = {}) => month({ auctionCount: 40, ...overrides });
 
   test("200건·10건 넘긴 달 6달이 안 되면 배수가 낮아도 판단 불가다", () => {
     const low = month({ modelExpectedWins: "2.000000" });
@@ -120,7 +156,7 @@ describe("영업 준비 규칙(운영자 칸)", () => {
     const tight = Array.from({ length: 6 }, () => active());
     expect(decideSalesReadiness(tight).readiness).toBe("works");
 
-    const noisy = Array.from({ length: 6 }, () => active({ winsDifferenceLow: "-8.000000", winsDifferenceHigh: "10.000000" }));
+    const noisy = Array.from({ length: 6 }, () => active({ winsDifferenceLow: -8, winsDifferenceHigh: 10 }));
     expect(decideSalesReadiness(noisy).readiness).toBe("undecided");
   });
 });

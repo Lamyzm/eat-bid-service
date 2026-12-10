@@ -1,0 +1,92 @@
+import { describe, expect, test } from "bun:test";
+import { drizzle } from "drizzle-orm/postgres-js";
+
+import { connectTestSql, disposableDatabase, type TestSql } from "../../fixtures/disposable-database.fixture";
+import {
+  DrizzleValueCheckScoreReader,
+  type ValueCheckScoreDatabase,
+} from "../modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
+
+const { withDatabase, expectOwnedContainersCleanedUp } = disposableDatabase({
+  task: "444-value-check-score",
+  migrationApplyCount: 1,
+  seed: async () => undefined,
+});
+
+const builderVersion = "f".repeat(40);
+const releaseId = "3b0e2a51-7c11-4d0e-8f2a-5e6a0c9d4b17";
+// 합성 번호다. 실제 업체·사업자번호를 fixture에 넣지 않는다.
+const supplierPartyId = 9007199254740991n;
+const targetId = 9007199254740990n;
+
+async function build(writer: TestSql, status: "active" | "superseded"): Promise<string> {
+  const [row] = await writer`
+    insert into mart.build (mart_name, source_release_id, calc_version, builder_version, status, as_of, started_at)
+    values ('value_model_score', ${releaseId}::uuid, 'value-check-replay-1', ${builderVersion}, 'building', now(), now())
+    returning build_id::text as build_id`;
+  const id = String(row?.build_id);
+  await writer`update mart.build set status = 'verified', computed_at = now(), row_count = 2 where build_id = ${id}::bigint`;
+  if (status === "active") {
+    await writer`update mart.build set status = 'active', activated_at = now() where build_id = ${id}::bigint`;
+  }
+  return id;
+}
+
+async function score(writer: TestSql, buildId: string, month: string, modelId: "b0" | "k2", computed: boolean): Promise<void> {
+  await writer`
+    insert into mart.value_model_score
+      (build_id, value_check_target_id, supplier_party_id, award_month_kst, model_id, model_version, source, outcome,
+       auction_count, expected_wins, replay_wins, expected_amount, replay_amount,
+       actual_expected_wins, actual_replay_wins, actual_expected_amount, actual_replay_amount,
+       wins_difference_low, wins_difference_high, amount_difference_low, amount_difference_high,
+       computed_in_build_id, source_release_id, calc_version, computed_at)
+    values (${buildId}::bigint, ${targetId}::bigint, ${supplierPartyId}::bigint, ${month}::date, ${modelId},
+       ${computed ? `${modelId}-v1` : null}, 'replay', ${computed ? "computed" : "no-model"},
+       30, ${computed ? "3.250000" : null}, ${computed ? 3 : null}, ${computed ? "31000000.00" : null}, ${computed ? "30000000.00" : null},
+       '2.000000', 2, '20000000.00', '19000000.00',
+       ${computed ? "-0.500000" : null}, ${computed ? "2.750000" : null}, ${computed ? "-1500000.00" : null}, ${computed ? "23500000.00" : null},
+       ${buildId}::bigint, ${releaseId}::uuid, 'value-check-replay-1', '2026-12-10T00:55:00Z')`;
+}
+
+describe("확인 대상 성적 reader(PostgreSQL)", () => {
+  test("활성 성적 build의 그 대상 줄만 달·모델 순으로 읽고, 값을 못 낸 줄은 모델 숫자 없이 옮긴다", async () => {
+    await withDatabase(async ({ owner, api, dataplaneUrl }) => {
+      const dataplane = connectTestSql(dataplaneUrl, { max: 2, connect_timeout: 2 });
+      try {
+        await owner`
+          insert into ingest.source_release (source_release_id, source, release_name, status, as_of)
+          values (${releaseId}::uuid, 'eat', 'value check probe', 'planned', now())`;
+        const old = await build(dataplane, "superseded");
+        await score(dataplane, old, "2026-09-01", "b0", true);
+        const live = await build(dataplane, "active");
+        await score(dataplane, live, "2026-11-01", "k2", false);
+        await score(dataplane, live, "2026-10-01", "b0", true);
+
+        const reader = new DrizzleValueCheckScoreReader(drizzle({ client: api }) as unknown as ValueCheckScoreDatabase);
+        const record = await reader.readActive(targetId);
+        expect(record?.buildId).toBe(BigInt(live));
+        expect(record?.calculationVersion).toBe("value-check-replay-1");
+        expect(record?.computedAt.toString()).toBe("2026-12-10T00:55:00Z");
+        expect(record?.rows.map((row) => [row.month, row.modelId, row.model === null])).toEqual([
+          ["2026-10", "b0", false],
+          ["2026-11", "k2", true],
+        ]);
+        const [october] = record?.rows ?? [];
+        expect(october?.model).toMatchObject({
+          modelVersion: "b0-v1",
+          expectedWins: "3.250000",
+          replayWins: 3,
+          amountDifference: { low: -1_500_000, high: 23_500_000 },
+        });
+        expect(String(october?.actual.replayAmount.amount)).toBe("19000000.00");
+        expect(await reader.readActive(targetId + 1n)).toBeNull();
+      } finally {
+        await dataplane.end({ timeout: 1 }).catch(() => undefined);
+      }
+    });
+  });
+
+  test("시험이 띄운 컨테이너를 남기지 않는다", async () => {
+    await expectOwnedContainersCleanedUp();
+  });
+});

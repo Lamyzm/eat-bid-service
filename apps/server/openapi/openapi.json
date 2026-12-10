@@ -10638,6 +10638,220 @@
         ],
         "type": "object"
       },
+      "ValueCheckSalesReadiness": {
+        "additionalProperties": false,
+        "properties": {
+          "multiplier": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CanonicalDecimalText"
+              }
+            ],
+            "nullable": true
+          },
+          "readiness": {
+            "enum": [
+              "works",
+              "not-working",
+              "undecided"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "readiness",
+          "multiplier"
+        ],
+        "type": "object"
+      },
+      "ValueCheckScoreMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "actual": {
+            "additionalProperties": false,
+            "properties": {
+              "expectedWins": {
+                "$ref": "#/components/schemas/CanonicalDecimalText"
+              },
+              "replayAmount": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "replayWins": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "replayWins",
+              "replayAmount",
+              "expectedWins"
+            ],
+            "type": "object"
+          },
+          "auctionCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "eatbid": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "expectedWins": {
+                    "$ref": "#/components/schemas/CanonicalDecimalText"
+                  },
+                  "kind": {
+                    "enum": [
+                      "learned",
+                      "formula"
+                    ],
+                    "type": "string"
+                  },
+                  "modelVersion": {
+                    "maxLength": 48,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "replayAmount": {
+                    "$ref": "#/components/schemas/Money"
+                  },
+                  "replayWins": {
+                    "$ref": "#/components/schemas/NonNegativeCount"
+                  },
+                  "state": {
+                    "enum": [
+                      "value"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "replayWins",
+                  "replayAmount",
+                  "expectedWins",
+                  "state",
+                  "kind",
+                  "modelVersion"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "enum": [
+                      "not-computed"
+                    ],
+                    "type": "string"
+                  },
+                  "state": {
+                    "enum": [
+                      "none"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "state",
+                  "reason"
+                ],
+                "type": "object"
+              }
+            ],
+            "type": "object"
+          },
+          "month": {
+            "$ref": "#/components/schemas/KstMonthText"
+          }
+        },
+        "required": [
+          "month",
+          "auctionCount",
+          "actual",
+          "eatbid"
+        ],
+        "type": "object"
+      },
+      "ValueCheckScoreV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "score": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "none"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "buildId": {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  },
+                  "calculationVersion": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "computedAt": {
+                    "$ref": "#/components/schemas/InstantText"
+                  },
+                  "kind": {
+                    "enum": [
+                      "scored"
+                    ],
+                    "type": "string"
+                  },
+                  "months": {
+                    "items": {
+                      "$ref": "#/components/schemas/ValueCheckScoreMonth"
+                    },
+                    "maxItems": 24,
+                    "type": "array"
+                  },
+                  "salesReadiness": {
+                    "$ref": "#/components/schemas/ValueCheckSalesReadiness"
+                  },
+                  "verdict": {
+                    "$ref": "#/components/schemas/ValueCheckVerdict"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "buildId",
+                  "calculationVersion",
+                  "computedAt",
+                  "verdict",
+                  "salesReadiness",
+                  "months"
+                ],
+                "type": "object"
+              }
+            ],
+            "type": "object"
+          },
+          "valueCheckTargetId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "valueCheckTargetId",
+          "asOf",
+          "score"
+        ],
+        "type": "object"
+      },
       "ValueCheckStatus": {
         "oneOf": [
           {
@@ -10776,6 +10990,32 @@
         "required": [
           "targets",
           "asOf"
+        ],
+        "type": "object"
+      },
+      "ValueCheckVerdict": {
+        "additionalProperties": false,
+        "properties": {
+          "auctions": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "mark": {
+            "enum": [
+              "beats",
+              "similar",
+              "falls-short",
+              "not-yet"
+            ],
+            "type": "string"
+          },
+          "months": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "mark",
+          "months",
+          "auctions"
         ],
         "type": "object"
       },
@@ -17966,6 +18206,88 @@
           }
         },
         "summary": "확인 대상 줄을 뺀다. 줄을 지우지 않고 뺀 사람과 시각을 남기며, 다음 성적 build부터 그 업체 줄이 빠진다.",
+        "tags": [
+          "운영자 확인 대상"
+        ]
+      }
+    },
+    "/api/v1/operator/value-check-targets/{valueCheckTargetId}/score": {
+      "get": {
+        "operationId": "getValueCheckScore",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "valueCheckTargetId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValueCheckScoreV1Response"
+                }
+              }
+            },
+            "description": "성적 조회 성공(성적이 아직 없으면 none)"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "확인 대상 번호 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "확인 대상 업체의 활성 재생 성적을 달별 숫자와 결론 표지·영업 준비 판정으로 조회한다. 아직 성적이 없으면 없음을 결과로 돌려준다.",
         "tags": [
           "운영자 확인 대상"
         ]

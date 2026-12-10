@@ -1,4 +1,4 @@
-/** @module 책임: 운영자 확인 대상 목록·넣기·빼기 HTTP 계약을 운영자 인가·use case·공개 응답으로 잇는다(ADR 0090 결정 8). */
+/** @module 책임: 운영자 확인 대상 목록·넣기·빼기·성적 읽기 HTTP 계약을 운영자 인가·use case·공개 응답으로 잇는다(ADR 0090 결정 8). */
 import {
   BadRequestException,
   Body,
@@ -16,6 +16,7 @@ import {
   operatorValueCheckV1Operations,
   type AddValueCheckTargetCommand,
   type ValueCheckCommandResult,
+  type ValueCheckScoreV1Response,
   type ValueCheckTargetsV1Response,
 } from "@eatbid/contracts";
 
@@ -27,11 +28,14 @@ import { ResponseSchema } from "../../../../platform/http/response-schema.interc
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { AdministerValueCheck, ValueCheckReasonBlank } from "../../application/administer-value-check";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
+import { ReadValueCheckScore } from "../../application/read-value-check-score";
+import { toValueCheckScoreResponse } from "./operator-value-check-score.presenter";
 import { toValueCheckCommandResult, toValueCheckTargetsResponse } from "./operator-value-check.presenter";
 
 const list = operatorValueCheckV1Operations.listValueCheckTargets;
 const add = operatorValueCheckV1Operations.addValueCheckTarget;
 const remove = operatorValueCheckV1Operations.removeValueCheckTarget;
+const score = operatorValueCheckV1Operations.getValueCheckScore;
 
 function identifier(raw: string): bigint {
   try {
@@ -55,7 +59,11 @@ function translate(error: unknown): never {
 @UseGuards(OperatorGuard)
 @Controller({ path: list.controllerPath, version: list.version ?? VERSION_NEUTRAL })
 export class OperatorValueCheckController {
-  constructor(private readonly administer: AdministerValueCheck, private readonly runner: EffectRunner) {}
+  constructor(
+    private readonly administer: AdministerValueCheck,
+    private readonly scores: ReadValueCheckScore,
+    private readonly runner: EffectRunner,
+  ) {}
 
   @Get(list.handlerPath)
   @ApiOperation({ operationId: list.operationId, summary: list.summary })
@@ -68,6 +76,26 @@ export class OperatorValueCheckController {
   async listTargets(): Promise<ValueCheckTargetsV1Response> {
     try {
       return toValueCheckTargetsResponse(await this.runner.run(this.administer.list()));
+    } catch (error) {
+      return translate(error);
+    }
+  }
+
+  @Get(score.handlerPath)
+  @ApiOperation({ operationId: score.operationId, summary: score.summary })
+  @ApiResponse({ status: 200, description: score.successResponses[200].description })
+  @ApiResponse({ status: 400, description: score.problemResponses[400].description })
+  @ApiResponse({ status: 401, description: score.problemResponses[401].description })
+  @ApiResponse({ status: 403, description: score.problemResponses[403].description })
+  @ApiResponse({ status: 500, description: score.problemResponses[500].description })
+  @ApiResponse({ status: 503, description: score.problemResponses[503].description })
+  @ResponseSchema(score.successResponses[200].schema)
+  async readScore(
+    @Param("valueCheckTargetId", new StandardSchemaPipe(score.pathSchema.shape.valueCheckTargetId)) rawTargetId: string,
+  ): Promise<ValueCheckScoreV1Response> {
+    const valueCheckTargetId = identifier(rawTargetId);
+    try {
+      return toValueCheckScoreResponse(valueCheckTargetId, await this.runner.run(this.scores.read(valueCheckTargetId)));
     } catch (error) {
       return translate(error);
     }

@@ -7,6 +7,8 @@
  * 정규에 가깝다는 근사다. 통계 근사라 부동소수로 계산하고, 화면에 낼 금액·건수는 mart의 소수 문자열을 그대로 쓴다.
  */
 
+import type { CanonicalDecimal, Money } from "@eatbid/domain";
+
 const Z_95 = 1.96;
 
 /** 석 달 70건(#465 Q4): 이보다 적게 넣은 업체는 판정하지 않는다. */
@@ -23,23 +25,30 @@ export const SALES_MIN_AUCTIONS = 200;
 export const SALES_MIN_ACTIVE_MONTHS = 6;
 export const SALES_ACTIVE_MONTH_AUCTIONS = 10;
 
-/** 한 달의 재생 성적이다. mart `value_model_score`의 `outcome = computed` 줄 하나에 대응한다. 숫자는 mart의 소수 문자열이다. */
+/** 통계 구간이다(95%). 정규 근사의 산물이라 exact decimal이 아니라 부동소수다. 음수가 될 수 있다. */
+export interface StatisticInterval {
+  readonly low: number;
+  readonly high: number;
+}
+
+/** 한 값으로 그달 공고를 다시 굴린 숫자다. */
+export interface ReplayFigures {
+  /** 공고마다 낙찰 확률의 합(평균이라면 딸 건수)이다. */
+  readonly expectedWins: CanonicalDecimal;
+  readonly replayWins: number;
+  readonly expectedAmount: Money;
+  readonly replayAmount: Money;
+}
+
+/** 한 달의 재생 성적이다. mart `value_model_score`에서 그달 고른 모델(`outcome = computed`) 줄 하나에 대응한다. */
 export interface ValueCheckMonth {
   readonly auctionCount: number;
-  readonly modelExpectedWins: string;
-  readonly actualExpectedWins: string;
-  readonly modelReplayWins: number;
-  readonly actualReplayWins: number;
-  readonly modelExpectedAmount: string;
-  readonly actualExpectedAmount: string;
-  readonly modelReplayAmount: string;
-  readonly actualReplayAmount: string;
+  readonly model: ReplayFigures;
+  readonly actual: ReplayFigures;
   /** (모델 − 실제) 기대 낙찰 건수의 95% 구간이다. */
-  readonly winsDifferenceLow: string;
-  readonly winsDifferenceHigh: string;
+  readonly winsDifference: StatisticInterval;
   /** (모델 − 실제) 기대 낙찰 금액(원)의 95% 구간이다. */
-  readonly amountDifferenceLow: string;
-  readonly amountDifferenceHigh: string;
+  readonly amountDifference: StatisticInterval;
 }
 
 export type ValueCheckMark = "beats" | "similar" | "falls-short" | "not-yet";
@@ -101,9 +110,8 @@ function intervalMark(interval: DifferenceInterval): "beats" | "similar" | "fall
 function amountInterval(months: readonly ValueCheckMonth[]): DifferenceInterval {
   return combineMonthlyIntervals(
     months.map((month) => ({
-      estimate: Number(month.modelExpectedAmount) - Number(month.actualExpectedAmount),
-      low: Number(month.amountDifferenceLow),
-      high: Number(month.amountDifferenceHigh),
+      estimate: Number(month.model.expectedAmount.amount) - Number(month.actual.expectedAmount.amount),
+      ...month.amountDifference,
     })),
   );
 }
@@ -111,9 +119,8 @@ function amountInterval(months: readonly ValueCheckMonth[]): DifferenceInterval 
 function winsInterval(months: readonly ValueCheckMonth[]): DifferenceInterval {
   return combineMonthlyIntervals(
     months.map((month) => ({
-      estimate: Number(month.modelExpectedWins) - Number(month.actualExpectedWins),
-      low: Number(month.winsDifferenceLow),
-      high: Number(month.winsDifferenceHigh),
+      estimate: Number(month.model.expectedWins) - Number(month.actual.expectedWins),
+      ...month.winsDifference,
     })),
   );
 }
@@ -132,13 +139,15 @@ export function decideValueCheckVerdict(allMonths: readonly ValueCheckMonth[]): 
   }
   const amount = amountInterval(months);
   const wins = winsInterval(months);
-  const replayDifference = sum(months.map((month) => Number(month.modelReplayAmount) - Number(month.actualReplayAmount)));
+  const replayDifference = sum(
+    months.map((month) => Number(month.model.replayAmount.amount) - Number(month.actual.replayAmount.amount)),
+  );
   const replayDirection = direction(replayDifference);
   const expectedDirection = direction(amount.estimate);
   const replayDisagrees = replayDirection !== 0 && expectedDirection !== 0 && replayDirection !== expectedDirection;
   const replayTrusted =
-    sum(months.map((month) => month.modelReplayWins)) >= REPLAY_TRUSTED_WINS
-    && sum(months.map((month) => month.actualReplayWins)) >= REPLAY_TRUSTED_WINS;
+    sum(months.map((month) => month.model.replayWins)) >= REPLAY_TRUSTED_WINS
+    && sum(months.map((month) => month.actual.replayWins)) >= REPLAY_TRUSTED_WINS;
   // 재생도 95% 운 구간 밖이어야 넘음·못 넘음이다(#465 Q6). 재생 한 번의 운 폭은 기대 구간과 같은 반폭으로 본다 — 같은 공고·같은 추첨
   // 분산이다. 재생이 그 폭 안이면 방향이 반대여도 '비슷'이다.
   const halfWidth = (amount.high - amount.low) / 2;
@@ -158,8 +167,8 @@ export function decideValueCheckVerdict(allMonths: readonly ValueCheckMonth[]): 
 export function decideSalesReadiness(months: readonly ValueCheckMonth[]): SalesReadinessVerdict {
   const auctions = sum(months.map((month) => month.auctionCount));
   const activeMonths = months.filter((month) => month.auctionCount >= SALES_ACTIVE_MONTH_AUCTIONS).length;
-  const model = sum(months.map((month) => Number(month.modelExpectedWins)));
-  const actual = sum(months.map((month) => Number(month.actualExpectedWins)));
+  const model = sum(months.map((month) => Number(month.model.expectedWins)));
+  const actual = sum(months.map((month) => Number(month.actual.expectedWins)));
   const multiplier = actual > 0 ? model / actual : null;
   const wins = months.length > 0 ? winsInterval(months) : null;
   const standardError = wins ? (wins.high - wins.low) / (2 * Z_95) : 0;
