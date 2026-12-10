@@ -1,6 +1,6 @@
 /**
  * @module 책임: 다시 계산한 성적 칸의 누르는 것 둘 — 업체를 확인 대상으로 넣는 계산하기(실패·끝난 줄은 빼고 다시 넣는 다시 계산)와 계산
- * 중 상태를 다시 읽는 새로 보기 — 의 명령 수명주기와 실패 알림을 소유한다(#444). 자동 새로 읽기 타이머는 두지 않는다.
+ * 중 상태를 다시 읽는 새로고침 — 의 명령 수명주기와 실패 알림을 소유한다(#444). 자동 새로 읽기 타이머는 두지 않는다.
  */
 'use client';
 
@@ -54,10 +54,10 @@ export function CheckButton({
     onSuccess: (result) => {
       const rejected = rejectionText(result);
       if (rejected !== null) notifyFailure(rejected, { id: NOTIFY_ID });
-      else startTransition(() => router.refresh());
     },
-    onError: () =>
-      notifyFailure('계산을 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.', { id: NOTIFY_ID })
+    onError: () => notifyFailure('계산을 시작하지 못했어요.', { id: NOTIFY_ID }),
+    // 빼기만 되고 넣기가 실패·거절돼도 칸은 이미 바뀌었다. 어느 쪽이든 서버 화면을 다시 받아 낡은 성적에 머물지 않게 한다.
+    onSettled: () => startTransition(() => router.refresh())
   });
   return (
     <LoadingButton
@@ -82,7 +82,7 @@ export function RefreshButton() {
       loading={pending}
       onClick={() => startTransition(() => router.refresh())}
     >
-      새로 보기
+      새로고침
     </LoadingButton>
   );
 }

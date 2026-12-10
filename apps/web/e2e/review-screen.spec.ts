@@ -153,8 +153,12 @@ test('운영자가 계산한 업체는 다시 계산한 성적 판을 보고, �
   const check = page.locator('[data-slot="firm-check"]');
   await expect(check.getByRole('heading', { name: '다시 계산한 성적' })).toBeVisible();
   await expect(check.locator('[data-slot="score-verdict"]')).toHaveText('비슷해요');
-  await expect(check).toContainText('평균이라면 두 값이 거의 같아요');
-  await expect(check.locator('[data-slot="check-ours"]')).toContainText('평균이라면 9.0건');
+  // 비슷해요에는 '거의 같다'는 문장을 두지 않는다(평균이 기울어도 운으로 생길 수 있는 폭이라는 뜻).
+  await expect(check).not.toContainText('거의 같아요');
+  // 합계 줄은 두 줄과 같은 달만 센다. eatbid 값을 못 낸 달은 합계에 넣지 않는다.
+  await expect(check.locator('[data-slot="check-total"]')).toContainText('3건');
+  await expect(check.locator('[data-counted="false"]')).toContainText('아직 계산 전이에요');
+  await expect(check.locator('[data-slot="check-ours"]')).toContainText('평균 9.0건');
   const facts = check.locator('[data-slot="check-facts"]');
   await expect(facts).toContainText('영업 준비 안 먹힘');
   await expect(facts).toContainText('value-check-replay-1');
@@ -189,5 +193,5 @@ test('운영자가 계산하지 않은 업체를 계산하기로 넣으면 그 �
     timeout: 20_000
   });
   await expect(check).toContainText('곧 계산을 시작해요.');
-  await expect(check.getByRole('button', { name: '새로 보기' })).toBeVisible();
+  await expect(check.getByRole('button', { name: '새로고침' })).toBeVisible();
 });

@@ -10,6 +10,7 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { hiddenWhilePresenting } from '@/app/(workspace)/review/_firm/utils/presenting';
 import type { FirmCheck } from '../utils/present-check';
 import { CheckButton, RefreshButton } from './check-actions';
+import { CheckAnnouncer } from './check-announcer';
 import { CheckCardView } from './check-card';
 
 const TITLE_ID = 'firm-check-title';
@@ -17,7 +18,7 @@ const TITLE_ID = 'firm-check-title';
 function Head({ sub, action }: { readonly sub?: string; readonly action?: ReactNode }) {
   return (
     <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
-      <h2 id={TITLE_ID} className='text-title font-bold'>
+      <h2 id={TITLE_ID} tabIndex={-1} className='text-title font-bold outline-none'>
         다시 계산한 성적
       </h2>
       {sub === undefined ? null : <span className='text-label text-ink-2 tabular-nums'>{sub}</span>}
@@ -32,7 +33,51 @@ function Status({ children }: { readonly children: ReactNode }) {
   return <p className='text-body text-ink-2'>{children}</p>;
 }
 
+/** 갈래마다의 상태 문장이다. 화면 글과 live 영역이 같은 문장을 쓴다. */
+function statusText(check: FirmCheck): string {
+  switch (check.kind) {
+    case 'unavailable':
+    case 'score-unavailable':
+      return '다시 계산한 성적을 불러오지 못했어요.';
+    case 'no-number':
+      return '사업자번호가 없어 계산할 수 없어요.';
+    case 'not-checked':
+      return '아직 계산하지 않았어요.';
+    case 'waiting':
+      return check.startedText === null
+        ? '곧 계산을 시작해요.'
+        : `${check.startedText}에 계산을 시작했어요.`;
+    case 'failed':
+      return check.businessNumber === null
+        ? '계산하지 못했어요. 사업자번호가 없어 다시 계산할 수 없어요.'
+        : '계산하지 못했어요.';
+    case 'empty':
+      return EMPTY_TEXT[check.reason];
+    case 'scored':
+      return '다시 계산한 성적이 나왔어요.';
+  }
+}
+
+const EMPTY_TEXT = {
+  'not-published': '성적을 정리하고 있어요.',
+  'no-auctions': '지난 12달 동안 넣은 공고가 없었어요.',
+  'no-value': 'eatbid 값을 낸 달이 없어요.'
+} as const;
+
+function Recalculate({
+  check
+}: {
+  readonly check: { readonly targetId: string; readonly businessNumber: string | null };
+}) {
+  return check.businessNumber === null ? undefined : (
+    <CheckButton businessNumber={check.businessNumber} replaceTargetId={check.targetId}>
+      다시 계산
+    </CheckButton>
+  );
+}
+
 function Body({ check }: { readonly check: FirmCheck }) {
+  const text = statusText(check);
   switch (check.kind) {
     case 'unavailable':
     case 'score-unavailable':
@@ -46,7 +91,7 @@ function Body({ check }: { readonly check: FirmCheck }) {
       return (
         <>
           <Head />
-          <Status>사업자번호가 없어 계산할 수 없어요.</Status>
+          <Status>{text}</Status>
         </>
       );
     case 'not-checked':
@@ -55,64 +100,47 @@ function Body({ check }: { readonly check: FirmCheck }) {
           <Head
             action={<CheckButton businessNumber={check.businessNumber}>계산하기</CheckButton>}
           />
-          <Status>아직 계산하지 않았어요.</Status>
+          <Status>{text}</Status>
         </>
       );
     case 'waiting':
       return (
         <>
           <Head action={<RefreshButton />} />
-          <div
-            role='status'
-            data-slot='check-waiting'
-            className='flex flex-wrap items-center gap-3'
-          >
+          <div data-slot='check-waiting' className='flex flex-wrap items-center gap-3'>
             <span className='inline-flex h-8 items-center rounded-full bg-brand-weak px-3 text-label font-bold text-brand-strong'>
               계산 중
             </span>
-            <Status>
-              {check.startedText === null
-                ? '곧 계산을 시작해요.'
-                : `${check.startedText}에 계산을 시작했어요.`}
-            </Status>
+            <Status>{text}</Status>
           </div>
         </>
       );
     case 'failed':
       return (
         <>
-          <Head
-            action={
-              check.businessNumber === null ? undefined : (
-                <CheckButton businessNumber={check.businessNumber} replaceTargetId={check.targetId}>
-                  다시 계산
-                </CheckButton>
-              )
-            }
-          />
-          <Status>계산하지 못했어요.</Status>
+          <Head action={<Recalculate check={check} />} />
+          <Status>{text}</Status>
         </>
       );
     case 'empty':
       return (
         <>
-          <Head />
-          <Status>지난 12달 동안 다시 넣어 볼 공고가 없었어요.</Status>
+          <Head
+            action={
+              check.reason === 'not-published' ? (
+                <RefreshButton />
+              ) : check.reason === 'no-value' ? (
+                <Recalculate check={check} />
+              ) : undefined
+            }
+          />
+          <Status>{text}</Status>
         </>
       );
     case 'scored':
       return (
         <>
-          <Head
-            sub={check.card.periodText}
-            action={
-              check.businessNumber === null ? undefined : (
-                <CheckButton businessNumber={check.businessNumber} replaceTargetId={check.targetId}>
-                  다시 계산
-                </CheckButton>
-              )
-            }
-          />
+          <Head sub={check.card.periodText} action={<Recalculate check={check} />} />
           <CheckCardView card={check.card} />
         </>
       );
@@ -130,6 +158,7 @@ export function CheckPanel({ check }: { readonly check: FirmCheck }) {
         check.kind !== 'scored' && hiddenWhilePresenting
       )}
     >
+      <CheckAnnouncer kind={check.kind} message={statusText(check)} headingId={TITLE_ID} />
       <Body check={check} />
     </section>
   );

@@ -1,6 +1,7 @@
 /**
- * @module 책임: 다시 계산한 성적이 있을 때 그 판 — 결론 표지와 한 문장, 두 줄(eatbid 값·내 값)의 낙찰·금액·평균·낙찰 없는 달, 달별 낙찰,
- * 운영자 사실 줄 — 을 그린다(#444). 업체에 보여 줄 때는 운영자 사실 줄만 빠진다.
+ * @module 책임: 다시 계산한 성적이 있을 때 그 판 — 결론 표지와 한 문장, 두 줄(eatbid 값·내 값)의 낙찰·금액·평균·낙찰 없는 달, 달별 낙찰과
+ * 합계, 운영자 사실 줄 — 을 그린다(#444). 업체에 보여 줄 때는 운영자 사실 줄만 빠진다. 달별 표의 합계 줄은 두 줄과 같은 달만 센다 —
+ * eatbid 값을 내지 못한 달은 흐리게 두고 합계에 넣지 않아 상대 앞에서 두 숫자가 어긋나지 않게 한다.
  */
 import { VerdictMark } from '@/entities/auction-ledger/components/verdict-mark';
 import { cn } from '@/shared/lib/cn';
@@ -33,7 +34,7 @@ function SideRow({
       >
         {label}
         <span className='block text-label font-normal text-ink-2 tabular-nums'>
-          평균이라면 {side.averageText}건
+          평균 {side.averageText}건
         </span>
       </th>
       <td aria-hidden className='px-6'>
@@ -62,16 +63,29 @@ function SideRow({
 
 function WinCell({
   cell,
-  tone
+  tone,
+  counted
 }: {
   readonly cell: { readonly wins: number; readonly amountText: string } | null;
   readonly tone: 'ours' | 'mine';
+  /** 두 줄과 합계에 센 달이다. 세지 않은 달은 흐리게 둔다. */
+  readonly counted: boolean;
 }) {
-  if (cell === null) return <td className='px-3 text-end text-ink-3'>값 없음</td>;
+  if (cell === null)
+    return <td className='px-3 text-end text-label text-ink-3'>아직 계산 전이에요</td>;
   return (
-    <td className={cn('px-3 text-end tabular-nums', tone === 'ours' && 'text-brand-strong')}>
+    <td
+      className={cn(
+        'px-3 text-end tabular-nums',
+        !counted || cell.wins === 0 ? 'text-ink-3' : tone === 'ours' && 'text-brand-strong'
+      )}
+    >
       <b>{formatCount(cell.wins)}</b>
-      {cell.wins === 0 ? null : <span className='ms-2.5 text-ink-2'>{cell.amountText}</span>}
+      {cell.wins === 0 ? null : (
+        <span className={cn('ms-2.5', counted ? 'text-ink-2' : 'text-ink-3')}>
+          {cell.amountText}
+        </span>
+      )}
     </td>
   );
 }
@@ -101,7 +115,7 @@ export function CheckCardView({ card }: { readonly card: CheckCard }) {
         <thead>
           <tr className='h-10 border-b border-line text-label font-semibold text-ink-2'>
             <th scope='col' className='pl-4 text-start font-semibold tabular-nums'>
-              낙찰 · 공고 {formatCount(card.auctions)} 중
+              낙찰 · {formatCount(card.auctions)} 중
             </th>
             <td aria-hidden />
             <th scope='col' className='text-end font-semibold'>
@@ -141,24 +155,36 @@ export function CheckCardView({ card }: { readonly card: CheckCard }) {
                 달
               </th>
               <th scope='col' className='px-3 text-end font-semibold'>
-                내 값
+                eatbid 값
               </th>
               <th scope='col' className='px-3 text-end font-semibold'>
-                eatbid 값
+                내 값
               </th>
             </tr>
           </thead>
           <tbody className='divide-y divide-line'>
             {card.months.map((row) => (
-              <tr key={row.month} className='h-11'>
-                <th scope='row' className='px-3 text-start font-semibold'>
+              <tr key={row.month} data-counted={row.ours !== null} className='h-11'>
+                <th
+                  scope='row'
+                  className={cn('px-3 text-start font-semibold', row.ours === null && 'text-ink-3')}
+                >
                   {row.label}
                 </th>
-                <WinCell cell={row.mine} tone='mine' />
-                <WinCell cell={row.ours} tone='ours' />
+                <WinCell cell={row.ours} tone='ours' counted={row.ours !== null} />
+                <WinCell cell={row.mine} tone='mine' counted={row.ours !== null} />
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr data-slot='check-total' className='h-11 border-t-2 border-ink-1 font-extrabold'>
+              <th scope='row' className='px-3 text-start'>
+                합계
+              </th>
+              <WinCell cell={card.ours} tone='ours' counted />
+              <WinCell cell={card.mine} tone='mine' counted />
+            </tr>
+          </tfoot>
         </table>
       </div>
       <p

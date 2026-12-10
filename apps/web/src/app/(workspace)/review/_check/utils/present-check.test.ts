@@ -181,7 +181,7 @@ describe('다시 계산한 성적 칸 고르기', () => {
     if (check.kind !== 'scored') throw new Error(`성적이어야 하는데 ${check.kind}이다.`);
     const { card } = check;
     expect(card.verdict).toEqual({ kind: 'eatbid-better' });
-    expect(card.headline).toBe('평균이라면 eatbid 값이 내 값의 1.3배를 따요');
+    expect(card.headline).toBe('평균으로 보면 eatbid 값이 내 값보다 1.3배 많이 따요');
     expect(card.periodText).toBe('2025년 12월~2026년 2월');
     expect([card.auctions, card.countedMonths]).toEqual([60, 2]);
     expect(card.ours).toEqual({
@@ -235,7 +235,7 @@ describe('다시 계산한 성적 칸 고르기', () => {
     expect(notYet.card.headline).toBe('공고가 30건이라 아직 몰라요');
   });
 
-  test('계산은 끝났는데 eatbid 값이 선 달이 없으면 빈 칸이다', async () => {
+  test('계산은 끝났는데 공고는 있고 eatbid 값이 선 달이 없으면 값을 내지 못한 빈 칸이다', async () => {
     const done = target({
       kind: 'done',
       startedAt: '2026-12-10T05:07:00Z',
@@ -248,6 +248,63 @@ describe('다시 계산한 성적 칸 고르기', () => {
           scored('not-yet', [month('2026-01', replay(0, '0.00', '0.100000'), null)])
       })
     );
-    expect(check).toEqual({ kind: 'empty', targetId: '31', businessNumber: NUMBER });
+    expect(check).toEqual({
+      kind: 'empty',
+      reason: 'no-value',
+      targetId: '31',
+      businessNumber: NUMBER
+    });
+  });
+
+  test('계산은 끝났는데 활성 성적에 아직 줄이 없으면 정리 중이고, 넣은 공고가 없으면 공고 없음이다', async () => {
+    const done = target({
+      kind: 'done',
+      startedAt: '2026-12-10T05:07:00Z',
+      finishedAt: '2026-12-10T05:20:00Z'
+    });
+    const read = (score: ValueCheckScoreV1Response) =>
+      loadFirmCheck(
+        input({ listTargets: async () => ({ targets: [done] }), readScore: async () => score })
+      );
+    const unpublished = await read({
+      valueCheckTargetId: '31',
+      asOf: '2026-12-10T02:00:00Z',
+      score: { kind: 'none' }
+    });
+    const noAuctions = await read(
+      scored('not-yet', [
+        { ...month('2026-01', replay(0, '0.00', '0.000000'), null), auctionCount: 0 }
+      ])
+    );
+    expect([
+      unpublished.kind === 'empty' && unpublished.reason,
+      noAuctions.kind === 'empty' && noAuctions.reason
+    ]).toEqual(['not-published', 'no-auctions']);
+  });
+
+  test('비슷해요에는 문장을 두지 않고, 공고가 문턱을 넘었는데 아직 모름이면 까닭은 달 수다', async () => {
+    const done = target({
+      kind: 'done',
+      startedAt: '2026-12-10T05:07:00Z',
+      finishedAt: '2026-12-10T05:20:00Z'
+    });
+    const months = [
+      month('2026-01', replay(1, '100.00', '2.000000'), replay(3, '300.00', '6.000000'))
+    ];
+    const read = (score: ValueCheckScoreV1Response) =>
+      loadFirmCheck(
+        input({ listTargets: async () => ({ targets: [done] }), readScore: async () => score })
+      );
+    const similar = await read(scored('similar', months));
+    const notYet = scored('not-yet', months);
+    if (notYet.score.kind !== 'scored') throw new Error('성적이어야 한다.');
+    const fewMonths = await read({
+      ...notYet,
+      score: { ...notYet.score, verdict: { mark: 'not-yet', months: 2, auctions: 90 } }
+    });
+    if (similar.kind !== 'scored' || fewMonths.kind !== 'scored')
+      throw new Error('성적이어야 한다.');
+    expect(similar.card.headline).toBeNull();
+    expect(fewMonths.card.headline).toBe('공고를 넣은 달이 석 달이 안 돼 아직 몰라요');
   });
 });
