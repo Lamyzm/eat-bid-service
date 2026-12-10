@@ -4,7 +4,12 @@ import { Skeleton } from '@/shared/ui/skeleton';
 
 export function CollectionScreenSkeleton() {
   return (
-    <PageFrame labelledBy='collection-title-loading' slot='admin-collection' className='gap-5 pt-5'>
+    <PageFrame
+      width='wide'
+      labelledBy='collection-title-loading'
+      slot='admin-collection'
+      className='gap-5 pt-5'
+    >
       <PageHeader
         id='collection-title-loading'
         title='수집'

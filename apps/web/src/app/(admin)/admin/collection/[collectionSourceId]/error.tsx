@@ -8,7 +8,12 @@ const TITLE_ID = 'collection-source-title-error';
 
 export default function CollectionSourceError({ retry }: { readonly retry: () => void }) {
   return (
-    <PageFrame labelledBy={TITLE_ID} slot='admin-collection-source' className='gap-4 pt-5'>
+    <PageFrame
+      width='wide'
+      labelledBy={TITLE_ID}
+      slot='admin-collection-source'
+      className='gap-4 pt-5'
+    >
       <PageHeader id={TITLE_ID} title='수집' />
       <RouteFailure subject='수집 현황' retry={retry} />
     </PageFrame>

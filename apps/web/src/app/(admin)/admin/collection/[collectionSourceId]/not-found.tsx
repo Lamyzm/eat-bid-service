@@ -14,7 +14,12 @@ const CODE = 'page.not-found';
 // 공용 `NotFoundState`는 고객 결과 화면으로 돌려보낸다. 운영자가 돌아갈 곳은 수집 보드라 단추만 바꾼다.
 export default function CollectionSourceNotFound() {
   return (
-    <PageFrame labelledBy={TITLE_ID} slot='admin-collection-source' className='gap-4 pt-5'>
+    <PageFrame
+      width='wide'
+      labelledBy={TITLE_ID}
+      slot='admin-collection-source'
+      className='gap-4 pt-5'
+    >
       <PageHeader id={TITLE_ID} title='수집' />
       <StatePage
         art={CUSTOMER_STATES[CODE].art}

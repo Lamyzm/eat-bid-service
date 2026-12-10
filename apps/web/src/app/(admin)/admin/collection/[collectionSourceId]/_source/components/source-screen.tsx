@@ -45,7 +45,12 @@ export function SourceScreen({
   if (state.kind === 'not-found') notFound();
   if (state.kind === 'forbidden') {
     return (
-      <PageFrame labelledBy={TITLE_ID} slot='admin-collection-source' className='gap-4 pt-5'>
+      <PageFrame
+        width='wide'
+        labelledBy={TITLE_ID}
+        slot='admin-collection-source'
+        className='gap-4 pt-5'
+      >
         <PageHeader id={TITLE_ID} title='수집' />
         <EmptyState title={customerStateCopy('block.forbidden').title} />
       </PageFrame>
@@ -55,7 +60,12 @@ export function SourceScreen({
   const { summary, ticks, observedAt } = state.response;
   const earliest = ticks.at(-1);
   return (
-    <PageFrame labelledBy={TITLE_ID} slot='admin-collection-source' className='gap-5 pt-5'>
+    <PageFrame
+      width='wide'
+      labelledBy={TITLE_ID}
+      slot='admin-collection-source'
+      className='gap-5 pt-5'
+    >
       <div className='flex items-center gap-2'>
         <BackToBoard />
         <div className='min-w-0 flex-1'>

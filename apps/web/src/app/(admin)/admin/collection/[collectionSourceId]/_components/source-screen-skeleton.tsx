@@ -5,6 +5,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 export function SourceScreenSkeleton() {
   return (
     <PageFrame
+      width='wide'
       labelledBy='collection-source-title-loading'
       slot='admin-collection-source'
       className='gap-5 pt-5'

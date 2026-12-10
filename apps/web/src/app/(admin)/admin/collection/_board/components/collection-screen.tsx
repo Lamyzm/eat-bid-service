@@ -48,7 +48,7 @@ export function CollectionScreen({ initial }: { readonly initial: CollectionBoar
 
   if (state.kind === 'forbidden') {
     return (
-      <PageFrame labelledBy={TITLE_ID} slot='admin-collection' className='gap-4 pt-5'>
+      <PageFrame width='wide' labelledBy={TITLE_ID} slot='admin-collection' className='gap-4 pt-5'>
         <PageHeader id={TITLE_ID} title='수집' />
         <EmptyState title={customerStateCopy('block.forbidden').title} />
       </PageFrame>
@@ -58,7 +58,7 @@ export function CollectionScreen({ initial }: { readonly initial: CollectionBoar
   const board = state.response;
   const truncated = board.openViolationTotal > board.openViolations.length;
   return (
-    <PageFrame labelledBy={TITLE_ID} slot='admin-collection' className='gap-5 pt-5'>
+    <PageFrame width='wide' labelledBy={TITLE_ID} slot='admin-collection' className='gap-5 pt-5'>
       <PageHeader
         id={TITLE_ID}
         title='수집'

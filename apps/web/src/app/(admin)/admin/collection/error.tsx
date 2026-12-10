@@ -11,7 +11,7 @@ const TITLE_ID = 'collection-title-error';
 
 export default function CollectionError({ retry }: { readonly retry: () => void }) {
   return (
-    <PageFrame labelledBy={TITLE_ID} slot='admin-collection' className='gap-4 pt-5'>
+    <PageFrame width='wide' labelledBy={TITLE_ID} slot='admin-collection' className='gap-4 pt-5'>
       <PageHeader id={TITLE_ID} title='수집' />
       <RouteFailure subject='수집 현황' retry={retry} />
     </PageFrame>
