@@ -1,5 +1,5 @@
 /** @module 책임: 수집 모드 상세 위에 보드 한 줄과 같은 값(마지막 생산·빈 발행·회차·건수·실패·끝 기록 없음·지금)과 기준을 라벨+값 칸으로 그린다(#576). */
-import type { CollectionSourceSummary } from '@/api/operator';
+import type { CollectionSourceSummary, CollectionTick } from '@/api/operator';
 import { formatCount } from '@/shared/lib/number-format';
 
 import { FactBand, FactCell } from '@/app/(admin)/admin/collection/_components/fact-cell';
@@ -13,14 +13,17 @@ import {
   medianText,
   momentText,
   tickResultText,
-  unfinishedStatusText
+  unfinishedStatusText,
+  emptyTicksSinceProductive
 } from '@/app/(admin)/admin/collection/_utils/present-collection';
 
 export function SourceFacts({
   summary,
+  ticks,
   observedAt
 }: {
   readonly summary: CollectionSourceSummary;
+  readonly ticks: readonly CollectionTick[];
   readonly observedAt: string;
 }) {
   const productive = elapsedAgainstBasis(
@@ -28,16 +31,18 @@ export function SourceFacts({
     summary.expectation.productiveStaleAfterMinutes,
     observedAt
   );
+  const emptyTicks = emptyTicksSinceProductive(ticks, summary.lastProductiveAt);
   const last = summary.lastTick;
   const published = summary.lastPublishedTick;
   const failed = summary.lastFailedTick;
   return (
     <div className='grid gap-3'>
       <FactBand label='지금 상태'>
-        <FactCell label='마지막 생산' value={productive.elapsed} note={productive.basis} />
+        <FactCell label='마지막 1건 이상 발행' value={productive.elapsed} note={productive.basis} />
         <FactCell
           label='그 뒤 0건 발행'
           value={`run ${formatCount(summary.emptyPublishedRunsSinceProductive, '개')}`}
+          note={emptyTicks === null ? undefined : `실행 ${formatCount(emptyTicks, '번')}`}
         />
         <FactCell
           label='마지막 실행'

@@ -78,7 +78,7 @@ export function ViolationList({
             마지막 확인
           </TableHead>
           <TableHead scope='col' className={HEAD}>
-            알림
+            마지막 알림
           </TableHead>
           <TableHead scope='col' className={HEAD}>
             <span className='sr-only'>대응 문서</span>
@@ -94,7 +94,7 @@ export function ViolationList({
             <TableCell className={`${CELL} whitespace-normal`}>
               <p className='flex items-center gap-1.5 text-body font-bold text-ink-1'>
                 {violation.observation === 'unobserved' ? (
-                  <ToneTag tone='neutral'>평가 못 함</ToneTag>
+                  <ToneTag tone='neutral'>데이터 부족</ToneTag>
                 ) : null}
                 <span className='min-w-0'>{violation.title}</span>
               </p>

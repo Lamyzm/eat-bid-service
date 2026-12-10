@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
+import type { CollectionTick } from '@/api/operator';
+
 import {
   agoText,
   durationText,
@@ -9,6 +11,7 @@ import {
   medianText,
   momentText,
   seoulDay,
+  emptyTicksSinceProductive,
   tickResultText
 } from './present-collection';
 
@@ -97,5 +100,28 @@ describe('수집 관제 화면 글', () => {
         failureCategory: 'SOURCE_CONTRACT'
       })
     ).toBe('실패');
+  });
+
+  test('마지막 생산 뒤 0건 발행 실행은 run이 아니라 실행 단위로 센다', () => {
+    const published = (startedAt: string, productive: boolean): CollectionTick => ({
+      outcome: 'published',
+      workflowName: 'w',
+      runIds: ['a', 'b'],
+      startedAt,
+      endedAt: startedAt,
+      publishedCount: productive ? 2 : 0,
+      excludedCount: 0,
+      expectedCount: productive ? 2 : 0,
+      productive
+    });
+    const ticks = [
+      published('2026-12-10T05:20:00Z', false),
+      published('2026-12-10T05:10:00Z', false),
+      published('2026-12-10T05:00:00Z', true),
+      published('2026-12-10T04:50:00Z', false)
+    ];
+    expect(emptyTicksSinceProductive(ticks, '2026-12-10T05:00:00Z')).toBe(2);
+    expect(emptyTicksSinceProductive(ticks, '2026-12-10T04:00:00Z')).toBeNull();
+    expect(emptyTicksSinceProductive(ticks, null)).toBeNull();
   });
 });

@@ -101,12 +101,36 @@ export function unfinishedStatusText(runStatus: CollectionUnfinishedTick['runSta
   return UNFINISHED_TEXT[runStatus];
 }
 
+/**
+ * 마지막 생산 뒤 0건 발행으로 끝난 실행 수다. 서버의 같은 칸은 평가기처럼 run 행을 세므로, 실행 하나가 run 둘을 남기는 모드에서는
+ * 둘이 갈린다 — 상세가 둘을 나란히 보여 운영자가 이력 표와 맞춰 보게 한다. 이력 창이 마지막 생산까지 닿지 않으면 셀 수 없어 null이다.
+ */
+export function emptyTicksSinceProductive(
+  ticks: readonly CollectionTick[],
+  lastProductiveAt: string | null
+): number | null {
+  if (lastProductiveAt === null) return null;
+  const since = Temporal.Instant.from(lastProductiveAt);
+  const earliest = ticks.at(-1);
+  if (
+    earliest === undefined ||
+    Temporal.Instant.compare(Temporal.Instant.from(earliest.startedAt), since) > 0
+  )
+    return null;
+  return ticks.filter(
+    (tick) =>
+      tick.outcome === 'published' &&
+      !tick.productive &&
+      Temporal.Instant.compare(Temporal.Instant.from(tick.startedAt), since) > 0
+  ).length;
+}
+
 /** 판정 창 칩. 신선도로 판정하지 않는 모드(null)는 칩이 없다. */
 export function judgeWindowChip(
   inJudgeWindow: boolean | null
 ): { readonly text: string; readonly tone: Tone } | null {
   if (inJudgeWindow === null) return null;
-  return { text: inJudgeWindow ? '감시 중' : '감시 쉼', tone: 'neutral' };
+  return { text: inJudgeWindow ? '감시 시간 안' : '감시 시간 밖', tone: 'neutral' };
 }
 
 /** 상세의 `지금` 칸. 신선도로 판정하지 않는 모드는 `판정 안 함`이다. */

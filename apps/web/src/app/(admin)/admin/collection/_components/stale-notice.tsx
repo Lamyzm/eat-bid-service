@@ -24,7 +24,9 @@ export function StaleNotice({
     >
       <p className='text-body text-ink-1'>
         {customerStateCopy('cell.read-failed', { subject: '수집 현황' }).title}
-        <span className='ml-2 text-label text-ink-3 tabular-nums'>{clockText(observedAt)} 값</span>
+        <span className='ml-2 text-label text-ink-3 tabular-nums'>
+          {clockText(observedAt)}에 읽은 값을 보여 줘요
+        </span>
       </p>
       <Button size='sm' variant='outline' onClick={retry}>
         다시 시도

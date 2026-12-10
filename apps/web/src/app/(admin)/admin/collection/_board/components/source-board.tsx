@@ -1,5 +1,5 @@
 /**
- * @module 책임: 수집 모드마다 한 줄로 마지막 생산·그 뒤 빈 발행·마지막 실행·마지막 발행 건수·최근 실패·끝 기록 없는 실행을 그린다(#576).
+ * @module 책임: 수집 모드마다 한 줄로 마지막 1건 이상 발행·그 뒤 0건 발행 run·마지막 실행·마지막 발행 건수·최근 실패·종료 기록 없는 실행을 그린다(#576).
  *
  * 어느 칸도 색을 칠하지 않는다. 경과는 숫자로, 기준 값은 바로 아래 줄에 둔다 — 넘었는지는 감시 평가기가 위반으로 말한다(ADR 0092 결정 5).
  */
@@ -74,7 +74,6 @@ function LastTickCell({
     <>
       <Line>
         <ToneTag tone='neutral'>{tickResultText(tick)}</ToneTag>
-        {tick.outcome === 'published' ? formatCount(tick.publishedCount) : null}
       </Line>
       <Note>시작 {agoText(tick.startedAt, observedAt)}</Note>
     </>
@@ -168,7 +167,7 @@ export function SourceBoard({
             모드
           </TableHead>
           <TableHead scope='col' rowSpan={2} className={HEAD}>
-            마지막 생산
+            마지막 1건 이상 발행
           </TableHead>
           <TableHead scope='col' rowSpan={2} className={HEAD}>
             그 뒤 0건 발행

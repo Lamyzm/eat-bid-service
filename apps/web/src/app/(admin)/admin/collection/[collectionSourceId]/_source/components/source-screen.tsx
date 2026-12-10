@@ -71,7 +71,7 @@ export function SourceScreen({
         </div>
       </div>
       {state.stale ? <StaleNotice retry={state.retry} observedAt={observedAt} /> : null}
-      <SourceFacts summary={summary} observedAt={observedAt} />
+      <SourceFacts summary={summary} ticks={ticks} observedAt={observedAt} />
       <section aria-labelledby='collection-ticks-title' className='grid min-w-0 gap-3'>
         <div className='flex items-baseline justify-between gap-3'>
           <h2 id='collection-ticks-title' className='text-body font-bold text-ink-1'>

@@ -16,7 +16,7 @@ export function FactCell({
     <div className='grid content-start gap-1 px-5 py-4'>
       <dt className='text-label text-ink-3'>{label}</dt>
       <dd className={cn('text-body font-bold text-ink-1 tabular-nums', valueClassName)}>{value}</dd>
-      {note === undefined ? null : <dd className='text-label text-ink-3 tabular-nums'>{note}</dd>}
+      {note === undefined ? null : <dd className='text-label break-keep text-ink-3 tabular-nums'>{note}</dd>}
     </div>
   );
 }

@@ -103,7 +103,7 @@ export function TickTable({
             workflow
           </TableHead>
           <TableHead scope='col' className={`${HEAD} text-right`}>
-            run
+            run 수
           </TableHead>
         </TableRow>
       </TableHeader>
