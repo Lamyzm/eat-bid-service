@@ -171,6 +171,23 @@ describe("owner 범위 PostgreSQL 경계", () => {
       await expect(readiness.isReady()).resolves.toBe(false);
       await owner`revoke update on mart.api_read_probe from eatbid_api`;
       await expect(readiness.isReady()).resolves.toBe(true);
+      // 수집 관제 GRANT(다음 릴리스, ADR 0092 결정 6)가 닿아도 준비이고, 그 네 표 밖의 읽기나 네 표의 쓰기는 준비 아님이다.
+      await owner`grant usage on schema ingest, monitoring to eatbid_api`;
+      await owner`grant select on ingest.collection_source, ingest.run, monitoring.violation, monitoring.round to eatbid_api`;
+      await expect(readiness.isReady()).resolves.toBe(true);
+      await owner`grant select on ingest.raw_observation to eatbid_api`;
+      await expect(readiness.isReady()).resolves.toBe(false);
+      await owner`revoke select on ingest.raw_observation from eatbid_api`;
+      await owner`grant insert on ingest.run to eatbid_api`;
+      await expect(readiness.isReady()).resolves.toBe(false);
+      await owner`revoke insert on ingest.run from eatbid_api`;
+      await owner`grant update (title) on monitoring.violation to eatbid_api`;
+      await expect(readiness.isReady()).resolves.toBe(false);
+      await owner`revoke update (title) on monitoring.violation from eatbid_api`;
+      await expect(readiness.isReady()).resolves.toBe(true);
+      await owner`revoke select on ingest.collection_source, ingest.run, monitoring.violation, monitoring.round from eatbid_api`;
+      await owner`revoke usage on schema ingest, monitoring from eatbid_api`;
+      await expect(readiness.isReady()).resolves.toBe(true);
       const after = await owner`
         select
           (select count(*)::int from information_schema.tables
@@ -690,6 +707,8 @@ describe("owner 범위 PostgreSQL 경계", () => {
           await owner`revoke usage on schema ingest from eatbid_api`;
         }
       });
+      // 수집 관제 네 표 밖의 ingest 열 읽기는 여전히 거부한다.
+      await probe("ingest.raw_observation", "run_id", "SELECT");
       await probe("ingest.run", "run_id", "INSERT");
       await probe("ingest.run", "status", "UPDATE");
       await probe("ingest.run", "run_id", "REFERENCES");
@@ -734,7 +753,9 @@ describe("owner 범위 PostgreSQL 경계", () => {
         { attack: "mart.api_read_probe INSERT(probe_id)", ready: false },
         { attack: "mart.api_read_probe UPDATE(probe_id)", ready: false },
         { attack: "mart.api_read_probe REFERENCES(probe_id)", ready: false },
-        { attack: "ingest.run SELECT(mode)", ready: false },
+        // 수집 관제가 읽는 표의 SELECT는 허용한다(ADR 0092 결정 6). 열 권한으로 줘도 같다.
+        { attack: "ingest.run SELECT(mode)", ready: true },
+        { attack: "ingest.raw_observation SELECT(run_id)", ready: false },
         { attack: "ingest.run INSERT(run_id)", ready: false },
         { attack: "ingest.run UPDATE(status)", ready: false },
         { attack: "ingest.run REFERENCES(run_id)", ready: false },

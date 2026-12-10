@@ -20,7 +20,7 @@
   [0065](0065-latest-revision-is-latest-observation.md)(최신 개정본은 관측 번호 순), [0069](0069-collection-self-heals-stuck-locks.md),
   [0070](0070-concurrent-projection-with-reference-locks.md)(발행 mutex 없음), [0084](0084-small-transactions-and-database-owned-locks.md),
   [0090](0090-value-models-behind-one-port.md)(Proposed, 값 모델 port·보인 값 고정), [0092](0092-collection-expectations-in-one-ingest-table.md)(수집 기준 표),
-  0110(PR #596)(Proposed, 소스 호출 한도), 0113(PR #620)(Proposed, 조회 계층).
+  0110(PR #596)(Proposed, 소스 호출 한도), [0113](0113-read-latency-caching-by-layer.md)(Proposed, 조회 계층).
   0103(PR #595)(Proposed)은 호스트 가용성을 소유한다(결정 12).
 - Issue: #629. 계획서: [`2026-12-10-watch-and-process-now.md`](../superpowers/plans/2026-12-10-watch-and-process-now.md)
 - 승인: 사장님 지시(2026-12-10) "공고가 올라오면 언제든 바로 값을 서빙해야 한다", "패러다임을 바꿔도 된다",
