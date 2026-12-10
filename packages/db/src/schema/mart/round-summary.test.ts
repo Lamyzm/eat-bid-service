@@ -92,6 +92,8 @@ describe("mart.org_round_summary 스키마", () => {
       // 분석 비교군 집계가 타는 인덱스다. 등호 축을 앞에, 범위 축을 뒤에 두고 세는 값을 마지막에 실어
       // index-only 스캔이 되게 한다. 이 순서를 뒤집으면 범위 스캔이 여러 번 열린다(EAT-198 실측).
       "org_round_summary_analysis_cohort_idx",
+      // 하한선 자리·하한 투찰이 시군구·하한율·개찰 기간으로 거르는 색인이다. 없으면 요약 표 전부를 순차 스캔한다(#578).
+      "org_round_summary_build_sigungu_floor_opened_idx",
       "org_round_summary_build_org_announced_idx",
     ]);
 
@@ -99,6 +101,10 @@ describe("mart.org_round_summary 스키마", () => {
     expect(sql).toContain(
       'CREATE INDEX "org_round_summary_build_org_announced_idx" ON "mart"."org_round_summary" '
         + '("build_id","organization_id","announced_at" DESC NULLS LAST,"auction_attempt_id" DESC NULLS LAST)',
+    );
+    expect(migrationSql("20261210121302_floor_line_summary_index")).toContain(
+      'CREATE INDEX "org_round_summary_build_sigungu_floor_opened_idx" ON "mart"."org_round_summary" '
+        + '("build_id","region_sigungu_code_value_id","floor_rate","opened_at")',
     );
   });
 
