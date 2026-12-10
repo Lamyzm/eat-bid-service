@@ -257,7 +257,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
     });
   }, 240_000);
 
-  test("지정 이력은 닫힌 줄까지 API 역할로 시각 순으로 읽고, 계정에 없는 업체를 가리킨 구간은 첫 사업장이 값 받는 업체다(#628)", async () => {
+  test("지정 이력은 닫힌 줄까지 API 역할로 시각 순으로 읽고, 개찰 시각에 계정에 없는 업체를 가리켰으면 첫 사업장이 값 받는 업체다(#628)", async () => {
     await ledgerDatabase.withDatabase(async ({ api, owner }) => {
       const database = drizzle({ client: api });
       const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
@@ -266,7 +266,8 @@ describe("공고 장부 PostgreSQL 읽기", () => {
       await owner`
         insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_at)
         values (${workspace.workspaceId}, '2026-09-01T00:00:00Z', '2027-01-01T00:00:00Z', 'pilot', now())`;
-      // 9월 1일~9월 6일 0시(UTC)에 내 업체를 지정했다가 닫고, 그 뒤로는 이 계정에 없는 업체(7702)를 가리킨다.
+      // 9월 1일~9월 6일 0시(UTC)에 내 업체를 지정했다가 닫고, 그 뒤로는 이 계정에 없는 업체(7702)를 가리킨다. 8101(9-05 개찰)은
+      // 내 업체 지정 때, 8102(9-06 05시 개찰)는 7702 지정 때 찍힌 줄이다 — 둘 다 내 업체가 값 받는 업체다.
       await owner`
         insert into app.learned_pick_designation
           (workspace_id, supplier_party_id, designated_at, designated_by_principal_id, cause, ended_at, ended_by_principal_id)

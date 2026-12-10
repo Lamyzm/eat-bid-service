@@ -1,9 +1,9 @@
 /**
- * @module 책임: 계정의 학습 지정 이력으로 한 기간 동안 값 받는 업체였던 업체들을 되짚는 순수 규칙을 소유한다(ADR 0090 결정 10, #628).
+ * @module 책임: 계정의 학습 지정 이력으로 한 시각에 값 받는 업체였던 업체를 되짚는 순수 규칙을 소유한다(ADR 0090 결정 10, #628).
  *
- * 성적 장부는 지난 달을 "그 달에 이 계정이 이 업체에 학습 값을 받았나"로 가른다. 지금의 값 받는 업체 하나를 모든 달에 쓰면 운영자가
- * 지정을 바꾸는 순간 지난 장부가 뒤집힌다 — 실제로 값을 받던 업체의 달은 밖이 되고, 값을 받은 적 없는 업체의 달은 안이 된다. 그래서
- * 지정 이력(`designated_at`~`ended_at`)의 구간마다 오늘 값 판정과 같은 규칙(`learnedFirmOf`)을 다시 적용한다.
+ * 성적 장부는 줄마다 "그 줄의 시각에 이 계정이 이 업체에 학습 값을 받았나"를 가른다. 지금의 값 받는 업체 하나를 모든 줄에 쓰면 운영자가
+ * 지정을 바꾸는 순간 지난 장부가 뒤집힌다 — 실제로 값을 받던 업체의 줄은 밖이 되고, 값을 받은 적 없는 업체의 줄은 안이 된다. 그래서
+ * 그 시각에 열려 있던 지정(`designated_at`~`ended_at`)으로 오늘 값 판정과 같은 규칙(`learnedFirmOf`)을 다시 적용한다.
  */
 import { Temporal } from "@eatbid/domain";
 
@@ -39,22 +39,10 @@ function designationAt(designations: readonly LearnedFirmDesignationPeriod[], at
 }
 
 /**
- * `[from, before)` 동안 한 번이라도 이 계정의 값 받는 업체였던 업체들이다. 값 받는 업체는 지정이 열리거나 닫히는 시각에만 바뀌므로,
- * 기간의 시작과 그 안의 지정 경계마다 한 번씩 규칙을 적용하면 모든 구간을 덮는다. 빈 기간이면 빈 집합이다.
+ * 그 시각에 이 계정의 값 받는 업체다. 그때 열려 있던 지정이 계정 사업장의 업체로 이어지면 그 업체이고, 지정이 없던 때(지정 도입 전,
+ * 지정을 닫은 뒤)나 지정 업체가 계정에 없으면 첫 대조 사업장의 업체다 — 그때 값 판정이 쓰던 규칙과 같다. 업체로 이어진 사업장이
+ * 없으면 null이다.
  */
-export function learnedFirmsDuring(
-  account: LedgerAccountFirms,
-  from: Temporal.Instant,
-  before: Temporal.Instant,
-): ReadonlySet<bigint> {
-  const firms = new Set<bigint>();
-  if (Temporal.Instant.compare(from, before) >= 0) return firms;
-  const inside = (at: Temporal.Instant) => Temporal.Instant.compare(from, at) < 0 && Temporal.Instant.compare(at, before) < 0;
-  const moments = [from, ...account.designations.flatMap((designation) =>
-    [designation.startsAt, designation.endsAt].filter((at): at is Temporal.Instant => at !== null && inside(at)))];
-  for (const at of moments) {
-    const firm = learnedFirmOf(account.businesses, designationAt(account.designations, at));
-    if (firm !== null) firms.add(firm.supplierPartyId);
-  }
-  return firms;
+export function learnedFirmAt(account: LedgerAccountFirms, at: Temporal.Instant): bigint | null {
+  return learnedFirmOf(account.businesses, designationAt(account.designations, at))?.supplierPartyId ?? null;
 }
