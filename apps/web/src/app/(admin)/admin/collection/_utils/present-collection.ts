@@ -111,12 +111,12 @@ export function emptyTicksSinceProductive(
 ): number | null {
   if (lastProductiveAt === null) return null;
   const since = Temporal.Instant.from(lastProductiveAt);
-  const earliest = ticks.at(-1);
-  if (
-    earliest === undefined ||
-    Temporal.Instant.compare(Temporal.Instant.from(earliest.startedAt), since) > 0
-  )
-    return null;
+  // 이력 순서를 가정하지 않고 가장 이른 시작을 찾는다.
+  const earliest = ticks.reduce<Temporal.Instant | null>((min, tick) => {
+    const start = Temporal.Instant.from(tick.startedAt);
+    return min === null || Temporal.Instant.compare(start, min) < 0 ? start : min;
+  }, null);
+  if (earliest === null || Temporal.Instant.compare(earliest, since) > 0) return null;
   return ticks.filter(
     (tick) =>
       tick.outcome === 'published' &&
