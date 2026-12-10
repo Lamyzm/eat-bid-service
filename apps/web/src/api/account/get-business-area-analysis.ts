@@ -5,10 +5,12 @@ import type { ContractRequest } from '../_transport/request-contract';
 
 /**
  * 404는 둘이다 — 목록을 읽은 뒤 사업장을 지웠거나, 주소에 남은 지역 id가 참가제한지역이 아니다. 둘 다 화면이 다른 길(다른 사업장·
- * 기본 지역)로 다시 읽을 일이라 값으로 돌려준다. 그 밖의 실패는 던져 화면의 실패 갈래가 다룬다.
+ * 기본 지역)로 다시 읽을 일이라 값으로 돌려준다. 403은 "이 계정으로는 볼 수 없다"는 상태라 값으로 돌린다. 그 밖의 실패는
+ * 던져 화면의 실패 갈래가 다룬다.
  */
 export type BusinessAreaAnalysisRead =
   | { readonly kind: 'analysis'; readonly response: AreaAnalysisV1Response }
+  | { readonly kind: 'forbidden' }
   | { readonly kind: 'not-found' };
 
 export interface BusinessAreaAnalysisInput {
@@ -43,6 +45,7 @@ export async function getBusinessAreaAnalysisWith(
     return { kind: 'analysis', response };
   } catch (error) {
     if (request.isProblem(error) && error.status === 404) return { kind: 'not-found' };
+    if (request.isProblem(error) && error.status === 403) return { kind: 'forbidden' };
     throw error;
   }
 }

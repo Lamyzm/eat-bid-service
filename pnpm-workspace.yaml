@@ -7,3 +7,10 @@ catalog:
   drizzle-kit: 1.0.0-rc.4
   postgres: 3.4.9
   zod: 4.5.4
+
+# 공급망 위생(#487): registry에 올라온 지 3일(4,320분)이 안 된 버전은 resolve하지 않는다.
+# 악성 배포는 대개 하루 안에 발견돼 내려가므로 그 사이에 받지 않으려는 지연이다.
+# Dependabot cooldown(.github/dependabot.yml)도 같은 3일로 맞춰 열린 PR이 이 검사에 막히지 않게 한다.
+# 급한 보안 수정이 3일을 못 기다리면 그 패키지만 minimumReleaseAgeExclude에 적고 PR에 이유를 남긴다.
+# 근거: https://pnpm.io/10.x/settings#minimumreleaseage (pnpm 10.16+), https://pnpm.io/supply-chain-security
+minimumReleaseAge: 4320

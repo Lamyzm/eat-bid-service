@@ -2,6 +2,9 @@ name: 변경 검증
 
 on:
   pull_request:
+  # ADR 0112: GitHub merge queue는 큐 가지(`gh-readonly-queue/...`)의 병합 결과에 같은 required check를 요구하고, 그 회차는
+  # 이 이벤트로만 뜬다. 큐를 켜지 않은 지금은 아무 회차도 띄우지 않는다. 큐를 켜는 날 workflow를 고치지 않게 미리 둔다.
+  merge_group:
   push:
     branches: [main]
   workflow_dispatch:
@@ -24,20 +27,20 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: 전체 이력 checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # 변경 범위 검사(한국어 책임 주석·Web legacy 규칙)가 origin/main과의 merge-base를 구하려면 main 이력이 필요하다.
           fetch-depth: 0
       - name: Node 설치
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.20.0'
       - name: pnpm 설치
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.12.1'
+          version: '10.34.9'
       - name: Bun 설치
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.2.22'
       - name: uv와 Python 설치
@@ -78,20 +81,20 @@ jobs:
         shard: [1, 2, 3]
     steps:
       - name: 전체 이력 checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # legacy route 목록 시험(tools/inventory-legacy-routes.test.ts)이 고정 커밋의 blob을 읽는다. shallow clone에는 그 커밋이 없다.
           fetch-depth: 0
       - name: Node 설치
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.20.0'
       - name: pnpm 설치
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.12.1'
+          version: '10.34.9'
       - name: Bun 설치
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.2.22'
       - name: TypeScript workspace 설치
@@ -117,17 +120,17 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: source checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Node 설치
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.20.0'
       - name: pnpm 설치
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.12.1'
+          version: '10.34.9'
       - name: Bun 설치
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.2.22'
       - name: uv와 Python 설치
@@ -158,22 +161,59 @@ jobs:
       image: ${{ steps.judge.outputs.image }}
     steps:
       - name: 병합 커밋과 그 부모 checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # pull_request 회차는 base 위의 병합 커밋을 받는다. 첫 부모와의 diff가 곧 이 PR이 바꾼 경로다.
           fetch-depth: 2
       - name: Node 설치
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.20.0'
       - id: judge
         name: 바뀐 경로로 판정
+        env:
+          # merge queue 회차의 큐 base다(ADR 0112). 다른 이벤트에서는 비어 있다.
+          QUEUE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             git diff --name-only HEAD^1 HEAD | node tools/agent-workflow/delivery-paths.mjs
+          elif [ "$GITHUB_EVENT_NAME" = "merge_group" ]; then
+            # 큐 커밋은 앞선 PR들 위에 쌓이므로 첫 부모가 아니라 큐 base와 비교해야 이 묶음 전체가 바꾼 경로가 나온다.
+            git fetch --no-tags --depth=1 origin "$QUEUE_BASE_SHA"
+            git diff --name-only "$QUEUE_BASE_SHA" HEAD | node tools/agent-workflow/delivery-paths.mjs
           else
             node tools/agent-workflow/delivery-paths.mjs < /dev/null
+          fi
+
+  # #435: 화면을 바꾼 PR은 본문 `## 디자인 리뷰` 절(스킬 다섯·독립 리뷰 회차·1366×768 스크린샷·시안·지적과 처리)이
+  # 있어야 한다. 리뷰 품질은 보지 않고 기록의 구조만 본다(AGENTS 22). 집계 job의 needs에 들어 있어 required check
+  # 이름을 바꾸지 않고 병합을 막는다. 본문은 실행할 때 GitHub에서 읽으므로 본문을 고친 뒤 실패한 job만 다시 돌리면 된다.
+  design-review:
+    name: 화면 PR 디자인 리뷰 기록
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: 병합 커밋과 그 부모 checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+      - name: Node 설치
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.20.0'
+      - name: 바뀐 화면 파일과 본문으로 판정
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            git diff --name-only HEAD^1 HEAD | node tools/agent-workflow/design-review.mjs
+          else
+            node tools/agent-workflow/design-review.mjs < /dev/null
           fi
 
   delivery-checks:
@@ -184,15 +224,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: source checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Node 설치
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.20.0'
       - name: pnpm 설치
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.12.1'
+          version: '10.34.9'
       - name: uv와 Python 설치
         uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
@@ -290,11 +330,11 @@ jobs:
             context: .
             dockerfile: ./packages/db/Dockerfile
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - id: build-local
         name: 이미지를 로컬에만 만든다
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
@@ -319,13 +359,45 @@ jobs:
           version: v0.73.0
           trivyignores: .trivyignore.yaml
 
+  # #487: 커밋 이력에 비밀(키·토큰·비밀번호)이 들어오면 병합 전에 막는다. 매번 전체 이력을 잰다 — 로컬 실측
+  # 1,648 커밋 15초라 범위 계산을 따로 두지 않아도 되고, 강제 push로 범위가 어긋나도 빠뜨리지 않는다.
+  # 검사기는 공식 릴리스 바이너리를 아래 sha256으로 확인한 뒤에만 실행한다(값은 릴리스 checksums·GitHub asset
+  # digest·직접 받은 파일 셋이 일치함을 확인했다). gitleaks-action은 조직 저장소에 license 키를 요구하고, 컨테이너
+  # 이미지는 checkout 소유자가 달라 git이 dubious ownership으로 멈출 수 있어 쓰지 않는다. Actions secret은 쓰지 않는다.
+  # 오탐은 .gitleaksignore에 지문과 이유로만 남긴다. 근거: https://github.com/gitleaks/gitleaks#usage
+  secret-scan:
+    name: 커밋 이력 비밀 검사
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 전체 이력 checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: gitleaks 설치(sha256 확인)
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          set -euo pipefail
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive"             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: gitleaks로 전체 이력을 잰다
+        run: |
+          set -euo pipefail
+          # 찾은 값은 로그에 남기지 않는다(--redact). 공개 로그에 비밀을 다시 찍으면 검사가 유출 경로가 된다.
+          gitleaks git . --redact --no-banner --exit-code 1
+
   repository:
     name: 아키텍처·테스트·빌드 검증
     # required check 이름을 이어받는 집계 job이다. 갈래 하나라도 성공이 아니면(실패·취소·건너뜀) 실패한다.
     # `if: always()`가 없으면 갈래가 실패할 때 이 job이 skipped가 되고, skipped인 required check는 병합을 막지 못한다.
     # 예외는 image-scan 하나다. 이미지에 닿는 경로가 안 바뀐 PR에서는 경로 판정으로 건너뛰는 것이 정상이다.
     # 경로 판정 자체가 실패하면 delivery-paths가 실패로 남아 여기서 걸린다.
-    needs: [repository-core, server-test, dataplane-test, delivery-paths, delivery-checks, image-scan]
+    needs: [repository-core, server-test, dataplane-test, delivery-paths, design-review, delivery-checks, image-scan, secret-scan]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -348,15 +420,15 @@ jobs:
     # 매달려 병합을 막았던 사고(2026-09-29)가 이 값을 넣는 이유다.
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Node 설치
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.20.0'
       - name: pnpm 설치
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.12.1'
+          version: '10.34.9'
       - name: k3d 설치
         # 버전을 박는다. 로컬(infra/k3d-smoke.yaml)과 같은 k3s를 같은 k3d로 띄워야 여기서 본 것이 거기서 본 것이다.
         run: curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | TAG=v5.9.0 bash
@@ -371,21 +443,25 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: source checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Node 설치
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.20.0'
       - name: pnpm 설치
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.12.1'
+          version: '10.34.9'
       - name: Bun 설치
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.2.22'
       - name: workspace 설치
         run: pnpm install --frozen-lockfile
+      - name: Ubuntu apt 저장소 확인
+        # 일부 ubuntu-26.04 runner에는 Ubuntu archive 소스가 없어 아래 --with-deps가 글꼴을 못 찾고 죽는다(#529).
+        # 정상 runner에서는 아무것도 바꾸지 않는다.
+        run: bash .github/scripts/ensure-ubuntu-apt-source.sh
       - name: Chromium 설치
         run: pnpm --filter @eatbid/web exec playwright install --with-deps chromium
       - name: 공통 shell·loading·오류 경계 검증
@@ -401,21 +477,25 @@ jobs:
         # 보장)은 이 config에서만 조건이 참이 된다. "next build가 필요해 비싸다"고 가정했지만 실측하니
         # 로컬에서 46초(다른 무거운 e2e와 동시 실행 중에도 Playwright 리포트 40.0초)라 게이트에 넣는다.
         run: pnpm --filter @eatbid/web test:e2e:cache
-      - name: 인증 경계 검증(계정 격리·위조 요청 거부·로그아웃 세션 무효화)
+      - name: 인증 경계 검증(계정 격리·위조 요청 거부·로그아웃 세션 무효화)과 새 업체 한 바퀴
         # EAT-158: account-setup.spec.ts를 실제 migration DB·실제 Nest·실제 서명 세션 위에서 돌리는
         # 유일한 경로다(ADR 0032 경계). apps/server/fixtures/disposable-database.fixture.ts가 docker
         # run으로 자기 PostgreSQL container를 직접 띄우고 정리하므로 이 job에 별도 services: 컨테이너를
         # 붙일 필요가 없다. ubuntu-latest에 이미 있는 Docker만 있으면 된다.
+        # #530: 같은 harness가 새 업체 한 바퀴(가입→운영자 지역·이용권→넣을 공고 값→확장 값)를 이어서 돈다. 확장을 이 Nest에 붙여
+        # 다시 빌드해 가짜 eaT로 확인하므로 별도 job·컨테이너가 없다. 로컬 실측 +25초(55→80초).
         run: pnpm --filter @eatbid/web test:e2e:auth
       # 실패한 브라우저 검증은 locator 한 줄만 남기고 사라졌다. 2026-09-12에 같은 실패를 두고 로컬은
       # 초록이고 CI는 빨간 상태였는데, 화면이 그 순간 무엇이었는지 볼 방법이 없어 코드로 역추적해야 했다.
       # Playwright가 이미 만드는 trace와 화면 맥락을 올려 두면 다음 사람이 추측하지 않는다(EAT-201).
       - name: 실패한 브라우저 검증의 증거를 올린다
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: browser-failure-evidence
-          path: apps/web/test-results
+          path: |
+            apps/web/test-results
+            apps/extension/test-results/journey
           retention-days: 14
           if-no-files-found: ignore
 
@@ -428,17 +508,21 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: source checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Node 설치
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.20.0'
       - name: pnpm 설치
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with:
-          version: '10.12.1'
+          version: '10.34.9'
       - name: workspace 설치
         run: pnpm install --frozen-lockfile
+      - name: Ubuntu apt 저장소 확인
+        # 일부 ubuntu-26.04 runner에는 Ubuntu archive 소스가 없어 아래 --with-deps가 글꼴을 못 찾고 죽는다(#529).
+        # 정상 runner에서는 아무것도 바꾸지 않는다.
+        run: bash .github/scripts/ensure-ubuntu-apt-source.sh
       - name: Chromium 설치
         run: pnpm --filter @eatbid/extension exec playwright install --with-deps chromium
       - name: 가짜 eaT에서 사이드 패널 검증
@@ -451,7 +535,7 @@ jobs:
         id: version
         run: echo "value=$(node -p "require('./apps/extension/package.json').version")-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - name: 설치용 zip을 올린다
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: eatbid-extension-${{ steps.version.outputs.value }}
           path: apps/extension/.output/eatbid-extension-*.zip
@@ -462,7 +546,7 @@ jobs:
           retention-days: 30
       - name: 실패한 브라우저 검증의 증거를 올린다
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: extension-failure-evidence
           path: apps/extension/test-results

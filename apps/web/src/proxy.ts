@@ -1,6 +1,6 @@
 /**
  * @module 책임: 업무 화면 요청이 렌더를 시작하기 전에 provider 세션 쿠키 유무로 로그인 화면 이동을
- * 결정하고, 앱 표면 응답에 색인 거부 헤더를 붙인다.
+ * 결정하고, 고지 문서 밖의 앱 표면 응답에 색인 거부 헤더를 붙인다.
  *
  * 여기서 하는 것은 인가가 아니라 안내다. 권위는 Nest guard이며 그것이 401을 돌려주기 때문에 데이터가
  * 새지 않는다(ADR 0032 §1·§12). 이 자리에서 세션을 서버에 물어보지 않는 이유는 두 가지다. 요청마다
@@ -11,33 +11,58 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-import { RETURN_PATH_HEADER, loginRouteWithReturn } from '@/shell/auth/return-path';
+import {
+  DEFAULT_RETURN_PATH,
+  RETURN_PATH_HEADER,
+  loginRouteWithReturn
+} from '@/shell/auth/return-path';
 import { hasProviderSessionCookie } from '@/shell/auth/session-cookie';
+import { INDEXABLE_SCREEN_PATHS } from '@/shell/site/public-paths';
 
 /**
  * 게이트와 색인 거부 둘 다에서 빠지는 경로다. Nest ingress와 캐시 무효화 handler는 화면이 아니라
  * 각자의 토큰·guard로 스스로를 지키고, Sentry tunnel은 브라우저가 보내는 보고 경로다. 화면을 여기에
  * 더하면 그 화면만 조용히 공개되므로 목록은 화면이 아닌 표면만 담는다.
  */
-const NON_SCREEN_PREFIXES = ['/api', '/internal', '/monitoring'] as const;
+const NON_SCREEN_PREFIXES = [
+  '/api',
+  '/internal',
+  '/monitoring',
+  // Next metadata 파일(app/robots.ts·sitemap.ts·manifest.ts·apple-icon·opengraph-image)이다. 검색엔진과 메신저 공유 카드는
+  // 로그인하지 않고 받으므로 게이트가 로그인 화면으로 돌리면 robots·공유 그림이 통째로 사라진다(#486).
+  '/robots.txt',
+  '/sitemap.xml',
+  '/manifest.webmanifest',
+  '/apple-icon',
+  '/opengraph-image'
+] as const;
 
 /**
  * 세션 없이 열려야 하는 화면이다. 로그인·설정을 게이트가 막으면 로그인하러 갈 곳이 없어진다.
- * 개인정보처리방침은 크롬 웹 스토어 심사와 설치 전 사용자가 로그인 없이 읽어야 한다(ADR 0079).
- * 나머지는 전부 막는다. 열 것을 적는 목록이라 새 업무 route가 기본으로 공개되지 않는다.
+ * 개인정보처리방침은 크롬 웹 스토어 심사와 설치 전 사용자가 로그인 없이 읽어야 하고(ADR 0079), 이용약관은
+ * 가입 전에 읽혀야 한다(#486). 나머지는 전부 막는다. 열 것을 적는 목록이라 새 업무 route가 기본으로 공개되지 않는다.
  */
-const OPEN_SCREEN_PREFIXES = ['/login', '/setup', '/privacy'] as const;
+const OPEN_SCREEN_PREFIXES = ['/login', '/setup', '/privacy', '/terms'] as const;
+
+/**
+ * 첫 방문 랜딩(#478)이다. 다른 화면과 달리 접두사가 아니라 정확히 `/` 하나만 연다 — 접두사로 열면 모든 주소가 공개된다.
+ * 세션 쿠키가 있으면 랜딩 대신 결과 화면으로 보낸다. 이미 쓰는 사람이 로고를 눌러 홍보 글로 돌아가지 않게 하려는 것이고,
+ * 쿠키가 만료됐다면 결과 화면의 게이트가 다시 로그인으로 보낸다.
+ */
+const LANDING_PATH = '/';
 
 function startsWithSegment(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
 /**
- * 색인 거부는 화면 표면 전체에 붙인다. 사이트가 검색되는 것과 공고 데이터가 검색되는 것은 다른 일이고,
- * 지금 이 앱에는 검색돼야 할 화면이 없다. 로그인·설정도 여기 포함된다.
+ * 색인 거부는 고지 문서 밖의 화면 표면 전체에 붙인다. 사이트가 검색되는 것과 공고 데이터가 검색되는 것은 다른 일이고,
+ * 로그인·설정도 여기 포함된다.
  */
-function screenResponse(response: NextResponse): NextResponse {
-  response.headers.set('x-robots-tag', 'noindex, nofollow');
+function screenResponse(pathname: string, response: NextResponse): NextResponse {
+  if (!INDEXABLE_SCREEN_PATHS.some((path) => path === pathname)) {
+    response.headers.set('x-robots-tag', 'noindex, nofollow');
+  }
   return response;
 }
 
@@ -57,6 +82,14 @@ export function proxy(request: NextRequest) {
   if (NON_SCREEN_PREFIXES.some((prefix) => startsWithSegment(pathname, prefix))) {
     return NextResponse.next();
   }
+  if (pathname === LANDING_PATH) {
+    return screenResponse(
+      pathname,
+      hasProviderSessionCookie(request.cookies)
+        ? NextResponse.redirect(new URL(DEFAULT_RETURN_PATH, request.url))
+        : NextResponse.next()
+    );
+  }
   const path = screenPath(request.nextUrl);
   if (
     OPEN_SCREEN_PREFIXES.some((prefix) => startsWithSegment(pathname, prefix)) ||
@@ -66,9 +99,12 @@ export function proxy(request: NextRequest) {
     // 요청 경로를 여기서 한 번 실어 준다. 브라우저가 같은 이름을 넣어 보내도 이 대입이 덮어쓴다.
     const headers = new Headers(request.headers);
     headers.set(RETURN_PATH_HEADER, path);
-    return screenResponse(NextResponse.next({ request: { headers } }));
+    return screenResponse(pathname, NextResponse.next({ request: { headers } }));
   }
-  return screenResponse(NextResponse.redirect(new URL(loginRouteWithReturn(path), request.url)));
+  return screenResponse(
+    pathname,
+    NextResponse.redirect(new URL(loginRouteWithReturn(path), request.url))
+  );
 }
 
 export const config = {

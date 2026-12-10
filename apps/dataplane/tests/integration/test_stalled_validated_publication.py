@@ -9,9 +9,8 @@ from uuid import UUID, uuid4
 from psycopg import Cursor
 from psycopg.rows import DictRow, dict_row
 
-from eatbid.composition import _REPLAY_CANDIDATES_SQL
+from eatbid.composition import _REPLAY_CANDIDATES_SQL, replay_candidate_parameters
 from eatbid.monitoring.expectations import EXPECTATIONS
-from eatbid.pipeline.replay_target import STALLED_VALIDATED_AFTER
 
 from .conftest import MigratedDatabase
 
@@ -40,6 +39,7 @@ def _멈춘_발행을_심는다(
     *,
     validated_at: datetime,
     status: str = "validated",
+    progressed_at: datetime | None = None,
     bid_id: str | None = None,
     window: tuple[str, str] = (WINDOW_START, WINDOW_END),
 ) -> _멈춘_창:
@@ -144,15 +144,18 @@ def _멈춘_발행을_심는다(
     cursor.execute(
         """
         insert into ingest.publication (publication_id, run_id, status, validated_at,
-                                        expected_count, normalized_count, published_count)
-        values (%s, %s, %s, %s, 1, 1, 0)
+                                        expected_count, normalized_count, published_count,
+                                        projection_progressed_at)
+        values (%s, %s, %s, %s, 1, 1, 0, %s)
         """,
-        (publication_id, run_id, status, validated_at),
+        (publication_id, run_id, status, validated_at, progressed_at),
     )
     return _멈춘_창(release_id, publication_id, observation_id, validated_at, bid_id)
 
 
-def _replay를_남긴다(cursor: Cursor[DictRow], 창: _멈춘_창, *, started_at: datetime) -> None:
+def _replay를_남긴다(
+    cursor: Cursor[DictRow], 창: _멈춘_창, *, started_at: datetime
+) -> None:
     """replay run은 source_release_run에 매이지 않는다(운영 replay 44건 전부). 관측 매니페스트로만 잇는다."""
     run_id = uuid4()
     cursor.execute(
@@ -169,18 +172,25 @@ def _replay를_남긴다(cursor: Cursor[DictRow], 창: _멈춘_창, *, started_a
     )
 
 
-def _후보(cursor: Cursor[DictRow], 창: _멈춘_창, *, as_of: datetime) -> list[dict[str, object]]:
-    cursor.execute(
-        _REPLAY_CANDIDATES_SQL, {"as_of": as_of, "stall_after": STALLED_VALIDATED_AFTER}
-    )
-    return [dict(row) for row in cursor.fetchall() if row["source_release_id"] == 창.release_id]
+def _후보(
+    cursor: Cursor[DictRow], 창: _멈춘_창, *, as_of: datetime
+) -> list[dict[str, object]]:
+    cursor.execute(_REPLAY_CANDIDATES_SQL, replay_candidate_parameters(as_of))
+    return [
+        dict(row)
+        for row in cursor.fetchall()
+        if row["source_release_id"] == 창.release_id
+    ]
 
 
 def test_여섯_시간_넘게_validated인_미완결_창은_stalled_후보가_되고_replay_시각을_함께_낸다(
     migrated_db: MigratedDatabase,
 ) -> None:
     기준 = datetime(2026, 9, 29, 3, 0, tzinfo=UTC)
-    with migrated_db.connect() as connection, connection.cursor(row_factory=dict_row) as cursor:
+    with (
+        migrated_db.connect() as connection,
+        connection.cursor(row_factory=dict_row) as cursor,
+    ):
         try:
             창 = _멈춘_발행을_심는다(cursor, validated_at=기준 - timedelta(hours=7))
 
@@ -197,7 +207,10 @@ def test_여섯_시간_넘게_validated인_미완결_창은_stalled_후보가_�
 
             뒤의_replay = 창.validated_at + timedelta(hours=2)
             _replay를_남긴다(cursor, 창, started_at=뒤의_replay)
-            assert _후보(cursor, 창, as_of=기준)[0]["last_replay_started_at"] == 뒤의_replay
+            assert (
+                _후보(cursor, 창, as_of=기준)[0]["last_replay_started_at"]
+                == 뒤의_replay
+            )
         finally:
             connection.rollback()
 
@@ -207,7 +220,10 @@ def test_막_검증된_발행은_아직_멈춘_것으로_보지_않는다(
 ) -> None:
     """한 창의 project는 한 시간 남짓이라 도는 발행을 멈춤으로 오판하면 같은 창을 두 번 발행하게 된다."""
     기준 = datetime(2026, 9, 29, 3, 0, tzinfo=UTC)
-    with migrated_db.connect() as connection, connection.cursor(row_factory=dict_row) as cursor:
+    with (
+        migrated_db.connect() as connection,
+        connection.cursor(row_factory=dict_row) as cursor,
+    ):
         try:
             창 = _멈춘_발행을_심는다(cursor, validated_at=기준 - timedelta(hours=1))
 
@@ -216,9 +232,14 @@ def test_막_검증된_발행은_아직_멈춘_것으로_보지_않는다(
             connection.rollback()
 
 
-def test_실패한_발행은_여전히_failed_후보로_나온다(migrated_db: MigratedDatabase) -> None:
+def test_실패한_발행은_여전히_failed_후보로_나온다(
+    migrated_db: MigratedDatabase,
+) -> None:
     기준 = datetime(2026, 9, 29, 3, 0, tzinfo=UTC)
-    with migrated_db.connect() as connection, connection.cursor(row_factory=dict_row) as cursor:
+    with (
+        migrated_db.connect() as connection,
+        connection.cursor(row_factory=dict_row) as cursor,
+    ):
         try:
             창 = _멈춘_발행을_심는다(
                 cursor, validated_at=기준 - timedelta(minutes=5), status="failed"
@@ -236,20 +257,107 @@ def test_실패한_발행은_여전히_failed_후보로_나온다(migrated_db: M
 def test_멈춘_발행_기대는_여섯_시간_넘은_미완결_창만_publication마다_알린다(
     migrated_db: MigratedDatabase,
 ) -> None:
-    기대 = next(item for item in EXPECTATIONS if item.key == "stale-validated-publication")
+    기대 = next(
+        item for item in EXPECTATIONS if item.key == "stale-validated-publication"
+    )
     assert 기대.key_columns == ("publication_id",)
     assert 기대.severity == "normal"
     지금 = datetime.now(UTC)
-    with migrated_db.connect() as connection, connection.cursor(row_factory=dict_row) as cursor:
+    with (
+        migrated_db.connect() as connection,
+        connection.cursor(row_factory=dict_row) as cursor,
+    ):
         try:
             멈춘 = _멈춘_발행을_심는다(cursor, validated_at=지금 - timedelta(hours=7))
-            막_검증된 = _멈춘_발행을_심는다(cursor, validated_at=지금 - timedelta(hours=1))
+            막_검증된 = _멈춘_발행을_심는다(
+                cursor, validated_at=지금 - timedelta(hours=1)
+            )
 
             cursor.execute(기대.sql, dict(기대.parameters))
             publication_ids = {row["publication_id"] for row in cursor.fetchall()}
 
             assert str(멈춘.publication_id) in publication_ids
             assert str(막_검증된.publication_id) not in publication_ids
+        finally:
+            connection.rollback()
+
+
+def test_반영_중인_발행은_검증_시각이_아니라_마지막_묶음_커밋으로_멈춤을_본다(
+    migrated_db: MigratedDatabase,
+) -> None:
+    """왜: 회차 묶음 반영(ADR 0084 결정 1)에서는 2만 건 창도 검증 뒤 한 시간 가까이 정상으로 반영 중이다. 검증 시각으로
+    재면 도는 반영을 멈춤으로 보고, 여섯 시간을 기다리면 끊긴 반영을 늦게 잡는다. 마지막 묶음 커밋이 기준이다."""
+    기준 = datetime(2026, 12, 9, 3, 0, tzinfo=UTC)
+    with (
+        migrated_db.connect() as connection,
+        connection.cursor(row_factory=dict_row) as cursor,
+    ):
+        try:
+            도는 = _멈춘_발행을_심는다(
+                cursor,
+                validated_at=기준 - timedelta(hours=7),
+                status="projecting",
+                progressed_at=기준 - timedelta(minutes=5),
+            )
+            끊긴 = _멈춘_발행을_심는다(
+                cursor,
+                validated_at=기준 - timedelta(hours=2),
+                status="projecting",
+                progressed_at=기준 - timedelta(hours=1, minutes=5),
+            )
+
+            assert _후보(cursor, 도는, as_of=기준) == []
+            # 반영 중은 창 완결을 바꾸지 않는다. 버려진 반영 하나가 창을 영원히 미완으로 붙들면 안 되기 때문이다.
+            cursor.execute(
+                """
+                select projecting_publications, is_complete from ingest.backfill_coverage
+                 where window_start = %s and window_end = %s
+                """,
+                (WINDOW_START, WINDOW_END),
+            )
+            assert cursor.fetchone() == {
+                "projecting_publications": 2,
+                "is_complete": False,
+            }
+            후보 = _후보(cursor, 끊긴, as_of=기준)
+            assert [(row["publication_id"], row["state"]) for row in 후보] == [
+                (끊긴.publication_id, "stalled")
+            ]
+            assert 후보[0]["validated_at"] == 끊긴.validated_at
+        finally:
+            connection.rollback()
+
+
+def test_멈춘_발행_기대는_진행이_끊긴_반영_중_발행도_알린다(
+    migrated_db: MigratedDatabase,
+) -> None:
+    기대 = next(
+        item for item in EXPECTATIONS if item.key == "stale-validated-publication"
+    )
+    지금 = datetime.now(UTC)
+    with (
+        migrated_db.connect() as connection,
+        connection.cursor(row_factory=dict_row) as cursor,
+    ):
+        try:
+            끊긴 = _멈춘_발행을_심는다(
+                cursor,
+                validated_at=지금 - timedelta(hours=2),
+                status="projecting",
+                progressed_at=지금 - timedelta(hours=2),
+            )
+            도는 = _멈춘_발행을_심는다(
+                cursor,
+                validated_at=지금 - timedelta(hours=7),
+                status="projecting",
+                progressed_at=지금 - timedelta(minutes=1),
+            )
+
+            cursor.execute(기대.sql, dict(기대.parameters))
+            publication_ids = {row["publication_id"] for row in cursor.fetchall()}
+
+            assert str(끊긴.publication_id) in publication_ids
+            assert str(도는.publication_id) not in publication_ids
         finally:
             connection.rollback()
 
@@ -291,7 +399,9 @@ def _core에_반영한다(cursor: Cursor[DictRow], 창: _멈춘_창, payload: st
 
 
 def _알리는_발행(cursor: Cursor[DictRow]) -> set[str]:
-    기대 = next(item for item in EXPECTATIONS if item.key == "stale-validated-publication")
+    기대 = next(
+        item for item in EXPECTATIONS if item.key == "stale-validated-publication"
+    )
     cursor.execute(기대.sql, dict(기대.parameters))
     return {row["publication_id"] for row in cursor.fetchall()}
 
@@ -302,7 +412,10 @@ def test_멈춘_발행의_공고가_더_새_관측으로_core에_있으면_알�
     """이레 창은 다시 같은 창으로 수집되지 않아 공고가 다른 수집으로 다 들어온 뒤에도 영영 미완결이다. 운영
     ac5f7271이 그렇게 두 달 열려 있었다(2026-12-09, #388)."""
     지금 = datetime.now(UTC)
-    with migrated_db.connect() as connection, connection.cursor(row_factory=dict_row) as cursor:
+    with (
+        migrated_db.connect() as connection,
+        connection.cursor(row_factory=dict_row) as cursor,
+    ):
         try:
             멈춘 = _멈춘_발행을_심는다(cursor, validated_at=지금 - timedelta(hours=7))
             assert str(멈춘.publication_id) in _알리는_발행(cursor)
@@ -326,7 +439,10 @@ def test_core_최신_판이_옛_관측이어도_내용이_같으면_알리지_�
 ) -> None:
     """판은 내용이 바뀔 때만 생긴다. 끝난 공고를 다시 받으면 새 판 없이 옛 판이 최신으로 남는다(운영 3건)."""
     지금 = datetime.now(UTC)
-    with migrated_db.connect() as connection, connection.cursor(row_factory=dict_row) as cursor:
+    with (
+        migrated_db.connect() as connection,
+        connection.cursor(row_factory=dict_row) as cursor,
+    ):
         try:
             앞의_수집 = _멈춘_발행을_심는다(
                 cursor, validated_at=지금 - timedelta(minutes=5), window=OTHER_WINDOW

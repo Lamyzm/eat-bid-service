@@ -7,11 +7,11 @@ import type { RegisteredBusinessReader } from "../../account/application/registe
 import { MARKET_PICK_FIXTURE } from "../domain/__fixtures__/market-position-pick";
 import { kstMonth } from "../domain/kst-month";
 import { floorRelativeRatio, type MarketRound } from "../domain/market-position-pick";
-import { DecideLearnedPick, learnedPickFor, type LearnedPickCellRecord, type LearnedPickDecision, type LearnedPickScope } from "./decide-learned-pick";
+import { DecideLearnedPick, householdPickFor, learnedPickFor, type LearnedPickCellRecord, type LearnedPickDecision, type LearnedPickScope } from "./decide-learned-pick";
 import { DecideMarketPick, marketPickCellFor, type MarketPickCell } from "./decide-market-pick";
 import type { LearnedPickLookup, LearnedPickModelRecord, LearnedPickReader, LearnedPickValues } from "./learned-pick-reader";
-import type { LearnedPickSwitchStore } from "./learned-pick-switch-store";
 import type { MarketRoundReader } from "./market-round-reader";
+import { accountLearnedFirm } from "../../../../fixtures/learned-firm.fixture";
 
 const CHEONGSOL = 1946n;
 const OTTOGI = 101n;
@@ -54,8 +54,9 @@ const learnedValue = (multipleTenThousandths: number): LearnedPickLookup =>
   ({ kind: "value", multipleTenThousandths, memoryRounds: 412, model });
 
 function harness(options: {
-  /** 워크스페이스에 켜진 업체다. null이면 꺼짐, "unreadable"이면 스위치를 읽는 순간 실패한다. */
+  /** 계정의 학습 업체다. null이면 값을 받는 사업장이 없고, "unreadable"이면 지정·연결을 읽는 순간 실패한다. */
   readonly enabled?: bigint | null | "unreadable";
+  /** 그 번호의 값을 다른 계정이 받는 사업장의 업체다. */
   readonly businesses?: readonly RegisteredBusinessRecord[];
   /** 값 표 읽기 결과다. "unreadable"이면 읽는 순간 실패한다. */
   readonly values?: LearnedPickValues | "unreadable";
@@ -71,22 +72,10 @@ function harness(options: {
     find: async () => ({ kind: "not-found" }),
     list: async () => options.businesses ?? [linked(CHEONGSOL), linked(OTTOGI)],
   };
-  const switches: LearnedPickSwitchStore = {
-    findEnabled: async (_transaction, workspaceId) => {
-      if (options.enabled === "unreadable") throw new Error("스위치 표에 닿지 못했다");
-      const enabled = options.enabled === undefined ? CHEONGSOL : options.enabled;
-      return enabled === null ? null : {
-        workspaceId,
-        supplierPartyId: enabled,
-        enabledAt: Temporal.Instant.from("2026-12-06T00:00:00Z"),
-        enabledByPrincipalId: 1n,
-      };
-    },
-    listEnabled: async () => [],
-    findWorkspaceName: async () => "아버님 워크스페이스",
-    enable: async () => undefined,
-    disable: async () => false,
-  };
+  const accounts = accountLearnedFirm({
+    businesses: options.businesses ?? [linked(CHEONGSOL), linked(OTTOGI)],
+    learnedFirm: options.enabled === undefined ? CHEONGSOL : options.enabled,
+  });
   const reader: LearnedPickReader = {
     read: async (input) => {
       options.asked?.push(input);
@@ -102,7 +91,7 @@ function harness(options: {
     },
   };
   const decideMarketPick = new DecideMarketPick(snapshot, businesses, market, clock);
-  return new DecideLearnedPick(snapshot, businesses, switches, reader, decideMarketPick);
+  return new DecideLearnedPick(snapshot, accounts, reader, decideMarketPick);
 }
 
 const workspace: LearnedPickScope = { kind: "workspace", workspaceId: 4n };
@@ -132,7 +121,7 @@ function on(decision: LearnedPickDecision): Extract<LearnedPickDecision, { kind:
 }
 
 describe("학습 맞춤 결정", () => {
-  test("스위치가 꺼진 워크스페이스는 off이고 값 표도 맞춤 시장도 읽지 않는다", async () => {
+  test("값을 받는 사업장이 없어 학습 업체가 없는 계정은 off이고 값 표도 맞춤 시장도 읽지 않는다", async () => {
     const asked: { supplierPartyId: bigint; auctionAttemptIds: readonly bigint[] }[] = [];
     const markets: (readonly bigint[])[] = [];
     const decision = await decide(harness({ enabled: null, asked, markets }));
@@ -142,8 +131,8 @@ describe("학습 맞춤 결정", () => {
     expect(learnedPickFor(decision, { auctionAttemptId: 1n, ...ninety })).toBeNull();
   });
 
-  test("스위치를 읽지 못하면 꺼짐으로 삼키지 않고 실패를 올린다", async () => {
-    // 꺼짐으로 삼키면 켜 둔 업체가 아무 표시 없이 지금 계산식 값을 받는다.
+  test("학습 지정·번호 연결을 읽지 못하면 꺼짐으로 삼키지 않고 실패를 올린다", async () => {
+    // 꺼짐으로 삼키면 값을 받던 업체가 아무 표시 없이 값을 잃는다.
     const failure = await decide(harness({ enabled: "unreadable" })).then(() => null, (error: unknown) => error);
     expect(failure).toBeInstanceOf(Error);
   });
@@ -212,11 +201,15 @@ describe("학습 맞춤 결정", () => {
     }
   });
 
-  test("켠 업체가 이제 워크스페이스 등록에 이어지지 않으면 값이 있어도 등록 끊김으로 물러선다", async () => {
-    const decision = on(await decide(harness({ businesses: [linked(OTTOGI)], values: values([[1n, learnedValue(9956)]]) })));
-    expect(decision.linked).toBe(false);
-    expect(learnedPickFor(decision, { auctionAttemptId: 1n, ...ninety })?.firm)
-      .toMatchObject({ state: "fallback", reason: "registration-unlinked" });
+  test("같은 번호가 다른 계정에 있어도 사업장은 집 안 맞춤 묶음에 남고 집 안 맞춤 자리를 받는다", async () => {
+    const markets: (readonly bigint[])[] = [];
+    const decision = on(await decide(harness({
+      businesses: [linked(CHEONGSOL), linked(OTTOGI), linked(SHINSUNG)],
+      markets,
+    })));
+    expect(decision.otherSupplierPartyIds).toEqual([OTTOGI, SHINSUNG]);
+    expect(markets).toEqual([[CHEONGSOL], [OTTOGI, SHINSUNG]]);
+    expect(householdPickFor(decision, { auctionAttemptId: 1n, ...ninety }, OTTOGI)).not.toBeNull();
   });
 
   test("하한율 88% 공고와 하한율 미관측 공고는 학습 맞춤 칸이 없다", async () => {
@@ -274,6 +267,45 @@ describe("학습 맞춤 결정", () => {
     const [low, high] = result.positions.map((position) => BigInt(position.amount.amount.replace(".", "")));
     expect(low! < high!).toBe(true);
     expect(spareOrders(cell?.others ?? null)).toEqual([3, 4]);
+  });
+
+  test("학습 업체가 아닌 사업장은 등록 순으로 집 안 맞춤의 낮은 금액부터 한 자리씩, 모자라면 예비를 받고 서로 같은 금액이 없다", async () => {
+    const GAYA = 103n;
+    const decision = await decide(harness({ businesses: [linked(CHEONGSOL), linked(OTTOGI), linked(SHINSUNG), linked(GAYA)] }));
+    if (decision.kind !== "on") throw new Error("학습 맞춤이 켜진 결정이어야 한다");
+    expect(decision.otherSupplierPartyIds).toEqual([OTTOGI, SHINSUNG, GAYA]);
+    const target = { auctionAttemptId: 1n, ...ninety };
+    const cell = learnedPickFor(decision, target);
+    const result = cell?.others?.result;
+    if (result?.state !== "applicable" || cell?.firm.state === "not-applicable") throw new Error("두 칸이 골라져야 한다");
+    const picked = [OTTOGI, SHINSUNG, GAYA].map((party) => householdPickFor(decision, target, party));
+    expect(picked.map((record) => record?.state)).toEqual(["fallback", "fallback", "fallback"]);
+    const amounts = picked.map((record) => record?.state === "fallback" ? record.position.amount.amount : null);
+    expect(amounts).toEqual([
+      result.positions[0]!.amount.amount,
+      result.positions[1]!.amount.amount,
+      cell?.others?.spares[0]!.amount.amount ?? null,
+    ]);
+    expect(new Set([...amounts, cell?.firm.position.amount.amount]).size).toBe(4);
+    // 학습 업체 자신과 이 계정에 없는 업체는 집 안 맞춤 자리가 없다.
+    expect(householdPickFor(decision, target, CHEONGSOL)).toBeNull();
+    expect(householdPickFor(decision, target, 999n)).toBeNull();
+    // 하한율 88 공고는 학습 칸이 없으니 집 안 맞춤도 없다.
+    expect(householdPickFor(decision, { ...target, floorRate: bidRate(canonicalDecimal("88.000", 3)) }, OTTOGI)).toBeNull();
+  });
+
+  test("학습 업체가 아닌 사업장이 하나면 집 안 맞춤의 한 장을 받는다", async () => {
+    const decision = await decide(harness({}));
+    if (decision.kind !== "on") throw new Error("학습 맞춤이 켜진 결정이어야 한다");
+    const target = { auctionAttemptId: 1n, ...ninety };
+    const result = learnedPickFor(decision, target)?.others?.result;
+    if (result?.state !== "applicable") throw new Error("다른 사업장 맞춤이 골라져야 한다");
+    expect(householdPickFor(decision, target, OTTOGI)).toEqual({
+      state: "fallback",
+      reason: "no-value",
+      position: { amount: result.single.amount, baseRelativeRate: result.single.baseRelativeRate },
+      marketRounds: result.marketRounds,
+    });
   });
 
   test("다른 사업장이 없으면 다른 사업장 칸은 null이다", async () => {

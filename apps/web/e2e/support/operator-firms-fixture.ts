@@ -20,7 +20,7 @@ export const BROWSE_FIRM = {
 export const OTHER_FIRM = {
   supplierPartyId: '7702',
   supplierLabel: '다라유통',
-  businessNumber: '9000000024'
+  businessNumber: '9000000020'
 } as const;
 
 /** 남긴 순서는 바뀐다. 고른 업체가 맨 앞에 서는지 보려면 fixture도 그 순서를 지켜야 한다. */

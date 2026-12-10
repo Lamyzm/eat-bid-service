@@ -6,7 +6,22 @@
  * 같은 공고가 두 화면에서 다른 상태로 보인다(#310·#314 인수 기준).
  * 값은 계약이 준 십진 문자열(소수 넷째)이라 Number를 거치지 않고 정수 단위로 비교한다(AGENTS 15).
  */
-import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
+import type { AuctionLedgerRowWire, AuctionLedgerValueWire } from '@eatbid/contracts/api/v1/me';
+
+/**
+ * 판정과 셈이 읽는 칸만 남긴 장부 줄이다. 운영자 업체 장부 줄(#403)은 사업장 id가 없고 값 칸에 값 종류가 더 붙지만 같은 셈을 지나야
+ * 같은 공고가 두 화면에서 같은 상태가 된다. 그래서 줄 꼴을 좁혀 받는다.
+ */
+export interface LedgerScoreRow {
+  readonly openedMonth: AuctionLedgerRowWire['openedMonth'];
+  readonly floor: AuctionLedgerRowWire['floor'];
+  readonly outcome: AuctionLedgerRowWire['outcome'];
+  readonly own: AuctionLedgerRowWire['own'];
+  readonly eatbid:
+    | { readonly state: 'value'; readonly value: AuctionLedgerValueWire }
+    | { readonly state: 'none'; readonly reason: 'outside-pass' | 'not-computed' };
+  readonly beforePass?: AuctionLedgerRowWire['beforePass'];
+}
 
 /** 칸을 늘어놓는 순서다. 사업장 칸과 상태 칩이 같은 순서를 쓴다. */
 export const RESULT_STATES = ['won', 'above', 'below', 'failed', 'unknown'] as const;
@@ -42,7 +57,7 @@ export function shownRate(rate: string): string {
 }
 
 /** 이 사업장이 넣은 값의 결과다. 넣지 않은 공고면 null이다. */
-export function ownStateOf(row: AuctionLedgerRowWire): ResultState | null {
+export function ownStateOf(row: LedgerScoreRow): ResultState | null {
   if (row.own === null) return null;
   if (row.outcome.state === 'failed') return 'failed';
   if (row.outcome.state === 'undetermined') return 'unknown';
@@ -59,22 +74,22 @@ export function ownStateOf(row: AuctionLedgerRowWire): ResultState | null {
  * 같으면 eaT 추첨이 가르므로 딴 것으로 세지 않는다. 낙찰 값보다 높은 값은, 내 값이 낙찰이었던 공고라면 그다음 업체를 이겼을 수도
  * 있지만 장부에 그 값이 없으므로 하한 위로만 센다. eatbid 값의 낙찰 수는 그만큼 적게 세어질 수 있고 많게 세어지지는 않는다.
  */
-export function eatbidStateOf(row: AuctionLedgerRowWire): ResultState | null {
+export function eatbidStateOf(row: LedgerScoreRow): ResultState | null {
   return row.eatbid.state === 'value' ? valueStateOf(row, row.eatbid.value.rate.value) : null;
 }
 
 /**
- * 이용권 전 값(이용권 밖 달에 미리 계산해 둔 값)을 넣었다면의 결과다. 값이 없으면 null이다. eatbid 값과 같은 규칙으로 가린다 —
+ * 이용권 전 값(입금 확인 전 달에 미리 계산해 둔 값)을 넣었다면의 결과다. 값이 없으면 null이다. eatbid 값과 같은 규칙으로 가린다 —
  * 칸만 다르고 판정이 다르면 같은 공고가 두 칸에서 다른 상태로 보인다(#394).
  */
-export function beforePassStateOf(row: AuctionLedgerRowWire): ResultState | null {
+export function beforePassStateOf(row: LedgerScoreRow): ResultState | null {
   const beforePass = row.beforePass;
   return beforePass === null || beforePass === undefined
     ? null
     : valueStateOf(row, beforePass.value.rate.value);
 }
 
-function valueStateOf(row: AuctionLedgerRowWire, rate: string): ResultState {
+function valueStateOf(row: LedgerScoreRow, rate: string): ResultState {
   if (row.outcome.state === 'failed') return 'failed';
   if (row.outcome.state === 'undetermined' || row.floor === null) return 'unknown';
   const value = units(rate);
@@ -91,7 +106,7 @@ function valueStateOf(row: AuctionLedgerRowWire, rate: string): ResultState {
  * 내 값과 낙찰 값의 차이(%p, 소수 셋째)다. 하한 위였지만 지지 않은 줄에만 낸다 — 하한미달 줄은 이미 실격이라 낙찰과의
  * 거리를 적으면 "얼마나 모자랐나"로 읽힌다(기획서 §4).
  */
-export function gapToWinning(row: AuctionLedgerRowWire): string | null {
+export function gapToWinning(row: LedgerScoreRow): string | null {
   if (ownStateOf(row) !== 'above' || row.outcome.state !== 'awarded') return null;
   const own = row.own?.value;
   const winning = row.outcome.winning;

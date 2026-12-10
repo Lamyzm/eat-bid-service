@@ -14,6 +14,7 @@ import type { AuctionAmountAccess } from "../../../entitlement/application/aucti
 import type { MarketPickCell, MarketPickDecision } from "../../application/decide-market-pick";
 import type { MyBidBoardRecord, MyBidBoardRowRecord } from "../../application/get-my-bid-board";
 import { BID_POSITION_RULE } from "../../domain/bid-position-rule";
+import { businessValueWire } from "./business-bid-value.presenter";
 import { learnedFirmCellWire, learnedPickHeadWire } from "./learned-pick.presenter";
 import { marketPositionWire, morningHabitCellWire, morningHabitMethodWire, ruleResultWire } from "./auction-bid-position.presenter";
 import { supplierFirmWire } from "./operator-firm.presenter";
@@ -86,6 +87,15 @@ function rowWire(row: MyBidBoardRowRecord, include: RowIncludes): BidBoardRowWir
     ...(include.amountAccess
       ? { amountAccess: row.amountAccess === null ? null : amountAccessWire(row.amountAccess) }
       : {}),
+    // 요청했을 때만 key를 싣는다(#533). 둘러보기 줄은 늘 null이라 key가 없다.
+    ...(row.businessValues === null
+      ? {}
+      : {
+        businessValues: row.businessValues.map((entry) => ({
+          registeredBusinessId: bigintText(entry.registeredBusinessId),
+          value: businessValueWire(entry.value),
+        })),
+      }),
   };
 }
 
@@ -111,6 +121,14 @@ export function toMyBidBoardResponse(record: MyBidBoardRecord): MyBidBoardV1Resp
         firm: supplierFirmWire(record.browse),
         eligibilityAreas: record.browse.market.areas.map((entry) => codeReferenceWire(entry.area)),
       },
+    }),
+    // 사업장 지역으로 골랐을 때만 key를 싣는다(#419). 옛 web이 strict 응답 검증으로 거부하지 않게 한다.
+    ...(record.businessAreas === null ? {} : {
+      businessAreas: record.businessAreas.map((business) => ({
+        registeredBusinessId: bigintText(business.registeredBusinessId),
+        source: business.source,
+        eligibilityAreas: business.areas.map((area) => codeReferenceWire(area)),
+      })),
     }),
     // 학습 맞춤 머리와 칸은 요청했을 때만 싣는다. 이 key를 모르는 옛 web이 strict 응답 검증으로 거부하지 않게 한다(ADR 0076 결정 6).
     ...(record.learned === null ? {} : { learnedPick: learnedPickHeadWire(record.learned, record.rows) }),

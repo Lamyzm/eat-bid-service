@@ -9,8 +9,12 @@ import { AuctionBidPositionController } from "./presentation/http/auction-bid-po
 import { DecideMarketPick } from "./application/decide-market-pick";
 import { DecideLearnedPick } from "./application/decide-learned-pick";
 import type { LearnedPickReader } from "./application/learned-pick-reader";
-import type { LearnedPickSwitchStore } from "./application/learned-pick-switch-store";
+import { AccountLearnedFirmReader } from "./application/account-learned-firm";
+import type { LearnedPickDesignationStore } from "./application/learned-pick-designation-store";
+import type { NumberLinkStore } from "./application/number-link-store";
 import { LearnedPickModule } from "./learned-pick.module";
+import { BusinessAreaModule } from "./business-area.module";
+import { ValueCheckModule } from "./value-check.module";
 import { DecideMorningHabitPick } from "./application/decide-morning-habit-pick";
 import type { MorningHabitReader } from "./application/morning-habit-reader";
 import { CheckAuctionAmountAccess } from "../entitlement/application/auction-amount-access";
@@ -23,10 +27,12 @@ import { MyBidBoardController } from "./presentation/http/my-bid-board.controlle
 import { MyBidReviewController } from "./presentation/http/my-bid-review.controller";
 import { GetMyBidReview } from "./application/get-my-bid-review";
 import { GetAuctionLedger } from "./application/get-auction-ledger";
+import { GetOperatorFirmLedger } from "./application/get-operator-firm-ledger";
 import { GetAreaAnalysis } from "./application/get-area-analysis";
 import type { AreaAnalysisReader } from "./application/area-analysis-reader";
 import type { AuctionLedgerReader } from "./application/auction-ledger-reader";
 import { AuctionLedgerController } from "./presentation/http/auction-ledger.controller";
+import { OperatorFirmLedgerController } from "./presentation/http/operator-firm-ledger.controller";
 import { AreaAnalysisController } from "./presentation/http/area-analysis.controller";
 import type { BidReviewReader } from "./application/bid-review-reader";
 import type { RegionPreferenceRepository } from "../account/application/region-preference-repository";
@@ -38,6 +44,9 @@ import type { AnalysisDistributionReader } from "./application/analysis-distribu
 import { FindFloorLineRegions, FindFloorLines } from "./application/find-floor-lines";
 import type { FloorLineReader } from "./application/floor-line-reader";
 import { FloorLinesController } from "./presentation/http/floor-lines.controller";
+import { FindAuctionItemCells } from "./application/find-auction-item-cells";
+import type { ItemCellReader } from "./application/item-cell-reader";
+import { AuctionItemCellsController } from "./presentation/http/auction-item-cells.controller";
 import { FindMyFloorBids } from "./application/find-my-floor-bids";
 import { FindMyFloorRegion } from "./application/find-my-floor-region";
 import type { MyFloorBidReader, MyFloorRegionReader } from "./application/my-floor-bid-reader";
@@ -55,6 +64,7 @@ import { ListEligibilityAreas, PreviewRegionCoverage } from "./application/previ
 import { EligibilityAreaController } from "./presentation/http/eligibility-area.controller";
 import type { OpenAuctionReader } from "./application/open-auction-reader";
 import type { OperatorFirmReader } from "./application/operator-firm-reader";
+import type { BusinessAreaReader } from "./application/business-area-reader";
 import { OperatorFirmModule } from "./operator-firm.module";
 import { BusinessEatObservationModule } from "./business-eat-observation.module";
 import { AuctionController } from "./presentation/http/auction.controller";
@@ -73,10 +83,11 @@ import {
   ANALYSIS_DISTRIBUTION_READER,
   ANALYSIS_TIME_SERIES_READER,
   FLOOR_LINE_READER,
+  ITEM_CELL_READER,
   MY_FLOOR_BID_READER,
   AUCTION_READER,
   LEARNED_PICK_READER,
-  LEARNED_PICK_SWITCH_STORE,
+  LEARNED_PICK_DESIGNATION_STORE,
   AUCTION_ROSTER_READER,
   BID_DISPLAY_LEDGER,
   BID_REVIEW_READER,
@@ -86,9 +97,11 @@ import {
   OPEN_AUCTION_READER,
   OPEN_AUCTION_SUMMARY_READER,
   OPERATOR_FIRM_READER,
+  BUSINESS_AREA_READER,
   OWN_BID_READER,
   MARKET_ROUND_READER,
   MORNING_HABIT_READER,
+  NUMBER_LINK_STORE,
   READ_SNAPSHOT,
   REGION_PREFERENCE_REPOSITORY,
   REGISTERED_BUSINESS_READER,
@@ -212,6 +225,13 @@ const findFloorLinesProvider = {
   useFactory: (reader: FloorLineReader, axes: AnalysisTimeSeriesReader) => new FindFloorLines(reader, axes),
 };
 
+/** 공고 칸 요약은 기준 달을 공고의 개찰 달로 정하고, 개찰 시각을 모를 때만 주입된 clock의 달을 쓴다(AGENTS 17). */
+const findAuctionItemCellsProvider = {
+  provide: FindAuctionItemCells,
+  inject: [ITEM_CELL_READER, CLOCK],
+  useFactory: (reader: ItemCellReader, clock: Clock) => new FindAuctionItemCells(reader, clock),
+};
+
 const findFloorLineRegionsProvider = {
   provide: FindFloorLineRegions,
   inject: [FLOOR_LINE_READER],
@@ -253,17 +273,20 @@ const previewRegionCoverageProvider = {
   useFactory: (reader: EligibilityAreaReader, clock: Clock) => new PreviewRegionCoverage(reader, clock),
 };
 
-// 학습 맞춤은 스위치와 등록 연결을 한 읽기 스냅샷에서 보고, 물러설 값은 공고 상세·오늘 투찰과 같은 맞춤 결정으로 고른다(ADR 0076).
+// 학습 맞춤은 학습 지정·등록·번호 연결을 한 읽기 스냅샷에서 보고(ADR 0089 결정 3·4), 물러설 값은 공고 상세·오늘 투찰과 같은 맞춤 결정으로 고른다(ADR 0076).
 const decideLearnedPickProvider = {
   provide: DecideLearnedPick,
-  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, LEARNED_PICK_SWITCH_STORE, LEARNED_PICK_READER, DecideMarketPick],
+  inject: [
+    READ_SNAPSHOT, REGISTERED_BUSINESS_READER, NUMBER_LINK_STORE, LEARNED_PICK_DESIGNATION_STORE, LEARNED_PICK_READER, DecideMarketPick,
+  ],
   useFactory: (
     snapshot: UnitOfWork,
     businesses: RegisteredBusinessReader,
-    switches: LearnedPickSwitchStore,
+    links: NumberLinkStore,
+    designations: LearnedPickDesignationStore,
     reader: LearnedPickReader,
     decideMarketPick: DecideMarketPick,
-  ) => new DecideLearnedPick(snapshot, businesses, switches, reader, decideMarketPick),
+  ) => new DecideLearnedPick(snapshot, new AccountLearnedFirmReader(businesses, links, designations), reader, decideMarketPick),
 };
 
 // 오늘 투찰은 관심 지역을 query가 아니라 저장소에서 읽고(조합 건수와 같은 이유), 맞춤 배수는 공고 상세와 같은 결정 하나를 쓴다.
@@ -272,7 +295,7 @@ const getMyBidBoardProvider = {
   provide: GetMyBidBoard,
   inject: [
     OPEN_AUCTION_READER, REGION_PREFERENCE_REPOSITORY, DecideMarketPick, DecideMorningHabitPick, CLOCK, QuietBidDisplayLedger,
-    OPERATOR_FIRM_READER, DecideLearnedPick, CheckAuctionAmountAccess,
+    OPERATOR_FIRM_READER, DecideLearnedPick, CheckAuctionAmountAccess, BUSINESS_AREA_READER,
   ],
   useFactory: (
     reader: OpenAuctionReader,
@@ -284,7 +307,10 @@ const getMyBidBoardProvider = {
     firms: OperatorFirmReader,
     decideLearnedPick: DecideLearnedPick,
     amountAccess: CheckAuctionAmountAccess,
-  ) => new GetMyBidBoard(reader, regions, decideMarketPick, decideMorningHabit, clock, ledger, firms, decideLearnedPick, amountAccess),
+    businessAreas: BusinessAreaReader,
+  ) => new GetMyBidBoard(
+    reader, regions, decideMarketPick, decideMorningHabit, clock, ledger, firms, decideLearnedPick, amountAccess, businessAreas,
+  ),
 };
 
 // 확장 사이드 패널의 사업장 하나·공고 하나 값이다(#270). 오늘 투찰의 학습 칸과 같은 결정·같은 장부를 쓴다.
@@ -332,6 +358,20 @@ const getAuctionLedgerProvider = {
   ) => new GetAuctionLedger(snapshot, businesses, reader, learned, clock),
 };
 
+// 운영자 업체 장부는 사장님 장부와 같은 개찰 사실·값 reader를 읽고, 학습 값이 없는 공고는 그 달 기준 계산식 값으로 채운다(#403).
+const getOperatorFirmLedgerProvider = {
+  provide: GetOperatorFirmLedger,
+  inject: [READ_SNAPSHOT, OPERATOR_FIRM_READER, AUCTION_LEDGER_READER, LEARNED_PICK_READER, DecideMarketPick, CLOCK],
+  useFactory: (
+    snapshot: UnitOfWork,
+    firms: OperatorFirmReader,
+    reader: AuctionLedgerReader,
+    learned: LearnedPickReader,
+    decideMarketPick: DecideMarketPick,
+    clock: Clock,
+  ) => new GetOperatorFirmLedger(snapshot, firms, reader, learned, decideMarketPick, clock),
+};
+
 // 심화 분석은 등록 사업장 판정·활성 요약 build·지역 회차 사실을 한 스냅샷에서 읽고 줄은 장부 규칙으로 만든다(#313).
 const getAreaAnalysisProvider = {
   provide: GetAreaAnalysis,
@@ -367,13 +407,21 @@ const findMyBidObservationsProvider = {
 
 @Module({
   // 금액 화면 셋이 공고 배정 판정을 받는다(ADR 0071 결정 9).
-  imports: [OperatorFirmModule, LearnedPickModule, EntitlementModule, BusinessEatObservationModule],
+  imports: [
+    OperatorFirmModule,
+    LearnedPickModule,
+    BusinessAreaModule,
+    ValueCheckModule,
+    EntitlementModule,
+    BusinessEatObservationModule,
+  ],
   controllers: [
     AnalysisController,
     FloorLinesController,
     MyFloorBidsController,
     MyFloorRegionController,
     AuctionBidPositionController,
+    AuctionItemCellsController,
     AuctionController,
     AuctionRosterController,
     EligibilityAreaController,
@@ -381,6 +429,7 @@ const findMyBidObservationsProvider = {
     BusinessBidValueController,
     MyBidReviewController,
     AuctionLedgerController,
+    OperatorFirmLedgerController,
     AreaAnalysisController,
     MyBidObservationsController,
   ],
@@ -397,6 +446,7 @@ const findMyBidObservationsProvider = {
     getBusinessBidValueProvider,
     getMyBidReviewProvider,
     getAuctionLedgerProvider,
+    getOperatorFirmLedgerProvider,
     getAreaAnalysisProvider,
     findAnalysisTimeSeriesProvider,
     findAnalysisConditionOptionsProvider,
@@ -404,6 +454,7 @@ const findMyBidObservationsProvider = {
     findAnalysisDistributionProvider,
     findFloorLinesProvider,
     findFloorLineRegionsProvider,
+    findAuctionItemCellsProvider,
     findMyFloorBidsProvider,
     findMyFloorRegionProvider,
     listOpenAuctionsProvider,

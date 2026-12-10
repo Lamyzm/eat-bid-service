@@ -33,6 +33,7 @@ describe("mart.build 스키마", () => {
       "computed_at",
       "fill_started_at",
       "fill_finished_at",
+      "projecting_publication_count",
       "activated_at",
       "superseded_at",
       "row_count",
@@ -71,6 +72,7 @@ describe("mart.build 스키마", () => {
       "open_auction_snapshot",
       "learned_pick_model",
       "learned_pick_value",
+      "value_model_score",
     ]);
     expect([...martBuildStatuses]).toEqual(["building", "verified", "active", "superseded", "failed"]);
     expect(checkNames(martBuild)).toContain("mart_build_name_allowed");

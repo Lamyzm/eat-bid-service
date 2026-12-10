@@ -16,10 +16,14 @@ import { analysisDistributionResponse } from './analysis-distribution-fixture';
 import { analysisTimeSeriesResponse } from './analysis-time-series-fixture';
 import { areaAnalysisFixtureResponse } from './area-analysis-fixture';
 import { auctionDetailResponse } from './auction-detail-fixture';
+import { auctionItemCellsResponse } from './auction-item-cells-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
 import { floorLinesResponse } from './floor-lines-fixture';
 import { myBidBoardResponse } from './my-bid-board-fixture';
+import { operatorAdminFailureResponse } from './operator-admin-failure-fixture';
+import { operatorFirmLedgerResponse } from './operator-firm-ledger-fixture';
+import { resetValueChecks, valueCheckResponse } from './value-check-fixture';
 import { operatorFirmsResponse } from './operator-firms-fixture';
 import { organizationLedgerResponse } from './organization-ledger-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
@@ -270,6 +274,7 @@ Bun.serve({
       return Response.json({ activations: activateNextBuild() });
     if (pathname === RESET_PATH) {
       resetObservations();
+      resetValueChecks();
       return new Response(null, { status: 204 });
     }
     countRequest(pathname);
@@ -279,12 +284,21 @@ Bun.serve({
     const operatorFirms = operatorFirmsResponse(request);
     if (operatorFirms) return operatorFirms;
 
+    // 운영자 성적 화면의 다시 계산한 성적 칸은 확인 대상 목록·성적을 읽고 넣기·빼기를 POST로 보낸다(#444). 넣기가 GET 문턱에
+    // 막히지 않게 여기 둔다.
+    const valueCheck = valueCheckResponse(request);
+    if (valueCheck) return valueCheck;
+
     if (request.method !== 'GET') return new Response(null, { status: 405 });
 
     // 로그인 게이트가 걸린 뒤로 업무 화면은 세션 계약을 먼저 읽는다. 이 fixture가 답하지 않으면
     // 모든 스위트가 화면이 아니라 게이트에서 멈춘다.
     const session = sessionResponse(request);
     if (session) return session;
+
+    // 운영 화면 셋은 읽기가 끊긴 경우만 검사한다(#450). 오류 경계가 운영 탭과 위 머리를 남기는지 보려는 것이다.
+    const operatorAdminFailure = operatorAdminFailureResponse(request);
+    if (operatorAdminFailure) return operatorAdminFailure;
 
     // 설정 화면은 세션 다음에 등록 사업자 목록을 읽는다. 서버가 읽어 넘긴 목록이 첫 페인트에 있는지
     // 보려면 이 응답이 있어야 한다.
@@ -298,6 +312,10 @@ Bun.serve({
     // 심화 분석은 참가제한지역 목록과 지역 분석 하나를 읽는다.
     const areaAnalysis = areaAnalysisFixtureResponse(request);
     if (areaAnalysis) return areaAnalysis;
+
+    // 운영자 성적 화면은 고른 업체의 장부 12달을 읽는다(#403·#444).
+    const firmLedger = operatorFirmLedgerResponse(request);
+    if (firmLedger) return firmLedger;
 
     // 학교 화면(#315)은 숫자 기관 id로 그 학교 공고 장부 12달을 한 번 읽는다. 공고 상세의 기관(41)은 아래 응답기가 답한다.
     const organizationLedger = organizationLedgerResponse(request);
@@ -327,6 +345,8 @@ Bun.serve({
     // 명단은 `:auctionId/roster`라 상세 경로와 구별되지만, 상세 분기가 pathname 완전 일치이므로 앞에 둔다.
     const roster = auctionRosterResponse(request);
     if (roster) return roster;
+    const itemCells = auctionItemCellsResponse(request);
+    if (itemCells) return itemCells;
 
     if (pathname === auctionPath(SUCCESS_AUCTION_ID)) {
       await Bun.sleep(SUCCESS_RESPONSE_DELAY_MILLISECONDS);

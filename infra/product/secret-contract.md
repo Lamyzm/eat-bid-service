@@ -54,7 +54,7 @@ Argo CD를 연결하기 전에 superuser로 다음을 한 번 수행한다.
    migrator는 `CREATE SCHEMA`를 하므로 `GRANT CREATE ON DATABASE eatbid TO eatbid_migrator;`도 여기서 준다
    (2026-09-16 smoke 실측 — 없으면 첫 migration이 drizzle 스키마를 못 만든다).
 3. 같은 superuser로 느린 질의 통계 확장을 만든다(ADR 0082). 신뢰 확장이 아니라 NOSUPERUSER migrator는 만들 수 없고,
-   migration(`20261208114848_monitoring_statement_watch`)은 이미 있으면 건너뛰며 없으면 권한 오류로 멈춘다. 생성과 PUBLIC
+   migration(`20261210115254_monitoring_statement_watch`)은 이미 있으면 건너뛰며 없으면 권한 오류로 멈춘다. 생성과 PUBLIC
    회수를 한 transaction으로 한다 — 확장 뷰는 PUBLIC SELECT로 public에 생기고, 그 사이 API readiness가 서버를 거부한다.
    ```sql
    begin;

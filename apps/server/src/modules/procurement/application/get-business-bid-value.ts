@@ -1,8 +1,9 @@
 /**
- * @module 책임: 확장 사이드 패널이 묻는 "등록 사업장 하나가 eaT 공고번호 하나에 넣을 값"을, 등록 소유 판정·열린 공고 찾기·오늘 투찰과
- * 같은 학습 맞춤 결정·공고 배정 확인으로 정하고 보인 값을 화면 장부에 남기는 use case를 소유한다(#270, ADR 0071·0076·0078).
+ * @module 책임: 확장 사이드 패널이 묻는 "등록 사업장 하나가 eaT 공고번호 하나에 넣을 값"을, 등록 소유 판정·열린 공고 찾기·계정
+ * 이용권 확인과 넣을 공고와 같은 사업장 값 칸 판정으로 정하고 보인 값을 화면 장부에 남기는 use case를 소유한다(#270·#533,
+ * ADR 0071·0076·0078).
  *
- * 값을 새로 고르지 않는다. 오늘 투찰의 학습 칸과 같은 결정(`DecideLearnedPick`)을 공고 하나에 쓴다 — 두 화면이 같은 공고에 다른 값을
+ * 값을 새로 고르지 않는다. 넣을 공고의 사업장 칸과 같은 판정(`businessValueFor`)을 공고 하나에 쓴다 — 두 화면이 같은 공고에 다른 값을
  * 보이면 사장님은 어느 값을 넣어야 할지 모른다.
  */
 import type { Clock } from "@eatbid/domain";
@@ -11,11 +12,13 @@ import { Effect } from "effect";
 import type { ResolvedPrincipal } from "../../../platform/auth/principal-reader";
 import type { UnitOfWork } from "../../../platform/database/unit-of-work";
 import { RegisteredBusinessForbidden, RegisteredBusinessNotFound } from "../../account/application/account-repository";
-import type { RegisteredBusinessLookup, RegisteredBusinessReader } from "../../account/application/registered-business-reader";
+import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import type { CheckAuctionAmountAccess } from "../../entitlement/application/auction-amount-access";
+import { positionBids } from "../domain/bid-position-rule";
 import { kstMonthOf } from "../domain/kst-month";
-import { businessValueDisplayEntries, type BidDisplayLedger } from "./bid-display-ledger";
-import { learnedPickFor, type DecideLearnedPick, type LearnedFirmCellRecord } from "./decide-learned-pick";
+import type { BidDisplayLedger } from "./bid-display-ledger";
+import { businessValueFor, businessValueLedgerEntries, type BusinessValueRecord } from "./decide-business-value";
+import type { DecideLearnedPick } from "./decide-learned-pick";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { findOpenAuctionByBidNo } from "./open-auction-by-bid-number";
 import type { OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
@@ -28,28 +31,12 @@ export interface GetBusinessBidValueInput {
 }
 
 /**
- * `value`가 null이면 이 공고는 학습 맞춤 칸이 없는 공고다 — 하한율이 90이 아니거나 기초금액이 관측되지 않았다(ADR 0076 결정 1).
- * 학습 칸이 `not-applicable`이어도 값이 없다는 점은 같지만 까닭이 칸에 남는다.
+ * 공고를 못 찾은 것과 값 칸을 따져 본 것 둘이다. 값 칸은 넣을 공고의 사업장 칸과 같은 판정(`businessValueFor`)이다 — 이용권 없음,
+ * 계산 전 같은 까닭도 그 칸이 말한다(#533).
  */
 export type BusinessBidValueRecord =
   | { readonly state: "auction-not-found" }
-  | { readonly state: "business-not-enabled"; readonly auction: OpenAuctionRecord }
-  | { readonly state: "evaluated"; readonly auction: OpenAuctionRecord; readonly value: LearnedFirmCellRecord | null };
-
-type Ownership =
-  | { readonly kind: "not-found" }
-  | { readonly kind: "forbidden" }
-  /** 원본에서 아직 관측되지 않았거나 한 번호가 여러 업체를 가리키면 업체를 정할 수 없다. 값을 받지 않는 사업장으로 다룬다. */
-  | { readonly kind: "owned"; readonly supplierPartyId: bigint | null };
-
-function ownershipOf(lookup: RegisteredBusinessLookup): Ownership {
-  if (lookup.kind === "not-found" || lookup.kind === "forbidden") return { kind: lookup.kind };
-  if (lookup.kind === "evidence-conflict") return { kind: "owned", supplierPartyId: null };
-  return {
-    kind: "owned",
-    supplierPartyId: lookup.business.supplier.kind === "linked" ? lookup.business.supplier.supplierPartyId : null,
-  };
-}
+  | { readonly state: "valued"; readonly auction: OpenAuctionRecord; readonly value: BusinessValueRecord };
 
 export class GetBusinessBidValue {
   constructor(
@@ -79,47 +66,40 @@ export class GetBusinessBidValue {
     const asOf = this.clock.now();
     const workspaceId = input.principal.workspace.workspaceId;
     // 소유 판정을 공고보다 먼저 한다. 남의 사업장 id로 물었을 때 공고 유무가 응답 status로 새지 않는다.
-    const ownership = ownershipOf(await this.readSnapshot.run((snapshot) =>
-      this.businesses.find(snapshot, { workspaceId, registeredBusinessId: input.registeredBusinessId })));
-    if (ownership.kind === "not-found") throw new RegisteredBusinessNotFound();
-    if (ownership.kind === "forbidden") throw new RegisteredBusinessForbidden();
+    const lookup = await this.readSnapshot.run((snapshot) =>
+      this.businesses.find(snapshot, { workspaceId, registeredBusinessId: input.registeredBusinessId }));
+    if (lookup.kind === "not-found") throw new RegisteredBusinessNotFound();
+    if (lookup.kind === "forbidden") throw new RegisteredBusinessForbidden();
 
     const auction = await findOpenAuctionByBidNo(this.auctions, asOf, input.bidNo);
     if (auction === null) return { state: "auction-not-found" };
-    if (ownership.supplierPartyId === null) return { state: "business-not-enabled", auction };
 
     const { baseAmount, floorRate } = auction;
-    // 스위치와 등록 연결은 결정이 한 스냅샷에서 본다. 위 소유 판정과 시점이 갈려도 결정은 그 순간 켜진 업체로만 값을 낸다.
-    // 기초금액이 없는 공고는 값 표를 묻지 않지만 결정은 부른다 — 값을 받지 않는 사업장이라는 사실이 공고 사정보다 먼저다.
-    const decision = await this.decideLearnedPick.decide({
-      scope: { kind: "workspace", workspaceId },
-      month: kstMonthOf(asOf),
-      auctionAttemptIds: baseAmount === null ? [] : [auction.auctionAttemptId],
-    });
-    // 학습 맞춤은 워크스페이스마다 한 업체에만 켠다(ADR 0076 결정 7). 다른 사업장에 지금 계산식 값을 내면 사장님이 그 값을
-    // 학습 값으로 읽는다 — 다른 사업장 값의 셀 방법은 화면 결정(PDR-0013)이 정할 때까지 내지 않는다.
-    if (decision.kind === "off" || decision.supplierPartyId !== ownership.supplierPartyId) {
-      return { state: "business-not-enabled", auction };
-    }
-    // 기초금액이 없으면 어느 방법도 금액을 만들 수 없다.
-    if (baseAmount === null) return { state: "evaluated", auction, value: null };
-    // 순서가 권한 경계다(ADR 0071 결정 3): 배정을 확인·기록한 뒤에만 금액을 만들고, 응답한 값을 장부에 남긴다. 학습 맞춤이 켜진
-    // 업체여도 그 공고를 이 워크스페이스의 시장 자리가 맡지 않았으면 값을 내지 않는다 — 공고당 한 곳만 받아야 값의 효과가 남는다.
-    const access = (await this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: [auction.auctionAttemptId] }))
-      .get(auction.auctionAttemptId);
-    // 까닭(자리 없음·다른 곳이 맡음·판정 실패)은 지금 확장 패널이 아는 상태가 없어 "값을 받지 않는 사업장"으로 닫는다. 새 state를
-    // 응답에 더하면 배포된 확장이 응답을 통째로 거부한다 — 까닭을 싣는 갈래는 패널과 함께 opt-in으로 더한다(#271).
-    if (access?.kind !== "granted") return { state: "business-not-enabled", auction };
-    const cell = learnedPickFor(decision, { auctionAttemptId: auction.auctionAttemptId, baseAmount, floorRate });
-    if (cell === null) return { state: "evaluated", auction, value: null };
-    if (floorRate !== null) {
-      // 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다(ADR 0068).
-      await this.ledger.record({
+    // 학습 지정·번호 연결·사업장 순서는 결정이 한 스냅샷에서 본다. 위 소유 판정과 시점이 갈려도 값 칸은 그 순간의 목록으로 정한다.
+    const [{ decision, businesses }, access] = await Promise.all([
+      this.decideLearnedPick.decideForWorkspace({
         workspaceId,
-        servedAt: asOf,
-        entries: businessValueDisplayEntries(auction.auctionAttemptId, floorRate, decision, cell.firm),
-      });
-    }
-    return { state: "evaluated", auction, value: cell.firm };
+        month: kstMonthOf(asOf),
+        auctionAttemptIds: baseAmount === null ? [] : [auction.auctionAttemptId],
+      }),
+      // 순서가 권한 경계다: 계정 이용권을 확인한 뒤에만 금액을 내고, 응답한 값을 장부에 남긴다(ADR 0089 결정 1).
+      baseAmount === null
+        ? Promise.resolve(null)
+        : this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: [auction.auctionAttemptId] })
+          .then((map) => map.get(auction.auctionAttemptId) ?? { kind: "withheld" as const, reason: "unavailable" as const }),
+    ]);
+    const business = businesses.find((entry) => entry.registeredBusinessId === input.registeredBusinessId);
+    // 소유 판정 뒤 결정 스냅샷 사이에 등록이 빠졌다. 자리를 모르는 채로 값을 내지 않는다.
+    if (business === undefined) return { state: "valued", auction, value: { kind: "not-computed" } };
+    const rule = baseAmount === null ? null : positionBids({
+      baseAmount,
+      floorRate,
+      participation: auction.bidCount === null ? null : { bidCount: auction.bidCount, observedAt: auction.observedAt },
+      deadlineAt: auction.closesAt,
+    });
+    const value = businessValueFor({ auction, business, access, learned: decision, rule });
+    // 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다(ADR 0068).
+    await this.ledger.record({ workspaceId, servedAt: asOf, entries: businessValueLedgerEntries(auction, decision, rule, [value]) });
+    return { state: "valued", auction, value };
   }
 }

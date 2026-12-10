@@ -45,7 +45,7 @@ export const auctionLedgerOwnBidSchema = z.strictObject({
 /**
  * eatbid 값 칸이다. 값은 그 공고의 개찰 달보다 먼저 계산해 둔 학습 맞춤 값이다(ADR 0076). 값이 없을 때의 까닭은 둘뿐이다 —
  * `outside-pass`는 그 개찰 달에 이 사업장이 이용권(학습 맞춤 켜짐) 밖이었다는 뜻이고, `not-computed`는 이용권 안이었지만 그
- * 공고에 계산한 값이 없다는 뜻이다(하한율 90이 아님·기초금액 미관측·값 줄 없음·공고 입력이 바뀜). 화면 낱말 `이용권 밖`·`계산 안 됨`과
+ * 공고에 계산한 값이 없다는 뜻이다(하한율 90이 아님·기초금액 미관측·값 줄 없음·공고 입력이 바뀜). 화면 낱말 `입금 확인 전`·`계산 전`과
  * 일대일이다(docs/product/ui-words.md).
  */
 export const auctionLedgerEatbidSchema = z.discriminatedUnion("state", [
@@ -59,7 +59,7 @@ export const auctionLedgerEatbidSchema = z.discriminatedUnion("state", [
 ]).meta({ id: "AuctionLedgerEatbid" });
 
 /**
- * 이용권 전 값이다. 이 사업장이 그 개찰 달에 이용권 밖이었지만, 그 공고의 개찰 달 모형이 그 달보다 앞선 자료로만 학습해 미리 낸
+ * 이용권 전 값이다. 이 사업장이 그 개찰 달에 이용권이 없었지만, 그 공고의 개찰 달 모형이 그 달보다 앞선 자료로만 학습해 미리 낸
  * 값이 있으면 싣는다(ADR 0076). 실제로 받은 값이 아니므로 `eatbid`(이용권 판정)는 그대로 `outside-pass`이고, 성적의 합계에는 넣지
  * 않는다. 지금 계산식으로 다시 고른 값은 싣지 않는다. 근거로 모형 판과 학습 기간을 함께 싣는다(AGENTS 8).
  */

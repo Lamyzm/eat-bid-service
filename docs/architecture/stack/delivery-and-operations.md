@@ -2,7 +2,7 @@
 id: STACK-DELIVERY-AND-OPERATIONS
 status: active
 canonical_for: delivery-pipeline-and-operations-stack-selection
-last_reviewed: 2026-11-05
+last_reviewed: 2026-12-10
 review_trigger: ci-release-lane-or-gitops-source-change
 ---
 
@@ -47,7 +47,9 @@ drill.
 | Helm as Argo source | Package third-party/platform charts through Argo CD | [Argo Helm source](https://argo-cd.readthedocs.io/en/stable/user-guide/helm/) | Deferred | Use only where an upstream chart is the maintained source; trigger when installing a chart-based platform component. |
 | Kustomize | Product overlay pins web/server/dataplane by immutable digest; base owns no image tag policy | [Kustomize](https://kustomize.io/) | Adopted | This repository control renders locally, but Argo CD still points at the legacy base; review when the product application is wired and whenever an image consumer is added or removed. |
 | Kubernetes compatibility | Select and test a supported Kubernetes version for Argo/images | [Kubernetes version skew policy](https://kubernetes.io/releases/version-skew-policy/) | Required before production | No cluster version matrix is evidenced; trigger when choosing the production cluster/control-plane version. |
-| Dependency automation | Open/review bounded updates with lockfile and test evidence | [Dependabot documentation](https://docs.github.com/code-security/dependabot) | Required before production | Required supply-chain intake control; trigger before repositories accept production deployments. |
+| Dependency automation | `.github/dependabot.yml`이 npm(pnpm)·uv·github-actions·docker를 주 1회(월 07:00 KST) 열고, minor·patch는 생태계마다 한 PR로 묶고 major는 따로 연다. cooldown 3일은 pnpm `minimumReleaseAge`(4,320분)와 같다 | [Dependabot options reference](https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference), [pnpm minimumReleaseAge](https://pnpm.io/10.x/settings#minimumreleaseage) | Adopted | #487. 자동 병합은 켜지 않고 CI가 판정한다. cooldown과 `minimumReleaseAge`가 어긋나거나 보안 갱신이 3일 지연에 막히면 재검토한다. |
+| Merge sequencing | strict `main` 아래에서 총괄 세션이 `pnpm workflow:train`(`tools/agent-workflow/merge-train.mjs`)으로 자동 병합을 켠 초록 BEHIND PR을 한 번에 하나씩 최신화한다. `validate.yml`은 `merge_group`을 미리 받는다 | [Managing a merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue), [Troubleshooting required status checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) | Adopted | ADR 0112, #577. 지금 쓰는 것은 열차다. merge queue는 조직 소유 저장소에서만 쓸 수 있어 저장소 이전을 사장님이 정한 뒤 켠다. 켜는 날 strict를 끈다. |
+| Supply-chain pinning | 모든 제3자 Action을 전체 commit SHA와 `# vX.Y.Z` 주석으로 고정하고 `infra/tests/test_actions_pinning.py`가 강제한다. `validate.yml`의 `secret-scan`이 sha256으로 확인한 gitleaks로 매 PR 전체 이력을 잰다. 배포물 라이선스는 `THIRD_PARTY.md`(생성물)에 둔다 | [GitHub secure use of third-party actions](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions), [gitleaks](https://github.com/gitleaks/gitleaks), [pnpm licenses](https://pnpm.io/10.x/cli/licenses) | Adopted | #487. 오탐은 `.gitleaksignore`에 지문과 이유로만 더한다. 새 action을 더하거나 gitleaks 판을 올릴 때 재검토한다. |
 | Vulnerability scanning | Pinned Trivy rejects HIGH/CRITICAL findings on the local full-SHA image before any push | [Trivy documentation](https://trivy.dev/latest/docs/) | Adopted | The repository-enforced order and versions are contract-tested, but production evidence is pending; require the first successful matrix run and retained scan evidence before production, then review on every base/dependency or policy change. |
 | SBOM, provenance, signing | SPDX SBOM plus keyless Cosign signature and `slsaprovenance1`/`spdxjson` attestations on one resolved registry digest | [SLSA provenance](https://slsa.dev/spec/v1.0/provenance), [Sigstore Cosign](https://docs.sigstore.dev/cosign/) | Adopted | The portable repository control avoids the GitHub Enterprise Cloud requirement of `actions/attest` for a private repository and binds issuer, exact workflow identity, and digest. No signing or attestation has run on this branch. Public Sigstore/Rekor records expose repository/workflow identity, so accepting that disclosure is an explicit pre-merge operational/privacy gate; afterward require published signature/attestations and strict verification evidence before promotion is considered production-proven. |
 | OpenTelemetry correlation | Correlate logs/traces/metrics with `run_id`, `observation_id`, `publication_id`, Git SHA | [OpenTelemetry specification](https://opentelemetry.io/docs/specs/otel/) | Required before production | ADR 0012 requires structured correlation; trigger before workflow/server production traffic. |
@@ -120,3 +122,14 @@ CVE-2026-85091(HIGH, `gz_vacate` 힙 넘침)이 새로 걸렸다. 이번에는 t
 나왔고 최신 distroless nodejs24-debian13 digest(`sha256:6abfcb36…`)가 그 판을 싣는다. 로컬 Trivy 0.73.0으로 그
 digest를 HIGH·CRITICAL 스캔해 예외 없이 0건임을 확인하고(CVE-2026-76844도 함께 고쳐짐) 세 Dockerfile의 런타임 digest를
 올리고 `.trivyignore.yaml`의 항목을 지웠다. 예외는 만료 이틀 전에 기한 안에서 풀렸다.
+
+### 2026-12-10 — libc6 취약점, 예외를 두려다 같은 날 나온 digest로 풀었다 (#493)
+
+`release/v0.1.125`가 server·web·migration·dataplane-learn 네 이미지 모두 Trivy 게이트에서 거부됐다. 원인은
+distroless debian13 기반의 `libc6` 2.41-12+deb13u5에 걸린 CVE-2026-136270이다. Debian은 trixie-security
+(DSA-6693-1, `2.41-12+deb13u6`)에서 고쳤지만 그때 distroless digest는 아직 deb13u5여서 조건 (1)이 애매했다.
+악용에 setuid(AT_SECURE) 프로그램이 필요하고 distroless nonroot에는 그런 프로그램이 없다는 판단으로 사용자가
+7일 예외를 승인했지만, 예외를 쓰기 직전 다시 보니 같은 날 나온 nodejs24-debian13(`sha256:5fdb66b6…`)과
+cc-debian13(`sha256:14722696…`)이 이미 deb13u6을 싣고 있었다(레지스트리에서 amd64 층의 `status.d/libc6`를 직접 읽어 확인).
+그래서 예외 없이 네 Dockerfile의 digest만 올렸다. 교훈: 예외를 쓰기 직전에 최신 digest를 한 번 더 확인한다.
+몇 시간 사이에 조건 (1)이 깨질 수 있다.

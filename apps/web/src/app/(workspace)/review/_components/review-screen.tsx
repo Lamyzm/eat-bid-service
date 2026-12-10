@@ -1,14 +1,27 @@
 /**
  * @module 책임: 성적 화면의 상태(성적·사업장 없음·원본 업체에 이어진 사업장 없음·조회 실패)를 하나씩 그린다. 성적은 머리의 사업장
  * 고르개가 정한 한 자리만 그린다 — 전체면 사업장별 요약 표, 사업장 하나면 그 판(위에 지난 석 달 두 줄과 하한 줄, 아래에 달별 낙찰).
- * 사업장이 늘어도 화면이 아래로 길어지지 않게 판을 쌓지 않는다.
+ * 사업장이 늘어도 화면이 아래로 길어지지 않게 판을 쌓지 않는다. 운영자가 업체를 고르면 같은 판에 그 업체를 그리고, 그 업체에 보여 줄
+ * 때(보여 주기·인쇄) 운영 자리를 뺀다(#403·#444). 업체 판 위에는 다시 계산한 성적 칸이 선다.
  */
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 
-import { EmptyState } from '@/shared/ui/empty-state';
+import { ForbiddenNotice } from '@/capabilities/account';
+import {
+  NoBusinessNotice,
+  UnobservedFirmNotice
+} from '@/entities/business/components/business-notices';
+import { cn } from '@/shared/lib/cn';
+import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 
+import { CheckPanel } from '../_check/components/check-panel';
 import { BusinessPicker } from '../_business/components/business-picker';
 import { BusinessSummary } from '../_business/components/business-summary';
+import { FirmHeadLine } from '../_firm/components/firm-head';
+import { PresentationOff } from '../_firm/components/presentation';
+import { ValueKindChips } from '../_firm/components/value-kind-chips';
+import { hiddenWhilePresenting } from '../_firm/utils/presenting';
 import { BusinessReportHead, BusinessReportTable } from '../_report/components/business-report';
 import { MonthTable } from '../_trend/components/month-table';
 import { MonthTrend } from '../_trend/components/month-trend';
@@ -26,6 +39,7 @@ function BusinessCard({
   readonly view: ReviewBoard;
 }) {
   const id = `business-${board.report.businessId}`;
+  const kinds = board.valueKinds;
   return (
     <section
       aria-labelledby={`${id}-title`}
@@ -33,10 +47,23 @@ function BusinessCard({
       className='grid gap-5 rounded-panel bg-card px-7 py-6'
     >
       <BusinessReportHead report={board.report} rangeText={view.rangeText} />
-      <BusinessReportTable report={board.report} rangeText={view.rangeText} />
+      <BusinessReportTable
+        report={board.report}
+        rangeText={view.rangeText}
+        oursNote={kinds === undefined ? null : <ValueKindChips tally={kinds.report} />}
+      />
       <div className='mt-4 grid gap-4'>
         <MonthTrend trend={board.trend} options={view.trendOptions} titleId={`${id}-trend`} />
-        <MonthTable trend={board.trend} name={board.report.name} />
+        <MonthTable
+          trend={board.trend}
+          name={board.report.name}
+          linkMonths={kinds === undefined}
+          monthNote={
+            kinds === undefined
+              ? undefined
+              : (month) => <ValueKindChips tally={kinds.byMonth[month]} />
+          }
+        />
       </div>
     </section>
   );
@@ -44,6 +71,19 @@ function BusinessCard({
 
 function ReviewFocusView({ view }: { readonly view: ReviewBoard }) {
   switch (view.focus.kind) {
+    case 'firm':
+      // 다시 계산한 성적이 있으면 업체에 보여 줄 때 그 판 하나만 남긴다. 장부 판의 표지는 다른 규칙이라 둘이 엇갈릴 수 있다(#465).
+      return (
+        <>
+          {/* 업체가 바뀌면 칸을 새로 그린다. 같은 칸이 남으면 갈래가 바뀐 것으로 읽혀 초점이 튄다. */}
+          <CheckPanel key={view.focus.head.firmId} check={view.focus.check} />
+          <div className={view.focus.check.kind === 'scored' ? hiddenWhilePresenting : undefined}>
+            <BusinessCard board={view.focus.board} view={view} />
+          </div>
+        </>
+      );
+    case 'firm-missing':
+      return <EmptyState title='이 업체 투찰 기록을 찾지 못했어요.' />;
     case 'all':
       return <BusinessSummary rows={view.focus.rows} rangeText={view.rangeText} />;
     case 'business':
@@ -62,12 +102,27 @@ function ReviewFocusView({ view }: { readonly view: ReviewBoard }) {
   }
 }
 
-export function ReviewScreen({ view }: { readonly view: ReviewView }) {
-  if (view.kind === 'ready')
+export function ReviewScreen({
+  view,
+  tools = null
+}: {
+  readonly view: ReviewView;
+  /** 운영자 업체 막대다. 운영자가 아니면 없다. */
+  readonly tools?: ReactNode;
+}) {
+  if (view.kind === 'ready' && view.focus.kind === 'firm')
+    // 업체 판의 운영 자리(업체 막대·내 사업장 고르개)는 그 업체에 보여 줄 때 빠진다. 고르개는 우리 사업장 이름을 담는다.
     return (
       <ReviewFrame
+        tools={tools === null ? null : <div className={hiddenWhilePresenting}>{tools}</div>}
+        line={<FirmHeadLine head={view.focus.head} />}
         aside={
-          <div className='flex flex-wrap items-center justify-end gap-x-4 gap-y-2'>
+          <div
+            className={cn(
+              'flex flex-wrap items-center justify-end gap-x-4 gap-y-2',
+              hiddenWhilePresenting
+            )}
+          >
             <span>{view.todayText}</span>
             <BusinessPicker choices={view.choices} />
           </div>
@@ -77,28 +132,47 @@ export function ReviewScreen({ view }: { readonly view: ReviewView }) {
         <ReviewHelp />
       </ReviewFrame>
     );
+  if (view.kind === 'ready')
+    return (
+      <ReviewFrame
+        tools={tools}
+        aside={
+          <div className='flex flex-wrap items-center justify-end gap-x-4 gap-y-2'>
+            <span>{view.todayText}</span>
+            <BusinessPicker choices={view.choices} />
+          </div>
+        }
+      >
+        <PresentationOff />
+        <ReviewFocusView view={view} />
+        <ReviewHelp />
+      </ReviewFrame>
+    );
   if (view.kind === 'no-business')
     return (
-      <ReviewFrame>
-        <EmptyState
-          title='등록한 사업장이 없어요.'
-          action={
-            <Link href='/setup' className={linkClass}>
-              사업장 등록하기
-            </Link>
-          }
-        />
+      <ReviewFrame tools={tools}>
+        <PresentationOff />
+        <NoBusinessNotice />
+      </ReviewFrame>
+    );
+  if (view.kind === 'forbidden')
+    return (
+      <ReviewFrame tools={tools}>
+        <PresentationOff />
+        <ForbiddenNotice />
       </ReviewFrame>
     );
   if (view.kind === 'unlinked')
     return (
-      <ReviewFrame>
-        <EmptyState title='등록한 사업장의 eaT 투찰 기록을 아직 찾지 못했어요.' />
+      <ReviewFrame tools={tools}>
+        <PresentationOff />
+        <UnobservedFirmNotice />
       </ReviewFrame>
     );
   return (
-    <ReviewFrame>
-      <EmptyState title='성적을 불러오지 못했어요.' />
+    <ReviewFrame tools={tools}>
+      <PresentationOff />
+      <ReadFailure subject='성적' />
     </ReviewFrame>
   );
 }

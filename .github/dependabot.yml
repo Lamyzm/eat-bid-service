@@ -1,0 +1,93 @@
+# 의존성 갱신 PR을 정해진 묶음과 주기로만 연다(#487).
+# 근거: https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+#
+# - 주 1회 월요일 아침(서울)에 연다. 성수기 하루를 흔들지 않게 날마다 열지 않는다.
+# - minor·patch는 생태계마다 한 PR로 묶고, major는 따로 연다. major는 동작이 바뀔 수 있어 하나씩 본다.
+# - cooldown 3일은 pnpm-workspace.yaml의 minimumReleaseAge(4,320분)와 같다. 둘이 어긋나면 pnpm이
+#   Dependabot이 고른 새 버전을 거절해 PR의 설치가 깨진다.
+# - 병합은 사람이 보고 CI가 판정한다. 자동 병합을 켜지 않는다.
+# - 열린 PR 수에 한도를 둔다(#529). 한도는 그 생태계에서 열린 version update PR 전체를 세고, 묶음 PR도 하나로
+#   센다. 그래서 "묶음 1 + major N"이다. 12-10 첫 실행에서 PR 13개가 한꺼번에 열려 Free runner 동시 20 job이 차고,
+#   다른 PR의 CI가 20~32분을 기다렸다. 한도에 걸린 major는 앞의 것이 병합되거나 닫힌 뒤 다음 주기에 열린다.
+version: 2
+updates:
+  # pnpm workspace 전체. Dependabot은 pnpm을 npm 생태계로 다루고 루트 lockfile 하나를 갱신한다.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "Asia/Seoul"
+    cooldown:
+      default-days: 3
+    # 묶음 1 + major 2.
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor-patch:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "chore(deps)"
+
+  # dataplane Python(uv.lock).
+  - package-ecosystem: "uv"
+    directory: "/apps/dataplane"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "Asia/Seoul"
+    cooldown:
+      default-days: 3
+    # 묶음 1 + major 2.
+    open-pull-requests-limit: 3
+    groups:
+      uv-minor-patch:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "chore(deps)"
+
+  # 워크플로의 action. 전체 SHA 고정을 유지한 채 SHA와 판 주석을 함께 올린다.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "Asia/Seoul"
+    cooldown:
+      default-days: 3
+    # 묶음 1 + major 1.
+    open-pull-requests-limit: 2
+    groups:
+      actions-minor-patch:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "chore(deps)"
+
+  # 이미지 base. digest로 고정한 FROM의 digest를 올린다.
+  - package-ecosystem: "docker"
+    directories:
+      - "/"
+      - "/apps/dataplane"
+      - "/packages/db"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "Asia/Seoul"
+    cooldown:
+      default-days: 3
+    # 묶음 1 + major 1.
+    open-pull-requests-limit: 2
+    groups:
+      docker-base:
+        update-types: ["minor", "patch"]
+    ignore:
+      # 런타임 판은 package.json engines·CI와 함께 옮기는 결정이라 base 이미지 PR 하나로 바꾸지 않는다.
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    commit-message:
+      prefix: "chore(deps)"

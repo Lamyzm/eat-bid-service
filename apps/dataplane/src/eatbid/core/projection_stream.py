@@ -56,6 +56,28 @@ def batched_ids(ids: Sequence[int], batch_size: int) -> Iterator[tuple[int, ...]
         yield tuple(ids[start : start + batch_size])
 
 
+def fingerprint_member_batches(
+    batches: Iterable[Sequence[MemberEvidence]],
+    *,
+    projection_factory: ProjectionFactory,
+    verify_output: FactoryOutputVerifier,
+) -> tuple[ProjectionFingerprintItem, ...]:
+    """쓰지 않고 투영만 만들어 검증하고 지문 항목을 모은다(ADR 0084 결정 1).
+
+    묶음 거래로 반영하는 발행은 앞 묶음이 커밋된 뒤에 뒤 묶음의 계약 위반이 드러나면 되돌릴 수 없다. 그래서
+    쓰기 전에 전 구성원을 한 번 투영해 본다. 투영은 봉인된 ingest 행의 순수 함수라 몇 번을 다시 해도 같고, 죽은
+    반영을 이을 때 앞 묶음의 지문 항목을 되살리는 길도 이것 하나다.
+    """
+    items: list[ProjectionFingerprintItem] = []
+    for batch in batches:
+        for item in batch:
+            projection = projection_factory(item.member)
+            validate_projection(projection)
+            verify_output(item.member, projection)
+            items.append(_fingerprint_item(projection))
+    return tuple(items)
+
+
 def project_member_batches(
     batches: Iterable[Sequence[MemberEvidence]],
     *,

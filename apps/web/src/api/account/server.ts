@@ -7,8 +7,7 @@ import 'server-only';
 import type {
   MyBusinessesV1Response,
   MyFilterCombinationCountsV1Response,
-  MyFilterCombinationsV1Response,
-  MyRegionPreferenceV1Response
+  MyFilterCombinationsV1Response
 } from '@eatbid/contracts/api/v1/me';
 import type { CurrentSessionV1Response } from '@eatbid/contracts/api/v1/session';
 import { cache } from 'react';
@@ -42,7 +41,6 @@ import {
   listFilterCombinationsWith,
   type FilterCombinationCountsInput
 } from './filter-combinations';
-import { getMyRegionPreferenceWith } from './region-preference';
 import { isAccountDependencyUnavailableError } from './account-resource-error';
 import { accountQueryKeys, type PrivateWorkspaceScope } from './queries';
 
@@ -80,38 +78,21 @@ export const getCurrentSessionFromServer = cache(
 /**
  * 목록을 읽지 못한 것과 등록이 하나도 없는 것은 사용자가 할 일이 다르다. 실패를 빈 목록으로 바꾸면
  * 화면이 "아직 등록한 사업자가 없습니다"라고 거짓말한다. 서버가 못 읽었으면 넘길 값이 없다고만 말하고
- * 복구는 브라우저의 같은 조회가 자기 실패 상태로 안내한다.
+ * 복구는 브라우저의 같은 조회가 자기 실패 상태로 안내한다. 403은 못 읽은 것이 아니라 이 계정으로는 볼 수 없는 것이라 따로
+ * 돌려준다 — 다시 시도가 아니라 다른 계정으로 들어가는 것이 할 일이다.
  */
 export type MyBusinessesRead =
   | { readonly kind: 'businesses'; readonly response: MyBusinessesV1Response }
+  | { readonly kind: 'forbidden' }
   | { readonly kind: 'unread' };
 
 export const listMyBusinessesFromServer = cache(
   async function listMyBusinessesFromServer(): Promise<MyBusinessesRead> {
     try {
       return { kind: 'businesses', response: await listMyBusinessesWith(privateServerRequest) };
-    } catch {
-      return { kind: 'unread' };
-    }
-  }
-);
-
-/**
- * 관심 지역은 오늘 화면의 게이트 판정에 쓰인다. 읽지 못한 것과 확인하지 않은 것은 사용자가 할 일이
- * 다르므로 합치지 않는다 — 읽지 못했으면 목록을 좁힐 근거가 없고, 확인하지 않았으면 설정을 요청해야 한다.
- */
-export type MyRegionPreferenceRead =
-  | { readonly kind: 'preference'; readonly response: MyRegionPreferenceV1Response }
-  | { readonly kind: 'unread' };
-
-export const getMyRegionPreferenceFromServer = cache(
-  async function getMyRegionPreferenceFromServer(): Promise<MyRegionPreferenceRead> {
-    try {
-      return {
-        kind: 'preference',
-        response: await getMyRegionPreferenceWith(privateServerRequest)
-      };
-    } catch {
+    } catch (error) {
+      if (privateServerRequest.isProblem(error) && error.status === 403)
+        return { kind: 'forbidden' };
       return { kind: 'unread' };
     }
   }
@@ -155,7 +136,7 @@ export async function countFilterCombinationsFromServer(
 }
 
 /**
- * 오늘 투찰 한 장이다. 운영자 권한과 관심 지역이 사람마다 달라 `use cache`를 쓰지 않는다. 권한 없음은 결과 값
+ * 오늘 투찰 한 장이다. 운영자 권한과 사업장 지역이 사람마다 달라 `use cache`를 쓰지 않는다. 권한 없음은 결과 값
  * `forbidden`이고, 그 밖의 실패는 그대로 던져 화면의 실패 갈래가 다룬다(추천 투찰가 조회와 같은 이유).
  *
  * 공고마다 추천 금액을 다시 계산해 첫 진입이 3초를 넘는다(2026-11-14 운영 3,284ms). 3초 예산이면 정상 응답을 잘라
@@ -216,8 +197,4 @@ export type { BusinessBidValueRead };
  */
 export function myBusinessesCacheKey(scope: PrivateWorkspaceScope): readonly unknown[] {
   return accountQueryKeys.businesses(scope.principalId, scope.workspaceId);
-}
-
-export function myRegionPreferenceCacheKey(scope: PrivateWorkspaceScope): readonly unknown[] {
-  return accountQueryKeys.regionPreference(scope.principalId, scope.workspaceId);
 }

@@ -6,13 +6,15 @@ import type { RecordBusinessEatObservationCommand } from '@eatbid/contracts/api/
 
 import { parseEatPageReading, sameReading } from '../judge/eat-page';
 import { eatObservationOrder } from '../judge/eat-observation';
-import { nextRequest, panelView, type FillOrder, type PanelFacts } from '../judge/panel-view';
-import { bidValueFact, matchBusiness, sessionFact, type ServerResult } from '../judge/server-facts';
+import { nextRequest, panelView, updateProgressOf, type FillOrder, type PanelFacts, type UpdateProgress } from '../judge/panel-view';
+import { bidValueFact, compatibilityFact, matchBusiness, sessionFact, type ServerResult } from '../judge/server-facts';
 import { renderPanel } from './render';
 
 export interface PanelPorts {
   /** 지금 창에서 보고 있는 탭의 eaT 읽기다. eaT 탭이 아니거나 답이 없으면 null이다. */
   readEatPage(): Promise<unknown>;
+  /** 서버가 이 확장 버전을 아직 받는지다(#488). */
+  compatibility(): Promise<ServerResult>;
   session(): Promise<ServerResult>;
   businesses(): Promise<ServerResult>;
   bidValue(businessId: string, bidNo: string): Promise<ServerResult>;
@@ -21,6 +23,11 @@ export interface PanelPorts {
   /** 지금 탭의 eaT 금액 칸에 넣어 달라고 부탁한다. 넣었는지는 답이 아니라 다시 읽은 칸으로 판정한다. */
   fillEatAmount(order: FillOrder): Promise<unknown>;
   copyText(text: string): Promise<void>;
+  /**
+   * 웹 스토어의 새 버전을 받아 적용해 달라고 background에 부탁한다. 답은 크롬 `requestUpdateCheck`의 status다. 새 버전을 다 받으면
+   * 확장이 다시 떠 패널이 닫혔다 열린다.
+   */
+  updateExtension(): Promise<unknown>;
   openSite(page: 'login' | 'setup' | 'home', businessNumber?: string): void;
   /** 다시 모을 때다(탭 바뀜, eaT 화면 바뀜, 사이트 로그인 탭 닫힘, 패널이 다시 보임). */
   onRefresh(listener: () => void): void;
@@ -39,6 +46,9 @@ export interface PanelPorts {
  * 같은 내용은 한 줄로 모으지만, 화면이 바뀔 때마다 요청이 나가면 사장님 PC에서 eaT를 여는 만큼 쓰기가 생긴다. 못 남겼으면 다음
  * 모으기에서 다시 보낸다. 관측은 화면을 막지 않는다.
  */
+/** 스토어에서 새 버전을 받는 데 기다리는 마감이다. 확장 zip은 작아 보통 몇 초면 끝난다. */
+const UPDATE_DEADLINE_MS = 60_000;
+
 export function startPanel(root: Element, ports: PanelPorts): void {
   let generation = 0;
   let filledBidNo: string | undefined;
@@ -53,9 +63,40 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     retry: () => void collect(),
     fill: (order) => void fill(order),
     copy: (text) => void ports.copyText(text).catch(() => undefined),
+    update: () => void update(),
   });
 
-  const withFill = (facts: PanelFacts): PanelFacts => (filledBidNo === undefined ? facts : { ...facts, filledBidNo });
+  let updateProgress: UpdateProgress | undefined;
+
+  const withFill = (facts: PanelFacts): PanelFacts => {
+    const filled = filledBidNo === undefined ? facts : { ...facts, filledBidNo };
+    return updateProgress === undefined ? filled : { ...filled, update: updateProgress };
+  };
+
+  const redrawUpdate = () => {
+    if (complete === null) return;
+    draw(withFill(complete));
+    // 다시 그리면 DOM이 통째로 바뀌어 초점이 사라진다. 다시 누를 수 있는 단추면 초점을 돌려 키보드 사용자가 처음부터 찾지 않게 한다.
+    root.querySelector<HTMLButtonElement>('[data-testid="panel-update"]:not(:disabled)')?.focus();
+  };
+
+  /**
+   * 누른 즉시 받는 중으로 그리고, 스토어 답이 오면 받는 중·아직 없음·확인 못 함으로 다시 그린다. 받는 중은 새 버전을 다 받아 확장이
+   * 다시 뜨면 끝난다 — 그 신호가 오지 않을 수 있어 마감을 두고, 넘기면 확인 못 함으로 돌려 다시 누를 수 있게 한다.
+   */
+  async function update(): Promise<void> {
+    updateProgress = 'fetching';
+    redrawUpdate();
+    const status = await ports.updateExtension().catch(() => null);
+    updateProgress = updateProgressOf(status);
+    redrawUpdate();
+    if (updateProgress !== 'fetching') return;
+    setTimeout(() => {
+      if (updateProgress !== 'fetching') return;
+      updateProgress = 'failed';
+      redrawUpdate();
+    }, UPDATE_DEADLINE_MS);
+  }
 
   async function collect(): Promise<void> {
     generation += 1;
@@ -67,6 +108,9 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     if (reading?.bidNo !== filledBidNo) filledBidNo = undefined;
     let facts: PanelFacts = { reading, session: undefined };
     draw(withFill(facts));
+    // 버전 판정은 judge의 순서 밖에서 맨 먼저 한 번 묻는다. 막히면 nextRequest가 "없음"을 내 세션·값 요청이 나가지 않는다.
+    facts = { ...facts, compatibility: compatibilityFact(await ports.compatibility()) };
+    if (!current()) return;
     for (;;) {
       const next = nextRequest(facts);
       if (next.kind === 'none') break;

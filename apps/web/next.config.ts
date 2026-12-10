@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 import { withSentryConfig } from '@sentry/nextjs';
 import { createApiRewrites } from './config/api-rewrites';
+import { createSecurityHeaders } from './config/security-headers';
 
 // 기반 설정은 plugin wrapper보다 먼저 선언해 framework option의 권위를 한 곳에 둔다.
 const baseConfig: NextConfig = {
@@ -15,6 +16,12 @@ const baseConfig: NextConfig = {
       nodeEnv: process.env.NODE_ENV,
       apiUrl: process.env.API_URL ?? 'http://localhost:4400'
     }),
+  // 보안 머리는 화면·정적 파일·metadata 응답 모두에 붙인다(#486). `/api/**`는 Nest가 자기 머리를 붙인다.
+  headers: async () => [
+    { source: '/:path*', headers: createSecurityHeaders({ nodeEnv: process.env.NODE_ENV }) }
+  ],
+  // 옛 시장 자리 화면은 운영 영역의 고객 목록이 대신한다(admin-area §4). 북마크·옛 알림 링크가 404에 닿지 않게 돌려보낸다.
+  redirects: async () => [{ source: '/seats', destination: '/admin/customers', permanent: true }],
   // ADR 0028: canonical route는 static shell + Suspense streaming이며 legacy dashboard와 /s/[token]만 instant=false로 제외한다.
   cacheComponents: true,
   experimental: {
@@ -29,15 +36,6 @@ const baseConfig: NextConfig = {
     staleTimes: { dynamic: 30, static: 3600 }
   },
   output: process.env.BUILD_STANDALONE === 'true' ? 'standalone' : undefined,
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'api.slingacademy.com',
-        port: ''
-      }
-    ]
-  },
   // client-safe 계약 subpath는 dist 선행 build 없이 workspace source를 직접 추적한다.
   transpilePackages: ['@eatbid/contracts', 'geist'],
   compiler: {

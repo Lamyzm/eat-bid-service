@@ -187,3 +187,21 @@ def test_provisioning_SQL은_역할을_만들지_않고_없으면_실패한다()
     assert "password" not in text
     for fragment in REQUIRED_SQL_FRAGMENTS:
         assert fragment in text, fragment
+
+
+def test_migration_Job_시한은_잠금_재시도_마감과_마지막_적용을_품는다(
+    manifests: ManifestSet,
+) -> None:
+    # ADR 0091: migration은 잠금을 못 얻으면 되감고 다시 시도하며 55분까지 기다린다. Job 시한이 그보다 짧으면
+    # 재시도가 백업(:05부터 약 31분)을 넘기기 전에 Kubernetes가 파드를 죽여 옛 "시간대 고르기"로 돌아간다.
+    source = (ROOT / "packages" / "db" / "src" / "lock-retry.ts").read_text(encoding="utf-8")
+    assert "deadline: minutes(55)" in source
+    migration_source = (ROOT / "packages" / "db" / "src" / "migrate.ts").read_text(encoding="utf-8")
+    assert "migrationStatementTimeout = minutes(5)" in migration_source
+
+    spec = _mapping(manifests.named("Job", "eatbid-migration")["spec"])
+    deadline_seconds = spec["activeDeadlineSeconds"]
+    assert isinstance(deadline_seconds, int)
+    assert deadline_seconds >= 55 * 60 + 5 * 60
+    # 다음 시각의 백업·mart와 다시 겹치기 전에 끝나도록 한 시간 남짓으로 묶는다.
+    assert deadline_seconds <= 70 * 60

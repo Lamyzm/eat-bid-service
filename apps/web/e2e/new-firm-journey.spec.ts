@@ -1,0 +1,235 @@
+/**
+ * @module 책임: 새 업체가 처음 겪는 길(로그인 → 번호 등록 → 운영자 지역·이용권 → 넣을 공고 값)을 실제 Nest·실제 migration DB 위에서
+ * 한 시나리오로 잇고, 화면에서 읽은 값을 확장 검증(apps/extension/e2e/journey.spec.ts)에 넘긴다(#530).
+ *
+ * 조각마다의 규칙(번호 형식, 이용권 기간, 지역 저장, 값 계산)은 조각 시험이 진다. 여기서는 앞 단계의 결과가 다음 화면에 실제로
+ * 반영되는지만 본다 — 운영자가 바꾼 사실이 사장님 화면에, 사장님 화면의 값이 확장에 같은 값으로 닿는지. 세션은 harness가 실제
+ * provider adapter로 서명해 child 환경으로만 넘긴다. Google 왕복은 여기서 증명하지 않는다.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import {
+  operatorAccountPassV1Operations,
+  operatorBusinessAreaV1Operations,
+  operatorCustomerV1Operations
+} from '@eatbid/contracts/api/v1/operator';
+
+const WEB_ORIGIN = `http://127.0.0.1:${process.env.EATBID_AUTH_E2E_WEB_PORT ?? '3147'}`;
+
+function requiredEnvironment(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} 환경 값이 필요합니다.`);
+  return value;
+}
+
+type FirmKey = 'many' | 'few' | 'none';
+interface Journey {
+  readonly firms: Record<FirmKey, string>;
+  readonly areaCodeValueId: string;
+  readonly auctions: Record<
+    'floor90' | 'floor88' | 'floor90NoBase',
+    { readonly bidNo: string; readonly organization: string }
+  >;
+  /** 기록 많은 업체가 하한 90% 공고에 받는 학습 맞춤 값이다. */
+  readonly learnedPercent: string;
+}
+const journey = JSON.parse(requiredEnvironment('EATBID_E2E_JOURNEY')) as Journey;
+const FIRMS: readonly FirmKey[] = ['many', 'few', 'none'];
+const COOKIE_NAMES: Record<FirmKey, string> = {
+  many: 'EATBID_E2E_SESSION_COOKIE_MANY',
+  few: 'EATBID_E2E_SESSION_COOKIE_FEW',
+  none: 'EATBID_E2E_SESSION_COOKIE_NONE'
+};
+const EMAILS: Record<FirmKey, string> = {
+  many: 'e2e-many@example.com',
+  few: 'e2e-few@example.com',
+  none: 'e2e-none@example.com'
+};
+
+/** 기초금액 대비 % 한 줄이다(ADR 0074). 화면은 소수 셋째 자리에 `%`를 붙인다. */
+const PERCENT = /^\d{2}\.\d{3}%$/u;
+const NOT_YET = '아직 계산 전이에요';
+const NO_PASS = '이용권 없음';
+
+async function signedInContext(browser: Browser, cookie: string): Promise<BrowserContext> {
+  const separator = cookie.indexOf('=');
+  const context = await browser.newContext();
+  await context.addCookies([
+    {
+      name: cookie.slice(0, separator),
+      value: cookie.slice(separator + 1),
+      domain: '127.0.0.1',
+      path: '/',
+      httpOnly: true,
+      secure: false,
+      sameSite: 'Lax'
+    }
+  ]);
+  return context;
+}
+
+/**
+ * 공고 줄 하나에 이 사장님이 받는 값 칸의 글이다. 값이 공고마다 다르면 그 공고 묶음 머리의 칸이고, 이달 값 판이 있으면 판의 칸이다
+ * (work-board.ts). 사업장이 하나라 칸도 하나다.
+ */
+async function valueFor(page: Page, organization: string): Promise<string> {
+  const main = page.locator('#main-content');
+  // 하한율 묶음 하나(`하한 88% 1건, …`)다. 화면 전체를 감싼 region도 같은 학교 이름을 품으므로 묶음 이름으로 좁힌다.
+  const group = main
+    .getByRole('region', { name: /^하한 / })
+    .filter({ has: page.getByText(organization, { exact: true }) });
+  await expect(group).toHaveCount(1);
+  const tiles = group.getByRole('list', { name: '사업장별 값' });
+  const cell =
+    (await tiles.count()) > 0 ? tiles : main.getByRole('complementary', { name: /값$/u });
+  const text = (await cell.getByRole('listitem').first().innerText())
+    .split('\n')
+    .map((line) => line.trim());
+  return text[text.length - 1] ?? '';
+}
+
+async function openWork(page: Page): Promise<void> {
+  await page.goto('/work');
+  // 화면 밖에 숨겨 둔 이전 화면 사본(다시 열 때 쓰는 보존본)에도 같은 글이 있어 본문 안에서만 찾는다.
+  await expect(
+    page.locator('#main-content').getByText(journey.auctions.floor90.organization, { exact: true })
+  ).toBeVisible();
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test.describe('새 업체 한 바퀴', () => {
+  const contexts = new Map<FirmKey, BrowserContext>();
+  const pages = new Map<FirmKey, Page>();
+  let operator: BrowserContext;
+  /** 이용권을 받은 뒤 화면에서 읽은 하한 90% 공고 값이다. 확장 검증이 같은 값인지 본다. */
+  const shown: Partial<Record<FirmKey, string>> = {};
+
+  test.beforeAll(async ({ browser }) => {
+    for (const firm of FIRMS) {
+      const context = await signedInContext(browser, requiredEnvironment(COOKIE_NAMES[firm]));
+      contexts.set(firm, context);
+      pages.set(firm, await context.newPage());
+    }
+    operator = await signedInContext(
+      browser,
+      requiredEnvironment('EATBID_E2E_SESSION_COOKIE_OPERATOR')
+    );
+  });
+
+  test.afterAll(async () => {
+    await Promise.all([...contexts.values(), operator].map((context) => context.close()));
+  });
+
+  test('세 사장님이 로그인해 각자 번호를 등록한다', async () => {
+    for (const firm of FIRMS) {
+      const page = pages.get(firm)!;
+      await page.goto('/setup');
+      await page.getByRole('button', { name: '시작하기' }).click();
+      await page.getByLabel('사업자등록번호').fill(journey.firms[firm]);
+      await page.getByRole('button', { name: '등록', exact: true }).click();
+      await expect(page.getByLabel('사업자등록번호')).toHaveValue('');
+    }
+  });
+
+  test('지난 투찰이 있는 두 업체는 운영자 손을 거치지 않고 넣을 공고가 열린다', async () => {
+    // 지역은 지난 12개월 투찰에서 온다(#419). 이용권이 없어 값은 아직 없다.
+    for (const firm of ['many', 'few'] as const) await openWork(pages.get(firm)!);
+  });
+
+  test('기록 없는 업체는 운영자가 지역을 정하기 전까지 확인 중이다', async () => {
+    const page = pages.get('none')!;
+    await page.goto('/work');
+    await expect(
+      page.locator('#main-content').getByText('이 사업장은 확인 중이에요')
+    ).toBeVisible();
+  });
+
+  test('이용권이 없는 동안 값 칸은 이용권 없음을 말한다', async () => {
+    // 서버가 금액을 비운 까닭(이용권 없음)이 화면에 닿는다(#533 ③). 계산 전이라 쓰면 기다리면 온다는 거짓이 된다.
+    const page = pages.get('many')!;
+    await openWork(page);
+    expect(await valueFor(page, journey.auctions.floor90.organization)).toBe(NO_PASS);
+  });
+
+  test('운영자가 기록 없는 업체를 지역 정할 목록에서 찾아 지역을 정한다', async () => {
+    const unset = await operator.request.get(
+      `${WEB_ORIGIN}${operatorBusinessAreaV1Operations.listOperatorUnsetBusinesses.buildPath({ path: undefined })}`
+    );
+    expect(unset.status()).toBe(200);
+    // 응답은 계약 schema로 읽는다. 모양을 짐작해 캐스팅하면 계약이 바뀌어도 이 시험이 엉뚱한 자리에서 터진다.
+    const { items: businesses } =
+      operatorBusinessAreaV1Operations.listOperatorUnsetBusinesses.successResponses[200].schema.parse(
+        await unset.json()
+      );
+    // 방금 가입한 번호가 운영자 할 일에 올라와야 한다. 지난 투찰이 있는 두 번호는 올라오지 않는다.
+    const numbers = businesses.map((business) => business.businessNumber);
+    expect(numbers).toContain(journey.firms.none);
+    expect(numbers).not.toContain(journey.firms.many);
+    expect(numbers).not.toContain(journey.firms.few);
+    const target = businesses.find((business) => business.businessNumber === journey.firms.none)!;
+    const saved = await operator.request.put(
+      `${WEB_ORIGIN}${operatorBusinessAreaV1Operations.setOperatorBusinessAreas.buildPath({
+        path: { workspaceId: target.workspaceId, businessId: target.registeredBusinessId }
+      })}`,
+      { headers: { origin: WEB_ORIGIN }, data: { codeValueIds: [journey.areaCodeValueId] } }
+    );
+    expect(saved.status()).toBe(200);
+
+    await openWork(pages.get('none')!);
+  });
+
+  test('운영자가 세 고객에게 이용권을 준다', async () => {
+    const listed = await operator.request.get(
+      `${WEB_ORIGIN}${operatorCustomerV1Operations.listOperatorCustomers.buildPath({ path: undefined, query: { state: 'all' } })}`
+    );
+    expect(listed.status()).toBe(200);
+    const { items: customers } =
+      operatorCustomerV1Operations.listOperatorCustomers.successResponses[200].schema.parse(
+        await listed.json()
+      );
+    for (const firm of FIRMS) {
+      const customer = customers.find((entry) => entry.loginEmails.includes(EMAILS[firm]));
+      expect(customer, `${firm} 고객이 운영 목록에 있어야 한다`).toBeDefined();
+      const granted = await operator.request.post(
+        `${WEB_ORIGIN}${operatorAccountPassV1Operations.grantAccountPass.buildPath({ path: { workspaceId: customer!.workspaceId } })}`,
+        {
+          headers: { origin: WEB_ORIGIN },
+          data: { length: { kind: 'months', months: 1 }, reason: 'payment' }
+        }
+      );
+      expect(granted.status(), `${firm} 이용권`).toBeLessThan(300);
+    }
+  });
+
+  test('이용권을 받은 뒤 업체마다 다른 출처의 값이 보이고, 기초금액 없는 공고는 계산 전이다', async () => {
+    // 출처 순서는 서버 한 곳이 정한다 — 학습 맞춤 → 이번 달 맞춤 → 전국 규칙(ADR 0076 결정 6, #533).
+    for (const firm of FIRMS) {
+      const page = pages.get(firm)!;
+      await openWork(page);
+      const value = await valueFor(page, journey.auctions.floor90.organization);
+      expect(value, `${firm} 하한 90% 값`).toMatch(PERCENT);
+      expect(
+        await valueFor(page, journey.auctions.floor88.organization),
+        `${firm} 하한 88% 값`
+      ).toMatch(PERCENT);
+      shown[firm] = value;
+    }
+    // 기록 많은 업체는 학습 맞춤 값이고(#533 ①), 나머지 둘은 같은 전국 규칙이다. 규칙은 업체를 보지 않으므로 둘의 값이 같다.
+    expect(shown.many).toBe(journey.learnedPercent);
+    expect(shown.few).toBe(shown.none);
+    expect(shown.many).not.toBe(shown.few);
+    // 학습 값과 규칙 값은 공고마다의 값이라 이달 값 판에 오르지 않는다. 기초금액 없는 공고는 셋 모두 그 공고 칸에서 계산 전이다.
+    for (const firm of FIRMS) {
+      expect(await valueFor(pages.get(firm)!, journey.auctions.floor90NoBase.organization)).toBe(
+        NOT_YET
+      );
+    }
+
+    const file = requiredEnvironment('EATBID_E2E_JOURNEY_VALUES_FILE');
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(shown));
+  });
+});

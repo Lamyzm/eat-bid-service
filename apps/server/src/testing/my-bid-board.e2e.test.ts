@@ -11,13 +11,14 @@ import type { AccountRepository } from "../modules/account/application/account-r
 import type { RegionPreferenceRecord, RegionPreferenceRepository } from "../modules/account/application/region-preference-repository";
 import type { OpenAuctionReader, OpenAuctionRecord } from "../modules/procurement/application/open-auction-reader";
 import type { OperatorFirmMarketRecord, OperatorFirmReader } from "../modules/procurement/application/operator-firm-reader";
+import type { BusinessAreaReader } from "../modules/procurement/application/business-area-reader";
 import type { LearnedPickReader } from "../modules/procurement/application/learned-pick-reader";
-import type { LearnedPickSwitchStore } from "../modules/procurement/application/learned-pick-switch-store";
+import type { LearnedPickDesignationStore } from "../modules/procurement/application/learned-pick-designation-store";
 import { kstMonth } from "../modules/procurement/domain/kst-month";
 import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
-import { seatAssignmentStoreHeldBy } from "../../fixtures/amount-access.fixture";
-import type { SeatAssignmentStore } from "../modules/entitlement/application/seat-assignment-store";
+import { accountPassReaderFor } from "../../fixtures/amount-access.fixture";
+import type { AccountPassReader } from "../modules/entitlement/application/account-pass-store";
 
 const environment = parseEnvironment({
   NODE_ENV: "test",
@@ -80,9 +81,10 @@ async function withServer(
     readonly firms?: OperatorFirmReader;
     readonly regionPreferenceRepository?: RegionPreferenceRepository;
     readonly learnedPickReader?: LearnedPickReader;
-    readonly learnedPickSwitchStore?: LearnedPickSwitchStore;
-    /** 공고 배정이다. 주지 않으면 요청 워크스페이스(7)가 모든 공고를 맡았다. */
-    readonly seatAssignmentStore?: SeatAssignmentStore;
+    readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
+    /** 계정 이용권이다. 주지 않으면 요청 계정(7)이 지금 이용권을 가졌다. */
+    readonly accountPassReader?: AccountPassReader;
+    readonly businessAreaReader?: BusinessAreaReader;
   },
   run: (server: Server) => Promise<void>,
 ): Promise<void> {
@@ -95,8 +97,9 @@ async function withServer(
     regionPreferenceRepository: options.regionPreferenceRepository ?? regions(options.preference ?? kimhae),
     operatorFirmReader: options.firms,
     learnedPickReader: options.learnedPickReader,
-    learnedPickSwitchStore: options.learnedPickSwitchStore,
-    seatAssignmentStore: options.seatAssignmentStore ?? seatAssignmentStoreHeldBy(7n),
+    learnedPickDesignationStore: options.learnedPickDesignationStore,
+    accountPassReader: options.accountPassReader ?? accountPassReaderFor([7n]),
+    businessAreaReader: options.businessAreaReader,
     accountRepository,
     operatorGrantReader: options.grants,
     sessionAuthenticator: signedInSessionAuthenticator,
@@ -113,7 +116,7 @@ const granted: OperatorGrantReader = { hasActiveGrant: async () => true };
 const notOperator: OperatorGrantReader = { hasActiveGrant: async () => false };
 
 describe("오늘 투찰 HTTP 경계", () => {
-  test("운영자가 아니어도 공고를 맡은 워크스페이스면 관심 지역 공고마다 전국 공식을 내고, DB 없는 맞춤 칸은 계산하지 못했다고 말한다", async () => {
+  test("운영자가 아니어도 이용권이 있는 계정이면 관심 지역 공고마다 전국 공식을 내고, DB 없는 맞춤 칸은 계산하지 못했다고 말한다", async () => {
     await withServer({ grants: notOperator }, async (server) => {
       const response = await request(server).get(`${path}?items=육류&items=가금류`);
       expect(response.status).toBe(200);
@@ -138,8 +141,41 @@ describe("오늘 투찰 HTTP 경계", () => {
     });
   });
 
-  test("공고를 맡지 않은 워크스페이스는 운영자여도 공고만 받고 금액 칸이 비며, 까닭은 include=amount-access일 때만 싣는다", async () => {
-    await withServer({ grants: granted, seatAssignmentStore: seatAssignmentStoreHeldBy(null) }, async (server) => {
+  test("areaBasis=business면 관심 지역을 정하지 않았어도 사업장의 지난 투찰 지역으로 공고를 싣고, 사업장 지역은 그때만 싣는다", async () => {
+    const asked: (readonly bigint[] | null)[] = [];
+    const reader: OpenAuctionReader = {
+      listOpen: async (query) => {
+        asked.push(query.eligibilityAreaCodeValueIds);
+        return openAuctionReader.listOpen(query);
+      },
+    };
+    const businessAreaReader: BusinessAreaReader = {
+      read: async () => [{ registeredBusinessId: 31n, source: "past-bids", areas: kimhae.areas }],
+    };
+    await withServer(
+      { grants: notOperator, reader, businessAreaReader, preference: { areas: [], confirmedAt: null } },
+      async (server) => {
+        const response = await request(server).get(`${path}?areaBasis=business`);
+        expect(response.status).toBe(200);
+        expect(myBidBoardV1ResponseSchema.safeParse(response.body).success).toBe(true);
+        expect(response.body.regionPreference).toBe("confirmed");
+        expect(response.body.rows).toHaveLength(1);
+        expect(response.body.businessAreas).toEqual([{
+          registeredBusinessId: "31",
+          source: "past-bids",
+          eligibilityAreas: [{ codeValueId: "15653", code: "15653", scheme: "eat:eligibility-area", label: "경남/김해시" }],
+        }]);
+        expect(asked).toEqual([[15653n]]);
+        // query를 보내지 않은 옛 web에는 옛 응답 그대로다.
+        const old = await request(server).get(path);
+        expect(old.body).toEqual({ regionPreference: "unconfirmed", asOf: "2026-10-12T00:47:00Z", rows: [] });
+        expect((await request(server).get(`${path}?areaBasis=preference`)).status).toBe(400);
+      },
+    );
+  });
+
+  test("이용권이 없는 계정은 운영자여도 공고만 받고 금액 칸이 비며, 까닭은 include=amount-access일 때만 싣는다", async () => {
+    await withServer({ grants: granted, accountPassReader: accountPassReaderFor([]) }, async (server) => {
       const plain = await request(server).get(path);
       expect(plain.status).toBe(200);
       expect(myBidBoardV1ResponseSchema.safeParse(plain.body).success).toBe(true);
@@ -151,10 +187,11 @@ describe("오늘 투찰 HTTP 경계", () => {
       expect(myBidBoardV1ResponseSchema.safeParse(opted.body).success).toBe(true);
       expect(opted.body.rows[0].amountAccess).toEqual({ state: "withheld", reason: "no-seat" });
     });
-    await withServer({ grants: notOperator, seatAssignmentStore: seatAssignmentStoreHeldBy(99n, [7n, 99n]) }, async (server) => {
+    // 다른 계정의 이용권은 이 계정의 값을 열지 않는다.
+    await withServer({ grants: notOperator, accountPassReader: accountPassReaderFor([99n]) }, async (server) => {
       const response = await request(server).get(`${path}?include=amount-access`);
       expect(response.body.rows[0].rule).toBeNull();
-      expect(response.body.rows[0].amountAccess).toEqual({ state: "withheld", reason: "other-workspace" });
+      expect(response.body.rows[0].amountAccess).toEqual({ state: "withheld", reason: "no-seat" });
     });
     await withServer({ grants: notOperator }, async (server) => {
       const response = await request(server).get(`${path}?include=amount-access&include=morning-habit`);
@@ -213,6 +250,7 @@ describe("운영자 둘러보기 HTTP 경계", () => {
       reads.push(supplierPartyId);
       return supplierPartyId === browsed.supplierPartyId ? browsed : null;
     },
+    identify: async () => null,
   });
   // 둘러보기는 요청자 관심 지역을 읽지 않는다. 읽으면 이 저장소가 실패해 응답이 503이 된다.
   const unreadableRegions = {
@@ -279,6 +317,7 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
   const firms: OperatorFirmReader = {
     search: async () => [],
     read: async (supplierPartyId) => supplierPartyId === cheongsol.supplierPartyId ? cheongsol : null,
+    identify: async () => null,
   };
   const learnedReader = (asked: bigint[][] = []): LearnedPickReader => ({
     read: async ({ auctionAttemptIds }) => {
@@ -304,18 +343,17 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
       };
     },
   });
-  const countingSwitches = (reads: number[]): LearnedPickSwitchStore => ({
-    findEnabled: async () => { reads.push(1); return null; },
-    listEnabled: async () => [],
-    findWorkspaceName: async () => null,
-    enable: async () => undefined,
-    disable: async () => false,
+  const countingDesignations = (reads: number[]): LearnedPickDesignationStore => ({
+    findCurrent: async () => { reads.push(1); return null; },
+    designate: async () => { throw new Error("이 시험은 지정을 쓰지 않는다"); },
+    endByLink: async () => undefined,
+    listEndedByLink: async () => [],
   });
 
-  test("include 없이 부르면 머리와 행에 학습 맞춤 key가 없고 스위치도 값 표도 읽지 않는다", async () => {
+  test("include 없이 부르면 머리와 행에 학습 맞춤 key가 없고 학습 지정도 값 표도 읽지 않는다", async () => {
     const reads: number[] = [];
     const asked: bigint[][] = [];
-    await withServer({ grants: granted, learnedPickReader: learnedReader(asked), learnedPickSwitchStore: countingSwitches(reads) }, async (server) => {
+    await withServer({ grants: granted, learnedPickReader: learnedReader(asked), learnedPickDesignationStore: countingDesignations(reads) }, async (server) => {
       const response = await request(server).get(path);
       expect(response.status).toBe(200);
       expect("learnedPick" in response.body).toBe(false);
@@ -329,13 +367,13 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
     expect(asked).toEqual([]);
   });
 
-  test("운영자가 업체를 둘러보며 include=learned-pick을 주면 스위치 없이 그 업체의 학습 값과 모형 근거를 싣는다", async () => {
+  test("운영자가 업체를 둘러보며 include=learned-pick을 주면 학습 지정 없이 그 업체의 학습 값과 모형 근거를 싣는다", async () => {
     const reads: number[] = [];
     await withServer({
       grants: granted,
       firms,
       learnedPickReader: learnedReader(),
-      learnedPickSwitchStore: countingSwitches(reads),
+      learnedPickDesignationStore: countingDesignations(reads),
     }, async (server) => {
       const response = await request(server).get(`${path}?firm=1946&include=learned-pick`);
       expect(response.status).toBe(200);
@@ -372,8 +410,8 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
     });
   });
 
-  test("워크스페이스의 스위치를 읽지 못하면 꺼짐으로 삼키지 않고 503 Problem이며 내부 오류를 흘리지 않는다", async () => {
-    // 이 시험은 DB 없이 돈다. 스위치와 등록 연결을 읽을 읽기 스냅샷이 열리지 않는다.
+  test("계정의 학습 지정·번호 연결을 읽지 못하면 꺼짐으로 삼키지 않고 503 Problem이며 내부 오류를 흘리지 않는다", async () => {
+    // 이 시험은 DB 없이 돈다. 학습 지정·등록·번호 연결을 읽을 읽기 스냅샷이 열리지 않는다.
     await withServer({ grants: granted, learnedPickReader: learnedReader() }, async (server) => {
       const response = await request(server).get(`${path}?include=learned-pick`);
       expect(response.status).toBe(503);

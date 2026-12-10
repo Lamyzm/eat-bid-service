@@ -16,9 +16,9 @@ import { DecideLearnedPick } from "./decide-learned-pick";
 import { DecideMarketPick } from "./decide-market-pick";
 import { GetBusinessBidValue } from "./get-business-bid-value";
 import type { LearnedPickReader, LearnedPickValues } from "./learned-pick-reader";
-import type { LearnedPickSwitchStore } from "./learned-pick-switch-store";
 import type { OpenAuctionQuery, OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
 import { amountAccessGate, type AmountAccessGate } from "../../../../fixtures/amount-access.fixture";
+import { accountLearnedFirm } from "../../../../fixtures/learned-firm.fixture";
 
 const principal = {
   principalId: 4n,
@@ -86,9 +86,9 @@ function subject(options: {
   readonly asked?: OpenAuctionQuery[];
   readonly learnedAsked?: (readonly bigint[])[];
   readonly ledger?: BidDisplayEntry[][];
-  /** 공고 배정 판정이다. 주지 않으면 이 워크스페이스가 모든 공고를 맡았다. */
+  /** 계정 이용권 판정이다. 주지 않으면 이 계정이 지금 이용권을 가졌다. */
   readonly access?: AmountAccessGate;
-  /** 배정과 장부가 불린 순서를 모은다. */
+  /** 이용권 판정과 장부가 불린 순서를 모은다. */
   readonly events?: string[];
 }) {
   const clock = fixedClock(Temporal.Instant.from("2026-12-06T05:00:00Z"));
@@ -112,18 +112,7 @@ function subject(options: {
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
   const decide = new DecideMarketPick(snapshot, businesses, { findRounds: async () => [] }, clock);
-  const switches: LearnedPickSwitchStore = {
-    findEnabled: async (_transaction, workspaceId) => options.learnedFirm === undefined ? null : {
-      workspaceId,
-      supplierPartyId: options.learnedFirm,
-      enabledAt: Temporal.Instant.from("2026-12-04T00:00:00Z"),
-      enabledByPrincipalId: 1n,
-    },
-    listEnabled: async () => [],
-    findWorkspaceName: async () => null,
-    enable: async () => undefined,
-    disable: async () => false,
-  };
+  const accounts = accountLearnedFirm({ businesses: lookup.kind === "found" ? [lookup.business] : [], learnedFirm: options.learnedFirm ?? null });
   const learnedReader: LearnedPickReader = {
     read: async (input) => {
       options.learnedAsked?.push(input.auctionAttemptIds);
@@ -136,7 +125,7 @@ function subject(options: {
       options.ledger?.push([...input.entries]);
     },
   };
-  const learned = new DecideLearnedPick(snapshot, businesses, switches, learnedReader, decide);
+  const learned = new DecideLearnedPick(snapshot, accounts, learnedReader, decide);
   return new GetBusinessBidValue(snapshot, businesses, reader, learned, clock, ledger, options.access ?? amountAccessGate());
 }
 
@@ -144,41 +133,49 @@ const run = (use: GetBusinessBidValue, bidNo = BID_NO) =>
   new EffectRunner().run(use.execute({ principal, registeredBusinessId: 41n, bidNo }));
 
 describe("사업장 하나·eaT 공고 하나 값 use case", () => {
-  test("학습 맞춤이 켜진 사업장이면 그 공고의 학습 값을 내고 장부에 학습 방법으로 남긴다", async () => {
+  test("학습 맞춤 업체 사업장이면 그 공고의 학습 값을 내고 장부에 학습 방법으로 남긴다", async () => {
     const asked: OpenAuctionQuery[] = [];
     const ledger: BidDisplayEntry[][] = [];
     const record = await run(subject({ learnedFirm: 1946n, asked, ledger }));
-    expect(record.state).toBe("evaluated");
-    if (record.state !== "evaluated") return;
+    expect(record.state).toBe("valued");
+    if (record.state !== "valued") return;
     // 기초금액 10,000,000원 × 하한율 90% × 배수 0.9913 = 8,921,700원.
     expect(record.value).toMatchObject({
-      state: "learned",
+      kind: "value",
+      method: "learned",
       position: { amount: { amount: "8921700.00", currency: "KRW" }, baseRelativeRate: "89.2170" },
     });
     // 열린 공고 전체에서 공고번호로 찾는다. 관심 지역·품목·마감 창으로 좁히지 않는다.
     expect(asked).toHaveLength(1);
     expect(asked[0]).toMatchObject({ searchText: BID_NO, eligibilityAreaCodeValueIds: null, itemAtoms: null, closesWithinHours: null });
     expect(ledger).toHaveLength(1);
-    expect(ledger[0]?.map((entry) => entry.method)).toEqual(["learned"]);
+    expect(ledger[0]?.map((entry) => [entry.method, entry.supplierPartyId])).toEqual([["learned", 1946n]]);
   });
 
-  test("학습 맞춤이 다른 업체에 켜졌거나 꺼졌으면 값을 내지 않고 값을 받지 않는 사업장이라고 말한다", async () => {
+  test("학습 값도 맞춤도 없는 사업장은 넣을 공고와 같은 전국 규칙 값을 받고 장부에 규칙으로 남긴다", async () => {
+    // 맞춤 시장이 비어 있어 학습 업체가 물러설 맞춤도 서지 않는다(#533 ②). 기록 적은 업체의 실제 모양이다.
     const ledger: BidDisplayEntry[][] = [];
-    expect((await run(subject({ learnedFirm: 1954n, ledger }))).state).toBe("business-not-enabled");
-    expect((await run(subject({ ledger }))).state).toBe("business-not-enabled");
-    expect(ledger).toEqual([]);
+    const learnedOnly = await run(subject({ learnedFirm: 1954n, ledger }));
+    expect(learnedOnly).toMatchObject({ state: "valued", value: { kind: "value", method: "national-rule" } });
+    expect(ledger.flat().map((entry) => [entry.method, entry.supplierPartyId])).toEqual([["national-rule", null]]);
   });
 
-  test("등록이 원본 업체로 이어지지 않았으면 결정을 부르지 않고 값을 받지 않는 사업장이다", async () => {
-    const learnedAsked: (readonly bigint[])[] = [];
+  test("원본 업체로 아직 이어지지 않은 번호도 이용권이 있으면 전국 규칙 값을 받는다", async () => {
+    // 기록 없는 새 업체다(#533 ④). 업체 연결 여부로 값을 닫지 않는다 — 규칙은 업체를 보지 않는다.
     const unobserved: RegisteredBusinessLookup = {
       kind: "found",
       business: { ...linked(41n, 1946n), supplier: { kind: "unobserved" } },
     };
-    expect((await run(subject({ lookup: unobserved, learnedFirm: 1946n, learnedAsked }))).state).toBe("business-not-enabled");
-    expect((await run(subject({ lookup: { kind: "evidence-conflict" }, learnedFirm: 1946n, learnedAsked }))).state)
-      .toBe("business-not-enabled");
-    expect(learnedAsked).toEqual([]);
+    expect(await run(subject({ lookup: unobserved }))).toMatchObject({ state: "valued", value: { kind: "value", method: "national-rule" } });
+  });
+
+  test("계정 이용권이 없으면 이용권 없음이고, 판정이 실패하면 이용권 없음이라 말하지 않는다", async () => {
+    const ledger: BidDisplayEntry[][] = [];
+    const noSeat = amountAccessGate({ withheld: new Map([[1n, "no-seat"]]) });
+    expect(await run(subject({ learnedFirm: 1946n, ledger, access: noSeat }))).toMatchObject({ value: { kind: "no-pass" } });
+    const failed = amountAccessGate({ withheld: new Map([[1n, "unavailable"]]) });
+    expect(await run(subject({ learnedFirm: 1946n, ledger, access: failed }))).toMatchObject({ value: { kind: "not-computed" } });
+    expect(ledger.flat()).toEqual([]);
   });
 
   test("공고번호가 정확히 같은 열린 공고가 없거나 둘 이상이면 고르지 않는다", async () => {
@@ -189,34 +186,29 @@ describe("사업장 하나·eaT 공고 하나 값 use case", () => {
     expect(await run(subject({ learnedFirm: 1946n, auctions: [auction(), twin] }))).toEqual({ state: "auction-not-found" });
   });
 
-  test("하한율 88 공고나 기초금액 미관측 공고는 값 칸이 없다", async () => {
+  test("하한율 88 공고는 학습 칸 없이 규칙 값이고, 기초금액 미관측 공고는 이용권을 묻지 않고 계산 전이다", async () => {
     const learnedAsked: (readonly bigint[])[] = [];
+    const asked: { workspaceId: bigint; auctionAttemptIds: readonly bigint[] }[] = [];
     const eightyEight = await run(subject({ learnedFirm: 1946n, auctions: [auction({ floorRate: bidRate(canonicalDecimal("88.000", 3)) })] }));
-    expect(eightyEight).toMatchObject({ state: "evaluated", value: null });
-    const noBase = await run(subject({ learnedFirm: 1946n, auctions: [auction({ baseAmount: null })], learnedAsked }));
-    expect(noBase).toMatchObject({ state: "evaluated", value: null });
-    // 기초금액이 없는 공고는 값 표에 묻지 않는다.
+    expect(eightyEight).toMatchObject({ state: "valued", value: { kind: "value", method: "national-rule" } });
+    const noBase = await run(subject({
+      learnedFirm: 1946n,
+      auctions: [auction({ baseAmount: null })],
+      learnedAsked,
+      access: amountAccessGate({ asked }),
+    }));
+    expect(noBase).toMatchObject({ state: "valued", value: { kind: "not-computed" } });
+    // 기초금액이 없는 공고는 값 표에도 이용권 판정에도 묻지 않는다.
     expect(learnedAsked).toEqual([[]]);
+    expect(asked).toEqual([]);
   });
 
-  test("학습 맞춤이 켜졌어도 공고를 맡지 않았으면 값도 장부도 없고 값을 받지 않는 사업장으로 말한다", async () => {
-    for (const reason of ["other-workspace", "no-seat", "unavailable"] as const) {
-      const ledger: BidDisplayEntry[][] = [];
-      const access = amountAccessGate({ withheld: new Map([[1n, reason]]) });
-      expect((await run(subject({ learnedFirm: 1946n, ledger, access }))).state).toBe("business-not-enabled");
-      expect(ledger).toEqual([]);
-    }
-  });
-
-  test("값을 받는 사업장이면 배정을 확인한 뒤에 값을 장부에 남기고, 값을 받지 않는 사업장은 배정을 묻지 않는다", async () => {
+  test("이용권을 확인한 뒤에 값을 장부에 남긴다", async () => {
     const events: string[] = [];
     const asked: { workspaceId: bigint; auctionAttemptIds: readonly bigint[] }[] = [];
-    const access = amountAccessGate({ asked, events });
-    await run(subject({ learnedFirm: 1946n, access, events }));
+    await run(subject({ learnedFirm: 1946n, access: amountAccessGate({ asked, events }), events }));
     expect(events).toEqual(["assign", "ledger"]);
     expect(asked).toEqual([{ workspaceId: 4n, auctionAttemptIds: [1n] }]);
-    await run(subject({ learnedFirm: 1954n, access }));
-    expect(asked).toHaveLength(1);
   });
 
   test("없는 등록은 NOT_FOUND, 남의 워크스페이스 등록은 FORBIDDEN이고 공고를 찾지 않는다", async () => {

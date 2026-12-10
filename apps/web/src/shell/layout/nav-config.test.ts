@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { accountRoutes, isCurrentRoute } from '@/routing/current-route';
 
-import { accountTabs, mainMenu } from './nav-config';
+import { accountTabs, adminMenu, adminNavGroups, mainMenu } from './nav-config';
 
 describe('위 머리 메뉴', () => {
   test('메뉴는 결과·넣을 공고·성적·심화 분석 넷이고 결과가 맨 앞이다', () => {
@@ -11,7 +11,8 @@ describe('위 머리 메뉴', () => {
 
   test('옛 메뉴 이름(오늘·복기·하한선 자리·시장 자리)은 메뉴와 내 계정 탭에 없다', () => {
     const titles = [...mainMenu, ...accountTabs].map((item) => item.title);
-    for (const old of ['오늘', '복기', '하한선 자리', '시장 자리', '내 사업자']) expect(titles).not.toContain(old);
+    for (const old of ['오늘', '복기', '하한선 자리', '시장 자리', '내 사업자'])
+      expect(titles).not.toContain(old);
   });
 
   test('내 계정 탭은 사업장이 맨 앞이고 계정 자리가 쓰는 주소와 같은 주소를 가리킨다', () => {
@@ -29,5 +30,18 @@ describe('지금 화면 판정', () => {
   test('앞 글자만 같은 주소와 아직 모르는 주소는 그 화면이 아니다', () => {
     expect(isCurrentRoute('/todayx', '/today')).toBe(false);
     expect(isCurrentRoute(null, '/today')).toBe(false);
+  });
+});
+
+describe('운영 왼쪽 메뉴', () => {
+  test('운영 메뉴는 고객이 맨 앞이고 모든 항목이 운영 주소 아래다', () => {
+    const items = adminMenu.flatMap((group) => group.items);
+    expect(items[0]?.title).toBe('고객');
+    for (const item of items) expect(item.url.startsWith('/admin/')).toBe(true);
+  });
+
+  test('운영 명령 검색은 운영 메뉴 다음에 사장님 화면 메뉴 넷을 둔다', () => {
+    expect(adminNavGroups.map((group) => group.label)).toEqual(['운영', '사장님 화면']);
+    expect(adminNavGroups.at(-1)?.items).toEqual(mainMenu);
   });
 });

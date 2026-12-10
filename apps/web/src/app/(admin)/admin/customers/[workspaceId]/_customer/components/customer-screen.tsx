@@ -1,0 +1,106 @@
+/**
+ * @module 책임: 고객 한 명 화면을 조립한다 — 머리(이름·고객 번호·가입 시각·로그인 메일), 왼쪽은 이용권 판·사업장·넣을 지역·변경 이력,
+ * 오른쪽은 이 고객 요약(admin-area §6). 좁은 폭에서는 머리 → 이용권 → 사업장 → 넣을 지역 → 변경 이력 순서로 한 칸에 쌓는다.
+ */
+import { Temporal } from '@eatbid/domain';
+import Link from 'next/link';
+
+import type { OperatorAccountPass, OperatorCustomerV1Response } from '@/api/operator';
+import { Icons } from '@/shared/ui/icons';
+import { PageFrame } from '@/shared/ui/page-frame';
+
+import { BusinessAreaPanel } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/components/business-area-panel';
+import { kstDateOf } from '@/app/(admin)/admin/customers/_utils/pass-dates';
+import {
+  customerNameText,
+  momentText
+} from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { BusinessTable } from './business-table';
+import { CustomerName } from './customer-name';
+import { HistoryTable } from './history-table';
+import { PassBoard } from './pass-board';
+
+interface CustomerScreenProps {
+  readonly customer: OperatorCustomerV1Response;
+  readonly board: OperatorAccountPass;
+}
+
+export function CustomerScreen({ customer, board }: CustomerScreenProps) {
+  const now = Temporal.Instant.from(customer.asOf);
+  const today = kstDateOf(now);
+  const name = customerNameText(customer.name, customer.createdAt, today);
+  const counted = board.passes.filter((pass) => pass.canceledAt === null).length;
+  const payer =
+    board.passes.findLast((pass) => pass.canceledAt === null && pass.payerName !== null)
+      ?.payerName ?? null;
+
+  return (
+    <PageFrame labelledBy='customer-title' slot='admin-customer' className='gap-4 pt-5'>
+      <div data-slot='customer-head' className='grid gap-1'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <Link
+            href='/admin/customers'
+            aria-label='고객 목록'
+            className='pressable grid size-10 place-items-center rounded-control text-ink-3 hover:bg-press focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none'
+          >
+            <Icons.chevronLeft aria-hidden className='size-5' />
+          </Link>
+          <CustomerName
+            workspaceId={customer.workspaceId}
+            shown={name}
+            operatorName={customer.operatorName}
+          />
+        </div>
+        <p className='ps-12 text-label text-ink-3 tabular-nums'>
+          고객 {customer.workspaceId} · {momentText(customer.createdAt, today)} 가입
+          {customer.members.length === 0
+            ? null
+            : ` · 로그인 ${customer.members.map((member) => member.email).join(', ')}`}
+        </p>
+      </div>
+      <div className='grid gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]'>
+        <div className='grid min-w-0 content-start gap-4'>
+          <PassBoard customer={customer} board={board} name={name} />
+          <BusinessTable
+            workspaceId={customer.workspaceId}
+            businesses={customer.businesses}
+            today={today}
+          />
+          <BusinessAreaPanel workspaceId={customer.workspaceId} businesses={customer.businesses} />
+          <HistoryTable workspaceId={customer.workspaceId} board={board} />
+        </div>
+        <aside
+          aria-labelledby='customer-aside-title'
+          className='grid content-start gap-1 self-start rounded-panel bg-panel px-5 py-4.5 text-body'
+        >
+          <h2 id='customer-aside-title' className='mb-1.5 font-bold'>
+            이 고객
+          </h2>
+          <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-2'>
+            <dt className='text-ink-3'>입금자</dt>
+            <dd className='text-right'>{payer ?? '–'}</dd>
+            <dt className='text-ink-3'>이용권 이력</dt>
+            <dd className='text-right tabular-nums'>{counted === 0 ? '없음' : `${counted}줄`}</dd>
+            <dt className='text-ink-3'>사업장</dt>
+            <dd className='text-right tabular-nums'>{customer.businesses.length}</dd>
+          </dl>
+          {customer.members.length === 0 ? null : (
+            <>
+              <h3 className='mt-3 text-label text-ink-3'>로그인 계정</h3>
+              <ul className='grid gap-1'>
+                {customer.members.map((member) => (
+                  <li key={member.email} className='flex justify-between gap-3'>
+                    <span className='min-w-0 truncate'>{member.email}</span>
+                    <span className='text-label text-ink-3 tabular-nums'>
+                      {momentText(member.joinedAt, today)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </aside>
+      </div>
+    </PageFrame>
+  );
+}

@@ -17,6 +17,7 @@ from eatbid.failures.errors import SourceContractError, SourceUnavailableError
 from eatbid.ingest.models import CapturedObservation
 from eatbid.ingest.release_models import FailedSourceRelease
 from eatbid.learned_pick.results import LearnedPickValuesResult, ModelImportResult
+from eatbid.learned_pick.train_result import LearnedPickTrainResult
 from eatbid.mart.models import MartBuildResult
 from eatbid.mart.reaper import ReapReport
 from eatbid.monitoring.runner import MonitoringResult
@@ -25,6 +26,7 @@ from eatbid.pipeline.capture import SourceThrottledError
 from eatbid.pipeline.contract_scan import ScanReport
 from eatbid.pipeline.discover import DiscoveryResult
 from eatbid.pipeline.normalize import DataQuarantinedError
+from eatbid.value_check.results import ModelArchiveResult, ValueCheckReplayResult
 
 RUN_ID = "43000000-0000-0000-0000-000000000001"
 RELEASE_ID = "43000000-0000-0000-0000-000000000002"
@@ -179,6 +181,42 @@ class _기록애플리케이션:
             reused=False,
         )
 
+    def learned_pick_train(self, args: Namespace) -> LearnedPickTrainResult:
+        # 개찰 달을 비우면 기준 시각의 서울 달을 배운다. release에 매이지 않는다(ADR 0076 결정 4, #284).
+        if self.error is not None:
+            raise self.error
+        self.calls.append(("learned-pick-train", None))
+        return LearnedPickTrainResult(
+            status="skipped", reason="already-trained", award_month="2027-01"
+        )
+
+    def value_check_replay(self, args: Namespace) -> ValueCheckReplayResult:
+        # 대기 줄과 입력 발행은 app·원장에서 스스로 고른다(ADR 0090 결정 8).
+        if self.error is not None:
+            raise self.error
+        self.calls.append(("value-check-replay", None))
+        return ValueCheckReplayResult(
+            status="skipped",
+            reason="no-pending",
+            build_id=None,
+            value_check_target_id=None,
+            supplier_party_id=None,
+            from_month=None,
+            to_month=None,
+            row_count=0,
+            kept_targets=0,
+            dropped_targets=0,
+            waiting_targets=0,
+            read_seconds=0.0,
+            compute_seconds=0.0,
+        )
+
+    def value_check_model_archive(self, args: Namespace) -> ModelArchiveResult:
+        if self.error is not None:
+            raise self.error
+        self.calls.append(("value-check-model-archive", None))
+        return ModelArchiveResult(status="verified", months=())
+
     def close_stalled_run(self, args: Namespace) -> dict[str, object]:
         # 멎은 run을 닫는 것도 release에 매이지 않는다(EAT-234).
         if self.error is not None:
@@ -217,6 +255,10 @@ RELEASE_FREE_COMMANDS = frozenset(
         # 학습 맞춤 값·모형도 원장의 최신 발행을 스스로 고른다(ADR 0076).
         "learned-pick-values",
         "learned-pick-model-import",
+        "learned-pick-train",
+        # 확인 대상 재생·달별 모형 보관도 원장의 최신 발행을 스스로 고른다(ADR 0090).
+        "value-check-replay",
+        "value-check-model-archive",
     }
 )
 RELEASE_SCOPED_COMMANDS = tuple(
@@ -269,6 +311,18 @@ def _명령(command: str) -> list[str]:
             "2026-12-08T08:00:00Z",
             "--built-at",
             "2026-12-08T08:00:05Z",
+        ]
+    if command == "learned-pick-train":
+        return [command, "--as-of", "2027-01-03T18:10:00Z", "--award-month", "2027-01"]
+    if command in {"value-check-replay", "value-check-model-archive"}:
+        return [
+            command,
+            "--build-sha",
+            SHA,
+            "--as-of",
+            "2026-12-10T01:00:00Z",
+            "--built-at",
+            "2026-12-10T01:00:05Z",
         ]
     if command == "close-stalled-run":
         # 무엇이 참인지는 확인한 사람이 outcome으로 말한다(EAT-234).
@@ -412,6 +466,41 @@ def _명령(command: str) -> list[str]:
         ],
     }
     return _공통(command) + extras[command]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"), [("", None), ("2027-01", "2027-01"), ("2027-12", "2027-12")]
+)
+def test_학습_명령의_개찰_달은_비우면_기준_시각의_달이고_적으면_그_달이다(
+    value: str, expected: str | None
+) -> None:
+    # workflow 매개변수는 빈 문자열이 기본이다. 예약 회차는 비워 두고 손 실행만 달을 적는다(#284).
+    parsed = build_parser().parse_args(
+        [
+            "learned-pick-train",
+            "--as-of",
+            "2027-01-03T18:10:00Z",
+            "--award-month",
+            value,
+        ]
+    )
+
+    assert parsed.award_month == expected
+    assert (parsed.build_sha, parsed.built_at) == (None, None)
+
+
+@pytest.mark.parametrize("value", ["2027-1", "2027-13", "202701", "2027-01-01"])
+def test_학습_명령은_달_꼴이_아닌_개찰_달을_거절한다(value: str) -> None:
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(
+            [
+                "learned-pick-train",
+                "--as-of",
+                "2027-01-03T18:10:00Z",
+                "--award-month",
+                value,
+            ]
+        )
 
 
 def test_감시_command는_release에_매이지_않아_인수_없이_해석된다() -> None:

@@ -1,10 +1,15 @@
-"""모듈 책임: 활성 모형과 켜진 업체로 마감 전 하한 90% 공고의 학습 맞춤 값을 계산해 값 build 하나로 쓰고 원자적으로 활성화한다.
+"""모듈 책임: 활성 모형과 계산 대상 업체로 마감 전 하한 90% 공고의 학습 맞춤 값을 계산해 값 build 하나로 쓰고 원자적으로 활성화한다.
 
-멱등 키는 (입력 발행, 모형 build, 켜진 업체 집합)이다(ADR 0076 결정 4). 발행은 그 시각까지 발행된 마지막 것이고 `calc_version`이
-모형 build와 업체 집합·스위치 변경 세대의 지문을 싣는다. 세대를 함께 싣는 까닭은 켰다 끈 뒤 같은 집합으로 돌아와도 이미 물린
-build의 키와 겹치지 않게 하려는 것이다. 새 발행이 없고 스위치·모형도 그대로면 아무것도 쓰지 않고 성공한다.
+계산 대상은 `app.learned_pick_value_target` view가 정한다 — 이용권이 살아 있는 계정의 학습 업체다(ADR 0089 결정 6). build는 대상
+업체마다 값을 만들었는지, 학습 기억이 모자라 건너뛰었는지를 `mart.learned_pick_value_firm`에 남긴다.
 
-값을 만들지 않고 성공하는 경우가 셋 있다: 활성 모형이 없다, 켜진 업체가 없다, 발행이 하나도 없다. 셋 다 "할 일이 없음"이고 실패가
+멱등 키는 (입력 발행, 모형 build, 대상 업체 집합)이다(ADR 0076 결정 4). 지금 활성 build가 같은 발행·같은 모형·같은 대상이면 아무것도
+쓰지 않고 성공한다. 다르면 `calc_version`이 모형 build와 함께 대상 집합·직전 활성 build의 지문을 싣는다. 직전 활성 build를 싣는 까닭은
+대상이 A → B → A로 돌아왔을 때 이미 물린 A build의 키와 겹치지 않게 하려는 것이다 — 물린 build는 되살리지 않으므로 겹치면 새 발행이
+올 때까지 예약이 회차마다 멈춘다. 대상은 이용권 기간이 지나거나 업체가 처음 관측되는 것만으로도 바뀌므로 표의 변경 세대로는 이 일을
+가를 수 없다.
+
+값을 만들지 않고 성공하는 경우가 셋 있다: 활성 모형이 없다, 계산 대상 업체가 없다, 발행이 하나도 없다. 셋 다 "할 일이 없음"이고 실패가
 아니다 — 서버는 활성 값 build가 없으면 지금 계산식으로 물러서고 그 까닭을 응답에 싣는다(결정 6).
 """
 
@@ -27,10 +32,16 @@ from eatbid.learned_pick.model import (
     load_weights,
     weights_sha256,
 )
-from eatbid.learned_pick.reader import ActiveModel, read_switches, read_value_inputs
+from eatbid.learned_pick.reader import (
+    ActiveModel,
+    read_value_inputs,
+    read_value_targets,
+)
 from eatbid.learned_pick.results import LearnedPickValuesResult
 from eatbid.learned_pick.store import (
+    ActiveValueBuild,
     LearnedPickBuildPlan,
+    LearnedPickValueFirmRow,
     LearnedPickValueRow,
     PsycopgLearnedPickStore,
 )
@@ -63,13 +74,56 @@ def _skipped(reason: str, *, enabled_firms: int = 0) -> LearnedPickValuesResult:
     )
 
 
+def _already_active(
+    build_id: int, model: ActiveModel, firm_count: int, row_count: int | None = None
+) -> LearnedPickValuesResult:
+    return LearnedPickValuesResult(
+        status="active",
+        reason="already-active",
+        build_id=build_id,
+        model_build_id=model.build_id,
+        award_month=month_name_of(model.award_month_index),
+        row_count=row_count or 0,
+        enabled_firms=firm_count,
+        firms_below_memory_minimum=(),
+        target_count=0,
+        past_round_count=0,
+        past_bid_count=0,
+        narrow_margin_count=0,
+        smallest_margin=None,
+        read_seconds=0.0,
+        compute_seconds=0.0,
+    )
+
+
 def value_calc_version(
-    model_build_id: int, firms: tuple[int, ...], switch_generation: str
+    model_build_id: int, firms: tuple[int, ...], previous_active_build_id: int
 ) -> str:
-    """`k2v1-m<모형 build>-f<업체 집합·스위치 세대 sha256 앞 8자리>`. `mart.build.calc_version`(32자) 안에 들어간다."""
+    """`k2v1-m<모형 build>-f<대상 업체 집합·직전 활성 build sha256 앞 8자리>`. `mart.build.calc_version`(32자) 안에 들어간다."""
     firm_text = ",".join(str(firm) for firm in sorted(set(firms)))
-    digest = hashlib.sha256(f"{firm_text}|{switch_generation}".encode()).hexdigest()[:8]
+    digest = hashlib.sha256(
+        f"{firm_text}|{previous_active_build_id}".encode()
+    ).hexdigest()[:8]
     return f"{VALUE_RULE_VERSION}-m{model_build_id}-f{digest}"
+
+
+def is_same_value_build(
+    active: ActiveValueBuild | None,
+    *,
+    source_release_id: Any,
+    publication_id: Any,
+    model_build_id: int,
+    firms: tuple[int, ...],
+) -> bool:
+    """지금 활성 값 build가 같은 발행·같은 규칙·같은 모형·같은 대상 업체로 만든 것인가."""
+    if active is None:
+        return False
+    return (
+        active.source_release_id == source_release_id
+        and active.publication_id == publication_id
+        and active.calc_version.startswith(f"{VALUE_RULE_VERSION}-m{model_build_id}-")
+        and active.target_firms == tuple(sorted(set(firms)))
+    )
 
 
 def model_weights(model: ActiveModel) -> AttentionWeights:
@@ -91,6 +145,8 @@ class LearnedPickComputeError(RuntimeError):
 class ComputedValues:
     rows: tuple[LearnedPickValueRow, ...]
     firms_below_memory_minimum: tuple[int, ...]
+    # 대상 업체 전부의 결과다. 값을 만든 업체와 건너뛴 업체가 함께 들어 있다.
+    firm_outcomes: tuple[LearnedPickValueFirmRow, ...]
     target_count: int
     narrow_margin_count: int
     smallest_margin: float | None
@@ -133,9 +189,17 @@ def compute_values(
                     model_build_id=model_build_id,
                 )
             )
+    skipped = set(below)
     return ComputedValues(
         rows=tuple(rows),
         firms_below_memory_minimum=tuple(below),
+        firm_outcomes=tuple(
+            LearnedPickValueFirmRow(
+                supplier_party_id=firm,
+                outcome="below-memory-minimum" if firm in skipped else "computed",
+            )
+            for firm in firms
+        ),
         target_count=len(targets),
         narrow_margin_count=sum(1 for margin in margins if margin < NARROW_MARGIN),
         smallest_margin=min(margins) if margins else None,
@@ -151,23 +215,32 @@ def build_learned_pick_values(
     build_sha: str,
     failure_category: str = "CONFIGURATION",
 ) -> LearnedPickValuesResult:
-    switches = read_switches(connection)
-    if switches.model is None:
-        return _skipped("no-active-model", enabled_firms=len(switches.enabled_firms))
-    if not switches.enabled_firms:
-        return _skipped("no-enabled-firm")
+    targets = read_value_targets(connection)
+    firms = targets.target_firms
+    if targets.model is None:
+        return _skipped("no-active-model", enabled_firms=len(firms))
+    if not firms:
+        return _skipped("no-target-firm")
     latest = read_history_schedule(connection).latest
     if latest is None:
-        return _skipped("no-publication", enabled_firms=len(switches.enabled_firms))
-    model = switches.model
+        return _skipped("no-publication", enabled_firms=len(firms))
+    model = targets.model
     weights = model_weights(model)
-    firms = switches.enabled_firms
+    active = store.read_active_value_build()
+    if active is not None and is_same_value_build(
+        active,
+        source_release_id=latest.source_release_id,
+        publication_id=latest.publication_id,
+        model_build_id=model.build_id,
+        firms=firms,
+    ):
+        return _already_active(active.build_id, model, len(firms))
     plan = LearnedPickBuildPlan(
         mart_name="learned_pick_value",
         source_release_id=latest.source_release_id,
         publication_id=latest.publication_id,
         calc_version=value_calc_version(
-            model.build_id, firms, switches.switch_generation
+            model.build_id, firms, active.build_id if active is not None else 0
         ),
         builder_version=build_sha,
         as_of=as_of,
@@ -176,24 +249,8 @@ def build_learned_pick_values(
     )
     opened = store.open_build(plan)
     if opened.status == "active":
-        # 같은 발행·같은 모형·같은 업체 집합의 값이 이미 공개 중이다.
-        return LearnedPickValuesResult(
-            status="active",
-            reason="already-active",
-            build_id=opened.build_id,
-            model_build_id=model.build_id,
-            award_month=month_name_of(model.award_month_index),
-            row_count=opened.row_count or 0,
-            enabled_firms=len(firms),
-            firms_below_memory_minimum=(),
-            target_count=0,
-            past_round_count=0,
-            past_bid_count=0,
-            narrow_margin_count=0,
-            smallest_margin=None,
-            read_seconds=0.0,
-            compute_seconds=0.0,
-        )
+        # 같은 키의 build가 이미 공개 중이다. 키에 직전 활성 build가 실려 있어 보통은 위에서 걸러지지만, 그 사이 다른 실행이 올렸으면 여기다.
+        return _already_active(opened.build_id, model, len(firms), opened.row_count)
     read_seconds = compute_seconds = 0.0
     past_rounds = past_bids = 0
     computed: ComputedValues | None = None
@@ -221,8 +278,15 @@ def build_learned_pick_values(
                 model_build_id=model.build_id,
             )
             compute_seconds = time.monotonic() - started
-            row_count = store.fill_values(opened.build_id, computed.rows)
-            store.verify_build(plan, opened.build_id, row_count)
+            row_count = store.fill_values(
+                opened.build_id, computed.rows, computed.firm_outcomes
+            )
+            store.verify_build(
+                plan,
+                opened.build_id,
+                row_count,
+                firm_count=len(computed.firm_outcomes),
+            )
         store.activate_build(plan, opened.build_id)
     except Exception:
         store.fail_build(opened.build_id, failure_category)

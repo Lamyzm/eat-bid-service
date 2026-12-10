@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { BidBoardRowWire, MyBidBoardV1Response } from '@eatbid/contracts/api/v1/me';
+import type { BidBoardRowWire } from '@eatbid/contracts/api/v1/me';
 
 import {
   board,
@@ -10,19 +10,32 @@ import {
   notices90,
   todayOpenRow
 } from '@/app/(workspace)/work/__fixtures__/bid-board';
-import { floorKind, presentWorkBoard, type BusinessInput, type WorkBoard } from './work-board';
+import {
+  floorKind,
+  presentWorkBoard,
+  type BoardResponse,
+  type BusinessInput,
+  type WorkBoard
+} from './work-board';
 
 const named = (...labels: string[]): BusinessInput[] =>
   labels.map((label) => ({ supplierLabel: label }));
 const boardOf = (
-  response: MyBidBoardV1Response,
+  response: BoardResponse,
   businesses: readonly BusinessInput[] = named('오뚜기축산', '신성유통')
-): WorkBoard => {
-  const view = presentWorkBoard(response, businesses);
-  if (view.kind !== 'board') throw new Error('목록이 아니다');
-  return view;
-};
-const withRows = (rows: readonly BidBoardRowWire[]) => ({ ...board, rows }) as MyBidBoardV1Response;
+): WorkBoard => presentWorkBoard(response, businesses);
+const withRows = (rows: readonly BidBoardRowWire[]) => ({ ...board, rows }) as BoardResponse;
+
+/** 하한 90% 공고의 전국 규칙 칸이다. 순위 값만 바꾸고 나머지는 88% 표본 칸을 빌린다. */
+const rule90 = (relative: readonly string[]) => ({
+  ...boardRows.janggyuHigh88.rule!,
+  positions: relative.map((value, index) => ({
+    ...(boardRows.janggyuHigh88.rule as Extract<BidBoardRowWire['rule'], { state: 'applicable' }>)
+      .positions[0]!,
+    order: index + 1,
+    baseRelativeRate: { value, unit: 'percentage-points' as const }
+  }))
+});
 
 describe('넣을 공고 표시 모델', () => {
   test('기준 시각을 "저녁 7시"처럼 쓰고 달 이름을 붙인다', () => {
@@ -117,13 +130,13 @@ describe('넣을 공고 표시 모델', () => {
       '86.724',
       '87.164',
       '87.516',
-      '값 없음'
+      '이 공고는 값을 드리지 않아요'
     ]);
     expect(groups[1]!.values.map((entry) => entry.reason)).toEqual([
-      '참여 업체가 적어요',
-      '참여 업체가 적어요',
-      '참여 업체가 적어요',
-      '참여 업체가 적어요'
+      '이 공고는 값을 드리지 않아요',
+      '이 공고는 값을 드리지 않아요',
+      '이 공고는 값을 드리지 않아요',
+      '이 공고는 값을 드리지 않아요'
     ]);
   });
 
@@ -154,7 +167,7 @@ describe('넣을 공고 표시 모델', () => {
     ]);
   });
 
-  test('맞춤을 고르지 않은 달은 90% 칸에 까닭을 한 문장으로 쓰고 값을 지어내지 않는다', () => {
+  test('맞춤도 규칙 칸도 없는 90% 공고는 그 공고 칸에 까닭을 한 문장으로 쓰고 값을 지어내지 않는다', () => {
     const response = {
       ...board,
       marketPick: {
@@ -168,11 +181,102 @@ describe('넣을 공고 표시 모델', () => {
           market: { state: 'not-applicable', reasons: ['market-rounds-below-minimum'] }
         }
       ]
-    } as MyBidBoardV1Response;
-    expect(boardOf(response).month90.map((entry) => [entry.value, entry.reason])).toEqual([
-      [null, '최근 석 달 공고가 적어요'],
-      [null, '최근 석 달 공고가 적어요']
+    } as BoardResponse;
+    const view = boardOf(response);
+    expect(view.month90).toEqual([]);
+    expect(
+      view.days[0]!.groups90.map((group) =>
+        group.values.map((entry) => [entry.value, entry.reason])
+      )
+    ).toEqual([
+      [
+        [null, '아직 계산 전이에요'],
+        [null, '아직 계산 전이에요']
+      ]
     ]);
+  });
+
+  describe('맞춤 값이 없는 달의 하한 90% 공고(#497)', () => {
+    const belowMinimum = {
+      ...marketPickHead,
+      state: 'not-applicable',
+      reasons: ['market-rounds-below-minimum']
+    } as BoardResponse['marketPick'];
+    const noMarket: BidBoardRowWire['market'] = {
+      state: 'not-applicable',
+      reasons: ['market-rounds-below-minimum']
+    };
+    const fallbackBoard = (rows: readonly BidBoardRowWire[]) =>
+      ({ ...board, marketPick: belowMinimum, rows }) as BoardResponse;
+
+    test('전국 규칙 값을 공고마다 싣고 값이 같은 공고끼리 묶으며 이달 값 판은 비운다', () => {
+      const [first, second, third] = notices90;
+      const view = boardOf(
+        fallbackBoard([
+          { ...first!, market: noMarket, rule: rule90(['89.640', '89.820']) },
+          { ...second!, market: noMarket, rule: rule90(['89.640', '89.820']) },
+          { ...third!, market: noMarket, rule: rule90(['89.460', '89.640']) }
+        ])
+      );
+      expect(view.month90).toEqual([]);
+      const day = view.days[0]!;
+      expect(day.rows90).toEqual([]);
+      expect(
+        day.groups90.map((group) => [
+          group.values.map((entry) => entry.value),
+          group.rows.map((row) => row.auctionId)
+        ])
+      ).toEqual([
+        [
+          ['89.640', '89.820'],
+          [first!.auctionId, second!.auctionId]
+        ],
+        [['89.460', '89.640'], [third!.auctionId]]
+      ]);
+    });
+
+    test('규칙도 값을 내지 않는 공고는 그 묶음 칸에 상태 사전 문장을 쓴다', () => {
+      const [first, second] = notices90;
+      const view = boardOf(
+        fallbackBoard([
+          {
+            ...first!,
+            market: noMarket,
+            rule: { state: 'not-applicable', reasons: ['participation-below-rule'] }
+          },
+          {
+            ...second!,
+            market: noMarket,
+            rule: { state: 'not-applicable', reasons: ['participation-unobserved'] }
+          }
+        ])
+      );
+      expect(
+        view.days[0]!.groups90.map((group) => group.values.map((entry) => entry.reason))
+      ).toEqual([
+        ['이 공고는 값을 드리지 않아요', '이 공고는 값을 드리지 않아요'],
+        ['아직 계산 전이에요', '아직 계산 전이에요']
+      ]);
+    });
+
+    test('이용권이 없어 서버가 금액 칸을 비운 응답에서는 어떤 값도 싣지 않는다', () => {
+      const gated = notices90.map((row) => ({ ...row, market: null, rule: null }));
+      const view = boardOf(fallbackBoard(gated));
+      const values = [
+        ...view.month90,
+        ...view.days.flatMap((day) => day.groups90.flatMap((group) => group.values))
+      ];
+      expect(values.length).toBeGreaterThan(0);
+      expect(values.every((entry) => entry.value === null)).toBe(true);
+    });
+
+    test('맞춤 값이 있는 달은 규칙 값이 있어도 이달 값 판만 쓴다', () => {
+      const view = boardOf(
+        withRows(notices90.map((row) => ({ ...row, rule: rule90(['89.460', '89.640']) })))
+      );
+      expect(view.month90.map((entry) => entry.value)).toEqual(['88.641', '89.010']);
+      expect(view.days.every((day) => day.groups90.length === 0)).toBe(true);
+    });
   });
 
   test('오늘 마감 하한 90% 공고만 남아도 이달 값은 판에 싣는다', () => {
@@ -181,13 +285,6 @@ describe('넣을 공고 표시 모델', () => {
       '89.010'
     ]);
     expect(boardOf(withRows([todayOpenRow])).days).toEqual([]);
-  });
-
-  test('관심 지역을 확인하지 않았으면 목록 대신 그 상태를 돌려준다', () => {
-    expect(
-      presentWorkBoard({ regionPreference: 'unconfirmed', asOf: board.asOf, rows: [] }, named('가'))
-        .kind
-    ).toBe('region-unconfirmed');
   });
 
   test('하한율은 끝의 0만 다른 표기를 같게 보고 88·90 밖은 가르지 않는다', () => {

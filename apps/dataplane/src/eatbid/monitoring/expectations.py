@@ -13,7 +13,10 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from eatbid.pipeline.replay_target import STALLED_VALIDATED_AFTER
+from eatbid.pipeline.replay_target import (
+    STALLED_PROJECTING_AFTER,
+    STALLED_VALIDATED_AFTER,
+)
 
 from .explanation import Explanation, check_failed_explanation, urgency_for
 
@@ -190,6 +193,79 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         },
     ),
     Expectation(
+        key="productive-freshness",
+        title="정해진 시간대의 수집이 공고를 실제로 낸다",
+        what="수집 회차는 돌고 있는데 정해 둔 시간 넘게 공고를 하나도 가져오지 못했습니다",
+        impact="회차는 성공으로 끝나도 새 공고와 변경 내용이 화면에 들어오지 않습니다",
+        # 회차가 '성공'해도 데이터가 정상이라는 뜻은 아니다(방법론 §4-1 원칙 5). capture-freshness는 회차가
+        # 시작됐는지만 봐서, 소스가 빈 목록을 주거나 파서가 아무것도 못 고르는 조용한 실패를 못 본다.
+        # 그래서 신선도를 "공고가 실제로 나온 회차"로 따로 잰다(#549).
+        #
+        # 기준(기준 시간·빈 회차 수·판정 창)은 코드가 아니라 `ingest.collection_source` 행이 소유한다(#551). 관제 화면이
+        # 같은 행을 읽어 같은 판정을 보여 주므로, 값을 여기 적으면 두 벌이 된다. 행마다 근거 실측이 함께 있다.
+        # 빈 회차 수 조건은 "회차 자체가 없는 공백"(capture-freshness 몫)과 겹쳐 울리지 않게 하려는 것이다.
+        severity="critical",
+        runbook="docs/operations/collection-runbook.md#4-capturenormalize-단계가-죽은-실행-복구-2026-09-10-eat-122",
+        sql="""
+            with judged as (
+                select s.source, s.mode, s.productive_stale_after_minutes, s.productive_stale_min_runs, s.rule_version,
+                       (select max(r.started_at)
+                          from ingest.run r
+                         where r.mode = s.mode and r.status = 'published' and r.expected_count > 0) as last_productive_at
+                  from ingest.collection_source s
+                 where s.productive_stale_after_minutes is not null
+                   and (not s.judge_weekdays_only
+                        or extract(isodow from now() at time zone 'Asia/Seoul') <= 5)
+                   and (s.judge_start_hour is null
+                        or extract(hour from now() at time zone 'Asia/Seoul')
+                           between s.judge_start_hour and s.judge_end_hour)
+            )
+            select j.mode, j.last_productive_at, j.rule_version,
+                   (select count(*)
+                      from ingest.run r
+                     where r.mode = j.mode and r.status = 'published'
+                       and r.started_at > coalesce(j.last_productive_at, '-infinity'::timestamptz)) as empty_runs_since
+              from judged j
+             where (j.last_productive_at is null
+                    or j.last_productive_at < now() - make_interval(mins => j.productive_stale_after_minutes))
+               and (select count(*)
+                      from ingest.run r
+                     where r.mode = j.mode and r.status = 'published'
+                       and r.started_at > coalesce(j.last_productive_at, '-infinity'::timestamptz))
+                   >= j.productive_stale_min_runs
+             order by j.mode
+        """,
+        parameters={},
+        key_columns=("mode",),
+    ),
+    Expectation(
+        key="zero-yield-run",
+        title="늘 공고를 내는 회차가 정해 둔 건수보다 적게 발행하지 않는다",
+        what="평소 수백 건을 가져오던 수집 회차가 0건(또는 기준 미만)으로 '성공'했습니다",
+        impact="그 회차가 맡은 공고(밤 대조·과거 공고·재처리)가 화면과 분석에 반영되지 않았습니다",
+        runbook="docs/operations/collection-runbook.md#4-capturenormalize-단계가-죽은-실행-복구-2026-09-10-eat-122",
+        # 방법론 R1(0건 성공). 모드마다 0건의 뜻이 달라 최소 건수를 `ingest.collection_source.min_items`가 정한다(#551).
+        # 0이면 0건이 정상인 모드라 보지 않는다(바뀐 것만 가져오는 poll-open·poll-results).
+        # 마지막 발행 회차 하나만 본다 — 다음 생산적 발행이 오면 저절로 닫힌다(회복이 곧 증명).
+        # 한 번이라도 즉시 연다(방법론 알림 3단: 0건은 연속 조건 없이).
+        sql="""
+            select latest.mode, latest.run_id, latest.workflow_name, latest.started_at,
+                   latest.expected_count, s.min_items, s.rule_version
+              from ingest.collection_source s
+              join lateral (
+                  select r.mode, r.run_id, r.workflow_name, r.started_at, r.expected_count
+                    from ingest.run r
+                   where r.mode = s.mode and r.status = 'published'
+                   order by r.started_at desc
+                   limit 1
+              ) latest on true
+             where s.min_items > 0 and latest.expected_count < s.min_items
+             order by latest.mode
+        """,
+        parameters={},
+        key_columns=("mode",),
+    ),
+    Expectation(
         key="source-hold",
         title="소스가 우리를 막아 정시 수집이 보류 중이다",
         what="eaT가 우리 요청을 막아 정시 수집이 eaT를 부르지 않고 쉬는 중입니다",
@@ -268,6 +344,41 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         key_columns=("mart_name",),
     ),
     Expectation(
+        key="value-check-target-waiting",
+        title="운영자가 넣은 확인 대상이 30분 안에 성적에 오른다",
+        what="운영자가 넣은 확인 대상 업체의 지난 12달 성적이 30분 넘게 계산되지 않았습니다",
+        impact="운영 성적 화면에 그 업체가 대기·계산 중·실패로만 보이고 숫자가 나오지 않습니다",
+        runbook="docs/operations/value-check-replay.md#대기-줄이-30분-넘게-남을-때",
+        # 재생 예약은 5분마다 대기 줄 하나를 집고 한 업체 재생은 몇 분이면 끝난다(ADR 0090 결정 8). 30분이 지나도 활성 성적에
+        # 없으면 예약이 멈췄거나(mart 자물쇠를 오래 못 잡음), 계산이 실패했거나, 앞 줄이 밀린 것이다. 마지막 계산 build의 상태를
+        # 함께 실어 셋을 가른다. 실패한 대상은 다시 집지 않으므로 운영자가 빼고 다시 넣을 때까지 열려 있는 것이 맞다.
+        sql="""
+            with active as (
+              select s.value_check_target_id
+                from mart.value_model_score_target s
+                join mart.build b on b.build_id = s.build_id
+               where b.mart_name = 'value_model_score' and b.status = 'active'
+            ),
+            last_run as (
+              select distinct on (s.value_check_target_id) s.value_check_target_id, b.status
+                from mart.value_model_score_target s
+                join mart.build b on b.build_id = s.build_id
+               where s.computed_in_build_id = s.build_id
+               order by s.value_check_target_id, s.build_id desc
+            )
+            select t.value_check_target_id, t.supplier_party_id, t.added_at,
+                   coalesce(r.status, 'never-picked') as last_run_status
+              from app.value_check_target t
+              left join last_run r on r.value_check_target_id = t.value_check_target_id
+             where t.removed_at is null
+               and t.added_at < now() - interval '30 minutes'
+               and not exists (select 1 from active a where a.value_check_target_id = t.value_check_target_id)
+             order by t.added_at
+        """,
+        parameters={},
+        key_columns=("value_check_target_id",),
+    ),
+    Expectation(
         key="failed-publication-window",
         title="발행이 실패한 백필 창이 replay를 기다리고 있다",
         what="과거 공고 한 달 치 묶음의 발행이 실패해 다시 돌리기를 기다리고 있습니다",
@@ -297,7 +408,8 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         # 그렇게 멈췄고 사람이 prod를 뒤져서야 알았다(EAT-296). replay-advance가 멈춘 창을 한 번 다시 시도하지만,
         # 그 시도가 성공해 창이 완결될 때까지는 사람이 알아야 한다. 창이 이미 다른 release로 채워졌으면 멈춘
         # publication은 진단 기록일 뿐이라 알리지 않는다. 임계는 replay 후보와 같은 값이다(replay_target).
-        # 창을 달 전체로 좁히지 않는 이유: 멈춘 두 창이 daily-reconcile의 이레 창이었다.
+        # 창을 달 전체로 좁히지 않는 이유: 멈춘 두 창이 daily-reconcile의 이레 창이었다. 회차 묶음으로 반영 중
+        # (`projecting`)인 발행은 마지막 묶음 커밋 뒤 진행이 끊긴 것을 같은 멈춤으로 본다(ADR 0084 결정 1).
         #
         # **멈춘 발행의 공고가 이미 core에 반영됐으면 알리지 않는다.** 창 완결(`backfill_coverage`)은 같은 창 요청의
         # release만 세므로, 이레 창처럼 다시 같은 창으로 수집되지 않는 창은 공고가 전부 다른 수집으로 들어온 뒤에도
@@ -328,8 +440,11 @@ EXPECTATIONS: tuple[Expectation, ...] = (
               join ingest.run r on r.run_id = p.run_id
               join ingest.backfill_coverage c
                 on c.window_start = w.window_start and c.window_end = w.window_end
-             where p.status = 'validated'
-               and p.validated_at < now() - %(stall_after)s::interval
+             where ((p.status = 'validated'
+                     and p.validated_at < now() - %(stall_after)s::interval)
+                    or (p.status = 'projecting'
+                        and p.projection_progressed_at
+                            < now() - %(projecting_stall_after)s::interval))
                and not c.is_complete
                and exists (
                      select 1
@@ -361,7 +476,11 @@ EXPECTATIONS: tuple[Expectation, ...] = (
                    )
              order by p.validated_at, p.publication_id
         """,
-        parameters={"stall_after": STALLED_VALIDATED_AFTER, "source_system": "eat"},
+        parameters={
+            "stall_after": STALLED_VALIDATED_AFTER,
+            "projecting_stall_after": STALLED_PROJECTING_AFTER,
+            "source_system": "eat",
+        },
         key_columns=("publication_id",),
     ),
     Expectation(
@@ -520,6 +639,50 @@ EXPECTATIONS: tuple[Expectation, ...] = (
             "grace": "2 hours",
             "replay_deadline": REPLAY_DEADLINE,
         },
+    ),
+    Expectation(
+        key="learned-pick-model-missing",
+        title="그달 개찰 학습 맞춤 모형이 4일 09:00 KST까지 활성화됐다",
+        what="이번 달 개찰 공고에 쓸 학습 맞춤 모형이 4일 아침까지 만들어지지 않았습니다",
+        impact=(
+            "이번 달 개찰 공고는 학습 맞춤 값을 받지 못하고 모두 지금 계산식 값으로 물러섭니다. "
+            "모형이 생길 때까지 켜진 업체 전부에 해당합니다"
+        ),
+        runbook="docs/operations/collection-runbook.md#413-그달-학습-맞춤-모형이-없다--learned-pick-model-missing-2026-12-10-284-adr-0076",
+        # ADR 0076 결정 4의 첫째 운영 기대다. 학습 예약은 매달 3일 03:10 KST이고 실행 상한이 6시간이라, 4일 09:00이면
+        # 첫 회차와 손으로 한 번 다시 돌릴 여유가 지났다. 활성 모형 build의 개찰 달이 지금 서울 달이 아니면 위반이다 —
+        # 모형 build는 한 번에 하나만 활성이므로(mart.build 활성 유일성) 지난달 모형이 남아 있어도 위반으로 읽힌다.
+        # `first_month` 앞 달은 보지 않는다. 2026-12는 운영 학습 대신 연구 동결 모형을 손으로 올리는 달이다(2026-12 한시 보완).
+        # 기준 시각 `at`은 운영에서 비워 `now()`를 쓴다. 시험이 시각을 고정하려고 넣는 자리다.
+        # 심각도는 normal이다. 모형이 없어도 서버가 지금 계산식으로 물러서 화면은 비지 않는다. 아침 요약에서 보고 손으로 돌린다.
+        sql="""
+            with base as (
+                select coalesce(%(at)s::timestamptz, now()) as at_time
+            ),
+            month as (
+                select date_trunc('month', base.at_time at time zone 'Asia/Seoul')::date as award_month,
+                       (date_trunc('month', base.at_time at time zone 'Asia/Seoul') + %(due)s::interval)
+                         at time zone 'Asia/Seoul' as due_at,
+                       base.at_time
+                  from base
+            ),
+            active as (
+                select m.award_month_kst, m.trained_by, b.build_id
+                  from mart.learned_pick_model m
+                  join mart.build b on b.build_id = m.build_id
+                 where b.mart_name = 'learned_pick_model' and b.status = 'active'
+            )
+            select month.award_month,
+                   month.due_at,
+                   active.award_month_kst as active_award_month,
+                   active.build_id as active_model_build_id
+              from month
+              left join active on true
+             where month.at_time >= month.due_at
+               and month.award_month >= %(first_month)s::date
+               and active.award_month_kst is distinct from month.award_month
+        """,
+        parameters={"at": None, "due": "3 days 9 hours", "first_month": "2027-01-01"},
     ),
 )
 

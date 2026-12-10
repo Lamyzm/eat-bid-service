@@ -10,10 +10,12 @@ export * from "./atoms/decimal";
 export * from "./atoms/geo";
 export { auctionIdPathSchema, positiveBigintTextSchema } from "./atoms/identifier";
 export * from "./atoms/instant";
+export * from "./atoms/phone-number";
 export * from "./atoms/source-code";
 export * from "./values/auction-item";
 export * from "./values/cache-tag";
 export * from "./values/code-reference";
+export * from "./values/contact-channel";
 export * from "./values/coordinate";
 export * from "./values/eligibility-area";
 export * from "./values/region-code";
@@ -52,6 +54,7 @@ export {
   type ListCodesV1Response,
 } from "./api/v1/code-schemes";
 export * from "./api/v1/eligibility-areas";
+export * from "./api/v1/extension";
 export * from "./api/v1/me";
 export * from "./api/v1/operator";
 export * from "./api/v1/session";

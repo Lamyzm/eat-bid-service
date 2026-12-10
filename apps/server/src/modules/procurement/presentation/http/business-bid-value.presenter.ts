@@ -1,10 +1,19 @@
-/** @module 책임: 사업장 하나·eaT 공고 하나 값 application record를 공개 V1 응답으로 직렬화하는 순수 presenter다. */
-import type { BusinessBidValueAuctionWire, BusinessBidValueV1Response } from "@eatbid/contracts";
+/**
+ * @module 책임: 사업장 하나·eaT 공고 하나 값 application record와 넣을 공고의 사업장 값 칸 record를 공개 V1 응답으로 직렬화하는 순수
+ * presenter다. 값 칸을 모르는 옛 확장을 위해 같은 판정을 옛 갈래로 옮기는 일도 여기서 한다(#533).
+ */
+import type {
+  BidBoardLearnedFirmCellWire,
+  BusinessBidValueAuctionWire,
+  BusinessBidValueV1Response,
+  BusinessValueWire,
+} from "@eatbid/contracts";
 
 import { bidRateWire, bigintText, instantText } from "../../../../platform/http/wire";
+import type { BusinessValueRecord } from "../../application/decide-business-value";
 import type { BusinessBidValueRecord } from "../../application/get-business-bid-value";
 import type { OpenAuctionRecord } from "../../application/open-auction-reader";
-import { learnedFirmCellWire } from "./learned-pick.presenter";
+import { learnedFirmCellWire, learnedPositionWire } from "./learned-pick.presenter";
 
 function auctionWire(auction: OpenAuctionRecord): BusinessBidValueAuctionWire {
   return {
@@ -16,14 +25,30 @@ function auctionWire(auction: OpenAuctionRecord): BusinessBidValueAuctionWire {
   };
 }
 
-export function toBusinessBidValueResponse(record: BusinessBidValueRecord): BusinessBidValueV1Response {
-  switch (record.state) {
-    case "auction-not-found": return { state: "auction-not-found" };
-    case "business-not-enabled": return { state: "business-not-enabled", auction: auctionWire(record.auction) };
-    default: return {
-      state: "evaluated",
-      auction: auctionWire(record.auction),
-      value: record.value === null ? null : learnedFirmCellWire(record.value),
-    };
+export function businessValueWire(value: BusinessValueRecord): BusinessValueWire {
+  return value.kind === "value"
+    ? { state: "value", method: value.method, position: learnedPositionWire(value.position) }
+    : { state: value.kind };
+}
+
+/**
+ * 옛 확장이 아는 학습 칸으로 옮긴다. 학습 업체 칸은 그 칸 그대로, 집 안 조율 값은 지금까지처럼 학습 값이 없어 물러선 칸으로 싣는다.
+ * 전국 규칙 값은 옛 칸에 그 방법을 말할 자리가 없어 값 없음(null)으로 낸다 — 방법을 거짓으로 적느니 새 확장에서 보이게 한다.
+ */
+function legacyCellOf(value: Extract<BusinessValueRecord, { kind: "value" }>): BidBoardLearnedFirmCellWire | null {
+  switch (value.source.kind) {
+    case "learned-firm": return learnedFirmCellWire(value.source.firm);
+    case "household": return { state: "fallback", fallbackReason: "no-value", position: learnedPositionWire(value.position) };
+    case "rule": return null;
   }
+}
+
+export function toBusinessBidValueResponse(record: BusinessBidValueRecord, include: { readonly businessValue: boolean }): BusinessBidValueV1Response {
+  if (record.state === "auction-not-found") return { state: "auction-not-found" };
+  const auction = auctionWire(record.auction);
+  const { value } = record;
+  if (include.businessValue) return { state: "valued", auction, value: businessValueWire(value) };
+  // 옛 확장에는 이용권 없음을 말할 상태가 없다. 지금까지처럼 값을 받지 않는 사업장으로 닫는다.
+  if (value.kind === "no-pass") return { state: "business-not-enabled", auction };
+  return { state: "evaluated", auction, value: value.kind === "value" ? legacyCellOf(value) : null };
 }

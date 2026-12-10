@@ -2,6 +2,8 @@
  * @module 책임: 성적 화면 사업장 판의 위쪽 — 이름·기간·넣은 공고, 결론 표지, 두 줄(eatbid 값·내 값)의 낙찰 수·금액·낙찰 없는 달, 하한 위
  * 비율과 낙찰 비율 줄 — 을 그린다. 결론 표지를 두 줄 바로 위에 둬 큰 결론과 그 근거 숫자가 한눈에 붙어 읽히게 한다.
  */
+import type { ReactNode } from 'react';
+
 import { VerdictMark } from '@/entities/auction-ledger/components/verdict-mark';
 import { formatCount } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
@@ -21,6 +23,7 @@ function compareHead(report: BusinessReport): string {
 
 function SeriesRow({
   label,
+  note,
   line,
   max,
   tone,
@@ -28,6 +31,8 @@ function SeriesRow({
   noValue
 }: {
   readonly label: string;
+  /** 줄 이름 곁에 붙는 라벨이다. 운영자 판이 eatbid 값 줄에 값 종류를 붙인다(#403). */
+  readonly note?: ReactNode;
   readonly line: SeriesLine;
   readonly max: number;
   readonly tone: 'ours' | 'mine';
@@ -43,7 +48,10 @@ function SeriesRow({
           tone === 'ours' ? 'text-brand-strong' : 'text-ink-1'
         )}
       >
-        {label}
+        <span className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+          {label}
+          {note}
+        </span>
       </th>
       {noValue === null ? (
         <>
@@ -143,10 +151,12 @@ export function BusinessReportHead({
 
 export function BusinessReportTable({
   report,
-  rangeText
+  rangeText,
+  oursNote
 }: {
   readonly report: BusinessReport;
   readonly rangeText: string;
+  readonly oursNote?: ReactNode;
 }) {
   const max = Math.max(report.mine.count, report.ours.count, 1);
   const noValue = report.noValue === null ? null : NO_VALUE_WORD[report.noValue];
@@ -184,6 +194,7 @@ export function BusinessReportTable({
         <tbody className='divide-y divide-line'>
           <SeriesRow
             label='eatbid 값'
+            note={oursNote}
             line={report.ours}
             max={max}
             tone='ours'

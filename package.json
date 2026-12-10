@@ -1,17 +1,17 @@
 {
   "name": "eat-bid-service",
   "private": true,
-  "packageManager": "pnpm@10.12.1",
+  "packageManager": "pnpm@10.34.9",
   "engines": {
     "node": "24.20.0",
-    "pnpm": "10.12.1"
+    "pnpm": ">=10.16.0 <11"
   },
   "pnpm": {
     "overrides": {
       "sharp": "^0.35.5",
       "multer": "2.5.0",
       "body-parser": "2.4.0",
-      "next": "16.4.1",
+      "next": "16.4.6",
       "esbuild": "0.28.2",
       "proxy-addr": "^2.0.8",
       "source-map-js": "^1.2.2"
@@ -41,10 +41,12 @@
     "contracts:python:generate": "uv run --project apps/dataplane python apps/dataplane/scripts/generate_contract_models.py --write",
     "contracts:python:check": "uv run --project apps/dataplane python apps/dataplane/scripts/generate_contract_models.py --check",
     "workflow:test": "node --test tools/agent-workflow/*.test.mjs",
-    "ops:status": "node tools/ops/status.mjs",
+    "ops:status": "uv run --project apps/dataplane python -m eatbid.cli.ops_status",
+    "ops:status:sql": "node tools/ops/status.mjs",
     "workflow:pr": "node tools/agent-workflow/cli.mjs pr",
     "workflow:argo-smoke": "node tools/agent-workflow/cli.mjs argo-smoke",
     "workflow:tag": "node tools/agent-workflow/cli.mjs tag",
+    "workflow:train": "node tools/agent-workflow/cli.mjs train",
     "dev:db": "node tools/dev/db.mjs",
     "dev:local": "node tools/dev/serve.mjs",
     "db:generate": "pnpm --filter @eatbid/db db:generate",
@@ -54,11 +56,12 @@
     "dataplane:lint": "uv run --project apps/dataplane ruff check apps/dataplane/src apps/dataplane/tests apps/dataplane/scripts",
     "dataplane:typecheck": "uv run --project apps/dataplane pyright apps/dataplane/src apps/dataplane/scripts",
     "test": "pnpm test:fast && pnpm --filter @eatbid/server test",
-    "test:fast": "pnpm test:quality && pnpm --filter @eatbid/web test && pnpm --filter @eatbid/extension test && pnpm --filter @eatbid/db test && pnpm --filter @eatbid/contracts test && pnpm --filter @eatbid/domain test",
+    "test:fast": "pnpm test:quality && pnpm --filter @eatbid/web test && pnpm --filter @eatbid/extension test && pnpm --filter @eatbid/db test && pnpm --filter @eatbid/contracts test && pnpm --filter @eatbid/domain test && pnpm --filter @eatbid/state-words test",
     "prepare": "node tools/git/configure-hooks.mjs"
   },
   "devDependencies": {
-    "typescript": "5.9.3",
-    "turbo": "2.10.12"
+    "libpg-query": "16.8.3",
+    "turbo": "2.10.12",
+    "typescript": "5.9.3"
   }
 }

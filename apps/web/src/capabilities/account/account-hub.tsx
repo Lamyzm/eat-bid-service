@@ -1,6 +1,7 @@
 /** @module 책임: 위 머리의 내 계정 자리에서 세션 상태를 그대로 보여 주고 로그인·사업장·로그아웃 진입만 제공한다. */
 'use client';
 
+import { customerStateCopy } from '@eatbid/state-words';
 import { notifyFailure } from '@/shared/ui/notify';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -107,10 +108,12 @@ function AccountMenu({
     } catch (error) {
       // provider 호출이 실패했을 때만 로그아웃 자체가 안 됐다고 말한다. 그 뒤 단계의 실패는 로그아웃
       // 여부를 말해 주지 않으므로 확인하지 못했다고만 한다. 네트워크 실패도 세션 생존을 보장하지 않는다.
+      const copy = customerStateCopy(
+        isProviderAuthError(error) ? 'cell.sign-out-failed' : 'cell.sign-out-unconfirmed'
+      );
       notifyFailure(
-        isProviderAuthError(error)
-          ? '로그아웃하지 못했어요.'
-          : '로그아웃을 확인하지 못했어요. 새로고침해 주세요.'
+        copy.title,
+        copy.detail.length > 0 ? { description: copy.detail.join(' ') } : undefined
       );
     } finally {
       setPending(false);
@@ -130,11 +133,7 @@ function AccountMenu({
           alert={unavailable}
         />
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        className='min-w-56 rounded-panel'
-        side='bottom'
-        align='end'
-      >
+      <DropdownMenuContent className='min-w-56 rounded-panel' side='bottom' align='end'>
         <DropdownMenuGroup>
           <DropdownMenuLabel>{accountTitle(view)}</DropdownMenuLabel>
         </DropdownMenuGroup>

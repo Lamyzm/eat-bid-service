@@ -1,12 +1,26 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261208114848_monitoring_statement_watch/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261210115254_monitoring_statement_watch/snapshot.json -->
 # `ingest` 스키마 ERD
 
-Drizzle 마이그레이션 `20261208114848_monitoring_statement_watch`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 16개.
+Drizzle 마이그레이션 `20261210115254_monitoring_statement_watch`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 17개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
 ```mermaid
 erDiagram
+    collection_source {
+        smallint collection_source_id PK
+        varchar_32 source UK
+        varchar_32 mode UK
+        integer expected_interval_minutes
+        integer min_items
+        integer productive_stale_after_minutes
+        smallint productive_stale_min_runs
+        boolean judge_weekdays_only
+        smallint judge_start_hour
+        smallint judge_end_hour
+        varchar_32 rule_version
+        text evidence
+    }
     normalization_attempt {
         bigint normalization_attempt_id PK
         uuid run_id FK, UK
@@ -42,6 +56,8 @@ erDiagram
         integer excluded_count
         char_64 canonical_fingerprint
         varchar_128 projector_version
+        integer projected_member_count
+        timestamptz projection_progressed_at
     }
     publication_exclusion {
         uuid publication_id PK, FK

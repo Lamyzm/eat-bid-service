@@ -53,6 +53,7 @@ export function isUpstreamUnavailable(error: unknown): boolean {
     // 재시도 대상과 같은 집합이다. 여기까지 왔다는 것은 그 재시도를 다 쓰고도 같은 답을 받았다는 뜻이다.
     return error.status >= 500 || error.status === 408 || error.status === 429;
   }
-  // HTTP 응답 자체가 없었던 경우(연결 거절·DNS·소켓 끊김)다. fetch는 그것을 `TypeError`로 알린다.
-  return error instanceof TypeError;
+  // HTTP 응답 자체가 없었던 경우(연결 거절·DNS·소켓 끊김)다. fetch는 그것을 `TypeError`로 알리고, ky transport를 거치면
+  // `NetworkError`가 그 `TypeError`를 cause로 감싸 던진다. 둘 다 상대가 못 답한 것이다.
+  return error instanceof TypeError || (error instanceof Error && error.name === 'NetworkError');
 }

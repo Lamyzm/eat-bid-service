@@ -26,6 +26,11 @@ export type ReviewedDisplayMethod = Exclude<BidDisplayMethod, "learned">;
 
 export interface BidDisplayEntry {
   readonly auctionAttemptId: bigint;
+  /**
+   * 값을 받은 업체다. 업체 하나에 보인 값(학습 맞춤과 그 업체가 물러선 맞춤)만 채운다. 계정 전체에 보인 값(전국 공식·이번 달 맞춤·아침
+   * 갱신)은 null이다 — 한 계정의 사업장 여럿이 같은 금액을 받아도 업체마다 줄이 갈려야 중복 투찰을 업체 단위로 센다(ADR 0089 결정 5).
+   */
+  readonly supplierPartyId: bigint | null;
   readonly method: BidDisplayMethod;
   readonly methodVersion: string;
   readonly floorRate: BidRate;
@@ -59,7 +64,7 @@ function ratesOf(positions: readonly { readonly baseRelativeRate: BaseRelativeBi
   return second === undefined ? [first.baseRelativeRate] : [first.baseRelativeRate, second.baseRelativeRate];
 }
 
-function ruleEntry(auctionAttemptId: bigint, floorRate: BidRate, result: BidPositionResult | null): BidDisplayEntry | null {
+export function ruleDisplayEntry(auctionAttemptId: bigint, floorRate: BidRate, result: BidPositionResult | null): BidDisplayEntry | null {
   if (result === null || result.state !== "applicable") return null;
   // 화면은 1번·2번만 칸에 둔다. 3번 뒤는 더 보기 안의 참고라 장부의 대조 대상이 아니다.
   const rates = ratesOf(result.positions.slice(0, 2));
@@ -67,6 +72,7 @@ function ruleEntry(auctionAttemptId: bigint, floorRate: BidRate, result: BidPosi
   const basis = result.bidCountBasis;
   return {
     auctionAttemptId,
+    supplierPartyId: null,
     method: "national-rule",
     methodVersion: BID_POSITION_RULE.version,
     floorRate,
@@ -94,6 +100,7 @@ function marketEntry(
   if (rates === null) return null;
   return {
     auctionAttemptId,
+    supplierPartyId: null,
     method: "market-pick",
     methodVersion: basis.version,
     floorRate,
@@ -116,6 +123,7 @@ function habitEntry(
   if (rates === null) return null;
   return {
     auctionAttemptId,
+    supplierPartyId: null,
     method: "morning-habit",
     methodVersion: version,
     floorRate,
@@ -135,7 +143,7 @@ function habitEntry(
  * 같은 워크스페이스 다른 사업장의 값(`others`)은 남기지 않는다. 복기는 공고마다 이번 달 맞춤 줄 하나를 대조하는데, 이 섞인 조합을 같은
  * 방법으로 남기면 워크스페이스 맞춤 줄과 섞여 어느 값을 대조했는지 알 수 없다. 따로 셀 방법 이름은 화면 결정(PDR-0013)과 함께 정한다.
  */
-function learnedEntry(
+export function learnedDisplayEntry(
   auctionAttemptId: bigint,
   floorRate: BidRate,
   decision: LearnedPickDecision | null,
@@ -145,6 +153,7 @@ function learnedEntry(
   if (firm.state === "learned") {
     return {
       auctionAttemptId,
+      supplierPartyId: decision.supplierPartyId,
       method: "learned",
       methodVersion: learnedPickVersion(firm.model.sha256),
       floorRate,
@@ -159,6 +168,7 @@ function learnedEntry(
   const { method, window } = decision.fallback;
   return {
     auctionAttemptId,
+    supplierPartyId: decision.supplierPartyId,
     method: "market-pick",
     methodVersion: method.version,
     floorRate,
@@ -189,23 +199,10 @@ export function boardDisplayEntries(record: MyBidBoardRecord): readonly BidDispl
     return [
       habitVersion === null ? null : habitEntry(id, floorRate, habitVersion, row.morningHabit),
       market,
-      ruleEntry(id, floorRate, row.rule),
-      learnedEntry(id, floorRate, record.learned, row.learnedPick?.firm ?? null),
+      ruleDisplayEntry(id, floorRate, row.rule),
+      learnedDisplayEntry(id, floorRate, record.learned, row.learnedPick?.firm ?? null),
     ].filter(present);
   });
-}
-
-/**
- * 확장 사이드 패널이 사업장 하나·공고 하나에 내보낸 한 장이다(#270). 오늘 투찰의 학습 칸과 같은 방법·판으로 남겨, 같은 값이 두 화면에
- * 보였으면 장부에서 한 줄로 합쳐진다(같은 공고·방법·판·금액은 한 줄).
- */
-export function businessValueDisplayEntries(
-  auctionAttemptId: bigint,
-  floorRate: BidRate,
-  decision: LearnedPickDecision,
-  firm: LearnedFirmCellRecord,
-): readonly BidDisplayEntry[] {
-  return [learnedEntry(auctionAttemptId, floorRate, decision, firm)].filter(present);
 }
 
 /** 공고 상세 한 번이 내보낸 금액이다. */
@@ -216,7 +213,7 @@ export function positionDisplayEntries(record: AuctionBidPositionRecord): readon
   return [
     record.morningHabit === null ? null : habitEntry(id, floorRate, record.morningHabit.method.version, record.morningHabit.result),
     marketEntry(id, floorRate, { version: record.marketPick.method.version, window: record.marketPick.window }, record.marketPick.result),
-    ruleEntry(id, floorRate, record.result),
+    ruleDisplayEntry(id, floorRate, record.result),
   ].filter(present);
 }
 

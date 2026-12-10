@@ -25,6 +25,7 @@ import {
   rows,
   type AccountDatabase,
 } from "./account-sql";
+import { recordNewCustomerIfFirst } from "./operator-event-queries";
 
 type BusinessRow = Readonly<{
   registered_business_id: string | bigint;
@@ -37,6 +38,8 @@ type BusinessRow = Readonly<{
   location_updated_at: string | null;
 }>;
 
+type WorkspaceBusinessRow = BusinessRow & Readonly<{ workspace_id: string | bigint }>;
+
 type OwnershipRow = Readonly<{ workspace_id: string | bigint }>;
 
 /**
@@ -44,12 +47,32 @@ type OwnershipRow = Readonly<{ workspace_id: string | bigint }>;
  * 두 표기를 정확한 값으로 열거해 대조하면 `code_value_scheme_code_key` index를 그대로 쓰면서도 표기
  * 차이 하나로 모든 등록이 미관측이 되는 일을 막는다. 유사도나 부분 일치로 넓히지는 않는다.
  */
-const businessNumberCandidates = sql`(
-  registration.business_number::text,
-  substr(registration.business_number::text, 1, 3) || '-'
-    || substr(registration.business_number::text, 4, 2) || '-'
-    || substr(registration.business_number::text, 6, 5)
+function businessNumberCandidates(number: SQL): SQL {
+  return sql`(
+  ${number}::text,
+  substr(${number}::text, 1, 3) || '-'
+    || substr(${number}::text, 4, 2) || '-'
+    || substr(${number}::text, 6, 5)
 )`;
+}
+
+/**
+ * 번호 하나가 가리키는 업체 수와 가장 작은 업체 번호를 내는 lateral이다. 등록 목록과 운영자 확인 대상(ADR 0090 결정 8)이 같은 규칙을
+ * 쓰도록 대조는 이 조각 하나에만 둔다 — 두 곳에 살면 한쪽만 바뀌는 순간 같은 번호가 화면마다 다른 업체에 이어진다.
+ */
+function supplierPartyOf(number: SQL): SQL {
+  return sql`(
+      select count(distinct supplier.supplier_party_id) as supplier_party_count,
+             min(supplier.supplier_party_id) as supplier_party_id
+      from core.code_scheme scheme
+      join core.code_value value
+        on value.code_scheme_id = scheme.code_scheme_id
+       and value.code in ${businessNumberCandidates(number)}
+      join core.supplier_party supplier
+        on supplier.business_number_code_value_id = value.code_value_id
+      where scheme.namespace = ${BUSINESS_NUMBER_SCHEME}
+    )`;
+}
 
 /**
  * 한 번호가 서로 다른 party 둘을 가리키면 어느 쪽이 이 사업자인지 원본이 말해 주지 않는다. 하나를 골라
@@ -57,11 +80,26 @@ const businessNumberCandidates = sql`(
  * `code_mapping`과 같은 급의 명시적 reconciliation이므로(ADR 0033 §1) 여기서는 그 사실을 상태로 돌려준다.
  * 예외로 던지면 등록 하나가 갈리는 순간 워크스페이스의 목록 전체가 닫힌다.
  */
-function supplierOf(row: BusinessRow): RegisteredSupplierEvidence {
+function supplierOf(row: Pick<BusinessRow, "supplier_party_id" | "supplier_party_count">): RegisteredSupplierEvidence {
   const partyCount = Number(row.supplier_party_count);
   if (Number.isFinite(partyCount) && partyCount > 1) return { kind: "evidence-conflict" };
   if (row.supplier_party_id === null) return { kind: "unobserved" };
   return { kind: "linked", supplierPartyId: identifier(row.supplier_party_id) };
+}
+
+/**
+ * 등록하지 않은 번호 하나를 등록 사업자와 같은 규칙으로 업체에 대조한다. 운영자가 영업 상담 중인 업체를 확인 대상으로 넣을 때
+ * 쓴다(ADR 0090 결정 8). 번호는 정규화된 열 자리여야 한다.
+ */
+export async function readSupplierForBusinessNumber(
+  database: AccountDatabase,
+  businessNumber: string,
+): Promise<RegisteredSupplierEvidence> {
+  const [row] = rows<Pick<BusinessRow, "supplier_party_id" | "supplier_party_count">>(await database.execute(sql`
+    select party.supplier_party_id, party.supplier_party_count
+      from ${supplierPartyOf(sql`${businessNumber}::char(10)`)} party
+  `));
+  return row === undefined ? { kind: "unobserved" } : supplierOf(row);
 }
 
 function toBusiness(row: BusinessRow): RegisteredBusinessRecord {
@@ -88,8 +126,30 @@ export async function readBusinesses(
   const scope: SQL = registeredBusinessId === undefined
     ? sql``
     : sql` and registration.registered_business_id = ${registeredBusinessId}`;
+  const found = await selectBusinesses(database, sql`registration.workspace_id = ${workspaceId}${scope}`);
+  return found.map(toBusiness);
+}
+
+/** 고객 계정 하나에 묶인 등록이다. 운영자 할 일처럼 계정을 가로질러 읽을 때만 쓴다. */
+export interface WorkspaceBusinessRecord extends RegisteredBusinessRecord {
+  readonly workspaceId: bigint;
+}
+
+/**
+ * 모든 계정의 지금 등록이다(운영자 할 일, #482). 업체 대조는 계정 하나를 읽을 때와 같은 SQL이다 — 두 벌이면 운영자 화면과 고객
+ * 화면이 같은 번호를 서로 다른 업체로 읽는다(ADR 0032 §7). 계정·등록 순서로 낸다.
+ */
+export async function readActiveBusinessesOfAllWorkspaces(
+  database: AccountDatabase,
+): Promise<readonly WorkspaceBusinessRecord[]> {
+  const found = await selectBusinesses(database, sql`true`);
+  return found.map((row) => ({ ...toBusiness(row), workspaceId: identifier(row.workspace_id) }));
+}
+
+async function selectBusinesses(database: AccountDatabase, filter: SQL): Promise<readonly WorkspaceBusinessRow[]> {
   const result = await database.execute(sql`
-    select registration.registered_business_id,
+    select registration.workspace_id,
+           registration.registered_business_id,
            registration.business_number,
            to_char(registration.registered_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as registered_at,
            party.supplier_party_id,
@@ -97,24 +157,14 @@ export async function readBusinesses(
            location.address_text,
            to_char(location.updated_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as location_updated_at
     from app.registered_business registration
-    left join lateral (
-      select count(distinct supplier.supplier_party_id) as supplier_party_count,
-             min(supplier.supplier_party_id) as supplier_party_id
-      from core.code_scheme scheme
-      join core.code_value value
-        on value.code_scheme_id = scheme.code_scheme_id
-       and value.code in ${businessNumberCandidates}
-      join core.supplier_party supplier
-        on supplier.business_number_code_value_id = value.code_value_id
-      where scheme.namespace = ${BUSINESS_NUMBER_SCHEME}
-    ) party on true
+    left join lateral ${supplierPartyOf(sql`registration.business_number`)} party on true
     left join app.registered_business_location location
       on location.registered_business_id = registration.registered_business_id
-    where registration.workspace_id = ${workspaceId}
-      and registration.revoked_at is null${scope}
-    order by registration.registered_at, registration.registered_business_id
+    where ${filter}
+      and registration.revoked_at is null
+    order by registration.workspace_id, registration.registered_at, registration.registered_business_id
   `);
-  return rows<BusinessRow>(result).map(toBusiness);
+  return rows<WorkspaceBusinessRow>(result);
 }
 
 /**
@@ -139,6 +189,21 @@ export async function readSupplierLabels(
   `);
   return new Map(rows<{ supplier_party_id: string | bigint; supplier_label: string }>(result)
     .map((row) => [identifier(row.supplier_party_id), row.supplier_label]));
+}
+
+/** 연결이 하나로 정해졌을 때만 상호를 낸다. 갈리거나 미관측이면 비운다 — 고르면 남의 상호가 운영 알림에 실린다. */
+async function eatFirmNameOf(database: AccountDatabase, business: RegisteredBusinessRecord): Promise<string | null> {
+  if (business.supplier.kind !== "linked") return null;
+  const labels = await readSupplierLabels(database, [business.supplier.supplierPartyId]);
+  return labels.get(business.supplier.supplierPartyId) ?? null;
+}
+
+/**
+ * 계정의 첫 살아 있는 사업장의 eaT 상호다. 운영 화면의 고객 이름 기본값과 같은 자리이고(`docs/product/admin-area.md` §9.1), 이용권 사건이 담는다.
+ */
+export async function firstBusinessEatFirmName(database: AccountDatabase, workspaceId: bigint): Promise<string | null> {
+  const [first] = await readBusinesses(database, workspaceId);
+  return first === undefined ? null : eatFirmNameOf(database, first);
 }
 
 async function readOne(
@@ -179,10 +244,9 @@ export async function registerBusiness(
     `))[0];
     if (!created) return { kind: "already-registered" };
 
-    return {
-      kind: "registered",
-      business: await readOne(transaction, input.workspaceId, identifier(created.registered_business_id)),
-    };
+    const business = await readOne(transaction, input.workspaceId, identifier(created.registered_business_id));
+    await recordNewCustomerIfFirst(transaction, input.workspaceId, business, await eatFirmNameOf(transaction, business));
+    return { kind: "registered", business };
   });
 }
 

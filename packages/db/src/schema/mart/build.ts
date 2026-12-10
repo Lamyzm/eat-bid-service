@@ -4,7 +4,7 @@
  * 개별 mart 표의 열은 각자의 module이 소유하고, 여기에는 "어떤 봉인된 입력을 어떤 계산 규칙으로
  * 읽어 언제 활성화했는가"만 둔다(ADR 0034).
  */
-import { bigint, check, index, timestamp, unique, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { bigint, check, index, integer, timestamp, unique, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { publication } from "../ingest/publication.js";
 import { sourceRelease } from "../ingest/release.js";
@@ -18,6 +18,8 @@ export const martNames = [
   // 학습 맞춤의 둘은 수명이 다르다. 모형 build는 회수하지 않고 값 build만 회수한다(ADR 0076 결정 2).
   "learned_pick_model",
   "learned_pick_value",
+  // 확인 대상 업체의 재생 성적이다. build마다 앞 활성 build의 다른 대상 줄을 옮기고 한 대상만 새로 계산한다(ADR 0090 결정 8).
+  "value_model_score",
 ] as const;
 
 export const martBuildStatuses = ["building", "verified", "active", "superseded", "failed"] as const;
@@ -54,6 +56,11 @@ export const martBuild = martSchema.table(
     // 이 열이 생기기 전의 build와 채우다 끊긴 build는 null이다.
     fillStartedAt: timestamp("fill_started_at", { withTimezone: true }),
     fillFinishedAt: timestamp("fill_finished_at", { withTimezone: true }),
+    // 채우기를 시작할 때 core에 회차 묶음으로 반영 중(`projecting`)이던 발행 수다(ADR 0084 결정 1). 0이 아니면 이 build는
+    // 어느 창의 일부 회차만 새로 반영된 core를 읽었다는 뜻이라 `publication_id`가 "본 시점의 반영 상태"를 다 말하지
+    // 못한다(정언명령 7). null은 이 열이 생기기 전의 build이거나, 채우기 거래 밖에서 core를 미리 읽어 이 시점이 읽은
+    // 시점이 아닌 학습 맞춤 build다.
+    projectingPublicationCount: integer("projecting_publication_count"),
     activatedAt: timestamp("activated_at", { withTimezone: true }),
     supersededAt: timestamp("superseded_at", { withTimezone: true }),
     rowCount: bigint("row_count", { mode: "bigint" }),
@@ -70,7 +77,7 @@ export const martBuild = martSchema.table(
     check(
       "mart_build_name_allowed",
       sql`${table.martName} in ('org_round_summary', 'win_rate_distribution_monthly', 'open_auction_snapshot',
-        'learned_pick_model', 'learned_pick_value')`,
+        'learned_pick_model', 'learned_pick_value', 'value_model_score')`,
     ),
     check(
       "mart_build_status_allowed",
@@ -81,6 +88,10 @@ export const martBuild = martSchema.table(
       sql`${table.builderVersion} ~ '^([0-9a-f]{40}|[0-9a-f]{64})$'`,
     ),
     check("mart_build_row_count_nonnegative", sql`${table.rowCount} is null or ${table.rowCount} >= 0`),
+    check(
+      "mart_build_projecting_publication_count_nonnegative",
+      sql`${table.projectingPublicationCount} is null or ${table.projectingPublicationCount} >= 0`,
+    ),
     // 검증되지 않은 build는 행 수를 모른다. 상태와 계보 증거를 함께 묶어야 "검증했다고 적혀 있으나
     // 무엇을 셌는지 모르는" 행이 생기지 않는다.
     check(

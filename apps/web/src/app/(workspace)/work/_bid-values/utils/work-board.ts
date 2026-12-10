@@ -3,12 +3,20 @@
  * 이달 하한 90% 값으로 바꾸는 표시 모델을 소유한다.
  *
  * 값은 서버가 정한다. 88% 값은 공고마다 서버 규칙(`bid-position-rule.ts`)이 참여 수 대역으로 낸 순위 값이고, 90% 값은 이번 달
- * 맞춤 칸의 순위 값이다. N번 값은 등록 순서 N번째 사업장의 값이다(PDR-0011 결정 2). 이 모듈은 값을 다시 계산하지 않고 기초금액
+ * 맞춤 칸의 순위 값이다. 맞춤 값이 없는 사업장이 있으면(직전 석 달 기록이 문턱 아래인 업체, #497) 90% 공고도 88%처럼 공고마다 서버
+ * 규칙 값을 싣는다 — 규칙 값은 참여 수 대역마다 달라 이달 값 판 하나에 담을 수 없다. N번 값은 등록 순서 N번째 사업장의 값이다(PDR-0011 결정 2). 이 모듈은 값을 다시 계산하지 않고 기초금액
  * 대비 % 소수 셋째 자리로 옮기기만 한다(ADR 0074). 낼 수 없는 값은 지어내지 않고 그 칸에서 까닭을 한 문장으로 말한다.
+ * 응답이 사업장 값 칸(#533)을 실었으면 위 칸 대신 그 칸을 그대로 그린다 — 확장 패널과 같은 판정이다(`server-values.ts`).
  */
 import type { BidBoardRowWire, MyBidBoardV1Response } from '@eatbid/contracts/api/v1/me';
 
-import { bidFigure } from '@/entities/bid-figure/bid-figure';
+import { marketMonthTexts, ruleText, value90Text } from './cell-values';
+import {
+  carriesServerValues,
+  rowValueTexts,
+  serverMonthValues,
+  type ValueText
+} from './server-values';
 import {
   asOfText,
   closingDayText,
@@ -18,19 +26,13 @@ import {
   sameWeek
 } from './closing-time';
 
-type Confirmed = Extract<MyBidBoardV1Response, { regionPreference: 'confirmed' }>;
-type MarketHead = Confirmed['marketPick'];
-type MarketCell = NonNullable<BidBoardRowWire['market']>;
-type RuleCell = NonNullable<BidBoardRowWire['rule']>;
-type RuleReason = Extract<RuleCell, { state: 'not-applicable' }>['reasons'][number];
-type Position = {
-  readonly order: number;
-  readonly amount: { readonly amount: string };
-  readonly baseRelativeRate: { readonly value: string };
-};
-
+/** 공고 목록을 실은 응답이다. 사업장 지역으로 고른 응답(`areaBasis=business`)과 둘러보기 응답은 늘 이 갈래다. */
+export type BoardResponse = Extract<MyBidBoardV1Response, { regionPreference: 'confirmed' }>;
+type MarketHead = BoardResponse['marketPick'];
 /** 사업장 하나의 표시 재료다. 이름은 eaT 명단에서 관측한 업체명이다. 사업자등록번호는 이 화면에 보이지 않는다. */
 export interface BusinessInput {
+  /** 등록 사업장 id다. 사업장 값 칸을 이 id로 짝짓는다. 사업장 목록을 못 읽었으면 없다. */
+  readonly businessId?: string;
   readonly supplierLabel?: string | null;
 }
 
@@ -53,8 +55,8 @@ export interface NoticeRow {
   readonly bidNo: string | null;
 }
 
-/** 사업장마다 값이 같은 88% 공고 묶음이다. 값이 갈리면 묶음도 나뉜다. */
-export interface Group88 {
+/** 사업장마다 값이 같은 공고 묶음이다. 값이 갈리면 묶음도 나뉜다. */
+export interface ValueGroup {
   readonly key: string;
   readonly values: readonly BusinessValue[];
   readonly rows: readonly NoticeRow[];
@@ -67,7 +69,10 @@ export interface ClosingDay {
   readonly count: number;
   /** 앞 칩과 주가 다르다. 칩 줄은 이 자리에 구분선을 긋는다. */
   readonly weekBreak: boolean;
-  readonly groups88: readonly Group88[];
+  readonly groups88: readonly ValueGroup[];
+  /** 이달 값 판이 비었을 때만 채운다. 90% 공고를 공고마다의 값(맞춤 또는 규칙)으로 묶는다. */
+  readonly groups90: readonly ValueGroup[];
+  /** 이달 값 판이 있을 때 값 없이 공고 줄만 두는 90% 공고다. */
   readonly rows90: readonly NoticeRow[];
   /** 하한율을 아직 모르는 공고다. 값을 내지 않고 목록에만 둔다. */
   readonly rowsOther: readonly NoticeRow[];
@@ -79,32 +84,13 @@ export interface WorkBoard {
   readonly monthLabel: string;
   /** "10월 21일 (수) 저녁 7시"처럼 응답 기준 시각이다. 88% 값도 이 시각의 값이다. */
   readonly asOfText: string;
-  /** 사업장마다 하한 90% 공고에 넣을 이달 값이다. */
+  /** 사업장마다 하한 90% 공고에 넣을 이달 값이다. 비었으면 90% 값이 공고마다 달라 목록 묶음 머리에 있다. */
   readonly month90: readonly BusinessValue[];
   readonly days: readonly ClosingDay[];
   /** 쪽 상한에 닿아 늦게 마감하는 공고 일부가 빠졌다는 사실이다. */
   readonly truncated: boolean;
 }
 
-export type WorkBoardView = WorkBoard | { readonly kind: 'region-unconfirmed' };
-
-const MARKET_REASONS: Record<MarketHead['reasons'][number], string> = {
-  'market-data-unavailable': '지금은 계산하지 못했어요',
-  'no-linked-business': '개찰 기록에서 이 업체를 아직 못 찾았어요',
-  'market-rounds-below-minimum': '최근 석 달 공고가 적어요',
-  'floor-rate-outside-market-pick': '하한율 90% 공고에만 내요',
-  'floor-rate-unobserved': '하한율이 아직 안 나왔어요'
-};
-
-const RULE_REASONS: Record<RuleReason, string> = {
-  'participation-unobserved': '참여 업체 수가 아직 안 나왔어요',
-  'participation-below-rule': '참여 업체가 적어요',
-  'floor-rate-unobserved': '하한율이 아직 안 나왔어요',
-  'floor-rate-outside-rule': '이 하한율에는 값을 내지 않아요'
-};
-
-const NO_BASE_AMOUNT = '기초금액이 아직 안 나왔어요';
-const NO_POSITION = '값 없음';
 const NO_90_NOTICE = '하한 90% 공고가 없어요';
 
 /** 하한율 문자열을 88·90으로 가른다. 끝의 0만 다른 표기("90", "90.000")를 같게 본다. 그 밖은 null이다. */
@@ -117,30 +103,6 @@ export function floorKind(value: string | null | undefined): 88 | 90 | null {
 
 function businessName(business: BusinessInput, index: number): string {
   return business.supplierLabel ?? `${index + 1}번 사업장`;
-}
-
-function positionValue(position: Position | undefined): string | null {
-  return position === undefined ? null : bidFigure(position, null).baseRelative;
-}
-
-/** 맞춤 칸에서 순위 하나의 값이다. 사업장이 하나면 그 사업장 혼자 넣을 때의 값(`single`)을 쓴다. */
-function marketValue(cell: MarketCell, order: number, businessCount: number): string | null {
-  if (cell.state !== 'applicable') return null;
-  const pool: readonly Position[] = [...cell.positions, ...cell.spares];
-  return positionValue(
-    businessCount === 1 ? cell.single : pool.find((entry) => entry.order === order)
-  );
-}
-
-/** 88% 공고 한 건에서 사업장 하나의 값 칸이다. 서버 규칙이 낸 순위 값을 그대로 옮긴다. */
-function ruleValue(row: BidBoardRowWire, name: string, order: number): BusinessValue {
-  const cell = row.rule;
-  if (cell === null)
-    return { name, value: null, reason: row.baseAmount === null ? NO_BASE_AMOUNT : NO_POSITION };
-  if (cell.state !== 'applicable')
-    return { name, value: null, reason: RULE_REASONS[cell.reasons[0]!] };
-  const value = positionValue(cell.positions.find((entry) => entry.order === order));
-  return { name, value, reason: value === null ? NO_POSITION : null };
 }
 
 function marketMonth(head: MarketHead): number {
@@ -163,44 +125,49 @@ function valuesKey(values: readonly BusinessValue[]): string {
   return values.map((entry) => entry.value ?? `!${entry.reason}`).join('|');
 }
 
-function month90Values(response: Confirmed, names: readonly string[]): BusinessValue[] {
-  const rows90 = response.rows.filter((row) => floorKind(row.floorRate?.value) === 90);
-  const cell =
-    rows90
-      .map((row) => row.market)
-      .find((entry) => entry !== null && entry.state === 'applicable') ?? null;
-  const headReason = response.marketPick.reasons[0];
-  return names.map((name, index) => {
-    const value = cell === null ? null : marketValue(cell, index + 1, names.length);
-    if (value !== null) return { name, value, reason: null };
-    if (rows90.length === 0) return { name, value, reason: NO_90_NOTICE };
-    return {
-      name,
-      value,
-      reason: headReason === undefined ? NO_POSITION : MARKET_REASONS[headReason]
-    };
-  });
+type GroupDrafts = Map<string, { values: BusinessValue[]; rows: NoticeRow[] }>;
+
+function addToGroup(groups: GroupDrafts, values: BusinessValue[], notice: NoticeRow): void {
+  const key = valuesKey(values);
+  const group = groups.get(key) ?? { values, rows: [] };
+  groups.set(key, group);
+  group.rows.push(notice);
+}
+
+function groupsOf(groups: GroupDrafts): ValueGroup[] {
+  return [...groups.entries()].map(([key, group]) => ({ key, ...group }));
 }
 
 interface DayDraft {
   readonly date: ReturnType<typeof kstOf>;
-  readonly groups88: Map<string, { values: BusinessValue[]; rows: NoticeRow[] }>;
+  readonly groups88: GroupDrafts;
+  readonly groups90: GroupDrafts;
   readonly rows90: NoticeRow[];
   readonly rowsOther: NoticeRow[];
 }
 
+/** 목록을 실은 응답만 받는다. 목록이 없는 갈래는 로더가 화면 상태로 먼저 가른다. */
 export function presentWorkBoard(
-  response: MyBidBoardV1Response,
+  response: BoardResponse,
   businesses: readonly BusinessInput[]
-): WorkBoardView {
-  // 관심 지역을 확인한 응답만 맞춤 머리를 싣는다. 그 key로 두 갈래를 가른다.
-  if (!('marketPick' in response)) return { kind: 'region-unconfirmed' };
+): WorkBoard {
   const asOf = kstOf(response.asOf);
   const names = businesses.map(businessName);
   const sorted = response.rows.toSorted((left, right) =>
     (left.closesAt ?? '9').localeCompare(right.closesAt ?? '9')
   );
 
+  // 사업장 값 칸이 있으면 그 칸이 값의 전부다. 없으면(둘러보기) 맞춤·규칙 칸에서 옮긴다.
+  const ids = businesses.map((business) => business.businessId);
+  const server = carriesServerValues(response.rows);
+  const named = (texts: readonly ValueText[]): BusinessValue[] =>
+    texts.map((text, index) => ({ name: names[index]!, ...text }));
+  const rows90 = response.rows.filter((row) => floorKind(row.floorRate?.value) === 90);
+  // 하한 90% 공고가 없으면 판은 그 사실을 말한다.
+  const month90 =
+    rows90.length === 0
+      ? names.map((name) => ({ name, value: null, reason: NO_90_NOTICE }))
+      : named(server ? serverMonthValues(rows90, ids) : marketMonthTexts(rows90, names.length));
   const days = new Map<string, DayDraft>();
   for (const row of sorted) {
     if (row.closesAt === null) continue;
@@ -211,6 +178,7 @@ export function presentWorkBoard(
     const day: DayDraft = days.get(key) ?? {
       date: closes,
       groups88: new Map(),
+      groups90: new Map(),
       rows90: [],
       rowsOther: []
     };
@@ -218,11 +186,21 @@ export function presentWorkBoard(
     const notice = noticeRow(row, closes);
     const kind = floorKind(row.floorRate?.value);
     if (kind === 88) {
-      const values = names.map((name, index) => ruleValue(row, name, index + 1));
-      const groupKey = valuesKey(values);
-      const group = day.groups88.get(groupKey) ?? { values, rows: [] };
-      day.groups88.set(groupKey, group);
-      group.rows.push(notice);
+      addToGroup(
+        day.groups88,
+        named(server ? rowValueTexts(row, ids) : names.map((_, index) => ruleText(row, index + 1))),
+        notice
+      );
+    } else if (kind === 90 && month90.length === 0) {
+      addToGroup(
+        day.groups90,
+        named(
+          server
+            ? rowValueTexts(row, ids)
+            : names.map((_, index) => value90Text(row, index + 1, names.length))
+        ),
+        notice
+      );
     } else if (kind === 90) {
       day.rows90.push(notice);
     } else {
@@ -235,22 +213,21 @@ export function presentWorkBoard(
     kind: 'board',
     monthLabel: `${marketMonth(response.marketPick)}월 값`,
     asOfText: asOfText(asOf),
-    month90: month90Values(response, names),
+    month90,
     days: drafts.map(([key, day], index): ClosingDay => {
-      const groups88 = [...day.groups88.entries()].map(([groupKey, group]) => ({
-        key: groupKey,
-        ...group
-      }));
+      const groups88 = groupsOf(day.groups88);
+      const groups90 = groupsOf(day.groups90);
       const previous = drafts[index - 1]?.[1].date.toPlainDate();
       return {
         key,
         label: closingDayText(asOf, day.date),
         count:
-          groups88.reduce((sum, group) => sum + group.rows.length, 0) +
+          [...groups88, ...groups90].reduce((sum, group) => sum + group.rows.length, 0) +
           day.rows90.length +
           day.rowsOther.length,
         weekBreak: previous !== undefined && !sameWeek(previous, day.date.toPlainDate()),
         groups88,
+        groups90,
         rows90: day.rows90,
         rowsOther: day.rowsOther
       };

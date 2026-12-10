@@ -18,7 +18,7 @@
 
 - 목표 모듈 경계와 의존 방향은 [ADR 0023](../../docs/adr/0023-nextjs-web-modular-boundaries.md)과
   [Frontend application foundation](../../docs/architecture/frontend-application-foundation.md)을 따른다.
-- 현재 manifest와 frozen lock은 Next.js `16.4.1`, React/React DOM `19.2.8`, TypeScript `5.9.3`,
+- 현재 manifest와 frozen lock은 Next.js `16.4.6`, React/React DOM `19.2.8`, TypeScript `5.9.3`,
   TanStack Query `5.102.8`, TanStack Form `1.33.5`, Tailwind CSS `4.3.3`을 사용한다. Tailwind v5를
   가정하지 않고 stable v4 lane을 유지한다.
 - `typedRoutes: true`와 `next typegen && tsc --noEmit`을 사용한다. route 오류를 `as Route`, `as any` 또는
@@ -34,7 +34,7 @@
 - `use cache` read 함수는 예상된 실패(404·사라진 cursor)를 예외 대신 `{ kind: ... }` 결과 값으로 돌려준다.
   캐시 경계를 넘은 예외는 Flight로 옮겨져 class 정체성을 잃으므로 호출자가 `instanceof`로 가려낼 수 없고,
   `notFound()`로 가야 할 404가 error 경계로 샌다. 예상 밖 실패만 그대로 던진다.
-- 모노레포 package manager는 루트 `package.json`에 고정된 `pnpm 10.12.1`이다. 앱 내부
+- 모노레포 package manager는 루트 `package.json`에 고정된 `pnpm 10.34.9`이다. 앱 내부
   script가 Bun 명령을 호출하더라도 workspace 설치·실행 계약을 Bun으로 바꾸지 않는다.
 - Server Component를 기본으로 하고 브라우저 상태나 상호작용이 필요할 때만 `'use client'`를
   사용한다.
@@ -102,8 +102,30 @@
   action component에서 합성한다.
 - canonical 업무 route는 `ApplicationShell`의 위 머리(로고·메뉴 넷·계정 자리) chrome을 공유한다(screen-system §4).
   route layout에서 같은 셸 markup을 복제하거나 기획 없이 navigation 항목을 추가하지 않는다.
+
+## 화면 상태
+
+화면이 기다리거나 실패하는 모양은 네 갈래이고 갈래마다 맡는 자리가 하나다. 새 화면은 이 표에서 고르고 손 조건을 새로 짓지 않는다.
+
+| 갈래 | 맡는 자리 | 부품 |
+|---|---|---|
+| 첫 읽기 | route의 `loading.tsx`와 page 안 `<Suspense fallback>` | 같은 `XxxScreenSkeleton` |
+| 예상된 실패·빈 상태 | 로더가 돌려주는 `{ kind }` union을 화면이 `switch`로 고른다 | `EmptyState`·`ReadFailure`(`@/shared/ui/empty-state`) |
+| 예상 밖 실패 | route의 `error.tsx` | 틀 있는 화면은 `RouteFailure`, 틀 없는 화면은 `PageErrorBoundary` |
+| 다시 읽기·저장 중 | 그 자리의 작은 표시(단추의 처리 중, 칸 안 뼈대) | `LoadingButton`, `Skeleton` |
+
 - `loading.tsx`는 sibling 화면 전용 `ScreenSkeleton` 하나만 반환한다. 실제 화면과 skeleton은 같은 frame과
   section 순서를 공유하며 refetch·mutation을 최초 route loading으로 위장하지 않는다.
+- 403·404·사라진 cursor·연결 안 된 사업장처럼 화면이 할 말이 정해진 실패는 예외가 아니라 union의 한 갈래다. 위 "`use cache`
+  read 함수" 줄의 까닭(경계를 넘은 예외는 class를 잃는다) 때문이다. `notFound()`로 갈 것은 union을 받은 화면이 부른다.
+- 5xx·시간 초과·계약 위반처럼 화면이 할 말이 없는 실패만 던진다. 던진 오류는 가장 가까운 `error.tsx`가 받으므로 화면 route마다
+  `error.tsx`를 두고, 화면과 같은 틀(`XxxFrame` 또는 뼈대와 같은 `PageFrame`·`PageHeader`) 안에 실패 한 덩이만 그린다. route
+  group(`(workspace)`·`(admin)`)의 메뉴·탭은 layout에 있으므로 `error.tsx`가 있으면 남고, 없으면 오류가 `global-error.tsx`까지 올라가 셸째 갈린다.
+- 실패·빈 칸의 문장은 `@eatbid/state-words` 상태 사전에서 가져온다. 화면에서 실패 문장을 새로 짓지 않는다.
+- 화면 안에서 브라우저가 다시 읽는 값(TanStack Query)은 `isPending`·`isError`를 화면에서 곧장 가르지 않고, hook이 위와 같은
+  `{ kind }` union으로 바꿔 돌려준다(본보기 `/work`의 `use-firm-search.ts`).
+- Suspensive(`AsyncBoundary`·`useSuspenseQuery`)와 자체 화면 캐시는 들이지 않는다. 앞의 것은 실패를 던져 경계가 받는 방식이라
+  예상된 실패를 값으로 돌려야 하는 `use cache` 경계와 맞지 않고, 뒤의 것은 Cache Components(ADR 0028)가 다시 연 route를 이미 보존한다.
 
 ## 화면과 코드
 
@@ -140,7 +162,7 @@
 
 - 색·면·반경·글자·폭 토큰은 `src/styles/themes/eatbid.css` 하나에만 있다. 테마를 고르는 장치는 없고 밝게·어둡게만 있다.
   두 번째 테마 파일, 초록 계열 클래스, 그 파일 밖의 색 글자값(`#hex`·`rgb()`·`oklch()`)은 `lint:web-boundaries`가 막는다.
-- 글자는 네 단(`text-label`·`text-body`·`text-title`·`text-value`), 반경은 셋(`rounded-chip`·`rounded-control`·`rounded-panel`)이다.
+- 글자는 네 단(`text-label`·`text-body`·`text-title`·`text-value`)이고 첫 방문 랜딩만 제목 두 단(`text-headline`·`text-display`)을 더 쓴다. 반경은 셋(`rounded-chip`·`rounded-control`·`rounded-panel`)이다.
   `text-[Npx]`와 `w-[Npx]`·`max-w-[…]` 같은 임의 값을 새로 쓰지 않는다.
 - 화면은 `PageFrame`·`PageHeader`(`@/shared/ui/page-frame`)로 시작하고 뼈대도 같은 틀을 쓴다. 틀의 가운데 정렬은 shell CSS가 머리와 함께 정한다. 누르는 것은 `Button` 또는
   `pressable`, 토스트는 `@/shared/ui/notify`, 숫자 표기는 `@/shared/lib/number-format`만 쓴다.
@@ -161,6 +183,49 @@
 - 금액을 낼 수 없으면 그 칸에서 한 문장으로 까닭을 말하고, 쓸 수 없는 값을 "참고로만" 붙여 내지 않는다.
 - 새 글을 쓰면 [`ext-korean-humanizer`](../../.agents/skills/ext-korean-humanizer/SKILL.md)로 한 번 짚고, 낱말을 바꿀 때는 그 글을 찾는
   시험·e2e도 함께 grep한다. 리뷰는 [`REVIEW.md`](../../REVIEW.md) 1절 화면 문구 줄을 따른다.
+
+## 디자인 리뷰
+
+화면을 바꾸는 일은 이 절차를 거쳐야 PR이 열리고 병합된다. 기억이나 brief에 기대지 않도록 `pnpm workflow:pr`과 PR CI의
+`화면 PR 디자인 리뷰 기록` job이 같은 판정 함수(`tools/agent-workflow/design-review.mjs`)로 본문을 본다(#435).
+
+- **대상**: `apps/web/src` 아래의 `.tsx`·`.css`, Web의 `_ui` 폴더 전체, 확장의 `src/panel`과 `entrypoints/sidepanel`·`practice`,
+  화면 글 사전 `packages/state-words/src`. 시험(`*.test.*`·`*.spec.*`)과 `__fixtures__`만 바꾼 변경은 대상이 아니다.
+- **문구만 바꾼 작은 변경도 대상이다.** 줄 수로 "작다"를 가르면 경계 아래로 쪼개 피할 수 있고, 화면 글은 바로
+  `ext-korean-humanizer`가 봐야 하는 자리다. 닿지 않는 스킬은 `해당 없음 — 까닭` 한 줄로 끝난다. 예외 목록은 두지 않는다(ADR 0042).
+- **참고 조사가 첫 단계다.** 화면을 기획하거나 만들기 전에 한다. 먼저 이 화면이 푸는 문제를 한 문장으로 적는다.
+  그리고 시중 서비스가 같은 문제를 어떤 UI·기능으로 풀었는지 사례를 모은다. 다른 분야의 사례도 포함한다. 사례마다
+  "그들의 풀이 → 우리에게 옮길 것"을 한 줄로 적는다.
+  - 사례는 3~6개다. 사례마다 링크, 가져올 것, 가져오지 않을 것과 그 까닭을 적는다.
+  - 겉모양이 비슷한 화면만 모은 조사는 이 규칙을 채우지 못한다. 사례는 **같은 문제를 푼** 화면이어야 하고, 닮은 생김새는 사례가 될 까닭이 아니다.
+  - 디자인 뿌리는 토스증권 같은 국내 대기업 서비스다. 방향에 맞는 다른 사이트의 디자인·기능도 참고한다.
+    공식 디자인 시스템 문서와 실제 서비스 화면을 블로그 글보다 앞에 둔다.
+  - 다른 서비스를 베끼지 않는다. 옮기는 것은 풀이의 원리이고 그 서비스의 생김새·이름·그림이 아니다.
+  - 조사는 Artifact로 올리고 PR 본문 `참고 조사` 줄에 링크를 적는다. 기획 기록에도 같은 절을 둔다
+    ([`docs/product/decisions/README.md`](../../docs/product/decisions/README.md) "새 PDR 형식").
+  - 기존 화면의 문구·버그만 고치는 변경은 `참고 조사: 해당 없음 — 까닭`으로 적는다. 새 배치·새 기능·새 화면은 해당 없음이 아니다.
+- **리뷰어**: 화면을 만든 세션이 아닌 새 세션이나 서브에이전트가 한다. 만든 쪽의 채점은 통과만 돌려준다.
+- **스킬 다섯**을 리뷰어가 각각 연다: [`ext-interfaces`](../../.agents/skills/ext-interfaces/SKILL.md)(시각 마감),
+  [`ext-ui-ux-pro-max`](../../.agents/skills/ext-ui-ux-pro-max/SKILL.md)(화면 구조·UX 점검표),
+  [`web-design-guidelines`](.agents/skills/web-design-guidelines/SKILL.md)(웹 인터페이스 지침),
+  [`eatbid-web-accessibility`](../../.agents/skills/eatbid-web-accessibility/SKILL.md)(접근성),
+  [`ext-korean-humanizer`](../../.agents/skills/ext-korean-humanizer/SKILL.md)(화면 글). 여기에 독립 반증 리뷰(안이 왜 틀렸는지 찾기)를 더한다.
+- **문장 근거 표**: 새로 쓰거나 고친 문장(제목·단추·안내·빈 화면·오류·도움말)마다 비슷한 뜻으로 국내 서비스가 실제로 쓴 문장을
+  그대로 옮겨 붙인다. 못 찾으면 그 문장을 다시 쓴다. 꼴과 까닭은 [`ui-words.md`](../../docs/product/ui-words.md)
+  "문장을 실제 쓰임에 댄다"가 소유한다. 낱말을 막는 목록으로 어색함을 막지 않는다 — 낱말 금지가 말을 짓게 만들었다(#479).
+- **소리 내 읽기 리뷰어**(고정, 하나): 화면을 만든 쪽도 스킬 다섯을 돈 리뷰어도 아닌 새 서브에이전트다. 받는 것은 문장 근거 표와
+  바뀐 화면 문장뿐이고, 50대 식자재 업체 사장님이 소리 내 읽는다고 보고 어색한 문장만 짚는다. 시각·구조·낱말 목록은 보지 않는다.
+  짚는 기준은 하나다: 한국 회사가 그 문장을 실제로 그렇게 쓰는가. 근거 칸의 문장이 우리 문장과 뜻이 다르거나 지어낸 것으로
+  보이면 그것도 짚는다. 짚은 문장은 고치거나 근거를 다시 찾고 회차를 센다.
+- **막는 지적은 고친다.** 고친 뒤 다시 리뷰받고, 회차를 센다. 막지 않는 지적은 처리(고침·보류와 까닭)를 적는다.
+- **증거**: PC 1366×768에서 실제로 띄운 화면의 스크린샷을 남긴다. 시안을 만들었으면 Artifact로 올리고 링크를 적는다.
+- **기록 자리**: PR 본문의 `## 디자인 리뷰` 절이다(꼴은 [`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md)).
+  `참고 조사`(조사 Artifact나 사례 링크 하나 이상, 또는 `해당 없음 — 까닭`), `리뷰어`, `독립 리뷰 회차`(1 이상), 스킬 다섯 줄과 `소리 내 읽기` 줄(각각 `통과`·`고침`·`해당 없음 — 까닭`으로 시작), `### 문장 근거` 표(네 칸이 다 찬 줄, 또는 `새 문장 없음 — 까닭`), `스크린샷(PC 1366×768)`,
+  `시안`(링크 또는 `없음 — 까닭`), `### 지적과 처리` 표(회차·지적·처리, 없으면 `지적 없음`)가 모두 있어야 한다.
+  `pnpm workflow:pr -- --body-file <절을 담은 파일>`로 넘긴다. 이미 연 PR이면 같은 명령이 본문을 바꾸고, CI는
+  실패한 job만 다시 돌리면(`gh run rerun <id> --failed`) 고친 본문으로 판정한다.
+- 게이트는 기록의 구조만 본다. 리뷰가 잘 됐는지는 사람이 보고, AI 지적은 advisory다(AGENTS 22).
+- 게이트 PR(#437) 병합 전에 연 PR은 건너뛴다. 그 뒤에 여는 PR부터 적용한다. `소리 내 읽기` 줄과 `### 문장 근거` 표는 그 둘을 들인 PR(#479)이 병합된 뒤에 연 PR부터 본다.
 
 ## 검증 명령
 

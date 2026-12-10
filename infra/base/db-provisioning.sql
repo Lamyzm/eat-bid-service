@@ -79,7 +79,7 @@ begin
   execute 'grant usage, select, update on all sequences in schema ingest, core, mart '
           'to eatbid_dataplane';
   execute 'grant select on all tables in schema drizzle to eatbid_dataplane';
-  -- app에서 읽는 자리는 학습 맞춤 스위치 한 표뿐이다(ADR 0076 결정 3). 값 계산 대상이 "켜진 업체"라서 그 한 줄을
+  -- app에서 읽는 자리는 셋이다. 첫째는 학습 맞춤 스위치다(ADR 0076 결정 3). 값 계산 대상이 "켜진 업체"라서 그 한 줄을
   -- 읽어야 하고, 그 밖의 사용자 작성 상태에는 여전히 닿지 않는다 -- schema 전체 grant나 default privilege를 주면
   -- app에 표가 늘 때마다 dataplane이 저절로 읽게 된다. 쓰기는 주지 않는다. 마이그레이션 전에 이 스크립트가 돌 수
   -- 있으므로 표가 있을 때만 준다.
@@ -89,6 +89,22 @@ begin
   execute 'revoke all on all sequences in schema app from eatbid_dataplane';
   if to_regclass('app.learned_pick_enablement') is not null then
     execute 'grant select on app.learned_pick_enablement to eatbid_dataplane';
+  end if;
+  -- 둘째 자리는 운영 사건 표다(ADR 0089 결정 10). 15분 감시가 새 고객·만료 7일 전 알림을 보내려고 읽는다. 서버가 보낼 사실을
+  -- 쓰는 순간 그 줄에 굳혀 두므로 사업장·이용권·계정 표는 열지 않는다. 쓰기는 주지 않는다.
+  if to_regclass('app.operator_event') is not null then
+    execute 'grant select on app.operator_event to eatbid_dataplane';
+  end if;
+  -- 셋째 자리는 값 계산 대상 view다(ADR 0089 결정 6). 이용권 계정의 학습 업체를 이 view가 정하고 값 build가 SELECT만 한다.
+  -- view는 소유자 권한으로 이용권·사업장·학습 지정 표를 읽으므로 그 표들은 열지 않는다. 옛 학습 맞춤 스위치 grant는 그 표를
+  -- 지울 때 함께 거둔다.
+  if to_regclass('app.learned_pick_value_target') is not null then
+    execute 'grant select on app.learned_pick_value_target to eatbid_dataplane';
+  end if;
+  -- 넷째 자리는 확인 대상 표다(ADR 0090 결정 8). 운영자가 넣은 업체 한 곳씩의 재생 성적을 5분 예약이 만들려고 확인 중인 줄과
+  -- 뺀 줄을 읽는다. 계산 상태는 mart에 쓰고 이 표에는 쓰지 않으므로 SELECT만 준다.
+  if to_regclass('app.value_check_target') is not null then
+    execute 'grant select on app.value_check_target to eatbid_dataplane';
   end if;
   -- 발행 제외 원장(ingest.publication_exclusion, ADR 0061)을 validate가 쓰는 권한도 위 ingest 전체 DML과
   -- 아래 migrator default privilege가 준다. 표마다 따로 주지 않는 이유는 수집 단계가 ingest의 어느 표에나 쓰는
@@ -136,6 +152,17 @@ begin
   end if;
   if to_regclass('mart.learned_pick_value') is not null then
     execute 'revoke all on mart.learned_pick_value from eatbid_grafana';
+  end if;
+  -- 값 build마다 계산한·건너뛴 업체 집합도 고객 업체 목록이라 같은 이유로 거둔다.
+  if to_regclass('mart.learned_pick_value_firm') is not null then
+    execute 'revoke all on mart.learned_pick_value_firm from eatbid_grafana';
+  end if;
+  -- 확인 대상 재생 성적은 영업 상담 중인 업체의 달별 성적이라 같은 이유로 거둔다(ADR 0090 결정 6).
+  if to_regclass('mart.value_model_score') is not null then
+    execute 'revoke all on mart.value_model_score from eatbid_grafana';
+  end if;
+  if to_regclass('mart.value_model_score_target') is not null then
+    execute 'revoke all on mart.value_model_score_target from eatbid_grafana';
   end if;
 
   -- 느린 질의 관측(#346, ADR 0082). pg_stat_statements 뷰는 확장이 PUBLIC에 SELECT를 열어 둔 채 public에 생긴다. 그대로

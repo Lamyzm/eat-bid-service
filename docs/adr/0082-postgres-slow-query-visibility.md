@@ -77,6 +77,9 @@
 
 - 이 변경을 처음 반영하는 동기화에서 postgres가 재시작한다(Recreate). 라이브러리는 서버 시작 때만 실린다. 재시작 뒤에는
   `shared_buffers`가 비어 있어 한동안 캐시 밖 읽기가 늘고, 이 기대가 그 사이에 울릴 수 있다.
+- 같은 재시작에 DB 메모리 증설을 함께 싣는다(#578): `shared_buffers` 2GB→6GB(VM 23.5GiB의 25%), `effective_cache_size`
+  6GB→14GB, postgres 파드 `requests.memory` 3Gi→8Gi. 재시작을 두 번 하지 않으려는 묶음이며 근거는 `infra/base/app.yaml`
+  주석과 #578 실측(올해 투찰 표 9.5GB, 캐시 밖 읽기 7~28배)이다.
 - 운영 배포 전에 superuser가 bootstrap SQL을 한 번 실행해야 한다(`infra/product/secret-contract.md`). 마이그레이션이 든
   병합이라 자동 릴리스는 어차피 보류된다(ADR 0081). 그래서 그 릴리스를 내는 사람이 이 단계를 함께 한다.
 - `monitoring.statement_watch`는 지우지 않는다. 감시 역할에는 monitoring 삭제 권한이 없다. 행 수는 API 질의 종류만큼이고

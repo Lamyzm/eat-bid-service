@@ -1,4 +1,4 @@
-/** @module 책임: 밝게·어둡게 전환을 실행 가능한 명령 action으로 바꾼다. 색 테마는 하나뿐이라 고르는 명령이 없다(#240). */
+/** @module 책임: 라이트·다크 모드 전환을 실행 가능한 명령 action으로 바꾼다. 색 테마는 하나뿐이라 고르는 명령이 없다(#240). */
 import type { CommandPaletteAction } from './context';
 
 interface CreateThemeActionsInput {
@@ -13,21 +13,21 @@ export function createThemeActions({
   return [
     {
       id: 'toggle-theme-mode',
-      label: '화면 밝기 바꾸기',
-      group: '화면 밝기',
+      label: '화면 모드 바꾸기',
+      group: '화면 모드',
       shortcut: ['d', 'd'],
       onSelect: () => setTheme(theme === 'light' ? 'dark' : 'light')
     },
     {
       id: 'set-light-theme',
-      label: '밝게',
-      group: '화면 밝기',
+      label: '라이트 모드',
+      group: '화면 모드',
       onSelect: () => setTheme('light')
     },
     {
       id: 'set-dark-theme',
-      label: '어둡게',
-      group: '화면 밝기',
+      label: '다크 모드',
+      group: '화면 모드',
       onSelect: () => setTheme('dark')
     }
   ];

@@ -103,7 +103,7 @@ export function CommandPaletteRoot({
         open={open}
         onOpenChange={handleOpenChange}
         title='명령 검색'
-        description='화면 이동과 화면 밝기 명령을 찾아요.'
+        description='화면 이동과 화면 모드 명령을 찾아요.'
       >
         <Command label='명령 검색어'>
           <CommandInput aria-label='명령 검색어' placeholder='명령 찾기…' autoFocus />
@@ -143,15 +143,22 @@ export function CommandPaletteRoot({
   );
 }
 
-export default function CommandPalette({ children }: { children: React.ReactNode }) {
+/** 틀마다 이동 묶음이 다르다 — 업무 틀은 메뉴 넷과 내 계정, 운영 틀은 운영 메뉴와 사장님 화면(#475). 화면 모드 명령은 같다. */
+export default function CommandPalette({
+  children,
+  groups = navGroups
+}: {
+  children: React.ReactNode;
+  groups?: readonly NavGroup[];
+}) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const actions = useMemo(
     () => [
-      ...createNavigationActions(navGroups, (url) => router.push(url)),
+      ...createNavigationActions(groups, (url) => router.push(url)),
       ...createThemeActions({ theme, setTheme })
     ],
-    [router, setTheme, theme]
+    [groups, router, setTheme, theme]
   );
 
   return <CommandPaletteRoot actions={actions}>{children}</CommandPaletteRoot>;

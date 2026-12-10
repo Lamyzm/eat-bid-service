@@ -31,8 +31,8 @@ for (const width of [1366, 1920]) {
     await expect(page.getByRole('heading', { name: '최근 3개월 성적' })).toBeVisible();
     await expect(page.locator('[data-slot="score-verdict"]')).toHaveCount(2);
     await expect(page.locator('[data-slot="result-row"]')).toHaveCount(3);
-    await expect(page.getByRole('cell', { name: '이용권 밖' }).first()).toBeVisible();
-    await expect(page.getByRole('cell', { name: '계산 안 됨' }).first()).toBeVisible();
+    await expect(page.getByRole('cell', { name: '이용권 없음' }).first()).toBeVisible();
+    await expect(page.getByRole('cell', { name: '계산 전' }).first()).toBeVisible();
     await expect(page.getByRole('cell', { name: '안 넣음' }).first()).toBeVisible();
     expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
   });

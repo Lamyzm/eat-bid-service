@@ -36,6 +36,29 @@ export const mainMenu: readonly NavItem[] = [
 ];
 
 /**
+ * 운영자에게만 보이는 메뉴다. 메뉴 넷 오른쪽 세로 구분선 뒤에 선다(admin-area §4). 운영자인지는 세션이 답하므로 이 목록을 그리는
+ * 자리는 세션을 읽는 계정 쪽 leaf다 — 위 머리는 세션을 모른다.
+ */
+export const operatorMenu: readonly NavItem[] = [{ title: '운영', url: '/admin' }];
+
+/**
+ * 운영 틀 왼쪽 메뉴의 묶음이다(#475). 시안의 `중복 투찰`과 앞으로 들어올 같은 번호 계정(#473)·성적 비교(#444)·모델 검증(#458)은
+ * 주소가 생기는 변경이 묶음 안에 한 줄씩 더한다 — 아직 없는 화면을 미리 링크하지 않는다.
+ */
+export const adminMenu: readonly NavGroup[] = [
+  {
+    label: '운영',
+    items: [
+      { title: '고객', url: '/admin/customers', icon: 'teams' },
+      { title: '설정', url: '/admin/settings', icon: 'settings' }
+    ]
+  }
+];
+
+/** 운영 틀에서 사장님 화면으로 돌아가는 자리다. 메뉴 넷의 첫 화면(결과)을 가리킨다. */
+export const ownerHome: NavItem = { title: '사장님 화면', url: '/today', icon: 'arrowRight' };
+
+/**
  * 내 계정 아래 탭이다. 시안은 `사업장`·`지역·품목 이용권`·`확장 연결` 셋이지만, 주소가 있는 탭만 둔다.
  * 이용권(#316)과 확장 연결(#317)은 그 화면을 만드는 변경이 주소와 함께 이 목록에 더한다.
  */
@@ -47,4 +70,10 @@ export const accountTabs: readonly NavItem[] = [
 export const navGroups: readonly NavGroup[] = [
   { label: '메뉴', items: mainMenu },
   { label: '내 계정', items: accountTabs }
+];
+
+/** 운영 틀의 command palette 묶음이다. 운영 메뉴 다음에 사장님 화면 메뉴 넷을 둔다. */
+export const adminNavGroups: readonly NavGroup[] = [
+  ...adminMenu,
+  { label: '사장님 화면', items: mainMenu }
 ];

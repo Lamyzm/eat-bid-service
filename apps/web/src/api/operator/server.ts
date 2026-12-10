@@ -1,16 +1,91 @@
-/** @module 책임: RSC가 요청 쿠키로 운영자 시장 자리 목록·업체 선택지와 최근 본 업체를 읽는다. 운영자 데이터라 캐시하지 않는다. */
+/**
+ * @module 책임: RSC가 요청 쿠키로 운영자 고객 목록·고객 한 명·연락처 설정·업체 선택지·최근 본 업체·업체 장부·확인 대상과 다시 계산한 성적을
+ * 읽는다. 운영자 데이터라 캐시하지 않는다.
+ */
 import 'server-only';
 
+import type {
+  OperatorFirmCandidate,
+  OperatorFirmSearchV1Response,
+  ValueCheckScoreV1Response,
+  ValueCheckTargetsV1Response
+} from '@eatbid/contracts/api/v1/operator';
+
 import { privateServerRequest } from '../_transport/private-server-request.server';
-import { listOperatorRecentFirmsWith, type OperatorRecentFirmsRead } from './firms';
-import { listOperatorMarketSeatsWith, type OperatorMarketSeatsRead } from './market-seats';
+import { privateServerHeavyRequest } from '../_transport/private-server-request.server';
+import { getOperatorContactSettingWith, type OperatorContactSettingRead } from './contact-setting';
+import {
+  getOperatorCustomerWith,
+  listOperatorCustomersWith,
+  type OperatorCustomerListInput,
+  type OperatorCustomerListRead,
+  type OperatorCustomerRead
+} from './customers';
+import {
+  getOperatorFirmLedgerWith,
+  type OperatorFirmLedgerInput,
+  type OperatorFirmLedgerRead
+} from './firm-ledger';
+import {
+  listOperatorRecentFirmsWith,
+  searchOperatorFirmsWith,
+  type OperatorRecentFirmsRead
+} from './firms';
+import { getValueCheckScoreWith, listValueCheckTargetsWith } from './value-check';
 
-export type { OperatorMarketSeatsRead, OperatorRecentFirmsRead };
-
-export async function listOperatorMarketSeatsFromServer(): Promise<OperatorMarketSeatsRead> {
-  return await listOperatorMarketSeatsWith(privateServerRequest);
-}
+export type {
+  OperatorContactSettingRead,
+  OperatorCustomerListRead,
+  OperatorCustomerRead,
+  OperatorFirmCandidate,
+  OperatorFirmSearchV1Response,
+  OperatorFirmLedgerRead,
+  OperatorRecentFirmsRead,
+  ValueCheckScoreV1Response,
+  ValueCheckTargetsV1Response
+};
 
 export async function listOperatorRecentFirmsFromServer(): Promise<OperatorRecentFirmsRead> {
   return await listOperatorRecentFirmsWith(privateServerRequest);
+}
+
+export async function listOperatorCustomersFromServer(
+  input: OperatorCustomerListInput
+): Promise<OperatorCustomerListRead> {
+  return await listOperatorCustomersWith(privateServerRequest, input);
+}
+
+export async function getOperatorCustomerFromServer(
+  workspaceId: string
+): Promise<OperatorCustomerRead> {
+  return await getOperatorCustomerWith(privateServerRequest, { workspaceId });
+}
+
+export async function getOperatorContactSettingFromServer(): Promise<OperatorContactSettingRead> {
+  return await getOperatorContactSettingWith(privateServerRequest);
+}
+
+/** 업체 하나의 12달 장부다. 사장님 장부와 같은 무거운 조회 예산을 쓴다. */
+export async function getOperatorFirmLedgerFromServer(
+  input: Omit<OperatorFirmLedgerInput, 'signal'>
+): Promise<OperatorFirmLedgerRead> {
+  return await getOperatorFirmLedgerWith(privateServerHeavyRequest, input);
+}
+
+/** 성적 화면이 같은 사업자번호로 투찰한 업체를 모두 찾을 때 쓴다(#403). 검색 칸과 같은 operation이다. */
+export async function searchOperatorFirmsFromServer(
+  q: string
+): Promise<OperatorFirmSearchV1Response> {
+  return await searchOperatorFirmsWith(privateServerRequest, { q });
+}
+
+/** 확인 대상 전부와 각 계산 상태다. 상태는 mart build 원장에서 파생하므로 매번 새로 읽는다. */
+export async function listValueCheckTargetsFromServer(): Promise<ValueCheckTargetsV1Response> {
+  return await listValueCheckTargetsWith(privateServerRequest);
+}
+
+export async function getValueCheckScoreFromServer(
+  valueCheckTargetId: string
+): Promise<ValueCheckScoreV1Response> {
+  return await getValueCheckScoreWith(privateServerRequest, { valueCheckTargetId });
 }
