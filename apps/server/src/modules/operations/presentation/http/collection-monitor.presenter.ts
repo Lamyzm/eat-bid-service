@@ -6,6 +6,7 @@ import type {
   CollectionSourceDetailV1Response,
   CollectionSourceSummary,
   CollectionTick,
+  CollectionUnfinishedTick,
   MonitoringViolation,
 } from "@eatbid/contracts";
 import type { Temporal } from "@eatbid/domain";
@@ -17,6 +18,7 @@ import type {
   CollectionSourceDetailRecord,
   CollectionSourceSummaryRecord,
   CollectionTickRecord,
+  CollectionUnfinishedTickRecord,
   MonitoringViolationRecord,
 } from "../../application/collection-monitor-reader";
 
@@ -28,6 +30,7 @@ function publishedTick(tick: CollectionPublishedTickRecord): CollectionPublished
   return {
     outcome: "published",
     workflowName: tick.workflowName,
+    runIds: [...tick.runIds],
     startedAt: tick.startedAt.toString(),
     endedAt: tick.endedAt.toString(),
     publishedCount: tick.publishedCount,
@@ -40,16 +43,27 @@ function failedTick(tick: CollectionFailedTickRecord): CollectionFailedTick {
   return {
     outcome: "failed",
     workflowName: tick.workflowName,
+    runIds: [...tick.runIds],
     startedAt: tick.startedAt.toString(),
     endedAt: tick.endedAt.toString(),
     failureCategory: tick.failureCategory,
   };
 }
 
+function unfinishedTick(tick: CollectionUnfinishedTickRecord): CollectionUnfinishedTick {
+  return {
+    outcome: "unfinished",
+    workflowName: tick.workflowName,
+    runIds: [...tick.runIds],
+    startedAt: tick.startedAt.toString(),
+    runStatus: tick.runStatus,
+  };
+}
+
 function tick(record: CollectionTickRecord): CollectionTick {
   if (record.outcome === "published") return publishedTick(record);
   if (record.outcome === "failed") return failedTick(record);
-  return { outcome: "unfinished", workflowName: record.workflowName, startedAt: record.startedAt.toString() };
+  return unfinishedTick(record);
 }
 
 function summary(record: CollectionSourceSummaryRecord): CollectionSourceSummary {
@@ -67,7 +81,8 @@ function summary(record: CollectionSourceSummaryRecord): CollectionSourceSummary
     previousPublishedSampleSize: record.previousPublishedSampleSize,
     lastFailedTick: record.lastFailedTick === null ? null : failedTick(record.lastFailedTick),
     failedTicks7d: record.failedTicks7d,
-    openViolationCount: record.openViolationCount,
+    unfinishedTickCount: record.unfinishedTickCount,
+    oldestUnfinishedTick: record.oldestUnfinishedTick === null ? null : unfinishedTick(record.oldestUnfinishedTick),
   };
 }
 
@@ -83,7 +98,6 @@ function violation(record: MonitoringViolationRecord): MonitoringViolation {
     firstSeenAt: record.firstSeenAt.toString(),
     lastSeenAt: record.lastSeenAt.toString(),
     observation: record.observation,
-    resolvedAt: text(record.resolvedAt),
     lastNotifiedAt: text(record.lastNotifiedAt),
   };
 }
@@ -94,6 +108,8 @@ export function toCollectionBoardResponse(
   return {
     observedAt: board.observedAt.toString(),
     sources: board.sources.map(summary),
+    lastEvaluationAt: text(board.lastEvaluationAt),
+    openViolationTotal: board.openViolationTotal,
     openViolations: board.openViolations.map(violation),
   };
 }
@@ -105,6 +121,5 @@ export function toCollectionSourceDetailResponse(
     observedAt: detail.observedAt.toString(),
     summary: summary(detail.summary),
     ticks: detail.ticks.map(tick),
-    violations: detail.violations.map(violation),
   };
 }

@@ -47,10 +47,17 @@ const summary: CollectionSourceSummaryRecord = {
     judgeEndHour: 16,
   },
   inJudgeWindow: true,
-  lastTick: { outcome: "unfinished", workflowName: "eatbid-poll-open-1796888400", startedAt: Temporal.Instant.from("2026-12-10T07:40:05Z") },
+  lastTick: {
+    outcome: "unfinished",
+    workflowName: "eatbid-poll-open-1796888400",
+    runIds: ["00000000-0000-4000-8000-000000000003"],
+    startedAt: Temporal.Instant.from("2026-12-10T07:40:05Z"),
+    runStatus: "running",
+  },
   lastPublishedTick: {
     outcome: "published",
     workflowName: "eatbid-poll-open-1796887800",
+    runIds: ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"],
     startedAt: Temporal.Instant.from("2026-12-10T07:30:01Z"),
     endedAt: Temporal.Instant.from("2026-12-10T07:31:06Z"),
     publishedCount: 3,
@@ -64,12 +71,20 @@ const summary: CollectionSourceSummaryRecord = {
   lastFailedTick: {
     outcome: "failed",
     workflowName: "eatbid-poll-open-1796800000",
+    runIds: ["00000000-0000-4000-8000-000000000004"],
     startedAt: Temporal.Instant.from("2026-12-09T07:30:01Z"),
     endedAt: Temporal.Instant.from("2026-12-09T07:31:00Z"),
     failureCategory: "SOURCE_CONTRACT",
   },
   failedTicks7d: 1,
-  openViolationCount: 1,
+  unfinishedTickCount: 2,
+  oldestUnfinishedTick: {
+    outcome: "unfinished",
+    workflowName: null,
+    runIds: ["00000000-0000-4000-8000-000000000005"],
+    startedAt: Temporal.Instant.from("2026-10-14T01:00:00Z"),
+    runStatus: "validated",
+  },
 };
 
 const violation: MonitoringViolationRecord = {
@@ -83,7 +98,6 @@ const violation: MonitoringViolationRecord = {
   firstSeenAt: Temporal.Instant.from("2026-12-10T06:00:00Z"),
   lastSeenAt: Temporal.Instant.from("2026-12-10T07:30:00Z"),
   observation: "observed",
-  resolvedAt: null,
   lastNotifiedAt: Temporal.Instant.from("2026-12-10T07:00:00Z"),
 };
 
@@ -97,12 +111,12 @@ function reader(calls: Calls, options: { readonly fail?: boolean } = {}): Collec
     readBoard: async (observedAt) => {
       calls.board.push(observedAt);
       if (options.fail) throw new Error("connection refused");
-      return { sources: [summary], openViolations: [violation] };
+      return { sources: [summary], lastEvaluationAt: Temporal.Instant.from("2026-12-10T07:40:00Z"), openViolationTotal: 3, openViolations: [violation] };
     },
     readSource: async (collectionSourceId, observedAt) => {
       calls.source.push([collectionSourceId, observedAt]);
       if (collectionSourceId !== 1n) return null;
-      return { summary, ticks: [summary.lastTick!, summary.lastPublishedTick!, summary.lastFailedTick!], violations: [violation] };
+      return { summary, ticks: [summary.lastTick!, summary.lastPublishedTick!, summary.lastFailedTick!] };
     },
   };
 }
@@ -144,7 +158,7 @@ describe("운영자 수집 관제 HTTP 경계", () => {
     });
   });
 
-  test("보드는 서버 관측 시각으로 읽고 모드 요약과 열린 위반을 계약대로 싣는다", async () => {
+  test("보드는 서버 관측 시각으로 읽고 모드 요약·평가기 마지막 회차·열린 위반을 계약대로 싣는다", async () => {
     const calls: Calls = { board: [], source: [] };
     await withServer({ grants: granted, monitor: reader(calls) }, async (server) => {
       const response = await request(server).get(boardPath);
@@ -155,21 +169,24 @@ describe("운영자 수집 관제 HTTP 경계", () => {
       expect(response.body.sources[0]).toMatchObject({
         collectionSourceId: "1",
         mode: "poll-open",
-        lastTick: { outcome: "unfinished", startedAt: "2026-12-10T07:40:05Z" },
+        lastTick: { outcome: "unfinished", startedAt: "2026-12-10T07:40:05Z", runStatus: "running" },
         lastPublishedTick: { outcome: "published", publishedCount: 3, productive: true },
         previousPublishedMedian: "2.5",
         lastFailedTick: { failureCategory: "SOURCE_CONTRACT" },
-        openViolationCount: 1,
+        unfinishedTickCount: 2,
+        oldestUnfinishedTick: { workflowName: null, runStatus: "validated", startedAt: "2026-10-14T01:00:00Z" },
       });
+      expect(response.body.sources[0].lastPublishedTick.runIds).toHaveLength(2);
+      expect(response.body.lastEvaluationAt).toBe("2026-12-10T07:40:00Z");
+      expect(response.body.openViolationTotal).toBe(3);
       expect(response.body.openViolations).toEqual([expect.objectContaining({
         violationId: "9007199254740993",
         severity: "critical",
-        resolvedAt: null,
       })]);
     });
   });
 
-  test("상세는 숫자 경로로 모드 하나의 회차와 위반을 싣고 없는 번호는 404다", async () => {
+  test("상세는 숫자 경로로 모드 하나의 요약과 회차를 싣고 없는 번호는 404다", async () => {
     const calls: Calls = { board: [], source: [] };
     await withServer({ grants: granted, monitor: reader(calls) }, async (server) => {
       const response = await request(server).get(detailPath("1"));

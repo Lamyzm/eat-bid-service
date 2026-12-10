@@ -1,6 +1,7 @@
 /** @module 책임: v1 운영자 수집 관제 보드·모드 상세 조회 operation의 semantic route와 상태별 schema를 소유한다(ADR 0092, #574). */
 import { z } from "zod";
 
+import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
@@ -8,7 +9,6 @@ import { createOperationRegistry, defineOperation, pathParameter } from "../../o
 import {
   collectionSourceSummarySchema,
   collectionTickSchema,
-  maxCollectionModeViolations,
   maxCollectionTicks,
   maxOpenViolations,
   monitoringViolationSchema,
@@ -21,17 +21,19 @@ const collectionBoardV1ResponseSchema = z.strictObject({
   // 서버가 읽은 시각이다. 화면은 경과를 이 시각 기준으로 센다 — 브라우저 시계와 어긋나도 판정 근거와 같은 기준이 된다.
   observedAt: instantTextSchema,
   sources: z.array(collectionSourceSummarySchema).max(maxCollectionSources),
-  // 원장 전체의 열린 위반이다. 모드에 붙지 않는 위반(`capture-freshness`, `cron-workflow:*` 등)도 여기 있다. 첫 관측이 이른 것부터.
+  // 감시 평가기가 마지막으로 돈 시각(`monitoring.round`). 평가기가 멈추면 원장이 마지막 상태로 굳으므로, 열린 위반이 없다는 말은
+  // 이 시각과 함께 읽어야 한다. 한 번도 돌지 않았으면 null.
+  lastEvaluationAt: instantTextSchema.nullable(),
+  // 원장 전체의 열린 위반 수와 그중 critical·최근 것부터 상한까지. 모드별로 나누지 않는다(위반에 모드 열이 없다).
+  openViolationTotal: nonNegativeCountSchema,
   openViolations: z.array(monitoringViolationSchema).max(maxOpenViolations),
 }).meta({ id: "CollectionBoardV1Response" });
 
 const collectionSourceDetailV1ResponseSchema = z.strictObject({
   observedAt: instantTextSchema,
   summary: collectionSourceSummarySchema,
-  // 시작이 늦은 회차부터.
+  // 시작이 늦은 회차부터. 창 밖의 끝 기록 없는 회차는 요약의 수와 가장 오래된 회차로만 보인다.
   ticks: z.array(collectionTickSchema).max(maxCollectionTicks),
-  // 이 모드에 붙은 위반 중 열린 것과 30일 안에 닫힌 것. 첫 관측이 늦은 것부터.
-  violations: z.array(monitoringViolationSchema).max(maxCollectionModeViolations),
 }).meta({ id: "CollectionSourceDetailV1Response" });
 
 const collectionSourcePathSchema = z.strictObject({ collectionSourceId: positiveBigintTextSchema });
@@ -51,7 +53,7 @@ export const operatorCollectionMonitorV1Operations = {
     route: { resource: "operator", segments: ["collection-sources"] },
     operationId: "getCollectionBoard",
     implementationOwner: "server",
-    summary: "수집 소스·모드마다 기준 값, 마지막 회차, 마지막 생산적 회차, 직전 건수 중앙값, 최근 실패와 원장의 열린 위반을 조회한다.",
+    summary: "수집 소스·모드마다 기준 값, 마지막 회차, 마지막 생산적 회차, 직전 건수 중앙값, 최근 실패, 끝나지 않은 회차와 원장의 열린 위반·평가기 마지막 회차 시각을 조회한다.",
     tags: ["운영자 수집 관제"],
     pathSchema: z.undefined(),
     querySchema: z.undefined(),
@@ -67,7 +69,7 @@ export const operatorCollectionMonitorV1Operations = {
     route: { resource: "operator", segments: ["collection-sources", pathParameter("collectionSourceId")] },
     operationId: "getCollectionSourceDetail",
     implementationOwner: "server",
-    summary: "수집 모드 하나의 요약, 최근 회차 이력, 그 모드에 붙은 열린 위반과 30일 안에 닫힌 위반을 조회한다.",
+    summary: "수집 모드 하나의 요약과 최근 회차 이력을 조회한다.",
     tags: ["운영자 수집 관제"],
     pathSchema: collectionSourcePathSchema,
     querySchema: z.undefined(),

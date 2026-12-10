@@ -2,7 +2,7 @@
  * @module 책임: 운영자 수집 관제가 읽는 수집 기준·회차·위반 record와 그것을 읽는 port를 정의한다(ADR 0092, #574).
  *
  * reader는 사실을 옮길 뿐 판정하지 않는다. 기준은 `ingest.collection_source` 행, 관측은 `ingest.run`, 판정은 감시 평가기가 남긴
- * `monitoring.violation`이다(ADR 0092 결정 5). "생산적 회차"·"빈 발행 회차"·"판정 창 안"은 평가기 SQL과 같은 정의로 읽는다 —
+ * `monitoring.violation`(과 평가기가 돈 시각 `monitoring.round`)이다(ADR 0092 결정 5). "생산적 회차"·"빈 발행 회차"·"판정 창 안"은 평가기 SQL과 같은 정의로 읽는다 —
  * 정의가 둘이 되면 화면과 경보가 서로 다른 말을 한다. 정의를 바꿀 때는 `monitoring/expectations.py`와 함께 바꾼다.
  */
 import type { CanonicalDecimal, Temporal } from "@eatbid/domain";
@@ -23,6 +23,7 @@ export interface CollectionExpectationRecord {
 export interface CollectionPublishedTickRecord {
   readonly outcome: "published";
   readonly workflowName: string | null;
+  readonly runIds: readonly string[];
   readonly startedAt: Temporal.Instant;
   readonly endedAt: Temporal.Instant;
   readonly publishedCount: number;
@@ -33,6 +34,7 @@ export interface CollectionPublishedTickRecord {
 export interface CollectionFailedTickRecord {
   readonly outcome: "failed";
   readonly workflowName: string | null;
+  readonly runIds: readonly string[];
   readonly startedAt: Temporal.Instant;
   readonly endedAt: Temporal.Instant;
   readonly failureCategory: string;
@@ -42,14 +44,16 @@ export interface CollectionFailedTickRecord {
  * 회차 하나다. 예약 실행 하나가 run 행 둘을 남기는 일이 있어(#391) `workflow_name`으로 묶고, 이름이 없는 run은 run 하나가 회차다.
  * 발행이 하나라도 있으면 발행, 없고 실패가 있으면 실패, 둘 다 없으면 끝 기록 없음이다.
  */
-export type CollectionTickRecord =
-  | CollectionPublishedTickRecord
-  | CollectionFailedTickRecord
-  | {
-    readonly outcome: "unfinished";
-    readonly workflowName: string | null;
-    readonly startedAt: Temporal.Instant;
-  };
+export interface CollectionUnfinishedTickRecord {
+  readonly outcome: "unfinished";
+  readonly workflowName: string | null;
+  readonly runIds: readonly string[];
+  readonly startedAt: Temporal.Instant;
+  /** 가장 늦게 시작한 run의 상태다. 살아 있는지는 판정하지 않는다(심박 기록 R7이 run에 아직 없다). */
+  readonly runStatus: "planned" | "running" | "validated";
+}
+
+export type CollectionTickRecord = CollectionPublishedTickRecord | CollectionFailedTickRecord | CollectionUnfinishedTickRecord;
 
 export interface CollectionSourceSummaryRecord {
   readonly collectionSourceId: bigint;
@@ -66,7 +70,8 @@ export interface CollectionSourceSummaryRecord {
   readonly previousPublishedSampleSize: number;
   readonly lastFailedTick: CollectionFailedTickRecord | null;
   readonly failedTicks7d: number;
-  readonly openViolationCount: number;
+  readonly unfinishedTickCount: number;
+  readonly oldestUnfinishedTick: CollectionUnfinishedTickRecord | null;
 }
 
 export interface MonitoringViolationRecord {
@@ -80,23 +85,25 @@ export interface MonitoringViolationRecord {
   readonly firstSeenAt: Temporal.Instant;
   readonly lastSeenAt: Temporal.Instant;
   readonly observation: "observed" | "unobserved";
-  readonly resolvedAt: Temporal.Instant | null;
   readonly lastNotifiedAt: Temporal.Instant | null;
 }
 
 export interface CollectionBoardRecord {
   readonly sources: readonly CollectionSourceSummaryRecord[];
+  /** 감시 평가기가 마지막으로 돈 시각. 한 번도 돌지 않았으면 null. */
+  readonly lastEvaluationAt: Temporal.Instant | null;
+  readonly openViolationTotal: number;
+  /** critical 먼저, 그 안에서 최근에 처음 본 것부터 상한까지. */
   readonly openViolations: readonly MonitoringViolationRecord[];
 }
 
 export interface CollectionSourceDetailRecord {
   readonly summary: CollectionSourceSummaryRecord;
   readonly ticks: readonly CollectionTickRecord[];
-  readonly violations: readonly MonitoringViolationRecord[];
 }
 
 export interface CollectionMonitorReader {
-  /** `observedAt`은 판정 창·7일 실패 수를 세는 기준 시각이다. 응답의 관측 시각과 같은 값을 넣는다. */
+  /** `observedAt`은 판정 창·회차 창·7일 실패 수를 세는 기준 시각이다. 응답의 관측 시각과 같은 값을 넣는다. */
   readBoard(observedAt: Temporal.Instant): Promise<CollectionBoardRecord>;
   /** 그런 수집 소스 행이 없으면 null이다. */
   readSource(collectionSourceId: bigint, observedAt: Temporal.Instant): Promise<CollectionSourceDetailRecord | null>;

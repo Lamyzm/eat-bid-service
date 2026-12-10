@@ -16,12 +16,13 @@ import type {
   CollectionSourceDetailRecord,
   CollectionSourceSummaryRecord,
   CollectionTickRecord,
+  CollectionUnfinishedTickRecord,
   MonitoringViolationRecord,
 } from "../../application/collection-monitor-reader";
 import {
   collectionSummaryQuery,
   collectionTicksQuery,
-  modeViolationsQuery,
+  lastEvaluationQuery,
   openViolationsQuery,
 } from "./collection-monitor-sql";
 
@@ -31,18 +32,19 @@ export interface CollectionMonitorDatabase {
 
 /** 상한은 계약(`maxCollectionTicks` 등)과 같은 값이다. application이 계약을 import하지 않으므로 여기 숫자로 둔다. */
 const TICK_LIMIT = 150;
-const MODE_VIOLATION_LIMIT = 200;
-const OPEN_VIOLATION_LIMIT = 500;
+const OPEN_VIOLATION_LIMIT = 200;
 
 type TickJson = Readonly<{
   outcome: string;
   workflow_name: string | null;
+  run_ids: readonly string[];
   started_at: string;
   ended_at: string | null;
   published_count: string;
   excluded_count: string;
   productive: boolean;
   failure_category: string | null;
+  latest_status: string;
 }>;
 
 type SummaryRow = Readonly<{
@@ -67,7 +69,8 @@ type SummaryRow = Readonly<{
   previous_published_sample_size: number;
   last_failed_tick: TickJson | null;
   failed_ticks_7d: number;
-  open_violation_count: number;
+  unfinished_tick_count: number;
+  oldest_unfinished_tick: TickJson | null;
 }>;
 
 type ViolationRow = Readonly<{
@@ -81,8 +84,8 @@ type ViolationRow = Readonly<{
   first_seen_at: string;
   last_seen_at: string;
   observation: string;
-  resolved_at: string | null;
   last_notified_at: string | null;
+  open_total: number;
 }>;
 
 /** run 건수 열은 bigint다. 계약의 개수는 PostgreSQL integer 범위라 그 밖이면 읽지 않는다. */
@@ -100,10 +103,16 @@ function ended(json: TickJson): Temporal.Instant {
 export function tickOf(json: TickJson): CollectionTickRecord {
   if (json.outcome === "published") return publishedOf(json);
   if (json.outcome === "failed") return failedOf(json);
-  if (json.outcome === "unfinished") {
-    return { outcome: "unfinished", workflowName: json.workflow_name, startedAt: instantOf(json.started_at) };
-  }
+  if (json.outcome === "unfinished") return unfinishedOf(json);
   throw new TypeError(`Unknown tick outcome ${json.outcome}`);
+}
+
+function unfinishedOf(json: TickJson): CollectionUnfinishedTickRecord {
+  if (json.outcome !== "unfinished") throw new TypeError("Tick is not unfinished");
+  const status = json.latest_status;
+  // 끝 기록이 없는 회차의 가장 늦은 run은 이 셋 중 하나여야 한다. 모르는 상태를 셋 중 하나로 메우지 않는다.
+  if (status !== "planned" && status !== "running" && status !== "validated") throw new TypeError(`Unknown run status ${status}`);
+  return { outcome: "unfinished", workflowName: json.workflow_name, runIds: json.run_ids, startedAt: instantOf(json.started_at), runStatus: status };
 }
 
 function publishedOf(json: TickJson): CollectionPublishedTickRecord {
@@ -111,6 +120,7 @@ function publishedOf(json: TickJson): CollectionPublishedTickRecord {
   return {
     outcome: "published",
     workflowName: json.workflow_name,
+    runIds: json.run_ids,
     startedAt: instantOf(json.started_at),
     endedAt: ended(json),
     publishedCount: count(json.published_count),
@@ -125,6 +135,7 @@ function failedOf(json: TickJson): CollectionFailedTickRecord {
   return {
     outcome: "failed",
     workflowName: json.workflow_name,
+    runIds: json.run_ids,
     startedAt: instantOf(json.started_at),
     endedAt: ended(json),
     failureCategory: json.failure_category,
@@ -156,7 +167,8 @@ export function summaryOf(row: SummaryRow): CollectionSourceSummaryRecord {
     previousPublishedSampleSize: row.previous_published_sample_size,
     lastFailedTick: row.last_failed_tick === null ? null : failedOf(row.last_failed_tick),
     failedTicks7d: row.failed_ticks_7d,
-    openViolationCount: row.open_violation_count,
+    unfinishedTickCount: row.unfinished_tick_count,
+    oldestUnfinishedTick: row.oldest_unfinished_tick === null ? null : unfinishedOf(row.oldest_unfinished_tick),
   };
 }
 
@@ -176,7 +188,6 @@ export function violationOf(row: ViolationRow): MonitoringViolationRecord {
     firstSeenAt: instantOf(row.first_seen_at),
     lastSeenAt: instantOf(row.last_seen_at),
     observation: row.observation,
-    resolvedAt: row.resolved_at === null ? null : instantOf(row.resolved_at),
     lastNotifiedAt: row.last_notified_at === null ? null : instantOf(row.last_notified_at),
   };
 }
@@ -185,13 +196,19 @@ export class DrizzleCollectionMonitorReader implements CollectionMonitorReader {
   constructor(private readonly database: CollectionMonitorDatabase) {}
 
   async readBoard(observedAt: Temporal.Instant): Promise<CollectionBoardRecord> {
-    const [summaries, violations] = await Promise.all([
+    const [summaries, violations, evaluation] = await Promise.all([
       this.database.execute(collectionSummaryQuery(observedAt, null)),
       this.database.execute(openViolationsQuery(OPEN_VIOLATION_LIMIT)),
+      this.database.execute(lastEvaluationQuery),
     ]);
+    const open = rows<ViolationRow>(violations);
+    const lastEvaluationAt = rows<Readonly<{ last_evaluation_at: string | null }>>(evaluation)[0]?.last_evaluation_at ?? null;
     return {
       sources: rows<SummaryRow>(summaries).map(summaryOf),
-      openViolations: rows<ViolationRow>(violations).map(violationOf),
+      lastEvaluationAt: lastEvaluationAt === null ? null : instantOf(lastEvaluationAt),
+      // 창 함수로 센 전체 수다. 열린 위반이 없으면 행도 없으니 0이다.
+      openViolationTotal: open[0]?.open_total ?? 0,
+      openViolations: open.map(violationOf),
     };
   }
 
@@ -201,15 +218,10 @@ export class DrizzleCollectionMonitorReader implements CollectionMonitorReader {
   ): Promise<CollectionSourceDetailRecord | null> {
     const summaryRow = rows<SummaryRow>(await this.database.execute(collectionSummaryQuery(observedAt, collectionSourceId)))[0];
     if (summaryRow === undefined) return null;
-    const summary = summaryOf(summaryRow);
-    const [ticks, violations] = await Promise.all([
-      this.database.execute(collectionTicksQuery(collectionSourceId, observedAt, TICK_LIMIT)),
-      this.database.execute(modeViolationsQuery(summary.mode, observedAt, MODE_VIOLATION_LIMIT)),
-    ]);
+    const ticks = await this.database.execute(collectionTicksQuery(collectionSourceId, observedAt, TICK_LIMIT));
     return {
-      summary,
+      summary: summaryOf(summaryRow),
       ticks: rows<Readonly<{ tick: TickJson }>>(ticks).map((row) => tickOf(row.tick)),
-      violations: rows<ViolationRow>(violations).map(violationOf),
     };
   }
 }

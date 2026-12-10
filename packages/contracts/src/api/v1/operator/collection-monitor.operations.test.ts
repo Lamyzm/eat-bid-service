@@ -26,6 +26,7 @@ const summary = {
   lastTick: {
     outcome: "published",
     workflowName: "eatbid-poll-open-1796887800",
+    runIds: ["f80e33c6-6262-5e93-bfda-df3f968b04cf"],
     startedAt: "2026-12-10T07:30:01Z",
     endedAt: "2026-12-10T07:31:06Z",
     publishedCount: 3,
@@ -39,8 +40,11 @@ const summary = {
   previousPublishedSampleSize: 14,
   lastFailedTick: null,
   failedTicks7d: 0,
-  openViolationCount: 0,
+  unfinishedTickCount: 0,
+  oldestUnfinishedTick: null,
 };
+
+const boardBase = { observedAt: "2026-12-10T07:41:00Z", lastEvaluationAt: null, openViolationTotal: 0, openViolations: [] };
 
 describe("운영자 수집 관제 계약", () => {
   test("보드와 모드 상세는 operator resource 아래 숫자 ID 경로에 산다", () => {
@@ -54,24 +58,32 @@ describe("운영자 수집 관제 계약", () => {
     const parsed = board.successResponses[200].schema.safeParse({
       observedAt: "2026-12-10T07:41:00Z",
       sources: [summary],
+      lastEvaluationAt: "2026-12-10T07:33:00Z",
+      openViolationTotal: 0,
       openViolations: [],
     });
     expect(parsed.success).toBe(true);
   });
 
   test("끝 기록이 없는 회차는 건수도 끝 시각도 싣지 않는다", () => {
-    const unfinished = { outcome: "unfinished", workflowName: null, startedAt: "2026-12-10T07:40:05Z" };
+    const unfinished = {
+      outcome: "unfinished",
+      workflowName: null,
+      runIds: ["75dbf63c-0000-4000-8000-000000000001"],
+      startedAt: "2026-12-10T07:40:05Z",
+      runStatus: "validated",
+    };
     const withCount = { ...unfinished, publishedCount: 0 };
     const schema = board.successResponses[200].schema;
-    expect(schema.safeParse({ observedAt: "2026-12-10T07:41:00Z", sources: [{ ...summary, lastTick: unfinished }], openViolations: [] }).success)
+    expect(schema.safeParse({ ...boardBase, sources: [{ ...summary, lastTick: unfinished }] }).success)
       .toBe(true);
-    expect(schema.safeParse({ observedAt: "2026-12-10T07:41:00Z", sources: [{ ...summary, lastTick: withCount }], openViolations: [] }).success)
+    expect(schema.safeParse({ ...boardBase, sources: [{ ...summary, lastTick: withCount }] }).success)
       .toBe(false);
   });
 
   test("최근 실패 칸에는 실패한 회차만 들어간다", () => {
     const schema = board.successResponses[200].schema;
-    const base = { observedAt: "2026-12-10T07:41:00Z", openViolations: [] };
+    const base = boardBase;
     expect(schema.safeParse({ ...base, sources: [{ ...summary, lastFailedTick: summary.lastTick }] }).success).toBe(false);
     expect(schema.safeParse({
       ...base,
@@ -80,6 +92,7 @@ describe("운영자 수집 관제 계약", () => {
         lastFailedTick: {
           outcome: "failed",
           workflowName: "eatbid-poll-open-1",
+          runIds: ["ccd4ef23-7c9e-4107-a389-f79dc8d69913"],
           startedAt: "2026-12-09T01:00:00Z",
           endedAt: "2026-12-09T01:01:00Z",
           failureCategory: "SOURCE_CONTRACT",
@@ -91,7 +104,7 @@ describe("운영자 수집 관제 계약", () => {
   test("판정 창 시각은 0~23시만 받는다", () => {
     const schema = board.successResponses[200].schema;
     const bad = { ...summary, expectation: { ...expectation, judgeEndHour: 24 } };
-    expect(schema.safeParse({ observedAt: "2026-12-10T07:41:00Z", sources: [bad], openViolations: [] }).success).toBe(false);
+    expect(schema.safeParse({ ...boardBase, sources: [bad] }).success).toBe(false);
   });
 
   test("상세는 없는 모드를 404로 알린다", () => {

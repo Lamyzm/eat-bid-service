@@ -1,8 +1,9 @@
 /**
- * @module 책임: 서버 DB 역할이 정확한 migration과 최소 권한(core·mart 읽기, app 쓰기, 수집 관제 표 셋 읽기만)을 갖췄는지 probe마다 판정한다.
+ * @module 책임: 서버 DB 역할이 정확한 migration과 최소 권한(core·mart 읽기, app 쓰기, 수집 관제 표 넷 읽기만)을 갖췄는지 probe마다 판정한다.
  *
  * 권한 계약의 저작자는 `infra/base/db-provisioning.sql`이고 이 파일은 그 결과를 거꾸로 검사한다. 넓히는 GRANT를 더할 때는
- * provisioning Job과 서버 롤아웃 순서가 어느 쪽이든 깨지지 않게 "있어도 없어도 통과"로 연다(ADR 0092 결정 6).
+ * 먼저 이 검사를 "있어도 없어도 통과"로 넓힌 서버를 배포하고, GRANT는 그다음 릴리스에 낸다(ADR 0092 결정 6). 같은 릴리스에
+ * 실으면 provisioning Job(sync wave 2)이 옛 서버 파드(wave 3에서야 바뀜)를 준비 아님으로 만든다 — 옛 검사는 새 권한을 거부한다.
  */
 import {
   expectedMigration,
@@ -198,7 +199,7 @@ const readinessQuery = sql`
         and relation.relkind = 'S'
         and has_sequence_privilege(current_user, relation.oid, 'USAGE,SELECT,UPDATE')
     ) as has_sequence_privilege,
-    -- 수집 관제(ADR 0092 결정 6)가 읽는 세 표의 SELECT만 허용한다. 그 밖의 ingest·monitoring 표는 SELECT도, 세 표에도 쓰기는 거부한다.
+    -- 수집 관제(ADR 0092 결정 6)가 읽는 네 표의 SELECT만 허용한다. 그 밖의 ingest·monitoring 표는 SELECT도, 네 표에도 쓰기는 거부한다.
     -- raw 관측·정규화 본문은 서버가 읽을 이유가 없고 쓰기는 수집기·감시 평가기의 몫이다.
     exists (
       select 1
@@ -212,7 +213,7 @@ const readinessQuery = sql`
           or has_any_column_privilege(current_user, relation.oid, 'UPDATE')
           or has_any_column_privilege(current_user, relation.oid, 'REFERENCES')
           or (namespace.nspname, relation.relname) not in (
-              ('ingest', 'collection_source'), ('ingest', 'run'), ('monitoring', 'violation')
+              ('ingest', 'collection_source'), ('ingest', 'run'), ('monitoring', 'violation'), ('monitoring', 'round')
             )
             and (
               has_table_privilege(current_user, relation.oid, 'SELECT')
@@ -301,8 +302,8 @@ function isLeastPrivilegeReady(row: ReadinessRow | undefined): boolean {
     && row.can_use_core
     && row.can_use_mart
     && row.can_use_app
-    // ingest·monitoring USAGE는 있어도 없어도 된다. 수집 관제 GRANT(provisioning, sync wave 2)와 서버 롤아웃 중 어느 쪽이 먼저여도
-    // 파드가 준비 아님이 되지 않게 하려는 것이다(ADR 0092 결정 6). 권한이 없으면 관제 조회만 503이다.
+    // ingest·monitoring USAGE는 있어도 없어도 된다. 이 검사가 먼저 배포돼 있어야 다음 릴리스의 수집 관제 GRANT가 서버 파드를
+    // 준비 아님으로 만들지 않는다(ADR 0092 결정 6). 권한이 없는 동안은 관제 조회만 503이다.
     && row.can_use_drizzle
     && !row.can_create_core
     && !row.can_create_mart

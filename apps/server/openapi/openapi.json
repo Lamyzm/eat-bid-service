@@ -4888,6 +4888,14 @@
       "CollectionBoardV1Response": {
         "additionalProperties": false,
         "properties": {
+          "lastEvaluationAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
           "observedAt": {
             "$ref": "#/components/schemas/InstantText"
           },
@@ -4895,8 +4903,11 @@
             "items": {
               "$ref": "#/components/schemas/MonitoringViolation"
             },
-            "maxItems": 500,
+            "maxItems": 200,
             "type": "array"
+          },
+          "openViolationTotal": {
+            "$ref": "#/components/schemas/NonNegativeCount"
           },
           "sources": {
             "items": {
@@ -4909,6 +4920,8 @@
         "required": [
           "observedAt",
           "sources",
+          "lastEvaluationAt",
+          "openViolationTotal",
           "openViolations"
         ],
         "type": "object"
@@ -4917,8 +4930,6 @@
         "additionalProperties": false,
         "properties": {
           "evidence": {
-            "maxLength": 4000,
-            "minLength": 1,
             "type": "string"
           },
           "expectedIntervalMinutes": {
@@ -4955,7 +4966,6 @@
           },
           "ruleVersion": {
             "maxLength": 32,
-            "minLength": 1,
             "type": "string"
           }
         },
@@ -4980,7 +4990,6 @@
           },
           "failureCategory": {
             "maxLength": 64,
-            "minLength": 1,
             "type": "string"
           },
           "outcome": {
@@ -4989,12 +4998,20 @@
             ],
             "type": "string"
           },
+          "runIds": {
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
           "startedAt": {
             "$ref": "#/components/schemas/InstantText"
           },
           "workflowName": {
-            "maxLength": 253,
-            "minLength": 1,
             "nullable": true,
             "type": "string"
           }
@@ -5002,6 +5019,7 @@
         "required": [
           "outcome",
           "workflowName",
+          "runIds",
           "startedAt",
           "endedAt",
           "failureCategory"
@@ -5029,12 +5047,20 @@
           "publishedCount": {
             "$ref": "#/components/schemas/NonNegativeCount"
           },
+          "runIds": {
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
           "startedAt": {
             "$ref": "#/components/schemas/InstantText"
           },
           "workflowName": {
-            "maxLength": 253,
-            "minLength": 1,
             "nullable": true,
             "type": "string"
           }
@@ -5042,6 +5068,7 @@
         "required": [
           "outcome",
           "workflowName",
+          "runIds",
           "startedAt",
           "endedAt",
           "publishedCount",
@@ -5065,20 +5092,12 @@
             },
             "maxItems": 150,
             "type": "array"
-          },
-          "violations": {
-            "items": {
-              "$ref": "#/components/schemas/MonitoringViolation"
-            },
-            "maxItems": 200,
-            "type": "array"
           }
         },
         "required": [
           "observedAt",
           "summary",
-          "ticks",
-          "violations"
+          "ticks"
         ],
         "type": "object"
       },
@@ -5137,8 +5156,13 @@
             "minLength": 1,
             "type": "string"
           },
-          "openViolationCount": {
-            "$ref": "#/components/schemas/NonNegativeCount"
+          "oldestUnfinishedTick": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollectionUnfinishedTick"
+              }
+            ],
+            "nullable": true
           },
           "previousPublishedMedian": {
             "allOf": [
@@ -5155,6 +5179,9 @@
             "maxLength": 32,
             "minLength": 1,
             "type": "string"
+          },
+          "unfinishedTickCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
           }
         },
         "required": [
@@ -5164,18 +5191,27 @@
           "expectation",
           "inJudgeWindow",
           "lastTick",
+          "lastPublishedTick",
           "lastProductiveAt",
           "emptyPublishedRunsSinceProductive",
-          "lastPublishedTick",
           "previousPublishedMedian",
           "previousPublishedSampleSize",
           "lastFailedTick",
           "failedTicks7d",
-          "openViolationCount"
+          "unfinishedTickCount",
+          "oldestUnfinishedTick"
         ],
         "type": "object"
       },
       "CollectionTick": {
+        "discriminator": {
+          "mapping": {
+            "failed": "#/components/schemas/CollectionFailedTick",
+            "published": "#/components/schemas/CollectionPublishedTick",
+            "unfinished": "#/components/schemas/CollectionUnfinishedTick"
+          },
+          "propertyName": "outcome"
+        },
         "oneOf": [
           {
             "$ref": "#/components/schemas/CollectionPublishedTick"
@@ -5184,31 +5220,52 @@
             "$ref": "#/components/schemas/CollectionFailedTick"
           },
           {
-            "additionalProperties": false,
-            "properties": {
-              "outcome": {
-                "enum": [
-                  "unfinished"
-                ],
-                "type": "string"
-              },
-              "startedAt": {
-                "$ref": "#/components/schemas/InstantText"
-              },
-              "workflowName": {
-                "maxLength": 253,
-                "minLength": 1,
-                "nullable": true,
-                "type": "string"
-              }
-            },
-            "required": [
-              "outcome",
-              "workflowName",
-              "startedAt"
-            ],
-            "type": "object"
+            "$ref": "#/components/schemas/CollectionUnfinishedTick"
           }
+        ],
+        "type": "object"
+      },
+      "CollectionUnfinishedTick": {
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "enum": [
+              "unfinished"
+            ],
+            "type": "string"
+          },
+          "runIds": {
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "runStatus": {
+            "enum": [
+              "planned",
+              "running",
+              "validated"
+            ],
+            "type": "string"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "workflowName": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "workflowName",
+          "runIds",
+          "startedAt",
+          "runStatus"
         ],
         "type": "object"
       },
@@ -7648,7 +7705,6 @@
           },
           "expectationKey": {
             "maxLength": 64,
-            "minLength": 1,
             "type": "string"
           },
           "firstSeenAt": {
@@ -7672,14 +7728,6 @@
             ],
             "type": "string"
           },
-          "resolvedAt": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/InstantText"
-              }
-            ],
-            "nullable": true
-          },
           "runbook": {
             "type": "string"
           },
@@ -7698,7 +7746,6 @@
           },
           "violationKey": {
             "maxLength": 200,
-            "minLength": 1,
             "type": "string"
           }
         },
@@ -7713,7 +7760,6 @@
           "firstSeenAt",
           "lastSeenAt",
           "observation",
-          "resolvedAt",
           "lastNotifiedAt"
         ],
         "type": "object"
@@ -17402,7 +17448,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "수집 소스·모드마다 기준 값, 마지막 회차, 마지막 생산적 회차, 직전 건수 중앙값, 최근 실패와 원장의 열린 위반을 조회한다.",
+        "summary": "수집 소스·모드마다 기준 값, 마지막 회차, 마지막 생산적 회차, 직전 건수 중앙값, 최근 실패, 끝나지 않은 회차와 원장의 열린 위반·평가기 마지막 회차 시각을 조회한다.",
         "tags": [
           "운영자 수집 관제"
         ]
@@ -17494,7 +17540,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "수집 모드 하나의 요약, 최근 회차 이력, 그 모드에 붙은 열린 위반과 30일 안에 닫힌 위반을 조회한다.",
+        "summary": "수집 모드 하나의 요약과 최근 회차 이력을 조회한다.",
         "tags": [
           "운영자 수집 관제"
         ]
