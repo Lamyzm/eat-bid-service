@@ -8,7 +8,7 @@ const TITLE_ID = 'admin-settings-title-error';
 
 export default function AdminSettingsError({ retry }: { readonly retry: () => void }) {
   return (
-    <PageFrame labelledBy={TITLE_ID} slot='admin-settings'>
+    <PageFrame width='narrow' labelledBy={TITLE_ID} slot='admin-settings'>
       <PageHeader id={TITLE_ID} title='설정' />
       <RouteFailure subject='설정' retry={retry} />
     </PageFrame>

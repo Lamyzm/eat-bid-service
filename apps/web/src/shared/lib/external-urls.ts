@@ -8,3 +8,6 @@ export const PRODUCTION_SITE_ORIGIN = 'https://eatbid.net';
 
 /** Problem Details `type`의 이름 공간. 찾아가는 주소가 아니라 오류 종류의 식별자다. */
 export const PROBLEM_TYPE_BASE = 'https://eatbid.dev/problems/';
+
+/** 저장소 main 가지의 파일 보기 주소. 운영자 화면이 경보의 대응 문서(저장소 안 경로)를 여는 데 쓴다(#576). */
+export const REPOSITORY_BLOB_BASE = 'https://github.com/Lamyzm/eat-bid-service/blob/main/';

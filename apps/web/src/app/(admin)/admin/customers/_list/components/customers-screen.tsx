@@ -47,7 +47,7 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
 
   if (list.read.kind === 'forbidden') {
     return (
-      <PageFrame labelledBy='customers-title' slot='admin-customers'>
+      <PageFrame width='wide' labelledBy='customers-title' slot='admin-customers'>
         <PageHeader id='customers-title' title='고객' />
         <p className='text-body text-ink-2'>이 화면을 볼 권한이 없어요</p>
       </PageFrame>
@@ -85,7 +85,7 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
     });
 
   return (
-    <PageFrame labelledBy='customers-title' slot='admin-customers' className='gap-4 pt-5'>
+    <PageFrame width='wide' labelledBy='customers-title' slot='admin-customers' className='gap-4 pt-5'>
       <PageHeader id='customers-title' title='고객' aside={`${response.counts.all}곳`} />
       <CustomerFilters
         counts={response.counts}

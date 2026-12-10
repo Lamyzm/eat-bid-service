@@ -11,7 +11,7 @@ export function ResultFrame({
   readonly children: ReactNode;
 }) {
   return (
-    <PageFrame labelledBy='result-title' slot='result-screen' className='gap-5'>
+    <PageFrame width='wide' labelledBy='result-title' slot='result-screen' className='gap-5'>
       <PageHeader id='result-title' title='결과' aside={aside} />
       {children}
     </PageFrame>

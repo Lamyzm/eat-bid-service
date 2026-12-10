@@ -26,6 +26,9 @@ import { ReviewScreen } from './_components/review-screen';
 import { ReviewScreenSkeleton } from './_components/review-screen-skeleton';
 import { reviewSearchParsers } from './_utils/review-search';
 import { loadReviewPage } from './load-review-page';
+import { constructMetadata } from '@/shell/site/metadata';
+
+export const metadata = constructMetadata({ title: '성적' });
 
 type Props = PageProps<'/review'>;
 const loadSearch = createLoader(reviewSearchParsers);

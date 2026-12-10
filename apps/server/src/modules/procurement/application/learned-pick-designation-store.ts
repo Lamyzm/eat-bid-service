@@ -20,6 +20,8 @@ export interface LearnedPickDesignationRecord {
 }
 
 export interface LearnedPickDesignationStore {
+  /** 계정이 있는가. 없는 계정에 지정을 쓰려 하면 거절 사유가 아니라 404라서, 쓰기와 같은 transaction에서 먼저 본다. */
+  workspaceExists(transaction: TransactionHandle, workspaceId: bigint): Promise<boolean>;
   /** 계정의 지금 지정이다. 계정마다 많아야 하나다(부분 unique). */
   findCurrent(transaction: TransactionHandle, workspaceId: bigint): Promise<LearnedPickDesignationRecord | null>;
   /** 지금 지정을 닫고 새 지정을 쓴다. 닫는 시각은 새 지정 시각과 같다. */

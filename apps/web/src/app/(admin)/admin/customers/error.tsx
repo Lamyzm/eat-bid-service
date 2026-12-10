@@ -8,7 +8,7 @@ const TITLE_ID = 'customers-title-error';
 
 export default function CustomersError({ retry }: { readonly retry: () => void }) {
   return (
-    <PageFrame labelledBy={TITLE_ID} slot='admin-customers' className='gap-4 pt-5'>
+    <PageFrame width='wide' labelledBy={TITLE_ID} slot='admin-customers' className='gap-4 pt-5'>
       <PageHeader id={TITLE_ID} title='고객' />
       <RouteFailure subject='고객 목록' retry={retry} />
     </PageFrame>

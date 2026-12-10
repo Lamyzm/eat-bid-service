@@ -2,13 +2,11 @@
 // 여기서만 확인되는 것은 SQL과 권한이다 — 값 줄이 쓴 개정본과 관측 번호 순 최신 개정본의 입력 열 비교, 활성 값 build만 읽기,
 // 개찰 달 모형 유무, API 역할의 값 읽기·스위치 쓰기, 그리고 화면 장부의 `learned` 줄.
 import { describe, expect, test } from "bun:test";
-import { baseRelativeBidRate, bidRate, canonicalDecimal, fixedClock, Temporal } from "@eatbid/domain";
+import { baseRelativeBidRate, bidRate, canonicalDecimal, Temporal } from "@eatbid/domain";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type postgres from "postgres";
 
 import { DrizzleAccountRepository, type AccountDatabase } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
-import { DrizzleRegisteredBusinessReader } from "../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
-import { AdministerLearnedPickSwitch } from "../modules/procurement/application/administer-learned-pick-switch";
 import type { LearnedPickModelRecord } from "../modules/procurement/application/learned-pick-reader";
 import { kstMonth } from "../modules/procurement/domain/kst-month";
 import { learnedPickVersion } from "../modules/procurement/domain/learned-pick-table";
@@ -17,9 +15,6 @@ import {
   type BidDisplayLedgerDatabase,
 } from "../modules/procurement/infrastructure/drizzle/drizzle-bid-display-ledger";
 import { DrizzleLearnedPickReader } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
-import { DrizzleLearnedPickSwitchStore } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-switch-store";
-import { EffectRunner } from "../platform/effect/effect-runner";
-import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { disposableDatabase } from "../../fixtures/disposable-database.fixture";
 import { MY_SUPPLIER_PARTY_ID, myBusinessNumber, seedOwnBid } from "../../fixtures/own-bid.fixture";
 
@@ -111,11 +106,6 @@ async function activateNewValueBuild(owner: ReturnType<typeof postgres>): Promis
   `);
 }
 
-/** 드라이버 오류가 몇 겹으로 감싸여 와도 PostgreSQL 원문(제약 이름)이 보이게 cause를 따라 메시지를 잇는다. */
-function messagesOf(error: unknown): string {
-  return error instanceof Error ? `${error.message} ${messagesOf(error.cause)}` : "";
-}
-
 const learnedDatabase = disposableDatabase({
   task: "issue257-learned-pick",
   migrationApplyCount: 1,
@@ -187,53 +177,15 @@ describe("학습 맞춤 값 PostgreSQL 읽기", () => {
   }, 240_000);
 });
 
-describe("학습 맞춤 스위치와 화면 장부 PostgreSQL 저장", () => {
-  test("API 역할로 등록에 이어진 업체만 켜고 워크스페이스마다 하나만 켜며, 끈 줄을 남기고 장부에 learned 줄을 쓴다", async () => {
+describe("화면 장부 PostgreSQL 저장", () => {
+  test("API 역할로 장부에 learned 줄을 쓴다", async () => {
     await learnedDatabase.withDatabase(async ({ api, owner }) => {
       const database = drizzle({ client: api });
       const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
       const { workspace, principalId } = await account.initializeAccount({ subject: "learned-257", workspaceName: "아버님 워크스페이스" });
       await account.registerBusiness({ workspaceId: workspace.workspaceId, principalId, businessNumber: myBusinessNumber });
-      const unitOfWork = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
-      const store = new DrizzleLearnedPickSwitchStore();
       const at = Temporal.Instant.from("2026-12-06T01:00:00Z");
-      const administer = new AdministerLearnedPickSwitch(unitOfWork, new DrizzleRegisteredBusinessReader(), store, fixedClock(at));
-      const runner = new EffectRunner();
       const workspaceId = workspace.workspaceId;
-
-      expect(await runner.run(administer.enable({ workspaceId, supplierPartyId: RIVAL, actorPrincipalId: principalId })))
-        .toEqual({ kind: "rejected", rejection: { reason: "firm-not-linked" } });
-      expect(await runner.run(administer.enable({ workspaceId, supplierPartyId: MY_SUPPLIER_PARTY_ID, actorPrincipalId: principalId })))
-        .toEqual({
-          kind: "enabled",
-          switch: {
-            workspaceId,
-            supplierPartyId: MY_SUPPLIER_PARTY_ID,
-            enabledAt: at,
-            enabledByPrincipalId: principalId,
-            workspaceName: "아버님 워크스페이스",
-            // 픽스처 투찰에는 업체 이름 관측(`supplier_label`)이 없어 이름은 비어 있다.
-            supplierLabel: null,
-            businessNumber: myBusinessNumber,
-            linked: true,
-          },
-        });
-      // use case를 거치지 않은 둘째 쓰기도 표의 부분 unique가 막는다.
-      const second = await unitOfWork.run((transaction) =>
-        store.enable(transaction, { workspaceId, supplierPartyId: RIVAL, actorPrincipalId: principalId, at }))
-        .then(() => "", messagesOf);
-      expect(second).toContain("learned_pick_enablement_active_key");
-      expect((await runner.run(administer.list())).switches.map((entry) => [entry.supplierPartyId, entry.linked]))
-        .toEqual([[MY_SUPPLIER_PARTY_ID, true]]);
-
-      expect(await runner.run(administer.disable({ workspaceId, actorPrincipalId: principalId })))
-        .toEqual({ kind: "disabled", disabledAt: at });
-      expect(await runner.run(administer.disable({ workspaceId, actorPrincipalId: principalId })))
-        .toEqual({ kind: "rejected", rejection: { reason: "not-enabled" } });
-      expect([...await owner`
-        select supplier_party_id::text as firm, disabled_at is not null as disabled, disabled_by_principal_id::text as by
-          from app.learned_pick_enablement order by learned_pick_enablement_id
-      `]).toEqual([{ firm: MY_SUPPLIER_PARTY_ID.toString(), disabled: true, by: principalId.toString() }]);
 
       // 장부 method 체크가 `learned`를 받는다(#254 마이그레이션). 판은 저장된 weights의 sha256 앞 12자리다.
       const ledger = new DrizzleBidDisplayLedger(database as unknown as BidDisplayLedgerDatabase);
