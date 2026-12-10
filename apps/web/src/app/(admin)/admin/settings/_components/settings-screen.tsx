@@ -11,7 +11,7 @@ import { SwitchAccountButton } from './switch-account-button';
 export function SettingsScreen({ read }: { readonly read: OperatorContactSettingRead }) {
   if (read.kind === 'forbidden') {
     return (
-      <PageFrame labelledBy={SETTINGS_TITLE_ID} slot='admin-settings'>
+      <PageFrame width='narrow' labelledBy={SETTINGS_TITLE_ID} slot='admin-settings'>
         <PageHeader id={SETTINGS_TITLE_ID} title='설정' />
         <EmptyState
           size='page'
@@ -22,7 +22,7 @@ export function SettingsScreen({ read }: { readonly read: OperatorContactSetting
     );
   }
   return (
-    <PageFrame labelledBy={SETTINGS_TITLE_ID} slot='admin-settings'>
+    <PageFrame width='narrow' labelledBy={SETTINGS_TITLE_ID} slot='admin-settings'>
       <ContactSettingPanes initial={read.setting} />
     </PageFrame>
   );

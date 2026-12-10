@@ -35,7 +35,7 @@ export function CustomerScreen({ customer, board }: CustomerScreenProps) {
       ?.payerName ?? null;
 
   return (
-    <PageFrame labelledBy='customer-title' slot='admin-customer' className='gap-4 pt-5'>
+    <PageFrame width='wide' labelledBy='customer-title' slot='admin-customer' className='gap-4 pt-5'>
       <div data-slot='customer-head' className='grid gap-1'>
         <div className='flex flex-wrap items-center gap-2'>
           <Link

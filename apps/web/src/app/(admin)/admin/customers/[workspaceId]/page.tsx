@@ -22,7 +22,7 @@ async function CustomerLoader({ params }: Props) {
   if (read.kind === 'not-found') notFound();
   if (read.kind === 'forbidden') {
     return (
-      <PageFrame labelledBy='customer-title' slot='admin-customer'>
+      <PageFrame width='wide' labelledBy='customer-title' slot='admin-customer'>
         <PageHeader id='customer-title' title='고객' />
         <p className='text-body text-ink-2'>이 화면을 볼 권한이 없어요</p>
       </PageFrame>
