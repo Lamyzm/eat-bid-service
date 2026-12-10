@@ -267,10 +267,10 @@ review_trigger: shell-width-or-metadata-rule-change
 
 | 줄 | 바뀐 상태 | 증거 |
 |---|---|---|
-| P16-2·T211-1(폭) | 적용 | `eatbid.css` `--container-narrow`(70rem)·`--container-wide`(110rem)·`--container-fill`(160rem), `--container-page` 삭제 |
-| P16-3·P16-17 | 적용 | `workspace-layout.css` — 머리·바닥글 안쪽과 `[data-page-frame]`은 전폭, 상한·가운데 정렬은 `[data-page-frame] > :not(:first-child)`에만(`@layer components`라 내용 자식의 `max-w-read` 등이 이긴다) |
+| P16-2·T211-1(폭) | 적용 | `eatbid.css` `:root`의 `--container-narrow`(70rem)·`--container-wide`(110rem)·`--container-fill`(160rem), `--container-page` 삭제. `@theme`가 아니라 `:root`라 Tailwind 스캔 범위와 상관없이 늘 있다 |
+| P16-3·P16-17 | 적용 | `workspace-layout.css` — 머리·바닥글 안쪽과 `[data-page-frame]`은 전폭. 틀을 `full·content·full` 세 줄 grid로 나눠 첫 자식(머리 줄)은 full, 나머지는 가운데 content 줄(상한)에 선다. 스스로 좁게 묶은 자식(`max-w-read`)은 content 줄 왼쪽에 붙는다 |
 | P16-16 | 적용 | `PageFrame`의 `width: PageWidth` 필수 prop(기본값 없음). 화면 20곳이 §5 초안대로 고름 |
-| P16-6·P16-20·T211-8 | 부분 | `e2e/layout-width.spec.ts` 1366·1920·2560·3440·3840에서 틀 한 자리·내용 폭 ≤3·제목 x 하나·가로 넘침 0. 라우트는 `app/`을 읽지 않고 폭 종류마다 고른 여덟 화면 고정 목록(운영 화면은 다른 셸이라 뺌), 폰 390은 후속 |
+| P16-6·P16-20·T211-8 | 부분 | `e2e/layout-width.spec.ts` 1366·1920·2560·3440·3840에서 틀 한 자리·종류별 내용 폭 = min(상한, 틀 안쪽)·내용 폭 ≤3·제목 x 하나·가로 넘침 0. 라우트는 `app/`을 읽지 않고 폭 종류마다 고른 여덟 화면 고정 목록(운영 화면은 다른 셸이라 뺌), 폰 390은 후속 |
 | P16-금1·R46-1 | 적용 | `layout-shell.mjs` `frame-hand-width` — page·layout·`*-frame` 파일의 `max-w-*`(`max-w-prose` 제외)·`mx-auto`·`w-[Npx]`. 지금 위반 0이라 기준 목록 없이 시작 |
 | P16-금9 | 적용 | 폭 e2e + 화면 확인 폭 1024·1366·1920·2560 |
 | §5 `(auth)` narrow | 의도적으로 다름 | 로그인은 화면 틀이 아니라 카드 한 덩이라 가운데 카드로 둔다. `/setup`은 걷을 화면이라 옮기지 않는다(ADR 0075) |
@@ -279,3 +279,17 @@ review_trigger: shell-width-or-metadata-rule-change
 
 - `shared/ui/sonner.tsx` `position='top-center'` → `'bottom-center'`. #570이 #570 issue 댓글로 동의했다(자리는 A1, `notify.ts`·`query-client.ts`는 #570).
 - screen-system §9.4 "알림" 줄에 자리를 적었다. 띄우는 때·지속 시간·실패 토스트를 닫지 않는 규칙은 #570 몫이라 이 가지에서 건드리지 않는다.
+
+### 독립 리뷰(정확성) 1회차 반영
+
+| 지적 | 처리 |
+|---|---|
+| 화면이 `openGraph`를 새로 내면 루트 파일 그림(`opengraph-image`)이 사라짐(막음) | 고침 — 업무·운영·로그인 화면은 제목만 내 루트 카드를 물려받고, 공개 화면(`path`)만 카드를 새로 지으며 `SHARE_IMAGE`를 직접 적는다. 루트는 `constructRootMetadata()`. e2e가 `/privacy`·`/auctions/…`의 `og:image`를 단언 |
+| 폭 e2e가 상한이 사라져도 통과 | 고침 — 종류별 기대 폭 단언 |
+| 전역 `overflow-wrap: anywhere`가 최소 폭을 바꿔 표·칩이 숫자 중간에서 꺾임 | 고침 — `break-word`. 가이드 CSS §2(4)의 `anywhere`와 다른 점은 이 까닭(의도적으로 다름) |
+| 검사기가 `overscroll-y-none`·style 객체·리터럴 metadata·단축 `openGraph`를 놓침 | 고침 — 정규식·style 객체 속성 검사, `page-metadata-bypass` 규칙 |
+| 좁은 자식(`max-w-read`)이 홀로 가운데로 뜸 | 고침 — grid 이름 줄 방식 |
+| 폭 토큰이 Tailwind 스캐너의 우연에 기댐, 별도 컴파일 파일의 층 순서 | 고침 — `:root` 선언, `workspace-layout.css`에 `@layer` 순서 한 줄 |
+| `cn.ts`의 없는 `page`, 검사 메시지 중복 | 고침 |
+| 공고·학교 탭 제목이 모두 같음 | 후속 — `generateMetadata`로 학교·공고 이름을 쓰려면 Cache Components 아래 메타데이터 읽기 경계(ADR 0028)를 따로 정해야 한다. P17-4 줄에 남긴다 |
+| 아래 시트와 토스트가 겹칠 수 있음 | 확인 — `side='bottom'` 시트 사용처 0 |
