@@ -28,7 +28,7 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
    ```powershell
    kubectl --context eatbid-prod -n eatbid get pods -o wide
    ```
-5. **열린 위반을 본다.** `pnpm ops:status`가 감시 표 다섯 묶음을 한 번에 찍는다. 그 다음은
+5. **열린 위반을 본다.** `pnpm ops:status`가 감시 원장·상태 보고·지금 클러스터 판정을 한 장으로 낸다(원장 표 그대로는 `pnpm ops:status:sql`). 그 다음은
    [`diagnosis-map.md`](diagnosis-map.md)의 증상별 질의다.
 6. **고치기 전에 원인인지 잰다.** 급해서 멈춘 backfill이 자물쇠를 쥔 채 죽어 21시간을 멈춘 적이 있다. 멈추기·재시작도
    상태를 바꾸는 일이다([`collection-runbook.md`](collection-runbook.md) §4.3.2).
