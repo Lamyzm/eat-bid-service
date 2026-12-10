@@ -12,7 +12,7 @@
   - [ADR 0090](0090-value-models-behind-one-port.md) 결정 2(보인 값 고정)의 대상 일부. 우리 처리 탓으로 대신 보인 B0(`no-model`·`chain-failed`)는 고정하지 않는다(결정 11).
   - ADR 0114(PR #623)(Accepted) 결정 1의 값 mart `(mart, 모델 id)` 활성 build와, 결정 2·5의 "활성 값 build에 그 모델 값이 있음"의
     뜻. 결정 5가 원장 기준으로 다시 적는다. 결정 3의 "공고의 첫 관측"은 결정 2의 `first_listed_at` 하나로 정한다.
-  - [ADR 0090](0090-value-models-behind-one-port.md) 결정 3의 대상 공고("직전 석 달에 넣은 참가제한지역")와 ADR 0114 결정 3의 "넣지 않은 지역" 예시. 좁히기는 구현된 적이 없고 코드는 전국이다. 결정 13·16이 문서를 코드에 맞추고 규칙 자리를 둔다(2026-12-11 개정).
+  - [ADR 0090](0090-value-models-behind-one-port.md) 결정 3의 대상 공고("직전 석 달에 넣은 참가제한지역"). ADR 0114 결정 3의 "넣지 않은 지역" 예시는 #609가 이미 "새 공고·정정공고가 다음 회차 전인 경우"로 바꿨다. 좁히기는 구현된 적이 없고 코드는 전국이다. 결정 13·16이 문서를 코드에 맞추고 규칙 자리를 둔다(2026-12-11 개정).
   - [ADR 0064](0064-results-only-collection-lane.md) 결정 5(결과 줄은 스냅숏을 짓지 않음)는 결정 7의 공고별 현재 상태에서 풀린다.
     0064 결정 3과 [ADR 0037](0037-poll-open-detail-refetch-policy.md)의 기준 release(최신 봉인 release 하나, 기준 모드 `poll-open`·`daily-reconcile`)는 **바꾸지 않는다**(결정 8).
   - [ADR 0011](0011-versioned-derived-analytics.md)·0060이 전제한 열린 공고 스냅숏의 build 통째 교체. 결정 7이 공고별 현재 상태로 바꾼다(재생성 가능성은 유지).

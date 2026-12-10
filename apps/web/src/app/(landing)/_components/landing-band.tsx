@@ -24,6 +24,7 @@ export function LandingBand({
   return (
     <div id={id} className={tone === 'surface' ? 'bg-surface' : 'bg-panel'}>
       <PageFrame
+        width='wide'
         labelledBy={labelledBy}
         slot={`landing-${labelledBy}`}
         className={cn(

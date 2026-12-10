@@ -18,7 +18,7 @@ export function WorkFrame({
 }) {
   const header = <PageHeader id='work-title' title='넣을 공고' aside={stamp} />;
   return (
-    <PageFrame labelledBy='work-title' slot='work-screen' className='gap-6'>
+    <PageFrame width='wide' labelledBy='work-title' slot='work-screen' className='gap-6'>
       {/* 막대가 따로 한 줄을 차지하면 첫 화면 공고 줄이 폭마다 한 줄씩 밀린다(#241 정본, 2026-12-05 e2e 측정). 제목 줄에 함께 세운다. */}
       {tools === null ? (
         header

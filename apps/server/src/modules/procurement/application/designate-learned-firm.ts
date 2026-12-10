@@ -12,7 +12,6 @@ import type { UnitOfWork } from "../../../platform/database/unit-of-work";
 import type { AccountLearnedFirmReader } from "./account-learned-firm";
 import { ProcurementDependencyUnavailable } from "./failures";
 import type { LearnedPickDesignationRecord, LearnedPickDesignationStore } from "./learned-pick-designation-store";
-import type { LearnedPickSwitchStore } from "./learned-pick-switch-store";
 
 /** 정할 계정이 없다. 없는 대상은 거절 사유가 아니라 404다. */
 export class LearnedFirmWorkspaceNotFound extends Error {
@@ -39,7 +38,6 @@ export class DesignateLearnedFirm {
     private readonly unitOfWork: UnitOfWork,
     private readonly accounts: AccountLearnedFirmReader,
     private readonly designations: LearnedPickDesignationStore,
-    private readonly workspaces: Pick<LearnedPickSwitchStore, "findWorkspaceName">,
     private readonly clock: Clock,
   ) {}
 
@@ -52,7 +50,7 @@ export class DesignateLearnedFirm {
     const at = this.clock.now();
     return Effect.tryPromise({
       try: () => this.unitOfWork.run(async (transaction): Promise<LearnedFirmDesignationOutcome> => {
-        if (await this.workspaces.findWorkspaceName(transaction, input.workspaceId) === null) {
+        if (!await this.designations.workspaceExists(transaction, input.workspaceId)) {
           throw new LearnedFirmWorkspaceNotFound(input.workspaceId);
         }
         // 번호 연결은 보지 않는다 — 같은 번호가 다른 계정에 있어도 이 계정의 업체를 지정할 수 있다(#473).

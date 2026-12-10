@@ -6,6 +6,9 @@ import { getOperatorCustomerFromServer } from '@/api/operator/server';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 import { CustomerScreen } from './_customer/components/customer-screen';
 import { CustomerScreenSkeleton } from './_components/customer-screen-skeleton';
+import { constructMetadata } from '@/shell/site/metadata';
+
+export const metadata = constructMetadata({ title: '고객' });
 
 type Props = PageProps<'/admin/customers/[workspaceId]'>;
 
@@ -19,7 +22,7 @@ async function CustomerLoader({ params }: Props) {
   if (read.kind === 'not-found') notFound();
   if (read.kind === 'forbidden') {
     return (
-      <PageFrame labelledBy='customer-title' slot='admin-customer'>
+      <PageFrame width='wide' labelledBy='customer-title' slot='admin-customer'>
         <PageHeader id='customer-title' title='고객' />
         <p className='text-body text-ink-2'>이 화면을 볼 권한이 없어요</p>
       </PageFrame>

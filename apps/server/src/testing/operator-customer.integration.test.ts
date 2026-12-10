@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { Effect } from "effect";
 import { Temporal, type Clock } from "@eatbid/domain";
 
-import { observedBusinessNumber, unobservedBusinessNumber, withAccountDatabase } from "../../fixtures/account.fixture";
+import { linkedSupplierPartyId, observedBusinessNumber, unobservedBusinessNumber, withAccountDatabase } from "../../fixtures/account.fixture";
 import { AdministerAccountPasses } from "../modules/entitlement/application/administer-account-passes";
 import { DrizzleAccountPassStore } from "../modules/entitlement/infrastructure/drizzle/drizzle-account-pass-store";
 import type { SeatAssignmentDatabase } from "../modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
@@ -146,7 +146,8 @@ describe("운영자 고객 조회", () => {
       expect(freshView.members.map((member) => member.email)).toEqual(["grandpa@example.com"]);
       expect(freshView.businesses.map((business) => [business.status, business.sameNumberWorkspaceIds])).toEqual([["unobserved", [ending]]]);
       const householdView = await run(browse.get(household));
-      expect(householdView.businesses.map((business) => [business.status, business.supplier.kind])).toEqual([["formula", "linked"]]);
+      // 지정이 없으면 대표 사업장의 업체가 학습 업체다(ADR 0089 결정 4).
+      expect(householdView.businesses.map((business) => [business.status, business.supplier.kind])).toEqual([["learned", "linked"]]);
 
       // 같은 번호 조치(#473): 다른 고객의 등록 번호로는 못 빼고, 그 고객의 사업장을 빼면 양쪽의 같은 번호 표지가 풀린다.
       const endingBusiness = (await run(browse.get(ending))).businesses[0]!.registeredBusinessId;
@@ -174,6 +175,46 @@ describe("운영자 고객 조회", () => {
       const beyond = await run(browse.list({ ...listing, page: 9 }));
       expect(beyond.items).toEqual([]);
       expect(beyond.total).toBe(3);
+    });
+  }, 180_000);
+
+  test("학습 업체 표시는 값 판정과 같은 규칙(지금 지정 → 대표 사업장)을 따른다", async () => {
+    await withAccountDatabase(async ({ api, owner }) => {
+      const clock = new MovableClock(Temporal.Instant.from("2026-12-09T01:00:00Z"));
+      const { browse, passes } = setup(api as unknown as Sql, clock);
+      const sql = api as unknown as Sql;
+      const core = owner as unknown as Sql;
+      const operatorId = await operator(sql);
+      // 대조되는 두 번째 업체다. 사업자번호는 검증번호가 맞는 합성 번호다.
+      const [second] = await core.unsafe(`
+        insert into core.code_value (code_scheme_id, code) values (9007199254740993, '9000000020') returning code_value_id::text as id
+      `);
+      const [secondParty] = await core.unsafe(`
+        insert into core.supplier_party (type, business_number_code_value_id) values ('company', ${String(second!.id)})
+        returning supplier_party_id::text as id
+      `);
+      const secondPartyId = String(secondParty!.id);
+      const household = await customer(sql, { subject: "s-two", email: "two@example.com", createdAt: "2026-10-01T00:00:00Z" });
+      await register(sql, household, observedBusinessNumber);
+      await register(sql, household, "9000000020");
+      await register(sql, household, unobservedBusinessNumber);
+      await run(passes.grant({ actorPrincipalId: operatorId, workspaceId: household, length: { kind: "months", months: 1 }, reason: "pilot", payerName: null, memo: null }));
+      const statuses = async () => (await run(browse.get(household))).businesses.map((business) => [business.businessNumber, business.status]);
+
+      expect(await statuses()).toEqual([[observedBusinessNumber, "learned"], ["9000000020", "formula"], [unobservedBusinessNumber, "unobserved"]]);
+
+      // 두 번째 업체로 정하면 표시가 그 업체로 옮긴다. 옛 스위치 줄은 표시를 바꾸지 않는다.
+      await sql.unsafe(`
+        insert into app.learned_pick_designation (workspace_id, supplier_party_id, designated_at, designated_by_principal_id, cause)
+        values (${household}, ${secondPartyId}, now(), ${operatorId}, 'operator');
+        insert into app.learned_pick_enablement (workspace_id, supplier_party_id, enabled_at, enabled_by_principal_id)
+        values (${household}, ${linkedSupplierPartyId}, now(), ${operatorId});
+      `);
+      expect(await statuses()).toEqual([[observedBusinessNumber, "formula"], ["9000000020", "learned"], [unobservedBusinessNumber, "unobserved"]]);
+
+      // 지정한 업체의 사업장을 빼면 대표 사업장 업체로 돌아간다(값 판정과 같다).
+      await sql.unsafe(`update app.registered_business set revoked_at = now() where workspace_id = ${household} and business_number = '9000000020'`);
+      expect(await statuses()).toEqual([[observedBusinessNumber, "learned"], [unobservedBusinessNumber, "unobserved"]]);
     });
   }, 180_000);
 

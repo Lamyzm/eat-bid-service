@@ -23,9 +23,10 @@ test('움직임 축소 환경에서는 loading skeleton 애니메이션을 실�
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/auctions/${REDUCED_MOTION_AUCTION_ID}`, { waitUntil: 'commit' });
 
-  const loading = page.getByRole('status', { name: '공고 정보를 불러오는 중' });
-  await expect(loading).toBeVisible();
-  const skeleton = loading.locator('[data-slot="skeleton"]').first();
+  const skeleton = page
+    .getByRole('status', { name: '공고 정보를 불러오는 중' })
+    .locator('[data-slot="skeleton"]')
+    .first();
   await expect(skeleton).toBeVisible();
   await expect(skeleton).toHaveCSS('animation-name', 'none');
 });
@@ -162,4 +163,38 @@ test('글꼴은 저장소의 Pretendard 파일로 그린다(#305)', async ({ pag
   });
   expect(loaded).toEqual({ check: true, faces: expect.any(Number), external: false });
   expect(loaded.faces).toBeGreaterThan(0);
+});
+
+test('탭 제목은 화면 이름 뒤에 사이트 이름을 붙이고 화면을 옮기면 새 제목으로 바뀌며 화면마다 제목과 canonical은 하나다(#569)', async ({
+  page
+}) => {
+  await page.goto('/terms');
+  await expect(page).toHaveTitle('이용약관 | eatbid');
+  await page.getByRole('contentinfo').getByRole('link', { name: '개인정보처리방침' }).click();
+  await expect(page).toHaveTitle('개인정보처리방침 | eatbid');
+  // 화면을 옮긴 뒤 head에 앞 화면의 title·canonical 마디가 남는지는 Next·React가 정하고 CI에서 남기도 한다. 우리가
+  // 정하는 메타데이터는 그 화면을 새로 열어 본다.
+  await page.goto('/privacy');
+  await expect(page.locator('title:not(svg title)')).toHaveCount(1);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://eatbid.net/privacy'
+  );
+  // 공개 화면은 공유 카드를 새로 지어 루트 그림을 물려받지 못하므로, 그림 주소를 직접 단다.
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    /^https:\/\/eatbid\.net\/opengraph-image/
+  );
+});
+
+test('업무 화면도 저마다 탭 제목을 내고 루트의 공유 그림은 그대로 물려받는다(#569)', async ({
+  page
+}) => {
+  await page.goto(`/auctions/${SUCCESS_AUCTION_ID}`);
+  await expect(page).toHaveTitle('공고 | eatbid');
+  // 업무 화면은 제목만 내므로 루트의 공유 그림이 그대로 남는다.
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    /\/opengraph-image/
+  );
 });
