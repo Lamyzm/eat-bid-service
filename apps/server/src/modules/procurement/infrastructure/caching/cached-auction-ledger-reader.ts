@@ -23,8 +23,12 @@ import { BoundedLifetimeCache } from "./bounded-lifetime-cache";
  */
 const ENTRY_LIFETIME: ElapsedMilliseconds = minutes(15);
 
-/** 업체 × 창 수의 상한이다. 넘으면 가장 오래 안 쓴 것부터 버린다. 정확성이 아니라 메모리 상한만 정한다. */
-const MAX_ENTRIES = 200;
+/**
+ * 업체 × 창 수의 상한이다. 넘으면 가장 오래 안 쓴 것부터 버린다. 정확성이 아니라 메모리 상한만 정한다. 항목 하나는 업체 한 곳의
+ * 한 해 장부(운영 2026년 389~907줄, 줄당 1KB 안팎)라 60개면 수십 MB 안이다. 운영자 업체 장부는 전국 어느 업체든 열 수 있어
+ * 이 재사용을 쓰지 않는다(모듈 배선) — 쓰면 사장님 장부를 밀어내고 상한이 업체 수만큼 필요해진다.
+ */
+const MAX_ENTRIES = 60;
 
 export class CachedAuctionLedgerReader implements AuctionLedgerReader {
   readonly #closedMonths: BoundedLifetimeCache<readonly AuctionLedgerFactRecord[]>;
@@ -66,7 +70,8 @@ export class CachedAuctionLedgerReader implements AuctionLedgerReader {
     ].join("|");
     let closed = this.#closedMonths.get(key);
     if (closed === undefined) {
-      closed = await this.source.findBySupplier(snapshot, { ...input, openedBefore: closedBefore });
+      // 같은 배열을 여러 요청이 나눠 받는다. 한 호출자가 정렬·추가로 바꾸면 다른 사람 응답이 수명 동안 오염되므로 얼려 둔다.
+      closed = freezeFacts(await this.source.findBySupplier(snapshot, { ...input, openedBefore: closedBefore }));
       this.#closedMonths.set(key, closed);
     }
     if (Temporal.Instant.compare(input.openedBefore, boundary) <= 0) return closed;
@@ -93,4 +98,9 @@ export class CachedAuctionLedgerReader implements AuctionLedgerReader {
   listEnablements(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly LearnedPickEnablementInterval[]> {
     return this.source.listEnablements(snapshot, workspaceId);
   }
+}
+
+function freezeFacts(facts: readonly AuctionLedgerFactRecord[]): readonly AuctionLedgerFactRecord[] {
+  for (const fact of facts) Object.freeze(fact);
+  return Object.freeze([...facts]);
 }
