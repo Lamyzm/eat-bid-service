@@ -18,7 +18,7 @@ review_trigger: adr-0095-accepted-or-first-billing-issue-opened
 |---|---|---|
 | `billing_agreement` | `billing_agreement_id`, `workspace_id`, `plan_kind`(`performance`·`fixed_monthly`·`fixed_monthly_waive_zero`), `fee_ratio`(numeric, 비율), `monthly_cap_amount`, `fixed_monthly_amount`, `fixed_invoice_billing_profile_id`, `currency`, `free_until`(계정의 첫 성과형 줄에만, 무료 판정은 계정 단위), `starts_at`, `ends_at`, `created_by_principal_id`, `created_at`, `memo`, `canceled_at`, `canceled_by_principal_id` | 방식별 필수 열 check. `free_until`은 계정의 첫 성과형 줄에만. 첫 성과형 줄의 시작 말고는 시작·끝이 KST 달의 첫날 0시. 살아 있는 줄끼리 기간 겹침 금지(`btree_gist` 부분 exclusion, `--custom` 마이그레이션). 끝은 그 약정으로 청구한 마지막 마감보다 앞으로 못 당기고, 청구 줄이 쓴 약정은 취소 금지 |
 | `billing_agreement_firm` | `billing_agreement_firm_id`, `billing_agreement_id`, `billing_profile_id`, `starts_at`, `ends_at`, `created_by_principal_id`, `created_at`, `canceled_at` | 한 청구 사업자는 같은 시각에 살아 있는 줄 하나(기간 exclusion). 기간은 약정 기간 안. 넣을 때 그 번호가 그 계정에 등록돼 있는지 동작이 확인한다(등록 줄 id는 묶지 않음). 청구 줄이 쓴 줄은 취소 금지(끝만 정함). 끝나면 그 사업자의 넘김을 정산한다(§2-15) |
-| `billing_exclusion` | `billing_exclusion_id`, `workspace_id`, `auction_attempt_id`, `supplier_party_id`(요청 때의 낙찰 업체, 판정 스냅샷), `reason_code`(`forfeited`·`succeeded`·`observation_error`·`no_value`·`other`. `no_value`는 발행 transaction이 굳혀 쓴다), `status`(`requested`·`active`·`rejected`·`withdrawn`), `requested_by_principal_id`, `operator_note`, `created_by_principal_id`, `created_at`, `decided_by_principal_id`, `decided_at` | (회차, 낙찰 업체)에 `requested`·`active` 줄 하나(부분 unique). `active`만, 그리고 지금 낙찰 업체가 같을 때만 계산에 들어간다. 업체가 바뀌면 `review` 메모 줄 |
+| `billing_exclusion` | `billing_exclusion_id`, `workspace_id`, `auction_attempt_id`, `supplier_party_id`(요청 때의 낙찰 업체, 판정 스냅샷), `reason_code`(`forfeited`·`succeeded`·`observation_error`·`no_value`·`other`. `no_value`는 발행 transaction이 굳혀 쓴다), `status`(`requested`·`active`·`rejected`·`withdrawn`), `requested_by_principal_id`, `customer_note`(고객이 `기타`로 요청할 때 적는 짧은 글, 운영자만 봄), `operator_note`, `created_by_principal_id`, `created_at`, `decided_by_principal_id`, `decided_at` | (회차, 낙찰 업체)에 `requested`·`active` 줄 하나(부분 unique). `active`만, 그리고 지금 낙찰 업체가 같을 때만 계산에 들어간다. 업체가 바뀌면 `review` 메모 줄 |
 | `billing_profile` | `billing_profile_id`(PK), `business_number`(정규화 10자리, unique 대조 키), `company_name`, `ceo_name`, `address`, `business_type`, `business_item`, `invoice_email`, `updated_at`, `updated_by_principal_id` | 사업자번호 하나에 한 줄. `supplier_party_id`는 저장하지 않고 읽을 때 `core`에서 대조한다(ADR 0032 §7) |
 | `billing_statement` | `billing_statement_id`, `workspace_id`, `billing_month`(KST 달의 첫날, date), `calc_version`(`billing-r1`), `computed_at`, `supply_amount`, `vat_amount`, `total_due_amount`, `currency`, `status`(`draft`·`issued`·`void`), `issued_at`, `issued_by_principal_id`, `due_on`, `voided_at`, `void_reason` | 한 계정·한 달에 `issued`는 하나(부분 unique). 초안은 청구 줄을 쓰지 않는 임시 행이고 버리면 `void`. 세금계산서나 입금이 붙은 청구서는 `void` 금지 |
 | `billing_charge` | `billing_charge_id`, `workspace_id`, `billing_profile_id`, `supplier_party_id`(판정 때의 업체 스냅샷), `charge_kind`(`award`·`fixed`·`reversal`), `auction_attempt_id`, `award_decision_id`, `awarded_amount`, `bid_deadline_at`, `deadline_month`, `billing_agreement_id`, `account_pass_id`, `billing_agreement_firm_id`, `raw_fee_amount`, `fee_amount`, `reduced_by`(`free`·`cap`·`fixed`·null), `reversed_at`(쓴 뒤 바뀌는 유일한 열, 되돌림 줄과 같은 transaction에서만), `reverses_charge_id`, `reversal_reason`(`winner_changed`·`amount_changed`·`deadline_changed`·`floor_changed`·`excluded`·`count_changed`·`cap_refilled`·`statement_voided`·`operator`), `billing_statement_id`, `applied_to_statement_id`(되돌림을 뺀 청구서: 원래 청구서 또는 넘김 받은 청구서), `award_count`(`fixed_monthly_waive_zero`의 그달 대상 낙찰 건수), `included_by_principal_id`(값 없음을 운영자가 청구로 돌렸을 때), `shown_rate`(드린 값, 기초금액 대비 %, `numeric(8,4)`), `shown_method`, `created_at` | **회차마다 되돌려지지 않은 `award` 줄 하나(모든 계정 통틀어, 부분 unique는 `reversed_at`이 없는 줄에)**. 되돌림 줄은 원래 줄을 가리키고 원래 줄에 `reversed_at`을 적는다. (약정, 달)마다 되돌려지지 않은 `fixed` 하나 |
@@ -50,7 +50,7 @@ review_trigger: adr-0095-accepted-or-first-billing-issue-opened
 
 **청구서 M 초안** — 초안은 청구 줄·넘김을 쓰지 않는다. 다시 누르면 다시 계산되고, 버리면 `void`. 초안을 만드는 계정은 M에 약정이 걸린 계정 + 청구 줄이 아직 없는 대상 낙찰이 있는 계정 + 되돌림·넘김이 남은 계정이다.
 
-4. **새 청구:** 1을 만족하는데 되돌려지지 않은 `award` 청구 줄도 `active` 제외도 없는 회차 가운데 마감이 M+1월 1일 0시(KST) 전인 것(마감이 M보다 앞이면 비고 `늦게 온 낙찰`).
+4. **새 청구:** 1을 만족하는데 되돌려지지 않은 `award` 청구 줄도 `active` 제외도 없는 회차 가운데 마감이 M+1월 1일 0시(KST) 전인 것(마감이 M보다 앞이면 비고 `N월 마감분`).
 5. **되돌림:** 되돌려지지 않은 `award`·`fixed` 줄 가운데 지금 사실로 다시 판정한 (계정, 청구 사업자, 금액, 마감 달, 대상 여부)가 다른 것 — 낙찰 업체가 바뀜(`winner_changed`),
    낙찰 금액이 바뀜(`amount_changed`), 마감이 바뀌어 달·이용권·약정이 달라짐(`deadline_changed`), 하한율이 90.000이 아니게 됨(`floor_changed`), `active` 제외가 생김
    (`excluded`), 그 달에 되돌림이 생겨 상한 자리가 났을 때 상한으로 깎인 같은 달 줄 전부(`cap_refilled`, 같은 순서로 다시 매김), `fixed_monthly_waive_zero`의 대상 낙찰 건수가 0과 1 이상 사이를 넘나듦(`count_changed`). 되돌림 줄(같은 금액 음수)을 두고, 4의 조건을 만족하면 새 줄을 다시 만든다(다른 계정이면 그 계정 초안에).
@@ -111,42 +111,43 @@ review_trigger: adr-0095-accepted-or-first-billing-issue-opened
 시안: <https://claude.ai/artifact/EopvM4sLwuxjpUho388jre> (판 A 내 계정 → 요금 · B 청구서 상세 · C 이용권 없음·만료 블록)
 
 - **`내 계정 → 요금`** (`내 계정` 아래 쪽 링크 `사업장 · 요금`, 지금 쪽에 `aria-current="page"`. 탭 역할을 쓰지 않는다)
-  - **맨 위 `낼 돈`**(납부 전 청구서가 있을 때만): 사업장마다 한 덩어리(`사업장 · 낼 돈 · 입금자명 · 상태`, 금액 복사·입금자명 복사 단추를 따로 — 은행 앱의 금액 칸과 받는 분 칸에 각각 붙이게). 그 아래 입금 계좌(복사 단추)·
+  - **맨 위 `낼 돈`**(납부 전 청구서가 있을 때만): 사업장마다 한 덩어리(`사업장 · 낼 돈 · 입금자명 · 상태`, 금액 복사·입금자명 복사 단추를 따로 — 은행 앱의 금액 칸과 받는 분 통장에 찍히는 이름 칸에 각각 붙이게). 그 아래 입금 계좌(복사 단추)·
     납기·청구서 링크. 합계는 이 칸에 두지 않는다(한 번에 보내지 않게). 납부 전 청구서가 둘 이상이면 청구서마다 묶어 보인다. 진행 중인 달은 이 아래로 내린다.
     상태 낱말: `납부 전` · `납기 지남` · `해지 예정 · 03-31`(납기 다음 달 말일). 한 통장에서 한 번에 보낸 돈은 운영자가 사업장 낼 돈 순서대로 나눠 맞춘다.
-  - 머리 줄: `요금` · `낙찰 금액의 0.5% · 사업장 모두 합쳐 한 달 최대 200,000원 · 부가세 별도` · 첫 달이면 `첫 달 무료 · 12-31까지` · `최소 기간 · 없음` · `해지 · 문의`.
+  - 머리 줄: `요금` · `낙찰 금액의 0.5% · 사업장 모두 합쳐 한 달 최대 200,000원 · 부가세 별도` · 첫 달이면 `첫 달 무료 · 12-31까지` · `최소 기간 · 없음` · `해지 · 문의` · `해지한 달 · 그달 낙찰까지 청구`.
     계약 이용권의 끝 날짜(12개월, 운영자 갱신)는 고객 화면에 보이지 않는다 — 영업 말 "최소 기간 없음"과 부딪치지 않게.
-  - `이번 달` 카드: `낙찰 N건 · 낙찰 금액 합` · `청구 예정 · 부가세 별도`(상한·무료 반영, `낼 돈`보다 한 단계 작게) ·
+  - `이번 달` 카드: `낙찰 N건 · 낙찰 금액 합` · `청구 예정 · 부가세 별도`와 `부가세 포함`을 같은 크기로 나란히(상한·무료 반영, `낼 돈`보다 한 단계 작게) ·
     `확인 전` 줄이 있으면 그 옆에 값 하나를 더 둔다: `제외 요청 반영 시 · 47,850원`(빼는 금액이 아니라 결과 값) ·
     줄 표(마감일·학교·공고·사업장·드린 값·낙찰 금액·수수료 · 줄 끝 `청구 제외 요청`). 약정 사업장의 낙찰이지만 청구 대상이 아닌 것도 0원 줄로 보인다
     (`청구하지 않음 · 하한율 88%`·`청구하지 않음 · 값 없음`) — 낙찰 건수가 eaT의 내 낙찰과 같게. 청구하지 않는 줄은 낙찰 금액에 취소선을 긋지 않고 수수료 칸에 `0원`.
     줄 끝 동작은 `청구 제외 요청`(덜 띄는 링크)이다. 누르면 확인 한 번(제목 `청구 제외 요청`, 줄 `2월 육류 구입 · 신성유통`, 사유 하나 고르기 `낙찰 포기`·`계약 승계`·`우리 낙찰 아님`·`기타`(기본 선택 없음,
-    고르기 전에는 `요청`이 꺼짐), 단추 `요청`·`닫기`)을 거친다. 요청한 줄에는 `청구 제외 요청 · 확인 전`과 `되돌리기`가 붙고, 운영자가 받으면 `청구하지 않음 · 낙찰 포기`(고른 사유)가 된다.
-  - `청구서` 표: 달 · 청구 낙찰 건수(상세 머리의 `청구 M건`과 같은 정의, 늦게 온 낙찰 포함) · 합계 · 납기 · 상태(`납부 전`·`납기 지남`·`납부`·`무름`·`첫 달 무료`). 줄을 누르면 상세.
+    고르기 전에는 `요청`이 꺼짐, `기타`를 고르면 한 줄 입력 칸 `내용`), 단추 `요청`·`닫기`)을 거친다. 요청한 줄에는 `청구 제외 요청 · 확인 전`과 `되돌리기`가 붙고, 운영자가 받으면 `청구하지 않음 · 낙찰 포기`(고른 사유)가 된다.
+  - `청구서` 표: 달 · 청구 낙찰 건수(상세 머리의 `청구 M건`과 같은 정의, 늦게 온 낙찰 포함) · 남은 낼 돈(사업장 낼 돈의 합에서 입금·되돌림을 뺀 값, 합계가 아니라) · 납기 · 상태(`납부 전`·`납기 지남`·`납부`·`무름`·`첫 달 무료`). 줄을 누르면 상세.
 - **`사업장` 쪽 세금계산서 정보**: 등록 사업장마다 상호·대표자·주소·업태·종목·받는 이메일 칸(`upsertMyBillingProfile`). 비어 있으면 그 사업장 줄에 `세금계산서 정보 · 입력 전`.
-  비어 있어도 청구서는 나가고, 그 사업장의 세금계산서만 채워질 때까지 미룬다(청구서 사업장별 표의 발행일 칸에 `세금계산서 정보 · 입력 전`, 누르면 이 칸으로).
+  약정 사업자로 넣을 때 운영자가 이 정보를 함께 받아 채운다(빈 칸이 있으면 `createBillingAgreement`가 거절하고, 발행도 막는다). 그래서 청구서는 늘 세금계산서와 함께 나간다
+  — 계산서 없이 낼 돈부터 보이는 일이 없다.
 - **청구서 상세**
-  - 금액 묶음: 공급가액 · 부가세 · 합계 · 납기, 되돌림·넘김이 있는 달만 `되돌림 −N원`·`다음 달로 넘김 N원`을 더해 낼 돈과 맞게.
-  - **사업장별 표(입금 묶음)**: 사업장 · 공급가액 · 부가세 · 되돌림(있는 달만 열이 생긴다) · 낼 돈 · 입금자명 · 세금계산서 발행일 · 승인번호. 그 위에 입금 계좌(복사 단추).
+  - 머리 금액: `낼 돈 합`(사업장별 낼 돈의 합) · 납기 두 값만. 공급가액·부가세·되돌림·넘김은 사업장 표와 사업장 계산 묶음에만 둔다(부호가 섞여 합이 안 맞아 보이지 않게).
+  - **사업장별 표(입금 묶음)**: 사업장 · 공급가액 · 부가세 · 되돌림(있는 달만 열이 생긴다) · 낼 돈 · 입금자명 · 세금계산서 발행일 · 승인번호(되돌림이 있는 사업장은 그 아래 `수정 · 5월 청구서 · 승인번호`). 그 위에 입금 계좌(복사 단추).
     입금자명은 그 사업장 상호다. 되돌림은 그 사업장 안에서만 빼고 사업장끼리 섞지 않는다. 낼 돈이 0 아래면 `0원 · 다음 달로 넘김 N원`.
   - 머리: `낙찰 N건 · 청구 M건`(제외 줄이 있으면 둘이 다르다), 늦게 온 낙찰이 있으면 그 건수도 낙찰 건수에 든다. 되돌림이 있으면 `· 되돌림 K건`.
   - 줄 표: 마감일 · 학교 · 공고 · 사업장 · **드린 값**(§2-3, 기초금액 대비 %. 장부에 없으면 `—`) · 낙찰 금액 · 비고.
     **줄을 펼치면 그 공고의 결과 요약**(하한선 · 넣은 값 · 드린 값 · 2등 업체 · 2등 값 — 낙찰한 줄이라 1등은 내 사업장이므로 2등을 보인다)이 보인다. 이용권이 없어도 자기 청구서의 요약은 열린다.
     이용권이 있으면 요약 아래 `결과` 쪽 공고 상세 링크를 둔다. 청구 규칙은 넣은 값을 보지 않지만, "원래 딸 공고였나"를 사장님이 스스로 따질 길은 연다.
     발행된 청구서의 줄에도 줄 끝 `청구 제외 요청`이 있다(같은 확인 창). 받아들여지면 그 줄이 되돌림이 된다(§2-5·8).
-    비고 낱말: `청구하지 않음 · 낙찰 포기` · `청구하지 않음 · 계약 승계` · `청구하지 않음 · 확인 오류` · `청구하지 않음 · 값 없음` · `청구하지 않음`(기타). 상한으로 깎인 줄은 비고 `한 달 최대`. 운영자 메모 원문은 보이지 않는다.
+    비고 낱말: `청구하지 않음 · 낙찰 포기` · `청구하지 않음 · 계약 승계` · `청구하지 않음 · 우리 낙찰 아님` · `청구하지 않음 · 값 없음` · `청구하지 않음`(기타). 상한으로 깎인 줄은 비고 `한 달 최대`. 운영자 메모 원문은 보이지 않는다.
   - **계산은 사업장마다 한 묶음**: `사업장 · 낙찰 금액 합` → `× 0.5%` → `첫 달 무료 −N원`(있을 때) → `한 달 최대 −N원`(상한에 닿아 깎인 그 사업장 줄의 합) →
     그 사업장 공급가액 → `부가세` → `되돌림 · N월 청구서 −N원`(세액 차이 포함, 있을 때, 누르면 원래 청구서) → `넘어온 몫`(있을 때) → 그 사업장 낼 돈. 입금 표의 사업장 이름을 누르면 그 묶음으로 간다.
-  - 늦게 확인된 지난 달 낙찰은 이번 청구서의 보통 낙찰 줄이고, 마감일이 지난 달이며 비고가 `늦게 온 낙찰`이다. 금액은 그 달 상한 안에서 매긴다.
+  - 늦게 확인된 지난 달 낙찰은 이번 청구서의 보통 낙찰 줄이고, 마감일이 지난 달이며 비고가 `N월 마감분`이다(늦은 것이 우리 확인이라 사장님 낙찰이 늦은 것처럼 읽히지 않게). 금액은 그 달 상한 안에서 매긴다.
   - `되돌림` 줄은 원래 청구서 달과 이유 낱말을 붙인다: `12월 청구 되돌림 · 낙찰 포기` · `· 낙찰 바뀜` · `· 금액 바뀜`. 누르면 원래 청구서로 간다.
 - **`이용권 없음`**: `요금`(`낙찰 금액의 0.5% · 사업장 모두 합쳐 한 달 최대 200,000원 · 부가세 별도 · 첫 달 무료`)·`문의` 두 줄(PDR-0016 결정 8).
   **`이용권 만료`**: `만료일`(기간이 끝남) 또는 `해지일`(미납 해지) · 요금(`첫 달 무료`를 뺀 꼴) · 해지일 옆에 해지 기준 청구서(`1월 청구서 미납`) · 납부 전 청구서 전부를 청구서마다 묶어(달·납기·사업장별 낼 돈·입금자명, 누르면 상세) — 사업장별로 두 달을
-  합치지 않는다(한 번에 보낸 돈을 달마다 나누는 일이 안 생기게) · 입금 계좌(복사) · 문의.
+  합치지 않는다(한 번에 보낸 돈을 달마다 나누는 일이 안 생기게) · 이미 마감했지만 아직 청구서가 없는 달이 있으면 `남은 청구 · 3월` · 입금 계좌(복사) · 문의.
   이용권이 없는 계정의 사이트는 `내 계정`만 열린다(ADR 0089 결정 7). 그 틀 안의 블록이다.
 - 글 규칙: 라벨+값만, 금액은 원 단위 쉼표, 날짜는 `12-31`(올해 아니면 연도), 날짜·금액 칸은 고정폭 숫자.
 - **상태 사전에 더할 말**(구현 단위 4와 같은 변경에서 [`state-words.md`](../state-words.md)·`packages/state-words`에 넣는다):
   `bill.unpaid` 납부 전 · `bill.paid` 납부 · `bill.void` 무름 · `bill.first-month` 첫 달 무료 · `bill.line-excluded` 청구하지 않음(+ 이유 낱말 다섯) ·
-  `bill.line-late` 늦게 온 낙찰 · `bill.reversal` 되돌림 · `bill.carry` 넘어온 몫 · `bill.line-capped` 한 달 최대 · `bill.forfeit-requested` 청구 제외 요청 · 확인 전 · `bill.overdue` 납기 지남 · `bill.termination-scheduled` 해지 예정 · `billing-profile.missing` 세금계산서 정보 · 입력 전. `value.pass-waiting`의 꼴을 `요금`·`문의`로 바꾸고 "금액은 적지 않는다"(§3 105행)를
+  `bill.line-late` N월 마감분 · `bill.reversal` 되돌림 · `bill.carry` 넘어온 몫 · `bill.line-capped` 한 달 최대 · `bill.forfeit-requested` 청구 제외 요청 · 확인 전 · `bill.overdue` 납기 지남 · `bill.termination-scheduled` 해지 예정 · `billing-profile.missing` 세금계산서 정보 · 입력 전. `value.pass-waiting`의 꼴을 `요금`·`문의`로 바꾸고 "금액은 적지 않는다"(§3 105행)를
   "청구 금액은 청구서에만 적는다"로 고친다.
 
 운영자 화면은 #558이 소유한다. 필요한 동작: 고객 줄의 약정·청구 상태(`납부 전 N일`), 지난달 청구서 만들기, 초안 줄 훑기·제외·청구 제외 요청 받기·값 없음 줄 확인, `review` 줄 처리, 발행,
