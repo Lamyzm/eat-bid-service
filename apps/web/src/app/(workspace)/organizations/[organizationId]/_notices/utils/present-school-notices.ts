@@ -2,6 +2,7 @@
  * @module 책임: 학교의 지난 공고 표 한 줄(개찰일·공고명·기초금액·참여 수·낙찰 값과 낙찰 업체·하한선, 넣은 사업장마다 내 값·상태·
  * 낙찰과 차이)을 공고 묶음에서 만든다. 줄은 그 공고의 상세로 간다.
  */
+import { buildAuctionRoute, type AuctionRoute } from '@/routing/auction';
 import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 
 import {
@@ -43,7 +44,7 @@ export type SchoolOutcome =
 
 export interface SchoolNoticeLine {
   readonly auctionId: string;
-  readonly href: `/auctions/${string}`;
+  readonly href: AuctionRoute;
   /** `12월 4일`, 창의 마지막 해가 아니면 `2025년 12월 4일`이다. */
   readonly dateText: string;
   readonly weekday: string;
@@ -104,7 +105,7 @@ export function presentSchoolNotices(
     const day = `${openedOn.month}월 ${openedOn.day}일`;
     return {
       auctionId: auction.auctionId,
-      href: `/auctions/${encodeURIComponent(auction.auctionId)}`,
+      href: buildAuctionRoute({ auctionId: auction.auctionId }),
       dateText: openedOn.year === lastYear ? day : `${openedOn.year}년 ${day}`,
       weekday: WEEKDAYS[openedOn.dayOfWeek - 1] ?? '',
       title: row.title,

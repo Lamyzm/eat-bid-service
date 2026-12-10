@@ -59,7 +59,12 @@ describe('글자 대비(#305)', () => {
       ] as const) {
         for (const ground of ['--eb-panel', '--eb-surface', weak]) {
           const ratio = contrast(theme.get(ink) ?? '#ffffff', theme.get(ground) ?? '#ffffff');
-          expect({ selector, ink, ground, passes: ratio >= 4.5 }).toEqual({ selector, ink, ground, passes: true });
+          expect({ selector, ink, ground, passes: ratio >= 4.5 }).toEqual({
+            selector,
+            ink,
+            ground,
+            passes: true
+          });
         }
       }
     }

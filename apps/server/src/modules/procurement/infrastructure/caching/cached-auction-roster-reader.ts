@@ -5,12 +5,13 @@
  * application이 아니라 infrastructure에 있는 이유: 저장소를 실제로 읽는지는 조회 port의 성질이고 use case는
  * port 인터페이스만 안다. 재시도·시간 제한 같은 다른 장식자도 같은 자리에 둔다(ADR 0045 결정 4).
  */
-import { Temporal, minutes, toMilliseconds, type Clock, type ElapsedMilliseconds } from "@eatbid/domain";
+import { minutes, type Clock, type ElapsedMilliseconds } from "@eatbid/domain";
 import type {
   AuctionRosterQuery,
   AuctionRosterReader,
   AuctionRosterRecord,
 } from "../../application/auction-roster-reader";
+import { BoundedLifetimeCache } from "./bounded-lifetime-cache";
 
 /**
  * 명단은 개인 자료가 아니라 로그인한 사람이면 같은 값을 받는 공유 사실이므로 프로세스가 한 벌만 들고
@@ -29,34 +30,25 @@ const ENTRY_LIFETIME: ElapsedMilliseconds = minutes(15);
  */
 const MAX_ENTRIES = 500;
 
-interface CachedRoster {
-  readonly record: AuctionRosterRecord;
-  readonly expiresAt: Temporal.Instant;
-}
-
 export class CachedAuctionRosterReader implements AuctionRosterReader {
-  readonly #entries = new Map<string, CachedRoster>();
+  readonly #entries: BoundedLifetimeCache<AuctionRosterRecord>;
 
   constructor(
     private readonly source: AuctionRosterReader,
-    private readonly clock: Clock,
-    private readonly lifetime: ElapsedMilliseconds = ENTRY_LIFETIME,
-    private readonly maxEntries: number = MAX_ENTRIES,
-  ) {}
+    clock: Clock,
+    lifetime: ElapsedMilliseconds = ENTRY_LIFETIME,
+    maxEntries: number = MAX_ENTRIES,
+  ) {
+    this.#entries = new BoundedLifetimeCache(clock, lifetime, maxEntries);
+  }
 
   async find(query: AuctionRosterQuery): Promise<AuctionRosterRecord | null> {
     // 회차를 고정하지 않은 조회는 "지금의 최신"을 묻는 것이라 같은 질문이 같은 답을 뜻하지 않는다.
     if (query.revisionId === null) return this.source.find(query);
 
     const key = `${query.auctionId.toString(10)}:${query.revisionId.toString(10)}`;
-    const now = this.clock.now();
     const hit = this.#entries.get(key);
-    if (hit !== undefined && Temporal.Instant.compare(hit.expiresAt, now) > 0) {
-      // 다시 넣어 사용 순서를 최신으로 만든다. Map은 삽입 순서를 지키므로 이것이 곧 LRU 순서다.
-      this.#entries.delete(key);
-      this.#entries.set(key, hit);
-      return hit.record;
-    }
+    if (hit !== undefined) return hit;
 
     const record = await this.source.find(query);
     // 아직 발행되지 않은 회차를 "없음"으로 굳히지 않는다. 굳히면 발행 뒤에도 수명이 다할 때까지 없다.
@@ -64,20 +56,7 @@ export class CachedAuctionRosterReader implements AuctionRosterReader {
       this.#entries.delete(key);
       return null;
     }
-    this.#entries.delete(key);
-    this.#entries.set(key, {
-      record,
-      expiresAt: now.add({ milliseconds: toMilliseconds(this.lifetime) }),
-    });
-    this.#evictOverflow();
+    this.#entries.set(key, record);
     return record;
-  }
-
-  #evictOverflow(): void {
-    while (this.#entries.size > this.maxEntries) {
-      const oldest = this.#entries.keys().next();
-      if (oldest.done === true) return;
-      this.#entries.delete(oldest.value);
-    }
   }
 }

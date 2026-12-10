@@ -1,13 +1,26 @@
 /**
  * @module 책임: 로그인 없이 읽는 공개 화면(약관·방침)에 로고만 있는 위 머리와 바닥글을 둘러 업무 셸과 같은 폭·여백으로 세운다.
  *
- * 공개 화면은 세션을 읽지 않으므로 메뉴·계정 자리를 두지 않는다. 메뉴를 누르면 로그인으로 튕기는 링크를 보이지 않기 위해서다.
+ * 공개 화면은 세션을 읽지 않으므로 업무 메뉴·계정 자리를 두지 않는다. 메뉴를 누르면 로그인으로 튕기는 링크를 보이지 않기 위해서다.
+ * 랜딩(#478)처럼 같은 쪽 안의 자리로 가는 메뉴와 로그인 입구가 필요한 화면은 `headerExtra`로 로고 옆에 넣는다.
  */
+import type { ReactNode } from 'react';
+
 import { BrandLink } from './brand-link';
 import { SiteFooter } from './site-footer';
 import './workspace-layout.css';
 
-export function PublicShell({ children }: { readonly children: React.ReactNode }) {
+export function PublicShell({
+  children,
+  headerExtra,
+  footerNote
+}: {
+  readonly children: ReactNode;
+  /** 로고 오른쪽에 서는 머리 내용이다. 없으면 로고만 둔다. */
+  readonly headerExtra?: ReactNode;
+  /** 바닥글 마지막 줄 앞에 둘 한 줄이다. */
+  readonly footerNote?: ReactNode;
+}) {
   return (
     <div data-workspace-shell className='flex min-h-dvh flex-col bg-background'>
       <a
@@ -16,15 +29,27 @@ export function PublicShell({ children }: { readonly children: React.ReactNode }
       >
         본문으로 건너뛰기
       </a>
-      <header data-slot='workspace-header' className='border-b border-line bg-panel'>
-        <div data-slot='workspace-header-inner' className='flex h-full items-center px-4 sm:px-8'>
+      {/* 머리는 위에 붙는다. 긴 글(약관·랜딩)을 내려 읽다가도 로고와 메뉴로 바로 돌아가게 하려는 것이다. */}
+      <header
+        data-slot='workspace-header'
+        className='sticky top-0 z-30 border-b border-line bg-panel'
+      >
+        <div
+          data-slot='workspace-header-inner'
+          className='flex h-full items-center gap-6 px-4 sm:px-8 lg:gap-10'
+        >
           <BrandLink />
+          {headerExtra}
         </div>
       </header>
-      <main id='main-content' tabIndex={-1} className='flex-1 scroll-mt-17 outline-none'>
+      <main
+        id='main-content'
+        tabIndex={-1}
+        className='flex-1 scroll-mt-18 outline-none [&_[id]]:scroll-mt-18'
+      >
         {children}
       </main>
-      <SiteFooter />
+      <SiteFooter note={footerNote} />
     </div>
   );
 }
