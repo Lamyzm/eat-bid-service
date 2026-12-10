@@ -43,8 +43,20 @@ function walkFiles(directory, accept) {
   return out.sort(codePointCompare);
 }
 
+// 첫 방문 랜딩의 표시용 큰 제목은 디자이너가 줄 위치를 정하는 관례라 `<br>`을 허용한다(총괄 승인, #569). 그 경로의 표제 요소 안만 빼고 업무 화면은 그대로 본다.
+const DISPLAY_HEADING_BREAK_OWNER = /^apps\/web\/src\/app\/\(landing\)\//;
+const DISPLAY_HEADINGS = new Set(["h1", "h2", "h3", "LandingTitle"]);
+
+/** `<br>`을 감싼 가장 가까운 JSX 요소의 이름이다. 표제 안의 줄 나눔인지 가를 때만 쓴다. */
+function enclosingJsxTag(node, sourceFile) {
+  for (let current = node.parent; current; current = current.parent) {
+    if (ts.isJsxElement(current)) return current.openingElement.tagName.getText(sourceFile);
+  }
+  return undefined;
+}
+
 /** 사람이 쓴 글자값과, 폭을 재는 속성 접근·`<br>`·HTML 문자열 주입 자리를 모은다. 주석은 보지 않는다. */
-function scanTypeScript(file, text) {
+function scanTypeScript(file, text, { allowHeadingBreak = false } = {}) {
   const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const strings = [];
@@ -54,7 +66,9 @@ function scanTypeScript(file, text) {
   const visit = (node) => {
     if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node) || ts.isJsxText(node)) strings.push(node.text);
     if (ts.isPropertyAccessExpression(node) && MEASURE_PROPERTIES.has(node.name.text)) measures.add(node.name.text);
-    if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && node.tagName.getText(sourceFile) === "br") lineBreak = true;
+    if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && node.tagName.getText(sourceFile) === "br") {
+      if (!(allowHeadingBreak && DISPLAY_HEADINGS.has(enclosingJsxTag(node, sourceFile)))) lineBreak = true;
+    }
     if (ts.isJsxAttribute(node) && node.name.getText(sourceFile) === "dangerouslySetInnerHTML") innerHtml = true;
     if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && ["userScalable", "maximumScale"].includes(node.name.text)) strings.push(node.name.text);
     ts.forEachChild(node, visit);
@@ -73,7 +87,7 @@ export function layoutShellFindings(root, sourceRoot) {
     const isCss = file.endsWith(".css");
     const scanned = isCss
       ? { strings: [text.replace(/\/\*[\s\S]*?\*\//g, "")], measures: new Set(), lineBreak: false, innerHtml: false }
-      : scanTypeScript(file, text);
+      : scanTypeScript(file, text, { allowHeadingBreak: DISPLAY_HEADING_BREAK_OWNER.test(displayPath) });
     const has = (pattern) => scanned.strings.some((value) => pattern.test(value));
 
     if (has(VIEWPORT_HEIGHT)) add(LAYOUT_SHELL_RULES.VIEWPORT_HEIGHT_UNIT, displayPath, "화면 높이는 `min-h-dvh`(셸)·`h-dvh`(고정 셸)·`min-h-svh`(첫 화면 큰 덩이)로 씁니다. `100vh`·`h-screen`·`--vh`·머리 높이를 숫자로 뺀 `calc(100dvh - Npx)`는 주소창이 접힐 때 어긋납니다. 머리 높이는 `var(--workspace-header-height)`로 뺍니다.");

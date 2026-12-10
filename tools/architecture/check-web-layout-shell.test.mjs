@@ -122,6 +122,24 @@ test("JSX <br>과 루트 layout 밖의 HTML 문자열 주입을 잡는다", () =
   );
 });
 
+test("랜딩 경로의 표제 안 <br>만 허용하고 랜딩 본문과 업무 화면 표제의 <br>은 잡는다", () => {
+  withTree(
+    {
+      "apps/web/src/app/(landing)/hero.tsx": "export const H = () => <h1>첫 줄<br />둘째 줄</h1>;\n",
+      "apps/web/src/app/(landing)/how.tsx": "export const T = () => <LandingTitle id='t'>첫 줄<br />둘째 줄</LandingTitle>;\n",
+      "apps/web/src/app/(landing)/body.tsx": "export const B = () => <p>첫 줄<br />둘째 줄</p>;\n",
+      "apps/web/src/app/(workspace)/work/page.tsx": "export const W = () => <h1>첫 줄<br />둘째 줄</h1>;\n",
+    },
+    (root, sourceRoot) => {
+      const findings = layoutShellFindings(root, sourceRoot);
+      assert.deepEqual(rulesOf(findings, "apps/web/src/app/(landing)/hero.tsx"), []);
+      assert.deepEqual(rulesOf(findings, "apps/web/src/app/(landing)/how.tsx"), []);
+      assert.deepEqual(rulesOf(findings, "apps/web/src/app/(landing)/body.tsx"), [LAYOUT_SHELL_RULES.MANUAL_LINE_BREAK]);
+      assert.deepEqual(rulesOf(findings, "apps/web/src/app/(workspace)/work/page.tsx"), [LAYOUT_SHELL_RULES.MANUAL_LINE_BREAK]);
+    },
+  );
+});
+
 test("시험 파일과 fixture는 보지 않는다", () => {
   withTree(
     {
