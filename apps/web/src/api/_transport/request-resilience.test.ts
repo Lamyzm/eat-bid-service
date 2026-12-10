@@ -232,6 +232,6 @@ describe('전송 계층 시간 제한과 재시도', () => {
   });
 
   test('브라우저 조회 예산은 바깥 층 12초다', () => {
-    expect(transportResilience.browserRead.timeout).toBe(12_000);
+    expect(Number(transportResilience.browserRead.timeout)).toBe(12_000);
   });
 });

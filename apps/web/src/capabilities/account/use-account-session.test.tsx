@@ -72,7 +72,7 @@ function probe(serverSession?: CurrentSessionV1Response) {
   }
   // 전역 정책을 그대로 쓴다. staleTime이 0인 대역 client는 서버가 넘긴 답을 붙자마자 낡은 것으로 보아
   // "브라우저가 다시 묻지 않는다"를 증명하지 못한다.
-  const client = createQueryClient({ notify: () => undefined, report: () => undefined });
+  const client = createQueryClient({ report: () => undefined });
   const defaults = client.getDefaultOptions();
   client.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retry: false } });
   // 같은 element 참조를 다시 넘기면 React가 재렌더를 건너뛴다. 전환을 관측하려면 매번 새로 만든다.
