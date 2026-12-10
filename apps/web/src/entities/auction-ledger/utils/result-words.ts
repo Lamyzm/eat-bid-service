@@ -13,6 +13,6 @@ export const STATE_WORD: Readonly<Record<ResultState, string>> = {
 };
 
 export const NO_VALUE_WORD: Readonly<Record<'outside-pass' | 'not-computed', string>> = {
-  'outside-pass': '입금 확인 전',
+  'outside-pass': '이용권 없음',
   'not-computed': '계산 전'
 };

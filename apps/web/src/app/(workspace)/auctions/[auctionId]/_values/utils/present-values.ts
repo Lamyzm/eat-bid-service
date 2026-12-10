@@ -97,8 +97,8 @@ function eatbidCell(row: AuctionLedgerRowWire, phase: Phase): ValueCell {
 }
 
 /**
- * 개찰 전 값은 확장 패널과 같은 규칙으로 읽는다(apps/extension `answeredBody`): 학습 값과 물러선 값은 값, 그 공고가 값을 만들지 않거나
- * 열린 공고에서 못 찾으면 `계산 전`, 값을 받지 않는 사업장이면 `입금 확인 전`이다. 권한이 없는 계정도 값을 받지 않는 사업장이다.
+ * 개찰 전 값은 확장 패널과 같은 규칙으로 읽는다(apps/extension `answeredBody`): 서버가 고른 값은 값, 그 공고가 값을 만들지 않거나
+ * 열린 공고에서 못 찾으면 `계산 전`, 값을 받지 않는 사업장이면 `이용권 없음`이다. 권한이 없는 계정도 값을 받지 않는 사업장이다.
  */
 function bidValueCell(read: BusinessBidValueRead | undefined): ValueCell {
   if (read === undefined || read.kind === 'not-found') return { kind: 'unknown' };
@@ -107,8 +107,10 @@ function bidValueCell(read: BusinessBidValueRead | undefined): ValueCell {
   if (response.state === 'auction-not-found') return { kind: 'none', reason: 'not-computed' };
   if (response.state === 'business-not-enabled') return { kind: 'none', reason: 'outside-pass' };
   const cell = response.value;
-  if (cell === null || cell.state === 'not-applicable')
-    return { kind: 'none', reason: 'not-computed' };
+  // 넣을 공고와 같은 값 칸(#533)이다. 이용권이 없으면 이용권 밖, 그 밖의 값 없음은 계산 전이다.
+  if (response.state === 'valued' && cell?.state === 'no-pass')
+    return { kind: 'none', reason: 'outside-pass' };
+  if (cell === null || !('position' in cell)) return { kind: 'none', reason: 'not-computed' };
   return {
     kind: 'value',
     rate: shownRate(cell.position.baseRelativeRate.value),

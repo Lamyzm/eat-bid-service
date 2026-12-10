@@ -467,11 +467,13 @@ jobs:
         # 보장)은 이 config에서만 조건이 참이 된다. "next build가 필요해 비싸다"고 가정했지만 실측하니
         # 로컬에서 46초(다른 무거운 e2e와 동시 실행 중에도 Playwright 리포트 40.0초)라 게이트에 넣는다.
         run: pnpm --filter @eatbid/web test:e2e:cache
-      - name: 인증 경계 검증(계정 격리·위조 요청 거부·로그아웃 세션 무효화)
+      - name: 인증 경계 검증(계정 격리·위조 요청 거부·로그아웃 세션 무효화)과 새 업체 한 바퀴
         # EAT-158: account-setup.spec.ts를 실제 migration DB·실제 Nest·실제 서명 세션 위에서 돌리는
         # 유일한 경로다(ADR 0032 경계). apps/server/fixtures/disposable-database.fixture.ts가 docker
         # run으로 자기 PostgreSQL container를 직접 띄우고 정리하므로 이 job에 별도 services: 컨테이너를
         # 붙일 필요가 없다. ubuntu-latest에 이미 있는 Docker만 있으면 된다.
+        # #530: 같은 harness가 새 업체 한 바퀴(가입→운영자 지역·이용권→넣을 공고 값→확장 값)를 이어서 돈다. 확장을 이 Nest에 붙여
+        # 다시 빌드해 가짜 eaT로 확인하므로 별도 job·컨테이너가 없다. 로컬 실측 +25초(55→80초).
         run: pnpm --filter @eatbid/web test:e2e:auth
       # 실패한 브라우저 검증은 locator 한 줄만 남기고 사라졌다. 2026-09-12에 같은 실패를 두고 로컬은
       # 초록이고 CI는 빨간 상태였는데, 화면이 그 순간 무엇이었는지 볼 방법이 없어 코드로 역추적해야 했다.
@@ -481,7 +483,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: browser-failure-evidence
-          path: apps/web/test-results
+          path: |
+            apps/web/test-results
+            apps/extension/test-results/journey
           retention-days: 14
           if-no-files-found: ignore
 

@@ -64,8 +64,11 @@ export function createServerClient(siteOrigin: string, fetchImpl: Fetch, extensi
     session: () => send(sessionV1Operations.getCurrentSession.buildPath({ path: undefined })),
     // 패널 머리에 업체 이름을 보이려고 원본 업체명을 함께 받는다. eaT 화면에서 이름을 못 읽은 때만 쓴다.
     businesses: () => send(meV1Operations.listMyBusinesses.buildPath({ path: undefined, query: { include: 'supplier-label' } })),
-    bidValue: (businessId, bidNo) =>
-      send(myBusinessBidValueV1Operations.getMyBusinessBidValue.buildPath({ path: { businessId }, query: { bidNo } })),
+    // 값 칸을 넣을 공고와 같은 판정(`valued`)으로 받는다(#533). 옛 server는 이 query에 400을 내므로 server 배포 뒤의 확장만 보낸다.
+    bidValue: (businessId, bidNo) => send(myBusinessBidValueV1Operations.getMyBusinessBidValue.buildPath({
+      path: { businessId },
+      query: { bidNo, include: 'business-value' },
+    })),
     recordEatObservation: (businessId, observation) => send(
       myBusinessEatObservationV1Operations.recordMyBusinessEatObservation.buildPath({ path: { businessId }, query: undefined }),
       observation,
