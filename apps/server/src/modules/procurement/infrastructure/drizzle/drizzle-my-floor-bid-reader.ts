@@ -67,6 +67,20 @@ export class DrizzleMyFloorBidReader implements MyFloorBidReader, MyFloorRegionR
          where candidate.auction_attempt_id in (select mine.auction_attempt_id from mine)
            and bid.bid_rate >= candidate.floor_rate and bid.bid_rate < 200
          group by 1, 2
+      ), bidder_count as (
+        select best.auction_attempt_id, count(*) as valid_bidder_count
+          from best
+         group by 1
+      ), lower_count as (
+        -- 내 투찰 줄마다 best를 다시 훑던 상관 부분질의는 운영에서 줄 850개 × best 1.6만 행으로 1.3초였다(#578). 회차로 한 번
+        -- 조인해 센다. 회차 하나에 revision이 하나라 (회차, 명단 순번)이 내 투찰 줄 하나를 가리킨다.
+        select mine.auction_attempt_id, mine.roster_ordinal, count(best.supplier_party_id) as lower_bidder_count
+          from mine
+          left join best
+            on best.auction_attempt_id = mine.auction_attempt_id
+           and best.supplier_party_id <> mine.supplier_party_id
+           and best.rate < mine.bid_rate
+         group by 1, 2
       ), party_name as (
         select party.supplier_party_id, ${supplierPartyLabelSql(sql`party.supplier_party_id`)} as name
           from (select distinct mine.supplier_party_id from mine) party
@@ -74,13 +88,13 @@ export class DrizzleMyFloorBidReader implements MyFloorBidReader, MyFloorRegionR
       select mine.auction_attempt_id, mine.supplier_party_id, party_name.name as supplier_name,
              round(mine.bid_rate * mine.planned_amount / mine.base_amount, 4)::text as rate,
              mine.bid_rate >= mine.floor_rate as valid,
-             (select count(*) from best where best.auction_attempt_id = mine.auction_attempt_id) as valid_bidder_count,
-             (select count(*) from best
-               where best.auction_attempt_id = mine.auction_attempt_id
-                 and best.supplier_party_id <> mine.supplier_party_id
-                 and best.rate < mine.bid_rate) + 1 as rank,
+             coalesce(bidder_count.valid_bidder_count, 0) as valid_bidder_count,
+             lower_count.lower_bidder_count + 1 as rank,
              coalesce(mine.winner_supplier_party_id = mine.supplier_party_id, false) as won
         from mine
+        join lower_count
+          on lower_count.auction_attempt_id = mine.auction_attempt_id and lower_count.roster_ordinal = mine.roster_ordinal
+        left join bidder_count on bidder_count.auction_attempt_id = mine.auction_attempt_id
         left join party_name on party_name.supplier_party_id = mine.supplier_party_id
        order by mine.opened_at, mine.auction_attempt_id, mine.roster_ordinal`);
     const rows = Array.isArray(result) ? result as readonly BidRow[] : [];

@@ -1,0 +1,1 @@
+CREATE INDEX "org_round_summary_build_sigungu_floor_opened_idx" ON "mart"."org_round_summary" ("build_id","region_sigungu_code_value_id","floor_rate","opened_at");
