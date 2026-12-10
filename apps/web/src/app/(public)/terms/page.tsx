@@ -21,7 +21,7 @@ const EFFECTIVE_DATE = '2026년 12월 10일';
 
 export default function TermsPage() {
   return (
-    <PageFrame labelledBy='terms-title' slot='terms'>
+    <PageFrame width='narrow' labelledBy='terms-title' slot='terms'>
       <PageHeader id='terms-title' title='이용약관' aside={`시행 ${EFFECTIVE_DATE}`} />
 
       <div className='grid gap-8 text-body text-ink-2'>
