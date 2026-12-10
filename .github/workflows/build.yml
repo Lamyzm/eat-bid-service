@@ -687,8 +687,9 @@ jobs:
     # 되돌리지 않는다(ADR 0082) — 마이그레이션은 되돌릴 수 없고, 되감기는 되돌리는 PR로 한다(ADR 0081 결정 4).
     needs: [preflight, promote]
     runs-on: ubuntu-latest
-    # 반영 마감 25분(Argo polling 3분 + 롤아웃) + 화면 확인 1분 미만.
-    timeout-minutes: 35
+    # 반영 마감은 25분(Argo polling 3분 + 롤아웃)이고, 마이그레이션이 든 릴리스는 85분이다. migration Job이 잠금 재시도로
+    # 55분까지 기다리고 Job 시한이 65분이라(ADR 0091) 25분이면 백업과 겹친 정상 반영을 실패로 알린다. 화면 확인은 1분 미만.
+    timeout-minutes: 95
     permissions:
       contents: read
       issues: write
@@ -696,12 +697,26 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.preflight.outputs.release_commit }}
+          # 직전 릴리스 태그와 비교해 마이그레이션이 들었는지 본다.
+          fetch-depth: 0
+          fetch-tags: true
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "24.20.0"
+      - name: Choose the rollout deadline
+        id: rollout
+        run: |
+          set -euo pipefail
+          previous="$(git describe --tags --abbrev=0 --match 'release/v*' HEAD^ 2>/dev/null || true)"
+          if [ -n "$previous" ] && git diff --quiet "$previous" HEAD -- packages/db/drizzle; then
+            echo "minutes=25" >> "$GITHUB_OUTPUT"
+          else
+            echo "minutes=85" >> "$GITHUB_OUTPUT"
+          fi
       - name: Wait for the release on production and probe key pages and APIs
         env:
           GH_TOKEN: ${{ github.token }}
           EATBID_RELEASE_COMMIT: ${{ needs.preflight.outputs.release_commit }}
           EATBID_RELEASE_VERSION: ${{ github.ref_name }}
+          EATBID_ROLLOUT_DEADLINE_MINUTES: ${{ steps.rollout.outputs.minutes }}
         run: node tools/agent-workflow/post-deploy-check.mjs
