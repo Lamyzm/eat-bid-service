@@ -6,6 +6,9 @@ import { getOperatorCustomerFromServer } from '@/api/operator/server';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 import { CustomerScreen } from './_customer/components/customer-screen';
 import { CustomerScreenSkeleton } from './_components/customer-screen-skeleton';
+import { constructMetadata } from '@/shell/site/metadata';
+
+export const metadata = constructMetadata({ title: '고객' });
 
 type Props = PageProps<'/admin/customers/[workspaceId]'>;
 

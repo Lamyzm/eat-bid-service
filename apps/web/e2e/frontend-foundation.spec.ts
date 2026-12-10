@@ -163,3 +163,32 @@ test('글꼴은 저장소의 Pretendard 파일로 그린다(#305)', async ({ pag
   expect(loaded).toEqual({ check: true, faces: expect.any(Number), external: false });
   expect(loaded.faces).toBeGreaterThan(0);
 });
+
+test('탭 제목은 화면 이름 뒤에 사이트 이름을 붙이고 화면을 옮겨도 title 요소는 하나다(#569)', async ({
+  page
+}) => {
+  await page.goto('/terms');
+  await expect(page).toHaveTitle('이용약관 | eatbid');
+  await page.getByRole('contentinfo').getByRole('link', { name: '개인정보처리방침' }).click();
+  await expect(page).toHaveTitle('개인정보처리방침 | eatbid');
+  expect(await page.locator('title').count()).toBe(1);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'https://eatbid.net/privacy'
+  );
+  // 공개 화면은 공유 카드를 새로 지어 루트 그림을 물려받지 못하므로, 그림 주소를 직접 단다.
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    /^https:\/\/eatbid\.net\/opengraph-image/
+  );
+});
+
+test('업무 화면도 저마다 탭 제목을 내고 루트의 공유 그림은 그대로 물려받는다(#569)', async ({ page }) => {
+  await page.goto(`/auctions/${SUCCESS_AUCTION_ID}`);
+  await expect(page).toHaveTitle('공고 | eatbid');
+  // 업무 화면은 제목만 내므로 루트의 공유 그림이 그대로 남는다.
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    /\/opengraph-image/
+  );
+});

@@ -11,6 +11,7 @@ import { kindFolderFindings, kindFolderMismatches } from "./folder-layout.mjs";
 import { isDomLibrarySymbol, isGlobalFetchCall } from "./global-fetch-analysis.mjs";
 import { importGraphFindings } from "./import-graph.mjs";
 import { layoutShellFindings } from "./layout-shell.mjs";
+import { metadataOwnerFindings } from "./metadata-owner.mjs";
 import {
   BASELINED_RULES,
   CHANGE_SCOPED_RULES,
@@ -505,6 +506,7 @@ export async function inspectWebBoundaries({ repoRoot, sourceRoot, changedPaths,
   findings.push(...folderFindings(root, source, edges));
   findings.push(...designTokenFindings(root, source));
   findings.push(...layoutShellFindings(root, source));
+  findings.push(...metadataOwnerFindings(root, source));
   findings.sort((left, right) => codePointCompare(`${left.rule}\0${left.path}\0${left.kind}\0${left.reason}`, `${right.rule}\0${right.path}\0${right.kind}\0${right.reason}`));
   const waiverResult = applyWaivers({ findings: findings.filter((item) => !ALL_BASELINED_RULES.has(item.rule)), sources });
   const skipped = [];
