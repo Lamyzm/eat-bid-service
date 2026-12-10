@@ -33,7 +33,7 @@ review_trigger: adr-0095-accepted-or-first-billing-issue-opened
 - 청구 행동의 기록은 이 표들 자체다(행을 지우지 않는다). `app.operator_event`는 알림 outbox라 여기에 쓰지 않는다.
 - 이용권: 발급 사유 `contract`는 `account_pass_reason_known`과 `account_pass_event_reason_matches_kind`의 발급·연장 분기에, 해지 사유 `unpaid`는 그 check의 해지 분기에 같은 마이그레이션에서 더한다.
 - 청구 줄이 판정에 쓴 약정 줄·약정 사업자 줄은 취소를 막는다(끝만 정한다). 판정은 이용권을 읽지 않는다.
-- 쓴 뒤 바뀌는 열은 넷뿐이다: `billing_charge.reversed_at`(되돌림 transaction에서만), `applied_to_statement_id`·`billing_carry.to_statement_id`(발행 때 적고 무를 때만 비움),
+- `billing_charge`·`billing_carry`에서 쓴 뒤 바뀌는 열은 넷뿐이다(상태·승인번호처럼 원래 바뀌는 열을 가진 다른 표는 이 말의 범위 밖): `billing_charge.reversed_at`(되돌림 transaction에서만), `applied_to_statement_id`·`billing_carry.to_statement_id`(발행 때 적고 무를 때만 비움),
   `billing_carry.canceled_at`(나온 청구서를 무를 때만).
 
 ## 2. 청구 계산 (`billing-r1`, ADR 0095 결정 3~5)
@@ -43,8 +43,8 @@ review_trigger: adr-0095-accepted-or-first-billing-issue-opened
 1. **대상 낙찰:** 최신 개정본의 `award_decision`이 낙찰 × 같은 개정본 `auction_revision.floor_rate` = 90.000 × 낙찰 업체의 사업자번호가 마감 시각 또는 근거 장부 줄의 `first_served_at`에 그 계정의 살아 있는 약정 사업자(`billing_agreement_firm` → `billing_profile.business_number`) ×
    `award_decision` 상태 코드가 `billing-r1`의 낙찰 확정 목록(단위 0에서 정함) 안 ×
    (값 계산 대상 view와 같은 사업자번호→업체 대조, 등록 여부와 이용권은 보지 않음 — 등록 해지나 다른 계정으로 빠져나가지 않게) × 3의 장부 줄이 있음 ×
-   (계정, 회차, 지금 낙찰 업체)에 `active` 제외 없음. 판정에 쓴 약정 사업자 줄의 약정이 그 줄의 요율·상한·방식을 정한다. 두 계정이 함께 대상이면
-   마감 시각에 약정 사업자인 계정이 우선, 둘 다 장부 시각으로만이면 `review`.
+   (계정, 회차, 지금 낙찰 업체)에 `active` 제외 없음. 판정에 쓴 약정 사업자 줄의 약정이 그 줄의 요율·상한·방식을 정한다. 후보 줄이 둘 이상이면(다른 계정이든 같은
+   계정의 다른 약정이든) 마감 시각에 살아 있는 줄이 우선, 장부 시각으로만 후보인 줄이 둘 이상이면 `review`.
 2. **운영자 확인(`review` 메모 줄):** `deadline_at`·`floor_rate`가 빈 회차, 사업자번호 하나가 eaT 업체 둘에 대조됨, 제외된 회차의 낙찰 업체가 바뀜, 이미 청구한 회차인데 최신 개정본에 낙찰 행이
    없거나 마감·하한율이 비게 됨. 이 경우 청구 줄을 만들지도 되돌리지도 않는다.
 3. **장부·드린 값:** 그 회차의 청구 계정 `app.bid_display_record` 줄 가운데 업체 = 낙찰 업체이거나 빈 줄이고 `first_served_at` < 마감인 줄을 본다.
@@ -97,14 +97,14 @@ review_trigger: adr-0095-accepted-or-first-billing-issue-opened
 | `getMyBillingSummary` | 고객 | 지금 약정 한 줄(요율·상한·첫 달 무료 끝), 이번 달 진행 중 대상 낙찰 줄과 예상 금액, 지난 청구서 목록(달·합계·상태) |
 | `getMyBillingStatement` | 고객 | 청구서 한 장(이용권 없이도, 줄마다 공고 결과 요약 포함): 금액, 줄(운영자 메모 빼고 제외 줄은 `청구하지 않음`), 입금 계좌, 세금계산서 승인번호 |
 | `upsertMyBillingProfile` | 고객 | 세금계산서 받는 정보(상호·대표자·주소·업태·종목·이메일). 그 번호가 지금 자기 계정의 살아 있는 약정 사업자일 때만(남의 계정이 덮어쓰지 못하게), 그 밖은 운영자 |
-| `getOperatorBillingAgreement` · `createBillingAgreement` · `endBillingAgreement` · `cancelBillingAgreement` | 운영자 | 약정 보기·만들기(가격표 기본값과 약정 사업자. 살아 있는 `payment` 이용권 기간과 겹치면 거절, `free_until`은 그 계정에 약정 줄이 하나도 없을 때만)·끝 정하기(지금 이후의 달 첫날만, 사업자 줄도 같은 끝으로 함께; 과거로는 사유를 적는 정정으로만)·약정 사업자 빼기(운영자만, 끝 규칙 같음)·청구 줄이 없는 줄 무르기(`FOR UPDATE`로 잠그고 확인). 반대로 ADR 0089의 `payment` 발급·연장은 살아 있는 약정 기간과 겹치면 거절 |
+| `getOperatorBillingAgreement` · `createBillingAgreement` · `endBillingAgreement` · `cancelBillingAgreement` | 운영자 | 약정 보기·만들기(가격표 기본값과 약정 사업자. `contract`가 아닌 살아 있는 이용권과 겹치면 거절, 시작은 지금 이후, `free_until`은 그 계정에 약정 줄이 하나도 없을 때만이고 넣는 약정 사업자 번호가 다른 계정 약정에 든 적이 없을 때만(사업자를 더할 때도 같은 확인))·끝 정하기(지금 이후의 달 첫날만, 사업자 줄도 같은 끝으로 함께; 과거로는 사유를 적는 정정으로만)·약정 사업자 빼기(운영자만, 끝 규칙 같음)·청구 줄이 없는 줄 무르기(`FOR UPDATE`로 잠그고 확인). 반대로 ADR 0089의 `payment` 발급·연장은 살아 있는 약정 기간과 겹치면 거절 |
 | `createBillingStatementDrafts` | 운영자 | 지난달 청구서 초안을 만든다. 살아 있는 청구 줄 전부를 다시 판정하고, 대상은 약정이 걸린 계정 + 청구 줄이 아직 없는 대상 낙찰이 있는 계정 + 다시 판정이 달라진 줄이 있는 계정 + 넘김이 남은 계정. 다시 누르면 `draft`만 다시 계산 |
 | `requestMyBillingExclusion` · `withdrawMyBillingExclusion` | 고객 | 그 회차의 살아 있는 청구 줄이나 초안 대상이 자기 계정일 때만(청구 전·청구 뒤 모두) `requested` 제외(사유 `forfeited`·`succeeded`·`observation_error`·`other`)를 남기기·`requested`일 때 되돌리기(화면 말 `청구 제외 요청`) |
 | `createBillingExclusion` · `decideBillingExclusion` · `cancelBillingExclusion` | 운영자 | 회차 제외(사유 코드 필수)·고객 알림 받기/물리기·무르기. 다음 계산부터 모든 달에 적용 |
-| `includeBillingAward` · `decideBillingReview` | 운영자 | `값 없음`으로 빠진 낙찰을 청구로 돌리기(사유 필수), 운영자 확인 줄을 청구하기/안 하기로 결정((계정, 회차, 업체)의 `review` 행) |
+| `includeBillingAward` · `decideBillingReview` | 운영자 | `값 없음`으로 빠진 낙찰을 청구로 돌리기(사유 필수), 운영자 확인 줄을 청구하기/안 하기로 결정((계정, 회차, 업체)의 `review` 행). 청구하기는 두 경우 모두 청구 줄에 `included_by_principal_id`를 남기고 근거 장부 줄은 청구 계정 것만(없으면 비움). 마감이 빈 회차는 청구하기를 막는다 |
 | `reverseBillingCharge` | 운영자 | 확인 줄을 보고 청구 줄 하나를 손으로 되돌리기(사유 필수) |
 | `recordBillingRefund` | 운영자 | 약정이 끝난 계정에 계좌로 보낸 돈 기록 |
-| `issueBillingStatement` · `voidBillingStatement` | 운영자 | 발행(앞 달 초안이 남으면 막음. 판정에 쓴 약정·약정 사업자 줄을 `FOR SHARE`. 공급가액 0원 사업자에게는 세금계산서를 내지 않음), 세금계산서·입금 전이면 무르기(청구 줄마다 `statement_voided` 되돌림 줄, 넘어온 되돌림·넘김의 받는 청구서를 비움, 상한 다시 매기기 없음) |
+| `issueBillingStatement` · `voidBillingStatement` | 운영자 | 발행(앞 달 초안이 남으면 막음. 판정에 쓴 약정·약정 사업자 줄을 `FOR SHARE`. 공급가액 0원 사업자에게는 세금계산서를 내지 않음), 승인번호 있는 세금계산서·입금 전이면 무르기(아직 안 되돌린 청구 줄마다 `statement_voided` 되돌림 줄, 그 청구서 줄을 되돌린 즉시 되돌림은 그대로 닫힘, 다른 청구서에서 넘어온 되돌림·넘김만 받는 청구서를 비움, 나간 넘김 닫기, 승인 전 계산서 행 닫기, 상한 다시 매기기 없음) |
 | `recordBillingPayment` · `cancelBillingPayment` | 운영자 | 사업장별 입금 맞추기(금액·입금자·입금일), 오늘 기록한 줄 무르기(넘김에 쓰인 입금은 무르지 못함) |
 | `recordBillingTaxInvoice` | 운영자 | 사업장별 홈택스 승인번호 기록(1단계), 수정세금계산서 포함 |
 | `receivePaymentWebhook` | 포트원(2단계) | 서명 검증 → 포트원 API 재조회 → 금액 대조 → `billing_payment` 한 줄 |
