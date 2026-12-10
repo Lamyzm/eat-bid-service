@@ -11,7 +11,11 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-import { RETURN_PATH_HEADER, loginRouteWithReturn } from '@/shell/auth/return-path';
+import {
+  DEFAULT_RETURN_PATH,
+  RETURN_PATH_HEADER,
+  loginRouteWithReturn
+} from '@/shell/auth/return-path';
 import { hasProviderSessionCookie } from '@/shell/auth/session-cookie';
 import { INDEXABLE_SCREEN_PATHS } from '@/shell/site/public-paths';
 
@@ -39,6 +43,13 @@ const NON_SCREEN_PREFIXES = [
  * 가입 전에 읽혀야 한다(#486). 나머지는 전부 막는다. 열 것을 적는 목록이라 새 업무 route가 기본으로 공개되지 않는다.
  */
 const OPEN_SCREEN_PREFIXES = ['/login', '/setup', '/privacy', '/terms'] as const;
+
+/**
+ * 첫 방문 랜딩(#478)이다. 다른 화면과 달리 접두사가 아니라 정확히 `/` 하나만 연다 — 접두사로 열면 모든 주소가 공개된다.
+ * 세션 쿠키가 있으면 랜딩 대신 결과 화면으로 보낸다. 이미 쓰는 사람이 로고를 눌러 홍보 글로 돌아가지 않게 하려는 것이고,
+ * 쿠키가 만료됐다면 결과 화면의 게이트가 다시 로그인으로 보낸다.
+ */
+const LANDING_PATH = '/';
 
 function startsWithSegment(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
@@ -70,6 +81,14 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (NON_SCREEN_PREFIXES.some((prefix) => startsWithSegment(pathname, prefix))) {
     return NextResponse.next();
+  }
+  if (pathname === LANDING_PATH) {
+    return screenResponse(
+      pathname,
+      hasProviderSessionCookie(request.cookies)
+        ? NextResponse.redirect(new URL(DEFAULT_RETURN_PATH, request.url))
+        : NextResponse.next()
+    );
   }
   const path = screenPath(request.nextUrl);
   if (

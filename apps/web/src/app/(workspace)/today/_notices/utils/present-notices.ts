@@ -2,6 +2,7 @@
  * @module 책임: 고른 기간의 장부 줄을 공고 한 줄로 모은다 — 공고 사실(개찰일·기관·공고명·낙찰 값)과 사업장마다 내 값·
  * 상태·낙찰과 차이, eatbid 값과 그 상태 또는 값이 없던 까닭. 누른 사업장 칸이 있으면 그 상태의 공고만 남긴다.
  */
+import { buildAuctionRoute, type AuctionRoute } from '@/routing/auction';
 import { Temporal } from '@eatbid/domain';
 
 import {
@@ -31,7 +32,7 @@ export type EatbidCell =
 
 export interface NoticeLine {
   readonly auctionId: string;
-  readonly href: `/auctions/${string}`;
+  readonly href: AuctionRoute;
   /** 그날 첫 줄에만 있다. "12.7" 꼴이다. */
   readonly dayHead: { readonly date: string; readonly weekday: string } | null;
   /** 줄마다 화면 읽기용으로 붙이는 날짜다. */
@@ -86,7 +87,7 @@ function lineOf(
   const rows = businesses.map((business) => gathered.byBusiness.get(business.businessId));
   return {
     auctionId: gathered.auctionId,
-    href: `/auctions/${encodeURIComponent(gathered.auctionId)}`,
+    href: buildAuctionRoute({ auctionId: gathered.auctionId }),
     dayHead: day === previousDay ? null : { date: `${date.month}.${date.day}`, weekday },
     dayText: `${date.month}월 ${date.day}일${day === today ? ' 오늘' : ''}`,
     organization: gathered.row.organization.label ?? '기관 이름 모름',
