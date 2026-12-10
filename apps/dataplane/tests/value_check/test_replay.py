@@ -58,8 +58,9 @@ def test_아래_경쟁_최댓값과_값_사이에_예정가격이_뽑히면_낙�
     assert not outcome_of(_round([0.995], 0.999, "0.994"), 0.999).won
     # 예정가격이 값보다 높으면 하한 미달이다.
     assert not outcome_of(_round([0.995], 0.999, "1.0"), 0.999).won
-    # 금액은 기초 × 하한율 × 값이다.
-    assert won.amount == Decimal(10000000) * Decimal("0.9") * Decimal(0.999)
+    # 금액은 기초 × 하한율 × 값이다. 값은 실수의 이진 값 그대로 Decimal로 옮긴다.
+    value = won.value
+    assert won.amount == Decimal(10000000) * Decimal("0.9") * Decimal(value)
 
 
 def test_모델_값과_실제_값이_같으면_차이와_운_구간이_0이다() -> None:

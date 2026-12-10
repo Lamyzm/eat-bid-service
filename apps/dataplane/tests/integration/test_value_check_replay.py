@@ -29,8 +29,17 @@ _ticks = itertools.count()
 AS_OF = datetime(2026, 1, 15, 3, 0, tzinfo=UTC)
 
 
+# 모형 build는 활성 모형을 앞 활성 build보다 뒤 시각에만 넘긴다. 학습 맞춤 시험(2027-03~)이 같은 DB에서 먼저 모형을 올리므로
+# 보관 시험은 그보다 뒤 시각을 쓴다.
+MODEL_CLOCK_START = datetime(2027, 9, 1, tzinfo=UTC)
+
+
 def _tick() -> datetime:
     return AS_OF + timedelta(minutes=next(_ticks))
+
+
+def _model_tick() -> datetime:
+    return MODEL_CLOCK_START + timedelta(minutes=next(_ticks))
 
 
 @pytest.fixture
@@ -141,11 +150,13 @@ def test_대기_줄_하나를_재생해_12달_두_모델_줄을_올리고_다시
     rows = _scores(pipeline_services, result.build_id)
     assert len(rows) == result.row_count == 24
     november = [row for row in rows if row[1] == date(2025, 11, 1)]
-    # 그 달 업체가 낸 공고 하나다. B0는 직전 석 달 기억이 없어 못 내고, K2는 그 달 모형이 없다.
-    assert [(row[2], row[3], row[4]) for row in november] == [
-        ("b0", "below-memory-minimum", 1),
-        ("k2", "no-model", 1),
+    # 원본 고정 파일의 공고가 든 달이다. 같은 DB를 쓰는 다른 시험이 그 업체 공고를 더 올릴 수 있어 공고 수는 고정하지 않고
+    # 두 모델 줄이 같은 공고 집합을 센다는 것만 본다. B0는 직전 석 달 기억이 70건에 못 미쳐 못 내고, K2는 그 달 모형이 없다.
+    assert [(row[2], row[3]) for row in november] == [
+        ("b0", "below-memory-minimum"),
+        ("k2", "no-model"),
     ]
+    assert november[0][4] == november[1][4] >= 1
     assert Decimal(november[0][6]) > 0
     ((read_seconds, from_month, computed_in),) = fetch_all(
         pipeline_services,
@@ -242,7 +253,7 @@ def test_달별_모형을_보관해도_활성_모형은_그대로고_다시_보�
     """왜: 보관은 지난 달 K2 재생용이다. 활성 모형이 바뀌면 지금 고객 값이 바뀐다(ADR 0090 결정 6)."""
     _publish_latest(pipeline_services, order=next(_publication_order))
     learned = PsycopgLearnedPickStore(pipeline_services.connection, migrated_db.connect)
-    at = _tick()
+    at = _model_tick()
     imported = import_learned_pick_model(
         pipeline_services.connection,
         learned,
@@ -256,7 +267,7 @@ def test_달별_모형을_보관해도_활성_모형은_그대로고_다시_보�
     assert imported.build_id in active_before
 
     models = archived_models()[:2]
-    at = _tick()
+    at = _model_tick()
     first = archive_value_check_models(
         pipeline_services.connection,
         learned,
@@ -274,7 +285,7 @@ def test_달별_모형을_보관해도_활성_모형은_그대로고_다시_보�
     new = {month.build_id for month in first.months if not month.reused}
     assert new and {after[build] for build in new} == {"verified"}
 
-    at = _tick()
+    at = _model_tick()
     again = archive_value_check_models(
         pipeline_services.connection,
         learned,
