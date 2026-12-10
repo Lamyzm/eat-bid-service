@@ -10,7 +10,15 @@ describe("값 계산 대상 view schema", () => {
   test("app의 view이고 계정마다 학습 업체 한 줄을 낸다", () => {
     expect(config.schema).toBe("app");
     expect(config.name).toBe("learned_pick_value_target");
-    expect(Object.keys(config.selectedFields)).toEqual(["workspaceId", "registeredBusinessId", "supplierPartyId", "source"]);
+    expect(Object.keys(config.selectedFields)).toEqual(["workspaceId", "registeredBusinessId", "supplierPartyId", "source", "targetSince"]);
+  });
+
+  test("감시용 열을 더하는 마이그레이션은 view를 지우지 않고 바꿔 dataplane grant를 지킨다(#628)", () => {
+    const migration = migrationSql("20261210174246_learned_pick_value_target_since");
+    expect(migration).not.toContain(`DROP VIEW "app"."learned_pick_value_target"`);
+    expect(migration).toContain(`CREATE OR REPLACE VIEW "app"."learned_pick_value_target"`);
+    expect(migration).toContain("as target_since");
+    expect(migration).not.toContain("learned_pick_enablement");
   });
 
   test("이용권·등록·학습 지정을 묶고 연결 계정 결정은 묶지 않는다", () => {

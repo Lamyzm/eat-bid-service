@@ -24,7 +24,6 @@ import { operatorCustomerV1OperationRegistry } from "./v1/operator/customer.oper
 import { operatorBusinessAreaV1OperationRegistry } from "./v1/operator/business-area.operations";
 import { operatorFirmV1OperationRegistry } from "./v1/operator/firm.operations";
 import { operatorFirmLedgerV1OperationRegistry } from "./v1/operator/firm-ledger.operations";
-import { operatorLearnedPickV1OperationRegistry } from "./v1/operator/learned-pick.operations";
 import { operatorNumberLinkV1OperationRegistry } from "./v1/operator/number-link.operations";
 import { operatorMarketSeatV1OperationRegistry } from "./v1/operator/market-seat.operations";
 import { operatorValueCheckV1OperationRegistry } from "./v1/operator/value-check.operations";
@@ -75,8 +74,6 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...operatorFirmV1OperationRegistry,
   // 운영자가 고른 업체 하나의 성적 장부다(#403). 고객이 아닌 업체도 보므로 `me`가 아니라 `operator`에 산다.
   ...operatorFirmLedgerV1OperationRegistry,
-  // 운영자가 워크스페이스마다 학습 맞춤 업체 하나를 켜고 끄는 스위치다(ADR 0076 결정 7).
-  ...operatorLearnedPickV1OperationRegistry,
   // 고객에게 보일 운영자 전화번호·입금 계좌 설정이다(ADR 0089 결정 7, #401). 쓰기는 운영자만 한다.
   ...operatorContactSettingV1OperationRegistry,
   // 운영자가 계정의 학습 업체와 같은 사업자번호의 연결 계정을 정한다(ADR 0089 결정 3·4).
