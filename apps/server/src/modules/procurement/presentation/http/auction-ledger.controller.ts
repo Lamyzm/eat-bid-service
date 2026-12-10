@@ -99,7 +99,7 @@ export class AuctionLedgerController {
         scope,
       })));
     } catch (error) {
-      if (error instanceof AuctionLedgerWindowInvalid) throw new BadRequestException({ code: "INVALID_LEDGER_WINDOW" });
+      if (error instanceof AuctionLedgerWindowInvalid) throw new BadRequestException({ code: "VALIDATION_ERROR" });
       if (error instanceof RegisteredBusinessForbidden) throw new ForbiddenException();
       if (error instanceof RegisteredBusinessNotFound) throw new NotFoundException({ code: "NOT_FOUND" });
       if (error instanceof OrganizationNotFound) throw new NotFoundException({ code: "ORGANIZATION_NOT_FOUND" });
