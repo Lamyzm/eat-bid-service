@@ -1,4 +1,4 @@
-/** @module 책임: browser consumer가 쓰는 운영자 고객·계정 이용권 명령, 연락처 설정, 업체 검색·고른 업체 남기기 공개 표면을 제공한다. */
+/** @module 책임: browser consumer가 쓰는 운영자 고객·계정 이용권 명령, 사업장 지역 바꾸기, 연락처 설정, 업체 검색·고른 업체 남기기 공개 표면을 제공한다. */
 import type {
   OperatorContactSettingV1Response,
   PutOperatorContactSettingCommand,
@@ -9,6 +9,7 @@ import type {
   ExtendAccountPassCommand,
   GrantAccountPassCommand,
   OperatorAccountPass,
+  OperatorBusinessAreasV1Response,
   OperatorCustomerV1Response,
   OperatorRecentFirmsV1Response,
   TerminateAccountPassCommand
@@ -23,6 +24,7 @@ import {
   terminateAccountPassWith
 } from './account-passes';
 import { putOperatorContactSettingWith } from './contact-setting';
+import { setOperatorBusinessAreasWith } from './business-areas';
 import { renameOperatorCustomerWith, revokeOperatorCustomerBusinessWith } from './customers';
 import { recordOperatorRecentFirmWith } from './firms';
 import { createOperatorQueries } from './queries';
@@ -36,6 +38,8 @@ export type {
   AccountPassTerminationReason,
   BulkAccountPassExtensionResult,
   OperatorAccountPass,
+  OperatorBusinessArea,
+  OperatorBusinessAreasV1Response,
   OperatorBusinessStatus,
   OperatorCustomerBusiness,
   OperatorCustomerChangedFilter,
@@ -54,6 +58,8 @@ export type {
   OperatorFirmSearchV1Response,
   OperatorRecentFirm,
   OperatorRecentFirmsV1Response,
+  OperatorUnsetBusiness,
+  OperatorUnsetBusinessesV1Response,
   SupplierFirm
 } from '@eatbid/contracts/api/v1/operator';
 export {
@@ -145,4 +151,17 @@ export function putOperatorContactSetting(
   input: PutOperatorContactSettingCommand
 ): Promise<OperatorContactSettingV1Response> {
   return putOperatorContactSettingWith(browserRequest, input);
+}
+
+/** 사업장 하나의 운영자 지역을 통째로 바꾼다. 빈 배열은 지우기다(#482). */
+export function setOperatorBusinessAreas(
+  workspaceId: string,
+  registeredBusinessId: string,
+  codeValueIds: readonly string[]
+): Promise<OperatorBusinessAreasV1Response> {
+  return setOperatorBusinessAreasWith(browserRequest, {
+    workspaceId,
+    registeredBusinessId,
+    codeValueIds
+  });
 }

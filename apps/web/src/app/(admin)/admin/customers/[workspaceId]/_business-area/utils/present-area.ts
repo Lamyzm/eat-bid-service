@@ -1,0 +1,80 @@
+/**
+ * @module 책임: 운영 고객 화면 `넣을 지역` 판의 말(출처·지역 이름·고르개 찾기)을 만든다(#482). 코드 체계는 eaT 참가제한지역 하나이고,
+ * 이름은 관측 라벨, 없으면 코드 글자로 부른다 — 라벨이 없는 코드도 고를 수 있어야 그 코드로 제한된 공고를 받을 수 있다.
+ */
+import type { OperatorBusinessArea } from '@/api/operator';
+import type { EligibilityArea, EligibilityAreaGroup } from '@/api/eligibility-areas';
+
+import type { Tone } from '@/app/(admin)/admin/customers/_utils/present-customer';
+
+export function areaName(area: EligibilityArea): string {
+  return area.label ?? area.code;
+}
+
+/** 시군구 code value id → 시도 이름(`경상남도`)이다. 시도 줄(`경상남도 전체`)은 제 이름에 시도가 있어 넣지 않는다. */
+export type SidoIndex = ReadonlyMap<string, string>;
+
+/**
+ * 시도 묶음 머리의 이름(`경남/전체`, `경상남도 전체`)에서 시도를 뗀다. 묶음 머리에 라벨이 없으면 시도를 붙이지 않는다(코드 글자를 시도로
+ * 쓰지 않는다).
+ */
+export function sidoIndex(groups: readonly EligibilityAreaGroup[]): SidoIndex {
+  const index = new Map<string, string>();
+  for (const group of groups) {
+    const sido = group.all.label?.replace(/\s*\/?\s*전체$/u, '').trim();
+    if (sido === undefined || sido === '') continue;
+    for (const part of group.parts) index.set(part.codeValueId, sido);
+  }
+  return index;
+}
+
+/**
+ * 고른 지역과 줄 요약에서 부르는 이름이다. 시군구 이름은 시도마다 겹친다(`중구`·`고성군`) — 목록 밖에서는 묶음 머리가 없으므로 시도를
+ * 붙여야 잘못 고른 것을 알아챈다.
+ */
+export function qualifiedAreaName(area: EligibilityArea, index: SidoIndex): string {
+  const name = areaName(area);
+  const sido = index.get(area.codeValueId);
+  // eaT 라벨은 대개 `경남/김해시`처럼 시도를 이미 달고 온다. 그때는 두 번 붙이지 않는다.
+  return sido === undefined || name.startsWith(sido) ? name : `${sido} ${name}`;
+}
+
+/** 출처 칩이다. 지역 모름만 할 일이라 호박색, 운영자가 정한 지역은 사람이 바꿀 수 있는 값이라 파랑, 지난 투찰은 사실이라 회색이다. */
+export function sourceTag(source: OperatorBusinessArea['source']): { text: string; tone: Tone } {
+  switch (source) {
+    case 'past-bids':
+      return { text: '최근 12개월 투찰', tone: 'neutral' };
+    case 'operator':
+      return { text: '운영자가 정함', tone: 'brand' };
+    case 'unset':
+      return { text: '정하지 않음', tone: 'caution' };
+  }
+}
+
+/** 지난 투찰 지역은 수십 개일 수 있다. 줄에는 앞 셋을 보이고 남은 지역은 펼쳐 본다. 지역이 없으면 둘 다 비어 있다. */
+export function areaSummary(
+  areas: readonly EligibilityArea[],
+  index: SidoIndex,
+  shown = 3
+): { readonly head: readonly string[]; readonly rest: readonly string[] } {
+  const names = areas.map((area) => qualifiedAreaName(area, index));
+  return { head: names.slice(0, shown), rest: names.slice(shown) };
+}
+
+/**
+ * 찾기 글로 시도 묶음을 거른다. 시도 이름이 맞으면 그 묶음을 통째로 보이고, 아니면 이름이 맞는 시군구만 남긴다. 공백만 다른 글은 같은
+ * 찾기다.
+ */
+export function filterGroups(
+  groups: readonly EligibilityAreaGroup[],
+  query: string
+): readonly EligibilityAreaGroup[] {
+  const needle = query.replaceAll(/\s/gu, '');
+  if (needle === '') return groups;
+  const hit = (area: EligibilityArea) => areaName(area).replaceAll(/\s/gu, '').includes(needle);
+  return groups.flatMap((group) => {
+    if (hit(group.all)) return [group];
+    const parts = group.parts.filter(hit);
+    return parts.length === 0 ? [] : [{ ...group, parts }];
+  });
+}

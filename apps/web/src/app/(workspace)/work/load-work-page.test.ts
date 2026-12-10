@@ -5,7 +5,7 @@ import type { MyBidBoardV1Response, MyBusinessesV1Response } from '@eatbid/contr
 import { board } from '@/app/(workspace)/work/__fixtures__/bid-board';
 import { loadWorkPage } from './load-work-page';
 
-const listed = (labels: readonly string[]) => async () => ({
+const listed = (labels: readonly (string | null)[]) => async () => ({
   kind: 'businesses' as const,
   response: {
     businesses: labels.map((label, index) => ({
@@ -124,13 +124,14 @@ describe('넣을 공고 화면 조립', () => {
     expect(preference.screen).toEqual({ kind: 'failed' });
   });
 
-  test('모든 사업장의 지역을 모르면 빈 목록 대신 번호를 의심하거나 확인 중이라고 말한다', async () => {
+  test('모든 사업장의 지역을 모르면 번호가 명단에 있든 없든 빈 목록 대신 확인 중이라고 말한다', async () => {
+    // 투찰 기록이 없는 처음 들어오는 업체도 받는다(#502 결정 4). `번호 다시 넣기`로 막지 않는다.
     const unobserved = await loadWorkPage({
       firm: null,
       readBoard: unsetBoard(['1']),
       readBusinesses: listed(['가'])
     });
-    expect(unobserved.screen).toEqual({ kind: 'firm-unobserved' });
+    expect(unobserved.screen).toEqual({ kind: 'business-checking' });
     const checking = await loadWorkPage({
       firm: null,
       readBoard: unsetBoard(['1']),
@@ -145,25 +146,47 @@ describe('넣을 공고 화면 조립', () => {
       }
     });
     expect(unread.screen).toEqual({ kind: 'business-checking' });
+    expect(unread.checkingSome).toEqual([]);
   });
 
-  test('지역을 아는 사업장이 하나라도 있으면 그 지역 목록을 그린다', async () => {
+  test('지역을 아는 사업장이 하나라도 있으면 그 지역 목록을 그리고 모르는 사업장 이름을 따로 낸다', async () => {
     const [known] = board.businessAreas ?? [];
+    const mixed = async () => ({
+      kind: 'board' as const,
+      response: {
+        ...board,
+        businessAreas: [
+          { ...known!, registeredBusinessId: '1' },
+          { registeredBusinessId: '2', source: 'unset' as const, eligibilityAreas: [] }
+        ]
+      }
+    });
     const view = await loadWorkPage({
       firm: null,
-      readBoard: async () => ({
-        kind: 'board',
-        response: {
-          ...board,
-          businessAreas: [
-            known!,
-            { registeredBusinessId: '2', source: 'unset', eligibilityAreas: [] }
-          ]
-        }
-      }),
+      readBoard: mixed,
       readBusinesses: listed(['오뚜기축산', '신성유통'])
     });
     expect(view.screen.kind).toBe('board');
+    expect(view.checkingSome).toEqual(['신성유통']);
+    // 상호가 없으면 바로 아래 값 칸과 같은 `N번 사업장`으로 부른다 — 번호로 부르면 고객이 어느 칸인지 맞추지 못한다.
+    const unnamed = await loadWorkPage({
+      firm: null,
+      readBoard: mixed,
+      readBusinesses: listed(['오뚜기축산', null])
+    });
+    expect(unnamed.checkingSome).toEqual(['2번 사업장']);
+    expect(
+      unnamed.screen.kind === 'board' ? unnamed.screen.month90.map((entry) => entry.name) : null
+    ).toContain('2번 사업장');
+    // 사업장 목록을 못 읽으면 지역 응답의 순서로 부른다.
+    const unread = await loadWorkPage({
+      firm: null,
+      readBoard: mixed,
+      readBusinesses: async () => {
+        throw new Error('조회 실패');
+      }
+    });
+    expect(unread.checkingSome).toEqual(['2번 사업장']);
   });
 
   test('응답과 사업장 목록이 오면 등록 순서대로 사업장 값을 싣고 둘러보기 줄은 없다', async () => {
@@ -219,18 +242,18 @@ describe('운영자 업체 둘러보기 조립', () => {
       },
       readBusinesses: unreadBusinesses
     });
-    expect(invalid).toEqual({ screen: { kind: 'firm-not-found' }, browse: null });
+    expect(invalid).toEqual({ screen: { kind: 'firm-not-found' }, browse: null, checkingSome: [] });
     expect(asked).toEqual([]);
     const unknown = await loadWorkPage({
       firm: '999',
       readBoard: async () => ({ kind: 'firm-not-found' }),
       readBusinesses: unreadBusinesses
     });
-    expect(unknown).toEqual({ screen: { kind: 'firm-not-found' }, browse: null });
+    expect(unknown).toEqual({ screen: { kind: 'firm-not-found' }, browse: null, checkingSome: [] });
   });
 
   test('둘러보기를 물었는데 응답에 둘러보기가 없으면 내 업체 값을 그 업체 값처럼 보이지 않게 실패로 닫는다', async () => {
     const view = await loadWorkPage({ firm: '7701', readBoard, readBusinesses: unreadBusinesses });
-    expect(view).toEqual({ screen: { kind: 'failed' }, browse: null });
+    expect(view).toEqual({ screen: { kind: 'failed' }, browse: null, checkingSome: [] });
   });
 });
