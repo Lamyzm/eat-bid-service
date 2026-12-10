@@ -1,21 +1,15 @@
-/** @module 책임: 조립 지점별 시간 예산과 재시도 규칙을 정의하고 주입된 fetch를 ky로 감싼 한 번의 응답으로 되돌린다. */
+/** @module 책임: 조립 지점별 예산(값은 time-policy)과 재시도 규칙을 고르고 주입된 fetch를 ky로 감싼 한 번의 응답으로 되돌린다. */
 import type { ElapsedMilliseconds } from '@eatbid/domain';
 // 아래 재시도 다리가 ky의 `HTTPError` 생성자와 "throwHttpErrors가 꺼져 있으면 ky가 응답 본문을 읽지
 // 않는다"는 내부 동작에 기대므로, minor 상향이 계약 판정을 조용히 바꾸지 않도록 정확한 버전에 고정한다.
 import ky, { HTTPError, type NormalizedOptions } from 'ky';
 
+import { requestBudget } from '@/shared/lib/time-policy';
+
 export type FetchImplementation = (
   input: RequestInfo | URL,
   init?: RequestInit
 ) => Promise<Response>;
-
-/**
- * 시간 값은 이 파일에만 둔다. `@eatbid/domain`의 `seconds()`와 같은 의미지만 그 runtime은 client bundle에
- * 넣지 않기로 했으므로(apps/web AGENTS.md) 단위를 지키는 브랜드 타입만 빌려 오고 변환은 여기서 끝낸다.
- */
-function elapsedSeconds(value: number): ElapsedMilliseconds {
-  return (value * 1_000) as ElapsedMilliseconds;
-}
 
 export interface TransportResilience {
   /** 시도 하나의 상한이자 재시도를 포함한 전체 예산이다. 두 값을 같게 두어 재시도가 지연을 곱하지 못하게 한다. */
@@ -30,31 +24,26 @@ export interface TransportResilience {
  */
 export const transportResilience = {
   /**
-   * 공개 서버 조회. 운영 실측에서 결정 화면 응답 전체가 0.35~0.49초이므로 3초는 정상의 열 배이고,
-   * `use cache` 안에서 도는 조회라 같은 3초를 전체 예산으로도 써서 재시도 두 번이 렌더 예산을 넘기지 못하게 한다.
+   * 공개 서버 조회. `use cache` 안에서 도는 조회라 시도 하나의 예산을 재시도 포함 전체 예산으로도 써서 재시도 두 번이 렌더 예산을
+   * 넘기지 못하게 한다.
    */
-  publicServerRead: { timeout: elapsedSeconds(3), retryLimit: 2 },
+  publicServerRead: { timeout: requestBudget.serverRead, retryLimit: 2 },
   /**
-   * 개인 서버 조회. 캐시에 담기지 않아 요청마다 상류를 부르므로 시간 제한은 공개 조회와 같게 두고,
-   * 재시도는 한 번만 남겨 로그인 직후 화면이 실패를 오래 숨기지 않게 한다.
+   * 개인 서버 조회. 캐시에 담기지 않아 요청마다 상류를 부르므로 시간 제한은 공개 조회와 같게 두고, 재시도는 한 번만 남겨 로그인
+   * 직후 화면이 실패를 오래 숨기지 않게 한다.
    */
-  privateServerRead: { timeout: elapsedSeconds(3), retryLimit: 1 },
+  privateServerRead: { timeout: requestBudget.serverRead, retryLimit: 1 },
   /**
-   * 개인 서버의 무거운 계산 조회. 공고마다 추천 금액이나 지난 결정을 다시 돌리는 조회만 쓴다 — 복기(2026-10-14, 9월 75건
-   * 2,974ms), 오늘 투찰 한 장(2026-11-14 첫 진입 3,284·3,391ms), 내 하한선 투찰(같은 날 2,990·2,993ms). 3초 예산은 정상
-   * 응답까지 잘라 화면이 "불러오지 못했다"가 되므로 따로 넉넉히 두고, 같은 계산을 한 번 더 시키지 않게 재시도는 하지 않는다.
-   * 세션·사업자·전화번호 같은 가벼운 개인 조회에 쓰면 실패를 오래 숨기므로 그쪽은 위의 3초 예산을 지킨다.
-   * 15초는 운영 DB `statement_timeout` 16초(서버 managed-database)와 짝인 값이라 혼자 줄이지 않는다. 웹이 먼저 끊으면 DB는
-   * 계속 돌고 다시 누른 계산이 쌓인다(2026-12-08 풀 고갈). 층 순서 DB < API < 바깥(가이드 템플릿 §2-6)으로 DB 8초·API 10초가
-   * 들어오는 변경(#571)과 같은 배포에서 12초로 내린다.
+   * 개인 서버의 무거운 계산 조회. 공고마다 추천 금액이나 지난 결정을 다시 돌리는 조회만 쓴다. 보통 예산은 정상 응답까지 잘라
+   * 화면이 "불러오지 못했다"가 되므로 따로 넉넉히 두고, 같은 계산을 한 번 더 시키지 않게 재시도하지 않는다. 세션·사업자·전화번호
+   * 같은 가벼운 개인 조회에 쓰면 실패를 오래 숨기므로 그쪽은 위 예산을 지킨다.
    */
-  privateServerHeavyRead: { timeout: elapsedSeconds(15), retryLimit: 0 },
+  privateServerHeavyRead: { timeout: requestBudget.serverHeavyRead, retryLimit: 0 },
   /**
-   * 브라우저 조회. 상호작용 이후 조회라 이미 그려진 화면이 대기 상태를 말할 수 있고 모바일 네트워크의 왕복이 서버 내부 호출보다
-   * 느리므로 바깥 층 예산 12초를 쓴다(가이드 템플릿 §2-6). 재시도는 TanStack Query 한 층(`shared/lib/request-failure.ts`)만
-   * 한다. 여기서도 두 번 다시 보내면 TanStack 재시도와 곱해져 한 번 읽는 데 최대 12번이 나갔다(#570 장부).
+   * 브라우저 조회. 재시도는 TanStack Query 한 층(`shared/lib/request-failure.ts`)만 한다. 여기서도 두 번 다시 보내면 TanStack
+   * 재시도와 곱해져 한 번 읽는 데 최대 12번이 나갔다(#570 장부).
    */
-  browserRead: { timeout: elapsedSeconds(12), retryLimit: 0 }
+  browserRead: { timeout: requestBudget.browser, retryLimit: 0 }
 } as const satisfies Record<string, TransportResilience>;
 
 /**
