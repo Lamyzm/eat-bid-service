@@ -25,6 +25,8 @@ export const WEB_BOUNDARY_RULES = Object.freeze({
   MOTION_LOCAL_PRESS: "motion-local-press",
   MOTION_TRANSITION_ALL: "motion-transition-all",
   PAGE_CONTAINER_LOADING_STATE: "page-container-loading-state",
+  QUERY_POLICY_OWNER: "query-policy-owner",
+  TIME_LITERAL: "time-literal",
   RAW_FETCH: "raw-fetch",
   ROUTE_CLIENT_COMPONENT: "route-client-component",
   ROUTE_PRIVATE: "route-private",
