@@ -18,7 +18,8 @@ review_trigger: extension-panel-state-or-ledger-contract-change
 - eaT에 쓰는 곳은 `eat-adapter/fill-amount.ts` 하나다. ADR 0077 다섯 조건과 금지 검사(`scripts/forbidden-scan.mjs`)는 그대로다.
 - eaT에 보내는 요청은 0건이다. 페이지 쪽 스크립트가 읽는 자리(`read-nexacro.ts`)는 늘지 않는다.
 - manifest 권한(`sidePanel`, `contextMenus`, 사이트 origin host 권한 하나)은 그대로다. 새 탭 열기(`chrome.tabs.create`)는 권한이 필요 없다.
-- Server로 보내는 값은 그대로다. eaT 관측 POST(#272)가 싣는 셋만 보낸다. 그래서 `/privacy`와 `STORE.md`는 고치지 않는다.
+- eaT에서 읽어 Server로 보내는 값은 늘지 않는다. eaT 관측 POST(#272)가 싣는 셋 그대로다. 그래서 `/privacy`는 고치지 않는다. 다만 확장이
+  Server에서 받아 보이는 것(학교 장부)이 늘므로 `apps/extension/STORE.md`의 기능 설명·권한 사유는 구현 2에서 함께 고친다.
 - 값 표시 장부(`bid_display_record`, ADR 0068)는 값 판에만 남는다. 새 판(지난 낙찰·개찰 결과·내 값 줄)은 장부에 쓰지 않는다.
 
 ## 2. 패널 상태
@@ -30,21 +31,24 @@ review_trigger: extension-panel-state-or-ledger-contract-change
 | 상태 | 언제 | 패널(위에서 아래) | 새 요청 |
 |---|---|---|---|
 | `value`(바뀜) | 열린 공고, 값 있음 | 머리 → eatbid 값 → 넣기·복사 → **이 학교 지난 낙찰**(접힘) | 장부 1회(§4.2 캐시) |
-| `no-value`(바뀜) | 열린 공고, `access=granted`, 값 없음 | 머리 → 까닭 표지(`not-computed`는 `아직 계산 전이에요`, `not-offered`는 state-words `value.not-offered` `이 공고는 값을 드리지 않아요`) → 지난 낙찰(접힘) | 장부 1회 |
-| 이용권 없음 | `access=withheld` | 머리 → 지금 그대로(`이용권 없음`, `render.ts`). 분석 판 없음 | 없음 |
-| 판정 실패 | `access=unavailable` | 머리 → 지금의 `unavailable` 표지(state-words). 분석 판 없음 | 없음 |
-| `closed` **새** | 끝난 공고, `access=granted`, 맞춘 사업장 `linked`, 장부에 그 공고 줄 있음 | 머리 → **개찰 결과**(§3.2) | 장부 1회(캐시 안 씀) |
+| `no-value`(바뀜) | 열린 공고, 이용권 `granted`, 값 없음 | 머리 → 까닭 표지(`not-computed`는 `아직 계산 전이에요`, `not-offered`는 state-words `value.not-offered`의 첫 줄 `이 공고는 값을 드리지 않아요`만) → `이 학교 전체 낙찰` 링크 한 줄. 지난 낙찰 판은 두지 않는다 | 없음 |
+| 이용권 없음 | 이용권 `withheld`(까닭이 `unavailable`이 아닌 것) | 머리 → 지금 그대로(`이용권 없음`, `render.ts`). 분석 판 없음 | 없음 |
+| 판정 실패 | 이용권 `withheld`이고 까닭 `unavailable` | 머리 → 지금의 `unavailable` 표지(state-words). 분석 판 없음 | 없음 |
+| `closed` **새** | 끝난 공고, 이용권 `granted`, 맞춘 사업장 `linked`, 장부에 그 공고 줄 있음 | 머리 → **개찰 결과**(§3.2) | 장부 1회(캐시 안 씀) |
 | `closed-before-opening` **새** | 끝난 공고, `stage=before-opening`(마감 뒤 개찰 전) | 머리 → `개찰 전이에요` | 없음 |
 | `closed-cancelled` **새** | 끝난 공고, `stage=cancelled` | 머리 → `공고취소`(eaT 진행상태 말 그대로) | 없음 |
 | `closed-waiting` **새** | 끝난 공고, `stage=opened`, 맞춘 사업장 `linked`, 장부에 그 공고 줄이 아직 없음 | 머리 → `eatbid에 개찰 결과가 아직 없어요` | 장부 1회(캐시 안 씀) |
 | `closed-facts` **새** | 끝난 공고, 맞춘 사업장 `linked=false`이고 다른 이어진 사업장 줄은 있음 | 머리 → 개찰 결과 판의 공고 사실(결과 문장·내 값 없이 낙찰 업체·낙찰 값·참여, §3.2 순서 1과 같은 꼴) | 장부 1회 |
 | 끝난 공고, 장부 못 부름 | 계정 사업장이 모두 `linked=false`, 또는 공고의 `organizationId`가 없음 | 머리 → `사이트에서 보기`(공고 상세) 링크 한 줄(17px, 누름 높이 44px). 판은 두지 않는다 | 장부 0~1회 |
+| 끝난 공고, 단계 모름 **새** | `stage=unknown`(서버가 단계를 모름, 격리된 공고 포함) | 머리 → `사이트에서 보기` 링크 한 줄. "아직"이라 말하지 않는다 | 없음 |
+| 장부 오류 **새** | 장부 요청이 `unavailable`(서버 오류·시간 초과) | 끝난 공고: 머리 → 지금의 `값을 읽지 못했어요` + `다시 시도`. 열린 공고: 지난 낙찰 판만 빼고 값·넣기는 그대로 | 다시 시도 때 1회 |
 | `not-detail` | eaT 목록 화면, eaT 아닌 탭 | `eaT 공고 상세를 열어 주세요`(state-words `eat.open-detail`이 `공고 상세 아님`·`eaT 공고 아님` 둘을 대체한다. 지금 `render.ts` 글은 구현 3에서 맞춘다) | 없음 |
 
-- **이용권 판정은 서버가 갈래마다 싣는다.** §4.1의 `access`(`granted`·`withheld`·`unavailable`)다. 확장은 분석 판(장부 요청)을
-  `granted`일 때만 연다. 값 없음 까닭(`not-computed`)으로 짐작하지 않는다. 기초금액이 없으면 서버가 이용권을 묻기 전에 `not-computed`를
-  내기 때문이다(`decide-business-value.ts`). `unavailable`은 이용권을 읽지 못한 것이라 `이용권 없음`으로 그리지 않는다
-  (`auction-amount-access.ts`: 모르는 것을 없다고 말하지 않는다). `이용권 없음`과 `이용권 만료`를 가르는 일은 #378(`include=reason`)이
+- **이용권 판정은 서버가 갈래마다 싣는다.** §4.1의 `amountAccess`(이미 있는 `bidBoardAmountAccessSchema`: `granted` 또는
+  `withheld`+까닭)다. 확장은 분석 판(장부 요청)을 `granted`일 때만 연다. 값 없음 까닭(`not-computed`)으로 짐작하지 않는다. 기초금액이
+  없으면 서버가 이용권을 묻기 전에 `not-computed`를 내기 때문이다(`decide-business-value.ts`). 까닭 `unavailable`은 이용권을 읽지 못한
+  것이라 `이용권 없음`으로 그리지 않는다(`auction-amount-access.ts`: 모르는 것을 없다고 말하지 않는다). **이용권 판정은 `stage`보다
+  먼저 본다.** 이용권이 없으면 끝난 공고의 단계 표지도 그리지 않고 `이용권 없음`이다. `이용권 없음`과 `이용권 만료`를 가르는 일은 #378(`include=reason`)이
   맡고, 이번 버전은 지금 확장의 `이용권 없음` 한 말을 그대로 쓴다. 장부 operation 자체는 이용권을 묻지 않으므로(`PrincipalGuard`)
   이 판정이 확장 쪽 분석 판의 문이다. 서버에서 막는 일은 별도 issue다(PDR-0023 결정 8). 이용권 원천은 ADR 0089다.
 - 장부 줄은 사업장 수만큼 겹친다. 개찰 결과의 주 판정은 **패널이 맞춘 사업장(`businessId`)의 줄**이다. 지난 낙찰 판은 `auctionId`로
@@ -62,12 +66,14 @@ review_trigger: extension-panel-state-or-ledger-contract-change
 - 끝난 공고를 찾는 창은 **마감 12달**이다(§4.1). 우리가 수집하지 못한 끝난 공고는 서버가 `auction-not-found`를 내고, 확장은 지금처럼
   `아직 계산 전이에요`를 보인다.
 - **끝난 공고의 단계(`stage`)는 서버가 싣는다(§4.1).** 마감 뒤 개찰 전에는 eaT에도 결과가 없고, 취소된 공고는 장부에 영영 줄이 생기지
-  않는다. 이 둘을 `closed-waiting`과 가르지 않으면 "아직"이 거짓이 된다. 서버가 단계를 모르면(`unknown`) `closed-waiting`으로 그린다.
+  않는다. 이 둘을 `closed-waiting`과 가르지 않으면 "아직"이 거짓이 된다. 서버가 단계를 모르면(`unknown`, 격리된 공고 포함) "아직"이라
+  말하지 않고 `사이트에서 보기` 링크만 둔다(위 표 "단계 모름").
 - **`closed-waiting`이 얼마나 이어지는지가 개찰 결과 판의 값을 정한다.** 수집 지연(eaT 개찰 뒤 96~135분, 2026-10 실측)에 장부 원천
   (`mart.org_round_summary`의 활성 build)이 새로 만들어지는 주기가 더해진다. 구현 1에서 개찰 뒤 장부 반영까지를 재고, **개찰 당일
-  3시간 안에 반영되지 않으면 구현 3b(개찰 결과 판)를 미루고 장부 반영을 앞당기는 일을 먼저 issue로 연다.** 끝난 공고 단계 표지(3a)는 이
-  기준과 상관없이 먼저 낸다. 끝난 공고에 `아직 계산 전이에요`가 뜨는 지금 잘못을 판보다 먼저 고친다. 사장님이 결과를 보러 여는
-  때가 개찰 당일 오후라서, 그 시간에 늘 비어 있는 판은 다시 열리지 않는다. 화면에는 시각을 적지 않는다.
+  3시간 안에 반영되지 않으면 구현 3b(개찰 결과 판)를 미루고 장부 반영을 앞당기는 일을 먼저 issue로 연다.** 사장님이 결과를 보러 여는
+  시각을 §7 확인 2로 묻고, 답이 오면 기준을 "그 시각에 판이 차 있음"으로 바꾼다. 끝난 공고 단계 표지(3a)는 이 기준과 상관없이 먼저
+  낸다. 끝난 공고에 `아직 계산 전이에요`가 뜨는 지금 잘못을 판보다 먼저 고친다. 결과를 보러 여는 때에 늘 비어 있는 판은 다시 열리지
+  않는다. 화면에는 시각을 적지 않는다.
 - 끝난 공고 상세(`EPTM300M02`)는 2026-12-06 로그인 실측에서 `ds_eftInfo`(`BID_ABLE_YN=N`)와 `ds_brNo`(BRNO)를 주었다
   (`F:/eatbid-local/eat-capture/snapshots/screens-logged-in.md`, `detail-response-shape.json`, `eft-info-samples.fixture.ts`의 `closed`
   표본 = 개찰 공고 E261125-706411-0). 구현 3의 첫 시험이 이 표본으로 사업장 맞추기를 확인한다.
@@ -76,8 +82,9 @@ review_trigger: extension-panel-state-or-ledger-contract-change
 
 글자 단과 토큰은 지금 패널(`src/panel/panel.css`, #240 토큰)을 그대로 쓴다. 글자 단은 14·17·24·32px 넷이고 단추는 48px다. 초록은 쓰지
 않는다. 숫자는 모두 `tabular-nums`, 넣기 단추는 지금처럼 상호만 줄이고 `금액 칸에 넣기`는 줄이지 않는다(`.bn`·`.bl`).
-`사이트에서 보기`·`이 학교 전체 낙찰`과 줄 링크는 새 탭이고 화살표는 `aria-hidden` 그림이다. 링크를 누른 뒤에도 eaT 탭과 패널이
-그대로 남는지를 e2e로 본다.
+`사이트에서 보기`·`이 학교 전체 낙찰`과 줄 링크는 사이트 탭 하나를 다시 쓴다. 확장이 연 사이트 탭이 남아 있으면 그 탭의 주소를 바꾸고
+(`chrome.tabs.update`) 없을 때만 새로 연다. 링크를 누를 때마다 탭이 쌓이지 않게 한다. 화살표는 `aria-hidden` 그림이다. 링크를 누른 뒤에도
+eaT 탭과 패널이 그대로 남고, 같은 공고로 돌아오면 지난 낙찰 판의 펼침도 그대로인지를 e2e로 본다.
 
 ### 3.0 머리 줄
 
@@ -99,7 +106,7 @@ E261204-706627-0                           14px ink-2, tabular
 
 ```
 ┌ 이 학교 지난 낙찰                                 ▾ ┐   누름 줄 전체 최소 44px, 17px 700 ink
-│ 20건 · 최근 12달                                    │   14px ink-2, tabular
+│ 지난 12달 낙찰 20건                                 │   14px ink-2, tabular
 └──────────────────────────────────────────────────┘
 ```
 
@@ -107,7 +114,7 @@ E261204-706627-0                           14px ink-2, tabular
 
 ```
 ┌ 이 학교 지난 낙찰                                 ▴ ┐
-│ 20건 · 최근 12달                                    │
+│ 지난 12달 낙찰 20건                                 │
 │ 개찰일   낙찰 업체                 낙찰 값          │   열 머리, 14px ink-3, 화면에 보임(줄 링크 이름에 같은 말이 있어 `aria-hidden`)
 │ 11-21   가나축산                   89.218%  ↗       │   줄 전체가 링크, 높이 44px, 날짜 14px ink-3, 상호 17px(말줄임), 낙찰 값 17px 700
 │ 10-30   다라식품  내 사업장        89.904%  ↗       │   `내 사업장` 14px 700 ink-2 표지, 줄이지 않음
@@ -126,15 +133,18 @@ E261204-706627-0                           14px ink-2, tabular
   말로 두므로 하한율도 이름에 넣지 않는다. 낙찰방식 코드를 장부에 opt-in으로 더해 함께 거르는 일은 #563과 같이 정한다(§4.2).
 - 줄 고르기: `getOrganizationAuctionLedger?include=winner`의 `rows`를 `auctionId`로 묶고, 위 거르기와 `outcome.state = awarded`이며
   `outcome.winning`이 있는 줄만 남겨 개찰일 최근순으로 셋을 자른다. 건수(`20건`)는 자르기 전 그 줄 수다. 이 건수는 새 지표가 아니라
-  장부 줄을 거른 수다. 장부의 근거 칸(`asOf`·계산 버전)은 패널 자료에 함께 들고, 어디에 보일지는 #564가 정한다.
+  장부 줄을 거른 수다. 건수 줄은 숫자 띠(`20건 · 최근 12달`)가 아니라 문장(`지난 12달 낙찰 20건`)이다. ui-words의 근거 표기
+  (`지난 1년 공고 N건`, 숫자 띠 대신 문장)와 PDR-0022 초안을 따른다. 장부의 근거 칸(`asOf`·계산 버전)은 패널 자료에 함께 들고, 어디에
+  보일지는 #564가 정한다.
 - 숫자 범위(최저~최고)·평균은 두지 않는다. 이 판은 비교 집단(PDR-0007)이 아니라 그 학교 최근 결과 몇 줄이다.
-- `최근 12달`은 장부 창이다(개찰 KST 달 12개, 이번 달 포함).
+- `지난 12달`은 장부 창이다(개찰 KST 달 12개, 이번 달 포함).
 - 날짜는 `openedAt`(instant)을 KST 날짜로 옮긴 `MM-DD`. 이번 해가 아닌 줄은 `YY-MM-DD`(창이 이번 달 포함 12달이라 1~11월에만 생긴다).
 - 값은 `outcome.winning.rate`(기초금액 대비 %, 소수 셋째 자리). 사정률을 섞지 않는다.
 - 낙찰 업체 상호: `winner.name`. `winner`나 `winner.name`이 null이면 상호 칸을 비운다(기호를 두지 않는다). 업체 상세(#554)가 생기고
   장부가 업체 id를 주면 상호가 그 링크가 된다(§4.3). 그 전에는 줄 링크가 공고 상세로 간다.
 - 줄 링크: 사이트 공고 상세 `/auctions/{auctionId}`. 접근성 이름은 `개찰일 상호 낙찰 값 N%`를 잇는다.
-- `이 학교 전체 낙찰`: 사이트 학교 화면 `/organizations/{organizationId}?firm={businessId}`. 학교 화면은 하한율로 거르지 않아 건수가 다르므로
+- `이 학교 전체 낙찰`: 사이트 학교 화면, 주소는 공용 `buildSchoolRoute`(§4.4)가 만든다. 맞춘 사업장이 계정의 첫 사업장이면 `firm`을 빼는
+  것은 호출하는 쪽이 정해 넘긴다(웹 호출처와 같은 규칙). 학교 화면은 하한율로 거르지 않아 건수가 다르므로
   `사이트에서 보기`라 부르지 않고 집합이 다르다는 것이 드러나는 이름을 쓴다. 학교 화면에 같은 거르기를 둘지는 #563이 정한다.
 
 ### 3.2 개찰 결과 판
@@ -149,7 +159,8 @@ E261204-706627-0                           14px ink-2, tabular
 │ 낙찰 값        89.218%                              │   17px 700
 │ 참여           14곳                                  │   17px ink-2
 │ ───────────────────────────────────────────────── │
-│ 다라식품 내 사업장   하한미달   88.990%              │   이 계정의 다른 사업장 줄(넣은 것만), 17px, `내 사업장` 표지. 없으면 이 칸 없음
+│ 다라식품  내 사업장                                  │   이 계정의 다른 사업장(넣은 것만). 첫 줄 상호 17px + `내 사업장` 표지
+│ 하한미달            88.990%                         │   둘째 줄 결과 말 17px · 내 값 17px 700. 없으면 이 칸 없음
 └──────────────────────────────────────────────────┘
 ```
 
@@ -170,20 +181,23 @@ E261204-706627-0                           14px ink-2, tabular
   (`auction-ledger-row.ts`의 `wonBy`). 같은 판정을 두 번 쓰지 않도록 구현 1에서 `ownStateOf`를 web과 확장이 함께 쓰는 순수 함수
   (`packages/domain` 등)로 옮기는 것을 첫 후보로 둔다. `낙찰`도 같은 ink다. 초록·빨강을 쓰지 않는다. 문장 뒤에 까닭이나 위로를 붙이지
   않는다.
-- `내 값`: `own.value.rate`(기초금액 대비 %)와 보조로 `own.value.amount`(원, eaT 개찰 결과 화면의 금액과 맞대어 보게 한다). `own.value`가
-  null이면(예정가격 미관측) 값 칸을 비운다.
+- `내 값`: `own.value.rate`(기초금액 대비 %) 하나다. 원 금액은 두지 않는다. 사이트 결과 화면도 원 금액은 낙찰한 줄에만 보이므로
+  (`present-values.ts`의 `showsWon`) 판마다 다르게 보이지 않게 %만 둔다. `own.value`가 null이면(예정가격 미관측) 값 칸을 비운다.
 - **숫자 표기는 사이트와 같은 함수다.** 장부 값은 소수 넷째 자리라, 사이트는 `shownRate`로 셋째 자리에서 반올림하고 거리는
-  `gapToWinning`·`belowNote`(`apps/web/src/entities/auction-ledger/utils/`)로 쓴다. 확장의 `formatPercent`는 반올림하지 않으므로 그대로
+  `gapToWinning`(`apps/web/src/entities/auction-ledger/utils/ledger-result.ts`)·`belowNote`(공고 상세의 `_values/utils/present-values.ts`, 지금은 내보내지 않는 함수)로 쓴다. 확장의 `formatPercent`는 반올림하지 않으므로 그대로
   쓰면 숫자가 갈린다. 구현 1에서 `ownStateOf`와 함께 이 셋을 공용 순수 함수로 옮기고 확장은 그것만 쓴다. 부호는 사이트를 따른다(`+`를
-  붙이지 않는다).
+  붙이지 않는다). 내 값이 낙찰 값보다 낮은 `하한 위`(적격심사·승계 공고)처럼 차이가 음수인 때의 글도 확장이 따로 정하지 않고 그 함수가
+  내는 글을 그대로 쓴다.
 - 거리 줄(ui-words 118·219행): `하한 위`면 `낙찰과 차이 N%p`(`own.value − outcome.winning.rate`), `하한미달`이면 `하한보다 N%p 아래`
   (`floor` − `own.value`, `floor`는 장부의 이 공고 하한). 둘 중 쓰는 값이 null이면 줄이 없다. `낙찰`·`유찰`·`결과 모름`에는 없다.
 - 낙찰 업체·낙찰 값·참여: 장부의 이 공고. 상호가 null이면 낙찰 업체 줄을 뺀다. `bidderCount`가 0이면(명단 미관측) 참여 줄을 뺀다.
-  `유찰`·`결과 모름`이면 낙찰 업체·낙찰 값 줄을 그리지 않는다. 안 넣은 공고(순서 1)는 판이 낙찰 업체 줄부터 시작하고, 그 공고가
+  낙찰 업체·낙찰 값 줄은 **내 결과 문장이 아니라 공고 결과(`outcome.state`)로** 그린다. `awarded`이면 내 결과가 `결과 모름`(`belowFloor`
+  null)이어도 그리고, `failed`·`undetermined`이면 그리지 않는다. 안 넣은 공고(순서 1)는 판이 낙찰 업체 줄부터 시작하고, 그 공고가
   유찰이거나 결과를 모르면 낙찰 업체 자리에 `유찰`·`결과 모름`을 17px 사실 줄로 둔다(내 결과 문장이 아니라 공고 결과다). `winner.name`이
   null인데 이 계정 사업장이 땄으면 낙찰 업체 줄에 `내 사업장` 표지만 둔다. 공고 결과 사실 줄은 라벨 없이 결과 말 하나다.
 - **다른 사업장 줄.** 같은 공고에 이 계정의 다른 `linked` 사업장이 넣었으면(`own`이 있으면) 판 아래에 사업장마다 한 줄(`상호 · 결과 말 ·
-  내 값`)을 둔다. 결과 말은 같은 표로 정한다. 낙찰 업체 줄에 `내 사업장`으로 이미 보인 사업장은 이 줄에서 뺀다(같은 사실을 두 번 두지 않는다).
+  내 값`)을 두 줄로 둔다. 첫 줄은 상호와 `내 사업장` 표지, 둘째 줄은 결과 말과 내 값이다(좁은 패널에서 셋을 한 줄에 두면 상호가 잘린다).
+  결과 말은 같은 표로 정한다. 낙찰 업체 줄에 `내 사업장`으로 이미 보인 사업장은 이 줄에서 뺀다(같은 사실을 두 번 두지 않는다).
   줄 묶음에 제목은 두지 않고 구분선으로 가른다. 집 안 두 사업장 값 조율이 이 제품 이득의 대부분이라, 하나만 보이면 "집이 땄는데 졌다"로
   읽힌다. 상호는 사이트 결과 화면이 사업장 칸에 쓰는 이름 규칙을 그대로 따른다(낙찰 업체 줄의 eaT 명단 이름과 다를 수 있다). 이 줄은 우리 계정 안
   사실이라 다른 고객의 자리 배정과 상관없다.
@@ -233,7 +247,7 @@ AGENTS 19에 따라 모두 `packages/contracts` operation이 소유한다. 응�
 |---|---|
 | `business-value` | 지금 그대로(`valued` state) |
 | `organization` | 모든 갈래의 `auction.organizationId`(양의 정수 문자열, optional). 서버의 공고 기록이 이미 가진 값을 낸다 |
-| `access` | `auction`이 있는 모든 갈래의 `access`(`granted`·`withheld`·`unavailable`). 계정 이용권 판정(ADR 0089, `auction-amount-access.ts`)을 값 없음 까닭과 따로 낸다 |
+| `amount-access` | `auction`이 있는 모든 갈래의 `amountAccess`. 넣을 공고 판(`bid-board`)이 이미 쓰는 `bidBoardAmountAccessSchema`(`granted` 또는 `withheld`+`amountWithheldReasonSchema` 까닭, `unavailable` 포함)와 include 이름을 그대로 쓴다. 계정 이용권 판정(ADR 0089, `auction-amount-access.ts`)을 값 없음 까닭과 따로 낸다 |
 | `closed` | 열린 공고에서 못 찾았을 때 **마감 KST 달 12개(이번 달 포함)** 창의 끝난 공고에서 공고번호 완전 일치 하나를 찾아 새 state `closed`로 낸다. 단계 `stage`(`before-opening`·`opened`·`cancelled`·`unknown`)를 서버 공고 기록이 아는 만큼 싣는다 |
 
 ```ts
@@ -241,18 +255,20 @@ AGENTS 19에 따라 모두 `packages/contracts` operation이 소유한다. 응�
 // 공용 머리 자체를 넓혀 모든 갈래가 organizationId를 실을 수 있게 한다(include=organization일 때만 채움).
 export const businessBidValueAuctionSchema = bidBoardRowSchema.pick({ /* 지금 다섯 */ })
   .safeExtend({ organizationId: positiveBigintTextSchema.optional() });
-const accessSchema = z.enum(["granted", "withheld", "unavailable"]); // include=access일 때만 각 갈래에 optional로 실린다
+// 이용권은 새 꼴을 만들지 않는다. bid-board.response.ts의 bidBoardAmountAccessSchema를 import해
+// include=amount-access일 때만 각 갈래에 amountAccess로 optional하게 싣는다(같은 공개 값 atom의 재사용, AGENTS 16).
 // state 갈래 하나 더(include=closed일 때만 나온다)
 z.strictObject({
   state: z.literal("closed"),
   auction: businessBidValueAuctionSchema,
-  access: accessSchema.optional(),
+  amountAccess: bidBoardAmountAccessSchema.optional(),
   stage: z.enum(["before-opening", "opened", "cancelled", "unknown"]), // 서버가 모르면 unknown. 추측해 채우지 않는다(AGENTS 3)
 })
 ```
 
 - `withheld`의 세부(없음·만료)는 지금 열린 공고 값 응답이 가르는 방식(state-words `value.pass-waiting`·`value.pass-ended`, 계획된
-  `include=reason` #378)을 그대로 따른다. 이 초안은 세 값만 더하고 세부 어휘를 새로 만들지 않는다.
+  `include=reason` #378)을 그대로 따른다. 이 초안은 이미 있는 까닭 어휘만 쓰고 새로 만들지 않는다. #378이 까닭을 더 가르면 같은
+  `amountWithheldReasonSchema`에 더해 두 화면이 함께 받는다.
 - `closed` 찾기는 **새 함수**로 둔다. 지금 `open-auction-by-bid-number.ts`의 `findOpenAuctionByBidNo`는 eaT 관측 남기기(#272)와 함께 쓰므로
   고치지 않는다. 고치면 끝난 공고에도 관측이 붙는다. 완전 일치가 정확히 하나일 때만 인정하고, 아니면 `auction-not-found`다.
 - 창을 마감 기준으로 두는 까닭: 장부는 개찰 달 기준이지만 확장은 공고번호로 찾는다. 마감과 개찰 사이에 있는 공고(개찰 전)도 `closed`로
@@ -294,21 +310,26 @@ z.strictObject({
 ## 5. 시험
 
 - judge 단위: 장부 줄 묶기(사업장 겹침)·맞춘 사업장 줄 고르기·하한율 decimal 거르기·`winning` null 빼기·셋 자르기·건수, `winner`·`winner.name`
-  null → 상호 칸 비움, `내 사업장` 표지(계정 사업장 `own.won`, 지난 낙찰·개찰 결과 둘 다, 개찰 결과에서 맞춘 사업장 자신이 땄으면 없음), `linked=false` → `closed-unlinked`, 0건·`floorRate` null → 판 없음, `openedAt`의 KST
+  null → 상호 칸 비움, `내 사업장` 표지(계정 사업장 `own.won`, 지난 낙찰·개찰 결과 둘 다, 개찰 결과에서 맞춘 사업장 자신이 땄으면 없음), 맞춘 사업장만 `linked=false` → `closed-facts`, 0건·`floorRate` null → 판 없음, `openedAt`의 KST
   날짜(자정 언저리 instant), 해 넘긴 날짜.
 - 개찰 결과 문장 표(§3.2) 일곱 갈래를 web `ownStateOf`와 같은 고정값으로 돌려 두 결과가 같은지 본다. 특히 `own=null`이면서 `failed`이면
   문장 없음, `own.won=true`이면서 `belowFloor=true`이면 `낙찰`, `belowFloor=null`이고 낙찰 아님이면 `결과 모름`, `own.value=null`이면서
   `won=true`이면 `낙찰`과 빈 값 칸. 거리 줄(`낙찰과 차이`·`하한보다 N%p 아래`)과 null일 때 빠짐. `bidderCount=0`이면 참여 줄 없음. 다른 사업장 줄.
-- 상태 순서: `access`가 `withheld`·`unavailable`이면 장부 요청이 나가지 않고 `unavailable`은 `이용권 없음`으로 그리지 않는다. 기초금액 없는
-  `not-computed`에서도 `access`로만 판을 연다. `closed`이면 값 요청 뒤 장부 요청만 나간다. 옛 server의 400이면 옛 include로 한 번 더 묻고
+- 상태 순서: `amountAccess`가 `withheld`이면(까닭 무엇이든) 장부 요청이 나가지 않고, 까닭 `unavailable`은 `이용권 없음`으로 그리지
+  않는다. 이용권 판정이 `stage`보다 먼저다(이용권 없는 끝난 공고는 단계 표지 없이 `이용권 없음`). `no-value`는 판 없이 `이 학교 전체 낙찰`
+  링크만 둔다. `closed`이면 값 요청 뒤 장부 요청만 나간다. 옛 server의 400이면 옛 include로 한 번 더 묻고
   분석 판을 그리지 않는다.
-- 끝난 공고 단계: `before-opening`·`cancelled`·`unknown`이 각각 `개찰 전이에요`·`공고취소`·`closed-waiting`으로, `organizationId` null과
+- 끝난 공고 단계: `before-opening`·`cancelled`·`unknown`이 각각 `개찰 전이에요`·`공고취소`·`사이트에서 보기` 링크 한 줄로, `organizationId` null과
   계정 사업장 모두 `linked=false`가 "장부 못 부름"으로, 맞춘 사업장만 `linked=false`가 `closed-facts`로 간다. 안 넣은 공고의 유찰·결과 모름
-  사실 줄. 끝난 공고는 캐시를 쓰지 않는다(오전에 받은 장부가 있어도 다시 부른다).
+  사실 줄. 내 결과가 `결과 모름`(`belowFloor` null)이어도 공고가 `awarded`이면 낙찰 업체·낙찰 값 줄이 있다. 끝난 공고는 캐시를 쓰지
+  않는다(오전에 받은 장부가 있어도 다시 부른다).
+- 장부 오류: 장부 요청이 `unavailable`이면 끝난 공고는 `값을 읽지 못했어요`와 `다시 시도`, 열린 공고는 지난 낙찰 판만 빠지고 값·넣기는 남는다.
+  `다시 시도`가 장부를 한 번 더 부른다.
 - 숫자 표기: 장부 값 89.2175가 사이트와 같은 89.218로, 거리 줄이 사이트 `gapToWinning`과 같은 글로 나온다(같은 고정값을 두 쪽에 돌린다).
 - 머리 줄: 공고를 옮기면 학교·공고번호 줄이 새 응답으로 바뀌고, 응답 전에는 앞 공고의 줄이 남지 않는다. 긴 학교 이름은 줄바꿈된다.
 - 접힘: 새 패널은 접힌 채, 같은 공고 안에서는 펼친 채, 공고를 옮기면 다시 접힘.
-- 링크: 줄 링크·`이 학교 전체 낙찰`·`사이트에서 보기`를 누른 뒤에도 eaT 탭과 패널이 그대로다.
+- 링크: 줄 링크·`이 학교 전체 낙찰`·`사이트에서 보기`를 누른 뒤에도 eaT 탭과 패널이 그대로다. 두 번 눌러도 사이트 탭은 하나다.
+  같은 공고로 돌아오면 펼침이 그대로다.
 - 넣은 공고(구현 4): 넣은 금액이 있으면 내 값이 주 숫자이고 넣기 단추가 없다.
 - 장부: 새 판을 그려도 값 표시 장부 POST가 늘지 않는다(가짜 Server가 센다).
 - e2e(가짜 eaT·가짜 Server): 연습 화면에 `phase=closed|opened`, `submitted`(이미 있음) 조합을 더하고, 가짜 Server에 장부 고정 응답을
@@ -322,9 +343,9 @@ z.strictObject({
 
 | 순서 | issue 초안 | 소유 경로 | 앞선 것 |
 |---|---|---|---|
-| 1 | 값 조회 `include=organization·access·closed`(계약·server·시험, 끝난 공고 찾기는 새 함수, `stage`) + 개찰 뒤 장부 반영 시간 실측(§2의 3시간 기준) + `ownStateOf`·`shownRate`·`gapToWinning`·`belowNote`·`buildSchoolRoute`를 공용 순수 함수로 옮기기 | 공용 함수가 갈 패키지(`packages/domain` 등)와 `apps/web/src/entities/auction-ledger/utils/**`·`apps/web/src/routing/school.ts`의 import 바꾸기, `packages/contracts/src/api/v1/me/business-bid-value.*`, `apps/server/src/modules/procurement/{application,infrastructure/drizzle,http}/**`의 값 조회·끝난 공고 찾기(새 reader 포함), controller·presenter, 재생성되는 `openapi.json` | 없음 |
-| 2 | 확장 머리 줄(학교·공고번호) + 이 학교 지난 낙찰 판(접힘·열 머리·줄 링크·`내 사업장`·`이 학교 전체 낙찰`) + 사이트 열기 넓히기. 첫 단계는 장부 응답 시간 실측(§4.2) | `apps/extension/src/{judge,panel,background}`, `docs/product/ui-words.md` | 1 배포 |
-| 3a | 확장 끝난 공고 단계 표지(`closed-before-opening`·`closed-cancelled`·`closed-waiting`, 장부 못 부름) + `not-offered` 표지 연결 + state-words(`eat.closed-waiting`·개찰 전·공고취소, §3.2 `auction.not-collected`의 확장 연결, `eat.open-detail` 글 맞추기) | 같은 확장 경로, `docs/product/state-words.md` | 2(같은 파일이라 이어서). 첫 시험은 `closed` 표본으로 사업장 맞추기(§2). 3시간 기준과 상관없다 |
+| 1 | 값 조회 `include=organization·amount-access·closed`(계약·server·시험, 끝난 공고 찾기는 새 함수, `stage`) + 개찰 뒤 장부 반영 시간 실측(§2의 3시간 기준) + `ownStateOf`·`shownRate`·`gapToWinning`·`belowNote`·`buildSchoolRoute`를 공용 순수 함수로 옮기기 | 공용 함수가 갈 패키지(`packages/domain` 등)와 웹 호출처의 import 바꾸기(`apps/web/src/entities/auction-ledger/utils/**`, `apps/web/src/routing/school.ts`, `apps/web/src/app/(workspace)/auctions/[auctionId]/_values/utils/present-values.ts`·`_utils/base-rate.ts`, `apps/web/src/app/(workspace)/organizations/[organizationId]/_summary/utils/present-school-summary.ts`), `packages/contracts/src/api/v1/me/business-bid-value.*`, `apps/server/src/modules/procurement/{application,infrastructure/drizzle,http}/**`의 값 조회·끝난 공고 찾기(새 reader 포함), controller·presenter, 재생성되는 `openapi.json` | 없음 |
+| 2 | 확장 머리 줄(학교·공고번호) + 이 학교 지난 낙찰 판(접힘·열 머리·줄 링크·`내 사업장`·`이 학교 전체 낙찰`) + 사이트 열기 넓히기(탭 하나 다시 쓰기) + `STORE.md` 기능 설명·권한 사유 + ui-words `낙찰 업체` 줄 고치기(122행이 쓰지 않는 말로 두지만 사이트·패널이 쓴다). 첫 단계는 장부 응답 시간 실측(§4.2) | `apps/extension/src/{judge,panel,background}`, `apps/extension/e2e/**`, `apps/extension/fake-eat/**`, `apps/extension/STORE.md`, `docs/product/ui-words.md` | 1 배포 |
+| 3a | 확장 끝난 공고 단계 표지(`closed-before-opening`·`closed-cancelled`·`closed-waiting`, 장부 못 부름) + `not-offered` 표지 연결 + state-words(`eat.closed-waiting`·개찰 전·공고취소, §3.2 `auction.not-collected`의 확장 연결, `eat.open-detail` 글 맞추기) | 같은 확장 경로, `docs/product/state-words.md`, `packages/state-words/src/customer-states.ts`(새 상태 글, 그림은 디자이너가 state-words 묶음 G로) | 2(같은 파일이라 이어서). 첫 시험은 `closed` 표본으로 사업장 맞추기(§2). 3시간 기준과 상관없다 |
 | 3b | 개찰 결과 판(`closed`·`closed-facts`, 결과 다섯 말·거리 줄·다른 사업장 줄) | 같은 확장 경로 | 3a, 1의 장부 반영 시간이 3시간 안 |
 | 4 | 확장 넣은 공고 화면(내 값 주 숫자, 넣기 단추 숨김) | 같은 확장 경로 | 3a, §3.3 앞 조건 둘(관측 표 확인, §7 확인 1) |
 | 5 | 낙찰 업체 상호 링크 | 확장 + 장부 계약 `include=winner-id` | #554 업체 상세 |
@@ -345,9 +366,10 @@ z.strictObject({
 1. **이미 넣은 공고 상세에서 eaT 금액 칸이 어떻게 보이나요?** 넣은 금액으로 차 있는지, 잠기는지 알아야 합니다. 추천: 다음에 넣은 공고 하나를
    열 때 화면 캡처 한 장만 주세요. 그 전까지 넣은 공고 화면(순서 4)은 만들지 않고 패널은 지금 그대로입니다. 저희는 eaT에 접속해 보지
    않습니다.
-2. **개찰 결과는 eaT 어느 화면에서 보시나요?** 내공고현황에서 공고 상세를 여시는지, 따로 개찰결과 메뉴를 쓰시는지에 따라 개찰 결과 판(구현
-   3b)이 실제로 보일지가 갈립니다. 패널은 공고 상세에서만 결과를 보입니다. 추천: 다음 개찰 날 결과를 확인하실 때 어느 메뉴로 가시는지 한
-   줄만 알려 주세요. 개찰결과 메뉴라면 그 화면에서도 공고번호를 읽을 수 있는지 저희가 실측 자료로 먼저 봅니다.
+2. **개찰 결과는 eaT 어느 화면에서, 개찰 뒤 몇 시쯤 보시나요?** 내공고현황에서 공고 상세를 여시는지, 따로 개찰결과 메뉴를 쓰시는지에 따라
+   개찰 결과 판(구현 3b)이 실제로 보일지가 갈립니다. 패널은 공고 상세에서만 결과를 보입니다. 보시는 시각은 우리 결과가 그때까지 차 있어야
+   하는 기한이 됩니다. 추천: 다음 개찰 날 결과를 확인하실 때 어느 메뉴로, 몇 시쯤 가시는지 한 줄만 알려 주세요. 개찰결과 메뉴라면 그
+   화면에서도 공고번호를 읽을 수 있는지 저희가 실측 자료로 먼저 봅니다.
 3. **eaT 이용약관에 화면 내용 읽기를 막는 조항이 있나요?** #227부터 열려 있던 질문입니다. 이번 버전은 읽는 값이 늘지 않지만, 공개 전에 한
    번 보셔야 합니다. 추천: 약관 페이지 주소나 캡처를 주시면 저희가 읽고 정리합니다.
 
