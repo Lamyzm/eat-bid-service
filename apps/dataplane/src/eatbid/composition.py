@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Mapping
 from dataclasses import replace
@@ -23,6 +24,7 @@ from eatbid.cache_revalidation import (
     revalidate_web_cache,
 )
 from eatbid.config import ApplicationSettings
+from eatbid.core.build_identity import validate_build_sha
 from eatbid.core.postgres_repository import PsycopgCanonicalProjectionRepository
 from eatbid.failures.errors import PublicationFailedError
 from eatbid.failures.report import ApplicationConfigurationError
@@ -568,6 +570,27 @@ class Application:
             as_of=args.as_of,
             built_at=args.built_at,
             build_sha=args.build_sha,
+        )
+
+    def learned_pick_train(self, args: argparse.Namespace) -> Any:
+        """예약 entrypoint다. 개찰 달 M 모형을 운영에서 학습해 모형 build로 물린다(ADR 0076 결정 4, #284).
+
+        torch는 이 명령이 불릴 때만 적재한다 — `learn` 꼴 이미지에만 있다. 시작 시각은 명령이 잰다(그 꼴에는 `date`가 없다).
+        """
+        from eatbid.learned_pick.train_job import train_learned_pick_model
+
+        def now() -> datetime:
+            return datetime.now(UTC)
+
+        return train_learned_pick_model(
+            self._connection,
+            self._require_learned_pick_store(),
+            as_of=args.as_of,
+            built_at=args.built_at or now(),
+            build_sha=args.build_sha
+            or validate_build_sha(os.environ.get("BUILD_SHA", "")),
+            now=now,
+            award_month=args.award_month,
         )
 
     def _require_learned_pick_store(self) -> Any:
