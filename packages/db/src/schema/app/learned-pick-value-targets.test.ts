@@ -14,7 +14,7 @@ describe("값 계산 대상 view schema", () => {
   });
 
   test("감시용 열을 더하는 마이그레이션은 view를 지우지 않고 바꿔 dataplane grant를 지킨다(#628)", () => {
-    const migration = migrationSql("20261210123044_learned_pick_value_target_since");
+    const migration = migrationSql("20261210174246_learned_pick_value_target_since");
     expect(migration).not.toContain(`DROP VIEW "app"."learned_pick_value_target"`);
     expect(migration).toContain(`CREATE OR REPLACE VIEW "app"."learned_pick_value_target"`);
     expect(migration).toContain("as target_since");

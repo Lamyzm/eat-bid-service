@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "fc027ac2-b72e-4586-94a7-d52f5a6900d4",
+  "id": "a7404dcd-8b19-484a-a13d-d47dc1bf5ec2",
   "prevIds": [
-    "dbddc4f1-8588-453d-8e8f-01890aaa842c"
+    "901ea4a3-43db-4913-a45e-4abd05232ea6"
   ],
   "ddl": [
     {
@@ -11253,6 +11253,48 @@
       "method": "btree",
       "concurrently": false,
       "name": "org_round_summary_analysis_cohort_idx",
+      "entityType": "indexes",
+      "schema": "mart",
+      "table": "org_round_summary"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "build_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "region_sigungu_code_value_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "floor_rate",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "opened_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "org_round_summary_build_sigungu_floor_opened_idx",
       "entityType": "indexes",
       "schema": "mart",
       "table": "org_round_summary"
