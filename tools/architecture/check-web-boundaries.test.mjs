@@ -1232,3 +1232,139 @@ test("시간 정책 파일의 숫자와 0·이름 붙인 값은 time-literal로 
 
   assert.deepEqual(report.findings.filter((finding) => finding.rule === "time-literal"), []);
 });
+
+test("화면 주소를 template literal이나 + 로 손으로 이으면 route-hand-join으로 막는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/utils/present-firm.ts": [
+      "declare const id: string;",
+      "export const a = `/auctions/${id}`;",
+      "export const b = '/review?business=' + id;",
+      "export const c = `/today?month=${id}`;",
+    ].join("\n"),
+  });
+
+  assert.equal(report.findings.filter((finding) => finding.rule === "route-hand-join").length, 3);
+});
+
+test("routing builder·검색 주소 builder·복귀 경로 builder와 정적·바깥·타입 자리 주소는 route-hand-join으로 막지 않는다", async () => {
+  const report = await inspect({
+    "apps/web/src/routing/auction.ts": "export const r = (id: string) => `/auctions/${id}`;",
+    "apps/web/src/app/(workspace)/work/_utils/firm-search.ts": "export const s = (q: string) => `/work?q=${q}`;",
+    "apps/web/src/shell/auth/return-path.ts": "export const l = (q: string) => `/login?${q}`;",
+    "apps/web/src/app/(workspace)/work/_firm/utils/present-firm.ts": [
+      "declare const host: string;",
+      "export type R = `/auctions/${string}`;",
+      "export const a = '/today';",
+      "export const b = `//${host}/x`;",
+      "export const c = '/a' + '/b';",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(report.findings.filter((finding) => finding.rule === "route-hand-join"), []);
+});
+
+test("손으로 이은 화면 주소는 바뀐 파일에서만 route-hand-join으로 판정한다", async () => {
+  const files = {
+    "apps/web/src/app/(workspace)/today/_score/utils/present-score.ts":
+      "declare const id: string;\nexport const a = `/review?business=${id}`;",
+  };
+
+  const untouched = await inspect(files, new Set());
+  const touched = await inspect(files, new Set(["apps/web/src/app/(workspace)/today/_score/utils/present-score.ts"]));
+
+  assert.deepEqual(untouched.findings.filter((finding) => finding.rule === "route-hand-join"), []);
+  assert.equal(touched.findings.filter((finding) => finding.rule === "route-hand-join").length, 1);
+});
+
+test("바깥 주소 주인 파일 밖에 http(s) 주소를 적으면 external-url-literal로 막는다", async () => {
+  const report = await inspect({
+    "apps/web/src/shell/site/site-url.ts": [
+      "declare const slug: string;",
+      "export const a = 'https://eatbid.net';",
+      "export const b = `https://eatbid.dev/problems/${slug}`;",
+      "export const c = \"http://localhost:4400\";",
+    ].join("\n"),
+  });
+
+  assert.equal(report.findings.filter((finding) => finding.rule === "external-url-literal").length, 3);
+});
+
+test("바깥 주소 주인 파일·.invalid 기준 주소·상대 주소는 external-url-literal로 막지 않는다", async () => {
+  const report = await inspect({
+    "apps/web/src/shared/lib/external-urls.ts": "export const SITE = 'https://eatbid.net';",
+    "apps/web/src/shell/auth/return-path.ts": [
+      "export const u = new URL('/today', 'http://return.invalid');",
+      "export const p = '/today';",
+      "export const s = 'mailto:help@eatbid.net';",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(report.findings.filter((finding) => finding.rule === "external-url-literal"), []);
+});
+
+test("정적 자산 경로와 '/ 12건' 같은 화면 글자는 route-hand-join으로 막지 않는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/utils/present-firm.ts": [
+      "declare const name: string;",
+      "declare const total: number;",
+      "export const a = `/images/${name}.png`;",
+      "export const b = `/ ${total}건`;",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(report.findings.filter((finding) => finding.rule === "route-hand-join"), []);
+});
+
+test("JSX href의 바깥 주소는 막고 xmlns·w3.org 이름공간·schema.org·import 경로는 external-url-literal로 막지 않는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/components/firm-logo.tsx": [
+      "export const logo = <svg xmlns=\"http://www.w3.org/2000/svg\" />;",
+      "export const ld = { '@context': 'https://schema.org' };",
+      "export const link = <a href=\"https://www.eat.co.kr\">eaT</a>;",
+      "export * from 'https://cdn.example.com/mod.js';",
+    ].join("\n"),
+  });
+
+  const found = report.findings.filter((finding) => finding.rule === "external-url-literal");
+  assert.equal(found.length, 1);
+  assert.match(found[0].reason, /eat\.co\.kr/);
+});
+
+test("바깥 주소는 바뀌지 않은 파일에서도 external-url-literal로 판정한다", async () => {
+  const report = await inspect(
+    { "apps/web/src/shell/site/site-url.ts": "export const a = 'https://eatbid.net';" },
+    new Set(),
+  );
+
+  assert.equal(report.findings.filter((finding) => finding.rule === "external-url-literal").length, 1);
+});
+
+test("자산 판정은 경로 부분의 확장자로 하고 query 끝의 '.12'·'.json'과 root app/_utils는 route-hand-join으로 막는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/_utils/landing-search.ts": "export const s = (q: string) => `/?q=${q}`;",
+    "apps/web/src/app/(workspace)/work/_firm/utils/present-firm.ts": [
+      "declare const n: string;",
+      "declare const y: number;",
+      "export const a = `/images/${n}.png?v=${y}`;",
+      "export const b = `/today?d=${y}.12`;",
+      "export const c = `/auctions/${n}?fmt=x.json`;",
+    ].join("\n"),
+  });
+
+  const found = report.findings.filter((finding) => finding.rule === "route-hand-join");
+  assert.deepEqual(found.map((finding) => finding.reason.match(/`[^`]*…`/)[0]).sort(), ["`/?q=…`", "`/auctions/…`", "`/today?d=…`"]);
+});
+
+test("w3.org 이름공간이 아닌 링크는 막고 schema.org 어휘·xmlns 접두 속성은 external-url-literal로 막지 않는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/components/firm-ld.tsx": [
+      "export const a = 'https://www.w3.org/WAI/standards-guidelines/';",
+      "export const b = { availability: 'https://schema.org/InStock' };",
+      "export const c = <svg xmlns:og=\"https://ogp.me/ns#\" />;",
+    ].join("\n"),
+  });
+
+  const found = report.findings.filter((finding) => finding.rule === "external-url-literal");
+  assert.equal(found.length, 1);
+  assert.match(found[0].reason, /w3\.org\/WAI/);
+});
