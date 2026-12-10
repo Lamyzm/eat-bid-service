@@ -50,8 +50,8 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
 
 ### 2.1 호스트·VM 재시작
 
-운영 VM을 품은 호스트 Windows가 Windows Update로 스스로 재시작한 적이 세 번 있다(2026-11-10·12-04·12-09, 매번 약 6분
-끊김, 매시 백업 한 회차 빠짐). 무인 복구되므로 보통 할 일은 확인뿐이다.
+운영 VM을 품은 호스트 Windows가 Windows Update로 스스로 재시작한 기록이 넷 있다(이벤트 1074: 2026-10-14·11-11·12-04·12-09,
+12-09는 약 6분 끊김, 매시 백업 한 회차 빠짐). 무인 복구되므로 보통 할 일은 확인뿐이다.
 
 1. VM 부팅 기록: VM에 ssh로 들어가 `last -x reboot shutdown | head`. 접속 방법은
    [`k3s-hyperv-vm.md`](k3s-hyperv-vm.md) §1이다.
@@ -61,7 +61,7 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
    ([`collection-runbook.md`](collection-runbook.md) §4.4 — `eatbid-lock-release`가 10분마다 푼다).
 4. 백업 빈칸: 다음 매시 회차가 성공했는지 본다([`backup-and-restore.md`](backup-and-restore.md) §3).
 
-재시작 시각을 묶는 정책(자동 업데이트 예약 시각)은 아직 정하지 않았다. 정하면 [`k3s-hyperv-vm.md`](k3s-hyperv-vm.md) §6에 쓴다.
+12-09 뒤 자동 업데이트를 껐다(#441). 패치 방식과 정전·VM 미기동·PVC 삭제·R2 정지·호스트 상실 갈래는 [`host-maintenance-and-recovery-drills.md`](host-maintenance-and-recovery-drills.md)(초안)에 있다.
 
 ## 3. 수집이 멈춤
 
