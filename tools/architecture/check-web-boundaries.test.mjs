@@ -13,6 +13,8 @@ const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
 // check-web-folder-boundaries.test.mjs가 따로 재고, 여기서는 그 finding을 빼고 본다.
 const FOLDER_RULES = new Set([...BASELINED_RULES, WEB_BOUNDARY_RULES.KIND_FOLDER_MISMATCH]);
 const cli = path.join(repositoryRoot, "tools", "architecture", "check-web-boundaries.mjs");
+// 화면은 탭 제목을 내야 한다(page-metadata-missing, #569). 다른 규칙을 재는 표본 화면도 제목 한 줄을 달아 그 규칙에 걸리지 않게 한다.
+const SCREEN_METADATA = "export const metadata = constructMetadata({ title: '표본' });\n";
 
 function fixture(files) {
   const root = mkdtempSync(path.join(tmpdir(), "eatbid-web-boundaries-"));
@@ -54,7 +56,7 @@ test("shell의 API와 capability 의존 및 내부 deep import를 거부한다",
     "apps/web/src/shell/nav.ts": "import { getAuction } from '@/api/auctions';\nimport { command } from '@/capabilities/search';\n",
     "apps/web/src/capabilities/search/view.ts": "import { command } from '@/capabilities/orders/internal';\n",
     "apps/web/src/api/auctions/get.ts": "import { list } from '@/api/orders';\n",
-    "apps/web/src/app/page.tsx": "import { getAuction } from '@/api/auctions/get-auction';\n",
+    "apps/web/src/app/page.tsx": "import { getAuction } from '@/api/auctions/get-auction';\n" + SCREEN_METADATA,
     "apps/web/src/api/auctions/index.ts": "export const getAuction = () => undefined;\n",
     "apps/web/src/api/auctions/get-auction.ts": "export const privateAuction = () => undefined;\n",
     "apps/web/src/api/orders/index.ts": "export const list = () => undefined;\n",
@@ -67,7 +69,7 @@ test("shell의 API와 capability 의존 및 내부 deep import를 거부한다",
 
 test("공개 API resource index와 server import는 허용한다", async () => {
   const report = await inspect({
-    "apps/web/src/app/page.tsx": "import { getAuction } from '@/api/auctions';\nimport { getAuctionFromServer } from '@/api/auctions/server';\nvoid getAuction; void getAuctionFromServer;\n",
+    "apps/web/src/app/page.tsx": "import { getAuction } from '@/api/auctions';\nimport { getAuctionFromServer } from '@/api/auctions/server';\nvoid getAuction; void getAuctionFromServer;\n" + SCREEN_METADATA,
     "apps/web/src/api/auctions/index.ts": "export const getAuction = () => undefined;\n",
     "apps/web/src/api/auctions/server.ts": "export const getAuctionFromServer = () => undefined;\n",
   });
@@ -119,7 +121,7 @@ test("window와 globalThis fetch 우회도 transport 밖에서 거부한다", as
 
 test("route client 선언과 bigint Number 변환을 거부한다", async () => {
   const report = await inspect({
-    "apps/web/src/app/page.tsx": "'use client';\nexport default function Page() { return null }\n",
+    "apps/web/src/app/page.tsx": "'use client';\nexport default function Page() { return null }\n" + SCREEN_METADATA,
     "apps/web/src/app/error.tsx": "'use client';\nexport default function Error() { return null }\n",
     "apps/web/src/routing/auction.ts": "export const auction = (auctionId: string) => Number(auctionId) + parseInt(auctionId, 10);\n",
   });
@@ -1084,7 +1086,7 @@ test("barrel 재수출 자체는 허용하고 barrel을 거쳐 값을 쓰는 서
     "apps/web/src/shell/theme/active-theme.tsx": "'use client';\nexport function useThemeConfig() { return {}; }\nexport function ThemeProvider() { return null; }\n",
     "apps/web/src/shell/index.ts": "export { useThemeConfig, ThemeProvider } from './theme/active-theme';\n",
     "apps/web/src/app/layout.tsx": "import { ThemeProvider } from '@/shell';\nvoid ThemeProvider;\n",
-    "apps/web/src/app/page.tsx": "import { useThemeConfig } from '@/shell';\nvoid useThemeConfig;\n",
+    "apps/web/src/app/page.tsx": "import { useThemeConfig } from '@/shell';\nvoid useThemeConfig;\n" + SCREEN_METADATA,
   });
 
   assert.deepEqual(report.findings.map((finding) => [finding.rule, finding.path]), [
@@ -1153,4 +1155,218 @@ test("펼친 옵션에 enabled만 더한 호출은 막지 않는다", async () =
   });
 
   assert.deepEqual(report.findings.filter((finding) => finding.rule === "query-policy-owner"), []);
+});
+
+test("시간 열쇠·JSX 속성·단위 함수에 숫자를 바로 적으면 time-literal로 막는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/hooks/use-firm.ts": [
+      "declare const seconds: (n: number) => number;",
+      "export const a = { staleTime: 5 * 60_000 };",
+      "export const b = { retryDelay: 4000 };",
+      "export const c = seconds(10);",
+    ].join("\n"),
+    "apps/web/src/app/(workspace)/work/_firm/components/firm-tip.tsx": [
+      "declare const Tip: (p: { delay: number }) => null;",
+      "export const t = <Tip delay={300} />;",
+    ].join("\n"),
+  });
+
+  assert.equal(report.findings.filter((finding) => finding.rule === "time-literal").length, 4);
+});
+
+test("이름 붙인 상수·상수 객체·껍질·조건식·기본값·필드·대입·타이머의 시간 숫자도 time-literal로 막는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/hooks/use-firm.ts": [
+      "const STALE_MS = 60_000;",
+      "export const a = { staleTime: STALE_MS };",
+      "export const b = { gcTime: 60_000 as number };",
+      "export const c = (f: boolean) => ({ retryDelay: f ? 500 : 0 });",
+      "export const d = AbortSignal.timeout(5000);",
+      "export function e({ delay = 300 }: { delay?: number }) { return delay; }",
+      "export const revalidate = 60;",
+      "declare const f: () => void;",
+      "const WAIT = 300;",
+      "setTimeout(f, WAIT);",
+      "const T = Object.freeze({ s: 60_000 });",
+      "export const g = { staleTime: T.s };",
+      "export function h(timeout = 5000) { return timeout; }",
+      "export class C { delay = 200; }",
+      "declare const o: { timeout: number };",
+      "o.timeout = 5000;",
+      "const MINUTE = 60_000;",
+      "export const i = { gcTime: 5 * MINUTE };",
+      "export const j = { staleTime: Infinity };",
+      "export const maxDuration = 30;",
+      "export const k = { staleTime: 5 * T.s };",
+      "let timeout = 0;",
+      "timeout = 5000;",
+      "export function l({ delay: d = 300 }: { delay?: number }) { return d; }",
+      "export const m = (v?: number) => ({ timeout: v ?? 5000 });",
+      "export const n = { ['gcTime']: 60_000 };",
+    ].join("\n"),
+  });
+
+  assert.equal(report.findings.filter((finding) => finding.rule === "time-literal").length, 19);
+});
+
+test("변수가 섞인 단위 변환과 시간 아닌 뜻의 낱말(차트 눈금·이용권 개월)은 time-literal로 막지 않는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/hooks/use-firm.ts": [
+      "export const toMs = (n: number) => ({ timeout: n * 1000 });",
+      "export const axis = { interval: 2, stale: 1, duration: 12 };",
+      "let mutable = 100;",
+      "export const m = { delay: mutable };",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(report.findings.filter((finding) => finding.rule === "time-literal"), []);
+});
+
+test("시간 정책 파일의 숫자와 0·이름 붙인 값은 time-literal로 막지 않는다", async () => {
+  const report = await inspect({
+    "apps/web/src/shared/lib/time-policy.ts": "export const requestBudget = { timeout: 12_000 };",
+    "apps/web/src/app/(workspace)/work/_firm/hooks/use-firm.ts": [
+      "declare const queryFreshness: { firmSearch: number };",
+      "export const a = { staleTime: queryFreshness.firmSearch, delay: 0 };",
+      "export const b = { retry: 2, page: 3 };",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(report.findings.filter((finding) => finding.rule === "time-literal"), []);
+});
+
+test("화면 주소를 template literal이나 + 로 손으로 이으면 route-hand-join으로 막는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/utils/present-firm.ts": [
+      "declare const id: string;",
+      "export const a = `/auctions/${id}`;",
+      "export const b = '/review?business=' + id;",
+      "export const c = `/today?month=${id}`;",
+    ].join("\n"),
+  });
+
+  assert.equal(report.findings.filter((finding) => finding.rule === "route-hand-join").length, 3);
+});
+
+test("routing builder·검색 주소 builder·복귀 경로 builder와 정적·바깥·타입 자리 주소는 route-hand-join으로 막지 않는다", async () => {
+  const report = await inspect({
+    "apps/web/src/routing/auction.ts": "export const r = (id: string) => `/auctions/${id}`;",
+    "apps/web/src/app/(workspace)/work/_utils/firm-search.ts": "export const s = (q: string) => `/work?q=${q}`;",
+    "apps/web/src/shell/auth/return-path.ts": "export const l = (q: string) => `/login?${q}`;",
+    "apps/web/src/app/(workspace)/work/_firm/utils/present-firm.ts": [
+      "declare const host: string;",
+      "export type R = `/auctions/${string}`;",
+      "export const a = '/today';",
+      "export const b = `//${host}/x`;",
+      "export const c = '/a' + '/b';",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(report.findings.filter((finding) => finding.rule === "route-hand-join"), []);
+});
+
+test("손으로 이은 화면 주소는 바뀐 파일에서만 route-hand-join으로 판정한다", async () => {
+  const files = {
+    "apps/web/src/app/(workspace)/today/_score/utils/present-score.ts":
+      "declare const id: string;\nexport const a = `/review?business=${id}`;",
+  };
+
+  const untouched = await inspect(files, new Set());
+  const touched = await inspect(files, new Set(["apps/web/src/app/(workspace)/today/_score/utils/present-score.ts"]));
+
+  assert.deepEqual(untouched.findings.filter((finding) => finding.rule === "route-hand-join"), []);
+  assert.equal(touched.findings.filter((finding) => finding.rule === "route-hand-join").length, 1);
+});
+
+test("바깥 주소 주인 파일 밖에 http(s) 주소를 적으면 external-url-literal로 막는다", async () => {
+  const report = await inspect({
+    "apps/web/src/shell/site/site-url.ts": [
+      "declare const slug: string;",
+      "export const a = 'https://eatbid.net';",
+      "export const b = `https://eatbid.dev/problems/${slug}`;",
+      "export const c = \"http://localhost:4400\";",
+    ].join("\n"),
+  });
+
+  assert.equal(report.findings.filter((finding) => finding.rule === "external-url-literal").length, 3);
+});
+
+test("바깥 주소 주인 파일·.invalid 기준 주소·상대 주소는 external-url-literal로 막지 않는다", async () => {
+  const report = await inspect({
+    "apps/web/src/shared/lib/external-urls.ts": "export const SITE = 'https://eatbid.net';",
+    "apps/web/src/shell/auth/return-path.ts": [
+      "export const u = new URL('/today', 'http://return.invalid');",
+      "export const p = '/today';",
+      "export const s = 'mailto:help@eatbid.net';",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(report.findings.filter((finding) => finding.rule === "external-url-literal"), []);
+});
+
+test("정적 자산 경로와 '/ 12건' 같은 화면 글자는 route-hand-join으로 막지 않는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/utils/present-firm.ts": [
+      "declare const name: string;",
+      "declare const total: number;",
+      "export const a = `/images/${name}.png`;",
+      "export const b = `/ ${total}건`;",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(report.findings.filter((finding) => finding.rule === "route-hand-join"), []);
+});
+
+test("JSX href의 바깥 주소는 막고 xmlns·w3.org 이름공간·schema.org·import 경로는 external-url-literal로 막지 않는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/components/firm-logo.tsx": [
+      "export const logo = <svg xmlns=\"http://www.w3.org/2000/svg\" />;",
+      "export const ld = { '@context': 'https://schema.org' };",
+      "export const link = <a href=\"https://www.eat.co.kr\">eaT</a>;",
+      "export * from 'https://cdn.example.com/mod.js';",
+    ].join("\n"),
+  });
+
+  const found = report.findings.filter((finding) => finding.rule === "external-url-literal");
+  assert.equal(found.length, 1);
+  assert.match(found[0].reason, /eat\.co\.kr/);
+});
+
+test("바깥 주소는 바뀌지 않은 파일에서도 external-url-literal로 판정한다", async () => {
+  const report = await inspect(
+    { "apps/web/src/shell/site/site-url.ts": "export const a = 'https://eatbid.net';" },
+    new Set(),
+  );
+
+  assert.equal(report.findings.filter((finding) => finding.rule === "external-url-literal").length, 1);
+});
+
+test("자산 판정은 경로 부분의 확장자로 하고 query 끝의 '.12'·'.json'과 root app/_utils는 route-hand-join으로 막는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/_utils/landing-search.ts": "export const s = (q: string) => `/?q=${q}`;",
+    "apps/web/src/app/(workspace)/work/_firm/utils/present-firm.ts": [
+      "declare const n: string;",
+      "declare const y: number;",
+      "export const a = `/images/${n}.png?v=${y}`;",
+      "export const b = `/today?d=${y}.12`;",
+      "export const c = `/auctions/${n}?fmt=x.json`;",
+    ].join("\n"),
+  });
+
+  const found = report.findings.filter((finding) => finding.rule === "route-hand-join");
+  assert.deepEqual(found.map((finding) => finding.reason.match(/`[^`]*…`/)[0]).sort(), ["`/?q=…`", "`/auctions/…`", "`/today?d=…`"]);
+});
+
+test("w3.org 이름공간이 아닌 링크는 막고 schema.org 어휘·xmlns 접두 속성은 external-url-literal로 막지 않는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/components/firm-ld.tsx": [
+      "export const a = 'https://www.w3.org/WAI/standards-guidelines/';",
+      "export const b = { availability: 'https://schema.org/InStock' };",
+      "export const c = <svg xmlns:og=\"https://ogp.me/ns#\" />;",
+    ].join("\n"),
+  });
+
+  const found = report.findings.filter((finding) => finding.rule === "external-url-literal");
+  assert.equal(found.length, 1);
+  assert.match(found[0].reason, /w3\.org\/WAI/);
 });

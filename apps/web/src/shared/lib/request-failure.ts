@@ -1,6 +1,7 @@
 /**
- * @module 책임: 브라우저 요청 실패를 재시도·알림·보고가 함께 쓰는 갈래 하나로 나누고, 재시도 횟수와 대기 시간의 정책을 소유한다.
+ * @module 책임: 브라우저 요청 실패를 재시도·보고가 함께 쓰는 갈래 하나로 나누고, 재시도 횟수 정책을 소유한다(대기 값은 time-policy).
  */
+import { retryWait } from './time-policy';
 
 /**
  * 브라우저 요청 실패의 갈래. 재시도와 보고가 각자 status를 세면 같은 실패가 자리마다 다른 뜻이 되므로(가이드 2-6 "끝 상태 하나")
@@ -104,12 +105,9 @@ export function shouldRetryRead(failureCount: number, error: unknown): boolean {
 }
 
 /**
- * 지수 대기의 첫 칸과 상한. Problem 응답은 Retry-After 머리를 싣지 않아 429도 같은 대기를 쓴다. 값은 TanStack 기본 대기와 같지만
- * 기본값에 기대지 않고 여기 적어 둔다 — 재시도 횟수와 대기가 한 파일에서 함께 읽혀야 실패까지 걸리는 시간을 셀 수 있다.
+ * 지수 대기. 값은 TanStack 기본 대기와 같지만 기본값에 기대지 않고 정책에서 읽는다 — 재시도 횟수와 대기가 함께 읽혀야 실패까지
+ * 걸리는 시간을 셀 수 있다.
  */
-const RETRY_DELAY_BASE_MILLISECONDS = 1_000;
-const RETRY_DELAY_MAX_MILLISECONDS = 30_000;
-
 export function retryDelayMilliseconds(failureCount: number): number {
-  return Math.min(RETRY_DELAY_BASE_MILLISECONDS * 2 ** failureCount, RETRY_DELAY_MAX_MILLISECONDS);
+  return Math.min(retryWait.first * 2 ** failureCount, retryWait.max);
 }

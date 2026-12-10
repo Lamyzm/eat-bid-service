@@ -439,6 +439,12 @@ jobs:
   frontend-browser:
     name: 프론트엔드 browser 기반 검증
     runs-on: ubuntu-latest
+    # 한글 파일명·문구를 다루는 브라우저 시험이 러너 이미지의 locale 기본값에 기대지 않게 박는다. 자체 러너로 옮긴
+    # 저장소에서 LANG이 비어 Chromium이 한글 파일명을 `download`로 바꿔 시험 9개가 깨졌다(가이드 test-dev-release A2).
+    # 지금 ubuntu-latest 기본값도 C.UTF-8이라 동작은 같고, 이미지가 바뀌어도 그대로이게 하는 고정이다.
+    # 시각대는 박지 않는다 — 운영 web·server 파드도 TZ 없이 UTC로 돌아 러너 UTC와 이미 같다.
+    env:
+      LANG: C.UTF-8
     # 최근 성공 20회 최장 5.2분 → 3배 반올림(EAT-292). 매달린 job이 병합을 360분 막지 않게 한다.
     timeout-minutes: 20
     steps:
@@ -489,7 +495,9 @@ jobs:
       # 초록이고 CI는 빨간 상태였는데, 화면이 그 순간 무엇이었는지 볼 방법이 없어 코드로 역추적해야 했다.
       # Playwright가 이미 만드는 trace와 화면 맥락을 올려 두면 다음 사람이 추측하지 않는다(EAT-201).
       - name: 실패한 브라우저 검증의 증거를 올린다
-        if: failure()
+        # timeout-minutes에 걸린 job은 실패가 아니라 취소로 끝나 failure()만 보면 증거를 올리지 않는다. 매달린 시험이
+        # 바로 trace가 가장 필요한 경우다(뭇별 2026-10-30: 취소된 회차의 trace가 없어 원인을 못 봄, 가이드 test-dev-release B1).
+        if: failure() || cancelled()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: browser-failure-evidence
@@ -501,6 +509,9 @@ jobs:
 
   extension:
     name: 확장 금지 검사·가짜 eaT 브라우저 검증·설치 zip
+    # LANG은 frontend-browser와 같은 이유로 박는다.
+    env:
+      LANG: C.UTF-8
     # 확장은 Argo가 배포하지 않는 네 번째 배포 단위다(ADR 0078). 진짜 eaT로는 시험하지 않는다: 시험 브라우저는
     # 127.0.0.1 밖의 이름을 풀지 못하고, 그 밖으로 나간 요청이 하나라도 있으면 실패한다.
     runs-on: ubuntu-latest
@@ -545,7 +556,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: 실패한 브라우저 검증의 증거를 올린다
-        if: failure()
+        # 위 frontend-browser와 같은 이유로 시간 초과 취소에서도 올린다.
+        if: failure() || cancelled()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: extension-failure-evidence
@@ -560,7 +572,12 @@ jobs:
   notify-main-failure:
     name: main 실패를 이슈로 남긴다
     needs: [repository, frontend-browser, argo-smoke, extension]
-    if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # 시간 초과(timeout-minutes)로 끝난 job은 실패가 아니라 취소로 남아 failure()만 보면 알림이 안 열린다.
+    # 그렇다고 cancelled()를 더하면 새 push가 옛 회차를 취소할 때(concurrency cancel-in-progress)마다 이슈가 열린다.
+    # 회차 자체가 취소되지 않았는데(!cancelled()) 갈래 하나가 취소로 끝났으면 시간 초과로 본다.
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     # 과거 3회 실행 모두 4초 안에 끝남 → 3배는 최소값 아래라 하한 15분(EAT-292).
     timeout-minutes: 15

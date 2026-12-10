@@ -19,6 +19,12 @@ from eatbid.source.eat.registry import (
     EatEndpointTransport,
     require_transport,
 )
+from eatbid.source.policy import (
+    SOURCE_CONNECT_TIMEOUT,
+    SOURCE_POOL_TIMEOUT,
+    SOURCE_READ_TIMEOUT,
+    SOURCE_WRITE_TIMEOUT,
+)
 from eatbid.source.retry import (
     DEFAULT_TRANSIENT_RETRY_POLICY,
     Sleeper,
@@ -27,10 +33,6 @@ from eatbid.source.retry import (
     sleep_between_attempts,
 )
 
-CONNECT_TIMEOUT_SECONDS = 10.0
-READ_TIMEOUT_SECONDS = 30.0
-WRITE_TIMEOUT_SECONDS = 10.0
-POOL_TIMEOUT_SECONDS = 10.0
 WARMUP_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 WARMUP_PATH = "/NeaT/eats/index.html"
 ACCEPT_HEADER = "application/xml, text/xml, */*; q=0.01"
@@ -40,11 +42,12 @@ USER_AGENT_HEADER = (
     "(KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
 )
 
+# 왜: 설정 없이 조립한 client도 운영 pod와 같은 시간 제한으로 돈다. 숫자는 source.policy만 갖는다.
 _TIMEOUT = httpx.Timeout(
-    connect=CONNECT_TIMEOUT_SECONDS,
-    read=READ_TIMEOUT_SECONDS,
-    write=WRITE_TIMEOUT_SECONDS,
-    pool=POOL_TIMEOUT_SECONDS,
+    connect=SOURCE_CONNECT_TIMEOUT.total_seconds(),
+    read=SOURCE_READ_TIMEOUT.total_seconds(),
+    write=SOURCE_WRITE_TIMEOUT.total_seconds(),
+    pool=SOURCE_POOL_TIMEOUT.total_seconds(),
 )
 _ENDPOINT_HEADERS = {
     "Accept": ACCEPT_HEADER,

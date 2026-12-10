@@ -38,6 +38,7 @@ describe("database readiness 검사", () => {
           can_create_mart: false,
           can_create_app: false,
           can_create_ingest: false,
+          can_create_monitoring: false,
           can_create_drizzle: false,
           can_create_public: false,
           owns_relevant_objects: false,
@@ -48,7 +49,7 @@ describe("database readiness 검사", () => {
           has_required_app_table_privileges: true,
           has_forbidden_app_table_privilege: false,
           has_sequence_privilege: false,
-          has_ingest_table_privilege: false,
+          has_forbidden_observation_table_privilege: false,
           can_read_migrations: true,
           has_forbidden_drizzle_table_privilege: false,
           has_public_table_privilege: false,
@@ -72,11 +73,11 @@ describe("database readiness 검사", () => {
       can_connect_database: true, can_create_in_database: false, can_temp_in_database: false,
       can_use_core: true, can_use_mart: true, can_use_app: true, can_use_ingest: false,
       can_use_drizzle: true, can_create_core: false, can_create_mart: false, can_create_app: false,
-      can_create_ingest: false, can_create_drizzle: false, can_create_public: false,
+      can_create_ingest: false, can_create_monitoring: false, can_create_drizzle: false, can_create_public: false,
       owns_relevant_objects: false, can_read_core: true, has_forbidden_core_table_privilege: false,
       can_read_mart: true, has_forbidden_mart_table_privilege: false,
       has_required_app_table_privileges: true, has_forbidden_app_table_privilege: false,
-      has_sequence_privilege: false, has_ingest_table_privilege: false, can_read_migrations: true,
+      has_sequence_privilege: false, has_forbidden_observation_table_privilege: false, can_read_migrations: true,
       has_forbidden_drizzle_table_privilege: false, has_public_table_privilege: false,
     };
     for (const row of [
@@ -84,7 +85,8 @@ describe("database readiness 검사", () => {
       { ...baseline, migration_created_at: "1788056179000.0" },
       { ...baseline, migration_created_at: 1_788_056_179_000 },
       { ...baseline, can_create_app: true },
-      { ...baseline, can_use_ingest: true },
+      { ...baseline, can_create_monitoring: true },
+      { ...baseline, has_forbidden_observation_table_privilege: true },
       { ...baseline, can_temp_in_database: true },
       { ...baseline, has_role_membership: true },
       { ...baseline, has_sequence_privilege: true },
@@ -97,5 +99,28 @@ describe("database readiness 검사", () => {
     await expect(database!.createDatabaseReadiness({
       execute: async () => { throw new Error("offline"); },
     }).isReady()).resolves.toBe(false);
+  });
+
+  test("수집 관제 GRANT가 있어도 없어도 준비로 본다(ADR 0092 결정 6)", async () => {
+    const database = await import("./database-readiness");
+    const ready = {
+      migration_name: expectedMigration,
+      migration_created_at: migrationCreatedAt,
+      is_superuser: false, is_login: true, inherits_privileges: false,
+      can_create_role: false, can_create_database: false, can_replicate: false, bypasses_rls: false,
+      has_role_membership: false, can_set_role: false, owns_database: false,
+      can_connect_database: true, can_create_in_database: false, can_temp_in_database: false,
+      can_use_core: true, can_use_mart: true, can_use_app: true, can_use_ingest: false,
+      can_use_drizzle: true, can_create_core: false, can_create_mart: false, can_create_app: false,
+      can_create_ingest: false, can_create_monitoring: false, can_create_drizzle: false, can_create_public: false,
+      owns_relevant_objects: false, can_read_core: true, has_forbidden_core_table_privilege: false,
+      can_read_mart: true, has_forbidden_mart_table_privilege: false,
+      has_required_app_table_privileges: true, has_forbidden_app_table_privilege: false,
+      has_sequence_privilege: false, has_forbidden_observation_table_privilege: false, can_read_migrations: true,
+      has_forbidden_drizzle_table_privilege: false, has_public_table_privilege: false,
+    };
+    for (const row of [ready, { ...ready, can_use_ingest: true }]) {
+      await expect(database.createDatabaseReadiness({ execute: async () => [row] }).isReady()).resolves.toBe(true);
+    }
   });
 });
