@@ -1,9 +1,10 @@
 /**
- * @module 책임: 공고 상세 한 화면을 위에서 아래로 조립한다 — 사실 판, 사업장 값과 값이 놓인 자리, 개찰 뒤 명단(대기·못 읽음 포함).
+ * @module 책임: 공고 상세 한 화면을 위에서 아래로 조립한다 — 사실 판, 사업장 값과 값이 놓인 자리, 비슷한 공고(학교·같은 지역·같은 품목 층의 공고 수·참여·기초금액), 개찰 뒤 명단(대기·못 읽음 포함).
  */
 import { formatCount } from '@/shared/lib/number-format';
 import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 
+import { CellsPanel } from '../_cells/components/cells-panel';
 import { FactsPanel } from '../_facts/components/facts-panel';
 import { PlaceChart } from '../_place/components/place-chart';
 import { RosterTable } from '../_roster/components/roster-table';
@@ -53,6 +54,7 @@ export function DetailScreen({ view }: { readonly view: AuctionDetailView }) {
           {view.place === null ? null : <PlaceChart view={view.place} />}
         </>
       )}
+      {view.cells === null ? null : <CellsPanel view={view.cells} />}
       {view.roster === null ? null : <Roster section={view.roster} />}
     </DetailFrame>
   );
