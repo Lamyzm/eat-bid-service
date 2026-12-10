@@ -1,0 +1,46 @@
+/**
+ * @module 책임: 바닥글·이용약관·개인정보처리방침이 함께 쓰는 사업자 표시 정보와 문의 연락처의 유일한 자리를 둔다.
+ *
+ * 값은 사장님이 채운다(#486). 모르는 값을 지어 넣지 않고 `null`로 두며, 화면은 `null`을 "입력 필요"로 보인다. 문의 메일과
+ * 개인정보 보호책임자 연락처가 화면마다 달라지지 않도록 세 화면 모두 이 객체만 읽는다.
+ */
+
+/** 화면에 내는 사업자 정보 한 칸이다. 아직 정하지 않은 값은 `null`이다. */
+export type BusinessField = string | null;
+
+export interface BusinessInfo {
+  /** 상호(법인명 또는 개인사업자 상호). */
+  readonly companyName: BusinessField;
+  readonly representative: BusinessField;
+  /** 사업자등록번호. `000-00-00000` 꼴로 적는다. */
+  readonly registrationNumber: BusinessField;
+  /** 통신판매업 신고번호. 신고 대상이 아니면 그 사실을 문장으로 적는다. */
+  readonly mailOrderNumber: BusinessField;
+  readonly address: BusinessField;
+  /** 문의 메일. 바닥글과 개인정보 보호책임자 연락처가 같은 주소를 쓴다. */
+  readonly contactEmail: BusinessField;
+  readonly contactPhone: BusinessField;
+  /** 호스팅 서비스 제공자 상호(전자상거래법 시행령 제11조의4). 직접 운영하는 서버면 자기 상호를 적는다. */
+  readonly hostingProvider: BusinessField;
+  /** 개인정보 보호책임자의 이름 또는 직책. */
+  readonly privacyOfficer: BusinessField;
+}
+
+export const businessInfo: BusinessInfo = {
+  companyName: null,
+  representative: null,
+  registrationNumber: null,
+  mailOrderNumber: null,
+  address: null,
+  contactEmail: null,
+  contactPhone: null,
+  hostingProvider: null,
+  privacyOfficer: null
+};
+
+/** 비어 있는 칸에 보이는 말이다. 사장님이 값을 채우면 화면에서 사라진다. */
+export const MISSING_BUSINESS_FIELD = '입력 필요';
+
+export function businessFieldText(value: BusinessField): string {
+  return value ?? MISSING_BUSINESS_FIELD;
+}

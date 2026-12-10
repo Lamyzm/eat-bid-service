@@ -1,0 +1,77 @@
+/**
+ * @module 책임: 모든 화면 아래에 서는 바닥글(약관·방침 링크와 사업자 정보)의 모양과 칸 순서를 소유한다. 값은 사업자 정보 한 자리
+ * (`shell/site/business-info`)에서만 읽어 바닥글·약관·방침이 같은 연락처를 보인다.
+ */
+import Link from 'next/link';
+
+import { businessFieldText, businessInfo } from '@/shell/site/business-info';
+import type { BusinessField } from '@/shell/site/business-info';
+
+/** 전자상거래법 제10조(사이버몰 운영자 표시)와 시행령 제11조의4가 초기 화면에 두라는 칸이다. 문의 메일은 링크라 아래에 따로 둔다. */
+const BUSINESS_ROWS: readonly { readonly label: string; readonly value: BusinessField }[] = [
+  { label: '상호', value: businessInfo.companyName },
+  { label: '대표', value: businessInfo.representative },
+  { label: '사업자등록번호', value: businessInfo.registrationNumber },
+  { label: '통신판매업 신고번호', value: businessInfo.mailOrderNumber },
+  { label: '주소', value: businessInfo.address },
+  { label: '전화', value: businessInfo.contactPhone },
+  { label: '호스팅 제공자', value: businessInfo.hostingProvider }
+];
+
+function ContactEmail() {
+  const email = businessInfo.contactEmail;
+  if (email === null) return businessFieldText(email);
+  return (
+    <a href={`mailto:${email}`} className='underline-offset-4 hover:underline'>
+      {email}
+    </a>
+  );
+}
+
+export function SiteFooter() {
+  return (
+    <footer data-slot='site-footer' className='border-t border-line bg-panel'>
+      <div
+        data-slot='site-footer-inner'
+        className='grid gap-4 px-4 pt-8 pb-12 text-label text-ink-3 sm:px-8'
+      >
+        <nav aria-label='약관과 방침'>
+          <ul className='flex flex-wrap gap-x-5 gap-y-2'>
+            <li>
+              <Link
+                href='/terms'
+                className='inline-block py-1 text-ink-2 underline-offset-4 hover:underline'
+              >
+                이용약관
+              </Link>
+            </li>
+            <li>
+              {/* 개인정보처리방침은 다른 고지와 구분되게 굵게 둔다(개인정보보호위원회 처리방침 작성지침의 공개 방법). */}
+              <Link
+                href='/privacy'
+                className='inline-block py-1 font-bold text-ink-2 underline-offset-4 hover:underline'
+              >
+                개인정보처리방침
+              </Link>
+            </li>
+          </ul>
+        </nav>
+        <dl className='flex flex-wrap gap-x-5 gap-y-1'>
+          {BUSINESS_ROWS.map((row) => (
+            <div key={row.label} className='flex min-w-0 gap-1.5'>
+              <dt className='whitespace-nowrap'>{row.label}</dt>
+              <dd className='break-keep break-words text-ink-2'>{businessFieldText(row.value)}</dd>
+            </div>
+          ))}
+          <div className='flex min-w-0 gap-1.5'>
+            <dt className='whitespace-nowrap'>문의 메일</dt>
+            <dd className='break-keep break-words text-ink-2'>
+              <ContactEmail />
+            </dd>
+          </div>
+        </dl>
+        <p>© eatbid</p>
+      </div>
+    </footer>
+  );
+}

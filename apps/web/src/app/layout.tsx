@@ -1,6 +1,7 @@
 /** @module 책임: 전역 provider·글꼴·toast·navigation progress를 static root HTML에 조립하고 명암 상태는 첫 paint 전 inline script로만 적용한다. */
 import { Toaster } from '@/shared/ui/sonner';
 import { AppProviders } from '@/shell/providers/app-providers';
+import { SITE_URL } from '@/shell/site/site-url';
 import { META_THEME_COLORS } from '@/shell/theme/meta-theme-color';
 import { ThemeProvider } from '@/shell/theme/theme-provider';
 import type { Metadata, Viewport } from 'next';
@@ -21,9 +22,9 @@ const pretendard = localFont({
 const META_THEME_COLOR_SCRIPT = `try{if(localStorage.theme==='dark'||((!('theme' in localStorage)||localStorage.theme==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.querySelector('meta[name="theme-color"]')?.setAttribute('content','${META_THEME_COLORS.dark}')}}catch(_){}`;
 
 export const metadata: Metadata = {
-  ...(process.env.NEXT_PUBLIC_APP_URL
-    ? { metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL) }
-    : {}),
+  // 메신저 공유 카드는 그림 주소가 절대 주소여야 읽는다. 주소의 권위는 `shell/site/site-url` 하나다.
+  metadataBase: SITE_URL,
+  applicationName: 'eatbid',
   title: {
     default: 'eatbid — 학교급식 입찰 기록',
     template: '%s | eatbid'
@@ -37,7 +38,7 @@ export const metadata: Metadata = {
     type: 'website'
   },
   twitter: {
-    card: 'summary',
+    card: 'summary_large_image',
     title: 'eatbid — 학교급식 입찰 기록',
     description: 'eaT 급식 공고마다 eatbid 값과 개찰 결과를 보여 줘요.'
   }
