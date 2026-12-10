@@ -34,9 +34,12 @@ export function WorkBoard({ board }: { readonly board: WorkBoardModel }) {
             </>
           )}
         </div>
-        <div className='order-first @3xl:order-none @3xl:w-60 @3xl:shrink-0 @5xl:w-70 @3xl:self-stretch'>
-          <MonthValuesPanel monthLabel={board.monthLabel} values={board.month90} />
-        </div>
+        {/* 판이 빈 달은 90% 값이 공고마다 달라 목록 묶음 머리에 있다(#497). */}
+        {board.month90.length === 0 ? null : (
+          <div className='order-first @3xl:order-none @3xl:w-60 @3xl:shrink-0 @5xl:w-70 @3xl:self-stretch'>
+            <MonthValuesPanel monthLabel={board.monthLabel} values={board.month90} />
+          </div>
+        )}
       </div>
     </div>
   );
