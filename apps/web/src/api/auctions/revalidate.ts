@@ -8,7 +8,7 @@ import {
 } from '@eatbid/contracts/values/cache-tag';
 import { revalidateTag } from 'next/cache';
 
-import { REVALIDATE_IMMEDIATELY } from '@/shared/lib/read-cache-life';
+import { REVALIDATE_IMMEDIATELY } from '@/shared/lib/time-policy';
 
 /**
  * `revalidateTag` 호출은 이 resource에서 이 파일만 한다(ADR 0028-4). 호출자는 태그 문자열이 아니라
