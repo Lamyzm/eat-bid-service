@@ -20,9 +20,7 @@ REASON_THROTTLED = "source-throttled"
 
 # 정시 실행만 보류를 본다. 사람이 부르는 backfill-pipeline·replay-pipeline은 그 사람이 보류를 알고 부른 것이고,
 # replay는 소스를 부르지도 않는다.
-SCHEDULED_SOURCE_MODES: frozenset[str] = frozenset(
-    {"poll-open", "daily-reconcile", "poll-results"}
-)
+SCHEDULED_SOURCE_MODES: frozenset[str] = frozenset({"poll-open", "daily-reconcile", "poll-results"})
 
 # 보류 길이 계단과 보류 수를 세는 최근 창은 source.policy가 소유한다(HOLD_STEPS·RECENT_HOLD_WINDOW).
 

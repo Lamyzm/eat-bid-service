@@ -71,9 +71,7 @@ def test_fetch는_named_timeout을_모든_HTTP_phase에_고정한다() -> None:
         "write": SOURCE_WRITE_TIMEOUT.total_seconds(),
         "pool": SOURCE_POOL_TIMEOUT.total_seconds(),
     }
-    assert all(
-        request.extensions["timeout"] == expected for request in transport.requests
-    )
+    assert all(request.extensions["timeout"] == expected for request in transport.requests)
 
 
 @pytest.mark.parametrize(
@@ -116,9 +114,7 @@ def test_endpoint_non_2xx와_redirect는_body와_status를_그대로_반환한�
 
 
 @pytest.mark.parametrize("status_code", [302, 403])
-def test_warmup_non_2xx는_endpoint를_호출하지_않고_typed_failure로_끝난다(
-    status_code: int,
-) -> None:
+def test_warmup_non_2xx는_endpoint를_호출하지_않고_typed_failure로_끝난다(status_code: int) -> None:
     transport = RecordingTransport(
         lambda request: httpx.Response(status_code, content=b"secret warmup body")
     )
