@@ -1,6 +1,6 @@
 /**
- * @module 책임: 처음 오는 사장님에게 eatbid가 무엇을 하는지 보이는 공개 랜딩(`/`)의 구역 순서를 정한다 — 첫 화면, 사용 방법, 공고 상세,
- * 시작과 이용 요금, 자주 묻는 질문(#478, 시안 11차 합본). 세션을 읽지 않는 정적 화면이고, 로그인한 사람은 게이트가 결과 화면으로 보낸다.
+ * @module 책임: 처음 오는 사장님에게 eatbid가 무엇을 하는지 보이는 공개 랜딩(`/`)의 구역 순서를 정한다 — 첫 화면, 값을 정하는 근거,
+ * 사용 방법, 공고 상세, 시작과 이용 요금, 자주 묻는 질문(#478 시안 11차 합본, #651 근거 구역). 세션을 읽지 않는 정적 화면이고, 로그인한 사람은 게이트가 결과 화면으로 보낸다.
  */
 import type { Metadata } from 'next';
 
@@ -8,6 +8,7 @@ import { DetailSection } from './_detail/components/detail-section';
 import { FaqSection } from './_faq/components/faq-section';
 import { HeroSection } from './_hero/components/hero-section';
 import { HowSection } from './_how/components/how-section';
+import { ProofSection } from './_proof/components/proof-section';
 import { StartSection } from './_start/components/start-section';
 
 const DESCRIPTION =
@@ -34,6 +35,7 @@ export default function LandingPage() {
     // 한국어 문장이 낱말 가운데서 줄을 바꾸지 않게 한다(좁은 창에서 'eaT에/서'처럼 갈라지면 읽기 어렵다).
     <div className='break-keep'>
       <HeroSection />
+      <ProofSection />
       <HowSection />
       <DetailSection />
       <StartSection />

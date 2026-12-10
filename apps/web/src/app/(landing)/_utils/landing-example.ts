@@ -52,9 +52,7 @@ export const CLOSED_AUCTION = {
     { label: '공고번호', value: 'E000000-000000-0' }
   ],
   ours: { percent: '89.398%', gap: '낙찰과 차이 0.167%p' },
-  mine: { percent: '89.610%', gap: '낙찰과 차이 0.379%p' },
-  // 예시 성적은 두 값을 같게 둔다. 지어낸 숫자로 한쪽이 더 딴 것처럼 보이면 홍보 화면에서는 실적 주장으로 읽힌다.
-  record: { window: '최근 3개월 낙찰 · 공고 18건 중', ours: '3건', mine: '3건' }
+  mine: { percent: '89.610%', gap: '낙찰과 차이 0.379%p' }
 } as const;
 
 /**
