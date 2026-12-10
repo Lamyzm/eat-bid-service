@@ -37,3 +37,4 @@ configMapGenerator:
       - observability/monitoring-round.json
       - observability/ops-summary.json
       - observability/crawler-progress.json
+      - observability/db-slow-queries.json

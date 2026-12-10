@@ -160,6 +160,24 @@ describe("owner 범위 PostgreSQL 경계", () => {
       `;
       const readiness = createDatabaseReadiness(drizzle({ client: api }));
       await expect(readiness.isReady()).resolves.toBe(true);
+      // 느린 질의 관측(#346): 확장 뷰는 PUBLIC SELECT로 public에 생기지만 provisioning이 거둬 API readiness가 서 있고,
+      // 남의 세션을 보는 기본 역할은 진단하는 세 역할만 실제로 물려받는다(NOINHERIT 역할의 grant별 INHERIT TRUE).
+      expect(await owner`
+        select
+          has_table_privilege('eatbid_api', 'public.pg_stat_statements', 'SELECT') as api_reads_statements,
+          pg_has_role('eatbid_api', 'pg_read_all_stats', 'USAGE') as api_reads_all_stats,
+          has_table_privilege('eatbid_dataplane', 'public.pg_stat_statements', 'SELECT') as dataplane_reads_statements,
+          pg_has_role('eatbid_migrator', 'pg_read_all_stats', 'USAGE') as migrator_reads_all_stats,
+          pg_has_role('eatbid_dataplane', 'pg_read_all_stats', 'USAGE') as dataplane_reads_all_stats,
+          pg_has_role('eatbid_grafana', 'pg_read_all_stats', 'USAGE') as grafana_reads_all_stats
+      `).toEqual<object[]>([{
+        api_reads_statements: false,
+        api_reads_all_stats: false,
+        dataplane_reads_statements: true,
+        migrator_reads_all_stats: true,
+        dataplane_reads_all_stats: true,
+        grafana_reads_all_stats: true,
+      }]);
       await owner`revoke delete on app.workspace_membership from eatbid_api`;
       await expect(readiness.isReady()).resolves.toBe(false);
       await owner`grant delete on app.workspace_membership to eatbid_api`;

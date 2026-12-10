@@ -165,6 +165,27 @@ begin
     execute 'revoke all on mart.value_model_score_target from eatbid_grafana';
   end if;
 
+  -- 느린 질의 관측(#346, ADR 0082). pg_stat_statements 뷰는 확장이 PUBLIC에 SELECT를 열어 둔 채 public에 생긴다. 그대로
+  -- 두면 API 역할이 public 뷰를 읽을 수 있게 되어 readiness 계약이 서버를 거부한다. 그래서 PUBLIC에서 거두고 진단하는
+  -- 세 역할에만 준다. 확장 생성은 superuser bootstrap과 migration의 몫이라 없으면 건너뛴다(마이그레이션 전 실행).
+  --
+  -- pg_read_all_stats는 남의 세션의 질의 글·queryid·xact_start를 보이게 하는 PostgreSQL 기본 역할이다. 없으면 같은 역할의
+  -- 행 말고는 `<insufficient privilege>`로 가려진다(2026-12-08 실측).
+  --   migrator  — 잠금 대기 진단(#338, packages/db/src/lock-wait-diagnostics.ts)이 막은 세션을 읽는다.
+  --   dataplane — 감시 회차의 느린 질의 probe가 API 역할의 질의를 읽는다.
+  --   grafana   — 느린 질의 패널이 질의 글을 보인다. pg_stat_statements의 글은 상수가 자리표시($1)로 바뀌어 값이 없지만,
+  --               같은 기본 역할이 여는 pg_stat_activity는 진행 중 질의를 원문으로 보인다. Grafana가 내부 allowlist 뒤라 받아들인다.
+  -- API 역할은 받지 않는다 — readiness가 역할 소속 자체를 거부하고, 제품 요청이 남의 세션을 볼 이유가 없다.
+  -- 세 역할은 NOINHERIT이라 PostgreSQL 16의 grant별 INHERIT TRUE로 권한을 실제로 물려받게 하고, SET ROLE은 막는다.
+  foreach required_role in array array['eatbid_migrator', 'eatbid_dataplane', 'eatbid_grafana'] loop
+    execute format('grant pg_read_all_stats to %I with inherit true, set false', required_role);
+  end loop;
+  if to_regclass('public.pg_stat_statements') is not null then
+    execute 'revoke all on public.pg_stat_statements, public.pg_stat_statements_info from public';
+    execute 'grant select on public.pg_stat_statements, public.pg_stat_statements_info '
+            'to eatbid_migrator, eatbid_dataplane, eatbid_grafana';
+  end if;
+
   foreach grantor in array array['eatbid_migrator', current_user] loop
     execute format(
       'alter default privileges for role %I in schema monitoring '

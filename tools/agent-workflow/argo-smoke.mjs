@@ -64,6 +64,11 @@ const ROLES_SQL = [
     (role) => `create role ${role} login password 'smoke' nosuperuser nocreatedb nocreaterole noinherit;`,
   ),
   "grant create on database eatbid to eatbid_migrator;",
+  // pg_stat_statements는 신뢰 확장이 아니라 NOSUPERUSER migrator가 만들 수 없다. 운영 bootstrap과 같은 사람 단계를
+  // 여기서 재현한다(secret-contract.md, ADR 0082). PUBLIC 회수를 같은 문자열(한 transaction)에 두는 이유는 확장 뷰가
+  // PUBLIC SELECT로 생겨 그 사이 API readiness가 깨지기 때문이다.
+  "create extension if not exists pg_stat_statements with schema public;",
+  "revoke all on public.pg_stat_statements, public.pg_stat_statements_info from public;",
 ].join(" ");
 
 const SMOKE_WORKFLOW = `apiVersion: argoproj.io/v1alpha1

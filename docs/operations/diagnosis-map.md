@@ -25,7 +25,8 @@ review_trigger: monitoring-table-or-ingest-lineage-column-change
 | kubectl context | `eatbid-prod` (옛 이름 `eatbid-vm`은 없다) |
 | DB 읽기 | `kubectl --context eatbid-prod -n eatbid exec deployment/postgres -- psql -U eatbid -d eatbid -Atc "<sql>"` |
 | 로그 | OpenObserve `/internal/o2`(포트포워드 `svc/openobserve 5080`), 스트림 `k8s` |
-| 대시보드 | Grafana `/internal/grafana`(포트포워드 `svc/grafana 80`): 운영 요약, 크롤러 진척, 감시 회차 지표 |
+| 대시보드 | Grafana `/internal/grafana`(포트포워드 `svc/grafana 80`): 운영 요약, 크롤러 진척, 감시 회차 지표, DB 느린 질의 |
+| 느린 질의 | [`slow-queries.md`](slow-queries.md) — 계획은 postgres 로그(auto_explain), 순위는 `pg_stat_statements` |
 | Argo | `kubectl --context eatbid-prod -n eatbid get workflows --sort-by=.metadata.creationTimestamp` |
 
 ## 1. 스키마의 함정 다섯

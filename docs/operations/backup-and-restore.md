@@ -108,7 +108,9 @@ tools/ops/restore-drill.sh cleanup
    빈 스키마를 만든 상태다.
 2. 역할 셋(`eatbid_migrator`·`eatbid_api`·`eatbid_dataplane`)을 `secret-contract.md`의 사람 단계로 만든다.
 3. 최신 덤프를 받아 postgres 파드로 복사하고 superuser로 `pg_restore --clean --if-exists --no-owner --no-privileges`.
-4. Argo CD sync 한 번. provisioning Job이 권한을 세우고 server readiness가 통과한다.
+4. Argo CD sync 한 번. provisioning Job이 권한을 세우고 server readiness가 통과한다. 덤프에 든 `pg_stat_statements`
+   확장(ADR 0082)은 3단계 superuser 복원이 다시 만들고, 확장 스크립트가 여는 PUBLIC SELECT는 이 sync의 provisioning이
+   거둔다. 그 전까지 server readiness가 실패하는 것은 정상이다.
 5. `app`만 살리고 나머지를 R2에서 다시 만들고 싶으면 `pg_restore --schema=app`으로 좁힌 뒤 replay를 쓴다.
 
 ## 4.9 실행 로그는 파드보다 오래 산다

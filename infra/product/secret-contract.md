@@ -53,7 +53,20 @@ Argo CD를 연결하기 전에 superuser로 다음을 한 번 수행한다.
    `GRAFANA_DB_PASSWORD`이며 이 역할은 `monitoring`·`mart`를 읽기만 한다(EAT-174).
    migrator는 `CREATE SCHEMA`를 하므로 `GRANT CREATE ON DATABASE eatbid TO eatbid_migrator;`도 여기서 준다
    (2026-09-16 smoke 실측 — 없으면 첫 migration이 drizzle 스키마를 못 만든다).
-3. Argo CD를 sync한다. migration이 schema를 세우고 provisioning Job이 권한을 세운다.
+3. 같은 superuser로 느린 질의 통계 확장을 만든다(ADR 0082). 신뢰 확장이 아니라 NOSUPERUSER migrator는 만들 수 없고,
+   migration(`20261210121211_monitoring_statement_watch`)은 이미 있으면 건너뛰며 없으면 권한 오류로 멈춘다. 생성과 PUBLIC
+   회수를 한 transaction으로 한다 — 확장 뷰는 PUBLIC SELECT로 public에 생기고, 그 사이 API readiness가 서버를 거부한다.
+   확장은 DB마다 따로 생기므로 반드시 `eatbid` DB에 접속해서 한다(`psql -U eatbid -d eatbid`). 기본 `postgres` DB에 만들면
+   이 단계는 성공한 것처럼 보이고 migration이 권한 오류로 멈춘다.
+   ```sql
+   begin;
+   create extension if not exists pg_stat_statements with schema public;
+   revoke all on public.pg_stat_statements, public.pg_stat_statements_info from public;
+   commit;
+   ```
+   확장 생성은 postgres가 `shared_preload_libraries`로 켜지기 전에도 된다(조회만 실패한다). 이미 돌고 있는 운영 DB에는
+   이 변경을 반영하는 동기화 **전에** 한 번 한다.
+4. Argo CD를 sync한다. migration이 schema를 세우고 provisioning Job이 권한을 세운다.
 
 `eatbid_api`가 얻는 정확한 권한과 금지 항목은 아래 절이 계속 권위를 가지며,
 `apps/server/src/platform/database/database-readiness.ts`가 런타임에 같은 계약을 강제한다.
