@@ -392,7 +392,7 @@ def test_같은_기대의_위반은_한_줄로_묶고_기간과_항목을_적는
         for index in range(6)
     )
     품목 = OpenViolation(
-        key="item-vocabulary-gap:org_round_summary:떡류",
+        key="item-vocabulary-gap:org_round_summary:과자류",
         first_seen_at=(지금 - timedelta(days=79)).isoformat(),
         title="품목",
         explanation=explain("품목 이름에 우리가 모르는 낱말이 나타났습니다", "품목 미상"),
@@ -430,3 +430,55 @@ def test_보고의_급함은_열린_기간에_따라_바뀐다(
     문구 = format_status_report(_정상_보고(now=지금, problems=(위반,)))
 
     assert f"   급함: {기대_급함}" in 문구
+
+
+def test_issue로_넘긴_위반은_판정과_살펴볼_곳에서_빠지고_넘긴_줄로_접힌다() -> None:
+    """17건이 이미 issue로 넘어갔는데도 77일째 '급함'으로 되풀이돼 새 문제를 가렸다(#536)."""
+    지금 = datetime(2026, 12, 9, 8, 10, tzinfo=SEOUL)
+    넘긴_창 = _위반("unresolved-exclusion:20210601:20210630", 지금 - timedelta(days=62))
+    넘긴_창2 = _위반("unresolved-exclusion:20160801:20160831", 지금 - timedelta(days=57))
+    죽은_release = OpenViolation(
+        key="planned-release-age",
+        first_seen_at=(지금 - timedelta(days=55)).isoformat(),
+        title="planned",
+        detail="stale_planned_releases=3, oldest_as_of=2026-09-16",
+        explanation=explain("수집은 했는데 발행까지 가지 못한 묶음이 쌓였습니다", "옛 내용"),
+    )
+
+    문구 = format_status_report(
+        _정상_보고(now=지금, problems=(넘긴_창, 넘긴_창2, 죽은_release))
+    )
+
+    assert "열린 문제" not in 문구.splitlines()[1]
+    assert "✅ 열린 문제 0건 — 없음" in 문구
+    assert "↪ issue로 넘긴 문제 3건" in 문구
+    assert (
+        "· #389 57~62일째 · 발행에서 뺀 공고가 아직 어느 판으로도 채워지지 않았습니다 — 2건\n"
+        "   넘긴 이유: eaT 원문 오기"
+    ) in 문구
+    # 행을 가르는 key가 없는 기대는 넘긴 뒤 수가 늘어도 보이게 detail을 싣는다.
+    assert "· #391 55일째 · 수집은 했는데" in 문구
+    assert "   지금: stale_planned_releases=3, oldest_as_of=2026-09-16" in 문구
+    assert "급함: 일주일 넘게" not in 문구
+
+
+def test_넘긴_목록에_없는_같은_기대의_새_위반은_열린_문제로_남는다() -> None:
+    """기대 통째로 넘기면 새 창의 새 원인이 옛 issue 뒤에 숨는다."""
+    지금 = datetime(2026, 12, 9, 8, 10, tzinfo=SEOUL)
+    새_창 = _위반("unresolved-exclusion:20261101:20261130", 지금 - timedelta(hours=3))
+
+    문구 = format_status_report(_정상_보고(now=지금, problems=(새_창,)))
+
+    assert "⚠️ 열린 문제 1건" in 문구
+    assert "↪ issue로 넘긴" not in 문구
+
+
+def test_critical_위반은_넘김_선언이_있어도_열린_문제로_남는다() -> None:
+    """critical은 1시간마다 다시 울리는데 보고만 접으면 둘이 서로 다른 말을 한다."""
+    지금 = datetime(2026, 12, 9, 8, 10, tzinfo=SEOUL)
+    위반 = _위반("planned-release-age", 지금 - timedelta(days=1), severity="critical")
+
+    문구 = format_status_report(_정상_보고(now=지금, problems=(위반,)))
+
+    assert "❌ 열린 문제 1건" in 문구
+    assert "↪ issue로 넘긴" not in 문구

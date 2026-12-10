@@ -22,7 +22,15 @@ from .status_facts import (
     Unavailable,
     WorkloadFacts,
 )
-from .status_problems import FAIL, OK, WARN, problem_block, problems_status
+from .status_problems import (
+    FAIL,
+    OK,
+    WARN,
+    handed_over_block,
+    problem_block,
+    problems_status,
+)
+from .tracked import split_tracked
 
 _WORDS = {OK: "정상", WARN: "살펴볼 것 있음", FAIL: "문제 있음"}
 
@@ -236,8 +244,9 @@ def section_statuses(report: StatusReport) -> tuple[tuple[str, str, list[str]], 
 
 
 def format_status_report(report: StatusReport) -> str:
-    """보고 한 통. 전체 한 줄 → 구획 다섯 → 열린 문제 순이며, 전체 줄의 표시는 가장 나쁜 판정을 따른다."""
-    problems = report.problems
+    """보고 한 통. 전체 한 줄 → 구획 다섯 → 열린 문제 → issue로 넘긴 문제 순이며, 전체 줄의 표시는 가장 나쁜 판정을
+    따른다. 넘긴 문제는 판정에 넣지 않는다(tracked.py)."""
+    problems, handed_over = split_tracked(report.problems)
     sections = section_statuses(report)
     marks = [status for _, status, _ in sections] + [problems_status(problems)]
     troubled = [name for name, status, _ in sections if status != OK]
@@ -258,4 +267,11 @@ def format_status_report(report: StatusReport) -> str:
         f"\n\n{status} {name} — {_WORDS[status]}\n" + "\n".join(lines)
         for name, status, lines in sections
     )
-    return truncate(header + body + "\n\n" + problem_block(problems, report.now))
+    handed = handed_over_block(handed_over, report.now)
+    return truncate(
+        header
+        + body
+        + "\n\n"
+        + problem_block(problems, report.now)
+        + (f"\n\n{handed}" if handed else "")
+    )
