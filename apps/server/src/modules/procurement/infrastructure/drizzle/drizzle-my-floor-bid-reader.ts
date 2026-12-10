@@ -34,7 +34,6 @@ type RegionRow = Readonly<{
   round_count: string | number;
 }>;
 
-// @plan-waiver seq-scan mart.org_round_summary owner=#375 reason="활성 build 하나가 요약 전부라 시군구·기간으로 걸러도 표 대부분을 읽는다" moveTrigger="운영 평균 3초 초과 또는 요약 행 500만 초과면 요약 색인이나 월별 요약을 더함"
 export class DrizzleMyFloorBidReader implements MyFloorBidReader, MyFloorRegionReader {
   async readBids(
     snapshot: TransactionHandle,
