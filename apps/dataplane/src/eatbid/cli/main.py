@@ -27,6 +27,7 @@ from eatbid.failures.categories import (
 from eatbid.failures.report import render_failure
 from eatbid.ingest.release_models import FailedSourceRelease
 from eatbid.learned_pick.results import LearnedPickValuesResult, ModelImportResult
+from eatbid.learned_pick.train_result import LearnedPickTrainResult
 from eatbid.mart.models import MartBuildResult
 from eatbid.mart.reaper import ReapReport
 from eatbid.monitoring.runner import MonitoringResult
@@ -81,6 +82,7 @@ class CliApplication(Protocol):
     def reap_marts(self, args: argparse.Namespace) -> object: ...
     def learned_pick_values(self, args: argparse.Namespace) -> object: ...
     def learned_pick_model_import(self, args: argparse.Namespace) -> object: ...
+    def learned_pick_train(self, args: argparse.Namespace) -> object: ...
 
 
 CommandHandler = Callable[
@@ -203,6 +205,11 @@ def _machine_result(method_name: str, result: object) -> dict[str, object] | Non
     if method_name == "learned_pick_model_import":
         if not isinstance(result, ModelImportResult):
             raise TypeError("learned-pick-model-import returned an invalid result")
+        return result.to_document()
+    if method_name == "learned_pick_train":
+        if not isinstance(result, LearnedPickTrainResult):
+            raise TypeError("learned-pick-train returned an invalid result")
+        # 검증 비율·고른 걸음·최대 메모리를 남긴다. 연구 대조와 파드 한도가 이 숫자로 정해진다.
         return result.to_document()
     if method_name == "capture_reference":
         if not isinstance(result, ReferenceCaptureResult):
@@ -353,6 +360,8 @@ COMMAND_METHODS: Mapping[str, str] = {
     "learned-pick-values": "learned_pick_values",
     # 운영자 entrypoint다. 이미지에 실린 연구 동결 모형을 모형 build로 올린다(ADR 0076 2026-12 한시 보완).
     "learned-pick-model-import": "learned_pick_model_import",
+    # 예약 entrypoint다. 개찰 달 M 모형을 운영에서 학습해 모형 build로 물린다(ADR 0076 결정 4, #284).
+    "learned-pick-train": "learned_pick_train",
 }
 
 COMMAND_HANDLERS: Mapping[str, CommandHandler] = {

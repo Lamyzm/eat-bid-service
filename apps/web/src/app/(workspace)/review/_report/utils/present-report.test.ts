@@ -104,21 +104,29 @@ describe('성적 화면 사업장 판 위쪽', () => {
     });
   });
 
-  test('넣은 공고가 모두 입금 확인 전이면 eatbid 값 줄은 까닭을 말하고 결론은 아직 모름이다', () => {
+  test('넣은 공고가 모두 이용권 전이면 eatbid 값 줄은 까닭을 말하고 내 값 줄은 낙찰로 끝난 공고 전체로 센다', () => {
+    const outsidePass = { state: 'none' as const, reason: 'outside-pass' as const };
     const rows = [
+      ...history(),
       ledgerRow({
         auctionId: 'a',
         ...at('2026-10'),
-        eatbid: { state: 'none', reason: 'outside-pass' }
-      })
+        eatbid: outsidePass,
+        own: { value: ledgerValue('89.4000', '5000000.00'), belowFloor: false, won: true }
+      }),
+      ledgerRow({ auctionId: 'b', ...at('2026-11'), eatbid: outsidePass })
     ];
-    const report = presentReport(
-      { businessId: '9', name: '외부 업체', rows },
-      reportPeriod(current),
-      current
-    );
+    const business = { businessId: '9', name: '외부 업체', rows };
+    const report = presentReport(business, reportPeriod(current), current);
     expect(report.noValue).toBe('outside-pass');
-    expect(report.verdict).toEqual({ kind: 'not-yet', notices: 0 });
+    expect(report.compared).toBe(2);
+    expect(report.mine).toEqual({ count: 1, amountText: '500만 원', emptyMonths: 1 });
+    expect(report.ours.count).toBe(0);
+    expect(report.countedMonths).toBe(2);
+    expect(report.verdict).toEqual({ kind: 'not-yet', notices: 2 });
+    // 결과 화면 띠와 같은 수를 낸다.
+    const [band] = presentScore([business], '2026-12-07').businesses;
+    expect(band).toMatchObject({ compared: 2, mine: 1, ours: 0, noValue: 'outside-pass' });
   });
 
   test('기간 말은 해가 같으면 달만, 해가 걸치면 해를 붙인다', () => {

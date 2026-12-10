@@ -112,6 +112,9 @@ def dump_weights(weights: AttentionWeights) -> bytes:
         for name, array in entries:
             info = zipfile.ZipInfo(f"{name}.npy", date_time=_ZIP_DATE)
             info.compress_type = zipfile.ZIP_STORED
+            # 만든 시스템 칸은 기본값이 플랫폼마다 다르다(Windows 0, 리눅스 3). 고정하지 않으면 같은 가중치가 learn 이미지에서
+            # 다른 sha256을 내 연구 동결본(Windows에서 만듦)과 견줄 수 없다(#284 CI 실측).
+            info.create_system = 0
             info.external_attr = 0o644 << 16
             archive.writestr(info, _array_bytes(array))
     return buffer.getvalue()

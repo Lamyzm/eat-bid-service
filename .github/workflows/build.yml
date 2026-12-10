@@ -646,9 +646,7 @@ jobs:
         name: Validate every matrix digest and pin manifest consumers
         run: |
           set -euo pipefail
-          # dataplane-learn도 서명·검증까지 끝난 digest가 있어야 한다. 다만 아직 그 이미지를 쓰는 workload가 없어
-          # overlay에 고정하지 않는다 — 소비자 없는 images 줄은 진짜 digest 없이 처음 넣을 수도 없다. 첫 소비자인
-          # learned-pick-train(#284)이 overlay 줄과 아래 고정 줄을 함께 더한다.
+          # dataplane-learn은 learned-pick-train(#284)이 쓰는 학습 꼴이다. 다른 넷과 같이 서명·검증된 digest를 고정한다.
           for app in web server dataplane dataplane-learn migration; do
             digest="$(tr -d '\r\n' < "digests/$app")"
             if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
@@ -659,6 +657,7 @@ jobs:
           python3 infra/update_image_digest.py --file infra/envs/prod/kustomization.yaml eatbid-web "$(cat digests/web)"
           python3 infra/update_image_digest.py --file infra/envs/prod/kustomization.yaml eatbid-server "$(cat digests/server)"
           python3 infra/update_image_digest.py --file infra/envs/prod/kustomization.yaml eatbid-dataplane "$(cat digests/dataplane)"
+          python3 infra/update_image_digest.py --file infra/envs/prod/kustomization.yaml eatbid-dataplane-learn "$(cat digests/dataplane-learn)"
           python3 infra/update_image_digest.py --file infra/envs/prod/kustomization.yaml eatbid-migration "$(cat digests/migration)"
       - name: Publish the product digest set to deploy/prod
         env:
@@ -679,7 +678,7 @@ jobs:
           # Argo가 보는 ref는 이 branch다. 매 릴리스의 digest 커밋은 그 릴리스 commit을 부모로 갖기 때문에
           # 이전 deploy/prod에서 fast-forward가 되지 않는다. 기계가 소유하고 언제든 다시 만들 수 있는
           # 파생 ref라 강제로 옮긴다. 무엇을 옮기는지는 앞 단계의 guard가 이미 증명했다 — 이 tree는
-          # ${EATBID_RELEASE_COMMIT}의 tree에 digest 넷만 얹은 것이다.
+          # ${EATBID_RELEASE_COMMIT}의 tree에 digest 다섯만 얹은 것이다.
           git push --force origin HEAD:refs/heads/deploy/prod
 
   verify-production:

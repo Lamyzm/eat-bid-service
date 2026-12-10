@@ -379,7 +379,7 @@ def test_promotion이_migration을_포함한_모든_matrix_digest를_검증한�
     assert "test -s digests/migration" not in command
 
 
-def test_product_manifest는_소비할_product_image_넷을_정확히_갖는다() -> None:
+def test_product_manifest는_소비할_product_image_다섯을_정확히_갖는다() -> None:
     manifest = yaml.safe_load(PRODUCT_KUSTOMIZATION.read_text(encoding="utf-8"))
     images = manifest["images"]
 
@@ -398,10 +398,12 @@ def test_product_manifest는_소비할_product_image_넷을_정확히_갖는다(
     assert generators["eatbid-grafana-dashboards"]["options"] == {"disableNameSuffixHash": True}
     assert set(generators) == {"eatbid-db-provisioning", "eatbid-grafana-dashboards"}
     assert "configMapGenerator" not in manifest
+    # dataplane-learn은 학습 맞춤 학습(learned-pick-train, #284)이 쓰는 같은 소스의 학습 꼴이다(ADR 0076 결정 5).
     assert {image["name"] for image in images} == {
         "eatbid-web",
         "eatbid-server",
         "eatbid-dataplane",
+        "eatbid-dataplane-learn",
         "eatbid-migration",
     }
     for image in images:
@@ -443,9 +445,15 @@ def test_product_render가_product_image에_declared_digest만_사용한다() ->
     assert {
         image.split("@", maxsplit=1)[0].removeprefix("ghcr.io/lamyzm/")
         for image in product_images
-    } == {"eatbid-web", "eatbid-server", "eatbid-dataplane", "eatbid-migration"}
+    } == {
+        "eatbid-web",
+        "eatbid-server",
+        "eatbid-dataplane",
+        "eatbid-dataplane-learn",
+        "eatbid-migration",
+    }
     assert all(
-        re.fullmatch(r"ghcr\.io/lamyzm/eatbid-[a-z]+@sha256:[0-9a-f]{64}", image)
+        re.fullmatch(r"ghcr\.io/lamyzm/eatbid-[a-z]+(?:-[a-z]+)?@sha256:[0-9a-f]{64}", image)
         for image in product_images
     )
 
@@ -709,8 +717,9 @@ def test_dev_레인은_learn_꼴의_취약점을_재되_dev_배포를_막지_않
         assert scan["with"][key] == release_scan["with"][key], key
     assert scan["with"]["exit-code"] == "0"
     assert scan["with"]["image-ref"].endswith("@${{ steps.push.outputs.digest }}")
+    # learn 꼴도 다른 넷과 같은 고리로 dev overlay에 고정된다(첫 소비자 learned-pick-train, #284).
     promote = str(dev["jobs"]["promote"]["steps"])
-    assert "digests/digest-dataplane-learn" in promote
+    assert "for app in web server dataplane dataplane-learn migration" in promote
 
 
 def test_learn_꼴_Dockerfile은_셸_없는_glibc_바탕에_learn_그룹만_더한다() -> None:
@@ -726,6 +735,17 @@ def test_learn_꼴_Dockerfile은_셸_없는_glibc_바탕에_learn_그룹만_더�
     assert "UV_PYTHON_PREFERENCE=only-managed" in text
     assert re.search(r"UV_PYTHON=\d+\.\d+\.\d+ ", text), "파이썬 판을 고정한다"
     assert "site-packages/pip" in text
+
+
+def test_learn_꼴은_passwd에_없는_uid로도_torch_학습을_시작한다() -> None:
+    """torch 옵티마이저가 `getpass.getuser()`로 캐시 폴더를 정하다 uid 1001에서 죽었다(#284, 2026-12-10 learn 이미지 실측).
+
+    Windows 개발 환경과 CI(torch 없음)에서는 보이지 않고 운영 파드에서만 터지는 결함이라 이미지 계약으로 고정한다.
+    """
+    text = (ROOT / "apps" / "dataplane" / "Dockerfile").read_text(encoding="utf-8")
+    learn = text.split(" AS learn\n", 1)[1].split("\nFROM ", 1)[0]
+    assert "USER 1001:1001" in learn
+    assert re.search(r"^\s+TORCHINDUCTOR_CACHE_DIR=/tmp/\S+", learn, re.MULTILINE)
 
 
 def test_스토어_제출은_직전_릴리스_이후_확장이_바뀐_때만_한다() -> None:

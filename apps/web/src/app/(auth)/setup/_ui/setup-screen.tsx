@@ -11,7 +11,6 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { isAuctionReturn, loginRouteWithReturn, returnRoute } from '@/shell/auth/return-path';
 import { AccountTabs } from '@/shell/layout/account-tabs';
 
-import { RegionPreferenceCard } from '../_features/region-preference/ui/region-preference-card';
 import { AccountInitialization } from './account-initialization';
 import { MyBusinessesPanel } from './my-businesses-panel';
 import { SetupScreenSkeleton } from './setup-screen-skeleton';
@@ -101,13 +100,6 @@ export function SetupScreen({ returnPath, initialSession }: SetupScreenProps) {
   return (
     <SetupFrame>
       <MyBusinessesPanel
-        scope={{
-          principalId: view.session.principalId,
-          workspaceId: view.session.workspace.workspaceId
-        }}
-        canWrite={view.session.workspace.role === 'owner'}
-      />
-      <RegionPreferenceCard
         scope={{
           principalId: view.session.principalId,
           workspaceId: view.session.workspace.workspaceId

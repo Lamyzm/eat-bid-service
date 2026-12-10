@@ -25,6 +25,9 @@ images:
   - name: eatbid-dataplane
     newName: ghcr.io/lamyzm/eatbid-dataplane
     digest: sha256:41b9ab30dc47fc5816a571a8140b02b3f64a9c699b1f1331e3022858b9c02fd3
+  - name: eatbid-dataplane-learn
+    newName: ghcr.io/lamyzm/eatbid-dataplane-learn
+    digest: sha256:78bbbfa6988fab4303b34a5e70bcb156478b750b2b00d202d1154d22a6810045
   - name: eatbid-migration
     newName: ghcr.io/lamyzm/eatbid-migration
     digest: sha256:e9b9fce488cc9a98cb4ddbd1353f06262cf4c84067d9b879a435e6fb75e818fa

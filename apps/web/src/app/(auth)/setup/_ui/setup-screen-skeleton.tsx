@@ -8,7 +8,6 @@ export function SetupScreenSkeleton() {
       <AccountTabs />
       <Skeleton className='h-7 w-40' />
       <Skeleton className='h-32 w-full' />
-      <Skeleton className='h-40 w-full' />
     </div>
   );
 }
