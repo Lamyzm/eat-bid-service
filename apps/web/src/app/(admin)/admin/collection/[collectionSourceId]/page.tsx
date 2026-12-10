@@ -2,9 +2,12 @@
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
+import { constructMetadata } from '@/shell/site/metadata';
 import { getCollectionSourceFromServer } from '@/api/operator/server';
 import { SourceScreen } from './_source/components/source-screen';
 import { SourceScreenSkeleton } from './_components/source-screen-skeleton';
+
+export const metadata = constructMetadata({ title: '수집 모드' });
 
 type Props = PageProps<'/admin/collection/[collectionSourceId]'>;
 

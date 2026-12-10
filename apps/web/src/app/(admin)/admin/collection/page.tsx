@@ -2,9 +2,12 @@
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 
+import { constructMetadata } from '@/shell/site/metadata';
 import { getCollectionBoardFromServer } from '@/api/operator/server';
 import { CollectionScreen } from './_board/components/collection-screen';
 import { CollectionScreenSkeleton } from './_components/collection-screen-skeleton';
+
+export const metadata = constructMetadata({ title: '수집' });
 
 async function CollectionLoader() {
   // 주소·검색어를 읽지 않는 화면이라 빌드가 미리 그리려 한다. 운영자가 보는 원장 관측이라 요청 시점으로 고정한다.
