@@ -85,7 +85,7 @@ test("변경 경로는 scope가 닿는 검사만 고르고 검사 도구가 바�
     "semantic-values",
     "test-names",
   ]);
-  // 서버 모듈 경계 검사는 모듈 안 변경에만 붙는다. platform·bootstrap 변경은 그 검사를 고르지 않는다.
+  // 서버 경계 검사는 서버 production 변경에 붙는다(Problem code 검사가 platform까지 본다). 시험 파일 변경은 고르지 않는다.
   assert.deepEqual(ids(selectChecks({ changedPaths: ["apps/server/src/modules/procurement/application/find-auction.ts"] })), [
     "http-operations",
     "korean-comments",

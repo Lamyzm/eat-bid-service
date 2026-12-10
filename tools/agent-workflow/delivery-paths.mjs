@@ -27,9 +27,13 @@ const IMAGE_PATHS = [
 /**
  * 바뀐 경로 목록으로 두 검사의 실행 여부를 낸다. PR이 아닌 회차(main push·수동 실행)는 경로를 믿지 않고 Argo
  * lint는 돌린다. 이미지 스캔은 main에서는 곧 이어질 릴리스 빌드가 같은 스캔을 막는 단계로 하므로 건너뛴다.
+ *
+ * merge queue 회차(`merge_group`, ADR 0112)는 PR 회차처럼 경로로 판정한다. 넘겨받는 경로는 큐 base부터 이 큐 커밋까지
+ * 바뀐 것이다. strict가 BEHIND PR을 최신 main 위에서 다시 스캔하던 것을 큐 회차가 이어받는다 — 건너뛰면 병합 결과의
+ * 스캔이 릴리스 빌드로 밀린다.
  */
 export function judgeDeliveryPaths({ event, changedPaths }) {
-  if (event !== "pull_request") return { argo: true, image: false };
+  if (event !== "pull_request" && event !== "merge_group") return { argo: true, image: false };
   const touches = (patterns) => changedPaths.some((path) => patterns.some((pattern) => pattern.test(path)));
   return { argo: touches(ARGO_PATHS), image: touches(IMAGE_PATHS) };
 }

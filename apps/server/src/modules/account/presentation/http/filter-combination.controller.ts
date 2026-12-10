@@ -67,9 +67,10 @@ function translate(error: unknown): never {
     || error instanceof ProcurementDependencyUnavailable) {
     throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
   }
-  // 상한과 이름 중복은 잘못된 요청이 아니라 지금 저장 상태와의 충돌이라 409다.
-  if (error instanceof FilterCombinationLimitReached) throw new ConflictException({ code: "LIMIT_REACHED" });
-  if (error instanceof FilterCombinationNameTaken) throw new ConflictException({ code: "NAME_TAKEN" });
+  // 상한과 이름 중복은 잘못된 요청이 아니라 지금 저장 상태와의 충돌이라 409다. 공개 code는 둘 다 `CONFLICT`다 — 전역 필터는
+  // 409의 하위 이유를 내보내지 않는다. 화면이 둘을 갈라 말해야 하면 200 결과 union으로 바꾼다(#571, 검사기 problem-code-dropped).
+  if (error instanceof FilterCombinationLimitReached) throw new ConflictException({ code: "CONFLICT" });
+  if (error instanceof FilterCombinationNameTaken) throw new ConflictException({ code: "CONFLICT" });
   if (error instanceof FilterCombinationNotFound) throw new NotFoundException({ code: "NOT_FOUND" });
   throw error;
 }

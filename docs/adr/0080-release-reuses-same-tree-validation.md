@@ -5,6 +5,8 @@
 - Supersedes: [ADR 0050](0050-verification-authority-and-merge-gate.md)의 결정을 바꾸지 않는다. 결정 3("같은 검사를
   두 고리에서 돌리지 않는다")을 릴리스 고리에 적용한다. `workflow:tag`의 "main 회차가 초록이어야 한다"는
   조건(EAT-242)은 "같은 tree를 초록으로 검증한 회차가 있어야 한다"로 넓힌다.
+- 함께 보는 결정: [0112](0112-merge-queue-target-and-automatic-train.md) — merge queue를 켜면 결정 1의 둘째 규칙(PR head)은 쓰이지
+  않고, 큐 커밋 자신의 회차가 증거가 된다. 큐를 켜기 전에 증거 판정이 같은 커밋의 초록 회차를 받게 고친다.
 - 관련 작업: #341, 2026-12-08 #339·#340 배포 지연
 
 ## Context

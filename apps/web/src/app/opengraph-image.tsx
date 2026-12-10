@@ -4,6 +4,7 @@
  */
 import { ImageResponse } from 'next/og';
 
+import { BrandMarkImage } from '@/shell/theme/brand-mark-image';
 import { BRAND_MARK_COLORS } from '@/shell/theme/meta-theme-color';
 
 export const alt = 'eatbid';
@@ -23,9 +24,7 @@ export default function OpengraphImage() {
         background: BRAND_MARK_COLORS.panel
       }}
     >
-      <div
-        style={{ width: 140, height: 140, borderRadius: 32, background: BRAND_MARK_COLORS.brand }}
-      />
+      <BrandMarkImage size={140} />
       <div
         style={{ fontSize: 150, fontWeight: 800, letterSpacing: -4, color: BRAND_MARK_COLORS.ink }}
       >
