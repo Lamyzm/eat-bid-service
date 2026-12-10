@@ -10,6 +10,17 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from eatbid.core.postgres_projection_progress import (
     DEFAULT_PUBLICATION_PROJECTION_BATCH_SIZE,
 )
+from eatbid.source.policy import (
+    RETRY_BACKOFF_MULTIPLIER,
+    RETRY_INITIAL_BACKOFF,
+    RETRY_MAX_ATTEMPTS,
+    RETRY_MAX_TOTAL_BACKOFF,
+    SOURCE_CONNECT_TIMEOUT,
+    SOURCE_POOL_TIMEOUT,
+    SOURCE_READ_TIMEOUT,
+    SOURCE_WRITE_TIMEOUT,
+    whole_seconds,
+)
 
 
 class ApplicationSettings(BaseSettings):
@@ -44,16 +55,28 @@ class ApplicationSettings(BaseSettings):
         None, validation_alias="EATBID_CACHE_REVALIDATE_TOKEN", repr=False
     )
     source_connect_timeout_seconds: int = Field(
-        10, validation_alias="SOURCE_CONNECT_TIMEOUT_SECONDS", ge=1, le=300
+        whole_seconds(SOURCE_CONNECT_TIMEOUT),
+        validation_alias="SOURCE_CONNECT_TIMEOUT_SECONDS",
+        ge=1,
+        le=300,
     )
     source_read_timeout_seconds: int = Field(
-        30, validation_alias="SOURCE_READ_TIMEOUT_SECONDS", ge=1, le=300
+        whole_seconds(SOURCE_READ_TIMEOUT),
+        validation_alias="SOURCE_READ_TIMEOUT_SECONDS",
+        ge=1,
+        le=300,
     )
     source_write_timeout_seconds: int = Field(
-        10, validation_alias="SOURCE_WRITE_TIMEOUT_SECONDS", ge=1, le=300
+        whole_seconds(SOURCE_WRITE_TIMEOUT),
+        validation_alias="SOURCE_WRITE_TIMEOUT_SECONDS",
+        ge=1,
+        le=300,
     )
     source_pool_timeout_seconds: int = Field(
-        10, validation_alias="SOURCE_POOL_TIMEOUT_SECONDS", ge=1, le=300
+        whole_seconds(SOURCE_POOL_TIMEOUT),
+        validation_alias="SOURCE_POOL_TIMEOUT_SECONDS",
+        ge=1,
+        le=300,
     )
     source_page_budget: int = Field(
         100, validation_alias="SOURCE_PAGE_BUDGET", ge=1, le=10_000
@@ -68,20 +91,27 @@ class ApplicationSettings(BaseSettings):
     )
     # 왜: 재시도 상한은 manifest가 아니라 설정이 소유한다. 한 pod가 소스를 붙잡는 시간이 늘어나면
     # source semaphore 뒤의 다른 실행이 밀리므로 횟수와 총 대기 시간을 함께 bounded로 둔다.
-    # 기본값의 근거: 총 30초 예산은 2026-09-07~09 backfill에서 몇 초짜리 소스 흔들림에도 한 달 창을
-    # 통째로 죽였다(EAT-122). 1분 남짓의 장애를 흡수하되 semaphore 뒤 실행의 최대 대기가 chunk 하나
-    # 길이에 2분을 더한 정도에 머무는 선이다.
+    # 기본값과 그 근거(EAT-122)는 `eatbid.source.policy`가 소유한다. 여기서는 운영 덮어쓰기의 범위만 정한다.
     source_retry_max_attempts: int = Field(
-        5, validation_alias="SOURCE_RETRY_MAX_ATTEMPTS", ge=1, le=10
+        RETRY_MAX_ATTEMPTS, validation_alias="SOURCE_RETRY_MAX_ATTEMPTS", ge=1, le=10
     )
     source_retry_initial_backoff_seconds: int = Field(
-        5, validation_alias="SOURCE_RETRY_INITIAL_BACKOFF_SECONDS", ge=0, le=60
+        whole_seconds(RETRY_INITIAL_BACKOFF),
+        validation_alias="SOURCE_RETRY_INITIAL_BACKOFF_SECONDS",
+        ge=0,
+        le=60,
     )
     source_retry_backoff_multiplier: int = Field(
-        2, validation_alias="SOURCE_RETRY_BACKOFF_MULTIPLIER", ge=1, le=10
+        RETRY_BACKOFF_MULTIPLIER,
+        validation_alias="SOURCE_RETRY_BACKOFF_MULTIPLIER",
+        ge=1,
+        le=10,
     )
     source_retry_max_total_backoff_seconds: int = Field(
-        120, validation_alias="SOURCE_RETRY_MAX_TOTAL_BACKOFF_SECONDS", ge=0, le=600
+        whole_seconds(RETRY_MAX_TOTAL_BACKOFF),
+        validation_alias="SOURCE_RETRY_MAX_TOTAL_BACKOFF_SECONDS",
+        ge=0,
+        le=600,
     )
     # 감시(check-expectations)만 쓰는 값이다. 왜 선택인가: 수집 pod는 이 값 없이 떠야 한다. 필수로
     # 만들면 알림 설정이 빠진 환경에서 수집 자체가 기동하지 못한다(cache 무효화와 같은 이유, ADR 0036-3).
