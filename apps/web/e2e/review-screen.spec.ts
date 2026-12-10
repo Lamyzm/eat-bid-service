@@ -92,3 +92,36 @@ test('결과 화면 띠의 성적 보기는 그 사업장 판으로 온다', asy
   await expect(page.getByRole('heading', { name: '성적', level: 1 })).toBeVisible();
   await expect(page.locator('[data-slot="review-business"]')).toHaveCount(1);
 });
+
+test('운영자가 업체를 보여 주거나 인쇄하면 운영 자리(업체 막대·고르개·같은 번호 업체·값 종류·운영 메뉴·계정)가 빠지고 Esc로 돌아온다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/review?firm=7701');
+  const show = page.getByRole('button', { name: '보여 주기' });
+  await expect(show).toHaveAttribute('aria-pressed', 'false');
+  const operatorParts = [
+    page.getByPlaceholder('사업자번호나 이름'),
+    page.locator('[data-slot="value-kinds"]').first(),
+    page.getByRole('navigation', { name: '운영 메뉴' }),
+    page.getByText('둘러보기', { exact: true })
+  ];
+  for (const part of operatorParts) await expect(part.first()).toBeVisible();
+
+  await show.click();
+  await expect(show).toHaveAttribute('aria-pressed', 'true');
+  for (const part of operatorParts) await expect(part.first()).toBeHidden();
+  // 업체 이름·번호와 성적 판은 남는다.
+  await expect(page.locator('[data-slot="review-firm"]')).toContainText('가나식품');
+  await expect(page.locator('[data-slot="review-business"]')).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(show).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('navigation', { name: '운영 메뉴' })).toBeVisible();
+
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('[data-slot="workspace-header"]')).toBeHidden();
+  await expect(show).toBeHidden();
+  await expect(page.locator('[data-slot="value-kinds"]').first()).toBeHidden();
+  await expect(page.locator('[data-slot="review-business"]')).toBeVisible();
+});
