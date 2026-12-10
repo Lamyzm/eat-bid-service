@@ -66,6 +66,14 @@ const noLedger = async (): Promise<never> => {
   throw new Error('업체 둘러보기는 사업장 장부를 읽지 않는다');
 };
 
+/** 다시 계산한 성적 칸은 확인 대상이 없는 업체로 둔다. 그 칸의 갈래는 `present-check.test.ts`가 본다. */
+const noChecks = {
+  listCheckTargets: async () => ({ targets: [] }),
+  readCheckScore: async (): Promise<never> => {
+    throw new Error('확인 대상이 없으면 성적을 읽지 않는다');
+  }
+};
+
 function firmFocus(view: ReviewView) {
   if (view.kind !== 'ready') throw new Error(`성적 화면이어야 하는데 ${view.kind}이다.`);
   return view.focus;
@@ -81,6 +89,7 @@ describe('성적 화면 운영자 업체 둘러보기 조립', () => {
       readBusinesses: noBusinesses,
       readLedger: noLedger,
       operator: {
+        ...noChecks,
         readFirmLedger: async (input) => {
           asked.push(input);
           return firmLedger([
@@ -131,6 +140,7 @@ describe('성적 화면 운영자 업체 둘러보기 조립', () => {
       readBusinesses: noBusinesses,
       readLedger: noLedger,
       operator: {
+        ...noChecks,
         readFirmLedger: async () => firmLedger([]),
         searchFirms: async () => ({
           firms: [
@@ -159,6 +169,7 @@ describe('성적 화면 운영자 업체 둘러보기 조립', () => {
       readBusinesses: noBusinesses,
       readLedger: noLedger,
       operator: {
+        ...noChecks,
         readFirmLedger: async () => ({
           ...ledger,
           response: { ...ledger.response, firm: { ...FIRM, supplierLabel: null } }
@@ -178,6 +189,7 @@ describe('성적 화면 운영자 업체 둘러보기 조립', () => {
       readBusinesses: noBusinesses,
       readLedger: noLedger,
       operator: {
+        ...noChecks,
         readFirmLedger: async () => firmLedger([firmRow('2026-11', 'a', 'formula')]),
         searchFirms: async () => {
           throw new Error('검색 장애');
@@ -193,6 +205,7 @@ describe('성적 화면 운영자 업체 둘러보기 조립', () => {
   test('없는 업체 번호는 업체를 못 찾은 상태이고, 형식이 틀린 번호는 서버에 묻지 않는다', async () => {
     const asked: unknown[] = [];
     const operator = {
+      ...noChecks,
       readFirmLedger: async (input: unknown): Promise<OperatorFirmLedgerRead> => {
         asked.push(input);
         return { kind: 'not-found' };
