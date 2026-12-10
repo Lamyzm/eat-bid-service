@@ -106,12 +106,13 @@ spec:
           # 지금 아무도 없음), 다음으로 요청을 넘은 양이 큰 순으로 밀어낸다(Kubernetes 문서 Node-pressure Eviction).
           # QoS 등급은 이 순서에 쓰이지 않는다. 그래서 이 파드를 지키는 것은 요청이 실제 사용량을 덮는 것이다.
           # 2026-12-10 실측 사용량은 shared_buffers 2GB일 때 약 10GiB(파일 캐시 포함)였고, 6GB로 올리면 그보다 커진다.
-          # 10Gi는 shared_buffers 6GB, maintenance_work_mem 512MB, work_mem 최악 약 700MB, /dev/shm 1Gi에 여유를 더한 값이다.
-          # 퇴거가 보는 사용량(working set)은 되찾을 수 있는 파일 캐시를 빼므로 shared_buffers가 몫의 대부분이다.
-          # 더 올리지 못하는 까닭은 자리다: 노드 23.5GiB에 다른 상주 파드 요청 약 3GiB, 학습 Workflow 8Gi
-          # (workflow-template.yaml `learn`), mart 빌드 요청 1Gi가 함께 올라가야 한다. 12Gi면 학습 파드가 Pending에 묶인다.
+          # 8Gi는 shared_buffers 6GB, maintenance_work_mem 512MB, work_mem 최악 약 700MB를 더한 값이다. 퇴거가 보는
+          # 사용량(working set)은 되찾을 수 있는 파일 캐시를 빼므로 shared_buffers가 몫의 대부분이다.
+          # 더 올리지 못하는 까닭은 자리다. 노드 23.5GiB에 다른 상주 파드 요청 약 3GiB, 학습 Workflow 8Gi
+          # (workflow-template.yaml `learn`), mart 빌드·project·수집 단계 요청 각 1Gi 안팎이 함께 올라간다. Recreate라
+          # 옛 파드가 내려간 뒤 새 파드가 자리를 못 잡으면 제품 전체가 멎으므로, 바쁜 때에도 남는 크기로 둔다.
           resources:
-            requests: { cpu: 500m, memory: 10Gi }
+            requests: { cpu: 500m, memory: 8Gi }
           volumeMounts:
             - { name: pgdata, mountPath: /var/lib/postgresql/data }
             - { name: dshm, mountPath: /dev/shm }

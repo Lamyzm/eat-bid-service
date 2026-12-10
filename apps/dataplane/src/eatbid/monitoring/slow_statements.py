@@ -49,8 +49,8 @@ STALE_AFTER = timedelta(hours=24)
 """마지막 호출 뒤 이만큼 불리지 않은 질의는 직전 판정을 잇지 않는다.
 
 질의 글을 고쳐 배포하면 queryid가 바뀌어 옛 질의는 다시 불리지 않는다. 판정을 무한히 이으면 고친 질의의 위반이
-영원히 열려 60분마다 울린다. 하루에 한 번도 안 불리는 화면 질의는 없으므로(복기·성적도 하루 여러 번 열린다) 24시간
-침묵은 "그 질의가 사라졌다"로 본다.
+영원히 열려 60분마다 울린다. 그래서 24시간 침묵은 "그 질의가 사라졌다"로 본다. 대가로 하루보다 드물게 불리는 느린
+질의는 하루 뒤 해소됐다가 다음 호출에 다시 열린다 — 영원히 울리는 쪽보다 낫다고 판단했다.
 """
 
 WATCHED_ROLE = "eatbid_api"
@@ -161,7 +161,7 @@ def judge_statements(
     """질의마다 이번 창의 호출 수·평균과 판정을 낸다.
 
     - 기준값이 없으면 처음 본 질의라 누적 전체가 첫 창이다.
-    - 누적 호출이 기준값보다 작으면 통계가 지워졌거나(서버의 reset) 항목이 밀려났다 다시 생긴 것이라 0부터 센다.
+    - 누적 호출이나 총 시간이 기준값보다 작으면 통계가 지워졌거나(서버의 reset) 항목이 밀려났다 다시 생긴 것이라 0부터 센다.
     - 이번 창에 호출이 없으면 판정을 잇는다. 한 시간에 한 번 열리는 화면이 창마다 해소·재발을 되풀이하면 해소 알림이
       거짓말을 한다. 다시 불려 빨라져야 해소된다.
     - 단, 마지막 호출 뒤 `stale_after`가 지나면 잇지 않는다. 고쳐서 queryid가 바뀐 옛 질의의 위반이 영원히 열리지 않게 한다.
@@ -169,7 +169,9 @@ def judge_statements(
     verdicts: list[StatementVerdict] = []
     for sample in samples:
         state = previous.get((sample.role_oid, sample.query_id))
-        if state is None or sample.calls < state.calls:
+        # 누적이 줄었으면 통계가 지워진 것이다. reset 뒤 호출이 직전 누적보다 많이 쌓이면 calls만으로는 못 알아보고
+        # 시간 차이가 음수가 되어 거짓 "빨라짐"이 나므로 총 시간이 줄어든 것도 같이 본다.
+        if state is None or sample.calls < state.calls or sample.total_exec_ms < state.total_exec_ms:
             base_calls, base_total = 0, 0.0
         else:
             base_calls, base_total = state.calls, state.total_exec_ms

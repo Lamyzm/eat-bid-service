@@ -189,3 +189,13 @@ def test_남의_질의를_읽을_권한이_없으면_0건이_아니라_검사_�
     assert 위반.key == "slow-statement:check-failed"
     assert "pg_read_all_stats" in 위반.detail
     assert db.writes == []
+
+
+def test_reset_뒤_호출이_직전보다_많이_쌓여도_총_시간이_줄었으면_0부터_센다() -> None:
+    직전 = {(16400, 1): WatchState(calls=5, total_exec_ms=50_000.0, slow=True, called_at=직전_회차)}
+
+    (판정,) = judge_statements([표본(1, 8, 32_000.0)], 직전, now=지금)
+
+    assert 판정.window_calls == 8
+    assert 판정.window_mean == timedelta(seconds=4)
+    assert 판정.slow is True

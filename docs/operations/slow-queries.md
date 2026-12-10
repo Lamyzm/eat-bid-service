@@ -29,7 +29,8 @@ SELECT _timestamp, log FROM "k8s"
 
 - `... app=<이름> LOG:  duration: N ms  plan:` 줄 뒤에 같은 pid(`[1234]`)로 이어지는 줄들이 실행 계획이다(auto_explain).
   아직 여러 줄이 한 레코드로 묶이지 않으므로 시각 순으로 이어 읽는다.
-- `duration: N ms  statement:`/`execute` 줄이 문장이다. 매개변수 값은 일부러 남기지 않는다(`log_parameter_max_length=0`).
+- `duration: N ms  statement:`/`execute` 줄이 문장이다. bind 매개변수 값은 일부러 남기지 않는다(`log_parameter_max_length=0`).
+  문장 글에 직접 쓴 리터럴은 글과 함께 남는다.
   재현 EXPLAIN의 값은 화면에서 그 요청을 다시 만들어 고른다.
 - 16초 `statement_timeout`으로 취소된 질의는 통계와 계획에 남지 않는다. `str_match(log, 'canceling statement due to statement timeout')`
   로 ERROR 줄을 찾고 이어지는 STATEMENT 줄에서 문장을 본다.
@@ -42,6 +43,7 @@ SELECT _timestamp, log FROM "k8s"
 - 판정은 15분 감시 회차 사이의 **창 평균**이다. 누적 평균이 높아도 고친 뒤의 창이 빠르면 풀린다.
 - 그 질의가 이번 창에 한 번도 불리지 않았으면 판정을 잇는다. 다시 불려 빨라져야 "해소" 알림이 온다. 단, 마지막 호출 뒤
   24시간 불리지 않으면 잇지 않고 해소된다. 질의를 고쳐 배포하면 queryid가 바뀌므로 옛 위반은 하루 뒤 이렇게 닫힌다.
+  하루보다 드물게 불리는 느린 질의는 해소 뒤 다음 호출에 다시 열린다. 같은 queryid가 열림·해소를 되풀이하면 이 경우다.
 - `eatbid_api`(제품 요청)만 판정한다. 수집·mart 빌드·백업 질의는 로그와 대시보드의 "한 번이라도 3초를 넘은 질의"에만
   남는다.
 - postgres 재시작 직후에는 `shared_buffers`가 비어 한동안 캐시 밖 읽기로 느려질 수 있다. 재시작 시각과 겹치면 다음 창에서
