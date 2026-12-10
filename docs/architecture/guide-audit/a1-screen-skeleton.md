@@ -274,3 +274,8 @@ review_trigger: shell-width-or-metadata-rule-change
 | P16-금1·R46-1 | 적용 | `layout-shell.mjs` `frame-hand-width` — page·layout·`*-frame` 파일의 `max-w-*`(`max-w-prose` 제외)·`mx-auto`·`w-[Npx]`. 지금 위반 0이라 기준 목록 없이 시작 |
 | P16-금9 | 적용 | 폭 e2e + 화면 확인 폭 1024·1366·1920·2560 |
 | §5 `(auth)` narrow | 의도적으로 다름 | 로그인은 화면 틀이 아니라 카드 한 덩이라 가운데 카드로 둔다. `/setup`은 걷을 화면이라 옮기지 않는다(ADR 0075) |
+
+## 9. ⑤ 토스트 자리 반영(2026-12-10, feat/569-toast-placement)
+
+- `shared/ui/sonner.tsx` `position='top-center'` → `'bottom-center'`. #570이 #570 issue 댓글로 동의했다(자리는 A1, `notify.ts`·`query-client.ts`는 #570).
+- screen-system §9.4 "알림" 줄에 자리를 적었다. 띄우는 때·지속 시간·실패 토스트를 닫지 않는 규칙은 #570 몫이라 이 가지에서 건드리지 않는다.
