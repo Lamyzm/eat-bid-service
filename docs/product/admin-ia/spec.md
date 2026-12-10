@@ -79,13 +79,13 @@ DDL은 Drizzle이 권위다(AGENTS 10·19).
 |---|---|---|---|
 | `listOperatorTasks` | GET `operator/tasks` | `kind`(없으면 전 종류), 쪽 | `groups[]`(kind, count, items[]) · `asOf`. 종류를 고르지 않으면 종류마다 50줄 |
 | `listOperatorCustomerNotes` · `listOperatorFirmNotes` | GET `operator/customers/{workspaceId}/notes` · `operator/firms/{supplierPartyId}/notes` | `includeRetracted` | 기록 줄(noteId, channel, body, nextContactOn?, writtenAt, writtenBy, retractedAt?) + 지금 다시 연락할 날 |
-| `addOperatorCustomerNote` · `addOperatorFirmNote` | POST 같은 경로 | channel(`phone`·`message`·`memo`), body(1~1,000자), nextContactOn(`keep` · `clear` · PlainDate), requestId | 만든 줄 + 지금 다시 연락할 날 |
+| `addOperatorCustomerNote` · `addOperatorFirmNote` | POST 같은 경로 | channel(`phone`·`message`·`memo`), body(1~1,000자), nextContactOn(`keep` · `clear` · PlainDate), requestId. 지금 값이 오늘이거나 지났으면 서버가 `keep`과 오늘 이전 PlainDate를 400으로 거절한다(§1.3, 고르기를 화면에만 두지 않음) | 만든 줄 + 지금 다시 연락할 날 |
 | `retractOperatorNote` | POST `operator/notes/{noteId}/retraction` | 없음 | 가린 줄 |
 | `setOperatorFirmDeclined` | PUT `operator/firms/{supplierPartyId}/declined` | declined(boolean), reason(켤 때 필수) | 지금 값 + 기록 |
 | `setOperatorFirmPhone` · `clearOperatorFirmPhone` | PUT · DELETE `operator/firms/{supplierPartyId}/phone` | phone(숫자·하이픈 20자까지) / 없음 | 지금 값 |
 | `listOperatorProspectFirms` | GET `operator/prospect-firms`(이미 있는 `searchOperatorFirms` GET `operator/firms?q=`와 겹치지 않게 따로) | 참가제한지역 code value id(없으면 `연락한 업체만` 필요), 거르기, q, 쪽 | §1.5 칸 |
 | `listOperatorSharedAttempts` | GET `operator/customers/{workspaceId}/businesses/{businessId}/shared-attempts?with={workspaceId}` | 대상 사업장, 상대 고객 | 지난 12달 함께 넣은 공고(개찰일·기관·공고 링크)와 그 계산이 투찰 기준인지 넣을 지역 기준인지 |
-| `searchOperatorCustomers` | GET `operator/customer-search?q=` | q(2~40자) | 고객 후보 최대 10. 업체 후보는 `searchOperatorFirms`(운영자가 적은 전화번호도 찾게 넓힘). 업체 줄에 그 업체를 등록한 고객 이름을 붙인다(합치지 않음) |
+| `searchOperatorCustomers` | GET `operator/customer-search?q=` | q(2~40자) | 고객 후보 최대 10. 업체 후보는 `searchOperatorFirms`(운영자가 적은 전화번호도 찾게 넓힘). 업체 줄에 업체의 `우리 고객`(§3)과 그 상태를 붙인다(합치지 않음) |
 | (#553) `listOperatorFirmDirectory` | GET `operator/firm-directory` | 지역·거르기·쪽 | #553 열 + §1.5 칸. 이게 생기면 `listOperatorProspectFirms`를 대신한다 |
 
 - 날짜는 `PlainDate` 텍스트, 시각은 `instantTextSchema`다(AGENTS 15). method마다 operationId가 따로다(AGENTS 19).
@@ -143,8 +143,11 @@ app.operator_firm_phone                -- 운영자가 적은 업체 전화번�
 - 연락 기록 글·업체 전화번호는 운영자 화면에만 보이고 텔레그램·로그·외부 알림·고객 화면·공개 API에 싣지 않는다(admin-area §9.2와 같은 규칙).
 - **고객 ↔ 업체 잇기**는 지금 고객 화면과 같은 경로 하나다: 등록 사업장의 사업자번호를 `core` 업체 사업자번호와 정확히 대조한다(`registered-business-queries.ts`의 `readBusinesses`).
   연결 계정 표(`business_number_link`)는 판정에서 빠졌으므로(#473) 쓰지 않는다. 대조가 하나가 아니면(못 찾음·둘) 그 사업장은 업체가 정해지지 않은 것이다.
-- **이용권 이력 있음**은 취소되지 않았고 길이가 0이 아닌 이용권 기간 줄이 하나라도 있는 것이다(시작 전 해지로 빈 기간이 된 줄은 이력이 아니다).
-  `시범`은 이용권 상태가 아니라 발급 사유다(ui-words). 화면의 고객 상태는 `이용 중`·`이용 중 · 해지 예정 12-31`·`만료 12-08`·`새 고객`이고, 사유가 시범이면 `이용 중 · 시범`.
+- **기간 줄**은 이 문서 어디서나 취소되지 않았고 길이가 0이 아닌 이용권 기간 줄이다. 해지는 해지 시각 뒤의 연장 줄을 시작 시각으로 잘라 빈 줄로 남기므로(`terminatedEnd`), 빈 줄은 `이어지는 기간`·`마지막 기간`·`max(ends_at)` 어디에도 넣지 않는다.
+  한 기간 줄이 끝나는 까닭은 그 줄의 마지막 `terminated` 이벤트 reason으로 읽는다(없으면 기간이 다해 끝남). `환불`만 만료 할 일·세는 고객에서 빠지고 `정정`·`기타`는 그대로다.
+- **이용권 이력 있음**은 기간 줄이 하나라도 있는 것이다.
+  `시범`은 이용권 상태가 아니라 발급 사유다(ui-words). 화면의 고객 상태는 상태 사전(admin-area 화면 글 표) 말만 쓴다: `새 고객`·`이용 중 · 만료일 2027-03-08`·`만료 12-08`·`이용권 없음`. 사유가 시범이면 `· 시범`,
+  지금 기간이 `환불` 해지로 끝나거나 끝났으면 `· 환불 해지`를 붙인다(동작 말 `해지`와 사유 말 `환불`의 조합, 새 말이 아니다). 검색은 세는 고객 밖도 찾으므로 `새 고객에서 빼기`한 고객·사업장 없는 고객도 이 말 중 하나로 보인다.
   상대 고객 판·검색 줄·`우리 고객` 판이 같은 말을 쓴다. `환불` 해지로 끝난 고객은 세는 고객이 아니라 판에 없다.
 
 **할 일 종류의 정의.** 고객 목록 칩과 판정 함수를 공유하는 것은 새 고객 하나다. 나머지는 같은 사실을 읽되 정의를 따로 두고 칩의 뜻은 바꾸지 않는다.
@@ -171,7 +174,7 @@ app.operator_firm_phone                -- 운영자가 적은 업체 전화번�
 - **공고 집합.** 사업장마다 지난 12달 공고 집합을 같은 규칙으로 만든다. 지난 12달은 업체 장부와 같은 창이다 — 이번 달을 포함한 KST 12개 달(11달 전 1일부터 `asOf`까지, 개찰 시각 기준). 업체 화면 장부도 이 창으로 연다.
   1. 업체가 하나로 정해졌고 그 업체의 투찰이 있으면: 업체 장부(`getOperatorFirmLedger`)와 같은 선택 — 활성 build `mart.org_round_summary`가 고른 개정본(격리·개찰 시각 없는 회차는 거기서 빠짐) 명단에 그 업체 투찰이 있는 시도.
      장부처럼 투찰 취소를 따로 거르지 않는다. 같은 업체 화면의 장부와 이 판이 다른 공고를 세지 않게 하려는 것이다.
-  2. 아니면(투찰 기록 없음·업체 못 찾음·업체 둘) 넣을 지역이 있으면: 같은 `org_round_summary` 시도 중 참가제한지역(`core.auction_revision_code_value` role `eligibility_area`)이 그 사업장에 저장된 넣을 지역 코드 중 하나와 정확히 같은 것(AGENTS 6, 분석판 `areaAnalysisFactsQuery`와 같은 고르기). `넣을 지역 기준`이다.
+  2. 아니면(투찰 기록 없음·업체 못 찾음·업체 둘) 넣을 지역이 있으면: 같은 `org_round_summary` 시도 중 참가제한지역(`core.auction_revision_code_value` role `eligibility_area`)이 그 사업장에 저장된 넣을 지역 코드 중 하나와 정확히 같은 것(AGENTS 6). 고르기는 장부의 `ledgerRoundsCte` 거르기(활성 build·격리 제외·개찰 시각 있음)와 분석판 `matchedEligibilityAreaCte`의 코드 대조(코드 여럿·체계 검사)를 쓰고, 하한율로 거르지 않는다. `넣을 지역 기준`이다.
   3. 둘 다 없으면 셀 수 없음.
 - **세는 고객**: 이용권이 살아 있는 고객, 마지막 기간이 끝난 지 14일 안인 고객(`환불` 해지로 끝난 고객 제외), 새 고객. 고객 화면에서는 대상 고객 자신을, 업체 화면·업체 목록에서는 그 업체의 `우리 고객` 전부를 뺀다. 사장님 쪽 계정도 같은 규칙으로 센다(두 계정이 한 집인지 판정할 근거가 데이터에 없다 — 운영자가 이름으로 알아본다).
 - **세는 쌍**: 대상 사업장과 세는 고객의 사업장. 둘이 같은 업체(`supplier_party_id` 같음)면 세지 않는다 — `같은 사업자번호 고객`으로 따로 보인다(ADR 0089 결정 5). 한 고객 안 사업장끼리는 세지 않는다.
