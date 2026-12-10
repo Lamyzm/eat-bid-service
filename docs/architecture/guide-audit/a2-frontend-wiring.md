@@ -30,8 +30,8 @@ review_trigger: web-transport-query-policy-form-url-or-time-constant-change
 | 폼은 무조건 react-hook-form, 검증은 무조건 Zod | **미적용** | `<form>` 6곳이 모두 손 상태다(5곳은 파일 안 `useState`, `setting-pane.tsx`는 부모 pane이 상태를 쥔다): `customer-name.tsx`·`pass-form.tsx`·`setting-pane.tsx`·`email-login-form.tsx`·`business-location-form.tsx`·`business-register-form.tsx`. `useForm`·`useAppForm`은 0곳, `react-hook-form`은 0건이다. TanStack Form `1.33.5`는 의존성(`package.json`)과 고정 검사(`check-web-runtime.mjs:12`)에만 있고 import하는 곳이 0곳이다. 폼 검증은 화면마다 손 조건(`phone-pane.tsx:65` `setError(INVALID_TEXT)`)이고, `maxLength={100}` 같은 숫자 5곳은 계약 상한을 부르지 않는다 | ADR 0023의 "command draft는 TanStack Form"(91행)과 부딪친다. 가이드 P8도 TanStack Form이다. 사장님 지시가 우선이므로 **ADR 0108**(0023의 폼 줄 대체)을 쓰고, RHF+`zodResolver` 입구 하나에 6곳을 옮긴다. 검사기 `form-entry`는 `<form>` 쓰는 파일이 입구를 거치는지 보고, 직접 `react-hook-form` import는 입구에서만 허용한다 |
 | 모든 URL은 한 곳 | **부분** | **화면 경로**: `routing/`에 builder 셋(`admin.ts`·`floor.ts`·`school.ts`)이 있다. 손으로 이은 query 경로도 있다: `month-table.tsx:45` `` `/today?month=${…}` ``, `score-band.tsx:106` `` `/review?business=${…}` ``. 정적 `href='/…'`는 8곳(typed route가 검사함). **API 경로**: contracts operation 하나가 소유한다(AGENTS 19, `lint:endpoints`로 적용). **외부 URL**: 셋이 흩어져 있다 — `chart-colors.ts:99,103` 지도 타일 2개, `site-url.ts:5` 기본 사이트 주소, `_dispatch.ts:43` problem type 기본. **API origin**: `api-origin.ts:29` 개발 기본값 | 전체 ROUTES mirror는 web AGENTS가 금지한다(의도적으로 다름, 유지). 대신 **동적·query 화면 경로는 전부 `routing/` builder로** 조인다: 템플릿 문자열로 `/`로 시작하는 href·`router.push`·`redirect`를 쓰면 검사기 `route-hand-join`이 막는다. 외부 URL은 `shared/lib/external-urls.ts` 하나로 모은다(검사기 `external-url-literal`: 그 파일과 transport·origin 파일 밖의 `https?://` 금지) |
 | 시간 같은 상수는 한 곳 | **부분** | 정책 시간은 네 파일에 흩어져 있다. (1) `query-client.ts:30` staleTime 60s (2) `api/operator/queries.ts:35` `5 * 60_000` (3) `request-resilience.ts` 3·3·15·8초 (4) `read-cache-life.ts` 300·900·3600초. (3)·(4)는 까닭 주석이 있다. 렌더 시간(`motion-duration-literal`)은 이미 검사기가 막는다 | `shared/lib/time-policy.ts` 하나에 요청·캐시 시간을 모으고 까닭을 단다. 검사기 `time-literal`은 `staleTime`·`gcTime`·`refetchInterval`·`timeout`·`retryDelay`·`setTimeout`에 숫자 리터럴이 들어가면 그 파일 밖에서 막는다. AGENTS 15·17(시간은 Temporal과 주입 Clock)은 날짜에 대한 규칙이라 경과 시간 상수와 부딪치지 않는다. 경과 시간은 `ElapsedMilliseconds` 브랜드를 쓴다 |
-| 토스트를 언제·어떻게 | **부분** | 입구는 `notify.ts` 하나다. sonner import는 두 파일뿐이고 architecture:check가 지킨다 — 적용. 그러나 전역 `QueryCache.onError` 토스트가 opt-in(`errorPresentation==='toast'`, `query-client.ts:44`)인데 그 meta를 주는 쿼리가 0곳이라 죽은 코드다(가이드 frontend-wiring-pains #6이 짚은 eb 사례 그대로). 문장도 늘 `'처리하지 못했어요.'`(`query-client.ts:82`) 하나다. 뮤테이션 `onError`가 직접 토스트를 띄우는 곳이 5곳이고 `notifyFailure` 직접 호출은 파일 10개에 11줄이다(문장은 모두 화면 리터럴). 그중 폼 실패(`customer-name.tsx:43`)도 토스트다(P8 "폼 실패는 칸 아래·바닥 줄"과 다름) | 전역 기본을 켜고 끄는 쪽을 meta로 바꾼다(F6). 토스트는 (a) 데이터가 이미 보이는 배경 refetch 실패와 (b) 연결 끊김·시간 초과에만 띄우고, 401·Abort는 침묵한다. 실패 토스트는 자동으로 닫지 않는다(§7). 뮤테이션은 화면에 자리가 없는 쓰기만 토스트로 하고, 폼은 RHF 입구의 바닥 줄로 옮긴다. 셸 안 위치는 A1(#569 댓글) |
-| 요청 시간 예산 DB 8s < API 10s < 브라우저 12s | **미적용(순서가 거꾸로)** | DB `statement_timeout` 16s(`apps/server/src/platform/database/managed-database.ts:20`)가 웹 최장 15s(`privateServerHeavyRead`)보다 길다. API 요청 시간 제한은 0건이고, 브라우저는 8s다 | 웹은 브라우저 12s·무거운 서버 렌더 12s·보통 서버 렌더 3s로 맞춘다. DB 8s·API 10s는 B(#571 댓글)가 맡는다. 시험으로 "브라우저 > 무거운 서버 렌더 ≥ API"를 고정한다 |
+| 토스트를 언제·어떻게 | **부분** | 입구는 `notify.ts` 하나다. sonner import는 두 파일뿐이고 architecture:check가 지킨다 — 적용. 그러나 전역 `QueryCache.onError` 토스트가 opt-in(`errorPresentation==='toast'`, `query-client.ts:44`)인데 그 meta를 주는 쿼리가 0곳이라 죽은 코드다(가이드 frontend-wiring-pains #6이 짚은 eb 사례 그대로). 문장도 늘 `'처리하지 못했어요.'`(`query-client.ts:82`) 하나다. 뮤테이션 `onError`가 직접 토스트를 띄우는 곳이 5곳이고 `notifyFailure` 직접 호출은 파일 10개에 11줄이다(문장은 모두 화면 리터럴). 그중 폼 실패(`customer-name.tsx:43`)도 토스트다(P8 "폼 실패는 칸 아래·바닥 줄"과 다름) | **#597에서 정함(가이드와 의도적으로 다름)**:<br>- 읽기 실패에는 전역 토스트가 없다. 화면 훅 7곳이 이미 실패를 제자리에서 그리고 있어, 가이드 0-(c)의 "배경 refetch 실패는 토스트"를 켜면 같은 실패가 두 번 보였다(사용 흐름 리뷰).<br>- 전역 onError는 보고만 하고, 401·Abort는 보고도 하지 않는다. 죽은 opt-in meta는 지웠다.<br>- 쓰기 실패는 누른 자리가 말한다.<br><br>**남은 것**:<br>- 실패 토스트는 자동으로 닫지 않는다(§7). 시간 상수 PR에서 `notify.ts`에 넣는다.<br>- 직접 호출 11줄의 문장은 사전 키로 옮긴다.<br>- 폼은 RHF 입구의 바닥 줄로 옮긴다.<br>- 셸 안 위치는 A1(#569, `bottom-center`)이 정한다. |
+| 요청 시간 예산 DB 8s < API 10s < 브라우저 12s | **미적용(순서가 거꾸로)** | DB `statement_timeout` 16s(`apps/server/src/platform/database/managed-database.ts:20`)가 웹 최장 15s(`privateServerHeavyRead`)보다 길다. API 요청 시간 제한은 0건이고, 브라우저는 8s다 | **#597**:<br>- 브라우저는 12s, 보통 서버 렌더는 3s로 맞췄다.<br>- 무거운 서버 렌더는 15s를 **유지**한다. DB 16s보다 먼저 끊으면 DB 계산이 계속 돌아 다시 누른 계산이 쌓인다(2026-12-08 풀 고갈).<br>- 같은 까닭으로 시간 초과 재시도는 0이다.<br><br>**남은 것**: B(#571)가 DB 8s·API 10s를 넣는 배포에서 다음을 함께 바꾼다.<br>- 무거운 조회 12s<br>- 시간 초과 재시도 1<br>- 시험 "모든 예산 ≤ 브라우저" |
 
 ## 1. 공통 배선 (코드패턴-프론트 0절, 템플릿 §2-6, 보고서 F1~F11)
 
@@ -39,9 +39,9 @@ review_trigger: web-transport-query-policy-form-url-or-time-constant-change
 |---|---|---|---|---|
 | 출구 하나 — 맨 `fetch`·ky·axios 금지 | 0-(a), F1, R46 | **적용** | `fetch(`는 `api/_transport` 4곳뿐이고 검사기 `raw-fetch`(`policy.mjs`)가 지킨다 | — |
 | ky를 다시 들이지 않는다 | 0-(a) | **의도적으로 다름** | `request-resilience.ts:5`가 ky `2.1.0` 고정으로 재시도와 시간 제한을 얹는다. 본문 소비 함정은 `throwHttpErrors:false`로 피했다(주석). 우리는 oRPC가 아니라 Problem Details 계약이다(ADR 0032·0045) | 재시도를 TanStack 한 층으로 옮기는 PR에서 브라우저 경로의 ky 재시도는 0으로 둔다. 서버 렌더(RSC)에는 TanStack이 없으므로 그 경로의 ky 재시도가 유일한 한 층이다. ky를 걷어 내는 일은 따로 판단한다 |
-| 재시도는 TanStack 한 층: 4xx 0, 429는 Retry-After, Abort 0, 시간 초과 1, 뮤테이션 0 | 0절 `shouldRetry`, F2, §7 | **미적용** | QueryClient에 `retry`가 없어 TanStack 기본값(3회, 4xx도 재시도)이고, 브라우저 transport가 2회 더 재시도한다(`browser-request.ts:12`가 `browserRead`를 고르고, 값 `retryLimit: 2`·8s는 `request-resilience.ts:53`). 408·429·5xx면 한 번 읽는 데 최대 (1+3)×(1+2)=12번이다(ky 층은 그 status만, TanStack 층은 모든 오류를 재시도). 코드에 Retry-After 처리는 없고, ky의 `afterStatusCodes`(`request-resilience.ts:122-126`)가 429의 Retry-After를 따른다. TanStack 층은 429를 가르지 않는다. 뮤테이션 `retry` 기본값은 0이라 맞다. 예외 하나: `account/queries.ts:134`의 손 retry | `shouldRetry`·`retryDelay`를 정책 파일에 두고 QueryClient 기본값으로 건다. 브라우저 transport 재시도를 0으로 바꾼다. 화면별 `retry:`는 검사기 `query-policy-owner`가 막는다(정책 파일·api 리소스의 `queries.ts`만 허용) |
+| 재시도는 TanStack 한 층: 4xx 0, 429는 Retry-After, Abort 0, 시간 초과 1, 뮤테이션 0 | 0절 `shouldRetry`, F2, §7 | **미적용** | QueryClient에 `retry`가 없어 TanStack 기본값(3회, 4xx도 재시도)이고, 브라우저 transport가 2회 더 재시도한다(`browser-request.ts:12`가 `browserRead`를 고르고, 값 `retryLimit: 2`·8s는 `request-resilience.ts:53`). 408·429·5xx면 한 번 읽는 데 최대 (1+3)×(1+2)=12번이다(ky 층은 그 status만, TanStack 층은 모든 오류를 재시도). 코드에 Retry-After 처리는 없고, ky의 `afterStatusCodes`(`request-resilience.ts:122-126`)가 429의 Retry-After를 따른다. TanStack 층은 429를 가르지 않는다. 뮤테이션 `retry` 기본값은 0이라 맞다. 예외 하나: `account/queries.ts:134`의 손 retry | **#597 적용**:<br>- 정책 파일은 `shared/lib/request-failure.ts`다(`shouldRetryRead`·`retryDelayMilliseconds`).<br>- 재시도: 상류 장애·429·끊김은 2회, 시간 초과는 0회, 4xx·계약 불일치·맨 `TypeError`는 0회.<br>- 브라우저 transport 재시도는 0이다.<br>- 검사기 `query-policy-owner`가 화면에서 정책 열쇠를 막는다. 펼친 옵션·`fetchQuery`·defaults 호출까지 본다.<br>- `account/queries.ts`의 손 retry는 공용 정책에 엮었다.<br><br>**Retry-After**: Problem 응답이 싣지 않아 429도 지수 대기를 쓴다. ky 층의 `afterStatusCodes`는 서버 렌더 경로에 남는다. |
 | 시간 제한 = 취소, `AbortSignal.any` | 0절 rpc.ts, F3, R1 | **적용** | ky가 `timeout`·`totalTimeout`을 걸고 호출자 signal을 묶는다(`request-resilience.ts:118-136`). 쿼리 `signal`은 queryFn에서 넘긴다(`account/queries.ts:132`) | 값만 12s로 고친다(위 0절) |
-| 전역 `QueryCache.onError` 기본 켬, 토스트는 배경 실패·연결만 | 0-(c), F6 | **미적용** | opt-in meta이고 쓰는 곳이 0곳이다(위 0절) | 위 0절 |
+| 전역 `QueryCache.onError` 기본 켬, 토스트는 배경 실패·연결만 | 0-(c), F6 | **의도적으로 다름(#597)** | 전역 onError는 보고만 하고 토스트는 없다. 화면 훅이 실패를 제자리에서 그리므로 토스트는 중복이다(위 0절) | 후속: 값이 있어도 `isError`를 먼저 보고 표를 실패 칸으로 통째로 바꾸는 훅 5곳(`use-area-catalog`, `use-business-areas`, `use-firm-search`, `setup-screen`, `account-hub`)은 "값 유지 + 작은 표시"로 바꿀 후보다(장부에만) |
 | `getQueryClient()` — 서버는 매번, 브라우저는 하나 | 0-(c), F11 | **적용** | `createQueryClientResolver`(`query-client.ts:70`)와 시험 `query-policy.test.ts` | — |
 | `Register`로 meta 타입 고정, `defaultError: unknown` | 0-(c) | **부분** | `types/tanstack-query.d.ts:5`에 `Register`가 있다 | 새 meta 꼴(`silent`·`toast`)로 고친다 |
 | Providers 하나에 손으로 중첩 | 0-(d), F11 | **적용** | `app-providers.tsx` 하나, 순서 주석 있음 | 놓는 자리는 A1 |
@@ -78,7 +78,7 @@ review_trigger: web-transport-query-policy-form-url-or-time-constant-change
 |---|---|---|---|---|
 | R1 | 외부 호출 시간 제한 | **부분** | 위 1절. 값이 8s | 시간 예산 PR |
 | R2 | 검색 = 디바운스 + 취소 | **미적용** | 위 P15 | 시간 정책 PR |
-| R3 | 쿼리·뮤테이션 오류는 QueryClient 한 번 | **부분** | 보고는 한 곳, 토스트는 opt-in 죽은 코드 | 요청 정책 PR |
+| R3 | 쿼리·뮤테이션 오류는 QueryClient 한 번 | **적용(#597, 토스트는 다름)** | 보고는 QueryClient 한 곳. 토스트는 위 0절 결정대로 없음 | — |
 | R4 | 401 → `/login?redirect=` | **부분** | 서버 게이트는 적용, 브라우저는 처리기 없음(위 1절) | 따로 PR(1절) |
 | R5 | 브라우저 저장소 래퍼 하나 | **적용(쓸 곳 없음)** | `localStorage`는 `layout.tsx:22` 테마 인라인 스크립트 하나(next-themes 키). 화면 직접 사용 0곳 | 검사기 `browser-storage`로 새 직접 사용을 막는다(그 한 곳만 허용) |
 | R6 | 독립 쓰기 묶음은 `allSettled` | **해당 없음** | 여러 쓰기를 묶는 곳 0. `Promise.all` 13곳은 읽기다 | — |
@@ -129,7 +129,7 @@ review_trigger: web-transport-query-policy-form-url-or-time-constant-change
 |---|---|---|---|---|
 | 상태 갈래마다 자리 하나·부품 하나 | ui-states C-1 | **적용** | web AGENTS "화면 상태" 표 | — |
 | 실패 문장은 사전에서 | ui-states C-2 | **부분** | 화면 상태는 `@eatbid/state-words`, `notifyFailure` 직접 호출 11줄의 문장은 화면 리터럴(`customer-name.tsx:43` 등) | 요청 정책 PR에서 토스트 문장을 사전 키로 옮긴다 |
-| 로딩이 10초 넘으면 실패로 | ui-states C-1-3 | **부분** | 시간 제한이 같은 일을 한다(8s→12s) | 시간 예산 PR이 대신한다 |
+| 로딩이 10초 넘으면 실패로 | ui-states C-1-3 | **부분** | 시간 제한이 같은 일을 한다(8s→12s). 그러나 사전의 `LOADING_GIVES_UP_AFTER`(10s, `packages/state-words/src/customer-states.ts:53`)는 브라우저 예산 12s보다 짧고 이 값을 쓰는 코드는 0곳이다 | 시간 상수 PR에서 사전 값과 예산의 관계를 정한다 |
 | 화면 안 쿼리는 훅이 `{kind}`로 | web AGENTS | **부분** | `use-area-catalog.ts:23`처럼 훅이 바꾼다. 뮤테이션 `isPending`을 화면에서 직접 읽는 곳 다수(`customer-name.tsx:91`) — 단추 처리 중 표시는 허용 갈래 | — |
 | raw `<select>`·`<input>`·`<table>` 화면 직접 금지 | ui-states C-4-2 | **부분** | `<select>`·`<input>` 화면 직접 0곳(`Input` 부품). `<table>` 화면 직접 사용 12파일(부품 `shared/ui/table.tsx` 제외, 태그 14개) | 표 부품은 화면 몫, 장부에만 |
 | 쓰기 실패는 경계 없이 폼 바닥 줄 | ui-states C-3 | **부분** | 폼 실패가 토스트(`customer-name.tsx:43`)이거나 화면마다 손 문장 | 폼 PR |
@@ -141,14 +141,20 @@ review_trigger: web-transport-query-policy-form-url-or-time-constant-change
 
 - **폼 라이브러리**: ADR 0023(Accepted)과 가이드 P8은 TanStack Form을 고른다. 사장님은 react-hook-form을 지시했다. 쓰는 폼이 0곳이라 어느 쪽이든 옮기는 비용이 같으므로 지시를 따른다. ADR 0108이 0023의 폼 한 줄만 대체한다.
 - **ROUTES 한 곳**: 전체 화면 표는 web AGENTS가 금지한다(typed route가 이미 존재를 검사). 사장님이 걱정한 "흩어진 URL"은 손으로 이은 동적 경로와 외부 주소이므로 그 둘을 한 곳으로 조인다. 대체 ADR은 쓰지 않는다.
-- **시간 예산 순서**: DB 16s는 B가 바꾼다. 바뀌기 전에는 웹 12s도 DB보다 짧다.
+- **시간 예산 순서**: DB 16s는 B가 바꾼다. 바뀌기 전에는 웹 12s도 DB보다 짧다. 그래서 #597은 무거운 조회 15s와 시간 초과 재시도 0을 남겼다.
+- **배경 실패 토스트**: 가이드 0-(c)는 켠다. 우리 화면 훅은 실패를 이미 제자리에서 그리므로 끈다. 가이드가 틀린 것이 아니라 화면 쪽 꼴이 다르다. 훅이 "값 유지 + 작은 표시"로 바뀌면 다시 본다.
+
+### 후속(장부에만)
+- 200 응답 본문을 읽다가 연결이 끊기면 `request-contract.ts`의 `jsonBody`가 예외를 삼켜 `ContractResponseError`가 된다. 끊김이 계약 위반으로 보고되고 재시도도 안 된다(#597 재검토, 기존 결함).
+- 위 1절의 `isError` 먼저 보는 훅 5곳.
 
 ## 6. PR 묶음
 
 | 순서 | PR | 들이는 것 | 검사기 |
 |---|---|---|---|
 | 1 | 이 장부 | — | — |
-| 2 | 요청 정책 | 재시도 한 층·12s·전역 onError 기본 켬·토스트 문장 사전·`report()`·`settle()` | `query-policy-owner`, `bare-catch-null`, `react/no-danger`, `no-console` error |
-| 3 | 시간 상수 한 곳 | `time-policy.ts`, 디바운스 훅(R2) | `time-literal` |
+| 2 | 요청 정책 [#597](https://github.com/Lamyzm/eat-bid-service/pull/597) | 재시도 한 층·브라우저 12s·전역 onError는 보고만 | `query-policy-owner` |
+| 2b | 실패를 값으로 | `report()`·`settle()`·토스트 문장 사전 | `bare-catch-null`, `react/no-danger`, `no-console` error |
+| 3 | 시간 상수 한 곳 | `time-policy.ts`, 실패 토스트 자동 닫지 않기, 사전 포기 시각과 예산의 관계. 디바운스는 `useDeferredValue`가 이미 맡는다(타이머 금지 gate) | `time-literal` |
 | 4 | URL 한 곳 | `routing/` builder 확장, `external-urls.ts` | `route-hand-join`, `external-url-literal` |
 | 5 | 폼 | ADR 0108, RHF+zod 입구, 6곳 이전, NFC·상한 상수 | `form-entry`, `max-length-literal` |
