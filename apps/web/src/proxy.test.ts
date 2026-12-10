@@ -65,6 +65,15 @@ describe('로그인 게이트 proxy', () => {
     }
   });
 
+  it('첫 방문 랜딩은 세션 없이 열리고 검색에 나오도록 색인 거부를 붙이지 않는다', () => {
+    expect(redirectTarget('/')).toBeNull();
+    expect(proxy(requestFor('/')).headers.get('x-robots-tag')).toBeNull();
+  });
+
+  it('로그인한 사람이 랜딩에 오면 결과 화면으로 보낸다', () => {
+    expect(redirectTarget('/', { signedIn: true })).toBe('/today');
+  });
+
   it('세션 쿠키가 있으면 업무 화면을 그대로 통과시킨다', () => {
     expect(redirectTarget('/today', { signedIn: true })).toBeNull();
   });

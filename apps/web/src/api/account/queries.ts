@@ -2,9 +2,9 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 
 import type { ContractRequest } from '../_transport/request-contract';
+import { shouldRetryRead } from '@/shared/lib/request-failure';
+
 import {
-  isAccountForbiddenError,
-  isAccountUnauthenticatedError,
   isBidObservationsBuildChangedError,
   isBidObservationsLineageError
 } from './account-resource-error';
@@ -130,13 +130,13 @@ export function createAccountQueries(request: ContractRequest) {
           bidObservationsIdentity(input.attempts)
         ),
         queryFn: ({ signal }) => findMyBidObservationsWith(request, { ...input, signal }),
-        // 전환·권한·계보 오류는 재시도로 풀리지 않는다. 자동 재시도가 복구 안내를 몇 초 늦추면 안 된다.
+        // 전환·계보 오류는 재시도로 풀리지 않는다. 자동 재시도가 복구 안내를 몇 초 늦추면 안 된다. 권한·거절·시간 초과는 공용
+        // 정책이 이미 다시 보내지 않고, 계산이 무거워 상류 장애에도 한 번만 다시 읽는다.
         retry: (count, error) =>
           count < 1 &&
+          shouldRetryRead(count, error) &&
           !isBidObservationsBuildChangedError(error) &&
-          !isBidObservationsLineageError(error) &&
-          !isAccountUnauthenticatedError(error) &&
-          !isAccountForbiddenError(error)
+          !isBidObservationsLineageError(error)
       });
     }
   };

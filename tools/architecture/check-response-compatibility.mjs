@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHANGED_BASE_ENV, resolveChangedBase } from "../git/changed-paths.mjs";
+import { CHANGED_BASE_ENV, baseRefFromEnvironment, resolveChangedBase } from "../git/changed-paths.mjs";
 
 export const OPENAPI_PATH = "apps/server/openapi/openapi.json";
 const METHODS = ["get", "put", "post", "delete", "patch"];
@@ -131,14 +131,8 @@ export function responseCompatibilityFindings(baseDocument, headDocument) {
   return [...merged.values()].map((finding) => ({ ...finding, operations: [...finding.operations].sort() }));
 }
 
-/**
- * 기준 환경 값은 두 꼴로 온다. `--base origin/main`은 ref를 그대로, `--changed` 드라이버는 사람이 읽을 `main@05b99ae`를 넘긴다.
- * 뒤의 꼴을 ref로 해석하면 실패하므로 commit 조각만 꺼낸다.
- */
-export function baseRefFromEnvironment(value) {
-  if (!value) return undefined;
-  return value.match(/@([0-9a-f]{7,40})$/)?.[1] ?? value;
-}
+// 기준 환경 값(`origin/main` 또는 드라이버의 `main@05b99ae`) 해석은 범위 판정 모듈이 소유한다. 사슬 크기 검사도 같은 것을 쓴다.
+export { baseRefFromEnvironment };
 
 function readBaseDocument(repoRoot, commit) {
   try {

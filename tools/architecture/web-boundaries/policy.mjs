@@ -25,6 +25,10 @@ export const WEB_BOUNDARY_RULES = Object.freeze({
   MOTION_LOCAL_PRESS: "motion-local-press",
   MOTION_TRANSITION_ALL: "motion-transition-all",
   PAGE_CONTAINER_LOADING_STATE: "page-container-loading-state",
+  QUERY_POLICY_OWNER: "query-policy-owner",
+  TIME_LITERAL: "time-literal",
+  ROUTE_HAND_JOIN: "route-hand-join",
+  EXTERNAL_URL_LITERAL: "external-url-literal",
   RAW_FETCH: "raw-fetch",
   ROUTE_CLIENT_COMPONENT: "route-client-component",
   ROUTE_PRIVATE: "route-private",
@@ -48,9 +52,12 @@ export const WEB_BOUNDARY_RULES = Object.freeze({
 // 변경된 파일에만 판정한다. 건드리지 않은 스타터 잔재는 보고하지 않고, 수정하는 순간 옮겨야 한다(ADR 0042).
 // segment 슬라이스 세 규칙도 같은 기준이다. ADR 0044-5가 기존 화면을 전면 이동이 아니라 건드리는 변경에서
 // 옮긴다고 정했으므로, 아직 옮기지 않은 화면의 `_ui`를 지금 실패로 만들지 않고 손대는 순간 판정한다.
+// 손으로 이은 화면 주소(`route-hand-join`)도 같은 기준이다. 남은 두 곳(`/today`·`/review`)은 걷을 화면이라 고치려고 열면 화면
+// 디자인 리뷰를 부르므로, 손대는 순간 builder로 옮기게 한다(#570 장부).
 // 나머지 규칙은 파일이 언제 생겼든 예외 없이 판정한다.
 export const CHANGE_SCOPED_RULES = Object.freeze(
   new Set([
+    WEB_BOUNDARY_RULES.ROUTE_HAND_JOIN,
     WEB_BOUNDARY_RULES.LEGACY_IMPORT,
     WEB_BOUNDARY_RULES.LEGACY_HOOKS_DIRECTORY,
     WEB_BOUNDARY_RULES.LEGACY_LIB_DIRECTORY,
