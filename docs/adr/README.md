@@ -105,6 +105,7 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0092](0092-collection-expectations-in-one-ingest-table.md) | Accepted | 수집 기대값(주기·최소 건수·실제 수집 신선도·판정 창)은 `ingest.collection_source` 한 표가 규칙 버전·근거와 함께 소유하고 마이그레이션 시드로만 바뀐다. 감시 평가기가 판정하고 관제 화면은 같은 행·`ingest.run`·위반 원장을 읽기만 한다. 서버 읽기 권한은 readiness를 넓힌 서버와 같은 릴리스에 연다 |
 | [0106](0106-map-aggregates-and-tile-layout.md) | Proposed | 지도 화면(#553)은 갈래마다 자기 지역 체계로 센다 — 학교와 공고는 eaT 공고지역(시도·시군구), 참가제한지역별 업체·낙찰 소식은 그 참가제한 코드를 포함한 공고로 세고 두 체계를 섞지 않는다. 집계는 mart 하나(공고 수·참여 중앙값·금액 중앙값·낙찰 수·그 코드만 연 공고 수, 합계·고유 업체 수 없음), 낙찰 소식 줄은 공고 장부 port에 지역으로 고르는 길을 더해 읽고 결과는 결과 화면의 다섯 말을 그대로 쓴다. 칸 배치표는 체계마다 `core`에 (배치, code_value_id, 행, 열)로 release 적재하고 web은 선언하지 않는다. 외부 업체 연락처는 raw 뒤 `core` 연락 관측, 운영자 API만 읽는다 |
 | [0112](0112-merge-queue-target-and-automatic-train.md) | Accepted | 병합 순서는 사람이 아니라 기계가 정한다. 목표는 무료 조직으로 옮긴 저장소의 GitHub merge queue(`validate.yml`은 `merge_group`을 미리 받는다, 이전·요금제는 사장님 확인 뒤)이고, 그 전에는 총괄 세션이 자기 gh 인증으로 `pnpm workflow:train`을 돌려 자동 병합을 켠 초록 BEHIND PR을 한 번에 하나씩 최신화한다. 큐를 켜는 날 strict를 끈다 (0050 결정 1의 "병합 전 최신화 필수"를 그날 대체) |
+| [0115](0115-auction-event-drives-collection-and-values.md) | Proposed | 공고 하나가 사건이다. 최상위 SLO는 "공고가 투찰 가능해진 뒤(게시와 입찰 시작일 중 늦은 쪽) → 화면에 공고와 값이 함께 보임" 24시간 p95 10분·p99 30분 하나이고 공고마다 다섯 시각으로 사람 손 없이 잰다. 새 공고는 같은 WorkflowTemplate의 24시간 2분 감시 줄이 감지하고, 발행 하나가 DB에 사건으로 적히고, 그 사건이 제출하는 별도 Workflow가 개정본의 값(입력 열 키 원장)과 사업장 파생값을 잇는다. 정해진 회차(17:10·21:10 등)는 재대조로만 남고 시험·경보가 두 길의 같은 답을 증명한다. Argo Events·작업 큐는 들이지 않는다 (0076 결정 4의 값 시각, runtime §2.5 SLO, 0054 결정 1 일부를 대체) |
 
 ## 새 ADR 형식
 

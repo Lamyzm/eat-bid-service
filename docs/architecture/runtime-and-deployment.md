@@ -102,14 +102,15 @@ unique가 두 번째 봉인을 막으므로 재실행이 안전하다.
 
 | mode | 목적 | 초기 예약 |
 |---|---|---|
-| `poll-open` | 열린 공고·변경을 업무시간에 짧은 지연으로 반영. 상세는 목록 신호가 바뀐 공고만 다시 부른다(§2.4) | 평일 08:00~19:50 KST 10분 간격(§2.5). 신규 공고 노출 SLO 15분 |
+| `watch` (ADR 0115, Proposed) | 새 공고 감지. 목록을 다 읽고 활성 발행에 없던 공고만(공고당 3회까지) 부른 뒤 공고별 현재 상태를 갱신하고, 값·사업장 파생값은 사건이 제출하는 별도 Workflow가 잇는다(§2.9) | 24시간 2분 간격 |
+| `poll-open` | 열린 공고·변경을 업무시간에 짧은 지연으로 반영. 상세는 목록 신호가 바뀐 공고만 다시 부른다(§2.4) | 평일 08:00~19:50 KST 10분 간격(§2.5). ADR 0115가 승인되면 같은 일(새 공고의 안전망 포함)을 24시간 10분 간격으로(공고별 현재 상태 조각 뒤) |
 | `poll-results` | 평일 오전 개찰 결과(명단)를 공개 뒤 몇 분 안에 core에 앉힘. 목록은 다 읽고 상세는 상태 라벨이 바뀐 공고만 부른다(§2.7, [ADR 0064](../adr/0064-results-only-collection-lane.md)) | 평일 09:00~12:25 KST 5분 간격 |
 | `daily-reconcile` | 전체 상태·변경·개찰·낙찰을 재대조. 창 안 공고 전부의 상세를 부르는 강제 재호출이다 | 일 1회 |
 | `backfill` | 날짜×지역×상태 범위를 채움. 창을 고르는 판단은 사람이 아니라 예약이 하고 사람은 floor date를 선언한다([ADR 0052](../adr/0052-backfill-progress-recovery-and-advance.md)) | 전진 CronWorkflow |
 | `replay` | 기존 raw를 새 parser/projector version으로 재해석 | ad hoc |
 | `reference` | 정부 공개 코드 파일을 새 code release로 적재 | 월 1회 (`reference-pipeline` entrypoint) |
 | `learned-pick-train` | 개찰 달 하나의 학습 맞춤 모형을 CPU로 학습하고 이어서 값 계산(`learn` 꼴) | 매달 3일 03:10 KST |
-| `learned-pick-values` | 이용권 계정 학습 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(기본 꼴의 numpy) | 매일 17:10·21:10 KST |
+| `learned-pick-values` | 이용권 계정 학습 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(기본 꼴의 numpy) | 매일 17:10·21:10 KST. ADR 0115가 승인되면 값은 발행 사건이 공고 단위 원장에 쌓고 이 회차는 하루 1회 재대조(`values-reconcile`)로 바뀐다 |
 | `learned-pick-model-import` | 이미지에 실린 연구 동결 모형을 모형 build로 올림(2026-12 한시 보완) | 운영자가 부름 |
 
 스케줄은 `CronWorkflow`로 선언하고 실제 네트워크 제한에 맞춰 조정한다. 수집 스케줄(`poll-open`·
@@ -236,6 +237,9 @@ release의 목록과 비교해 달라진 공고에만 만든다.** 결정과 요
 
 ### 2.5 poll-open 주기 10분과 신규 공고 노출 SLO 15분 (2026-09-10, EAT-151)
 
+> ADR 0115(Proposed, #629)가 이 절의 SLO를 "공고가 투찰 가능해진 뒤(게시와 입찰 시작일 중 늦은 쪽) → 공고와 값이 함께 보임, 24시간 p95 10분·p99 30분" 하나로 바꾼다(§2.9).
+> 승인 전까지 아래가 운영 사실이다.
+
 **`poll-open`은 평일 08:00~19:50 KST에 10분마다 돈다(`*/10 8-19 * * 1-5`, `timezone: Asia/Seoul`).**
 2026-09-05 cutover의 30분 주기로는 신규 공고가 최대 35분 늦게 보였다(회차 실행 3~5분, 신규 공고 하루
 60→133건, [2026-09-10 걸어본 기록](../notes/2026-09-10-web-walkthrough.md) §5). 상세는 신규·변경 공고만
@@ -324,6 +328,37 @@ release의 목록과 비교해 달라진 공고에만 만든다.** 결정과 요
 - 같은 날 EAT-366(ADR 0070)이 공고 투영·재처리의 발행 mutex를 없앴고, 위 확인 뒤 밤 전용 예약을 되돌렸다.
 - 밤 전용을 지키던 `infra/tests/test_heavy_lanes_off_hours.py`는 지웠다. 대신 project·replay에 발행 mutex가 다시 생기지 않음을
   `test_workflow_contract.py`가 단언한다.
+
+### 2.9 공고 하나가 사건이다: 감시 줄과 사건 이음 (2026-12-10, #629, ADR 0115 Proposed)
+
+**결정과 이유는 [ADR 0115](../adr/0115-auction-event-drives-collection-and-values.md), 조각 순서·용량 모델은
+[계획서](../superpowers/plans/2026-12-10-watch-and-process-now.md)가 소유한다.** 이 절은 승인 뒤의 실행 모양만 적는다.
+
+```mermaid
+flowchart LR
+    tick[CronWorkflow eatbid-watch\n24시간 2분, 파드 하나] --> discover[discover\n목록 전부 + 활성 발행에 없던 공고]
+    discover -->|새 공고 없음| stop[회차 끝]
+    discover --> capture --> normalize --> validate --> project[project\npublication 활성화]
+    project --> snap[활성화 거래: 사건 줄 event_chain pending\n커밋 뒤 짧은 거래로\n열린 공고 현재 상태 관측 순 upsert]
+    snap --> submit[resource create\nevent-chain-publication_id-시도]
+    tick -. 다음 회차가 성공 기록 없는 사건 재제출 .-> submit
+    submit -.-> values[event-chain ① 값\n입력 열 키 → 값 원장]
+    values --> derived[② 사업장 파생값] --> cache[③ web 캐시 무효화]
+    reconcile[daily-reconcile 07:00\nvalues-reconcile 04:40] -. 같은 템플릿·같은 키 .-> project
+```
+
+- 사건은 publication 하나이고 DB(`ingest.event_chain`)가 기억한다. 활성화 거래가 사건 줄을 만들고, 수집 DAG는 이음을 기다리지 않고 같은 `WorkflowTemplate`의 `event-chain`을
+  시도 번호를 단 이름으로 제출한다(Forbid 아래 감지 간격 보호). 성공 기록이 없는 사건은 다음 감시 회차가 다시 낸다.
+  이음은 그 발행이 만든 개정본(`publication_record`)만 다룬다. 백필·재처리 발행은 값(①) 없이 ②·③만 잇는다.
+- 값은 입력 열을 키로 한 덧붙이기 원장 하나에 쌓이고 `eatbid-mart-build` mutex를 잡지 않는다. 내용이 같은 재호출은 다시 계산하지 않는다. 시장 입력은
+  개찰 달마다 모형과 함께 짓는 시장 묶음에서 읽는다.
+- 정시 수집의 재호출 기준은 지금 그대로(`poll-open`·`daily-reconcile`의 최신 봉인 release)다. 감시 줄 release는 기준이 아니다. 대가는 새 공고 상세를 두 줄이 한 번씩 부르는 것이다.
+- 끝에서 끝까지 SLO의 시각(게시 `FRST_REG_DT`, 입찰 시작, 감지, raw, 발행, 값)은 `monitoring.auction_latency` view가 묶고 기대 `auction-e2e-slo`가 판정한다.
+- 감시 줄 소스 semaphore는 `eatbid-source-watch`(1)이다. 공용 보류(ADR 0055) 중 감시 회차는 `held`로 성공 종료한다. 감시 줄이 맞은 403·429도 처음부터 공용 보류를 열고, 보류가 한 번 열리면 감시 줄은 10분 주기로 물러선다.
+- 실행 상한 15분, 실패 회차는 `onExit`가 닫는다. 공고 단위 상세 실패(404·원천 계약 위반)는 감시 모드에서 run을 실패시키지 않고 quarantine → 제외 원장으로 받는다(ADR 0061 보충, 봉인 등식은 그대로). 20분 넘은 `running` 감시 run은 다음 회차가 닫는다.
+  죽은 회차는 3분마다 도는 `lock-release`가 푼다. 잠깐 멈추는 스위치는 `ingest.collection_source`의 `paused_until`(2시간 상한)이다.
+- 열린 공고 스냅숏은 build 통째 교체 대신 공고별 현재 상태(`mart.open_auction_current`)다. 순서는 관측 순(ADR 0065)이고 닫힘은 묘비 줄로 남긴다.
+- 예약 칸: 감시 줄은 매 2분이라 분을 고르지 않는다. 감시 줄은 홀수 분(`1-59/2`)이다. 한시 조치(계획서 조각 0)의 값 회차는 `:54`(매시 백업 :05~:36, 재처리·개찰 결과 :25를 피함)를 쓴다.
 
 ## 3. 실행 안전장치
 
