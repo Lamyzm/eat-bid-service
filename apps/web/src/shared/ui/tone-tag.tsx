@@ -1,4 +1,4 @@
-/** @module 책임: 상태 칩을 뜻 색 넷(파랑·호박·빨강·회색)과 글로 그린다. 운영 고객 화면과 수집 관제 화면이 함께 쓴다(#575). */
+/** @module 책임: 상태 칩을 뜻 색 넷(파랑·호박·빨강·회색)과 글로 그린다. 색은 칩의 뜻을 돕고 글이 뜻을 말한다. */
 import { cn } from '@/shared/lib/cn';
 import { Badge } from '@/shared/ui/badge';
 

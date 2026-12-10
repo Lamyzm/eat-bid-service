@@ -58,7 +58,6 @@ export function customerNameText(
   }
 }
 
-
 export function passStateLabel(
   state: OperatorCustomerPassState,
   isNew: boolean
