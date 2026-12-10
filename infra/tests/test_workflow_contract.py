@@ -1798,7 +1798,8 @@ def test_migration은_sync_wave_1_hook이고_유한하며_secret_DATABASE_URL만
     postgres_annotations = _mapping(_metadata(manifests.named("Deployment", "postgres")).get("annotations", {}))
     assert "argocd.argoproj.io/sync-wave" not in postgres_annotations
     spec = _spec(job)
-    assert spec["activeDeadlineSeconds"] == 600
+    # 잠금 재시도 마감 55분 + 마지막 적용·시드 여유(ADR 0091). 근거는 test_db_provisioning_contract가 함께 고정한다.
+    assert spec["activeDeadlineSeconds"] == 3900
     assert spec["backoffLimit"] == 1
     pod_spec = _mapping(_mapping(_mapping(spec["template"])["spec"])["containers"][0])
     assert re.fullmatch(

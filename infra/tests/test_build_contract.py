@@ -837,3 +837,18 @@ def test_배포_후_확인은_promote_뒤에_돌고_실패를_issue로만_남긴
     probe = steps[-1]
     assert probe["run"] == "node tools/agent-workflow/post-deploy-check.mjs"
     assert _mapping(probe["env"])["EATBID_RELEASE_COMMIT"] == RELEASE_COMMIT
+
+
+def test_마이그레이션이_든_릴리스는_잠금_재시도를_기다릴_만큼_반영_마감을_늘린다() -> None:
+    """ADR 0091: migration Job은 백업과 겹치면 55분까지 기다린다. 25분 마감이면 정상 반영을 실패 issue로 남긴다."""
+    job = _job("verify-production")
+    steps = _steps("verify-production")
+    assert steps[0]["with"]["fetch-depth"] == 0
+    rollout = next(step for step in steps if step.get("id") == "rollout")
+    command = str(rollout["run"])
+    assert "packages/db/drizzle" in command
+    assert "minutes=25" in command and "minutes=85" in command
+    probe = steps[-1]
+    assert _mapping(probe["env"])["EATBID_ROLLOUT_DEADLINE_MINUTES"] == "${{ steps.rollout.outputs.minutes }}"
+    # 마감 85분을 기다린 뒤 화면을 잴 시간이 job 시한 안에 있어야 한다.
+    assert int(str(job["timeout-minutes"])) >= 85 + 5

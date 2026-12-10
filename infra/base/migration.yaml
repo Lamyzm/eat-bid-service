@@ -12,7 +12,11 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
 spec:
-  activeDeadlineSeconds: 600
+  # 65분. migration은 잠금을 못 얻으면 되감고 30초 쉬었다가 다시 하며 첫 시도부터 55분까지 기다린다(ADR 0091,
+  # packages/db/src/lock-retry.ts). 매시 :05 pg_dump가 모든 표를 약 31분 쥐는 동안 동기화돼도 실패하지 않고 기다리게
+  # 하려는 것이다. 그 55분에 마지막 적용(statement_timeout 5분)과 시드·기동 여유를 더했다. Argo CD는 sync 시한이 없어
+  # (controller.sync.timeout.seconds 기본 0) 이 Job이 끝날 때까지 wave 2·3을 미룬다.
+  activeDeadlineSeconds: 3900
   backoffLimit: 1
   template:
     metadata:
