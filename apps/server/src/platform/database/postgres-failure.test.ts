@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   classifyPostgresFailure,
   findPostgresError,
-  isDatabaseUnavailable,
+  isTransientDatabaseFailure,
   KNOWN_CONSTRAINTS,
   violatedKnownExclusion,
 } from "./postgres-failure";
@@ -39,9 +39,20 @@ describe("PostgreSQL 오류 분류", () => {
   test("SQLSTATE 없는 postgres.js 연결 실패도 code로 알아봐 사용 불가로 분류한다", () => {
     // postgres.js는 연결 실패를 `write CONNECT_TIMEOUT host:port` 문구와 code로 낸다. 풀이 차서 끊기는 오류는 없다.
     const connectTimeout = Object.assign(new Error("write CONNECT_TIMEOUT db:5432"), { code: "CONNECT_TIMEOUT", errno: "CONNECT_TIMEOUT" });
-    expect(isDatabaseUnavailable(Object.assign(new Error("Failed query"), { cause: connectTimeout }))).toBe(true);
-    expect(isDatabaseUnavailable(Object.assign(new Error("ended"), { code: "CONNECTION_ENDED" }))).toBe(true);
-    expect(isDatabaseUnavailable(Object.assign(new Error("refused"), { code: "ECONNREFUSED" }))).toBe(true);
+    expect(isTransientDatabaseFailure(Object.assign(new Error("Failed query"), { cause: connectTimeout }))).toBe(true);
+    expect(isTransientDatabaseFailure(Object.assign(new Error("ended"), { code: "CONNECTION_ENDED" }))).toBe(true);
+    expect(isTransientDatabaseFailure(Object.assign(new Error("refused"), { code: "ECONNREFUSED" }))).toBe(true);
+  });
+
+  test("다섯 글자 소켓 code EPIPE를 SQLSTATE로 잘못 읽지 않고 사용 불가로 본다", () => {
+    expect(classifyPostgresFailure({ cause: { code: "EPIPE" } })).toEqual({ kind: "unavailable", reason: "EPIPE" });
+  });
+
+  test("잠금 대기 초과·교착은 다시 하면 될 수 있는 실패로 보고 값 길이 초과는 아니다", () => {
+    expect(isTransientDatabaseFailure({ code: "55P03" })).toBe(true);
+    expect(isTransientDatabaseFailure({ code: "40P01" })).toBe(true);
+    expect(isTransientDatabaseFailure({ code: "22001" })).toBe(false);
+    expect(isTransientDatabaseFailure({ code: "23505", constraint_name: "unknown_key" })).toBe(false);
   });
 
   test("재시도 가능한 충돌과 값 길이 초과를 따로 분류하고, PostgreSQL 오류가 아니면 null이다", () => {
@@ -67,13 +78,13 @@ describe("postgres.js 실제 연결 실패의 꼴", () => {
     try {
       const timedOut = await client`select 1`.then(() => null, (error: unknown) => error);
       expect((timedOut as { code?: unknown }).code).toBe("CONNECT_TIMEOUT");
-      expect(isDatabaseUnavailable(timedOut)).toBe(true);
+      expect(isTransientDatabaseFailure(timedOut)).toBe(true);
     } finally {
       await client.end({ timeout: 0 });
       silent.close();
     }
     const ended = await client`select 1`.then(() => null, (error: unknown) => error);
     expect((ended as { code?: unknown }).code).toBe("CONNECTION_ENDED");
-    expect(isDatabaseUnavailable(ended)).toBe(true);
+    expect(isTransientDatabaseFailure(ended)).toBe(true);
   }, 10_000);
 });

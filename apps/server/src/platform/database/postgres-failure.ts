@@ -45,7 +45,11 @@ export type PostgresFailure =
   /** PostgreSQL 오류지만 위 어디에도 들지 않는다 — 모르는 제약 위반 포함. 결함이다. */
   | { readonly kind: "defect"; readonly sqlState: string; readonly constraint: string | null };
 
-const SQLSTATE = /^[0-9A-Z]{5}$/u;
+/**
+ * SQLSTATE 꼴이다. PostgreSQL 부록 A의 class는 두 자리 숫자이거나 F0·HV·P0·XX뿐이라, `EPIPE`처럼 다섯 글자인
+ * Node 소켓 code를 SQLSTATE로 잘못 읽지 않게 class를 좁힌다.
+ */
+const SQLSTATE = /^(?:[0-9]{2}|F0|HV|P0|XX)[0-9A-Z]{3}$/u;
 /** 원인 사슬을 따라갈 최대 깊이다. 순환 `cause`에서 멈추게 한다(Infisical `lib/errors/postgres.ts`와 같은 깊이). */
 const MAX_CAUSE_DEPTH = 5;
 
@@ -62,6 +66,7 @@ const DRIVER_CONNECTION_CODES: ReadonlySet<string> = new Set([
   "CONNECTION_DESTROYED",
   "ECONNREFUSED",
   "ECONNRESET",
+  "EPIPE",
   "ETIMEDOUT",
   "EHOSTUNREACH",
   "ENOTFOUND",
@@ -152,7 +157,12 @@ export function violatedKnownExclusion(error: unknown): KnownConstraint | null {
   return failure?.kind === "exclusion-violation" ? failure.constraint : null;
 }
 
-/** DB가 일을 받을 수 없어 실패한 오류인가. 전역 필터가 감싸지 않은 오류를 503으로 닫는 데 쓴다. */
-export function isDatabaseUnavailable(error: unknown): boolean {
-  return classifyPostgresFailure(error)?.kind === "unavailable";
+/**
+ * 같은 요청을 잠시 뒤 다시 하면 될 수 있는 DB 실패인가. 전역 필터가 감싸지 않은 오류를 503으로 닫는 데 쓴다.
+ * 사용 불가(연결·시간 제한)와 동시성 충돌(직렬화 실패·교착·잠금 대기 초과)을 함께 본다 — 둘 다 요청이 틀린 게 아니라
+ * 그 순간 DB 사정이라 500 결함으로 남기면 운영자가 결함 로그에서 장애를 찾게 된다.
+ */
+export function isTransientDatabaseFailure(error: unknown): boolean {
+  const kind = classifyPostgresFailure(error)?.kind;
+  return kind === "unavailable" || kind === "conflict";
 }

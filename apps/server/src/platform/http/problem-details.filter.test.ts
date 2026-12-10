@@ -83,6 +83,7 @@ describe("Problem Details 상태 매핑", () => {
     const cases = [
       Object.assign(new Error("Failed query"), { cause: Object.assign(new Error("canceling statement"), { code: "57014" }) }),
       Object.assign(new Error("Failed query"), { cause: Object.assign(new Error("write CONNECT_TIMEOUT db:5432"), { code: "CONNECT_TIMEOUT" }) }),
+      Object.assign(new Error("Failed query"), { cause: Object.assign(new Error("canceling statement due to lock timeout"), { code: "55P03" }) }),
     ];
     for (const exception of cases) {
       const observed: { status?: number; body?: unknown } = {};

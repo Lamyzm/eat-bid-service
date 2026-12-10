@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { maxRegisteredBusinesses } from "@eatbid/contracts";
 import {
   DrizzleAccountRepository,
-  isUniqueViolation,
+  isAccountInitializationRace,
   type AccountDatabase,
 } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
 import {
@@ -84,7 +84,7 @@ describe("계정 초기화와 등록 사업자 저장", () => {
         duplicate = error;
       }
       expect(duplicate).toBeDefined();
-      expect(isUniqueViolation(duplicate)).toBe(true);
+      expect(isAccountInitializationRace(duplicate)).toBe(true);
       // 경쟁에서 진 트랜잭션이 통째로 되돌아가야 주인 없는 principal도 워크스페이스도 남지 않는다.
       expect(await counts(owner)).toMatchObject({
         principal: 1,
