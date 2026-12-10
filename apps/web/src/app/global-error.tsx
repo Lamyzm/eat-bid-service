@@ -17,7 +17,7 @@ import { PageStateArt } from '@/shared/ui/state-art';
 const BODY: CSSProperties = {
   margin: 0,
   display: 'flex',
-  minHeight: '100vh',
+  minHeight: '100dvh',
   alignItems: 'center',
   justifyContent: 'center',
   fontFamily: 'system-ui, sans-serif',
