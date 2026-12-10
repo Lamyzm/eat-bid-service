@@ -33,13 +33,13 @@ jobs:
       issues: write
     steps:
       - name: 전체 이력과 태그 checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # 직전 릴리스 태그와 이 커밋 사이의 마이그레이션 변경을 git diff로 본다.
           fetch-depth: 0
           fetch-tags: true
       - name: Node 설치
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.20.0'
       - name: 판정하고 릴리스하거나 보류한다

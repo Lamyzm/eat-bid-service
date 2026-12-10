@@ -1,7 +1,7 @@
 FROM node:24.20.0-alpine3.23@sha256:0388af2af070cd4736a1567cfed02469ba117848845b4165d87a333edb53d2ca AS build
 
 WORKDIR /workspace
-RUN corepack enable && corepack prepare pnpm@10.12.1 --activate
+RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # 루트 package의 prepare가 이 스크립트를 실행하므로 없으면 pnpm install 자체가 죽는다.
