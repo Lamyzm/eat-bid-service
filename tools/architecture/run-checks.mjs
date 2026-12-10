@@ -55,7 +55,8 @@ export const CHECKS = Object.freeze([
     label: "Server module 경계",
     script: "tools/architecture/check-server-boundaries.mjs",
     weight: 1,
-    scope: [/^apps\/server\/src\/modules\//],
+    // 시험 파일은 어느 서버 경계 규칙도 보지 않으므로 고르지 않는다.
+    scope: [/^apps\/server\/src\/(?!.*\.(?:test|spec)\.[cm]?ts$)/u, /^tools\/architecture\/server-boundaries\//],
   },
   {
     id: "extension-boundaries",
@@ -159,6 +160,13 @@ export const CHECKS = Object.freeze([
     args: ["--check"],
     weight: 1,
     scope: [/^\.(?:agents|claude)\/skills\//],
+  },
+  {
+    id: "agent-instructions",
+    label: "AGENTS.md 사슬 크기",
+    script: "tools/agent-config/check-instruction-size.mjs",
+    weight: 1,
+    scope: [/(?:^|\/)AGENTS\.md$/],
   },
   {
     id: "web-runtime",

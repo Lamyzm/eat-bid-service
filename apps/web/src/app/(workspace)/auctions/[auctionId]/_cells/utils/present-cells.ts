@@ -6,6 +6,7 @@
  * (#499 판정 (다)). 칸은 서버가 정하고, 여기서는 이 공고 칸을 볼지 지역 전체를 볼지만 고른다 — 이 공고 칸의 가운데 값이 없으면(공고가
  * 적거나 품목을 모름) 지역 전체를 본다.
  */
+import { buildAuctionRoute, type AuctionRoute } from '@/routing/auction';
 import type {
   AuctionItemCell,
   AuctionItemCellsV1Response,
@@ -41,7 +42,7 @@ export interface CellsRow {
 export interface CellsArea {
   readonly key: string;
   readonly label: string;
-  readonly href: `/auctions/${string}`;
+  readonly href: AuctionRoute;
   readonly current: boolean;
 }
 
@@ -171,10 +172,7 @@ function areasOf(result: CellsResult, auctionId: string): CellsArea[] {
     key: area.codeValueId,
     label: areaText(area),
     // 첫 지역은 기본값이라 주소에서 뺀다 — 같은 화면이 두 주소를 갖지 않게 한다.
-    href:
-      index === 0
-        ? `/auctions/${encodeURIComponent(auctionId)}`
-        : `/auctions/${encodeURIComponent(auctionId)}?${new URLSearchParams({ area: area.codeValueId }).toString()}`,
+    href: buildAuctionRoute({ auctionId, area: index === 0 ? null : area.codeValueId }),
     current: area.codeValueId === result.area.codeValueId
   }));
 }

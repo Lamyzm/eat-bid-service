@@ -1,0 +1,64 @@
+/**
+ * @module 책임: Web의 시간 값(쿼리 신선도·재시도 대기·요청 예산·RSC 캐시 무효화 유예)을 한 곳에서 소유한다. 다른 파일에
+ * 시간 숫자를 적는 것은 `time-literal` 검사가 막는다(#570). 층 순서(DB < API < 바깥)는 서버 값이 바뀌는 #571 뒤에 시험으로 고정한다.
+ */
+import type { ElapsedMilliseconds } from '@eatbid/domain';
+
+/**
+ * `@eatbid/domain`의 `seconds()`와 같은 뜻이지만 그 runtime은 client bundle에 싣지 않으므로(apps/web AGENTS.md) 단위를 지키는
+ * 브랜드 타입만 빌려 오고 변환은 여기서 끝낸다.
+ */
+function elapsedSeconds(value: number): ElapsedMilliseconds {
+  return (value * 1_000) as ElapsedMilliseconds;
+}
+
+function elapsedMinutes(value: number): ElapsedMilliseconds {
+  return elapsedSeconds(value * 60);
+}
+
+/** 브라우저 쿼리가 다시 묻지 않고 cache 값을 쓰는 시간. */
+export const queryFreshness = Object.freeze({
+  /** 전역 기본값. 화면 전환 사이에 같은 값을 다시 묻지 않을 만큼이다. */
+  standard: elapsedMinutes(1),
+  /** 업체 이름과 최근 명단은 하루에 몇 번 바뀌는 관측이다. 같은 검색어를 되돌아 칠 때 다시 묻지 않는다. */
+  firmSearch: elapsedMinutes(5)
+});
+
+/** 재시도 지수 대기의 첫 칸과 상한. Problem 응답은 Retry-After를 싣지 않아 429도 같은 대기를 쓴다. */
+export const retryWait = Object.freeze({
+  first: elapsedSeconds(1),
+  max: elapsedSeconds(30)
+});
+
+/**
+ * 요청 한 번의 예산(재시도 포함 전체). 층 순서는 DB `statement_timeout` < API 요청 < 바깥(가이드 템플릿 §2-6)이고 안쪽이 먼저
+ * 끊어야 Problem code를 담아 답한다. DB·API 값은 서버가 소유한다(#571).
+ */
+export const requestBudget = Object.freeze({
+  /**
+   * 서버 렌더 조회. 운영 실측에서 결정 화면 응답 전체가 0.35~0.49초이므로 3초는 정상의 열 배다. 공개 조회는 `use cache` 안에서
+   * 돌아 같은 3초를 재시도 포함 전체 예산으로 쓴다.
+   */
+  serverRead: elapsedSeconds(3),
+  /**
+   * 서버 렌더의 무거운 계산 조회(복기 2,974ms, 오늘 투찰 3,284·3,391ms, 내 하한선 2,990ms 실측). 15초는 운영 DB
+   * `statement_timeout` 16초와 짝이라 혼자 줄이지 않는다 — 웹이 먼저 끊으면 DB는 계속 돌고 다시 누른 계산이 쌓인다(2026-12-08
+   * 풀 고갈). DB 8초·API 10초가 들어오는 변경(#571)과 같은 배포에서 브라우저와 같은 12초로 내린다.
+   */
+  serverHeavyRead: elapsedSeconds(15),
+  /**
+   * 브라우저 조회·쓰기. 이미 그려진 화면 위에서 기다리는 바깥 층이다. 상태 사전의 `LOADING_GIVES_UP_AFTER`(10초, "그 뒤엔 실패로")는
+   * 아직 어느 화면도 읽지 않아 이 예산이 실제 포기 시각이다. 둘을 잇는 일은 #570 장부 후속에 있다.
+   */
+  browser: elapsedSeconds(12)
+});
+
+/**
+ * `revalidateTag`의 둘째 인자는 "표시한 뒤에도 얼마나 더 옛 값을 내보내도 되는가"다. 기본 profile을 주면 발행 직후 첫 열람이
+ * 여전히 옛 값을 받아 "전환 뒤 첫 열람은 새 값"을 정의상 만족하지 못한다. push는 이미 새 사실이 있다는 신호이므로 유예를 두지
+ * 않는다(ADR 0036-2).
+ *
+ * `use cache`를 다시 들일 때 쓸 유계 수명(stale 300·revalidate 900·expire 3600초, 수집 주기 15분 근거)은 ADR 0036-5가 소유한다.
+ * 쓰는 곳이 0곳이던 사본(`READ_CACHE_LIFE`)은 지웠으니 그때 그 ADR에서 옮겨 온다.
+ */
+export const REVALIDATE_IMMEDIATELY = Object.freeze({ expire: 0 });
