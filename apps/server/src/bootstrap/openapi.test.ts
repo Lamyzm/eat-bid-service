@@ -46,6 +46,8 @@ describe("canonical OpenAPI 산출물", () => {
       // 라벨을 필수로 요구해 이 축을 실을 수 없어서 별도 resource로 열렸다(ADR 0048 결정 8).
       "/api/v1/eligibility-areas",
       "/api/v1/eligibility-areas/coverage",
+      // 브라우저 확장이 자기 버전을 서버의 최소 버전과 맞춰 본다(#488). 로그인 없이 부르는 판정이라 `me` 밖이다.
+      "/api/v1/extension/compatibility",
       // 한 path에 조회와 등록 두 method가 함께 있다. path item을 덮어쓰면 하나가 문서에서 사라진다.
       // 운영자만 보는 오늘 투찰 한 장이다(PDR-0008). 관심 지역과 등록 사업자 시장으로 정해지는 개인 응답이라 `me` 아래다.
       "/api/v1/me/bid-board",
@@ -148,6 +150,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getBusinessAreaAnalysis",
         "getBusinessAuctionLedger",
         "getCurrentSession",
+        "getExtensionCompatibility",
         "getMyBidBoard",
         "getMyBidReview",
         "getMyBusinessBidValue",

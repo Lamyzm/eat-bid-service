@@ -2,6 +2,7 @@
  * @module 책임: 우리 Server가 돌려준 HTTP 결과(상태 번호와 본문)를 공개 계약 schema로 확인해 패널이 쓸 사실(로그인 상태, 맞춘 등록
  * 사업장, 공고 값)로 바꾸는 순수 규칙을 소유한다. 요청을 보내는 일은 background가, 무엇을 보일지는 panel-view가 한다.
  */
+import { extensionV1Operations } from '@eatbid/contracts/api/v1/extension';
 import { businessBidValueV1ResponseSchema, meV1Operations, type BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';
 import { sessionV1Operations } from '@eatbid/contracts/api/v1/session';
 
@@ -12,6 +13,21 @@ import { sessionV1Operations } from '@eatbid/contracts/api/v1/session';
 export interface ServerResult {
   readonly status: number;
   readonly body: unknown;
+}
+
+/** 서버가 이 확장 버전을 아직 받는지다(#488). */
+export type CompatibilityFact = { readonly kind: 'supported' } | { readonly kind: 'update-required' };
+
+const compatibilitySchema = extensionV1Operations.getExtensionCompatibility.successResponses[200].schema;
+
+/**
+ * 서버가 분명히 `update-required`라고 답한 때만 막는다. 답이 없거나(끊김, 판정 operation이 아직 없는 옛 서버의 404) 모양이 다르면
+ * 막지 않는다 — 서버가 아플 때 확장까지 잠그면 장애가 둘이 되고, 그런 때는 뒤따르는 세션 요청이 이미 실패로 보인다.
+ */
+export function compatibilityFact(result: ServerResult): CompatibilityFact {
+  if (result.status !== 200) return { kind: 'supported' };
+  const parsed = compatibilitySchema.safeParse(result.body);
+  return parsed.success && parsed.data.verdict === 'update-required' ? { kind: 'update-required' } : { kind: 'supported' };
 }
 
 /** 로그인한 사이트 계정이다. 설정 칸에 보일 이름은 서버가 가린 이메일이거나 이름이다. */

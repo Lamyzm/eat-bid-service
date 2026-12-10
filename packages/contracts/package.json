@@ -57,6 +57,11 @@
       "import": "./src/api/v1/eligibility-areas/index.ts",
       "default": "./src/api/v1/eligibility-areas/index.ts"
     },
+    "./api/v1/extension": {
+      "types": "./src/api/v1/extension/index.ts",
+      "import": "./src/api/v1/extension/index.ts",
+      "default": "./src/api/v1/extension/index.ts"
+    },
     "./api/v1/operator": {
       "types": "./src/api/v1/operator/index.ts",
       "import": "./src/api/v1/operator/index.ts",

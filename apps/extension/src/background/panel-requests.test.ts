@@ -17,6 +17,7 @@ function fakeHost() {
   };
   const ok: ServerResult = { status: 200, body: { ok: true } };
   const client: ServerClient = {
+    compatibility: async () => (calls.push('compatibility'), ok),
     session: async () => (calls.push('session'), ok),
     businesses: async () => (calls.push('businesses'), ok),
     bidValue: async (businessId, bidNo) => (calls.push(`bid-value ${businessId} ${bidNo}`), ok),
@@ -88,7 +89,7 @@ describe('Server 전송', () => {
     const client = createServerClient(SITE, async (url, init) => {
       seen.push({ url, init });
       return new Response(JSON.stringify({ state: 'auction-not-found' }), { status: 200 });
-    });
+    }, '0.1.0');
     expect(await client.bidValue('41', 'E261204-702470-0')).toEqual({ status: 200, body: { state: 'auction-not-found' } });
     await client.businesses();
     await client.session();
@@ -105,7 +106,7 @@ describe('Server 전송', () => {
     const client = createServerClient(SITE, async (url, init) => {
       seen.push({ url, init });
       return new Response(JSON.stringify({ state: 'recorded' }), { status: 200 });
-    });
+    }, '0.1.0');
     const observation = { bidNo: 'E261202-706533-0', ability: { able: true }, submittedAmount: null } as const;
     expect(await client.recordEatObservation('41', observation)).toEqual({ status: 200, body: { state: 'recorded' } });
     expect(seen[0]?.url).toBe('https://eatbid.net/api/v1/me/businesses/41/eat-observations');
@@ -115,7 +116,21 @@ describe('Server 전송', () => {
   });
 
   test('네트워크가 실패하면 상태 0, JSON이 아닌 본문이면 본문 null로 돌려준다', async () => {
-    expect(await createServerClient(SITE, async () => Promise.reject(new Error('끊김'))).session()).toEqual({ status: 0, body: null });
-    expect(await createServerClient(SITE, async () => new Response('<html>', { status: 502 })).session()).toEqual({ status: 502, body: null });
+    expect(await createServerClient(SITE, async () => Promise.reject(new Error('끊김')), '0.1.0').session()).toEqual({ status: 0, body: null });
+    expect(await createServerClient(SITE, async () => new Response('<html>', { status: 502 }), '0.1.0').session()).toEqual({ status: 502, body: null });
+  });
+
+  test('버전 판정은 manifest 버전을 계약 경로의 query로 싣고 패널 요청으로만 나간다', async () => {
+    const seen: string[] = [];
+    const client = createServerClient(SITE, async (url) => {
+      seen.push(url);
+      return new Response(JSON.stringify({ verdict: 'supported', minimumVersion: null }), { status: 200 });
+    }, '0.3.1');
+    expect(await client.compatibility()).toEqual({ status: 200, body: { verdict: 'supported', minimumVersion: null } });
+    expect(seen).toEqual(['https://eatbid.net/api/v1/extension/compatibility?version=0.3.1']);
+    const fake = fakeHost();
+    await fake.send({ type: 'eatbid:compatibility' }, `${EXTENSION}sidepanel.html`);
+    await fake.send({ type: 'eatbid:compatibility' }, 'https://ns.eat.co.kr/ep/detail');
+    expect(fake.calls).toEqual(['compatibility']);
   });
 });
