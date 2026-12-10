@@ -119,6 +119,18 @@ export const orgRoundSummary = martSchema.table(
         table.awardedAssessmentRate,
       )
       .where(sql`${table.awardedAssessmentRate} is not null`),
+    /**
+     * 하한선 자리(시장 점·내 투찰)가 타는 인덱스다. 그 조회는 시군구 하나·하한율 하나·개찰 기간으로 거르는데, 이 인덱스가
+     * 없을 때 운영(2026-12-10, 요약 407만 행)에서 요약 표 전부(10.7만 블록)를 병렬 순차 스캔해 김해시 1,140행을 골랐다.
+     * migrator dry run에서 이 색인을 타자 내 투찰 조회의 DB 시간이 0.5초에서 0.24초로 줄었다(#578).
+     * 등호 축(build·시군구·하한율)을 앞에, 범위 축(개찰 시각)을 뒤에 둔다.
+     */
+    index("org_round_summary_build_sigungu_floor_opened_idx").on(
+      table.buildId,
+      table.regionSigunguCodeValueId,
+      table.floorRate,
+      table.openedAt,
+    ),
     index("org_round_summary_build_org_announced_idx").on(
       table.buildId,
       table.organizationId,
