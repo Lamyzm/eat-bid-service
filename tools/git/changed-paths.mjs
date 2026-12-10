@@ -39,7 +39,7 @@ function mergeBase(repoRoot, left, right) {
  * 자동 탐색은 origin/main → main 순서로 HEAD와 다른 merge-base를 먼저 취한다. 여러 worktree를 쓰는
  * 저장소에서 로컬 main은 루트 작업본이 쥔 채 갱신되지 않는 포인터라 믿을 수 없고, 그 뒤처진 main을
  * 기준으로 삼으면 남이 이미 병합한 경로까지 범위에 섞인다. origin/main은 fetch가 늦어 오래돼도 범위가
- * 넓어질 뿐 좁아지지 않으므로 먼저 본다. 로컬 main은 원격이 없는 저장소를 위한 대체 후보다. 둘 다 HEAD와 같으면
+ * 넓어질 뿐 좁아지지 않으므로 먼저 본다. 로컬 main은 원격이 없는 저장소를 위한 대체 후보다. 먼저 찾은 후보가 HEAD를 품으면
  * (main 자체이거나 branch에 아직 commit이 없는 경우) HEAD가 기준이 되어 작업 트리 변경만 범위가 된다.
  * 후보 branch가 하나도 없으면 unresolved이며, 그 처리는 호출한 검사기가 정한다.
  */
@@ -56,16 +56,16 @@ export function resolveChangedBase({ repoRoot, base, candidates = DEFAULT_BASE_C
     if (!merge) throw new Error(`명시한 base를 HEAD의 공통 조상으로 해석하지 못했습니다: ${base}`);
     return { kind: "explicit", ref: base, commit: merge, head };
   }
-  let sawCandidate = false;
   for (const candidate of candidates) {
     const commit = commitOf(root, candidate);
     if (!commit) continue;
     const merge = mergeBase(root, head, commit);
     if (!merge) continue;
-    sawCandidate = true;
     if (merge !== head) return { kind: "merge-base", ref: candidate, commit: merge, head };
+    // 앞 후보가 이미 HEAD를 품으면 HEAD 위의 작업만 남았다. 다음 후보(뒤처진 로컬 main)로 넘어가면 남이 병합한 경로가
+    // 범위에 섞인다 — origin/main에서 막 만든 branch의 첫 commit에서 남의 web 위반으로 pre-commit이 막혔다(#578).
+    return { kind: "head", ref: "HEAD", commit: head, head };
   }
-  if (sawCandidate) return { kind: "head", ref: "HEAD", commit: head, head };
   return {
     kind: "unresolved",
     reason: `기준 branch(${candidates.join(", ")})를 찾지 못해 변경 범위를 정할 수 없습니다.`,
