@@ -11,6 +11,9 @@
  * 묶음은 모드의 run 전체에서 만든다(2026-12-10 운영 약 1만 행, 하루 백여 행씩 는다). 기간으로 자르면 드물게 도는 모드의 중앙값
  * 표본과 오래 멈춘 끝 기록 없는 run이 창 밖으로 사라진다. 상세 이력만 최근 창으로 자른다.
  *
+ * 끝 기록 없는 회차는 이름 있는 것(예약 실행)과 이름 없는 run을 따로 센다. 운영에는 `workflow_name`이 생기기 전 회차가 남긴
+ * 이름 없는 `validated` 짝 행이 수백 개 영구히 남아 있어, 한 수로 세면 진짜 멈춘 회차가 그 속에 묻힌다. 손으로 띄운 replay도 이름이 없다.
+ *
  * 위반은 모드에 붙이지 않는다. 원장에 모드 열이 없고, key 문자열을 다시 조립해 맞추면 문자열이 정체성이 된다(AGENTS 2).
  */
 import type { Temporal } from "@eatbid/domain";
@@ -39,9 +42,11 @@ function sourceCte(observedAt: Temporal.Instant, only: bigint | null): SQL {
     select s.collection_source_id, s.source, s.mode, s.expected_interval_minutes, s.min_items,
            s.productive_stale_after_minutes, s.productive_stale_min_runs,
            s.judge_weekdays_only, s.judge_start_hour, s.judge_end_hour, s.rule_version, s.evidence,
-           ((not s.judge_weekdays_only or extract(isodow from ${seoul}) <= 5)
-            and (s.judge_start_hour is null
-                 or extract(hour from ${seoul}) between s.judge_start_hour and s.judge_end_hour)) as in_judge_window
+           case when s.productive_stale_after_minutes is null then null
+                else ((not s.judge_weekdays_only or extract(isodow from ${seoul}) <= 5)
+                      and (s.judge_start_hour is null
+                           or extract(hour from ${seoul}) between s.judge_start_hour and s.judge_end_hour)) end
+             as in_judge_window
       from ingest.collection_source s
      where ${only === null ? sql`true` : sql`s.collection_source_id = ${only.toString()}::bigint`}
   )`;
@@ -60,13 +65,18 @@ function tickCte(observedAt: Temporal.Instant): SQL {
            case when bool_or(r.status = 'published') then 'published'
                 when bool_or(r.status = 'failed') then 'failed'
                 else 'unfinished' end as outcome,
-           (array_agg(r.status order by r.started_at desc, r.run_id desc))[1] as latest_status,
+           -- 한 회차의 run 둘은 시작 시각이 같다(#391: 같은 Argo 생성 시각을 넘긴다). 그래서 시각이나 run_id 순으로 고르면
+           -- 수집 중인 회차가 uuid 크기에 따라 발행 대기로 보인다(#388과 같은 꼴). 상태 우선순위로 고른다.
+           case when bool_or(r.status = 'running') then 'running'
+                when bool_or(r.status = 'planned') then 'planned'
+                else min(r.status) end as latest_status,
            max(r.ended_at) filter (where r.status = 'published') as published_ended_at,
            max(r.ended_at) filter (where r.status = 'failed') as failed_ended_at,
            coalesce(sum(r.published_count) filter (where r.status = 'published'), 0)::bigint as published_count,
            coalesce(sum(r.excluded_count) filter (where r.status = 'published'), 0)::bigint as excluded_count,
+           coalesce(sum(r.expected_count) filter (where r.status = 'published'), 0)::bigint as expected_count,
            coalesce(bool_or(r.status = 'published' and r.expected_count > 0), false) as productive,
-           (array_agg(r.failure_category order by r.started_at desc) filter (where r.status = 'failed'))[1]
+           (array_agg(r.failure_category order by r.started_at desc, r.run_id desc) filter (where r.status = 'failed'))[1]
              as failure_category
       from ingest.run r
      where r.mode in (select mode from src)
@@ -84,6 +94,7 @@ const tickJson = sql`json_build_object(
   'ended_at', ${utc(sql`case t.outcome when 'published' then t.published_ended_at when 'failed' then t.failed_ended_at end`)},
   'published_count', t.published_count::text,
   'excluded_count', t.excluded_count::text,
+  'expected_count', t.expected_count::text,
   'productive', t.productive,
   'failure_category', t.failure_category,
   'latest_status', t.latest_status
@@ -95,24 +106,31 @@ function summarySelect(observedAt: Temporal.Instant): SQL {
            src.expected_interval_minutes, src.min_items, src.productive_stale_after_minutes,
            src.productive_stale_min_runs, src.judge_weekdays_only, src.judge_start_hour, src.judge_end_hour,
            src.rule_version, src.evidence, src.in_judge_window,
-           (select ${tickJson} from tick t where t.mode = src.mode order by t.started_at desc limit 1) as last_tick,
+           (select ${tickJson} from tick t where t.mode = src.mode
+             order by t.started_at desc, t.workflow_name desc nulls last limit 1) as last_tick,
            last_published.tick as last_published_tick,
            ${utc(sql`productive.last_productive_at`)} as last_productive_at,
            (select count(*)::int from ingest.run r
              where r.mode = src.mode and r.status = 'published'
-               and r.started_at > coalesce(productive.last_productive_at, '-infinity'::timestamptz))
+               and r.started_at > coalesce(productive.last_productive_at, '-infinity'::timestamptz)
+               and r.started_at <= ${instant(observedAt)})
              as empty_published_runs_since_productive,
            previous.median as previous_published_median,
            previous.sample_size as previous_published_sample_size,
            (select ${tickJson} from tick t where t.mode = src.mode and t.outcome = 'failed'
-             order by t.started_at desc limit 1) as last_failed_tick,
+             order by t.started_at desc, t.workflow_name desc nulls last limit 1) as last_failed_tick,
            (select count(*)::int from tick t where t.mode = src.mode and t.outcome = 'failed'
                and t.started_at > ${instant(observedAt)} - make_interval(days => ${RECENT_FAILURE_DAYS}))
              as failed_ticks_7d,
-           (select count(*)::int from tick t where t.mode = src.mode and t.outcome = 'unfinished')
+           (select count(*)::int from tick t
+             where t.mode = src.mode and t.outcome = 'unfinished' and t.workflow_name is not null)
              as unfinished_tick_count,
-           (select ${tickJson} from tick t where t.mode = src.mode and t.outcome = 'unfinished'
-             order by t.started_at, t.workflow_name limit 1) as oldest_unfinished_tick
+           (select ${tickJson} from tick t
+             where t.mode = src.mode and t.outcome = 'unfinished' and t.workflow_name is not null
+             order by t.started_at, t.workflow_name limit 1) as oldest_unfinished_tick,
+           (select count(*)::int from tick t
+             where t.mode = src.mode and t.outcome = 'unfinished' and t.workflow_name is null)
+             as unnamed_unfinished_run_count
       from src
       cross join lateral (
         select max(r.started_at) as last_productive_at
@@ -123,7 +141,7 @@ function summarySelect(observedAt: Temporal.Instant): SQL {
       left join lateral (
         select t.started_at, ${tickJson} as tick
           from tick t where t.mode = src.mode and t.outcome = 'published'
-         order by t.started_at desc limit 1
+         order by t.started_at desc, t.workflow_name desc nulls last limit 1
       ) last_published on true
       cross join lateral (
         select (percentile_cont(0.5) within group (order by p.published_count))::numeric(20, 1)::text as median,

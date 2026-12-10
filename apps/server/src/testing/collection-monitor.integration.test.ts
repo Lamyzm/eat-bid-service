@@ -28,7 +28,7 @@ async function run(
     readonly mode: string;
     readonly workflow: string | null;
     readonly startedAt: string;
-    readonly status: "published" | "validated" | "failed";
+    readonly status: "published" | "validated" | "running" | "failed";
     readonly expected?: number;
     readonly failure?: string;
   },
@@ -36,7 +36,7 @@ async function run(
   runSequence += 1;
   const id = `00000000-0000-4000-8000-${runSequence.toString().padStart(12, "0")}`;
   const expected = input.expected ?? 1;
-  const ended = input.status === "validated" ? null : Temporal.Instant.from(input.startedAt).add({ minutes: 1 }).toString();
+  const ended = input.status === "validated" || input.status === "running" ? null : Temporal.Instant.from(input.startedAt).add({ minutes: 1 }).toString();
   await owner`
     insert into ingest.run
       (run_id, mode, status, build_sha, parser_version, workflow_name, started_at, ended_at, failure_category,
@@ -94,8 +94,9 @@ describe("수집 관제 reader(PostgreSQL)", () => {
       await run(owner, { mode, workflow: "w-5", startedAt: "2026-12-09T02:00:00Z", status: "validated", expected: 1 });
       // 0건 발행 회차: 발행됐지만 생산적이지 않다.
       await run(owner, { mode, workflow: "w-6", startedAt: "2026-12-09T02:10:00Z", status: "published", expected: 0 });
-      // 아직 끝 기록이 없는 마지막 회차.
+      // 아직 끝 기록이 없는 마지막 회차. 목록 run은 발행 대기, 상세 run은 수집 중이고 시작 시각이 같다(#391).
       await run(owner, { mode, workflow: "w-7", startedAt: "2026-12-09T02:50:00Z", status: "validated", expected: 12 });
+      await run(owner, { mode, workflow: "w-7", startedAt: "2026-12-09T02:50:00Z", status: "running", expected: 0 });
       // 관측 시각 뒤에 시작한 run은 읽지 않는다.
       await run(owner, { mode, workflow: "w-future", startedAt: "2026-12-09T04:00:00Z", status: "published", expected: 5 });
 
@@ -120,7 +121,8 @@ describe("수집 관제 reader(PostgreSQL)", () => {
       );
       expect(board.lastEvaluationAt?.toString()).toBe("2026-12-09T02:55:00Z");
       expect(pollOpen?.inJudgeWindow).toBe(true);
-      expect(pollOpen?.lastTick).toMatchObject({ outcome: "unfinished", workflowName: "w-7", runStatus: "validated" });
+      // run_id 순서와 상관없이 수집 중인 run이 있으면 수집 중이다.
+      expect(pollOpen?.lastTick).toMatchObject({ outcome: "unfinished", workflowName: "w-7", runStatus: "running" });
       expect(pollOpen?.lastPublishedTick).toMatchObject({ workflowName: "w-6", publishedCount: 0, productive: false });
       // 평가기 정의: 발행됐고 기대 건수가 0보다 큰 run의 가장 늦은 시작(기간 제한 없음).
       expect(pollOpen?.lastProductiveAt?.toString()).toBe("2026-12-09T02:00:00Z");
@@ -130,9 +132,12 @@ describe("수집 관제 reader(PostgreSQL)", () => {
       expect(String(pollOpen?.previousPublishedMedian)).toBe("3.0");
       expect(pollOpen?.lastFailedTick).toMatchObject({ workflowName: "w-4", failureCategory: "SOURCE_CONTRACT" });
       expect(pollOpen?.failedTicks7d).toBe(1);
-      expect(pollOpen?.unfinishedTickCount).toBe(2);
-      expect(pollOpen?.oldestUnfinishedTick).toMatchObject({ workflowName: null, runStatus: "validated" });
-      expect(pollOpen?.oldestUnfinishedTick?.startedAt.toString()).toBe("2026-10-14T01:00:00Z");
+      // 이름 없는 옛 잔여는 따로 센다. 예약 실행의 끝 기록 없는 회차는 지금 도는 w-7 하나다.
+      expect(pollOpen?.unfinishedTickCount).toBe(1);
+      expect(pollOpen?.oldestUnfinishedTick).toMatchObject({ workflowName: "w-7", runStatus: "running" });
+      expect(pollOpen?.unnamedUnfinishedRunCount).toBe(1);
+      // 신선도로 판정하지 않는 모드(poll-results의 신선도 기준은 비어 있다)는 창 안팎을 말하지 않는다.
+      expect(board.sources.find((source) => source.mode === "poll-results")?.inJudgeWindow).toBeNull();
       // critical 먼저, 그 안에서 최근에 처음 본 것부터. 닫힌 위반은 싣지 않는다.
       expect(board.openViolationTotal).toBe(3);
       expect(board.openViolations.map((open) => open.violationKey)).toEqual([
@@ -159,7 +164,7 @@ describe("수집 관제 reader(PostgreSQL)", () => {
         [null, "unfinished"],
         ["w-old", "published"],
       ]);
-      expect(detail?.ticks[2]).toMatchObject({ publishedCount: 3, productive: true });
+      expect(detail?.ticks[2]).toMatchObject({ publishedCount: 3, expectedCount: 3, productive: true });
       expect(detail?.ticks[2]?.runIds).toHaveLength(2);
       expect(await reader.readSource(32_768n, wednesdayNoon)).toBeNull();
     });
@@ -179,8 +184,9 @@ describe("수집 관제 reader(PostgreSQL)", () => {
       const reader = readerOf(api);
       const board = await reader.readBoard(wednesdayNoon);
       const daily = board.sources.find((source) => source.mode === mode);
-      expect(daily?.unfinishedTickCount).toBe(1);
-      expect(daily?.oldestUnfinishedTick?.startedAt.toString()).toBe("2026-09-02T00:00:00Z");
+      expect(daily?.unfinishedTickCount).toBe(0);
+      expect(daily?.oldestUnfinishedTick).toBeNull();
+      expect(daily?.unnamedUnfinishedRunCount).toBe(1);
       expect(board.openViolationTotal).toBe(0);
       expect(board.openViolations).toEqual([]);
 

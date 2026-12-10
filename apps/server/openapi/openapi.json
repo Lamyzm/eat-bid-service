@@ -5035,6 +5035,9 @@
           "excludedCount": {
             "$ref": "#/components/schemas/NonNegativeCount"
           },
+          "expectedCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
           "outcome": {
             "enum": [
               "published"
@@ -5073,6 +5076,7 @@
           "endedAt",
           "publishedCount",
           "excludedCount",
+          "expectedCount",
           "productive"
         ],
         "type": "object"
@@ -5117,6 +5121,7 @@
             "$ref": "#/components/schemas/NonNegativeCount"
           },
           "inJudgeWindow": {
+            "nullable": true,
             "type": "boolean"
           },
           "lastFailedTick": {
@@ -5182,6 +5187,9 @@
           },
           "unfinishedTickCount": {
             "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "unnamedUnfinishedRunCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
           }
         },
         "required": [
@@ -5199,7 +5207,8 @@
           "lastFailedTick",
           "failedTicks7d",
           "unfinishedTickCount",
-          "oldestUnfinishedTick"
+          "oldestUnfinishedTick",
+          "unnamedUnfinishedRunCount"
         ],
         "type": "object"
       },

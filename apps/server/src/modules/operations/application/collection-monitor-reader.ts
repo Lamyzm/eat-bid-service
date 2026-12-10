@@ -28,6 +28,7 @@ export interface CollectionPublishedTickRecord {
   readonly endedAt: Temporal.Instant;
   readonly publishedCount: number;
   readonly excludedCount: number;
+  readonly expectedCount: number;
   readonly productive: boolean;
 }
 
@@ -49,7 +50,7 @@ export interface CollectionUnfinishedTickRecord {
   readonly workflowName: string | null;
   readonly runIds: readonly string[];
   readonly startedAt: Temporal.Instant;
-  /** 가장 늦게 시작한 run의 상태다. 살아 있는지는 판정하지 않는다(심박 기록 R7이 run에 아직 없다). */
+  /** running > planned > validated 순으로 회차 안 run 상태를 고른다. 살아 있는지는 판정하지 않는다(심박 기록 R7이 run에 아직 없다). */
   readonly runStatus: "planned" | "running" | "validated";
 }
 
@@ -60,7 +61,8 @@ export interface CollectionSourceSummaryRecord {
   readonly source: string;
   readonly mode: string;
   readonly expectation: CollectionExpectationRecord;
-  readonly inJudgeWindow: boolean;
+  /** 신선도로 판정하지 않는 모드는 null. */
+  readonly inJudgeWindow: boolean | null;
   readonly lastTick: CollectionTickRecord | null;
   readonly lastPublishedTick: CollectionPublishedTickRecord | null;
   readonly lastProductiveAt: Temporal.Instant | null;
@@ -72,6 +74,7 @@ export interface CollectionSourceSummaryRecord {
   readonly failedTicks7d: number;
   readonly unfinishedTickCount: number;
   readonly oldestUnfinishedTick: CollectionUnfinishedTickRecord | null;
+  readonly unnamedUnfinishedRunCount: number;
 }
 
 export interface MonitoringViolationRecord {

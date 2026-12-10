@@ -62,6 +62,7 @@ const summary: CollectionSourceSummaryRecord = {
     endedAt: Temporal.Instant.from("2026-12-10T07:31:06Z"),
     publishedCount: 3,
     excludedCount: 0,
+    expectedCount: 3,
     productive: true,
   },
   lastProductiveAt: Temporal.Instant.from("2026-12-10T07:30:01Z"),
@@ -80,11 +81,12 @@ const summary: CollectionSourceSummaryRecord = {
   unfinishedTickCount: 2,
   oldestUnfinishedTick: {
     outcome: "unfinished",
-    workflowName: null,
+    workflowName: "eatbid-backfill-1796000000",
     runIds: ["00000000-0000-4000-8000-000000000005"],
     startedAt: Temporal.Instant.from("2026-10-14T01:00:00Z"),
-    runStatus: "validated",
+    runStatus: "running",
   },
+  unnamedUnfinishedRunCount: 267,
 };
 
 const violation: MonitoringViolationRecord = {
@@ -174,7 +176,8 @@ describe("운영자 수집 관제 HTTP 경계", () => {
         previousPublishedMedian: "2.5",
         lastFailedTick: { failureCategory: "SOURCE_CONTRACT" },
         unfinishedTickCount: 2,
-        oldestUnfinishedTick: { workflowName: null, runStatus: "validated", startedAt: "2026-10-14T01:00:00Z" },
+        oldestUnfinishedTick: { workflowName: "eatbid-backfill-1796000000", runStatus: "running", startedAt: "2026-10-14T01:00:00Z" },
+        unnamedUnfinishedRunCount: 267,
       });
       expect(response.body.sources[0].lastPublishedTick.runIds).toHaveLength(2);
       expect(response.body.lastEvaluationAt).toBe("2026-12-10T07:40:00Z");

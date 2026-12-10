@@ -56,6 +56,8 @@ const collectionPublishedTickSchema = z.strictObject({
   endedAt: instantTextSchema,
   publishedCount: nonNegativeCountSchema,
   excludedCount: nonNegativeCountSchema,
+  // 발행된 run의 기대 건수 합(= 발행 + 제외). 전부 제외된 회차도 생산적으로 세는 까닭이 이 값이다.
+  expectedCount: nonNegativeCountSchema,
   // 평가기의 "생산적 회차"와 같은 정의다(발행된 run의 기대 건수가 0보다 크다).
   productive: z.boolean(),
 }).meta({ id: "CollectionPublishedTick" });
@@ -71,8 +73,9 @@ const collectionFailedTickSchema = z.strictObject({
 }).meta({ id: "CollectionFailedTick" });
 
 /**
- * 끝 기록(발행·실패)이 없는 회차다. 실행 중인지 죽은 채 남았는지는 판정하지 않고 가장 늦은 run의 상태를 그대로 싣는다
- * (`running`은 수집 중, `validated`는 발행 대기, `planned`는 시작 전). 둘을 가를 심박 기록(R7)은 run에 아직 없다.
+ * 끝 기록(발행·실패)이 없는 회차다. 실행 중인지 죽은 채 남았는지는 판정하지 않고 run 상태를 그대로 싣는다 — 회차 안에 `running`이
+ * 하나라도 있으면 `running`(수집 중), 없고 `planned`가 있으면 `planned`(시작 전), 아니면 `validated`(발행 대기)다. 한 회차의 run
+ * 둘은 시작 시각이 같아 시각으로는 고를 수 없다. 둘을 가를 심박 기록(R7)은 run에 아직 없다.
  */
 const collectionUnfinishedTickSchema = z.strictObject({
   outcome: z.literal("unfinished"),
@@ -121,8 +124,9 @@ export const collectionSourceSummarySchema = z.strictObject({
   source: collectionSourceTextSchema,
   mode: collectionModeTextSchema,
   expectation: collectionExpectationSchema,
-  // 지금(서버 관측 시각) 서울 시각이 R6 신선도 판정 창 안인가.
-  inJudgeWindow: z.boolean(),
+  // 지금(서버 관측 시각) 서울 시각이 R6 신선도 판정 창 안인가. 이 모드를 신선도로 판정하지 않으면(`productiveStaleAfterMinutes`
+  // null) null이다 — 창이 없는 모드에 "창 안"이라 하면 판정 중인 것처럼 읽힌다.
+  inJudgeWindow: z.boolean().nullable(),
   lastTick: collectionTickSchema.nullable(),
   // 마지막으로 발행된 회차. 마지막 회차가 아직 끝나지 않았거나 실패했을 때 "이번 건수"는 이 회차다.
   lastPublishedTick: collectionPublishedTickSchema.nullable(),
@@ -135,9 +139,12 @@ export const collectionSourceSummarySchema = z.strictObject({
   previousPublishedSampleSize: nonNegativeCountSchema,
   lastFailedTick: collectionFailedTickSchema.nullable(),
   failedTicks7d: nonNegativeCountSchema,
-  // 끝 기록 없는 회차 수와 그중 가장 오래된 것(창과 상관없이). 지금 도는 회차 하나는 정상이다.
+  // 끝 기록 없는 예약 실행(이름 있는 회차) 수와 그중 가장 오래된 것(창과 상관없이). 지금 도는 회차 하나는 정상이다.
   unfinishedTickCount: nonNegativeCountSchema,
   oldestUnfinishedTick: collectionUnfinishedTickSchema.nullable(),
+  // 끝 기록 없는 이름 없는 run 수. `workflow_name`이 생기기 전 회차가 남긴 짝 행과 손으로 띄운 run이다 — 위 수와 섞으면 옛 잔여
+  // 수백 개에 새로 멈춘 회차가 묻힌다.
+  unnamedUnfinishedRunCount: nonNegativeCountSchema,
 }).meta({ id: "CollectionSourceSummary" });
 
 export type CollectionExpectation = z.infer<typeof collectionExpectationSchema>;

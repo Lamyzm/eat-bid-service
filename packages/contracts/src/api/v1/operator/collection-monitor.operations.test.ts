@@ -31,6 +31,7 @@ const summary = {
     endedAt: "2026-12-10T07:31:06Z",
     publishedCount: 3,
     excludedCount: 0,
+    expectedCount: 3,
     productive: true,
   },
   lastPublishedTick: null,
@@ -42,6 +43,7 @@ const summary = {
   failedTicks7d: 0,
   unfinishedTickCount: 0,
   oldestUnfinishedTick: null,
+  unnamedUnfinishedRunCount: 0,
 };
 
 const boardBase = { observedAt: "2026-12-10T07:41:00Z", lastEvaluationAt: null, openViolationTotal: 0, openViolations: [] };

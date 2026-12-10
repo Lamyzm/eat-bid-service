@@ -35,6 +35,7 @@ function publishedTick(tick: CollectionPublishedTickRecord): CollectionPublished
     endedAt: tick.endedAt.toString(),
     publishedCount: tick.publishedCount,
     excludedCount: tick.excludedCount,
+    expectedCount: tick.expectedCount,
     productive: tick.productive,
   };
 }
@@ -83,6 +84,7 @@ function summary(record: CollectionSourceSummaryRecord): CollectionSourceSummary
     failedTicks7d: record.failedTicks7d,
     unfinishedTickCount: record.unfinishedTickCount,
     oldestUnfinishedTick: record.oldestUnfinishedTick === null ? null : unfinishedTick(record.oldestUnfinishedTick),
+    unnamedUnfinishedRunCount: record.unnamedUnfinishedRunCount,
   };
 }
 

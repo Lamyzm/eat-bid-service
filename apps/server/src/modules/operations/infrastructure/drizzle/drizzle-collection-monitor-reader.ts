@@ -42,6 +42,7 @@ type TickJson = Readonly<{
   ended_at: string | null;
   published_count: string;
   excluded_count: string;
+  expected_count: string;
   productive: boolean;
   failure_category: string | null;
   latest_status: string;
@@ -60,7 +61,7 @@ type SummaryRow = Readonly<{
   judge_end_hour: number | null;
   rule_version: string;
   evidence: string;
-  in_judge_window: boolean;
+  in_judge_window: boolean | null;
   last_tick: TickJson | null;
   last_published_tick: TickJson | null;
   last_productive_at: string | null;
@@ -71,6 +72,7 @@ type SummaryRow = Readonly<{
   failed_ticks_7d: number;
   unfinished_tick_count: number;
   oldest_unfinished_tick: TickJson | null;
+  unnamed_unfinished_run_count: number;
 }>;
 
 type ViolationRow = Readonly<{
@@ -125,6 +127,7 @@ function publishedOf(json: TickJson): CollectionPublishedTickRecord {
     endedAt: ended(json),
     publishedCount: count(json.published_count),
     excludedCount: count(json.excluded_count),
+    expectedCount: count(json.expected_count),
     productive: json.productive,
   };
 }
@@ -169,6 +172,7 @@ export function summaryOf(row: SummaryRow): CollectionSourceSummaryRecord {
     failedTicks7d: row.failed_ticks_7d,
     unfinishedTickCount: row.unfinished_tick_count,
     oldestUnfinishedTick: row.oldest_unfinished_tick === null ? null : unfinishedOf(row.oldest_unfinished_tick),
+    unnamedUnfinishedRunCount: row.unnamed_unfinished_run_count,
   };
 }
 
