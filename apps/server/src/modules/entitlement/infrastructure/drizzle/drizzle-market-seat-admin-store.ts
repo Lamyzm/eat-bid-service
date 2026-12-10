@@ -3,6 +3,7 @@
  * exclusion 제약 위반을 "누가 언제까지 쓰는지"가 담긴 거절로 바꾼다.
  */
 import { sql } from "drizzle-orm";
+import { KNOWN_CONSTRAINTS, violatedKnownExclusion } from "../../../../platform/database/postgres-failure";
 import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
 import type { Temporal } from "@eatbid/domain";
 
@@ -31,27 +32,8 @@ import {
   type WorkspaceRow,
 } from "./market-seat-admin-sql";
 
-const EXCLUSION_VIOLATION = "23P01";
-const SEAT_OVERLAP_CONSTRAINT = "market_seat_no_overlap";
-const CLAIM_CONSTRAINT = "seat_business_claim_one_workspace";
-
-/**
- * Drizzle은 driver 오류를 감싸므로 원인 사슬을 따라가 제약 이름을 찾는다. exclusion 위반만 거절로 바꾸고 나머지는 그대로 던진다 —
- * 다른 실패를 "겹침"으로 말하면 운영자가 엉뚱한 업체에 전화한다.
- */
-function violatedExclusion(error: unknown): string | null {
-  let current: unknown = error;
-  for (let depth = 0; depth < 5; depth += 1) {
-    if (typeof current !== "object" || current === null) return null;
-    const candidate = current as { code?: unknown; constraint_name?: unknown; constraint?: unknown; cause?: unknown };
-    if (candidate.code === EXCLUSION_VIOLATION) {
-      const name = candidate.constraint_name ?? candidate.constraint;
-      return typeof name === "string" ? name : null;
-    }
-    current = candidate.cause;
-  }
-  return null;
-}
+const SEAT_OVERLAP_CONSTRAINT = KNOWN_CONSTRAINTS.marketSeatNoOverlap;
+const CLAIM_CONSTRAINT = KNOWN_CONSTRAINTS.seatBusinessClaimOneWorkspace;
 
 /** transaction 안에서 거절을 만나면 이 값을 던져 쓰기 전부를 되돌린다. 바깥에서 결과로 바꾼다. */
 class RejectedInTransaction extends Error {
@@ -222,7 +204,9 @@ export class DrizzleMarketSeatAdminStore implements MarketSeatAdminStore {
     try {
       return await write();
     } catch (error) {
-      const constraint = violatedExclusion(error);
+      // 원인 사슬에서 제약 이름을 찾는 일은 분류기가 한다. 이 두 배제 위반만 거절로 바꾸고 나머지는 그대로 던진다 — 다른 실패를
+      // "겹침"으로 말하면 운영자가 엉뚱한 업체에 전화한다.
+      const constraint = violatedKnownExclusion(error);
       if (constraint === SEAT_OVERLAP_CONSTRAINT || constraint === CLAIM_CONSTRAINT) throw new ExclusionInTransaction(constraint, context);
       throw error;
     }

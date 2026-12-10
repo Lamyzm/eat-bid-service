@@ -65,6 +65,14 @@ export const CHECKS = Object.freeze([
     scope: [/^apps\/extension\/src\//],
   },
   {
+    id: "server-database-failures",
+    label: "서버 DB 실패 판정",
+    script: "tools/architecture/check-server-database-failures.mjs",
+    weight: 1,
+    // 시험은 실패를 흉내 내려고 SQLSTATE를 써야 하므로 고르지 않는다.
+    scope: [/^apps\/server\/src\/(?!.*\.(?:test|spec)\.[cm]?ts$)/u],
+  },
+  {
     id: "contracts-python-models",
     label: "Python 생성 모델 drift",
     command: "pnpm contracts:python:check",

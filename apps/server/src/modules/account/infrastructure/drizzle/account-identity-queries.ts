@@ -11,7 +11,7 @@ import {
 } from "../../../../platform/auth/auth-identity";
 import type { ResolvedPrincipal } from "../../../../platform/auth/principal-reader";
 import type { InitializeAccountInput } from "../../application/account-repository";
-import { identifier, isUniqueViolation, rows, type AccountDatabase } from "./account-sql";
+import { identifier, isAccountInitializationRace, rows, type AccountDatabase } from "./account-sql";
 
 type PrincipalRow = Readonly<{
   principal_id: string | bigint;
@@ -130,7 +130,7 @@ export async function initializeAccount(
         return principal;
       });
     } catch (error) {
-      if (!isUniqueViolation(error) || attempt === 1) throw error;
+      if (!isAccountInitializationRace(error) || attempt === 1) throw error;
     }
   }
   throw new TypeError("Account initialization did not settle");
