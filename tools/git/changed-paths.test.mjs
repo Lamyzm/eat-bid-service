@@ -96,7 +96,7 @@ test("로컬 main이 origin/main보다 뒤처져 있으면 origin/main과의 mer
   }
 });
 
-test("origin/main에서 막 만든 branch의 첫 commit 전에는 뒤처진 로컬 main이 아니라 작업 트리 변경만 범위가 된다", () => {
+test("가지에 아직 commit이 없으면 뒤처진 로컬 main이 아니라 HEAD 이후 작업 트리만 범위가 된다", () => {
   const repo = repository();
   try {
     repo.commit("초기 코드", { "src/a.ts": "export const a = 1;\n" });

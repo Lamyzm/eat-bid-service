@@ -68,6 +68,18 @@ test("write는 canonical을 그대로 복사하고 projection에만 있는 파�
   }
 });
 
+test("스킬 스크립트가 남긴 __pycache__는 projection 비교에서 뺀다", () => {
+  const target = fixture(
+    { "a/scripts/core.py": "x = 1\n" },
+    { "a/scripts/core.py": "x = 1\n", "a/scripts/__pycache__/core.cpython-313.pyc": "bytes" },
+  );
+  try {
+    assert.equal(inspectSkillProjection(target).ok, true);
+  } finally {
+    target.close();
+  }
+});
+
 test("Windows 구분자로 만든 경로도 보고서에서는 슬래시로 정규화한다", () => {
   const target = fixture({ "deep/nested/SKILL.md": "n\n" }, {});
   try {

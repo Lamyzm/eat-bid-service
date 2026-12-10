@@ -16,8 +16,10 @@ function listFiles(root) {
     }
     for (const entry of entries) {
       const target = path.join(directory, entry.name);
-      if (entry.isDirectory()) walk(target);
-      else if (entry.isFile()) files.push(path.relative(root, target).replaceAll("\\", "/"));
+      // 스킬 스크립트를 돌리면 Python이 사본 쪽에 바이트 캐시를 남긴다. git이 무시하는 생성물이라 스킬 내용이 아니다.
+      if (entry.isDirectory()) {
+        if (entry.name !== "__pycache__") walk(target);
+      } else if (entry.isFile()) files.push(path.relative(root, target).replaceAll("\\", "/"));
     }
   };
   walk(root);
