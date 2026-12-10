@@ -184,7 +184,10 @@ test('운영자가 계산하지 않은 업체를 계산하기로 넣으면 그 �
   const check = page.locator('[data-slot="firm-check"]');
   await expect(check).toContainText('아직 계산하지 않았어요.');
   await check.getByRole('button', { name: '계산하기' }).click();
-  await expect(check.getByRole('status')).toContainText('계산 중');
+  // 넣은 뒤 서버 화면을 다시 받는다. dev 렌더가 느려 기본 대기보다 길게 둔다.
+  await expect(check.locator('[data-slot="check-waiting"]')).toContainText('계산 중', {
+    timeout: 20_000
+  });
   await expect(check).toContainText('곧 계산을 시작해요.');
   await expect(check.getByRole('button', { name: '새로 보기' })).toBeVisible();
 });

@@ -62,7 +62,11 @@ function Body({ check }: { readonly check: FirmCheck }) {
       return (
         <>
           <Head action={<RefreshButton />} />
-          <div role='status' className='flex flex-wrap items-center gap-3'>
+          <div
+            role='status'
+            data-slot='check-waiting'
+            className='flex flex-wrap items-center gap-3'
+          >
             <span className='inline-flex h-8 items-center rounded-full bg-brand-weak px-3 text-label font-bold text-brand-strong'>
               계산 중
             </span>

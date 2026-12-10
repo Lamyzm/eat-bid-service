@@ -19,17 +19,19 @@ const releaseId = "3b0e2a51-7c11-4d0e-8f2a-5e6a0c9d4b17";
 const supplierPartyId = 9007199254740991n;
 const targetId = 9007199254740990n;
 
-async function build(writer: TestSql, status: "active" | "superseded"): Promise<string> {
+/** 같은 원본의 build 둘은 계산 버전으로 갈린다(`mart_build_idempotency_key`). */
+async function openBuild(writer: TestSql, calcVersion: string): Promise<string> {
   const [row] = await writer`
     insert into mart.build (mart_name, source_release_id, calc_version, builder_version, status, as_of, started_at)
-    values ('value_model_score', ${releaseId}::uuid, 'value-check-replay-1', ${builderVersion}, 'building', now(), now())
+    values ('value_model_score', ${releaseId}::uuid, ${calcVersion}, ${builderVersion}, 'building', now(), now())
     returning build_id::text as build_id`;
-  const id = String(row?.build_id);
-  await writer`update mart.build set status = 'verified', computed_at = now(), row_count = 2 where build_id = ${id}::bigint`;
-  if (status === "active") {
-    await writer`update mart.build set status = 'active', activated_at = now() where build_id = ${id}::bigint`;
-  }
-  return id;
+  return String(row?.build_id);
+}
+
+/** 줄을 다 쓴 뒤에만 검증·활성으로 넘긴다. building이 아닌 build에는 mart 줄을 쓰지 못한다. */
+async function closeBuild(writer: TestSql, id: string, rowCount: number, activate: boolean): Promise<void> {
+  await writer`update mart.build set status = 'verified', computed_at = now(), row_count = ${rowCount} where build_id = ${id}::bigint`;
+  if (activate) await writer`update mart.build set status = 'active', activated_at = now() where build_id = ${id}::bigint`;
 }
 
 async function score(writer: TestSql, buildId: string, month: string, modelId: "b0" | "k2", computed: boolean): Promise<void> {
@@ -56,11 +58,13 @@ describe("확인 대상 성적 reader(PostgreSQL)", () => {
         await owner`
           insert into ingest.source_release (source_release_id, source, release_name, status, as_of)
           values (${releaseId}::uuid, 'eat', 'value check probe', 'planned', now())`;
-        const old = await build(dataplane, "superseded");
+        const old = await openBuild(dataplane, "value-check-replay-0");
         await score(dataplane, old, "2026-09-01", "b0", true);
-        const live = await build(dataplane, "active");
+        await closeBuild(dataplane, old, 1, false);
+        const live = await openBuild(dataplane, "value-check-replay-1");
         await score(dataplane, live, "2026-11-01", "k2", false);
         await score(dataplane, live, "2026-10-01", "b0", true);
+        await closeBuild(dataplane, live, 2, true);
 
         const reader = new DrizzleValueCheckScoreReader(drizzle({ client: api }) as unknown as ValueCheckScoreDatabase);
         const record = await reader.readActive(targetId);
