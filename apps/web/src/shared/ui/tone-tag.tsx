@@ -1,8 +1,8 @@
-/** @module 책임: 운영 고객 화면의 상태 칩(이용권·사업장 상태)을 뜻 색 넷(파랑·호박·빨강·회색)과 글로 그린다. */
+/** @module 책임: 상태 칩을 뜻 색 넷(파랑·호박·빨강·회색)과 글로 그린다. 운영 고객 화면과 수집 관제 화면이 함께 쓴다(#575). */
 import { cn } from '@/shared/lib/cn';
 import { Badge } from '@/shared/ui/badge';
 
-import type { Tone } from '../_utils/present-customer';
+export type Tone = 'brand' | 'caution' | 'danger' | 'neutral';
 
 const TONE_CLASS: Readonly<Record<Tone, string>> = {
   brand: 'bg-brand-weak text-brand-strong',

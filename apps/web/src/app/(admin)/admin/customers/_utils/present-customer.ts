@@ -13,6 +13,7 @@ import type {
   OperatorCustomerName,
   OperatorCustomerPassState
 } from '@/api/operator';
+import type { Tone } from '@/shared/ui/tone-tag';
 import { expiresOnOf, kstDateOf } from './pass-dates';
 
 function twoDigits(value: number): string {
@@ -57,7 +58,6 @@ export function customerNameText(
   }
 }
 
-export type Tone = 'brand' | 'caution' | 'danger' | 'neutral';
 
 export function passStateLabel(
   state: OperatorCustomerPassState,

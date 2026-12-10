@@ -15,7 +15,7 @@ import {
 } from '@/api/operator';
 import { Button } from '@/shared/ui/button';
 
-import { ToneTag } from '@/app/(admin)/admin/customers/_components/tone-tag';
+import { ToneTag } from '@/shared/ui/tone-tag';
 import { usePassCommand } from '@/app/(admin)/admin/customers/_hooks/use-pass-command';
 import { kstDateOf } from '@/app/(admin)/admin/customers/_utils/pass-dates';
 import { expiryText, passStateLabel } from '@/app/(admin)/admin/customers/_utils/present-customer';
