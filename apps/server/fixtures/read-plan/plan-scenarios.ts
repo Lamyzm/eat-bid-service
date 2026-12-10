@@ -42,6 +42,7 @@ import {
   DrizzleBusinessAreaReader,
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-business-area-reader";
 import { DrizzleOwnBidReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-own-bid-reader";
+import { DrizzleCollectionMonitorReader } from "../../src/modules/operations/infrastructure/drizzle/drizzle-collection-monitor-reader";
 import { DrizzleCodeReader } from "../../src/modules/reference/infrastructure/drizzle/drizzle-code-reader";
 import type { PlanSamples } from "./plan-samples";
 
@@ -422,6 +423,15 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.findPage({ ...page, query: null });
       await reader.findPage({ ...page, query: { text: "축산", businessNumberPrefix: null } });
       await reader.findOne(samples.workspaceId, month);
+    },
+  },
+  {
+    reader: "apps/server/src/modules/operations/infrastructure/drizzle/drizzle-collection-monitor-reader.ts",
+    name: "운영자 수집 관제 보드·모드 하나",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleCollectionMonitorReader(database);
+      await reader.readBoard(samples.anchor);
+      await reader.readSource(1n, samples.anchor);
     },
   },
 ];

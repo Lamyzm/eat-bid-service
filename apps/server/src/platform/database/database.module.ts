@@ -64,6 +64,8 @@ import type { AnalysisHistoryReader } from "../../modules/procurement/applicatio
 import type { AnalysisDistributionReader } from "../../modules/procurement/application/analysis-distribution-reader";
 import type { FloorLineReader } from "../../modules/procurement/application/floor-line-reader";
 import type { ValueCheckScoreReader } from "../../modules/procurement/application/value-check-score-reader";
+import type { CollectionMonitorReader } from "../../modules/operations/application/collection-monitor-reader";
+import { DrizzleCollectionMonitorReader } from "../../modules/operations/infrastructure/drizzle/drizzle-collection-monitor-reader";
 import type { ItemCellReader } from "../../modules/procurement/application/item-cell-reader";
 import type { AnalysisTimeSeriesReader } from "../../modules/procurement/application/analysis-time-series-reader";
 import type { CodeReader } from "../../modules/reference/application/code-reader";
@@ -113,6 +115,7 @@ import {
   ANALYSIS_HISTORY_READER,
   FLOOR_LINE_READER,
   VALUE_CHECK_SCORE_READER,
+  COLLECTION_MONITOR_READER,
   ITEM_CELL_READER,
   MY_FLOOR_BID_READER,
   ANALYSIS_TIME_SERIES_READER,
@@ -156,6 +159,7 @@ export interface DatabaseModuleOverrides {
   readonly analysisDistributionReader?: AnalysisDistributionReader;
   readonly floorLineReader?: FloorLineReader;
   readonly valueCheckScoreReader?: ValueCheckScoreReader;
+  readonly collectionMonitorReader?: CollectionMonitorReader;
   readonly itemCellReader?: ItemCellReader;
   readonly codeReader?: CodeReader;
   readonly bidDisplayLedger?: BidDisplayLedger;
@@ -451,6 +455,12 @@ export class DatabaseModule {
         useFactory: (connection: ManagedDatabase): ValueCheckScoreReader =>
           overrides.valueCheckScoreReader ?? new DrizzleValueCheckScoreReader(connection.database),
       },
+      {
+        provide: COLLECTION_MONITOR_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): CollectionMonitorReader =>
+          overrides.collectionMonitorReader ?? new DrizzleCollectionMonitorReader(connection.database),
+      },
     ];
     return {
       global: true,
@@ -459,6 +469,7 @@ export class DatabaseModule {
       exports: [
         ACCOUNT_REPOSITORY,
         VALUE_CHECK_SCORE_READER,
+        COLLECTION_MONITOR_READER,
         OPERATOR_GRANT_READER,
         REGION_PREFERENCE_REPOSITORY,
         CONTACT_REPOSITORY,

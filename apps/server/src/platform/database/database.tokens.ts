@@ -62,3 +62,6 @@ export const OPEN_AUCTION_FILTER_COUNTS_READER = Symbol("OPEN_AUCTION_FILTER_COU
 
 /** 운영자 확인 대상의 다시 계산한 성적은 mart 읽기 하나다. 연결 자체는 이 전역 모듈 밖으로 내보내지 않으므로 reader를 토큰으로 건넨다(#444). */
 export const VALUE_CHECK_SCORE_READER = Symbol("VALUE_CHECK_SCORE_READER");
+
+/** 운영자 수집 관제는 수집·감시 원장 읽기뿐이다. 연결을 이 전역 모듈 밖으로 내보내지 않으므로 reader를 토큰으로 건넨다(ADR 0092, #574). */
+export const COLLECTION_MONITOR_READER = Symbol("COLLECTION_MONITOR_READER");

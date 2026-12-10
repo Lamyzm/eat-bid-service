@@ -35,6 +35,8 @@ import type { OperatorCustomerReader } from "./modules/account/application/opera
 import type { OperatorRecentFirmStore } from "./modules/procurement/application/operator-recent-firm-store";
 import type { LearnedPickReader } from "./modules/procurement/application/learned-pick-reader";
 import type { LearnedPickDesignationStore } from "./modules/procurement/application/learned-pick-designation-store";
+import type { CollectionMonitorReader } from "./modules/operations/application/collection-monitor-reader";
+import { OperationsModule } from "./modules/operations/operations.module";
 import { ProcurementModule } from "./modules/procurement/procurement.module";
 import { ReferenceModule } from "./modules/reference/reference.module";
 
@@ -72,6 +74,7 @@ export class AppModule {
           marketSeatAdminStore: runtime.marketSeatAdminStore,
           seatAssignmentStore: runtime.seatAssignmentStore,
           operatorFirmReader: runtime.operatorFirmReader,
+          collectionMonitorReader: runtime.collectionMonitorReader,
           businessAreaReader: runtime.businessAreaReader,
           operatorCustomerReader: runtime.operatorCustomerReader,
           operatorRecentFirmStore: runtime.operatorRecentFirmStore,
@@ -85,6 +88,7 @@ export class AppModule {
         EntitlementModule,
         ProcurementModule,
         ReferenceModule,
+        OperationsModule,
         ...(runtime.testOnlyImports ?? []),
       ],
     };
@@ -113,6 +117,7 @@ export interface AppModuleRuntime {
   readonly marketSeatAdminStore?: MarketSeatAdminStore;
   readonly seatAssignmentStore?: SeatAssignmentStore;
   readonly operatorFirmReader?: OperatorFirmReader;
+  readonly collectionMonitorReader?: CollectionMonitorReader;
   readonly businessAreaReader?: BusinessAreaReader;
   readonly operatorCustomerReader?: OperatorCustomerReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
