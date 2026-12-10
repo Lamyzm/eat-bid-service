@@ -1154,3 +1154,81 @@ test("펼친 옵션에 enabled만 더한 호출은 막지 않는다", async () =
 
   assert.deepEqual(report.findings.filter((finding) => finding.rule === "query-policy-owner"), []);
 });
+
+test("시간 열쇠·JSX 속성·단위 함수에 숫자를 바로 적으면 time-literal로 막는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/hooks/use-firm.ts": [
+      "declare const seconds: (n: number) => number;",
+      "export const a = { staleTime: 5 * 60_000 };",
+      "export const b = { retryDelay: 4000 };",
+      "export const c = seconds(10);",
+    ].join("\n"),
+    "apps/web/src/app/(workspace)/work/_firm/components/firm-tip.tsx": [
+      "declare const Tip: (p: { delay: number }) => null;",
+      "export const t = <Tip delay={300} />;",
+    ].join("\n"),
+  });
+
+  assert.equal(report.findings.filter((finding) => finding.rule === "time-literal").length, 4);
+});
+
+test("이름 붙인 상수·상수 객체·껍질·조건식·기본값·필드·대입·타이머의 시간 숫자도 time-literal로 막는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/hooks/use-firm.ts": [
+      "const STALE_MS = 60_000;",
+      "export const a = { staleTime: STALE_MS };",
+      "export const b = { gcTime: 60_000 as number };",
+      "export const c = (f: boolean) => ({ retryDelay: f ? 500 : 0 });",
+      "export const d = AbortSignal.timeout(5000);",
+      "export function e({ delay = 300 }: { delay?: number }) { return delay; }",
+      "export const revalidate = 60;",
+      "declare const f: () => void;",
+      "const WAIT = 300;",
+      "setTimeout(f, WAIT);",
+      "const T = Object.freeze({ s: 60_000 });",
+      "export const g = { staleTime: T.s };",
+      "export function h(timeout = 5000) { return timeout; }",
+      "export class C { delay = 200; }",
+      "declare const o: { timeout: number };",
+      "o.timeout = 5000;",
+      "const MINUTE = 60_000;",
+      "export const i = { gcTime: 5 * MINUTE };",
+      "export const j = { staleTime: Infinity };",
+      "export const maxDuration = 30;",
+      "export const k = { staleTime: 5 * T.s };",
+      "let timeout = 0;",
+      "timeout = 5000;",
+      "export function l({ delay: d = 300 }: { delay?: number }) { return d; }",
+      "export const m = (v?: number) => ({ timeout: v ?? 5000 });",
+      "export const n = { ['gcTime']: 60_000 };",
+    ].join("\n"),
+  });
+
+  assert.equal(report.findings.filter((finding) => finding.rule === "time-literal").length, 19);
+});
+
+test("변수가 섞인 단위 변환과 시간 아닌 뜻의 낱말(차트 눈금·이용권 개월)은 time-literal로 막지 않는다", async () => {
+  const report = await inspect({
+    "apps/web/src/app/(workspace)/work/_firm/hooks/use-firm.ts": [
+      "export const toMs = (n: number) => ({ timeout: n * 1000 });",
+      "export const axis = { interval: 2, stale: 1, duration: 12 };",
+      "let mutable = 100;",
+      "export const m = { delay: mutable };",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(report.findings.filter((finding) => finding.rule === "time-literal"), []);
+});
+
+test("시간 정책 파일의 숫자와 0·이름 붙인 값은 time-literal로 막지 않는다", async () => {
+  const report = await inspect({
+    "apps/web/src/shared/lib/time-policy.ts": "export const requestBudget = { timeout: 12_000 };",
+    "apps/web/src/app/(workspace)/work/_firm/hooks/use-firm.ts": [
+      "declare const queryFreshness: { firmSearch: number };",
+      "export const a = { staleTime: queryFreshness.firmSearch, delay: 0 };",
+      "export const b = { retry: 2, page: 3 };",
+    ].join("\n"),
+  });
+
+  assert.deepEqual(report.findings.filter((finding) => finding.rule === "time-literal"), []);
+});

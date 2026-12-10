@@ -2,6 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import { auctionV1Operations } from '@eatbid/contracts/api/v1/auctions';
 import { meV1Operations } from '@eatbid/contracts/api/v1/me';
 import { milliseconds, seconds } from '@eatbid/domain';
+
+import { requestBudget } from '@/shared/lib/time-policy';
+
 import {
   ContractResponseError,
   HttpProblemError,
@@ -231,7 +234,11 @@ describe('전송 계층 시간 제한과 재시도', () => {
     expect(transportResilience.browserRead.retryLimit).toBe(0);
   });
 
-  test('브라우저 조회 예산은 바깥 층 12초다', () => {
-    expect(transportResilience.browserRead.timeout).toBe(12_000);
+  test('조립 지점 예산은 모두 시간 정책의 값 가운데 하나와 같다', () => {
+    const budgets = new Set<number>(Object.values(requestBudget));
+    for (const { timeout } of Object.values(transportResilience)) {
+      expect(budgets.has(timeout)).toBe(true);
+    }
+    expect(transportResilience.browserRead.timeout).toBe(requestBudget.browser);
   });
 });
