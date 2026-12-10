@@ -2,7 +2,7 @@ import type { NextConfig } from 'next';
 import { withSentryConfig } from '@sentry/nextjs';
 import { createApiRewrites } from './config/api-rewrites';
 import { createSecurityHeaders } from './config/security-headers';
-import { DEVELOPMENT_API_ORIGIN } from './src/shared/lib/external-urls';
+import { DEVELOPMENT_API_ORIGIN } from './src/api/_transport/api-origin';
 
 // 기반 설정은 plugin wrapper보다 먼저 선언해 framework option의 권위를 한 곳에 둔다.
 const baseConfig: NextConfig = {

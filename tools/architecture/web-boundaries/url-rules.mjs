@@ -27,8 +27,14 @@ import ts from "typescript";
 const ROUTE_BUILDER =
   /^apps\/web\/src\/(?:routing\/[^/]+\.ts|app\/.+\/_utils\/[^/]+-search\.ts|shell\/auth\/return-path\.ts)$/;
 
-/** 바깥 주소의 주인. 운영 도메인·개발용 API·Problem type 이름이 여기 있다. */
+/** 바깥 주소의 주인. 운영 도메인·Problem type 이름이 여기 있다. */
 export const EXTERNAL_URL_OWNER = "apps/web/src/shared/lib/external-urls.ts";
+
+/**
+ * 개발용 API origin만 transport의 origin 파일이 가진다. `next.config.ts`가 읽는 import 그래프라 `@/` 별칭을 쓸 수 없어서다
+ * (Next 설정 변환이 별칭을 잘못 푼다). 이 둘 말고 주인을 늘리지 않는다.
+ */
+const EXTERNAL_URL_OWNERS = new Set([EXTERNAL_URL_OWNER, "apps/web/src/api/_transport/api-origin.ts"]);
 
 /** RFC 2606의 `.invalid`는 URL 분석용 가짜 기준 주소라 바깥 주소가 아니다(`new URL(path, 'http://x.invalid')`). */
 const PLACEHOLDER_URL = /^https?:\/\/[^/]*\.invalid(?:[/:]|$)/;
@@ -84,7 +90,7 @@ function isNamespaceAttribute(node) {
 
 /** 바깥 주소를 주인 파일 밖에 적었으면 그 노드를 돌려준다. import 경로 같은 모듈 지정자는 보지 않는다. */
 export function externalUrlFinding(node, displayPath) {
-  if (displayPath === EXTERNAL_URL_OWNER) return undefined;
+  if (EXTERNAL_URL_OWNERS.has(displayPath)) return undefined;
   const text = literalText(node);
   if (text === undefined || !/^https?:\/\//i.test(text) || PLACEHOLDER_URL.test(text)) return undefined;
   if (IDENTIFIER_URL.test(text) || isNamespaceAttribute(node)) return undefined;
