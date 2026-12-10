@@ -6,7 +6,6 @@ import { launchExtension, openPanelFor, type ExtensionBrowser } from './extensio
 
 // 새 업체 한 바퀴(#530)의 마지막 칸이다. web 화면이 이용권을 받은 뒤 보인 값을, 같은 업체가 가짜 eaT 상세 화면을 열었을 때 확장 패널이
 // 같은 값으로 보이는지 본다. 확장은 가짜 Server가 아니라 harness가 띄운 진짜 Nest(시험 DB)에 붙어 있다. 진짜 eaT로는 시험하지 않는다.
-test.describe.configure({ mode: 'serial' });
 
 function requiredEnvironment(name: string): string {
   const value = process.env[name];
@@ -62,10 +61,19 @@ async function panelFor(firm: FirmKey, bidNo: string): Promise<{ eat: Page; pane
   return { eat, panel: await openPanelFor(browser, eat) };
 }
 
+/**
+ * 같은 수인지 본다. web은 소수 셋째 자리를 채워 `90.270%`로, 패널은 끝의 0을 떼어 `90.27%`로 적는다 — 표기 차이는 이 시험이 묻는
+ * 이음새(같은 공고에 같은 값이 닿는가)가 아니라서 끝의 0을 떼고 견준다.
+ */
+function sameNumber(percent: string): RegExp {
+  const digits = percent.replace(/%$/u, '').replace(/\.?0+$/u, '');
+  return new RegExp(`^${digits.replace('.', '\\.')}0*%$`, 'u');
+}
+
 async function expectSameValue(firm: FirmKey): Promise<void> {
   const { eat, panel } = await panelFor(firm, journey.auctions.floor90.bidNo);
   try {
-    await expect(panel.getByTestId('panel-percent')).toHaveText(shown[firm]);
+    await expect(panel.getByTestId('panel-percent')).toHaveText(sameNumber(shown[firm]));
   } finally {
     await Promise.all([panel.close(), eat.close()]);
   }

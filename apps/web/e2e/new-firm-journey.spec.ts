@@ -73,13 +73,15 @@ async function signedInContext(browser: Browser, cookie: string): Promise<Browse
  * (work-board.ts). 사업장이 하나라 칸도 하나다.
  */
 async function valueFor(page: Page, organization: string): Promise<string> {
-  const group = page
-    .getByRole('region')
+  const main = page.locator('#main-content');
+  // 하한율 묶음 하나(`하한 88% 1건, …`)다. 화면 전체를 감싼 region도 같은 학교 이름을 품으므로 묶음 이름으로 좁힌다.
+  const group = main
+    .getByRole('region', { name: /^하한 / })
     .filter({ has: page.getByText(organization, { exact: true }) });
   await expect(group).toHaveCount(1);
   const tiles = group.getByRole('list', { name: '사업장별 값' });
   const cell =
-    (await tiles.count()) > 0 ? tiles : page.getByRole('complementary', { name: /값$/u });
+    (await tiles.count()) > 0 ? tiles : main.getByRole('complementary', { name: /값$/u });
   const text = (await cell.getByRole('listitem').first().innerText())
     .split('\n')
     .map((line) => line.trim());
@@ -88,8 +90,9 @@ async function valueFor(page: Page, organization: string): Promise<string> {
 
 async function openWork(page: Page): Promise<void> {
   await page.goto('/work');
+  // 화면 밖에 숨겨 둔 이전 화면 사본(다시 열 때 쓰는 보존본)에도 같은 글이 있어 본문 안에서만 찾는다.
   await expect(
-    page.getByText(journey.auctions.floor90.organization, { exact: true })
+    page.locator('#main-content').getByText(journey.auctions.floor90.organization, { exact: true })
   ).toBeVisible();
 }
 
@@ -137,7 +140,9 @@ test.describe('새 업체 한 바퀴', () => {
   test('기록 없는 업체는 운영자가 지역을 정하기 전까지 확인 중이다', async () => {
     const page = pages.get('none')!;
     await page.goto('/work');
-    await expect(page.getByText('이 사업장은 확인 중이에요')).toBeVisible();
+    await expect(
+      page.locator('#main-content').getByText('이 사업장은 확인 중이에요')
+    ).toBeVisible();
   });
 
   test('이용권이 없는 동안 값 칸은 이용권 없음을 말한다', async () => {
@@ -153,9 +158,11 @@ test.describe('새 업체 한 바퀴', () => {
       `${WEB_ORIGIN}${operatorBusinessAreaV1Operations.listOperatorUnsetBusinesses.buildPath({ path: undefined })}`
     );
     expect(unset.status()).toBe(200);
-    const { businesses } = (await unset.json()) as {
-      businesses: { workspaceId: string; registeredBusinessId: string; businessNumber: string }[];
-    };
+    // 응답은 계약 schema로 읽는다. 모양을 짐작해 캐스팅하면 계약이 바뀌어도 이 시험이 엉뚱한 자리에서 터진다.
+    const { items: businesses } =
+      operatorBusinessAreaV1Operations.listOperatorUnsetBusinesses.successResponses[200].schema.parse(
+        await unset.json()
+      );
     // 방금 가입한 번호가 운영자 할 일에 올라와야 한다. 지난 투찰이 있는 두 번호는 올라오지 않는다.
     const numbers = businesses.map((business) => business.businessNumber);
     expect(numbers).toContain(journey.firms.none);
@@ -178,9 +185,10 @@ test.describe('새 업체 한 바퀴', () => {
       `${WEB_ORIGIN}${operatorCustomerV1Operations.listOperatorCustomers.buildPath({ path: undefined, query: { state: 'all' } })}`
     );
     expect(listed.status()).toBe(200);
-    const { customers } = (await listed.json()) as {
-      customers: { workspaceId: string; loginEmails: string[] }[];
-    };
+    const { items: customers } =
+      operatorCustomerV1Operations.listOperatorCustomers.successResponses[200].schema.parse(
+        await listed.json()
+      );
     for (const firm of FIRMS) {
       const customer = customers.find((entry) => entry.loginEmails.includes(EMAILS[firm]));
       expect(customer, `${firm} 고객이 운영 목록에 있어야 한다`).toBeDefined();
