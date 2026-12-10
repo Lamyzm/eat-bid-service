@@ -21,7 +21,7 @@ review_trigger: monitoring-table-or-ingest-lineage-column-change
 |---|---|
 | kubectl context | `eatbid-prod` (옛 이름 `eatbid-vm`은 없다) |
 | DB 읽기 | `kubectl --context eatbid-prod -n eatbid exec deployment/postgres -- psql -U eatbid -d eatbid -Atc "<sql>"` |
-| 로그 | OpenObserve `/internal/o2`(포트포워드 `svc/openobserve 5080`), 스트림 `k8s` |
+| 로그 | OpenObserve `/internal/o2`(포트포워드 `svc/openobserve 5080`), 스트림 `k8s`. 감시 회차가 16분 창으로 읽어 `log-server-5xx`(상태 확인 밖 5xx 5건 이상)·`log-error:<컨테이너>:<사건>`(error 수준 한 건 이상)·`log-silence:server`(server 줄 0)를 연다(`monitoring/logs.py`, #541) |
 | 대시보드 | Grafana `/internal/grafana`(포트포워드 `svc/grafana 80`): 운영 요약, 크롤러 진척, 감시 회차 지표 |
 | Argo | `kubectl --context eatbid-prod -n eatbid get workflows --sort-by=.metadata.creationTimestamp` |
 

@@ -94,3 +94,15 @@ spec:
                 secretKeyRef:
                   name: eatbid-alerting
                   key: HEARTBEAT_URL
+            # 로그 경보(monitoring/logs.py)가 OpenObserve 검색 API를 읽는 자격이다. OSS에는 읽기 전용 역할이 없어 fluent-bit과
+            # 같은 계정을 쓴다. 감시 회차만 받고 수집 템플릿에는 두지 않는다(#541).
+            - name: EATBID_O2_USER
+              valueFrom:
+                secretKeyRef:
+                  name: eatbid-observability
+                  key: ZO_ROOT_USER_EMAIL
+            - name: EATBID_O2_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: eatbid-observability
+                  key: ZO_ROOT_USER_PASSWORD

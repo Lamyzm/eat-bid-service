@@ -68,6 +68,7 @@ from eatbid.monitoring.cluster import evaluate_cluster
 from eatbid.monitoring.github import WorkflowExpectation, evaluate_workflows
 from eatbid.monitoring.heartbeat import beat
 from eatbid.monitoring.ledger import PostgresViolationLedger
+from eatbid.monitoring.logs import OPENOBSERVE_SEARCH_URL, evaluate_logs
 from eatbid.monitoring.notify import send_telegram
 from eatbid.monitoring.operator_alerts import OperatorAlertLedger, run_operator_alerts
 from eatbid.monitoring.round import record_round
@@ -1097,6 +1098,30 @@ class _MonitoringRunner:
             raise ValueError(f"지표 질의 실패: {promql}")
         return payload
 
+    def _search_logs(
+        self, sql: str, start: datetime, end: datetime
+    ) -> list[Mapping[str, Any]]:
+        """OpenObserve 검색 API 한 번. 시각은 마이크로초 epoch이며, 오류 본문은 상태 코드로 올린다."""
+        password = self._config.openobserve_password
+        assert self._config.openobserve_user is not None and password is not None
+        response = httpx.post(
+            OPENOBSERVE_SEARCH_URL,
+            json={
+                "query": {
+                    "sql": sql,
+                    "start_time": int(start.timestamp() * 1_000_000),
+                    "end_time": int(end.timestamp() * 1_000_000),
+                    "from": 0,
+                    "size": 1000,
+                }
+            },
+            auth=(self._config.openobserve_user, password.get_secret_value()),
+            timeout=20.0,
+        )
+        response.raise_for_status()
+        hits = response.json().get("hits")
+        return [hit for hit in hits or () if isinstance(hit, Mapping)]
+
     def _status_sources(self) -> StatusSources:
         return StatusSources(
             list_resources=self._list_cluster_resources,
@@ -1112,6 +1137,13 @@ class _MonitoringRunner:
         ]
         if self._config.github_repository is not None:
             probes.append(lambda: evaluate_workflows(self._fetch_workflow_runs))
+        if (
+            self._config.openobserve_user is not None
+            and self._config.openobserve_password is not None
+        ):
+            probes.append(
+                lambda: evaluate_logs(self._search_logs, now=datetime.now(UTC))
+            )
         return tuple(probes)
 
     def _execute(self, sql: str, parameters: Mapping[str, Any]) -> None:
