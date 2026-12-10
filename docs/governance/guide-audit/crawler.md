@@ -100,7 +100,7 @@ review_trigger: crawler-guide-or-dataplane-capture-run-or-monitoring-changes
 | C3.1 | 출구 tier·승인(T1~T3, 사유·만료·예산) | 의도적으로 다름 | 소스는 공공 eaT 하나, 출구는 클러스터 직결 하나. 프록시·고정 IP 승격이 없음 | 프록시를 들일 때 다시 |
 | C3.2 | 리다이렉트를 따라가지 않는다 | 부분 | eaT는 따르지 않는다(`source/eat/http_client.py` `follow_redirects=False`, 프로브 `eat_probe.py:126`). 행정안전부 기준정보 다운로드는 따른다(`source/reference/mois_client.py:103`, 이유 주석 `:101` "CDN 경로로 옮기는 변화는 전송 경로 변경") | 없음(eaT 아닌 정부 파일 받기의 의도된 예외. 바꾸면 기준정보 갱신이 끊길 수 있음) |
 | C3.3 | env 프록시를 무시한다(`trust_env=False`) | 미적용 | `trust_env` grep 0건 → httpx 기본값 True. 지금 파드 env에 `HTTP(S)_PROXY`가 없어 영향은 없음 | [#588](https://github.com/Lamyzm/eat-bid-service/issues/588) |
-| C3.4 | 식별 가능한 봇 UA, 브라우저 위장 금지 | 의도적으로 다름 | `http_client.py` `USER_AGENT_HEADER`가 Chrome UA, `X-Requested-With: XMLHttpRequest`. 가이드도 "상대가 공공 조달 시스템이라 문제가 되지 않았을 뿐"이라 적음. Nexacro 엔드포인트가 브라우저 헤더를 기대하고, 바꾸면 차단 위험이 있음 | 사장님 판단 거리(바꾸려면 먼저 dev에서 시험) |
+| C3.4 | 식별 가능한 봇 UA, 브라우저 위장 금지 | 의도적으로 다름 | `http_client.py` `USER_AGENT_HEADER`가 Chrome UA, `X-Requested-With: XMLHttpRequest`. 가이드도 "상대가 공공 조달 시스템이라 문제가 되지 않았을 뿐"이라 적음. Nexacro 엔드포인트가 브라우저 헤더를 기대하고, 바꾸면 차단 위험이 있음 | 없음. 지금 상태 유지(추천안 채택, 사장님 2026-12-11). 바꾸려면 먼저 dev에서 시험 |
 | C3.5 | TLS 검증을 끄지 않는다 | 적용 | `http_client.py` "verify 인자를 노출하거나 덮어쓰지 않아 CA 검증 기본값을 유지" | 없음 |
 | C3.6 | 키·출구 로테이션 금지, 소비자 VPN·KYC 없는 프록시 금지 | 적용 | 로테이션·프록시 코드 없음 | 없음 |
 
@@ -243,6 +243,6 @@ review_trigger: crawler-guide-or-dataplane-capture-run-or-monitoring-changes
 - [#586](https://github.com/Lamyzm/eat-bid-service/issues/586): R7 run 심박과 SIGTERM 협조 종료(C1.6·C1.8·C4.8·C12.7). 마이그레이션과 감시 경로(#536)가 닿는다.
 - [#587](https://github.com/Lamyzm/eat-bid-service/issues/587): R3 선택 칸 채움률(C2.3·C6.4). 볼 칸은 운영 실측으로 고른다.
 - [#588](https://github.com/Lamyzm/eat-bid-service/issues/588): 작은 후보 셋(`trust_env=False`, 직접 I/O import 금지 시험, robots.txt 정기 확인).
-- [ADR 0110](../../adr/0110-source-call-limit-held-by-database.md)(Proposed): source semaphore를 DB가 쥐는 자리로 옮길지. 사장님·총괄 판단.
-- 사장님 판단 거리: eaT 요청의 Chrome UA 위장(C3.4)을 식별 가능한 UA로 바꿀지. 바꾸면 차단 위험이 있어 dev에서 먼저 본다.
+- [ADR 0110](../../adr/0110-source-call-limit-held-by-database.md)(Proposed): source semaphore를 DB가 쥐는 자리로 옮길지. 추천안 채택(사장님 2026-12-11): 후보 A 유지, ADR은 Proposed 그대로.
+- eaT 요청의 Chrome UA 위장(C3.4)은 지금 상태를 유지한다("의도적으로 다름", 추천안 채택 사장님 2026-12-11). 바꾸려면 차단 위험이 있어 dev에서 먼저 본다.
 - R2·R5·R9(통계 규칙)·R8(golden URL)은 가이드도 첫날 몫이 아니라 한다. R1·R6이 한 달 돈 뒤 오경보율을 보고 정한다. 첫날 몫 중 R3·R7은 위 #587·#586이다.
