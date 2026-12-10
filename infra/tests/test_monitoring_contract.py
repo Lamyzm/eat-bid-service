@@ -100,7 +100,11 @@ def test_학습_맞춤_값_지연_기대의_회차_시각은_값_예약과_같�
     기다리며 매일 울리거나, 실제 회차의 실패를 못 본다. 여유 2시간은 그 workflow의 실행 상한과 같다."""
     cron = manifests.named("CronWorkflow", "eatbid-learned-pick-values")
     assert cron["spec"]["timezone"] == "Asia/Seoul"
-    ((schedule,),) = [cron["spec"]["schedules"]]
+    # 매시 :54 회차는 할아버님 인계 전 한시 조치다(#633, ADR 0115 결정 ③). 저녁 회차가 그대로 돌므로 기대는 저녁
+    # 회차만 본다 — :54 회차가 실패해도 다음 저녁 회차가 같은 입력을 다시 보고, 그 회차가 놓치면 기대가 연다.
+    # 저녁 회차를 걷는 #645가 이 기대의 기준도 함께 옮긴다.
+    evening = [item for item in cron["spec"]["schedules"] if item != "54 7-22 * * *"]
+    ((schedule,),) = [evening]
     minute, hours, day, month, weekday = schedule.split()
     assert (day, month, weekday) == ("*", "*", "*")
     expected = [f"{int(hour)} hours {int(minute)} minutes" for hour in hours.split(",")]
