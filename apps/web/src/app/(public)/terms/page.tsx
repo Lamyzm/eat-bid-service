@@ -5,16 +5,16 @@
  * 초안이며 법적 확정은 사장님 몫이다 — 판단이 필요한 조(요금·환불·책임 제한)는 #486 댓글에 질문으로 모았다. 자동 투찰을 하지
  * 않는다는 제품 경계(AGENTS 8, ADR 0077)를 바꾸면 제5조를 같이 고친다.
  */
-import type { Metadata } from 'next';
-
 import { LegalList, LegalOrderedList, LegalSection } from '@/shared/ui/legal-document';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 import { businessFieldText, businessInfo } from '@/shell/site/business-info';
+import { constructMetadata } from '@/shell/site/metadata';
 
-export const metadata: Metadata = {
+export const metadata = constructMetadata({
   title: '이용약관',
-  description: 'eatbid 서비스 이용 조건과 회원·회사의 권리와 의무'
-};
+  description: 'eatbid 서비스 이용 조건과 회원·회사의 권리와 의무',
+  path: '/terms'
+});
 
 /** 약관을 고친 날이다. 내용을 바꾸면 함께 바꾼다. */
 const EFFECTIVE_DATE = '2026년 12월 10일';

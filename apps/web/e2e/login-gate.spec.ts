@@ -39,6 +39,23 @@ test('루트는 로그인 없이 랜딩을 열고 로그인 화면도 세션 없
   await expect(page).toHaveURL(/\/login$/);
 });
 
+test('랜딩은 사이트 이름을 덧붙이지 않은 제목과 canonical, 루트 공유 그림을 낸다(#569)', async ({
+  page
+}) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle('eatbid — eaT 투찰 금액을 알려 드려요');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    // Next가 루트 canonical의 끝 빗금을 떼어 낸다.
+    /^https:\/\/eatbid\.net\/?$/
+  );
+  // 랜딩은 공유 카드를 새로 지으므로 루트 그림을 물려받지 못한다. 그림 주소가 직접 붙었는지 본다.
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    /^https:\/\/eatbid\.net\/opengraph-image/
+  );
+});
+
 test('세션은 있지만 초기화가 끝나지 않은 계정은 설정 화면으로 가고 보던 공고를 잃지 않는다', async ({
   page,
   context,
