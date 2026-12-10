@@ -1,8 +1,8 @@
 /**
  * @module 책임: 넣을 공고 한 장(getMyBidBoard) 하나만 재현하는 브라우저 검증 전용 fixture 응답기다. 제품 코드는 import하지 않는다.
  *
- * 표본은 넣을 공고 표시 테스트가 쓰는 것과 같다. 운영자가 `firm`으로 업체 하나를 둘러보면 같은 공고에 그 업체의 `browse`를 실어
- * 돌려주고, 모르는 업체는 404다(#251).
+ * 표본은 넣을 공고 표시 테스트가 쓰는 것과 같다. 사업장 지역(`businessAreas`)은 서버처럼 `areaBasis=business`일 때만 싣는다(#419).
+ * 운영자가 `firm`으로 업체 하나를 둘러보면 같은 공고에 그 업체의 `browse`를 실어 돌려주고, 모르는 업체는 404다(#251).
  */
 import { myBidBoardV1Operations, myBidBoardV1ResponseSchema } from '@eatbid/contracts/api/v1/me';
 
@@ -19,7 +19,10 @@ const area = (codeValueId: string, code: string, label: string) => ({
 });
 
 /** 둘러볼 수 있는 업체다. 두 곳을 두어 업체를 바꿔 가며 보는 길을 검증한다. */
-const BROWSE: Record<string, { firm: typeof BROWSE_FIRM | typeof OTHER_FIRM; eligibilityAreas: ReturnType<typeof area>[] }> = {
+const BROWSE: Record<
+  string,
+  { firm: typeof BROWSE_FIRM | typeof OTHER_FIRM; eligibilityAreas: ReturnType<typeof area>[] }
+> = {
   [BROWSE_FIRM.supplierPartyId]: {
     firm: BROWSE_FIRM,
     eligibilityAreas: [area('4901', '15653', '경남/김해시')]
@@ -34,7 +37,14 @@ export function myBidBoardResponse(request: Request): Response | undefined {
   const url = new URL(request.url);
   if (url.pathname !== operation.openApiPath) return undefined;
   const firm = url.searchParams.get('firm');
-  if (firm === null) return Response.json(myBidBoardV1ResponseSchema.parse(board));
+  const { businessAreas, ...withoutAreas } = board;
+  if (firm === null) {
+    const own =
+      url.searchParams.get('areaBasis') === 'business'
+        ? { ...withoutAreas, businessAreas }
+        : withoutAreas;
+    return Response.json(myBidBoardV1ResponseSchema.parse(own));
+  }
   const browse = BROWSE[firm];
   if (browse === undefined) {
     const problem = operation.problemResponses[404].schema.parse({
@@ -46,5 +56,5 @@ export function myBidBoardResponse(request: Request): Response | undefined {
     });
     return Response.json(problem, { status: 404 });
   }
-  return Response.json(myBidBoardV1ResponseSchema.parse({ ...board, browse }));
+  return Response.json(myBidBoardV1ResponseSchema.parse({ ...withoutAreas, browse }));
 }

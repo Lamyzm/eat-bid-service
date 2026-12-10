@@ -56,6 +56,11 @@ def _step_index(steps: list[dict[str, object]], step_id: str) -> int:
     return next(index for index, step in enumerate(steps) if step.get("id") == step_id)
 
 
+def _uses_action(step: dict[str, object], action: str) -> bool:
+    """step이 `action`을 쓰는지 본다. 판(ref)은 SHA 고정 검사가 따로 소유하므로 이름만 비교한다."""
+    return str(step.get("uses", "")).split("@", 1)[0] == action
+
+
 # 삭제 전용 legacy ledger 검사는 고정 기준 commit의 blob을 직접 읽는다. shallow clone에서는 그
 # commit이 없어 `git rev-parse`가 죽는다.
 LEDGER_READING_COMMANDS = ("pnpm architecture:check", "pnpm quality:check")
@@ -71,7 +76,7 @@ def test_ledger를_읽는_job은_전체_이력을_checkout한다() -> None:
             continue
         checked.append(name)
         checkout = next(
-            step for step in steps if step.get("uses") == "actions/checkout@v4"
+            step for step in steps if _uses_action(step, "actions/checkout")
         )
         assert _mapping(checkout["with"]) == {
             "ref": RELEASE_COMMIT,
@@ -86,7 +91,7 @@ def test_CI가_frozen_TypeScript와_Python_및_empty_database_gate를_실행한�
     root_package = yaml.safe_load((ROOT / "package.json").read_text(encoding="utf-8"))
 
     assert "postgres:16-alpine" in workflow
-    assert "oven-sh/setup-bun@v2" in workflow
+    assert "oven-sh/setup-bun@" in workflow
     assert 'bun-version: "1.2.22"' in workflow
     assert (
         "astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0"
@@ -202,7 +207,7 @@ def test_context_preflight_실패가_모든_publication_job_전에_실행을_닫
     checkout_index = next(
         index
         for index, step in enumerate(test_steps)
-        if step.get("uses") == "actions/checkout@v4"
+        if _uses_action(step, "actions/checkout")
     )
     preflight_index = _step_index(test_steps, "provenance-preflight")
     assert preflight_index == checkout_index + 1
@@ -281,7 +286,7 @@ def test_build가_digest_출력_전에_scan_attest_sign_verify를_완료한다()
 
     by_id = {step["id"]: step for step in steps if "id" in step}
     build = by_id["build-local"]
-    assert build["uses"] == "docker/build-push-action@v6"
+    assert _uses_action(build, "docker/build-push-action")
     assert build["with"]["load"] is True
     assert build["with"]["push"] is False
     assert build["with"]["tags"] == (
@@ -374,7 +379,7 @@ def test_promotion이_migration을_포함한_모든_matrix_digest를_검증한�
     assert "test -s digests/migration" not in command
 
 
-def test_product_manifest는_소비할_product_image_넷을_정확히_갖는다() -> None:
+def test_product_manifest는_소비할_product_image_다섯을_정확히_갖는다() -> None:
     manifest = yaml.safe_load(PRODUCT_KUSTOMIZATION.read_text(encoding="utf-8"))
     images = manifest["images"]
 
@@ -393,10 +398,12 @@ def test_product_manifest는_소비할_product_image_넷을_정확히_갖는다(
     assert generators["eatbid-grafana-dashboards"]["options"] == {"disableNameSuffixHash": True}
     assert set(generators) == {"eatbid-db-provisioning", "eatbid-grafana-dashboards"}
     assert "configMapGenerator" not in manifest
+    # dataplane-learn은 학습 맞춤 학습(learned-pick-train, #284)이 쓰는 같은 소스의 학습 꼴이다(ADR 0076 결정 5).
     assert {image["name"] for image in images} == {
         "eatbid-web",
         "eatbid-server",
         "eatbid-dataplane",
+        "eatbid-dataplane-learn",
         "eatbid-migration",
     }
     for image in images:
@@ -438,9 +445,15 @@ def test_product_render가_product_image에_declared_digest만_사용한다() ->
     assert {
         image.split("@", maxsplit=1)[0].removeprefix("ghcr.io/lamyzm/")
         for image in product_images
-    } == {"eatbid-web", "eatbid-server", "eatbid-dataplane", "eatbid-migration"}
+    } == {
+        "eatbid-web",
+        "eatbid-server",
+        "eatbid-dataplane",
+        "eatbid-dataplane-learn",
+        "eatbid-migration",
+    }
     assert all(
-        re.fullmatch(r"ghcr\.io/lamyzm/eatbid-[a-z]+@sha256:[0-9a-f]{64}", image)
+        re.fullmatch(r"ghcr\.io/lamyzm/eatbid-[a-z]+(?:-[a-z]+)?@sha256:[0-9a-f]{64}", image)
         for image in product_images
     )
 
@@ -600,7 +613,7 @@ def test_Cosign_검증은_release_tag_workflow_identity에_anchor된다() -> Non
 
 def test_promotion은_main이_아니라_deploy_prod에_쓰고_guard를_먼저_통과한다() -> None:
     steps = _steps("promote")
-    checkout = next(step for step in steps if step.get("uses") == "actions/checkout@v4")
+    checkout = next(step for step in steps if _uses_action(step, "actions/checkout"))
     commands = [str(step.get("run", "")) for step in steps]
     joined = " ".join(commands)
 
@@ -704,8 +717,9 @@ def test_dev_레인은_learn_꼴의_취약점을_재되_dev_배포를_막지_않
         assert scan["with"][key] == release_scan["with"][key], key
     assert scan["with"]["exit-code"] == "0"
     assert scan["with"]["image-ref"].endswith("@${{ steps.push.outputs.digest }}")
+    # learn 꼴도 다른 넷과 같은 고리로 dev overlay에 고정된다(첫 소비자 learned-pick-train, #284).
     promote = str(dev["jobs"]["promote"]["steps"])
-    assert "digests/digest-dataplane-learn" in promote
+    assert "for app in web server dataplane dataplane-learn migration" in promote
 
 
 def test_learn_꼴_Dockerfile은_셸_없는_glibc_바탕에_learn_그룹만_더한다() -> None:
@@ -721,6 +735,17 @@ def test_learn_꼴_Dockerfile은_셸_없는_glibc_바탕에_learn_그룹만_더�
     assert "UV_PYTHON_PREFERENCE=only-managed" in text
     assert re.search(r"UV_PYTHON=\d+\.\d+\.\d+ ", text), "파이썬 판을 고정한다"
     assert "site-packages/pip" in text
+
+
+def test_learn_꼴은_passwd에_없는_uid로도_torch_학습을_시작한다() -> None:
+    """torch 옵티마이저가 `getpass.getuser()`로 캐시 폴더를 정하다 uid 1001에서 죽었다(#284, 2026-12-10 learn 이미지 실측).
+
+    Windows 개발 환경과 CI(torch 없음)에서는 보이지 않고 운영 파드에서만 터지는 결함이라 이미지 계약으로 고정한다.
+    """
+    text = (ROOT / "apps" / "dataplane" / "Dockerfile").read_text(encoding="utf-8")
+    learn = text.split(" AS learn\n", 1)[1].split("\nFROM ", 1)[0]
+    assert "USER 1001:1001" in learn
+    assert re.search(r"^\s+TORCHINDUCTOR_CACHE_DIR=/tmp/\S+", learn, re.MULTILINE)
 
 
 def test_스토어_제출은_직전_릴리스_이후_확장이_바뀐_때만_한다() -> None:

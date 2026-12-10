@@ -82,6 +82,7 @@ describe('최근 3개월 성적 띠', () => {
       ours: 2,
       failedExcluded: 1,
       unknownExcluded: 1,
+      noValue: null,
       verdict: { kind: 'eatbid-better' }
     });
   });
@@ -95,5 +96,45 @@ describe('최근 3개월 성적 띠', () => {
       '2026-12-07'
     ).businesses;
     expect(score?.verdict).toEqual({ kind: 'not-yet', notices: 1 });
+  });
+
+  test('석 달 모두 이용권 전이면 내 값은 낙찰로 끝난 공고 전체로 세고 eatbid 값은 이용권 없음이다', () => {
+    const outsidePass = { state: 'none' as const, reason: 'outside-pass' as const };
+    const rows = [
+      ...history(),
+      ledgerRow({
+        auctionId: 'a',
+        openedMonth: '2026-09',
+        openedAt: '2026-09-02T02:00:00Z',
+        eatbid: outsidePass,
+        own: { value: ledgerValue('89.4000'), belowFloor: false, won: true }
+      }),
+      ledgerRow({
+        auctionId: 'b',
+        openedMonth: '2026-10',
+        openedAt: '2026-10-02T02:00:00Z',
+        eatbid: outsidePass
+      }),
+      ledgerRow({
+        auctionId: 'c',
+        openedMonth: '2026-11',
+        openedAt: '2026-11-02T02:00:00Z',
+        eatbid: outsidePass,
+        outcome: { state: 'failed' }
+      })
+    ];
+    const [score] = presentScore(
+      [{ businessId: '3', name: '(주)오뚜기축산', rows }],
+      '2026-12-07'
+    ).businesses;
+    expect(score).toMatchObject({
+      compared: 2,
+      mine: 1,
+      ours: 0,
+      failedExcluded: 1,
+      noValue: 'outside-pass'
+    });
+    // 값이 없던 석 달은 두 낙찰 수를 견줄 수 없어 계산된 달이 6달을 넘어도 아직 모름이다.
+    expect(score?.verdict).toEqual({ kind: 'not-yet', notices: 2 });
   });
 });
