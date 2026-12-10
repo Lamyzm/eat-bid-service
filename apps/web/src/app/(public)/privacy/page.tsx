@@ -22,7 +22,7 @@ const EFFECTIVE_DATE = '2026년 12월 10일';
 
 export default function PrivacyPage() {
   return (
-    <PageFrame labelledBy='privacy-title' slot='privacy'>
+    <PageFrame width='narrow' labelledBy='privacy-title' slot='privacy'>
       <PageHeader id='privacy-title' title='개인정보처리방침' aside={`시행 ${EFFECTIVE_DATE}`} />
 
       <div className='grid gap-8 text-body text-ink-2'>

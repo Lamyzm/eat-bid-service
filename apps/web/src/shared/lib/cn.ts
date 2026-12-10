@@ -9,7 +9,7 @@ const twMerge = extendTailwindMerge({
     theme: {
       text: ['label', 'body', 'title', 'value', 'headline', 'display'],
       radius: ['chip', 'control', 'panel'],
-      container: ['page', 'read', 'notice']
+      container: ['read', 'notice']
     }
   }
 });

@@ -15,6 +15,7 @@ export const LAYOUT_SHELL_RULES = Object.freeze({
   OVERSCROLL_NONE: "overscroll-none",
   MANUAL_LINE_BREAK: "manual-line-break",
   INLINE_HTML: "inline-html",
+  FRAME_HAND_WIDTH: "frame-hand-width",
 });
 
 // 주소창이 접히고 펴질 때 `100vh`·`h-screen`은 화면보다 길어 아래가 잘린다. 셸은 `min-h-dvh`, 고정 높이 셸은 `h-dvh`를 쓴다.
@@ -27,9 +28,13 @@ const ZOOM_LOCK = /\buserScalable\b|\bmaximumScale\b|user-scalable\s*=\s*no|maxi
 const OVERFLOW_X_HIDDEN = /(?:^|[\s:'"`!])overflow-x-hidden(?![\w-])|overflow-x\s*:\s*hidden/;
 const OVERFLOW_X_HIDDEN_OWNERS = /^apps\/web\/src\/shared\/ui\//;
 // body·셸에 `overscroll-none`을 걸면 휴대폰에서 당겨서 새로고침이 죽는다. 안쪽 패널은 `overscroll-contain`을 쓴다.
-const OVERSCROLL_NONE = /(?:^|[\s:'"`!])overscroll-none(?![\w-])|overscroll-behavior(?:-[xy])?\s*:\s*none/;
+const OVERSCROLL_NONE = /(?:^|[\s:'"`!])overscroll-(?:[xy]-)?none(?![\w-])|overscroll-behavior(?:-[xy])?\s*:\s*none/;
 // 명암을 첫 paint 전에 맞추는 inline script 하나만 루트 layout에 둔다. 다른 자리의 HTML 문자열은 XSS 길이다.
 const INLINE_HTML_OWNERS = new Set(["apps/web/src/app/layout.tsx"]);
+// 화면 틀 파일이 폭을 손으로 정하면 폭 종류가 셋을 넘어 넓은 창에서 화면을 옮길 때마다 내용 폭과 제목이 튄다(가이드 P16, #569).
+// 폭은 `PageFrame`의 width가 고른다. 긴 글 한 단을 40em 안팎으로 묶는 `max-w-prose`만 줄 길이 규칙이라 허용한다.
+const FRAME_FILE = /^apps\/web\/src\/app\/(?:.*\/)?(?:page|layout|[\w-]+-frame)\.tsx$/;
+const FRAME_HAND_WIDTH = /(?:^|[\s:'"`!])(?:max-w-(?!prose(?![\w-]))[\w[\]().-]+|mx-auto|w-\[\d[^\]]*\])(?![\w-])/;
 
 function walkFiles(directory, accept) {
   const out = [];
@@ -71,6 +76,11 @@ function scanTypeScript(file, text, { allowHeadingBreak = false } = {}) {
     }
     if (ts.isJsxAttribute(node) && node.name.getText(sourceFile) === "dangerouslySetInnerHTML") innerHtml = true;
     if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && ["userScalable", "maximumScale"].includes(node.name.text)) strings.push(node.name.text);
+    // React style 객체(`overflowX: 'hidden'`·`overscrollBehavior: 'none'`)는 클래스 글자값과 같은 뜻이라 CSS 꼴로 바꿔 같은 규칙에 태운다.
+    if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && ts.isStringLiteralLike(node.initializer)) {
+      const cssName = node.name.text.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+      if (/^(?:overflow-x|overscroll-behavior(?:-[xy])?)$/.test(cssName)) strings.push(`${cssName}: ${node.initializer.text}`);
+    }
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);
@@ -96,6 +106,7 @@ export function layoutShellFindings(root, sourceRoot) {
     if (!OVERFLOW_X_HIDDEN_OWNERS.test(displayPath) && has(OVERFLOW_X_HIDDEN)) add(LAYOUT_SHELL_RULES.OVERFLOW_X_HIDDEN, displayPath, "가로 넘침은 `overflow-x-clip`으로 막습니다. `overflow-x-hidden`은 스크롤 상자를 만들어 안쪽 sticky(위 머리·조건 줄)를 깹니다. 먼저 `min-w-0`·`minmax(0,1fr)`로 넘침의 원인을 없앱니다.");
     if (has(OVERSCROLL_NONE)) add(LAYOUT_SHELL_RULES.OVERSCROLL_NONE, displayPath, "`overscroll-none`은 휴대폰의 당겨서 새로고침을 죽입니다. 따로 스크롤하는 안쪽 패널(시트·보조 패널)에만 `overscroll-contain`을 씁니다.");
     if (scanned.lineBreak) add(LAYOUT_SHELL_RULES.MANUAL_LINE_BREAK, displayPath, "`<br>`로 줄 위치를 손으로 정하지 않습니다. 한국어 줄바꿈은 전역 `word-break: keep-all`이 어절 단위로 하고, 제목은 `text-balance`가 균형을 잡습니다. 줄을 나눠야 하면 문단이나 목록으로 나눕니다.");
+    if (FRAME_FILE.test(displayPath) && has(FRAME_HAND_WIDTH)) add(LAYOUT_SHELL_RULES.FRAME_HAND_WIDTH, displayPath, "화면 틀 파일(page·layout·*-frame)에서 폭을 손으로 정하지 않습니다(`max-w-*`·`mx-auto`·`w-[Npx]`). 폭은 `PageFrame`의 `width`(narrow·wide·fill)가 고르고 가운데 정렬은 workspace-layout.css가 합니다. 긴 글 한 단만 `max-w-prose`로 묶습니다.");
     if (!INLINE_HTML_OWNERS.has(displayPath) && scanned.innerHtml) add(LAYOUT_SHELL_RULES.INLINE_HTML, displayPath, "HTML 문자열을 직접 넣지 않습니다(`dangerouslySetInnerHTML`). 첫 paint 전 명암 script 하나만 루트 layout에 있습니다. 글은 JSX로 그립니다.");
   }
   return findings.sort((left, right) => codePointCompare(`${left.rule}\0${left.path}`, `${right.rule}\0${right.path}`));

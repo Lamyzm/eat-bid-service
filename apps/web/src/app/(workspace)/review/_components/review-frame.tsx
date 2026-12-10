@@ -18,7 +18,7 @@ export function ReviewFrame({
 }) {
   const header = <PageHeader id='review-title' title='성적' aside={aside} />;
   return (
-    <PageFrame labelledBy='review-title' slot='review-screen' className='gap-5'>
+    <PageFrame width='wide' labelledBy='review-title' slot='review-screen' className='gap-5'>
       {tools === null ? (
         header
       ) : (
