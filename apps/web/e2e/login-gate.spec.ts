@@ -26,9 +26,13 @@ test('미로그인 브라우저는 공고 상세 대신 로그인 화면을 보�
   await expect(page.getByRole('heading', { name: '급식 식재료' })).toHaveCount(0);
 });
 
-test('루트 진입도 로그인 화면으로 가고 로그인 화면은 세션 없이 열린다', async ({ page }) => {
-  await page.goto('/');
-  await expect(page).toHaveURL(/\/login\?next=/);
+test('루트는 로그인 없이 랜딩을 열고 로그인 화면도 세션 없이 열린다', async ({ page }) => {
+  const landing = await page.goto('/');
+  expect(landing?.status()).toBe(200);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(
+    page.locator('#main-content').getByRole('heading', { level: 1, name: /eaT 투찰 금액/ })
+  ).toBeVisible();
 
   const direct = await page.goto('/login');
   expect(direct?.status()).toBe(200);
