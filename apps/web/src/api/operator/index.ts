@@ -1,6 +1,6 @@
 /**
  * @module 책임: browser consumer가 쓰는 운영자 고객·계정 이용권 명령, 사업장 지역 바꾸기, 연락처 설정, 업체 검색·고른 업체 남기기, 확인 대상
- * 넣기·빼기 공개 표면을 제공한다.
+ * 넣기·빼기, 수집 관제 조회 공개 표면을 제공한다.
  */
 import type {
   OperatorContactSettingV1Response,
@@ -35,6 +35,15 @@ import { createOperatorQueries } from './queries';
 import { addValueCheckTargetWith, removeValueCheckTargetWith } from './value-check';
 
 export type {
+  CollectionBoardV1Response,
+  CollectionExpectation,
+  CollectionFailedTick,
+  CollectionPublishedTick,
+  CollectionSourceDetailV1Response,
+  CollectionSourceSummary,
+  CollectionTick,
+  CollectionUnfinishedTick,
+  MonitoringViolation,
   AccountPassCommandResult,
   AccountPassGrantReason,
   AccountPassLength,
@@ -89,6 +98,7 @@ export type {
   OperatorCustomerRead
 } from './customers';
 export type { OperatorFirmLedgerRead } from './firm-ledger';
+export type { CollectionBoardRead, CollectionSourceRead } from './collection-monitor';
 export type { OperatorContactSettingRead } from './contact-setting';
 export type {
   BankAccount,

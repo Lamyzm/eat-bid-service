@@ -23,9 +23,10 @@ test('움직임 축소 환경에서는 loading skeleton 애니메이션을 실�
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/auctions/${REDUCED_MOTION_AUCTION_ID}`, { waitUntil: 'commit' });
 
-  const loading = page.getByRole('status', { name: '공고 정보를 불러오는 중' });
-  await expect(loading).toBeVisible();
-  const skeleton = loading.locator('[data-slot="skeleton"]').first();
+  const skeleton = page
+    .getByRole('status', { name: '공고 정보를 불러오는 중' })
+    .locator('[data-slot="skeleton"]')
+    .first();
   await expect(skeleton).toBeVisible();
   await expect(skeleton).toHaveCSS('animation-name', 'none');
 });
