@@ -601,7 +601,8 @@ state로 표현하지 않는다.
 
 - 한국어 UI는 Pretendard 하나와 system fallback을 사용하고 숫자는 tabular numeral을 켠다.
 - 글자 크기는 네 단이다 — 라벨 14px(`text-label`), 본문 17px(`text-body`), 제목 24px(`text-title`), 값 32px(`text-value`).
-  12px 이하는 쓰지 않고 두께는 800까지다.
+  12px 이하는 쓰지 않고 두께는 800까지다. 첫 방문 랜딩(#478)만 그 위에 제목 두 단 — 40px(`text-headline`)·52px(`text-display`) —
+  을 더 쓴다. 처음 오는 사람에게 한 문장을 크게 읽히는 자리이고, 업무 화면은 네 단에서 멈춘다.
 - 비율의 소수 자릿수는 source precision과 measure contract가 정하며 화면마다 임의 반올림하지 않는다.
 - 금액은 원 단위와 천 단위 구분을 기본으로 하고 복사값의 정밀도를 별도 보존한다.
 - label보다 값만 크게 키우지 않고 단위·기준·시점을 같은 reading group에 둔다.
@@ -615,7 +616,7 @@ state로 표현하지 않는다.
 |---|---|---|
 | 색·면 | `bg-primary`·`text-brand-strong`·`bg-brand-weak`, 글자 `text-ink-1/2/3`(셋 다 판·지면·눌림 회색 위 4.5:1 이상, 더 흐린 회색은 선에만), 판 `bg-card`, 의미색 `text-caution`·`text-danger` | 초록 클래스 금지, 토큰 파일 밖 색 글자값 금지, 테마 파일 하나, 글자 대비 시험(`text-contrast.test.ts`) |
 | 반경 | `rounded-chip`(8)·`rounded-control`(12)·`rounded-panel`(16) | — |
-| 글자 | Pretendard 가변 글꼴 하나(저장소 `styles/fonts`, next/font로 내보냄), `text-label`·`text-body`·`text-title`·`text-value` | `text-[Npx]` 금지 |
+| 글자 | Pretendard 가변 글꼴 하나(저장소 `styles/fonts`, next/font로 내보냄), `text-label`·`text-body`·`text-title`·`text-value`, 랜딩만 `text-headline`·`text-display` | `text-[Npx]` 금지 |
 | 단추·입력 | `Button`(기본 48px·17px·bold, `sm` 40px·14px), `Input`(48px·17px) | — |
 | 누름 | `pressable` — 0.96배·70ms, 움직임 줄이기에서는 크기를 바꾸지 않음 | 화면의 손수 press 변형 금지 |
 | 화면 틀 | `PageFrame`·`PageHeader` — 이름 붙은 폭 `max-w-page`(1280), 위 머리와 같은 가운데 정렬(§4). 뼈대(loading)도 같은 틀 | `mx-auto`+`max-w-` 틀 금지, 임의 폭 금지 |

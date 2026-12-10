@@ -28,7 +28,8 @@ function ContactEmail() {
   );
 }
 
-export function SiteFooter() {
+/** `note`는 바닥글 마지막 줄 앞에 서는 한 줄이다. 처음 오는 사람만 보는 화면(랜딩)이 넘기고 업무 화면은 넘기지 않는다. */
+export function SiteFooter({ note }: { readonly note?: React.ReactNode } = {}) {
   return (
     <footer data-slot='site-footer' className='border-t border-line bg-panel'>
       <div
@@ -70,6 +71,7 @@ export function SiteFooter() {
             </dd>
           </div>
         </dl>
+        {note}
         <p>© eatbid</p>
       </div>
     </footer>
