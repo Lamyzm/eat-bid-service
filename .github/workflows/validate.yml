@@ -448,6 +448,10 @@ jobs:
           bun-version: '1.2.22'
       - name: workspace 설치
         run: pnpm install --frozen-lockfile
+      - name: Ubuntu apt 저장소 확인
+        # 일부 ubuntu-26.04 runner에는 Ubuntu archive 소스가 없어 아래 --with-deps가 글꼴을 못 찾고 죽는다(#529).
+        # 정상 runner에서는 아무것도 바꾸지 않는다.
+        run: bash .github/scripts/ensure-ubuntu-apt-source.sh
       - name: Chromium 설치
         run: pnpm --filter @eatbid/web exec playwright install --with-deps chromium
       - name: 공통 shell·loading·오류 경계 검증
@@ -505,6 +509,10 @@ jobs:
           version: '10.34.9'
       - name: workspace 설치
         run: pnpm install --frozen-lockfile
+      - name: Ubuntu apt 저장소 확인
+        # 일부 ubuntu-26.04 runner에는 Ubuntu archive 소스가 없어 아래 --with-deps가 글꼴을 못 찾고 죽는다(#529).
+        # 정상 runner에서는 아무것도 바꾸지 않는다.
+        run: bash .github/scripts/ensure-ubuntu-apt-source.sh
       - name: Chromium 설치
         run: pnpm --filter @eatbid/extension exec playwright install --with-deps chromium
       - name: 가짜 eaT에서 사이드 패널 검증
