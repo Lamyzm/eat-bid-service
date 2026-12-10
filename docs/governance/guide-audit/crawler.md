@@ -69,12 +69,12 @@ review_trigger: crawler-guide-or-dataplane-capture-run-or-monitoring-changes
 | C1.1 | 모든 수집은 래퍼 안에서, run 행을 열고 닫는다 | 적용 | `ingest.run`(`packages/db/src/schema/ingest/run.ts:20`) `status`·`started_at`·`ended_at`. 닫기는 `ingest/postgres_run_closure.py` | 없음 |
 | C1.2 | 같은 소스 동시 실행은 DB 자물쇠로 | 부분 | 요청 단위는 `pg_advisory_lock(request_unit_id)`(`ingest/postgres_repository.py:159`). 소스 동시성은 Argo semaphore `eatbid-source-{live,reconcile,results,backfill,limit}`(`infra/base/workflows/semaphore.yaml`)가 맡음(ADR 0084 결정 2) | ADR 0110(Proposed) |
 | C1.3 | 건수·바이트·상태코드·비용 기록 | 부분 | 건수는 `ingest.run.expected_count`·`captured_count`·`published_count`·`excluded_count`, 시도 수는 `request_unit.attempt_count`. 응답 바이트·상태코드 분포는 run 단위 합계가 없음. 프록시가 없어 비용은 해당 없음 | 관제 화면이 필요로 할 때 |
-| C1.4 | 예외는 기록하고 원인을 남긴다 | 적용 | `cli/main.py:417` `render_failure`(비밀 지운 메시지), run의 `failure_category` | 없음 |
+| C1.4 | 예외는 기록하고 원인을 남긴다 | 적용 | `render_failure`(정의 `failures/report.py:49`, 호출 `cli/main.py:416-417`, 비밀 지운 메시지), run의 `failure_category` | 없음 |
 | C1.5 | 차단·CAPTCHA면 소스를 멈추고 알린다(`CrawlStop`) | 적용 | 403·429 → `SOURCE_THROTTLED`(`pipeline/capture.py:81·105-106`) → `ingest.source_hold` 지수 보류(`pipeline/source_hold.py`, ADR 0055) → 감시 `source-hold` 기대 | 없음 |
 | C1.6 | run 심박 `heartbeat_at`(보강 ⑥) | 미적용 | `ingest.run`에 칸 없음(`run.ts:20-41`). `heartbeat` grep은 바깥 심박(`monitoring/heartbeat.py`)뿐 | [#586](https://github.com/Lamyzm/eat-bid-service/issues/586) |
 | C1.7 | 기록 연결과 업무 연결을 나눠 업무 되감기에 기록이 안 사라지게 | 적용(다른 수단) | 연결 하나에 명시적 거래 소유(`transaction_scope.py`, ADR 0059). 실패 기록은 업무 거래 밖에서 commit | 없음 |
 | C1.8 | SIGTERM을 예외로 바꿔 `finally`가 돌게(협조 취소) | 미적용 | `signal`·`SIGTERM` grep 0건. Argo `activeDeadlineSeconds`가 보내는 SIGTERM에 프로세스가 곧바로 죽고 run이 `running`으로 남음 | [#586](https://github.com/Lamyzm/eat-bid-service/issues/586) |
-| C1.9 | Argo mutex·semaphore로 소스 상호 배제를 하지 않는다 | 부분 | mutex는 DB advisory lock으로 옮기는 중(ADR 0084 3단계, PR #395). semaphore는 남음. 죽은 보유 사고: `docs/operations/collection-runbook.md:379`(21시간 대기)·`:421` | ADR 0110 |
+| C1.9 | Argo mutex·semaphore로 소스 상호 배제를 하지 않는다 | 부분 | mutex는 DB advisory lock으로 옮기는 중(ADR 0084 3단계, PR #395). semaphore는 남음. 죽은 보유 사고: `docs/operations/collection-runbook.md:379`(21시간 대기)·`:422-424`(재부팅 교착, §4.4) | ADR 0110 |
 | C1.10 | PgBouncer transaction pooling으로 advisory lock을 쥐지 않는다 | 적용 | `infra`에 pooler 없음(grep `pgbouncer\|pooler` 0건). psycopg 직결 | 없음 |
 | C1.11 | 감시·API가 `running`을 `abandoned`로 바꾸지 않는다 | 적용 | 닫기는 운영자 명령 `close-stalled-run`(`composition.py:720`, `workflow-template.yaml:1710-1712` "어떤 DAG도 이 template을 task로 갖지 않는다"). 감시 모듈(`monitoring/`)은 `ingest.run`을 읽기만 한다(`expectations.py:131·181`의 `from ingest.run`) | 없음 |
 | C1.12 | 건별 실패로 run 전체를 죽이지 않는다 | 적용(다른 꼴) | 수집은 요청 단위(`request_unit`)로 재개되고 실패 단위가 기록됨. 다만 발행은 `observed = expected`일 때만이라 한 건 실패가 발행을 막는 것은 의도(정언명령·ADR 0061) | 없음 |
@@ -194,7 +194,7 @@ review_trigger: crawler-guide-or-dataplane-capture-run-or-monitoring-changes
 | --- | --- | --- | --- | --- |
 | C11.1 | 로그는 JSON 한 줄 | 부분 | CLI 결과와 실패는 JSON 한 줄(`cli/main.py:135`, `cache_revalidation.py:60`). 진행 줄 일부는 사람용 문장 `print`(`composition.py:167`, `learned_pick/train_job.py:141`). logging 모듈·공통 로거 없음 | 없음(OTel 결정과 함께, ADR 0046) |
 | C11.2 | trace id를 이어받아 run에 남긴다 | 부분 | `trace_id`·`traceparent` grep 0건. 대신 `ingest.run.workflow_name`이 Argo 회차와 잇는다 | OTel 도입 결정(ADR 0046)과 함께 |
-| C11.3 | 비밀·프록시 URL을 로그에서 가린다 | 적용 | `SecretStr`(`config.py`), `render_failure`가 비밀을 지운 메시지만 남김(`cli/main.py:412`) | 없음 |
+| C11.3 | 비밀·프록시 URL을 로그에서 가린다 | 적용 | `SecretStr`(`config.py`), `render_failure`가 비밀을 지운 메시지만 남김(`failures/report.py:49`) | 없음 |
 | C11.4 | 로그를 파일·DB·메신저에 따로 쓰지 않는다 | 적용 | 표준 출력만 쓴다. 결과 JSON은 stdout, 진행·실패 줄은 stderr(`cli/main.py:418`, `cache_revalidation.py:60`, `learned_pick/train_job.py:141`). 운영 기록의 정본은 `ingest.run`·감시 원장 | 없음 |
 | C11.5 | 로그 문장에 URL을 끼워 넣지 않는다 | 적용 | 소스 URL을 넣는 f-string 출력이 없다(grep `{url`) | 없음 |
 | C11.6 | pino transport를 쓰지 않는다 | 의도적으로 다름 | Python, pino 없음 | 없음 |
@@ -206,7 +206,7 @@ review_trigger: crawler-guide-or-dataplane-capture-run-or-monitoring-changes
 | C12.1 | 템플릿 하나 + 파라미터, 예약은 CronWorkflow | 적용 | `infra/base/workflows/workflow-template.yaml`, 모드별 CronWorkflow(정언명령 9) | 없음 |
 | C12.2 | 템플릿에 `retryStrategy`를 두지 않는다 | 적용 | `infra/base/workflows`에 `retryStrategy` 0건. 재시도 예산은 프로세스 값 객체(`source/retry.py`) | 없음 |
 | C12.3 | mutex·semaphore로 상호 배제하지 않는다 | 부분 | C1.9와 같음 | ADR 0110 |
-| C12.4 | 멈춤(차단)을 성공(0)으로 숨기지 않는 종료 코드 | 적용(다른 값) | sysexits 64·65·69·75·76(`failures/categories.py:22`). 가이드의 0·3·1과 값은 다르지만 "차단은 0이 아니다"는 같음 | 없음 |
+| C12.4 | 멈춤(차단)을 성공(0)으로 숨기지 않는 종료 코드 | 적용(다른 값) | sysexits 64·65·69·75·76(`failures/categories.py` `EXIT_CODE_BY_CATEGORY`). 가이드의 0·3·1과 값은 다르지만 "차단은 0이 아니다"는 같음 | 없음 |
 | C12.5 | `ttlStrategy` 세 값(`Error` 잔해) | 적용 | `workflow-template.yaml:34-37`, ADR 0084 결정 5 | 없음 |
 | C12.6 | `kubectl patch`로 CronWorkflow를 멈추지 않는다 | 적용 | ADR 0084 결정 5 "예약 멈춤은 git으로만" | 없음 |
 | C12.7 | SIGTERM 유예 안에 협조 취소를 끝낸다 | 미적용 | C1.8 | [#586](https://github.com/Lamyzm/eat-bid-service/issues/586) |

@@ -47,13 +47,18 @@ DB 자물쇠도 공짜가 아니다. 2번은 DB 자물쇠가 대신하지 못하
      겹치지 않음을 시험으로 고정한다. 기존 요청 단위 `pg_advisory_lock(request_unit_id)`는 단일 bigint 공간이라 겹치지 않는다.
    - 자리는 **전용 autocommit 연결**로 잡는다(#395와 같은 방식). 업무 연결에서 잡으면 암묵 거래가 열려
      `transaction_scope`(ADR 0059)의 `require_idle`과 부딪힌다.
+   - 개수는 레인별 키 하나에 자리 번호 0..N-1을 두고 `pg_try_advisory_lock`으로 빈 번호 하나를 잡아 센다. advisory lock은 개수를
+     세는 자물쇠가 아니기 때문이다. 레인을 넘는 전역 자리는 따로 두지 않는다. 전역 자리가 레인 합(1+1+2+8)보다 작으면 정시 수집이
+     backfill이 쥔 자리를 기다리게 되어 레인 분리(EAT-164)가 풀었던 문제가 되살아난다.
    - 레인별 상한(지금 semaphore 값)은 manifest가 아니라 `eatbid/source/policy.py`가 소유한다([#579](https://github.com/Lamyzm/eat-bid-service/issues/579)에서
      소스 정중함 숫자를 모은 파일이다).
 2. **자리를 못 잡으면 "빈 성공"이 아니라 이름 있는 실패로 끝낸다.** 정해진 대기 상한 안에 자리를 못 잡으면 run의
-   `failure_category`를 새 값 `source-slot-busy`로 닫고, 일시 실패의 exit code로 끝낸다. 빈 성공(exit 0)은 DAG 뒤 단계가
+   `failure_category`를 새 값 `source-slot-busy`로 닫고 새 exit code로 끝낸다. 75(`SOURCE_THROTTLED`)를 다시 쓰면 `source_hold`의
+   지수 보류가 걸리므로 섞지 않는다. `failures/categories.py`의 `EXIT_CODE_BY_CATEGORY`·`OPERATOR_CLOSE_CATEGORIES`를 함께 고친다. 빈 성공(exit 0)은 DAG 뒤 단계가
    기대하는 출력(`source-release-id`·`publication-id` 등)을 비게 만들고, backfill chunk를 기록 없이 건너뛰게 한다(정언명령
    "부분 결과를 기록 없이 공개하지 않는다"). 감시는 레인별 자리 대기 시간과 `source-slot-busy` 회차 수를 따로 본다.
-   `productive-freshness:<mode>`(ADR 0092)만으로는 정시 수집 15분 목표를 지키지 못한다.
+   `productive-freshness:<mode>`(ADR 0092)만으로는 정시 수집 15분 목표를 지키지 못한다. 실패한 capture 뒤의 DAG는 막히고 release는
+   `planned`로 남으므로, 그 release를 같은 run으로 이어 갈지 `fail-release`로 닫을지도 이 결정에서 정한다(지금은 비어 있음).
 3. **자리를 쥔 시간에 상한을 둔다.** session advisory lock은 서버가 연결 끊김을 알아야 놓는다. OOM·SIGKILL은 커널이 연결을
    닫아 곧 풀리지만, VM 정지·호스트 재시작(이 호스트는 2026-11-10·12-04·12-09에 Windows Update로 재시작됐다)처럼 FIN 없이
    사라지면 서버 keepalive가 알아챌 때까지 남는다. 그래서
@@ -61,6 +66,9 @@ DB 자물쇠도 공짜가 아니다. 2번은 DB 자물쇠가 대신하지 못하
    - 서버 쪽 keepalive(`tcp_keepalives_idle` 등)도 자리 전용 역할에 `ALTER ROLE … SET`으로 짧게 건다. 클라이언트 쪽만으로는
      서버가 죽은 상대를 알아채지 못한다. `idle_session_timeout`은 쓰지 않는다. 소스 호출 동안 자리 연결은 늘 쉬고 있어서
      살아 있는 보유까지 끊는다.
+   - 서버가 죽은 상대를 알아채는 시간(`idle + interval × count`)은 대기자의 대기 상한보다 짧아야 한다. 길면 VM 재시작 뒤 대기자가
+     모두 `source-slot-busy`로 실패한다. 두 숫자를 함께 정한다. 자리 전용 역할을 새로 만들면 그 GRANT는 `db-provisioning.sql`이
+     소유하므로 같은 PR에 넣는다.
    - 연결은 살아 있는데 파드가 매달린 경우(소스 호출이 멈춤)는 위 두 장치로 풀리지 않는다. 자리 보유 시간 상한을 넘은 보유를
      감시가 critical로 알리고, 그 연결을 끊는 운영자 명령을 둔다(`close-stalled-run`처럼 사람이 판정).
      [#586](https://github.com/Lamyzm/eat-bid-service/issues/586)의 run 심박이 그 판정의 재료다.
@@ -70,20 +78,25 @@ DB 자물쇠도 공짜가 아니다. 2번은 DB 자물쇠가 대신하지 못하
    `workflow-template.yaml` 머리 주석) capture만 묶을 자리를 dev에서 먼저 정한다.
 5. **옮기는 순서는 겹쳐 두고 빼는 방식이다.**
    1. DB 자리를 semaphore와 함께 잡는다. 순서는 semaphore → DB 자리 → 소스 호출 → 역순 해제로 고정하고, DB 자리 대기 상한을
-      그 단계의 `activeDeadlineSeconds`보다 짧게 둔다. 그래야 겹침 구간에 두 자물쇠가 서로를 기다리지 않는다.
+      그 회차의 `activeDeadlineSeconds`(CronWorkflow 단위. 단계별 마감은 없다. `poll-open.yaml` 21600초, "자물쇠 대기도 이 시간에
+      든다")보다 충분히 짧게 둔다. 두 자물쇠가 한 종류씩만 대기 대상이라 순환 교착은 없다.
    2. 30일 동안 레인별 자리 대기 시간, `source-slot-busy` 회차 수, 자리 보유 시간 상한 초과 건수를 본다.
    3. `synchronization.semaphores`와 `semaphore.yaml`을 지운다. `eatbid-lock-release`를 빼는 조건은 "semaphore 죽은 보유 0건"이
       아니다(지운 뒤에는 늘 0이다). **DB 자리 보유가 연결·파드 수명과 어긋난 건수**(`pg_locks`·`pg_stat_activity`로 본다)가
-      30일 0건이고, mutex 쪽(#395)도 같은 조건을 채웠을 때다.
+      30일 0건이고, mutex 쪽(#395)도 같은 조건을 채웠을 때다. 그 건수를 세는 감시 기대를 1단계에서 먼저 만들고 30일은 그 기대가
+      처음 돈 날부터 센다. 세는 장치가 없으면 0건은 아무것도 말하지 않는다. `stuck-lock` 기대는 ADR 0084처럼 남긴다.
 
 ## 채택 전 풀 것
 
 - 파드가 뜬 채 기다리는 비용. semaphore는 대기 단계의 파드를 띄우지 않는다. DB 자리는 파드를 띄운 뒤 기다린다. capture 파드는
   requests 1Gi·limits 2Gi이고(`workflow-template.yaml`), backfill이 `parallelism`까지 뜨면 대기 파드만 수 GiB를 예약한다. 노드
   하나에서 PostgreSQL과 메모리를 다툰다. 자리 연결만큼 `max_connections`도 더 쓴다. 이 합이 노드에 들어가는지 재는 것이 채택의 전제다.
-- 공정성과 우선순위. `pg_try_advisory_lock` 반복은 대기 순서가 없다. semaphore는 대기 순서와 workflow `priority`(backfill-advance 50 등)를
-  지켰다. 레인을 키로 나눠 정시 수집과 backfill이 서로 다투지 않는 것은 그대로지만, 같은 레인 안에서 오래 기다린 chunk가 계속 지는
-  기아가 생길 수 있다. 대기 상한·재시도 간격 숫자와, 기아를 재는 지표를 정한다.
+- 같은 레인 안의 대기 순서. `pg_try_advisory_lock` 반복은 대기 순서가 없다. workflow `priority`는 이미 순서를 지켜 주지 못했다
+  (`poll-open.yaml:32-36`, 2026-09-10 live 묶음 8개가 backfill 뒤에서 2시간 대기). 그래서 레인을 키로 나눈 것이다(EAT-164).
+  잃는 것은 같은 레인 안의 선착순뿐이다. 오래 기다린 chunk가 계속 지는 기아를 재는 지표와 폴링 간격 숫자를 정한다.
+- 대기 상한 숫자. backfill은 DAG `parallelism` 16에 자리 8이라 대기 파드가 늘 8개쯤 뜬다. chunk 하나는 성수기에 수 시간 걸린다.
+  대기 상한이 그보다 짧으면 정상 상태에서도 `source-slot-busy`가 쏟아진다. backfill 대기는 실패가 아니라 다시 고르는 대상으로 다룰지,
+  상한을 chunk 소요 시간 위로 둘지 정한다.
 - 운영 읽기 전용 실측: 지난 90일 `monitoring.violation`의 `stuck-lock:*` 중 semaphore 보유 건수와 지속 시간.
 - dev 실측: capture만 묶는 `parallelism` 자리와 backfill 처리량.
 
