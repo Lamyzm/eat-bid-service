@@ -164,17 +164,17 @@ test('글꼴은 저장소의 Pretendard 파일로 그린다(#305)', async ({ pag
   expect(loaded.faces).toBeGreaterThan(0);
 });
 
-test('탭 제목은 화면 이름 뒤에 사이트 이름을 붙이고 화면을 옮기면 새 제목으로 바뀌며 서버 HTML의 title은 하나다(#569)', async ({
+test('탭 제목은 화면 이름 뒤에 사이트 이름을 붙이고 화면을 옮기면 새 제목으로 바뀌며 화면마다 제목과 canonical은 하나다(#569)', async ({
   page
 }) => {
   await page.goto('/terms');
   await expect(page).toHaveTitle('이용약관 | eatbid');
   await page.getByRole('contentinfo').getByRole('link', { name: '개인정보처리방침' }).click();
   await expect(page).toHaveTitle('개인정보처리방침 | eatbid');
-  // 옮긴 뒤 head의 title 마디 수는 Next·React가 정하고 CI에서 앞 마디가 남기도 해서 세지 않는다. 우리가 정하는 것은
-  // 서버가 내는 HTML에 제목이 하나뿐인지다.
-  const html = await (await page.request.get('/privacy')).text();
-  expect(html.match(/<title>/g)).toHaveLength(1);
+  // 화면을 옮긴 뒤 head에 앞 화면의 title·canonical 마디가 남는지는 Next·React가 정하고 CI에서 남기도 한다. 우리가
+  // 정하는 메타데이터는 그 화면을 새로 열어 본다.
+  await page.goto('/privacy');
+  await expect(page.locator('title:not(svg title)')).toHaveCount(1);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     'href',
     'https://eatbid.net/privacy'
