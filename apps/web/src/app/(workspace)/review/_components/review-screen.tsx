@@ -1,7 +1,8 @@
 /**
  * @module 책임: 성적 화면의 상태(성적·사업장 없음·원본 업체에 이어진 사업장 없음·조회 실패)를 하나씩 그린다. 성적은 머리의 사업장
  * 고르개가 정한 한 자리만 그린다 — 전체면 사업장별 요약 표, 사업장 하나면 그 판(위에 지난 석 달 두 줄과 하한 줄, 아래에 달별 낙찰).
- * 사업장이 늘어도 화면이 아래로 길어지지 않게 판을 쌓지 않는다. 운영자가 업체를 고르면 같은 판에 그 업체를 그린다(#403).
+ * 사업장이 늘어도 화면이 아래로 길어지지 않게 판을 쌓지 않는다. 운영자가 업체를 고르면 같은 판에 그 업체를 그리고, 그 업체에 보여 줄
+ * 때(보여 주기·인쇄) 운영 자리를 뺀다(#403·#444).
  */
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -11,12 +12,15 @@ import {
   NoBusinessNotice,
   UnobservedFirmNotice
 } from '@/entities/business/components/business-notices';
+import { cn } from '@/shared/lib/cn';
 import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 
 import { BusinessPicker } from '../_business/components/business-picker';
 import { BusinessSummary } from '../_business/components/business-summary';
 import { FirmHeadLine } from '../_firm/components/firm-head';
+import { PresentationScope } from '../_firm/components/presentation';
 import { ValueKindChips } from '../_firm/components/value-kind-chips';
+import { hiddenWhilePresenting } from '../_firm/utils/presenting';
 import { BusinessReportHead, BusinessReportTable } from '../_report/components/business-report';
 import { MonthTable } from '../_trend/components/month-table';
 import { MonthTrend } from '../_trend/components/month-trend';
@@ -96,11 +100,29 @@ export function ReviewScreen({
   /** 운영자 업체 막대다. 운영자가 아니면 없다. */
   readonly tools?: ReactNode;
 }) {
+  if (view.kind === 'ready' && view.focus.kind === 'firm')
+    // 업체 판의 운영 자리(업체 막대·내 사업장 고르개)는 그 업체에 보여 줄 때 빠진다. 고르개는 우리 사업장 이름을 담는다.
+    return (
+      <PresentationScope>
+        <ReviewFrame
+          tools={tools === null ? null : <div className={hiddenWhilePresenting}>{tools}</div>}
+          line={<FirmHeadLine head={view.focus.head} />}
+          aside={
+            <div className={cn('flex flex-wrap items-center justify-end gap-x-4 gap-y-2', hiddenWhilePresenting)}>
+              <span>{view.todayText}</span>
+              <BusinessPicker choices={view.choices} />
+            </div>
+          }
+        >
+          <ReviewFocusView view={view} />
+          <ReviewHelp />
+        </ReviewFrame>
+      </PresentationScope>
+    );
   if (view.kind === 'ready')
     return (
       <ReviewFrame
         tools={tools}
-        line={view.focus.kind === 'firm' ? <FirmHeadLine head={view.focus.head} /> : null}
         aside={
           <div className='flex flex-wrap items-center justify-end gap-x-4 gap-y-2'>
             <span>{view.todayText}</span>

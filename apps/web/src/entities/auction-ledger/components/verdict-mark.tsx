@@ -1,5 +1,5 @@
 /**
- * @module 책임: 성적의 결론 표지(eatbid 값이 나아요·내 값이 나아요·차이 없음·아직 모름(공고 N건)) 하나를 그린다. 결과 화면 띠와 성적
+ * @module 책임: 성적의 결론 표지(eatbid 값이 나아요·내 값이 나아요·비슷해요·차이 없음·아직 모름(공고 N건)) 하나를 그린다. 결과 화면 띠와 성적
  * 화면이 같은 표지를 같은 말로 내게 한다(ui-words.md).
  */
 import { formatCount } from '@/shared/lib/number-format';
@@ -15,6 +15,8 @@ function verdictText(verdict: Verdict): string {
       return '내 값이 나아요';
     case 'same':
       return '차이 없음';
+    case 'similar':
+      return '비슷해요';
     case 'not-yet':
       return `아직 모름(공고 ${formatCount(verdict.notices)})`;
   }

@@ -44,13 +44,15 @@ export function TopBar({ account, operatorGate }: TopBarProps) {
         <div className='flex min-w-0 items-center overflow-x-auto'>
           <LinkNav label='주 메뉴' items={mainMenu} variant='menu' />
           {operatorGate?.(
-            <>
+            <span data-slot='workspace-operator-menu' className='contents'>
               <span aria-hidden className='mx-2 h-6 w-px shrink-0 bg-line' />
               <LinkNav label='운영 메뉴' items={operatorMenu} variant='menu' />
-            </>
+            </span>
           )}
         </div>
-        <div className='ms-auto flex shrink-0 items-center'>{account}</div>
+        <div data-slot='workspace-account' className='ms-auto flex shrink-0 items-center'>
+          {account}
+        </div>
       </div>
     </header>
   );
