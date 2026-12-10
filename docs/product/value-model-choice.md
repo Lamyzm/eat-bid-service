@@ -3,12 +3,12 @@ id: PRODUCT-VALUE-MODEL-CHOICE
 status: draft
 canonical_for: value-model-choice-plan-and-handoff-flow
 last_reviewed: 2026-12-10
-review_trigger: new-value-model-or-adr-0113-change
+review_trigger: new-value-model-or-adr-0114-change
 ---
 
 # 값 계산 방법 고르기 — 기획(#609)
 
-- 상태: 기획(2026-12-10). 결정 권위는 [ADR 0113](../adr/0113-value-model-lifecycle-and-user-choice.md)과
+- 상태: 기획(2026-12-10). 결정 권위는 [ADR 0114](../adr/0114-value-model-lifecycle-and-user-choice.md)과
   [ADR 0090](../adr/0090-value-models-behind-one-port.md) 개정본(둘 다 Proposed)이다. 이 문서는 사장님이 읽는 요약과 인계 흐름만 둔다.
 - 시안: https://claude.ai/artifact/AQjUKqTP29v92Poe9QydNQ (최신 버전)
 
@@ -45,7 +45,7 @@ review_trigger: new-value-model-or-adr-0113-change
 
 ## 모델 수명주기
 
-자세한 규칙은 ADR 0113 결정 2와 7에 있다.
+자세한 규칙은 ADR 0114 결정 2와 7에 있다.
 
 | 단계 | 사람이 하는 일 | 저절로 일어나는 일 |
 |---|---|---|
@@ -60,7 +60,7 @@ review_trigger: new-value-model-or-adr-0113-change
 
 ## 새 모델 하나를 더할 때 고치는 곳
 
-조각 1이 끝난 뒤의 목표 상태다. 근거는 ADR 0113 결정 8이다.
+조각 1이 끝난 뒤의 목표 상태다. 근거는 ADR 0114 결정 8이다.
 
 | 자리 | 고치나 | 까닭 |
 |---|---|---|
