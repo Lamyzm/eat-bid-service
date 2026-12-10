@@ -11,7 +11,8 @@ describe('위 머리 메뉴', () => {
 
   test('옛 메뉴 이름(오늘·복기·하한선 자리·시장 자리)은 메뉴와 내 계정 탭에 없다', () => {
     const titles = [...mainMenu, ...accountTabs].map((item) => item.title);
-    for (const old of ['오늘', '복기', '하한선 자리', '시장 자리', '내 사업자']) expect(titles).not.toContain(old);
+    for (const old of ['오늘', '복기', '하한선 자리', '시장 자리', '내 사업자'])
+      expect(titles).not.toContain(old);
   });
 
   test('내 계정 탭은 사업장이 맨 앞이고 계정 자리가 쓰는 주소와 같은 주소를 가리킨다', () => {
