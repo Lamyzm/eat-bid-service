@@ -38,7 +38,7 @@ __all__ = [
 SLOW_AFTER = timedelta(seconds=3)
 """이번 창 평균이 이 값 이상이면 느린 질의다.
 
-Web의 가벼운 개인 조회 예산이 3초다(`apps/web/src/api/_transport/request-resilience.ts`의 `privateServerRead`). 그 조회가
+Web의 가벼운 개인 조회 예산이 3초다(`apps/web/src/shared/lib/time-policy.ts`의 `requestBudget.serverRead`). 그 조회가
 쓰는 질의가 평균 3초면 화면이 "불러오지 못했다"가 된다. 무거운 계산 조회는 15초 예산이라 3초에 바로 죽지는 않지만,
 2026-12-08 32초 장부 조회도 처음에는 몇 초에서 시작했다 — 화면이 죽기 전에 알리려고 경계를 가벼운 예산에 맞춘다.
 운영 postgres의 `log_min_duration_statement`·`auto_explain.log_min_duration`도 같은 3초라, 알림이 오면 같은 질의의

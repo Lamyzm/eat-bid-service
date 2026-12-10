@@ -18,7 +18,7 @@
 ## Decision
 
 1. **postgres가 느린 질의의 계획을 스스로 남긴다.** `shared_preload_libraries=pg_stat_statements,auto_explain`을 켜고 아래
-   값을 둔다. 경계 3초는 Web의 가벼운 개인 조회 예산(`privateServerRead`)과 같다. 무거운 계산 조회는 15초 예산이라 3초에
+   값을 둔다. 경계 3초는 Web의 가벼운 서버 조회 예산(`requestBudget.serverRead`)과 같다. 무거운 계산 조회는 15초 예산이라 3초에
    바로 죽지는 않지만, 화면이 죽기 전에 알리려고 가벼운 쪽에 맞춘다.
 
    | 설정 | 값 | 이유 |

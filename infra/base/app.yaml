@@ -59,7 +59,7 @@ spec:
             # 사람이 운영에서 EXPLAIN을 돌려서야 원인(색인 없음)이 나왔다. 두 라이브러리는 서버 시작 때만 실리므로
             # 이 줄을 바꾸면 postgres가 재시작한다(Recreate, 위 strategy 설명).
             #
-            # 경계 3초는 Web의 가벼운 개인 조회 예산(privateServerRead)과 같다. 무거운 계산 조회는 15초 예산이지만 화면이
+            # 경계 3초는 Web의 가벼운 서버 조회 예산(requestBudget.serverRead)과 같다. 무거운 계산 조회는 15초 예산이지만 화면이
             # 죽기 전에 알리려고 가벼운 쪽에 맞춘다. 같은 값을 감시 회차의 느린 질의 probe(apps/dataplane/.../slow_statements.py)가 쓴다.
             #
             # auto_explain.log_analyze는 표본이 된 모든 문장에 계측을 건다(느린지 알기 전에 걸어야 하므로). 공식 문서가
