@@ -4,13 +4,15 @@
  */
 import type { MetadataRoute } from 'next';
 
+import { DESCRIPTION, SITE_NAME } from '@/shell/site/metadata';
 import { META_THEME_COLORS } from '@/shell/theme/meta-theme-color';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'eatbid',
-    short_name: 'eatbid',
-    description: 'eaT 급식 공고마다 eatbid 값과 개찰 결과를 보여 줘요.',
+    name: SITE_NAME,
+    short_name: SITE_NAME,
+    // 검색·공유 설명과 같은 글을 한 곳(metadata.ts)에서 읽는다 — 따로 적으면 한쪽만 고쳐진다.
+    description: DESCRIPTION,
     lang: 'ko',
     start_url: '/',
     display: 'browser',
