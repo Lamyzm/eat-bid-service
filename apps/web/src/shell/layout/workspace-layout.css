@@ -2,6 +2,8 @@
 /* 이 파일은 globals.css와 따로 컴파일되므로 폭 경계 이름(@variant md·xl)을 쓰려면 원천을 참조해야 한다.
    @reference는 값만 읽고 CSS를 다시 내보내지 않는다. 폭 숫자를 여기에 적지 않는다(EAT-154). */
 @reference '../../styles/tokens/breakpoints.css';
+/* 이 파일은 따로 컴파일된다. 층 순서를 여기서도 적어 두어 불러오는 순서와 상관없이 utilities가 components를 이기게 한다. */
+@layer theme, base, components, utilities;
 
 /* 위 머리 높이의 유일한 원천이다(시안 결과 v6: 안쪽 68px + 아래 선 1px). 화면의 sticky 자리들이 이 값 아래에 붙는다. */
 [data-workspace-shell] {
@@ -27,7 +29,19 @@
    어느 화면·어느 창 폭에서나 한 세로줄이다(#305). 상한은 머리 줄(틀의 첫 자식 — 제목·빵부스러기·도구) 아래 내용 덩이에만 걸고 그 덩이만 가운데에 세운다 — 틀째
    가운데로 보내면 폭 종류만큼 제목이 옆으로 튄다(#569, screen-system §4). 폭 종류는 화면이 PageFrame의 width로 고르고,
    숫자는 eatbid.css 토큰만 쓴다. 화면이 mx-auto·max-w-로 틀을 다시 짓지 않는다(#240). */
-/* components 층에 둔다 — 층 밖 규칙은 utilities보다 앞서서, 내용 자식이 스스로 건 `max-w-read`·`max-w-notice`를 덮어 버린다. */
+/* 틀을 세 줄(full·content·full)로 나눈다. 첫 자식(머리 줄)은 full 전부에 서서 x가 고정되고, 나머지는 가운데 content 줄에 서서
+   폭 종류의 상한에서 멈춘다. 내용 자식이 스스로 `max-w-read`처럼 더 좁게 묶으면 content 줄의 왼쪽에 붙는다 — 자식마다 따로
+   가운데로 보내면 좁은 칸만 홀로 가운데로 떠 제목과 어긋난다. 옆 줄 사이 간격은 0이어야 해서 column-gap은 층 밖에 두어 화면의
+   `gap-*` 클래스(utilities 층)보다 앞서게 한다. 행 간격은 화면이 `gap-*`로 고른다. */
+[data-page-frame] {
+  grid-template-columns:
+    [full-start] minmax(0, 1fr)
+    [content-start] minmax(0, var(--page-content-max))
+    [content-end] minmax(0, 1fr)
+    [full-end];
+  column-gap: 0;
+}
+/* components 층에 둔다 — 층 밖에 두면 utilities보다 앞서 화면이 고른 클래스를 덮는다. */
 @layer components {
   [data-page-frame='narrow'] {
     --page-content-max: var(--container-narrow);
@@ -38,11 +52,12 @@
   [data-page-frame='fill'] {
     --page-content-max: var(--container-fill);
   }
-  [data-page-frame] > :not(:first-child) {
-    justify-self: center;
-    width: 100%;
+  [data-page-frame] > * {
+    grid-column: content;
     min-width: 0;
-    max-width: var(--page-content-max);
+  }
+  [data-page-frame] > :first-child {
+    grid-column: full;
   }
 }
 

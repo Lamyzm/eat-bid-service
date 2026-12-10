@@ -120,7 +120,7 @@ export function designTokenFindings(root, sourceRoot) {
     if (!colorOwners.has(displayPath) && scanned.strings.some((value) => COLOR_LITERAL.test(value))) add(DESIGN_TOKEN_RULES.COLOR_LITERAL, displayPath, `색 글자값(#hex·rgb()·oklch() …)은 테마 파일(${THEME_DIRECTORY}) 밖에 둘 수 없습니다. 토큰 이름(bg-primary·text-ink-3 …)을 쓰십시오.`);
     if (isCss) continue;
     if (scanned.strings.some((value) => TEXT_ARBITRARY_SIZE.test(value))) add(DESIGN_TOKEN_RULES.TEXT_ARBITRARY_SIZE, displayPath, "글자 크기는 네 단(text-label·text-body·text-title·text-value)만 씁니다. text-[Npx]로 크기를 손으로 고르지 않습니다.");
-    if (scanned.strings.some((value) => ARBITRARY_WIDTH.test(value))) add(DESIGN_TOKEN_RULES.ARBITRARY_WIDTH, displayPath, "폭은 이름 붙은 폭(max-w-read·max-w-read·max-w-notice)이나 간격 단위로만 고릅니다. w-[Npx] 같은 임의 폭을 쓰지 않습니다.");
+    if (scanned.strings.some((value) => ARBITRARY_WIDTH.test(value))) add(DESIGN_TOKEN_RULES.ARBITRARY_WIDTH, displayPath, "폭은 이름 붙은 폭(max-w-read·max-w-notice)이나 간격 단위로만 고릅니다. w-[Npx] 같은 임의 폭을 쓰지 않습니다.");
     if (scanned.strings.some(bypassesFrame)) add(DESIGN_TOKEN_RULES.FRAME_BYPASS, displayPath, "화면 틀(폭·왼쪽 붙임·여백)은 PageFrame이 소유합니다. mx-auto와 max-w-로 틀을 다시 짓지 않습니다.");
     if (displayPath !== NUMBER_FORMAT_OWNER && NUMBER_FORMAT.test(scanned.code)) add(DESIGN_TOKEN_RULES.NUMBER_FORMAT_OWNER, displayPath, "숫자 표기(쉼표·원·건·%)는 shared/lib/number-format.ts 하나가 소유합니다. toLocaleString·Intl.NumberFormat을 직접 부르지 않습니다.");
     if (scanned.strings.some((value) => ARIA_CURRENT_SHORTHAND.test(value))) add(DESIGN_TOKEN_RULES.ARIA_CURRENT_SHORTHAND, displayPath, "`aria-current:` 단축 변형은 값이 \"true\"일 때만 규칙이 생깁니다. `aria-[current=page]:`처럼 값을 적으십시오(page·date·step에는 단축이 아무것도 칠하지 않습니다).");

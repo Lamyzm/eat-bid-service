@@ -28,7 +28,7 @@ const ZOOM_LOCK = /\buserScalable\b|\bmaximumScale\b|user-scalable\s*=\s*no|maxi
 const OVERFLOW_X_HIDDEN = /(?:^|[\s:'"`!])overflow-x-hidden(?![\w-])|overflow-x\s*:\s*hidden/;
 const OVERFLOW_X_HIDDEN_OWNERS = /^apps\/web\/src\/shared\/ui\//;
 // body·셸에 `overscroll-none`을 걸면 휴대폰에서 당겨서 새로고침이 죽는다. 안쪽 패널은 `overscroll-contain`을 쓴다.
-const OVERSCROLL_NONE = /(?:^|[\s:'"`!])overscroll-none(?![\w-])|overscroll-behavior(?:-[xy])?\s*:\s*none/;
+const OVERSCROLL_NONE = /(?:^|[\s:'"`!])overscroll-(?:[xy]-)?none(?![\w-])|overscroll-behavior(?:-[xy])?\s*:\s*none/;
 // 명암을 첫 paint 전에 맞추는 inline script 하나만 루트 layout에 둔다. 다른 자리의 HTML 문자열은 XSS 길이다.
 const INLINE_HTML_OWNERS = new Set(["apps/web/src/app/layout.tsx"]);
 // 화면 틀 파일이 폭을 손으로 정하면 폭 종류가 셋을 넘어 넓은 창에서 화면을 옮길 때마다 내용 폭과 제목이 튄다(가이드 P16, #569).
@@ -76,6 +76,11 @@ function scanTypeScript(file, text, { allowHeadingBreak = false } = {}) {
     }
     if (ts.isJsxAttribute(node) && node.name.getText(sourceFile) === "dangerouslySetInnerHTML") innerHtml = true;
     if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && ["userScalable", "maximumScale"].includes(node.name.text)) strings.push(node.name.text);
+    // React style 객체(`overflowX: 'hidden'`·`overscrollBehavior: 'none'`)는 클래스 글자값과 같은 뜻이라 CSS 꼴로 바꿔 같은 규칙에 태운다.
+    if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && ts.isStringLiteralLike(node.initializer)) {
+      const cssName = node.name.text.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+      if (/^(?:overflow-x|overscroll-behavior(?:-[xy])?)$/.test(cssName)) strings.push(`${cssName}: ${node.initializer.text}`);
+    }
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);

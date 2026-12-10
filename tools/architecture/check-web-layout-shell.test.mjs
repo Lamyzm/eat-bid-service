@@ -169,3 +169,21 @@ test("화면 틀 파일의 손 폭(max-w·mx-auto·w-[Npx])을 잡고 긴 글의
     },
   );
 });
+
+test("overscroll-y-none과 React style 객체의 overflowX hidden·overscrollBehavior none도 잡는다", () => {
+  withTree(
+    {
+      "apps/web/src/app/a.tsx": "export const A = () => <main className='overscroll-y-none'>x</main>;\n",
+      "apps/web/src/app/b.tsx": "export const B = () => <div style={{ overscrollBehavior: 'none' }}>x</div>;\n",
+      "apps/web/src/app/c.tsx": "export const C = () => <div style={{ overflowX: 'hidden' }}>x</div>;\n",
+      "apps/web/src/app/ok.tsx": "export const O = () => <div style={{ overflowX: 'auto', overscrollBehavior: 'contain' }}>x</div>;\n",
+    },
+    (root, sourceRoot) => {
+      const findings = layoutShellFindings(root, sourceRoot);
+      assert.deepEqual(rulesOf(findings, "apps/web/src/app/a.tsx"), [LAYOUT_SHELL_RULES.OVERSCROLL_NONE]);
+      assert.deepEqual(rulesOf(findings, "apps/web/src/app/b.tsx"), [LAYOUT_SHELL_RULES.OVERSCROLL_NONE]);
+      assert.deepEqual(rulesOf(findings, "apps/web/src/app/c.tsx"), [LAYOUT_SHELL_RULES.OVERFLOW_X_HIDDEN]);
+      assert.deepEqual(rulesOf(findings, "apps/web/src/app/ok.tsx"), []);
+    },
+  );
+});

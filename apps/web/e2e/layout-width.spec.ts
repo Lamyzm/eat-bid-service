@@ -23,6 +23,9 @@ const ROUTES = [
   '/auctions/9007199254740993'
 ] as const;
 
+// 상한 숫자는 eatbid.css 토큰과 같아야 한다. 토큰이 사라지거나 바뀌면 이 단언이 먼저 깨진다.
+const CONTENT_CAP = { narrow: 1120, wide: 1760, fill: 2560 } as const;
+
 const SIZES = [
   [1366, 768],
   [1920, 1080],
@@ -46,16 +49,25 @@ for (const [width, height] of SIZES) {
       await expect(frame.locator('h1')).toBeVisible();
       const measured = await frame.evaluate((element) => {
         const box = element.getBoundingClientRect();
-        // 머리 줄(첫 자식) 아래 내용 자식 가운데 가장 넓은 것이 그 화면의 내용 폭이다. 좁게 묶인 글 한 단은 폭 종류가 아니다.
-        const contentWidths = [...element.children].slice(1).map((child) => child.getBoundingClientRect().width);
+        const style = getComputedStyle(element);
+        // 내용 폭은 브라우저가 푼 가운데 줄(content)의 폭이다. 자식이 스스로 더 좁게 묶은 칸은 폭 종류가 아니다.
+        const tracks = style.gridTemplateColumns.split(' ').map((value) => Number.parseFloat(value));
+        const inner = element.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
         const title = element.querySelector('h1')?.getBoundingClientRect();
         return {
+          kind: element.getAttribute('data-page-frame'),
           frame: `${Math.round(box.left)}:${Math.round(box.width)}`,
-          content: contentWidths.length === 0 ? null : Math.round(Math.max(...contentWidths)),
+          content: tracks.length === 3 ? Math.round(tracks[1] ?? 0) : null,
+          inner: Math.round(inner),
           titleLeft: title === undefined ? null : Math.round(title.left),
           overflow: document.documentElement.scrollWidth - window.innerWidth
         };
       });
+      const cap = Object.entries(CONTENT_CAP).find(([kind]) => kind === measured.kind)?.[1];
+      expect(cap, `${path} 폭 종류`).toBeDefined();
+      // 소수점 폭을 반올림한 두 값이라 1px 안에서 같으면 같다.
+      const expected = Math.min(cap ?? 0, measured.inner);
+      expect(Math.abs((measured.content ?? -10) - expected), `${path} 내용 폭`).toBeLessThanOrEqual(1);
       frameBox.add(measured.frame);
       if (measured.content !== null) contentWidth.add(measured.content);
       if (measured.titleLeft !== null) titleX.add(measured.titleLeft);
