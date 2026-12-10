@@ -191,7 +191,9 @@ export function CheckCardView({ card }: { readonly card: CheckCard }) {
           </tfoot>
         </table>
         {card.months.some((row) => row.ours === null) ? (
-          <p className='text-label text-ink-2'>eatbid 값을 내지 못한 달은 합계에 넣지 않았어요.</p>
+          <p className='text-label text-ink-2'>
+            eatbid 값이 나오지 않은 달은 합계에 넣지 않았어요.
+          </p>
         ) : null}
       </div>
       <p

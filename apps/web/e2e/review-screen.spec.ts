@@ -158,7 +158,7 @@ test('운영자가 계산한 업체는 다시 계산한 성적 판을 보고, �
   // 합계 줄은 두 줄과 같은 달만 센다. eatbid 값을 못 낸 달은 합계에 넣지 않는다.
   await expect(check.locator('[data-slot="check-total"]')).toContainText('3건');
   await expect(check.locator('[data-counted="false"]')).toContainText('합계에 넣지 않은 달');
-  await expect(check).toContainText('eatbid 값을 내지 못한 달은 합계에 넣지 않았어요.');
+  await expect(check).toContainText('eatbid 값이 나오지 않은 달은 합계에 넣지 않았어요.');
   await expect(check.locator('[data-slot="check-ours"]')).toContainText('평균 9.0건');
   const facts = check.locator('[data-slot="check-facts"]');
   await expect(facts).toContainText('영업 준비 안 먹힘');

@@ -61,7 +61,7 @@ function statusText(check: FirmCheck): string {
 const EMPTY_TEXT = {
   'not-published': '성적을 정리하는 중이에요.',
   'no-auctions': '지난 12달 동안 넣은 공고가 없어요.',
-  'no-value': 'eatbid 값을 낸 달이 없어요.'
+  'no-value': 'eatbid 값이 나온 달이 없어요.'
 } as const;
 
 function Recalculate({

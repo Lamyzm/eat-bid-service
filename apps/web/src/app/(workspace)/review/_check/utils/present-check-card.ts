@@ -162,7 +162,7 @@ function headlineOf(
     case 'not-yet':
       // 까닭은 서버가 센 달 수로 가른다. 공고 수 문턱을 화면이 다시 들지 않는다.
       return verdictMonths < 3
-        ? '공고를 넣은 달이 석 달이 안 돼 아직 알 수 없어요'
+        ? '공고를 넣은 달이 석 달도 안 돼서 아직 알 수 없어요'
         : `공고가 ${groupDigits(verdict.notices)}건뿐이라 아직 알 수 없어요`;
     case 'similar':
     case 'same':

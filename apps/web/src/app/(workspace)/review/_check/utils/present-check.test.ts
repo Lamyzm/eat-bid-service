@@ -233,7 +233,7 @@ describe('다시 계산한 성적 칸 고르기', () => {
     expect(beats.card.headline).toBeNull();
     expect(notYet.card.verdict).toEqual({ kind: 'not-yet', notices: 30 });
     // 이 표본은 한 달뿐이라 까닭은 달 수다. 공고 수를 말하는 문장은 아래 시험이 본다.
-    expect(notYet.card.headline).toBe('공고를 넣은 달이 석 달이 안 돼 아직 알 수 없어요');
+    expect(notYet.card.headline).toBe('공고를 넣은 달이 석 달도 안 돼서 아직 알 수 없어요');
   });
 
   test('계산은 끝났는데 공고는 있고 eatbid 값이 선 달이 없으면 값을 내지 못한 빈 칸이다', async () => {
@@ -306,7 +306,7 @@ describe('다시 계산한 성적 칸 고르기', () => {
     if (similar.kind !== 'scored' || fewMonths.kind !== 'scored')
       throw new Error('성적이어야 한다.');
     expect(similar.card.headline).toBeNull();
-    expect(fewMonths.card.headline).toBe('공고를 넣은 달이 석 달이 안 돼 아직 알 수 없어요');
+    expect(fewMonths.card.headline).toBe('공고를 넣은 달이 석 달도 안 돼서 아직 알 수 없어요');
   });
 
   test('석 달을 채웠는데 아직 모름이면 공고 수를 말하고, 평균 배수가 1.0배면 넘음이어도 문장을 두지 않는다', async () => {

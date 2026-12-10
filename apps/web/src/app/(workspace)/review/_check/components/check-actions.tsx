@@ -27,7 +27,7 @@ function rejectionText(result: ValueCheckCommandResult): string | null {
     case 'business-not-observed':
       return '이 사업자번호의 투찰 기록을 아직 못 찾았어요.';
     case 'business-evidence-conflict':
-      return '이 사업자번호가 eaT 업체 둘로 이어져 있어 계산하지 못했어요.';
+      return '이 사업자번호로 eaT에 업체가 둘 등록돼 있어 계산하지 못했어요.';
     case 'already-checking':
     case 'not-checking':
       return null;
