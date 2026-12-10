@@ -532,21 +532,28 @@ EXPECTATIONS: tuple[Expectation, ...] = (
     Expectation(
         key="learned-pick-value-lag",
         title="학습 맞춤 값 build가 지난 예약 회차의 입력을 반영했다",
-        what="학습 맞춤 값 계산이 지난 저녁 회차에 새로 들어온 공고·스위치·모형을 반영하지 못했습니다",
+        what="학습 맞춤 값 계산이 지난 저녁 회차에 새로 들어온 공고·값 받는 업체·모형을 반영하지 못했습니다",
         impact=(
-            "켜진 업체가 넣을 공고 화면에서 새 공고에 학습 맞춤 값을 못 받고 지금 계산식 값으로 물러섭니다. "
+            "이용권 계정의 값 받는 업체가 넣을 공고 화면에서 새 공고에 학습 맞춤 값을 못 받고 지금 계산식 값으로 물러섭니다. "
             "옛 값은 공고 내용이 그대로인 곳에만 남습니다"
         ),
         runbook="docs/operations/collection-runbook.md#412-학습-맞춤-값이-지난-회차를-반영하지-못했다--learned-pick-value-lag-2026-12-06-256-adr-0076",
         # ADR 0076 결정 4의 둘째 운영 기대다. "값 build가 하루 넘게 안 바뀜"으로 재지 않는다 — 값 build는 입력(발행·
-        # 모형·켜진 업체 집합)이 같으면 새로 만들지 않고 성공하므로(#255), 발행이 없는 날에는 정상인데도 울린다.
+        # 모형·대상 업체 집합)이 같으면 새로 만들지 않고 성공하므로(#255), 발행이 없는 날에는 정상인데도 울린다.
         # 대신 "가장 최근에 지난 예약 회차가 보았어야 할 입력"과 활성 값 build를 견준다.
         # - 회차 시각은 CronWorkflow `eatbid-learned-pick-values`의 17:10·21:10 KST다. 회차가 mutex를 기다리고 계산할
         #   여유로 `grace`를 둔다. 그 workflow의 실행 상한(activeDeadlineSeconds 7200)과 같은 2시간이다 — 그보다
         #   늦으면 그 회차는 이미 실패로 끝났다.
-        # - 그 회차 시각에 켜진 업체와 활성 모형이 있었을 때만 본다. 회차 뒤에 켠 업체는 다음 회차의 몫이다.
+        # - 대상은 값 계산 대상 view(`app.learned_pick_value_target`, 이용권 계정의 값 받는 업체)다. 옛 업체별 스위치
+        #   (`app.learned_pick_enablement`)는 읽지 않는다 — 값은 이용권만으로 나가므로 스위치 줄이 없는 계정이 감시에서
+        #   빠지면 안 된다(ADR 0090 결정 10, #628). view는 질의 시각으로 만들어 이력이 없으므로, 회차 시각에 대상이었는지는
+        #   view의 `target_since`(그 줄을 바꿀 수 있는 사건 중 가장 늦은 시각)가 회차보다 이른지로 가늠한다.
+        # - 회차 전부터 대상이던 업체와 활성 모형이 있었을 때만 본다. 회차 뒤에 생긴 대상은 다음 회차의 몫이다.
         # - 활성 값 build가 없거나, 그 build의 입력 발행이 회차 전 최신 발행보다 이르거나, build가 회차 전 마지막
-        #   스위치 변경·모형 활성화보다 먼저 물렸으면 위반이다.
+        #   모형 활성화보다 먼저 물렸거나, 회차 전부터 대상이던 업체가 활성 build의 업체 기록(`mart.learned_pick_value_firm`,
+        #   값을 만들었든 기억이 모자라 건너뛰었든 대상으로 받은 업체)에 없으면 위반이다. 대상 변화는 시각이 아니라 집합으로
+        #   견준다 — build는 대상이 같으면 새로 물리지 않으므로, 이용권 연장처럼 대상이 그대로인 변경을 시각으로 견주면 거짓 경보다.
+        #   대상에서 빠진 업체(이용권 끝)는 보지 않는다. 남은 값은 서버가 이용권으로 막으므로 고객에게 닿지 않는다.
         # - **replay 발행은 회차 시각보다 실행 상한(`replay_deadline`) 넘게 앞선 것만 기대한다.** replay run은 발행 시각
         #   (`activated_at`)을 실행을 시작한 시각으로 남긴다 — 2026-12-08 15:25 replay는 실제로 15:26~16:43에 돌았는데
         #   15:25:07로 적혔다(#391). 그래서 회차 직전 시각이 찍힌 replay 발행이 회차 때는 아직 커밋 전이라 보이지 않을
@@ -596,16 +603,26 @@ EXPECTATIONS: tuple[Expectation, ...] = (
                  limit 1
             ),
             changes as (
-                select greatest(
-                         (select max(e.enabled_at) from app.learned_pick_enablement e
-                           where e.enabled_at < slot.slot_at),
-                         (select max(e.disabled_at) from app.learned_pick_enablement e
-                           where e.disabled_at < slot.slot_at),
-                         (select max(m.activated_at) from mart.build m
-                           where m.mart_name = 'learned_pick_model' and m.status = 'active'
-                             and m.activated_at < slot.slot_at)
-                       ) as changed_at
+                select (select max(m.activated_at) from mart.build m
+                         where m.mart_name = 'learned_pick_model' and m.status = 'active'
+                           and m.activated_at < slot.slot_at) as changed_at
                   from slot
+            ),
+            due_target as (
+                -- 회차 전부터 대상이던 업체다. 같은 업체가 두 계정의 대상이어도 값은 업체 단위다.
+                select distinct t.supplier_party_id
+                  from app.learned_pick_value_target t
+                 cross join slot
+                 where t.target_since < slot.slot_at
+            ),
+            missing_target as (
+                select count(*) as firm_count
+                  from due_target d
+                 where not exists (
+                         select 1 from mart.learned_pick_value_firm f
+                          join current_value on current_value.build_id = f.build_id
+                          where f.supplier_party_id = d.supplier_party_id
+                       )
             )
             select slot.slot_at as missed_slot,
                    expected.publication_id::text as expected_publication_id,
@@ -615,22 +632,20 @@ EXPECTATIONS: tuple[Expectation, ...] = (
               from slot
               join expected on true
               join changes on true
+              join missing_target on true
               left join current_value on true
              where exists (
                      select 1 from mart.build m
                       where m.mart_name = 'learned_pick_model' and m.status = 'active'
                         and m.activated_at < slot.slot_at
                    )
-               and exists (
-                     select 1 from app.learned_pick_enablement e
-                      where e.enabled_at < slot.slot_at
-                        and (e.disabled_at is null or e.disabled_at >= slot.slot_at)
-                   )
+               and exists (select 1 from due_target)
                and (
                      current_value.build_id is null
                      or current_value.input_activated_at is null
                      or current_value.input_activated_at < expected.activated_at
                      or current_value.activated_at < changes.changed_at
+                     or missing_target.firm_count > 0
                    )
         """,
         parameters={
@@ -646,7 +661,7 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         what="이번 달 개찰 공고에 쓸 학습 맞춤 모형이 4일 아침까지 만들어지지 않았습니다",
         impact=(
             "이번 달 개찰 공고는 학습 맞춤 값을 받지 못하고 모두 지금 계산식 값으로 물러섭니다. "
-            "모형이 생길 때까지 켜진 업체 전부에 해당합니다"
+            "모형이 생길 때까지 이용권 계정의 값 받는 업체 전부에 해당합니다"
         ),
         runbook="docs/operations/collection-runbook.md#413-그달-학습-맞춤-모형이-없다--learned-pick-model-missing-2026-12-10-284-adr-0076",
         # ADR 0076 결정 4의 첫째 운영 기대다. 학습 예약은 매달 3일 03:10 KST이고 실행 상한이 6시간이라, 4일 09:00이면
