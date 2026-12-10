@@ -5,6 +5,8 @@
 - Supersedes: [ADR 0050](0050-verification-authority-and-merge-gate.md) 결정 6에서 태그를 남기는 이유인 "prod가 매 병합마다
   움직이면 안 된다"를 대체한다. 태그가 prod publication의 유일한 시작점이라는 결론과 [ADR 0024](0024-free-github-tag-gated-publication.md)의
   annotated tag 경계는 유지한다. `workflow:tag`의 "빌드 중 병합·auto-merge PR 거부"(EAT-233)는 근거가 사라져 없앤다.
+- 부분 대체: 결정 1의 "직전 릴리스 이후 `packages/db/drizzle/**`가 바뀌었으면 보류한다"는 [ADR 0091](0091-migrations-retry-locks-and-release-automatically.md)이
+  대체한다. migration Job이 잠금을 다시 시도하게 되어, 추가만 하는 마이그레이션은 함께 자동 릴리스하고 지우기·다시 쓰기·큰 표 훑기만 보류한다.
 - 관련 작업: #343, #341(ADR 0080)
 
 ## Context
