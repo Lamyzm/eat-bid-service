@@ -5,6 +5,8 @@ import { internalOperations } from '@eatbid/contracts/api/internal';
 import type { MartName } from '@eatbid/contracts/values/cache-tag';
 import { problemDetailsSchema, type ProblemDetails } from '@eatbid/contracts/api';
 
+import { PROBLEM_TYPE_BASE } from '@/shared/lib/external-urls';
+
 /**
  * mart 이름을 어느 resource 무효화 함수로 보낼지의 표다. 이것은 태그 문자열이 아니라 resource
  * 라우팅이라 dispatcher의 정당한 책임이다. 태그를 만드는 자리는 각 `server.ts`뿐이다(ADR 0028-4).
@@ -40,7 +42,7 @@ type ProblemStatus = keyof typeof PROBLEMS;
 function problem(status: ProblemStatus, requestId: string): ProblemDetails {
   const definition = PROBLEMS[status];
   return problemDetailsSchema.parse({
-    type: `https://eatbid.dev/problems/${definition.slug}`,
+    type: `${PROBLEM_TYPE_BASE}${definition.slug}`,
     title: definition.title,
     status,
     code: definition.code,

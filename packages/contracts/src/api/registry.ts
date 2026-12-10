@@ -28,6 +28,7 @@ import { operatorLearnedPickV1OperationRegistry } from "./v1/operator/learned-pi
 import { operatorNumberLinkV1OperationRegistry } from "./v1/operator/number-link.operations";
 import { operatorMarketSeatV1OperationRegistry } from "./v1/operator/market-seat.operations";
 import { operatorValueCheckV1OperationRegistry } from "./v1/operator/value-check.operations";
+import { operatorCollectionMonitorV1OperationRegistry } from "./v1/operator/collection-monitor.operations";
 import { sessionV1OperationRegistry } from "./v1/session/operations";
 import { createOperationRegistry } from "./operation";
 
@@ -88,5 +89,7 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...operatorBusinessAreaV1OperationRegistry,
   // 영업 상담 중인 업체를 한 곳씩 넣어 재생 성적을 보는 확인 대상이다(ADR 0090 결정 8).
   ...operatorValueCheckV1OperationRegistry,
+  // 운영자 수집 관제다. 기준 표·회차·위반 원장을 판정 없이 그대로 읽는다(ADR 0092 결정 5, #574).
+  ...operatorCollectionMonitorV1OperationRegistry,
   ...healthOperationRegistry,
 ] as const);

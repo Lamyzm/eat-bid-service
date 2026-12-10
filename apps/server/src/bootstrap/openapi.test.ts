@@ -88,6 +88,9 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/account-passes/{workspaceId}/termination",
       // 지역을 모르는 사업장 목록이다(#482). 고객 하나에 묶이지 않는 운영자 할 일이라 고객 경로 밖에 둔다.
       "/api/v1/operator/business-areas/unset",
+      // 운영자 수집 관제(#574)다. 기준·실행·경보 원장을 판정 없이 읽는 보드와 모드 하나다.
+      "/api/v1/operator/collection-sources",
+      "/api/v1/operator/collection-sources/{collectionSourceId}",
       // 운영자 고객 목록·고객 한 명·운영자가 붙이는 고객 이름이다(#384). 이름은 고객 아래 통째 교체 segment다.
       "/api/v1/operator/contact-setting",
       "/api/v1/operator/customers",
@@ -158,6 +161,8 @@ describe("canonical OpenAPI 산출물", () => {
         "getAuctionRoster",
         "getBusinessAreaAnalysis",
         "getBusinessAuctionLedger",
+        "getCollectionBoard",
+        "getCollectionSourceDetail",
         "getCurrentSession",
         "getExtensionCompatibility",
         "getMyBidBoard",

@@ -1,3 +1,4 @@
+/** @module 책임: operation 계약의 응답 schema로 나가는 값을 검사해 계약 밖 필드가 응답에 새지 않게 500으로 닫는다. */
 import {
   CallHandler,
   ExecutionContext,
@@ -14,11 +15,21 @@ const responseSchemaKey = "eatbid:response-schema";
 
 export const ResponseSchema = (schema: StandardSchema): MethodDecorator => SetMetadata(responseSchemaKey, schema);
 
+/**
+ * 응답이 계약과 다르다는 결함이다. 공개 code는 다른 500과 같은 `INTERNAL_ERROR`이고(전역 필터가 500의 하위 이유를 내보내지
+ * 않는다), 원인 자리는 defect 로그의 class 이름으로만 가린다.
+ */
+export class ResponseSchemaViolation extends InternalServerErrorException {
+  constructor() {
+    super({ code: "INTERNAL_ERROR" });
+  }
+}
+
 export async function validateResponse<T>(value: unknown, schema: StandardSchema<T>): Promise<T> {
   const result = await schema["~standard"].validate(value);
   if (result.issues !== undefined) {
     // 잘못된 내부 객체를 그대로 보내는 것은 데이터 유출이므로 응답 경계는 500으로 fail-closed한다.
-    throw new InternalServerErrorException({ code: "RESPONSE_SCHEMA_VIOLATION" });
+    throw new ResponseSchemaViolation();
   }
   return result.value;
 }
