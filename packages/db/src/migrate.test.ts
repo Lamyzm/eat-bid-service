@@ -73,13 +73,13 @@ describe("migration folder 선택", () => {
 
 describe("migration database session 경계", () => {
   test("실제 postgres-js client에 제한된 lock·statement timeout을 설정한다", async () => {
-    expect(migrationLockTimeout).toBe(seconds(5));
+    expect(migrationLockTimeout).toBe(seconds(2));
     expect(migrationStatementTimeout).toBe(minutes(5));
     expect(migrationClientOptions).toEqual({
       max: 1,
       connection: {
         application_name: "eatbid-migrator",
-        lock_timeout: toMilliseconds(seconds(5)),
+        lock_timeout: toMilliseconds(seconds(2)),
         statement_timeout: toMilliseconds(minutes(5)),
       },
     });
@@ -89,7 +89,7 @@ describe("migration database session 경계", () => {
       expect(client.options.max).toBe(1);
       expect(client.options.connection).toMatchObject({
         application_name: "eatbid-migrator",
-        lock_timeout: 5_000,
+        lock_timeout: 2_000,
         statement_timeout: 300_000,
       });
     } finally {

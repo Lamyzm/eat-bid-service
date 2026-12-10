@@ -32,6 +32,8 @@ interface Journey {
     'floor90' | 'floor88' | 'floor90NoBase',
     { readonly bidNo: string; readonly organization: string }
   >;
+  /** 기록 많은 업체가 하한 90% 공고에 받는 학습 맞춤 값이다. */
+  readonly learnedPercent: string;
 }
 const journey = JSON.parse(requiredEnvironment('EATBID_E2E_JOURNEY')) as Journey;
 const FIRMS: readonly FirmKey[] = ['many', 'few', 'none'];
@@ -146,8 +148,7 @@ test.describe('새 업체 한 바퀴', () => {
   });
 
   test('이용권이 없는 동안 값 칸은 이용권 없음을 말한다', async () => {
-    // 기대: 서버가 금액을 비운 까닭(이용권 없음)이 화면에 닿는다. 지금은 웹이 그 까닭을 읽지 않고 `계산 전`이라 쓴다(#533 ③).
-    test.fail(true, '#533 ③: /work가 이용권 없음을 계산 전으로 보인다');
+    // 서버가 금액을 비운 까닭(이용권 없음)이 화면에 닿는다(#533 ③). 계산 전이라 쓰면 기다리면 온다는 거짓이 된다.
     const page = pages.get('many')!;
     await openWork(page);
     expect(await valueFor(page, journey.auctions.floor90.organization)).toBe(NO_PASS);
@@ -204,6 +205,7 @@ test.describe('새 업체 한 바퀴', () => {
   });
 
   test('이용권을 받은 뒤 업체마다 다른 출처의 값이 보이고, 기초금액 없는 공고는 계산 전이다', async () => {
+    // 출처 순서는 서버 한 곳이 정한다 — 학습 맞춤 → 이번 달 맞춤 → 전국 규칙(ADR 0076 결정 6, #533).
     for (const firm of FIRMS) {
       const page = pages.get(firm)!;
       await openWork(page);
@@ -215,11 +217,12 @@ test.describe('새 업체 한 바퀴', () => {
       ).toMatch(PERCENT);
       shown[firm] = value;
     }
-    // 기록 많은 업체는 이달 맞춤, 나머지 둘은 같은 전국 규칙이다. 규칙은 업체를 보지 않으므로 둘의 값이 같고 맞춤과는 다르다.
+    // 기록 많은 업체는 학습 맞춤 값이고(#533 ①), 나머지 둘은 같은 전국 규칙이다. 규칙은 업체를 보지 않으므로 둘의 값이 같다.
+    expect(shown.many).toBe(journey.learnedPercent);
     expect(shown.few).toBe(shown.none);
     expect(shown.many).not.toBe(shown.few);
-    // 기록 많은 업체는 이달 값 판 하나로 90% 공고 값을 받으므로 기초금액 없는 공고도 그 판을 쓴다. 나머지 둘은 공고마다 칸이다.
-    for (const firm of ['few', 'none'] as const) {
+    // 학습 값과 규칙 값은 공고마다의 값이라 이달 값 판에 오르지 않는다. 기초금액 없는 공고는 셋 모두 그 공고 칸에서 계산 전이다.
+    for (const firm of FIRMS) {
       expect(await valueFor(pages.get(firm)!, journey.auctions.floor90NoBase.organization)).toBe(
         NOT_YET
       );
