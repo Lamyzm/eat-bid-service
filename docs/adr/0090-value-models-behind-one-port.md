@@ -189,8 +189,8 @@ use case마다 `DecideXxx`를 직접 부르고, K2는 B0 위에 올라가 물러
 ## 결과
 
 - 마이그레이션: `mart.value_model_pick`(0076의 `mart.learned_pick_value`를 모델 열을 더해 대체), `mart.value_forecast`(누적, 회수 안 함),
-  `mart.value_model_score`, `app.value_model_assignment`, 확인 대상 업체 표(`app`). 장부의 방법 check에는 모델 id를 넣는다(`learned` → `k2`, `market-pick`은 B0로 읽는다 —
-  옛 줄을 바꾸지 않고 읽기에서 대응한다).
+  `mart.value_model_score`, `app.value_model_assignment`, 확인 대상 업체 표(`app`). 장부에는 모델 id 열(`value_model_id text`, unique 키 포함)을 더하고 모델 목록 check는 두지 않는다(ADR 0114 결정 1). 옛 줄의 `learned`는 `k2`로,
+  `market-pick`은 `b0`로 읽는다 — 옛 줄을 바꾸지 않고 읽기에서 대응한다.
 - 계산 비용(#458 측정): 결정 3의 지역 한정으로 켜진 업체 한 곳·한 회차가 몇 초 단위다. 전국 재생은 업체가 실제로 넣은 공고만 계산해 달 한 번에
   끝난다. 측정값과 전제는 #458 댓글에 있다.
 - 바꾸는 판단에 쓸 앞으로 기록한 숫자는 그림자 기록이 시작된 달부터 쌓인다. 첫 알림은 빨라야 기록 두 달 뒤다.
