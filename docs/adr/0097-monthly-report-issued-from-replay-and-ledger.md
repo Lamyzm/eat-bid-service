@@ -1,6 +1,6 @@
 # 0097 — 월간 성적 리포트는 집 단위 재생기로 mart에 계산하고, Argo 단계의 server 확정 명령이 고객에게 보일 버전을 app에 남긴다
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-10
 - Supersedes: [ADR 0068](0068-bid-display-ledger.md) 결정 5(장부 이전 달을 지금 규칙으로 다시 계산해 보임)의 일부. 고객 `성적`의 달 합계는
   이 결정의 그때 규칙 기준으로 센다(결정 6). 장부에 방법 값 `business-value`를 더하는 것(결정 1)은 0068 결정 1·3을 바꾸지 않는 보충이다
@@ -8,7 +8,7 @@
   더하고, 업체 재생기의 동일가 처리를 고친다.   server 한 번 실행 진입점을 Argo 단계로 돌리는 것은 AGENTS.md 9(Argo가 실행) 안의 새 사용처이고, domain-and-data §1의 app 정의를 넓힌다(결정 3).
 - 관련 작업: #561(이 결정), 제품 결정 [PDR-0018](../product/decisions/0018-monthly-performance-report.md), 명세
   [`docs/product/monthly-report/spec.md`](../product/monthly-report/spec.md), 재생 엔진 #471, 판정 #444.
-- 승인: 없음(설계 제안). 초안을 독립 리뷰 여덟 차례(2026-12-10)가 고쳤다. 총괄 리뷰와 PDR-0018 사장님 확인 뒤 Accepted로 바꾼다.
+- 승인: 2026-12-11 사장님이 #561의 확인 여섯(총괄 확인 결정 3 포함)을 추천안대로 확정했다("지금 답 안 하고는 그냥 추천대로", 총괄 전달). 초안은 독립 리뷰 열아홉 차례(2026-12-10)가 고쳤다.
 
 ## Context
 
@@ -92,7 +92,7 @@ mart 쓰기를 막는 trigger(ADR 0034)에 걸린다. dataplane이 app에 쓰면
    - 함수의 넷은 PDR-0018 결정 5의 글로 옮긴다. `차이 없음`은 함수 밖 규칙이다(모든 판정 공고에서 두 열 값이 원 단위로 같을 때만).
    - 쓰기 전의 다시 계산한 비교는 표지로 내지 않는다.
    - 고객 `성적`(`/review`)의 달 합계는 리포트 하나다. 기존 석 달 판(장부 규칙 `ledger-score`)과 web 판정 `verdictOf`는 리포트가 열리면
-     걷는다(PDR-0018 사장님 확인 3 뒤). 같은 화면에 같은 달을 다른 정의로 센 숫자 둘을 두지 않는다.
+     걷는다(PDR-0018 확정 3). 같은 화면에 같은 달을 다른 정의로 센 숫자 둘을 두지 않는다.
 7. **공개 계약은 `packages/contracts`의 operation 셋과 운영자용이다.** 금액은 원 단위 exact decimal, 달은 `PlainYearMonth`, 값 %는
    `BaseRelativeBidRate`, 예전 자리는 percentage-point, 건수는 정수다. 확정된 버전은 이용권이 꺼져도 `내 계정`의 `지난 리포트`에서 읽는다
    (state-words 결정 F 보충은 구현 issue 5). 이용권이 한 번도 켜지지 않은 계정은 리포트가 없다.
