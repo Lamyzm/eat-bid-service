@@ -57,6 +57,35 @@ test("code나 상태를 literal로 적지 않으면 판정할 수 없어 거부�
   assert.deepEqual(result.map((item) => item.rule), ["problem-code-undecidable", "problem-code-undecidable"]);
 });
 
+test("Nest 예외를 상속한 class의 super 본문과 namespace import도 같은 규칙으로 본다", () => {
+  const result = problemCodeFindings(
+    "apps/server/src/z.ts",
+    'import * as common from "@nestjs/common";\n'
+    + 'export class Taken extends common.ConflictException { constructor() { super({ code: "NAME_TAKEN" }); } }\n'
+    + 'export const a = () => { throw new common.ConflictException({ code: "LIMIT_REACHED" }); };\n'
+    + 'export class Fine extends common.ConflictException { constructor() { super({ code: "CONFLICT" }); } }\n',
+    tables,
+  );
+  assert.deepEqual(result.map((item) => [item.rule, item.line]), [
+    ["problem-code-dropped", 2],
+    ["problem-code-dropped", 3],
+  ]);
+});
+
+test("본문을 변수로 넘기면 판정 불가, HttpStatus 이름과 undefined 본문은 판정한다", () => {
+  const result = findings(
+    'import { HttpStatus } from "@nestjs/common";\n'
+    + 'export const a = (body: object) => { throw new ConflictException(body); };\n'
+    + 'export const b = () => { throw new HttpException({ code: "CONFLICT" }, HttpStatus.CONFLICT); };\n'
+    + 'export const c = () => { throw new HttpException({ code: "NAME_TAKEN" }, HttpStatus.CONFLICT); };\n'
+    + 'export const d = (e: unknown) => { throw new ConflictException(undefined, { cause: e }); };\n',
+  );
+  assert.deepEqual(result.map((item) => [item.rule, item.line]), [
+    ["problem-code-undecidable", 3],
+    ["problem-code-dropped", 5],
+  ]);
+});
+
 test("@nestjs/common에서 가져오지 않은 같은 이름 class는 판정하지 않는다", () => {
   const result = problemCodeFindings(
     "apps/server/src/y.ts",
