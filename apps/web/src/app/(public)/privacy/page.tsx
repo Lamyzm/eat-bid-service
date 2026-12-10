@@ -4,25 +4,25 @@
  * 사이트 전체 절(`_site`)과 확장 절(`_extension`)은 바뀌는 까닭이 달라 나눠 두었다 — 앞의 것은 `app` 스키마와 위탁처가, 뒤의 것은
  * 확장이 읽고 보내는 값이 바꾼다. 세션·제품 데이터를 읽지 않는 정적 화면이며 로그인 게이트는 `proxy.ts`의 열린 화면 목록이 연다.
  */
-import type { Metadata } from 'next';
-
 import { LegalSection } from '@/shared/ui/legal-document';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
+import { constructMetadata } from '@/shell/site/metadata';
 
 import { ExtensionPolicy } from './_extension/components/extension-policy';
 import { SitePolicy } from './_site/components/site-policy';
 
-export const metadata: Metadata = {
+export const metadata = constructMetadata({
   title: '개인정보처리방침',
-  description: 'eatbid 사이트와 크롬 확장이 처리하는 개인정보, 보유 기간, 위탁과 국외 이전'
-};
+  description: 'eatbid 사이트와 크롬 확장이 처리하는 개인정보, 보유 기간, 위탁과 국외 이전',
+  path: '/privacy'
+});
 
 /** 방침을 고친 날이다. 내용을 바꾸면 함께 바꾼다. */
 const EFFECTIVE_DATE = '2026년 12월 10일';
 
 export default function PrivacyPage() {
   return (
-    <PageFrame labelledBy='privacy-title' slot='privacy'>
+    <PageFrame width='narrow' labelledBy='privacy-title' slot='privacy'>
       <PageHeader id='privacy-title' title='개인정보처리방침' aside={`시행 ${EFFECTIVE_DATE}`} />
 
       <div className='grid gap-8 text-body text-ink-2'>

@@ -120,7 +120,7 @@ review_trigger: shell-width-or-metadata-rule-change
 | P17-5 | JSX `<title>` 금지(React 19 호이스팅) | 적용 | `<title` → `app/global-error.tsx:67`(루트 layout을 대신하는 자체 `<html>` — 메타데이터가 없는 자리라 유일한 제목), `rate-chart-plot.tsx:16·81`(SVG 안 접근성 이름) | ③ 검사기: SVG 안·global-error 밖 0 |
 | P17-6 | 페이지가 `openGraph`를 리터럴로 직접 쓰지 않는다 | 부분 | 지금 루트에만 있음 | ③ 검사기 |
 | P17-7 | `SITE_URL`에 기본값을 두지 않는다(운영 canonical이 로컬 주소가 됨) | 의도적으로 다름 | `shell/site/site-url.ts:5` `process.env.NEXT_PUBLIC_APP_URL ?? 'https://eatbid.net'`. 그런데 `NEXT_PUBLIC_APP_URL`은 저장소 어디서도 설정되지 않음(grep 0) → 늘 운영 주소. 이미지 하나를 dev·prod에 같이 올리므로(ADR 0080) 빌드 env로 환경별 주소를 굽는 방식 자체가 맞지 않음 | ③ 가이드 §4-4-1 규칙 1의 "코드 상수 운영 호스트"만 남긴다: env 읽기를 지우고 상수 하나로. 운영 아닌 호스트는 ③에서 noindex |
-| P17-8 | preview·staging은 자동 `noindex` | 부분 | `proxy.ts:53` 공개 목록 밖 경로에 `x-robots-tag: noindex`. dev 호스트의 `/privacy`·`/terms`는 색인 허용 | ③ 요청 호스트가 `SITE_URL` 호스트가 아니면 전부 noindex |
+| P17-8 | preview·staging은 자동 `noindex` | 부분 | `proxy.ts:53` 공개 목록 밖 경로에 `x-robots-tag: noindex`. dev 호스트의 `/privacy`·`/terms`는 색인 허용 | 후속 — 운영은 Cloudflare 터널 뒤라 proxy가 받는 Host가 `eatbid.net`인지 아직 실측하지 않았다. 재지 않고 넣으면 운영 공개 화면까지 noindex가 될 수 있어 실측 뒤 따로 들인다 |
 | P17-9 | `images`는 값이 있을 때만 펼친다(파일 기반 OG를 덮지 않게) | 적용 | 루트 메타에 `images` 키 없음 — `opengraph-image.tsx` 파일이 OG 그림 | ③ 함수에서도 지킴(시험) |
 | P17-10 | `themeColor`는 metadata가 아니라 viewport | 적용 | `app/layout.tsx:47` | — |
 | P17-11 | e2e: 이동 뒤 `document.title`이 그 화면 제목이고 `<title>` 요소가 1개 | 미적용 | 없음 | ③ |
@@ -260,3 +260,17 @@ review_trigger: shell-width-or-metadata-rule-change
 - 랜딩 #478: 공개 첫 화면이 생기면 `constructMetadata({ path: '/' })`와 `INDEXABLE_SCREEN_PATHS`에 더하기, 구조화 데이터 `<JsonLd>`.
 - 후속(issue 따로): 좌우 물리 속성 → 논리 속성(C-7), `outline-none` 초점 검토(C-11), 파비콘 ico(T44-1), 3사 실기기 확인(P16-22),
   Playwright WebKit·모바일 프로젝트(P16-21), 넓은 화면에서 열을 더하는 화면별 재배치(P16-4).
+
+## 8. ④ 폭 정책 반영(2026-12-10, feat/569-width-policy)
+
+위 표의 "④" 줄은 이 가지에서 아래처럼 바뀐다. 표의 상태 칸은 이 절이 덮는다.
+
+| 줄 | 바뀐 상태 | 증거 |
+|---|---|---|
+| P16-2·T211-1(폭) | 적용 | `eatbid.css` `--container-narrow`(70rem)·`--container-wide`(110rem)·`--container-fill`(160rem), `--container-page` 삭제 |
+| P16-3·P16-17 | 적용 | `workspace-layout.css` — 머리·바닥글 안쪽과 `[data-page-frame]`은 전폭, 상한·가운데 정렬은 `[data-page-frame] > :not(:first-child)`에만(`@layer components`라 내용 자식의 `max-w-read` 등이 이긴다) |
+| P16-16 | 적용 | `PageFrame`의 `width: PageWidth` 필수 prop(기본값 없음). 화면 20곳이 §5 초안대로 고름 |
+| P16-6·P16-20·T211-8 | 부분 | `e2e/layout-width.spec.ts` 1366·1920·2560·3440·3840에서 틀 한 자리·내용 폭 ≤3·제목 x 하나·가로 넘침 0. 라우트는 `app/`을 읽지 않고 폭 종류마다 고른 여덟 화면 고정 목록(운영 화면은 다른 셸이라 뺌), 폰 390은 후속 |
+| P16-금1·R46-1 | 적용 | `layout-shell.mjs` `frame-hand-width` — page·layout·`*-frame` 파일의 `max-w-*`(`max-w-prose` 제외)·`mx-auto`·`w-[Npx]`. 지금 위반 0이라 기준 목록 없이 시작 |
+| P16-금9 | 적용 | 폭 e2e + 화면 확인 폭 1024·1366·1920·2560 |
+| §5 `(auth)` narrow | 의도적으로 다름 | 로그인은 화면 틀이 아니라 카드 한 덩이라 가운데 카드로 둔다. `/setup`은 걷을 화면이라 옮기지 않는다(ADR 0075) |

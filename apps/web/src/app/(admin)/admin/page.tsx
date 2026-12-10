@@ -3,6 +3,9 @@
  * 있든 메뉴가 현재 위치로 켜진다(current-route는 앞부분 일치).
  */
 import { redirect } from 'next/navigation';
+import { constructMetadata } from '@/shell/site/metadata';
+
+export const metadata = constructMetadata({ title: '운영' });
 
 export default function AdminEntryPage() {
   redirect('/admin/customers');

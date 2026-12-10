@@ -6,6 +6,9 @@ import { getOperatorContactSettingFromServer } from '@/api/operator/server';
 
 import { SettingsScreen } from './_components/settings-screen';
 import { SettingsScreenSkeleton } from './_components/settings-screen-skeleton';
+import { constructMetadata } from '@/shell/site/metadata';
+
+export const metadata = constructMetadata({ title: '설정' });
 
 async function SettingsLoader() {
   // 주소·검색어를 읽지 않는 화면이라 빌드가 미리 그리려 한다. 운영자 세션 데이터라 요청 시점으로 고정한다.

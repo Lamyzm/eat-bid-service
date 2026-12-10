@@ -360,17 +360,23 @@ const getMyBidReviewProvider = {
   ) => new GetMyBidReview(snapshot, businesses, reader, decideMarketPick, decideMorningHabit, clock),
 };
 
-// 공고 장부는 등록 사업장 판정·개찰 사실·켜짐 이력을 한 스냅샷에서 읽고, 학습 값은 오늘 투찰과 같은 값 reader로 읽는다(#307).
+// 공고 장부는 등록 사업장 판정·개찰 사실·이용권 기간·값 받는 업체를 한 스냅샷에서 읽고, 학습 값은 오늘 투찰과 같은 값 reader로 읽는다
+// (#307, ADR 0090 결정 10). 값 받는 업체는 오늘 값 판정과 같은 `AccountLearnedFirmReader.readForValues`다.
 const getAuctionLedgerProvider = {
   provide: GetAuctionLedger,
-  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CACHED_AUCTION_LEDGER_READER, LEARNED_PICK_READER, CLOCK],
+  inject: [
+    READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CACHED_AUCTION_LEDGER_READER, LEARNED_PICK_READER, NUMBER_LINK_STORE,
+    LEARNED_PICK_DESIGNATION_STORE, CLOCK,
+  ],
   useFactory: (
     snapshot: UnitOfWork,
     businesses: RegisteredBusinessReader,
     reader: AuctionLedgerReader,
     learned: LearnedPickReader,
+    links: NumberLinkStore,
+    designations: LearnedPickDesignationStore,
     clock: Clock,
-  ) => new GetAuctionLedger(snapshot, businesses, reader, learned, clock),
+  ) => new GetAuctionLedger(snapshot, businesses, reader, learned, new AccountLearnedFirmReader(businesses, links, designations), clock),
 };
 
 // 운영자 업체 장부는 사장님 장부와 같은 개찰 사실·값 reader를 읽고, 학습 값이 없는 공고는 그 달 기준 계산식 값으로 채운다(#403).

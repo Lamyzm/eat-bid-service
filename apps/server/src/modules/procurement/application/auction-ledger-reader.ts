@@ -1,5 +1,5 @@
 /**
- * @module 책임: 공고 장부가 읽는 사실(활성 회차 요약 위 개찰 회차의 하한·하한 위 최저·업체별 최저 투찰, 학습 맞춤 켜짐 이력)의 port와
+ * @module 책임: 공고 장부가 읽는 사실(활성 회차 요약 위 개찰 회차의 하한·하한 위 최저·업체별 최저 투찰, 계정의 이용권 기간)의 port와
  * record를 소유한다.
  *
  * 사업장별과 기관별은 회차를 고르는 길만 다르고 한 회차 × 한 업체의 사실은 같은 SQL 조각이 센다. 둘이 따로 세면 같은 공고가 두
@@ -8,6 +8,7 @@
 import type { BidRate, Money, ObservedBidRate, Temporal } from "@eatbid/domain";
 
 import type { TransactionHandle } from "../../../platform/database/unit-of-work";
+import type { LearnedFirmDesignationPeriod } from "../domain/learned-firm-history";
 
 /** 회차 하나 × 업체 하나의 개찰 사실이다. 판정 재료만 싣고 판정은 하지 않는다. */
 export interface AuctionLedgerFactRecord {
@@ -58,11 +59,13 @@ export interface AuctionLedgerFactRecord {
   readonly winnerParty?: { readonly supplierPartyId: bigint; readonly label: string | null } | null;
 }
 
-/** 학습 맞춤이 켜졌던 구간 하나다. 끄지 않았으면 `disabledAt`이 null이다. */
-export interface LearnedPickEnablementInterval {
-  readonly supplierPartyId: bigint;
-  readonly enabledAt: Temporal.Instant;
-  readonly disabledAt: Temporal.Instant | null;
+/**
+ * 계정 이용권 기간 하나다(`app.account_pass`, 반열림 `[시작, 끝)`). 취소한 줄과 해지로 비운 줄(시작 = 끝)은 오지 않는다 —
+ * 아무 시각도 품지 않는 줄이 달과 겹친다고 읽히면 값을 받지 않은 달이 이용권 안이 된다.
+ */
+export interface AccountPassPeriod {
+  readonly startsAt: Temporal.Instant;
+  readonly endsAt: Temporal.Instant;
 }
 
 export interface AuctionLedgerWindow {
@@ -71,10 +74,10 @@ export interface AuctionLedgerWindow {
 }
 
 /**
- * 한 읽기 스냅샷에서 부른다. 회차 사실과 켜짐 이력이 다른 시점을 보면 방금 끈 업체의 값을 이용권 안으로 셀 수 있다.
+ * 한 읽기 스냅샷에서 부른다. 회차 사실과 이용권 기간이 다른 시점을 보면 방금 해지한 계정의 값을 이용권 안으로 셀 수 있다.
  * 예외 하나: 업체 장부의 닫힌 달 사실은 모듈이 감싼 재사용(ADR 0113 결정 4)이 앞선 스냅샷에서 읽은 값일 수 있다. 키에 활성 회차
  * 요약 build가 들어가 회차 선택은 같고, 그 build에 묶이지 않은 core 칸(낙찰 결정·단독입찰 코드·명단 집계)의 정정만 최대 수명(15분)
- * 늦게 보인다. 켜짐 이력은 늘 이 스냅샷에서 읽으므로 이용권 판정은 어긋나지 않는다.
+ * 늦게 보인다. 이용권 기간과 학습 지정 이력은 늘 이 스냅샷에서 읽으므로 이용권 판정은 어긋나지 않는다.
  * 회차는 활성 회차 요약 build(최신 revision 고정)에서 고르고 격리된 회차는 읽지 않는다.
  */
 export interface AuctionLedgerReader {
@@ -90,6 +93,11 @@ export interface AuctionLedgerReader {
     readonly withWinner: boolean;
   }): Promise<readonly AuctionLedgerFactRecord[]>;
   organizationExists(snapshot: TransactionHandle, organizationId: bigint): Promise<boolean>;
-  /** 워크스페이스의 학습 맞춤 켜짐 이력 전부다. 업체별로 거르지 않는다 — 몇 줄 안 된다. */
-  listEnablements(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly LearnedPickEnablementInterval[]>;
+  /** 워크스페이스의 살아 있는 이용권 기간 전부다. 시작 순이다 — 계정마다 몇 줄 안 된다. */
+  listPassPeriods(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly AccountPassPeriod[]>;
+  /**
+   * 워크스페이스의 학습 지정 이력 전부다(닫힌 줄 포함, 지정 시각 순). 장부가 지난 달의 값 받는 업체를 그 달 기준으로 되짚는 데 쓴다 —
+   * 지금 지정만 읽으면 지정을 바꾸는 순간 지난 장부가 뒤집힌다(#628).
+   */
+  listDesignationPeriods(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly LearnedFirmDesignationPeriod[]>;
 }

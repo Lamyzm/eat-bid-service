@@ -18,6 +18,7 @@ export function HeroSection() {
   return (
     <div className='overflow-hidden bg-surface'>
       <PageFrame
+        width='wide'
         labelledBy='hero-title'
         slot='landing-hero'
         className='items-center gap-12 pt-12 pb-16 md:pt-16 md:pb-24 lg:pt-16 xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] xl:gap-14'
