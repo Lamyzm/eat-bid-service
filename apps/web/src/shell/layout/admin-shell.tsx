@@ -15,7 +15,7 @@ interface AdminShellProps {
 
 /**
  * 업무 틀(`ApplicationShell`)과 따로 둔다. 운영자는 혼자 쓰는 넓은 화면에서 표와 메뉴를 오래 오가므로 왼쪽 메뉴가 맞고, 사장님 화면의
- * 위 머리 메뉴 넷은 바꾸지 않는다. 화면 틀의 가운데 정렬은 업무 틀과 같은 `workspace-layout.css` 한 곳이 정한다.
+ * 위 머리 메뉴 넷은 바꾸지 않는다. 화면 틀의 폭과 왼쪽 정렬은 업무 틀과 같은 `workspace-layout.css` 한 곳이 정한다.
  */
 export function AdminShell({ children, account }: AdminShellProps) {
   return (

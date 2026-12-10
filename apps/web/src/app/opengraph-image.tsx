@@ -4,11 +4,13 @@
  */
 import { ImageResponse } from 'next/og';
 
+import { SHARE_IMAGE } from '@/shell/site/metadata';
 import { BrandMarkImage } from '@/shell/theme/brand-mark-image';
 import { BRAND_MARK_COLORS } from '@/shell/theme/meta-theme-color';
 
-export const alt = 'eatbid';
-export const size = { width: 1200, height: 630 };
+// 공개 화면의 메타데이터가 이 그림을 주소로 다시 적으므로 크기·대체 글은 한 곳(SHARE_IMAGE)에서 읽는다.
+export const alt = SHARE_IMAGE.alt;
+export const size = { width: SHARE_IMAGE.width, height: SHARE_IMAGE.height };
 export const contentType = 'image/png';
 
 export default function OpengraphImage() {

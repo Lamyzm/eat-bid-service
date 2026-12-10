@@ -44,7 +44,8 @@ export const auctionLedgerOwnBidSchema = z.strictObject({
 
 /**
  * eatbid 값 칸이다. 값은 그 공고의 개찰 달보다 먼저 계산해 둔 학습 맞춤 값이다(ADR 0076). 값이 없을 때의 까닭은 둘뿐이다 —
- * `outside-pass`는 그 개찰 달에 이 사업장이 이용권(학습 맞춤 켜짐) 밖이었다는 뜻이고, `not-computed`는 이용권 안이었지만 그
+ * `outside-pass`는 그 개찰 달에 이 사업장이 계정의 이용권 기간 밖이었거나, 이용권 안이어도 그 계정의 값 받는
+ * 업체가 아니었다는 뜻이고(ADR 0090 결정 10), `not-computed`는 이용권 안이었지만 그
  * 공고에 계산한 값이 없다는 뜻이다(하한율 90이 아님·기초금액 미관측·값 줄 없음·공고 입력이 바뀜). 화면 낱말 `입금 확인 전`·`계산 전`과
  * 일대일이다(docs/product/ui-words.md).
  */
