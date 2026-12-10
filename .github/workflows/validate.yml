@@ -2,6 +2,9 @@ name: 변경 검증
 
 on:
   pull_request:
+  # ADR 0112: GitHub merge queue는 큐 가지(`gh-readonly-queue/...`)의 병합 결과에 같은 required check를 요구하고, 그 회차는
+  # 이 이벤트로만 뜬다. 큐를 켜지 않은 지금은 아무 회차도 띄우지 않는다. 큐를 켜는 날 workflow를 고치지 않게 미리 둔다.
+  merge_group:
   push:
     branches: [main]
   workflow_dispatch:
@@ -168,10 +171,17 @@ jobs:
           node-version: '24.20.0'
       - id: judge
         name: 바뀐 경로로 판정
+        env:
+          # merge queue 회차의 큐 base다(ADR 0112). 다른 이벤트에서는 비어 있다.
+          QUEUE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             git diff --name-only HEAD^1 HEAD | node tools/agent-workflow/delivery-paths.mjs
+          elif [ "$GITHUB_EVENT_NAME" = "merge_group" ]; then
+            # 큐 커밋은 앞선 PR들 위에 쌓이므로 첫 부모가 아니라 큐 base와 비교해야 이 묶음 전체가 바꾼 경로가 나온다.
+            git fetch --no-tags --depth=1 origin "$QUEUE_BASE_SHA"
+            git diff --name-only "$QUEUE_BASE_SHA" HEAD | node tools/agent-workflow/delivery-paths.mjs
           else
             node tools/agent-workflow/delivery-paths.mjs < /dev/null
           fi
