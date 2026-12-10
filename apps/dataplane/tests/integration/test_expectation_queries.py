@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import datetime, timedelta
+from uuid import uuid4
 from zoneinfo import ZoneInfo
+
+import psycopg
 
 from eatbid.monitoring.expectations import (
     EXPECTATIONS,
@@ -94,3 +99,141 @@ def test_모든_기대_질의가_빈_스키마에서도_실행된다(
     assert [
         violation.key for violation in violations if "check-failed" in violation.key
     ] == []
+
+
+def _발행_회차(cursor, *, mode: str, started_at: datetime, count: int) -> str:
+    run_id = str(uuid4())
+    cursor.execute(
+        """
+        insert into ingest.run (run_id, mode, status, build_sha, parser_version, started_at, ended_at,
+                                expected_count, captured_count, published_count)
+        values (%s, %s, 'published', %s, 'eat-v3', %s, %s, %s, %s, %s)
+        """,
+        (
+            run_id,
+            mode,
+            "c" * 40,
+            started_at,
+            started_at + timedelta(minutes=1),
+            count,
+            count,
+            count,
+        ),
+    )
+    return run_id
+
+
+@contextmanager
+def _되돌리는_연결(
+    migrated_db: MigratedDatabase,
+) -> Iterator[psycopg.Connection[tuple[object, ...]]]:
+    """시험 DB는 세션 공유라 넣은 행을 남기면 빈 표를 가정한 시험이 깨진다. 끝에 늘 되돌린다."""
+    with migrated_db.connect() as connection:
+        try:
+            yield connection
+        finally:
+            connection.rollback()
+
+
+def _판정(connection, key: str) -> list[str]:
+    """같은 연결의 커밋 안 한 행을 읽는다."""
+    expectation = _기대(key)
+
+    def run_query(sql: str, parameters: dict[str, object]) -> list[dict[str, object]]:
+        with connection.cursor() as cursor:
+            cursor.execute(sql, parameters)
+            columns = [column.name for column in cursor.description or ()]
+            return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
+
+    return [violation.key for violation in evaluate(run_query, (expectation,))]
+
+
+def test_0건_발행_기대는_늘_공고를_내던_모드의_마지막_회차가_0건일_때만_연다(
+    migrated_db: MigratedDatabase,
+) -> None:
+    """poll-results의 0건은 정상이라 열지 않고, daily-reconcile은 다음 생산적 발행이 오면 닫힌다(#549)."""
+    지금 = datetime.now(SEOUL)
+    with _되돌리는_연결(migrated_db) as connection:
+        with connection.cursor() as cursor:
+            _발행_회차(
+                cursor,
+                mode="daily-reconcile",
+                started_at=지금 - timedelta(days=2),
+                count=700,
+            )
+            _발행_회차(
+                cursor,
+                mode="daily-reconcile",
+                started_at=지금 - timedelta(days=1),
+                count=0,
+            )
+            _발행_회차(
+                cursor,
+                mode="poll-results",
+                started_at=지금 - timedelta(hours=1),
+                count=0,
+            )
+            _발행_회차(
+                cursor, mode="replay", started_at=지금 - timedelta(hours=3), count=1800
+            )
+        assert _판정(connection, "zero-yield-run") == ["zero-yield-run:daily-reconcile"]
+
+        with connection.cursor() as cursor:
+            _발행_회차(
+                cursor,
+                mode="daily-reconcile",
+                started_at=지금 - timedelta(minutes=5),
+                count=650,
+            )
+        assert _판정(connection, "zero-yield-run") == []
+
+
+def test_실제_수집_신선도_기대는_회차가_돌았는데_공고가_안_나올_때만_연다(
+    migrated_db: MigratedDatabase,
+) -> None:
+    """회차 자체가 없는 공백은 capture-freshness 몫이라, 빈 회차가 min_runs번 돌아야 연다(#549).
+
+    영업시간 판정은 now()에 걸려 있으므로 capture-freshness 시험처럼 기대값을 파이썬 시계에서 계산한다.
+    """
+    expectation = _기대("capture-productive-freshness")
+    지금 = datetime.now(SEOUL)
+    창_안 = 지금.isoweekday() <= 5 and (
+        int(expectation.parameters["window_start_hour"])
+        <= 지금.hour
+        <= int(expectation.parameters["window_end_hour"])
+    )
+    with _되돌리는_연결(migrated_db) as connection:
+        with connection.cursor() as cursor:
+            _발행_회차(
+                cursor,
+                mode="poll-open",
+                started_at=지금 - timedelta(minutes=90),
+                count=12,
+            )
+            for 분 in (40, 30):
+                _발행_회차(
+                    cursor,
+                    mode="poll-open",
+                    started_at=지금 - timedelta(minutes=분),
+                    count=0,
+                )
+        # 빈 회차 둘은 아직 문턱 밑이다.
+        assert _판정(connection, "capture-productive-freshness") == []
+
+        with connection.cursor() as cursor:
+            _발행_회차(
+                cursor,
+                mode="poll-open",
+                started_at=지금 - timedelta(minutes=20),
+                count=0,
+            )
+        assert bool(_판정(connection, "capture-productive-freshness")) is 창_안
+
+        with connection.cursor() as cursor:
+            _발행_회차(
+                cursor,
+                mode="poll-open",
+                started_at=지금 - timedelta(minutes=10),
+                count=3,
+            )
+        assert _판정(connection, "capture-productive-freshness") == []
