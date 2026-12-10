@@ -18,17 +18,20 @@
 ## Decision
 
 1. **postgres가 느린 질의의 계획을 스스로 남긴다.** `shared_preload_libraries=pg_stat_statements,auto_explain`을 켜고 아래
-   값을 둔다. 경계 3초는 Web이 서버 응답을 기다리는 한도와 같다.
+   값을 둔다. 경계 3초는 Web의 가벼운 개인 조회 예산(`privateServerRead`)과 같다. 무거운 계산 조회는 15초 예산이라 3초에
+   바로 죽지는 않지만, 화면이 죽기 전에 알리려고 가벼운 쪽에 맞춘다.
 
    | 설정 | 값 | 이유 |
    |---|---|---|
-   | `log_min_duration_statement` | 3s | 문장과 매개변수가 로그에 남는다 |
+   | `log_min_duration_statement` | 3s | 느린 문장이 로그에 남는다 |
    | `auto_explain.log_min_duration` | 3s | 같은 문장의 실행 계획이 남는다 |
    | `auto_explain.log_analyze` | on | 추정이 아니라 실제 행 수를 남긴다 |
    | `auto_explain.log_timing` | off | 공식 문서가 경고하는 큰 비용은 노드마다 시계를 읽는 일이다. 실제 행 수와 버퍼는 남는다 |
    | `auto_explain.log_buffers` | on | 캐시 적중과 디스크 읽기(`shared hit`/`read`)를 가른다. 2026-09-19 꼴의 원인이 여기서 보인다 |
    | `auto_explain.sample_rate` | 1 | 느린 질의는 드물다. 놓치면 다시 손으로 EXPLAIN을 돌려야 한다 |
    | `log_line_prefix` | `%m [%p] %q%u@%d app=%a ` | 느린 줄이 서버 요청인지, 수집이나 백업인지 역할과 application_name으로 가른다 |
+   | `log_parameter_max_length`, `auto_explain.log_parameter_max_length` | 0 | 매개변수 값(세션 토큰·이메일이 실릴 수 있다)을 로그에 남기지 않는다 |
+   | `pg_stat_statements.track_utility` | off | `ALTER ROLE ... PASSWORD` 같은 utility 문장은 자리표시 없이 글 그대로 모이므로 모으지 않는다 |
 
    `log_analyze`는 표본이 된 **모든** 문장에 계측을 건다. 느린지 알기 전에 걸어야 해서다. 그래서 비용이 큰 시계 읽기만
    끄고 표본은 다 받는다. 운영 오버헤드가 재어지면 `sample_rate`부터 내린다.
@@ -63,7 +66,11 @@
      다시 울린다.
    - **창 계산**: `pg_stat_statements`는 누적값만 준다. 그래서 질의마다 직전 누적값과 판정을
      `monitoring.statement_watch`(질의당 한 행, 덮어씀)에 두고 차이로 창 평균을 얻는다.
-   - **해소 조건**: 호출이 없던 창은 직전 판정을 잇는다. 다시 불려 빨라져야 해소된다.
+   - **해소 조건**: 호출이 없던 창은 직전 판정을 잇는다. 다시 불려 빨라져야 해소된다. 다만 마지막 호출 뒤 24시간 불리지
+     않은 질의는 잇지 않는다. 질의 글을 고쳐 배포하면 queryid가 바뀌어 옛 질의는 다시 불리지 않으므로, 잇기만 하면 위반이
+     영원히 열린다. 그래서 표에 마지막 호출 회차 시각(`called_at`)을 둔다.
+   - **권한 사전검사**: 감시 역할에 `pg_read_all_stats`가 없으면 남의 행의 queryid가 오류 없이 비어 0건으로 보인다. 그래서
+     먼저 권한을 묻고 없으면 검사 실패(`slow-statement:check-failed`)로 올린다.
    - **보지 않는 것**: dataplane·백업의 일괄 질의는 원래 길어서 알림으로 올리지 않는다. 로그와 대시보드에는 남는다.
 
 7. **Grafana에 `eatbid DB 느린 질의` 대시보드를 둔다.** 다음 다섯을 `eatbid_grafana`로 읽는다.
@@ -78,14 +85,24 @@
 - 이 변경을 처음 반영하는 동기화에서 postgres가 재시작한다(Recreate). 라이브러리는 서버 시작 때만 실린다. 재시작 뒤에는
   `shared_buffers`가 비어 있어 한동안 캐시 밖 읽기가 늘고, 이 기대가 그 사이에 울릴 수 있다.
 - 같은 재시작에 DB 메모리 증설을 함께 싣는다(#578): `shared_buffers` 2GB→6GB(VM 23.5GiB의 25%), `effective_cache_size`
-  6GB→14GB, postgres 파드 `requests.memory` 3Gi→8Gi. 재시작을 두 번 하지 않으려는 묶음이며 근거는 `infra/base/app.yaml`
-  주석과 #578 실측(올해 투찰 표 9.5GB, 캐시 밖 읽기 7~28배)이다.
+  6GB→14GB, postgres 파드 `requests.memory` 3Gi→10Gi. 재시작을 두 번 하지 않으려는 묶음이며 근거는 `infra/base/app.yaml`
+  주석과 #578 실측(올해 투찰 표 9.5GB, 캐시 밖 읽기 7~28배)이다. 요청을 더 올리지 못하는 까닭은 학습 Workflow(요청 8Gi)가
+  같은 노드에 함께 올라가야 해서다.
+- 재시작 위험. 파드 종료 유예는 기본 30초이고 postgres 기본 종료(smart)는 연결이 다 끊길 때까지 기다리므로, 그 안에 끝나지
+  않으면 SIGKILL 뒤 crash recovery로 다시 뜬다. 데이터는 잃지 않지만 재시작이 길어진다. 돌던 백업·백필·mart 빌드는 끊기고 다음
+  예약에서 다시 돈다. 재시작은 백업(:05~:36)과 mart 빌드를 피한 시각에 한다.
 - 운영 배포 전에 superuser가 bootstrap SQL을 한 번 실행해야 한다(`infra/product/secret-contract.md`). 마이그레이션이 든
-  병합이라 자동 릴리스는 어차피 보류된다(ADR 0081). 그래서 그 릴리스를 내는 사람이 이 단계를 함께 한다.
+  병합이라 자동 릴리스는 어차피 보류된다(ADR 0091 — 새 extension을 만드는 마이그레이션은 사람에게 간다). 그래서 그 릴리스를
+  내는 사람이 이 단계를 함께 한다.
 - `monitoring.statement_watch`는 지우지 않는다. 감시 역할에는 monitoring 삭제 권한이 없다. 행 수는 API 질의 종류만큼이고
   `pg_stat_statements.max`(5000)를 넘지 않는다. 배포로 질의 글이 바뀌면 옛 queryid 행이 남지만 커지는 속도는 느리다.
-- 로그에 매개변수 값이 남는다(`log_min_duration_statement`의 DETAIL). 대상은 3초 넘은 문장뿐이다. 로그는 내부 전용
-  OpenObserve에 14일 보존된다.
+- 로그에 매개변수 값은 남지 않는다. 재현 EXPLAIN에 값이 필요하면 사람이 고른다. 문장 글과 계획은 내부 전용 OpenObserve에
+  14일 보존된다.
+- API 연결의 `statement_timeout` 16초로 취소된 질의는 `pg_stat_statements`에도 `auto_explain` 계획에도 남지 않는다(둘 다 끝난
+  문장만 기록한다). 그 질의는 `canceling statement due to statement timeout` ERROR 줄로만 보인다. 감시가 이것을 세는 일은
+  후속이다.
+- `auto_explain.log_analyze`의 계측 비용은 운영에서 재지 않았다. 재시작 전후 같은 시간대의 API 응답 시간과 `pg_stat_statements`
+  평균을 비교해 잰다. 늘었으면 `sample_rate`부터 내린다.
 - CloudNativePG로 옮기면([ADR 0085](0085-postgres-on-cloudnativepg.md), Proposed) 이 설정은 Cluster의 `postgresql.parameters`와 `shared_preload_libraries`로 옮겨진다.
   판정·알림·대시보드는 그대로 쓴다.
 

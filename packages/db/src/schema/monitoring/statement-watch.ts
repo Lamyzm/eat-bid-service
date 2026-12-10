@@ -7,6 +7,10 @@
  *
  * 왜 판정(`slow`)도 남기는가: 화면 하나가 한 시간에 한 번 불리면 대부분의 창에서 호출이 0이다. 그때 "느리지 않음"으로
  * 보면 위반이 열렸다 닫혔다를 되풀이하며 해소 알림이 거짓말을 한다. 호출이 없던 창은 직전 판정을 잇는다.
+ *
+ * 왜 `called_at`이 따로 있는가: 질의 글을 고쳐 배포하면 queryid가 바뀌어 옛 질의는 다시 불리지 않는다. 판정을
+ * 무한히 이으면 고친 질의의 위반이 영원히 열려 60분마다 울린다. 마지막으로 호출이 있던 회차 시각을 남겨 그 뒤
+ * 오래(24시간) 불리지 않은 질의는 판정을 잇지 않는다. `observed_at`은 회차마다 바뀌므로 이 구분을 못 한다.
  */
 import { sql } from "drizzle-orm";
 import { bigint, boolean, check, doublePrecision, primaryKey, timestamp } from "drizzle-orm/pg-core";
@@ -24,6 +28,7 @@ export const monitoringStatementWatch = monitoringSchema.table(
     totalExecMs: doublePrecision("total_exec_ms").notNull(),
     slow: boolean("slow").notNull(),
     observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
+    calledAt: timestamp("called_at", { withTimezone: true }).notNull(),
   },
   (table) => [
     primaryKey({ name: "monitoring_statement_watch_pkey", columns: [table.roleOid, table.queryId] }),

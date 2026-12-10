@@ -18,6 +18,7 @@ CREATE TABLE "monitoring"."statement_watch" (
 	"total_exec_ms" double precision NOT NULL,
 	"slow" boolean NOT NULL,
 	"observed_at" timestamp with time zone NOT NULL,
+	"called_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "monitoring_statement_watch_pkey" PRIMARY KEY("role_oid","query_id"),
 	CONSTRAINT "monitoring_statement_watch_counts_nonnegative" CHECK ("calls" >= 0 and "total_exec_ms" >= 0)
 );

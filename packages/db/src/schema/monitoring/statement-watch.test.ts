@@ -3,7 +3,7 @@ import { getTableConfig } from "drizzle-orm/pg-core";
 import { monitoringStatementWatch } from "./statement-watch";
 import { checkNames, columnNames, columnNullability, migrationSql } from "../mart/table-config.fixture";
 
-const statementWatchMigration = "20261210115254_monitoring_statement_watch";
+const statementWatchMigration = "20261210121211_monitoring_statement_watch";
 
 describe("monitoring.statement_watch 스키마", () => {
   test("느린 질의 기준값은 역할 oid와 queryid로 질의당 한 행이다", () => {
@@ -21,6 +21,7 @@ describe("monitoring.statement_watch 스키마", () => {
       "total_exec_ms",
       "slow",
       "observed_at",
+      "called_at",
     ]);
     expect(Object.values(columnNullability(monitoringStatementWatch)).every((notNull) => notNull === true)).toBe(true);
     expect(checkNames(monitoringStatementWatch)).toContain("monitoring_statement_watch_counts_nonnegative");

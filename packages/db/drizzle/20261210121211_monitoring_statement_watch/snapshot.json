@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "b0c3e771-358f-46ca-b9d4-97c6369e6752",
+  "id": "80692e15-2a35-437e-a042-df441993877f",
   "prevIds": [
     "dbddc4f1-8588-453d-8e8f-01890aaa842c"
   ],
@@ -9926,6 +9926,19 @@
       "generated": null,
       "identity": null,
       "name": "observed_at",
+      "entityType": "columns",
+      "schema": "monitoring",
+      "table": "statement_watch"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "called_at",
       "entityType": "columns",
       "schema": "monitoring",
       "table": "statement_watch"
