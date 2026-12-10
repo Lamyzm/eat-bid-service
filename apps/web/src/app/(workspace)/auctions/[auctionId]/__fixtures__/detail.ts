@@ -1,7 +1,9 @@
 // 공고 상세 시험이 함께 쓰는 공고·명단·개찰 전 값 표본이다. 숫자와 업체 이름은 합성 값이며 실측이 아니다.
 import {
+  auctionItemCellsV1ResponseSchema,
   auctionRosterV1ResponseSchema,
   auctionV1ResponseSchema,
+  type AuctionItemCellsV1Response,
   type AuctionRosterV1Response,
   type AuctionV1Response
 } from '@eatbid/contracts/api/v1/auctions';
@@ -176,4 +178,78 @@ export function learnedValue(rate: string, amount: string): BusinessBidValueRead
       }
     }
   } as BusinessBidValueRead;
+}
+
+const cellRate = (value: string) => ({ value, unit: 'percentage-points' as const });
+const cellStatistics = (amount: string, bidders: number | null) => ({
+  medianBaseAmount: { amount, currency: 'KRW' as const },
+  medianBidderCount: bidders
+});
+const 김해 = { codeValueId: '15653', code: '15653', scheme: 'eat:eligibility-area', label: '경남/김해시' };
+const 양산 = { codeValueId: '15670', code: '15670', scheme: 'eat:eligibility-area', label: '경남/양산시' };
+
+/** 김해 참가제한지역·육류 공고의 칸 요약이다. 육류 칸은 가운데 값이 있고, 육류와 가금류 칸은 공고가 적어 가운데 값이 없다. */
+export function itemCells(
+  input: {
+    readonly ownStatistics?: boolean;
+    readonly areaId?: string;
+    readonly schoolRounds?: number | null;
+    readonly schoolPriorRounds?: number;
+  } = {}
+): AuctionItemCellsV1Response {
+  const area = input.areaId === '15670' ? 양산 : 김해;
+  const schoolRounds = input.schoolRounds === undefined ? 14 : input.schoolRounds;
+  return auctionItemCellsV1ResponseSchema.parse({
+    organization:
+      schoolRounds === null
+        ? null
+        : {
+            period: { from: '2025-12-01', to: '2026-11-30' },
+            counts: {
+              roundCount: schoolRounds,
+              statistics: schoolRounds < 5 ? null : cellStatistics('2659000.00', 4)
+            },
+            priorRoundCount: input.schoolPriorRounds ?? schoolRounds
+          },
+    result: {
+      kind: 'cells',
+      area,
+      areas: [김해, 양산],
+      floorRate: cellRate('90.000'),
+      period: { from: '2026-09-01', to: '2026-11-30' },
+      auctionItems: { kind: 'items', items: ['육류'] },
+      cells: [
+        {
+          items: { kind: 'items', items: ['육류'] },
+          matchesAuction: true,
+          roundCount: input.ownStatistics === false ? 4 : 112,
+          statistics: input.ownStatistics === false ? null : cellStatistics('10074500.00', 68)
+        },
+        {
+          items: { kind: 'no-item-restriction' },
+          matchesAuction: false,
+          roundCount: 81,
+          statistics: cellStatistics('8641900.00', 69)
+        },
+        {
+          items: { kind: 'items', items: ['육류', '가금류'] },
+          matchesAuction: false,
+          roundCount: 3,
+          statistics: null
+        }
+      ],
+      areaTotal: { roundCount: 198, statistics: cellStatistics('9808480.00', 68) },
+      unknownItemRoundCount: 2
+    },
+    meta: {
+      build: {
+        buildId: '629',
+        sourceReleaseId: null,
+        calcVersion: 'r13',
+        computedAt: '2026-12-09T11:40:05Z',
+        coverage: 'complete',
+        regionScheme: null
+      }
+    }
+  });
 }

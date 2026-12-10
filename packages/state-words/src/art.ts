@@ -28,6 +28,7 @@ export type ArtKey =
   | "business-checking-some"
   | "other-owner"
   | "firm-unobserved"
+  | "school-first-auction"
   | "eatbid-sign-in"
   | "eatbid-setup"
   | "eatbid-forbidden"

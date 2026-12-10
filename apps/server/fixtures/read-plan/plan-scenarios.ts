@@ -27,6 +27,7 @@ import { DrizzleAuctionRosterReader } from "../../src/modules/procurement/infras
 import { DrizzleBidReviewReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-bid-review-reader";
 import { DrizzleEligibilityAreaReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-eligibility-area-reader";
 import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
+import { DrizzleItemCellReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
 import { DrizzleLearnedPickReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
 import { DrizzleMarketRoundReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-market-round-reader";
 import { DrizzleMorningHabitReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-morning-habit-reader";
@@ -118,6 +119,29 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "공고 명단",
     run: ({ database, samples }) =>
       new DrizzleAuctionRosterReader(database).find({ auctionId: auctionId(samples.auctionAttemptId), revisionId: null }),
+  },
+  {
+    reader: procurement("drizzle-item-cell-reader.ts"),
+    name: "공고 상세 — 비슷한 공고(학교 12달·같은 지역 석 달 품목 칸)",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleItemCellReader(database);
+      await reader.findAnchor(samples.auctionAttemptId);
+      const cells = windowBefore(samples, 90);
+      await reader.tally({
+        from: cells.openedFrom,
+        before: cells.openedBefore,
+        floorRate: floorRateOf(samples),
+        areaCodeValueId: samples.eligibilityAreaCodeValueId,
+      });
+      const school = windowBefore(samples, 365);
+      await reader.tallyOrganization({
+        organizationId: samples.organizationId,
+        from: school.openedFrom,
+        before: school.openedBefore,
+        earlierThan: samples.anchor,
+      });
+      await reader.activeLineage();
+    },
   },
   {
     reader: procurement("drizzle-auction-ledger-reader.ts"),

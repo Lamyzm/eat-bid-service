@@ -34,6 +34,7 @@ export interface CustomerStateFacts {
   "business.checking-some": { readonly businesses: readonly string[] };
   "business.other-owner": undefined;
   "firm.unobserved": undefined;
+  "school.first-auction": undefined;
   "eatbid.sign-in": undefined;
   "eatbid.setup": undefined;
   "eatbid.forbidden": undefined;
@@ -104,6 +105,8 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   "business.checking-some": entry("business.checking-some", { weight: "cell", title: ({ businesses }) => `사업장 ${businesses.length}곳은 확인 중이에요`, detail: ({ businesses }) => [businesses.join(" · "), "담당자가 연락드릴게요"], art: "business-checking-some", motion: "none", tone: "neutral" }),
   "business.other-owner": entry("business.other-owner", { weight: "block", title: "이 사업장 값은 다른 계정에서 받고 있어요", lines: ["contact"], art: "other-owner", motion: "once", tone: "neutral" }),
   "firm.unobserved": entry("firm.unobserved", { weight: "block", title: "이 사업자번호의 투찰 기록을 아직 못 찾았어요", actions: [{ kind: "register", label: "번호 다시 넣기" }], lines: ["contact"], art: "firm-unobserved", motion: "once", tone: "neutral" }),
+  // 학교 기록이 없어도 상세 분석을 접지 않는다 — 비워 두는 대신 첫 공고라는 사실을 말하고, 아래 칸·지역 층이 판을 잇는다(#499).
+  "school.first-auction": entry("school.first-auction", { weight: "cell", label: "첫 공고", title: "이 학교 첫 공고예요", art: "school-first-auction", motion: "none", tone: "neutral" }),
   "eatbid.sign-in": entry("eatbid.sign-in", { weight: "block", title: "eatbid 로그인이 필요해요", actions: [{ kind: "sign-in", label: "eatbid 로그인" }], art: "eatbid-sign-in", motion: "none", tone: "brand" }),
   "eatbid.setup": entry("eatbid.setup", { weight: "block", title: "사이트에서 처음 설정을 해 주세요", actions: [{ kind: "open-site", label: "사이트에서 처음 설정" }], art: "eatbid-setup", motion: "none", tone: "brand" }),
   // HTTP 403(세션·소유 문제)이다. 이용권 상태와 합치면 이용권 있는 고객에게 이용권 글이 뜬다(§3.1).

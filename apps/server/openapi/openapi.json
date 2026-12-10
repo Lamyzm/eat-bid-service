@@ -1925,6 +1925,134 @@
         ],
         "type": "string"
       },
+      "AuctionItemCell": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "$ref": "#/components/schemas/ItemCellItems"
+          },
+          "matchesAuction": {
+            "type": "boolean"
+          },
+          "roundCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "statistics": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ItemCellStatistics"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "roundCount",
+          "statistics",
+          "items",
+          "matchesAuction"
+        ],
+        "type": "object"
+      },
+      "AuctionItemCells": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/CodeReference"
+          },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/CodeReference"
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "type": "array"
+          },
+          "areaTotal": {
+            "$ref": "#/components/schemas/ItemCellCounts"
+          },
+          "auctionItems": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ItemCellItems"
+              }
+            ],
+            "nullable": true
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/AuctionItemCell"
+            },
+            "maxItems": 256,
+            "type": "array"
+          },
+          "floorRate": {
+            "$ref": "#/components/schemas/BidRate"
+          },
+          "kind": {
+            "enum": [
+              "cells"
+            ],
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/AnalysisPeriod"
+          },
+          "unknownItemRoundCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "kind",
+          "area",
+          "areas",
+          "floorRate",
+          "period",
+          "auctionItems",
+          "cells",
+          "areaTotal",
+          "unknownItemRoundCount"
+        ],
+        "type": "object"
+      },
+      "AuctionItemCellsResult": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/AuctionItemCells"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "area-unobserved"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "floor-rate-unobserved"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
       "AuctionLatestObservation": {
         "description": "Whether the newest source observation of this auction is reflected in the shown revision, or was excluded from publication (ADR 0061).",
         "oneOf": [
@@ -5028,6 +5156,95 @@
         ],
         "type": "object"
       },
+      "EatbidApiV1AuctionItemCells": {
+        "additionalProperties": false,
+        "properties": {
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "build": {
+                "additionalProperties": false,
+                "properties": {
+                  "buildId": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/PositiveBigintText"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "calcVersion": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "computedAt": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "coverage": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/MartCoverage"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "regionScheme": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "sourceReleaseId": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/SourceReleaseIdText"
+                      }
+                    ],
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "buildId",
+                  "sourceReleaseId",
+                  "calcVersion",
+                  "computedAt",
+                  "coverage",
+                  "regionScheme"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "build"
+            ],
+            "type": "object"
+          },
+          "organization": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ItemCellOrganizationLayer"
+              }
+            ],
+            "nullable": true
+          },
+          "result": {
+            "$ref": "#/components/schemas/AuctionItemCellsResult"
+          }
+        },
+        "required": [
+          "organization",
+          "result",
+          "meta"
+        ],
+        "type": "object"
+      },
       "EatbidApiV1FloorLineRegions": {
         "additionalProperties": false,
         "properties": {
@@ -6105,6 +6322,112 @@
         "maxLength": 35,
         "pattern": "^(?:(?:[0-9][0-9][2468][048]|[0-9][0-9][13579][26]|[0-9][0-9]0[48]|[02468][048]00|[13579][26]00)-02-29|[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|(?:02)-(?:0[1-9]|1[0-9]|2[0-8])))T(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{0,8}[1-9])?(?:Z))$",
         "type": "string"
+      },
+      "ItemCellCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "roundCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "statistics": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ItemCellStatistics"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "roundCount",
+          "statistics"
+        ],
+        "type": "object"
+      },
+      "ItemCellItems": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/AuctionItemAtom"
+                },
+                "maxItems": 8,
+                "minItems": 1,
+                "type": "array"
+              },
+              "kind": {
+                "enum": [
+                  "items"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "items"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "no-item-restriction"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "ItemCellOrganizationLayer": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ItemCellCounts"
+          },
+          "period": {
+            "$ref": "#/components/schemas/AnalysisPeriod"
+          },
+          "priorRoundCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "period",
+          "counts",
+          "priorRoundCount"
+        ],
+        "type": "object"
+      },
+      "ItemCellStatistics": {
+        "additionalProperties": false,
+        "properties": {
+          "medianBaseAmount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "medianBidderCount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "medianBaseAmount",
+          "medianBidderCount"
+        ],
+        "type": "object"
       },
       "KstDateText": {
         "description": "Canonical KST calendar date text as YYYY-MM-DD; the day boundary is Asia/Seoul.",
@@ -12694,6 +13017,99 @@
           }
         },
         "summary": "공고 회차의 추천 투찰가를 규칙 버전·검증 표본과 함께 조회한다",
+        "tags": [
+          "공고와 분석"
+        ]
+      }
+    },
+    "/api/v1/auctions/{auctionId}/item-cells": {
+      "get": {
+        "operationId": "getAuctionItemCells",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for an auction ID stored as a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "auctionId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AuctionId"
+            }
+          },
+          {
+            "in": "query",
+            "name": "area",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EatbidApiV1AuctionItemCells"
+                }
+              }
+            },
+            "description": "학교 층과 칸 요약, 또는 칸을 정할 수 없는 사유"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "공고 ID가 유효하지 않거나 고른 지역이 이 공고의 참가제한지역이 아님"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "공고를 찾을 수 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스를 사용할 수 없음"
+          }
+        },
+        "summary": "공고의 비교 층(학교 직전 12달, 같은 참가제한지역·하한율 직전 석 달 공고를 품목 원자 집합으로 나눈 칸)의 공고 수·참여·기초금액을 조회한다",
         "tags": [
           "공고와 분석"
         ]

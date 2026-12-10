@@ -44,6 +44,9 @@ import type { AnalysisDistributionReader } from "./application/analysis-distribu
 import { FindFloorLineRegions, FindFloorLines } from "./application/find-floor-lines";
 import type { FloorLineReader } from "./application/floor-line-reader";
 import { FloorLinesController } from "./presentation/http/floor-lines.controller";
+import { FindAuctionItemCells } from "./application/find-auction-item-cells";
+import type { ItemCellReader } from "./application/item-cell-reader";
+import { AuctionItemCellsController } from "./presentation/http/auction-item-cells.controller";
 import { FindMyFloorBids } from "./application/find-my-floor-bids";
 import { FindMyFloorRegion } from "./application/find-my-floor-region";
 import type { MyFloorBidReader, MyFloorRegionReader } from "./application/my-floor-bid-reader";
@@ -80,6 +83,7 @@ import {
   ANALYSIS_DISTRIBUTION_READER,
   ANALYSIS_TIME_SERIES_READER,
   FLOOR_LINE_READER,
+  ITEM_CELL_READER,
   MY_FLOOR_BID_READER,
   AUCTION_READER,
   LEARNED_PICK_READER,
@@ -219,6 +223,13 @@ const findFloorLinesProvider = {
   provide: FindFloorLines,
   inject: [FLOOR_LINE_READER, ANALYSIS_TIME_SERIES_READER],
   useFactory: (reader: FloorLineReader, axes: AnalysisTimeSeriesReader) => new FindFloorLines(reader, axes),
+};
+
+/** 공고 칸 요약은 기준 달을 공고의 개찰 달로 정하고, 개찰 시각을 모를 때만 주입된 clock의 달을 쓴다(AGENTS 17). */
+const findAuctionItemCellsProvider = {
+  provide: FindAuctionItemCells,
+  inject: [ITEM_CELL_READER, CLOCK],
+  useFactory: (reader: ItemCellReader, clock: Clock) => new FindAuctionItemCells(reader, clock),
 };
 
 const findFloorLineRegionsProvider = {
@@ -410,6 +421,7 @@ const findMyBidObservationsProvider = {
     MyFloorBidsController,
     MyFloorRegionController,
     AuctionBidPositionController,
+    AuctionItemCellsController,
     AuctionController,
     AuctionRosterController,
     EligibilityAreaController,
@@ -442,6 +454,7 @@ const findMyBidObservationsProvider = {
     findAnalysisDistributionProvider,
     findFloorLinesProvider,
     findFloorLineRegionsProvider,
+    findAuctionItemCellsProvider,
     findMyFloorBidsProvider,
     findMyFloorRegionProvider,
     listOpenAuctionsProvider,
