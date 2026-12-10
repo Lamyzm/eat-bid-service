@@ -271,6 +271,41 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         key_columns=("mart_name",),
     ),
     Expectation(
+        key="value-check-target-waiting",
+        title="운영자가 넣은 확인 대상이 30분 안에 성적에 오른다",
+        what="운영자가 넣은 확인 대상 업체의 지난 12달 성적이 30분 넘게 계산되지 않았습니다",
+        impact="운영 성적 화면에 그 업체가 대기·계산 중·실패로만 보이고 숫자가 나오지 않습니다",
+        runbook="docs/operations/value-check-replay.md#대기-줄이-30분-넘게-남을-때",
+        # 재생 예약은 5분마다 대기 줄 하나를 집고 한 업체 재생은 몇 분이면 끝난다(ADR 0090 결정 8). 30분이 지나도 활성 성적에
+        # 없으면 예약이 멈췄거나(mart 자물쇠를 오래 못 잡음), 계산이 실패했거나, 앞 줄이 밀린 것이다. 마지막 계산 build의 상태를
+        # 함께 실어 셋을 가른다. 실패한 대상은 다시 집지 않으므로 운영자가 빼고 다시 넣을 때까지 열려 있는 것이 맞다.
+        sql="""
+            with active as (
+              select s.value_check_target_id
+                from mart.value_model_score_target s
+                join mart.build b on b.build_id = s.build_id
+               where b.mart_name = 'value_model_score' and b.status = 'active'
+            ),
+            last_run as (
+              select distinct on (s.value_check_target_id) s.value_check_target_id, b.status
+                from mart.value_model_score_target s
+                join mart.build b on b.build_id = s.build_id
+               where s.computed_in_build_id = s.build_id
+               order by s.value_check_target_id, s.build_id desc
+            )
+            select t.value_check_target_id, t.supplier_party_id, t.added_at,
+                   coalesce(r.status, 'never-picked') as last_run_status
+              from app.value_check_target t
+              left join last_run r on r.value_check_target_id = t.value_check_target_id
+             where t.removed_at is null
+               and t.added_at < now() - interval '30 minutes'
+               and not exists (select 1 from active a where a.value_check_target_id = t.value_check_target_id)
+             order by t.added_at
+        """,
+        parameters={},
+        key_columns=("value_check_target_id",),
+    ),
+    Expectation(
         key="failed-publication-window",
         title="발행이 실패한 백필 창이 replay를 기다리고 있다",
         what="과거 공고 한 달 치 묶음의 발행이 실패해 다시 돌리기를 기다리고 있습니다",
@@ -531,6 +566,50 @@ EXPECTATIONS: tuple[Expectation, ...] = (
             "grace": "2 hours",
             "replay_deadline": REPLAY_DEADLINE,
         },
+    ),
+    Expectation(
+        key="learned-pick-model-missing",
+        title="그달 개찰 학습 맞춤 모형이 4일 09:00 KST까지 활성화됐다",
+        what="이번 달 개찰 공고에 쓸 학습 맞춤 모형이 4일 아침까지 만들어지지 않았습니다",
+        impact=(
+            "이번 달 개찰 공고는 학습 맞춤 값을 받지 못하고 모두 지금 계산식 값으로 물러섭니다. "
+            "모형이 생길 때까지 켜진 업체 전부에 해당합니다"
+        ),
+        runbook="docs/operations/collection-runbook.md#413-그달-학습-맞춤-모형이-없다--learned-pick-model-missing-2026-12-10-284-adr-0076",
+        # ADR 0076 결정 4의 첫째 운영 기대다. 학습 예약은 매달 3일 03:10 KST이고 실행 상한이 6시간이라, 4일 09:00이면
+        # 첫 회차와 손으로 한 번 다시 돌릴 여유가 지났다. 활성 모형 build의 개찰 달이 지금 서울 달이 아니면 위반이다 —
+        # 모형 build는 한 번에 하나만 활성이므로(mart.build 활성 유일성) 지난달 모형이 남아 있어도 위반으로 읽힌다.
+        # `first_month` 앞 달은 보지 않는다. 2026-12는 운영 학습 대신 연구 동결 모형을 손으로 올리는 달이다(2026-12 한시 보완).
+        # 기준 시각 `at`은 운영에서 비워 `now()`를 쓴다. 시험이 시각을 고정하려고 넣는 자리다.
+        # 심각도는 normal이다. 모형이 없어도 서버가 지금 계산식으로 물러서 화면은 비지 않는다. 아침 요약에서 보고 손으로 돌린다.
+        sql="""
+            with base as (
+                select coalesce(%(at)s::timestamptz, now()) as at_time
+            ),
+            month as (
+                select date_trunc('month', base.at_time at time zone 'Asia/Seoul')::date as award_month,
+                       (date_trunc('month', base.at_time at time zone 'Asia/Seoul') + %(due)s::interval)
+                         at time zone 'Asia/Seoul' as due_at,
+                       base.at_time
+                  from base
+            ),
+            active as (
+                select m.award_month_kst, m.trained_by, b.build_id
+                  from mart.learned_pick_model m
+                  join mart.build b on b.build_id = m.build_id
+                 where b.mart_name = 'learned_pick_model' and b.status = 'active'
+            )
+            select month.award_month,
+                   month.due_at,
+                   active.award_month_kst as active_award_month,
+                   active.build_id as active_model_build_id
+              from month
+              left join active on true
+             where month.at_time >= month.due_at
+               and month.award_month >= %(first_month)s::date
+               and active.award_month_kst is distinct from month.award_month
+        """,
+        parameters={"at": None, "due": "3 days 9 hours", "first_month": "2027-01-01"},
     ),
 )
 

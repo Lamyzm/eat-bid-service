@@ -9,3 +9,4 @@ export * from "./exclusion.js";
 export * from "./learned-pick-model.js";
 export * from "./learned-pick-value.js";
 export * from "./learned-pick-value-firm.js";
+export * from "./value-model-score.js";

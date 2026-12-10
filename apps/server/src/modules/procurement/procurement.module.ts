@@ -13,6 +13,7 @@ import { AccountLearnedFirmReader } from "./application/account-learned-firm";
 import type { LearnedPickDesignationStore } from "./application/learned-pick-designation-store";
 import type { NumberLinkStore } from "./application/number-link-store";
 import { LearnedPickModule } from "./learned-pick.module";
+import { ValueCheckModule } from "./value-check.module";
 import { DecideMorningHabitPick } from "./application/decide-morning-habit-pick";
 import type { MorningHabitReader } from "./application/morning-habit-reader";
 import { CheckAuctionAmountAccess } from "../entitlement/application/auction-amount-access";
@@ -25,10 +26,12 @@ import { MyBidBoardController } from "./presentation/http/my-bid-board.controlle
 import { MyBidReviewController } from "./presentation/http/my-bid-review.controller";
 import { GetMyBidReview } from "./application/get-my-bid-review";
 import { GetAuctionLedger } from "./application/get-auction-ledger";
+import { GetOperatorFirmLedger } from "./application/get-operator-firm-ledger";
 import { GetAreaAnalysis } from "./application/get-area-analysis";
 import type { AreaAnalysisReader } from "./application/area-analysis-reader";
 import type { AuctionLedgerReader } from "./application/auction-ledger-reader";
 import { AuctionLedgerController } from "./presentation/http/auction-ledger.controller";
+import { OperatorFirmLedgerController } from "./presentation/http/operator-firm-ledger.controller";
 import { AreaAnalysisController } from "./presentation/http/area-analysis.controller";
 import type { BidReviewReader } from "./application/bid-review-reader";
 import type { RegionPreferenceRepository } from "../account/application/region-preference-repository";
@@ -343,6 +346,20 @@ const getAuctionLedgerProvider = {
   ) => new GetAuctionLedger(snapshot, businesses, reader, learned, clock),
 };
 
+// 운영자 업체 장부는 사장님 장부와 같은 개찰 사실·값 reader를 읽고, 학습 값이 없는 공고는 그 달 기준 계산식 값으로 채운다(#403).
+const getOperatorFirmLedgerProvider = {
+  provide: GetOperatorFirmLedger,
+  inject: [READ_SNAPSHOT, OPERATOR_FIRM_READER, AUCTION_LEDGER_READER, LEARNED_PICK_READER, DecideMarketPick, CLOCK],
+  useFactory: (
+    snapshot: UnitOfWork,
+    firms: OperatorFirmReader,
+    reader: AuctionLedgerReader,
+    learned: LearnedPickReader,
+    decideMarketPick: DecideMarketPick,
+    clock: Clock,
+  ) => new GetOperatorFirmLedger(snapshot, firms, reader, learned, decideMarketPick, clock),
+};
+
 // 심화 분석은 등록 사업장 판정·활성 요약 build·지역 회차 사실을 한 스냅샷에서 읽고 줄은 장부 규칙으로 만든다(#313).
 const getAreaAnalysisProvider = {
   provide: GetAreaAnalysis,
@@ -378,7 +395,7 @@ const findMyBidObservationsProvider = {
 
 @Module({
   // 금액 화면 셋이 공고 배정 판정을 받는다(ADR 0071 결정 9).
-  imports: [OperatorFirmModule, LearnedPickModule, EntitlementModule, BusinessEatObservationModule],
+  imports: [OperatorFirmModule, LearnedPickModule, ValueCheckModule, EntitlementModule, BusinessEatObservationModule],
   controllers: [
     AnalysisController,
     FloorLinesController,
@@ -392,6 +409,7 @@ const findMyBidObservationsProvider = {
     BusinessBidValueController,
     MyBidReviewController,
     AuctionLedgerController,
+    OperatorFirmLedgerController,
     AreaAnalysisController,
     MyBidObservationsController,
   ],
@@ -408,6 +426,7 @@ const findMyBidObservationsProvider = {
     getBusinessBidValueProvider,
     getMyBidReviewProvider,
     getAuctionLedgerProvider,
+    getOperatorFirmLedgerProvider,
     getAreaAnalysisProvider,
     findAnalysisTimeSeriesProvider,
     findAnalysisConditionOptionsProvider,

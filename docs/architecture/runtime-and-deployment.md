@@ -58,12 +58,25 @@ CronWorkflow `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 
 이유 그대로다. 시작할 때 발행된 publication 하나를 입력 시점으로 고정하고, 값 build는 활성 build가 (입력 publication, 모형 build, 대상
 업체 집합)이 같으면 다시 만들지 않는다 — 다르면 키에 직전 활성 build를 함께 실어, 대상이 바뀌었다 같은 집합으로 돌아와도 이미
 물린 build의 키와 겹치지 않게 한다. 실행 시간 상한과 죽은 자물쇠 풀기는 ADR 0069를 따른다. core와 `app` 계산 대상 view는
-읽기만 한다. 둘 다 dataplane의 `learn` 이미지 꼴에서 돈다(§5).
+읽기만 한다. 학습 단계만 dataplane의 `learn` 이미지 꼴(CPU torch, §5)에서 돌고, 값 계산은 두 entrypoint 모두 기본 꼴에서 numpy로
+돈다 — 모형은 npz 배열로 저장되므로 추론에 torch가 필요 없다(ADR 0076 2026-12 한시 보완 2).
 
-**2026-12에는 학습 없이 값만 돈다(ADR 0076 2026-12 한시 보완).** `learned-pick-train`은 아직 없고, `learned-pick-values`가
-지금 dataplane 이미지에서 numpy로 추론한다. 모형은 이미지에 실린 연구 동결본(`learned_pick/frozen/k2-2026-12.npz`)을 운영자
-entrypoint `learned-pick-model-import`(`-p frozen-month=2026-12`)로 한 번 올린다. 이 entrypoint는 어떤 예약에도 들지 않으며 운영 DB
-쓰기라 사람이 부른다.
+`learned-pick-train`(#284)은 학습을 build를 열기 전에 하고, 그달 운영 모형이 이미 활성이면 다시 배우지 않는다. 손으로 다시 돌릴
+때는 `argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint learned-pick-train -p award-month=YYYY-MM`이고,
+`award-month`를 비우면 기준 시각의 서울 달을 배운다. 학습 파드 자원과 실측은 ADR 0076의 2026-12-10 보완에 있다. "그달 개찰 모형이
+4일 09:00 KST까지 활성화되지 않음"(`learned-pick-model-missing`)은 2027-01부터 본다.
+
+**2026-12 모형은 학습이 아니라 연구 동결본이다(ADR 0076 2026-12 한시 보완).** 이미지에 실린 연구 동결본
+(`learned_pick/frozen/k2-2026-12.npz`)을 운영자 entrypoint `learned-pick-model-import`(`-p frozen-month=2026-12`)로 한 번 올린다.
+이 entrypoint는 어떤 예약에도 들지 않으며 운영 DB 쓰기라 사람이 부른다.
+
+**확인 대상 재생은 5분마다 도는 entrypoint 하나다([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 8).** 같은
+`WorkflowTemplate`의 `value-check-replay`가 app 확인 대상과 활성 성적을 읽어 대기 줄 하나를 고르고, 없으면 쓰지 않고 바로 끝난다.
+있으면 core 지난 18달을 한 스냅숏으로 읽어 그 업체의 지난 12달을 B0·K2로 재생하고 `mart.value_model_score` 새 build로 올린다. mutex는
+`eatbid-mart-build`이고 priority는 과거 기록 mart(40)·학습 맞춤(30)·재처리 전진(20)보다 낮고 회수(10)보다 높은 15다 — 정시 수집 뒤의 mart 짓기를 밀어내지 않는다. 회차마다
+대기 줄 수를 결과에 남기고, 운영 기대 `value-check-target-waiting`이 30분 넘게 성적에 오르지 않은 대상을 알린다. 지난 달 K2 모형은
+이미지에 실린 연구 달별 모형(`value_check/archive/`)을 운영자 entrypoint `value-check-model-archive`로 한 번 보관한다(활성화하지 않음).
+절차는 [확인 대상 재생 운영](../operations/value-check-replay.md)이 소유한다.
 
 web 읽기 캐시 무효화는 **새 pod도 새 task도 아니다**. `project`가 발행을 끝낸 뒤, `build-marts`가
 활성 포인터를 옮긴 뒤 그 프로세스가 직접 web ClusterIP Service(`EATBID_WEB_INTERNAL_URL`, 기본
@@ -96,7 +109,7 @@ unique가 두 번째 봉인을 막으므로 재실행이 안전하다.
 | `replay` | 기존 raw를 새 parser/projector version으로 재해석 | ad hoc |
 | `reference` | 정부 공개 코드 파일을 새 code release로 적재 | 월 1회 (`reference-pipeline` entrypoint) |
 | `learned-pick-train` | 개찰 달 하나의 학습 맞춤 모형을 CPU로 학습하고 이어서 값 계산(`learn` 꼴) | 매달 3일 03:10 KST |
-| `learned-pick-values` | 이용권 계정 학습 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(`learn` 꼴, 2026-12에는 기본 이미지의 numpy) | 매일 17:10·21:10 KST |
+| `learned-pick-values` | 이용권 계정 학습 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(기본 꼴의 numpy) | 매일 17:10·21:10 KST |
 | `learned-pick-model-import` | 이미지에 실린 연구 동결 모형을 모형 build로 올림(2026-12 한시 보완) | 운영자가 부름 |
 
 스케줄은 `CronWorkflow`로 선언하고 실제 네트워크 제한에 맞춰 조정한다. 수집 스케줄(`poll-open`·
@@ -491,7 +504,8 @@ GitHub monorepo
   학습만 돌린다. PyTorch는 musl 휠을 내지 않고, 10분마다 도는 수집 파드까지 약 1GB 더 큰 이미지를 받게 하지 않으려는
   것이다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 5와 2026-12-06 실측 보완). 두 꼴 모두 같은
   레인·Trivy·서명을 거친다(matrix 이름 `dataplane-learn`, 이미지 `eatbid-dataplane-learn`). `learn` 꼴에는 셸이 없어 그 꼴로
-  도는 template은 exec 형식 command로 쓴다. 쓰는 workload가 생기는 #284에서 overlay digest 고정을 더한다.
+  도는 template은 exec 형식 command로 쓴다. 첫 소비자 `learned-pick-train-model`(#284)과 함께 dev·prod overlay가
+`eatbid-dataplane-learn` digest를 고정하고, 릴리스 승격과 dev 레인이 다섯 이미지의 digest를 함께 쓴다.
 - `BUILD_SHA`는 그 release commit(소문자 hex 40자)이며 64자 hex도 받는다. 세 이미지와 dataplane
   CLI·run ledger가 같은 계약을 쓴다([`ARCH-DELIVERY.md`](../ARCH-DELIVERY.md) §3). 원본 객체
   해시(content sha256)는 의미가 다른 값이므로 64자 계약을 따로 유지한다.

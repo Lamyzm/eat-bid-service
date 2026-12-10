@@ -5,7 +5,7 @@
  * 낙찰 수의 줄은 결과 화면 띠와 같은 비교 줄(`comparedRows`)이다. 금액은 계약이 준 원 금액 문자열을 Number 없이 더하고(AGENTS 15),
  * 비율은 정수 연산의 보통 반올림 하나로 소수 첫째까지 낸다 — 반올림 방식이 칸마다 다르면 같은 분수가 다른 %로 보인다.
  */
-import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
+import type { LedgerScoreRow } from '@/entities/auction-ledger/utils/ledger-result';
 
 import { comparedRows } from '@/entities/auction-ledger/utils/ledger-score';
 import {
@@ -49,9 +49,15 @@ function amountText(amounts: readonly (string | null)[]): string | null {
   return formatManWon((units + TEN_THOUSAND_UNITS / BigInt(2)) / TEN_THOUSAND_UNITS);
 }
 
-/** 내 값의 낙찰 수와 금액이다. 결과 화면 띠와 같은 비교 줄에서 센다. */
-export function mineTally(rows: readonly AuctionLedgerRowWire[]): WinTally {
-  const won = comparedRows(rows).filter((row) => row.own?.won === true);
+/**
+ * 내 값의 낙찰 수와 금액이다. 결과 화면 띠와 같은 비교 줄에서 센다. 기간 안에 eatbid 값이 하나도 없으면 띠가 낙찰로 끝난 공고 전체로
+ * 세므로(#438), 그때는 부르는 쪽이 그 줄(`awardedRows`)을 `pick`으로 넘긴다.
+ */
+export function mineTally(
+  rows: readonly LedgerScoreRow[],
+  pick: (rows: readonly LedgerScoreRow[]) => LedgerScoreRow[] = comparedRows
+): WinTally {
+  const won = pick(rows).filter((row) => row.own?.won === true);
   return {
     count: won.length,
     amountText: amountText(won.map((row) => row.own?.value?.amount.amount ?? null))
@@ -59,7 +65,7 @@ export function mineTally(rows: readonly AuctionLedgerRowWire[]): WinTally {
 }
 
 /** eatbid 값의 낙찰 수와 금액이다. 금액은 eatbid 값으로 넣었을 때의 금액이다. */
-export function oursTally(rows: readonly AuctionLedgerRowWire[]): WinTally {
+export function oursTally(rows: readonly LedgerScoreRow[]): WinTally {
   const won = comparedRows(rows).filter((row) => eatbidStateOf(row) === 'won');
   return {
     count: won.length,
@@ -80,7 +86,7 @@ export interface BeforePassTally {
  * 입금 확인 전 줄을 이용권 전 값으로 견준다(#394). 실제 받은 값이 아니라 eatbid 값 합계(`oursTally`)에 넣지 않고 따로 센다. 내 값도 같은
  * 줄에서 다시 센다 — 입금 확인 전 달은 비교 줄(`comparedRows`)이 비어 내 값 낙찰이 0으로 세어지기 때문이다. 견줄 줄이 없으면 null이다.
  */
-export function beforePassTally(rows: readonly AuctionLedgerRowWire[]): BeforePassTally | null {
+export function beforePassTally(rows: readonly LedgerScoreRow[]): BeforePassTally | null {
   const compared = rows.filter(
     (row) =>
       row.own !== null &&
@@ -105,7 +111,7 @@ export function beforePassTally(rows: readonly AuctionLedgerRowWire[]): BeforePa
 }
 
 /** 내 값이 하한 위로 들어간 비율과 그중 딴 비율이다. 유찰·결과 모름은 분모에서 빼고 뺀 수를 따로 센다. */
-export function floorTally(rows: readonly AuctionLedgerRowWire[]): FloorTally {
+export function floorTally(rows: readonly LedgerScoreRow[]): FloorTally {
   const states = rows.map(ownStateOf);
   const count = (state: string) => states.filter((value) => value === state).length;
   const won = count('won');

@@ -1,12 +1,12 @@
 /**
  * @module 책임: 고객 한 명의 사업장마다 지금 값을 받는지 한 줄로 그린다 — 상호·사업자번호·eaT 업체·지금 상태·이번 달 넣은 공고와 `이 업체
- * 값 보기`(admin-area §6.4). 업체가 하나로 대조된 줄에만 링크가 있다. 같은 번호인 다른 고객과 그 조치는 상태 아래 따로 둔다(#473).
+ * 값 보기`·`성적 보기`(admin-area §6.4). 업체가 하나로 대조된 줄에만 링크가 있다. 같은 번호인 다른 고객과 그 조치는 상태 아래 따로 둔다(#473).
  */
 import type { Temporal } from '@eatbid/domain';
 import Link from 'next/link';
 
 import type { OperatorCustomerBusiness } from '@/api/operator';
-import { buildFirmBrowseRoute } from '@/routing/admin';
+import { buildFirmBrowseRoute, buildFirmReviewRoute } from '@/routing/admin';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { ToneTag } from '@/app/(admin)/admin/customers/_components/tone-tag';
@@ -99,12 +99,20 @@ export function BusinessTable({
                   </TableCell>
                   <TableCell className='px-3'>
                     {business.supplierPartyId === null || business.status === 'conflict' ? null : (
-                      <Link
-                        href={buildFirmBrowseRoute(business.supplierPartyId)}
-                        className='inline-flex h-10 items-center text-label font-semibold whitespace-nowrap text-brand-strong hover:underline'
-                      >
-                        이 업체 값 보기
-                      </Link>
+                      <div className='flex gap-x-4'>
+                        <Link
+                          href={buildFirmBrowseRoute(business.supplierPartyId)}
+                          className='inline-flex h-10 items-center text-label font-semibold whitespace-nowrap text-brand-strong hover:underline'
+                        >
+                          이 업체 값 보기<span className='sr-only'> {label}</span>
+                        </Link>
+                        <Link
+                          href={buildFirmReviewRoute(business.supplierPartyId)}
+                          className='inline-flex h-10 items-center text-label font-semibold whitespace-nowrap text-brand-strong hover:underline'
+                        >
+                          성적 보기<span className='sr-only'> {label}</span>
+                        </Link>
+                      </div>
                     )}
                   </TableCell>
                 </TableRow>

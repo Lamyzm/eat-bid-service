@@ -57,15 +57,15 @@ jobs:
             context: .
             dockerfile: ./packages/db/Dockerfile
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
@@ -103,7 +103,7 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "${{ steps.push.outputs.digest }}" > "digest-${{ matrix.app }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: dev-digest-${{ matrix.app }}
           path: digest-${{ matrix.app }}
@@ -117,19 +117,19 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
           token: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: dev-digest-*
           path: digests
           merge-multiple: true
-      - name: dev overlay의 digest 넷을 이 커밋의 이미지로 고정한다
+      - name: dev overlay의 digest 다섯을 이 커밋의 이미지로 고정한다
         run: |
           set -euo pipefail
-          for app in web server dataplane migration; do
+          for app in web server dataplane dataplane-learn migration; do
             digest="$(tr -d '\r\n' < "digests/digest-$app")"
             if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
               echo "Invalid $app digest: $digest" >&2
@@ -138,12 +138,6 @@ jobs:
             python3 infra/update_image_digest.py \
               --file infra/envs/dev/kustomization.yaml "eatbid-$app" "$digest"
           done
-          # dataplane-learn은 digest가 제대로 나왔는지만 본다. 쓰는 workload가 생기는 #284에서 overlay에 고정한다.
-          learn_digest="$(tr -d '\r\n' < "digests/digest-dataplane-learn")"
-          if [[ ! "$learn_digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo "Invalid dataplane-learn digest: $learn_digest" >&2
-            exit 2
-          fi
       - name: dev digest set을 deploy/dev에 올린다
         env:
           EATBID_DEV_COMMIT: ${{ github.sha }}

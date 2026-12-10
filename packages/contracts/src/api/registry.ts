@@ -22,9 +22,11 @@ import { operatorContactSettingV1OperationRegistry } from "./v1/operator/contact
 import { operatorAccountPassV1OperationRegistry } from "./v1/operator/account-pass.operations";
 import { operatorCustomerV1OperationRegistry } from "./v1/operator/customer.operations";
 import { operatorFirmV1OperationRegistry } from "./v1/operator/firm.operations";
+import { operatorFirmLedgerV1OperationRegistry } from "./v1/operator/firm-ledger.operations";
 import { operatorLearnedPickV1OperationRegistry } from "./v1/operator/learned-pick.operations";
 import { operatorNumberLinkV1OperationRegistry } from "./v1/operator/number-link.operations";
 import { operatorMarketSeatV1OperationRegistry } from "./v1/operator/market-seat.operations";
+import { operatorValueCheckV1OperationRegistry } from "./v1/operator/value-check.operations";
 import { sessionV1OperationRegistry } from "./v1/session/operations";
 import { createOperationRegistry } from "./operation";
 
@@ -69,6 +71,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...operatorMarketSeatV1OperationRegistry,
   // 운영자가 업체 하나를 골라 둘러보는 검색·최근 본 업체다(#251). 같은 `operator` resource라 손님 응답과 섞이지 않는다.
   ...operatorFirmV1OperationRegistry,
+  // 운영자가 고른 업체 하나의 성적 장부다(#403). 고객이 아닌 업체도 보므로 `me`가 아니라 `operator`에 산다.
+  ...operatorFirmLedgerV1OperationRegistry,
   // 운영자가 워크스페이스마다 학습 맞춤 업체 하나를 켜고 끄는 스위치다(ADR 0076 결정 7).
   ...operatorLearnedPickV1OperationRegistry,
   // 고객에게 보일 운영자 전화번호·입금 계좌 설정이다(ADR 0089 결정 7, #401). 쓰기는 운영자만 한다.
@@ -79,5 +83,7 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...operatorAccountPassV1OperationRegistry,
   // 운영자가 고객(계정)을 찾고 한 명을 열어 이름을 붙인다(admin-area §6·§7, #384).
   ...operatorCustomerV1OperationRegistry,
+  // 영업 상담 중인 업체를 한 곳씩 넣어 재생 성적을 보는 확인 대상이다(ADR 0090 결정 8).
+  ...operatorValueCheckV1OperationRegistry,
   ...healthOperationRegistry,
 ] as const);

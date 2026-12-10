@@ -1,0 +1,15 @@
+# gitleaks 오탐 목록(#487). 형식: <commit>:<파일>:<규칙>:<줄>. 지문은 그 commit의 그 줄 하나만 덮는다.
+# 새 항목은 값을 직접 열어 비밀이 아님을 확인한 뒤 이유와 함께 더한다. 진짜 비밀이면 여기 적지 말고 폐기·교체한다.
+
+# 외부 스킬 원문(ext-modern-web-guidance)의 WebCrypto 설명 문장. 'encapsulateKey'라는 API 이름을 키 값으로 읽었다.
+815ed1087f9fe60e5e8a04a3be4d7ac2fb6155cd:.agents/skills/ext-modern-web-guidance/upstream/skills/modern-web-guidance/guides/security/client-side-encryption.md:generic-api-key:187
+815ed1087f9fe60e5e8a04a3be4d7ac2fb6155cd:.agents/skills/ext-modern-web-guidance/upstream/skills/modern-web-guidance/guides/security/client-side-encryption.md:generic-api-key:201
+815ed1087f9fe60e5e8a04a3be4d7ac2fb6155cd:.claude/skills/ext-modern-web-guidance/upstream/skills/modern-web-guidance/guides/security/client-side-encryption.md:generic-api-key:187
+815ed1087f9fe60e5e8a04a3be4d7ac2fb6155cd:.claude/skills/ext-modern-web-guidance/upstream/skills/modern-web-guidance/guides/security/client-side-encryption.md:generic-api-key:201
+
+# 재사용 리뷰 시험이 "자격 증명 모양 문자열을 잡는지" 보려고 일부러 만든 가짜 JWT({"aud":"evidence"}, 서명 없음).
+2da738bc613da8d1f257c11e01140f201a5fa31a:tools/review/reuse-catalog.test.mjs:jwt:176
+2deeecd050a152f81942d7e35405d4651abdb95a:tools/review/reuse-catalog.test.mjs:jwt:152
+
+# Argo 플랫폼 검증 코드의 함수 인자 `field="apiGroups"`를 키 대입으로 읽었다.
+539aa2d8880be781d7fae08b3b368c77825ebd48:infra/verify_argo_platform.py:generic-api-key:153

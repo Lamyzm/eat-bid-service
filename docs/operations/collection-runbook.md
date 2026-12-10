@@ -704,4 +704,35 @@ select p.publication_id, p.activated_at, r.mode, r.workflow_name, r.started_at, 
   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint learned-pick-model-import -p frozen-month=2026-12
   ```
 
-  2027-01부터는 `learned-pick-train`(#284)이 매달 3일 새벽에 모형을 만들고, "그달 모형 없음" 기대가 함께 들어온다.
+  2027-01부터는 `learned-pick-train`(#284)이 매달 3일 새벽에 모형을 만들고, "그달 모형 없음" 기대(§4.13)가 함께 들어온다.
+
+### 4.13 그달 학습 맞춤 모형이 없다 — `learned-pick-model-missing` (2026-12-10, #284, ADR 0076)
+
+`eatbid-learned-pick-train`이 매달 3일 03:10 KST에 개찰 달 M 모형을 배운다. 2025-06부터 M−2달까지의 (업체, 달) 학습 단위로
+배우고 M−1달로 걸음과 λ를 고른 뒤 `mart.learned_pick_model` build로 물리고, 같은 workflow가 값 계산을 이어서 돈다. 인자는 연구
+동결본(`FREEZE.json`) 그대로이고 CPU 4스레드다. 이 기대는 4일 09:00 KST가 지났는데 활성 모형 build의 개찰 달이 이번 달이 아닐 때
+열린다(2027-01부터). 모형이 없어도 서버는 지금 계산식 값으로 물러서므로 화면은 비지 않는다.
+
+- 먼저 그 회차가 돌았는지 본다. `argo list -n eatbid --prefix eatbid-learned-pick-train`. 실패면 학습 단계 로그의 마지막 JSON
+  한 줄(`status`·`reason`·`validation_ratio`·`chosen_step`·`peak_memory_mib`)과 오류를 본다. `[learned-pick-train]`으로 시작하는
+  줄이 읽기·창고·300걸음마다의 검증 비율을 찍는다. OOMKilled면 `peak_memory_mib`가 없으니 학습 단계 파드의 `resources.limits`를
+  올리는 PR을 먼저 낸다(창고는 달마다 약 0.25GB 는다).
+- Pending으로 오래 섰으면 mutex `eatbid-mart-build`를 누가 쥐었는지 본다(§4.4).
+- 활성 모형(읽기 전용):
+
+  ```sql
+  select b.build_id, b.status, b.activated_at, m.award_month_kst, m.trained_by, m.validation_b0_ratio,
+         m.lambda_value, m.chosen_step, m.train_unit_count, m.past_round_count
+    from mart.learned_pick_model m join mart.build b using (build_id)
+   order by b.build_id desc limit 5;
+  ```
+
+- 손으로 한 번 다시 돌린다. 그달 운영 모형이 이미 활성이면 학습은 `already-trained`로 아무것도 하지 않는다. 연구 동결 모형이
+  활성이면 운영 모형으로 바꾼다. 운영 DB에 쓰므로 사람이 정한 뒤에만 부른다.
+
+  ```powershell
+  argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint learned-pick-train -p award-month=2027-01
+  ```
+
+- 검증 비율이 1.0이고 λ가 0이면 B0를 넘는 걸음이 없었다는 뜻이다. 그 모형의 값은 B0와 같다(결정 4). 장애가 아니라 상위 issue
+  #252에 달마다 남길 복기 재료다.
