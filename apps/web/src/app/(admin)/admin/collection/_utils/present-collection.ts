@@ -1,0 +1,163 @@
+/**
+ * @module 책임: 수집 관제 보드와 모드 상세가 같은 말로 쓰는 경과·주기·회차 결과·판정 창·걸린 시간의 화면 글을 소유한다(#576).
+ *
+ * 경과는 응답의 `observedAt`에서 센다. 브라우저 시계를 읽지 않는다 — 서버가 판정 근거를 읽은 시각과 같은 기준이어야 한다.
+ * 경과를 기준 값과 견주지 않는다. 색·굵기를 바꾸는 판정은 감시 평가기의 위반 몫이다(ADR 0092 결정 5).
+ */
+import { Temporal } from '@eatbid/domain';
+
+import type {
+  CollectionExpectation,
+  CollectionTick,
+  CollectionUnfinishedTick
+} from '@/api/operator';
+import { groupDigits } from '@/shared/lib/number-format';
+import type { Tone } from '@/shared/ui/tone-tag';
+
+const SEOUL = 'Asia/Seoul';
+/** 기준 값이 이만큼(분) 이상이면 경과와 기준을 함께 시간으로 쓴다. */
+const HOUR_BASIS_FROM = 120;
+
+function twoDigits(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+/** 내림한 경과 분. 반올림하면 44.6분이 기준 45분과 같아 보인다. */
+export function elapsedMinutes(from: string, observedAt: string): number {
+  const span = Temporal.Instant.from(observedAt).since(Temporal.Instant.from(from));
+  return Math.max(0, Math.floor(span.total({ unit: 'minutes' })));
+}
+
+/** `방금`·`12분 전`·`8시간 전`·`3일 전`. */
+export function agoText(instant: string, observedAt: string): string {
+  const minutes = elapsedMinutes(instant, observedAt);
+  if (minutes < 1) return '방금';
+  if (minutes < 120) return `${minutes}분 전`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours}시간 전`;
+  return `${Math.floor(hours / 24)}일 전`;
+}
+
+/** 기준 값 `45분`·`50시간`. 120분 이상이면 시간이다. 없으면 `없음`. */
+export function basisText(basisMinutes: number | null): string {
+  if (basisMinutes === null) return '없음';
+  return basisMinutes >= HOUR_BASIS_FROM
+    ? `${groupDigits(Math.floor(basisMinutes / 60))}시간`
+    : `${basisMinutes}분`;
+}
+
+/**
+ * 기준 값과 나란히 쓰는 경과와 기준이다. 기준이 120분 이상이면 둘 다 시간, 아니면 기준은 분이고 경과는 120분 안에서 분이다.
+ * 기준이 없으면 `기준 없음`이다.
+ */
+export function elapsedAgainstBasis(
+  instant: string | null,
+  basisMinutes: number | null,
+  observedAt: string
+): { readonly elapsed: string; readonly basis: string } {
+  const elapsed =
+    instant === null
+      ? '없음'
+      : basisMinutes !== null && basisMinutes >= HOUR_BASIS_FROM
+        ? `${Math.floor(elapsedMinutes(instant, observedAt) / 60)}시간 전`
+        : agoText(instant, observedAt);
+  return { elapsed, basis: `기준 ${basisText(basisMinutes)}` };
+}
+
+/** `10분마다`·`1시간마다`·`24시간마다`. 시간으로 나누어떨어지지 않으면 분이다. */
+export function intervalText(minutes: number): string {
+  if (minutes >= 60 && minutes % 60 === 0) return `${minutes / 60}시간마다`;
+  return `${minutes}분마다`;
+}
+
+const UNFINISHED_TEXT: Readonly<Record<CollectionUnfinishedTick['runStatus'], string>> = {
+  running: '수집 중',
+  planned: '시작 전',
+  validated: '발행 대기'
+};
+
+/** 회차 결과 칩의 글이다. 칩은 모두 중립 톤이다 — 실패도 판정이 아니라 사실이고, 판정의 색은 위반에서만 온다. */
+export function tickResultText(tick: CollectionTick): string {
+  switch (tick.outcome) {
+    case 'published':
+      return tick.productive ? '발행' : '빈 발행';
+    case 'failed':
+      return '실패';
+    case 'unfinished':
+      return UNFINISHED_TEXT[tick.runStatus];
+  }
+}
+
+export function unfinishedStatusText(runStatus: CollectionUnfinishedTick['runStatus']): string {
+  return UNFINISHED_TEXT[runStatus];
+}
+
+/** 판정 창 칩. 신선도로 판정하지 않는 모드(null)는 칩이 없다. */
+export function judgeWindowChip(
+  inJudgeWindow: boolean | null
+): { readonly text: string; readonly tone: Tone } | null {
+  if (inJudgeWindow === null) return null;
+  return { text: inJudgeWindow ? '판정 시간' : '쉬는 시간', tone: 'neutral' };
+}
+
+/** 상세의 `지금` 칸. 신선도로 판정하지 않는 모드는 `판정 안 함`이다. */
+export function judgeNowText(inJudgeWindow: boolean | null): string {
+  return judgeWindowChip(inJudgeWindow)?.text ?? '판정 안 함';
+}
+
+/** `평일 09:00~16:59`. 평가기 SQL이 시각 양끝을 포함하므로 끝 시각은 `:59`다. */
+export function judgeWindowText(expectation: CollectionExpectation): string {
+  const days = expectation.judgeWeekdaysOnly ? '평일' : '매일';
+  if (expectation.judgeStartHour === null || expectation.judgeEndHour === null)
+    return `${days} 종일`;
+  return `${days} ${twoDigits(expectation.judgeStartHour)}:00~${twoDigits(expectation.judgeEndHour)}:59`;
+}
+
+function seoul(instant: string): Temporal.ZonedDateTime {
+  return Temporal.Instant.from(instant).toZonedDateTimeISO(SEOUL);
+}
+
+/** 머리의 `14:32:05`. */
+export function clockText(instant: string): string {
+  const zoned = seoul(instant);
+  return `${twoDigits(zoned.hour)}:${twoDigits(zoned.minute)}:${twoDigits(zoned.second)}`;
+}
+
+/** 이력·위반의 `12-10 14:30` 또는 초까지 `12-10 14:30:02`. */
+export function momentText(instant: string, withSeconds = false): string {
+  const zoned = seoul(instant);
+  const minute = `${twoDigits(zoned.month)}-${twoDigits(zoned.day)} ${twoDigits(zoned.hour)}:${twoDigits(zoned.minute)}`;
+  return withSeconds ? `${minute}:${twoDigits(zoned.second)}` : minute;
+}
+
+const WEEKDAY = ['월', '화', '수', '목', '금', '토', '일'] as const;
+
+/** 이력 표 날짜 묶음 머리 `12월 9일 (수)`와 그 날짜 열쇠. */
+export function seoulDay(instant: string): { readonly key: string; readonly text: string } {
+  const date = seoul(instant).toPlainDate();
+  return {
+    key: date.toString(),
+    text: `${date.month}월 ${date.day}일 (${WEEKDAY[date.dayOfWeek - 1]})`
+  };
+}
+
+/** 걸린 시간 `48초`·`2분 13초`·`1시간 4분`. */
+export function durationText(startedAt: string, endedAt: string): string {
+  const seconds = Math.max(
+    0,
+    Math.floor(
+      Temporal.Instant.from(endedAt)
+        .since(Temporal.Instant.from(startedAt))
+        .total({ unit: 'seconds' })
+    )
+  );
+  if (seconds < 60) return `${seconds}초`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}분 ${seconds % 60}초`;
+  return `${Math.floor(minutes / 60)}시간 ${minutes % 60}분`;
+}
+
+/** 중앙값은 소수 첫째 자리까지 온다(`7.5`). `.0`은 떼고 쉼표를 넣는다. */
+export function medianText(median: string): string {
+  return `${groupDigits(median.endsWith('.0') ? median.slice(0, -2) : median)}건`;
+}

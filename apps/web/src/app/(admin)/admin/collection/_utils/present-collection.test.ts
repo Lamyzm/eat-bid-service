@@ -1,0 +1,97 @@
+import { describe, expect, test } from 'bun:test';
+
+import {
+  agoText,
+  durationText,
+  elapsedAgainstBasis,
+  intervalText,
+  judgeWindowText,
+  medianText,
+  momentText,
+  seoulDay,
+  tickResultText
+} from './present-collection';
+
+const observedAt = '2026-12-10T05:32:05Z';
+
+describe('수집 관제 화면 글', () => {
+  test('경과는 관측 시각에서 내림으로 센다', () => {
+    expect(agoText('2026-12-10T05:31:30Z', observedAt)).toBe('방금');
+    expect(agoText('2026-12-10T04:47:30Z', observedAt)).toBe('44분 전');
+    expect(agoText('2026-12-10T02:00:00Z', observedAt)).toBe('3시간 전');
+    expect(agoText('2026-12-07T05:00:00Z', observedAt)).toBe('3일 전');
+  });
+
+  test('기준이 120분 이상이면 경과와 기준을 함께 시간으로 쓴다', () => {
+    expect(elapsedAgainstBasis('2026-12-09T21:00:00Z', 3000, observedAt)).toEqual({
+      elapsed: '8시간 전',
+      basis: '기준 50시간'
+    });
+    expect(elapsedAgainstBasis('2026-12-10T05:20:00Z', 45, observedAt)).toEqual({
+      elapsed: '12분 전',
+      basis: '기준 45분'
+    });
+    expect(elapsedAgainstBasis(null, null, observedAt)).toEqual({
+      elapsed: '없음',
+      basis: '기준 없음'
+    });
+  });
+
+  test('주기·판정 창·걸린 시간·중앙값을 사람이 읽는 꼴로 쓴다', () => {
+    expect(intervalText(10)).toBe('10분마다');
+    expect(intervalText(1440)).toBe('24시간마다');
+    expect(intervalText(90)).toBe('90분마다');
+    expect(
+      judgeWindowText({
+        ruleVersion: '2026-12-10.1',
+        evidence: '',
+        expectedIntervalMinutes: 10,
+        minItems: 0,
+        productiveStaleAfterMinutes: 45,
+        productiveStaleMinRuns: 3,
+        judgeWeekdaysOnly: true,
+        judgeStartHour: 9,
+        judgeEndHour: 16
+      })
+    ).toBe('평일 09:00~16:59');
+    expect(durationText('2026-12-10T05:00:00Z', '2026-12-10T05:00:48Z')).toBe('48초');
+    expect(durationText('2026-12-10T05:00:00Z', '2026-12-10T06:04:30Z')).toBe('1시간 4분');
+    expect(medianText('1740.5')).toBe('1,740.5건');
+    expect(medianText('2.0')).toBe('2건');
+  });
+
+  test('시각은 서울 기준이다', () => {
+    expect(momentText('2026-12-10T05:30:02Z', true)).toBe('12-10 14:30:02');
+    expect(seoulDay('2026-12-09T15:30:00Z')).toEqual({ key: '2026-12-10', text: '12월 10일 (목)' });
+  });
+
+  test('실행 결과는 생산 여부와 끝 기록 없는 run 상태를 말로 옮긴다', () => {
+    const base = {
+      workflowName: 'w',
+      runIds: ['00000000-0000-4000-8000-000000000001'],
+      startedAt: observedAt
+    };
+    expect(
+      tickResultText({
+        ...base,
+        outcome: 'published',
+        endedAt: observedAt,
+        publishedCount: 0,
+        excludedCount: 0,
+        expectedCount: 0,
+        productive: false
+      })
+    ).toBe('빈 발행');
+    expect(tickResultText({ ...base, outcome: 'unfinished', runStatus: 'validated' })).toBe(
+      '발행 대기'
+    );
+    expect(
+      tickResultText({
+        ...base,
+        outcome: 'failed',
+        endedAt: observedAt,
+        failureCategory: 'SOURCE_CONTRACT'
+      })
+    ).toBe('실패');
+  });
+});

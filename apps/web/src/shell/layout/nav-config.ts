@@ -50,6 +50,7 @@ export const adminMenu: readonly NavGroup[] = [
     label: '운영',
     items: [
       { title: '고객', url: '/admin/customers', icon: 'teams' },
+      { title: '수집', url: '/admin/collection', icon: 'clock' },
       { title: '설정', url: '/admin/settings', icon: 'settings' }
     ]
   }
