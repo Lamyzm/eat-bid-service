@@ -22,10 +22,11 @@ import sys
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, LiteralString, cast
 from urllib.parse import quote, urlencode, urlsplit
 
 import psycopg
+from psycopg import sql as psycopg_sql
 from psycopg.rows import dict_row
 
 from eatbid.monitoring.cluster import WORKFLOWS_PATH
@@ -147,8 +148,9 @@ def read_only_query() -> Iterator[Any]:
     ) as connection:
 
         def run_query(sql: str, parameters: Mapping[str, Any]) -> Sequence[Mapping[str, Any]]:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                cursor.execute(sql, parameters)
+            # 질의마다 짧은 읽기 전용 트랜잭션 하나. 세션이 이미 read_only라 쓰기는 서버가 거절한다.
+            with connection.transaction(), connection.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(psycopg_sql.SQL(cast(LiteralString, sql)), parameters)
                 return list(cursor.fetchall()) if cursor.description else []
 
         yield run_query
