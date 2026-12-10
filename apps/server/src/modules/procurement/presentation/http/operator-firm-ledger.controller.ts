@@ -56,7 +56,7 @@ export class OperatorFirmLedgerController {
         throughMonth: kstMonth(query.throughMonth),
       })));
     } catch (error) {
-      if (error instanceof AuctionLedgerWindowInvalid) throw new BadRequestException({ code: "INVALID_LEDGER_WINDOW" });
+      if (error instanceof AuctionLedgerWindowInvalid) throw new BadRequestException({ code: "VALIDATION_ERROR" });
       if (error instanceof OperatorFirmNotFound) throw new NotFoundException({ code: "NOT_FOUND" });
       if (error instanceof ProcurementDependencyUnavailable) {
         throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });

@@ -4,7 +4,7 @@ import 'server-only';
 import { martCacheTag } from '@eatbid/contracts/values/cache-tag';
 import { revalidateTag } from 'next/cache';
 
-import { REVALIDATE_IMMEDIATELY } from '@/shared/lib/read-cache-life';
+import { REVALIDATE_IMMEDIATELY } from '@/shared/lib/time-policy';
 
 /**
  * `org_round_summary` build 전환 하나가 이 mart에서 파생한 캐시 항목 전부를 지운다(ADR 0036-1).
