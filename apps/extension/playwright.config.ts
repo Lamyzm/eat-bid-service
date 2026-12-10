@@ -4,6 +4,8 @@ import { E2E_FAKE_EAT_ORIGIN, E2E_FAKE_EAT_PORT, E2E_FAKE_SERVER_PORT, E2E_SITE_
 
 export default defineConfig({
   testDir: './e2e',
+  // 진짜 Nest에 붙는 새 업체 한 바퀴는 web 인증 harness가 따로 돌린다(playwright.journey.config.ts).
+  testIgnore: 'journey.spec.ts',
   fullyParallel: false,
   workers: 1,
   reporter: 'line',
