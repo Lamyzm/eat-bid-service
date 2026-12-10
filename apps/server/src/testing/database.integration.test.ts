@@ -140,12 +140,20 @@ describe("owner 범위 PostgreSQL 경계", () => {
       await api`insert into app.principal default values`;
       expect(await api`select count(*)::int as count from app.principal`).toEqual<object[]>([{ count: 1 }]);
       await api`delete from app.principal`;
+      // 운영자 수집 관제가 읽는 관측·판정 표는 SELECT가 된다.
+      expect(await api`select count(*)::int as count from ingest.run`).toEqual<object[]>([{ count: expect.any(Number) }]);
+      expect(await api`select count(*)::int as count from monitoring.violation`).toEqual<object[]>([{ count: 0 }]);
 
       for (const [name, attack] of [
         ["app DDL", () => api`create table app.api_attack (id bigint)`],
         ["core write", () => api`insert into core.auction_attempt (source_system, external_bid_id) values ('x', 'x')`],
         ["mart write", () => api`update mart.api_read_probe set probe_id = 2`],
-        ["ingest read", () => api`select * from ingest.run`],
+        // 수집 관제 세 표(ADR 0092 결정 6) 밖의 ingest·monitoring은 읽지도, 관제 표에 쓰지도 못한다.
+        ["ingest raw read", () => api`select * from ingest.raw_observation`],
+        ["monitoring notification read", () => api`select * from monitoring.notification`],
+        ["ingest run write", () => api`update ingest.run set mode = mode`],
+        ["monitoring violation write", () => api`update monitoring.violation set title = title`],
+        ["monitoring DDL", () => api`create table monitoring.api_attack (id bigint)`],
         ["role change", () => api`create role api_escalation`],
         ["migration write", () => api`update drizzle.__drizzle_migrations set name = 'tampered'`],
       ] as const) {

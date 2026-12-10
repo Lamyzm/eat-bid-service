@@ -48,7 +48,7 @@ begin
   -- 소유한 스키마에서는 이 grant가 있어야 migration이 표를 더할 수 있다.
   execute 'grant usage, create on schema ingest, core, app, mart, monitoring, drizzle to eatbid_migrator';
 
-  -- API 역할: core·mart는 읽기, app만 쓰기, drizzle은 저널 한 장만.
+  -- API 역할: core·mart는 읽기, app만 쓰기, drizzle은 저널 한 장만, ingest·monitoring은 관제 표 셋의 읽기만.
   execute 'grant usage on schema core, mart, app, drizzle to eatbid_api';
   execute 'revoke create on schema core, mart, app, drizzle, public from eatbid_api';
   execute 'revoke all on schema ingest from eatbid_api';
@@ -61,9 +61,20 @@ begin
   execute 'revoke all on all tables in schema drizzle from eatbid_api';
   execute 'grant select on table drizzle.__drizzle_migrations to eatbid_api';
   execute 'revoke all on all tables in schema public from eatbid_api';
+  -- 운영자 수집 관제(ADR 0092 결정 6)가 읽는 세 표만 SELECT로 연다. 기준(`ingest.collection_source`), 관측(`ingest.run`),
+  -- 판정(`monitoring.violation`)이다. 먼저 두 schema의 표 권한을 모두 거두고 세 표만 다시 준다 — raw 관측·정규화 본문·알림
+  -- 이력은 서버가 읽을 이유가 없고, default privilege를 주지 않으니 표가 늘어도 저절로 읽히지 않는다. 쓰기는 수집기와 감시
+  -- 평가기의 몫이라 주지 않는다. readiness는 이 GRANT가 있어도 없어도 통과하므로 서버 롤아웃과 이 Job의 순서는 상관없다.
+  execute 'revoke all on schema monitoring from eatbid_api';
+  execute 'grant usage on schema ingest, monitoring to eatbid_api';
+  execute 'revoke all on all tables in schema monitoring from eatbid_api';
+  if to_regclass('ingest.collection_source') is not null then
+    execute 'grant select on ingest.collection_source to eatbid_api';
+  end if;
+  execute 'grant select on ingest.run, monitoring.violation to eatbid_api';
   -- app의 키는 GENERATED ALWAYS AS IDENTITY라 삽입에 sequence ACL이 필요 없다. 시퀀스 권한이
   -- 하나라도 붙으면 readiness가 거부한다.
-  execute 'revoke all on all sequences in schema core, mart, app, ingest, drizzle, public '
+  execute 'revoke all on all sequences in schema core, mart, app, ingest, monitoring, drizzle, public '
           'from eatbid_api';
 
   -- dataplane 역할: 수집·정규화·투영이 쓰는 ingest·core와 mart 빌드가 쓰는 mart. 2026-09-05에
@@ -112,7 +123,7 @@ begin
 
   -- 감시 회차(check-expectations)가 monitoring.round에 회차당 한 행을 쌓고(EAT-227), monitoring.violation의
   -- 열린 행에 관측·해소·재알림 시각을 갱신한다(ADR 0054). 지우지는 않는다 — 해소된 위반은 이력이다.
-  -- API 역할은 이 schema를 모른다.
+  -- API 역할은 위의 관제 자리(`monitoring.violation` SELECT)만 안다.
   execute 'grant usage on schema monitoring to eatbid_dataplane';
   execute 'revoke create on schema monitoring from eatbid_dataplane';
   execute 'grant select, insert, update on all tables in schema monitoring to eatbid_dataplane';
