@@ -11,7 +11,6 @@ import { AccountLearnedFirmReader } from "../modules/procurement/application/acc
 import { AdministerNumberLink, type NumberLinkOutcome } from "../modules/procurement/application/administer-number-link";
 import { DesignateLearnedFirm } from "../modules/procurement/application/designate-learned-firm";
 import { DrizzleLearnedPickDesignationStore } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-designation-store";
-import { DrizzleLearnedPickSwitchStore } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-switch-store";
 import { DrizzleNumberLinkStore } from "../modules/procurement/infrastructure/drizzle/drizzle-number-link-store";
 import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { EffectRunner } from "../platform/effect/effect-runner";
@@ -82,7 +81,7 @@ describe("학습 지정과 연결 계정 PostgreSQL 저장", () => {
       const today = Temporal.Instant.from("2026-12-09T05:00:00Z");
       const administer = (at: Temporal.Instant) =>
         new AdministerNumberLink(unitOfWork, links, designations, accounts, links, fixedClock(at));
-      const designate = new DesignateLearnedFirm(unitOfWork, accounts, designations, new DrizzleLearnedPickSwitchStore(), fixedClock(today));
+      const designate = new DesignateLearnedFirm(unitOfWork, accounts, designations, fixedClock(today));
       const read = (workspaceId: bigint) => unitOfWork.run((transaction) => accounts.read(transaction, workspaceId));
 
       // 결정 전: 연결 계정 규칙으로는 먼저 등록한 아버님이 청솔을 가진다.

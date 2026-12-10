@@ -344,6 +344,7 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
     },
   });
   const countingDesignations = (reads: number[]): LearnedPickDesignationStore => ({
+    workspaceExists: async () => true,
     findCurrent: async () => { reads.push(1); return null; },
     designate: async () => { throw new Error("이 시험은 지정을 쓰지 않는다"); },
     endByLink: async () => undefined,
