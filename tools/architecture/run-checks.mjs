@@ -162,6 +162,13 @@ export const CHECKS = Object.freeze([
     scope: [/^\.(?:agents|claude)\/skills\//],
   },
   {
+    id: "agent-instructions",
+    label: "AGENTS.md 사슬 크기",
+    script: "tools/agent-config/check-instruction-size.mjs",
+    weight: 1,
+    scope: [/(?:^|\/)AGENTS\.md$/],
+  },
+  {
     id: "web-runtime",
     label: "Web runtime 정책",
     script: "tools/architecture/check-web-runtime.mjs",

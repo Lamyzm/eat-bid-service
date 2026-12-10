@@ -9,10 +9,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from uuid import UUID
 
 from eatbid.pipeline.capture import SourceThrottledError
+from eatbid.source.policy import HOLD_STEPS
 
 EAT_SOURCE = "eat"
 REASON_THROTTLED = "source-throttled"
@@ -21,9 +22,7 @@ REASON_THROTTLED = "source-throttled"
 # replay는 소스를 부르지도 않는다.
 SCHEDULED_SOURCE_MODES: frozenset[str] = frozenset({"poll-open", "daily-reconcile", "poll-results"})
 
-# 지난 24시간에 걸린 보류 수에 따른 다음 보류 길이. 마지막 값이 상한이다.
-HOLD_STEPS_MINUTES: tuple[int, ...] = (15, 30, 60, 120, 240, 480, 960, 1440)
-RECENT_HOLD_WINDOW = timedelta(hours=24)
+# 보류 길이 계단과 보류 수를 세는 최근 창은 source.policy가 소유한다(HOLD_STEPS·RECENT_HOLD_WINDOW).
 
 
 @dataclass(frozen=True)
@@ -41,8 +40,7 @@ def next_release_after(*, recent_holds: int, now: datetime) -> datetime:
     """지난 24시간에 걸린 보류가 n개면 n번째 단계의 길이만큼 보류한다. 상한은 하루다."""
     if recent_holds < 0:
         raise ValueError("recent_holds must not be negative")
-    step = HOLD_STEPS_MINUTES[min(recent_holds, len(HOLD_STEPS_MINUTES) - 1)]
-    return now + timedelta(minutes=step)
+    return now + HOLD_STEPS[min(recent_holds, len(HOLD_STEPS) - 1)]
 
 
 class SourceHeldError(SourceThrottledError):
