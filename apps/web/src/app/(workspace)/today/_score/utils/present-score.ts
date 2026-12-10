@@ -7,9 +7,10 @@ import { Temporal } from '@eatbid/domain';
 
 import {
   closedMonths,
-  compareLedger,
   computedMonthsOf,
+  scoreLedger,
   verdictOf,
+  type NoValueReason,
   type Verdict
 } from '@/entities/auction-ledger/utils/ledger-score';
 
@@ -26,6 +27,8 @@ export interface BusinessScore {
   readonly ours: number;
   readonly failedExcluded: number;
   readonly unknownExcluded: number;
+  /** 석 달 동안 넣은 공고에 eatbid 값이 하나도 없을 때 그 까닭이다. 그때 eatbid 값 막대 대신 이 까닭을 보인다. */
+  readonly noValue: NoValueReason | null;
   readonly verdict: Verdict;
 }
 
@@ -43,7 +46,7 @@ function scoreOf(
   months: ReadonlySet<string>,
   current: Temporal.PlainYearMonth
 ): BusinessScore {
-  const comparison = compareLedger(rows, months);
+  const comparison = scoreLedger(rows, months);
   return {
     businessId: business.businessId,
     name: business.name,
@@ -69,8 +72,6 @@ export function presentScore(
   return {
     rangeText: `${first.month}~${last.month}월`,
     currentText: `${current.month}월`,
-    businesses: businesses.map((business) =>
-      scoreOf(business, business.rows, months, current)
-    )
+    businesses: businesses.map((business) => scoreOf(business, business.rows, months, current))
   };
 }

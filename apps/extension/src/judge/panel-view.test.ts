@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import type { BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';
 
 import type { EatPageReading } from './eat-page';
-import { formatPercent, formatWon, nextRequest, panelView, type PanelFacts } from './panel-view';
+import { formatPercent, formatWon, nextRequest, panelView, updateProgressOf, type PanelFacts } from './panel-view';
 
 const FIRM = { businessNumber: '9000000016', name: '청솔푸드' };
 const READING = { screen: 'bid', bidNo: 'E261204-702470-0', firm: FIRM, ability: { able: true }, amount: null, submission: { kind: 'none' } } as const;
@@ -49,6 +49,29 @@ describe('패널이 묻는 순서', () => {
       { reading: LIST, session: SIGNED_IN, match: MATCHED },
     ];
     for (const facts of blocked) expect(nextRequest(facts)).toEqual({ kind: 'none' });
+  });
+});
+
+describe('서버가 옛 확장을 막을 때(#488)', () => {
+  const BLOCKED = { kind: 'update-required' } as const;
+
+  test('막히면 세션·등록·값을 하나도 묻지 않는다', () => {
+    expect(nextRequest({ compatibility: BLOCKED, reading: READING, session: undefined })).toEqual({ kind: 'none' });
+    expect(nextRequest({ compatibility: { kind: 'supported' }, reading: READING, session: undefined })).toEqual({ kind: 'session' });
+  });
+
+  test('eaT 화면이 아니어도, 값을 이미 받았어도 업데이트 안내가 먼저다', () => {
+    expect(panelView({ compatibility: BLOCKED, reading: null, session: undefined }).body).toEqual({ kind: 'update-required', progress: 'idle' });
+    const answeredFacts: PanelFacts = { compatibility: BLOCKED, reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE) };
+    expect(panelView(answeredFacts).body).toEqual({ kind: 'update-required', progress: 'idle' });
+  });
+
+  test('업데이트를 누른 뒤 스토어 답에 따라 받는 중·아직 없음·확인 못 함을 가른다', () => {
+    expect(updateProgressOf('update_available')).toBe('fetching');
+    expect(updateProgressOf('no_update')).toBe('not-yet');
+    for (const status of ['throttled', 'failed', undefined]) expect(updateProgressOf(status)).toBe('failed');
+    const facts: PanelFacts = { compatibility: BLOCKED, reading: READING, session: undefined, update: 'not-yet' };
+    expect(panelView(facts).body).toEqual({ kind: 'update-required', progress: 'not-yet' });
   });
 });
 

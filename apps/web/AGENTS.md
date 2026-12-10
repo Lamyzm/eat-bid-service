@@ -18,7 +18,7 @@
 
 - 목표 모듈 경계와 의존 방향은 [ADR 0023](../../docs/adr/0023-nextjs-web-modular-boundaries.md)과
   [Frontend application foundation](../../docs/architecture/frontend-application-foundation.md)을 따른다.
-- 현재 manifest와 frozen lock은 Next.js `16.4.1`, React/React DOM `19.2.8`, TypeScript `5.9.3`,
+- 현재 manifest와 frozen lock은 Next.js `16.4.6`, React/React DOM `19.2.8`, TypeScript `5.9.3`,
   TanStack Query `5.102.8`, TanStack Form `1.33.5`, Tailwind CSS `4.3.3`을 사용한다. Tailwind v5를
   가정하지 않고 stable v4 lane을 유지한다.
 - `typedRoutes: true`와 `next typegen && tsc --noEmit`을 사용한다. route 오류를 `as Route`, `as any` 또는
@@ -34,7 +34,7 @@
 - `use cache` read 함수는 예상된 실패(404·사라진 cursor)를 예외 대신 `{ kind: ... }` 결과 값으로 돌려준다.
   캐시 경계를 넘은 예외는 Flight로 옮겨져 class 정체성을 잃으므로 호출자가 `instanceof`로 가려낼 수 없고,
   `notFound()`로 가야 할 404가 error 경계로 샌다. 예상 밖 실패만 그대로 던진다.
-- 모노레포 package manager는 루트 `package.json`에 고정된 `pnpm 10.12.1`이다. 앱 내부
+- 모노레포 package manager는 루트 `package.json`에 고정된 `pnpm 10.34.9`이다. 앱 내부
   script가 Bun 명령을 호출하더라도 workspace 설치·실행 계약을 Bun으로 바꾸지 않는다.
 - Server Component를 기본으로 하고 브라우저 상태나 상호작용이 필요할 때만 `'use client'`를
   사용한다.

@@ -46,9 +46,23 @@ describe('로그인 게이트 proxy', () => {
     expect(redirectTarget('/setup?next=%2Ftoday')).toBeNull();
   });
 
-  it('개인정보처리방침은 세션 없이 열리고 색인 거부 헤더는 그대로 붙는다', () => {
-    expect(redirectTarget('/privacy')).toBeNull();
-    expect(proxy(requestFor('/privacy')).headers.get('x-robots-tag')).toBe('noindex, nofollow');
+  it('개인정보처리방침과 이용약관은 세션 없이 열리고 검색에 나오도록 색인 거부를 붙이지 않는다', () => {
+    for (const path of ['/privacy', '/terms']) {
+      expect([path, redirectTarget(path)]).toEqual([path, null]);
+      expect([path, proxy(requestFor(path)).headers.get('x-robots-tag')]).toEqual([path, null]);
+    }
+  });
+
+  it('robots·sitemap·manifest·공유 그림은 로그인 없이 받는다', () => {
+    for (const path of [
+      '/robots.txt',
+      '/sitemap.xml',
+      '/manifest.webmanifest',
+      '/apple-icon',
+      '/opengraph-image'
+    ]) {
+      expect([path, redirectTarget(path)]).toEqual([path, null]);
+    }
   });
 
   it('세션 쿠키가 있으면 업무 화면을 그대로 통과시킨다', () => {

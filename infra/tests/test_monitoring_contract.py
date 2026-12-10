@@ -122,6 +122,24 @@ def test_학습_맞춤_값_지연_기대가_믿는_replay_실행_상한은_repla
     assert lag.parameters["replay_deadline"] == REPLAY_DEADLINE
 
 
+def test_그달_모형_없음_기대의_마감은_학습_예약과_실행_상한_뒤다(
+    manifests: ManifestSet,
+) -> None:
+    """왜: 기대는 "그달 3일 03:10 학습 + 실행 상한" 뒤에야 모형을 기다릴 수 있다. 예약을 옮기거나 상한을 늘리고 기대 마감을
+    두면 아직 도는 학습을 실패로 읽어 울린다(ADR 0076 결정 4, #284)."""
+    cron = manifests.named("CronWorkflow", "eatbid-learned-pick-train")
+    assert cron["spec"]["timezone"] == "Asia/Seoul"
+    ((schedule,),) = [cron["spec"]["schedules"]]
+    minute, hour, day, month, weekday = schedule.split()
+    assert (month, weekday) == ("*", "*")
+    started_hours = (int(day) - 1) * 24 + int(hour) + int(minute) / 60
+    deadline_hours = cron["spec"]["workflowSpec"]["activeDeadlineSeconds"] / 3600
+    missing = next(item for item in EXPECTATIONS if item.key == "learned-pick-model-missing")
+    days, _, hours, _ = str(missing.parameters["due"]).split()
+    due_hours = int(days) * 24 + int(hours)
+    assert started_hours + deadline_hours <= due_hours
+
+
 def test_모든_CronWorkflow는_실패했을_때_사람에게_할_영향_문장을_갖는다(
     manifests: ManifestSet,
 ) -> None:

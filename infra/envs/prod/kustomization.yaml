@@ -1,4 +1,4 @@
-# 운영 overlay다. 이 파일의 digest 네 줄은 사람이 쓰지 않는다 — release tag 레인의 promote 단계가
+# 운영 overlay다. 이 파일의 digest 다섯 줄은 사람이 쓰지 않는다 — release tag 레인의 promote 단계가
 # `infra/update_image_digest.py`로 갱신하고 `deploy/prod`에 밀어 넣는다(ADR 0051 결정 2).
 #
 # dev overlay의 digest는 main 레인이 따로 갱신하며 두 레인은 서로의 파일을 건드리지 않는다(결정 3).
@@ -18,6 +18,9 @@ images:
   - name: eatbid-dataplane
     newName: ghcr.io/lamyzm/eatbid-dataplane
     digest: sha256:41b9ab30dc47fc5816a571a8140b02b3f64a9c699b1f1331e3022858b9c02fd3
+  - name: eatbid-dataplane-learn
+    newName: ghcr.io/lamyzm/eatbid-dataplane-learn
+    digest: sha256:78bbbfa6988fab4303b34a5e70bcb156478b750b2b00d202d1154d22a6810045
   - name: eatbid-migration
     newName: ghcr.io/lamyzm/eatbid-migration
     digest: sha256:e9b9fce488cc9a98cb4ddbd1353f06262cf4c84067d9b879a435e6fb75e818fa

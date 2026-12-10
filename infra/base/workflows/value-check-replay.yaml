@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: CronWorkflow
+metadata:
+  name: eatbid-value-check-replay
+  namespace: eatbid
+spec:
+  schedules:
+    # 5분마다(#471, ADR 0090 결정 8). 운영자가 확인 대상을 넣고 몇 분 안에 지난 12달 성적을 보게 하려는 주기다. 대기 줄이 없으면
+    # 확인 대상·활성 성적 두 표만 읽고 쓰지 않고 바로 끝난다.
+    # 2·7·12…분인 이유: 0·5·10…분은 백업·명단 수집·학습 맞춤 값·재처리·과거 기록 mart·회수가, 3·18·33·48분은 감시가,
+    # 1·11·21…분은 자물쇠 풀기가 쓴다.
+    - "2-59/5 * * * *"
+  timezone: Asia/Seoul
+  suspend: false
+  # 앞 회차가 아직 재생하고 있으면 건너뛴다. 대기 줄은 다음 회차가 집는다.
+  concurrencyPolicy: Forbid
+  # 놓친 회차를 따라잡지 않는다. 5분 뒤 다음 회차가 같은 일을 한다.
+  startingDeadlineSeconds: 240
+  workflowSpec:
+    workflowTemplateRef:
+      name: eatbid-dataplane
+    # 실행 시간 상한이다(ADR 0069). 자물쇠 대기도 이 시간에 든다. 과거 기록 mart를 한 번 기다리고 한 업체를 재생할 시간이다.
+    activeDeadlineSeconds: 3600
+    entrypoint: value-check-replay
+    # 과거 기록 mart(40)·학습 맞춤 값(30)·재처리 전진(20)보다 낮고 회수(10)보다 높다. 운영자 확인용이라 같은 mutex를 기다릴 때
+    # 고객 화면이 보는 mart와 값이 먼저다.
+    priority: 15

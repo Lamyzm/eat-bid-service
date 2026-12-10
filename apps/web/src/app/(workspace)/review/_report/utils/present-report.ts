@@ -8,11 +8,13 @@ import type { LedgerScoreRow } from '@/entities/auction-ledger/utils/ledger-resu
 import { Temporal } from '@eatbid/domain';
 
 import {
+  awardedRows,
   closedMonths,
-  compareLedger,
   comparedRows,
   computedMonthsOf,
+  scoreLedger,
   verdictOf,
+  type NoValueReason,
   type Verdict
 } from '@/entities/auction-ledger/utils/ledger-score';
 
@@ -23,11 +25,7 @@ import {
   type FloorTally,
   type WinTally
 } from '@/app/(workspace)/review/_utils/report-numbers';
-import {
-  noValueOf,
-  rangeTextOf,
-  type NoValueReason
-} from '@/app/(workspace)/review/_utils/report-period';
+import { rangeTextOf } from '@/app/(workspace)/review/_utils/report-period';
 
 const REPORT_MONTHS = 3;
 
@@ -42,7 +40,7 @@ export interface BusinessReport {
   /** 지난 석 달에 이 사업장이 넣은 공고 수다. */
   readonly placed: number;
   readonly verdict: Verdict;
-  /** 두 줄의 분모(eatbid 값이 있고 낙찰로 끝난 공고 수)다. */
+  /** 두 줄의 분모(eatbid 값이 있고 낙찰로 끝난 공고 수)다. 석 달 내내 값이 없었으면 낙찰로 끝난 넣은 공고 수다. */
   readonly compared: number;
   readonly failedExcluded: number;
   readonly unknownExcluded: number;
@@ -92,12 +90,14 @@ export function presentReport(
 ): BusinessReport {
   const months = new Set(period.months);
   const placedRows = business.rows.filter((row) => row.own !== null && months.has(row.openedMonth));
-  const comparison = compareLedger(business.rows, months);
+  const comparison = scoreLedger(business.rows, months);
+  // 띠와 같은 줄로 세야 달 줄과 위 칸이 맞는다. 석 달 내내 값이 없었으면 낙찰로 끝난 공고 전체가 그 줄이다(#438).
+  const pick = comparison.noValue === null ? comparedRows : awardedRows;
   const byMonth = period.months.map((month) => {
     const rows = placedRows.filter((row) => row.openedMonth === month);
     return {
-      counted: comparedRows(rows).length > 0,
-      mine: mineTally(rows).count,
+      counted: pick(rows).length > 0,
+      mine: mineTally(rows, pick).count,
       ours: oursTally(rows).count
     };
   });
@@ -117,11 +117,11 @@ export function presentReport(
       byMonth.map((month) => ({ counted: month.counted, wins: month.ours }))
     ),
     mine: seriesLine(
-      mineTally(placedRows),
+      mineTally(placedRows, pick),
       byMonth.map((month) => ({ counted: month.counted, wins: month.mine }))
     ),
     countedMonths: byMonth.filter((month) => month.counted).length,
-    noValue: noValueOf(placedRows),
+    noValue: comparison.noValue,
     floor: floorTally(placedRows)
   };
 }
