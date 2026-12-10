@@ -69,6 +69,7 @@ export class MyBidBoardController {
         includeMorningHabit: query.include?.includes("morning-habit") ?? false,
         includeLearnedPick: query.include?.includes("learned-pick") ?? false,
         includeAmountAccess: query.include?.includes("amount-access") ?? false,
+        includeBusinessValues: query.include?.includes("business-values") ?? false,
         firm: query.firm === undefined ? null : BigInt(query.firm),
         areaBasis: query.areaBasis ?? "preference",
       })));

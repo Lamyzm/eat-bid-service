@@ -205,10 +205,12 @@ const run = (
   includeLearnedPick = false,
   includeAmountAccess = false,
   areaBasis: "preference" | "business" = "preference",
+  includeBusinessValues = false,
 ) => new EffectRunner().run(subject.execute({
   principal, itemAtoms: items, includeUnknownItem: false, includeMorningHabit, includeLearnedPick, includeAmountAccess, firm: browsed,
-  areaBasis,
+  areaBasis, includeBusinessValues,
 }));
+const runWithBusinessValues = (subject: GetMyBidBoard) => run(subject, null, false, null, false, false, "preference", true);
 
 const area = (codeValueId: bigint, label: string) => ({ codeValueId, code: String(codeValueId), scheme: "eat:eligibility-area", label });
 const runByBusiness = (subject: GetMyBidBoard) => run(subject, null, false, null, false, false, "business");
@@ -639,5 +641,64 @@ describe("오늘 투찰 학습 맞춤", () => {
     expect(browsed.rows[0]!.learnedPick?.firm).toEqual(own.rows[0]!.learnedPick?.firm);
     expect(browsed.rows[0]!.learnedPick?.others).toBeNull();
     expect(recorded).toHaveLength(0);
+  });
+});
+
+describe("넣을 공고의 사업장 값 칸(#533)", () => {
+  const eightyEight = bidRate(canonicalDecimal("88.000", 3));
+
+  test("학습 업체는 학습 값, 다른 사업장은 집 안 맞춤, 하한 88% 공고는 등록 순서의 전국 규칙 자리를 받는다", async () => {
+    const recorded: Parameters<BidDisplayLedger["record"]>[0][] = [];
+    const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
+    const record = await runWithBusinessValues(board({
+      auctions: [
+        auction({ auctionAttemptId: 1n }),
+        auction({ auctionAttemptId: 2n, floorRate: eightyEight }),
+        auction({ auctionAttemptId: 3n, baseAmount: null }),
+      ],
+      learnedFirm: 101n,
+      learnedValues,
+      ledger,
+    }));
+    if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
+    const methods = record.rows.map((row) => row.businessValues?.map((entry) => [
+      entry.registeredBusinessId,
+      entry.value.kind === "value" ? entry.value.method : entry.value.kind,
+    ]));
+    expect(methods).toEqual([
+      [[101n, "learned"], [102n, "market-pick"]],
+      [[101n, "national-rule"], [102n, "national-rule"]],
+      [[101n, "not-computed"], [102n, "not-computed"]],
+    ]);
+    const [first, second] = record.rows[1]!.businessValues!;
+    // 규칙 자리는 등록 순서다. 한 집 사업장 둘이 같은 금액을 받지 않는다.
+    expect(first?.value).not.toEqual(second?.value);
+    // 학습 칸은 요청하지 않아 응답에 싣지 않는다. 값 칸은 같은 결정을 쓴다.
+    expect(record.learned).toBeNull();
+    // 장부에는 화면이 그린 방법만 남는다 — 학습 값과 88% 규칙 줄이다. 집 안 맞춤과 그리지 않은 맞춤 칸은 남기지 않는다.
+    expect(recorded[0]!.entries.map((entry) => [entry.auctionAttemptId, entry.method])).toEqual([[1n, "learned"], [2n, "national-rule"]]);
+  });
+
+  test("이용권이 없으면 금액 칸을 모두 비우고 값 칸은 이용권 없음을 말하며 장부에 아무것도 남기지 않는다", async () => {
+    const recorded: Parameters<BidDisplayLedger["record"]>[0][] = [];
+    const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
+    const record = await runWithBusinessValues(board({
+      auctions: [auction({ auctionAttemptId: 1n })],
+      learnedFirm: 101n,
+      learnedValues,
+      ledger,
+      access: amountAccessGate({ withheld: new Map([[1n, "no-seat"]]) }),
+    }));
+    if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
+    const [row] = record.rows;
+    expect([row?.rule, row?.market]).toEqual([null, null]);
+    expect(row?.businessValues?.map((entry) => entry.value)).toEqual([{ kind: "no-pass" }, { kind: "no-pass" }]);
+    expect(recorded.flatMap((input) => input.entries)).toEqual([]);
+  });
+
+  test("요청하지 않으면 줄에 값 칸이 없다", async () => {
+    const record = await run(board({ auctions: [auction({ auctionAttemptId: 1n })] }));
+    if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
+    expect(record.rows.map((row) => row.businessValues)).toEqual([null]);
   });
 });

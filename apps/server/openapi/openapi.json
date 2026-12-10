@@ -3121,6 +3121,22 @@
         ],
         "type": "string"
       },
+      "BidBoardBusinessValue": {
+        "additionalProperties": false,
+        "properties": {
+          "registeredBusinessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "value": {
+            "$ref": "#/components/schemas/BusinessValue"
+          }
+        },
+        "required": [
+          "registeredBusinessId",
+          "value"
+        ],
+        "type": "object"
+      },
       "BidBoardLearnedFirmCell": {
         "oneOf": [
           {
@@ -3561,6 +3577,13 @@
               }
             ],
             "nullable": true
+          },
+          "businessValues": {
+            "items": {
+              "$ref": "#/components/schemas/BidBoardBusinessValue"
+            },
+            "maxItems": 50,
+            "type": "array"
           },
           "closesAt": {
             "allOf": [
@@ -4687,6 +4710,29 @@
               "value"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "auction": {
+                "$ref": "#/components/schemas/BusinessBidValueAuction"
+              },
+              "state": {
+                "enum": [
+                  "valued"
+                ],
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/components/schemas/BusinessValue"
+              }
+            },
+            "required": [
+              "state",
+              "auction",
+              "value"
+            ],
+            "type": "object"
           }
         ],
         "type": "object"
@@ -4697,6 +4743,100 @@
         "maxLength": 10,
         "minLength": 10,
         "pattern": "^[0-9]{10}$",
+        "type": "string"
+      },
+      "BusinessValue": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "method": {
+                "$ref": "#/components/schemas/BusinessValueMethod"
+              },
+              "position": {
+                "additionalProperties": false,
+                "properties": {
+                  "amount": {
+                    "$ref": "#/components/schemas/Money"
+                  },
+                  "baseRelativeRate": {
+                    "$ref": "#/components/schemas/BaseRelativeBidRate"
+                  }
+                },
+                "required": [
+                  "amount",
+                  "baseRelativeRate"
+                ],
+                "type": "object"
+              },
+              "state": {
+                "enum": [
+                  "value"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "method",
+              "position"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "no-pass"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "not-computed"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "not-offered"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "BusinessValueMethod": {
+        "enum": [
+          "learned",
+          "market-pick",
+          "national-rule"
+        ],
         "type": "string"
       },
       "CanonicalDecimalText": {
@@ -13688,11 +13828,12 @@
                 "enum": [
                   "morning-habit",
                   "learned-pick",
-                  "amount-access"
+                  "amount-access",
+                  "business-values"
                 ],
                 "type": "string"
               },
-              "maxItems": 3,
+              "maxItems": 4,
               "minItems": 1,
               "type": "array"
             }
@@ -14507,6 +14648,16 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/EatBidNumberText"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "business-value"
+              ],
+              "type": "string"
             }
           }
         ],

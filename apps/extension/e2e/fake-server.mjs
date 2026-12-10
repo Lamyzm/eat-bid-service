@@ -56,9 +56,10 @@ const auction = (displayBidNo) => ({
   floorRate: { value: "90.000", unit: "percentage-points" },
   closesAt: "2026-12-09T01:00:00Z",
 });
+// 확장은 넣을 공고와 같은 값 칸(`valued`)을 받는다(#533). 서버가 고른 방법은 패널이 보지 않으므로 학습 값 하나로 둔다.
 const learned = (amount, rate) => ({
-  state: "learned",
-  version: "0123456789ab",
+  state: "value",
+  method: "learned",
   position: { amount: { amount, currency: "KRW" }, baseRelativeRate: { value: rate, unit: "percentage-points" } },
 });
 
@@ -68,12 +69,12 @@ const learned = (amount, rate) => ({
  */
 const BID_VALUES = new Map(
   Object.entries({
-    "41 E261204-702470-0": { state: "evaluated", auction: auction("E261204-702470-0"), value: learned("3503135.00", "88.4630") },
-    "42 E261204-702470-0": { state: "evaluated", auction: auction("E261204-702470-0"), value: learned("3489830.00", "88.1270") },
-    "41 E261204-702471-0": { state: "evaluated", auction: auction("E261204-702471-0"), value: null },
+    "41 E261204-702470-0": { state: "valued", auction: auction("E261204-702470-0"), value: learned("3503135.00", "88.4630") },
+    "42 E261204-702470-0": { state: "valued", auction: auction("E261204-702470-0"), value: learned("3489830.00", "88.1270") },
+    "41 E261204-702471-0": { state: "valued", auction: auction("E261204-702471-0"), value: { state: "not-computed" } },
     // 소수 넷째 자리 %다. eaT는 88.463로 보인다.
-    "41 E261204-702472-0": { state: "evaluated", auction: auction("E261204-702472-0"), value: learned("3503155.00", "88.4635") },
-    "42 E261204-702471-0": { state: "business-not-enabled", auction: auction("E261204-702471-0") },
+    "41 E261204-702472-0": { state: "valued", auction: auction("E261204-702472-0"), value: learned("3503155.00", "88.4635") },
+    "42 E261204-702471-0": { state: "valued", auction: auction("E261204-702471-0"), value: { state: "no-pass" } },
   }).map(([key, body]) => [key, businessBidValueV1ResponseSchema.parse(body)]),
 );
 const NOT_FOUND = businessBidValueV1ResponseSchema.parse({ state: "auction-not-found" });

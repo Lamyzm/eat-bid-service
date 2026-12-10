@@ -27,7 +27,8 @@ export async function getBusinessBidValueWith(
   input: BusinessBidValueInput
 ): Promise<BusinessBidValueRead> {
   const operation = myBusinessBidValueV1Operations.getMyBusinessBidValue;
-  const query = operation.querySchema.parse({ bidNo: input.bidNo });
+  // 값 칸을 넣을 공고와 같은 판정(`valued`)으로 받는다(#533). 이 값을 모르는 옛 server는 400을 내므로 server 배포 뒤의 web만 보낸다.
+  const query = operation.querySchema.parse({ bidNo: input.bidNo, include: 'business-value' });
   try {
     const response = await request({
       operation,

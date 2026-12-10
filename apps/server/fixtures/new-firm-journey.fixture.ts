@@ -1,7 +1,8 @@
 /**
  * @module 책임: 새 업체 한 바퀴 e2e(#530)가 실제 migration DB 위에서 쓸 결정적 공고·투찰 seed와 그 좌표(번호·공고번호)를 빌려준다.
  *
- * 업체 셋이 서로 다른 값 출처를 받도록 만든다. 기록 많은 업체는 직전 달에 하한 90% 회차 75건(맞춤 문턱 70 위)을 넣었고, 기록 적은
+ * 업체 셋이 서로 다른 값 출처를 받도록 만든다. 기록 많은 업체는 직전 달에 하한 90% 회차 75건(맞춤 문턱 70 위)을 넣었고 하한 90%
+ * 열린 공고 하나에 학습 맞춤 값이 있으며(ADR 0076), 기록 적은
  * 업체는 5건만 넣었으며, 기록 없는 업체의 번호는 원본에 없다. 세 업체 모두 같은 참가제한지역(김해)의 열린 공고를 받는다 — 앞의 둘은
  * 지난 투찰의 지역으로, 마지막은 운영자가 정한 지역으로. 시각은 harness가 고정한 기준 시각에서 계산하므로 언제 돌려도 같은 값이
  * 나온다. 번호는 모두 검증번호만 맞춘 합성 번호다(실제 업체 번호가 아니다).
@@ -12,13 +13,19 @@ import { Temporal } from "@eatbid/domain";
 const BUSINESS_NUMBER_SCHEME_ID = 9007199254740993n;
 
 export const JOURNEY_FIRMS = {
-  /** 직전 달 하한 90% 회차 75건. 이번 달 맞춤 값을 받는다. */
+  /** 직전 달 하한 90% 회차 75건. 하한 90% 공고에 학습 맞춤 값을 받는다(이번 달 맞춤 값은 학습 값이 없을 때 물러설 자리다). */
   many: { businessNumber: "9000000108", supplierPartyId: 8_401n, rounds: 75 },
   /** 직전 달 5건. 맞춤 문턱 아래라 전국 규칙 값을 받는다(#497). */
   few: { businessNumber: "9000000113", supplierPartyId: 8_402n, rounds: 5 },
   /** 원본에 없는 번호. 운영자가 지역을 정해야 넣을 공고가 열린다(#482). */
   none: { businessNumber: "9000000127" },
 } as const;
+
+/**
+ * 기록 많은 업체가 하한 90% 공고(`floor90`)에 받는 학습 맞춤 배수(만분율)다. 90% × 0.9930 = 기초금액 대비 89.370%다. 이번 달 맞춤 값과
+ * 다른 값이어야 화면이 학습 값을 실제로 그렸는지 가를 수 있다.
+ */
+export const JOURNEY_LEARNED = { multipleTenThousandths: 9_930, percent: "89.370%" } as const;
 
 /** 운영자가 기록 없는 업체에 정할 참가제한지역이다. 기록 있는 두 업체의 지난 투찰 지역과 같다. */
 export const JOURNEY_AREA_CODE_VALUE_ID = 8_200n;
@@ -43,6 +50,11 @@ const REQUEST_UNIT_ID = 8_701;
 const OBSERVATION_ID = 8_801;
 const BUILD_ID = 8_901;
 const BLOB = "5".repeat(64);
+const LEARNED_MODEL_BUILD_ID = 8_902;
+const LEARNED_VALUE_BUILD_ID = 8_903;
+/** 모형 가중치 자리의 바이트("npz")와 그 sha256이다. 판(앞 12자리)은 이 sha에서 나온다. */
+const LEARNED_WEIGHTS = String.raw`\x6e707a`;
+const LEARNED_WEIGHTS_SHA256 = "207040fa141238a4f7268fe56968eb205c799bd18b71ff34169713e15f1a00c2";
 /** 업체(우리 둘·경쟁 다섯)마다 원본 계정 하나다. 계정 id는 업체 id + 200, 계정 코드 값 id는 + 300이다. */
 const SUPPLIERS = [Number(JOURNEY_FIRMS.many.supplierPartyId), Number(JOURNEY_FIRMS.few.supplierPartyId), ...RIVALS];
 const PAST_BASE = { many: 810_000, few: 820_000 } as const;
@@ -153,6 +165,39 @@ function openAuctionsSql(now: Temporal.Instant): string {
 `;
 }
 
+/**
+ * 학습 맞춤 모형 build 하나와 값 build 하나다. 값 줄은 기록 많은 업체 × `floor90` 공고 하나이고 그 공고의 최신 개정본을 쓴 값이라
+ * 입력 열 비교 없이 그대로 나간다. 나머지 공고는 값 줄이 없어 이번 달 맞춤이나 전국 규칙으로 물러선다.
+ */
+function learnedPickSql(now: Temporal.Instant): string {
+  const at = now.subtract({ hours: 2 }).toString();
+  const month = now.toZonedDateTimeISO(KST).toPlainDate().with({ day: 1 });
+  const months = (back: number) => month.subtract({ months: back }).toString();
+  const floor90 = JOURNEY_AUCTIONS.floor90.attemptId;
+  return `
+  insert into mart.build (build_id, mart_name, source_release_id, calc_version, builder_version, status, as_of, started_at)
+  overriding system value
+  values (${LEARNED_MODEL_BUILD_ID}, 'learned_pick_model', '${RELEASE_ID}', 'learned-pick-1', '${"e".repeat(40)}', 'building', '${at}', '${at}'),
+         (${LEARNED_VALUE_BUILD_ID}, 'learned_pick_value', '${RELEASE_ID}', 'learned-pick-1', '${"e".repeat(40)}', 'building', '${at}', '${at}');
+  insert into mart.learned_pick_model
+    (build_id, award_month_kst, weights, weights_format, model_sha256, trained_by, research_freeze_sha256, research_code_hash,
+     train_from_month_kst, train_to_month_kst, validation_month_kst, validation_b0_ratio, lambda_value, chosen_step,
+     train_unit_count, past_round_count, memory_window_months, memory_minimum_rounds, torch_version, torch_seed, numpy_seed)
+  values (${LEARNED_MODEL_BUILD_ID}, '${month.toString()}', '${LEARNED_WEIGHTS}'::bytea, 'npz-v1', '${LEARNED_WEIGHTS_SHA256}',
+      'research-freeze', '${"5".repeat(64)}', 'c31b5654dfefd367', '${months(36)}', '${months(2)}', '${months(1)}', 1.047613,
+      1.0000, 600, 52194, 282436, 3, 70, null, 7, 20261204);
+  insert into mart.learned_pick_value
+    (build_id, supplier_party_id, auction_attempt_id, auction_revision_id, multiple_ten_thousandths, expected_position_wins,
+     memory_round_count, model_build_id)
+  values (${LEARNED_VALUE_BUILD_ID}, ${JOURNEY_FIRMS.many.supplierPartyId}, ${floor90}, ${revisionOf(floor90)},
+      ${JOURNEY_LEARNED.multipleTenThousandths}, 0.5, ${JOURNEY_FIRMS.many.rounds}, ${LEARNED_MODEL_BUILD_ID});
+  update mart.build set status = 'verified', computed_at = '${at}', row_count = 1
+   where build_id in (${LEARNED_MODEL_BUILD_ID}, ${LEARNED_VALUE_BUILD_ID});
+  update mart.build set status = 'active', activated_at = '${at}'
+   where build_id in (${LEARNED_MODEL_BUILD_ID}, ${LEARNED_VALUE_BUILD_ID});
+`;
+}
+
 /** 기준 시각에서 만든 seed SQL이다. 계정 fixture의 seed 뒤에 owner 연결로 한 번 실행한다. */
 export function newFirmJourneySeed(now: Temporal.Instant): string {
   const start = previousMonthStart(now);
@@ -201,5 +246,6 @@ export function newFirmJourneySeed(now: Temporal.Instant): string {
   ${pastRoundsSql("many", start)}
   ${pastRoundsSql("few", start)}
   ${openAuctionsSql(now)}
+  ${learnedPickSql(now)}
 `;
 }
