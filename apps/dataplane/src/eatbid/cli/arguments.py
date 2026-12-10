@@ -151,6 +151,8 @@ def build_parser(command_names: Iterable[str]) -> argparse.ArgumentParser:
             "learned-pick-values",
             "learned-pick-model-import",
             "learned-pick-train",
+            "value-check-replay",
+            "value-check-model-archive",
         }:
             add_common_arguments(command)
 
@@ -347,4 +349,19 @@ def build_parser(command_names: Iterable[str]) -> argparse.ArgumentParser:
     learned_train.add_argument("--built-at", type=aware_datetime, default=None)
     learned_train.add_argument("--award-month", default=None, type=award_month)
     learned_train.add_argument("--result-dir", type=Path, default=None)
+
+    # 예약 entrypoint다(ADR 0090 결정 8). 대기 줄·입력 발행은 app·원장에서 명령이 고르므로 인자로 받지 않는다. `--as-of`가 재생할
+    # 지난 12달의 기준이다(그 시각이 든 KST 달은 빼고 끝난 달만).
+    value_replay = commands["value-check-replay"]
+    value_replay.add_argument("--build-sha", required=True, type=build_sha)
+    value_replay.add_argument("--built-at", required=True, type=aware_datetime)
+    value_replay.add_argument("--as-of", required=True, type=aware_datetime)
+    value_replay.add_argument("--result-dir", type=Path, default=None)
+
+    # 운영자 entrypoint다(ADR 0090 결정 6). 운영 DB 쓰기라 사람이 정한 뒤에만 부른다.
+    value_archive = commands["value-check-model-archive"]
+    value_archive.add_argument("--build-sha", required=True, type=build_sha)
+    value_archive.add_argument("--built-at", required=True, type=aware_datetime)
+    value_archive.add_argument("--as-of", required=True, type=aware_datetime)
+    value_archive.add_argument("--result-dir", type=Path, default=None)
     return parser
