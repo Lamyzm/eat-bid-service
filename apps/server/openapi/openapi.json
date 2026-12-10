@@ -4885,6 +4885,399 @@
         "minLength": 1,
         "type": "string"
       },
+      "CollectionBoardV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "lastEvaluationAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "observedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "openViolations": {
+            "items": {
+              "$ref": "#/components/schemas/MonitoringViolation"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "openViolationTotal": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionSourceSummary"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "observedAt",
+          "sources",
+          "lastEvaluationAt",
+          "openViolationTotal",
+          "openViolations"
+        ],
+        "type": "object"
+      },
+      "CollectionExpectation": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence": {
+            "type": "string"
+          },
+          "expectedIntervalMinutes": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "judgeEndHour": {
+            "maximum": 23,
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "judgeStartHour": {
+            "maximum": 23,
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "judgeWeekdaysOnly": {
+            "type": "boolean"
+          },
+          "minItems": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "productiveStaleAfterMinutes": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
+          },
+          "productiveStaleMinRuns": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "ruleVersion": {
+            "maxLength": 32,
+            "type": "string"
+          }
+        },
+        "required": [
+          "ruleVersion",
+          "evidence",
+          "expectedIntervalMinutes",
+          "minItems",
+          "productiveStaleAfterMinutes",
+          "productiveStaleMinRuns",
+          "judgeWeekdaysOnly",
+          "judgeStartHour",
+          "judgeEndHour"
+        ],
+        "type": "object"
+      },
+      "CollectionFailedTick": {
+        "additionalProperties": false,
+        "properties": {
+          "endedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "failureCategory": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "failed"
+            ],
+            "type": "string"
+          },
+          "runIds": {
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "workflowName": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "workflowName",
+          "runIds",
+          "startedAt",
+          "endedAt",
+          "failureCategory"
+        ],
+        "type": "object"
+      },
+      "CollectionPublishedTick": {
+        "additionalProperties": false,
+        "properties": {
+          "endedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "excludedCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "expectedCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "outcome": {
+            "enum": [
+              "published"
+            ],
+            "type": "string"
+          },
+          "productive": {
+            "type": "boolean"
+          },
+          "publishedCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "runIds": {
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "workflowName": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "workflowName",
+          "runIds",
+          "startedAt",
+          "endedAt",
+          "publishedCount",
+          "excludedCount",
+          "expectedCount",
+          "productive"
+        ],
+        "type": "object"
+      },
+      "CollectionSourceDetailV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "observedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CollectionSourceSummary"
+          },
+          "ticks": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionTick"
+            },
+            "maxItems": 150,
+            "type": "array"
+          }
+        },
+        "required": [
+          "observedAt",
+          "summary",
+          "ticks"
+        ],
+        "type": "object"
+      },
+      "CollectionSourceSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "collectionSourceId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "emptyPublishedRunsSinceProductive": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "expectation": {
+            "$ref": "#/components/schemas/CollectionExpectation"
+          },
+          "failedTicks7d": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "inJudgeWindow": {
+            "nullable": true,
+            "type": "boolean"
+          },
+          "lastFailedTick": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollectionFailedTick"
+              }
+            ],
+            "nullable": true
+          },
+          "lastProductiveAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "lastPublishedTick": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollectionPublishedTick"
+              }
+            ],
+            "nullable": true
+          },
+          "lastTick": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollectionTick"
+              }
+            ],
+            "nullable": true
+          },
+          "mode": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "oldestUnfinishedTick": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollectionUnfinishedTick"
+              }
+            ],
+            "nullable": true
+          },
+          "previousPublishedMedian": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CanonicalDecimalText"
+              }
+            ],
+            "nullable": true
+          },
+          "previousPublishedSampleSize": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "source": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "unfinishedTickCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "unnamedUnfinishedRunCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "collectionSourceId",
+          "source",
+          "mode",
+          "expectation",
+          "inJudgeWindow",
+          "lastTick",
+          "lastPublishedTick",
+          "lastProductiveAt",
+          "emptyPublishedRunsSinceProductive",
+          "previousPublishedMedian",
+          "previousPublishedSampleSize",
+          "lastFailedTick",
+          "failedTicks7d",
+          "unfinishedTickCount",
+          "oldestUnfinishedTick",
+          "unnamedUnfinishedRunCount"
+        ],
+        "type": "object"
+      },
+      "CollectionTick": {
+        "discriminator": {
+          "mapping": {
+            "failed": "#/components/schemas/CollectionFailedTick",
+            "published": "#/components/schemas/CollectionPublishedTick",
+            "unfinished": "#/components/schemas/CollectionUnfinishedTick"
+          },
+          "propertyName": "outcome"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CollectionPublishedTick"
+          },
+          {
+            "$ref": "#/components/schemas/CollectionFailedTick"
+          },
+          {
+            "$ref": "#/components/schemas/CollectionUnfinishedTick"
+          }
+        ],
+        "type": "object"
+      },
+      "CollectionUnfinishedTick": {
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "enum": [
+              "unfinished"
+            ],
+            "type": "string"
+          },
+          "runIds": {
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "runStatus": {
+            "enum": [
+              "planned",
+              "running",
+              "validated"
+            ],
+            "type": "string"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "workflowName": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "workflowName",
+          "runIds",
+          "startedAt",
+          "runStatus"
+        ],
+        "type": "object"
+      },
       "ContentSha256": {
         "description": "Lowercase hexadecimal SHA-256 digest of immutable source content.",
         "pattern": "^[0-9a-f]{64}$",
@@ -7310,6 +7703,73 @@
         "required": [
           "amount",
           "currency"
+        ],
+        "type": "object"
+      },
+      "MonitoringViolation": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "expectationKey": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "firstSeenAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "lastNotifiedAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "lastSeenAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "observation": {
+            "enum": [
+              "observed",
+              "unobserved"
+            ],
+            "type": "string"
+          },
+          "runbook": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "normal"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "violationId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "violationKey": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "violationId",
+          "violationKey",
+          "expectationKey",
+          "severity",
+          "title",
+          "detail",
+          "runbook",
+          "firstSeenAt",
+          "lastSeenAt",
+          "observation",
+          "lastNotifiedAt"
         ],
         "type": "object"
       },
@@ -16939,6 +17399,159 @@
         "summary": "모든 고객의 지금 사업장 가운데 지난 12달 투찰도 운영자가 정한 지역도 없어 넣을 공고를 고를 수 없는 사업장을 낸다.",
         "tags": [
           "운영자 사업장 지역"
+        ]
+      }
+    },
+    "/api/v1/operator/collection-sources": {
+      "get": {
+        "operationId": "getCollectionBoard",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionBoardV1Response"
+                }
+              }
+            },
+            "description": "수집 관제 보드 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "수집 소스·모드마다 기준 값, 마지막 회차, 마지막 생산적 회차, 직전 건수 중앙값, 최근 실패, 끝나지 않은 회차와 원장의 열린 위반·평가기 마지막 회차 시각을 조회한다.",
+        "tags": [
+          "운영자 수집 관제"
+        ]
+      }
+    },
+    "/api/v1/operator/collection-sources/{collectionSourceId}": {
+      "get": {
+        "operationId": "getCollectionSourceDetail",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "collectionSourceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionSourceDetailV1Response"
+                }
+              }
+            },
+            "description": "수집 모드 상세 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "그런 수집 소스·모드가 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "수집 모드 하나의 요약과 최근 회차 이력을 조회한다.",
+        "tags": [
+          "운영자 수집 관제"
         ]
       }
     },

@@ -34,7 +34,11 @@ let finished: Promise<void> = Promise.resolve();
 
 function databaseReady(): Promise<DisposableDatabase> {
   opened ??= new Promise<DisposableDatabase>((resolveReady, rejectReady) => {
-    finished = planDatabase.withDatabase((database) => {
+    finished = planDatabase.withDatabase(async (database) => {
+      // 수집 관제 reader의 읽기 권한은 다음 릴리스의 provisioning이 준다(#591, ADR 0092 결정 6). 그때까지 이 검사가
+      // 운영과 같은 API 역할로 계획을 받도록 같은 GRANT를 역할이 생긴 뒤 여기서 준다. #591이 병합되면 이 두 줄을 지운다.
+      await database.owner`grant usage on schema ingest, monitoring to eatbid_api`;
+      await database.owner`grant select on ingest.collection_source, ingest.run, monitoring.violation, monitoring.round to eatbid_api`;
       resolveReady(database);
       return new Promise<void>((resolveDone) => {
         release = resolveDone;
