@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-10
-- Supersedes: 없음. 서버 역할이 ingest를 읽지 않는다는 지금의 권한 계약(`infra/base/db-provisioning.sql`)은 결정 6대로 관제 화면 서버 PR에서 바뀐다
+- Supersedes: 없음. 서버 역할이 ingest를 읽지 않는다는 지금의 권한 계약(`infra/base/db-provisioning.sql`)은 결정 6대로 두 릴리스에 걸쳐 바뀐다
 - 함께 보는 결정: [ADR 0046](0046-telemetry-wire-correlation-and-alert-origin.md)(경보 경로 하나), [ADR 0054](0054-violation-ledger-and-renotification.md)(위반 원장·재알림),
   [ADR 0055](0055-source-hold-across-scheduled-runs.md)(소스 보류는 표가 소유하는 결정)
 - 관련 작업: #536(감시 정리), #549(0건 성공·실제 수집 신선도), #551(이 표)
@@ -35,11 +35,16 @@
    같아야 하며 예약을 바꾸면 이 행도 바꾼다.
 5. **판정은 평가기 하나가 한다.** 관제 화면은 이 표(기준)와 `ingest.run`(관측), `monitoring.violation`(판정 결과)을 읽어 보여 줄 뿐
    규칙을 다시 계산해 경보를 내지 않는다. 경보 경로는 여전히 하나다(ADR 0046 결정 6).
-6. **서버 역할(`eatbid_api`)이 이 표를 읽는 권한은 관제 화면 서버 PR이 함께 연다.** 권한 계약은 마이그레이션이 아니라
-   `infra/base/db-provisioning.sql`이 소유한다. 서버 readiness는 "API 역할에 `ingest` 권한이 없다"를 probe마다 검사하므로, GRANT만
-   먼저 나가면 옛 서버 파드가 준비 아님이 된다. 그래서 readiness가 허용하는 표 목록(이 표, `ingest.run`, `monitoring.violation`의
-   SELECT만)을 넓힌 서버와 GRANT를 같은 릴리스에 싣는다. 이때 readiness는 새 권한이 없어도 통과해야 한다. 그래야 provisioning
-   hook(wave 2)과 서버 롤아웃 순서가 어느 쪽이든 깨지지 않는다.
+6. **서버 역할(`eatbid_api`)이 이 표를 읽는 권한은 두 릴리스로 연다.** 권한 계약은 마이그레이션이 아니라
+   `infra/base/db-provisioning.sql`이 소유한다. 서버 readiness는 "API 역할에 `ingest` 권한이 없다"를 probe마다 검사하므로, GRANT가
+   옛 서버보다 먼저 닿으면 옛 서버 파드가 준비 아님이 된다. 그래서 먼저 readiness가 허용하는 표 목록(이 표, `ingest.run`,
+   `monitoring.violation`, `monitoring.round`의 SELECT만)을 넓힌 서버를 배포한다. 이 readiness는 새 권한이 있어도 없어도 통과한다.
+   GRANT는 그 서버가 운영에 다 뜬 뒤의 릴리스에 낸다. 그 사이 관제 조회는 503이다.
+
+   정정(2026-12-10, #574): 처음에는 넓힌 서버와 GRANT를 같은 릴리스에 싣고 "순서가 어느 쪽이든 깨지지 않는다"고 적었다. 틀렸다.
+   같은 릴리스에서도 provisioning Job은 sync wave 2, 서버는 wave 3이라 GRANT가 언제나 먼저 닿는다. 그때 떠 있는 파드는 옛 readiness를
+   돌리므로 새 서버가 준비될 때까지 API 전체가 준비 아님이 된다. 리뷰가 잡았다. `monitoring.round`는 관제 보드가 평가기의 마지막
+   회차 시각을 싣기 위해 더했다(평가기가 멈추면 원장은 마지막 상태로 굳는다).
 
 ## Consequences
 
