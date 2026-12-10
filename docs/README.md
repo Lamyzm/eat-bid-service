@@ -24,6 +24,7 @@ review_trigger: document-authority-location-or-docs-lint-rule-change
 | 문서를 AI 작업의 입력과 결과로 어떻게 운영하는가? | [`governance/ai-driven-documentation.md`](governance/ai-driven-documentation.md) |
 | 가지를 리뷰할 때 무엇을 먼저 읽고 무엇으로 막는가? | [`../REVIEW.md`](../REVIEW.md) |
 | 화면에 어떤 말을 쓰고 어떤 말을 쓰지 않는가? (초안) | [`product/ui-words.md`](product/ui-words.md) |
+| 첫 외부 고객을 어디서 찾고 무엇을 보여 주는가? (초안) | [`product/sales/first-customers.md`](product/sales/first-customers.md) |
 | 들인 외부 원문 스킬의 출처와 우리 규칙과의 판정은? | [`governance/external-skills.md`](governance/external-skills.md) |
 | 확정된 아키텍처 결정과 변경 방법은 무엇인가? | [`adr/README.md`](adr/README.md) |
 | 제품 기획 판단을 왜 그렇게 정했고 언제 다시 보는가? | [`product/decisions/README.md`](product/decisions/README.md) |
@@ -34,6 +35,7 @@ review_trigger: document-authority-location-or-docs-lint-rule-change
 | Codex와 Claude가 작업 상태를 어떻게 공유하고 번갈아 맡는가? | GitHub issue 하나와 [`operations/agent-resume.md`](operations/agent-resume.md) (ADR 0073) |
 | 비밀은 Infisical의 어느 환경·경로에 있고 어떻게 주입하는가? | [`operations/infisical.md`](operations/infisical.md) |
 | 사고가 나면 첫 10분에 무엇을 보고 개인정보 유출은 언제까지 신고하는가? | [`operations/incident-runbook.md`](operations/incident-runbook.md) |
+| 호스트 패치는 언제 받고 복구 리허설은 언제 어떻게 하는가? | [`operations/host-maintenance-and-recovery-drills.md`](operations/host-maintenance-and-recovery-drills.md) |
 | 외부 계정과 운영 비밀은 어디 있고 누가 갱신하는가? | [`operations/accounts-and-secrets.md`](operations/accounts-and-secrets.md) |
 | 우리가 eaT에서 하는 일과 하지 않는 일, 막혔을 때 할 일은? | [`operations/eat-source-terms.md`](operations/eat-source-terms.md) |
 | push한 코드가 어떻게 이미지가 되고 클러스터까지 가는가? | [`operations/main-authority-cutover.md`](operations/main-authority-cutover.md) |

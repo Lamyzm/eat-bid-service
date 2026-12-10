@@ -1,10 +1,10 @@
 /** @module 책임: 전역 provider·글꼴·toast·navigation progress를 static root HTML에 조립하고 명암 상태는 첫 paint 전 inline script로만 적용한다. */
 import { Toaster } from '@/shared/ui/sonner';
 import { AppProviders } from '@/shell/providers/app-providers';
-import { SITE_URL } from '@/shell/site/site-url';
+import { constructRootMetadata } from '@/shell/site/metadata';
 import { META_THEME_COLORS } from '@/shell/theme/meta-theme-color';
 import { ThemeProvider } from '@/shell/theme/theme-provider';
-import type { Metadata, Viewport } from 'next';
+import type { Viewport } from 'next';
 import localFont from 'next/font/local';
 import NextTopLoader from 'nextjs-toploader';
 import '../styles/globals.css';
@@ -23,28 +23,8 @@ const pretendard = localFont({
 // 그 색으로 덮는다 — media 값만으로는 운영체제와 다르게 고른 명암을 알 수 없다.
 const META_THEME_COLOR_SCRIPT = `try{var t=localStorage.theme;if(t==='dark'||t==='light'){var c=t==='dark'?'${META_THEME_COLORS.dark}':'${META_THEME_COLORS.light}';document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content',c)})}}catch(_){}`;
 
-export const metadata: Metadata = {
-  // 메신저 공유 카드는 그림 주소가 절대 주소여야 읽는다. 주소의 권위는 `shell/site/site-url` 하나다.
-  metadataBase: SITE_URL,
-  applicationName: 'eatbid',
-  title: {
-    default: 'eatbid — 학교급식 입찰 기록',
-    template: '%s | eatbid'
-  },
-  description: 'eaT 급식 공고마다 eatbid 값과 개찰 결과를 보여 줘요.',
-  openGraph: {
-    title: 'eatbid — 학교급식 입찰 기록',
-    description: 'eaT 급식 공고마다 eatbid 값과 개찰 결과를 보여 줘요.',
-    siteName: 'eatbid',
-    locale: 'ko_KR',
-    type: 'website'
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'eatbid — 학교급식 입찰 기록',
-    description: 'eaT 급식 공고마다 eatbid 값과 개찰 결과를 보여 줘요.'
-  }
-};
+// 사이트 기본 제목·template·공유 카드는 메타데이터 함수 하나가 짓는다. 화면은 같은 함수에 제목만 넘긴다.
+export const metadata = constructRootMetadata();
 
 export const viewport: Viewport = {
   themeColor: [

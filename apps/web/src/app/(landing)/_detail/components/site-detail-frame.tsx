@@ -1,6 +1,7 @@
 /**
  * @module 책임: 개찰이 끝난 공고를 eatbid 사이트에서 연 장면 한 장 — 결과 칸(낙찰 업체·낙찰 값·하한선·하한미달), 공고 정보, 사업장
- * 값과 최근 성적, 값이 놓인 자리, 명단 — 을 사이트 공고 상세와 같은 순서로 그린다. 창 폭에 따라 칸이 접히므로 배율로 줄이지 않는다.
+ * 값, 값이 놓인 자리, 명단 — 을 사이트 공고 상세와 같은 순서로 그린다. 창 폭에 따라 칸이 접히므로 배율로 줄이지 않는다. 성적 건수는
+ * 그리지 않는다 — 지어낸 건수는 실적 주장이 되므로 성적의 꼴은 숫자 없는 `ScoreExample`이 맡는다(#651).
  */
 import type { ReactNode } from 'react';
 
@@ -143,19 +144,6 @@ export function SiteDetailFrame() {
               gap={CLOSED_AUCTION.mine.gap}
               ours={false}
             />
-          </div>
-          <div className='flex flex-wrap gap-x-4 gap-y-1 rounded-chip bg-surface px-3 py-2'>
-            <p className='w-full text-ink-2 sm:w-auto'>{CLOSED_AUCTION.record.window}</p>
-            <dl className='flex gap-4'>
-              <div className='flex gap-1.5'>
-                <dt className='text-brand-strong'>eatbid 값</dt>
-                <dd className='font-bold tabular-nums'>{CLOSED_AUCTION.record.ours}</dd>
-              </div>
-              <div className='flex gap-1.5'>
-                <dt className='text-ink-2'>내 값</dt>
-                <dd className='font-bold tabular-nums'>{CLOSED_AUCTION.record.mine}</dd>
-              </div>
-            </dl>
           </div>
         </Card>
 

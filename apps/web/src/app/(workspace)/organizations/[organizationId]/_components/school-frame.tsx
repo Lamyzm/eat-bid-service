@@ -13,7 +13,7 @@ export function SchoolFrame({
   readonly children: ReactNode;
 }) {
   return (
-    <PageFrame labelledBy='school-title' slot='school-screen' className='gap-4'>
+    <PageFrame width='wide' labelledBy='school-title' slot='school-screen' className='gap-4'>
       <PageHeader id='school-title' title={title} aside={aside} />
       {children}
     </PageFrame>

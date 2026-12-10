@@ -352,6 +352,9 @@ flowchart LR
   이음은 그 발행이 만든 개정본(`publication_record`)만 다룬다. 백필·재처리 발행은 값(①) 없이 ②·③만 잇는다.
 - 값은 입력 열을 키로 한 덧붙이기 원장 하나에 쌓이고 `eatbid-mart-build` mutex를 잡지 않는다. 내용이 같은 재호출은 다시 계산하지 않는다. 시장 입력은
   개찰 달마다 모형과 함께 짓는 시장 묶음에서 읽는다.
+- **값 대상은 전국이다(지금 코드도 그렇다, 2026-12-11 개정, ADR 0115 결정 13~17).** 값 받는 업체 × 마감 전 전국 하한 90% 공고 × 모델 전부. 개찰 달마다 짓는 시장 묶음(창 특징·집계·겹침·창 투찰 열, `mart`의 결정적 npz)을
+  이음 파드가 한 번 읽고, 업체 기억은 묶음만으로 그 자리에서 만든다. 새로 값 받는 업체는 `target-firm` 사건이 열린 공고를 채운다. 업체가 넣지 않은 공고의 값 줄은
+  마감 7일 뒤 `mart-reap`이 지우되 공고 id 10% 표본은 남긴다. 서버는 값을 계산하지 않고 원장을 읽으며, 값이 없으면 B0 → 전국 규칙으로 물러선다.
 - 정시 수집의 재호출 기준은 지금 그대로(`poll-open`·`daily-reconcile`의 최신 봉인 release)다. 감시 줄 release는 기준이 아니다. 대가는 새 공고 상세를 두 줄이 한 번씩 부르는 것이다.
 - 끝에서 끝까지 SLO의 시각(게시 `FRST_REG_DT`, 입찰 시작, 감지, raw, 발행, 값)은 `monitoring.auction_latency` view가 묶고 기대 `auction-e2e-slo`가 판정한다.
 - 감시 줄 소스 semaphore는 `eatbid-source-watch`(1)이다. 공용 보류(ADR 0055) 중 감시 회차는 `held`로 성공 종료한다. 감시 줄이 맞은 403·429도 처음부터 공용 보류를 열고, 보류가 한 번 열리면 감시 줄은 10분 주기로 물러선다.
@@ -878,7 +881,7 @@ namespace의 Deployment·Pod·PVC 읽기(get·list)를 더했다(`infra/base/wor
 
 ## 9. 백업과 복구
 
-- R2 raw: versioning/retention을 사용하고 content hash로 무결성을 검사한다.
+- R2 raw: content hash로 무결성을 검사한다. R2는 S3 버전 보관·Object Lock을 지원하지 않으므로 삭제 보호는 접두사별 bucket lock으로 하자는 안이 [ADR 0103](../adr/0103-single-host-operations-baseline-before-customers.md)(Proposed) 결정 4다.
 - PostgreSQL: 매시간 `pg_dump` full backup을 R2 `backup/postgres/`에 둔다(2026-09-10, EAT-127, 절차는
   [`backup-and-restore.md`](../operations/backup-and-restore.md)). WAL/증분은 CloudNativePG 전환과 함께 둔다. 전환안은
   [ADR 0085](../adr/0085-postgres-on-cloudnativepg.md)(Proposed)이며, 매시 덤프가 마이그레이션과 잠금으로 부딪히는

@@ -19,7 +19,7 @@ export function DetailFrame({
   readonly children: ReactNode;
 }) {
   return (
-    <PageFrame labelledBy='auction-title' slot='auction-detail' className='gap-4'>
+    <PageFrame width='fill' labelledBy='auction-title' slot='auction-detail' className='gap-4'>
       <div className='grid gap-1'>
         <Link
           href='/today'

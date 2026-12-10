@@ -14,6 +14,6 @@ describe('클래스 충돌 해소(cn)', () => {
 
   test('반경·폭 이름도 같은 축으로 읽는다', () => {
     expect(cn('rounded-lg', 'rounded-panel')).toBe('rounded-panel');
-    expect(cn('max-w-xl', 'max-w-page')).toBe('max-w-page');
+    expect(cn('max-w-xl', 'max-w-read')).toBe('max-w-read');
   });
 });
