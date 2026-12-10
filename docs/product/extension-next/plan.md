@@ -64,32 +64,34 @@ eaT 전용 확장은 검색에서 찾지 못했다. 나라장터 쪽은 BidEasy(
 | 내공고현황·전체공고현황 목록, 공개 입찰공고 목록 | `eaT 공고 상세를 열어 주세요` | 그대로 | — |
 | 열린 공고 상세, 아직 안 넣음 | 업체 → 값 → 넣기·복사 | + `이 학교 지난 낙찰` 판 | 값을 믿을지, 값과 다르게 넣을지 |
 | 열린 공고 상세, 이미 넣음 | 위와 같음(넣은 금액은 #272가 서버에만 남김) | + 값 아래 `내 값 89.104% · eatbid 값과 같게 넣음/다르게 넣음` 줄 + 지난 낙찰 판 | 내가 넣은 것이 맞는지 |
-| 마감·개찰된 공고 상세 | `아직 계산 전이에요`(잘못 말함) | `개찰 결과` 판 또는 `마감 지남` | 값을 믿을지, 내 성적 |
+| 마감·개찰된 공고 상세 | `아직 계산 전이에요`(규칙대로지만 도움 안 됨) | `개찰 결과` 판 또는 `마감 지남` | 값을 믿을지, 내 성적 |
 | eaT 아닌 탭 | `eaT 공고 아님` | 그대로 | — |
 
 ### 3.2 열린 공고 상세 — 한 건을 넣는 흐름
 
 1. 사장님이 공고를 연다. 패널이 업체 이름과 eatbid 값(기초금액 대비 %)을 띄운다.
-2. 값 아래 `이 학교 지난 낙찰` 판에 `하한율 90% · 최근 1년 20건`(예시 숫자)과 이 공고와 하한율이 같은 최근 낙찰 세 줄이 보인다.
+2. 값 아래 `이 학교 지난 낙찰` 판에 `하한율 90% · 최근 12달 20건`(예시 숫자)과 이 공고와 하한율이 같은 최근 낙찰 세 줄이 보인다.
    줄 꼴은 `11-21 · {낙찰 업체 상호} · 89.218%`다. 사장님은 값이 그 범위 안 어디쯤인지, 최근 누가 땄는지를 본다.
 3. 더 보고 싶으면 판 머리의 `사이트에서 보기`로 사이트 학교 화면을 새 탭에 연다. 낙찰 업체 이름을 누르면 업체 상세(#554)가 열린다.
 4. `{업체} 금액 칸에 넣기`를 누르거나 직접 친다(ADR 0077). 그 뒤는 지금과 같다.
 
 판의 줄은 사이트 학교 화면과 같은 장부(`getOrganizationAuctionLedger?include=winner`, #307)의 줄이다. 확장은 그 줄을 이 공고의 하한율로
 거르고 최근 셋을 자를 뿐 따로 세지 않는다(AGENTS 7: 사실에서 재현 가능). 하한율로 거르는 까닭: 88%와 90% 공고의 낙찰은 2%p쯤 떨어져 있어
-섞으면 "최근 낙찰"이 값과 동떨어져 보인다(PDR-0005). 학교 화면의 조건(품목 등)이 #563에서 바뀌면 패널도 같은 장부를 따라 바뀐다.
+섞으면 "최근 낙찰"이 값과 동떨어져 보인다. 다만 PDR-0007이 비교 집단에 요구하는 조건(하한율·낙찰방식·명단 범위) 중 하한율 하나만
+거르므로 이 판은 비교 집단이 아니라 최근 결과 몇 줄이고, 숫자 범위·평균을 두지 않는다. 학교 화면의 조건(품목 등)이 #563에서 바뀌면 패널도 같은 장부를 따라 바뀐다.
 
 ### 3.3 끝난 공고 상세 — 결과를 보는 흐름
 
 1. 사장님이 내공고현황에서 진행상태가 `개찰`·`낙찰`인 공고를 연다.
 2. 패널이 `개찰 결과` 판을 띄운다. 맨 위에 낙찰 업체 실명과 낙찰 %, 참여 업체 수가 있다. 그 아래에 `내 값`과 이 공고에
-   띄웠던 `eatbid 값`이 나란히 온다. 같은 장부의 그 공고 한 줄이라 사이트 학교 화면·공고 상세와 숫자가 같다. 순위는 두지 않는다. 장부에
+   패널에 떴던 `확장에 뜬 값`(값 표시 장부 ADR 0068)이 나란히 온다. 낙찰과 내 값은 장부의 그 공고·그 사업장 줄이라 사이트 학교 화면과 숫자가
+   같다. 장부의 `eatbid`(미리 계산한 학습 값)는 계산식 값을 받은 사업장에서 패널에 뜬 값과 달라 쓰지 않는다. 순위는 두지 않는다. 장부에
    순위가 없고, 확장이 명단에서 따로 세면 사이트와 갈라진다.
 3. 우리 수집은 eaT 개찰 뒤 96~135분 늦다(2026-10 실측). 그 사이에는 `마감 지남` 한 줄만 보인다. 다시 볼 시각은 적지 않는다(원천이 없음,
    state-words §3).
 
-사장님은 eaT 개찰 결과 화면에서도 명단을 볼 수 있다. 패널이 더하는 것은 **띄웠던 eatbid 값을 나란히 놓는 것**이다. 값대로 넣었으면
-몇 위였을지 같은 가정 답은 쓰지 않는다(state-words §3: `…으로 했다면` 금지).
+사장님은 eaT 개찰 결과 화면에서도 명단을 볼 수 있다. 패널이 더하는 것은 **그때 확장에 뜬 값을 나란히 놓는 것**이다. 값대로 넣었으면
+몇 위였을지 같은 가정 답은 쓰지 않는다. 끝난 공고 상세에서 eaT가 사업자번호(`ds_brNo`)를 주는지는 실측하지 못했다(§7)(state-words §3: `…으로 했다면` 금지).
 
 ### 3.4 넣은 값 줄
 
@@ -114,7 +116,7 @@ eaT 상세는 그 업체가 이미 넣은 금액을 데이터(`ds_eftInfo.EFT_AL
 |---|---|---|
 | #554 업체 조회 | 낙찰 업체 이름 링크의 대상 | 주소는 #554가 정한다. 정해지기 전에는 링크 없이 글자 |
 | #563 차트 묶음 | 지난 낙찰 집합·조건, 기관 추이 차트 | 패널은 기관 화면 집합의 앞 3줄과 요약만. 차트는 #563 |
-| #564 근거 표시 | 요약 줄의 표본 수·기간 | `최근 1년 27건`이 표본 수·기간이다. 꼴은 #564 규칙을 따른다 |
+| #564 근거 표시 | 요약 줄의 표본 수·기간 | `최근 12달 20건`이 표본 수·기간이다. 꼴은 #564 규칙을 따른다 |
 | #557 사업장 여럿 | 한 계정의 여러 사업장 값 | 패널은 eaT에 로그인한 업체 하나만 본다. 사업장 바꾸기는 #557이 정하면 그때 |
 | #560 온보딩 | 확장 설치 뒤 첫 화면 | 이 기획은 설치 뒤 패널 상태만. 설치 흐름은 #560 |
 | #561 월간 리포트 | 개찰 결과와 성적 | 개찰 결과 판의 숫자와 리포트의 숫자가 같은 원천(값 표시 장부·공개 명단)을 쓴다 |
@@ -154,8 +156,30 @@ FROM open_att o LEFT JOIN org_awards oa USING (organization_id);
 ```
 
 기관 역할은 모두 `purchaser` 하나였다(3,640,320행). 같은 하한율로 좁히면(그 공고의 가장 최근 관측 개정본 하한율, 지난 낙찰도 개정본의
-하한율로 묶음) 다음과 같다. SQL은 위에서 `open_att`를 `DISTINCT ON (auction_attempt_id) … ORDER BY observation_id DESC`로, 두 집합을
-`(organization_id, floor_rate)`로 맞춘 것이다.
+하한율로 묶음) 다음과 같다.
+
+```sql
+WITH open_att AS (
+  SELECT DISTINCT ON (r.auction_attempt_id) r.auction_attempt_id, ao.organization_id, r.floor_rate
+  FROM core.auction_revision r
+  JOIN core.auction_organization ao ON ao.auction_revision_id=r.auction_revision_id
+  WHERE r.deadline_at BETWEEN now() - interval '30 days' AND now() AND r.floor_rate IS NOT NULL
+  ORDER BY r.auction_attempt_id, r.observation_id DESC
+), org_awards AS (
+  SELECT ao.organization_id, r.floor_rate, count(DISTINCT a.auction_attempt_id) n
+  FROM core.award_decision a
+  JOIN core.auction_revision r ON r.auction_revision_id=a.auction_revision_id
+  JOIN core.auction_organization ao ON ao.auction_revision_id=a.auction_revision_id
+  WHERE a.awarded_at BETWEEN now() - interval '395 days' AND now() - interval '30 days'
+  GROUP BY 1,2
+)
+SELECT o.floor_rate, count(*) attempts,
+  count(*) FILTER (WHERE coalesce(oa.n,0)>=1) with_prior,
+  count(*) FILTER (WHERE coalesce(oa.n,0)>=3) with_prior3,
+  percentile_cont(0.5) WITHIN GROUP (ORDER BY coalesce(oa.n,0)) median_prior
+FROM open_att o LEFT JOIN org_awards oa ON oa.organization_id=o.organization_id AND oa.floor_rate=o.floor_rate
+GROUP BY ROLLUP(o.floor_rate) ORDER BY attempts DESC LIMIT 6;
+```
 
 | 하한율 | 공고 | 지난 낙찰 1건 이상 | 3건 이상 | 중앙값 |
 |---|---|---|---|---|
