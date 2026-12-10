@@ -24,7 +24,8 @@ review_trigger: extension-panel-state-or-ledger-contract-change
 ## 2. 패널 상태
 
 `apps/extension/src/judge/panel-view.ts`의 `PanelBody`에 넣는 순서다. 앞 단계가 막히면 뒤 요청은 나가지 않는다는 규칙은 그대로다.
-모든 상태의 머리는 업체 이름, 그 아래 `학교 이름 · 공고번호` 한 줄이다(§3.0).
+공고 상세 상태(`value`·`no-value`·`closed`·`closed-waiting`과 그 이용권 없음)의 머리는 업체 이름, 그 아래 `학교 이름 · 공고번호` 한
+줄이다(§3.0). 이 상태들은 응답에 `auction`이 있어 줄을 그릴 수 있다. 목록 화면(`not-detail`)은 지금처럼 머리 없이 안내 한 줄이다.
 
 | 상태 | 언제 | 패널(위에서 아래) | 새 요청 |
 |---|---|---|---|
@@ -33,15 +34,15 @@ review_trigger: extension-panel-state-or-ledger-contract-change
 | `no-value` 이용권 없음 | 열린 공고, `access=withheld` | 지금 그대로(`이용권 없음`). 분석 판 없음 | 없음 |
 | `closed` **새** | 끝난 공고, `access=granted`, 장부에 그 공고 결과 있음 | 머리 → **개찰 결과**(내 결과 문장 / 내 값 / 낙찰 값·낙찰 업체·참여 N곳) | 장부 1회 |
 | `closed-waiting` **새** | 끝난 공고, `access=granted`, 장부에 아직 결과 없음(개찰 전·`undetermined`) | 머리 → `개찰 결과가 아직 없어요` | 장부 1회 |
-| `closed` 이용권 없음 | 끝난 공고, `access=withheld` | 머리 → `이용권 없음` | 없음 |
-| `not-detail` | eaT 목록 화면 | 지금 그대로(`eaT 공고 상세를 열어 주세요`) | 없음 |
+| `closed` 이용권 없음 | 끝난 공고, `access=withheld` | 머리 → `이용권 없음`(열린 공고와 같은 판, state-words `value.pass-waiting` 꼴) | 없음 |
+| `not-detail` | eaT 목록 화면 | `eaT 공고 상세를 열어 주세요`(state-words `eat.open-detail`. 지금 `render.ts`의 `공고 상세 아님`은 구현 2에서 이 말로 맞춘다) | 없음 |
 
 - **이용권 판정은 서버가 모든 갈래에 싣는다.** §4.1의 `access`(`granted`·`withheld`)가 열린 공고·끝난 공고 응답 모두에 붙는다. 확장은
   분석 판(장부 요청)을 이 판정 하나로 연다. 값 없음 까닭(`not-computed`·`outside-pass`)으로 짐작하지 않는다. 기초금액이 없으면 서버가
   이용권을 묻기 전에 `not-computed`를 내기 때문이다(`decide-business-value.ts`). 장부 operation 자체는 이용권을 묻지 않으므로
   (`PrincipalGuard`) 이 판정이 확장 쪽 분석 판의 문이다. 서버에서 막는 일은 별도 issue다(PDR-0023 결정 8). 이용권 원천은 ADR 0089다.
 - 장부 줄은 사업장 수만큼 겹친다. 개찰 결과는 **패널이 맞춘 사업장(`businessId`)의 줄**만 쓴다. 지난 낙찰 판은 `auctionId`로 묶어 공고
-  하나에 한 줄로 센다(낙찰 값·낙찰 업체는 사업장과 상관없이 같다). `내 업체` 표지는 묶인 줄 중 하나라도 `own.won`이면 붙는다.
+  하나에 한 줄로 센다(낙찰 값·낙찰 업체는 사업장과 상관없이 같다). `내 사업장` 표지는 묶인 줄 중 하나라도 `own.won`이면 붙는다.
 - 장부가 빈 배열이거나(워크스페이스에 원본 업체와 이어진 사업장이 없음, `get-auction-ledger.ts`) 맞춘 사업장의 줄이 없으면 분석 판을
   그리지 않는다. 끝난 공고에서는 `개찰 결과가 아직 없어요`만 남는다. 빈 판이나 "자료 없음" 표지를 두지 않는다.
 - 같은 하한율의 지난 낙찰이 0건이면 지난 낙찰 판을 그리지 않는다. `이 학교 첫 공고예요`는 쓰지 않는다(다른 하한율이나 12달 전 공고가 있을
@@ -82,8 +83,8 @@ review_trigger: extension-panel-state-or-ledger-contract-change
 ┌ 이 학교 지난 낙찰 · 최근 12달 20건                ▴ ┐
 │ 하한율 90%                         사이트에서 보기 ↗ │   14px ink-2 / 오른쪽 링크 14px, 누름 높이 44px
 │ 11-21   가나축산                      89.218%  ↗    │   줄 전체가 링크, 높이 44px, 날짜 14px ink-3, 상호 17px(말줄임), 낙찰 값 17px 700
-│ 10-30   다라식품  내 업체             89.904%  ↗    │   `내 업체` 14px 700 ink-2 표지
-│ 25-12-18 가나축산                     88.977%  ↗    │   이번 해가 아니면 YY-MM-DD
+│ 10-30   다라식품  내 사업장           89.904%  ↗    │   `내 사업장` 14px 700 ink-2 표지
+│ 10-02   가나축산                      88.977%  ↗    │
 └──────────────────────────────────────────────────┘
 ```
 
@@ -95,7 +96,7 @@ review_trigger: extension-panel-state-or-ledger-contract-change
 - 숫자 범위(최저~최고)·평균은 두지 않는다. 이 판은 비교 집단(PDR-0007: 하한율·낙찰방식·명단 범위)이 아니라 그 학교 최근 결과 몇 줄이다.
 - `최근 12달`은 장부 창이다(개찰 KST 달 12개, 이번 달 포함). 창이 바뀌면 이 말도 장부 창을 따른다. #564가 근거 표시 꼴을 정하면 그 꼴을
   따른다.
-- 날짜는 `MM-DD`. 이번 해가 아닌 줄은 `YY-MM-DD`로 쓴다.
+- 날짜는 `MM-DD`. 이번 해가 아닌 줄은 `YY-MM-DD`로 쓴다(창이 이번 달 포함 12달이라 1~11월에만 생긴다).
 - 값은 `outcome.winning.rate`(기초금액 대비 %, 소수 셋째 자리). 사정률을 섞지 않는다.
 - 낙찰 업체 상호: `winner.name`. `winner`가 null(같은 값 여럿)이면 상호 자리에 `—`를 둔다. 업체 상세(#554)가 생기고 장부가 업체 id를
   주면 상호가 그 링크가 된다(§4.3). 그 전에는 줄 링크가 공고 상세로 간다.
@@ -108,7 +109,7 @@ review_trigger: extension-panel-state-or-ledger-contract-change
 ```
 ┌ 개찰 결과                         사이트에서 보기 ↗ ┐
 │ 낙찰 못 함                                          │   24px 800(판의 주 문장)
-│ 내 값          89.104%                              │   줄 높이 44px, 17px 700
+│ 내 값          89.341%                              │   줄 높이 44px, 17px 700
 │ ───────────────────────────────────────────────── │
 │ 낙찰 값        89.218%                              │   17px 700
 │ 가나축산 · 참여 14곳                                 │   17px ink-2
@@ -128,7 +129,8 @@ review_trigger: extension-panel-state-or-ledger-contract-change
   `낙찰`도 같은 ink다. 초록·빨강을 쓰지 않는다. 문장 뒤에 까닭이나 위로를 붙이지 않는다.
 - `내 값`: `own.value`(기초금액 대비 %). null이면 줄이 없다. "안 넣음"이라는 표지를 두지 않는다.
 - 낙찰 값·낙찰 업체·참여 수(`bidderCount`): 장부의 이 공고. `winner`가 null이면 상호 자리에 `—`, `bidderCount`가 null이면 `· 참여 N곳`을 뺀다.
-  유찰이면 낙찰 값 줄과 상호 줄을 그리지 않는다.
+  유찰이면 낙찰 값 줄을 그리지 않고, 둘째 줄은 `참여 N곳`만 남긴다(`bidderCount`가 null이면 그 줄도 없다).
+- 예시 숫자의 짝: 하한미달이 아닌데 `낙찰 못 함`이면 내 값은 낙찰 값보다 높다(낙찰은 하한 위 최저). 시안·시험 고정값도 이 짝을 지킨다.
 - **eatbid 값 줄은 두지 않는다.** 장부의 `eatbid`는 개찰 달 전에 미리 계산한 학습 값이라 계산식·집 안 조율 값을 받은 사업장에서는 패널에
   뜬 값과 다르다. 값 표시 장부(ADR 0068)에 등록 사업장 id·자리 순번·화면 열이 생기면 다시 본다(PDR-0023 결정 4).
 - `undetermined`면 `closed-waiting`(`개찰 결과가 아직 없어요`)이다.
@@ -219,7 +221,7 @@ z.strictObject({
 ## 5. 시험
 
 - judge 단위: 장부 줄 묶기(사업장 겹침)·맞춘 사업장 줄 고르기·하한율 거르기·`winning` null 빼기·셋 자르기·건수, `winner` null → `—`,
-  `내 업체` 표지(다른 사업장 `own.won`), 0건·`floorRate` null → 판 없음, 해 넘긴 날짜.
+  `내 사업장` 표지(다른 사업장 `own.won`), 0건·`floorRate` null → 판 없음, 해 넘긴 날짜.
 - 개찰 결과 주 문장 표(§3.2): 유찰·안 넣음·하한미달·낙찰·낙찰 못 함 다섯, `bidderCount` null.
 - 상태 순서: `access=withheld`면 장부 요청이 나가지 않는다. 기초금액 없는 `not-computed`에서도 `access`로만 판을 연다. `closed`이면 값 요청 뒤
   장부 요청만 나간다. 옛 server의 400이면 옛 include로 한 번 더 묻고 분석 판을 그리지 않는다.
@@ -236,7 +238,7 @@ z.strictObject({
 |---|---|---|---|
 | 1 | 값 조회 `include=organization·access·closed`(계약·server·시험, 끝난 공고 찾기는 새 함수) | `packages/contracts/src/api/v1/me/business-bid-value.*`, `apps/server/src/modules/procurement/**/business-bid-value*`, 새 `closed-auction-by-bid-number*` | 없음 |
 | 2 | 확장 머리 줄(학교·공고번호) + 끝난 공고 상태(`closed`·`closed-waiting`) + 개찰 결과 판 + state-words(`eat.closed-waiting`, §3.2 `auction.not-collected`의 확장 연결)·ui-words | `apps/extension/src/{judge,panel,background}`, `docs/product/state-words.md`, `docs/product/ui-words.md` | 1 배포, §7 확인 2 |
-| 3 | 확장 이 학교 지난 낙찰 판(접힘·줄 링크·`내 업체`) + 사이트 열기 넓히기 | 같은 확장 경로 | 2(같은 파일이라 이어서) |
+| 3 | 확장 이 학교 지난 낙찰 판(접힘·줄 링크·`내 사업장`) + 사이트 열기 넓히기 | 같은 확장 경로 | 2(같은 파일이라 이어서) |
 | 4 | 확장 내 값 줄 | 같은 확장 경로 | 3, §7 확인 1 |
 | 5 | 낙찰 업체 상호 링크 | 확장 + 장부 계약 `include=winner-id` | #554 업체 상세 |
 
