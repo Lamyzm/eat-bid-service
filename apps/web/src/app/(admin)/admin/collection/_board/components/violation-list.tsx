@@ -59,7 +59,7 @@ export function ViolationList({
             위반
           </TableHead>
           <TableHead scope='col' className={HEAD}>
-            기대
+            규칙
           </TableHead>
           <TableHead scope='col' className={HEAD}>
             처음 본 때
@@ -88,9 +88,11 @@ export function ViolationList({
                 ) : null}
                 <span className='min-w-0'>{violation.title}</span>
               </p>
-              <details className='text-label text-ink-3'>
-                <summary className='cursor-pointer truncate'>{violation.detail}</summary>
-                <p className='mt-1 break-all whitespace-pre-wrap'>{violation.detail}</p>
+              {/* 접으면 한 줄로 자르고 펼치면 같은 글이 그대로 늘어난다. 펼친 본문에 한 번 더 쓰면 읽기 도구가 두 번 읽는다. */}
+              <details className='group text-label text-ink-3'>
+                <summary className='cursor-pointer truncate group-open:break-all group-open:whitespace-pre-wrap'>
+                  {violation.detail}
+                </summary>
                 <p className='mt-1 break-all'>{violation.violationKey}</p>
               </details>
             </TableCell>
@@ -128,7 +130,9 @@ export function ViolationList({
                   대응 문서
                 </a>
               ) : (
-                <span className='text-label break-all text-ink-3'>{violation.runbook}</span>
+                <span className='block max-w-40 text-label break-all whitespace-normal text-ink-3'>
+                  {violation.runbook}
+                </span>
               )}
             </TableCell>
           </TableRow>
