@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { CHANGED_BASE_ENV, resolveChangedBase } from "../git/changed-paths.mjs";
+import { CHANGED_BASE_ENV, argumentValue, baseRefFromEnvironment, resolveChangedBase } from "../git/changed-paths.mjs";
 
 /**
  * Codex는 뿌리에서 작업 폴더까지 이어지는 AGENTS.md를 이어 붙여 기본 32KiB(`project_doc_max_bytes`)까지만 읽고
@@ -64,21 +64,9 @@ export function judgeChains({ files, sizeNow, sizeAtBase, limit = CHAIN_LIMIT_BY
   return { results, failed: results.filter((result) => result.failed) };
 }
 
-/**
- * 기준 ref를 정한다. `--base`가 먼저이고 값이 비면 자동 탐색으로 강등하지 않고 멈춘다. `--changed` 드라이버는 env에
- * 사람이 읽는 `ref@짧은커밋`을 넣으므로 끝의 16진 커밋만 떼어 쓴다. `HEAD@{1}`처럼 `@`가 ref 문법의 일부인 값은 그대로 둔다.
- */
+/** 기준 ref는 `--base`가 먼저이고 없으면 드라이버 env다. 두 해석 모두 범위 판정 모듈의 것을 그대로 쓴다. */
 export function baseFromArgs({ args, env }) {
-  const index = args.indexOf("--base");
-  if (index >= 0) {
-    const value = args[index + 1];
-    if (!value || value.startsWith("--")) throw new Error("--base 옵션에는 ref 값이 필요합니다.");
-    return value;
-  }
-  const fromEnv = env[CHANGED_BASE_ENV] || undefined;
-  if (!fromEnv) return undefined;
-  const commit = /@([0-9a-f]{7,40})$/u.exec(fromEnv);
-  return commit ? commit[1] : fromEnv;
+  return argumentValue(args, "--base") ?? baseRefFromEnvironment(env[CHANGED_BASE_ENV]);
 }
 
 function formatBytes(bytes) {

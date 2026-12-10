@@ -88,7 +88,16 @@ export function listChangedPaths({ repoRoot, baseCommit }) {
     .sort(compare);
 }
 
-function argumentValue(args, name) {
+/**
+ * `--changed` 드라이버는 env에 사람이 읽는 `ref@짧은커밋`을 넣는다. 범위 목록 없이 기준만 다시 해석하는 검사기는 끝의
+ * 16진 커밋만 떼어 쓴다. `HEAD@{1}`처럼 `@`가 ref 문법의 일부인 값은 그대로 둔다.
+ */
+export function baseRefFromEnvironment(value) {
+  if (!value) return undefined;
+  return value.match(/@([0-9a-f]{7,40})$/u)?.[1] ?? value;
+}
+
+export function argumentValue(args, name) {
   const index = args.indexOf(name);
   if (index < 0) return undefined;
   const value = args[index + 1];
