@@ -13,6 +13,7 @@ import type {
   OperatorCustomerName,
   OperatorCustomerPassState
 } from '@/api/operator';
+import type { Tone } from '@/shared/ui/tone-tag';
 import { expiresOnOf, kstDateOf } from './pass-dates';
 
 function twoDigits(value: number): string {
@@ -56,8 +57,6 @@ export function customerNameText(
       return `이름 없음 · ${joinedDateText(createdAt, today)} 가입`;
   }
 }
-
-export type Tone = 'brand' | 'caution' | 'danger' | 'neutral';
 
 export function passStateLabel(
   state: OperatorCustomerPassState,

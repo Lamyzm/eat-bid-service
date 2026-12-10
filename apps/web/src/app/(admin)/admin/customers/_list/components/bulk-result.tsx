@@ -9,7 +9,7 @@ import { buildCustomerRoute } from '@/routing/admin';
 import { Button } from '@/shared/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
-import { ToneTag } from '@/app/(admin)/admin/customers/_components/tone-tag';
+import { ToneTag } from '@/shared/ui/tone-tag';
 import { expiryText, rejectionText } from '@/app/(admin)/admin/customers/_utils/present-customer';
 
 type Item = BulkAccountPassExtensionResult['items'][number];
