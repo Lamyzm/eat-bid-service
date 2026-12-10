@@ -92,28 +92,35 @@
    - 규칙: `positions`는 1순위 하나. 사업장별 값은 받는 사업장에 1순위만.
    - 학습: `learnedPick.others`는 `null`.
    - 모두 지금 스키마 안이다(`positions` `min(1)`, `spares`·`others` 비울 수 있음).
-   - **방법 version을 올린다.** `MARKET_POSITION_PICK.version`, `MORNING_HABIT_PICK.version`, `BID_POSITION_RULE.version`을 새 값으로 바꾼다. 같은
-     version이 두 장과 한 장 계산을 함께 가리키지 않게 하기 위해서다(AGENTS 7). 업체 하나짜리 계정도 /work 근거와 화면 장부의 `method_version`이
-     함께 바뀐다(계산은 같다).
+   - **방법 version은 표가 바뀌는 곳만 올린다.** `MARKET_POSITION_PICK`·`MORNING_HABIT_PICK`의 version은 처음부터 한 장과 두 장을 함께 가리켰다
+     — 장수는 version이 아니라 입력(`linkedBusinesses`)이 정하고, 화면 장부는 1번·2번·한 장 금액을 다른 줄로 남긴다(ADR 0068 결정 1). 그래서
+     이 둘은 그대로 둔다(AGENTS 7의 재현은 장부 줄의 장수로 선다). `BID_POSITION_RULE`은 표 머리 주석대로 "표가 바뀌면 version도 바뀐다" — 아래
+     한 장 근거로 표(`holdout.tickets` 등)를 바꾸는 조각에서만 올린다. 그 파장: 화면 장부 grain에 판이 있어 배포 앞뒤로 같은 규칙 금액이 두 줄로
+     남고, 운영자 업체 장부(`get-operator-firm-ledger.ts`)의 지난 달 규칙 값 판 표시가 바뀌며, 판 문자열을 박아 둔 서버 시험
+     (`auction-bid-position.e2e.test.ts`, `find-auction-bid-position.test.ts`, `bid-display-ledger.integration.test.ts`)을 함께 고친다.
    - **근거도 한 장 기준이다.** 맞춤 `evidence`(계약 `.min(1)`, 값은 상수 `MARKET_POSITION_PICK.evidence`)와 규칙 근거(`holdout.tickets: 2`)는
      다장 성적일 수 있다. 맞춤 상수가 몇 장 기준인지는 조각 2가 먼저 확인한다. 구현 조각이 한 장 검증 성적을 계산해
      같은 칸에 싣는다. 한 장 성적을 내지 못하면 그 조각을 배포하지 않는다(계약을 바꾸지 않기 위해).
 6. **/work 이달 값 카드는 값 받는 사업장 하나로 선다.** 지금 `serverMonthValues`는 모든 90% 줄의 모든 사업장 칸이 `market-pick`일 때만 카드를
-   세운다(`monthly` 판정과 `value === null` 검사 둘 다). 바뀐 판정은 "`no-pass`가 아닌 칸이 하나 이상 있고 그 칸이 모두 `market-pick`"이다
+   세운다(`monthly` 판정과 `value === null` 검사 둘 다). 바뀐 판정은 "90% 줄 전체에서 `no-pass`가 아닌 칸이 하나 이상 있고 그 칸이 모두 `market-pick`"이다
    — 빈 집합에서 참이 되지 않게. 판정을 고치지 않으면 바뀐 뒤 사업장이 둘 이상인 계정은 다른 칸이 `no-pass`라 카드가 사라진다. `no-pass` 칸을 판정에서 빼고 받는
    사업장 칸으로 판정한다. 받는 사업장이 학습 값(공고마다 다름)을 받으면 지금처럼 카드 없이 줄마다 값이다. 이용권 없는 계정(모든 칸
-   `no-pass`)은 카드가 서지 않는다. 사업장 목록을 못 읽을 때의 순번 대체(`load-work-page.ts`가 `linkedBusinesses` 수로 순번 사업장을 만듦)는
+   `no-pass`)은 카드가 서지 않는다. 카드에는 형제 사업장의 `이용권 없음` 칸이 지금처럼 남는다(`rowValueTexts`는 모든 사업장을 돌려준다). 사업장 목록을 못 읽을 때의 순번 대체(`load-work-page.ts`가 `linkedBusinesses` 수로 순번 사업장을 만듦)는
    `linkedBusinesses`가 1이 되므로 첫 줄의 `businessValues` 길이(줄이 없으면 1)를 쓰게 바꾼다. `businessAreas`가 한 줄이 되면 `uncheckedNames`·
    `checkingSome`(일부 사업장 확인 중 줄)은 나올 수 없으므로 조각 4에서 지운다.
 7. **복기 두 경로는 이렇게 다룬다.**
    - **성적 화면 `/review`(`getBusinessAuctionLedger`):** 화면 장부가 아니라 업체 단위로 미리 계산한 학습 값(`LearnedPickReader`, 하한 90% 공고만)을
-     읽고, 옛 스위치 표(`app.learned_pick_enablement`)의 업체별 구간(`insidePass`)으로 거른다. 형제 사업장은 학습 대상 view에 없어 그 업체의 학습
-     값이 계산되지 않으므로 보통은 값이 생기지 않는다. 반례 — 같은 업체를 다른 계정이 받는 사업장으로 두어 학습 값이 계산되고, 이 계정의 옛
-     스위치 구간이 열려 있으면 내보낸 적 없는 값이 보인다. 이 반례와 `insidePass`가 옛 스위치 표를 읽는 문제는 이 결정 전부터 있던 문제라
-     따로 issue로 다룬다(이용권 구간을 계정 이용권과 받는 사업장으로 바꾸기).
-   - **지난 달 복기 응답(`getMyBidReview`):** web·확장에 소비자가 없다. 이 결정은 바꾸지 않고, 두 장 계산 코드를 지우는 조각 3에서 operation
-     계약과 함께 지운다. 화면이 다시 필요해지면 그때 받는 업체 기준 회차와 한 장 다시 계산으로 새로 정한다. ADR 0068 결정 5(장부 이전, 2026-10-14
-     배포 전의 달은 지금 규칙을 다시 돌린 값으로 보이고 밝힌다)는 이 응답의 규칙이었으므로 함께 효력을 잃는다.
+     읽는다. 옛 스위치 표(`app.learned_pick_enablement`)의 업체별 구간(`insidePass`) 안의 줄은 eatbid 값으로, 구간 밖의 줄은 web이 늘 붙이는
+     `include=before-pass`로 "이용권 전" 값으로 싣는다(`beforePassOf`). 이용권 전 값은 그 공고 전에 미리 계산해 둔 값이라 다시 계산(ADR 0068 결정 5)과
+     다른 원칙이다. 형제 사업장은 학습 대상 view에 없어 그 업체의 학습 값이 계산되지 않으므로 보통은 값이 생기지 않는다. 반례 — 같은 업체를
+     다른 계정이 받는 사업장으로 두어 학습 값이 계산되면, 이 계정의 `/review`에도 그 값이 구간 안이면 eatbid 값으로, 밖이면 이용권 전 값으로
+     보인다. 이 반례와 `insidePass`·before-pass가 옛 스위치 표를 읽는 문제는 이 결정 전부터 있던 문제라 따로 issue로 다룬다(구간을 계정 이용권과
+     받는 사업장으로 바꾸기).
+   - **지난 달 복기 응답(`getMyBidReview`):** web·확장·e2e·tools에 소비자가 없다. 이 응답은 /work와 같은 판정 use case를 주입받고 전국 규칙을
+     두 자리로 다시 계산하므로, 판정을 바꾸는 조각 2가 배포되면 두 장 값에 새 판정의 판이 붙는다. 그래서 조각 2와 같은 배포에서 operation 계약과
+     함께 지운다(endpoint 검사에는 baseline이 없어 지우기만 하면 된다). 화면이 다시 필요해지면 그때 받는 업체 기준 회차와 한 장 다시 계산으로
+     새로 정한다. ADR 0068 결정 5와 PDR-0008 결정 7의 다시 계산·장부 대조·JSON 보고서는 원문이 "복기 화면과 보고서" 일반에 걸린 규칙이지만
+     코드상 구현은 이 응답 하나였으므로 함께 효력을 잃는다. 그 뒤 화면 장부를 읽는 제품 코드는 없고, 장부는 쓰기만 이어진다(감사·뒤의 복기용).
    - 화면 장부의 규칙 줄은 배포 뒤부터 한 장이다.
 8. **공고마다 받는 사업장을 고르는 구조는 두지 않는다.** 받는 사업장 표, 계정 묶음, 지역 지정, 새 응답 상태가 여기에 든다. PDR-0014 결정 5에
    따라 변호사 의견 뒤 새 ADR로 정한다. 그때의 설계 초안(3번째 버전)은 기획서 §9에 남긴다.
@@ -128,9 +135,10 @@
 - 학습 업체의 뜻이 "학습 값을 받을 업체"에서 "계정의 값을 받을 사업장"으로 넓어진다. 개념은 하나로 남는다.
 - 걷히는 코드: `decide-market-pick.ts`의 두 장·예비 경로, `decide-morning-habit-pick.ts`의 두 장과 집 단위 단골 빼기, 규칙 값의 등록 순서별
   순위, `decide-learned-pick.ts`의 집 안 조율 값과 그 시험. 연구 대조(parity) 시험은 한 장만 남긴다.
-- 바뀌는 곳: 서버(판정·응답·목록 지역·근거·방법 version 셋, `getMyBidReview` 제거), contracts(운영자 상태 enum 하나, `no-pass`·`businessAreas` 설명), web(/work 카드
+- 바뀌는 곳: 서버(판정·응답·목록 지역·근거·규칙 표와 그 version, `getMyBidReview` 제거), contracts(운영자 상태 enum 하나, `no-pass`·`businessAreas` 설명), web(/work 카드
   판정·순번 대체, 운영자 라벨), `packages/state-words`(운영자 원인 사전)와 상태 사전 문서, account 고객 쿼리. DB 구조·데이터와 확장은 바뀌지 않는다.
 - 계정 사이는 운영자가 아는 집에만 걸린다.
+- `getMyBidReview`가 지워지면 화면 장부(`app.bid_display_record`)를 읽는 제품 코드가 없다. 쓰기는 그대로 이어지고, 복기를 다시 짓는 결정이 reader를 정한다.
 - 연구 실험실의 집 단위 값(H-coord, ideas I-043)은 제품 후보가 아니다.
 
 ## Rejected alternatives

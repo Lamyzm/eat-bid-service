@@ -81,6 +81,6 @@
 
 ## 영향
 
-- 서버 값 판정·응답·목록 지역·복기, /work의 이달 값 카드 판정, 운영자 고객 화면 상태 하나, 상태 사전의 `이용권 없음` 뜻이 바뀐다. 구조는
+- 서버 값 판정·응답·목록 지역, 소비자 없는 지난 달 복기 응답 지우기(성적 화면 `/review`는 그대로), /work의 이달 값 카드 판정, 운영자 고객 화면 상태 하나, 상태 사전의 `이용권 없음` 뜻이 바뀐다. 구조는
   [ADR 0093](../../adr/0093-recommended-value-one-business-per-auction.md), 구현 순서는 [`../multi-business-values.md`](../multi-business-values.md)가 소유한다.
 - 사장님 확인 목록은 #557 issue 댓글로 남긴다.

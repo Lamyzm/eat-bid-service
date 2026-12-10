@@ -344,7 +344,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   갈려 중복 투찰을 업체 단위로 센다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 5). 공고 번호처럼 FK는 걸지 않는다.
 - **"내보냈다"이지 "넣었다"가 아니다.** 사용자가 eaT에 넣은 값은 `core.bid_submission` 관측만이 권위다. 장부와 개찰 명단을
   같은 이름으로 부르지 않는다.
-- 장부 이전 기간의 방법 값은 복기가 그 달 자료로 다시 계산해 보이며, 장부 값과 섞지 않고 "다시 계산한 값"으로 표시한다.
+- 장부 이전 기간을 다시 계산해 보이던 복기 응답(`getMyBidReview`)은 [ADR 0093](../adr/0093-recommended-value-one-business-per-auction.md)
+  결정 7로 지운다. 그 뒤 이 표를 읽는 제품 코드는 없고 쓰기만 이어진다.
 - 학습 맞춤은 방법 `learned`, 판은 모형 sha256 앞 12자리다. 학습 맞춤 값이 없어 지금 계산식으로 물러선 줄은 실제로 보인 방법
   (이번 달 맞춤)으로 남는다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 9).
 
