@@ -45,7 +45,7 @@ export function TickTable({
       rows.push(
         <TableRow key={`day-${day.key}`} className='border-line bg-surface'>
           <TableHead
-            scope='colgroup'
+            scope='rowgroup'
             colSpan={COLUMNS}
             className='h-9 px-2.5 text-label font-bold text-ink-2'
           >

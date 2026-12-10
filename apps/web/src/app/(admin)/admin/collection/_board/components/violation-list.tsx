@@ -12,6 +12,8 @@ import { agoText, momentText } from '@/app/(admin)/admin/collection/_utils/prese
 
 /** runbook은 저장소 안 경로다. 저장소는 공개라 주소 앞부분을 상수로 둔다. */
 const RUNBOOK_BASE = 'https://github.com/Lamyzm/eat-bid-service/blob/main/';
+/** 저장소 안 상대 경로만 링크로 만든다. `..`나 다른 꼴이 오면 다른 저장소로 새지 않게 글자로만 보인다. */
+const RUNBOOK_PATH = /^(?!\/)(?!.*\.\.)[A-Za-z0-9_./#-]+$/u;
 
 const HEAD = 'px-2.5 text-label font-medium text-ink-3';
 const CELL = 'px-2.5 py-2 align-top';
@@ -115,15 +117,19 @@ export function ViolationList({
                 : agoText(violation.lastNotifiedAt, observedAt)}
             </TableCell>
             <TableCell className={CELL}>
-              <a
-                href={`${RUNBOOK_BASE}${violation.runbook}`}
-                target='_blank'
-                rel='noreferrer'
-                aria-label={`${violation.title} 대응 문서`}
-                className='text-body text-brand-strong hover:underline'
-              >
-                대응 문서
-              </a>
+              {RUNBOOK_PATH.test(violation.runbook) ? (
+                <a
+                  href={`${RUNBOOK_BASE}${violation.runbook}`}
+                  target='_blank'
+                  rel='noreferrer'
+                  aria-label={`${violation.title} 대응 문서`}
+                  className='text-body text-brand-strong hover:underline'
+                >
+                  대응 문서
+                </a>
+              ) : (
+                <span className='text-label break-all text-ink-3'>{violation.runbook}</span>
+              )}
             </TableCell>
           </TableRow>
         ))}

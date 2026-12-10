@@ -10,6 +10,8 @@ type Props = PageProps<'/admin/collection/[collectionSourceId]'>;
 
 async function SourceLoader({ params }: Props) {
   const { collectionSourceId } = await params;
+  // 숫자가 아닌 경로는 요청 전에 없는 모드로 보낸다. 서버의 다른 400을 없는 모드로 덮지 않으려는 자리다.
+  if (!/^[1-9][0-9]*$/u.test(collectionSourceId)) notFound();
   const initial = await getCollectionSourceFromServer(collectionSourceId);
   if (initial.kind === 'not-found') notFound();
   return <SourceScreen collectionSourceId={collectionSourceId} initial={initial} />;

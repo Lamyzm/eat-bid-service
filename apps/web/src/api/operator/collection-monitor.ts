@@ -29,7 +29,11 @@ export async function getCollectionBoardWith(
   try {
     return {
       kind: 'board',
-      response: await request({ operation: operations.getCollectionBoard, path: undefined, signal: input.signal })
+      response: await request({
+        operation: operations.getCollectionBoard,
+        path: undefined,
+        signal: input.signal
+      })
     };
   } catch (error) {
     if (request.isProblem(error) && error.status === 403) return { kind: 'forbidden' };
@@ -52,7 +56,7 @@ export async function getCollectionSourceWith(
     };
   } catch (error) {
     if (request.isProblem(error) && error.status === 403) return { kind: 'forbidden' };
-    if (request.isProblem(error) && (error.status === 404 || error.status === 400)) return { kind: 'not-found' };
+    if (request.isProblem(error) && error.status === 404) return { kind: 'not-found' };
     throw error;
   }
 }
