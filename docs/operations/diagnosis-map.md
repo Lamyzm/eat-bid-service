@@ -2,7 +2,7 @@
 id: DIAGNOSIS-MAP
 status: active
 canonical_for: operations-symptom-to-query-map
-last_reviewed: 2026-09-17
+last_reviewed: 2026-12-10
 review_trigger: monitoring-table-or-ingest-lineage-column-change
 ---
 
@@ -13,7 +13,10 @@ review_trigger: monitoring-table-or-ingest-lineage-column-change
 그 다섯이 이 문서의 첫 항목이다. 권위는 [`runtime-and-deployment.md`](../architecture/runtime-and-deployment.md)
 §8과 [ADR 0054](../adr/0054-violation-ledger-and-renotification.md)·[0055](../adr/0055-source-hold-across-scheduled-runs.md)다.
 
-먼저 `pnpm ops:status`를 친다. 아래 질의 다섯 묶음을 고정 SQL로 한 번에 찍는다. 그 다음에 여기서 파고든다.
+먼저 `pnpm ops:status`를 친다(`--json`이면 기계가 읽는 꼴). 감시 회차가 마지막으로 돈 시각과 알림 발송 결과, 텔레그램
+상태 보고와 같은 판정으로 낸 구획 다섯과 열린 위반, 모드별 7일 수집 회차, 지금 다시 잰 클러스터 판정(노드·배포·실패 회차·
+자물쇠)을 한 장으로 낸다. 읽는 길은 `kubectl get --raw`·Service proxy GET과 읽기 전용 역할 `eatbid_grafana`(port-forward,
+읽기 전용 세션)뿐이다(#539). 아래 원장 표를 그대로 보려면 `pnpm ops:status:sql`이다. 그 다음에 여기서 파고든다.
 
 ## 0. 자리
 
