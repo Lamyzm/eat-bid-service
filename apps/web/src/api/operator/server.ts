@@ -1,5 +1,5 @@
 /**
- * @module 책임: RSC가 요청 쿠키로 운영자 고객 목록·고객 한 명·연락처 설정·업체 선택지·최근 본 업체·업체 장부·확인 대상과 다시 계산한 성적을
+ * @module 책임: RSC가 요청 쿠키로 운영자 고객 목록·고객 한 명·연락처 설정·업체 선택지·최근 본 업체·업체 장부·확인 대상과 다시 계산한 성적·수집 관제를
  * 읽는다. 운영자 데이터라 캐시하지 않는다.
  */
 import 'server-only';
@@ -13,6 +13,12 @@ import type {
 
 import { privateServerRequest } from '../_transport/private-server-request.server';
 import { privateServerHeavyRequest } from '../_transport/private-server-request.server';
+import {
+  getCollectionBoardWith,
+  getCollectionSourceWith,
+  type CollectionBoardRead,
+  type CollectionSourceRead
+} from './collection-monitor';
 import { getOperatorContactSettingWith, type OperatorContactSettingRead } from './contact-setting';
 import {
   getOperatorCustomerWith,
@@ -34,6 +40,8 @@ import {
 import { getValueCheckScoreWith, listValueCheckTargetsWith } from './value-check';
 
 export type {
+  CollectionBoardRead,
+  CollectionSourceRead,
   OperatorContactSettingRead,
   OperatorCustomerListRead,
   OperatorCustomerRead,
@@ -44,6 +52,16 @@ export type {
   ValueCheckScoreV1Response,
   ValueCheckTargetsV1Response
 };
+
+export async function getCollectionBoardFromServer(): Promise<CollectionBoardRead> {
+  return await getCollectionBoardWith(privateServerRequest);
+}
+
+export async function getCollectionSourceFromServer(
+  collectionSourceId: string
+): Promise<CollectionSourceRead> {
+  return await getCollectionSourceWith(privateServerRequest, { collectionSourceId });
+}
 
 export async function listOperatorRecentFirmsFromServer(): Promise<OperatorRecentFirmsRead> {
   return await listOperatorRecentFirmsWith(privateServerRequest);
