@@ -23,6 +23,9 @@ import {
 import { loadWorkPage } from './load-work-page';
 import { WorkScreen } from './_components/work-screen';
 import { WorkScreenSkeleton } from './_components/work-screen-skeleton';
+import { constructMetadata } from '@/shell/site/metadata';
+
+export const metadata = constructMetadata({ title: '넣을 공고' });
 
 type Props = PageProps<'/work'>;
 const loadSearch = createLoader(firmSearchParsers);

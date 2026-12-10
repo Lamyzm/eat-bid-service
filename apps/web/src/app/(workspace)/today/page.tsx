@@ -14,6 +14,9 @@ import { ResultScreen } from './_components/result-screen';
 import { ResultScreenSkeleton } from './_components/result-screen-skeleton';
 import { resultSearchParsers } from './_utils/result-search';
 import { loadResultPage } from './load-result-page';
+import { constructMetadata } from '@/shell/site/metadata';
+
+export const metadata = constructMetadata({ title: '결과' });
 
 type Props = PageProps<'/today'>;
 const loadSearch = createLoader(resultSearchParsers);
