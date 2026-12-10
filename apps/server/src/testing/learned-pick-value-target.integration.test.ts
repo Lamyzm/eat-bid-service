@@ -148,6 +148,17 @@ describe("값 계산 대상 view", () => {
       try {
         expect(await dataplane`select count(*)::int as count from app.learned_pick_value_target`)
           .toEqual<object[]>([{ count: after.size }]);
+        // 값 지연 감시가 읽는 `target_since`는 그 줄을 바꿀 수 있는 사건 중 가장 늦은 시각이다 — 지정 시각보다 이르지 않다(#628).
+        expect(await dataplane`
+          select count(*)::int as count from app.learned_pick_value_target where target_since is null`)
+          .toEqual<object[]>([{ count: 0 }]);
+        expect(await owner`
+          select target.target_since >= designation.designated_at as covers
+            from app.learned_pick_value_target target
+            join app.learned_pick_designation designation
+              on designation.workspace_id = target.workspace_id and designation.ended_at is null
+           where target.workspace_id = ${designated!}`)
+          .toEqual<object[]>([{ covers: true }]);
         await expectDenied("dataplane pass read", () => dataplane`select * from app.account_pass`);
         await expectDenied("dataplane registration read", () => dataplane`select * from app.registered_business`);
         await expectDenied("dataplane designation read", () => dataplane`select * from app.learned_pick_designation`);

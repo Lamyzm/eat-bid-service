@@ -31,8 +31,9 @@ dataplane이 `app`을 읽는 곳은 셋이다. `app`에는 쓰지 않는다.
 - 학습 맞춤 값을 계산할 업체를 고르려고 계산 대상 view `app.learned_pick_value_target`을 SELECT한다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 6).
   view는 이용권 × 등록 × 사업자번호 대조 × 학습 지정을 묶어 "이용권 계정의 학습 업체"를 내고, 소유자 권한으로 바닥 표를 읽으므로
   dataplane은 이용권·사업장·지정 표 자체에 닿지 않는다. 규칙의 권위는 서버이고(대조 `registered-business-queries.ts`, 학습 업체
-  `number-holding.ts`) 서버 통합 시험이 view와 같은 답인지 묶는다. 옛 스위치 표 `app.learned_pick_enablement`의 SELECT는 값 지연
-  감시(`learned-pick-value-lag`)가 아직 읽어 남아 있다.
+  `number-holding.ts`) 서버 통합 시험이 view와 같은 답인지 묶는다. 값 지연 감시(`learned-pick-value-lag`)도 이 view를 읽는다.
+  view는 질의 시각으로 만들어 이력이 없으므로 `target_since` 열(그 줄을 바꿀 수 있는 사건 중 가장 늦은 시각)로 "회차 전부터 대상이었나"를
+  가늠한다(#628). 옛 스위치 표 `app.learned_pick_enablement`는 이제 아무도 읽지 않고, 그 SELECT 권한은 감시 배포 다음 배포에서 거둔다.
 - 확인 대상 재생이 대기 줄을 고르려고 확인 대상 표 `app.value_check_target`을 SELECT한다([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 8).
   넣고 뺀 것은 운영자 API만 쓰고, 계산 상태는 dataplane이 app에 적지 않고 성적 build 원장에서 파생한다.
 - 15분 감시가 운영 알림을 보내려고 운영 사건 표 `app.operator_event`를 SELECT한다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 10).
@@ -418,7 +419,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 
 #### 학습 맞춤 스위치 (`app.learned_pick_enablement`)
 
-어느 워크스페이스에서 어느 업체가 넣을 공고의 학습 맞춤 값을 받는지의 권위다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 7). 운영자 경로만 쓴다.
+옛 권위였다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 7). 2026-12-10부터 값·장부·운영자 표지·감시 어디에서도
+읽지 않고 쓰는 API도 없다(ADR 0090 결정 10, #628). 표는 이력으로 남긴다(ADR 0089 결정 3). 아래는 그 표의 옛 규칙이다.
 
 - **한 줄은 (워크스페이스, 업체 `supplier_party_id`, 켠 시각·운영자, 끈 시각·운영자)다.** 행을 지우지 않고, 끄면 그 줄의 끈 시각을
   채운다.
@@ -427,7 +429,8 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **업체 번호는 등록 연결의 사본이 아니라 운영자가 고른 대상이다.** 등록의 core 연결은 저장하지 않고 읽을 때 파생한다(ADR 0032 §7).
   켤 때 운영자 경로가 그 워크스페이스의 등록 사업자 하나가 서버 대조로 그 업체에 이어지는지 확인하고, 읽을 때 서버가 다시
   대조해 끊겼으면 지금 계산식으로 물러선다.
-- **이 표는 더 이상 값 계산 대상이 아니다(#379).** 계산 대상은 아래 계산 대상 view가 정한다. 값 지연 감시만 아직 이 표를 읽는다.
+- **이 표는 더 이상 값 계산 대상이 아니다(#379).** 계산 대상은 아래 계산 대상 view가 정한다. 장부의 이용권 판정은 개찰 달의 이용권과
+  장부 줄 시각(개찰 시각)의 값 받는 업체(학습 지정 이력으로 되짚는다, #628)가, 값 지연 감시는 계산 대상 view가 대신한다.
 
 #### 학습 지정과 연결 계정 결정 (`app.learned_pick_designation`, `app.business_number_link`)
 
