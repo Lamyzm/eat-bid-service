@@ -7,7 +7,7 @@ import { extendTailwindMerge } from 'tailwind-merge';
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
-      text: ['label', 'body', 'title', 'value'],
+      text: ['label', 'body', 'title', 'value', 'headline', 'display'],
       radius: ['chip', 'control', 'panel'],
       container: ['page', 'read', 'notice']
     }
