@@ -5,6 +5,7 @@ import { queryFreshness } from '@/shared/lib/time-policy';
 import type { ContractRequest } from '../_transport/request-contract';
 import { getOperatorBusinessAreasWith, listOperatorUnsetBusinessesWith } from './business-areas';
 import { getCollectionBoardWith, getCollectionSourceWith } from './collection-monitor';
+import { pollIntervalOf } from './collection-poll-interval';
 import { listOperatorCustomersWith, type OperatorCustomerListInput } from './customers';
 import { searchOperatorFirmsWith } from './firms';
 
@@ -25,7 +26,7 @@ export const operatorQueryKeys = {
   customerBusinessAreas: (workspaceId: string) =>
     [...operatorQueryKeys.businessAreas(), 'customer', workspaceId] as const,
   unsetBusinesses: () => [...operatorQueryKeys.businessAreas(), 'unset'] as const,
-  // 수집 관제는 원장의 관측이라 무효화할 명령이 없다. 다시 읽기는 화면의 폴링 주기가 정한다.
+  // 수집 관제는 원장의 관측이라 무효화할 명령이 없다. 다시 읽기는 아래 queryOptions의 폴링 주기가 정한다.
   collection: () => [...operatorQueryKeys.all(), 'collection'] as const,
   collectionBoard: () => [...operatorQueryKeys.collection(), 'board'] as const,
   collectionSource: (collectionSourceId: string) =>
@@ -56,13 +57,22 @@ export function createOperatorQueries(request: ContractRequest) {
     collectionBoard() {
       return queryOptions({
         queryKey: operatorQueryKeys.collectionBoard(),
-        queryFn: ({ signal }) => getCollectionBoardWith(request, { signal })
+        queryFn: ({ signal }) => getCollectionBoardWith(request, { signal }),
+        // 원장 관측이라 밀어 줄 신호가 없어 다시 읽는다. 읽을 권한이 없으면 다시 물어도 같은 답이라 멈춘다.
+        refetchInterval: (query) => {
+          const read = query.state.data;
+          return read?.kind === 'board' ? pollIntervalOf(read.response.sources) : false;
+        }
       });
     },
     collectionSource(collectionSourceId: string) {
       return queryOptions({
         queryKey: operatorQueryKeys.collectionSource(collectionSourceId),
-        queryFn: ({ signal }) => getCollectionSourceWith(request, { collectionSourceId, signal })
+        queryFn: ({ signal }) => getCollectionSourceWith(request, { collectionSourceId, signal }),
+        refetchInterval: (query) => {
+          const read = query.state.data;
+          return read?.kind === 'source' ? pollIntervalOf([read.response.summary]) : false;
+        }
       });
     },
     unsetBusinesses() {

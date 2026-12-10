@@ -11,8 +11,6 @@ import {
   type CollectionBoardV1Response
 } from '@/api/operator';
 
-import { pollIntervalOf } from '@/app/(admin)/admin/collection/_utils/poll-interval';
-
 export type CollectionBoardState =
   | {
       readonly kind: 'board';
@@ -28,11 +26,7 @@ export function useCollectionBoard(initial: CollectionBoardRead): CollectionBoar
   const query = useQuery({
     ...operatorQueries.collectionBoard(),
     initialData: initial,
-    placeholderData: keepPreviousData,
-    refetchInterval: (current) => {
-      const read = current.state.data;
-      return read?.kind === 'board' ? pollIntervalOf(read.response.sources) : false;
-    }
+    placeholderData: keepPreviousData
   });
   const read = query.data ?? initial;
   if (read.kind === 'forbidden') return read;

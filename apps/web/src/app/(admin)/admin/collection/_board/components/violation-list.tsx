@@ -4,14 +4,13 @@
  * 위반을 모드 줄에 붙이지 않는다 — 원장에 모드 열이 없고, key·detail 글을 다시 읽어 모드를 뽑으면 문자열이 정체성이 된다(AGENTS 2).
  */
 import type { MonitoringViolation } from '@/api/operator';
+import { REPOSITORY_BLOB_BASE } from '@/shared/lib/external-urls';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 import { ToneTag } from '@/shared/ui/tone-tag';
 
 import { agoText, momentText } from '@/app/(admin)/admin/collection/_utils/present-collection';
 
-/** runbook은 저장소 안 경로다. 저장소는 공개라 주소 앞부분을 상수로 둔다. */
-const RUNBOOK_BASE = 'https://github.com/Lamyzm/eat-bid-service/blob/main/';
 /** 저장소 안 상대 경로만 링크로 만든다. `..`나 다른 꼴이 오면 다른 저장소로 새지 않게 글자로만 보인다. */
 const RUNBOOK_PATH = /^(?!\/)(?!.*\.\.)[A-Za-z0-9_./#-]+$/u;
 
@@ -131,7 +130,7 @@ export function ViolationList({
             <TableCell className={CELL}>
               {RUNBOOK_PATH.test(violation.runbook) ? (
                 <a
-                  href={`${RUNBOOK_BASE}${violation.runbook}`}
+                  href={`${REPOSITORY_BLOB_BASE}${violation.runbook}`}
                   target='_blank'
                   rel='noreferrer'
                   aria-label={`${violation.title} 대응 문서, 새 탭`}

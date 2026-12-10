@@ -11,8 +11,6 @@ import {
   type CollectionSourceRead
 } from '@/api/operator';
 
-import { pollIntervalOf } from '@/app/(admin)/admin/collection/_utils/poll-interval';
-
 export type CollectionSourceState =
   | {
       readonly kind: 'source';
@@ -30,11 +28,7 @@ export function useCollectionSource(
   const query = useQuery({
     ...operatorQueries.collectionSource(collectionSourceId),
     initialData: initial,
-    placeholderData: keepPreviousData,
-    refetchInterval: (current) => {
-      const read = current.state.data;
-      return read?.kind === 'source' ? pollIntervalOf([read.response.summary]) : false;
-    }
+    placeholderData: keepPreviousData
   });
   const read = query.data ?? initial;
   if (read.kind !== 'source') return read;
