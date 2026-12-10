@@ -8,7 +8,7 @@ review_trigger: guide-infra-or-release-or-agent-setup-rule-change
 
 # 가이드 대조 D — 인프라·운영·출시·AI 작업 세팅
 
-> issue #573. 조사일 2026-12-10, 기준 `origin/main` `d21f89c4`.
+> issue #573. 조사일 2026-12-10, 기준 `origin/main` `f1ce5c90`(#552·#555 병합 뒤).
 > 가이드 원문: `C:/Users/kano/research_notes/새 프로젝트 구조 회고/`(저장소 밖, 사장님 개인 조사 노트)의 `guide/` 아래
 > 출시-체크리스트-한국·런북-첫-사고·AI-작업-세팅·AGENTS-뼈대·첫날-입구·구축기-eat-bid·시범-기록과 상위 폴더의
 > day1-infra·backup-security·cost-model·test-dev-release·claude-harness.
@@ -61,12 +61,12 @@ review_trigger: guide-infra-or-release-or-agent-setup-rule-change
 | A-11 | OG는 https 절대 주소, 카카오 디버거 확인 | 적용 | 공개 주소 읽기 `/login`: `og:image`=`https://eatbid.net/opengraph-image?…` | — |
 | A-12 | OG 이미지 URL에 판 표식(`?v=`) | 적용 | Next가 `opengraph-image?<hash>`를 붙인다(공개 주소 읽기) | — |
 | A-13 | 카카오 스크랩 UA로 curl → 200 + og | 적용 | 공개 주소 읽기: `facebookexternalhit/1.1; kakaotalk-scrap/1.0` UA로 `/privacy` 200, og 있음 | — |
-| A-14 | 배포 뒤 smoke가 canonical·og:url·og:image·sitemap `<loc>`의 **호스트**를 단언 | 미적용 → ④ | `tools/agent-workflow/post-deploy-check.mjs`는 응답 코드·시간·`x-eatbid-build`만 봤다 | **④에서 들임**: 사이트맵 loc·robots Sitemap·`/login`의 canonical·og·twitter 주소 호스트·프로토콜 단언. 운영 본문으로 실패 0 확인 |
+| A-14 | 배포 뒤 smoke가 canonical·og:url·og:image·sitemap `<loc>`의 **호스트**를 단언 | 미적용 → ④ | `tools/agent-workflow/post-deploy-check.mjs`는 응답 코드·시간·`x-eatbid-build`만 봤다 | **④에서 들임**: 사이트맵 loc·robots Sitemap(필수)과 `/login`의 canonical·og·twitter 절대 주소(있으면)의 호스트·프로토콜 단언. 지금 `/login`에는 canonical이 없어 og·twitter 이미지만 본다. 운영 본문으로 실패 0 확인 |
 | A-15 | 실기기 3종(iOS Safari·삼성 인터넷·카카오톡 인앱) | 해당 없음(지금) | PC가 메인(사장님 결정), 투찰은 PC의 eaT에서 | 휴대폰 화면을 열 때 #569 |
 | A-16 | 넓은 화면 2560·3440·3840 제목 자리 | — | 화면 뼈대 | #569 ④ |
 | A-17 | 분석은 Umami·PostHog(식별 안 함)로 시작, 이벤트 사전 | 미적용 | grep `posthog|umami|plausible|gtag` → 0 | 제품 결정(§10-5). 도입하면 처리방침 위탁·국외이전 갱신을 같은 PR에 |
 | A-18 | 비용 알림(AWS Budgets) | 해당 없음 | AWS를 쓰지 않는다(집 PC Hyper-V VM의 k3s, `docs/operations/k3s-hyperv-vm.md`) | 비용 모델은 → #566 |
-| A-19 | 업타임 모니터 | 부분 | 감시 회차 심장박동(`infra/base/workflows/expectation-check.yaml:90`, `HEARTBEAT_URL`)은 있다. 그러나 이 핑은 클러스터 **안** 감시가 끝났다는 신호라, 터널이 끊겨 바깥에서 사이트가 안 열려도 울리지 않는다. 바깥에서 `https://eatbid.net`을 두드리는 HTTP 점검은 저장소에서 못 찾음 | Better Stack에 HTTP 점검 하나 추가(계정 일, §10-6). → #566 장애 시나리오에 "터널 끊김" 줄 |
+| A-19 | 업타임 모니터 | 부분 | 감시 회차 심장박동(`infra/base/workflows/expectation-check.yaml:92`, `EATBID_HEARTBEAT_URL`)은 있다. 그러나 이 핑은 클러스터 **안** 감시가 끝났다는 신호라, 터널이 끊겨 바깥에서 사이트가 안 열려도 울리지 않는다. 바깥에서 `https://eatbid.net`을 두드리는 HTTP 점검은 저장소에서 못 찾음 | Better Stack에 HTTP 점검 하나 추가(계정 일, §10-6). → #566 장애 시나리오에 "터널 끊김" 줄 |
 | A-20 | 크롤러 dead-man switch | 적용 | 위 심장박동 + `apps/dataplane/src/eatbid/monitoring/heartbeat.py` | — |
 | A-21 | 도메인 자동 갱신 | 부분 | `docs/operations/accounts-and-secrets.md:23` "만료일 확인 필요(자동 갱신 여부 포함)" | 사장님 확인(§10-7) |
 | A-22 | (확장) 단일 목적·최소 권한·권한별 사유·처리방침 URL·2단계 인증 | 적용 | `apps/extension/STORE.md`(개인정보 보호 관행, 처리방침 URL `https://eatbid.net/privacy`), 게시 완료(ADR 0079) | — |
@@ -111,7 +111,7 @@ review_trigger: guide-infra-or-release-or-agent-setup-rule-change
 | AI-2 | `CLAUDE.md`: 첫 줄 `@AGENTS.md` + 몇 줄, 200줄 미만 | 적용 | `CLAUDE.md` 24줄, 첫 줄 `@AGENTS.md` | — |
 | AI-3 | **크기 상한 검사**: 뿌리→폴더 AGENTS 합 28KiB 넘으면 CI 실패 | 미적용 → ② | 검사기 없었다. `apps/web` 사슬 40,457B(39.5KiB) — Codex 기본 32KiB를 넘어 뒤쪽이 Codex 세션에 닿지 않는다 | **②**: `tools/agent-config/check-instruction-size.mjs`를 architecture gate에. 원장 없이 merge-base 대비로 판정(넘친 사슬은 늘면 실패). `apps/web` 줄이기는 #569·#570에 요청(§10-1) |
 | AI-4 | `REVIEW.md`: 경로별로 걸 스킬·체크리스트 | 적용 | `REVIEW.md` 8,290B | — |
-| AI-5 | `docs/decisions/` MADR, 기각한 대안 필수 | 적용(이름만 다름) | `docs/adr/` 0001~0109, `docs/adr/README.md` | — |
+| AI-5 | `docs/decisions/` MADR, 기각한 대안 필수 | 적용(이름만 다름) | `docs/adr/`(main에 0092까지, 0093~ 번호는 열린 PR들이 선점), `docs/adr/README.md` | — |
 | AI-6 | `DEFERRED.md`: 미룬 것 + 도입 조건 + 검토일 | 부분 | 뿌리 파일은 없다. 미룬 것은 각 ADR의 "켜는 조건" 표에 흩어져 있다(예: `docs/adr/0046-*.md` 결정 8 표). 이 장부 §10에 인프라 쪽 미룬 것을 조건과 함께 모았다 | 뿌리 `DEFERRED.md`를 만들지는 총괄 결정(§10-2) |
 | AI-7 | `docs/operations/agent-resume.md` | 적용 | 있음 | — |
 | AI-8 | 스킬 정본 `.agents/skills`, `.claude/skills`는 생성 사본, CI 동일성 검사 | 적용 | `tools/agent-config/sync-skills.mjs` + architecture gate `agent-skills` | ②: 그 시험 파일이 어떤 게이트에도 없던 것을 `test:quality`에 넣고, 드러난 `__pycache__` 오판을 고침 |
@@ -129,7 +129,7 @@ review_trigger: guide-infra-or-release-or-agent-setup-rule-change
 | AI-20 | worktree 자동 정리 | 부분 | 저장소 스크립트 없음. 데스크톱 앱의 worktree 정리 기능을 쓴다 | — |
 | AI-21 | CI required check가 유일한 판정자 | 적용 | ADR 0050, `validate.yml` 집계 job | — |
 | AI-22 | `review:ai`·`agent:eval`은 나중에(잠들었다) | 부분 | `package.json`에 `review:ai`·`agent:eval`이 남아 있다. `agent-eval.test.mjs`는 ②에서 처음으로 게이트에 들어가 통과를 확인 | 지울지는 총괄 결정(§10-2) |
-| AI-23 | AGENTS-뼈대: 오류·시간 예산 DB 8s<API 10s<브라우저 12s | — | 배선 | #570·#571(ADR 0109 초안) |
+| AI-23 | AGENTS-뼈대: 오류·시간 예산 DB 8s<API 10s<브라우저 12s | — | 배선 | #570·#571(#571 PR의 ADR 0109 초안, 아직 main에 없음) |
 | AI-24 | AGENTS-뼈대 "하지 말 것" 금지 패턴 | — | 화면·배선 | #569·#570 |
 
 ## 4. 첫날-입구 (D 경로 칸)
@@ -160,6 +160,17 @@ review_trigger: guide-infra-or-release-or-agent-setup-rule-change
 | I-8 | drizzle generate + 파일 커밋 + 배포 단계 migrate, push 로컬 전용 | 적용 | AGENTS.md 10항, `infra/base/migration.yaml`(Sync hook wave 1) | — |
 | I-9 | 크롤러 실행: DBOS·Hatchet, **Argo 재도입 금지(K8s 전제)** | 의도적으로 다름 | AGENTS.md 9항, ADR 0007. 우리는 K8s를 이미 운영하므로 가이드의 전제("K8s를 운영하지 않을 거면")가 아니다 | — |
 | I-10 | Kafka·Redis·검색 엔진은 나중 | 적용 | AGENTS.md 11항 | — |
+
+### 5.1 가이드가 묻지 않은 단일 호스트 위험
+
+가이드는 클라우드 전제라 아래를 묻지 않는다. 우리가 실제로 겪었거나 겪을 수 있는 것이라 같은 꼴로 적는다.
+
+| # | 위험 | 상태 | 증거 | 할 일 |
+|---|---|---|---|---|
+| H-1 | 호스트 Windows Update 자동 재시작 | 부분 | 2026-11-10·12-04·12-09 세 번, 매번 약 6분 끊김과 백업 한 회차 빠짐(`incident-runbook.md` §2.1). 무인 복구는 되지만 재시작 시각 정책이 없다 | 재시작 시각(밤 예약 사이 빈틈) 결정은 사장님(§10-0) |
+| H-2 | 정전·인터넷 회선·UPS | 미적용 | UPS·회선 이중화 기록 없음. 끊기면 사이트·수집·백업이 함께 멈추고, 안에서 보내는 심장박동도 끊겨 Better Stack이 울린다 | → #566 장애 시나리오 |
+| H-3 | VM 디스크 소진 | 부분 | 2026-10-01~07 퇴거로 Postgres 교체 30회 이상(`backup-and-restore.md` §2). 덤프는 파이프로 바꿨고 디스크 경보는 감시 원장에 있는지 확인 못 함 | → #566 |
+| H-4 | 수동 Secret 여섯이 VM 안에만 있음 | 부분 | `accounts-and-secrets.md` §2, 바꾼 뒤 사람이 `Export-EatbidManualSecrets.ps1`을 돌려 Infisical에 복구 사본을 맞춘다(같은 문서 37줄). 그 손을 빠뜨린 채 VM을 잃으면 옛 값으로 복구된다 | → #566(복구 리허설에 사본 확인 포함) |
 
 ## 6. backup-security — Day-1 체크리스트
 
@@ -204,10 +215,10 @@ review_trigger: guide-infra-or-release-or-agent-setup-rule-change
 
 | # | 가이드 규칙 | 상태 | 증거 | 할 일 |
 |---|---|---|---|---|
-| T-1 | 모든 시험이 required check 안에 | 부분 → ② | 집계 job이 required 이름 하나를 지킨다(`validate.yml:387`). 그러나 `tools/agent-config/*.test.mjs`(skill 사본 검사·agent-eval 시험)는 어느 스크립트에도 없어 한 번도 CI에서 돌지 않았다 | **②**: `test:quality`에 넣음 |
+| T-1 | 모든 시험이 required check 안에 | 부분 → ② | 집계 job이 required 이름 하나를 지킨다(`validate.yml`의 `repository` job, `if: always()`). 그러나 `tools/agent-config/*.test.mjs`(skill 사본 검사·agent-eval 시험)는 어느 스크립트에도 없어 한 번도 CI에서 돌지 않았다 | **②**: `test:quality`에 넣음 |
 | T-2 | 릴리스 전용 검사를 PR에서 먼저, 두 workflow 일치를 시험으로 | 적용 | `infra/tests/test_build_contract.py`, ADR 0086 | ③·④는 로컬에서 `infra/tests` 292개를 돌림 |
 | T-3 | main 실패 시 issue 자동 | 적용 | `validate.yml` `notify-main-failure` | — |
-| T-4 | 집계 job 하나로 required 이름 고정 | 적용 | `validate.yml:387` | — |
+| T-4 | 집계 job 하나로 required 이름 고정 | 적용 | `validate.yml`의 `repository` job | — |
 | T-5 | e2e: `LANG=C.UTF-8`, TZ는 운영과 같게 | 부분 → ③ | `LANG` 지정 없음(러너 기본값 의존). TZ는 러너·운영 파드 모두 UTC(인프라 grep `TZ` → 백업 스크립트의 일시 계산 하나뿐) | **③**: 브라우저 두 job에 `LANG` 박음. TZ는 같아서 두지 않음 |
 | T-6 | trace는 `failure() || cancelled()`일 때 올린다 | 미적용 → ③ | `validate.yml:482`·`538` `if: failure()` — `timeout-minutes`에 걸리면 취소라 증거가 안 올라간다 | **③** |
 | T-7 | 캐시는 `next build && next start`에서만 시험 | 적용 | `test:e2e:cache`(ADR 0036) | — |
@@ -244,7 +255,8 @@ review_trigger: guide-infra-or-release-or-agent-setup-rule-change
 
 | # | 무엇 | 누가 | 추천 |
 |---|---|---|---|
-| 10-1 | `apps/web/AGENTS.md`를 28KiB 사슬 안으로 줄이기(지금 40,457B, 약 11.8KiB 초과) | #569·#570(apps/web 경로) | 규칙 중 검사기가 이미 막는 문장과 폴더 지도를 지운다. ②가 들어가면 그 파일을 늘리는 PR은 막힌다 |
+| 10-0 | 백업 오프사이트 사본과 R2 토큰 분리(B-2·B-5·B-9). 지금은 클러스터가 뚫리면 `eatbid-r2` 토큰 하나로 raw와 백업이 함께 지워질 수 있다 | 사장님(Cloudflare·다른 저장소 계정) + #566 설계 | 이 표에서 가장 먼저다. 되돌릴 수 없는 손실은 이것뿐이다. 호스트 재시작 시각 정책(H-1)도 같은 결정 자리에서 |
+| 10-1 | `apps/web/AGENTS.md`를 28KiB 사슬 안으로 줄이기(지금 40,457B, 약 11.8KiB 초과) | #569·#570(apps/web 경로) | 규칙 중 검사기가 이미 막는 문장과 폴더 지도를 지운다. ②가 들어가면 이 사슬을 늘리는 PR은 막힌다 — `apps/web/AGENTS.md`뿐 아니라 뿌리 `AGENTS.md`를 한 줄 늘리는 PR도 같은 사슬이라 막힌다. 그래서 ②는 이 줄이기보다 먼저 병합하지 않는 편이 낫다(총괄 판단) |
 | 10-2 | AI 작업 세팅 정리: 뿌리 `DEFERRED.md`, 판단 규율 스킬 21개, `.claude/agents` verifier, `리뷰 루프:` 줄, `review:ai`·`agent:eval` | 총괄 | 스킬 21개는 REVIEW 표에 걸지 않을 거면 지운다. verifier 정의는 세션 brief의 "손대지 않은 리뷰어"를 도구 목록으로 강제하는 값이 있다 |
 | 10-3 | 게시중단(저작권) 수령 이메일 | 사장님 | 처리방침의 보호책임자 연락처와 같은 주소 |
 | 10-4 | 네이버 서치어드바이저 등록 | 사장님 | 공개 화면이 약관·처리방침뿐이라 급하지 않다. 랜딩(#478)이 열릴 때 |
@@ -252,4 +264,4 @@ review_trigger: guide-infra-or-release-or-agent-setup-rule-change
 | 10-6 | Cloudflare 콘솔: 바깥 HTTP 업타임 점검(Better Stack), R2 토큰 수집·백업 분리, raw·덤프 prefix bucket lock, WAF·rate limit 확인 | 사장님(계정) + #566 | 업타임 점검이 가장 싸고 빈틈이 크다(터널이 끊기면 지금은 아무도 안 울린다) |
 | 10-7 | `accounts-and-secrets.md`의 "확인 필요" 칸(도메인 만료·자동 갱신 등) | 사장님 | 도메인 자동 갱신부터 |
 | 10-8 | 상태 페이지·문의 채널 | 사장님 | 고객이 늘 때 |
-| 10-9 | 후속 issue 후보: OTel SDK 계측(ADR 0046 결정 1), Sentry DSN과 유입 제어(결정 8 조건 충족), `pnpm audit`/osv-scanner, Stryker | 총괄 | Sentry가 먼저다. 켜는 조건이 이미 찼고 web 배선이 있어 DSN과 유입 제어만 남았다 |
+| 10-9 | 후속 issue 후보: OTel SDK 계측(ADR 0046 결정 1), Sentry DSN과 유입 제어(결정 8 조건 충족), `pnpm audit`/osv-scanner, Stryker | 총괄 | 이 줄 안에서는 Sentry가 먼저다. 켜는 조건이 이미 찼고 web 배선이 있어 DSN과 유입 제어만 남았다 |
