@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   BUILD_HEADER,
+  MAX_LISTED_URLS,
   SMOKE_CHECKS,
   composeFailureNote,
   extractHostUrls,
@@ -141,12 +142,40 @@ test("정본·사이트맵 주소가 다른 호스트를 가리키면 200이어�
   assert.equal(wrong.failures[0], "사이트맵 주소 `/sitemap.xml`: https://example.test가 아닌 http://localhost:3000/terms");
 });
 
-test("사이트맵이 비었거나 읽히지 않으면 실패이고 로그인 화면 본문이 없으면 응답 코드 검사에 맡긴다", () => {
-  const verdict = judgeHosts({ origin: ORIGIN, bodies: { "/sitemap.xml": "<urlset></urlset>", "/robots.txt": undefined, "/login": undefined } });
+test("사이트맵이 비었거나 읽히지 않으면 본 응답과 함께 실패이고 로그인 화면 본문이 없으면 응답 코드 검사에 맡긴다", () => {
+  const verdict = judgeHosts({
+    origin: ORIGIN,
+    bodies: { "/sitemap.xml": "<urlset></urlset>", "/robots.txt": undefined, "/login": undefined },
+    seen: { "/robots.txt": ["308 → /robots", "오류 timeout"], "/login": ["502"] },
+  });
   assert.deepEqual(verdict.failures, [
     "사이트맵 주소 `/sitemap.xml`: 절대 주소가 하나도 없다",
-    "robots의 사이트맵 줄 `/robots.txt`: 본문을 읽지 못했다",
+    "robots의 사이트맵 줄 `/robots.txt`: 200 본문을 읽지 못했다(본 응답: 308 → /robots, 오류 timeout)",
   ]);
+});
+
+test("호스트가 통째로 틀려도 한 자리의 실패 줄은 상한까지만 내고 나머지는 건수로 줄인다", () => {
+  const locs = Array.from({ length: MAX_LISTED_URLS + 3 }, (_, index) => `<url><loc>https://staging.test/p${index}</loc></url>`).join("");
+  const verdict = judgeHosts({ origin: ORIGIN, bodies: { "/sitemap.xml": `<urlset>${locs}</urlset>`, "/robots.txt": ROBOTS, "/login": LOGIN } });
+  assert.equal(verdict.failures.length, MAX_LISTED_URLS + 1);
+  assert.equal(verdict.failures.at(-1), "사이트맵 주소 `/sitemap.xml`: 외 3건");
+});
+
+test("공유 주소 속성은 작은따옴표도 읽고 data-rel 같은 다른 속성은 rel로 읽지 않는다", () => {
+  assert.deepEqual(extractHostUrls("/login", `<meta property='og:image' content='https://old.test/a.png'>`), ["https://old.test/a.png"]);
+  assert.deepEqual(extractHostUrls("/login", `<link data-rel="canonical" href="https://old.test/x">`), []);
+});
+
+test("사이트맵이 리다이렉트로 답하면 그 코드와 행선지를 실패 줄에 남긴다", async () => {
+  const fetchImpl = async (url, init) =>
+    new URL(url).pathname === "/sitemap.xml" ? response({ status: 308, location: "/sitemap" }) : healthy()(url, init);
+  const result = await runPostDeployCheck({
+    origin: ORIGIN, releaseSha: RELEASE, event: "workflow_dispatch", deadlineMs: 60_000,
+    fetchImpl, compare: () => undefined, sleep: async () => {},
+  });
+  assert.equal(result.outcome, "fail");
+  assert.match(result.failures[0], /200 본문을 읽지 못했다\(본 응답: 308 → \/sitemap, 308 → \/sitemap, 308 → \/sitemap\)/u);
+  assert.match(result.reason, /NEXT_PUBLIC_APP_URL/u);
 });
 
 test("반영 뒤 사이트맵이 다른 호스트를 가리키면 배포 후 확인이 실패한다", async () => {

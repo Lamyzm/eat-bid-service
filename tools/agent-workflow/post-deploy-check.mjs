@@ -30,13 +30,17 @@ export const SMOKE_CHECKS = [
 export const HOST_SOURCES = [
   { label: "사이트맵 주소", path: "/sitemap.xml", required: true },
   { label: "robots의 사이트맵 줄", path: "/robots.txt", required: true },
-  { label: "로그인 화면의 정본·공유 주소", path: "/login", required: false },
+  { label: "로그인 화면의 공유 주소", path: "/login", required: false },
 ];
+/** 한 자리에서 낼 어긋난 주소 줄의 상한. 호스트가 통째로 틀리면 사이트맵 주소마다 줄이 생겨 issue 본문 한도를 넘는다. */
+export const MAX_LISTED_URLS = 5;
 
 const META_HOST_KEYS = new Set(["canonical", "og:url", "og:image", "twitter:image"]);
 
 function attribute(tag, name) {
-  return new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`, "iu").exec(tag)?.[1];
+  // 속성 이름 앞은 공백이어야 한다. 단어 경계로 찾으면 `data-rel`이 `rel`로 읽힌다. 값은 큰따옴표·작은따옴표 둘 다 읽는다.
+  const match = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "iu").exec(tag);
+  return match ? (match[1] ?? match[2]) : undefined;
 }
 
 /** 본문에서 호스트를 단언할 절대 주소를 뽑는다. 상대 주소는 그 응답의 호스트를 따르므로 볼 것이 없다. */
@@ -52,45 +56,58 @@ export function extractHostUrls(path, body) {
   return urls;
 }
 
-/** 공개 주소와 호스트·프로토콜이 다른 절대 주소를 실패로 낸다. 반드시 있어야 하는 자리가 비어도 실패다. */
-export function judgeHosts({ origin, bodies }) {
+/**
+ * 공개 주소와 호스트·프로토콜이 다른 절대 주소를 실패로 낸다. 반드시 있어야 하는 자리가 비어도 실패다.
+ * `seen`은 자리마다 본 응답(코드·오류)이다. 못 읽은 자리의 실패 줄에 붙여 리다이렉트인지 장애인지 가르게 한다.
+ */
+export function judgeHosts({ origin, bodies, seen = {} }) {
   const expected = new URL(origin);
   const failures = [];
   for (const source of HOST_SOURCES) {
     const body = bodies[source.path];
     if (body === undefined) {
-      if (source.required) failures.push(`${source.label} \`${source.path}\`: 본문을 읽지 못했다`);
+      if (source.required) {
+        const trail = seen[source.path]?.length ? `(본 응답: ${seen[source.path].join(", ")})` : "";
+        failures.push(`${source.label} \`${source.path}\`: 200 본문을 읽지 못했다${trail}`);
+      }
       continue;
     }
     const urls = extractHostUrls(source.path, body);
     if (source.required && urls.length === 0) failures.push(`${source.label} \`${source.path}\`: 절대 주소가 하나도 없다`);
+    const wrong = [];
     for (const url of urls) {
       let actual;
       try {
         actual = new URL(url);
       } catch {
-        failures.push(`${source.label} \`${source.path}\`: 주소로 읽히지 않는다 ${url}`);
+        wrong.push(`주소로 읽히지 않는다 ${url}`);
         continue;
       }
       if (actual.host !== expected.host || actual.protocol !== expected.protocol) {
-        failures.push(`${source.label} \`${source.path}\`: ${expected.protocol}//${expected.host}가 아닌 ${url}`);
+        wrong.push(`${expected.protocol}//${expected.host}가 아닌 ${url}`);
       }
     }
+    for (const line of wrong.slice(0, MAX_LISTED_URLS)) failures.push(`${source.label} \`${source.path}\`: ${line}`);
+    if (wrong.length > MAX_LISTED_URLS) failures.push(`${source.label} \`${source.path}\`: 외 ${wrong.length - MAX_LISTED_URLS}건`);
   }
   return { ok: failures.length === 0, failures };
 }
 
 async function readBody(origin, path, fetchImpl) {
+  const seen = [];
   for (let index = 0; index < ATTEMPTS; index += 1) {
     try {
       const response = await fetchImpl(`${origin}${path}`, { redirect: "manual", signal: AbortSignal.timeout(10_000) });
       const text = await response.text();
-      if (response.status === 200) return text;
-    } catch {
-      // 한 번 흔들림으로 사람을 부르지 않는다. 세 번 다 못 읽으면 judgeHosts가 필수 자리를 실패로 낸다.
+      if (response.status === 200) return { body: text, seen };
+      const location = response.headers.get("location");
+      seen.push(`${response.status}${location ? ` → ${location}` : ""}`);
+    } catch (error) {
+      // 한 번 흔들림으로 사람을 부르지 않는다. 세 번 다 못 읽으면 judgeHosts가 본 응답과 함께 필수 자리를 실패로 낸다.
+      seen.push(`오류 ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  return undefined;
+  return { body: undefined, seen };
 }
 
 /**
@@ -203,12 +220,21 @@ export async function runPostDeployCheck({
     log(`${check.label} ${check.path}: ${attempts.map((attempt) => `${attempt.status} ${Math.round(attempt.ms)}ms`).join(", ")}`);
   }
   const bodies = {};
-  for (const source of HOST_SOURCES) bodies[source.path] = await readBody(origin, source.path, fetchImpl);
-  const hosts = judgeHosts({ origin, bodies });
+  const seen = {};
+  for (const source of HOST_SOURCES) {
+    const read = await readBody(origin, source.path, fetchImpl);
+    bodies[source.path] = read.body;
+    seen[source.path] = read.seen;
+  }
+  const hosts = judgeHosts({ origin, bodies, seen });
   const failures = [...verdict.failures, ...hosts.failures];
   return failures.length === 0
     ? { outcome: "ok", reason: "반영 확인, 주요 화면·API가 예산 안에 응답하고 정본·사이트맵 주소가 공개 주소를 가리킨다.", failures: [] }
-    : { outcome: "fail", reason: "반영은 됐지만 주요 화면·API 응답이나 정본·사이트맵 주소가 기대와 다르다.", failures };
+    : {
+      outcome: "fail",
+      reason: `반영은 됐지만 주요 화면·API 응답이나 정본·사이트맵 주소가 기대와 다르다.${hosts.ok ? "" : " 주소의 호스트가 틀렸으면 이 배포의 web 빌드 인자 `NEXT_PUBLIC_APP_URL`(SITE_URL·metadataBase의 원천)을 본다."}`,
+      failures,
+    };
 }
 
 function gh(args, { input } = {}) {
