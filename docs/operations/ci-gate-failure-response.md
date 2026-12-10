@@ -45,6 +45,12 @@ review_trigger: validate-yml-job-set-or-notification-mechanism-change
   거부를 검사한다(ADR 0032). `apps/server/fixtures/disposable-database.fixture.ts`가 `docker run`으로
   자기 PostgreSQL container를 직접 띄우고 정리하므로 이 job에 `services:` 컨테이너가 필요 없다. 로컬
   실측 12개 전부 통과, Playwright 리포트 28.3초(pretest build 포함 49초).
+  같은 harness가 이어서 새 업체 한 바퀴(`new-firm-journey.spec.ts`, #530)를 돈다. 가입 → 운영자 지역·이용권 →
+  넣을 공고 값을 거친 뒤, 확장을 같은 Nest에 붙여 다시 빌드한다. 그리고 가짜 eaT 상세 화면에서 같은 값인지
+  `apps/extension/e2e/journey.spec.ts`로 본다. 조각 규칙은 조각 시험이 지고, 이 시험은 앞 단계의 결과가 다음
+  화면에 닿는지만 본다. 아직 갈리는 이음새는 `test.fail`로 남겨 #530에 적었다. 고쳐지면 그 시험이 "예상 밖
+  통과"로 빨개지니 표시를 지운다. 로컬 실측 +25초(55→80초)다. 로컬 포트는 `EATBID_AUTH_E2E_WEB_PORT`·
+  `EATBID_AUTH_E2E_API_PORT`·`EATBID_FAKE_EAT_PORT`로 바꾼다.
 - `test:e2e:own-bid` — 내 투찰 화면의 등록·증거 대조 상태·mart build 전환을 같은 방식으로 검사한다.
   **EAT-158을 wiring한 시점에는 이 step이 빨갰다.** `own-bid-e2e.ts`의 `smoke()`가 인증 없이 공고 단건을
   조회하는데 EAT-138이 그 controller에 class 레벨 guard를 달아 401이 났다. 같은 구조(`'use cache'` 서버
