@@ -42,7 +42,7 @@ function statusText(check: FirmCheck): string {
     case 'no-number':
       return '사업자번호가 없어 계산할 수 없어요.';
     case 'not-checked':
-      return '아직 계산하지 않았어요.';
+      return '아직 계산한 적이 없어요.';
     case 'waiting':
       return check.startedText === null
         ? '곧 계산을 시작해요.'
@@ -59,8 +59,8 @@ function statusText(check: FirmCheck): string {
 }
 
 const EMPTY_TEXT = {
-  'not-published': '성적을 정리하고 있어요.',
-  'no-auctions': '지난 12달 동안 넣은 공고가 없었어요.',
+  'not-published': '성적을 정리하는 중이에요.',
+  'no-auctions': '지난 12달 동안 넣은 공고가 없어요.',
   'no-value': 'eatbid 값을 낸 달이 없어요.'
 } as const;
 
@@ -71,7 +71,7 @@ function Recalculate({
 }) {
   return check.businessNumber === null ? undefined : (
     <CheckButton businessNumber={check.businessNumber} replaceTargetId={check.targetId}>
-      다시 계산
+      다시 계산하기
     </CheckButton>
   );
 }

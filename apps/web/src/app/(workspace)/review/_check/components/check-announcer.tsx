@@ -4,7 +4,7 @@
  */
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export function CheckAnnouncer({
   kind,
@@ -17,6 +17,9 @@ export function CheckAnnouncer({
   readonly headingId: string;
 }) {
   const previous = useRef(kind);
+  // 처음 그릴 때는 비워 둔다. 화면의 상태 문장과 같은 글이 훑어 읽기에서 두 번 읽히지 않게, 갈래가 바뀐 뒤에만 채운다.
+  const [said, setSaid] = useState({ kind, text: '' });
+  if (said.kind !== kind) setSaid({ kind, text: message });
   useEffect(() => {
     if (previous.current === kind) return;
     previous.current = kind;
@@ -25,7 +28,7 @@ export function CheckAnnouncer({
   }, [kind, headingId]);
   return (
     <p aria-live='polite' className='sr-only'>
-      {message}
+      {said.text}
     </p>
   );
 }

@@ -211,7 +211,7 @@ describe('다시 계산한 성적 칸 고르기', () => {
     });
   });
 
-  test('표지와 평균 배수의 방향이 어긋나면 배수 문장을 두지 않고, 아직 모름은 공고 수를 말한다', async () => {
+  test('표지와 평균 배수의 방향이 어긋나면 배수 문장을 두지 않고, 석 달이 안 된 아직 모름은 달 수를 말한다', async () => {
     const done = target({
       kind: 'done',
       startedAt: '2026-12-10T05:07:00Z',
@@ -232,7 +232,8 @@ describe('다시 계산한 성적 칸 고르기', () => {
     if (beats.kind !== 'scored' || notYet.kind !== 'scored') throw new Error('성적이어야 한다.');
     expect(beats.card.headline).toBeNull();
     expect(notYet.card.verdict).toEqual({ kind: 'not-yet', notices: 30 });
-    expect(notYet.card.headline).toBe('공고가 30건이라 아직 몰라요');
+    // 이 표본은 한 달뿐이라 까닭은 달 수다. 공고 수를 말하는 문장은 아래 시험이 본다.
+    expect(notYet.card.headline).toBe('공고를 넣은 달이 석 달이 안 돼 아직 알 수 없어요');
   });
 
   test('계산은 끝났는데 공고는 있고 eatbid 값이 선 달이 없으면 값을 내지 못한 빈 칸이다', async () => {
@@ -282,7 +283,7 @@ describe('다시 계산한 성적 칸 고르기', () => {
     ]).toEqual(['not-published', 'no-auctions']);
   });
 
-  test('비슷해요에는 문장을 두지 않고, 공고가 문턱을 넘었는데 아직 모름이면 까닭은 달 수다', async () => {
+  test('비슷해요에는 문장을 두지 않고, 서버가 센 달이 석 달이 안 되면 아직 모름의 까닭은 달 수다', async () => {
     const done = target({
       kind: 'done',
       startedAt: '2026-12-10T05:07:00Z',
@@ -305,6 +306,32 @@ describe('다시 계산한 성적 칸 고르기', () => {
     if (similar.kind !== 'scored' || fewMonths.kind !== 'scored')
       throw new Error('성적이어야 한다.');
     expect(similar.card.headline).toBeNull();
-    expect(fewMonths.card.headline).toBe('공고를 넣은 달이 석 달이 안 돼 아직 몰라요');
+    expect(fewMonths.card.headline).toBe('공고를 넣은 달이 석 달이 안 돼 아직 알 수 없어요');
+  });
+
+  test('석 달을 채웠는데 아직 모름이면 공고 수를 말하고, 평균 배수가 1.0배면 넘음이어도 문장을 두지 않는다', async () => {
+    const done = target({
+      kind: 'done',
+      startedAt: '2026-12-10T05:07:00Z',
+      finishedAt: '2026-12-10T05:20:00Z'
+    });
+    const read = (mark: 'beats' | 'not-yet', ours: string) =>
+      loadFirmCheck(
+        input({
+          listTargets: async () => ({ targets: [done] }),
+          readScore: async () =>
+            scored(
+              mark,
+              ['2026-01', '2026-02', '2026-03'].map((value) =>
+                month(value, replay(1, '100.00', '1.000000'), replay(1, '100.00', ours))
+              )
+            )
+        })
+      );
+    const notYet = await read('not-yet', '1.500000');
+    const flat = await read('beats', '1.040000');
+    if (notYet.kind !== 'scored' || flat.kind !== 'scored') throw new Error('성적이어야 한다.');
+    expect(notYet.card.headline).toBe('공고가 90건뿐이라 아직 알 수 없어요');
+    expect(flat.card.headline).toBeNull();
   });
 });

@@ -72,7 +72,11 @@ function WinCell({
   readonly counted: boolean;
 }) {
   if (cell === null)
-    return <td className='px-3 text-end text-label text-ink-3'>아직 계산 전이에요</td>;
+    return (
+      <td className='px-3 text-end text-ink-3'>
+        –<span className='sr-only'>합계에 넣지 않은 달</span>
+      </td>
+    );
   return (
     <td
       className={cn(
@@ -186,6 +190,9 @@ export function CheckCardView({ card }: { readonly card: CheckCard }) {
             </tr>
           </tfoot>
         </table>
+        {card.months.some((row) => row.ours === null) ? (
+          <p className='text-label text-ink-2'>eatbid 값을 내지 못한 달은 합계에 넣지 않았어요.</p>
+        ) : null}
       </div>
       <p
         data-slot='check-facts'

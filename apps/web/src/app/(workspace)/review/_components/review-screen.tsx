@@ -75,7 +75,8 @@ function ReviewFocusView({ view }: { readonly view: ReviewBoard }) {
       // 다시 계산한 성적이 있으면 업체에 보여 줄 때 그 판 하나만 남긴다. 장부 판의 표지는 다른 규칙이라 둘이 엇갈릴 수 있다(#465).
       return (
         <>
-          <CheckPanel check={view.focus.check} />
+          {/* 업체가 바뀌면 칸을 새로 그린다. 같은 칸이 남으면 갈래가 바뀐 것으로 읽혀 초점이 튄다. */}
+          <CheckPanel key={view.focus.head.firmId} check={view.focus.check} />
           <div className={view.focus.check.kind === 'scored' ? hiddenWhilePresenting : undefined}>
             <BusinessCard board={view.focus.board} view={view} />
           </div>

@@ -157,12 +157,13 @@ test('운영자가 계산한 업체는 다시 계산한 성적 판을 보고, �
   await expect(check).not.toContainText('거의 같아요');
   // 합계 줄은 두 줄과 같은 달만 센다. eatbid 값을 못 낸 달은 합계에 넣지 않는다.
   await expect(check.locator('[data-slot="check-total"]')).toContainText('3건');
-  await expect(check.locator('[data-counted="false"]')).toContainText('아직 계산 전이에요');
+  await expect(check.locator('[data-counted="false"]')).toContainText('합계에 넣지 않은 달');
+  await expect(check).toContainText('eatbid 값을 내지 못한 달은 합계에 넣지 않았어요.');
   await expect(check.locator('[data-slot="check-ours"]')).toContainText('평균 9.0건');
   const facts = check.locator('[data-slot="check-facts"]');
   await expect(facts).toContainText('영업 준비 안 먹힘');
   await expect(facts).toContainText('value-check-replay-1');
-  const recalc = check.getByRole('button', { name: '다시 계산' });
+  const recalc = check.getByRole('button', { name: '다시 계산하기' });
   await expect(recalc).toBeVisible();
 
   await page.getByRole('button', { name: '보여 주기' }).click();
@@ -186,7 +187,7 @@ test('운영자가 계산하지 않은 업체를 계산하기로 넣으면 그 �
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/review?firm=7702');
   const check = page.locator('[data-slot="firm-check"]');
-  await expect(check).toContainText('아직 계산하지 않았어요.');
+  await expect(check).toContainText('아직 계산한 적이 없어요.');
   await check.getByRole('button', { name: '계산하기' }).click();
   // 넣은 뒤 서버 화면을 다시 받는다. dev 렌더가 느려 기본 대기보다 길게 둔다.
   await expect(check.locator('[data-slot="check-waiting"]')).toContainText('계산 중', {

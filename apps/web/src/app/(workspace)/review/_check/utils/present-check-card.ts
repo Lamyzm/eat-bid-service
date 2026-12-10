@@ -100,6 +100,8 @@ function averageText(units: bigint): string {
 function ratioText(top: bigint, bottom: bigint): string | null {
   if (bottom === BigInt(0)) return null;
   const tenths = (top * BigInt(20) + bottom) / (bottom * BigInt(2));
+  // 1.0배는 차이를 말하지 못한다. 표지는 금액으로, 배수는 건수로 정해 둘이 이렇게 가까울 수 있다.
+  if (tenths <= BigInt(10)) return null;
   return `${tenths / BigInt(10)}.${tenths % BigInt(10)}배`;
 }
 
@@ -125,9 +127,6 @@ function sideOf(figures: readonly Figures[]): { side: CheckSide; expected: bigin
   };
 }
 
-/** #465 판정의 공고 문턱이다. 서버(`VERDICT_MIN_AUCTIONS`)와 같은 값이고, 아직 모름의 까닭을 가르는 데만 쓴다. */
-const VERDICT_MIN_AUCTIONS = 70;
-
 function verdictOf(verdict: { readonly mark: string; readonly auctions: number }): Verdict {
   switch (verdict.mark) {
     case 'beats':
@@ -145,7 +144,12 @@ function verdictOf(verdict: { readonly mark: string; readonly auctions: number }
  * 표지 아래 한 문장이다. `비슷해요`에는 문장을 두지 않는다 — 평균이 한쪽으로 기울어도 운으로 생길 수 있는 폭이라는 뜻이라
  * "거의 같다"고 말하면 틀린다(#465 Q5). 배수가 표지와 반대 방향이면 문장을 두지 않는다.
  */
-function headlineOf(verdict: Verdict, ours: bigint, mine: bigint): string | null {
+function headlineOf(
+  verdict: Verdict,
+  verdictMonths: number,
+  ours: bigint,
+  mine: bigint
+): string | null {
   switch (verdict.kind) {
     case 'eatbid-better': {
       const ratio = ours > mine ? ratioText(ours, mine) : null;
@@ -156,10 +160,10 @@ function headlineOf(verdict: Verdict, ours: bigint, mine: bigint): string | null
       return ratio === null ? null : `평균으로 보면 내 값이 eatbid 값보다 ${ratio} 많이 따요`;
     }
     case 'not-yet':
-      // 공고 수가 문턱을 넘었는데 아직 모름이면 까닭은 달 수(석 달)다.
-      return verdict.notices >= VERDICT_MIN_AUCTIONS
-        ? '공고를 넣은 달이 석 달이 안 돼 아직 몰라요'
-        : `공고가 ${groupDigits(verdict.notices)}건이라 아직 몰라요`;
+      // 까닭은 서버가 센 달 수로 가른다. 공고 수 문턱을 화면이 다시 들지 않는다.
+      return verdictMonths < 3
+        ? '공고를 넣은 달이 석 달이 안 돼 아직 알 수 없어요'
+        : `공고가 ${groupDigits(verdict.notices)}건뿐이라 아직 알 수 없어요`;
     case 'similar':
     case 'same':
       return null;
@@ -181,7 +185,7 @@ export function presentCheckCard(
   const multiplier = score.salesReadiness.multiplier;
   return {
     verdict,
-    headline: headlineOf(verdict, ours.expected, mine.expected),
+    headline: headlineOf(verdict, score.verdict.months, ours.expected, mine.expected),
     periodText: periodText(score.months),
     auctions: counted.reduce((sum, entry) => sum + entry.month.auctionCount, 0),
     countedMonths: counted.length,
