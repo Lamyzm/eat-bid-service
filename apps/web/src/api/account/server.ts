@@ -7,8 +7,7 @@ import 'server-only';
 import type {
   MyBusinessesV1Response,
   MyFilterCombinationCountsV1Response,
-  MyFilterCombinationsV1Response,
-  MyRegionPreferenceV1Response
+  MyFilterCombinationsV1Response
 } from '@eatbid/contracts/api/v1/me';
 import type { CurrentSessionV1Response } from '@eatbid/contracts/api/v1/session';
 import { cache } from 'react';
@@ -42,7 +41,6 @@ import {
   listFilterCombinationsWith,
   type FilterCombinationCountsInput
 } from './filter-combinations';
-import { getMyRegionPreferenceWith } from './region-preference';
 import { isAccountDependencyUnavailableError } from './account-resource-error';
 import { accountQueryKeys, type PrivateWorkspaceScope } from './queries';
 
@@ -101,27 +99,6 @@ export const listMyBusinessesFromServer = cache(
 );
 
 /**
- * 관심 지역은 오늘 화면의 게이트 판정에 쓰인다. 읽지 못한 것과 확인하지 않은 것은 사용자가 할 일이
- * 다르므로 합치지 않는다 — 읽지 못했으면 목록을 좁힐 근거가 없고, 확인하지 않았으면 설정을 요청해야 한다.
- */
-export type MyRegionPreferenceRead =
-  | { readonly kind: 'preference'; readonly response: MyRegionPreferenceV1Response }
-  | { readonly kind: 'unread' };
-
-export const getMyRegionPreferenceFromServer = cache(
-  async function getMyRegionPreferenceFromServer(): Promise<MyRegionPreferenceRead> {
-    try {
-      return {
-        kind: 'preference',
-        response: await getMyRegionPreferenceWith(privateServerRequest)
-      };
-    } catch {
-      return { kind: 'unread' };
-    }
-  }
-);
-
-/**
  * 조합 건수는 못 읽어도 화면이 서야 한다. 조합은 탐색을 빠르게 하는 기둥이지 목록의 전제가 아니므로,
  * 못 읽으면 기둥만 비우고 목록은 그대로 낸다. 실패를 0건으로 바꾸지 않는 이유는 그러면 화면이 "저장한
  * 조합에 공고가 없다"고 거짓말하기 때문이다.
@@ -159,7 +136,7 @@ export async function countFilterCombinationsFromServer(
 }
 
 /**
- * 오늘 투찰 한 장이다. 운영자 권한과 관심 지역이 사람마다 달라 `use cache`를 쓰지 않는다. 권한 없음은 결과 값
+ * 오늘 투찰 한 장이다. 운영자 권한과 사업장 지역이 사람마다 달라 `use cache`를 쓰지 않는다. 권한 없음은 결과 값
  * `forbidden`이고, 그 밖의 실패는 그대로 던져 화면의 실패 갈래가 다룬다(추천 투찰가 조회와 같은 이유).
  *
  * 공고마다 추천 금액을 다시 계산해 첫 진입이 3초를 넘는다(2026-11-14 운영 3,284ms). 3초 예산이면 정상 응답을 잘라
@@ -220,8 +197,4 @@ export type { BusinessBidValueRead };
  */
 export function myBusinessesCacheKey(scope: PrivateWorkspaceScope): readonly unknown[] {
   return accountQueryKeys.businesses(scope.principalId, scope.workspaceId);
-}
-
-export function myRegionPreferenceCacheKey(scope: PrivateWorkspaceScope): readonly unknown[] {
-  return accountQueryKeys.regionPreference(scope.principalId, scope.workspaceId);
 }

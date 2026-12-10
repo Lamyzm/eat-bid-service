@@ -2,7 +2,7 @@
 id: STACK-DELIVERY-AND-OPERATIONS
 status: active
 canonical_for: delivery-pipeline-and-operations-stack-selection
-last_reviewed: 2026-11-05
+last_reviewed: 2026-12-10
 review_trigger: ci-release-lane-or-gitops-source-change
 ---
 
@@ -120,3 +120,14 @@ CVE-2026-85091(HIGH, `gz_vacate` 힙 넘침)이 새로 걸렸다. 이번에는 t
 나왔고 최신 distroless nodejs24-debian13 digest(`sha256:6abfcb36…`)가 그 판을 싣는다. 로컬 Trivy 0.73.0으로 그
 digest를 HIGH·CRITICAL 스캔해 예외 없이 0건임을 확인하고(CVE-2026-76844도 함께 고쳐짐) 세 Dockerfile의 런타임 digest를
 올리고 `.trivyignore.yaml`의 항목을 지웠다. 예외는 만료 이틀 전에 기한 안에서 풀렸다.
+
+### 2026-12-10 — libc6 취약점, 예외를 두려다 같은 날 나온 digest로 풀었다 (#493)
+
+`release/v0.1.125`가 server·web·migration·dataplane-learn 네 이미지 모두 Trivy 게이트에서 거부됐다. 원인은
+distroless debian13 기반의 `libc6` 2.41-12+deb13u5에 걸린 CVE-2026-136270이다. Debian은 trixie-security
+(DSA-6693-1, `2.41-12+deb13u6`)에서 고쳤지만 그때 distroless digest는 아직 deb13u5여서 조건 (1)이 애매했다.
+악용에 setuid(AT_SECURE) 프로그램이 필요하고 distroless nonroot에는 그런 프로그램이 없다는 판단으로 사용자가
+7일 예외를 승인했지만, 예외를 쓰기 직전 다시 보니 같은 날 나온 nodejs24-debian13(`sha256:5fdb66b6…`)과
+cc-debian13(`sha256:14722696…`)이 이미 deb13u6을 싣고 있었다(레지스트리에서 amd64 층의 `status.d/libc6`를 직접 읽어 확인).
+그래서 예외 없이 네 Dockerfile의 digest만 올렸다. 교훈: 예외를 쓰기 직전에 최신 digest를 한 번 더 확인한다.
+몇 시간 사이에 조건 (1)이 깨질 수 있다.

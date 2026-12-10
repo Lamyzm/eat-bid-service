@@ -139,6 +139,7 @@ function board(options: {
       options.firmWindows?.push(window);
       return options.firm?.supplierPartyId === supplierPartyId ? options.firm : null;
     },
+    identify: async () => null,
   };
   const accounts = accountLearnedFirm({
     businesses: options.businesses === "unreadable" ? [] : options.businesses ?? [linked(101n), linked(102n)],

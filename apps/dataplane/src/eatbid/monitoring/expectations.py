@@ -567,6 +567,50 @@ EXPECTATIONS: tuple[Expectation, ...] = (
             "replay_deadline": REPLAY_DEADLINE,
         },
     ),
+    Expectation(
+        key="learned-pick-model-missing",
+        title="그달 개찰 학습 맞춤 모형이 4일 09:00 KST까지 활성화됐다",
+        what="이번 달 개찰 공고에 쓸 학습 맞춤 모형이 4일 아침까지 만들어지지 않았습니다",
+        impact=(
+            "이번 달 개찰 공고는 학습 맞춤 값을 받지 못하고 모두 지금 계산식 값으로 물러섭니다. "
+            "모형이 생길 때까지 켜진 업체 전부에 해당합니다"
+        ),
+        runbook="docs/operations/collection-runbook.md#413-그달-학습-맞춤-모형이-없다--learned-pick-model-missing-2026-12-10-284-adr-0076",
+        # ADR 0076 결정 4의 첫째 운영 기대다. 학습 예약은 매달 3일 03:10 KST이고 실행 상한이 6시간이라, 4일 09:00이면
+        # 첫 회차와 손으로 한 번 다시 돌릴 여유가 지났다. 활성 모형 build의 개찰 달이 지금 서울 달이 아니면 위반이다 —
+        # 모형 build는 한 번에 하나만 활성이므로(mart.build 활성 유일성) 지난달 모형이 남아 있어도 위반으로 읽힌다.
+        # `first_month` 앞 달은 보지 않는다. 2026-12는 운영 학습 대신 연구 동결 모형을 손으로 올리는 달이다(2026-12 한시 보완).
+        # 기준 시각 `at`은 운영에서 비워 `now()`를 쓴다. 시험이 시각을 고정하려고 넣는 자리다.
+        # 심각도는 normal이다. 모형이 없어도 서버가 지금 계산식으로 물러서 화면은 비지 않는다. 아침 요약에서 보고 손으로 돌린다.
+        sql="""
+            with base as (
+                select coalesce(%(at)s::timestamptz, now()) as at_time
+            ),
+            month as (
+                select date_trunc('month', base.at_time at time zone 'Asia/Seoul')::date as award_month,
+                       (date_trunc('month', base.at_time at time zone 'Asia/Seoul') + %(due)s::interval)
+                         at time zone 'Asia/Seoul' as due_at,
+                       base.at_time
+                  from base
+            ),
+            active as (
+                select m.award_month_kst, m.trained_by, b.build_id
+                  from mart.learned_pick_model m
+                  join mart.build b on b.build_id = m.build_id
+                 where b.mart_name = 'learned_pick_model' and b.status = 'active'
+            )
+            select month.award_month,
+                   month.due_at,
+                   active.award_month_kst as active_award_month,
+                   active.build_id as active_model_build_id
+              from month
+              left join active on true
+             where month.at_time >= month.due_at
+               and month.award_month >= %(first_month)s::date
+               and active.award_month_kst is distinct from month.award_month
+        """,
+        parameters={"at": None, "due": "3 days 9 hours", "first_month": "2027-01-01"},
+    ),
 )
 
 

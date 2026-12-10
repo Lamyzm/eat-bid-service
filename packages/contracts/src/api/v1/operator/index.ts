@@ -5,6 +5,8 @@ export * from "./customer.operations";
 export * from "./customer.resource";
 export * from "./firm.operations";
 export * from "./firm.resource";
+export * from "./firm-ledger.operations";
+export * from "./firm-ledger.resource";
 export * from "./learned-pick.operations";
 export * from "./learned-pick.resource";
 export * from "./market-seat.operations";

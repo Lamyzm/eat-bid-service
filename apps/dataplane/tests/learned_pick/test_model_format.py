@@ -111,3 +111,20 @@ def test_모형_바이트가_메타와_다르면_올리지_않는다() -> None:
 def test_이미지에_없는_달의_동결_모형은_찾지_않고_멈춘다() -> None:
     with pytest.raises(ModelImportError):
         frozen_model("2027-01")
+
+
+def test_동결_모형을_다시_쓰면_어느_플랫폼에서나_동결_파일과_같은_바이트다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # zip의 만든 시스템 칸 기본값은 Windows 0, 리눅스 3이다. 리눅스 CI에서 같은 가중치의 sha256이 달랐다(#284).
+    frozen = frozen_model("2026-12").weights
+    original = zipfile.ZipInfo.__init__
+
+    def linux_default(self: zipfile.ZipInfo, *args: object, **kwargs: object) -> None:
+        original(self, *args, **kwargs)  # type: ignore[arg-type]
+        self.create_system = 3
+
+    for platform_default in (None, linux_default):
+        if platform_default is not None:
+            monkeypatch.setattr(zipfile.ZipInfo, "__init__", platform_default)
+        assert dump_weights(load_weights(frozen)) == frozen

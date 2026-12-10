@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { BidBoardRowWire, MyBidBoardV1Response } from '@eatbid/contracts/api/v1/me';
+import type { BidBoardRowWire } from '@eatbid/contracts/api/v1/me';
 
 import {
   board,
@@ -10,19 +10,21 @@ import {
   notices90,
   todayOpenRow
 } from '@/app/(workspace)/work/__fixtures__/bid-board';
-import { floorKind, presentWorkBoard, type BusinessInput, type WorkBoard } from './work-board';
+import {
+  floorKind,
+  presentWorkBoard,
+  type BoardResponse,
+  type BusinessInput,
+  type WorkBoard
+} from './work-board';
 
 const named = (...labels: string[]): BusinessInput[] =>
   labels.map((label) => ({ supplierLabel: label }));
 const boardOf = (
-  response: MyBidBoardV1Response,
+  response: BoardResponse,
   businesses: readonly BusinessInput[] = named('오뚜기축산', '신성유통')
-): WorkBoard => {
-  const view = presentWorkBoard(response, businesses);
-  if (view.kind !== 'board') throw new Error('목록이 아니다');
-  return view;
-};
-const withRows = (rows: readonly BidBoardRowWire[]) => ({ ...board, rows }) as MyBidBoardV1Response;
+): WorkBoard => presentWorkBoard(response, businesses);
+const withRows = (rows: readonly BidBoardRowWire[]) => ({ ...board, rows }) as BoardResponse;
 
 describe('넣을 공고 표시 모델', () => {
   test('기준 시각을 "저녁 7시"처럼 쓰고 달 이름을 붙인다', () => {
@@ -168,7 +170,7 @@ describe('넣을 공고 표시 모델', () => {
           market: { state: 'not-applicable', reasons: ['market-rounds-below-minimum'] }
         }
       ]
-    } as MyBidBoardV1Response;
+    } as BoardResponse;
     expect(boardOf(response).month90.map((entry) => [entry.value, entry.reason])).toEqual([
       [null, '아직 계산 전이에요'],
       [null, '아직 계산 전이에요']
@@ -181,13 +183,6 @@ describe('넣을 공고 표시 모델', () => {
       '89.010'
     ]);
     expect(boardOf(withRows([todayOpenRow])).days).toEqual([]);
-  });
-
-  test('관심 지역을 확인하지 않았으면 목록 대신 그 상태를 돌려준다', () => {
-    expect(
-      presentWorkBoard({ regionPreference: 'unconfirmed', asOf: board.asOf, rows: [] }, named('가'))
-        .kind
-    ).toBe('region-unconfirmed');
   });
 
   test('하한율은 끝의 0만 다른 표기를 같게 보고 88·90 밖은 가르지 않는다', () => {
