@@ -878,7 +878,7 @@ namespace의 Deployment·Pod·PVC 읽기(get·list)를 더했다(`infra/base/wor
 
 ## 9. 백업과 복구
 
-- R2 raw: versioning/retention을 사용하고 content hash로 무결성을 검사한다.
+- R2 raw: content hash로 무결성을 검사한다. R2는 S3 버전 보관·Object Lock을 지원하지 않으므로 삭제 보호는 접두사별 bucket lock으로 하자는 안이 [ADR 0103](../adr/0103-single-host-operations-baseline-before-customers.md)(Proposed) 결정 4다.
 - PostgreSQL: 매시간 `pg_dump` full backup을 R2 `backup/postgres/`에 둔다(2026-09-10, EAT-127, 절차는
   [`backup-and-restore.md`](../operations/backup-and-restore.md)). WAL/증분은 CloudNativePG 전환과 함께 둔다. 전환안은
   [ADR 0085](../adr/0085-postgres-on-cloudnativepg.md)(Proposed)이며, 매시 덤프가 마이그레이션과 잠금으로 부딪히는

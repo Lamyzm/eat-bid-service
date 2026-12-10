@@ -134,7 +134,7 @@ Argo 문서는 이 기능 대신 전용 로그 시스템을 권한다. 맞는 �
 
 ## 5. 하지 않는 것
 
-- 덤프를 저장소나 개발 PC에 두지 않는다. 사본은 R2 하나다. 리허설이 개발 PC에 받은 덤프는 `restore-drill.sh cleanup`이
+- 덤프를 저장소나 개발 PC에 두지 않는다. 사본은 지금 R2 하나다. `app`만 다른 공급자에 하나 더 두는 안은 [ADR 0103](../adr/0103-single-host-operations-baseline-before-customers.md)(Proposed) 결정 4다. 리허설이 개발 PC에 받은 덤프는 `restore-drill.sh cleanup`이
   지우며, 리허설 사이에 남겨 두지 않는다.
 - 백업 파드에 semaphore·mutex·retry를 붙이지 않는다. 다음 정각에 다시 돈다.
 - 백업 성공을 복구 가능의 증거로 삼지 않는다. 달마다 §4.1을 한 번 돌리고 §4.3에 적는다. 첫 리허설은 2026-09-16이었고
