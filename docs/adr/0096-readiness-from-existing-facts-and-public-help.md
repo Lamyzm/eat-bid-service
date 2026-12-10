@@ -7,7 +7,7 @@
   [ADR 0079](0079-extension-distributed-via-chrome-web-store-unlisted.md)(스토어 비공개 링크), [ADR 0089](0089-account-pass-gates-values.md)(이용권·상태 글),
   [PDR-0017](../product/decisions/0017-onboarding-readiness-in-my-account.md)(온보딩 제품 결정)
 - 관련 작업: #560(이 결정), #317(`내 계정` 화면), #558(운영 화면), #567(약관 동의 기록·공개 사업자 정보), #565(확장 다음 버전)
-- 조건부로 고치는 결정: [ADR 0079](0079-extension-distributed-via-chrome-web-store-unlisted.md) 결정 1의 까닭(PDR-0017 결정 3에서 사장님이 "이용권 전에도 보인다"를 고를 때만)
+- 함께 고치는 결정: [ADR 0079](0079-extension-distributed-via-chrome-web-store-unlisted.md) 결정 1의 까닭(PDR-0017 결정 3, 사장님이 2026-12-11에 "이용권 전에도 보인다"를 골랐다. amend 한 줄은 #659가 낸다)
 
 ## Context
 
