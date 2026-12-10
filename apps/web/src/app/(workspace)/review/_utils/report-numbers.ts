@@ -41,7 +41,8 @@ export interface FloorTally {
   readonly unknownExcluded: number;
 }
 
-function amountText(amounts: readonly (string | null)[]): string | null {
+/** 원 금액 문자열들의 합을 "1,284만 원" 꼴로 낸다. 하나라도 모르면 null이다. 다시 계산한 성적(#444)도 같은 꼴로 센다. */
+export function amountText(amounts: readonly (string | null)[]): string | null {
   if (amounts.some((amount) => amount === null)) return null;
   const units = sumAtScale(amounts as readonly string[], MONEY_SCALE);
   if (units === BigInt(0)) return formatWon('0');

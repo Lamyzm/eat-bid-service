@@ -60,3 +60,6 @@ export const FILTER_COMBINATION_REPOSITORY = Symbol("FILTER_COMBINATION_REPOSITO
  * 저장 adapter가 mart를 읽게 되고 모듈 경계가 토큰에서 무너진다.
  */
 export const OPEN_AUCTION_FILTER_COUNTS_READER = Symbol("OPEN_AUCTION_FILTER_COUNTS_READER");
+
+/** 운영자 확인 대상의 다시 계산한 성적은 mart 읽기 하나다. 연결 자체는 이 전역 모듈 밖으로 내보내지 않으므로 reader를 토큰으로 건넨다(#444). */
+export const VALUE_CHECK_SCORE_READER = Symbol("VALUE_CHECK_SCORE_READER");

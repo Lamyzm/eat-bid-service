@@ -7,10 +7,12 @@ import { Module } from "@nestjs/common";
 import type { Clock } from "@eatbid/domain";
 
 import { CLOCK } from "../../platform/clock/clock.module";
-import { REGISTERED_BUSINESS_READER, UNIT_OF_WORK } from "../../platform/database/database.tokens";
+import { REGISTERED_BUSINESS_READER, UNIT_OF_WORK, VALUE_CHECK_SCORE_READER } from "../../platform/database/database.tokens";
 import type { UnitOfWork } from "../../platform/database/unit-of-work";
 import type { BusinessNumberSupplierReader } from "../account/application/registered-business-reader";
 import { AdministerValueCheck } from "./application/administer-value-check";
+import { ReadValueCheckScore } from "./application/read-value-check-score";
+import type { ValueCheckScoreReader } from "./application/value-check-score-reader";
 import { DrizzleValueCheckStore } from "./infrastructure/drizzle/drizzle-value-check-store";
 import { OperatorValueCheckController } from "./presentation/http/operator-value-check.controller";
 
@@ -23,6 +25,12 @@ import { OperatorValueCheckController } from "./presentation/http/operator-value
       inject: [UNIT_OF_WORK, REGISTERED_BUSINESS_READER, CLOCK],
       useFactory: (unitOfWork: UnitOfWork, suppliers: BusinessNumberSupplierReader, clock: Clock) =>
         new AdministerValueCheck(unitOfWork, suppliers, new DrizzleValueCheckStore(), clock),
+    },
+    {
+      // 성적은 mart 읽기 하나다. 쓰기 transaction을 열지 않는다(#444). 연결은 전역 DB 모듈 밖에 보이지 않아 reader 토큰을 받는다.
+      provide: ReadValueCheckScore,
+      inject: [VALUE_CHECK_SCORE_READER, CLOCK],
+      useFactory: (reader: ValueCheckScoreReader, clock: Clock) => new ReadValueCheckScore(reader, clock),
     },
   ],
 })

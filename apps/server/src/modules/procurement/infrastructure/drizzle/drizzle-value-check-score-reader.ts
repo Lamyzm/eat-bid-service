@@ -1,0 +1,132 @@
+/**
+ * @module 책임: 확인 대상 성적 port를 활성 `value_model_score` build의 그 대상 줄을 읽는 SQL 하나와 행 매핑으로 구현한다(#444).
+ *
+ * 서버는 mart를 읽기만 한다. 활성 build는 build 원장(`mart.build`)이 정한다 — 줄에 적힌 계산 build가 아니다(옮겨 온 줄도 공개 중이다).
+ */
+import { canonicalDecimal, krw, type Money } from "@eatbid/domain";
+import { sql, type SQL } from "drizzle-orm";
+
+import { instantOf, UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
+import type {
+  ValueCheckScoreReader,
+  ValueCheckScoreRecord,
+  ValueCheckScoreRowRecord,
+  ValueModelId,
+} from "../../application/value-check-score-reader";
+import type { ReplayFigures } from "../../domain/value-check-verdict";
+import { bigintValue } from "./postgres-row-values";
+
+export interface ValueCheckScoreDatabase {
+  execute(query: SQL): Promise<unknown>;
+}
+
+type ScoreRow = Readonly<{
+  build_id: string;
+  month: string;
+  model_id: ValueModelId;
+  model_version: string | null;
+  outcome: "computed" | "below-memory-minimum" | "no-model";
+  auction_count: number;
+  expected_wins: string | null;
+  replay_wins: number | null;
+  expected_amount: string | null;
+  replay_amount: string | null;
+  actual_expected_wins: string;
+  actual_replay_wins: number;
+  actual_expected_amount: string;
+  actual_replay_amount: string;
+  wins_difference_low: string | null;
+  wins_difference_high: string | null;
+  amount_difference_low: string | null;
+  amount_difference_high: string | null;
+  calc_version: string;
+  computed_at: string;
+}>;
+
+function rows<Row>(result: unknown): readonly Row[] {
+  return Array.isArray(result) ? result as Row[] : [];
+}
+
+function won(amount: string): Money {
+  return krw(canonicalDecimal(amount, 2));
+}
+
+function figures(expectedWins: string, replayWins: number, expectedAmount: string, replayAmount: string): ReplayFigures {
+  return {
+    expectedWins: canonicalDecimal(expectedWins, 6),
+    replayWins,
+    expectedAmount: won(expectedAmount),
+    replayAmount: won(replayAmount),
+  };
+}
+
+/** 모델 숫자다. 값을 냈으면(`computed`) 버전·숫자·구간이 다 있다 — DB check가 지킨다. 하나라도 빠지면 값을 내지 않은 것으로 읽는다. */
+function modelOf(row: ScoreRow): ValueCheckScoreRowRecord["model"] {
+  const {
+    model_version: version, expected_wins: expectedWins, replay_wins: replayWins,
+    expected_amount: expectedAmount, replay_amount: replayAmount,
+    wins_difference_low: winsLow, wins_difference_high: winsHigh,
+    amount_difference_low: amountLow, amount_difference_high: amountHigh,
+  } = row;
+  if (
+    row.outcome !== "computed" || version === null || expectedWins === null || replayWins === null
+    || expectedAmount === null || replayAmount === null || winsLow === null || winsHigh === null
+    || amountLow === null || amountHigh === null
+  ) return null;
+  // 구간은 통계 근사라 부동소수로 옮긴다(도메인 `StatisticInterval`). 금액·건수는 exact 값 그대로 둔다.
+  return {
+    ...figures(expectedWins, replayWins, expectedAmount, replayAmount),
+    modelVersion: version,
+    winsDifference: { low: Number(winsLow), high: Number(winsHigh) },
+    amountDifference: { low: Number(amountLow), high: Number(amountHigh) },
+  };
+}
+
+function rowRecord(row: ScoreRow): ValueCheckScoreRowRecord {
+  return {
+    month: row.month,
+    modelId: row.model_id,
+    auctionCount: row.auction_count,
+    actual: figures(row.actual_expected_wins, row.actual_replay_wins, row.actual_expected_amount, row.actual_replay_amount),
+    model: modelOf(row),
+  };
+}
+
+export class DrizzleValueCheckScoreReader implements ValueCheckScoreReader {
+  constructor(private readonly database: ValueCheckScoreDatabase) {}
+
+  async readActive(valueCheckTargetId: bigint): Promise<ValueCheckScoreRecord | null> {
+    // PK(build_id, value_check_target_id, …)의 앞 두 열로 닿는다. 활성 build는 mart마다 하나다.
+    const result = await this.database.execute(sql`
+      select score.build_id::text as build_id,
+             to_char(score.award_month_kst, 'YYYY-MM') as month,
+             score.model_id, score.model_version, score.outcome, score.auction_count,
+             score.expected_wins::text as expected_wins, score.replay_wins,
+             score.expected_amount::text as expected_amount, score.replay_amount::text as replay_amount,
+             score.actual_expected_wins::text as actual_expected_wins, score.actual_replay_wins,
+             score.actual_expected_amount::text as actual_expected_amount,
+             score.actual_replay_amount::text as actual_replay_amount,
+             score.wins_difference_low::text as wins_difference_low,
+             score.wins_difference_high::text as wins_difference_high,
+             score.amount_difference_low::text as amount_difference_low,
+             score.amount_difference_high::text as amount_difference_high,
+             score.calc_version,
+             to_char(score.computed_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as computed_at
+        from mart.build build
+        join mart.value_model_score score on score.build_id = build.build_id
+       where build.mart_name = 'value_model_score' and build.status = 'active'
+         and score.value_check_target_id = ${valueCheckTargetId}::bigint
+         and score.source = 'replay'
+       order by score.award_month_kst, score.model_id`);
+    const scoreRows = rows<ScoreRow>(result);
+    const first = scoreRows[0];
+    if (first === undefined) return null;
+    const latest = scoreRows.reduce((late, row) => row.computed_at > late.computed_at ? row : late, first);
+    return {
+      buildId: bigintValue(first.build_id),
+      calculationVersion: latest.calc_version,
+      computedAt: instantOf(latest.computed_at),
+      rows: scoreRows.map(rowRecord),
+    };
+  }
+}

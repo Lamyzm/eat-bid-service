@@ -1,12 +1,12 @@
 {
   "uid": "eatbid-crawler-progress",
   "title": "eatbid 크롤러 진척",
-  "description": "어느 창이 어디까지 갔고 어디서 멈췄나. 근거는 ingest.backfill_coverage(진도는 파생, ADR 0052)와 ingest.source_hold(결정은 저장, ADR 0055), 실패 발행의 run과 격리 사유다. 완료율은 원본 확보율과 발행 완료율 두 숫자로 나눈다 — 하나로 접으면 발행만 남은 창과 아직 받지 않은 창을 구분하지 못한다.",
+  "description": "어느 창이 어디까지 갔고 어디서 멈췄나. 근거는 ingest.backfill_coverage(진도는 파생, ADR 0052)와 ingest.source_hold(결정은 저장, ADR 0055), 실패 발행의 run과 격리 사유다. 완료율은 원본 확보율과 발행 완료율 두 숫자로 나눈다 — 하나로 접으면 발행만 남은 창과 아직 받지 않은 창을 구분하지 못한다. 맨 위 두 칸은 모드별 시간당 발행 공고와 회차·실패 회차 추이다(업무 숫자, #540). 소스별로 지금 어디가 아픈지는 운영자 관제 화면 몫이다(방법론 §4-1·§6).",
   "tags": ["eatbid", "crawler", "ops"],
   "timezone": "Asia/Seoul",
   "editable": false,
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "5m",
   "time": { "from": "now-7d", "to": "now" },
   "templating": { "list": [] },
@@ -72,7 +72,13 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] }
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
         },
         "overrides": []
       },
@@ -86,11 +92,102 @@
       ]
     },
     {
+      "id": 11,
+      "type": "timeseries",
+      "title": "시간당 발행 공고 (모드별)",
+      "description": "회차가 발행한 공고 수를 시작 시각 기준 1시간으로 묶는다. 평일 낮 poll-open 막대가 비면 조용한 멈춤이다. replay는 한 회차가 창 하나 전체(1만 건대)를 다시 발행하므로 오른쪽 축이 아니라 범례에서 끄고 본다.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 5
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eatbid-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "with tick as (select mode, coalesce(workflow_name, run_id::text) as tick, min(started_at) as started_at, bool_or(status = 'published') as succeeded, bool_or(status = 'failed') as failed, coalesce(sum(published_count) filter (where status = 'published'), 0) as published from ingest.run where $__timeFilter(started_at) group by 1, 2) select $__timeGroupAlias(started_at, '1h'), mode as metric, sum(published) as value from tick group by 1, 2 order by 1"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "시간당 회차와 실패 회차 (모드별)",
+      "description": "회차 수와 그중 끝맺는 성공 없이 실패로 끝난 회차 수. 실패가 0이어도 회차 수가 계획보다 적으면 건너뛴 예약이다(상태 보고의 '건너뛴 예약').",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 5
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "eatbid-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*실패.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "with tick as (select mode, coalesce(workflow_name, run_id::text) as tick, min(started_at) as started_at, bool_or(status = 'published') as succeeded, bool_or(status = 'failed') as failed, coalesce(sum(published_count) filter (where status = 'published'), 0) as published from ingest.run where $__timeFilter(started_at) group by 1, 2) select $__timeGroupAlias(started_at, '1h'), mode || ' 회차' as metric, count(*) as value from tick group by 1, 2 order by 1"
+        },
+        {
+          "refId": "B",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "with tick as (select mode, coalesce(workflow_name, run_id::text) as tick, min(started_at) as started_at, bool_or(status = 'published') as succeeded, bool_or(status = 'failed') as failed, coalesce(sum(published_count) filter (where status = 'published'), 0) as published from ingest.run where $__timeFilter(started_at) group by 1, 2) select $__timeGroupAlias(started_at, '1h'), mode || ' 실패' as metric, count(*) filter (where failed and not succeeded) as value from tick group by 1, 2 order by 1"
+        }
+      ]
+    },
+    {
       "id": 5,
       "type": "table",
       "title": "달 창별 진도 (전진 대상)",
       "description": "한 행이 한 달이다. 열이 단계를 따르므로 어느 단계에 일이 남았는지가 곧 무엇을 해야 하는지다(ADR 0052 결정 3).",
-      "gridPos": { "h": 12, "w": 14, "x": 0, "y": 5 },
+      "gridPos": { "h": 12, "w": 14, "x": 0, "y": 13 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "eatbid-postgres" },
       "fieldConfig": { "defaults": {}, "overrides": [] },
       "targets": [
@@ -107,7 +204,7 @@
       "type": "table",
       "title": "하루 창 (실시간 poll-open, 최근 14)",
       "description": "하루 창은 종일 discover가 공고를 더하므로 낮 동안 미완결이 정상이다. 전진 대상이 아니다.",
-      "gridPos": { "h": 12, "w": 10, "x": 14, "y": 5 },
+      "gridPos": { "h": 12, "w": 10, "x": 14, "y": 13 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "eatbid-postgres" },
       "fieldConfig": { "defaults": {}, "overrides": [] },
       "targets": [
@@ -124,7 +221,7 @@
       "type": "table",
       "title": "최근 실패 발행 (7일) — run, 격리 사유 상위 3, 로그",
       "description": "workflow_name을 누르면 OpenObserve에서 그 Workflow 파드들의 로그를 연다(파드 이름이 workflow 이름으로 시작한다). 격리 사유가 계약 쪽이면 파서를 고쳐 릴리스한 뒤 replay다(runbook §4.5).",
-      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 17 },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 25 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "eatbid-postgres" },
       "fieldConfig": {
         "defaults": {},
@@ -160,7 +257,7 @@
       "id": 8,
       "type": "table",
       "title": "열린 소스 보류",
-      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 27 },
+      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 35 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "eatbid-postgres" },
       "fieldConfig": { "defaults": {}, "overrides": [] },
       "targets": [
@@ -177,7 +274,7 @@
       "type": "table",
       "title": "최근 run (24시간)",
       "description": "mode별로 무엇이 돌았고 어떻게 끝났나. workflow_name 링크는 위와 같다.",
-      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 33 },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 41 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "eatbid-postgres" },
       "fieldConfig": {
         "defaults": {},

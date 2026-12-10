@@ -12,6 +12,7 @@ import type { BusinessAuctionLedgerRead, MyBusinessesRead } from '@/api/account/
 import { browseTargetOf } from '@/capabilities/operator-firm-browse';
 import { closedMonths } from '@/entities/auction-ledger/utils/ledger-score';
 
+import type { FirmCheck } from './_check/utils/present-check';
 import type { FirmHead, FirmValueKinds } from './_firm/utils/present-firm';
 import { presentReport, reportPeriod, type BusinessReport } from './_report/utils/present-report';
 import { presentTrend, type TrendView } from './_trend/utils/present-trend';
@@ -56,7 +57,12 @@ export type ReviewFocus =
   /** 주소의 사업장이 내 사업장 목록에 없다(지웠거나 잘못 옮겨 적은 주소). */
   | { readonly kind: 'missing'; readonly allHref: ReviewRoute }
   /** 운영자가 둘러보는 eaT 업체 하나의 판이다(#403). */
-  | { readonly kind: 'firm'; readonly head: FirmHead; readonly board: BusinessBoard }
+  | {
+      readonly kind: 'firm';
+      readonly head: FirmHead;
+      readonly check: FirmCheck;
+      readonly board: BusinessBoard;
+    }
   /** 주소의 업체 번호가 eaT 업체에 없거나 형식이 틀렸다. */
   | { readonly kind: 'firm-missing' };
 
@@ -93,7 +99,10 @@ interface Dependencies {
    * 운영자일 때만 준다. 없으면 주소의 `firm`을 읽지 않고 내 사업장 성적을 그린다 — 권한의 권위는 서버 guard이고, 화면은 운영자가 아닌
    * 계정에 업체 조회를 보내지 않는다.
    */
-  readonly operator?: Pick<FirmReviewInput, 'readFirmLedger' | 'searchFirms'> | null;
+  readonly operator?: Pick<
+    FirmReviewInput,
+    'readFirmLedger' | 'searchFirms' | 'listCheckTargets' | 'readCheckScore'
+  > | null;
 }
 
 interface LinkedBusiness {
