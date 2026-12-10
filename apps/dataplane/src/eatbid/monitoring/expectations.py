@@ -193,6 +193,71 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         },
     ),
     Expectation(
+        key="capture-productive-freshness",
+        title="영업시간의 정시 수집이 공고를 실제로 낸다",
+        what="영업시간에 정시 수집(poll-open)은 돌고 있는데 45분째 공고를 하나도 가져오지 못했습니다",
+        impact="회차는 성공으로 끝나도 새 공고와 변경 내용이 화면에 들어오지 않습니다",
+        # 회차가 '성공'해도 데이터가 정상이라는 뜻은 아니다(방법론 §4-1 원칙 5). capture-freshness는 회차가
+        # 시작됐는지만 봐서, 소스가 빈 목록을 주거나 파서가 아무것도 못 고르는 조용한 실패를 못 본다.
+        # 그래서 신선도를 "공고가 실제로 나온 회차"로 따로 잰다(#549).
+        severity="critical",
+        runbook="docs/operations/collection-runbook.md#4-capturenormalize-단계가-죽은-실행-복구-2026-09-10-eat-122",
+        # 임계 근거(2026-12-10 운영 60일 실측): poll-open 0건 회차는 거의 저녁(17~19시)에 몰린다. 평일 9~16시에
+        # 회차는 돌았는데 0건이 이어진 최장은 5회(50분, 11-02 하루)라 45분이면 60일에 한 번 열린다.
+        # 회차가 아예 없는 공백은 capture-freshness 몫이라 "그 사이 발행 회차가 min_runs번 넘게 돌았다"를
+        # 함께 건다 — 두 기대가 같은 사고로 겹쳐 울리지 않게.
+        # 창이 16시까지인 이유: 저녁 0건은 정상이라 17시부터는 이 판정이 오경보만 낸다.
+        sql="""
+            with last_productive as (
+                select max(started_at) as at
+                  from ingest.run
+                 where mode = 'poll-open' and status = 'published' and expected_count > 0
+            )
+            select lp.at as last_productive_at, count(r.run_id) as empty_runs_since
+              from last_productive lp
+              join ingest.run r
+                on r.mode = 'poll-open' and r.status = 'published'
+               and r.started_at > coalesce(lp.at, '-infinity'::timestamptz)
+             where extract(isodow from now() at time zone 'Asia/Seoul') <= 5
+               and extract(hour from now() at time zone 'Asia/Seoul')
+                   between %(window_start_hour)s and %(window_end_hour)s
+               and (lp.at is null or lp.at < now() - %(stall_after)s::interval)
+             group by lp.at
+            having count(r.run_id) >= %(min_runs)s
+        """,
+        parameters={
+            "window_start_hour": 9,
+            "window_end_hour": 16,
+            "stall_after": "45 minutes",
+            "min_runs": 3,
+        },
+    ),
+    Expectation(
+        key="zero-yield-run",
+        title="늘 공고를 내는 회차가 0건으로 발행하지 않는다",
+        what="평소 수백 건을 가져오던 수집 회차가 0건으로 '성공'했습니다",
+        impact="그 회차가 맡은 공고(밤 대조·과거 공고·재처리)가 화면과 분석에 반영되지 않았습니다",
+        runbook="docs/operations/collection-runbook.md#4-capturenormalize-단계가-죽은-실행-복구-2026-09-10-eat-122",
+        # 방법론 R1(0건 성공). 모드마다 0건의 뜻이 달라 대상 모드를 고른다(2026-12-10 운영 실측):
+        # daily-reconcile·backfill·replay는 90일 발행 회차에 0건이 한 번도 없었다(최소 123·1,721·782건).
+        # poll-open·poll-results는 바뀐 공고만 가져오므로 0건이 정상이다(poll-results는 절반 넘게 0건).
+        # 마지막 발행 회차 하나만 본다 — 다음 생산적 발행이 오면 저절로 닫힌다(회복이 곧 증명).
+        # 한 번이라도 즉시 연다(방법론 알림 3단: 0건은 연속 조건 없이).
+        sql="""
+            select mode, run_id, workflow_name, started_at
+              from (
+                  select distinct on (mode) mode, run_id, workflow_name, started_at, expected_count
+                    from ingest.run
+                   where mode = any(%(modes)s) and status = 'published'
+                   order by mode, started_at desc
+              ) latest
+             where expected_count = 0
+             order by mode
+        """,
+        parameters={"modes": ["daily-reconcile", "backfill", "replay"]},
+        key_columns=("mode",),
+    ),
+    Expectation(
         key="source-hold",
         title="소스가 우리를 막아 정시 수집이 보류 중이다",
         what="eaT가 우리 요청을 막아 정시 수집이 eaT를 부르지 않고 쉬는 중입니다",
