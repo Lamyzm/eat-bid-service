@@ -1,9 +1,9 @@
 /**
  * @module 책임: migration이 잠금 대기 시간 초과(SQLSTATE 55P03)로 실패했을 때 그 대기를 막은 세션을 별도 연결로 읽어
- * JSON 한 줄로 남기고 원래 오류를 그대로 다시 던진다. 미리 막거나 재시도하지 않는다.
+ * JSON 한 줄로 남기고 원래 오류를 그대로 다시 던진다. 미리 막지 않고, 재시도는 lock-retry가 이 바깥에서 한다.
  *
  * 사전 거부를 하지 않는 이유: 매시 pg_dump처럼 잠금을 쥐어도 DDL과 부딪히지 않는 세션까지 거부 사유로 세면 거짓 양성이
- * 난다. 실제로 막혔을 때 누가 막았는지만 남기면 다음 sync 시각을 사람이 고를 수 있다(#338).
+ * 난다. 실제로 막혔을 때 누가 막았는지만 남기면 재시도가 왜 길어졌는지 사람이 읽을 수 있다(#338).
  */
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -13,7 +13,7 @@ import { milliseconds, seconds, toMilliseconds, type ElapsedMilliseconds } from 
 export const lockTimeoutSqlState = "55P03";
 
 /**
- * 잠금 대기 중에 표본을 뜨는 간격이다. migration의 lock_timeout(5초)보다 충분히 짧아야 대기 한 번에 여러 번 찍힌다.
+ * 잠금 대기 중에 표본을 뜨는 간격이다. migration의 시도당 lock_timeout(2초)보다 충분히 짧아야 대기 한 번에 여러 번 찍힌다.
  * 실패한 뒤에 읽으면 늦는다: PostgreSQL은 대기가 취소되는 순간 `pg_blocking_pids`가 빈 배열이 된다
  * (2026-12-08 postgres 16 실측: 대기 중 `[holder]`, 55P03 직후 `[]`). 그래서 대기하는 동안 찍어 두고 실패할 때 낸다.
  */

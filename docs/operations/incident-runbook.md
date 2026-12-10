@@ -44,6 +44,7 @@ review_trigger: new-incident-type-runbook-move-or-host-cluster-change
 | 3 | server·web | `kubectl --context eatbid-prod -n eatbid get deploy server web` | 실패 파드 `kubectl logs --previous`, 로그는 OpenObserve([`diagnosis-map.md`](diagnosis-map.md) §0) |
 | 4 | DB | `kubectl --context eatbid-prod -n eatbid get pods -l app=postgres` | §4 |
 | 5 | 방금 배포했나 | Argo CD Application 상태, 마지막 release tag | 되돌리기는 [`main-authority-cutover.md`](main-authority-cutover.md) §7 |
+| 6 | 배포가 migration에서 기다리나 | `kubectl --context eatbid-prod -n eatbid logs job/eatbid-migration \| Select-String "migration_(lock|deferred)"` | 잠금 재시도 중이거나 백업이 끝나기를 기다리면(`migration_deferred`) 최대 55분 기다린다. 막은 세션과 실패 뜻은 [`runtime-and-deployment.md`](../architecture/runtime-and-deployment.md) "마이그레이션은 잠금을 다시 시도하므로" |
 
 ### 2.1 호스트·VM 재시작
 
