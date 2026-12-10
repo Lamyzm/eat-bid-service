@@ -1,13 +1,14 @@
-/** @module 책임: main 병합마다 자동 릴리스를 할지·보류할지 판정하고, 하면 다음 patch annotated tag를 만든 뒤 그 태그 ref에서 build.yml을 부르는 절차를 소유한다. */
+/** @module 책임: main 병합마다 자동 릴리스를 할지·보류할지 판정하고(마이그레이션은 안전 판정을 거쳐), 하면 다음 patch annotated tag를 만든 뒤 그 태그 ref에서 build.yml을 부르는 절차를 소유한다. */
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
+import { judgeMigrationSafety } from "./migration-safety.mjs";
 import { composeTagMessage, planTag } from "./tag.mjs";
 import { collectValidationEvidence } from "./validation-evidence.mjs";
 
 const RELEASE_TAG = /^release\/v(\d+)\.(\d+)\.(\d+)$/u;
-/** 이 경로가 바뀐 릴리스는 사람이 동기화 시각을 고른다(runtime-and-deployment "마이그레이션이 든 릴리스"). */
+/** 이 경로가 바뀐 릴리스는 마이그레이션 안전 판정을 거친다(ADR 0091). */
 export const MIGRATION_PATH = "packages/db/drizzle";
 export const HOLD_ISSUE_TITLE = "자동 릴리스 보류: 사람이 릴리스할 병합이 있다";
 const BOT = { name: "github-actions[bot]", email: "41898282+github-actions[bot]@users.noreply.github.com" };
@@ -30,19 +31,28 @@ export function nextPatchVersion(tagNames) {
 /**
  * 자동 릴리스 여부를 판정한다. 순수 함수다.
  *
- * 왜 마이그레이션이면 멈추는가: migration Job은 lock_timeout 5초라 백업·history marts·poll-open이 표를 쥐는 동안
- * 실패하고 대기 마이그레이션 전부가 되감긴다(2026-10-07 v0.1.64~66). 사람이 빈틈을 골라 동기화해야 한다.
- * 직전 태그 이후 누적 변경을 보므로, 마이그레이션이 든 병합 뒤의 병합들도 사람이 그 릴리스를 낼 때까지 함께 멈춘다.
+ * 왜 마이그레이션도 자동으로 내는가: migration Job이 잠금을 못 얻으면 되감고 쉬었다가 다시 시도하므로(55분 상한) 백업·mart가
+ * 표를 쥔 시각에 동기화돼도 기다렸다가 적용한다(ADR 0091). 남는 위험은 지우기·다시 쓰기·큰 표 훑기라, 그런 문장이 있거나
+ * 판정할 수 없는 문장이 있으면 사람에게 넘긴다(`migration-safety.mjs`). 저장소 변수로 마이그레이션 자동 반영만 끌 수 있다.
+ * 직전 태그 이후 누적 변경을 보므로, 사람에게 넘긴 마이그레이션 뒤의 병합들도 사람이 그 릴리스를 낼 때까지 함께 멈춘다.
  * 마이그레이션 없는 코드만 먼저 내보내면 마이그레이션을 전제로 짠 코드가 옛 스키마 위에서 돌 수 있기 때문이다.
  *
  * 왜 검증 증거를 다시 요구하는가: main ruleset이 PR 초록을 강제하지만, 이 workflow가 태그를 찍는 순간 그 tree를
  * 보증한 회차를 태그 메시지에 남겨야 build의 preflight와 사람이 같은 근거를 본다(ADR 0080).
  */
-export function judgeAutoRelease({ alreadyTagged = false, migrationPaths = [], validation = undefined }) {
+export function judgeAutoRelease({
+  alreadyTagged = false,
+  migrationPaths = [],
+  migrationSafety = { safe: true, reasons: [] },
+  migrationsEnabled = true,
+  validation = undefined,
+}) {
   if (alreadyTagged) return { action: "skip", reasons: ["이 커밋에는 이미 릴리스 태그가 있습니다."] };
   const reasons = [];
-  if (migrationPaths.length > 0) {
-    reasons.push(`직전 릴리스 이후 마이그레이션이 바뀌었습니다: ${migrationPaths.join(", ")}`);
+  if (migrationPaths.length > 0 && !migrationsEnabled) {
+    reasons.push(`마이그레이션 자동 반영이 꺼져 있습니다(EATBID_AUTO_RELEASE_MIGRATIONS=off): ${migrationPaths.join(", ")}`);
+  } else if (migrationPaths.length > 0 && !migrationSafety.safe) {
+    reasons.push("마이그레이션에 사람이 운영 시험 뒤 반영할 문장이 있습니다:", ...migrationSafety.reasons.map((reason) => `  ${reason}`));
   }
   if (!validation?.ok) {
     const seen = validation?.reasons?.length ? validation.reasons.join("; ") : "회차 없음";
@@ -58,8 +68,9 @@ export function composeHoldNote({ sha, latestTag, reasons, runUrl }) {
     "",
     ...reasons.map((reason) => `- ${reason}`),
     "",
-    "사람이 릴리스합니다: docs/architecture/runtime-and-deployment.md의 \"마이그레이션이 든 릴리스\" 절차대로 동기화 빈틈을 고른 뒤",
-    "`pnpm workflow:tag -- vX.Y.Z`로 태그합니다. 그 태그 뒤의 병합부터 자동 릴리스가 다시 돕니다. 릴리스한 뒤 이 issue를 닫습니다.",
+    "사람이 릴리스합니다: docs/architecture/runtime-and-deployment.md의 \"사람이 내는 마이그레이션 릴리스\" 절차대로 운영에서",
+    "migrator 역할로 BEGIN…ROLLBACK 시험을 한 뒤 `pnpm workflow:tag -- vX.Y.Z`로 태그합니다. 그 태그 뒤의 병합부터 자동 릴리스가",
+    "다시 돕니다. 릴리스한 뒤 이 issue를 닫습니다.",
     "",
     `실행: ${runUrl}`,
   ].join("\n");
@@ -85,6 +96,25 @@ function recordHold(repository, body) {
   else run("gh", ["issue", "create", "--repo", repository, "--title", HOLD_ISSUE_TITLE, "--body", body]);
 }
 
+/**
+ * 직전 릴리스 이후 마이그레이션 변경을 모은다. 새로 더한 `migration.sql`은 적용 순서(폴더 이름 = 시각)대로 내용을 읽고,
+ * 직전 릴리스에 이미 있던 `migration.sql`을 고치거나 지우거나 옮긴 것은 따로 센다.
+ */
+export function collectMigrationChanges(nameStatusOutput, readFile) {
+  const paths = [];
+  const added = [];
+  const modifiedExisting = [];
+  for (const line of nameStatusOutput.split("\n").filter(Boolean)) {
+    const [status, ...rest] = line.split("\t");
+    const path = rest.at(-1);
+    paths.push(path);
+    if (status === "A" && path.endsWith("/migration.sql")) added.push(path);
+    else if (rest.some((candidate) => candidate.endsWith("/migration.sql"))) modifiedExisting.push(rest[0]);
+  }
+  added.sort();
+  return { paths, modifiedExisting, migrations: added.map((path) => ({ path, sql: readFile(path) })) };
+}
+
 /** workflow 진입점: checkout(전체 이력·태그)에서 GITHUB_SHA를 판정한다. */
 export function runReleaseOnMerge({ env = process.env } = {}) {
   const repository = env.GITHUB_REPOSITORY;
@@ -96,9 +126,19 @@ export function runReleaseOnMerge({ env = process.env } = {}) {
   const { latestTag, nextVersion } = nextPatchVersion(tagNames);
   const alreadyTagged = run("git", ["tag", "--points-at", sha, "--list", "release/v*"]).length > 0;
   const latestCommit = run("git", ["rev-parse", `${latestTag}^{commit}`]);
-  const migrationPaths = run("git", ["diff", "--name-only", latestCommit, sha, "--", MIGRATION_PATH]).split("\n").filter(Boolean);
+  const changes = collectMigrationChanges(
+    run("git", ["diff", "--name-status", "--find-renames", latestCommit, sha, "--", MIGRATION_PATH]),
+    (path) => run("git", ["show", `${sha}:${path}`]),
+  );
+  const migrationSafety = judgeMigrationSafety(changes);
   const validation = alreadyTagged ? undefined : collectValidationEvidence({ repository, sha });
-  const verdict = judgeAutoRelease({ alreadyTagged, migrationPaths, validation });
+  const verdict = judgeAutoRelease({
+    alreadyTagged,
+    migrationPaths: changes.paths,
+    migrationSafety,
+    migrationsEnabled: env.EATBID_AUTO_RELEASE_MIGRATIONS !== "off",
+    validation,
+  });
 
   if (verdict.action === "skip") {
     summary(`건너뜀: ${verdict.reasons.join(" ")}`);
@@ -119,7 +159,8 @@ export function runReleaseOnMerge({ env = process.env } = {}) {
   // GITHUB_TOKEN이 만든 tag push는 workflow를 띄우지 않는다(재귀 방지). workflow_dispatch는 그 예외라 태그 ref에서
   // build.yml을 직접 부른다. github.ref·workflow_ref가 태그를 가리키므로 서명 identity는 사람이 태그했을 때와 같다.
   run("gh", ["workflow", "run", "build.yml", "--repo", repository, "--ref", plan.tag]);
-  summary(`릴리스: ${plan.tag} → ${sha.slice(0, 8)} (${subject}), build.yml을 불렀습니다.`);
+  const withMigrations = changes.migrations.length > 0 ? ` 마이그레이션 ${changes.migrations.length}개를 잠금 재시도로 적용합니다.` : "";
+  summary(`릴리스: ${plan.tag} → ${sha.slice(0, 8)} (${subject}), build.yml을 불렀습니다.${withMigrations}`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
