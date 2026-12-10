@@ -2,7 +2,12 @@ import { describe, expect, test } from 'bun:test';
 import { auctionV1Operations } from '@eatbid/contracts/api/v1/auctions';
 import { meV1Operations } from '@eatbid/contracts/api/v1/me';
 import { milliseconds, seconds } from '@eatbid/domain';
-import { ContractResponseError, HttpProblemError, HttpStatusError, isUpstreamUnavailable } from './http-problem';
+import {
+  ContractResponseError,
+  HttpProblemError,
+  HttpStatusError,
+  isUpstreamUnavailable
+} from './http-problem';
 import { createContractRequest } from './request-contract';
 import { transportResilience, type TransportResilience } from './request-resilience';
 
@@ -199,6 +204,9 @@ describe('전송 계층 시간 제한과 재시도', () => {
     timeout.name = 'TimeoutError';
     expect(isUpstreamUnavailable(timeout)).toBe(true);
     expect(isUpstreamUnavailable(new TypeError('fetch failed'))).toBe(true);
+    const network = new Error('Network error', { cause: new TypeError('fetch failed') });
+    network.name = 'NetworkError';
+    expect(isUpstreamUnavailable(network)).toBe(true);
     expect(isUpstreamUnavailable(new RangeError('계약 밖 값'))).toBe(false);
   });
 
@@ -212,8 +220,18 @@ describe('전송 계층 시간 제한과 재시도', () => {
   });
 
   test('무거운 계산 조회는 운영 실측(약 3초)보다 넉넉한 예산을 받고, 같은 계산을 두 번 시키지 않게 재시도하지 않는다', () => {
-    expect(transportResilience.privateServerHeavyRead.timeout).toBeGreaterThan(transportResilience.privateServerRead.timeout);
+    expect(transportResilience.privateServerHeavyRead.timeout).toBeGreaterThan(
+      transportResilience.privateServerRead.timeout
+    );
     expect(transportResilience.privateServerHeavyRead.timeout).toBeGreaterThanOrEqual(10_000);
     expect(transportResilience.privateServerHeavyRead.retryLimit).toBe(0);
+  });
+
+  test('브라우저 조회는 transport에서 다시 보내지 않고 재시도를 TanStack Query 한 층에 맡긴다', () => {
+    expect(transportResilience.browserRead.retryLimit).toBe(0);
+  });
+
+  test('브라우저 조회 예산은 바깥 층 12초다', () => {
+    expect(transportResilience.browserRead.timeout).toBe(12_000);
   });
 });
