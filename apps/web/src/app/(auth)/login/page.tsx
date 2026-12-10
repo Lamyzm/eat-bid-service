@@ -14,6 +14,9 @@ import {
 import { isDevAutoLoginEnabled, isDevLoginEnabled } from './_model/dev-login';
 import { LoginScreen } from './_ui/login-screen';
 import { LoginScreenSkeleton } from './_ui/login-screen-skeleton';
+import { constructMetadata } from '@/shell/site/metadata';
+
+export const metadata = constructMetadata({ title: '로그인' });
 
 type LoginPageProps = PageProps<'/login'>;
 

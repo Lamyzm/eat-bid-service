@@ -15,6 +15,9 @@ import { SchoolScreen } from './_components/school-screen';
 import { SchoolScreenSkeleton } from './_components/school-screen-skeleton';
 import { schoolSearchParsers } from './_utils/school-search';
 import { loadSchoolPage } from './load-school-page';
+import { constructMetadata } from '@/shell/site/metadata';
+
+export const metadata = constructMetadata({ title: '학교' });
 
 type Props = PageProps<'/organizations/[organizationId]'>;
 const loadSearch = createLoader(schoolSearchParsers);

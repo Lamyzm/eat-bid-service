@@ -21,6 +21,9 @@ import {
 import { DetailScreen } from './_components/detail-screen';
 import { DetailScreenSkeleton } from './_components/detail-screen-skeleton';
 import { loadAuctionDetail } from './load-auction-detail';
+import { constructMetadata } from '@/shell/site/metadata';
+
+export const metadata = constructMetadata({ title: '공고' });
 
 type Props = PageProps<'/auctions/[auctionId]'>;
 
