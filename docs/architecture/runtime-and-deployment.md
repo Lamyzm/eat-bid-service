@@ -102,15 +102,15 @@ unique가 두 번째 봉인을 막으므로 재실행이 안전하다.
 
 | mode | 목적 | 초기 예약 |
 |---|---|---|
-| `watch` (ADR 0115, Proposed) | 새 공고 감지. 목록을 다 읽고 활성 발행에 없던 공고만(공고당 3회까지) 부른 뒤 공고별 현재 상태를 갱신하고, 값·사업장 파생값은 사건이 제출하는 별도 Workflow가 잇는다(§2.9) | 24시간 2분 간격 |
-| `poll-open` | 열린 공고·변경을 업무시간에 짧은 지연으로 반영. 상세는 목록 신호가 바뀐 공고만 다시 부른다(§2.4) | 평일 08:00~19:50 KST 10분 간격(§2.5). ADR 0115가 승인되면 같은 일(새 공고의 안전망 포함)을 24시간 10분 간격으로(공고별 현재 상태 조각 뒤) |
+| `watch` (ADR 0115, Accepted·구현 전) | 새 공고 감지. 목록을 다 읽고 활성 발행에 없던 공고만(공고당 3회까지) 부른 뒤 공고별 현재 상태를 갱신하고, 값·사업장 파생값은 사건이 제출하는 별도 Workflow가 잇는다(§2.9) | 24시간 2분 간격 |
+| `poll-open` | 열린 공고·변경을 업무시간에 짧은 지연으로 반영. 상세는 목록 신호가 바뀐 공고만 다시 부른다(§2.4) | 평일 08:00~19:50 KST 10분 간격(§2.5). ADR 0115(Accepted)를 구현하면 같은 일(새 공고의 안전망 포함)을 24시간 10분 간격으로(공고별 현재 상태 조각 뒤) |
 | `poll-results` | 평일 오전 개찰 결과(명단)를 공개 뒤 몇 분 안에 core에 앉힘. 목록은 다 읽고 상세는 상태 라벨이 바뀐 공고만 부른다(§2.7, [ADR 0064](../adr/0064-results-only-collection-lane.md)) | 평일 09:00~12:25 KST 5분 간격 |
 | `daily-reconcile` | 전체 상태·변경·개찰·낙찰을 재대조. 창 안 공고 전부의 상세를 부르는 강제 재호출이다 | 일 1회 |
 | `backfill` | 날짜×지역×상태 범위를 채움. 창을 고르는 판단은 사람이 아니라 예약이 하고 사람은 floor date를 선언한다([ADR 0052](../adr/0052-backfill-progress-recovery-and-advance.md)) | 전진 CronWorkflow |
 | `replay` | 기존 raw를 새 parser/projector version으로 재해석 | ad hoc |
 | `reference` | 정부 공개 코드 파일을 새 code release로 적재 | 월 1회 (`reference-pipeline` entrypoint) |
 | `learned-pick-train` | 개찰 달 하나의 학습 맞춤 모형을 CPU로 학습하고 이어서 값 계산(`learn` 꼴) | 매달 3일 03:10 KST |
-| `learned-pick-values` | 이용권 계정 학습 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(기본 꼴의 numpy) | 매일 17:10·21:10 KST. ADR 0115가 승인되면 값은 발행 사건이 공고 단위 원장에 쌓고 이 회차는 하루 1회 재대조(`values-reconcile`)로 바뀐다 |
+| `learned-pick-values` | 이용권 계정 학습 업체의 마감 전 하한 90% 공고마다 학습 맞춤 값 계산(기본 꼴의 numpy) | 매일 17:10·21:10 KST. ADR 0115(Accepted)를 구현하면 값은 발행 사건이 공고 단위 원장에 쌓고 이 회차는 하루 1회 재대조(`values-reconcile`)로 바뀐다 |
 | `learned-pick-model-import` | 이미지에 실린 연구 동결 모형을 모형 build로 올림(2026-12 한시 보완) | 운영자가 부름 |
 
 스케줄은 `CronWorkflow`로 선언하고 실제 네트워크 제한에 맞춰 조정한다. 수집 스케줄(`poll-open`·
@@ -237,7 +237,7 @@ release의 목록과 비교해 달라진 공고에만 만든다.** 결정과 요
 
 ### 2.5 poll-open 주기 10분과 신규 공고 노출 SLO 15분 (2026-09-10, EAT-151)
 
-> ADR 0115(Proposed, #629)가 이 절의 SLO를 "공고가 투찰 가능해진 뒤(게시와 입찰 시작일 중 늦은 쪽) → 공고와 값이 함께 보임, 24시간 p95 10분·p99 30분" 하나로 바꾼다(§2.9).
+> ADR 0115(Accepted, #629)가 이 절의 SLO를 "공고가 투찰 가능해진 뒤(게시와 입찰 시작일 중 늦은 쪽) → 공고와 값이 함께 보임, 24시간 p95 10분·p99 30분" 하나로 바꾼다(§2.9).
 > 승인 전까지 아래가 운영 사실이다.
 
 **`poll-open`은 평일 08:00~19:50 KST에 10분마다 돈다(`*/10 8-19 * * 1-5`, `timezone: Asia/Seoul`).**
@@ -329,7 +329,7 @@ release의 목록과 비교해 달라진 공고에만 만든다.** 결정과 요
 - 밤 전용을 지키던 `infra/tests/test_heavy_lanes_off_hours.py`는 지웠다. 대신 project·replay에 발행 mutex가 다시 생기지 않음을
   `test_workflow_contract.py`가 단언한다.
 
-### 2.9 공고 하나가 사건이다: 감시 줄과 사건 이음 (2026-12-10, #629, ADR 0115 Proposed)
+### 2.9 공고 하나가 사건이다: 감시 줄과 사건 이음 (2026-12-10, #629, ADR 0115 Accepted)
 
 **결정과 이유는 [ADR 0115](../adr/0115-auction-event-drives-collection-and-values.md), 조각 순서·용량 모델은
 [계획서](../superpowers/plans/2026-12-10-watch-and-process-now.md)가 소유한다.** 이 절은 승인 뒤의 실행 모양만 적는다.

@@ -175,7 +175,7 @@ Application `AuctionRecord`는 내부 read port이지 public wire DTO가 아니�
 
 ### 열린 공고 갱신
 
-ADR 0115(Proposed)가 승인되면 새 공고는 2분마다 도는 감시 줄 `watch`가 같은 단계로 반영하고, 발행 활성화가 DB에 사건을 적고, 그 사건이
+ADR 0115(Accepted, 조각별로 구현 중)에 따라 새 공고는 2분마다 도는 감시 줄 `watch`가 같은 단계로 반영하고, 발행 활성화가 DB에 사건을 적고, 그 사건이
 제출하는 별도 Workflow가 그 공고의 값과 사업장 파생값을 잇는다. 아래는 정시 수집 회차의 단계다.
 
 1. CronWorkflow가 `poll-open` Workflow를 만든다.
@@ -294,7 +294,7 @@ Accepted ADR을 우선하고 같은 변경에서 이 문서를 정정한다.
 ## 10. 품질 요구사항
 
 최우선은 silent loss 0, raw 추적성, deterministic replay, idempotency, atomic publication이다.
-영업시간 열린 공고 source-to-core p95 35분을 초기 SLO로 측정한다(ADR 0115가 승인되면 "공고가 투찰 가능해진 뒤(게시와 입찰 시작일 중 늦은 쪽) → 공고와 값이 함께 보임, 24시간 365일 p95 10분·p99 30분" 하나로 바뀐다). 사용자 상태 RPO 1시간,
+영업시간 열린 공고 source-to-core p95 35분을 초기 SLO로 측정한다(ADR 0115(Accepted)를 구현하면 "공고가 투찰 가능해진 뒤(게시와 입찰 시작일 중 늦은 쪽) → 공고와 값이 함께 보임, 24시간 365일 p95 10분·p99 30분" 하나로 바뀐다). 사용자 상태 RPO 1시간,
 핵심 서비스 RTO 4시간은 백업 기반 초기 목표이며 실제 달성 여부를 운영 지표로 공개한다.
 
 구체적인 시나리오와 합격 조건은 [product-and-quality.md](product-and-quality.md)에 있다.
