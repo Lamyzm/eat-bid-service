@@ -94,7 +94,7 @@ export function ViolationList({
             <TableCell className={`${CELL} whitespace-normal`}>
               <p className='flex items-center gap-1.5 text-body font-bold text-ink-1'>
                 {violation.observation === 'unobserved' ? (
-                  <ToneTag tone='neutral'>데이터 부족</ToneTag>
+                  <ToneTag tone='neutral'>평가 실패</ToneTag>
                 ) : null}
                 <span className='min-w-0'>{violation.title}</span>
               </p>
