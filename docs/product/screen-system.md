@@ -2,7 +2,7 @@
 id: PRODUCT-SCREEN-SYSTEM
 status: active
 canonical_for: product-information-architecture-and-screen-contracts
-last_reviewed: 2026-11-18
+last_reviewed: 2026-12-10
 review_trigger: product-navigation-core-work-surface-or-visual-language-change
 ---
 
@@ -105,8 +105,22 @@ sidebar를 이 세 항목으로 바꾸는 시점은 `/work` route가 생기는 s
 - 지금 화면은 `aria-current="page"`와 옅은 회색 바탕·굵은 글자로 표시한다. 파랑은 쓰지 않는다.
 - `내 계정`은 계정 메뉴(사업장·로그인·로그아웃)를 연다. 내 계정 화면들 위에는 탭 줄(`사업장`·`지역·품목 이용권`·`확장 연결`)이
   서며, 주소가 생긴 탭만 그린다(지금은 사업장 `/setup`).
-- 머리 안쪽과 화면 틀(`PageFrame`)은 같은 이름 붙은 폭 `max-w-page`(1280px, 좌우 여백 포함)에서 멈추고 창 가운데에 선다.
-  로고와 화면 제목의 왼쪽 끝이 한 세로줄이다. 가운데 정렬은 shell CSS 한 곳이 정한다.
+- 폭 정책은 A안이다(2026-12-10 #569, 가이드 P16). 위 머리 안쪽·바닥글·화면 틀(`PageFrame`)은 늘 셸 칸 전부를 차지하고
+  같은 좌우 여백을 둔다. 그래서 로고와 화면 제목의 왼쪽 끝은 어느 화면·어느 창 폭에서나 한 세로줄이다.
+- 상한은 머리 줄(제목·빵부스러기·도구) 아래 내용 덩이에만 걸고 그 덩이만 창 가운데에 선다. 폭 종류는 셋이며 화면 유형이 고른다.
+
+  | 종류 | 내용 상한 | 화면 |
+  |---|---|---|
+  | `narrow` | 1120 | 이용약관·개인정보처리방침·운영 설정 — 폼·설정·글 |
+  | `wide` | 1760 | 결과·넣을 공고·성적·학교·운영 고객 — 목록·비교 표·성적 |
+  | `fill` | 2560 | 심화 분석·공고 상세 — 차트·큰 표를 펼치는 작업면 |
+
+- 판째 가운데로 보내면(옛 1280 한 폭) 1920·2560에서 양옆이 320·640px 비고, 폭 종류를 늘리는 순간 화면을 옮길 때마다
+  제목이 옆으로 튄다. 남는 폭은 곁 칸(보조 패널) → 열·칸 더하기 → 상한에서 멈춤 순서로 쓰고 글 한 줄을 늘이지 않는다.
+- 숫자는 `eatbid.css` 토큰(`--container-narrow`·`--container-wide`·`--container-fill`), 상한과 가운데 정렬은
+  `workspace-layout.css` 한 곳이 정한다. `PageFrame`의 `width`는 기본값이 없는 필수 값이다. 폭 시험은
+  `e2e/layout-width.spec.ts`(1366·1920·2560·3440·3840)다.
+- 로그인 카드는 화면 틀이 아니라 한 덩이 카드라 가운데에 둔다. `/setup`은 걷을 화면이라 옮기지 않는다(ADR 0075).
 - 시안의 검색칸 `학교 이름이나 공고로 찾기…`는 받을 화면·조회와 함께 #321이 더한다. 받을 곳 없는 입력칸을 먼저 두지 않는다.
 
 #### 옛 배치(왼쪽 메뉴) — 기록
@@ -619,7 +633,7 @@ state로 표현하지 않는다.
 | 글자 | Pretendard 가변 글꼴 하나(저장소 `styles/fonts`, next/font로 내보냄), `text-label`·`text-body`·`text-title`·`text-value`, 랜딩만 `text-headline`·`text-display` | `text-[Npx]` 금지 |
 | 단추·입력 | `Button`(기본 48px·17px·bold, `sm` 40px·14px), `Input`(48px·17px) | — |
 | 누름 | `pressable` — 0.96배·70ms, 움직임 줄이기에서는 크기를 바꾸지 않음 | 화면의 손수 press 변형 금지 |
-| 화면 틀 | `PageFrame`·`PageHeader` — 이름 붙은 폭 `max-w-page`(1280), 위 머리와 같은 가운데 정렬(§4). 뼈대(loading)도 같은 틀 | `mx-auto`+`max-w-` 틀 금지, 임의 폭 금지 |
+| 화면 틀 | `PageFrame width`(`narrow` 1120·`wide` 1760·`fill` 2560, 기본값 없음)·`PageHeader` — 틀은 셸 칸 전부, 상한은 머리 줄 아래 내용에만(§4). 뼈대(loading)도 같은 틀 | `mx-auto`+`max-w-` 틀 금지, 임의 폭 금지, 화면 틀 파일(page·layout·`*-frame`)의 손 폭 금지(`frame-hand-width`) |
 | 이동 | 메뉴를 누르면 그 화면의 틀과 뼈대(loading)가 바로 선다. 링크 옆 도는 표시는 두지 않는다(#366) — 틀은 미리 받아 한 시간 쓴다(`staleTimes.static`) | — |
 | 알림 | 누른 자리의 결과는 그 자리가 말하고, 사라지는 결과만 `notifyFailure`(토스트) | `sonner` import는 `shared/ui/notify.ts`·`sonner.tsx`뿐 |
 | 빈 상태·읽기 실패 | `EmptyState`·`ReadFailure` — 구역·화면 두 크기, "다시 시도" 뒤 초점 | — |

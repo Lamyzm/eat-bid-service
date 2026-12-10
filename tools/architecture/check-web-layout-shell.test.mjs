@@ -149,3 +149,23 @@ test("시험 파일과 fixture는 보지 않는다", () => {
     (root, sourceRoot) => assert.deepEqual(layoutShellFindings(root, sourceRoot), []),
   );
 });
+
+test("화면 틀 파일의 손 폭(max-w·mx-auto·w-[Npx])을 잡고 긴 글의 max-w-prose와 틀 밖 부품은 허용한다", () => {
+  withTree(
+    {
+      "apps/web/src/app/(workspace)/a/page.tsx": "export const A = () => <div className='mx-auto max-w-5xl'>x</div>;\n",
+      "apps/web/src/app/(workspace)/b/_components/b-frame.tsx": "export const B = () => <div className='sm:max-w-[960px]'>x</div>;\n",
+      "apps/web/src/app/(workspace)/layout.tsx": "export const L = () => <div className='w-[1280px]'>x</div>;\n",
+      "apps/web/src/app/(public)/ok/page.tsx": "export const O = () => <p className='max-w-prose min-w-0 min-w-[2px]'>x</p>;\n",
+      "apps/web/src/app/(workspace)/b/_b/components/row.tsx": "export const R = () => <div className='mx-auto max-w-read'>x</div>;\n",
+    },
+    (root, sourceRoot) => {
+      const findings = layoutShellFindings(root, sourceRoot);
+      for (const file of ["apps/web/src/app/(workspace)/a/page.tsx", "apps/web/src/app/(workspace)/b/_components/b-frame.tsx", "apps/web/src/app/(workspace)/layout.tsx"]) {
+        assert.deepEqual(rulesOf(findings, file), [LAYOUT_SHELL_RULES.FRAME_HAND_WIDTH], file);
+      }
+      assert.deepEqual(rulesOf(findings, "apps/web/src/app/(public)/ok/page.tsx"), []);
+      assert.deepEqual(rulesOf(findings, "apps/web/src/app/(workspace)/b/_b/components/row.tsx"), []);
+    },
+  );
+});

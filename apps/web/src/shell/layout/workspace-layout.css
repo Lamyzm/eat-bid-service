@@ -23,13 +23,27 @@
   display: none;
 }
 
-/* 머리 안쪽과 화면 틀(PageFrame)은 같은 이름 붙은 폭에서 멈추고 창 가운데에 선다. 둘이 같은 폭·같은 좌우 여백이라 로고와
-   화면 제목의 왼쪽 끝이 한 세로줄이다. 가운데 정렬은 여기 한 곳만 정한다 — 화면이 mx-auto로 틀을 다시 짓지 않는다(#240). */
-[data-slot='workspace-header-inner'],
-[data-slot='site-footer-inner'],
-[data-page-frame] {
-  max-width: var(--container-page);
-  margin-inline: auto;
+/* 화면 틀(PageFrame)은 머리·바닥글과 함께 늘 셸 칸 전부를 차지하고 같은 좌우 여백을 둔다. 그래서 로고와 화면 제목의 왼쪽 끝이
+   어느 화면·어느 창 폭에서나 한 세로줄이다(#305). 상한은 머리 줄(틀의 첫 자식 — 제목·빵부스러기·도구) 아래 내용 덩이에만 걸고 그 덩이만 가운데에 세운다 — 틀째
+   가운데로 보내면 폭 종류만큼 제목이 옆으로 튄다(#569, screen-system §4). 폭 종류는 화면이 PageFrame의 width로 고르고,
+   숫자는 eatbid.css 토큰만 쓴다. 화면이 mx-auto·max-w-로 틀을 다시 짓지 않는다(#240). */
+/* components 층에 둔다 — 층 밖 규칙은 utilities보다 앞서서, 내용 자식이 스스로 건 `max-w-read`·`max-w-notice`를 덮어 버린다. */
+@layer components {
+  [data-page-frame='narrow'] {
+    --page-content-max: var(--container-narrow);
+  }
+  [data-page-frame='wide'] {
+    --page-content-max: var(--container-wide);
+  }
+  [data-page-frame='fill'] {
+    --page-content-max: var(--container-fill);
+  }
+  [data-page-frame] > :not(:first-child) {
+    justify-self: center;
+    width: 100%;
+    min-width: 0;
+    max-width: var(--page-content-max);
+  }
 }
 
 /* 차트가 같은 DOM 자리를 유지한 채 전체보기를 요청한다. 업무 route 이름을 읽거나 별도 셸을

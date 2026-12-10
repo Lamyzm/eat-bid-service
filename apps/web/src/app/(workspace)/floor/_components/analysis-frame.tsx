@@ -11,7 +11,7 @@ export function AnalysisFrame({
   readonly children: ReactNode;
 }) {
   return (
-    <PageFrame labelledBy='analysis-title' slot='analysis-screen' className='gap-5'>
+    <PageFrame width='fill' labelledBy='analysis-title' slot='analysis-screen' className='gap-5'>
       <PageHeader id='analysis-title' title='심화 분석' aside={aside} />
       {children}
     </PageFrame>
