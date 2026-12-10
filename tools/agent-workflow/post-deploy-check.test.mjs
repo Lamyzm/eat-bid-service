@@ -5,6 +5,8 @@ import {
   BUILD_HEADER,
   SMOKE_CHECKS,
   composeFailureNote,
+  extractHostUrls,
+  judgeHosts,
   judgeRollout,
   judgeSmoke,
   judgeTimeout,
@@ -15,19 +17,30 @@ const RELEASE = "a".repeat(40);
 const OLD = "b".repeat(40);
 const NEWER = "c".repeat(40);
 
-function response({ status = 200, build, location } = {}) {
+function response({ status = 200, build, location, body = "" } = {}) {
   const headers = new Headers();
   if (build) headers.set(BUILD_HEADER, build);
   if (location) headers.set("location", location);
-  return { status, headers, arrayBuffer: async () => new ArrayBuffer(0) };
+  return { status, headers, arrayBuffer: async () => new ArrayBuffer(0), text: async () => body };
 }
+
+const ORIGIN = "https://example.test";
+const SITEMAP = `<urlset><url><loc>${ORIGIN}/privacy</loc></url><url><loc>${ORIGIN}/terms</loc></url></urlset>`;
+const ROBOTS = `User-Agent: *
+Disallow: /
+
+Sitemap: ${ORIGIN}/sitemap.xml
+`;
+const LOGIN = `<head><meta property="og:image" content="${ORIGIN}/opengraph-image?x"/><link rel="icon" href="/icon.svg"/></head>`;
 
 /** 운영이 이 릴리스로 바뀐 뒤의 정상 응답이다. */
 function healthy(build = RELEASE) {
   return async (url) => {
     const path = new URL(url).pathname;
     if (path === "/api/auth/get-session") return response({ build });
-    if (path === "/login") return response();
+    if (path === "/login") return response({ body: LOGIN });
+    if (path === "/sitemap.xml") return response({ body: SITEMAP });
+    if (path === "/robots.txt") return response({ body: ROBOTS });
     return response({ status: 307, location: `/login?next=${encodeURIComponent(path)}` });
   };
 }
@@ -105,4 +118,45 @@ test("실패 기록은 버전·회차와 자동으로 되돌리지 않는 이유
   assert.match(note, /^## v0\.1\.101 \(aaaaaaaa\)/u);
   assert.match(note, /- 로그인 화면/u);
   assert.match(note, /자동으로 되돌리지 않는다/u);
+});
+
+test("사이트맵·robots·정본·공유 주소에서 호스트를 단언할 절대 주소만 뽑는다", () => {
+  assert.deepEqual(extractHostUrls("/sitemap.xml", SITEMAP), [`${ORIGIN}/privacy`, `${ORIGIN}/terms`]);
+  assert.deepEqual(extractHostUrls("/robots.txt", ROBOTS), [`${ORIGIN}/sitemap.xml`]);
+  assert.deepEqual(
+    extractHostUrls("/login", `<link rel="canonical" href="https://old.test/login"/><meta property="og:url" content="/login"/>${LOGIN}`),
+    ["https://old.test/login", `${ORIGIN}/opengraph-image?x`],
+  );
+});
+
+test("정본·사이트맵 주소가 다른 호스트를 가리키면 200이어도 실패다", () => {
+  const ok = judgeHosts({ origin: ORIGIN, bodies: { "/sitemap.xml": SITEMAP, "/robots.txt": ROBOTS, "/login": LOGIN } });
+  assert.deepEqual(ok, { ok: true, failures: [] });
+
+  const wrong = judgeHosts({
+    origin: ORIGIN,
+    bodies: { "/sitemap.xml": SITEMAP.replace(`${ORIGIN}/terms`, "http://localhost:3000/terms"), "/robots.txt": ROBOTS, "/login": LOGIN },
+  });
+  assert.equal(wrong.ok, false);
+  assert.equal(wrong.failures[0], "사이트맵 주소 `/sitemap.xml`: https://example.test가 아닌 http://localhost:3000/terms");
+});
+
+test("사이트맵이 비었거나 읽히지 않으면 실패이고 로그인 화면 본문이 없으면 응답 코드 검사에 맡긴다", () => {
+  const verdict = judgeHosts({ origin: ORIGIN, bodies: { "/sitemap.xml": "<urlset></urlset>", "/robots.txt": undefined, "/login": undefined } });
+  assert.deepEqual(verdict.failures, [
+    "사이트맵 주소 `/sitemap.xml`: 절대 주소가 하나도 없다",
+    "robots의 사이트맵 줄 `/robots.txt`: 본문을 읽지 못했다",
+  ]);
+});
+
+test("반영 뒤 사이트맵이 다른 호스트를 가리키면 배포 후 확인이 실패한다", async () => {
+  const fetchImpl = async (url, init) =>
+    new URL(url).pathname === "/sitemap.xml" ? response({ body: SITEMAP.replaceAll(ORIGIN, "https://staging.test") }) : healthy()(url, init);
+  const result = await runPostDeployCheck({
+    origin: ORIGIN, releaseSha: RELEASE, event: "workflow_dispatch", deadlineMs: 60_000,
+    fetchImpl, compare: () => undefined, sleep: async () => {},
+  });
+  assert.equal(result.outcome, "fail");
+  assert.equal(result.failures.length, 2);
+  assert.match(result.failures[0], /^사이트맵 주소/u);
 });
