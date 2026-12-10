@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { judgeSmoke, planArgoSmoke } from "./argo-smoke.mjs";
+import { API_READY_PROBES, CONTEXT, judgeSmoke, planArgoSmoke } from "./argo-smoke.mjs";
 
 function workflow({ decide = "Succeeded", run = "Succeeded", discoverExit = "69", withDiscover = true } = {}) {
   const nodes = {
@@ -107,4 +107,9 @@ test("smoke 클러스터는 aggregated API를 등록하는 metrics-server를 끈
 
   assert.equal(config.includes("--disable=metrics-server"), true);
   assert.equal(config.includes("--disable=traefik"), true);
+});
+test("helm 전에 apiserver 준비·discovery·helm이 읽는 OpenAPI 문서를 모두 smoke context로 묻는다", () => {
+  const asked = API_READY_PROBES.map((args) => args.slice(2).join(" "));
+  assert.deepEqual(asked, ["get --raw /readyz", "api-resources", "get --raw /openapi/v2", "get --raw /openapi/v3"]);
+  for (const args of API_READY_PROBES) assert.deepEqual(args.slice(0, 2), ["--context", CONTEXT]);
 });

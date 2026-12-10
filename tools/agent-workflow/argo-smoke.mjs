@@ -81,6 +81,20 @@ spec:
         value: backfill
 `;
 
+/**
+ * helm을 부르기 전에 모두 성공해야 하는 kube-apiserver 질의다. k3d의 wait는 서버 노드가 뜬 것까지만 본다.
+ * discovery(api-resources)만 기다리면 모자라다 — 2026-12-09 CI에서 discovery가 선 뒤에도 helm의 사전 검증이
+ * "failed to download openapi: the server is currently unable to handle the request"로 죽었다(#529).
+ * helm이 실제로 읽는 OpenAPI 문서와 apiserver 준비 상태(/readyz)를 함께 묻는다.
+ * 근거: https://kubernetes.io/docs/reference/using-api/health-checks/
+ */
+export const API_READY_PROBES = [
+  ["--context", CONTEXT, "get", "--raw", "/readyz"],
+  ["--context", CONTEXT, "api-resources"],
+  ["--context", CONTEXT, "get", "--raw", "/openapi/v2"],
+  ["--context", CONTEXT, "get", "--raw", "/openapi/v3"],
+];
+
 function kubectlArgs(args) {
   return ["--context", CONTEXT, "-n", NAMESPACE, ...args];
 }
@@ -225,10 +239,8 @@ export async function runArgoSmoke({ cwd = process.cwd(), argv = process.argv.sl
       process.stdout.write(`▶ ${step.label}\n`);
       const { status } = run(root, step.command, step.args);
       if (status !== 0 && !step.allowFailure) throw new Error(`${step.label} 단계가 실패했습니다(exit ${status}).`);
-      // k3d의 wait는 서버 노드가 뜬 것까지만 본다. API discovery(helm이 첫 호출에서 한다)가 서기까지
-      // 몇 초가 더 걸리고, 그 사이 호출은 "unable to handle the request"다. discovery 자체가 되는지를 묻는다.
       if (step.label === "cluster") {
-        waitFor(root, "kube-apiserver discovery", () => run(root, "kubectl", ["--context", CONTEXT, "api-resources"], { capture: true }).status === 0, { timeoutMs: 120_000, intervalMs: 3000 });
+        waitFor(root, "kube-apiserver 준비", () => API_READY_PROBES.every((args) => run(root, "kubectl", args, { capture: true }).status === 0), { timeoutMs: 120_000, intervalMs: 3000 });
       }
     }
 
