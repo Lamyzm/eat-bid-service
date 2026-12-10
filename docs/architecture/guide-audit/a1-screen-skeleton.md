@@ -319,3 +319,13 @@ review_trigger: shell-width-or-metadata-rule-change
 | `eatbid.css`·`workspace-layout.css`·`admin-shell.tsx` 주석이 "가운데 정렬"로 낡음 | 막지 않음 | 고침 |
 | `[data-page-frame]` 규칙이 `@layer` 밖이라 화면 className의 grid 칸을 말없이 이김 | 막지 않음 | 고침 — `@layer components` 안으로 |
 
+
+### main 받기 — 랜딩(#478) 병합 뒤 맞춤(총괄 승인)
+
+랜딩이 먼저 main에 들어와 A1 검사기·폭 정책과 부딪쳤다. 랜딩 세션은 끝났으므로 총괄 승인으로 이 가지들이 맞췄다. 문구는 하나도 바꾸지 않았다.
+
+| 부딪친 곳 | 가지 | 처리 |
+|---|---|---|
+| 표제 `<br>` 4곳(`manual-line-break`) | ② | 검사기에서 `(landing)` 경로의 표제 요소(h1~h3·`LandingTitle`) 안만 뺀다. 표시용 큰 제목은 줄 위치를 디자이너가 정하는 관례다. 랜딩 본문과 업무 화면은 그대로 검사(시험 한 건) |
+| `(landing)/page.tsx`의 객체 메타데이터(`metadata-literal`), 루트 공유 그림 잃음 | ③ | `constructMetadata`에 `absoluteTitle`을 더하고 랜딩이 그 함수를 부른다. canonical과 공유 그림이 다시 붙는다(`login-gate.spec.ts`) |
+| `PageFrame` `width` 필수, 위 머리 전폭 → 랜딩이 왼쪽 끝으로 늘어남 | ④ | `PublicShell align='center'`와 `--container-landing`(1280)으로 랜딩만 머리·틀·바닥글을 가운데 한 폭에 세운다. 1366·1920에서 운영 랜딩과 같은 모양(스크린샷 대조). 구역마다 창 폭 띠가 있어 가이드 A안이 맞는 조건이다 |
