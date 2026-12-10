@@ -5,7 +5,7 @@
 import type { OperatorBusinessArea } from '@/api/operator';
 import type { EligibilityArea, EligibilityAreaGroup } from '@/api/eligibility-areas';
 
-import type { Tone } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import type { Tone } from '@/shared/ui/tone-tag';
 
 export function areaName(area: EligibilityArea): string {
   return area.label ?? area.code;
