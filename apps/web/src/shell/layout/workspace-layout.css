@@ -46,6 +46,17 @@
   [data-page-frame='fill'] {
     --page-content-max: var(--container-fill);
   }
+  /* 랜딩만 머리 안쪽·틀·바닥글 안쪽을 한 폭에서 멈춰 가운데에 세운다(PublicShell align='center'). 구역마다 창 폭 바탕 띠가 있어
+     가운데로 보내도 제목과 내용이 한 덩이다. 틀에 max-width를 거는 까닭: 히어로처럼 화면이 grid 칸을 직접 나눠도 폭이 풀리지 않게. */
+  [data-shell-align='center'] [data-slot='workspace-header-inner'],
+  [data-shell-align='center'] [data-slot='site-footer-inner'],
+  [data-shell-align='center'] [data-page-frame] {
+    max-width: var(--container-landing);
+    margin-inline: auto;
+  }
+  [data-shell-align='center'] [data-page-frame] {
+    --page-content-max: 100%;
+  }
 }
 
 /* 차트가 같은 DOM 자리를 유지한 채 전체보기를 요청한다. 업무 route 이름을 읽거나 별도 셸을

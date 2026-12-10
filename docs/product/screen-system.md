@@ -124,6 +124,9 @@ sidebar를 이 세 항목으로 바꾸는 시점은 `/work` route가 생기는 s
 - 숫자는 `eatbid.css` 토큰(`--container-narrow`·`--container-wide`·`--container-fill`), 상한과 정렬은
   `workspace-layout.css` 한 곳이 정한다. `PageFrame`의 `width`는 기본값이 없는 필수 값이다. 폭 시험은
   `e2e/layout-width.spec.ts`(1366·1920·2560·3440·3840)다.
+- 첫 방문 랜딩(#478)만 머리·틀·바닥글을 1280(`--container-landing`)에서 멈춰 가운데에 세운다(`PublicShell align='center'`).
+  구역마다 창 폭 바탕 띠가 있어 가운데로 보내도 제목과 내용이 한 덩이로 읽힌다 — 가이드 A안이 맞는 조건이다. 폭 종류 셋과는
+  따로 셸 정렬이 고르고, 업무·약관 화면은 왼쪽 정렬 그대로다.
 - 로그인 카드는 화면 틀이 아니라 한 덩이 카드라 가운데에 둔다. `/setup`은 걷을 화면이라 옮기지 않는다(ADR 0075).
 - 시안의 검색칸 `학교 이름이나 공고로 찾기…`는 받을 화면·조회와 함께 #321이 더한다. 받을 곳 없는 입력칸을 먼저 두지 않는다.
 
