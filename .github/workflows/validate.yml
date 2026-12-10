@@ -431,6 +431,7 @@ jobs:
     runs-on: ubuntu-latest
     # 한글 파일명·문구를 다루는 브라우저 시험이 러너 이미지의 locale 기본값에 기대지 않게 박는다. 자체 러너로 옮긴
     # 저장소에서 LANG이 비어 Chromium이 한글 파일명을 `download`로 바꿔 시험 9개가 깨졌다(가이드 test-dev-release A2).
+    # 지금 ubuntu-latest 기본값도 C.UTF-8이라 동작은 같고, 이미지가 바뀌어도 그대로이게 하는 고정이다.
     # 시각대는 박지 않는다 — 운영 web·server 파드도 TZ 없이 UTC로 돌아 러너 UTC와 이미 같다.
     env:
       LANG: C.UTF-8
@@ -561,7 +562,12 @@ jobs:
   notify-main-failure:
     name: main 실패를 이슈로 남긴다
     needs: [repository, frontend-browser, argo-smoke, extension]
-    if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # 시간 초과(timeout-minutes)로 끝난 job은 실패가 아니라 취소로 남아 failure()만 보면 알림이 안 열린다.
+    # 그렇다고 cancelled()를 더하면 새 push가 옛 회차를 취소할 때(concurrency cancel-in-progress)마다 이슈가 열린다.
+    # 회차 자체가 취소되지 않았는데(!cancelled()) 갈래 하나가 취소로 끝났으면 시간 초과로 본다.
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     # 과거 3회 실행 모두 4초 안에 끝남 → 3배는 최소값 아래라 하한 15분(EAT-292).
     timeout-minutes: 15
