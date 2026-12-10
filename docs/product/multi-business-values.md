@@ -57,7 +57,7 @@ review_trigger: pdr-0014-decision-or-lawyer-opinion
 2. **eaT 옆 확장:** 받는 사업장으로 로그인하면 값이 보이고 채우기 단추가 있다. 다른 등록 사업장으로 로그인하면 `이용권 없음`이다.
 3. **받는 사업장을 바꾸고 싶을 때:** 고객이 운영자에게 연락하고, 운영자가 고객 화면의 학습 지정 칸에서 바꾼다(ADR 0089 결정 4). 다음 응답부터
    새 사업장이 받는다. 업체로 이어지지 않은 사업장(eaT 투찰 기록이 아직 없음)은 지정할 수 없다 — 지금 학습 지정과 같은 제약이다.
-4. **한 집의 계정이 여럿인 것을 알면:** 운영자가 사업장을 빼서 값 받는 사업장을 하나로 맞춘다(같은 번호 경보, 온보딩 통화).
+4. **한 집의 계정이 여럿인 것을 알면:** 운영자가 사업장을 빼서 값 받는 사업장을 하나로 맞춘다(운영자 화면의 같은 번호 표시, 온보딩 통화).
 5. **같은 공고에 둘이 넣은 것:** ADR 0089 결정 5가 정한 "한 고객 안 중복 투찰" 측정은 아직 짓지 않았다. 고객 단위로 그 기록을 남길지는 §11 질문 5로
    정한다.
 
@@ -98,7 +98,7 @@ review_trigger: pdr-0014-decision-or-lawyer-opinion
 
 | 응답 칸 | 지금 | 바뀐 뒤 |
 |---|---|---|
-| 넣을 공고 목록 지역 | 계정 사업장 지역 합집합, `businessAreas`에 모든 사업장 | 받는 사업장의 지역, `businessAreas`에 받는 사업장 하나. 관심 지역 갈래는 목록 그대로·값 칸만 바뀜(조각 4에서 지움) |
+| 넣을 공고 목록 지역 | 계정 사업장 지역 합집합, `businessAreas`에 모든 사업장 | 받는 사업장의 지역, `businessAreas`에 받는 사업장 하나(이용권과 상관없이, 계약 설명도 고침). 관심 지역 갈래는 목록 그대로·값 칸만 바뀜(조각 4에서 지움) |
 | 사업장별 값(`businessValues`) | 사업장마다 값(학습·맞춤·등록 순서번째 규칙 순위·집 안 조율) | 받는 사업장 하나만 `value`, 나머지 `no-pass` |
 | 맞춤(`market`) | 계정 연결 업체 전체 시장, 업체 둘 이상이면 `positions` 2개, `spares` 늘 3개, `linkedBusinesses` N | 받는 업체 하나의 시장, `positions` 1개, `spares` 0개, `linkedBusinesses` 1. 받는 사업장이 업체로 이어지지 않았으면 맞춤 없음(`no-linked-business`) |
 | 아침 갱신(`morningHabit`) | 계정 업체 전체를 단골에서 빼고, 업체 둘 이상이면 2장 | 받는 업체 하나 기준, 1장 |
@@ -107,9 +107,9 @@ review_trigger: pdr-0014-decision-or-lawyer-opinion
 | 학습(`learnedPick.others`) | 집 안 조율 값 | `null` |
 | 공고 금액 조회(`getAuctionBidPosition`, 지금 web은 안 부름) | 계정 단위 두 장·아침 갱신 | 위와 같은 한 장 |
 | 확장·웹 공고 상세 값(`getMyBusinessBidValue`) | 이용권 계정의 모든 등록 사업장에 값 | 받는 사업장만. 나머지는 새 꼴이면 `valued` 안 `no-pass`, 옛 꼴이면 `business-not-enabled` |
-| 복기(`get-my-bid-review.ts`·`review-morning-habit.ts`) | 요청마다 지난 달을 계정 전체 업체로 다시 계산, 두 장 | 배포(달 첫날) 달부터 한 장·받는 업체 회차, 그 전 달은 옛 계산을 버전 분기로 남김, 응답에 계산 버전 |
+| 복기(`get-my-bid-review.ts`·`review-round.ts`) | 장부 값 먼저, 장부 없는 공고만 계정 전체 업체로 다시 계산(맞춤·아침 갱신·규칙 두 장) | 전환 달(코드 상수)부터 다시 계산은 한 장·받는 업체 기준·새 version, 달·회차도 받는 업체로. 전환 달 전은 다시 계산 칸을 비우고 장부 값만 |
 | 운영자 사업장 상태(고객 화면) | 옛 스위치 표로 `learned`·`formula` | 학습 대상 view로 `learned`, 아니면 값 받는 사업장 아님(새 enum). 업체 미연결 계정은 지금처럼 `unobserved` |
-| 운영자 원인 코드 | 이용권 없음이면 `pass.waiting`(할 일 이용권 발급) | 이용권 계정의 범위 밖 사업장이면 새 코드(할 일 학습 지정 바꾸기) |
+| 운영자 원인 사전(`packages/state-words`) | 이용권 없음이면 `pass.waiting`(할 일 이용권 발급), `value.formula`의 `not-learned-firm` 갈래 | 이용권 계정의 범위 밖 사업장이면 새 코드(할 일 "학습 업체로 정하기"), `not-learned-firm` 갈래는 새 코드로 바꿈 |
 
 - 운영자 상태 enum 추가는 옛 web이 strict로 거부하므로 contracts·web이 먼저, 서버가 그 상태를 보내는 것은 그 뒤다.
 - `no-pass` 설명(`bid-board.response.ts`·확장 응답 TSDoc)을 새 뜻으로 고친다.
@@ -123,9 +123,9 @@ review_trigger: pdr-0014-decision-or-lawyer-opinion
 | 순서 | 조각 | 바꾸는 곳 | 먼저 있어야 하는 것 |
 |---|---|---|---|
 | 0 | 영향 세기(읽기 전용): 지금 이용권 계정마다 받는 사업장, 값을 잃는 사업장, 목록에서 빠지는 공고 수, 업체로 이어진 사업장이 없는 다사업장 계정 | 운영 DB 읽기 | 없음. 결과를 사장님 확인에 붙인다 |
-| 1 | contracts·web 먼저: 운영자 상태 enum과 라벨, `no-pass` 설명, /work 카드 판정에서 `no-pass` 빼기(이용권 없는 계정은 카드 없음 시험), 순번 대체를 `businessValues` 길이로, 상태 사전 문서 | contracts, `apps/web`(`server-values.ts`·`load-work-page.ts`·운영자 화면), `docs/product/state-words.md` | PDR-0014·ADR 0093 승인, 새 기능 멈춤 해제(또는 사장님 예외), #558의 운영자 라벨 |
-| 2 | 서버: 받는 사업장 판정(학습 대상 view, 업체 미연결 물러섬), 목록 지역·`businessAreas`, §7 응답 변경 전부, 한 장 근거, 복기 버전 분기, account 고객 쿼리, 운영자 원인 코드. 시험: 한 줄에 `value` 하나, 모든 장수 칸 1, 형제 사업장 지역 공고가 목록에 없음, 업체 미연결 받는 사업장, view·서버 통합 시험 갈래 | server procurement·account | 1 배포, 한 장 근거 성적 준비, 달 첫날 배포 |
-| 3 | 걷힌 계산 코드와 시험 지우기(복기 옛 분기 포함), parity 시험 한 장으로 | server, 연구 대조 시험 | 2 배포, 복기가 배포 전 달을 더는 보이지 않음 |
+| 1 | contracts·web 먼저: 운영자 상태 enum과 라벨, `no-pass` 설명, /work 카드 판정에서 `no-pass` 빼기(이용권 없는 계정은 카드 없음 시험), 순번 대체를 첫 줄 `businessValues` 길이로(줄이 없으면 1), 상태 사전 문서와 운영자 원인 사전 | contracts, `apps/web`(`server-values.ts`·`load-work-page.ts`·운영자 화면), `packages/state-words`, `docs/product/state-words.md` | PDR-0014·ADR 0093 승인, 새 기능 멈춤 해제(또는 사장님 예외), #558의 운영자 라벨 |
+| 2 | 서버: 받는 사업장 판정(학습 대상 view, 업체 미연결 물러섬), 목록 지역·`businessAreas`, §7 응답 변경 전부, 한 장 근거, 복기 전환 달, account 고객 쿼리. 시험: 한 줄에 `value` 하나, 모든 장수 칸 1, 형제 사업장 지역 공고가 목록에 없음, 업체 미연결 받는 사업장, 이용권 없는 계정의 `businessAreas`, view·서버 통합 시험 갈래 | server procurement·account | 1 배포, 한 장 근거 성적 준비 |
+| 3 | 걷힌 계산 코드와 시험 지우기, parity 시험 한 장으로 | server, 연구 대조 시험 | 2 배포 |
 | 4 | 스키마 최대치 줄이기(`positions` max 1, `spares`·`others` 빼기), 관심 지역 갈래 지우기 | contracts, server, web | 3, 옛 web 배포가 남지 않음 |
 
 조각 2가 배포되면 업체가 둘 이상인 계정에서 받는 사업장이 아닌 쪽의 값이 `이용권 없음`이 되고 목록이 받는 사업장 지역으로 좁아진다. 배포 날짜를
