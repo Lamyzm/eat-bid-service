@@ -13,6 +13,8 @@ const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
 // check-web-folder-boundaries.test.mjs가 따로 재고, 여기서는 그 finding을 빼고 본다.
 const FOLDER_RULES = new Set([...BASELINED_RULES, WEB_BOUNDARY_RULES.KIND_FOLDER_MISMATCH]);
 const cli = path.join(repositoryRoot, "tools", "architecture", "check-web-boundaries.mjs");
+// 화면은 탭 제목을 내야 한다(page-metadata-missing, #569). 다른 규칙을 재는 표본 화면도 제목 한 줄을 달아 그 규칙에 걸리지 않게 한다.
+const SCREEN_METADATA = "export const metadata = constructMetadata({ title: '표본' });\n";
 
 function fixture(files) {
   const root = mkdtempSync(path.join(tmpdir(), "eatbid-web-boundaries-"));
@@ -54,7 +56,7 @@ test("shell의 API와 capability 의존 및 내부 deep import를 거부한다",
     "apps/web/src/shell/nav.ts": "import { getAuction } from '@/api/auctions';\nimport { command } from '@/capabilities/search';\n",
     "apps/web/src/capabilities/search/view.ts": "import { command } from '@/capabilities/orders/internal';\n",
     "apps/web/src/api/auctions/get.ts": "import { list } from '@/api/orders';\n",
-    "apps/web/src/app/page.tsx": "import { getAuction } from '@/api/auctions/get-auction';\n",
+    "apps/web/src/app/page.tsx": "import { getAuction } from '@/api/auctions/get-auction';\n" + SCREEN_METADATA,
     "apps/web/src/api/auctions/index.ts": "export const getAuction = () => undefined;\n",
     "apps/web/src/api/auctions/get-auction.ts": "export const privateAuction = () => undefined;\n",
     "apps/web/src/api/orders/index.ts": "export const list = () => undefined;\n",
@@ -67,7 +69,7 @@ test("shell의 API와 capability 의존 및 내부 deep import를 거부한다",
 
 test("공개 API resource index와 server import는 허용한다", async () => {
   const report = await inspect({
-    "apps/web/src/app/page.tsx": "import { getAuction } from '@/api/auctions';\nimport { getAuctionFromServer } from '@/api/auctions/server';\nvoid getAuction; void getAuctionFromServer;\n",
+    "apps/web/src/app/page.tsx": "import { getAuction } from '@/api/auctions';\nimport { getAuctionFromServer } from '@/api/auctions/server';\nvoid getAuction; void getAuctionFromServer;\n" + SCREEN_METADATA,
     "apps/web/src/api/auctions/index.ts": "export const getAuction = () => undefined;\n",
     "apps/web/src/api/auctions/server.ts": "export const getAuctionFromServer = () => undefined;\n",
   });
@@ -119,7 +121,7 @@ test("window와 globalThis fetch 우회도 transport 밖에서 거부한다", as
 
 test("route client 선언과 bigint Number 변환을 거부한다", async () => {
   const report = await inspect({
-    "apps/web/src/app/page.tsx": "'use client';\nexport default function Page() { return null }\n",
+    "apps/web/src/app/page.tsx": "'use client';\nexport default function Page() { return null }\n" + SCREEN_METADATA,
     "apps/web/src/app/error.tsx": "'use client';\nexport default function Error() { return null }\n",
     "apps/web/src/routing/auction.ts": "export const auction = (auctionId: string) => Number(auctionId) + parseInt(auctionId, 10);\n",
   });
@@ -1084,7 +1086,7 @@ test("barrel 재수출 자체는 허용하고 barrel을 거쳐 값을 쓰는 서
     "apps/web/src/shell/theme/active-theme.tsx": "'use client';\nexport function useThemeConfig() { return {}; }\nexport function ThemeProvider() { return null; }\n",
     "apps/web/src/shell/index.ts": "export { useThemeConfig, ThemeProvider } from './theme/active-theme';\n",
     "apps/web/src/app/layout.tsx": "import { ThemeProvider } from '@/shell';\nvoid ThemeProvider;\n",
-    "apps/web/src/app/page.tsx": "import { useThemeConfig } from '@/shell';\nvoid useThemeConfig;\n",
+    "apps/web/src/app/page.tsx": "import { useThemeConfig } from '@/shell';\nvoid useThemeConfig;\n" + SCREEN_METADATA,
   });
 
   assert.deepEqual(report.findings.map((finding) => [finding.rule, finding.path]), [
