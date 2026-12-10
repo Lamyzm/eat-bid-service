@@ -13,7 +13,7 @@ const Z_95 = 1.96;
 export const VERDICT_MIN_MONTHS = 3;
 export const VERDICT_MIN_AUCTIONS = 70;
 
-/** 재생 낙찰이 이만큼(모델·실제 합) 쌓이면 기대와 재생이 반대일 때 재생을 따른다(#465 "수백 건 이상"). */
+/** 재생 낙찰이 모델·실제 양쪽 다 이만큼 쌓이면 기대와 재생이 반대일 때 재생을 따를 수 있다(#465 "수백 건 이상"). */
 export const REPLAY_TRUSTED_WINS = 200;
 
 /** 영업 준비 규칙의 문턱이다. 표지와 다르며 운영자 칸에만 나간다. */
@@ -120,9 +120,12 @@ function winsInterval(months: readonly ValueCheckMonth[]): DifferenceInterval {
 
 /**
  * 기간의 결론 표지를 낸다. 순서가 판정이다: 표본 문턱 → 금액 기대 구간 → 재생 방향 확인.
- * 재생이 기대와 반대일 때 작은 표본이면 '비슷'으로 물리고, 재생 낙찰이 충분히 쌓였으면 재생 방향을 따른다(#465 Q5).
+ * 재생이 기대와 반대이면 '비슷'으로 물린다. 재생 낙찰이 양쪽 다 충분히 쌓였고 재생 차이도 운 폭 밖일 때만 재생 방향을 따른다(#465 Q5).
+ * #465 Q1의 둘째 비교선(단순 규칙 평소−1.2%p도 넘어야)은 엔진이 그 숫자를 내지 않아 아직 판정에 없다.
  */
-export function decideValueCheckVerdict(months: readonly ValueCheckMonth[]): ValueCheckVerdict {
+export function decideValueCheckVerdict(allMonths: readonly ValueCheckMonth[]): ValueCheckVerdict {
+  // 넣은 공고가 없는 달은 석 달에 세지 않는다. 빈 달은 기간만 늘릴 뿐 판정의 근거가 아니다.
+  const months = allMonths.filter((month) => month.auctionCount > 0);
   const auctions = sum(months.map((month) => month.auctionCount));
   if (months.length < VERDICT_MIN_MONTHS || auctions < VERDICT_MIN_AUCTIONS) {
     return { mark: "not-yet", months: months.length, auctions, amount: null, wins: null, replayDisagrees: false };
@@ -133,12 +136,17 @@ export function decideValueCheckVerdict(months: readonly ValueCheckMonth[]): Val
   const replayDirection = direction(replayDifference);
   const expectedDirection = direction(amount.estimate);
   const replayDisagrees = replayDirection !== 0 && expectedDirection !== 0 && replayDirection !== expectedDirection;
-  const replayWins = sum(months.map((month) => month.modelReplayWins + month.actualReplayWins));
+  const replayTrusted =
+    sum(months.map((month) => month.modelReplayWins)) >= REPLAY_TRUSTED_WINS
+    && sum(months.map((month) => month.actualReplayWins)) >= REPLAY_TRUSTED_WINS;
+  // 재생도 95% 운 구간 밖이어야 넘음·못 넘음이다(#465 Q6). 재생 한 번의 운 폭은 기대 구간과 같은 반폭으로 본다 — 같은 공고·같은 추첨
+  // 분산이다. 재생이 그 폭 안이면 방향이 반대여도 '비슷'이다.
+  const halfWidth = (amount.high - amount.low) / 2;
+  const replayClear = Math.abs(replayDifference) > halfWidth;
 
   let mark: ValueCheckMark = intervalMark(amount);
   if (replayDisagrees) {
-    if (replayWins < REPLAY_TRUSTED_WINS) mark = "similar";
-    else mark = replayDirection > 0 ? "beats" : "falls-short";
+    mark = replayTrusted && replayClear ? (replayDirection > 0 ? "beats" : "falls-short") : "similar";
   }
   return { mark, months: months.length, auctions, amount, wins, replayDisagrees };
 }

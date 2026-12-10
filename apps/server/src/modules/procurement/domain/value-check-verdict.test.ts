@@ -72,15 +72,32 @@ describe("결론 표지(#465)", () => {
     expect(verdict.mark).toBe("similar");
   });
 
-  test("재생 낙찰이 200건 넘게 쌓였으면 기대와 반대여도 재생 방향을 따른다", () => {
+  test("재생 낙찰이 양쪽 다 200건 넘고 재생 차이가 운 폭 밖이면 기대와 반대여도 재생 방향을 따른다", () => {
     const big = month({
       auctionCount: 300,
-      modelReplayWins: 40,
-      actualReplayWins: 50,
+      modelReplayWins: 70,
+      actualReplayWins: 80,
       modelReplayAmount: "10000000.00",
       actualReplayAmount: "30000000.00",
     });
     expect(decideValueCheckVerdict([big, big, big]).mark).toBe("falls-short");
+  });
+
+  test("재생 낙찰이 많아도 재생 차이가 운 폭 안이면 반대 방향은 비슷이다", () => {
+    const close = month({
+      auctionCount: 300,
+      modelReplayWins: 70,
+      actualReplayWins: 80,
+      modelReplayAmount: "20000000.00",
+      actualReplayAmount: "20000001.00",
+    });
+    expect(decideValueCheckVerdict([close, close, close]).mark).toBe("similar");
+  });
+
+  test("넣은 공고가 없는 달은 석 달에 세지 않는다", () => {
+    const empty = month({ auctionCount: 0 });
+    const busy = month({ auctionCount: 40 });
+    expect(decideValueCheckVerdict([busy, busy, empty]).mark).toBe("not-yet");
   });
 });
 

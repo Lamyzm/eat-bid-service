@@ -18,7 +18,7 @@ import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 import { BusinessPicker } from '../_business/components/business-picker';
 import { BusinessSummary } from '../_business/components/business-summary';
 import { FirmHeadLine } from '../_firm/components/firm-head';
-import { PresentationScope } from '../_firm/components/presentation';
+import { PresentationOff } from '../_firm/components/presentation';
 import { ValueKindChips } from '../_firm/components/value-kind-chips';
 import { hiddenWhilePresenting } from '../_firm/utils/presenting';
 import { BusinessReportHead, BusinessReportTable } from '../_report/components/business-report';
@@ -103,8 +103,7 @@ export function ReviewScreen({
   if (view.kind === 'ready' && view.focus.kind === 'firm')
     // 업체 판의 운영 자리(업체 막대·내 사업장 고르개)는 그 업체에 보여 줄 때 빠진다. 고르개는 우리 사업장 이름을 담는다.
     return (
-      <PresentationScope>
-        <ReviewFrame
+      <ReviewFrame
           tools={tools === null ? null : <div className={hiddenWhilePresenting}>{tools}</div>}
           line={<FirmHeadLine head={view.focus.head} />}
           aside={
@@ -117,7 +116,6 @@ export function ReviewScreen({
           <ReviewFocusView view={view} />
           <ReviewHelp />
         </ReviewFrame>
-      </PresentationScope>
     );
   if (view.kind === 'ready')
     return (
@@ -130,6 +128,7 @@ export function ReviewScreen({
           </div>
         }
       >
+        <PresentationOff />
         <ReviewFocusView view={view} />
         <ReviewHelp />
       </ReviewFrame>
@@ -137,23 +136,27 @@ export function ReviewScreen({
   if (view.kind === 'no-business')
     return (
       <ReviewFrame tools={tools}>
+        <PresentationOff />
         <NoBusinessNotice />
       </ReviewFrame>
     );
   if (view.kind === 'forbidden')
     return (
       <ReviewFrame tools={tools}>
+        <PresentationOff />
         <ForbiddenNotice />
       </ReviewFrame>
     );
   if (view.kind === 'unlinked')
     return (
       <ReviewFrame tools={tools}>
+        <PresentationOff />
         <UnobservedFirmNotice />
       </ReviewFrame>
     );
   return (
     <ReviewFrame tools={tools}>
+        <PresentationOff />
       <ReadFailure subject='성적' />
     </ReviewFrame>
   );

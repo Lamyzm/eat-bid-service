@@ -115,6 +115,16 @@ test('운영자가 업체를 보여 주거나 인쇄하면 운영 자리(업체 
   await expect(page.locator('[data-slot="review-firm"]')).toContainText('가나식품');
   await expect(page.locator('[data-slot="review-business"]')).toBeVisible();
 
+  // 날짜와 내 사업장 고르개(우리 사업장 이름)도 빠진다.
+  await expect(page.getByRole('navigation', { name: '사업장' })).toBeHidden();
+
+  // 기간을 바꿔 주소가 바뀌어도 보여 주기는 이어진다. 꺼지면 상대 앞에 운영 자리가 다시 뜬다.
+  await page.getByRole('navigation', { name: '달별 낙찰 기간' }).getByRole('link', { name: '3달' }).click();
+  await expect(page).toHaveURL(/firm=7701/);
+  await expect(page).toHaveURL(/months=3/);
+  await expect(show).toHaveAttribute('aria-pressed', 'true');
+  for (const part of operatorParts) await expect(part.first()).toBeHidden();
+
   await page.keyboard.press('Escape');
   await expect(show).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByRole('navigation', { name: '운영 메뉴' })).toBeVisible();
@@ -123,5 +133,6 @@ test('운영자가 업체를 보여 주거나 인쇄하면 운영 자리(업체 
   await expect(page.locator('[data-slot="workspace-header"]')).toBeHidden();
   await expect(show).toBeHidden();
   await expect(page.locator('[data-slot="value-kinds"]').first()).toBeHidden();
+  await expect(page.getByRole('navigation', { name: '달별 낙찰 기간' })).toBeHidden();
   await expect(page.locator('[data-slot="review-business"]')).toBeVisible();
 });
