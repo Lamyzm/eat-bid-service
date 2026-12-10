@@ -35,7 +35,6 @@ import type { OperatorCustomerReader } from "./modules/account/application/opera
 import type { OperatorRecentFirmStore } from "./modules/procurement/application/operator-recent-firm-store";
 import type { LearnedPickReader } from "./modules/procurement/application/learned-pick-reader";
 import type { LearnedPickDesignationStore } from "./modules/procurement/application/learned-pick-designation-store";
-import type { LearnedPickSwitchStore } from "./modules/procurement/application/learned-pick-switch-store";
 import { ProcurementModule } from "./modules/procurement/procurement.module";
 import { ReferenceModule } from "./modules/reference/reference.module";
 
@@ -77,7 +76,6 @@ export class AppModule {
           operatorCustomerReader: runtime.operatorCustomerReader,
           operatorRecentFirmStore: runtime.operatorRecentFirmStore,
           learnedPickReader: runtime.learnedPickReader,
-          learnedPickSwitchStore: runtime.learnedPickSwitchStore,
           learnedPickDesignationStore: runtime.learnedPickDesignationStore,
         }),
         AuthModule.forRuntime({ sessionAuthenticator: runtime.sessionAuthenticator ?? null }),
@@ -119,7 +117,6 @@ export interface AppModuleRuntime {
   readonly operatorCustomerReader?: OperatorCustomerReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly learnedPickReader?: LearnedPickReader;
-  readonly learnedPickSwitchStore?: LearnedPickSwitchStore;
   readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
   readonly connection?: ManagedDatabase;
   readonly sessionAuthenticator?: SessionAuthenticator | null;

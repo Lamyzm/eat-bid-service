@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { baseRelativeBidRate, bidRate, canonicalDecimal, krw, observedBidRate, Temporal } from "@eatbid/domain";
 
 import { kstMonth } from "../domain/kst-month";
-import type { AuctionLedgerFactRecord, LearnedPickEnablementInterval } from "./auction-ledger-reader";
+import type { AccountPassPeriod, AuctionLedgerFactRecord } from "./auction-ledger-reader";
 import { baseRelativeOf, beforePassOf, eatbidOf, insidePass, ledgerAmount, ledgerRow } from "./auction-ledger-row";
 import type { LearnedPickLookup } from "./learned-pick-reader";
 
@@ -164,21 +164,29 @@ describe("공고 장부 한 줄 판정", () => {
 });
 
 describe("eatbid 값과 이용권", () => {
-  const interval = (enabledAt: string, disabledAt: string | null): LearnedPickEnablementInterval => ({
-    supplierPartyId: 7701n,
-    enabledAt: Temporal.Instant.from(enabledAt),
-    disabledAt: disabledAt === null ? null : Temporal.Instant.from(disabledAt),
+  const pass = (startsAt: string, endsAt: string): AccountPassPeriod => ({
+    startsAt: Temporal.Instant.from(startsAt),
+    endsAt: Temporal.Instant.from(endsAt),
+  });
+  const open = pass("2026-08-01T00:00:00Z", "2027-01-01T00:00:00Z");
+
+  test("이용권은 개찰 KST 달 단위라 그 달 어느 순간이라도 이용권이 있었으면 안이다", () => {
+    // KST 2026-09-30 23:00에 시작했다 — 9월 공고 전부가 이용권 안이다.
+    expect(insidePass([pass("2026-09-30T14:00:00Z", "2026-10-31T15:00:00Z")], 7701n, 7701n, kstMonth("2026-09"))).toBe(true);
+    // KST 10-01 0시에 시작했으면 9월은 밖이다.
+    expect(insidePass([pass("2026-09-30T15:00:00Z", "2026-10-31T15:00:00Z")], 7701n, 7701n, kstMonth("2026-09"))).toBe(false);
+    // KST 9-01 0시에 끝났으면(반열림) 9월은 밖이다.
+    expect(insidePass([pass("2026-08-01T00:00:00Z", "2026-08-31T15:00:00Z")], 7701n, 7701n, kstMonth("2026-09"))).toBe(false);
+    // 해지로 비운 줄(시작 = 끝)은 아무 시각도 품지 않는다.
+    expect(insidePass([pass("2026-09-10T00:00:00Z", "2026-09-10T00:00:00Z")], 7701n, 7701n, kstMonth("2026-09"))).toBe(false);
   });
 
-  test("이용권은 개찰 KST 달 단위라 그 달 어느 순간이라도 켜져 있었으면 안이다", () => {
-    // KST 2026-09-30 23:00에 켰다 — 9월 공고 전부가 이용권 안이다.
-    expect(insidePass([interval("2026-09-30T14:00:00Z", null)], 7701n, kstMonth("2026-09"))).toBe(true);
-    // KST 10-01 0시에 켰으면 9월은 밖이다.
-    expect(insidePass([interval("2026-09-30T15:00:00Z", null)], 7701n, kstMonth("2026-09"))).toBe(false);
-    // KST 9-01 0시에 껐으면 9월은 밖이다.
-    expect(insidePass([interval("2026-08-01T00:00:00Z", "2026-08-31T15:00:00Z")], 7701n, kstMonth("2026-09"))).toBe(false);
-    // 다른 업체에 켠 것은 이 업체의 이용권이 아니다.
-    expect(insidePass([interval("2026-08-01T00:00:00Z", null)], 7702n, kstMonth("2026-09"))).toBe(false);
+  test("이용권 안이어도 계정의 값 받는 업체가 아니면 밖이다 — 옛 스위치 줄은 보지 않는다", () => {
+    expect(insidePass([open], 7701n, 7701n, kstMonth("2026-09"))).toBe(true);
+    // 집 안의 나머지 사업장은 조율 값을 받으므로 학습 값 성적에 들지 않는다.
+    expect(insidePass([open], 7701n, 7702n, kstMonth("2026-09"))).toBe(false);
+    // 업체로 이어진 사업장이 없는 계정은 값 받는 업체가 없다.
+    expect(insidePass([open], null, 7701n, kstMonth("2026-09"))).toBe(false);
   });
 
   test("이용권 밖이면 값이 있어도 이용권 밖이고, 안이면 하한율 90의 학습 값만 내며 나머지는 계산 안 됨이다", () => {

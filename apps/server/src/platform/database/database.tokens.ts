@@ -41,9 +41,8 @@ export const OPERATOR_RECENT_FIRM_STORE = Symbol("OPERATOR_RECENT_FIRM_STORE");
 /** 등록 사업장마다 넣을 공고를 고를 참가제한지역 읽기다(#419). */
 export const BUSINESS_AREA_READER = Symbol("BUSINESS_AREA_READER");
 export const BUSINESS_EAT_OBSERVATION_STORE = Symbol("BUSINESS_EAT_OBSERVATION_STORE");
-/** 활성 학습 맞춤 값 build의 (업체, 공고 목록) 읽기다(ADR 0076 결정 6). 스위치 쓰기와 토큰을 나눠 읽기 경로가 쓰기 표면을 얻지 않게 한다. */
+/** 활성 학습 맞춤 값 build의 (업체, 공고 목록) 읽기다(ADR 0076 결정 6). 지정 쓰기와 토큰을 나눠 읽기 경로가 쓰기 표면을 얻지 않게 한다. */
 export const LEARNED_PICK_READER = Symbol("LEARNED_PICK_READER");
-export const LEARNED_PICK_SWITCH_STORE = Symbol("LEARNED_PICK_SWITCH_STORE");
 /** 학습 지정과 연결 계정 결정 쓰기다(ADR 0089 결정 3·4). 호출자의 transaction 안에서만 쓴다. */
 export const LEARNED_PICK_DESIGNATION_STORE = Symbol("LEARNED_PICK_DESIGNATION_STORE");
 export const NUMBER_LINK_STORE = Symbol("NUMBER_LINK_STORE");

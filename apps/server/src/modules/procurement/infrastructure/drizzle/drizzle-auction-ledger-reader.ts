@@ -1,5 +1,5 @@
 /**
- * @module 책임: 공고 장부 port를 활성 회차 요약·명단 투찰률·단독입찰 처리 방법·낙찰 결정·학습 맞춤 켜짐 이력에 대한 집합 SQL로
+ * @module 책임: 공고 장부 port를 활성 회차 요약·명단 투찰률·단독입찰 처리 방법·낙찰 결정·계정 이용권 기간에 대한 집합 SQL로
  * 구현한다.
  *
  * 사업장별과 기관별은 회차를 고르는 FROM 조각만 다르고, 회차 하나의 사실(하한 위 최저·명단 줄 수)과 업체 하나의 사실(최저 투찰)은
@@ -10,10 +10,10 @@ import { sql, type SQL } from "drizzle-orm";
 import type { Temporal } from "@eatbid/domain";
 
 import type {
+  AccountPassPeriod,
   AuctionLedgerFactRecord,
   AuctionLedgerReader,
   AuctionLedgerWindow,
-  LearnedPickEnablementInterval,
 } from "../../application/auction-ledger-reader";
 import { latestRevisionOrder } from "../../../../platform/database/latest-revision-order";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
@@ -56,10 +56,9 @@ const SOLO_BID_SCHEME = "eat:solo-bid-method";
 const SOLO_BID_ALLOWED = "001";
 const SOLO_BID_NOT_ALLOWED = "002";
 
-type EnablementRow = Readonly<{
-  supplier_party_id: string | bigint;
-  enabled_at: PostgresTimestamp;
-  disabled_at: PostgresTimestamp;
+type PassPeriodRow = Readonly<{
+  starts_at: PostgresTimestamp;
+  ends_at: PostgresTimestamp;
 }>;
 
 /** 쓸 수 있는 투찰률이다. 원천 사정률은 음수·수천도 관측되며(ADR 0053) 그런 줄은 값으로 세지 않는다. 복기와 같은 경계다. */
@@ -360,16 +359,18 @@ export class DrizzleAuctionLedgerReader implements AuctionLedgerReader {
     return rows.length > 0;
   }
 
-  async listEnablements(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly LearnedPickEnablementInterval[]> {
-    const rows = await rowsOf<EnablementRow>(snapshot, sql`
-      select enablement.supplier_party_id, enablement.enabled_at, enablement.disabled_at
-        from app.learned_pick_enablement enablement
-       where enablement.workspace_id = ${workspaceId}::bigint
-       order by enablement.enabled_at, enablement.learned_pick_enablement_id`);
+  async listPassPeriods(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly AccountPassPeriod[]> {
+    // 판정 규칙은 값 판정(`drizzle-account-pass-store.ts`)과 같다: 취소 안 됨, 반열림 `[시작, 끝)`. 비운 줄은 여기서 거른다.
+    const rows = await rowsOf<PassPeriodRow>(snapshot, sql`
+      select pass.starts_at, pass.ends_at
+        from app.account_pass pass
+       where pass.workspace_id = ${workspaceId}::bigint
+         and pass.canceled_at is null
+         and pass.starts_at < pass.ends_at
+       order by pass.starts_at, pass.account_pass_id`);
     return rows.map((row) => ({
-      supplierPartyId: bigintValue(row.supplier_party_id),
-      enabledAt: instant(row.enabled_at, "enabled_at"),
-      disabledAt: postgresInstant(row.disabled_at),
+      startsAt: instant(row.starts_at, "starts_at"),
+      endsAt: instant(row.ends_at, "ends_at"),
     }));
   }
 }

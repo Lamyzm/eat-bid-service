@@ -9,8 +9,6 @@ export * from "./firm.operations";
 export * from "./firm.resource";
 export * from "./firm-ledger.operations";
 export * from "./firm-ledger.resource";
-export * from "./learned-pick.operations";
-export * from "./learned-pick.resource";
 export * from "./market-seat.operations";
 export * from "./market-seat.resource";
 // 운영 설정 화면이 사람이 적은 번호를 canonical 꼴로 맞추고 계좌 칸을 같은 규칙으로 검사한다. 화면이 규칙을 다시 선언하지 않는다.

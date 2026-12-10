@@ -63,7 +63,7 @@ review_trigger: admin-screen-added-or-pass-rule-change
 | 이용권 연장 | 주마다 몇 곳 | `/seats` 연장, 한 곳씩 | 목록 `만료 7일 전` → 줄 단추 또는 일괄 |
 | 잘못 발급한 것 무르기 | 드묾 | 없음 | `오늘 연장` 띠·변경 이력 줄의 `취소` |
 | 이용권 해지(해지·환불) | 드묾 | `/seats` 회수 | 고객 화면 `해지`, 고객 번호를 적어야 눌림 |
-| "값이 안 떠요" 원인 찾기 | 문의마다 | 손 SQL로 연결·스위치·자리 셋을 따로 봄 | 고객 화면 사업장 줄 + `값 확인` |
+| "값이 안 떠요" 원인 찾기 | 문의마다 | 손 SQL로 연결·학습 지정·자리 셋을 따로 봄 | 고객 화면 사업장 줄 + `값 확인` |
 | 투찰 기록 없는 사업장의 넣을 지역 정하기(#482) | 새 업체마다 | 손 SQL | 목록 위 `지역 정할 사업장 N곳` 띠 → 고객 화면 `넣을 지역` 판 |
 | 학습 업체 정하기 | 고객마다 1번 | 운영자 API만 | 사업장 줄 `학습 업체로 정하기`(ADR 0089 결정 4) |
 | 업체 눈으로 값 보기(#251) | 문의마다 | `/work` 업체 검색 | 사업장 줄 `이 업체 값 보기` → `/work?firm=` |
@@ -329,14 +329,15 @@ PC는 두 칸이다. 왼쪽은 사업장·값 확인·변경 이력이고, 오�
 ### 8.1 운영에서 돌릴 질의(초안 — 원래 세션이 운영 DB 읽기 전용으로)
 
 ```sql
--- (가) 판정 교체 전 확인: 계정마다 로그인 수·사업장·켜진 스위치·살아 있는 자리.
+-- (가) 판정 교체 전 확인: 계정마다 로그인 수·사업장·학습 지정·살아 있는 자리. 옛 업체별 스위치(learned_pick_enablement)는
+--     값·장부·감시 어디에도 쓰이지 않아 보지 않는다(ADR 0090 결정 10, #628).
 --     ADR 0089 결정 8(이용권·학습 지정 옮기기)의 대상 계정과, 실제 투찰 PC 계정이 어느 고객 번호인지 대조한다.
 select w.workspace_id, w.name,
   (select count(*) from app.workspace_membership m where m.workspace_id = w.workspace_id) as members,
   (select array_agg(rb.business_number order by rb.registered_at) from app.registered_business rb
      where rb.workspace_id = w.workspace_id and rb.revoked_at is null) as businesses,
-  (select array_agg(e.supplier_party_id) from app.learned_pick_enablement e
-     where e.workspace_id = w.workspace_id and e.disabled_at is null) as learned_on,
+  (select d.supplier_party_id from app.learned_pick_designation d
+     where d.workspace_id = w.workspace_id and d.ended_at is null) as designated,
   (select count(*) from app.market_seat s where s.workspace_id = w.workspace_id and now() < s.ends_at) as live_seats
 from app.workspace w order by w.workspace_id;
 

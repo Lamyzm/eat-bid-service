@@ -10,7 +10,9 @@ import {
 } from "../../account/application/account-repository";
 import type { RegisteredBusinessLookup, RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { kstMonth } from "../domain/kst-month";
-import type { AuctionLedgerFactRecord, AuctionLedgerReader, LearnedPickEnablementInterval } from "./auction-ledger-reader";
+import { learnedFirmOf } from "../domain/number-holding";
+import type { AccountLearnedFirmReader } from "./account-learned-firm";
+import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
 import { AuctionLedgerWindowInvalid, GetAuctionLedger, type AuctionLedgerScope } from "./get-auction-ledger";
 import type { LearnedPickReader } from "./learned-pick-reader";
 import { OrganizationNotFound } from "./organization-not-found";
@@ -66,7 +68,9 @@ function harness(options: {
   readonly businesses?: readonly RegisteredBusinessRecord[];
   readonly lookup?: RegisteredBusinessLookup;
   readonly facts?: readonly AuctionLedgerFactRecord[];
-  readonly enablements?: readonly LearnedPickEnablementInterval[];
+  readonly passPeriods?: readonly AccountPassPeriod[];
+  /** 운영자가 정한 값 받는 업체다. 없으면 업체로 이어진 첫 사업장이 값 받는 업체다(오늘 값 판정과 같은 규칙). */
+  readonly designatedSupplierPartyId?: bigint;
   readonly organizationExists?: boolean;
 }) {
   const calls: Calls = { bySupplier: [], byOrganization: [], learned: [] };
@@ -90,7 +94,7 @@ function harness(options: {
       return facts.filter((row) => input.supplierPartyIds.includes(row.supplierPartyId));
     },
     organizationExists: async () => options.organizationExists ?? true,
-    listEnablements: async () => options.enablements ?? [],
+    listPassPeriods: async () => options.passPeriods ?? [],
   };
   const learned: LearnedPickReader = {
     read: async (input) => {
@@ -101,8 +105,19 @@ function harness(options: {
       };
     },
   };
+  const accounts: Pick<AccountLearnedFirmReader, "readForValues"> = {
+    readForValues: async () => {
+      const held = (options.businesses ?? [linked(3n, 7701n)]).map((business) => ({
+        registeredBusinessId: business.registeredBusinessId,
+        businessNumber: business.businessNumber,
+        supplierPartyId: business.supplier.kind === "linked" ? business.supplier.supplierPartyId : null,
+        holds: true,
+      }));
+      return { businesses: held, designation: null, learnedFirm: learnedFirmOf(held, options.designatedSupplierPartyId ?? null) };
+    },
+  };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
-  const useCase = new GetAuctionLedger(snapshot, businesses, reader, learned, fixedClock(NOW));
+  const useCase = new GetAuctionLedger(snapshot, businesses, reader, learned, accounts, fixedClock(NOW));
   const run = (scope: AuctionLedgerScope) => Effect.runPromise(Effect.match(useCase.execute({ workspaceId: WORKSPACE, scope }), {
     onFailure: (left) => ({ _tag: "Left" as const, left }),
     onSuccess: (right) => ({ _tag: "Right" as const, right }),
@@ -158,11 +173,11 @@ describe("공고 장부 use case", () => {
     expect(calls.bySupplier).toEqual([]);
   });
 
-  test("기관별 장부는 지난 12달을 이어진 사업장마다 한 줄씩 싣고, 학습 값은 이용권 안의 하한율 90 공고만 묻는다", async () => {
-    const enabled: LearnedPickEnablementInterval = {
-      supplierPartyId: 7701n,
-      enabledAt: Temporal.Instant.from("2026-11-20T00:00:00Z"),
-      disabledAt: null,
+  test("기관별 장부는 지난 12달을 이어진 사업장마다 한 줄씩 싣고, 학습 값은 이용권 안 값 받는 업체의 하한율 90 공고만 묻는다", async () => {
+    // 스위치 없이 이용권만 있는 계정이다. 대표 사업장(7701)이 값 받는 업체이고, 집 안의 다른 사업장(7702)은 조율 값이라 밖이다.
+    const pass: AccountPassPeriod = {
+      startsAt: Temporal.Instant.from("2026-11-20T00:00:00Z"),
+      endsAt: Temporal.Instant.from("2026-12-20T15:00:00Z"),
     };
     const { calls, run } = harness({
       businesses: [linked(3n, 7701n), linked(5n, 7702n), unobserved(6n)],
@@ -171,7 +186,7 @@ describe("공고 장부 use case", () => {
         fact(2n, 7701n, { floorRate: bidRate(canonicalDecimal("88.000", 3)) }),
         fact(1n, 7702n, { ownBidCount: 0, ownLowestRate: null, ownLowestValidRate: null }),
       ],
-      enablements: [enabled],
+      passPeriods: [pass],
     });
     const result = await run({ kind: "organization", organizationId: 41n, months: 12, withWinner: false });
     expect(calls.byOrganization).toEqual([{ organizationId: 41n, supplierPartyIds: [7701n, 7702n] }]);
@@ -184,6 +199,33 @@ describe("공고 장부 use case", () => {
       [2n, 3n, { state: "none", reason: "not-computed" }],
       [1n, 5n, { state: "none", reason: "outside-pass" }],
     ]);
+  });
+
+  test("운영자가 값 받는 업체를 정하면 그 업체가 안이고 대표 사업장은 밖이다", async () => {
+    const { calls, run } = harness({
+      businesses: [linked(3n, 7701n), linked(5n, 7702n)],
+      facts: [fact(1n, 7701n), fact(1n, 7702n)],
+      passPeriods: [{ startsAt: Temporal.Instant.from("2026-11-01T00:00:00Z"), endsAt: Temporal.Instant.from("2026-12-31T15:00:00Z") }],
+      designatedSupplierPartyId: 7702n,
+    });
+    const result = await run({ kind: "organization", organizationId: 41n, months: 12, withWinner: false });
+    if (result._tag !== "Right") throw new Error("기관별 장부가 실패했다");
+    expect(calls.learned).toEqual([{ supplierPartyId: 7702n, auctionAttemptIds: [1n] }]);
+    expect(result.right.rows.map((row) => [row.registeredBusinessId, row.eatbid])).toEqual([
+      [3n, { state: "none", reason: "outside-pass" }],
+      [5n, { state: "none", reason: "not-computed" }],
+    ]);
+  });
+
+  test("이용권이 없으면 값 받는 업체도 밖이고, 취소·해지로 비운 이용권은 달과 겹쳐도 이용권이 아니다", async () => {
+    const empty = Temporal.Instant.from("2026-11-10T00:00:00Z");
+    for (const passPeriods of [[], [{ startsAt: empty, endsAt: empty }]]) {
+      const { calls, run } = harness({ facts: [fact(1n, 7701n)], passPeriods });
+      const result = await run(businessScope());
+      if (result._tag !== "Right") throw new Error("장부가 실패했다");
+      expect(calls.learned).toEqual([]);
+      expect(result.right.rows.map((row) => row.eatbid)).toEqual([{ state: "none", reason: "outside-pass" }]);
+    }
   });
 
   test("같은 (공고, 사업장)은 사업장별로 읽어도 기관별로 읽어도 같은 줄이다", async () => {

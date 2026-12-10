@@ -1,5 +1,5 @@
 /**
- * @module 책임: 공고 장부가 읽는 사실(활성 회차 요약 위 개찰 회차의 하한·하한 위 최저·업체별 최저 투찰, 학습 맞춤 켜짐 이력)의 port와
+ * @module 책임: 공고 장부가 읽는 사실(활성 회차 요약 위 개찰 회차의 하한·하한 위 최저·업체별 최저 투찰, 계정의 이용권 기간)의 port와
  * record를 소유한다.
  *
  * 사업장별과 기관별은 회차를 고르는 길만 다르고 한 회차 × 한 업체의 사실은 같은 SQL 조각이 센다. 둘이 따로 세면 같은 공고가 두
@@ -58,11 +58,13 @@ export interface AuctionLedgerFactRecord {
   readonly winnerParty?: { readonly supplierPartyId: bigint; readonly label: string | null } | null;
 }
 
-/** 학습 맞춤이 켜졌던 구간 하나다. 끄지 않았으면 `disabledAt`이 null이다. */
-export interface LearnedPickEnablementInterval {
-  readonly supplierPartyId: bigint;
-  readonly enabledAt: Temporal.Instant;
-  readonly disabledAt: Temporal.Instant | null;
+/**
+ * 계정 이용권 기간 하나다(`app.account_pass`, 반열림 `[시작, 끝)`). 취소한 줄과 해지로 비운 줄(시작 = 끝)은 오지 않는다 —
+ * 아무 시각도 품지 않는 줄이 달과 겹친다고 읽히면 값을 받지 않은 달이 이용권 안이 된다.
+ */
+export interface AccountPassPeriod {
+  readonly startsAt: Temporal.Instant;
+  readonly endsAt: Temporal.Instant;
 }
 
 export interface AuctionLedgerWindow {
@@ -71,7 +73,7 @@ export interface AuctionLedgerWindow {
 }
 
 /**
- * 한 읽기 스냅샷에서 부른다. 회차 사실과 켜짐 이력이 다른 시점을 보면 방금 끈 업체의 값을 이용권 안으로 셀 수 있다.
+ * 한 읽기 스냅샷에서 부른다. 회차 사실과 이용권 기간이 다른 시점을 보면 방금 해지한 계정의 값을 이용권 안으로 셀 수 있다.
  * 회차는 활성 회차 요약 build(최신 revision 고정)에서 고르고 격리된 회차는 읽지 않는다.
  */
 export interface AuctionLedgerReader {
@@ -87,6 +89,6 @@ export interface AuctionLedgerReader {
     readonly withWinner: boolean;
   }): Promise<readonly AuctionLedgerFactRecord[]>;
   organizationExists(snapshot: TransactionHandle, organizationId: bigint): Promise<boolean>;
-  /** 워크스페이스의 학습 맞춤 켜짐 이력 전부다. 업체별로 거르지 않는다 — 몇 줄 안 된다. */
-  listEnablements(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly LearnedPickEnablementInterval[]>;
+  /** 워크스페이스의 살아 있는 이용권 기간 전부다. 시작 순이다 — 계정마다 몇 줄 안 된다. */
+  listPassPeriods(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly AccountPassPeriod[]>;
 }

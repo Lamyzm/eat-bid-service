@@ -37,7 +37,7 @@ const businessOperation = auctionLedgerV1Operations.getBusinessAuctionLedger;
 const organizationOperation = auctionLedgerV1Operations.getOrganizationAuctionLedger;
 
 /**
- * 장부는 eatbid 값을 싣지만 이용권 판정(학습 맞춤 켜짐 이력)을 use case가 줄마다 하므로 guard는 app 계정까지만 묻는다 — 사장님 화면이
+ * 장부는 eatbid 값을 싣지만 이용권 판정(이용권 기간과 값 받는 업체)을 use case가 줄마다 하므로 guard는 app 계정까지만 묻는다 — 사장님 화면이
  * 부르는 조회다. 두 operation은 같은 `me` controller에 둔다: 같은 resource를 두 class가 나눠 가지면 guard를 한쪽만 바꾸는 일이 생긴다.
  */
 @UseGuards(PrincipalGuard)

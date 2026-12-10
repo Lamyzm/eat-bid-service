@@ -2,7 +2,7 @@
 
 통합 시험은 세션 DB 하나를 나눠 쓰고, 다른 시험들이 2027년의 고정 시각으로 발행·build를 남긴다. 그래서 기준 시각
 `at`을 그보다 뒤인 2027-06-01 22:00 KST로 넣는다. 그 시각에 지난 회차는 그날 17:10 KST이고 이 파일이 만드는
-발행·모형·스위치·값 build는 모두 그 전이다.
+발행·모형·이용권·값 build는 모두 그 전이다.
 """
 
 from __future__ import annotations
@@ -23,51 +23,36 @@ from .test_learned_pick import (
     _build_values,
     _enable,
     _end_all_passes,
+    _grant,
     _import_model,
+    _new_party,
     _publish,
 )
 
 # 2027-06-01 22:00 KST. 회차 여유 2시간을 빼면 20:00이라 그날 17:10 회차가 "가장 최근에 지난 회차"다.
 AT = datetime(2027, 6, 1, 13, 0, tzinfo=UTC)
-# 이 파일의 발행(2027-01-01 근처)보다 뒤, 모형·값 build 시각(2027-03-01부터)보다 앞이다.
-ENABLED_AT = datetime(2027, 2, 15, tzinfo=UTC)
 
 
 def _lag(services: PipelineServices) -> list[tuple[Any, ...]]:
-    expectation = next(item for item in EXPECTATIONS if item.key == "learned-pick-value-lag")
+    expectation = next(
+        item for item in EXPECTATIONS if item.key == "learned-pick-value-lag"
+    )
     return fetch_all(services, expectation.sql, {**expectation.parameters, "at": AT})
 
 
-def _disable_all(services: PipelineServices) -> None:
-    with services.connection.transaction(), services.connection.cursor() as cursor:
-        cursor.execute(
-            """
-            update app.learned_pick_enablement
-               set disabled_at = greatest(enabled_at, now()),
-                   disabled_by_principal_id = enabled_by_principal_id
-             where disabled_at is null
-            """
-        )
+def _enable_at(services: PipelineServices, supplier_party_id: int) -> int:
+    """이용권만 준다. 옛 업체별 스위치 줄은 만들지 않는다 — 감시는 값 계산 대상 view만 읽는다(#628)."""
+    return _enable(services, supplier_party_id)
 
 
-def _enable_at(services: PipelineServices, supplier_party_id: int) -> None:
-    """이 기대는 아직 옛 스위치 표로 회차 시각의 대상을 판정한다. 값 build의 대상은 이용권 view이므로 둘을 함께 세운다."""
-    _enable(services, supplier_party_id)
+def _became_target_at(
+    services: PipelineServices, workspace_id: int, at: datetime
+) -> None:
+    """그 계정의 사업장을 그 시각에 등록한 것으로 옮긴다. view의 `target_since`가 그 시각 뒤가 된다."""
     with services.connection.transaction(), services.connection.cursor() as cursor:
-        cursor.execute("insert into app.principal default values returning principal_id")
-        principal = cursor.fetchone()
         cursor.execute(
-            "insert into app.workspace (name) values ('값 지연 시험') returning workspace_id"
-        )
-        workspace = cursor.fetchone()
-        assert principal is not None and workspace is not None
-        cursor.execute(
-            """
-            insert into app.learned_pick_enablement
-              (workspace_id, supplier_party_id, enabled_at, enabled_by_principal_id)
-            values (%s, %s, %s, %s)
-            """,
-            (workspace[0], supplier_party_id, ENABLED_AT, principal[0]),
+            "update app.registered_business set registered_at = %s where workspace_id = %s",
+            (at, workspace_id),
         )
 
 
@@ -80,10 +65,8 @@ def store(
 
 @pytest.fixture
 def clean_switch(pipeline_services: PipelineServices) -> Iterator[None]:
-    _disable_all(pipeline_services)
     _end_all_passes(pipeline_services)
     yield
-    _disable_all(pipeline_services)
     _end_all_passes(pipeline_services)
 
 
@@ -119,7 +102,9 @@ def test_켜진_업체가_있는데_회차가_새_발행을_반영하지_않았�
     assert _lag(pipeline_services) == []
 
 
-def _replay로_돌린다(services: PipelineServices, publication_id: str, activated_at: datetime) -> None:
+def _replay로_돌린다(
+    services: PipelineServices, publication_id: str, activated_at: datetime
+) -> None:
     """발행 하나를 replay 발행으로 바꾼다. replay는 시작 시각을 발행 시각으로 남긴다(#391) — 그 모양을 시각으로 흉내 낸다."""
     with services.connection.transaction(), services.connection.cursor() as cursor:
         cursor.execute(
@@ -165,6 +150,36 @@ def test_회차_직전_시각이_찍힌_replay_발행은_기대하지_않고_실
     _replay로_돌린다(pipeline_services, replay_id, slot - timedelta(hours=9))
     ((_, expected_publication, *_),) = _lag(pipeline_services)
     assert expected_publication == replay_id
+
+
+def test_스위치_없이_이용권만_받은_업체가_값_build에_빠졌으면_울리고_회차_뒤에_생긴_대상은_다음_회차의_몫이다(
+    pipeline_services: PipelineServices,
+    store: PsycopgLearnedPickStore,
+    clean_switch: None,
+) -> None:
+    _, _, party_id = _attempt(pipeline_services, _publish(pipeline_services))
+    _import_model(pipeline_services, store)
+    _enable_at(pipeline_services, party_id)
+    _build_values(pipeline_services, store)
+    assert _lag(pipeline_services) == []
+
+    # 같은 발행·같은 모형인데 회차 전에 이용권을 받은 업체가 하나 더 생겼고(스위치 줄 없음), 활성 build는 그 업체를 받지 않았다.
+    _new_party(pipeline_services, "6000000628")
+    workspace_id = _grant(pipeline_services, "6000000628")
+    assert len(_lag(pipeline_services)) == 1
+
+    # 그 대상이 회차(17:10 KST) 뒤에 생겼다면 아직 놓친 것이 아니다.
+    _became_target_at(
+        pipeline_services, workspace_id, datetime(2027, 6, 1, 9, 0, tzinfo=UTC)
+    )
+    assert _lag(pipeline_services) == []
+
+    _became_target_at(
+        pipeline_services, workspace_id, datetime(2027, 6, 1, 7, 0, tzinfo=UTC)
+    )
+    assert len(_lag(pipeline_services)) == 1
+    _build_values(pipeline_services, store)
+    assert _lag(pipeline_services) == []
 
 
 def test_회차_시각에_켜진_업체가_없으면_울리지_않는다(

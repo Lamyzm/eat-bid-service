@@ -29,7 +29,6 @@ import type { OperatorCustomerReader } from "../modules/account/application/oper
 import type { OperatorRecentFirmStore } from "../modules/procurement/application/operator-recent-firm-store";
 import type { LearnedPickReader } from "../modules/procurement/application/learned-pick-reader";
 import type { LearnedPickDesignationStore } from "../modules/procurement/application/learned-pick-designation-store";
-import type { LearnedPickSwitchStore } from "../modules/procurement/application/learned-pick-switch-store";
 import { createAuthInstance, type AuthInstance } from "../platform/auth/auth-instance";
 import { createAuthTransportMount } from "../platform/auth/auth-transport";
 import { createBetterAuthSessionAuthenticator } from "../platform/auth/better-auth-session-authenticator";
@@ -87,7 +86,6 @@ export interface CreateAppOptions {
   readonly operatorCustomerReader?: OperatorCustomerReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly learnedPickReader?: LearnedPickReader;
-  readonly learnedPickSwitchStore?: LearnedPickSwitchStore;
   readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
   /**
    * 실제 provider 대신 주체만 주입하는 자리다. 테스트가 Google 네트워크를 부르지 않게 하되, production
@@ -233,7 +231,6 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
         operatorCustomerReader: options.operatorCustomerReader,
         operatorRecentFirmStore: options.operatorRecentFirmStore,
         learnedPickReader: options.learnedPickReader,
-        learnedPickSwitchStore: options.learnedPickSwitchStore,
         learnedPickDesignationStore: options.learnedPickDesignationStore,
         connection,
         sessionAuthenticator,

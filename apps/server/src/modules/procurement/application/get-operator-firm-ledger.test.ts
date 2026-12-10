@@ -93,8 +93,8 @@ function harness(options: {
     },
     findByOrganization: async () => [],
     organizationExists: async () => true,
-    listEnablements: async () => {
-      throw new Error("운영자 장부는 켜짐 이력을 읽지 않는다");
+    listPassPeriods: async () => {
+      throw new Error("운영자 장부는 이용권 기간을 읽지 않는다");
     },
   };
   const learned: LearnedPickReader = {

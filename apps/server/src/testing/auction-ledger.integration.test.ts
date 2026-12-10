@@ -8,11 +8,13 @@ import { Effect } from "effect";
 
 import { DrizzleAccountRepository, type AccountDatabase } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
 import { DrizzleRegisteredBusinessReader } from "../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
+import { AccountLearnedFirmReader } from "../modules/procurement/application/account-learned-firm";
 import { GetAuctionLedger, type AuctionLedgerScope } from "../modules/procurement/application/get-auction-ledger";
 import { kstMonth } from "../modules/procurement/domain/kst-month";
 import { DrizzleAuctionLedgerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-auction-ledger-reader";
 import { DrizzleLearnedPickReader } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
-import { DrizzleLearnedPickSwitchStore } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-switch-store";
+import { DrizzleLearnedPickDesignationStore } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-designation-store";
+import { DrizzleNumberLinkStore } from "../modules/procurement/infrastructure/drizzle/drizzle-number-link-store";
 import { toAuctionLedgerResponse } from "../modules/procurement/presentation/http/auction-ledger.presenter";
 import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { auctionLedgerV1ResponseSchema } from "@eatbid/contracts";
@@ -103,21 +105,24 @@ const ledgerDatabase = disposableDatabase({
   },
 });
 
+/** 값 받는 업체는 오늘 값 판정과 같은 읽기로 정한다(서버 조립과 같다). */
+const valueFirms = () => new AccountLearnedFirmReader(
+  new DrizzleRegisteredBusinessReader(),
+  new DrizzleNumberLinkStore(),
+  new DrizzleLearnedPickDesignationStore(),
+);
+
 describe("공고 장부 PostgreSQL 읽기", () => {
   test("같은 공고를 사업장별·기관별 두 경로로 읽어도 같은 줄이고, 낙찰은 하한 위 최저 투찰이다", async () => {
-    await ledgerDatabase.withDatabase(async ({ api }) => {
+    await ledgerDatabase.withDatabase(async ({ api, owner }) => {
       const database = drizzle({ client: api });
       const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
       const { workspace, principalId } = await account.initializeAccount({ subject: "ledger-307", workspaceName: "장부 워크스페이스" });
       const registered = await account.registerBusiness({ workspaceId: workspace.workspaceId, principalId, businessNumber: myBusinessNumber });
-      const writer = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
-      // 9월 1일(UTC)에 켰다 — 9월 개찰 공고가 이용권 안이다.
-      await writer.run((transaction) => new DrizzleLearnedPickSwitchStore().enable(transaction, {
-        workspaceId: workspace.workspaceId,
-        supplierPartyId: MY_SUPPLIER_PARTY_ID,
-        actorPrincipalId: principalId,
-        at: Temporal.Instant.from("2026-09-01T00:00:00Z"),
-      }));
+      // 9월 1일(UTC)부터 이용권만 있다 — 옛 스위치 줄 없이도 9월 개찰 공고가 이용권 안이다(ADR 0090 결정 10).
+      await owner`
+        insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_at)
+        values (${workspace.workspaceId}, '2026-09-01T00:00:00Z', '2027-01-01T00:00:00Z', 'pilot', now())`;
 
       const snapshot = createUnitOfWork({
         transaction: (work) => database.transaction((transaction) => work(transaction), { isolationLevel: "repeatable read", accessMode: "read only" }),
@@ -127,6 +132,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         new DrizzleRegisteredBusinessReader(),
         new DrizzleAuctionLedgerReader(),
         new DrizzleLearnedPickReader(database),
+        valueFirms(),
         fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
       );
       const read = (scope: AuctionLedgerScope) => Effect.runPromise(useCase.execute({ workspaceId: workspace.workspaceId, scope }));
@@ -187,6 +193,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         new DrizzleRegisteredBusinessReader(),
         new DrizzleAuctionLedgerReader(),
         new DrizzleLearnedPickReader(database),
+        valueFirms(),
         fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
       );
       const ledger = await Effect.runPromise(useCase.execute({
@@ -207,18 +214,29 @@ describe("공고 장부 PostgreSQL 읽기", () => {
     });
   }, 240_000);
 
-  test("켜짐 이력이 없는 워크스페이스는 값이 있어도 이용권 밖이고 없는 기관은 실패로 닫는다", async () => {
-    await ledgerDatabase.withDatabase(async ({ api }) => {
+  test("살아 있는 이용권이 없는 워크스페이스는 옛 스위치가 켜져 있어도 이용권 밖이고 없는 기관은 실패로 닫는다", async () => {
+    await ledgerDatabase.withDatabase(async ({ api, owner }) => {
       const database = drizzle({ client: api });
       const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
       const { workspace, principalId } = await account.initializeAccount({ subject: "ledger-307-off", workspaceName: "꺼진 워크스페이스" });
       await account.registerBusiness({ workspaceId: workspace.workspaceId, principalId, businessNumber: myBusinessNumber });
+      // 취소한 이용권, 해지로 비운 이용권(시작 = 끝), 옛 스위치 줄은 모두 장부의 이용권이 아니다.
+      await owner`
+        insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_at, canceled_at, canceled_by_principal_id)
+        values (${workspace.workspaceId}, '2026-09-01T00:00:00Z', '2026-12-01T00:00:00Z', 'pilot', now(), now(), ${principalId})`;
+      await owner`
+        insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_at)
+        values (${workspace.workspaceId}, '2026-09-10T00:00:00Z', '2026-09-10T00:00:00Z', 'pilot', now())`;
+      await owner`
+        insert into app.learned_pick_enablement (workspace_id, supplier_party_id, enabled_at, enabled_by_principal_id)
+        values (${workspace.workspaceId}, ${MY_SUPPLIER_PARTY_ID}, '2026-09-01T00:00:00Z', ${principalId})`;
       const snapshot = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
       const useCase = new GetAuctionLedger(
         snapshot,
         new DrizzleRegisteredBusinessReader(),
         new DrizzleAuctionLedgerReader(),
         new DrizzleLearnedPickReader(database),
+        valueFirms(),
         fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
       );
       const ledger = await Effect.runPromise(useCase.execute({
@@ -239,7 +257,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
     });
   }, 240_000);
 
-  test("켜짐 이력이 없어도 이용권 전 값을 물으면 개찰 달보다 먼저 학습한 모형의 값을 근거와 함께 따로 싣는다", async () => {
+  test("이용권이 없어도 이용권 전 값을 물으면 개찰 달보다 먼저 학습한 모형의 값을 근거와 함께 따로 싣는다", async () => {
     await ledgerDatabase.withDatabase(async ({ api }) => {
       const database = drizzle({ client: api });
       const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
@@ -252,6 +270,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         new DrizzleRegisteredBusinessReader(),
         new DrizzleAuctionLedgerReader(),
         new DrizzleLearnedPickReader(database),
+        valueFirms(),
         fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
       );
       const ledger = await Effect.runPromise(useCase.execute({
