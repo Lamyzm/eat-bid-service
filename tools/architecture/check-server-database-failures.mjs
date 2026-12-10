@@ -1,4 +1,7 @@
-/** @module 책임: 서버 production 코드가 PostgreSQL 오류 코드(SQLSTATE)를 분류기 밖에서 직접 비교하지 않는지 검사해 DB 실패 판정을 한곳에 묶는다. */
+/**
+ * @module 책임: 서버 production 코드의 DB 실패 판정과 트랜잭션 수명이 정해진 한 길로만 흐르는지 검사한다 — SQLSTATE는
+ * 분류기에서만 읽고, 트랜잭션은 drizzle `transaction()`으로만 연다.
+ */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +31,14 @@ export const GUARDED_SQLSTATES = new Set([
   "22001", "22P02",
 ]);
 
+/**
+ * 손으로 트랜잭션을 여닫는 길이다. postgres.js `begin`·`reserve`나 날 SQL `begin`은 닫는 책임을 호출자에게 넘겨, 예외 한 번에
+ * 연결이 트랜잭션을 연 채 풀로 돌아간다. 그 연결을 받은 다음 요청의 쓰기는 savepoint로 들어가 성공한 채 사라진다
+ * (2026-09-17 조용한 롤백). drizzle `transaction()`은 콜백이 끝나면 커밋·롤백을 스스로 하므로 그것만 쓴다.
+ */
+const MANUAL_TRANSACTION_METHODS = new Set(["begin", "reserve"]);
+const MANUAL_TRANSACTION_SQL = /^\s*(?:begin|start\s+transaction|commit|rollback|savepoint|release\s+savepoint)\b/iu;
+
 const SOURCE_FILE = /\.[cm]?ts$/u;
 const TEST_FILE = /\.(?:test|spec)\.[cm]?ts$/u;
 const compare = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
@@ -46,6 +57,15 @@ function sourceFiles(directory) {
     .sort(compare);
 }
 
+function manualTransaction(sourceFile, repositoryPath, node, what) {
+  return {
+    path: repositoryPath,
+    line: sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1,
+    rule: "manual-transaction",
+    reason: `${what}로 트랜잭션을 손으로 연다. 예외 한 번에 연결이 트랜잭션을 연 채 풀로 돌아가 다음 요청의 쓰기가 조용히 사라지므로 drizzle transaction() 콜백만 쓴다.`,
+  };
+}
+
 function literalFindings(repositoryPath, source) {
   const sourceFile = ts.createSourceFile(repositoryPath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const findings = [];
@@ -57,6 +77,14 @@ function literalFindings(repositoryPath, source) {
         rule: "sqlstate-outside-classifier",
         reason: `SQLSTATE "${node.text}"를 분류기 밖에서 쓴다. ${CLASSIFIER_PATH}의 classifyPostgresFailure·isKnownUniqueViolation으로 판정해 감싼 오류(cause)와 드라이버 연결 실패를 같은 규칙으로 본다.`,
       });
+    }
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
+      && MANUAL_TRANSACTION_METHODS.has(node.expression.name.text)) {
+      findings.push(manualTransaction(sourceFile, repositoryPath, node, `.${node.expression.name.text}()`));
+    }
+    if (ts.isTaggedTemplateExpression(node)) {
+      const head = ts.isNoSubstitutionTemplateLiteral(node.template) ? node.template.text : node.template.head.text;
+      if (MANUAL_TRANSACTION_SQL.test(head)) findings.push(manualTransaction(sourceFile, repositoryPath, node, head.trim().split(/\s+/u)[0]));
     }
     ts.forEachChild(node, visit);
   };
@@ -80,12 +108,12 @@ export function inspectServerDatabaseFailures({ repoRoot: root, sourceRoot = "ap
 function main() {
   const report = inspectServerDatabaseFailures({ repoRoot });
   if (report.findings.length) {
-    console.error("서버 DB 실패 판정 검사가 실패했습니다:");
+    console.error("서버 DB 실패 판정·트랜잭션 검사가 실패했습니다:");
     for (const item of report.findings) console.error(`- ${item.path}:${item.line} [${item.rule}] ${item.reason}`);
     process.exitCode = 1;
     return;
   }
-  console.log(`서버 DB 실패 판정 검사가 통과했습니다. 서버 파일 ${report.inspectedCount}개`);
+  console.log(`서버 DB 실패 판정·트랜잭션 검사가 통과했습니다. 서버 파일 ${report.inspectedCount}개`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

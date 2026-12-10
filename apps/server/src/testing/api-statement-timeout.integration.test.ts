@@ -26,6 +26,42 @@ describe("API DB 연결 질의 시간 제한(#337)", () => {
     });
   }, 180_000);
 
+  test("API 연결은 쉬는 트랜잭션을 16초, 잠금 대기를 5초에 끊는다(#571)", async () => {
+    await timeoutDatabase.withDatabase(async ({ apiUrl }) => {
+      const managed = createManagedDatabase(apiUrl);
+      try {
+        const [row] = await managed.client`
+          select current_setting('idle_in_transaction_session_timeout') as idle,
+                 current_setting('lock_timeout') as lock`;
+        expect(row).toEqual({ idle: "16s", lock: "5s" });
+      } finally {
+        await managed.onApplicationShutdown();
+      }
+    });
+  }, 180_000);
+
+  test("트랜잭션을 연 채 쉬는 연결은 PostgreSQL이 끊어 다음 질의가 그 안에서 조용히 성공하지 않는다(#571)", async () => {
+    await timeoutDatabase.withDatabase(async ({ apiUrl }) => {
+      const managed = createManagedDatabase(apiUrl);
+      try {
+        // 16초를 기다리지 않고 같은 설정이 연결을 끝내는지만 짧은 한도로 확인한다.
+        const outcome = await managed.client
+          .begin(async (tx) => {
+            await tx`set local idle_in_transaction_session_timeout = '100ms'`;
+            await Bun.sleep(600);
+            await tx`select 1`;
+          })
+          .then(
+            () => "끝남",
+            (error: { code?: string }) => error.code ?? "코드 없음",
+          );
+        expect(outcome).not.toBe("끝남");
+      } finally {
+        await managed.onApplicationShutdown();
+      }
+    });
+  }, 180_000);
+
   test("제한을 넘는 질의는 조용히 기다리지 않고 취소 오류(57014)로 끝난다", async () => {
     await timeoutDatabase.withDatabase(async ({ apiUrl }) => {
       const managed = createManagedDatabase(apiUrl);

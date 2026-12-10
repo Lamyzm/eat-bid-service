@@ -19,6 +19,23 @@ import { seconds, toMilliseconds } from "@eatbid/domain";
  */
 export const apiStatementTimeout = seconds(16);
 
+/**
+ * 트랜잭션을 연 채 아무 질의도 보내지 않는 연결을 DB가 끊는 시간이다(#571).
+ *
+ * 읽기 경로가 트랜잭션을 닫지 않고 연결을 풀에 돌려주면 다음 요청의 쓰기가 그 안에 savepoint로 들어가 성공한 채 행만
+ * 사라진다(2026-09-17 정시 수집 22시간 중단). 서버의 트랜잭션은 질의 사이에 네트워크를 기다리지 않으므로, 질의 시간 제한과
+ * 같은 길이를 넘겨 쉬는 트랜잭션은 놓친 것으로 보고 PostgreSQL이 연결째 끝내게 한다.
+ */
+export const apiIdleInTransactionTimeout = seconds(16);
+
+/**
+ * 잠금 하나를 기다리는 최대 시간이다(#571).
+ *
+ * 마이그레이션·백업이 테이블 잠금을 쥐면 그 뒤의 읽기는 질의 시간 제한 16초를 꽉 채워 기다리고 풀이 바닥난다. 질의 제한보다
+ * 짧게 두어 잠금 대기는 55P03(충돌)로 먼저 끝나 503이 아니라 다시 시도할 수 있는 오류로 보이게 한다.
+ */
+export const apiLockTimeout = seconds(5);
+
 export class ManagedDatabase implements OnApplicationShutdown {
   readonly client: ReturnType<typeof postgres>;
   readonly database: ReturnType<typeof drizzle>;
@@ -29,6 +46,8 @@ export class ManagedDatabase implements OnApplicationShutdown {
       connection: {
         application_name: "eatbid-api",
         statement_timeout: toMilliseconds(apiStatementTimeout),
+        idle_in_transaction_session_timeout: toMilliseconds(apiIdleInTransactionTimeout),
+        lock_timeout: toMilliseconds(apiLockTimeout),
       },
     });
     this.database = drizzle({ client: this.client });

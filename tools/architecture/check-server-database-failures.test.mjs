@@ -46,6 +46,27 @@ test("분류기 파일과 시험 파일, 목록에 없는 다섯 자리 문자�
   assert.deepEqual(report.findings, []);
 });
 
+test("postgres.js begin·reserve와 날 SQL begin·savepoint로 트랜잭션을 손으로 열면 거부한다", () => {
+  const report = inspect({
+    "modules/a.ts": "export const a = (sql: any) => sql.begin(async (tx: any) => tx`select 1`);\n",
+    "modules/b.ts": "export const b = async (sql: any) => { const c = await sql.reserve(); return c; };\n",
+    "modules/c.ts": "export const c = (sql: any) => sql`BEGIN`;\nexport const d = (sql: any, n: string) => sql`savepoint ${n}`;\n",
+  });
+  assert.deepEqual(report.findings.map((item) => [item.path.split("/").pop(), item.rule, item.line]), [
+    ["a.ts", "manual-transaction", 1],
+    ["b.ts", "manual-transaction", 1],
+    ["c.ts", "manual-transaction", 1],
+    ["c.ts", "manual-transaction", 2],
+  ]);
+});
+
+test("drizzle transaction 콜백과 begin으로 시작하지 않는 SQL은 통과한다", () => {
+  const report = inspect({
+    "modules/a.ts": "export const a = (db: any, sql: any) => db.transaction(async (tx: any) => tx.execute(sql`select begin_at from t`));\n",
+  });
+  assert.deepEqual(report.findings, []);
+});
+
 test("지금 저장소의 서버 코드는 분류기 밖에서 SQLSTATE를 쓰지 않는다", () => {
   assert.deepEqual(inspectServerDatabaseFailures({ repoRoot: repositoryRoot }).findings, []);
 });
