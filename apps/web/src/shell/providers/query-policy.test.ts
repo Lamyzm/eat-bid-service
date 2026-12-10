@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { MutationObserver, dehydrate } from '@tanstack/react-query';
 
+import { shouldRetryRead } from '@/shared/lib/request-failure';
+
 import {
   createQueryClient,
   createQueryClientResolver,
@@ -9,22 +11,22 @@ import {
 import { shouldMountQueryDevtools } from './query-provider';
 
 function recordingPorts() {
-  const notifications: string[] = [];
   const reports: unknown[] = [];
-  const ports: QueryClientPorts = {
-    notify: (messageId) => notifications.push(messageId),
-    report: (error) => reports.push(error)
-  };
-  return { notifications, reports, ports };
+  const ports: QueryClientPorts = { report: (error) => reports.push(error) };
+  return { reports, ports };
+}
+
+function failure(status: number): Error & { status: number } {
+  return Object.assign(new Error(`HTTP ${status}`), { name: 'HttpProblemError', status });
 }
 
 async function rejectQuery(
   client: ReturnType<typeof createQueryClient>,
   key: string,
   error: unknown,
-  errorPresentation: 'toast' | 'inline' | 'silent',
-  errorMessageId?: string
+  cached = false
 ) {
+  if (cached) client.setQueryData([key], '이미 보이는 값');
   await client
     .fetchQuery({
       queryKey: [key],
@@ -32,63 +34,55 @@ async function rejectQuery(
         throw error;
       },
       retry: false,
-      meta: { errorPresentation, errorMessageId }
+      staleTime: 0
     })
     .catch(() => undefined);
 }
 
 describe('전역 Query와 Mutation 정책', () => {
-  test('toast Query와 Mutation 실패는 notifier와 telemetry를 각각 한 번 호출한다', async () => {
-    const { notifications, reports, ports } = recordingPorts();
+  test('첫 읽기와 배경 다시 읽기의 실패를 모두 보고한다', async () => {
+    const { reports, ports } = recordingPorts();
     const client = createQueryClient(ports);
-    const queryError = new Error('조회 실패');
-    const mutationError = new Error('저장 실패');
+    const first = failure(503);
+    const background = Object.assign(new Error('fetch failed'), { name: 'NetworkError' });
 
-    await rejectQuery(client, 'toast-query', queryError, 'toast', 'auction.load-failed');
+    await rejectQuery(client, 'first-read', first);
+    await rejectQuery(client, 'background-read', background, true);
+
+    expect(reports).toEqual([first, background]);
+  });
+
+  test('취소와 세션 없음은 보고하지 않는다', async () => {
+    const { reports, ports } = recordingPorts();
+    const client = createQueryClient(ports);
+
+    await rejectQuery(client, 'aborted', new DOMException('요청 취소', 'AbortError'), true);
+    await rejectQuery(client, 'signed-out', failure(401), true);
+
+    expect(reports).toEqual([]);
+  });
+
+  test('쓰기 실패는 보고만 하고 알림은 누른 자리에 맡긴다', async () => {
+    const { reports, ports } = recordingPorts();
+    const client = createQueryClient(ports);
+    const error = failure(500);
     const mutation = new MutationObserver(client, {
-      mutationKey: ['toast-mutation'],
+      mutationKey: ['save'],
       mutationFn: async () => {
-        throw mutationError;
-      },
-      retry: false,
-      meta: {
-        errorPresentation: 'toast',
-        errorMessageId: 'auction.save-failed'
+        throw error;
       }
     });
+
     await mutation.mutate().catch(() => undefined);
 
-    expect(notifications).toEqual(['auction.load-failed', 'auction.save-failed']);
-    expect(reports).toEqual([queryError, mutationError]);
+    expect(reports).toEqual([error]);
   });
 
-  test('inline과 silent 실패는 toast하지 않지만 telemetry에는 보고한다', async () => {
-    const { notifications, reports, ports } = recordingPorts();
-    const client = createQueryClient(ports);
-    const inlineError = new Error('화면 내부 오류');
-    const silentError = new Error('조용한 오류');
+  test('쿼리 재시도는 한 층 정책을 기본값으로 쓰고 쓰기는 다시 보내지 않는다', () => {
+    const defaults = createQueryClient(recordingPorts().ports).getDefaultOptions();
 
-    await rejectQuery(client, 'inline-query', inlineError, 'inline');
-    await rejectQuery(client, 'silent-query', silentError, 'silent');
-
-    expect(notifications).toEqual([]);
-    expect(reports).toEqual([inlineError, silentError]);
-  });
-
-  test('abort 오류는 toast와 telemetry에서 모두 제외한다', async () => {
-    const { notifications, reports, ports } = recordingPorts();
-    const client = createQueryClient(ports);
-
-    await rejectQuery(
-      client,
-      'aborted-query',
-      new DOMException('요청 취소', 'AbortError'),
-      'toast',
-      'auction.load-failed'
-    );
-
-    expect(notifications).toEqual([]);
-    expect(reports).toEqual([]);
+    expect(defaults.queries?.retry).toBe(shouldRetryRead);
+    expect(defaults.mutations?.retry).toBe(false);
   });
 
   test('기본 stale time과 pending dehydration 정책을 보존한다', async () => {
@@ -125,15 +119,13 @@ describe('전역 Query와 Mutation 정책', () => {
     expect(shouldMountQueryDevtools('test')).toBe(false);
   });
 
-  test('Request meta는 표시 정책과 안전한 메시지 ID 이외의 payload를 허용하지 않는다', () => {
+  test('Request meta에는 아무 값도 실을 수 없다', () => {
     const client = createQueryClient(recordingPorts().ports);
     const assertMetaContract = () => {
-      client.setQueryDefaults(['valid-meta'], {
-        meta: { errorPresentation: 'inline', errorMessageId: 'auction.load-failed' }
-      });
+      client.setQueryDefaults(['valid-meta'], { meta: {} });
       client.setQueryDefaults(['invalid-meta'], {
-        // @ts-expect-error 업무 값은 Query meta 계약에 들어갈 수 없다.
-        meta: { errorPresentation: 'silent', bidValue: '99.9' }
+        // @ts-expect-error 업무 값과 표시 갈래는 Query meta 계약에 들어갈 수 없다.
+        meta: { bidValue: '99.9' }
       });
     };
 

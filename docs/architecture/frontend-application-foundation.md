@@ -247,3 +247,8 @@ blocked capability로 남긴다. 첫 executable slice인 `/auctions/[auctionId]`
 
 전체 typecheck/lint/build가 green이 되기 전에는 production-ready라고 표시하지 않는다. 변경 범위의
 focused gate 결과와 건드리지 않아 보고되지 않은 legacy finding 수를 PR evidence에 함께 적는다.
+
+## 8. 가이드 대조 장부
+
+새 프로젝트 가이드의 프론트 배선 규칙(URL 한 곳·시간 상수 한 곳·폼·토스트·요청 시간 예산)을 이 문서의 경계와 대조한 장부는
+[`guide-audit/a2-frontend-wiring.md`](guide-audit/a2-frontend-wiring.md)다(#570). 규칙 한 줄마다 상태·증거·할 일을 적는다.

@@ -2,6 +2,7 @@ import type { NextConfig } from 'next';
 import { withSentryConfig } from '@sentry/nextjs';
 import { createApiRewrites } from './config/api-rewrites';
 import { createSecurityHeaders } from './config/security-headers';
+import { DEVELOPMENT_API_ORIGIN } from './src/api/_transport/api-origin';
 
 // 기반 설정은 plugin wrapper보다 먼저 선언해 framework option의 권위를 한 곳에 둔다.
 const baseConfig: NextConfig = {
@@ -14,7 +15,7 @@ const baseConfig: NextConfig = {
   rewrites: async () =>
     createApiRewrites({
       nodeEnv: process.env.NODE_ENV,
-      apiUrl: process.env.API_URL ?? 'http://localhost:4400'
+      apiUrl: process.env.API_URL ?? DEVELOPMENT_API_ORIGIN
     }),
   // 보안 머리는 화면·정적 파일·metadata 응답 모두에 붙인다(#486). `/api/**`는 Nest가 자기 머리를 붙인다.
   headers: async () => [
