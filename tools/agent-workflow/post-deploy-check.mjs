@@ -63,6 +63,8 @@ export function extractHostUrls(path, body) {
 export function judgeHosts({ origin, bodies, seen = {} }) {
   const expected = new URL(origin);
   const failures = [];
+  // 다른 호스트를 가리킨 줄이 있었는지. 못 읽은 자리(리다이렉트·장애)와 원인이 달라 이유 문장의 안내를 가른다.
+  let wrongHost = false;
   for (const source of HOST_SOURCES) {
     const body = bodies[source.path];
     if (body === undefined) {
@@ -84,13 +86,14 @@ export function judgeHosts({ origin, bodies, seen = {} }) {
         continue;
       }
       if (actual.host !== expected.host || actual.protocol !== expected.protocol) {
+        wrongHost = true;
         wrong.push(`${expected.protocol}//${expected.host}가 아닌 ${url}`);
       }
     }
     for (const line of wrong.slice(0, MAX_LISTED_URLS)) failures.push(`${source.label} \`${source.path}\`: ${line}`);
     if (wrong.length > MAX_LISTED_URLS) failures.push(`${source.label} \`${source.path}\`: 외 ${wrong.length - MAX_LISTED_URLS}건`);
   }
-  return { ok: failures.length === 0, failures };
+  return { ok: failures.length === 0, failures, wrongHost };
 }
 
 async function readBody(origin, path, fetchImpl) {
@@ -232,7 +235,7 @@ export async function runPostDeployCheck({
     ? { outcome: "ok", reason: "반영 확인, 주요 화면·API가 예산 안에 응답하고 정본·사이트맵 주소가 공개 주소를 가리킨다.", failures: [] }
     : {
       outcome: "fail",
-      reason: `반영은 됐지만 주요 화면·API 응답이나 정본·사이트맵 주소가 기대와 다르다.${hosts.ok ? "" : " 주소의 호스트가 틀렸으면 이 배포의 web 빌드 인자 `NEXT_PUBLIC_APP_URL`(SITE_URL·metadataBase의 원천)을 본다."}`,
+      reason: `반영은 됐지만 주요 화면·API 응답이나 정본·사이트맵 주소가 기대와 다르다.${hosts.wrongHost ? " 다른 호스트를 가리키는 주소가 있으니 이 배포의 web 빌드 환경 변수 `NEXT_PUBLIC_APP_URL`(SITE_URL·metadataBase의 원천, 없으면 https://eatbid.net)을 본다." : ""}`,
       failures,
     };
 }

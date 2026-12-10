@@ -132,7 +132,7 @@ test("사이트맵·robots·정본·공유 주소에서 호스트를 단언할 �
 
 test("정본·사이트맵 주소가 다른 호스트를 가리키면 200이어도 실패다", () => {
   const ok = judgeHosts({ origin: ORIGIN, bodies: { "/sitemap.xml": SITEMAP, "/robots.txt": ROBOTS, "/login": LOGIN } });
-  assert.deepEqual(ok, { ok: true, failures: [] });
+  assert.deepEqual(ok, { ok: true, failures: [], wrongHost: false });
 
   const wrong = judgeHosts({
     origin: ORIGIN,
@@ -175,7 +175,8 @@ test("사이트맵이 리다이렉트로 답하면 그 코드와 행선지를 �
   });
   assert.equal(result.outcome, "fail");
   assert.match(result.failures[0], /200 본문을 읽지 못했다\(본 응답: 308 → \/sitemap, 308 → \/sitemap, 308 → \/sitemap\)/u);
-  assert.match(result.reason, /NEXT_PUBLIC_APP_URL/u);
+  // 리다이렉트는 호스트 설정 문제가 아니므로 빌드 환경 변수를 보라고 하지 않는다.
+  assert.doesNotMatch(result.reason, /NEXT_PUBLIC_APP_URL/u);
 });
 
 test("반영 뒤 사이트맵이 다른 호스트를 가리키면 배포 후 확인이 실패한다", async () => {
@@ -188,4 +189,5 @@ test("반영 뒤 사이트맵이 다른 호스트를 가리키면 배포 후 확
   assert.equal(result.outcome, "fail");
   assert.equal(result.failures.length, 2);
   assert.match(result.failures[0], /^사이트맵 주소/u);
+  assert.match(result.reason, /NEXT_PUBLIC_APP_URL/u);
 });
