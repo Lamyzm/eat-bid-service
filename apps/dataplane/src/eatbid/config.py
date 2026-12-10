@@ -105,6 +105,13 @@ class ApplicationSettings(BaseSettings):
     heartbeat_url: SecretStr | None = Field(
         None, validation_alias="EATBID_HEARTBEAT_URL", repr=False
     )
+    # 감시 회차가 로그 경보(monitoring/logs.py)를 위해 OpenObserve 검색 API에 쓰는 자격이다. 둘 다 있어야 로그 규칙을
+    # 돌리고, 하나라도 비면 로그 규칙을 아예 평가하지 않는다 — 수집 파드는 이 값 없이 뜬다. OpenObserve OSS에는 읽기 전용
+    # 역할이 없어 fluent-bit과 같은 계정을 쓴다(#541).
+    openobserve_user: str | None = Field(None, validation_alias="EATBID_O2_USER")
+    openobserve_password: SecretStr | None = Field(
+        None, validation_alias="EATBID_O2_PASSWORD", repr=False
+    )
 
     # 운영 알림(새 고객·아침 한 통)의 링크가 가리키는 공개 web 주소다(ADR 0089 결정 10). 감시만 쓰며, 비어 있으면 링크 줄 없이 보낸다 — 링크가
     # 없다고 알림을 막으면 새 고객을 모르는 쪽이 더 나쁘다.
