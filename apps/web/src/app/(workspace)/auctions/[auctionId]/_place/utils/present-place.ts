@@ -96,7 +96,7 @@ export function presentPlace(input: {
                 ? `${input.winning}%`
                 : `${input.winning}% · ${input.winnerName}`
           },
-    // 값이 없는 사업장은 그림에 줄을 두지 않는다. 까닭(입금 확인 전·계산 전)은 위 사업장 값 판이 말한다.
+    // 값이 없는 사업장은 그림에 줄을 두지 않는다. 까닭(이용권 없음·계산 전)은 위 사업장 값 판이 말한다.
     groups: raw
       .filter((group) => group.marks.length > 0)
       .map((group) => ({
