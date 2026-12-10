@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { bidValueFact, matchBusiness, sessionFact } from './server-facts';
+import { bidValueFact, compatibilityFact, matchBusiness, sessionFact } from './server-facts';
 
 const ACCOUNT = { displayName: '시험 계정', maskedEmail: 't***@example.com' };
 const BUSINESSES = {
@@ -47,5 +47,18 @@ describe('공고 값 사실', () => {
     expect(bidValueFact({ status: 403, body: null })).toEqual({ kind: 'forbidden' });
     expect(bidValueFact({ status: 404, body: { status: 404, code: 'NOT_FOUND' } })).toEqual({ kind: 'unavailable' });
     expect(bidValueFact({ status: 0, body: null })).toEqual({ kind: 'unavailable' });
+  });
+});
+
+describe('확장 버전 사실', () => {
+  test('서버가 update-required라고 분명히 답한 때만 막는다', () => {
+    expect(compatibilityFact({ status: 200, body: { verdict: 'update-required', minimumVersion: '0.2.0' } })).toEqual({ kind: 'update-required' });
+    expect(compatibilityFact({ status: 200, body: { verdict: 'supported', minimumVersion: '0.2.0' } })).toEqual({ kind: 'supported' });
+  });
+
+  test('끊김·옛 서버의 404·모르는 모양은 막지 않는다', () => {
+    expect(compatibilityFact({ status: 0, body: null })).toEqual({ kind: 'supported' });
+    expect(compatibilityFact({ status: 404, body: { code: 'NOT_FOUND' } })).toEqual({ kind: 'supported' });
+    expect(compatibilityFact({ status: 200, body: { verdict: 'blocked' } })).toEqual({ kind: 'supported' });
   });
 });

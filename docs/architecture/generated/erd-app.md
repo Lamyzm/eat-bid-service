@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261209163642_learned_pick_value_target/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261209194005_value_check_replay/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20261209163642_learned_pick_value_target`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 34개.
+Drizzle 마이그레이션 `20261209194005_value_check_replay`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 35개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -256,6 +256,16 @@ erDiagram
         timestamptz ends_at
         timestamptz created_at
     }
+    value_check_target {
+        bigint value_check_target_id PK
+        char_10 business_number
+        bigint supplier_party_id
+        text reason
+        timestamptz added_at
+        bigint added_by_principal_id FK
+        timestamptz removed_at
+        bigint removed_by_principal_id FK
+    }
     workspace {
         bigint workspace_id PK
         text name
@@ -334,6 +344,8 @@ erDiagram
     principal ||--o{ registered_business : "registered_by_principal_id"
     principal ||--o{ registered_business_eligibility_area : "set_by_principal_id"
     principal ||--o{ registered_business_location : "updated_by_principal_id"
+    principal ||--o{ value_check_target : "added_by_principal_id"
+    principal ||--o{ value_check_target : "removed_by_principal_id"
     principal ||--o{ workspace_contact_phone : "updated_by_principal_id"
     principal ||--o{ workspace_filter_combination : "created_by_principal_id"
     principal ||--o{ workspace_membership : "principal_id"

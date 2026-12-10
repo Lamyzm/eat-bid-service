@@ -2,8 +2,7 @@
  * @module 책임: 위 머리 한 줄(로고·메뉴 넷·계정 자리)의 배치와 높이를 소유한다. 본문과 같은 폭·여백 안에 서서 로고의 왼쪽 끝과
  * 화면 제목의 왼쪽 끝이 같은 세로줄에 선다.
  */
-import Link from 'next/link';
-
+import { BrandLink } from './brand-link';
 import { LinkNav } from './main-menu';
 import { mainMenu, operatorMenu } from './nav-config';
 
@@ -33,14 +32,7 @@ export function TopBar({ account, operatorGate }: TopBarProps) {
         data-slot='workspace-header-inner'
         className='flex h-full items-center gap-8.5 px-4 sm:px-8'
       >
-        <Link
-          href='/'
-          aria-label='eatbid 처음으로'
-          className='pressable flex shrink-0 items-center gap-2 text-title font-extrabold tracking-tight text-ink-1'
-        >
-          <span aria-hidden className='size-6.5 rounded-chip bg-brand' />
-          eatbid
-        </Link>
+        <BrandLink />
         <div className='flex min-w-0 items-center overflow-x-auto'>
           <LinkNav label='주 메뉴' items={mainMenu} variant='menu' />
           {operatorGate?.(
