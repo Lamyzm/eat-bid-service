@@ -1,5 +1,5 @@
 /**
- * @module 책임: 운영 고객 한 명 화면과 운영자 업체 둘러보기(넣을 공고·성적의 `?firm=`)로 가는 주소를 만든다. 고객 목록·고객 화면이 같은 주소를 쓴다.
+ * @module 책임: 운영 고객 한 명 화면·수집 관제 모드 상세와 운영자 업체 둘러보기(넣을 공고·성적의 `?firm=`)로 가는 주소를 만든다. 고객 목록·고객 화면이 같은 주소를 쓴다.
  *
  * 주소의 식별자는 계정의 내부 숫자 ID다. 고객 이름은 표시용이라 주소에 넣지 않는다(AGENTS 2, admin-area §3.1).
  */
@@ -26,4 +26,11 @@ export type FirmReviewRoute = `/review?${string}`;
 /** 운영자는 이용권·학습 지정·연결 계정과 상관없이 어느 업체 성적이든 성적 화면 업체 모드로 본다(#403). */
 export function buildFirmReviewRoute(supplierPartyId: string): FirmReviewRoute {
   return `/review?${new URLSearchParams({ firm: supplierPartyId }).toString()}`;
+}
+
+export type CollectionSourceRoute = `/admin/collection/${string}`;
+
+/** 수집 관제 모드 상세로 간다(#576). 주소의 식별자는 `ingest.collection_source`의 숫자 ID다 — 모드 이름은 표시용이다(AGENTS 2). */
+export function buildCollectionSourceRoute(collectionSourceId: string): CollectionSourceRoute {
+  return `/admin/collection/${encodeURIComponent(collectionSourceId)}`;
 }
