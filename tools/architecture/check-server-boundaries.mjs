@@ -1,8 +1,12 @@
-/** @module 책임: 서버 모듈의 application 계층이 공개 wire 타입을 import하지 않는지 검사해 ADR 0045의 presenter 이음매를 CLI 실패로 지킨다. */
+/**
+ * @module 책임: 서버 경계 규칙을 CLI 실패로 지킨다 — application 계층의 공개 wire 타입 import(ADR 0045)와, HTTP 예외에 실은
+ * 오류 code를 전역 필터가 덮어쓰는 자리(#571).
+ */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { inspectProblemCodes } from "./server-boundaries/problem-codes.mjs";
 
 const repoRoot = process.env.SERVER_BOUNDARIES_ROOT
   ? path.resolve(process.env.SERVER_BOUNDARIES_ROOT)
@@ -91,13 +95,17 @@ export function inspectServerBoundaries({ repoRoot: root, sourceRoot = "apps/ser
 
 function main() {
   const report = inspectServerBoundaries({ repoRoot });
-  if (report.findings.length) {
+  const problems = inspectProblemCodes({ repoRoot });
+  const findings = [...report.findings, ...problems.findings];
+  if (findings.length) {
     console.error("Server module 경계 검사가 실패했습니다:");
-    for (const item of report.findings) console.error(`- ${item.path}:${item.line} [${item.rule}] ${item.reason}`);
+    for (const item of findings) console.error(`- ${item.path}:${item.line} [${item.rule}] ${item.reason}`);
     process.exitCode = 1;
     return;
   }
-  console.log(`Server module 경계 검사가 통과했습니다. application 모듈 ${report.inspectedCount}개`);
+  console.log(
+    `Server module 경계 검사가 통과했습니다. application 모듈 ${report.inspectedCount}개, 오류 code를 본 서버 파일 ${problems.inspectedCount}개`,
+  );
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

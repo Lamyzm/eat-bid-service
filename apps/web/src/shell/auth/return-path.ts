@@ -1,6 +1,8 @@
 /** @module 책임: 로그인 뒤 돌아갈 경로가 같은 앱의 상대 경로인지 판정하고 로그인·복귀 route를 만든다. */
 import type { Route } from 'next';
 
+import { buildAuctionRoute } from '@/routing/auction';
+
 /** 돌아갈 곳이 정해지지 않았거나 값이 안전하지 않을 때의 기본 진입 경로다. */
 export const DEFAULT_RETURN_PATH = '/today';
 
@@ -109,7 +111,7 @@ function knownScreen(pathname: string): KnownScreen | undefined {
   const listed = REDIRECT_TARGETS.find((route) => route === pathname);
   if (listed !== undefined) return listed;
   const auction = AUCTION_DETAIL_PATH.exec(pathname);
-  return auction === null ? undefined : `/auctions/${auction[1]}`;
+  return auction === null ? undefined : buildAuctionRoute({ auctionId: auction[1] });
 }
 
 /** 복귀 대상이 공고 상세인지 말한다. 화면은 이 사실로 링크 문구만 고른다. */
