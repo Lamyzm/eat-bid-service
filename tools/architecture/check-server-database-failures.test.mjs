@@ -60,6 +60,24 @@ test("postgres.js begin·reserve와 날 SQL begin·savepoint로 트랜잭션을 
   ]);
 });
 
+test("요소 접근과 unsafe 날 문자열로 트랜잭션을 열어도 거부한다", () => {
+  const report = inspect({
+    "modules/a.ts": 'export const a = (sql: any) => sql["begin"]("read write", async (tx: any) => tx`select 1`);\n',
+    "modules/b.ts": 'export const b = (sql: any) => sql.unsafe("BEGIN ISOLATION LEVEL SERIALIZABLE");\n',
+  });
+  assert.deepEqual(report.findings.map((item) => [item.path.split("/").pop(), item.rule]), [
+    ["a.ts", "manual-transaction"],
+    ["b.ts", "manual-transaction"],
+  ]);
+});
+
+test("인자를 받는 도메인 reserve·begin 메서드는 트랜잭션 꼴이 아니라 통과한다", () => {
+  const report = inspect({
+    "modules/a.ts": "export const a = (seats: any, id: number) => seats.reserve(id);\nexport const b = (timer: any) => timer.begin('now');\n",
+  });
+  assert.deepEqual(report.findings, []);
+});
+
 test("drizzle transaction 콜백과 begin으로 시작하지 않는 SQL은 통과한다", () => {
   const report = inspect({
     "modules/a.ts": "export const a = (db: any, sql: any) => db.transaction(async (tx: any) => tx.execute(sql`select begin_at from t`));\n",

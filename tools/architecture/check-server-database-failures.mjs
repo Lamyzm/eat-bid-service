@@ -57,6 +57,22 @@ function sourceFiles(directory) {
     .sort(compare);
 }
 
+/**
+ * postgres.js의 손 트랜잭션 호출 꼴만 고른다. `begin`은 마지막 인자가 콜백이고 `reserve`는 인자가 없다. 이름만 보면 시장 자리
+ * `reserve(seat)` 같은 도메인 메서드까지 막혀 다른 작업의 커밋이 서므로 꼴로 좁힌다. `x["begin"](...)`도 같은 꼴로 본다.
+ */
+function manualTransactionMethod(node) {
+  if (!ts.isCallExpression(node)) return null;
+  const callee = node.expression;
+  let name = null;
+  if (ts.isPropertyAccessExpression(callee)) name = callee.name.text;
+  else if (ts.isElementAccessExpression(callee) && ts.isStringLiteralLike(callee.argumentExpression)) name = callee.argumentExpression.text;
+  if (!MANUAL_TRANSACTION_METHODS.has(name)) return null;
+  const last = node.arguments.at(-1);
+  if (name === "begin") return last !== undefined && (ts.isArrowFunction(last) || ts.isFunctionExpression(last)) ? name : null;
+  return node.arguments.length === 0 ? name : null;
+}
+
 function manualTransaction(sourceFile, repositoryPath, node, what) {
   return {
     path: repositoryPath,
@@ -78,9 +94,15 @@ function literalFindings(repositoryPath, source) {
         reason: `SQLSTATE "${node.text}"를 분류기 밖에서 쓴다. ${CLASSIFIER_PATH}의 classifyPostgresFailure·isKnownUniqueViolation으로 판정해 감싼 오류(cause)와 드라이버 연결 실패를 같은 규칙으로 본다.`,
       });
     }
-    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
-      && MANUAL_TRANSACTION_METHODS.has(node.expression.name.text)) {
-      findings.push(manualTransaction(sourceFile, repositoryPath, node, `.${node.expression.name.text}()`));
+    const method = manualTransactionMethod(node);
+    if (method !== null) findings.push(manualTransaction(sourceFile, repositoryPath, node, `.${method}()`));
+    // `client.unsafe("begin")`처럼 날 문자열로 넘기는 길도 같은 사고를 낸다.
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === "unsafe") {
+      const first = node.arguments[0];
+      if (first !== undefined && (ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first))
+        && MANUAL_TRANSACTION_SQL.test(first.text)) {
+        findings.push(manualTransaction(sourceFile, repositoryPath, node, first.text.trim().split(/\s+/u)[0]));
+      }
     }
     if (ts.isTaggedTemplateExpression(node)) {
       const head = ts.isNoSubstitutionTemplateLiteral(node.template) ? node.template.text : node.template.head.text;
