@@ -6,19 +6,20 @@
  * 열거하는 규칙이 두 곳에 살면 한쪽만 바뀌는 순간 같은 등록이 화면마다 다른 party에 연결된다.
  */
 import { sql } from "drizzle-orm";
-import type { RegisteredBusinessRecord } from "../../application/account-repository";
+import type { RegisteredBusinessRecord, RegisteredSupplierEvidence } from "../../application/account-repository";
 import type {
+  BusinessNumberSupplierReader,
   RegisteredBusinessLookup,
   RegisteredBusinessLookupInput,
   RegisteredBusinessReader,
 } from "../../application/registered-business-reader";
 import { transactionDatabase, type TransactionHandle } from "../../../../platform/database/unit-of-work";
 import { identifier, rows, type AccountDatabase } from "./account-sql";
-import { readBusinesses } from "./registered-business-queries";
+import { readBusinesses, readSupplierForBusinessNumber } from "./registered-business-queries";
 
 type OwnershipRow = Readonly<{ workspace_id: string | bigint }>;
 
-export class DrizzleRegisteredBusinessReader implements RegisteredBusinessReader {
+export class DrizzleRegisteredBusinessReader implements RegisteredBusinessReader, BusinessNumberSupplierReader {
   async find(snapshot: TransactionHandle, input: RegisteredBusinessLookupInput): Promise<RegisteredBusinessLookup> {
     const database = transactionDatabase(snapshot) as AccountDatabase;
     // 소유를 먼저 워크스페이스 조건 없이 확인해야 "없는 등록"과 "남의 등록"이 같은 빈 결과로 뭉개지지
@@ -43,5 +44,9 @@ export class DrizzleRegisteredBusinessReader implements RegisteredBusinessReader
 
   async list(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly RegisteredBusinessRecord[]> {
     return readBusinesses(transactionDatabase(snapshot) as AccountDatabase, workspaceId);
+  }
+
+  async supplierOf(snapshot: TransactionHandle, businessNumber: string): Promise<RegisteredSupplierEvidence> {
+    return readSupplierForBusinessNumber(transactionDatabase(snapshot) as AccountDatabase, businessNumber);
   }
 }

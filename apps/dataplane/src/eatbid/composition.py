@@ -123,6 +123,7 @@ from eatbid.transaction_scope import (
     require_idle,
     rollback_leftover,
 )
+from eatbid.value_check.store import PsycopgValueCheckStore
 
 # 발행에 이르지 못한 상세 관측. 정규화된 적이 없거나 격리됐거나 정규화됐지만 revision이 없는 것 전부다. 창 범위는
 # 목록 요청 파라미터에서만 파생된다(backfill_coverage와 같은 자리). 관측마다 raw 객체 하나라 같은 공고가 여러 창에
@@ -327,6 +328,7 @@ class Application:
         projection_repository: Any = None,
         mart_repository: Any = None,
         learned_pick_store: Any = None,
+        value_check_store: Any = None,
         reference_http_client: Any = None,
         notify_cache: Any = None,
         monitoring: Any = None,
@@ -348,6 +350,8 @@ class Application:
         self._mart = mart_repository
         # 학습 맞춤 build는 일반 mart 저장소와 다른 저장소가 쓴다(부속 표·과거 기록 예약에 끼지 않는다, ADR 0076).
         self._learned_pick = learned_pick_store
+        # 확인 대상 성적 build는 앞 build의 다른 대상 줄을 옮기는 채움이라 따로 쓴다(ADR 0090 결정 8).
+        self._value_check = value_check_store
         # 정부 파일 다운로드는 eaT client의 재시도·헤더 정책을 쓰지 않는다. 소스가 다르면 실패
         # 모양도 다르고, 한쪽 정책을 다른 쪽에 물려 두면 어느 소스의 규칙인지 알 수 없어진다.
         self._reference_http = reference_http_client
@@ -591,6 +595,36 @@ class Application:
             or validate_build_sha(os.environ.get("BUILD_SHA", "")),
             now=now,
             award_month=args.award_month,
+        )
+
+    def value_check_replay(self, args: argparse.Namespace) -> Any:
+        """예약 entrypoint다. 확인 대상 대기 줄 하나를 재생해 새 성적 build로 올린다. 할 일이 없으면 쓰지 않는다(ADR 0090 결정 8)."""
+        from eatbid.value_check.job import run_value_check_replay
+
+        if self._value_check is None:
+            raise RuntimeError("value check store is not configured")
+        return run_value_check_replay(
+            self._connection,
+            self._value_check,
+            as_of=args.as_of,
+            built_at=args.built_at,
+            build_sha=args.build_sha,
+        )
+
+    def value_check_model_archive(self, args: argparse.Namespace) -> Any:
+        """운영자 entrypoint다. 이미지에 실린 연구 달별 K2 모형을 활성화하지 않고 보관한다(ADR 0090 결정 6)."""
+        from eatbid.value_check.model_archive import (
+            archive_value_check_models,
+            archived_models,
+        )
+
+        return archive_value_check_models(
+            self._connection,
+            self._require_learned_pick_store(),
+            archived_models(),
+            as_of=args.as_of,
+            built_at=args.built_at,
+            build_sha=args.build_sha,
         )
 
     def _require_learned_pick_store(self) -> Any:
@@ -1221,6 +1255,7 @@ def build_application(config: ApplicationSettings) -> Application:
             commit_batch_size=config.publication_projection_batch_size,
         ),
         learned_pick_store=PsycopgLearnedPickStore(connection, lambda: psycopg.connect(dsn)),
+        value_check_store=PsycopgValueCheckStore(connection, lambda: psycopg.connect(dsn)),
         mart_repository=PsycopgMartBuildRepository(
             connection,
             lambda: psycopg.connect(dsn),

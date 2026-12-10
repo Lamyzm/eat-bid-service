@@ -26,6 +26,7 @@ from eatbid.pipeline.capture import SourceThrottledError
 from eatbid.pipeline.contract_scan import ScanReport
 from eatbid.pipeline.discover import DiscoveryResult
 from eatbid.pipeline.normalize import DataQuarantinedError
+from eatbid.value_check.results import ModelArchiveResult, ValueCheckReplayResult
 
 RUN_ID = "43000000-0000-0000-0000-000000000001"
 RELEASE_ID = "43000000-0000-0000-0000-000000000002"
@@ -189,6 +190,33 @@ class _기록애플리케이션:
             status="skipped", reason="already-trained", award_month="2027-01"
         )
 
+    def value_check_replay(self, args: Namespace) -> ValueCheckReplayResult:
+        # 대기 줄과 입력 발행은 app·원장에서 스스로 고른다(ADR 0090 결정 8).
+        if self.error is not None:
+            raise self.error
+        self.calls.append(("value-check-replay", None))
+        return ValueCheckReplayResult(
+            status="skipped",
+            reason="no-pending",
+            build_id=None,
+            value_check_target_id=None,
+            supplier_party_id=None,
+            from_month=None,
+            to_month=None,
+            row_count=0,
+            kept_targets=0,
+            dropped_targets=0,
+            waiting_targets=0,
+            read_seconds=0.0,
+            compute_seconds=0.0,
+        )
+
+    def value_check_model_archive(self, args: Namespace) -> ModelArchiveResult:
+        if self.error is not None:
+            raise self.error
+        self.calls.append(("value-check-model-archive", None))
+        return ModelArchiveResult(status="verified", months=())
+
     def close_stalled_run(self, args: Namespace) -> dict[str, object]:
         # 멎은 run을 닫는 것도 release에 매이지 않는다(EAT-234).
         if self.error is not None:
@@ -228,6 +256,9 @@ RELEASE_FREE_COMMANDS = frozenset(
         "learned-pick-values",
         "learned-pick-model-import",
         "learned-pick-train",
+        # 확인 대상 재생·달별 모형 보관도 원장의 최신 발행을 스스로 고른다(ADR 0090).
+        "value-check-replay",
+        "value-check-model-archive",
     }
 )
 RELEASE_SCOPED_COMMANDS = tuple(
@@ -283,6 +314,16 @@ def _명령(command: str) -> list[str]:
         ]
     if command == "learned-pick-train":
         return [command, "--as-of", "2027-01-03T18:10:00Z", "--award-month", "2027-01"]
+    if command in {"value-check-replay", "value-check-model-archive"}:
+        return [
+            command,
+            "--build-sha",
+            SHA,
+            "--as-of",
+            "2026-12-10T01:00:00Z",
+            "--built-at",
+            "2026-12-10T01:00:05Z",
+        ]
     if command == "close-stalled-run":
         # 무엇이 참인지는 확인한 사람이 outcome으로 말한다(EAT-234).
         return [

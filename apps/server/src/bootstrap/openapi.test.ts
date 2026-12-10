@@ -108,6 +108,9 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-link-preview",
       "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-linking",
       "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-relinking",
+      // 영업 상담 중인 업체를 넣는 확인 대상이다(ADR 0090 결정 8). 넣기는 목록 path의 POST, 빼기는 줄 아래 동사 이름 segment다.
+      "/api/v1/operator/value-check-targets",
+      "/api/v1/operator/value-check-targets/{valueCheckTargetId}/removal",
       "/api/v1/operator/workspaces",
       "/api/v1/session",
       "/health/live",
@@ -118,6 +121,7 @@ describe("canonical OpenAPI 산출물", () => {
     expect(new Set(operationIds).size).toBe(operationIds.length);
     expect(operationIds.sort())
       .toEqual([
+        "addValueCheckTarget",
         "bulkExtendAccountPasses",
         "cancelAccountPass",
         "cancelNumberLink",
@@ -171,6 +175,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorMarketSeats",
         "listOperatorRecentFirms",
         "listOperatorWorkspaces",
+        "listValueCheckTargets",
         "previewNumberLink",
         "previewRegionCoverage",
         "putMyContactPhone",
@@ -180,6 +185,7 @@ describe("canonical OpenAPI 산출물", () => {
         "recordOperatorRecentFirm",
         "registerMyBusiness",
         "relinkBusinessNumber",
+        "removeValueCheckTarget",
         "renameOperatorCustomer",
         "revokeMarketSeat",
         "revokeMyBusiness",

@@ -33,6 +33,8 @@ dataplane이 `app`을 읽는 곳은 셋이다. `app`에는 쓰지 않는다.
   dataplane은 이용권·사업장·지정 표 자체에 닿지 않는다. 규칙의 권위는 서버이고(대조 `registered-business-queries.ts`, 학습 업체
   `number-holding.ts`) 서버 통합 시험이 view와 같은 답인지 묶는다. 옛 스위치 표 `app.learned_pick_enablement`의 SELECT는 값 지연
   감시(`learned-pick-value-lag`)가 아직 읽어 남아 있다.
+- 확인 대상 재생이 대기 줄을 고르려고 확인 대상 표 `app.value_check_target`을 SELECT한다([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 8).
+  넣고 뺀 것은 운영자 API만 쓰고, 계산 상태는 dataplane이 app에 적지 않고 성적 build 원장에서 파생한다.
 - 15분 감시가 운영 알림을 보내려고 운영 사건 표 `app.operator_event`를 SELECT한다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 10).
   보낼 사실은 서버가 쓰는 순간 그 줄에 굳혀 두므로 사업장·이용권·계정 표는 열지 않는다.
 
@@ -444,6 +446,17 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **학습 업체가 아닌 사업장의 값(사용자 결정 A, 2026-12-09):** 그 사업장들을 등록 순으로 세워 집 안 맞춤의 낮은 금액부터 1·2번 자리를
   주고, 셋째부터는 예비 자리를 차례로 준다. 하나뿐이면 한 장(`single`)이다. 한 집 사업장끼리 같은 금액을 받지 않는다.
 
+#### 확인 대상 (`app.value_check_target`)
+
+운영자가 고객이 아닌 업체의 지난 12달 성적(실제 값 대 B0·K2)을 보려고 넣는 줄이다(ADR 0090 결정 6·8). 업체는 서버가 사업자번호를
+`registered-business-queries.ts`와 같은 두 표기 정확 대조로 `core.supplier_party`에 이어 정하고, 관측되지 않았거나 둘 이상을 가리키는
+번호는 넣지 않는다. 넣은 사람·시각·까닭(1~200자)과 뺀 사람·시각을 남기며 업체마다 확인 중인 줄은 하나다(부분 unique). 업체 번호에
+외래키를 두지 않는 이유는 app이 core 수명에 묶이지 않게 하려는 것이다(다른 app 표와 같다).
+
+계산 상태(대기·계산 중·끝·실패)는 열로 두지 않는다. dataplane은 app에 쓰지 않으므로 서버가 `mart.value_model_score_target`과
+`mart.build`에서 파생한다 — 활성 성적에 줄이 있으면 끝, 그 대상을 새로 계산하던 가장 늦은 build가 `building`·`verified`면 계산 중,
+`failed`면 실패, 없으면 대기다. 실패한 대상은 운영자가 빼고 다시 넣어야 다시 계산된다.
+
 #### 운영 사건 (`app.operator_event`)
 
 운영자에게 알릴 사건의 권위다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 10). 서버가 사건이 일어난 쓰기와 **같은 transaction**에서
@@ -765,6 +778,21 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
 값을 만들지 않고, 자리 지역으로 좁히지 않아 자리 기간과 엮이지 않는다. 줄마다 계산에 쓴 `auction_revision_id`를 남기고, 서버는
 그 개정본과 지금 최신 개정본(관측 번호 순, ADR 0065)의 K2 입력 열이 모두 같을 때만 쓴다 — 개정본 번호는 상세를 다시 받을
 때마다 바뀌므로 비교하지 않는다. 금액은 저장하지 않는다 — 서버가 배수와 그때의 기초금액·하한율로 만든다.
+
+**확인 대상 성적 mart 둘([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 6·8).** 운영자 확인 대상마다 지난 12달을 재생한 성적이다.
+build 하나가 활성 확인 대상 전부의 성적을 담는다 — 새 대상을 계산할 때 앞 활성 build의 다른 대상 줄을 계보 열(`computed_in_build_id`·
+발행·`calc_version`·`computed_at`)째 옮기고 그 대상 줄만 새로 넣어 원자적으로 활성화한다. 뺀 대상의 줄은 옮기지 않는다.
+
+| 표 | grain | 만드는 곳 | 읽는 자리 |
+|---|---|---|---|
+| `mart.value_model_score` | `(build_id, value_check_target_id, award_month_kst, model_id, source)` — 모델은 `b0`·`k2`, 출처는 `replay` | 5분마다 `value-check-replay` | 운영 성적 화면의 확인 대상 줄 |
+| `mart.value_model_score_target` | `(build_id, value_check_target_id)` — 재생 달 범위, 읽기·계산에 걸린 초 | 성적 build 개시(걸린 초 0)와 채움 | 확인 대상 계산 상태, 걸린 시간 |
+
+줄마다 그 달 업체가 실제로 낸 하한 90% 공고 수, 모델 값의 기대 낙찰·재생 낙찰·금액, 같은 공고에서 업체 실제 값의 같은 숫자, 두 값의
+낙찰 차이와 금액 차이의 95% 운 구간을 담는다. 모델 값을 못 낸 달은 이유(`below-memory-minimum`: 직전 석 달 70건 미만,
+`no-model`: 그 달 K2 모형 없음)와 실제 값 숫자만 남긴다. K2 모형은 개찰 달마다 `mart.learned_pick_model`에서 읽는다 — 지금 달은
+활성 모형, 지난 달은 운영자가 보관한 연구 달별 모형(`verified`, 활성화하지 않음)이다. 성적 build는 회수하지 않는다(드물게 생기고
+"그때 무엇을 보였나"이기 때문이다).
 
 - **모형 build는 회수하지 않는다.** 다시 학습해도 같은 바이트가 나오지 않아, 지우면 화면 장부의 판(모형 sha256)이 가리킬 모형이
   사라진다. 값 build는 다른 mart처럼 회수한다 — 보인 값은 장부가 남긴다.
