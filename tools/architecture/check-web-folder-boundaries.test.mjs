@@ -13,6 +13,8 @@ import { inspectWebBoundaries } from "./web-boundaries/inspect.mjs";
 const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
 const cli = path.join(repositoryRoot, "tools", "architecture", "check-web-boundaries.mjs");
 const app = "apps/web/src/app/(workspace)";
+// 화면은 탭 제목을 내야 한다(page-metadata-missing, #569). 다른 규칙을 재는 표본 화면도 제목 한 줄을 달아 그 규칙에 걸리지 않게 한다.
+const SCREEN_METADATA = "export const metadata = constructMetadata({ title: '표본' });\n";
 
 function fixture(files) {
   const root = mkdtempSync(path.join(tmpdir(), "eatbid-web-folders-"));
@@ -38,7 +40,7 @@ const keys = (report, rule) => report.findings.filter((finding) => finding.rule 
 
 test("새 꼴의 화면은 Next 파일·로더·밑줄 종류 폴더·일 폴더 종류 폴더만 두면 폴더 꼴 위반이 없다", async () => {
   const report = await inspect({
-    [`${app}/work/page.tsx`]: "import { loadWork } from './load-work';\nimport { Screen } from './_components/work-screen';\nexport default function Page() { return <Screen view={loadWork()} />; }\n",
+    [`${app}/work/page.tsx`]: "import { loadWork } from './load-work';\nimport { Screen } from './_components/work-screen';\nexport default function Page() { return <Screen view={loadWork()} />; }\n" + SCREEN_METADATA,
     [`${app}/work/loading.tsx`]: "import { WorkScreenSkeleton } from './_components/work-screen-skeleton';\nexport default function Loading() { return <WorkScreenSkeleton />; }\n",
     [`${app}/work/_components/work-screen-skeleton.tsx`]: "export const WorkScreenSkeleton = () => <main />;\n",
     [`${app}/work/load-work.ts`]: "import { board } from './_pass-values/utils/board';\nexport const loadWork = () => board(1);\n",

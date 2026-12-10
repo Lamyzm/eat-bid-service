@@ -24,6 +24,14 @@ export const queryFreshness = Object.freeze({
   firmSearch: elapsedMinutes(5)
 });
 
+/**
+ * 수집 관제가 원장을 다시 읽는 주기. 수집 중인 실행이 있으면 끝나는 순간을 바로 보이려 빠르게, 아니면 평가기 주기보다 짧게만 읽는다(#576).
+ */
+export const collectionPoll = Object.freeze({
+  running: elapsedSeconds(2.5),
+  idle: elapsedSeconds(30)
+});
+
 /** 재시도 지수 대기의 첫 칸과 상한. Problem 응답은 Retry-After를 싣지 않아 429도 같은 대기를 쓴다. */
 export const retryWait = Object.freeze({
   first: elapsedSeconds(1),

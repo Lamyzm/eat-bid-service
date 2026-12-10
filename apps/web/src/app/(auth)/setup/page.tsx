@@ -21,6 +21,9 @@ import { dehydrateServerReads } from '@/shell/providers/server-hydration';
 
 import { SetupScreen } from './_ui/setup-screen';
 import { SetupScreenSkeleton } from './_ui/setup-screen-skeleton';
+import { constructMetadata } from '@/shell/site/metadata';
+
+export const metadata = constructMetadata({ title: '내 설정' });
 
 type SetupPageProps = PageProps<'/setup'>;
 

@@ -7,6 +7,9 @@ import { listOperatorCustomersFromServer } from '@/api/operator/server';
 import { CustomersScreen } from './_list/components/customers-screen';
 import { CustomersScreenSkeleton } from './_components/customers-screen-skeleton';
 import { customerSearchParsers, normalizePage } from './_utils/customer-search';
+import { constructMetadata } from '@/shell/site/metadata';
+
+export const metadata = constructMetadata({ title: '고객' });
 
 type Props = PageProps<'/admin/customers'>;
 const loadSearch = createLoader(customerSearchParsers);
