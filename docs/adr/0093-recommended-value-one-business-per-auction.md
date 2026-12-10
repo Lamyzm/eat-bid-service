@@ -13,6 +13,8 @@
     워크스페이스의 다른 사업장은 학습 맞춤 업체를 뺀 나머지로 지금 계산식을 돌린 값을 받는다". 나머지는 그대로다.
   - [ADR 0090](0090-value-models-behind-one-port.md)(Proposed) 결정 5의 "ADR 0089의 값 모양(… 나머지 사업장은 … 집 안 조율 값)은 그대로다".
   - [ADR 0068](0068-bid-display-ledger.md) 결정 5(장부 이전 달의 다시 계산) — 그 규칙을 쓰는 `getMyBidReview`를 지운다(결정 7).
+  - [ADR 0067](0067-morning-habit-pick-computed-on-request.md) 결정 3의 "우리 업체 제외"와 시장 공고의 "등록 사업자" — 계정의 업체 전체가 아니라
+    값 받는 업체 하나다(결정 5). 단골 규칙(직전 180일 시장 공고의 30% 이상)은 그대로다.
   - 나머지(ADR 0089 결정 3의 같은 번호 여러 계정 등록 허용, 결정 5의 중복 투찰 측정, ADR 0068의 나머지 장부 결정)는 그대로다.
 - 관련 작업: #557(이 결정), 제품 결정 [PDR-0014](../product/decisions/0014-one-business-per-auction.md), 기획·명세
   [`multi-business-values.md`](../product/multi-business-values.md)
@@ -92,17 +94,20 @@
    - 규칙: `positions`는 1순위 하나. 사업장별 값은 받는 사업장에 1순위만.
    - 학습: `learnedPick.others`는 `null`.
    - 모두 지금 스키마 안이다(`positions` `min(1)`, `spares`·`others` 비울 수 있음).
-   - **방법 version 셋을 모두 올린다.** `MARKET_POSITION_PICK`, `MORNING_HABIT_PICK`, `BID_POSITION_RULE`. 셋 다 같은 version 아래에서 바뀌는 것이
-     있다 — 근거 칸이 표 안 상수(`evidence`, `holdout`)라 한 장 근거로 표가 바뀌고, 맞춤 시장이 "계정 연결 업체 전체"에서 받는 업체 하나로,
-     아침 갱신의 단골 빼기가 받는 업체 하나로 줄어 업체 둘인 계정의 한 장 값도 달라진다. 화면 장부의 맞춤·아침 갱신·규칙 줄은 업체 열이
-     비어 있어 이 차이를 장부로 가를 수 없으므로 판으로 가른다(AGENTS 7). 파장:
-     - 화면 장부는 판이 grain에 있어 배포 뒤 내보낸 값이 새 줄이 된다(배포 전 줄은 1번·2번, 뒤 줄은 1번만).
-     - 운영자 업체 장부(`get-operator-firm-ledger.ts`)가 지난 달 맞춤 한 장에 붙이는 판 표시가 바뀐다.
-     - 판 문자열을 박은 서버 시험을 함께 고친다: `auction-bid-position.e2e.test.ts`, `bid-display-ledger.integration.test.ts`(규칙 판),
-       `find-auction-bid-position.test.ts`(아침 갱신 판), `get-operator-firm-ledger` 시험(맞춤 판).
-   - **근거도 한 장 기준이다.** 맞춤 `evidence`(계약 `.min(1)`, 값은 상수 `MARKET_POSITION_PICK.evidence`)와 규칙 근거(`holdout.tickets: 2`)는
-     다장 성적일 수 있다. 맞춤 상수가 몇 장 기준인지는 조각 2가 먼저 확인한다. 구현 조각이 한 장 검증 성적을 계산해
-     같은 칸에 싣는다. 한 장 성적을 내지 못하면 그 조각을 배포하지 않는다(계약을 바꾸지 않기 위해).
+   - **방법 version 셋을 모두 올린다.** `MARKET_POSITION_PICK`, `MORNING_HABIT_PICK`, `BID_POSITION_RULE`. 근거와 계산 뜻이 바뀌므로 판으로
+     밝힌다(AGENTS 7) — 근거 칸이 표 안 상수(`evidence`, `holdout`)이고 지금은 두 장 기준이라(표 머리 주석, `holdout.tickets: 2`) 한 장 근거로 표가
+     바뀌고, 맞춤 시장(ADR 0067·PDR-0008의 "등록 사업자")과 아침 갱신의 단골 빼기("우리 업체")가 받는 업체 하나로 줄어 업체 둘 이상인 계정의
+     한 장 값도 달라진다. 업체 하나인 계정은 값이 같고 근거만 바뀌어, 장부에 금액이 같은 줄이 판만 달리 하나 더 생긴다. 파장:
+     - 화면 장부는 판이 grain에 있어 배포 뒤 내보낸 값이 새 줄이 된다.
+     - 운영자 업체 장부(`get-operator-firm-ledger.ts`)가 지난 달 맞춤 한 장에 붙이는 판 표시가 바뀐다(상수를 참조해 시험은 그대로).
+     - 판 문자열을 단언하는 서버 시험 두 파일을 고친다: `auction-bid-position.e2e.test.ts`(규칙·맞춤·아침 갱신 판 셋),
+       `find-auction-bid-position.test.ts`(아침 갱신 판). `find-floor-lines.test.ts`의 같은 날짜 문자열은 예정가격 분포 판이라 바꾸지 않는다.
+       판 이름이 박힌 글(`bid-position-rule.test.ts`의 describe 제목, web `__fixtures__/bid-board.ts`의 "서버 규칙 2026-10-10판" 주석)도 함께 고친다.
+   - **맞춤·아침 갱신·규칙 줄에도 장부 업체 열을 채운다.** 이 값들이 계정 전체가 아니라 받는 사업장 하나에 보이게 되므로, 업체로 이어진 받는
+     사업장이면 그 업체를 `supplier_party_id`에 남긴다(구조 변경 없음, 쓰기 코드만). 받는 사업장이 바뀌는 흔들림(결정 1)도 장부에서 가를 수 있다.
+   - **근거도 한 장 기준이다.** 맞춤 `evidence`(계약 `.min(1)`, 값은 상수 `MARKET_POSITION_PICK.evidence`)·아침 갱신 근거·규칙 근거는 지금 두 장
+     성적이다. 구현 조각이 한 장 검증 성적을 계산해 같은 칸에 싣는다. 맞춤 근거의 `ruleExpectedWins`는 규칙 2026-10-10판과 비교한 값이라, 새
+     규칙 판과 다시 잰다. 한 장 성적을 내지 못하면 그 조각을 배포하지 않는다(계약을 바꾸지 않기 위해).
 6. **/work 이달 값 카드는 값 받는 사업장 하나로 선다.** 지금 `serverMonthValues`는 모든 90% 줄의 모든 사업장 칸이 `market-pick`일 때만 카드를
    세운다(`monthly` 판정과 `value === null` 검사 둘 다). 바뀐 판정은 "기초금액이 있는 90% 줄(`based`) 전체에서 `no-pass`가 아닌 칸이 하나 이상 있고 그 칸이 모두 `market-pick`"이다
    — 빈 집합에서 참이 되지 않게. 판정을 고치지 않으면 바뀐 뒤 사업장이 둘 이상인 계정은 다른 칸이 `no-pass`라 카드가 사라진다. `no-pass` 칸을 판정에서 빼고 받는
