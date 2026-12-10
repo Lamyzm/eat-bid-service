@@ -31,7 +31,7 @@ function Section({
   readonly children: React.ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className='grid gap-3'>
+    <section aria-labelledby={id} className='grid min-w-0 gap-3'>
       <div className='flex items-baseline justify-between gap-3'>
         <h2 id={id} className='text-body font-bold text-ink-1'>
           {title}
@@ -68,7 +68,7 @@ export function CollectionScreen({ initial }: { readonly initial: CollectionBoar
           </span>
         }
       />
-      {state.stale ? <StaleNotice retry={state.retry} /> : null}
+      {state.stale ? <StaleNotice retry={state.retry} observedAt={board.observedAt} /> : null}
       <SummaryBand board={board} />
       <Section
         id='collection-sources-title'
@@ -78,33 +78,33 @@ export function CollectionScreen({ initial }: { readonly initial: CollectionBoar
         {board.sources.length === 0 ? (
           <EmptyState title='등록된 수집 모드가 없어요' />
         ) : (
-          <div className='rounded-panel border border-line bg-panel'>
+          <div className='min-w-0 rounded-panel border border-line bg-panel'>
             <SourceBoard sources={board.sources} observedAt={board.observedAt} />
           </div>
         )}
       </Section>
       <Section
         id='collection-violations-title'
-        title='열린 위반'
+        title='열린 경보'
         aside={
           truncated
             ? `${groupDigits(board.openViolationTotal)}건 중 ${groupDigits(board.openViolations.length)}건`
             : board.lastEvaluationAt === null
               ? undefined
-              : `평가기 마지막 실행 ${clockText(board.lastEvaluationAt)}`
+              : `마지막 감시 ${clockText(board.lastEvaluationAt)}`
         }
       >
         <div
           className={
             board.openViolations.length === 0
               ? undefined
-              : 'rounded-panel border border-line bg-panel'
+              : 'min-w-0 rounded-panel border border-line bg-panel'
           }
         >
           <ViolationList
             violations={board.openViolations}
             observedAt={board.observedAt}
-            evaluated={board.lastEvaluationAt !== null}
+            lastEvaluationAt={board.lastEvaluationAt}
           />
         </div>
       </Section>

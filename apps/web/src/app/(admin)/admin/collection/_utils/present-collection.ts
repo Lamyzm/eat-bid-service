@@ -47,8 +47,8 @@ export function basisText(basisMinutes: number | null): string {
 }
 
 /**
- * 기준 값과 나란히 쓰는 경과와 기준이다. 기준이 120분 이상이면 둘 다 시간, 아니면 기준은 분이고 경과는 120분 안에서 분이다.
- * 기준이 없으면 `기준 없음`이다.
+ * 기준 값과 나란히 쓰는 경과와 기준이다. 운영자가 눈으로 견주므로 둘은 늘 같은 단위다 — 기준이 120분 이상이면 둘 다 시간,
+ * 아니면 둘 다 분(`300분 전`)이다. 평가기가 신선도를 보지 않는 모드는 `감시 안 함`이다.
  */
 export function elapsedAgainstBasis(
   instant: string | null,
@@ -58,10 +58,19 @@ export function elapsedAgainstBasis(
   const elapsed =
     instant === null
       ? '없음'
-      : basisMinutes !== null && basisMinutes >= HOUR_BASIS_FROM
-        ? `${Math.floor(elapsedMinutes(instant, observedAt) / 60)}시간 전`
-        : agoText(instant, observedAt);
-  return { elapsed, basis: `기준 ${basisText(basisMinutes)}` };
+      : basisMinutes === null
+        ? agoText(instant, observedAt)
+        : basisMinutes >= HOUR_BASIS_FROM
+          ? `${groupDigits(Math.floor(elapsedMinutes(instant, observedAt) / 60))}시간 전`
+          : minutesAgoText(elapsedMinutes(instant, observedAt));
+  return {
+    elapsed,
+    basis: basisMinutes === null ? '감시 안 함' : `기준 ${basisText(basisMinutes)}`
+  };
+}
+
+function minutesAgoText(minutes: number): string {
+  return minutes < 1 ? '방금' : `${groupDigits(minutes)}분 전`;
 }
 
 /** `10분마다`·`1시간마다`·`24시간마다`. 시간으로 나누어떨어지지 않으면 분이다. */
@@ -80,7 +89,7 @@ const UNFINISHED_TEXT: Readonly<Record<CollectionUnfinishedTick['runStatus'], st
 export function tickResultText(tick: CollectionTick): string {
   switch (tick.outcome) {
     case 'published':
-      return tick.productive ? '발행' : '빈 발행';
+      return tick.productive ? '발행' : '0건 발행';
     case 'failed':
       return '실패';
     case 'unfinished':
@@ -97,12 +106,12 @@ export function judgeWindowChip(
   inJudgeWindow: boolean | null
 ): { readonly text: string; readonly tone: Tone } | null {
   if (inJudgeWindow === null) return null;
-  return { text: inJudgeWindow ? '판정 시간' : '쉬는 시간', tone: 'neutral' };
+  return { text: inJudgeWindow ? '감시 중' : '감시 쉼', tone: 'neutral' };
 }
 
 /** 상세의 `지금` 칸. 신선도로 판정하지 않는 모드는 `판정 안 함`이다. */
 export function judgeNowText(inJudgeWindow: boolean | null): string {
-  return judgeWindowChip(inJudgeWindow)?.text ?? '판정 안 함';
+  return judgeWindowChip(inJudgeWindow)?.text ?? '감시 안 함';
 }
 
 /** `평일 09:00~16:59`. 평가기 SQL이 시각 양끝을 포함하므로 끝 시각은 `:59`다. */

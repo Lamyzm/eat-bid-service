@@ -36,8 +36,8 @@ export function SourceFacts({
       <FactBand label='지금 상태'>
         <FactCell label='마지막 생산' value={productive.elapsed} note={productive.basis} />
         <FactCell
-          label='그 뒤 빈 발행'
-          value={formatCount(summary.emptyPublishedRunsSinceProductive, '회')}
+          label='그 뒤 0건 발행'
+          value={`run ${formatCount(summary.emptyPublishedRunsSinceProductive, '개')}`}
         />
         <FactCell
           label='마지막 실행'
@@ -54,7 +54,7 @@ export function SourceFacts({
           }
         />
       </FactBand>
-      <FactBand label='실패와 끝 기록 없는 실행'>
+      <FactBand label='실패와 종료 기록 없는 실행'>
         <FactCell
           label='최근 7일 실패'
           value={formatCount(summary.failedTicks7d, '회')}
@@ -65,7 +65,7 @@ export function SourceFacts({
           }
         />
         <FactCell
-          label='끝 기록 없는 예약 실행'
+          label='종료 기록 없는 예약 실행'
           value={
             summary.unfinishedTickCount === 0
               ? '없음'
@@ -74,11 +74,11 @@ export function SourceFacts({
           note={
             summary.oldestUnfinishedTick === null
               ? undefined
-              : `가장 오래된 것 ${momentText(summary.oldestUnfinishedTick.startedAt)} ${unfinishedStatusText(summary.oldestUnfinishedTick.runStatus)}`
+              : `가장 오래된 것 ${momentText(summary.oldestUnfinishedTick.startedAt)} 시작, ${unfinishedStatusText(summary.oldestUnfinishedTick.runStatus)}`
           }
         />
         <FactCell
-          label='이름 없는 run'
+          label='이름 없는 실행'
           value={
             summary.unnamedUnfinishedRunCount === 0
               ? '없음'
@@ -93,15 +93,17 @@ export function SourceFacts({
           label='신선도 기준'
           value={basisText(summary.expectation.productiveStaleAfterMinutes)}
         />
-        <FactCell label='판정 창' value={judgeWindowText(summary.expectation)} />
+        <FactCell label='감시 시간대' value={judgeWindowText(summary.expectation)} />
         <FactCell label='최소 건수' value={formatCount(summary.expectation.minItems)} />
         <FactCell
-          label='빈 발행 기준'
-          value={formatCount(summary.expectation.productiveStaleMinRuns, '회')}
+          label='0건 발행 기준'
+          value={`run ${formatCount(summary.expectation.productiveStaleMinRuns, '개')}`}
         />
         <FactCell label='규칙 버전' value={summary.expectation.ruleVersion} />
       </FactBand>
-      <p className='max-w-read text-label text-ink-3'>근거 {summary.expectation.evidence}</p>
+      <p className='max-w-read text-label break-keep text-pretty text-ink-3'>
+        근거 {summary.expectation.evidence}
+      </p>
     </div>
   );
 }

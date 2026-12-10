@@ -15,7 +15,7 @@ import { Icons } from '@/shared/ui/icons';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 
 import { StaleNotice } from '@/app/(admin)/admin/collection/_components/stale-notice';
-import { clockText } from '@/app/(admin)/admin/collection/_utils/present-collection';
+import { clockText, momentText } from '@/app/(admin)/admin/collection/_utils/present-collection';
 import { useCollectionSource } from '../hooks/use-collection-source';
 import { SourceFacts } from './source-facts';
 import { TickTable } from './tick-table';
@@ -53,6 +53,7 @@ export function SourceScreen({
   }
 
   const { summary, ticks, observedAt } = state.response;
+  const earliest = ticks.at(-1);
   return (
     <PageFrame labelledBy={TITLE_ID} slot='admin-collection-source' className='gap-5 pt-5'>
       <div className='flex items-center gap-2'>
@@ -69,19 +70,23 @@ export function SourceScreen({
           />
         </div>
       </div>
-      {state.stale ? <StaleNotice retry={state.retry} /> : null}
+      {state.stale ? <StaleNotice retry={state.retry} observedAt={observedAt} /> : null}
       <SourceFacts summary={summary} observedAt={observedAt} />
-      <section aria-labelledby='collection-ticks-title' className='grid gap-3'>
+      <section aria-labelledby='collection-ticks-title' className='grid min-w-0 gap-3'>
         <div className='flex items-baseline justify-between gap-3'>
           <h2 id='collection-ticks-title' className='text-body font-bold text-ink-1'>
             실행 이력
           </h2>
-          <p className='text-label text-ink-3 tabular-nums'>{formatCount(ticks.length, '개')}</p>
+          <p className='text-label text-ink-3 tabular-nums'>
+            {earliest === undefined
+              ? formatCount(0, '개')
+              : `${formatCount(ticks.length, '개')} · ${momentText(earliest.startedAt)}부터`}
+          </p>
         </div>
         {ticks.length === 0 ? (
           <EmptyState title='최근 실행이 없어요' />
         ) : (
-          <div className='rounded-panel border border-line bg-panel'>
+          <div className='min-w-0 rounded-panel border border-line bg-panel'>
             <TickTable ticks={ticks} observedAt={observedAt} />
           </div>
         )}

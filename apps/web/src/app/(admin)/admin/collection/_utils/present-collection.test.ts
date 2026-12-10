@@ -22,7 +22,7 @@ describe('수집 관제 화면 글', () => {
     expect(agoText('2026-12-07T05:00:00Z', observedAt)).toBe('3일 전');
   });
 
-  test('기준이 120분 이상이면 경과와 기준을 함께 시간으로 쓴다', () => {
+  test('경과와 기준은 늘 같은 단위로 나란히 쓴다', () => {
     expect(elapsedAgainstBasis('2026-12-09T21:00:00Z', 3000, observedAt)).toEqual({
       elapsed: '8시간 전',
       basis: '기준 50시간'
@@ -31,13 +31,17 @@ describe('수집 관제 화면 글', () => {
       elapsed: '12분 전',
       basis: '기준 45분'
     });
+    expect(elapsedAgainstBasis('2026-12-10T00:30:00Z', 45, observedAt)).toEqual({
+      elapsed: '302분 전',
+      basis: '기준 45분'
+    });
     expect(elapsedAgainstBasis(null, null, observedAt)).toEqual({
       elapsed: '없음',
-      basis: '기준 없음'
+      basis: '감시 안 함'
     });
   });
 
-  test('주기·판정 창·걸린 시간·중앙값을 사람이 읽는 꼴로 쓴다', () => {
+  test('주기·감시 시간대·걸린 시간·중앙값을 사람이 읽는 꼴로 쓴다', () => {
     expect(intervalText(10)).toBe('10분마다');
     expect(intervalText(1440)).toBe('24시간마다');
     expect(intervalText(90)).toBe('90분마다');
@@ -81,7 +85,7 @@ describe('수집 관제 화면 글', () => {
         expectedCount: 0,
         productive: false
       })
-    ).toBe('빈 발행');
+    ).toBe('0건 발행');
     expect(tickResultText({ ...base, outcome: 'unfinished', runStatus: 'validated' })).toBe(
       '발행 대기'
     );

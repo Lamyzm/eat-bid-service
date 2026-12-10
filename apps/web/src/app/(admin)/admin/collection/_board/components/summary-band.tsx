@@ -16,7 +16,7 @@ export function SummaryBand({ board }: { readonly board: CollectionBoardV1Respon
   return (
     <FactBand label='수집 요약'>
       <FactCell
-        label='평가기 마지막 실행'
+        label='마지막 감시'
         value={
           board.lastEvaluationAt === null
             ? '기록 없음'
@@ -24,9 +24,9 @@ export function SummaryBand({ board }: { readonly board: CollectionBoardV1Respon
         }
         note={board.lastEvaluationAt === null ? undefined : clockText(board.lastEvaluationAt)}
       />
-      <FactCell label='열린 위반' value={formatCount(board.openViolationTotal)} />
+      <FactCell label='열린 경보' value={formatCount(board.openViolationTotal)} />
       {truncated ? (
-        <FactCell label='보이는 위반' value={formatCount(board.openViolations.length)} />
+        <FactCell label='보이는 경보' value={formatCount(board.openViolations.length)} />
       ) : null}
       <FactCell
         label={truncated ? '보이는 것 중 긴급' : '긴급'}

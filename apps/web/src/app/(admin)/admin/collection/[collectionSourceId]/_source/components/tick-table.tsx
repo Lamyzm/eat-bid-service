@@ -36,24 +36,16 @@ export function TickTable({
   readonly ticks: readonly CollectionTick[];
   readonly observedAt: string;
 }) {
-  let previousDay: string | null = null;
-  const rows: React.ReactNode[] = [];
+  // 서울 날짜마다 tbody 하나다. `scope='rowgroup'` 머리는 자기 tbody의 줄만 묶으므로 날짜를 나눠야 읽기 도구가 맞는 날짜를 읽는다.
+  const days: { key: string; text: string; rows: React.ReactNode[] }[] = [];
   for (const [index, tick] of ticks.entries()) {
     const day = seoulDay(tick.startedAt);
-    if (day.key !== previousDay) {
-      previousDay = day.key;
-      rows.push(
-        <TableRow key={`day-${day.key}`} className='border-line bg-surface'>
-          <TableHead
-            scope='rowgroup'
-            colSpan={COLUMNS}
-            className='h-9 px-2.5 text-label font-bold text-ink-2'
-          >
-            {day.text}
-          </TableHead>
-        </TableRow>
-      );
+    let current = days.at(-1);
+    if (current?.key !== day.key) {
+      current = { ...day, rows: [] };
+      days.push(current);
     }
+    const { rows } = current;
     const [published, excluded, expected] = counts(tick);
     rows.push(
       <TableRow key={`${tick.startedAt}-${tick.runIds[0] ?? index}`} className='border-line'>
@@ -115,7 +107,20 @@ export function TickTable({
           </TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>{rows}</TableBody>
+      {days.map((day) => (
+        <TableBody key={day.key}>
+          <TableRow className='border-line bg-surface'>
+            <TableHead
+              scope='rowgroup'
+              colSpan={COLUMNS}
+              className='h-9 px-2.5 text-label font-bold text-ink-2'
+            >
+              {day.text}
+            </TableHead>
+          </TableRow>
+          {day.rows}
+        </TableBody>
+      ))}
     </Table>
   );
 }

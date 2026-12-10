@@ -30,11 +30,11 @@ export function FactBand({
   readonly children: React.ReactNode;
 }) {
   return (
-    <dl
-      aria-label={label}
-      className='grid grid-flow-col auto-cols-fr divide-x divide-line rounded-panel border border-line bg-panel'
-    >
-      {children}
-    </dl>
+    // `dl`은 이름을 받는 역할이 없어 묶음 이름을 감싼 group에 둔다.
+    <div role='group' aria-label={label}>
+      <dl className='grid grid-flow-col auto-cols-fr divide-x divide-line rounded-panel border border-line bg-panel'>
+        {children}
+      </dl>
+    </div>
   );
 }

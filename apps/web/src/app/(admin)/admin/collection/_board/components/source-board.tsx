@@ -24,7 +24,7 @@ import {
 /** 직전 발행 표본의 계약 최대(14)면 수를 적지 않는다. 그보다 적을 때만 몇 회의 중앙값인지 적는다. */
 const FULL_MEDIAN_SAMPLE = 14;
 
-const HEAD = 'px-2.5 text-label font-medium text-ink-3 whitespace-normal';
+const HEAD = 'px-2.5 text-label font-medium text-ink-3 whitespace-normal break-keep';
 const CELL = 'px-2.5 py-2 align-top';
 
 function Line({ children }: { readonly children: React.ReactNode }) {
@@ -171,7 +171,7 @@ export function SourceBoard({
             마지막 생산
           </TableHead>
           <TableHead scope='col' rowSpan={2} className={HEAD}>
-            그 뒤 빈 발행
+            그 뒤 0건 발행
           </TableHead>
           <TableHead scope='col' rowSpan={2} className={HEAD}>
             마지막 실행
@@ -187,7 +187,7 @@ export function SourceBoard({
             colSpan={2}
             className={`${HEAD} border-l border-line text-center`}
           >
-            끝 기록 없음
+            종료 기록 없음
           </TableHead>
         </TableRow>
         <TableRow className='border-line'>
@@ -195,7 +195,7 @@ export function SourceBoard({
             예약 실행
           </TableHead>
           <TableHead scope='col' className={HEAD}>
-            이름 없는 run
+            이름 없는 실행
           </TableHead>
         </TableRow>
       </TableHeader>
@@ -209,7 +209,7 @@ export function SourceBoard({
               <TableCell className={CELL}>
                 <Link
                   href={buildCollectionSourceRoute(source.collectionSourceId)}
-                  className='text-body font-bold text-ink-1 hover:text-brand-strong hover:underline'
+                  className='text-body font-bold text-brand-strong hover:underline'
                 >
                   {source.mode}
                 </Link>
@@ -219,9 +219,11 @@ export function SourceBoard({
                 <ProductiveCell source={source} observedAt={observedAt} />
               </TableCell>
               <TableCell className={CELL}>
-                <Line>{formatCount(source.emptyPublishedRunsSinceProductive, '회')}</Line>
+                <Line>run {formatCount(source.emptyPublishedRunsSinceProductive, '개')}</Line>
                 {minRunsShown ? (
-                  <Note>기준 {formatCount(source.expectation.productiveStaleMinRuns, '회')}</Note>
+                  <Note>
+                    기준 run {formatCount(source.expectation.productiveStaleMinRuns, '개')}
+                  </Note>
                 ) : null}
               </TableCell>
               <TableCell className={CELL}>
