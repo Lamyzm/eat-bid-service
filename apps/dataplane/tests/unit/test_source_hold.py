@@ -6,12 +6,12 @@ import pytest
 
 from eatbid.failures.categories import SOURCE_THROTTLED, failure_category_for_error
 from eatbid.pipeline.source_hold import (
-    HOLD_STEPS_MINUTES,
     SCHEDULED_SOURCE_MODES,
     SourceHeldError,
     SourceHold,
     next_release_after,
 )
+from eatbid.source.policy import HOLD_STEPS
 
 _지금 = datetime(2026, 9, 16, 12, 0, tzinfo=UTC)
 
@@ -21,7 +21,7 @@ def test_보류_길이는_지난_하루의_보류_수에_따라_15분부터_두_
 ):
     길이들 = [
         next_release_after(recent_holds=n, now=_지금) - _지금
-        for n in range(len(HOLD_STEPS_MINUTES) + 3)
+        for n in range(len(HOLD_STEPS) + 3)
     ]
 
     assert 길이들[:4] == [
@@ -31,7 +31,7 @@ def test_보류_길이는_지난_하루의_보류_수에_따라_15분부터_두_
         timedelta(minutes=120),
     ]
     assert 길이들[-1] == timedelta(hours=24)
-    assert 길이들[len(HOLD_STEPS_MINUTES) - 1] == timedelta(hours=24)
+    assert 길이들[len(HOLD_STEPS) - 1] == timedelta(hours=24)
 
 
 def test_보류_수가_음수면_거부한다() -> None:

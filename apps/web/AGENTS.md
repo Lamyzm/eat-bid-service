@@ -63,9 +63,15 @@
 - `/api/**`는 Nest ingress다. 신규 Next Route Handler는 별도 ADR, Web owner operation, non-`/api` prefix와
   ingress rule 없이는 만들지 않는다. Server Action에는 DB/domain/business logic을 넣지 않는다.
 - URL 검색 상태는 기존 `nuqs` parser를 재사용한다.
-- 화면 URL의 권위는 `app/` file-system과 generated route type이다. one-off 정적 path는 typed literal로 쓰고,
-  반복되는 동적 path만 `src/routing/<resource>.ts`의 작은 builder로 추출한다. 전체 `ROUTES` mirror,
-  존재하지 않는 placeholder와 `as Route` cast로 typecheck를 우회하지 않는다.
+- 화면 URL의 권위는 `app/` file-system과 generated route type이다. 값이 없는 path는 typed literal로 쓰고,
+  값이 끼는 path는 한 번만 써도 builder로 만든다. 다른 화면으로 가는 주소(query 포함)는 `src/routing/<resource>.ts`,
+  그 화면 안에서만 바꾸는 검색 상태 query는 같은 segment의 `_utils/<name>-search.ts`가 소유한다. 전체 `ROUTES`
+  mirror, 존재하지 않는 placeholder와 `as Route` cast로 typecheck를 우회하지 않는다. 손으로 이은 `/…${값}`·
+  `'/…' + 값`은 `route-hand-join`이 바뀐 파일에서 막는다(#570). `public/` 자산 경로는 해당하지 않는다. routing을 부를 수
+  없는 `entities`·`shared`·`api`는 href를 `app`·`capabilities`에서 만들어 인자로 받는다.
+- 바깥 `http(s)` 주소(운영 도메인·Problem type 이름)는 `src/shared/lib/external-urls.ts`에 이름 붙여 두고
+  가져다 쓴다. 개발용 API origin만 `next.config.ts`가 읽는 `api/_transport/api-origin.ts`가 가진다(별칭 import 금지). `src` 아래 다른 production 파일의 주소 글자는 `external-url-literal`이 막는다(`next.config.ts`·시험은
+  보지 않는다). 상대 주소·`mailto:`·`tel:`, XML 이름공간과 `https://schema.org/…` 어휘는 해당하지 않는다.
 - `routing`은 Next `Route` type과 `@eatbid/contracts` identifier atom만 소비한다. Nest API operation path,
   network 호출, query key나 server state를 화면 route builder에 섞지 않는다.
 - `src/` 최상위는 ADR 0023의 일곱 층(`app`·`shell`·`capabilities`·`api`·`routing`·`entities`·`shared`)과
@@ -162,7 +168,7 @@
 
 - 색·면·반경·글자·폭 토큰은 `src/styles/themes/eatbid.css` 하나에만 있다. 테마를 고르는 장치는 없고 밝게·어둡게만 있다.
   두 번째 테마 파일, 초록 계열 클래스, 그 파일 밖의 색 글자값(`#hex`·`rgb()`·`oklch()`)은 `lint:web-boundaries`가 막는다.
-- 글자는 네 단(`text-label`·`text-body`·`text-title`·`text-value`), 반경은 셋(`rounded-chip`·`rounded-control`·`rounded-panel`)이다.
+- 글자는 네 단(`text-label`·`text-body`·`text-title`·`text-value`)이고 첫 방문 랜딩만 제목 두 단(`text-headline`·`text-display`)을 더 쓴다. 반경은 셋(`rounded-chip`·`rounded-control`·`rounded-panel`)이다.
   `text-[Npx]`와 `w-[Npx]`·`max-w-[…]` 같은 임의 값을 새로 쓰지 않는다.
 - 화면은 `PageFrame`·`PageHeader`(`@/shared/ui/page-frame`)로 시작하고 뼈대도 같은 틀을 쓴다. 틀의 가운데 정렬은 shell CSS가 머리와 함께 정한다. 누르는 것은 `Button` 또는
   `pressable`, 토스트는 `@/shared/ui/notify`, 숫자 표기는 `@/shared/lib/number-format`만 쓴다.

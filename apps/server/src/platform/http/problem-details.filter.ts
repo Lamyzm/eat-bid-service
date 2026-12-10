@@ -125,6 +125,13 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         ...(problem.status === 503 ? { error: exception } : {}),
       });
     }
+    // 응답 머리가 이미 나간 뒤(흘려 보내던 응답이 중간에 끊긴 경우)에 다시 쓰면 Express가 두 번째 오류를 던져 원래
+    // 원인이 가려진다. 기록은 위에서 끝났으므로 소켓을 끊어 클라이언트가 덜 받은 응답을 끝까지 기다리지 않게 하고
+    // 멈춘다. Express 기본 오류 처리기와 같은 처리다(가이드 B10, #571).
+    if (response.headersSent) {
+      request.socket?.destroy();
+      return;
+    }
     response.status(problem.status).type("application/problem+json").send(problem);
   }
 }
