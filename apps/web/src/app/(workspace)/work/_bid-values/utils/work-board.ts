@@ -55,7 +55,7 @@ export interface NoticeRow {
   /** 9·10시가 아닌 마감이다. 대부분 9·10시라 다른 시각은 눈에 띄어야 놓치지 않는다. */
   readonly unusualTime: boolean;
   readonly organization: string;
-  /** eaT 목록에서 공고를 알아보는 번호다. 누르는 것이 아니라 읽는 글자다. */
+  /** eaT 목록에서 공고를 알아보는 번호다. 따로 누르는 칸이 아니라 줄 링크의 일부다. */
   readonly bidNo: string | null;
 }
 
