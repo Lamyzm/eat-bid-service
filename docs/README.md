@@ -2,7 +2,7 @@
 id: DOCS-MAP
 status: active
 canonical_for: documentation-map-and-document-hierarchy-rules
-last_reviewed: 2026-11-17
+last_reviewed: 2026-12-11
 review_trigger: document-authority-location-or-docs-lint-rule-change
 ---
 
@@ -17,6 +17,8 @@ review_trigger: document-authority-location-or-docs-lint-rule-change
 | 질문 | 권위 문서 |
 |---|---|
 | 저장소에서 반드시 지킬 규칙은 무엇인가? | [`../AGENTS.md`](../AGENTS.md) |
+| 사장님이 언제 무슨 말로 무엇을 정했나? (다른 문서와 부딪치면 이것이 이긴다) | [`product/owner-decisions.md`](product/owner-decisions.md) |
+| 값·이용권·수집·화면에서 지금 무엇이 참인가? | [`rules/`](rules/README.md) — 영역마다 한 장 |
 | 목표 시스템은 어떻게 구성되는가? | [`../ARCHITECTURE.md`](../ARCHITECTURE.md) |
 | 제품이 어디로 가고 무엇을 먼저 만드는가? | [`product/roadmap.md`](product/roadmap.md) |
 | 분석이 어떤 질문·cohort·품질·replay 계약을 지키는가? | [`product/decision-support.md`](product/decision-support.md) |
@@ -55,7 +57,9 @@ review_trigger: document-authority-location-or-docs-lint-rule-change
 | 작업 scope·상태 | GitHub issue | 담당·상태·blocker·acceptance의 유일한 동적 원천이다(ADR 0073). Markdown에 복사하지 않는다. |
 | 중대형 행동 변경 | 향후 OpenSpec change | 현재 변경의 delta만 기록한다. 작은 변경과 기존 시스템 전체에 강제하지 않는다. |
 | 목표 아키텍처 | `docs/architecture/` | 구현과 다르다고 코드에 맞춰 조용히 바꾸지 않는다. 결정 변경은 ADR이 먼저다. |
-| 아키텍처 결정 기록 | `docs/adr/` | Accepted ADR은 수정해 결론을 뒤집지 않는다. 새 ADR이 이전 ADR을 대체한다. |
+| 사장님 결정 장부 | `docs/product/owner-decisions.md` | 쓴 항목은 고치지 않는다. 뜻이 바뀌면 새 항목을 쓰고 옛 항목 상태만 바꾼다. 다른 문서와 부딪치면 장부가 이긴다(ADR 0120). |
+| 영역별 지금 규칙 | `docs/rules/` | 살아 있는 문서. 지금 코드가 하는 일만, 줄마다 근거 꼬리표, 숫자는 코드 위치로. 결정이 바뀌는 변경에서 함께 고친다. |
+| 아키텍처 결정 기록 | `docs/adr/` | 왜 그렇게 정했는지의 역사. Accepted ADR은 수정해 결론을 뒤집지 않는다. 새 ADR이 이전 ADR을 통째로 대체한다(부분 대체 금지, ADR 0120). |
 | 제품 기획 결정 기록 | `docs/product/decisions/` | Active PDR은 수정해 결론을 뒤집지 않는다. 새 PDR이 `Supersedes`로 대체하고 원본에 `Superseded-by`를 채운다. 되돌리기 조건은 필수 필드다. |
 | 운영 절차 | `docs/operations/` | 실제 실행 절차와 동기화한다. 실행할 수 없는 설명은 제거하거나 상태를 표시한다. |
 | 조사·감사 증거 | 현재 `AUDIT-*`, `GATE-*`, `audit-source/`, `evidence/` | 관측 당시의 증거다. 제품·아키텍처 권위 문서가 아니다. 사실이 채택되면 권위 문서나 ADR로 승격한다. |
@@ -64,7 +68,7 @@ review_trigger: document-authority-location-or-docs-lint-rule-change
 
 ### 2.1 새 문서가 통과해야 하는 docs-lint 규칙
 
-`docs/{product,architecture,operations,adr,governance}/**`가 대상이다. `AGENTS.md`와 `ARCHITECTURE.md`는
+`docs/{product,architecture,operations,adr,governance,rules}/**`가 대상이다. `AGENTS.md`와 `ARCHITECTURE.md`는
 CLAUDE.md가 그대로 import하는 지침이라 frontmatter 없이 링크·도달성 검사만 받는다.
 시안·목업·생성기 디렉터리(`prototypes`, `mockups`, `design-generators`)는 자산이라 제외한다.
 
@@ -75,10 +79,15 @@ CLAUDE.md가 그대로 import하는 지침이라 frontmatter 없이 링크·도�
 2. **`canonical_for`는 저장소에서 유일하다.** 같은 질문의 권위 문서가 둘이면 둘 다 실패한다.
 3. **active 문서는 지도에서 도달할 수 있어야 한다.** `AGENTS.md` → `ARCHITECTURE.md` → 이 파일에서
    상대 링크를 따라갈 수 있어야 한다. 하위 README나 ADR·PDR 색인을 거쳐도 된다.
-4. **ADR·PDR 대체는 양방향이다.** `Supersedes: 0020`처럼 번호나 링크 하나로 전체를 대체하면 원본의
-   `Status`는 `Superseded`, `Superseded-by`는 새 번호여야 한다. "…항목만 대체" 같은 부분 대체 문장은
-   양방향을 요구하지 않는다.
+4. **ADR·PDR 대체는 양방향이고 통째로만 한다.** `Supersedes: 0020`처럼 번호나 링크 하나로 전체를 대체하면 원본의
+   `Status`는 `Superseded`, `Superseded-by`는 새 번호여야 한다. 새로 쓰거나 고친 기록의 머리말은 "…항목만 대체",
+   `Superseded-in-part-by` 같은 부분 대체를 쓸 수 없다. 내려진 기록(Superseded·Deprecated)의 옛 문장은 그대로 둔다(ADR 0120).
 5. **상대 링크는 파일과 heading 앵커가 실제로 있어야 한다.** 외부 URL은 검사하지 않는다.
+
+6. **결정 문서 세 층의 꼴(ADR 0120).** 장부 항목은 `### OD-YYYYMMDD-n — 제목`과 여섯 칸이고 번호가 겹치지 않는다.
+   지금 규칙 한 장은 200줄 이하, 규칙 줄마다 근거 꼬리표가 있고 꼬리표의 장부 번호·ADR·PDR이 실제로 있어야 하며 시각·cron을 쓰지 않는다.
+   0120부터의 ADR(PDR은 0032부터)은 `- Area:`와 150줄 이하이고, 영역에 지금 규칙 장이 있으면 같은 변경에서 그 장을 고친다.
+   결정 문서(ADR·PDR·지금 규칙·장부)를 바꾸는 변경은 코드를 함께 바꾸지 않는다. 판정은 `tools/quality/check-decision-docs.mjs`가 한다.
 
 1번 머리말 규칙은 [ADR 0042](adr/0042-legacy-ledger-retirement-and-changed-scope-checks.md)의 변경 범위
 규칙이다. merge-base(main) 이후 신규·수정된 문서에만 요구하므로 건드리지 않은 기존 문서는 묻지 않고,
@@ -109,11 +118,14 @@ CLAUDE.md가 그대로 import하는 지침이라 frontmatter 없이 링크·도�
    C4, runtime/deployment, arc42, ADR index를 읽는다.
 3. 이 파일 `docs/README.md`
 4. GitHub issue의 문제·scope·acceptance와 writing owner를 확인한다.
-5. `docs/product/roadmap.md`의 해당 capability와 outcome gate를 확인한다.
-6. 제품 판단이 걸린 주제면 `docs/product/decisions/`의 PDR을 먼저 확인한다.
-7. 존재할 때만 해당 OpenSpec delta를 읽는다.
-8. 영향받는 세부 아키텍처 문서와 Accepted ADR을 다시 좁혀 읽는다.
-9. 구현에 필요한 active plan을 읽는다.
+   일을 시작할 때는 `pnpm work:start`로 issue·보드·가지를 함께 만든다(ADR 0120).
+5. 다루는 영역의 [지금 규칙](rules/README.md) 한 장과 [사장님 결정 장부](product/owner-decisions.md)를 읽는다. 지금 규칙을 알려고
+   ADR을 겹쳐 읽지 않는다.
+6. `docs/product/roadmap.md`의 해당 capability와 outcome gate를 확인한다.
+7. 제품 판단이 걸린 주제면 `docs/product/decisions/`의 PDR을 먼저 확인한다.
+8. 존재할 때만 해당 OpenSpec delta를 읽는다.
+9. 왜 그렇게 정했는지가 필요할 때만 지금 규칙의 꼬리표가 가리키는 ADR을 좁혀 읽는다.
+10. 구현에 필요한 active plan을 읽는다.
 
 관련 없는 감사 문서와 과거 계획을 한꺼번에 컨텍스트에 넣지 않는다.
 

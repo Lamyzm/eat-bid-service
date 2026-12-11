@@ -1,8 +1,10 @@
 # 0073 — 일의 원천은 GitHub issue 하나다: Linear·claim·세션 잠금 폐지
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-11-17
 - Supersedes: 0043
+- Superseded-by: [0120](0120-decision-docs-in-three-layers-and-work-starts-on-board.md)
+- 내림: 2026-12-11. 결정 1·2와 3의 writer 규칙은 0120이 이어받고, "hook으로 강제하지 않는다"는 가지 이름 검사에 한해 바꿨다.
 - 함께 대체하는 조항: [ADR 0026](0026-provider-neutral-ai-review-and-canonical-skills.md) 결정 6의 "세션이
   `workflow:claim`을 직접 실행한다", [2026-08-30 Linear agent workflow 설계](../superpowers/specs/2026-08-30-linear-agent-workflow-design.md)의
   "Linear가 소유권의 원천" 결정. ADR 0050(main 보호·CI 단일 병합 판정)과 0042(변경 범위 pre-commit)는 그대로다.
