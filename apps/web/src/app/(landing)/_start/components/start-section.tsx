@@ -39,12 +39,13 @@ export function StartSection() {
                 target='_blank'
                 rel='noopener noreferrer'
                 // cva는 클래스를 이어 붙이기만 해 기본 inline-flex가 hidden을 이긴다. cn으로 겹치는 display를 걷어 낸다.
+                // 회색 칸 위에 회색 단추가 묻히지 않게 흰 바탕과 테두리를 준다. 768 폭 칸 안에 들도록 작은 크기를 쓴다.
                 className={cn(
-                  buttonVariants({ variant: 'outline' }),
-                  'hidden self-start md:inline-flex'
+                  buttonVariants({ variant: 'outline', size: 'sm' }),
+                  'hidden h-auto min-h-11 self-start border-line bg-panel text-ink-1 md:inline-flex'
                 )}
               >
-                eatbid를 크롬에 추가<span className='sr-only'> (새 창)</span>
+                크롬에 추가<span className='sr-only'> (새 창)</span>
               </a>
             ) : null}
           </li>
