@@ -19,7 +19,7 @@ import {
   normalizePage,
   type CustomerSearch
 } from '@/app/(admin)/admin/customers/_utils/customer-search';
-import { kstDateOf } from '@/app/(admin)/admin/customers/_utils/pass-dates';
+import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
 import { customerNameText } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { useCustomerList } from '../hooks/use-customer-list';
 import { todayExtensionOf } from '../utils/extension-plan';

@@ -1,6 +1,7 @@
 /**
- * @module 책임: 고객 화면의 연락 기록 판 — 저장 한 줄, 최근 10줄과 `더 보기`, 접어 둔 숨긴 기록 — 을 조립한다(admin-ia spec §1.3, README §5.3).
- * 판을 못 읽어도 고객 화면은 선다. 그 자리에서 실패 한 줄과 다시 읽기만 낸다.
+ * @module 책임: 고객 화면과 업체 한 곳 화면의 연락 기록 판 — 저장 한 줄, 최근 10줄과 `더 보기`, 접어 둔 숨긴 기록 — 을 조립한다(admin-ia spec
+ * §1.3, README §5.3, #712). 대상은 고객이나 업체 하나이고 두 기록은 합치지 않는다. 판을 못 읽어도 화면은 선다. 그 자리에서 실패 한 줄과 다시
+ * 읽기만 낸다.
  */
 'use client';
 
@@ -8,12 +9,12 @@ import { Temporal } from '@eatbid/domain';
 import { customerStateCopy } from '@eatbid/state-words';
 import { useState } from 'react';
 
-import type { OperatorNoteBoardV1Response } from '@/api/operator';
+import type { OperatorNoteBoardV1Response, OperatorNoteTarget } from '@/api/operator';
 import { stateActionLabel } from '@/shared/lib/state-action';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 
-import { useCustomerNotes } from '../hooks/use-customer-notes';
+import { useNotes } from '../hooks/use-notes';
 import { followUpStanding } from '../utils/follow-up';
 import { retractedText } from '../utils/present-note';
 import { NoteForm } from './note-form';
@@ -25,8 +26,14 @@ const readFailure = customerStateCopy('cell.read-failed', { subject: '연락 기
 const RETRY_LABEL = stateActionLabel('cell.read-failed', 'retry');
 const HEADING_ID = 'notes-title';
 
-export function NoteBoard({ workspaceId }: { readonly workspaceId: string }) {
-  const read = useCustomerNotes(workspaceId);
+interface NoteBoardProps {
+  readonly target: OperatorNoteTarget;
+  /** 다시 연락할 날 칸을 두지 않는다(`영업 안 함`이 켜진 업체). */
+  readonly followUpClosed?: boolean;
+}
+
+export function NoteBoard({ target, followUpClosed = false }: NoteBoardProps) {
+  const read = useNotes(target);
   const [all, setAll] = useState(false);
   const [showRetracted, setShowRetracted] = useState(false);
 
@@ -53,7 +60,8 @@ export function NoteBoard({ workspaceId }: { readonly workspaceId: string }) {
         </p>
       ) : (
         <ReadyBoard
-          workspaceId={workspaceId}
+          target={target}
+          followUpClosed={followUpClosed}
           board={read.board}
           all={all}
           onAll={() => setAll(true)}
@@ -66,7 +74,8 @@ export function NoteBoard({ workspaceId }: { readonly workspaceId: string }) {
 }
 
 type ReadyBoardProps = {
-  readonly workspaceId: string;
+  readonly target: OperatorNoteTarget;
+  readonly followUpClosed: boolean;
   readonly board: OperatorNoteBoardV1Response;
   readonly all: boolean;
   readonly onAll: () => void;
@@ -75,7 +84,8 @@ type ReadyBoardProps = {
 };
 
 function ReadyBoard({
-  workspaceId,
+  target,
+  followUpClosed,
   board,
   all,
   onAll,
@@ -88,7 +98,7 @@ function ReadyBoard({
 
   return (
     <>
-      <NoteForm workspaceId={workspaceId} standing={standing} today={today} />
+      <NoteForm target={target} followUpClosed={followUpClosed} standing={standing} today={today} />
       {board.items.length === 0 ? (
         <p className='border-t border-line px-3.5 py-3 text-body text-ink-3'>
           아직 연락 기록이 없어요
@@ -98,7 +108,7 @@ function ReadyBoard({
           {rows.map((note) => (
             <NoteRow
               key={note.noteId}
-              workspaceId={workspaceId}
+              target={target}
               note={note}
               today={today}
               headingId={HEADING_ID}

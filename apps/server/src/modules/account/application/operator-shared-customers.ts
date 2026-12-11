@@ -91,16 +91,16 @@ export class OperatorSharedSelfCounterpart {
   readonly _tag = "OperatorSharedSelfCounterpart";
 }
 
-type Counted = ReadonlyMap<bigint, SharedStandingRecord>;
+export type Counted = ReadonlyMap<bigint, SharedStandingRecord>;
 
-function windowOf(asOf: Temporal.Instant): { readonly window: AuctionLedgerWindow; readonly view: SharedWindowView } {
+export function windowOf(asOf: Temporal.Instant): { readonly window: AuctionLedgerWindow; readonly view: SharedWindowView } {
   const throughMonth = kstMonthOf(asOf);
   const fromMonth = shiftKstMonth(throughMonth, -(WINDOW_MONTHS - 1));
   return { window: { openedFrom: kstMonthStart(fromMonth), openedBefore: asOf }, view: { asOf, fromMonth, throughMonth } };
 }
 
 /** 함께 넣은 수가 많은 순, 같으면 상대 쪽 비율이 큰 순(이득을 더 잃는 쪽), 그다음 사업장 번호 순이다. */
-function byWeight(left: SharedCounterpartView, right: SharedCounterpartView): number {
+export function byWeight(left: SharedCounterpartView, right: SharedCounterpartView): number {
   if (left.sharedCount !== right.sharedCount) return right.sharedCount - left.sharedCount;
   const leftRatio = left.sharedCount / left.counterpartAttemptCount;
   const rightRatio = right.sharedCount / right.counterpartAttemptCount;
@@ -112,7 +112,7 @@ function byWeight(left: SharedCounterpartView, right: SharedCounterpartView): nu
  * 같은 업체가 두 계정에 있는 쌍은 세지 않는다(ADR 0089 결정 5). 업체를 못 찾은 번호끼리도 사업자번호가 같으면 같은 업체다. SQL의 쌍 조건과
  * 같은 판정을 셀 수 없는 상대 세기에도 쓴다.
  */
-function sameFirm(left: SharedBusinessRecord, right: SharedBusinessRecord): boolean {
+export function sameFirm(left: SharedBusinessRecord, right: SharedBusinessRecord): boolean {
   return left.businessNumber === right.businessNumber
     || (left.supplierPartyId !== null && left.supplierPartyId === right.supplierPartyId);
 }
@@ -133,13 +133,21 @@ export class OperatorSharedCustomers {
 
   /** 세는 고객과 그 상태다. 이용 중과 새 고객은 겹치지 않는다(새 고객은 이용권 이력이 없다). */
   async counted(asOf: Temporal.Instant): Promise<Counted> {
+    return (await this.countedWithEnds(asOf)).counted;
+  }
+
+  /** 세는 고객과 이용권이 있는 고객의 마지막 기간 끝이다. 업체 화면 `우리 고객` 줄이 만료일을 함께 쓴다(#712). */
+  async countedWithEnds(asOf: Temporal.Instant): Promise<{
+    readonly counted: Counted;
+    readonly endsAt: ReadonlyMap<bigint, Temporal.Instant>;
+  }> {
     const today = asOf.toZonedDateTimeISO(KST).toPlainDate();
     const [newIds, standing] = await Promise.all([this.tasks.newCustomerIds(), this.passes.standing({ now: asOf, today })]);
     const counted = new Map<bigint, SharedStandingRecord>();
     for (const id of standing.recentlyEnded) counted.set(id, "ended");
     for (const id of newIds) counted.set(id, "new");
     for (const id of standing.active) counted.set(id, "active");
-    return counted;
+    return { counted, endsAt: standing.endsAt };
   }
 
   /** 할 일 새 고객 줄마다의 요약이다. 그 고객의 사업장 가운데 하나라도 공고 집합이 있으면 센다. */
@@ -293,7 +301,7 @@ export class OperatorSharedCustomers {
   }
 }
 
-function counterpartView(
+export function counterpartView(
   pair: SharedPairRecord,
   businesses: ReadonlyMap<bigint, SharedBusinessRecord>,
   counted: Counted,
@@ -321,7 +329,7 @@ function counterpartView(
 }
 
 /** 세는 고객 가운데 다른 계정·다른 업체인데 공고 집합이 없어 셀 수 없는 사업장이다. 0건(셌는데 없음)과 따로 말한다. */
-function uncountableCounterparts(
+export function uncountableCounterparts(
   all: readonly SharedBusinessRecord[],
   own: readonly SharedBusinessRecord[],
   counted: Counted,

@@ -547,6 +547,17 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   지난 날로 정하는 것도 거절한다(KST 날짜 기준).
 - 고객 목록 검색은 숨기지 않은 고객 연락 기록의 글도 본다.
 
+#### 업체 영업 안 함과 운영자가 적은 업체 전화번호 (`app.sales_decline_change`, `app.operator_firm_phone`)
+
+운영자가 영업할 업체에 남기는 두 사실이다(#712, ADR 0094 결정 2·3). 운영자 경로만 쓰고, 업체(`core.supplier_party`)는 번호로만 가리킨다.
+
+- **`영업 안 함`은 바뀜 이력의 마지막 줄이다.** 업체마다 가장 큰 `sales_decline_change_id` 줄이 지금 값이고, 켤 때만 사유(1~200자)가
+  있다(check). 켜는 줄은 같은 거래로 그 업체의 다시 연락할 날을 비운다(`operator_follow_up_change` null 한 줄, 연락 기록과 같은 업체 잠금).
+  켜진 동안 업체 연락 기록은 새 날을 받지 않는다. 업체의 사실이라 그 업체가 고객이 되거나 끝나도 그대로다.
+- **업체 전화번호는 현재값 표다.** 업체 하나에 한 줄이고 비우면 줄을 지운다(`workspace_contact_phone`과 같은 정책 — 이력은 개인정보만
+  늘린다). 저장은 계약의 정본 꼴이고, 검색은 읽을 때 숫자만 남겨 비교한다.
+- `연락함`은 저장하지 않는다. 숨기지 않은 업체 연락 기록이 있으면 연락한 것이다.
+
 ### 3.6 Principal과 Workspace identity
 
 인증 제공자의 계정 식별자와 eatbid application identity를 분리한다.

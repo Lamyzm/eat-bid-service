@@ -8,7 +8,11 @@ import { Temporal } from '@eatbid/domain';
 import { customerStateCopy } from '@eatbid/state-words';
 import { useId, useRef, useState } from 'react';
 
-import { maxOperatorNoteBodyLength, type OperatorNoteChannel } from '@/api/operator';
+import {
+  maxOperatorNoteBodyLength,
+  type OperatorNoteChannel,
+  type OperatorNoteTarget
+} from '@/api/operator';
 import { Calendar } from '@/shared/ui/calendar';
 import { ChoiceChips } from '@/shared/ui/choice-chips';
 import { Icons } from '@/shared/ui/icons';
@@ -17,8 +21,8 @@ import { LoadingButton } from '@/shared/ui/loading-button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Textarea } from '@/shared/ui/textarea';
 
-import { dateText } from '@/app/(admin)/admin/customers/_utils/present-customer';
-import { useAddCustomerNote } from '../hooks/use-customer-notes';
+import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
+import { useAddNote } from '../hooks/use-notes';
 import {
   followUpChoice,
   followUpPicks,
@@ -46,12 +50,16 @@ const PICK_TEXT: Readonly<Record<FollowUpPick, string>> = {
 };
 
 interface NoteFormProps {
-  readonly workspaceId: string;
+  readonly target: OperatorNoteTarget;
+  /**
+   * 다시 연락할 날 칸을 두지 않는다. `영업 안 함`이 켜진 업체가 그렇다 — 켜면 날이 비고 켜진 동안 서버가 새 날을 받지 않는다. 기록은 날 없이 남는다.
+   */
+  readonly followUpClosed?: boolean;
   readonly standing: FollowUpStanding;
   readonly today: Temporal.PlainDate;
 }
 
-export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
+export function NoteForm({ target, followUpClosed = false, standing, today }: NoteFormProps) {
   const id = useId();
   const [channel, setChannel] = useState<OperatorNoteChannel | null>(null);
   const [body, setBody] = useState('');
@@ -68,7 +76,7 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
   const edited = () => {
     requestId.current = crypto.randomUUID();
   };
-  const add = useAddCustomerNote(workspaceId, () => {
+  const add = useAddNote(target, () => {
     requestId.current = crypto.randomUUID();
     // 연락 방법도 비운다 — 다음 기록이 앞 방법을 모르게 물려받지 않게, 늘 고르게 한다.
     setChannel(null);
@@ -79,11 +87,14 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
   });
 
   const effectivePick = pick === undefined ? initialFollowUpPick(standing) : pick;
-  const choice = followUpChoice(effectivePick, today, chosen);
+  const choice = followUpClosed
+    ? ({ kind: 'keep' } as const)
+    : followUpChoice(effectivePick, today, chosen);
   const written = body.trim() !== '';
   const serverAsked = add.data?.kind === 'choose-follow-up';
-  const askFollowUp = missing || serverAsked;
-  const failed = add.isError;
+  // 고르는 사이 다른 탭이 `영업 안 함`을 켜면 서버는 날을 고르라고 거절하고 날 칸은 닫힌다. 닫힌 칸을 가리키지 않고 저장 실패로 알린다.
+  const askFollowUp = !followUpClosed && (missing || serverAsked);
+  const failed = add.isError || (followUpClosed && serverAsked);
   const tomorrow = today.add({ days: 1 });
 
   const choices = followUpPicks(standing).map((value) => {
@@ -166,65 +177,67 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
           </p>
         ) : null}
       </div>
-      <div className='grid gap-1.5'>
-        <span id={`${id}-follow-up`} className='text-label text-ink-2'>
-          다시 연락할 날
-          {standing.kind === 'due' ? (
-            <span className='ms-2 text-caution tabular-nums'>
-              {dateText(standing.on, today)}{' '}
-              {Temporal.PlainDate.compare(standing.on, today) === 0 ? '오늘' : '지남'}
-            </span>
-          ) : null}
-        </span>
-        <div className='flex flex-wrap items-center gap-1.5'>
-          <ChoiceChips
-            labelledBy={`${id}-follow-up`}
-            choices={choices}
-            value={effectivePick}
-            onValueChange={(next) => {
-              setPick(next);
-              edited();
-              setMissing(false);
-              add.reset();
-              if (next === 'pick') setCalendarOpen(true);
-            }}
-          />
-          {effectivePick === 'pick' ? (
-            <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-              <PopoverTrigger
-                render={
-                  <button
-                    type='button'
-                    aria-label='다시 연락할 날짜 선택'
-                    className='pressable grid size-10 place-items-center rounded-control bg-press text-ink-2 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none'
+      {followUpClosed ? null : (
+        <div className='grid gap-1.5'>
+          <span id={`${id}-follow-up`} className='text-label text-ink-2'>
+            다시 연락할 날
+            {standing.kind === 'due' ? (
+              <span className='ms-2 text-caution tabular-nums'>
+                {dateText(standing.on, today)}{' '}
+                {Temporal.PlainDate.compare(standing.on, today) === 0 ? '오늘' : '지남'}
+              </span>
+            ) : null}
+          </span>
+          <div className='flex flex-wrap items-center gap-1.5'>
+            <ChoiceChips
+              labelledBy={`${id}-follow-up`}
+              choices={choices}
+              value={effectivePick}
+              onValueChange={(next) => {
+                setPick(next);
+                edited();
+                setMissing(false);
+                add.reset();
+                if (next === 'pick') setCalendarOpen(true);
+              }}
+            />
+            {effectivePick === 'pick' ? (
+              <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+                <PopoverTrigger
+                  render={
+                    <button
+                      type='button'
+                      aria-label='다시 연락할 날짜 선택'
+                      className='pressable grid size-10 place-items-center rounded-control bg-press text-ink-2 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none'
+                    />
+                  }
+                >
+                  <Icons.calendar aria-hidden className='size-5' />
+                </PopoverTrigger>
+                <PopoverContent className='w-auto p-0'>
+                  <Calendar
+                    value={chosen}
+                    min={tomorrow}
+                    today={today}
+                    initialMonth={tomorrow.toPlainYearMonth()}
+                    onValueChange={(date) => {
+                      setChosen(date);
+                      edited();
+                      setMissing(false);
+                      setCalendarOpen(false);
+                    }}
                   />
-                }
-              >
-                <Icons.calendar aria-hidden className='size-5' />
-              </PopoverTrigger>
-              <PopoverContent className='w-auto p-0'>
-                <Calendar
-                  value={chosen}
-                  min={tomorrow}
-                  today={today}
-                  initialMonth={tomorrow.toPlainYearMonth()}
-                  onValueChange={(date) => {
-                    setChosen(date);
-                    edited();
-                    setMissing(false);
-                    setCalendarOpen(false);
-                  }}
-                />
-              </PopoverContent>
-            </Popover>
+                </PopoverContent>
+              </Popover>
+            ) : null}
+          </div>
+          {askFollowUp ? (
+            <p id={`${id}-follow-up-missing`} role='alert' className='text-label text-danger'>
+              {CHOOSE_FOLLOW_UP}
+            </p>
           ) : null}
         </div>
-        {askFollowUp ? (
-          <p id={`${id}-follow-up-missing`} role='alert' className='text-label text-danger'>
-            {CHOOSE_FOLLOW_UP}
-          </p>
-        ) : null}
-      </div>
+      )}
       <div className='flex flex-wrap items-center gap-3'>
         <LoadingButton
           type='submit'

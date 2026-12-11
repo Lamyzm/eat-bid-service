@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261211083230_watch_line_state/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261211113603_operator_firm_sales/snapshot.json -->
 # `app` 스키마 ERD
 
-Drizzle 마이그레이션 `20261211083230_watch_line_state`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 38개.
+Drizzle 마이그레이션 `20261211113603_operator_firm_sales`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 40개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -206,6 +206,12 @@ erDiagram
         bigint_array same_number_workspace_ids
         timestamptz account_pass_ends_at
     }
+    operator_firm_phone {
+        bigint supplier_party_id PK
+        text phone_number
+        timestamptz updated_at
+        bigint updated_by_principal_id FK
+    }
     operator_follow_up_change {
         bigint operator_follow_up_change_id PK
         bigint workspace_id FK
@@ -277,6 +283,14 @@ erDiagram
         text address_text
         timestamptz updated_at
         bigint updated_by_principal_id FK
+    }
+    sales_decline_change {
+        bigint sales_decline_change_id PK
+        bigint supplier_party_id
+        boolean declined
+        text reason
+        bigint changed_by_principal_id FK
+        timestamptz changed_at
     }
     seat_business_claim {
         bigint seat_business_claim_id PK
@@ -370,6 +384,7 @@ erDiagram
     principal ||--o{ learned_pick_enablement : "enabled_by_principal_id"
     principal ||--o{ market_seat_event : "actor_principal_id"
     principal ||--o{ operator_contact_setting : "updated_by_principal_id"
+    principal ||--o{ operator_firm_phone : "updated_by_principal_id"
     principal ||--o{ operator_follow_up_change : "changed_by_principal_id"
     principal ||--o{ operator_grant : "granted_by_principal_id"
     principal ||--o{ operator_grant : "principal_id"
@@ -382,6 +397,7 @@ erDiagram
     principal ||--o{ registered_business_area_change : "changed_by_principal_id"
     principal ||--o{ registered_business_eligibility_area : "set_by_principal_id"
     principal ||--o{ registered_business_location : "updated_by_principal_id"
+    principal ||--o{ sales_decline_change : "changed_by_principal_id"
     principal ||--o{ value_check_target : "added_by_principal_id"
     principal ||--o{ value_check_target : "removed_by_principal_id"
     principal ||--o{ workspace : "new_customer_dismissed_by_principal_id"

@@ -32,7 +32,8 @@ function at(instant: { toString(): string }): SQL {
 }
 
 /** 등록 조회와 같은 두 표기 정확 대조다. 유사도나 부분 일치로 넓히지 않는다. */
-const businessNumberCandidates = sql`(
+/** 등록 번호(`registration` 별칭)가 eaT 업체 사업자번호 코드와 맞는 두 표기(숫자만, 하이픈)다. 업체 화면의 우리 고객도 같은 대조를 쓴다. */
+export const businessNumberCandidates = sql`(
   registration.business_number::text,
   substr(registration.business_number::text, 1, 3) || '-'
     || substr(registration.business_number::text, 4, 2) || '-'

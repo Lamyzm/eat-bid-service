@@ -6,13 +6,13 @@
 
 import { Temporal } from '@eatbid/domain';
 
-import { dateText } from '@/app/(admin)/admin/customers/_utils/present-customer';
-import { useCustomerNotes } from '../hooks/use-customer-notes';
+import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
+import { useNotes } from '../hooks/use-notes';
 import { followUpStanding } from '../utils/follow-up';
 import { lastContactText } from '../utils/present-note';
 
 export function ContactSummary({ workspaceId }: { readonly workspaceId: string }) {
-  const read = useCustomerNotes(workspaceId);
+  const read = useNotes({ kind: 'customer', workspaceId });
   if (read.kind !== 'ready') {
     return (
       <>

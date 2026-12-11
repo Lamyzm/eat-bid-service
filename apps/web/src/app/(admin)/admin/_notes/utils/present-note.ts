@@ -3,7 +3,7 @@ import { Temporal } from '@eatbid/domain';
 
 import type { OperatorNote, OperatorNoteChannel, OperatorRetractedNote } from '@/api/operator';
 
-import { dateText, momentText } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { dateText, momentText } from '@/app/(admin)/admin/_utils/operator-text';
 
 export const CHANNEL_TEXT: Readonly<Record<OperatorNoteChannel, string>> = {
   phone: '전화',

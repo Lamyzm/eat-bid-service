@@ -13,13 +13,13 @@ import { buttonVariants } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
 import { usePassCommand } from '@/app/(admin)/admin/customers/_hooks/use-pass-command';
-import { previewExpiry } from '@/app/(admin)/admin/customers/_utils/pass-dates';
+import { previewExpiry } from '@/app/(admin)/admin/_utils/pass-dates';
 import {
   GRANT_REASON_TEXT,
-  dateText,
   expiryText,
   rejectionText
 } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
 import { oneClickPlan, type ExtensionPlan, type TodayExtension } from '../utils/extension-plan';
 
 interface RowExtendCellProps {

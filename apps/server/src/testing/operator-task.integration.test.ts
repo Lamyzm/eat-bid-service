@@ -125,7 +125,7 @@ describe("운영 할 일 PostgreSQL 판정", () => {
       expect([...standing.active].sort()).toEqual([expiring, far, refundedActive, extendedAfterRefund, lastDay, dayAfter, corrected].sort());
       expect([...standing.recentlyEnded].sort()).toEqual([fourteen, expired, yesterday].sort());
 
-      // 다시 연락은 대상마다 가장 큰 변경 줄이 지금 값이다. 비운 날·미래 날은 뜨지 않는다. 업체 줄은 업체 화면(순서 5)과 함께 켜므로 지금은 없다.
+      // 다시 연락은 대상마다 가장 큰 변경 줄이 지금 값이다. 비운 날·미래 날은 뜨지 않는다. 고객과 업체가 날이 오래된 순으로 섞인다.
       await followUp(`w${expiring}`, "2026-12-09", "2026-12-01T00:00:00Z");
       await followUp(`w${expiring}`, "2026-12-20", "2026-12-02T00:00:00Z");
       await followUp(`w${expired}`, "2026-12-11", "2026-12-03T00:00:00Z");
@@ -133,8 +133,9 @@ describe("운영 할 일 PostgreSQL 판정", () => {
       await followUp(`w${far}`, null, "2026-12-04T00:00:00Z");
       await followUp(`f${linkedSupplierPartyId}`, "2026-12-08", "2026-12-01T00:00:00Z");
       const due = await tasks.followUps(window.today, page);
-      expect(due.count).toBe(1);
+      expect(due.count).toBe(2);
       expect(due.rows.map((row) => [row.target, row.nextContactOn.toString()])).toEqual([
+        [{ kind: "firm", supplierPartyId: linkedSupplierPartyId }, "2026-12-08"],
         [{ kind: "customer", workspaceId: expired }, "2026-12-11"],
       ]);
 

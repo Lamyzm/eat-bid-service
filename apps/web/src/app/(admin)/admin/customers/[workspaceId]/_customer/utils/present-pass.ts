@@ -12,17 +12,13 @@ import type {
   OperatorAccountPass
 } from '@/api/operator';
 
-import {
-  expiresOnOf,
-  kstDateOf,
-  kstDateOfText
-} from '@/app/(admin)/admin/customers/_utils/pass-dates';
+import { expiresOnOf, kstDateOf, kstDateOfText } from '@/app/(admin)/admin/_utils/pass-dates';
 import {
   GRANT_REASON_TEXT,
   TERMINATION_REASON_TEXT,
-  dateText,
   expiryText
 } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
 
 function isBefore(left: string | Temporal.Instant, right: string | Temporal.Instant): boolean {
   return Temporal.Instant.compare(left, right) < 0;

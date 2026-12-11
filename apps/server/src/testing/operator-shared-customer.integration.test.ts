@@ -1,6 +1,7 @@
 // docker PostgreSQL이 필요한 통합 테스트다. `own-bid.fixture.ts`의 명단 위에 참가제한지역 코드와 남(7702)의 사업자번호만 얹는다(#707).
 // 여기서만 확인되는 것은 SQL이다 — 투찰 집합이 업체 장부와 같은 공고를 세기, 같은 계정·같은 업체 쌍 빼기, 투찰이 없으면 넣을 지역으로
-// 물러서기, 둘 다 없으면 셀 수 없음, 개정본이 여럿인 공고를 한 건으로 세기, 함께 넣은 공고 목록의 순서와 전체 수다.
+// 물러서기, 둘 다 없으면 셀 수 없음, 개정본이 여럿인 공고를 한 건으로 세기, 함께 넣은 공고 목록의 순서와 전체 수다. 업체 화면 판(#712)도
+// 같은 집합을 업체 장부와 같은 공고로 세는지 여기서 확인한다.
 import { describe, expect, test } from "bun:test";
 import { Temporal } from "@eatbid/domain";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -149,6 +150,25 @@ describe("함께 넣은 고객 PostgreSQL 조회(#707)", () => {
       // 같은 업체 계정을 상대로 고르면 함께 넣은 공고가 없다.
       expect(await reader.attempts({ registeredBusinessId: mine, counterpartWorkspaceId: sameFirm.workspace.workspaceId, window: lastYear, limit: 500 }))
         .toEqual({ total: 0, rows: [] });
+
+      // 업체 화면 판은 업체를 투찰 한 줄로 넣어 같은 쌍 규칙으로 센다. 같은 업체(7701)를 등록한 사업장과는 쌍이 없다(#712).
+      const firm = await reader.compareFirm({
+        supplierPartyId: MY_SUPPLIER_PARTY_ID,
+        counterpartWorkspaceIds: [rival.workspace.workspaceId, sameFirm.workspace.workspaceId],
+        window: lastYear,
+      });
+      expect(firm?.attemptCount).toBe(myLedger.size);
+      expect(firm?.businesses.map((row) => row.registeredBusinessId)).toEqual([theirs, sameNumber]);
+      expect(firm?.pairs.map((pair) => [pair.counterpartBusinessId, pair.sharedCount])).toEqual([[theirs, sharedByLedger.length]]);
+      const firmAll = await reader.firmAttempts({
+        supplierPartyId: MY_SUPPLIER_PARTY_ID,
+        counterpartWorkspaceId: rival.workspace.workspaceId,
+        window: lastYear,
+        limit: 500,
+      });
+      expect(new Set(firmAll.rows.map((row) => row.auctionAttemptId))).toEqual(new Set(sharedByLedger));
+      expect(firmAll.total).toBe(sharedByLedger.length);
+      expect(await reader.compareFirm({ supplierPartyId: 999_999n, counterpartWorkspaceIds: [], window: lastYear })).toBeNull();
 
       // 창 밖이면 투찰이 없어 투찰 사업장은 셀 수 없음이 된다. 넣을 지역을 정한 사업장은 맞는 공고가 0건이어도 넣을 지역 기준이다.
       const afterSeptember = await reader.compare({

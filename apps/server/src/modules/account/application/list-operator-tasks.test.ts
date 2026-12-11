@@ -45,7 +45,7 @@ function fakes(calls: string[]) {
       return { count: 1, rows: [{ workspaceId: 5n, endsAt: Temporal.Instant.from("2026-12-15T15:00:00Z") }] };
     },
     expired: async () => ({ count: 0, rows: [] }),
-    standing: async () => ({ active: [5n, 7n], recentlyEnded: [4n] }),
+    standing: async () => ({ active: [5n, 7n], recentlyEnded: [4n], endsAt: new Map() }),
   };
   const areas: UnsetAreaTaskSource = {
     unsetForTasks: async (input) => {
@@ -61,6 +61,8 @@ function sharedOf(tasks: OperatorTaskReader, passes: PassTaskReader): OperatorSh
   const reader: SharedCustomerReader = {
     compare: async () => ({ businesses: [], pairs: [] }),
     attempts: async () => ({ total: 0, rows: [] }),
+    compareFirm: async () => null,
+    firmAttempts: async () => ({ total: 0, rows: [] }),
   };
   return new OperatorSharedCustomers(reader, tasks, passes, clock, 50);
 }

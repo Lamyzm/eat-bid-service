@@ -104,8 +104,25 @@ function currentFollowUp(target: OperatorNoteTarget): SQL {
   )`;
 }
 
+/** 업체 잠금 열쇠다. `영업 안 함` 쓰기도 같은 열쇠로 잡는다 — 켜는 거래와 새 날을 잡는 기록이 줄을 선다(#712). */
+export function firmNoteLockKey(supplierPartyId: bigint): string {
+  return `operator-note:firm:${supplierPartyId}`;
+}
+
 function lockKey(target: OperatorNoteTarget): string {
-  return target.kind === "customer" ? `operator-note:customer:${target.workspaceId}` : `operator-note:firm:${target.supplierPartyId}`;
+  return target.kind === "customer" ? `operator-note:customer:${target.workspaceId}` : firmNoteLockKey(target.supplierPartyId);
+}
+
+/** 업체의 지금 `영업 안 함`이다. 고객 대상이면 늘 false다. */
+function declinedNow(target: OperatorNoteTarget): SQL {
+  return target.kind === "customer"
+    ? sql`false`
+    : sql`coalesce((
+        select declined from app.sales_decline_change
+         where supplier_party_id = ${target.supplierPartyId}
+         order by sales_decline_change_id desc
+         limit 1
+      ), false)`;
 }
 
 export class DrizzleOperatorNoteStore implements OperatorNoteStore {
@@ -157,10 +174,13 @@ export class DrizzleOperatorNoteStore implements OperatorNoteStore {
           const resent = sameTarget(targetOf(existing), input.target) && existing.channel === input.channel && existing.body === input.body;
           return resent ? { kind: "added" } : { kind: "request-conflict" };
         }
-        const head = rows<{ found: boolean; next_contact_on: string | null }>(await transaction.execute(sql`
-          select ${targetExists(input.target)} as found, ${currentFollowUp(input.target)} as next_contact_on
+        const head = rows<{ found: boolean; next_contact_on: string | null; declined: boolean }>(await transaction.execute(sql`
+          select ${targetExists(input.target)} as found, ${currentFollowUp(input.target)} as next_contact_on,
+                 ${declinedNow(input.target)} as declined
         `))[0];
         if (head === undefined || !head.found) return { kind: "not-found" };
+        // 영업 안 함이 켜진 업체는 날 칸이 닫힌다. 켤 때 날을 비웠으므로 `그대로`·`정하지 않음`만 받는다(spec §3).
+        if (head.declined && input.followUp.kind === "set") return { kind: "declined" };
 
         const current = dateOf(head.next_contact_on);
         const due = current !== null && Temporal.PlainDate.compare(current, input.today) <= 0;

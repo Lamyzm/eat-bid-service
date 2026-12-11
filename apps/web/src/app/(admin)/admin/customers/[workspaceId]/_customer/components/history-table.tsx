@@ -21,8 +21,9 @@ import { LoadingButton } from '@/shared/ui/loading-button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { usePassCommand } from '@/app/(admin)/admin/customers/_hooks/use-pass-command';
-import { kstDateOf } from '@/app/(admin)/admin/customers/_utils/pass-dates';
-import { momentText, rejectionText } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
+import { rejectionText } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { momentText } from '@/app/(admin)/admin/_utils/operator-text';
 import { useAreaCatalog } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/hooks/use-area-catalog';
 import { qualifiedAreaName } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/utils/present-area';
 import { useCustomerChanges } from '../hooks/use-customer-changes';

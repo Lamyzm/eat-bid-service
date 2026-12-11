@@ -129,7 +129,7 @@ export class ListOperatorTasks {
     const needsSets = wants("unset-area") || wants("follow-up");
     const [newIds, standing] = needsSets
       ? await Promise.all([this.tasks.newCustomerIds(), this.passes.standing(window)])
-      : [[], { active: [], recentlyEnded: [] }];
+      : [[], { active: [], recentlyEnded: [], endsAt: new Map() }];
 
     const [newCustomers, expiring, expired, unsetArea, followUp] = await Promise.all([
       wants("new-customer") ? this.tasks.newCustomers(page) : undefined,

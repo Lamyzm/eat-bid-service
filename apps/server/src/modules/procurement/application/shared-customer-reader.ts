@@ -40,6 +40,16 @@ export interface SharedComparisonRecord {
   readonly pairs: readonly SharedPairRecord[];
 }
 
+/**
+ * 업체 한 곳과 상대 계정 사업장의 쌍이다. 업체 쪽 집합은 늘 그 업체의 투찰이다(업체에는 넣을 지역이 없다). 같은 업체인 상대 사업장은 세지 않는다.
+ */
+export interface SharedFirmComparisonRecord {
+  readonly attemptCount: number;
+  /** 상대 계정의 살아 있는 사업장 전부다. 계정·등록 순이다. */
+  readonly businesses: readonly SharedBusinessRecord[];
+  readonly pairs: readonly Omit<SharedPairRecord, "targetBusinessId">[];
+}
+
 export interface SharedAttemptRecord {
   readonly auctionAttemptId: bigint;
   readonly openedAt: Temporal.Instant;
@@ -61,6 +71,19 @@ export interface SharedCustomerReader {
     readonly counterpartWorkspaceIds: readonly bigint[];
     readonly window: AuctionLedgerWindow;
   }): Promise<SharedComparisonRecord>;
+  /** 업체 하나를 대상으로 `compare`와 같은 규칙으로 센다. 업체가 없으면 null이다. 업체의 우리 고객은 부르는 쪽이 상대에서 뺀다. */
+  compareFirm(input: {
+    readonly supplierPartyId: bigint;
+    readonly counterpartWorkspaceIds: readonly bigint[];
+    readonly window: AuctionLedgerWindow;
+  }): Promise<SharedFirmComparisonRecord | null>;
+  /** 업체 하나와 상대 계정 사업장들이 함께 넣은 공고다. `attempts`와 같은 순서·상한이다. */
+  firmAttempts(input: {
+    readonly supplierPartyId: bigint;
+    readonly counterpartWorkspaceId: bigint;
+    readonly window: AuctionLedgerWindow;
+    readonly limit: number;
+  }): Promise<{ readonly total: number; readonly rows: readonly SharedAttemptRecord[] }>;
   /** 대상 사업장과 상대 계정 사업장들이 함께 넣은 공고다. 개찰 최근 순으로 `limit`까지이고 `total`은 전체 수다. */
   attempts(input: {
     readonly registeredBusinessId: bigint;

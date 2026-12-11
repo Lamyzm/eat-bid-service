@@ -7,23 +7,23 @@
 import type { Temporal } from '@eatbid/domain';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
-import type { OperatorNote } from '@/api/operator';
+import type { OperatorNote, OperatorNoteTarget } from '@/api/operator';
 import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
-import { useRetractNote } from '../hooks/use-customer-notes';
+import { useRetractNote } from '../hooks/use-notes';
 import { noteHeadText, noteLabel } from '../utils/present-note';
 
 interface NoteRowProps {
-  readonly workspaceId: string;
+  readonly target: OperatorNoteTarget;
   readonly note: OperatorNote;
   readonly today: Temporal.PlainDate;
   /** 숨긴 뒤 초점을 받을 판 제목의 id다. */
   readonly headingId: string;
 }
 
-export function NoteRow({ workspaceId, note, today, headingId }: NoteRowProps) {
-  const retract = useRetractNote(workspaceId);
+export function NoteRow({ target, note, today, headingId }: NoteRowProps) {
+  const retract = useRetractNote(target);
   const [asking, setAsking] = useState(false);
   // 확인 단계로 바뀌면 누른 단추가 사라진다. 초점은 안전한 쪽(그대로 두기)으로, 물러서면 처음 단추로 돌린다.
   const keep = useRef<HTMLButtonElement>(null);

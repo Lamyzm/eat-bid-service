@@ -1,5 +1,5 @@
 /**
- * @module 책임: 할 일 줄 하나를 표의 네 칸(대상·내용·마지막 연락·날짜)과 갈 곳으로 옮긴다(admin-ia README §5.1, spec §1.2, #701·#707).
+ * @module 책임: 할 일 줄 하나를 표의 네 칸(대상·내용·마지막 연락·날짜)과 갈 곳으로 옮긴다(admin-ia README §5.1, spec §1.2, #701·#707·#712).
  *
  * 날은 서버가 답한 `today`(KST)로 잰다. 화면이 시계를 읽으면 같은 응답이 자정 근처에서 `오늘`과 `1일 지남`으로 갈린다.
  */
@@ -16,9 +16,9 @@ import type {
 import {
   buildCustomerAreaRoute,
   buildCustomerRoute,
-  buildFirmBrowseRoute,
+  buildFirmRoute,
   type CustomerRoute,
-  type FirmBrowseRoute
+  type FirmRoute
 } from '@/routing/admin';
 import { businessNumberDisplay } from '@/shared/lib/business-number-display';
 
@@ -26,7 +26,7 @@ import { sharedSummaryText } from '@/app/(admin)/admin/_shared-customers/utils/p
 
 const KST = 'Asia/Seoul';
 
-type TaskHref = CustomerRoute | FirmBrowseRoute;
+type TaskHref = CustomerRoute | FirmRoute;
 
 /** 묶음 머리와, 머리 아래 한 줄로 쓰는 그 묶음의 기준이다. 기준은 README §5.1 `줄에 생기는 조건`을 운영자 말로 줄였다. */
 export const TASK_GROUP_TEXT: Readonly<
@@ -265,8 +265,8 @@ export function taskRow(task: OperatorTask, today: Temporal.PlainDate): TaskRow 
         lastContact: lastContactText(firm.lastContact, today),
         date: date.text,
         overdue: date.overdue,
-        // 업체 한 곳 화면(spec §1.4)이 생기기 전까지는 운영자 업체 둘러보기로 간다.
-        href: buildFirmBrowseRoute(firm.supplierPartyId)
+        // 업체에 잡은 날은 업체 화면에서 기록을 남겨 푼다(spec §1.4). 그 업체가 고객 사업장이어도 고객 화면이 아니다.
+        href: buildFirmRoute(firm.supplierPartyId)
       };
     }
   }

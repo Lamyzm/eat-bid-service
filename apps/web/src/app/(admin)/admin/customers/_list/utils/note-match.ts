@@ -6,8 +6,8 @@ import type { Temporal } from '@eatbid/domain';
 
 import type { OperatorCustomerNoteMatch } from '@/api/operator';
 
-import { kstDateOfText } from '@/app/(admin)/admin/customers/_utils/pass-dates';
-import { dateText } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { kstDateOfText } from '@/app/(admin)/admin/_utils/pass-dates';
+import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
 
 // 걸린 말 앞에 남기는 글자 수와 조각 전체 글자 수다. 1366 폭에서 고객 칸을 넓혀 옆 칸을 밀어내지 않는 길이다.
 const BEFORE = 6;
