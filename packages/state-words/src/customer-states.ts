@@ -6,7 +6,7 @@
  */
 import { seconds, type ElapsedMilliseconds, type FloorRate, type Temporal } from "@eatbid/domain";
 import type { ArtKey } from "./art.js";
-import type { StateAction, StateDetail, StateExtraLine, StateMotion, StateText, StateTone, StateWeight } from "./entry.js";
+import type { HelpAnchor, StateAction, StateDetail, StateExtraLine, StateMotion, StateText, StateTone, StateWeight } from "./entry.js";
 import { businessNumberText, dayText, objectParticle, percentText, timeText } from "./format.js";
 
 /** 상태마다 글에 끼우는 사실. 날짜를 쓰는 상태는 오늘도 받는다 — 올해가 아니면 연도까지 쓰기 때문이다. */
@@ -63,6 +63,11 @@ export interface CustomerStateEntry<Code extends CustomerStateCode = CustomerSta
   readonly detail?: StateDetail<CustomerStateFacts[Code]>;
   readonly actions: readonly StateAction[];
   readonly lines: readonly StateExtraLine[];
+  /**
+   * 표지 옆 `도움말` 링크가 갈 글이다. 값이 안 뜬 까닭을 고객이 스스로 풀 수 있는 표지(값·사업장·확장 연결)에만 둔다. 화면 고장·빈 목록 같은
+   * 표지는 도움말 글이 풀어 줄 것이 없어 두지 않는다(onboarding plan §6.2).
+   */
+  readonly help?: HelpAnchor;
   readonly art: ArtKey;
   readonly motion: StateMotion;
   readonly tone: StateTone;
@@ -93,27 +98,27 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   "block.no-business": entry("block.no-business", { weight: "block", title: "등록한 사업장이 없어요", actions: [{ kind: "register", label: "사업장 등록" }], art: "no-business", motion: "once", tone: "brand" }),
   // 블록과 칸 둘 다에 쓰며 무게는 블록이다. 10초가 넘으면 `block.read-failed`로 바뀐다(LOADING_GIVES_UP_AFTER).
   loading: entry("loading", { weight: "block", title: "불러오는 중이에요", art: "loading", motion: "loop", tone: "neutral" }),
-  "value.pass-waiting": entry("value.pass-waiting", { weight: "block", label: "이용권 없음", title: "이용권 없음", lines: PASS_LINES, art: "pass-waiting", motion: "once", tone: "brand" }),
-  "value.pass-ended": entry("value.pass-ended", { weight: "block", label: "이용권 만료", title: "이용권 만료", detail: ({ expiresOn, today }) => [`만료일 ${dayText(expiresOn, today)}`], lines: PASS_LINES, art: "pass-ended", motion: "once", tone: "caution" }),
+  "value.pass-waiting": entry("value.pass-waiting", { help: "value-pass-waiting", weight: "block", label: "이용권 없음", title: "이용권 없음", lines: PASS_LINES, art: "pass-waiting", motion: "once", tone: "brand" }),
+  "value.pass-ended": entry("value.pass-ended", { help: "value-pass-ended", weight: "block", label: "이용권 만료", title: "이용권 만료", detail: ({ expiresOn, today }) => [`만료일 ${dayText(expiresOn, today)}`], lines: PASS_LINES, art: "pass-ended", motion: "once", tone: "caution" }),
   // 값이 있을 때 값과 넣기 단추 아래에 붙는 칩이다. 넣기 단추와 다투지 않게 움직이지 않는다.
-  "value.pass-ending": entry("value.pass-ending", { weight: "cell", label: ({ expiresOn, today }) => `${dayText(expiresOn, today)} 만료`, title: ({ expiresOn, today }) => `${dayText(expiresOn, today)} 만료`, actions: [{ kind: "contact", label: "연장 문의" }], lines: PASS_LINES, art: "pass-ending", motion: "none", tone: "caution" }),
+  "value.pass-ending": entry("value.pass-ending", { help: "value-pass-ending", weight: "cell", label: ({ expiresOn, today }) => `${dayText(expiresOn, today)} 만료`, title: ({ expiresOn, today }) => `${dayText(expiresOn, today)} 만료`, actions: [{ kind: "contact", label: "연장 문의" }], lines: PASS_LINES, art: "pass-ending", motion: "none", tone: "caution" }),
   // 다시 볼 시각은 원천이 없어 적지 않고, 아침마다 전화를 부르지 않게 문의 줄도 두지 않는다(§3.1).
-  "value.not-yet": entry("value.not-yet", { weight: "block", label: "계산 전", title: "아직 계산 전이에요", detail: ({ schoolName }) => [schoolName], art: "not-yet", motion: "once", tone: "neutral" }),
-  "value.not-offered": entry("value.not-offered", { weight: "block", title: "이 공고는 값을 드리지 않아요", detail: ({ schoolName, floorRate }) => [schoolName, `하한율 ${percentText(floorRate)}%`], art: "not-offered", motion: "once", tone: "neutral" }),
-  "business.checking": entry("business.checking", { weight: "block", title: "이 사업장은 확인 중이에요", detail: () => ["담당자가 연락드릴게요"], art: "business-checking", motion: "once", tone: "neutral" }),
+  "value.not-yet": entry("value.not-yet", { help: "value-not-yet", weight: "block", label: "계산 전", title: "아직 계산 전이에요", detail: ({ schoolName }) => [schoolName], art: "not-yet", motion: "once", tone: "neutral" }),
+  "value.not-offered": entry("value.not-offered", { help: "value-not-offered", weight: "block", title: "이 공고는 값을 드리지 않아요", detail: ({ schoolName, floorRate }) => [schoolName, `하한율 ${percentText(floorRate)}%`], art: "not-offered", motion: "once", tone: "neutral" }),
+  "business.checking": entry("business.checking", { help: "business-checking", weight: "block", title: "이 사업장은 확인 중이에요", detail: () => ["담당자가 연락드릴게요"], art: "business-checking", motion: "once", tone: "neutral" }),
   // 일부 사업장만 지역을 모를 때 목록 위 한 줄이다. 그 사업장 몫이 목록에 빠졌다는 사실과 할 일을 말한다(#482).
-  "business.checking-some": entry("business.checking-some", { weight: "cell", title: ({ businesses }) => `사업장 ${businesses.length}곳은 확인 중이에요`, detail: ({ businesses }) => [businesses.join(" · "), "담당자가 연락드릴게요"], art: "business-checking-some", motion: "none", tone: "neutral" }),
-  "business.other-owner": entry("business.other-owner", { weight: "block", title: "이 사업장 값은 다른 계정에서 받고 있어요", lines: ["contact"], art: "other-owner", motion: "once", tone: "neutral" }),
-  "firm.unobserved": entry("firm.unobserved", { weight: "block", title: "이 사업자번호의 투찰 기록을 아직 못 찾았어요", actions: [{ kind: "register", label: "번호 다시 넣기" }], lines: ["contact"], art: "firm-unobserved", motion: "once", tone: "neutral" }),
+  "business.checking-some": entry("business.checking-some", { help: "business-checking-some", weight: "cell", title: ({ businesses }) => `사업장 ${businesses.length}곳은 확인 중이에요`, detail: ({ businesses }) => [businesses.join(" · "), "담당자가 연락드릴게요"], art: "business-checking-some", motion: "none", tone: "neutral" }),
+  "business.other-owner": entry("business.other-owner", { help: "business-other-owner", weight: "block", title: "이 사업장 값은 다른 계정에서 받고 있어요", lines: ["contact"], art: "other-owner", motion: "once", tone: "neutral" }),
+  "firm.unobserved": entry("firm.unobserved", { help: "firm-unobserved", weight: "block", title: "이 사업자번호의 투찰 기록을 아직 못 찾았어요", actions: [{ kind: "register", label: "번호 다시 넣기" }], lines: ["contact"], art: "firm-unobserved", motion: "once", tone: "neutral" }),
   // 학교 기록이 없어도 상세 분석을 접지 않는다 — 비워 두는 대신 첫 공고라는 사실을 말하고, 아래 칸·지역 층이 판을 잇는다(#499).
   "school.first-auction": entry("school.first-auction", { weight: "cell", label: "첫 공고", title: "이 학교 첫 공고예요", art: "school-first-auction", motion: "none", tone: "neutral" }),
-  "eatbid.sign-in": entry("eatbid.sign-in", { weight: "block", title: "eatbid 로그인이 필요해요", actions: [{ kind: "sign-in", label: "eatbid 로그인" }], art: "eatbid-sign-in", motion: "none", tone: "brand" }),
-  "eatbid.setup": entry("eatbid.setup", { weight: "block", title: "사이트에서 처음 설정을 해 주세요", actions: [{ kind: "open-site", label: "사이트에서 처음 설정" }], art: "eatbid-setup", motion: "none", tone: "brand" }),
+  "eatbid.sign-in": entry("eatbid.sign-in", { help: "eatbid-sign-in", weight: "block", title: "eatbid 로그인이 필요해요", actions: [{ kind: "sign-in", label: "eatbid 로그인" }], art: "eatbid-sign-in", motion: "none", tone: "brand" }),
+  "eatbid.setup": entry("eatbid.setup", { help: "eatbid-setup", weight: "block", title: "사이트에서 처음 설정을 해 주세요", actions: [{ kind: "open-site", label: "사이트에서 처음 설정" }], art: "eatbid-setup", motion: "none", tone: "brand" }),
   // HTTP 403(세션·소유 문제)이다. 이용권 상태와 합치면 이용권 있는 고객에게 이용권 글이 뜬다(§3.1).
-  "eatbid.forbidden": entry("eatbid.forbidden", { weight: "block", title: "이 계정으로는 값을 볼 수 없어요", actions: [{ kind: "open-site", label: "사이트에서 로그아웃" }], art: "eatbid-forbidden", motion: "once", tone: "neutral" }),
-  "business.unregistered": entry("business.unregistered", { weight: "block", title: "등록 안 된 사업장이에요", detail: ({ businessNumber }) => [`사업자번호 ${businessNumberText(businessNumber)}`], actions: [{ kind: "open-site", label: "사이트에서 사업장 등록" }], art: "business-unregistered", motion: "once", tone: "neutral" }),
-  "eat.sign-in": entry("eat.sign-in", { weight: "block", title: "eaT에 로그인해 주세요", art: "eat-sign-in", motion: "none", tone: "neutral" }),
-  "eat.open-detail": entry("eat.open-detail", { weight: "block", title: "eaT 공고 상세를 열어 주세요", art: "eat-open-detail", motion: "none", tone: "neutral" }),
+  "eatbid.forbidden": entry("eatbid.forbidden", { help: "eatbid-forbidden", weight: "block", title: "이 계정으로는 값을 볼 수 없어요", actions: [{ kind: "open-site", label: "사이트에서 로그아웃" }], art: "eatbid-forbidden", motion: "once", tone: "neutral" }),
+  "business.unregistered": entry("business.unregistered", { help: "business-unregistered", weight: "block", title: "등록 안 된 사업장이에요", detail: ({ businessNumber }) => [`사업자번호 ${businessNumberText(businessNumber)}`], actions: [{ kind: "open-site", label: "사이트에서 사업장 등록" }], art: "business-unregistered", motion: "once", tone: "neutral" }),
+  "eat.sign-in": entry("eat.sign-in", { help: "eat-sign-in", weight: "block", title: "eaT에 로그인해 주세요", art: "eat-sign-in", motion: "none", tone: "neutral" }),
+  "eat.open-detail": entry("eat.open-detail", { help: "eat-open-detail", weight: "block", title: "eaT 공고 상세를 열어 주세요", art: "eat-open-detail", motion: "none", tone: "neutral" }),
   "cell.read-failed": entry("cell.read-failed", { weight: "cell", title: ({ subject }) => `${subject}${objectParticle(subject)} 불러오지 못했어요`, actions: [RETRY], art: "cell-read-failed", motion: "none", tone: "danger" }),
   "cell.save-failed": entry("cell.save-failed", { weight: "cell", title: "저장하지 못했어요", actions: [RETRY], art: "cell-save-failed", motion: "none", tone: "danger" }),
   "cell.sign-out-failed": entry("cell.sign-out-failed", { weight: "cell", title: "로그아웃하지 못했어요", art: "cell-sign-out-failed", motion: "none", tone: "danger" }),

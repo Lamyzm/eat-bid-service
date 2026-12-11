@@ -128,3 +128,26 @@ describe("문구 규칙", () => {
     expect(CUSTOMER_STATES["value.not-yet"].actions).toEqual([]);
   });
 });
+
+describe("도움말 anchor", () => {
+  const linked = Object.values(CUSTOMER_STATES).filter((state) => state.help !== undefined);
+
+  test("anchor 이름은 표지 코드의 점을 하이픈으로 바꾼 것이고 겹치지 않는다", () => {
+    for (const state of linked) expect(state.help).toBe(state.code.replaceAll(".", "-"));
+    expect(new Set(linked.map((state) => state.help)).size).toBe(linked.length);
+  });
+
+  test("정본 문서의 잇는 표지 목록과 사전이 같다", () => {
+    const start = doc.indexOf("- **도움말 anchor**");
+    const section = doc.slice(start, doc.indexOf("\n\n", start));
+    const listed = section.slice(section.indexOf("잇는 표지:")).matchAll(/`([a-z0-9.-]+)`/gu);
+    expect(new Set([...listed].map((match) => match[1]))).toEqual(new Set(linked.map((state) => state.code)));
+  });
+
+  test("값·사업장·확장 연결 표지는 모두 도움말로 잇고 화면 고장·빈 목록은 잇지 않는다", () => {
+    for (const state of Object.values(CUSTOMER_STATES)) {
+      const solvable = /^(value|business|firm|eatbid|eat)\./u.test(state.code);
+      expect(state.help !== undefined, state.code).toBe(solvable);
+    }
+  });
+});

@@ -2,7 +2,7 @@
 id: PRODUCT-STATE-WORDS
 status: draft
 canonical_for: shared-state-copy-illustration-and-motion-dictionary
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-11
 review_trigger: new-state-code-or-illustration-set-change
 ---
 
@@ -47,6 +47,7 @@ interface StateEntry {
   title: string;                // 무슨 일 — 한 문장(해요체)
   detail?: (facts) => string;   // 사실이 있을 때만 (만료일, 학교 이름, 하한율, 참조 번호)
   action?: { kind: 'retry' | 'sign-in' | 'open-site' | 'register' | 'go-home' | 'back' | 'contact'; label: string };
+  help?: HelpAnchor;            // 표지 옆 `도움말` 링크가 갈 `/help` 글 anchor(ADR 0096 결정 3). 아래 §3.1 목록의 표지에만
   art: ArtKey;                  // 그림 열쇠. 그림 파일과의 대응은 web·확장이 각자(번들이 다르므로)
   motion: 'none' | 'once' | 'loop' | 'shake-twice';
   tone: 'neutral' | 'brand' | 'caution' | 'danger';
@@ -109,6 +110,12 @@ interface StateEntry {
 - 이용권이 없는 계정의 사이트는 `내 계정`만 열린다(사용자 결정 F). 다른 메뉴는 그리지 않으므로 그 화면의 상태 글이 따로 없다.
 - `page.not-found`의 `뒤로`는 돌아갈 기록이 없으면(새 탭·공유 링크로 바로 들어옴) 그리지 않는다. 남는 단추는 `결과로 가기` 하나다.
 - 429·5xx·시간 초과는 지금처럼 하나로 묶되, 오프라인(`navigator.onLine` 거짓)은 따로 가른다.
+- **도움말 anchor**(`help`, ADR 0096 결정 3, #700): 값이 안 뜬 까닭을 고객이 스스로 풀 수 있는 표지에만 공개 도움말 `/help`의 글 하나를 잇는다.
+  anchor 이름은 표지 코드의 점을 하이픈으로 바꾼 것(`value.not-offered` → `/help#value-not-offered`)이고 글 제목은 표지 글 그대로다.
+  web 표지와 확장 패널이 같은 이름으로 링크하고 `/help`가 같은 이름으로 글 id를 단다. 화면 고장·빈 목록·칸 표지는 글이 풀어 줄 것이 없어 잇지 않는다.
+  잇는 표지: `value.pass-waiting` · `value.pass-ended` · `value.pass-ending` · `value.not-yet` · `value.not-offered` · `business.checking` ·
+  `business.checking-some` · `business.other-owner` · `business.unregistered` · `firm.unobserved` · `eatbid.sign-in` · `eatbid.setup` ·
+  `eatbid.forbidden` · `eat.sign-in` · `eat.open-detail`.
 
 ### 3.2 운영자만 보는 원인 코드와 고객 말의 짝
 
@@ -194,3 +201,4 @@ interface StateEntry {
 4. 입금 계좌를 `이용권 없음`·만료·만료 7일 전 상태에 보인다(같은 날 사용자 결정, #410). 계좌는 운영 설정에서 오고, 금액은 요금이 정해질 때까지
    보이지 않는다.
 5. 같은 날 뒤이어 정함(#417): 계좌 아래 `입금자명 <업체명>`, 해지·환불 뒤에도 만료와 같은 계좌 자리, 값 종류 라벨은 운영 화면에만(결정 H 고침).
+6. 표지마다 도움말 anchor를 둔다(2026-12-11, #700, ADR 0096 결정 3·PDR-0017). 잇는 표지와 이름 규칙은 §3.1 끝 목록이 소유한다.
