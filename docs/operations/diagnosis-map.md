@@ -121,6 +121,10 @@ select mart_name, status, count(*), min(retain_until) filter (where retain_until
 행이 남아 하루를 넘기면 기대 `mart-reap-lag`이 연다. 표 크기는 `pg_total_relation_size('mart.<표>')`이며 지운
 뒤에도 파일은 줄지 않는다 — 재사용될 뿐이다.
 
+### "등록 사업장이 값을 받았나"
+
+기대 `value-coverage`(사업장마다 `gap`·빠진 공고 수)와 `value-target-drift`(등록 표와 값 대상 view의 사업장 차이)가 같은 질의를 쓴다. 둘 다 view를 믿지 않고 `app.registered_business`에서 다시 센다(ADR 0119 결정 2). 질의 본문은 `apps/dataplane/src/eatbid/monitoring/value_coverage.py`의 `VALUE_COVERAGE_SQL`·`VALUE_TARGET_DRIFT_SQL`이며 `%(at)s`는 `NULL`, `%(grace)s`는 `'30 minutes'`로 바꿔 읽기 전용 거래에서 친다. `not-in-build`는 값 build가 그 업체를 대상으로 받지 않았다는 뜻이라 먼저 drift와 view 정의를, `missing-values`는 값 계산 로그를 본다.
+
 ### "이 run의 로그"
 
 `ingest.run.workflow_name`이 Argo Workflow 이름이다. OpenObserve `k8s` 스트림에서
