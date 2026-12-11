@@ -98,7 +98,7 @@ function connectedClients(name) {
  * 주인 worktree가 사라진 개발 DB를 버리고 지운 이름을 `say`로 남긴다. `reportKept`를 끄면 남긴 것의 이유는 말하지
  * 않는다(`up`이 매번 목록을 늘어놓지 않게). 지운 이름 목록을 돌려준다.
  */
-export function reapAbandonedDevContainers(repoRoot, { say = (message) => process.stdout.write(`${message}\n`) } = {}) {
+export function reapAbandonedDevContainers(repoRoot, { say = (message) => process.stdout.write(`${message}\n`), reportKept = true } = {}) {
   const verdicts = judgeDevContainers(listDevContainers(), {
     repository: repositoryIdentity(repoRoot),
     worktrees: registeredWorktrees(repoRoot),
