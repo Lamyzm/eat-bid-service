@@ -48,7 +48,7 @@ begin
   -- 소유한 스키마에서는 이 grant가 있어야 migration이 표를 더할 수 있다.
   execute 'grant usage, create on schema ingest, core, app, mart, monitoring, drizzle to eatbid_migrator';
 
-  -- API 역할: core·mart는 읽기, app만 쓰기, drizzle은 저널 한 장만.
+  -- API 역할: core·mart는 읽기, app만 쓰기, drizzle은 저널 한 장만, ingest·monitoring은 수집 관제 네 표 읽기만.
   execute 'grant usage on schema core, mart, app, drizzle to eatbid_api';
   execute 'revoke create on schema core, mart, app, drizzle, public from eatbid_api';
   execute 'revoke all on schema ingest from eatbid_api';
@@ -58,12 +58,23 @@ begin
   execute 'grant select, insert, update, delete on all tables in schema app to eatbid_api';
   execute 'revoke truncate, references, trigger on all tables in schema app from eatbid_api';
   execute 'revoke all on all tables in schema ingest from eatbid_api';
+  -- 수집 관제(ADR 0092 결정 6)가 읽는 네 표만 SELECT로 연다. 먼저 ingest·monitoring 표 전체를 회수해 옛 권한이
+  -- 남지 않게 하고, default privilege는 주지 않는다 — 표가 늘어도 서버가 저절로 읽지 못하게 하는 것이 경계다.
+  -- raw 관측·정규화 본문과 알림 원장은 서버가 읽을 이유가 없고, 쓰기는 수집기·감시 평가기의 몫이다.
+  execute 'revoke all on schema monitoring from eatbid_api';
+  execute 'grant usage on schema ingest, monitoring to eatbid_api';
+  execute 'revoke all on all tables in schema monitoring from eatbid_api';
+  execute 'grant select on ingest.run, monitoring.violation, monitoring.round to eatbid_api';
+  -- 수집 모드 표는 #574 무렵의 migration이 만든다. 그보다 옛 DB에도 이 파일이 실패 없이 닿게 표가 있을 때만 준다.
+  if to_regclass('ingest.collection_source') is not null then
+    execute 'grant select on ingest.collection_source to eatbid_api';
+  end if;
   execute 'revoke all on all tables in schema drizzle from eatbid_api';
   execute 'grant select on table drizzle.__drizzle_migrations to eatbid_api';
   execute 'revoke all on all tables in schema public from eatbid_api';
   -- app의 키는 GENERATED ALWAYS AS IDENTITY라 삽입에 sequence ACL이 필요 없다. 시퀀스 권한이
   -- 하나라도 붙으면 readiness가 거부한다.
-  execute 'revoke all on all sequences in schema core, mart, app, ingest, drizzle, public '
+  execute 'revoke all on all sequences in schema core, mart, app, ingest, monitoring, drizzle, public '
           'from eatbid_api';
 
   -- dataplane 역할: 수집·정규화·투영이 쓰는 ingest·core와 mart 빌드가 쓰는 mart. 2026-09-05에
@@ -112,7 +123,7 @@ begin
 
   -- 감시 회차(check-expectations)가 monitoring.round에 회차당 한 행을 쌓고(EAT-227), monitoring.violation의
   -- 열린 행에 관측·해소·재알림 시각을 갱신한다(ADR 0054). 지우지는 않는다 — 해소된 위반은 이력이다.
-  -- API 역할은 이 schema를 모른다.
+  -- API 역할은 위에서 수집 관제가 읽는 두 표(violation·round)의 SELECT만 받는다.
   execute 'grant usage on schema monitoring to eatbid_dataplane';
   execute 'revoke create on schema monitoring from eatbid_dataplane';
   execute 'grant select, insert, update on all tables in schema monitoring to eatbid_dataplane';
@@ -163,6 +174,11 @@ begin
   end if;
   if to_regclass('mart.value_model_score_target') is not null then
     execute 'revoke all on mart.value_model_score_target from eatbid_grafana';
+  end if;
+  -- 공고별 지연 view는 소유자 권한으로 ingest·core·mart를 읽는다(ADR 0115 결정 2). 위 monitoring 전체 SELECT가 붙으면
+  -- 대시보드 자격이 그 view를 통해 ingest·core에 닿게 되므로 거둔다. 읽는 쪽은 기대 평가기(dataplane)와 관제 화면이다.
+  if to_regclass('monitoring.auction_latency') is not null then
+    execute 'revoke all on monitoring.auction_latency from eatbid_grafana';
   end if;
 
   foreach grantor in array array['eatbid_migrator', current_user] loop

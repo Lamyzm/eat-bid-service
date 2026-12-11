@@ -8,7 +8,12 @@ from uuid import UUID
 import pytest
 
 from eatbid.failures.errors import SourceContractError
-from eatbid.ingest.models import CapturedObservation, CaptureRequest, PlannedRequestUnit
+from eatbid.ingest.models import (
+    CapturedObservation,
+    CaptureRequest,
+    FirstSeenSighting,
+    PlannedRequestUnit,
+)
 from eatbid.ingest.release_models import SourceReleasePlan
 from eatbid.ingest.repository import CollectionRunMode
 from eatbid.pipeline.discover import DiscoveryPlan, discover_release
@@ -129,6 +134,9 @@ class _기록저장소:
     def attach_run(self, source_release_id: UUID, run_id: UUID) -> None: self.events.append(f"run_{run_id}_attached")
     def attach_observation(self, source_release_id: UUID, observation_id: int) -> None: self.events.append(f"observation_{observation_id}_attached")
     def complete_discovery_run(self, run_id: UUID) -> None: self.events.append("discovery_completed")
+    def record_first_seen(self, plan: DiscoveryPlan, sightings: tuple[FirstSeenSighting, ...]) -> None:
+        self.sightings = sightings
+        self.events.append("first_seen_recorded")
     def fail_run(self, plan: DiscoveryPlan, error: Exception) -> None:
         self.events.append("failed")
         if self.fail_error is not None: raise self.fail_error
@@ -351,3 +359,35 @@ def test_release_commit_40자_build_sha로도_발견_계획을_만든다() -> No
 def test_hex_정체성이_아닌_build_sha는_발견_계획에서_거부한다(build_sha: str) -> None:
     with pytest.raises(ValueError, match="lowercase 40 or 64 character"):
         replace(_계획(), build_sha=build_sha)
+
+
+def test_목록을_다_읽고_닫힌_회차만_처음_본_공고를_그_행이_실린_쪽_관측과_함께_적는다() -> None:
+    """처음 본 시각은 회차 시작이 아니라 그 행이 실린 목록 쪽을 받은 시각이다(ADR 0115 결정 2). 쪽 경계에서 겹쳐 두 번 온
+    공고는 먼저 본 쪽 하나로만 적는다 — 같은 공고가 두 쪽에 걸쳐 두 번 "처음"이 되지 않게."""
+    repository = _기록저장소()
+    client = _쪽클라이언트(
+        (
+            _목록_xml(5, ("5", "4")),
+            _목록_xml(5, ("3", "2")),
+            _목록_xml(6, ("2", "1")),
+        )
+    )
+
+    discover_release(_계획(), repository, client)
+
+    assert repository.events.index("first_seen_recorded") > repository.events.index(
+        "discovery_completed"
+    )
+    by_id = {item.external_bid_id: item.observation_id for item in repository.sightings}
+    assert by_id == {"5": 1, "4": 1, "3": 2, "2": 2, "1": 3}
+    assert all(item.bid_opened_at is None for item in repository.sightings)
+
+
+def test_목록이_줄어_실패한_회차는_처음_본_공고를_적지_않는다() -> None:
+    repository = _기록저장소()
+    client = _쪽클라이언트((_목록_xml(5, ("5", "4")), _목록_xml(4, ("3", "2"))))
+
+    with pytest.raises(SourceContractError):
+        discover_release(_계획(), repository, client)
+
+    assert "first_seen_recorded" not in repository.events

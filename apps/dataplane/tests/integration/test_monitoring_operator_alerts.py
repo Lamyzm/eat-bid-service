@@ -91,7 +91,7 @@ def test_실제_스키마에서_새_고객은_한_번만_가고_아침_한_통�
 
     second_text = next(text for text in sent if f"고객 {second} ·" in text and text.startswith("새 고객"))
     assert second_text == (
-        f"새 고객 · 고객 {second} · 194-** · 같은 번호: 고객 {first}\n"
+        f"새 고객 · 고객 {second} · 194-** · 같은 사업자번호: 고객 {first}\n"
         f"https://eatbid.net/admin/customers/{second}"
     )
     morning = sent[-1]

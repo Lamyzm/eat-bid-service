@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Server } from "node:http";
 import request from "supertest";
-import { myContactV1Operations, operatorContactSettingV1Operations } from "@eatbid/contracts";
+import { myContactV1Operations, operatorContactSettingV1Operations, operatorCustomerV1Operations } from "@eatbid/contracts";
 import { Temporal } from "@eatbid/domain";
 
 import { createApp } from "../bootstrap/create-app";
@@ -49,6 +49,11 @@ function memoryRepository(calls: string[]): ContactRepository {
     readWorkspaceContactPhone: async (workspaceId) => {
       calls.push(`readWorkspaceContactPhone:${workspaceId}`);
       return phones.get(workspaceId) ?? null;
+    },
+    // 메모리 저장소에는 고객 7 하나만 있다. 다른 번호는 없는 고객이다.
+    readCustomerContactPhone: async (workspaceId) => {
+      calls.push(`readCustomerContactPhone:${workspaceId}`);
+      return workspaceId === 7n ? { phoneNumber: phones.get(workspaceId) ?? null } : null;
     },
     replaceWorkspaceContactPhone: async (input) => {
       calls.push(`replaceWorkspaceContactPhone:${input.workspaceId}:${input.actorPrincipalId}`);
@@ -178,6 +183,40 @@ describe("내 계정 전화번호 HTTP 경계", () => {
     await withServer({ grants: denied, contactRepository: memoryRepository([]) }, async (server) => {
       expect((await request(server).put(phonePath).set("origin", origin).send({ phoneNumber: "전화 주세요" })).status).toBe(400);
       expect((await request(server).put(phonePath).set("origin", origin).send({})).status).toBe(400);
+    });
+  });
+});
+
+describe("운영자가 읽는 고객 연락받을 번호 HTTP 경계(#682)", () => {
+  const customerPhonePath = (workspaceId: string) =>
+    operatorCustomerV1Operations.getOperatorCustomerContactPhone.buildPath({ path: { workspaceId } });
+
+  test("고객이 남긴 번호를 운영자가 읽고, 남기지 않았으면 null이다", async () => {
+    await withServer({ grants: granted, contactRepository: memoryRepository([]) }, async (server) => {
+      const before = await request(server).get(customerPhonePath("7"));
+      expect([before.status, before.body]).toEqual([200, { phoneNumber: null }]);
+
+      const saved = await request(server).put(phonePath).set("origin", origin).send({ phoneNumber: "010-2222-3333" });
+      expect(saved.status).toBe(200);
+
+      const after = await request(server).get(customerPhonePath("7"));
+      expect([after.status, after.body]).toEqual([200, { phoneNumber: "010-2222-3333" }]);
+    });
+  });
+
+  test("운영자 권한이 없는 고객 계정은 남의 번호를 못 읽고 저장소에 닿지 않는다", async () => {
+    const calls: string[] = [];
+    await withServer({ grants: denied, contactRepository: memoryRepository(calls) }, async (server) => {
+      expect((await request(server).get(customerPhonePath("7"))).status).toBe(403);
+    });
+    expect(calls).toEqual([]);
+  });
+
+  test("없는 고객은 번호 없음이 아니라 404이고, 형식이 틀린 번호는 400이다", async () => {
+    await withServer({ grants: granted, contactRepository: memoryRepository([]) }, async (server) => {
+      expect((await request(server).get(customerPhonePath("8"))).status).toBe(404);
+      // 경로 builder는 틀린 번호를 만들지 않으므로 맞는 경로의 번호 자리만 바꿔 보낸다.
+      expect((await request(server).get(customerPhonePath("7").replace("/7/", "/07/"))).status).toBe(400);
     });
   });
 });

@@ -23,6 +23,7 @@ export class RevokeOperatorCustomerBusiness {
   execute(input: {
     readonly workspaceId: bigint;
     readonly registeredBusinessId: bigint;
+    readonly actorPrincipalId: bigint;
   }): Effect.Effect<OperatorCustomerView, AccountDependencyUnavailable | OperatorCustomerNotFound> {
     return Effect.tryPromise({
       try: () => this.repository.revokeBusiness(input),

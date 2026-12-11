@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -557,3 +558,47 @@ def test_같은_계정과_같은_업체를_다시_보면_계정_행이_늘지_�
             """
         )
         assert cursor.fetchone()[0] == 1
+
+
+def test_eat_v7_발행은_원천_등록_시각을_개정본의_게시_시각으로_남기고_재발행에도_멱등이다(
+    pipeline_services: PipelineServices,
+) -> None:
+    """`posted_at`은 끝에서 끝까지 지연의 시작점 후보다(#634, ADR 0115 결정 2). 개정본 대조 열에 들어가므로 같은 발행을
+    다시 투영해도 충돌 없이 그대로여야 한다."""
+    body = (
+        ROSTER_FIXTURE.read_bytes()
+        .replace(
+            b'<Column id="PLNPRCE_SUCBD_STD" type="bigdecimal" size="16" />',
+            b'<Column id="PLNPRCE_SUCBD_STD" type="bigdecimal" size="16" />'
+            b'<Column id="FRST_REG_DT" type="datetime" size="17" />',
+            1,
+        )
+        .replace(
+            b'<Col id="PLNPRCE_SUCBD_STD">90</Col>',
+            b'<Col id="PLNPRCE_SUCBD_STD">90</Col><Col id="FRST_REG_DT">20261210183015000</Col>',
+            1,
+        )
+    )
+    publication_id, external_bid_id = publish_v2_observation(
+        pipeline_services, body, parser_version="eat-v7"
+    )
+    for _ in range(2):
+        project_publication(
+            publication_id=publication_id,
+            projector_version=BUILD_SHA,
+            activated_at=ACTIVATED_AT,
+            repository=pipeline_services.projection_repository,
+        )
+
+    with pipeline_services.connection.cursor() as cursor:
+        cursor.execute(
+            """
+            select revision.posted_at
+              from core.auction_revision as revision
+              join core.auction_attempt as attempt using (auction_attempt_id)
+             where attempt.external_bid_id = %s
+            """,
+            (external_bid_id,),
+        )
+        (posted_at,) = cursor.fetchone()
+    assert posted_at == datetime(2026, 12, 10, 9, 30, 15, tzinfo=UTC)

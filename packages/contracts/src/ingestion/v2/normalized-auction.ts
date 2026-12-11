@@ -8,6 +8,7 @@ import { normalizedAwardDecisionSchema } from "./resources/award-decision";
 import { normalizedBidRosterSchema } from "./resources/bid-roster";
 import { normalizedLocationV2Schema } from "./resources/location";
 import { normalizedReservePriceDrawSchema } from "./resources/reserve-price-draw";
+import { normalizedAuctionScheduleV2Schema } from "./resources/schedule";
 
 /**
  * v1 root를 확장한 별도 root다. v1을 고치지 않는 이유는 projection이 저장된 canonical payload를 다시
@@ -21,6 +22,8 @@ export const normalizedAuctionV2Schema = normalizedAuctionV1Schema.omit({ contra
   contractVersion: z.literal("eatbid.ingestion.auction.v2"),
   // v1 location의 subtype이라 safeExtend가 좁히기로 받는다. 봉인된 세 키는 그대로이고 라벨 관측만 얹는다.
   location: normalizedLocationV2Schema,
+  // 같은 좁히기로 일정에 초 단위 게시 시각(`postedAt`)을 optional로 얹는다(ADR 0115 결정 2).
+  schedule: normalizedAuctionScheduleV2Schema,
   terms: normalizedAuctionTermsSchema,
   roster: normalizedBidRosterSchema,
   award: normalizedAwardDecisionSchema.nullable(),

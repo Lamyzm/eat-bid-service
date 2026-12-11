@@ -29,6 +29,7 @@ from eatbid.core.postgres_repository import PsycopgCanonicalProjectionRepository
 from eatbid.failures.errors import PublicationFailedError
 from eatbid.failures.report import ApplicationConfigurationError
 from eatbid.ingest.models import CaptureRequest
+from eatbid.ingest.postgres_first_seen import PsycopgFirstSeenRecorder
 from eatbid.ingest.postgres_hold_repository import PsycopgSourceHoldRepository
 from eatbid.ingest.postgres_normalization_repository import (
     PsycopgNormalizationRepository,
@@ -411,6 +412,7 @@ class Application:
             release_repository=self._release,
             raw_store=self._store,
             baseline_reader=PsycopgRefetchBaselineReader(self._connection, self._store),
+            first_seen=PsycopgFirstSeenRecorder(self._connection),
         )
         window = resolve_collection_window(
             args.mode,

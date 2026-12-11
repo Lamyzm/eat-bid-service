@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { publicHttpOperationRegistry } from "../../registry";
 import { operatorCustomerV1Operations } from "./customer.operations";
 import { operatorCustomerListQuerySchema, operatorCustomerNameSchema, renameOperatorCustomerCommandSchema } from "./customer.resource";
+import { operatorCustomerChangeSchema, operatorNewCustomerSchema } from "./customer-change.resource";
 
 describe("운영자 고객 공개 계약", () => {
   test("목록 조건은 비우면 전체·전체·만료일 순·첫 쪽이고 주소의 쪽 번호 글자를 수로 받는다", () => {
@@ -22,11 +23,31 @@ describe("운영자 고객 공개 계약", () => {
     expect(renameOperatorCustomerCommandSchema.safeParse({ name: "가".repeat(61) }).success).toBe(false);
   });
 
-  test("operation 넷이 공개 registry에 있고 고객 경로 아래에 산다", () => {
+  test("변경 기록 줄은 종류마다 칸이 정해져 있고 새 고객 판정은 셋 가운데 하나다", () => {
+    const base = { occurredAt: "2026-12-10T00:00:00Z", registeredBusinessId: "7", businessNumber: "1948112343" };
+    expect(operatorCustomerChangeSchema.parse({ ...base, kind: "business-revoked", revoker: "operator" }).kind).toBe("business-revoked");
+    expect(operatorCustomerChangeSchema.safeParse({ ...base, kind: "business-revoked" }).success).toBe(false);
+    expect(operatorCustomerChangeSchema.parse({ ...base, kind: "area-changed", addedCodeValueIds: ["3"], removedCodeValueIds: [] }).kind)
+      .toBe("area-changed");
+    expect(operatorCustomerChangeSchema.safeParse({ kind: "new-customer-dismissed", occurredAt: base.occurredAt, businessNumber: "1948112343" }).success)
+      .toBe(false);
+    expect(operatorNewCustomerSchema.safeParse({ state: "dismissed" }).success).toBe(false);
+    expect(operatorNewCustomerSchema.parse({ state: "none" })).toEqual({ state: "none" });
+  });
+
+  test("operation 일곱이 공개 registry에 있고 고객 경로 아래에 산다", () => {
     const ids = publicHttpOperationRegistry.map((operation) => operation.operationId);
     for (const operation of Object.values(operatorCustomerV1Operations)) {
       expect(ids).toContain(operation.operationId);
       expect(operation.route.segments[0]).toBe("customers");
     }
+  });
+
+  test("고객 연락받을 번호 응답은 번호 하나이고 남기지 않았으면 null이다", () => {
+    const schema = operatorCustomerV1Operations.getOperatorCustomerContactPhone.successResponses[200].schema;
+    expect(schema.parse({ phoneNumber: null })).toEqual({ phoneNumber: null });
+    expect(schema.safeParse({ phoneNumber: "010-1234-5678" }).success).toBe(true);
+    expect(schema.safeParse({ phoneNumber: "없음" }).success).toBe(false);
+    expect(schema.safeParse({ phoneNumber: null, workspaceId: "1" }).success).toBe(false);
   });
 });

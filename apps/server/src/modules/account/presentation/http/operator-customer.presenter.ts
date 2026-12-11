@@ -1,5 +1,10 @@
 /** @module 책임: 운영자 고객 목록·고객 한 명을 v1 공개 응답 표현으로 옮긴다 — bigint와 시각을 손실 없는 텍스트로 바꾼다(#384). */
-import { operatorCustomerPageSize, type OperatorCustomerListV1Response, type OperatorCustomerV1Response } from "@eatbid/contracts";
+import {
+  operatorCustomerPageSize,
+  type OperatorCustomerChangesV1Response,
+  type OperatorCustomerListV1Response,
+  type OperatorCustomerV1Response,
+} from "@eatbid/contracts";
 import type { Temporal } from "@eatbid/domain";
 
 import { bigintText, instantText } from "../../../../platform/http/wire";
@@ -9,6 +14,7 @@ import type {
   OperatorCustomerView,
   OperatorPassSummary,
 } from "../../application/browse-operator-customers";
+import type { OperatorCustomerChangeRecord, OperatorCustomerChangesView } from "../../application/operator-customer-changes";
 
 function optionalInstant(value: Temporal.Instant | null): string | null {
   return value === null ? null : instantText(value);
@@ -81,6 +87,38 @@ export function toOperatorCustomerResponse(view: OperatorCustomerView): Operator
       status: business.status,
     })),
     pass: pass(view.pass),
+    asOf: instantText(view.asOf),
+  };
+}
+
+function change(record: OperatorCustomerChangeRecord): OperatorCustomerChangesV1Response["items"][number] {
+  if (record.kind === "new-customer-dismissed") return { kind: record.kind, occurredAt: instantText(record.occurredAt) };
+  const base = {
+    occurredAt: instantText(record.occurredAt),
+    registeredBusinessId: bigintText(record.registeredBusinessId),
+    businessNumber: record.businessNumber,
+  };
+  switch (record.kind) {
+    case "business-registered":
+      return { ...base, kind: record.kind };
+    case "business-revoked":
+      return { ...base, kind: record.kind, revoker: record.revoker };
+    case "area-changed":
+      return {
+        ...base,
+        kind: record.kind,
+        addedCodeValueIds: record.addedCodeValueIds.map((id) => bigintText(id)),
+        removedCodeValueIds: record.removedCodeValueIds.map((id) => bigintText(id)),
+      };
+  }
+}
+
+export function toOperatorCustomerChangesResponse(view: OperatorCustomerChangesView): OperatorCustomerChangesV1Response {
+  return {
+    newCustomer: view.newCustomer.state === "dismissed"
+      ? { state: "dismissed", dismissedAt: instantText(view.newCustomer.dismissedAt) }
+      : { state: view.newCustomer.state },
+    items: view.changes.map(change),
     asOf: instantText(view.asOf),
   };
 }

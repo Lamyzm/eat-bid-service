@@ -3,7 +3,7 @@ import { Temporal } from '@eatbid/domain';
 
 import { analysisSample, monthsFrom, schoolSample } from '../__fixtures__/rate-chart-samples';
 import { presentRateChart, type RateChartView } from './present-rate-chart';
-import { belowFloorDepth, milliOf, type RateNotice } from './rate-values';
+import { belowFloorDepth, isFarFromFloor, milliOf, type RateNotice } from './rate-values';
 
 function rowSum(view: RateChartView, key: 'below' | 'submitted' | 'notices'): number {
   const row = view.rows.find((candidate) => candidate.key === key);
@@ -159,6 +159,82 @@ describe('투찰률 그래프 점과 선', () => {
   });
 });
 
+/** 넣은 공고 하나의 내 값을 바꾼 심화 분석 표본이다. 금액을 한 자리 빼고 넣은 실제 투찰(사정률 9%대, #788)을 흉내 낸다. */
+function withMine(value: string) {
+  const input = analysisSample('otugi-6');
+  const index = input.notices.findIndex((candidate) => candidate.mine !== null);
+  const notices = input.notices.map((candidate, at) =>
+    at === index
+      ? { ...candidate, mine: { value, unit: 'percentage-points' as const }, mineWon: false }
+      : candidate
+  );
+  return { input: { ...input, notices }, target: notices[index]! };
+}
+
+describe('투찰률 그래프 동떨어진 값(#788)', () => {
+  test('9%대 내 값 하나가 있어도 세로축은 그 값이 없을 때와 같게 본 구간을 잡는다', () => {
+    const plain = presentRateChart(analysisSample('otugi-6'));
+    const { input } = withMine('9.126');
+    const view = presentRateChart(input);
+    expect(view.scale.low).toBeGreaterThan(80_000);
+    expect(view.scale.low).toBe(plain.scale.low);
+    expect(view.scale.high).toBe(plain.scale.high);
+  });
+
+  test('축 밖 점은 버리지 않고 아래 가장자리 세모로 놓고 범례가 `그래프 아래로 벗어난 값 1점`으로 센다', () => {
+    const { input, target } = withMine('9.126');
+    const view = presentRateChart(input);
+    const dot = view.dots.find((candidate) => candidate.key === `${target.id}-mine`)!;
+    expect(dot.edge).toBe('low');
+    expect(dot.y).toBe(view.scale.bottom);
+    expect(dot.tone).toBe('below');
+    expect(view.legend.find((item) => item.mark === 'edge-low')).toEqual({
+      mark: 'edge-low',
+      name: '그래프 아래로 벗어난 값',
+      count: '1점',
+      deepest: null
+    });
+    expect(view.summary).toContain('그래프 범위를 벗어난 값 1건');
+  });
+
+  test('동떨어진 하한미달은 하한미달 수에는 들고 범례는 `그래프 안 가장 낮은 값`으로 그 값에 끌리지 않는다', () => {
+    const plain = presentRateChart(analysisSample('otugi-6'));
+    const { input, target } = withMine('9.126');
+    const view = presentRateChart(input);
+    const wasBelow =
+      belowFloorDepth(analysisSample('otugi-6').notices.find((n) => n.id === target.id)!) !== null;
+    expect(view.totals.belowFloor).toBe((plain.totals.belowFloor ?? 0) + (wasBelow ? 0 : 1));
+    expect(view.legend.find((item) => item.mark === 'below')?.count).toBe(
+      `${view.totals.belowFloor}점`
+    );
+    const deepest = view.legend.find((item) => item.mark === 'below')?.deepest;
+    expect(deepest?.value).not.toContain('80.');
+    expect(deepest).toEqual({
+      ...plain.legend.find((item) => item.mark === 'below')!.deepest!,
+      lead: '그래프 안 가장 낮은 값'
+    });
+  });
+
+  test('달 내 값 평균은 동떨어진 값을 빼고 내고 뺀 수를 달 칸 설명에 남긴다', () => {
+    const { input, target } = withMine('9.126');
+    const view = presentRateChart(input);
+    const key = target.closedOn.toPlainYearMonth().toString();
+    const month = view.months.find((candidate) => candidate.month.toString() === key)!;
+    expect(month.mineFar).toBe(1);
+    expect(month.mineAverage).toBeGreaterThan(85_000);
+    expect(view.columns.find((column) => column.key === key)!.title).toContain(
+      '하한에서 5%p 넘게 떨어진 값 1건은 내 값 평균에서 뺐어요'
+    );
+  });
+
+  test('하한에서 5%p 안의 값은 동떨어진 값이 아니라 축 안에 그린다', () => {
+    const { input, target } = withMine('86.000');
+    const view = presentRateChart(input);
+    expect(view.dots.find((candidate) => candidate.key === `${target.id}-mine`)!.edge).toBeNull();
+    expect(view.legend.some((item) => item.mark === 'edge-low')).toBe(false);
+  });
+});
+
 const notice = (floor: string, mine: string | null): RateNotice => ({
   id: '1',
   closedOn: Temporal.PlainDate.from('2026-12-04'),
@@ -174,6 +250,14 @@ describe('투찰률 값 셈', () => {
     expect(belowFloorDepth(notice('89.268', '89.105'))).toBe(163);
     expect(belowFloorDepth(notice('89.268', '89.268'))).toBeNull();
     expect(belowFloorDepth(notice('89.268', null))).toBeNull();
+  });
+
+  test('하한에서 5%p를 넘게 떨어진 내 값만 동떨어진 값이다', () => {
+    expect(isFarFromFloor(notice('89.268', '9.126'))).toBe(true);
+    expect(isFarFromFloor(notice('89.268', '84.268'))).toBe(false);
+    expect(isFarFromFloor(notice('89.268', '84.267'))).toBe(true);
+    expect(isFarFromFloor(notice('89.268', '94.269'))).toBe(true);
+    expect(isFarFromFloor(notice('89.268', null))).toBe(false);
   });
 
   test('소수 셋째 자리가 아닌 비율은 받지 않는다', () => {

@@ -17,6 +17,8 @@ import { DrizzleRegisteredBusinessReader } from "../../modules/account/infrastru
 import type { RegionPreferenceRepository } from "../../modules/account/application/region-preference-repository";
 import type { ContactRepository } from "../../modules/account/application/contact-repository";
 import { DrizzleContactRepository } from "../../modules/account/infrastructure/drizzle/drizzle-contact-repository";
+import type { ReadinessReader } from "../../modules/account/application/readiness-reader";
+import { DrizzleReadinessReader } from "../../modules/account/infrastructure/drizzle/drizzle-readiness-reader";
 import { DrizzleRegionPreferenceRepository } from "../../modules/account/infrastructure/drizzle/drizzle-region-preference-repository";
 import type { FilterCombinationRepository } from "../../modules/account/application/filter-combination-repository";
 import { DrizzleFilterCombinationRepository } from "../../modules/account/infrastructure/drizzle/drizzle-filter-combination-repository";
@@ -33,6 +35,8 @@ import type { OperatorFirmReader } from "../../modules/procurement/application/o
 import type { BusinessAreaReader } from "../../modules/procurement/application/business-area-reader";
 import type { OperatorCustomerReader } from "../../modules/account/application/operator-customer-reader";
 import { DrizzleOperatorCustomerReader } from "../../modules/account/infrastructure/drizzle/drizzle-operator-customer-reader";
+import type { OperatorCustomerChangeStore } from "../../modules/account/application/operator-customer-changes";
+import { DrizzleOperatorCustomerChangeStore } from "../../modules/account/infrastructure/drizzle/drizzle-operator-customer-change-store";
 import type { OperatorRecentFirmStore } from "../../modules/procurement/application/operator-recent-firm-store";
 import type { BusinessEatObservationStore } from "../../modules/procurement/application/business-eat-observation-store";
 import {
@@ -108,6 +112,7 @@ import {
   READ_SNAPSHOT,
   REGION_PREFERENCE_REPOSITORY,
   CONTACT_REPOSITORY,
+  READINESS_READER,
   REGISTERED_BUSINESS_READER,
   UNIT_OF_WORK,
   ANALYSIS_CONDITION_OPTIONS_READER,
@@ -126,6 +131,7 @@ import {
   OPERATOR_FIRM_READER,
   BUSINESS_AREA_READER,
   OPERATOR_CUSTOMER_READER,
+  OPERATOR_CUSTOMER_CHANGE_STORE,
   OPERATOR_RECENT_FIRM_STORE,
   LEARNED_PICK_READER,
   LEARNED_PICK_DESIGNATION_STORE,
@@ -142,6 +148,7 @@ export interface DatabaseModuleOverrides {
   readonly operatorGrantReader?: OperatorGrantReader;
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
   readonly contactRepository?: ContactRepository;
+  readonly readinessReader?: ReadinessReader;
   readonly filterCombinationRepository?: FilterCombinationRepository;
   readonly accountPassStore?: AccountPassStore;
   readonly accountPassReader?: AccountPassReader;
@@ -166,6 +173,7 @@ export interface DatabaseModuleOverrides {
   readonly operatorFirmReader?: OperatorFirmReader;
   readonly businessAreaReader?: BusinessAreaReader;
   readonly operatorCustomerReader?: OperatorCustomerReader;
+  readonly operatorCustomerChangeStore?: OperatorCustomerChangeStore;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly businessEatObservationStore?: BusinessEatObservationStore;
   readonly learnedPickReader?: LearnedPickReader;
@@ -352,6 +360,12 @@ export class DatabaseModule {
           overrides.contactRepository ?? new DrizzleContactRepository(connection.database),
       },
       {
+        provide: READINESS_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): ReadinessReader =>
+          overrides.readinessReader ?? new DrizzleReadinessReader(connection.database),
+      },
+      {
         provide: ELIGIBILITY_AREA_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): EligibilityAreaReader =>
@@ -396,6 +410,12 @@ export class DatabaseModule {
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): OperatorCustomerReader =>
           overrides.operatorCustomerReader ?? new DrizzleOperatorCustomerReader(connection.database),
+      },
+      {
+        provide: OPERATOR_CUSTOMER_CHANGE_STORE,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): OperatorCustomerChangeStore =>
+          overrides.operatorCustomerChangeStore ?? new DrizzleOperatorCustomerChangeStore(connection.database),
       },
       {
         provide: OPERATOR_FIRM_READER,
@@ -473,6 +493,7 @@ export class DatabaseModule {
         OPERATOR_GRANT_READER,
         REGION_PREFERENCE_REPOSITORY,
         CONTACT_REPOSITORY,
+        READINESS_READER,
         FILTER_COMBINATION_REPOSITORY,
         ACCOUNT_PASS_READER,
         ACCOUNT_PASS_STORE,
@@ -481,6 +502,7 @@ export class DatabaseModule {
         OPERATOR_FIRM_READER,
         BUSINESS_AREA_READER,
         OPERATOR_CUSTOMER_READER,
+        OPERATOR_CUSTOMER_CHANGE_STORE,
         OPERATOR_RECENT_FIRM_STORE,
         BUSINESS_EAT_OBSERVATION_STORE,
         LEARNED_PICK_READER,

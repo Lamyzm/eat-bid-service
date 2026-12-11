@@ -1,8 +1,12 @@
-/** @module 책임: 운영자 고객 목록·고객 한 명(이용권 판 포함)·고객 이름 바꾸기·사업장 빼기 operation을 계약으로 검증하고 transport 독립으로 수행한다(#384·#473). */
+/**
+ * @module 책임: 운영자 고객 목록·고객 한 명(이용권 판·연락받을 번호 포함)·고객 이름 바꾸기·사업장 빼기·계정 변경 기록·새 고객에서 빼기 operation을
+ * 계약으로 검증하고 transport 독립으로 수행한다(#384·#473·#689).
+ */
 import {
   operatorAccountPassV1Operations,
   operatorCustomerV1Operations,
   type OperatorAccountPass,
+  type OperatorCustomerChangesV1Response,
   type OperatorCustomerListQuery,
   type OperatorCustomerListV1Response,
   type OperatorCustomerV1Response
@@ -25,6 +29,8 @@ export type OperatorCustomerRead =
       readonly kind: 'customer';
       readonly customer: OperatorCustomerV1Response;
       readonly pass: OperatorAccountPass;
+      /** 고객이 `내 계정`에 남긴 연락받을 번호다. 남기지 않았으면 `null`이고 운영자는 연락하지 않는다(PDR-0017 결정 5). */
+      readonly contactPhone: string | null;
     }
   | { readonly kind: 'not-found' }
   | { readonly kind: 'forbidden' };
@@ -51,7 +57,8 @@ export async function listOperatorCustomersWith(
 }
 
 /**
- * 고객 화면은 고객 요약과 이용권 판(줄·변경 기록)을 함께 그린다. 둘은 다른 operation이라 나란히 묻고, 어느 쪽이든 404면 없는 고객이다.
+ * 고객 화면은 고객 요약과 이용권 판(줄·변경 기록), 연락받을 번호를 함께 그린다. 셋은 다른 operation이라 나란히 묻고, 어느 쪽이든 404면
+ * 없는 고객이다. 번호를 고객 요약 응답에 더하지 않은 것은 strict 응답에 key를 더하면 배포 사이의 옛 web이 깨지기 때문이다(#682).
  */
 export async function getOperatorCustomerWith(
   request: ContractRequest,
@@ -59,15 +66,16 @@ export async function getOperatorCustomerWith(
 ): Promise<OperatorCustomerRead> {
   const path = { workspaceId: input.workspaceId };
   try {
-    const [customer, pass] = await Promise.all([
+    const [customer, pass, contact] = await Promise.all([
       request({ operation: operations.getOperatorCustomer, path, signal: input.signal }),
       request({
         operation: operatorAccountPassV1Operations.getOperatorAccountPass,
         path,
         signal: input.signal
-      })
+      }),
+      request({ operation: operations.getOperatorCustomerContactPhone, path, signal: input.signal })
     ]);
-    return { kind: 'customer', customer, pass };
+    return { kind: 'customer', customer, pass, contactPhone: contact.phoneNumber };
   } catch (error) {
     if (request.isProblem(error) && error.status === 404) return { kind: 'not-found' };
     if (request.isProblem(error) && error.status === 403) return { kind: 'forbidden' };
@@ -96,4 +104,53 @@ export async function revokeOperatorCustomerBusinessWith(
     operation: operations.revokeOperatorCustomerBusiness,
     path: { workspaceId: input.workspaceId, businessId: input.registeredBusinessId }
   });
+}
+
+/**
+ * 계정 쪽 변경 기록과 새 고객 판정이다. 고객 화면 요약과 따로 묻는다 — 이 읽기가 실패해도 고객 화면 자체는 선다(변경 이력 판만 실패를 말한다).
+ */
+export type OperatorCustomerChangesRead =
+  | { readonly kind: 'changes'; readonly response: OperatorCustomerChangesV1Response }
+  | { readonly kind: 'not-found' };
+
+export async function getOperatorCustomerChangesWith(
+  request: ContractRequest,
+  input: { readonly workspaceId: string; readonly signal?: AbortSignal }
+): Promise<OperatorCustomerChangesRead> {
+  try {
+    return {
+      kind: 'changes',
+      response: await request({
+        operation: operations.listOperatorCustomerChanges,
+        path: { workspaceId: input.workspaceId },
+        signal: input.signal
+      })
+    };
+  } catch (error) {
+    if (request.isProblem(error) && error.status === 404) return { kind: 'not-found' };
+    throw error;
+  }
+}
+
+/** 그 사이 이용권을 받아 새 고객이 아니면 서버가 409를 낸다. 누른 자리가 글로 말하도록 결과로 돌려준다. */
+export type DismissNewCustomerResult =
+  | { readonly kind: 'dismissed'; readonly response: OperatorCustomerChangesV1Response }
+  | { readonly kind: 'not-new' };
+
+export async function dismissOperatorNewCustomerWith(
+  request: ContractRequest,
+  input: { readonly workspaceId: string }
+): Promise<DismissNewCustomerResult> {
+  try {
+    return {
+      kind: 'dismissed',
+      response: await request({
+        operation: operations.dismissOperatorNewCustomer,
+        path: { workspaceId: input.workspaceId }
+      })
+    };
+  } catch (error) {
+    if (request.isProblem(error) && error.status === 409) return { kind: 'not-new' };
+    throw error;
+  }
 }

@@ -1,6 +1,6 @@
 /**
- * @module 책임: 운영자 사업장 지역 port를 `app.registered_business_eligibility_area` 통째 교체와 모든 계정의 지역 모르는 등록 조회로
- * 구현한다(#482).
+ * @module 책임: 운영자 사업장 지역 port를 `app.registered_business_eligibility_area` 통째 교체(바뀐 코드는 변경 이력 한 줄)와 모든 계정의
+ * 지역 모르는 등록 조회로 구현한다(#482, ADR 0094 결정 4).
  *
  * 지역 모름 판정은 넣을 공고 목록과 같은 `businessAreaQuery`로 한다 — 두 SQL이면 운영자 할 일과 고객 목록이 서로 다른 사업장을
  * "지역 모름"으로 센다.
@@ -39,6 +39,10 @@ function database(transaction: TransactionHandle): AccountDatabase {
 
 function execute(transaction: TransactionHandle, query: SQL): Promise<unknown> {
   return database(transaction).execute(query);
+}
+
+function byValue(left: bigint, right: bigint): number {
+  return left < right ? -1 : left > right ? 1 : 0;
 }
 
 function supplierOf(evidence: RegisteredSupplierEvidence): UnsetBusinessSupplier {
@@ -84,10 +88,25 @@ export class DrizzleBusinessAreaStore implements BusinessAreaStore {
       const strangers = input.codeValueIds.filter((id) => !found.has(id));
       if (strangers.length > 0) return { kind: "not-eligibility-area", codeValueIds: strangers };
     }
-    await execute(transaction, sql`
+    // 바꾸기 전 코드를 지우면서 받아 둔다. 더한 코드·뺀 코드를 이력 한 줄로 남긴다(ADR 0094 결정 4) — 이 표는 통째로 바꿔 마지막 처리자만 남기기 때문이다.
+    const before = new Set(rows<{ code_value_id: string }>(await execute(transaction, sql`
       delete from app.registered_business_eligibility_area
        where registered_business_id = ${input.registeredBusinessId}
-    `);
+      returning eligibility_area_code_value_id::text as code_value_id
+    `)).map((row) => bigintValue(row.code_value_id)));
+    const after = new Set(input.codeValueIds);
+    const added = [...after].filter((id) => !before.has(id)).sort(byValue);
+    const removed = [...before].filter((id) => !after.has(id)).sort(byValue);
+    if (added.length + removed.length > 0) {
+      await execute(transaction, sql`
+        insert into app.registered_business_area_change
+          (registered_business_id, added_code_value_ids, removed_code_value_ids, changed_by_principal_id, changed_at)
+        values (
+          ${input.registeredBusinessId}, ${bigintArrayLiteral(added)}::bigint[], ${bigintArrayLiteral(removed)}::bigint[],
+          ${input.actorPrincipalId}, ${input.at.toString()}::timestamptz
+        )
+      `);
+    }
     if (input.codeValueIds.length > 0) {
       await execute(transaction, sql`
         insert into app.registered_business_eligibility_area

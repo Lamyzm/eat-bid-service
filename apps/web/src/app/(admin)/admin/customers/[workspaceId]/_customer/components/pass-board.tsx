@@ -1,6 +1,6 @@
 /**
  * @module 책임: 고객 한 명의 이용권 판을 상태마다 그린다 — 이력 없음·만료는 발급 폼, 이용 중은 지금 기간과 뒤에 연장한 기간·`연장`(그
- * 자리에서 펼침)·떨어진 자리의 `해지`(admin-area §6.2).
+ * 자리에서 펼침)·떨어진 자리의 `해지`(admin-area §6.2). 발급 전후로 전화할 번호(고객이 남긴 연락받을 번호)를 판 머리 아래에 둔다(#682).
  */
 'use client';
 
@@ -27,9 +27,10 @@ interface PassBoardProps {
   readonly customer: OperatorCustomerV1Response;
   readonly board: OperatorAccountPass;
   readonly name: string;
+  readonly contactPhone: string | null;
 }
 
-export function PassBoard({ customer, board, name }: PassBoardProps) {
+export function PassBoard({ customer, board, name, contactPhone }: PassBoardProps) {
   // 화면의 지금은 서버가 답한 시각이다. 컴포넌트 안에서 시계를 읽지 않는다.
   const now = Temporal.Instant.from(board.asOf);
   const today = kstDateOf(now);
@@ -87,6 +88,10 @@ export function PassBoard({ customer, board, name }: PassBoardProps) {
           </div>
         ) : null}
       </div>
+      <dl data-slot='contact-phone' className='flex gap-2 text-body'>
+        <dt className='text-ink-3'>연락받을 번호</dt>
+        <dd className='select-all tabular-nums'>{contactPhone ?? '없음'}</dd>
+      </dl>
       {noBusiness ? <p className='text-body text-ink-2'>사업장이 없어요</p> : null}
 
       {running ? (
