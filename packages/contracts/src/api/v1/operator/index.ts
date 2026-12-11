@@ -8,6 +8,8 @@ export * from "./operator-note.operations";
 export * from "./operator-note.resource";
 export * from "./task.operations";
 export * from "./task.resource";
+export * from "./shared-customer.operations";
+export * from "./shared-customer.resource";
 export * from "./business-area.operations";
 export * from "./business-area.resource";
 export * from "./firm.operations";

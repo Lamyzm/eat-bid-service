@@ -10628,6 +10628,42 @@
         ],
         "type": "object"
       },
+      "OperatorCustomerSharedCustomers": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "businesses": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorSharedBusiness"
+            },
+            "type": "array"
+          },
+          "window": {
+            "additionalProperties": false,
+            "properties": {
+              "fromMonth": {
+                "$ref": "#/components/schemas/KstMonthText"
+              },
+              "throughMonth": {
+                "$ref": "#/components/schemas/KstMonthText"
+              }
+            },
+            "required": [
+              "fromMonth",
+              "throughMonth"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "asOf",
+          "window",
+          "businesses"
+        ],
+        "type": "object"
+      },
       "OperatorCustomerSort": {
         "enum": [
           "ends",
@@ -11437,6 +11473,271 @@
         ],
         "type": "object"
       },
+      "OperatorSharedAttempt": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionAttemptId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "displayBidNo": {
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "openedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "organizationLabel": {
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "auctionAttemptId",
+          "openedAt",
+          "organizationLabel",
+          "displayBidNo",
+          "title"
+        ],
+        "type": "object"
+      },
+      "OperatorSharedAttempts": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorSharedAttempt"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "basis": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OperatorSharedBasis"
+              }
+            ],
+            "nullable": true
+          },
+          "byArea": {
+            "type": "boolean"
+          },
+          "total": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "window": {
+            "additionalProperties": false,
+            "properties": {
+              "fromMonth": {
+                "$ref": "#/components/schemas/KstMonthText"
+              },
+              "throughMonth": {
+                "$ref": "#/components/schemas/KstMonthText"
+              }
+            },
+            "required": [
+              "fromMonth",
+              "throughMonth"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "asOf",
+          "window",
+          "basis",
+          "byArea",
+          "total",
+          "attempts"
+        ],
+        "type": "object"
+      },
+      "OperatorSharedBasis": {
+        "enum": [
+          "bids",
+          "areas"
+        ],
+        "type": "string"
+      },
+      "OperatorSharedBusiness": {
+        "additionalProperties": false,
+        "properties": {
+          "attemptCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "basis": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OperatorSharedBasis"
+              }
+            ],
+            "nullable": true
+          },
+          "counterpartCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "counterparts": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorSharedCounterpart"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "registeredBusinessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "uncountableCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "registeredBusinessId",
+          "basis",
+          "attemptCount",
+          "counterparts",
+          "counterpartCount",
+          "uncountableCount"
+        ],
+        "type": "object"
+      },
+      "OperatorSharedCounterpart": {
+        "additionalProperties": false,
+        "properties": {
+          "businessNumber": {
+            "$ref": "#/components/schemas/BusinessNumberText"
+          },
+          "byArea": {
+            "type": "boolean"
+          },
+          "counterpartAttemptCount": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "customer": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/components/schemas/OperatorCustomerName"
+              },
+              "standing": {
+                "$ref": "#/components/schemas/OperatorSharedStanding"
+              },
+              "workspaceId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "workspaceId",
+              "name",
+              "standing"
+            ],
+            "type": "object"
+          },
+          "label": {
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "lastSharedOn": {
+            "$ref": "#/components/schemas/KstDateText"
+          },
+          "ownAttemptCount": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "registeredBusinessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "sharedCount": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "customer",
+          "registeredBusinessId",
+          "businessNumber",
+          "label",
+          "sharedCount",
+          "ownAttemptCount",
+          "counterpartAttemptCount",
+          "byArea",
+          "lastSharedOn"
+        ],
+        "type": "object"
+      },
+      "OperatorSharedStanding": {
+        "enum": [
+          "active",
+          "ended",
+          "new"
+        ],
+        "type": "string"
+      },
+      "OperatorSharedSummary": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "uncountable"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "otherCount": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "state": {
+                "enum": [
+                  "counted"
+                ],
+                "type": "string"
+              },
+              "top": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OperatorSharedCounterpart"
+                  }
+                ],
+                "nullable": true
+              },
+              "uncountableCount": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "state",
+              "top",
+              "otherCount",
+              "uncountableCount"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
       "OperatorTask": {
         "oneOf": [
           {
@@ -11456,6 +11757,13 @@
               },
               "sameNumberCustomerCount": {
                 "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "shared": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/OperatorSharedSummary"
+                  }
+                ]
               }
             },
             "required": [
@@ -19205,6 +19513,116 @@
         ]
       }
     },
+    "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}/shared-attempts": {
+      "get": {
+        "operationId": "listOperatorSharedAttempts",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          },
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "businessId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          },
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "query",
+            "name": "with",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSharedAttempts"
+                }
+              }
+            },
+            "description": "함께 넣은 공고"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로·조건 형식 오류 또는 상대가 대상 고객 자신"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "고객이나 그 고객의 살아 있는 사업장이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "대상 사업장과 상대 고객이 지난 12개 달 함께 넣은 공고(개찰일·기관)를 최근 순으로 조회한다.",
+        "tags": [
+          "운영자 함께 넣은 고객"
+        ]
+      }
+    },
     "/api/v1/operator/customers/{workspaceId}/changes": {
       "get": {
         "operationId": "listOperatorCustomerChanges",
@@ -19752,6 +20170,98 @@
         "summary": "고객 한 명에게 연락 기록 한 줄을 남기고, 다시 연락할 날이 바뀌면 그 변경을 같은 거래로 남긴 뒤 판을 돌려준다.",
         "tags": [
           "운영자 연락 기록"
+        ]
+      }
+    },
+    "/api/v1/operator/customers/{workspaceId}/shared-customers": {
+      "get": {
+        "operationId": "listOperatorCustomerSharedCustomers",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCustomerSharedCustomers"
+                }
+              }
+            },
+            "description": "사업장마다 함께 넣은 고객"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "경로 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "고객이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "고객 한 명의 살아 있는 사업장마다 지난 12개 달 같은 공고에 함께 넣은 다른 고객의 사업장과 양쪽 비율을 조회한다.",
+        "tags": [
+          "운영자 함께 넣은 고객"
         ]
       }
     },
@@ -21181,6 +21691,16 @@
               "maximum": 10000,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "shared"
+              ],
+              "type": "string"
             }
           }
         ],

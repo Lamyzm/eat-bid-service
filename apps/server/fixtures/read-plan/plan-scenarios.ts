@@ -39,6 +39,7 @@ import { DrizzleOpenAuctionFilterCountsReader } from "../../src/modules/procurem
 import { DrizzleOpenAuctionReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-reader";
 import { DrizzleOpenAuctionSummaryReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-summary-reader";
 import { DrizzleOperatorFirmReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
+import { DrizzleSharedCustomerReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
 import { DrizzleValueCheckScoreReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
 import {
   businessAreaQuery,
@@ -455,6 +456,23 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.expiring(window, page);
       await reader.expired(window, page);
       await reader.standing(window);
+    },
+  },
+  {
+    reader: procurement("drizzle-shared-customer-reader.ts"),
+    name: "운영자 함께 넣은 고객(새 고객 요약·고객 화면·함께 넣은 공고)",
+    // 할 일은 새 고객 전부를, 고객 화면은 한 고객을 대상으로 세는 고객 전부와 견준다. 세는 고객 목록은 할 일 reader가 내는 그대로 쓴다.
+    run: async ({ database, samples }) => {
+      const tasks = new DrizzleOperatorTaskReader(database);
+      const passes = new DrizzlePassTaskReader(database);
+      const newIds = await tasks.newCustomerIds();
+      const standing = await passes.standing({ now: samples.anchor, today: samples.anchor.toZonedDateTimeISO("Asia/Seoul").toPlainDate() });
+      const counted = [...new Set([...standing.recentlyEnded, ...newIds, ...standing.active, samples.workspaceId])];
+      const reader = new DrizzleSharedCustomerReader(database);
+      const window = windowBefore(samples, 365);
+      await reader.compare({ targetWorkspaceIds: [...newIds, samples.workspaceId], counterpartWorkspaceIds: counted, window });
+      await reader.compare({ targetWorkspaceIds: [samples.workspaceId], counterpartWorkspaceIds: counted, window });
+      await reader.attempts({ registeredBusinessId: 1n, counterpartWorkspaceId: samples.workspaceId, window, limit: 500 });
     },
   },
   {

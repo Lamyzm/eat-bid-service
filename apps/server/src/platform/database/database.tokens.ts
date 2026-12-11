@@ -44,6 +44,8 @@ export const OPERATOR_NOTE_STORE = Symbol("OPERATOR_NOTE_STORE");
 export const OPERATOR_TASK_READER = Symbol("OPERATOR_TASK_READER");
 /** 운영 할 일의 이용권 쪽 읽기다(만료 두 종류와 세는 고객, #701). 이용권 쓰기 port와 토큰을 나눈다. */
 export const PASS_TASK_READER = Symbol("PASS_TASK_READER");
+/** 사업장 공고 집합으로 같은 공고에 함께 넣은 고객을 세는 읽기다(#707). 할 일·고객 화면·자리 화면이 같은 규칙을 쓴다. */
+export const SHARED_CUSTOMER_READER = Symbol("SHARED_CUSTOMER_READER");
 export const OPERATOR_RECENT_FIRM_STORE = Symbol("OPERATOR_RECENT_FIRM_STORE");
 /** 등록 사업장마다 넣을 공고를 고를 참가제한지역 읽기다(#419). */
 export const BUSINESS_AREA_READER = Symbol("BUSINESS_AREA_READER");

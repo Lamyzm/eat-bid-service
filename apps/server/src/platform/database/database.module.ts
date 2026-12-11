@@ -51,6 +51,8 @@ import {
 } from "../../modules/procurement/infrastructure/drizzle/drizzle-business-eat-observation-store";
 import { DrizzleOperatorFirmReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
 import { DrizzleBusinessAreaReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-business-area-reader";
+import type { SharedCustomerReader } from "../../modules/procurement/application/shared-customer-reader";
+import { DrizzleSharedCustomerReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
 import type { LearnedPickReader } from "../../modules/procurement/application/learned-pick-reader";
 import type { LearnedPickDesignationStore } from "../../modules/procurement/application/learned-pick-designation-store";
 import type { NumberLinkStore, FirmDescriber } from "../../modules/procurement/application/number-link-store";
@@ -141,6 +143,7 @@ import {
   OPERATOR_NOTE_STORE,
   OPERATOR_TASK_READER,
   PASS_TASK_READER,
+  SHARED_CUSTOMER_READER,
   OPERATOR_RECENT_FIRM_STORE,
   LEARNED_PICK_READER,
   LEARNED_PICK_DESIGNATION_STORE,
@@ -186,6 +189,7 @@ export interface DatabaseModuleOverrides {
   readonly operatorNoteStore?: OperatorNoteStore;
   readonly operatorTaskReader?: OperatorTaskReader;
   readonly passTaskReader?: PassTaskReader;
+  readonly sharedCustomerReader?: SharedCustomerReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly businessEatObservationStore?: BusinessEatObservationStore;
   readonly learnedPickReader?: LearnedPickReader;
@@ -448,6 +452,12 @@ export class DatabaseModule {
           overrides.passTaskReader ?? new DrizzlePassTaskReader(connection.database as unknown as SeatAssignmentDatabase),
       },
       {
+        provide: SHARED_CUSTOMER_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): SharedCustomerReader =>
+          overrides.sharedCustomerReader ?? new DrizzleSharedCustomerReader(connection.database),
+      },
+      {
         provide: OPERATOR_FIRM_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): OperatorFirmReader =>
@@ -536,6 +546,7 @@ export class DatabaseModule {
         OPERATOR_NOTE_STORE,
         OPERATOR_TASK_READER,
         PASS_TASK_READER,
+        SHARED_CUSTOMER_READER,
         OPERATOR_RECENT_FIRM_STORE,
         BUSINESS_EAT_OBSERVATION_STORE,
         LEARNED_PICK_READER,

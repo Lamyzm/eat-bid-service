@@ -9,6 +9,7 @@ import { Effect } from "effect";
 
 import type { PassTaskReader, PassTaskRow, PassTaskWindow } from "../../entitlement/application/pass-task-reader";
 import { AccountDependencyUnavailable } from "./account-repository";
+import type { OperatorSharedCustomers, SharedSummaryView } from "./operator-shared-customers";
 import type {
   FollowUpTaskRow,
   NewCustomerTaskRow,
@@ -48,7 +49,15 @@ export interface UnsetAreaTaskSource {
 const UNKNOWN_CUSTOMER: OperatorTaskCustomerRecord = { name: { kind: "unnamed" }, lastContact: null };
 
 export type OperatorTaskRecord =
-  | { readonly kind: "new-customer"; readonly workspaceId: bigint; readonly customer: OperatorTaskCustomerRecord; readonly registeredAt: Temporal.Instant; readonly sameNumberCustomerCount: number }
+  | {
+    readonly kind: "new-customer";
+    readonly workspaceId: bigint;
+    readonly customer: OperatorTaskCustomerRecord;
+    readonly registeredAt: Temporal.Instant;
+    readonly sameNumberCustomerCount: number;
+    /** 요청했을 때만 있다(`include=shared`, #707). */
+    readonly shared?: SharedSummaryView;
+  }
   | { readonly kind: "expiring" | "expired"; readonly workspaceId: bigint; readonly customer: OperatorTaskCustomerRecord; readonly endsAt: Temporal.Instant }
   | { readonly kind: "unset-area"; readonly workspaceId: bigint; readonly customer: OperatorTaskCustomerRecord } & Omit<UnsetAreaTaskRow, "workspaceId">
   | {
@@ -72,6 +81,13 @@ export interface OperatorTaskListView {
   readonly groups: readonly OperatorTaskGroupView[];
 }
 
+export interface ListOperatorTasksInput {
+  readonly kind: OperatorTaskKindRecord | null;
+  readonly page: number;
+  /** 새 고객 줄에 함께 넣은 고객 요약을 붙인다(#707). */
+  readonly includeShared?: boolean;
+}
+
 type RawSlices = {
   readonly "new-customer"?: OperatorTaskSlice<NewCustomerTaskRow>;
   readonly expiring?: OperatorTaskSlice<PassTaskRow>;
@@ -85,20 +101,21 @@ export class ListOperatorTasks {
     private readonly tasks: OperatorTaskReader,
     private readonly passes: PassTaskReader,
     private readonly unsetAreas: UnsetAreaTaskSource,
+    private readonly shared: OperatorSharedCustomers,
     private readonly clock: Clock,
     private readonly pageSize: number,
     private readonly firmCustomerLimit: number,
   ) {}
 
   /** 종류를 고르면 그 종류만 `page` 쪽으로, 고르지 않으면 다섯 종류의 앞 쪽을 낸다. 0건 묶음도 싣는다 — 숨기는 것은 화면이다. */
-  list(input: { readonly kind: OperatorTaskKindRecord | null; readonly page: number }): Effect.Effect<OperatorTaskListView, AccountDependencyUnavailable> {
+  list(input: ListOperatorTasksInput): Effect.Effect<OperatorTaskListView, AccountDependencyUnavailable> {
     return Effect.tryPromise({
       try: () => this.read(input),
       catch: (cause) => new AccountDependencyUnavailable(cause),
     });
   }
 
-  private async read(input: { readonly kind: OperatorTaskKindRecord | null; readonly page: number }): Promise<OperatorTaskListView> {
+  private async read(input: ListOperatorTasksInput): Promise<OperatorTaskListView> {
     const asOf = this.clock.now();
     const window: PassTaskWindow = { now: asOf, today: asOf.toZonedDateTimeISO(KST).toPlainDate() };
     const kinds = input.kind === null ? operatorTaskKinds : [input.kind];
@@ -147,6 +164,11 @@ export class ListOperatorTasks {
         : this.tasks.describeFirms(firmIds, union(standing.active, standing.recentlyEnded, newIds), this.firmCustomerLimit),
     ]);
     const customer = (workspaceId: bigint) => customers.get(workspaceId) ?? UNKNOWN_CUSTOMER;
+    // 함께 넣은 고객은 공고 집합을 세는 무거운 읽기라 새 고객 줄이 있고 화면이 요청했을 때만 센다.
+    const newRows = newCustomers?.rows ?? [];
+    const shared = input.includeShared === true && newRows.length > 0
+      ? await this.shared.summaries(newRows.map((row) => row.workspaceId), asOf, await this.shared.counted(asOf))
+      : undefined;
 
     return {
       asOf,
@@ -155,7 +177,10 @@ export class ListOperatorTasks {
       groups: kinds.map((kind): OperatorTaskGroupView => {
         switch (kind) {
           case "new-customer":
-            return group(kind, slices[kind], (row) => ({ kind, customer: customer(row.workspaceId), ...row }));
+            return group(kind, slices[kind], (row) => {
+              const summary = shared?.get(row.workspaceId);
+              return { kind, customer: customer(row.workspaceId), ...row, ...(summary === undefined ? {} : { shared: summary }) };
+            });
           case "expiring":
           case "expired":
             return group(kind, slices[kind], (row) => ({ kind, customer: customer(row.workspaceId), ...row }));
