@@ -12,7 +12,7 @@ import {
   type OperatorCustomerListInput
 } from './customers';
 import { searchOperatorFirmsWith } from './firms';
-import { getOperatorCustomerNotesWith } from './notes';
+import { getOperatorCustomerNotesWith, listOperatorCustomerNoteMatchesWith } from './notes';
 
 /**
  * 검색 결과는 계정마다 다르지 않은 업체 관측이라 principal 하위 트리에 두지 않는다. 운영자가 아니면 서버가 403을 내고 화면에
@@ -32,6 +32,9 @@ export const operatorQueryKeys = {
   // 연락 기록 판과 오른쪽 칸의 마지막 연락·다시 연락할 날이 이 캐시를 나눈다(#695). 남기기·가리기는 응답 판으로 이 key를 바로 채운다.
   customerNotes: (workspaceId: string) =>
     [...operatorQueryKeys.customers(), 'notes', workspaceId] as const,
+  // 고객 목록 줄의 기록 조각이다. 목록과 같이 고객 갈래 아래에 두어 고객 갈래를 무효화하면 함께 다시 읽는다.
+  customerNoteMatches: (q: string) =>
+    [...operatorQueryKeys.customers(), 'note-matches', q] as const,
   // 지역을 바꾸면 그 고객의 지역과 모든 고객의 지역 모름 목록이 함께 바뀐다. 둘을 한 갈래에 두어 한 번에 무효화한다.
   businessAreas: () => [...operatorQueryKeys.all(), 'business-areas'] as const,
   customerBusinessAreas: (workspaceId: string) =>
@@ -69,6 +72,12 @@ export function createOperatorQueries(request: ContractRequest) {
       return queryOptions({
         queryKey: operatorQueryKeys.customerNotes(workspaceId),
         queryFn: ({ signal }) => getOperatorCustomerNotesWith(request, { workspaceId, signal })
+      });
+    },
+    customerNoteMatches(q: string) {
+      return queryOptions({
+        queryKey: operatorQueryKeys.customerNoteMatches(q),
+        queryFn: ({ signal }) => listOperatorCustomerNoteMatchesWith(request, { q, signal })
       });
     },
     customerBusinessAreas(workspaceId: string) {

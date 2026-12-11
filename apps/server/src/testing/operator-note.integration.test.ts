@@ -125,7 +125,7 @@ describe("운영자 연락 기록 PostgreSQL 경계", () => {
     });
   }, 300_000);
 
-  test("고객 목록 검색은 가리지 않은 연락 기록 글로 고객을 찾는다", async () => {
+  test("고객 목록 검색은 숨기지 않은 연락 기록 글로 고객을 찾고, 기록 글로만 걸린 고객에게만 걸린 최근 줄을 붙인다", async () => {
     await withAccountDatabase(async ({ api }) => {
       const clock = new MovableClock(Temporal.Instant.from("2026-12-10T01:00:00Z"));
       const database = drizzle({ client: api as never }) as unknown as AccountDatabase;
@@ -143,9 +143,26 @@ describe("운영자 연락 기록 PostgreSQL 경계", () => {
         body: "김철수 잘못 적음", followUp: { kind: "keep" }, actorPrincipalId: actor,
       }));
       await run(notes.retract({ noteId: secret.items[0]!.noteId, actorPrincipalId: actor }));
+      // 이름으로도 걸리는 고객이다. 목록에는 나오지만 왜 나왔는지 이미 보이므로 조각을 붙이지 않는다.
+      const named = await workspace(api);
+      await api.unsafe(`update app.workspace set operator_name = '김철수 식당' where workspace_id = ${named}`);
+      await run(notes.add({
+        target: { kind: "customer", workspaceId: named }, requestId: request(3), channel: "memo",
+        body: "김철수 사장님 메모", followUp: { kind: "keep" }, actorPrincipalId: actor,
+      }));
+      clock.set("2026-12-10T02:00:00Z");
+      const latest = await run(notes.add({
+        target: { kind: "customer", workspaceId: shown }, requestId: request(4), channel: "message",
+        body: "김철수 입금 확인 문자", followUp: { kind: "keep" }, actorPrincipalId: actor,
+      }));
 
-      const found = await run(browse.list({ state: "all", changed: "all", sort: "ends", page: 1, q: "김철수" }));
-      expect(found.items.map((item) => item.workspaceId)).toEqual([shown]);
+      const found = await run(browse.list({ state: "all", changed: "all", sort: "number", page: 1, q: "김철수" }));
+      expect(found.items.map((item) => item.workspaceId)).toEqual([shown, named]);
+      const matches = await run(browse.noteMatches(" 김철수 ", 200));
+      expect(matches.map((match) => [match.workspaceId, match.noteId, match.channel, match.body])).toEqual([
+        [shown, latest.items[0]!.noteId, "message", "김철수 입금 확인 문자"],
+      ]);
+      expect(await run(browse.noteMatches("   ", 200))).toEqual([]);
     });
   }, 300_000);
 });

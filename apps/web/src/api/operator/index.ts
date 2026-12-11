@@ -38,7 +38,11 @@ import {
   type DismissNewCustomerResult
 } from './customers';
 import { recordOperatorRecentFirmWith } from './firms';
-import { addOperatorCustomerNoteWith, retractOperatorNoteWith, type AddOperatorNoteResult } from './notes';
+import {
+  addOperatorCustomerNoteWith,
+  retractOperatorNoteWith,
+  type AddOperatorNoteResult
+} from './notes';
 import { createOperatorQueries } from './queries';
 import { addValueCheckTargetWith, removeValueCheckTargetWith } from './value-check';
 
@@ -78,6 +82,7 @@ export type {
   OperatorCustomerV1Response,
   OperatorFirmCandidate,
   OperatorFollowUpChoice,
+  OperatorCustomerNoteMatch,
   OperatorNote,
   OperatorNoteBoardV1Response,
   OperatorNoteChannel,

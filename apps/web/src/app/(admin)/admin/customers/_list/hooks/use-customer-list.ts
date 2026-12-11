@@ -1,13 +1,17 @@
 /**
- * @module 책임: 주소의 거르기·정렬·쪽과 화면 상태인 검색어를 합쳐 고객 목록 한 쪽을 브라우저 캐시로 읽는다. 첫 화면은 서버가 읽은 답을
- * 그대로 첫 값으로 쓴다.
+ * @module 책임: 주소의 거르기·정렬·쪽과 화면 상태인 검색어를 합쳐 고객 목록 한 쪽과, 검색어가 있으면 기록 글로만 걸린 고객의 기록 조각을
+ * 브라우저 캐시로 읽는다. 첫 화면은 서버가 읽은 답을 그대로 첫 값으로 쓴다.
  */
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useDeferredValue } from 'react';
 
-import { operatorQueries, type OperatorCustomerListRead } from '@/api/operator';
+import {
+  operatorQueries,
+  type OperatorCustomerListRead,
+  type OperatorCustomerNoteMatch
+} from '@/api/operator';
 
 import type { CustomerSearch } from '@/app/(admin)/admin/customers/_utils/customer-search';
 
@@ -40,7 +44,17 @@ export function useCustomerList(input: {
     ...(useInitial ? { initialData: input.initial } : {}),
     placeholderData: keepPreviousData
   });
+  // 조각은 줄을 거드는 것이다. 못 읽으면 조각 없이 줄만 보인다 — 목록 자체의 실패와 섞지 않는다.
+  const matches = useQuery({
+    ...operatorQueries.customerNoteMatches(q),
+    enabled: q !== ''
+  });
+  const noteMatches = new Map<string, OperatorCustomerNoteMatch['note']>(
+    q === '' ? [] : (matches.data?.items ?? []).map((match) => [match.workspaceId, match.note])
+  );
   return {
+    q,
+    noteMatches,
     read: query.data ?? input.initial,
     fetching: query.isFetching,
     failed: query.isError,

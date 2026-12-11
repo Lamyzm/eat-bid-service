@@ -11,12 +11,20 @@ import {
   NotFoundException,
   Param,
   Post,
+  Query,
   ServiceUnavailableException,
   UseGuards,
   VERSION_NEUTRAL,
 } from "@nestjs/common";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
-import { operatorNoteV1Operations, type AddOperatorNoteCommand, type OperatorNoteBoardV1Response } from "@eatbid/contracts";
+import {
+  maxOperatorNoteMatches,
+  operatorNoteV1Operations,
+  type AddOperatorNoteCommand,
+  type OperatorCustomerNoteMatchesV1Response,
+  type OperatorCustomerNoteMatchQuery,
+  type OperatorNoteBoardV1Response,
+} from "@eatbid/contracts";
 import { Temporal } from "@eatbid/domain";
 import type { Effect } from "effect";
 
@@ -27,6 +35,7 @@ import { EffectRunner } from "../../../../platform/effect/effect-runner";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { AccountDependencyUnavailable } from "../../application/account-repository";
+import { BrowseOperatorCustomers } from "../../application/browse-operator-customers";
 import {
   OperatorFollowUpChoiceRequired,
   OperatorNoteRequestConflict,
@@ -36,13 +45,14 @@ import {
   type OperatorNoteBoardView,
   type OperatorNoteTarget,
 } from "../../application/operator-notes";
-import { toOperatorNoteBoardResponse } from "./operator-note.presenter";
+import { toOperatorCustomerNoteMatchesResponse, toOperatorNoteBoardResponse } from "./operator-note.presenter";
 
 const listCustomer = operatorNoteV1Operations.listOperatorCustomerNotes;
 const addCustomer = operatorNoteV1Operations.addOperatorCustomerNote;
 const listFirm = operatorNoteV1Operations.listOperatorFirmNotes;
 const addFirm = operatorNoteV1Operations.addOperatorFirmNote;
 const retract = operatorNoteV1Operations.retractOperatorNote;
+const matches = operatorNoteV1Operations.listOperatorCustomerNoteMatches;
 
 function identifier(raw: string): bigint {
   try {
@@ -72,6 +82,7 @@ function translate(error: unknown): never {
 export class OperatorNoteController {
   constructor(
     private readonly notes: OperatorNotes,
+    private readonly browse: BrowseOperatorCustomers,
     private readonly runner: EffectRunner,
   ) {}
 
@@ -165,6 +176,25 @@ export class OperatorNoteController {
     @CurrentPrincipal() principal: ResolvedPrincipal,
   ): Promise<OperatorNoteBoardV1Response> {
     return this.add({ kind: "firm", supplierPartyId: identifier(rawId) }, body, principal);
+  }
+
+  @Get(matches.handlerPath)
+  @ApiOperation({ operationId: matches.operationId, summary: matches.summary })
+  @ApiResponse({ status: 200, description: matches.successResponses[200].description })
+  @ApiResponse({ status: 400, description: matches.problemResponses[400].description })
+  @ApiResponse({ status: 401, description: matches.problemResponses[401].description })
+  @ApiResponse({ status: 403, description: matches.problemResponses[403].description })
+  @ApiResponse({ status: 500, description: matches.problemResponses[500].description })
+  @ApiResponse({ status: 503, description: matches.problemResponses[503].description })
+  @ResponseSchema(matches.successResponses[200].schema)
+  async listCustomerNoteMatches(
+    @Query(new StandardSchemaPipe(matches.querySchema)) query: OperatorCustomerNoteMatchQuery,
+  ): Promise<OperatorCustomerNoteMatchesV1Response> {
+    try {
+      return toOperatorCustomerNoteMatchesResponse(await this.runner.run(this.browse.noteMatches(query.q, maxOperatorNoteMatches)));
+    } catch (error) {
+      return translate(error);
+    }
   }
 
   @Post(retract.handlerPath)

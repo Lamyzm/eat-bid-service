@@ -28,6 +28,8 @@ interface CustomerTableProps {
   readonly items: readonly OperatorCustomerSummary[];
   readonly nameOf: (customer: OperatorCustomerSummary) => string;
   readonly extendedOf: (customer: OperatorCustomerSummary) => TodayExtension | null;
+  /** 검색어가 연락 기록 글로만 걸린 줄의 `연락 기록 12-03 · …조각…`이다. 다른 칸으로 걸렸거나 검색어가 없으면 null이다. */
+  readonly matchOf: (customer: OperatorCustomerSummary) => string | null;
   readonly selected: ReadonlySet<string>;
   readonly onSelect: (workspaceId: string, checked: boolean) => void;
   readonly onSelectPage: (checked: boolean) => void;
@@ -52,7 +54,8 @@ function BusinessCell({ customer }: { readonly customer: OperatorCustomerSummary
 }
 
 export function CustomerTable(props: CustomerTableProps) {
-  const { items, nameOf, extendedOf, selected, onSelect, onSelectPage, today, now } = props;
+  const { items, nameOf, extendedOf, matchOf, selected, onSelect, onSelectPage, today, now } =
+    props;
   const pickedOnPage = items.filter((customer) => selected.has(customer.workspaceId)).length;
   // 이 화면에서 새 고객에서 뺀 줄과 그 시각이다. 다시 읽은 줄은 새 고객이 아니지만 누른 자리에 `확인함`을 남긴다(admin-area §5).
   const [dismissed, setDismissed] = useState<ReadonlyMap<string, string>>(new Map());
@@ -99,6 +102,7 @@ export function CustomerTable(props: CustomerTableProps) {
           const name = nameOf(customer);
           const state = passStateLabel(customer.pass.state, customer.isNew);
           const extended = extendedOf(customer);
+          const match = matchOf(customer);
           return (
             <TableRow
               key={customer.workspaceId}
@@ -129,6 +133,9 @@ export function CustomerTable(props: CustomerTableProps) {
                 </Link>
                 {customer.payerName === null ? null : (
                   <span className='block text-label text-ink-3'>입금자 {customer.payerName}</span>
+                )}
+                {match === null ? null : (
+                  <span className='block text-label text-ink-3'>{match}</span>
                 )}
               </TableCell>
               <TableCell className='px-3 text-label text-ink-3'>

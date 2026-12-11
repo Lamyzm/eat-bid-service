@@ -94,6 +94,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/collection-sources/{collectionSourceId}",
       // 운영자 고객 목록·고객 한 명·운영자가 붙이는 고객 이름이다(#384). 이름은 고객 아래 통째 교체 segment다.
       "/api/v1/operator/contact-setting",
+      // 고객 목록 줄의 기록 조각이다(#695). 목록 응답에 칸을 더하지 않으려고 따로 두고, customers/{workspaceId}와 겹치지 않게 이름을 나눴다.
+      "/api/v1/operator/customer-note-matches",
       "/api/v1/operator/customers",
       "/api/v1/operator/customers/{workspaceId}",
       "/api/v1/operator/customers/{workspaceId}/business-areas",
@@ -200,6 +202,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listMyFilterCombinations",
         "listOpenAuctions",
         "listOperatorCustomerChanges",
+        "listOperatorCustomerNoteMatches",
         "listOperatorCustomerNotes",
         "listOperatorCustomers",
         "listOperatorFirmNotes",

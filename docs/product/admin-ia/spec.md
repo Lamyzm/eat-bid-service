@@ -83,6 +83,7 @@ DDL은 Drizzle이 권위다(AGENTS 10·19).
 | `listOperatorCustomerNotes` · `listOperatorFirmNotes` | GET `operator/customers/{workspaceId}/notes` · `operator/firms/{supplierPartyId}/notes` | 없음 | 기록 줄(noteId, channel, body, 바꾼 다시 연락할 날, writtenAt, writtenBy) + 숨긴 줄(글 없이 시각·처리자, 늘 따로) + 지금 다시 연락할 날(#695에서 `includeRetracted` 대신 숨긴 줄을 늘 따로 싣기로 함) |
 | `addOperatorCustomerNote` · `addOperatorFirmNote` | POST 같은 경로 | channel(`phone`·`message`·`memo`), body(1~1,000자), nextContactOn(`keep` · `clear` · PlainDate), requestId. 지금 값이 오늘이거나 지났으면 서버가 `keep`을 400으로 거절하고, 오늘이나 그 전 PlainDate는 언제나 400이다(§1.3, 고르기를 화면에만 두지 않음). 같은 requestId에 다른 대상·방법·글이 오면 409 | 만든 줄 + 지금 다시 연락할 날 |
 | `retractOperatorNote` | POST `operator/notes/{noteId}/retraction` | 없음 | 숨긴 줄 |
+| `listOperatorCustomerNoteMatches` | GET `operator/customer-note-matches?q=`(`customers/{workspaceId}`와 겹치지 않게 따로) | q(1~100자, 고객 목록 검색어) | 고객 목록 검색 칸 가운데 연락 기록 글로만 걸린 고객마다 걸린 가장 최근 줄(noteId, channel, body, writtenAt), 최근 순 최대 200. 목록 응답에 칸을 더하지 않으려고 따로 둔다(#695). 화면이 `연락 기록 12-03 · …조각…`으로 줄 이름 아래에 붙인다 |
 | `setOperatorFirmDeclined` | PUT `operator/firms/{supplierPartyId}/declined` | declined(boolean), reason(켤 때 필수) | 지금 값 + 기록 |
 | `setOperatorFirmPhone` · `clearOperatorFirmPhone` | PUT · DELETE `operator/firms/{supplierPartyId}/phone` | phone(`phoneNumberInputSchema`, 고객 전화번호와 같은 계약) / 없음 | 지금 값 |
 | `listOperatorProspectFirms` | GET `operator/prospect-firms`(이미 있는 `searchOperatorFirms` GET `operator/firms?q=`와 겹치지 않게 따로) | 참가제한지역 code value id(없으면 `연락한 업체만` 필요), 거르기, q, 쪽 | §1.5 칸 |

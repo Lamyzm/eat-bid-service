@@ -1,7 +1,11 @@
-/** @module 책임: 운영자 고객 연락 기록 판 읽기·남기기와 기록 가리기 operation을 계약으로 검증하고 transport 독립으로 수행한다(#695). */
+/**
+ * @module 책임: 운영자 고객 연락 기록 판 읽기·남기기, 기록 가리기, 고객 목록 줄의 기록 조각 operation을 계약으로 검증하고 transport 독립으로
+ * 수행한다(#695).
+ */
 import {
   operatorNoteV1Operations,
   type AddOperatorNoteCommand,
+  type OperatorCustomerNoteMatchesV1Response,
   type OperatorNoteBoardV1Response
 } from '@eatbid/contracts/api/v1/operator';
 
@@ -65,4 +69,25 @@ export function retractOperatorNoteWith(
   input: { readonly noteId: string }
 ): Promise<OperatorNoteBoardV1Response> {
   return request({ operation: operations.retractOperatorNote, path: { noteId: input.noteId } });
+}
+
+/**
+ * 고객 목록 줄의 기록 조각이다. 조각은 줄을 거드는 것이라 404(이 조회를 모르는 옛 서버, 배포 중 잠깐)는 조각 없음으로 읽는다.
+ * 나머지 실패는 던지고, 목록 화면은 조각 없이 줄만 그린다.
+ */
+export async function listOperatorCustomerNoteMatchesWith(
+  request: ContractRequest,
+  input: { readonly q: string; readonly signal?: AbortSignal }
+): Promise<OperatorCustomerNoteMatchesV1Response> {
+  try {
+    return await request({
+      operation: operations.listOperatorCustomerNoteMatches,
+      path: undefined,
+      query: { q: input.q },
+      signal: input.signal
+    });
+  } catch (error) {
+    if (request.isProblem(error) && error.status === 404) return { items: [] };
+    throw error;
+  }
 }

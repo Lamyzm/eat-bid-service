@@ -58,6 +58,28 @@ export const operatorNoteBoardSchema = z.strictObject({
   asOf: instantTextSchema,
 }).meta({ id: "OperatorNoteBoardV1Response" });
 
+/** 고객 검색어로 기록 글에만 걸린 고객의 상한이다. 운영자 한 명 규모에서는 닿지 않고, 넘으면 최근 기록 순으로 자른다. */
+export const maxOperatorNoteMatches = 200;
+
+/** 고객 목록 검색어다. 목록과 같은 검색어 칸이고, 앞뒤 공백은 서버가 걷는다. */
+export const operatorCustomerNoteMatchQuerySchema = z.strictObject({
+  q: z.string().min(1).max(100),
+}).meta({ id: "OperatorCustomerNoteMatchQuery" });
+
+/**
+ * 고객 목록 줄에 붙일 기록 조각의 재료다. 검색어가 고객의 다른 칸(이름·상호·사업자번호·메일·입금자·이용권 메모)에는 없고 숨기지 않은 고객
+ * 연락 기록 글에만 있을 때, 걸린 가장 최근 줄 하나다. 기록 글로만 걸린 줄은 왜 나왔는지 보이지 않으므로 그때만 싣는다(spec §1.1).
+ * 조각을 자르는 일은 화면이 한다 — 검색어 위치에 맞춰 자르는 것은 표시다.
+ */
+export const operatorCustomerNoteMatchSchema = z.strictObject({
+  workspaceId: positiveBigintTextSchema,
+  note: operatorNoteSchema.pick({ noteId: true, channel: true, body: true, writtenAt: true }),
+}).meta({ id: "OperatorCustomerNoteMatch" });
+
+export const operatorCustomerNoteMatchesSchema = z.strictObject({
+  items: z.array(operatorCustomerNoteMatchSchema).max(maxOperatorNoteMatches),
+}).meta({ id: "OperatorCustomerNoteMatchesV1Response" });
+
 /**
  * 남기기와 함께 다시 연락할 날을 어떻게 할지다. `keep` 그대로, `clear` 날 비우기, `set` 새 날.
  * 지금 날이 오늘이거나 지났으면 `keep`을 받지 않는다 — 지난 약속을 모르고 넘기지 않게 새 날이나 끝을 꼭 고르게 한다(spec §1.3).
@@ -82,3 +104,5 @@ export type OperatorRetractedNote = z.infer<typeof operatorRetractedNoteSchema>;
 export type OperatorNoteBoard = z.infer<typeof operatorNoteBoardSchema>;
 export type OperatorFollowUpChoice = z.infer<typeof operatorFollowUpChoiceSchema>;
 export type AddOperatorNoteCommand = z.infer<typeof addOperatorNoteCommandSchema>;
+export type OperatorCustomerNoteMatch = z.infer<typeof operatorCustomerNoteMatchSchema>;
+export type OperatorCustomerNoteMatchQuery = z.output<typeof operatorCustomerNoteMatchQuerySchema>;

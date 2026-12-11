@@ -7,7 +7,12 @@ import { z } from "zod";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
 import { createOperationRegistry, defineOperation, pathParameter } from "../../operation";
-import { addOperatorNoteCommandSchema, operatorNoteBoardSchema } from "./operator-note.resource";
+import {
+  addOperatorNoteCommandSchema,
+  operatorCustomerNoteMatchesSchema,
+  operatorCustomerNoteMatchQuerySchema,
+  operatorNoteBoardSchema,
+} from "./operator-note.resource";
 
 const customerPathSchema = z.strictObject({ workspaceId: positiveBigintTextSchema });
 const firmPathSchema = z.strictObject({ supplierPartyId: positiveBigintTextSchema });
@@ -99,6 +104,24 @@ export const operatorNoteV1Operations = {
     successResponses: boardResponse,
     problemResponses: { ...addProblems, 404: { description: "업체가 없음", schema: problemDetailsSchema } },
   }),
+  /**
+   * 고객 목록 줄의 기록 조각이다. 목록 응답에 칸을 더하지 않고 따로 둔다 — 배포 중 옛 화면(strictObject)이 새 칸을 만나 목록 전체를
+   * 거부하지 않게 한다. 경로는 `customers/{workspaceId}`와 겹치지 않게 자원 이름을 따로 쓴다.
+   */
+  listOperatorCustomerNoteMatches: defineOperation({
+    method: "get",
+    versioning,
+    route: { resource: "operator", segments: ["customer-note-matches"] },
+    operationId: "listOperatorCustomerNoteMatches",
+    implementationOwner: "server",
+    summary: "고객 목록 검색어가 다른 칸에는 없고 숨기지 않은 고객 연락 기록 글에만 걸린 고객마다, 걸린 가장 최근 기록 한 줄을 조회한다.",
+    tags,
+    pathSchema: z.undefined(),
+    querySchema: operatorCustomerNoteMatchQuerySchema,
+    bodySchema: z.undefined(),
+    successResponses: { 200: { description: "기록 글로만 걸린 고객과 그 기록", schema: operatorCustomerNoteMatchesSchema } },
+    problemResponses: { ...operatorProblems, 400: { description: "검색어 형식 오류", schema: problemDetailsSchema } },
+  }),
   retractOperatorNote: defineOperation({
     method: "post",
     versioning,
@@ -125,6 +148,8 @@ export const operatorNoteV1OperationRegistry = createOperationRegistry([
   operatorNoteV1Operations.listOperatorFirmNotes,
   operatorNoteV1Operations.addOperatorFirmNote,
   operatorNoteV1Operations.retractOperatorNote,
+  operatorNoteV1Operations.listOperatorCustomerNoteMatches,
 ] as const);
 
 export type OperatorNoteBoardV1Response = z.infer<typeof operatorNoteBoardSchema>;
+export type OperatorCustomerNoteMatchesV1Response = z.infer<typeof operatorCustomerNoteMatchesSchema>;
