@@ -186,11 +186,24 @@ describe("사업장 하나·eaT 공고 하나 값 use case", () => {
     expect(await run(subject({ learnedFirm: 1946n, auctions: [auction(), twin] }))).toEqual({ state: "auction-not-found" });
   });
 
-  test("하한율 88 공고는 학습 칸 없이 규칙 값이고, 기초금액 미관측 공고는 이용권을 묻지 않고 계산 전이다", async () => {
+  test("하한율 88 공고는 이용권·기초금액과 상관없이 값을 드리지 않고 장부에 남기지 않는다(ADR 0089 결정 1, #747)", async () => {
+    const eightyEight = bidRate(canonicalDecimal("88.000", 3));
+    const ledger: BidDisplayEntry[][] = [];
+    const granted = await run(subject({ learnedFirm: 1946n, auctions: [auction({ floorRate: eightyEight })], ledger }));
+    expect(granted).toMatchObject({ state: "valued", value: { kind: "not-offered" } });
+    expect(ledger.flat()).toEqual([]);
+    const noPass = await run(subject({
+      auctions: [auction({ floorRate: eightyEight })],
+      access: amountAccessGate({ withheld: new Map([[1n, "no-seat"]]) }),
+    }));
+    expect(noPass).toMatchObject({ state: "valued", value: { kind: "not-offered" } });
+    const noBase = await run(subject({ auctions: [auction({ floorRate: eightyEight, baseAmount: null })] }));
+    expect(noBase).toMatchObject({ state: "valued", value: { kind: "not-offered" } });
+  });
+
+  test("기초금액 미관측 공고는 이용권을 묻지 않고 계산 전이다", async () => {
     const learnedAsked: (readonly bigint[])[] = [];
     const asked: { workspaceId: bigint; auctionAttemptIds: readonly bigint[] }[] = [];
-    const eightyEight = await run(subject({ learnedFirm: 1946n, auctions: [auction({ floorRate: bidRate(canonicalDecimal("88.000", 3)) })] }));
-    expect(eightyEight).toMatchObject({ state: "valued", value: { kind: "value", method: "national-rule" } });
     const noBase = await run(subject({
       learnedFirm: 1946n,
       auctions: [auction({ baseAmount: null })],

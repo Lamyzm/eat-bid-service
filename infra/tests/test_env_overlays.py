@@ -100,11 +100,8 @@ def test_확장_origin은_스토어_id와_옮기기_전_옛_id로_두_환경_허
         origins = next(str(item["value"]) for item in container["env"] if item.get("name") == "CORS_ORIGINS")
         return [origin for origin in origins.split(",") if origin.startswith("chrome-extension://")]
 
-    # 앞은 스토어 id(ADR 0079 결정 3), 뒤는 할아버님 PC가 스토어 설치본으로 옮길 때까지 남기는 직접 설치본의 옛 id다.
-    expected = [
-        "chrome-extension://cioiadncpcloimkghdbabhjpdmlcignh",
-        "chrome-extension://pllpmkigpbkmmcgklkfkcidfamocchik",
-    ]
+    # 스토어 id 하나뿐이다(ADR 0079 결정 3). 옛 직접 설치본 id는 쓰는 PC가 없어 2026-12-11에 뺐다(#784).
+    expected = ["chrome-extension://cioiadncpcloimkghdbabhjpdmlcignh"]
     assert 확장(prod_manifests) == expected
     assert 확장(dev_manifests) == expected
 
