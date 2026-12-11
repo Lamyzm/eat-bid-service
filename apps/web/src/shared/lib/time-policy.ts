@@ -21,7 +21,9 @@ export const queryFreshness = Object.freeze({
   /** 전역 기본값. 화면 전환 사이에 같은 값을 다시 묻지 않을 만큼이다. */
   standard: elapsedMinutes(1),
   /** 업체 이름과 최근 명단은 하루에 몇 번 바뀌는 관측이다. 같은 검색어를 되돌아 칠 때 다시 묻지 않는다. */
-  firmSearch: elapsedMinutes(5)
+  firmSearch: elapsedMinutes(5),
+  /** 머리 검색의 학교 이름과 지역별 공고 수는 하루 단위로 바뀐다. 같은 글을 되돌아 칠 때 다시 묻지 않는다(#321). */
+  directorySearch: elapsedMinutes(5)
 });
 
 /**

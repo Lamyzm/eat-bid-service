@@ -8,6 +8,7 @@ import { Suspense } from 'react';
 
 import { getCurrentSessionFromServer } from '@/api/account/server';
 import { AccountShell } from '@/capabilities/account/server';
+import { HeadSearch } from '@/capabilities/head-search';
 import {
   RETURN_PATH_HEADER,
   loginRouteWithReturn,
@@ -45,7 +46,7 @@ async function WorkspaceSessionGate() {
 
 export default function WorkspaceLayout({ children }: { readonly children: React.ReactNode }) {
   return (
-    <AccountShell>
+    <AccountShell search={<HeadSearch />}>
       <Suspense fallback={null}>
         <WorkspaceSessionGate />
       </Suspense>
