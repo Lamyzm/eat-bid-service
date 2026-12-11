@@ -309,22 +309,27 @@ function parseStatements(sql) {
  * 마이그레이션 SQL 목록(교체·no-op 판정용), `modifiedExisting`은 직전 릴리스에 이미 있던 `migration.sql` 중 바뀌거나 지워지거나
  * 옮겨진 경로, `unreadable`은 목록에는 있는데 내용을 읽지 못한 `migration.sql` 경로다.
  */
+/**
+ * 반환의 `findings`는 이유마다 그 이유를 낸 새 마이그레이션 경로를 붙인다(`path`). 경로가 null인 이유(이미 릴리스된
+ * 마이그레이션 고치기·읽지 못함)는 운영 되감기 시험으로 풀 수 없다 — 시험한 SQL과 운영에 적용될 SQL이 같다는 보장이 없다.
+ * 경로가 있는 이유만 병합 전 운영 시험 증거로 풀린다(ADR 0119 결정 3, `migration-proof.mjs`).
+ */
 export async function judgeMigrationSafety({ migrations, priorSql = [], modifiedExisting = [], unreadable = [] }) {
   await loadModule();
-  const reasons = [
-    ...modifiedExisting.map((path) => `이미 릴리스된 마이그레이션을 고쳤다: ${path}`),
-    ...unreadable.map((path) => `마이그레이션 SQL을 읽지 못했다: ${path}`),
+  const findings = [
+    ...modifiedExisting.map((path) => ({ path: null, reason: `이미 릴리스된 마이그레이션을 고쳤다: ${path}` })),
+    ...unreadable.map((path) => ({ path: null, reason: `마이그레이션 SQL을 읽지 못했다: ${path}` })),
   ];
   const prior = priorCatalog(priorSql.flatMap((sql) => parseStatements(sql) ?? []));
   const statements = [];
   for (const { path, sql } of migrations) {
     const parsed = parseStatements(sql);
-    if (parsed === null) reasons.push(`${path}: PostgreSQL 16 문법으로 읽지 못했다`);
+    if (parsed === null) findings.push({ path, reason: `${path}: PostgreSQL 16 문법으로 읽지 못했다` });
     else statements.push(...parsed.map((node) => ({ path, node })));
   }
   const context = { fresh: new Set(), prior, statements: statements.map(({ node }) => node) };
   statements.forEach(({ path, node }, index) => {
-    for (const reason of judgeNode(node, context, index)) reasons.push(`${path}: ${reason}`);
+    for (const reason of judgeNode(node, context, index)) findings.push({ path, reason: `${path}: ${reason}` });
   });
-  return { safe: reasons.length === 0, reasons };
+  return { safe: findings.length === 0, reasons: findings.map(({ reason }) => reason), findings };
 }

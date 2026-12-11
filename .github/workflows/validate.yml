@@ -216,6 +216,39 @@ jobs:
             node tools/agent-workflow/design-review.mjs < /dev/null
           fi
 
+  # ADR 0119 결정 3(#851): 사람이 운영 시험할 마이그레이션 문장(migration-safety.mjs가 가른다)이 든 PR은 본문 `## 운영 마이그레이션
+  # 시험` 절(시각·역할 eatbid_migrator·걸린 시간·ROLLBACK)이 있어야 병합된다. 그 문장이 증거 없이 main에 들어오면 자동 릴리스가
+  # 뒤 병합까지 묶는다(2026-12-11 #634 → #827 미배포). 본문은 실행할 때 GitHub에서 읽으므로 본문을 고친 뒤 실패한 job만 다시 돌린다.
+  migration-proof:
+    name: 운영 마이그레이션 시험 증거
+    runs-on: ubuntu-latest
+    # 루트 의존성(libpg-query) 설치와 git·API 몇 번뿐이다. 첫 도입이라 하한 5분(EAT-292).
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: 병합 커밋과 그 부모 checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # 첫 부모(base)와 병합 커밋 사이에 더한 마이그레이션을 보고, 첫 부모의 마이그레이션으로 제약 교체를 알아본다.
+          fetch-depth: 2
+      - name: Node 설치
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.20.0'
+      - name: pnpm 설치
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: '10.34.9'
+      - name: 판정기 의존성 설치
+        # release-on-merge.yml과 같다. 루트 패키지만 lockfile 그대로 받고 설치 스크립트는 돌리지 않는다.
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter eat-bid-service
+      - name: 위험 마이그레이션과 본문 증거로 판정
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/agent-workflow/migration-proof.mjs
+
   delivery-checks:
     name: delivery 계약·Argo 엄격 lint
     needs: delivery-paths
@@ -397,7 +430,7 @@ jobs:
     # `if: always()`가 없으면 갈래가 실패할 때 이 job이 skipped가 되고, skipped인 required check는 병합을 막지 못한다.
     # 예외는 image-scan 하나다. 이미지에 닿는 경로가 안 바뀐 PR에서는 경로 판정으로 건너뛰는 것이 정상이다.
     # 경로 판정 자체가 실패하면 delivery-paths가 실패로 남아 여기서 걸린다.
-    needs: [repository-core, server-test, dataplane-test, delivery-paths, design-review, delivery-checks, image-scan, secret-scan]
+    needs: [repository-core, server-test, dataplane-test, delivery-paths, design-review, migration-proof, delivery-checks, image-scan, secret-scan]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
