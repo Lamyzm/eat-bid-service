@@ -10,6 +10,7 @@ import {
   READINESS_READER,
   FILTER_COMBINATION_REPOSITORY,
   OPERATOR_CUSTOMER_CHANGE_STORE,
+  OPERATOR_NOTE_STORE,
   OPERATOR_CUSTOMER_READER,
   OPEN_AUCTION_FILTER_COUNTS_READER,
   REGION_PREFERENCE_REPOSITORY,
@@ -22,6 +23,7 @@ import {
 } from "../procurement/application/count-open-auctions-for-filters";
 import type { FilterCombinationRepository } from "./application/filter-combination-repository";
 import { OperatorCustomerChanges, type OperatorCustomerChangeStore } from "./application/operator-customer-changes";
+import { OperatorNotes, type OperatorNoteStore } from "./application/operator-notes";
 import {
   DeleteMyFilterCombination,
   ListMyFilterCombinations,
@@ -60,6 +62,7 @@ import { BrowseOperatorCustomers } from "./application/browse-operator-customers
 import { RevokeOperatorCustomerBusiness } from "./application/revoke-operator-customer-business";
 import type { OperatorCustomerReader } from "./application/operator-customer-reader";
 import { OperatorCustomerController } from "./presentation/http/operator-customer.controller";
+import { OperatorNoteController } from "./presentation/http/operator-note.controller";
 
 const repositoryUseCase = <UseCase>(create: (repository: AccountRepository) => UseCase) => ({
   inject: [ACCOUNT_REPOSITORY],
@@ -94,6 +97,7 @@ const contactUseCase = <UseCase>(create: (repository: ContactRepository) => UseC
     MyReadinessController,
     OperatorContactSettingController,
     OperatorCustomerController,
+    OperatorNoteController,
   ],
   providers: [
     {
@@ -141,6 +145,12 @@ const contactUseCase = <UseCase>(create: (repository: ContactRepository) => UseC
       provide: OperatorCustomerChanges,
       inject: [OPERATOR_CUSTOMER_CHANGE_STORE, CLOCK],
       useFactory: (store: OperatorCustomerChangeStore, clock: Clock) => new OperatorCustomerChanges(store, clock),
+    },
+    {
+      // 운영자가 고객·업체에 남기는 연락 기록과 다시 연락할 날이다(ADR 0094 결정 2·3).
+      provide: OperatorNotes,
+      inject: [OPERATOR_NOTE_STORE, CLOCK],
+      useFactory: (store: OperatorNoteStore, clock: Clock) => new OperatorNotes(store, clock),
     },
     {
       // 조합이 몇 건인지는 열린 공고를 세는 일이라 procurement의 use case를 그대로 쓴다. 같은 질문에 두

@@ -94,6 +94,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/collection-sources/{collectionSourceId}",
       // 운영자 고객 목록·고객 한 명·운영자가 붙이는 고객 이름이다(#384). 이름은 고객 아래 통째 교체 segment다.
       "/api/v1/operator/contact-setting",
+      // 고객 목록 줄의 기록 조각이다(#695). 목록 응답에 칸을 더하지 않으려고 따로 두고, customers/{workspaceId}와 겹치지 않게 이름을 나눴다.
+      "/api/v1/operator/customer-note-matches",
       "/api/v1/operator/customers",
       "/api/v1/operator/customers/{workspaceId}",
       "/api/v1/operator/customers/{workspaceId}/business-areas",
@@ -106,16 +108,20 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/customers/{workspaceId}/contact-phone",
       "/api/v1/operator/customers/{workspaceId}/name",
       "/api/v1/operator/customers/{workspaceId}/new-customer-dismissal",
+      // 운영자가 고객·업체에 남기는 연락 기록이다(#695). 숨기기는 기록 아래 동사 이름 segment다.
+      "/api/v1/operator/customers/{workspaceId}/notes",
       // 운영자 시장 자리다(ADR 0071 결정 9). 자리 교체 뒤에도 운영자 전용이라 사장님 응답과 resource를 나눴다.
       // 연장·회수는 상태 변경 명령이라 자리 아래 동사 이름 segment다.
       // 운영자가 업체를 찾아 둘러보는 검색과 운영자 계정마다 남는 최근 본 업체다(#251).
       // 고객에게 보일 운영자 전화번호·입금 계좌 설정이다(#401). 조회와 통째 교체가 한 path다.
       "/api/v1/operator/firms",
       "/api/v1/operator/firms/{supplierPartyId}/auction-ledger",
+      "/api/v1/operator/firms/{supplierPartyId}/notes",
       "/api/v1/operator/learned-firm-designations",
       "/api/v1/operator/market-seats",
       "/api/v1/operator/market-seats/{marketSeatId}/extension",
       "/api/v1/operator/market-seats/{marketSeatId}/revocation",
+      "/api/v1/operator/notes/{noteId}/retraction",
       "/api/v1/operator/number-links/{businessNumberLinkId}/cancellation",
       "/api/v1/operator/recent-firms",
       "/api/v1/operator/recent-firms/{supplierPartyId}",
@@ -137,6 +143,8 @@ describe("canonical OpenAPI 산출물", () => {
     expect(new Set(operationIds).size).toBe(operationIds.length);
     expect(operationIds.sort())
       .toEqual([
+        "addOperatorCustomerNote",
+        "addOperatorFirmNote",
         "addValueCheckTarget",
         "bulkExtendAccountPasses",
         "cancelAccountPass",
@@ -194,7 +202,10 @@ describe("canonical OpenAPI 산출물", () => {
         "listMyFilterCombinations",
         "listOpenAuctions",
         "listOperatorCustomerChanges",
+        "listOperatorCustomerNoteMatches",
+        "listOperatorCustomerNotes",
         "listOperatorCustomers",
+        "listOperatorFirmNotes",
         "listOperatorMarketSeats",
         "listOperatorRecentFirms",
         "listOperatorUnsetBusinesses",
@@ -211,6 +222,7 @@ describe("canonical OpenAPI 산출물", () => {
         "relinkBusinessNumber",
         "removeValueCheckTarget",
         "renameOperatorCustomer",
+        "retractOperatorNote",
         "revokeMarketSeat",
         "revokeMyBusiness",
         "revokeOperatorCustomerBusiness",

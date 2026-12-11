@@ -5,10 +5,12 @@ import { readAccountPassHistories } from "../../../entitlement/infrastructure/dr
 import type {
   OperatorCustomerDetailRow,
   OperatorCustomerFilter,
+  OperatorCustomerNoteMatchRow,
   OperatorCustomerPage,
   OperatorCustomerReader,
 } from "../../application/operator-customer-reader";
 import { instantOf, type AccountDatabase } from "./account-sql";
+import { findCustomerNoteMatches } from "./operator-customer-note-match-queries";
 import { findCustomer, findCustomerPage, renameCustomer } from "./operator-customer-queries";
 
 export class DrizzleOperatorCustomerReader implements OperatorCustomerReader {
@@ -18,6 +20,10 @@ export class DrizzleOperatorCustomerReader implements OperatorCustomerReader {
     const page = await findCustomerPage(this.database, filter);
     const histories = await readAccountPassHistories(this.database, page.rows.map((row) => row.workspaceId));
     return { ...page, histories };
+  }
+
+  findNoteMatches(filter: OperatorCustomerFilter): Promise<readonly OperatorCustomerNoteMatchRow[]> {
+    return findCustomerNoteMatches(this.database, filter);
   }
 
   async findOne(
