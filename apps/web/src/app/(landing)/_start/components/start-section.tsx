@@ -1,26 +1,21 @@
 /**
  * @module 책임: 랜딩 '시작' — 가입부터 첫 값까지 세 단계(로그인·사업장 등록 → 입금하면 이용권 → 크롬에 확장 추가)와 이용 요금 자리,
- * 시작하기 입구를 둔다. 단계 순서는 지금 제품 흐름(ADR 0089)을 따른다. 확장 설치 단추는 스토어 주소가 있을 때만 그린다(#651).
+ * 시작하기 입구를 둔다. 단계 순서는 지금 제품 흐름(ADR 0089)을 따른다. 셋째 단계에는 크롬 웹 스토어로 가는 단추를 PC 폭에서만 둔다(#771).
  */
 import Link from 'next/link';
 
+import { cn } from '@/shared/lib/cn';
+import { EXTENSION_STORE_URL } from '@/shared/lib/external-urls';
 import { buttonVariants } from '@/shared/ui/button';
 
 import { LandingBand, LandingTitle } from '@/app/(landing)/_components/landing-band';
 import { LANDING_SECTION } from '@/app/(landing)/_components/landing-header';
-import { EXTENSION_STORE_URL } from '@/app/(landing)/_utils/landing-extension';
 import { PLAN_PRICE } from '@/app/(landing)/_utils/landing-plan';
-
-// 스토어 주소가 없으면 담당자가 링크를 보내는 지금 흐름을 그대로 말한다. 주소가 생기면 사장님이 바로 설치하는 문장으로 바뀐다.
-const INSTALL_STEP =
-  EXTENSION_STORE_URL === null
-    ? '담당자가 보내 드리는 링크로 크롬에 확장 프로그램을 추가해요'
-    : '크롬에 확장 프로그램을 추가해요';
 
 const STEPS = [
   'Google로 로그인하고 사업장을 등록해요',
   '입금하시면 담당자가 이용권을 드려요',
-  INSTALL_STEP
+  '크롬에 확장 프로그램을 추가해요'
 ] as const;
 
 export function StartSection() {
@@ -37,16 +32,17 @@ export function StartSection() {
               {index + 1}
             </span>
             <h3 className='text-title font-bold tracking-tight text-balance'>{step}</h3>
-            {index === STEPS.length - 1 && EXTENSION_STORE_URL !== null ? (
+            {index === STEPS.length - 1 ? (
               // 휴대폰 크롬에는 확장을 설치할 수 없으므로 PC 폭에서만 그린다.
               <a
                 href={EXTENSION_STORE_URL}
                 target='_blank'
                 rel='noopener noreferrer'
-                className={buttonVariants({
-                  variant: 'outline',
-                  className: 'hidden self-start md:inline-flex'
-                })}
+                // cva는 클래스를 이어 붙이기만 해 기본 inline-flex가 hidden을 이긴다. cn으로 겹치는 display를 걷어 낸다.
+                className={cn(
+                  buttonVariants({ variant: 'outline' }),
+                  'hidden self-start md:inline-flex'
+                )}
               >
                 eatbid를 크롬에 추가<span className='sr-only'> (새 창)</span>
               </a>
