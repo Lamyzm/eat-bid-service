@@ -93,6 +93,7 @@ describe("값 계산 대상 view", () => {
             await account.revokeBusiness({
               workspaceId,
               registeredBusinessId: registered.business.registeredBusinessId,
+              actorPrincipalId: resolved.principalId,
             });
           }
         }

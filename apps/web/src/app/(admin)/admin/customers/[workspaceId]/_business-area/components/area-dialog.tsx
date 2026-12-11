@@ -85,6 +85,8 @@ export function AreaDialog({
       setOperatorBusinessAreas(workspaceId, registeredBusinessId, codeValueIds),
     onSuccess: async (response) => {
       client.setQueryData(operatorQueryKeys.customerBusinessAreas(workspaceId), response);
+      // 바꾼 지역은 고객 변경 이력 판에 한 줄로 남는다(#689). 창을 닫는 일은 그 다시 읽기를 기다리지 않는다.
+      void client.invalidateQueries({ queryKey: operatorQueryKeys.customerChanges(workspaceId) });
       await client.invalidateQueries({ queryKey: operatorQueryKeys.businessAreas() });
       setOpen(false);
     }

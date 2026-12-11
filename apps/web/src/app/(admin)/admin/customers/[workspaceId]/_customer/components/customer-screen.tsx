@@ -1,6 +1,6 @@
 /**
  * @module 책임: 고객 한 명 화면을 조립한다 — 머리(이름·고객 번호·가입 시각·로그인 메일), 왼쪽은 이용권 판·사업장·넣을 지역·변경 이력,
- * 오른쪽은 이 고객 요약(admin-area §6). 좁은 폭에서는 머리 → 이용권 → 사업장 → 넣을 지역 → 변경 이력 순서로 한 칸에 쌓는다.
+ * 오른쪽은 이 고객 요약과 새 고객 줄(admin-area §5·§6). 좁은 폭에서는 머리 → 이용권 → 사업장 → 넣을 지역 → 변경 이력 순서로 한 칸에 쌓는다.
  */
 import { Temporal } from '@eatbid/domain';
 import Link from 'next/link';
@@ -18,6 +18,7 @@ import {
 import { BusinessTable } from './business-table';
 import { CustomerName } from './customer-name';
 import { HistoryTable } from './history-table';
+import { NewCustomerRow } from './new-customer-row';
 import { PassBoard } from './pass-board';
 
 interface CustomerScreenProps {
@@ -105,6 +106,7 @@ export function CustomerScreen({ customer, board, contactPhone }: CustomerScreen
               </ul>
             </>
           )}
+          <NewCustomerRow workspaceId={customer.workspaceId} customerName={name} />
         </aside>
       </div>
     </PageFrame>

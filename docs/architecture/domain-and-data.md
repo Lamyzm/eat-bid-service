@@ -205,6 +205,9 @@ code value가 짝인 label 관측이다. `organization_identifier.observation_id
   `(workspace_id, business_number)` 부분 unique를 건다. 같은 번호를 서로 다른 워크스페이스가 등록하는
   것은 충돌이 아니다. 사업자등록번호는 공개 정보라 전역 선착순 잠금은 방어가 아니라 서비스 거부다.
 - 비공개 자료의 격리는 등록이 아니라 `workspace_membership`이 한다.
+- **빼기는 한 번이고 그 줄이 이력이다.** 빼면 `revoked_at`과 뺀 사람 `revoked_by_principal_id`를 남긴다. 다시 넣으면 새 줄이라 한
+  줄은 두 번 빠지지 않는다. 고객이 뺐는지 운영자가 뺐는지는 뺀 사람이 그 계정 구성원인지로 읽는다. 열이 생기기 전에 뺀 줄의 처리자는
+  비어 있다(모름, ADR 0094 결정 4).
 
 사업자별 위치도 같은 성격의 `app` 상태다. `app.registered_business_location`은 사용자가 적은 주소 문장
 하나(`address_text`)만 보존하고, 위치 미설정은 **행이 없는 것**이다. 행정구역 코드 열도 좌표 열도 두지
@@ -214,7 +217,12 @@ code value가 짝인 label 관측이다. `organization_identifier.observation_id
 넣을 공고 목록의 지역은 사업장이 지난 투찰에서 받은 eaT 참가제한지역 코드에서 읽을 때 파생한다(#419, ADR 0089). 지난 투찰이 없는
 사업장만 운영자가 정한 지역을 `app.registered_business_eligibility_area`(등록, 참가제한지역 code value, 정한 사람·시각)에 둔다.
 관측이 있으면 이 줄은 읽지 않는다 — 운영자가 적은 값이 관측을 덮지 않는다(규칙 3). code value 열은 core를 가리키는 FK 없이 숫자로
-두고, 읽는 쪽이 참가제한지역 체계를 함께 걸어 다른 체계 코드를 버린다(규칙 6).
+두고, 읽는 쪽이 참가제한지역 체계를 함께 걸어 다른 체계 코드를 버린다(규칙 6). 이 표는 통째로 바꾸므로, 바꿀 때마다 더한 코드·뺀 코드·
+바꾼 사람·시각을 `app.registered_business_area_change`에 한 줄씩 더한다(고치지 않음, 바뀐 것이 없으면 줄 없음 — ADR 0094 결정 4).
+
+운영자가 `새 고객에서 빼기`를 누르면 `app.workspace`의 `new_customer_dismissed_at`·`new_customer_dismissed_by_principal_id`에 남는다
+(둘은 함께 있거나 함께 없다). 새 고객 판정(사업장 등록 이력 ∧ 이용권 이력 없음 ∧ 빼기 안 함)의 원천은 이 열이고, 같은 거래에서 남기는
+`app.operator_event` `customer_dismissed`는 텔레그램 감시만 읽는다(ADR 0094 결정 1).
 
 ### 3.4 BidSubmission과 AwardDecision
 
