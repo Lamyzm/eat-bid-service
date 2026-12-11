@@ -89,7 +89,11 @@ from eatbid.pipeline.code_vocabulary import (
     capture_code_vocabulary,
     project_code_vocabulary_observation,
 )
-from eatbid.pipeline.collection_window import SEOUL_TIME, resolve_collection_window
+from eatbid.pipeline.collection_window import (
+    SEOUL_TIME,
+    WATCH_MODE,
+    resolve_collection_window,
+)
 from eatbid.pipeline.contract_scan import ScanCandidate, scan_candidates
 from eatbid.pipeline.discover import DiscoveryPlan, discover_release
 from eatbid.pipeline.discovery_persistence import RawFirstDiscoveryPersistence
@@ -460,6 +464,8 @@ class Application:
                 self._store,
                 self._ingest,
                 self._http,
+                # 감시 줄만 404를 그 공고의 격리로 둔다. 판정은 인자가 아니라 계획한 run의 모드다(ADR 0115 결정 3).
+                record_missing_tolerated=planned.run_mode == WATCH_MODE,
             )
         except SourceThrottledError as error:
             # 차단 응답을 본 자리에서 보류를 적는다. 다음 정시 실행이 이것을 읽어 소스를 부르지 않는다

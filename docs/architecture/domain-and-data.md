@@ -45,6 +45,13 @@ dataplane이 `app`을 읽는 곳은 셋이다. `app`에는 쓰지 않는다.
 바뀌어도 관측은 그대로다. 감시 평가기가 이 행으로 판정하고, 운영자 관제 화면은 같은 행을 읽어 보여 줄 뿐 다시 판정하지 않는다.
 `last_success_at`·연속 실패 수처럼 `ingest.run`에서 셀 수 있는 값은 저장하지 않는다.
 
+감시 줄(ADR 0115 결정 3)의 운영 상태는 표 셋이 소유한다(#806). `ingest.watch_tick`은 감시 회차마다 결과(`no-new`·`published`·
+`held`·`paused`·`failed`) 한 줄이다 — run 상태를 늘리지 않으므로 eaT를 부르지 않은 보류·멈춤 회차는 run 없이 이 줄만 남는다.
+`ingest.watch_control`은 줄마다 한 줄인 운영 스위치(2시간 상한 멈춤, 보류 뒤 물러서기, 사람 확인)이며 기대가 읽는 수집 줄 기준
+`collection_source`(마이그레이션으로만 바뀜)와 수명주기가 달라 따로 둔다. `ingest.attempt_watch_call`은 원천 키마다 감시 회차가
+공고 단위(404, 레코드 범위 격리)로 실패한 수로, 세 번이면 감시 줄이 그 공고를 놓고 정시 수집에 맡긴다. 감시 줄의 `new`는 저장하지
+않고 활성 발행·제외 원장·이 수에서 매 회차 판정한다.
+
 공고마다 "우리 목록에서 처음 본 회차·시각"은 `ingest.attempt_first_seen`이 소유한다([ADR 0115](../adr/0115-auction-event-drives-collection-and-values.md) 결정 2, #634).
 목록 원문은 R2에만 있어 DB에서 다시 만들 수 없으므로, 실시간 모드(`poll-open`·`poll-results`·`daily-reconcile`)의 discover가 목록을 다
 읽고 닫힌 순간 원천 키(`source_system`, `external_bid_id`)마다 한 번만 적는다. 백필은 적지 않는다. 직전 회차와 그 회차의 창 안에

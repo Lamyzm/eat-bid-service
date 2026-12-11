@@ -119,6 +119,7 @@ class PsycopgPublicationRepository:
                 duplicate_source_entities=duplicate_source_entities,
                 missing_code_schemes=missing_schemes,
                 schema_contract_violations=schema_contract_violations,
+                run_mode=str(mode),
             )
             # 저장소가 잠근 lineage로만 볼 수 있는 창 전체 결함이다(ADR 0061 결정 2): 실패한 요청, 기대 수와
             # 다른 후보 수, parser_version 불일치, 시도 누락·격리에 붙은 구성원·모르는 record_type
