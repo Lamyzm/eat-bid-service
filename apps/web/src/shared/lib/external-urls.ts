@@ -11,3 +11,6 @@ export const PROBLEM_TYPE_BASE = 'https://eatbid.dev/problems/';
 
 /** 저장소 main 가지의 파일 보기 주소. 운영자 화면이 경보의 대응 문서(저장소 안 경로)를 여는 데 쓴다(#576). */
 export const REPOSITORY_BLOB_BASE = 'https://github.com/Lamyzm/eat-bid-service/blob/main/';
+
+/** 공정거래위원회 사업자정보 공개 페이지. 뒤에 하이픈 없는 사업자등록번호를 붙인다(전자상거래법 제10조, #709). */
+export const FTC_BUSINESS_INFO_BASE = 'https://www.ftc.go.kr/bizCommPop.do?wrkr_no=';

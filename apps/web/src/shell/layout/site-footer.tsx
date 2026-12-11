@@ -1,11 +1,13 @@
 /**
  * @module 책임: 모든 화면 아래에 서는 바닥글(약관·방침 링크와 사업자 정보)의 모양과 칸 순서를 소유한다. 값은 사업자 정보 한 자리
- * (`shell/site/business-info`)에서만 읽어 바닥글·약관·방침이 같은 연락처를 보인다.
+ * (`shell/site/business-info`)에서만 읽어 바닥글·약관·방침이 같은 연락처를 보인다. 값이 없는 칸은 그리지 않는다 — 빈칸은
+ * 사업자 정보 모듈의 `PENDING_LEGAL_FIELDS`가 기다리는 일과 함께 지킨다(#709).
  */
 import Link from 'next/link';
 
-import { businessFieldText, businessInfo } from '@/shell/site/business-info';
+import { businessInfo, ftcBusinessInfoUrl } from '@/shell/site/business-info';
 import type { BusinessField } from '@/shell/site/business-info';
+import { MailLink } from '@/shell/site/mail-link';
 
 /** 전자상거래법 제10조(사이버몰 운영자 표시)와 시행령 제11조의4가 초기 화면에 두라는 칸이다. 문의 메일은 링크라 아래에 따로 둔다. */
 const BUSINESS_ROWS: readonly { readonly label: string; readonly value: BusinessField }[] = [
@@ -18,15 +20,12 @@ const BUSINESS_ROWS: readonly { readonly label: string; readonly value: Business
   { label: '호스팅 제공자', value: businessInfo.hostingProvider }
 ];
 
-function ContactEmail() {
-  const email = businessInfo.contactEmail;
-  if (email === null) return businessFieldText(email);
-  return (
-    <a href={`mailto:${email}`} className='underline-offset-4 hover:underline'>
-      {email}
-    </a>
-  );
-}
+/** 채운 칸만 남긴다. 손님에게 자리 글을 보이지 않는다(#709). */
+const FILLED_ROWS = BUSINESS_ROWS.flatMap((row) =>
+  row.value === null ? [] : [{ label: row.label, value: row.value }]
+);
+
+const FTC_URL = ftcBusinessInfoUrl(businessInfo.registrationNumber);
 
 /** `note`는 바닥글 마지막 줄 앞에 서는 한 줄이다. 처음 오는 사람만 보는 화면(랜딩)이 넘기고 업무 화면은 넘기지 않는다. */
 export function SiteFooter({ note }: { readonly note?: React.ReactNode } = {}) {
@@ -58,19 +57,34 @@ export function SiteFooter({ note }: { readonly note?: React.ReactNode } = {}) {
           </ul>
         </nav>
         <dl className='flex flex-wrap gap-x-5 gap-y-1'>
-          {BUSINESS_ROWS.map((row) => (
+          {FILLED_ROWS.map((row) => (
             <div key={row.label} className='flex min-w-0 gap-1.5'>
               <dt className='whitespace-nowrap'>{row.label}</dt>
-              <dd className='break-keep break-words text-ink-2'>{businessFieldText(row.value)}</dd>
+              <dd className='break-keep break-words text-ink-2'>{row.value}</dd>
             </div>
           ))}
-          <div className='flex min-w-0 gap-1.5'>
-            <dt className='whitespace-nowrap'>문의 메일</dt>
-            <dd className='break-keep break-words text-ink-2'>
-              <ContactEmail />
-            </dd>
-          </div>
+          {businessInfo.contactEmail === null ? null : (
+            <div className='flex min-w-0 items-baseline gap-1.5'>
+              <dt className='whitespace-nowrap'>문의 메일</dt>
+              <dd className='break-keep break-words text-ink-2'>
+                <MailLink email={businessInfo.contactEmail} className='inline-block py-1' />
+              </dd>
+            </div>
+          )}
         </dl>
+        {/* 공정위 사업자정보 공개 페이지는 사업자등록번호가 생기면 나온다(#709). */}
+        {FTC_URL === null ? null : (
+          <p>
+            <a
+              href={FTC_URL}
+              target='_blank'
+              rel='noreferrer'
+              className='inline-block py-1 text-ink-2 underline-offset-4 hover:underline'
+            >
+              사업자정보 확인<span className='sr-only'> (새 창)</span>
+            </a>
+          </p>
+        )}
         {note}
         <p>© eatbid</p>
       </div>
