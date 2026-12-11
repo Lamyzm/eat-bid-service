@@ -14,11 +14,12 @@ const ATTEMPTS = 3;
 /**
  * 로그인 없이 볼 수 있는 확인 목록이다. 보호 화면은 로그인으로 보내는지(307)만 본다 — 그 응답도 web 파드의
  * proxy와 세션 판정을 거치므로 web이 살아 있다는 뜻이다. 로그인한 화면(장부)은 인증 방식이 정해진 뒤 더한다(#349).
+ * `/`는 첫 방문 랜딩(#478)이라 세션 없는 요청에 200으로 답한다. 로그인으로 보내면 랜딩이 빠진 것이므로 실패다(#622).
  */
 export const SMOKE_CHECKS = [
   { label: "로그인 화면", path: "/login", status: 200 },
   { label: "보호 화면이 로그인으로 보낸다", path: "/work", status: 307, location: /^\/login\?next=/u },
-  { label: "첫 화면이 로그인으로 보낸다", path: "/", status: 307, location: /^\/login\?next=/u },
+  { label: "첫 화면(랜딩)", path: "/", status: 200 },
   { label: "인증 API(서버)", path: "/api/auth/get-session", status: 200 },
 ];
 
