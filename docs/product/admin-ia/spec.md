@@ -90,7 +90,8 @@ DDL은 Drizzle이 권위다(AGENTS 10·19).
 | `setOperatorFirmDeclined` | PUT `operator/firms/{supplierPartyId}/declined` | declined(boolean), reason(켤 때 필수) | 지금 값 + 기록 |
 | `setOperatorFirmPhone` · `clearOperatorFirmPhone` | PUT · DELETE `operator/firms/{supplierPartyId}/phone` | phone(`phoneNumberInputSchema`, 고객 전화번호와 같은 계약) / 없음 | 지금 값 |
 | `listOperatorProspectFirms` | GET `operator/prospect-firms`(이미 있는 `searchOperatorFirms` GET `operator/firms?q=`와 겹치지 않게 따로) | 참가제한지역 code value id(없으면 `연락한 업체만` 필요), 거르기, q, 쪽 | §1.5 칸 |
-| `listOperatorSharedAttempts` | GET `operator/customers/{workspaceId}/businesses/{businessId}/shared-attempts?with={workspaceId}` | 대상 사업장, 상대 고객 | 지난 12달 함께 넣은 공고(개찰일·기관·공고 링크)와 그 계산이 투찰 기준인지 넣을 지역 기준인지 |
+| `listOperatorCustomerSharedCustomers` | GET `operator/customers/{workspaceId}/shared-customers` | 없음 | 고객의 살아 있는 사업장마다 공고 집합 기준(`bids`·`areas`·셀 수 없음)과 크기, 상대 사업장 줄(§3 함께 보이는 값, 함께 넣은 수 많은 순 최대 50)과 전체 수, 셀 수 없는 상대 수, 기간(KST 12개 달). `getOperatorCustomer`에 더하지 않은 것은 strict 응답에 key를 더하면 배포 사이 옛 web이 깨지기 때문이다(#707). 할 일 새 고객 줄 요약은 `listOperatorTasks`에 `include=shared`를 보낼 때만 싣는다 |
+| `listOperatorSharedAttempts` | GET `operator/customers/{workspaceId}/businesses/{businessId}/shared-attempts?with={workspaceId}` | 대상 사업장, 상대 고객 | 지난 12달 함께 넣은 공고(개찰일·기관·공고명·공고번호, 개찰 최근 순 최대 500)와 전체 수, 그 계산이 투찰 기준인지 넣을 지역 기준인지 |
 | `searchOperatorCustomers` | GET `operator/customer-search?q=` | q(2~40자) | 고객 후보 최대 10. 업체 후보는 `searchOperatorFirms`(운영자가 적은 전화번호도 찾게 넓힘). 업체 줄에 업체의 `우리 고객`(§3)과 그 상태를 붙인다(합치지 않음) |
 | (#553) `listOperatorFirmDirectory` | GET `operator/firm-directory` | 지역·거르기·쪽 | #553 열 + §1.5 칸. 이게 생기면 `listOperatorProspectFirms`를 대신한다 |
 

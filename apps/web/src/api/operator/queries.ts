@@ -1,4 +1,7 @@
-/** @module 책임: 운영자 업체 검색·고객 목록·고객 연락 기록·사업장 지역·수집 관제 query key와 queryOptions를 소유한다(#251·#384·#482·#576·#695). */
+/**
+ * @module 책임: 운영자 업체 검색·고객 목록·고객 연락 기록·사업장 지역·함께 넣은 고객·수집 관제 query key와 queryOptions를 소유한다
+ * (#251·#384·#482·#576·#695·#707).
+ */
 import { queryOptions } from '@tanstack/react-query';
 
 import { queryFreshness } from '@/shared/lib/time-policy';
@@ -13,6 +16,7 @@ import {
 } from './customers';
 import { searchOperatorFirmsWith } from './firms';
 import { getOperatorCustomerNotesWith, listOperatorCustomerNoteMatchesWith } from './notes';
+import { getOperatorSharedCustomersWith, listOperatorSharedAttemptsWith } from './shared-customers';
 
 /**
  * 검색 결과는 계정마다 다르지 않은 업체 관측이라 principal 하위 트리에 두지 않는다. 운영자가 아니면 서버가 403을 내고 화면에
@@ -35,6 +39,20 @@ export const operatorQueryKeys = {
   // 고객 목록 줄의 기록 조각이다. 목록과 같이 고객 갈래 아래에 두어 고객 갈래를 무효화하면 함께 다시 읽는다.
   customerNoteMatchesAll: () => [...operatorQueryKeys.customers(), 'note-matches'] as const,
   customerNoteMatches: (q: string) => [...operatorQueryKeys.customerNoteMatchesAll(), q] as const,
+  // 함께 넣은 고객은 고객 갈래 아래에 둔다. 사업장 빼기·이용권 명령으로 고객 갈래를 무효화하면 세는 고객과 사업장이 바뀌므로 함께 다시 읽는다.
+  customerShared: (workspaceId: string) =>
+    [...operatorQueryKeys.customers(), 'shared', workspaceId] as const,
+  customerSharedAttempts: (
+    workspaceId: string,
+    registeredBusinessId: string,
+    counterpartWorkspaceId: string
+  ) =>
+    [
+      ...operatorQueryKeys.customerShared(workspaceId),
+      'attempts',
+      registeredBusinessId,
+      counterpartWorkspaceId
+    ] as const,
   // 지역을 바꾸면 그 고객의 사업장 지역 판을 다시 읽는다. 할 일의 지역 정할 사업장은 서버 화면이라 다시 열 때 읽는다.
   businessAreas: () => [...operatorQueryKeys.all(), 'business-areas'] as const,
   customerBusinessAreas: (workspaceId: string) =>
@@ -77,6 +95,26 @@ export function createOperatorQueries(request: ContractRequest) {
       return queryOptions({
         queryKey: operatorQueryKeys.customerNoteMatches(q),
         queryFn: ({ signal }) => listOperatorCustomerNoteMatchesWith(request, { q, signal })
+      });
+    },
+    customerShared(workspaceId: string) {
+      return queryOptions({
+        queryKey: operatorQueryKeys.customerShared(workspaceId),
+        queryFn: ({ signal }) => getOperatorSharedCustomersWith(request, { workspaceId, signal })
+      });
+    },
+    customerSharedAttempts(input: {
+      readonly workspaceId: string;
+      readonly registeredBusinessId: string;
+      readonly counterpartWorkspaceId: string;
+    }) {
+      return queryOptions({
+        queryKey: operatorQueryKeys.customerSharedAttempts(
+          input.workspaceId,
+          input.registeredBusinessId,
+          input.counterpartWorkspaceId
+        ),
+        queryFn: ({ signal }) => listOperatorSharedAttemptsWith(request, { ...input, signal })
       });
     },
     customerBusinessAreas(workspaceId: string) {
