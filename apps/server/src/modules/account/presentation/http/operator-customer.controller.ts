@@ -1,4 +1,7 @@
-/** @module 책임: 운영자 고객 목록·고객 한 명·고객 이름 바꾸기·사업장 빼기 HTTP 계약을 운영자 인가·use case·공개 응답으로 잇는다(#384·#473). */
+/**
+ * @module 책임: 운영자 고객 목록·고객 한 명·고객 이름 바꾸기·사업장 빼기·고객 연락받을 번호 HTTP 계약을 운영자 인가·use case·공개 응답으로
+ * 잇는다(#384·#473·#682).
+ */
 import {
   BadRequestException,
   Body,
@@ -16,6 +19,7 @@ import {
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
   operatorCustomerV1Operations,
+  type OperatorCustomerContactPhoneV1Response,
   type OperatorCustomerListQuery,
   type OperatorCustomerListV1Response,
   type OperatorCustomerV1Response,
@@ -28,11 +32,14 @@ import { ResponseSchema } from "../../../../platform/http/response-schema.interc
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { AccountDependencyUnavailable } from "../../application/account-repository";
 import { BrowseOperatorCustomers, OperatorCustomerNotFound } from "../../application/browse-operator-customers";
+import { ContactDependencyUnavailable } from "../../application/contact-repository";
+import { GetOperatorCustomerContactPhone } from "../../application/manage-contacts";
 import { RevokeOperatorCustomerBusiness } from "../../application/revoke-operator-customer-business";
 import { toOperatorCustomerListResponse, toOperatorCustomerResponse } from "./operator-customer.presenter";
 
 const list = operatorCustomerV1Operations.listOperatorCustomers;
 const read = operatorCustomerV1Operations.getOperatorCustomer;
+const contactPhone = operatorCustomerV1Operations.getOperatorCustomerContactPhone;
 const rename = operatorCustomerV1Operations.renameOperatorCustomer;
 const revoke = operatorCustomerV1Operations.revokeOperatorCustomerBusiness;
 
@@ -47,7 +54,9 @@ function identifier(raw: string): bigint {
 
 function translate(error: unknown): never {
   if (error instanceof OperatorCustomerNotFound) throw new NotFoundException({ code: "NOT_FOUND" });
-  if (error instanceof AccountDependencyUnavailable) throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
+  if (error instanceof AccountDependencyUnavailable || error instanceof ContactDependencyUnavailable) {
+    throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
+  }
   throw error;
 }
 
@@ -61,6 +70,7 @@ export class OperatorCustomerController {
   constructor(
     private readonly browse: BrowseOperatorCustomers,
     private readonly revokeBusiness: RevokeOperatorCustomerBusiness,
+    private readonly readContactPhone: GetOperatorCustomerContactPhone,
     private readonly runner: EffectRunner,
   ) {}
 
@@ -97,6 +107,25 @@ export class OperatorCustomerController {
   ): Promise<OperatorCustomerV1Response> {
     try {
       return toOperatorCustomerResponse(await this.runner.run(this.browse.get(identifier(rawId))));
+    } catch (error) {
+      return translate(error);
+    }
+  }
+
+  @Get(contactPhone.handlerPath)
+  @ApiOperation({ operationId: contactPhone.operationId, summary: contactPhone.summary })
+  @ApiResponse({ status: 200, description: contactPhone.successResponses[200].description })
+  @ApiResponse({ status: 401, description: contactPhone.problemResponses[401].description })
+  @ApiResponse({ status: 403, description: contactPhone.problemResponses[403].description })
+  @ApiResponse({ status: 404, description: contactPhone.problemResponses[404].description })
+  @ApiResponse({ status: 500, description: contactPhone.problemResponses[500].description })
+  @ApiResponse({ status: 503, description: contactPhone.problemResponses[503].description })
+  @ResponseSchema(contactPhone.successResponses[200].schema)
+  async readCustomerContactPhone(
+    @Param("workspaceId", new StandardSchemaPipe(contactPhone.pathSchema.shape.workspaceId)) rawId: string,
+  ): Promise<OperatorCustomerContactPhoneV1Response> {
+    try {
+      return { phoneNumber: await this.runner.run(this.readContactPhone.execute(identifier(rawId))) };
     } catch (error) {
       return translate(error);
     }

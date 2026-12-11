@@ -12,6 +12,8 @@ import { shownRate } from '@/entities/auction-ledger/utils/ledger-result';
 import { rateMonths, rateTotals } from '@/entities/rate-chart/utils/rate-months';
 import {
   averageMilli,
+  farExcludedText,
+  isFarFromFloor,
   milliOf,
   milliText,
   type RateNotice
@@ -76,9 +78,11 @@ export function presentHead(input: {
   const winning = input.notices.flatMap((notice) =>
     notice.winning === null ? [] : [milliOf(notice.winning)]
   );
+  // 내 값 평균은 달 평균 선과 같이 동떨어진 값을 빼고 낸다(#788). 뺀 수는 근거 줄이 말한다.
   const mine = input.notices.flatMap((notice) =>
-    notice.mine === null ? [] : [milliOf(notice.mine)]
+    notice.mine === null || isFarFromFloor(notice) ? [] : [milliOf(notice.mine)]
   );
+  const mineFar = input.notices.filter(isFarFromFloor).length;
   const floors = input.notices.map((notice) => milliOf(notice.floor));
   const submitted = totals.submitted ?? 0;
   const below = totals.belowFloor ?? 0;
@@ -93,7 +97,10 @@ export function presentHead(input: {
       {
         label: '내 값 평균',
         value: percent(averageMilli(mine)),
-        details: [`넣은 공고 ${formatCount(submitted)}`],
+        details: [
+          `넣은 공고 ${formatCount(submitted)}`,
+          ...(mineFar > 0 ? [farExcludedText(mineFar)] : [])
+        ],
         mark: 'mine'
       },
       {

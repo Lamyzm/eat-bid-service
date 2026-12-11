@@ -21,7 +21,7 @@ import {
   AUCTION_LEDGER_CALCULATION_VERSION,
   beforePassOf,
   eatbidOf,
-  insidePass,
+  ledgerShareOf,
   ledgerRow,
   type AuctionLedgerRowRecord,
 } from "./auction-ledger-row";
@@ -136,10 +136,10 @@ export class GetAuctionLedger {
     const byParty = new Map<bigint, LinkedBusiness[]>();
     for (const business of read.linked) byParty.set(business.supplierPartyId, [...byParty.get(business.supplierPartyId) ?? [], business]);
     const rows = read.facts.flatMap((fact) => {
-      const passed = insidePass(read.passPeriods, read.account, fact.supplierPartyId, fact.openedAt);
+      const share = ledgerShareOf(read.passPeriods, read.account, fact.supplierPartyId, fact.openedAt);
       const lookup = lookups.byParty.get(fact.supplierPartyId)?.get(fact.auctionAttemptId);
-      const eatbid = eatbidOf(fact, passed, lookup);
-      const beforePass = withBeforePass ? beforePassOf(fact, passed, lookup) : undefined;
+      const eatbid = eatbidOf(fact, share === "inside-pass", lookup);
+      const beforePass = withBeforePass ? beforePassOf(fact, share, lookup) : undefined;
       return (byParty.get(fact.supplierPartyId) ?? [])
         .map((business) => ledgerRow(fact, business.registeredBusinessId, eatbid, beforePass));
     });
@@ -218,7 +218,7 @@ export class GetAuctionLedger {
   }
 
   /**
-   * 학습 값은 하한율 90인 회차만, 이용권 전 값을 묻지 않았으면 이용권 안 회차만 묻는다 — 그 밖의 회차는 값이 있어도 내지 않는다. 값
+   * 학습 값은 하한율 90인 회차만, 이용권 안 회차와 (물었으면) 이용권 전 회차만 묻는다 — 그 밖의 회차는 값이 있어도 내지 않는다. 값
    * 읽기가 실패하면 503이다. "계산 안 됨"으로 삼키면 값이 있는 공고를 없다고 말한다(AGENTS 3).
    */
   private async lookups(read: SnapshotFacts, withBeforePass: boolean): Promise<{
@@ -228,7 +228,8 @@ export class GetAuctionLedger {
     const wanted = new Map<bigint, Set<bigint>>();
     for (const fact of read.facts) {
       if (fact.floorRate !== LEARNED_PICK_FLOOR_RATE) continue;
-      if (!withBeforePass && !insidePass(read.passPeriods, read.account, fact.supplierPartyId, fact.openedAt)) continue;
+      const share = ledgerShareOf(read.passPeriods, read.account, fact.supplierPartyId, fact.openedAt);
+      if (share === "elsewhere" || (share === "before-pass" && !withBeforePass)) continue;
       wanted.set(fact.supplierPartyId, (wanted.get(fact.supplierPartyId) ?? new Set()).add(fact.auctionAttemptId));
     }
     const byParty = new Map<bigint, ReadonlyMap<bigint, LearnedPickLookup>>();
