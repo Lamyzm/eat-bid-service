@@ -26,5 +26,7 @@ import { OperatorBusinessAreaController } from "./presentation/http/operator-bus
         new AdministerBusinessAreas(unitOfWork, new DrizzleBusinessAreaStore(), reader, clock),
     },
   ],
+  // 운영 할 일의 `지역 정할 사업장` 묶음이 같은 판정을 빌려 쓴다(ADR 0094 결정 1).
+  exports: [AdministerBusinessAreas],
 })
 export class BusinessAreaModule {}

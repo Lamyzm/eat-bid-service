@@ -128,6 +128,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-link-preview",
       "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-linking",
       "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-relinking",
+      // 운영 할 일 다섯 종류다(#701). 저장하지 않고 읽을 때 사실에서 만든다.
+      "/api/v1/operator/tasks",
       // 영업 상담 중인 업체를 넣는 확인 대상이다(ADR 0090 결정 8). 넣기는 목록 path의 POST, 빼기는 줄 아래 동사 이름 segment다.
       "/api/v1/operator/value-check-targets",
       "/api/v1/operator/value-check-targets/{valueCheckTargetId}/removal",
@@ -208,6 +210,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorFirmNotes",
         "listOperatorMarketSeats",
         "listOperatorRecentFirms",
+        "listOperatorTasks",
         "listOperatorUnsetBusinesses",
         "listOperatorWorkspaces",
         "listValueCheckTargets",

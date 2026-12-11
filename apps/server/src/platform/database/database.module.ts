@@ -39,6 +39,10 @@ import type { OperatorCustomerChangeStore } from "../../modules/account/applicat
 import { DrizzleOperatorCustomerChangeStore } from "../../modules/account/infrastructure/drizzle/drizzle-operator-customer-change-store";
 import type { OperatorNoteStore } from "../../modules/account/application/operator-notes";
 import { DrizzleOperatorNoteStore } from "../../modules/account/infrastructure/drizzle/drizzle-operator-note-store";
+import type { OperatorTaskReader } from "../../modules/account/application/operator-task-reader";
+import { DrizzleOperatorTaskReader } from "../../modules/account/infrastructure/drizzle/drizzle-operator-task-reader";
+import type { PassTaskReader } from "../../modules/entitlement/application/pass-task-reader";
+import { DrizzlePassTaskReader } from "../../modules/entitlement/infrastructure/drizzle/drizzle-pass-task-reader";
 import type { OperatorRecentFirmStore } from "../../modules/procurement/application/operator-recent-firm-store";
 import type { BusinessEatObservationStore } from "../../modules/procurement/application/business-eat-observation-store";
 import {
@@ -135,6 +139,8 @@ import {
   OPERATOR_CUSTOMER_READER,
   OPERATOR_CUSTOMER_CHANGE_STORE,
   OPERATOR_NOTE_STORE,
+  OPERATOR_TASK_READER,
+  PASS_TASK_READER,
   OPERATOR_RECENT_FIRM_STORE,
   LEARNED_PICK_READER,
   LEARNED_PICK_DESIGNATION_STORE,
@@ -178,6 +184,8 @@ export interface DatabaseModuleOverrides {
   readonly operatorCustomerReader?: OperatorCustomerReader;
   readonly operatorCustomerChangeStore?: OperatorCustomerChangeStore;
   readonly operatorNoteStore?: OperatorNoteStore;
+  readonly operatorTaskReader?: OperatorTaskReader;
+  readonly passTaskReader?: PassTaskReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly businessEatObservationStore?: BusinessEatObservationStore;
   readonly learnedPickReader?: LearnedPickReader;
@@ -428,6 +436,18 @@ export class DatabaseModule {
           overrides.operatorNoteStore ?? new DrizzleOperatorNoteStore(connection.database),
       },
       {
+        provide: OPERATOR_TASK_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): OperatorTaskReader =>
+          overrides.operatorTaskReader ?? new DrizzleOperatorTaskReader(connection.database),
+      },
+      {
+        provide: PASS_TASK_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): PassTaskReader =>
+          overrides.passTaskReader ?? new DrizzlePassTaskReader(connection.database as unknown as SeatAssignmentDatabase),
+      },
+      {
         provide: OPERATOR_FIRM_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): OperatorFirmReader =>
@@ -514,6 +534,8 @@ export class DatabaseModule {
         OPERATOR_CUSTOMER_READER,
         OPERATOR_CUSTOMER_CHANGE_STORE,
         OPERATOR_NOTE_STORE,
+        OPERATOR_TASK_READER,
+        PASS_TASK_READER,
         OPERATOR_RECENT_FIRM_STORE,
         BUSINESS_EAT_OBSERVATION_STORE,
         LEARNED_PICK_READER,

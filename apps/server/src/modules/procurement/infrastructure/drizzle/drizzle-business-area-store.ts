@@ -118,13 +118,20 @@ export class DrizzleBusinessAreaStore implements BusinessAreaStore {
     return { kind: "replaced" };
   }
 
-  async listUnset(transaction: TransactionHandle, window: BusinessAreaWindow, limit: number): Promise<{
+  async listUnset(transaction: TransactionHandle, window: BusinessAreaWindow, scope: {
+    readonly workspaceIds: readonly bigint[] | null;
+    readonly offset: number;
+    readonly limit: number;
+  }): Promise<{
     readonly items: readonly UnsetBusinessRecord[];
-    readonly truncated: boolean;
+    readonly count: number;
   }> {
     const db = database(transaction);
-    const businesses = await readActiveBusinessesOfAllWorkspaces(db);
-    if (businesses.length === 0) return { items: [], truncated: false };
+    const wanted = scope.workspaceIds === null ? null : new Set(scope.workspaceIds);
+    // 대상 계정만 남긴 뒤 지역을 읽는다. 지역 판정 SQL은 넣을 공고 목록과 같은 것을 써야 하므로 여기서 다시 쓰지 않는다.
+    const businesses = (await readActiveBusinessesOfAllWorkspaces(db))
+      .filter((business) => wanted === null || wanted.has(business.workspaceId));
+    if (businesses.length === 0) return { items: [], count: 0 };
     const areas = await db.execute(businessAreaQuery(
       businesses.map((business) => business.registeredBusinessId),
       businesses.map((business) => business.supplier.kind === "linked" ? business.supplier.supplierPartyId : null),
@@ -139,7 +146,7 @@ export class DrizzleBusinessAreaStore implements BusinessAreaStore {
       .sort((left, right) => left.registeredAt.epochNanoseconds < right.registeredAt.epochNanoseconds ? -1
         : left.registeredAt.epochNanoseconds > right.registeredAt.epochNanoseconds ? 1
         : left.registeredBusinessId < right.registeredBusinessId ? -1 : 1);
-    const shown = unset.slice(0, limit);
+    const shown = unset.slice(scope.offset, scope.offset + scope.limit);
     const labels = await readSupplierLabels(db, shown.flatMap((business) =>
       business.supplier.kind === "linked" ? [business.supplier.supplierPartyId] : []));
     return {
@@ -151,7 +158,7 @@ export class DrizzleBusinessAreaStore implements BusinessAreaStore {
         label: business.supplier.kind === "linked" ? labels.get(business.supplier.supplierPartyId) ?? null : null,
         supplier: supplierOf(business.supplier),
       })),
-      truncated: unset.length > limit,
+      count: unset.length,
     };
   }
 }

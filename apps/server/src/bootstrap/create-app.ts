@@ -28,6 +28,8 @@ import type { OperatorFirmReader } from "../modules/procurement/application/oper
 import type { CollectionMonitorReader } from "../modules/operations/application/collection-monitor-reader";
 import type { BusinessAreaReader } from "../modules/procurement/application/business-area-reader";
 import type { OperatorCustomerReader } from "../modules/account/application/operator-customer-reader";
+import type { OperatorTaskReader } from "../modules/account/application/operator-task-reader";
+import type { PassTaskReader } from "../modules/entitlement/application/pass-task-reader";
 import type { OperatorRecentFirmStore } from "../modules/procurement/application/operator-recent-firm-store";
 import type { LearnedPickReader } from "../modules/procurement/application/learned-pick-reader";
 import type { LearnedPickDesignationStore } from "../modules/procurement/application/learned-pick-designation-store";
@@ -88,6 +90,8 @@ export interface CreateAppOptions {
   readonly collectionMonitorReader?: CollectionMonitorReader;
   readonly businessAreaReader?: BusinessAreaReader;
   readonly operatorCustomerReader?: OperatorCustomerReader;
+  readonly operatorTaskReader?: OperatorTaskReader;
+  readonly passTaskReader?: PassTaskReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly learnedPickReader?: LearnedPickReader;
   readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
@@ -235,6 +239,8 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
         collectionMonitorReader: options.collectionMonitorReader,
         businessAreaReader: options.businessAreaReader,
         operatorCustomerReader: options.operatorCustomerReader,
+        operatorTaskReader: options.operatorTaskReader,
+        passTaskReader: options.passTaskReader,
         operatorRecentFirmStore: options.operatorRecentFirmStore,
         learnedPickReader: options.learnedPickReader,
         learnedPickDesignationStore: options.learnedPickDesignationStore,

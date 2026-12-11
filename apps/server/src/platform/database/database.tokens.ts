@@ -40,6 +40,10 @@ export const OPERATOR_CUSTOMER_READER = Symbol("OPERATOR_CUSTOMER_READER");
 export const OPERATOR_CUSTOMER_CHANGE_STORE = Symbol("OPERATOR_CUSTOMER_CHANGE_STORE");
 /** 운영자가 고객·업체에 남기는 연락 기록과 다시 연락할 날이다(#695). */
 export const OPERATOR_NOTE_STORE = Symbol("OPERATOR_NOTE_STORE");
+/** 운영 할 일의 계정·운영 기록 쪽 읽기다(#701). 종류마다 사실을 소유한 모듈의 port를 따로 둔다. */
+export const OPERATOR_TASK_READER = Symbol("OPERATOR_TASK_READER");
+/** 운영 할 일의 이용권 쪽 읽기다(만료 두 종류와 세는 고객, #701). 이용권 쓰기 port와 토큰을 나눈다. */
+export const PASS_TASK_READER = Symbol("PASS_TASK_READER");
 export const OPERATOR_RECENT_FIRM_STORE = Symbol("OPERATOR_RECENT_FIRM_STORE");
 /** 등록 사업장마다 넣을 공고를 고를 참가제한지역 읽기다(#419). */
 export const BUSINESS_AREA_READER = Symbol("BUSINESS_AREA_READER");
