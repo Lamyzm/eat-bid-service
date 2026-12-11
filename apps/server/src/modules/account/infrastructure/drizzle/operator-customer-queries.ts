@@ -190,6 +190,12 @@ function queryCondition(filter: OperatorCustomerFilter): SQL {
       select 1 from app.account_pass_event event where event.workspace_id = customer.workspace_id
          and ${contains(sql`event.memo`, query.text)}
     )
+    -- 고객에게 남긴 연락 기록 글이다(#695). 가린 글은 찾지 않는다 — 가리기는 그 글을 다시 보이지 않게 하려는 것이다.
+    or exists (
+      select 1 from app.operator_note note where note.workspace_id = customer.workspace_id
+         and note.retracted_at is null
+         and ${contains(sql`note.body`, query.text)}
+    )
   )`;
 }
 
