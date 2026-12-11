@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { recordBusinessEatObservationCommandSchema } from '@eatbid/contracts/api/v1/me';
+import { Temporal } from '@eatbid/domain';
 
 import type { EatPageReading } from './eat-page';
 import { eatObservationOrder } from './eat-observation';
@@ -17,6 +18,7 @@ const FACTS: PanelFacts = {
   reading: READING,
   session: { kind: 'signed-in', account: null },
   match: { kind: 'matched', businessId: '41', label: '청솔푸드' },
+  today: Temporal.PlainDate.from('2026-12-11'),
 };
 
 describe('남길 eaT 관측', () => {
