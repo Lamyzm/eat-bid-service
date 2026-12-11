@@ -8879,6 +8879,109 @@
         ],
         "type": "object"
       },
+      "MyReadinessBusiness": {
+        "additionalProperties": false,
+        "properties": {
+          "businessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "firstEatObservedAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "businessId",
+          "firstEatObservedAt"
+        ],
+        "type": "object"
+      },
+      "MyReadinessPass": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "endingSoon": {
+                "type": "boolean"
+              },
+              "expiresOn": {
+                "$ref": "#/components/schemas/KstDateText"
+              },
+              "state": {
+                "enum": [
+                  "active"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "expiresOn",
+              "endingSoon"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "expiresOn": {
+                "$ref": "#/components/schemas/KstDateText"
+              },
+              "state": {
+                "enum": [
+                  "ended"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "expiresOn"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "MyReadinessV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "businesses": {
+            "items": {
+              "$ref": "#/components/schemas/MyReadinessBusiness"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "pass": {
+            "$ref": "#/components/schemas/MyReadinessPass"
+          }
+        },
+        "required": [
+          "businesses",
+          "pass"
+        ],
+        "type": "object"
+      },
       "MyRegionPreferenceV1Response": {
         "additionalProperties": false,
         "properties": {
@@ -16783,6 +16886,67 @@
           }
         },
         "summary": "기관 하나의 지난 12달(이번 KST 달 포함) 개찰 공고를 내 워크스페이스 사업장마다 한 줄씩, 사업장별 장부와 같은 규칙으로 싣는다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/readiness": {
+      "get": {
+        "operationId": "getMyReadiness",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReadinessV1Response"
+                }
+              }
+            },
+            "description": "준비 상태 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정 초기화 미완료"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "내 계정의 준비 상태를 조회한다. 등록 사업장마다 확장이 eaT에서 처음 읽은 시각과, 이용권 기간 판정(없음·이용 중·만료)을 돌려준다.",
         "tags": [
           "내 계정과 조건"
         ]

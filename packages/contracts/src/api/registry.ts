@@ -18,6 +18,7 @@ import { myRegionPreferenceV1OperationRegistry } from "./v1/me/region-preference
 import { analysisV1OperationRegistry } from "./v1/analysis/operations";
 import { floorLineV1OperationRegistry } from "./v1/analysis/floor-lines.operations";
 import { myContactV1OperationRegistry } from "./v1/me/contact.operations";
+import { myReadinessV1OperationRegistry } from "./v1/me/readiness.operations";
 import { operatorContactSettingV1OperationRegistry } from "./v1/operator/contact-setting.operations";
 import { operatorAccountPassV1OperationRegistry } from "./v1/operator/account-pass.operations";
 import { operatorCustomerV1OperationRegistry } from "./v1/operator/customer.operations";
@@ -68,6 +69,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...myFloorBidV1OperationRegistry,
   // 고객 화면·확장이 연락처·입금 계좌 줄에 그릴 운영자 연락처와 내 계정 전화번호다(ADR 0089 결정 7, #401).
   ...myContactV1OperationRegistry,
+  // 처음 온 고객의 `내 계정` 준비 순서가 읽는 사업장별 첫 eaT 관측과 이용권 기간 판정이다(ADR 0096 결정 1, #688).
+  ...myReadinessV1OperationRegistry,
   // 운영자 전용이다. 자리 목록·명령은 사장님 응답과 섞이지 않게 resource를 따로 둔다(ADR 0071 결정 9).
   ...operatorMarketSeatV1OperationRegistry,
   // 운영자가 업체 하나를 골라 둘러보는 검색·최근 본 업체다(#251). 같은 `operator` resource라 손님 응답과 섞이지 않는다.

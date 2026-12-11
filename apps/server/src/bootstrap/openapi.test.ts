@@ -78,6 +78,7 @@ describe("canonical OpenAPI 산출물", () => {
       // 고객 화면·확장이 연락처·입금 계좌 줄에 그릴 운영자 연락처다(#401).
       "/api/v1/me/operator-contact",
       "/api/v1/me/organizations/{organizationId}/auction-ledger",
+      "/api/v1/me/readiness",
       // 조회와 통째 교체 두 method가 한 path에 있다. 부분 갱신 command는 만들지 않는다.
       "/api/v1/me/region-preference",
       // 운영자 계정 이용권이다(ADR 0089 결정 2). 일괄 연장은 계정 경로와 겹치지 않게 resource 이름을 따로 두었다.
@@ -169,6 +170,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyBusinessBidValue",
         "getMyContactPhone",
         "getMyOperatorContact",
+        "getMyReadiness",
         "getMyRegionPreference",
         "getOperatorAccountPass",
         "getOperatorAccountPassSeats",
