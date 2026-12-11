@@ -126,10 +126,11 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
         ],
         false
       ),
+      // 값을 내지 않는 까닭은 하한율이나 참여 업체 수가 계산 규칙 밖인 경우다. 하한율 88%는 전국 규칙으로 값을 내므로 하한율 하나로 말하지 않는다.
       article('value-not-offered', stateTitle('value.not-offered'), [
-        '패널에서 하한율을 확인해요.',
-        '하한율이 88%인 공고에는 eatbid 값을 내지 않아요.',
-        '이런 공고는 eaT에서 금액을 직접 정해 넣어요.'
+        '하한율이나 참여 업체 수가 eatbid가 계산하는 범위를 벗어난 공고예요.',
+        '이런 공고에는 eatbid 값을 내지 않아요.',
+        'eaT에서 금액을 직접 정해 넣어요.'
       ]),
       article('business-checking', stateTitle('business.checking'), [
         '담당자가 이 사업장을 확인하고 있어요.',
