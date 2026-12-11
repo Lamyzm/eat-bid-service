@@ -1,11 +1,12 @@
 # PDR-0017 — 처음 온 고객은 `내 계정`의 준비 순서 세 줄로 첫 값까지 가고, 막히면 전화와 공개 도움말 한 곳으로 간다
 
-- Status: Proposed
+- Status: Active
+  (확정 근거: 사장님 결정 2026-12-10(직접 답, 미답 질문은 추천안), #593 병합 · #772)
 - Date: 2026-12-10
 - Supersedes: 없음
 - Superseded-by: 없음
 - Issue: #560
-- 근거 아키텍처: [ADR 0096](../../adr/0096-readiness-from-existing-facts-and-public-help.md)(Proposed), [ADR 0089](../../adr/0089-account-pass-gates-values.md), [ADR 0078](../../adr/0078-browser-extension-as-fourth-deployable.md), [ADR 0079](../../adr/0079-extension-distributed-via-chrome-web-store-unlisted.md), [ADR 0116](../../adr/0116-seat-taken-with-pass-and-scopes-values.md)(Proposed, 자리)
+- 근거 아키텍처: [ADR 0096](../../adr/0096-readiness-from-existing-facts-and-public-help.md)(Accepted), [ADR 0089](../../adr/0089-account-pass-gates-values.md), [ADR 0078](../../adr/0078-browser-extension-as-fourth-deployable.md), [ADR 0079](../../adr/0079-extension-distributed-via-chrome-web-store-unlisted.md), [ADR 0116](../../adr/0116-seat-taken-with-pass-and-scopes-values.md)(Proposed, 자리)
 - 함께 읽는 제품 결정: [PDR-0029](0029-one-customer-per-seat-checked-at-pass.md)(자리 하나는 고객 하나, 이용권 발급 때 자리를 함께 잡는다). 이 문서는 #768에서 그 결정에 맞췄다.
 - 기획·명세: [`../onboarding/plan.md`](../onboarding/plan.md), [`../onboarding/spec.md`](../onboarding/spec.md)
 
