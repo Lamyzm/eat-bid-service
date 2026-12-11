@@ -7,6 +7,7 @@ export * from "./business-number-links.js";
 export * from "./business-eat-observations.js";
 export * from "./contact-settings.js";
 export * from "./filter-combinations.js";
+export * from "./firm-name-closures.js";
 export * from "./learned-pick-designations.js";
 export * from "./learned-pick-enablement.js";
 export * from "./learned-pick-value-targets.js";
