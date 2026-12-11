@@ -9995,6 +9995,23 @@
         ],
         "type": "string"
       },
+      "OperatorCustomerContactPhoneV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "phoneNumber": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhoneNumberText"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "phoneNumber"
+        ],
+        "type": "object"
+      },
       "OperatorCustomerLastPass": {
         "additionalProperties": false,
         "properties": {
@@ -18161,6 +18178,88 @@
         "summary": "고객 사업장 하나에 운영자가 정한 eaT 참가제한지역을 통째로 바꾸고, 바꾼 뒤 그 고객의 사업장 지역을 돌려준다. 지난 투찰 지역이 있는 사업장은 목록이 투찰 기록을 따른다.",
         "tags": [
           "운영자 사업장 지역"
+        ]
+      }
+    },
+    "/api/v1/operator/customers/{workspaceId}/contact-phone": {
+      "get": {
+        "operationId": "getOperatorCustomerContactPhone",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCustomerContactPhoneV1Response"
+                }
+              }
+            },
+            "description": "연락받을 번호 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "고객이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "고객이 내 계정에 남긴 연락받을 번호를 조회한다. 남기지 않았으면 null이다.",
+        "tags": [
+          "운영자 고객"
         ]
       }
     },

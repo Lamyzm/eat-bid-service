@@ -96,4 +96,16 @@ describe("연락처 설정 PostgreSQL 경계", () => {
     });
     await expectOwnedContainersCleanedUp();
   }, 300_000);
+
+  test("운영자는 고객 번호를 고객마다 읽고, 번호 없는 고객과 없는 고객을 가른다(#682)", async () => {
+    await withDatabase(async ({ api }) => {
+      const repository = new DrizzleContactRepository(drizzle({ client: api }));
+
+      await repository.replaceWorkspaceContactPhone({ workspaceId: 1n, phoneNumber: "010-5555-6666", actorPrincipalId: 1n });
+      expect(await repository.readCustomerContactPhone(1n)).toEqual({ phoneNumber: "010-5555-6666" });
+      expect(await repository.readCustomerContactPhone(2n)).toEqual({ phoneNumber: null });
+      expect(await repository.readCustomerContactPhone(99n)).toBeNull();
+    });
+    await expectOwnedContainersCleanedUp();
+  }, 300_000);
 });
