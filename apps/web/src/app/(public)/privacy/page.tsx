@@ -18,7 +18,7 @@ export const metadata = constructMetadata({
 });
 
 /** 방침을 고친 날이다. 내용을 바꾸면 함께 바꾼다. */
-// 10절에서 빈 칸(입력 필요)을 빼고 문의 메일만 남긴 것은 처리 내용을 바꾸지 않아 개정으로 보지 않고 시행일을 그대로 둔다(#709).
+// 10절에서 빈 칸(입력 필요)을 뺀 것은 처리 내용을 바꾸지 않아 개정으로 보지 않고 시행일을 그대로 둔다(#709).
 const EFFECTIVE_DATE = '2026년 12월 10일';
 
 export default function PrivacyPage() {

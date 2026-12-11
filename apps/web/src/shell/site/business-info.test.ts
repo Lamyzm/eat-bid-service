@@ -46,5 +46,6 @@ describe('공개 사업자 정보', () => {
   it('공정위 사업자정보 링크는 사업자등록번호가 있을 때만 하이픈을 뺀 번호로 만든다', () => {
     expect(ftcBusinessInfoUrl(null)).toBeNull();
     expect(ftcBusinessInfoUrl('123-45-67890')).toEndWith('wrkr_no=1234567890');
+    expect(ftcBusinessInfoUrl(' 123 45 67890 ')).toEndWith('wrkr_no=1234567890');
   });
 });

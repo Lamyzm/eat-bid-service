@@ -103,6 +103,6 @@ export function legalDisplayGaps(info: BusinessInfo = businessInfo): readonly Le
  */
 export function ftcBusinessInfoUrl(registrationNumber: BusinessField): string | null {
   if (registrationNumber === null) return null;
-  const digits = registrationNumber.replaceAll('-', '');
+  const digits = registrationNumber.replaceAll(/\D/g, '');
   return `${FTC_BUSINESS_INFO_BASE}${digits}`;
 }
