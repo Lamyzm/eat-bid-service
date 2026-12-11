@@ -49,12 +49,19 @@ function useBoardWriter(workspaceId: string) {
 }
 
 export function useAddCustomerNote(workspaceId: string, onAdded: () => void) {
+  const client = useQueryClient();
   const write = useBoardWriter(workspaceId);
   return useMutation({
     mutationFn: (input: AddNoteInput): Promise<AddOperatorNoteResult> =>
       addOperatorCustomerNote(workspaceId, input),
     onSuccess: (result) => {
-      if (result.kind !== 'added') return;
+      // 서버가 날을 다시 고르라고 하면 화면이 가진 판이 낡은 것이다(밤새 연 탭). 다시 읽어 `잡혀 있던 날`로 바꾼다.
+      if (result.kind !== 'added') {
+        void client.invalidateQueries({
+          queryKey: operatorQueries.customerNotes(workspaceId).queryKey
+        });
+        return;
+      }
       write(result.response);
       onAdded();
     }

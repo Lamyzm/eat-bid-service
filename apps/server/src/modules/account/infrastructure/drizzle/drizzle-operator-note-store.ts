@@ -148,11 +148,15 @@ export class DrizzleOperatorNoteStore implements OperatorNoteStore {
     try {
       return await this.database.transaction(async (transaction) => {
         await transaction.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lockKey(input.target)}, 0))`);
-        const existing = rows<TargetRow>(await transaction.execute(sql`
-          select workspace_id::text as workspace_id, supplier_party_id::text as supplier_party_id
+        const existing = rows<TargetRow & { channel: string; body: string }>(await transaction.execute(sql`
+          select workspace_id::text as workspace_id, supplier_party_id::text as supplier_party_id, channel, body
             from app.operator_note where request_id = ${input.requestId}::uuid
         `))[0];
-        if (existing !== undefined) return sameTarget(targetOf(existing), input.target) ? { kind: "added" } : { kind: "request-conflict" };
+        // 같은 요청 번호는 같은 기록의 재전송일 때만 이미 남은 것으로 본다. 글이나 방법이 다르면 고친 내용을 조용히 버리게 되므로 거절한다.
+        if (existing !== undefined) {
+          const resent = sameTarget(targetOf(existing), input.target) && existing.channel === input.channel && existing.body === input.body;
+          return resent ? { kind: "added" } : { kind: "request-conflict" };
+        }
         const head = rows<{ found: boolean; next_contact_on: string | null }>(await transaction.execute(sql`
           select ${targetExists(input.target)} as found, ${currentFollowUp(input.target)} as next_contact_on
         `))[0];

@@ -140,8 +140,9 @@ export class OperatorNotes {
     AccountDependencyUnavailable | OperatorNoteTargetNotFound | OperatorFollowUpChoiceRequired | OperatorNoteRequestConflict
   > {
     const today = this.clock.now().toZonedDateTimeISO(KST).toPlainDate();
-    // 지난 날을 새 날로 고르는 것은 지금 값과 무관하게 틀렸다. 잠그기 전에 거른다.
-    if (input.followUp.kind === "set" && input.followUp.on.until(today).days > 0) {
+    // 오늘이나 지난 날을 새 날로 고르는 것은 지금 값과 무관하게 틀렸다 — 오늘로 다시 잡으면 오늘 잡힌 날을 `그대로` 둔 것과 같아
+    // 고르기 규칙을 비켜 간다. 잠그기 전에 거른다.
+    if (input.followUp.kind === "set" && input.followUp.on.until(today).days >= 0) {
       return Effect.fail(new OperatorFollowUpChoiceRequired());
     }
     return Effect.tryPromise({

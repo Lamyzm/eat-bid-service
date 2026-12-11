@@ -30,6 +30,7 @@ import { CHANNEL_TEXT } from '../utils/present-note';
 
 const CHANNELS: readonly OperatorNoteChannel[] = ['phone', 'message', 'memo'];
 const CHOOSE_FOLLOW_UP = '다시 연락할 날을 골라 주세요';
+const CHOOSE_CHANNEL = '연락 방법을 골라 주세요';
 
 const PICK_TEXT: Readonly<Record<FollowUpPick, string>> = {
   keep: '그대로',
@@ -54,8 +55,13 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
   const [chosen, setChosen] = useState<Temporal.PlainDate | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [missing, setMissing] = useState(false);
-  // 한 번 누른 남기기를 다시 보내도(느린 망) 한 줄이다. 남긴 뒤에만 새 번호를 쓴다.
+  const [channelMissing, setChannelMissing] = useState(false);
+  // 한 번 누른 남기기를 그대로 다시 보내도(느린 망) 한 줄이다. 무엇이든 고치면 다른 기록이므로 새 번호를 쓴다 — 같은 번호로 고친 글을
+  // 보내면 서버가 거절한다.
   const requestId = useRef(crypto.randomUUID());
+  const edited = () => {
+    requestId.current = crypto.randomUUID();
+  };
   const add = useAddCustomerNote(workspaceId, () => {
     requestId.current = crypto.randomUUID();
     setBody('');
@@ -66,7 +72,7 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
 
   const effectivePick = pick === undefined ? initialFollowUpPick(standing) : pick;
   const choice = followUpChoice(effectivePick, today, chosen);
-  const ready = channel !== null && body.trim() !== '';
+  const written = body.trim() !== '';
   const serverAsked = add.data?.kind === 'choose-follow-up';
   const askFollowUp = missing || serverAsked;
   const failed = add.isError;
@@ -83,7 +89,8 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
           : pickedDate(value, today, chosen);
     return {
       value,
-      label: PICK_TEXT[value],
+      // 잡힌 날이 없을 때 `그대로`는 무엇을 두는지 말하지 못한다. 결과(날을 잡지 않음)로 부른다.
+      label: value === 'keep' && standing.kind === 'none' ? '날 안 잡음' : PICK_TEXT[value],
       hint:
         date === undefined || date === null
           ? undefined
@@ -99,11 +106,10 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
       className='grid gap-3.5 px-3.5 pb-4'
       onSubmit={(event) => {
         event.preventDefault();
-        if (!ready || add.isPending) return;
-        if (choice === null) {
-          setMissing(true);
-          return;
-        }
+        if (!written || add.isPending) return;
+        setChannelMissing(channel === null);
+        setMissing(choice === null);
+        if (channel === null || choice === null) return;
         add.mutate({ requestId: requestId.current, channel, body: body.trim(), followUp: choice });
       }}
     >
@@ -115,8 +121,17 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
           labelledBy={`${id}-channel`}
           choices={CHANNELS.map((value) => ({ value, label: CHANNEL_TEXT[value] }))}
           value={channel}
-          onValueChange={setChannel}
+          onValueChange={(next) => {
+            setChannel(next);
+            edited();
+            setChannelMissing(false);
+          }}
         />
+        {channelMissing ? (
+          <p role='alert' className='text-label text-danger'>
+            {CHOOSE_CHANNEL}
+          </p>
+        ) : null}
       </div>
       <div className='grid gap-1.5'>
         <Label htmlFor={`${id}-body`} className='text-label text-ink-2'>
@@ -126,7 +141,10 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
           id={`${id}-body`}
           value={body}
           maxLength={maxOperatorNoteBodyLength}
-          onChange={(event) => setBody(event.target.value)}
+          onChange={(event) => {
+            setBody(event.target.value);
+            edited();
+          }}
           rows={2}
           placeholder='예: 값이 안 뜬다고 하심. 확장 로그인 계정이 다름'
         />
@@ -147,7 +165,9 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
             value={effectivePick}
             onValueChange={(next) => {
               setPick(next);
+              edited();
               setMissing(false);
+              add.reset();
               if (next === 'pick') setCalendarOpen(true);
             }}
           />
@@ -172,6 +192,7 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
                   initialMonth={tomorrow.toPlainYearMonth()}
                   onValueChange={(date) => {
                     setChosen(date);
+                    edited();
                     setMissing(false);
                     setCalendarOpen(false);
                   }}
@@ -191,7 +212,7 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
           type='submit'
           size='sm'
           loading={add.isPending}
-          disabled={!ready}
+          disabled={!written}
           aria-describedby={askFollowUp ? `${id}-follow-up-missing` : undefined}
         >
           남기기

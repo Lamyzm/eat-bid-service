@@ -80,8 +80,8 @@ DDL은 Drizzle이 권위다(AGENTS 10·19).
 | operationId(초안) | method·semantic path | 입력 | 출력 요지 |
 |---|---|---|---|
 | `listOperatorTasks` | GET `operator/tasks` | `kind`(없으면 전 종류), 쪽 | `groups[]`(kind, count, items[]) · `asOf`. 종류를 고르지 않으면 종류마다 50줄 |
-| `listOperatorCustomerNotes` · `listOperatorFirmNotes` | GET `operator/customers/{workspaceId}/notes` · `operator/firms/{supplierPartyId}/notes` | `includeRetracted` | 기록 줄(noteId, channel, body, nextContactOn?, writtenAt, writtenBy, retractedAt?) + 지금 다시 연락할 날 |
-| `addOperatorCustomerNote` · `addOperatorFirmNote` | POST 같은 경로 | channel(`phone`·`message`·`memo`), body(1~1,000자), nextContactOn(`keep` · `clear` · PlainDate), requestId. 지금 값이 오늘이거나 지났으면 서버가 `keep`과 오늘 이전 PlainDate를 400으로 거절한다(§1.3, 고르기를 화면에만 두지 않음) | 만든 줄 + 지금 다시 연락할 날 |
+| `listOperatorCustomerNotes` · `listOperatorFirmNotes` | GET `operator/customers/{workspaceId}/notes` · `operator/firms/{supplierPartyId}/notes` | 없음 | 기록 줄(noteId, channel, body, 바꾼 다시 연락할 날, writtenAt, writtenBy) + 가린 줄(글 없이 시각·처리자, 늘 따로) + 지금 다시 연락할 날(#695에서 `includeRetracted` 대신 가린 줄을 늘 따로 싣기로 함) |
+| `addOperatorCustomerNote` · `addOperatorFirmNote` | POST 같은 경로 | channel(`phone`·`message`·`memo`), body(1~1,000자), nextContactOn(`keep` · `clear` · PlainDate), requestId. 지금 값이 오늘이거나 지났으면 서버가 `keep`을 400으로 거절하고, 오늘이나 그 전 PlainDate는 언제나 400이다(§1.3, 고르기를 화면에만 두지 않음). 같은 requestId에 다른 대상·방법·글이 오면 409 | 만든 줄 + 지금 다시 연락할 날 |
 | `retractOperatorNote` | POST `operator/notes/{noteId}/retraction` | 없음 | 가린 줄 |
 | `setOperatorFirmDeclined` | PUT `operator/firms/{supplierPartyId}/declined` | declined(boolean), reason(켤 때 필수) | 지금 값 + 기록 |
 | `setOperatorFirmPhone` · `clearOperatorFirmPhone` | PUT · DELETE `operator/firms/{supplierPartyId}/phone` | phone(`phoneNumberInputSchema`, 고객 전화번호와 같은 계약) / 없음 | 지금 값 |

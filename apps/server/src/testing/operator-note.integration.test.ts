@@ -63,6 +63,8 @@ describe("운영자 연락 기록 PostgreSQL 경계", () => {
       // 같은 요청을 다시 보내도 한 줄이다.
       const again = await run(add(customer, 1, { kind: "set", on: Temporal.PlainDate.from("2026-12-12") }));
       expect(again.items).toHaveLength(1);
+      // 같은 요청 번호로 글을 고쳐 보내면 고친 글을 버리지 않고 거절한다.
+      expect(await failure(add(customer, 1, { kind: "keep" }, "고친 기록"))).toBeInstanceOf(OperatorNoteRequestConflict);
       // 미래 날이 잡힌 채로 `그대로`면 날도 줄도 바뀌지 않는다.
       const kept = await run(add(customer, 2, { kind: "keep" }));
       expect(kept.nextContactOn?.toString()).toBe("2026-12-12");
@@ -99,6 +101,8 @@ describe("운영자 연락 기록 PostgreSQL 경계", () => {
       // KST로 12-12가 되면 그날이 오늘이다. 그대로 남길 수 없고, 아무 줄도 남지 않는다.
       clock.set("2026-12-11T15:30:00Z");
       expect(await failure(add(3, { kind: "keep" }))).toBeInstanceOf(OperatorFollowUpChoiceRequired);
+      // 오늘로 다시 잡는 것도 그대로 두기와 같아 거절한다.
+      expect(await failure(add(3, { kind: "set", on: Temporal.PlainDate.from("2026-12-12") }))).toBeInstanceOf(OperatorFollowUpChoiceRequired);
       expect((await run(notes.read(target))).items).toHaveLength(1);
 
       const ended = await run(add(4, { kind: "clear" }));
