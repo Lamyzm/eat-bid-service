@@ -13,7 +13,7 @@ export type OpenHelp = (anchor: HelpAnchor) => void;
 
 /**
  * 상태 표지 한 장이다. 제목은 무슨 일, 둘째 줄들은 사전이 정한 사실, 단추는 할 일이다(state-words §1 원칙 4). 사전이 도움말 글을 이은 표지면
- * 맨 아래에 `도움말`을 둔다 — 값이 안 뜬 까닭을 사장님이 혼자 풀 수 있게 한다.
+ * 제목 바로 아래에 `도움말`을 둔다(시안 ⑩ "표지 옆 도움말") — 값이 안 뜬 까닭을 사장님이 혼자 풀 수 있게, 그 까닭을 말하는 제목에 붙인다.
  */
 export function stateCard(
   document: Document,
@@ -26,9 +26,9 @@ export function stateCard(
   const help = CUSTOMER_STATES[copy.code].help;
   return card(document, [
     heading,
+    help === undefined ? null : helpLink(document, help, options.openHelp),
     ...copy.detail.map((line) => element(document, 'p', { className: 'note', testId: 'panel-detail' }, [line])),
     ...(options.buttons ?? []),
-    help === undefined ? null : helpLink(document, help, options.openHelp),
   ]);
 }
 

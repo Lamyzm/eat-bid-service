@@ -126,6 +126,8 @@ main { display: flex; flex-direction: column; gap: 12px; }
 .reason { font-size: var(--t-value); font-weight: 800; line-height: 1.2; }
 /* 도움말은 할 일 단추와 다투지 않는 밑줄 글이다. 누를 자리는 44px로 둔다. */
 .help { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; min-height: 44px; font-size: var(--t-body); }
+/* 제목에 붙은 도움말은 누를 자리(44px)는 두되 제목과 사실 줄 사이가 벌어지지 않게 위아래 여백을 겹친다. */
+.empty .help { margin: -12px 0 -8px; }
 /* 이용권 만료 7일 안 칩은 넣기 단추 아래에 붙는다(시안 ⑩ 결정 C). 색만이 아니라 `N일 뒤 만료` 글로 뜻을 전한다. */
 .ending { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
 .chip.caution { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 8px; background: var(--eb-caution-weak); font-size: var(--t-label); font-weight: 700; color: var(--eb-ink-1); }
