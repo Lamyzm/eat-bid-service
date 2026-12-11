@@ -35,12 +35,15 @@ export function noteLabel(note: OperatorNote, today: Temporal.PlainDate): string
   return `${momentText(note.writtenAt, today)} ${CHANNEL_TEXT[note.channel]} 기록`;
 }
 
-/** 오른쪽 칸의 `마지막 연락`이다. 가장 최근 줄(숨기지 않은)이고, 없으면 null이다. */
+/**
+ * 오른쪽 칸의 `마지막 연락`이다. 숨기지 않은 줄 가운데 전화·문자·카톡으로 고객과 실제로 닿은 가장 최근 줄이고, 없으면 null이다.
+ * 메모는 운영자 혼자 적은 것이라 세지 않는다 — 세면 고객과 이야기하지 않은 날이 마지막 연락 날로 보인다.
+ */
 export function lastContactText(
   items: readonly OperatorNote[],
   today: Temporal.PlainDate
 ): string | null {
-  const last = items[0];
+  const last = items.find((note) => note.channel !== 'memo');
   if (last === undefined) return null;
   const day = Temporal.Instant.from(last.writtenAt).toZonedDateTimeISO('Asia/Seoul').toPlainDate();
   return `${dateText(day, today)} · ${CHANNEL_TEXT[last.channel]}`;

@@ -4,7 +4,7 @@
  */
 'use client';
 
-import type { Temporal } from '@eatbid/domain';
+import { Temporal } from '@eatbid/domain';
 import { customerStateCopy } from '@eatbid/state-words';
 import { useId, useRef, useState } from 'react';
 
@@ -38,8 +38,8 @@ const SAVE_FAILED = customerStateCopy('cell.save-failed').title;
 
 const PICK_TEXT: Readonly<Record<FollowUpPick, string>> = {
   keep: '그대로',
-  plus3: '+3일',
-  plus7: '+7일',
+  plus3: '3일 뒤',
+  plus7: '7일 뒤',
   pick: '날짜 선택',
   clear: '더 연락 안 함'
 };
@@ -169,7 +169,8 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
           다시 연락할 날
           {standing.kind === 'due' ? (
             <span className='ms-2 text-caution tabular-nums'>
-              예정일 {dateText(standing.on, today)}
+              {dateText(standing.on, today)}{' '}
+              {Temporal.PlainDate.compare(standing.on, today) === 0 ? '오늘' : '지남'}
             </span>
           ) : null}
         </span>

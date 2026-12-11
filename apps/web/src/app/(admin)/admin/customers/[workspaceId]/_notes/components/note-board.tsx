@@ -123,7 +123,7 @@ function ReadyBoard({
             aria-controls={showRetracted ? 'notes-retracted' : undefined}
             onClick={onToggleRetracted}
           >
-            숨긴 기록 {board.retracted.length}
+            숨긴 기록 {board.retracted.length}건
           </Button>
           {showRetracted ? (
             <ul id='notes-retracted' className='grid gap-1 pt-2'>

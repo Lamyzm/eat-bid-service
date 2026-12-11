@@ -49,7 +49,7 @@ export function NoteRow({ workspaceId, note, today, headingId }: NoteRowProps) {
         <p className='text-body break-words whitespace-pre-line'>{note.body}</p>
         {retract.isError ? (
           <p role='alert' className='text-label text-danger'>
-            숨기지 못했어요.
+            숨기지 못했어요
           </p>
         ) : null}
       </div>
