@@ -84,6 +84,17 @@ def _발견(
     return run_id
 
 
+def _기준(services: PipelineServices) -> datetime:
+    """이 시험의 첫 회차 시각이다. 공유 시험 DB에는 다른 시험이 남긴 실시간 회차가 있어, 직전 회차 판정이 그것을 집지 않게
+    이 시험의 회차를 모두 그보다 뒤에 둔다. 직전 회차는 시험이 직접 만든 회차만 되도록 한다."""
+    with services.connection.transaction(), services.connection.cursor() as cursor:
+        cursor.execute("select max(started_at) from ingest.run")
+        (latest,) = cursor.fetchone() or (None,)
+    if latest is None:
+        return T0
+    return max(T0, latest.replace(microsecond=0) + timedelta(minutes=1))
+
+
 def _처음_봄(services: PipelineServices) -> dict[str, tuple[object, ...]]:
     with services.connection.transaction(), services.connection.cursor() as cursor:
         cursor.execute(
@@ -96,16 +107,26 @@ def _처음_봄(services: PipelineServices) -> dict[str, tuple[object, ...]]:
 def test_처음_본_공고만_적고_직전_회차의_창_안이었는지를_입찰_시작일로_가른다(
     pipeline_services: PipelineServices,
 ) -> None:
-    today = _날짜(T0)
-    tomorrow = _날짜(T0, days=1)
+    base = _기준(pipeline_services)
+    yesterday = _날짜(base, days=-1)
+    today = _날짜(base)
+    tomorrow = _날짜(base, days=1)
+    # 직전 회차를 시험이 정한다. 어제 창만 읽었으므로 오늘 시작하는 공고는 줄 수 없었다.
+    zero = _발견(
+        pipeline_services,
+        round_number=8,
+        as_of=base,
+        end_date=yesterday,
+        body=_목록(1, (("9000", f"{yesterday}090000000"),)),
+    )
     first = _발견(
         pipeline_services,
         round_number=1,
-        as_of=T0,
+        as_of=base + timedelta(minutes=10),
         end_date=today,
         body=_목록(1, (("9001", f"{today}090000000"),)),
     )
-    later = T0 + timedelta(minutes=30)
+    later = base + timedelta(minutes=40)
     second = _발견(
         pipeline_services,
         round_number=2,
@@ -126,7 +147,7 @@ def test_처음_본_공고만_적고_직전_회차의_창_안이었는지를_입
     seen = _처음_봄(pipeline_services)
 
     # 이미 본 공고는 다음 회차가 덮지 않는다 — 첫 관측은 바뀌지 않는다.
-    assert seen["9001"][:3] == (first, None, None)
+    assert seen["9001"][:3] == (first, zero, False)
     assert seen["9002"][:3] == (second, first, True)
     assert seen["9003"][:3] == (second, first, False)
     assert seen["9002"][3] == later
@@ -135,18 +156,20 @@ def test_처음_본_공고만_적고_직전_회차의_창_안이었는지를_입
 def test_지연_view는_시작점_근거를_가르고_창_밖_공고는_시작점을_비운다(
     pipeline_services: PipelineServices,
 ) -> None:
-    today = _날짜(T0)
-    tomorrow = _날짜(T0, days=1)
-    _발견(pipeline_services, round_number=3, as_of=T0, end_date=today, body=_목록(1, (("9101", f"{today}090000000"),)))
+    base = _기준(pipeline_services)
+    today = _날짜(base)
+    tomorrow = _날짜(base, days=1)
+    # 9101은 입찰 시작이 비어 직전 회차 창 안이었는지 판정할 수 없다 — `unknown`이다.
+    _발견(pipeline_services, round_number=3, as_of=base, end_date=today, body=_목록(1, (("9101", ""),)))
     _발견(
         pipeline_services,
         round_number=4,
-        as_of=T0 + timedelta(minutes=10),
+        as_of=base + timedelta(minutes=10),
         end_date=tomorrow,
         body=_목록(
             3,
             (
-                ("9101", f"{today}090000000"),
+                ("9101", ""),
                 ("9102", f"{today}100000000"),
                 ("9103", f"{tomorrow}090000000"),
             ),
@@ -188,12 +211,13 @@ def test_e2e_SLO_기대는_아직_안_보인_공고를_지금까지의_지연으
 ) -> None:
     """끝을 모르는 공고를 표본에서 빼면 가장 늦은 공고가 사라진다. 그래서 아직 스냅숏에 없는 공고는 기준 시각까지를
     지연으로 센다(ADR 0115 결정 1)."""
-    today = _날짜(T0)
-    _발견(pipeline_services, round_number=6, as_of=T0, end_date=today, body=_목록(1, (("9301", f"{today}090000000"),)))
+    base = _기준(pipeline_services)
+    today = _날짜(base)
+    _발견(pipeline_services, round_number=6, as_of=base, end_date=today, body=_목록(1, (("9301", f"{today}090000000"),)))
     _발견(
         pipeline_services,
         round_number=7,
-        as_of=T0 + timedelta(minutes=2),
+        as_of=base + timedelta(minutes=2),
         end_date=today,
         body=_목록(2, (("9301", f"{today}090000000"), ("9302", f"{today}100000000"))),
     )
@@ -206,6 +230,6 @@ def test_e2e_SLO_기대는_아직_안_보인_공고를_지금까지의_지연으
             cursor.execute(slo.sql, {**slo.parameters, "at": at})
             return list(cursor.fetchall())
 
-    (row,) = _질의(T0 + timedelta(minutes=30))
+    (row,) = _질의(base + timedelta(minutes=30))
     assert int(row["samples"]) >= 1
     assert float(row["visible_p95_minutes"]) > 10
