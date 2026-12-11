@@ -22,7 +22,16 @@ import { transactionDatabase, type TransactionHandle } from "../../../../platfor
 import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
 import { activeMartBuildId, ORG_ROUND_SUMMARY } from "./drizzle-mart-build-reader";
 import { organizationLabelSql, supplierPartyLabelSql } from "./organization-label-sql";
-import { bidRateValue, bigintValue, moneyValue, observedBidRateValue, observedLabel } from "./postgres-row-values";
+import { eligibilityAreaCodeCte, eligibilityAreasLateral } from "./eligibility-area-sql";
+import {
+  bidRateValue,
+  bigintValue,
+  eligibilityAreaRecords,
+  moneyValue,
+  observedBidRateValue,
+  observedLabel,
+  type EligibilityAreaJson,
+} from "./postgres-row-values";
 
 type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
 
@@ -50,6 +59,9 @@ export type FactRow = Readonly<{
   award_rate: string | null;
   winner_party_id: string | bigint | null;
   winner_label: string | null;
+  source_roster_size: number | string;
+  /** 사업장 지역을 물을 때만 고른다. */
+  eligibility_areas?: readonly EligibilityAreaJson[] | null;
 }>;
 
 /** 단독입찰 처리 방법 체계다. 코드 뜻은 원천이 함께 준 라벨(`단독입찰 허용함`/`단독입찰 허용안함`)로 확인했다(docs/audit-source census). */
@@ -170,6 +182,8 @@ export function ledgerRoundsCte(
              -- 명단 블록을 관측하지 못한 revision은 줄 수가 null이다. 0곳과 모름을 가른다.
              revision.roster_submission_count is not null as roster_observed,
              roster.bidder_count, roster.lowest_valid_rate, roster.valid_supplier_count,
+             -- 원천이 말한 명단 크기다. 명단 줄이 0행인데 이 값이 있으면 명단을 받지 못한 공고다(PDR-0021, #733). 0은 모름이다.
+             coalesce(revision.source_roster_size, 0) as source_roster_size,
              solo_bid.code as solo_bid_code,
              award.supplier_party_id as award_supplier_party_id, award.awarded_rate as award_rate,
              ${winner.columns}
@@ -203,10 +217,15 @@ function ledgerFactsSql(
   window: AuctionLedgerWindow,
   supplierPartyIds: readonly bigint[],
   withWinner = false,
+  withEligibilityAreas = false,
 ): SQL {
   const parties = sql`${bigintArrayLiteral(supplierPartyIds)}::bigint[]`;
+  // 참가제한지역은 업체와 곱하기 전 회차마다 한 번 읽는다. 학교 화면의 회차는 지난 12달 수십 건이라 lateral로 충분하다.
+  const areaCte = withEligibilityAreas ? sql`${eligibilityAreaCodeCte()}, ` : sql``;
+  const areaJoin = withEligibilityAreas ? eligibilityAreasLateral(sql`rounds.auction_revision_id`, "round_area") : sql``;
+  const areaColumn = withEligibilityAreas ? sql`round_area.areas` : sql`null::json`;
   return sql`
-    with ${ledgerRoundsCte(selectedRounds, window, latestSoloBidLateral(), withWinner)}, own as (
+    with ${areaCte}${ledgerRoundsCte(selectedRounds, window, latestSoloBidLateral(), withWinner)}, own as (
       select bid.auction_revision_id, bid.supplier_party_id, count(*)::integer as bid_count,
              min(bid.bid_rate) filter (where ${usableRate(sql`bid`)}) as lowest_rate,
              min(bid.bid_rate) filter (where ${usableRate(sql`bid`)} and bid.bid_rate >= rounds.floor_rate) as lowest_valid_rate
@@ -227,8 +246,11 @@ function ledgerFactsSql(
            own.lowest_valid_rate::text as own_lowest_valid_rate,
            rounds.valid_supplier_count, rounds.solo_bid_code,
            rounds.award_supplier_party_id, rounds.award_rate::text as award_rate,
-           rounds.winner_party_id, rounds.winner_label
+           rounds.winner_party_id, rounds.winner_label,
+           rounds.source_roster_size,
+           ${areaColumn} as eligibility_areas
       from rounds
+      ${areaJoin}
       cross join unnest(${parties}) as party(supplier_party_id)
       left join own
         on own.auction_revision_id = rounds.auction_revision_id
@@ -259,13 +281,14 @@ export function auctionLedgerByOrganizationQuery(input: AuctionLedgerWindow & {
   readonly organizationId: bigint;
   readonly supplierPartyIds: readonly bigint[];
   readonly withWinner: boolean;
+  readonly withEligibilityAreas?: boolean;
 }): SQL {
   const selected = sql`(
       select * from mart.org_round_summary by_organization
        where by_organization.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
          and by_organization.organization_id = ${input.organizationId}::bigint
     ) summary`;
-  return ledgerFactsSql(selected, input, input.supplierPartyIds, input.withWinner);
+  return ledgerFactsSql(selected, input, input.supplierPartyIds, input.withWinner, input.withEligibilityAreas ?? false);
 }
 
 const count = (value: number | string) => Number(value);
@@ -276,8 +299,12 @@ function instant(value: PostgresTimestamp, column: string): Temporal.Instant {
   return parsed;
 }
 
-export function factOf(row: FactRow, withWinner = false): AuctionLedgerFactRecord {
-  return { ...roundFactOf(row, withWinner), supplierPartyId: bigintValue(row.supplier_party_id) };
+export function factOf(row: FactRow, withWinner = false, withEligibilityAreas = false): AuctionLedgerFactRecord {
+  return {
+    ...roundFactOf(row, withWinner),
+    supplierPartyId: bigintValue(row.supplier_party_id),
+    ...(withEligibilityAreas ? { eligibilityAreas: eligibilityAreaRecords(row.eligibility_areas ?? null) } : {}),
+  };
 }
 
 /**
@@ -300,6 +327,7 @@ export function roundFactOf(
     floorRate: bidRateValue(row.floor_rate),
     rosterObserved: row.roster_observed,
     bidderCount: count(row.bidder_count),
+    sourceRosterSize: count(row.source_roster_size),
     lowestValidRate: observedBidRateValue(row.lowest_valid_rate),
     ownBidCount: count(row.own_bid_count),
     ownLowestRate: observedBidRateValue(row.own_lowest_rate),
@@ -354,10 +382,12 @@ export class DrizzleAuctionLedgerReader implements AuctionLedgerReader {
       readonly organizationId: bigint;
       readonly supplierPartyIds: readonly bigint[];
       readonly withWinner: boolean;
+      readonly withEligibilityAreas?: boolean;
     },
   ): Promise<readonly AuctionLedgerFactRecord[]> {
     if (input.supplierPartyIds.length === 0) return [];
-    return (await rowsOf<FactRow>(snapshot, auctionLedgerByOrganizationQuery(input))).map((row) => factOf(row, input.withWinner));
+    return (await rowsOf<FactRow>(snapshot, auctionLedgerByOrganizationQuery(input)))
+      .map((row) => factOf(row, input.withWinner, input.withEligibilityAreas ?? false));
   }
 
   async organizationExists(snapshot: TransactionHandle, organizationId: bigint): Promise<boolean> {

@@ -86,6 +86,7 @@ export class CachedAuctionLedgerReader implements AuctionLedgerReader {
       readonly organizationId: bigint;
       readonly supplierPartyIds: readonly bigint[];
       readonly withWinner: boolean;
+      readonly withEligibilityAreas?: boolean;
     },
   ): Promise<readonly AuctionLedgerFactRecord[]> {
     return this.source.findByOrganization(snapshot, input);

@@ -13,6 +13,7 @@ import { GetAuctionLedger, type AuctionLedgerScope } from "../modules/procuremen
 import { kstMonth } from "../modules/procurement/domain/kst-month";
 import { CachedAuctionLedgerReader } from "../modules/procurement/infrastructure/caching/cached-auction-ledger-reader";
 import { DrizzleAuctionLedgerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-auction-ledger-reader";
+import { DrizzleBusinessAreaReader } from "../modules/procurement/infrastructure/drizzle/drizzle-business-area-reader";
 import { DrizzleLearnedPickReader } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
 import { DrizzleLearnedPickDesignationStore } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-designation-store";
 import { DrizzleNumberLinkStore } from "../modules/procurement/infrastructure/drizzle/drizzle-number-link-store";
@@ -161,6 +162,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         new DrizzleLearnedPickReader(database),
         valueFirms(),
         fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
+        new DrizzleBusinessAreaReader(database as unknown as AccountDatabase),
       );
       const read = (scope: AuctionLedgerScope) => Effect.runPromise(useCase.execute({ workspaceId: workspace.workspaceId, scope }));
       if (registered.kind !== "registered") throw new Error("픽스처 사업장 등록이 실패했다");
@@ -222,6 +224,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         new DrizzleLearnedPickReader(database),
         valueFirms(),
         fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
+        new DrizzleBusinessAreaReader(database as unknown as AccountDatabase),
       );
       const ledger = await Effect.runPromise(useCase.execute({
         workspaceId: workspace.workspaceId,
@@ -265,6 +268,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         new DrizzleLearnedPickReader(database),
         valueFirms(),
         fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
+        new DrizzleBusinessAreaReader(database as unknown as AccountDatabase),
       );
       const ledger = await Effect.runPromise(useCase.execute({
         workspaceId: workspace.workspaceId,
@@ -315,6 +319,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         new DrizzleLearnedPickReader(database),
         valueFirms(),
         fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
+        new DrizzleBusinessAreaReader(database as unknown as AccountDatabase),
       );
       const ledger = await Effect.runPromise(useCase.execute({
         workspaceId: workspace.workspaceId,
@@ -339,6 +344,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         new DrizzleLearnedPickReader(database),
         valueFirms(),
         fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
+        new DrizzleBusinessAreaReader(database as unknown as AccountDatabase),
       );
       const ledger = await Effect.runPromise(useCase.execute({
         workspaceId: workspace.workspaceId,

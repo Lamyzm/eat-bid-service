@@ -373,9 +373,11 @@ select (s.opened_at at time zone 'Asia/Seoul')::date d, s.auction_attempt_id, s.
 학교 기초금액과 참여의 변경 ①~③은 다음과 같다.
 - ① `include`를 홑값 리터럴에서 **목록**으로 바꾼다. 지금의 `include=winner`와 새 값을 함께 부르기 위해서다. 옛 web이 보내는 홑값도
   받는다(`getMyBidBoard` 방식).
-- ② `include=business-area`면 줄마다 `withinBusinessArea: boolean`을 싣는다. 판정 기준은 §8.3이다.
-- ③ `include=roster-source`면 `rosterRowCount: number`(명단 줄 수)와 `sourceRosterSize: number | null`(원천이 말한 명단 크기)을
-  싣는다. `sourceRosterSize`는 운영에서 null이 없고 0이 모름이므로 `number`(0 포함)로 둔다. 점의 참여 수와 `명단 대기` 판정은 화면 표시 모델이 §4.1 규칙으로 정한다. 장부의 `outcome`(유찰·모름 판정)은 바꾸지 않는다.
+- ② `include=business-area`면 줄마다 `withinBusinessArea: boolean`과 그 공고의 참가제한지역 `eligibilityAreas`(모르면 null)를,
+  머리에 사업장별 시군구 `businessAreas`를 싣는다. 판정 기준은 §8.3이다. 시군구가 빈 사업장의 줄은 서버가 모두 거짓으로 내므로,
+  화면은 머리 `businessAreas[].areas`가 비었는지를 먼저 보고 §4.1의 빈 상태(모두 찬 점, 지역 범례 없음)로 그린다.
+- ③ `include=roster-source`면 `sourceRosterSize: number`(원천이 말한 명단 크기)를 싣는다. 원천의 null(드묾)과 0을 모두 0으로 읽고
+  0은 모름이다. 명단 줄 수는 이미 있는 `bidderCount`와 같은 값이라 따로 싣지 않는다(#724 실측: 최근 revision에서 두 셈이 다른 건 0). 점의 참여 수와 `명단 대기` 판정은 화면 표시 모델이 §4.1 규칙으로 정한다. 장부의 `outcome`(유찰·모름 판정)은 바꾸지 않는다.
 
 지역 달별 참여에 쓰는 `include=within-area`는 줄마다 `withinArea: boolean`(그 공고의 참가제한지역 코드가 모두 고른 지역 안인지)을 싣는다.
 
@@ -393,12 +395,17 @@ select (s.opened_at at time zone 'Asia/Seoul')::date d, s.auction_attempt_id, s.
   - 다만 그 코드 중 **시도 전체 코드(끝 세 자리 `000`)는 뺀다.** 심화 분석 `submittedAreasQuery`가 시도 전체를 따로 가르는 규칙과 같다.
     빼지 않으면 사업장이 경남 전체 공고에 한 번이라도 넣었을 때 경남 전체 공고가 모두 찬 점이 되어 두 무리의 구분이 사라진다.
     실측으로 오뚜기축산의 지난 12달 코드는 김해시(716건), 경남 전체(12건), 부산 전체(2건), 양산시(2건)이고, 이 규칙이면 김해시·양산시가 남는다.
-  - BusinessAreaReader는 한 번만 넣은 코드도 사업장 지역에 넣는다(오뚜기의 양산 2건). 차트 판정에서 최소 건수를 둘지는 차례 3에서
-    실측으로 정한다. 최소 건수를 두면 그 수는 calculationVersion에 묶는다.
+  - BusinessAreaReader는 한 번만 넣은 코드도 사업장 지역에 넣는다(오뚜기의 양산 2건 — 둘 다 부산 전체·김해·양산이 함께 붙은
+    공고다). 차례 3(#724)은 거르지 않고 내며, 거름 규칙은 **열린 결정**이다. 재 본 두 후보는 모두 기각했다(표본 업체 285곳, #796).
+    - "제한지역이 그 코드 하나뿐인 공고에 넣은 시군구만": 시군구 여럿이 늘 함께 붙는 지역(광주 다섯 구, 경기)이 흔해 55%가 빈다.
+    - "단독 시군구가 있으면 그것만, 없으면 모두": 단독 공고가 한두 건인 업체가 하나로 좁혀져 묶음 공고가 밖이 된다(남양주 업체
+      "안" 238 → 1건). 0건과 1건 사이에서 판정이 뒤집힌다.
+    - 남은 후보는 판정 단위를 공고 제한지역 조합으로 바꾸는 것("넣은 적 있는 조합이면 안")인데, 함께 붙은 공고는 참여가 튄다는
+      §2.2 근거와 부딪혀 기획 결정이 먼저다. 김해 학교 화면은 어느 규칙이든 같다(김해·양산이 함께 붙은 공고 0건).
   - 시군구가 하나도 남지 않는 사업장은 §4.1의 빈 상태를 따른다.
   - 경남 전체 공고를 찬 점으로 올릴지는 사장님 확인 2다.
   - BusinessAreaReader 자체(넣을 공고의 지역 판정)는 바꾸지 않는다. 이 판정은 차트 표식에만 쓴다.
-- **`rosterRowCount`와 `sourceRosterSize`.** 각각 `core.auction_revision.roster_submission_count`, `source_roster_size`를 그대로 싣는다.
+- **`sourceRosterSize`.** `core.auction_revision.source_roster_size`를 싣는다(null은 0으로). 명단 줄 수는 `bidderCount`다.
   - 지금 장부의 `rosterObserved`(`roster_submission_count is not null`)는 운영 build 4908 전체 2,037,470건에서 null이 0건이라 늘 참이다.
     그래서 0행 공고가 `bidderCount=0`으로 나간다. 장부 주석의 "0곳과 모름을 가른다"는 실제로 되지 않는다.
   - 이 판정을 고치면 `auction-ledger-row.ts`의 outcome이 바뀌어 2026년에만 8,627건이 유찰에서 결과 모름으로 옮겨 가고, 결과·성적의

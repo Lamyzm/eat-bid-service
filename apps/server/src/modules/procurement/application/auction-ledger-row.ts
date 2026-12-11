@@ -22,6 +22,7 @@ import { LEARNED_PICK_FLOOR_RATE, learnedPickVersion } from "../domain/learned-p
 import { learnedFirmAt, type LedgerAccountFirms } from "../domain/learned-firm-history";
 import { multipleText } from "../domain/market-position-pick";
 import type { AccountPassPeriod, AuctionLedgerFactRecord } from "./auction-ledger-reader";
+import type { CodeReferenceRecord } from "./auction-reader";
 import type { LearnedPickLookup, LearnedPickModelRecord } from "./learned-pick-reader";
 
 /**
@@ -88,6 +89,13 @@ export interface AuctionLedgerRowRecord {
   readonly winner?: LedgerWinner | null;
   /** 이용권 전 값을 물었을 때만 있다. 이용권 안이거나 미리 낸 값이 없으면 null이다. */
   readonly beforePass?: LedgerBeforePass | null;
+  /** 명단 원천을 물었을 때만 있다. 원천이 말한 명단 크기이며 0은 모름이다. */
+  readonly sourceRosterSize?: number;
+  /** 사업장 지역을 물었을 때만 있다. 공고 제한지역(미관측이면 null)과 그것이 모두 사업장 시군구 안인지다. */
+  readonly businessArea?: {
+    readonly eligibilityAreas: readonly CodeReferenceRecord[] | null;
+    readonly within: boolean;
+  };
 }
 
 /** 소수점을 떼어 정수 계수로 만든다. 자리수가 scale보다 길면 던진다 — 조용히 자르면 비교가 틀린다. */

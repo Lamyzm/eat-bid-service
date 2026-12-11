@@ -9,6 +9,7 @@ import type { BidRate, Money, ObservedBidRate, Temporal } from "@eatbid/domain";
 
 import type { TransactionHandle } from "../../../platform/database/unit-of-work";
 import type { LearnedFirmDesignationPeriod } from "../domain/learned-firm-history";
+import type { CodeReferenceRecord } from "./auction-reader";
 
 /** 회차 하나 × 업체 하나의 개찰 사실이다. 판정 재료만 싣고 판정은 하지 않는다. */
 export interface AuctionLedgerFactRecord {
@@ -29,6 +30,8 @@ export interface AuctionLedgerFactRecord {
   readonly rosterObserved: boolean;
   /** 명단 줄 수다. */
   readonly bidderCount: number;
+  /** 원천이 말한 명단 크기다. 원천의 null(드묾)과 0을 모두 0으로 읽으므로 0은 "0곳"이 아니라 모름이다. */
+  readonly sourceRosterSize: number;
   /**
    * 하한 이상 투찰 중 가장 낮은 투찰률(예정가격 대비 %)이다. 하한율을 모르거나 하한 이상 투찰이 없으면 null이다. 금액 열이 아니라
    * 투찰률로 가린다 — 실격 투찰의 금액 열은 자리표시자다.
@@ -57,6 +60,11 @@ export interface AuctionLedgerFactRecord {
    * 못하므로 null이다. 이름은 그 업체의 가장 최근 명단 줄 라벨이다. 기관별 장부에 낙찰 업체를 물을 때만 읽고 그 밖에는 undefined다.
    */
   readonly winnerParty?: { readonly supplierPartyId: bigint; readonly label: string | null } | null;
+  /**
+   * 이 요약 revision의 참가제한지역 코드다. 관측하지 못했으면 null이다. 기관별 장부에 사업장 지역을 물을 때만 읽고 그 밖에는
+   * undefined다.
+   */
+  readonly eligibilityAreas?: readonly CodeReferenceRecord[] | null;
 }
 
 /**
@@ -91,6 +99,8 @@ export interface AuctionLedgerReader {
     readonly supplierPartyIds: readonly bigint[];
     /** 참이면 회차마다 낙찰 업체 후보(`winnerParty`)를 함께 읽는다. 명단을 한 번 더 훑으므로 학교 화면만 켠다. */
     readonly withWinner: boolean;
+    /** 참이면 회차마다 참가제한지역 코드(`eligibilityAreas`)를 함께 읽는다. 학교 '기초금액과 참여 업체' 그림만 켠다. */
+    readonly withEligibilityAreas?: boolean;
   }): Promise<readonly AuctionLedgerFactRecord[]>;
   organizationExists(snapshot: TransactionHandle, organizationId: bigint): Promise<boolean>;
   /** 워크스페이스의 살아 있는 이용권 기간 전부다. 시작 순이다 — 계정마다 몇 줄 안 된다. */

@@ -76,7 +76,7 @@ export function areaAnalysisFactsQuery(scope: AreaAnalysisScope): SQL {
            rounds.opened_at, rounds.organization_id, rounds.organization_label,
            rounds.display_bid_no, rounds.title, rounds.base_amount::text as base_amount,
            nullif(rounds.planned_amount, 0)::text as planned_amount, rounds.currency,
-           rounds.floor_rate::text as floor_rate, rounds.roster_observed, rounds.bidder_count,
+           rounds.floor_rate::text as floor_rate, rounds.roster_observed, rounds.bidder_count, rounds.source_roster_size,
            rounds.lowest_valid_rate::text as lowest_valid_rate,
            coalesce(bidders.bid_count, 0) as own_bid_count, bidders.lowest_rate::text as own_lowest_rate,
            bidders.lowest_valid_rate::text as own_lowest_valid_rate,

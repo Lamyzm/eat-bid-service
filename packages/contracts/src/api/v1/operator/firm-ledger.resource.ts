@@ -38,7 +38,10 @@ export const operatorFirmLedgerEatbidSchema = z.discriminatedUnion("state", [
 
 /** 업체가 넣은 공고만 싣으므로 넣은 값(`own`)은 늘 있다. 사업장이 없는 업체도 보므로 사업장 id가 없다. */
 export const operatorFirmLedgerRowSchema = auctionLedgerRowSchema
-  .omit({ businessId: true, own: true, eatbid: true, winner: true, beforePass: true })
+  .omit({
+    businessId: true, own: true, eatbid: true, winner: true, beforePass: true,
+    eligibilityAreas: true, withinBusinessArea: true, sourceRosterSize: true,
+  })
   .safeExtend({ own: auctionLedgerOwnBidSchema, eatbid: operatorFirmLedgerEatbidSchema })
   .meta({ id: "OperatorFirmLedgerRow" });
 

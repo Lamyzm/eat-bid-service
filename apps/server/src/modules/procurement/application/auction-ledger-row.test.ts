@@ -24,6 +24,7 @@ function fact(overrides: Partial<AuctionLedgerFactRecord> = {}): AuctionLedgerFa
     plannedAmount: money("990000.00"),
     floorRate: bidRate(canonicalDecimal("90.000", 3)),
     rosterObserved: true,
+    sourceRosterSize: 3,
     bidderCount: 3,
     lowestValidRate: rate("90.002"),
     ownBidCount: 2,

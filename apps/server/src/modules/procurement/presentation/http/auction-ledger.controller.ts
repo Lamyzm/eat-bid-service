@@ -88,7 +88,9 @@ export class AuctionLedgerController {
       kind: "organization",
       organizationId: BigInt(organizationId),
       months: organizationAuctionLedgerMonths,
-      withWinner: query.include === "winner",
+      withWinner: query.include?.includes("winner") ?? false,
+      withBusinessArea: query.include?.includes("business-area") ?? false,
+      withRosterSource: query.include?.includes("roster-source") ?? false,
     });
   }
 

@@ -2138,6 +2138,26 @@
         ],
         "type": "object"
       },
+      "AuctionLedgerBusinessArea": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/EligibilityArea"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "businessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "businessId",
+          "areas"
+        ],
+        "type": "object"
+      },
       "AuctionLedgerEatbid": {
         "oneOf": [
           {
@@ -2308,6 +2328,14 @@
           "eatbid": {
             "$ref": "#/components/schemas/AuctionLedgerEatbid"
           },
+          "eligibilityAreas": {
+            "items": {
+              "$ref": "#/components/schemas/EligibilityArea"
+            },
+            "maxItems": 200,
+            "nullable": true,
+            "type": "array"
+          },
           "floor": {
             "allOf": [
               {
@@ -2360,6 +2388,13 @@
             ],
             "nullable": true
           },
+          "sourceRosterSize": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ]
+          },
           "title": {
             "maxLength": 500,
             "minLength": 1,
@@ -2373,6 +2408,9 @@
               }
             ],
             "nullable": true
+          },
+          "withinBusinessArea": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -2433,6 +2471,13 @@
               "learnedValueBuild"
             ],
             "type": "object"
+          },
+          "businessAreas": {
+            "items": {
+              "$ref": "#/components/schemas/AuctionLedgerBusinessArea"
+            },
+            "maxItems": 50,
+            "type": "array"
           },
           "businesses": {
             "items": {
@@ -16759,10 +16804,17 @@
             "in": "query",
             "name": "include",
             "schema": {
-              "enum": [
-                "winner"
-              ],
-              "type": "string"
+              "items": {
+                "enum": [
+                  "winner",
+                  "business-area",
+                  "roster-source"
+                ],
+                "type": "string"
+              },
+              "maxItems": 3,
+              "minItems": 1,
+              "type": "array"
             }
           }
         ],

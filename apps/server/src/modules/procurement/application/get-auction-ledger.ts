@@ -16,6 +16,8 @@ import type { LedgerAccountFirms } from "../domain/learned-firm-history";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import { organizationId as toOrganizationId } from "../domain/organization-id";
 import type { AccountLearnedFirmReader } from "./account-learned-firm";
+import type { BusinessAreaReader } from "./business-area-reader";
+import type { CodeReferenceRecord } from "./auction-reader";
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
 import {
   AUCTION_LEDGER_CALCULATION_VERSION,
@@ -26,6 +28,8 @@ import {
   type AuctionLedgerRowRecord,
 } from "./auction-ledger-row";
 import { ProcurementDependencyUnavailable } from "./failures";
+import { businessAreaWindowOf } from "./get-my-bid-board";
+import { businessSigungu, withinBusinessArea } from "./ledger-business-area";
 import type { LearnedPickLookup, LearnedPickReader } from "./learned-pick-reader";
 import { OrganizationNotFound } from "./organization-not-found";
 
@@ -47,6 +51,10 @@ export type AuctionLedgerScope =
     readonly months: number;
     /** 참이면 줄마다 낙찰 업체를 싣는다(`include=winner`). */
     readonly withWinner: boolean;
+    /** 참이면 사업장 시군구와 줄마다 공고 제한지역·그 안 여부를 싣는다(`include=business-area`, PDR-0021 결정 1). */
+    readonly withBusinessArea?: boolean;
+    /** 참이면 줄마다 명단 줄 수와 원천 명단 크기를 싣는다(`include=roster-source`). */
+    readonly withRosterSource?: boolean;
   };
 
 export interface AuctionLedgerRecord {
@@ -57,6 +65,8 @@ export interface AuctionLedgerRecord {
   readonly learnedValueBuild: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null;
   readonly businesses: readonly { readonly registeredBusinessId: bigint; readonly linked: boolean }[];
   readonly rows: readonly AuctionLedgerRowRecord[];
+  /** 사업장 지역을 물었을 때만 있다. 원본 업체로 이어진 사업장마다 시도 전체를 뺀 시군구다. */
+  readonly businessAreas?: readonly { readonly registeredBusinessId: bigint; readonly areas: readonly CodeReferenceRecord[] }[];
 }
 
 /** 시작 달이 끝 달보다 늦거나 창이 상한을 넘는다. 입력 오류라 400이다. */
@@ -112,6 +122,7 @@ export class GetAuctionLedger {
     private readonly learned: LearnedPickReader,
     private readonly accounts: Pick<AccountLearnedFirmReader, "readForValues">,
     private readonly clock: Clock,
+    private readonly businessAreas: BusinessAreaReader,
   ) {}
 
   execute(input: { readonly workspaceId: bigint; readonly scope: AuctionLedgerScope }): Effect.Effect<AuctionLedgerRecord, AuctionLedgerFailure> {
@@ -132,7 +143,11 @@ export class GetAuctionLedger {
     };
     const read = await this.snapshot.run((handle) => this.readSnapshot(handle, input, range));
     const withBeforePass = input.scope.kind === "business" && input.scope.withBeforePass;
+    const withRosterSource = input.scope.kind === "organization" && input.scope.withRosterSource === true;
     const lookups = await this.lookups(read, withBeforePass);
+    // 사업장 지역은 넣을 공고 판정과 같은 reader·같은 창(지난 12달)으로 읽는다. 스냅샷 밖 읽기지만 지난 투찰에서 파생된 값이라 같은
+    // 요청 안에서 어긋날 일이 없다. 장부 줄이 없는 사업장(원본 업체 미연결)은 칸을 내지 않는다.
+    const sigunguByBusiness = await this.sigungu(input, read, asOf);
     const byParty = new Map<bigint, LinkedBusiness[]>();
     for (const business of read.linked) byParty.set(business.supplierPartyId, [...byParty.get(business.supplierPartyId) ?? [], business]);
     const rows = read.facts.flatMap((fact) => {
@@ -140,8 +155,20 @@ export class GetAuctionLedger {
       const lookup = lookups.byParty.get(fact.supplierPartyId)?.get(fact.auctionAttemptId);
       const eatbid = eatbidOf(fact, share === "inside-pass", lookup);
       const beforePass = withBeforePass ? beforePassOf(fact, share, lookup) : undefined;
-      return (byParty.get(fact.supplierPartyId) ?? [])
-        .map((business) => ledgerRow(fact, business.registeredBusinessId, eatbid, beforePass));
+      return (byParty.get(fact.supplierPartyId) ?? []).map((business) => {
+        const row = ledgerRow(fact, business.registeredBusinessId, eatbid, beforePass);
+        const sigungu = sigunguByBusiness?.get(business.registeredBusinessId);
+        return {
+          ...row,
+          ...(withRosterSource ? { sourceRosterSize: fact.sourceRosterSize } : {}),
+          ...(sigungu === undefined ? {} : {
+            businessArea: {
+              eligibilityAreas: fact.eligibilityAreas ?? null,
+              within: withinBusinessArea(fact.eligibilityAreas ?? null, sigungu),
+            },
+          }),
+        };
+      });
     });
     return {
       asOf,
@@ -151,7 +178,25 @@ export class GetAuctionLedger {
       learnedValueBuild: lookups.valueBuild,
       businesses: read.businesses,
       rows,
+      ...(sigunguByBusiness === null ? {} : {
+        businessAreas: [...sigunguByBusiness].map(([registeredBusinessId, areas]) => ({ registeredBusinessId, areas })),
+      }),
     };
+  }
+
+  /** 사업장 지역을 묻지 않았으면 null이다. 물었으면 원본 업체로 이어진 사업장마다 시군구 목록(비어 있을 수 있음)이다. */
+  private async sigungu(
+    input: { readonly workspaceId: bigint; readonly scope: AuctionLedgerScope },
+    read: SnapshotFacts,
+    asOf: Temporal.Instant,
+  ): Promise<ReadonlyMap<bigint, readonly CodeReferenceRecord[]> | null> {
+    if (input.scope.kind !== "organization" || input.scope.withBusinessArea !== true) return null;
+    const records = await this.businessAreas.read(input.workspaceId, businessAreaWindowOf(asOf));
+    const byBusiness = new Map(records.map((record) => [record.registeredBusinessId, record.areas]));
+    return new Map(read.linked.map((business) => [
+      business.registeredBusinessId,
+      businessSigungu(byBusiness.get(business.registeredBusinessId) ?? []),
+    ]));
   }
 
   private async readSnapshot(
@@ -199,6 +244,7 @@ export class GetAuctionLedger {
         organizationId: scope.organizationId,
         supplierPartyIds: parties,
         withWinner: scope.withWinner,
+        withEligibilityAreas: scope.withBusinessArea === true,
       });
     // 사업장은 오늘 값 판정과 같은 읽기(`readForValues`)로 읽는다 — 장부가 화면과 다른 업체를 "안"으로 세지 않게. 지정은 지금 것이
     // 아니라 이력 전부를 읽어 줄마다 그 시각의 값 받는 업체를 가린다.
