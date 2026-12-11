@@ -317,6 +317,7 @@ describe("첫 사업장 등록이 새 고객 사건을 같은 거래에서 남�
       await repository.revokeBusiness({
         workspaceId: account.workspace.workspaceId,
         registeredBusinessId: registered.business.registeredBusinessId,
+        actorPrincipalId: account.principalId,
       });
       await repository.registerBusiness({
         workspaceId: account.workspace.workspaceId,
@@ -426,17 +427,17 @@ describe("등록 사업자 회수", () => {
       const businessId = registered.business.registeredBusinessId;
 
       // 남의 워크스페이스는 회수할 수 없고, 그 시도는 등록을 건드리지 않는다.
-      expect(await repository.revokeBusiness({ workspaceId: rival.workspace.workspaceId, registeredBusinessId: businessId }))
+      expect(await repository.revokeBusiness({ workspaceId: rival.workspace.workspaceId, registeredBusinessId: businessId, actorPrincipalId: rival.principalId }))
         .toEqual({ kind: "forbidden" });
       expect(await repository.listBusinesses(mine.workspace.workspaceId)).toHaveLength(1);
 
-      const revoked = await repository.revokeBusiness({ workspaceId: mine.workspace.workspaceId, registeredBusinessId: businessId });
+      const revoked = await repository.revokeBusiness({ workspaceId: mine.workspace.workspaceId, registeredBusinessId: businessId, actorPrincipalId: mine.principalId });
       expect(revoked.kind).toBe("revoked");
       expect(await repository.listBusinesses(mine.workspace.workspaceId)).toHaveLength(0);
       // 이미 회수한 등록과 없는 등록은 같은 "찾을 수 없음"이다.
-      expect(await repository.revokeBusiness({ workspaceId: mine.workspace.workspaceId, registeredBusinessId: businessId }))
+      expect(await repository.revokeBusiness({ workspaceId: mine.workspace.workspaceId, registeredBusinessId: businessId, actorPrincipalId: mine.principalId }))
         .toEqual({ kind: "not-found" });
-      expect(await repository.revokeBusiness({ workspaceId: mine.workspace.workspaceId, registeredBusinessId: 9_999_999n }))
+      expect(await repository.revokeBusiness({ workspaceId: mine.workspace.workspaceId, registeredBusinessId: 9_999_999n, actorPrincipalId: mine.principalId }))
         .toEqual({ kind: "not-found" });
 
       // 유일성은 활성 등록에만 걸리므로 같은 번호를 다시 등록할 수 있다.

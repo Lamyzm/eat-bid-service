@@ -105,6 +105,7 @@ export class RevokeMyBusiness {
         try: () => this.repository.revokeBusiness({
           workspaceId: input.principal.workspace.workspaceId,
           registeredBusinessId: input.registeredBusinessId,
+          actorPrincipalId: input.principal.principalId,
         }),
         catch: (cause) => new AccountDependencyUnavailable(cause),
       })),

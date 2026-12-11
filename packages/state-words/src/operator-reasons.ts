@@ -86,7 +86,7 @@ export const OPERATOR_REASONS: Dictionary = Object.freeze({
   "area.unset": entry("area.unset", { label: "지역 정하지 않음", customer: state("business.checking", "business.checking-some"), operatorActions: ["지역 정하기"] }),
   "firm.ambiguous": entry("firm.ambiguous", { label: "eaT 업체가 둘", customer: state("business.checking"), operatorActions: ["업체 확정"] }),
   // 같은 번호가 두 고객에 있고 연결 계정을 정하기 전이다. 새로 등록한 쪽 줄에 뜬다(ADR 0089 결정 3).
-  "owner.undecided": entry("owner.undecided", { label: "같은 번호", detail: customer, customer: state("business.checking"), operatorActions: ["연결 계정 정하기"] }),
+  "owner.undecided": entry("owner.undecided", { label: "같은 사업자번호", detail: customer, customer: state("business.checking"), operatorActions: ["연결 계정 정하기"] }),
   "owner.other": entry("owner.other", { label: "연결 계정", detail: customer, customer: state("business.other-owner"), operatorActions: ["연결 바꾸기"] }),
   "auction.floor-88": entry("auction.floor-88", { label: "하한율 88% 공고", customer: state("value.not-offered"), operatorActions: [] }),
   "auction.not-collected": entry("auction.not-collected", { label: "공고 수집 전 · 마감 지남", customer: state("value.not-yet"), operatorActions: [] }),

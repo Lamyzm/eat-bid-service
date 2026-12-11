@@ -50,6 +50,8 @@ export type ChangeLocationResult =
 export interface RevokeBusinessInput {
   readonly workspaceId: bigint;
   readonly registeredBusinessId: bigint;
+  // 뺀 사람이다. 고객이 스스로 뺐는지 운영자가 뺐는지를 이력에서 가른다(ADR 0094 결정 4).
+  readonly actorPrincipalId: bigint;
 }
 
 export type RevokeBusinessResult =

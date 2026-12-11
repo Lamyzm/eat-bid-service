@@ -289,7 +289,7 @@ function summary(row: OperatorCustomerRow, history: AccountPassHistory | undefin
     businessCount: row.businessCount,
     sameNumberBusinessCount: row.sameNumberBusinessCount,
     noValueBusinessCount: live ? row.blockedBusinessCount : 0,
-    isNew: pass.state === "none",
+    isNew: row.isNew,
     pass,
     monthBidCount: row.monthBidCount,
   };
