@@ -123,7 +123,10 @@ export function baseRelativeOf(rate: string, plannedAmount: Money, baseAmount: M
   return baseRelativeBidRate(canonicalDecimal(decimalText(coefficient, 4), 4));
 }
 
-function valueOf(rate: string | null, fact: AuctionLedgerFactRecord): LedgerValue | null {
+/** 값 환산이 읽는 금액 칸이다. 회차 사실만 가진 조회(업체 칸 없음)도 같은 식을 쓰도록 업체 칸을 요구하지 않는다. */
+type LedgerAmounts = Pick<AuctionLedgerFactRecord, "baseAmount" | "plannedAmount">;
+
+function valueOf(rate: string | null, fact: LedgerAmounts): LedgerValue | null {
   if (rate === null || fact.plannedAmount === null) return null;
   const relative = baseRelativeOf(rate, fact.plannedAmount, fact.baseAmount);
   return relative === null ? null : { rate: relative, amount: ledgerAmount(fact.baseAmount, relative) };
@@ -145,7 +148,16 @@ function sameRate(left: string, right: string): boolean {
  *    낙찰로 세면 장부가 없는 낙찰을 만든다. 방법을 관측하지 못했으면(eat-v4 전 해석) 허용함이라 가정하지 않고 판정 불가로 둔다 —
  *    원천은 99.8%가 허용안함이라 "허용함"으로 메우는 쪽이 더 자주 틀린다.
  */
-function outcomeOf(fact: AuctionLedgerFactRecord): LedgerOutcome {
+/**
+ * 낙찰 판정이 읽는 회차 칸이다. 업체 칸이 없다 — 지도 낙찰 소식의 "안 넣은 공고"처럼 업체 축 없는 회차 사실(#445)도 결과 화면과 같은
+ * 판정을 받아야 같은 공고가 두 화면에서 다른 결과로 보이지 않는다(ADR 0106 결정 5).
+ */
+export type LedgerRoundOutcomeFacts = LedgerAmounts & Pick<
+  AuctionLedgerFactRecord,
+  "awardDecision" | "floorRate" | "rosterObserved" | "lowestValidRate" | "validSupplierCount" | "soloBid"
+>;
+
+export function roundOutcomeOf(fact: LedgerRoundOutcomeFacts): LedgerOutcome {
   if (fact.awardDecision !== null) return { state: "awarded", winning: valueOf(fact.awardDecision.awardedRate, fact) };
   if (fact.floorRate === null || !fact.rosterObserved) return { state: "undetermined" };
   if (fact.lowestValidRate === null) return { state: "failed" };
@@ -178,7 +190,10 @@ function ownOf(fact: AuctionLedgerFactRecord, outcome: LedgerOutcome): LedgerOwn
  * 낙찰 업체는 결과와 같은 길로 고른 후보(관측된 결정 우선, 없으면 하한 위 최저 하나)에서 읽고, 결과가 낙찰일 때만 낸다. 유찰·판정
  * 불가 공고에 하한 위 최저 업체를 적으면 장부가 없는 낙찰자를 만든다.
  */
-function winnerOf(fact: AuctionLedgerFactRecord, outcome: LedgerOutcome): LedgerWinner | null | undefined {
+export function roundWinnerOf(
+  fact: Pick<AuctionLedgerFactRecord, "winnerParty">,
+  outcome: LedgerOutcome,
+): LedgerWinner | null | undefined {
   if (fact.winnerParty === undefined) return undefined;
   if (outcome.state !== "awarded" || fact.winnerParty === null) return null;
   return { label: fact.winnerParty.label };
@@ -297,7 +312,7 @@ export type LedgerRowFacts = Omit<AuctionLedgerRowRecord, "registeredBusinessId"
 
 export function ledgerRowFacts(fact: AuctionLedgerFactRecord): LedgerRowFacts {
   const floorRate = fact.floorRate;
-  const outcome = outcomeOf(fact);
+  const outcome = roundOutcomeOf(fact);
   return {
     auctionAttemptId: fact.auctionAttemptId,
     openedAt: fact.openedAt,
@@ -322,7 +337,7 @@ export function ledgerRow(
   beforePass?: LedgerBeforePass | null,
 ): AuctionLedgerRowRecord {
   const facts = ledgerRowFacts(fact);
-  const winner = winnerOf(fact, facts.outcome);
+  const winner = roundWinnerOf(fact, facts.outcome);
   return {
     ...facts,
     registeredBusinessId,

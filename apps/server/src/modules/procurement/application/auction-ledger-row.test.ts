@@ -4,7 +4,17 @@ import { baseRelativeBidRate, bidRate, canonicalDecimal, krw, observedBidRate, T
 import { kstMonth } from "../domain/kst-month";
 import type { LedgerAccountFirms } from "../domain/learned-firm-history";
 import type { AccountPassPeriod, AuctionLedgerFactRecord } from "./auction-ledger-reader";
-import { baseRelativeOf, beforePassOf, eatbidOf, insidePass, ledgerAmount, ledgerRow } from "./auction-ledger-row";
+import {
+  baseRelativeOf,
+  beforePassOf,
+  eatbidOf,
+  insidePass,
+  ledgerAmount,
+  ledgerRow,
+  roundOutcomeOf,
+  roundWinnerOf,
+  type LedgerRoundOutcomeFacts,
+} from "./auction-ledger-row";
 import type { LearnedPickLookup } from "./learned-pick-reader";
 
 const money = (amount: string) => krw(canonicalDecimal(amount, 2));
@@ -161,6 +171,42 @@ describe("공고 장부 한 줄 판정", () => {
     expect(ledgerRow(fact({ winnerParty: null }), 3n, none).winner).toBeNull();
     // 하한 위 투찰이 없어 유찰이면 후보가 있어도 낙찰 업체가 없다.
     expect(ledgerRow(fact({ lowestValidRate: null, winnerParty: named }), 3n, none).winner).toBeNull();
+  });
+});
+
+describe("업체 칸 없는 회차 낙찰 판정", () => {
+  /** 업체 칸을 떼어 낸 회차 사실이다. 지도 낙찰 소식의 "안 넣은 공고"가 받는 모양이다(ADR 0106 결정 5). */
+  function roundOnly(record: AuctionLedgerFactRecord): LedgerRoundOutcomeFacts {
+    const { awardDecision, floorRate, rosterObserved, lowestValidRate, validSupplierCount, soloBid, baseAmount, plannedAmount } = record;
+    return { awardDecision, floorRate, rosterObserved, lowestValidRate, validSupplierCount, soloBid, baseAmount, plannedAmount };
+  }
+
+  test("업체 칸 없이도 장부 줄과 같은 결과를 낸다 — 관측 결정·하한 위 최저·단독입찰·명단 미관측·예정가격 모름", () => {
+    const none = { state: "none", reason: "not-computed" } as const;
+    const cases: readonly Partial<AuctionLedgerFactRecord>[] = [
+      {},
+      { awardDecision: { supplierPartyId: 7702n, awardedRate: rate("90.500") } },
+      { lowestValidRate: null },
+      { floorRate: null },
+      { rosterObserved: false, bidderCount: 0, lowestValidRate: null },
+      { validSupplierCount: 1, soloBid: "not-allowed" },
+      { validSupplierCount: 1, soloBid: "allowed" },
+      { validSupplierCount: 1, soloBid: null },
+      { plannedAmount: null },
+    ];
+    for (const overrides of cases) {
+      const record = fact(overrides);
+      expect(roundOutcomeOf(roundOnly(record))).toEqual(ledgerRow(record, 3n, none).outcome);
+    }
+  });
+
+  test("낙찰 업체는 결과가 낙찰일 때만 내고, 후보를 묻지 않았으면 없음이다", () => {
+    const named = { supplierPartyId: 7702n, label: "외부 업체" };
+    const awarded = roundOutcomeOf(roundOnly(fact()));
+    expect(roundWinnerOf({ winnerParty: named }, awarded)).toEqual({ label: "외부 업체" });
+    expect(roundWinnerOf({ winnerParty: null }, awarded)).toBeNull();
+    expect(roundWinnerOf({}, awarded)).toBeUndefined();
+    expect(roundWinnerOf({ winnerParty: named }, { state: "failed" })).toBeNull();
   });
 });
 
