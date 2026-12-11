@@ -23,3 +23,6 @@ export const EXTENSION_STORE_URL: string | null =
 
 /** 구글이 크롬을 내려받게 하는 공식 주소. 크롬이 아닌 PC 브라우저로 내 계정을 연 사람에게 준다(#659). */
 export const CHROME_DOWNLOAD_URL = 'https://www.google.com/chrome/';
+
+/** 공정거래위원회 사업자정보 공개 페이지. 뒤에 하이픈 없는 사업자등록번호를 붙인다(전자상거래법 제10조, #709). */
+export const FTC_BUSINESS_INFO_BASE = 'https://www.ftc.go.kr/bizCommPop.do?wrkr_no=';

@@ -1,6 +1,6 @@
 /**
- * @module 책임: 넣을 공고(#241 정본)가 폭과 사업장 수마다 첫 화면에 정해진 공고 줄 수를 들이고, 누를 수 있는 것이 마감일 칩과
- * 메뉴뿐이며, 사업장 이름을 자르거나 문서를 옆으로 밀지 않는지 검사한다. 이 route는 RSC가 서버에서 공고 한 장과 사업장 목록을
+ * @module 책임: 넣을 공고(#241 정본)가 폭과 사업장 수마다 첫 화면에 정해진 공고 줄 수를 들이고, 누를 수 있는 것이 마감일 칩·메뉴와
+ * 공고 상세로 가는 공고 줄뿐이며, 사업장 이름을 자르거나 문서를 옆으로 밀지 않는지 검사한다. 이 route는 RSC가 서버에서 공고 한 장과 사업장 목록을
  * 조회하므로 fixture 서버가 응답한다. 운영자·사업장 수는 세션 쿠키 값(`fixture-owner-N`)으로 고른다.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -115,7 +115,7 @@ test.describe('운영자 사업장 2곳', () => {
     await expect(page.getByText('장유고등학교')).toHaveCount(0);
   });
 
-  test('운영자 업체 막대 밖의 본문에서 누를 수 있는 것은 마감일 칩뿐이고 링크·복사 단추가 없다', async ({
+  test('운영자 업체 막대 밖의 본문에서 누를 수 있는 것은 마감일 칩과 공고 상세로 가는 공고 줄뿐이고 복사 단추가 없다', async ({
     page
   }) => {
     await openWork(page, 1366);
@@ -126,7 +126,12 @@ test.describe('운영자 사업장 2곳', () => {
     const tools = page.getByRole('group', { name: '업체 둘러보기' });
     await expect(tools.getByRole('button')).toHaveCount(2);
     await expect(screen.getByRole('button')).toHaveCount(5 + 2);
-    await expect(screen.getByRole('link')).toHaveCount(0);
+    // 공고 줄은 통째로 그 공고 상세로 가는 링크다(#820). 본문의 링크는 공고 줄뿐이다.
+    const rows = screen.locator('[data-slot="notice-row"]');
+    const rowCount = await rows.count();
+    expect(rowCount).toBeGreaterThan(0);
+    await expect(screen.getByRole('link')).toHaveCount(rowCount);
+    await expect(rows.first().getByRole('link')).toHaveAttribute('href', /^\/auctions\/\d+$/);
     await expect(screen.getByRole('textbox')).toHaveCount(0);
     // 본문 밖에서 누를 수 있는 것은 위 머리의 로고·메뉴(넣을 공고가 지금 화면)·계정뿐이다. 오른쪽 도구 줄은 없다.
     await expect(page.getByRole('button', { name: '계정 메뉴' })).toBeVisible();

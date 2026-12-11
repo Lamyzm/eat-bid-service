@@ -547,7 +547,7 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         # - 회차 시각은 CronWorkflow `eatbid-learned-pick-values`의 17:10·21:10 KST다. 회차가 mutex를 기다리고 계산할
         #   여유로 `grace`를 둔다. 그 workflow의 실행 상한(activeDeadlineSeconds 7200)과 같은 2시간이다 — 그보다
         #   늦으면 그 회차는 이미 실패로 끝났다.
-        # - 대상은 값 계산 대상 view(`app.learned_pick_value_target`, 이용권 계정의 값 받는 업체)다. 옛 업체별 스위치
+        # - 대상은 값 계산 대상 view(`app.learned_pick_value_target`, 이용권 계정에 등록된 업체 전부, #827)다. 옛 업체별 스위치
         #   (`app.learned_pick_enablement`)는 읽지 않는다 — 값은 이용권만으로 나가므로 스위치 줄이 없는 계정이 감시에서
         #   빠지면 안 된다(ADR 0090 결정 10, #628). view는 질의 시각으로 만들어 이력이 없으므로, 회차 시각에 대상이었는지는
         #   view의 `target_since`(그 줄을 바꿀 수 있는 사건 중 가장 늦은 시각)가 회차보다 이른지로 가늠한다.
