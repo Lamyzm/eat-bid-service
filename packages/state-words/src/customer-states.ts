@@ -64,8 +64,8 @@ export interface CustomerStateEntry<Code extends CustomerStateCode = CustomerSta
   readonly actions: readonly StateAction[];
   readonly lines: readonly StateExtraLine[];
   /**
-   * 표지 옆 `도움말` 링크가 갈 글이다. 값이 안 뜬 까닭을 고객이 스스로 풀 수 있는 표지(값·사업장·확장 연결)에만 둔다. 화면 고장·빈 목록 같은
-   * 표지는 도움말 글이 풀어 줄 것이 없어 두지 않는다(onboarding plan §6.2).
+   * 표지 옆 `도움말` 링크가 갈 글이다. 값이 안 뜬 까닭을 고객이 스스로 풀 수 있는 표지(값·사업장·확장 연결)에만 둔다. 화면 고장, 단추 하나로
+   * 풀리는 표지, 빈 목록에는 도움말 글이 풀어 줄 것이 없어 두지 않는다(onboarding plan §6.2, state-words §3.1 끝 목록).
    */
   readonly help?: HelpAnchor;
   readonly art: ArtKey;

@@ -144,7 +144,7 @@ describe("도움말 anchor", () => {
     expect(new Set([...listed].map((match) => match[1]))).toEqual(new Set(linked.map((state) => state.code)));
   });
 
-  test("값·사업장·확장 연결 표지는 모두 도움말로 잇고 화면 고장·빈 목록은 잇지 않는다", () => {
+  test("값·사업장·확장 연결 표지만 도움말로 잇는다(화면 고장·단추로 풀리는 표지·빈 목록·첫 공고 안내는 잇지 않는다)", () => {
     for (const state of Object.values(CUSTOMER_STATES)) {
       const solvable = /^(value|business|firm|eatbid|eat)\./u.test(state.code);
       expect(state.help !== undefined, state.code).toBe(solvable);

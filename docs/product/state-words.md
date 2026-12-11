@@ -112,7 +112,10 @@ interface StateEntry {
 - 429·5xx·시간 초과는 지금처럼 하나로 묶되, 오프라인(`navigator.onLine` 거짓)은 따로 가른다.
 - **도움말 anchor**(`help`, ADR 0096 결정 3, #700): 값이 안 뜬 까닭을 고객이 스스로 풀 수 있는 표지에만 공개 도움말 `/help`의 글 하나를 잇는다.
   anchor 이름은 표지 코드의 점을 하이픈으로 바꾼 것(`value.not-offered` → `/help#value-not-offered`)이고 글 제목은 표지 글 그대로다.
-  web 표지와 확장 패널이 같은 이름으로 링크하고 `/help`가 같은 이름으로 글 id를 단다. 화면 고장·빈 목록·칸 표지는 글이 풀어 줄 것이 없어 잇지 않는다.
+  제목이 사실에 따라 바뀌는 두 표지는 고정 제목을 `/help`(#706)가 정한다(`value.pass-ending`은 ui-words의 `만료 7일 전`).
+  web 표지와 확장 패널이 같은 이름으로 링크하고 `/help`가 같은 이름으로 글 id를 단다. 잇지 않는 표지는 셋이다: 화면 고장·불러오기(`page.*`·`cell.*`·
+  `block.read-failed`·`loading`), 단추 하나로 풀리는 표지(`block.forbidden`의 `다른 계정으로 로그인`·`block.no-business`의 `사업장 등록`),
+  값이 이미 뜬 안내(`school.first-auction`)·빈 목록(`block.empty.*`).
   잇는 표지: `value.pass-waiting` · `value.pass-ended` · `value.pass-ending` · `value.not-yet` · `value.not-offered` · `business.checking` ·
   `business.checking-some` · `business.other-owner` · `business.unregistered` · `firm.unobserved` · `eatbid.sign-in` · `eatbid.setup` ·
   `eatbid.forbidden` · `eat.sign-in` · `eat.open-detail`.
