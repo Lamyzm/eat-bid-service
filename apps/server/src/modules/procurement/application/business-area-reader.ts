@@ -20,11 +20,6 @@ export interface BusinessAreaRecord {
   readonly source: BusinessAreaSource;
   /** `unset`이면 비어 있다. 코드 순이다. */
   readonly areas: readonly CodeReferenceRecord[];
-  /**
-   * `past-bids`일 때 `areas` 가운데 참가제한지역이 그 코드 하나뿐인 공고에 넣은 적이 있는 코드다. 넣을 공고 판정은 쓰지 않고, 학교
-   * 그림의 "내 시군구"만 쓴다(`ledger-business-area.ts`). 여러 지역이 함께 붙은 공고에 넣었다고 그 지역 전부가 내 시장은 아니다.
-   */
-  readonly soleAreaIds?: readonly bigint[];
 }
 
 /** 지난 투찰을 세는 개찰 시각 창이다. 양끝은 use case가 주입된 clock으로 정한다(AGENTS 17). */

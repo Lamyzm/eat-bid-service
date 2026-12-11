@@ -18,7 +18,6 @@ type AreaRow = Readonly<{
   registered_business_id: string;
   bid_areas: readonly EligibilityAreaJson[] | null;
   operator_areas: readonly EligibilityAreaJson[] | null;
-  sole_area_ids: readonly string[] | null;
 }>;
 
 const areaJson = sql`json_agg(json_build_object(
@@ -58,28 +57,17 @@ export function businessAreaQuery(
         join core.auction_revision revision on revision.auction_attempt_id = own.auction_attempt_id
        order by own.registered_business_id, own.auction_attempt_id, ${latestRevisionOrder("revision")}
     ), bid_area as (
-      -- sole: 그 개정본의 참가제한지역이 이 코드 하나뿐이다. 학교 그림의 "내 시군구"는 이런 공고에서 나온 코드만 쓴다.
-      select round.registered_business_id, link.code_value_id, bool_or(area_count.n = 1) as sole
+      select distinct round.registered_business_id, link.code_value_id
         from round
         join core.auction_revision_code_value link
           on link.auction_revision_id = round.auction_revision_id
          and link.role = ${ELIGIBILITY_AREA_ROLE}
-        cross join lateral (
-          select count(*) as n
-            from core.auction_revision_code_value other
-           where other.auction_revision_id = round.auction_revision_id
-             and other.role = ${ELIGIBILITY_AREA_ROLE}
-        ) area_count
-       group by round.registered_business_id, link.code_value_id
     )
     select business.registered_business_id::text as registered_business_id,
            (select ${areaJson}
               from bid_area
               join eligibility_area_code code on code.code_value_id = bid_area.code_value_id
              where bid_area.registered_business_id = business.registered_business_id) as bid_areas,
-           (select array_agg(bid_area.code_value_id::text order by bid_area.code_value_id)
-              from bid_area
-             where bid_area.registered_business_id = business.registered_business_id and bid_area.sole) as sole_area_ids,
            (select ${areaJson}
               from app.registered_business_eligibility_area chosen
               join eligibility_area_code code on code.code_value_id = chosen.eligibility_area_code_value_id
@@ -104,12 +92,7 @@ export class DrizzleBusinessAreaReader implements BusinessAreaReader {
       const row = byBusiness.get(business.registeredBusinessId);
       const bidAreas = eligibilityAreaRecords(row?.bid_areas ?? null);
       if (bidAreas !== null && bidAreas.length > 0) {
-        return {
-          registeredBusinessId: business.registeredBusinessId,
-          source: "past-bids",
-          areas: bidAreas,
-          soleAreaIds: (row?.sole_area_ids ?? []).map((id) => bigintValue(id)),
-        };
+        return { registeredBusinessId: business.registeredBusinessId, source: "past-bids", areas: bidAreas };
       }
       const operatorAreas = eligibilityAreaRecords(row?.operator_areas ?? null);
       if (operatorAreas !== null && operatorAreas.length > 0) {

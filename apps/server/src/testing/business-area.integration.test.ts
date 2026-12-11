@@ -20,14 +20,12 @@ import {
 const KIMHAE = 4901n;
 const GYEONGNAM_ALL = 4902n;
 const BUSAN = 4903n;
-const YANGSAN = 4904n;
 /** 참가제한지역이 아닌 체계의 코드다. 운영자 줄에 잘못 들어가도 지역으로 읽히면 안 된다(AGENTS 6). */
 const OTHER_SCHEME_CODE = 4911n;
 
 /**
  * 가나식품(7701)은 8101·8104·8105·8106·8108·8109에 넣었다. 8101의 옛 개정본 9101은 경남 전체 제한이었지만 최신 개정본 9111은
- * 김해시라 옛 지역은 세지 않는다. 8106은 김해시와 양산시가 함께 붙은 공고라 양산시는 단독 지역 공고에 넣은 코드가 아니다(#724).
- * 남(7702)만 넣은 8102·8107은 부산 제한이다. 8108은 제한지역이 관측되지 않았다.
+ * 김해시라 옛 지역은 세지 않는다. 남(7702)만 넣은 8102·8107은 부산 제한이다. 8108은 제한지역이 관측되지 않았다.
  */
 async function placeAreas(owner: ReturnType<typeof postgres>): Promise<void> {
   await owner.unsafe(`
@@ -35,17 +33,16 @@ async function placeAreas(owner: ReturnType<typeof postgres>): Promise<void> {
     overriding system value values (4900, 'eat:eligibility-area', 'eat', 'immutable', 'open'),
                                    (4910, 'eat:auction-location-sido', 'eat', 'immutable', 'open');
     insert into core.code_value (code_value_id, code_scheme_id, code)
-    overriding system value values (${KIMHAE}, 4900, '15653'), (${GYEONGNAM_ALL}, 4900, '15000'), (${BUSAN}, 4900, '02000'), (${YANGSAN}, 4900, '15659'),
+    overriding system value values (${KIMHAE}, 4900, '15653'), (${GYEONGNAM_ALL}, 4900, '15000'), (${BUSAN}, 4900, '02000'),
                                    (${OTHER_SCHEME_CODE}, 4910, '15653');
     insert into core.code_label_observation (code_value_id, label, language, observed_at, observation_id)
     values (${KIMHAE}, '경남/김해시', 'und', '2026-09-05T00:00:00Z', 6101),
            (${GYEONGNAM_ALL}, '경남/전체', 'und', '2026-09-05T00:00:00Z', 6101),
-           (${BUSAN}, '부산/전체', 'und', '2026-09-05T00:00:00Z', 6101),
-           (${YANGSAN}, '경남/양산시', 'und', '2026-09-05T00:00:00Z', 6101);
+           (${BUSAN}, '부산/전체', 'und', '2026-09-05T00:00:00Z', 6101);
     insert into core.auction_revision_code_value (auction_revision_id, code_value_id, role)
     values (9101, ${GYEONGNAM_ALL}, 'eligibility_area'), (9111, ${KIMHAE}, 'eligibility_area'),
            (9104, ${KIMHAE}, 'eligibility_area'), (9105, ${KIMHAE}, 'eligibility_area'),
-           (9106, ${KIMHAE}, 'eligibility_area'), (9106, ${YANGSAN}, 'eligibility_area'), (9109, ${KIMHAE}, 'eligibility_area'),
+           (9106, ${KIMHAE}, 'eligibility_area'), (9109, ${KIMHAE}, 'eligibility_area'),
            (9102, ${BUSAN}, 'eligibility_area'), (9107, ${BUSAN}, 'eligibility_area');
   `);
 }
@@ -63,7 +60,6 @@ const lastYear: BusinessAreaWindow = {
 };
 
 const kimhae = { codeValueId: KIMHAE, code: "15653", scheme: "eat:eligibility-area", label: "경남/김해시" };
-const yangsan = { codeValueId: YANGSAN, code: "15659", scheme: "eat:eligibility-area", label: "경남/양산시" };
 
 describe("사업장 지역 PostgreSQL 조회(#419)", () => {
   test("김해 사업장은 지난 투찰의 김해시 코드 하나만 받고, 지난 투찰이 없으면 운영자 지역, 둘 다 없으면 정하지 않는다", async () => {
@@ -89,8 +85,7 @@ describe("사업장 지역 PostgreSQL 조회(#419)", () => {
 
       const reader = new DrizzleBusinessAreaReader(drizzle({ client: api }) as unknown as AccountDatabase);
       expect(await reader.read(workspaceId, lastYear)).toEqual([
-        // 넣을 공고 지역은 함께 붙은 양산시까지 받고, 단독 지역 공고에 넣은 코드는 김해시뿐이다.
-        { registeredBusinessId: id(mine), source: "past-bids", areas: [kimhae, yangsan], soleAreaIds: [KIMHAE] },
+        { registeredBusinessId: id(mine), source: "past-bids", areas: [kimhae] },
         { registeredBusinessId: id(unobserved), source: "operator", areas: [kimhae] },
         // 번호가 업체 둘을 가리키면 어느 쪽의 투찰로도 지역을 정하지 않는다.
         { registeredBusinessId: id(conflicted), source: "unset", areas: [] },
