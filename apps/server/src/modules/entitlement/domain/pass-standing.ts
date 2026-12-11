@@ -7,7 +7,7 @@
  */
 import { Temporal } from "@eatbid/domain";
 
-import { kstDateOf } from "./account-pass-period";
+import { covers, kstDateOf } from "./account-pass-period";
 
 const KST = "Asia/Seoul";
 
@@ -38,6 +38,10 @@ function expiryDateOf(endsAt: Temporal.Instant): Temporal.PlainDate {
  * 지금을 품는 줄이 없으면 이미 끝난 줄이 있을 때 `ended`(그 가운데 가장 늦은 끝), 없으면 `none`이다. 아직 시작하지 않은 줄만 있는
  * 계정도 지금 값을 받지 못하므로 `none`이다.
  *
+ * 운영 고객 목록은 줄들의 `max(끝)`을 쓴다. 정상 흐름(연장은 살아 있는 마지막 끝에서 잇고, 취소는 마지막 줄만, 해지는 빈 줄)에서는
+ * 틈 있는 줄·미래 줄만 있는 계정이 생기지 않아 두 답이 같다. 옮겨 온 줄(ADR 0089 결정 8)에 틈이 있으면 여기는 "지금 값을 받는가"를
+ * 따른다 — 고객 화면이 값 판정과 어긋나지 않는 쪽을 고른다.
+ *
  * `endingSoon`은 끝이 지금부터 KST 달력으로 `endingSoonDays`일 뒤 안쪽(같거나 이른)인가다. 운영 고객 목록의 `ending` 판정과 같은
  * 식이라 고객 화면과 운영 화면의 `만료 7일 전`이 어긋나지 않는다.
  */
@@ -47,7 +51,7 @@ export function passStanding(
   endingSoonDays: number,
 ): PassStanding {
   const counted = periods.filter((period) => isBefore(period.startsAt, period.endsAt));
-  const holding = counted.filter((period) => !isBefore(now, period.startsAt) && isBefore(now, period.endsAt));
+  const holding = counted.filter((period) => covers({ ...period, at: now }));
   if (holding.length > 0) {
     let endsAt = holding[0]!.endsAt;
     for (const period of holding) if (isBefore(endsAt, period.endsAt)) endsAt = period.endsAt;

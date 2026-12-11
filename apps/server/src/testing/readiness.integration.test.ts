@@ -13,6 +13,9 @@ import {
   DrizzleBusinessEatObservationStore,
   type BusinessEatObservationDatabase,
 } from "../modules/procurement/infrastructure/drizzle/drizzle-business-eat-observation-store";
+import { passStanding } from "../modules/entitlement/domain/pass-standing";
+import { DrizzleAccountPassStore } from "../modules/entitlement/infrastructure/drizzle/drizzle-account-pass-store";
+import type { SeatAssignmentDatabase } from "../modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
 import { withAccountDatabase } from "../../fixtures/account.fixture";
 
 const at = (text: string) => Temporal.Instant.from(text);
@@ -89,6 +92,32 @@ describe("고객 준비 상태 PostgreSQL 경계", () => {
       const facts = await new DrizzleReadinessReader(drizzle({ client: api }) as unknown as AccountDatabase)
         .read(fresh.workspace.workspaceId);
       expect(facts).toEqual({ businesses: [], passes: [] });
+    });
+  }, 300_000);
+
+  test("준비 상태의 이용 중 판정은 값 판정(holdsActivePass)과 같은 시각에 같은 답이다", async () => {
+    await withAccountDatabase(async ({ api, owner }) => {
+      const account = new DrizzleAccountRepository(drizzle({ client: api }) as unknown as AccountDatabase);
+      const who = await account.initializeAccount({ subject: "readiness-4", workspaceName: "이어 붙인 계정" });
+      const workspaceId = who.workspace.workspaceId;
+      // 이어 붙인 두 줄, 해지로 비운 줄, 틈 뒤의 줄이다.
+      await owner.unsafe(`
+        insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_by_principal_id, created_at)
+        values (${workspaceId}, '2026-11-30T15:00:00Z', '2026-12-14T15:00:00Z', 'payment', ${who.principalId}, now()),
+               (${workspaceId}, '2026-12-14T15:00:00Z', '2027-01-14T15:00:00Z', 'payment', ${who.principalId}, now()),
+               (${workspaceId}, '2027-01-20T15:00:00Z', '2027-01-20T15:00:00Z', 'payment', ${who.principalId}, now()),
+               (${workspaceId}, '2027-02-01T15:00:00Z', '2027-03-01T15:00:00Z', 'payment', ${who.principalId}, now())
+      `);
+      const facts = await new DrizzleReadinessReader(drizzle({ client: api }) as unknown as AccountDatabase).read(workspaceId);
+      const valuePath = new DrizzleAccountPassStore(drizzle({ client: api }) as unknown as SeatAssignmentDatabase);
+      for (const moment of [
+        "2026-11-30T14:59:59Z", "2026-11-30T15:00:00Z", "2026-12-14T14:59:59Z", "2026-12-14T15:00:00Z",
+        "2027-01-14T14:59:59Z", "2027-01-14T15:00:00Z", "2027-01-20T15:00:00Z", "2027-02-01T15:00:00Z", "2027-03-01T15:00:00Z",
+      ]) {
+        const now = at(moment);
+        const active = passStanding(facts.passes, now, 7).kind === "active";
+        expect(active, moment).toBe(await valuePath.holdsActivePass({ workspaceId, at: now }));
+      }
     });
   }, 300_000);
 });

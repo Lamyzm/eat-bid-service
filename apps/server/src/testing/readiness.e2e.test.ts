@@ -97,6 +97,7 @@ describe("고객 준비 상태 HTTP 경계", () => {
     await withServer({ readinessReader: failing }, async (server) => {
       const response = await request(server).get(path);
       expect(response.status).toBe(503);
+      expect(response.body.code).toBe("DEPENDENCY_UNAVAILABLE");
       expect(response.body.businesses).toBeUndefined();
     });
   });

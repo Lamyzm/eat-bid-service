@@ -125,7 +125,8 @@ function serverOwnedOperations(root, files) {
         && node.initializer.expression.text === "defineOperation"
         && literalText(objectProperty(node.initializer.arguments[0], "implementationOwner")) === "server") {
         const operationId = literalText(objectProperty(node.initializer.arguments[0], "operationId")) ?? node.name.text;
-        operations.set(node.name.text, { file, operationId });
+        // key는 operationId다. 속성 이름은 계약 파일끼리 겹칠 수 있어 하나가 덮여 사라진다.
+        operations.set(operationId, { file, name: node.name.text });
       }
       ts.forEachChild(node, visit);
     };
@@ -168,7 +169,9 @@ export function inspectHttpOperationBoundaries({ repoRoot }) {
     const decoratorNames = nestDecoratorNames(sourceFile);
     const inServer = relative.startsWith("apps/server/src/");
     const visit = (node) => {
-      if (inServer && ts.isPropertyAccessExpression(node)) serverReadNames.add(node.name.text);
+      // 받는 쪽이 `…Operations` 이름일 때만 센다. `find`·`live`처럼 배열·일반 객체 속성과 겹치는 이름을 handler로 오인하지 않게 한다.
+      if (inServer && ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)
+        && /Operations$/u.test(node.expression.text)) serverReadNames.add(node.name.text);
       const text = literalText(node);
       if (text?.startsWith("/api/v") && /^\/api\/v[1-9][0-9]*(?:\/|$)/.test(text)) {
         add(findings, root, file, "canonical-api-literal", "canonical /api/vN 경로는 operation semantic definition에서만 파생해야 합니다.");
@@ -189,7 +192,7 @@ export function inspectHttpOperationBoundaries({ repoRoot }) {
     add(findings, root, path.join(root, `${directory}/route.ts`), "web-operation-without-handler",
       `${operationId} operation이 web 소유인데 대응하는 route handler가 없습니다.`);
   }
-  for (const [name, { file, operationId }] of serverOperations) {
+  for (const [operationId, { file, name }] of serverOperations) {
     if (serverReadNames.has(name)) continue;
     add(findings, root, file, "server-operation-without-handler",
       `${operationId} operation이 server 소유인데 Server source가 이 descriptor(${name})를 읽지 않습니다. controller handler를 같은 변경에서 더하세요.`);

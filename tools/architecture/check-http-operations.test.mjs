@@ -174,3 +174,15 @@ test("시험 파일만 descriptor를 읽으면 handler로 치지 않는다", () 
   });
   assert.deepEqual(findings.map((finding) => finding.rule), ["server-operation-without-handler"]);
 });
+
+test("배열 `.find`처럼 operations 객체가 아닌 곳의 같은 이름은 handler로 치지 않는다", () => {
+  const findings = inspect({
+    "packages/contracts/src/api/v1/auctions/operations.ts": [
+      "export const auctionV1Operations = {",
+      "  find: defineOperation({ implementationOwner: 'server', operationId: 'findAuction' }),",
+      "};",
+    ].join("\n"),
+    "apps/server/src/auction/reader.ts": "export const first = (rows) => rows.find((row) => row.id === 1n);\n",
+  });
+  assert.deepEqual(findings.map((finding) => finding.rule), ["server-operation-without-handler"]);
+});

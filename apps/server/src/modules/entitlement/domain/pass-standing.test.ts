@@ -58,4 +58,25 @@ describe("이용권 상태 판정", () => {
   test("아직 시작하지 않은 줄만 있으면 지금 값을 받지 못하므로 받은 적 없음이다", () => {
     expect(passStanding([period("2026-12-20", "2027-01-20")], NOW, 7)).toEqual({ kind: "none" });
   });
+
+  test("겹쳐 이어지는 줄도 사슬로 따라가고 줄 순서와 상관없이 같은 답이다", () => {
+    const periods = [period("2026-12-01", "2026-12-20"), period("2026-12-15", "2027-01-15"), period("2027-01-10", "2027-02-10")];
+    const forward = passStanding(periods, NOW, 7);
+    const backward = passStanding([...periods].reverse(), NOW, 7);
+    expect(forward.kind === "active" && forward.expiresOn.toString()).toBe("2027-02-09");
+    expect(backward).toEqual(forward);
+  });
+
+  test("끝난 줄과 아직 시작하지 않은 줄이 함께 있으면 지금은 만료다", () => {
+    const standing = passStanding([period("2026-11-01", "2026-12-01"), period("2026-12-20", "2027-01-20")], NOW, 7);
+    expect(standing.kind === "ended" && standing.expiresOn.toString()).toBe("2026-11-30");
+  });
+
+  test("하루 끝 무렵에도 7일 창은 KST 달력으로 센다", () => {
+    const lateNight = at("2026-12-11T14:59:00Z"); // KST 2026-12-11 23:59
+    const inside = passStanding([period("2026-12-01", "2026-12-18")], lateNight, 7);
+    const outside = passStanding([period("2026-12-01", "2026-12-19")], lateNight, 7);
+    expect(inside.kind === "active" && inside.endingSoon).toBe(true);
+    expect(outside.kind === "active" && outside.endingSoon).toBe(false);
+  });
 });
