@@ -9,9 +9,9 @@ import type { OperatorCustomerNoteMatch } from '@/api/operator';
 import { kstDateOfText } from '@/app/(admin)/admin/customers/_utils/pass-dates';
 import { dateText } from '@/app/(admin)/admin/customers/_utils/present-customer';
 
-// 걸린 말 앞에 남기는 글자 수와 조각 전체 글자 수다. 표 한 칸에서 한 줄로 끝나는 길이다.
-const BEFORE = 8;
-const LENGTH = 28;
+// 걸린 말 앞에 남기는 글자 수와 조각 전체 글자 수다. 1366 폭에서 고객 칸을 넓혀 옆 칸을 밀어내지 않는 길이다.
+const BEFORE = 6;
+const LENGTH = 18;
 // 자른 자리를 낱말 경계(띄어쓰기)로 옮길 때 더 가져올 수 있는 글자 수다. `…달부터`처럼 낱말 머리가 잘리지 않게 한다.
 const WORD_SLACK = 6;
 

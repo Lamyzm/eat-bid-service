@@ -138,7 +138,8 @@ export function CustomerTable(props: CustomerTableProps) {
                   <span className='block text-label text-ink-3'>입금자 {customer.payerName}</span>
                 )}
                 {match === null ? null : (
-                  <span className='block text-label text-ink-3'>
+                  // 조각이 길어도 고객 칸을 넓혀 옆 칸을 밀어내지 않게, 줄을 접어 고객 이름 폭 안에서 두 줄로 보인다.
+                  <span className='block max-w-72 text-label break-keep whitespace-normal text-ink-3'>
                     {match.head}
                     {match.snippet.before}
                     {/* 왜 걸렸는지 한눈에 보이게 걸린 말만 진하게 한다. 색만으로 전하지 않도록 굵기를 쓴다. */}
