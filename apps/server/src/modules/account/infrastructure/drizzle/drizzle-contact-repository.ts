@@ -1,5 +1,6 @@
 /**
- * @module 책임: 운영자 연락처 한 줄과 워크스페이스 전화번호의 조회·교체 SQL을 소유한다(ADR 0089 결정 7, #401).
+ * @module 책임: 운영자 연락처 한 줄과 워크스페이스 전화번호의 조회·교체, 운영자가 읽는 고객 연락받을 번호 SQL을 소유한다(ADR 0089 결정 7,
+ * #401·#682).
  *
  * 운영자 연락처는 `singleton` 키 하나라 upsert가 곧 교체다. 바꾼 시각은 DB 거래 시각 `now()`다 — 관심 지역 확인 도장과 같은 규칙이다.
  */
@@ -83,6 +84,17 @@ export class DrizzleContactRepository implements ContactRepository {
       select phone_number from app.workspace_contact_phone where workspace_id = ${workspaceId}
     `);
     return rows<PhoneRow>(result)[0]?.phone_number ?? null;
+  }
+
+  async readCustomerContactPhone(workspaceId: bigint): Promise<{ readonly phoneNumber: string | null } | null> {
+    const result = await this.database.execute(sql`
+      select phone.phone_number
+        from app.workspace workspace
+        left join app.workspace_contact_phone phone on phone.workspace_id = workspace.workspace_id
+       where workspace.workspace_id = ${workspaceId}
+    `);
+    const row = rows<Readonly<{ phone_number: string | null }>>(result)[0];
+    return row === undefined ? null : { phoneNumber: row.phone_number };
   }
 
   async replaceWorkspaceContactPhone(input: ReplaceWorkspaceContactPhoneInput): Promise<string | null> {

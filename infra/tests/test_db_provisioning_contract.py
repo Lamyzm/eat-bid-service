@@ -23,6 +23,13 @@ REQUIRED_SQL_FRAGMENTS = (
     "revoke temporary",
     "revoke all on all tables in schema ingest from eatbid_api",
     "grant select on table drizzle.__drizzle_migrations to eatbid_api",
+    # 서버는 수집 관제가 읽는 네 표만 SELECT로 읽는다. 표 전체를 먼저 회수하고 default privilege는 주지 않는다
+    # (ADR 0092 결정 6, #591). 수집 모드 표는 그 표가 생긴 DB에서만 준다.
+    "revoke all on all tables in schema monitoring from eatbid_api",
+    "grant select on ingest.run, monitoring.violation, monitoring.round to eatbid_api",
+    "if to_regclass('ingest.collection_source') is not null then",
+    "grant select on ingest.collection_source to eatbid_api",
+    "revoke all on all sequences in schema core, mart, app, ingest, monitoring, drizzle, public ",
     # mart 빌드는 dataplane이 실행하므로 mart DML이 필요하고, 런타임 DDL은 계속 금지다(ADR 0034).
     "grant select, insert, update, delete on all tables in schema ingest, core, mart ",
     "revoke create on schema ingest, core, mart, drizzle from eatbid_dataplane",

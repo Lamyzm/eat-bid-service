@@ -5,7 +5,14 @@
  */
 import type { Temporal } from '@eatbid/domain';
 
-import { averageMilli, isBelowFloor, milliOf, type Milli, type RateNotice } from './rate-values';
+import {
+  averageMilli,
+  isBelowFloor,
+  isFarFromFloor,
+  milliOf,
+  type Milli,
+  type RateNotice
+} from './rate-values';
 
 /** 한 달 칸이다. 내 기록이 시작되기 전 달은 내 숫자를 셀 수 없어 `mine`이 null이다. */
 export type RateMonth = {
@@ -16,8 +23,10 @@ export type RateMonth = {
   /** 낙찰 값 평균(유찰 뺀 공고)이다. 공고가 없거나 모두 유찰이면 null이다. */
   readonly winningAverage: Milli | null;
   readonly winningCount: number;
-  /** 내 값 평균이다. */
+  /** 내 값 평균이다. 하한에서 동떨어진 값(`isFarFromFloor`)은 빼고 낸다 — 금액 자리 실수 하나가 평균을 수 %p 끈다(#788). */
   readonly mineAverage: Milli | null;
+  /** 평균에서 뺀 동떨어진 내 값 수다. 뺐다는 사실을 화면이 함께 말한다. */
+  readonly mineFar: number;
   /** 이 달 공고 하한의 가장 낮은 값·가장 높은 값·평균이다. 공고가 없으면 null이다. */
   readonly floor: { readonly low: Milli; readonly high: Milli; readonly average: Milli } | null;
 };
@@ -53,6 +62,9 @@ function presentMonth(
   const mineValues = notices.flatMap((notice) =>
     notice.mine === null ? [] : [milliOf(notice.mine)]
   );
+  const mineNear = notices.flatMap((notice) =>
+    notice.mine === null || isFarFromFloor(notice) ? [] : [milliOf(notice.mine)]
+  );
   const floors = notices.map((notice) => milliOf(notice.floor));
   return {
     month,
@@ -63,7 +75,8 @@ function presentMonth(
       : { submitted: mineValues.length, belowFloor: notices.filter(isBelowFloor).length },
     winningAverage: averageMilli(withWinner),
     winningCount: withWinner.length,
-    mineAverage: averageMilli(mineValues),
+    mineAverage: averageMilli(mineNear),
+    mineFar: mineValues.length - mineNear.length,
     floor:
       floors.length === 0
         ? null
