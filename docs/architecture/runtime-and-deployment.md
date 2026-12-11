@@ -360,7 +360,8 @@ flowchart LR
 - 감시 줄 소스 semaphore는 `eatbid-source-watch`(1)이다. 공용 보류(ADR 0055) 중 감시 회차는 `held`로 성공 종료한다. 감시 줄이 맞은 403·429도 처음부터 공용 보류를 열고, 보류가 한 번 열리면 감시 줄은 10분 주기로 물러선다.
 - 실행 상한 15분, 실패 회차는 `onExit`가 닫는다. 공고 단위 상세 실패(404·원천 계약 위반)는 감시 모드에서 run을 실패시키지 않고 quarantine → 제외 원장으로 받는다(ADR 0061 보충, 봉인 등식은 그대로). 20분 넘은 `running` 감시 run은 다음 회차가 닫는다.
   죽은 회차는 3분 이하 간격으로 도는 `lock-release`가 푼다. 잠깐 멈추는 스위치는 `ingest.watch_control`의 `paused_until`(2시간 상한)이고, 쓰는 길은
-  entrypoint `watch-pause`(멈춤·풀기·사람 확인) 하나다.
+  entrypoint `watch-pause`(멈춤·풀기·사람 확인) 하나다. **첫 켜기 = suspend를 푸는 커밋, 2시간 스위치 = 켠 뒤의 잠깐 멈춤**이다. 예약은 `suspend: true`로
+  들어오고, 그것을 `false`로 바꾸는 커밋이 운영 승인이다. 오래 끄는 것도 `suspend: true` 커밋이다. 꺼진 동안 감시 경보 기대는 평가되지 않는다(ADR 0115 결정 3).
 - 회차 하나는 entrypoint `watch-pipeline`의 파드 하나가 `eatbid watch-tick`으로 돈다(#636). 정시 수집 DAG와 같은 명령(discover·capture·normalize·validate·project)을
   한 프로세스가 잇고, 단계 경계마다 연결이 비었는지 본다. run·release·발행 id는 discover 템플릿과 같은 규칙으로 Workflow uid에서 나온다.
   순서는 20분 넘은 열린 감시 run 정리 → 멈춤 → 공용 보류(`held`, 물러서기 시각 기록) → 물러서기(사람 확인 전 10분 간격) → discover다.

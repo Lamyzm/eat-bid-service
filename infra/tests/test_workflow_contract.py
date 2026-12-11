@@ -493,7 +493,8 @@ def test_cron_workflow는_활성이고_pipeline만_schedule한다(
         "eatbid-daily-reconcile": False,
         "eatbid-reference-refresh": True,
         "eatbid-backfill-advance": False,
-        # 감시 줄은 멈춘 채 들인다. 켜는 것은 이 값과 manifest를 같은 커밋에서 바꾸는 운영자 승인이다(#636).
+        # 감시 줄은 켜기 전이다. 첫 켜기는 이 값과 manifest를 같은 커밋에서 false로 바꾸는 사장님 승인이고, DB의 2시간 스위치는
+        # 켠 뒤의 잠깐 멈춤만 맡는다(ADR 0115 결정 3, #636). 꺼진 동안 감시 경보 기대는 test_monitoring_contract가 막는다.
         "eatbid-watch": True,
     }
     expected_entrypoints = {
