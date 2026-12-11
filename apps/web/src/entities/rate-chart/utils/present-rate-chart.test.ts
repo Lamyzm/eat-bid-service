@@ -204,6 +204,9 @@ describe('투찰률 그래프 동떨어진 값(#788)', () => {
     const wasBelow =
       belowFloorDepth(analysisSample('otugi-6').notices.find((n) => n.id === target.id)!) !== null;
     expect(view.totals.belowFloor).toBe((plain.totals.belowFloor ?? 0) + (wasBelow ? 0 : 1));
+    expect(view.legend.find((item) => item.mark === 'below')?.count).toBe(
+      `${view.totals.belowFloor}점`
+    );
     const deepest = view.legend.find((item) => item.mark === 'below')?.deepest;
     expect(deepest?.value).not.toContain('80.');
     expect(deepest).toEqual(plain.legend.find((item) => item.mark === 'below')?.deepest);

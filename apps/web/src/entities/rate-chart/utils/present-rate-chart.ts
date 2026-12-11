@@ -201,7 +201,8 @@ export function presentRateChart(input: RateChartInput): RateChartView {
       mine: dots.filter((dot) => dot.tone !== 'winning' && dot.tone !== 'submitted').length,
       mineWon: dots.filter((dot) => dot.tone === 'mine-won').length,
       submitted: dots.filter((dot) => dot.tone !== 'winning').length,
-      below: belowNotices.length,
+      // 하한미달 수는 축 밖 점도 센다(머리·달 칸과 같은 수). 축 밖 점은 가장 낮은 값에서만 빠진다.
+      below: dots.filter((dot) => dot.tone === 'below').length,
       hasFloorMarks: form === 'notice-points' && input.notices.length > 0,
       foldedDeepest: plan.kind === 'legend' ? deepest : null,
       edgeLow: {
