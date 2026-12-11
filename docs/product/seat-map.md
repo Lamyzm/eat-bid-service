@@ -9,7 +9,7 @@ review_trigger: seat-implementation-start
 # 자리 지도와 한 자리 한 고객 — 설계 (#657)
 
 결정은 [PDR-0029](decisions/0029-one-customer-per-seat-checked-at-pass.md)(제품)와 [ADR 0116](../adr/0116-seat-taken-with-pass-and-scopes-values.md)(구조)가
-소유한다. 이 문서는 그 근거(실측·조사), 화면 규칙, 구현 순서, 사장님께 물을 것을 둔다. 둘 다 Proposed다.
+소유한다. 이 문서는 그 근거(실측·조사), 화면 규칙, 구현 순서, 사장님께 물을 것을 둔다. ADR은 Accepted, PDR은 Active다(2026-12-11).
 
 시안: <https://claude.ai/artifact/FsJEXcmgkJmiRqyLMK5Fp2>
 

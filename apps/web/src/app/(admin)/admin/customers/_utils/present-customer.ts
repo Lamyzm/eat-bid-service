@@ -151,5 +151,18 @@ export function rejectionText(rejection: AccountPassRejection, today: Temporal.P
       return `해지일이 만료일 ${expiryText(rejection.endsAt, today)} 뒤예요`;
     case 'memo-required':
       return '기타 사유는 메모를 적어 주세요';
+    case 'seat-taken': {
+      const [first, ...rest] = rejection.conflicts;
+      const holder = first?.holder.name ?? `고객 ${first?.holder.workspaceId ?? ''}`;
+      return rest.length === 0 ? `${holder} 자리와 겹쳐요` : `${holder} 자리 외 ${rest.length}칸과 겹쳐요`;
+    }
+    case 'seat-already-held':
+      return '이미 이 고객 자리예요';
+    case 'seat-ended':
+      return '이미 끝난 자리예요';
+    case 'region-not-eligibility-area':
+      return '참가제한지역이 아니에요';
+    case 'item-not-observed':
+      return '아직 공고에 없는 품목이에요';
   }
 }

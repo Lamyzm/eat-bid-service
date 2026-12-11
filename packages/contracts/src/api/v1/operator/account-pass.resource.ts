@@ -1,9 +1,13 @@
-/** @module 책임: 운영자가 계정 이용권을 발급·연장·일괄 연장·취소·해지할 때 주고받는 이용권·명령·결과의 공개 표현을 소유한다(ADR 0089 결정 2). */
+/**
+ * @module 책임: 운영자가 계정 이용권을 발급·연장·일괄 연장·취소·해지하고 그 계정의 자리를 고르고 더하고 뺄 때 주고받는 이용권·자리·명령·결과의
+ * 공개 표현을 소유한다(ADR 0089 결정 2, ADR 0116 결정 1·2).
+ */
 import { z } from "zod";
 
 import { kstDateTextSchema } from "../../../atoms/calendar";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { marketSeatItemSchema } from "./market-seat.resource";
 
 /**
  * 발급·연장 사유다. 기본값이 없어 운영자가 늘 고른다. 해지 사유와 묶음이 달라 같은 `correction`이어도 섞지 않는다(#410).
@@ -70,14 +74,30 @@ export const operatorAccountPassSchema = z.strictObject({
   asOf: instantTextSchema,
 }).meta({ id: "OperatorAccountPass" });
 
+/** 한 계정이 한 번에 고르는 자리 수의 상한이다. 80%를 덮는 칸에는 상한이 없지만(PDR-0029 질문 2) 요청 하나의 크기는 묶는다. */
+export const maxAccountPassSeats = 200;
+
+/**
+ * 운영자가 고르는 자리 하나다. 지역은 eaT 참가제한지역 code value이고 다른 체계의 값이면 거절한다. 품목 칸은 code value가 아니라 의미로 받는다 —
+ * 그 의미가 어느 체계의 값인지는 서버가 정한다(AGENTS 6).
+ */
+export const accountPassSeatTargetSchema = z.strictObject({
+  regionCodeValueId: positiveBigintTextSchema,
+  item: marketSeatItemSchema,
+}).meta({ id: "AccountPassSeatTarget" });
+
 export const grantAccountPassCommandSchema = z.strictObject({
   length: accountPassLengthSchema,
   reason: accountPassGrantReasonSchema,
   payerName: payerNameSchema.optional(),
   memo: memoSchema.optional(),
+  // 새 기간에 잡을 자리다. 빠지면 그 계정이 마지막으로 가졌던 자리를 다시 잡고(없으면 자리 없이), 빈 목록이면 자리 없이 준다 — 운영자·시험 계정용이다
+  // (PDR-0029 결정 6). 고른 자리 하나라도 찼으면 이용권도 주지 않는다(ADR 0116 결정 2).
+  seats: z.array(accountPassSeatTargetSchema).max(maxAccountPassSeats).optional(),
 }).meta({ id: "GrantAccountPassCommand" });
 
-export const extendAccountPassCommandSchema = grantAccountPassCommandSchema.meta({ id: "ExtendAccountPassCommand" });
+/** 연장은 자리를 고르지 않는다. 살아 있는 자리는 새 끝까지 늘고, 끝난 계정이면 마지막으로 가졌던 자리를 다시 잡는다(ADR 0116 결정 1). */
+export const extendAccountPassCommandSchema = grantAccountPassCommandSchema.omit({ seats: true }).meta({ id: "ExtendAccountPassCommand" });
 
 /**
  * 여러 계정을 같은 기간·사유로 연장한다. 같은 `requestId`를 다시 보내면 이미 늘린 계정은 건너뛰고 실패한 계정만 다시 한다.
@@ -115,6 +135,19 @@ export const terminateAccountPassCommandSchema = z.strictObject({
   memo: memoSchema.optional(),
 }).meta({ id: "TerminateAccountPassCommand" });
 
+/** 겹치는 자리의 주인이다. 이름은 운영자 이름, 없으면 대표 사업장의 eaT 상호다. 둘 다 없으면 비어 있다(admin-area §3.1). */
+export const accountPassSeatHolderSchema = z.strictObject({
+  workspaceId: positiveBigintTextSchema,
+  name: z.string().max(200).nullable(),
+}).meta({ id: "AccountPassSeatHolder" });
+
+/** 고른 자리를 그 기간에 이미 가진 줄이다. 주인이 같은 계정일 수도 있다 — 겹침 금지 제약은 계정을 가리지 않는다. */
+export const accountPassSeatConflictSchema = z.strictObject({
+  seat: accountPassSeatTargetSchema,
+  holder: accountPassSeatHolderSchema,
+  holderEndsAt: instantTextSchema,
+}).meta({ id: "AccountPassSeatConflict" });
+
 /**
  * 저장하지 못한 이유다. 409 대신 성공 응답 안의 결과로 돌려주는 이유는 공개 Problem code가 상태마다 하나라 운영자에게 무엇이 막았는지
  * 말할 수 없기 때문이다(시장 자리와 같다).
@@ -137,6 +170,15 @@ export const accountPassRejectionSchema = z.discriminatedUnion("reason", [
   z.strictObject({ reason: z.literal("termination-in-past") }),
   z.strictObject({ reason: z.literal("termination-after-pass-end"), endsAt: instantTextSchema }),
   z.strictObject({ reason: z.literal("memo-required") }),
+  // 고른 자리(또는 연장으로 늘릴 자리)를 그 기간에 다른 줄이 가졌다. 걸린 자리 전부를 싣고, 이용권 줄도 쓰지 않았다(ADR 0116 결정 2).
+  z.strictObject({ reason: z.literal("seat-taken"), conflicts: z.array(accountPassSeatConflictSchema).min(1).max(maxAccountPassSeats) }),
+  // 자리 더하기에서 이 계정이 이미 가진 자리다. 아무것도 쓰지 않았다.
+  z.strictObject({ reason: z.literal("seat-already-held") }),
+  // 자리 빼기에서 이미 끝났거나 이 계정의 자리가 아니다.
+  z.strictObject({ reason: z.literal("seat-ended") }),
+  z.strictObject({ reason: z.literal("region-not-eligibility-area"), regionCodeValueId: positiveBigintTextSchema }),
+  // 그 품목 칸이 아직 원천에 관측되지 않았다.
+  z.strictObject({ reason: z.literal("item-not-observed"), item: marketSeatItemSchema }),
 ]).meta({ id: "AccountPassRejection" });
 
 export const accountPassCommandResultSchema = z.discriminatedUnion("kind", [
@@ -157,6 +199,46 @@ export const bulkAccountPassExtensionResultSchema = z.strictObject({
   items: z.array(bulkAccountPassExtensionItemSchema).max(maxBulkAccountPassExtension),
 }).meta({ id: "BulkAccountPassExtensionResult" });
 
+/** 계정의 자리 줄 하나다. 반열림 `[startsAt, endsAt)`이고, 빼기·해지·취소로 잘린 줄과 빈 기간(시작 = 끝)도 그대로 싣는다. */
+export const accountPassSeatSchema = z.strictObject({
+  marketSeatId: positiveBigintTextSchema,
+  regionCodeValueId: positiveBigintTextSchema,
+  regionCode: z.string().min(1).max(32),
+  // 그 지역 code의 가장 새 관측 이름이다. 아직 관측되지 않았으면 비어 있다.
+  regionLabel: z.string().max(200).nullable(),
+  item: marketSeatItemSchema,
+  startsAt: instantTextSchema,
+  endsAt: instantTextSchema,
+}).meta({ id: "AccountPassSeat" });
+
+/** 계정 하나의 자리 판이다. 줄은 시작이 이른 것부터다. 이용권 판과 따로 둔 이유는 이미 배포된 이용권 응답에 key를 더하지 않기 위해서다. */
+export const operatorAccountPassSeatsSchema = z.strictObject({
+  workspaceId: positiveBigintTextSchema,
+  seats: z.array(accountPassSeatSchema).max(1000),
+  asOf: instantTextSchema,
+}).meta({ id: "OperatorAccountPassSeats" });
+
+/** 쓰는 도중 자리 하나를 지금부터 그 계정 이용권의 마지막 끝까지 더한다. */
+export const addAccountPassSeatCommandSchema = z.strictObject({
+  seat: accountPassSeatTargetSchema,
+  memo: memoSchema.optional(),
+}).meta({ id: "AddAccountPassSeatCommand" });
+
+/** 자리 빼기의 사유다. 화면 말은 `고객 요청 · 정정 · 해지`다(seat-map §4.2). */
+export const accountPassSeatRemovalReasonSchema = z.enum(["customer-request", "seat-correction", "seat-termination"])
+  .meta({ id: "AccountPassSeatRemovalReason" });
+
+/** 살아 있는 자리 줄 하나의 끝을 지금으로 자른다. 이용권 줄은 그대로다. */
+export const removeAccountPassSeatCommandSchema = z.strictObject({
+  reason: accountPassSeatRemovalReasonSchema,
+  memo: memoSchema.optional(),
+}).meta({ id: "RemoveAccountPassSeatCommand" });
+
+export const accountPassSeatCommandResultSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("saved"), seats: operatorAccountPassSeatsSchema }),
+  z.strictObject({ kind: z.literal("rejected"), rejection: accountPassRejectionSchema }),
+]).meta({ id: "AccountPassSeatCommandResult" });
+
 export type AccountPassGrantReason = z.infer<typeof accountPassGrantReasonSchema>;
 export type AccountPassTerminationReason = z.infer<typeof accountPassTerminationReasonSchema>;
 export type AccountPassLength = z.infer<typeof accountPassLengthSchema>;
@@ -170,3 +252,8 @@ export type TerminateAccountPassCommand = z.infer<typeof terminateAccountPassCom
 export type AccountPassRejection = z.infer<typeof accountPassRejectionSchema>;
 export type AccountPassCommandResult = z.infer<typeof accountPassCommandResultSchema>;
 export type BulkAccountPassExtensionResult = z.infer<typeof bulkAccountPassExtensionResultSchema>;
+export type AccountPassSeatTarget = z.infer<typeof accountPassSeatTargetSchema>;
+export type OperatorAccountPassSeats = z.infer<typeof operatorAccountPassSeatsSchema>;
+export type AddAccountPassSeatCommand = z.infer<typeof addAccountPassSeatCommandSchema>;
+export type RemoveAccountPassSeatCommand = z.infer<typeof removeAccountPassSeatCommandSchema>;
+export type AccountPassSeatCommandResult = z.infer<typeof accountPassSeatCommandResultSchema>;

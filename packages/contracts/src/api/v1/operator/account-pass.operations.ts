@@ -1,4 +1,4 @@
-/** @module 책임: v1 운영자 계정 이용권 조회·발급·연장·일괄 연장·취소·해지 operation의 semantic route와 상태별 schema를 소유한다. */
+/** @module 책임: v1 운영자 계정 이용권 조회·발급·연장·일괄 연장·취소·해지와 그 계정의 자리 조회·더하기·빼기 operation의 semantic route와 상태별 schema를 소유한다. */
 import { z } from "zod";
 
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
@@ -6,18 +6,24 @@ import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../c
 import { createOperationRegistry, defineOperation, pathParameter } from "../../operation";
 import {
   accountPassCommandResultSchema,
+  accountPassSeatCommandResultSchema,
+  addAccountPassSeatCommandSchema,
   bulkAccountPassExtensionResultSchema,
   bulkExtendAccountPassCommandSchema,
   cancelAccountPassCommandSchema,
   extendAccountPassCommandSchema,
   grantAccountPassCommandSchema,
   operatorAccountPassSchema,
+  operatorAccountPassSeatsSchema,
+  removeAccountPassSeatCommandSchema,
   terminateAccountPassCommandSchema,
 } from "./account-pass.resource";
 
 const operatorAccountPassV1ResponseSchema = operatorAccountPassSchema.meta({ id: "OperatorAccountPassV1Response" });
 
 const workspacePathSchema = z.strictObject({ workspaceId: positiveBigintTextSchema });
+const seatPathSchema = z.strictObject({ workspaceId: positiveBigintTextSchema, marketSeatId: positiveBigintTextSchema });
+const operatorAccountPassSeatsV1ResponseSchema = operatorAccountPassSeatsSchema.meta({ id: "OperatorAccountPassSeatsV1Response" });
 
 /** 운영자 권한(`app.operator_grant`)이 있어야 한다. 권한의 권위는 서버 `OperatorGuard`다(ADR 0089 결정 9). */
 const operatorProblems = {
@@ -138,6 +144,54 @@ export const operatorAccountPassV1Operations = {
     },
     problemResponses: commandProblems,
   }),
+  getOperatorAccountPassSeats: defineOperation({
+    method: "get",
+    versioning,
+    route: { resource: "operator", segments: ["account-passes", pathParameter("workspaceId"), "seats"] },
+    operationId: "getOperatorAccountPassSeats",
+    implementationOwner: "server",
+    summary: "계정 하나의 자리 줄(끝난 줄·잘린 줄 포함)을 조회한다.",
+    tags,
+    pathSchema: workspacePathSchema,
+    querySchema: z.undefined(),
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "자리 조회 성공", schema: operatorAccountPassSeatsV1ResponseSchema },
+    },
+    problemResponses: { ...operatorProblems, 404: { description: "계정이 없음", schema: problemDetailsSchema } },
+  }),
+  addAccountPassSeat: defineOperation({
+    method: "post",
+    versioning,
+    route: { resource: "operator", segments: ["account-passes", pathParameter("workspaceId"), "seats"] },
+    operationId: "addAccountPassSeat",
+    implementationOwner: "server",
+    summary: "이용 중인 계정에 자리 하나를 지금부터 이용권 끝까지 더한다. 찬 자리면 주인과 함께 거절한다.",
+    tags,
+    pathSchema: workspacePathSchema,
+    querySchema: z.undefined(),
+    bodySchema: addAccountPassSeatCommandSchema,
+    successResponses: {
+      200: { description: "자리를 더했거나 더하지 못한 이유", schema: accountPassSeatCommandResultSchema },
+    },
+    problemResponses: workspaceCommandProblems,
+  }),
+  removeAccountPassSeat: defineOperation({
+    method: "post",
+    versioning,
+    route: { resource: "operator", segments: ["account-passes", pathParameter("workspaceId"), "seats", pathParameter("marketSeatId"), "removal"] },
+    operationId: "removeAccountPassSeat",
+    implementationOwner: "server",
+    summary: "계정의 살아 있는 자리 줄 하나를 지금 끝낸다. 이용권은 그대로다.",
+    tags,
+    pathSchema: seatPathSchema,
+    querySchema: z.undefined(),
+    bodySchema: removeAccountPassSeatCommandSchema,
+    successResponses: {
+      200: { description: "자리를 뺐거나 빼지 못한 이유", schema: accountPassSeatCommandResultSchema },
+    },
+    problemResponses: workspaceCommandProblems,
+  }),
 } as const;
 
 export const operatorAccountPassV1OperationRegistry = createOperationRegistry([
@@ -147,6 +201,10 @@ export const operatorAccountPassV1OperationRegistry = createOperationRegistry([
   operatorAccountPassV1Operations.cancelAccountPass,
   operatorAccountPassV1Operations.terminateAccountPass,
   operatorAccountPassV1Operations.bulkExtendAccountPasses,
+  operatorAccountPassV1Operations.getOperatorAccountPassSeats,
+  operatorAccountPassV1Operations.addAccountPassSeat,
+  operatorAccountPassV1Operations.removeAccountPassSeat,
 ] as const);
 
 export type OperatorAccountPassV1Response = z.infer<typeof operatorAccountPassV1ResponseSchema>;
+export type OperatorAccountPassSeatsV1Response = z.infer<typeof operatorAccountPassSeatsV1ResponseSchema>;

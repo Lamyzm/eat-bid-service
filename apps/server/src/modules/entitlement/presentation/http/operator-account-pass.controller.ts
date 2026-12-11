@@ -17,6 +17,7 @@ import {
   operatorAccountPassV1Operations,
   type AccountPassCommandResult,
   type AccountPassLength,
+  type AccountPassSeatTarget,
   type AccountPassTerminationPoint,
   type BulkAccountPassExtensionResult,
   type BulkExtendAccountPassCommand,
@@ -34,7 +35,7 @@ import { OperatorGuard } from "../../../../platform/auth/session.guard";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
-import { AccountPassUnavailable, AccountPassWorkspaceNotFound } from "../../application/account-pass-store";
+import { AccountPassUnavailable, AccountPassWorkspaceNotFound, type SeatTarget } from "../../application/account-pass-store";
 import { AdministerAccountPasses } from "../../application/administer-account-passes";
 import type { AccountPassLength as DomainLength, AccountPassTerminationPoint as DomainPoint } from "../../domain/account-pass-period";
 import {
@@ -50,7 +51,7 @@ const cancel = operatorAccountPassV1Operations.cancelAccountPass;
 const terminate = operatorAccountPassV1Operations.terminateAccountPass;
 const bulk = operatorAccountPassV1Operations.bulkExtendAccountPasses;
 
-function identifier(raw: string): bigint {
+export function identifier(raw: string): bigint {
   try {
     // 계약 검증 뒤에도 변환 자체는 예외를 낼 수 있으므로 transport 400 경계 안에서 닫는다.
     return BigInt(raw);
@@ -67,7 +68,11 @@ function point(wire: AccountPassTerminationPoint): DomainPoint {
   return wire.kind === "on" ? { kind: "on", expiresOn: Temporal.PlainDate.from(wire.expiresOn) } : wire;
 }
 
-function translate(error: unknown): never {
+export function seatTarget(wire: AccountPassSeatTarget): SeatTarget {
+  return { regionCodeValueId: identifier(wire.regionCodeValueId), item: wire.item };
+}
+
+export function translate(error: unknown): never {
   if (error instanceof AccountPassWorkspaceNotFound) throw new NotFoundException({ code: "NOT_FOUND" });
   if (error instanceof AccountPassUnavailable) throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
   throw error;
@@ -125,6 +130,7 @@ export class OperatorAccountPassController {
         reason: body.reason,
         payerName: body.payerName ?? null,
         memo: body.memo ?? null,
+        seats: body.seats?.map(seatTarget),
       })));
     } catch (error) {
       return translate(error);

@@ -1,13 +1,18 @@
-/** @module 책임: 운영자 이용권 판·명령 결과·일괄 연장 결과를 v1 공개 응답 표현으로 옮긴다 — bigint와 시각을 손실 없는 텍스트로 바꾼다. */
+/** @module 책임: 운영자 이용권 판·자리 판·명령 결과·일괄 연장 결과를 v1 공개 응답 표현으로 옮긴다 — bigint와 시각을 손실 없는 텍스트로 바꾼다. */
 import type {
   AccountPassCommandResult,
   AccountPassRejection,
+  AccountPassSeatCommandResult,
+  AccountPassSeatTarget,
   BulkAccountPassExtensionResult,
+  OperatorAccountPassSeatsV1Response,
   OperatorAccountPassV1Response,
 } from "@eatbid/contracts";
 import type { Temporal } from "@eatbid/domain";
 
 import { bigintText, instantText } from "../../../../platform/http/wire";
+import type { SeatTarget } from "../../application/account-pass-store";
+import type { AccountPassSeatCommandOutcome, OperatorAccountPassSeatsView } from "../../application/administer-account-pass-seats";
 import type {
   AccountPassCommandOutcome,
   AccountPassRejectionRecord,
@@ -53,6 +58,10 @@ export function toOperatorAccountPassResponse(view: OperatorAccountPassView): Op
   };
 }
 
+function seatTarget(seat: SeatTarget): AccountPassSeatTarget {
+  return { regionCodeValueId: bigintText(seat.regionCodeValueId), item: seat.item };
+}
+
 function rejection(record: AccountPassRejectionRecord): AccountPassRejection {
   switch (record.reason) {
     case "pass-active":
@@ -60,9 +69,44 @@ function rejection(record: AccountPassRejectionRecord): AccountPassRejection {
       return { reason: record.reason, endsAt: instantText(record.endsAt) };
     case "cancel-deadline-passed":
       return { reason: record.reason, deadline: instantText(record.deadline) };
+    case "seat-taken":
+      return {
+        reason: record.reason,
+        conflicts: record.conflicts.map((conflict) => ({
+          seat: seatTarget(conflict.seat),
+          holder: { workspaceId: bigintText(conflict.holder.workspaceId), name: conflict.holder.name },
+          holderEndsAt: instantText(conflict.holderEndsAt),
+        })),
+      };
+    case "region-not-eligibility-area":
+      return { reason: record.reason, regionCodeValueId: bigintText(record.regionCodeValueId) };
+    case "item-not-observed":
+      return { reason: record.reason, item: record.item };
     default:
       return { reason: record.reason };
   }
+}
+
+export function toOperatorAccountPassSeatsResponse(view: OperatorAccountPassSeatsView): OperatorAccountPassSeatsV1Response {
+  return {
+    workspaceId: bigintText(view.workspaceId),
+    seats: view.seats.map((seat) => ({
+      marketSeatId: bigintText(seat.marketSeatId),
+      regionCodeValueId: bigintText(seat.regionCodeValueId),
+      regionCode: seat.region.code,
+      regionLabel: seat.region.label,
+      item: seat.item,
+      startsAt: instantText(seat.startsAt),
+      endsAt: instantText(seat.endsAt),
+    })),
+    asOf: instantText(view.asOf),
+  };
+}
+
+export function toAccountPassSeatCommandResult(outcome: AccountPassSeatCommandOutcome): AccountPassSeatCommandResult {
+  return outcome.kind === "saved"
+    ? { kind: "saved", seats: toOperatorAccountPassSeatsResponse(outcome.seats) }
+    : { kind: "rejected", rejection: rejection(outcome.rejection) };
 }
 
 export function toAccountPassCommandResult(outcome: AccountPassCommandOutcome): AccountPassCommandResult {

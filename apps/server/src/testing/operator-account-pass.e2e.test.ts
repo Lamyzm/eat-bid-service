@@ -33,6 +33,15 @@ function countingStore(calls: string[], options: { readonly failing?: boolean } 
       if (options.failing === true) throw new Error("db down");
       return workspaceId === 4n ? { workspaceId, passes: [], events: [] } : null;
     },
+    readSeats: async (workspaceId) => {
+      calls.push("readSeats");
+      if (options.failing === true) throw new Error("db down");
+      return workspaceId === 4n ? [] : null;
+    },
+    seatConflicts: async () => {
+      calls.push("seatConflicts");
+      return [];
+    },
     change: async (workspaceIds, work) => {
       calls.push("change");
       if (options.failing === true) throw new Error("db down");
@@ -68,6 +77,8 @@ const passPath = (workspaceId: string) => operations.getOperatorAccountPass.buil
 const bulkPath = operations.bulkExtendAccountPasses.buildPath({ path: undefined });
 const granted: OperatorGrantReader = { hasActiveGrant: async () => true };
 const grantBody = { length: { kind: "months", months: 1 }, reason: "payment" };
+const seatsPath = (workspaceId: string) => operations.getOperatorAccountPassSeats.buildPath({ path: { workspaceId } });
+const meat = { regionCodeValueId: "21", item: { kind: "atom", atom: "육류" } };
 
 describe("운영자 계정 이용권 HTTP 경계", () => {
   test("계약이 정한 경로에 서고, 일괄 연장은 계정 경로와 겹치지 않는다", () => {
@@ -85,7 +96,30 @@ describe("운영자 계정 이용권 HTTP 경계", () => {
         requestId: "8f9d6a52-1d2e-4a43-9a7e-6c3f7a0d0b11", workspaceIds: ["4"], months: 1, reason: "payment",
       })).status).toBe(403);
     });
+    await withServer({ grants: { hasActiveGrant: async () => false }, store: countingStore(calls) }, async (server) => {
+      expect((await request(server).get(seatsPath("4"))).status).toBe(403);
+      expect((await request(server).post(seatsPath("4")).set("origin", origin).send({ seat: meat })).status).toBe(403);
+      expect((await request(server).post(`${seatsPath("4")}/9/removal`).set("origin", origin).send({ reason: "customer-request" })).status)
+        .toBe(403);
+    });
     expect(calls).toEqual([]);
+  });
+
+  test("자리는 이용권 판과 다른 경로에서 읽고, 품목 칸을 code value id로 보내거나 고정 밖 사유로 빼면 400이다", async () => {
+    const calls: string[] = [];
+    await withServer({ grants: granted, store: countingStore(calls) }, async (server) => {
+      const found = await request(server).get(seatsPath("4"));
+      expect(found.status).toBe(200);
+      expect(found.body).toMatchObject({ workspaceId: "4", seats: [] });
+      expect((await request(server).get(seatsPath("5"))).status).toBe(404);
+      calls.length = 0;
+      expect((await request(server).post(seatsPath("4")).set("origin", origin).send({ seat: { regionCodeValueId: "21", itemCodeValueId: "9" } })).status)
+        .toBe(400);
+      expect((await request(server).post(`${seatsPath("4")}/9/removal`).set("origin", origin).send({ reason: "refund" })).status).toBe(400);
+      expect((await request(server).post(passPath("4")).set("origin", origin).send({ ...grantBody, seats: [{ regionCodeValueId: "x", item: meat.item }] })).status)
+        .toBe(400);
+      expect(calls).toEqual([]);
+    });
   });
 
   test("사유가 없거나 해지 사유를 발급에 쓰는 등 계약 밖 입력은 400이고 저장소를 부르지 않는다", async () => {

@@ -61,6 +61,8 @@ export const marketSeat = appSchema.table(
       foreignColumns: [codeValue.codeValueId],
     }),
     index("market_seat_workspace_idx").on(table.workspaceId, table.endsAt),
+    // 찬 자리 판정(이용권 쓰기가 미리 읽는 주인, 자리 지도)은 (지역, 품목) 칸 하나에서 아직 끝나지 않은 줄을 찾는다(ADR 0116 결정 2).
+    index("market_seat_cell_idx").on(table.regionCodeValueId, table.itemCodeValueId, table.endsAt),
     check("market_seat_state_known", sql`${table.state} in ('held', 'active', 'reclaim', 'offer')`),
     check("market_seat_period_order", sql`${table.startsAt} <= ${table.endsAt}`),
     check("market_seat_priority_not_after_start", sql`${table.priorityStartedAt} <= ${table.startsAt}`),

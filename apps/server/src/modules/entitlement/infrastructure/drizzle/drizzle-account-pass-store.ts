@@ -1,6 +1,6 @@
 /**
- * @module 책임: 운영자 이용권 port를 PostgreSQL로 구현한다 — 계정 행을 잠근 한 transaction 안에서 이용권 줄과 변경 기록을 함께 쓰고,
- * 시각을 UTC canonical 텍스트로 좁혀 읽는다.
+ * @module 책임: 운영자 이용권 port를 PostgreSQL로 구현한다 — 계정 행을 잠근 한 transaction 안에서 이용권 줄과 변경 기록, 자리 줄을 함께
+ * 쓰고, 시각을 UTC canonical 텍스트로 좁혀 읽는다.
  */
 import { sql, type SQL } from "drizzle-orm";
 import type { Temporal } from "@eatbid/domain";
@@ -14,8 +14,13 @@ import type {
   AccountPassStore,
   AccountPassTerminationReasonRecord,
   LockedAccountPasses,
+  SeatConflict,
+  SeatResolution,
+  SeatTarget,
   StoredAccountPass,
+  StoredSeat,
 } from "../../application/account-pass-store";
+import { moveSeatEnds, openSeats, readSeats, resolveSeats, seatConflicts } from "./drizzle-account-pass-seats";
 import { recordAccountPassChanged } from "../../../account/infrastructure/drizzle/operator-event-queries";
 import { firstBusinessEatFirmName } from "../../../account/infrastructure/drizzle/registered-business-queries";
 import type { SeatAssignmentDatabase } from "./drizzle-seat-assignment-store";
@@ -177,7 +182,24 @@ class DrizzleLockedAccountPasses implements LockedAccountPasses {
     private readonly transaction: SeatAssignmentDatabase,
     private readonly workspaceId: bigint,
     readonly history: AccountPassHistory,
+    readonly seats: readonly StoredSeat[],
   ) {}
+
+  resolveSeats(targets: readonly SeatTarget[]): Promise<SeatResolution> {
+    return resolveSeats(this.transaction, targets);
+  }
+
+  seatConflicts(input: Parameters<LockedAccountPasses["seatConflicts"]>[0]): Promise<readonly SeatConflict[]> {
+    return seatConflicts(this.transaction, input);
+  }
+
+  openSeats(input: Parameters<LockedAccountPasses["openSeats"]>[0]): Promise<void> {
+    return openSeats(this.transaction, this.workspaceId, input);
+  }
+
+  moveSeatEnds(input: Parameters<LockedAccountPasses["moveSeatEnds"]>[0]): Promise<void> {
+    return moveSeatEnds(this.transaction, this.workspaceId, this.seats, input);
+  }
 
   async insert(input: Parameters<LockedAccountPasses["insert"]>[0]): Promise<void> {
     this.changed = true;
@@ -285,6 +307,17 @@ export class DrizzleAccountPassStore implements AccountPassStore, AccountPassRea
     return found === undefined ? null : history(this.database, workspaceId);
   }
 
+  async readSeats(workspaceId: bigint): Promise<readonly StoredSeat[] | null> {
+    const [found] = rows<{ readonly found: number }>(await this.database.execute(sql`
+      select 1 as found from app.workspace where workspace_id = ${workspaceId}::bigint
+    `));
+    return found === undefined ? null : readSeats(this.database, workspaceId);
+  }
+
+  seatConflicts(input: Parameters<AccountPassStore["seatConflicts"]>[0]): Promise<readonly SeatConflict[]> {
+    return seatConflicts(this.database, input);
+  }
+
   async change<A>(
     workspaceIds: readonly bigint[],
     work: (locked: ReadonlyMap<bigint, LockedAccountPasses>) => Promise<A>,
@@ -298,7 +331,9 @@ export class DrizzleAccountPassStore implements AccountPassStore, AccountPassRea
           select 1 as found from app.workspace where workspace_id = ${workspaceId}::bigint for update
         `));
         if (found === undefined) continue;
-        locked.set(workspaceId, new DrizzleLockedAccountPasses(transaction, workspaceId, await history(transaction, workspaceId)));
+        locked.set(workspaceId, new DrizzleLockedAccountPasses(
+          transaction, workspaceId, await history(transaction, workspaceId), await readSeats(transaction, workspaceId),
+        ));
       }
       const result = await work(locked);
       // 운영 사건은 같은 거래 안에서, 그 계정의 이용권 줄을 다 바꾼 뒤에 남긴다(ADR 0089 결정 10). 담는 끝이 이 거래의 최종 상태여야 만료 알림이

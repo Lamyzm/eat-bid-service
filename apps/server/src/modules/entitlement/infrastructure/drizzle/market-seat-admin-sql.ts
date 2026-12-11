@@ -51,7 +51,7 @@ function known<T extends string>(values: readonly T[], value: string, what: stri
   return found;
 }
 
-function itemOf(scheme: string, code: string): MarketSeatItemRecord {
+export function itemOf(scheme: string, code: string): MarketSeatItemRecord {
   if (scheme === CODE_SCHEME_NAMES.auctionItem) return { kind: "atom", atom: known(ATOMS, code, "auction item atom") };
   if (scheme === MAIN_ITEM_RESTRICTION_SCHEME && code === NO_MAIN_ITEM_RESTRICTION_CODE) return { kind: "no-main-item-restriction" };
   // 다른 체계의 값이 품목 칸에 앉아 있으면 데이터 결함이다. 다른 품목으로 읽어 보여 주지 않는다(AGENTS 3).
