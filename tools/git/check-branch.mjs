@@ -6,7 +6,7 @@ import { issueFromBranch } from "../agent-workflow/pull-request.mjs";
 
 /**
  * 커밋을 받을지 판정한다. 네트워크를 쓰지 않고 가지 이름만 본다 — issue가 보드에 있는지는 issue를 만드는 쪽
- * (`pnpm work:start`, 보드 Auto-add)이 맡고, 여기서 GitHub을 부르면 커밋마다 느려지고 오프라인에서 막힌다(ADR 0119).
+ * (`pnpm work:start`, 보드 Auto-add)이 맡고, 여기서 GitHub을 부르면 커밋마다 느려지고 오프라인에서 막힌다(ADR 0120).
  *
  * - 가지 이름이 없으면(detached HEAD) 받는다. rebase·cherry-pick·bisect가 이 상태로 커밋하며, 그 커밋은 이미
  *   어느 가지의 일이다.
@@ -20,7 +20,7 @@ export function judgeBranch({ branch, ci = false }) {
   return {
     ok: false,
     message: [
-      `가지 \`${name}\`에는 GitHub issue 번호가 없어 커밋하지 않습니다(ADR 0119, AGENTS 20).`,
+      `가지 \`${name}\`에는 GitHub issue 번호가 없어 커밋하지 않습니다(ADR 0120, AGENTS 20).`,
       "일을 시작할 때 issue를 만들고 보드에 올린 뒤 그 번호로 가지를 만드세요:",
       '  pnpm work:start "할 일 제목"        # 새 issue + 보드 진행 중 + 가지',
       "  pnpm work:start 123                 # 이미 있는 issue #123으로 가지",

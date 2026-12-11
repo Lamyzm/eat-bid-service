@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 
 /**
  * 보드와 칸의 id다. 사용자 소유 보드라 CI의 기본 토큰으로는 읽지 못해, 이 절차는 사람·세션의 `gh` 로그인으로만 돈다
- * (ADR 0119). 칸 이름을 바꾸면 id는 그대로지만 옵션을 지우고 다시 만들면 id가 바뀌므로 여기도 고쳐야 한다.
+ * (ADR 0120). 칸 이름을 바꾸면 id는 그대로지만 옵션을 지우고 다시 만들면 id가 바뀌므로 여기도 고쳐야 한다.
  */
 export const BOARD = {
   owner: "Lamyzm",

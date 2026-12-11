@@ -11,13 +11,13 @@ export const GATE_PULL_REQUEST = 849;
 
 /**
  * issue 없이 열리는 것이 정상인 가지다. 의존성 갱신은 봇이 열고, 사람이 그 issue를 만들지 않는다.
- * 사람이 쓰는 가지에 예외를 더하지 않는다 — 예외가 늘면 "issue 없는 일"이 다시 생긴다(ADR 0119).
+ * 사람이 쓰는 가지에 예외를 더하지 않는다 — 예외가 늘면 "issue 없는 일"이 다시 생긴다(ADR 0120).
  */
 const EXEMPT_BRANCHES = [/^dependabot\//u];
 
 /**
  * 판정한다. `issue`는 GitHub에서 읽은 #N이고, 없으면 null이다.
- * 커밋 메시지의 `#N`은 보지 않는다 — 가지 이름이 번호를 든다(ADR 0073 결정 2를 0119가 이어받음).
+ * 커밋 메시지의 `#N`은 보지 않는다 — 가지 이름이 번호를 든다(ADR 0073 결정 2를 0120이 이어받음).
  */
 export function judgeIssueLink({ branch, body, issue }) {
   if (EXEMPT_BRANCHES.some((pattern) => pattern.test(branch))) return { ok: true, applies: false, problems: [] };

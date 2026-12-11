@@ -1,4 +1,4 @@
-/** @module 책임: 결정 문서 세 층(사장님 결정 장부·영역별 지금 규칙·ADR/PDR)의 규칙 — 부분 대체 금지, 새 ADR 길이·영역, ADR과 지금 규칙의 동반 변경, 지금 규칙의 숫자 베끼기·근거 꼬리표, 장부 항목 꼴, 결정 문서와 코드의 분리 — 를 판정한다(ADR 0119). */
+/** @module 책임: 결정 문서 세 층(사장님 결정 장부·영역별 지금 규칙·ADR/PDR)의 규칙 — 부분 대체 금지, 새 ADR 길이·영역, ADR과 지금 규칙의 동반 변경, 지금 규칙의 숫자 베끼기·근거 꼬리표, 장부 항목 꼴, 결정 문서와 코드의 분리 — 를 판정한다(ADR 0120). */
 import path from "node:path";
 
 export const LEDGER = "docs/product/owner-decisions.md";
@@ -21,7 +21,7 @@ export const AREAS = {
  * 이 번호부터의 ADR·PDR이 새 규칙(영역 머리말·길이 상한)을 받는다. 그 앞의 기록은 고치는 순간 부분 대체 금지만 받는다 —
  * 옛 기록에 영역을 소급해 다는 대량 수정을 하지 않으려는 것이다(AGENTS 12, ADR 0042의 변경 범위 원칙).
  */
-export const NEW_RULES_FROM = { ADR: 119, PDR: 32 };
+export const NEW_RULES_FROM = { ADR: 120, PDR: 32 };
 export const NEW_RECORD_MAX_LINES = 150;
 export const RULES_PAGE_MAX_LINES = 200;
 
@@ -147,7 +147,7 @@ export function inspectDecisionDocs({ sources, changedPaths }) {
     // 내려진 기록은 역사라 머리말의 옛 부분 대체 문장을 그대로 둔다. 내리는 변경이 그 문장을 고치게 하지 않는다.
     const retired = /^- Status:\s*(Superseded|Deprecated)\b/mu.test(header);
     if (!retired && (PARTIAL_HEADER_KEY.test(header) || PARTIAL_PHRASE.test(header)))
-      report(file, "부분 대체는 쓰지 않습니다. 옛 기록을 통째로 Superseded로 내리고 살아남는 규칙은 지금 규칙 한 장에 둡니다(ADR 0119).");
+      report(file, "부분 대체는 쓰지 않습니다. 옛 기록을 통째로 Superseded로 내리고 살아남는 규칙은 지금 규칙 한 장에 둡니다(ADR 0120).");
     if (record.number < NEW_RULES_FROM[record.kind]) continue;
     const lineCount = source.split("\n").length;
     if (lineCount > NEW_RECORD_MAX_LINES)

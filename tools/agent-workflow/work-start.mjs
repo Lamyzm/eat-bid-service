@@ -71,7 +71,7 @@ export function runWorkStart({ args = [] } = {}) {
   let number = plan.existing;
   if (!number) {
     const createArgs = ["issue", "create", "-R", BOARD.repository, "--title", plan.title];
-    createArgs.push(...(plan.bodyFile ? ["--body-file", plan.bodyFile] : ["--body", "범위·인수 기준은 이 issue에 적는다(ADR 0073·0119)."]));
+    createArgs.push(...(plan.bodyFile ? ["--body-file", plan.bodyFile] : ["--body", "범위·인수 기준은 이 issue에 적는다(ADR 0120)."]));
     const url = run("gh", createArgs);
     number = Number.parseInt(url.split("/").at(-1), 10);
     if (!Number.isInteger(number)) throw new Error(`issue 번호를 읽지 못했습니다: ${url}`);

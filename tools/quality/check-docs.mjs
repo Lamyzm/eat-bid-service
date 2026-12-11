@@ -308,7 +308,7 @@ export function inspectDocs({ repoRoot, changedPaths }) {
     }
   }
 
-  // 결정 문서 세 층의 규칙(ADR 0119)은 책임이 달라 따로 둔 모듈이 판정한다.
+  // 결정 문서 세 층의 규칙(ADR 0120)은 책임이 달라 따로 둔 모듈이 판정한다.
   for (const violation of inspectDecisionDocs({ sources, changedPaths: changed ? [...changed] : undefined }))
     report(violation.path, violation.message);
 

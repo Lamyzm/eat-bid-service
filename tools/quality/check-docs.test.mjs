@@ -139,7 +139,7 @@ test("ADR·PDR의 Supersedes와 Superseded-by는 양방향으로 일치해야 �
     assert.match(messages, /Status가 Superseded가 아닙니다/u);
     assert.match(messages, /'Superseded-by:'에 0002/u);
     assert.ok(!report.violations.some((item) => item.path.includes("0002-second")));
-    // 부분 대체는 양방향을 요구하지 않는 대신 고친 기록에서 아예 쓸 수 없다(ADR 0119).
+    // 부분 대체는 양방향을 요구하지 않는 대신 고친 기록에서 아예 쓸 수 없다(ADR 0120).
     const partial = report.violations.filter((item) => item.path.includes("0003-partial"));
     assert.equal(partial.length, 1);
     assert.match(partial[0].message, /부분 대체는 쓰지 않습니다/u);

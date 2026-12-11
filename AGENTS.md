@@ -82,7 +82,7 @@
     일을 시작할 때 `pnpm work:start`로 issue·보드·가지 `<type>/<N>-<slug>`를 함께 만든다. 번호 없는 가지는
     pre-commit이, issue에 안 이어진 PR은 CI가 막는다. 한 issue·한 가지·한 worktree는 한 세션만 쓰고, owned
     path는 issue에 남긴다. 다른 writer의 worktree·issue는 read-only로 본다. 병렬 구현은 owned path가 겹치지 않는
-    별도 issue·worktree로만 한다. writer 하나는 잠금이 아니라 세션을 나누는 사람이 지킨다(ADR 0119).
+    별도 issue·worktree로만 한다. writer 하나는 잠금이 아니라 세션을 나누는 사람이 지킨다(ADR 0120).
 21. **이 저장소는 한국어 프로젝트이며 사람이 읽는 기본 언어는 한국어다.** 에이전트의 작업 계획·진행 보고와
     아키텍처·ADR·spec·plan·README, 이슈·PR·worklog, 코드의 이유 주석, 테스트명과 커밋 메시지는 한국어로
     작성한다. 코드 식별자, 라이브러리·프로토콜

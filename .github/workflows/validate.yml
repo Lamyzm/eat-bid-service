@@ -216,7 +216,7 @@ jobs:
             node tools/agent-workflow/design-review.mjs < /dev/null
           fi
 
-  # #848: PR은 열린 GitHub issue 하나에 이어져야 한다 — 가지 `<type>/<N>-<slug>`, #N이 열린 issue, 본문 `Closes #N`(ADR 0119).
+  # #848: PR은 열린 GitHub issue 하나에 이어져야 한다 — 가지 `<type>/<N>-<slug>`, #N이 열린 issue, 본문 `Closes #N`(ADR 0120).
   # `pnpm workflow:pr`이 같은 규칙으로 PR을 열지만 `gh pr create`를 직접 쓰면 건너뛸 수 있어 서버에서 다시 본다.
   # 보드에 올랐는지는 보지 않는다. 사용자 소유 보드는 기본 토큰으로 읽을 수 없고, issue를 만드는 쪽이 올린다.
   issue-link:
