@@ -52,18 +52,22 @@ export function counterpartName(counterpart: OperatorSharedCounterpart): string 
   return counterpart.label ?? customerName(counterpart.customer);
 }
 
-/** 넣을 지역으로 센 쪽은 투찰이 아니라 그 지역 공고다. 같은 말(`투찰`)로 쓰면 지역 공고 수를 투찰 수로 읽는다. */
+/**
+ * 넣을 지역으로 센 쪽은 투찰이 아니라 그 지역 공고다. 같은 말(`투찰`)로 쓰면 지역 공고 수를 투찰 수로 읽고, `공고`만 쓰면 그 사업장이 낸
+ * 공고처럼 들린다. 낱말이 기준을 말하므로 `넣을 지역 기준` 꼬리를 따로 달지 않는다.
+ */
 export function basisNoun(basis: OperatorSharedBasis): string {
-  return basis === 'bids' ? '투찰' : '공고';
+  return basis === 'bids' ? '투찰' : '넣을 지역 공고';
 }
 
-function anyByArea(counterpart: OperatorSharedCounterpart): boolean {
+/** 한쪽이라도 넣을 지역으로 셌으면 실제로 함께 넣은 것이 아니라 겹친 것이다. `함께 넣은`이라 쓰면 넣지 않은 쪽을 넣었다고 말한다. */
+export function anyByArea(counterpart: OperatorSharedCounterpart): boolean {
   return counterpart.ownBasis === 'areas' || counterpart.counterpartBasis === 'areas';
 }
 
 /**
  * 할 일 새 고객 줄 `내용`의 함께 넣은 고객 조각이다. `오뚜기축산(이용 중) 투찰 60건 중 41건(68%) 함께 넣음 · 다른 고객 1곳`.
- * 수는 상대 쪽 분모로 쓴다 — 이득을 잃는 쪽이 상대다. 기준은 그 셈 바로 뒤 괄호다(나머지 수 뒤에 두면 나머지 고객에 붙는 말로 읽힌다).
+ * 수는 상대 쪽 분모로 쓴다 — 이득을 잃는 쪽이 상대다. 이 새 고객을 넣을 지역으로 셌으면 `…이 넣을 지역과 겹침`, 상대만 그러면 `… 겹침`이다.
  * 셀 게 없으면 null이다(줄표는 부르는 쪽).
  */
 export function sharedSummaryText(summary: OperatorSharedSummary): string | null {
@@ -71,9 +75,10 @@ export function sharedSummaryText(summary: OperatorSharedSummary): string | null
   const parts: string[] = [];
   const { top } = summary;
   if (top !== null) {
-    const basis = anyByArea(top) ? `(${BY_AREA_TEXT})` : '';
+    const verb =
+      top.ownBasis === 'areas' ? '이 넣을 지역과 겹침' : anyByArea(top) ? ' 겹침' : ' 함께 넣음';
     parts.push(
-      `${counterpartName(top)}(${STANDING_TEXT[top.customer.standing]}) ${shareCount(top.counterpartBasis, top.counterpartAttemptCount, top.sharedCount)} 함께 넣음${basis}`
+      `${counterpartName(top)}(${STANDING_TEXT[top.customer.standing]}) ${shareCount(top.counterpartBasis, top.counterpartAttemptCount, top.sharedCount)}${verb}`
     );
     if (summary.otherCount > 0) parts.push(`다른 고객 ${summary.otherCount}곳`);
   }
@@ -90,15 +95,15 @@ function shareCount(basis: OperatorSharedBasis, whole: number, part: number): st
 export interface CounterpartLine {
   readonly name: string;
   readonly standing: string;
-  /** 누르면 함께 넣은 공고 목록이 열리는 글이다. */
+  /** 누르면 함께 넣은(넣을 지역이면 겹치는) 공고 목록이 열리는 글이다. */
   readonly shared: string;
   /** 상대 쪽 비율 `오뚜기축산 투찰 60건 중 41건(68%)`. */
   readonly theirShare: string;
   /** 이 사업장 쪽 비율 `청솔푸드 투찰 212건 중 41건(19%)`. 두 칸이 같은 꼴이라 짝으로 읽힌다. */
   readonly ownShare: string;
   readonly last: string;
-  /** 상대 쪽을 넣을 지역으로 셌으면 `넣을 지역 기준`, 아니면 null이다. 이 사업장 쪽 기준은 판 머리가 한 번 말한다(줄마다 되풀이하지 않음). */
-  readonly basis: string | null;
+  /** 한쪽이라도 넣을 지역으로 셌는지다. 공고 창 제목이 목록을 읽기 전부터 맞는 말을 쓰게 건넨다. */
+  readonly byArea: boolean;
 }
 
 function dayText(on: string, todayYear: number): string {
@@ -115,11 +120,11 @@ export function counterpartLine(
   return {
     name: counterpartName(counterpart),
     standing: STANDING_TEXT[counterpart.customer.standing],
-    shared: `함께 넣은 공고 ${counterpart.sharedCount}건`,
+    shared: `${anyByArea(counterpart) ? '겹치는' : '함께 넣은'} 공고 ${counterpart.sharedCount}건`,
     theirShare: `${counterpartName(counterpart)} ${shareCount(counterpart.counterpartBasis, counterpart.counterpartAttemptCount, counterpart.sharedCount)}`,
     ownShare: `${businessName} ${shareCount(counterpart.ownBasis, counterpart.ownAttemptCount, counterpart.sharedCount)}`,
-    last: `최근 함께 넣은 날 ${dayText(counterpart.lastSharedOn, todayYear)}`,
-    basis: counterpart.counterpartBasis === 'areas' ? BY_AREA_TEXT : null
+    last: `${anyByArea(counterpart) ? '최근 겹친 날' : '최근 함께 넣은 날'} ${dayText(counterpart.lastSharedOn, todayYear)}`,
+    byArea: anyByArea(counterpart)
   };
 }
 

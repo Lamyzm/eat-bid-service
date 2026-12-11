@@ -38,7 +38,9 @@ interface SharedAttemptsDialogProps {
   /** 이 사업장(대상) 이름이다. */
   readonly businessName: string;
   readonly counterpartName: string;
-  /** 단추 글 `함께 넣은 공고 41건`이다. */
+  /** 한쪽이라도 넣을 지역으로 셌는지다. 그러면 함께 넣은 것이 아니라 겹친 것이라 제목이 그렇게 말한다(목록을 읽기 전부터). */
+  readonly byArea: boolean;
+  /** 단추 글 `함께 넣은 공고 41건`(넣을 지역이면 `겹치는 공고 41건`)이다. */
   readonly trigger: string;
   readonly today: Temporal.PlainDate;
 }
@@ -93,6 +95,7 @@ export function SharedAttemptsDialog({
   counterpartWorkspaceId,
   businessName,
   counterpartName,
+  byArea,
   trigger,
   today
 }: SharedAttemptsDialogProps) {
@@ -120,12 +123,16 @@ export function SharedAttemptsDialog({
       <DialogContent className='gap-4 sm:max-w-read'>
         <DialogHeader>
           <DialogTitle className='text-title font-bold'>
-            {businessName}, {counterpartName} 두 곳이 함께 넣은 공고
-            {read.kind === 'ready' && read.list.byArea ? `(${BY_AREA_TEXT})` : null}
+            {businessName}, {counterpartName} 두 곳이 {byArea ? '겹치는' : '함께 넣은'} 공고
           </DialogTitle>
           <DialogDescription className='text-label text-ink-3 tabular-nums'>
             {read.kind === 'ready'
-              ? [windowText(read.list.window), `${read.list.total}건`, '최근 개찰일 순'].join(' · ')
+              ? [
+                  windowText(read.list.window),
+                  `${read.list.total}건`,
+                  ...(byArea ? [BY_AREA_TEXT] : []),
+                  '최근 개찰일 순'
+                ].join(' · ')
               : '최근 개찰일 순'}
           </DialogDescription>
         </DialogHeader>
@@ -139,7 +146,9 @@ export function SharedAttemptsDialog({
           ) : read.kind === 'failed' ? (
             <ReadFailure subject='함께 넣은 공고' onRetry={read.retry} />
           ) : read.list.attempts.length === 0 ? (
-            <p className='px-3 py-4 text-body text-ink-3'>함께 넣은 공고가 없어요</p>
+            <p className='px-3 py-4 text-body text-ink-3'>
+              {byArea ? '겹치는 공고가 없어요' : '함께 넣은 공고가 없어요'}
+            </p>
           ) : (
             <AttemptRows attempts={read.list.attempts} today={today} />
           )}

@@ -14,7 +14,6 @@ import { TableCell, TableRow } from '@/shared/ui/table';
 
 import {
   basisNoun,
-  BY_AREA_TEXT,
   counterpartLine,
   NO_COUNTERPART_TEXT,
   SET_AREA_TEXT,
@@ -31,7 +30,10 @@ const LINK = 'font-semibold text-brand-strong hover:underline';
 interface SharedCustomerRowProps {
   readonly workspaceId: string;
   readonly registeredBusinessId: string;
+  /** 판 문장 안의 이 사업장 이름이다. 상호를 모르면 `이 사업장`이다(바로 위 줄이 가리킨다). */
   readonly businessName: string;
+  /** 공고 창 제목·단추 읽는 이름의 이 사업장 이름이다. 창이 뜨면 위 줄이 흐려지므로 상호를 모르면 사업자번호다. */
+  readonly businessTitle: string;
   readonly columnCount: number;
   /** KST 오늘(`2026-12-11`)이다. 사업장 표는 서버가 그리므로 Temporal 값 대신 글로 건넌다 — client 경계는 평범한 값만 넘긴다. */
   readonly today: string;
@@ -64,11 +66,13 @@ function Lines({
   workspaceId,
   business,
   businessName,
+  businessTitle,
   today
 }: {
   readonly workspaceId: string;
   readonly business: OperatorSharedBusiness;
   readonly businessName: string;
+  readonly businessTitle: string;
   readonly today: Temporal.PlainDate;
 }) {
   if (business.basis === null) {
@@ -99,20 +103,17 @@ function Lines({
           const line = counterpartLine(counterpart, businessName, today.year);
           return (
             <li key={counterpart.registeredBusinessId} className='contents'>
-              {/* 상대 쪽 기준은 이름 아래 둔다. 이 사업장 쪽 기준은 판 머리가 한 번 말한다. */}
-              <span className='grid'>
-                <Link href={buildCustomerRoute(counterpart.customer.workspaceId)} className={LINK}>
-                  {line.name}
-                </Link>
-                {line.basis === null ? null : <span className='text-ink-3'>{line.basis}</span>}
-              </span>
+              <Link href={buildCustomerRoute(counterpart.customer.workspaceId)} className={LINK}>
+                {line.name}
+              </Link>
               <span className='text-ink-3'>{line.standing}</span>
               <SharedAttemptsDialog
                 workspaceId={workspaceId}
                 registeredBusinessId={business.registeredBusinessId}
                 counterpartWorkspaceId={counterpart.customer.workspaceId}
-                businessName={businessName}
+                businessName={businessTitle}
                 counterpartName={line.name}
+                byArea={line.byArea}
                 trigger={line.shared}
                 today={today}
               />
@@ -135,6 +136,7 @@ export function SharedCustomerRow({
   workspaceId,
   registeredBusinessId,
   businessName,
+  businessTitle,
   columnCount,
   today
 }: SharedCustomerRowProps) {
@@ -157,7 +159,7 @@ export function SharedCustomerRow({
                 {windowText(read.board.window)}
                 {business.basis === null
                   ? null
-                  : ` · ${businessName} ${basisNoun(business.basis)} ${business.attemptCount}건${business.basis === 'areas' ? ` · ${BY_AREA_TEXT}` : ''}`}
+                  : ` · ${businessName} ${basisNoun(business.basis)} ${business.attemptCount}건`}
               </span>
             ) : null}
           </p>
@@ -175,6 +177,7 @@ export function SharedCustomerRow({
               workspaceId={workspaceId}
               business={business}
               businessName={businessName}
+              businessTitle={businessTitle}
               today={day}
             />
           )}

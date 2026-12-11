@@ -39,21 +39,23 @@ describe('함께 넣은 고객의 말', () => {
     ).toBeNull();
   });
 
-  test('낱말은 쪽마다 고른다 — 상대만 넣을 지역으로 셌으면 그쪽만 공고이고 기준을 붙이며, 상호가 없으면 고객 이름이다', () => {
-    const byArea = { ...counterpart, label: null, counterpartBasis: 'areas' as const };
+  test('넣을 지역으로 센 쪽은 `넣을 지역 공고`이고, 한쪽이라도 그러면 함께 넣음이 아니라 겹침이며, 상호가 없으면 고객 이름이다', () => {
+    const theirsByArea = { ...counterpart, label: null, counterpartBasis: 'areas' as const };
     expect(
-      sharedSummaryText({ state: 'counted', top: byArea, otherCount: 0, uncountableCount: 1 })
-    ).toBe(
-      '고객 5(이용 중) 공고 60건 중 41건(68%) 함께 넣음(넣을 지역 기준) · 넣을 지역을 안 정한 고객 1곳'
-    );
-    // 고객 화면 줄은 상대 쪽 기준만 이름 아래 붙인다. 이 사업장 쪽 기준은 판 머리가 한 번 말한다.
+      sharedSummaryText({ state: 'counted', top: theirsByArea, otherCount: 0, uncountableCount: 1 })
+    ).toBe('고객 5(이용 중) 넣을 지역 공고 60건 중 41건(68%) 겹침 · 넣을 지역을 안 정한 고객 1곳');
+    // 이 새 고객을 넣을 지역으로 셌으면 상대 투찰 가운데 그 지역과 겹친 수다.
     const ownByArea = { ...counterpart, ownBasis: 'areas' as const };
-    expect(counterpartLine(ownByArea, '청솔푸드', 2026)).toMatchObject({
+    expect(
+      sharedSummaryText({ state: 'counted', top: ownByArea, otherCount: 0, uncountableCount: 0 })
+    ).toBe('오뚜기축산(이용 중) 투찰 60건 중 41건(68%)이 넣을 지역과 겹침');
+    expect(counterpartLine(ownByArea, '이 사업장', 2026)).toMatchObject({
+      shared: '겹치는 공고 41건',
       theirShare: '오뚜기축산 투찰 60건 중 41건(68%)',
-      ownShare: '청솔푸드 공고 212건 중 41건(19%)',
-      basis: null
+      ownShare: '이 사업장 넣을 지역 공고 212건 중 41건(19%)',
+      last: '최근 겹친 날 12-08',
+      byArea: true
     });
-    expect(counterpartLine(byArea, '청솔푸드', 2026).basis).toBe('넣을 지역 기준');
   });
 
   test('고객 화면 한 줄은 상대 쪽 비율을 이 사업장 쪽보다 먼저 쓰고 마지막으로 함께 넣은 날을 붙인다', () => {
@@ -64,7 +66,7 @@ describe('함께 넣은 고객의 말', () => {
       theirShare: '오뚜기축산 투찰 60건 중 41건(68%)',
       ownShare: '청솔푸드 투찰 212건 중 41건(19%)',
       last: '최근 함께 넣은 날 12-08',
-      basis: null
+      byArea: false
     });
     expect(
       counterpartLine({ ...counterpart, lastSharedOn: '2025-12-30' }, '청솔푸드', 2026).last

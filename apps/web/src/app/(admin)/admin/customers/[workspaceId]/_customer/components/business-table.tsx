@@ -128,6 +128,7 @@ export function BusinessTable({
                     // 함께 넣은 고객 문장에서는 이 이름이 주어다. 상호를 모르면 `상호 모름 공고 16건`이 `상호를 모르는 공고`로 읽혀
                     // 값 자리 말(`상호 모름`) 대신 `이 사업장`을 쓴다.
                     businessName={business.label ?? '이 사업장'}
+                    businessTitle={business.label ?? businessNumberText(business.businessNumber)}
                     columnCount={COLUMN_COUNT}
                     today={today.toString()}
                   />
