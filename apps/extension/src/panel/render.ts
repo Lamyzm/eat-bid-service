@@ -3,11 +3,12 @@
  * 그리는 panel 칸의 화면을 소유한다. 무엇을 보일지는 judge의 `PanelView`가, 상태의 글은 상태 사전(`@eatbid/state-words`)이 정하고, 여기서는
  * 그 글을 #318 B안·#383 시안 ⑩ 자리(업체 24px·값 32px)에 그리기만 한다.
  */
-import type { Temporal } from '@eatbid/domain';
-import { CUSTOMER_STATES, customerStateCopy, type CustomerStateCopy, type HelpAnchor } from '@eatbid/state-words';
+import { CUSTOMER_STATES, customerStateCopy, type HelpAnchor } from '@eatbid/state-words';
 
 import type { FillResult } from '../judge/amount-fill';
-import { formatWon, type FillOrder, type NoValueState, type PanelBody, type PanelView, type UpdateProgress } from '../judge/panel-view';
+import { formatWon, type FillOrder, type PanelBody, type PanelView, type UpdateProgress } from '../judge/panel-view';
+import { button, card, element, outIcon, type Children } from './dom';
+import { actionLabel, noValueCopy, passEnding, stateCard } from './state-card';
 
 /** 패널이 바깥에 부탁하는 일이다. 크롬 API는 진입점이 넘기고 panel 칸은 모른다. */
 export interface PanelActions {
@@ -23,28 +24,6 @@ export interface PanelActions {
   update(): void;
   /** 그 표지의 공개 도움말 글을 사이트에서 연다(ADR 0096 결정 3). */
   openHelp(anchor: HelpAnchor): void;
-}
-
-type Children = (Node | string | null)[];
-
-function element<Tag extends keyof HTMLElementTagNameMap>(
-  document: Document,
-  tag: Tag,
-  attributes: { readonly className?: string; readonly testId?: string } = {},
-  children: Children = [],
-): HTMLElementTagNameMap[Tag] {
-  const node = document.createElement(tag);
-  if (attributes.className !== undefined) node.className = attributes.className;
-  if (attributes.testId !== undefined) node.dataset.testid = attributes.testId;
-  node.append(...children.filter((child): child is Node | string => child !== null));
-  return node;
-}
-
-function button(document: Document, children: Children, onClick: () => void, className: string, testId?: string): HTMLButtonElement {
-  const node = element(document, 'button', { className: `btn ${className}`, ...(testId === undefined ? {} : { testId }) }, children);
-  node.type = 'button';
-  node.addEventListener('click', onClick);
-  return node;
 }
 
 /**
@@ -66,24 +45,6 @@ function firmHead(document: Document, view: PanelView): HTMLElement | null {
   // 두 줄을 넘는 상호는 말줄임한다. 전체 이름은 title로 남긴다.
   name.title = view.firmName;
   return name;
-}
-
-/** 패널을 떠나 사이트를 여는 단추의 바깥 열기 표지다. 그 자리에서 끝나는 동작으로 읽히지 않게 한다. */
-function outIcon(document: Document): SVGElement {
-  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  icon.setAttribute('viewBox', '0 0 24 24');
-  icon.setAttribute('width', '18');
-  icon.setAttribute('height', '18');
-  icon.setAttribute('aria-hidden', 'true');
-  icon.setAttribute('class', 'out');
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', 'M14 5h5v5M19 5l-8 8M18 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4');
-  icon.append(path);
-  return icon;
-}
-
-function card(document: Document, children: Children): HTMLElement {
-  return element(document, 'div', { className: 'empty' }, children);
 }
 
 function title(document: Document, text: string): HTMLElement {
@@ -169,73 +130,11 @@ const UPDATE_NOTE: Record<UpdateProgress, string | null> = {
   failed: '확인하지 못했어요. 잠시 뒤 다시 눌러 주세요',
 };
 
-/**
- * 상태 표지 한 장이다. 제목은 무슨 일, 둘째 줄들은 사전이 정한 사실, 단추는 할 일이다(state-words §1 원칙 4). 사전이 도움말 글을 이은 표지면
- * 맨 아래에 `도움말`을 둔다 — 값이 안 뜬 까닭을 사장님이 혼자 풀 수 있게 한다.
- */
-function stateCard(
-  document: Document,
-  copy: CustomerStateCopy,
-  options: { readonly act: PanelActions; readonly buttons?: Children; readonly heading?: 'title' | 'reason'; readonly alert?: boolean },
-): HTMLElement {
-  const heading = element(document, 'p', { className: options.heading === 'reason' ? 'reason' : 't', testId: 'panel-message' }, [copy.title]);
-  heading.setAttribute('role', options.alert === true ? 'alert' : 'status');
-  heading.dataset.state = copy.code;
-  const help = CUSTOMER_STATES[copy.code].help;
-  return card(document, [
-    heading,
-    ...copy.detail.map((line) => element(document, 'p', { className: 'note', testId: 'panel-detail' }, [line])),
-    ...(options.buttons ?? []),
-    help === undefined ? null : helpLink(document, help, options.act),
-  ]);
-}
-
-/** 패널을 떠나 사이트의 공개 도움말을 여는 글 단추다. 넣기·로그인 단추와 다투지 않게 밑줄 글로 둔다. */
-function helpLink(document: Document, anchor: HelpAnchor, act: PanelActions): HTMLButtonElement {
-  const link = element(document, 'button', { className: 'link help', testId: 'panel-help' }, ['도움말', outIcon(document)]);
-  link.type = 'button';
-  link.addEventListener('click', () => act.openHelp(anchor));
-  return link;
-}
-
-/**
- * 값 없음 까닭을 사전 글로 옮긴다. 학교 이름이나 하한율을 읽지 못했으면 그 사실 줄만 빼고 제목은 사전 그대로 둔다 — 빈 사실을 지어
- * 넣지 않는다.
- */
-function noValueCopy(state: NoValueState, today: PanelView['today']): CustomerStateCopy {
-  switch (state.code) {
-    case 'value.pass-waiting':
-      return customerStateCopy('value.pass-waiting');
-    case 'value.pass-ended':
-      return customerStateCopy('value.pass-ended', { expiresOn: state.expiresOn, today });
-    case 'value.not-yet':
-      return state.schoolName === null ? titleOnly('value.not-yet', []) : customerStateCopy('value.not-yet', { schoolName: state.schoolName });
-    case 'value.not-offered':
-      return state.schoolName !== null && state.floorRate !== null
-        ? customerStateCopy('value.not-offered', { schoolName: state.schoolName, floorRate: state.floorRate })
-        : titleOnly('value.not-offered', state.schoolName === null ? [] : [state.schoolName]);
-  }
-}
-
-/** 사실이 모자란 표지의 제목만 사전에서 가져온다. 두 표지의 제목은 사실 없이 정해진 글이다. */
-function titleOnly(code: 'value.not-yet' | 'value.not-offered', detail: readonly string[]): CustomerStateCopy {
-  const text = CUSTOMER_STATES[code].title;
-  if (typeof text !== 'string') throw new Error(`상태 사전 ${code}의 제목이 사실을 요구한다`);
-  return { code, title: text, detail };
-}
-
-/** 사전 표지의 첫 단추 글이다. 단추 글을 패널이 따로 쓰지 않게 한다. */
-function actionLabel(code: 'eatbid.sign-in' | 'eatbid.setup' | 'eatbid.forbidden' | 'business.unregistered'): string {
-  const label = CUSTOMER_STATES[code].actions[0]?.label;
-  if (label === undefined) throw new Error(`상태 사전 ${code}에 단추가 없다`);
-  return label;
-}
-
 /** 상태마다 몸을 그린다. */
 function body(document: Document, view: PanelView, state: PanelBody, act: PanelActions): Children {
   switch (state.kind) {
     case 'checking':
-      return [stateCard(document, customerStateCopy('loading'), { act })];
+      return [stateCard(document, customerStateCopy('loading'), { openHelp: act.openHelp })];
     case 'update-required': {
       // 값이 안 나오는 까닭이 이 한 줄이라 다른 상태의 제목과 같은 크기로 둔다. 받는 중에는 단추를 끄고 글자로 진행을 보이며,
       // 스토어에 아직 새 버전이 없거나 확인하지 못했으면 그 사실을 보조 줄로 쓰고 다시 누를 수 있게 단추를 되살린다.
@@ -254,21 +153,21 @@ function body(document: Document, view: PanelView, state: PanelBody, act: PanelA
     }
     case 'eatbid-sign-in':
       return [stateCard(document, customerStateCopy('eatbid.sign-in'), {
-        act,
+        openHelp: act.openHelp,
         buttons: [button(document, [actionLabel('eatbid.sign-in')], act.signIn, 'primary full')],
       })];
     case 'eatbid-setup':
       return [stateCard(document, customerStateCopy('eatbid.setup'), {
-        act,
+        openHelp: act.openHelp,
         buttons: [button(document, [actionLabel('eatbid.setup'), outIcon(document)], act.openSetup, 'primary full')],
       })];
     case 'eat-open-detail':
-      return [stateCard(document, customerStateCopy('eat.open-detail'), { act })];
+      return [stateCard(document, customerStateCopy('eat.open-detail'), { openHelp: act.openHelp })];
     case 'eat-sign-in':
-      return [stateCard(document, customerStateCopy('eat.sign-in'), { act })];
+      return [stateCard(document, customerStateCopy('eat.sign-in'), { openHelp: act.openHelp })];
     case 'unregistered':
       return [stateCard(document, customerStateCopy('business.unregistered', { businessNumber: state.businessNumber }), {
-        act,
+        openHelp: act.openHelp,
         buttons: [button(
           document,
           [actionLabel('business.unregistered'), outIcon(document)],
@@ -277,17 +176,17 @@ function body(document: Document, view: PanelView, state: PanelBody, act: PanelA
         )],
       })];
     case 'no-value': // 값 자리라 제목을 값과 같은 32px로 둔다.
-      return [stateCard(document, noValueCopy(state.state, view.today), { act, heading: 'reason' })];
+      return [stateCard(document, noValueCopy(state.state, view.today), { openHelp: act.openHelp, heading: 'reason' })];
     case 'value':
       return [
         valueCard(document, state),
         state.result === null ? null : done(document, state.result),
         actions(document, view, state, act),
-        state.passEnding === null ? null : passEnding(document, state.passEnding, view.today, act),
+        state.passEnding === null ? null : passEnding(document, state.passEnding, view.today, act.openHelp),
       ];
     case 'forbidden':
       return [stateCard(document, customerStateCopy('eatbid.forbidden'), {
-        act,
+        openHelp: act.openHelp,
         buttons: [button(document, [actionLabel('eatbid.forbidden'), outIcon(document)], act.signOutOnSite, 'second full')],
       })];
     case 'unavailable': {
@@ -295,23 +194,12 @@ function body(document: Document, view: PanelView, state: PanelBody, act: PanelA
       // 참조 번호 글은 사전의 `page.failed` 사실 줄을 그대로 쓴다. 같은 번호를 두 화면이 다른 말로 부르지 않게 한다.
       const reference = state.referenceId === null ? [] : customerStateCopy('page.failed', { referenceId: state.referenceId }).detail;
       return [stateCard(document, { ...failed, detail: reference }, {
-        act,
+        openHelp: act.openHelp,
         alert: true,
         buttons: [button(document, [CUSTOMER_STATES['block.read-failed'].actions[0]?.label ?? ''], act.retry, 'primary full')],
       })];
     }
   }
-}
-
-/**
- * 만료일 7일 안이면 값과 넣기 단추 **아래**에 붙는 칩이다(`value.pass-ending`, 시안 ⑩ 결정 C). 넣기 단추와 다투지 않게 단추 아래에 두고,
- * 연장 길은 도움말 글이 맡는다 — 패널에는 고객이 읽을 연락처 원천이 아직 없다.
- */
-function passEnding(document: Document, expiresOn: Temporal.PlainDate, today: PanelView['today'], act: PanelActions): HTMLElement {
-  const copy = customerStateCopy('value.pass-ending', { expiresOn, today });
-  const chip = element(document, 'p', { className: 'chip caution', testId: 'panel-pass-ending' }, [copy.label ?? copy.title]);
-  const help = CUSTOMER_STATES['value.pass-ending'].help;
-  return element(document, 'div', { className: 'ending' }, [chip, help === undefined ? null : helpLink(document, help, act)]);
 }
 
 /** 바닥 줄이다. 로그인 계정과 사이트에서 로그아웃뿐이다(#281 지적 ⑫ 가져감, ⑬ 연습 화면·⑭ 판 번호 버림). */
