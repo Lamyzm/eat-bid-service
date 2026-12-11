@@ -1577,14 +1577,6 @@
             "nullable": true,
             "type": "string"
           },
-          "eligibilityAreas": {
-            "items": {
-              "$ref": "#/components/schemas/EligibilityArea"
-            },
-            "maxItems": 200,
-            "nullable": true,
-            "type": "array"
-          },
           "floor": {
             "allOf": [
               {
@@ -1637,20 +1629,6 @@
             ],
             "nullable": true
           },
-          "rosterRowCount": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/NonNegativeCount"
-              }
-            ]
-          },
-          "sourceRosterSize": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/NonNegativeCount"
-              }
-            ]
-          },
           "title": {
             "maxLength": 500,
             "minLength": 1,
@@ -1664,10 +1642,6 @@
               }
             ],
             "nullable": true
-          },
-          "withinBusinessArea": {
-            "nullable": true,
-            "type": "boolean"
           }
         },
         "required": [
@@ -2414,13 +2388,6 @@
             ],
             "nullable": true
           },
-          "rosterRowCount": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/NonNegativeCount"
-              }
-            ]
-          },
           "sourceRosterSize": {
             "allOf": [
               {
@@ -2443,7 +2410,6 @@
             "nullable": true
           },
           "withinBusinessArea": {
-            "nullable": true,
             "type": "boolean"
           }
         },
@@ -10610,14 +10576,6 @@
           "eatbid": {
             "$ref": "#/components/schemas/OperatorFirmLedgerEatbid"
           },
-          "eligibilityAreas": {
-            "items": {
-              "$ref": "#/components/schemas/EligibilityArea"
-            },
-            "maxItems": 200,
-            "nullable": true,
-            "type": "array"
-          },
           "floor": {
             "allOf": [
               {
@@ -10665,29 +10623,11 @@
           "own": {
             "$ref": "#/components/schemas/AuctionLedgerOwnBid"
           },
-          "rosterRowCount": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/NonNegativeCount"
-              }
-            ]
-          },
-          "sourceRosterSize": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/NonNegativeCount"
-              }
-            ]
-          },
           "title": {
             "maxLength": 500,
             "minLength": 1,
             "nullable": true,
             "type": "string"
-          },
-          "withinBusinessArea": {
-            "nullable": true,
-            "type": "boolean"
           }
         },
         "required": [

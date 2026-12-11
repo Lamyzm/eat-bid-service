@@ -65,9 +65,8 @@ function rowWire(row: AuctionLedgerRowRecord): AuctionLedgerRowWire {
       eligibilityAreas: row.businessArea.eligibilityAreas === null ? null : row.businessArea.eligibilityAreas.map(codeReferenceWire),
       withinBusinessArea: row.businessArea.within,
     }),
-    ...(row.rosterSource === undefined ? {} : {
-      rosterRowCount: row.rosterSource.rowCount,
-      sourceRosterSize: row.rosterSource.sourceSize,
+    ...(row.sourceRosterSize === undefined ? {} : {
+      sourceRosterSize: row.sourceRosterSize,
     }),
   };
 }

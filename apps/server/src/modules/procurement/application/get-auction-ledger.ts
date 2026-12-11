@@ -160,7 +160,7 @@ export class GetAuctionLedger {
         const sigungu = sigunguByBusiness?.get(business.registeredBusinessId);
         return {
           ...row,
-          ...(withRosterSource && fact.rosterSource !== undefined ? { rosterSource: fact.rosterSource } : {}),
+          ...(withRosterSource ? { sourceRosterSize: fact.sourceRosterSize } : {}),
           ...(sigungu === undefined ? {} : {
             businessArea: {
               eligibilityAreas: fact.eligibilityAreas ?? null,

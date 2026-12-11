@@ -15,7 +15,8 @@ import { auctionLedgerRowSchema, maxAuctionLedgerRows } from "./auction-ledger.r
  * 지역 장부 한 줄이다. 공고 × 이 사업장이라 줄 규칙·값은 사업장별 장부(#307)와 같다 — 같은 공고가 학교·공고 상세와 같은 값이 된다.
  * eatbid 값 칸은 싣지 않는다. 이 화면은 그 칸을 쓰지 않고, 남의 공고까지 학습 값을 읽을 까닭이 없다.
  */
-export const areaAnalysisRowSchema = auctionLedgerRowSchema.omit({ eatbid: true }).meta({ id: "AreaAnalysisRow" });
+export const areaAnalysisRowSchema = auctionLedgerRowSchema
+  .omit({ eatbid: true, eligibilityAreas: true, withinBusinessArea: true, sourceRosterSize: true }).meta({ id: "AreaAnalysisRow" });
 
 /**
  * 지역 업체 하나의 셈이다. 칸 다섯은 결과 화면의 상태 다섯과 같은 규칙으로 센 공고 수라 합이 `submitted`다. 이름은 eaT 명단에서

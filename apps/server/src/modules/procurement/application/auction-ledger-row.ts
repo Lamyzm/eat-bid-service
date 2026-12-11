@@ -89,12 +89,12 @@ export interface AuctionLedgerRowRecord {
   readonly winner?: LedgerWinner | null;
   /** 이용권 전 값을 물었을 때만 있다. 이용권 안이거나 미리 낸 값이 없으면 null이다. */
   readonly beforePass?: LedgerBeforePass | null;
-  /** 명단 원천을 물었을 때만 있다. 원천 크기 0은 모름이다. */
-  readonly rosterSource?: { readonly rowCount: number; readonly sourceSize: number };
-  /** 사업장 지역을 물었을 때만 있다. 공고 제한지역(미관측이면 null)과 그것이 모두 사업장 시군구 안인지(가릴 수 없으면 null)다. */
+  /** 명단 원천을 물었을 때만 있다. 원천이 말한 명단 크기이며 0은 모름이다. */
+  readonly sourceRosterSize?: number;
+  /** 사업장 지역을 물었을 때만 있다. 공고 제한지역(미관측이면 null)과 그것이 모두 사업장 시군구 안인지다. */
   readonly businessArea?: {
     readonly eligibilityAreas: readonly CodeReferenceRecord[] | null;
-    readonly within: boolean | null;
+    readonly within: boolean;
   };
 }
 

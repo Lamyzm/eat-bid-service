@@ -99,10 +99,12 @@ describe("공고 장부 계약", () => {
     const extended = auctionLedgerV1ResponseSchema.parse({
       ...response,
       businessAreas: [{ businessId: "7", areas: [area] }],
-      rows: [{ ...row, eligibilityAreas: [area], withinBusinessArea: true, rosterRowCount: 0, sourceRosterSize: 14 }],
+      rows: [{ ...row, eligibilityAreas: [area], withinBusinessArea: true, sourceRosterSize: 14 }],
     });
-    expect(extended.rows[0]).toMatchObject({ withinBusinessArea: true, rosterRowCount: 0, sourceRosterSize: 14 });
-    expect(auctionLedgerV1ResponseSchema.parse({ ...response, rows: [{ ...row, eligibilityAreas: null, withinBusinessArea: null }] })
+    expect(extended.rows[0]).toMatchObject({ withinBusinessArea: true, sourceRosterSize: 14 });
+    expect(() => auctionLedgerV1ResponseSchema.parse({ ...response, rows: [{ ...row, withinBusinessArea: null }] })).toThrow();
+    expect(() => auctionLedgerV1ResponseSchema.parse({ ...response, rows: [{ ...row, rosterRowCount: 0 }] })).toThrow();
+    expect(auctionLedgerV1ResponseSchema.parse({ ...response, rows: [{ ...row, eligibilityAreas: null, withinBusinessArea: false }] })
       .rows[0]?.eligibilityAreas).toBeNull();
     expect(() => auctionLedgerV1ResponseSchema.parse({ ...response, rows: [{ ...row, sourceRosterSize: -1 }] })).toThrow();
   });

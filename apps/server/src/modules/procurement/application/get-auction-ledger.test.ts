@@ -49,6 +49,7 @@ function fact(auctionAttemptId: bigint, supplierPartyId: bigint, overrides: Part
     plannedAmount: krw(canonicalDecimal("990000.00", 2)),
     floorRate: bidRate(canonicalDecimal("90.000", 3)),
     rosterObserved: true,
+    sourceRosterSize: 3,
     bidderCount: 3,
     lowestValidRate: observedBidRate("90.002"),
     ownBidCount: 1,
@@ -308,10 +309,10 @@ describe("이용권 전 값", () => {
     const gyeongnam = area(189n, "15000", "경남/전체");
     const yangsan = area(470n, "15670", "경남/양산시");
     const facts = [
-      fact(1n, 7701n, { eligibilityAreas: [gimhae], rosterSource: { rowCount: 44, sourceSize: 44 } }),
-      fact(2n, 7701n, { eligibilityAreas: [gyeongnam], rosterSource: { rowCount: 0, sourceSize: 14 } }),
-      fact(3n, 7701n, { eligibilityAreas: [gimhae, yangsan], rosterSource: { rowCount: 90, sourceSize: 90 } }),
-      fact(4n, 7701n, { eligibilityAreas: null, rosterSource: { rowCount: 3, sourceSize: 3 } }),
+      fact(1n, 7701n, { eligibilityAreas: [gimhae], sourceRosterSize: 44 }),
+      fact(2n, 7701n, { eligibilityAreas: [gyeongnam], bidderCount: 0, sourceRosterSize: 14 }),
+      fact(3n, 7701n, { eligibilityAreas: [gimhae, yangsan], sourceRosterSize: 90 }),
+      fact(4n, 7701n, { eligibilityAreas: null, sourceRosterSize: 3 }),
     ];
     const businessAreas = new Map([[3n, [gyeongnam, gimhae]]]);
     const asked = harness({ facts, businessAreas });
@@ -320,8 +321,9 @@ describe("이용권 전 값", () => {
     });
     if (result._tag !== "Right") throw new Error("장부가 실패했다");
     expect(result.right.businessAreas).toEqual([{ registeredBusinessId: 3n, areas: [gimhae] }]);
-    expect(result.right.rows.map((row) => row.businessArea?.within)).toEqual([true, false, false, null]);
-    expect(result.right.rows[1]?.rosterSource).toEqual({ rowCount: 0, sourceSize: 14 });
+    expect(result.right.rows.map((row) => row.businessArea?.within)).toEqual([true, false, false, false]);
+    expect(result.right.rows[3]?.businessArea?.eligibilityAreas).toBeNull();
+    expect(result.right.rows[1]?.sourceRosterSize).toBe(14);
 
     const plain = harness({ facts, businessAreas });
     const without = await plain.run({ kind: "organization", organizationId: 41n, months: 12, withWinner: false });
@@ -329,15 +331,15 @@ describe("이용권 전 값", () => {
     expect(plain.areaReads).toEqual([]);
     expect(without.right.businessAreas).toBeUndefined();
     expect(without.right.rows[0]?.businessArea).toBeUndefined();
-    expect(without.right.rows[0]?.rosterSource).toBeUndefined();
+    expect(without.right.rows[0]?.sourceRosterSize).toBeUndefined();
   });
 
-  test("사업장 시군구가 하나도 없으면 공고마다 안·밖을 가리지 않고 null이다", async () => {
+  test("사업장 시군구가 하나도 없으면 안이라 말할 근거가 없어 모든 공고가 밖이고 머리의 빈 시군구로 가려낸다", async () => {
     const gyeongnam: CodeReferenceRecord = { codeValueId: 189n, code: "15000", scheme: "eat:eligibility-area", label: "경남/전체" };
     const { run } = harness({ facts: [fact(1n, 7701n, { eligibilityAreas: [gyeongnam] })], businessAreas: new Map([[3n, [gyeongnam]]]) });
     const result = await run({ kind: "organization", organizationId: 41n, months: 12, withWinner: false, withBusinessArea: true });
     if (result._tag !== "Right") throw new Error("장부가 실패했다");
     expect(result.right.businessAreas).toEqual([{ registeredBusinessId: 3n, areas: [] }]);
-    expect(result.right.rows[0]?.businessArea).toEqual({ eligibilityAreas: [gyeongnam], within: null });
+    expect(result.right.rows[0]?.businessArea).toEqual({ eligibilityAreas: [gyeongnam], within: false });
   });
 });

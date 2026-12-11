@@ -22,14 +22,16 @@ export function businessSigungu(areas: readonly CodeReferenceRecord[]): readonly
 }
 
 /**
- * 공고의 참가제한지역이 **모두** 사업장 시군구 안이면 참이다. 김해시와 다른 지역이 함께 붙은 공고는 참여가 크게 튀어서(analysis-charts
- * §2.2) 안으로 세지 않는다. 사업장 시군구가 없거나 공고 제한지역을 관측하지 못했으면 가릴 수 없어 null이다(AGENTS 3).
+ * 공고의 참가제한지역이 하나 이상이고 **모두** 사업장 시군구 안이면 참이다. 김해시와 다른 지역이 함께 붙은 공고는 참여가 크게
+ * 튀어서(analysis-charts §2.2) 안으로 세지 않는다. 사업장 시군구가 없거나 공고 제한지역을 모르면 "안"이라 말할 근거가 없어 거짓이다 —
+ * 그림은 거짓을 "그 밖의 공고"로 그리고(PDR-0021 §4.1), 모름 자체는 `eligibilityAreas` null과 머리의 빈 시군구가 따로 말한다.
+ * 이 칸에 null을 두면 세 가지 모름(시군구 없음·지역 미관측·제한 없음)이 한 값으로 겹친다.
  */
 export function withinBusinessArea(
   eligibilityAreas: readonly CodeReferenceRecord[] | null,
   sigungu: readonly CodeReferenceRecord[],
-): boolean | null {
-  if (sigungu.length === 0 || eligibilityAreas === null || eligibilityAreas.length === 0) return null;
+): boolean {
+  if (sigungu.length === 0 || eligibilityAreas === null || eligibilityAreas.length === 0) return false;
   const inside = new Set(sigungu.map((area) => area.codeValueId));
   return eligibilityAreas.every((area) => inside.has(area.codeValueId));
 }

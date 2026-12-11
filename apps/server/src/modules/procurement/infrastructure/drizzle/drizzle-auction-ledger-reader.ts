@@ -59,9 +59,7 @@ export type FactRow = Readonly<{
   award_rate: string | null;
   winner_party_id: string | bigint | null;
   winner_label: string | null;
-  /** 장부 경로만 고른다. 심화 분석 질의에는 없다. */
-  roster_row_count?: number | string;
-  source_roster_size?: number | string;
+  source_roster_size: number | string;
   /** 사업장 지역을 물을 때만 고른다. */
   eligibility_areas?: readonly EligibilityAreaJson[] | null;
 }>;
@@ -249,7 +247,7 @@ function ledgerFactsSql(
            rounds.valid_supplier_count, rounds.solo_bid_code,
            rounds.award_supplier_party_id, rounds.award_rate::text as award_rate,
            rounds.winner_party_id, rounds.winner_label,
-           rounds.bidder_count as roster_row_count, rounds.source_roster_size,
+           rounds.source_roster_size,
            ${areaColumn} as eligibility_areas
       from rounds
       ${areaJoin}
@@ -305,9 +303,6 @@ export function factOf(row: FactRow, withWinner = false, withEligibilityAreas = 
   return {
     ...roundFactOf(row, withWinner),
     supplierPartyId: bigintValue(row.supplier_party_id),
-    ...(row.roster_row_count === undefined || row.source_roster_size === undefined
-      ? {}
-      : { rosterSource: { rowCount: count(row.roster_row_count), sourceSize: count(row.source_roster_size) } }),
     ...(withEligibilityAreas ? { eligibilityAreas: eligibilityAreaRecords(row.eligibility_areas ?? null) } : {}),
   };
 }
@@ -332,6 +327,7 @@ export function roundFactOf(
     floorRate: bidRateValue(row.floor_rate),
     rosterObserved: row.roster_observed,
     bidderCount: count(row.bidder_count),
+    sourceRosterSize: count(row.source_roster_size),
     lowestValidRate: observedBidRateValue(row.lowest_valid_rate),
     ownBidCount: count(row.own_bid_count),
     ownLowestRate: observedBidRateValue(row.own_lowest_rate),

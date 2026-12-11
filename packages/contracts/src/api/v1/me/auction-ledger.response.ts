@@ -110,14 +110,13 @@ export const auctionLedgerRowSchema = z.strictObject({
   winner: auctionLedgerWinnerSchema.nullable().optional(),
   // 사업장별 장부를 `include=before-pass`로 부를 때만 싣는다. 이용권 안이거나 미리 낸 값이 없으면 null이다.
   beforePass: auctionLedgerBeforePassSchema.nullable().optional(),
-  // 기관별 장부를 `include=business-area`로 부를 때만 싣는다. 이 공고 revision의 참가제한지역 코드다. 관측하지 못했으면 null이다 —
-  // 빈 목록으로 바꾸면 "제한 없는 공고"와 갈리지 않는다(AGENTS 3).
+  // 기관별 장부를 `include=business-area`로 부를 때만 싣는다. 이 공고 revision의 참가제한지역 코드다. 코드를 하나도 관측하지 못했으면
+  // null이다 — 원천이 제한을 말하지 않은 공고와 관측을 놓친 공고는 원천에서 갈리지 않아 둘 다 null이다(AGENTS 3).
   eligibilityAreas: z.array(eligibilityAreaSchema).max(maxEligibilityAreaSelection).nullable().optional(),
-  // 기관별 장부를 `include=business-area`로 부를 때만 싣는다. 이 공고의 참가제한지역 코드가 모두 이 줄 사업장의 시군구(머리
-  // `businessAreas`) 안이면 참이다. 사업장 시군구가 없거나 공고 제한지역을 관측하지 못했으면 가릴 수 없어 null이다.
-  withinBusinessArea: z.boolean().nullable().optional(),
-  // 기관별 장부를 `include=roster-source`로 부를 때만 싣는다. 우리가 받은 명단 줄 수다. `bidderCount`와 같은 셈이다.
-  rosterRowCount: nonNegativeCountSchema.optional(),
+  // 기관별 장부를 `include=business-area`로 부를 때만 싣는다. 이 공고의 참가제한지역 코드가 하나 이상이고 모두 이 줄 사업장의
+  // 시군구(머리 `businessAreas`) 안일 때만 참이다. 그림은 거짓을 "그 밖의 공고"로 그린다(PDR-0021 §4.1). 지역을 모르는 공고는
+  // `eligibilityAreas`가 null이고, 가를 시군구가 없는 사업장은 머리 `businessAreas`의 빈 `areas`로 가려낸다.
+  withinBusinessArea: z.boolean().optional(),
   // 기관별 장부를 `include=roster-source`로 부를 때만 싣는다. eaT 원천이 말한 명단 크기다. 운영에서는 null 없이 0으로 오므로 0은
   // "0곳"이 아니라 모름이다. 명단 줄이 0행이고 이 값이 1 이상이면 그 공고는 명단을 받지 못한 것이다.
   sourceRosterSize: nonNegativeCountSchema.optional(),

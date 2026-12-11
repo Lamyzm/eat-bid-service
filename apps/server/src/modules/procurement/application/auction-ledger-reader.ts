@@ -30,6 +30,8 @@ export interface AuctionLedgerFactRecord {
   readonly rosterObserved: boolean;
   /** 명단 줄 수다. */
   readonly bidderCount: number;
+  /** 원천이 말한 명단 크기다. 운영에서는 null 없이 0으로 오므로 0은 "0곳"이 아니라 모름이다. */
+  readonly sourceRosterSize: number;
   /**
    * 하한 이상 투찰 중 가장 낮은 투찰률(예정가격 대비 %)이다. 하한율을 모르거나 하한 이상 투찰이 없으면 null이다. 금액 열이 아니라
    * 투찰률로 가린다 — 실격 투찰의 금액 열은 자리표시자다.
@@ -58,11 +60,6 @@ export interface AuctionLedgerFactRecord {
    * 못하므로 null이다. 이름은 그 업체의 가장 최근 명단 줄 라벨이다. 기관별 장부에 낙찰 업체를 물을 때만 읽고 그 밖에는 undefined다.
    */
   readonly winnerParty?: { readonly supplierPartyId: bigint; readonly label: string | null } | null;
-  /**
-   * 명단 줄 수와 원천이 말한 명단 크기다. 원천 크기는 운영에서 null 없이 0으로 오므로 0은 모름이다. 장부 경로가 읽고, 같은 회차
-   * 조각을 쓰되 이 칸을 고르지 않는 심화 분석은 undefined다.
-   */
-  readonly rosterSource?: { readonly rowCount: number; readonly sourceSize: number };
   /**
    * 이 요약 revision의 참가제한지역 코드다. 관측하지 못했으면 null이다. 기관별 장부에 사업장 지역을 물을 때만 읽고 그 밖에는
    * undefined다.

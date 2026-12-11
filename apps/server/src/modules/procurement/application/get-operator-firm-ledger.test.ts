@@ -30,6 +30,7 @@ function fact(auctionAttemptId: bigint, overrides: Partial<AuctionLedgerFactReco
     plannedAmount: krw(canonicalDecimal("1000000.00", 2)),
     floorRate: bidRate(canonicalDecimal("90.000", 3)),
     rosterObserved: true,
+    sourceRosterSize: 3,
     bidderCount: 3,
     lowestValidRate: observedBidRate("90.002"),
     ownBidCount: 1,
