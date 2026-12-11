@@ -100,7 +100,7 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
         '주소창 오른쪽 **확장 프로그램** 아이콘(퍼즐 모양)을 누르고 eatbid 옆 고정 핀을 눌러요.'
       ]),
       article(HELP_GUIDE_ANCHORS.openPanel, '확장 열기', [
-        '주소창 오른쪽 **확장 프로그램** 아이콘(퍼즐 모양)을 누르고 eatbid 옆 고정 핀을 눌러요.',
+        'eatbid 아이콘이 주소창 옆에 없으면 **확장 프로그램** 아이콘(퍼즐 모양)에서 eatbid 옆 고정 핀을 눌러요.',
         '[eaT](eat)에 로그인하고 투찰할 공고의 상세 화면을 열어요.',
         '주소창 오른쪽의 eatbid 아이콘을 눌러 패널을 열어요.',
         '패널에 **eatbid 로그인**이 보이면 눌러서 로그인해요.'
@@ -126,11 +126,12 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
         ],
         false
       ),
-      // 값을 내지 않는 까닭은 하한율이나 참여 업체 수가 계산 규칙 밖인 경우다. 하한율 88%는 전국 규칙으로 값을 내므로 하한율 하나로 말하지 않는다.
+      // 값을 내지 않는 까닭은 하한율이나 참여 업체 수가 계산 규칙 밖이거나, 규칙 자리보다 뒤에 등록한 사업장인 경우다(decide-business-value).
+      // 하한율 88%는 전국 규칙으로 값을 내므로 하한율 하나로 말하지 않는다.
       article('value-not-offered', stateTitle('value.not-offered'), [
         '하한율이나 참여 업체 수가 eatbid가 계산하는 범위를 벗어난 공고예요.',
-        '이런 공고에는 eatbid 값을 내지 않아요.',
-        'eaT에서 금액을 직접 정해 넣어요.'
+        '공고 하나에 값을 드리는 사업장 수가 정해져 있어, 뒤에 등록한 사업장은 값을 받지 못할 수 있어요.',
+        '이런 공고는 eaT에서 금액을 직접 정해 넣어요.'
       ]),
       article('business-checking', stateTitle('business.checking'), [
         '담당자가 이 사업장을 확인하고 있어요.',
@@ -201,7 +202,7 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
       ]),
       // `12-15 만료` 칩이 이 글로 온다. 칩 글은 날짜가 바뀌므로 ui-words의 이용권 상태 이름 `만료 7일 전`을 제목으로 둔다.
       article('value-pass-ending', '만료 7일 전', [
-        '만료일 7일 전부터 값 아래에 **12-15 만료** 같은 표시가 붙어요.',
+        '만료일 7일 전부터 값 아래에 12-15 만료 같은 표시가 붙어요.',
         '만료일까지는 값이 그대로 떠요.',
         '계속 쓰려면 문의 번호로 전화해 연장을 요청해요.'
       ]),
