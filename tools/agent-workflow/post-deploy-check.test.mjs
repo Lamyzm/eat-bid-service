@@ -40,6 +40,7 @@ function healthy(build = RELEASE) {
     const path = new URL(url).pathname;
     if (path === "/api/auth/get-session") return response({ build });
     if (path === "/login") return response({ body: LOGIN });
+    if (path === "/") return response({ body: "<main>랜딩</main>" });
     if (path === "/sitemap.xml") return response({ body: SITEMAP });
     if (path === "/robots.txt") return response({ body: ROBOTS });
     return response({ status: 307, location: `/login?next=${encodeURIComponent(path)}` });
@@ -70,6 +71,14 @@ test("보호 화면은 로그인으로 보내는 곳까지 맞아야 한다 — 
   const work = SMOKE_CHECKS.find((check) => check.path === "/work");
   assert.equal(judgeSmoke([{ check: work, attempts: [{ status: 307, ms: 100, location: "/login?next=%2Fwork" }] }]).ok, true);
   assert.equal(judgeSmoke([{ check: work, attempts: [{ status: 307, ms: 100, location: "/maintenance" }] }]).ok, false);
+});
+
+test("첫 화면은 세션 없이 랜딩으로 답해야 한다 — 로그인으로 보내면 실패다", () => {
+  const landing = SMOKE_CHECKS.find((check) => check.path === "/");
+  assert.equal(judgeSmoke([{ check: landing, attempts: [{ status: 200, ms: 300 }] }]).ok, true);
+  const verdict = judgeSmoke([{ check: landing, attempts: [{ status: 307, ms: 100, location: "/login?next=%2F" }] }]);
+  assert.equal(verdict.ok, false);
+  assert.match(verdict.failures[0], /첫 화면\(랜딩\) `\/`: 기대 200/u);
 });
 
 test("마감까지 반영을 못 보면 자동 릴리스는 실패, 사람이 태그한 릴리스는 경고다 — 마이그레이션 릴리스는 사람이 동기화한다", () => {

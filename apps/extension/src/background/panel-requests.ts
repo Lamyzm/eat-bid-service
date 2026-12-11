@@ -1,5 +1,5 @@
 /**
- * @module 책임: 사이드 패널이 background에 보내는 요청(Server 다섯 부르기, 사이트 화면 열기)을 받고 확인해 처리하는 background 칸의
+ * @module 책임: 사이드 패널이 background에 보내는 요청(Server 여섯 부르기, 사이트 화면·도움말 열기)을 받고 확인해 처리하는 background 칸의
  * 메시지 경계를 소유한다.
  */
 import { myBusinessBidValueV1Operations, myBusinessEatObservationV1Operations } from '@eatbid/contracts/api/v1/me';
@@ -18,6 +18,7 @@ const panelRequestSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('eatbid:compatibility') }),
   z.strictObject({ type: z.literal('eatbid:session') }),
   z.strictObject({ type: z.literal('eatbid:businesses') }),
+  z.strictObject({ type: z.literal('eatbid:readiness') }),
   z.strictObject({
     type: z.literal('eatbid:bid-value'),
     businessId: bidValueOperation.pathSchema.shape.businessId,
@@ -34,6 +35,8 @@ const panelRequestSchema = z.discriminatedUnion('type', [
     page: z.enum(['login', 'setup', 'home']),
     businessNumber: z.string().regex(/^[0-9]{10}$/u).optional(),
   }),
+  // 도움말 글 이름은 소문자·하이픈만 받는다. 주소의 `#` 뒤에만 붙으므로 다른 경로나 query로 새지 않는다.
+  z.strictObject({ type: z.literal('eatbid:open-help'), anchor: z.string().regex(/^[a-z]+(?:-[a-z]+)*$/u).max(64) }),
 ]);
 
 export type PanelRequest = z.infer<typeof panelRequestSchema>;
@@ -63,10 +66,28 @@ export function sitePageUrl(siteOrigin: string, request: Extract<PanelRequest, {
   return url.toString();
 }
 
+/** 공개 도움말의 그 글이다. 표지 이름이 곧 글 id다(ADR 0096 결정 3). 로그인 없이 열린다. */
+export function helpPageUrl(siteOrigin: string, anchor: string): string {
+  const url = new URL('/help', siteOrigin);
+  url.hash = anchor;
+  return url.toString();
+}
+
 /**
  * 확장 자신의 페이지(사이드 패널)가 보낸 요청만 받는다. eaT 화면에 붙은 content script도 같은 runtime으로 메시지를 보낼 수 있는데,
  * 그 길로 Server 값을 묻게 두면 eaT 화면 쪽 코드가 우리 세션으로 요청하는 통로가 된다.
  */
+function serverCall(client: ServerClient, request: Exclude<PanelRequest, { type: 'eatbid:open-site' | 'eatbid:open-help' }>): Promise<ServerResult> {
+  switch (request.type) {
+    case 'eatbid:compatibility': return client.compatibility();
+    case 'eatbid:session': return client.session();
+    case 'eatbid:businesses': return client.businesses();
+    case 'eatbid:readiness': return client.readiness();
+    case 'eatbid:eat-observation': return client.recordEatObservation(request.businessId, request.observation);
+    case 'eatbid:bid-value': return client.bidValue(request.businessId, request.bidNo);
+  }
+}
+
 export function registerPanelRequests(host: PanelRequestHost, client: ServerClient, siteOrigin: string): void {
   const extensionOrigin = host.runtime.getURL('/');
   host.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -74,21 +95,12 @@ export function registerPanelRequests(host: PanelRequestHost, client: ServerClie
     const parsed = panelRequestSchema.safeParse(message);
     if (!parsed.success) return undefined;
     const request = parsed.data;
-    if (request.type === 'eatbid:open-site') {
-      void host.tabs.create({ url: sitePageUrl(siteOrigin, request) });
+    if (request.type === 'eatbid:open-site' || request.type === 'eatbid:open-help') {
+      void host.tabs.create({ url: request.type === 'eatbid:open-site' ? sitePageUrl(siteOrigin, request) : helpPageUrl(siteOrigin, request.anchor) });
       sendResponse(null);
       return undefined;
     }
-    const pending = request.type === 'eatbid:compatibility'
-      ? client.compatibility()
-      : request.type === 'eatbid:session'
-        ? client.session()
-        : request.type === 'eatbid:businesses'
-          ? client.businesses()
-          : request.type === 'eatbid:eat-observation'
-            ? client.recordEatObservation(request.businessId, request.observation)
-            : client.bidValue(request.businessId, request.bidNo);
-    void pending.then(sendResponse);
+    void serverCall(client, request).then(sendResponse);
     // 응답을 나중에 보낸다고 크롬에 알린다. 이 값이 없으면 통로가 먼저 닫혀 패널이 답을 받지 못한다.
     return true;
   });

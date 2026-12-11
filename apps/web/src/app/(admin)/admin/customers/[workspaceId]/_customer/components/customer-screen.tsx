@@ -24,9 +24,10 @@ import { PassBoard } from './pass-board';
 interface CustomerScreenProps {
   readonly customer: OperatorCustomerV1Response;
   readonly board: OperatorAccountPass;
+  readonly contactPhone: string | null;
 }
 
-export function CustomerScreen({ customer, board }: CustomerScreenProps) {
+export function CustomerScreen({ customer, board, contactPhone }: CustomerScreenProps) {
   const now = Temporal.Instant.from(customer.asOf);
   const today = kstDateOf(now);
   const name = customerNameText(customer.name, customer.createdAt, today);
@@ -36,7 +37,12 @@ export function CustomerScreen({ customer, board }: CustomerScreenProps) {
       ?.payerName ?? null;
 
   return (
-    <PageFrame width='wide' labelledBy='customer-title' slot='admin-customer' className='gap-4 pt-5'>
+    <PageFrame
+      width='wide'
+      labelledBy='customer-title'
+      slot='admin-customer'
+      className='gap-4 pt-5'
+    >
       <div data-slot='customer-head' className='grid gap-1'>
         <div className='flex flex-wrap items-center gap-2'>
           <Link
@@ -61,7 +67,7 @@ export function CustomerScreen({ customer, board }: CustomerScreenProps) {
       </div>
       <div className='grid gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]'>
         <div className='grid min-w-0 content-start gap-4'>
-          <PassBoard customer={customer} board={board} name={name} />
+          <PassBoard customer={customer} board={board} name={name} contactPhone={contactPhone} />
           <BusinessTable
             workspaceId={customer.workspaceId}
             businesses={customer.businesses}

@@ -1,9 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';
+import { canonicalDecimal, floorRate, Temporal } from '@eatbid/domain';
 
 import type { EatPageReading } from './eat-page';
-import { formatPercent, formatWon, nextRequest, panelView, updateProgressOf, type PanelFacts } from './panel-view';
+import { formatPercent, formatWon, nextRequest as ask, panelView as viewOf, updateProgressOf, type PanelFacts } from './panel-view';
+
+const TODAY = Temporal.PlainDate.from('2026-12-11');
+/** 오늘 날짜는 판정과 무관한 칸이라 시험마다 쓰지 않고 여기서 채운다. */
+type Facts = Omit<PanelFacts, 'today'>;
+const nextRequest = (facts: Facts) => ask({ ...facts, today: TODAY });
+const panelView = (facts: Facts) => viewOf({ ...facts, today: TODAY });
 
 const FIRM = { businessNumber: '9000000016', name: '청솔푸드' };
 const READING = { screen: 'bid', bidNo: 'E261204-702470-0', firm: FIRM, ability: { able: true }, amount: null, submission: { kind: 'none' } } as const;
@@ -39,10 +46,10 @@ describe('패널이 묻는 순서', () => {
   });
 
   test('로그아웃·첫 설정 전·eaT 로그인 안 함·등록 안 됨·공고번호 없음이면 값을 묻지 않는다', () => {
-    const blocked: PanelFacts[] = [
+    const blocked: Facts[] = [
       { reading: READING, session: { kind: 'signed-out' } },
       { reading: READING, session: { kind: 'needs-setup', account: null } },
-      { reading: READING, session: { kind: 'unavailable' } },
+      { reading: READING, session: { kind: 'unavailable', referenceId: null } },
       { reading: { ...READING, firm: null }, session: SIGNED_IN },
       { reading: null, session: SIGNED_IN },
       { reading: READING, session: SIGNED_IN, match: { kind: 'unregistered' } },
@@ -62,7 +69,7 @@ describe('서버가 옛 확장을 막을 때(#488)', () => {
 
   test('eaT 화면이 아니어도, 값을 이미 받았어도 업데이트 안내가 먼저다', () => {
     expect(panelView({ compatibility: BLOCKED, reading: null, session: undefined }).body).toEqual({ kind: 'update-required', progress: 'idle' });
-    const answeredFacts: PanelFacts = { compatibility: BLOCKED, reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE) };
+    const answeredFacts: Facts = { compatibility: BLOCKED, reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE) };
     expect(panelView(answeredFacts).body).toEqual({ kind: 'update-required', progress: 'idle' });
   });
 
@@ -70,7 +77,7 @@ describe('서버가 옛 확장을 막을 때(#488)', () => {
     expect(updateProgressOf('update_available')).toBe('fetching');
     expect(updateProgressOf('no_update')).toBe('not-yet');
     for (const status of ['throttled', 'failed', undefined]) expect(updateProgressOf(status)).toBe('failed');
-    const facts: PanelFacts = { compatibility: BLOCKED, reading: READING, session: undefined, update: 'not-yet' };
+    const facts: Facts = { compatibility: BLOCKED, reading: READING, session: undefined, update: 'not-yet' };
     expect(panelView(facts).body).toEqual({ kind: 'update-required', progress: 'not-yet' });
   });
 });
@@ -80,6 +87,7 @@ describe('패널 한 장', () => {
     const view = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE) });
     expect(view).toEqual({
       firmName: '청솔푸드',
+      today: TODAY,
       eatSignedIn: true,
       eatbidSignedIn: true,
       account: 't***@example.com',
@@ -92,35 +100,93 @@ describe('패널 한 장', () => {
         // 이 읽기에는 금액 칸이 없어 넣기는 꺼지고 복사만 남는다.
         fill: null,
         result: null,
+        passEnding: null,
       },
     });
   });
 
   test('상태마다 시안의 몸을 고른다', () => {
-    const body = (facts: PanelFacts) => panelView(facts).body.kind;
+    const body = (facts: Facts) => panelView(facts).body.kind;
     expect(body({ reading: READING, session: undefined })).toBe('checking');
     expect(body({ reading: READING, session: { kind: 'signed-out' } })).toBe('eatbid-sign-in');
     expect(body({ reading: READING, session: { kind: 'needs-setup', account: null } })).toBe('eatbid-setup');
     expect(body({ reading: { ...READING, firm: null }, session: SIGNED_IN })).toBe('eat-sign-in');
     expect(body({ reading: READING, session: SIGNED_IN, match: { kind: 'unregistered' } })).toBe('unregistered');
-    expect(body({ reading: LIST, session: SIGNED_IN, match: MATCHED })).toBe('not-detail');
-    expect(body({ reading: null, session: SIGNED_IN })).toBe('not-eat-page');
+    expect(body({ reading: LIST, session: SIGNED_IN, match: MATCHED })).toBe('eat-open-detail');
+    expect(body({ reading: null, session: SIGNED_IN })).toBe('eat-open-detail');
     expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: { kind: 'forbidden' } })).toBe('forbidden');
-    expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: { kind: 'unavailable' } })).toBe('unavailable');
+    expect(body({ reading: READING, session: SIGNED_IN, match: MATCHED, value: { kind: 'unavailable', referenceId: null } })).toBe('unavailable');
   });
 
-  test('값 없음 이유는 이용권 없음과 계산 전 둘로 가른다', () => {
-    const reason = (response: BusinessBidValueV1Response) => {
-      const view = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(response) });
-      return view.body.kind === 'no-value' ? view.body.reason : view.body.kind;
+  test('서버가 실패에 요청 번호를 실어 보냈으면 그 번호를 참조 번호로 넘긴다', () => {
+    const facts: Facts = { reading: READING, session: SIGNED_IN, match: MATCHED, value: { kind: 'unavailable', referenceId: 'req-7f3a' } };
+    expect(panelView(facts).body).toEqual({ kind: 'unavailable', referenceId: 'req-7f3a' });
+  });
+
+  test('불러오는 중이 마감을 넘기면 계속 도는 표지 대신 실패를 보인다', () => {
+    expect(panelView({ reading: READING, session: undefined, stalled: true }).body).toEqual({ kind: 'unavailable', referenceId: null });
+    // 이미 답이 온 상태는 마감과 상관없이 그대로다.
+    expect(panelView({ reading: READING, session: { kind: 'signed-out' }, stalled: true }).body.kind).toBe('eatbid-sign-in');
+  });
+
+  test('값 없음은 상태 사전의 네 표지로 가른다', () => {
+    const state = (response: BusinessBidValueV1Response, pass?: PanelFacts['pass']) => {
+      const shown = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(response), ...(pass === undefined ? {} : { pass }) });
+      return shown.body.kind === 'no-value' ? shown.body.state : shown.body.kind;
     };
-    expect(reason({ state: 'business-not-enabled', auction: AUCTION } as BusinessBidValueV1Response)).toBe('outside-pass');
-    expect(reason({ state: 'evaluated', auction: AUCTION, value: null } as BusinessBidValueV1Response)).toBe('not-computed');
-    expect(reason({ state: 'auction-not-found' })).toBe('not-computed');
-    // 넣을 공고와 같은 값 칸(#533)이다. 이용권 없음만 이용권 밖이고 나머지 값 없음은 계산 전이다.
-    expect(reason({ state: 'valued', auction: AUCTION, value: { state: 'no-pass' } } as BusinessBidValueV1Response)).toBe('outside-pass');
-    expect(reason({ state: 'valued', auction: AUCTION, value: { state: 'not-computed' } } as BusinessBidValueV1Response)).toBe('not-computed');
-    expect(reason({ state: 'valued', auction: AUCTION, value: { state: 'not-offered' } } as BusinessBidValueV1Response)).toBe('not-computed');
+    const cell = (value: object) => ({ state: 'valued', auction: AUCTION, value }) as BusinessBidValueV1Response;
+    expect(state(cell({ state: 'not-computed' }))).toEqual({ code: 'value.not-yet', schoolName: '김해수남고등학교' });
+    expect(state({ state: 'evaluated', auction: AUCTION, value: null } as BusinessBidValueV1Response))
+      .toEqual({ code: 'value.not-yet', schoolName: '김해수남고등학교' });
+    expect(state({ state: 'auction-not-found' })).toEqual({ code: 'value.not-yet', schoolName: null });
+    expect(state(cell({ state: 'not-offered' })))
+      .toEqual({ code: 'value.not-offered', schoolName: '김해수남고등학교', floorRate: floorRate(canonicalDecimal('90.000', 3)) });
+  });
+
+  test('이용권이 없으면 기간을 물어 받은 적 없음과 끝남을 가른다', () => {
+    const noPass = { state: 'valued', auction: AUCTION, value: { state: 'no-pass' } } as BusinessBidValueV1Response;
+    const base: Facts = { reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(noPass) };
+    expect(nextRequest(base)).toEqual({ kind: 'pass' });
+    const state = (pass: PanelFacts['pass']) => {
+      const body = panelView({ ...base, pass }).body;
+      return body.kind === 'no-value' ? body.state : body.kind;
+    };
+    expect(state({ state: 'none' })).toEqual({ code: 'value.pass-waiting' });
+    expect(state({ state: 'ended', expiresOn: '2026-12-01' })).toEqual({ code: 'value.pass-ended', expiresOn: Temporal.PlainDate.from('2026-12-01') });
+    // 기간을 확인하지 못했으면 만료일 없이 `이용권 만료`를 말할 수 없어 받은 적 없음으로 둔다.
+    expect(state({ state: 'unknown' })).toEqual({ code: 'value.pass-waiting' });
+    // 옛 꼴의 받지 않는 사업장도 같은 표지다.
+    const old = panelView({ ...base, value: answered({ state: 'business-not-enabled', auction: AUCTION } as BusinessBidValueV1Response), pass: { state: 'none' } });
+    expect(old.body).toEqual({ kind: 'no-value', state: { code: 'value.pass-waiting' } });
+  });
+
+  test('값과 함께 이용권 만료가 7일 안이면 그 날을 넘기고 아니면 비운다', () => {
+    const valued = {
+      state: 'valued',
+      auction: AUCTION,
+      value: {
+        state: 'value',
+        method: 'national-rule',
+        position: { amount: { amount: '3574692.00', currency: 'KRW' }, baseRelativeRate: { value: '90.2700', unit: 'percentage-points' } },
+      },
+    } as BusinessBidValueV1Response;
+    const base: Facts = { reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(valued) };
+    expect(nextRequest(base)).toEqual({ kind: 'pass' });
+    const ending = (pass: PanelFacts['pass']) => {
+      const body = panelView({ ...base, pass }).body;
+      return body.kind === 'value' ? body.passEnding : body.kind;
+    };
+    expect(ending({ state: 'active', expiresOn: '2026-12-15', endingSoon: true })).toEqual(Temporal.PlainDate.from('2026-12-15'));
+    expect(ending({ state: 'active', expiresOn: '2027-01-10', endingSoon: false })).toBeNull();
+    expect(ending({ state: 'unknown' })).toBeNull();
+    expect(nextRequest({ ...base, pass: { state: 'unknown' } })).toEqual({ kind: 'none' });
+  });
+
+  test('계산 전·이 공고 값 없음이면 이용권 기간을 묻지 않는다', () => {
+    for (const value of [{ state: 'not-computed' }, { state: 'not-offered' }]) {
+      const response = { state: 'valued', auction: AUCTION, value } as BusinessBidValueV1Response;
+      expect(nextRequest({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(response) })).toEqual({ kind: 'none' });
+    }
   });
 
   test('넣을 공고와 같은 값 칸이 서버가 고른 값이면 그 값을 그대로 보인다', () => {
@@ -141,9 +207,9 @@ describe('패널 한 장', () => {
     expect(view.body).toMatchObject({ kind: 'value', percent: '90.27' });
   });
 
-  test('eaT 탭이 아니면 로그인 상태와 상관없이 eaT 공고가 아니라고 한다', () => {
-    expect(panelView({ reading: null, session: undefined }).body.kind).toBe('not-eat-page');
-    expect(panelView({ reading: null, session: { kind: 'signed-out' } }).body.kind).toBe('not-eat-page');
+  test('eaT 탭이 아니면 로그인 상태와 상관없이 공고 상세를 열라고 한다', () => {
+    expect(panelView({ reading: null, session: undefined }).body.kind).toBe('eat-open-detail');
+    expect(panelView({ reading: null, session: { kind: 'signed-out' } }).body.kind).toBe('eat-open-detail');
   });
 
   test('eaT에 로그인하지 않았으면 업체 이름이 비고 eaT 칩이 꺼진다', () => {
@@ -163,10 +229,10 @@ describe('패널 한 장', () => {
 describe('eaT가 사업자번호를 상세 화면에만 둘 때', () => {
   const LIST_SIGNED_IN = { ...LIST, firm: { businessNumber: null, name: '청솔푸드' } };
 
-  test('목록 화면에서는 로그인 업체 이름만 보이고 공고 상세가 아니라고 하며 등록 목록을 묻지 않는다', () => {
+  test('목록 화면에서는 로그인 업체 이름만 보이고 공고 상세를 열라고 하며 등록 목록을 묻지 않는다', () => {
     expect(nextRequest({ reading: LIST_SIGNED_IN, session: SIGNED_IN })).toEqual({ kind: 'none' });
     const view = panelView({ reading: LIST_SIGNED_IN, session: SIGNED_IN });
-    expect(view.body.kind).toBe('not-detail');
+    expect(view.body.kind).toBe('eat-open-detail');
     expect(view.eatSignedIn).toBe(true);
     expect(view.firmName).toBe('청솔푸드');
     expect(view.bidPlace).toBeNull();
@@ -189,7 +255,7 @@ describe('eaT가 사업자번호를 상세 화면에만 둘 때', () => {
 describe('금액 넣기와 넣은 뒤', () => {
   const FIELD = { contract: 'total', editable: true, value: '0', text: '0', bidRate: null } as const;
   const BID = { ...READING, amount: { baseAmount: '3960000', field: FIELD } };
-  const facts = (reading: EatPageReading, filledBidNo?: string): PanelFacts =>
+  const facts = (reading: EatPageReading, filledBidNo?: string): Facts =>
     ({ reading, session: SIGNED_IN, match: MATCHED, value: answered(VALUE), ...(filledBidNo === undefined ? {} : { filledBidNo }) });
   const valueBody = (view: ReturnType<typeof panelView>) => (view.body.kind === 'value' ? view.body : null);
 

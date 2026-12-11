@@ -35,11 +35,19 @@ describe("운영자 고객 공개 계약", () => {
     expect(operatorNewCustomerSchema.parse({ state: "none" })).toEqual({ state: "none" });
   });
 
-  test("operation 여섯이 공개 registry에 있고 고객 경로 아래에 산다", () => {
+  test("operation 일곱이 공개 registry에 있고 고객 경로 아래에 산다", () => {
     const ids = publicHttpOperationRegistry.map((operation) => operation.operationId);
     for (const operation of Object.values(operatorCustomerV1Operations)) {
       expect(ids).toContain(operation.operationId);
       expect(operation.route.segments[0]).toBe("customers");
     }
+  });
+
+  test("고객 연락받을 번호 응답은 번호 하나이고 남기지 않았으면 null이다", () => {
+    const schema = operatorCustomerV1Operations.getOperatorCustomerContactPhone.successResponses[200].schema;
+    expect(schema.parse({ phoneNumber: null })).toEqual({ phoneNumber: null });
+    expect(schema.safeParse({ phoneNumber: "010-1234-5678" }).success).toBe(true);
+    expect(schema.safeParse({ phoneNumber: "없음" }).success).toBe(false);
+    expect(schema.safeParse({ phoneNumber: null, workspaceId: "1" }).success).toBe(false);
   });
 });
