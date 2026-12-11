@@ -8,7 +8,7 @@ review_trigger: pass-rule-or-eat-observation-or-help-structure-change
 
 # 고객 온보딩·지원 명세 초안 — 화면·API·데이터 계약과 구현 순서
 
-- 기획: [`plan.md`](plan.md) · 결정: [PDR-0017](../decisions/0017-onboarding-readiness-in-my-account.md), [ADR 0096](../../adr/0096-readiness-from-existing-facts-and-public-help.md)(둘 다 Proposed)
+- 기획: [`plan.md`](plan.md) · 결정: [PDR-0017](../decisions/0017-onboarding-readiness-in-my-account.md), [ADR 0096](../../adr/0096-readiness-from-existing-facts-and-public-help.md)(ADR 0096 Accepted · PDR-0017 Active, #772)
 - 이 문서는 초안이다. 계약의 이름과 모양은 구현 issue가 `packages/contracts`에서 확정한다(AGENTS 15·16·19). 여기 적은 이름은 설명용이고 코드에 literal로 쓰지 않는다.
 - 화면 글의 권위는 [ui-words](../ui-words.md)와 [상태 사전](../state-words.md)이다. 새 글은 같은 변경에서 그 둘에 더한다.
 
