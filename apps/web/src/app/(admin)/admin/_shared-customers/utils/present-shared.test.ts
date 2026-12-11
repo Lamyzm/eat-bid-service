@@ -26,7 +26,7 @@ describe('함께 넣은 고객의 말', () => {
   test('새 고객 줄은 가장 많이 겹친 상대와 그 상태, 상대 쪽 비율, 나머지 고객 수를 쓴다', () => {
     expect(
       sharedSummaryText({ state: 'counted', top: counterpart, otherCount: 1, uncountableCount: 0 })
-    ).toBe('오뚜기축산(이용 중) 투찰 60건 중 41건(68%) 함께 넣음 · 다른 고객 1곳');
+    ).toBe('오뚜기축산(이용 중) 투찰 60건 중 41건(68%) 이 고객과 함께 넣음 · 다른 고객 1곳');
   });
 
   test('대상이 셀 수 없으면 0건이 아니라 지역을 정하라는 말이고, 상대만 셀 수 없으면 그 고객 수를 덧붙인다', () => {
@@ -50,12 +50,14 @@ describe('함께 넣은 고객의 말', () => {
     const ownByArea = { ...counterpart, ownBasis: 'areas' as const };
     expect(
       sharedSummaryText({ state: 'counted', top: ownByArea, otherCount: 0, uncountableCount: 0 })
-    ).toBe('오뚜기축산(이용 중) 투찰 60건 중 41건(68%)이 이 고객이 넣을 지역의 공고');
-    // 두 쪽 다 넣을 지역이면 무엇과 겹치는지 밝힌다.
+    ).toBe('오뚜기축산(이용 중) 투찰 60건 중 41건(68%)은 이 고객이 넣을 지역의 공고');
+    // 두 쪽 다 넣을 지역이면 상대 지역 공고가 이 고객 지역에도 있다고 쓴다.
     const bothByArea = { ...ownByArea, counterpartBasis: 'areas' as const };
     expect(
       sharedSummaryText({ state: 'counted', top: bothByArea, otherCount: 0, uncountableCount: 0 })
-    ).toBe('오뚜기축산(이용 중)이 넣을 지역의 공고 60건 중 41건(68%)이 이 고객이 넣을 지역과 겹침');
+    ).toBe(
+      '오뚜기축산(이용 중)이 넣을 지역의 공고 60건 중 41건(68%)은 이 고객이 넣을 지역에도 있음'
+    );
     expect(counterpartLine(ownByArea, '이 사업장', 2026)).toMatchObject({
       shared: '겹치는 공고 41건',
       theirShare: '오뚜기축산 투찰 60건 중 41건(68%)',
