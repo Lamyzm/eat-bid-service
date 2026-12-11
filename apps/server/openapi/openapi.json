@@ -11437,6 +11437,359 @@
         ],
         "type": "object"
       },
+      "OperatorTask": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "customer": {
+                "$ref": "#/components/schemas/OperatorTaskCustomer"
+              },
+              "kind": {
+                "enum": [
+                  "new-customer"
+                ],
+                "type": "string"
+              },
+              "registeredAt": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "sameNumberCustomerCount": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "kind",
+              "customer",
+              "registeredAt",
+              "sameNumberCustomerCount"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "customer": {
+                "$ref": "#/components/schemas/OperatorTaskCustomer"
+              },
+              "endsAt": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "kind": {
+                "enum": [
+                  "expiring"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "customer",
+              "endsAt"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "customer": {
+                "$ref": "#/components/schemas/OperatorTaskCustomer"
+              },
+              "endsAt": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "kind": {
+                "enum": [
+                  "expired"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "customer",
+              "endsAt"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "businessLabel": {
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "businessNumber": {
+                "$ref": "#/components/schemas/BusinessNumberText"
+              },
+              "customer": {
+                "$ref": "#/components/schemas/OperatorTaskCustomer"
+              },
+              "kind": {
+                "enum": [
+                  "unset-area"
+                ],
+                "type": "string"
+              },
+              "registeredAt": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "registeredBusinessId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "supplier": {
+                "$ref": "#/components/schemas/OperatorUnsetBusinessSupplier"
+              }
+            },
+            "required": [
+              "kind",
+              "customer",
+              "registeredBusinessId",
+              "businessNumber",
+              "businessLabel",
+              "supplier",
+              "registeredAt"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "follow-up"
+                ],
+                "type": "string"
+              },
+              "nextContactOn": {
+                "$ref": "#/components/schemas/KstDateText"
+              },
+              "target": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "customer": {
+                        "$ref": "#/components/schemas/OperatorTaskCustomer"
+                      },
+                      "kind": {
+                        "enum": [
+                          "customer"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "customer"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "firm": {
+                        "$ref": "#/components/schemas/OperatorTaskFirm"
+                      },
+                      "kind": {
+                        "enum": [
+                          "firm"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "firm"
+                    ],
+                    "type": "object"
+                  }
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "kind",
+              "target",
+              "nextContactOn"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "OperatorTaskCustomer": {
+        "additionalProperties": false,
+        "properties": {
+          "lastContact": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OperatorTaskLastContact"
+              }
+            ],
+            "nullable": true
+          },
+          "name": {
+            "$ref": "#/components/schemas/OperatorCustomerName"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "name",
+          "lastContact"
+        ],
+        "type": "object"
+      },
+      "OperatorTaskFirm": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "lastContact": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OperatorTaskLastContact"
+              }
+            ],
+            "nullable": true
+          },
+          "ourCustomerCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "ourCustomers": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorTaskFirmCustomer"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "supplierPartyId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "supplierPartyId",
+          "label",
+          "ourCustomers",
+          "ourCustomerCount",
+          "lastContact"
+        ],
+        "type": "object"
+      },
+      "OperatorTaskFirmCustomer": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/OperatorCustomerName"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "name"
+        ],
+        "type": "object"
+      },
+      "OperatorTaskGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorTask"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OperatorTaskKind"
+          }
+        },
+        "required": [
+          "kind",
+          "count",
+          "items"
+        ],
+        "type": "object"
+      },
+      "OperatorTaskKind": {
+        "enum": [
+          "new-customer",
+          "expiring",
+          "expired",
+          "unset-area",
+          "follow-up"
+        ],
+        "type": "string"
+      },
+      "OperatorTaskLastContact": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "phone",
+              "message"
+            ],
+            "type": "string"
+          },
+          "writtenAt": {
+            "$ref": "#/components/schemas/InstantText"
+          }
+        },
+        "required": [
+          "writtenAt",
+          "channel"
+        ],
+        "type": "object"
+      },
+      "OperatorTaskList": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorTaskGroup"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "page": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "enum": [
+              50
+            ],
+            "type": "number"
+          },
+          "today": {
+            "$ref": "#/components/schemas/KstDateText"
+          }
+        },
+        "required": [
+          "asOf",
+          "today",
+          "page",
+          "pageSize",
+          "groups"
+        ],
+        "type": "object"
+      },
       "OperatorUnsetBusiness": {
         "additionalProperties": false,
         "properties": {
@@ -20802,6 +21155,100 @@
         "summary": "정해진 연결 계정을 이 등록의 계정으로 옮긴다. 새 결정 줄이 남고, 바뀐 일을 결과로 돌려준다.",
         "tags": [
           "운영자 학습 업체·연결 계정"
+        ]
+      }
+    },
+    "/api/v1/operator/tasks": {
+      "get": {
+        "operationId": "listOperatorTasks",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/OperatorTaskKind"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorTaskList"
+                }
+              }
+            },
+            "description": "종류별 할 일"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "종류나 쪽 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "운영자 권한 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "저장된 사실에서 운영 할 일 다섯 종류(새 고객·만료 7일 전·만료됨·지역 정할 사업장·다시 연락)를 만들어 종류별 수와 줄로 조회한다.",
+        "tags": [
+          "운영 할 일"
         ]
       }
     },

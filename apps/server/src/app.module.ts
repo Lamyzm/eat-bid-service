@@ -26,6 +26,7 @@ import type { RegionPreferenceRepository } from "./modules/account/application/r
 import type { ContactRepository } from "./modules/account/application/contact-repository";
 import type { ReadinessReader } from "./modules/account/application/readiness-reader";
 import { AccountModule } from "./modules/account/account.module";
+import { OperatorTaskModule } from "./modules/account/operator-task.module";
 import { EntitlementModule } from "./modules/entitlement/entitlement.module";
 import type { AccountPassReader, AccountPassStore } from "./modules/entitlement/application/account-pass-store";
 import type { MarketSeatAdminStore } from "./modules/entitlement/application/market-seat-admin-store";
@@ -33,6 +34,8 @@ import type { SeatAssignmentStore } from "./modules/entitlement/application/seat
 import type { OperatorFirmReader } from "./modules/procurement/application/operator-firm-reader";
 import type { BusinessAreaReader } from "./modules/procurement/application/business-area-reader";
 import type { OperatorCustomerReader } from "./modules/account/application/operator-customer-reader";
+import type { OperatorTaskReader } from "./modules/account/application/operator-task-reader";
+import type { PassTaskReader } from "./modules/entitlement/application/pass-task-reader";
 import type { OperatorRecentFirmStore } from "./modules/procurement/application/operator-recent-firm-store";
 import type { LearnedPickReader } from "./modules/procurement/application/learned-pick-reader";
 import type { LearnedPickDesignationStore } from "./modules/procurement/application/learned-pick-designation-store";
@@ -79,6 +82,8 @@ export class AppModule {
           collectionMonitorReader: runtime.collectionMonitorReader,
           businessAreaReader: runtime.businessAreaReader,
           operatorCustomerReader: runtime.operatorCustomerReader,
+          operatorTaskReader: runtime.operatorTaskReader,
+          passTaskReader: runtime.passTaskReader,
           operatorRecentFirmStore: runtime.operatorRecentFirmStore,
           learnedPickReader: runtime.learnedPickReader,
           learnedPickDesignationStore: runtime.learnedPickDesignationStore,
@@ -87,6 +92,7 @@ export class AppModule {
         HealthModule.forState(runtime.readiness),
         ExtensionModule,
         AccountModule,
+        OperatorTaskModule,
         EntitlementModule,
         ProcurementModule,
         ReferenceModule,
@@ -123,6 +129,8 @@ export interface AppModuleRuntime {
   readonly collectionMonitorReader?: CollectionMonitorReader;
   readonly businessAreaReader?: BusinessAreaReader;
   readonly operatorCustomerReader?: OperatorCustomerReader;
+  readonly operatorTaskReader?: OperatorTaskReader;
+  readonly passTaskReader?: PassTaskReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly learnedPickReader?: LearnedPickReader;
   readonly learnedPickDesignationStore?: LearnedPickDesignationStore;

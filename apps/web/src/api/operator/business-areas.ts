@@ -1,8 +1,7 @@
-/** @module 책임: 운영자 사업장 지역 보기·바꾸기와 지역 모르는 사업장 목록 operation을 계약으로 검증하고 transport 독립으로 수행한다(#482). */
+/** @module 책임: 운영자 사업장 지역 보기·바꾸기 operation을 계약으로 검증하고 transport 독립으로 수행한다(#482). */
 import {
   operatorBusinessAreaV1Operations,
-  type OperatorBusinessAreasV1Response,
-  type OperatorUnsetBusinessesV1Response
+  type OperatorBusinessAreasV1Response
 } from '@eatbid/contracts/api/v1/operator';
 
 import type { ContractRequest } from '../_transport/request-contract';
@@ -35,16 +34,5 @@ export async function setOperatorBusinessAreasWith(
     body: operations.setOperatorBusinessAreas.bodySchema.parse({
       codeValueIds: [...input.codeValueIds]
     })
-  });
-}
-
-export async function listOperatorUnsetBusinessesWith(
-  request: ContractRequest,
-  input: { readonly signal?: AbortSignal } = {}
-): Promise<OperatorUnsetBusinessesV1Response> {
-  return await request({
-    operation: operations.listOperatorUnsetBusinesses,
-    path: undefined,
-    signal: input.signal
   });
 }

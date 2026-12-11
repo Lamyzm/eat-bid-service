@@ -2,6 +2,8 @@
  * @module 책임: 위 머리 메뉴 넷, 내 계정 아래 탭, command palette가 함께 읽는 탐색 항목을 선언한다.
  */
 import type { Route } from 'next';
+
+import { isCurrentRoute } from '@/routing/current-route';
 import type { Icons } from '@/shared/ui/icons';
 
 /**
@@ -13,6 +15,15 @@ export interface NavItem {
   readonly url: Route;
   readonly icon?: keyof typeof Icons;
   readonly shortcut?: [string, string];
+  /**
+   * 그 주소일 때만 켜진다. 다른 메뉴 주소의 앞부분인 입구(`/admin`)는 앞부분 일치로 두면 모든 운영 화면에서 함께 켜진다(admin-ia spec §1.1).
+   */
+  readonly exact?: boolean;
+}
+
+/** 지금 주소에서 그 메뉴가 켜지는가. `exact` 항목은 같은 주소일 때만, 나머지는 그 아래 주소에서도 켜진다. */
+export function isCurrentNavItem(pathname: string | null, item: NavItem): boolean {
+  return item.exact === true ? pathname === item.url : isCurrentRoute(pathname, item.url);
 }
 
 /** command palette의 group heading과 같은 묶음이다. */
@@ -49,6 +60,7 @@ export const adminMenu: readonly NavGroup[] = [
   {
     label: '운영',
     items: [
+      { title: '할 일', url: '/admin', icon: 'inbox', exact: true },
       { title: '고객', url: '/admin/customers', icon: 'teams' },
       { title: '수집', url: '/admin/collection', icon: 'clock' },
       { title: '설정', url: '/admin/settings', icon: 'settings' }

@@ -1,6 +1,6 @@
 /**
- * @module 책임: 고객 목록 화면을 조립한다 — 주소의 거르기·정렬·쪽과 화면 상태인 검색어·고른 줄을 들고, 칩·검색 줄·지역 정할 사업장
- * 띠·오늘 연장 띠·일괄 연장 띠·표·쪽 나누기를 한 화면에 놓는다(admin-area §7). 표는 운영 틀의 테두리 판에 담고 쪽 나누기는 공용 부품을 쓴다(#475).
+ * @module 책임: 고객 목록 화면을 조립한다 — 주소의 거르기·정렬·쪽과 화면 상태인 검색어·고른 줄을 들고, 칩·검색 줄·오늘 연장
+ * 띠·일괄 연장 띠·표·쪽 나누기를 한 화면에 놓는다(admin-area §7). 표는 운영 틀의 테두리 판에 담고 쪽 나누기는 공용 부품을 쓴다(#475).
  */
 'use client';
 
@@ -19,7 +19,6 @@ import {
   normalizePage,
   type CustomerSearch
 } from '@/app/(admin)/admin/customers/_utils/customer-search';
-import { UnsetAreaBand } from '@/app/(admin)/admin/customers/_unset-area/components/unset-area-band';
 import { kstDateOf } from '@/app/(admin)/admin/customers/_utils/pass-dates';
 import { customerNameText } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { useCustomerList } from '../hooks/use-customer-list';
@@ -116,7 +115,6 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
           <AlertDescription>목록을 불러오지 못했어요. 잠시 뒤 다시 골라 주세요.</AlertDescription>
         </Alert>
       ) : null}
-      <UnsetAreaBand today={today} />
       <TodayBand items={todayItems} today={today} />
       {selected.size === 0 ? null : (
         <BulkBand

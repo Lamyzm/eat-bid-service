@@ -13,7 +13,9 @@ import { DrizzleAccountRepository } from "../../src/modules/account/infrastructu
 import { DrizzleOperatorCustomerReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-customer-reader";
 import { DrizzleReadinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-readiness-reader";
 import { DrizzleOperatorGrantReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-grant-reader";
+import { DrizzleOperatorTaskReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-task-reader";
 import { DrizzleRegisteredBusinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
+import { DrizzlePassTaskReader } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-pass-task-reader";
 import { DrizzleSeatAssignmentStore } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
 import { auctionId } from "../../src/modules/procurement/domain/auction-id";
 import { organizationId } from "../../src/modules/procurement/domain/organization-id";
@@ -427,6 +429,32 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.findPage({ ...page, query: null });
       await reader.findPage({ ...page, query: { text: "축산", businessNumberPrefix: null } });
       await reader.findOne(samples.workspaceId, month);
+    },
+  },
+  {
+    reader: "apps/server/src/modules/account/infrastructure/drizzle/drizzle-operator-task-reader.ts",
+    name: "운영자 할 일(새 고객·다시 연락·줄 설명)",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleOperatorTaskReader(database);
+      const page = { offset: 0, limit: 50 } as const;
+      const today = samples.anchor.toZonedDateTimeISO("Asia/Seoul").toPlainDate();
+      await reader.newCustomers(page);
+      const ids = await reader.newCustomerIds();
+      await reader.followUps(today, page);
+      await reader.describeCustomers([samples.workspaceId]);
+      await reader.describeFirms([samples.supplierPartyId], [samples.workspaceId, ...ids], 3);
+    },
+  },
+  {
+    reader: "apps/server/src/modules/entitlement/infrastructure/drizzle/drizzle-pass-task-reader.ts",
+    name: "운영자 할 일(만료 7일 전·만료됨·이용 중)",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzlePassTaskReader(database);
+      const window = { now: samples.anchor, today: samples.anchor.toZonedDateTimeISO("Asia/Seoul").toPlainDate() };
+      const page = { offset: 0, limit: 50 } as const;
+      await reader.expiring(window, page);
+      await reader.expired(window, page);
+      await reader.standing(window);
     },
   },
   {

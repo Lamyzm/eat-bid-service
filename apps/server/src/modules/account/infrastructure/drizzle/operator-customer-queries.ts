@@ -43,7 +43,7 @@ const businessNumberCandidates = sql`(
  * 살아 있는 등록마다 업체 대조·상호·같은 번호 여부·대표 사업장 차례를 붙인다. 상호는 업체가 하나로 대조됐을 때만 가장 최근 명단 줄에서
  * (업체, 개찰 시각) 색인으로 하나 읽는다.
  */
-const businessCte = sql`
+export const businessCte = sql`
   business as (
     select registration.workspace_id, registration.registered_business_id, registration.business_number,
            registration.registered_at, party.supplier_party_count, party.supplier_party_id
@@ -81,6 +81,7 @@ const businessCte = sql`
          where business.supplier_party_count = 1
            and bid.supplier_party_id = business.supplier_party_id
            and bid.supplier_label is not null
+           and bid.supplier_label <> ''
          order by bid.opened_at desc
          limit 1
       ) label on true

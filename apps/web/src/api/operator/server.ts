@@ -37,6 +37,11 @@ import {
   searchOperatorFirmsWith,
   type OperatorRecentFirmsRead
 } from './firms';
+import {
+  listOperatorTasksWith,
+  type OperatorTaskListInput,
+  type OperatorTaskListRead
+} from './tasks';
 import { getValueCheckScoreWith, listValueCheckTargetsWith } from './value-check';
 
 export type {
@@ -49,6 +54,7 @@ export type {
   OperatorFirmSearchV1Response,
   OperatorFirmLedgerRead,
   OperatorRecentFirmsRead,
+  OperatorTaskListRead,
   ValueCheckScoreV1Response,
   ValueCheckTargetsV1Response
 };
@@ -65,6 +71,13 @@ export async function getCollectionSourceFromServer(
 
 export async function listOperatorRecentFirmsFromServer(): Promise<OperatorRecentFirmsRead> {
   return await listOperatorRecentFirmsWith(privateServerRequest);
+}
+
+/** 할 일은 화면을 다시 열 때마다 사실에서 다시 만든다(spec §1.2). 캐시하지 않는다. */
+export async function listOperatorTasksFromServer(
+  input: OperatorTaskListInput
+): Promise<OperatorTaskListRead> {
+  return await listOperatorTasksWith(privateServerRequest, input);
 }
 
 export async function listOperatorCustomersFromServer(
