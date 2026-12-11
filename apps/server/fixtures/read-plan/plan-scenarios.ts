@@ -11,6 +11,7 @@ import { bidRate, canonicalDecimal, Temporal } from "@eatbid/domain";
 import type { UnitOfWork } from "../../src/platform/database/unit-of-work";
 import { DrizzleAccountRepository } from "../../src/modules/account/infrastructure/drizzle/drizzle-account-repository";
 import { DrizzleOperatorCustomerReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-customer-reader";
+import { DrizzleReadinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-readiness-reader";
 import { DrizzleOperatorGrantReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-grant-reader";
 import { DrizzleRegisteredBusinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import { DrizzleSeatAssignmentStore } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
@@ -424,6 +425,11 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.findPage({ ...page, query: { text: "축산", businessNumberPrefix: null } });
       await reader.findOne(samples.workspaceId, month);
     },
+  },
+  {
+    reader: "apps/server/src/modules/account/infrastructure/drizzle/drizzle-readiness-reader.ts",
+    name: "내 준비 상태(사업장 첫 eaT 관측·이용권 기간)",
+    run: ({ database, samples }) => new DrizzleReadinessReader(database).read(samples.workspaceId),
   },
   {
     reader: "apps/server/src/modules/operations/infrastructure/drizzle/drizzle-collection-monitor-reader.ts",
