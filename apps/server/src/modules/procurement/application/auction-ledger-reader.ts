@@ -30,7 +30,7 @@ export interface AuctionLedgerFactRecord {
   readonly rosterObserved: boolean;
   /** 명단 줄 수다. */
   readonly bidderCount: number;
-  /** 원천이 말한 명단 크기다. 운영에서는 null 없이 0으로 오므로 0은 "0곳"이 아니라 모름이다. */
+  /** 원천이 말한 명단 크기다. 원천의 null(드묾)과 0을 모두 0으로 읽으므로 0은 "0곳"이 아니라 모름이다. */
   readonly sourceRosterSize: number;
   /**
    * 하한 이상 투찰 중 가장 낮은 투찰률(예정가격 대비 %)이다. 하한율을 모르거나 하한 이상 투찰이 없으면 null이다. 금액 열이 아니라

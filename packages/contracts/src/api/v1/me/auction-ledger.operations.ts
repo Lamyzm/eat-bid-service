@@ -27,7 +27,7 @@ export const businessAuctionLedgerQuerySchema = z.strictObject({
  * - `winner`: 줄마다 낙찰 업체 이름(`winner`). 학교 화면의 지난 공고가 쓴다(#315). 명단을 한 번 더 읽어 무겁다.
  * - `business-area`: 머리에 사업장마다 시군구 지역(`businessAreas`), 줄마다 그 공고의 참가제한지역(`eligibilityAreas`)과 그것이 모두
  *   사업장 시군구 안인지(`withinBusinessArea`). 학교 '기초금액과 참여 업체' 그림의 찬 점·연한 점과 범례가 쓴다(PDR-0021 결정 1, #724).
- * - `roster-source`: 줄마다 명단 줄 수(`rosterRowCount`)와 원천이 말한 명단 크기(`sourceRosterSize`). 명단이 0행인 공고도 원천 크기로
+ * - `roster-source`: 줄마다 원천이 말한 명단 크기(`sourceRosterSize`). 명단 줄 수는 `bidderCount`다. 명단이 0행인 공고도 원천 크기로
  *   점을 찍게 한다(analysis-charts §4.1).
  */
 export const organizationAuctionLedgerIncludeSchema = z.preprocess(

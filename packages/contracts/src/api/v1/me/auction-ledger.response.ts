@@ -117,8 +117,8 @@ export const auctionLedgerRowSchema = z.strictObject({
   // 시군구(머리 `businessAreas`) 안일 때만 참이다. 그림은 거짓을 "그 밖의 공고"로 그린다(PDR-0021 §4.1). 지역을 모르는 공고는
   // `eligibilityAreas`가 null이고, 가를 시군구가 없는 사업장은 머리 `businessAreas`의 빈 `areas`로 가려낸다.
   withinBusinessArea: z.boolean().optional(),
-  // 기관별 장부를 `include=roster-source`로 부를 때만 싣는다. eaT 원천이 말한 명단 크기다. 운영에서는 null 없이 0으로 오므로 0은
-  // "0곳"이 아니라 모름이다. 명단 줄이 0행이고 이 값이 1 이상이면 그 공고는 명단을 받지 못한 것이다.
+  // 기관별 장부를 `include=roster-source`로 부를 때만 싣는다. eaT 원천이 말한 명단 크기다. 원천의 null(드묾)과 0을 모두 0으로 읽으므로
+  // 0은 "0곳"이 아니라 모름이다. 명단 줄이 0행이고 이 값이 1 이상이면 그 공고는 명단을 받지 못한 것이다.
   sourceRosterSize: nonNegativeCountSchema.optional(),
 }).meta({ id: "AuctionLedgerRow" });
 
