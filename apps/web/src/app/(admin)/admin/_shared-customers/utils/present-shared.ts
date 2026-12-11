@@ -67,8 +67,7 @@ export function anyByArea(counterpart: OperatorSharedCounterpart): boolean {
 
 /**
  * 할 일 새 고객 줄 `내용`의 함께 넣은 고객 조각이다. `오뚜기축산(이용 중) 투찰 60건 중 41건(68%) 함께 넣음 · 다른 고객 1곳`.
- * 수는 상대 쪽 분모로 쓴다 — 이득을 잃는 쪽이 상대다. 이 새 고객을 넣을 지역으로 셌으면 `…이 이 고객 넣을 지역 공고`, 상대만 그러면
- * `…에 이 고객이 넣음`이다.
+ * 수는 상대 쪽 분모로 쓴다 — 이득을 잃는 쪽이 상대다. 넣을 지역으로 센 쌍의 꼴은 `topSummary`가 정한다.
  * 셀 게 없으면 null이다(줄표는 부르는 쪽).
  */
 export function sharedSummaryText(summary: OperatorSharedSummary): string | null {
@@ -76,25 +75,31 @@ export function sharedSummaryText(summary: OperatorSharedSummary): string | null
   const parts: string[] = [];
   const { top } = summary;
   if (top !== null) {
-    // 이 새 고객이 투찰 없이 넣을 지역으로 셌으면 상대 투찰이 이 고객 지역 공고에 드는 것이고, 상대만 그러면 상대 지역 공고에 이 고객이 넣은
-    // 것이다. 어느 쪽이든 `함께 넣음`이라 쓰면 넣지 않은 쪽을 넣었다고 말한다. 두 쪽 다 지역이면 `넣을 지역`을 두 번 쓰면 같은 말을
-    // 되풀이하는 것처럼 들려 `겹침`으로 끝낸다.
-    const verb =
-      top.ownBasis === 'areas' && top.counterpartBasis === 'areas'
-        ? ' 겹침'
-        : top.ownBasis === 'areas'
-          ? '이 이 고객 넣을 지역 공고'
-          : top.counterpartBasis === 'areas'
-            ? '에 이 고객이 넣음'
-            : ' 함께 넣음';
-    parts.push(
-      `${counterpartName(top)}(${STANDING_TEXT[top.customer.standing]}) ${shareCount(top.counterpartBasis, top.counterpartAttemptCount, top.sharedCount)}${verb}`
-    );
+    parts.push(topSummary(top));
     if (summary.otherCount > 0) parts.push(`다른 고객 ${summary.otherCount}곳`);
   }
   if (summary.uncountableCount > 0)
     parts.push(`${UNCOUNTABLE_COUNTERPART_TEXT} ${summary.uncountableCount}곳`);
   return parts.length === 0 ? null : parts.join(' · ');
+}
+
+/**
+ * 가장 많이 겹친 상대 한 조각이다. 한쪽이라도 넣을 지역으로 셌으면 `함께 넣음`이라 쓰지 않는다 — 넣지 않은 쪽을 넣었다고 말한다.
+ * `넣을 지역`에는 누가 넣을 지역인지 주어를 붙인다. `이 고객 넣을 지역`은 "이 고객을 넣을 지역"으로 들린다. 상태 괄호(`이용 중`·`새 고객`·
+ * `만료됨`)는 모두 받침으로 끝나 조사 `이`를 고정해 쓸 수 있다. 두 쪽 다 지역이면 무엇과 겹치는지 밝힌다.
+ */
+function topSummary(top: OperatorSharedCounterpart): string {
+  const who = `${counterpartName(top)}(${STANDING_TEXT[top.customer.standing]})`;
+  const count = `${top.counterpartAttemptCount}건 중 ${top.sharedCount}건(${percentText(top.sharedCount, top.counterpartAttemptCount)})`;
+  if (top.counterpartBasis === 'areas') {
+    const theirs = `${who}이 넣을 지역의 공고 ${count}`;
+    return top.ownBasis === 'areas'
+      ? `${theirs}이 이 고객이 넣을 지역과 겹침`
+      : `${theirs}에 이 고객이 넣음`;
+  }
+  return top.ownBasis === 'areas'
+    ? `${who} 투찰 ${count}이 이 고객이 넣을 지역의 공고`
+    : `${who} 투찰 ${count} 함께 넣음`;
 }
 
 /** `투찰 24건 중 21건(88%)`. 건수와 비율을 함께 쓴다 — `24건 중 88%`는 읽다가 멈춘다. */
