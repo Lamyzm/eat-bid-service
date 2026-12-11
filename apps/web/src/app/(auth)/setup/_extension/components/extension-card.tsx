@@ -18,7 +18,7 @@ interface ExtensionCardProps {
   readonly storeUrl: string | null;
 }
 
-const LINK_BUTTON = cn(buttonVariants({ variant: 'outline' }), 'self-start');
+const LINK_BUTTON = cn(buttonVariants({ variant: 'outline' }), 'justify-self-start');
 
 function NewTabLink({ href, children }: { readonly href: string; readonly children: string }) {
   return (
