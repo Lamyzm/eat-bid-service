@@ -7,7 +7,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import { operatorQueryKeys, revokeOperatorCustomerBusiness } from '@/api/operator';
 import { buildCustomerRoute } from '@/routing/admin';
@@ -64,9 +64,14 @@ export function SameNumberCell({
   });
 
   if (sameNumberWorkspaceIds.length === 0) return null;
+  // 묶음이 아니라 두 단추가 Escape를 받는다 — 묶음(span)에 키 처리를 두면 상호작용 없는 요소가 키를 받는 꼴이 된다.
+  const closeOnEscape = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'Escape' && !revoke.isPending && !revoke.isSuccess) ask(false);
+  };
+
   return (
     <span className='inline-flex flex-wrap items-center gap-1.5'>
-      <ToneTag tone='caution'>같은 번호</ToneTag>
+      <ToneTag tone='caution'>같은 사업자번호</ToneTag>
       {sameNumberWorkspaceIds.map((other) => (
         <Link
           key={other}
@@ -82,9 +87,6 @@ export function SameNumberCell({
           role='group'
           aria-label={businessLabel}
           className='inline-flex items-center gap-1'
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && !revoke.isPending && !revoke.isSuccess) ask(false);
-          }}
         >
           <Button
             ref={keep}
@@ -92,6 +94,7 @@ export function SameNumberCell({
             variant='ghost'
             disabled={revoke.isPending || revoke.isSuccess}
             onClick={() => ask(false)}
+            onKeyDown={closeOnEscape}
           >
             그대로 두기
           </Button>
@@ -103,6 +106,7 @@ export function SameNumberCell({
             disabled={revoke.isSuccess}
             loading={revoke.isPending}
             onClick={() => revoke.mutate()}
+            onKeyDown={closeOnEscape}
           >
             빼기 확인
           </LoadingButton>

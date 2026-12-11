@@ -29,7 +29,12 @@ import {
 } from './account-passes';
 import { putOperatorContactSettingWith } from './contact-setting';
 import { setOperatorBusinessAreasWith } from './business-areas';
-import { renameOperatorCustomerWith, revokeOperatorCustomerBusinessWith } from './customers';
+import {
+  dismissOperatorNewCustomerWith,
+  renameOperatorCustomerWith,
+  revokeOperatorCustomerBusinessWith,
+  type DismissNewCustomerResult
+} from './customers';
 import { recordOperatorRecentFirmWith } from './firms';
 import { createOperatorQueries } from './queries';
 import { addValueCheckTargetWith, removeValueCheckTargetWith } from './value-check';
@@ -56,7 +61,9 @@ export type {
   OperatorBusinessAreasV1Response,
   OperatorBusinessStatus,
   OperatorCustomerBusiness,
+  OperatorCustomerChange,
   OperatorCustomerChangedFilter,
+  OperatorCustomerChangesV1Response,
   OperatorCustomerListV1Response,
   OperatorCustomerName,
   OperatorCustomerPassState,
@@ -93,6 +100,8 @@ export {
 export type AccountPass = OperatorAccountPass['passes'][number];
 export type AccountPassEvent = OperatorAccountPass['events'][number];
 export type {
+  DismissNewCustomerResult,
+  OperatorCustomerChangesRead,
   OperatorCustomerListInput,
   OperatorCustomerListRead,
   OperatorCustomerRead
@@ -131,6 +140,11 @@ export function revokeOperatorCustomerBusiness(
   registeredBusinessId: string
 ): Promise<OperatorCustomerV1Response> {
   return revokeOperatorCustomerBusinessWith(browserRequest, { workspaceId, registeredBusinessId });
+}
+
+/** 고객을 새 고객에서 뺀다. 이용권을 받은 고객이면 `not-new`다. */
+export function dismissOperatorNewCustomer(workspaceId: string): Promise<DismissNewCustomerResult> {
+  return dismissOperatorNewCustomerWith(browserRequest, { workspaceId });
 }
 
 export function grantAccountPass(

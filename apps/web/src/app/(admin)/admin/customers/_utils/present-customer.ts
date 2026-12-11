@@ -110,7 +110,7 @@ export function businessStatusLabel(status: OperatorBusinessStatus): {
 } {
   switch (status) {
     case 'same-number':
-      return { text: '같은 번호', tone: 'caution' };
+      return { text: '같은 사업자번호', tone: 'caution' };
     case 'conflict':
       return { text: 'eaT 업체가 둘', tone: 'danger' };
     case 'unobserved':

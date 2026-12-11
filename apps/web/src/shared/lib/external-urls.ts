@@ -13,11 +13,16 @@ export const PROBLEM_TYPE_BASE = 'https://eatbid.dev/problems/';
 export const REPOSITORY_BLOB_BASE = 'https://github.com/Lamyzm/eat-bid-service/blob/main/';
 
 /**
- * 크롬 웹 스토어의 eatbid 확장 게시본. 목록에 뜨지 않는 공개 링크(ADR 0079 결정 1)라 스토어 검색으로는 찾을 수 없어, 고객이 닿는 길은
- * 이 주소를 건 링크뿐이다.
+ * 크롬 웹 스토어의 eatbid 확장 주소. 스토어 목록·검색에는 뜨지 않는 비공개 링크지만(ADR 0079) 공개 랜딩과 내 계정에 싣는다 —
+ * 값은 이용권이 막으므로 설치를 누구에게나 열어 둔다(ADR 0089, PDR 0017 결정 3). 랜딩 시작 단계와 설치 안내 화면이 같은 주소를
+ * 가리키도록 여기 하나만 둔다(#771·#659, 공개 도움말 #706). 스토어 id는 manifest `key`로 고정돼 있어 환경마다 다르지 않다(ADR 0079 결정 3).
+ * 스토어 항목을 내리면 `null`로 바꾼다 — 랜딩·내 계정·도움말 모두 갈 곳 없는 단추를 그리지 않는다.
  */
-export const EXTENSION_STORE_LISTING_URL =
+export const EXTENSION_STORE_URL: string | null =
   'https://chromewebstore.google.com/detail/eatbid/cioiadncpcloimkghdbabhjpdmlcignh';
 
 /** eaT(공공급식통합플랫폼) 첫 화면. 확장이 붙는 주소(`ns.eat.co.kr`)와 같은 곳이라 여기서 로그인하면 패널이 공고를 읽는다. */
 export const EAT_SITE_URL = 'https://ns.eat.co.kr/';
+
+/** 구글이 크롬을 내려받게 하는 공식 주소. 크롬이 아닌 PC 브라우저로 내 계정을 연 사람에게 준다(#659). */
+export const CHROME_DOWNLOAD_URL = 'https://www.google.com/chrome/';

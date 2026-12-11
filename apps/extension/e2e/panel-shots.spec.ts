@@ -84,9 +84,20 @@ test('1b 값: 금액 칸이 없는 화면은 복사만, 긴 상호는 단추를 
 test('1d eaT 로그인 안 됨', async () => {
   const eat = await openEat({ firm: 'none', brno: 'none', bidNo: 'E261204-702470-0' });
   const panel = await openPanelFor(browser, eat);
-  await expect(panel.getByTestId('panel-warn')).toHaveText('eaT 로그인 안 됨');
+  await expect(panel.getByTestId('panel-message')).toHaveText('eaT에 로그인해 주세요');
   await shoot('01d-eat-signed-out', eat, panel);
   await close(panel, eat);
+});
+
+test('1e 값: 이용권 만료 7일 안이면 넣기 단추 아래에 만료 칩', async () => {
+  const control = await browser.context.newPage();
+  await control.request.get(`${siteOrigin}/__pass?state=active&expiresOn=2026-12-15&endingSoon=1`);
+  const eat = await openEat(CHEONGSOL);
+  const panel = await openPanelFor(browser, eat);
+  await expect(panel.getByTestId('panel-pass-ending')).toContainText('만료');
+  await shoot('01e-pass-ending', eat, panel);
+  await control.request.get(`${siteOrigin}/__pass`);
+  await close(panel, eat, control);
 });
 
 test('2 채움: 넣은 뒤 eaT 칸을 다시 읽어 같게 넣음', async () => {
@@ -115,12 +126,27 @@ test('3 값 없음: 이용권 없음과 계산 전', async () => {
   await expect(notComputedPanel.getByTestId('panel-message')).toHaveText('아직 계산 전이에요');
   await shoot('03b-no-value-not-computed', notComputed, notComputedPanel);
   await close(notComputedPanel, notComputed);
+
+  const notOffered = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702473-0' });
+  const notOfferedPanel = await openPanelFor(browser, notOffered);
+  await expect(notOfferedPanel.getByTestId('panel-message')).toHaveText('이 공고는 값을 드리지 않아요');
+  await shoot('03c-no-value-not-offered', notOffered, notOfferedPanel);
+  await close(notOfferedPanel, notOffered);
+
+  const control = await browser.context.newPage();
+  await control.request.get(`${siteOrigin}/__pass?state=ended&expiresOn=2026-12-01`);
+  const ended = await openEat({ ...OTTOGI, bidNo: 'E261204-702471-0' });
+  const endedPanel = await openPanelFor(browser, ended);
+  await expect(endedPanel.getByTestId('panel-message')).toHaveText('이용권 만료');
+  await shoot('03d-no-value-pass-ended', ended, endedPanel);
+  await control.request.get(`${siteOrigin}/__pass`);
+  await close(endedPanel, ended, control);
 });
 
 test('4 eaT 목록', async () => {
   const eat = await openEat({ ...CHEONGSOL, screen: 'list' });
   const panel = await openPanelFor(browser, eat);
-  await expect(panel.getByTestId('panel-message')).toHaveText('공고 상세 아님');
+  await expect(panel.getByTestId('panel-message')).toHaveText('eaT 공고 상세를 열어 주세요');
   await shoot('04-eat-list', eat, panel);
   await close(panel, eat);
 });
@@ -130,7 +156,7 @@ test('5 eaT가 아닌 화면', async () => {
   await other.setViewportSize({ width: WINDOW.width - PANEL_WIDTH, height: WINDOW.height });
   await other.setContent('<body style="font:17px sans-serif;padding:24px">다른 사이트</body>');
   const panel = await openPanelFor(browser, other);
-  await expect(panel.getByTestId('panel-message')).toHaveText('eaT 공고 아님');
+  await expect(panel.getByTestId('panel-message')).toHaveText('eaT 공고 상세를 열어 주세요');
   await shoot('05-not-eat-page', other, panel);
   await close(panel, other);
 });
@@ -138,7 +164,7 @@ test('5 eaT가 아닌 화면', async () => {
 test('6 미등록 사업장', async () => {
   const eat = await openEat({ firm: '외부 업체 A', brno: '123-45-67890' });
   const panel = await openPanelFor(browser, eat);
-  await expect(panel.getByTestId('panel-warn')).toHaveText('등록 안 됨');
+  await expect(panel.getByTestId('panel-message')).toHaveText('등록 안 된 사업장이에요');
   await shoot('06-unregistered', eat, panel);
   await close(panel, eat);
 });

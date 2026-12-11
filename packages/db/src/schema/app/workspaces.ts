@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, check, primaryKey, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { bigint, check, foreignKey, primaryKey, text, timestamp, varchar } from "drizzle-orm/pg-core";
 import { appSchema } from "../namespaces.js";
 import { principal } from "./principals.js";
 
@@ -10,7 +10,24 @@ export const workspace = appSchema.table("workspace", {
   // `내 워크스페이스`를 표지로 쓰지 않으려고 열을 따로 둔다 — 문자열을 상태 표지로 쓰지 않는다(AGENTS 2).
   operatorName: text("operator_name"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+  // 운영자가 `새 고객에서 빼기`를 누른 때와 그 사람이다(ADR 0094 결정 1, admin-area §5). 새 고객 판정의 원천은 이 열이다 —
+  // 같은 거래에서 남기는 `app.operator_event` `customer_dismissed`는 텔레그램 감시가 읽는 사건이라 판정에 읽지 않는다.
+  // 한 번 빼면 되돌리지 않는다. 이용권을 발급하면 판정이 저절로 새 고객에서 빠지므로 되돌릴 까닭이 없다.
+  newCustomerDismissedAt: timestamp("new_customer_dismissed_at", { withTimezone: true }),
+  newCustomerDismissedByPrincipalId: bigint("new_customer_dismissed_by_principal_id", { mode: "bigint" }),
+}, (table) => [
+  // 열 이름이 길어 자동 이름이 해시로 나온다. 뒤 마이그레이션이 이름을 맞힐 수 있게 고정한다.
+  foreignKey({
+    name: "workspace_new_customer_dismissed_by_fkey",
+    columns: [table.newCustomerDismissedByPrincipalId],
+    foreignColumns: [principal.principalId],
+  }),
+  // 시각과 처리자는 함께 있거나 함께 없다. 한쪽만 있으면 누가 뺐는지 모르는 빼기가 생긴다.
+  check(
+    "workspace_new_customer_dismissal_pair",
+    sql`(${table.newCustomerDismissedAt} is null) = (${table.newCustomerDismissedByPrincipalId} is null)`,
+  ),
+]);
 
 // membership의 grain은 workspace와 principal의 한 쌍이며 role은 그 관계의 속성이다.
 export const workspaceMembership = appSchema.table(

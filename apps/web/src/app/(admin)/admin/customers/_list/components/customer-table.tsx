@@ -6,6 +6,7 @@
 
 import type { Temporal } from '@eatbid/domain';
 import Link from 'next/link';
+import { useState } from 'react';
 
 import type { OperatorCustomerSummary } from '@/api/operator';
 import { buildCustomerRoute } from '@/routing/admin';
@@ -14,6 +15,7 @@ import { Checkbox } from '@/shared/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { ToneTag } from '@/shared/ui/tone-tag';
+import { DismissNewCustomer } from '@/app/(admin)/admin/customers/_components/dismiss-new-customer';
 import {
   expiryText,
   maskedEmail,
@@ -40,7 +42,7 @@ function BusinessCell({ customer }: { readonly customer: OperatorCustomerSummary
         {customer.businessCount === 0 ? '사업장 없음' : `사업장 ${customer.businessCount}`}
       </span>
       {customer.sameNumberBusinessCount === 0 ? null : (
-        <ToneTag tone='caution'>같은 번호 {customer.sameNumberBusinessCount}</ToneTag>
+        <ToneTag tone='caution'>같은 사업자번호 {customer.sameNumberBusinessCount}</ToneTag>
       )}
       {customer.noValueBusinessCount === 0 ? null : (
         <ToneTag tone='caution'>값 못 받음 {customer.noValueBusinessCount}</ToneTag>
@@ -52,6 +54,8 @@ function BusinessCell({ customer }: { readonly customer: OperatorCustomerSummary
 export function CustomerTable(props: CustomerTableProps) {
   const { items, nameOf, extendedOf, selected, onSelect, onSelectPage, today, now } = props;
   const pickedOnPage = items.filter((customer) => selected.has(customer.workspaceId)).length;
+  // 이 화면에서 새 고객에서 뺀 줄과 그 시각이다. 다시 읽은 줄은 새 고객이 아니지만 누른 자리에 `확인함`을 남긴다(admin-area §5).
+  const [dismissed, setDismissed] = useState<ReadonlyMap<string, string>>(new Map());
   return (
     <Table className='text-body' aria-label='고객'>
       <TableHeader>
@@ -145,13 +149,29 @@ export function CustomerTable(props: CustomerTableProps) {
                 {customer.monthBidCount}
               </TableCell>
               <TableCell className='px-3'>
-                <RowExtendCell
-                  customer={customer}
-                  label={name}
-                  today={today}
-                  now={now}
-                  extended={extended}
-                />
+                {/* 빼기는 연장 아래에 쌓는다 — 옆에 두면 이 칸이 넓어져 표가 더 넘친다. 1366 폭의 표 넘침 자체는 이 변경 전부터다(#701). */}
+                <span className='flex flex-col items-start gap-2'>
+                  <RowExtendCell
+                    customer={customer}
+                    label={name}
+                    today={today}
+                    now={now}
+                    extended={extended}
+                  />
+                  {customer.isNew || dismissed.has(customer.workspaceId) ? (
+                    <DismissNewCustomer
+                      workspaceId={customer.workspaceId}
+                      customerName={name}
+                      dismissedAt={dismissed.get(customer.workspaceId) ?? null}
+                      today={today}
+                      fallbackFocusId='customers-title'
+                      align='start'
+                      onDismissed={(at) =>
+                        setDismissed((current) => new Map(current).set(customer.workspaceId, at))
+                      }
+                    />
+                  ) : null}
+                </span>
               </TableCell>
             </TableRow>
           );

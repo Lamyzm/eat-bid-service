@@ -61,3 +61,27 @@ test('업체 표는 내 사업장을 표시하고 비율을 N건 중 M건으로 
   await expect(table.getByRole('row', { name: /남해유통/ })).toContainText('38건 중 23건');
   await expect(table.getByRole('row', { name: /내 사업장/ })).toBeVisible();
 });
+
+test('9%대 내 값 하나가 있어도 세로축은 본 구간을 잡고 그 점은 축 밖 개수로 남긴다(#788)', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/floor?area=461');
+  await expect(page.getByRole('heading', { name: '경남 창원시 달별 투찰률' })).toBeVisible();
+  const legend = page.locator('[data-slot="rate-chart"]').getByRole('list', { name: '범례' });
+  await expect(
+    legend.getByRole('listitem').filter({ hasText: /^그래프 아래로 벗어난 값1점$/ })
+  ).toHaveCount(1);
+  await expect(page.locator('[data-slot="analysis-head-cell"]').nth(1)).toContainText(
+    '하한에서 5%p 넘게 떨어진 값 1건 제외'
+  );
+  const lowest = await page
+    .locator('[data-slot="rate-chart"] svg[role="img"] > g > text')
+    .first()
+    .textContent();
+  expect(Number(lowest)).toBeGreaterThan(80);
+  if (process.env.EATBID_SHOT_DIR)
+    await page
+      .locator('[data-slot="analysis-board"]')
+      .screenshot({ path: `${process.env.EATBID_SHOT_DIR}/788-floor-board.png` });
+});
