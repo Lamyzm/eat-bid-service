@@ -38,10 +38,10 @@ export function changeWhatText(change: OperatorCustomerChange, nameOf: AreaNameO
     case 'area-changed': {
       const parts = [`넣을 지역 · ${businessNumberText(change.businessNumber)}`];
       if (change.addedCodeValueIds.length > 0) {
-        parts.push(`${areasText(change.addedCodeValueIds, nameOf)} 더함`);
+        parts.push(`추가: ${areasText(change.addedCodeValueIds, nameOf)}`);
       }
       if (change.removedCodeValueIds.length > 0) {
-        parts.push(`${areasText(change.removedCodeValueIds, nameOf)} 뺌`);
+        parts.push(`빼기: ${areasText(change.removedCodeValueIds, nameOf)}`);
       }
       return parts.join(' · ');
     }

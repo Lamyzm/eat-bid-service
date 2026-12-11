@@ -25,7 +25,7 @@ export function useDismissNewCustomer(
       await client.invalidateQueries({ queryKey: operatorQueryKeys.customers() });
     },
     onError: () =>
-      notifyFailure('빼지 못했어요. 잠시 후 다시 눌러 주세요.', {
+      notifyFailure('새 고객에서 빼지 못했어요. 잠시 후 다시 눌러 주세요.', {
         id: 'operator-dismiss-new-customer'
       })
   });

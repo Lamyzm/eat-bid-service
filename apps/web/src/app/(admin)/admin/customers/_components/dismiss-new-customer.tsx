@@ -43,7 +43,14 @@ export function DismissNewCustomer({
   align
 }: DismissNewCustomerProps) {
   const told = useRef<HTMLSpanElement>(null);
-  const dismiss = useDismissNewCustomer(workspaceId, { onDismissed });
+  // 뺀 뒤에 사라질 때만 초점을 옮긴다. 쪽 넘김·개발 모드의 다시 붙이기로 사라질 때까지 제목으로 끌어가지 않는다.
+  const succeeded = useRef(false);
+  const dismiss = useDismissNewCustomer(workspaceId, {
+    onDismissed: (at) => {
+      succeeded.current = true;
+      onDismissed?.(at);
+    }
+  });
   // 거른 목록에서는 다시 읽은 뒤 이 줄이 통째로 사라져 초점이 body로 떨어진다. 사라진 뒤 초점이 갈 곳을 잃었으면 남는 제목으로 보낸다.
   // 다른 화면으로 옮겨 사라질 때는 그 id의 제목이 없어 아무것도 하지 않는다.
   useEffect(() => {
@@ -51,6 +58,7 @@ export function DismissNewCustomer({
     return () => {
       // 정리는 줄을 지우는 같은 commit 안에서 돈다. 지운 뒤의 초점을 보려고 commit이 끝난 다음 차례로 미룬다.
       queueMicrotask(() => {
+        if (!succeeded.current) return;
         if (document.activeElement !== null && document.activeElement !== document.body) return;
         const heading = document.getElementById(fallbackFocusId);
         heading?.setAttribute('tabindex', '-1');
@@ -87,7 +95,7 @@ export function DismissNewCustomer({
     return (
       <span ref={told} tabIndex={-1} className='rounded-chip text-label text-ink-3 tabular-nums'>
         {shownAt === null
-          ? '이미 새 고객이 아니에요'
+          ? '이미 새 고객에서 빠졌어요'
           : `확인함 · ${dateText(kstDateOf(Temporal.Instant.from(shownAt)), today)}`}
       </span>
     );
@@ -101,7 +109,7 @@ export function DismissNewCustomer({
       <span
         role='group'
         aria-label={customerName}
-        className={cn('flex flex-col gap-1', align === 'end' ? 'items-end' : 'items-start')}
+        className={cn('flex flex-col gap-2', align === 'end' ? 'items-end' : 'items-start')}
       >
         <Button
           ref={keep}
@@ -116,6 +124,7 @@ export function DismissNewCustomer({
         <LoadingButton
           size='sm'
           variant='ghost'
+          className='text-danger hover:text-danger'
           aria-label={`빼기 확인 — ${customerName}`}
           loading={dismiss.isPending}
           onClick={() => dismiss.mutate()}
