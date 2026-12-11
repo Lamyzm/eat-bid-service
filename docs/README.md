@@ -34,6 +34,7 @@ review_trigger: document-authority-location-or-docs-lint-rule-change
 | 운영에서 무엇이 열려 있고 어느 창이 왜 막혔는지 어디서 어떻게 읽는가? | [`operations/diagnosis-map.md`](operations/diagnosis-map.md) — `pnpm ops:status`부터 |
 | Codex와 Claude가 작업 상태를 어떻게 공유하고 번갈아 맡는가? | GitHub issue 하나와 [`operations/agent-resume.md`](operations/agent-resume.md) (ADR 0073) |
 | 비밀은 Infisical의 어느 환경·경로에 있고 어떻게 주입하는가? | [`operations/infisical.md`](operations/infisical.md) |
+| 수집·크롤러·값 계산은 어디서 자주 깨졌고, 공고가 확장 값까지 가는 길에서 무엇이 보이는가? | [`operations/pipeline-reliability.md`](operations/pipeline-reliability.md) |
 | 사고가 나면 첫 10분에 무엇을 보고 개인정보 유출은 언제까지 신고하는가? | [`operations/incident-runbook.md`](operations/incident-runbook.md) |
 | 호스트 패치는 언제 받고 복구 리허설은 언제 어떻게 하는가? | [`operations/host-maintenance-and-recovery-drills.md`](operations/host-maintenance-and-recovery-drills.md) |
 | 외부 계정과 운영 비밀은 어디 있고 누가 갱신하는가? | [`operations/accounts-and-secrets.md`](operations/accounts-and-secrets.md) |
