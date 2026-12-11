@@ -8,14 +8,11 @@ import { Effect } from "effect";
 
 import { DrizzleAccountRepository, type AccountDatabase } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
 import { DrizzleRegisteredBusinessReader } from "../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
-import { AccountLearnedFirmReader } from "../modules/procurement/application/account-learned-firm";
 import { GetAuctionLedger, type AuctionLedgerScope } from "../modules/procurement/application/get-auction-ledger";
 import { kstMonth } from "../modules/procurement/domain/kst-month";
 import { CachedAuctionLedgerReader } from "../modules/procurement/infrastructure/caching/cached-auction-ledger-reader";
 import { DrizzleAuctionLedgerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-auction-ledger-reader";
 import { DrizzleLearnedPickReader } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
-import { DrizzleLearnedPickDesignationStore } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-designation-store";
-import { DrizzleNumberLinkStore } from "../modules/procurement/infrastructure/drizzle/drizzle-number-link-store";
 import { toAuctionLedgerResponse } from "../modules/procurement/presentation/http/auction-ledger.presenter";
 import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { auctionLedgerV1ResponseSchema } from "@eatbid/contracts";
@@ -106,13 +103,6 @@ const ledgerDatabase = disposableDatabase({
   },
 });
 
-/** 값 받는 업체는 오늘 값 판정과 같은 읽기로 정한다(서버 조립과 같다). */
-const valueFirms = () => new AccountLearnedFirmReader(
-  new DrizzleRegisteredBusinessReader(),
-  new DrizzleNumberLinkStore(),
-  new DrizzleLearnedPickDesignationStore(),
-);
-
 describe("공고 장부 PostgreSQL 읽기", () => {
   test("닫힌 달 재사용을 거쳐도 업체 장부 줄이 원래 SQL과 같다 — 회차가 이번 달 쪽일 때와 닫힌 달 쪽일 때 모두", async () => {
     // ADR 0113 결정 4: 창을 닫힌 달과 이번 달로 나눠 읽어 붙인 결과가 창 전체를 한 번에 읽은 결과와 같아야 한다. 9월 5일 개찰 회차가
@@ -189,7 +179,6 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         new DrizzleRegisteredBusinessReader(),
         new DrizzleAuctionLedgerReader(),
         new DrizzleLearnedPickReader(database),
-        valueFirms(),
         fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
       );
       const read = (scope: AuctionLedgerScope) => Effect.runPromise(useCase.execute({ workspaceId: workspace.workspaceId, scope }));
@@ -250,7 +239,6 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         new DrizzleRegisteredBusinessReader(),
         new DrizzleAuctionLedgerReader(),
         new DrizzleLearnedPickReader(database),
-        valueFirms(),
         fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
       );
       const ledger = await Effect.runPromise(useCase.execute({
@@ -293,7 +281,6 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         new DrizzleRegisteredBusinessReader(),
         new DrizzleAuctionLedgerReader(),
         new DrizzleLearnedPickReader(database),
-        valueFirms(),
         fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
       );
       const ledger = await Effect.runPromise(useCase.execute({
@@ -314,46 +301,6 @@ describe("공고 장부 PostgreSQL 읽기", () => {
     });
   }, 240_000);
 
-  test("지정 이력은 닫힌 줄까지 API 역할로 시각 순으로 읽고, 개찰 시각에 계정에 없는 업체를 가리켰으면 첫 사업장이 값 받는 업체다(#628)", async () => {
-    await ledgerDatabase.withDatabase(async ({ api, owner }) => {
-      const database = drizzle({ client: api });
-      const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
-      const { workspace, principalId } = await account.initializeAccount({ subject: "ledger-628-history", workspaceName: "지정 이력 워크스페이스" });
-      await account.registerBusiness({ workspaceId: workspace.workspaceId, principalId, businessNumber: myBusinessNumber });
-      await owner`
-        insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_at)
-        values (${workspace.workspaceId}, '2026-09-01T00:00:00Z', '2027-01-01T00:00:00Z', 'pilot', now())`;
-      // 9월 1일~9월 6일 0시(UTC)에 내 업체를 지정했다가 닫고, 그 뒤로는 이 계정에 없는 업체(7702)를 가리킨다. 8101(9-05 개찰)은
-      // 내 업체 지정 때, 8102(9-06 05시 개찰)는 7702 지정 때 찍힌 줄이다 — 둘 다 내 업체가 값 받는 업체다.
-      await owner`
-        insert into app.learned_pick_designation
-          (workspace_id, supplier_party_id, designated_at, designated_by_principal_id, cause, ended_at, ended_by_principal_id)
-        values (${workspace.workspaceId}, ${MY_SUPPLIER_PARTY_ID}, '2026-09-01T00:00:00Z', ${principalId}, 'operator',
-            '2026-09-06T00:00:00Z', ${principalId}),
-          (${workspace.workspaceId}, 7702, '2026-09-06T00:00:00Z', ${principalId}, 'operator', null, null)`;
-      const reader = new DrizzleAuctionLedgerReader();
-      const snapshot = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
-      const periods = await snapshot.run((handle) => reader.listDesignationPeriods(handle, workspace.workspaceId));
-      expect(periods.map((period) => [period.supplierPartyId, period.startsAt.toString(), period.endsAt?.toString() ?? null])).toEqual([
-        [MY_SUPPLIER_PARTY_ID, "2026-09-01T00:00:00Z", "2026-09-06T00:00:00Z"],
-        [7702n, "2026-09-06T00:00:00Z", null],
-      ]);
-      const useCase = new GetAuctionLedger(
-        snapshot,
-        new DrizzleRegisteredBusinessReader(),
-        reader,
-        new DrizzleLearnedPickReader(database),
-        valueFirms(),
-        fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
-      );
-      const ledger = await Effect.runPromise(useCase.execute({
-        workspaceId: workspace.workspaceId,
-        scope: { kind: "organization", organizationId: TARGET_ORGANIZATION_ID, months: 12, withWinner: false },
-      }));
-      expect(ledger.rows.map((row) => row.eatbid.state)).toEqual(["value", "value"]);
-    });
-  }, 240_000);
-
   test("이용권이 없어도 이용권 전 값을 물으면 개찰 달보다 먼저 학습한 모형의 값을 근거와 함께 따로 싣는다", async () => {
     await ledgerDatabase.withDatabase(async ({ api }) => {
       const database = drizzle({ client: api });
@@ -367,7 +314,6 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         new DrizzleRegisteredBusinessReader(),
         new DrizzleAuctionLedgerReader(),
         new DrizzleLearnedPickReader(database),
-        valueFirms(),
         fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
       );
       const ledger = await Effect.runPromise(useCase.execute({

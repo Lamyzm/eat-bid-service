@@ -80,7 +80,8 @@ function rowWire(row: MyBidBoardRowRecord, include: RowIncludes): BidBoardRowWir
       ? {
         learnedPick: row.learnedPick === null ? null : {
           firm: learnedFirmCellWire(row.learnedPick.firm),
-          others: row.learnedPick.others === null ? null : marketCellWire(row.learnedPick.others),
+          // 계정 안 다른 사업장의 조율 값은 #827에서 걷었다. 계약 칸은 옛 클라이언트를 위해 남기고 늘 null이다.
+          others: null,
         },
       }
       : {}),

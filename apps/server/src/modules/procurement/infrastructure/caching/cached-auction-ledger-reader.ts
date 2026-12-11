@@ -14,7 +14,6 @@ import type {
   AuctionLedgerReader,
   AuctionLedgerWindow,
 } from "../../application/auction-ledger-reader";
-import type { LearnedFirmDesignationPeriod } from "../../domain/learned-firm-history";
 import { kstMonthOf, kstMonthStart } from "../../domain/kst-month";
 import { BoundedLifetimeCache } from "./bounded-lifetime-cache";
 
@@ -100,11 +99,6 @@ export class CachedAuctionLedgerReader implements AuctionLedgerReader {
   /** 이용권 기간은 워크스페이스의 사용자 상태라 재사용하지 않는다. */
   listPassPeriods(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly AccountPassPeriod[]> {
     return this.source.listPassPeriods(snapshot, workspaceId);
-  }
-
-  /** 학습 지정 이력도 사용자 상태라 재사용하지 않는다 — 지정을 바꾼 직후 장부가 옛 업체로 판정하면 안 된다. */
-  listDesignationPeriods(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly LearnedFirmDesignationPeriod[]> {
-    return this.source.listDesignationPeriods(snapshot, workspaceId);
   }
 }
 

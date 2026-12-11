@@ -33,9 +33,5 @@ describe("사업장 하나·eaT 공고 하나 값 presenter", () => {
     expect(legacy({ kind: "not-computed" })).toMatchObject({ state: "evaluated", value: null });
     // 전국 규칙은 옛 학습 칸에 말할 자리가 없어 값 없음이다.
     expect(legacy({ kind: "value", method: "national-rule", position, source: { kind: "rule" } })).toMatchObject({ state: "evaluated", value: null });
-    expect(legacy({ kind: "value", method: "market-pick", position, source: { kind: "household" } })).toMatchObject({
-      state: "evaluated",
-      value: { state: "fallback", fallbackReason: "no-value" },
-    });
   });
 });
