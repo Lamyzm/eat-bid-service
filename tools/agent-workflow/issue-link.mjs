@@ -7,7 +7,7 @@ import { appliesByOpenedTime } from "./design-review.mjs";
 import { issueFromBranch } from "./pull-request.mjs";
 
 /** 이 검사를 들여온 pull request 번호다. 그 병합 전에 연 PR은 건너뛴다(design-review.mjs와 같은 적용 시점 규칙). */
-export const GATE_PULL_REQUEST = 849;
+export const GATE_PULL_REQUEST = 856;
 
 /**
  * issue 없이 열리는 것이 정상인 가지다. 의존성 갱신은 봇이 열고, 사람이 그 issue를 만들지 않는다.
