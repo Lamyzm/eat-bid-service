@@ -113,7 +113,7 @@ export function SharedAttemptsDialog({
             className='h-10 justify-self-start px-0 font-semibold tabular-nums'
           />
         }
-        aria-label={`${counterpartName} · ${trigger} 보기`}
+        aria-label={`${businessName} · ${counterpartName} · ${trigger} 보기`}
       >
         {trigger}
       </DialogTrigger>
@@ -121,15 +121,11 @@ export function SharedAttemptsDialog({
         <DialogHeader>
           <DialogTitle className='text-title font-bold'>
             {businessName}, {counterpartName} 두 곳이 함께 넣은 공고
+            {read.kind === 'ready' && read.list.byArea ? `(${BY_AREA_TEXT})` : null}
           </DialogTitle>
           <DialogDescription className='text-label text-ink-3 tabular-nums'>
             {read.kind === 'ready'
-              ? [
-                  windowText(read.list.window),
-                  `${read.list.total}건`,
-                  ...(read.list.byArea ? [BY_AREA_TEXT] : []),
-                  '최근 개찰일 순'
-                ].join(' · ')
+              ? [windowText(read.list.window), `${read.list.total}건`, '최근 개찰일 순'].join(' · ')
               : '최근 개찰일 순'}
           </DialogDescription>
         </DialogHeader>
