@@ -35,7 +35,7 @@ CLI 명령 하나가 Argo `WorkflowTemplate`의 task 하나다([runtime-and-depl
 
 | 단계 (CLI) | 쓰는 곳 | transaction·잠금 경계 | 지키는 조건 | 근거 |
 |---|---|---|---|---|
-| `discover` | R2 목록 page, `run`(발견 run과 상세 run), `request_unit`, `raw_blob`·`raw_observation`, `source_release`(+`_dataset`·`_run`·`_observation`) | repository 호출 하나가 짧은 transaction 하나다. 목록 page는 R2 put이 끝난 뒤에만 관측으로 기록된다. 상세 재호출 대상은 마지막 봉인 release와 대조해 좁힌다 | 발견한 숫자 ID manifest가 release의 expected가 된다 | ADR 0010, 0025, 0037 |
+| `discover` | R2 목록 page, `run`(발견 run과 상세 run), `request_unit`, `raw_blob`·`raw_observation`, `source_release`(+`_dataset`·`_run`·`_observation`), 실시간 모드면 `attempt_first_seen` | repository 호출 하나가 짧은 transaction 하나다. 목록 page는 R2 put이 끝난 뒤에만 관측으로 기록된다. 상세 재호출 대상은 마지막 봉인 release와 대조해 좁힌다 | 발견한 숫자 ID manifest가 release의 expected가 된다 | ADR 0010, 0025, 0037 |
 | `capture` | R2 상세 응답, `raw_blob`·`raw_observation`, `request_unit`(예약·해제), `run`(실패 종료), `source_release_observation`, `source_release_dataset`(진행 수) | `reserve_capture`가 request_unit과 run을 `for update`로 잠근다. 같은 단위를 다시 돌리면 기존 canonical 관측을 돌려주고 소스를 부르지 않는다(resume). chunk pod 단위이며 소스 semaphore로 직렬이다 | 요청 단위당 canonical 관측 1건 | ADR 0010, 0014, EAT-122 |
 | `normalize` | `normalization_attempt`, `normalization_attempt_record`, `normalized_record` | 관측·publication record·request unit·blob을 `for update`로 잠근 한 transaction. 파싱 실패는 status `quarantined`와 사유를 가진 attempt 행이며 record를 만들지 않는다 | attempt는 run 범위이고 같은 payload는 같은 record다 | ADR 0014, 0038 |
 | `validate` | `source_release`(sealed 또는 failed)·`run`, `publication`·`publication_record`·`publication_exclusion` | 봉인이 먼저다. READ COMMITTED terminal transaction에서 release를 `for update`로 잠그고 `observed = expected`, `normalized + quarantined = observed`를 검사한다. 그다음 run을 잠그고 publication을 pending에서 validated 또는 failed로 옮긴다. 레코드 범위 격리가 허용 수 안이면 validated와 같은 transaction에서 격리마다 `normalize` 단계 제외 한 행을 적고 발행·run의 `excluded_count`를 원장 행 수와 맞춘다. failed면 그 category가 exit code다 | 격리가 있어도 관측 집합은 완결된다. `expected = normalized + excluded`이고 원장에 없는 결손은 없다 | ADR 0025, 0061, EAT-122 |
@@ -64,6 +64,7 @@ CLI 명령 하나가 Argo `WorkflowTemplate`의 task 하나다([runtime-and-depl
 |---|---|---|
 | discover | `ingest/postgres_run_planning.py` | `ingest.run`, `ingest.request_unit` |
 | discover | `ingest/postgres_release_repository.py` | `ingest.source_release`, `ingest.source_release_dataset`, `ingest.source_release_run`, `ingest.source_release_observation` |
+| discover | `ingest/postgres_first_seen.py` | `ingest.attempt_first_seen` (실시간 모드가 목록을 다 읽고 닫힌 뒤 처음 본 공고만 한 문장으로 적는다. 이미 본 공고는 덮지 않는다, ADR 0115 결정 2) |
 | discover, capture | `ingest/postgres_repository.py` | `ingest.raw_blob`, `ingest.raw_observation`, `ingest.request_unit`, `ingest.run` |
 | capture | `ingest/postgres_hold_repository.py` | `ingest.source_hold` (소스가 우리를 막았을 때의 결정 "언제까지 부르지 않는다". 사실이 아니라 결정이라 뷰로 파생할 수 없다. discover·next-backfill-window는 읽기만 한다, ADR 0055) |
 | discover, capture, capture-reference, capture-code-vocabulary | `storage/r2_store.py` | `R2 raw/{source}/{endpoint}/{sha256}.{xml\|txt}.gz` |

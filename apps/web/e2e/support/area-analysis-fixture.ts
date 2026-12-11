@@ -1,6 +1,7 @@
 /**
  * @module 책임: 심화 분석 조회 하나만 재현하는 브라우저 검증 전용 fixture 응답기다. 제품 코드는 import하지
- * 않는다. 표본은 요청이 묻는 창의 달마다 합성 공고를 깐다.
+ * 않는다. 표본은 요청이 묻는 창의 달마다 합성 공고를 깐다. 창원시는 금액 자리를 빼고 넣은 9%대 내 값 하나를 더해 축 밖 점을
+ * 재현한다(#788 운영 동원축산·양산시).
  */
 import { Temporal } from '@eatbid/domain';
 import {
@@ -9,6 +10,7 @@ import {
 } from '@eatbid/contracts/api/v1/me';
 
 import {
+  CHANGWON,
   SUBMITTED_AREAS,
   areaAnalysisResponse
 } from '../../src/app/(workspace)/floor/__fixtures__/area-analysis';
@@ -44,5 +46,15 @@ export function areaAnalysisFixtureResponse(request: Request): Response | undefi
     businessId,
     ...(area === undefined ? {} : { area, chosenBy: 'request' as const })
   });
+  if (area?.codeValueId === CHANGWON.codeValueId) {
+    const row = body.rows.find((candidate) => candidate.own !== null && !candidate.own.belowFloor);
+    if (row?.own != null)
+      row.own = {
+        ...row.own,
+        value: { ...row.own.value!, rate: { value: '9.1260', unit: 'percentage-points' } },
+        belowFloor: true,
+        won: false
+      };
+  }
   return Response.json(areaAnalysisV1ResponseSchema.parse(body));
 }

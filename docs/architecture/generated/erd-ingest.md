@@ -1,12 +1,22 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261211063841_firm_round_marts/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261211073852_firm_round_marts/snapshot.json -->
 # `ingest` 스키마 ERD
 
-Drizzle 마이그레이션 `20261211063841_firm_round_marts`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 17개.
+Drizzle 마이그레이션 `20261211073852_firm_round_marts`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 18개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
 ```mermaid
 erDiagram
+    attempt_first_seen {
+        varchar_64 source_system PK
+        text external_bid_id PK
+        uuid first_run_id FK
+        bigint first_observation_id FK
+        timestamptz first_listed_at
+        timestamptz bid_opened_at
+        uuid prior_run_id FK
+        boolean prior_in_window
+    }
     collection_source {
         smallint collection_source_id PK
         varchar_32 source UK
@@ -172,6 +182,7 @@ erDiagram
     publication ||--o{ publication_exclusion : "publication_id"
     publication ||--o{ publication_record : "publication_id"
     raw_blob ||--o{ raw_observation : "content_sha256"
+    raw_observation ||--o{ attempt_first_seen : "first_observation_id"
     raw_observation ||--o{ core__auction_attempt_link : "observation_id"
     raw_observation ||--o{ core__auction_revision : "observation_id"
     raw_observation ||--o{ core__award_decision : "observation_id"
@@ -189,6 +200,8 @@ erDiagram
     raw_observation ||--o{ source_release_observation : "observation_id"
     request_unit ||--o{ raw_observation : "request_unit_id"
     request_unit ||--o{ raw_observation : "request_unit_id, run_id"
+    run ||--o{ attempt_first_seen : "first_run_id"
+    run ||--o{ attempt_first_seen : "prior_run_id"
     run ||--o{ normalization_attempt : "run_id"
     run ||--o{ publication : "run_id"
     run ||--o{ raw_observation : "run_id"

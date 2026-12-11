@@ -7,7 +7,7 @@
  * 그 사업자가 처음 관측돼도 저장된 `null`이 그대로 남아 영원히 미연결이 된다(ADR 0032 §7).
  */
 import { sql } from "drizzle-orm";
-import { bigint, char, check, foreignKey, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, char, check, foreignKey, index, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { appSchema } from "../namespaces.js";
 import { principal } from "./principals.js";
 import { workspace } from "./workspaces.js";
@@ -28,6 +28,9 @@ export const registeredBusiness = appSchema.table(
       .references(() => principal.principalId),
     registeredAt: timestamp("registered_at", { withTimezone: true }).notNull().defaultNow(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    // 뺀 사람이다(ADR 0094 결정 4). 고객이 스스로 뺐는지 운영자가 뺐는지는 이 사람이 그 계정 구성원인지로 읽는다.
+    // 등록 하나는 한 번만 빠지므로(다시 넣으면 새 줄) 이 열 하나가 빼기 이력이다. 이 열이 생기기 전에 뺀 줄은 비어 있다(모름).
+    revokedByPrincipalId: bigint("revoked_by_principal_id", { mode: "bigint" }),
   },
   (table) => [
     // 활성 등록의 유일성은 워크스페이스 안에서만 강제한다. 사업자등록번호는 공개 정보라 전역 선점은
@@ -36,6 +39,16 @@ export const registeredBusiness = appSchema.table(
       .on(table.workspaceId, table.businessNumber)
       .where(sql`${table.revokedAt} is null`),
     check("registered_business_number_digits", sql`${table.businessNumber} ~ '^[0-9]{10}$'`),
+    foreignKey({
+      name: "registered_business_revoked_by_fkey",
+      columns: [table.revokedByPrincipalId],
+      foreignColumns: [principal.principalId],
+    }),
+    // 처리자는 뺀 줄에만 있다.
+    check(
+      "registered_business_revoked_by_only_when_revoked",
+      sql`${table.revokedByPrincipalId} is null or ${table.revokedAt} is not null`,
+    ),
   ],
 );
 
@@ -92,5 +105,43 @@ export const registeredBusinessEligibilityArea = appSchema.table(
       columns: [table.setByPrincipalId],
       foreignColumns: [principal.principalId],
     }),
+  ],
+);
+
+/**
+ * 운영자가 사업장의 넣을 지역을 바꾼 이력이다(ADR 0094 결정 4). 위 표는 통째로 바꾸며 마지막 처리자만 남겨, 언제 무엇을 바꿨는지가
+ * 사라졌다. 바꿀 때마다 더한 코드·뺀 코드를 한 줄로 더하고 고치지 않는다. 바뀐 것이 없는 저장은 줄을 남기지 않는다.
+ *
+ * 코드는 위 표와 같은 참가제한지역 code value 번호다. core를 가리키는 FK는 두지 않는다(위 표와 같은 이유).
+ */
+export const registeredBusinessAreaChange = appSchema.table(
+  "registered_business_area_change",
+  {
+    // 표·열 이름이 길면 identity sequence 이름이 PostgreSQL 63자 한도에 잘린다. 이름을 고정해 스냅숏과 DB가 같은 이름을 갖게 한다.
+    registeredBusinessAreaChangeId: bigint("registered_business_area_change_id", { mode: "bigint" })
+      .generatedAlwaysAsIdentity({ name: "registered_business_area_change_id_seq" })
+      .primaryKey(),
+    registeredBusinessId: bigint("registered_business_id", { mode: "bigint" }).notNull(),
+    addedCodeValueIds: bigint("added_code_value_ids", { mode: "bigint" }).array().notNull().default(sql`'{}'::bigint[]`),
+    removedCodeValueIds: bigint("removed_code_value_ids", { mode: "bigint" }).array().notNull().default(sql`'{}'::bigint[]`),
+    changedByPrincipalId: bigint("changed_by_principal_id", { mode: "bigint" }).notNull(),
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "registered_business_area_change_business_fkey",
+      columns: [table.registeredBusinessId],
+      foreignColumns: [registeredBusiness.registeredBusinessId],
+    }),
+    foreignKey({
+      name: "registered_business_area_change_changed_by_fkey",
+      columns: [table.changedByPrincipalId],
+      foreignColumns: [principal.principalId],
+    }),
+    index("registered_business_area_change_business_idx").on(table.registeredBusinessId, table.registeredBusinessAreaChangeId),
+    check(
+      "registered_business_area_change_not_empty",
+      sql`cardinality(${table.addedCodeValueIds}) + cardinality(${table.removedCodeValueIds}) > 0`,
+    ),
   ],
 );

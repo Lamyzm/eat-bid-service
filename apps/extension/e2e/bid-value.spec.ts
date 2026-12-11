@@ -152,11 +152,11 @@ test('열린 공고에 없는 공고번호면 값 없이 아직 계산 전이에
   await eat.close();
 });
 
-test('공고 목록 화면이면 로그인 업체와 공고 상세 아님만 보이고 등록 목록·값 요청을 보내지 않는다', async () => {
+test('공고 목록 화면이면 로그인 업체와 공고 상세를 열라는 말만 보이고 등록 목록·값 요청을 보내지 않는다', async () => {
   // eaT는 사업자번호를 공고 상세 화면의 데이터에만 둔다(2026-12-06 실측). 목록에서는 맞출 번호가 없다.
   const eat = await openEat({ ...CHEONGSOL, screen: 'list' });
   const panel = await openPanelFor(browser, eat);
-  await expect(panel.getByTestId('panel-message')).toHaveText('공고 상세 아님');
+  await expect(panel.getByTestId('panel-message')).toHaveText('eaT 공고 상세를 열어 주세요');
   await expect(panel.getByTestId('panel-firm')).toHaveText('청솔푸드');
   expect((await fakeServerRequests(panel, siteOrigin)).filter(isValueOrList)).toEqual([]);
   await expect(panel.getByTestId('panel-percent')).toHaveCount(0);
@@ -165,11 +165,11 @@ test('공고 목록 화면이면 로그인 업체와 공고 상세 아님만 보
   await eat.close();
 });
 
-test('등록되지 않은 사업자번호면 등록 안 됨과 사업자번호를 보이고 값 요청을 보내지 않는다', async () => {
+test('등록되지 않은 사업자번호면 등록 안 된 사업장과 사업자번호를 보이고 값 요청을 보내지 않는다', async () => {
   const eat = await openEat({ firm: '없는상회', brno: '123-45-67890', bidNo: 'E261204-702470-0' });
   const panel = await openPanelFor(browser, eat);
-  await expect(panel.getByTestId('panel-warn')).toHaveText('등록 안 됨');
-  await expect(panel.getByTestId('panel-business-number')).toHaveText('123-45-67890');
+  await expect(panel.getByTestId('panel-message')).toHaveText('등록 안 된 사업장이에요');
+  await expect(panel.getByTestId('panel-detail')).toHaveText('사업자번호 123-45-67890');
   await expect(panel.getByTestId('panel-firm')).toHaveText('없는상회');
   const requests = await fakeServerRequests(panel, siteOrigin);
   expect(requests.filter((request) => BUSINESSES_PATH.test(request.path))).toHaveLength(1);
@@ -178,7 +178,7 @@ test('등록되지 않은 사업자번호면 등록 안 됨과 사업자번호�
   // 등록은 사이트 설정 화면에서 한다. 사업자번호는 주소의 # 뒤로만 넘겨 Server 요청에 남지 않는다.
   const [setup] = await Promise.all([
     browser.context.waitForEvent('page'),
-    panel.getByRole('button', { name: '사이트에서 사업장 신청' }).click(),
+    panel.getByRole('button', { name: '사이트에서 사업장 등록' }).click(),
   ]);
   await setup.waitForLoadState();
   expect(setup.url()).toBe(`${siteOrigin}/setup#business-number=1234567890`);
@@ -187,10 +187,10 @@ test('등록되지 않은 사업자번호면 등록 안 됨과 사업자번호�
   await eat.close();
 });
 
-test('eaT에 로그인하지 않았으면 업체 이름 없이 eaT 로그인 안 됨만 보인다', async () => {
+test('eaT에 로그인하지 않았으면 업체 이름 없이 eaT 로그인을 하라는 말만 보인다', async () => {
   const eat = await openEat({ firm: 'none', brno: 'none', bidNo: 'E261204-702470-0' });
   const panel = await openPanelFor(browser, eat);
-  await expect(panel.getByTestId('panel-warn')).toHaveText('eaT 로그인 안 됨');
+  await expect(panel.getByTestId('panel-message')).toHaveText('eaT에 로그인해 주세요');
   await expect(panel.getByTestId('panel-firm')).toHaveCount(0);
   expect((await fakeServerRequests(panel, siteOrigin)).filter(isValueOrList)).toEqual([]);
   await panel.close();
@@ -219,7 +219,7 @@ test('목록에서 공고 상세를 열면 같은 탭에서 그 공고의 값으
 
   const eat = await openEat({ ...CHEONGSOL, screen: 'list' });
   const panel = await openPanelFor(browser, eat);
-  await expect(panel.getByTestId('panel-message')).toHaveText('공고 상세 아님');
+  await expect(panel.getByTestId('panel-message')).toHaveText('eaT 공고 상세를 열어 주세요');
 
   // 상세를 열면 공고번호 칸 value와 상세 데이터가 바뀐다. DOM 글자 바뀜이 없어도 패널이 따라와야 한다.
   await setFakeEat(eat, { screen: 'bid', bidNo: 'E261204-702470-0' });

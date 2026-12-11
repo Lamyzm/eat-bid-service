@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "e21b834d-19ea-4469-9b60-b1ea9886d054",
+  "id": "ca42afbb-f0c4-4b40-ba3b-67d821b74d76",
   "prevIds": [
     "a7404dcd-8b19-484a-a13d-d47dc1bf5ec2"
   ],
@@ -412,6 +412,12 @@
     },
     {
       "isRlsEnabled": false,
+      "name": "registered_business_area_change",
+      "entityType": "tables",
+      "schema": "app"
+    },
+    {
+      "isRlsEnabled": false,
       "name": "registered_business_eligibility_area",
       "entityType": "tables",
       "schema": "app"
@@ -533,24 +539,6 @@
     {
       "isRlsEnabled": false,
       "name": "value_model_score_target",
-      "entityType": "tables",
-      "schema": "mart"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "firm_directory",
-      "entityType": "tables",
-      "schema": "mart"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "firm_round_entry",
-      "entityType": "tables",
-      "schema": "mart"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "firm_round_item",
       "entityType": "tables",
       "schema": "mart"
     },
@@ -7014,6 +7002,106 @@
     {
       "type": "bigint",
       "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "revoked_by_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "registered_business"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "registered_business_area_change_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "name": "registered_business_area_change_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "registered_business_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 1,
+      "default": "'{}'",
+      "generated": null,
+      "identity": null,
+      "name": "added_code_value_ids",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 1,
+      "default": "'{}'",
+      "generated": null,
+      "identity": null,
+      "name": "removed_code_value_ids",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "changed_by_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "changed_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
       "default": null,
@@ -7324,6 +7412,32 @@
       "generated": null,
       "identity": null,
       "name": "created_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "workspace"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "new_customer_dismissed_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "workspace"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "new_customer_dismissed_by_principal_id",
       "entityType": "columns",
       "schema": "app",
       "table": "workspace"
@@ -9748,396 +9862,6 @@
       "table": "value_model_score_target"
     },
     {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "build_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "supplier_party_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "entry_build_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "latest_label",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "last_opened_at",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "previous_label",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "previous_label_last_opened_at",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "main_area_code_value_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "main_area_basis_count",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "frequent_organization_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "recent_entry_count",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "recent_award_count",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "build_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "supplier_party_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "auction_attempt_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "auction_revision_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "organization_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "opened_at",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "award_method_code_value_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "numeric(6,3)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "floor_rate",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "numeric(9,4)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "base_relative_rate",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "varchar(16)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "outcome",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "numeric(9,4)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "floor_line_base_relative",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "winner_supplier_party_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "numeric(9,4)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "awarded_base_relative_rate",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "observed_roster_size",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "supplier_label",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "build_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_item"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "auction_attempt_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_item"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "item_code_value_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_item"
-    },
-    {
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": true,
@@ -11522,6 +11246,34 @@
       "nameExplicit": true,
       "columns": [
         {
+          "value": "registered_business_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "registered_business_area_change_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "registered_business_area_change_business_idx",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
           "value": "supplier_party_id",
           "isExpression": false,
           "asc": true,
@@ -11986,41 +11738,6 @@
       "entityType": "indexes",
       "schema": "mart",
       "table": "value_model_score_target"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "build_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "organization_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "opened_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "firm_round_entry_build_org_opened_idx",
-      "entityType": "indexes",
-      "schema": "mart",
-      "table": "firm_round_entry"
     },
     {
       "nameExplicit": true,
@@ -14121,6 +13838,57 @@
     {
       "nameExplicit": true,
       "columns": [
+        "revoked_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "registered_business_revoked_by_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "registered_business"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "registered_business_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "registered_business",
+      "columnsTo": [
+        "registered_business_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "registered_business_area_change_business_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "changed_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "registered_business_area_change_changed_by_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
         "registered_business_id"
       ],
       "schemaTo": "app",
@@ -14253,6 +14021,23 @@
       "entityType": "fks",
       "schema": "app",
       "table": "principal_default_workspace"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "new_customer_dismissed_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "workspace_new_customer_dismissed_by_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "workspace"
     },
     {
       "nameExplicit": false,
@@ -15024,74 +14809,6 @@
     {
       "nameExplicit": false,
       "columns": [
-        "build_id"
-      ],
-      "schemaTo": "mart",
-      "tableTo": "build",
-      "columnsTo": [
-        "build_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "firm_directory_build_id_build_build_id_fkey",
-      "entityType": "fks",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        "entry_build_id"
-      ],
-      "schemaTo": "mart",
-      "tableTo": "build",
-      "columnsTo": [
-        "build_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "firm_directory_entry_build_fkey",
-      "entityType": "fks",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "build_id"
-      ],
-      "schemaTo": "mart",
-      "tableTo": "build",
-      "columnsTo": [
-        "build_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "firm_round_entry_build_id_build_build_id_fkey",
-      "entityType": "fks",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "build_id"
-      ],
-      "schemaTo": "mart",
-      "tableTo": "build",
-      "columnsTo": [
-        "build_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "firm_round_item_build_id_build_build_id_fkey",
-      "entityType": "fks",
-      "schema": "mart",
-      "table": "firm_round_item"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
         "violation_id"
       ],
       "schemaTo": "monitoring",
@@ -15399,41 +15116,6 @@
       "entityType": "pks",
       "schema": "mart",
       "table": "value_model_score_target"
-    },
-    {
-      "columns": [
-        "build_id",
-        "supplier_party_id"
-      ],
-      "nameExplicit": true,
-      "name": "firm_directory_pkey",
-      "entityType": "pks",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "columns": [
-        "build_id",
-        "supplier_party_id",
-        "auction_attempt_id"
-      ],
-      "nameExplicit": true,
-      "name": "firm_round_entry_pkey",
-      "entityType": "pks",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "columns": [
-        "build_id",
-        "auction_attempt_id",
-        "item_code_value_id"
-      ],
-      "nameExplicit": true,
-      "name": "firm_round_item_pkey",
-      "entityType": "pks",
-      "schema": "mart",
-      "table": "firm_round_item"
     },
     {
       "columns": [
@@ -15934,6 +15616,16 @@
       "name": "registered_business_pkey",
       "schema": "app",
       "table": "registered_business",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "registered_business_area_change_id"
+      ],
+      "nameExplicit": false,
+      "name": "registered_business_area_change_pkey",
+      "schema": "app",
+      "table": "registered_business_area_change",
       "entityType": "pks"
     },
     {
@@ -17216,6 +16908,20 @@
       "table": "registered_business"
     },
     {
+      "value": "\"revoked_by_principal_id\" is null or \"revoked_at\" is not null",
+      "name": "registered_business_revoked_by_only_when_revoked",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "registered_business"
+    },
+    {
+      "value": "cardinality(\"added_code_value_ids\") + cardinality(\"removed_code_value_ids\") > 0",
+      "name": "registered_business_area_change_not_empty",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
       "value": "length(btrim(\"address_text\")) > 0",
       "name": "registered_business_location_address_present",
       "entityType": "checks",
@@ -17251,6 +16957,13 @@
       "table": "value_check_target"
     },
     {
+      "value": "(\"new_customer_dismissed_at\" is null) = (\"new_customer_dismissed_by_principal_id\" is null)",
+      "name": "workspace_new_customer_dismissal_pair",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "workspace"
+    },
+    {
       "value": "\"role\" in ('owner', 'member')",
       "name": "workspace_membership_role_allowed",
       "entityType": "checks",
@@ -17258,7 +16971,7 @@
       "table": "workspace_membership"
     },
     {
-      "value": "\"mart_name\" in ('org_round_summary', 'win_rate_distribution_monthly', 'open_auction_snapshot',\n        'learned_pick_model', 'learned_pick_value', 'value_model_score', 'firm_round_entry', 'firm_directory')",
+      "value": "\"mart_name\" in ('org_round_summary', 'win_rate_distribution_monthly', 'open_auction_snapshot',\n        'learned_pick_model', 'learned_pick_value', 'value_model_score')",
       "name": "mart_build_name_allowed",
       "entityType": "checks",
       "schema": "mart",
@@ -17683,48 +17396,6 @@
       "entityType": "checks",
       "schema": "mart",
       "table": "value_model_score_target"
-    },
-    {
-      "value": "(\"recent_entry_count\" is null or \"recent_entry_count\" >= 0)\n        and (\"recent_award_count\" is null or \"recent_award_count\" >= 0)\n        and (\"recent_award_count\" is null or \"recent_entry_count\" is null\n             or \"recent_award_count\" <= \"recent_entry_count\")",
-      "name": "firm_directory_recent_counts_nonnegative",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "value": "(\"previous_label\" is null) = (\"previous_label_last_opened_at\" is null)",
-      "name": "firm_directory_previous_label_has_time",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "value": "\"outcome\" in ('awarded', 'above_floor', 'below_floor', 'failed', 'unknown')",
-      "name": "firm_round_entry_outcome_allowed",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "value": "\"outcome\" <> 'awarded' or \"winner_supplier_party_id\" = \"supplier_party_id\"",
-      "name": "firm_round_entry_awarded_is_winner",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "value": "\"outcome\" <> 'failed' or \"winner_supplier_party_id\" is null",
-      "name": "firm_round_entry_failed_has_no_winner",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "value": "\"observed_roster_size\" > 0",
-      "name": "firm_round_entry_roster_size_positive",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "firm_round_entry"
     },
     {
       "value": "\"auctions_published_1h\" >= 0\n        and \"open_auctions_now\" >= 0\n        and \"backfill_windows_incomplete\" >= 0\n        and \"violations_open\" >= 0\n        and \"check_duration_ms\" >= 0",

@@ -7,6 +7,7 @@ import type { RateMonth } from './rate-months';
 import {
   belowFloorDepth,
   belowFloorText,
+  farExcludedSentence,
   dayText,
   milliText,
   monthText,
@@ -102,6 +103,8 @@ export function describeMonth(
     lines.push(
       `넣은 공고 ${formatCount(month.mine.submitted)} · 하한미달 ${formatCount(month.mine.belowFloor)}${average}`
     );
+    if (form === 'month-averages' && month.mineFar > 0)
+      lines.push(farExcludedSentence(month.mineFar));
   }
   return lines.join('\n');
 }

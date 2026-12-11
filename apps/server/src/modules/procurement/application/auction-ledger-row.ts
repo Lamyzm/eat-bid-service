@@ -123,7 +123,10 @@ export function baseRelativeOf(rate: string, plannedAmount: Money, baseAmount: M
   return baseRelativeBidRate(canonicalDecimal(decimalText(coefficient, 4), 4));
 }
 
-function valueOf(rate: string | null, fact: AuctionLedgerFactRecord): LedgerValue | null {
+/** 값 환산이 읽는 금액 칸이다. 회차 사실만 가진 조회(업체 칸 없음)도 같은 식을 쓰도록 업체 칸을 요구하지 않는다. */
+type LedgerAmounts = Pick<AuctionLedgerFactRecord, "baseAmount" | "plannedAmount">;
+
+function valueOf(rate: string | null, fact: LedgerAmounts): LedgerValue | null {
   if (rate === null || fact.plannedAmount === null) return null;
   const relative = baseRelativeOf(rate, fact.plannedAmount, fact.baseAmount);
   return relative === null ? null : { rate: relative, amount: ledgerAmount(fact.baseAmount, relative) };
@@ -145,7 +148,16 @@ function sameRate(left: string, right: string): boolean {
  *    낙찰로 세면 장부가 없는 낙찰을 만든다. 방법을 관측하지 못했으면(eat-v4 전 해석) 허용함이라 가정하지 않고 판정 불가로 둔다 —
  *    원천은 99.8%가 허용안함이라 "허용함"으로 메우는 쪽이 더 자주 틀린다.
  */
-function outcomeOf(fact: AuctionLedgerFactRecord): LedgerOutcome {
+/**
+ * 낙찰 판정이 읽는 회차 칸이다. 업체 칸이 없다 — 지도 낙찰 소식의 "안 넣은 공고"처럼 업체 축 없는 회차 사실(#445)도 결과 화면과 같은
+ * 판정을 받아야 같은 공고가 두 화면에서 다른 결과로 보이지 않는다(ADR 0106 결정 5).
+ */
+export type LedgerRoundOutcomeFacts = LedgerAmounts & Pick<
+  AuctionLedgerFactRecord,
+  "awardDecision" | "floorRate" | "rosterObserved" | "lowestValidRate" | "validSupplierCount" | "soloBid"
+>;
+
+export function roundOutcomeOf(fact: LedgerRoundOutcomeFacts): LedgerOutcome {
   if (fact.awardDecision !== null) return { state: "awarded", winning: valueOf(fact.awardDecision.awardedRate, fact) };
   if (fact.floorRate === null || !fact.rosterObserved) return { state: "undetermined" };
   if (fact.lowestValidRate === null) return { state: "failed" };
@@ -178,7 +190,10 @@ function ownOf(fact: AuctionLedgerFactRecord, outcome: LedgerOutcome): LedgerOwn
  * 낙찰 업체는 결과와 같은 길로 고른 후보(관측된 결정 우선, 없으면 하한 위 최저 하나)에서 읽고, 결과가 낙찰일 때만 낸다. 유찰·판정
  * 불가 공고에 하한 위 최저 업체를 적으면 장부가 없는 낙찰자를 만든다.
  */
-function winnerOf(fact: AuctionLedgerFactRecord, outcome: LedgerOutcome): LedgerWinner | null | undefined {
+export function roundWinnerOf(
+  fact: Pick<AuctionLedgerFactRecord, "winnerParty">,
+  outcome: LedgerOutcome,
+): LedgerWinner | null | undefined {
   if (fact.winnerParty === undefined) return undefined;
   if (outcome.state !== "awarded" || fact.winnerParty === null) return null;
   return { label: fact.winnerParty.label };
@@ -221,6 +236,24 @@ export function insidePass(
 }
 
 /**
+ * 장부 줄 하나가 이 계정에서 어느 몫인가다. `inside-pass`는 eatbid 값을 받은 줄이다. 이용권 밖 줄 가운데 개찰 시각에 이 계정의 값 받는
+ * 업체였을 업체(`learnedFirmAt`)의 줄만 `before-pass`다 — 이용권이 있었다면 그 업체가 학습 값을 받았을 것이기 때문이다. 나머지(형제 사업장)는
+ * 이용권이 있었어도 집 안 조율 값을 받았을 줄이라 `elsewhere`다. 형제 사업장 업체를 다른 계정이 값 받는 업체로 두면 학습 값이 계산되어
+ * 있지만, 그 값은 이 계정의 "이용권 전" 값이 아니다(#615, ADR 0093 결정 7).
+ */
+export type LedgerShare = "inside-pass" | "before-pass" | "elsewhere";
+
+export function ledgerShareOf(
+  periods: readonly AccountPassPeriod[],
+  account: LedgerAccountFirms,
+  supplierPartyId: bigint,
+  openedAt: Temporal.Instant,
+): LedgerShare {
+  if (insidePass(periods, account, supplierPartyId, openedAt)) return "inside-pass";
+  return learnedFirmAt(account, openedAt) === supplierPartyId ? "before-pass" : "elsewhere";
+}
+
+/**
  * eatbid 값은 개찰 달보다 먼저 계산해 둔 학습 맞춤 값만이다(ADR 0076). 오늘 화면이 물러설 때 내는 지금 계산식 값은 장부에 넣지 않는다
  * — 그 값은 지금 시각의 맞춤 창으로 다시 고른 것이라 "그때 계산해 둔 값"이 아니다. 이용권 판정이 먼저다: 이용권 밖 공고는 값이 있어도
  * 내지 않는다.
@@ -252,14 +285,15 @@ export function learnedValueOf(fact: AuctionLedgerFactRecord, lookup: LearnedPic
 /**
  * 이용권 밖 공고의 이용권 전 값이다(#394). eatbid 값과 같은 길(하한율 90, 개찰 달 모형의 값 줄, 공고 입력이 그대로)로 고르고, 모형의
  * 학습 끝 달이 개찰 달보다 앞설 때만 낸다 — 그래야 "그 달이 오기 전에 미리 계산해 둔 값"이다. 학습 기간이 개찰 달에 닿은 모형의 값은
- * 결과를 본 뒤의 값이라 내지 않는다. 이용권 안 공고는 이미 `eatbid`가 값을 내므로 null이다.
+ * 결과를 본 뒤의 값이라 내지 않는다. 이용권 안 공고는 이미 `eatbid`가 값을 내므로 null이고, 이 계정의 값 받는 업체가 아니었을 줄도
+ * null이다(`LedgerShare`).
  */
 export function beforePassOf(
   fact: AuctionLedgerFactRecord,
-  passed: boolean,
+  share: LedgerShare,
   lookup: LearnedPickLookup | undefined,
 ): LedgerBeforePass | null {
-  if (passed) return null;
+  if (share !== "before-pass") return null;
   const learned = learnedValueOf(fact, lookup);
   if (learned === null) return null;
   const openedMonth = kstMonthOf(fact.openedAt);
@@ -278,7 +312,7 @@ export type LedgerRowFacts = Omit<AuctionLedgerRowRecord, "registeredBusinessId"
 
 export function ledgerRowFacts(fact: AuctionLedgerFactRecord): LedgerRowFacts {
   const floorRate = fact.floorRate;
-  const outcome = outcomeOf(fact);
+  const outcome = roundOutcomeOf(fact);
   return {
     auctionAttemptId: fact.auctionAttemptId,
     openedAt: fact.openedAt,
@@ -303,7 +337,7 @@ export function ledgerRow(
   beforePass?: LedgerBeforePass | null,
 ): AuctionLedgerRowRecord {
   const facts = ledgerRowFacts(fact);
-  const winner = winnerOf(fact, facts.outcome);
+  const winner = roundWinnerOf(fact, facts.outcome);
   return {
     ...facts,
     registeredBusinessId,

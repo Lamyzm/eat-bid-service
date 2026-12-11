@@ -82,6 +82,7 @@ describe("등록된 사업자와 위치", () => {
       "registered_business_id",
       "registered_by_principal_id",
       "revoked_at",
+      "revoked_by_principal_id",
       "workspace_id",
     ]);
     // 파생 FK를 저장하면 나중에 원본이 그 사업자를 처음 관측해도 저장된 null이 남아 영원히 미연결이 된다.

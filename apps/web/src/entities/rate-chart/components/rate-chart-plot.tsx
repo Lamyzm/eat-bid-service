@@ -1,4 +1,4 @@
-/** @module 책임: 투찰률 그래프 표시 모델의 좌표를 SVG 표지(눈금·달 칸·띠·선·점·하한선·라벨·달별 칸 줄)로 옮긴다. 셈은 하지 않는다. */
+/** @module 책임: 투찰률 그래프 표시 모델의 좌표를 SVG 표지(눈금·달 칸·띠·선·점·축 밖 세모·하한선·라벨·달별 칸 줄)로 옮긴다. 셈은 하지 않는다. */
 import type { Dot, RateChartView } from '../utils/present-rate-chart';
 
 /** 점 색 뜻: 낙찰 값 파랑, 내 값 검정, 하한미달 붉음, 넣은 공고 하나(심화 분석) 옅은 회색. */
@@ -10,7 +10,25 @@ const DOT_CLASS: Record<Dot['tone'], string> = {
   below: 'fill-danger'
 };
 
+/** 축 밖 점의 세모다. 축 가장자리 안쪽에 붙어 바깥(아래면 아래, 위면 위)을 가리킨다. 점 색 뜻은 둥근 점과 같다. */
+function EdgeMark({ dot }: { readonly dot: Dot }) {
+  const tip = dot.y;
+  const base = dot.edge === 'low' ? dot.y - 9 : dot.y + 9;
+  return (
+    <g>
+      <title>{dot.title}</title>
+      <polygon
+        points={`${dot.x - 6},${base} ${dot.x + 6},${base} ${dot.x},${tip}`}
+        strokeWidth={dot.tone === 'submitted' ? 0 : 1.5}
+        strokeLinejoin='round'
+        className={`stroke-panel ${dot.tone === 'submitted' ? 'fill-ink-2' : DOT_CLASS[dot.tone]}`}
+      />
+    </g>
+  );
+}
+
 function DotMark({ dot }: { readonly dot: Dot }) {
+  if (dot.edge !== null) return <EdgeMark dot={dot} />;
   return (
     <g>
       <title>{dot.title}</title>

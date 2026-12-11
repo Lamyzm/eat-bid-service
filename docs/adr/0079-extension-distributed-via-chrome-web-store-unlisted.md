@@ -27,6 +27,9 @@
 1. **스토어 비공개 링크(unlisted).** 확장은 크롬 웹 스토어에 공개 범위 `비공개 링크(Unlisted)`로 올린다. 스토어 목록·검색에 나오지
    않고 주소를 아는 사람만 설치한다. 값과 분석을 계약 업체에만 준다는 제품 정의에 맞춘다. 검색 노출(Public)은 사용자가 따로 정한다.
    공개 범위는 대시보드 설정이며 CI가 바꾸지 않는다.
+   - (2026-12-11 사장님 결정, PDR-0017 결정 3이 까닭을 고침: 값은 이용권과 자리가 막고(ADR 0089·0116), 비공개 링크는 검색 노출을 막는다.
+     그래서 스토어 주소는 이용권 전에도 랜딩과 `내 계정`의 `크롬에 추가`에 싣는다(#771·#659). 주소는 web
+     `shared/lib/external-urls.ts`의 `EXTENSION_STORE_URL` 하나다.)
 2. **스토어용 zip은 `key`를 뺀다.** 스토어는 manifest에 `key`가 있는 zip을 받지 않는다. id는 스토어가 처음 올릴 때 정한다.
    CI는 같은 번들에서 manifest `key`만 뺀 `…-chrome-store.zip`을 하나 더 만든다(`pnpm --filter @eatbid/extension build:store`).
    빌드 mode는 바꾸지 않아 번들 파일은 직접 설치용과 같고, 빠졌는지는 CI가 zip 안 manifest를 열어 본다.

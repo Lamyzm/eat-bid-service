@@ -20,6 +20,9 @@ from eatbid.pipeline.replay_target import (
 
 from .explanation import Explanation, check_failed_explanation, urgency_for
 
+AUCTION_E2E_SLO = "auction-e2e-slo"
+"""끝에서 끝까지 지연 SLO 기대의 이름이다. ADR 0115와 runbook §4.14가 이 이름으로 부른다."""
+
 REPLAY_DEADLINE = "8 hours"
 """replay 한 회차의 실행 상한. `infra/base/workflows/replay-advance.yaml`의 activeDeadlineSeconds와 같아야 한다
 (infra 계약 시험이 묶는다). replay가 남기는 발행 시각은 시작 시각이라, 이만큼 앞선 replay 발행만 "그 시각에 보였다"고
@@ -714,6 +717,50 @@ EXPECTATIONS: tuple[Expectation, ...] = (
                and active.award_month_kst is distinct from month.award_month
         """,
         parameters={"at": None, "due": "3 days 9 hours", "first_month": "2027-01-01"},
+    ),
+    Expectation(
+        key=AUCTION_E2E_SLO,
+        title="지난 1시간 새 공고가 투찰 가능해진 뒤 10분(p95) 안에 화면과 값에 보였다",
+        what="지난 1시간 새 공고가 투찰 가능해진 뒤 우리 화면이나 값에 보이기까지 10분(p95)을 넘겼습니다",
+        impact=(
+            "그 시간에 올라온 공고는 고객이 화면에서 늦게 보거나 값이 늦게 붙습니다. 마감이 가까운 공고일수록 "
+            "넣을 시간이 줄어듭니다"
+        ),
+        runbook="docs/operations/collection-runbook.md#414-새-공고가-늦게-보인다--auction-e2e-slo-2026-12-11-634-adr-0115",
+        # ADR 0115 결정 1·2의 SLO를 `monitoring.auction_latency` 하나로 잰다. 지금은 보고만 한다(normal, 아침·저녁 보고) —
+        # 통지를 켜는 것은 #645다. 표본은 시작점이 선 공고(`pre-existing`·`outside-window`·`unknown`은 뺀다)이고, 끝은
+        # 두 가지를 따로 잰다. "보임"은 처음 실린 열린 공고 스냅숏 build, "값"은 처음 실린 값 build다. 아직 안 보인 공고는
+        # 지금 시각까지를 지연으로 센다 — 끝을 모른다고 빼면 가장 늦은 공고가 표본에서 사라진다.
+        # 값 쪽은 "값 받는 사업장이 걸린 공고" view(결정 1)가 생기기 전이라 값 줄이 생긴 공고만 센다. 숫자 둘을 함께 싣는다.
+        sql="""
+            with base as (
+                select coalesce(%(at)s::timestamptz, now()) as at_time
+            ),
+            sample as (
+                select coalesce(latency.first_visible_at, base.at_time) - latency.start_at as visible_lag,
+                       latency.first_valued_at - latency.start_at as valued_lag
+                  from monitoring.auction_latency as latency
+                  cross join base
+                 where latency.start_at is not null
+                   and latency.start_at >= base.at_time - %(window)s::interval
+                   and latency.start_at <= base.at_time
+            ),
+            measured as (
+                select count(*) as samples,
+                       percentile_cont(0.95) within group (order by visible_lag) as visible_p95,
+                       count(valued_lag) as valued_samples,
+                       percentile_cont(0.95) within group (order by valued_lag) as valued_p95
+                  from sample
+            )
+            select samples,
+                   round(extract(epoch from visible_p95) / 60, 1) as visible_p95_minutes,
+                   valued_samples,
+                   round(extract(epoch from valued_p95) / 60, 1) as valued_p95_minutes
+              from measured
+             where samples > 0
+               and (visible_p95 > %(target)s::interval or valued_p95 > %(target)s::interval)
+        """,
+        parameters={"at": None, "window": "1 hour", "target": "10 minutes"},
     ),
 )
 

@@ -738,3 +738,27 @@ select p.publication_id, p.activated_at, r.mode, r.workflow_name, r.started_at, 
 
 - 검증 비율이 1.0이고 λ가 0이면 B0를 넘는 걸음이 없었다는 뜻이다. 그 모형의 값은 B0와 같다(결정 4). 장애가 아니라 상위 issue
   #252에 달마다 남길 복기 재료다.
+
+### 4.14 새 공고가 늦게 보인다 — `auction-e2e-slo` (2026-12-11, #634, ADR 0115)
+
+ADR 0115 결정 1의 SLO는 "공고가 투찰 가능해진 뒤 우리 화면에 그 공고와 값이 함께 보임, p95 10분"이다. 이 기대는 지난 1시간
+`monitoring.auction_latency`의 표본으로 "보임"과 "값"의 p95를 따로 재고, 둘 중 하나가 10분을 넘으면 열린다. 지금은 보고만 한다
+(normal). 통지를 켜는 것은 #645다. 감시 줄(#636)과 사건 이음(#640)이 들어오기 전에는 값이 17:10·21:10 회차(또는 한시 매시 :54)에서만
+붙으므로 값 p95가 늘 넘는다 — 그 숫자가 지금 구조의 기준선이다.
+
+- 시작점의 근거부터 본다. `start_basis`가 `posted`(원천 등록 시각 `FRST_REG_DT`)인지 `prior-run`(직전 회차가 창 안에 두고도
+  못 봄)인지에 따라 숫자의 뜻이 다르다. `pre-existing`·`outside-window`·`unknown`은 표본에서 빠진다.
+
+  ```sql
+  select start_basis, count(*),
+         percentile_cont(0.95) within group (order by coalesce(first_visible_at, now()) - start_at) as visible_p95,
+         percentile_cont(0.95) within group (order by first_valued_at - start_at) as valued_p95
+    from monitoring.auction_latency
+   where first_listed_at >= now() - interval '1 day'
+   group by start_basis;
+  ```
+
+- 늦은 공고 하나를 골라 단계별 시각을 본다. 감지(`first_listed_at`) → raw(`first_raw_at`) → 발행(`first_published_at`) →
+  보임(`first_visible_at`) → 값(`first_valued_at`) 가운데 어디서 벌어졌는지가 원인이다. 감지가 늦으면 수집 회차가 돌지 않은 것이고
+  (§4.4, `cron-workflow`), 발행 뒤 보임이 늦으면 `marts` 단계(`eatbid-mart-build` mutex)를 본다.
+- 처음 본 시각은 실시간 모드(`poll-open`·`poll-results`·`daily-reconcile`)의 discover만 적는다. 백필은 적지 않는다.

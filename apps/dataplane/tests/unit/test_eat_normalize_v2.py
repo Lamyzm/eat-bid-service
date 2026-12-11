@@ -442,3 +442,41 @@ def test_eat_v6은_품목_제한과_인증_종류를_조건에_싣고_v5는_키�
     )
     assert isinstance(absent, EatbidIngestionAuctionV2)
     assert b'"mainItemRestriction":null' in canonical_payload(absent)
+
+
+def test_eat_v7은_초_단위_등록_시각을_일정에_싣고_v6은_키를_만들지_않는다() -> None:
+    """`FRST_REG_DT`는 아카이브 fixture의 ds_info에 없는 열이라 행에 끼워 넣어 읽는다(#634, ADR 0115 결정 2).
+
+    17자리 원천 벽시각(서울)이 UTC instant로 바뀌어야 지연 view가 감지 시각과 바로 뺀다. 옛 version이 키를 만들면
+    봉인된 v6 payload의 바이트가 바뀌므로 v6에는 키가 없어야 한다(ADR 0038).
+    """
+    payload = (
+        _payload("bid-detail-roster.xml")
+        .replace(
+            b'<Column id="PLNPRCE_SUCBD_STD" type="bigdecimal" size="16" />',
+            b'<Column id="PLNPRCE_SUCBD_STD" type="bigdecimal" size="16" />'
+            b'<Column id="FRST_REG_DT" type="datetime" size="17" />',
+            1,
+        )
+        .replace(
+            b'<Col id="PLNPRCE_SUCBD_STD">90</Col>',
+            b'<Col id="PLNPRCE_SUCBD_STD">90</Col><Col id="FRST_REG_DT">20261210183015123</Col>',
+            1,
+        )
+    )
+    v6 = normalize_bid_detail(payload, external_bid_id="5669410", parser_version="eat-v6")
+    v7 = normalize_bid_detail(payload, external_bid_id="5669410", parser_version="eat-v7")
+
+    assert isinstance(v6, EatbidIngestionAuctionV2)
+    assert isinstance(v7, EatbidIngestionAuctionV2)
+    assert b"postedAt" not in canonical_payload(v6)
+    assert v7.schedule.posted_at is not None
+    assert v7.schedule.posted_at.root == "2026-12-10T09:30:15.123Z"
+    # 앞 version의 관측은 그대로 싣는다.
+    assert b"mainItemRestriction" in canonical_payload(v7)
+    # 열이 없는 응답을 v7으로 읽으면 "봤는데 없었다"의 null이다.
+    absent = normalize_bid_detail(
+        _payload("bid-detail-roster.xml"), external_bid_id="5669410", parser_version="eat-v7"
+    )
+    assert isinstance(absent, EatbidIngestionAuctionV2)
+    assert b'"postedAt":null' in canonical_payload(absent)
