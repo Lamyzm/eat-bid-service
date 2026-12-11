@@ -12,6 +12,15 @@ import type { TransactionHandle, UnitOfWork } from "../../../platform/database/u
 import { RegisteredBusinessForbidden, RegisteredBusinessNotFound } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { KST_TIME_ZONE, kstMonthFirstDayText, kstMonthSpan, shiftKstMonth, type KstMonth } from "../domain/kst-month";
+import {
+  narrowToWinners,
+  participantsOf,
+  readAreaExplore,
+  sidoRankOf,
+  winnerPartyOf,
+  type AreaAnalysisExploreRecord,
+  type ExploreReads,
+} from "./area-analysis-explore";
 import type { AreaAnalysisFactRecord, AreaAnalysisReader, EligibilityAreaRecord, SubmittedAreaRecord } from "./area-analysis-reader";
 import type { AuctionLedgerFactRecord } from "./auction-ledger-reader";
 import { AUCTION_LEDGER_CALCULATION_VERSION, ledgerRow, type AuctionLedgerRowRecord } from "./auction-ledger-row";
@@ -46,6 +55,8 @@ export interface AreaAnalysisRecord {
   readonly firms: readonly AreaAnalysisFirmRecord[];
   /** 이 사업장이 창 안에 넣은 지역들이다(넣은 수 많은 순). 고르개가 이것만 보인다. */
   readonly submittedAreas: readonly Pick<SubmittedAreaRecord, "area" | "submitted">[];
+  /** `include=explore`로 부를 때만 있다. */
+  readonly explore?: AreaAnalysisExploreRecord;
 }
 
 /** 고르개에 싣는 지역 수의 상한이다. 계약의 `maxAreaAnalysisSubmittedAreas`와 같다. */
@@ -73,6 +84,8 @@ export interface AreaAnalysisInput {
   readonly throughMonth: KstMonth;
   readonly floorRate: BidRate;
   readonly eligibilityAreaId: bigint | null;
+  /** 참이면 둘러보기 재료를 읽고, 줄마다 낙찰 업체를 싣고, 업체 표를 낙찰 업체로 좁힌다(#757). */
+  readonly explore: boolean;
 }
 
 /**
@@ -112,7 +125,7 @@ function rowOf(fact: AuctionLedgerFactRecord, registeredBusinessId: bigint): Are
  * 회차 하나의 명단 업체 줄에서 이 사업장 기준 사실을 만든다. 회차 칸은 어느 줄이나 같고, 내 칸은 내 업체 줄에서 가져온다. 내가 넣지
  * 않은 회차는 내 칸이 0이라 장부 줄의 `own`이 null이 된다.
  */
-function mineOf(facts: readonly AreaAnalysisFactRecord[], supplierPartyId: bigint | null): AuctionLedgerFactRecord {
+function mineOf(facts: readonly AreaAnalysisFactRecord[], supplierPartyId: bigint | null, withWinner: boolean): AuctionLedgerFactRecord {
   const base = facts[0]!;
   const mine = supplierPartyId === null ? undefined : facts.find((fact) => fact.supplierPartyId === supplierPartyId);
   return {
@@ -122,6 +135,7 @@ function mineOf(facts: readonly AreaAnalysisFactRecord[], supplierPartyId: bigin
     ownBidCount: mine?.ownBidCount ?? 0,
     ownLowestRate: mine?.ownLowestRate ?? null,
     ownLowestValidRate: mine?.ownLowestValidRate ?? null,
+    ...(withWinner ? { winnerParty: winnerPartyOf(facts) } : {}),
   };
 }
 
@@ -129,6 +143,7 @@ function firmsOf(
   facts: readonly AreaAnalysisFactRecord[],
   registeredBusinessId: bigint,
   supplierPartyId: bigint | null,
+  explore: boolean,
 ): AreaAnalysisFirmRecord[] {
   const tallies = new Map<bigint, { label: string | null; submitted: number; counts: Record<AreaFirmState, number> }>();
   for (const fact of facts) {
@@ -144,6 +159,7 @@ function firmsOf(
   }
   const firms = [...tallies].map(([id, tally]) => ({ supplierPartyId: id, mine: id === supplierPartyId, ...tally }))
     .sort((left, right) => right.submitted - left.submitted || (left.supplierPartyId < right.supplierPartyId ? -1 : 1));
+  if (explore) return narrowToWinners(firms, AREA_ANALYSIS_FIRM_LIMIT);
   const top = firms.slice(0, AREA_ANALYSIS_FIRM_LIMIT);
   const mine = firms.find((firm) => firm.mine);
   return mine !== undefined && !top.includes(mine) ? [...top, mine] : top;
@@ -164,6 +180,7 @@ interface SnapshotRead {
   readonly area: AreaAnalysisRecord["area"];
   readonly submittedAreas: readonly SubmittedAreaRecord[];
   readonly facts: readonly AreaAnalysisFactRecord[];
+  readonly explore: ExploreReads | null;
 }
 
 export class GetAreaAnalysis {
@@ -191,10 +208,10 @@ export class GetAreaAnalysis {
       openedFrom: monthStart(input.fromMonth),
       openedBefore: earlier(monthStart(shiftKstMonth(input.throughMonth, 1)), asOf),
     };
-    const read = await this.snapshot.run((handle) => this.readSnapshot(handle, input, range));
+    const read = await this.snapshot.run((handle) => this.readSnapshot(handle, input, range, asOf));
     const byRound = new Map<bigint, AreaAnalysisFactRecord[]>();
     for (const fact of read.facts) byRound.set(fact.auctionAttemptId, [...byRound.get(fact.auctionAttemptId) ?? [], fact]);
-    const rows = [...byRound.values()].map((facts) => rowOf(mineOf(facts, read.supplierPartyId), input.registeredBusinessId));
+    const rows = [...byRound.values()].map((facts) => rowOf(mineOf(facts, read.supplierPartyId, input.explore), input.registeredBusinessId));
     return {
       asOf,
       calculationVersion: AUCTION_LEDGER_CALCULATION_VERSION,
@@ -204,8 +221,20 @@ export class GetAreaAnalysis {
       business: { registeredBusinessId: input.registeredBusinessId, linked: read.linked },
       area: read.area,
       rows,
-      firms: firmsOf(read.facts, input.registeredBusinessId, read.supplierPartyId),
+      firms: firmsOf(read.facts, input.registeredBusinessId, read.supplierPartyId, input.explore),
       submittedAreas: read.submittedAreas.map(({ area, submitted }) => ({ area, submitted })),
+      ...(read.explore === null ? {} : {
+        explore: {
+          sidoRank: read.area === null ? null : sidoRankOf(read.area.value.codeValueId, read.explore.sidoCounts),
+          participants: participantsOf(byRound),
+          mostSubmitted: read.explore.mostSubmitted === null ? null : {
+            value: read.explore.mostSubmitted.value,
+            auctionCount: read.explore.mostSubmitted.rounds,
+            participants: read.explore.mostSubmitted.participants,
+          },
+          openAuctions: read.explore.openAuctions,
+        },
+      }),
     };
   }
 
@@ -213,6 +242,7 @@ export class GetAreaAnalysis {
     handle: TransactionHandle,
     input: AreaAnalysisInput,
     range: { readonly openedFrom: Temporal.Instant; readonly openedBefore: Temporal.Instant },
+    asOf: Temporal.Instant,
   ): Promise<SnapshotRead> {
     // 소유 판정을 사실 조회보다 먼저 한다. 남의 사업장 id로 물었을 때 그 업체의 공고 유무가 응답으로 새지 않는다.
     const lookup = await this.businesses.find(handle, { workspaceId: input.workspaceId, registeredBusinessId: input.registeredBusinessId });
@@ -223,7 +253,9 @@ export class GetAreaAnalysis {
     const requested = input.eligibilityAreaId === null ? null : await this.reader.findArea(handle, input.eligibilityAreaId);
     if (input.eligibilityAreaId !== null && requested === null) throw new EligibilityAreaNotFound(input.eligibilityAreaId);
     const roundSummaryBuildId = await this.ledger.activeRoundSummaryBuildId(handle);
-    if (roundSummaryBuildId === null) return { linked, supplierPartyId, roundSummaryBuildId, area: null, submittedAreas: [], facts: [] };
+    if (roundSummaryBuildId === null) {
+      return { linked, supplierPartyId, roundSummaryBuildId, area: null, submittedAreas: [], facts: [], explore: null };
+    }
     const submittedAreas = supplierPartyId === null ? [] : await this.reader.submittedAreas(handle, {
       ...range,
       supplierPartyId,
@@ -234,8 +266,11 @@ export class GetAreaAnalysis {
     const area = requested !== null
       ? { value: requested, chosenBy: "request" as const }
       : fallback === null ? null : { value: fallback, chosenBy: "most-submitted" as const };
-    if (area === null) return { linked, supplierPartyId, roundSummaryBuildId, area, submittedAreas, facts: [] };
+    if (area === null) return { linked, supplierPartyId, roundSummaryBuildId, area, submittedAreas, facts: [], explore: null };
     const facts = await this.reader.findFacts(handle, { ...range, eligibilityAreaId: area.value.codeValueId, floorRate: input.floorRate });
-    return { linked, supplierPartyId, roundSummaryBuildId, area, submittedAreas, facts };
+    const explore = input.explore
+      ? await readAreaExplore(this.reader, handle, { ...range, floorRate: input.floorRate, asOf, area: area.value, mostSubmitted: fallback })
+      : null;
+    return { linked, supplierPartyId, roundSummaryBuildId, area, submittedAreas, facts, explore };
   }
 }

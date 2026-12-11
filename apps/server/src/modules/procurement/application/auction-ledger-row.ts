@@ -132,7 +132,8 @@ function valueOf(rate: string | null, fact: LedgerAmounts): LedgerValue | null {
   return relative === null ? null : { rate: relative, amount: ledgerAmount(fact.baseAmount, relative) };
 }
 
-function sameRate(left: string, right: string): boolean {
+/** 투찰률 둘이 같은 값인가. 소수 셋째 자리까지 정수로 맞춰 견준다 — 문자열 꼴(`90.5`·`90.500`)이 달라도 같은 값이다. */
+export function sameRate(left: string, right: string): boolean {
   return scaled(left, 3) === scaled(right, 3);
 }
 

@@ -242,6 +242,10 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.findArea(snapshot, samples.eligibilityAreaCodeValueId);
       await reader.submittedAreas(snapshot, { ...window, supplierPartyId: samples.supplierPartyId, floorRate, limit: 10 });
       await reader.findFacts(snapshot, { ...window, eligibilityAreaId: samples.eligibilityAreaCodeValueId, floorRate });
+      // 지역 둘러보기(#757): 견주기 지역 참여 수·시도 시군구 회차 수·마감 전 공고.
+      await reader.participation(snapshot, { ...window, eligibilityAreaId: samples.eligibilityAreaCodeValueId, floorRate });
+      await reader.sidoAreaCounts(snapshot, { ...window, sidoPrefix: "15", floorRate });
+      await reader.openAuctions(snapshot, { eligibilityAreaId: samples.eligibilityAreaCodeValueId, floorRate, asOf: samples.anchor, limit: 50 });
     }),
   },
   {

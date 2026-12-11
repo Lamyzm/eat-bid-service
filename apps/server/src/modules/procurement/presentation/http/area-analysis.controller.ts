@@ -59,6 +59,7 @@ export class AreaAnalysisController {
         throughMonth: kstMonth(query.throughMonth),
         floorRate: bidRate(canonicalDecimal(query.floorRate, 3)),
         eligibilityAreaId: query.eligibilityAreaId === undefined ? null : BigInt(query.eligibilityAreaId),
+        explore: query.include === "explore",
       })));
     } catch (error) {
       if (error instanceof AuctionLedgerWindowInvalid) throw new BadRequestException({ code: "VALIDATION_ERROR" });
