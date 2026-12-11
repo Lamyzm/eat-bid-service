@@ -50,9 +50,12 @@ from eatbid.ingest.postgres_watch import PsycopgWatchRepository, WatchTick
 from eatbid.kubernetes_api import InClusterApi
 from eatbid.learned_pick.store import PsycopgLearnedPickStore
 from eatbid.mart.build_marts import (
+    FIRM_MARTS,
     build_marts,
     resolve_marts,
 )
+from eatbid.mart.firm_directory import fill_firm_directory
+from eatbid.mart.firm_round_entry import fill_firm_round_entry
 from eatbid.mart.history_schedule import history_marts_to_build, read_history_schedule
 from eatbid.mart.models import MartBuildPlan, MartName
 from eatbid.mart.open_auction_snapshot import open_auction_snapshot_filler
@@ -1002,6 +1005,38 @@ replay_candidate_parameters(args.as_of),
             publication_id=schedule.latest.publication_id,
         )
 
+    def build_firm_marts(self, args: argparse.Namespace) -> Any:
+        """예약 entrypoint다. 최신 발행을 아직 반영하지 않은 업체 조회 mart(이력 → 목록)를 밤 한 번 다시 만든다(ADR 0099 결정 3).
+
+        이력이 실패하면 목록은 만들지 않는다 — `build_marts`가 첫 실패에서 멈추므로 목록이 옛 이력 build에서 창 안 숫자를 다시
+        세지 않는다. 웹 캐시는 알리지 않는다. 이 mart를 읽는 화면이 캐시 태그를 갖기 전에는 알릴 상대가 없고, 웹 계약의 mart
+        이름 목록(`cache-tag.ts`)에 없는 이름을 보내면 그 요청이 400이 된다.
+        """
+        schedule = read_history_schedule(self._connection)
+        marts = history_marts_to_build(
+            schedule, calc_version=args.calc_version, marts=FIRM_MARTS
+        )
+        if not marts or schedule.latest is None:
+            return ()
+        latest = schedule.latest
+
+        def plan_for(mart_name: MartName) -> MartBuildPlan:
+            return MartBuildPlan(
+                mart_name=mart_name,
+                source_release_id=latest.source_release_id,
+                publication_id=latest.publication_id,
+                calc_version=args.calc_version,
+                builder_version=args.build_sha,
+                parser_version=args.parser_version,
+                # 업체 이력은 공고지역 축을 싣지 않는다. 지역 체계 검증(`assert_build_region_scheme`)이 볼 열이 없다.
+                region_scheme=None,
+                as_of=args.as_of,
+                started_at=args.built_at,
+                computed_at=args.built_at,
+            )
+
+        return build_marts(marts=marts, plan_for=plan_for, repository=self._mart)
+
     def _build_and_announce(
         self,
         marts: tuple[MartName, ...],
@@ -1360,6 +1395,8 @@ def build_application(config: ApplicationSettings) -> Application:
                 "org_round_summary": fill_org_round_summary,
                 "win_rate_distribution_monthly": fill_win_rate_distribution,
                 "open_auction_snapshot": open_auction_snapshot_filler(store),
+                "firm_round_entry": fill_firm_round_entry,
+                "firm_directory": fill_firm_directory,
             },
         ),
         reference_http_client=reference_client,

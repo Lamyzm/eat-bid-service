@@ -24,6 +24,8 @@ MART_TABLES: Mapping[MartName, str] = {
     "org_round_summary": "mart.org_round_summary",
     "win_rate_distribution_monthly": "mart.win_rate_distribution_monthly",
     "open_auction_snapshot": "mart.open_auction_snapshot",
+    "firm_round_entry": "mart.firm_round_entry",
+    "firm_directory": "mart.firm_directory",
 }
 
 # 어느 mart든 build마다 함께 적는 부속 표(보유율·제외)다. 재개·회수가 build의 행을 지울 때 함께 지운다 — 하나라도
@@ -33,6 +35,8 @@ _BUILD_SIDE_DELETES: tuple[str, ...] = (
     "delete from mart.build_coverage where build_id = %s",
     "delete from mart.build_exclusion_month where build_id = %s",
     "delete from mart.build_stale_auction where build_id = %s",
+    # 업체 이력의 품목 다리다. 이력 줄과 (build, 공고)가 유일하지 않아 FK cascade로 매달지 못해 build 단위로 지운다.
+    "delete from mart.firm_round_item where build_id = %s",
 )
 
 # 물린 build의 행을 얼마나 오래 남기는가. 참여 수 추이가 지난 관측점을 읽는 mart만 길게 잡는다.
@@ -46,6 +50,10 @@ RETENTION: Mapping[MartName, timedelta] = {
     "org_round_summary": timedelta(hours=3),
     "win_rate_distribution_monthly": timedelta(hours=3),
     "open_auction_snapshot": timedelta(days=7),
+    # 업체 이력은 사본 하나가 수 GB라(ADR 0099 Consequences) 물린 사본을 하루 들고 있지 않는다. 밤 한 번 물리므로 3시간이면 전환
+    # 직전에 활성 build id를 읽은 요청이 다 읽고도 남는다.
+    "firm_round_entry": timedelta(hours=3),
+    "firm_directory": timedelta(hours=3),
 }
 
 # 맨 `FOR UPDATE`가 맞다. core·ingest가 `FOR NO KEY UPDATE`로 내린 이유(EAT-286)는 mart 행을 넣을 때

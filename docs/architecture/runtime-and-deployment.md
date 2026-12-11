@@ -48,6 +48,9 @@ CronWorkflow `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 
 반영한 활성 build가 있으면 아무것도 하지 않고 성공한다. mutex는 같은 `eatbid-mart-build`, priority는 40이다. 발행마다
 세 mart를 다 만들던 때 poll-open 한 회차가 36~46분(그중 marts 16~29분)이 되어 하루 72회 계획 중 5~24회만 돌았다.
 시각의 근거(개찰 반영·기존 예약과의 분 충돌)는 ADR 0060 결정 4와 `history-marts.yaml` 주석이다.
+업체 조회 mart(`firm_round_entry`·`firm_directory`)는 이 예약에 들지 않고 CronWorkflow `eatbid-firm-marts`가 매일 21:34 KST에
+같은 템플릿의 entrypoint `firm-marts`(CLI `build-firm-marts`)로 만든다. 입력 판정과 mutex는 과거 기록 예약과 같고 우선순위(20)는
+학습 맞춤 값보다 낮다. 근거는 [ADR 0099](../adr/0099-firm-lookup-reads-firm-round-mart.md) 결정 3과 `firm-marts.yaml` 주석이다.
 
 **학습 맞춤은 수집 DAG 밖의 entrypoint 둘이다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md)).** 같은 `WorkflowTemplate`의
 `learned-pick-train`이 매달 3일 03:10 KST에 개찰 달 M 모형을 2025-06부터 M−2달까지의 자료로 학습하고 M−1달로 검증해

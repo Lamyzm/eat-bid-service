@@ -1493,6 +1493,44 @@ spec:
           - *env-r2-access-key
           - *env-r2-secret-key
 
+    # 예약 entrypoint다(#677, ADR 0099 결정 3). 업체 조회의 공고×업체 이력과 업체 목록을 최신 발행까지 반영해 밤 한 번 다시
+    # 만든다. 입력 release·발행은 CLI가 원장에서 고르고, 최신 발행을 이미 반영한 활성 build가 있으면 아무것도 하지 않고 성공한다.
+    # history-marts와 같은 mutex를 잡는다 — 24달 명단을 전량 읽으므로 다른 과거 기록 build와 겹치면 단일 노드 DB가 두 배로 눌린다.
+    - name: firm-marts
+      synchronization:
+        mutexes:
+          - name: eatbid-mart-build
+      container:
+        image: eatbid-dataplane
+        imagePullPolicy: IfNotPresent
+        # history-marts와 같은 한도다. 계산은 PostgreSQL 안에서 돌고 이 pod는 결과를 기다린다.
+        resources:
+          requests:
+            memory: 1Gi
+          limits:
+            memory: 2Gi
+        command: [/bin/sh, -ec]
+        args:
+          - >-
+            exec eatbid build-firm-marts
+            --calc-version "$EATBID_MART_CALC_VERSION"
+            --as-of "$EATBID_WORKFLOW_CREATED_AT"
+            --built-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            --build-sha "$BUILD_SHA" --parser-version "$EATBID_PARSER_VERSION"
+            --result-dir "$EATBID_RESULT_DIR"
+        env:
+          - name: EATBID_MART_CALC_VERSION
+            value: "{{workflow.parameters.calc-version}}"
+          - *env-parser-version
+          - *env-created-at
+          - *env-result-dir
+          - *env-database-url
+          # R2는 쓰지 않지만 프로세스 설정은 명령별이 아니라 다섯이 다 있어야 뜬다(next-backfill-window 주석).
+          - *env-r2-endpoint
+          - *env-r2-bucket
+          - *env-r2-access-key
+          - *env-r2-secret-key
+
     # 예약 entrypoint다(#255, ADR 0076 결정 4·2026-12 한시 보완). 켜진 업체 × 마감 전 하한 90% 공고의 학습 맞춤 값을 활성
     # 모형으로 계산해 값 build 하나로 물린다. 활성 모형이 없거나 켜진 업체가 없거나 같은 입력의 값이 이미 공개 중이면
     # 아무것도 하지 않고 성공한다. history-marts와 같은 mutex를 잡는다 — 지난 여섯 달 core를 한 스냅숏으로 전량 읽으므로

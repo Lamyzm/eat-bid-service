@@ -20,10 +20,16 @@ OPEN_AUCTION_MARTS: tuple[MartName, ...] = ("open_auction_snapshot",)
 # 모드를 모르는 run도 같은 이유로 스냅샷을 만들지 않는다.
 OPEN_AUCTION_RUN_MODES: frozenset[str] = frozenset({"poll-open", "daily-reconcile"})
 
+# 업체 조회의 이력과 목록이다. 밤 한 번 `eatbid-firm-marts` 예약이 이 순서로 만든다 — 목록은 방금 활성화한 이력 build에서 창 안 숫자를
+# 세므로 이력이 먼저다(ADR 0099 결정 3). 하루 네 번 도는 과거 기록 예약에는 넣지 않는다(그 목록은 ADR 0060 결정 2가 정한다).
+FIRM_MARTS: tuple[MartName, ...] = ("firm_round_entry", "firm_directory")
+
 # 과거 기록 mart다. core 전량을 다시 읽어 수십만~백만 행을 새 build로 쓰므로 발행마다 만들지 않고
 # `eatbid-history-marts` 예약이 정해진 시각에 한 번 만든다(ADR 0060). 발행 DAG는 스냅샷만 만든다.
 HISTORY_MARTS: tuple[MartName, ...] = tuple(
-    name for name in MART_NAMES if name not in OPEN_AUCTION_MARTS
+    name
+    for name in MART_NAMES
+    if name not in OPEN_AUCTION_MARTS and name not in FIRM_MARTS
 )
 
 

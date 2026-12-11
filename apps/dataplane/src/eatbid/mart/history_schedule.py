@@ -107,19 +107,24 @@ def read_history_schedule(connection: Any) -> HistorySchedule:
 
 
 def history_marts_to_build(
-    schedule: HistorySchedule, *, calc_version: str
+    schedule: HistorySchedule,
+    *,
+    calc_version: str,
+    marts: tuple[MartName, ...] = HISTORY_MARTS,
 ) -> tuple[MartName, ...]:
     """최신 발행을 이 계산 규칙으로 아직 반영하지 않은 과거 기록 mart를 고른다.
 
     발행이 하나도 없으면 만들 입력이 없으므로 아무것도 고르지 않는다. 계산 규칙이 다르면 같은 발행이라도 다시
     만든다 — 새 calc-version을 배포한 뒤 첫 회차가 옛 규칙의 build를 새 규칙으로 바꾼다(ADR 0034).
+
+    업체 조회 예약(`FIRM_MARTS`)도 같은 판정을 쓴다. 고를 목록만 다르고 "최신 발행을 이미 반영했는가"는 같은 질문이다.
     """
     latest = schedule.latest
     if latest is None:
         return ()
     return tuple(
         name
-        for name in HISTORY_MARTS
+        for name in marts
         if schedule.active.get(name)
         != ActiveBuildKey(
             publication_id=latest.publication_id, calc_version=calc_version

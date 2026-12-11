@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261211083230_watch_line_state/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261211094749_firm_round_marts/snapshot.json -->
 # `mart` 스키마 ERD
 
-Drizzle 마이그레이션 `20261211083230_watch_line_state`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 15개.
+Drizzle 마이그레이션 `20261211094749_firm_round_marts`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 18개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -56,6 +56,42 @@ erDiagram
         varchar_128 scheme_namespace PK
         text fragment PK
         bigint row_count
+    }
+    firm_directory {
+        bigint build_id PK, FK
+        bigint supplier_party_id PK
+        bigint entry_build_id FK
+        text latest_label
+        timestamptz last_opened_at
+        text previous_label
+        timestamptz previous_label_last_opened_at
+        bigint main_area_code_value_id
+        integer main_area_basis_count
+        bigint frequent_organization_id
+        integer recent_entry_count
+        integer recent_award_count
+    }
+    firm_round_entry {
+        bigint build_id PK, FK
+        bigint supplier_party_id PK
+        bigint auction_attempt_id PK
+        bigint auction_revision_id
+        bigint organization_id
+        timestamptz opened_at
+        bigint award_method_code_value_id
+        numeric_6_3 floor_rate
+        numeric_9_4 base_relative_rate
+        varchar_16 outcome
+        numeric_9_4 floor_line_base_relative
+        bigint winner_supplier_party_id
+        numeric_9_4 awarded_base_relative_rate
+        integer observed_roster_size
+        text supplier_label
+    }
+    firm_round_item {
+        bigint build_id PK, FK
+        bigint auction_attempt_id PK
+        bigint item_code_value_id PK
     }
     learned_pick_model {
         bigint build_id PK, FK
@@ -221,6 +257,10 @@ erDiagram
     build ||--o{ build_exclusion_month : "build_id"
     build ||--o{ build_stale_auction : "build_id"
     build ||--o{ build_vocabulary_gap : "build_id"
+    build ||--o{ firm_directory : "build_id"
+    build ||--o{ firm_directory : "entry_build_id"
+    build ||--o{ firm_round_entry : "build_id"
+    build ||--o{ firm_round_item : "build_id"
     build ||--o{ learned_pick_model : "build_id"
     build ||--o{ learned_pick_value : "build_id"
     build ||--o{ learned_pick_value : "model_build_id"

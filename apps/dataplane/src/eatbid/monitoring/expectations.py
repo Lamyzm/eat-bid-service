@@ -329,10 +329,26 @@ EXPECTATIONS: tuple[Expectation, ...] = (
                          where r.build_id > p.build_id order by r.build_id limit 1)
                   from oas p where p.build_id is not null
               ),
+              fre as (
+                (select build_id from mart.firm_round_entry order by build_id limit 1)
+                union all
+                select (select r.build_id from mart.firm_round_entry r
+                         where r.build_id > p.build_id order by r.build_id limit 1)
+                  from fre p where p.build_id is not null
+              ),
+              fdi as (
+                (select build_id from mart.firm_directory order by build_id limit 1)
+                union all
+                select (select r.build_id from mart.firm_directory r
+                         where r.build_id > p.build_id order by r.build_id limit 1)
+                  from fdi p where p.build_id is not null
+              ),
               present as (
                 select build_id from ors where build_id is not null
                 union select build_id from wrd where build_id is not null
                 union select build_id from oas where build_id is not null
+                union select build_id from fre where build_id is not null
+                union select build_id from fdi where build_id is not null
               )
             select b.mart_name, count(*) as builds,
                    min(b.retain_until) as oldest_retain_until
@@ -340,6 +356,14 @@ EXPECTATIONS: tuple[Expectation, ...] = (
               join present p on p.build_id = b.build_id
              where b.status = 'superseded'
                and b.retain_until < now() - interval '1 day'
+               -- 활성 업체 목록이 가리키는 업체 이력 build는 회수가 일부러 남긴다(`mart/reaper.py`). 밀린 것이 아니다.
+               and not exists (
+                 select 1
+                   from mart.build d
+                   join mart.firm_directory fd on fd.build_id = d.build_id
+                  where d.mart_name = 'firm_directory' and d.status = 'active'
+                    and fd.entry_build_id = b.build_id
+               )
              group by b.mart_name
              order by b.mart_name
         """,

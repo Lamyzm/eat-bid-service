@@ -23,6 +23,8 @@ _BUILD_SIDE_DELETES: tuple[str, ...] = (
     "delete from mart.build_coverage where build_id = %s",
     "delete from mart.build_exclusion_month where build_id = %s",
     "delete from mart.build_stale_auction where build_id = %s",
+    # 업체 이력의 품목 다리다. 이력 줄에 FK cascade로 매달지 못해 build 단위로 지운다(`postgres_repository.py`와 같은 목록).
+    "delete from mart.firm_round_item where build_id = %s",
 )
 
 
@@ -46,16 +48,30 @@ REAP_TARGETS: tuple[ReapTarget, ...] = (
     ),
     ReapTarget(mart_name="open_auction_snapshot", table="open_auction_snapshot"),
     ReapTarget(mart_name="learned_pick_value", table="learned_pick_value"),
+    ReapTarget(mart_name="firm_round_entry", table="firm_round_entry"),
+    ReapTarget(mart_name="firm_directory", table="firm_directory"),
 )
 
 # 회수 시한이 지났고 아직 회수되지 않은 superseded build다. `for update`를 잡지 않는 이유는 superseded는
 # 종착 상태라 누구도 바꾸지 않고, 행 삭제 자체는 표의 trigger가 build 상태로 다시 거르기 때문이다.
+#
+# 활성 업체 목록이 숫자를 센 업체 이력 build는 물렸어도 회수하지 않는다. 같은 밤 이력만 활성이 되고 목록이 실패하면 활성 목록은
+# 다음 밤까지 옛 이력 build를 `entry_build_id`로 가리킨다. 그 행을 지우면 목록의 12달 숫자를 다시 셀 근거가 사라진다(AGENTS 7).
+# 다음 목록이 활성이 되면 조건이 풀려 다음 회차에 회수된다. 감시(`monitoring/expectations.py`의 mart-reap-lag)도 같은 조건으로 뺀다.
 _EXPIRED_BUILDS_SQL = """
-select build_id, mart_name, retain_until
-  from mart.build
- where status = 'superseded'
-   and retain_until < %(as_of)s
- order by retain_until, build_id
+select build.build_id, build.mart_name, build.retain_until
+  from mart.build as build
+ where build.status = 'superseded'
+   and build.retain_until < %(as_of)s
+   and not exists (
+     select 1
+       from mart.build as directory_build
+       join mart.firm_directory as directory on directory.build_id = directory_build.build_id
+      where directory_build.mart_name = 'firm_directory'
+        and directory_build.status = 'active'
+        and directory.entry_build_id = build.build_id
+   )
+ order by build.retain_until, build.build_id
 """
 
 

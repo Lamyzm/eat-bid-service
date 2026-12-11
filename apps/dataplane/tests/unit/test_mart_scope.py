@@ -6,7 +6,12 @@ from uuid import UUID
 
 import pytest
 
-from eatbid.mart.build_marts import HISTORY_MARTS, OPEN_AUCTION_MARTS, resolve_marts
+from eatbid.mart.build_marts import (
+    FIRM_MARTS,
+    HISTORY_MARTS,
+    OPEN_AUCTION_MARTS,
+    resolve_marts,
+)
 from eatbid.mart.history_schedule import (
     ActiveBuildKey,
     HistorySchedule,
@@ -22,8 +27,8 @@ LATEST = UUID("00000000-0000-0000-0000-000000000002")
 OLDER = UUID("00000000-0000-0000-0000-000000000003")
 
 
-def test_과거_기록_mart와_스냅샷_mart를_합치면_mart_이름_전부다() -> None:
-    assert tuple(HISTORY_MARTS) + tuple(OPEN_AUCTION_MARTS) == MART_NAMES
+def test_과거_기록_mart와_스냅샷_mart와_업체_조회_mart를_합치면_mart_이름_전부다() -> None:
+    assert tuple(HISTORY_MARTS) + tuple(OPEN_AUCTION_MARTS) + tuple(FIRM_MARTS) == MART_NAMES
 
 
 @pytest.mark.parametrize("run_mode", ["poll-open", "daily-reconcile"])
