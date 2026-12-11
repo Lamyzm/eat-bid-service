@@ -7,7 +7,7 @@ import type { HelpGroup } from '../utils/help-guide';
 import { HELP_CONTACT_ID, hasHelpContact } from './help-contact';
 
 const linkClass =
-  'pressable inline-flex min-h-9 items-center rounded-control px-2 -mx-2 outline-none hover:bg-press hover:text-ink-1 focus-visible:ring-3 focus-visible:ring-ring/50';
+  'pressable inline-flex min-h-11 items-center rounded-control px-2 -mx-2 outline-none hover:bg-press hover:text-ink-1 focus-visible:ring-3 focus-visible:ring-ring/50';
 
 export function HelpContents({ groups }: { readonly groups: readonly HelpGroup[] }) {
   return (

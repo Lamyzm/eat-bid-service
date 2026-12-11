@@ -18,7 +18,7 @@ import {
 type LocalArticleId = 'sign-in-and-register' | 'other-account' | 'extend' | 'cancel';
 
 /** 단계 글 안 링크가 가리킬 수 있는 바깥 주소의 이름이다. */
-export type HelpLinkKey = 'store';
+export type HelpLinkKey = 'store' | 'eat';
 
 export type HelpArticleId = HelpAnchor | HelpGuideAnchor | LocalArticleId;
 
@@ -89,23 +89,23 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
       // `이용권 없음` 표지가 이 글로 온다. 이용권을 처음 받는 길이 곧 이 글이라 같은 내용을 두 글로 가르지 않는다(#706).
       article('value-pass-waiting', '이용권과 입금', [
         '**내 계정**에서 사업장을 등록하고 연락받을 번호를 남겨요.',
-        '남긴 번호로 입금 안내 전화가 와요. 먼저 안내받고 싶으면 문의 번호로 전화해요.',
+        '남겨 주신 번호로 입금 안내 전화가 와요. 먼저 안내받고 싶으면 문의 번호로 전화해요.',
         '안내받은 계좌로 입금하면 이용권이 발급돼요.',
         '이용권이 생기면 eaT 공고 상세의 확장 패널에 eatbid 값이 떠요.'
       ]),
       article(HELP_GUIDE_ANCHORS.install, '확장 추가하기', [
         '투찰하는 PC에서 평소 쓰는 크롬 프로필로 [크롬 웹 스토어의 eatbid](store)를 열어요.',
         '엣지에서는 먼저 화면 위 알림에서 다른 스토어의 확장 프로그램을 허용해요.',
-        '**Chrome에 추가**를 누르고, 확인 창에서 **확장 프로그램 추가**를 눌러요.',
+        '**Chrome에 추가**를 누르고 확인 창에서 **확장 프로그램 추가**를 눌러요.',
         '주소창 오른쪽 **확장 프로그램** 아이콘(퍼즐 모양)을 누르고 eatbid 옆 고정 핀을 눌러요.'
       ]),
       article(HELP_GUIDE_ANCHORS.openPanel, '확장 열기', [
         '주소창 오른쪽 **확장 프로그램** 아이콘(퍼즐 모양)을 누르고 eatbid 옆 고정 핀을 눌러요.',
-        'eaT에 로그인하고 투찰할 공고의 상세 화면을 열어요.',
+        '[eaT](eat)에 로그인하고 투찰할 공고의 상세 화면을 열어요.',
         '주소창 오른쪽의 eatbid 아이콘을 눌러 패널을 열어요.',
         '패널에 **eatbid 로그인**이 보이면 눌러서 로그인해요.'
       ]),
-      article('other-account', '다른 Google 계정으로 로그인했을 때', [
+      article('other-account', '다른 Google 계정으로 들어갔을 때', [
         '확장 패널 아래쪽에서 로그인한 계정의 메일 주소를 확인해요.',
         '사이트 오른쪽 위 계정 메뉴에서 **로그아웃**을 눌러요.',
         '사업장을 등록한 Google 계정으로 다시 로그인해요.'
@@ -128,7 +128,7 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
       ),
       article('value-not-offered', stateTitle('value.not-offered'), [
         '패널에서 하한율을 확인해요.',
-        '하한율 88% 공고에는 eatbid 값을 내지 않아요.',
+        '하한율이 88%인 공고에는 eatbid 값을 내지 않아요.',
         '이런 공고는 eaT에서 금액을 직접 정해 넣어요.'
       ]),
       article('business-checking', stateTitle('business.checking'), [
@@ -149,7 +149,7 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
       article('business-unregistered', stateTitle('business.unregistered'), [
         'eaT에 로그인한 사업자번호가 eatbid 계정에 없어요.',
         '패널의 **사이트에서 사업장 등록**을 눌러 그 번호를 등록해요.',
-        'eaT 공고 상세로 돌아와 패널을 다시 열어요.'
+        'eaT 공고 상세로 돌아와요. 패널이 닫혀 있으면 eatbid 아이콘을 눌러 열어요.'
       ]),
       article('firm-unobserved', stateTitle('firm.unobserved'), [
         'eaT 개찰 명단에서 이 사업자번호를 아직 찾지 못했어요.',
@@ -159,12 +159,12 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
       article('eatbid-sign-in', stateTitle('eatbid.sign-in'), [
         '패널의 **eatbid 로그인**을 눌러요.',
         '사업장을 등록한 Google 계정으로 로그인해요.',
-        'eaT 공고 상세로 돌아와 패널을 다시 열어요.'
+        'eaT 공고 상세로 돌아와요. 패널이 닫혀 있으면 eatbid 아이콘을 눌러 열어요.'
       ]),
       article('eatbid-setup', stateTitle('eatbid.setup'), [
         '패널의 **사이트에서 처음 설정**을 눌러요.',
         '약관에 동의하고 사업자번호를 등록해요.',
-        'eaT 공고 상세로 돌아와 패널을 다시 열어요.'
+        'eaT 공고 상세로 돌아와요. 패널이 닫혀 있으면 eatbid 아이콘을 눌러 열어요.'
       ]),
       article('eatbid-forbidden', stateTitle('eatbid.forbidden'), [
         '패널 아래쪽에서 로그인한 계정의 메일 주소를 확인해요.',
@@ -175,11 +175,11 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
       article('eat-sign-in', stateTitle('eat.sign-in'), [
         '같은 크롬 창에서 eaT에 로그인해요.',
         '투찰할 공고의 상세 화면을 열어요.',
-        'eatbid 아이콘을 눌러 패널을 다시 열어요.'
+        '패널이 닫혀 있으면 eatbid 아이콘을 눌러 열어요.'
       ]),
       article('eat-open-detail', stateTitle('eat.open-detail'), [
         'eaT 공고 목록에서 투찰할 공고를 눌러요.',
-        '공고 상세 화면이 열리면 패널에 값이 떠요.',
+        '공고 상세 화면이 열리면 패널이 그 공고를 읽어요.',
         '패널이 닫혀 있으면 eatbid 아이콘을 눌러 열어요.'
       ])
     ]
@@ -207,7 +207,7 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
       // `이용권 만료` 표지가 이 글로 온다. 만료 뒤 다시 받는 길이 곧 이 글이라 같은 내용을 두 글로 가르지 않는다(#706).
       article('value-pass-ended', '다시 시작하기', [
         '만료일이 지나면 패널에 **이용권 만료**가 떠요.',
-        '문의 번호로 전화하면 입금을 안내해요.',
+        '문의 번호로 전화하면 입금 방법을 알려 드려요.',
         '입금하면 이용권이 다시 발급되고 값이 떠요.'
       ])
     ]

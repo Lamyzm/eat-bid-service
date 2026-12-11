@@ -2,11 +2,14 @@
  * @module 책임: 도움말 단계 글의 표시(`**…**` 화면 이름은 굵게, `[글](열쇠)`는 바깥 주소 링크)를 그린다. 고객이 화면에서 찾을 글자를
  * 본문과 가르고, 글 데이터에는 주소 대신 열쇠만 두어 바깥 주소가 `external-urls` 한 곳에 남게 한다.
  */
-import { EXTENSION_STORE_LISTING_URL } from '@/shared/lib/external-urls';
+import { EAT_SITE_URL, EXTENSION_STORE_LISTING_URL } from '@/shared/lib/external-urls';
 
 import type { HelpLinkKey } from '../utils/help-guide';
 
-const LINKS: Readonly<Record<HelpLinkKey, string>> = { store: EXTENSION_STORE_LISTING_URL };
+const LINKS: Readonly<Record<HelpLinkKey, string>> = {
+  store: EXTENSION_STORE_LISTING_URL,
+  eat: EAT_SITE_URL
+};
 
 const TOKEN = /(\*\*[^*]+\*\*|\[[^\]]+\]\([a-z]+\))/;
 

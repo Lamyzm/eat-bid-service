@@ -57,7 +57,7 @@ describe('도움말 글 목록', () => {
       )
     );
     expect(keys.length).toBeGreaterThan(0);
-    expect(keys.filter((key) => key !== 'store')).toEqual([]);
+    expect(keys.filter((key) => key !== 'store' && key !== 'eat')).toEqual([]);
   });
 
   it('아직 계산 전 글만 문의 줄을 두지 않는다', () => {
