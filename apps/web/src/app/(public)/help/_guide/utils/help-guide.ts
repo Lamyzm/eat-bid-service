@@ -121,7 +121,7 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
         stateTitle('value.not-yet'),
         [
           '이 공고는 아직 계산이 끝나지 않았어요.',
-          '계산이 끝나면 같은 공고 상세의 패널에 값이나 값을 드리지 않는 까닭이 떠요.',
+          '계산이 끝나면 같은 공고 상세의 패널에 값이 뜨거나 값을 드리지 않는다는 표시가 떠요.',
           '마감이 지난 공고에는 값이 뜨지 않아요.',
           '공고 상세를 다시 열면 패널이 값을 새로 불러와요.'
         ],
@@ -131,7 +131,7 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
       // 하한율 88%는 전국 규칙으로 값을 내므로 하한율 하나로 말하지 않는다.
       article('value-not-offered', stateTitle('value.not-offered'), [
         '하한율이나 참여 업체 수가 eatbid가 계산하는 범위 밖일 수 있어요.',
-        '공고 하나에 값을 드리는 사업장 수가 정해져 있어, 뒤에 등록한 사업장은 값을 받지 못할 수 있어요.',
+        '공고 하나에 값을 드리는 사업장 수는 정해져 있어요. 그래서 뒤에 등록한 사업장은 값을 받지 못할 수 있어요.',
         '이런 공고는 eaT에서 금액을 직접 정해 넣어요.'
       ]),
       article('business-checking', stateTitle('business.checking'), [
