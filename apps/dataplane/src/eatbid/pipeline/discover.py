@@ -20,12 +20,14 @@ from eatbid.ingest.models import (
     PlannedRequestUnit,
 )
 from eatbid.ingest.release_models import ReleaseDatasetPlan, SourceReleasePlan
-from eatbid.ingest.repository import CollectionRunMode
+from eatbid.ingest.repository import DiscoveryRunMode
 from eatbid.pipeline.chunk import split_into_chunks
 from eatbid.pipeline.refetch_policy import (
     NARROWED_MODES,
+    DetailSelection,
     RefetchBaseline,
     select_detail_refetch,
+    select_watch_detail,
 )
 from eatbid.source.client import SourceClient, SourceResponse
 from eatbid.source.eat.bid_list import parse_bid_list_page
@@ -41,7 +43,7 @@ class DiscoveryPlan:
     detail_run_id: UUID
     # 어떤 모드가 이 발견을 만들었는지는 run ledger의 사실이다. 창은 이미 번역된 뒤이므로 여기서는
     # 모드를 다시 해석하지 않고 기록만 한다.
-    mode: CollectionRunMode
+    mode: DiscoveryRunMode
     release_name: str
     as_of: datetime
     build_sha: str
@@ -69,7 +71,7 @@ class DiscoveryPlan:
         if not self.release_name or not self.parser_version:
             raise ValueError("release_name and parser_version are required")
         # 발견은 날짜 창을 번역하는 실행이므로 창이 있는 모드만 받는다. `reference`는 창이 없다.
-        if self.mode not in get_args(CollectionRunMode):
+        if self.mode not in get_args(DiscoveryRunMode):
             raise ValueError("discovery mode must be a capture run mode")
         validate_build_sha(self.build_sha)
         if self.started_at.utcoffset() is None or self.completed_at.utcoffset() is None:
@@ -130,6 +132,9 @@ class DiscoveryPersistence(Protocol):
     ) -> PlannedRequestUnit: ...
 
     def load_refetch_baseline(self, plan: DiscoveryPlan) -> RefetchBaseline | None: ...
+
+    # 감시 줄만 부른다. 목록 키 가운데 발행·제외 원장·실패 수로 아직 정리되지 않은 `new`만 돌려준다(ADR 0115 결정 3).
+    def select_watch_new(self, external_bid_ids: tuple[str, ...]) -> tuple[str, ...]: ...
 
     def plan_release(self, plan: SourceReleasePlan) -> None: ...
 
@@ -230,12 +235,7 @@ def discover_release(
         ordered_ids = tuple(sorted(source_ids, key=int))
         # 기준 읽기는 목록 관측이 끝난 뒤, 상세 run을 만들기 전이다. 기준을 못 읽는 실패도 이 run의
         # 실패로 남아야 하고, 좁히지 않는 모드는 R2를 다시 읽을 이유가 없다.
-        baseline = (
-            repository.load_refetch_baseline(plan) if plan.mode in NARROWED_MODES else None
-        )
-        selection = select_detail_refetch(
-            rows, mode=plan.mode, baseline=baseline, as_of=plan.as_of
-        )
+        selection = _select_details(plan, rows, ordered_ids, repository)
         detail_count = len(selection.external_bid_ids)
         repository.start_detail_run(plan, detail_count)
         detail_units = tuple(
@@ -273,6 +273,22 @@ def discover_release(
         error.__context__ = None
         error.__cause__ = None
         raise error from None
+
+
+def _select_details(
+    plan: DiscoveryPlan,
+    rows: list[BidListRow],
+    ordered_ids: tuple[str, ...],
+    repository: DiscoveryPersistence,
+) -> DetailSelection:
+    """상세를 부를 공고를 고른다. 감시 줄은 기준 release가 아니라 발행을 기준으로 고른다 — 봉인은 발행 판정보다 먼저라,
+    봉인 기준이면 발행이 거부된 회차의 새 공고가 다시는 `new`가 되지 않는다(ADR 0115 결정 3)."""
+    if plan.mode == "watch":
+        return select_watch_detail(rows, repository.select_watch_new(ordered_ids))
+    baseline = (
+        repository.load_refetch_baseline(plan) if plan.mode in NARROWED_MODES else None
+    )
+    return select_detail_refetch(rows, mode=plan.mode, baseline=baseline, as_of=plan.as_of)
 
 
 def _sightings(

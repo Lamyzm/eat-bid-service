@@ -8,3 +8,4 @@ export * from "./coverage.js";
 export * from "./source-hold.js";
 export * from "./collection-source.js";
 export * from "./attempt-first-seen.js";
+export * from "./watch.js";

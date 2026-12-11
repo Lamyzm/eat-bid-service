@@ -1,0 +1,36 @@
+# 감시 줄 `watch`다(ADR 0115 결정 3, #636). 24시간 2분마다 목록을 다 읽고, 아직 발행되지 않은 새 공고만 상세를 불러 발행한다.
+# 신호 변경·마감 뒤 창·정정은 지금처럼 정시 수집(poll-open) 몫이다 — 회차를 작게 유지해야 감지 간격이 산다.
+apiVersion: argoproj.io/v1alpha1
+kind: CronWorkflow
+metadata:
+  name: eatbid-watch
+  namespace: eatbid
+spec:
+  schedules:
+    # 홀수 분이다. 정시 수집(:00/:10…)과 같은 순간에 같은 공고를 함께 부르지 않게 한다.
+    - "1-59/2 * * * *"
+  timezone: Asia/Seoul
+  # 멈춘 채 들인다. 켜는 것은 이 값을 false로 바꾸는 커밋 하나이고, 그 커밋이 운영자 승인이다. 켠 뒤의 잠깐 멈춤(배포·
+  # 마이그레이션의 빈 시간)은 Git이 아니라 DB 스위치 `watch-pause`(2시간 상한)로 한다 — 손으로 건 suspend는 Argo 자동 동기화가
+  # 되살린다(2026-10-07). 켜기 전에 확인할 것: 이 이미지가 운영에 배포됐는지(템플릿이 이미지보다 먼저 동기화되면 옛 이미지가
+  # `watch-tick`을 모른다, EAT-95), `eatbid-alerting`에 `WATCH_HEARTBEAT_URL`이 있는지.
+  suspend: true
+  concurrencyPolicy: Forbid
+  # 주기와 같은 120초다. 회차가 2분을 넘기면 그 사이 tick은 Forbid로 만들어지지 않고, 끝난 뒤 놓친 tick 하나만 늦게 만들어진다.
+  startingDeadlineSeconds: 120
+  workflowSpec:
+    workflowTemplateRef:
+      name: eatbid-dataplane
+    entrypoint: watch-pipeline
+    # 실패·상한 초과로 끝난 회차의 열린 run과 release를 닫는다. Terminate·OOM은 끝 처리를 돌리지 않으므로 다음 회차의 20분
+    # 정리가 같은 규칙으로 한 번 더 닫는다.
+    onExit: watch-exit
+    # 회차 상한 15분이다(ADR 0115 결정 3). 정상 회차는 1~2분이고, 이보다 길면 자물쇠 없는 노드가 매달린 것이다. 20분 정리
+    # 기준(상한 15분 + 여유 5분)이 이 값에 묶여 있다.
+    activeDeadlineSeconds: 900
+    # 정시 수집과 같은 값이다. 같은 컨트롤러 큐에서 백필 chunk(기본 0) 뒤에 서지 않게 한다.
+    priority: 100
+    arguments:
+      parameters:
+        - name: mode
+          value: watch

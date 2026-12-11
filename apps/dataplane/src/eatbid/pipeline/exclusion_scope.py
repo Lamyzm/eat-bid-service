@@ -7,7 +7,10 @@ from __future__ import annotations
 __all__ = [
     "EXCLUSION_CAP",
     "EXCLUSION_RATIO_PERCENT",
+    "RECORD_MISSING_REASON",
     "RECORD_SCOPED_REASONS",
+    "WATCH_EXCLUSION_CAP",
+    "WATCH_EXCLUSION_RATIO_PERCENT",
     "allowed_exclusions",
     "record_scoped_reason_code",
 ]
@@ -16,6 +19,16 @@ __all__ = [
 # 계약·파서 결함의 신호이므로 이 값은 운영 편의로 늘리는 손잡이가 아니다.
 EXCLUSION_CAP = 50
 EXCLUSION_RATIO_PERCENT = 1
+
+# 감시 줄(ADR 0115 결정 3)의 허용 수다. 감시 회차는 새 공고 상세 1~20건이라 위 식이 늘 1건이 되어, 404 둘이 그 2분
+# 사이 뜬 새 공고 전부의 발행을 막는다. 그래서 감시 모드에 한해 회차 실패 문턱과 같은 값 `max(1, min(3, ⌊20%×N⌋))`을
+# 쓴다 — 넘으면 원천 전체 문제로 보고 회차를 실패시킨다는 같은 판정이다(ADR 0115가 0061을 감시 모드에서 보충).
+WATCH_EXCLUSION_CAP = 3
+WATCH_EXCLUSION_RATIO_PERCENT = 20
+
+# 감시 모드 capture가 run을 실패시키지 않고 남긴 404 관측의 격리 사유 문장이다. 정규화가 이 문장으로 격리하고 아래 표가
+# 레코드 범위로 받는다. 404는 "그 공고가 없다"는 한 건의 사실이라 범위가 그 공고에 갇힌다.
+RECORD_MISSING_REASON = "source returned HTTP 404 for the record"
 
 # 격리 사유 문장의 머리 → 원장 사유 코드. 여기 열거된 것만 레코드 범위다(ADR 0061 결정 2).
 #
@@ -46,6 +59,8 @@ RECORD_SCOPED_REASONS: tuple[tuple[str, str], ...] = (
     ("ds_info must contain exactly one row", "SOURCE_DETAIL_SHAPE"),
     # 구조는 맞지만 한 칸이 정체성·필수 사실의 계약을 어겼다(ADR 0056 결정 2의 관용 밖 칸).
     ("invalid eaT detail field", "RECORD_CONTRACT_VIOLATION"),
+    # 감시 모드에서 원천이 그 공고를 404로 답했다(ADR 0115 결정 3). 다른 모드의 404는 capture가 run을 실패시켜 여기 오지 않는다.
+    (RECORD_MISSING_REASON, "SOURCE_RECORD_MISSING"),
 )
 
 
@@ -60,12 +75,12 @@ def record_scoped_reason_code(quarantine_reason: str) -> str | None:
     return None
 
 
-def allowed_exclusions(expected_count: int) -> int:
+def allowed_exclusions(expected_count: int, *, run_mode: str = "") -> int:
     """한 발행이 원장에 적고 뺄 수 있는 레코드 수 `min(50, max(1, floor(1% × N)))`이다(ADR 0061 결정 3).
 
     하한 1은 작은 발행(poll-open 한 회차 수십 건)에서도 우연한 한 건이 회차 전체를 가리지 않게 하려는 것이고,
     상한 50은 파서 회귀 하나가 큰 창의 절반을 조용히 빼도 발행이 성공하는 일을 막는다. N=0이면 뺄 레코드가
-    애초에 없으므로 하한 1은 쓰이지 않는다.
+    애초에 없으므로 하한 1은 쓰이지 않는다. 감시 모드(`watch`)는 위 `WATCH_*` 식을 쓴다.
     """
     if (
         isinstance(expected_count, bool)
@@ -73,4 +88,6 @@ def allowed_exclusions(expected_count: int) -> int:
         or expected_count < 0
     ):
         raise ValueError("expected_count must be a nonnegative integer")
+    if run_mode == "watch":
+        return max(1, min(WATCH_EXCLUSION_CAP, expected_count * WATCH_EXCLUSION_RATIO_PERCENT // 100))
     return min(EXCLUSION_CAP, max(1, expected_count * EXCLUSION_RATIO_PERCENT // 100))

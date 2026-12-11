@@ -11,7 +11,7 @@ import {
   migrationSql,
 } from "./table-config.fixture";
 
-const firmMigration = "20261211082015_firm_round_marts";
+const firmMigration = "20261211094749_firm_round_marts";
 
 const primaryKeyColumns = (table: Parameters<typeof getTableConfig>[0]) =>
   getTableConfig(table).primaryKeys.map((key) => key.columns.map((column) => column.name));

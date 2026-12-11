@@ -14,7 +14,7 @@ from pathlib import Path
 from uuid import UUID
 
 from eatbid.core.build_identity import validate_build_sha
-from eatbid.failures.categories import OPERATOR_CLOSE_CATEGORIES
+from eatbid.failures.categories import INTERRUPTED, OPERATOR_CLOSE_CATEGORIES
 from eatbid.mart.models import DEFAULT_REGION_SCHEME, MART_NAMES
 from eatbid.pipeline.collection_window import COLLECTION_MODES
 
@@ -154,6 +154,9 @@ def build_parser(command_names: Iterable[str]) -> argparse.ArgumentParser:
             "learned-pick-train",
             "value-check-replay",
             "value-check-model-archive",
+            "watch-tick",
+            "watch-close",
+            "watch-pause",
         }:
             add_common_arguments(command)
 
@@ -374,4 +377,44 @@ def build_parser(command_names: Iterable[str]) -> argparse.ArgumentParser:
     value_archive.add_argument("--built-at", required=True, type=aware_datetime)
     value_archive.add_argument("--as-of", required=True, type=aware_datetime)
     value_archive.add_argument("--result-dir", type=Path, default=None)
+    _add_watch_arguments(commands)
     return parser
+
+
+def pause_minutes(value: str) -> int:
+    """멈춤은 1~120분이다. 표의 check와 같은 상한이라 잊어도 저절로 풀린다(ADR 0115 결정 3)."""
+    minutes = positive_id(value)
+    if minutes > 120:
+        raise argparse.ArgumentTypeError("pause must be at most 120 minutes")
+    return minutes
+
+
+def _add_watch_arguments(commands: dict[str, argparse.ArgumentParser]) -> None:
+    """감시 줄(ADR 0115 결정 3) 명령 셋이다. run·release·발행 id는 인자로 받지 않고 Workflow uid에서 파생한다 — 템플릿이
+    id를 따로 계산하면 정시 수집 discover와 같은 규칙이 두 곳에 생긴다."""
+    tick = commands["watch-tick"]
+    tick.add_argument("--workflow-uid", required=True, type=UUID)
+    tick.add_argument("--workflow-name", default=None)
+    tick.add_argument("--started-at", required=True, type=aware_datetime)
+    tick.add_argument("--build-sha", required=True, type=build_sha)
+    tick.add_argument("--parser-version", required=True)
+    tick.add_argument("--result-dir", type=Path, default=None)
+
+    close = commands["watch-close"]
+    close.add_argument("--workflow-uid", required=True, type=UUID)
+    close.add_argument("--started-at", required=True, type=aware_datetime)
+    close.add_argument("--build-sha", required=True, type=build_sha)
+    close.add_argument(
+        "--failure-category", default=INTERRUPTED, choices=sorted(OPERATOR_CLOSE_CATEGORIES)
+    )
+    close.add_argument("--result-dir", type=Path, default=None)
+
+    pause = commands["watch-pause"]
+    action = pause.add_mutually_exclusive_group(required=True)
+    action.add_argument("--minutes", type=pause_minutes, default=None)
+    action.add_argument("--resume", dest="action", action="store_const", const="resume")
+    action.add_argument("--ack", dest="action", action="store_const", const="ack")
+    pause.add_argument("--by", required=True)
+    pause.add_argument("--reason", default="")
+    pause.add_argument("--result-dir", type=Path, default=None)
+    pause.set_defaults(action=None)

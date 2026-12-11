@@ -17,6 +17,8 @@ import type {
   OperatorCustomerBusinessRow,
   OperatorCustomerChangedFilterRecord,
   OperatorCustomerDetailRow,
+  OperatorCustomerFilter,
+  OperatorCustomerNoteMatchRow,
   OperatorCustomerNameRecord,
   OperatorCustomerQueryRecord,
   OperatorCustomerReader,
@@ -219,6 +221,32 @@ function changedSince(now: Temporal.Instant, changed: OperatorCustomerChangedFil
   return changed === "week" ? startOfKstDay(today.subtract({ days: 6 })) : startOfKstDay(today);
 }
 
+function customerFilter(
+  now: Temporal.Instant,
+  input: {
+    readonly q?: string | undefined;
+    readonly state: OperatorCustomerStateFilterRecord;
+    readonly changed: OperatorCustomerChangedFilterRecord;
+    readonly sort: OperatorCustomerSortRecord;
+  },
+  window: { readonly offset: number; readonly limit: number },
+): OperatorCustomerFilter {
+  const month = monthWindow(now);
+  return {
+    query: customerQuery(input.q),
+    state: input.state,
+    changed: input.changed,
+    sort: input.sort,
+    offset: window.offset,
+    limit: window.limit,
+    now,
+    endingBefore: now.toZonedDateTimeISO(KST).add({ days: operatorCustomerEndingDays }).toInstant(),
+    monthStart: month.start,
+    monthEnd: month.end,
+    changedSince: changedSince(now, input.changed),
+  };
+}
+
 export class BrowseOperatorCustomers {
   constructor(private readonly reader: OperatorCustomerReader, private readonly clock: Clock) {}
 
@@ -230,22 +258,12 @@ export class BrowseOperatorCustomers {
     readonly page: number;
   }): Effect.Effect<OperatorCustomerPageView, AccountDependencyUnavailable> {
     const now = this.clock.now();
-    const month = monthWindow(now);
     return Effect.tryPromise({
       try: async (): Promise<OperatorCustomerPageView> => {
-        const page = await this.reader.findPage({
-          query: customerQuery(input.q),
-          state: input.state,
-          changed: input.changed,
-          sort: input.sort,
+        const page = await this.reader.findPage(customerFilter(now, input, {
           offset: (input.page - 1) * operatorCustomerPageSize,
           limit: operatorCustomerPageSize,
-          now,
-          endingBefore: now.toZonedDateTimeISO(KST).add({ days: operatorCustomerEndingDays }).toInstant(),
-          monthStart: month.start,
-          monthEnd: month.end,
-          changedSince: changedSince(now, input.changed),
-        });
+        }));
         return {
           items: page.rows.map((row) => summary(row, page.histories.get(row.workspaceId), now)),
           total: page.total,
@@ -254,6 +272,18 @@ export class BrowseOperatorCustomers {
           asOf: now,
         };
       },
+      catch: (cause) => new AccountDependencyUnavailable(cause),
+    });
+  }
+
+  /**
+   * 목록 줄에 붙일 기록 조각이다. 목록과 같은 검색어 다듬기·같은 지금 시각 규칙으로 고객 집합을 만들고, 칩·최근 변경·정렬은 보지 않는다 —
+   * 화면이 지금 보이는 줄에 고객 번호로 붙이므로 어느 칩에서든 같은 조각이다. 걷은 검색어가 비면 빈 목록이다.
+   */
+  noteMatches(q: string, limit: number): Effect.Effect<readonly OperatorCustomerNoteMatchRow[], AccountDependencyUnavailable> {
+    const now = this.clock.now();
+    return Effect.tryPromise({
+      try: () => this.reader.findNoteMatches(customerFilter(now, { q, state: "all", changed: "all", sort: "number" }, { offset: 0, limit })),
       catch: (cause) => new AccountDependencyUnavailable(cause),
     });
   }

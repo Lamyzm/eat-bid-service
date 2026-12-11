@@ -14,6 +14,7 @@ from eatbid.monitoring.report_schedule import (
     POLL_OPEN_HOURS,
     POLL_OPEN_ISO_WEEKDAYS,
     POLL_OPEN_SCHEDULE,
+    WATCH_SCHEDULE,
 )
 from eatbid.monitoring.status_cluster import (
     DATABASE_VOLUME,
@@ -91,6 +92,25 @@ def test_정시_수집_계획_수는_manifest의_schedule과_같은_규칙으로
     assert range(first_hour, last_hour + 1) == POLL_OPEN_HOURS
     first_day, last_day = (int(part) for part in weekday.split("-"))
     assert range(first_day, last_day + 1) == POLL_OPEN_ISO_WEEKDAYS
+
+
+def test_감시_줄_계획_수는_manifest의_schedule과_같은_규칙으로_센다(
+    manifests: ManifestSet,
+) -> None:
+    """왜: 보고의 "줄 없음"은 "계획 − 기록"이다. 감시 주기를 바꾼 커밋이 상수를 놓치면 매 보고가 빈 회차를 지어낸다."""
+    watch = manifests.named("CronWorkflow", "eatbid-watch")
+    assert watch["spec"]["schedules"] == [WATCH_SCHEDULE]
+    assert WATCH_SCHEDULE.split()[0] == "1-59/2"
+
+
+def test_감시_줄_경보_기대는_운영에서_감시_예약이_켜진_뒤에만_있다(prod_manifests: ManifestSet) -> None:
+    """왜: 감시 줄은 `suspend: true`로 들이고, 첫 켜기는 suspend를 푸는 커밋 하나다(ADR 0115 결정 3, #636). 꺼진 동안
+    `watch-tick-gap` 같은 기대가 평가되면 회차가 없다는 이유로 25분마다 긴급 경보가 난다. 감시 기대를 더하는 커밋(#638)은
+    운영 manifest의 suspend를 함께 풀거나, 이 검사를 suspend 상태를 읽어 평가를 건너뛰는 꼴로 바꿔야 한다."""
+    watch = prod_manifests.named("CronWorkflow", "eatbid-watch")
+    if watch["spec"]["suspend"] is False:
+        return
+    assert [item.key for item in EXPECTATIONS if item.key.startswith("watch-")] == []
 
 
 def test_학습_맞춤_값_지연_기대의_회차_시각은_값_예약과_같다(

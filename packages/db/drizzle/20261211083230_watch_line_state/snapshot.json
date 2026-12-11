@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "ac1d1ee1-d521-42fe-bf56-025010d9ce1c",
+  "id": "6890c298-3272-470b-af4c-b32f7c8c0dc9",
   "prevIds": [
-    "64790ce3-3f83-4ea0-b6dc-320368fe4109"
+    "1879d575-e5a0-4c63-ae97-b920815d95fd"
   ],
   "ddl": [
     {
@@ -131,6 +131,24 @@
     {
       "isRlsEnabled": false,
       "name": "attempt_first_seen",
+      "entityType": "tables",
+      "schema": "ingest"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "attempt_watch_call",
+      "entityType": "tables",
+      "schema": "ingest"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "watch_control",
+      "entityType": "tables",
+      "schema": "ingest"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "watch_tick",
       "entityType": "tables",
       "schema": "ingest"
     },
@@ -382,6 +400,18 @@
     },
     {
       "isRlsEnabled": false,
+      "name": "operator_follow_up_change",
+      "entityType": "tables",
+      "schema": "app"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "operator_note",
+      "entityType": "tables",
+      "schema": "app"
+    },
+    {
+      "isRlsEnabled": false,
       "name": "operator_recent_firm",
       "entityType": "tables",
       "schema": "app"
@@ -545,24 +575,6 @@
     {
       "isRlsEnabled": false,
       "name": "value_model_score_target",
-      "entityType": "tables",
-      "schema": "mart"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "firm_directory",
-      "entityType": "tables",
-      "schema": "mart"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "firm_round_entry",
-      "entityType": "tables",
-      "schema": "mart"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "firm_round_item",
       "entityType": "tables",
       "schema": "mart"
     },
@@ -2327,6 +2339,366 @@
       "entityType": "columns",
       "schema": "ingest",
       "table": "attempt_first_seen"
+    },
+    {
+      "type": "varchar(64)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "source_system",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "attempt_watch_call"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "external_bid_id",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "attempt_watch_call"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "failed_count",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "attempt_watch_call"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "last_run_id",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "attempt_watch_call"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "last_observation_id",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "attempt_watch_call"
+    },
+    {
+      "type": "varchar(64)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "last_reason_code",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "attempt_watch_call"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "attempt_watch_call"
+    },
+    {
+      "type": "varchar(32)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "line",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_control"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "paused_at",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_control"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "paused_until",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_control"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "paused_by",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_control"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "pause_reason",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_control"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "backoff_since",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_control"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "acknowledged_at",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_control"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "acknowledged_by",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_control"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_control"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "watch_tick_tick_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "name": "tick_id",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "workflow_uid",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "type": "varchar(32)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "line",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "started_at",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "ended_at",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "type": "varchar(16)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "outcome",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "discovery_run_id",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "detail_run_id",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "new_count",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "source_calls",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "type": "varchar(32)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "failure_category",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "watch_tick"
     },
     {
       "type": "bigint",
@@ -6834,6 +7206,245 @@
       "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "operator_follow_up_change_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "name": "operator_follow_up_change_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "workspace_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "supplier_party_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "type": "date",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "next_contact_on",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "operator_note_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "changed_by_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "changed_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "operator_note_operator_note_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "name": "operator_note_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "workspace_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "supplier_party_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "varchar(16)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "channel",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "body",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "written_by_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "written_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "request_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "retracted_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "retracted_by_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
       "identity": null,
       "name": "principal_id",
       "entityType": "columns",
@@ -10003,396 +10614,6 @@
       "table": "value_model_score_target"
     },
     {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "build_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "supplier_party_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "entry_build_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "latest_label",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "last_opened_at",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "previous_label",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "previous_label_last_opened_at",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "main_area_code_value_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "main_area_basis_count",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "frequent_organization_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "recent_entry_count",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "recent_award_count",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "build_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "supplier_party_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "auction_attempt_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "auction_revision_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "organization_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "opened_at",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "award_method_code_value_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "numeric(6,3)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "floor_rate",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "numeric(9,4)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "base_relative_rate",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "varchar(16)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "outcome",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "numeric(9,4)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "floor_line_base_relative",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "winner_supplier_party_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "numeric(9,4)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "awarded_base_relative_rate",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "observed_roster_size",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "supplier_label",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "build_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_item"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "auction_attempt_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_item"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "item_code_value_id",
-      "entityType": "columns",
-      "schema": "mart",
-      "table": "firm_round_item"
-    },
-    {
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": true,
@@ -10897,6 +11118,34 @@
       "entityType": "indexes",
       "schema": "ingest",
       "table": "attempt_first_seen"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "line",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "ended_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "watch_tick_line_ended_idx",
+      "entityType": "indexes",
+      "schema": "ingest",
+      "table": "watch_tick"
     },
     {
       "nameExplicit": true,
@@ -11791,6 +12040,139 @@
       "nameExplicit": true,
       "columns": [
         {
+          "value": "workspace_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "operator_follow_up_change_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"workspace_id\" is not null",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "operator_follow_up_change_workspace_idx",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "supplier_party_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "operator_follow_up_change_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"supplier_party_id\" is not null",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "operator_follow_up_change_supplier_party_idx",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "request_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "operator_note_request_key",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "operator_note_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"workspace_id\" is not null",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "operator_note_workspace_idx",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "supplier_party_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "operator_note_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"supplier_party_id\" is not null",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "operator_note_supplier_party_idx",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
           "value": "principal_id",
           "isExpression": false,
           "asc": true,
@@ -12339,41 +12721,6 @@
       "entityType": "indexes",
       "schema": "mart",
       "table": "value_model_score_target"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "build_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "organization_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "opened_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "firm_round_entry_build_org_opened_idx",
-      "entityType": "indexes",
-      "schema": "mart",
-      "table": "firm_round_entry"
     },
     {
       "nameExplicit": true,
@@ -12930,6 +13277,74 @@
       "entityType": "fks",
       "schema": "ingest",
       "table": "attempt_first_seen"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "last_run_id"
+      ],
+      "schemaTo": "ingest",
+      "tableTo": "run",
+      "columnsTo": [
+        "run_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "attempt_watch_call_last_run_fkey",
+      "entityType": "fks",
+      "schema": "ingest",
+      "table": "attempt_watch_call"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "last_observation_id"
+      ],
+      "schemaTo": "ingest",
+      "tableTo": "raw_observation",
+      "columnsTo": [
+        "observation_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "attempt_watch_call_last_observation_fkey",
+      "entityType": "fks",
+      "schema": "ingest",
+      "table": "attempt_watch_call"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "discovery_run_id"
+      ],
+      "schemaTo": "ingest",
+      "tableTo": "run",
+      "columnsTo": [
+        "run_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "watch_tick_discovery_run_fkey",
+      "entityType": "fks",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "detail_run_id"
+      ],
+      "schemaTo": "ingest",
+      "tableTo": "run",
+      "columnsTo": [
+        "run_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "watch_tick_detail_run_fkey",
+      "entityType": "fks",
+      "schema": "ingest",
+      "table": "watch_tick"
     },
     {
       "nameExplicit": false,
@@ -14387,6 +14802,108 @@
       "table": "operator_grant"
     },
     {
+      "nameExplicit": true,
+      "columns": [
+        "workspace_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "workspace",
+      "columnsTo": [
+        "workspace_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "operator_follow_up_change_workspace_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "operator_note_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "operator_note",
+      "columnsTo": [
+        "operator_note_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "operator_follow_up_change_note_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "changed_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "operator_follow_up_change_changed_by_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "workspace_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "workspace",
+      "columnsTo": [
+        "workspace_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "operator_note_workspace_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "written_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "operator_note_written_by_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "retracted_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "operator_note_retracted_by_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
       "nameExplicit": false,
       "columns": [
         "principal_id"
@@ -15496,74 +16013,6 @@
     {
       "nameExplicit": false,
       "columns": [
-        "build_id"
-      ],
-      "schemaTo": "mart",
-      "tableTo": "build",
-      "columnsTo": [
-        "build_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "firm_directory_build_id_build_build_id_fkey",
-      "entityType": "fks",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        "entry_build_id"
-      ],
-      "schemaTo": "mart",
-      "tableTo": "build",
-      "columnsTo": [
-        "build_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "firm_directory_entry_build_fkey",
-      "entityType": "fks",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "build_id"
-      ],
-      "schemaTo": "mart",
-      "tableTo": "build",
-      "columnsTo": [
-        "build_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "firm_round_entry_build_id_build_build_id_fkey",
-      "entityType": "fks",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "build_id"
-      ],
-      "schemaTo": "mart",
-      "tableTo": "build",
-      "columnsTo": [
-        "build_id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "name": "firm_round_item_build_id_build_build_id_fkey",
-      "entityType": "fks",
-      "schema": "mart",
-      "table": "firm_round_item"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
         "violation_id"
       ],
       "schemaTo": "monitoring",
@@ -15665,6 +16114,17 @@
       "entityType": "pks",
       "schema": "ingest",
       "table": "attempt_first_seen"
+    },
+    {
+      "columns": [
+        "source_system",
+        "external_bid_id"
+      ],
+      "nameExplicit": true,
+      "name": "attempt_watch_call_pkey",
+      "entityType": "pks",
+      "schema": "ingest",
+      "table": "attempt_watch_call"
     },
     {
       "columns": [
@@ -15885,41 +16345,6 @@
     },
     {
       "columns": [
-        "build_id",
-        "supplier_party_id"
-      ],
-      "nameExplicit": true,
-      "name": "firm_directory_pkey",
-      "entityType": "pks",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "columns": [
-        "build_id",
-        "supplier_party_id",
-        "auction_attempt_id"
-      ],
-      "nameExplicit": true,
-      "name": "firm_round_entry_pkey",
-      "entityType": "pks",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "columns": [
-        "build_id",
-        "auction_attempt_id",
-        "item_code_value_id"
-      ],
-      "nameExplicit": true,
-      "name": "firm_round_item_pkey",
-      "entityType": "pks",
-      "schema": "mart",
-      "table": "firm_round_item"
-    },
-    {
-      "columns": [
         "environment",
         "observed_at"
       ],
@@ -16027,6 +16452,26 @@
       "name": "collection_source_pkey",
       "schema": "ingest",
       "table": "collection_source",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "line"
+      ],
+      "nameExplicit": false,
+      "name": "watch_control_pkey",
+      "schema": "ingest",
+      "table": "watch_control",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "tick_id"
+      ],
+      "nameExplicit": false,
+      "name": "watch_tick_pkey",
+      "schema": "ingest",
+      "table": "watch_tick",
       "entityType": "pks"
     },
     {
@@ -16377,6 +16822,26 @@
       "name": "operator_grant_pkey",
       "schema": "app",
       "table": "operator_grant",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "operator_follow_up_change_id"
+      ],
+      "nameExplicit": false,
+      "name": "operator_follow_up_change_pkey",
+      "schema": "app",
+      "table": "operator_follow_up_change",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "operator_note_id"
+      ],
+      "nameExplicit": false,
+      "name": "operator_note_pkey",
+      "schema": "app",
+      "table": "operator_note",
       "entityType": "pks"
     },
     {
@@ -16925,6 +17390,17 @@
       "table": "open_auction_snapshot"
     },
     {
+      "nameExplicit": true,
+      "columns": [
+        "workflow_uid"
+      ],
+      "nullsNotDistinct": false,
+      "name": "watch_tick_workflow_uid_key",
+      "schema": "ingest",
+      "table": "watch_tick",
+      "entityType": "uniques"
+    },
+    {
       "value": "\"status\" in ('planned', 'running', 'failed', 'validated', 'published')",
       "name": "run_status_allowed",
       "entityType": "checks",
@@ -17280,6 +17756,90 @@
       "entityType": "checks",
       "schema": "ingest",
       "table": "attempt_first_seen"
+    },
+    {
+      "value": "\"failed_count\" > 0",
+      "name": "attempt_watch_call_count_positive",
+      "entityType": "checks",
+      "schema": "ingest",
+      "table": "attempt_watch_call"
+    },
+    {
+      "value": "\"line\" in ('watch')",
+      "name": "watch_control_line_allowed",
+      "entityType": "checks",
+      "schema": "ingest",
+      "table": "watch_control"
+    },
+    {
+      "value": "(\"paused_until\" is null) = (\"paused_at\" is null) and (\"paused_until\" is null or (\"paused_by\" is not null and \"pause_reason\" is not null))",
+      "name": "watch_control_pause_complete",
+      "entityType": "checks",
+      "schema": "ingest",
+      "table": "watch_control"
+    },
+    {
+      "value": "\"paused_until\" is null or (\"paused_until\" > \"paused_at\" and \"paused_until\" <= \"paused_at\" + interval '2 hours')",
+      "name": "watch_control_pause_bounded",
+      "entityType": "checks",
+      "schema": "ingest",
+      "table": "watch_control"
+    },
+    {
+      "value": "(\"acknowledged_at\" is null) = (\"acknowledged_by\" is null)",
+      "name": "watch_control_ack_complete",
+      "entityType": "checks",
+      "schema": "ingest",
+      "table": "watch_control"
+    },
+    {
+      "value": "\"line\" in ('watch')",
+      "name": "watch_tick_line_allowed",
+      "entityType": "checks",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "value": "\"outcome\" in ('no-new', 'published', 'held', 'paused', 'failed')",
+      "name": "watch_tick_outcome_allowed",
+      "entityType": "checks",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "value": "\"ended_at\" >= \"started_at\"",
+      "name": "watch_tick_chronology",
+      "entityType": "checks",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "value": "\"new_count\" >= 0 and \"source_calls\" >= 0",
+      "name": "watch_tick_counts_nonnegative",
+      "entityType": "checks",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "value": "\"outcome\" not in ('held', 'paused') or (\"discovery_run_id\" is null and \"detail_run_id\" is null and \"source_calls\" = 0)",
+      "name": "watch_tick_idle_calls_nothing",
+      "entityType": "checks",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "value": "\"outcome\" <> 'published' or \"detail_run_id\" is not null",
+      "name": "watch_tick_published_has_detail_run",
+      "entityType": "checks",
+      "schema": "ingest",
+      "table": "watch_tick"
+    },
+    {
+      "value": "\"outcome\" = 'failed' or \"failure_category\" is null",
+      "name": "watch_tick_category_only_on_failure",
+      "entityType": "checks",
+      "schema": "ingest",
+      "table": "watch_tick"
     },
     {
       "value": "\"valid_from\" is not null or \"valid_to\" is not null",
@@ -17709,6 +18269,41 @@
       "table": "operator_grant"
     },
     {
+      "value": "(\"workspace_id\" is null) <> (\"supplier_party_id\" is null)",
+      "name": "operator_follow_up_change_one_target",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "value": "(\"workspace_id\" is null) <> (\"supplier_party_id\" is null)",
+      "name": "operator_note_one_target",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "value": "\"channel\" in ('phone', 'message', 'memo')",
+      "name": "operator_note_channel_known",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "value": "char_length(\"body\") between 1 and 1000",
+      "name": "operator_note_body_length",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "value": "(\"retracted_at\" is null) = (\"retracted_by_principal_id\" is null)",
+      "name": "operator_note_retraction_pair",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
       "value": "\"business_number\" ~ '^[0-9]{10}$'",
       "name": "registered_business_number_digits",
       "entityType": "checks",
@@ -17779,7 +18374,7 @@
       "table": "workspace_membership"
     },
     {
-      "value": "\"mart_name\" in ('org_round_summary', 'win_rate_distribution_monthly', 'open_auction_snapshot',\n        'learned_pick_model', 'learned_pick_value', 'value_model_score', 'firm_round_entry', 'firm_directory')",
+      "value": "\"mart_name\" in ('org_round_summary', 'win_rate_distribution_monthly', 'open_auction_snapshot',\n        'learned_pick_model', 'learned_pick_value', 'value_model_score')",
       "name": "mart_build_name_allowed",
       "entityType": "checks",
       "schema": "mart",
@@ -18204,48 +18799,6 @@
       "entityType": "checks",
       "schema": "mart",
       "table": "value_model_score_target"
-    },
-    {
-      "value": "(\"recent_entry_count\" is null or \"recent_entry_count\" >= 0)\n        and (\"recent_award_count\" is null or \"recent_award_count\" >= 0)\n        and (\"recent_award_count\" is null or \"recent_entry_count\" is null\n             or \"recent_award_count\" <= \"recent_entry_count\")",
-      "name": "firm_directory_recent_counts_nonnegative",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "value": "(\"previous_label\" is null) = (\"previous_label_last_opened_at\" is null)",
-      "name": "firm_directory_previous_label_has_time",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "firm_directory"
-    },
-    {
-      "value": "\"outcome\" in ('awarded', 'above_floor', 'below_floor', 'failed', 'unknown')",
-      "name": "firm_round_entry_outcome_allowed",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "value": "\"outcome\" <> 'awarded' or \"winner_supplier_party_id\" = \"supplier_party_id\"",
-      "name": "firm_round_entry_awarded_is_winner",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "value": "\"outcome\" <> 'failed' or \"winner_supplier_party_id\" is null",
-      "name": "firm_round_entry_failed_has_no_winner",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "firm_round_entry"
-    },
-    {
-      "value": "\"observed_roster_size\" > 0",
-      "name": "firm_round_entry_roster_size_positive",
-      "entityType": "checks",
-      "schema": "mart",
-      "table": "firm_round_entry"
     },
     {
       "value": "\"auctions_published_1h\" >= 0\n        and \"open_auctions_now\" >= 0\n        and \"backfill_windows_incomplete\" >= 0\n        and \"violations_open\" >= 0\n        and \"check_duration_ms\" >= 0",

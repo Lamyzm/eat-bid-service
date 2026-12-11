@@ -6,6 +6,7 @@ from hypothesis import strategies as st
 
 from eatbid.ingest.publication_repository import QuarantinedRecord
 from eatbid.pipeline.exclusion_scope import (
+    RECORD_MISSING_REASON,
     RECORD_SCOPED_REASONS,
     allowed_exclusions,
     record_scoped_reason_code,
@@ -243,3 +244,49 @@ def test_completeness가_음수_counts을_거부한다(kwargs: dict[str, object]
 
     with pytest.raises(ValueError):
         validate_completeness(**values)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("expected_count", "allowed"),
+    [(1, 1), (4, 1), (5, 1), (9, 1), (10, 2), (14, 2), (15, 3), (20, 3), (100, 3), (10_000, 3)],
+)
+def test_감시_모드_허용_수는_회차_실패_문턱과_같은_20퍼센트_하한_1_상한_3이다(
+    expected_count: int, allowed: int
+) -> None:
+    # ADR 0115 결정 3: 감시 회차는 상세 1~20건이라 1% 식이면 늘 1건이다. 넘으면 원천 전체 문제로 본다.
+    assert allowed_exclusions(expected_count, run_mode="watch") == allowed
+
+
+def test_감시_모드가_아니면_허용_수는_그대로_1퍼센트다() -> None:
+    assert allowed_exclusions(10, run_mode="poll-open") == 1
+    assert allowed_exclusions(10_000, run_mode="daily-reconcile") == 50
+
+
+def test_감시_회차는_상세_10건에_404_둘을_빼고_발행한다() -> None:
+    report = validate_completeness(
+        **_기본값(
+            request_counts=((10, 10),),
+            expected_count=10,
+            normalized=8,
+            quarantined=_격리(1, 2, reason=RECORD_MISSING_REASON),
+            run_mode="watch",
+        )  # type: ignore[arg-type]
+    )
+
+    assert report.publishable is True
+    assert {item.reason_code for item in report.exclusions} == {"SOURCE_RECORD_MISSING"}
+
+
+def test_감시_회차라도_상세_4건에_404_둘이면_원천_전체_문제로_막는다() -> None:
+    report = validate_completeness(
+        **_기본값(
+            request_counts=((4, 4),),
+            expected_count=4,
+            normalized=2,
+            quarantined=_격리(1, 2, reason=RECORD_MISSING_REASON),
+            run_mode="watch",
+        )  # type: ignore[arg-type]
+    )
+
+    assert report.publishable is False
+    assert WindowDefect.EXCLUSION_CAP_EXCEEDED in report.window_defects

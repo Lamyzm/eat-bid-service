@@ -22,12 +22,17 @@ import {
   passStateLabel
 } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import type { TodayExtension } from '../utils/extension-plan';
+import type { NoteSnippet } from '../utils/note-match';
 import { RowExtendCell } from './row-extend-cell';
 
 interface CustomerTableProps {
   readonly items: readonly OperatorCustomerSummary[];
   readonly nameOf: (customer: OperatorCustomerSummary) => string;
   readonly extendedOf: (customer: OperatorCustomerSummary) => TodayExtension | null;
+  /** 검색어가 연락 기록 글로만 걸린 줄의 머리(`연락 기록 12-03 · `)와 조각이다. 다른 칸으로 걸렸거나 검색어가 없으면 null이다. */
+  readonly matchOf: (
+    customer: OperatorCustomerSummary
+  ) => { readonly head: string; readonly snippet: NoteSnippet } | null;
   readonly selected: ReadonlySet<string>;
   readonly onSelect: (workspaceId: string, checked: boolean) => void;
   readonly onSelectPage: (checked: boolean) => void;
@@ -52,7 +57,8 @@ function BusinessCell({ customer }: { readonly customer: OperatorCustomerSummary
 }
 
 export function CustomerTable(props: CustomerTableProps) {
-  const { items, nameOf, extendedOf, selected, onSelect, onSelectPage, today, now } = props;
+  const { items, nameOf, extendedOf, matchOf, selected, onSelect, onSelectPage, today, now } =
+    props;
   const pickedOnPage = items.filter((customer) => selected.has(customer.workspaceId)).length;
   // 이 화면에서 새 고객에서 뺀 줄과 그 시각이다. 다시 읽은 줄은 새 고객이 아니지만 누른 자리에 `확인함`을 남긴다(admin-area §5).
   const [dismissed, setDismissed] = useState<ReadonlyMap<string, string>>(new Map());
@@ -99,6 +105,7 @@ export function CustomerTable(props: CustomerTableProps) {
           const name = nameOf(customer);
           const state = passStateLabel(customer.pass.state, customer.isNew);
           const extended = extendedOf(customer);
+          const match = matchOf(customer);
           return (
             <TableRow
               key={customer.workspaceId}
@@ -129,6 +136,16 @@ export function CustomerTable(props: CustomerTableProps) {
                 </Link>
                 {customer.payerName === null ? null : (
                   <span className='block text-label text-ink-3'>입금자 {customer.payerName}</span>
+                )}
+                {match === null ? null : (
+                  // 조각이 길어도 고객 칸을 넓혀 옆 칸을 밀어내지 않게, 줄을 접어 고객 이름 폭 안에서 두 줄로 보인다.
+                  <span className='block max-w-72 text-label break-keep whitespace-normal text-ink-3'>
+                    {match.head}
+                    {match.snippet.before}
+                    {/* 왜 걸렸는지 한눈에 보이게 걸린 말만 진하게 한다. 색만으로 전하지 않도록 굵기를 쓴다. */}
+                    <mark className='bg-transparent font-bold text-ink-2'>{match.snippet.hit}</mark>
+                    {match.snippet.after}
+                  </span>
                 )}
               </TableCell>
               <TableCell className='px-3 text-label text-ink-3'>

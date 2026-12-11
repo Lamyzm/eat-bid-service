@@ -30,6 +30,7 @@ CRON_IMPACTS: Mapping[str, str] = {
     "eatbid-learned-pick-values": "학습 맞춤 값이 이번 회차 공고를 반영하지 못했습니다. 새로 올라온 공고는 지금 계산식 값을 받습니다",
     "eatbid-learned-pick-train": "이번 달 학습 맞춤 모형을 만들지 못했습니다. 이번 달 개찰 공고는 학습 맞춤 값 없이 지금 계산식 값을 받습니다",
     "eatbid-value-check-replay": "운영자가 넣은 확인 대상 업체의 성적이 이번에 계산되지 않았습니다. 다음 회차가 다시 집습니다",
+    "eatbid-watch": "이번 2분 감시 회차가 새 공고를 가져오지 못했습니다. 다음 감시 회차나 정시 수집이 다시 부릅니다",
 }
 
 
