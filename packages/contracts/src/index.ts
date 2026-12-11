@@ -53,6 +53,7 @@ export {
   type ListCodesMeta,
   type ListCodesV1Response,
 } from "./api/v1/code-schemes";
+export * from "./api/v1/directory";
 export * from "./api/v1/eligibility-areas";
 export * from "./api/v1/extension";
 export * from "./api/v1/me";

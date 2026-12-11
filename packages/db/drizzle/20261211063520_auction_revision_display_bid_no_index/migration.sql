@@ -1,0 +1,1 @@
+CREATE INDEX "auction_revision_display_bid_no_idx" ON "core"."auction_revision" ("display_bid_no" text_pattern_ops);

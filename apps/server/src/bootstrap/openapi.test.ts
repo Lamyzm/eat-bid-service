@@ -45,6 +45,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/code-schemes/{scheme}/codes",
       // 참가제한지역 선택 목록과 저장 전 미리보기다. `listCodes`가 활성 release 없는 체계를 404로 답하고
       // 라벨을 필수로 요구해 이 축을 실을 수 없어서 별도 resource로 열렸다(ADR 0048 결정 8).
+      "/api/v1/directory",
       "/api/v1/eligibility-areas",
       "/api/v1/eligibility-areas/coverage",
       // 브라우저 확장이 자기 버전을 서버의 최소 버전과 맞춰 본다(#488). 로그인 없이 부르는 판정이라 `me` 밖이다.
@@ -215,6 +216,7 @@ describe("canonical OpenAPI 산출물", () => {
         "revokeMyBusiness",
         "revokeOperatorCustomerBusiness",
         "saveMyFilterCombination",
+        "searchDirectory",
         "searchOperatorFirms",
         "setMyBusinessLocation",
         "setOperatorBusinessAreas",

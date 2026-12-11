@@ -2,6 +2,7 @@
 import { healthOperationRegistry } from "../operations/health";
 import { auctionV1OperationRegistry } from "./v1/auctions/operations";
 import { codeSchemeV1OperationRegistry } from "./v1/code-schemes/operations";
+import { directoryV1OperationRegistry } from "./v1/directory/operations";
 import { eligibilityAreaV1OperationRegistry } from "./v1/eligibility-areas/operations";
 import { extensionV1OperationRegistry } from "./v1/extension/compatibility.operations";
 import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
@@ -37,6 +38,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...auctionV1OperationRegistry,
   ...codeSchemeV1OperationRegistry,
   ...eligibilityAreaV1OperationRegistry,
+  // 머리 검색(#321)이다. 학교·지역·공고번호를 한 연산으로 찾으며 로그인 게이트만 지난다.
+  ...directoryV1OperationRegistry,
   // 상세 분석 조회다. 기관 점과 비교군을 한 응답으로 내며 유료 인가가 붙는다(EAT-216).
   ...analysisV1OperationRegistry,
   // 하한선 자리(PDR-0009)다. 같은 `analysis` resource의 시장 조회이며 로그인 게이트를 공유한다.

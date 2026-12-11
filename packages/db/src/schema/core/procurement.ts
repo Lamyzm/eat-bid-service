@@ -96,6 +96,10 @@ export const auctionRevision = coreSchema.table(
       table.observationId.desc().nullsFirst(),
       table.auctionRevisionId.desc().nullsFirst(),
     ),
+    // 머리 검색의 공고번호 찾기 경로다(#321). 사장님이 eaT에서 복사한 번호(끝자리까지)나 앞부분을 붙여 넣으면 그 번호의 회차를 찾는다.
+    // `text_pattern_ops`라야 DB 정렬 규칙(en_US)과 무관하게 앞부분 `like 'E…-%'`가 색인 범위 하나가 된다. 없으면 개정본 표 전체(1.1GB)를
+    // 순차로 읽는다(운영 2026-12-11, warm 0.19초·cold 수 초). 번호는 표시값이라 이 색인을 조인 키로 쓰지 않는다(AGENTS 2).
+    index("auction_revision_display_bid_no_idx").on(table.displayBidNo.op("text_pattern_ops")),
   ],
 );
 

@@ -25,7 +25,9 @@ import { DrizzleFilterCombinationRepository } from "../../modules/account/infras
 import type { OpenAuctionFilterCountsReader } from "../../modules/procurement/application/count-open-auctions-for-filters";
 import { DrizzleOpenAuctionFilterCountsReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-open-auction-filter-counts-reader";
 import type { EligibilityAreaReader } from "../../modules/procurement/application/eligibility-area-reader";
+import type { DirectoryReader } from "../../modules/procurement/application/directory-reader";
 import { DrizzleEligibilityAreaReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-eligibility-area-reader";
+import { DrizzleDirectoryReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-directory-reader";
 import { DrizzleOwnBidReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-own-bid-reader";
 import { DrizzleMarketRoundReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-market-round-reader";
 import { DrizzleMorningHabitReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-morning-habit-reader";
@@ -98,6 +100,7 @@ import {
   DATABASE_CONNECTION,
   DATABASE_READINESS,
   ELIGIBILITY_AREA_READER,
+  DIRECTORY_READER,
   OPEN_AUCTION_READER,
   FILTER_COMBINATION_REPOSITORY,
   OPEN_AUCTION_FILTER_COUNTS_READER,
@@ -156,6 +159,7 @@ export interface DatabaseModuleOverrides {
   readonly seatAssignmentStore?: SeatAssignmentStore;
   readonly openAuctionFilterCountsReader?: OpenAuctionFilterCountsReader;
   readonly eligibilityAreaReader?: EligibilityAreaReader;
+  readonly directoryReader?: DirectoryReader;
   readonly auctionReader?: AuctionReader;
   readonly auctionRosterReader?: AuctionRosterReader;
   readonly openAuctionReader?: OpenAuctionReader;
@@ -372,6 +376,12 @@ export class DatabaseModule {
           overrides.eligibilityAreaReader ?? new DrizzleEligibilityAreaReader(connection.database),
       },
       {
+        provide: DIRECTORY_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): DirectoryReader =>
+          overrides.directoryReader ?? new DrizzleDirectoryReader(connection.database),
+      },
+      {
         provide: FILTER_COMBINATION_REPOSITORY,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): FilterCombinationRepository =>
@@ -510,6 +520,7 @@ export class DatabaseModule {
   NUMBER_LINK_STORE,
         OPEN_AUCTION_FILTER_COUNTS_READER,
         ELIGIBILITY_AREA_READER,
+        DIRECTORY_READER,
         DATABASE_READINESS,
         UNIT_OF_WORK,
         READ_SNAPSHOT,

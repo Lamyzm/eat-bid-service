@@ -18,6 +18,7 @@ import type { AuctionReader } from "./modules/procurement/application/auction-re
 import type { AuctionRosterReader } from "./modules/procurement/application/auction-roster-reader";
 import type { OpenAuctionReader } from "./modules/procurement/application/open-auction-reader";
 import type { EligibilityAreaReader } from "./modules/procurement/application/eligibility-area-reader";
+import type { DirectoryReader } from "./modules/procurement/application/directory-reader";
 import type { AnalysisTimeSeriesReader } from "./modules/procurement/application/analysis-time-series-reader";
 import type { CodeReader } from "./modules/reference/application/code-reader";
 import type { AccountRepository } from "./modules/account/application/account-repository";
@@ -64,6 +65,7 @@ export class AppModule {
           auctionRosterReader: runtime.auctionRosterReader,
           openAuctionReader: runtime.openAuctionReader,
           eligibilityAreaReader: runtime.eligibilityAreaReader,
+          directoryReader: runtime.directoryReader,
           analysisTimeSeriesReader: runtime.analysisTimeSeriesReader,
           codeReader: runtime.codeReader,
           accountRepository: runtime.accountRepository,
@@ -108,6 +110,7 @@ export interface AppModuleRuntime {
   readonly auctionRosterReader?: AuctionRosterReader;
   readonly openAuctionReader?: OpenAuctionReader;
   readonly eligibilityAreaReader?: EligibilityAreaReader;
+  readonly directoryReader?: DirectoryReader;
   readonly analysisTimeSeriesReader?: AnalysisTimeSeriesReader;
   readonly codeReader?: CodeReader;
   readonly accountRepository?: AccountRepository;

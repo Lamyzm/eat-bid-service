@@ -13,9 +13,16 @@ function gateOperatorMenu(menu: React.ReactNode) {
 }
 
 /** 세션을 읽는 계정 자리는 자기 Suspense 안에 있어 shell의 static 부분을 dynamic 경계로 끌어들이지 않는다(ADR 0028 2항). */
-export function AccountShell({ children }: { readonly children: React.ReactNode }) {
+export function AccountShell({
+  children,
+  search
+}: {
+  readonly children: React.ReactNode;
+  /** 머리 검색 자리다. 로그인·첫 설정 화면은 찾을 것이 없어 넣지 않고, 업무 화면 layout만 넣는다(#321). */
+  readonly search?: React.ReactNode;
+}) {
   return (
-    <ApplicationShell account={<AccountHubSlot />} operatorGate={gateOperatorMenu}>
+    <ApplicationShell account={<AccountHubSlot />} search={search} operatorGate={gateOperatorMenu}>
       {children}
     </ApplicationShell>
   );

@@ -26,6 +26,7 @@ import { DrizzleAuctionLedgerReader } from "../../src/modules/procurement/infras
 import { DrizzleAuctionReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-auction-reader";
 import { DrizzleAuctionRosterReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-auction-roster-reader";
 import { DrizzleBidReviewReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-bid-review-reader";
+import { DrizzleDirectoryReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-directory-reader";
 import { DrizzleEligibilityAreaReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-eligibility-area-reader";
 import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
 import { DrizzleItemCellReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
@@ -340,6 +341,22 @@ export const planScenarios: readonly PlanScenario[] = [
         windowStart: samples.anchor.subtract({ hours: 24 * 90 }),
         codeValueIds: [samples.eligibilityAreaCodeValueId],
       });
+    },
+  },
+  {
+    reader: procurement("drizzle-directory-reader.ts"),
+    name: "머리 검색(학교 이름·열린 공고·지역 회차 수·공고번호)",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleDirectoryReader(database);
+      await reader.organizationNames();
+      await reader.openAuctions(samples.anchor);
+      const roundSummaryBuildId = await reader.activeRoundSummaryBuildId();
+      if (roundSummaryBuildId !== null) {
+        await reader.areaAuctionCounts({ roundSummaryBuildId, floorRate: floorRateOf(samples), ...windowBefore(samples, 365) });
+      }
+      // 사장님이 eaT에서 복사한 번호 끝까지와 앞부분 둘 다 화면이 보내는 모양이다.
+      await reader.auctionsByBidNumber({ kind: "exact", displayBidNo: "E2026123456-00" }, 10);
+      await reader.auctionsByBidNumber({ kind: "prefix", displayBidNoPrefix: "E2026123456" }, 10);
     },
   },
   {
