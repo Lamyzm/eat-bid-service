@@ -1,0 +1,42 @@
+/**
+ * @module 책임: 사이드 패널이 쓰는 DOM 부품(요소·단추·바깥 열기 표지·표지 판)을 만든다. 패널 상태와 글은 모르고 꼴만 소유한다.
+ */
+export type Children = (Node | string | null)[];
+
+export function element<Tag extends keyof HTMLElementTagNameMap>(
+  document: Document,
+  tag: Tag,
+  attributes: { readonly className?: string; readonly testId?: string } = {},
+  children: Children = [],
+): HTMLElementTagNameMap[Tag] {
+  const node = document.createElement(tag);
+  if (attributes.className !== undefined) node.className = attributes.className;
+  if (attributes.testId !== undefined) node.dataset.testid = attributes.testId;
+  node.append(...children.filter((child): child is Node | string => child !== null));
+  return node;
+}
+
+export function button(document: Document, children: Children, onClick: () => void, className: string, testId?: string): HTMLButtonElement {
+  const node = element(document, 'button', { className: `btn ${className}`, ...(testId === undefined ? {} : { testId }) }, children);
+  node.type = 'button';
+  node.addEventListener('click', onClick);
+  return node;
+}
+
+/** 패널을 떠나 사이트를 여는 단추의 바깥 열기 표지다. 그 자리에서 끝나는 동작으로 읽히지 않게 한다. */
+export function outIcon(document: Document): SVGElement {
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('width', '18');
+  icon.setAttribute('height', '18');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.setAttribute('class', 'out');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M14 5h5v5M19 5l-8 8M18 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4');
+  icon.append(path);
+  return icon;
+}
+
+export function card(document: Document, children: Children): HTMLElement {
+  return element(document, 'div', { className: 'empty' }, children);
+}

@@ -52,6 +52,8 @@ export interface OperatorCustomerRow {
   readonly sameNumberBusinessCount: number;
   // 대조가 안 됐거나 둘로 갈렸거나 같은 번호가 다른 고객에도 있는 사업장 수다. 이용권 상태와 묶어 `값 못 받는 사업장`이 된다.
   readonly blockedBusinessCount: number;
+  // 새 고객 판정(`new-customer-sql.ts`)이다. `새 고객` 칩과 같은 SQL이라 줄 표지와 칩 수가 갈리지 않는다.
+  readonly isNew: boolean;
   readonly monthBidCount: number;
 }
 

@@ -1,5 +1,5 @@
 /**
- * @module 책임: 우리 Server의 공개 operation 다섯(확장 버전 판정, 세션, 등록 사업장 목록, 사업장 공고 값, 사업장 eaT 관측 남기기)을 사이트 로그인
+ * @module 책임: 우리 Server의 공개 operation 여섯(확장 버전 판정, 세션, 등록 사업장 목록, 사업장 공고 값, 이용권 기간, 사업장 eaT 관측 남기기)을 사이트 로그인
  * 쿠키로 부르고, 상태 번호와 본문을 그대로 돌려주는 background 칸의 전송을 소유한다. 본문 해석은 judge가 한다.
  *
  * 로그인은 사이트 세션을 그대로 쓴다(ADR 0032 §1, #270). 확장은 manifest의 host 권한으로 사이트 origin에 요청하고, 브라우저가 그
@@ -11,6 +11,7 @@ import {
   meV1Operations,
   myBusinessBidValueV1Operations,
   myBusinessEatObservationV1Operations,
+  myReadinessV1Operations,
   type RecordBusinessEatObservationCommand,
 } from '@eatbid/contracts/api/v1/me';
 import { sessionV1Operations } from '@eatbid/contracts/api/v1/session';
@@ -27,6 +28,7 @@ export interface ServerClient {
   session(): Promise<ServerResult>;
   businesses(): Promise<ServerResult>;
   bidValue(businessId: string, bidNo: string): Promise<ServerResult>;
+  readiness(): Promise<ServerResult>;
   recordEatObservation(businessId: string, observation: RecordBusinessEatObservationCommand): Promise<ServerResult>;
 }
 
@@ -69,6 +71,8 @@ export function createServerClient(siteOrigin: string, fetchImpl: Fetch, extensi
       path: { businessId },
       query: { bidNo, include: 'business-value' },
     })),
+    // 이용권 없음과 만료를 가르고 만료 7일 안 칩을 붙일 기간이다(#383). 옛 server의 404는 패널이 모름으로 읽는다.
+    readiness: () => send(myReadinessV1Operations.getMyReadiness.buildPath({ path: undefined })),
     recordEatObservation: (businessId, observation) => send(
       myBusinessEatObservationV1Operations.recordMyBusinessEatObservation.buildPath({ path: { businessId }, query: undefined }),
       observation,

@@ -60,11 +60,12 @@ function isLarge(relation: string | null, thresholds: PlanThresholds): relation 
  * B-tree는 앞 열 조건이 있어야 범위를 좁힌다. 둘째 열에만 조건이 있으면 PostgreSQL은 그 조건을 Index Cond로 적으면서도 색인
  * 전체를 읽는다 — 2026-12-08 장부 32초가 이 모양이었다(`auction_revision_attempt_pair_key`의 둘째 열 attempt로 찾기, #338).
  * planner 예상 행은 작게 나와 행 수로는 안 보이므로 조건 글자에서 앞 열을 찾는다. Index Cond는 색인 열을 왼쪽에 `(별칭.열 연산자`로 쓴다(VERBOSE).
+ * text_pattern_ops 색인의 앞부분 찾기는 `~>=~`·`~<~` 범위 연산자로 적히므로 그것도 앞 열 조건이다(#321 공고번호 앞부분 찾기).
  */
 function constrainsLeadingColumn(indexCond: string | undefined, leading: string | null): boolean {
   if (leading === null) return true;
   if (indexCond === undefined) return false;
-  return new RegExp(String.raw`\((?:[a-z_][a-z0-9_]*\.)?${leading} (=|<|>|<=|>=|~~|IS)`).test(indexCond);
+  return new RegExp(String.raw`\((?:[a-z_][a-z0-9_]*\.)?${leading} (=|<|>|<=|>=|~~|~>=~|~<~|~<=~|~>~|IS)`).test(indexCond);
 }
 
 /** 실제로 훑는 물리 표(크기 판정용)와 그 부모(열쇠용). */

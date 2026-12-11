@@ -1,6 +1,6 @@
 /**
  * @module 책임: 등록 사업장 하나가 공고 하나에 받을 값 한 칸(학습 맞춤 → 이번 달 맞춤 → 전국 규칙, 또는 값을 못 내는 까닭)을 고르는
- * 순서와 그 칸이 화면 장부에 남길 줄을 소유한다(#533, ADR 0076 결정 6, ADR 0089 결정 1·4).
+ * 순서와 그 칸이 화면 장부에 남길 줄을 소유한다(#533, #747, ADR 0076 결정 6, ADR 0089 결정 1·4·7).
  *
  * 넣을 공고 화면과 확장 패널이 이 한 곳의 결과를 그대로 그린다. 두 화면이 순서를 따로 가지면 같은 사업장이 같은 공고에서 다른 값을
  * 보고, 어느 값을 넣어야 할지 모른다(#530에서 실제로 갈렸다). 값 자체는 고르지 않는다 — 학습 칸·집 안 조율 값·규칙 자리는 이미 있는
@@ -59,15 +59,19 @@ const RULE_REASON: Record<BidPositionNotApplicableReason, "not-computed" | "not-
 
 /**
  * 순서가 결정이다.
+ * 0. eatbid는 하한 90% 공고에만 값을 낸다. 하한율을 관측했는데 90%가 아니면(지금은 88%) 이용권·기초금액과 상관없이 드리지 않는
+ *    값이다(ADR 0089 결정 1·7). 전국 규칙 표의 88% 칸은 복기의 "이 값이었다면"용이라 고객 값으로 내지 않는다(#747) — 이 줄이
+ *    없으면 4번이 88% 공고에 규칙 값을 냈다.
  * 1. 기초금액이 없으면 어느 방법도 금액을 만들 수 없다 — 이용권과 무관하게 기다리면 오는 값이다.
  * 2. 금액은 이용권이 있는 계정에만 나간다(ADR 0089 결정 1). 판정 실패(`unavailable`)는 이용권 없음이라 말하지 않는다 — 거짓이다.
- * 3. 하한 90% 공고는 학습 업체면 학습 값, 없으면 그 업체의 이번 달 맞춤 한 장이다. 학습 업체가 아닌 사업장은 집 안 조율 맞춤이다.
- * 4. 그래도 없으면(기록이 맞춤 문턱 아래, 원본 업체와 아직 안 이어진 번호, 하한 88%) 전국 규칙의 등록 순서 자리다(#497). 규칙은
+ * 3. 학습 업체면 학습 값, 없으면 그 업체의 이번 달 맞춤 한 장이다. 학습 업체가 아닌 사업장은 집 안 조율 맞춤이다.
+ * 4. 그래도 없으면(기록이 맞춤 문턱 아래, 원본 업체와 아직 안 이어진 번호, 하한율 미관측) 전국 규칙의 등록 순서 자리다(#497). 규칙은
  *    업체를 보지 않으므로 기록 없는 업체도 받는다 — 업체 연결 여부로 값을 닫지 않는다(#533 ④).
  */
 export function businessValueFor(input: BusinessValueInput): BusinessValueRecord {
   const { auction, business, access, learned } = input;
   const { baseAmount, floorRate } = auction;
+  if (floorRate !== null && floorRate !== LEARNED_PICK_FLOOR_RATE) return { kind: "not-offered" };
   if (baseAmount === null) return { kind: "not-computed" };
   if (access === null || access.kind !== "granted") {
     return access !== null && (access.reason === "no-seat" || access.reason === "other-workspace")

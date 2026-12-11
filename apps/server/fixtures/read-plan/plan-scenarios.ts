@@ -11,6 +11,7 @@ import { bidRate, canonicalDecimal, Temporal } from "@eatbid/domain";
 import type { UnitOfWork } from "../../src/platform/database/unit-of-work";
 import { DrizzleAccountRepository } from "../../src/modules/account/infrastructure/drizzle/drizzle-account-repository";
 import { DrizzleOperatorCustomerReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-customer-reader";
+import { DrizzleReadinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-readiness-reader";
 import { DrizzleOperatorGrantReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-grant-reader";
 import { DrizzleRegisteredBusinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import { DrizzleSeatAssignmentStore } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
@@ -25,6 +26,7 @@ import { DrizzleAuctionLedgerReader } from "../../src/modules/procurement/infras
 import { DrizzleAuctionReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-auction-reader";
 import { DrizzleAuctionRosterReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-auction-roster-reader";
 import { DrizzleBidReviewReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-bid-review-reader";
+import { DrizzleDirectoryReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-directory-reader";
 import { DrizzleEligibilityAreaReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-eligibility-area-reader";
 import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
 import { DrizzleItemCellReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
@@ -342,6 +344,22 @@ export const planScenarios: readonly PlanScenario[] = [
     },
   },
   {
+    reader: procurement("drizzle-directory-reader.ts"),
+    name: "머리 검색(학교 이름·열린 공고·지역 회차 수·공고번호)",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleDirectoryReader(database);
+      await reader.organizationNames();
+      await reader.openAuctions(samples.anchor);
+      const roundSummaryBuildId = await reader.activeRoundSummaryBuildId();
+      if (roundSummaryBuildId !== null) {
+        await reader.areaAuctionCounts({ roundSummaryBuildId, floorRate: floorRateOf(samples), ...windowBefore(samples, 365) });
+      }
+      // 사장님이 eaT에서 복사한 번호 끝까지와 앞부분 둘 다 화면이 보내는 모양이다.
+      await reader.auctionsByBidNumber({ kind: "exact", displayBidNo: "E2026123456-00" }, 10);
+      await reader.auctionsByBidNumber({ kind: "prefix", displayBidNoPrefix: "E2026123456" }, 10);
+    },
+  },
+  {
     reader: procurement("drizzle-learned-pick-reader.ts"),
     name: "학습 값",
     run: ({ database, samples }) =>
@@ -424,6 +442,11 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.findPage({ ...page, query: { text: "축산", businessNumberPrefix: null } });
       await reader.findOne(samples.workspaceId, month);
     },
+  },
+  {
+    reader: "apps/server/src/modules/account/infrastructure/drizzle/drizzle-readiness-reader.ts",
+    name: "내 준비 상태(사업장 첫 eaT 관측·이용권 기간)",
+    run: ({ database, samples }) => new DrizzleReadinessReader(database).read(samples.workspaceId),
   },
   {
     reader: "apps/server/src/modules/operations/infrastructure/drizzle/drizzle-collection-monitor-reader.ts",

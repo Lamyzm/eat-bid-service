@@ -62,6 +62,16 @@ describe("계획 판정(plan-findings)", () => {
     expect(keys(root)).toEqual([]);
   });
 
+  test("text_pattern_ops 범위 연산자로 앞 열을 좁히면 통과한다(공고번호 앞부분 찾기)", () => {
+    const root = node("Index Scan", {
+      Schema: "core",
+      "Relation Name": "auction_revision",
+      "Index Name": "auction_revision_display_bid_no_idx",
+      "Index Cond": "((revision.display_bid_no ~>=~ $1) AND (revision.display_bid_no ~<~ $2))",
+    });
+    expect(keys(root)).toEqual([]);
+  });
+
   test("Bitmap Index Scan은 위 Bitmap Heap Scan의 표로 판정한다", () => {
     const root = node("Bitmap Heap Scan", {
       Schema: "core",

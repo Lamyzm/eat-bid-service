@@ -1,10 +1,14 @@
 /**
- * @module 책임: 사이드 패널 한 장(업체 이름 → eatbid 값 판 → 금액 칸에 넣기 → 계정 줄)의 DOM을 그리는 panel 칸의 화면을 소유한다.
- * 무엇을 보일지는 judge의 `PanelView`가 정하고, 여기서는 그 값을 #318 B안 시안(업체 24px·값 32px)대로 그리기만 한다.
+ * @module 책임: 사이드 패널 한 장(업체 이름과 로그인 계정 → eatbid 값 판이나 상태 표지 → 금액 칸에 넣기 → 사이트에서 로그아웃)의 DOM을
+ * 그리는 panel 칸의 화면을 소유한다. 무엇을 보일지는 judge의 `PanelView`가, 상태의 글은 상태 사전(`@eatbid/state-words`)이 정하고, 여기서는
+ * 그 글을 #318 B안·#383 시안 ⑩ 자리(업체 24px·값 32px)에 그리기만 한다.
  */
+import { CUSTOMER_STATES, customerStateCopy, type HelpAnchor } from '@eatbid/state-words';
+
 import type { FillResult } from '../judge/amount-fill';
-import { formatBusinessNumber } from '../judge/eat-page';
-import { formatWon, type FillOrder, type NoValueReason, type PanelBody, type PanelView, type UpdateProgress } from '../judge/panel-view';
+import { formatWon, type FillOrder, type PanelBody, type PanelView, type UpdateProgress } from '../judge/panel-view';
+import { button, card, element, outIcon, type Children } from './dom';
+import { actionLabel, noValueCopy, passEnding, stateCard } from './state-card';
 
 /** 패널이 바깥에 부탁하는 일이다. 크롬 API는 진입점이 넘기고 panel 칸은 모른다. */
 export interface PanelActions {
@@ -18,28 +22,8 @@ export interface PanelActions {
   copy(text: string): void;
   /** 서버가 이 버전을 막았을 때 새 버전을 받아 달라고 한다(#488). */
   update(): void;
-}
-
-type Children = (Node | string | null)[];
-
-function element<Tag extends keyof HTMLElementTagNameMap>(
-  document: Document,
-  tag: Tag,
-  attributes: { readonly className?: string; readonly testId?: string } = {},
-  children: Children = [],
-): HTMLElementTagNameMap[Tag] {
-  const node = document.createElement(tag);
-  if (attributes.className !== undefined) node.className = attributes.className;
-  if (attributes.testId !== undefined) node.dataset.testid = attributes.testId;
-  node.append(...children.filter((child): child is Node | string => child !== null));
-  return node;
-}
-
-function button(document: Document, children: Children, onClick: () => void, className: string, testId?: string): HTMLButtonElement {
-  const node = element(document, 'button', { className: `btn ${className}`, ...(testId === undefined ? {} : { testId }) }, children);
-  node.type = 'button';
-  node.addEventListener('click', onClick);
-  return node;
+  /** 그 표지의 공개 도움말 글을 사이트에서 연다(ADR 0096 결정 3). */
+  openHelp(anchor: HelpAnchor): void;
 }
 
 /**
@@ -61,31 +45,6 @@ function firmHead(document: Document, view: PanelView): HTMLElement | null {
   // 두 줄을 넘는 상호는 말줄임한다. 전체 이름은 title로 남긴다.
   name.title = view.firmName;
   return name;
-}
-
-/** 꺼졌을 때만 보이는 주의 줄이다. 정상일 때는 로그인 칩을 두지 않는다(#281 지적 ②). */
-function warn(document: Document, text: string, testId: string): HTMLElement {
-  const node = element(document, 'p', { className: 'warn', testId }, [text]);
-  node.setAttribute('role', 'status');
-  return node;
-}
-
-/** 패널을 떠나 사이트를 여는 단추의 바깥 열기 표지다. 그 자리에서 끝나는 동작으로 읽히지 않게 한다. */
-function outIcon(document: Document): SVGElement {
-  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  icon.setAttribute('viewBox', '0 0 24 24');
-  icon.setAttribute('width', '18');
-  icon.setAttribute('height', '18');
-  icon.setAttribute('aria-hidden', 'true');
-  icon.setAttribute('class', 'out');
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', 'M14 5h5v5M19 5l-8 8M18 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4');
-  icon.append(path);
-  return icon;
-}
-
-function card(document: Document, children: Children): HTMLElement {
-  return element(document, 'div', { className: 'empty' }, children);
 }
 
 function title(document: Document, text: string): HTMLElement {
@@ -171,14 +130,11 @@ const UPDATE_NOTE: Record<UpdateProgress, string | null> = {
   failed: '확인하지 못했어요. 잠시 뒤 다시 눌러 주세요',
 };
 
-// 넣을 공고 화면과 같은 말이다(상태 사전 `value.pass-waiting`·`value.not-yet`). 두 화면이 같은 사실을 다른 말로 부르지 않는다(#533).
-const NO_VALUE: Record<NoValueReason, string> = { 'outside-pass': '이용권 없음', 'not-computed': '아직 계산 전이에요' };
-
-/** 상태마다 몸을 그린다. 번호는 #281 시안의 상태 번호다. */
+/** 상태마다 몸을 그린다. */
 function body(document: Document, view: PanelView, state: PanelBody, act: PanelActions): Children {
   switch (state.kind) {
     case 'checking':
-      return [card(document, [title(document, '불러오는 중이에요')])];
+      return [stateCard(document, customerStateCopy('loading'), { openHelp: act.openHelp })];
     case 'update-required': {
       // 값이 안 나오는 까닭이 이 한 줄이라 다른 상태의 제목과 같은 크기로 둔다. 받는 중에는 단추를 끄고 글자로 진행을 보이며,
       // 스토어에 아직 새 버전이 없거나 확인하지 못했으면 그 사실을 보조 줄로 쓰고 다시 누를 수 있게 단추를 되살린다.
@@ -195,38 +151,53 @@ function body(document: Document, view: PanelView, state: PanelBody, act: PanelA
       }
       return [card(document, [title(document, '새 버전이 필요해요'), note, update])];
     }
-    case 'eatbid-sign-in': // 17
-      return [card(document, [button(document, ['eatbid 로그인'], act.signIn, 'primary full')])];
+    case 'eatbid-sign-in':
+      return [stateCard(document, customerStateCopy('eatbid.sign-in'), {
+        openHelp: act.openHelp,
+        buttons: [button(document, [actionLabel('eatbid.sign-in')], act.signIn, 'primary full')],
+      })];
     case 'eatbid-setup':
-      return [card(document, [button(document, ['사이트에서 처음 설정'], act.openSetup, 'primary full')])];
-    case 'not-eat-page': // 16
-      return [card(document, [title(document, 'eaT 공고 아님')])];
-    case 'eat-sign-in': // 6
-      return [card(document, [warn(document, 'eaT 로그인 안 됨', 'panel-warn')])];
-    case 'unregistered': // 18 — 자리는 운영자 승인이라 즉시 등록처럼 읽히지 않게 "신청"이다.
-      return [card(document, [
-        warn(document, '등록 안 됨', 'panel-warn'),
-        element(document, 'p', { className: 'kv' }, [
-          element(document, 'span', { className: 'k' }, ['사업자번호']),
-          element(document, 'span', { className: 'num', testId: 'panel-business-number' }, [formatBusinessNumber(state.businessNumber)]),
-        ]),
-        button(document, ['사이트에서 사업장 신청', outIcon(document)], () => act.register(state.businessNumber), 'primary full'),
-      ])];
-    case 'not-detail': // 15
-      return [card(document, [title(document, '공고 상세 아님')])];
-    case 'no-value': { // 10·12 — 값 자리라 값과 같은 32px로 둔다.
-      const reason = element(document, 'p', { className: 'reason', testId: 'panel-message' }, [NO_VALUE[state.reason]]);
-      reason.dataset.reason = state.reason;
-      return [card(document, [reason])];
-    }
-    case 'value': // 1·7, 넣은 뒤 8·9
-      return [valueCard(document, state), state.result === null ? null : done(document, state.result), actions(document, view, state, act)];
+      return [stateCard(document, customerStateCopy('eatbid.setup'), {
+        openHelp: act.openHelp,
+        buttons: [button(document, [actionLabel('eatbid.setup'), outIcon(document)], act.openSetup, 'primary full')],
+      })];
+    case 'eat-open-detail':
+      return [stateCard(document, customerStateCopy('eat.open-detail'), { openHelp: act.openHelp })];
+    case 'eat-sign-in':
+      return [stateCard(document, customerStateCopy('eat.sign-in'), { openHelp: act.openHelp })];
+    case 'unregistered':
+      return [stateCard(document, customerStateCopy('business.unregistered', { businessNumber: state.businessNumber }), {
+        openHelp: act.openHelp,
+        buttons: [button(
+          document,
+          [actionLabel('business.unregistered'), outIcon(document)],
+          () => act.register(state.businessNumber),
+          'primary full',
+        )],
+      })];
+    case 'no-value': // 값 자리라 제목을 값과 같은 32px로 둔다.
+      return [stateCard(document, noValueCopy(state.state, view.today), { openHelp: act.openHelp, heading: 'reason' })];
+    case 'value':
+      return [
+        valueCard(document, state),
+        state.result === null ? null : done(document, state.result),
+        actions(document, view, state, act),
+        state.passEnding === null ? null : passEnding(document, state.passEnding, view.today, act.openHelp),
+      ];
     case 'forbidden':
-      return [card(document, [title(document, '이 계정은 아직 값을 볼 수 없어요')])];
-    case 'unavailable': { // 14
-      const failed = element(document, 'p', { className: 't', testId: 'panel-message' }, ['값을 읽지 못했어요']);
-      failed.setAttribute('role', 'alert');
-      return [card(document, [failed, button(document, ['다시 시도'], act.retry, 'primary full')])];
+      return [stateCard(document, customerStateCopy('eatbid.forbidden'), {
+        openHelp: act.openHelp,
+        buttons: [button(document, [actionLabel('eatbid.forbidden'), outIcon(document)], act.signOutOnSite, 'second full')],
+      })];
+    case 'unavailable': {
+      const failed = customerStateCopy('block.read-failed', { subject: '값' });
+      // 참조 번호 글은 사전의 `page.failed` 사실 줄을 그대로 쓴다. 같은 번호를 두 화면이 다른 말로 부르지 않게 한다.
+      const reference = state.referenceId === null ? [] : customerStateCopy('page.failed', { referenceId: state.referenceId }).detail;
+      return [stateCard(document, { ...failed, detail: reference }, {
+        openHelp: act.openHelp,
+        alert: true,
+        buttons: [button(document, [CUSTOMER_STATES['block.read-failed'].actions[0]?.label ?? ''], act.retry, 'primary full')],
+      })];
     }
   }
 }
@@ -234,17 +205,20 @@ function body(document: Document, view: PanelView, state: PanelBody, act: PanelA
 /** 바닥 줄이다. 로그인 계정과 사이트에서 로그아웃뿐이다(#281 지적 ⑫ 가져감, ⑬ 연습 화면·⑭ 판 번호 버림). */
 function foot(document: Document, view: PanelView, act: PanelActions): HTMLElement | null {
   if (!view.eatbidSignedIn) return null;
-  const signOut = element(document, 'button', { className: 'link' }, ['사이트에서 로그아웃']);
-  signOut.type = 'button';
-  signOut.addEventListener('click', act.signOutOnSite);
+  // 이 계정으로 값을 볼 수 없으면 표지가 같은 로그아웃을 주 단추로 들고 있다. 같은 말을 두 번 두지 않는다.
+  const signOut = view.body.kind === 'forbidden' ? null : element(document, 'button', { className: 'link' }, ['사이트에서 로그아웃']);
+  if (signOut !== null) {
+    signOut.type = 'button';
+    signOut.addEventListener('click', act.signOutOnSite);
+  }
   return element(document, 'footer', { className: 'foot' }, [
     element(document, 'span', { testId: 'panel-account' }, [view.account ?? '']),
     signOut,
   ]);
 }
 
-/** eaT 화면이 아니거나 eaT에 로그인하지 않았으면 업체 이름을 모른다 — 빈 머리를 두지 않는다. */
-const NO_FIRM_HEAD: ReadonlySet<PanelBody['kind']> = new Set(['update-required', 'not-eat-page', 'eat-sign-in']);
+/** 새 버전이 필요하거나 eaT에 로그인하지 않았으면 업체 머리를 두지 않는다. eaT 밖 화면은 읽은 업체가 없어 머리가 저절로 빈다. */
+const NO_FIRM_HEAD: ReadonlySet<PanelBody['kind']> = new Set(['update-required', 'eat-sign-in']);
 
 export function renderPanel(root: Element, view: PanelView, act: PanelActions): void {
   const document = root.ownerDocument;

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from uuid import UUID
 
 from eatbid.composition import Application
+from eatbid.ingest.postgres_first_seen import PsycopgFirstSeenRecorder
 from eatbid.ingest.postgres_release_repository import PsycopgSourceReleaseRepository
 from eatbid.mart.models import DEFAULT_REGION_SCHEME
 from eatbid.mart.open_auction_snapshot import open_auction_snapshot_filler
@@ -52,6 +53,7 @@ def _발견(
         release_repository=PsycopgSourceReleaseRepository(services.connection),
         raw_store=services.store,
         baseline_reader=PsycopgRefetchBaselineReader(services.connection, services.store),
+        first_seen=PsycopgFirstSeenRecorder(services.connection),
     )
     return discover_release(
         DiscoveryPlan(

@@ -11,8 +11,14 @@ from typing import Protocol, get_args
 from uuid import UUID
 
 from eatbid.core.build_identity import validate_build_sha
+from eatbid.core.projection_models import instant_datetime
 from eatbid.failures.errors import SourceContractError
-from eatbid.ingest.models import CapturedObservation, CaptureRequest, PlannedRequestUnit
+from eatbid.ingest.models import (
+    CapturedObservation,
+    CaptureRequest,
+    FirstSeenSighting,
+    PlannedRequestUnit,
+)
 from eatbid.ingest.release_models import ReleaseDatasetPlan, SourceReleasePlan
 from eatbid.ingest.repository import CollectionRunMode
 from eatbid.pipeline.chunk import split_into_chunks
@@ -135,6 +141,10 @@ class DiscoveryPersistence(Protocol):
 
     def complete_discovery_run(self, run_id: UUID) -> None: ...
 
+    def record_first_seen(
+        self, plan: DiscoveryPlan, sightings: tuple[FirstSeenSighting, ...]
+    ) -> None: ...
+
     def fail_run(self, plan: DiscoveryPlan, error: Exception) -> None: ...
 
 
@@ -164,6 +174,9 @@ def discover_release(
         _require_page_size(page.external_bid_ids, 1, required_pages, total_count, plan.page_size)
         source_ids.extend(page.external_bid_ids)
         rows.extend(page.rows)
+        row_pages: list[tuple[CapturedObservation, tuple[BidListRow, ...]]] = [
+            (first[0], page.rows)
+        ]
         seen = set(page.external_bid_ids)
 
         # 소스는 최신순으로 주고 페이지가 정확히 이어진다(2026-09-14 원본 실측). 그래서 순회 중 목록이
@@ -204,9 +217,11 @@ def discover_release(
             )
             seen.update(fresh)
             source_ids.extend(fresh)
-            rows.extend(
+            fresh_rows = tuple(
                 row for row in current.rows if row.external_bid_id in set(fresh)
             )
+            rows.extend(fresh_rows)
+            row_pages.append((observation, fresh_rows))
 
         # 비교 대상은 마지막에 본 총수가 아니라 페이지 1의 총수다. 자란 만큼은 우리가 읽기 전에 앞에
         # 붙었으므로 이 회차의 집합에 들어오지 않는다. 그 사실은 drift로 남기고 다음 회차가 가져간다.
@@ -236,6 +251,8 @@ def discover_release(
                 plan.source_release_id, observation.observation_id
             )
         repository.complete_discovery_run(plan.run_id)
+        # 목록을 다 읽고 닫힌 회차만 "처음 봄"을 적는다. 다 읽지 못한 회차의 일부 목록으로 적으면 직전 회차 판정이 흔들린다.
+        repository.record_first_seen(plan, _sightings(row_pages))
         manifest = json.dumps(
             ordered_ids, ensure_ascii=True, separators=(",", ":")
         ).encode()
@@ -256,6 +273,22 @@ def discover_release(
         error.__context__ = None
         error.__cause__ = None
         raise error from None
+
+
+def _sightings(
+    row_pages: list[tuple[CapturedObservation, tuple[BidListRow, ...]]],
+) -> tuple[FirstSeenSighting, ...]:
+    """목록 행마다 그 행이 실린 쪽 관측을 붙인다. 처음 본 시각은 회차 시작이 아니라 그 쪽을 받은 시각이다."""
+    return tuple(
+        FirstSeenSighting(
+            external_bid_id=row.external_bid_id,
+            observation_id=observation.observation_id,
+            fetched_at=observation.fetched_at,
+            bid_opened_at=instant_datetime(row.bid_opened_at),
+        )
+        for observation, page_rows in row_pages
+        for row in page_rows
+    )
 
 
 def _best_effort_fail(

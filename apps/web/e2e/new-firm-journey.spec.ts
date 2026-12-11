@@ -52,6 +52,7 @@ const EMAILS: Record<FirmKey, string> = {
 const PERCENT = /^\d{2}\.\d{3}%$/u;
 const NOT_YET = '아직 계산 전이에요';
 const NO_PASS = '이용권 없음';
+const NOT_OFFERED = '이 공고는 값을 드리지 않아요';
 
 async function signedInContext(browser: Browser, cookie: string): Promise<BrowserContext> {
   const separator = cookie.indexOf('=');
@@ -204,17 +205,18 @@ test.describe('새 업체 한 바퀴', () => {
     }
   });
 
-  test('이용권을 받은 뒤 업체마다 다른 출처의 값이 보이고, 기초금액 없는 공고는 계산 전이다', async () => {
+  test('이용권을 받은 뒤 업체마다 다른 출처의 값이 보이고, 하한 88% 공고는 값을 드리지 않고, 기초금액 없는 공고는 계산 전이다', async () => {
     // 출처 순서는 서버 한 곳이 정한다 — 학습 맞춤 → 이번 달 맞춤 → 전국 규칙(ADR 0076 결정 6, #533).
     for (const firm of FIRMS) {
       const page = pages.get(firm)!;
       await openWork(page);
       const value = await valueFor(page, journey.auctions.floor90.organization);
       expect(value, `${firm} 하한 90% 값`).toMatch(PERCENT);
+      // eatbid는 하한율 90% 공고에만 값을 낸다. 88% 공고는 이용권·출처와 상관없이 셋 모두 값을 드리지 않는다(ADR 0089 결정 1, #747).
       expect(
         await valueFor(page, journey.auctions.floor88.organization),
         `${firm} 하한 88% 값`
-      ).toMatch(PERCENT);
+      ).toBe(NOT_OFFERED);
       shown[firm] = value;
     }
     // 기록 많은 업체는 학습 맞춤 값이고(#533 ①), 나머지 둘은 같은 전국 규칙이다. 규칙은 업체를 보지 않으므로 둘의 값이 같다.

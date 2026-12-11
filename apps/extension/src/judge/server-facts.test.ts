@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { bidValueFact, compatibilityFact, matchBusiness, sessionFact } from './server-facts';
+import { bidValueFact, compatibilityFact, matchBusiness, passFact, sessionFact } from './server-facts';
 
 const ACCOUNT = { displayName: '시험 계정', maskedEmail: 't***@example.com' };
 const BUSINESSES = {
@@ -19,8 +19,8 @@ describe('세션 사실', () => {
       status: 200,
       body: { state: 'active', account: ACCOUNT, principalId: '1', workspace: { workspaceId: '1', name: '워크스페이스', role: 'owner' } },
     })).toEqual({ kind: 'signed-in', account: 't***@example.com' });
-    expect(sessionFact({ status: 0, body: null })).toEqual({ kind: 'unavailable' });
-    expect(sessionFact({ status: 200, body: { state: 'active' } })).toEqual({ kind: 'unavailable' });
+    expect(sessionFact({ status: 0, body: null })).toEqual({ kind: 'unavailable', referenceId: null });
+    expect(sessionFact({ status: 200, body: { state: 'active' } })).toEqual({ kind: 'unavailable', referenceId: null });
   });
 });
 
@@ -34,19 +34,19 @@ describe('등록 사업장 맞추기', () => {
   test('실패는 등록 안 됨으로 바꾸지 않는다', () => {
     expect(matchBusiness({ status: 401, body: null }, '9000000016')).toEqual({ kind: 'signed-out' });
     expect(matchBusiness({ status: 403, body: null }, '9000000016')).toEqual({ kind: 'forbidden' });
-    expect(matchBusiness({ status: 503, body: null }, '9000000016')).toEqual({ kind: 'unavailable' });
-    expect(matchBusiness({ status: 200, body: { businesses: 'x' } }, '9000000016')).toEqual({ kind: 'unavailable' });
+    expect(matchBusiness({ status: 503, body: null }, '9000000016')).toEqual({ kind: 'unavailable', referenceId: null });
+    expect(matchBusiness({ status: 200, body: { businesses: 'x' } }, '9000000016')).toEqual({ kind: 'unavailable', referenceId: null });
   });
 });
 
 describe('공고 값 사실', () => {
   test('계약 모양의 답만 받고 나머지는 상태 번호로 가른다', () => {
     expect(bidValueFact({ status: 200, body: { state: 'auction-not-found' } })).toEqual({ kind: 'answered', response: { state: 'auction-not-found' } });
-    expect(bidValueFact({ status: 200, body: { state: 'evaluated' } })).toEqual({ kind: 'unavailable' });
+    expect(bidValueFact({ status: 200, body: { state: 'evaluated' } })).toEqual({ kind: 'unavailable', referenceId: null });
     expect(bidValueFact({ status: 401, body: null })).toEqual({ kind: 'signed-out' });
     expect(bidValueFact({ status: 403, body: null })).toEqual({ kind: 'forbidden' });
-    expect(bidValueFact({ status: 404, body: { status: 404, code: 'NOT_FOUND' } })).toEqual({ kind: 'unavailable' });
-    expect(bidValueFact({ status: 0, body: null })).toEqual({ kind: 'unavailable' });
+    expect(bidValueFact({ status: 404, body: { status: 404, code: 'NOT_FOUND' } })).toEqual({ kind: 'unavailable', referenceId: null });
+    expect(bidValueFact({ status: 0, body: null })).toEqual({ kind: 'unavailable', referenceId: null });
   });
 });
 
@@ -60,5 +60,24 @@ describe('확장 버전 사실', () => {
     expect(compatibilityFact({ status: 0, body: null })).toEqual({ kind: 'supported' });
     expect(compatibilityFact({ status: 404, body: { code: 'NOT_FOUND' } })).toEqual({ kind: 'supported' });
     expect(compatibilityFact({ status: 200, body: { verdict: 'blocked' } })).toEqual({ kind: 'supported' });
+  });
+});
+
+describe('실패의 참조 번호', () => {
+  test('서버가 Problem 꼴로 답했으면 요청 번호를 참조 번호로 남기고 아니면 비운다', () => {
+    const problem = { type: 'https://eatbid.kr/problems/internal', title: '서버 오류', status: 503, code: 'DEPENDENCY_UNAVAILABLE', requestId: 'req-7f3a' };
+    expect(bidValueFact({ status: 503, body: problem })).toEqual({ kind: 'unavailable', referenceId: 'req-7f3a' });
+    expect(sessionFact({ status: 503, body: problem })).toEqual({ kind: 'unavailable', referenceId: 'req-7f3a' });
+    expect(bidValueFact({ status: 503, body: { requestId: 'req-7f3a' } })).toEqual({ kind: 'unavailable', referenceId: null });
+  });
+});
+
+describe('이용권 기간 사실', () => {
+  test('계약 모양의 이용권 칸만 받고 실패와 모르는 모양은 확인 못 함으로 둔다', () => {
+    const pass = { state: 'active', expiresOn: '2026-12-15', endingSoon: true } as const;
+    expect(passFact({ status: 200, body: { businesses: [], pass } })).toEqual(pass);
+    expect(passFact({ status: 200, body: { businesses: [], pass: { state: 'none' } } })).toEqual({ state: 'none' });
+    expect(passFact({ status: 503, body: null })).toEqual({ state: 'unknown' });
+    expect(passFact({ status: 200, body: { pass: { state: 'active' } } })).toEqual({ state: 'unknown' });
   });
 });

@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "248f8d3d-8c97-41e7-b7f3-5555bc5702a0",
+  "id": "ca42afbb-f0c4-4b40-ba3b-67d821b74d76",
   "prevIds": [
     "a7404dcd-8b19-484a-a13d-d47dc1bf5ec2"
   ],
@@ -407,6 +407,12 @@
     {
       "isRlsEnabled": false,
       "name": "registered_business",
+      "entityType": "tables",
+      "schema": "app"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "registered_business_area_change",
       "entityType": "tables",
       "schema": "app"
     },
@@ -6996,6 +7002,106 @@
     {
       "type": "bigint",
       "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "revoked_by_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "registered_business"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "registered_business_area_change_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "name": "registered_business_area_change_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "registered_business_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 1,
+      "default": "'{}'",
+      "generated": null,
+      "identity": null,
+      "name": "added_code_value_ids",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 1,
+      "default": "'{}'",
+      "generated": null,
+      "identity": null,
+      "name": "removed_code_value_ids",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "changed_by_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "changed_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
       "default": null,
@@ -7306,6 +7412,32 @@
       "generated": null,
       "identity": null,
       "name": "created_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "workspace"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "new_customer_dismissed_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "workspace"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "new_customer_dismissed_by_principal_id",
       "entityType": "columns",
       "schema": "app",
       "table": "workspace"
@@ -10288,30 +10420,6 @@
       "nameExplicit": true,
       "columns": [
         {
-          "value": "display_bid_no",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": {
-            "name": "text_pattern_ops",
-            "default": false
-          }
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "auction_revision_display_bid_no_idx",
-      "entityType": "indexes",
-      "schema": "core",
-      "table": "auction_revision"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
           "value": "auction_attempt_id",
           "isExpression": false,
           "asc": true,
@@ -11133,6 +11241,34 @@
       "entityType": "indexes",
       "schema": "app",
       "table": "registered_business"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "registered_business_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "registered_business_area_change_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "registered_business_area_change_business_idx",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "registered_business_area_change"
     },
     {
       "nameExplicit": true,
@@ -13702,6 +13838,57 @@
     {
       "nameExplicit": true,
       "columns": [
+        "revoked_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "registered_business_revoked_by_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "registered_business"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "registered_business_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "registered_business",
+      "columnsTo": [
+        "registered_business_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "registered_business_area_change_business_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "changed_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "registered_business_area_change_changed_by_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
         "registered_business_id"
       ],
       "schemaTo": "app",
@@ -13834,6 +14021,23 @@
       "entityType": "fks",
       "schema": "app",
       "table": "principal_default_workspace"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "new_customer_dismissed_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "workspace_new_customer_dismissed_by_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "workspace"
     },
     {
       "nameExplicit": false,
@@ -15416,6 +15620,16 @@
     },
     {
       "columns": [
+        "registered_business_area_change_id"
+      ],
+      "nameExplicit": false,
+      "name": "registered_business_area_change_pkey",
+      "schema": "app",
+      "table": "registered_business_area_change",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
         "registered_business_id"
       ],
       "nameExplicit": false,
@@ -16694,6 +16908,20 @@
       "table": "registered_business"
     },
     {
+      "value": "\"revoked_by_principal_id\" is null or \"revoked_at\" is not null",
+      "name": "registered_business_revoked_by_only_when_revoked",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "registered_business"
+    },
+    {
+      "value": "cardinality(\"added_code_value_ids\") + cardinality(\"removed_code_value_ids\") > 0",
+      "name": "registered_business_area_change_not_empty",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "registered_business_area_change"
+    },
+    {
       "value": "length(btrim(\"address_text\")) > 0",
       "name": "registered_business_location_address_present",
       "entityType": "checks",
@@ -16727,6 +16955,13 @@
       "entityType": "checks",
       "schema": "app",
       "table": "value_check_target"
+    },
+    {
+      "value": "(\"new_customer_dismissed_at\" is null) = (\"new_customer_dismissed_by_principal_id\" is null)",
+      "name": "workspace_new_customer_dismissal_pair",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "workspace"
     },
     {
       "value": "\"role\" in ('owner', 'member')",

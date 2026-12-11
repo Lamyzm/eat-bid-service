@@ -106,12 +106,15 @@ export function areaAuctionCountsQuery(query: AreaAuctionCountQuery): SQL {
 
 /**
  * 번호가 맞는 개정본에서 회차를 모으고 회차마다 최신 개정본의 값을 읽는다. 번호 비교는 `auction_revision_display_bid_no_idx`
- * (text_pattern_ops)를 타서 앞부분 찾기도 색인 범위 하나다. 입력은 use case가 공고번호 꼴로 확인했으므로 `%`·`_`가 없다.
+ * (text_pattern_ops)를 타서 앞부분 찾기도 색인 범위 하나다. 입력은 use case가 공고번호 꼴로 확인했다.
+ *
+ * 앞부분은 `like`가 아니라 text_pattern_ops의 범위 연산자로 쓴다. 값이 매개변수로 오면 planner가 일반 계획에서 `like $1`의 앞부분을
+ * 몰라 색인 전체(개정본 360만 줄)를 읽는다(읽기 계획 검사, #321). `'-'` 다음 글자가 `'.'`이라 `[번호-, 번호.)`가 `번호-%`와 같다.
  */
 export function auctionsByBidNumberQuery(lookup: BidNumberLookup, limit: number): SQL {
   const matches = lookup.kind === "exact"
     ? sql`revision.display_bid_no = ${lookup.displayBidNo}`
-    : sql`revision.display_bid_no like ${`${lookup.displayBidNoPrefix}-%`}`;
+    : sql`revision.display_bid_no ~>=~ ${`${lookup.displayBidNoPrefix}-`} and revision.display_bid_no ~<~ ${`${lookup.displayBidNoPrefix}.`}`;
   return sql`
     with matched as (
       select revision.auction_attempt_id, max(revision.display_bid_no) as matched_bid_no
@@ -148,6 +151,8 @@ function requiredInstant(value: PostgresTimestamp): Temporal.Instant | null {
   return value === null ? null : postgresInstant(value);
 }
 
+// @plan-waiver seq-scan core.auction_revision_code_value owner=#321 reason="참가제한지역 178곳의 지난 12달 회차 수를 한 번에 세는 집계라 창 안 요약 전체와 지역 link를 잇는다(운영 약 0.6초). 검색마다가 아니라 회차 요약 발행마다 한 번 센다" moveTrigger="운영 평균 3초 초과면 참가제한지역별 회차 수를 mart로 옮김(docs/operations/read-plan-check.md)"
+// @plan-waiver large-sort owner=#321 reason="기관 이름 전부와 지역별 회차 수를 한 번에 읽는 집계다. 둘 다 검색마다가 아니라 서버가 묶어 두고 발행마다 한 번 읽는다" moveTrigger="운영 평균 3초 초과면 이름 목록·지역 회차 수를 mart로 옮김(docs/operations/read-plan-check.md)"
 export class DrizzleDirectoryReader implements DirectoryReader {
   constructor(private readonly database: AuctionReadDatabase) {}
 

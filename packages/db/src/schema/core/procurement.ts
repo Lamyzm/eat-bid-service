@@ -73,6 +73,9 @@ export const auctionRevision = coreSchema.table(
     sourceCategoryLabel: text("source_category_label"),
     // 이 해석이 사슬(`lineage`) 블록을 가진 계약이었는가. 거짓은 "사슬 없음"이 아니라 "모름"이다.
     lineageObserved: boolean("lineage_observed").notNull(),
+    // 원천의 초 단위 등록 시각(`ds_info.FRST_REG_DT`, eat-v7부터)이다. `announced_at`은 날짜뿐이라 끝에서 끝까지 지연의
+    // 시작점이 못 된다(ADR 0115 결정 2). null은 "그 해석이 이 칸을 읽지 않았거나 원천이 비웠다"이고 재파싱으로 채운다.
+    postedAt: timestamp("posted_at", { withTimezone: true }),
   },
   (table) => [
     unique("auction_revision_normalized_record_key").on(table.normalizedRecordId),

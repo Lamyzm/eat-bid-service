@@ -25,6 +25,7 @@ import type { AccountRepository } from "./modules/account/application/account-re
 import type { OperatorGrantReader } from "./platform/auth/operator-grant-reader";
 import type { RegionPreferenceRepository } from "./modules/account/application/region-preference-repository";
 import type { ContactRepository } from "./modules/account/application/contact-repository";
+import type { ReadinessReader } from "./modules/account/application/readiness-reader";
 import { AccountModule } from "./modules/account/account.module";
 import { EntitlementModule } from "./modules/entitlement/entitlement.module";
 import type { AccountPassReader, AccountPassStore } from "./modules/entitlement/application/account-pass-store";
@@ -71,6 +72,7 @@ export class AppModule {
           operatorGrantReader: runtime.operatorGrantReader,
           regionPreferenceRepository: runtime.regionPreferenceRepository,
           contactRepository: runtime.contactRepository,
+          readinessReader: runtime.readinessReader,
           accountPassStore: runtime.accountPassStore,
           accountPassReader: runtime.accountPassReader,
           marketSeatAdminStore: runtime.marketSeatAdminStore,
@@ -115,6 +117,7 @@ export interface AppModuleRuntime {
   readonly operatorGrantReader?: OperatorGrantReader;
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
   readonly contactRepository?: ContactRepository;
+  readonly readinessReader?: ReadinessReader;
   readonly accountPassStore?: AccountPassStore;
   readonly accountPassReader?: AccountPassReader;
   readonly marketSeatAdminStore?: MarketSeatAdminStore;
