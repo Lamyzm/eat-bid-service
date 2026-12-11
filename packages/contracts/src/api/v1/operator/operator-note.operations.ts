@@ -1,5 +1,5 @@
 /**
- * @module 책임: v1 운영자 연락 기록(고객·업체 판 읽기·남기기, 가리기) operation의 semantic route와 상태별 schema를 소유한다
+ * @module 책임: v1 운영자 연락 기록(고객·업체 판 읽기·남기기, 숨기기, 고객 목록 기록 조각) operation의 semantic route와 상태별 schema를 소유한다
  * (ADR 0094 결정 2·3, admin-ia spec §2, #695).
  */
 import { z } from "zod";
@@ -46,7 +46,7 @@ export const operatorNoteV1Operations = {
     route: { resource: "operator", segments: ["customers", pathParameter("workspaceId"), "notes"] },
     operationId: "listOperatorCustomerNotes",
     implementationOwner: "server",
-    summary: "고객 한 명의 연락 기록(최근 순)과 가린 기록, 지금 다시 연락할 날을 조회한다. 업체 기록과 합치지 않는다.",
+    summary: "고객 한 명의 연락 기록(최근 순)과 숨긴 기록, 지금 다시 연락할 날을 조회한다. 업체 기록과 합치지 않는다.",
     tags,
     pathSchema: customerPathSchema,
     querySchema: z.undefined(),
@@ -78,7 +78,7 @@ export const operatorNoteV1Operations = {
     route: { resource: "operator", segments: ["firms", pathParameter("supplierPartyId"), "notes"] },
     operationId: "listOperatorFirmNotes",
     implementationOwner: "server",
-    summary: "업체 한 곳의 연락 기록(최근 순)과 가린 기록, 지금 다시 연락할 날을 조회한다. 그 업체가 고객 사업장이어도 고객 기록과 합치지 않는다.",
+    summary: "업체 한 곳의 연락 기록(최근 순)과 숨긴 기록, 지금 다시 연락할 날을 조회한다. 그 업체가 고객 사업장이어도 고객 기록과 합치지 않는다.",
     tags,
     pathSchema: firmPathSchema,
     querySchema: z.undefined(),

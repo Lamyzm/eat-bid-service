@@ -196,7 +196,7 @@ export class DrizzleOperatorNoteStore implements OperatorNoteStore {
   }
 
   async retract(noteId: bigint, actorPrincipalId: bigint): Promise<OperatorNoteTarget | null> {
-    // 이미 가렸으면 처음 가린 사람·시각을 남겨 둔다.
+    // 이미 숨겼으면 처음 숨긴 사람·시각을 남겨 둔다.
     await this.database.execute(sql`
       update app.operator_note
          set retracted_at = now(), retracted_by_principal_id = ${actorPrincipalId}

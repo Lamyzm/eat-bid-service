@@ -1,5 +1,5 @@
 // docker PostgreSQL이 필요한 통합 테스트다. 운영자 연락 기록과 다시 연락할 날을 API 역할로 쓰고 읽어, 같은 요청 한 줄·날 고르기 규칙·
-// 가리기·고객과 업체 분리·고객 검색의 기록 글을 고정한다(#695, admin-ia spec §5 연락 기록·다시 연락할 날).
+// 숨기기·고객과 업체 분리·고객 검색의 기록 글을 고정한다(#695, admin-ia spec §5 연락 기록·다시 연락할 날).
 import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { Effect } from "effect";
@@ -117,7 +117,7 @@ describe("운영자 연락 기록 PostgreSQL 경계", () => {
       expect(retracted.retracted).toHaveLength(1);
       expect(retracted.retracted[0]!.retractedByPrincipalId).toBe(actor);
       expect(retracted.nextContactOn).toBeNull();
-      // 다시 가려도 처음 가린 시각이 남는다.
+      // 다시 숨겨도 처음 숨긴 시각이 남는다.
       clock.set("2026-12-11T16:00:00Z");
       const twice = await run(notes.retract({ noteId: ended.items[0]!.noteId, actorPrincipalId: actor }));
       expect(twice.retracted[0]!.retractedAt).toEqual(retracted.retracted[0]!.retractedAt);

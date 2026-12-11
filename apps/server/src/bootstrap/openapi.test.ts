@@ -108,7 +108,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/customers/{workspaceId}/contact-phone",
       "/api/v1/operator/customers/{workspaceId}/name",
       "/api/v1/operator/customers/{workspaceId}/new-customer-dismissal",
-      // 운영자가 고객·업체에 남기는 연락 기록이다(#695). 가리기는 기록 아래 동사 이름 segment다.
+      // 운영자가 고객·업체에 남기는 연락 기록이다(#695). 숨기기는 기록 아래 동사 이름 segment다.
       "/api/v1/operator/customers/{workspaceId}/notes",
       // 운영자 시장 자리다(ADR 0071 결정 9). 자리 교체 뒤에도 운영자 전용이라 사장님 응답과 resource를 나눴다.
       // 연장·회수는 상태 변경 명령이라 자리 아래 동사 이름 segment다.

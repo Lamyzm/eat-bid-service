@@ -28,7 +28,8 @@ export interface NoteSnippet {
  */
 export function noteSnippet(body: string, q: string): NoteSnippet {
   const flat = body.replace(/\s+/g, ' ').trim();
-  const needle = q.trim().toLowerCase();
+  // 검색어도 글과 같이 공백을 편다. 서버는 원문에서 찾았으므로 겹친 공백이 든 검색어도 여기서 찾게 한다.
+  const needle = q.trim().replace(/\s+/g, ' ').toLowerCase();
   const at = needle === '' ? -1 : flat.toLowerCase().indexOf(needle);
   const rawStart = at < 0 ? 0 : Math.max(0, at - BEFORE);
   const rawEnd = Math.min(flat.length, Math.max(rawStart + LENGTH, at + needle.length));

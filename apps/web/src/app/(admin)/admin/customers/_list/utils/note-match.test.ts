@@ -23,10 +23,10 @@ describe('고객 목록 기록 조각', () => {
     expect(noteSnippet('Kim\n입금', 'kim')).toEqual({ before: '', hit: 'Kim', after: ' 입금' });
   });
 
-  test('걸린 말을 글에서 못 찾으면 글 앞을 그대로 보인다', () => {
-    expect(noteSnippet('김 철수 입금', '김 철수 ')).toEqual({
+  test('겹친 공백도 같게 펴서 찾고, 못 찾으면 글 앞을 그대로 보인다', () => {
+    expect(noteSnippet('김철수  이름 입금', '김철수  이름')).toEqual({
       before: '',
-      hit: '김 철수',
+      hit: '김철수 이름',
       after: ' 입금'
     });
     expect(noteSnippet('입금 확인', '없는 말')).toEqual({

@@ -29,12 +29,12 @@ export const operatorQueryKeys = {
   // 고객 갈래 아래에 둔다. 이용권 명령·빼기 뒤 고객 갈래를 통째로 무효화하면 변경 기록도 함께 다시 읽는다.
   customerChanges: (workspaceId: string) =>
     [...operatorQueryKeys.customers(), 'changes', workspaceId] as const,
-  // 연락 기록 판과 오른쪽 칸의 마지막 연락·다시 연락할 날이 이 캐시를 나눈다(#695). 남기기·가리기는 응답 판으로 이 key를 바로 채운다.
+  // 연락 기록 판과 오른쪽 칸의 마지막 연락·다시 연락할 날이 이 캐시를 나눈다(#695). 남기기·숨기기는 응답 판으로 이 key를 바로 채운다.
   customerNotes: (workspaceId: string) =>
     [...operatorQueryKeys.customers(), 'notes', workspaceId] as const,
   // 고객 목록 줄의 기록 조각이다. 목록과 같이 고객 갈래 아래에 두어 고객 갈래를 무효화하면 함께 다시 읽는다.
-  customerNoteMatches: (q: string) =>
-    [...operatorQueryKeys.customers(), 'note-matches', q] as const,
+  customerNoteMatchesAll: () => [...operatorQueryKeys.customers(), 'note-matches'] as const,
+  customerNoteMatches: (q: string) => [...operatorQueryKeys.customerNoteMatchesAll(), q] as const,
   // 지역을 바꾸면 그 고객의 지역과 모든 고객의 지역 모름 목록이 함께 바뀐다. 둘을 한 갈래에 두어 한 번에 무효화한다.
   businessAreas: () => [...operatorQueryKeys.all(), 'business-areas'] as const,
   customerBusinessAreas: (workspaceId: string) =>

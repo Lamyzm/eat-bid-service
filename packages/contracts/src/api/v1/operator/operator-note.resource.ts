@@ -8,7 +8,7 @@ import { kstDateTextSchema } from "../../../atoms/calendar";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 
-/** 한 응답이 싣는 줄 수의 상한이다. 최근 순으로 자른다. 가린 줄도 따로 같은 상한이다. */
+/** 한 응답이 싣는 줄 수의 상한이다. 최근 순으로 자른다. 숨긴 줄도 따로 같은 상한이다. */
 export const maxOperatorNotes = 200;
 
 /** 기록 글의 글자 수 상한이다. DB check(`operator_note_body_length`)와 같은 값이다. */
@@ -36,7 +36,7 @@ export const operatorNoteSchema = z.strictObject({
   ]),
 }).meta({ id: "OperatorNote" });
 
-/** 가린 줄이다. 가리기는 글만 감추므로 글을 싣지 않고, 언제 누가 가렸는지를 싣는다. */
+/** 숨긴 줄이다. 숨기기는 글만 감추므로 글을 싣지 않고, 언제 누가 숨겼는지를 싣는다. */
 export const operatorRetractedNoteSchema = z.strictObject({
   noteId: positiveBigintTextSchema,
   channel: operatorNoteChannelSchema,
@@ -82,7 +82,7 @@ export const operatorCustomerNoteMatchesSchema = z.strictObject({
 
 /**
  * 남기기와 함께 다시 연락할 날을 어떻게 할지다. `keep` 그대로, `clear` 날 비우기, `set` 새 날.
- * 지금 날이 오늘이거나 지났으면 `keep`을 받지 않는다 — 지난 약속을 모르고 넘기지 않게 새 날이나 끝을 꼭 고르게 한다(spec §1.3).
+ * 지금 날이 오늘이거나 지났으면 `keep`을 받지 않는다 — 지난 약속을 모르고 넘기지 않게 새 날이나 날 비우기를 꼭 고르게 한다(spec §1.3).
  */
 export const operatorFollowUpChoiceSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("keep") }),

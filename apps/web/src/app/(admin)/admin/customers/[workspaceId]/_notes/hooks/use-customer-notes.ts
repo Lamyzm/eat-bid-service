@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   addOperatorCustomerNote,
   operatorQueries,
+  operatorQueryKeys,
   retractOperatorNote,
   type AddOperatorNoteResult,
   type OperatorFollowUpChoice,
@@ -39,12 +40,16 @@ export interface AddNoteInput {
   readonly followUp: OperatorFollowUpChoice;
 }
 
-/** 응답 판이 곧 남긴 뒤의 판이다. 다시 읽지 않고 캐시를 바꿔, 새 줄과 바뀐 날이 한 번에 보인다. */
+/**
+ * 응답 판이 곧 남긴 뒤의 판이다. 다시 읽지 않고 캐시를 바꿔, 새 줄과 바뀐 날이 한 번에 보인다. 목록의 기록 조각은 남긴·숨긴 글로 바뀌므로
+ * 낡은 조각을 버린다 — 목록으로 돌아가 같은 검색어로 찾으면 새로 읽는다.
+ */
 function useBoardWriter(workspaceId: string) {
   const client = useQueryClient();
   return (board: OperatorNoteBoardV1Response) => {
     const read: OperatorNoteBoardRead = { kind: 'board', response: board };
     client.setQueryData(operatorQueries.customerNotes(workspaceId).queryKey, read);
+    void client.invalidateQueries({ queryKey: operatorQueryKeys.customerNoteMatchesAll() });
   };
 }
 

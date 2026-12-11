@@ -78,7 +78,7 @@ export interface OperatorNoteStore {
    * 아무것도 쓰지 않고 `added`다(다시 보내도 한 줄).
    */
   add(input: AddOperatorNoteInput): Promise<AddOperatorNoteResult>;
-  /** 글을 가린다. 이미 가렸으면 그대로 둔다. 기록이 없으면 null, 있으면 그 기록의 대상이다. */
+  /** 글을 숨긴다. 이미 숨겼으면 그대로 둔다. 기록이 없으면 null, 있으면 그 기록의 대상이다. */
   retract(noteId: bigint, actorPrincipalId: bigint): Promise<OperatorNoteTarget | null>;
 }
 
@@ -165,7 +165,7 @@ export class OperatorNotes {
     }));
   }
 
-  /** 가린 뒤 그 기록 대상의 판을 돌려준다. */
+  /** 숨긴 뒤 그 기록 대상의 판을 돌려준다. */
   retract(input: { readonly noteId: bigint; readonly actorPrincipalId: bigint }): Effect.Effect<
     OperatorNoteBoardView,
     AccountDependencyUnavailable | OperatorNoteTargetNotFound

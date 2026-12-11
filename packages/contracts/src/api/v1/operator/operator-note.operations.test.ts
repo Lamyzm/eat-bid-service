@@ -30,7 +30,7 @@ describe("운영자 연락 기록 공개 계약", () => {
       .success).toBe(false);
   });
 
-  test("기록 줄은 날을 바꾼 기록에만 다시 연락할 날을 싣고 가린 줄은 글 없이 처리자·시각만 싣는다", () => {
+  test("기록 줄은 날을 바꾼 기록에만 다시 연락할 날을 싣고 숨긴 줄은 글 없이 처리자·시각만 싣는다", () => {
     const note = {
       noteId: "3",
       channel: "message",
@@ -56,7 +56,7 @@ describe("운영자 연락 기록 공개 계약", () => {
       asOf: "2026-12-11T01:00:00Z",
     };
     expect(operatorNoteBoardSchema.parse(board).retracted).toHaveLength(1);
-    expect(operatorNoteBoardSchema.safeParse({ ...board, retracted: [{ ...board.retracted[0], body: "가린 글" }] }).success).toBe(false);
+    expect(operatorNoteBoardSchema.safeParse({ ...board, retracted: [{ ...board.retracted[0], body: "숨긴 글" }] }).success).toBe(false);
   });
 
   test("기록 조각은 고객 번호와 걸린 줄의 글·방법·시각만 싣고 검색어는 비울 수 없다", () => {
