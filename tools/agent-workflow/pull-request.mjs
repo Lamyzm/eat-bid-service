@@ -85,6 +85,11 @@ export function planPullRequest({ branch, subject, changedPaths = [], extraBody 
       ...(extraBody.trim()
         ? [{ label: "edit-body", command: "gh", args: ["pr", "edit", branch, "--body", body], onlyWhenPullRequestExists: true }]
         : []),
+      // 보드 칸은 사람·세션의 gh 로그인으로만 바꿀 수 있다(사용자 소유 보드, ADR 0120). 실패해도 PR은 이미 열렸으므로
+      // 멈추지 않고 알리기만 한다 — 보드 장애가 병합 판정을 흔들면 안 된다(ADR 0050).
+      ...(issue.kind === "github"
+        ? [{ label: "board", command: "node", args: ["tools/agent-workflow/cli.mjs", "board-review", String(issue.number)], allowFailure: true }]
+        : []),
       { label: "auto-merge", command: "gh", args: ["pr", "merge", branch, "--auto", "--merge"] },
     ],
   };
@@ -145,6 +150,10 @@ export async function runPullRequest({ cwd = process.cwd(), args = [] } = {}) {
     }
     if (step.onlyWhenPullRequestExists && !exists()) continue;
     const { status } = run(repository.worktreeRoot, step.command, step.args);
+    if (status !== 0 && step.allowFailure) {
+      process.stderr.write(`${step.label} 단계가 실패했지만 계속합니다(exit ${status}). 나중에 \`pnpm board:sync\`로 맞추세요.\n`);
+      continue;
+    }
     if (status !== 0) throw new Error(`${step.label} 단계가 실패했습니다(exit ${status}).`);
   }
 

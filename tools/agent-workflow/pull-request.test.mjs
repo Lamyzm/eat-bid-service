@@ -8,9 +8,9 @@ test("issue branch는 push·생성·자동 병합 셋을 순서대로 계획한�
 
   assert.equal(plan.ok, true);
   assert.deepEqual(plan.issue, { kind: "github", number: 216 });
-  assert.deepEqual(plan.steps.map((step) => step.label), ["push", "create", "auto-merge"]);
+  assert.deepEqual(plan.steps.map((step) => step.label), ["push", "create", "board", "auto-merge"]);
   assert.deepEqual(plan.steps[0].args, ["push", "--set-upstream", "origin", "chore/216-remove-linear"]);
-  assert.equal(plan.steps[2].args.includes("--auto"), true);
+  assert.equal(plan.steps[3].args.includes("--auto"), true);
 });
 
 test("본문은 병합 때 issue를 닫는 Closes 줄과 병합 판정자를 말한다", () => {
@@ -96,7 +96,7 @@ test("본문 파일에 디자인 리뷰 절을 채우면 열고, 이미 연 PR�
   const plan = planPullRequest({ branch: "feat/50-work-row", subject: "제목", changedPaths: SCREEN_CHANGE, extraBody });
 
   assert.equal(plan.ok, true);
-  assert.deepEqual(plan.steps.map((step) => step.label), ["push", "create", "edit-body", "auto-merge"]);
+  assert.deepEqual(plan.steps.map((step) => step.label), ["push", "create", "edit-body", "board", "auto-merge"]);
   const body = plan.steps[1].args.at(-1);
   assert.match(body, /^Closes #50$/mu);
   assert.match(body, /## 디자인 리뷰/u);
