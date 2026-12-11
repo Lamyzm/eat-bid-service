@@ -6,8 +6,8 @@
  */
 'use client';
 import { customerStateCopy } from '@eatbid/state-words';
-import { useRouter } from 'next/navigation';
-import { useEffect, useId, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useId, useRef, useState } from 'react';
 
 import { buildSearchRoute } from '@/routing/search';
 import { cn } from '@/shared/lib/cn';
@@ -30,7 +30,10 @@ import {
   type DirectorySearchState
 } from '../hooks/use-directory-search';
 import { useRecentViews } from '../hooks/use-recent-views';
+import { useSlashShortcut } from '../hooks/use-slash-shortcut';
+import { useWideHeader } from '../hooks/use-wide-header';
 import { recentGroup, type PaletteGroup, type PaletteItem } from '../utils/palette-groups';
+import { PaletteFooter } from './palette-footer';
 import { PaletteRow } from './palette-row';
 
 const PLACEHOLDER = '학교·지역·공고번호 찾기';
@@ -38,22 +41,27 @@ const PLACEHOLDER = '학교·지역·공고번호 찾기';
 function emptyText(search: DirectorySearchState, typed: string): string {
   switch (search.kind) {
     case 'idle':
-      return typed === ''
-        ? '학교 이름, 참가제한지역, 공고번호로 찾아요'
-        : '두 글자 이상 적어 주세요';
+      return typed === '' ? '학교 이름, 지역, 공고번호로 찾아보세요' : '두 글자 이상 입력해 주세요';
     case 'searching':
-      return '찾는 중이에요';
+      return '찾고 있어요';
     case 'failed':
       return customerStateCopy('cell.read-failed', { subject: '검색 결과' }).title;
     case 'found':
-      return `‘${typed}’에 맞는 학교·지역·공고가 없어요`;
+      return `‘${typed}’ 검색 결과가 없어요`;
   }
 }
 
-/** 글을 적는 자리에서 누른 `/`는 글자다. 그 밖에서 누를 때만 검색 칸으로 간다. */
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+/**
+ * 검색 화면에 있으면 칸에 그 검색어를 채운다. 새로고침이나 받은 링크로 들어와도 무엇을 찾은 화면인지 칸이 말한다(시안 1d). 화면을
+ * 떠나면 비운다. 주소를 읽으므로 셸의 정적 부분을 끌어들이지 않게 자기 Suspense 안에 선다(ADR 0028).
+ */
+function SearchPageQuery({ onQuery }: { readonly onQuery: (q: string) => void }) {
+  const pathname = usePathname();
+  const q = useSearchParams().get('q');
+  useEffect(() => {
+    onQuery(pathname === '/search' ? (q ?? '') : '');
+  }, [pathname, q, onQuery]);
+  return null;
 }
 
 export function HeadSearch() {
@@ -70,6 +78,11 @@ export function HeadSearch() {
   const typed = text.trim();
   const search = useDirectorySearch(text);
   const { views, remember } = useRecentViews();
+  // 폭 경계를 넘으면 팔레트가 기대던 칸이 숨거나 자리를 바꾼다. 열린 채 두면 기준을 잃고 구석에 찌그러진다.
+  const wide = useWideHeader(() => {
+    setOpen(false);
+    setUnfolded(false);
+  });
 
   const recent = typed === '' ? recentGroup(views) : null;
   const groups: readonly PaletteGroup[] =
@@ -91,24 +104,11 @@ export function HeadSearch() {
     router.push(item.href);
   };
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key !== '/' ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        isTypingTarget(event.target)
-      )
-        return;
-      event.preventDefault();
-      // 칸이 보이지 않는 폭이면 돋보기를 누른 것과 같다. 칸은 펼친 뒤 effect가 초점을 준다.
-      if (input.current !== null && input.current.offsetParent !== null) input.current.focus();
-      else setUnfolded(true);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, []);
+  // 칸이 보이지 않는 폭이면 돋보기를 누른 것과 같다. 칸은 펼친 뒤 effect가 초점을 준다.
+  useSlashShortcut(() => {
+    if (input.current !== null && input.current.offsetParent !== null) input.current.focus();
+    else setUnfolded(true);
+  });
 
   useEffect(() => {
     if (unfolded) input.current?.focus();
@@ -116,6 +116,9 @@ export function HeadSearch() {
 
   return (
     <>
+      <Suspense fallback={null}>
+        <SearchPageQuery onQuery={setText} />
+      </Suspense>
       <button
         ref={opener}
         type='button'
@@ -132,10 +135,11 @@ export function HeadSearch() {
         id={`${id}-wrapper`}
         data-slot='head-search'
         className={cn(
-          'lg:relative lg:mx-auto lg:block lg:w-72 lg:shrink-0 xl:w-95',
+          // 1024~1279에서 운영자 메뉴가 붙으면 칸이 줄어 메뉴를 밀어내지 않는다.
+          'lg:relative lg:mx-auto lg:block lg:w-72 lg:min-w-48 lg:shrink xl:w-95',
           // 좁은 폭에서는 머리(sticky라 위치의 기준이다) 바로 아래 창 폭 전체로 펼친다.
           unfolded
-            ? 'max-lg:absolute max-lg:inset-x-0 max-lg:top-full max-lg:z-40 max-lg:border-b max-lg:border-line max-lg:bg-panel max-lg:px-4 max-lg:py-3'
+            ? 'max-lg:absolute max-lg:inset-x-0 max-lg:top-full max-lg:z-40 max-lg:bg-panel max-lg:px-4 max-lg:py-3'
             : 'max-lg:hidden'
         )}
       >
@@ -145,10 +149,18 @@ export function HeadSearch() {
           value={null}
           open={open}
           onOpenChange={(next, details) => {
-            setOpen(next);
-            if (!next && (details.reason === 'escape-key' || details.reason === 'outside-press')) {
-              fold(details.reason === 'escape-key');
+            if (!next && details.reason === 'outside-press') {
+              // Base UI는 바깥 누름을 mousedown에서 판정한다. 칸 띠 안(지우기 단추)을 누른 것은 바깥이 아니다 — 접으면 click이
+              // 숨은 단추에 닿지 않는다. 돋보기는 팔레트만 닫고 띠는 그 click이 접는다 — 여기서 접으면 click이 다시 편다.
+              const target = details.event.target;
+              if (target instanceof Node && wrapper.current?.contains(target)) return;
+              setOpen(false);
+              if (target instanceof Node && opener.current?.contains(target)) return;
+              fold(false);
+              return;
             }
+            setOpen(next);
+            if (!next && details.reason === 'escape-key') fold(true);
           }}
           autoHighlight
           inputValue={text}
@@ -157,11 +169,9 @@ export function HeadSearch() {
           onItemHighlighted={(item) => {
             highlighted.current = item;
           }}
-          onInputValueChange={(next, details) => {
-            // 줄을 고르면 Base UI가 칸을 그 줄 글로 채우려 한다. 칸은 사람이 적은 글만 따른다.
-            if (details.reason === 'input-change' || details.reason === 'input-clear')
-              setText(next);
-          }}
+          // 칸은 사람이 적은 글만 따른다. 적은 글은 칸의 onChange가, 지우기는 지우기 단추가 받는다. Base UI가 줄을 고르거나 바깥을
+          // 눌러 닫을 때 칸을 줄 글이나 빈 글로 바꾸려는 것은 받지 않는다 — 검색 화면에서 칸의 검색어가 사라진다.
+          onInputValueChange={() => undefined}
           onValueChange={(item) => {
             if (item !== null) go(item);
           }}
@@ -183,7 +193,12 @@ export function HeadSearch() {
               aria-keyshortcuts='/'
               // 빈 칸에 초점만 와도 최근 본을 연다. 글을 적어야만 열리면 `/`로 온 사람이 다시 볼 곳을 찾지 못한다.
               onFocus={() => setOpen(true)}
+              // Base UI는 한글 조합 중에는 입력값 변경을 알리지 않고 조합이 끝나야 알린다. 그러면 `김해`를 치는 동안 검색어가 `김`에
+              // 머문다. 칸의 글자는 조합 중에도 그대로 검색어로 받는다.
+              onChange={(event) => setText(event.currentTarget.value)}
               onKeyDown={(event) => {
+                // 조합을 끝내는 Enter·Esc는 글자 입력의 일부다.
+                if (event.nativeEvent.isComposing) return;
                 if (event.key === 'Escape' && !open) {
                   fold(true);
                   return;
@@ -195,7 +210,7 @@ export function HeadSearch() {
                   event.preventBaseUIHandler();
                   event.preventDefault();
                   if (stale || typed.length < 2) return;
-                  setText('');
+                  // 칸은 비우지 않는다. 검색 화면에서는 주소의 검색어가 칸을 채운다(SearchPageQuery).
                   fold(false);
                   router.push(buildSearchRoute({ q: typed }));
                 }
@@ -212,7 +227,7 @@ export function HeadSearch() {
             ) : (
               <button
                 type='button'
-                aria-label='지우기'
+                aria-label='검색어 지우기'
                 onClick={() => {
                   setText('');
                   input.current?.focus();
@@ -225,17 +240,22 @@ export function HeadSearch() {
           </label>
           <ComboboxContent
             anchor={wrapper}
-            sideOffset={8}
-            className='flex w-165 max-w-(--available-width) flex-col overflow-hidden rounded-panel bg-panel p-0 text-body text-foreground shadow-float ring-0 max-lg:w-(--anchor-width) max-lg:rounded-none max-lg:rounded-b-panel'
+            // 좁은 폭에서는 칸이 든 머리 아래 면과 이어 붙여 창 폭 한 장으로 보인다(시안 1e).
+            sideOffset={wide ? 8 : 0}
+            collisionPadding={wide ? 5 : 0}
+            className='flex w-165 max-w-(--available-width) flex-col overflow-hidden rounded-panel bg-panel p-0 text-body text-foreground shadow-float ring-0 max-lg:w-(--anchor-width) max-lg:rounded-t-none max-lg:shadow-float'
           >
+            {note === null ? null : (
+              <p className='px-5 pt-2 text-label text-ink-2 lg:hidden'>{note}</p>
+            )}
             {groups.length === 0 ? (
               <ComboboxEmpty className='px-5 py-4 text-start text-body text-ink-2'>
                 {emptyText(search, typed)}
               </ComboboxEmpty>
             ) : null}
             <ComboboxList
-              aria-label={typed === '' ? '최근 본' : `${typed} 검색 결과`}
-              className='max-h-125 overflow-y-auto py-2 max-lg:max-h-(--available-height)'
+              aria-label={typed === '' ? '최근 본 항목' : `${typed} 검색 결과`}
+              className='min-h-0 flex-1 overflow-y-auto overscroll-contain py-2 lg:max-h-125'
             >
               {(group: PaletteGroup) => (
                 <ComboboxGroup
@@ -252,19 +272,7 @@ export function HeadSearch() {
                 </ComboboxGroup>
               )}
             </ComboboxList>
-            <div className='flex h-11 shrink-0 items-center gap-4 border-t border-line bg-surface px-5 text-label text-ink-3'>
-              <span aria-hidden className='inline-flex items-center gap-1.5 max-lg:hidden'>
-                <Kbd>↑</Kbd>
-                <Kbd>↓</Kbd> 옮기기
-              </span>
-              <span aria-hidden className='inline-flex items-center gap-1.5 max-lg:hidden'>
-                <Kbd>Enter</Kbd> 열기
-              </span>
-              <span aria-hidden className='inline-flex items-center gap-1.5 max-lg:hidden'>
-                <Kbd>Esc</Kbd> 닫기
-              </span>
-              {note === null ? null : <span className='ms-auto'>{note}</span>}
-            </div>
+            <PaletteFooter note={note} />
           </ComboboxContent>
         </Combobox>
       </div>

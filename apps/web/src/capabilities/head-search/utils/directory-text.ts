@@ -17,18 +17,25 @@ import { formatCount } from '@/shared/lib/number-format';
 const KST = 'Asia/Seoul';
 const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'] as const;
 
-/** "12-15(화)"처럼 KST 달력의 월-일과 요일이다. */
+/** "12월 15일 (화)"처럼 KST 달력의 월·일과 요일이다. 넣을 공고 화면의 날짜와 같은 꼴이다. */
 export function kstDayText(iso: string): string {
   const time = Temporal.Instant.from(iso).toZonedDateTimeISO(KST);
-  const month = String(time.month).padStart(2, '0');
-  const day = String(time.day).padStart(2, '0');
-  return `${month}-${day}(${WEEKDAYS[time.dayOfWeek - 1]!})`;
+  return `${time.month}월 ${time.day}일 (${WEEKDAYS[time.dayOfWeek - 1]!})`;
 }
 
-/** 하한율 "90.000" → "하한율 90%". 소수 끝 0만 걷고 값은 계약이 준 그대로 둔다. */
+/** 하한율 "90.000" → "90%". 소수 끝 0만 걷고 값은 계약이 준 그대로 둔다. */
+export function floorRatePercent(value: string): string {
+  return `${value.includes('.') ? value.replace(/\.?0+$/, '') : value}%`;
+}
+
+/** 공고 정보 줄의 하한율이다(ui-words: 하한율은 공고 정보 줄에만). */
 export function floorRateText(value: string): string {
-  const trimmed = value.includes('.') ? value.replace(/\.?0+$/, '') : value;
-  return `하한율 ${trimmed}%`;
+  return `하한율 ${floorRatePercent(value)}`;
+}
+
+/** 센 공고의 기준 한 문장이다. 수마다 조건을 붙이지 않고 묶음에 한 번만 적는다(ui-words). */
+export function countedFloorText(value: string): string {
+  return `낙찰하한율 ${floorRatePercent(value)} 공고 기준이에요`;
 }
 
 /** 참가제한지역 이름이다. 관측 라벨이 "경남/김해시" 꼴이라 빗금을 띄어 쓴다. 라벨이 없으면 코드 글자를 그대로 둔다. */

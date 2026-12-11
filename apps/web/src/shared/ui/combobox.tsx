@@ -115,9 +115,13 @@ function ComboboxContent({
   sideOffset = 6,
   align = 'start',
   anchor,
+  collisionPadding,
   ...props
 }: ComboboxPrimitive.Popup.Props &
-  Pick<ComboboxPrimitive.Positioner.Props, 'align' | 'side' | 'sideOffset' | 'anchor'>) {
+  Pick<
+    ComboboxPrimitive.Positioner.Props,
+    'align' | 'side' | 'sideOffset' | 'anchor' | 'collisionPadding'
+  >) {
   return (
     <ComboboxPrimitive.Portal>
       {/*
@@ -129,6 +133,8 @@ function ComboboxContent({
         sideOffset={sideOffset}
         align={align}
         anchor={anchor}
+        // 창 폭 전체로 펼치는 팝업(머리 검색 683)은 가장자리 여백 0을 준다. 기본 여백이면 창 양끝에서 떠 보인다.
+        collisionPadding={collisionPadding}
         className='isolate z-50'
       >
         <ComboboxPrimitive.Popup

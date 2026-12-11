@@ -36,7 +36,7 @@ describe('팔레트 묶음 만들기', () => {
             organizationId: '41',
             label: '김해초등학교',
             openAuctionCount: 3,
-            // 2026-12-14T16:00Z는 KST로 12-15(화) 01시다.
+            // 2026-12-14T16:00Z는 KST로 12월 15일 (화) 01시다.
             openAuctions: [
               openAuction('1', '2026-12-14T16:00:00Z'),
               openAuction('2', '2026-12-16T01:00:00Z'),
@@ -62,12 +62,12 @@ describe('팔레트 묶음 만들기', () => {
     });
     expect(items[1]).toMatchObject({
       href: '/auctions/1',
-      meta: '12-15(화) 마감',
+      meta: '12월 15일 (화) 마감',
       right: '하한율 90%',
-      label: '김해초등학교, 1월 축산물 1, 12-15(화) 마감, 하한율 90%, 공고'
+      label: '김해초등학교, 1월 축산물 1, 12월 15일 (화) 마감, 하한율 90%, 공고'
     });
     expect(items[4]).toMatchObject({
-      name: '학교 24곳 모두 보기',
+      name: '학교 24곳 더 보기',
       href: '/search?q=%EA%B9%80%ED%95%B4',
       recent: null
     });
@@ -127,7 +127,7 @@ describe('팔레트 묶음 만들기', () => {
     expect(groups[0]!.items[0]).toMatchObject({
       name: '김해초등학교 1월 축산물 구매',
       meta: 'E261204-706627-1',
-      right: '12-15(화) 마감',
+      right: '12월 15일 (화) 마감',
       href: '/auctions/9'
     });
   });

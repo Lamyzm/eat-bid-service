@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { fixedClock, Temporal } from "@eatbid/domain";
 
 import { EffectRunner } from "../../../platform/effect/effect-runner";
+import { kstMonth } from "../domain/kst-month";
 import type { CodeReferenceRecord } from "./auction-reader";
 import type { BidNumberLookup, DirectoryOpenAuctionRecord, DirectoryReader, OrganizationNameRecord } from "./directory-reader";
 import type { EligibilityAreaCatalog, EligibilityAreaReader } from "./eligibility-area-reader";
@@ -111,7 +112,7 @@ describe("머리 검색 use case", () => {
     const directory = reader();
     const result = await run(directory, "경남");
     expect(result.areas?.rows.map((row) => [row.area.codeValueId, row.auctionCount])).toEqual([[460n, 1392], [48n, 20], [461n, 0]]);
-    expect(result.areas?.window).toEqual({ fromMonth: "2025-12", throughMonth: "2026-11" });
+    expect(result.areas?.window).toEqual({ fromMonth: kstMonth("2025-12"), throughMonth: kstMonth("2026-11") });
     expect(result.areas?.roundSummaryBuildId).toBe(212n);
     // 창은 KST 달 경계다. 이번 달(12월)은 넣지 않는다.
     expect(directory.calls).toContain("counts:212:2025-11-30T15:00:00Z:2026-11-30T15:00:00Z");

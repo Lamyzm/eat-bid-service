@@ -8,7 +8,7 @@ import type { SearchDirectoryV1Response } from '@eatbid/contracts/api/v1/directo
 import { searchDirectoryQuerySchema } from '@eatbid/contracts/api/v1/directory';
 
 import type { SearchDirectoryRead } from '@/api/directory/server';
-import { areaName, auctionDayText, floorRateText } from '@/capabilities/head-search';
+import { areaName, auctionDayText, countedFloorText } from '@/capabilities/head-search';
 import { buildAreaAnalysisRoute, type AreaAnalysisRoute } from '@/routing/area-analysis';
 import { buildAuctionRoute, type AuctionRoute } from '@/routing/auction';
 import { buildSchoolRoute, type SchoolRoute } from '@/routing/school';
@@ -179,7 +179,7 @@ export async function loadSearchPage({
     table: tableOf(detail.response, selected),
     note:
       selected === 'area' && areas !== null
-        ? `${monthText(areas.window.fromMonth)}부터 ${monthText(areas.window.throughMonth)}까지 ${floorRateText(areas.floorRate.value)} 공고 수예요`
+        ? `${monthText(areas.window.fromMonth)}~${monthText(areas.window.throughMonth)}, ${countedFloorText(areas.floorRate.value)}`
         : null,
     hidden:
       group !== null && group.totalCount > group.rows.length

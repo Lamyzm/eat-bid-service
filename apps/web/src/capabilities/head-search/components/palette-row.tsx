@@ -10,7 +10,8 @@ import type { PaletteItem } from '../utils/palette-groups';
 
 const KIND_TEXT = { organization: '학교', area: '지역', auction: '공고' } as const;
 
-function MarkedName({ name, query }: { readonly name: string; readonly query: string }) {
+/** 검색어가 든 자리를 칠한 이름이다. 팔레트와 검색 화면 표가 같은 표시를 쓴다. */
+export function MarkedName({ name, query }: { readonly name: string; readonly query: string }) {
   const range = matchRange(name, query);
   if (range === null) return <>{name}</>;
   return (
@@ -57,7 +58,7 @@ export function PaletteRow({
         item.shape === 'sub' ? 'h-10 pl-8 text-label' : 'h-11 text-body'
       )}
     >
-      <span className={cn('truncate', item.shape === 'sub' ? 'font-normal' : 'font-semibold')}>
+      <span className='truncate font-semibold'>
         {item.kind === null ? null : (
           <span className='me-2 rounded-chip bg-press px-1.5 align-[1px] text-label font-semibold text-ink-2 in-data-highlighted:bg-panel'>
             {KIND_TEXT[item.kind]}

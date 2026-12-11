@@ -17,6 +17,7 @@ import {
   areaName,
   auctionDayText,
   closesText,
+  countedFloorText,
   floorRateText,
   openAuctionCountText,
   openAuctionTitle
@@ -72,7 +73,7 @@ export function recentGroup(views: readonly RecentView[]): PaletteGroup | null {
   if (views.length === 0) return null;
   return {
     key: 'recent',
-    heading: '최근 본',
+    heading: '최근 본 항목',
     note: null,
     items: views.map((view) => ({
       key: `recent:${view.kind}:${view.id}`,
@@ -102,6 +103,11 @@ function moreItem(key: string, text: string, href: SearchRoute): PaletteItem {
     highlight: false,
     recent: null
   };
+}
+
+function withoutSchool(school: string, title: string): string {
+  const rest = title.startsWith(school) ? title.slice(school.length).trim() : title;
+  return rest === '' ? title : rest;
 }
 
 /** 공고 제목 앞에 학교 이름을 붙인다. eaT 제목이 이미 학교 이름으로 시작하면 두 번 적지 않는다. */
@@ -136,13 +142,15 @@ export function resultGroups(response: SearchDirectoryV1Response): readonly Pale
         .slice(0, OPEN_AUCTION_ROWS)
         .map((auction): PaletteItem => {
           const title = openAuctionTitle(auction);
+          // 바로 위 줄이 그 학교라 줄 안에서는 학교 이름을 떼고 공고명만 보인다. eaT 제목이 학교 이름으로 시작하는 일이 많다.
+          const shown = withoutSchool(organization.label, title);
           const floor = auction.floorRate === null ? null : floorRateText(auction.floorRate.value);
           return {
             key: `organization:${organization.organizationId}:auction:${auction.auctionAttemptId}`,
             href: buildAuctionRoute({ auctionId: auction.auctionAttemptId }),
             // 줄 안에서는 학교 이름을 빼고 그리지만 읽을 때는 어느 학교 공고인지 앞에 붙인다(시안 1b 주석).
-            label: joined([organization.label, title, closesText(auction), floor, '공고']),
-            name: title,
+            label: joined([organization.label, shown, closesText(auction), floor, '공고']),
+            name: shown,
             kind: null,
             meta: closesText(auction),
             right: floor,
@@ -161,7 +169,7 @@ export function resultGroups(response: SearchDirectoryV1Response): readonly Pale
       items.push(
         moreItem(
           'organization:more',
-          `학교 ${formatCount(organizations.totalCount, '곳')} 모두 보기`,
+          `학교 ${formatCount(organizations.totalCount, '곳')} 더 보기`,
           buildSearchRoute({ q, kind: 'organization' })
         )
       );
@@ -189,7 +197,7 @@ export function resultGroups(response: SearchDirectoryV1Response): readonly Pale
       items.push(
         moreItem(
           'area:more',
-          `지역 ${formatCount(areas.totalCount, '곳')} 모두 보기`,
+          `지역 ${formatCount(areas.totalCount, '곳')} 더 보기`,
           buildSearchRoute({ q, kind: 'area' })
         )
       );
@@ -198,7 +206,7 @@ export function resultGroups(response: SearchDirectoryV1Response): readonly Pale
       key: 'area',
       heading: '지역',
       items,
-      note: `공고 수는 ${floorRateText(areas.floorRate.value)} 공고`
+      note: countedFloorText(areas.floorRate.value)
     });
   }
   const auctions = response.auctions;
@@ -224,7 +232,7 @@ export function resultGroups(response: SearchDirectoryV1Response): readonly Pale
       items.push(
         moreItem(
           'auction:more',
-          `공고 ${formatCount(auctions.totalCount)} 모두 보기`,
+          `공고 ${formatCount(auctions.totalCount)} 더 보기`,
           buildSearchRoute({ q, kind: 'auction' })
         )
       );
