@@ -46,6 +46,9 @@ async function authenticate(
   authenticator: SessionAuthenticator,
   request: AuthenticatedRequest,
 ): Promise<AuthenticatedSubject> {
+  // class guard와 handler guard가 함께 붙은 요청(분석 이력, #681)은 같은 세션을 두 번 묻지 않는다.
+  const known = request[subjectKey];
+  if (known) return known;
   let subject: AuthenticatedSubject | null;
   try {
     subject = await authenticator.authenticate(webHeadersOf(request));

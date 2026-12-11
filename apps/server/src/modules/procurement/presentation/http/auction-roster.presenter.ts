@@ -3,19 +3,25 @@ import { moneyCodec, type AuctionRosterV1Response } from "@eatbid/contracts";
 import { z } from "zod";
 import { bigintText, codeReferenceWire, instantText, observedBidRateWire } from "../../../../platform/http/wire";
 import type { AuctionRosterRecord } from "../../application/auction-roster-reader";
+import type { FirmNameView } from "../../application/firm-name-disclosure";
+import { firmNameVerdict } from "./firm-name-wire";
 
-export function toAuctionRosterResponse(record: AuctionRosterRecord): AuctionRosterV1Response {
+export function toAuctionRosterResponse(record: AuctionRosterRecord, view: FirmNameView): AuctionRosterV1Response {
   return {
     auctionId: bigintText(record.auctionId),
     revisionId: bigintText(record.revisionId),
     state: record.rows.length > 0 ? "observed" : "not-observed",
-    rows: record.rows.map((row) => ({
+    rows: record.rows.map((row) => {
+      const verdict = firmNameVerdict(view, row.supplierPartyId);
+      return {
       submissionId: bigintText(row.submissionId),
       rosterOrdinal: row.rosterOrdinal,
+      // eaT 계정 번호도 업체를 다시 이어 보는 열쇠라 이름·ID와 함께 비운다.
       supplier: {
-        supplierPartyId: bigintText(row.supplierPartyId),
-        sourceSupplierAccountId: bigintText(row.sourceSupplierAccountId),
-        name: row.supplierName,
+        supplierPartyId: verdict.shown ? bigintText(row.supplierPartyId) : null,
+        sourceSupplierAccountId: verdict.shown ? bigintText(row.sourceSupplierAccountId) : null,
+        name: verdict.shown ? row.supplierName : null,
+        ...verdict.stateField,
       },
       sourceCalculatedAmount: z.encode(moneyCodec, row.amount),
       submittedAmount: row.effectiveAmount === null ? null : z.encode(moneyCodec, row.effectiveAmount),
@@ -24,7 +30,8 @@ export function toAuctionRosterResponse(record: AuctionRosterRecord): AuctionRos
       submittedAt: instantText(row.submittedAt),
       sourceStatus: codeReferenceWire(row.sourceStatus),
       withdrawal: codeReferenceWire(row.withdrawal),
-    })),
+      };
+    }),
     award: record.award === null ? null : {
       rosterOrdinal: record.award.rosterOrdinal,
       sourceCalculatedAmount: z.encode(moneyCodec, record.award.amount),

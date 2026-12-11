@@ -38,6 +38,8 @@ import { DrizzleOperatorCustomerReader } from "../../modules/account/infrastruct
 import type { OperatorCustomerChangeStore } from "../../modules/account/application/operator-customer-changes";
 import { DrizzleOperatorCustomerChangeStore } from "../../modules/account/infrastructure/drizzle/drizzle-operator-customer-change-store";
 import type { OperatorRecentFirmStore } from "../../modules/procurement/application/operator-recent-firm-store";
+import type { FirmNameClosureReader } from "../../modules/procurement/application/firm-name-disclosure";
+import type { FirmNameClosureStore } from "../../modules/procurement/application/firm-name-closure-store";
 import type { BusinessEatObservationStore } from "../../modules/procurement/application/business-eat-observation-store";
 import {
   DrizzleBusinessEatObservationStore,
@@ -55,6 +57,10 @@ import {
   DrizzleOperatorRecentFirmStore,
   type OperatorRecentFirmDatabase,
 } from "../../modules/procurement/infrastructure/drizzle/drizzle-operator-recent-firm-store";
+import {
+  DrizzleFirmNameClosureStore,
+  type FirmNameClosureDatabase,
+} from "../../modules/procurement/infrastructure/drizzle/drizzle-firm-name-closure-store";
 import { DrizzleBidReviewReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-bid-review-reader";
 import { DrizzleAuctionLedgerReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-auction-ledger-reader";
 import { DrizzleAreaAnalysisReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-area-analysis-reader";
@@ -133,6 +139,7 @@ import {
   OPERATOR_CUSTOMER_READER,
   OPERATOR_CUSTOMER_CHANGE_STORE,
   OPERATOR_RECENT_FIRM_STORE,
+  FIRM_NAME_CLOSURE_STORE,
   LEARNED_PICK_READER,
   LEARNED_PICK_DESIGNATION_STORE,
   NUMBER_LINK_STORE,
@@ -175,6 +182,7 @@ export interface DatabaseModuleOverrides {
   readonly operatorCustomerReader?: OperatorCustomerReader;
   readonly operatorCustomerChangeStore?: OperatorCustomerChangeStore;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
+  readonly firmNameClosureStore?: FirmNameClosureReader & FirmNameClosureStore;
   readonly businessEatObservationStore?: BusinessEatObservationStore;
   readonly learnedPickReader?: LearnedPickReader;
   readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
@@ -456,6 +464,14 @@ export class DatabaseModule {
             ?? new DrizzleOperatorRecentFirmStore(connection.database as unknown as OperatorRecentFirmDatabase),
       },
       {
+        // 닫기는 업체 잠금과 지금 상태 확인을 한 transaction에서 하므로 연결을 든다. 고객 응답의 읽기 판정도 같은 구현을 쓴다.
+        provide: FIRM_NAME_CLOSURE_STORE,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): FirmNameClosureReader & FirmNameClosureStore =>
+          overrides.firmNameClosureStore
+            ?? new DrizzleFirmNameClosureStore(connection.database as unknown as FirmNameClosureDatabase),
+      },
+      {
         // 관측은 읽기 스냅샷 밖의 독립 문장으로 쓴다. 읽기 전용 transaction 안에서는 쓸 수 없다.
         provide: BUSINESS_EAT_OBSERVATION_STORE,
         inject: [DATABASE_CONNECTION],
@@ -504,6 +520,7 @@ export class DatabaseModule {
         OPERATOR_CUSTOMER_READER,
         OPERATOR_CUSTOMER_CHANGE_STORE,
         OPERATOR_RECENT_FIRM_STORE,
+        FIRM_NAME_CLOSURE_STORE,
         BUSINESS_EAT_OBSERVATION_STORE,
         LEARNED_PICK_READER,
   LEARNED_PICK_DESIGNATION_STORE,

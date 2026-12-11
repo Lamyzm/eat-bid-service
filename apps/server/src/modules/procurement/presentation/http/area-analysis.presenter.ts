@@ -5,13 +5,15 @@ import { bidRateWire, bigintText, instantText } from "../../../../platform/http/
 import type { AreaAnalysisExploreRecord } from "../../application/area-analysis-explore";
 import type { EligibilityAreaRecord } from "../../application/area-analysis-reader";
 import type { AreaAnalysisRecord, AreaAnalysisRowRecord } from "../../application/get-area-analysis";
-import { ledgerRowBaseWire } from "./auction-ledger.presenter";
+import { ledgerRowBaseWire, ledgerWinnerWire } from "./auction-ledger.presenter";
+import type { FirmNameView } from "../../application/firm-name-disclosure";
+import { firmNameVerdict } from "./firm-name-wire";
 
 function areaWire(area: EligibilityAreaRecord): AreaAnalysisV1Response["submittedAreas"][number]["value"] {
   return { codeValueId: bigintText(area.codeValueId), code: area.code, scheme: area.scheme, label: area.label };
 }
 
-export function toAreaAnalysisResponse(record: AreaAnalysisRecord): AreaAnalysisV1Response {
+export function toAreaAnalysisResponse(record: AreaAnalysisRecord, view: FirmNameView): AreaAnalysisV1Response {
   const outcomes = (state: AreaAnalysisRowRecord["outcome"]["state"]) => record.rows.filter((row) => row.outcome.state === state).length;
   return {
     asOf: instantText(record.asOf),
@@ -30,15 +32,19 @@ export function toAreaAnalysisResponse(record: AreaAnalysisRecord): AreaAnalysis
     // 낙찰 업체는 둘러보기에서만 줄에 있다(`include=explore`). 장부의 바탕 꼴은 그 칸을 옮기지 않는다.
     rows: record.rows.map((row) => ({
       ...ledgerRowBaseWire(row),
-      ...(row.winner === undefined ? {} : { winner: row.winner === null ? null : { name: row.winner.label } }),
+      ...ledgerWinnerWire(row.winner, view),
     })),
-    firms: record.firms.map((firm) => ({
-      supplierPartyId: bigintText(firm.supplierPartyId),
-      label: firm.label,
-      mine: firm.mine,
-      submitted: firm.submitted,
-      ...firm.counts,
-    })),
+    firms: record.firms.map((firm) => {
+      const verdict = firmNameVerdict(view, firm.supplierPartyId);
+      return {
+        supplierPartyId: verdict.shown ? bigintText(firm.supplierPartyId) : null,
+        label: verdict.shown ? firm.label : null,
+        ...verdict.stateField,
+        mine: firm.mine,
+        submitted: firm.submitted,
+        ...firm.counts,
+      };
+    }),
     submittedAreas: record.submittedAreas.map(({ area, submitted }) => ({ value: areaWire(area), submitted })),
     ...(record.explore === undefined ? {} : { explore: exploreWire(record.explore) }),
   };

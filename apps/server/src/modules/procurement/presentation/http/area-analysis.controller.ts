@@ -23,6 +23,7 @@ import { ResponseSchema } from "../../../../platform/http/response-schema.interc
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { RegisteredBusinessForbidden, RegisteredBusinessNotFound } from "../../../account/application/account-repository";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
+import { DecideFirmNameDisclosure } from "../../application/firm-name-disclosure";
 import { AuctionLedgerWindowInvalid } from "../../application/get-auction-ledger";
 import { EligibilityAreaNotFound, GetAreaAnalysis } from "../../application/get-area-analysis";
 import { kstMonth } from "../../domain/kst-month";
@@ -34,7 +35,11 @@ const operation = areaAnalysisV1Operations.getBusinessAreaAnalysis;
 @UseGuards(PrincipalGuard)
 @Controller({ path: operation.controllerPath, version: operation.version ?? VERSION_NEUTRAL })
 export class AreaAnalysisController {
-  constructor(private readonly getAreaAnalysis: GetAreaAnalysis, private readonly runner: EffectRunner) {}
+  constructor(
+    private readonly getAreaAnalysis: GetAreaAnalysis,
+    private readonly runner: EffectRunner,
+    private readonly firmNames: DecideFirmNameDisclosure,
+  ) {}
 
   @Get(operation.handlerPath)
   @ApiOperation({ operationId: operation.operationId, summary: operation.summary })
@@ -52,15 +57,20 @@ export class AreaAnalysisController {
     @Query(new StandardSchemaPipe(operation.querySchema)) query: AreaAnalysisQuery,
   ): Promise<AreaAnalysisV1Response> {
     try {
-      return toAreaAnalysisResponse(await this.runner.run(this.getAreaAnalysis.execute({
+      const record = await this.runner.run(this.getAreaAnalysis.execute({
         workspaceId: principal.workspace.workspaceId,
         registeredBusinessId: BigInt(businessId),
         fromMonth: kstMonth(query.fromMonth),
         throughMonth: kstMonth(query.throughMonth),
         floorRate: bidRate(canonicalDecimal(query.floorRate, 3)),
         eligibilityAreaId: query.eligibilityAreaId === undefined ? null : BigInt(query.eligibilityAreaId),
-        explore: query.include === "explore",
-      })));
+        explore: query.include?.includes("explore") ?? false,
+      }));
+      const disclosure = await this.firmNames.forPrincipal(principal, [
+        ...record.rows.flatMap((row) => row.winner ? [row.winner.supplierPartyId] : []),
+        ...record.firms.map((firm) => firm.supplierPartyId),
+      ]);
+      return toAreaAnalysisResponse(record, { disclosure, includeState: query.include?.includes("name-state") ?? false });
     } catch (error) {
       if (error instanceof AuctionLedgerWindowInvalid) throw new BadRequestException({ code: "VALIDATION_ERROR" });
       if (error instanceof RegisteredBusinessForbidden) throw new ForbiddenException();

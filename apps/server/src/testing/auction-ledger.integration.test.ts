@@ -18,6 +18,7 @@ import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { auctionLedgerV1ResponseSchema } from "@eatbid/contracts";
 import { disposableDatabase } from "../../fixtures/disposable-database.fixture";
 import { ACTIVE_BUILD_ID, MY_SUPPLIER_PARTY_ID, myBusinessNumber, seedOwnBid, TARGET_ORGANIZATION_ID } from "../../fixtures/own-bid.fixture";
+import { allNamesShown } from "../modules/procurement/presentation/http/firm-name-view.fixture";
 
 const MODEL_BUILD = 701n;
 const VALUE_BUILD = 712n;
@@ -195,7 +196,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
       expect(byBusiness.roundSummaryBuildId).toBe(ACTIVE_BUILD_ID);
       expect(byBusiness.learnedValueBuild).toEqual({ buildId: VALUE_BUILD, computedAt: Temporal.Instant.from("2026-09-04T01:00:00Z") });
 
-      const response = auctionLedgerV1ResponseSchema.parse(toAuctionLedgerResponse(byOrganization));
+      const response = auctionLedgerV1ResponseSchema.parse(toAuctionLedgerResponse(byOrganization, allNamesShown));
       const pct = (value: string) => ({ value, unit: "percentage-points" });
       const won = (amount: string) => ({ amount, currency: "KRW" });
       expect(response.counts).toEqual({ rows: 2, awarded: 1, failed: 1, undetermined: 0 });
@@ -245,7 +246,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
         workspaceId: workspace.workspaceId,
         scope: { kind: "organization", organizationId: TARGET_ORGANIZATION_ID, months: 12, withWinner: true },
       }));
-      const response = auctionLedgerV1ResponseSchema.parse(toAuctionLedgerResponse(ledger));
+      const response = auctionLedgerV1ResponseSchema.parse(toAuctionLedgerResponse(ledger, allNamesShown));
       expect(response.calculationVersion).toBe("auction-ledger-3");
       // 낙찰 업체는 결과와 같은 길로 고른다 — 8101은 하한 위 최저(내 업체, 라벨 없음), 8102는 관측된 결정의 업체다.
       expect(response.rows.map((row) => row.winner)).toEqual([{ name: null }, { name: "외부 업체" }]);
@@ -326,7 +327,7 @@ describe("공고 장부 PostgreSQL 읽기", () => {
           withBeforePass: true,
         },
       }));
-      const [row] = auctionLedgerV1ResponseSchema.parse(toAuctionLedgerResponse(ledger)).rows;
+      const [row] = auctionLedgerV1ResponseSchema.parse(toAuctionLedgerResponse(ledger, allNamesShown)).rows;
       // 이용권 판정은 그대로다. 미리 계산해 둔 값은 따로 싣고, 근거는 2026-07까지 학습한 9월 모형이다.
       expect(row?.eatbid).toEqual({ state: "none", reason: "outside-pass" });
       expect(row?.beforePass).toEqual({

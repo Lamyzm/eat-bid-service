@@ -165,8 +165,8 @@ describe("공고 장부 한 줄 판정", () => {
     const none = { state: "none", reason: "not-computed" } as const;
     expect("winner" in ledgerRow(fact(), 3n, none)).toBe(false);
     const named = { supplierPartyId: 7702n, label: "외부 업체" };
-    expect(ledgerRow(fact({ winnerParty: named }), 3n, none).winner).toEqual({ label: "외부 업체" });
-    expect(ledgerRow(fact({ winnerParty: { supplierPartyId: 7702n, label: null } }), 3n, none).winner).toEqual({ label: null });
+    expect(ledgerRow(fact({ winnerParty: named }), 3n, none).winner).toEqual(named);
+    expect(ledgerRow(fact({ winnerParty: { supplierPartyId: 7702n, label: null } }), 3n, none).winner).toEqual({ supplierPartyId: 7702n, label: null });
     // 같은 값을 둘이 내 추첨을 관측하지 못한 공고다.
     expect(ledgerRow(fact({ winnerParty: null }), 3n, none).winner).toBeNull();
     // 하한 위 투찰이 없어 유찰이면 후보가 있어도 낙찰 업체가 없다.
@@ -203,7 +203,7 @@ describe("업체 칸 없는 회차 낙찰 판정", () => {
   test("낙찰 업체는 결과가 낙찰일 때만 내고, 후보를 묻지 않았으면 없음이다", () => {
     const named = { supplierPartyId: 7702n, label: "외부 업체" };
     const awarded = roundOutcomeOf(roundOnly(fact()));
-    expect(roundWinnerOf({ winnerParty: named }, awarded)).toEqual({ label: "외부 업체" });
+    expect(roundWinnerOf({ winnerParty: named }, awarded)).toEqual(named);
     expect(roundWinnerOf({ winnerParty: null }, awarded)).toBeNull();
     expect(roundWinnerOf({}, awarded)).toBeUndefined();
     expect(roundWinnerOf({ winnerParty: named }, { state: "failed" })).toBeNull();

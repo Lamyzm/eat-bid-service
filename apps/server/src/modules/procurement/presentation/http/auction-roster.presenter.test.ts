@@ -4,6 +4,7 @@ import { canonicalDecimal, krw, observedBidRate, Temporal } from "@eatbid/domain
 import type { AuctionRosterRecord } from "../../application/auction-roster-reader";
 import { auctionId } from "../../domain/auction-id";
 import { toAuctionRosterResponse } from "./auction-roster.presenter";
+import { allNamesShown } from "./firm-name-view.fixture";
 
 const record: AuctionRosterRecord = {
   auctionId: auctionId(9_007_199_254_740_993n),
@@ -35,7 +36,7 @@ const record: AuctionRosterRecord = {
 
 describe("회차 명단 presenter", () => {
   test("큰 식별자·정확한 금액·관측률을 손실 없이 직렬화하고 명단 수와 원천 명단 크기를 구분한다", () => {
-    const response = toAuctionRosterResponse(record);
+    const response = toAuctionRosterResponse(record, allNamesShown);
     expect(auctionRosterV1ResponseSchema.parse(response)).toEqual(response);
     expect(response).toEqual({
       auctionId: "9007199254740993",
@@ -69,7 +70,7 @@ describe("회차 명단 presenter", () => {
   });
 
   test("빈 명단은 참여 업체 0명의 확정 사실이 아니라 미관측 상태로 내보낸다", () => {
-    const response = toAuctionRosterResponse({ ...record, rows: [], sourceRosterSize: null, award: null });
+    const response = toAuctionRosterResponse({ ...record, rows: [], sourceRosterSize: null, award: null }, allNamesShown);
     expect(auctionRosterV1ResponseSchema.parse(response)).toEqual(response);
     expect(response).toMatchObject({ state: "not-observed", rows: [], award: null, meta: { rowCount: 0, sourceRosterSize: null } });
   });

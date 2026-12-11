@@ -24,6 +24,7 @@ import { operatorAccountPassV1OperationRegistry } from "./v1/operator/account-pa
 import { operatorCustomerV1OperationRegistry } from "./v1/operator/customer.operations";
 import { operatorBusinessAreaV1OperationRegistry } from "./v1/operator/business-area.operations";
 import { operatorFirmV1OperationRegistry } from "./v1/operator/firm.operations";
+import { operatorFirmNameClosureV1OperationRegistry } from "./v1/operator/firm-name-closure.operations";
 import { operatorFirmLedgerV1OperationRegistry } from "./v1/operator/firm-ledger.operations";
 import { operatorNumberLinkV1OperationRegistry } from "./v1/operator/number-link.operations";
 import { operatorMarketSeatV1OperationRegistry } from "./v1/operator/market-seat.operations";
@@ -75,6 +76,7 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...operatorMarketSeatV1OperationRegistry,
   // 운영자가 업체 하나를 골라 둘러보는 검색·최근 본 업체다(#251). 같은 `operator` resource라 손님 응답과 섞이지 않는다.
   ...operatorFirmV1OperationRegistry,
+  ...operatorFirmNameClosureV1OperationRegistry,
   // 운영자가 고른 업체 하나의 성적 장부다(#403). 고객이 아닌 업체도 보므로 `me`가 아니라 `operator`에 산다.
   ...operatorFirmLedgerV1OperationRegistry,
   // 고객에게 보일 운영자 전화번호·입금 계좌 설정이다(ADR 0089 결정 7, #401). 쓰기는 운영자만 한다.

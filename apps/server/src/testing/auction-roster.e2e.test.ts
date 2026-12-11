@@ -8,6 +8,10 @@ import { parseEnvironment } from "../platform/config/environment";
 import { AuctionRosterIntegrityError, type AuctionRosterReader, type AuctionRosterQuery, type AuctionRosterRecord } from "../modules/procurement/application/auction-roster-reader";
 import { auctionId } from "../modules/procurement/domain/auction-id";
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
+import { accountPassReaderFor } from "../../fixtures/amount-access.fixture";
+import type { AccountRepository } from "../modules/account/application/account-repository";
+import type { FirmNameClosureReader } from "../modules/procurement/application/firm-name-disclosure";
+import type { FirmNameClosureStore } from "../modules/procurement/application/firm-name-closure-store";
 
 const environment = parseEnvironment({
   NODE_ENV: "test", PORT: "0",
@@ -30,10 +34,26 @@ const record: AuctionRosterRecord = {
 const path = (revisionId?: string) => auctionV1Operations.roster.buildPath({
   path: { auctionId: "9007199254740993" }, query: { revisionId },
 });
+// 명단은 app 계정(워크스페이스 7)을 요구하고, 이 계정은 이용권이 있으며 닫힌 업체가 없다(#681).
+const accountRepository = {
+  findPrincipalBySubject: async () => ({
+    principalId: 11n,
+    workspace: { workspaceId: 7n, name: "내 워크스페이스", role: "owner" as const },
+  }),
+} as unknown as AccountRepository;
+const noClosures: FirmNameClosureReader & FirmNameClosureStore = {
+  closedAmong: async () => new Set(),
+  isClosed: async () => false,
+  record: async () => ({ kind: "unchanged" }),
+};
 async function withServer(reader: AuctionRosterReader, run: (server: Server) => Promise<void>) {
   const runtime = await createApp({
     environment, logWriter: () => undefined, databaseReadiness: { isReady: () => true },
     auctionRosterReader: reader,
+    accountRepository,
+    operatorGrantReader: { hasActiveGrant: async () => false },
+    accountPassReader: accountPassReaderFor([7n]),
+    firmNameClosureStore: noClosures,
     sessionAuthenticator: signedInSessionAuthenticator,
   });
   const server = await runtime.listen(0, "127.0.0.1");
