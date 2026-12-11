@@ -52,7 +52,7 @@ CronWorkflow `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 
 **학습 맞춤은 수집 DAG 밖의 entrypoint 둘이다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md)).** 같은 `WorkflowTemplate`의
 `learned-pick-train`이 매달 3일 03:10 KST에 개찰 달 M 모형을 2025-06부터 M−2달까지의 자료로 학습하고 M−1달로 검증해
 `mart.learned_pick_model` build로 활성화한 뒤 값 계산을 잇는다. `learned-pick-values`는 매일 17:10·21:10 KST에 계산 대상
-업체(이용권 계정의 학습 업체, `app.learned_pick_value_target` view — ADR 0089 결정 6)와 마감 전 하한 90% 공고의 값을
+업체(이용권 계정의 업체로 이어진 등록 사업장 전부, `app.learned_pick_value_target` view — ADR 0089 결정 6, ADR 0118)와 마감 전 하한 90% 공고의 값을
 `mart.learned_pick_value` build로 만들고 대상 업체마다의 결과를 `mart.learned_pick_value_firm`에 남긴다. 둘은 과거 기록 mart와 같은 mutex
 `eatbid-mart-build`를 그보다 낮은 priority로 잡는다 — 전국 자료 읽기가 다른 mart 전량 읽기와 겹치지 않게 하려는 ADR 0060의
 이유 그대로다. 시작할 때 발행된 publication 하나를 입력 시점으로 고정하고, 값 build는 활성 build가 (입력 publication, 모형 build, 대상

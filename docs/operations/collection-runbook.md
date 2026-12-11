@@ -653,7 +653,7 @@ replay로 해소돼도 미반영 표시는 다음 poll-open 스냅샷 build까�
 ### 4.12 학습 맞춤 값이 지난 회차를 반영하지 못했다 — `learned-pick-value-lag` (2026-12-06, #256, ADR 0076)
 
 `eatbid-learned-pick-values`가 매일 17:10·21:10 KST에 값 받는 업체(값 계산 대상 view `app.learned_pick_value_target`, 이용권
-계정마다 하나) × 마감 전 하한 90% 공고의 값 build를 만든다. 이 기대는 가장 최근에 지난 회차(여유 2시간 뒤) 시각에 활성 모형과
+계정의 업체로 이어진 등록 사업장 전부 — ADR 0118) × 마감 전 하한 90% 공고의 값 build를 만든다. 이 기대는 가장 최근에 지난 회차(여유 2시간 뒤) 시각에 활성 모형과
 회차 전부터 대상이던 업체(view의 `target_since`가 회차보다 이름)가 있었는데, 활성 값 build가 그 회차 전 최신 발행이나 모형
 활성화를 반영하지 못했거나 그 업체를 build의 업체 기록(`mart.learned_pick_value_firm`)에 받지 않았을 때 열린다. 옛 업체별
 스위치(`app.learned_pick_enablement`)는 보지 않는다(#628). 입력이 그대로면 값 build는 새로 생기지 않으므로 "build가

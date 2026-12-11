@@ -2,9 +2,19 @@ import { describe, expect, test } from "bun:test";
 import { baseRelativeBidRate, bidRate, canonicalDecimal, krw, observedBidRate, Temporal } from "@eatbid/domain";
 
 import { kstMonth } from "../domain/kst-month";
-import type { LedgerAccountFirms } from "../domain/learned-firm-history";
 import type { AccountPassPeriod, AuctionLedgerFactRecord } from "./auction-ledger-reader";
-import { baseRelativeOf, beforePassOf, eatbidOf, insidePass, ledgerAmount, ledgerRow } from "./auction-ledger-row";
+import {
+  baseRelativeOf,
+  beforePassOf,
+  eatbidOf,
+  insidePass,
+  ledgerAmount,
+  ledgerRow,
+  ledgerShareOf,
+  roundOutcomeOf,
+  roundWinnerOf,
+  type LedgerRoundOutcomeFacts,
+} from "./auction-ledger-row";
 import type { LearnedPickLookup } from "./learned-pick-reader";
 
 const money = (amount: string) => krw(canonicalDecimal(amount, 2));
@@ -164,96 +174,67 @@ describe("공고 장부 한 줄 판정", () => {
   });
 });
 
+describe("업체 칸 없는 회차 낙찰 판정", () => {
+  /** 업체 칸을 떼어 낸 회차 사실이다. 지도 낙찰 소식의 "안 넣은 공고"가 받는 모양이다(ADR 0106 결정 5). */
+  function roundOnly(record: AuctionLedgerFactRecord): LedgerRoundOutcomeFacts {
+    const { awardDecision, floorRate, rosterObserved, lowestValidRate, validSupplierCount, soloBid, baseAmount, plannedAmount } = record;
+    return { awardDecision, floorRate, rosterObserved, lowestValidRate, validSupplierCount, soloBid, baseAmount, plannedAmount };
+  }
+
+  test("업체 칸 없이도 장부 줄과 같은 결과를 낸다 — 관측 결정·하한 위 최저·단독입찰·명단 미관측·예정가격 모름", () => {
+    const none = { state: "none", reason: "not-computed" } as const;
+    const cases: readonly Partial<AuctionLedgerFactRecord>[] = [
+      {},
+      { awardDecision: { supplierPartyId: 7702n, awardedRate: rate("90.500") } },
+      { lowestValidRate: null },
+      { floorRate: null },
+      { rosterObserved: false, bidderCount: 0, lowestValidRate: null },
+      { validSupplierCount: 1, soloBid: "not-allowed" },
+      { validSupplierCount: 1, soloBid: "allowed" },
+      { validSupplierCount: 1, soloBid: null },
+      { plannedAmount: null },
+    ];
+    for (const overrides of cases) {
+      const record = fact(overrides);
+      expect(roundOutcomeOf(roundOnly(record))).toEqual(ledgerRow(record, 3n, none).outcome);
+    }
+  });
+
+  test("낙찰 업체는 결과가 낙찰일 때만 내고, 후보를 묻지 않았으면 없음이다", () => {
+    const named = { supplierPartyId: 7702n, label: "외부 업체" };
+    const awarded = roundOutcomeOf(roundOnly(fact()));
+    expect(roundWinnerOf({ winnerParty: named }, awarded)).toEqual({ label: "외부 업체" });
+    expect(roundWinnerOf({ winnerParty: null }, awarded)).toBeNull();
+    expect(roundWinnerOf({}, awarded)).toBeUndefined();
+    expect(roundWinnerOf({ winnerParty: named }, { state: "failed" })).toBeNull();
+  });
+});
+
 describe("eatbid 값과 이용권", () => {
   const pass = (startsAt: string, endsAt: string): AccountPassPeriod => ({
     startsAt: Temporal.Instant.from(startsAt),
     endsAt: Temporal.Instant.from(endsAt),
   });
   const open = pass("2026-08-01T00:00:00Z", "2027-01-01T00:00:00Z");
-  /** 지정 이력이 없는 계정이다. 업체로 이어진 첫 사업장이 값 받는 업체다. */
-  const firms = (...supplierPartyIds: bigint[]): LedgerAccountFirms => ({
-    businesses: supplierPartyIds.map((supplierPartyId, index) => ({ registeredBusinessId: BigInt(index + 1), supplierPartyId, holds: true })),
-    designations: [],
-  });
-  const only = firms(7701n);
-
-  /** 개찰 시각이다. 장부 줄이 찍힌 시각이며 값 받는 업체를 이 시각으로 가린다. */
+  /** 개찰 시각이다. 장부 줄이 찍힌 시각이며 이용권 기간을 이 시각의 KST 달로 가린다. */
   const at = (instant: string) => Temporal.Instant.from(instant);
   const september = at("2026-09-15T03:00:00Z");
 
   test("이용권은 개찰 KST 달 단위라 그 달 어느 순간이라도 이용권이 있었으면 안이다", () => {
     // KST 2026-09-30 23:00에 시작했다 — 9월 공고 전부가 이용권 안이다.
-    expect(insidePass([pass("2026-09-30T14:00:00Z", "2026-10-31T15:00:00Z")], only, 7701n, september)).toBe(true);
+    expect(insidePass([pass("2026-09-30T14:00:00Z", "2026-10-31T15:00:00Z")], september)).toBe(true);
     // KST 10-01 0시에 시작했으면 9월은 밖이다.
-    expect(insidePass([pass("2026-09-30T15:00:00Z", "2026-10-31T15:00:00Z")], only, 7701n, september)).toBe(false);
+    expect(insidePass([pass("2026-09-30T15:00:00Z", "2026-10-31T15:00:00Z")], september)).toBe(false);
     // KST 9-01 0시에 끝났으면(반열림) 9월은 밖이다.
-    expect(insidePass([pass("2026-08-01T00:00:00Z", "2026-08-31T15:00:00Z")], only, 7701n, september)).toBe(false);
+    expect(insidePass([pass("2026-08-01T00:00:00Z", "2026-08-31T15:00:00Z")], september)).toBe(false);
     // 해지로 비운 줄(시작 = 끝)은 아무 시각도 품지 않는다.
-    expect(insidePass([pass("2026-09-10T00:00:00Z", "2026-09-10T00:00:00Z")], only, 7701n, september)).toBe(false);
+    expect(insidePass([pass("2026-09-10T00:00:00Z", "2026-09-10T00:00:00Z")], september)).toBe(false);
   });
 
-  test("이용권 안이어도 계정의 값 받는 업체가 아니면 밖이다 — 옛 스위치 줄은 보지 않는다", () => {
-    expect(insidePass([open], firms(7701n, 7702n), 7701n, september)).toBe(true);
-    // 집 안의 나머지 사업장은 조율 값을 받으므로 학습 값 성적에 들지 않는다.
-    expect(insidePass([open], firms(7701n, 7702n), 7702n, september)).toBe(false);
-    // 업체로 이어진 사업장이 없는 계정은 값 받는 업체가 없다.
-    expect(insidePass([open], firms(), 7701n, september)).toBe(false);
-  });
-
-  test("달 중간에 지정을 바꾸면 그 달 공고도 개찰 시각의 지정으로 갈리고, 지정 도입 전 줄은 첫 대조 사업장이다(#628)", () => {
-    // 첫 사업장은 7701(청솔), 운영자가 KST 2026-10-15 0시에 7702(오뚜기)로 지정했고 지금도 열려 있다.
-    const changed: LedgerAccountFirms = {
-      ...firms(7701n, 7702n),
-      designations: [{ supplierPartyId: 7702n, startsAt: at("2026-10-14T15:00:00Z"), endsAt: null }],
-    };
-    // 지정 이력이 시작되기 전(지정 도입 전) 줄은 그때 규칙대로 첫 대조 사업장의 업체가 값 받는 업체다.
-    expect(insidePass([open], changed, 7701n, september)).toBe(true);
-    expect(insidePass([open], changed, 7702n, september)).toBe(false);
-    // 같은 10월이라도 바꾸기 전(KST 10-10) 개찰은 7701, 바꾼 뒤(KST 10-20) 개찰은 7702가 안이다.
-    const beforeChange = at("2026-10-10T03:00:00Z");
-    const afterChange = at("2026-10-20T03:00:00Z");
-    expect(insidePass([open], changed, 7701n, beforeChange)).toBe(true);
-    expect(insidePass([open], changed, 7702n, beforeChange)).toBe(false);
-    expect(insidePass([open], changed, 7701n, afterChange)).toBe(false);
-    expect(insidePass([open], changed, 7702n, afterChange)).toBe(true);
-    // 바꾼 시각과 같은 시각의 개찰은 새 지정을 따른다(반열림 `[designated_at, ended_at)`).
-    expect(insidePass([open], changed, 7702n, at("2026-10-14T15:00:00Z"))).toBe(true);
-  });
-
-  test("지정을 닫으면 그 뒤 줄은 첫 대조 사업장으로 돌아가고, 계정에 없는 업체를 가리킨 지정은 첫 사업장으로 물러선다", () => {
-    // KST 9-10~10-10에만 7702를 지정했다가 닫았다.
-    const closed: LedgerAccountFirms = {
-      ...firms(7701n, 7702n),
-      designations: [{ supplierPartyId: 7702n, startsAt: at("2026-09-09T15:00:00Z"), endsAt: at("2026-10-09T15:00:00Z") }],
-    };
-    expect(insidePass([open], closed, 7702n, at("2026-10-05T03:00:00Z"))).toBe(true);
-    expect(insidePass([open], closed, 7702n, at("2026-10-09T15:00:00Z"))).toBe(false);
-    expect(insidePass([open], closed, 7701n, at("2026-10-09T15:00:00Z"))).toBe(true);
-    // 계정 사업장에 없는 업체를 가리키는 지정은 값 판정과 같이 첫 사업장으로 물러선다.
-    const foreign: LedgerAccountFirms = {
-      ...firms(7701n),
-      designations: [{ supplierPartyId: 9999n, startsAt: at("2026-01-01T00:00:00Z"), endsAt: null }],
-    };
-    expect(insidePass([open], foreign, 7701n, september)).toBe(true);
-  });
-
-  test("이용권이 끝난 뒤 바꾼 지정은 같은 달 줄을 바꾸지 않는다 — 그 달의 이용권 기간 안 시각으로 본다", () => {
-    // 이용권이 KST 10-05 0시에 끝났고 운영자가 10-15에 7702로 지정했다. 10-20 개찰 줄도 이용권 기간에 값을 받던 7701만 안이다.
-    const ended = pass("2026-08-01T00:00:00Z", "2026-10-04T15:00:00Z");
-    const later: LedgerAccountFirms = {
-      ...firms(7701n, 7702n),
-      designations: [{ supplierPartyId: 7702n, startsAt: at("2026-10-14T15:00:00Z"), endsAt: null }],
-    };
-    expect(insidePass([ended], later, 7701n, at("2026-10-20T03:00:00Z"))).toBe(true);
-    expect(insidePass([ended], later, 7702n, at("2026-10-20T03:00:00Z"))).toBe(false);
-    // 이용권이 KST 10-15에 시작했고 그 전 10-10에 7702로 지정했다가 10-12에 닫았다. 10-01 개찰 줄은 이용권 시작 시각의 7701이다.
-    const started = pass("2026-10-14T15:00:00Z", "2027-01-01T00:00:00Z");
-    const early: LedgerAccountFirms = {
-      ...firms(7701n, 7702n),
-      designations: [{ supplierPartyId: 7702n, startsAt: at("2026-10-09T15:00:00Z"), endsAt: at("2026-10-11T15:00:00Z") }],
-    };
-    expect(insidePass([started], early, 7701n, at("2026-10-01T03:00:00Z"))).toBe(true);
-    expect(insidePass([started], early, 7702n, at("2026-10-01T03:00:00Z"))).toBe(false);
+  test("장부 몫은 이용권 기간만으로 가른다 — 계정이 등록한 사업장은 모두 같은 몫이다(#827)", () => {
+    expect(ledgerShareOf([open], september)).toBe("inside-pass");
+    expect(ledgerShareOf([open], at("2026-07-15T03:00:00Z"))).toBe("before-pass");
+    expect(ledgerShareOf([], september)).toBe("before-pass");
   });
 
   test("이용권 밖이면 값이 있어도 이용권 밖이고, 안이면 하한율 90의 학습 값만 내며 나머지는 계산 안 됨이다", () => {
@@ -279,10 +260,8 @@ describe("eatbid 값과 이용권", () => {
     });
   });
 
-  test("이용권 안이거나 값 받는 업체가 아니었거나 값이 없거나 학습 기간이 개찰 달에 닿은 모형이면 이용권 전 값을 내지 않는다", () => {
+  test("이용권 안이거나 값이 없거나 학습 기간이 개찰 달에 닿은 모형이면 이용권 전 값을 내지 않는다", () => {
     expect(beforePassOf(fact(), "inside-pass", learned(9956))).toBeNull();
-    // 이 계정의 값 받는 업체가 아니었을 줄(형제 사업장)은 다른 계정 몫 학습 값이 있어도 내지 않는다(#615).
-    expect(beforePassOf(fact(), "elsewhere", learned(9956))).toBeNull();
     expect(beforePassOf(fact(), "before-pass", undefined)).toBeNull();
     expect(beforePassOf(fact(), "before-pass", { kind: "auction-inputs-changed" })).toBeNull();
     expect(beforePassOf(fact({ floorRate: bidRate(canonicalDecimal("88.000", 3)) }), "before-pass", learned(9956))).toBeNull();

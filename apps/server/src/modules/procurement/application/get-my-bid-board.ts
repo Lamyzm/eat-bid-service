@@ -18,11 +18,13 @@ import { boardDisplayEntries, type BidDisplayEntry, type BidDisplayLedger } from
 import type { BusinessAreaReader, BusinessAreaRecord, BusinessAreaWindow } from "./business-area-reader";
 import { businessValueFor, businessValueLedgerEntries, type BusinessValueRecord } from "./decide-business-value";
 import {
+  decisionForBusiness,
   learnedPickFor,
   type DecideLearnedPick,
   type LearnedPickCellRecord,
   type LearnedPickDecision,
   type LearnedPickScope,
+  type WorkspaceLearnedPick,
 } from "./decide-learned-pick";
 import {
   marketPickCellFor,
@@ -163,7 +165,7 @@ export class GetMyBidBoard {
     const [decision, habit, valued, access] = await Promise.all([
       this.decideMarketPick.decide({ workspaceId }),
       input.includeMorningHabit ? this.decideMorningHabit.decide({ workspaceId }) : Promise.resolve(null),
-      // 학습 칸과 사업장 값 칸은 같은 결정을 쓴다. 따로 부르면 두 칸이 다른 스냅샷의 학습 지정을 볼 수 있다.
+      // 학습 칸과 사업장 값 칸은 같은 결정을 쓴다. 따로 부르면 두 칸이 다른 스냅샷의 등록 목록을 볼 수 있다.
       wantsLearned
         ? this.decideLearnedPick.decideForWorkspace({ workspaceId, month: kstMonthOf(asOf), auctionAttemptIds: learnedTargets(listing.auctions) })
         : Promise.resolve(null),
@@ -174,7 +176,8 @@ export class GetMyBidBoard {
         auctionAttemptIds: listing.auctions.filter((auction) => auction.baseAmount !== null).map((auction) => auction.auctionAttemptId),
       }),
     ]);
-    const learned = input.includeLearnedPick ? valued?.decision ?? null : null;
+    // 옛 학습 칸 하나는 업체로 이어진 첫 사업장의 결정이다. 사업장 값 칸은 사업장마다 자기 업체의 결정을 쓴다(#827).
+    const learned = input.includeLearnedPick ? firstDecision(valued) : null;
     const ledgerEntries: BidDisplayEntry[] = [];
     const rows = listing.auctions.map((auction) => {
       const row = rowOf(auction, decision, habit, learned);
@@ -183,9 +186,9 @@ export class GetMyBidBoard {
       const rowAccess = auction.baseAmount === null ? null : accessOf(access, auction.auctionAttemptId);
       const values = valued.businesses.map((business) => ({
         registeredBusinessId: business.registeredBusinessId,
-        value: businessValueFor({ auction, business, access: rowAccess, learned: valued.decision, rule: row.rule }),
+        value: businessValueFor({ auction, business, access: rowAccess, learned: decisionForBusiness(valued, business), rule: row.rule }),
       }));
-      ledgerEntries.push(...businessValueLedgerEntries(auction, valued.decision, row.rule, values.map((entry) => entry.value)));
+      ledgerEntries.push(...businessValueLedgerEntries(auction, row.rule, values.map((entry) => entry.value)));
       return { ...gated(row, access), businessValues: values };
     });
     const record: MyBidBoardRecord = {
@@ -271,6 +274,12 @@ export class GetMyBidBoard {
     if (!input.includeLearnedPick) return null;
     return await this.decideLearnedPick.decide({ scope, month: kstMonthOf(asOf), auctionAttemptIds: learnedTargets(auctions) });
   }
+}
+
+function firstDecision(valued: WorkspaceLearnedPick | null): LearnedPickDecision | null {
+  if (valued === null) return null;
+  const [first] = valued.firms.values();
+  return first ?? { kind: "off" };
 }
 
 /** 학습 맞춤은 값을 낼 수 있는 공고(하한율 90%, 기초금액 관측)만 묻는다. */

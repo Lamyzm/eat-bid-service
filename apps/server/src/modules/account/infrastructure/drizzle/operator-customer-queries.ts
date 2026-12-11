@@ -9,7 +9,6 @@ import { sql, type SQL } from "drizzle-orm";
 
 import { AUTH_IDENTITY_ISSUER, AUTH_IDENTITY_PROVIDER } from "../../../../platform/auth/auth-identity";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
-import { learnedFirmOf } from "../../../procurement/domain/number-holding";
 import type {
   OperatorCustomerBusinessRow,
   OperatorCustomerFilter,
@@ -365,14 +364,10 @@ export async function findCustomer(
   readonly members: readonly { readonly email: string; readonly joinedAt: string }[];
   readonly businesses: readonly OperatorCustomerBusinessRow[];
 } | null> {
-  const workspace = rows<{ operator_name: string | null; created_at: string; designated_supplier_party_id: string | bigint | null }>(
+  const workspace = rows<{ operator_name: string | null; created_at: string }>(
     await database.execute(sql`
-      select workspace.operator_name, to_char(workspace.created_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as created_at,
-             designation.supplier_party_id as designated_supplier_party_id
+      select workspace.operator_name, to_char(workspace.created_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as created_at
         from app.workspace workspace
-        left join app.learned_pick_designation designation
-          on designation.workspace_id = workspace.workspace_id
-         and designation.ended_at is null
        where workspace.workspace_id = ${workspaceId}
     `),
   )[0];
@@ -413,19 +408,10 @@ export async function findCustomer(
      where labeled.workspace_id = ${workspaceId}
      order by labeled.position
   `));
-  // `learned`는 "이 사업장이 계정의 값 받는 업체"다(ADR 0090 결정 10). 값 판정과 같은 규칙(`learnedFirmOf`: 지금 지정이 업체로 이어진
-  // 사업장이면 그 업체, 아니면 업체로 이어진 첫 등록 사업장)을 같은 함수로 부른다 — SQL로 다시 적으면 두 규칙이 갈라져 화면이 값과 다른
-  // 업체를 가리킨다. 옛 스위치 표는 보지 않는다. 같은 번호는 값을 막지 않으므로(#473) 모든 사업장이 값을 받는다(`holds: true`).
+  // `learned`는 "이 사업장이 학습 값을 받는 업체로 이어졌나"다. 계정이 등록한 사업장은 모두 자기 업체의 학습 값을 받으므로(#827) 업체로
+  // 하나만 이어지면 참이다 — 값 판정(`decide-learned-pick.ts`의 `firmsOf`)과 같은 규칙이다. 옛 스위치 표와 값 받는 업체 지정은 보지 않는다.
   const linkedSupplierOf = (row: BusinessRowShape) =>
     count(row.supplier_party_count) === 1 && row.supplier_party_id !== null ? identifier(row.supplier_party_id) : null;
-  const learnedFirm = learnedFirmOf(
-    businesses.map((row) => ({
-      registeredBusinessId: identifier(row.registered_business_id),
-      supplierPartyId: linkedSupplierOf(row),
-      holds: true,
-    })),
-    workspace.designated_supplier_party_id === null ? null : identifier(workspace.designated_supplier_party_id),
-  );
   return {
     operatorName: workspace.operator_name,
     createdAt: workspace.created_at,
@@ -439,7 +425,7 @@ export async function findCustomer(
         : row.supplier_party_id === null
           ? { kind: "unobserved" as const }
           : { kind: "linked" as const, supplierPartyId: identifier(row.supplier_party_id), label: row.supplier_label },
-      learned: learnedFirm !== null && linkedSupplierOf(row) === learnedFirm.supplierPartyId,
+      learned: linkedSupplierOf(row) !== null,
       sameNumberWorkspaceIds: textArray(
         Array.isArray(row.same_number_workspace_ids)
           ? row.same_number_workspace_ids.map(String)
