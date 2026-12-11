@@ -22,14 +22,17 @@ import {
   passStateLabel
 } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import type { TodayExtension } from '../utils/extension-plan';
+import type { NoteSnippet } from '../utils/note-match';
 import { RowExtendCell } from './row-extend-cell';
 
 interface CustomerTableProps {
   readonly items: readonly OperatorCustomerSummary[];
   readonly nameOf: (customer: OperatorCustomerSummary) => string;
   readonly extendedOf: (customer: OperatorCustomerSummary) => TodayExtension | null;
-  /** 검색어가 연락 기록 글로만 걸린 줄의 `연락 기록 12-03 · …조각…`이다. 다른 칸으로 걸렸거나 검색어가 없으면 null이다. */
-  readonly matchOf: (customer: OperatorCustomerSummary) => string | null;
+  /** 검색어가 연락 기록 글로만 걸린 줄의 머리(`연락 기록 12-03 · `)와 조각이다. 다른 칸으로 걸렸거나 검색어가 없으면 null이다. */
+  readonly matchOf: (
+    customer: OperatorCustomerSummary
+  ) => { readonly head: string; readonly snippet: NoteSnippet } | null;
   readonly selected: ReadonlySet<string>;
   readonly onSelect: (workspaceId: string, checked: boolean) => void;
   readonly onSelectPage: (checked: boolean) => void;
@@ -135,7 +138,13 @@ export function CustomerTable(props: CustomerTableProps) {
                   <span className='block text-label text-ink-3'>입금자 {customer.payerName}</span>
                 )}
                 {match === null ? null : (
-                  <span className='block text-label text-ink-3'>{match}</span>
+                  <span className='block text-label text-ink-3'>
+                    {match.head}
+                    {match.snippet.before}
+                    {/* 왜 걸렸는지 한눈에 보이게 걸린 말만 진하게 한다. 색만으로 전하지 않도록 굵기를 쓴다. */}
+                    <mark className='bg-transparent font-bold text-ink-2'>{match.snippet.hit}</mark>
+                    {match.snippet.after}
+                  </span>
                 )}
               </TableCell>
               <TableCell className='px-3 text-label text-ink-3'>

@@ -24,7 +24,7 @@ import { kstDateOf } from '@/app/(admin)/admin/customers/_utils/pass-dates';
 import { customerNameText } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { useCustomerList } from '../hooks/use-customer-list';
 import { todayExtensionOf } from '../utils/extension-plan';
-import { noteMatchText } from '../utils/note-match';
+import { noteMatchHead, noteSnippet } from '../utils/note-match';
 import { BulkBand } from './bulk-band';
 import { CustomerFilters } from './customer-filters';
 import { CustomerTable } from './customer-table';
@@ -141,7 +141,9 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
             extendedOf={(customer) => todayExtensionOf(customer, today)}
             matchOf={(customer) => {
               const note = list.noteMatches.get(customer.workspaceId);
-              return note === undefined ? null : noteMatchText(note, list.q, today);
+              return note === undefined
+                ? null
+                : { head: noteMatchHead(note, today), snippet: noteSnippet(note.body, list.q) };
             }}
             selected={new Set(selected.keys())}
             onSelect={select}
