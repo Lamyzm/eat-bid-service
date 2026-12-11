@@ -91,7 +91,7 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
         '**내 계정**에서 사업장을 등록하고 연락받을 번호를 남겨요.',
         '남겨 주신 번호로 입금 안내 전화가 와요. 먼저 안내받고 싶으면 문의 번호로 전화해요.',
         '안내받은 계좌로 입금하면 이용권이 발급돼요.',
-        '이용권이 생기면 값을 내는 공고의 eaT 상세 화면에서 확장 패널에 eatbid 값이 떠요.'
+        '이용권이 생기면 eaT 공고 상세의 확장 패널에서 eatbid 값을 볼 수 있어요.'
       ]),
       article(HELP_GUIDE_ANCHORS.install, '확장 추가하기', [
         '투찰하는 PC에서 평소 쓰는 크롬 프로필로 [크롬 웹 스토어의 eatbid](store)를 열어요.',
@@ -129,19 +129,19 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
       // 값을 내지 않는 까닭은 하한율이나 참여 업체 수가 계산 규칙 밖이거나, 규칙 자리보다 뒤에 등록한 사업장인 경우다(decide-business-value).
       // 하한율 88%는 전국 규칙으로 값을 내므로 하한율 하나로 말하지 않는다.
       article('value-not-offered', stateTitle('value.not-offered'), [
-        '하한율이나 참여 업체 수가 eatbid가 계산하는 범위를 벗어난 공고예요.',
+        '하한율이나 참여 업체 수가 eatbid가 계산하는 범위 밖일 수 있어요.',
         '공고 하나에 값을 드리는 사업장 수가 정해져 있어, 뒤에 등록한 사업장은 값을 받지 못할 수 있어요.',
         '이런 공고는 eaT에서 금액을 직접 정해 넣어요.'
       ]),
       article('business-checking', stateTitle('business.checking'), [
         '담당자가 이 사업장을 확인하고 있어요.',
         '확인이 끝나면 담당자가 연락드려요. 번호를 남기셨으면 그 번호로 전화드려요.',
-        '그 뒤에는 **넣을 공고** 화면의 값을 내는 공고에 그 사업장 값이 떠요.'
+        '이용권이 있으면 그 뒤로 **넣을 공고** 화면에서 그 사업장 값을 볼 수 있어요.'
       ]),
       article('business-checking-some', '일부 사업장은 확인 중이에요', [
         '**넣을 공고** 화면 위에 이름이 적힌 사업장만 확인 중이에요. 다른 사업장은 그대로 써요.',
         '확인이 끝나면 담당자가 연락드려요. 번호를 남기셨으면 그 번호로 전화드려요.',
-        '그 뒤에는 값을 내는 공고에 그 사업장 값도 함께 떠요.'
+        '이용권이 있으면 그 뒤로 그 사업장 값도 함께 볼 수 있어요.'
       ]),
       article('business-other-owner', stateTitle('business.other-owner'), [
         '같은 사업자번호를 다른 eatbid 계정이 먼저 등록했어요.',
