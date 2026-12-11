@@ -41,7 +41,7 @@ export function HelpContactGroup() {
   if (phone === null) return null;
   return (
     <section aria-labelledby={HELP_CONTACT_ID} className='grid gap-4'>
-      <h2 id={HELP_CONTACT_ID} className='text-title font-bold text-ink-1'>
+      <h2 id={HELP_CONTACT_ID} className='scroll-mt-28! text-title font-bold text-ink-1'>
         문의
       </h2>
       <dl className='grid max-w-prose grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-body'>

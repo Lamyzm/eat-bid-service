@@ -127,17 +127,17 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
         false
       ),
       article('value-not-offered', stateTitle('value.not-offered'), [
-        '패널에 적힌 하한율을 봐요.',
+        '패널에서 하한율을 확인해요.',
         '하한율 88% 공고에는 eatbid 값을 내지 않아요.',
         '이런 공고는 eaT에서 금액을 직접 정해 넣어요.'
       ]),
       article('business-checking', stateTitle('business.checking'), [
         '담당자가 이 사업장을 확인하고 있어요.',
         '확인이 끝나면 남겨 주신 번호로 담당자가 연락드려요.',
-        '그 뒤에는 같은 공고 상세에서 값이 떠요.'
+        '그 뒤에는 **넣을 공고** 화면에 그 사업장 값이 떠요.'
       ]),
       article('business-checking-some', '일부 사업장은 확인 중이에요', [
-        '패널에 이름이 적힌 사업장만 확인 중이에요. 다른 사업장 값은 그대로 떠요.',
+        '**넣을 공고** 화면 위에 이름이 적힌 사업장만 확인 중이에요. 다른 사업장 값은 그대로 떠요.',
         '확인이 끝나면 남겨 주신 번호로 담당자가 연락드려요.',
         '그 뒤에는 그 사업장 값도 함께 떠요.'
       ]),
@@ -153,12 +153,12 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
       ]),
       article('firm-unobserved', stateTitle('firm.unobserved'), [
         'eaT 개찰 명단에서 이 사업자번호를 아직 찾지 못했어요.',
-        '번호가 틀렸으면 **번호 다시 넣기**를 눌러 고쳐요.',
+        '번호가 틀렸으면 **번호 다시 넣기**를 눌러 맞는 번호로 다시 등록해요.',
         '번호가 맞으면 문의 번호로 전화해요.'
       ]),
       article('eatbid-sign-in', stateTitle('eatbid.sign-in'), [
         '패널의 **eatbid 로그인**을 눌러요.',
-        '사업장을 등록한 Google 계정으로 들어가요.',
+        '사업장을 등록한 Google 계정으로 로그인해요.',
         'eaT 공고 상세로 돌아와 패널을 다시 열어요.'
       ]),
       article('eatbid-setup', stateTitle('eatbid.setup'), [
@@ -168,7 +168,8 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
       ]),
       article('eatbid-forbidden', stateTitle('eatbid.forbidden'), [
         '패널 아래쪽에서 로그인한 계정의 메일 주소를 확인해요.',
-        '**사이트에서 로그아웃**을 눌러요.',
+        '**사이트에서 로그아웃**을 눌러 사이트를 열어요.',
+        '사이트 오른쪽 위 계정 메뉴에서 **로그아웃**을 눌러요.',
         '사업장을 등록한 Google 계정으로 다시 로그인해요.'
       ]),
       article('eat-sign-in', stateTitle('eat.sign-in'), [

@@ -29,9 +29,10 @@ export function StepText({ text }: { readonly text: string }) {
           href={LINKS[key as HelpLinkKey]}
           target='_blank'
           rel='noreferrer'
-          className='font-semibold text-primary underline underline-offset-4'
+          className='font-semibold text-brand-strong underline underline-offset-4'
         >
           {label}
+          <span className='sr-only'> (새 탭)</span>
         </a>
       );
     }
