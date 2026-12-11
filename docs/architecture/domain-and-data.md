@@ -45,6 +45,13 @@ dataplane이 `app`을 읽는 곳은 셋이다. `app`에는 쓰지 않는다.
 바뀌어도 관측은 그대로다. 감시 평가기가 이 행으로 판정하고, 운영자 관제 화면은 같은 행을 읽어 보여 줄 뿐 다시 판정하지 않는다.
 `last_success_at`·연속 실패 수처럼 `ingest.run`에서 셀 수 있는 값은 저장하지 않는다.
 
+공고마다 "우리 목록에서 처음 본 회차·시각"은 `ingest.attempt_first_seen`이 소유한다([ADR 0115](../adr/0115-auction-event-drives-collection-and-values.md) 결정 2, #634).
+목록 원문은 R2에만 있어 DB에서 다시 만들 수 없으므로, 실시간 모드(`poll-open`·`poll-results`·`daily-reconcile`)의 discover가 목록을 다
+읽고 닫힌 순간 원천 키(`source_system`, `external_bid_id`)마다 한 번만 적는다. 백필은 적지 않는다. 직전 회차와 그 회차의 창 안에
+있었는지(입찰 시작일 ≤ 창 끝 날짜)를 함께 적어 대용 시작점이 지연을 작게 잡지 않게 한다. 게시(`core.auction_revision.posted_at`,
+eat-v7부터 `FRST_REG_DT`)·감지·raw·발행·보임·값 시각을 묶는 것은 저장하지 않는 view `monitoring.auction_latency` 하나이며, 첫 감지
+7일 창만 읽는다. 이 view는 소유자 권한으로 ingest·core·mart를 읽으므로 Grafana 자격에서는 거둔다.
+
 어느 수집 단계가 어느 표에 어떤 transaction 경계로 쓰는지는 [수집 쓰기 지도](ingestion-write-map.md)가
 모듈 단위로 답하고, 각 스키마의 현재 표·컬럼·외래키 모양은 [생성된 ERD](generated/)가 보여 준다.
 
@@ -198,6 +205,9 @@ code value가 짝인 label 관측이다. `organization_identifier.observation_id
   `(workspace_id, business_number)` 부분 unique를 건다. 같은 번호를 서로 다른 워크스페이스가 등록하는
   것은 충돌이 아니다. 사업자등록번호는 공개 정보라 전역 선착순 잠금은 방어가 아니라 서비스 거부다.
 - 비공개 자료의 격리는 등록이 아니라 `workspace_membership`이 한다.
+- **빼기는 한 번이고 그 줄이 이력이다.** 빼면 `revoked_at`과 뺀 사람 `revoked_by_principal_id`를 남긴다. 다시 넣으면 새 줄이라 한
+  줄은 두 번 빠지지 않는다. 고객이 뺐는지 운영자가 뺐는지는 뺀 사람이 그 계정 구성원인지로 읽는다. 열이 생기기 전에 뺀 줄의 처리자는
+  비어 있다(모름, ADR 0094 결정 4).
 
 사업자별 위치도 같은 성격의 `app` 상태다. `app.registered_business_location`은 사용자가 적은 주소 문장
 하나(`address_text`)만 보존하고, 위치 미설정은 **행이 없는 것**이다. 행정구역 코드 열도 좌표 열도 두지
@@ -207,7 +217,12 @@ code value가 짝인 label 관측이다. `organization_identifier.observation_id
 넣을 공고 목록의 지역은 사업장이 지난 투찰에서 받은 eaT 참가제한지역 코드에서 읽을 때 파생한다(#419, ADR 0089). 지난 투찰이 없는
 사업장만 운영자가 정한 지역을 `app.registered_business_eligibility_area`(등록, 참가제한지역 code value, 정한 사람·시각)에 둔다.
 관측이 있으면 이 줄은 읽지 않는다 — 운영자가 적은 값이 관측을 덮지 않는다(규칙 3). code value 열은 core를 가리키는 FK 없이 숫자로
-두고, 읽는 쪽이 참가제한지역 체계를 함께 걸어 다른 체계 코드를 버린다(규칙 6).
+두고, 읽는 쪽이 참가제한지역 체계를 함께 걸어 다른 체계 코드를 버린다(규칙 6). 이 표는 통째로 바꾸므로, 바꿀 때마다 더한 코드·뺀 코드·
+바꾼 사람·시각을 `app.registered_business_area_change`에 한 줄씩 더한다(고치지 않음, 바뀐 것이 없으면 줄 없음 — ADR 0094 결정 4).
+
+운영자가 `새 고객에서 빼기`를 누르면 `app.workspace`의 `new_customer_dismissed_at`·`new_customer_dismissed_by_principal_id`에 남는다
+(둘은 함께 있거나 함께 없다). 새 고객 판정(사업장 등록 이력 ∧ 이용권 이력 없음 ∧ 빼기 안 함)의 원천은 이 열이고, 같은 거래에서 남기는
+`app.operator_event` `customer_dismissed`는 텔레그램 감시만 읽는다(ADR 0094 결정 1).
 
 ### 3.4 BidSubmission과 AwardDecision
 
@@ -261,6 +276,9 @@ code value가 짝인 label 관측이다. `organization_identifier.observation_id
   "모름")로 옮기고, `{schedule,announcedAt}`은 이미 있는 `announced_at`과 운영 126만 행 모두 같아 그 열을 읽는다.
   두 배포에 걸쳐 열을 채운 뒤 `source_payload`를 지웠다. 정규화 기록 전체가 필요하면 `normalized_record_id`로
   찾아간다. 관측 원문은 R2 raw와 정규화 기록에 남는다(규칙 3).
+- **`posted_at`은 원천의 초 단위 등록 시각이다(#634, ADR 0115 결정 2).** `announced_at`은 날짜뿐인 `PBANC_YMD`라 하루 중 언제
+  올라왔는지 말하지 못한다. eat-v7부터 `ds_info.FRST_REG_DT`를 `schedule.postedAt`(가산 optional)으로 읽어 이 열에 둔다. null은
+  "그 해석이 읽지 않았거나 원천이 비웠다"이고 재파싱으로 채운다. 이 값이 "게시 순간"인지는 측정이 가른다.
 - **`AwardDecision`은 revision당 0 또는 1이다.** 근거는 전수 리포트의 `multiple_award_rows = 0`이며,
   위반이 관측되면 두 행을 만드는 것이 아니라 격리한다.
 - **낙찰 행은 명단 행을 FK로 가리키지 않는다.** `awarded_roster_ordinal`은 같은 revision 명단의 관측

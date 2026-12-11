@@ -37,6 +37,7 @@ export const SEAT_ASSIGNMENT_STORE = Symbol("SEAT_ASSIGNMENT_STORE");
 /** 운영자가 업체를 찾고 둘러보는 읽기다(#251). 최근 본 업체 쓰기와 토큰을 나눠 읽기 경로가 쓰기 표면을 얻지 않게 한다. */
 export const OPERATOR_FIRM_READER = Symbol("OPERATOR_FIRM_READER");
 export const OPERATOR_CUSTOMER_READER = Symbol("OPERATOR_CUSTOMER_READER");
+export const OPERATOR_CUSTOMER_CHANGE_STORE = Symbol("OPERATOR_CUSTOMER_CHANGE_STORE");
 export const OPERATOR_RECENT_FIRM_STORE = Symbol("OPERATOR_RECENT_FIRM_STORE");
 /** 등록 사업장마다 넣을 공고를 고를 참가제한지역 읽기다(#419). */
 export const BUSINESS_AREA_READER = Symbol("BUSINESS_AREA_READER");

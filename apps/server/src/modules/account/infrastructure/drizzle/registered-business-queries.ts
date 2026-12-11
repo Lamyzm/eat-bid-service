@@ -274,7 +274,7 @@ export async function revokeBusiness(
     if (identifier(owner.workspace_id) !== input.workspaceId) return { kind: "forbidden" };
     const revoked = rows<{ revoked_at: string }>(await transaction.execute(sql`
       update app.registered_business
-         set revoked_at = now()
+         set revoked_at = now(), revoked_by_principal_id = ${input.actorPrincipalId}
        where registered_business_id = ${input.registeredBusinessId}
       returning to_char(revoked_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as revoked_at
     `))[0];

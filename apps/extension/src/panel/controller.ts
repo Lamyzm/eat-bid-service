@@ -3,11 +3,13 @@
  * 한 번 남기고, 사용자가 누른 금액 넣기·복사를 바깥에 부탁하는 panel 칸의 흐름을 소유한다. 크롬 API와 메시지는 진입점이 `PanelPorts`로 넘긴다.
  */
 import type { RecordBusinessEatObservationCommand } from '@eatbid/contracts/api/v1/me';
+import { systemClock } from '@eatbid/domain';
+import { LOADING_GIVES_UP_AFTER, type HelpAnchor } from '@eatbid/state-words';
 
 import { parseEatPageReading, sameReading } from '../judge/eat-page';
 import { eatObservationOrder } from '../judge/eat-observation';
 import { nextRequest, panelView, updateProgressOf, type FillOrder, type PanelFacts, type UpdateProgress } from '../judge/panel-view';
-import { bidValueFact, compatibilityFact, matchBusiness, sessionFact, type ServerResult } from '../judge/server-facts';
+import { bidValueFact, compatibilityFact, matchBusiness, passFact, sessionFact, type ServerResult } from '../judge/server-facts';
 import { renderPanel } from './render';
 
 export interface PanelPorts {
@@ -18,6 +20,8 @@ export interface PanelPorts {
   session(): Promise<ServerResult>;
   businesses(): Promise<ServerResult>;
   bidValue(businessId: string, bidNo: string): Promise<ServerResult>;
+  /** 계정 이용권의 기간이다(`getMyReadiness`). */
+  readiness(): Promise<ServerResult>;
   /** 등록 사업장의 eaT 관측을 남긴다(#272). 결과는 화면에 그리지 않는다. */
   recordEatObservation(businessId: string, observation: RecordBusinessEatObservationCommand): Promise<ServerResult>;
   /** 지금 탭의 eaT 금액 칸에 넣어 달라고 부탁한다. 넣었는지는 답이 아니라 다시 읽은 칸으로 판정한다. */
@@ -29,6 +33,8 @@ export interface PanelPorts {
    */
   updateExtension(): Promise<unknown>;
   openSite(page: 'login' | 'setup' | 'home', businessNumber?: string): void;
+  /** 사이트의 공개 도움말에서 그 표지의 글을 연다(ADR 0096 결정 3). */
+  openHelp(anchor: HelpAnchor): void;
   /** 다시 모을 때다(탭 바뀜, eaT 화면 바뀜, 사이트 로그인 탭 닫힘, 패널이 다시 보임). */
   onRefresh(listener: () => void): void;
   /** 같은 공고·같은 업체인 채 eaT 금액 칸만 바뀐 때다. Server에 다시 묻지 않는다. */
@@ -49,6 +55,14 @@ export interface PanelPorts {
 /** 스토어에서 새 버전을 받는 데 기다리는 마감이다. 확장 zip은 작아 보통 몇 초면 끝난다. */
 const UPDATE_DEADLINE_MS = 60_000;
 
+/**
+ * 패널의 오늘은 한국 날짜다. 만료일을 `12-15`로 줄일지 연도까지 쓸지만 정하므로 그리는 순간의 시계를 읽는다 — 시계는 domain의 한 곳에서만
+ * 읽는다(AGENTS 17).
+ */
+function today() {
+  return systemClock.now().toZonedDateTimeISO('Asia/Seoul').toPlainDate();
+}
+
 export function startPanel(root: Element, ports: PanelPorts): void {
   let generation = 0;
   let filledBidNo: string | undefined;
@@ -60,6 +74,7 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     openSetup: () => ports.openSite('setup'),
     register: (businessNumber) => ports.openSite('setup', businessNumber),
     signOutOnSite: () => ports.openSite('home'),
+    openHelp: (anchor) => ports.openHelp(anchor),
     retry: () => void collect(),
     fill: (order) => void fill(order),
     copy: (text) => void ports.copyText(text).catch(() => undefined),
@@ -106,8 +121,12 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     const reading = parseEatPageReading(await ports.readEatPage().catch(() => null));
     if (!current()) return;
     if (reading?.bidNo !== filledBidNo) filledBidNo = undefined;
-    let facts: PanelFacts = { reading, session: undefined };
+    let facts: PanelFacts = { reading, session: undefined, today: today() };
     draw(withFill(facts));
+    // 모으기가 마감을 넘기면 지금까지 모은 사실 위에 실패를 그린다. 늦게라도 답이 오면 아래 그리기가 그 답으로 덮는다.
+    const giveUp = setTimeout(() => {
+      if (current() && complete === null) draw(withFill({ ...facts, stalled: true }));
+    }, LOADING_GIVES_UP_AFTER);
     // 버전 판정은 judge의 순서 밖에서 맨 먼저 한 번 묻는다. 막히면 nextRequest가 "없음"을 내 세션·값 요청이 나가지 않는다.
     facts = { ...facts, compatibility: compatibilityFact(await ports.compatibility()) };
     if (!current()) return;
@@ -116,9 +135,14 @@ export function startPanel(root: Element, ports: PanelPorts): void {
       if (next.kind === 'none') break;
       if (next.kind === 'session') facts = { ...facts, session: sessionFact(await ports.session()) };
       else if (next.kind === 'businesses') facts = { ...facts, match: matchBusiness(await ports.businesses(), next.businessNumber) };
-      else facts = { ...facts, value: bidValueFact(await ports.bidValue(next.businessId, next.bidNo)) };
-      if (!current()) return;
+      else if (next.kind === 'bid-value') facts = { ...facts, value: bidValueFact(await ports.bidValue(next.businessId, next.bidNo)) };
+      else facts = { ...facts, pass: passFact(await ports.readiness()) };
+      if (!current()) {
+        clearTimeout(giveUp);
+        return;
+      }
     }
+    clearTimeout(giveUp);
     complete = facts;
     draw(withFill(facts));
     void record(facts);

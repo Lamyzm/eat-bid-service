@@ -6,7 +6,11 @@ import type { ContractRequest } from '../_transport/request-contract';
 import { getOperatorBusinessAreasWith, listOperatorUnsetBusinessesWith } from './business-areas';
 import { getCollectionBoardWith, getCollectionSourceWith } from './collection-monitor';
 import { pollIntervalOf } from './collection-poll-interval';
-import { listOperatorCustomersWith, type OperatorCustomerListInput } from './customers';
+import {
+  getOperatorCustomerChangesWith,
+  listOperatorCustomersWith,
+  type OperatorCustomerListInput
+} from './customers';
 import { searchOperatorFirmsWith } from './firms';
 
 /**
@@ -21,6 +25,9 @@ export const operatorQueryKeys = {
   customers: () => [...operatorQueryKeys.all(), 'customers'] as const,
   customerList: (input: OperatorCustomerListInput) =>
     [...operatorQueryKeys.customers(), 'list', input] as const,
+  // 고객 갈래 아래에 둔다. 이용권 명령·빼기 뒤 고객 갈래를 통째로 무효화하면 변경 기록도 함께 다시 읽는다.
+  customerChanges: (workspaceId: string) =>
+    [...operatorQueryKeys.customers(), 'changes', workspaceId] as const,
   // 지역을 바꾸면 그 고객의 지역과 모든 고객의 지역 모름 목록이 함께 바뀐다. 둘을 한 갈래에 두어 한 번에 무효화한다.
   businessAreas: () => [...operatorQueryKeys.all(), 'business-areas'] as const,
   customerBusinessAreas: (workspaceId: string) =>
@@ -46,6 +53,12 @@ export function createOperatorQueries(request: ContractRequest) {
       return queryOptions({
         queryKey: operatorQueryKeys.customerList(input),
         queryFn: ({ signal }) => listOperatorCustomersWith(request, { ...input, signal })
+      });
+    },
+    customerChanges(workspaceId: string) {
+      return queryOptions({
+        queryKey: operatorQueryKeys.customerChanges(workspaceId),
+        queryFn: ({ signal }) => getOperatorCustomerChangesWith(request, { workspaceId, signal })
       });
     },
     customerBusinessAreas(workspaceId: string) {

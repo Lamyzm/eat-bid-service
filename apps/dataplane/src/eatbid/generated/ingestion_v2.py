@@ -82,8 +82,8 @@ class NormalizedAuctionPricing(BaseModel):
     planned_amount: Annotated[Money | None, Field(alias='plannedAmount')]
 
 
-class NormalizedAuctionSchedule(BaseModel):
-    """Nullable canonical UTC lifecycle instants observed during normalization."""
+class NormalizedAuctionScheduleV2(BaseModel):
+    """Nullable canonical UTC lifecycle instants plus, when the parser version observes it, the source registration instant of the announcement."""
 
     model_config = ConfigDict(
         extra='forbid',
@@ -92,6 +92,7 @@ class NormalizedAuctionSchedule(BaseModel):
     announced_at: Annotated[InstantText | None, Field(alias='announcedAt')]
     deadline_at: Annotated[InstantText | None, Field(alias='deadlineAt')]
     opened_at: Annotated[InstantText | None, Field(alias='openedAt')]
+    posted_at: Annotated[InstantText | None, Field(alias='postedAt')] = None
 
 
 class CategorySource(StrEnum):
@@ -392,7 +393,7 @@ class EatbidIngestionAuctionV2(BaseModel):
         NormalizedReservePriceDraw, Field(alias='reservePriceDraw')
     ]
     roster: NormalizedBidRoster
-    schedule: NormalizedAuctionSchedule
+    schedule: NormalizedAuctionScheduleV2
     terms: NormalizedAuctionTerms
 
 

@@ -57,6 +57,7 @@ describe("고객 준비 상태 PostgreSQL 경계", () => {
       await account.revokeBusiness({
         workspaceId: mine.workspace.workspaceId,
         registeredBusinessId: revoked,
+        actorPrincipalId: mine.principalId,
       });
 
       const workspaceId = mine.workspace.workspaceId;

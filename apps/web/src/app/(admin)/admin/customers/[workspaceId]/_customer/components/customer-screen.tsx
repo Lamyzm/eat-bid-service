@@ -1,6 +1,6 @@
 /**
  * @module 책임: 고객 한 명 화면을 조립한다 — 머리(이름·고객 번호·가입 시각·로그인 메일), 왼쪽은 이용권 판·사업장·넣을 지역·변경 이력,
- * 오른쪽은 이 고객 요약(admin-area §6). 좁은 폭에서는 머리 → 이용권 → 사업장 → 넣을 지역 → 변경 이력 순서로 한 칸에 쌓는다.
+ * 오른쪽은 이 고객 요약과 새 고객 줄(admin-area §5·§6). 좁은 폭에서는 머리 → 이용권 → 사업장 → 넣을 지역 → 변경 이력 순서로 한 칸에 쌓는다.
  */
 import { Temporal } from '@eatbid/domain';
 import Link from 'next/link';
@@ -18,14 +18,16 @@ import {
 import { BusinessTable } from './business-table';
 import { CustomerName } from './customer-name';
 import { HistoryTable } from './history-table';
+import { NewCustomerRow } from './new-customer-row';
 import { PassBoard } from './pass-board';
 
 interface CustomerScreenProps {
   readonly customer: OperatorCustomerV1Response;
   readonly board: OperatorAccountPass;
+  readonly contactPhone: string | null;
 }
 
-export function CustomerScreen({ customer, board }: CustomerScreenProps) {
+export function CustomerScreen({ customer, board, contactPhone }: CustomerScreenProps) {
   const now = Temporal.Instant.from(customer.asOf);
   const today = kstDateOf(now);
   const name = customerNameText(customer.name, customer.createdAt, today);
@@ -35,7 +37,12 @@ export function CustomerScreen({ customer, board }: CustomerScreenProps) {
       ?.payerName ?? null;
 
   return (
-    <PageFrame width='wide' labelledBy='customer-title' slot='admin-customer' className='gap-4 pt-5'>
+    <PageFrame
+      width='wide'
+      labelledBy='customer-title'
+      slot='admin-customer'
+      className='gap-4 pt-5'
+    >
       <div data-slot='customer-head' className='grid gap-1'>
         <div className='flex flex-wrap items-center gap-2'>
           <Link
@@ -60,7 +67,7 @@ export function CustomerScreen({ customer, board }: CustomerScreenProps) {
       </div>
       <div className='grid gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]'>
         <div className='grid min-w-0 content-start gap-4'>
-          <PassBoard customer={customer} board={board} name={name} />
+          <PassBoard customer={customer} board={board} name={name} contactPhone={contactPhone} />
           <BusinessTable
             workspaceId={customer.workspaceId}
             businesses={customer.businesses}
@@ -99,6 +106,7 @@ export function CustomerScreen({ customer, board }: CustomerScreenProps) {
               </ul>
             </>
           )}
+          <NewCustomerRow workspaceId={customer.workspaceId} customerName={name} />
         </aside>
       </div>
     </PageFrame>

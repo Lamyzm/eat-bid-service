@@ -149,6 +149,25 @@ describe("운영자 사업장 지역 PostgreSQL 저장(#482)", () => {
         actorPrincipalId: first.principalId,
       }));
       expect(await unsetIds()).toEqual([quietLinked, newcomer]);
+
+      // 바꿀 때마다 더한 코드·뺀 코드가 이력 한 줄로 남는다(ADR 0094 결정 4). 같은 값으로 다시 저장하거나 거절된 저장은 줄을 남기지 않는다.
+      await runner.run(administer.set({
+        workspaceId: first.workspace.workspaceId,
+        registeredBusinessId: newcomer,
+        codeValueIds: [],
+        actorPrincipalId: first.principalId,
+      }));
+      const history = await owner<{ added: string; removed: string; changed_by: string }[]>`
+        select added_code_value_ids::text as added, removed_code_value_ids::text as removed, changed_by_principal_id::text as changed_by
+          from app.registered_business_area_change
+         where registered_business_id = ${newcomer.toString()}
+         order by registered_business_area_change_id`;
+      expect(history.map((row) => [row.added, row.removed])).toEqual([
+        [`{${KIMHAE}}`, "{}"],
+        [`{${BUSAN}}`, `{${KIMHAE}}`],
+        ["{}", `{${BUSAN}}`],
+      ]);
+      expect(new Set(history.map((row) => row.changed_by))).toEqual(new Set([first.principalId.toString()]));
     });
   }, 240_000);
 });

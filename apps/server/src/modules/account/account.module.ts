@@ -9,6 +9,7 @@ import {
   CONTACT_REPOSITORY,
   READINESS_READER,
   FILTER_COMBINATION_REPOSITORY,
+  OPERATOR_CUSTOMER_CHANGE_STORE,
   OPERATOR_CUSTOMER_READER,
   OPEN_AUCTION_FILTER_COUNTS_READER,
   REGION_PREFERENCE_REPOSITORY,
@@ -20,6 +21,7 @@ import {
   type OpenAuctionFilterCountsReader,
 } from "../procurement/application/count-open-auctions-for-filters";
 import type { FilterCombinationRepository } from "./application/filter-combination-repository";
+import { OperatorCustomerChanges, type OperatorCustomerChangeStore } from "./application/operator-customer-changes";
 import {
   DeleteMyFilterCombination,
   ListMyFilterCombinations,
@@ -32,6 +34,7 @@ import {
   GetMyContactPhone,
   GetMyOperatorContact,
   GetOperatorContactSetting,
+  GetOperatorCustomerContactPhone,
   ReplaceMyContactPhone,
   ReplaceOperatorContactSetting,
 } from "./application/manage-contacts";
@@ -111,6 +114,7 @@ const contactUseCase = <UseCase>(create: (repository: ContactRepository) => UseC
     { provide: GetMyOperatorContact, ...contactUseCase((repository) => new GetMyOperatorContact(repository)) },
     { provide: GetMyContactPhone, ...contactUseCase((repository) => new GetMyContactPhone(repository)) },
     { provide: ReplaceMyContactPhone, ...contactUseCase((repository) => new ReplaceMyContactPhone(repository)) },
+    { provide: GetOperatorCustomerContactPhone, ...contactUseCase((repository) => new GetOperatorCustomerContactPhone(repository)) },
     {
       // 준비 순서의 사실 읽기와 이용권 판정이다(ADR 0096 결정 1). 이용권 기간 규칙은 entitlement 도메인 함수를 그대로 쓴다.
       provide: GetMyReadiness,
@@ -131,6 +135,12 @@ const contactUseCase = <UseCase>(create: (repository: ContactRepository) => UseC
       provide: RevokeOperatorCustomerBusiness,
       inject: [ACCOUNT_REPOSITORY, BrowseOperatorCustomers],
       useFactory: (repository: AccountRepository, browse: BrowseOperatorCustomers) => new RevokeOperatorCustomerBusiness(repository, browse),
+    },
+    {
+      // 고객 한 명의 계정 쪽 변경 기록과 `새 고객에서 빼기`다(ADR 0094 결정 1·4).
+      provide: OperatorCustomerChanges,
+      inject: [OPERATOR_CUSTOMER_CHANGE_STORE, CLOCK],
+      useFactory: (store: OperatorCustomerChangeStore, clock: Clock) => new OperatorCustomerChanges(store, clock),
     },
     {
       // 조합이 몇 건인지는 열린 공고를 세는 일이라 procurement의 use case를 그대로 쓴다. 같은 질문에 두

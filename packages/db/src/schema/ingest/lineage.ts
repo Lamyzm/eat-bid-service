@@ -3,6 +3,7 @@ import {
   bigint,
   char,
   check,
+  index,
   primaryKey,
   text,
   timestamp,
@@ -99,6 +100,9 @@ export const publicationRecord = ingestSchema.table(
   },
   (table) => [
     primaryKey({ columns: [table.publicationId, table.normalizedRecordId] }),
+    // 개정본에서 "그 개정본을 처음 활성화한 발행"으로 거꾸로 가는 길이다. 지연 view(`monitoring.auction_latency`)가 공고마다
+    // 묻고, 사건 이음(ADR 0115 결정 4)도 같은 방향을 쓴다. 기본 키는 발행이 앞이라 이 방향에 쓰이지 않는다(운영 477만 행).
+    index("publication_record_normalized_record_idx").on(table.normalizedRecordId),
   ],
 );
 

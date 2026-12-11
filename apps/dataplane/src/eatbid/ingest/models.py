@@ -1,3 +1,5 @@
+"""모듈 책임: 수집 저장 경계가 주고받는 요청·관측·발견 값 객체를 불변식과 함께 정의한다."""
+
 from __future__ import annotations
 
 import re
@@ -82,3 +84,18 @@ class CapturedObservation:
         if not self.object_key:
             raise ValueError("object_key is required")
         _require_aware(self.fetched_at, "fetched_at")
+
+
+@dataclass(frozen=True, slots=True)
+class FirstSeenSighting:
+    """목록 한 행을 본 사실이다. 관측은 그 행이 실린 목록 쪽 raw다."""
+
+    external_bid_id: str
+    observation_id: int
+    fetched_at: datetime
+    bid_opened_at: datetime | None
+
+    def __post_init__(self) -> None:
+        _require_aware(self.fetched_at, "fetched_at")
+        if self.bid_opened_at is not None:
+            _require_aware(self.bid_opened_at, "bid_opened_at")

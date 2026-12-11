@@ -17,6 +17,7 @@ import type {
   OperatorCustomerStateCountsRecord,
 } from "../../application/operator-customer-reader";
 import { BUSINESS_NUMBER_SCHEME, UTC_INSTANT_FORMAT, identifier, instantOf, rows, type AccountDatabase } from "./account-sql";
+import { newCustomerCondition } from "./new-customer-sql";
 
 type Count = string | bigint | number;
 
@@ -139,7 +140,8 @@ function customerCte(filter: OperatorCustomerFilter): SQL {
              when pass_end.ends_at <= ${at(filter.endingBefore)} then 'ending'
              else 'active'
            end as pass_state,
-           greatest(workspace.created_at, last_change.occurred_at) as changed_at,
+           ${newCustomerCondition(sql`workspace`)} as is_new,
+           greatest(workspace.created_at, last_change.occurred_at, workspace.new_customer_dismissed_at) as changed_at,
            coalesce(workspace.operator_name, summary.representative_label) as sort_name
       from app.workspace workspace
       left join member on member.workspace_id = workspace.workspace_id
@@ -200,7 +202,7 @@ function stateCondition(filter: OperatorCustomerFilter): SQL {
     case "all":
       return sql`true`;
     case "new":
-      return sql`scoped.pass_state = 'none'`;
+      return sql`scoped.is_new`;
     case "active":
       return sql`scoped.pass_state in ('active', 'ending')`;
     case "ending":
@@ -238,6 +240,7 @@ type CustomerRowShape = Readonly<{
   business_count: Count;
   same_number_count: Count;
   blocked_count: Count;
+  is_new: boolean;
   total: Count;
 }>;
 
@@ -256,7 +259,7 @@ export async function findCustomerPage(
     ${customerCte(filter)}
     select scoped.workspace_id, scoped.operator_name, scoped.representative_label,
            to_char(scoped.created_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as created_at,
-           scoped.emails, scoped.business_count, scoped.same_number_count, scoped.blocked_count,
+           scoped.emails, scoped.business_count, scoped.same_number_count, scoped.blocked_count, scoped.is_new,
            count(*) over () as total
       from scoped
      where ${stateCondition(filter)}
@@ -266,7 +269,7 @@ export async function findCustomerPage(
   const counted = rows<Record<keyof OperatorCustomerStateCountsRecord, Count>>(await database.execute(sql`
     ${customerCte(filter)}
     select count(*) as "all",
-           count(*) filter (where pass_state = 'none') as "new",
+           count(*) filter (where is_new) as "new",
            count(*) filter (where pass_state in ('active', 'ending')) as "active",
            count(*) filter (where pass_state = 'ending') as "ending",
            count(*) filter (where pass_state = 'expired') as "expired",
@@ -295,6 +298,7 @@ export async function findCustomerPage(
       businessCount: count(row.business_count),
       sameNumberBusinessCount: count(row.same_number_count),
       blockedBusinessCount: count(row.blocked_count),
+      isNew: row.is_new,
       monthBidCount: bids.get(identifier(row.workspace_id)) ?? 0,
     })),
     total,
