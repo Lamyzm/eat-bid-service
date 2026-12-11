@@ -40,8 +40,7 @@ export const businessInfo: BusinessInfo = {
   registrationNumber: null,
   mailOrderNumber: null,
   address: null,
-  // 사장님이 공개용으로 준 주소다(2026-12-11, #709).
-  contactEmail: 'ajvls98@gmail.com',
+  contactEmail: null,
   contactPhone: null,
   hostingProvider: null,
   privacyOfficer: null,
@@ -75,6 +74,7 @@ export const PENDING_LEGAL_FIELDS: Readonly<
     issue: 665,
     waiting: '과세 유형 확인 — 간이과세자면 신고 면제 문장, 일반과세자면 신고번호'
   },
+  contactEmail: { issue: 685, waiting: '공개 문의 메일 정하기' },
   contactPhone: { issue: 685, waiting: '사업자등록' },
   hostingProvider: { issue: 685, waiting: '사업자등록' },
   privacyOfficer: { issue: 685, waiting: '사업자등록' }

@@ -25,6 +25,8 @@ const FILLED_ROWS = BUSINESS_ROWS.flatMap((row) =>
   row.value === null ? [] : [{ label: row.label, value: row.value }]
 );
 
+const HAS_BUSINESS_ROWS = FILLED_ROWS.length > 0 || businessInfo.contactEmail !== null;
+
 const FTC_URL = ftcBusinessInfoUrl(businessInfo.registrationNumber);
 
 /** `note`는 바닥글 마지막 줄 앞에 서는 한 줄이다. 처음 오는 사람만 보는 화면(랜딩)이 넘기고 업무 화면은 넘기지 않는다. */
@@ -56,22 +58,25 @@ export function SiteFooter({ note }: { readonly note?: React.ReactNode } = {}) {
             </li>
           </ul>
         </nav>
-        <dl className='flex flex-wrap gap-x-5 gap-y-1'>
-          {FILLED_ROWS.map((row) => (
-            <div key={row.label} className='flex min-w-0 gap-1.5'>
-              <dt className='whitespace-nowrap'>{row.label}</dt>
-              <dd className='break-keep break-words text-ink-2'>{row.value}</dd>
-            </div>
-          ))}
-          {businessInfo.contactEmail === null ? null : (
-            <div className='flex min-w-0 items-baseline gap-1.5'>
-              <dt className='whitespace-nowrap'>문의 메일</dt>
-              <dd className='break-keep break-words text-ink-2'>
-                <MailLink email={businessInfo.contactEmail} className='inline-block py-1' />
-              </dd>
-            </div>
-          )}
-        </dl>
+        {/* 채운 칸이 하나도 없으면 빈 목록을 두지 않는다(#709). */}
+        {HAS_BUSINESS_ROWS ? (
+          <dl className='flex flex-wrap gap-x-5 gap-y-1'>
+            {FILLED_ROWS.map((row) => (
+              <div key={row.label} className='flex min-w-0 gap-1.5'>
+                <dt className='whitespace-nowrap'>{row.label}</dt>
+                <dd className='break-keep break-words text-ink-2'>{row.value}</dd>
+              </div>
+            ))}
+            {businessInfo.contactEmail === null ? null : (
+              <div className='flex min-w-0 items-baseline gap-1.5'>
+                <dt className='whitespace-nowrap'>문의 메일</dt>
+                <dd className='break-keep break-words text-ink-2'>
+                  <MailLink email={businessInfo.contactEmail} className='inline-block py-1' />
+                </dd>
+              </div>
+            )}
+          </dl>
+        ) : null}
         {/* 공정위 사업자정보 공개 페이지는 사업자등록번호가 생기면 나온다(#709). */}
         {FTC_URL === null ? null : (
           <p>
