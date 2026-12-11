@@ -7,6 +7,7 @@ import type { SessionAuthenticator } from "../../platform/auth/session-authentic
 import {
   ACCOUNT_REPOSITORY,
   CONTACT_REPOSITORY,
+  READINESS_READER,
   FILTER_COMBINATION_REPOSITORY,
   OPERATOR_CUSTOMER_READER,
   OPEN_AUCTION_FILTER_COUNTS_READER,
@@ -35,6 +36,9 @@ import {
   ReplaceOperatorContactSetting,
 } from "./application/manage-contacts";
 import { MyContactController } from "./presentation/http/my-contact.controller";
+import { GetMyReadiness } from "./application/get-my-readiness";
+import type { ReadinessReader } from "./application/readiness-reader";
+import { MyReadinessController } from "./presentation/http/my-readiness.controller";
 import { OperatorContactSettingController } from "./presentation/http/operator-contact-setting.controller";
 import { GetCurrentSession } from "./application/get-current-session";
 import { InitializeCurrentAccount } from "./application/initialize-current-account";
@@ -84,6 +88,7 @@ const contactUseCase = <UseCase>(create: (repository: ContactRepository) => UseC
     FilterCombinationController,
     SessionController,
     MyContactController,
+    MyReadinessController,
     OperatorContactSettingController,
     OperatorCustomerController,
   ],
@@ -106,6 +111,12 @@ const contactUseCase = <UseCase>(create: (repository: ContactRepository) => UseC
     { provide: GetMyOperatorContact, ...contactUseCase((repository) => new GetMyOperatorContact(repository)) },
     { provide: GetMyContactPhone, ...contactUseCase((repository) => new GetMyContactPhone(repository)) },
     { provide: ReplaceMyContactPhone, ...contactUseCase((repository) => new ReplaceMyContactPhone(repository)) },
+    {
+      // 준비 순서의 사실 읽기와 이용권 판정이다(ADR 0096 결정 1). 이용권 기간 규칙은 entitlement 도메인 함수를 그대로 쓴다.
+      provide: GetMyReadiness,
+      inject: [READINESS_READER, CLOCK],
+      useFactory: (reader: ReadinessReader, clock: Clock) => new GetMyReadiness(reader, clock),
+    },
     { provide: ListMyFilterCombinations, ...filterCombinationUseCase((repository) => new ListMyFilterCombinations(repository)) },
     { provide: SaveMyFilterCombination, ...filterCombinationUseCase((repository) => new SaveMyFilterCombination(repository)) },
     { provide: DeleteMyFilterCombination, ...filterCombinationUseCase((repository) => new DeleteMyFilterCombination(repository)) },

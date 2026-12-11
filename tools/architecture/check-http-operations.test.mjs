@@ -144,3 +144,33 @@ test("테스트·fixture·문서·생성 OpenAPI의 경로 예시는 검사 대�
 
   assert.deepEqual(findings, []);
 });
+
+test("server 소유 operation을 Server source가 읽지 않으면 handler가 없다고 거부한다", () => {
+  const contract = [
+    "import { defineOperation } from '../../operation';",
+    "export const meV1Operations = {",
+    "  getMyReadiness: defineOperation({ implementationOwner: 'server', operationId: 'getMyReadiness',",
+    "    versioning: { kind: 'uri', prefix: 'api', version: '1' }, route: { resource: 'me', segments: ['readiness'] } }),",
+    "};",
+  ].join("\n");
+  const missing = inspect({ "packages/contracts/src/api/v1/me/readiness.operations.ts": contract });
+  assert.deepEqual(missing.map((finding) => finding.rule), ["server-operation-without-handler"]);
+
+  const implemented = inspect({
+    "packages/contracts/src/api/v1/me/readiness.operations.ts": contract,
+    "apps/server/src/me/readiness.controller.ts": "const read = meV1Operations.getMyReadiness;\n@Controller(read.controllerPath) class C {}\n",
+  });
+  assert.deepEqual(implemented, []);
+});
+
+test("시험 파일만 descriptor를 읽으면 handler로 치지 않는다", () => {
+  const findings = inspect({
+    "packages/contracts/src/api/v1/me/readiness.operations.ts": [
+      "export const meV1Operations = {",
+      "  getMyReadiness: defineOperation({ implementationOwner: 'server', operationId: 'getMyReadiness' }),",
+      "};",
+    ].join("\n"),
+    "apps/server/src/testing/readiness.e2e.test.ts": "void meV1Operations.getMyReadiness;\n",
+  });
+  assert.deepEqual(findings.map((finding) => finding.rule), ["server-operation-without-handler"]);
+});
