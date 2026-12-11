@@ -106,7 +106,7 @@ describe("운영자 사업장 지역 PostgreSQL 저장(#482)", () => {
         actorPrincipalId: first.principalId,
       }));
       expect(saved.businesses).toEqual([
-        { registeredBusinessId: mine, source: "past-bids", areas: [kimhae] },
+        { registeredBusinessId: mine, source: "past-bids", areas: [kimhae], soleAreaIds: [KIMHAE] },
         { registeredBusinessId: newcomer, source: "operator", areas: [kimhae] },
       ]);
       expect(await unsetIds()).toEqual([quietLinked]);

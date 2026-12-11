@@ -354,6 +354,23 @@ describe("이용권 전 값", () => {
     expect(result.right.rows.map((row) => row.businessArea?.within)).toEqual([false, true]);
   });
 
+  test("단독 지역 공고에 넣은 시군구가 하나도 없으면 거르지 않고 넣은 시군구를 모두 쓴다", async () => {
+    const area = (codeValueId: bigint, code: string, label: string): CodeReferenceRecord => ({
+      codeValueId, code, scheme: "eat:eligibility-area", label,
+    });
+    const gwangsan = area(5101n, "05110", "광주/광산구");
+    const nam = area(5102n, "05120", "광주/남구");
+    const { run } = harness({
+      facts: [fact(1n, 7701n, { eligibilityAreas: [gwangsan, nam] })],
+      businessAreas: new Map([[3n, [gwangsan, nam]]]),
+      soleAreaIds: new Map([[3n, []]]),
+    });
+    const result = await run({ kind: "organization", organizationId: 41n, months: 12, withWinner: false, withBusinessArea: true });
+    if (result._tag !== "Right") throw new Error("장부가 실패했다");
+    expect(result.right.businessAreas).toEqual([{ registeredBusinessId: 3n, areas: [gwangsan, nam] }]);
+    expect(result.right.rows[0]?.businessArea?.within).toBe(true);
+  });
+
   test("사업장 시군구가 하나도 없으면 안이라 말할 근거가 없어 모든 공고가 밖이고 머리의 빈 시군구로 가려낸다", async () => {
     const gyeongnam: CodeReferenceRecord = { codeValueId: 189n, code: "15000", scheme: "eat:eligibility-area", label: "경남/전체" };
     const { run } = harness({ facts: [fact(1n, 7701n, { eligibilityAreas: [gyeongnam] })], businessAreas: new Map([[3n, [gyeongnam]]]) });
