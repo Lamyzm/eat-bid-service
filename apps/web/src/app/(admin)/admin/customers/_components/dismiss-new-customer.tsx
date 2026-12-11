@@ -8,6 +8,7 @@
 import { Temporal } from '@eatbid/domain';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
+import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
@@ -25,6 +26,11 @@ interface DismissNewCustomerProps {
   readonly onDismissed?: (dismissedAt: string) => void;
   /** 다시 읽은 뒤 이 자리가 사라지면(새 고객만 거른 목록) 초점을 보낼 제목의 id다. */
   readonly fallbackFocusId?: string;
+  /**
+   * 확인 단추 둘을 위아래로 쌓고 처음 단추가 있던 쪽(왼쪽 `start`·오른쪽 `end`)에 맞춘다. `그대로 두기`가 처음 단추 자리를 이어받아야
+   * 두 번 누름이 빼기가 되지 않는다. 옆으로 늘어놓으면 오른쪽 맞춤 자리에서는 `빼기 확인`이 그 자리에 오고, 좁은 표 칸은 넘친다.
+   */
+  readonly align: 'start' | 'end';
 }
 
 export function DismissNewCustomer({
@@ -33,7 +39,8 @@ export function DismissNewCustomer({
   dismissedAt,
   today,
   onDismissed,
-  fallbackFocusId
+  fallbackFocusId,
+  align
 }: DismissNewCustomerProps) {
   const told = useRef<HTMLSpanElement>(null);
   const dismiss = useDismissNewCustomer(workspaceId, { onDismissed });
@@ -89,9 +96,13 @@ export function DismissNewCustomer({
     const closeOnEscape = (event: KeyboardEvent<HTMLButtonElement>) => {
       if (event.key === 'Escape' && !dismiss.isPending) ask(false);
     };
-    // 그대로 두기를 앞에 둔다 — 처음 단추와 같은 자리에 빼기 확인이 오면 두 번 누름 한 번으로 빠진다.
+    // 그대로 두기를 위에 둔다 — 처음 단추와 같은 자리에 빼기 확인이 오면 두 번 누름 한 번으로 빠진다.
     return (
-      <span role='group' aria-label={customerName} className='inline-flex items-center gap-1'>
+      <span
+        role='group'
+        aria-label={customerName}
+        className={cn('flex flex-col gap-1', align === 'end' ? 'items-end' : 'items-start')}
+      >
         <Button
           ref={keep}
           size='sm'

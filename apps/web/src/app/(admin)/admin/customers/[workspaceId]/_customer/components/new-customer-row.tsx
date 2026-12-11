@@ -24,11 +24,12 @@ export function NewCustomerRow({
   // 오늘은 그 읽기의 기준 시각에서 정한다. 서버 화면이 Temporal 값을 client로 넘기면 직렬화되지 않는다.
   const today = kstDateOf(Temporal.Instant.from(read.changes.asOf));
   return (
-    <div className='mt-3 flex items-center justify-between gap-3 border-t border-line pt-3'>
+    <div className='mt-3 flex items-start justify-between gap-3 border-t border-line pt-3'>
       <span className='text-ink-3'>새 고객</span>
       <DismissNewCustomer
         workspaceId={workspaceId}
         customerName={customerName}
+        align='end'
         dismissedAt={state.state === 'dismissed' ? state.dismissedAt : null}
         today={today}
       />

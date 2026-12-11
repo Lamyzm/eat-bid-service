@@ -165,6 +165,7 @@ export function CustomerTable(props: CustomerTableProps) {
                       dismissedAt={dismissed.get(customer.workspaceId) ?? null}
                       today={today}
                       fallbackFocusId='customers-title'
+                      align='start'
                       onDismissed={(at) =>
                         setDismissed((current) => new Map(current).set(customer.workspaceId, at))
                       }
