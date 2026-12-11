@@ -66,6 +66,7 @@ def validate_completeness(
     duplicate_source_entities: int,
     missing_code_schemes: tuple[str, ...],
     schema_contract_violations: int,
+    run_mode: str = "",
 ) -> CompletenessReport:
     """창 전체 결함이 하나라도 있으면 발행을 막고, 없으면 레코드 범위 격리를 상한 안에서 제외로 넘긴다.
 
@@ -112,7 +113,7 @@ def validate_completeness(
                 reason=record.reason,
             )
         )
-    if len(quarantined) > allowed_exclusions(expected_count):
+    if len(quarantined) > allowed_exclusions(expected_count, run_mode=run_mode):
         defects.append(WindowDefect.EXCLUSION_CAP_EXCEEDED)
 
     if defects:

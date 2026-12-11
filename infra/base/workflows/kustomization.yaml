@@ -20,3 +20,4 @@ resources:
   - value-check-replay.yaml
   - replay-advance.yaml
   - lock-release.yaml
+  - watch.yaml

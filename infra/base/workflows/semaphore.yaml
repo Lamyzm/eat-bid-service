@@ -74,5 +74,11 @@ data:
   # 1이다. 회차마다 목록 page 한두 장과 상태가 바뀐 공고의 상세 수십 건뿐이라 직렬로 5분 안에 끝나고,
   # 소스 동시 호출은 live 1 + reconcile 2 + backfill 8을 이미 견디고 있다(평일 08~11시는 backfill이 비킨다).
   eatbid-source-results: "1"
+  # 감시 줄 전용 key다(2026-12-11, #636, ADR 0115 결정 3). live를 함께 쓰면 성수기 몇 시간짜리 정시 수집 회차 뒤에 서서
+  # 2분 감시가 사라진다 — 재대조·결과 줄을 나눈 것과 같은 이유이며 같은 방법이다.
+  #
+  # 1이다. 회차가 파드 하나이고 CronWorkflow가 Forbid라 동시에 둘이 돌 일이 없다. 회차마다 warmup 1 + 목록 1~8쪽 + 새 공고
+  # 상세 몇 건이라 소스 동시 호출은 지금 합(live 1 + reconcile 2 + results 1 + backfill 8)에 하나를 더할 뿐이다.
+  eatbid-source-watch: "1"
   eatbid-source-backfill: "8"
   eatbid-source-limit: "1"

@@ -64,6 +64,7 @@ CLI 명령 하나가 Argo `WorkflowTemplate`의 task 하나다([runtime-and-depl
 | discover | `ingest/postgres_run_planning.py` | `ingest.run`, `ingest.request_unit` |
 | discover | `ingest/postgres_release_repository.py` | `ingest.source_release`, `ingest.source_release_dataset`, `ingest.source_release_run`, `ingest.source_release_observation` |
 | discover | `ingest/postgres_first_seen.py` | `ingest.attempt_first_seen` (실시간 모드가 목록을 다 읽고 닫힌 뒤 처음 본 공고만 한 문장으로 적는다. 이미 본 공고는 덮지 않는다, ADR 0115 결정 2) |
+| watch-tick, watch-close, watch-pause | `ingest/postgres_watch.py` | `ingest.watch_tick` (감시 회차마다 결과 한 줄, 같은 Workflow uid는 한 번), `ingest.watch_control` (멈춤·풀기는 watch-pause, 사람 확인은 watch-pause --ack, 물러서기 시작은 보류 경로만 쓴다), `ingest.attempt_watch_call` (raw가 저장되고 공고 단위 원인이 붙은 감시 run의 키만 하나씩 센다, 같은 run은 한 번), `ingest.run` (새 공고 없는 회차의 기대 0건 상세 run을 published로 닫는다. 20분 정리와 watch-close는 그 uid·그 시각 이전의 열린 감시 run만 failed로 닫고, planned release는 release 봉인 줄의 잠금 실패 닫기로 넘긴다. 수집 단계의 쓰기는 각 명령의 줄이 소유한다). ADR 0115 결정 3, #806, #636 |
 | discover, capture | `ingest/postgres_repository.py` | `ingest.raw_blob`, `ingest.raw_observation`, `ingest.request_unit`, `ingest.run` |
 | capture | `ingest/postgres_hold_repository.py` | `ingest.source_hold` (소스가 우리를 막았을 때의 결정 "언제까지 부르지 않는다". 사실이 아니라 결정이라 뷰로 파생할 수 없다. discover·next-backfill-window는 읽기만 한다, ADR 0055) |
 | discover, capture, capture-reference, capture-code-vocabulary | `storage/r2_store.py` | `R2 raw/{source}/{endpoint}/{sha256}.{xml\|txt}.gz` |

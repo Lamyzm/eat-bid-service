@@ -18,7 +18,15 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-__all__ = ["STUCK_GRACE", "StuckLock", "find_stuck_locks", "orphan_waiters", "terminate_patch"]
+__all__ = [
+    "LINE_STUCK_GRACE",
+    "STUCK_GRACE",
+    "WATCH_STUCK_GRACE",
+    "StuckLock",
+    "find_stuck_locks",
+    "orphan_waiters",
+    "terminate_patch",
+]
 
 STUCK_GRACE = timedelta(minutes=10)
 """보유 단계가 끝난 뒤 이만큼 지나도 자물쇠를 쥐고 있으면 죽은 보유로 본다.
@@ -26,6 +34,14 @@ STUCK_GRACE = timedelta(minutes=10)
 정상이면 단계가 끝난 다음 reconcile(수 초)에 풀린다. 10분은 컨트롤러가 밀려 있는 순간을 죽은 보유로 오판하지 않을 만큼
 넉넉하고, 공고 수집 주기(10분)를 하나 넘기기 전에 푸는 값이다.
 """
+
+WATCH_STUCK_GRACE = timedelta(minutes=3)
+"""감시 줄(`eatbid-watch`, 2분 주기)의 유예다. 10분을 쓰면 죽은 회차 하나가 감시 줄을 다섯 회차 막는다. 이 값과 풀기 주기
+(`lock-release`)를 바꾸면 ADR 0115 결정 3의 최악 끊김 합(약 18분)과 `watch-tick-gap` 문턱(25분)을 함께 다시 계산한다.
+"""
+
+LINE_STUCK_GRACE: Mapping[str, timedelta] = {"eatbid-watch": WATCH_STUCK_GRACE}
+"""CronWorkflow 이름별 유예다. 여기 없는 줄은 `STUCK_GRACE`다. 손으로 낸 회차(cron 라벨 없음)도 `STUCK_GRACE`다."""
 
 _CRON_LABEL = "workflows.argoproj.io/cron-workflow"
 _ENDED_NODE_PHASES: frozenset[str] = frozenset({"Failed", "Error", "Succeeded", "Skipped", "Omitted"})
@@ -136,7 +152,11 @@ def orphan_waiters(workflows: Sequence[Mapping[str, Any]]) -> list[str]:
 
 
 def find_stuck_locks(
-    workflows: Sequence[Mapping[str, Any]], *, now: datetime, grace: timedelta = STUCK_GRACE
+    workflows: Sequence[Mapping[str, Any]],
+    *,
+    now: datetime,
+    grace: timedelta = STUCK_GRACE,
+    line_grace: Mapping[str, timedelta] = LINE_STUCK_GRACE,
 ) -> list[StuckLock]:
     """죽은 보유만 돌려준다.
 
@@ -155,6 +175,7 @@ def find_stuck_locks(
             continue
         labels = _mapping(metadata.get("labels"))
         cron = labels.get(_CRON_LABEL) if isinstance(labels.get(_CRON_LABEL), str) else None
+        workflow_grace = line_grace.get(cron, grace) if cron is not None else grace
         status = _mapping(workflow.get("status"))
         phase = str(status.get("phase") or "")
         nodes = _nodes(status)
@@ -164,7 +185,7 @@ def find_stuck_locks(
                 continue
             if phase in _ENDED_WORKFLOW_PHASES:
                 since = _moment(status.get("finishedAt"))
-                if since is not None and now - since < grace:
+                if since is not None and now - since < workflow_grace:
                     continue
                 stuck.append(StuckLock(name, cron, lock, holder, phase, since, releasable=False))
                 continue
@@ -176,7 +197,7 @@ def find_stuck_locks(
                 continue
             # 죽은 파드의 노드는 끝난 시각이 비어 있을 수 있다(10-14 회차가 그랬다). 그때는 시작 시각부터 잰다.
             since = _moment(node.get("finishedAt")) or _moment(node.get("startedAt"))
-            if since is None or now - since < grace:
+            if since is None or now - since < workflow_grace:
                 continue
             stuck.append(StuckLock(name, cron, lock, holder, node_phase, since, releasable=True))
     return stuck
