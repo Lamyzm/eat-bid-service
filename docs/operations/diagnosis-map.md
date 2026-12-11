@@ -123,7 +123,7 @@ select mart_name, status, count(*), min(retain_until) filter (where retain_until
 
 ### "등록 사업장이 값을 받았나"
 
-기대 `value-coverage`(사업장마다 `gap`·빠진 공고 수)와 `value-target-drift`(등록 표와 값 대상 view의 사업장 차이)가 같은 질의를 쓴다. 둘 다 view를 믿지 않고 `app.registered_business`에서 다시 센다(ADR 0119 결정 2). 질의 본문은 `apps/dataplane/src/eatbid/monitoring/value_coverage.py`의 `VALUE_COVERAGE_SQL`·`VALUE_TARGET_DRIFT_SQL`이며 `%(at)s`는 `NULL`, `%(grace)s`는 `'30 minutes'`로 바꿔 읽기 전용 거래에서 친다. `not-in-build`는 값 build가 그 업체를 대상으로 받지 않았다는 뜻이라 먼저 drift와 view 정의를, `missing-values`는 값 계산 로그를 본다.
+기대 `value-coverage`(사업장마다 `gap`·빠진 공고 수)와 `value-target-drift`(등록 표와 값 대상 view의 사업장 차이)가 같은 질의를 쓴다. 둘 다 view를 믿지 않고 `app.registered_business`에서 다시 센다(ADR 0119 결정 2). 질의 본문은 `apps/dataplane/src/eatbid/monitoring/value_coverage.py`의 `VALUE_COVERAGE_SQL`·`VALUE_TARGET_DRIFT_SQL`이며 `%(at)s`는 `NULL`, `%(grace)s`는 `'30 minutes'`, `%(business_number_scheme)s`는 `'eat:business-number'`로 바꿔 읽기 전용 거래에서 친다. `not-in-build`는 값 build가 그 업체를 대상으로 받지 않았다는 뜻이라 먼저 drift와 view 정의를, `missing-values`는 값 계산 로그를 본다.
 
 ### "이 run의 로그"
 

@@ -17,6 +17,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from eatbid.source.eat.code_schemes import BUSINESS_NUMBER
+
 if TYPE_CHECKING:
     from .expectations import Expectation
 
@@ -29,7 +31,7 @@ COVERAGE_GRACE = "30 minutes"
 """값 build·모형이 물린 뒤 이만큼 지나야 빈자리를 위반으로 본다(ADR 0119 결정 2의 "30분 넘게 이어지면")."""
 
 # ADR 0118 결정 1·5의 "값 받을 자격"을 등록 표에서 다시 적는다. view와 같은 문장이어야 하고, 다르게 적힌 순간 drift가 열린다 —
-# 그것이 이 감시의 목적이다. 단위 시험이 두 문장의 핵심 조건(사업자번호 이름공간, 업체 하나로 이어짐, 해지·이용권 판정)을 맞대어 본다.
+# 그것이 이 감시의 목적이다. 사업자번호 체계 이름은 체계 표(`source/eat/code_schemes.py`)가 소유해 인자로 넣는다. 단위 시험이 두 문장의 핵심 조건(사업자번호 이름공간, 업체 하나로 이어짐, 해지·이용권 판정)을 맞대어 본다.
 # 이용권은 view처럼 질의 시각(`now()`)으로 판정한다. 같은 질의 안의 `now()`는 거래 시작 시각 하나라 view와 한 순간을 본다.
 # 한 번호가 업체 둘을 가리키면 어느 쪽인지 원본이 말해 주지 않으므로 잇지 않는다 — 서버의 `evidence-conflict`이고, 이 감시의
 # 대상이 아니라 그 자체가 명시된 결과다.
@@ -65,7 +67,7 @@ REGISTERED_BUSINESS_CTES = """
                       )
                  join core.supplier_party supplier
                    on supplier.business_number_code_value_id = value.code_value_id
-                where scheme.namespace = 'eat:business-number'
+                where scheme.namespace = %(business_number_scheme)s
              ) party
          where registration.revoked_at is null
            and party.supplier_party_count = 1
@@ -207,7 +209,7 @@ def value_coverage_expectations() -> tuple[Expectation, ...]:
             ),
             runbook=RUNBOOK,
             sql=VALUE_TARGET_DRIFT_SQL,
-            parameters={},
+            parameters={"business_number_scheme": BUSINESS_NUMBER.namespace},
         ),
         Expectation(
             key=VALUE_COVERAGE,
@@ -219,7 +221,11 @@ def value_coverage_expectations() -> tuple[Expectation, ...]:
             ),
             runbook=RUNBOOK,
             sql=VALUE_COVERAGE_SQL,
-            parameters={"at": None, "grace": COVERAGE_GRACE},
+            parameters={
+                "at": None,
+                "grace": COVERAGE_GRACE,
+                "business_number_scheme": BUSINESS_NUMBER.namespace,
+            },
             key_columns=("registered_business_id",),
         ),
     )

@@ -11,6 +11,7 @@ from eatbid.monitoring.value_coverage import (
     VALUE_COVERAGE,
     VALUE_TARGET_DRIFT,
 )
+from eatbid.source.eat.code_schemes import BUSINESS_NUMBER
 
 _REPO_ROOT = Path(__file__).parents[4]
 _MIGRATIONS = _REPO_ROOT / "packages" / "db" / "drizzle"
@@ -72,7 +73,11 @@ def test_등록_사업장을_업체로_잇는_문장은_값_대상_view와_같�
     """감시는 view를 믿지 않고 다시 세지만, 세는 규칙(ADR 0118)은 같아야 한다. 다르면 drift가 늘 열린다."""
     view = _latest_view_sql()
 
-    assert _lateral(REGISTERED_BUSINESS_CTES) == _lateral(view)
+    # 체계 이름은 인자로 들어가므로 view의 리터럴과 맞대려면 자리표를 그 값으로 채운다.
+    감시 = REGISTERED_BUSINESS_CTES.replace(
+        "%(business_number_scheme)s", f"'{BUSINESS_NUMBER.namespace}'"
+    )
+    assert _lateral(감시) == _lateral(view)
     for 조건 in (
         "registration.revoked_at is null",
         "party.supplier_party_count = 1",
