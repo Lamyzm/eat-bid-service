@@ -205,9 +205,12 @@ function body(document: Document, view: PanelView, state: PanelBody, act: PanelA
 /** 바닥 줄이다. 로그인 계정과 사이트에서 로그아웃뿐이다(#281 지적 ⑫ 가져감, ⑬ 연습 화면·⑭ 판 번호 버림). */
 function foot(document: Document, view: PanelView, act: PanelActions): HTMLElement | null {
   if (!view.eatbidSignedIn) return null;
-  const signOut = element(document, 'button', { className: 'link' }, ['사이트에서 로그아웃']);
-  signOut.type = 'button';
-  signOut.addEventListener('click', act.signOutOnSite);
+  // 이 계정으로 값을 볼 수 없으면 표지가 같은 로그아웃을 주 단추로 들고 있다. 같은 말을 두 번 두지 않는다.
+  const signOut = view.body.kind === 'forbidden' ? null : element(document, 'button', { className: 'link' }, ['사이트에서 로그아웃']);
+  if (signOut !== null) {
+    signOut.type = 'button';
+    signOut.addEventListener('click', act.signOutOnSite);
+  }
   return element(document, 'footer', { className: 'foot' }, [
     element(document, 'span', { testId: 'panel-account' }, [view.account ?? '']),
     signOut,

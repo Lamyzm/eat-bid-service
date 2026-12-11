@@ -53,10 +53,15 @@ export function noValueCopy(state: NoValueState, today: PanelView['today']): Cus
     case 'value.not-yet':
       return state.schoolName === null ? titleOnly('value.not-yet', []) : customerStateCopy('value.not-yet', { schoolName: state.schoolName });
     case 'value.not-offered':
-      return state.schoolName !== null && state.floorRate !== null
-        ? customerStateCopy('value.not-offered', { schoolName: state.schoolName, floorRate: state.floorRate })
-        : titleOnly('value.not-offered', state.schoolName === null ? [] : [state.schoolName]);
+      // 하한율은 이 공고에 값을 내지 않는 까닭을 짐작하게 하는 사실이라, 학교 이름을 못 읽었어도 하한율 줄은 사전 글 그대로 남긴다.
+      if (state.floorRate === null) return titleOnly('value.not-offered', state.schoolName === null ? [] : [state.schoolName]);
+      return withoutBlank(customerStateCopy('value.not-offered', { schoolName: state.schoolName ?? '', floorRate: state.floorRate }));
   }
+}
+
+/** 읽지 못한 사실을 빈 글로 넘긴 줄을 걷는다. 빈 줄을 그리면 자리만 차지한다. */
+function withoutBlank(copy: CustomerStateCopy): CustomerStateCopy {
+  return { ...copy, detail: copy.detail.filter((line) => line !== '') };
 }
 
 /** 사실이 모자란 표지의 제목만 사전에서 가져온다. 두 표지의 제목은 사실 없이 정해진 글이다. */
