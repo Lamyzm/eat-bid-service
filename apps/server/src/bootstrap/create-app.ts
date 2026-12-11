@@ -42,6 +42,7 @@ import type { AuctionReader } from "../modules/procurement/application/auction-r
 import type { AuctionRosterReader } from "../modules/procurement/application/auction-roster-reader";
 import type { OpenAuctionReader } from "../modules/procurement/application/open-auction-reader";
 import type { EligibilityAreaReader } from "../modules/procurement/application/eligibility-area-reader";
+import type { DirectoryReader } from "../modules/procurement/application/directory-reader";
 import type { AnalysisTimeSeriesReader } from "../modules/procurement/application/analysis-time-series-reader";
 import type { CodeReader } from "../modules/reference/application/code-reader";
 import { ReadinessState } from "../platform/health/readiness-state";
@@ -72,6 +73,7 @@ export interface CreateAppOptions {
   readonly auctionRosterReader?: AuctionRosterReader;
   readonly openAuctionReader?: OpenAuctionReader;
   readonly eligibilityAreaReader?: EligibilityAreaReader;
+  readonly directoryReader?: DirectoryReader;
   readonly analysisTimeSeriesReader?: AnalysisTimeSeriesReader;
   readonly codeReader?: CodeReader;
   readonly accountRepository?: AccountRepository;
@@ -218,6 +220,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
         auctionRosterReader: options.auctionRosterReader,
         openAuctionReader: options.openAuctionReader,
         eligibilityAreaReader: options.eligibilityAreaReader,
+        directoryReader: options.directoryReader,
         analysisTimeSeriesReader: options.analysisTimeSeriesReader,
         codeReader: options.codeReader,
         accountRepository: options.accountRepository,

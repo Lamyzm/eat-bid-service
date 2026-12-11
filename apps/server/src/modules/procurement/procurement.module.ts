@@ -67,6 +67,7 @@ import type { OpenAuctionReader } from "./application/open-auction-reader";
 import type { OperatorFirmReader } from "./application/operator-firm-reader";
 import type { BusinessAreaReader } from "./application/business-area-reader";
 import { OperatorFirmModule } from "./operator-firm.module";
+import { DirectoryModule } from "./directory.module";
 import { BusinessEatObservationModule } from "./business-eat-observation.module";
 import { AuctionController } from "./presentation/http/auction.controller";
 import { MyBidObservationsController } from "./presentation/http/my-bid-observations.controller";
@@ -430,6 +431,7 @@ const findMyBidObservationsProvider = {
   // 금액 화면 셋이 공고 배정 판정을 받는다(ADR 0071 결정 9).
   imports: [
     OperatorFirmModule,
+    DirectoryModule,
     LearnedPickModule,
     BusinessAreaModule,
     ValueCheckModule,

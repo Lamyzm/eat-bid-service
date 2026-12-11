@@ -6,6 +6,7 @@ import {
   floorLineV1Operations,
   auctionV1Operations,
   codeSchemeV1Operations,
+  directoryV1Operations,
 } from "@eatbid/contracts";
 import { createApp, type CreateAppOptions } from "../bootstrap/create-app";
 import { parseEnvironment } from "../platform/config/environment";
@@ -35,6 +36,8 @@ const sharedReadPaths: readonly (readonly [string, string])[] = [
   // 하한선 자리(PDR-0009)도 분석과 같은 게이트를 지난다.
   ["하한선 자리", floorLineV1Operations.findFloorLines.openApiPath],
   ["하한선 자리 지역 목록", floorLineV1Operations.findRegions.openApiPath],
+  // 머리 검색(#321)도 공고 사실이라 같은 게이트다. 검색어 검증보다 게이트가 먼저다.
+  ["머리 검색", directoryV1Operations.searchDirectory.buildPath({ path: undefined, query: { q: "김해" } })],
   [
     "코드 목록",
     codeSchemeV1Operations.listCodes.buildPath({
