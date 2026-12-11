@@ -84,7 +84,14 @@ export interface AuctionLedgerReader {
   /** 활성 회차 요약 build다. 없으면 null이고 장부는 비어 있다. */
   activeRoundSummaryBuildId(snapshot: TransactionHandle): Promise<bigint | null>;
   /** 이 업체가 그 회차의 요약 revision 명단에 줄을 낸 회차만이다(복기·맞춤 시장과 같은 "우리 공고" 정의). */
-  findBySupplier(snapshot: TransactionHandle, input: AuctionLedgerWindow & { readonly supplierPartyId: bigint }): Promise<readonly AuctionLedgerFactRecord[]>;
+  findBySupplier(snapshot: TransactionHandle, input: AuctionLedgerWindow & {
+    readonly supplierPartyId: bigint;
+    /**
+     * 참이면 회차마다 낙찰 업체 후보(`winnerParty`)를 함께 읽는다. 지도 낙찰 소식의 "넣은 공고"가 낙찰 업체 이름을 보인다(ADR 0106 결정 5).
+     * 명단을 한 번 더 훑으므로 기본은 끈다 — 결과 화면·운영자 장부는 읽지 않는다.
+     */
+    readonly withWinner?: boolean;
+  }): Promise<readonly AuctionLedgerFactRecord[]>;
   /** 기관의 개찰 회차 전부를 업체마다 한 줄씩 낸다. 업체가 넣지 않은 회차도 `ownBidCount` 0으로 싣는다. */
   findByOrganization(snapshot: TransactionHandle, input: AuctionLedgerWindow & {
     readonly organizationId: bigint;

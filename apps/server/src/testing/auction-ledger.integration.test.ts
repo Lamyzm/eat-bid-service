@@ -140,6 +140,36 @@ describe("공고 장부 PostgreSQL 읽기", () => {
     });
   });
 
+  test("사업장 경로도 물으면 낙찰 업체 후보를 싣고, 안 물으면 지금 줄 그대로이며 닫힌 달 재사용이 두 모양을 섞지 않는다", async () => {
+    // 지도 낙찰 소식의 "넣은 공고"가 낙찰 업체 이름을 보인다(ADR 0106 결정 5, #808). 결과 화면·운영자 장부는 묻지 않는다.
+    await ledgerDatabase.withDatabase(async ({ api }) => {
+      const database = drizzle({ client: api });
+      const raw = new DrizzleAuctionLedgerReader();
+      const window = {
+        supplierPartyId: MY_SUPPLIER_PARTY_ID,
+        openedFrom: Temporal.Instant.from("2025-12-31T15:00:00Z"),
+        openedBefore: Temporal.Instant.from("2026-12-08T00:00:00Z"),
+      };
+      const snapshot = createUnitOfWork({
+        transaction: (work) => database.transaction((transaction) => work(transaction), { isolationLevel: "repeatable read", accessMode: "read only" }),
+      });
+      const plain = await snapshot.run((handle) => raw.findBySupplier(handle, window));
+      const named = await snapshot.run((handle) => raw.findBySupplier(handle, { ...window, withWinner: true }));
+      expect(plain.every((fact) => !("winnerParty" in fact))).toBe(true);
+      // 8101의 하한 위 최저(101.975)는 내 업체 줄이다. 내 업체 줄에는 라벨이 없다.
+      expect(named.map((fact) => [fact.auctionAttemptId, fact.winnerParty])).toEqual([
+        [8101n, { supplierPartyId: MY_SUPPLIER_PARTY_ID, label: null }],
+      ]);
+      expect(named.map(({ winnerParty: _winner, ...rest }) => rest)).toEqual([...plain]);
+
+      // 10월 시계에서는 9월이 닫힌 달 몫이라 재사용 적중 경로를 탄다. 먼저 읽은 모양이 다른 호출자에게 가면 안 된다.
+      const cached = new CachedAuctionLedgerReader(raw, fixedClock(Temporal.Instant.from("2026-10-10T03:00:00Z")));
+      expect(await snapshot.run((handle) => cached.findBySupplier(handle, window))).toEqual(plain);
+      expect(await snapshot.run((handle) => cached.findBySupplier(handle, { ...window, withWinner: true }))).toEqual(named);
+      expect(await snapshot.run((handle) => cached.findBySupplier(handle, window))).toEqual(plain);
+    });
+  }, 240_000);
+
   test("같은 공고를 사업장별·기관별 두 경로로 읽어도 같은 줄이고, 낙찰은 하한 위 최저 투찰이다", async () => {
     await ledgerDatabase.withDatabase(async ({ api, owner }) => {
       const database = drizzle({ client: api });
