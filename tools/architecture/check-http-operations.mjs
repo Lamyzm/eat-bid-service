@@ -108,6 +108,33 @@ function webOwnedRouteDirectories(root, files) {
   return directories;
 }
 
+/**
+ * `implementationOwner: "server"` operation마다 그 operation을 담은 속성 이름(`getMyReadiness: defineOperation(...)`)을 모은다.
+ * Server controller는 descriptor를 `xxxOperations.getMyReadiness`처럼 속성으로 꺼내 경로·operationId를 파생하므로, 이 이름이
+ * Server source 어디에서도 읽히지 않으면 handler가 없다. 계약과 OpenAPI에는 있는데 Nest가 404를 내는 endpoint를 막는다(#693).
+ * 속성 이름을 읽지 못하는(정의를 변수에 바로 담은) operation은 건너뛴다 — 지금 계약은 모두 operations 객체의 속성이다.
+ */
+function serverOwnedOperations(root, files) {
+  const operations = new Map();
+  for (const file of files) {
+    if (!normalized(root, file).startsWith("packages/contracts/src/")) continue;
+    const sourceFile = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+    const visit = (node) => {
+      if (ts.isPropertyAssignment(node) && (ts.isIdentifier(node.name) || ts.isStringLiteralLike(node.name))
+        && ts.isCallExpression(node.initializer) && ts.isIdentifier(node.initializer.expression)
+        && node.initializer.expression.text === "defineOperation"
+        && literalText(objectProperty(node.initializer.arguments[0], "implementationOwner")) === "server") {
+        const operationId = literalText(objectProperty(node.initializer.arguments[0], "operationId")) ?? node.name.text;
+        // key는 operationId다. 속성 이름은 계약 파일끼리 겹칠 수 있어 하나가 덮여 사라진다.
+        operations.set(operationId, { file, name: node.name.text });
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sourceFile);
+  }
+  return operations;
+}
+
 function nestDecoratorNames(sourceFile) {
   const names = new Map([...routeDecorators].map((name) => [name, name]));
   for (const statement of sourceFile.statements) {
@@ -129,6 +156,8 @@ export function inspectHttpOperationBoundaries({ repoRoot }) {
   const files = sourceFiles(root);
   const webOwnedDirectories = webOwnedRouteDirectories(root, files);
   const implementedDirectories = new Set();
+  const serverOperations = serverOwnedOperations(root, files);
+  const serverReadNames = new Set();
   for (const file of files) {
     const relative = normalized(root, file);
     const routeHandler = /^(apps\/web\/src\/app\/.+)\/route\.[cm]?[jt]sx?$/.exec(relative);
@@ -138,7 +167,11 @@ export function inspectHttpOperationBoundaries({ repoRoot }) {
     }
     const sourceFile = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
     const decoratorNames = nestDecoratorNames(sourceFile);
+    const inServer = relative.startsWith("apps/server/src/");
     const visit = (node) => {
+      // 받는 쪽이 `…Operations` 이름일 때만 센다. `find`·`live`처럼 배열·일반 객체 속성과 겹치는 이름을 handler로 오인하지 않게 한다.
+      if (inServer && ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)
+        && /Operations$/u.test(node.expression.text)) serverReadNames.add(node.name.text);
       const text = literalText(node);
       if (text?.startsWith("/api/v") && /^\/api\/v[1-9][0-9]*(?:\/|$)/.test(text)) {
         add(findings, root, file, "canonical-api-literal", "canonical /api/vN 경로는 operation semantic definition에서만 파생해야 합니다.");
@@ -158,6 +191,11 @@ export function inspectHttpOperationBoundaries({ repoRoot }) {
     if (implementedDirectories.has(directory)) continue;
     add(findings, root, path.join(root, `${directory}/route.ts`), "web-operation-without-handler",
       `${operationId} operation이 web 소유인데 대응하는 route handler가 없습니다.`);
+  }
+  for (const [operationId, { file, name }] of serverOperations) {
+    if (serverReadNames.has(name)) continue;
+    add(findings, root, file, "server-operation-without-handler",
+      `${operationId} operation이 server 소유인데 Server source가 이 descriptor(${name})를 읽지 않습니다. controller handler를 같은 변경에서 더하세요.`);
   }
   return findings.toSorted((left, right) => left.path.localeCompare(right.path) || left.rule.localeCompare(right.rule));
 }

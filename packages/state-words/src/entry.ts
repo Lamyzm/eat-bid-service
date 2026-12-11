@@ -33,6 +33,27 @@ export interface StateAction {
  */
 export type StateExtraLine = "contact" | "bank";
 
+/**
+ * 공개 도움말 `/help`의 글 하나를 가리키는 anchor 이름이다(ADR 0096 결정 3). web 표지와 확장 패널이 같은 이름으로 링크하고, `/help` 화면이 같은
+ * 이름으로 글 id를 단다 — 그래서 이름을 한 곳(이 사전)이 소유한다. 이름은 표지 코드의 점을 하이픈으로 바꾼 것이다. 주소는 화면이 붙인다.
+ */
+export type HelpAnchor =
+  | "value-pass-waiting"
+  | "value-pass-ended"
+  | "value-pass-ending"
+  | "value-not-yet"
+  | "value-not-offered"
+  | "business-checking"
+  | "business-checking-some"
+  | "business-other-owner"
+  | "business-unregistered"
+  | "firm-unobserved"
+  | "eatbid-sign-in"
+  | "eatbid-setup"
+  | "eatbid-forbidden"
+  | "eat-sign-in"
+  | "eat-open-detail";
+
 /** 사실이 없는 상태는 `undefined`, 사실이 있으면 그 사실로 글을 만든다. */
 export type StateText<Facts> = string | ((facts: Facts) => string);
 
