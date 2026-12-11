@@ -140,11 +140,12 @@ describe('넣을 공고 표시 모델', () => {
     ]);
   });
 
-  test('공고 줄은 마감 시각·학교·공고번호이고 9·10시가 아닌 마감을 따로 표시한다', () => {
+  test('공고 줄은 상세 주소·마감 시각·학교·공고번호이고 9·10시가 아닌 마감을 따로 표시한다', () => {
     const tomorrow = boardOf(board).days[0]!;
     expect(tomorrow.rows90.slice(0, 2)).toEqual([
       {
         auctionId: '2810100',
+        href: '/auctions/2810100',
         time: '08:00',
         unusualTime: true,
         organization: '김해삼성초등학교',
@@ -152,6 +153,7 @@ describe('넣을 공고 표시 모델', () => {
       },
       {
         auctionId: '2810101',
+        href: '/auctions/2810101',
         time: '09:00',
         unusualTime: false,
         organization: '신문초등학교',
