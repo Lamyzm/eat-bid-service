@@ -38,6 +38,7 @@ const openedSeed = `
 /**
  * 8101은 단독입찰 허용함, 8102는 허용안함이고 다른 업체(7702)가 하한 위 90.500 한 줄을 더 낸다 — 장부 통합 테스트와 같은 판이다.
  * 제한지역은 8101에 `15653 김해시`·`15000 경남/전체`, 8102에 `15653`만 붙인다. 고정되지 않은 새 해석 9111에는 붙이지 않는다.
+ * 둘러보기 순위용으로 같은 시도의 다른 시군구 `15654`를 8102에만 붙인다.
  * 8103은 개찰했지만 명단 줄이 하나도 없는 회차이고 `15653`이 붙는다 — 운영 하한 90% 공고의 약 11%가 이렇다. 업체 칸이 비는 이 줄을
  * 가짜 업체 id로 채우면 양의 bigint 검사가 던져 지역 전체가 503이 됐다(#445).
  */
@@ -48,11 +49,11 @@ const areaSeed = `
     (7650, 'eat:eligibility-area', 'aT', 'source-managed', 'effective-dated');
   insert into core.code_value (code_value_id, code_scheme_id, code)
   overriding system value
-  values (7601, 7600, '001'), (7602, 7600, '002'), (7651, 7650, '15653'), (7652, 7650, '15000');
+  values (7601, 7600, '001'), (7602, 7600, '002'), (7651, 7650, '15653'), (7652, 7650, '15000'), (7653, 7650, '15654');
   insert into core.auction_revision_code_value (auction_revision_id, code_value_id, role)
   values (9101, 7601, 'solo_bid_method'), (9111, 7601, 'solo_bid_method'), (9102, 7602, 'solo_bid_method'),
     (9101, 7651, 'eligibility_area'), (9101, 7652, 'eligibility_area'), (9102, 7651, 'eligibility_area'),
-    (9103, 7651, 'eligibility_area');
+    (9103, 7651, 'eligibility_area'), (9102, 7653, 'eligibility_area');
   insert into core.bid_submission
     (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal,
      source_supplier_account_id, supplier_party_id, submitted_at, amount, effective_amount,
@@ -85,13 +86,14 @@ describe("심화 분석 PostgreSQL 읽기", () => {
       const clock = fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z"));
       const ledgerReader = new DrizzleAuctionLedgerReader();
       const useCase = new GetAreaAnalysis(snapshot, new DrizzleRegisteredBusinessReader(), ledgerReader, new DrizzleAreaAnalysisReader(), clock);
-      const read = (eligibilityAreaId: bigint | null) => Effect.runPromise(useCase.execute({
+      const read = (eligibilityAreaId: bigint | null, explore = false) => Effect.runPromise(useCase.execute({
         workspaceId: workspace.workspaceId,
         registeredBusinessId: businessId,
         fromMonth: kstMonth("2026-09"),
         throughMonth: kstMonth("2026-09"),
         floorRate: bidRate(canonicalDecimal("90.000", 3)),
         eligibilityAreaId,
+        explore,
       }));
 
       const chosen = await read(null);
@@ -138,8 +140,37 @@ describe("심화 분석 PostgreSQL 읽기", () => {
         throughMonth: kstMonth("2026-09"),
         floorRate: bidRate(canonicalDecimal("90.000", 3)),
         eligibilityAreaId: 7601n,
+        explore: false,
       })));
       expect(failure).toBeInstanceOf(EligibilityAreaNotFound);
+
+      // 둘러보기를 켜지 않으면 응답에 그 key가 없다(옛 화면 호환).
+      expect(response.explore).toBeUndefined();
+      expect("winner" in response.rows[0]!).toBe(false);
+
+      // 둘러보기: 김해(15653) 3건, 15654 1건이라 경남 시군구 2곳 중 1위다. 시도 전체 코드는 순위에 들지 않는다.
+      const explored = areaAnalysisV1ResponseSchema.parse(toAreaAnalysisResponse(await read(null, true)));
+      expect(explored.explore?.sidoRank).toEqual({ areaCount: 2, position: 1 });
+      // 지금 지역이 가장 많이 넣은 지역이라 견주기 칸은 비운다.
+      expect(explored.explore?.mostSubmitted).toBeNull();
+      // 명단 없는 8103은 가운데 값에 들지 않는다.
+      expect(explored.explore?.participants.rosterRounds).toBe(2);
+      // 픽스처는 열린 공고 스냅샷을 만들지 않는다. 없으면 빈 표다.
+      expect(explored.explore?.openAuctions).toEqual({ totalCount: 0, rows: [] });
+      // 줄마다 낙찰 업체를 싣는다. 내 업체가 딴 8101만 업체가 있고, 유찰·판정 불가 공고는 null이다.
+      expect(explored.rows.map((row) => row.winner === null || row.winner === undefined ? row.winner : "있음")).toEqual(["있음", null, null]);
+      // 업체 표는 낙찰 업체만이다 — 낙찰 0건인 7702는 빠지고 내 줄이 맨 앞이다.
+      expect(explored.firms.map((firm) => [firm.supplierPartyId, firm.mine])).toEqual([[MY_SUPPLIER_PARTY_ID.toString(), true]]);
+
+      // 다른 시군구를 보면 2위이고, 견주기 칸은 가장 많이 넣은 김해의 수다. SQL로 센 가운데 값이 줄에서 센 것과 같다.
+      const other = areaAnalysisV1ResponseSchema.parse(toAreaAnalysisResponse(await read(7653n, true)));
+      expect(other.explore?.sidoRank).toEqual({ areaCount: 2, position: 2 });
+      expect(other.explore?.mostSubmitted).toEqual({
+        value: explored.area!.value,
+        auctionCount: 3,
+        participants: explored.explore!.participants,
+      });
+      expect((await read(7652n, true)).explore?.sidoRank).toBeNull();
     });
   }, 240_000);
 });
