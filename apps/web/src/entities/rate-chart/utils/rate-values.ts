@@ -66,6 +66,30 @@ export function belowFloorDepth(notice: RateNotice): Milli | null {
   return depth > 0 ? depth : null;
 }
 
+/**
+ * 내 값이 이 공고 하한에서 이만큼 넘게 떨어지면 동떨어진 값이다(5%p). 원천에는 금액을 한 자리 빼고 넣은 실제 투찰(사정률 9%대)이
+ * 그대로 있다(#788, ADR 0053). 그 값 하나가 평균을 끌고 축을 8~96%로 늘리면 하한 둘레 0.0x%p 차이가 읽히지 않는다. 지역 하한
+ * 띠는 2~3%p 폭이고 정상 투찰은 그 둘레라 5%p 밖은 판단 재료가 아니다. 값은 지우지 않는다 — 하한미달 수와 값 표에는 그대로 든다.
+ */
+export const FAR_FROM_FLOOR: Milli = 5_000;
+
+/** 내 값이 이 공고 하한에서 `FAR_FROM_FLOOR`보다 멀다. 평균과 그래프 축을 정할 때만 뺀다. */
+export function isFarFromFloor(notice: RateNotice): boolean {
+  return (
+    notice.mine !== null && Math.abs(milliOf(notice.mine) - milliOf(notice.floor)) > FAR_FROM_FLOOR
+  );
+}
+
+/** 평균에서 동떨어진 값을 뺐다는 근거 줄이다(`하한에서 5%p 넘게 떨어진 값 1건 제외`). */
+export function farExcludedText(count: number): string {
+  return `하한에서 ${FAR_FROM_FLOOR / 1000}%p 넘게 떨어진 값 ${count}건 제외`;
+}
+
+/** 달 칸 툴팁의 같은 사실이다. 툴팁에는 평균이 여럿이라 무엇에서 뺐는지 말한다. */
+export function farExcludedSentence(count: number): string {
+  return `하한에서 ${FAR_FROM_FLOOR / 1000}%p 넘게 떨어진 값 ${count}건은 내 값 평균에서 뺐어요`;
+}
+
 /** `하한보다 0.040%p 아래`. 공고 상세·결과와 같은 말이다(ui-words). */
 export function belowFloorText(depth: Milli): string {
   return `하한보다 ${milliText(depth)}%p 아래`;

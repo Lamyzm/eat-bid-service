@@ -8,7 +8,7 @@ review_trigger: pass-rule-or-eat-observation-or-help-structure-change
 
 # 고객 온보딩·지원 명세 초안 — 화면·API·데이터 계약과 구현 순서
 
-- 기획: [`plan.md`](plan.md) · 결정: [PDR-0017](../decisions/0017-onboarding-readiness-in-my-account.md), [ADR 0096](../../adr/0096-readiness-from-existing-facts-and-public-help.md)(둘 다 Proposed)
+- 기획: [`plan.md`](plan.md) · 결정: [PDR-0017](../decisions/0017-onboarding-readiness-in-my-account.md), [ADR 0096](../../adr/0096-readiness-from-existing-facts-and-public-help.md)(ADR 0096 Accepted · PDR-0017 Active, #772)
 - 이 문서는 초안이다. 계약의 이름과 모양은 구현 issue가 `packages/contracts`에서 확정한다(AGENTS 15·16·19). 여기 적은 이름은 설명용이고 코드에 literal로 쓰지 않는다.
 - 화면 글의 권위는 [ui-words](../ui-words.md)와 [상태 사전](../state-words.md)이다. 새 글은 같은 변경에서 그 둘에 더한다.
 
@@ -110,8 +110,8 @@ review_trigger: pass-rule-or-eat-observation-or-help-structure-change
 | 호출자 | web `내 계정`(사이트 세션) |
 | 권한 | 로그인 사용자. 그 사용자의 계정 범위만 읽는다(지금 `me/*`와 같다). 이용권과 상관없이 읽는다 |
 | 입력 | 없음 |
-| 응답 | `businesses`: `[{ businessId, firstEatObservedAt: Instant \| null }]`(등록된 사업장마다 한 줄) · `pass`: `{ state: none \| active \| ended, expiresOn: PlainDate \| null, endingSoon: boolean }` |
-| 판정 | 이용권은 값 판정 가운데 이용권 기간 부분과 같은 코드(조회 시각이 `[시작, 끝)` 안인가)를 쓴다. 자리 걸림은 넣지 않는다(ADR 0096 결정 1). `expiresOn`은 끝 − 1일(KST)이다(ADR 0089 결정 2). `endingSoon`은 만료일까지 7일 안이다 |
+| 응답 | `businesses`: `[{ businessId, firstEatObservedAt: Instant \| null }]`(등록된 사업장마다 한 줄) · `pass`: 상태별 판별 union `{ state: none }` \| `{ state: active, expiresOn: PlainDate, endingSoon: boolean }` \| `{ state: ended, expiresOn: PlainDate }`(맞지 않는 칸 조합을 만들 수 없게 한다, #688) |
+| 판정 | 이용권은 값 판정 가운데 이용권 기간 부분과 같은 코드(조회 시각이 `[시작, 끝)` 안인가)를 쓴다. 자리 걸림은 넣지 않는다(ADR 0096 결정 1). `expiresOn`은 이어 붙은 이용권 가운데 가장 늦은 끝 − 1일(KST)이다(ADR 0089 결정 2). `endingSoon`은 만료일까지 7일 안이다 |
 | 첫 eaT 관측 | 관측 표는 등록 줄(`registered_business_id`) 기준이라 사업장을 뺐다가 다시 등록하면 `연결 전`으로 돌아간다. 등록(회수되지 않은) 사업장마다 `app.business_eat_observation`에서 이 계정·그 사업장 줄 가운데 가장 이른 `first_observed_at`. 사업장 이름은 web이 사업장 목록에서 붙인다(같은 응답에 이름을 다시 싣지 않는다) |
 | 실패 | 읽기 실패는 503 Problem. 지어낸 기본값으로 200을 내지 않는다 |
 
