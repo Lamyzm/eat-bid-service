@@ -70,7 +70,7 @@ describe('할 일 줄의 말', () => {
         today
       ).content
     ).toBe(
-      '같은 사업자번호 다른 고객 1곳 · 오뚜기(이용 중) 함께 넣은 공고 41건 · 상대 투찰의 68% · 다른 고객 1곳'
+      '같은 사업자번호 다른 고객 1곳 · 오뚜기(이용 중) 투찰 60건 중 41건(68%) 함께 넣음 · 다른 고객 1곳'
     );
     expect(
       taskRow({ ...base, sameNumberCustomerCount: 0, shared: { state: 'uncountable' } }, today)

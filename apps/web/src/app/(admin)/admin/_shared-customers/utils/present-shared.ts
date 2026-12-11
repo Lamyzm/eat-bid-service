@@ -62,7 +62,8 @@ function anyByArea(counterpart: OperatorSharedCounterpart): boolean {
 }
 
 /**
- * 할 일 새 고객 줄 `내용`의 함께 넣은 고객 조각이다. `오뚜기축산(이용 중) 함께 넣은 공고 41건 · 상대 투찰의 68% · 다른 고객 1곳`.
+ * 할 일 새 고객 줄 `내용`의 함께 넣은 고객 조각이다. `오뚜기축산(이용 중) 투찰 60건 중 41건(68%) 함께 넣음 · 다른 고객 1곳`.
+ * 수는 상대 쪽 분모로 쓴다 — 이득을 잃는 쪽이 상대다. 기준은 그 셈 바로 뒤 괄호다(나머지 수 뒤에 두면 나머지 고객에 붙는 말로 읽힌다).
  * 셀 게 없으면 null이다(줄표는 부르는 쪽).
  */
 export function sharedSummaryText(summary: OperatorSharedSummary): string | null {
@@ -70,12 +71,10 @@ export function sharedSummaryText(summary: OperatorSharedSummary): string | null
   const parts: string[] = [];
   const { top } = summary;
   if (top !== null) {
+    const basis = anyByArea(top) ? `(${BY_AREA_TEXT})` : '';
     parts.push(
-      `${counterpartName(top)}(${STANDING_TEXT[top.customer.standing]}) 함께 넣은 공고 ${top.sharedCount}건`,
-      `상대 ${basisNoun(top.counterpartBasis)}의 ${percentText(top.sharedCount, top.counterpartAttemptCount)}`
+      `${counterpartName(top)}(${STANDING_TEXT[top.customer.standing]}) ${shareCount(top.counterpartBasis, top.counterpartAttemptCount, top.sharedCount)} 함께 넣음${basis}`
     );
-    // 기준은 그 상대와의 셈 바로 뒤에 둔다. 나머지 수 뒤에 두면 나머지 고객에 붙는 말로 읽힌다.
-    if (anyByArea(top)) parts.push(BY_AREA_TEXT);
     if (summary.otherCount > 0) parts.push(`다른 고객 ${summary.otherCount}곳`);
   }
   if (summary.uncountableCount > 0)
@@ -83,14 +82,19 @@ export function sharedSummaryText(summary: OperatorSharedSummary): string | null
   return parts.length === 0 ? null : parts.join(' · ');
 }
 
+/** `투찰 24건 중 21건(88%)`. 건수와 비율을 함께 쓴다 — `24건 중 88%`는 읽다가 멈춘다. */
+function shareCount(basis: OperatorSharedBasis, whole: number, part: number): string {
+  return `${basisNoun(basis)} ${whole}건 중 ${part}건(${percentText(part, whole)})`;
+}
+
 export interface CounterpartLine {
   readonly name: string;
   readonly standing: string;
   /** 누르면 함께 넣은 공고 목록이 열리는 글이다. */
   readonly shared: string;
-  /** 상대 쪽 비율 `오뚜기축산 투찰 60건 중 68%`. */
+  /** 상대 쪽 비율 `오뚜기축산 투찰 60건 중 41건(68%)`. */
   readonly theirShare: string;
-  /** 이 사업장 쪽 비율 `청솔푸드 투찰 212건 중 19%`. 두 칸이 같은 꼴이라 짝으로 읽힌다. */
+  /** 이 사업장 쪽 비율 `청솔푸드 투찰 212건 중 41건(19%)`. 두 칸이 같은 꼴이라 짝으로 읽힌다. */
   readonly ownShare: string;
   readonly last: string;
   /** 상대 쪽을 넣을 지역으로 셌으면 `넣을 지역 기준`, 아니면 null이다. 이 사업장 쪽 기준은 판 머리가 한 번 말한다(줄마다 되풀이하지 않음). */
@@ -112,8 +116,8 @@ export function counterpartLine(
     name: counterpartName(counterpart),
     standing: STANDING_TEXT[counterpart.customer.standing],
     shared: `함께 넣은 공고 ${counterpart.sharedCount}건`,
-    theirShare: `${counterpartName(counterpart)} ${basisNoun(counterpart.counterpartBasis)} ${counterpart.counterpartAttemptCount}건 중 ${percentText(counterpart.sharedCount, counterpart.counterpartAttemptCount)}`,
-    ownShare: `${businessName} ${basisNoun(counterpart.ownBasis)} ${counterpart.ownAttemptCount}건 중 ${percentText(counterpart.sharedCount, counterpart.ownAttemptCount)}`,
+    theirShare: `${counterpartName(counterpart)} ${shareCount(counterpart.counterpartBasis, counterpart.counterpartAttemptCount, counterpart.sharedCount)}`,
+    ownShare: `${businessName} ${shareCount(counterpart.ownBasis, counterpart.ownAttemptCount, counterpart.sharedCount)}`,
     last: `최근 함께 넣은 날 ${dayText(counterpart.lastSharedOn, todayYear)}`,
     basis: counterpart.counterpartBasis === 'areas' ? BY_AREA_TEXT : null
   };

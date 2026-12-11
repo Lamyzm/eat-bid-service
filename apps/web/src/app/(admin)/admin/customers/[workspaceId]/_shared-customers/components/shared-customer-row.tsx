@@ -55,7 +55,7 @@ function UncountableCounterparts({ business }: { readonly business: OperatorShar
           {uncountableText(other)}
         </Link>
       ))}
-      {hidden > 0 ? <span>이 밖에 {hidden}곳</span> : null}
+      {hidden > 0 ? <span>그 밖에 {hidden}곳</span> : null}
     </p>
   );
 }
@@ -125,7 +125,7 @@ function Lines({
           );
         })}
       </ul>
-      {hidden > 0 ? <p className='text-ink-3 tabular-nums'>이 밖에 {hidden}곳</p> : null}
+      {hidden > 0 ? <p className='text-ink-3 tabular-nums'>그 밖에 {hidden}곳</p> : null}
       <UncountableCounterparts business={business} />
     </>
   );
