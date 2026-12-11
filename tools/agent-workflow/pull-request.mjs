@@ -5,7 +5,6 @@ import { readFileSync } from "node:fs";
 
 import { describeVerdict, judgeDesignReview } from "./design-review.mjs";
 import { describeProofVerdict, judgeMigrationProof } from "./migration-proof.mjs";
-import { judgeMigrationRange } from "./migration-range.mjs";
 import { repositoryContext } from "./runtime.mjs";
 
 const BASE_BRANCH = "main";
@@ -151,6 +150,9 @@ export async function runPullRequest({ cwd = process.cwd(), args = [] } = {}) {
     if (result.status !== 0) throw new Error(`git ${gitArgs.slice(0, 3).join(" ")} 실패(exit ${result.status})`);
     return result.stdout;
   };
+  // 파서(libpg-query)를 쓰는 범위 읽기는 여기서만 부른다. `cli.mjs`가 이 모듈을 정적으로 import하므로, 정적 import면 의존성
+  // 설치 없이 도는 `workflow:argo-smoke`까지 깨진다(#858 첫 CI).
+  const { judgeMigrationRange } = await import("./migration-range.mjs");
   const { safety } = await judgeMigrationRange({ base: git(["merge-base", `origin/${BASE_BRANCH}`, "HEAD"]), head: "HEAD", git });
   const migrationProof = judgeMigrationProof({ safety, body: extraBody, now: Date.now() });
 

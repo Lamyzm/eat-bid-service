@@ -10,8 +10,6 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-import { judgeMigrationRange } from "./migration-range.mjs";
-
 /** 본문에서 찾는 절 머리. 디자인 리뷰 절(`design-review.mjs`)과 같은 `## 머리` + `- 라벨: 값` 꼴이다. */
 export const PROOF_HEADING = "## 운영 마이그레이션 시험";
 
@@ -193,6 +191,8 @@ async function main() {
   const repository = process.env.GITHUB_REPOSITORY;
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
   const number = event.pull_request.number;
+  // 파서(libpg-query)는 진입점에서만 부른다. 판정 함수만 쓰는 `workflow:pr`·`cli.mjs`가 의존성 설치 없이 import되게 한다.
+  const { judgeMigrationRange } = await import("./migration-range.mjs");
   const { safety } = await judgeMigrationRange({ base: "HEAD^1", head: "HEAD", git: (args) => command("git", args) });
   const body = safety.safe ? "" : command("gh", ["api", `repos/${repository}/pulls/${number}`, "--jq", ".body // empty"]);
   const verdict = judgeMigrationProof({ safety, body, now: Date.now() });

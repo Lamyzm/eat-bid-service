@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { judgeMigrationProof } from "./migration-proof.mjs";
 import { judgeMigrationSafety } from "./migration-safety.mjs";
@@ -127,4 +130,12 @@ test("운영 시험이 필요한 마이그레이션의 증거가 없으면 원�
   assert.match(plan.message, /## 운영 마이그레이션 시험/u);
   assert.match(plan.message, /20991231000200_drop_old/u);
   assert.match(plan.message, /--body-file/u);
+});
+
+test("cli.mjs가 정적으로 닿는 모듈은 파서(libpg-query) 사슬을 정적으로 import하지 않는다 — 의존성 없이 도는 workflow:argo-smoke가 깨진다", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  for (const file of ["cli.mjs", "pull-request.mjs", "migration-proof.mjs", "design-review.mjs"]) {
+    const source = readFileSync(join(here, file), "utf8");
+    assert.doesNotMatch(source, /^import [^;]*from "(\.\/migration-(range|safety)\.mjs|libpg-query)";/mu, file);
+  }
 });
