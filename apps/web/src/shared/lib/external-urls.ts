@@ -19,3 +19,6 @@ export const REPOSITORY_BLOB_BASE = 'https://github.com/Lamyzm/eat-bid-service/b
  */
 export const EXTENSION_STORE_URL =
   'https://chromewebstore.google.com/detail/eatbid/cioiadncpcloimkghdbabhjpdmlcignh';
+
+/** 구글이 크롬을 내려받게 하는 공식 주소. 크롬이 아닌 PC 브라우저로 내 계정을 연 사람에게 준다(#659). */
+export const CHROME_DOWNLOAD_URL = 'https://www.google.com/chrome/';

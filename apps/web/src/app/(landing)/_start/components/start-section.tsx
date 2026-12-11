@@ -45,7 +45,7 @@ export function StartSection() {
                   'hidden h-auto min-h-11 self-start border-line bg-panel text-ink-1 md:inline-flex'
                 )}
               >
-                크롬에 추가<span className='sr-only'> (새 창)</span>
+                크롬에 추가<span className='sr-only'> (새 탭)</span>
               </a>
             ) : null}
           </li>
