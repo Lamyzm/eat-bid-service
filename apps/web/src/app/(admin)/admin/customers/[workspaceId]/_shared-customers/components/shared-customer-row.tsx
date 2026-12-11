@@ -14,9 +14,11 @@ import { TableCell, TableRow } from '@/shared/ui/table';
 
 import {
   basisNoun,
+  BY_AREA_TEXT,
   counterpartLine,
   NO_COUNTERPART_TEXT,
   SET_AREA_TEXT,
+  UNCOUNTABLE_COUNTERPART_TEXT,
   UNCOUNTABLE_TARGET_TEXT,
   uncountableText,
   windowText
@@ -41,7 +43,9 @@ function UncountableCounterparts({ business }: { readonly business: OperatorShar
   // 셀 수 없는 상대는 그 고객 화면에서 지역을 정해야 셀 수 있다. 이름이 곧 그 화면으로 가는 길이다.
   return (
     <p className='flex flex-wrap items-center gap-x-2 text-ink-3'>
-      <span>셀 수 없는 고객 {business.uncountableCount}곳</span>
+      <span>
+        {UNCOUNTABLE_COUNTERPART_TEXT} {business.uncountableCount}곳 ·
+      </span>
       {business.uncountableCounterparts.map((other) => (
         <Link
           key={other.registeredBusinessId}
@@ -51,7 +55,7 @@ function UncountableCounterparts({ business }: { readonly business: OperatorShar
           {uncountableText(other)}
         </Link>
       ))}
-      {hidden > 0 ? <span>외 {hidden}곳</span> : null}
+      {hidden > 0 ? <span>이 밖에 {hidden}곳</span> : null}
     </p>
   );
 }
@@ -86,15 +90,16 @@ function Lines({
       </>
     );
   }
-  // 상대 이름·상태·함께 수·두 비율·마지막 날을 칸으로 맞춘다. 줄마다 길이가 달라도 같은 사실이 같은 자리에 서서 위아래로 견줄 수 있다.
+  // 상대 이름·상태·함께 수를 칸으로 맞추고 두 비율·최근 날은 끝 칸 하나에서 사실 단위로 감는다. 이름이 길거나 옆 카드가 있어 판이 좁아도
+  // 글이 판 밖으로 넘치지 않는다 — 다섯 칸을 모두 글 폭으로 세우면 1366 두 칸 배치에서 끝 칸이 잘린다.
   return (
     <>
-      <ul className='grid grid-cols-[max-content_max-content_max-content_max-content_max-content_minmax(0,1fr)] items-center gap-x-3'>
+      <ul className='grid grid-cols-[max-content_max-content_max-content_minmax(0,1fr)] items-center gap-x-3'>
         {business.counterparts.map((counterpart) => {
           const line = counterpartLine(counterpart, businessName, today.year);
           return (
             <li key={counterpart.registeredBusinessId} className='contents'>
-              {/* 기준은 이름 아래 둔다 — 줄 끝 칸에 두면 좁은 화면에서 글자가 세로로 쌓인다. */}
+              {/* 상대 쪽 기준은 이름 아래 둔다. 이 사업장 쪽 기준은 판 머리가 한 번 말한다. */}
               <span className='grid'>
                 <Link href={buildCustomerRoute(counterpart.customer.workspaceId)} className={LINK}>
                   {line.name}
@@ -111,14 +116,16 @@ function Lines({
                 trigger={line.shared}
                 today={today}
               />
-              <span className='text-ink-2 tabular-nums'>{line.theirShare}</span>
-              <span className='text-ink-2 tabular-nums'>{line.ownShare}</span>
-              <span className='whitespace-nowrap text-ink-3 tabular-nums'>{line.last}</span>
+              <span className='flex min-w-0 flex-wrap gap-x-3 tabular-nums'>
+                <span className='whitespace-nowrap text-ink-2'>{line.theirShare}</span>
+                <span className='whitespace-nowrap text-ink-2'>{line.ownShare}</span>
+                <span className='whitespace-nowrap text-ink-3'>{line.last}</span>
+              </span>
             </li>
           );
         })}
       </ul>
-      {hidden > 0 ? <p className='text-ink-3 tabular-nums'>외 {hidden}곳</p> : null}
+      {hidden > 0 ? <p className='text-ink-3 tabular-nums'>이 밖에 {hidden}곳</p> : null}
       <UncountableCounterparts business={business} />
     </>
   );
@@ -150,7 +157,7 @@ export function SharedCustomerRow({
                 {windowText(read.board.window)}
                 {business.basis === null
                   ? null
-                  : ` · ${businessName} ${basisNoun(business.basis)} ${business.attemptCount}건`}
+                  : ` · ${businessName} ${basisNoun(business.basis)} ${business.attemptCount}건${business.basis === 'areas' ? ` · ${BY_AREA_TEXT}` : ''}`}
               </span>
             ) : null}
           </p>

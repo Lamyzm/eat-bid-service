@@ -18,10 +18,12 @@ export const STANDING_TEXT: Readonly<Record<OperatorSharedStanding, string>> = {
   new: '새 고객'
 };
 
-export const UNCOUNTABLE_TARGET_TEXT = '넣을 지역을 정하면 셀 수 있어요';
+export const UNCOUNTABLE_TARGET_TEXT = '넣을 지역을 정하면 볼 수 있어요';
 export const SET_AREA_TEXT = '넣을 지역 정하기';
 export const NO_COUNTERPART_TEXT = '함께 넣은 고객이 없어요';
 export const BY_AREA_TEXT = '넣을 지역 기준';
+/** 공고 집합이 없는 상대다. `셀 수 없는`은 `셀 수 없이 많은`으로 들려 할 일을 말하는 꼴로 쓴다. */
+export const UNCOUNTABLE_COUNTERPART_TEXT = '넣을 지역을 안 정한 고객';
 
 /** 0건이 아닌데 반올림이 0이면 `1% 미만`이다. 0%로 쓰면 겹침이 없다고 읽힌다. */
 export function percentText(part: number, whole: number): string {
@@ -60,7 +62,7 @@ function anyByArea(counterpart: OperatorSharedCounterpart): boolean {
 }
 
 /**
- * 할 일 새 고객 줄 `내용`의 함께 넣은 고객 조각이다. `오뚜기축산(이용 중) 함께 넣은 공고 41건 · 그쪽 투찰의 68% · 외 고객 1곳`.
+ * 할 일 새 고객 줄 `내용`의 함께 넣은 고객 조각이다. `오뚜기축산(이용 중) 함께 넣은 공고 41건 · 상대 투찰의 68% · 다른 고객 1곳`.
  * 셀 게 없으면 null이다(줄표는 부르는 쪽).
  */
 export function sharedSummaryText(summary: OperatorSharedSummary): string | null {
@@ -70,12 +72,14 @@ export function sharedSummaryText(summary: OperatorSharedSummary): string | null
   if (top !== null) {
     parts.push(
       `${counterpartName(top)}(${STANDING_TEXT[top.customer.standing]}) 함께 넣은 공고 ${top.sharedCount}건`,
-      `그쪽 ${basisNoun(top.counterpartBasis)}의 ${percentText(top.sharedCount, top.counterpartAttemptCount)}`
+      `상대 ${basisNoun(top.counterpartBasis)}의 ${percentText(top.sharedCount, top.counterpartAttemptCount)}`
     );
-    if (summary.otherCount > 0) parts.push(`외 고객 ${summary.otherCount}곳`);
+    // 기준은 그 상대와의 셈 바로 뒤에 둔다. 나머지 수 뒤에 두면 나머지 고객에 붙는 말로 읽힌다.
     if (anyByArea(top)) parts.push(BY_AREA_TEXT);
+    if (summary.otherCount > 0) parts.push(`다른 고객 ${summary.otherCount}곳`);
   }
-  if (summary.uncountableCount > 0) parts.push(`셀 수 없는 고객 ${summary.uncountableCount}곳`);
+  if (summary.uncountableCount > 0)
+    parts.push(`${UNCOUNTABLE_COUNTERPART_TEXT} ${summary.uncountableCount}곳`);
   return parts.length === 0 ? null : parts.join(' · ');
 }
 
@@ -84,12 +88,12 @@ export interface CounterpartLine {
   readonly standing: string;
   /** 누르면 함께 넣은 공고 목록이 열리는 글이다. */
   readonly shared: string;
-  /** 상대 쪽 비율 `그쪽 투찰 60건의 68%`. */
+  /** 상대 쪽 비율 `오뚜기축산 투찰 60건 중 68%`. */
   readonly theirShare: string;
-  /** 이 사업장 쪽 비율 `청솔푸드의 19%`. 분모는 판 머리가 말한다. */
+  /** 이 사업장 쪽 비율 `청솔푸드 투찰 212건 중 19%`. 두 칸이 같은 꼴이라 짝으로 읽힌다. */
   readonly ownShare: string;
   readonly last: string;
-  /** 한쪽이라도 넣을 지역으로 셌으면 `넣을 지역 기준`, 아니면 null이다. */
+  /** 상대 쪽을 넣을 지역으로 셌으면 `넣을 지역 기준`, 아니면 null이다. 이 사업장 쪽 기준은 판 머리가 한 번 말한다(줄마다 되풀이하지 않음). */
   readonly basis: string | null;
 }
 
@@ -108,10 +112,10 @@ export function counterpartLine(
     name: counterpartName(counterpart),
     standing: STANDING_TEXT[counterpart.customer.standing],
     shared: `함께 넣은 공고 ${counterpart.sharedCount}건`,
-    theirShare: `그쪽 ${basisNoun(counterpart.counterpartBasis)} ${counterpart.counterpartAttemptCount}건의 ${percentText(counterpart.sharedCount, counterpart.counterpartAttemptCount)}`,
-    ownShare: `${businessName}의 ${percentText(counterpart.sharedCount, counterpart.ownAttemptCount)}`,
-    last: `마지막 함께 넣은 날 ${dayText(counterpart.lastSharedOn, todayYear)}`,
-    basis: anyByArea(counterpart) ? BY_AREA_TEXT : null
+    theirShare: `${counterpartName(counterpart)} ${basisNoun(counterpart.counterpartBasis)} ${counterpart.counterpartAttemptCount}건 중 ${percentText(counterpart.sharedCount, counterpart.counterpartAttemptCount)}`,
+    ownShare: `${businessName} ${basisNoun(counterpart.ownBasis)} ${counterpart.ownAttemptCount}건 중 ${percentText(counterpart.sharedCount, counterpart.ownAttemptCount)}`,
+    last: `최근 함께 넣은 날 ${dayText(counterpart.lastSharedOn, todayYear)}`,
+    basis: counterpart.counterpartBasis === 'areas' ? BY_AREA_TEXT : null
   };
 }
 

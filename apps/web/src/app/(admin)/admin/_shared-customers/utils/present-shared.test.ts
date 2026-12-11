@@ -26,14 +26,14 @@ describe('함께 넣은 고객의 말', () => {
   test('새 고객 줄은 가장 많이 겹친 상대와 그 상태, 상대 쪽 비율, 나머지 고객 수를 쓴다', () => {
     expect(
       sharedSummaryText({ state: 'counted', top: counterpart, otherCount: 1, uncountableCount: 0 })
-    ).toBe('오뚜기축산(이용 중) 함께 넣은 공고 41건 · 그쪽 투찰의 68% · 외 고객 1곳');
+    ).toBe('오뚜기축산(이용 중) 함께 넣은 공고 41건 · 상대 투찰의 68% · 다른 고객 1곳');
   });
 
   test('대상이 셀 수 없으면 0건이 아니라 지역을 정하라는 말이고, 상대만 셀 수 없으면 그 고객 수를 덧붙인다', () => {
-    expect(sharedSummaryText({ state: 'uncountable' })).toBe('넣을 지역을 정하면 셀 수 있어요');
+    expect(sharedSummaryText({ state: 'uncountable' })).toBe('넣을 지역을 정하면 볼 수 있어요');
     expect(
       sharedSummaryText({ state: 'counted', top: null, otherCount: 0, uncountableCount: 2 })
-    ).toBe('셀 수 없는 고객 2곳');
+    ).toBe('넣을 지역을 안 정한 고객 2곳');
     expect(
       sharedSummaryText({ state: 'counted', top: null, otherCount: 0, uncountableCount: 0 })
     ).toBeNull();
@@ -44,13 +44,16 @@ describe('함께 넣은 고객의 말', () => {
     expect(
       sharedSummaryText({ state: 'counted', top: byArea, otherCount: 0, uncountableCount: 1 })
     ).toBe(
-      '고객 5(이용 중) 함께 넣은 공고 41건 · 그쪽 공고의 68% · 넣을 지역 기준 · 셀 수 없는 고객 1곳'
+      '고객 5(이용 중) 함께 넣은 공고 41건 · 상대 공고의 68% · 넣을 지역 기준 · 넣을 지역을 안 정한 고객 1곳'
     );
+    // 고객 화면 줄은 상대 쪽 기준만 이름 아래 붙인다. 이 사업장 쪽 기준은 판 머리가 한 번 말한다.
     const ownByArea = { ...counterpart, ownBasis: 'areas' as const };
     expect(counterpartLine(ownByArea, '청솔푸드', 2026)).toMatchObject({
-      theirShare: '그쪽 투찰 60건의 68%',
-      basis: '넣을 지역 기준'
+      theirShare: '오뚜기축산 투찰 60건 중 68%',
+      ownShare: '청솔푸드 공고 212건 중 19%',
+      basis: null
     });
+    expect(counterpartLine(byArea, '청솔푸드', 2026).basis).toBe('넣을 지역 기준');
   });
 
   test('고객 화면 한 줄은 상대 쪽 비율을 이 사업장 쪽보다 먼저 쓰고 마지막으로 함께 넣은 날을 붙인다', () => {
@@ -58,14 +61,14 @@ describe('함께 넣은 고객의 말', () => {
       name: '오뚜기축산',
       standing: '이용 중',
       shared: '함께 넣은 공고 41건',
-      theirShare: '그쪽 투찰 60건의 68%',
-      ownShare: '청솔푸드의 19%',
-      last: '마지막 함께 넣은 날 12-08',
+      theirShare: '오뚜기축산 투찰 60건 중 68%',
+      ownShare: '청솔푸드 투찰 212건 중 19%',
+      last: '최근 함께 넣은 날 12-08',
       basis: null
     });
     expect(
       counterpartLine({ ...counterpart, lastSharedOn: '2025-12-30' }, '청솔푸드', 2026).last
-    ).toBe('마지막 함께 넣은 날 2025-12-30');
+    ).toBe('최근 함께 넣은 날 2025-12-30');
   });
 
   test('셀 수 없는 상대는 고객 이름과 상태로 쓴다', () => {

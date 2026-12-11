@@ -73,7 +73,7 @@ function AttemptRows({
             </TableCell>
             <TableCell className='px-3'>{attempt.organizationLabel ?? '기관 모름'}</TableCell>
             <TableCell className='px-3'>
-              <span className='line-clamp-1'>{attempt.title ?? '공고명 모름'}</span>
+              <span className='line-clamp-2'>{attempt.title ?? '공고명 모름'}</span>
               {attempt.displayBidNo === null ? null : (
                 <span className='block text-label text-ink-3 tabular-nums'>
                   {attempt.displayBidNo}
@@ -128,9 +128,9 @@ export function SharedAttemptsDialog({
                   windowText(read.list.window),
                   `${read.list.total}건`,
                   ...(read.list.byArea ? [BY_AREA_TEXT] : []),
-                  '개찰일 순'
+                  '최근 개찰일 순'
                 ].join(' · ')
-              : '개찰일 순'}
+              : '최근 개찰일 순'}
           </DialogDescription>
         </DialogHeader>
         <div className='max-h-[min(60vh,28rem)] overflow-y-auto overscroll-contain rounded-control border border-line'>
