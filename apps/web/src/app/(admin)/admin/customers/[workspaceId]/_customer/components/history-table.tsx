@@ -6,6 +6,7 @@
 'use client';
 
 import { Temporal } from '@eatbid/domain';
+import { customerStateCopy } from '@eatbid/state-words';
 import { useState } from 'react';
 
 import {
@@ -14,6 +15,7 @@ import {
   type OperatorAccountPass,
   type OperatorCustomerChange
 } from '@/api/operator';
+import { stateActionLabel } from '@/shared/lib/state-action';
 import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
@@ -28,6 +30,9 @@ import { changeActorText, changeWhatText, type AreaNameOf } from '../utils/prese
 import { cancelDeadlineText, eventReasonText, eventText } from '../utils/present-pass';
 
 const FIRST_ROWS = 20;
+// 실패 문장은 상태 사전에서 가져온다(apps/web AGENTS 화면 상태).
+const readFailure = customerStateCopy('cell.read-failed', { subject: '사업장·지역 기록' });
+const RETRY_LABEL = stateActionLabel('cell.read-failed', 'retry');
 const HEAD = 'px-3 text-label font-medium text-ink-3';
 
 type HistoryRow =
@@ -194,9 +199,9 @@ export function HistoryTable({
       )}
       {read.kind === 'failed' ? (
         <p role='alert' className='flex items-center gap-2 px-3.5 pb-3 text-label text-ink-3'>
-          사업장·지역 기록을 읽지 못했어요.
+          {readFailure.title}
           <Button variant='outline' size='sm' onClick={read.retry}>
-            다시 읽기
+            {RETRY_LABEL}
           </Button>
         </p>
       ) : null}

@@ -149,8 +149,8 @@ export function CustomerTable(props: CustomerTableProps) {
                 {customer.monthBidCount}
               </TableCell>
               <TableCell className='px-3'>
-                {/* 빼기는 연장 아래에 쌓는다 — 옆에 두면 1366 폭에서 표가 가로로 넘쳐 이 단추가 화면 밖으로 밀린다. */}
-                <span className='flex flex-col items-start gap-1'>
+                {/* 빼기는 연장 아래에 쌓는다 — 옆에 두면 이 칸이 넓어져 표가 더 넘친다. 1366 폭의 표 넘침 자체는 이 변경 전부터다(#701). */}
+                <span className='flex flex-col items-start gap-2'>
                   <RowExtendCell
                     customer={customer}
                     label={name}
@@ -164,6 +164,7 @@ export function CustomerTable(props: CustomerTableProps) {
                       customerName={name}
                       dismissedAt={dismissed.get(customer.workspaceId) ?? null}
                       today={today}
+                      fallbackFocusId='customers-title'
                       onDismissed={(at) =>
                         setDismissed((current) => new Map(current).set(customer.workspaceId, at))
                       }

@@ -227,7 +227,7 @@ describe("운영자 고객 조회", () => {
       const dismissed = await run(changes.dismiss({ workspaceId: withdrawn, actorPrincipalId: operatorId }));
       expect(dismissed.newCustomer.state).toBe("dismissed");
       await run(changes.dismiss({ workspaceId: withdrawn, actorPrincipalId: operatorId }));
-      expect(await newIds()).toEqual([]);
+      expect(await newIds()).toEqual([undone]);
       expect((await run(browse.list(listing))).items.find((item) => item.workspaceId === withdrawn)?.isNew).toBe(false);
       const events = await sql.unsafe(`select kind from app.operator_event where workspace_id = ${withdrawn} and kind = 'customer_dismissed'`);
       expect(events).toHaveLength(1);
