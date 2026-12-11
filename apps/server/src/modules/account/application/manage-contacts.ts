@@ -1,6 +1,6 @@
 /**
  * @module 책임: 운영자 연락처·입금 계좌 설정의 조회·교체, 고객이 읽는 운영자 연락처, 내 계정 전화번호의 조회·교체 use case를 소유한다
- * (ADR 0089 결정 7, 사용자 결정 Q1·D, #401).
+ * (ADR 0089 결정 7, 사용자 결정 Q1·D, #401), 운영자가 고객이 남긴 연락받을 번호를 읽는 use case(#682)를 소유한다.
  *
  * 운영자 쓰기의 인가는 controller의 `OperatorGuard`가 진다. 고객 경로는 자기 워크스페이스만 보고, 전화번호를 바꾸는 일은 owner만 한다.
  * 고객 응답에는 바꾼 운영자 번호를 싣지 않는다 — 그 판단은 presenter가 아니라 여기서 record를 좁혀 둔다.
@@ -9,6 +9,7 @@ import { Effect } from "effect";
 
 import type { ResolvedPrincipal } from "../../../platform/auth/principal-reader";
 import { WorkspaceRoleForbidden } from "./account-repository";
+import { OperatorCustomerNotFound } from "./browse-operator-customers";
 import {
   ContactDependencyUnavailable,
   type ContactRepository,
@@ -57,6 +58,20 @@ export class GetMyContactPhone {
 
   execute(principal: ResolvedPrincipal): Effect.Effect<string | null, ContactDependencyUnavailable> {
     return attempt(() => this.repository.readWorkspaceContactPhone(principal.workspace.workspaceId));
+  }
+}
+
+/**
+ * 운영자가 자리 확인·입금 안내·이용권 발급을 전화로 알릴 번호다(PDR-0017 결정 5·9). 고객의 번호라 운영자만 읽는다 — 인가는 controller의
+ * `OperatorGuard`가 진다. 없는 고객은 "번호 없음"이 아니라 없는 고객으로 낸다.
+ */
+export class GetOperatorCustomerContactPhone {
+  constructor(private readonly repository: ContactRepository) {}
+
+  execute(workspaceId: bigint): Effect.Effect<string | null, ContactDependencyUnavailable | OperatorCustomerNotFound> {
+    return attempt(() => this.repository.readCustomerContactPhone(workspaceId)).pipe(
+      Effect.flatMap((found) => (found === null ? Effect.fail(new OperatorCustomerNotFound()) : Effect.succeed(found.phoneNumber))),
+    );
   }
 }
 

@@ -1,7 +1,7 @@
 /**
  * @module 책임: 확장 e2e가 쓰는 가짜 eatbid Server를 127.0.0.1에서만 연다. 사이트 로그인 쿠키를 심고, 세션·등록 사업장·공고 값 세
  * operation에 계약 schema로 확인한 고정 응답을 주며, eaT 관측 남기기는 진짜 Server처럼 Origin·본문을 확인하고, 받은 요청을 시험이 셀 수
- * 있게 적어 둔다. 확장 버전 판정(#488)은 시험이 `/__minimum`으로 최소 버전을 켜고 끈다.
+ * 있게 적어 둔다. 확장 버전 판정(#488)은 시험이 `/__minimum`으로 최소 버전을, 이용권 기간(#383)은 `/__pass`로 이용권 칸을 바꾼다.
  *
  * 경로는 `@eatbid/contracts` operation에서 읽는다(AGENTS 19). 응답 본문도 같은 schema로 parse해 두어 가짜가 진짜 계약과 어긋나면
  * 서버가 뜨지 않는다.
@@ -16,6 +16,7 @@ import {
   myBusinessBidValueV1Operations,
   myBusinessEatObservationV1Operations,
   myBusinessesV1ResponseSchema,
+  myReadinessV1Operations,
   recordBusinessEatObservationV1ResponseSchema,
   sessionV1Operations,
 } from "@eatbid/contracts";
@@ -32,6 +33,10 @@ const BID_VALUE_PATH = new RegExp(`^${bidValueOperation.openApiPath.replace("{bu
 const observationOperation = myBusinessEatObservationV1Operations.recordMyBusinessEatObservation;
 const OBSERVATION_PATH = new RegExp(`^${observationOperation.openApiPath.replace("{businessId}", "([1-9][0-9]*)")}$`, "u");
 const RECORDED = recordBusinessEatObservationV1ResponseSchema.parse({ state: "recorded" });
+const readinessOperation = myReadinessV1Operations.getMyReadiness;
+// 기본은 만료가 먼 쓰는 이용권이다. 값 아래 만료 칩이 없는 평소 패널이다.
+const ACTIVE_PASS = { state: "active", expiresOn: "2027-06-30", endingSoon: false };
+let pass = ACTIVE_PASS;
 
 const ACTIVE_SESSION = sessionOperation.successResponses[200].schema.parse({
   state: "active",
@@ -75,6 +80,8 @@ const BID_VALUES = new Map(
     // 소수 넷째 자리 %다. eaT는 88.463로 보인다.
     "41 E261204-702472-0": { state: "valued", auction: auction("E261204-702472-0"), value: learned("3503155.00", "88.4635") },
     "42 E261204-702471-0": { state: "valued", auction: auction("E261204-702471-0"), value: { state: "no-pass" } },
+    // 하한율·참여 업체 수가 계산 범위 밖이라 값을 내지 않는 공고다(#383).
+    "41 E261204-702473-0": { state: "valued", auction: { ...auction("E261204-702473-0"), floorRate: { value: "88.000", unit: "percentage-points" } }, value: { state: "not-offered" } },
   }).map(([key, body]) => [key, businessBidValueV1ResponseSchema.parse(body)]),
 );
 const NOT_FOUND = businessBidValueV1ResponseSchema.parse({ state: "auction-not-found" });
@@ -118,9 +125,22 @@ const server = createServer(async (request, response) => {
       minimumVersion,
     }));
   }
+  if (url.pathname === "/__pass") {
+    // 값 없이 부르면 기본 이용권으로 되돌린다.
+    const state = url.searchParams.get("state");
+    if (state === null) {
+      pass = ACTIVE_PASS;
+      return json(response, 200, { pass });
+    }
+    const expiresOn = url.searchParams.get("expiresOn");
+    const next = state === "none" ? { state } : state === "ended" ? { state, expiresOn } : { state, expiresOn, endingSoon: url.searchParams.get("endingSoon") === "1" };
+    pass = readinessOperation.successResponses[200].schema.parse({ businesses: [], pass: next }).pass;
+    return json(response, 200, { pass });
+  }
   if (url.pathname === "/__reset") {
     received.length = 0;
     minimumVersion = null;
+    pass = ACTIVE_PASS;
     return json(response, 200, { ok: true });
   }
   // 사이트 로그인·로그아웃 흉내다. 진짜 사이트처럼 HttpOnly·SameSite=Lax 세션 쿠키를 심는다 — 확장이 이 쿠키를 실어 보내는지를 본다.
@@ -155,6 +175,7 @@ const server = createServer(async (request, response) => {
   if (url.pathname === sessionOperation.openApiPath) return json(response, 200, signedIn ? ACTIVE_SESSION : SIGNED_OUT_SESSION);
   if (!signedIn) return json(response, 401, { type: "about:blank", title: "Unauthorized", status: 401, code: "UNAUTHENTICATED" });
   if (url.pathname === businessesOperation.openApiPath) return json(response, 200, BUSINESSES);
+  if (url.pathname === readinessOperation.openApiPath) return json(response, 200, { businesses: [], pass });
   const bidValue = BID_VALUE_PATH.exec(url.pathname);
   if (bidValue !== null) {
     const query = bidValueOperation.querySchema.safeParse(Object.fromEntries(url.searchParams));

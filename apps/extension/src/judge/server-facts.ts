@@ -1,9 +1,16 @@
 /**
  * @module 책임: 우리 Server가 돌려준 HTTP 결과(상태 번호와 본문)를 공개 계약 schema로 확인해 패널이 쓸 사실(로그인 상태, 맞춘 등록
- * 사업장, 공고 값)로 바꾸는 순수 규칙을 소유한다. 요청을 보내는 일은 background가, 무엇을 보일지는 panel-view가 한다.
+ * 사업장, 공고 값, 이용권 기간, 실패의 참조 번호)로 바꾸는 순수 규칙을 소유한다. 요청을 보내는 일은 background가, 무엇을 보일지는 panel-view가 한다.
  */
 import { extensionV1Operations } from '@eatbid/contracts/api/v1/extension';
-import { businessBidValueV1ResponseSchema, meV1Operations, type BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';
+import {
+  businessBidValueV1ResponseSchema,
+  meV1Operations,
+  myReadinessV1Operations,
+  type BusinessBidValueV1Response,
+  type MyReadinessV1Response,
+} from '@eatbid/contracts/api/v1/me';
+import { problemDetailsSchema } from '@eatbid/contracts/api';
 import { sessionV1Operations } from '@eatbid/contracts/api/v1/session';
 
 /**
@@ -13,6 +20,20 @@ import { sessionV1Operations } from '@eatbid/contracts/api/v1/session';
 export interface ServerResult {
   readonly status: number;
   readonly body: unknown;
+}
+
+/**
+ * 실패 한 번이다. 서버가 Problem 본문을 보냈으면 그 `requestId`를 참조 번호로 들고 있다 — 사장님이 전화로 불러 주면 운영자가 서버 로그에서
+ * 같은 요청을 찾는다. 끊김·시간 초과처럼 서버에 닿지 않은 실패는 찾을 기록이 없어 번호를 만들지 않는다.
+ */
+export interface Unavailable {
+  readonly kind: 'unavailable';
+  readonly referenceId: string | null;
+}
+
+export function unavailable(result: ServerResult | null): Unavailable {
+  const parsed = result === null ? null : problemDetailsSchema.safeParse(result.body);
+  return { kind: 'unavailable', referenceId: parsed?.success === true ? parsed.data.requestId : null };
 }
 
 /** 서버가 이 확장 버전을 아직 받는지다(#488). */
@@ -36,7 +57,7 @@ export type SessionFact =
   /** Google 로그인은 했지만 사이트 첫 설정(워크스페이스)이 아직이다. 등록 사업장이 없으니 값도 없다. */
   | { readonly kind: 'needs-setup'; readonly account: string | null }
   | { readonly kind: 'signed-in'; readonly account: string | null }
-  | { readonly kind: 'unavailable' };
+  | Unavailable;
 
 const sessionSchema = sessionV1Operations.getCurrentSession.successResponses[200].schema;
 const businessesSchema = meV1Operations.listMyBusinesses.successResponses[200].schema;
@@ -47,9 +68,9 @@ function accountLabel(account: { readonly displayName: string | null; readonly m
 
 export function sessionFact(result: ServerResult): SessionFact {
   if (result.status === 401) return { kind: 'signed-out' };
-  if (result.status !== 200) return { kind: 'unavailable' };
+  if (result.status !== 200) return unavailable(result);
   const parsed = sessionSchema.safeParse(result.body);
-  if (!parsed.success) return { kind: 'unavailable' };
+  if (!parsed.success) return unavailable(null);
   const session = parsed.data;
   if (session.state === 'unauthenticated') return { kind: 'signed-out' };
   if (session.state === 'uninitialized') return { kind: 'needs-setup', account: accountLabel(session.account) };
@@ -62,7 +83,7 @@ export type BusinessMatch =
   | { readonly kind: 'unregistered' }
   | { readonly kind: 'signed-out' }
   | { readonly kind: 'forbidden' }
-  | { readonly kind: 'unavailable' };
+  | Unavailable;
 
 /**
  * 맞추기는 사업자번호 열 자리가 정확히 같은 등록 하나다. 이름으로 맞추지 않는다(AGENTS 2). 맞춘 뒤 값 요청에는 우리 숫자 id만 싣는다 —
@@ -71,9 +92,9 @@ export type BusinessMatch =
 export function matchBusiness(result: ServerResult, businessNumber: string): BusinessMatch {
   if (result.status === 401) return { kind: 'signed-out' };
   if (result.status === 403) return { kind: 'forbidden' };
-  if (result.status !== 200) return { kind: 'unavailable' };
+  if (result.status !== 200) return unavailable(result);
   const parsed = businessesSchema.safeParse(result.body);
-  if (!parsed.success) return { kind: 'unavailable' };
+  if (!parsed.success) return unavailable(null);
   const found = parsed.data.businesses.find((business) => business.businessNumber === businessNumber);
   return found === undefined
     ? { kind: 'unregistered' }
@@ -85,14 +106,29 @@ export type BidValueFact =
   | { readonly kind: 'signed-out' }
   /** 운영자가 아닌 계정이다. 값은 지금 운영자에게만 열려 있다(ADR 0062, PDR-0008). */
   | { readonly kind: 'forbidden' }
-  | { readonly kind: 'unavailable' };
+  | Unavailable;
 
 export function bidValueFact(result: ServerResult): BidValueFact {
   if (result.status === 401) return { kind: 'signed-out' };
   if (result.status === 403) return { kind: 'forbidden' };
   // 404는 등록 회수와 Server에 경로가 아직 없는 옛 판을 본문으로 가를 수 없다(둘 다 NOT_FOUND). 등록 안 됨으로 읽으면 등록한
   // 사용자에게 다시 등록하라고 하게 되므로 실패로 둔다. 다시 불러오기가 등록 목록부터 다시 읽어 회수면 등록 안 됨이 보인다.
-  if (result.status !== 200) return { kind: 'unavailable' };
+  if (result.status !== 200) return unavailable(result);
   const parsed = businessBidValueV1ResponseSchema.safeParse(result.body);
-  return parsed.success ? { kind: 'answered', response: parsed.data } : { kind: 'unavailable' };
+  return parsed.success ? { kind: 'answered', response: parsed.data } : unavailable(null);
+}
+
+/** 계정 이용권의 기간이다. 모르면(옛 서버, 실패) 값 없음은 받은 적 없음으로, 곧 끝남 칩은 그리지 않는 쪽으로 읽는다. */
+export type PassFact = MyReadinessV1Response['pass'] | { readonly state: 'unknown' };
+
+const readinessSchema = myReadinessV1Operations.getMyReadiness.successResponses[200].schema;
+
+/**
+ * 이용권 기간은 값 판정을 바꾸지 않는다 — 값을 낼지는 값 응답이 정하고, 이 사실은 `이용권 없음`과 `이용권 만료`를 가르고 만료 7일 안 칩을
+ * 붙이는 데만 쓴다. 그래서 실패해도 패널을 실패로 그리지 않고 모름으로 둔다.
+ */
+export function passFact(result: ServerResult): PassFact {
+  if (result.status !== 200) return { state: 'unknown' };
+  const parsed = readinessSchema.safeParse(result.body);
+  return parsed.success ? parsed.data.pass : { state: 'unknown' };
 }
