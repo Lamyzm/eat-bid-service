@@ -22,6 +22,8 @@ export type Dot = {
   readonly title: string;
   /** 반지름이다. 학교에서 내 점은 낙찰 점보다 작게 그려 같은 공고 두 점이 붙어도 파랑 테가 남는다(#306 판정). */
   readonly r: number;
+  /** 값이 세로축 밖이면 그 가장자리(`low` 아래·`high` 위)에 세모로 놓는다. 축 안이면 null이다. */
+  readonly edge: 'low' | 'high' | null;
 };
 
 export type FloorMark = {
@@ -36,7 +38,12 @@ export function bandWidthOf(column: MonthColumn): number {
   return Math.min(110, column.width * 0.72);
 }
 
-export function noticeMarks(form: RateChartForm, column: MonthColumn, month: RateMonth, scale: YScale) {
+export function noticeMarks(
+  form: RateChartForm,
+  column: MonthColumn,
+  month: RateMonth,
+  scale: YScale
+) {
   const dots: Dot[] = [];
   const floorMarks: FloorMark[] = [];
   const bandWidth = bandWidthOf(column);
@@ -61,7 +68,8 @@ export function noticeMarks(form: RateChartForm, column: MonthColumn, month: Rat
           y: scale.y(milliOf(notice.winning)),
           tone: 'winning',
           title: describeNotice(notice, 'winning'),
-          r: WINNING_RADIUS
+          r: WINNING_RADIUS,
+          edge: null
         });
       }
     }
@@ -73,13 +81,17 @@ export function noticeMarks(form: RateChartForm, column: MonthColumn, month: Rat
           : form === 'notice-points'
             ? 'mine'
             : 'submitted';
+      // 축은 동떨어진 값을 빼고 잡으므로(present-rate-chart) 그 값은 축 밖일 수 있다. 버리지 않고 가장자리에 붙인다.
+      const value = milliOf(notice.mine);
+      const edge = value < scale.low ? 'low' : value > scale.high ? 'high' : null;
       dots.push({
         key: `${notice.id}-mine`,
         x,
-        y: scale.y(milliOf(notice.mine)),
+        y: edge === 'low' ? scale.bottom : edge === 'high' ? scale.top : scale.y(value),
         tone,
         title: describeNotice(notice, 'mine'),
-        r: form === 'notice-points' ? MINE_RADIUS : SUBMITTED_RADIUS
+        r: form === 'notice-points' ? MINE_RADIUS : SUBMITTED_RADIUS,
+        edge
       });
     }
   }
