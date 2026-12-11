@@ -144,6 +144,8 @@ export const accountPassSeatHolderSchema = z.strictObject({
 /** 고른 자리를 그 기간에 이미 가진 줄이다. 주인이 같은 계정일 수도 있다 — 겹침 금지 제약은 계정을 가리지 않는다. */
 export const accountPassSeatConflictSchema = z.strictObject({
   seat: accountPassSeatTargetSchema,
+  // 그 지역 code의 가장 새 관측 이름이다. 아직 관측되지 않았으면 비어 있다.
+  regionLabel: z.string().max(200).nullable(),
   holder: accountPassSeatHolderSchema,
   holderEndsAt: instantTextSchema,
 }).meta({ id: "AccountPassSeatConflict" });

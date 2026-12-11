@@ -21,7 +21,11 @@ export const marketSeatItemSchema = z.discriminatedUnion("kind", [
 export const marketSeatStateSchema = z.enum(["held", "active", "reclaim", "offer"]).meta({ id: "MarketSeatState" });
 
 /** 자리 변경의 고정 사유다. `other`는 메모가 있어야 한다. 결제가 붙으면 그때 늘린다(PDR-0010). */
-export const marketSeatReasonSchema = z.enum(["pilot", "payment-confirmed", "operator-correction", "refund-request", "other"])
+// 뒤의 아홉은 #758부터 이용권 command가 쓰는 사유다(이용권 사유 그대로, 또는 자리 더하기·빼기 사유). 옛 목록 읽기가 그 기록을 만나도 깨지지 않게 받는다.
+export const marketSeatReasonSchema = z.enum([
+  "pilot", "payment-confirmed", "operator-correction", "refund-request", "other",
+  "payment", "free", "correction", "refund", "pass-canceled", "seat-added", "customer-request", "seat-correction", "seat-termination",
+])
   .meta({ id: "MarketSeatReason" });
 
 export const marketSeatEventKindSchema = z.enum([

@@ -605,12 +605,18 @@
           "holderEndsAt": {
             "$ref": "#/components/schemas/InstantText"
           },
+          "regionLabel": {
+            "maxLength": 200,
+            "nullable": true,
+            "type": "string"
+          },
           "seat": {
             "$ref": "#/components/schemas/AccountPassSeatTarget"
           }
         },
         "required": [
           "seat",
+          "regionLabel",
           "holder",
           "holderEndsAt"
         ],
@@ -7605,7 +7611,16 @@
           "payment-confirmed",
           "operator-correction",
           "refund-request",
-          "other"
+          "other",
+          "payment",
+          "free",
+          "correction",
+          "refund",
+          "pass-canceled",
+          "seat-added",
+          "customer-request",
+          "seat-correction",
+          "seat-termination"
         ],
         "type": "string"
       },

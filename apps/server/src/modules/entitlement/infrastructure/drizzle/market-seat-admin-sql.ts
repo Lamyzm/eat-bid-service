@@ -42,7 +42,10 @@ export function utc(column: SQL): SQL {
 
 const ATOMS: readonly AuctionItemAtom[] = AUCTION_ITEM_ATOMS;
 const SEAT_STATES: readonly MarketSeatState[] = ["held", "active", "reclaim", "offer"];
-const REASONS: readonly MarketSeatReasonRecord[] = ["pilot", "payment-confirmed", "operator-correction", "refund-request", "other"];
+const REASONS: readonly MarketSeatReasonRecord[] = [
+  "pilot", "payment-confirmed", "operator-correction", "refund-request", "other",
+  "payment", "free", "correction", "refund", "pass-canceled", "seat-added", "customer-request", "seat-correction", "seat-termination",
+];
 const EVENT_KINDS: readonly MarketSeatEventKindRecord[] = ["held", "activated", "extended", "revoked", "released", "reclaimed", "offered", "corrected"];
 
 function known<T extends string>(values: readonly T[], value: string, what: string): T {

@@ -75,6 +75,8 @@ export interface SeatHolder {
 /** 고른 자리와 기간이 겹치는 다른 줄이다. 주인이 같은 계정일 수도 있다 — 겹침 금지 제약은 계정을 가리지 않는다. */
 export interface SeatConflict {
   readonly seat: ResolvedSeat;
+  /** 그 지역 code의 가장 새 관측 이름이다. 연장처럼 화면이 자리를 고르지 않은 거절도 어느 칸인지 말하게 한다. */
+  readonly regionLabel: string | null;
   readonly holder: SeatHolder;
   readonly holderEndsAt: Temporal.Instant;
 }

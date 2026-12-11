@@ -74,6 +74,7 @@ function rejection(record: AccountPassRejectionRecord): AccountPassRejection {
         reason: record.reason,
         conflicts: record.conflicts.map((conflict) => ({
           seat: seatTarget(conflict.seat),
+          regionLabel: conflict.regionLabel,
           holder: { workspaceId: bigintText(conflict.holder.workspaceId), name: conflict.holder.name },
           holderEndsAt: instantText(conflict.holderEndsAt),
         })),

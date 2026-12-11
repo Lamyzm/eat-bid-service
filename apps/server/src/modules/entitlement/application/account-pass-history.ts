@@ -71,9 +71,17 @@ export function lastHeldSeats(history: AccountPassHistory, seats: readonly Store
     .map(({ regionCodeValueId, itemCodeValueId, item }) => ({ regionCodeValueId, itemCodeValueId, item })));
 }
 
+/**
+ * 같은 자리를 한 번만 남기고 (지역, 품목) id 순으로 줄 세운다. 두 운영자가 같은 칸 둘을 반대 순서로 동시에 쓰면 겹침 금지 제약이 서로를
+ * 기다려 교착(40P01)이 나므로, 쓰는 순서를 고정해 한쪽이 23P01로 지게 한다.
+ */
 export function uniqueSeats(seats: readonly ResolvedSeat[]): readonly ResolvedSeat[] {
   const seen = new Set<string>();
-  return seats.filter((seat) => {
+  const ordered = [...seats].sort((left, right) =>
+    left.regionCodeValueId !== right.regionCodeValueId
+      ? (left.regionCodeValueId < right.regionCodeValueId ? -1 : 1)
+      : (left.itemCodeValueId < right.itemCodeValueId ? -1 : left.itemCodeValueId > right.itemCodeValueId ? 1 : 0));
+  return ordered.filter((seat) => {
     const key = `${seat.regionCodeValueId}:${seat.itemCodeValueId}`;
     if (seen.has(key)) return false;
     seen.add(key);

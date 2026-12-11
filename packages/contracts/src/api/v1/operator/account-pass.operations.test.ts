@@ -55,6 +55,7 @@ describe("운영자 계정 이용권 공개 계약", () => {
   test("찬 자리 거절은 걸린 자리와 주인을 싣고, 자리 빼기는 고정 사유만 받는다", () => {
     const conflict = {
       seat: { regionCodeValueId: "15659", item: { kind: "atom", atom: "육류" } },
+      regionLabel: "경상남도 양산시",
       holder: { workspaceId: "7", name: "동원축산" },
       holderEndsAt: "2027-03-08T15:00:00Z",
     };

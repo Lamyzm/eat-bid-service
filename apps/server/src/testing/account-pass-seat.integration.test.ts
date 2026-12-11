@@ -108,6 +108,7 @@ describe("이용권과 같은 transaction에서 쓰는 자리", () => {
           reason: "seat-taken",
           conflicts: [{
             seat: { regionCodeValueId: YANGSAN, itemCodeValueId: 9500000000000021n, item: meat },
+            regionLabel: null,
             holder: { workspaceId: dongwon, name: "동원축산" },
             holderEndsAt: at("2027-03-10T15:00:00Z"),
           }],
@@ -127,7 +128,7 @@ describe("이용권과 같은 transaction에서 쓰는 자리", () => {
         select (select array_agg(distinct state) from app.market_seat)::text as states,
                (select count(*) from app.seat_business_claim)::int as claims,
                (select array_agg(kind || ':' || reason_code) from app.market_seat_event)::text as events`);
-      expect(shape).toEqual({ states: "{active}", claims: 0, events: "{activated:payment}" });
+      expect(shape as unknown).toEqual({ states: "{active}", claims: 0, events: "{activated:payment}" });
     });
   }, 120_000);
 
@@ -148,7 +149,43 @@ describe("이용권과 같은 transaction에서 쓰는 자리", () => {
       expect(loser).toMatchObject({ rejection: { reason: "seat-taken" } });
       const [counts] = await owner.unsafe(`
         select (select count(*) from app.account_pass)::int as passes, (select count(*) from app.market_seat)::int as seats`);
-      expect(counts).toEqual({ passes: 1, seats: 1 });
+      expect(counts as unknown).toEqual({ passes: 1, seats: 1 });
+    });
+  }, 120_000);
+
+  test("미리 읽은 뒤 다른 쓰기가 같은 자리를 먼저 커밋하면 23P01로 이용권 줄까지 되돌리고 걸린 자리 전부를 알린다", async () => {
+    await withAccountDatabase(async ({ owner, api }) => {
+      await owner.unsafe(seed);
+      const operator = await principal(api);
+      const rival = await workspace(api, "먼저 잡은 고객");
+      const late = await workspace(api, "늦은 고객");
+      const admin = setup(api, new MovableClock(at("2026-12-11T03:00:00Z")));
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => { release = resolve; });
+      // 다른 연결이 같은 자리 둘을 넣고 커밋을 미룬다. 발급의 미리 읽기는 커밋 전 줄을 보지 못해 통과하고, insert는 제약에서 기다린다.
+      const rivalWrite = owner.begin(async (transaction) => {
+        for (const item of ["9500000000000021", "9500000000000022"]) {
+          await transaction.unsafe(`
+            insert into app.market_seat (workspace_id, region_code_value_id, item_code_value_id, state, starts_at, ends_at, priority_started_at)
+            values (${rival}, ${YANGSAN}, ${item}, 'active', '2026-12-01T00:00:00Z', '2027-06-01T00:00:00Z', '2026-12-01T00:00:00Z')`);
+        }
+        await held;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const grant = run(admin.passes.grant({
+        actorPrincipalId: operator, workspaceId: late, length: { kind: "months", months: 1 }, reason: "payment", payerName: null, memo: null,
+        seats: [{ regionCodeValueId: YANGSAN, item: poultry }, { regionCodeValueId: YANGSAN, item: meat }],
+      }));
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      release();
+      await rivalWrite;
+      const outcome = await grant;
+      expect(outcome.kind).toBe("rejected");
+      if (outcome.kind !== "rejected" || outcome.rejection.reason !== "seat-taken") throw new Error("seat-taken이 아님");
+      expect(outcome.rejection.conflicts.map((conflict) => conflict.seat.item)).toEqual([meat, poultry]);
+      expect(outcome.rejection.conflicts.every((conflict) => conflict.holder.workspaceId === rival)).toBe(true);
+      expect(await passCount(api, late)).toBe(0);
+      expect(await seatRows(api, late)).toEqual([]);
     });
   }, 120_000);
 

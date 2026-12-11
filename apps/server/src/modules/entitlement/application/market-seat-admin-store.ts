@@ -10,7 +10,10 @@ export type MarketSeatItemRecord =
   | { readonly kind: "atom"; readonly atom: AuctionItemAtom }
   | { readonly kind: "no-main-item-restriction" };
 
-export type MarketSeatReasonRecord = "pilot" | "payment-confirmed" | "operator-correction" | "refund-request" | "other";
+export type MarketSeatReasonRecord =
+  | "pilot" | "payment-confirmed" | "operator-correction" | "refund-request" | "other"
+  // #758부터 이용권 command가 쓰는 사유다. 옛 목록 읽기가 그 기록을 만나도 깨지지 않게 받는다.
+  | "payment" | "free" | "correction" | "refund" | "pass-canceled" | "seat-added" | "customer-request" | "seat-correction" | "seat-termination";
 
 export type MarketSeatEventKindRecord =
   | "held" | "activated" | "extended" | "revoked" | "released" | "reclaimed" | "offered" | "corrected";

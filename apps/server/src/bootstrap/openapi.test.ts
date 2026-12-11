@@ -85,6 +85,9 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/account-passes/{workspaceId}",
       "/api/v1/operator/account-passes/{workspaceId}/cancellation",
       "/api/v1/operator/account-passes/{workspaceId}/extension",
+      // 계정 하나의 자리 판과 쓰는 도중 더하기·빼기다(ADR 0116 결정 1). 이용권 판 응답에 key를 더하지 않으려고 경로를 나눴다.
+      "/api/v1/operator/account-passes/{workspaceId}/seats",
+      "/api/v1/operator/account-passes/{workspaceId}/seats/{marketSeatId}/removal",
       "/api/v1/operator/account-passes/{workspaceId}/termination",
       // 지역을 모르는 사업장 목록이다(#482). 고객 하나에 묶이지 않는 운영자 할 일이라 고객 경로 밖에 둔다.
       "/api/v1/operator/business-areas/unset",
@@ -131,6 +134,7 @@ describe("canonical OpenAPI 산출물", () => {
     expect(new Set(operationIds).size).toBe(operationIds.length);
     expect(operationIds.sort())
       .toEqual([
+        "addAccountPassSeat",
         "addValueCheckTarget",
         "bulkExtendAccountPasses",
         "cancelAccountPass",
@@ -167,6 +171,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyOperatorContact",
         "getMyRegionPreference",
         "getOperatorAccountPass",
+        "getOperatorAccountPassSeats",
         "getOperatorBusinessAreas",
         "getOperatorContactSetting",
         "getOperatorCustomer",
@@ -199,6 +204,7 @@ describe("canonical OpenAPI 산출물", () => {
         "recordOperatorRecentFirm",
         "registerMyBusiness",
         "relinkBusinessNumber",
+        "removeAccountPassSeat",
         "removeValueCheckTarget",
         "renameOperatorCustomer",
         "revokeMarketSeat",

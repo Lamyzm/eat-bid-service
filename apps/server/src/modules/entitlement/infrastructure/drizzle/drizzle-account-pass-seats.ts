@@ -141,8 +141,13 @@ export async function seatConflicts(
 ): Promise<readonly SeatConflict[]> {
   const conflicts: SeatConflict[] = [];
   for (const seat of input.seats) {
-    const found = rows<{ readonly workspace_id: string; readonly operator_name: string | null; readonly ends_at: string }>(await database.execute(sql`
-      select other.workspace_id::text as workspace_id, workspace.operator_name, ${utc(sql`other.ends_at`)} as ends_at
+    const found = rows<{ readonly workspace_id: string; readonly operator_name: string | null; readonly ends_at: string; readonly region_label: string | null }>(await database.execute(sql`
+      select other.workspace_id::text as workspace_id, workspace.operator_name, ${utc(sql`other.ends_at`)} as ends_at,
+             (select observation.label
+                from core.code_label_observation observation
+               where observation.code_value_id = other.region_code_value_id
+               order by observation.observed_at desc, observation.code_label_observation_id desc
+               limit 1) as region_label
         from app.market_seat other
         join app.workspace workspace on workspace.workspace_id = other.workspace_id
        where other.region_code_value_id = ${seat.regionCodeValueId}::bigint
@@ -154,9 +159,9 @@ export async function seatConflicts(
     `));
     for (const row of found) {
       const workspaceId = BigInt(row.workspace_id);
-      // 운영 고객 이름 규칙(admin-area §3.1)의 ①·②다. `외 N`과 ③은 화면이 붙인다.
+      // 운영 고객 이름 규칙(admin-area §3.1)의 ①과 ②의 대표 상호까지다. 둘 다 없으면 화면이 `이름 없음`으로 부른다.
       const name = row.operator_name ?? await firstBusinessEatFirmName(database, workspaceId);
-      conflicts.push({ seat, holder: { workspaceId, name }, holderEndsAt: instantOf(row.ends_at) });
+      conflicts.push({ seat, regionLabel: row.region_label, holder: { workspaceId, name }, holderEndsAt: instantOf(row.ends_at) });
     }
   }
   return conflicts;
@@ -187,8 +192,9 @@ export async function openSeats(
   workspaceId: bigint,
   input: Parameters<LockedAccountPasses["openSeats"]>[0],
 ): Promise<void> {
+  // 경합으로 지면 고른 자리 전부를 다시 읽어 걸린 자리 전부를 알린다(ADR 0116 결정 2).
+  const attempt = { seats: input.seats, startsAt: input.startsAt, endsAt: input.endsAt, except: [] };
   for (const seat of input.seats) {
-    const attempt = { seats: [seat], startsAt: input.startsAt, endsAt: input.endsAt, except: [] };
     const [row] = rows<{ readonly market_seat_id: string }>(await guarded(attempt, () => transaction.execute(sql`
       insert into app.market_seat
         (workspace_id, region_code_value_id, item_code_value_id, state, starts_at, ends_at, priority_started_at)
