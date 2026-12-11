@@ -24,7 +24,11 @@ export function classifyBrowser({
   maxTouchPoints = 0
 }: BrowserHints): BrowserKind {
   const iPadAsMac = userAgent.includes('Macintosh') && maxTouchPoints > 1;
-  if (mobile === true || MOBILE_AGENT.test(userAgent) || iPadAsMac) return 'not-pc';
+  // 큰 안드로이드 태블릿과 '데스크톱 사이트'를 켠 휴대폰의 크롬은 Android 없이 리눅스 PC user agent를 낸다. 크롬 OS는 PC다.
+  const androidAsLinux =
+    userAgent.includes('Linux x86_64') && !userAgent.includes('CrOS') && maxTouchPoints > 1;
+  if (mobile === true || MOBILE_AGENT.test(userAgent) || iPadAsMac || androidAsLinux)
+    return 'not-pc';
   if (OTHER_CHROMIUM.test(userAgent)) return 'other-desktop';
   if (userAgent.includes('Edg/') || userAgent.includes('Chrome/')) return 'chromium';
   return 'other-desktop';

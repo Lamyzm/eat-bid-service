@@ -37,6 +37,19 @@ describe('브라우저 갈래 판정', () => {
     expect(classifyBrowser({ userAgent: MAC_SAFARI, maxTouchPoints: 5 })).toBe('not-pc');
   });
 
+  test('PC용 사이트를 요청한 안드로이드 태블릿은 터치 지점으로 PC가 아닌 것으로 본다', () => {
+    const linuxChrome =
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+    expect(classifyBrowser({ userAgent: linuxChrome, maxTouchPoints: 10 })).toBe('not-pc');
+    expect(classifyBrowser({ userAgent: linuxChrome, maxTouchPoints: 0 })).toBe('chromium');
+  });
+
+  test('크롬 OS는 터치 화면이어도 PC로 본다', () => {
+    const chromeOs =
+      'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+    expect(classifyBrowser({ userAgent: chromeOs, maxTouchPoints: 10 })).toBe('chromium');
+  });
+
   test('Client Hints가 휴대폰이라고 하면 PC가 아닌 것으로 본다', () => {
     expect(classifyBrowser({ userAgent: WINDOWS_CHROME, mobile: true })).toBe('not-pc');
   });

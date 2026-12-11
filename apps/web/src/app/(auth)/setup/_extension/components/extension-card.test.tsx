@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { cleanup, render } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 
 import { ExtensionCard } from './extension-card';
 
@@ -54,6 +55,13 @@ describe('내 계정 크롬 확장 줄', () => {
     const screen = render(<ExtensionCard storeUrl={STORE} />);
     expect(screen.getByText('PC에서 열어 주세요')).toBeTruthy();
     expect(screen.queryAllByRole('link')).toHaveLength(0);
+  });
+
+  test('서버 렌더에서는 브라우저를 모르므로 단추 대신 뼈대만 그린다', () => {
+    const html = renderToString(<ExtensionCard storeUrl={STORE} />);
+    expect(html).toContain('크롬 확장');
+    expect(html).not.toContain('<a');
+    expect(html).not.toContain('열어 주세요');
   });
 
   test('스토어 주소가 비면 줄을 그리지 않는다', () => {

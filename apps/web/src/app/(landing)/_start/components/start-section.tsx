@@ -32,7 +32,7 @@ export function StartSection() {
               {index + 1}
             </span>
             <h3 className='text-title font-bold tracking-tight text-balance'>{step}</h3>
-            {index === STEPS.length - 1 ? (
+            {index === STEPS.length - 1 && EXTENSION_STORE_URL !== null ? (
               // 휴대폰 크롬에는 확장을 설치할 수 없으므로 PC 폭에서만 그린다.
               <a
                 href={EXTENSION_STORE_URL}
