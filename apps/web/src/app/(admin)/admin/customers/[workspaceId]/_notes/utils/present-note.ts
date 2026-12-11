@@ -36,14 +36,15 @@ export function noteLabel(note: OperatorNote, today: Temporal.PlainDate): string
 }
 
 /**
- * 오른쪽 칸의 `마지막 연락`이다. 숨기지 않은 가장 최근 줄이고(spec §3 — 가장 큰 기록 번호), 없으면 null이다. 메모도 센다 — 연락 방법은
- * 수단을 나누는 칸이고, `· 메모`가 함께 보여 통화한 날로 오해되지 않는다. 숨긴 줄은 판이 따로 주므로 여기 오지 않는다.
+ * 오른쪽 칸의 `마지막 연락`이다. 숨기지 않은 `전화`·`문자·카톡` 줄 가운데 가장 최근 것이고(spec §3 — 가장 큰 기록 번호), 없으면 null이다.
+ * 메모는 고객과 말한 일이 아니므로 세지 않는다. 메모를 세면 어제 통화한 고객과 메모만 남긴 고객이 이 칸에서 갈리지 않는다(README §5.1).
+ * 숨긴 줄은 판이 따로 주므로 여기 오지 않는다.
  */
 export function lastContactText(
   items: readonly OperatorNote[],
   today: Temporal.PlainDate
 ): string | null {
-  const last = items[0];
+  const last = items.find((note) => note.channel !== 'memo');
   if (last === undefined) return null;
   const day = Temporal.Instant.from(last.writtenAt).toZonedDateTimeISO('Asia/Seoul').toPlainDate();
   return `${dateText(day, today)} · ${CHANNEL_TEXT[last.channel]}`;
