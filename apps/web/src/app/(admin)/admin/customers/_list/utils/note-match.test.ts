@@ -14,6 +14,7 @@ describe('고객 목록 기록 조각', () => {
     expect(snippet.startsWith('…')).toBe(true);
     expect(snippet.endsWith('…')).toBe(true);
     expect(snippet).toContain('김철수 이름으로');
+    expect(snippet).not.toMatch(/… | …/);
   });
 
   test('대소문자와 줄바꿈을 가리지 않고, 짧은 글은 그대로 둔다', () => {

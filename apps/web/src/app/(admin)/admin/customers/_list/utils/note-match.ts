@@ -23,7 +23,8 @@ export function noteSnippet(body: string, q: string): string {
   const at = needle === '' ? -1 : flat.toLowerCase().indexOf(needle);
   const start = at < 0 ? 0 : Math.max(0, at - BEFORE);
   const end = Math.min(flat.length, Math.max(start + LENGTH, at + needle.length));
-  return `${start > 0 ? '…' : ''}${flat.slice(start, end)}${end < flat.length ? '…' : ''}`;
+  // 자른 자리가 공백이면 `… 달부터`처럼 말줄임과 글 사이가 벌어진다. 잘린 조각의 앞뒤 공백을 걷는다.
+  return `${start > 0 ? '…' : ''}${flat.slice(start, end).trim()}${end < flat.length ? '…' : ''}`;
 }
 
 export function noteMatchText(
