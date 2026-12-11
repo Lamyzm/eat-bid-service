@@ -6,7 +6,27 @@
  * 변경은 이 화면을 같이 고친다. 법적 확정은 사장님 몫이라 판단이 필요한 자리는 #486 댓글에 질문으로 모았다.
  */
 import { LegalList, LegalSection, LegalTable } from '@/shared/ui/legal-document';
-import { businessFieldText, businessInfo } from '@/shell/site/business-info';
+import { businessInfo } from '@/shell/site/business-info';
+import { MailLink } from '@/shell/site/mail-link';
+import type { ReactNode } from 'react';
+
+/** 채운 칸만 표에 남긴다. 손님에게 자리 글을 보이지 않는다(#709). */
+function filledRows(
+  rows: readonly (readonly [string, ReactNode | null])[]
+): (readonly [string, ReactNode])[] {
+  return rows.flatMap(([label, value]) => (value === null ? [] : [[label, value] as const]));
+}
+
+const OFFICER_ROWS = filledRows([
+  ['책임자', businessInfo.privacyOfficer],
+  [
+    '메일',
+    businessInfo.contactEmail === null ? null : (
+      <MailLink key='mail' email={businessInfo.contactEmail} />
+    )
+  ],
+  ['전화', businessInfo.contactPhone]
+]);
 
 export function SitePolicy() {
   return (
@@ -133,15 +153,10 @@ export function SitePolicy() {
       </LegalSection>
 
       <LegalSection id='privacy-officer' title='10. 개인정보 보호책임자'>
-        <LegalTable
-          caption='개인정보 보호책임자'
-          head={['구분', '내용']}
-          rows={[
-            ['책임자', businessFieldText(businessInfo.privacyOfficer)],
-            ['메일', businessFieldText(businessInfo.contactEmail)],
-            ['전화', businessFieldText(businessInfo.contactPhone)]
-          ]}
-        />
+        {/* 채운 칸이 없으면 표를 그리지 않는다. 7절이 이 절을 가리키므로 절 자체는 둔다(#709). */}
+        {OFFICER_ROWS.length === 0 ? null : (
+          <LegalTable caption='개인정보 보호책임자' head={['구분', '내용']} rows={OFFICER_ROWS} />
+        )}
       </LegalSection>
 
       <LegalSection id='privacy-remedy' title='11. 권익 침해 구제'>
