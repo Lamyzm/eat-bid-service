@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
+from typing import Protocol
 from uuid import UUID
 
 from eatbid.failures.categories import failure_category_for_error
-from eatbid.ingest.models import CapturedObservation, CaptureRequest, PlannedRequestUnit
+from eatbid.ingest.models import (
+    CapturedObservation,
+    CaptureRequest,
+    FirstSeenSighting,
+    PlannedRequestUnit,
+)
 from eatbid.ingest.release_models import SourceReleasePlan
 from eatbid.ingest.release_repository import SourceReleaseRepository
 from eatbid.ingest.repository import IngestRepository
@@ -19,6 +26,18 @@ from eatbid.source.eat.registry import require
 from eatbid.storage.object_store import RawObjectStore
 
 
+class FirstSeenRecorder(Protocol):
+    def record(
+        self,
+        *,
+        source_system: str,
+        run_id: UUID,
+        mode: str,
+        started_at: datetime,
+        sightings: Sequence[FirstSeenSighting],
+    ) -> int: ...
+
+
 class RawFirstDiscoveryPersistence:
     """왜: 객체 보존 성공 전에는 observation과 release membership을 만들지 않는다."""
 
@@ -29,11 +48,13 @@ class RawFirstDiscoveryPersistence:
         release_repository: SourceReleaseRepository,
         raw_store: RawObjectStore,
         baseline_reader: RefetchBaselineReader,
+        first_seen: FirstSeenRecorder,
     ) -> None:
         self._ingest = ingest_repository
         self._release = release_repository
         self._raw_store = raw_store
         self._baseline_reader = baseline_reader
+        self._first_seen = first_seen
         self._completed_at: datetime | None = None
 
     def start_run(self, plan: DiscoveryPlan) -> None:
@@ -122,6 +143,17 @@ class RawFirstDiscoveryPersistence:
             raise RuntimeError("discovery run was not started")
         self._ingest.complete_discovery_run(
             run_id=run_id, completed_at=self._completed_at
+        )
+
+    def record_first_seen(
+        self, plan: DiscoveryPlan, sightings: tuple[FirstSeenSighting, ...]
+    ) -> None:
+        self._first_seen.record(
+            source_system="eat",
+            run_id=plan.run_id,
+            mode=plan.mode,
+            started_at=plan.started_at,
+            sightings=sightings,
         )
 
     def fail_run(self, plan: DiscoveryPlan, error: Exception) -> None:

@@ -1,9 +1,11 @@
 /**
  * @module 책임: 마감일 하루의 공고를 하한율 묶음으로 그린다 — 88%는 머리에 사업장별 값 타일을 둔 묶음(값이 같은 공고끼리), 90%와
  * 하한율 모름은 공고 줄만 둔 묶음이다. 88% 공고의 값을 목록 안 묶음 머리에 두는 이유는 오른쪽 판의 90% 값과 헷갈리지 않게
- * 하려는 것이다(PDR-0011 결정 5). 오른쪽 판이 빈 달은 90%도 값 타일을 둔 묶음이다(#497). 줄은 읽기만 한다 — 누르는 것은 마감일
- * 칩과 메뉴뿐이다.
+ * 하려는 것이다(PDR-0011 결정 5). 오른쪽 판이 빈 달은 90%도 값 타일을 둔 묶음이다(#497). 공고 줄은 통째로 그 공고 상세로 가는
+ * 링크다 — 사장님은 줄을 눌러 공고를 열어 본다(#820). 값 타일은 읽기만 한다.
  */
+import Link from 'next/link';
+
 import { formatCount } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
 
@@ -37,29 +39,31 @@ function GroupHead({
 
 function Row({ row }: { readonly row: NoticeRow }) {
   return (
-    <li
-      data-slot='notice-row'
-      className='mx-2 grid min-h-15 grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-4 rounded-control pr-4 pl-4'
-    >
-      <span
-        className={cn(
-          'text-label tabular-nums',
-          row.unusualTime ? 'font-extrabold text-foreground' : 'font-semibold text-ink-3'
+    <li data-slot='notice-row' className='mx-2'>
+      <Link
+        href={row.href}
+        className='pressable grid min-h-15 grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-4 rounded-control pr-4 pl-4 hover:bg-press/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none'
+      >
+        <span
+          className={cn(
+            'text-label tabular-nums',
+            row.unusualTime ? 'font-extrabold text-foreground' : 'font-semibold text-ink-3'
+          )}
+        >
+          {row.time}
+        </span>
+        <span
+          className='min-w-0 truncate text-body font-semibold max-nav:whitespace-normal'
+          title={row.organization}
+        >
+          {row.organization}
+        </span>
+        {row.bidNo === null ? (
+          <span aria-hidden />
+        ) : (
+          <span className='text-label whitespace-nowrap text-ink-3 tabular-nums'>{row.bidNo}</span>
         )}
-      >
-        {row.time}
-      </span>
-      <span
-        className='min-w-0 truncate text-body font-semibold max-nav:whitespace-normal'
-        title={row.organization}
-      >
-        {row.organization}
-      </span>
-      {row.bidNo === null ? (
-        <span aria-hidden />
-      ) : (
-        <span className='text-label whitespace-nowrap text-ink-3 tabular-nums'>{row.bidNo}</span>
-      )}
+      </Link>
     </li>
   );
 }

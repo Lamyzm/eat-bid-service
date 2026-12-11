@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "9c2db64c-a9b5-4c4a-84a9-f429e831d993",
+  "id": "ea7524ff-504a-43a7-8900-924e73bb9329",
   "prevIds": [
-    "ca42afbb-f0c4-4b40-ba3b-67d821b74d76"
+    "58a3a177-a720-4df9-bd06-ea34b5998502"
   ],
   "ddl": [
     {
@@ -125,6 +125,12 @@
     {
       "isRlsEnabled": false,
       "name": "collection_source",
+      "entityType": "tables",
+      "schema": "ingest"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "attempt_first_seen",
       "entityType": "tables",
       "schema": "ingest"
     },
@@ -2213,6 +2219,110 @@
       "table": "collection_source"
     },
     {
+      "type": "varchar(64)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "source_system",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "attempt_first_seen"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "external_bid_id",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "attempt_first_seen"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "first_run_id",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "attempt_first_seen"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "first_observation_id",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "attempt_first_seen"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "first_listed_at",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "attempt_first_seen"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "bid_opened_at",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "attempt_first_seen"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "prior_run_id",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "attempt_first_seen"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "prior_in_window",
+      "entityType": "columns",
+      "schema": "ingest",
+      "table": "attempt_first_seen"
+    },
+    {
       "type": "bigint",
       "typeSchema": null,
       "notNull": true,
@@ -3351,6 +3461,19 @@
       "generated": null,
       "identity": null,
       "name": "lineage_observed",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "auction_revision"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "posted_at",
       "entityType": "columns",
       "schema": "core",
       "table": "auction_revision"
@@ -10524,6 +10647,27 @@
       "nameExplicit": true,
       "columns": [
         {
+          "value": "normalized_record_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "publication_record_normalized_record_idx",
+      "entityType": "indexes",
+      "schema": "ingest",
+      "table": "publication_record"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
           "value": "source",
           "isExpression": false,
           "asc": true,
@@ -10575,6 +10719,27 @@
       "entityType": "indexes",
       "schema": "ingest",
       "table": "source_hold"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "first_listed_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "attempt_first_seen_listed_idx",
+      "entityType": "indexes",
+      "schema": "ingest",
+      "table": "attempt_first_seen"
     },
     {
       "nameExplicit": true,
@@ -12627,6 +12792,57 @@
       "entityType": "fks",
       "schema": "ingest",
       "table": "source_release_run"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "first_run_id"
+      ],
+      "schemaTo": "ingest",
+      "tableTo": "run",
+      "columnsTo": [
+        "run_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "attempt_first_seen_first_run_fkey",
+      "entityType": "fks",
+      "schema": "ingest",
+      "table": "attempt_first_seen"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "prior_run_id"
+      ],
+      "schemaTo": "ingest",
+      "tableTo": "run",
+      "columnsTo": [
+        "run_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "attempt_first_seen_prior_run_fkey",
+      "entityType": "fks",
+      "schema": "ingest",
+      "table": "attempt_first_seen"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "first_observation_id"
+      ],
+      "schemaTo": "ingest",
+      "tableTo": "raw_observation",
+      "columnsTo": [
+        "observation_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "attempt_first_seen_first_observation_fkey",
+      "entityType": "fks",
+      "schema": "ingest",
+      "table": "attempt_first_seen"
     },
     {
       "nameExplicit": false,
@@ -15388,6 +15604,17 @@
     },
     {
       "columns": [
+        "source_system",
+        "external_bid_id"
+      ],
+      "nameExplicit": true,
+      "name": "attempt_first_seen_pkey",
+      "entityType": "pks",
+      "schema": "ingest",
+      "table": "attempt_first_seen"
+    },
+    {
+      "columns": [
         "code_release_id",
         "code_value_id"
       ],
@@ -16980,6 +17207,13 @@
       "table": "collection_source"
     },
     {
+      "value": "\"prior_in_window\" is null or \"prior_run_id\" is not null",
+      "name": "attempt_first_seen_prior_window_needs_prior_run",
+      "entityType": "checks",
+      "schema": "ingest",
+      "table": "attempt_first_seen"
+    },
+    {
       "value": "\"valid_from\" is not null or \"valid_to\" is not null",
       "name": "code_mapping_has_validity_boundary",
       "entityType": "checks",
@@ -18015,6 +18249,17 @@
       "name": "learned_pick_value_target",
       "entityType": "views",
       "schema": "app"
+    },
+    {
+      "definition": "\n    with recent as (\n      select seen.*\n        from ingest.attempt_first_seen as seen\n       where seen.first_listed_at >= now() - interval '7 days'\n    ),\n    attempt_facts as (\n      select recent.source_system,\n             recent.external_bid_id,\n             attempt.auction_attempt_id,\n             (select min(revision.posted_at)\n                from core.auction_revision as revision\n               where revision.auction_attempt_id = attempt.auction_attempt_id) as posted_at,\n             (select min(observation.fetched_at)\n                from core.auction_revision as revision\n                join ingest.raw_observation as observation\n                  on observation.observation_id = revision.observation_id\n               where revision.auction_attempt_id = attempt.auction_attempt_id) as first_raw_at,\n             (select min(publication.activated_at)\n                from core.auction_revision as revision\n                join ingest.publication_record as record\n                  on record.normalized_record_id = revision.normalized_record_id\n                join ingest.publication as publication\n                  on publication.publication_id = record.publication_id\n               where revision.auction_attempt_id = attempt.auction_attempt_id\n                 and publication.activated_at is not null) as first_published_at,\n             (select min(build.activated_at)\n                from mart.open_auction_snapshot as snapshot\n                join mart.build as build on build.build_id = snapshot.build_id\n               where snapshot.auction_attempt_id = attempt.auction_attempt_id\n                 and build.activated_at is not null) as first_visible_at,\n             (select min(build.activated_at)\n                from mart.learned_pick_value as value\n                join mart.build as build on build.build_id = value.build_id\n               where value.auction_attempt_id = attempt.auction_attempt_id\n                 and build.activated_at is not null) as first_valued_at\n        from recent\n        left join core.auction_attempt as attempt\n          on attempt.source_system = recent.source_system\n         and attempt.external_bid_id = recent.external_bid_id\n    ),\n    based as (\n      select recent.source_system,\n             recent.external_bid_id,\n             facts.auction_attempt_id,\n             recent.first_run_id,\n             first_run.mode as first_run_mode,\n             recent.first_listed_at,\n             recent.bid_opened_at,\n             recent.prior_run_id,\n             prior_run.started_at as prior_run_started_at,\n             recent.prior_in_window,\n             facts.posted_at,\n             facts.first_raw_at,\n             facts.first_published_at,\n             facts.first_visible_at,\n             facts.first_valued_at,\n             -- 입찰 시작일 00:00 KST. 목록 창이 날짜 단위라 시작 시각이 아니라 시작일을 쓴다(ADR 0115 결정 1).\n             (date_trunc('day', recent.bid_opened_at at time zone 'Asia/Seoul')\n                at time zone 'Asia/Seoul') as bid_open_day_at,\n             case\n               -- 상세 raw가 첫 감지보다 먼저 있으면 이 표가 생기기 전부터 알던 공고다. 배포 첫 회차가 열린 공고 전부를\n               -- \"방금 처음 봄\"으로 적으므로 이 표본을 빼지 않으면 첫 주 지연이 0에 가깝게 잡힌다.\n               when facts.first_raw_at < recent.first_listed_at then 'pre-existing'\n               when facts.posted_at is not null and facts.posted_at <= recent.first_listed_at then 'posted'\n               when recent.prior_in_window then 'prior-run'\n               when recent.prior_in_window = false then 'outside-window'\n               else 'unknown'\n             end as start_basis\n        from recent\n        join attempt_facts as facts\n          on facts.source_system = recent.source_system\n         and facts.external_bid_id = recent.external_bid_id\n        join ingest.run as first_run on first_run.run_id = recent.first_run_id\n        left join ingest.run as prior_run on prior_run.run_id = recent.prior_run_id\n    )\n    select source_system, external_bid_id, auction_attempt_id, first_run_id, first_run_mode,\n           first_listed_at, bid_opened_at, prior_run_id, prior_run_started_at, prior_in_window,\n           posted_at, first_raw_at, first_published_at, first_visible_at, first_valued_at,\n           start_basis,\n           case start_basis\n             when 'posted' then greatest(posted_at, coalesce(bid_open_day_at, posted_at))\n             when 'prior-run' then greatest(prior_run_started_at, coalesce(bid_open_day_at, prior_run_started_at))\n           end as start_at\n      from based\n  ",
+      "with": null,
+      "withNoData": null,
+      "using": null,
+      "tablespace": null,
+      "materialized": false,
+      "name": "auction_latency",
+      "entityType": "views",
+      "schema": "monitoring"
     }
   ],
   "renames": []
