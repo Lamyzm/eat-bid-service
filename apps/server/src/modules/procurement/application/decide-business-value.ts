@@ -1,10 +1,13 @@
 /**
- * @module 책임: 등록 사업장 하나가 공고 하나에 받을 값 한 칸(학습 맞춤 → 이번 달 맞춤 → 전국 규칙, 또는 값을 못 내는 까닭)을 고르는
- * 순서와 그 칸이 화면 장부에 남길 줄을 소유한다(#533, #747, ADR 0076 결정 6, ADR 0089 결정 1·4·7).
+ * @module 책임: 등록 사업장 하나가 공고 하나에 받을 값 한 칸(그 업체의 학습 맞춤 → 그 업체 혼자의 이번 달 맞춤 → 전국 규칙 1순위, 또는
+ * 값을 못 내는 까닭)을 고르는 순서와 그 칸이 화면 장부에 남길 줄을 소유한다(#533, #747, #827, ADR 0076 결정 6, ADR 0089 결정 1·7).
  *
  * 넣을 공고 화면과 확장 패널이 이 한 곳의 결과를 그대로 그린다. 두 화면이 순서를 따로 가지면 같은 사업장이 같은 공고에서 다른 값을
  * 보고, 어느 값을 넣어야 할지 모른다(#530에서 실제로 갈렸다). 값 자체는 고르지 않는다 — 학습 칸·집 안 조율 값·규칙 자리는 이미 있는
  * 규칙이 만들고, 여기서는 어느 것을 낼지만 정한다.
+ *
+ * 칸은 사업장 자기 업체의 결정과 공고만 본다 — 계정의 다른 사업장도, 등록 순서도 보지 않는다. 같은 업체가 여러 계정에 등록돼도 어느
+ * 계정에서 보든 같은 공고에 같은 값이어야 해서다(사장님 결정 2026-12-11, #827).
  */
 import type { BidRate, Money } from "@eatbid/domain";
 
@@ -13,30 +16,29 @@ import type { BidPositionNotApplicableReason, BidPositionResult } from "../domai
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import type { MarketPickPosition } from "../domain/market-position-pick";
 import { learnedDisplayEntry, ruleDisplayEntry, type BidDisplayEntry } from "./bid-display-ledger";
-import { householdPickFor, learnedPickFor, type LearnedFirmCellRecord, type LearnedPickDecision } from "./decide-learned-pick";
+import { learnedPickFor, type LearnedFirmCellRecord, type LearnedPickDecision } from "./decide-learned-pick";
 
 type Position = Omit<MarketPickPosition, "order">;
 
 /**
- * 값 칸 하나다. `method`는 실제로 고른 방법이고 `source`는 장부가 그 값을 어느 줄로 남길지 가른다 — 학습 업체의 칸은 업체 줄로,
- * 전국 규칙은 계정 줄로 남기고, 집 안 조율 값은 남기지 않는다(`bid-display-ledger.ts`의 학습 칸 규칙과 같다).
+ * 값 칸 하나다. `method`는 실제로 고른 방법이고 `source`는 장부가 그 값을 어느 줄로 남길지 가른다 — 업체의 칸(학습 값이든 그 업체 혼자의
+ * 맞춤이든)은 그 업체 줄로, 전국 규칙은 계정 줄로 남긴다(`bid-display-ledger.ts`의 학습 칸 규칙과 같다).
  */
 export type BusinessValueRecord =
   | {
     readonly kind: "value";
     readonly method: "learned" | "market-pick";
     readonly position: Position;
-    readonly source: { readonly kind: "learned-firm"; readonly firm: LearnedFirmCellRecord } | { readonly kind: "household" };
+    readonly source: { readonly kind: "learned-firm"; readonly firm: LearnedFirmCellRecord; readonly decision: LearnedPickDecision };
   }
   | { readonly kind: "value"; readonly method: "national-rule"; readonly position: Position; readonly source: { readonly kind: "rule" } }
   | { readonly kind: "no-pass" }
   | { readonly kind: "not-computed" }
   | { readonly kind: "not-offered" };
 
-/** 계정의 활성 등록 사업장 하나다. `order`는 등록 순서(1부터)이고 전국 규칙 자리가 이 순서를 따른다. */
+/** 계정의 활성 등록 사업장 하나다. 원본 업체로 아직 이어지지 않은 번호는 `supplierPartyId`가 null이다. */
 export interface BusinessValueTarget {
   readonly supplierPartyId: bigint | null;
-  readonly order: number;
 }
 
 export interface BusinessValueInput {
@@ -44,6 +46,7 @@ export interface BusinessValueInput {
   readonly business: BusinessValueTarget;
   /** 기초금액이 없어 배정을 묻지 않았으면 null이다. */
   readonly access: AuctionAmountAccess | null;
+  /** 이 사업장 업체의 결정이다(`decisionForBusiness`). 업체로 이어지지 않았으면 `off`다. */
   readonly learned: LearnedPickDecision;
   /** 기초금액이 없으면 null이다. */
   readonly rule: BidPositionResult | null;
@@ -64,9 +67,11 @@ const RULE_REASON: Record<BidPositionNotApplicableReason, "not-computed" | "not-
  *    없으면 4번이 88% 공고에 규칙 값을 냈다.
  * 1. 기초금액이 없으면 어느 방법도 금액을 만들 수 없다 — 이용권과 무관하게 기다리면 오는 값이다.
  * 2. 금액은 이용권이 있는 계정에만 나간다(ADR 0089 결정 1). 판정 실패(`unavailable`)는 이용권 없음이라 말하지 않는다 — 거짓이다.
- * 3. 학습 업체면 학습 값, 없으면 그 업체의 이번 달 맞춤 한 장이다. 학습 업체가 아닌 사업장은 집 안 조율 맞춤이다.
- * 4. 그래도 없으면(기록이 맞춤 문턱 아래, 원본 업체와 아직 안 이어진 번호, 하한율 미관측) 전국 규칙의 등록 순서 자리다(#497). 규칙은
- *    업체를 보지 않으므로 기록 없는 업체도 받는다 — 업체 연결 여부로 값을 닫지 않는다(#533 ④).
+ * 3. 업체로 이어진 사업장은 모두 자기 업체의 학습 값, 없으면 그 업체 혼자의 이번 달 맞춤 한 장이다(#827). 계정마다 값 받는 업체 하나를
+ *    고르지 않는다 — 등록한 사업장은 모두 받는다.
+ * 4. 그래도 없으면(기록이 맞춤 문턱 아래, 원본 업체와 아직 안 이어진 번호, 하한율 미관측) 전국 규칙 1순위다(#497). 규칙은 업체를 보지
+ *    않으므로 기록 없는 업체도 받는다 — 업체 연결 여부로 값을 닫지 않는다(#533 ④). 등록 순서로 자리를 나누지 않는다 — 순서는 계정마다
+ *    달라 같은 사업장이 계정마다 다른 값을 받게 된다(#827).
  */
 export function businessValueFor(input: BusinessValueInput): BusinessValueRecord {
   const { auction, business, access, learned } = input;
@@ -78,37 +83,28 @@ export function businessValueFor(input: BusinessValueInput): BusinessValueRecord
       ? { kind: "no-pass" }
       : { kind: "not-computed" };
   }
-  const supplierPartyId = business.supplierPartyId;
-  if (floorRate === LEARNED_PICK_FLOOR_RATE && learned.kind === "on" && supplierPartyId !== null) {
-    const target = { auctionAttemptId: auction.auctionAttemptId, baseAmount, floorRate };
-    if (supplierPartyId === learned.supplierPartyId) {
-      const firm = learnedPickFor(learned, target)?.firm ?? null;
-      if (firm !== null && firm.state !== "not-applicable") {
-        return {
-          kind: "value",
-          method: firm.state === "learned" ? "learned" : "market-pick",
-          position: firm.position,
-          source: { kind: "learned-firm", firm },
-        };
-      }
-    } else {
-      const household = householdPickFor(learned, target, supplierPartyId);
-      if (household !== null && household.state !== "not-applicable") {
-        return { kind: "value", method: "market-pick", position: household.position, source: { kind: "household" } };
-      }
+  if (floorRate === LEARNED_PICK_FLOOR_RATE && learned.kind === "on" && business.supplierPartyId === learned.supplierPartyId) {
+    const firm = learnedPickFor(learned, { auctionAttemptId: auction.auctionAttemptId, baseAmount, floorRate })?.firm ?? null;
+    if (firm !== null && firm.state !== "not-applicable") {
+      return {
+        kind: "value",
+        method: firm.state === "learned" ? "learned" : "market-pick",
+        position: firm.position,
+        source: { kind: "learned-firm", firm, decision: learned },
+      };
     }
   }
-  return ruleValueOf(input.rule, business.order);
+  return ruleValueOf(input.rule);
 }
 
-function ruleValueOf(rule: BidPositionResult | null, order: number): BusinessValueRecord {
+function ruleValueOf(rule: BidPositionResult | null): BusinessValueRecord {
   if (rule === null) return { kind: "not-computed" };
   if (rule.state !== "applicable") {
     const [first] = rule.reasons;
     return { kind: first === undefined ? "not-computed" : RULE_REASON[first] };
   }
-  const position = rule.positions.find((entry) => entry.order === order);
-  // 규칙은 섰지만 이 순번 자리가 없다. 기다려도 오지 않는 값이라 계산 전이 아니다.
+  const position = rule.positions.find((entry) => entry.order === 1);
+  // 규칙은 섰지만 1순위 자리가 없다. 기다려도 오지 않는 값이라 계산 전이 아니다.
   if (position === undefined) return { kind: "not-offered" };
   return {
     kind: "value",
@@ -119,12 +115,11 @@ function ruleValueOf(rule: BidPositionResult | null, order: number): BusinessVal
 }
 
 /**
- * 사업장 값 칸들이 화면 장부에 남길 줄이다(ADR 0068). 보인 방법만 남긴다 — 학습 업체 칸은 학습 칸과 같은 줄, 전국 규칙은 규칙 줄,
- * 집 안 조율 값은 남기지 않는다. 같은 공고·방법·판·금액은 장부에서 한 줄이라, 넣을 공고와 확장이 같은 값을 보이면 한 줄로 합쳐진다.
+ * 사업장 값 칸들이 화면 장부에 남길 줄이다(ADR 0068). 보인 방법만 남긴다 — 업체 칸은 그 업체 줄(학습 칸과 같은 줄), 전국 규칙은 규칙
+ * 줄이다. 같은 공고·업체·방법·판·금액은 장부에서 한 줄이라, 넣을 공고와 확장이 같은 값을 보이면 한 줄로 합쳐진다.
  */
 export function businessValueLedgerEntries(
   auction: { readonly auctionAttemptId: bigint; readonly floorRate: BidRate | null },
-  learned: LearnedPickDecision,
   rule: BidPositionResult | null,
   values: readonly BusinessValueRecord[],
 ): readonly BidDisplayEntry[] {
@@ -134,13 +129,13 @@ export function businessValueLedgerEntries(
   for (const value of values) {
     if (value.kind !== "value") continue;
     if (value.source.kind === "learned-firm") {
-      const entry = learnedDisplayEntry(auctionAttemptId, floorRate, learned, value.source.firm);
+      const entry = learnedDisplayEntry(auctionAttemptId, floorRate, value.source.decision, value.source.firm);
       if (entry !== null) entries.push(entry);
     }
   }
-  // 규칙 줄은 계정 줄 하나다. 사업장 여럿이 규칙 자리를 받아도 화면은 규칙 1·2번을 보인 것이라 한 번만 남긴다.
+  // 규칙 줄은 계정 줄 하나다. 사업장 여럿이 규칙 1순위를 받아도 같은 값이라 한 번만 남긴다.
   if (values.some((value) => value.kind === "value" && value.source.kind === "rule")) {
-    const entry = ruleDisplayEntry(auctionAttemptId, floorRate, rule);
+    const entry = ruleDisplayEntry(auctionAttemptId, floorRate, rule, 1);
     if (entry !== null) entries.push(entry);
   }
   return entries;

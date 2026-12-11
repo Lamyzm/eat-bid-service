@@ -18,7 +18,7 @@ import { positionBids } from "../domain/bid-position-rule";
 import { kstMonthOf } from "../domain/kst-month";
 import type { BidDisplayLedger } from "./bid-display-ledger";
 import { businessValueFor, businessValueLedgerEntries, type BusinessValueRecord } from "./decide-business-value";
-import type { DecideLearnedPick } from "./decide-learned-pick";
+import { decisionForBusiness, type DecideLearnedPick } from "./decide-learned-pick";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { findOpenAuctionByBidNo } from "./open-auction-by-bid-number";
 import type { OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
@@ -75,8 +75,8 @@ export class GetBusinessBidValue {
     if (auction === null) return { state: "auction-not-found" };
 
     const { baseAmount, floorRate } = auction;
-    // 학습 지정·번호 연결·사업장 순서는 결정이 한 스냅샷에서 본다. 위 소유 판정과 시점이 갈려도 값 칸은 그 순간의 목록으로 정한다.
-    const [{ decision, businesses }, access] = await Promise.all([
+    // 등록 목록과 업체 결정은 한 스냅샷에서 본다. 위 소유 판정과 시점이 갈려도 값 칸은 그 순간의 목록으로 정한다.
+    const [valued, access] = await Promise.all([
       this.decideLearnedPick.decideForWorkspace({
         workspaceId,
         month: kstMonthOf(asOf),
@@ -88,7 +88,7 @@ export class GetBusinessBidValue {
         : this.amountAccess.forWorkspace({ workspaceId, auctionAttemptIds: [auction.auctionAttemptId] })
           .then((map) => map.get(auction.auctionAttemptId) ?? { kind: "withheld" as const, reason: "unavailable" as const }),
     ]);
-    const business = businesses.find((entry) => entry.registeredBusinessId === input.registeredBusinessId);
+    const business = valued.businesses.find((entry) => entry.registeredBusinessId === input.registeredBusinessId);
     // 소유 판정 뒤 결정 스냅샷 사이에 등록이 빠졌다. 자리를 모르는 채로 값을 내지 않는다.
     if (business === undefined) return { state: "valued", auction, value: { kind: "not-computed" } };
     const rule = baseAmount === null ? null : positionBids({
@@ -97,9 +97,9 @@ export class GetBusinessBidValue {
       participation: auction.bidCount === null ? null : { bidCount: auction.bidCount, observedAt: auction.observedAt },
       deadlineAt: auction.closesAt,
     });
-    const value = businessValueFor({ auction, business, access, learned: decision, rule });
+    const value = businessValueFor({ auction, business, access, learned: decisionForBusiness(valued, business), rule });
     // 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다(ADR 0068).
-    await this.ledger.record({ workspaceId, servedAt: asOf, entries: businessValueLedgerEntries(auction, decision, rule, [value]) });
+    await this.ledger.record({ workspaceId, servedAt: asOf, entries: businessValueLedgerEntries(auction, rule, [value]) });
     return { state: "valued", auction, value };
   }
 }
