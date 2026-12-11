@@ -111,7 +111,7 @@ describe("값 계산 대상 view", () => {
         const [clock] = await owner<{ now: string }[]>`
           select to_char(clock_timestamp() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as now`;
         const at = Temporal.Instant.from(clock!.now);
-        const expected = new Map<bigint, readonly string[]>();
+        const expected = new Map<bigint, string[]>();
         for (const workspaceId of workspaces) {
           if (!await passes.holdsActivePass({ workspaceId, at })) continue;
           const { businesses } = await unitOfWork.run((transaction) => accounts.readForValues(transaction, workspaceId));
