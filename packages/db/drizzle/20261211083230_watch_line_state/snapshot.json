@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "eb5ea555-6fa0-4a9b-b2a9-a03a4071f4a0",
+  "id": "6890c298-3272-470b-af4c-b32f7c8c0dc9",
   "prevIds": [
-    "64790ce3-3f83-4ea0-b6dc-320368fe4109"
+    "1879d575-e5a0-4c63-ae97-b920815d95fd"
   ],
   "ddl": [
     {
@@ -395,6 +395,18 @@
     {
       "isRlsEnabled": false,
       "name": "operator_grant",
+      "entityType": "tables",
+      "schema": "app"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "operator_follow_up_change",
+      "entityType": "tables",
+      "schema": "app"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "operator_note",
       "entityType": "tables",
       "schema": "app"
     },
@@ -7194,6 +7206,245 @@
       "dimensions": 0,
       "default": null,
       "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "operator_follow_up_change_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "name": "operator_follow_up_change_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "workspace_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "supplier_party_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "type": "date",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "next_contact_on",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "operator_note_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "changed_by_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "changed_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "operator_note_operator_note_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "name": "operator_note_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "workspace_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "supplier_party_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "varchar(16)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "channel",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "body",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "written_by_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "written_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "request_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "retracted_at",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "retracted_by_principal_id",
+      "entityType": "columns",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
       "identity": null,
       "name": "principal_id",
       "entityType": "columns",
@@ -11789,6 +12040,139 @@
       "nameExplicit": true,
       "columns": [
         {
+          "value": "workspace_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "operator_follow_up_change_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"workspace_id\" is not null",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "operator_follow_up_change_workspace_idx",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "supplier_party_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "operator_follow_up_change_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"supplier_party_id\" is not null",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "operator_follow_up_change_supplier_party_idx",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "request_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "operator_note_request_key",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "operator_note_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"workspace_id\" is not null",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "operator_note_workspace_idx",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "supplier_party_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "operator_note_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"supplier_party_id\" is not null",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "operator_note_supplier_party_idx",
+      "entityType": "indexes",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
           "value": "principal_id",
           "isExpression": false,
           "asc": true,
@@ -14418,6 +14802,108 @@
       "table": "operator_grant"
     },
     {
+      "nameExplicit": true,
+      "columns": [
+        "workspace_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "workspace",
+      "columnsTo": [
+        "workspace_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "operator_follow_up_change_workspace_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "operator_note_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "operator_note",
+      "columnsTo": [
+        "operator_note_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "operator_follow_up_change_note_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "changed_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "operator_follow_up_change_changed_by_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "workspace_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "workspace",
+      "columnsTo": [
+        "workspace_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "operator_note_workspace_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "written_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "operator_note_written_by_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "retracted_by_principal_id"
+      ],
+      "schemaTo": "app",
+      "tableTo": "principal",
+      "columnsTo": [
+        "principal_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "name": "operator_note_retracted_by_fkey",
+      "entityType": "fks",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
       "nameExplicit": false,
       "columns": [
         "principal_id"
@@ -16340,6 +16826,26 @@
     },
     {
       "columns": [
+        "operator_follow_up_change_id"
+      ],
+      "nameExplicit": false,
+      "name": "operator_follow_up_change_pkey",
+      "schema": "app",
+      "table": "operator_follow_up_change",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "operator_note_id"
+      ],
+      "nameExplicit": false,
+      "name": "operator_note_pkey",
+      "schema": "app",
+      "table": "operator_note",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
         "identity_subject_id"
       ],
       "nameExplicit": false,
@@ -17761,6 +18267,41 @@
       "entityType": "checks",
       "schema": "app",
       "table": "operator_grant"
+    },
+    {
+      "value": "(\"workspace_id\" is null) <> (\"supplier_party_id\" is null)",
+      "name": "operator_follow_up_change_one_target",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "operator_follow_up_change"
+    },
+    {
+      "value": "(\"workspace_id\" is null) <> (\"supplier_party_id\" is null)",
+      "name": "operator_note_one_target",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "value": "\"channel\" in ('phone', 'message', 'memo')",
+      "name": "operator_note_channel_known",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "value": "char_length(\"body\") between 1 and 1000",
+      "name": "operator_note_body_length",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "operator_note"
+    },
+    {
+      "value": "(\"retracted_at\" is null) = (\"retracted_by_principal_id\" is null)",
+      "name": "operator_note_retraction_pair",
+      "entityType": "checks",
+      "schema": "app",
+      "table": "operator_note"
     },
     {
       "value": "\"business_number\" ~ '^[0-9]{10}$'",

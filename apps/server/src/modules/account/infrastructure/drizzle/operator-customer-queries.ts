@@ -12,6 +12,7 @@ import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import type {
   OperatorCustomerBusinessRow,
   OperatorCustomerFilter,
+  OperatorCustomerQueryRecord,
   OperatorCustomerRow,
   OperatorCustomerStateCountsRecord,
 } from "../../application/operator-customer-reader";
@@ -99,8 +100,11 @@ const memberCte = sql`
      group by membership.workspace_id
   )`;
 
-/** 고객 한 줄의 거르기 재료다. 상태 말은 use case가 이용권 줄로 다시 정하고, 여기서는 같은 정의로 거르기만 한다. */
-function customerCte(filter: OperatorCustomerFilter): SQL {
+/**
+ * 고객 한 줄의 거르기 재료다. 상태 말은 use case가 이용권 줄로 다시 정하고, 여기서는 같은 정의로 거르기만 한다. 기록 조각 조회
+ * (`operator-customer-note-match-queries.ts`)도 목록과 같은 고객 집합에서 고르도록 이 CTE를 쓴다.
+ */
+export function customerCte(filter: OperatorCustomerFilter): SQL {
   return sql`
   with ${businessCte},
   ${memberCte},
@@ -158,13 +162,21 @@ function customerCte(filter: OperatorCustomerFilter): SQL {
 }
 
 /** 대소문자를 가리지 않는 포함 검사다. `like`를 쓰지 않아 검색어의 `%`·`_`를 escape할 일이 없다. */
-function contains(column: SQL, text: string): SQL {
+export function contains(column: SQL, text: string): SQL {
   return sql`strpos(lower(coalesce(${column}, '')), lower(${text})) > 0`;
 }
 
 function queryCondition(filter: OperatorCustomerFilter): SQL {
   const query = filter.query;
   if (query === null) return sql`true`;
+  return sql`(${otherFieldMatch(query)} or ${noteMatch(query)})`;
+}
+
+/**
+ * 연락 기록 글을 뺀 검색 칸이다. `customer`(또는 같은 열을 가진 `scoped`를 `customer`로 부른 것) 줄 위에서 읽는다. 기록 조각 조회는
+ * 이 조건이 거짓인 고객만 고른다 — 다른 칸으로 걸린 줄은 왜 나왔는지 이미 보이므로 조각을 붙이지 않는다.
+ */
+export function otherFieldMatch(query: OperatorCustomerQueryRecord): SQL {
   // 숫자만 남긴 앞자리라 `like`의 특수 글자가 들어올 수 없다.
   const numberPrefix = query.businessNumberPrefix === null
     ? sql`false`
@@ -189,6 +201,15 @@ function queryCondition(filter: OperatorCustomerFilter): SQL {
       select 1 from app.account_pass_event event where event.workspace_id = customer.workspace_id
          and ${contains(sql`event.memo`, query.text)}
     )
+  )`;
+}
+
+/** 고객에게 남긴 연락 기록 글이다(#695). 숨긴 글은 찾지 않는다 — 숨기기는 그 글을 다시 보이지 않게 하려는 것이다. */
+function noteMatch(query: OperatorCustomerQueryRecord): SQL {
+  return sql`exists (
+    select 1 from app.operator_note note where note.workspace_id = customer.workspace_id
+       and note.retracted_at is null
+       and ${contains(sql`note.body`, query.text)}
   )`;
 }
 

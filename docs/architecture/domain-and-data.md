@@ -533,6 +533,20 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   번호를 남길 업무 이유가 없다. owner만 바꾼다.
 - 전화번호는 하이픈 넣은 canonical 꼴(`010-1234-5678`)로 저장한다. 꼴은 `packages/contracts`의 `PhoneNumberText`가 정한다.
 
+#### 운영자 연락 기록과 다시 연락할 날 (`app.operator_note`, `app.operator_follow_up_change`)
+
+운영자가 고객(워크스페이스)이나 업체와 연락한 줄과, 그때 정한 다음 연락 날의 바뀜 이력이다(#695). 운영자 경로(`OperatorGuard`)만 쓴다.
+
+- **한 줄의 대상은 고객 하나이거나 업체 하나다**(check `one_target`). 고객은 `app.workspace` FK, 업체는 `core.supplier_party`를
+  가리키되 FK를 걸지 않는다 — 운영자 최근 본 업체와 같은 이유이고, 업체 존재는 남기는 문장이 같은 transaction에서 본다.
+- **연락 방법은 `phone`·`message`·`memo` 셋이고 글은 1~1000자다.** 남긴 운영자와 시각을 함께 남긴다.
+- **같은 `request_id`는 한 줄이다**(unique). 느린 망에서 남기기를 다시 보내도 줄이 늘지 않고, 같은 번호를 다른 대상에 쓰면 거절한다.
+- **숨기기는 지우지 않는다.** `retracted_at`·`retracted_by_principal_id`를 함께 채우고(check), 응답은 숨긴 줄의 글을 빼고 시각만 준다.
+- **다시 연락할 날은 바뀜 이력의 마지막 줄이다.** 날을 바꾼 기록만 `app.operator_follow_up_change`에 한 줄(날 또는 null=끝)을 남기고
+  그 기록 번호를 가리킨다. 대상마다 advisory lock을 잡고 현재 날을 읽은 뒤 쓴다. 잡힌 날이 오늘이거나 지났는데 `그대로`면 거절하고,
+  지난 날로 정하는 것도 거절한다(KST 날짜 기준).
+- 고객 목록 검색은 숨기지 않은 고객 연락 기록의 글도 본다.
+
 ### 3.6 Principal과 Workspace identity
 
 인증 제공자의 계정 식별자와 eatbid application identity를 분리한다.

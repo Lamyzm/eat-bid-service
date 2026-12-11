@@ -350,7 +350,19 @@ describe("owner 범위 PostgreSQL 경계", () => {
           has_update: false,
         },
         {
+          sequence_name: "operator_follow_up_change_id_seq",
+          has_usage: false,
+          has_select: false,
+          has_update: false,
+        },
+        {
           sequence_name: "operator_grant_operator_grant_id_seq",
+          has_usage: false,
+          has_select: false,
+          has_update: false,
+        },
+        {
+          sequence_name: "operator_note_operator_note_id_seq",
           has_usage: false,
           has_select: false,
           has_update: false,

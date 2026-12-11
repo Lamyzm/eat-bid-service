@@ -83,11 +83,7 @@ export function SameNumberCell({
       ))}
       {asking ? (
         // 그대로 두기를 앞에 둔다 — 처음 단추와 같은 자리에 빼기가 오면 두 번 누름 한 번으로 빠진다.
-        <span
-          role='group'
-          aria-label={businessLabel}
-          className='inline-flex items-center gap-1'
-        >
+        <span role='group' aria-label={businessLabel} className='inline-flex items-center gap-1'>
           <Button
             ref={keep}
             size='sm'
