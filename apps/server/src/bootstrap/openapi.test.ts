@@ -100,6 +100,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}",
       // 운영자가 정한 사업장 지역의 통째 교체다(#482).
       "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}/eligibility-areas",
+      // 운영자가 고객에게 연락할 번호 하나다(#682). 고객 한 건 응답에 key를 더하면 옛 web이 strict 검증에서 깨져 따로 둔다.
+      "/api/v1/operator/customers/{workspaceId}/contact-phone",
       "/api/v1/operator/customers/{workspaceId}/name",
       // 운영자 시장 자리다(ADR 0071 결정 9). 자리 교체 뒤에도 운영자 전용이라 사장님 응답과 resource를 나눴다.
       // 연장·회수는 상태 변경 명령이라 자리 아래 동사 이름 segment다.
@@ -172,6 +174,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getOperatorBusinessAreas",
         "getOperatorContactSetting",
         "getOperatorCustomer",
+        "getOperatorCustomerContactPhone",
         "getOperatorFirmLedger",
         "getOrganizationAuctionLedger",
         "getValueCheckScore",

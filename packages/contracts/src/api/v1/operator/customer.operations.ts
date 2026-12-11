@@ -1,9 +1,13 @@
-/** @module 책임: v1 운영자 고객 목록·고객 한 명·고객 이름 바꾸기·사업장 빼기 operation의 semantic route와 상태별 schema를 소유한다(#384·#473). */
+/**
+ * @module 책임: v1 운영자 고객 목록·고객 한 명·고객 이름 바꾸기·사업장 빼기·고객이 남긴 연락받을 번호 operation의 semantic route와 상태별
+ * schema를 소유한다(#384·#473·#682).
+ */
 import { z } from "zod";
 
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { phoneNumberTextSchema } from "../../../atoms/phone-number";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
 import { createOperationRegistry, defineOperation, pathParameter } from "../../operation";
 import {
@@ -41,6 +45,14 @@ const operatorCustomerV1ResponseSchema = z.strictObject({
   pass: operatorCustomerPassSummarySchema,
   asOf: instantTextSchema,
 }).meta({ id: "OperatorCustomerV1Response" });
+
+/**
+ * 고객이 `내 계정`에 남긴 연락받을 번호다. 운영자가 자리 확인 결과·입금 안내·이용권 발급을 전화로 알리는 데 쓴다(PDR-0017 결정 5·9).
+ * 고객 한 명 응답에 키를 더하지 않고 따로 둔다 — strict 응답에 키를 더하면 배포 사이의 옛 화면이 새 응답을 거절한다.
+ */
+const operatorCustomerContactPhoneV1ResponseSchema = z.strictObject({
+  phoneNumber: phoneNumberTextSchema.nullable(),
+}).meta({ id: "OperatorCustomerContactPhoneV1Response" });
 
 const workspacePathSchema = z.strictObject({ workspaceId: positiveBigintTextSchema });
 const workspaceBusinessPathSchema = workspacePathSchema.safeExtend({ businessId: positiveBigintTextSchema });
@@ -86,6 +98,22 @@ export const operatorCustomerV1Operations = {
     bodySchema: z.undefined(),
     successResponses: {
       200: { description: "고객 조회 성공", schema: operatorCustomerV1ResponseSchema },
+    },
+    problemResponses: { ...operatorProblems, 404: { description: "고객이 없음", schema: problemDetailsSchema } },
+  }),
+  getOperatorCustomerContactPhone: defineOperation({
+    method: "get",
+    versioning,
+    route: { resource: "operator", segments: ["customers", pathParameter("workspaceId"), "contact-phone"] },
+    operationId: "getOperatorCustomerContactPhone",
+    implementationOwner: "server",
+    summary: "고객이 내 계정에 남긴 연락받을 번호를 조회한다. 남기지 않았으면 null이다.",
+    tags,
+    pathSchema: workspacePathSchema,
+    querySchema: z.undefined(),
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "연락받을 번호 조회 성공", schema: operatorCustomerContactPhoneV1ResponseSchema },
     },
     problemResponses: { ...operatorProblems, 404: { description: "고객이 없음", schema: problemDetailsSchema } },
   }),
@@ -135,9 +163,11 @@ export const operatorCustomerV1Operations = {
 export const operatorCustomerV1OperationRegistry = createOperationRegistry([
   operatorCustomerV1Operations.listOperatorCustomers,
   operatorCustomerV1Operations.getOperatorCustomer,
+  operatorCustomerV1Operations.getOperatorCustomerContactPhone,
   operatorCustomerV1Operations.renameOperatorCustomer,
   operatorCustomerV1Operations.revokeOperatorCustomerBusiness,
 ] as const);
 
 export type OperatorCustomerListV1Response = z.infer<typeof operatorCustomerListV1ResponseSchema>;
 export type OperatorCustomerV1Response = z.infer<typeof operatorCustomerV1ResponseSchema>;
+export type OperatorCustomerContactPhoneV1Response = z.infer<typeof operatorCustomerContactPhoneV1ResponseSchema>;
