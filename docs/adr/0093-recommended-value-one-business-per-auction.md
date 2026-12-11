@@ -1,6 +1,6 @@
 # 0093 — 추천 값은 계정의 사업장 하나에만 내고, 사업장끼리 값을 맞춰 고르지 않는다
 
-- Status: Proposed
+- Status: Deprecated
 - Date: 2026-12-10
 - Superseded-in-part-by: [0118](0118-every-registered-business-gets-its-own-value.md) — 결정 1·3·7을 대체한다(2026-12-11). 값은 등록 사업장
   모두가 받는다.
@@ -21,6 +21,8 @@
 - 관련 작업: #557(이 결정), 제품 결정 [PDR-0014](../product/decisions/0014-one-business-per-auction.md), 기획·명세
   [`multi-business-values.md`](../product/multi-business-values.md)
 - 승인: 아직 없다. 사장님 확인 목록은 #557 issue 댓글로 남긴다.
+- 내림: 2026-12-11. 승인되지 않은 채 [0118](0118-every-registered-business-gets-its-own-value.md)과 전제(계정의 값 받는 사업장 하나)가
+  부딪쳐 내린다. 지금 값 규칙은 [`docs/rules/value.md`](../rules/value.md)에 있다. 결정 2의 넣을 공고 목록 지역은 화면 영역에서 따로 정한다.
 
 ## Context
 

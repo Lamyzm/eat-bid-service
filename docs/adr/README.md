@@ -2,7 +2,7 @@
 id: ADR-INDEX
 status: active
 canonical_for: architecture-decision-record-index
-last_reviewed: 2026-10-07
+last_reviewed: 2026-12-11
 review_trigger: adr-status-vocabulary-or-supersession-rule-change
 ---
 
@@ -10,6 +10,12 @@ review_trigger: adr-status-vocabulary-or-supersession-rule-change
 
 ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바꾸려면 기존 파일을 소급 수정하지
 말고 새 ADR을 작성해 `Supersedes` 관계를 명시한다.
+
+**지금 무엇이 참인지는 이 색인이 아니라 영역별 [지금 규칙](../rules/README.md)이 말한다.** 아래 표의 괄호 속 "…가 대체"는 옛 부분
+대체의 기록이다. [ADR 0120](0120-decision-docs-in-three-layers-and-work-starts-on-board.md)부터는 새로 쓰거나 고친 기록이 부분 대체를
+쓰지 않는다. 옛 기록의 결정 하나라도 뒤집으면 그 기록을 통째로 내리고, 살아남는 규칙은 지금 규칙 한 장에 둔다. 새 ADR은 머리말에
+`- Area:`를 두고 150줄 이하로 쓰며, 그 영역의 지금 규칙을 같은 변경에서 고친다. 번호는 만들기 직전에 `origin/main`과 열린 PR을 다시
+확인한다.
 
 상태는 `Proposed`, `Accepted`, `Deprecated`, `Superseded` 중 하나다.
 
@@ -87,7 +93,7 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0070](0070-concurrent-projection-with-reference-locks.md) | Accepted | 공고 투영과 재처리는 발행 mutex 없이 동시에 돈다 — 발행은 여전히 한 거래로 통째로 반영하고, 함께 쓰는 공유 행(코드값·기관·업체·공고)은 서로 막지 않는 참조 잠금으로만 잠그며, 새 행 경합은 on conflict와 기관 코드 advisory 잠금으로 푼다. 기준정보 투영만 자기들끼리 mutex로 줄을 선다 |
 | [0071](0071-market-seat-and-auction-amount-assignment.md) | Accepted | 추천 금액을 받을 권리는 시장 자리(eaT 참가제한지역 코드 × 품목 코드, 정확 일치)이고 공고 하나는 워크스페이스 한 곳만 받는다 — 우선권 시작일이 이른 자리가 맡아 자리가 살아 있는 한 마감까지 유지하고, 배정을 금액보다 먼저 기록해 실패하면 금액 없이 응답하며, 마감 뒤 확정·정정 줄로 남긴다. 사업자번호와 자리 기간 겹침은 `btree_gist` 제약이 막고, 운영자 잠금은 배정 확인으로 바뀐다 (0062의 "누구에게 보일지는 기능마다" 중 추천 금액을 대체) |
 | [0072](0072-main-item-restriction-as-seat-item.md) | Accepted | eaT `MN_TRMT_LMT_YN`(주요 취급 품목 참가 제한)을 원천 코드로 저장하고, 품목 제한이 없는 공고는 (참가제한지역, "품목 제한 없음") 자리가 받는다 — 제목 짐작과 지역만 배정은 기각, 인증 종류 `CERT_KND_CD`는 저장만 한다 (0071 결정 1·2의 품목 정의와 "품목 없는 공고는 금액 없음"을 대체) |
-| [0073](0073-github-issue-as-work-source.md) | Accepted | 일의 원천을 GitHub issue 하나로 두고 가지 `<type>/<N>-<slug>`·PR `Closes #N`으로 잇는다 — Linear·claim·세션 잠금과 session hook을 삭제하고 한 일에 한 writer는 규칙으로만 지킨다 (0043 전체와 0026 결정 6의 claim 실행 대체) |
+| [0073](0073-github-issue-as-work-source.md) | Superseded | 일의 원천을 GitHub issue 하나로 두고 가지 `<type>/<N>-<slug>`·PR `Closes #N`으로 잇는다 — Linear·claim·세션 잠금과 session hook을 삭제하고 한 일에 한 writer는 규칙으로만 지킨다 (0043 전체와 0026 결정 6의 claim 실행 대체) |
 | [0074](0074-bid-value-shows-base-relative-percent.md) | Accepted | 사장님 화면의 투찰 값은 기초금액 대비 % 하나로 크게 보이고 사정률을 앞세우지 않는다 — 하한율 묶음 머리가 분모를 말하고 원 금액은 주 값이 아니다 (0066 결정 1·2 대체, 계약·서버는 그대로) |
 | [0075](0075-web-work-and-kind-folders-checked-by-import-graph.md) | Accepted | Web 화면 바로 아래는 Next 파일·로더 `load-*.ts`와 밑줄 종류 폴더(`_components`·`_hooks`·`_remotes`·`_utils`)만, 일 폴더 `_<일>/`·entity·capability 안은 종류 폴더 한 겹이고 이름이 종류를 고른다 — 다른 화면 사사 파일·ADR 0023 층 방향·entity 사이 import·일 폴더와 조각 순환을 `lint:web-boundaries`가 막고 옛 위반은 줄어들기만 하는 기준 목록에 싣는다 (0044의 segment 안 배치·결정 5와 0042의 "ledger 없음"을 이 규칙에 한해 대체) |
 | [0076](0076-learned-pick-as-recommended-amount-engine.md) | Accepted | 학습 모형(K2)이 고른 하한 90% 공고별 값을 "학습 맞춤"으로 낸다 — dataplane이 매달 학습·매일 저녁 계산해 mart(모형·값 build)에 두고, 서버는 값이 없거나 공고 입력이 바뀌면 이번 달 맞춤으로 물러서며 그 사실을 응답·장부에 남긴다. 계산 대상은 (워크스페이스, 업체) 스위치가 켜진 업체뿐(워크스페이스마다 하나, dataplane이 app 스위치 표 하나를 읽음), torch는 `learn` 이미지 꼴에만 |
@@ -103,7 +109,7 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0090](0090-value-models-behind-one-port.md) | Accepted | 값 모델(B0·K2, 연구 판정 통과분만)을 서버 port 하나·dataplane 계약 하나 뒤에 두고 업체 예외 지정(없으면 늘 하나 살아 있는 전국 기본 줄 — 우리 추천, 지금 `k2`)으로 고르며, 이용권 승인과 값 방법을 떼어 스위치 없이 이용권만으로 값이 나오게 한다(2026-12-10 개정) — 켜진 업체의 앞으로 오는 공고(직전 석 달에 넣은 참가제한지역)에 모든 모델 값을 누적 그림자 기록(mart, 회수 안 함)하고, 이미 보인 값은 장부 첫 줄로 마감까지 고정하며, 성적은 모델 버전·출처(재생/앞으로 기록) 단위로 내고, 다른 모델이 앞으로 기록에서 95% 운 구간 밖으로 두 달 연속 앞서면 검증 화면이 알리고 사장님 승인으로 다음 달 1일부터 최소 3개월 바꾼다 (0076 결정 3·6·12 대체) |
 | [0091](0091-migrations-retry-locks-and-release-automatically.md) | Accepted | migration Job은 잠금을 못 얻으면(55P03) 되감고 30초 쉰 뒤 처음부터 다시 한다 — 시도당 `lock_timeout` 2초, 마감 55분·120회, Job 시한 65분. 마이그레이션이 든 병합도 자동 릴리스하되 지우기·이름·타입 바꾸기·행 고치기·큰 표 훑기·판정 불가 문장은 `migration-safety.mjs`가 결정적으로 사람에게 넘기고, 마이그레이션 릴리스의 배포 후 확인 마감은 85분, 평일 수집 회피는 없앤다 (0081 결정 1의 "마이그레이션이면 보류" 대체) |
 | [0092](0092-collection-expectations-in-one-ingest-table.md) | Accepted | 수집 기대값(주기·최소 건수·실제 수집 신선도·판정 창)은 `ingest.collection_source` 한 표가 규칙 버전·근거와 함께 소유하고 마이그레이션 시드로만 바뀐다. 감시 평가기가 판정하고 관제 화면은 같은 행·`ingest.run`·위반 원장을 읽기만 한다. 서버 읽기 권한은 readiness를 넓힌 서버와 같은 릴리스에 연다 |
-| [0093](0093-recommended-value-one-business-per-auction.md) | Proposed | 추천 값은 계정의 사업장 하나(지금의 학습 업체, `learned_pick_value_target` view)만 받고 나머지는 `no-pass`(이용권 계정이면 입금 안내 없음). 넣을 공고 목록은 받는 사업장 지역, 시장은 받는 업체 하나, 모든 장수와 근거는 한 장(두 장·예비·규칙 순위별 사업장 값·집 안 조율 값·집 단위 아침 갱신 제거), 방법 version 셋 올림, 장부 업체 열 채움, 소비자 없는 `getMyBidReview` 삭제. 운영자 상태 하나·/work 카드 판정. 공고마다 받는 사업장 고르기·계정 묶음은 변호사 의견 뒤로 (0067 결정 3 일부, 0068 결정 5, 0076 Context·결정 6 일부, 0089 결정 1·4·7 일부, 0090 결정 5 일부 대체 예정) |
+| [0093](0093-recommended-value-one-business-per-auction.md) | Deprecated | 추천 값은 계정의 사업장 하나(지금의 학습 업체, `learned_pick_value_target` view)만 받고 나머지는 `no-pass`(이용권 계정이면 입금 안내 없음). 넣을 공고 목록은 받는 사업장 지역, 시장은 받는 업체 하나, 모든 장수와 근거는 한 장(두 장·예비·규칙 순위별 사업장 값·집 안 조율 값·집 단위 아침 갱신 제거), 방법 version 셋 올림, 장부 업체 열 채움, 소비자 없는 `getMyBidReview` 삭제. 운영자 상태 하나·/work 카드 판정. 공고마다 받는 사업장 고르기·계정 묶음은 변호사 의견 뒤로 (0067 결정 3 일부, 0068 결정 5, 0076 Context·결정 6 일부, 0089 결정 1·4·7 일부, 0090 결정 5 일부 대체 예정) |
 | [0094](0094-operator-tasks-derived-and-operator-records-append-only.md) | Proposed | 운영 할 일 다섯 종류는 저장하지 않고 읽을 때 사실에서 만든다 — 연락 기록·다시 연락할 날·영업 안 함은 추가 전용, 업체 전화번호는 지울 수 있는 현재값, 지역당 한 고객은 두 사업장의 공고 집합이 겹치는 수로 잰다. 범용 감사 표·지역 담당 표는 두지 않는다 |
 | [0095](0095-billing-ledger-separate-from-pass.md) | Proposed | 청구는 이용권과 다른 장부다 — 계정마다 기간 있는 요금 약정(성과형·월 고정·0건 달 면제). 성과형 대상은 마감 시각에 계정에 등록된 사업장이 이용권 기간에 마감한 하한율 90% 공고(최신 개정본)의 낙찰 전부이고, 값을 그대로 넣었는지·열어 봤는지는 보지 않으며 장부 없는 줄은 운영자 확인 표시만 붙는다. 청구 달은 마감 달, 한 회차는 모든 계정을 통틀어 한 번(`auction_attempt_id`). 청구서는 기준 관측·계산 버전·근거 줄을 남기는 스냅샷이고 세금계산서 뒤에는 수정세금계산서와 다음 청구 감액으로 고친다. 운영자가 누를 때 만들고(예약 작업 없음), 1단계 계좌이체·홈택스 → 2단계 포트원 가상계좌·팝빌, 카드 없음. 성과형 이용권은 사유 `계약`으로 12개월 (0089 결정 2 사유 목록에 `계약` 추가) |
 | [0096](0096-readiness-from-existing-facts-and-public-help.md) | Accepted | 처음 쓰는 길의 준비 상태(사업장 수·이용권·첫 eaT 관측)는 새 고객 조회 operation 하나가 기존 사실(`app.account_pass`, `app.business_eat_observation`)에서 읽는다 — 새 표·확장 연결 명령은 만들지 않고 기존 strict 응답에 key를 더하지 않는다. 도움말은 web이 소유하는 공개 `/help` 하나이고 문의는 공개 사업자 정보에서 읽으며, 상태 사전 표지마다 `help` anchor를 둔다. 확장은 첫 설치 때만 패널 여는 글을 연다. 배포는 서버 → 웹 → 확장 |
@@ -121,6 +127,7 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0116](0116-seat-taken-with-pass-and-scopes-values.md) | Proposed | 자리는 이용권 발급·연장·취소·해지 command와 같은 transaction에서 쓰고, 찬 자리 판정은 겹침 금지 제약(`market_seat_no_overlap`)이 한다 — 서버가 주인을 미리 읽어 200 union `seat-taken`으로 거절, 경합이면 이용권 줄까지 되돌린다. 값은 이용권이 살아 있고 그 공고에 내 자리가 걸릴 때만 낸다(주인 둘이면 먼저 잡은 쪽, 품목 미확인은 fail-closed, 서버 `businessValueFor`에서 판정). 새 자리 상태는 `active`만, 옛 운영자 자리 API 다섯을 걷고 자리 지도·업체 자리 후보 읽기 둘(mart 파생물)을 더한다. 쓰기·읽기 먼저, 값 문은 자리를 잡은 뒤 배포 (0089 결정 1과 결정 3의 자리 표 부분 대체) |
 | [0117](0117-small-observation-dot-charts-stay-inline-svg.md) | Accepted | 점마다 키보드 초점이 가고 확대·이동이 없는 관측 점그림(학교 산점도, 공고 상세 명단 점)은 ECharts 없이 우리가 그린다 — 0058 결정 1을 이 그림에 한해 대체. 가르는 것은 확대·이동이 필요한가이고 점 수는 재야 할 신호다. Tab 정지는 그림 하나에 하나(roving), 글자는 SVG 밖 HTML 먼저. 시간 추이·분포 그림은 계속 0058. 쓰지 않는 `echarts`는 #728에서 지운다 |
 | [0118](0118-every-registered-business-gets-its-own-value.md) | Accepted | 이용권 계정이 등록한 사업장은 모두 자기 업체의 값(K2 → 그 업체 혼자의 B0 → 전국 규칙 1순위)을 받는다 — 같은 사업장의 같은 공고 값은 어느 계정에서 봐도 같고, 계정을 넘어 빼거나 값 받는 업체 하나를 고르지 않는다. 집 안 조율·등록 순서 자리·지정 판정을 걷고, 계산 대상 view는 업체로 이어진 등록 사업장 전부, 성적 장부 몫은 이용권 기간 하나, 운영자 `learned`는 업체 연결 여부다. 겹침은 0089 결정 5의 중복 투찰 측정으로 센다 (0089 결정 4, 0076 결정 6 일부, 0090 결정 10의 지정 부분, 0093 결정 1·3·7 대체) |
+| [0120](0120-decision-docs-in-three-layers-and-work-starts-on-board.md) | Accepted | 결정 문서는 세 층 — 사장님 결정 장부(`docs/product/owner-decisions.md`) > 영역별 지금 규칙 한 장(`docs/rules/`) > ADR·PDR(왜의 역사). 새로 쓰거나 고친 기록은 부분 대체를 쓰지 않고 통째로 내리며, 새 ADR은 영역·150줄 이하·그 영역 지금 규칙 동반 변경. 숫자·시각은 코드 위치로, 결정 문서는 코드와 섞지 않는다. 일은 `pnpm work:start`로 issue·보드·가지를 함께 만들고 pre-commit(가지 이름)·CI `issue-link`가 막는다 (0073 전체 대체) |
 
 ## 새 ADR 형식
 
@@ -129,7 +136,8 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 
 - Status: Proposed
 - Date: YYYY-MM-DD
-- Supersedes: 없음
+- Area: 값 | 이용권 | 수집 | 화면 | 운영 | 작업 방식
+- Supersedes: 없음 (또는 통째로 대체하는 번호 하나)
 
 ## Context
 ## Decision
