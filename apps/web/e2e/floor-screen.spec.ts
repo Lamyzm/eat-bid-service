@@ -1,6 +1,6 @@
 /**
  * @module 책임: 심화 분석(#313)이 PC 폭에서 첫 화면에 머리 숫자 넷과 달별 투찰률 그래프를 그리고 문서를 밀지 않는지, 지역·기간 고르개가
- * 주소에 남는지, 업체 표가 비율을 `N건 중 M건`으로 적는지 검사한다. 조회는 fixture 서버가 묻는 창의 달마다 합성 공고로 응답한다.
+ * 주소에 남는지, 업체 표가 비율을 `N건 중 M건`으로 적는지, 구간이 많은 분포가 문서를 밀지 않는지 검사한다. 조회는 fixture 서버가 묻는 창의 달마다 합성 공고로 응답한다.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -28,6 +28,40 @@ for (const width of [1366, 1920]) {
     await expect(page.locator('[data-slot="rate-chart"]')).toBeVisible();
     await expect(cells.nth(3)).toBeInViewport();
     expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+  });
+}
+
+// 운영 양산시 낙찰 값 분포가 0.1%p 구간 106개라 눈금 글자의 최소 폭이 판을 밀어 1910폭 문서가 3592px로 늘었다(#822).
+for (const width of [1366, 1920]) {
+  test(`${width}폭에서 0.1%p 구간이 백 개를 넘는 분포도 문서를 옆으로 밀지 않고 눈금을 정수 %에만 둔다`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 768 });
+    await page.goto('/floor?area=189');
+    const winning = page.locator('[data-slot="analysis-winning"]');
+    await expect(winning).toBeVisible();
+    await page.locator('[data-slot="analysis-floor"] summary').click();
+    const bars = winning.locator('ol').first().locator('li');
+    expect(await bars.count()).toBeGreaterThan(100);
+    expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+    const box = await winning.boundingBox();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    const ticks = (await winning.locator('ol').nth(1).locator('li').allTextContents()).filter(
+      (tick) => tick !== ''
+    );
+    expect(ticks).toEqual([
+      '89.0',
+      '90.0',
+      '91.0',
+      '92.0',
+      '93.0',
+      '94.0',
+      '95.0',
+      '96.0',
+      '97.0',
+      '98.0',
+      '99.0'
+    ]);
   });
 }
 
