@@ -138,6 +138,13 @@ class _기록애플리케이션:
         self.calls.append(("build-history-marts", None))
         return ()
 
+    def build_firm_marts(self, args: Namespace) -> tuple[MartBuildResult, ...]:
+        # 업체 조회 mart 예약도 release에 매이지 않는다. 입력은 명령이 원장에서 고른다(ADR 0099 결정 3).
+        if self.error is not None:
+            raise self.error
+        self.calls.append(("build-firm-marts", None))
+        return ()
+
     def reap_marts(self, args: Namespace) -> ReapReport:
         # 회수도 release에 매이지 않는다(EAT-254).
         if self.error is not None:
@@ -249,6 +256,8 @@ RELEASE_FREE_COMMANDS = frozenset(
         "reap-marts",
         # 과거 기록 mart 예약은 원장의 최신 발행을 입력으로 스스로 고른다(ADR 0060).
         "build-history-marts",
+        # 업체 조회 mart 예약도 원장의 최신 발행을 스스로 고른다(ADR 0099 결정 3).
+        "build-firm-marts",
         "next-replay-target",
         # 멎은 run 하나를 식별자로 닫는다. release가 이미 봉인된 뒤라 release에 매이지 않는다(EAT-234).
         "close-stalled-run",
@@ -276,7 +285,7 @@ def _명령(command: str) -> list[str]:
         return [command, "--floor-date", "20250901", "--as-of", "2026-09-01T00:06:00Z"]
     if command == "reap-marts":
         return [command, "--as-of", "2026-09-01T00:06:00Z"]
-    if command == "build-history-marts":
+    if command in {"build-history-marts", "build-firm-marts"}:
         return [
             command,
             "--build-sha",
@@ -1185,6 +1194,20 @@ def test_과거_기록_mart_예약은_새_발행이_없으면_빈_mart_목록을
     assert json.loads(capsys.readouterr().out) == {"marts": []}
     assert (tmp_path / "history" / "marts").read_text(encoding="utf-8") == "[]"
     assert application.calls == [("build-history-marts", None)]
+
+
+def test_업체_조회_mart_예약은_새_발행이_없으면_빈_mart_목록을_결과로_남긴다(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """밤 한 번 회차가 할 일이 없어도 성공이다. 과거 기록 예약과 같은 결과 꼴이라 workflow status에서 "안 만들었다"가 읽힌다."""
+    application = _기록애플리케이션()
+    argv = _명령("build-firm-marts") + ["--result-dir", str(tmp_path / "firm")]
+
+    assert main(argv, application_factory=lambda _: application, settings=_설정()) == 0
+
+    assert json.loads(capsys.readouterr().out) == {"marts": []}
+    assert (tmp_path / "firm" / "marts").read_text(encoding="utf-8") == "[]"
+    assert application.calls == [("build-firm-marts", None)]
 
 
 RELEASE_COMMIT = "9c9ff63f479d03f0fbfcc036954e8470b182bb61"

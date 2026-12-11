@@ -23,6 +23,8 @@ _BUILD_SIDE_DELETES: tuple[str, ...] = (
     "delete from mart.build_coverage where build_id = %s",
     "delete from mart.build_exclusion_month where build_id = %s",
     "delete from mart.build_stale_auction where build_id = %s",
+    # 업체 이력의 품목 다리다. 이력 줄에 FK cascade로 매달지 못해 build 단위로 지운다(`postgres_repository.py`와 같은 목록).
+    "delete from mart.firm_round_item where build_id = %s",
 )
 
 
@@ -46,6 +48,8 @@ REAP_TARGETS: tuple[ReapTarget, ...] = (
     ),
     ReapTarget(mart_name="open_auction_snapshot", table="open_auction_snapshot"),
     ReapTarget(mart_name="learned_pick_value", table="learned_pick_value"),
+    ReapTarget(mart_name="firm_round_entry", table="firm_round_entry"),
+    ReapTarget(mart_name="firm_directory", table="firm_directory"),
 )
 
 # 회수 시한이 지났고 아직 회수되지 않은 superseded build다. `for update`를 잡지 않는 이유는 superseded는

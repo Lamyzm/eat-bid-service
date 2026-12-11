@@ -326,10 +326,26 @@ EXPECTATIONS: tuple[Expectation, ...] = (
                          where r.build_id > p.build_id order by r.build_id limit 1)
                   from oas p where p.build_id is not null
               ),
+              fre as (
+                (select build_id from mart.firm_round_entry order by build_id limit 1)
+                union all
+                select (select r.build_id from mart.firm_round_entry r
+                         where r.build_id > p.build_id order by r.build_id limit 1)
+                  from fre p where p.build_id is not null
+              ),
+              fdi as (
+                (select build_id from mart.firm_directory order by build_id limit 1)
+                union all
+                select (select r.build_id from mart.firm_directory r
+                         where r.build_id > p.build_id order by r.build_id limit 1)
+                  from fdi p where p.build_id is not null
+              ),
               present as (
                 select build_id from ors where build_id is not null
                 union select build_id from wrd where build_id is not null
                 union select build_id from oas where build_id is not null
+                union select build_id from fre where build_id is not null
+                union select build_id from fdi where build_id is not null
               )
             select b.mart_name, count(*) as builds,
                    min(b.retain_until) as oldest_retain_until

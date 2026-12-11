@@ -146,6 +146,7 @@ def build_parser(command_names: Iterable[str]) -> argparse.ArgumentParser:
             "scan-contract",
             "reap-marts",
             "build-history-marts",
+            "build-firm-marts",
             "next-replay-target",
             "close-stalled-run",
             "learned-pick-values",
@@ -323,6 +324,15 @@ def build_parser(command_names: Iterable[str]) -> argparse.ArgumentParser:
     history_marts.add_argument("--as-of", required=True, type=aware_datetime)
     history_marts.add_argument("--region-scheme", default=DEFAULT_REGION_SCHEME)
     history_marts.add_argument("--result-dir", type=Path, default=None)
+
+    # 예약 entrypoint다(ADR 0099 결정 3). 과거 기록 예약과 같은 이유로 입력 release·발행을 인자로 받지 않는다.
+    firm_marts = commands["build-firm-marts"]
+    firm_marts.add_argument("--build-sha", required=True, type=build_sha)
+    firm_marts.add_argument("--parser-version", required=True)
+    firm_marts.add_argument("--calc-version", required=True)
+    firm_marts.add_argument("--built-at", required=True, type=aware_datetime)
+    firm_marts.add_argument("--as-of", required=True, type=aware_datetime)
+    firm_marts.add_argument("--result-dir", type=Path, default=None)
 
     # 예약 entrypoint다(ADR 0076 결정 4). 입력 발행·모형·켜진 업체는 원장·스위치에서 명령이 고르므로 인자로 받지 않는다.
     # `--as-of`가 "마감 전"의 기준 시각이다.

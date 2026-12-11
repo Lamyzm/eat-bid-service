@@ -12,7 +12,6 @@ from __future__ import annotations
 from typing import Any
 
 from eatbid.mart.item_bridge import fill_item_bridge
-from eatbid.mart.latest_revision import latest_revision_order
 from eatbid.mart.models import MartBuildPlan
 from eatbid.mart.plausibility import (
     COMPARABLE_PLANNED_TO_BASE_MAX,
@@ -21,9 +20,10 @@ from eatbid.mart.plausibility import (
     OPENING_GAP_QUARANTINE_REASON,
 )
 from eatbid.mart.region_axis import REGION_TRANSLATION_CTE
+from eatbid.mart.round_award import LATEST_AWARD_JOIN, LATEST_REVISION_CTE
 
-# 한 attempt의 "최신 revision"은 `auction_revision_id` 최대값이다. 관측 시각으로 고르지 않는 이유는
-# 같은 raw의 replay가 시각을 되돌릴 수 있기 때문이고, revision id는 identity라 append 순서로 단조롭다.
+# 한 attempt의 "최신 revision"과 그 낙찰 판정은 업체 이력 mart와 같은 조각(`round_award.py`)으로 고른다. 고르는 규칙은
+# 관측 번호 순이다(ADR 0065, `latest_revision.py`) — 예전 주석이 말하던 `auction_revision_id` 최대는 그 결정으로 대체됐다.
 #
 # revision이 0개인 attempt는 행을 만들지 않는다. 관계로만 알려진 공고를 회차로 발표하면 안 된다.
 # 공고 시각이나 기초금액을 관측하지 못한 revision도 제외한다 — 화면의 회차 표는 그 둘을 요구하고,
@@ -53,21 +53,7 @@ insert into mart.org_round_summary (
   quarantine_reason
 )
 with {REGION_TRANSLATION_CTE.strip()},
-latest as (
-  select distinct on (revision.auction_attempt_id)
-         revision.auction_revision_id,
-         revision.auction_attempt_id,
-         revision.announced_at,
-         revision.opened_at,
-         revision.floor_rate,
-         revision.base_amount,
-         revision.planned_amount,
-         revision.currency,
-         revision.source_category_label,
-         revision.lineage_observed
-    from core.auction_revision as revision
-   order by revision.auction_attempt_id, {latest_revision_order("revision")}
-),
+{LATEST_REVISION_CTE.strip()},
 roster as (
   select latest.auction_revision_id,
          count(*) as list_count,
@@ -155,8 +141,7 @@ join core.auction_organization as purchaser
   on purchaser.auction_revision_id = latest.auction_revision_id
  and purchaser.role = 'purchaser'
 left join roster on roster.auction_revision_id = latest.auction_revision_id
-left join core.award_decision as award
-  on award.auction_revision_id = latest.auction_revision_id
+{LATEST_AWARD_JOIN.strip()}
 left join core.auction_revision_code_value as award_method
   on award_method.auction_revision_id = latest.auction_revision_id
  and award_method.role = 'award_method'

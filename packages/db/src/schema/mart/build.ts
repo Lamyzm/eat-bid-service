@@ -20,6 +20,9 @@ export const martNames = [
   "learned_pick_value",
   // 확인 대상 업체의 재생 성적이다. build마다 앞 활성 build의 다른 대상 줄을 옮기고 한 대상만 새로 계산한다(ADR 0090 결정 8).
   "value_model_score",
+  // 업체 조회의 이력과 업체 목록이다. 과거 기록 예약이 아니라 밤 한 번 `firm-marts` 예약이 만든다(ADR 0099 결정 3).
+  "firm_round_entry",
+  "firm_directory",
 ] as const;
 
 export const martBuildStatuses = ["building", "verified", "active", "superseded", "failed"] as const;
@@ -77,7 +80,7 @@ export const martBuild = martSchema.table(
     check(
       "mart_build_name_allowed",
       sql`${table.martName} in ('org_round_summary', 'win_rate_distribution_monthly', 'open_auction_snapshot',
-        'learned_pick_model', 'learned_pick_value', 'value_model_score')`,
+        'learned_pick_model', 'learned_pick_value', 'value_model_score', 'firm_round_entry', 'firm_directory')`,
     ),
     check(
       "mart_build_status_allowed",

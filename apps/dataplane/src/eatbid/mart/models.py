@@ -14,7 +14,11 @@ from uuid import UUID
 from eatbid.source.eat.code_schemes import AUCTION_LOCATION_SIGUNGU
 
 MartName = Literal[
-    "org_round_summary", "win_rate_distribution_monthly", "open_auction_snapshot"
+    "org_round_summary",
+    "win_rate_distribution_monthly",
+    "open_auction_snapshot",
+    "firm_round_entry",
+    "firm_directory",
 ]
 
 MART_NAMES: tuple[MartName, ...] = get_args(MartName)
