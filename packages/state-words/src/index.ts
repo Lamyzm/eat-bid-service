@@ -17,6 +17,7 @@ export {
   type CustomerStateEntry,
   type CustomerStateFacts,
 } from "./customer-states.js";
+export { HELP_GUIDE_ANCHORS, type HelpGuideAnchor } from "./entry.js";
 export type {
   HelpAnchor,
   StateAction,
