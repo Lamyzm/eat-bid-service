@@ -1,5 +1,6 @@
 /**
  * @module 책임: 0.1%p 구간마다 공고 수를 막대와 표로 그린다. 낙찰 값 분포는 펼쳐 두고 하한선 분포는 접어 둔다 — 같은 부품을 두 쓰임이 쓴다.
+ * 막대 줄은 판 폭 안에서만 나뉜다(`min-w-0`) — 구간이 백 개를 넘어도 칸 글자의 최소 폭이 판을 밀어 화면이 옆으로 늘지 않게 한다(#822).
  */
 import { formatCount } from '@/shared/lib/number-format';
 
@@ -13,12 +14,18 @@ function Bars({ spread, label }: { readonly spread: Spread; readonly label: stri
     <>
       <ol
         aria-hidden
-        className='flex items-end gap-1 border-b border-ink-3'
+        className='flex min-w-0 items-end gap-1 border-b border-ink-3'
         style={{ height: `${PLOT_HEIGHT + 24}px` }}
       >
         {spread.bins.map((bin) => (
-          <li key={bin.key} className='grid min-w-0 flex-1 justify-items-center gap-1'>
-            <span className='text-label font-bold tabular-nums'>{bin.count}</span>
+          <li
+            key={bin.key}
+            title={spread.dense ? `${bin.range} ${formatCount(bin.count)}` : undefined}
+            className='grid min-w-0 flex-1 justify-items-center gap-1'
+          >
+            {spread.dense ? null : (
+              <span className='text-label font-bold tabular-nums'>{bin.count}</span>
+            )}
             <span
               className='block w-full max-w-10 rounded-t-sm bg-brand'
               style={{
@@ -28,13 +35,13 @@ function Bars({ spread, label }: { readonly spread: Spread; readonly label: stri
           </li>
         ))}
       </ol>
-      <ol aria-hidden className='flex gap-1'>
+      <ol aria-hidden className='flex min-w-0 gap-1'>
         {spread.bins.map((bin) => (
           <li
             key={bin.key}
-            className='min-w-0 flex-1 text-center text-label text-ink-2 tabular-nums'
+            className='min-w-0 flex-1 text-center text-label whitespace-nowrap text-ink-2 tabular-nums'
           >
-            {bin.range.split('~')[0]}
+            {bin.tick}
           </li>
         ))}
       </ol>
