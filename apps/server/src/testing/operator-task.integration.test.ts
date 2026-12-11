@@ -60,7 +60,7 @@ describe("운영 할 일 PostgreSQL 판정", () => {
       await register(revokedOnly, unobservedBusinessNumber, "2026-12-10T00:00:00Z", true);
       const dismissed = await customer(null);
       await register(dismissed, unobservedBusinessNumber, "2026-12-07T00:00:00Z");
-      await api.unsafe(`update app.workspace set new_customer_dismissed_at = '2026-12-09T00:00:00Z' where workspace_id = ${dismissed}`);
+      await api.unsafe(`update app.workspace set new_customer_dismissed_at = '2026-12-09T00:00:00Z', new_customer_dismissed_by_principal_id = ${actor} where workspace_id = ${dismissed}`);
 
       // 만료일은 끝의 KST 날 − 1이다. 12-16 00:00 KST 끝은 만료일 12-15이고 오늘(12-11)부터 7일 안이다.
       const expiring = await customer("부산 사하식품");
