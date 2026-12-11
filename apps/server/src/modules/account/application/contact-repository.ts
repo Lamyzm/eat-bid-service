@@ -41,6 +41,11 @@ export interface ContactRepository {
   readOperatorContact(): Promise<OperatorContactSettingRecord>;
   replaceOperatorContact(input: ReplaceOperatorContactInput): Promise<OperatorContactSettingRecord>;
   readWorkspaceContactPhone(workspaceId: bigint): Promise<string | null>;
+  /**
+   * 운영자가 고객 한 명의 연락받을 번호를 읽는다(#682). 고객이 없으면 `null`, 고객은 있는데 번호를 남기지 않았으면 `phoneNumber: null`이다 —
+   * 둘을 가르지 않으면 없는 고객 주소가 404가 아니라 "번호 없음"으로 보인다.
+   */
+  readCustomerContactPhone(workspaceId: bigint): Promise<{ readonly phoneNumber: string | null } | null>;
   replaceWorkspaceContactPhone(input: ReplaceWorkspaceContactPhoneInput): Promise<string | null>;
 }
 
