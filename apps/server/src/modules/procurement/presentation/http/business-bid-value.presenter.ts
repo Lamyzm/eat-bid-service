@@ -32,13 +32,12 @@ export function businessValueWire(value: BusinessValueRecord): BusinessValueWire
 }
 
 /**
- * 옛 확장이 아는 학습 칸으로 옮긴다. 학습 업체 칸은 그 칸 그대로, 집 안 조율 값은 지금까지처럼 학습 값이 없어 물러선 칸으로 싣는다.
- * 전국 규칙 값은 옛 칸에 그 방법을 말할 자리가 없어 값 없음(null)으로 낸다 — 방법을 거짓으로 적느니 새 확장에서 보이게 한다.
+ * 옛 확장이 아는 학습 칸으로 옮긴다. 업체 칸(학습 값이든 그 업체 혼자의 맞춤이든)은 그 칸 그대로다. 전국 규칙 값은 옛 칸에 그 방법을
+ * 말할 자리가 없어 값 없음(null)으로 낸다 — 방법을 거짓으로 적느니 새 확장에서 보이게 한다.
  */
 function legacyCellOf(value: Extract<BusinessValueRecord, { kind: "value" }>): BidBoardLearnedFirmCellWire | null {
   switch (value.source.kind) {
     case "learned-firm": return learnedFirmCellWire(value.source.firm);
-    case "household": return { state: "fallback", fallbackReason: "no-value", position: learnedPositionWire(value.position) };
     case "rule": return null;
   }
 }

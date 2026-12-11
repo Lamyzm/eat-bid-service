@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from eatbid.mart.latest_revision import latest_revision_order
 from eatbid.mart.models import MartBuildPlan
 
 # 검색 결과와 머리의 "최근 12달" 숫자 창이다. 업체 상세 기본 기간과 같다. 창은 이력 build의 `as_of`에서 거꾸로 센다 — 목록과 이력이
@@ -22,7 +23,7 @@ MAIN_AREA_MINIMUM_SHARE = 0.9
 
 # 시도 전체 코드는 `앞 두 자리 + 000`이다. 이것은 eaT 참가제한지역 체계 하나의 소스 형식 사실이고(eligibility-area-sql.ts, ADR 0106)
 # 다른 체계로 옮겨 쓰지 않는다. 시도 전체 공고는 시군구를 가려 주지 않아 분모에서 뺀다(map-design §3.4, 1차 측정의 부풀림).
-FIRM_DIRECTORY_FILL_SQL = """
+FIRM_DIRECTORY_FILL_SQL = f"""
 insert into mart.firm_directory (
   build_id, supplier_party_id, entry_build_id, latest_label, last_opened_at,
   previous_label, previous_label_last_opened_at, main_area_code_value_id, main_area_basis_count,
@@ -124,8 +125,7 @@ left join lateral (
     from core.bid_submission as submission
    where submission.supplier_party_id = party.supplier_party_id
      and submission.opened_at is not null
-   order by submission.opened_at desc, submission.observation_id desc, submission.auction_revision_id desc,
-            submission.roster_ordinal
+   order by submission.opened_at desc, {latest_revision_order("submission")}, submission.roster_ordinal
    limit 1
 ) as last_bid on true
 -- 지금 상호는 상호가 적힌 가장 최근 줄이다. 마지막 투찰 줄의 상호 칸이 비었다고 이름을 잃으면 그 업체를 이름으로 찾지 못한다.
@@ -135,8 +135,7 @@ left join lateral (
    where submission.supplier_party_id = party.supplier_party_id
      and submission.opened_at is not null
      and nullif(btrim(submission.supplier_label), '') is not null
-   order by submission.opened_at desc, submission.observation_id desc, submission.auction_revision_id desc,
-            submission.roster_ordinal
+   order by submission.opened_at desc, {latest_revision_order("submission")}, submission.roster_ordinal
    limit 1
 ) as last_label on true
 left join lateral (

@@ -19,7 +19,6 @@ import {
 import { positionBaseRelativeRate } from "../domain/bid-position-rule";
 import { KST_TIME_ZONE, kstMonthFirstDayText, kstMonthOf, kstMonthSpan, shiftKstMonth, type KstMonth } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE, learnedPickVersion } from "../domain/learned-pick-table";
-import { learnedFirmAt, type LedgerAccountFirms } from "../domain/learned-firm-history";
 import { multipleText } from "../domain/market-position-pick";
 import type { AccountPassPeriod, AuctionLedgerFactRecord } from "./auction-ledger-reader";
 import type { LearnedPickLookup, LearnedPickModelRecord } from "./learned-pick-reader";
@@ -132,7 +131,8 @@ function valueOf(rate: string | null, fact: LedgerAmounts): LedgerValue | null {
   return relative === null ? null : { rate: relative, amount: ledgerAmount(fact.baseAmount, relative) };
 }
 
-function sameRate(left: string, right: string): boolean {
+/** 투찰률 둘이 같은 값인가. 소수 셋째 자리까지 정수로 맞춰 견준다 — 문자열 꼴(`90.5`·`90.500`)이 달라도 같은 값이다. */
+export function sameRate(left: string, right: string): boolean {
   return scaled(left, 3) === scaled(right, 3);
 }
 
@@ -204,53 +204,33 @@ function monthStart(month: KstMonth): Temporal.Instant {
 }
 
 /**
- * 장부의 eatbid 칸은 "이 계정이 이 줄의 공고에서 이 업체에 학습 맞춤 값을 받았나"다(ADR 0090 결정 10 조각 A). 둘 다 맞아야 안이다.
- * - 이용권은 개찰 KST 달 단위다. 그 달 어느 순간이라도 이용권이 있었으면 그 달 공고는 안일 수 있다. 시작 시각으로 공고 하나하나를
- *   자르면 같은 달 성적이 시작 날짜에 따라 반쪽이 되어 달끼리 견줄 수 없다.
- * - 장부 줄이 찍힌 시각(개찰 시각)에 이 업체가 계정의 값 받는 업체였다(`learnedFirmAt`, 그 시각의 지정 이력으로 오늘 값 판정과 같은
- *   `learnedFirmOf`). 개찰 시각이 그 달의 이용권 기간 밖이면 기간 안의 가장 가까운 시각으로 본다. 집 안의 나머지 사업장은 조율 B0를 받으므로, 이용권만 보고 안으로 세면 다른 계정에서 계산된 학습 값으로 이 계정
- *   성적을 부풀린다. 지금의 값 받는 업체 하나로 지난 줄을 가르지 않는다 — 운영자가 지정을 바꾸는 순간 지난 장부가 뒤집힌다.
- * 옛 업체별 스위치(`app.learned_pick_enablement`)는 보지 않는다. 값은 이용권만으로 나가므로(ADR 0089 결정 3) 스위치 줄이 없는 새
- * 계정이 장부에서 빠지면 안 된다.
+ * 장부의 eatbid 칸은 "이 계정이 이 줄의 공고에서 이 사업장에 값을 받았나"다. 계정이 등록한 사업장은 모두 값을 받으므로(#827) 판정은
+ * 이용권 하나다. 장부 줄은 이미 이 계정이 등록한 사업장의 것뿐이다.
+ * - 이용권은 개찰 KST 달 단위다. 그 달 어느 순간이라도 이용권이 있었으면 그 달 공고는 안이다. 시작 시각으로 공고 하나하나를 자르면
+ *   같은 달 성적이 시작 날짜에 따라 반쪽이 되어 달끼리 견줄 수 없다.
+ * 옛 업체별 스위치(`app.learned_pick_enablement`)와 값 받는 업체 지정은 보지 않는다. 같은 업체가 다른 계정에 있어도 그 업체의 학습 값은
+ * 계정과 무관하게 같은 값이라, 그 값을 이 계정 장부에 싣는 것이 이 계정이 받은 값 그대로다.
  */
-export function insidePass(
-  periods: readonly AccountPassPeriod[],
-  account: LedgerAccountFirms,
-  supplierPartyId: bigint,
-  openedAt: Temporal.Instant,
-): boolean {
+export function insidePass(periods: readonly AccountPassPeriod[], openedAt: Temporal.Instant): boolean {
   const month = kstMonthOf(openedAt);
   const monthFrom = monthStart(month);
   const monthBefore = monthStart(shiftKstMonth(month, 1));
+  // 그 달과 겹치는 이용권 구간이 비지 않아야 한다. 해지로 비운 줄(시작 = 끝)은 달 안에 있어도 아무 시각도 품지 않는다.
   return periods.some((period) => {
     const from = Temporal.Instant.compare(period.startsAt, monthFrom) > 0 ? period.startsAt : monthFrom;
     const before = Temporal.Instant.compare(period.endsAt, monthBefore) < 0 ? period.endsAt : monthBefore;
-    if (Temporal.Instant.compare(from, before) >= 0) return false;
-    // 개찰 시각이 그 달의 이용권 기간 밖이면 기간 안의 가장 가까운 시각으로 본다. 이용권이 끝난 뒤 바꾼 지정이 같은 달의 다른 업체를
-    // 안으로 만들면, 이용권 기간에 값을 받은 적 없는 업체의 줄에 다른 계정 몫 학습 값이 실린다.
-    const at = Temporal.Instant.compare(openedAt, from) < 0
-      ? from
-      : Temporal.Instant.compare(openedAt, before) >= 0 ? before.subtract({ nanoseconds: 1 }) : openedAt;
-    return learnedFirmAt(account, at) === supplierPartyId;
+    return Temporal.Instant.compare(from, before) < 0;
   });
 }
 
 /**
- * 장부 줄 하나가 이 계정에서 어느 몫인가다. `inside-pass`는 eatbid 값을 받은 줄이다. 이용권 밖 줄 가운데 개찰 시각에 이 계정의 값 받는
- * 업체였을 업체(`learnedFirmAt`)의 줄만 `before-pass`다 — 이용권이 있었다면 그 업체가 학습 값을 받았을 것이기 때문이다. 나머지(형제 사업장)는
- * 이용권이 있었어도 집 안 조율 값을 받았을 줄이라 `elsewhere`다. 형제 사업장 업체를 다른 계정이 값 받는 업체로 두면 학습 값이 계산되어
- * 있지만, 그 값은 이 계정의 "이용권 전" 값이 아니다(#615, ADR 0093 결정 7).
+ * 장부 줄 하나가 이 계정에서 어느 몫인가다. `inside-pass`는 eatbid 값을 받은 줄이고, 나머지는 이용권이 있었다면 받았을 줄이라
+ * `before-pass`다(#827 — 계정이 등록한 사업장은 모두 받으므로 빼는 줄이 없다).
  */
-export type LedgerShare = "inside-pass" | "before-pass" | "elsewhere";
+export type LedgerShare = "inside-pass" | "before-pass";
 
-export function ledgerShareOf(
-  periods: readonly AccountPassPeriod[],
-  account: LedgerAccountFirms,
-  supplierPartyId: bigint,
-  openedAt: Temporal.Instant,
-): LedgerShare {
-  if (insidePass(periods, account, supplierPartyId, openedAt)) return "inside-pass";
-  return learnedFirmAt(account, openedAt) === supplierPartyId ? "before-pass" : "elsewhere";
+export function ledgerShareOf(periods: readonly AccountPassPeriod[], openedAt: Temporal.Instant): LedgerShare {
+  return insidePass(periods, openedAt) ? "inside-pass" : "before-pass";
 }
 
 /**
@@ -285,8 +265,7 @@ export function learnedValueOf(fact: AuctionLedgerFactRecord, lookup: LearnedPic
 /**
  * 이용권 밖 공고의 이용권 전 값이다(#394). eatbid 값과 같은 길(하한율 90, 개찰 달 모형의 값 줄, 공고 입력이 그대로)로 고르고, 모형의
  * 학습 끝 달이 개찰 달보다 앞설 때만 낸다 — 그래야 "그 달이 오기 전에 미리 계산해 둔 값"이다. 학습 기간이 개찰 달에 닿은 모형의 값은
- * 결과를 본 뒤의 값이라 내지 않는다. 이용권 안 공고는 이미 `eatbid`가 값을 내므로 null이고, 이 계정의 값 받는 업체가 아니었을 줄도
- * null이다(`LedgerShare`).
+ * 결과를 본 뒤의 값이라 내지 않는다. 이용권 안 공고는 이미 `eatbid`가 값을 내므로 null이다(`LedgerShare`).
  */
 export function beforePassOf(
   fact: AuctionLedgerFactRecord,

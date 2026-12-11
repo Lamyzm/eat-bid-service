@@ -64,10 +64,16 @@ function ratesOf(positions: readonly { readonly baseRelativeRate: BaseRelativeBi
   return second === undefined ? [first.baseRelativeRate] : [first.baseRelativeRate, second.baseRelativeRate];
 }
 
-export function ruleDisplayEntry(auctionAttemptId: bigint, floorRate: BidRate, result: BidPositionResult | null): BidDisplayEntry | null {
+export function ruleDisplayEntry(
+  auctionAttemptId: bigint,
+  floorRate: BidRate,
+  result: BidPositionResult | null,
+  shown: 1 | 2 = 2,
+): BidDisplayEntry | null {
   if (result === null || result.state !== "applicable") return null;
-  // 화면은 1번·2번만 칸에 둔다. 3번 뒤는 더 보기 안의 참고라 장부의 대조 대상이 아니다.
-  const rates = ratesOf(result.positions.slice(0, 2));
+  // 넣을 공고 옛 칸과 공고 상세는 1번·2번을 칸에 둔다. 3번 뒤는 더 보기 안의 참고라 장부의 대조 대상이 아니다. 사업장 값 칸은 1순위
+  // 하나만 보인다(#827) — 보이지 않은 2번을 남기면 복기가 보이지 않은 값을 대조한다.
+  const rates = ratesOf(result.positions.slice(0, shown));
   if (rates === null) return null;
   const basis = result.bidCountBasis;
   return {

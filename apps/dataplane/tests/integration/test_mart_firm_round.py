@@ -332,8 +332,8 @@ def test_마지막_투찰의_상호_칸이_비어도_상호가_적힌_가장_최
         """,
         (first_attempt,),
     )
-    # 뒤에 관측한 명단에서만 이 업체의 상호 칸이 빈다.
-    fetch_all(
+    # 뒤에 관측한 명단에서만 이 업체의 상호 칸이 빈다. 같은 고정본이라 같은 업체가 뒤 명단에도 있어야 시험이 뜻을 가진다.
+    blanked = fetch_all(
         pipeline_services,
         """
         update core.bid_submission as submission set supplier_label = null
@@ -344,6 +344,7 @@ def test_마지막_투찰의_상호_칸이_비어도_상호가_적힌_가장_최
         """,
         (second_attempt, party),
     )
+    assert blanked
     pipeline_services.connection.commit()
     release = create_source_release(pipeline_services)
     as_of = opened_at + timedelta(days=1)
