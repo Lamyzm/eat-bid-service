@@ -2,7 +2,7 @@
 id: MAIN-AUTHORITY-CUTOVER
 status: active
 canonical_for: main-branch-authority-and-release-tag-publication
-last_reviewed: 2026-09-11
+last_reviewed: 2026-12-11
 review_trigger: build-trigger-argo-source-or-default-branch-change
 ---
 
@@ -162,3 +162,44 @@ migration은 PreSync hook이므로 첫 sync 전에 `pgdata` snapshot 또는 `pg_
 | 코드 기준점 | `rollback/pre-main-cutover-2026-09-01` tag가 가리키는 전환 전 remote `master` commit |
 
 rollback은 조회와 dry-run으로 먼저 rehearsal하고, 실제 mutation은 같은 승인 gate를 다시 거친다.
+
+## 8. 운영 시험이 필요한 마이그레이션
+
+ADR 0119 결정 3(#851)에 따라, 사람이 운영 시험할 마이그레이션은 병합 **전에** 시험한다.
+그런 마이그레이션은 지우기, 이름·타입 바꾸기, 행 고치기, 큰 표 훑기, 판정 불가 문장이 든 것이다(`tools/agent-workflow/migration-safety.mjs`).
+병합 뒤에 시험하던 때에는 그 문장이 main에 들어오면 자동 릴리스([ADR 0091](../adr/0091-migrations-retry-locks-and-release-automatically.md))가
+사람이 태그할 때까지 뒤 병합을 모두 묶었다. 2026-12-11에는 #634의 색인 마이그레이션 때문에 #827이 반나절 넘게 운영에 나가지 못했다.
+
+1. **CI가 알려 준다.** PR의 `운영 마이그레이션 시험 증거` job이 그 PR에서 새로 더한 마이그레이션을 판정한다. 위험 문장이 있으면 그 이유와
+   채울 꼴을 로그에 남기고 실패한다. `pnpm workflow:pr`도 같은 판정으로 원격에 닿기 전에 멈춘다.
+2. **운영에서 되감기 시험을 한다.** 절차는 [runtime-and-deployment.md](../architecture/runtime-and-deployment.md)
+   "사람이 내는 마이그레이션 릴리스" 절을 따른다. `begin; set local lock_timeout = …; set local role eatbid_migrator;`
+   다음에 그 마이그레이션 SQL을 돌리고 `rollback;`으로 끝낸다. 운영 DB에 닿는 명령이라 hook이 사람에게 묻는다.
+   권한·소유자 오류가 없는지 보고, `begin`부터 `rollback`까지 걸린 시간을 잰다.
+3. **본문에 증거 절을 남긴다.** 칸은 `- 라벨: 값` 꼴이고 `<…>` 빈칸이나 예시를 그대로 두면 판정이 받지 않는다.
+
+   ```markdown
+   ## 운영 마이그레이션 시험
+
+   - 마이그레이션: `20261211072400_auction_revision_code_value_eligibility_area_index`
+   - 시각: 2026-12-11T15:20+09:00
+   - 역할: eatbid_migrator
+   - 걸린 시간: 3.4초
+   - 결과: ROLLBACK 확인, 권한·소유자 오류 없음
+   ```
+
+   - `마이그레이션`: 위험 문장이 든 폴더 이름을 **모두** 적는다(쉼표로 구분).
+   - `시각`: 시험을 마친 시각을 시간대와 함께 쓴다. 지금보다 뒤의 시각은 받지 않는다.
+   - `역할`: 운영 migration Job과 같은 `eatbid_migrator`만 받는다.
+   - `걸린 시간`: 단위가 붙은 수(초·ms·분)다. 큰 표 훑기가 앱을 오래 막으면 이 수를 근거로 나눠 낸다(`NOT VALID` 뒤 `VALIDATE`, backfill은 밖에서).
+   - `결과`: `ROLLBACK`이 들어가야 한다.
+
+   본문을 고친 뒤 실패한 job만 다시 돌린다(`gh run rerun <run id> --failed`). 마이그레이션 SQL을 다시 만들었으면(폴더 이름이 바뀌거나 내용이
+   바뀌면) 다시 시험하고 절을 고친다.
+4. **병합 뒤에는 기다리지 않는다.** `release-on-merge.mjs`는 보류 사유를 낸 마이그레이션마다 그 파일을 더한 병합 PR의 본문을 읽는다.
+   증거 절이 그 폴더를 가리키고 칸이 모두 맞으면 그 문장은 보류 사유로 세지 않고, 릴리스 요약에 `운영 시험 증거로 보류하지 않음`을 남긴다.
+   적용은 지금처럼 migration Job이 잠금 재시도로 한다.
+
+시험으로 풀 수 없는 것도 있다. 이미 main에 있는(릴리스된) 마이그레이션을 고친 것과 SQL을 읽지 못한 것이다. 이때는 시험한 SQL과 운영에
+적용될 SQL이 같다는 보장이 없어 PR이 늘 실패한다. 마이그레이션을 고치지 말고 새 마이그레이션을 더한다. 증거 없이 main에 들어온 위험 문장
+(이 게이트 전에 병합된 것)은 지금처럼 보류 issue가 열리고 사람이 `workflow:tag`로 낸다.

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { judgeMigrationProof } from "./migration-proof.mjs";
+import { judgeMigrationSafety } from "./migration-safety.mjs";
 import { bodyFileFromArgs, issueFromBranch, planPullRequest } from "./pull-request.mjs";
 
 test("issue branch는 push·생성·자동 병합 셋을 순서대로 계획한다", () => {
@@ -112,4 +114,17 @@ test("본문 파일 인자는 pnpm이 넘기는 -- 뒤에서도 읽고 경로가
   assert.equal(bodyFileFromArgs(["--", "--body-file", "pr.md"]), "pr.md");
   assert.equal(bodyFileFromArgs([]), null);
   assert.throws(() => bodyFileFromArgs(["--body-file"]), /경로/u);
+});
+
+test("운영 시험이 필요한 마이그레이션의 증거가 없으면 원격에 닿기 전에 멈추고 채울 꼴을 보인다(ADR 0119 결정 3)", async () => {
+  const safety = await judgeMigrationSafety({
+    migrations: [{ path: "packages/db/drizzle/20991231000200_drop_old/migration.sql", sql: `DROP TABLE "core"."old"` }],
+  });
+  const migrationProof = judgeMigrationProof({ safety, body: "", now: Date.parse("2026-12-11T16:00+09:00") });
+  const plan = planPullRequest({ branch: "feat/851-migration-proof", subject: "제목", migrationProof });
+
+  assert.equal(plan.ok, false);
+  assert.match(plan.message, /## 운영 마이그레이션 시험/u);
+  assert.match(plan.message, /20991231000200_drop_old/u);
+  assert.match(plan.message, /--body-file/u);
 });
