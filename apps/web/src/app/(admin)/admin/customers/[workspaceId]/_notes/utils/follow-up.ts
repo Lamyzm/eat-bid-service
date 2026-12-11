@@ -23,11 +23,14 @@ export function followUpStanding(
   return Temporal.PlainDate.compare(on, today) > 0 ? { kind: 'ahead', on } : { kind: 'due', on };
 }
 
-/** 고를 수 있는 칸이다. 오늘이거나 지났으면 `그대로`가 없고, 잡힌 날이 없으면 `더 연락 안 함`이 없다(끝낼 날이 없다). */
+/**
+ * 고를 수 있는 칸이다. 오늘이거나 지났으면 `그대로`가 없다. 잡힌 날이 없으면 비울 날이 없어 `clear`를 두지 않고, `그대로`가
+ * `정하지 않음`으로 불려 맨 끝에 온다 — 어느 경우든 `정하지 않음`이 끝 칸이다.
+ */
 export function followUpPicks(standing: FollowUpStanding): readonly FollowUpPick[] {
   switch (standing.kind) {
     case 'none':
-      return ['keep', 'plus3', 'plus7', 'pick'];
+      return ['plus3', 'plus7', 'pick', 'keep'];
     case 'ahead':
       return ['keep', 'plus3', 'plus7', 'pick', 'clear'];
     case 'due':

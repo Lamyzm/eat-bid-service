@@ -26,7 +26,7 @@ export interface OperatorNoteRecord {
   readonly body: string;
   readonly writtenAt: Temporal.Instant;
   readonly writtenByPrincipalId: bigint;
-  /** 같은 거래에서 날을 바꿨으면 바꾼 날이다(`null` = 다시 연락 끝). 바꾸지 않았으면 `unchanged`다. */
+  /** 같은 거래에서 날을 바꿨으면 바꾼 날이다(`null` = 날 비우기). 바꾸지 않았으면 `unchanged`다. */
   readonly followUp: { readonly changed: false } | { readonly changed: true; readonly nextContactOn: Temporal.PlainDate | null };
 }
 
@@ -96,7 +96,7 @@ export class OperatorNoteTargetNotFound extends Error {
   }
 }
 
-/** 지금 날이 오늘이거나 지났는데 새 날이나 `다시 연락 끝`을 고르지 않았다. 지난 날을 새 날로 고른 것도 여기다. */
+/** 지금 날이 오늘이거나 지났는데 새 날이나 날 비우기(`정하지 않음`)를 고르지 않았다. 지난 날을 새 날로 고른 것도 여기다. */
 export class OperatorFollowUpChoiceRequired extends Error {
   readonly code = "FOLLOW_UP_CHOICE_REQUIRED" as const;
 

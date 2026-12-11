@@ -22,7 +22,7 @@ export const operatorNoteBodySchema = z.string().trim().min(1).max(maxOperatorNo
 
 /**
  * 기록 한 줄이다. 처리자는 principal 번호다 — 운영자 이름 표가 따로 없고, 화면은 `운영자`로 쓴다.
- * 다시 연락할 날은 이 기록과 같은 거래에서 날이 바뀌었을 때만 싣는다(`null` = 그때 `다시 연락 끝`을 골랐다).
+ * 다시 연락할 날은 이 기록과 같은 거래에서 날이 바뀌었을 때만 싣는다(`null` = 그때 날을 비웠다(`정하지 않음`)).
  */
 export const operatorNoteSchema = z.strictObject({
   noteId: positiveBigintTextSchema,
@@ -59,7 +59,7 @@ export const operatorNoteBoardSchema = z.strictObject({
 }).meta({ id: "OperatorNoteBoardV1Response" });
 
 /**
- * 남기기와 함께 다시 연락할 날을 어떻게 할지다. `keep` 그대로, `clear` 다시 연락 끝, `set` 새 날.
+ * 남기기와 함께 다시 연락할 날을 어떻게 할지다. `keep` 그대로, `clear` 날 비우기, `set` 새 날.
  * 지금 날이 오늘이거나 지났으면 `keep`을 받지 않는다 — 지난 약속을 모르고 넘기지 않게 새 날이나 끝을 꼭 고르게 한다(spec §1.3).
  */
 export const operatorFollowUpChoiceSchema = z.discriminatedUnion("kind", [

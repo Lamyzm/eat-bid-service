@@ -6,7 +6,7 @@ import { followUpChoice, followUpPicks, followUpStanding, initialFollowUpPick } 
 const today = Temporal.PlainDate.from('2026-12-10');
 
 describe('다시 연락할 날짜 선택', () => {
-  test('잡힌 날이 앞날이면 그대로가 처음 골라져 있고 더 연락 안 함도 고를 수 있다', () => {
+  test('잡힌 날이 앞날이면 그대로가 처음 골라져 있고 날 비우기도 고를 수 있다', () => {
     const standing = followUpStanding('2026-12-12', today);
     expect(standing.kind).toBe('ahead');
     expect(initialFollowUpPick(standing)).toBe('keep');
@@ -22,9 +22,9 @@ describe('다시 연락할 날짜 선택', () => {
     }
   });
 
-  test('잡힌 날이 없으면 끝낼 날도 없어 더 연락 안 함을 두지 않는다', () => {
+  test('잡힌 날이 없으면 비울 날도 없어 그대로가 정하지 않음으로 맨 끝에 온다', () => {
     const standing = followUpStanding(null, today);
-    expect(followUpPicks(standing)).toEqual(['keep', 'plus3', 'plus7', 'pick']);
+    expect(followUpPicks(standing)).toEqual(['plus3', 'plus7', 'pick', 'keep']);
   });
 
   test('+3일·+7일은 오늘부터 세고, 날짜 선택는 날을 골라야 값이 된다', () => {

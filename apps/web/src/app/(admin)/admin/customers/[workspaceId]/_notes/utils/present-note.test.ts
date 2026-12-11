@@ -22,14 +22,13 @@ describe('연락 기록 줄 글', () => {
       '다시 연락 12-12'
     );
     expect(noteHeadText(note({ changed: true, nextContactOn: null }), today)).toContain(
-      '더 연락 안 함'
+      '다시 연락할 날 비움'
     );
   });
 
-  test('마지막 연락은 메모를 뺀 가장 최근 줄의 한국 날짜와 연락 방법이고 없으면 null이다', () => {
+  test('마지막 연락은 메모도 세는 가장 최근 줄의 한국 날짜와 연락 방법이고 없으면 null이다', () => {
     const memo: OperatorNote = { ...note({ changed: false }), noteId: '2', channel: 'memo' };
-    expect(lastContactText([memo, note({ changed: false })], today)).toBe('12-10 · 전화');
-    expect(lastContactText([memo], today)).toBeNull();
+    expect(lastContactText([memo, note({ changed: false })], today)).toBe('12-10 · 메모');
     expect(lastContactText([], today)).toBeNull();
   });
 });

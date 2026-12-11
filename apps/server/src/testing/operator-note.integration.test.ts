@@ -85,7 +85,7 @@ describe("운영자 연락 기록 PostgreSQL 경계", () => {
     });
   }, 300_000);
 
-  test("잡힌 날이 오늘이거나 지났으면 새 날이나 다시 연락 끝을 골라야 하고, 가려도 날은 그대로다", async () => {
+  test("잡힌 날이 오늘이거나 지났으면 새 날이나 날 비우기를 골라야 하고, 숨겨도 날은 그대로다", async () => {
     await withAccountDatabase(async ({ api }) => {
       const clock = new MovableClock(Temporal.Instant.from("2026-12-10T01:00:00Z"));
       const notes = new OperatorNotes(new DrizzleOperatorNoteStore(drizzle({ client: api as never }) as unknown as AccountDatabase), clock);
