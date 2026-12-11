@@ -18,6 +18,7 @@ export {
   type CustomerStateFacts,
 } from "./customer-states.js";
 export type {
+  HelpAnchor,
   StateAction,
   StateActionKind,
   StateDetail,
