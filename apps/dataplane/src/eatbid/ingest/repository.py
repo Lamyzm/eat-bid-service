@@ -35,6 +35,9 @@ WatchRunMode = Literal["watch"]
 # 네 목록의 합을 Literal로 다시 적는 이유: `Literal[...] | Literal[...]`은 `get_args`가 문자열이
 # 아니라 Literal 타입들을 돌려주어 값 검사가 조용히 통과한다. 다섯이 어긋나지 않는지는
 # `tests/unit/test_run_modes.py`가 고정한다.
+# 목록을 읽고 상세를 고르는 발견이 받는 모드다. 창을 만드는 네 모드에 감시 줄을 더한다 — 감시 줄도 목록을 다 읽지만 상세 선택만
+# `new` 판정으로 바뀐다(ADR 0115 결정 3). `discover --mode`는 여전히 `CollectionRunMode`만 받는다.
+DiscoveryRunMode = Literal["poll-open", "daily-reconcile", "backfill", "poll-results", "watch"]
 CaptureRunMode = Literal[
     "poll-open", "daily-reconcile", "backfill", "poll-results", "reference", "code-vocabulary", "watch"
 ]

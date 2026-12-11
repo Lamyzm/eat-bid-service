@@ -10,9 +10,11 @@ from uuid import UUID
 
 import psycopg
 
+from eatbid.ingest.postgres_release_sealing import fail_release_locked
 from eatbid.ingest.postgres_run_planning import require_aware
 
 __all__ = [
+    "ABANDONED_AFTER",
     "MAX_PAUSE",
     "WATCH_GIVE_UP_CALLS",
     "WATCH_LINE",
@@ -29,6 +31,10 @@ WATCH_GIVE_UP_CALLS = 3
 
 # 잠깐 멈춤의 상한이다. 표의 check(`watch_control_pause_bounded`)와 같은 값이다 — 잊어도 저절로 풀린다.
 MAX_PAUSE = timedelta(hours=2)
+
+# 감시 run이 이만큼 `running`이면 그 회차는 죽었다. 회차 상한 15분(`activeDeadlineSeconds`) + 여유 5분이다(ADR 0115 결정 3).
+# 살아 있는 회차는 상한이 먼저 끊으므로 이 시각을 넘긴 run은 끝 처리를 못 받은 것뿐이다.
+ABANDONED_AFTER = timedelta(minutes=20)
 
 WatchTickOutcome = Literal["no-new", "published", "held", "paused", "failed"]
 
@@ -153,6 +159,21 @@ insert into ingest.watch_tick (
   %(detail_run_id)s, %(new_count)s, %(source_calls)s, %(failure_category)s
 )
 on conflict (workflow_uid) do nothing
+"""
+
+
+# 닫을 run이다. 감시 모드이고 아직 결론이 없다. release가 있으면 그 상태를 함께 읽어 planned면 release째 닫는다.
+_OPEN_WATCH_RUNS_SQL = """
+select run.run_id, link.source_release_id, release.status
+  from ingest.run as run
+  left join ingest.source_release_run as link on link.run_id = run.run_id
+  left join ingest.source_release as release on release.source_release_id = link.source_release_id
+ where run.mode = 'watch'
+   and run.status in ('planned', 'running')
+   and (%(run_ids)s::uuid[] is null or run.run_id = any(%(run_ids)s::uuid[]))
+   and (%(started_before)s::timestamptz is null or run.started_at < %(started_before)s::timestamptz)
+ order by run.run_id
+ for no key update of run
 """
 
 
@@ -281,17 +302,104 @@ class PsycopgWatchRepository:
             {"line": WATCH_LINE, "now": now},
         )
 
-    def open_backoff(self, *, now: datetime) -> None:
-        """공용 보류가 열렸다. 사람이 확인하기 전까지 감시 줄은 물러선다(ADR 0115 결정 3)."""
+    def open_backoff(self, *, since: datetime, now: datetime) -> None:
+        """공용 보류가 열렸다. 사람이 확인하기 전까지 감시 줄은 물러선다(ADR 0115 결정 3).
+
+        시각은 회차 시각이 아니라 보류가 열린 시각이다. 보류가 이어지는 동안 회차마다 시각을 밀면, 보류 중에 사람이 한 확인이
+        다음 회차에 지워진다. 더 늦게 열린 보류만 시각을 앞으로 옮긴다.
+        """
+        require_aware(since, "since")
         require_aware(now, "now")
         self._upsert(
             """
-            insert into ingest.watch_control (line, backoff_since, updated_at) values (%(line)s, %(now)s, %(now)s)
+            insert into ingest.watch_control (line, backoff_since, updated_at) values (%(line)s, %(since)s, %(now)s)
             on conflict (line) do update
-               set backoff_since = excluded.backoff_since, updated_at = excluded.updated_at
+               set backoff_since = greatest(ingest.watch_control.backoff_since, excluded.backoff_since),
+                   updated_at = excluded.updated_at
             """,
-            {"line": WATCH_LINE, "now": now},
+            {"line": WATCH_LINE, "since": since, "now": now},
         )
+
+    def last_called_at(self) -> datetime | None:
+        """eaT를 부른 마지막 감시 회차의 시작 시각이다. 물러서기 중에 10분 간격을 지키는 데 쓴다."""
+        with self._connection.transaction(), self._connection.cursor() as cursor:
+            cursor.execute(
+                "select max(started_at) from ingest.watch_tick where line = %s and source_calls > 0",
+                (WATCH_LINE,),
+            )
+            row = cursor.fetchone()
+        return None if row is None else row[0]
+
+    def close_empty_detail_run(self, *, run_id: UUID, ended_at: datetime) -> None:
+        """새 공고가 없는 회차의 상세 run(기대 0건)을 닫는다. 발행할 것이 없어 발행 검증을 거치지 않는다(ADR 0115 결정 3).
+
+        `published`로 닫는다. run 표는 끝 시각이 있는 run을 `published`·`failed`로만 받고, 기대 0건이면 발행 0건이
+        기대와 같다 — 투영이 run을 닫는 규칙(`complete_run`)과 같은 끝 모양이다.
+        """
+        require_aware(ended_at, "ended_at")
+        with self._connection.transaction(), self._connection.cursor() as cursor:
+            cursor.execute(
+                """
+                update ingest.run set status = 'published', ended_at = %(ended_at)s, published_count = 0
+                 where run_id = %(run_id)s and mode = 'watch' and status = 'running'
+                   and expected_count = 0 and captured_count = 0
+                """,
+                {"run_id": run_id, "ended_at": ended_at},
+            )
+            if cursor.rowcount != 1:
+                raise RuntimeError("watch detail run is not an open empty run")
+
+    def close_open_runs(
+        self,
+        *,
+        category: str,
+        now: datetime,
+        run_ids: Sequence[UUID] | None = None,
+        started_before: datetime | None = None,
+    ) -> tuple[UUID, ...]:
+        """결론 없이 남은 감시 run을 `failed`로 닫고 닫은 run을 돌려준다.
+
+        회차 끝 처리(`run_ids`)와 다음 회차의 정리(`started_before`)가 같은 규칙으로 닫는다. release가 아직 planned면 운영자
+        `fail-release`와 같은 거래로 release와 딸린 run을 함께 닫는다 — 새 닫기 규칙을 만들지 않는다. release가 없거나 이미 봉인된
+        run은 run만 닫는다. 봉인 뒤의 발행 상태는 건드리지 않는다.
+        """
+        require_aware(now, "now")
+        if started_before is not None:
+            require_aware(started_before, "started_before")
+        closed: list[UUID] = []
+        with self._connection.transaction(), self._connection.cursor() as cursor:
+            cursor.execute("set transaction isolation level read committed")
+            cursor.execute(
+                _OPEN_WATCH_RUNS_SQL,
+                {
+                    "run_ids": list(run_ids) if run_ids is not None else None,
+                    "started_before": started_before,
+                },
+            )
+            rows = cursor.fetchall()
+            planned_releases = sorted(
+                {row[1] for row in rows if row[1] is not None and row[2] == "planned"}, key=str
+            )
+            for release_id in planned_releases:
+                closed.extend(
+                    fail_release_locked(
+                        cursor, release_id, failure_category=category, failed_at=now
+                    ).closed_run_ids
+                )
+            for run_id, release_id, release_status in rows:
+                if release_id is not None and release_status == "planned":
+                    continue
+                cursor.execute(
+                    """
+                    update ingest.run
+                       set status = 'failed', failure_category = %(category)s,
+                           ended_at = greatest(%(now)s, started_at)
+                     where run_id = %(run_id)s and status in ('planned', 'running')
+                    """,
+                    {"category": category, "now": now, "run_id": run_id},
+                )
+                closed.extend([run_id] if cursor.rowcount == 1 else [])
+        return tuple(closed)
 
     def acknowledge(self, *, now: datetime, acknowledged_by: str) -> None:
         """사람이 보류 원인을 확인했다 — 감시 줄을 2분 주기로 돌려보낸다. `watch-pause --ack`만 부른다."""

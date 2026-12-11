@@ -102,7 +102,7 @@ unique가 두 번째 봉인을 막으므로 재실행이 안전하다.
 
 | mode | 목적 | 초기 예약 |
 |---|---|---|
-| `watch` (ADR 0115, Accepted·구현 전) | 새 공고 감지. 목록을 다 읽고 활성 발행에 없던 공고만(공고당 3회까지) 부른 뒤 공고별 현재 상태를 갱신하고, 값·사업장 파생값은 사건이 제출하는 별도 Workflow가 잇는다(§2.9) | 24시간 2분 간격 |
+| `watch` (ADR 0115, Accepted·감지까지 구현, 예약은 `suspend: true`로 배포) | 새 공고 감지. 목록을 다 읽고 활성 발행에 없던 공고만(공고당 3회까지) 부른 뒤 공고별 현재 상태를 갱신하고, 값·사업장 파생값은 사건이 제출하는 별도 Workflow가 잇는다(§2.9) | 24시간 2분 간격 |
 | `poll-open` | 열린 공고·변경을 업무시간에 짧은 지연으로 반영. 상세는 목록 신호가 바뀐 공고만 다시 부른다(§2.4) | 평일 08:00~19:50 KST 10분 간격(§2.5). ADR 0115(Accepted)를 구현하면 같은 일(새 공고의 안전망 포함)을 24시간 10분 간격으로(공고별 현재 상태 조각 뒤) |
 | `poll-results` | 평일 오전 개찰 결과(명단)를 공개 뒤 몇 분 안에 core에 앉힘. 목록은 다 읽고 상세는 상태 라벨이 바뀐 공고만 부른다(§2.7, [ADR 0064](../adr/0064-results-only-collection-lane.md)) | 평일 09:00~12:25 KST 5분 간격 |
 | `daily-reconcile` | 전체 상태·변경·개찰·낙찰을 재대조. 창 안 공고 전부의 상세를 부르는 강제 재호출이다 | 일 1회 |
@@ -359,7 +359,16 @@ flowchart LR
 - 끝에서 끝까지 SLO의 시각(게시 `FRST_REG_DT`, 입찰 시작, 감지, raw, 발행, 값)은 `monitoring.auction_latency` view가 묶고 기대 `auction-e2e-slo`가 판정한다.
 - 감시 줄 소스 semaphore는 `eatbid-source-watch`(1)이다. 공용 보류(ADR 0055) 중 감시 회차는 `held`로 성공 종료한다. 감시 줄이 맞은 403·429도 처음부터 공용 보류를 열고, 보류가 한 번 열리면 감시 줄은 10분 주기로 물러선다.
 - 실행 상한 15분, 실패 회차는 `onExit`가 닫는다. 공고 단위 상세 실패(404·원천 계약 위반)는 감시 모드에서 run을 실패시키지 않고 quarantine → 제외 원장으로 받는다(ADR 0061 보충, 봉인 등식은 그대로). 20분 넘은 `running` 감시 run은 다음 회차가 닫는다.
-  죽은 회차는 3분마다 도는 `lock-release`가 푼다. 잠깐 멈추는 스위치는 `ingest.collection_source`의 `paused_until`(2시간 상한)이다.
+  죽은 회차는 3분 이하 간격으로 도는 `lock-release`가 푼다. 잠깐 멈추는 스위치는 `ingest.watch_control`의 `paused_until`(2시간 상한)이고, 쓰는 길은
+  entrypoint `watch-pause`(멈춤·풀기·사람 확인) 하나다.
+- 회차 하나는 entrypoint `watch-pipeline`의 파드 하나가 `eatbid watch-tick`으로 돈다(#636). 정시 수집 DAG와 같은 명령(discover·capture·normalize·validate·project)을
+  한 프로세스가 잇고, 단계 경계마다 연결이 비었는지 본다. run·release·발행 id는 discover 템플릿과 같은 규칙으로 Workflow uid에서 나온다.
+  순서는 20분 넘은 열린 감시 run 정리 → 멈춤 → 공용 보류(`held`, 물러서기 시각 기록) → 물러서기(사람 확인 전 10분 간격) → discover다.
+  새 공고가 없으면 목록 release를 봉인하고 기대 0건 상세 run을 닫고 끝난다(`no-new`, 발행 없음). 공고 단위 실패 수는 발행 검증보다 먼저 센다.
+  회차마다 `ingest.watch_tick`에 한 줄을 남기고, 실패가 아닌 회차만 클러스터 밖 heartbeat를 친다(`eatbid-alerting`의 `WATCH_HEARTBEAT_URL`, 없어도 회차는 돈다).
+  실패·상한 초과로 끝난 Workflow는 `onExit` `watch-close`가 그 uid의 열린 run만 닫고 회차 줄은 쓰지 않는다 — 죽은 회차는 "줄 없음"으로 남는다.
+  감시 run은 재처리 후보 SQL에서 빠진다(수집 창 재처리는 정시 수집 run만 본다).
+  아침·저녁 상태 보고의 크롤러 구획에 감시 한 줄이 붙는다 — 결과별 회차 수, 첫 기록 뒤 예약 대비 "줄 없음"(실패와 따로), 새 공고 수, eaT 호출 수. 기간에 기록이 없으면 빈 회차를 지어내지 않는다.
 - 열린 공고 스냅숏은 build 통째 교체 대신 공고별 현재 상태(`mart.open_auction_current`)다. 순서는 관측 순(ADR 0065)이고 닫힘은 묘비 줄로 남긴다.
 - 예약 칸: 감시 줄은 매 2분이라 분을 고르지 않는다. 감시 줄은 홀수 분(`1-59/2`)이다. 한시 조치(계획서 조각 0)의 값 회차는 `:54`(매시 백업 :05~:36, 재처리·개찰 결과 :25를 피함)를 쓴다.
 

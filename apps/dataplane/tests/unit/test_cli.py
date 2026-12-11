@@ -15,6 +15,7 @@ from eatbid.composition import Application, build_application
 from eatbid.config import ApplicationSettings
 from eatbid.failures.errors import SourceContractError, SourceUnavailableError
 from eatbid.ingest.models import CapturedObservation
+from eatbid.ingest.postgres_watch import WatchTick
 from eatbid.ingest.release_models import FailedSourceRelease
 from eatbid.learned_pick.results import LearnedPickValuesResult, ModelImportResult
 from eatbid.learned_pick.train_result import LearnedPickTrainResult
@@ -224,6 +225,32 @@ class _기록애플리케이션:
         self.calls.append(("close-stalled-run", None))
         return {"run_id": str(args.run_id), "outcome": args.outcome}
 
+    def watch_tick(self, args: Namespace) -> WatchTick:
+        # 감시 회차는 run·release id를 Workflow uid에서 스스로 만든다. release 인수에 매이지 않는다.
+        if self.error is not None:
+            raise self.error
+        self.calls.append(("watch-tick", None))
+        return WatchTick(
+            workflow_uid=args.workflow_uid,
+            started_at=args.started_at,
+            ended_at=args.started_at,
+            outcome="no-new",
+            new_count=0,
+            source_calls=2,
+        )
+
+    def watch_close(self, args: Namespace) -> dict[str, object]:
+        if self.error is not None:
+            raise self.error
+        self.calls.append(("watch-close", None))
+        return {"closed_run_ids": []}
+
+    def watch_pause(self, args: Namespace) -> dict[str, object]:
+        if self.error is not None:
+            raise self.error
+        self.calls.append(("watch-pause", None))
+        return {"action": args.action or "pause"}
+
 
 def _공통(command: str) -> list[str]:
     return [
@@ -259,6 +286,10 @@ RELEASE_FREE_COMMANDS = frozenset(
         # 확인 대상 재생·달별 모형 보관도 원장의 최신 발행을 스스로 고른다(ADR 0090).
         "value-check-replay",
         "value-check-model-archive",
+        # 감시 줄 명령은 Workflow uid에서 run·release id를 스스로 만들거나(회차·끝 처리) 줄 스위치만 쓴다(ADR 0115 결정 3).
+        "watch-tick",
+        "watch-close",
+        "watch-pause",
     }
 )
 RELEASE_SCOPED_COMMANDS = tuple(
@@ -324,6 +355,19 @@ def _명령(command: str) -> list[str]:
             "--built-at",
             "2026-12-10T01:00:05Z",
         ]
+    if command in {"watch-tick", "watch-close"}:
+        return [
+            command,
+            "--workflow-uid",
+            RUN_ID,
+            "--started-at",
+            "2026-12-11T00:01:00Z",
+            "--build-sha",
+            SHA,
+            *(["--parser-version", "eat-v6"] if command == "watch-tick" else []),
+        ]
+    if command == "watch-pause":
+        return [command, "--minutes", "30", "--by", "operator", "--reason", "배포 빈 시간"]
     if command == "close-stalled-run":
         # 무엇이 참인지는 확인한 사람이 outcome으로 말한다(EAT-234).
         return [

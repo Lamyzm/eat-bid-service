@@ -254,7 +254,8 @@ def test_회차_기록은_같은_Workflow를_한_번만_적고_보류_회차는_
 
 def test_멈춤은_2시간을_넘지_못하고_확인은_물러서기를_푼다(pipeline_services: PipelineServices) -> None:
     watch = PsycopgWatchRepository(pipeline_services.connection)
-    now = datetime(2026, 12, 11, 3, 0, tzinfo=UTC)
+    # 스위치는 공유 DB의 한 줄이다. 다른 시험이 지금 시각으로 남긴 확인보다 뒤에 둬야 물러서기 판정이 이 시험의 것이다.
+    now = datetime.now(UTC).replace(microsecond=0) + timedelta(days=1)
 
     with pytest.raises(ValueError, match="2 hours"):
         watch.pause(now=now, duration=timedelta(hours=3), paused_by="운영자", reason="배포")
@@ -269,7 +270,7 @@ def test_멈춤은_2시간을_넘지_못하고_확인은_물러서기를_푼다(
         )
 
     watch.resume(now=now + timedelta(minutes=5))
-    watch.open_backoff(now=now + timedelta(minutes=6))
+    watch.open_backoff(since=now + timedelta(minutes=6), now=now + timedelta(minutes=6))
     assert watch.read_control().backing_off() is True
     watch.acknowledge(now=now + timedelta(minutes=7), acknowledged_by="운영자")
     state = watch.read_control()

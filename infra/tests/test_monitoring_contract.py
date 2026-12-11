@@ -14,6 +14,7 @@ from eatbid.monitoring.report_schedule import (
     POLL_OPEN_HOURS,
     POLL_OPEN_ISO_WEEKDAYS,
     POLL_OPEN_SCHEDULE,
+    WATCH_SCHEDULE,
 )
 from eatbid.monitoring.status_cluster import (
     DATABASE_VOLUME,
@@ -91,6 +92,15 @@ def test_정시_수집_계획_수는_manifest의_schedule과_같은_규칙으로
     assert range(first_hour, last_hour + 1) == POLL_OPEN_HOURS
     first_day, last_day = (int(part) for part in weekday.split("-"))
     assert range(first_day, last_day + 1) == POLL_OPEN_ISO_WEEKDAYS
+
+
+def test_감시_줄_계획_수는_manifest의_schedule과_같은_규칙으로_센다(
+    manifests: ManifestSet,
+) -> None:
+    """왜: 보고의 "줄 없음"은 "계획 − 기록"이다. 감시 주기를 바꾼 커밋이 상수를 놓치면 매 보고가 빈 회차를 지어낸다."""
+    watch = manifests.named("CronWorkflow", "eatbid-watch")
+    assert watch["spec"]["schedules"] == [WATCH_SCHEDULE]
+    assert WATCH_SCHEDULE.split()[0] == "1-59/2"
 
 
 def test_학습_맞춤_값_지연_기대의_회차_시각은_값_예약과_같다(
