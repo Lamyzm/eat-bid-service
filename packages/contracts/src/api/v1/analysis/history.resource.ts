@@ -5,6 +5,7 @@ import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { auctionItemAtomSchema } from "../../../values/auction-item";
+import { firmNameStateSchema } from "../../../values/firm-name-state";
 import { martBuildLineageSchema } from "../../../values/mart-lineage";
 import { moneyWireSchema } from "../../../values/money";
 import { observedBidRateWireSchema } from "../../../values/rate";
@@ -38,9 +39,11 @@ export const analysisHistoryRowSchema = z.strictObject({
   /** 명단을 관측하지 못했으면 null이다. 0곳과 다른 사실이다. */
   listCount: nonNegativeCountSchema.nullable(),
   belowDayFloorCount: nonNegativeCountSchema.nullable(),
+  // 정정 요청으로 닫은 업체와 이용권 없는 계정이 보는 다른 업체는 ID와 이름을 비운다. 상태 칸은 `include=name-state`일 때만 싣는다.
   winner: z.strictObject({
-    supplierPartyId: positiveBigintTextSchema,
+    supplierPartyId: positiveBigintTextSchema.nullable(),
     name: z.string().min(1).max(512).nullable(),
+    nameState: firmNameStateSchema.optional(),
   }).nullable(),
   baseAmount: moneyWireSchema,
 }).meta({ id: "AnalysisHistoryRow" });

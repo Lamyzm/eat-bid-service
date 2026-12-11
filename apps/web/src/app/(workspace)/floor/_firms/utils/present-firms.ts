@@ -23,10 +23,11 @@ export function presentFirms(
   myName: string
 ): readonly FirmRow[] {
   const ordered = [...firms.filter((firm) => firm.mine), ...firms.filter((firm) => !firm.mine)];
-  return ordered.map((firm) => {
+  return ordered.map((firm, index) => {
     const above = firm.won + firm.above;
     return {
-      key: firm.supplierPartyId,
+      // 이름을 가린 업체(#681)는 ID가 없어 줄 순서로 열쇠를 만든다. 표시 문구는 #839에서 정한다.
+      key: firm.supplierPartyId ?? `withheld-${index}`,
       name: firm.mine ? myName : (firm.label ?? '모름'),
       mine: firm.mine,
       submitted: firm.submitted,

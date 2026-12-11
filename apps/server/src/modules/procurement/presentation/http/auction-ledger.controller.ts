@@ -28,6 +28,7 @@ import { ResponseSchema } from "../../../../platform/http/response-schema.interc
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { RegisteredBusinessForbidden, RegisteredBusinessNotFound } from "../../../account/application/account-repository";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
+import { DecideFirmNameDisclosure } from "../../application/firm-name-disclosure";
 import { AuctionLedgerWindowInvalid, GetAuctionLedger, type AuctionLedgerScope } from "../../application/get-auction-ledger";
 import { OrganizationNotFound } from "../../application/organization-not-found";
 import { kstMonth } from "../../domain/kst-month";
@@ -43,7 +44,11 @@ const organizationOperation = auctionLedgerV1Operations.getOrganizationAuctionLe
 @UseGuards(PrincipalGuard)
 @Controller({ path: businessOperation.controllerPath, version: businessOperation.version ?? VERSION_NEUTRAL })
 export class AuctionLedgerController {
-  constructor(private readonly getAuctionLedger: GetAuctionLedger, private readonly runner: EffectRunner) {}
+  constructor(
+    private readonly getAuctionLedger: GetAuctionLedger,
+    private readonly runner: EffectRunner,
+    private readonly firmNames: DecideFirmNameDisclosure,
+  ) {}
 
   @Get(businessOperation.handlerPath)
   @ApiOperation({ operationId: businessOperation.operationId, summary: businessOperation.summary })
@@ -60,7 +65,7 @@ export class AuctionLedgerController {
     @Param("businessId", new StandardSchemaPipe(businessOperation.pathSchema.shape.businessId)) businessId: string,
     @Query(new StandardSchemaPipe(businessOperation.querySchema)) query: BusinessAuctionLedgerQuery,
   ): Promise<AuctionLedgerV1Response> {
-    return this.run(principal, {
+    return this.run(principal, false, {
       kind: "business",
       registeredBusinessId: BigInt(businessId),
       fromMonth: kstMonth(query.fromMonth),
@@ -84,20 +89,23 @@ export class AuctionLedgerController {
     @Param("organizationId", new StandardSchemaPipe(organizationOperation.pathSchema.shape.organizationId)) organizationId: string,
     @Query(new StandardSchemaPipe(organizationOperation.querySchema)) query: OrganizationAuctionLedgerQuery,
   ): Promise<AuctionLedgerV1Response> {
-    return this.run(principal, {
+    return this.run(principal, query.include?.includes("name-state") ?? false, {
       kind: "organization",
       organizationId: BigInt(organizationId),
       months: organizationAuctionLedgerMonths,
-      withWinner: query.include === "winner",
+      withWinner: query.include?.includes("winner") ?? false,
     });
   }
 
-  private async run(principal: ResolvedPrincipal, scope: AuctionLedgerScope): Promise<AuctionLedgerV1Response> {
+  private async run(principal: ResolvedPrincipal, includeState: boolean, scope: AuctionLedgerScope): Promise<AuctionLedgerV1Response> {
     try {
-      return toAuctionLedgerResponse(await this.runner.run(this.getAuctionLedger.execute({
+      const record = await this.runner.run(this.getAuctionLedger.execute({
         workspaceId: principal.workspace.workspaceId,
         scope,
-      })));
+      }));
+      const winners = record.rows.flatMap((row) => row.winner ? [row.winner.supplierPartyId] : []);
+      const disclosure = await this.firmNames.forPrincipal(principal, winners);
+      return toAuctionLedgerResponse(record, { disclosure, includeState });
     } catch (error) {
       if (error instanceof AuctionLedgerWindowInvalid) throw new BadRequestException({ code: "VALIDATION_ERROR" });
       if (error instanceof RegisteredBusinessForbidden) throw new ForbiddenException();

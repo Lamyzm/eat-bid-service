@@ -985,8 +985,20 @@
                 "nullable": true,
                 "type": "string"
               },
+              "nameState": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/FirmNameState"
+                  }
+                ]
+              },
               "supplierPartyId": {
-                "$ref": "#/components/schemas/PositiveBigintText"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
               }
             },
             "required": [
@@ -1595,11 +1607,23 @@
           "mine": {
             "type": "boolean"
           },
+          "nameState": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FirmNameState"
+              }
+            ]
+          },
           "submitted": {
             "$ref": "#/components/schemas/NonNegativeCount"
           },
           "supplierPartyId": {
-            "$ref": "#/components/schemas/PositiveBigintText"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ],
+            "nullable": true
           },
           "unknown": {
             "$ref": "#/components/schemas/NonNegativeCount"
@@ -2698,6 +2722,13 @@
             "minLength": 1,
             "nullable": true,
             "type": "string"
+          },
+          "nameState": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FirmNameState"
+              }
+            ]
           }
         },
         "required": [
@@ -2959,11 +2990,28 @@
                 "nullable": true,
                 "type": "string"
               },
+              "nameState": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/FirmNameState"
+                  }
+                ]
+              },
               "sourceSupplierAccountId": {
-                "$ref": "#/components/schemas/PositiveBigintText"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
               },
               "supplierPartyId": {
-                "$ref": "#/components/schemas/PositiveBigintText"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
               }
             },
             "required": [
@@ -6794,6 +6842,14 @@
           "baseAmountMax"
         ],
         "type": "object"
+      },
+      "FirmNameState": {
+        "enum": [
+          "shown",
+          "withheld",
+          "no-pass"
+        ],
+        "type": "string"
       },
       "FloorLineLadder": {
         "additionalProperties": false,
@@ -11095,6 +11151,26 @@
         ],
         "type": "object"
       },
+      "OperatorFirmNameClosureV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "changed": {
+            "type": "boolean"
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "supplierPartyId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "supplierPartyId",
+          "closed",
+          "changed"
+        ],
+        "type": "object"
+      },
       "OperatorFirmSearchV1Response": {
         "additionalProperties": false,
         "properties": {
@@ -13634,6 +13710,21 @@
                 }
               ]
             }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "name-state"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
+            }
           }
         ],
         "responses": {
@@ -14497,6 +14588,21 @@
                 }
               ]
             }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "name-state"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
+            }
           }
         ],
         "responses": {
@@ -14529,6 +14635,16 @@
               }
             },
             "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "app 계정 초기화가 끝나지 않음"
           },
           "404": {
             "content": {
@@ -15550,10 +15666,16 @@
             "in": "query",
             "name": "include",
             "schema": {
-              "enum": [
-                "explore"
-              ],
-              "type": "string"
+              "items": {
+                "enum": [
+                  "explore",
+                  "name-state"
+                ],
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 1,
+              "type": "array"
             }
           }
         ],
@@ -17136,10 +17258,16 @@
             "in": "query",
             "name": "include",
             "schema": {
-              "enum": [
-                "winner"
-              ],
-              "type": "string"
+              "items": {
+                "enum": [
+                  "winner",
+                  "name-state"
+                ],
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 1,
+              "type": "array"
             }
           }
         ],
@@ -19590,6 +19718,98 @@
           }
         },
         "summary": "eaT 업체 하나가 넣은 개찰 공고를 개찰 달 창으로 모아, 공고마다 하한·낙찰·넣은 값과 그 개찰 달 기준 eatbid 값(학습 값, 없으면 계산식 값)을 싣는다.",
+        "tags": [
+          "운영자 업체 둘러보기"
+        ]
+      }
+    },
+    "/api/v1/operator/firms/{supplierPartyId}/name-closure": {
+      "put": {
+        "operationId": "setOperatorFirmNameClosure",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "supplierPartyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFirmNameClosureV1Response"
+                }
+              }
+            },
+            "description": "처리 뒤의 이름 닫힘 상태"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "업체 번호나 본문 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "업체가 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "정정 요청을 처리해 업체 이름을 고객 응답에서 내리거나(closed) 다시 보이게(reopened) 한다. 기록은 덧붙이기만 하고 core의 사실은 지우지 않는다.",
         "tags": [
           "운영자 업체 둘러보기"
         ]

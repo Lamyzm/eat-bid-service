@@ -39,6 +39,7 @@ export const auctionV1Operations = {
     problemResponses: {
       400: { description: "공고 또는 revision ID가 유효하지 않음", schema: problemDetailsSchema },
       ...unauthenticatedProblemResponse,
+      403: { description: "app 계정 초기화가 끝나지 않음", schema: problemDetailsSchema },
       404: { description: "공고와 일치하는 revision을 찾을 수 없음", schema: problemDetailsSchema },
       500: { description: "명단 무결성 또는 서버 결함", schema: problemDetailsSchema },
       503: { description: "데이터베이스를 사용할 수 없음", schema: problemDetailsSchema },

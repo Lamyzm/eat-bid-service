@@ -33,6 +33,8 @@ import type { SeatAssignmentStore } from "./modules/entitlement/application/seat
 import type { OperatorFirmReader } from "./modules/procurement/application/operator-firm-reader";
 import type { BusinessAreaReader } from "./modules/procurement/application/business-area-reader";
 import type { OperatorCustomerReader } from "./modules/account/application/operator-customer-reader";
+import type { FirmNameClosureStore } from "./modules/procurement/application/firm-name-closure-store";
+import type { FirmNameClosureReader } from "./modules/procurement/application/firm-name-disclosure";
 import type { OperatorRecentFirmStore } from "./modules/procurement/application/operator-recent-firm-store";
 import type { LearnedPickReader } from "./modules/procurement/application/learned-pick-reader";
 import type { LearnedPickDesignationStore } from "./modules/procurement/application/learned-pick-designation-store";
@@ -80,6 +82,7 @@ export class AppModule {
           businessAreaReader: runtime.businessAreaReader,
           operatorCustomerReader: runtime.operatorCustomerReader,
           operatorRecentFirmStore: runtime.operatorRecentFirmStore,
+          firmNameClosureStore: runtime.firmNameClosureStore,
           learnedPickReader: runtime.learnedPickReader,
           learnedPickDesignationStore: runtime.learnedPickDesignationStore,
         }),
@@ -124,6 +127,7 @@ export interface AppModuleRuntime {
   readonly businessAreaReader?: BusinessAreaReader;
   readonly operatorCustomerReader?: OperatorCustomerReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
+  readonly firmNameClosureStore?: FirmNameClosureReader & FirmNameClosureStore;
   readonly learnedPickReader?: LearnedPickReader;
   readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
   readonly connection?: ManagedDatabase;

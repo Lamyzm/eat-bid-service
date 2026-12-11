@@ -28,6 +28,8 @@ import type { OperatorFirmReader } from "../modules/procurement/application/oper
 import type { CollectionMonitorReader } from "../modules/operations/application/collection-monitor-reader";
 import type { BusinessAreaReader } from "../modules/procurement/application/business-area-reader";
 import type { OperatorCustomerReader } from "../modules/account/application/operator-customer-reader";
+import type { FirmNameClosureStore } from "../modules/procurement/application/firm-name-closure-store";
+import type { FirmNameClosureReader } from "../modules/procurement/application/firm-name-disclosure";
 import type { OperatorRecentFirmStore } from "../modules/procurement/application/operator-recent-firm-store";
 import type { LearnedPickReader } from "../modules/procurement/application/learned-pick-reader";
 import type { LearnedPickDesignationStore } from "../modules/procurement/application/learned-pick-designation-store";
@@ -89,6 +91,7 @@ export interface CreateAppOptions {
   readonly businessAreaReader?: BusinessAreaReader;
   readonly operatorCustomerReader?: OperatorCustomerReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
+  readonly firmNameClosureStore?: FirmNameClosureReader & FirmNameClosureStore;
   readonly learnedPickReader?: LearnedPickReader;
   readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
   /**
@@ -236,6 +239,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
         businessAreaReader: options.businessAreaReader,
         operatorCustomerReader: options.operatorCustomerReader,
         operatorRecentFirmStore: options.operatorRecentFirmStore,
+        firmNameClosureStore: options.firmNameClosureStore,
         learnedPickReader: options.learnedPickReader,
         learnedPickDesignationStore: options.learnedPickDesignationStore,
         connection,

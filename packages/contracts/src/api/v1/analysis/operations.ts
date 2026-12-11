@@ -6,6 +6,7 @@ import { bidRateTextSchema } from "../../../atoms/decimal";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { AUCTION_ITEM_ATOMS, auctionItemAtomSchema } from "../../../values/auction-item";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
+import { firmNameStateInclude, includeListSchema } from "../../../values/firm-name-state";
 import { createOperationRegistry, defineOperation } from "../../operation";
 import { analysisDateBasisSchema, analysisRegionSchemeSchema } from "./filter.resource";
 import { analysisConditionOptionsV1ResponseSchema } from "./condition-options.response";
@@ -207,6 +208,8 @@ const analysisHistoryQuerySchema = z.strictObject({
   cursor: positiveBigintTextSchema.optional(),
   limit: z.coerce.number().int().min(1).max(HISTORY_MAX_LIMIT).default(HISTORY_DEFAULT_LIMIT),
   expectedBuildId: positiveBigintTextSchema.optional(),
+  // 낙찰 업체 이름 옆에 공개 상태를 싣는다(#681). 이 값을 모르는 옛 server는 400을 내므로 web은 server가 먼저 배포된 뒤에 보낸다.
+  include: includeListSchema([firmNameStateInclude]).optional(),
 })
   .check(comparisonAxisRule)
   .check(periodRule)

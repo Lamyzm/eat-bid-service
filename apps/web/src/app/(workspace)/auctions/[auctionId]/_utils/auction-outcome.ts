@@ -19,7 +19,8 @@ export type EntryState = 'won' | 'above' | 'below' | 'unknown';
 export interface RosterEntry {
   readonly key: string;
   readonly rank: number | null;
-  readonly supplierPartyId: string;
+  /** 이름을 가린 업체(#681)는 ID도 null이다. */
+  readonly supplierPartyId: string | null;
   readonly name: string;
   /** 기초금액 대비 %(소수 넷째)다. 예정가격을 모르거나 쓸 수 없는 투찰률이면 null이다. */
   readonly rate: string | null;

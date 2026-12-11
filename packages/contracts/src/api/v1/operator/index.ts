@@ -9,6 +9,7 @@ export * from "./operator-note.resource";
 export * from "./business-area.operations";
 export * from "./business-area.resource";
 export * from "./firm.operations";
+export * from "./firm-name-closure.operations";
 export * from "./firm.resource";
 export * from "./firm-ledger.operations";
 export * from "./firm-ledger.resource";

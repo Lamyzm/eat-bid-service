@@ -19,6 +19,7 @@ import { toAreaAnalysisResponse } from "../modules/procurement/presentation/http
 import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { disposableDatabase } from "../../fixtures/disposable-database.fixture";
 import { ACTIVE_BUILD_ID, MY_SUPPLIER_PARTY_ID, myBusinessNumber, seedOwnBid } from "../../fixtures/own-bid.fixture";
+import { allNamesShown } from "../modules/procurement/presentation/http/firm-name-view.fixture";
 
 const openedSeed = `
   update mart.org_round_summary
@@ -110,7 +111,7 @@ describe("심화 분석 PostgreSQL 읽기", () => {
       const { eatbid: _eatbid, ...ledgerRow } = ledger.rows[0]!;
       expect(chosen.rows[0]).toEqual(ledgerRow);
 
-      const response = areaAnalysisV1ResponseSchema.parse(toAreaAnalysisResponse(chosen));
+      const response = areaAnalysisV1ResponseSchema.parse(toAreaAnalysisResponse(chosen, allNamesShown));
       expect(response.counts).toEqual({ rows: 3, awarded: 1, failed: 1, undetermined: 1 });
       // 명단 없는 8103은 업체 칸 없이 결과 모름 줄로 실린다. 업체 표에는 들어가지 않는다.
       expect(response.rows[2]).toMatchObject({ auctionId: "8103", own: null, bidderCount: 0, outcome: { state: "undetermined" } });
@@ -145,7 +146,7 @@ describe("심화 분석 PostgreSQL 읽기", () => {
       expect("winner" in response.rows[0]!).toBe(false);
 
       // 둘러보기: 김해(15653) 3건, 15654 1건이라 경남 시군구 2곳 중 1위다. 시도 전체 코드는 순위에 들지 않는다.
-      const explored = areaAnalysisV1ResponseSchema.parse(toAreaAnalysisResponse(await read(null, true)));
+      const explored = areaAnalysisV1ResponseSchema.parse(toAreaAnalysisResponse(await read(null, true), allNamesShown));
       expect(explored.explore?.sidoRank).toEqual({ areaCount: 2, position: 1 });
       // 지금 지역이 가장 많이 넣은 지역이라 견주기 칸은 비운다.
       expect(explored.explore?.mostSubmitted).toBeNull();
@@ -159,7 +160,7 @@ describe("심화 분석 PostgreSQL 읽기", () => {
       expect(explored.firms.map((firm) => [firm.supplierPartyId, firm.mine])).toEqual([[MY_SUPPLIER_PARTY_ID.toString(), true]]);
 
       // 다른 시군구를 보면 2위이고, 견주기 칸은 가장 많이 넣은 김해의 수다. SQL로 센 가운데 값이 줄에서 센 것과 같다.
-      const other = areaAnalysisV1ResponseSchema.parse(toAreaAnalysisResponse(await read(7653n, true)));
+      const other = areaAnalysisV1ResponseSchema.parse(toAreaAnalysisResponse(await read(7653n, true), allNamesShown));
       expect(other.explore?.sidoRank).toEqual({ areaCount: 2, position: 2 });
       expect(other.explore?.mostSubmitted).toEqual({
         value: explored.area!.value,

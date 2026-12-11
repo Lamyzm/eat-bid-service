@@ -3,8 +3,10 @@ import { moneyCodec, type AnalysisHistoryV1Response } from "@eatbid/contracts";
 import { z } from "zod";
 import { bigintText, instantText, martBuildLineageWire, observedBidRateWire } from "../../../../platform/http/wire";
 import type { AnalysisHistoryResult } from "../../application/find-analysis-history";
+import type { FirmNameView } from "../../application/firm-name-disclosure";
+import { firmNameVerdict } from "./firm-name-wire";
 
-export function toAnalysisHistoryResponse(result: AnalysisHistoryResult): AnalysisHistoryV1Response {
+export function toAnalysisHistoryResponse(result: AnalysisHistoryResult, view: FirmNameView): AnalysisHistoryV1Response {
   if (result.kind === "empty") {
     // 활성 build가 없으면 셀 것이 없다. 0은 추측이 아니라 실제로 셀 행이 없는 것이다(ADR 0011).
     return {
@@ -28,12 +30,22 @@ export function toAnalysisHistoryResponse(result: AnalysisHistoryResult): Analys
       secondRate: observedBidRateWire(row.secondRate),
       listCount: row.listCount,
       belowDayFloorCount: row.belowDayFloorCount,
-      winner: row.winner === null
-        ? null
-        : { supplierPartyId: bigintText(row.winner.supplierPartyId), name: row.winner.name },
+      winner: row.winner === null ? null : winnerWire(row.winner, view),
       baseAmount: z.encode(moneyCodec, row.baseAmount),
     })),
     nextCursor: page.hasMore && last !== undefined ? bigintText(last.attemptId) : null,
     meta: { population: input.population, totalCount: page.totalCount, build: martBuildLineageWire(lineage) },
+  };
+}
+
+function winnerWire(
+  winner: { readonly supplierPartyId: bigint; readonly name: string | null },
+  view: FirmNameView,
+): NonNullable<AnalysisHistoryV1Response["rows"][number]["winner"]> {
+  const verdict = firmNameVerdict(view, winner.supplierPartyId);
+  return {
+    supplierPartyId: verdict.shown ? bigintText(winner.supplierPartyId) : null,
+    name: verdict.shown ? winner.name : null,
+    ...verdict.stateField,
   };
 }

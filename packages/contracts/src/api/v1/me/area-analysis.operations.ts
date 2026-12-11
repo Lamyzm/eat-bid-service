@@ -5,6 +5,7 @@ import { kstMonthTextSchema } from "../../../atoms/calendar";
 import { bidRateTextSchema } from "../../../atoms/decimal";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
+import { firmNameStateInclude, includeListSchema } from "../../../values/firm-name-state";
 import { createOperationRegistry, defineOperation, pathParameter } from "../../operation";
 import { areaAnalysisV1ResponseSchema } from "./area-analysis.response";
 
@@ -19,7 +20,9 @@ export const areaAnalysisQuerySchema = z.strictObject({
   floorRate: bidRateTextSchema,
   eligibilityAreaId: positiveBigintTextSchema.optional(),
   /** 지역 둘러보기 재료(순위·참여 수·견주기·마감 전 공고·낙찰 업체)를 함께 싣는다(#757). */
-  include: z.literal("explore").optional(),
+  // `name-state`는 업체 표와 낙찰 업체 이름 옆에 공개 상태를 싣는다(#681). 옛 web의 `include=explore` 한 값은 그대로 통하고, 새
+  // 값을 모르는 옛 server는 400을 내므로 web은 server가 먼저 배포된 뒤에 보낸다.
+  include: includeListSchema(["explore", firmNameStateInclude]).optional(),
 }).meta({ id: "AreaAnalysisQuery" });
 
 /**

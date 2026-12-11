@@ -116,6 +116,7 @@ describe("canonical OpenAPI 산출물", () => {
       // 고객에게 보일 운영자 전화번호·입금 계좌 설정이다(#401). 조회와 통째 교체가 한 path다.
       "/api/v1/operator/firms",
       "/api/v1/operator/firms/{supplierPartyId}/auction-ledger",
+      "/api/v1/operator/firms/{supplierPartyId}/name-closure",
       "/api/v1/operator/firms/{supplierPartyId}/notes",
       "/api/v1/operator/learned-firm-designations",
       "/api/v1/operator/market-seats",
@@ -230,6 +231,7 @@ describe("canonical OpenAPI 산출물", () => {
         "searchOperatorFirms",
         "setMyBusinessLocation",
         "setOperatorBusinessAreas",
+      "setOperatorFirmNameClosure",
         "summarizeOpenAuctions",
         "terminateAccountPass",
       ]);

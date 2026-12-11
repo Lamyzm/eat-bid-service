@@ -9,8 +9,10 @@ import {
 import { z } from "zod";
 
 import { baseRelativeBidRateWire, bidRateWire, bigintText, instantText } from "../../../../platform/http/wire";
-import type { AuctionLedgerRowRecord, LedgerBeforePass, LedgerRowFacts, LedgerValue } from "../../application/auction-ledger-row";
+import type { AuctionLedgerRowRecord, LedgerBeforePass, LedgerRowFacts, LedgerValue, LedgerWinner } from "../../application/auction-ledger-row";
 import type { AuctionLedgerRecord } from "../../application/get-auction-ledger";
+import type { FirmNameView } from "../../application/firm-name-disclosure";
+import { firmNameVerdict } from "./firm-name-wire";
 
 export function valueWire(value: LedgerValue): AuctionLedgerValueWire;
 export function valueWire(value: LedgerValue | null): AuctionLedgerValueWire | null;
@@ -51,20 +53,31 @@ function beforePassWire(beforePass: LedgerBeforePass | null): AuctionLedgerBefor
   };
 }
 
-function rowWire(row: AuctionLedgerRowRecord): AuctionLedgerRowWire {
+/** 낙찰 업체 칸이다. 장부 응답은 업체 ID를 싣지 않으므로 이름만 비운다. */
+export function ledgerWinnerWire(
+  winner: LedgerWinner | null | undefined,
+  view: FirmNameView,
+): { readonly winner?: AuctionLedgerRowWire["winner"] } {
+  if (winner === undefined) return {};
+  if (winner === null) return { winner: null };
+  const verdict = firmNameVerdict(view, winner.supplierPartyId);
+  return { winner: { name: verdict.shown ? winner.label : null, ...verdict.stateField } };
+}
+
+function rowWire(row: AuctionLedgerRowRecord, view: FirmNameView): AuctionLedgerRowWire {
   const { eatbid } = row;
   return {
     ...ledgerRowBaseWire(row),
     eatbid: eatbid.state === "value"
       ? { state: "value", value: valueWire(eatbid.value), modelVersion: eatbid.modelVersion }
       : { state: "none", reason: eatbid.reason },
-    ...(row.winner === undefined ? {} : { winner: row.winner === null ? null : { name: row.winner.label } }),
+    ...ledgerWinnerWire(row.winner, view),
     ...(row.beforePass === undefined ? {} : { beforePass: beforePassWire(row.beforePass) }),
   };
 }
 
-export function toAuctionLedgerResponse(record: AuctionLedgerRecord): AuctionLedgerV1Response {
-  const rows = record.rows.map(rowWire);
+export function toAuctionLedgerResponse(record: AuctionLedgerRecord, view: FirmNameView): AuctionLedgerV1Response {
+  const rows = record.rows.map((row) => rowWire(row, view));
   const outcomes = (state: AuctionLedgerRowRecord["outcome"]["state"]) => record.rows.filter((row) => row.outcome.state === state).length;
   return {
     asOf: instantText(record.asOf),

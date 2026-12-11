@@ -20,11 +20,14 @@ import {
 } from "@eatbid/contracts";
 import { bidRate, canonicalDecimal } from "@eatbid/domain";
 import type { z } from "zod";
-import { ProviderSessionGuard } from "../../../../platform/auth/session.guard";
+import { CurrentPrincipal } from "../../../../platform/auth/principal.decorator";
+import type { ResolvedPrincipal } from "../../../../platform/auth/principal-reader";
+import { PrincipalGuard, ProviderSessionGuard } from "../../../../platform/auth/session.guard";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
+import { DecideFirmNameDisclosure } from "../../application/firm-name-disclosure";
 import type { AnalysisItemFilter } from "../../application/analysis-time-series-reader";
 import {
   AnalysisRegionNotFound,
@@ -125,6 +128,7 @@ export class AnalysisController {
     private readonly findHistory: FindAnalysisHistory,
     private readonly findDistribution: FindAnalysisDistribution,
     private readonly effectRunner: EffectRunner,
+    private readonly firmNames: DecideFirmNameDisclosure,
   ) {}
 
   @Get(operation.handlerPath)
@@ -190,16 +194,24 @@ export class AnalysisController {
     }
   }
 
+  /**
+   * 이력은 낙찰 업체 이름을 싣고, 그 이름은 요청한 계정의 이용권·자기 업체·정정 닫힘으로 가린다(ADR 0099 결정 6·7). 그 판정에 app
+   * 계정이 있어야 하므로 이 handler만 `principal` 수준으로 올린다(ADR 0032 §5의 수준 표에서 한 칸 위). 확장과 옛 화면은 이 경로를
+   * 부르지 않는다.
+   */
+  @UseGuards(PrincipalGuard)
   @Get(historyOperation.handlerPath)
   @ApiOperation({ operationId: historyOperation.operationId, summary: historyOperation.summary })
   @ApiResponse({ status: 200, description: historyOperation.successResponses[200].description })
   @ApiResponse({ status: 400, description: historyOperation.problemResponses[400].description })
   @ApiResponse({ status: 401, description: historyOperation.problemResponses[401].description })
+  @ApiResponse({ status: 403, description: historyOperation.problemResponses[403].description })
   @ApiResponse({ status: 404, description: historyOperation.problemResponses[404].description })
   @ApiResponse({ status: 409, description: historyOperation.problemResponses[409].description })
   @ApiResponse({ status: 503, description: historyOperation.problemResponses[503].description })
   @ResponseSchema(historyOperation.successResponses[200].schema)
   async findHistoryHandler(
+    @CurrentPrincipal() principal: ResolvedPrincipal,
     @Query(new StandardSchemaPipe(historyOperation.querySchema)) query: HistoryQuery,
   ): Promise<AnalysisHistoryV1Response> {
     let input: FindAnalysisHistoryInput;
@@ -209,7 +221,10 @@ export class AnalysisController {
       throw new BadRequestException({ code: "VALIDATION_ERROR" });
     }
     try {
-      return toAnalysisHistoryResponse(await this.effectRunner.run(this.findHistory.execute(input)));
+      const result = await this.effectRunner.run(this.findHistory.execute(input));
+      const winners = result.kind === "empty" ? [] : result.page.rows.flatMap((row) => row.winner === null ? [] : [row.winner.supplierPartyId]);
+      const disclosure = await this.firmNames.forPrincipal(principal, winners);
+      return toAnalysisHistoryResponse(result, { disclosure, includeState: query.include?.includes("name-state") ?? false });
     } catch (error) {
       throw translate(error);
     }

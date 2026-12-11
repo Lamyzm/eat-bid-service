@@ -67,7 +67,7 @@ function lineOf(
     key: entry.key,
     rankText: entry.rank === null ? '–' : String(entry.rank),
     name: entry.name,
-    mine: mine.has(entry.supplierPartyId),
+    mine: entry.supplierPartyId !== null && mine.has(entry.supplierPartyId),
     rate: entry.rate === null ? null : shownRate(entry.rate),
     won: entry.rate === null ? null : ledgerWonText(baseAmount, entry.rate),
     state: entry.state,

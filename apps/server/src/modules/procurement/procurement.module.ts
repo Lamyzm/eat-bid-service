@@ -66,6 +66,7 @@ import { EligibilityAreaController } from "./presentation/http/eligibility-area.
 import type { OpenAuctionReader } from "./application/open-auction-reader";
 import type { OperatorFirmReader } from "./application/operator-firm-reader";
 import type { BusinessAreaReader } from "./application/business-area-reader";
+import { FirmNameDisclosureModule } from "./firm-name-disclosure.module";
 import { OperatorFirmModule } from "./operator-firm.module";
 import { BusinessEatObservationModule } from "./business-eat-observation.module";
 import { AuctionController } from "./presentation/http/auction.controller";
@@ -429,6 +430,7 @@ const findMyBidObservationsProvider = {
     ValueCheckModule,
     EntitlementModule,
     BusinessEatObservationModule,
+    FirmNameDisclosureModule,
   ],
   controllers: [
     AnalysisController,

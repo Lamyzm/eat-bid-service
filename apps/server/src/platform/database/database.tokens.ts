@@ -41,6 +41,8 @@ export const OPERATOR_CUSTOMER_CHANGE_STORE = Symbol("OPERATOR_CUSTOMER_CHANGE_S
 /** 운영자가 고객·업체에 남기는 연락 기록과 다시 연락할 날이다(#695). */
 export const OPERATOR_NOTE_STORE = Symbol("OPERATOR_NOTE_STORE");
 export const OPERATOR_RECENT_FIRM_STORE = Symbol("OPERATOR_RECENT_FIRM_STORE");
+/** 정정 요청으로 닫은 업체 이름을 읽고 운영자가 닫고 되돌리는 port다(#681). */
+export const FIRM_NAME_CLOSURE_STORE = Symbol("FIRM_NAME_CLOSURE_STORE");
 /** 등록 사업장마다 넣을 공고를 고를 참가제한지역 읽기다(#419). */
 export const BUSINESS_AREA_READER = Symbol("BUSINESS_AREA_READER");
 export const BUSINESS_EAT_OBSERVATION_STORE = Symbol("BUSINESS_EAT_OBSERVATION_STORE");
