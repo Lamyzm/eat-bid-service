@@ -4,7 +4,7 @@
 - Date: 2026-11-18
 - Supersedes: [PDR-0011](0011-work-screen-pass-values-per-business.md) 결정 4(넘겨주기)와 결정 3·5의 배치(88% 값 줄마다·공고번호 복사).
   0011의 나머지(화면 이름·N번 값·하한율 묶음·두지 않는 것)는 그대로다.
-- Superseded-by: 없음
+- Superseded-by: [PDR-0030](0030-work-row-opens-auction-detail.md) (결정 5 — 공고 줄은 공고 상세로 가는 링크)
 - Issue: #241 (큐 #239 5번, 구현 정본 #239 댓글 6960906002)
 
 ## 결정
