@@ -82,7 +82,7 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
     articles: [
       article('sign-in-and-register', '로그인과 사업장 등록', [
         '오른쪽 위 **로그인**을 누르고 Google 계정으로 로그인해요.',
-        '처음이면 약관에 동의하고 계정을 만들어요.',
+        '처음이면 **시작하기**를 눌러 계정을 만들어요.',
         '사업자등록번호를 입력하고 **등록**을 눌러요. 연락받을 번호도 함께 남길 수 있어요.',
         '사업장이 여럿이면 번호마다 하나씩 등록해요.'
       ]),
@@ -91,7 +91,7 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
         '**내 계정**에서 사업장을 등록하고 연락받을 번호를 남겨요.',
         '남겨 주신 번호로 입금 안내 전화가 와요. 먼저 안내받고 싶으면 문의 번호로 전화해요.',
         '안내받은 계좌로 입금하면 이용권이 발급돼요.',
-        '이용권이 생기면 eaT 공고 상세의 확장 패널에 eatbid 값이 떠요.'
+        '이용권이 생기면 값을 내는 공고의 eaT 상세 화면에서 확장 패널에 eatbid 값이 떠요.'
       ]),
       article(HELP_GUIDE_ANCHORS.install, '확장 추가하기', [
         '투찰하는 PC에서 평소 쓰는 크롬 프로필로 [크롬 웹 스토어의 eatbid](store)를 열어요.',
@@ -120,8 +120,8 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
         'value-not-yet',
         stateTitle('value.not-yet'),
         [
-          '값을 내는 공고인데 아직 계산이 끝나지 않았어요.',
-          '계산이 끝나면 같은 공고 상세의 패널에 값이 떠요.',
+          '이 공고는 아직 계산이 끝나지 않았어요.',
+          '계산이 끝나면 같은 공고 상세의 패널에 값이나 값을 드리지 않는 까닭이 떠요.',
           '공고 상세를 다시 열면 패널이 값을 새로 불러와요.'
         ],
         false
@@ -165,7 +165,7 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
       ]),
       article('eatbid-setup', stateTitle('eatbid.setup'), [
         '패널의 **사이트에서 처음 설정**을 눌러요.',
-        '약관에 동의하고 사업자번호를 등록해요.',
+        '사이트에서 **시작하기**를 누르고 사업자번호를 등록해요.',
         'eaT 공고 상세로 돌아와요. 패널이 닫혀 있으면 eatbid 아이콘을 눌러 열어요.'
       ]),
       article('eatbid-forbidden', stateTitle('eatbid.forbidden'), [
