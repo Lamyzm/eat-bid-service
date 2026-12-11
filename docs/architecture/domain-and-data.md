@@ -523,11 +523,11 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   가리키되 FK를 걸지 않는다 — 운영자 최근 본 업체와 같은 이유이고, 업체 존재는 남기는 문장이 같은 transaction에서 본다.
 - **연락 방법은 `phone`·`message`·`memo` 셋이고 글은 1~1000자다.** 남긴 운영자와 시각을 함께 남긴다.
 - **같은 `request_id`는 한 줄이다**(unique). 느린 망에서 남기기를 다시 보내도 줄이 늘지 않고, 같은 번호를 다른 대상에 쓰면 거절한다.
-- **가리기는 지우지 않는다.** `retracted_at`·`retracted_by_principal_id`를 함께 채우고(check), 응답은 가린 줄의 글을 빼고 시각만 준다.
+- **숨기기는 지우지 않는다.** `retracted_at`·`retracted_by_principal_id`를 함께 채우고(check), 응답은 숨긴 줄의 글을 빼고 시각만 준다.
 - **다시 연락할 날은 바뀜 이력의 마지막 줄이다.** 날을 바꾼 기록만 `app.operator_follow_up_change`에 한 줄(날 또는 null=끝)을 남기고
   그 기록 번호를 가리킨다. 대상마다 advisory lock을 잡고 현재 날을 읽은 뒤 쓴다. 잡힌 날이 오늘이거나 지났는데 `그대로`면 거절하고,
   지난 날로 정하는 것도 거절한다(KST 날짜 기준).
-- 고객 목록 검색은 가리지 않은 고객 연락 기록의 글도 본다.
+- 고객 목록 검색은 숨기지 않은 고객 연락 기록의 글도 본다.
 
 ### 3.6 Principal과 Workspace identity
 

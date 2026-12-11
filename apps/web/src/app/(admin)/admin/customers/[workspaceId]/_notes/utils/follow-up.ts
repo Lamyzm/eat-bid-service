@@ -1,5 +1,5 @@
 /**
- * @module 책임: 연락 기록 남기기의 다시 연락할 날 고르기 — 잡힌 날의 상태(없음·앞날·오늘이거나 지남), 고를 수 있는 칸, 처음 고른 칸,
+ * @module 책임: 연락 기록 남기기의 다시 연락할 날짜 선택 — 잡힌 날의 상태(없음·앞날·오늘이거나 지남), 고를 수 있는 칸, 처음 고른 칸,
  * 고른 칸을 계약의 `followUp`으로 옮기기 — 를 정한다(admin-ia spec §1.3). 서버도 같은 규칙으로 거절하지만 화면이 먼저 막는다.
  */
 import { Temporal } from '@eatbid/domain';
@@ -23,7 +23,7 @@ export function followUpStanding(
   return Temporal.PlainDate.compare(on, today) > 0 ? { kind: 'ahead', on } : { kind: 'due', on };
 }
 
-/** 고를 수 있는 칸이다. 오늘이거나 지났으면 `그대로`가 없고, 잡힌 날이 없으면 `다시 연락 끝`이 없다(끝낼 날이 없다). */
+/** 고를 수 있는 칸이다. 오늘이거나 지났으면 `그대로`가 없고, 잡힌 날이 없으면 `더 연락 안 함`이 없다(끝낼 날이 없다). */
 export function followUpPicks(standing: FollowUpStanding): readonly FollowUpPick[] {
   switch (standing.kind) {
     case 'none':
@@ -52,7 +52,7 @@ export function pickedDate(
   return null;
 }
 
-/** 고른 칸을 계약 값으로 옮긴다. `날 고르기`에서 날을 아직 안 골랐으면 null이고 남기기를 막는다. */
+/** 고른 칸을 계약 값으로 옮긴다. `날짜 선택`에서 날을 아직 안 골랐으면 null이고 남기기를 막는다. */
 export function followUpChoice(
   pick: FollowUpPick | null,
   today: Temporal.PlainDate,

@@ -1,10 +1,11 @@
 /**
  * @module 책임: 연락 기록 판 위의 남기기 한 줄 — 연락 방법·내용·다시 연락할 날·`남기기` — 을 그린다(admin-ia spec §1.3, README §5.3).
- * 잡힌 날이 오늘이거나 지났으면 새 날이나 `다시 연락 끝`을 골라야 남는다. 고르지 않고 누르면 날 칸 아래에서 말한다.
+ * 잡힌 날이 오늘이거나 지났으면 새 날이나 `더 연락 안 함`을 골라야 남는다. 고르지 않고 누르면 날 칸 아래에서 말한다.
  */
 'use client';
 
 import type { Temporal } from '@eatbid/domain';
+import { customerStateCopy } from '@eatbid/state-words';
 import { useId, useRef, useState } from 'react';
 
 import { maxOperatorNoteBodyLength, type OperatorNoteChannel } from '@/api/operator';
@@ -29,15 +30,18 @@ import {
 import { CHANNEL_TEXT } from '../utils/present-note';
 
 const CHANNELS: readonly OperatorNoteChannel[] = ['phone', 'message', 'memo'];
-const CHOOSE_FOLLOW_UP = '다시 연락할 날을 골라 주세요';
-const CHOOSE_CHANNEL = '연락 방법을 골라 주세요';
+const CHOOSE_FOLLOW_UP = '다시 연락할 날을 선택해 주세요';
+const CHOOSE_CHANNEL = '연락 방법을 선택해 주세요';
+const WRITE_BODY = '내용을 적어 주세요';
+// 실패 문장은 상태 사전에서 가져온다(apps/web AGENTS 화면 상태). 다시 누르기는 `저장` 단추가 맡는다.
+const SAVE_FAILED = customerStateCopy('cell.save-failed').title;
 
 const PICK_TEXT: Readonly<Record<FollowUpPick, string>> = {
   keep: '그대로',
   plus3: '+3일',
   plus7: '+7일',
-  pick: '날 고르기',
-  clear: '다시 연락 끝'
+  pick: '날짜 선택',
+  clear: '더 연락 안 함'
 };
 
 interface NoteFormProps {
@@ -56,6 +60,7 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [missing, setMissing] = useState(false);
   const [channelMissing, setChannelMissing] = useState(false);
+  const [bodyMissing, setBodyMissing] = useState(false);
   // 한 번 누른 남기기를 그대로 다시 보내도(느린 망) 한 줄이다. 무엇이든 고치면 다른 기록이므로 새 번호를 쓴다 — 같은 번호로 고친 글을
   // 보내면 서버가 거절한다.
   const requestId = useRef(crypto.randomUUID());
@@ -64,6 +69,8 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
   };
   const add = useAddCustomerNote(workspaceId, () => {
     requestId.current = crypto.randomUUID();
+    // 연락 방법도 비운다 — 다음 기록이 앞 방법을 모르게 물려받지 않게, 늘 고르게 한다.
+    setChannel(null);
     setBody('');
     setPick(undefined);
     setChosen(null);
@@ -90,7 +97,7 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
     return {
       value,
       // 잡힌 날이 없을 때 `그대로`는 무엇을 두는지 말하지 못한다. 결과(날을 잡지 않음)로 부른다.
-      label: value === 'keep' && standing.kind === 'none' ? '날 안 잡음' : PICK_TEXT[value],
+      label: value === 'keep' && standing.kind === 'none' ? '정하지 않음' : PICK_TEXT[value],
       hint:
         date === undefined || date === null
           ? undefined
@@ -102,14 +109,15 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
 
   return (
     <form
-      aria-label='연락 기록 남기기'
+      aria-label='연락 기록 저장'
       className='grid gap-3.5 px-3.5 pb-4'
       onSubmit={(event) => {
         event.preventDefault();
-        if (!written || add.isPending) return;
+        if (add.isPending) return;
         setChannelMissing(channel === null);
+        setBodyMissing(!written);
         setMissing(choice === null);
-        if (channel === null || choice === null) return;
+        if (channel === null || !written || choice === null) return;
         add.mutate({ requestId: requestId.current, channel, body: body.trim(), followUp: choice });
       }}
     >
@@ -143,18 +151,25 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
           maxLength={maxOperatorNoteBodyLength}
           onChange={(event) => {
             setBody(event.target.value);
+            setBodyMissing(false);
             edited();
           }}
           rows={2}
           placeholder='예: 값이 안 뜬다고 하심. 확장 로그인 계정이 다름'
+          aria-invalid={bodyMissing || undefined}
         />
+        {bodyMissing ? (
+          <p role='alert' className='text-label text-danger'>
+            {WRITE_BODY}
+          </p>
+        ) : null}
       </div>
       <div className='grid gap-1.5'>
         <span id={`${id}-follow-up`} className='text-label text-ink-2'>
           다시 연락할 날
           {standing.kind === 'due' ? (
             <span className='ms-2 text-caution tabular-nums'>
-              잡혀 있던 날 {dateText(standing.on, today)}
+              예정일 {dateText(standing.on, today)}
             </span>
           ) : null}
         </span>
@@ -177,7 +192,7 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
                 render={
                   <button
                     type='button'
-                    aria-label='다시 연락할 날 고르기'
+                    aria-label='다시 연락할 날짜 선택'
                     className='pressable grid size-10 place-items-center rounded-control bg-press text-ink-2 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none'
                   />
                 }
@@ -212,14 +227,13 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
           type='submit'
           size='sm'
           loading={add.isPending}
-          disabled={!written}
           aria-describedby={askFollowUp ? `${id}-follow-up-missing` : undefined}
         >
-          남기기
+          저장
         </LoadingButton>
         {failed ? (
           <span role='alert' className='text-label text-danger'>
-            남기지 못했어요. 잠시 후 다시 눌러 주세요.
+            {SAVE_FAILED}
           </span>
         ) : null}
       </div>

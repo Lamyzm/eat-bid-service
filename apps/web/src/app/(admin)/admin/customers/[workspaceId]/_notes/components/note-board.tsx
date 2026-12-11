@@ -1,5 +1,5 @@
 /**
- * @module 책임: 고객 화면의 연락 기록 판 — 남기기 한 줄, 최근 10줄과 `더 보기`, 접어 둔 가린 기록 — 을 조립한다(admin-ia spec §1.3, README §5.3).
+ * @module 책임: 고객 화면의 연락 기록 판 — 남기기 한 줄, 최근 10줄과 `더 보기`, 접어 둔 숨긴 기록 — 을 조립한다(admin-ia spec §1.3, README §5.3).
  * 판을 못 읽어도 고객 화면은 선다. 그 자리에서 실패 한 줄과 다시 읽기만 낸다.
  */
 'use client';
@@ -90,7 +90,9 @@ function ReadyBoard({
     <>
       <NoteForm workspaceId={workspaceId} standing={standing} today={today} />
       {board.items.length === 0 ? (
-        <p className='border-t border-line px-3.5 py-3 text-body text-ink-3'>아직 없어요</p>
+        <p className='border-t border-line px-3.5 py-3 text-body text-ink-3'>
+          아직 연락 기록이 없어요
+        </p>
       ) : (
         <ul aria-label='남긴 연락 기록'>
           {rows.map((note) => (
@@ -118,10 +120,10 @@ function ReadyBoard({
             size='sm'
             className='text-ink-2'
             aria-expanded={showRetracted}
-            aria-controls='notes-retracted'
+            aria-controls={showRetracted ? 'notes-retracted' : undefined}
             onClick={onToggleRetracted}
           >
-            가린 기록 {board.retracted.length}
+            숨긴 기록 {board.retracted.length}
           </Button>
           {showRetracted ? (
             <ul id='notes-retracted' className='grid gap-1 pt-2'>

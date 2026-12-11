@@ -24,10 +24,10 @@ const operatorProblems = {
 const addProblems = {
   ...operatorProblems,
   400: {
-    description: "본문 형식 오류, 지난 날짜, 또는 지금 다시 연락할 날이 오늘이거나 지났는데 새 날이나 다시 연락 끝을 고르지 않음",
+    description: "본문 형식 오류, 오늘이거나 지난 날짜, 또는 지금 다시 연락할 날이 오늘이거나 지났는데 새 날이나 다시 연락 끝을 고르지 않음",
     schema: problemDetailsSchema,
   },
-  409: { description: "같은 requestId로 다른 대상에 남긴 기록이 이미 있음", schema: problemDetailsSchema },
+  409: { description: "같은 requestId로 다른 대상이나 다른 내용의 기록이 이미 있음", schema: problemDetailsSchema },
 } as const;
 
 const versioning = { kind: "uri", prefix: "api", version: "1" } as const;
