@@ -94,7 +94,8 @@ describe("함께 넣은 고객 묶기", () => {
       sharedCount: 41,
       ownAttemptCount: 212,
       counterpartAttemptCount: 60,
-      byArea: false,
+      ownBasis: "bids",
+      counterpartBasis: "bids",
       name: { kind: "operator", text: "고객 5 이름" },
     });
     expect(summary.top?.lastSharedOn.toString()).toBe("2026-12-08");
@@ -108,21 +109,47 @@ describe("함께 넣은 고객 묶기", () => {
     expect(summaries.get(12n)).toEqual({ state: "uncountable" });
   });
 
-  test("겹친 상대가 없으면 상대 없이 0이고, 같은 업체인 셀 수 없는 상대는 세지 않는다", async () => {
+  test("겹친 상대가 없으면 상대 없이 0이고, 같은 업체(업체 번호나 사업자번호가 같음)인 셀 수 없는 상대는 세지 않는다", async () => {
     const { shared } = setup({
-      businesses: [business(31n, 12n), business(51n, 5n, { basis: null, attemptCount: 0, supplierPartyId: 1031n })],
+      businesses: [
+        business(31n, 12n),
+        business(51n, 5n, { basis: null, attemptCount: 0, supplierPartyId: 1031n }),
+        // 업체를 못 찾았어도 사업자번호가 같으면 같은 업체다.
+        business(41n, 4n, { basis: null, attemptCount: 0, supplierPartyId: null, businessNumber: "1248100031" }),
+      ],
       pairs: [],
     });
     const summaries = await shared.summaries([12n], now, await shared.counted(now));
     expect(summaries.get(12n)).toEqual({ state: "counted", top: null, otherCount: 0, uncountableCount: 0 });
   });
 
-  test("한쪽이라도 넣을 지역으로 셌으면 넣을 지역 기준이고, 같은 수면 상대 쪽 비율이 큰 쪽이 먼저다", async () => {
+  test("나머지와 셀 수 없음은 사업장이 아니라 고객 수다", async () => {
+    const { shared } = setup({
+      businesses: [
+        business(31n, 12n, { attemptCount: 212 }),
+        business(51n, 5n),
+        business(52n, 5n),
+        business(41n, 4n),
+        business(71n, 7n, { basis: null, attemptCount: 0 }),
+        business(72n, 7n, { basis: null, attemptCount: 0 }),
+      ],
+      pairs: [
+        { targetBusinessId: 31n, counterpartBusinessId: 51n, sharedCount: 41, lastSharedAt: at("2026-12-08") },
+        { targetBusinessId: 31n, counterpartBusinessId: 52n, sharedCount: 30, lastSharedAt: at("2026-12-08") },
+        { targetBusinessId: 31n, counterpartBusinessId: 41n, sharedCount: 12, lastSharedAt: at("2026-11-02") },
+      ],
+    });
+    const summary = (await shared.summaries([12n], now, await shared.counted(now))).get(12n);
+    expect(summary).toMatchObject({ state: "counted", otherCount: 1, uncountableCount: 1 });
+  });
+
+  test("기준은 쪽마다 따로 싣고, 같은 수면 상대 쪽 비율이 큰 쪽이 먼저이며, 셀 수 없는 상대는 이름과 함께 낸다", async () => {
     const { shared } = setup({
       businesses: [
         business(31n, 12n, { basis: "areas" }),
         business(51n, 5n, { attemptCount: 200 }),
         business(41n, 4n, { attemptCount: 20 }),
+        business(71n, 7n, { basis: null, attemptCount: 0 }),
       ],
       pairs: [
         { targetBusinessId: 31n, counterpartBusinessId: 51n, sharedCount: 10, lastSharedAt: at("2026-12-01") },
@@ -135,9 +162,13 @@ describe("함께 넣은 고객 묶기", () => {
     expect(view.businesses).toHaveLength(1);
     const [only] = view.businesses;
     expect(only?.basis).toBe("areas");
-    expect(only?.counterparts.map((counterpart) => [counterpart.registeredBusinessId, counterpart.byArea, counterpart.standing]))
-      .toEqual([[41n, true, "ended"], [51n, true, "active"]]);
+    expect(only?.counterparts.map((counterpart) => [counterpart.registeredBusinessId, counterpart.ownBasis, counterpart.counterpartBasis, counterpart.standing]))
+      .toEqual([[41n, "areas", "bids", "ended"], [51n, "areas", "bids", "active"]]);
     expect(only?.counterpartCount).toBe(2);
+    expect(only?.uncountableCount).toBe(1);
+    expect(only?.uncountableCounterparts).toEqual([
+      { workspaceId: 7n, name: { kind: "operator", text: "고객 7 이름" }, standing: "new", registeredBusinessId: 71n, businessNumber: "1248100071" },
+    ]);
   });
 
   test("없는 고객·남의 사업장·자기 자신을 상대로 한 공고 목록은 실패로 가른다", async () => {
@@ -147,6 +178,9 @@ describe("함께 넣은 고객 묶기", () => {
       .toBeInstanceOf(OperatorSharedSelfCounterpart);
     expect(await Effect.runPromise(Effect.flip(shared.attempts({ workspaceId: 12n, registeredBusinessId: 51n, counterpartWorkspaceId: 5n, limit: 500 }))))
       .toBeInstanceOf(OperatorSharedBusinessNotFound);
+    // 세는 고객이 아닌 상대(없는 계정·오래전에 끝난 고객)는 0건 목록이 아니라 없는 상대다.
+    expect(await Effect.runPromise(Effect.flip(shared.attempts({ workspaceId: 12n, registeredBusinessId: 31n, counterpartWorkspaceId: 99n, limit: 500 }))))
+      .toBeInstanceOf(OperatorCustomerNotFound);
     const found = await Effect.runPromise(shared.attempts({ workspaceId: 12n, registeredBusinessId: 31n, counterpartWorkspaceId: 5n, limit: 500 }));
     expect(found).toMatchObject({ basis: "bids", byArea: false, total: 1 });
     expect(found.rows[0]?.organizationLabel).toBe("부산중학교");

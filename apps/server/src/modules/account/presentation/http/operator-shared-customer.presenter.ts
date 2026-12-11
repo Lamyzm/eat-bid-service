@@ -27,7 +27,8 @@ function counterpart(view: SharedCounterpartView): OperatorSharedCounterpart {
     sharedCount: view.sharedCount,
     ownAttemptCount: view.ownAttemptCount,
     counterpartAttemptCount: view.counterpartAttemptCount,
-    byArea: view.byArea,
+    ownBasis: view.ownBasis,
+    counterpartBasis: view.counterpartBasis,
     lastSharedOn: view.lastSharedOn.toString(),
   };
 }
@@ -53,6 +54,11 @@ function business(view: SharedBusinessView) {
     attemptCount: view.attemptCount,
     counterparts: view.counterparts.map(counterpart),
     counterpartCount: view.counterpartCount,
+    uncountableCounterparts: view.uncountableCounterparts.map((other) => ({
+      customer: { workspaceId: bigintText(other.workspaceId), name: other.name, standing: other.standing },
+      registeredBusinessId: bigintText(other.registeredBusinessId),
+      businessNumber: other.businessNumber,
+    })),
     uncountableCount: view.uncountableCount,
   };
 }

@@ -39,8 +39,18 @@ export interface SharedCounterpartView {
   readonly sharedCount: number;
   readonly ownAttemptCount: number;
   readonly counterpartAttemptCount: number;
-  readonly byArea: boolean;
+  readonly ownBasis: SharedBasisRecord;
+  readonly counterpartBasis: SharedBasisRecord;
   readonly lastSharedOn: Temporal.PlainDate;
+}
+
+/** 셀 수 없는 상대 사업장이다. 운영자가 누구인지 알고 그 고객 화면에서 지역을 정할 수 있게 이름을 붙인다. */
+export interface SharedUncountableView {
+  readonly workspaceId: bigint;
+  readonly name: OperatorCustomerNameRecord;
+  readonly standing: SharedStandingRecord;
+  readonly registeredBusinessId: bigint;
+  readonly businessNumber: string;
 }
 
 export type SharedSummaryView =
@@ -58,6 +68,7 @@ export interface SharedBusinessView {
   readonly attemptCount: number;
   readonly counterparts: readonly SharedCounterpartView[];
   readonly counterpartCount: number;
+  readonly uncountableCounterparts: readonly SharedUncountableView[];
   readonly uncountableCount: number;
 }
 
@@ -97,9 +108,18 @@ function byWeight(left: SharedCounterpartView, right: SharedCounterpartView): nu
   return left.registeredBusinessId < right.registeredBusinessId ? -1 : 1;
 }
 
-/** 같은 업체가 두 계정에 있는 쌍은 세지 않는다(ADR 0089 결정 5). SQL의 쌍 조건과 같은 판정을 셀 수 없는 상대 세기에도 쓴다. */
+/**
+ * 같은 업체가 두 계정에 있는 쌍은 세지 않는다(ADR 0089 결정 5). 업체를 못 찾은 번호끼리도 사업자번호가 같으면 같은 업체다. SQL의 쌍 조건과
+ * 같은 판정을 셀 수 없는 상대 세기에도 쓴다.
+ */
 function sameFirm(left: SharedBusinessRecord, right: SharedBusinessRecord): boolean {
-  return left.supplierPartyId !== null && left.supplierPartyId === right.supplierPartyId;
+  return left.businessNumber === right.businessNumber
+    || (left.supplierPartyId !== null && left.supplierPartyId === right.supplierPartyId);
+}
+
+/** 요약의 `외 N곳`과 셀 수 없음은 고객 수다 — 같은 줄의 같은 사업자번호 고객 수와 단위를 맞춘다. */
+function customerCount(workspaceIds: readonly bigint[]): number {
+  return new Set(workspaceIds).size;
 }
 
 export class OperatorSharedCustomers {
@@ -134,12 +154,13 @@ export class OperatorSharedCustomers {
       if (!own.some((business) => business.basis !== null)) return [workspaceId, { state: "uncountable" }];
       const counterparts = views.filter((view) => own.some((business) => business.registeredBusinessId === view.target));
       const ranked = counterparts.map((view) => view.counterpart).sort(byWeight);
-      const distinct = new Set(ranked.map((view) => view.registeredBusinessId));
+      const top = ranked[0] ?? null;
+      const others = ranked.filter((view) => view.workspaceId !== top?.workspaceId).map((view) => view.workspaceId);
       return [workspaceId, {
         state: "counted",
-        top: ranked[0] ?? null,
-        otherCount: Math.max(0, distinct.size - 1),
-        uncountableCount: uncountableCounterparts(comparison.businesses, own, counted).size,
+        top,
+        otherCount: customerCount(others),
+        uncountableCount: customerCount(uncountableCounterparts(comparison.businesses, own, counted).map((other) => other.workspaceId)),
       }];
     }));
   }
@@ -154,7 +175,7 @@ export class OperatorSharedCustomers {
         const asOf = this.clock.now();
         const [exists, counted] = await Promise.all([this.tasks.describeCustomers([workspaceId]), this.counted(asOf)]);
         if (!exists.has(workspaceId)) return null;
-        const { comparison, views } = await this.compare([workspaceId], asOf, counted);
+        const { comparison, views, names } = await this.compare([workspaceId], asOf, counted);
         const own = comparison.businesses.filter((business) => business.workspaceId === workspaceId);
         return {
           window: windowOf(asOf).view,
@@ -163,13 +184,22 @@ export class OperatorSharedCustomers {
               .filter((view) => view.target === business.registeredBusinessId)
               .map((view) => view.counterpart)
               .sort(byWeight);
+            // 대상이 셀 수 없으면 상대도 셀 수 없음으로 늘어놓지 않는다 — 먼저 할 일은 이 사업장의 지역을 정하는 것이다.
+            const uncountable = business.basis === null ? [] : uncountableCounterparts(comparison.businesses, [business], counted);
             return {
               registeredBusinessId: business.registeredBusinessId,
               basis: business.basis,
               attemptCount: business.attemptCount,
               counterparts: ranked.slice(0, this.counterpartLimit),
               counterpartCount: ranked.length,
-              uncountableCount: business.basis === null ? 0 : uncountableCounterparts(comparison.businesses, [business], counted).size,
+              uncountableCounterparts: uncountable.slice(0, this.counterpartLimit).map((other) => ({
+                workspaceId: other.workspaceId,
+                name: names(other.workspaceId),
+                standing: counted.get(other.workspaceId) ?? "new",
+                registeredBusinessId: other.registeredBusinessId,
+                businessNumber: other.businessNumber,
+              })),
+              uncountableCount: uncountable.length,
             };
           }),
         };
@@ -199,8 +229,9 @@ export class OperatorSharedCustomers {
       try: async () => {
         const asOf = this.clock.now();
         const { window, view } = windowOf(asOf);
-        const exists = await this.tasks.describeCustomers([input.workspaceId]);
-        if (!exists.has(input.workspaceId)) return new OperatorCustomerNotFound();
+        const [exists, counted] = await Promise.all([this.tasks.describeCustomers([input.workspaceId]), this.counted(asOf)]);
+        // 상대가 세는 고객이 아니면(없는 계정·오래전에 끝난 고객) 0건이 아니라 없는 상대다 — 판에 나오지 않는 상대의 목록은 만들지 않는다.
+        if (!exists.has(input.workspaceId) || !counted.has(input.counterpartWorkspaceId)) return new OperatorCustomerNotFound();
         const comparison = await this.reader.compare({
           targetWorkspaceIds: [input.workspaceId],
           counterpartWorkspaceIds: [input.counterpartWorkspaceId],
@@ -241,6 +272,7 @@ export class OperatorSharedCustomers {
   ): Promise<{
     readonly comparison: SharedComparisonRecord;
     readonly views: readonly { readonly target: bigint; readonly counterpart: SharedCounterpartView }[];
+    readonly names: (workspaceId: bigint) => OperatorCustomerNameRecord;
   }> {
     const comparison = await this.reader.compare({
       targetWorkspaceIds,
@@ -248,16 +280,16 @@ export class OperatorSharedCustomers {
       window: windowOf(asOf).window,
     });
     const businesses = new Map(comparison.businesses.map((business) => [business.registeredBusinessId, business]));
-    const counterpartIds = [...new Set(comparison.pairs.flatMap((pair) => {
-      const business = businesses.get(pair.counterpartBusinessId);
-      return business === undefined ? [] : [business.workspaceId];
-    }))];
-    const names = counterpartIds.length === 0 ? new Map() : await this.tasks.describeCustomers(counterpartIds);
+    // 이름은 함께 넣은 상대와 셀 수 없는 상대 모두에 붙는다. 대상 계정은 상대가 아니므로 묻지 않는다.
+    const targets = new Set(targetWorkspaceIds);
+    const nameIds = [...new Set(comparison.businesses.map((business) => business.workspaceId))].filter((id) => !targets.has(id));
+    const described = nameIds.length === 0 ? new Map() : await this.tasks.describeCustomers(nameIds);
+    const names = (id: bigint): OperatorCustomerNameRecord => described.get(id)?.name ?? { kind: "unnamed" };
     const views = comparison.pairs.flatMap((pair) => {
-      const view = counterpartView(pair, businesses, counted, (id) => names.get(id)?.name ?? { kind: "unnamed" });
+      const view = counterpartView(pair, businesses, counted, names);
       return view === null ? [] : [{ target: pair.targetBusinessId, counterpart: view }];
     });
-    return { comparison, views };
+    return { comparison, views, names };
   }
 }
 
@@ -282,7 +314,8 @@ function counterpartView(
     sharedCount: pair.sharedCount,
     ownAttemptCount: target.attemptCount,
     counterpartAttemptCount: counterpart.attemptCount,
-    byArea: target.basis === "areas" || counterpart.basis === "areas",
+    ownBasis: target.basis,
+    counterpartBasis: counterpart.basis,
     lastSharedOn: pair.lastSharedAt.toZonedDateTimeISO(KST).toPlainDate(),
   };
 }
@@ -292,13 +325,11 @@ function uncountableCounterparts(
   all: readonly SharedBusinessRecord[],
   own: readonly SharedBusinessRecord[],
   counted: Counted,
-): ReadonlySet<bigint> {
+): readonly SharedBusinessRecord[] {
   const ownWorkspaces = new Set(own.map((business) => business.workspaceId));
-  return new Set(all
-    .filter((business) =>
-      business.basis === null
-      && counted.has(business.workspaceId)
-      && !ownWorkspaces.has(business.workspaceId)
-      && !own.every((target) => sameFirm(target, business)))
-    .map((business) => business.registeredBusinessId));
+  return all.filter((business) =>
+    business.basis === null
+    && counted.has(business.workspaceId)
+    && !ownWorkspaces.has(business.workspaceId)
+    && !own.every((target) => sameFirm(target, business)));
 }

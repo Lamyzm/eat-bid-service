@@ -56,7 +56,8 @@ describe('할 일 줄의 말', () => {
       sharedCount: 41,
       ownAttemptCount: 212,
       counterpartAttemptCount: 60,
-      byArea: false,
+      ownBasis: 'bids' as const,
+      counterpartBasis: 'bids' as const,
       lastSharedOn: '2026-12-08'
     };
     expect(
@@ -68,11 +69,13 @@ describe('할 일 줄의 말', () => {
         },
         today
       ).content
-    ).toBe('같은 사업자번호 다른 고객 1곳 · 오뚜기 41건 · 오뚜기 투찰의 68% 외 1곳');
+    ).toBe(
+      '같은 사업자번호 다른 고객 1곳 · 오뚜기(이용 중) 함께 넣은 공고 41건 · 그쪽 투찰의 68% · 외 고객 1곳'
+    );
     expect(
       taskRow({ ...base, sameNumberCustomerCount: 0, shared: { state: 'uncountable' } }, today)
         .content
-    ).toBe('지역 정해야 셀 수 있음');
+    ).toBe('넣을 지역을 정하면 셀 수 있어요');
     expect(
       taskRow(
         {

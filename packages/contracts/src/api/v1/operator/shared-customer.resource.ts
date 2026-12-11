@@ -32,12 +32,14 @@ export const operatorSharedStandingSchema = z.enum(["active", "ended", "new"]).m
  * 함께 넣은 상대 사업장 한 곳이다. 비율의 분모는 두 집합 크기다 — 이득을 잃는 쪽은 이미 돈을 내는 상대 고객이라 `counterpartAttemptCount`
  * 쪽 비율이 판단의 주 재료다(README §5.2).
  */
+const sharedCustomerSchema = z.strictObject({
+  workspaceId: positiveBigintTextSchema,
+  name: operatorCustomerNameSchema,
+  standing: operatorSharedStandingSchema,
+});
+
 export const operatorSharedCounterpartSchema = z.strictObject({
-  customer: z.strictObject({
-    workspaceId: positiveBigintTextSchema,
-    name: operatorCustomerNameSchema,
-    standing: operatorSharedStandingSchema,
-  }),
+  customer: sharedCustomerSchema,
   registeredBusinessId: positiveBigintTextSchema,
   businessNumber: businessNumberTextSchema,
   // eaT 명단에 가장 최근 오른 상호다. 업체가 하나로 이어지지 않았거나 이름이 없으면 null이다.
@@ -46,8 +48,9 @@ export const operatorSharedCounterpartSchema = z.strictObject({
   // 대상 사업장 쪽 공고 집합 크기다.
   ownAttemptCount: z.number().int().min(1),
   counterpartAttemptCount: z.number().int().min(1),
-  // 한쪽이라도 넣을 지역으로 셌으면 참이다.
-  byArea: z.boolean(),
+  // 쪽마다 무엇으로 셌는지다. 한 쌍에 표시 하나만 두면 지역으로 센 쪽이 아닌 쪽 수에 `공고`가 붙어 투찰 수를 지역 공고 수로 읽는다.
+  ownBasis: operatorSharedBasisSchema,
+  counterpartBasis: operatorSharedBasisSchema,
   lastSharedOn: kstDateTextSchema,
 }).meta({ id: "OperatorSharedCounterpart" });
 
@@ -65,6 +68,13 @@ export const operatorSharedSummarySchema = z.discriminatedUnion("state", [
   }),
 ]).meta({ id: "OperatorSharedSummary" });
 
+/** 세는 고객인데 공고 집합(투찰·넣을 지역)이 없어 셀 수 없는 상대 사업장이다. spec §1.2: 고객 화면 판에는 이름과 함께 보인다. */
+export const operatorSharedUncountableSchema = z.strictObject({
+  customer: sharedCustomerSchema,
+  registeredBusinessId: positiveBigintTextSchema,
+  businessNumber: businessNumberTextSchema,
+}).meta({ id: "OperatorSharedUncountable" });
+
 /** 고객 화면 사업장 하나의 판이다. `basis`가 null이면 이 사업장은 셀 수 없다. */
 export const operatorSharedBusinessSchema = z.strictObject({
   registeredBusinessId: positiveBigintTextSchema,
@@ -73,6 +83,7 @@ export const operatorSharedBusinessSchema = z.strictObject({
   counterparts: z.array(operatorSharedCounterpartSchema).max(maxOperatorSharedCounterparts),
   // 상대 줄 상한과 무관한 함께 넣은 상대 사업장 전체 수다.
   counterpartCount: nonNegativeCountSchema,
+  uncountableCounterparts: z.array(operatorSharedUncountableSchema).max(maxOperatorSharedCounterparts),
   uncountableCount: nonNegativeCountSchema,
 }).meta({ id: "OperatorSharedBusiness" });
 
@@ -119,6 +130,7 @@ export type OperatorSharedStanding = z.infer<typeof operatorSharedStandingSchema
 export type OperatorSharedCounterpart = z.infer<typeof operatorSharedCounterpartSchema>;
 export type OperatorSharedSummary = z.infer<typeof operatorSharedSummarySchema>;
 export type OperatorSharedBusiness = z.infer<typeof operatorSharedBusinessSchema>;
+export type OperatorSharedUncountable = z.infer<typeof operatorSharedUncountableSchema>;
 export type OperatorCustomerSharedCustomers = z.infer<typeof operatorCustomerSharedCustomersSchema>;
 export type OperatorSharedAttempt = z.infer<typeof operatorSharedAttemptSchema>;
 export type OperatorSharedAttempts = z.infer<typeof operatorSharedAttemptsSchema>;

@@ -1,5 +1,5 @@
 /**
- * @module 책임: 상대 한 줄의 `함께 41건`을 누르면 그 자리에서 함께 넣은 공고(개찰일·기관·공고)를 창으로 연다(admin-ia README §5.2, #707).
+ * @module 책임: 상대 한 줄의 `함께 넣은 공고 41건`을 누르면 그 자리에서 함께 넣은 공고(개찰일·기관·공고)를 창으로 연다(admin-ia README §5.2, #707).
  * 목록 머리에 기간과 계산 기준을 두고, 상한에 잘렸으면 몇 건 중 몇 건인지 말한다.
  */
 'use client';
@@ -38,7 +38,7 @@ interface SharedAttemptsDialogProps {
   /** 이 사업장(대상) 이름이다. */
   readonly businessName: string;
   readonly counterpartName: string;
-  /** 단추 글 `함께 41건`이다. */
+  /** 단추 글 `함께 넣은 공고 41건`이다. */
   readonly trigger: string;
   readonly today: Temporal.PlainDate;
 }
@@ -107,16 +107,20 @@ export function SharedAttemptsDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={
-          <Button variant='link' size='sm' className='h-10 px-0 font-semibold tabular-nums' />
+          <Button
+            variant='link'
+            size='sm'
+            className='h-10 justify-self-start px-0 font-semibold tabular-nums'
+          />
         }
-        aria-label={`${counterpartName}와 ${trigger} 공고 보기`}
+        aria-label={`${counterpartName} · ${trigger} 보기`}
       >
         {trigger}
       </DialogTrigger>
       <DialogContent className='gap-4 sm:max-w-read'>
         <DialogHeader>
           <DialogTitle className='text-title font-bold'>
-            {businessName} · {counterpartName} 함께 넣은 공고
+            {businessName}, {counterpartName} 두 곳이 함께 넣은 공고
           </DialogTitle>
           <DialogDescription className='text-label text-ink-3 tabular-nums'>
             {read.kind === 'ready'
@@ -124,9 +128,9 @@ export function SharedAttemptsDialog({
                   windowText(read.list.window),
                   `${read.list.total}건`,
                   ...(read.list.byArea ? [BY_AREA_TEXT] : []),
-                  '개찰 최근 순'
+                  '개찰일 순'
                 ].join(' · ')
-              : '개찰 최근 순'}
+              : '개찰일 순'}
           </DialogDescription>
         </DialogHeader>
         <div className='max-h-[min(60vh,28rem)] overflow-y-auto overscroll-contain rounded-control border border-line'>

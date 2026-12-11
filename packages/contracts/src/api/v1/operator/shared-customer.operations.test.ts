@@ -18,7 +18,8 @@ const counterpart = {
   sharedCount: 41,
   ownAttemptCount: 212,
   counterpartAttemptCount: 60,
-  byArea: false,
+  ownBasis: "bids",
+  counterpartBasis: "areas",
   lastSharedOn: "2026-12-08",
 };
 
@@ -55,8 +56,10 @@ describe("함께 넣은 고객 공고 계약", () => {
       asOf: "2026-12-11T03:00:00Z",
       window,
       businesses: [
-        { registeredBusinessId: "31", basis: "bids", attemptCount: 212, counterparts: [counterpart], counterpartCount: 1, uncountableCount: 0 },
-        { registeredBusinessId: "32", basis: null, attemptCount: 0, counterparts: [], counterpartCount: 0, uncountableCount: 0 },
+        { registeredBusinessId: "31", basis: "bids", attemptCount: 212, counterparts: [counterpart], counterpartCount: 1,
+          uncountableCounterparts: [{ customer: { workspaceId: "7", name: { kind: "unnamed" }, standing: "new" }, registeredBusinessId: "71", businessNumber: "9000000049" }],
+          uncountableCount: 1 },
+        { registeredBusinessId: "32", basis: null, attemptCount: 0, counterparts: [], counterpartCount: 0, uncountableCounterparts: [], uncountableCount: 0 },
       ],
     };
     expect(operatorCustomerSharedCustomersSchema.safeParse(board).success).toBe(true);

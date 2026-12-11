@@ -11,7 +11,12 @@ import { operatorQueries, type OperatorCustomerSharedCustomersV1Response } from 
 export type SharedCustomersState =
   | { readonly kind: 'reading' }
   | { readonly kind: 'failed'; readonly retry: () => void }
-  | { readonly kind: 'ready'; readonly board: OperatorCustomerSharedCustomersV1Response };
+  | {
+      readonly kind: 'ready';
+      readonly board: OperatorCustomerSharedCustomersV1Response;
+      /** 판을 읽은 뒤 등록한 사업장은 판에 없다. 그 줄은 다시 읽기를 준다. */
+      readonly retry: () => void;
+    };
 
 export function useSharedCustomers(workspaceId: string): SharedCustomersState {
   const read = useQuery(operatorQueries.customerShared(workspaceId));
@@ -20,5 +25,5 @@ export function useSharedCustomers(workspaceId: string): SharedCustomersState {
     return { kind: 'failed', retry: () => void read.refetch() };
   }
   if (read.data === undefined) return { kind: 'reading' };
-  return { kind: 'ready', board: read.data.response };
+  return { kind: 'ready', board: read.data.response, retry: () => void read.refetch() };
 }

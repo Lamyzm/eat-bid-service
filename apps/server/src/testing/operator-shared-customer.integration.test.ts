@@ -150,14 +150,33 @@ describe("함께 넣은 고객 PostgreSQL 조회(#707)", () => {
       expect(await reader.attempts({ registeredBusinessId: mine, counterpartWorkspaceId: sameFirm.workspace.workspaceId, window: lastYear, limit: 500 }))
         .toEqual({ total: 0, rows: [] });
 
-      // 창 밖이면 투찰도 지역 공고도 없어 셀 수 없음이 된다.
+      // 창 밖이면 투찰이 없어 투찰 사업장은 셀 수 없음이 된다. 넣을 지역을 정한 사업장은 맞는 공고가 0건이어도 넣을 지역 기준이다.
       const afterSeptember = await reader.compare({
         targetWorkspaceIds: [target.workspace.workspaceId],
         counterpartWorkspaceIds: workspaces,
         window: { ...lastYear, openedFrom: Temporal.Instant.from("2026-10-01T00:00:00Z") },
       });
       expect(afterSeptember.pairs).toEqual([]);
-      expect(afterSeptember.businesses.every((row) => row.basis === null && row.attemptCount === 0)).toBe(true);
+      expect(afterSeptember.businesses.map((row) => [row.registeredBusinessId, row.basis, row.attemptCount]))
+        .toEqual([[mine, null, 0], [byArea, "areas", 0], [theirs, null, 0], [sameNumber, null, 0], [nothing, null, 0]]);
+
+      // 업체를 못 찾은 번호(업체 번호 null)를 두 계정이 함께 등록하고 같은 지역을 정해도 같은 업체라 쌍이 아니다.
+      const loneTwin = await open("lone-twin-707", "같은 번호 다른 고객");
+      const twin = await register(loneTwin, loneBusinessNumber, "2026-12-06T00:00:00Z");
+      await owner.unsafe(`
+        insert into app.registered_business_eligibility_area (registered_business_id, eligibility_area_code_value_id, set_by_principal_id)
+        values (${nothing}, ${KIMHAE}, ${lone.principalId}), (${twin}, ${KIMHAE}, ${loneTwin.principalId});
+      `);
+      const twins = await reader.compare({
+        targetWorkspaceIds: [lone.workspace.workspaceId],
+        counterpartWorkspaceIds: [...workspaces, loneTwin.workspace.workspaceId],
+        window: lastYear,
+      });
+      expect(twins.businesses.find((row) => row.registeredBusinessId === twin)).toMatchObject({ basis: "areas", supplierPartyId: null, attemptCount: 4 });
+      const twinPairs = twins.pairs.map((pair) => [pair.targetBusinessId, pair.counterpartBusinessId] as const);
+      expect(twinPairs).not.toContainEqual([nothing, twin]);
+      // 다른 번호인 김해시 사업장과는 센다.
+      expect(twinPairs).toContainEqual([nothing, byArea]);
     });
   }, 240_000);
 });

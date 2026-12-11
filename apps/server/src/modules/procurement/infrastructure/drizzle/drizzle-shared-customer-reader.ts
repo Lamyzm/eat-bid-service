@@ -95,6 +95,15 @@ function attemptSetCtes(window: AuctionLedgerWindow): SQL {
          and summary.auction_revision_id = link.auction_revision_id
        where not exists (select 1 from bid_attempt bid where bid.registered_business_id = business.registered_business_id)
          and ${usableSummary(window)}
+    ), chosen_area as (
+      -- 넣을 지역을 정했으면 창 안에 맞는 공고가 없어도 넣을 지역 기준이다. 0건과 셀 수 없음은 다르다(ADR 0094 결정 5).
+      select distinct chosen.registered_business_id
+        from business
+        join app.registered_business_eligibility_area chosen on chosen.registered_business_id = business.registered_business_id
+        join core.code_value code on code.code_value_id = chosen.eligibility_area_code_value_id
+        join core.code_scheme scheme
+          on scheme.code_scheme_id = code.code_scheme_id
+         and scheme.namespace = ${CODE_SCHEME_NAMES.eligibilityArea}
     ), attempt as (
       select registered_business_id, auction_attempt_id, opened_at, 'bids' as basis from bid_attempt
       union all
@@ -134,7 +143,9 @@ function compareQuery(targets: readonly bigint[], counterparts: readonly bigint[
         from business target
         join business counterpart
           on counterpart.workspace_id <> target.workspace_id
-         -- 같은 업체가 두 계정에 있는 것은 경쟁이 아니다(ADR 0089 결정 5). 그건 같은 사업자번호 고객으로 따로 보인다.
+         -- 같은 업체가 두 계정에 있는 것은 경쟁이 아니다(ADR 0089 결정 5). 그건 같은 사업자번호 고객으로 따로 보인다. 업체를 못 찾은
+         -- 번호끼리도 번호가 같으면 같은 업체다 — 업체 번호만 보면 null 둘이 서로 다른 업체로 잡힌다.
+         and counterpart.business_number <> target.business_number
          and counterpart.supplier_party_id is distinct from coalesce(target.supplier_party_id, -1)
         join attempt own on own.registered_business_id = target.registered_business_id
         join attempt other
@@ -152,11 +163,12 @@ function compareQuery(targets: readonly bigint[], counterparts: readonly bigint[
                 'supplier_party_id', business.supplier_party_id::text,
                 'label', case when business.supplier_party_id is not null
                               then nullif(${supplierPartyLabelSql(sql`business.supplier_party_id`)}, '') end,
-                'basis', sized.basis,
+                'basis', coalesce(sized.basis, case when chosen_area.registered_business_id is not null then 'areas' end),
                 'attempt_count', coalesce(sized.attempt_count, 0)
               ) order by business.workspace_id, business.registered_at, business.registered_business_id), '[]'::json)
          from business
-         left join sized on sized.registered_business_id = business.registered_business_id) as businesses,
+         left join sized on sized.registered_business_id = business.registered_business_id
+         left join chosen_area on chosen_area.registered_business_id = business.registered_business_id) as businesses,
       (select coalesce(json_agg(json_build_object(
                 'target_business_id', pair.target_business_id::text,
                 'counterpart_business_id', pair.counterpart_business_id::text,
@@ -184,6 +196,7 @@ function attemptsQuery(
         join business counterpart
           on counterpart.workspace_id = ${counterpartWorkspaceId}::bigint
          and counterpart.workspace_id <> target.workspace_id
+         and counterpart.business_number <> target.business_number
          and counterpart.supplier_party_id is distinct from coalesce(target.supplier_party_id, -1)
         join attempt own on own.registered_business_id = target.registered_business_id
         join attempt other

@@ -1,22 +1,30 @@
 /**
  * @module 책임: 고객 화면 사업장 줄 아래에 그 사업장과 같은 공고에 함께 넣은 다른 고객을 상대마다 한 줄로 그린다(admin-ia README §5.2, #707).
- * 상대 쪽 비율을 앞에 두고, 이 사업장이 셀 수 없으면 0건이 아니라 지역을 정하라고 쓴다.
+ * 상대 쪽 비율을 앞에 두고, 이 사업장이 셀 수 없으면 0건이 아니라 지역을 정하는 길을 주며, 셀 수 없는 상대는 이름으로 보인다.
  */
 'use client';
 
 import { Temporal } from '@eatbid/domain';
+import Link from 'next/link';
 
 import type { OperatorSharedBusiness } from '@/api/operator';
+import { buildCustomerAreaRoute, buildCustomerRoute } from '@/routing/admin';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { TableCell, TableRow } from '@/shared/ui/table';
 
 import {
+  basisNoun,
   counterpartLine,
+  NO_COUNTERPART_TEXT,
+  SET_AREA_TEXT,
   UNCOUNTABLE_TARGET_TEXT,
+  uncountableText,
   windowText
 } from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
 import { useSharedCustomers } from '../hooks/use-shared-customers';
 import { SharedAttemptsDialog } from './shared-attempts-dialog';
+
+const LINK = 'font-semibold text-brand-strong hover:underline';
 
 interface SharedCustomerRowProps {
   readonly workspaceId: string;
@@ -25,6 +33,27 @@ interface SharedCustomerRowProps {
   readonly columnCount: number;
   /** KST 오늘(`2026-12-11`)이다. 사업장 표는 서버가 그리므로 Temporal 값 대신 글로 건넌다 — client 경계는 평범한 값만 넘긴다. */
   readonly today: string;
+}
+
+function UncountableCounterparts({ business }: { readonly business: OperatorSharedBusiness }) {
+  if (business.uncountableCount === 0) return null;
+  const hidden = business.uncountableCount - business.uncountableCounterparts.length;
+  // 셀 수 없는 상대는 그 고객 화면에서 지역을 정해야 셀 수 있다. 이름이 곧 그 화면으로 가는 길이다.
+  return (
+    <p className='flex flex-wrap items-center gap-x-2 text-ink-3'>
+      <span>셀 수 없는 고객 {business.uncountableCount}곳</span>
+      {business.uncountableCounterparts.map((other) => (
+        <Link
+          key={other.registeredBusinessId}
+          href={buildCustomerRoute(other.customer.workspaceId)}
+          className={LINK}
+        >
+          {uncountableText(other)}
+        </Link>
+      ))}
+      {hidden > 0 ? <span>외 {hidden}곳</span> : null}
+    </p>
+  );
 }
 
 function Lines({
@@ -38,24 +67,40 @@ function Lines({
   readonly businessName: string;
   readonly today: Temporal.PlainDate;
 }) {
-  if (business.basis === null) return <p className='text-ink-3'>{UNCOUNTABLE_TARGET_TEXT}</p>;
-  const hidden = business.counterpartCount - business.counterparts.length;
-  const tail = [
-    hidden > 0 ? `외 ${hidden}곳` : null,
-    business.uncountableCount > 0 ? `셀 수 없음 ${business.uncountableCount}곳` : null
-  ].filter((part): part is string => part !== null);
-  if (business.counterparts.length === 0) {
-    return <p className='text-ink-3'>{['함께 넣은 고객 없음', ...tail].join(' · ')}</p>;
+  if (business.basis === null) {
+    return (
+      <p className='flex flex-wrap items-center gap-x-2 text-ink-3'>
+        {UNCOUNTABLE_TARGET_TEXT}
+        <Link href={buildCustomerAreaRoute(workspaceId)} className={LINK}>
+          {SET_AREA_TEXT}
+        </Link>
+      </p>
+    );
   }
-  // 상대 이름·상태·함께 수·나머지를 칸으로 맞춘다. 줄마다 길이가 달라도 함께 수와 비율이 같은 자리에 서서 위아래로 견줄 수 있다.
+  const hidden = business.counterpartCount - business.counterparts.length;
+  if (business.counterparts.length === 0) {
+    return (
+      <>
+        <p className='text-ink-3'>{NO_COUNTERPART_TEXT}</p>
+        <UncountableCounterparts business={business} />
+      </>
+    );
+  }
+  // 상대 이름·상태·함께 수·두 비율·마지막 날을 칸으로 맞춘다. 줄마다 길이가 달라도 같은 사실이 같은 자리에 서서 위아래로 견줄 수 있다.
   return (
     <>
-      <ul className='grid grid-cols-[max-content_max-content_max-content_minmax(0,1fr)] items-center gap-x-3'>
+      <ul className='grid grid-cols-[max-content_max-content_max-content_max-content_max-content_minmax(0,1fr)] items-center gap-x-3'>
         {business.counterparts.map((counterpart) => {
-          const line = counterpartLine(counterpart, today.year);
+          const line = counterpartLine(counterpart, businessName, today.year);
           return (
             <li key={counterpart.registeredBusinessId} className='contents'>
-              <b className='font-semibold'>{line.name}</b>
+              {/* 기준은 이름 아래 둔다 — 줄 끝 칸에 두면 좁은 화면에서 글자가 세로로 쌓인다. */}
+              <span className='grid'>
+                <Link href={buildCustomerRoute(counterpart.customer.workspaceId)} className={LINK}>
+                  {line.name}
+                </Link>
+                {line.basis === null ? null : <span className='text-ink-3'>{line.basis}</span>}
+              </span>
               <span className='text-ink-3'>{line.standing}</span>
               <SharedAttemptsDialog
                 workspaceId={workspaceId}
@@ -66,12 +111,15 @@ function Lines({
                 trigger={line.shared}
                 today={today}
               />
-              <span className='text-ink-2 tabular-nums'>{line.detail}</span>
+              <span className='text-ink-2 tabular-nums'>{line.theirShare}</span>
+              <span className='text-ink-2 tabular-nums'>{line.ownShare}</span>
+              <span className='whitespace-nowrap text-ink-3 tabular-nums'>{line.last}</span>
             </li>
           );
         })}
       </ul>
-      {tail.length === 0 ? null : <p className='text-ink-3 tabular-nums'>{tail.join(' · ')}</p>}
+      {hidden > 0 ? <p className='text-ink-3 tabular-nums'>외 {hidden}곳</p> : null}
+      <UncountableCounterparts business={business} />
     </>
   );
 }
@@ -89,32 +137,33 @@ export function SharedCustomerRow({
     read.kind === 'ready'
       ? read.board.businesses.find((entry) => entry.registeredBusinessId === registeredBusinessId)
       : undefined;
+  const failed = read.kind === 'failed' || (read.kind === 'ready' && business === undefined);
   return (
     <TableRow className='border-line hover:bg-transparent'>
       <TableCell colSpan={columnCount} className='px-3 pt-0 pb-3 text-label whitespace-normal'>
         <div className='grid gap-1 rounded-control bg-press px-3 py-2'>
           <p className='font-semibold text-ink-2 tabular-nums'>
             함께 넣은 고객
-            {read.kind === 'ready' ? (
-              <span className='font-normal text-ink-3'> · {windowText(read.board.window)}</span>
+            {business !== undefined && read.kind === 'ready' ? (
+              <span className='font-normal text-ink-3'>
+                {' · '}
+                {windowText(read.board.window)}
+                {business.basis === null
+                  ? null
+                  : ` · ${businessName} ${basisNoun(business.basis)} ${business.attemptCount}건`}
+              </span>
             ) : null}
           </p>
           {read.kind === 'reading' ? (
             <Skeleton className='h-5 w-2/3' />
-          ) : read.kind === 'failed' ? (
+          ) : failed ? (
             <p className='text-ink-3'>
               함께 넣은 고객을 불러오지 못했어요{' '}
-              <button
-                type='button'
-                onClick={read.retry}
-                className='font-semibold text-brand-strong hover:underline'
-              >
+              <button type='button' onClick={read.retry} className={LINK}>
                 다시 불러오기
               </button>
             </p>
-          ) : business === undefined ? (
-            <p className='text-ink-3'>{UNCOUNTABLE_TARGET_TEXT}</p>
-          ) : (
+          ) : business === undefined ? null : (
             <Lines
               workspaceId={workspaceId}
               business={business}

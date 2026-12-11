@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { OperatorSharedCounterpart } from '@/api/operator';
-import { counterpartLine, percentText, sharedSummaryText, windowText } from './present-shared';
+import {
+  counterpartLine,
+  percentText,
+  sharedSummaryText,
+  uncountableText,
+  windowText
+} from './present-shared';
 
 const counterpart: OperatorSharedCounterpart = {
   customer: { workspaceId: '5', name: { kind: 'unnamed' }, standing: 'active' },
@@ -11,44 +17,69 @@ const counterpart: OperatorSharedCounterpart = {
   sharedCount: 41,
   ownAttemptCount: 212,
   counterpartAttemptCount: 60,
-  byArea: false,
+  ownBasis: 'bids',
+  counterpartBasis: 'bids',
   lastSharedOn: '2026-12-08'
 };
 
 describe('함께 넣은 고객의 말', () => {
-  test('새 고객 줄은 가장 많이 겹친 상대와 상대 쪽 비율, 나머지 수를 쓴다', () => {
+  test('새 고객 줄은 가장 많이 겹친 상대와 그 상태, 상대 쪽 비율, 나머지 고객 수를 쓴다', () => {
     expect(
       sharedSummaryText({ state: 'counted', top: counterpart, otherCount: 1, uncountableCount: 0 })
-    ).toBe('오뚜기축산 41건 · 오뚜기축산 투찰의 68% 외 1곳');
+    ).toBe('오뚜기축산(이용 중) 함께 넣은 공고 41건 · 그쪽 투찰의 68% · 외 고객 1곳');
   });
 
-  test('대상이 셀 수 없으면 0건이 아니라 지역을 정하라는 말이고, 상대만 셀 수 없으면 그 수를 덧붙인다', () => {
-    expect(sharedSummaryText({ state: 'uncountable' })).toBe('지역 정해야 셀 수 있음');
+  test('대상이 셀 수 없으면 0건이 아니라 지역을 정하라는 말이고, 상대만 셀 수 없으면 그 고객 수를 덧붙인다', () => {
+    expect(sharedSummaryText({ state: 'uncountable' })).toBe('넣을 지역을 정하면 셀 수 있어요');
     expect(
       sharedSummaryText({ state: 'counted', top: null, otherCount: 0, uncountableCount: 2 })
-    ).toBe('셀 수 없음 2곳');
+    ).toBe('셀 수 없는 고객 2곳');
     expect(
       sharedSummaryText({ state: 'counted', top: null, otherCount: 0, uncountableCount: 0 })
     ).toBeNull();
   });
 
-  test('넣을 지역으로 셌으면 투찰 대신 공고라 쓰고 기준을 붙이며, 상호가 없으면 고객 이름이다', () => {
-    const byArea = { ...counterpart, label: null, byArea: true };
+  test('낱말은 쪽마다 고른다 — 상대만 넣을 지역으로 셌으면 그쪽만 공고이고 기준을 붙이며, 상호가 없으면 고객 이름이다', () => {
+    const byArea = { ...counterpart, label: null, counterpartBasis: 'areas' as const };
     expect(
       sharedSummaryText({ state: 'counted', top: byArea, otherCount: 0, uncountableCount: 1 })
-    ).toBe('고객 5 41건 · 고객 5 공고의 68% · 넣을 지역 기준 · 셀 수 없음 1곳');
+    ).toBe(
+      '고객 5(이용 중) 함께 넣은 공고 41건 · 그쪽 공고의 68% · 넣을 지역 기준 · 셀 수 없는 고객 1곳'
+    );
+    const ownByArea = { ...counterpart, ownBasis: 'areas' as const };
+    expect(counterpartLine(ownByArea, '청솔푸드', 2026)).toMatchObject({
+      theirShare: '그쪽 투찰 60건의 68%',
+      basis: '넣을 지역 기준'
+    });
   });
 
-  test('고객 화면 한 줄은 상대 쪽 비율을 대상 쪽보다 먼저 쓰고 마지막 날을 붙인다', () => {
-    expect(counterpartLine(counterpart, 2026)).toEqual({
+  test('고객 화면 한 줄은 상대 쪽 비율을 이 사업장 쪽보다 먼저 쓰고 마지막으로 함께 넣은 날을 붙인다', () => {
+    expect(counterpartLine(counterpart, '청솔푸드', 2026)).toEqual({
       name: '오뚜기축산',
       standing: '이용 중',
-      shared: '함께 41건',
-      detail: '오뚜기축산 투찰 60건의 68% · 이 업체 212건의 19% · 마지막 12-08'
+      shared: '함께 넣은 공고 41건',
+      theirShare: '그쪽 투찰 60건의 68%',
+      ownShare: '청솔푸드의 19%',
+      last: '마지막 함께 넣은 날 12-08',
+      basis: null
     });
-    expect(counterpartLine({ ...counterpart, lastSharedOn: '2025-12-30' }, 2026).detail).toEndWith(
-      '마지막 2025-12-30'
-    );
+    expect(
+      counterpartLine({ ...counterpart, lastSharedOn: '2025-12-30' }, '청솔푸드', 2026).last
+    ).toBe('마지막 함께 넣은 날 2025-12-30');
+  });
+
+  test('셀 수 없는 상대는 고객 이름과 상태로 쓴다', () => {
+    expect(
+      uncountableText({
+        customer: {
+          workspaceId: '6',
+          name: { kind: 'operator', text: '한빛식자재' },
+          standing: 'new'
+        },
+        registeredBusinessId: '61',
+        businessNumber: '9000000049'
+      })
+    ).toBe('한빛식자재(새 고객)');
   });
 
   test('반올림이 0이어도 겹침이 있으면 1% 미만이고, 기간은 달 둘을 잇는다', () => {

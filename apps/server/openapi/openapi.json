@@ -11597,6 +11597,13 @@
           },
           "uncountableCount": {
             "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "uncountableCounterparts": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorSharedUncountable"
+            },
+            "maxItems": 50,
+            "type": "array"
           }
         },
         "required": [
@@ -11605,6 +11612,7 @@
           "attemptCount",
           "counterparts",
           "counterpartCount",
+          "uncountableCounterparts",
           "uncountableCount"
         ],
         "type": "object"
@@ -11615,13 +11623,13 @@
           "businessNumber": {
             "$ref": "#/components/schemas/BusinessNumberText"
           },
-          "byArea": {
-            "type": "boolean"
-          },
           "counterpartAttemptCount": {
             "maximum": 9007199254740991,
             "minimum": 1,
             "type": "integer"
+          },
+          "counterpartBasis": {
+            "$ref": "#/components/schemas/OperatorSharedBasis"
           },
           "customer": {
             "additionalProperties": false,
@@ -11656,6 +11664,9 @@
             "minimum": 1,
             "type": "integer"
           },
+          "ownBasis": {
+            "$ref": "#/components/schemas/OperatorSharedBasis"
+          },
           "registeredBusinessId": {
             "$ref": "#/components/schemas/PositiveBigintText"
           },
@@ -11673,7 +11684,8 @@
           "sharedCount",
           "ownAttemptCount",
           "counterpartAttemptCount",
-          "byArea",
+          "ownBasis",
+          "counterpartBasis",
           "lastSharedOn"
         ],
         "type": "object"
@@ -11735,6 +11747,43 @@
             ],
             "type": "object"
           }
+        ],
+        "type": "object"
+      },
+      "OperatorSharedUncountable": {
+        "additionalProperties": false,
+        "properties": {
+          "businessNumber": {
+            "$ref": "#/components/schemas/BusinessNumberText"
+          },
+          "customer": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/components/schemas/OperatorCustomerName"
+              },
+              "standing": {
+                "$ref": "#/components/schemas/OperatorSharedStanding"
+              },
+              "workspaceId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "workspaceId",
+              "name",
+              "standing"
+            ],
+            "type": "object"
+          },
+          "registeredBusinessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "customer",
+          "registeredBusinessId",
+          "businessNumber"
         ],
         "type": "object"
       },
