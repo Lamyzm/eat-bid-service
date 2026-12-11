@@ -192,11 +192,11 @@ export class GetAuctionLedger {
   ): Promise<ReadonlyMap<bigint, readonly CodeReferenceRecord[]> | null> {
     if (input.scope.kind !== "organization" || input.scope.withBusinessArea !== true) return null;
     const records = await this.businessAreas.read(input.workspaceId, businessAreaWindowOf(asOf));
-    const byBusiness = new Map(records.map((record) => [record.registeredBusinessId, record.areas]));
-    return new Map(read.linked.map((business) => [
-      business.registeredBusinessId,
-      businessSigungu(byBusiness.get(business.registeredBusinessId) ?? []),
-    ]));
+    const byBusiness = new Map(records.map((record) => [record.registeredBusinessId, record]));
+    return new Map(read.linked.map((business) => {
+      const record = byBusiness.get(business.registeredBusinessId);
+      return [business.registeredBusinessId, businessSigungu(record?.areas ?? [], record?.soleAreaIds)];
+    }));
   }
 
   private async readSnapshot(

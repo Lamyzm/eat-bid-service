@@ -16,9 +16,17 @@ function isSidoWide(area: CodeReferenceRecord): boolean {
   return area.code.endsWith("000");
 }
 
-/** 사업장 지역에서 시군구 코드만 남긴다. 순서는 받은 그대로다. */
-export function businessSigungu(areas: readonly CodeReferenceRecord[]): readonly CodeReferenceRecord[] {
-  return areas.filter((area) => !isSidoWide(area));
+/**
+ * 사업장 지역에서 시군구 코드만 남긴다. 순서는 받은 그대로다. 지난 투찰에서 온 지역이면(`soleAreaIds`가 있으면) 제한지역이 그 코드
+ * 하나뿐인 공고에 넣은 코드만 남긴다 — 오뚜기축산은 부산 전체·김해·양산이 함께 붙은 공고 2건에 넣었을 뿐인데 양산시가 "내 시군구"가
+ * 되어 양산 학교 공고 1,321건이 모두 찬 점으로 그려졌다(#724 리뷰). 최소 건수 대신 이 규칙을 쓰는 이유는 맞출 숫자가 없어서다.
+ */
+export function businessSigungu(
+  areas: readonly CodeReferenceRecord[],
+  soleAreaIds?: readonly bigint[],
+): readonly CodeReferenceRecord[] {
+  const sole = soleAreaIds === undefined ? null : new Set(soleAreaIds);
+  return areas.filter((area) => !isSidoWide(area) && (sole === null || sole.has(area.codeValueId)));
 }
 
 /**

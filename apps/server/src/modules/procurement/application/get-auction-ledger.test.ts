@@ -80,6 +80,7 @@ function harness(options: {
   readonly organizationExists?: boolean;
   /** 사업장 지역 reader가 낼 지역이다. 사업장 id별로 준다. */
   readonly businessAreas?: ReadonlyMap<bigint, readonly CodeReferenceRecord[]>;
+  readonly soleAreaIds?: ReadonlyMap<bigint, readonly bigint[]>;
 }) {
   const calls: Calls = { bySupplier: [], byOrganization: [], learned: [] };
   const businesses: RegisteredBusinessReader = {
@@ -137,6 +138,7 @@ function harness(options: {
         registeredBusinessId,
         source: "past-bids" as const,
         areas: list,
+        ...(options.soleAreaIds?.has(registeredBusinessId) ? { soleAreaIds: options.soleAreaIds.get(registeredBusinessId) } : {}),
       }));
     },
   };
@@ -307,7 +309,7 @@ describe("이용권 전 값", () => {
     });
     const gimhae = area(460n, "15653", "경남/김해시");
     const gyeongnam = area(189n, "15000", "경남/전체");
-    const yangsan = area(470n, "15670", "경남/양산시");
+    const yangsan = area(85700n, "15659", "경남/양산시");
     const facts = [
       fact(1n, 7701n, { eligibilityAreas: [gimhae], sourceRosterSize: 44 }),
       fact(2n, 7701n, { eligibilityAreas: [gyeongnam], bidderCount: 0, sourceRosterSize: 14 }),
@@ -332,6 +334,24 @@ describe("이용권 전 값", () => {
     expect(without.right.businessAreas).toBeUndefined();
     expect(without.right.rows[0]?.businessArea).toBeUndefined();
     expect(without.right.rows[0]?.sourceRosterSize).toBeUndefined();
+  });
+
+  test("여러 지역이 함께 붙은 공고에만 넣은 시군구는 내 시군구가 아니고 단독 지역 공고에 넣은 시군구만 남는다", async () => {
+    const area = (codeValueId: bigint, code: string, label: string): CodeReferenceRecord => ({
+      codeValueId, code, scheme: "eat:eligibility-area", label,
+    });
+    const gimhae = area(460n, "15653", "경남/김해시");
+    const yangsan = area(85700n, "15659", "경남/양산시");
+    const busan = area(2000n, "02000", "부산/전체");
+    const { run } = harness({
+      facts: [fact(1n, 7701n, { eligibilityAreas: [yangsan] }), fact(2n, 7701n, { eligibilityAreas: [gimhae] })],
+      businessAreas: new Map([[3n, [busan, gimhae, yangsan]]]),
+      soleAreaIds: new Map([[3n, [460n]]]),
+    });
+    const result = await run({ kind: "organization", organizationId: 41n, months: 12, withWinner: false, withBusinessArea: true });
+    if (result._tag !== "Right") throw new Error("장부가 실패했다");
+    expect(result.right.businessAreas).toEqual([{ registeredBusinessId: 3n, areas: [gimhae] }]);
+    expect(result.right.rows.map((row) => row.businessArea?.within)).toEqual([false, true]);
   });
 
   test("사업장 시군구가 하나도 없으면 안이라 말할 근거가 없어 모든 공고가 밖이고 머리의 빈 시군구로 가려낸다", async () => {
