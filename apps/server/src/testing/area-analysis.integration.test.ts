@@ -10,6 +10,7 @@ import { Effect } from "effect";
 import { DrizzleAccountRepository, type AccountDatabase } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
 import { DrizzleRegisteredBusinessReader } from "../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import { EligibilityAreaNotFound, GetAreaAnalysis } from "../modules/procurement/application/get-area-analysis";
+import { DrizzleBusinessAreaReader } from "../modules/procurement/infrastructure/drizzle/drizzle-business-area-reader";
 import { AccountLearnedFirmReader } from "../modules/procurement/application/account-learned-firm";
 import { GetAuctionLedger } from "../modules/procurement/application/get-auction-ledger";
 import { kstMonth } from "../modules/procurement/domain/kst-month";
@@ -105,7 +106,7 @@ describe("심화 분석 PostgreSQL 읽기", () => {
       const ledger = await Effect.runPromise(new GetAuctionLedger(snapshot, new DrizzleRegisteredBusinessReader(), ledgerReader,
         new DrizzleLearnedPickReader(database),
         new AccountLearnedFirmReader(new DrizzleRegisteredBusinessReader(), new DrizzleNumberLinkStore(), new DrizzleLearnedPickDesignationStore()),
-        clock).execute({
+        clock, new DrizzleBusinessAreaReader(database as unknown as AccountDatabase)).execute({
         workspaceId: workspace.workspaceId,
         scope: { kind: "business", registeredBusinessId: businessId, fromMonth: kstMonth("2026-09"), throughMonth: kstMonth("2026-09"), withBeforePass: false },
       }));

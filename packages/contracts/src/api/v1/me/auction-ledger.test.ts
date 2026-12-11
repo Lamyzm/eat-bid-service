@@ -74,12 +74,36 @@ describe("공고 장부 계약", () => {
 
   test("기관별 장부는 include=winner로만 낙찰 업체 칸을 받고 그 칸이 없는 옛 응답도 그대로 읽는다", () => {
     expect(organizationAuctionLedgerQuerySchema.parse({})).toEqual({});
-    expect(organizationAuctionLedgerQuerySchema.parse({ include: "winner" })).toEqual({ include: "winner" });
+    expect(organizationAuctionLedgerQuerySchema.parse({ include: "winner" })).toEqual({ include: ["winner"] });
     expect(() => organizationAuctionLedgerQuerySchema.parse({ include: "roster" })).toThrow();
     const withRow = (patch: Record<string, unknown>) => ({ ...response, rows: [{ ...row, ...patch }] });
     expect(auctionLedgerV1ResponseSchema.parse(response).rows[0]?.winner).toBeUndefined();
     expect(auctionLedgerV1ResponseSchema.parse(withRow({ winner: { name: "외부 업체" } })).rows[0]?.winner).toEqual({ name: "외부 업체" });
     expect(auctionLedgerV1ResponseSchema.parse(withRow({ winner: null })).rows[0]?.winner).toBeNull();
     expect(() => auctionLedgerV1ResponseSchema.parse(withRow({ winner: { name: "" } }))).toThrow();
+  });
+
+  test("기관별 장부 include는 옛 web의 홑값과 새 목록을 함께 받고 모르는 값은 거부한다", () => {
+    expect(organizationAuctionLedgerQuerySchema.parse({ include: ["winner", "business-area", "roster-source"] }))
+      .toEqual({ include: ["winner", "business-area", "roster-source"] });
+    expect(organizationAuctionLedgerQuerySchema.parse({ include: "roster-source" })).toEqual({ include: ["roster-source"] });
+    expect(() => organizationAuctionLedgerQuerySchema.parse({ include: ["winner", "area"] })).toThrow();
+    expect(() => organizationAuctionLedgerQuerySchema.parse({ include: [] })).toThrow();
+  });
+
+  test("사업장 지역과 명단 원천 칸은 부를 때만 오고 없는 옛 응답도 그대로 읽는다", () => {
+    const area = { codeValueId: "460", code: "15653", scheme: "eat:eligibility-area", label: "경남/김해시" };
+    const parsed = auctionLedgerV1ResponseSchema.parse(response);
+    expect(parsed.businessAreas).toBeUndefined();
+    expect(parsed.rows[0]?.withinBusinessArea).toBeUndefined();
+    const extended = auctionLedgerV1ResponseSchema.parse({
+      ...response,
+      businessAreas: [{ businessId: "7", areas: [area] }],
+      rows: [{ ...row, eligibilityAreas: [area], withinBusinessArea: true, rosterRowCount: 0, sourceRosterSize: 14 }],
+    });
+    expect(extended.rows[0]).toMatchObject({ withinBusinessArea: true, rosterRowCount: 0, sourceRosterSize: 14 });
+    expect(auctionLedgerV1ResponseSchema.parse({ ...response, rows: [{ ...row, eligibilityAreas: null, withinBusinessArea: null }] })
+      .rows[0]?.eligibilityAreas).toBeNull();
+    expect(() => auctionLedgerV1ResponseSchema.parse({ ...response, rows: [{ ...row, sourceRosterSize: -1 }] })).toThrow();
   });
 });

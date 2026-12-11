@@ -366,7 +366,7 @@ const getAuctionLedgerProvider = {
   provide: GetAuctionLedger,
   inject: [
     READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CACHED_AUCTION_LEDGER_READER, LEARNED_PICK_READER, NUMBER_LINK_STORE,
-    LEARNED_PICK_DESIGNATION_STORE, CLOCK,
+    LEARNED_PICK_DESIGNATION_STORE, CLOCK, BUSINESS_AREA_READER,
   ],
   useFactory: (
     snapshot: UnitOfWork,
@@ -376,7 +376,10 @@ const getAuctionLedgerProvider = {
     links: NumberLinkStore,
     designations: LearnedPickDesignationStore,
     clock: Clock,
-  ) => new GetAuctionLedger(snapshot, businesses, reader, learned, new AccountLearnedFirmReader(businesses, links, designations), clock),
+    areas: BusinessAreaReader,
+  ) => new GetAuctionLedger(
+    snapshot, businesses, reader, learned, new AccountLearnedFirmReader(businesses, links, designations), clock, areas,
+  ),
 };
 
 // 운영자 업체 장부는 사장님 장부와 같은 개찰 사실·값 reader를 읽고, 학습 값이 없는 공고는 그 달 기준 계산식 값으로 채운다(#403).

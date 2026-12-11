@@ -14,6 +14,8 @@ import type { LearnedFirmDesignationPeriod } from "../domain/learned-firm-histor
 import { learnedFirmOf } from "../domain/number-holding";
 import type { AccountLearnedFirmReader } from "./account-learned-firm";
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
+import type { CodeReferenceRecord } from "./auction-reader";
+import type { BusinessAreaReader } from "./business-area-reader";
 import { AuctionLedgerWindowInvalid, GetAuctionLedger, type AuctionLedgerScope } from "./get-auction-ledger";
 import type { LearnedPickReader } from "./learned-pick-reader";
 import { OrganizationNotFound } from "./organization-not-found";
@@ -75,6 +77,8 @@ function harness(options: {
   /** 학습 지정 이력이다. 주지 않으면 `designatedSupplierPartyId`를 오래전부터 열린 지정 하나로 본다. */
   readonly designations?: readonly LearnedFirmDesignationPeriod[];
   readonly organizationExists?: boolean;
+  /** 사업장 지역 reader가 낼 지역이다. 사업장 id별로 준다. */
+  readonly businessAreas?: ReadonlyMap<bigint, readonly CodeReferenceRecord[]>;
 }) {
   const calls: Calls = { bySupplier: [], byOrganization: [], learned: [] };
   const businesses: RegisteredBusinessReader = {
@@ -124,12 +128,23 @@ function harness(options: {
     },
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
-  const useCase = new GetAuctionLedger(snapshot, businesses, reader, learned, accounts, fixedClock(NOW));
+  const areaReads: number[] = [];
+  const areas: BusinessAreaReader = {
+    read: async () => {
+      areaReads.push(1);
+      return [...(options.businessAreas ?? new Map<bigint, readonly CodeReferenceRecord[]>())].map(([registeredBusinessId, list]) => ({
+        registeredBusinessId,
+        source: "past-bids" as const,
+        areas: list,
+      }));
+    },
+  };
+  const useCase = new GetAuctionLedger(snapshot, businesses, reader, learned, accounts, fixedClock(NOW), areas);
   const run = (scope: AuctionLedgerScope) => Effect.runPromise(Effect.match(useCase.execute({ workspaceId: WORKSPACE, scope }), {
     onFailure: (left) => ({ _tag: "Left" as const, left }),
     onSuccess: (right) => ({ _tag: "Right" as const, right }),
   }));
-  return { calls, run };
+  return { calls, run, areaReads };
 }
 
 const businessScope = (overrides: Partial<Extract<AuctionLedgerScope, { kind: "business" }>> = {}): AuctionLedgerScope => ({
@@ -284,5 +299,45 @@ describe("이용권 전 값", () => {
     expect(result.right.rows.map((row) => [row.eatbid, row.beforePass])).toEqual([
       [{ state: "none", reason: "outside-pass" }, null],
     ]);
+  });
+  test("사업장 지역을 물으면 시도 전체 코드를 뺀 시군구로 공고마다 안·밖을 가리고, 묻지 않으면 지역을 읽지 않는다", async () => {
+    const area = (codeValueId: bigint, code: string, label: string): CodeReferenceRecord => ({
+      codeValueId, code, scheme: "eat:eligibility-area", label,
+    });
+    const gimhae = area(460n, "15653", "경남/김해시");
+    const gyeongnam = area(189n, "15000", "경남/전체");
+    const yangsan = area(470n, "15670", "경남/양산시");
+    const facts = [
+      fact(1n, 7701n, { eligibilityAreas: [gimhae], rosterSource: { rowCount: 44, sourceSize: 44 } }),
+      fact(2n, 7701n, { eligibilityAreas: [gyeongnam], rosterSource: { rowCount: 0, sourceSize: 14 } }),
+      fact(3n, 7701n, { eligibilityAreas: [gimhae, yangsan], rosterSource: { rowCount: 90, sourceSize: 90 } }),
+      fact(4n, 7701n, { eligibilityAreas: null, rosterSource: { rowCount: 3, sourceSize: 3 } }),
+    ];
+    const businessAreas = new Map([[3n, [gyeongnam, gimhae]]]);
+    const asked = harness({ facts, businessAreas });
+    const result = await asked.run({
+      kind: "organization", organizationId: 41n, months: 12, withWinner: false, withBusinessArea: true, withRosterSource: true,
+    });
+    if (result._tag !== "Right") throw new Error("장부가 실패했다");
+    expect(result.right.businessAreas).toEqual([{ registeredBusinessId: 3n, areas: [gimhae] }]);
+    expect(result.right.rows.map((row) => row.businessArea?.within)).toEqual([true, false, false, null]);
+    expect(result.right.rows[1]?.rosterSource).toEqual({ rowCount: 0, sourceSize: 14 });
+
+    const plain = harness({ facts, businessAreas });
+    const without = await plain.run({ kind: "organization", organizationId: 41n, months: 12, withWinner: false });
+    if (without._tag !== "Right") throw new Error("장부가 실패했다");
+    expect(plain.areaReads).toEqual([]);
+    expect(without.right.businessAreas).toBeUndefined();
+    expect(without.right.rows[0]?.businessArea).toBeUndefined();
+    expect(without.right.rows[0]?.rosterSource).toBeUndefined();
+  });
+
+  test("사업장 시군구가 하나도 없으면 공고마다 안·밖을 가리지 않고 null이다", async () => {
+    const gyeongnam: CodeReferenceRecord = { codeValueId: 189n, code: "15000", scheme: "eat:eligibility-area", label: "경남/전체" };
+    const { run } = harness({ facts: [fact(1n, 7701n, { eligibilityAreas: [gyeongnam] })], businessAreas: new Map([[3n, [gyeongnam]]]) });
+    const result = await run({ kind: "organization", organizationId: 41n, months: 12, withWinner: false, withBusinessArea: true });
+    if (result._tag !== "Right") throw new Error("장부가 실패했다");
+    expect(result.right.businessAreas).toEqual([{ registeredBusinessId: 3n, areas: [] }]);
+    expect(result.right.rows[0]?.businessArea).toEqual({ eligibilityAreas: [gyeongnam], within: null });
   });
 });

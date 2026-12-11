@@ -7,6 +7,7 @@ import { kstMonthTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { eligibilityAreaSchema, maxEligibilityAreaSelection } from "../../../values/eligibility-area";
 import { moneyWireSchema } from "../../../values/money";
 import { baseRelativeBidRateWireSchema, bidRateWireSchema } from "../../../values/rate";
 import { maxRegisteredBusinesses } from "./business.resource";
@@ -109,7 +110,28 @@ export const auctionLedgerRowSchema = z.strictObject({
   winner: auctionLedgerWinnerSchema.nullable().optional(),
   // 사업장별 장부를 `include=before-pass`로 부를 때만 싣는다. 이용권 안이거나 미리 낸 값이 없으면 null이다.
   beforePass: auctionLedgerBeforePassSchema.nullable().optional(),
+  // 기관별 장부를 `include=business-area`로 부를 때만 싣는다. 이 공고 revision의 참가제한지역 코드다. 관측하지 못했으면 null이다 —
+  // 빈 목록으로 바꾸면 "제한 없는 공고"와 갈리지 않는다(AGENTS 3).
+  eligibilityAreas: z.array(eligibilityAreaSchema).max(maxEligibilityAreaSelection).nullable().optional(),
+  // 기관별 장부를 `include=business-area`로 부를 때만 싣는다. 이 공고의 참가제한지역 코드가 모두 이 줄 사업장의 시군구(머리
+  // `businessAreas`) 안이면 참이다. 사업장 시군구가 없거나 공고 제한지역을 관측하지 못했으면 가릴 수 없어 null이다.
+  withinBusinessArea: z.boolean().nullable().optional(),
+  // 기관별 장부를 `include=roster-source`로 부를 때만 싣는다. 우리가 받은 명단 줄 수다. `bidderCount`와 같은 셈이다.
+  rosterRowCount: nonNegativeCountSchema.optional(),
+  // 기관별 장부를 `include=roster-source`로 부를 때만 싣는다. eaT 원천이 말한 명단 크기다. 운영에서는 null 없이 0으로 오므로 0은
+  // "0곳"이 아니라 모름이다. 명단 줄이 0행이고 이 값이 1 이상이면 그 공고는 명단을 받지 못한 것이다.
+  sourceRosterSize: nonNegativeCountSchema.optional(),
 }).meta({ id: "AuctionLedgerRow" });
+
+/**
+ * 사업장 하나의 시군구 지역이다. 지난 12달 넣은 공고의 참가제한지역 코드(없으면 운영자가 정한 코드)에서 시도 전체 코드(`…000`)를 뺀
+ * 것이다. 시도 전체를 남기면 경남 전체 공고에 한 번 넣은 사업장에게 경남 전체 공고가 모두 "내 시군구 안"이 된다(PDR-0021 결정 1).
+ * 비어 있으면 가를 시군구가 없다는 뜻이다.
+ */
+export const auctionLedgerBusinessAreaSchema = z.strictObject({
+  businessId: positiveBigintTextSchema,
+  areas: z.array(eligibilityAreaSchema).max(maxEligibilityAreaSelection),
+}).meta({ id: "AuctionLedgerBusinessArea" });
 
 /** 한 번에 싣는 줄의 상한이다. 창이 12달이고 사업장이 50곳이어도 기관 하나의 공고 수로는 넘지 않는다. */
 export const maxAuctionLedgerRows = 20_000;
@@ -137,6 +159,8 @@ export const auctionLedgerV1ResponseSchema = z.strictObject({
     undetermined: nonNegativeCountSchema,
   }),
   rows: z.array(auctionLedgerRowSchema).max(maxAuctionLedgerRows),
+  // 기관별 장부를 `include=business-area`로 부를 때만 싣는다. 원본 업체로 이어진 사업장마다 한 칸이다.
+  businessAreas: z.array(auctionLedgerBusinessAreaSchema).max(maxRegisteredBusinesses).optional(),
 }).meta({ id: "AuctionLedgerV1Response" });
 
 export type AuctionLedgerV1Response = z.output<typeof auctionLedgerV1ResponseSchema>;

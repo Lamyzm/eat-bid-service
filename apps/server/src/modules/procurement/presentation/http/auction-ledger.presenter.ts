@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import { baseRelativeBidRateWire, bidRateWire, bigintText, instantText } from "../../../../platform/http/wire";
 import type { AuctionLedgerRowRecord, LedgerBeforePass, LedgerRowFacts, LedgerValue } from "../../application/auction-ledger-row";
+import type { CodeReferenceRecord } from "../../application/auction-reader";
 import type { AuctionLedgerRecord } from "../../application/get-auction-ledger";
 
 export function valueWire(value: LedgerValue): AuctionLedgerValueWire;
@@ -60,7 +61,19 @@ function rowWire(row: AuctionLedgerRowRecord): AuctionLedgerRowWire {
       : { state: "none", reason: eatbid.reason },
     ...(row.winner === undefined ? {} : { winner: row.winner === null ? null : { name: row.winner.label } }),
     ...(row.beforePass === undefined ? {} : { beforePass: beforePassWire(row.beforePass) }),
+    ...(row.businessArea === undefined ? {} : {
+      eligibilityAreas: row.businessArea.eligibilityAreas === null ? null : row.businessArea.eligibilityAreas.map(codeReferenceWire),
+      withinBusinessArea: row.businessArea.within,
+    }),
+    ...(row.rosterSource === undefined ? {} : {
+      rosterRowCount: row.rosterSource.rowCount,
+      sourceRosterSize: row.rosterSource.sourceSize,
+    }),
   };
+}
+
+function codeReferenceWire(area: CodeReferenceRecord) {
+  return { codeValueId: bigintText(area.codeValueId), code: area.code, scheme: area.scheme, label: area.label };
 }
 
 export function toAuctionLedgerResponse(record: AuctionLedgerRecord): AuctionLedgerV1Response {
@@ -80,5 +93,11 @@ export function toAuctionLedgerResponse(record: AuctionLedgerRecord): AuctionLed
     businesses: record.businesses.map((business) => ({ businessId: bigintText(business.registeredBusinessId), linked: business.linked })),
     counts: { rows: rows.length, awarded: outcomes("awarded"), failed: outcomes("failed"), undetermined: outcomes("undetermined") },
     rows,
+    ...(record.businessAreas === undefined ? {} : {
+      businessAreas: record.businessAreas.map((business) => ({
+        businessId: bigintText(business.registeredBusinessId),
+        areas: business.areas.map(codeReferenceWire),
+      })),
+    }),
   };
 }
