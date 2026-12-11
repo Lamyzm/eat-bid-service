@@ -84,7 +84,6 @@ function board(options: {
   readonly firm?: OperatorFirmMarketRecord;
   readonly firmWindows?: FirmMarketWindow[];
   /** 워크스페이스에 학습 맞춤이 켜진 업체다. 주지 않으면 꺼져 있다. */
-  readonly learnedFirm?: bigint;
   readonly learnedValues?: LearnedPickValues;
   /** 학습 값 표에 물은 공고를 모은다. */
   readonly learnedAsked?: (readonly bigint[])[];
@@ -143,7 +142,6 @@ function board(options: {
   };
   const accounts = accountLearnedFirm({
     businesses: options.businesses === "unreadable" ? [] : options.businesses ?? [linked(101n), linked(102n)],
-    learnedFirm: options.learnedFirm ?? null,
   });
   const learnedReader: LearnedPickReader = {
     read: async (input) => {
@@ -421,7 +419,6 @@ describe("오늘 투찰 공고 배정", () => {
         auction({ auctionAttemptId: 2n }),
         auction({ auctionAttemptId: 3n, baseAmount: null }),
       ],
-      learnedFirm: 101n,
       learnedValues,
       access: amountAccessGate({ withheld: new Map([[2n, "other-workspace"]]), asked }),
     }), null, true, null, true);
@@ -550,21 +547,21 @@ describe("오늘 투찰 학습 맞춤", () => {
 
   test("요청하지 않으면 켜진 업체가 있어도 값 표를 읽지 않고 결정과 행의 학습 칸이 비어 있다", async () => {
     const learnedAsked: (readonly bigint[])[] = [];
-    const record = await run(board({ auctions: [auction({ auctionAttemptId: 1n })], learnedFirm: 101n, learnedValues, learnedAsked }));
+    const record = await run(board({ auctions: [auction({ auctionAttemptId: 1n })], learnedValues, learnedAsked }));
     if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
     expect(record.learned).toBeNull();
     expect(record.rows.map((row) => row.learnedPick)).toEqual([null]);
     expect(learnedAsked).toHaveLength(0);
   });
 
-  test("요청해도 켜진 업체가 없으면 off 결정이고 행의 학습 칸은 비어 있다", async () => {
-    const record = await run(board({ auctions: [auction({ auctionAttemptId: 1n })] }), null, false, null, true);
+  test("요청해도 업체로 이어진 사업장이 없으면 off 결정이고 행의 학습 칸은 비어 있다", async () => {
+    const record = await run(board({ auctions: [auction({ auctionAttemptId: 1n })], businesses: [] }), null, false, null, true);
     if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
     expect(record.learned).toEqual({ kind: "off" });
     expect(record.rows.map((row) => row.learnedPick)).toEqual([null]);
   });
 
-  test("요청하면 하한율 90%·기초금액 관측 공고만 값 표에 묻고, 학습 업체 값과 다른 사업장의 맞춤을 한 줄에 함께 낸다", async () => {
+  test("요청하면 하한율 90%·기초금액 관측 공고만 등록 업체마다 값 표에 묻고, 줄의 학습 칸은 첫 업체의 값이다", async () => {
     const learnedAsked: (readonly bigint[])[] = [];
     const record = await run(board({
       auctions: [
@@ -573,19 +570,17 @@ describe("오늘 투찰 학습 맞춤", () => {
         auction({ auctionAttemptId: 3n, baseAmount: null }),
         auction({ auctionAttemptId: 4n, floorRate: null }),
       ],
-      learnedFirm: 101n,
       learnedValues,
       learnedAsked,
     }), null, false, null, true);
     if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
-    expect(learnedAsked).toEqual([[1n]]);
+    // 등록 사업장 둘(101·102)이 모두 값을 받으므로 업체마다 한 번씩 묻는다(#827).
+    expect(learnedAsked).toEqual([[1n], [1n]]);
     const [ninety, ...rest] = record.rows;
     const firmCell = ninety?.learnedPick?.firm;
     if (firmCell?.state !== "learned") throw new Error("학습 값이 나와야 한다");
     expect(firmCell.memoryRounds).toBe(412);
     expect(firmCell.position.amount.amount).toBe<string>("8960400.00");
-    // 등록 사업자 둘 중 학습 업체(101)를 뺀 102 혼자의 맞춤이다.
-    expect(ninety?.learnedPick?.others?.result.state).toBe("applicable");
     expect(rest.map((row) => row.learnedPick)).toEqual([null, null, null]);
     // 기본 맞춤 칸은 학습 맞춤과 무관하게 지금 그대로다 — 옛 화면이 보던 값을 바꾸지 않는다.
     expect(ninety?.market?.result.state).toBe("applicable");
@@ -594,7 +589,7 @@ describe("오늘 투찰 학습 맞춤", () => {
   test("학습 값이 있는 줄은 장부에 학습 방법·모형 판·기억 수로 남기고, 워크스페이스 전체 맞춤 줄은 남기지 않는다", async () => {
     const recorded: Parameters<BidDisplayLedger["record"]>[0][] = [];
     const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
-    await run(board({ auctions: [auction({ auctionAttemptId: 1n })], learnedFirm: 101n, learnedValues, ledger }), null, false, null, true);
+    await run(board({ auctions: [auction({ auctionAttemptId: 1n })], learnedValues, ledger }), null, false, null, true);
     const entries = recorded[0]!.entries;
     expect(entries.map((entry) => entry.method).sort()).toEqual(["learned", "national-rule"]);
     expect(entries.find((entry) => entry.method === "learned")).toMatchObject({
@@ -614,7 +609,6 @@ describe("오늘 투찰 학습 맞춤", () => {
     const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
     const record = await run(board({
       auctions: [auction({ auctionAttemptId: 2n }), auction({ auctionAttemptId: 3n, floorRate: eightyEight })],
-      learnedFirm: 101n,
       learnedValues,
       ledger,
     }), null, false, null, true);
@@ -635,11 +629,10 @@ describe("오늘 투찰 학습 맞춤", () => {
     const recorded: unknown[] = [];
     const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
     const auctions = [auction({ auctionAttemptId: 1n })];
-    const own = await run(board({ auctions, learnedFirm: 101n, learnedValues }), null, false, null, true);
+    const own = await run(board({ auctions, learnedValues }), null, false, null, true);
     const browsed = await run(board({ auctions, learnedValues, ledger, firm: firm([15653n]) }), null, false, 101n, true);
     if (own.state !== "confirmed" || browsed.state !== "confirmed") throw new Error("확인된 화면이어야 한다");
     expect(browsed.rows[0]!.learnedPick?.firm).toEqual(own.rows[0]!.learnedPick?.firm);
-    expect(browsed.rows[0]!.learnedPick?.others).toBeNull();
     expect(recorded).toHaveLength(0);
   });
 });
@@ -647,7 +640,7 @@ describe("오늘 투찰 학습 맞춤", () => {
 describe("넣을 공고의 사업장 값 칸(#533)", () => {
   const eightyEight = bidRate(canonicalDecimal("88.000", 3));
 
-  test("학습 업체는 학습 값, 다른 사업장은 집 안 맞춤, 하한 88% 공고는 확장·상세와 같이 값을 드리지 않는다(#747)", async () => {
+  test("등록 사업장은 모두 자기 업체의 학습 값을 받고, 하한 88% 공고는 확장·상세와 같이 값을 드리지 않는다(#747, #827)", async () => {
     const recorded: Parameters<BidDisplayLedger["record"]>[0][] = [];
     const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
     const record = await runWithBusinessValues(board({
@@ -656,7 +649,6 @@ describe("넣을 공고의 사업장 값 칸(#533)", () => {
         auction({ auctionAttemptId: 2n, floorRate: eightyEight }),
         auction({ auctionAttemptId: 3n, baseAmount: null }),
       ],
-      learnedFirm: 101n,
       learnedValues,
       ledger,
     }));
@@ -666,14 +658,15 @@ describe("넣을 공고의 사업장 값 칸(#533)", () => {
       entry.value.kind === "value" ? entry.value.method : entry.value.kind,
     ]));
     expect(methods).toEqual([
-      [[101n, "learned"], [102n, "market-pick"]],
+      [[101n, "learned"], [102n, "learned"]],
       [[101n, "not-offered"], [102n, "not-offered"]],
       [[101n, "not-computed"], [102n, "not-computed"]],
     ]);
     // 학습 칸은 요청하지 않아 응답에 싣지 않는다. 값 칸은 같은 결정을 쓴다.
     expect(record.learned).toBeNull();
-    // 장부에는 화면이 그린 방법만 남는다 — 학습 값 줄이다. 집 안 맞춤·그리지 않은 맞춤 칸·값을 드리지 않는 88% 공고는 남기지 않는다.
-    expect(recorded[0]!.entries.map((entry) => [entry.auctionAttemptId, entry.method])).toEqual([[1n, "learned"]]);
+    // 장부에는 화면이 그린 방법만 남는다 — 업체마다의 학습 값 줄이다. 그리지 않은 맞춤 칸·값을 드리지 않는 88% 공고는 남기지 않는다.
+    expect(recorded[0]!.entries.map((entry) => [entry.auctionAttemptId, entry.method, entry.supplierPartyId]))
+      .toEqual([[1n, "learned", 101n], [1n, "learned", 102n]]);
   });
 
   test("이용권이 없으면 금액 칸을 모두 비우고 값 칸은 이용권 없음을 말하며 장부에 아무것도 남기지 않는다", async () => {
@@ -681,7 +674,6 @@ describe("넣을 공고의 사업장 값 칸(#533)", () => {
     const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
     const record = await runWithBusinessValues(board({
       auctions: [auction({ auctionAttemptId: 1n })],
-      learnedFirm: 101n,
       learnedValues,
       ledger,
       access: amountAccessGate({ withheld: new Map([[1n, "no-seat"]]) }),

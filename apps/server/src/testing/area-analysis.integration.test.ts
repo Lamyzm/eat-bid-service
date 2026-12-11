@@ -10,14 +10,11 @@ import { Effect } from "effect";
 import { DrizzleAccountRepository, type AccountDatabase } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
 import { DrizzleRegisteredBusinessReader } from "../modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import { EligibilityAreaNotFound, GetAreaAnalysis } from "../modules/procurement/application/get-area-analysis";
-import { AccountLearnedFirmReader } from "../modules/procurement/application/account-learned-firm";
 import { GetAuctionLedger } from "../modules/procurement/application/get-auction-ledger";
 import { kstMonth } from "../modules/procurement/domain/kst-month";
 import { DrizzleAreaAnalysisReader } from "../modules/procurement/infrastructure/drizzle/drizzle-area-analysis-reader";
 import { DrizzleAuctionLedgerReader } from "../modules/procurement/infrastructure/drizzle/drizzle-auction-ledger-reader";
-import { DrizzleLearnedPickDesignationStore } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-designation-store";
 import { DrizzleLearnedPickReader } from "../modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
-import { DrizzleNumberLinkStore } from "../modules/procurement/infrastructure/drizzle/drizzle-number-link-store";
 import { toAreaAnalysisResponse } from "../modules/procurement/presentation/http/area-analysis.presenter";
 import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { disposableDatabase } from "../../fixtures/disposable-database.fixture";
@@ -106,7 +103,6 @@ describe("심화 분석 PostgreSQL 읽기", () => {
       // 같은 공고는 사업장별 장부와 같은 줄이다(eatbid 값 칸만 없다).
       const ledger = await Effect.runPromise(new GetAuctionLedger(snapshot, new DrizzleRegisteredBusinessReader(), ledgerReader,
         new DrizzleLearnedPickReader(database),
-        new AccountLearnedFirmReader(new DrizzleRegisteredBusinessReader(), new DrizzleNumberLinkStore(), new DrizzleLearnedPickDesignationStore()),
         clock).execute({
         workspaceId: workspace.workspaceId,
         scope: { kind: "business", registeredBusinessId: businessId, fromMonth: kstMonth("2026-09"), throughMonth: kstMonth("2026-09"), withBeforePass: false },

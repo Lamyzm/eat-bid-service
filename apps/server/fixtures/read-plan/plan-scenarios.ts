@@ -162,7 +162,6 @@ export const planScenarios: readonly PlanScenario[] = [
       });
       await reader.organizationExists(snapshot, samples.organizationId);
       await reader.listPassPeriods(snapshot, samples.workspaceId);
-      await reader.listDesignationPeriods(snapshot, samples.workspaceId);
     }),
   },
   {
