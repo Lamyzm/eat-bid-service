@@ -30,7 +30,7 @@ describe('심화 분석 머리 숫자(#788)', () => {
     });
     const mine = head.cells.find((cell) => cell.mark === 'mine')!;
     expect(mine.value).toBe('88.200%');
-    expect(mine.details).toEqual(['넣은 공고 3건', '하한과 5%p 넘게 먼 값 1건 제외']);
+    expect(mine.details).toEqual(['넣은 공고 3건', '하한에서 5%p 넘게 떨어진 값 1건 제외']);
     // 하한미달은 실제 투찰이므로 수에서 빼지 않는다.
     expect(head.cells.find((cell) => cell.mark === 'below')!.value).toBe('1건');
   });

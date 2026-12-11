@@ -33,9 +33,9 @@ export type LegendCounts = {
   readonly hasFloorMarks: boolean;
   /** 하한미달 점별 라벨을 범례로 접었으면 가장 깊은 거리다. */
   readonly foldedDeepest: Milli | null;
-  /** 세로축 아래·위로 벗어나 가장자리 세모로 놓인 점 수와 그 가장자리 눈금 글자(`86.0`)다. */
-  readonly edgeLow: { readonly count: number; readonly text: string };
-  readonly edgeHigh: { readonly count: number; readonly text: string };
+  /** 세로축 아래·위로 벗어나 가장자리 세모로 놓인 점 수다. */
+  readonly edgeLow: { readonly count: number };
+  readonly edgeHigh: { readonly count: number };
 };
 
 function item(mark: LegendMark, name: string, count: number): LegendItem {
@@ -57,14 +57,18 @@ export function legendItems(counts: LegendCounts): readonly LegendItem[] {
       deepest:
         counts.foldedDeepest === null
           ? null
-          : { lead: '가장 낮은 값', value: belowFloorText(counts.foldedDeepest) }
+          : {
+              // 축 밖 하한미달은 가장 낮은 값에서 빠진다. 그런 점이 있으면 `그래프 안`을 붙여 거짓 최저가 되지 않게 한다.
+              lead: counts.edgeLow.count > 0 ? '그래프 안 가장 낮은 값' : '가장 낮은 값',
+              value: belowFloorText(counts.foldedDeepest)
+            }
     });
   }
-  // 축 밖 점은 숨기지 않는다. 값 기준 이름(`86.0% 아래`)으로 몇 점이 어느 쪽으로 벗어났는지 말한다.
+  // 축 밖 점은 숨기지 않는다. 몇 점이 어느 쪽으로 벗어났는지 말한다. 경계 값은 세모가 붙은 축 눈금이 보인다.
   if (counts.edgeLow.count > 0)
-    items.push(item('edge-low', `${counts.edgeLow.text}% 아래`, counts.edgeLow.count));
+    items.push(item('edge-low', '그래프 아래로 벗어난 값', counts.edgeLow.count));
   if (counts.edgeHigh.count > 0)
-    items.push(item('edge-high', `${counts.edgeHigh.text}% 위`, counts.edgeHigh.count));
+    items.push(item('edge-high', '그래프 위로 벗어난 값', counts.edgeHigh.count));
   if (counts.form === 'notice-points' && counts.hasFloorMarks)
     items.push({ mark: 'floor', name: '하한선 · 공고마다', count: null, deepest: null });
   return items;

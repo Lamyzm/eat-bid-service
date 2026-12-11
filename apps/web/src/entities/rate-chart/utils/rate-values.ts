@@ -80,9 +80,14 @@ export function isFarFromFloor(notice: RateNotice): boolean {
   );
 }
 
-/** 평균에서 동떨어진 값을 뺐다는 근거 줄이다(`하한과 5%p 넘게 먼 값 1건 제외`). */
+/** 평균에서 동떨어진 값을 뺐다는 근거 줄이다(`하한에서 5%p 넘게 떨어진 값 1건 제외`). */
 export function farExcludedText(count: number): string {
-  return `하한과 ${FAR_FROM_FLOOR / 1000}%p 넘게 먼 값 ${count}건 제외`;
+  return `하한에서 ${FAR_FROM_FLOOR / 1000}%p 넘게 떨어진 값 ${count}건 제외`;
+}
+
+/** 달 칸 툴팁의 같은 사실이다. 툴팁에는 평균이 여럿이라 무엇에서 뺐는지 말한다. */
+export function farExcludedSentence(count: number): string {
+  return `하한에서 ${FAR_FROM_FLOOR / 1000}%p 넘게 떨어진 값 ${count}건은 내 값 평균에서 뺐어요`;
 }
 
 /** `하한보다 0.040%p 아래`. 공고 상세·결과와 같은 말이다(ui-words). */

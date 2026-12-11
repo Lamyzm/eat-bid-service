@@ -205,14 +205,8 @@ export function presentRateChart(input: RateChartInput): RateChartView {
       below: dots.filter((dot) => dot.tone === 'below').length,
       hasFloorMarks: form === 'notice-points' && input.notices.length > 0,
       foldedDeepest: plan.kind === 'legend' ? deepest : null,
-      edgeLow: {
-        count: dots.filter((dot) => dot.edge === 'low').length,
-        text: scale.ticks[0]!.text
-      },
-      edgeHigh: {
-        count: dots.filter((dot) => dot.edge === 'high').length,
-        text: scale.ticks.at(-1)!.text
-      }
+      edgeLow: { count: dots.filter((dot) => dot.edge === 'low').length },
+      edgeHigh: { count: dots.filter((dot) => dot.edge === 'high').length }
     }),
     totals,
     months,
@@ -234,6 +228,6 @@ function summaryText(
 ): string {
   const head = `${monthCount}달 투찰률 그래프, 공고 ${totals.noticeCount}건`;
   if (!showMine) return `${head}. 값은 아래 값 표에 있어요.`;
-  const edge = offAxis > 0 ? `, 그래프 밖 ${offAxis}점` : '';
+  const edge = offAxis > 0 ? `, 그래프 범위를 벗어난 값 ${offAxis}건` : '';
   return `${head}, 넣은 공고 ${totals.submitted ?? 0}건, 하한미달 ${totals.belowFloor ?? 0}건${edge}. 값은 아래 값 표에 있어요.`;
 }

@@ -69,11 +69,11 @@ test('9%대 내 값 하나가 있어도 세로축은 본 구간을 잡고 그 �
   await page.goto('/floor?area=461');
   await expect(page.getByRole('heading', { name: '경남 창원시 달별 투찰률' })).toBeVisible();
   const legend = page.locator('[data-slot="rate-chart"]').getByRole('list', { name: '범례' });
-  await expect(legend.getByRole('listitem').filter({ hasText: /^\d+\.\d% 아래1점$/ })).toHaveCount(
-    1
-  );
+  await expect(
+    legend.getByRole('listitem').filter({ hasText: /^그래프 아래로 벗어난 값1점$/ })
+  ).toHaveCount(1);
   await expect(page.locator('[data-slot="analysis-head-cell"]').nth(1)).toContainText(
-    '하한과 5%p 넘게 먼 값 1건 제외'
+    '하한에서 5%p 넘게 떨어진 값 1건 제외'
   );
   const lowest = await page
     .locator('[data-slot="rate-chart"] svg[role="img"] > g > text')

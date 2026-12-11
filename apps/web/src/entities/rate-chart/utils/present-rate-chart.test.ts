@@ -181,7 +181,7 @@ describe('투찰률 그래프 동떨어진 값(#788)', () => {
     expect(view.scale.high).toBe(plain.scale.high);
   });
 
-  test('축 밖 점은 버리지 않고 아래 가장자리 세모로 놓고 범례가 `N% 아래 1점`으로 센다', () => {
+  test('축 밖 점은 버리지 않고 아래 가장자리 세모로 놓고 범례가 `그래프 아래로 벗어난 값 1점`으로 센다', () => {
     const { input, target } = withMine('9.126');
     const view = presentRateChart(input);
     const dot = view.dots.find((candidate) => candidate.key === `${target.id}-mine`)!;
@@ -190,14 +190,14 @@ describe('투찰률 그래프 동떨어진 값(#788)', () => {
     expect(dot.tone).toBe('below');
     expect(view.legend.find((item) => item.mark === 'edge-low')).toEqual({
       mark: 'edge-low',
-      name: `${view.scale.ticks[0]!.text}% 아래`,
+      name: '그래프 아래로 벗어난 값',
       count: '1점',
       deepest: null
     });
-    expect(view.summary).toContain('그래프 밖 1점');
+    expect(view.summary).toContain('그래프 범위를 벗어난 값 1건');
   });
 
-  test('동떨어진 하한미달은 하한미달 수에는 들고 가장 낮은 값에는 끌리지 않는다', () => {
+  test('동떨어진 하한미달은 하한미달 수에는 들고 범례는 `그래프 안 가장 낮은 값`으로 그 값에 끌리지 않는다', () => {
     const plain = presentRateChart(analysisSample('otugi-6'));
     const { input, target } = withMine('9.126');
     const view = presentRateChart(input);
@@ -209,7 +209,10 @@ describe('투찰률 그래프 동떨어진 값(#788)', () => {
     );
     const deepest = view.legend.find((item) => item.mark === 'below')?.deepest;
     expect(deepest?.value).not.toContain('80.');
-    expect(deepest).toEqual(plain.legend.find((item) => item.mark === 'below')?.deepest);
+    expect(deepest).toEqual({
+      ...plain.legend.find((item) => item.mark === 'below')!.deepest!,
+      lead: '그래프 안 가장 낮은 값'
+    });
   });
 
   test('달 내 값 평균은 동떨어진 값을 빼고 내고 뺀 수를 달 칸 설명에 남긴다', () => {
@@ -220,7 +223,7 @@ describe('투찰률 그래프 동떨어진 값(#788)', () => {
     expect(month.mineFar).toBe(1);
     expect(month.mineAverage).toBeGreaterThan(85_000);
     expect(view.columns.find((column) => column.key === key)!.title).toContain(
-      '하한과 5%p 넘게 먼 값 1건 제외'
+      '하한에서 5%p 넘게 떨어진 값 1건은 내 값 평균에서 뺐어요'
     );
   });
 
