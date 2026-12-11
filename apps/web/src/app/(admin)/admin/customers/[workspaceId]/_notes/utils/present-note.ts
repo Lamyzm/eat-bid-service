@@ -17,7 +17,7 @@ export function noteHeadText(note: OperatorNote, today: Temporal.PlainDate): str
   if (note.followUp.changed) {
     parts.push(
       note.followUp.nextContactOn === null
-        ? '다시 연락할 날 비움'
+        ? '다시 연락 정하지 않음'
         : `다시 연락 ${dateText(Temporal.PlainDate.from(note.followUp.nextContactOn), today)}`
     );
   }

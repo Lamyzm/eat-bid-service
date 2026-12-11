@@ -22,7 +22,7 @@ describe('연락 기록 줄 글', () => {
       '다시 연락 12-12'
     );
     expect(noteHeadText(note({ changed: true, nextContactOn: null }), today)).toContain(
-      '다시 연락할 날 비움'
+      '다시 연락 정하지 않음'
     );
   });
 
