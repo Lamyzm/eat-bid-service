@@ -4,7 +4,7 @@
  */
 'use client';
 
-import type { Temporal } from '@eatbid/domain';
+import { Temporal } from '@eatbid/domain';
 
 import type { OperatorSharedBusiness } from '@/api/operator';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -23,7 +23,8 @@ interface SharedCustomerRowProps {
   readonly registeredBusinessId: string;
   readonly businessName: string;
   readonly columnCount: number;
-  readonly today: Temporal.PlainDate;
+  /** KST 오늘(`2026-12-11`)이다. 사업장 표는 서버가 그리므로 Temporal 값 대신 글로 건넌다 — client 경계는 평범한 값만 넘긴다. */
+  readonly today: string;
 }
 
 function Lines({
@@ -46,18 +47,16 @@ function Lines({
   if (business.counterparts.length === 0) {
     return <p className='text-ink-3'>{['함께 넣은 고객 없음', ...tail].join(' · ')}</p>;
   }
+  // 상대 이름·상태·함께 수·나머지를 칸으로 맞춘다. 줄마다 길이가 달라도 함께 수와 비율이 같은 자리에 서서 위아래로 견줄 수 있다.
   return (
     <>
-      <ul className='grid gap-0.5'>
+      <ul className='grid grid-cols-[max-content_max-content_max-content_minmax(0,1fr)] items-center gap-x-3'>
         {business.counterparts.map((counterpart) => {
           const line = counterpartLine(counterpart, today.year);
           return (
-            <li
-              key={counterpart.registeredBusinessId}
-              className='flex flex-wrap items-center gap-x-1.5'
-            >
+            <li key={counterpart.registeredBusinessId} className='contents'>
               <b className='font-semibold'>{line.name}</b>
-              <span className='text-ink-3'>· {line.standing} ·</span>
+              <span className='text-ink-3'>{line.standing}</span>
               <SharedAttemptsDialog
                 workspaceId={workspaceId}
                 registeredBusinessId={business.registeredBusinessId}
@@ -67,7 +66,7 @@ function Lines({
                 trigger={line.shared}
                 today={today}
               />
-              <span className='text-ink-2 tabular-nums'>· {line.detail}</span>
+              <span className='text-ink-2 tabular-nums'>{line.detail}</span>
             </li>
           );
         })}
@@ -85,6 +84,7 @@ export function SharedCustomerRow({
   today
 }: SharedCustomerRowProps) {
   const read = useSharedCustomers(workspaceId);
+  const day = Temporal.PlainDate.from(today);
   const business =
     read.kind === 'ready'
       ? read.board.businesses.find((entry) => entry.registeredBusinessId === registeredBusinessId)
@@ -119,7 +119,7 @@ export function SharedCustomerRow({
               workspaceId={workspaceId}
               business={business}
               businessName={businessName}
-              today={today}
+              today={day}
             />
           )}
         </div>

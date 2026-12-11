@@ -84,7 +84,10 @@ export function TaskGroup({ kind, count, items, today, headed, footer }: TaskGro
                       <span className='shrink-0 text-label text-ink-3 tabular-nums'>{row.who}</span>
                     </Link>
                   </TableCell>
-                  <TableCell className='truncate px-3 text-ink-2'>{row.content}</TableCell>
+                  <TableCell className='px-3 py-2 whitespace-normal text-ink-2'>
+                    {/* 함께 넣은 고객 비율이 뒤에 붙어 길어진다. 잘라 버리면 판단 재료인 비율이 사라지므로 두 줄까지 감는다. */}
+                    <span className='line-clamp-2'>{row.content}</span>
+                  </TableCell>
                   <TableCell className='px-3 text-ink-2 tabular-nums'>{row.lastContact}</TableCell>
                   <TableCell
                     className={cn(

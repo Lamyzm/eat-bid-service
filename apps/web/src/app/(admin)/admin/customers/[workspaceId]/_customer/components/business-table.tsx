@@ -127,7 +127,7 @@ export function BusinessTable({
                     registeredBusinessId={business.registeredBusinessId}
                     businessName={label}
                     columnCount={COLUMN_COUNT}
-                    today={today}
+                    today={today.toString()}
                   />
                 </Fragment>
               );
