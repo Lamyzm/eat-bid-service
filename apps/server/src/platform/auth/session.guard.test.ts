@@ -83,4 +83,17 @@ describe("세션 guard의 상태 구분", () => {
     expect(failure).toBeInstanceOf(ServiceUnavailableException);
     expect((failure as ServiceUnavailableException).cause).toBe(databaseCause);
   });
+
+  test("class guard와 handler guard가 함께 붙은 요청은 세션을 한 번만 묻는다", async () => {
+    let asked = 0;
+    const counting = { authenticate: async () => { asked++; return testSubject; } };
+    const request = { headers: {} };
+    await new ProviderSessionGuard(counting).canActivate(contextOf(request));
+    await new PrincipalGuard(counting, readerOf(async () => principal)).canActivate(contextOf(request));
+    expect(asked).toBe(1);
+    expect(readResolvedPrincipal(request)).toEqual(principal);
+    // 다른 요청은 앞 요청의 확인을 물려받지 않는다.
+    await new ProviderSessionGuard(counting).canActivate(contextOf({ headers: {} }));
+    expect(asked).toBe(2);
+  });
 });
