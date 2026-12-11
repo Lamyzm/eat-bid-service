@@ -17,6 +17,8 @@ import { DrizzleRegisteredBusinessReader } from "../../modules/account/infrastru
 import type { RegionPreferenceRepository } from "../../modules/account/application/region-preference-repository";
 import type { ContactRepository } from "../../modules/account/application/contact-repository";
 import { DrizzleContactRepository } from "../../modules/account/infrastructure/drizzle/drizzle-contact-repository";
+import type { ReadinessReader } from "../../modules/account/application/readiness-reader";
+import { DrizzleReadinessReader } from "../../modules/account/infrastructure/drizzle/drizzle-readiness-reader";
 import { DrizzleRegionPreferenceRepository } from "../../modules/account/infrastructure/drizzle/drizzle-region-preference-repository";
 import type { FilterCombinationRepository } from "../../modules/account/application/filter-combination-repository";
 import { DrizzleFilterCombinationRepository } from "../../modules/account/infrastructure/drizzle/drizzle-filter-combination-repository";
@@ -110,6 +112,7 @@ import {
   READ_SNAPSHOT,
   REGION_PREFERENCE_REPOSITORY,
   CONTACT_REPOSITORY,
+  READINESS_READER,
   REGISTERED_BUSINESS_READER,
   UNIT_OF_WORK,
   ANALYSIS_CONDITION_OPTIONS_READER,
@@ -145,6 +148,7 @@ export interface DatabaseModuleOverrides {
   readonly operatorGrantReader?: OperatorGrantReader;
   readonly regionPreferenceRepository?: RegionPreferenceRepository;
   readonly contactRepository?: ContactRepository;
+  readonly readinessReader?: ReadinessReader;
   readonly filterCombinationRepository?: FilterCombinationRepository;
   readonly accountPassStore?: AccountPassStore;
   readonly accountPassReader?: AccountPassReader;
@@ -356,6 +360,12 @@ export class DatabaseModule {
           overrides.contactRepository ?? new DrizzleContactRepository(connection.database),
       },
       {
+        provide: READINESS_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): ReadinessReader =>
+          overrides.readinessReader ?? new DrizzleReadinessReader(connection.database),
+      },
+      {
         provide: ELIGIBILITY_AREA_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): EligibilityAreaReader =>
@@ -483,6 +493,7 @@ export class DatabaseModule {
         OPERATOR_GRANT_READER,
         REGION_PREFERENCE_REPOSITORY,
         CONTACT_REPOSITORY,
+        READINESS_READER,
         FILTER_COMBINATION_REPOSITORY,
         ACCOUNT_PASS_READER,
         ACCOUNT_PASS_STORE,

@@ -54,6 +54,8 @@ export const ACCOUNT_REPOSITORY = Symbol("ACCOUNT_REPOSITORY");
 export const OPERATOR_GRANT_READER = Symbol("OPERATOR_GRANT_READER");
 export const REGION_PREFERENCE_REPOSITORY = Symbol("REGION_PREFERENCE_REPOSITORY");
 export const CONTACT_REPOSITORY = Symbol("CONTACT_REPOSITORY");
+/** 고객 준비 상태(사업장별 첫 eaT 관측·이용권 줄)를 한 스냅샷으로 읽는 port다(ADR 0096 결정 1). 쓰기 표면이 없다. */
+export const READINESS_READER = Symbol("READINESS_READER");
 export const FILTER_COMBINATION_REPOSITORY = Symbol("FILTER_COMBINATION_REPOSITORY");
 /**
  * 조합이 몇 건인지는 열린 공고를 세는 일이라 저장 port와 다른 토큰이다. 하나로 합치면 account의

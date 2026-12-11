@@ -5,6 +5,7 @@
  * 셋을 한 모듈에 두는 이유는 같은 이유로 바뀌기 때문이다 — 목록 줄과 고객 화면이 같은 이름 규칙과 같은 이용권 요약을 보인다. 인가(운영자인가)는
  * controller의 guard가 진다.
  */
+import { operatorCustomerEndingWindowDays } from "@eatbid/contracts";
 import { Temporal, type Clock } from "@eatbid/domain";
 import { Effect } from "effect";
 
@@ -26,7 +27,8 @@ import type {
 } from "./operator-customer-reader";
 
 export const operatorCustomerPageSize = 50;
-export const operatorCustomerEndingDays = 7;
+// 고객 준비 상태(`getMyReadiness`)의 `만료 7일 전`과 같은 창이어야 해서 계약의 한 상수를 쓴다.
+export const operatorCustomerEndingDays = operatorCustomerEndingWindowDays;
 const maxMonths = 12;
 
 export class OperatorCustomerNotFound extends Error {
