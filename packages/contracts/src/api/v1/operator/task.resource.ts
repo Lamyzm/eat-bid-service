@@ -12,6 +12,7 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { operatorUnsetBusinessSupplierSchema } from "./business-area.resource";
 import { operatorCustomerNameSchema } from "./customer.resource";
+import { operatorSharedSummarySchema } from "./shared-customer.resource";
 
 /** 종류를 고르지 않았을 때 묶음마다 보이는 줄 수이자, 종류를 고른 목록의 한 쪽 줄 수다(spec §1.2). */
 export const operatorTaskPageSize = 50;
@@ -25,10 +26,14 @@ export const maxOperatorTaskFirmCustomers = 20;
 export const operatorTaskKindSchema = z.enum(["new-customer", "expiring", "expired", "unset-area", "follow-up"])
   .meta({ id: "OperatorTaskKind" });
 
-/** 종류를 고르면 그 종류 전체를 쪽으로 나눠 낸다. 고르지 않으면 종류마다 앞 50줄이다. */
+/**
+ * 종류를 고르면 그 종류 전체를 쪽으로 나눠 낸다. 고르지 않으면 종류마다 앞 50줄이다.
+ * `include=shared`면 새 고객 줄에 함께 넣은 고객 요약을 싣는다(#707). 요청할 때만 싣는다 — 배포 중 옛 화면은 모르는 칸이 오면 응답 전체를 거부한다.
+ */
 export const operatorTaskListQuerySchema = z.strictObject({
   kind: operatorTaskKindSchema.optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
+  include: z.literal("shared").optional(),
 }).meta({ id: "OperatorTaskListQuery" });
 
 /**
@@ -68,6 +73,8 @@ const newCustomerTaskSchema = z.strictObject({
   registeredAt: instantTextSchema,
   // 살아 있는 사업장 가운데 같은 사업자번호가 다른 계정에도 살아 있는 경우, 그 다른 계정 수다.
   sameNumberCustomerCount: nonNegativeCountSchema,
+  // `include=shared`를 요청했을 때만 온다.
+  shared: operatorSharedSummarySchema.optional(),
 });
 
 /** 만료 두 종류의 줄이다. `endsAt`은 마지막 기간 줄의 반열림 끝이고, 만료일은 화면이 끝 − 1일(KST)로 읽는다(고객 목록과 같음). */

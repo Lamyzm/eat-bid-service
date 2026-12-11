@@ -35,7 +35,11 @@ export class OperatorTaskController {
   @ResponseSchema(list.successResponses[200].schema)
   async listTasks(@Query(new StandardSchemaPipe(list.querySchema)) query: OperatorTaskListQuery): Promise<OperatorTaskListV1Response> {
     try {
-      return toOperatorTaskListResponse(await this.runner.run(this.tasks.list({ kind: query.kind ?? null, page: query.page })));
+      return toOperatorTaskListResponse(await this.runner.run(this.tasks.list({
+        kind: query.kind ?? null,
+        page: query.page,
+        includeShared: query.include === "shared",
+      })));
     } catch (error) {
       if (error instanceof AccountDependencyUnavailable) throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
       throw error;

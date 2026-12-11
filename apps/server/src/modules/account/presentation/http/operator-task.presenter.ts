@@ -6,6 +6,7 @@ import { operatorTaskPageSize, type OperatorTask, type OperatorTaskListV1Respons
 import { bigintText, instantText } from "../../../../platform/http/wire";
 import type { OperatorTaskListView, OperatorTaskRecord } from "../../application/list-operator-tasks";
 import type { OperatorLastContactRecord, OperatorTaskCustomerRecord, OperatorTaskFirmRecord } from "../../application/operator-task-reader";
+import { toOperatorSharedSummary } from "./operator-shared-customer.presenter";
 
 function lastContact(record: OperatorLastContactRecord | null) {
   return record === null ? null : { writtenAt: instantText(record.writtenAt), channel: record.channel };
@@ -33,6 +34,7 @@ function task(record: OperatorTaskRecord): OperatorTask {
         customer: customer(record.workspaceId, record.customer),
         registeredAt: instantText(record.registeredAt),
         sameNumberCustomerCount: record.sameNumberCustomerCount,
+        ...(record.shared === undefined ? {} : { shared: toOperatorSharedSummary(record.shared) }),
       };
     case "expiring":
     case "expired":

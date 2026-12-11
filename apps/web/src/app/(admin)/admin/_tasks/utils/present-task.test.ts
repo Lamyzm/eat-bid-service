@@ -42,6 +42,52 @@ describe('할 일 줄의 말', () => {
     });
   });
 
+  test('새 고객 내용은 같은 사업자번호 뒤에 함께 넣은 고객을 잇고, 대상이 셀 수 없으면 지역을 정하라고 쓴다', () => {
+    const base = { kind: 'new-customer' as const, customer, registeredAt: '2026-12-09T23:00:00Z' };
+    const top = {
+      customer: {
+        workspaceId: '5',
+        name: { kind: 'operator' as const, text: '오뚜기' },
+        standing: 'active' as const
+      },
+      registeredBusinessId: '51',
+      businessNumber: '1248100998',
+      label: null,
+      sharedCount: 41,
+      ownAttemptCount: 212,
+      counterpartAttemptCount: 60,
+      ownBasis: 'bids' as const,
+      counterpartBasis: 'bids' as const,
+      lastSharedOn: '2026-12-08'
+    };
+    expect(
+      taskRow(
+        {
+          ...base,
+          sameNumberCustomerCount: 1,
+          shared: { state: 'counted', top, otherCount: 1, uncountableCount: 0 }
+        },
+        today
+      ).content
+    ).toBe(
+      '같은 사업자번호 다른 고객 1곳 · 오뚜기(이용 중) 투찰 60건 중 41건(68%)을 이 고객과 함께 넣음 · 다른 고객 1곳'
+    );
+    expect(
+      taskRow({ ...base, sameNumberCustomerCount: 0, shared: { state: 'uncountable' } }, today)
+        .content
+    ).toBe('넣을 지역을 정하면 볼 수 있어요');
+    expect(
+      taskRow(
+        {
+          ...base,
+          sameNumberCustomerCount: 0,
+          shared: { state: 'counted', top: null, otherCount: 0, uncountableCount: 0 }
+        },
+        today
+      ).content
+    ).toBe('–');
+  });
+
   test('만료일은 끝의 KST 날 하루 전이고, 남은 날이나 지난 날을 붙인다', () => {
     const row = taskRow({ kind: 'expiring', customer, endsAt: '2026-12-15T15:00:00Z' }, today);
     expect(row.date).toBe('만료 12-15 · 4일 남음');

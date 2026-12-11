@@ -31,7 +31,7 @@ DDL은 Drizzle이 권위다(AGENTS 10·19).
 - 머리: `할 일`과 계산 시각(`12-10 08:02 기준`). 새로 고침 단추는 두지 않는다(화면을 다시 열면 다시 읽는다).
 - 본문: 종류 묶음(README §5.1 표 순서). 모든 묶음이 같은 shadcn Table 44px 줄이다(카드 격자 없음). 휴대폰 390px에서는 카드.
 - 칸: `대상`(상호 먼저, 고객 번호 또는 `업체` 뒤) · `내용` · `마지막 연락`(`12-10 · 전화`, 없으면 `–`) · `날짜`(`등록 12-10 08:00`·`만료 12-15 · 4일 남음`·`다시 연락 12-08 · 2일 지남`처럼 무엇의 날짜인지 붙임). 줄 전체가 링크다.
-- 새 고객 줄의 `내용`: `같은 사업자번호 다른 고객 1곳` · 함께 넣은 고객 중 가장 많이 겹친 한 곳(`오뚜기축산 41건 · 오뚜기 투찰의 68%`)과 나머지 수(`외 1곳`). 대상 사업장이 셀 수 없을 때만 `지역 정해야 셀 수 있음`. 상대 쪽만 셀 수 없으면 셀 수 있는 상대로 쓰고 `셀 수 없음 N곳`을 덧붙인다(그 상대는 고객 화면 판에 이름과 함께).
+- 새 고객 줄의 `내용`: `같은 사업자번호 다른 고객 1곳` · 함께 넣은 고객 중 가장 많이 겹친 한 곳과 그 상태(`오뚜기축산(이용 중) 투찰 60건 중 41건(68%)을 이 고객과 함께 넣음`)와 나머지 고객 수(`다른 고객 1곳`). 대상 사업장이 셀 수 없을 때만 `넣을 지역을 정하면 볼 수 있어요`. 상대 쪽만 셀 수 없으면 셀 수 있는 상대로 쓰고 `넣을 지역을 정하지 않은 고객 N곳`을 덧붙인다(그 상대는 고객 화면 판에 이름과 함께). 나머지와 셀 수 없음은 사업장이 아니라 고객 수다 — 앞의 같은 사업자번호 고객 수와 단위를 맞춘다.
   사업장 업체에 `영업 안 함`이 켜져 있으면 `영업 안 함 · 사유`, 업체 연락 기록이 있으면 `영업 연락 3 · 마지막 12-03`을 앞에 둔다. 영업 때 내린 판단을 발급 자리에서 본다.
 - 묶음 머리 `새 고객 3`. 머리 수는 언제나 그 종류 전체 목록(`/admin?kind=`)을 여는 링크다. 묶음 줄은 50줄까지.
 - 빈 화면: `할 일 없음`. 읽기 실패: `ReadFailure`(shared/ui/empty-state).
@@ -90,7 +90,8 @@ DDL은 Drizzle이 권위다(AGENTS 10·19).
 | `setOperatorFirmDeclined` | PUT `operator/firms/{supplierPartyId}/declined` | declined(boolean), reason(켤 때 필수) | 지금 값 + 기록 |
 | `setOperatorFirmPhone` · `clearOperatorFirmPhone` | PUT · DELETE `operator/firms/{supplierPartyId}/phone` | phone(`phoneNumberInputSchema`, 고객 전화번호와 같은 계약) / 없음 | 지금 값 |
 | `listOperatorProspectFirms` | GET `operator/prospect-firms`(이미 있는 `searchOperatorFirms` GET `operator/firms?q=`와 겹치지 않게 따로) | 참가제한지역 code value id(없으면 `연락한 업체만` 필요), 거르기, q, 쪽 | §1.5 칸 |
-| `listOperatorSharedAttempts` | GET `operator/customers/{workspaceId}/businesses/{businessId}/shared-attempts?with={workspaceId}` | 대상 사업장, 상대 고객 | 지난 12달 함께 넣은 공고(개찰일·기관·공고 링크)와 그 계산이 투찰 기준인지 넣을 지역 기준인지 |
+| `listOperatorCustomerSharedCustomers` | GET `operator/customers/{workspaceId}/shared-customers` | 없음 | 고객의 살아 있는 사업장마다 공고 집합 기준(`bids`·`areas`·셀 수 없음)과 크기, 상대 사업장 줄(§3 함께 보이는 값, 함께 넣은 수 많은 순 최대 50)과 전체 수, 셀 수 없는 상대 수, 기간(KST 12개 달). `getOperatorCustomer`에 더하지 않은 것은 strict 응답에 key를 더하면 배포 사이 옛 web이 깨지기 때문이다(#707). 할 일 새 고객 줄 요약은 `listOperatorTasks`에 `include=shared`를 보낼 때만 싣는다 |
+| `listOperatorSharedAttempts` | GET `operator/customers/{workspaceId}/businesses/{businessId}/shared-attempts?with={workspaceId}` | 대상 사업장, 상대 고객 | 지난 12달 함께 넣은 공고(개찰일·기관·공고명·공고번호, 개찰 최근 순 최대 500)와 전체 수, 그 계산이 투찰 기준인지 넣을 지역 기준인지 |
 | `searchOperatorCustomers` | GET `operator/customer-search?q=` | q(2~40자) | 고객 후보 최대 10. 업체 후보는 `searchOperatorFirms`(운영자가 적은 전화번호도 찾게 넓힘). 업체 줄에 업체의 `우리 고객`(§3)과 그 상태를 붙인다(합치지 않음) |
 | (#553) `listOperatorFirmDirectory` | GET `operator/firm-directory` | 지역·거르기·쪽 | #553 열 + §1.5 칸. 이게 생기면 `listOperatorProspectFirms`를 대신한다 |
 
@@ -185,10 +186,10 @@ app.operator_firm_phone                -- 운영자가 적은 업체 전화번�
 - **공고 집합.** 사업장마다 지난 12달 공고 집합을 같은 규칙으로 만든다. 지난 12달은 업체 장부와 같은 창이다 — 이번 달을 포함한 KST 12개 달(11달 전 1일부터 `asOf`까지, 개찰 시각 기준). 업체 화면 장부도 이 창으로 연다.
   1. 업체가 하나로 정해졌고 그 업체의 투찰이 있으면: 업체 장부(`getOperatorFirmLedger`)와 같은 선택 — 활성 build `mart.org_round_summary`가 고른 개정본(격리·개찰 시각 없는 회차는 거기서 빠짐) 명단에 그 업체 투찰이 있는 시도.
      장부처럼 투찰 취소를 따로 거르지 않는다. 같은 업체 화면의 장부와 이 판이 다른 공고를 세지 않게 하려는 것이다.
-  2. 아니면(투찰 기록 없음·업체 못 찾음·업체 둘) 넣을 지역이 있으면: 같은 `org_round_summary` 시도 중 참가제한지역(`core.auction_revision_code_value` role `eligibility_area`)이 그 사업장에 저장된 넣을 지역 코드 중 하나와 정확히 같은 것(AGENTS 6). 고르기는 장부의 `ledgerRoundsCte` 거르기(활성 build·격리 제외·개찰 시각 있음)와 분석판 `matchedEligibilityAreaCte`의 코드 대조(코드 여럿·체계 검사)를 쓰고, 하한율로 거르지 않는다. `넣을 지역 기준`이다.
+  2. 아니면(투찰 기록 없음·업체 못 찾음·업체 둘) 넣을 지역이 있으면: 같은 `org_round_summary` 시도 중 참가제한지역(`core.auction_revision_code_value` role `eligibility_area`)이 그 사업장에 저장된 넣을 지역 코드 중 하나와 정확히 같은 것(AGENTS 6). 고르기는 장부의 `ledgerRoundsCte` 거르기(활성 build·격리 제외·개찰 시각 있음)와 분석판 `matchedEligibilityAreaCte`의 코드 대조(코드 여럿·체계 검사)를 쓰고, 하한율로 거르지 않는다. `넣을 지역 기준`이다. 창 안에 맞는 공고가 0건이어도 넣을 지역 기준이다(셌는데 없음).
   3. 둘 다 없으면 셀 수 없음.
 - **세는 고객**: 이용권이 살아 있는 고객, 마지막 기간이 끝난 지 14일 안인 고객(`환불` 해지로 끝난 고객 제외), 새 고객. 고객 화면에서는 대상 고객 자신을, 업체 화면·업체 목록에서는 그 업체의 `우리 고객` 전부를 뺀다. 사장님 쪽 계정도 같은 규칙으로 센다(두 계정이 한 집인지 판정할 근거가 데이터에 없다 — 운영자가 이름으로 알아본다).
-- **세는 쌍**: 대상 사업장과 세는 고객의 사업장. 둘이 같은 업체(`supplier_party_id` 같음)면 세지 않는다 — `같은 사업자번호 고객`으로 따로 보인다(ADR 0089 결정 5). 한 고객 안 사업장끼리는 세지 않는다.
+- **세는 쌍**: 대상 사업장과 세는 고객의 사업장. 둘이 같은 업체(`supplier_party_id` 같음, 또는 업체를 못 찾았어도 사업자번호 같음)면 세지 않는다 — `같은 사업자번호 고객`으로 따로 보인다(ADR 0089 결정 5). 한 고객 안 사업장끼리는 세지 않는다.
 - **수**: 두 공고 집합의 교집합 크기. 한쪽이라도 2를 썼으면 `넣을 지역 기준`을 붙인다. 한쪽이라도 3이면 셀 수 없음(0과 다른 값).
 - **함께 보이는 값**: 상대 고객 이름·상태, 교집합 수, 대상 쪽 집합 크기, 상대 쪽 집합 크기, 마지막으로 겹친 개찰일. 비율은 둘 다 보인다 — 이득을 잃는 쪽은 이미 돈을 내는 상대 고객이라 상대 쪽 비율이 판단의 주 재료다.
 - 모두 서버가 읽을 때 센다. 세는 고객이 `app` 이용권 상태라 mart에 미리 실으면 dataplane에 `app` 권한이 필요하고 이용권이 바뀌어도 다음 빌드까지 옛 값이 남는다.

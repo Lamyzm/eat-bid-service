@@ -1,9 +1,11 @@
 /**
  * @module 책임: 고객 한 명의 사업장마다 지금 값을 받는지 한 줄로 그린다 — 상호·사업자번호·eaT 업체·지금 상태·이번 달 넣은 공고와 `이 업체
  * 값 보기`·`성적 보기`(admin-area §6.4). 업체가 하나로 대조된 줄에만 링크가 있다. 같은 번호인 다른 고객과 그 조치는 상태 아래 따로 둔다(#473).
+ * 줄마다 아래에 그 사업장과 같은 공고에 함께 넣은 고객을 잇는다(#707).
  */
 import type { Temporal } from '@eatbid/domain';
 import Link from 'next/link';
+import { Fragment } from 'react';
 
 import type { OperatorCustomerBusiness } from '@/api/operator';
 import { buildFirmBrowseRoute, buildFirmReviewRoute } from '@/routing/admin';
@@ -17,9 +19,11 @@ import {
 } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { kstDateOfText } from '@/app/(admin)/admin/customers/_utils/pass-dates';
 
+import { SharedCustomerRow } from '@/app/(admin)/admin/customers/[workspaceId]/_shared-customers/components/shared-customer-row';
 import { SameNumberCell } from './same-number-cell';
 
 const HEAD = 'px-3 text-label font-medium text-ink-3';
+const COLUMN_COUNT = 6;
 
 function supplierText(business: OperatorCustomerBusiness): string {
   if (business.status === 'conflict') return 'eaT 업체가 둘';
@@ -71,51 +75,64 @@ export function BusinessTable({
               const status = businessStatusLabel(business.status);
               const label = business.label ?? '상호 모름';
               return (
-                <TableRow key={business.registeredBusinessId} className='h-14 border-line'>
-                  <TableCell className='px-3'>
-                    <b>{label}</b>
-                    <span className='block text-label text-ink-3 tabular-nums'>
-                      {dateText(kstDateOfText(business.registeredAt), today)} 등록
-                    </span>
-                  </TableCell>
-                  <TableCell className='px-3 text-ink-2 tabular-nums'>
-                    {businessNumberText(business.businessNumber)}
-                  </TableCell>
-                  <TableCell className='px-3'>{supplierText(business)}</TableCell>
-                  <TableCell className='px-3'>
-                    <span className='flex flex-col items-start gap-1'>
-                      <ToneTag tone={status.tone}>{status.text}</ToneTag>
-                      <SameNumberCell
-                        workspaceId={workspaceId}
-                        registeredBusinessId={business.registeredBusinessId}
-                        businessLabel={label}
-                        headingId='business-title'
-                        sameNumberWorkspaceIds={business.sameNumberWorkspaceIds}
-                      />
-                    </span>
-                  </TableCell>
-                  <TableCell className='px-3 text-right tabular-nums'>
-                    {business.monthBidCount}
-                  </TableCell>
-                  <TableCell className='px-3'>
-                    {business.supplierPartyId === null || business.status === 'conflict' ? null : (
-                      <div className='flex gap-x-4'>
-                        <Link
-                          href={buildFirmBrowseRoute(business.supplierPartyId)}
-                          className='inline-flex h-10 items-center text-label font-semibold whitespace-nowrap text-brand-strong hover:underline'
-                        >
-                          이 업체 값 보기<span className='sr-only'> {label}</span>
-                        </Link>
-                        <Link
-                          href={buildFirmReviewRoute(business.supplierPartyId)}
-                          className='inline-flex h-10 items-center text-label font-semibold whitespace-nowrap text-brand-strong hover:underline'
-                        >
-                          성적 보기<span className='sr-only'> {label}</span>
-                        </Link>
-                      </div>
-                    )}
-                  </TableCell>
-                </TableRow>
+                <Fragment key={business.registeredBusinessId}>
+                  <TableRow className='h-14 border-0'>
+                    <TableCell className='px-3'>
+                      <b>{label}</b>
+                      <span className='block text-label text-ink-3 tabular-nums'>
+                        {dateText(kstDateOfText(business.registeredAt), today)} 등록
+                      </span>
+                    </TableCell>
+                    <TableCell className='px-3 text-ink-2 tabular-nums'>
+                      {businessNumberText(business.businessNumber)}
+                    </TableCell>
+                    <TableCell className='px-3'>{supplierText(business)}</TableCell>
+                    <TableCell className='px-3'>
+                      <span className='flex flex-col items-start gap-1'>
+                        <ToneTag tone={status.tone}>{status.text}</ToneTag>
+                        <SameNumberCell
+                          workspaceId={workspaceId}
+                          registeredBusinessId={business.registeredBusinessId}
+                          businessLabel={label}
+                          headingId='business-title'
+                          sameNumberWorkspaceIds={business.sameNumberWorkspaceIds}
+                        />
+                      </span>
+                    </TableCell>
+                    <TableCell className='px-3 text-right tabular-nums'>
+                      {business.monthBidCount}
+                    </TableCell>
+                    <TableCell className='px-3'>
+                      {business.supplierPartyId === null ||
+                      business.status === 'conflict' ? null : (
+                        <div className='flex gap-x-4'>
+                          <Link
+                            href={buildFirmBrowseRoute(business.supplierPartyId)}
+                            className='inline-flex h-10 items-center text-label font-semibold whitespace-nowrap text-brand-strong hover:underline'
+                          >
+                            이 업체 값 보기<span className='sr-only'> {label}</span>
+                          </Link>
+                          <Link
+                            href={buildFirmReviewRoute(business.supplierPartyId)}
+                            className='inline-flex h-10 items-center text-label font-semibold whitespace-nowrap text-brand-strong hover:underline'
+                          >
+                            성적 보기<span className='sr-only'> {label}</span>
+                          </Link>
+                        </div>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                  <SharedCustomerRow
+                    workspaceId={workspaceId}
+                    registeredBusinessId={business.registeredBusinessId}
+                    // 함께 넣은 고객 문장에서는 이 이름이 주어다. 상호를 모르면 `상호 모름 공고 16건`이 `상호를 모르는 공고`로 읽혀
+                    // 값 자리 말(`상호 모름`) 대신 `이 사업장`을 쓴다.
+                    businessName={business.label ?? '이 사업장'}
+                    businessTitle={business.label ?? businessNumberText(business.businessNumber)}
+                    columnCount={COLUMN_COUNT}
+                    today={today.toString()}
+                  />
+                </Fragment>
               );
             })}
           </TableBody>

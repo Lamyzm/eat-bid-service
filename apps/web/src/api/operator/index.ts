@@ -92,6 +92,15 @@ export type {
   OperatorFirmSearchV1Response,
   OperatorRecentFirm,
   OperatorRecentFirmsV1Response,
+  OperatorCustomerSharedCustomersV1Response,
+  OperatorSharedAttempt,
+  OperatorSharedAttemptsV1Response,
+  OperatorSharedBasis,
+  OperatorSharedBusiness,
+  OperatorSharedCounterpart,
+  OperatorSharedStanding,
+  OperatorSharedSummary,
+  OperatorSharedUncountable,
   OperatorTask,
   OperatorTaskCustomer,
   OperatorTaskFirm,
@@ -127,6 +136,7 @@ export type {
   OperatorCustomerRead
 } from './customers';
 export type { OperatorFirmLedgerRead } from './firm-ledger';
+export type { OperatorSharedAttemptsRead, OperatorSharedCustomersRead } from './shared-customers';
 export type { OperatorTaskListInput, OperatorTaskListRead } from './tasks';
 export type { AddOperatorNoteResult, OperatorNoteBoardRead } from './notes';
 export type { CollectionBoardRead, CollectionSourceRead } from './collection-monitor';

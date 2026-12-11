@@ -1,4 +1,7 @@
-/** @module 책임: 운영 할 일 operation을 계약으로 검증하고 transport 독립으로 읽는다(#701). 권한 없음은 화면이 할 말이 정해진 갈래다. */
+/**
+ * @module 책임: 운영 할 일 operation을 계약으로 검증하고 transport 독립으로 읽는다(#701). 권한 없음은 화면이 할 말이 정해진 갈래다. 새 고객 줄의
+ * 함께 넣은 고객 요약은 이 web이 읽을 줄 알므로 늘 청한다(`include=shared`, #707).
+ */
 import {
   operatorTaskV1Operations,
   type OperatorTaskKind,
@@ -30,7 +33,9 @@ export async function listOperatorTasksWith(
         operation,
         path: undefined,
         query: operation.querySchema.parse(
-          input.kind === null ? { page: input.page } : { kind: input.kind, page: input.page }
+          input.kind === null
+            ? { page: input.page, include: 'shared' }
+            : { kind: input.kind, page: input.page, include: 'shared' }
         ),
         signal: input.signal
       })

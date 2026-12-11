@@ -1,5 +1,5 @@
 /**
- * @module 책임: 할 일 줄 하나를 표의 네 칸(대상·내용·마지막 연락·날짜)과 갈 곳으로 옮긴다(admin-ia README §5.1, spec §1.2, #701).
+ * @module 책임: 할 일 줄 하나를 표의 네 칸(대상·내용·마지막 연락·날짜)과 갈 곳으로 옮긴다(admin-ia README §5.1, spec §1.2, #701·#707).
  *
  * 날은 서버가 답한 `today`(KST)로 잰다. 화면이 시계를 읽으면 같은 응답이 자정 근처에서 `오늘`과 `1일 지남`으로 갈린다.
  */
@@ -21,6 +21,8 @@ import {
   type FirmBrowseRoute
 } from '@/routing/admin';
 import { businessNumberDisplay } from '@/shared/lib/business-number-display';
+
+import { sharedSummaryText } from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
 
 const KST = 'Asia/Seoul';
 
@@ -199,16 +201,24 @@ function customerRow(
   };
 }
 
+/** 새 고객 줄 `내용`이다. 같은 사업자번호 고객 수 뒤에 함께 넣은 고객을 잇는다. 서버가 요약을 싣지 않았으면(옛 서버) 앞 조각만이다. */
+function newCustomerContent(task: Extract<OperatorTask, { kind: 'new-customer' }>): string {
+  const parts = [
+    task.sameNumberCustomerCount > 0
+      ? `같은 사업자번호 다른 고객 ${task.sameNumberCustomerCount}곳`
+      : null,
+    task.shared === undefined ? null : sharedSummaryText(task.shared)
+  ].filter((part): part is string => part !== null);
+  return parts.length === 0 ? '–' : parts.join(' · ');
+}
+
 export function taskRow(task: OperatorTask, today: Temporal.PlainDate): TaskRow {
   switch (task.kind) {
     case 'new-customer':
       return {
         key: `new-${task.customer.workspaceId}`,
         ...customerRow(task.customer, today),
-        content:
-          task.sameNumberCustomerCount > 0
-            ? `같은 사업자번호 다른 고객 ${task.sameNumberCustomerCount}곳`
-            : '–',
+        content: newCustomerContent(task),
         date: `등록 ${momentText(task.registeredAt, today)}`,
         overdue: false,
         href: buildCustomerRoute(task.customer.workspaceId)
