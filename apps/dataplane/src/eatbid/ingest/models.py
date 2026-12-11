@@ -55,6 +55,8 @@ class PlannedRequestUnit:
     endpoint: str
     params: Mapping[str, str]
     request_params_hash: str
+    # 이 요청을 계획한 run의 모드다. capture가 감시 모드의 404를 공고 단위로 둘지 정할 때 이 사실 하나만 본다(ADR 0115).
+    run_mode: str = ""
 
     def __post_init__(self) -> None:
         CaptureRequest(

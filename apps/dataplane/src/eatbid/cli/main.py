@@ -25,6 +25,7 @@ from eatbid.failures.categories import (
     failure_category_for_error,
 )
 from eatbid.failures.report import render_failure
+from eatbid.ingest.postgres_watch import WatchTick
 from eatbid.ingest.release_models import FailedSourceRelease
 from eatbid.learned_pick.results import LearnedPickValuesResult, ModelImportResult
 from eatbid.learned_pick.train_result import LearnedPickTrainResult
@@ -86,6 +87,9 @@ class CliApplication(Protocol):
     def learned_pick_train(self, args: argparse.Namespace) -> object: ...
     def value_check_replay(self, args: argparse.Namespace) -> object: ...
     def value_check_model_archive(self, args: argparse.Namespace) -> object: ...
+    def watch_tick(self, args: argparse.Namespace) -> object: ...
+    def watch_close(self, args: argparse.Namespace) -> object: ...
+    def watch_pause(self, args: argparse.Namespace) -> object: ...
 
 
 CommandHandler = Callable[
@@ -129,6 +133,30 @@ def _chunk_handler(command_name: str, method_name: str) -> CommandHandler:
         return outcome.exit_code
 
     return run
+
+
+def _watch_tick_handler(
+    args: argparse.Namespace,
+    application: CliApplication,
+    settings: ApplicationSettings | None,
+) -> int:
+    """감시 회차는 단계 실패를 `failed` 줄로 남기고 돌아온다. 그 범주가 곧 exit code다 — 0으로 끝나면 Argo가 실패를 모른다."""
+    tick = application.run_command("watch_tick", args)
+    if not isinstance(tick, WatchTick):
+        raise TypeError("watch-tick returned an invalid result")
+    _emit(
+        {
+            "outcome": tick.outcome,
+            "new_count": tick.new_count,
+            "source_calls": tick.source_calls,
+            "failure_category": tick.failure_category or "",
+            "duration_seconds": int((tick.ended_at - tick.started_at).total_seconds()),
+        },
+        args,
+    )
+    if tick.failure_category is None:
+        return 0
+    return EXIT_CODE_BY_CATEGORY.get(tick.failure_category, CONFIGURATION_EXIT_CODE)
 
 
 def _emit(payload: Mapping[str, object], args: argparse.Namespace) -> None:
@@ -223,6 +251,10 @@ def _machine_result(method_name: str, result: object) -> dict[str, object] | Non
         if not isinstance(result, ModelArchiveResult):
             raise TypeError("value-check-model-archive returned an invalid result")
         return result.to_document()
+    if method_name in {"watch_close", "watch_pause"}:
+        if not isinstance(result, dict):
+            raise TypeError(f"{method_name} returned an invalid result")
+        return result
     if method_name == "capture_reference":
         if not isinstance(result, ReferenceCaptureResult):
             raise TypeError("capture-reference returned an invalid result")
@@ -378,10 +410,22 @@ COMMAND_METHODS: Mapping[str, str] = {
     "value-check-replay": "value_check_replay",
     # 운영자 entrypoint다. 이미지에 실린 연구 달별 K2 모형을 활성화하지 않는 모형 build로 보관한다(ADR 0090 결정 6).
     "value-check-model-archive": "value_check_model_archive",
+    # 예약 entrypoint다. 감시 줄 회차 하나 — 정시 수집과 같은 단계를 한 파드에서 잇는다(ADR 0115 결정 3).
+    "watch-tick": "watch_tick",
+    # 감시 Workflow의 onExit만 부른다. 실패·상한 초과로 끝난 회차의 열린 run과 release를 닫는다.
+    "watch-close": "watch_close",
+    # 운영자 entrypoint다. 감시 줄 멈춤(2시간 이내)·풀기·보류 뒤 사람 확인을 쓰는 유일한 길이다.
+    "watch-pause": "watch_pause",
 }
 
 COMMAND_HANDLERS: Mapping[str, CommandHandler] = {
-    name: (_chunk_handler(name, method) if name in CHUNK_COMMANDS else _handler(method))
+    name: (
+        _chunk_handler(name, method)
+        if name in CHUNK_COMMANDS
+        else _watch_tick_handler
+        if name == "watch-tick"
+        else _handler(method)
+    )
     for name, method in COMMAND_METHODS.items()
 }
 

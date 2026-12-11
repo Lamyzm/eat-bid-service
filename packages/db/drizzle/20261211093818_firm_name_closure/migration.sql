@@ -14,5 +14,5 @@ CREATE TABLE "app"."firm_name_closure" (
 	CONSTRAINT "firm_name_closure_reason_present" CHECK (length(btrim("reason")) between 1 and 500)
 );
 --> statement-breakpoint
-CREATE INDEX "firm_name_closure_party_occurred_idx" ON "app"."firm_name_closure" ("supplier_party_id","occurred_at" DESC NULLS LAST,"firm_name_closure_id" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "firm_name_closure_party_latest_idx" ON "app"."firm_name_closure" ("supplier_party_id","firm_name_closure_id" DESC NULLS LAST);--> statement-breakpoint
 ALTER TABLE "app"."firm_name_closure" ADD CONSTRAINT "firm_name_closure_actor_fkey" FOREIGN KEY ("actor_principal_id") REFERENCES "app"."principal"("principal_id");

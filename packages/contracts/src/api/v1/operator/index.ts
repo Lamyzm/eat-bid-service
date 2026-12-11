@@ -4,6 +4,8 @@ export * from "./account-pass.resource";
 export * from "./customer.operations";
 export * from "./customer.resource";
 export * from "./customer-change.resource";
+export * from "./operator-note.operations";
+export * from "./operator-note.resource";
 export * from "./business-area.operations";
 export * from "./business-area.resource";
 export * from "./firm.operations";

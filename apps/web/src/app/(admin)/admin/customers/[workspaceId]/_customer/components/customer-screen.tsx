@@ -1,6 +1,6 @@
 /**
- * @module 책임: 고객 한 명 화면을 조립한다 — 머리(이름·고객 번호·가입 시각·로그인 메일), 왼쪽은 이용권 판·사업장·넣을 지역·변경 이력,
- * 오른쪽은 이 고객 요약과 새 고객 줄(admin-area §5·§6). 좁은 폭에서는 머리 → 이용권 → 사업장 → 넣을 지역 → 변경 이력 순서로 한 칸에 쌓는다.
+ * @module 책임: 고객 한 명 화면을 조립한다 — 머리(이름·고객 번호·가입 시각·로그인 메일), 왼쪽은 이용권 판·사업장·넣을 지역·연락 기록·변경 이력,
+ * 오른쪽은 이 고객 요약(마지막 연락·다시 연락할 날 포함)과 새 고객 줄(admin-area §5·§6, #695). 좁은 폭에서는 왼쪽 순서대로 한 칸에 쌓는다.
  */
 import { Temporal } from '@eatbid/domain';
 import Link from 'next/link';
@@ -9,6 +9,8 @@ import type { OperatorAccountPass, OperatorCustomerV1Response } from '@/api/oper
 import { Icons } from '@/shared/ui/icons';
 import { PageFrame } from '@/shared/ui/page-frame';
 
+import { ContactSummary } from '@/app/(admin)/admin/customers/[workspaceId]/_notes/components/contact-summary';
+import { NoteBoard } from '@/app/(admin)/admin/customers/[workspaceId]/_notes/components/note-board';
 import { BusinessAreaPanel } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/components/business-area-panel';
 import { kstDateOf } from '@/app/(admin)/admin/customers/_utils/pass-dates';
 import {
@@ -74,6 +76,7 @@ export function CustomerScreen({ customer, board, contactPhone }: CustomerScreen
             today={today}
           />
           <BusinessAreaPanel workspaceId={customer.workspaceId} businesses={customer.businesses} />
+          <NoteBoard workspaceId={customer.workspaceId} />
           <HistoryTable workspaceId={customer.workspaceId} board={board} />
         </div>
         <aside
@@ -90,6 +93,7 @@ export function CustomerScreen({ customer, board, contactPhone }: CustomerScreen
             <dd className='text-right tabular-nums'>{counted === 0 ? '없음' : `${counted}줄`}</dd>
             <dt className='text-ink-3'>사업장</dt>
             <dd className='text-right tabular-nums'>{customer.businesses.length}</dd>
+            <ContactSummary workspaceId={customer.workspaceId} />
           </dl>
           {customer.members.length === 0 ? null : (
             <>

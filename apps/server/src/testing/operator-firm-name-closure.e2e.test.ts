@@ -33,8 +33,7 @@ const now = Temporal.Instant.from("2026-12-11T01:00:00Z");
 function store(result: FirmNameClosureRecordResult, seen: FirmNameClosureChange[] = []): FirmNameClosureReader & FirmNameClosureStore {
   return {
     closedAmong: async () => new Set(),
-    isClosed: async () => false,
-    record: async (change) => { seen.push(change); return result; },
+      record: async (change) => { seen.push(change); return result; },
   };
 }
 

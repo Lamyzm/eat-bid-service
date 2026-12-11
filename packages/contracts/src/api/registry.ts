@@ -22,6 +22,7 @@ import { myReadinessV1OperationRegistry } from "./v1/me/readiness.operations";
 import { operatorContactSettingV1OperationRegistry } from "./v1/operator/contact-setting.operations";
 import { operatorAccountPassV1OperationRegistry } from "./v1/operator/account-pass.operations";
 import { operatorCustomerV1OperationRegistry } from "./v1/operator/customer.operations";
+import { operatorNoteV1OperationRegistry } from "./v1/operator/operator-note.operations";
 import { operatorBusinessAreaV1OperationRegistry } from "./v1/operator/business-area.operations";
 import { operatorFirmV1OperationRegistry } from "./v1/operator/firm.operations";
 import { operatorFirmNameClosureV1OperationRegistry } from "./v1/operator/firm-name-closure.operations";
@@ -87,6 +88,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...operatorAccountPassV1OperationRegistry,
   // 운영자가 고객(계정)을 찾고 한 명을 열어 이름을 붙인다(admin-area §6·§7, #384).
   ...operatorCustomerV1OperationRegistry,
+  // 운영자가 고객·업체에 남기는 연락 기록과 다시 연락할 날이다(ADR 0094 결정 2·3, #695).
+  ...operatorNoteV1OperationRegistry,
   // 운영자가 투찰 기록 없는 사업장의 넣을 공고 지역을 정하고, 지역 모르는 사업장을 할 일로 본다(#482).
   ...operatorBusinessAreaV1OperationRegistry,
   // 영업 상담 중인 업체를 한 곳씩 넣어 재생 성적을 보는 확인 대상이다(ADR 0090 결정 8).

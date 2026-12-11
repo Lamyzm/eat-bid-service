@@ -52,7 +52,9 @@ function mergedRows(
     ...events.map((event, index): HistoryRow => ({ kind: 'pass', event, index })),
     ...changes.map((change): HistoryRow => ({ kind: 'account', change }))
   ];
-  return rows.toSorted((left, right) => Temporal.Instant.compare(occurredAt(right), occurredAt(left)));
+  return rows.toSorted((left, right) =>
+    Temporal.Instant.compare(occurredAt(right), occurredAt(left))
+  );
 }
 
 function rowKey(row: HistoryRow): string {

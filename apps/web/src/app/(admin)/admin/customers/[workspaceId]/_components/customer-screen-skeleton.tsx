@@ -4,7 +4,12 @@ import { Skeleton } from '@/shared/ui/skeleton';
 
 export function CustomerScreenSkeleton() {
   return (
-    <PageFrame width='wide' labelledBy='customer-title-loading' slot='admin-customer' className='gap-4 pt-5'>
+    <PageFrame
+      width='wide'
+      labelledBy='customer-title-loading'
+      slot='admin-customer'
+      className='gap-4 pt-5'
+    >
       <div className='grid gap-2'>
         <h1 id='customer-title-loading' className='sr-only'>
           고객

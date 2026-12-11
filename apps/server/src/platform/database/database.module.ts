@@ -37,6 +37,8 @@ import type { OperatorCustomerReader } from "../../modules/account/application/o
 import { DrizzleOperatorCustomerReader } from "../../modules/account/infrastructure/drizzle/drizzle-operator-customer-reader";
 import type { OperatorCustomerChangeStore } from "../../modules/account/application/operator-customer-changes";
 import { DrizzleOperatorCustomerChangeStore } from "../../modules/account/infrastructure/drizzle/drizzle-operator-customer-change-store";
+import type { OperatorNoteStore } from "../../modules/account/application/operator-notes";
+import { DrizzleOperatorNoteStore } from "../../modules/account/infrastructure/drizzle/drizzle-operator-note-store";
 import type { OperatorRecentFirmStore } from "../../modules/procurement/application/operator-recent-firm-store";
 import type { FirmNameClosureReader } from "../../modules/procurement/application/firm-name-disclosure";
 import type { FirmNameClosureStore } from "../../modules/procurement/application/firm-name-closure-store";
@@ -138,6 +140,7 @@ import {
   BUSINESS_AREA_READER,
   OPERATOR_CUSTOMER_READER,
   OPERATOR_CUSTOMER_CHANGE_STORE,
+  OPERATOR_NOTE_STORE,
   OPERATOR_RECENT_FIRM_STORE,
   FIRM_NAME_CLOSURE_STORE,
   LEARNED_PICK_READER,
@@ -181,6 +184,7 @@ export interface DatabaseModuleOverrides {
   readonly businessAreaReader?: BusinessAreaReader;
   readonly operatorCustomerReader?: OperatorCustomerReader;
   readonly operatorCustomerChangeStore?: OperatorCustomerChangeStore;
+  readonly operatorNoteStore?: OperatorNoteStore;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
   readonly firmNameClosureStore?: FirmNameClosureReader & FirmNameClosureStore;
   readonly businessEatObservationStore?: BusinessEatObservationStore;
@@ -426,6 +430,12 @@ export class DatabaseModule {
           overrides.operatorCustomerChangeStore ?? new DrizzleOperatorCustomerChangeStore(connection.database),
       },
       {
+        provide: OPERATOR_NOTE_STORE,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): OperatorNoteStore =>
+          overrides.operatorNoteStore ?? new DrizzleOperatorNoteStore(connection.database),
+      },
+      {
         provide: OPERATOR_FIRM_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): OperatorFirmReader =>
@@ -519,6 +529,7 @@ export class DatabaseModule {
         BUSINESS_AREA_READER,
         OPERATOR_CUSTOMER_READER,
         OPERATOR_CUSTOMER_CHANGE_STORE,
+        OPERATOR_NOTE_STORE,
         OPERATOR_RECENT_FIRM_STORE,
         FIRM_NAME_CLOSURE_STORE,
         BUSINESS_EAT_OBSERVATION_STORE,

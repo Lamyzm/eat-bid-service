@@ -16,8 +16,10 @@ export interface FirmNameClosureDatabase {
   transaction<A>(work: (transaction: FirmNameClosureDatabase) => Promise<A>): Promise<A>;
 }
 
+// 배열이 아닌 결과를 빈 줄로 읽으면 "닫힌 업체 없음"이 되어 이름을 내보내는 쪽으로 실패한다. driver 꼴이 바뀌면 판정을 멈춘다.
 function rows<Row>(result: unknown): readonly Row[] {
-  return Array.isArray(result) ? result as Row[] : [];
+  if (!Array.isArray(result)) throw new Error("Unexpected firm name closure query result shape");
+  return result as Row[];
 }
 
 function partyArray(ids: readonly bigint[]): SQL {
@@ -29,7 +31,7 @@ export class DrizzleFirmNameClosureStore implements FirmNameClosureReader, FirmN
 
   async closedAmong(supplierPartyIds: readonly bigint[]): Promise<ReadonlySet<bigint>> {
     if (supplierPartyIds.length === 0) return new Set();
-    // 업체마다 가장 나중 줄 하나를 색인(supplier_party_id, occurred_at desc, id desc)으로 집는다. 같은 시각 두 줄은 나중 id가 이긴다.
+    // 업체마다 가장 나중에 쓴 줄 하나를 색인(supplier_party_id, id desc)으로 집는다.
     const result = await this.database.execute(sql`
       select latest.supplier_party_id::text as supplier_party_id
         from unnest(${partyArray(supplierPartyIds)}) as asked(supplier_party_id)
@@ -37,7 +39,7 @@ export class DrizzleFirmNameClosureStore implements FirmNameClosureReader, FirmN
           select closure.supplier_party_id, closure.kind
             from app.firm_name_closure closure
            where closure.supplier_party_id = asked.supplier_party_id
-           order by closure.occurred_at desc, closure.firm_name_closure_id desc
+           order by closure.firm_name_closure_id desc
            limit 1
         ) latest
        where latest.kind = 'closed'`);
@@ -61,7 +63,7 @@ export class DrizzleFirmNameClosureStore implements FirmNameClosureReader, FirmN
         select closure.kind
           from app.firm_name_closure closure
          where closure.supplier_party_id = ${change.supplierPartyId}
-         order by closure.occurred_at desc, closure.firm_name_closure_id desc
+         order by closure.firm_name_closure_id desc
          limit 1`))[0]?.kind ?? "reopened";
       if (latest === change.kind) return { kind: "unchanged" };
       await transaction.execute(sql`
@@ -74,10 +76,6 @@ export class DrizzleFirmNameClosureStore implements FirmNameClosureReader, FirmN
         )`);
       return { kind: "recorded" };
     });
-  }
-
-  async isClosed(supplierPartyId: bigint): Promise<boolean> {
-    return (await this.closedAmong([supplierPartyId])).has(supplierPartyId);
   }
 }
 

@@ -25,6 +25,8 @@ class ObservationForNormalization:
     planned_request_params: Mapping[str, str]
     content_sha256: str
     object_key: str
+    # 원천이 준 HTTP 상태다. 감시 모드가 run을 실패시키지 않고 남긴 404만 정규화까지 온다(ADR 0115 결정 3).
+    http_status: int = 200
 
 
 @dataclass(frozen=True, slots=True)

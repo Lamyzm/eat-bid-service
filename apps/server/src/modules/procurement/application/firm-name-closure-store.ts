@@ -28,5 +28,4 @@ export type FirmNameClosureRecordResult = { readonly kind: "recorded" | "unchang
 
 export interface FirmNameClosureStore {
   record(change: FirmNameClosureChange): Promise<FirmNameClosureRecordResult>;
-  isClosed(supplierPartyId: bigint): Promise<boolean>;
 }

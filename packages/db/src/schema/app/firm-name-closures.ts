@@ -35,12 +35,9 @@ export const firmNameClosure = appSchema.table(
       columns: [table.actorPrincipalId],
       foreignColumns: [principal.principalId],
     }),
-    // 응답마다 "이 업체들 가운데 지금 닫힌 것"을 업체별 가장 나중 줄로 묻는다.
-    index("firm_name_closure_party_occurred_idx").on(
-      table.supplierPartyId,
-      table.occurredAt.desc(),
-      table.firmNameClosureId.desc(),
-    ),
+    // 응답마다 "이 업체들 가운데 지금 닫힌 것"을 업체별 가장 나중 줄로 묻는다. 나중은 쓴 순서(id)다 — 서버가 찍은 시각은 잠금을
+    // 잡기 전이라 동시 처리 둘의 시각 순서가 쓴 순서와 어긋날 수 있다.
+    index("firm_name_closure_party_latest_idx").on(table.supplierPartyId, table.firmNameClosureId.desc()),
     check("firm_name_closure_kind_known", sql`${table.kind} in ('closed', 'reopened')`),
     // 닫을 때만 본인 확인을 거친다. 되돌리기는 운영자 정정이라 확인 방법이 없다.
     check(

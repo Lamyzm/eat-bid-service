@@ -15,8 +15,7 @@ function storeAnswering(result: FirmNameClosureRecordResult | Error, seen: FirmN
       if (result instanceof Error) throw result;
       return result;
     },
-    isClosed: async () => false,
-  };
+    };
 }
 
 describe("운영자의 업체 이름 닫기·되돌리기", () => {

@@ -45,6 +45,13 @@ dataplane이 `app`을 읽는 곳은 셋이다. `app`에는 쓰지 않는다.
 바뀌어도 관측은 그대로다. 감시 평가기가 이 행으로 판정하고, 운영자 관제 화면은 같은 행을 읽어 보여 줄 뿐 다시 판정하지 않는다.
 `last_success_at`·연속 실패 수처럼 `ingest.run`에서 셀 수 있는 값은 저장하지 않는다.
 
+감시 줄(ADR 0115 결정 3)의 운영 상태는 표 셋이 소유한다(#806). `ingest.watch_tick`은 감시 회차마다 결과(`no-new`·`published`·
+`held`·`paused`·`failed`) 한 줄이다 — run 상태를 늘리지 않으므로 eaT를 부르지 않은 보류·멈춤 회차는 run 없이 이 줄만 남는다.
+`ingest.watch_control`은 줄마다 한 줄인 운영 스위치(2시간 상한 멈춤, 보류 뒤 물러서기, 사람 확인)이며 기대가 읽는 수집 줄 기준
+`collection_source`(마이그레이션으로만 바뀜)와 수명주기가 달라 따로 둔다. `ingest.attempt_watch_call`은 원천 키마다 감시 회차가
+공고 단위(404, 레코드 범위 격리)로 실패한 수로, 세 번이면 감시 줄이 그 공고를 놓고 정시 수집에 맡긴다. 감시 줄의 `new`는 저장하지
+않고 활성 발행·제외 원장·이 수에서 매 회차 판정한다.
+
 공고마다 "우리 목록에서 처음 본 회차·시각"은 `ingest.attempt_first_seen`이 소유한다([ADR 0115](../adr/0115-auction-event-drives-collection-and-values.md) 결정 2, #634).
 목록 원문은 R2에만 있어 DB에서 다시 만들 수 없으므로, 실시간 모드(`poll-open`·`poll-results`·`daily-reconcile`)의 discover가 목록을 다
 읽고 닫힌 순간 원천 키(`source_system`, `external_bid_id`)마다 한 번만 적는다. 백필은 적지 않는다. 직전 회차와 그 회차의 창 안에
@@ -513,6 +520,17 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   출처가 아니라 운영자 점검 화면이라, 장부에 남기면 요청자 워크스페이스가 받지 않은 다른 업체의 값이 받은 값처럼 남는다(ADR 0071
   결정 3·9의 보완).
 
+#### 업체 이름 닫힘 (`app.firm_name_closure`)
+
+업체가 정정을 요청해 운영자가 그 업체 이름을 고객 응답에서 내리거나 다시 보이게 한 기록이다(ADR 0099 결정 7, #681).
+
+- **한 줄은 (업체 `supplier_party_id`, `closed`·`reopened`, 확인 방법, 사유, 처리한 운영자, 시각)이다.** 덧붙이기만 하고, 업체의
+  지금 상태는 가장 나중에 쓴 줄(id 순서)이다. 되돌리기도 새 줄이라 언제 누가 왜 닫고 열었는지가 남는다.
+- **core·mart의 사실은 지우지 않는다.** 이름을 가리는 일은 고객 응답 직전, 캐시 밖의 공개 판정이 한다. 운영자 응답은 닫힌 업체도 본다.
+- **닫기만 확인 방법을 남긴다**(check). 사업자등록증 사본은 대표자 개인정보라 받지도 보관하지도 않는다.
+- 업체 번호는 `core.supplier_party`를 가리키지만 FK를 걸지 않는다. 운영자 최근 본 업체와 같은 이유다. 업체 존재는 쓰는 transaction이
+  확인하고, 같은 업체의 동시 처리는 업체 단위 advisory lock으로 줄 세운다.
+
 #### 운영자 연락처·고객 전화번호 (`app.operator_contact_setting`, `app.workspace_contact_phone`)
 
 고객 화면의 `입금 확인 전`·만료·`연장 문의` 자리에 보일 운영자 전화번호와 입금 계좌, 그리고 계정마다 남긴 고객 전화번호다
@@ -525,6 +543,20 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **고객 전화번호는 워크스페이스마다 많아야 한 줄이다.** 가입 때 받되 넣지 않아도 된다(사용자 결정 Q1). 지우면 줄을 지운다 — 지운
   번호를 남길 업무 이유가 없다. owner만 바꾼다.
 - 전화번호는 하이픈 넣은 canonical 꼴(`010-1234-5678`)로 저장한다. 꼴은 `packages/contracts`의 `PhoneNumberText`가 정한다.
+
+#### 운영자 연락 기록과 다시 연락할 날 (`app.operator_note`, `app.operator_follow_up_change`)
+
+운영자가 고객(워크스페이스)이나 업체와 연락한 줄과, 그때 정한 다음 연락 날의 바뀜 이력이다(#695). 운영자 경로(`OperatorGuard`)만 쓴다.
+
+- **한 줄의 대상은 고객 하나이거나 업체 하나다**(check `one_target`). 고객은 `app.workspace` FK, 업체는 `core.supplier_party`를
+  가리키되 FK를 걸지 않는다 — 운영자 최근 본 업체와 같은 이유이고, 업체 존재는 남기는 문장이 같은 transaction에서 본다.
+- **연락 방법은 `phone`·`message`·`memo` 셋이고 글은 1~1000자다.** 남긴 운영자와 시각을 함께 남긴다.
+- **같은 `request_id`는 한 줄이다**(unique). 느린 망에서 남기기를 다시 보내도 줄이 늘지 않고, 같은 번호를 다른 대상에 쓰면 거절한다.
+- **숨기기는 지우지 않는다.** `retracted_at`·`retracted_by_principal_id`를 함께 채우고(check), 응답은 숨긴 줄의 글을 빼고 시각만 준다.
+- **다시 연락할 날은 바뀜 이력의 마지막 줄이다.** 날을 바꾼 기록만 `app.operator_follow_up_change`에 한 줄(날 또는 null=끝)을 남기고
+  그 기록 번호를 가리킨다. 대상마다 advisory lock을 잡고 현재 날을 읽은 뒤 쓴다. 잡힌 날이 오늘이거나 지났는데 `그대로`면 거절하고,
+  지난 날로 정하는 것도 거절한다(KST 날짜 기준).
+- 고객 목록 검색은 숨기지 않은 고객 연락 기록의 글도 본다.
 
 ### 3.6 Principal과 Workspace identity
 

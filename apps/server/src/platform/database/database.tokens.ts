@@ -38,6 +38,8 @@ export const SEAT_ASSIGNMENT_STORE = Symbol("SEAT_ASSIGNMENT_STORE");
 export const OPERATOR_FIRM_READER = Symbol("OPERATOR_FIRM_READER");
 export const OPERATOR_CUSTOMER_READER = Symbol("OPERATOR_CUSTOMER_READER");
 export const OPERATOR_CUSTOMER_CHANGE_STORE = Symbol("OPERATOR_CUSTOMER_CHANGE_STORE");
+/** 운영자가 고객·업체에 남기는 연락 기록과 다시 연락할 날이다(#695). */
+export const OPERATOR_NOTE_STORE = Symbol("OPERATOR_NOTE_STORE");
 export const OPERATOR_RECENT_FIRM_STORE = Symbol("OPERATOR_RECENT_FIRM_STORE");
 /** 정정 요청으로 닫은 업체 이름을 읽고 운영자가 닫고 되돌리는 port다(#681). */
 export const FIRM_NAME_CLOSURE_STORE = Symbol("FIRM_NAME_CLOSURE_STORE");

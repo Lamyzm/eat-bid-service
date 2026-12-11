@@ -43,7 +43,6 @@ const accountRepository = {
 } as unknown as AccountRepository;
 const noClosures: FirmNameClosureReader & FirmNameClosureStore = {
   closedAmong: async () => new Set(),
-  isClosed: async () => false,
   record: async () => ({ kind: "unchanged" }),
 };
 async function withServer(reader: AuctionRosterReader, run: (server: Server) => Promise<void>) {

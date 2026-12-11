@@ -17,7 +17,7 @@ import { ProcurementDependencyUnavailable } from "./failures";
 export type FirmNameState = "shown" | "withheld" | "no-pass";
 
 export interface FirmNameClosureReader {
-  /** 주어진 업체 가운데 지금 닫힌 것이다. 업체마다 가장 나중 기록이 `closed`이면 닫힘이다(되돌리기도 새 줄). */
+  /** 주어진 업체 가운데 지금 닫힌 것이다. 업체마다 가장 나중에 쓴 기록이 `closed`이면 닫힘이다(되돌리기도 새 줄). */
   closedAmong(supplierPartyIds: readonly bigint[]): Promise<ReadonlySet<bigint>>;
 }
 

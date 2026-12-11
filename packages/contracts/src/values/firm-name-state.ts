@@ -9,7 +9,8 @@ import { z } from "zod";
  * - `no-pass`: 요청 계정에 이용권이 없어 자기 업체가 아닌 이름과 ID를 비웠다(ADR 0089 결정 1의 어휘).
  *
  * 비우기는 이 상태를 요청하지 않아도 늘 한다. 상태 칸은 `include`에 `name-state`를 보낸 요청에만 싣는다 — 늘 실으면 배포 중
- * 옛 web이 strict 응답을 통째로 거부한다. 옛 web에는 비운 이름이 `업체 이름 없음`으로 보이지만 이름은 나가지 않는다.
+ * 옛 web이 모르는 key로 strict 응답을 통째로 거부한다. 다만 업체 ID를 null로 비운 줄은 옛 web의 응답 검사를 통과하지 못해, 배포
+ * 사이에 가린 업체가 섞인 응답은 옛 web에서 그 칸 오류로 보인다. 이름은 어느 쪽이든 나가지 않는다.
  */
 export const firmNameStateSchema = z.enum(["shown", "withheld", "no-pass"]).meta({ id: "FirmNameState" });
 
