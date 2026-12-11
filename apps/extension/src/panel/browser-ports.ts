@@ -15,8 +15,10 @@ type BackgroundRequest =
   | { readonly type: 'eatbid:session' }
   | { readonly type: 'eatbid:businesses' }
   | { readonly type: 'eatbid:bid-value'; readonly businessId: string; readonly bidNo: string }
+  | { readonly type: 'eatbid:readiness' }
   | { readonly type: 'eatbid:eat-observation'; readonly businessId: string; readonly observation: unknown }
-  | { readonly type: 'eatbid:open-site'; readonly page: 'login' | 'setup' | 'home'; readonly businessNumber?: string };
+  | { readonly type: 'eatbid:open-site'; readonly page: 'login' | 'setup' | 'home'; readonly businessNumber?: string }
+  | { readonly type: 'eatbid:open-help'; readonly anchor: string };
 
 /** 이 모듈이 쓰는 크롬 API의 최소 모양이다. 시험에서 가짜를 넣을 수 있게 전역 대신 인자로 받는다. */
 export interface PanelBrowserHost {
@@ -69,6 +71,7 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
     session: () => ask({ type: 'eatbid:session' }),
     businesses: () => ask({ type: 'eatbid:businesses' }),
     bidValue: (businessId, bidNo) => ask({ type: 'eatbid:bid-value', businessId, bidNo }),
+    readiness: () => ask({ type: 'eatbid:readiness' }),
     recordEatObservation: (businessId, observation) => ask({ type: 'eatbid:eat-observation', businessId, observation }),
     // 글자는 background/self-update.ts의 SELF_UPDATE와 같다. 답은 `{ status }`이고, 이미 받아 둔 새 버전이면 답 없이 다시 뜬다.
     updateExtension: () => host.runtime.sendMessage({ type: 'eatbid:update' }).then(
@@ -76,6 +79,9 @@ export function browserPanelPorts(host: PanelBrowserHost, document: Document, cl
     ),
     openSite: (page, businessNumber) => {
       void host.runtime.sendMessage({ type: 'eatbid:open-site', page, ...(businessNumber === undefined ? {} : { businessNumber }) }).catch(() => undefined);
+    },
+    openHelp: (anchor) => {
+      void host.runtime.sendMessage({ type: 'eatbid:open-help', anchor } satisfies BackgroundRequest).catch(() => undefined);
     },
     onRefresh(listener) {
       host.runtime.onMessage.addListener((message) => {

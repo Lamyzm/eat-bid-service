@@ -21,6 +21,7 @@
   "dependencies": {
     "@eatbid/contracts": "workspace:*",
     "@eatbid/domain": "workspace:*",
+    "@eatbid/state-words": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

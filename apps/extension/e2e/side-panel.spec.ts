@@ -20,7 +20,7 @@ test.afterEach(() => {
   expect(browser.outsideRequests).toEqual([]);
 });
 
-test('가짜 eaT 공고 화면에서 확장 단추가 사이드 패널을 열고 탭 없이 연 패널은 eaT 공고 아님을 보인다', async ({}, testInfo) => {
+test('가짜 eaT 공고 화면에서 확장 단추가 사이드 패널을 열고 탭 없이 연 패널은 공고 상세를 열라는 말을 보인다', async ({}, testInfo) => {
   const fakeEatOrigin = String(testInfo.config.metadata.fakeEatOrigin);
   const extensionId = new URL(serviceWorker.url()).host;
 
@@ -47,7 +47,7 @@ test('가짜 eaT 공고 화면에서 확장 단추가 사이드 패널을 열고
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
   // 탭 없이 연 패널은 eaT 화면을 읽지 못한다. 로그인 칩이 아니라 eaT 공고가 아니라고만 한다(#281 지적 ㉑).
-  await expect(panel.getByTestId('panel-message')).toHaveText('eaT 공고 아님');
+  await expect(panel.getByTestId('panel-message')).toHaveText('eaT 공고 상세를 열어 주세요');
   await panel.close();
 
   // 뼈대는 eaT 화면을 건드리지 않는다. 금액 칸은 처음 값 0 그대로이고 입찰 단추는 한 번도 눌리지 않았다(ADR 0077).

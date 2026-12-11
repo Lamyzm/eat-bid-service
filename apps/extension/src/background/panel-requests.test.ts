@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { registerPanelRequests, sitePageUrl, type PanelRequestHost } from './panel-requests';
+import { helpPageUrl, registerPanelRequests, sitePageUrl, type PanelRequestHost } from './panel-requests';
 import { createServerClient, type ServerClient, type ServerResult } from './server-client';
 
 const EXTENSION = 'chrome-extension://abc/';
@@ -22,6 +22,7 @@ function fakeHost() {
     businesses: async () => (calls.push('businesses'), ok),
     bidValue: async (businessId, bidNo) => (calls.push(`bid-value ${businessId} ${bidNo}`), ok),
     recordEatObservation: async (businessId, observation) => (calls.push(`eat-observation ${businessId} ${observation.bidNo}`), ok),
+    readiness: async () => (calls.push('readiness'), ok),
   };
   registerPanelRequests(host, client, SITE);
   const send = (message: unknown, url: string | undefined) =>
@@ -81,6 +82,23 @@ describe('패널 요청 경계', () => {
     expect(sitePageUrl(SITE, { type: 'eatbid:open-site', page: 'login' })).toBe('https://eatbid.net/login');
     expect(sitePageUrl(SITE, { type: 'eatbid:open-site', page: 'home' })).toBe('https://eatbid.net/');
   });
+
+  test('도움말은 사이트의 공개 도움말 글 자리로 열고 글 이름 꼴이 아니면 열지 않는다', async () => {
+    const fake = fakeHost();
+    const from = `${EXTENSION}sidepanel.html`;
+    await fake.send({ type: 'eatbid:open-help', anchor: 'value-pass-waiting' }, from);
+    await fake.send({ type: 'eatbid:open-help', anchor: 'x/../../evil' }, from);
+    await fake.send({ type: 'eatbid:open-help', anchor: 'value-pass-waiting' }, 'https://ns.eat.co.kr/ep/detail');
+    expect(fake.opened).toEqual(['https://eatbid.net/help#value-pass-waiting']);
+    expect(helpPageUrl(SITE, 'eat-open-detail')).toBe('https://eatbid.net/help#eat-open-detail');
+  });
+
+  test('이용권 기간은 패널 요청으로만 묻는다', async () => {
+    const fake = fakeHost();
+    await fake.send({ type: 'eatbid:readiness' }, `${EXTENSION}sidepanel.html`);
+    await fake.send({ type: 'eatbid:readiness' }, 'https://ns.eat.co.kr/ep/detail');
+    expect(fake.calls).toEqual(['readiness']);
+  });
 });
 
 describe('Server 전송', () => {
@@ -93,10 +111,12 @@ describe('Server 전송', () => {
     expect(await client.bidValue('41', 'E261204-702470-0')).toEqual({ status: 200, body: { state: 'auction-not-found' } });
     await client.businesses();
     await client.session();
+    await client.readiness();
     expect(seen.map(({ url }) => url)).toEqual([
       'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value',
       'https://eatbid.net/api/v1/me/businesses?include=supplier-label',
       'https://eatbid.net/api/v1/session',
+      'https://eatbid.net/api/v1/me/readiness',
     ]);
     expect(seen[0]?.init).toMatchObject({ method: 'GET', credentials: 'include', cache: 'no-store' });
   });

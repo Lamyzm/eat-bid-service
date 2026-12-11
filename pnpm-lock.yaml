@@ -50,6 +50,9 @@ importers:
       '@eatbid/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@eatbid/state-words':
+        specifier: workspace:*
+        version: link:../../packages/state-words
       zod:
         specifier: 'catalog:'
         version: 4.5.4
