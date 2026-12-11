@@ -121,6 +121,7 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 | [0116](0116-seat-taken-with-pass-and-scopes-values.md) | Proposed | 자리는 이용권 발급·연장·취소·해지 command와 같은 transaction에서 쓰고, 찬 자리 판정은 겹침 금지 제약(`market_seat_no_overlap`)이 한다 — 서버가 주인을 미리 읽어 200 union `seat-taken`으로 거절, 경합이면 이용권 줄까지 되돌린다. 값은 이용권이 살아 있고 그 공고에 내 자리가 걸릴 때만 낸다(주인 둘이면 먼저 잡은 쪽, 품목 미확인은 fail-closed, 서버 `businessValueFor`에서 판정). 새 자리 상태는 `active`만, 옛 운영자 자리 API 다섯을 걷고 자리 지도·업체 자리 후보 읽기 둘(mart 파생물)을 더한다. 쓰기·읽기 먼저, 값 문은 자리를 잡은 뒤 배포 (0089 결정 1과 결정 3의 자리 표 부분 대체) |
 | [0117](0117-small-observation-dot-charts-stay-inline-svg.md) | Accepted | 점마다 키보드 초점이 가고 확대·이동이 없는 관측 점그림(학교 산점도, 공고 상세 명단 점)은 ECharts 없이 우리가 그린다 — 0058 결정 1을 이 그림에 한해 대체. 가르는 것은 확대·이동이 필요한가이고 점 수는 재야 할 신호다. Tab 정지는 그림 하나에 하나(roving), 글자는 SVG 밖 HTML 먼저. 시간 추이·분포 그림은 계속 0058. 쓰지 않는 `echarts`는 #728에서 지운다 |
 | [0118](0118-every-registered-business-gets-its-own-value.md) | Accepted | 이용권 계정이 등록한 사업장은 모두 자기 업체의 값(K2 → 그 업체 혼자의 B0 → 전국 규칙 1순위)을 받는다 — 같은 사업장의 같은 공고 값은 어느 계정에서 봐도 같고, 계정을 넘어 빼거나 값 받는 업체 하나를 고르지 않는다. 집 안 조율·등록 순서 자리·지정 판정을 걷고, 계산 대상 view는 업체로 이어진 등록 사업장 전부, 성적 장부 몫은 이용권 기간 하나, 운영자 `learned`는 업체 연결 여부다. 겹침은 0089 결정 5의 중복 투찰 측정으로 센다 (0089 결정 4, 0076 결정 6 일부, 0090 결정 10의 지정 부분, 0093 결정 1·3·7 대체) |
+| [0119](0119-pipeline-reliability-invariants.md) | Accepted | 수집·값 계산의 신뢰성은 "결과가 DB에 있는가"로 감시한다 — 0059 검사 위에 단계 영수증, 값 받을 자격은 0118과 view 하나가 정하고 등록 표에서 직접 센 `value-coverage`로 감시, 사람 운영 시험 마이그레이션은 병합 전에 시험하고 `merged-not-released`로 미배포를 알림, 칸 채움률 기준선 감시. 순서는 0110을 감시 줄 전에, 0085를 원장 회수 전에. 근거는 장애 38건 표(`operations/pipeline-reliability.md`) |
 
 ## 새 ADR 형식
 
