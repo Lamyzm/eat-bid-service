@@ -12,12 +12,9 @@ import { buildFirmBrowseRoute, buildFirmReviewRoute } from '@/routing/admin';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { ToneTag } from '@/shared/ui/tone-tag';
-import {
-  businessNumberText,
-  businessStatusLabel,
-  dateText
-} from '@/app/(admin)/admin/customers/_utils/present-customer';
-import { kstDateOfText } from '@/app/(admin)/admin/customers/_utils/pass-dates';
+import { businessStatusLabel } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { businessNumberText, dateText } from '@/app/(admin)/admin/_utils/operator-text';
+import { kstDateOfText } from '@/app/(admin)/admin/_utils/pass-dates';
 
 import { SharedCustomerRow } from '@/app/(admin)/admin/customers/[workspaceId]/_shared-customers/components/shared-customer-row';
 import { SameNumberCell } from './same-number-cell';

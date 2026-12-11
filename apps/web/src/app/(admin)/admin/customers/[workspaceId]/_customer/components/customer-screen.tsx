@@ -9,14 +9,12 @@ import type { OperatorAccountPass, OperatorCustomerV1Response } from '@/api/oper
 import { Icons } from '@/shared/ui/icons';
 import { PageFrame } from '@/shared/ui/page-frame';
 
-import { ContactSummary } from '@/app/(admin)/admin/customers/[workspaceId]/_notes/components/contact-summary';
-import { NoteBoard } from '@/app/(admin)/admin/customers/[workspaceId]/_notes/components/note-board';
+import { ContactSummary } from '@/app/(admin)/admin/_notes/components/contact-summary';
+import { NoteBoard } from '@/app/(admin)/admin/_notes/components/note-board';
 import { BusinessAreaPanel } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/components/business-area-panel';
-import { kstDateOf } from '@/app/(admin)/admin/customers/_utils/pass-dates';
-import {
-  customerNameText,
-  momentText
-} from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
+import { customerNameText } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { momentText } from '@/app/(admin)/admin/_utils/operator-text';
 import { BusinessTable } from './business-table';
 import { CustomerName } from './customer-name';
 import { HistoryTable } from './history-table';
@@ -76,7 +74,7 @@ export function CustomerScreen({ customer, board, contactPhone }: CustomerScreen
             today={today}
           />
           <BusinessAreaPanel workspaceId={customer.workspaceId} businesses={customer.businesses} />
-          <NoteBoard workspaceId={customer.workspaceId} />
+          <NoteBoard target={{ kind: 'customer', workspaceId: customer.workspaceId }} />
           <HistoryTable workspaceId={customer.workspaceId} board={board} />
         </div>
         <aside

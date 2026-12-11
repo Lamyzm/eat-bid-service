@@ -13,8 +13,8 @@ import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
 import { useDismissNewCustomer } from '../_hooks/use-dismiss-new-customer';
-import { kstDateOf } from '../_utils/pass-dates';
-import { dateText } from '../_utils/present-customer';
+import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
+import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
 
 interface DismissNewCustomerProps {
   readonly workspaceId: string;

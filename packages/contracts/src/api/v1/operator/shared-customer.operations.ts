@@ -1,6 +1,6 @@
 /**
- * @module 책임: v1 함께 넣은 고객 operation(고객 화면 사업장 판·함께 넣은 공고 목록)의 semantic route와 상태별 schema를 소유한다
- * (ADR 0094 결정 5, admin-ia spec §2, #707).
+ * @module 책임: v1 함께 넣은 고객 operation(고객 화면 사업장 판·업체 한 곳 판·함께 넣은 공고 목록)의 semantic route와 상태별 schema를
+ * 소유한다(ADR 0094 결정 5, admin-ia spec §2, #707·#712).
  */
 import { z } from "zod";
 
@@ -9,6 +9,7 @@ import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../c
 import { createOperationRegistry, defineOperation, pathParameter } from "../../operation";
 import {
   operatorCustomerSharedCustomersSchema,
+  operatorFirmSharedCustomersSchema,
   operatorSharedAttemptsQuerySchema,
   operatorSharedAttemptsSchema,
 } from "./shared-customer.resource";
@@ -64,12 +65,51 @@ export const operatorSharedCustomerV1Operations = {
       404: { description: "고객이나 그 고객의 살아 있는 사업장이 없음", schema: problemDetailsSchema },
     },
   }),
+  listOperatorFirmSharedCustomers: defineOperation({
+    method: "get",
+    versioning,
+    route: { resource: "operator", segments: ["firms", pathParameter("supplierPartyId"), "shared-customers"] },
+    operationId: "listOperatorFirmSharedCustomers",
+    implementationOwner: "server",
+    summary: "업체 하나가 지난 12개 달 투찰한 공고에 함께 넣은 우리 고객의 사업장과 양쪽 비율을 조회한다. 그 업체의 우리 고객은 빠진다.",
+    tags,
+    pathSchema: z.strictObject({ supplierPartyId: positiveBigintTextSchema }),
+    querySchema: z.undefined(),
+    bodySchema: z.undefined(),
+    successResponses: { 200: { description: "업체와 함께 넣은 고객", schema: operatorFirmSharedCustomersSchema } },
+    problemResponses: {
+      ...operatorProblems,
+      400: { description: "경로 형식 오류", schema: problemDetailsSchema },
+      404: { description: "업체가 없음", schema: problemDetailsSchema },
+    },
+  }),
+  listOperatorFirmSharedAttempts: defineOperation({
+    method: "get",
+    versioning,
+    route: { resource: "operator", segments: ["firms", pathParameter("supplierPartyId"), "shared-attempts"] },
+    operationId: "listOperatorFirmSharedAttempts",
+    implementationOwner: "server",
+    summary: "업체 하나와 상대 고객이 지난 12개 달 함께 넣은 공고(개찰일·기관)를 최근 순으로 조회한다.",
+    tags,
+    pathSchema: z.strictObject({ supplierPartyId: positiveBigintTextSchema }),
+    querySchema: operatorSharedAttemptsQuerySchema,
+    bodySchema: z.undefined(),
+    successResponses: { 200: { description: "함께 넣은 공고", schema: operatorSharedAttemptsSchema } },
+    problemResponses: {
+      ...operatorProblems,
+      400: { description: "경로·조건 형식 오류", schema: problemDetailsSchema },
+      404: { description: "업체가 없거나 상대가 세는 고객이 아니거나 그 업체의 우리 고객", schema: problemDetailsSchema },
+    },
+  }),
 } as const;
 
 export const operatorSharedCustomerV1OperationRegistry = createOperationRegistry([
   operatorSharedCustomerV1Operations.listOperatorCustomerSharedCustomers,
   operatorSharedCustomerV1Operations.listOperatorSharedAttempts,
+  operatorSharedCustomerV1Operations.listOperatorFirmSharedCustomers,
+  operatorSharedCustomerV1Operations.listOperatorFirmSharedAttempts,
 ] as const);
 
 export type OperatorCustomerSharedCustomersV1Response = z.infer<typeof operatorCustomerSharedCustomersSchema>;
+export type OperatorFirmSharedCustomersV1Response = z.infer<typeof operatorFirmSharedCustomersSchema>;
 export type OperatorSharedAttemptsV1Response = z.infer<typeof operatorSharedAttemptsSchema>;

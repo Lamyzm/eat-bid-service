@@ -49,6 +49,8 @@ function setup(comparison: SharedComparisonRecord, known: readonly bigint[] = [1
       total: 1,
       rows: [{ auctionAttemptId: 9n, openedAt: at("2026-12-08"), organizationLabel: "부산중학교", displayBidNo: "20261208001", title: "식재료" }],
     }),
+    compareFirm: async () => null,
+    firmAttempts: async () => ({ total: 0, rows: [] }),
   };
   const tasks = {
     newCustomerIds: async () => [12n, 7n],
@@ -56,7 +58,7 @@ function setup(comparison: SharedComparisonRecord, known: readonly bigint[] = [1
       new Map(ids.filter((id) => known.includes(id)).map((id) => [id, { name: { kind: "operator" as const, text: `고객 ${id} 이름` }, lastContact: null }])),
   } as unknown as OperatorTaskReader;
   const passes = {
-    standing: async () => ({ active: [5n], recentlyEnded: [4n] }),
+    standing: async () => ({ active: [5n], recentlyEnded: [4n], endsAt: new Map() }),
   } as unknown as PassTaskReader;
   return { shared: new OperatorSharedCustomers(reader, tasks, passes, clock, 50), asked };
 }

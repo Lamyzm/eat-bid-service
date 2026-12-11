@@ -34,7 +34,9 @@ describe('연락 기록 줄 글', () => {
       channel: 'message',
       writtenAt: '2026-12-08T05:20:00Z'
     };
-    expect(lastContactText([memo, message, note({ changed: false })], today)).toBe('12-08 · 문자·카톡');
+    expect(lastContactText([memo, message, note({ changed: false })], today)).toBe(
+      '12-08 · 문자·카톡'
+    );
     expect(lastContactText([memo], today)).toBeNull();
     expect(lastContactText([], today)).toBeNull();
   });

@@ -37,7 +37,9 @@ import type { OperatorCustomerReader } from "../../modules/account/application/o
 import { DrizzleOperatorCustomerReader } from "../../modules/account/infrastructure/drizzle/drizzle-operator-customer-reader";
 import type { OperatorCustomerChangeStore } from "../../modules/account/application/operator-customer-changes";
 import { DrizzleOperatorCustomerChangeStore } from "../../modules/account/infrastructure/drizzle/drizzle-operator-customer-change-store";
+import type { OperatorFirmSalesStore } from "../../modules/account/application/operator-firm-sales";
 import type { OperatorNoteStore } from "../../modules/account/application/operator-notes";
+import { DrizzleOperatorFirmSalesStore } from "../../modules/account/infrastructure/drizzle/drizzle-operator-firm-sales-store";
 import { DrizzleOperatorNoteStore } from "../../modules/account/infrastructure/drizzle/drizzle-operator-note-store";
 import type { OperatorTaskReader } from "../../modules/account/application/operator-task-reader";
 import { DrizzleOperatorTaskReader } from "../../modules/account/infrastructure/drizzle/drizzle-operator-task-reader";
@@ -141,6 +143,7 @@ import {
   OPERATOR_CUSTOMER_READER,
   OPERATOR_CUSTOMER_CHANGE_STORE,
   OPERATOR_NOTE_STORE,
+  OPERATOR_FIRM_SALES_STORE,
   OPERATOR_TASK_READER,
   PASS_TASK_READER,
   SHARED_CUSTOMER_READER,
@@ -187,6 +190,7 @@ export interface DatabaseModuleOverrides {
   readonly operatorCustomerReader?: OperatorCustomerReader;
   readonly operatorCustomerChangeStore?: OperatorCustomerChangeStore;
   readonly operatorNoteStore?: OperatorNoteStore;
+  readonly operatorFirmSalesStore?: OperatorFirmSalesStore;
   readonly operatorTaskReader?: OperatorTaskReader;
   readonly passTaskReader?: PassTaskReader;
   readonly sharedCustomerReader?: SharedCustomerReader;
@@ -440,6 +444,12 @@ export class DatabaseModule {
           overrides.operatorNoteStore ?? new DrizzleOperatorNoteStore(connection.database),
       },
       {
+        provide: OPERATOR_FIRM_SALES_STORE,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): OperatorFirmSalesStore =>
+          overrides.operatorFirmSalesStore ?? new DrizzleOperatorFirmSalesStore(connection.database),
+      },
+      {
         provide: OPERATOR_TASK_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase): OperatorTaskReader =>
@@ -544,6 +554,7 @@ export class DatabaseModule {
         OPERATOR_CUSTOMER_READER,
         OPERATOR_CUSTOMER_CHANGE_STORE,
         OPERATOR_NOTE_STORE,
+        OPERATOR_FIRM_SALES_STORE,
         OPERATOR_TASK_READER,
         PASS_TASK_READER,
         SHARED_CUSTOMER_READER,

@@ -31,12 +31,12 @@ import { LoadingButton } from '@/shared/ui/loading-button';
 import { Textarea } from '@/shared/ui/textarea';
 
 import { usePassCommand } from '@/app/(admin)/admin/customers/_hooks/use-pass-command';
-import { kstDateOf } from '@/app/(admin)/admin/customers/_utils/pass-dates';
+import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
 import {
   TERMINATION_REASON_TEXT,
-  dateText,
   rejectionText
 } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
 import { lastExpiry, passLineText, terminationExpiry } from '../utils/present-pass';
 
 type PointChoice = 'now' | '1' | '3' | 'on';

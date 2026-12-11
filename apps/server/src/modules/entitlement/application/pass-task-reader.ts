@@ -25,6 +25,8 @@ export interface PassStandingRecord {
   readonly active: readonly bigint[];
   /** 마지막 기간이 끝난 지 14일 안이고 `환불` 해지로 끝나지 않은 계정이다(만료됨 묶음과 같은 집합). */
   readonly recentlyEnded: readonly bigint[];
+  /** 위 두 집합 계정마다 마지막 기간 줄의 반열림 끝이다. 업체 화면 `우리 고객` 줄이 만료일을 쓴다(#712). */
+  readonly endsAt: ReadonlyMap<bigint, Temporal.Instant>;
 }
 
 export interface PassTaskReader {

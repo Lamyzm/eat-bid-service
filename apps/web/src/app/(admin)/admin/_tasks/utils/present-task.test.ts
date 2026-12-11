@@ -146,7 +146,7 @@ describe('할 일 줄의 말', () => {
       who: '업체 · 고객 12의 사업장',
       date: '다시 연락 12-08 · 3일 지남',
       overdue: true,
-      href: '/work?firm=77'
+      href: '/admin/firms/77'
     });
     const due = taskRow(
       { kind: 'follow-up', target: { kind: 'customer', customer }, nextContactOn: '2026-12-11' },

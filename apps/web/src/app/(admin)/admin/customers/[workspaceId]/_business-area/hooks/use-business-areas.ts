@@ -10,7 +10,7 @@ import {
   type OperatorBusinessArea,
   type OperatorCustomerBusiness
 } from '@/api/operator';
-import { businessNumberText } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { businessNumberText } from '@/app/(admin)/admin/_utils/operator-text';
 
 import type { SidoIndex } from '../utils/present-area';
 import { useAreaCatalog } from './use-area-catalog';

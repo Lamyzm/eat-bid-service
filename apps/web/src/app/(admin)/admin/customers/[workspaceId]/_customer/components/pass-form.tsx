@@ -21,12 +21,12 @@ import { LoadingButton } from '@/shared/ui/loading-button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Textarea } from '@/shared/ui/textarea';
 
-import { earliestExpiry, previewExpiry } from '@/app/(admin)/admin/customers/_utils/pass-dates';
+import { earliestExpiry, previewExpiry } from '@/app/(admin)/admin/_utils/pass-dates';
 import {
   GRANT_REASON_TEXT,
-  dateText,
   rejectionText
 } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
 
 type Period = '1' | '3' | '6' | '12' | 'until';
 const MONTHS = ['1', '3', '6', '12'] as const;

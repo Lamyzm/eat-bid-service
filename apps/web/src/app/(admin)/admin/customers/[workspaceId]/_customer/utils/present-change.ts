@@ -4,7 +4,7 @@
  */
 import type { OperatorCustomerChange } from '@/api/operator';
 
-import { businessNumberText } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { businessNumberText } from '@/app/(admin)/admin/_utils/operator-text';
 
 /** code value id → 지역 이름이다. 모르면 null이다. */
 export type AreaNameOf = (codeValueId: string) => string | null;

@@ -1,5 +1,6 @@
 /**
- * @module 책임: 함께 넣은 고객 HTTP 계약(고객 화면 사업장 판·함께 넣은 공고 목록)을 운영자 인가·use case·공개 응답으로 잇는다(ADR 0094 결정 5, #707).
+ * @module 책임: 함께 넣은 고객 HTTP 계약(고객 화면 사업장 판·업체 화면 판·함께 넣은 공고 목록)을 운영자 인가·use case·공개 응답으로 잇는다
+ * (ADR 0094 결정 5, #707, #712).
  */
 import {
   BadRequestException,
@@ -17,6 +18,7 @@ import {
   maxOperatorSharedAttempts,
   operatorSharedCustomerV1Operations,
   type OperatorCustomerSharedCustomersV1Response,
+  type OperatorFirmSharedCustomersV1Response,
   type OperatorSharedAttemptsQuery,
   type OperatorSharedAttemptsV1Response,
 } from "@eatbid/contracts";
@@ -26,16 +28,23 @@ import { EffectRunner } from "../../../../platform/effect/effect-runner";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { AccountDependencyUnavailable } from "../../application/account-repository";
+import { OperatorFirmNotCounted, OperatorFirmSharedCustomers } from "../../application/operator-firm-shared-customers";
 import {
   OperatorCustomerNotFound,
   OperatorSharedBusinessNotFound,
   OperatorSharedCustomers,
   OperatorSharedSelfCounterpart,
 } from "../../application/operator-shared-customers";
-import { toOperatorCustomerSharedCustomersResponse, toOperatorSharedAttemptsResponse } from "./operator-shared-customer.presenter";
+import {
+  toOperatorCustomerSharedCustomersResponse,
+  toOperatorFirmSharedCustomersResponse,
+  toOperatorSharedAttemptsResponse,
+} from "./operator-shared-customer.presenter";
 
 const board = operatorSharedCustomerV1Operations.listOperatorCustomerSharedCustomers;
 const attempts = operatorSharedCustomerV1Operations.listOperatorSharedAttempts;
+const firmBoard = operatorSharedCustomerV1Operations.listOperatorFirmSharedCustomers;
+const firmAttempts = operatorSharedCustomerV1Operations.listOperatorFirmSharedAttempts;
 
 function identifier(raw: string): bigint {
   try {
@@ -47,7 +56,9 @@ function identifier(raw: string): bigint {
 }
 
 function translate(error: unknown): never {
-  if (error instanceof OperatorCustomerNotFound || error instanceof OperatorSharedBusinessNotFound) {
+  if (
+    error instanceof OperatorCustomerNotFound || error instanceof OperatorSharedBusinessNotFound || error instanceof OperatorFirmNotCounted
+  ) {
     throw new NotFoundException({ code: "NOT_FOUND" });
   }
   if (error instanceof OperatorSharedSelfCounterpart) throw new BadRequestException({ code: "VALIDATION_ERROR" });
@@ -61,6 +72,7 @@ function translate(error: unknown): never {
 export class OperatorSharedCustomerController {
   constructor(
     private readonly shared: OperatorSharedCustomers,
+    private readonly firms: OperatorFirmSharedCustomers,
     private readonly runner: EffectRunner,
   ) {}
 
@@ -106,6 +118,56 @@ export class OperatorSharedCustomerController {
         counterpartWorkspaceId: identifier(query.with),
         limit: maxOperatorSharedAttempts,
       })));
+    } catch (error) {
+      return translate(error);
+    }
+  }
+  @Get(firmBoard.handlerPath)
+  @ApiOperation({ operationId: firmBoard.operationId, summary: firmBoard.summary })
+  @ApiResponse({ status: 200, description: firmBoard.successResponses[200].description })
+  @ApiResponse({ status: 400, description: firmBoard.problemResponses[400].description })
+  @ApiResponse({ status: 401, description: firmBoard.problemResponses[401].description })
+  @ApiResponse({ status: 403, description: firmBoard.problemResponses[403].description })
+  @ApiResponse({ status: 404, description: firmBoard.problemResponses[404].description })
+  @ApiResponse({ status: 500, description: firmBoard.problemResponses[500].description })
+  @ApiResponse({ status: 503, description: firmBoard.problemResponses[503].description })
+  @ResponseSchema(firmBoard.successResponses[200].schema)
+  async listFirmSharedCustomers(
+    @Param("supplierPartyId", new StandardSchemaPipe(firmBoard.pathSchema.shape.supplierPartyId)) rawId: string,
+  ): Promise<OperatorFirmSharedCustomersV1Response> {
+    try {
+      const supplierPartyId = identifier(rawId);
+      const view = await this.runner.run(this.firms.board(supplierPartyId));
+      if (view === null) throw new NotFoundException({ code: "NOT_FOUND" });
+      return toOperatorFirmSharedCustomersResponse(supplierPartyId, view);
+    } catch (error) {
+      return translate(error);
+    }
+  }
+
+  @Get(firmAttempts.handlerPath)
+  @ApiOperation({ operationId: firmAttempts.operationId, summary: firmAttempts.summary })
+  @ApiResponse({ status: 200, description: firmAttempts.successResponses[200].description })
+  @ApiResponse({ status: 400, description: firmAttempts.problemResponses[400].description })
+  @ApiResponse({ status: 401, description: firmAttempts.problemResponses[401].description })
+  @ApiResponse({ status: 403, description: firmAttempts.problemResponses[403].description })
+  @ApiResponse({ status: 404, description: firmAttempts.problemResponses[404].description })
+  @ApiResponse({ status: 500, description: firmAttempts.problemResponses[500].description })
+  @ApiResponse({ status: 503, description: firmAttempts.problemResponses[503].description })
+  @ResponseSchema(firmAttempts.successResponses[200].schema)
+  async listFirmSharedAttempts(
+    @Param("supplierPartyId", new StandardSchemaPipe(firmAttempts.pathSchema.shape.supplierPartyId)) rawId: string,
+    @Query(new StandardSchemaPipe(firmAttempts.querySchema)) query: OperatorSharedAttemptsQuery,
+  ): Promise<OperatorSharedAttemptsV1Response> {
+    try {
+      const found = await this.runner.run(this.firms.attempts({
+        supplierPartyId: identifier(rawId),
+        counterpartWorkspaceId: identifier(query.with),
+        limit: maxOperatorSharedAttempts,
+      }));
+      if (found === null || found instanceof OperatorFirmNotCounted) throw new NotFoundException({ code: "NOT_FOUND" });
+      // 업체 쪽은 늘 투찰로 센다.
+      return toOperatorSharedAttemptsResponse({ ...found, basis: "bids" });
     } catch (error) {
       return translate(error);
     }

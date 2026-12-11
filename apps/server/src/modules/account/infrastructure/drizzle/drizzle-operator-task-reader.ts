@@ -1,5 +1,5 @@
 /**
- * @module 책임: 운영 할 일 port의 계정·운영 기록 쪽(새 고객·다시 연락·고객과 업체 설명)을 PostgreSQL에서 읽는다(ADR 0094 결정 1, admin-ia spec §3, #701).
+ * @module 책임: 운영 할 일 port의 계정·운영 기록 쪽(새 고객·다시 연락·고객과 업체 설명)을 PostgreSQL에서 읽는다(ADR 0094 결정 1, admin-ia spec §3, #701, #712).
  *
  * 새 고객은 칩과 같은 `newCustomerCondition`, 고객 이름 재료와 사업장↔업체 대조는 고객 목록과 같은 `businessCte`를 쓴다. 같은 질문에 두 번째
  * SQL을 두면 할 일 묶음 수와 칩 수, 할 일 줄 이름과 목록 줄 이름이 갈린다.
@@ -22,7 +22,7 @@ import type {
 } from "../../application/operator-task-reader";
 import { UTC_INSTANT_FORMAT, identifier, instantOf, rows, type AccountDatabase } from "./account-sql";
 import { newCustomerCondition } from "./new-customer-sql";
-import { businessCte } from "./operator-customer-queries";
+import { businessCte, businessNumberCandidates } from "./operator-customer-queries";
 
 type Count = string | bigint | number;
 type Id = string | bigint;
@@ -111,9 +111,9 @@ export class DrizzleOperatorTaskReader implements OperatorTaskReader {
       due as (
         select * from current_change
          where next_contact_on is not null and next_contact_on <= ${today.toString()}::date
-           -- 업체 줄은 업체 한 곳 화면(spec §4 순서 5)과 함께 켠다. 그 전에는 눌러도 기록을 남겨 날을 풀 곳이 없다(#701 기획 결정, 켜는 것은 #712).
-           and workspace_id is not null
       )`;
+    // `영업 안 함`인 업체를 따로 거르지 않는다. 켜는 거래가 같은 잠금 아래 날을 비우고, 켜진 동안 연락 기록은 새 날을 받지 않는다(#712).
+    // 그래서 켜진 업체에는 잡힌 날이 남지 않는다.
     const [total] = rows<{ total: Count }>(await this.database.execute(sql`${due} select count(*) as total from due`));
     const found = rows<{ workspace_id: Id | null; supplier_party_id: Id | null; next_contact_on: string }>(await this.database.execute(sql`
       ${due}
@@ -190,17 +190,19 @@ export class DrizzleOperatorTaskReader implements OperatorTaskReader {
           ${lastContactJoin("supplier_party_id", sql`target.supplier_party_id`)}
       `),
     );
-    // 우리 고객: 세는 고객 가운데 이 업체로 하나 대조되는 사업장을 빼지 않고 가진 계정이다(spec §3). 새 고객을 먼저(발급을 기다리는 쪽) 둔다.
+    // 우리 고객: 세는 고객 가운데 이 업체 사업자번호를 빼지 않은 사업장으로 가진 계정이다(spec §3). 사업자번호로 대조한다 — 같은 번호의 eaT 업체가
+    // 둘이어도 두 업체 모두의 우리 고객이다. 업체 하나로 좁히면 업체 화면 `함께 넣은 고객`이 그 업체 자신의 고객을 상대로 센다. 새 고객을 먼저 둔다.
     const ours = countedWorkspaceIds.length === 0 ? [] : rows<{ supplier_party_id: Id; workspace_id: Id; is_new: boolean }>(
       await this.database.execute(sql`
-        with ${businessCte}
-        select distinct labeled.supplier_party_id, labeled.workspace_id, ${newCustomerCondition(sql`workspace`)} as is_new
-          from labeled
-          join app.workspace workspace on workspace.workspace_id = labeled.workspace_id
-         where labeled.supplier_party_count = 1
-           and labeled.supplier_party_id = any(${bigintArrayLiteral(supplierPartyIds)}::bigint[])
-           and labeled.workspace_id = any(${bigintArrayLiteral(countedWorkspaceIds)}::bigint[])
-         order by labeled.supplier_party_id, is_new desc, labeled.workspace_id
+        select distinct supplier.supplier_party_id, registration.workspace_id, ${newCustomerCondition(sql`workspace`)} as is_new
+          from core.supplier_party supplier
+          join core.code_value value on value.code_value_id = supplier.business_number_code_value_id
+          join app.registered_business registration
+            on registration.revoked_at is null and value.code in ${businessNumberCandidates}
+          join app.workspace workspace on workspace.workspace_id = registration.workspace_id
+         where supplier.supplier_party_id = any(${bigintArrayLiteral(supplierPartyIds)}::bigint[])
+           and registration.workspace_id = any(${bigintArrayLiteral(countedWorkspaceIds)}::bigint[])
+         order by supplier.supplier_party_id, is_new desc, registration.workspace_id
       `),
     );
     const byFirm = new Map<bigint, bigint[]>();

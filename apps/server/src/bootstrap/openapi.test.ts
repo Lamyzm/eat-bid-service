@@ -119,8 +119,14 @@ describe("canonical OpenAPI 산출물", () => {
       // 운영자가 업체를 찾아 둘러보는 검색과 운영자 계정마다 남는 최근 본 업체다(#251).
       // 고객에게 보일 운영자 전화번호·입금 계좌 설정이다(#401). 조회와 통째 교체가 한 path다.
       "/api/v1/operator/firms",
+      // 업체 한 곳 운영 판과 그 `영업 안 함`·전화번호, 업체와 함께 넣은 고객이다(#712).
+      "/api/v1/operator/firms/{supplierPartyId}",
       "/api/v1/operator/firms/{supplierPartyId}/auction-ledger",
+      "/api/v1/operator/firms/{supplierPartyId}/decline",
       "/api/v1/operator/firms/{supplierPartyId}/notes",
+      "/api/v1/operator/firms/{supplierPartyId}/phone",
+      "/api/v1/operator/firms/{supplierPartyId}/shared-attempts",
+      "/api/v1/operator/firms/{supplierPartyId}/shared-customers",
       "/api/v1/operator/learned-firm-designations",
       "/api/v1/operator/market-seats",
       "/api/v1/operator/market-seats/{marketSeatId}/extension",
@@ -156,6 +162,7 @@ describe("canonical OpenAPI 산출물", () => {
         "cancelAccountPass",
         "cancelNumberLink",
         "clearMyBusinessLocation",
+        "clearOperatorFirmPhone",
         "countMyFilterCombinations",
         "deleteMyFilterCombination",
         "designateLearnedFirm",
@@ -193,6 +200,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getOperatorContactSetting",
         "getOperatorCustomer",
         "getOperatorCustomerContactPhone",
+        "getOperatorFirm",
         "getOperatorFirmLedger",
         "getOrganizationAuctionLedger",
         "getValueCheckScore",
@@ -213,6 +221,8 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorCustomerSharedCustomers",
         "listOperatorCustomers",
         "listOperatorFirmNotes",
+        "listOperatorFirmSharedAttempts",
+        "listOperatorFirmSharedCustomers",
         "listOperatorMarketSeats",
         "listOperatorRecentFirms",
         "listOperatorSharedAttempts",
@@ -239,6 +249,8 @@ describe("canonical OpenAPI 산출물", () => {
         "searchOperatorFirms",
         "setMyBusinessLocation",
         "setOperatorBusinessAreas",
+        "setOperatorFirmDecline",
+        "setOperatorFirmPhone",
         "summarizeOpenAuctions",
         "terminateAccountPass",
       ]);

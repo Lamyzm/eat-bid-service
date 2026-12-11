@@ -4,6 +4,9 @@
  */
 'use client';
 
+import { customerStateCopy } from '@eatbid/state-words';
+import { stateActionLabel } from '@/shared/lib/state-action';
+import { Button } from '@/shared/ui/button';
 import { Temporal } from '@eatbid/domain';
 import Link from 'next/link';
 
@@ -22,8 +25,13 @@ import {
   uncountableText,
   windowText
 } from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
+import { SharedAttemptsDialog } from '@/app/(admin)/admin/_shared-customers/components/shared-attempts-dialog';
 import { useSharedCustomers } from '../hooks/use-shared-customers';
-import { SharedAttemptsDialog } from './shared-attempts-dialog';
+
+const SHARED_READ_FAILED = customerStateCopy('cell.read-failed', {
+  subject: '함께 넣은 고객'
+}).title;
+const RETRY_LABEL = stateActionLabel('cell.read-failed', 'retry');
 
 const LINK = 'font-semibold text-brand-strong hover:underline';
 
@@ -108,8 +116,11 @@ function Lines({
               </Link>
               <span className='text-ink-3'>{line.standing}</span>
               <SharedAttemptsDialog
-                workspaceId={workspaceId}
-                registeredBusinessId={business.registeredBusinessId}
+                source={{
+                  kind: 'business',
+                  workspaceId,
+                  registeredBusinessId: business.registeredBusinessId
+                }}
                 counterpartWorkspaceId={counterpart.customer.workspaceId}
                 businessName={businessTitle}
                 counterpartName={line.name}
@@ -166,11 +177,11 @@ export function SharedCustomerRow({
           {read.kind === 'reading' ? (
             <Skeleton className='h-5 w-2/3' />
           ) : failed ? (
-            <p className='text-ink-3'>
-              함께 넣은 고객을 불러오지 못했어요{' '}
-              <button type='button' onClick={read.retry} className={LINK}>
-                다시 불러오기
-              </button>
+            <p role='alert' className='flex items-center gap-2 text-label text-ink-3'>
+              {SHARED_READ_FAILED}
+              <Button variant='outline' size='sm' onClick={read.retry}>
+                {RETRY_LABEL}
+              </Button>
             </p>
           ) : business === undefined ? null : (
             <Lines

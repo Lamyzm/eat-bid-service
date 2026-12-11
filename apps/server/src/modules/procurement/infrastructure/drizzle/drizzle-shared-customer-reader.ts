@@ -17,6 +17,7 @@ import type {
   SharedBusinessRecord,
   SharedComparisonRecord,
   SharedCustomerReader,
+  SharedFirmComparisonRecord,
   SharedPairRecord,
 } from "../../application/shared-customer-reader";
 import { postgresInstant } from "./drizzle-auction-reader";
@@ -178,18 +179,119 @@ function compareQuery(targets: readonly bigint[], counterparts: readonly bigint[
          from pair) as pairs`;
 }
 
+/**
+ * 업체 하나와 상대 계정 사업장의 쌍이다. 같은 업체(업체 번호나 사업자번호가 같음)인 상대 사업장은 세지 않는다 — 그 계정은 이 업체의 우리 고객이다.
+ */
+function compareFirmQuery(supplierPartyId: bigint, counterparts: readonly bigint[], window: AuctionLedgerWindow): SQL {
+  const counterpartIds = sql`${bigintArrayLiteral(counterparts)}::bigint[]`;
+  return sql`
+    with ${firmBusinessCte(supplierPartyId, counterpartIds)},
+    ${attemptSetCtes(window)},
+    sized as (
+      select registered_business_id, min(basis) as basis, count(*)::integer as attempt_count
+        from attempt group by registered_business_id
+    ), pair as (
+      select counterpart.registered_business_id as counterpart_business_id,
+             count(*)::integer as shared_count, max(own.opened_at) as last_shared_at
+        from business target
+        join business counterpart
+          on counterpart.workspace_id <> target.workspace_id
+         and counterpart.business_number <> target.business_number
+         and counterpart.supplier_party_id is distinct from target.supplier_party_id
+        join attempt own on own.registered_business_id = target.registered_business_id
+        join attempt other
+          on other.registered_business_id = counterpart.registered_business_id
+         and other.auction_attempt_id = own.auction_attempt_id
+       where target.registered_business_id = ${FIRM_ROW_ID}::bigint
+       group by counterpart.registered_business_id
+    )
+    select
+      (select count(*) from business where registered_business_id = ${FIRM_ROW_ID}::bigint)::integer as firm_found,
+      (select coalesce(sized.attempt_count, 0) from business
+         left join sized on sized.registered_business_id = business.registered_business_id
+        where business.registered_business_id = ${FIRM_ROW_ID}::bigint) as firm_attempt_count,
+      (select coalesce(json_agg(json_build_object(
+                'registered_business_id', business.registered_business_id::text,
+                'workspace_id', business.workspace_id::text,
+                'business_number', business.business_number,
+                'supplier_party_id', business.supplier_party_id::text,
+                'label', case when business.supplier_party_id is not null
+                              then nullif(${supplierPartyLabelSql(sql`business.supplier_party_id`)}, '') end,
+                'basis', coalesce(sized.basis, case when chosen_area.registered_business_id is not null then 'areas' end),
+                'attempt_count', coalesce(sized.attempt_count, 0)
+              ) order by business.workspace_id, business.registered_at, business.registered_business_id), '[]'::json)
+         from business
+         left join sized on sized.registered_business_id = business.registered_business_id
+         left join chosen_area on chosen_area.registered_business_id = business.registered_business_id
+        where business.registered_business_id <> ${FIRM_ROW_ID}::bigint) as businesses,
+      (select coalesce(json_agg(json_build_object(
+                'counterpart_business_id', pair.counterpart_business_id::text,
+                'shared_count', pair.shared_count,
+                'last_shared_at', ${instantText(sql`pair.last_shared_at`)}
+              )), '[]'::json)
+         from pair) as pairs`;
+}
+
+/**
+ * 업체 한 곳 화면의 대상이다. 업체는 사업장이 아니지만 같은 집합 규칙(투찰 → 넣을 지역)과 같은 쌍 조건을 그대로 쓰려고, 사업장 자리에 번호
+ * `-1`인 줄 하나로 놓는다. 넣을 지역은 사업장에만 있으므로 이 줄의 집합은 늘 그 업체의 투찰이다. 사업자번호는 core 관측 번호의 숫자만 쓴다.
+ */
+const FIRM_ROW_ID = -1n;
+
+function firmRow(supplierPartyId: bigint): SQL {
+  return sql`
+    select ${FIRM_ROW_ID}::bigint as registered_business_id, ${FIRM_ROW_ID}::bigint as workspace_id,
+           coalesce(replace(number.code, '-', ''), '') as business_number, null::timestamptz as registered_at,
+           party.supplier_party_id
+      from core.supplier_party party
+      left join core.code_value number on number.code_value_id = party.business_number_code_value_id
+     where party.supplier_party_id = ${supplierPartyId}::bigint`;
+}
+
+/** 상대 계정 사업장에 업체 줄을 더한 `business`다. */
+function firmBusinessCte(supplierPartyId: bigint, counterpartIds: SQL): SQL {
+  return sql`
+    business as materialized (
+      select registration.registered_business_id, registration.workspace_id, registration.business_number,
+             registration.registered_at,
+             case when party.supplier_party_count = 1 then party.supplier_party_id end as supplier_party_id
+        from app.registered_business registration
+        left join lateral ${supplierPartyOf(sql`registration.business_number`)} party on true
+       where registration.revoked_at is null
+         and registration.workspace_id = any(${counterpartIds})
+      union all
+      ${firmRow(supplierPartyId)}
+    )`;
+}
+
 function attemptsQuery(
   registeredBusinessId: bigint,
   counterpartWorkspaceId: bigint,
   window: AuctionLedgerWindow,
   limit: number,
 ): SQL {
+  return sharedAttemptsQuery(
+    businessCte(sql`(registration.registered_business_id = ${registeredBusinessId}::bigint
+                     or registration.workspace_id = ${counterpartWorkspaceId}::bigint)`),
+    registeredBusinessId,
+    counterpartWorkspaceId,
+    window,
+    limit,
+  );
+}
+
+function sharedAttemptsQuery(
+  business: SQL,
+  targetBusinessId: bigint,
+  counterpartWorkspaceId: bigint,
+  window: AuctionLedgerWindow,
+  limit: number,
+): SQL {
   return sql`
-    with ${businessCte(sql`(registration.registered_business_id = ${registeredBusinessId}::bigint
-                            or registration.workspace_id = ${counterpartWorkspaceId}::bigint)`)},
+    with ${business},
     ${attemptSetCtes(window)},
     target as (
-      select * from business where registered_business_id = ${registeredBusinessId}::bigint
+      select * from business where registered_business_id = ${targetBusinessId}::bigint
     ), shared as (
       select distinct own.auction_attempt_id, own.opened_at
         from target
@@ -261,15 +363,55 @@ export class DrizzleSharedCustomerReader implements SharedCustomerReader {
     return { businesses: (row?.businesses ?? []).map(businessOf), pairs: (row?.pairs ?? []).map(pairOf) };
   }
 
+  async compareFirm(input: {
+    readonly supplierPartyId: bigint;
+    readonly counterpartWorkspaceIds: readonly bigint[];
+    readonly window: AuctionLedgerWindow;
+  }): Promise<SharedFirmComparisonRecord | null> {
+    const [row] = rows<{
+      firm_found: number;
+      firm_attempt_count: number | null;
+      businesses: readonly BusinessJson[];
+      pairs: readonly Omit<PairJson, "target_business_id">[];
+    }>(await this.database.execute(compareFirmQuery(input.supplierPartyId, input.counterpartWorkspaceIds, input.window)));
+    if (row === undefined || Number(row.firm_found) === 0) return null;
+    return {
+      attemptCount: Number(row.firm_attempt_count ?? 0),
+      businesses: row.businesses.map(businessOf),
+      pairs: row.pairs.map((pair) => ({
+        counterpartBusinessId: bigintValue(pair.counterpart_business_id),
+        sharedCount: pair.shared_count,
+        lastSharedAt: instantOf(pair.last_shared_at, "last_shared_at"),
+      })),
+    };
+  }
+
+  async firmAttempts(input: {
+    readonly supplierPartyId: bigint;
+    readonly counterpartWorkspaceId: bigint;
+    readonly window: AuctionLedgerWindow;
+    readonly limit: number;
+  }): Promise<{ readonly total: number; readonly rows: readonly SharedAttemptRecord[] }> {
+    return this.attemptRows(sharedAttemptsQuery(
+      firmBusinessCte(input.supplierPartyId, sql`array[${input.counterpartWorkspaceId}::bigint]`),
+      FIRM_ROW_ID,
+      input.counterpartWorkspaceId,
+      input.window,
+      input.limit,
+    ));
+  }
+
   async attempts(input: {
     readonly registeredBusinessId: bigint;
     readonly counterpartWorkspaceId: bigint;
     readonly window: AuctionLedgerWindow;
     readonly limit: number;
   }): Promise<{ readonly total: number; readonly rows: readonly SharedAttemptRecord[] }> {
-    const found = rows<AttemptRow>(await this.database.execute(
-      attemptsQuery(input.registeredBusinessId, input.counterpartWorkspaceId, input.window, input.limit),
-    ));
+    return this.attemptRows(attemptsQuery(input.registeredBusinessId, input.counterpartWorkspaceId, input.window, input.limit));
+  }
+
+  private async attemptRows(query: SQL): Promise<{ readonly total: number; readonly rows: readonly SharedAttemptRecord[] }> {
+    const found = rows<AttemptRow>(await this.database.execute(query));
     return {
       total: Number(found[0]?.total ?? 0),
       rows: found.map((row) => ({

@@ -1,5 +1,5 @@
 /**
- * @module 책임: 운영 고객 한 명 화면·수집 관제 모드 상세와 운영자 업체 둘러보기(넣을 공고·성적의 `?firm=`)로 가는 주소를 만든다. 고객 목록·고객 화면이 같은 주소를 쓴다.
+ * @module 책임: 운영 고객 한 명 화면·업체 한 곳 화면·수집 관제 모드 상세와 운영자 업체 둘러보기(넣을 공고·성적의 `?firm=`)로 가는 주소를 만든다. 고객 목록·고객 화면이 같은 주소를 쓴다.
  *
  * 주소의 식별자는 계정의 내부 숫자 ID다. 고객 이름은 표시용이라 주소에 넣지 않는다(AGENTS 2, admin-area §3.1).
  */
@@ -12,6 +12,13 @@ export function buildCustomerRoute(workspaceId: string): CustomerRoute {
 /** 고객 화면의 `넣을 지역` 판으로 바로 간다(#482). 할 일의 지역 정할 사업장 줄이 쓴다(#701). */
 export function buildCustomerAreaRoute(workspaceId: string): CustomerRoute {
   return `${buildCustomerRoute(workspaceId)}#business-areas`;
+}
+
+export type FirmRoute = `/admin/firms/${string}`;
+
+/** 업체 한 곳 운영 화면이다(#712). 주소의 식별자는 eaT 업체의 내부 숫자 ID다 — 상호는 표시용이다(AGENTS 2). */
+export function buildFirmRoute(supplierPartyId: string): FirmRoute {
+  return `/admin/firms/${encodeURIComponent(supplierPartyId)}`;
 }
 
 export type FirmBrowseRoute = `/work?${string}`;

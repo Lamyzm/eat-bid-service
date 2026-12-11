@@ -100,6 +100,17 @@ export const operatorCustomerSharedCustomersSchema = z.strictObject({
   businesses: z.array(operatorSharedBusinessSchema),
 }).meta({ id: "OperatorCustomerSharedCustomers" });
 
+/**
+ * 업체 한 곳 화면의 함께 넣은 고객이다(spec §1.4). 업체의 공고 집합은 늘 그 업체의 투찰(`bids`)이고 창 안 투찰이 없으면 0건이다 — 업체는 넣을
+ * 지역이 없다. 그 업체의 `우리 고객`은 상대에서 모두 빠진다(그 고객 자신의 사업장이 곧 이 업체다).
+ */
+export const operatorFirmSharedCustomersSchema = z.strictObject({
+  asOf: instantTextSchema,
+  window: sharedWindowSchema,
+  firm: operatorSharedBusinessSchema.omit({ registeredBusinessId: true, basis: true })
+    .safeExtend({ supplierPartyId: positiveBigintTextSchema, basis: z.literal("bids") }),
+}).meta({ id: "OperatorFirmSharedCustomers" });
+
 export const operatorSharedAttemptsQuerySchema = z.strictObject({
   with: positiveBigintTextSchema,
 }).meta({ id: "OperatorSharedAttemptsQuery" });
@@ -132,6 +143,7 @@ export type OperatorSharedSummary = z.infer<typeof operatorSharedSummarySchema>;
 export type OperatorSharedBusiness = z.infer<typeof operatorSharedBusinessSchema>;
 export type OperatorSharedUncountable = z.infer<typeof operatorSharedUncountableSchema>;
 export type OperatorCustomerSharedCustomers = z.infer<typeof operatorCustomerSharedCustomersSchema>;
+export type OperatorFirmSharedCustomers = z.infer<typeof operatorFirmSharedCustomersSchema>;
 export type OperatorSharedAttempt = z.infer<typeof operatorSharedAttemptSchema>;
 export type OperatorSharedAttempts = z.infer<typeof operatorSharedAttemptsSchema>;
 export type OperatorSharedAttemptsQuery = z.infer<typeof operatorSharedAttemptsQuerySchema>;

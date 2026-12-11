@@ -37,6 +37,7 @@ import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pi
 import { AccountDependencyUnavailable } from "../../application/account-repository";
 import { BrowseOperatorCustomers } from "../../application/browse-operator-customers";
 import {
+  OperatorFirmDeclinedFollowUp,
   OperatorFollowUpChoiceRequired,
   OperatorNoteRequestConflict,
   OperatorNoteTargetNotFound,
@@ -71,6 +72,8 @@ function translate(error: unknown): never {
   if (error instanceof OperatorNoteTargetNotFound) throw new NotFoundException({ code: "NOT_FOUND" });
   // 날 고르기는 본문이 지금 상태와 맞지 않는 것이라 형식 오류와 같은 400으로 둔다(spec §2). 화면은 이 경우를 칸 아래 문장으로 미리 막는다.
   if (error instanceof OperatorFollowUpChoiceRequired) throw new BadRequestException({ code: "VALIDATION_ERROR" });
+  // 영업 안 함이 켜진 업체에 새 날을 고른 것도 본문이 지금 상태와 맞지 않는 400이다. 화면은 켜진 동안 날 칸을 닫는다.
+  if (error instanceof OperatorFirmDeclinedFollowUp) throw new BadRequestException({ code: "VALIDATION_ERROR" });
   if (error instanceof OperatorNoteRequestConflict) throw new ConflictException({ code: "CONFLICT" });
   if (error instanceof AccountDependencyUnavailable) throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
   throw error;

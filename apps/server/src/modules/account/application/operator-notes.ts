@@ -68,7 +68,9 @@ export type AddOperatorNoteResult =
   /** 지금 날이 오늘이거나 지났는데 `keep`을 골랐다. */
   | { readonly kind: "follow-up-required" }
   /** 같은 요청 번호로 다른 대상에 남긴 기록이 있다. */
-  | { readonly kind: "request-conflict" };
+  | { readonly kind: "request-conflict" }
+  /** `영업 안 함`이 켜진 업체에 새 날을 골랐다(#712). */
+  | { readonly kind: "declined" };
 
 export interface OperatorNoteStore {
   /** 대상이 없으면 null이다. 고객은 계정, 업체는 `core.supplier_party` 행이 있어야 한다. */
@@ -106,6 +108,16 @@ export class OperatorFollowUpChoiceRequired extends Error {
   }
 }
 
+/** `영업 안 함`이 켜진 업체에는 다시 연락할 날을 잡지 않는다. 날을 잡으려면 먼저 끈다(spec §3). */
+export class OperatorFirmDeclinedFollowUp extends Error {
+  readonly code = "FIRM_DECLINED" as const;
+
+  constructor() {
+    super("A follow-up date cannot be set while the firm is declined");
+    this.name = "OperatorFirmDeclinedFollowUp";
+  }
+}
+
 export class OperatorNoteRequestConflict extends Error {
   readonly code = "REQUEST_CONFLICT" as const;
 
@@ -138,6 +150,7 @@ export class OperatorNotes {
   add(input: Omit<AddOperatorNoteInput, "today">): Effect.Effect<
     OperatorNoteBoardView,
     AccountDependencyUnavailable | OperatorNoteTargetNotFound | OperatorFollowUpChoiceRequired | OperatorNoteRequestConflict
+    | OperatorFirmDeclinedFollowUp
   > {
     const today = this.clock.now().toZonedDateTimeISO(KST).toPlainDate();
     // 오늘이나 지난 날을 새 날로 고르는 것은 지금 값과 무관하게 틀렸다 — 오늘로 다시 잡으면 오늘 잡힌 날을 `그대로` 둔 것과 같아
@@ -151,6 +164,7 @@ export class OperatorNotes {
     }).pipe(Effect.flatMap((result): Effect.Effect<
       OperatorNoteBoardView,
       AccountDependencyUnavailable | OperatorNoteTargetNotFound | OperatorFollowUpChoiceRequired | OperatorNoteRequestConflict
+    | OperatorFirmDeclinedFollowUp
     > => {
       switch (result.kind) {
         case "not-found":
@@ -159,6 +173,8 @@ export class OperatorNotes {
           return Effect.fail(new OperatorFollowUpChoiceRequired());
         case "request-conflict":
           return Effect.fail(new OperatorNoteRequestConflict());
+        case "declined":
+          return Effect.fail(new OperatorFirmDeclinedFollowUp());
         case "added":
           return this.read(input.target);
       }

@@ -14,26 +14,11 @@ import type {
   OperatorCustomerPassState
 } from '@/api/operator';
 import type { Tone } from '@/shared/ui/tone-tag';
-import { expiresOnOf, kstDateOf } from './pass-dates';
-
-function twoDigits(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-/** 올해가 아니면 연도를 붙인다(admin-area §3 이용권 기간). */
-export function dateText(date: Temporal.PlainDate, today: Temporal.PlainDate): string {
-  const day = `${twoDigits(date.month)}-${twoDigits(date.day)}`;
-  return date.year === today.year ? day : `${date.year}-${day}`;
-}
+import { expiresOnOf, kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
+import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
 
 export function expiryText(endsAt: string, today: Temporal.PlainDate): string {
   return dateText(expiresOnOf(endsAt), today);
-}
-
-/** 변경 이력의 `12-09 19:51`이다. */
-export function momentText(instant: string, today: Temporal.PlainDate): string {
-  const zoned = Temporal.Instant.from(instant).toZonedDateTimeISO('Asia/Seoul');
-  return `${dateText(zoned.toPlainDate(), today)} ${twoDigits(zoned.hour)}:${twoDigits(zoned.minute)}`;
 }
 
 export function joinedDateText(createdAt: string, today: Temporal.PlainDate): string {
@@ -93,14 +78,6 @@ export function maskedEmail(email: string): string {
   const at = email.indexOf('@');
   if (at <= 0) return '***';
   return `${email.slice(0, 1)}***${email.slice(at)}`;
-}
-
-/** `1248100998` → `124-81-00998`. 형식이 다르면 그대로 둔다. */
-export function businessNumberText(number: string): string {
-  const digits = number.replaceAll('-', '');
-  return /^\d{10}$/u.test(digits)
-    ? `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}`
-    : number;
 }
 
 /** 사업장 줄의 지금 상태다(admin-area §6.4). 같은 번호인 고객 번호는 줄이 따로 붙인다. */

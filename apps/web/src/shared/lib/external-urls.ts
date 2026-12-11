@@ -26,3 +26,6 @@ export const CHROME_DOWNLOAD_URL = 'https://www.google.com/chrome/';
 
 /** 공정거래위원회 사업자정보 공개 페이지. 뒤에 하이픈 없는 사업자등록번호를 붙인다(전자상거래법 제10조, #709). */
 export const FTC_BUSINESS_INFO_BASE = 'https://www.ftc.go.kr/bizCommPop.do?wrkr_no=';
+
+/** 네이버 지도 검색 주소. 뒤에 인코딩한 검색어(`상호 시군구`)를 붙인다. 운영자가 업체 전화번호를 찾을 때 새 창으로 연다(#712). */
+export const NAVER_MAP_SEARCH_BASE = 'https://map.naver.com/p/search/';

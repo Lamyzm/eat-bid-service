@@ -1,5 +1,6 @@
 /**
  * @module 책임: 상대 한 줄의 `함께 넣은 공고 41건`을 누르면 그 자리에서 함께 넣은 공고(개찰일·기관·공고)를 창으로 연다(admin-ia README §5.2, #707).
+ * 고객 화면 사업장 줄과 업체 한 곳 화면(#712)이 같은 창을 쓴다.
  * 목록 머리에 기간과 계산 기준을 두고, 상한에 잘렸으면 몇 건 중 몇 건인지 말한다.
  */
 'use client';
@@ -21,21 +22,18 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
-import { dateText } from '@/app/(admin)/admin/customers/_utils/present-customer';
-import { kstDateOfText } from '@/app/(admin)/admin/customers/_utils/pass-dates';
-import {
-  BY_AREA_TEXT,
-  windowText
-} from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
+import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
+import { kstDateOfText } from '@/app/(admin)/admin/_utils/pass-dates';
+import type { OperatorSharedAttemptsSource } from '@/api/operator';
 import { useSharedAttempts } from '../hooks/use-shared-attempts';
+import { BY_AREA_TEXT, windowText } from '../utils/present-shared';
 
 const HEAD = 'px-3 text-label font-medium text-ink-3';
 
 interface SharedAttemptsDialogProps {
-  readonly workspaceId: string;
-  readonly registeredBusinessId: string;
+  readonly source: OperatorSharedAttemptsSource;
   readonly counterpartWorkspaceId: string;
-  /** 이 사업장(대상) 이름이다. */
+  /** 대상(사업장이나 업체) 이름이다. */
   readonly businessName: string;
   readonly counterpartName: string;
   /** 한쪽이라도 넣을 지역으로 셌는지다. 그러면 함께 넣은 것이 아니라 겹친 것이라 제목이 그렇게 말한다(목록을 읽기 전부터). */
@@ -90,8 +88,7 @@ function AttemptRows({
 }
 
 export function SharedAttemptsDialog({
-  workspaceId,
-  registeredBusinessId,
+  source,
   counterpartWorkspaceId,
   businessName,
   counterpartName,
@@ -100,12 +97,7 @@ export function SharedAttemptsDialog({
   today
 }: SharedAttemptsDialogProps) {
   const [open, setOpen] = useState(false);
-  const read = useSharedAttempts({
-    workspaceId,
-    registeredBusinessId,
-    counterpartWorkspaceId,
-    open
-  });
+  const read = useSharedAttempts({ source, counterpartWorkspaceId, open });
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger

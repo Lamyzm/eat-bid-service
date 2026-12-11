@@ -88,9 +88,9 @@ export class DrizzlePassTaskReader implements PassTaskReader {
   }
 
   async standing(window: PassTaskWindow): Promise<PassStandingRecord> {
-    const found = rows<{ workspace_id: Id; active: boolean; recently_ended: boolean }>(await this.database.execute(sql`
+    const found = rows<{ workspace_id: Id; active: boolean; recently_ended: boolean; ends_at_text: string }>(await this.database.execute(sql`
       ${standingCte(window)}
-      select workspace_id, active, (${expiredCondition(window)}) as recently_ended
+      select workspace_id, active, (${expiredCondition(window)}) as recently_ended, ${utc(sql`ends_at`)} as ends_at_text
         from standing
        where active or (${expiredCondition(window)})
        order by workspace_id
@@ -98,6 +98,7 @@ export class DrizzlePassTaskReader implements PassTaskReader {
     return {
       active: found.filter((row) => row.active).map((row) => identifier(row.workspace_id)),
       recentlyEnded: found.filter((row) => row.recently_ended).map((row) => identifier(row.workspace_id)),
+      endsAt: new Map(found.map((row) => [identifier(row.workspace_id), instantOf(row.ends_at_text)])),
     };
   }
 

@@ -13,6 +13,7 @@ import { DrizzleAccountRepository } from "../../src/modules/account/infrastructu
 import { DrizzleOperatorCustomerReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-customer-reader";
 import { DrizzleReadinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-readiness-reader";
 import { DrizzleOperatorGrantReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-grant-reader";
+import { DrizzleOperatorFirmSalesStore } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-firm-sales-store";
 import { DrizzleOperatorTaskReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-operator-task-reader";
 import { DrizzleRegisteredBusinessReader } from "../../src/modules/account/infrastructure/drizzle/drizzle-registered-business-reader";
 import { DrizzlePassTaskReader } from "../../src/modules/entitlement/infrastructure/drizzle/drizzle-pass-task-reader";
@@ -473,7 +474,15 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.compare({ targetWorkspaceIds: [...newIds, samples.workspaceId], counterpartWorkspaceIds: counted, window });
       await reader.compare({ targetWorkspaceIds: [samples.workspaceId], counterpartWorkspaceIds: counted, window });
       await reader.attempts({ registeredBusinessId: 1n, counterpartWorkspaceId: samples.workspaceId, window, limit: 500 });
+      // 업체 화면은 업체를 투찰 한 줄로 넣어 같은 쌍 규칙으로 센다(#712).
+      await reader.compareFirm({ supplierPartyId: samples.supplierPartyId, counterpartWorkspaceIds: counted, window });
+      await reader.firmAttempts({ supplierPartyId: samples.supplierPartyId, counterpartWorkspaceId: samples.workspaceId, window, limit: 500 });
     },
+  },
+  {
+    reader: "apps/server/src/modules/account/infrastructure/drizzle/drizzle-operator-firm-sales-store.ts",
+    name: "운영자 업체 한 곳(최근 명단 이름·지역, 영업 안 함 이력, 전화번호)",
+    run: ({ database, samples }) => new DrizzleOperatorFirmSalesStore(database).read(samples.supplierPartyId, 50),
   },
   {
     reader: "apps/server/src/modules/account/infrastructure/drizzle/drizzle-readiness-reader.ts",
