@@ -100,7 +100,7 @@ export function CustomerScreen({ customer, board }: CustomerScreenProps) {
               </ul>
             </>
           )}
-          <NewCustomerRow workspaceId={customer.workspaceId} customerName={name} today={today} />
+          <NewCustomerRow workspaceId={customer.workspaceId} customerName={name} />
         </aside>
       </div>
     </PageFrame>

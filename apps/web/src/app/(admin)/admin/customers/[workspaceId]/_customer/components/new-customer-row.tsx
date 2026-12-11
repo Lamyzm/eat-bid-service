@@ -4,24 +4,25 @@
  */
 'use client';
 
-import type { Temporal } from '@eatbid/domain';
+import { Temporal } from '@eatbid/domain';
 
 import { DismissNewCustomer } from '@/app/(admin)/admin/customers/_components/dismiss-new-customer';
+import { kstDateOf } from '@/app/(admin)/admin/customers/_utils/pass-dates';
 import { useCustomerChanges } from '../hooks/use-customer-changes';
 
 export function NewCustomerRow({
   workspaceId,
-  customerName,
-  today
+  customerName
 }: {
   readonly workspaceId: string;
   readonly customerName: string;
-  readonly today: Temporal.PlainDate;
 }) {
   const read = useCustomerChanges(workspaceId);
   if (read.kind !== 'ready') return null;
   const state = read.changes.newCustomer;
   if (state.state === 'none') return null;
+  // 오늘은 그 읽기의 기준 시각에서 정한다. 서버 화면이 Temporal 값을 client로 넘기면 직렬화되지 않는다.
+  const today = kstDateOf(Temporal.Instant.from(read.changes.asOf));
   return (
     <div className='mt-3 flex items-center justify-between gap-3 border-t border-line pt-3'>
       <span className='text-ink-3'>새 고객</span>

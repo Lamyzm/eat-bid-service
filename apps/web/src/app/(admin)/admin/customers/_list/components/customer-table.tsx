@@ -149,7 +149,8 @@ export function CustomerTable(props: CustomerTableProps) {
                 {customer.monthBidCount}
               </TableCell>
               <TableCell className='px-3'>
-                <span className='inline-flex items-center gap-2'>
+                {/* 빼기는 연장 아래에 쌓는다 — 옆에 두면 1366 폭에서 표가 가로로 넘쳐 이 단추가 화면 밖으로 밀린다. */}
+                <span className='flex flex-col items-start gap-1'>
                   <RowExtendCell
                     customer={customer}
                     label={name}
