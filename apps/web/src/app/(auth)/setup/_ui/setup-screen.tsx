@@ -5,12 +5,14 @@ import Link from 'next/link';
 
 import type { CurrentSessionV1Response } from '@/api/account';
 import { useAccountSession } from '@/capabilities/account';
+import { EXTENSION_STORE_URL } from '@/shared/lib/external-urls';
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert';
 import { buttonVariants } from '@/shared/ui/button';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { isAuctionReturn, loginRouteWithReturn, returnRoute } from '@/shell/auth/return-path';
 import { AccountTabs } from '@/shell/layout/account-tabs';
 
+import { ExtensionCard } from '../_extension/components/extension-card';
 import { AccountInitialization } from './account-initialization';
 import { MyBusinessesPanel } from './my-businesses-panel';
 import { SetupScreenSkeleton } from './setup-screen-skeleton';
@@ -106,6 +108,7 @@ export function SetupScreen({ returnPath, initialSession }: SetupScreenProps) {
         }}
         canWrite={view.session.workspace.role === 'owner'}
       />
+      <ExtensionCard storeUrl={EXTENSION_STORE_URL} />
       {returnPath === undefined ? null : <ReturnLink returnPath={returnPath} />}
     </SetupFrame>
   );
