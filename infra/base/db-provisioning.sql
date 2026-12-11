@@ -90,7 +90,7 @@ begin
   execute 'grant usage, select, update on all sequences in schema ingest, core, mart '
           'to eatbid_dataplane';
   execute 'grant select on all tables in schema drizzle to eatbid_dataplane';
-  -- app에서 읽는 자리는 셋이다. 첫째는 학습 맞춤 스위치다(ADR 0076 결정 3). 값 계산 대상이 "켜진 업체"라서 그 한 줄을
+  -- app에서 읽는 자리는 다섯이다. 첫째는 학습 맞춤 스위치다(ADR 0076 결정 3). 값 계산 대상이 "켜진 업체"라서 그 한 줄을
   -- 읽어야 하고, 그 밖의 사용자 작성 상태에는 여전히 닿지 않는다 -- schema 전체 grant나 default privilege를 주면
   -- app에 표가 늘 때마다 dataplane이 저절로 읽게 된다. 쓰기는 주지 않는다. 마이그레이션 전에 이 스크립트가 돌 수
   -- 있으므로 표가 있을 때만 준다.
@@ -116,6 +116,16 @@ begin
   -- 뺀 줄을 읽는다. 계산 상태는 mart에 쓰고 이 표에는 쓰지 않으므로 SELECT만 준다.
   if to_regclass('app.value_check_target') is not null then
     execute 'grant select on app.value_check_target to eatbid_dataplane';
+  end if;
+  -- 다섯째 자리는 값 도달 감시다(ADR 0119 결정 2, #850). 값 대상 view가 틀려도 함께 침묵하지 않도록 15분 감시가 등록 사업장을
+  -- view를 거치지 않고 등록 표·이용권 표에서 직접 센다. 그 판정에 드는 열만 SELECT로 준다 — 결제자 이름·메모·만든 사람 같은 열은
+  -- 열지 않는다. 쓰기는 주지 않는다.
+  if to_regclass('app.registered_business') is not null then
+    execute 'grant select (workspace_id, registered_business_id, business_number, registered_at, revoked_at) '
+            'on app.registered_business to eatbid_dataplane';
+  end if;
+  if to_regclass('app.account_pass') is not null then
+    execute 'grant select (workspace_id, starts_at, ends_at, canceled_at) on app.account_pass to eatbid_dataplane';
   end if;
   -- 발행 제외 원장(ingest.publication_exclusion, ADR 0061)을 validate가 쓰는 권한도 위 ingest 전체 DML과
   -- 아래 migrator default privilege가 준다. 표마다 따로 주지 않는 이유는 수집 단계가 ingest의 어느 표에나 쓰는
