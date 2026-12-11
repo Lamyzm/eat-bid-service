@@ -102,6 +102,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}",
       // 운영자가 정한 사업장 지역의 통째 교체다(#482).
       "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}/eligibility-areas",
+      // 사업장 하나와 함께 넣은 고객 한 곳이 같이 넣은 공고 목록이다(#707).
+      "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}/shared-attempts",
       // 계정 쪽 변경 기록과 새 고객에서 빼기다(#689).
       "/api/v1/operator/customers/{workspaceId}/changes",
       // 운영자가 고객에게 연락할 번호 하나다(#682). 고객 한 건 응답에 key를 더하면 옛 web이 strict 검증에서 깨져 따로 둔다.
@@ -110,6 +112,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/customers/{workspaceId}/new-customer-dismissal",
       // 운영자가 고객·업체에 남기는 연락 기록이다(#695). 숨기기는 기록 아래 동사 이름 segment다.
       "/api/v1/operator/customers/{workspaceId}/notes",
+      // 고객 화면 사업장마다 같은 공고에 함께 넣은 우리 고객이다(#707). 할 일 요약은 tasks의 opt-in include다.
+      "/api/v1/operator/customers/{workspaceId}/shared-customers",
       // 운영자 시장 자리다(ADR 0071 결정 9). 자리 교체 뒤에도 운영자 전용이라 사장님 응답과 resource를 나눴다.
       // 연장·회수는 상태 변경 명령이라 자리 아래 동사 이름 segment다.
       // 운영자가 업체를 찾아 둘러보는 검색과 운영자 계정마다 남는 최근 본 업체다(#251).
@@ -206,10 +210,12 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorCustomerChanges",
         "listOperatorCustomerNoteMatches",
         "listOperatorCustomerNotes",
+        "listOperatorCustomerSharedCustomers",
         "listOperatorCustomers",
         "listOperatorFirmNotes",
         "listOperatorMarketSeats",
         "listOperatorRecentFirms",
+        "listOperatorSharedAttempts",
         "listOperatorTasks",
         "listOperatorUnsetBusinesses",
         "listOperatorWorkspaces",
