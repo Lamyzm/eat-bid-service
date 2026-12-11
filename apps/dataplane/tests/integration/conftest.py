@@ -5,7 +5,6 @@ import subprocess
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from uuid import uuid4
 
 import psycopg
 import pytest
@@ -21,6 +20,12 @@ from eatbid.ingest.postgres_replay_repository import PsycopgReplayRunRepository
 from eatbid.ingest.postgres_repository import PsycopgObservationRepository
 
 from ..unit.fakes import MemoryRawObjectStore
+from .container_reaper import (
+    REAP_LABEL_KEY,
+    REAP_LABEL_VALUE,
+    owned_container_name,
+    reap_orphan_test_containers,
+)
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 FIXTURE_ROOT = Path(__file__).parents[1] / "fixtures"
@@ -48,14 +53,20 @@ class PipelineServices:
 
 @pytest.fixture(scope="session")
 def migrated_db() -> MigratedDatabase:
-    container_name = f"eatbid-dataplane-test-{uuid4().hex}"
-    container = PostgresContainer(
-        "postgres:16-alpine",
-        username="eatbid",
-        password="eatbid-task13",
-        dbname="eatbid",
-        driver=None,
-    ).with_name(container_name)
+    # 강제 종료된 앞 실행의 container를 먼저 치운다. Ryuk만으로는 이 PC에서 남는 일이 있었다(#857).
+    reap_orphan_test_containers()
+    container_name = owned_container_name("dataplane-test")
+    container = (
+        PostgresContainer(
+            "postgres:16-alpine",
+            username="eatbid",
+            password="eatbid-task13",
+            dbname="eatbid",
+            driver=None,
+        )
+        .with_name(container_name)
+        .with_kwargs(labels={REAP_LABEL_KEY: REAP_LABEL_VALUE})
+    )
     container.start()
     wrapped = container.get_wrapped_container()
     try:

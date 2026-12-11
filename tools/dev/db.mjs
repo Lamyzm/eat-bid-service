@@ -31,6 +31,7 @@ import {
   writeDevEnvFile,
   devEnvPath,
 } from "./dev-env.mjs";
+import { ownerLabels, reapAbandonedDevContainers } from "./reap.mjs";
 import { assertPortUsable, choosePort, isPortExcluded, isPortFree, readExcludedPortRanges } from "./ports.mjs";
 
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
@@ -200,6 +201,7 @@ function printSummary(config) {
 }
 
 async function up({ environment = process.env } = {}) {
+  reapQuietly();
   const stored = fillMissingSecrets(readDevEnvFile(environment));
   const merged = mergeEnvironment(stored, environment);
   const ranges = readExcludedPortRanges();
@@ -216,6 +218,7 @@ async function up({ environment = process.env } = {}) {
       port: config.EATBID_DEV_DB_PORT,
       database: config.EATBID_DEV_DB_NAME,
       ownerPassword: config.EATBID_DEV_DB_OWNER_PASSWORD,
+      ownerLabels: ownerLabels(repoRoot),
     });
     waitForReady(config.EATBID_DEV_DB_CONTAINER);
     buildDatabase(config);
@@ -255,12 +258,25 @@ function status({ environment = process.env } = {}) {
   printSummary(config);
 }
 
-const USAGE = `사용: pnpm dev:db <up|reset|down|status>
+/**
+ * worktree를 지운 뒤 남은 개발 DB는 다음 `up`이 치운다. worktree 정리를 한 명령이 맡지 않는 저장소라(앱·손·agent가
+ * 각자 지운다) 가장 자주 지나가는 `up`에 붙였다. 회수가 실패해도 자기 DB를 세우는 일은 막지 않는다.
+ */
+function reapQuietly() {
+  try {
+    reapAbandonedDevContainers(repoRoot, { say, reportKept: false });
+  } catch (error) {
+    say(`[reap] 개발 DB 회수를 건너뜁니다: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+const USAGE = `사용: pnpm dev:db <up|reset|down|status|reap>
 
   up      없으면 만들고 있으면 그대로 쓴다. 스키마가 저장소와 다르면 고치지 않고 거부한다.
   reset   버리고 처음부터 다시 만든다. 어긋난 개발 DB의 유일한 해결책이다.
   down    버린다. e2e처럼 포트를 다투는 작업 전에 쓴다.
-  status  지금 상태와 접속 정보를 보여 준다(아무것도 바꾸지 않는다).`;
+  status  지금 상태와 접속 정보를 보여 준다(아무것도 바꾸지 않는다).
+  reap    만든 worktree가 사라졌고 아무도 붙지 않은 개발 DB를 버린다. worktree를 지운 뒤 쓴다.`;
 
 export async function main(argv) {
   const command = argv[0] ?? "up";
@@ -268,6 +284,10 @@ export async function main(argv) {
   if (command === "reset") return reset();
   if (command === "down") return down();
   if (command === "status") return status();
+  if (command === "reap") {
+    reapAbandonedDevContainers(repoRoot, { say });
+    return undefined;
+  }
   say(USAGE);
   process.exitCode = 64;
   return undefined;

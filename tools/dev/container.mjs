@@ -34,12 +34,15 @@ export function removeContainer(name) {
 /**
  * 이름 붙은 volume을 쓰지 않는다. 컨테이너를 지우면 자료도 함께 사라져야 `reset`이 정말로 처음부터
  * 다시 만드는 명령이 된다. 살려 둔 volume 하나가 다음 사람에게 "왜 이 행이 여기 있지"를 남긴다.
+ *
+ * `ownerLabels`는 만든 worktree와 저장소를 적는다. worktree가 사라진 뒤 회수(`reap.mjs`)가 주인을 이것으로만 판정한다.
  */
-export function startContainer({ name, port, database, ownerPassword }) {
+export function startContainer({ name, port, database, ownerPassword, ownerLabels = [] }) {
   docker([
     "run", "--detach",
     "--name", name,
     "--label", "eatbid.layer=dev-database",
+    ...ownerLabels.flatMap((label) => ["--label", label]),
     "--env", "POSTGRES_USER=eatbid_owner",
     "--env", `POSTGRES_PASSWORD=${ownerPassword}`,
     "--env", `POSTGRES_DB=${database}`,
