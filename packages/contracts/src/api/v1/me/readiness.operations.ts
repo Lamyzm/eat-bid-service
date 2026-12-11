@@ -23,7 +23,8 @@ export const myReadinessBusinessSchema = z.strictObject({
 /**
  * 이용권 줄의 사실이다. 값 판정 가운데 이용권 기간 부분만 본다 — 공고마다인 자리 걸림(ADR 0116)은 넣지 않는다(ADR 0096 결정 1).
  * 상태별로 있는 칸이 달라 판별 union으로 둔다. `active`인데 만료일이 없거나 `none`인데 만료일이 있는 응답은 만들 수 없어야 한다.
- * `expiresOn`은 받는 마지막 KST 날짜(끝 − 1일, ADR 0089 결정 2)이고, `endingSoon`은 만료일까지 7일 안이다.
+ * `expiresOn`은 받는 마지막 KST 날짜다 — 연장으로 이어 붙은 줄이 있으면 가장 늦은 끝 − 1일이다(ADR 0089 결정 2). `endingSoon`은 만료일까지
+ * 7일 안이며, 운영 고객 목록의 `만료 7일 전`과 같은 창(`operatorCustomerEndingWindowDays`)을 써야 두 화면이 어긋나지 않는다.
  */
 export const myReadinessPassSchema = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("none") }),
