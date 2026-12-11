@@ -11,6 +11,9 @@ import { resolve } from "node:path";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
+import { REAP_LABEL, docker, reapOrphanTestContainersOnce, testContainerName } from "./test-container-reaper.fixture";
+
+export { docker };
 
 export const repositoryRoot = resolve(import.meta.dir, "../../..");
 export const migrationFolder = resolve(repositoryRoot, "packages/db/drizzle");
@@ -32,21 +35,6 @@ export type TestSql = postgres.Sql<{ bigint: bigint }>;
  */
 export function connectTestSql(url: string, options?: postgres.Options<{}>): TestSql {
   return postgres(url, options) as unknown as TestSql;
-}
-
-export async function docker(...args: string[]): Promise<string> {
-  const child = Bun.spawn(["docker", ...args], {
-    cwd: repositoryRoot,
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  if (exitCode !== 0) throw new Error(`docker ${args[0]} failed: ${stderr.trim()}`);
-  return stdout.trim();
 }
 
 export async function expectDenied(label: string, work: () => Promise<unknown>): Promise<void> {
@@ -115,13 +103,15 @@ export function disposableDatabase(options: DisposableDatabaseOptions) {
    * 기본값으로는 여유가 없으므로, 호출하는 test는 개별 timeout override를 반드시 넘긴다(2026-09-10 push gate 불안정).
    */
   async function withDatabase<A>(work: (database: DisposableDatabase) => Promise<A>): Promise<A> {
-    const name = `${ownedContainerPrefix}${Date.now()}`;
+    await reapOrphanTestContainersOnce();
+    const name = testContainerName(options.task);
     let owner: TestSql | undefined;
     let api: TestSql | undefined;
     await docker(
       "run", "--detach", "--rm",
       "--name", name,
       "--label", taskLabel,
+      "--label", REAP_LABEL,
       "--env", "POSTGRES_USER=eatbid_owner",
       "--env", "POSTGRES_PASSWORD=owner-test-secret",
       "--env", "POSTGRES_DB=eatbid_test",

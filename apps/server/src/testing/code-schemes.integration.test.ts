@@ -4,6 +4,12 @@ import { resolve } from "node:path";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
+import {
+  REAP_LABEL,
+  docker,
+  reapOrphanTestContainersOnce,
+  testContainerName,
+} from "../../fixtures/test-container-reaper.fixture";
 import { DrizzleCodeReader } from "../modules/reference/infrastructure/drizzle/drizzle-code-reader";
 
 const repositoryRoot = resolve(import.meta.dir, "../../../..");
@@ -93,26 +99,17 @@ const seed = `
     (5702, 5741, 11.111111, 22.222222, 'EPSG:4326', 5711);
 `;
 
-async function docker(...args: string[]): Promise<string> {
-  const child = Bun.spawn(["docker", ...args], { cwd: repositoryRoot, stdout: "pipe", stderr: "pipe" });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  if (exitCode !== 0) throw new Error(`docker ${args[0]} failed: ${stderr.trim()}`);
-  return stdout.trim();
-}
-
 async function withSeededDatabase(
   work: (client: ReturnType<typeof postgres>) => Promise<void>,
 ): Promise<void> {
-  const name = `eatbid-eat57-${process.pid}-${Date.now()}`;
+  await reapOrphanTestContainersOnce();
+  const name = testContainerName("eat57");
   let client: ReturnType<typeof postgres> | undefined;
   await docker(
     "run", "--detach", "--rm",
     "--name", name,
     "--label", taskLabel,
+    "--label", REAP_LABEL,
     "--env", "POSTGRES_USER=eatbid_owner",
     "--env", "POSTGRES_PASSWORD=owner-test-secret",
     "--env", "POSTGRES_DB=eatbid_test",
