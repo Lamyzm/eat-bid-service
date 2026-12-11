@@ -1,6 +1,7 @@
 # 0096 — 처음 쓰는 길의 준비 상태는 새 고객 조회 하나가 기존 사실(이용권·eaT 관측)에서 읽고, 도움말은 web이 소유하는 공개 화면 하나다
 
-- Status: Proposed
+- Status: Accepted
+  (확정 근거: 사장님 결정 2026-12-10(직접 답, 미답 질문은 추천안), #593 병합 · #772)
 - Date: 2026-12-10
 - Supersedes: 없음
 - 관련 결정: [ADR 0032](0032-authentication-and-authorization-boundary.md)(세션·계정 생성 명령), [ADR 0078](0078-browser-extension-as-fourth-deployable.md)(확장, 결정 7 eaT 관측),

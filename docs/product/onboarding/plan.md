@@ -9,7 +9,7 @@ review_trigger: pass-rule-or-extension-distribution-or-contact-channel-change
 # 고객 온보딩·지원 흐름 기획서 — 가입부터 eaT에서 첫 값, 막혔을 때 문의까지
 
 - 작업: [#560](https://github.com/Lamyzm/eat-bid-service/issues/560)
-- 결정: [PDR-0017](../decisions/0017-onboarding-readiness-in-my-account.md)(제품), [ADR 0096](../../adr/0096-readiness-from-existing-facts-and-public-help.md)(아키텍처), 둘 다 Proposed
+- 결정: [PDR-0017](../decisions/0017-onboarding-readiness-in-my-account.md)(제품), [ADR 0096](../../adr/0096-readiness-from-existing-facts-and-public-help.md)(아키텍처), ADR 0096 Accepted · PDR-0017 Active (#772)
 - 명세: [`spec.md`](spec.md)
 - 시안: §8과 #560 issue 댓글의 Artifact 링크
 - 전제: [ADR 0089](../../adr/0089-account-pass-gates-values.md)(값은 계정 이용권 하나가 연다), [PDR-0029](../decisions/0029-one-customer-per-seat-checked-at-pass.md)·[ADR 0116](../../adr/0116-seat-taken-with-pass-and-scopes-values.md)(자리는 이용권 발급 때 함께 잡고, 값은 내 자리에 걸린 공고에만), [ADR 0078](../../adr/0078-browser-extension-as-fourth-deployable.md)(확장, 크롬 계열),
