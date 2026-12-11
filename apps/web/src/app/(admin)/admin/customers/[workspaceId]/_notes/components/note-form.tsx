@@ -1,5 +1,5 @@
 /**
- * @module 책임: 연락 기록 판 위의 남기기 한 줄 — 연락 방법·내용·다시 연락할 날·`남기기` — 을 그린다(admin-ia spec §1.3, README §5.3).
+ * @module 책임: 연락 기록 판 위의 저장 한 줄 — 연락 방법·내용·다시 연락할 날·`저장` — 을 그린다(admin-ia spec §1.3, README §5.3).
  * 잡힌 날이 오늘이거나 지났으면 새 날이나 `더 연락 안 함`을 골라야 남는다. 고르지 않고 누르면 날 칸 아래에서 말한다.
  */
 'use client';
@@ -157,9 +157,10 @@ export function NoteForm({ workspaceId, standing, today }: NoteFormProps) {
           rows={2}
           placeholder='예: 값이 안 뜬다고 하심. 확장 로그인 계정이 다름'
           aria-invalid={bodyMissing || undefined}
+          aria-describedby={bodyMissing ? `${id}-body-missing` : undefined}
         />
         {bodyMissing ? (
-          <p role='alert' className='text-label text-danger'>
+          <p id={`${id}-body-missing`} role='alert' className='text-label text-danger'>
             {WRITE_BODY}
           </p>
         ) : null}
