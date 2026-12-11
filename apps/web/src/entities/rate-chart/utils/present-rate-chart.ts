@@ -8,12 +8,33 @@ import type { Temporal } from '@eatbid/domain';
 
 import { planFloorLabels, type PlacedLabel } from './floor-labels';
 import { legendItems, type LegendItem } from './rate-legend';
-import { averageLine, endLabels, floorBands, type AverageLine, type Band, type EndLabel } from './rate-lines';
+import {
+  averageLine,
+  endLabels,
+  floorBands,
+  type AverageLine,
+  type Band,
+  type EndLabel
+} from './rate-lines';
 import { noticeMarks, type Dot, type FloorMark, type RateChartForm } from './rate-marks';
 import { hasMine, rateMonths, rateTotals, type RateMonth, type RateTotals } from './rate-months';
-import { CHART_WIDTH, LEFT_GUTTER, monthColumns, yScale, type MonthColumn, type YScale } from './rate-scale';
+import {
+  CHART_WIDTH,
+  LEFT_GUTTER,
+  monthColumns,
+  yScale,
+  type MonthColumn,
+  type YScale
+} from './rate-scale';
 import { describeMonth, monthRows, type MonthRow } from './rate-text';
-import { belowFloorDepth, belowFloorText, milliOf, type Milli, type RateNotice } from './rate-values';
+import {
+  belowFloorDepth,
+  belowFloorText,
+  isFarFromFloor,
+  milliOf,
+  type Milli,
+  type RateNotice
+} from './rate-values';
 
 export type { Dot, FloorMark, RateChartForm } from './rate-marks';
 export type { AverageLine, Band, EndLabel, Segment } from './rate-lines';
@@ -30,7 +51,11 @@ export type RateChartInput = {
   readonly noticeRowLabel: string;
 };
 
-export type FloorLabel = PlacedLabel & { readonly pointY: number; readonly pointR: number; readonly labelY: number };
+export type FloorLabel = PlacedLabel & {
+  readonly pointY: number;
+  readonly pointR: number;
+  readonly labelY: number;
+};
 
 export type RateChartView = {
   readonly form: RateChartForm;
@@ -64,9 +89,13 @@ const MONTH_HEAD = 30;
 const ROW_HEIGHT = 22;
 const YEAR_ROW = 22;
 
+/**
+ * 세로축을 정하는 값이다. 동떨어진 내 값(`isFarFromFloor`)은 넣지 않는다 — 9%대 값 하나가 축을 8~96%로 늘려 하한 둘레가 한 줄로
+ * 눌렸다(#788). 그 점은 `noticeMarks`가 축 가장자리에 세모로 놓고 범례가 개수를 말한다.
+ */
 function plottedValues(input: RateChartInput, months: readonly RateMonth[]): Milli[] {
   const values = input.notices.flatMap((notice) => {
-    const own = notice.mine === null ? [] : [milliOf(notice.mine)];
+    const own = notice.mine === null || isFarFromFloor(notice) ? [] : [milliOf(notice.mine)];
     if (input.form === 'month-averages') return own;
     return [
       milliOf(notice.floor),
@@ -106,7 +135,8 @@ export function presentRateChart(input: RateChartInput): RateChartView {
     month.notices.flatMap((notice) => {
       const depth = belowFloorDepth(notice);
       const dot = dots.find((candidate) => candidate.key === `${notice.id}-mine`);
-      return depth === null || dot === undefined
+      // 축 밖 점은 라벨·가장 낮은 값에서 뺀다. 가장자리 세모의 툴팁과 값 표가 그 값을 그대로 말한다.
+      return depth === null || dot === undefined || dot.edge !== null
         ? []
         : [{ notice, depth, dot, column: columns[index]! }];
     })
@@ -173,17 +203,36 @@ export function presentRateChart(input: RateChartInput): RateChartView {
       submitted: dots.filter((dot) => dot.tone !== 'winning').length,
       below: belowNotices.length,
       hasFloorMarks: form === 'notice-points' && input.notices.length > 0,
-      foldedDeepest: plan.kind === 'legend' ? deepest : null
+      foldedDeepest: plan.kind === 'legend' ? deepest : null,
+      edgeLow: {
+        count: dots.filter((dot) => dot.edge === 'low').length,
+        text: scale.ticks[0]!.text
+      },
+      edgeHigh: {
+        count: dots.filter((dot) => dot.edge === 'high').length,
+        text: scale.ticks.at(-1)!.text
+      }
     }),
     totals,
     months,
     showMine,
-    summary: summaryText(input.months.length, totals, showMine)
+    summary: summaryText(
+      input.months.length,
+      totals,
+      showMine,
+      dots.filter((dot) => dot.edge !== null).length
+    )
   };
 }
 
-function summaryText(monthCount: number, totals: RateTotals, showMine: boolean): string {
+function summaryText(
+  monthCount: number,
+  totals: RateTotals,
+  showMine: boolean,
+  offAxis: number
+): string {
   const head = `${monthCount}달 투찰률 그래프, 공고 ${totals.noticeCount}건`;
   if (!showMine) return `${head}. 값은 아래 값 표에 있어요.`;
-  return `${head}, 넣은 공고 ${totals.submitted ?? 0}건, 하한미달 ${totals.belowFloor ?? 0}건. 값은 아래 값 표에 있어요.`;
+  const edge = offAxis > 0 ? `, 그래프 밖 ${offAxis}점` : '';
+  return `${head}, 넣은 공고 ${totals.submitted ?? 0}건, 하한미달 ${totals.belowFloor ?? 0}건${edge}. 값은 아래 값 표에 있어요.`;
 }

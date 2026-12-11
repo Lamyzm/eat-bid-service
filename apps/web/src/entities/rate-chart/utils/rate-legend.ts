@@ -1,10 +1,18 @@
 /**
  * @module 책임: 투찰률 그래프 범례 항목(표지·이름·점 수)을 고른다. 그 보기에 점이 0인 항목은 숨기고, 하한미달 라벨을 접었을 때는
- * 가장 깊은 하한미달을 범례 한 줄에 싣는다.
+ * 가장 깊은 하한미달을, 세로축 밖 점이 있으면 그 수를 범례 한 줄에 싣는다.
  */
 import { belowFloorText, type Milli } from './rate-values';
 
-export type LegendMark = 'winning' | 'mine' | 'mine-won' | 'submitted' | 'below' | 'floor';
+export type LegendMark =
+  | 'winning'
+  | 'mine'
+  | 'mine-won'
+  | 'submitted'
+  | 'below'
+  | 'floor'
+  | 'edge-low'
+  | 'edge-high';
 
 export type LegendItem = {
   readonly mark: LegendMark;
@@ -25,6 +33,9 @@ export type LegendCounts = {
   readonly hasFloorMarks: boolean;
   /** 하한미달 점별 라벨을 범례로 접었으면 가장 깊은 거리다. */
   readonly foldedDeepest: Milli | null;
+  /** 세로축 아래·위로 벗어나 가장자리 세모로 놓인 점 수와 그 가장자리 눈금 글자(`86.0`)다. */
+  readonly edgeLow: { readonly count: number; readonly text: string };
+  readonly edgeHigh: { readonly count: number; readonly text: string };
 };
 
 function item(mark: LegendMark, name: string, count: number): LegendItem {
@@ -49,6 +60,11 @@ export function legendItems(counts: LegendCounts): readonly LegendItem[] {
           : { lead: '가장 낮은 값', value: belowFloorText(counts.foldedDeepest) }
     });
   }
+  // 축 밖 점은 숨기지 않는다. 값 기준 이름(`86.0% 아래`)으로 몇 점이 어느 쪽으로 벗어났는지 말한다.
+  if (counts.edgeLow.count > 0)
+    items.push(item('edge-low', `${counts.edgeLow.text}% 아래`, counts.edgeLow.count));
+  if (counts.edgeHigh.count > 0)
+    items.push(item('edge-high', `${counts.edgeHigh.text}% 위`, counts.edgeHigh.count));
   if (counts.form === 'notice-points' && counts.hasFloorMarks)
     items.push({ mark: 'floor', name: '하한선 · 공고마다', count: null, deepest: null });
   return items;
