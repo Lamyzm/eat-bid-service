@@ -7,6 +7,7 @@ import { kstMonthTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { firmNameStateSchema } from "../../../values/firm-name-state";
 import { moneyWireSchema } from "../../../values/money";
 import { baseRelativeBidRateWireSchema, bidRateWireSchema } from "../../../values/rate";
 import { maxRegisteredBusinesses } from "./business.resource";
@@ -78,7 +79,9 @@ export const auctionLedgerBeforePassSchema = z.strictObject({
  * 업체의 가장 최근 명단 줄 라벨이며 표시용이다(AGENTS 2). 관측되지 않았으면 null이다.
  */
 export const auctionLedgerWinnerSchema = z.strictObject({
+  // 정정 요청으로 닫은 업체와 이용권 없는 계정이 보는 다른 업체는 이름을 비운다. 상태 칸은 `include`에 `name-state`가 있을 때만 싣는다.
   name: z.string().min(1).max(512).nullable(),
+  nameState: firmNameStateSchema.optional(),
 }).meta({ id: "AuctionLedgerWinner" });
 
 export const auctionLedgerRowSchema = z.strictObject({

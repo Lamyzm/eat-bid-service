@@ -985,8 +985,20 @@
                 "nullable": true,
                 "type": "string"
               },
+              "nameState": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/FirmNameState"
+                  }
+                ]
+              },
               "supplierPartyId": {
-                "$ref": "#/components/schemas/PositiveBigintText"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
               }
             },
             "required": [
@@ -1595,11 +1607,23 @@
           "mine": {
             "type": "boolean"
           },
+          "nameState": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FirmNameState"
+              }
+            ]
+          },
           "submitted": {
             "$ref": "#/components/schemas/NonNegativeCount"
           },
           "supplierPartyId": {
-            "$ref": "#/components/schemas/PositiveBigintText"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ],
+            "nullable": true
           },
           "unknown": {
             "$ref": "#/components/schemas/NonNegativeCount"
@@ -2698,6 +2722,13 @@
             "minLength": 1,
             "nullable": true,
             "type": "string"
+          },
+          "nameState": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FirmNameState"
+              }
+            ]
           }
         },
         "required": [
@@ -2959,11 +2990,28 @@
                 "nullable": true,
                 "type": "string"
               },
+              "nameState": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/FirmNameState"
+                  }
+                ]
+              },
               "sourceSupplierAccountId": {
-                "$ref": "#/components/schemas/PositiveBigintText"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
               },
               "supplierPartyId": {
-                "$ref": "#/components/schemas/PositiveBigintText"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
               }
             },
             "required": [
@@ -6794,6 +6842,14 @@
           "baseAmountMax"
         ],
         "type": "object"
+      },
+      "FirmNameState": {
+        "enum": [
+          "shown",
+          "withheld",
+          "no-pass"
+        ],
+        "type": "string"
       },
       "FloorLineLadder": {
         "additionalProperties": false,
@@ -13423,6 +13479,21 @@
                 }
               ]
             }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "name-state"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
+            }
           }
         ],
         "responses": {
@@ -14285,6 +14356,21 @@
                   "$ref": "#/components/schemas/PositiveBigintText"
                 }
               ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "name-state"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
             }
           }
         ],
@@ -15339,10 +15425,16 @@
             "in": "query",
             "name": "include",
             "schema": {
-              "enum": [
-                "explore"
-              ],
-              "type": "string"
+              "items": {
+                "enum": [
+                  "explore",
+                  "name-state"
+                ],
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 1,
+              "type": "array"
             }
           }
         ],
@@ -16925,10 +17017,16 @@
             "in": "query",
             "name": "include",
             "schema": {
-              "enum": [
-                "winner"
-              ],
-              "type": "string"
+              "items": {
+                "enum": [
+                  "winner",
+                  "name-state"
+                ],
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 1,
+              "type": "array"
             }
           }
         ],

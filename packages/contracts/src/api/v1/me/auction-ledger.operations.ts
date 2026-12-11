@@ -4,6 +4,7 @@ import { z } from "zod";
 import { kstMonthTextSchema } from "../../../atoms/calendar";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../common/problem-details";
+import { firmNameStateInclude, includeListSchema } from "../../../values/firm-name-state";
 import { createOperationRegistry, defineOperation, pathParameter } from "../../operation";
 import { auctionLedgerV1ResponseSchema } from "./auction-ledger.response";
 
@@ -24,7 +25,9 @@ export const businessAuctionLedgerQuerySchema = z.strictObject({
  * 명단을 한 번 더 읽어 무거우므로 켤 때만 받고, 늘 실으면 배포 중 옛 web이 응답을 통째로 거부한다.
  */
 export const organizationAuctionLedgerQuerySchema = z.strictObject({
-  include: z.literal("winner").optional(),
+  // `name-state`는 낙찰 업체 이름 옆에 공개 상태를 싣는다(#681). 옛 web이 보내던 `include=winner` 한 값은 그대로 통하고, 새 값을
+  // 모르는 옛 server는 400을 내므로 web은 server가 먼저 배포된 뒤에 보낸다.
+  include: includeListSchema(["winner", firmNameStateInclude]).optional(),
 }).meta({ id: "OrganizationAuctionLedgerQuery" });
 
 /** 기관별 장부가 싣는 창의 달 수다. 학교·공고 상세·확장 학교 줄이 밝히는 "지난 12달"이다. */

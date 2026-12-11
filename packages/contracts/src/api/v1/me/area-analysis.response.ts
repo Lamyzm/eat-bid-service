@@ -8,6 +8,7 @@ import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { eligibilityAreaSchema } from "../../../values/eligibility-area";
+import { firmNameStateSchema } from "../../../values/firm-name-state";
 import { bidRateWireSchema } from "../../../values/rate";
 import { auctionLedgerRowSchema, maxAuctionLedgerRows } from "./auction-ledger.response";
 
@@ -22,8 +23,10 @@ export const areaAnalysisRowSchema = auctionLedgerRowSchema.omit({ eatbid: true 
  * 관측한 업체명이고 정체성이 아니다(AGENTS 2) — 정체성은 `supplierPartyId`다.
  */
 export const areaAnalysisFirmSchema = z.strictObject({
-  supplierPartyId: positiveBigintTextSchema,
+  // 정정 요청으로 닫은 업체와 이용권 없는 계정이 보는 다른 업체는 셈은 남기고 ID와 이름을 비운다(#681).
+  supplierPartyId: positiveBigintTextSchema.nullable(),
   label: z.string().min(1).max(200).nullable(),
+  nameState: firmNameStateSchema.optional(),
   /** 이 사업장의 원본 업체인가. 표 순위 밖이어도 이 줄은 늘 싣는다. */
   mine: z.boolean(),
   submitted: nonNegativeCountSchema,
