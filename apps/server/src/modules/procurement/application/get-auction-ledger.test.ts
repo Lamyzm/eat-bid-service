@@ -15,7 +15,7 @@ import { learnedFirmOf } from "../domain/number-holding";
 import type { AccountLearnedFirmReader } from "./account-learned-firm";
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
 import { AuctionLedgerWindowInvalid, GetAuctionLedger, type AuctionLedgerScope } from "./get-auction-ledger";
-import type { LearnedPickReader } from "./learned-pick-reader";
+import type { LearnedPickLookup, LearnedPickReader } from "./learned-pick-reader";
 import { OrganizationNotFound } from "./organization-not-found";
 
 const WORKSPACE = 4n;
@@ -75,6 +75,8 @@ function harness(options: {
   /** 학습 지정 이력이다. 주지 않으면 `designatedSupplierPartyId`를 오래전부터 열린 지정 하나로 본다. */
   readonly designations?: readonly LearnedFirmDesignationPeriod[];
   readonly organizationExists?: boolean;
+  /** 학습 값이 있는 업체다. 주지 않으면 모든 공고가 값 없음이다. */
+  readonly valuedParties?: readonly bigint[];
 }) {
   const calls: Calls = { bySupplier: [], byOrganization: [], learned: [] };
   const businesses: RegisteredBusinessReader = {
@@ -108,7 +110,10 @@ function harness(options: {
       calls.learned.push(input);
       return {
         valueBuild: { buildId: 712n, computedAt: Temporal.Instant.from("2026-11-01T00:00:00Z") },
-        byAuction: new Map(input.auctionAttemptIds.map((id) => [id, { kind: "no-value", modelAvailable: true } as const])),
+        byAuction: new Map(input.auctionAttemptIds.map((id): [bigint, LearnedPickLookup] => [
+          id,
+          options.valuedParties?.includes(input.supplierPartyId) ? LEARNED_VALUE : { kind: "no-value", modelAvailable: true },
+        ])),
       };
     },
   };
@@ -131,6 +136,24 @@ function harness(options: {
   }));
   return { calls, run };
 }
+
+/** 학습 끝 달(9월)이 11월 개찰보다 앞선 모형의 값이다. 이용권 전 값이 될 수 있다. */
+const LEARNED_VALUE: LearnedPickLookup = {
+  kind: "value",
+  multipleTenThousandths: 9913,
+  memoryRounds: 412,
+  model: {
+    modelBuildId: 77n,
+    sha256: "0123456789abcdef".repeat(4),
+    trainedBy: "research-freeze",
+    codeVersion: "learned-pick-2026.10.0",
+    openedMonth: kstMonth("2026-10"),
+    trainingFromMonth: kstMonth("2023-09"),
+    trainingThroughMonth: kstMonth("2026-08"),
+    validationMonth: kstMonth("2026-09"),
+    validationRatioToB0: canonicalDecimal("1.065600", 6),
+  },
+};
 
 const businessScope = (overrides: Partial<Extract<AuctionLedgerScope, { kind: "business" }>> = {}): AuctionLedgerScope => ({
   kind: "business",
@@ -284,5 +307,29 @@ describe("이용권 전 값", () => {
     expect(result.right.rows.map((row) => [row.eatbid, row.beforePass])).toEqual([
       [{ state: "none", reason: "outside-pass" }, null],
     ]);
+  });
+
+  test("이용권 전 값은 그때 이 계정의 값 받는 업체 줄에만 싣고, 다른 계정이 받아 계산된 형제 사업장 값은 싣지 않는다(#615)", async () => {
+    // 이 계정은 이용권이 없고 값 받는 업체는 첫 사업장(7701)이다. 형제 사업장 업체(7702)는 다른 계정이 값 받는 업체로 두어 학습 값이 있다.
+    // 이 계정이 이용권을 가졌더라도 7702는 집 안 조율 값을 받았을 것이라, 그 학습 값은 이 계정의 "이용권 전" 값이 아니다.
+    const { calls, run } = harness({
+      businesses: [linked(3n, 7701n), linked(5n, 7702n)],
+      facts: [fact(1n, 7701n), fact(1n, 7702n)],
+      valuedParties: [7701n, 7702n],
+      lookup: { kind: "found", business: linked(5n, 7702n) },
+    });
+    const result = await run(businessScope({ registeredBusinessId: 5n, withBeforePass: true }));
+    if (result._tag !== "Right") throw new Error("장부가 실패했다");
+    expect(calls.learned).toEqual([]);
+    expect(result.right.rows.map((row) => [row.registeredBusinessId, row.eatbid, row.beforePass])).toEqual([
+      [5n, { state: "none", reason: "outside-pass" }, null],
+    ]);
+    const own = await harness({
+      businesses: [linked(3n, 7701n), linked(5n, 7702n)],
+      facts: [fact(1n, 7701n), fact(1n, 7702n)],
+      valuedParties: [7701n, 7702n],
+    }).run(businessScope({ withBeforePass: true }));
+    if (own._tag !== "Right") throw new Error("장부가 실패했다");
+    expect(own.right.rows.map((row) => row.beforePass?.trainingThroughMonth)).toEqual([kstMonth("2026-08")]);
   });
 });
