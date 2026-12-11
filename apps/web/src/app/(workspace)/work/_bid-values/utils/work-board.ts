@@ -10,6 +10,8 @@
  */
 import type { BidBoardRowWire, MyBidBoardV1Response } from '@eatbid/contracts/api/v1/me';
 
+import { buildAuctionRoute, type AuctionRoute } from '@/routing/auction';
+
 import { marketMonthTexts, ruleText, value90Text } from './cell-values';
 import {
   carriesServerValues,
@@ -46,6 +48,8 @@ export interface BusinessValue {
 
 export interface NoticeRow {
   readonly auctionId: string;
+  /** 줄을 누르면 가는 공고 상세 주소다. */
+  readonly href: AuctionRoute;
   /** "09:00"처럼 KST 마감 시각이다. */
   readonly time: string;
   /** 9·10시가 아닌 마감이다. 대부분 9·10시라 다른 시각은 눈에 띄어야 놓치지 않는다. */
@@ -114,6 +118,7 @@ function noticeRow(row: BidBoardRowWire, closes: ReturnType<typeof kstOf>): Noti
   const time = hourMinuteText(closes);
   return {
     auctionId: row.auctionId,
+    href: buildAuctionRoute({ auctionId: row.auctionId }),
     time,
     unusualTime: time !== '09:00' && time !== '10:00',
     organization: row.organizationLabel ?? row.title ?? '공고명 모름',
