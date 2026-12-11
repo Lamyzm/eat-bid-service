@@ -32,10 +32,10 @@ describe('도움말 글 목록', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('글 제목은 질문이 아니고 단계는 두 개에서 다섯 개 사이의 해요체 문장이다', () => {
+  it('글 제목은 질문이 아니고 단계는 세 개에서 다섯 개 사이의 해요체 문장이다', () => {
     for (const article of articles) {
       expect([article.id, article.title.endsWith('?')]).toEqual([article.id, false]);
-      expect([article.id, article.steps.length >= 2 && article.steps.length <= 5]).toEqual([
+      expect([article.id, article.steps.length >= 3 && article.steps.length <= 5]).toEqual([
         article.id,
         true
       ]);
@@ -48,6 +48,16 @@ describe('도움말 글 목록', () => {
   it('입금 계좌는 공개 화면에 싣지 않는다', () => {
     const text = articles.flatMap((article) => [article.title, ...article.steps]).join('\n');
     expect(text).not.toMatch(/계좌번호|예금주/);
+  });
+
+  it('단계 글의 링크는 이름 붙은 바깥 주소만 가리킨다', () => {
+    const keys = articles.flatMap((article) =>
+      article.steps.flatMap((step) =>
+        [...step.matchAll(/\]\(([a-z]+)\)/g)].map((match) => match[1])
+      )
+    );
+    expect(keys.length).toBeGreaterThan(0);
+    expect(keys.filter((key) => key !== 'store')).toEqual([]);
   });
 
   it('아직 계산 전 글만 문의 줄을 두지 않는다', () => {

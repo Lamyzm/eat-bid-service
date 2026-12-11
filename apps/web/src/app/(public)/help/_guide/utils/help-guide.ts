@@ -2,7 +2,10 @@
  * @module 책임: 공개 도움말 `/help`의 묶음·글·단계 글을 소유한다. 글 id는 상태 사전의 표지 anchor(`HelpAnchor`)와 표지 아닌 글 anchor
  * (`HELP_GUIDE_ANCHORS`)를 그대로 쓴다 — web 표지와 확장 패널, 확장 첫 설치 탭이 같은 이름으로 이 글에 닿아야 해서다(ADR 0096 결정 3).
  *
- * 글 목록과 묶음 순서는 onboarding plan §6.2가 소유한다. 단계 글의 `**…**`는 화면에 보이는 단추·표지 이름이고 굵게 그린다.
+ * 글 목록과 묶음 순서는 onboarding plan §6.2가 소유한다. 단계 글의 `**…**`는 화면에 보이는 단추·표지 이름이라 굵게 그리고,
+ * `[글](열쇠)`는 `HelpLinkKey`의 바깥 주소로 가는 링크다. 주소 자체는 화면 쪽이 `external-urls`에서 읽는다.
+ *
+ * `연습` 묶음은 아직 두지 않는다. 배포본 확장의 연습 화면에서 패널이 값을 읽는지 확인되지 않아 단계 글을 사실로 쓸 수 없다.
  */
 import {
   CUSTOMER_STATES,
@@ -12,7 +15,10 @@ import {
 } from '@eatbid/state-words';
 
 /** 표지 글이 아닌, 이 화면이 이름을 정하는 글이다. 바깥에서 이 주소로 오지 않으므로 이 파일 안에서만 쓴다. */
-type LocalArticleId = 'sign-in-and-register' | 'other-account' | 'extend' | 'cancel' | 'practice';
+type LocalArticleId = 'sign-in-and-register' | 'other-account' | 'extend' | 'cancel';
+
+/** 단계 글 안 링크가 가리킬 수 있는 바깥 주소의 이름이다. */
+export type HelpLinkKey = 'store';
 
 export type HelpArticleId = HelpAnchor | HelpGuideAnchor | LocalArticleId;
 
@@ -30,7 +36,7 @@ export interface HelpArticle {
 }
 
 export interface HelpGroup {
-  readonly id: 'start' | 'value' | 'pass' | 'practice-group';
+  readonly id: 'start' | 'value' | 'pass';
   readonly title: string;
   readonly articles: readonly HelpArticle[];
 }
@@ -75,33 +81,32 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
     title: '시작하기',
     articles: [
       article('sign-in-and-register', '로그인과 사업장 등록', [
-        '오른쪽 위 **로그인**을 누르고 Google 계정으로 들어가요.',
+        '오른쪽 위 **로그인**을 누르고 Google 계정으로 로그인해요.',
         '처음이면 약관에 동의하고 계정을 만들어요.',
         '사업자등록번호를 넣고 **등록**을 눌러요. 연락받을 번호도 함께 남길 수 있어요.',
         '사업장이 여럿이면 번호마다 하나씩 등록해요.'
       ]),
       // `이용권 없음` 표지가 이 글로 온다. 이용권을 처음 받는 길이 곧 이 글이라 같은 내용을 두 글로 가르지 않는다(#706).
       article('value-pass-waiting', '이용권과 입금', [
-        '사업장을 등록하고 연락받을 번호를 남겨요.',
+        '**내 계정**에서 사업장을 등록하고 연락받을 번호를 남겨요.',
         '남긴 번호로 입금 안내 전화가 와요. 먼저 받고 싶으면 문의 번호로 전화해요.',
         '안내받은 계좌로 입금하면 이용권이 발급돼요.',
         '이용권이 생기면 eaT 공고 상세의 확장 패널에 eatbid 값이 떠요.'
       ]),
       article(HELP_GUIDE_ANCHORS.install, '확장 추가하기', [
-        '투찰하는 PC에서, 평소 쓰는 크롬 프로필로 크롬 웹 스토어의 eatbid 확장을 열어요.',
-        '**Chrome에 추가**를 눌러요.',
-        '확인 창에서 **확장 프로그램 추가**를 눌러요.',
-        '주소창 오른쪽의 퍼즐 모양 단추를 누르고 eatbid 옆 핀을 눌러 고정해요.',
-        '엣지에서는 처음에 **다른 스토어의 확장 허용**을 한 번 더 눌러요.'
+        '투찰하는 PC에서 평소 쓰는 크롬 프로필로 [크롬 웹 스토어의 eatbid](store)를 열어요.',
+        '엣지에서는 먼저 화면 위에 뜨는 **다른 스토어의 확장 허용**을 눌러요.',
+        '**Chrome에 추가**를 누르고, 확인 창에서 **확장 프로그램 추가**를 눌러요.',
+        '주소창 오른쪽 **확장 프로그램** 아이콘(퍼즐 모양)을 누르고 eatbid 옆 고정 핀을 눌러요.'
       ]),
       article(HELP_GUIDE_ANCHORS.openPanel, '확장 열기', [
-        'eaT에 로그인해요.',
-        '투찰할 공고의 상세 화면을 열어요.',
+        '주소창 오른쪽 **확장 프로그램** 아이콘(퍼즐 모양)을 누르고 eatbid 옆 고정 핀을 눌러요.',
+        'eaT에 로그인하고 투찰할 공고의 상세 화면을 열어요.',
         '주소창 오른쪽의 eatbid 아이콘을 눌러 패널을 열어요.',
-        '패널에 **eatbid 로그인이 필요해요**가 뜨면 **eatbid 로그인**을 눌러 들어가요.'
+        '패널에 **eatbid 로그인**이 보이면 눌러서 로그인해요.'
       ]),
-      article('other-account', '다른 Google 계정으로 들어갔을 때', [
-        '확장 패널 위쪽에서 로그인한 메일을 봐요.',
+      article('other-account', '다른 Google 계정으로 로그인했을 때', [
+        '확장 패널 아래쪽에서 로그인한 메일을 봐요.',
         '사이트 오른쪽 위 계정 메뉴에서 **로그아웃**을 눌러요.',
         '사업장을 등록한 Google 계정으로 다시 로그인해요.'
       ])
@@ -127,13 +132,13 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
         '이런 공고는 eaT에서 금액을 직접 정해 넣어요.'
       ]),
       article('business-checking', stateTitle('business.checking'), [
-        '운영자가 이 사업장의 투찰 지역과 eaT 업체를 확인하고 있어요.',
-        '확인이 끝나면 담당자가 남긴 번호로 연락드려요.',
+        '담당자가 이 사업장을 확인하고 있어요.',
+        '확인이 끝나면 남겨 주신 번호로 담당자가 연락드려요.',
         '그 뒤에는 같은 공고 상세에서 값이 떠요.'
       ]),
       article('business-checking-some', '일부 사업장은 확인 중이에요', [
         '패널에 이름이 적힌 사업장만 확인 중이에요. 다른 사업장 값은 그대로 떠요.',
-        '확인이 끝나면 담당자가 남긴 번호로 연락드려요.',
+        '확인이 끝나면 남겨 주신 번호로 담당자가 연락드려요.',
         '그 뒤에는 그 사업장 값도 함께 떠요.'
       ]),
       article('business-other-owner', stateTitle('business.other-owner'), [
@@ -158,11 +163,11 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
       ]),
       article('eatbid-setup', stateTitle('eatbid.setup'), [
         '패널의 **사이트에서 처음 설정**을 눌러요.',
-        '약관에 동의하고 사업자등록번호를 등록해요.',
+        '약관에 동의하고 사업자번호를 등록해요.',
         'eaT 공고 상세로 돌아와 패널을 다시 열어요.'
       ]),
       article('eatbid-forbidden', stateTitle('eatbid.forbidden'), [
-        '패널 위쪽에서 로그인한 메일을 봐요.',
+        '패널 아래쪽에서 로그인한 메일을 봐요.',
         '**사이트에서 로그아웃**을 눌러요.',
         '사업장을 등록한 Google 계정으로 다시 로그인해요.'
       ]),
@@ -183,37 +188,26 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
     title: '이용권',
     articles: [
       article('extend', '연장', [
-        '문의 번호로 전화해 연장을 말해요.',
+        '문의 번호로 전화해 연장을 요청해요.',
         '안내받은 계좌로 입금해요.',
         '입금을 확인하면 만료일이 늘어나요.'
       ]),
       article('cancel', '해지', [
-        '문의 번호로 전화해 해지를 말해요.',
-        '운영자와 해지일을 정해요.',
-        '해지일부터는 값이 뜨지 않아요.'
+        '문의 번호로 전화해 해지를 요청해요.',
+        '담당자와 해지 날짜를 정해요.',
+        '정한 날짜부터는 값이 뜨지 않아요.'
       ]),
       // `12-15 만료` 칩이 이 글로 온다. 칩 글은 날짜가 바뀌므로 ui-words의 이용권 상태 이름 `만료 7일 전`을 제목으로 둔다.
       article('value-pass-ending', '만료 7일 전', [
         '만료일 7일 전부터 값 아래에 **12-15 만료** 같은 칩이 붙어요.',
         '만료일까지는 값이 그대로 떠요.',
-        '이어 쓰려면 **연장 문의** 번호로 전화해요.'
+        '계속 쓰려면 문의 번호로 전화해 연장을 요청해요.'
       ]),
       // `이용권 만료` 표지가 이 글로 온다. 만료 뒤 다시 받는 길이 곧 이 글이라 같은 내용을 두 글로 가르지 않는다(#706).
       article('value-pass-ended', '다시 시작하기', [
         '만료일이 지나면 패널에 **이용권 만료**가 떠요.',
         '문의 번호로 전화하면 입금을 안내해요.',
         '입금하면 이용권이 다시 발급되고 값이 떠요.'
-      ])
-    ]
-  },
-  {
-    id: 'practice-group',
-    title: '연습',
-    articles: [
-      article('practice', '연습 화면 열기', [
-        '주소창 오른쪽의 eatbid 아이콘을 마우스 오른쪽 단추로 눌러요.',
-        '메뉴에서 **연습 화면**을 눌러요.',
-        '새 탭의 연습용 eaT 공고에서 패널을 열고 눌러 봐요. 인터넷과 로그인 없이 돼요.'
       ])
     ]
   }

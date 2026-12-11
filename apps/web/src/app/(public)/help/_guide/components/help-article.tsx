@@ -13,7 +13,7 @@ export function HelpArticle({ article }: { readonly article: HelpArticleData }) 
       aria-labelledby={titleId}
       className='grid scroll-mt-28! gap-3 border-s-2 border-transparent ps-4 -ms-4.5 target:border-primary'
     >
-      <h3 id={titleId} className='text-body font-bold text-ink-1'>
+      <h3 id={titleId} className='text-body font-bold text-balance text-ink-1'>
         {article.title}
       </h3>
       <ol className='grid max-w-prose list-decimal gap-1.5 ps-6 text-body text-ink-2 marker:font-semibold marker:text-ink-3'>
