@@ -18,6 +18,8 @@ export const areaAnalysisQuerySchema = z.strictObject({
   throughMonth: kstMonthTextSchema,
   floorRate: bidRateTextSchema,
   eligibilityAreaId: positiveBigintTextSchema.optional(),
+  /** 지역 둘러보기 재료(순위·참여 수·견주기·마감 전 공고·낙찰 업체)를 함께 싣는다(#757). */
+  include: z.literal("explore").optional(),
 }).meta({ id: "AreaAnalysisQuery" });
 
 /**

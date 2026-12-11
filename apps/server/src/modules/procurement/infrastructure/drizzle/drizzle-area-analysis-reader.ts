@@ -12,11 +12,14 @@ import type {
   AreaAnalysisFactRecord,
   AreaAnalysisReader,
   AreaAnalysisScope,
+  AreaOpenAuctionRecord,
+  AreaParticipationRecord,
   EligibilityAreaRecord,
+  SidoAreaCountRecord,
   SubmittedAreaRecord,
 } from "../../application/area-analysis-reader";
 import type { TransactionHandle } from "../../../../platform/database/unit-of-work";
-import type { BidRate } from "@eatbid/domain";
+import type { BidRate, Temporal } from "@eatbid/domain";
 import {
   latestSoloBidCte,
   ledgerRoundsCte,
@@ -26,7 +29,9 @@ import {
   windowPredicate,
   type FactRow,
 } from "./drizzle-auction-ledger-reader";
+import { postgresInstant } from "./drizzle-auction-reader";
 import { activeMartBuildId, ORG_ROUND_SUMMARY } from "./drizzle-mart-build-reader";
+import { areaOpenAuctionsQuery, areaParticipationQuery, areaRoundsCte, sidoAreaCountsQuery } from "./area-explore-queries";
 import { ELIGIBILITY_AREA_ROLE, eligibilityAreaCodeCte } from "./eligibility-area-sql";
 import { bigintValue, observedLabel } from "./postgres-row-values";
 
@@ -35,31 +40,9 @@ type AreaFactRow = Omit<FactRow, "supplier_party_id"> & Readonly<{
   supplier_label: string | null;
 }>;
 
-/**
- * 지역 회차는 활성 요약 revision(최신 revision 고정)에 붙은 참가제한지역으로 고른다. 이용권 자리 배정도 최신 revision의 제한지역을
- * 읽으므로 두 화면의 공고 수가 같다. 시도 `전체` 코드로 넓히지 않는다 — 고른 코드가 붙은 공고만이다(AGENTS 6).
- *
- * 지역 link(`auction_revision_code_value_eligibility_area_idx`)에서 출발한다. 요약에서 출발하면 창 안 요약 전체(12달 약 10만 행)를
- * 훑은 뒤 회차마다 지역을 찾아, 회차 80인 지역도 0.3초가 바닥이었다(#757, 기획 §7.2). 고른 코드의 link는 개정본마다 한 줄이고 요약은
- * 회차마다 활성 개정본 하나라, 개정본까지 맞춰 이으면 요약에서 출발한 것과 같은 회차 집합이다(운영 결과 diff 0, PR 본문).
- */
 export function areaAnalysisFactsQuery(scope: AreaAnalysisScope): SQL {
   return sql`
-    with area_rounds as materialized (
-      select summary.*
-        from core.auction_revision_code_value link
-        join core.auction_revision revision on revision.auction_revision_id = link.auction_revision_id
-        join mart.org_round_summary summary
-          on summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
-         and summary.auction_attempt_id = revision.auction_attempt_id
-         and summary.auction_revision_id = link.auction_revision_id
-       where link.code_value_id = ${scope.eligibilityAreaId}::bigint
-         and link.role = ${ELIGIBILITY_AREA_ROLE}
-         and summary.floor_rate = ${scope.floorRate}::numeric
-         and summary.quarantine_reason is null
-         and summary.opened_at is not null
-         and ${windowPredicate(sql`summary.opened_at`, scope)}
-    ), ${latestSoloBidCte(sql`select auction_attempt_id from area_rounds`)},
+    with ${areaRoundsCte(scope)}, ${latestSoloBidCte(sql`select auction_attempt_id from area_rounds`)},
     ${ledgerRoundsCte(
       sql`area_rounds summary`,
       scope,
@@ -134,6 +117,16 @@ function areaFactOf(row: AreaFactRow): AreaAnalysisFactRecord {
   };
 }
 
+type OpenRow = Readonly<{
+  auction_attempt_id: string | bigint;
+  organization_id: string | bigint;
+  organization_label: string | null;
+  title: string | null;
+  display_bid_no: string | null;
+  closes_at: Parameters<typeof postgresInstant>[0];
+  total_count: number;
+}>;
+
 type AreaCodeRow = Readonly<{ code_value_id: string | bigint; code: string; scheme: string; label: string | null }>;
 
 function areaOf(row: AreaCodeRow): EligibilityAreaRecord {
@@ -158,5 +151,40 @@ export class DrizzleAreaAnalysisReader implements AreaAnalysisReader {
 
   async findFacts(snapshot: TransactionHandle, scope: AreaAnalysisScope): Promise<readonly AreaAnalysisFactRecord[]> {
     return (await rowsOf<AreaFactRow>(snapshot, areaAnalysisFactsQuery(scope))).map(areaFactOf);
+  }
+
+  async participation(snapshot: TransactionHandle, scope: AreaAnalysisScope): Promise<AreaParticipationRecord> {
+    const [row] = await rowsOf<{ rounds: number; roster_rounds: number; median: number | string | null }>(snapshot, areaParticipationQuery(scope));
+    return {
+      rounds: row?.rounds ?? 0,
+      rosterRounds: row?.roster_rounds ?? 0,
+      medianParticipants: row?.median === null || row?.median === undefined ? null : Number(row.median),
+    };
+  }
+
+  async sidoAreaCounts(
+    snapshot: TransactionHandle,
+    input: AuctionLedgerWindow & { readonly sidoPrefix: string; readonly floorRate: BidRate },
+  ): Promise<readonly SidoAreaCountRecord[]> {
+    const rows = await rowsOf<{ code_value_id: string | bigint; rounds: number }>(snapshot, sidoAreaCountsQuery(input));
+    return rows.map((row) => ({ codeValueId: bigintValue(row.code_value_id), rounds: row.rounds }));
+  }
+
+  async openAuctions(
+    snapshot: TransactionHandle,
+    input: { readonly eligibilityAreaId: bigint; readonly floorRate: BidRate; readonly asOf: Temporal.Instant; readonly limit: number },
+  ): Promise<{ readonly totalCount: number; readonly rows: readonly AreaOpenAuctionRecord[] }> {
+    const rows = await rowsOf<OpenRow>(snapshot, areaOpenAuctionsQuery(input));
+    return {
+      totalCount: rows[0]?.total_count ?? 0,
+      rows: rows.map((row) => ({
+        auctionAttemptId: bigintValue(row.auction_attempt_id),
+        organizationId: bigintValue(row.organization_id),
+        organizationLabel: observedLabel(row.organization_label),
+        displayBidNo: observedLabel(row.display_bid_no),
+        title: observedLabel(row.title),
+        closesAt: postgresInstant(row.closes_at),
+      })),
+    };
   }
 }

@@ -1501,6 +1501,79 @@
         ],
         "type": "object"
       },
+      "AreaAnalysisExplore": {
+        "additionalProperties": false,
+        "properties": {
+          "mostSubmitted": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "auctionCount": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "participants": {
+                "$ref": "#/components/schemas/AreaAnalysisParticipants"
+              },
+              "value": {
+                "$ref": "#/components/schemas/EligibilityArea"
+              }
+            },
+            "required": [
+              "value",
+              "auctionCount",
+              "participants"
+            ],
+            "type": "object"
+          },
+          "openAuctions": {
+            "additionalProperties": false,
+            "properties": {
+              "rows": {
+                "items": {
+                  "$ref": "#/components/schemas/AreaAnalysisOpenAuction"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              "totalCount": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "totalCount",
+              "rows"
+            ],
+            "type": "object"
+          },
+          "participants": {
+            "$ref": "#/components/schemas/AreaAnalysisParticipants"
+          },
+          "sidoRank": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "areaCount": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "position": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "areaCount",
+              "position"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "sidoRank",
+          "participants",
+          "mostSubmitted",
+          "openAuctions"
+        ],
+        "type": "object"
+      },
       "AreaAnalysisFirm": {
         "additionalProperties": false,
         "properties": {
@@ -1545,6 +1618,82 @@
           "below",
           "failed",
           "unknown"
+        ],
+        "type": "object"
+      },
+      "AreaAnalysisOpenAuction": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "closesAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "displayBidNo": {
+            "maxLength": 64,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "organization": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 200,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "organizationId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "organizationId",
+              "label"
+            ],
+            "type": "object"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "auctionId",
+          "organization",
+          "displayBidNo",
+          "title",
+          "closesAt"
+        ],
+        "type": "object"
+      },
+      "AreaAnalysisParticipants": {
+        "additionalProperties": false,
+        "properties": {
+          "median": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
+          },
+          "rosterRounds": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "median",
+          "rosterRounds"
         ],
         "type": "object"
       },
@@ -1765,6 +1914,13 @@
               "undetermined"
             ],
             "type": "object"
+          },
+          "explore": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AreaAnalysisExplore"
+              }
+            ]
           },
           "firms": {
             "items": {
@@ -15177,6 +15333,16 @@
                   "$ref": "#/components/schemas/PositiveBigintText"
                 }
               ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "explore"
+              ],
+              "type": "string"
             }
           }
         ],
