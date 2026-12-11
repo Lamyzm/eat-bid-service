@@ -53,7 +53,7 @@ export class CachedAuctionLedgerReader implements AuctionLedgerReader {
    */
   async findBySupplier(
     snapshot: TransactionHandle,
-    input: AuctionLedgerWindow & { readonly supplierPartyId: bigint },
+    input: AuctionLedgerWindow & { readonly supplierPartyId: bigint; readonly withWinner?: boolean },
   ): Promise<readonly AuctionLedgerFactRecord[]> {
     const boundary = kstMonthStart(kstMonthOf(this.clock.now()));
     // 창이 이번 달 안에서 시작하면 닫힌 달 몫이 없다.
@@ -68,6 +68,8 @@ export class CachedAuctionLedgerReader implements AuctionLedgerReader {
       input.openedFrom.toString(),
       closedBefore.toString(),
       buildId.toString(10),
+      // 낙찰 업체를 읽은 줄과 안 읽은 줄은 모양이 다르다. 한 키로 나눠 쓰면 먼저 넣은 쪽의 모양이 다른 호출자에게 간다.
+      input.withWinner === true ? "winner" : "plain",
     ].join("|");
     let closed = this.#closedMonths.get(key);
     if (closed === undefined) {
