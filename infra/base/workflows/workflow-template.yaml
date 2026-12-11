@@ -1771,3 +1771,132 @@ spec:
           - *env-r2-bucket
           - *env-r2-access-key
           - *env-r2-secret-key
+
+    # 감시 줄 회차 하나다(ADR 0115 결정 3, #636). 예약 `eatbid-watch`가 2분마다 부른다. 단계를 DAG로 나누지 않고 파드 하나가
+    # `eatbid watch-tick`으로 정시 수집과 같은 명령(discover·capture·normalize·validate·project)을 차례로 부른다 — 하루 720회차라
+    # 단계마다 파드를 띄우면 파드 생성 비용이 회차 길이를 넘는다. 새 공고가 없으면 목록 봉인에서 끝난다.
+    # run·release·발행 id는 정시 수집 discover와 같은 규칙으로 CLI가 Workflow uid에서 만든다.
+    - name: watch-pipeline
+      synchronization:
+        semaphores:
+          # 감시 줄 전용 key다. live를 함께 쓰면 성수기 몇 시간짜리 정시 수집 회차 뒤에 서서 2분 줄이 사라진다.
+          - configMapKeyRef:
+              name: eatbid-workflow-limits
+              key: eatbid-source-watch
+      container:
+        image: eatbid-dataplane
+        imagePullPolicy: IfNotPresent
+        # 회차당 상세 1~20건이고 project가 500건 batch로 흐르므로 정시 수집 project(2Gi)보다 작다. limit이 있어야 잘못돼도
+        # 노드가 아니라 이 파드만 죽는다.
+        resources:
+          requests:
+            memory: 256Mi
+          limits:
+            memory: 1Gi
+        command: [/bin/sh, -ec]
+        args:
+          - >-
+            exec eatbid watch-tick
+            --workflow-uid "$EATBID_RUN_ID"
+            --workflow-name "$EATBID_WORKFLOW_NAME"
+            --started-at "$EATBID_WORKFLOW_CREATED_AT"
+            --build-sha "$BUILD_SHA" --parser-version "$EATBID_PARSER_VERSION"
+            --result-dir "$EATBID_RESULT_DIR"
+        env:
+          - name: EATBID_WORKFLOW_NAME
+            value: "{{workflow.name}}"
+          - *env-run-id
+          - *env-parser-version
+          - *env-created-at
+          - *env-result-dir
+          - *env-web-internal-url
+          - *env-cache-revalidate-token
+          # 감시 줄 바깥 heartbeat다(ADR 0115 결정 9). 정시 감시와 문턱(25분)이 달라 다른 check이고, 비밀에 아직 key가 없으면
+          # 보내지 않은 채 돈다 — 그동안은 `watch-tick-gap` 기대가 빈자리를 잡는다.
+          - name: EATBID_WATCH_HEARTBEAT_URL
+            valueFrom:
+              secretKeyRef:
+                name: eatbid-alerting
+                key: WATCH_HEARTBEAT_URL
+                optional: true
+          - *env-database-url
+          - *env-r2-endpoint
+          - *env-r2-bucket
+          - *env-r2-access-key
+          - *env-r2-secret-key
+
+    # 감시 Workflow의 끝 처리다(`eatbid-watch`의 onExit). 실패·상한 초과로 끝난 회차만 열린 run과 planned release를 닫는다.
+    # Terminate·OOM은 끝 처리를 돌리지 않으므로 다음 회차의 20분 정리가 같은 규칙으로 한 번 더 닫는다(ADR 0115 결정 3).
+    - name: watch-exit
+      steps:
+        - - name: close
+            template: watch-close
+            when: "{{workflow.status}} != Succeeded"
+
+    - name: watch-close
+      # 끝 처리가 매달리면 Forbid가 감시 줄을 막는다. 거래 하나면 끝나는 일이다.
+      activeDeadlineSeconds: 120
+      container:
+        image: eatbid-dataplane
+        imagePullPolicy: IfNotPresent
+        command: [/bin/sh, -ec]
+        args:
+          - >-
+            exec eatbid watch-close
+            --workflow-uid "$EATBID_RUN_ID"
+            --started-at "$EATBID_WORKFLOW_CREATED_AT"
+            --build-sha "$BUILD_SHA"
+            --result-dir "$EATBID_RESULT_DIR"
+        env:
+          - *env-run-id
+          - *env-created-at
+          - *env-result-dir
+          - *env-database-url
+          - *env-r2-endpoint
+          - *env-r2-bucket
+          - *env-r2-access-key
+          - *env-r2-secret-key
+
+    # 운영자 entrypoint다(ADR 0115 결정 3). 감시 줄 스위치를 쓰는 유일한 길이다 — 사람이 psql로 쓰지 않는다.
+    #   멈춤(1~120분): argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint watch-pause \
+    #                  -p action=pause -p minutes=60 -p by=<이름> -p reason=<이유>
+    #   풀기:          ... --entrypoint watch-pause -p action=resume -p by=<이름>
+    #   보류 뒤 확인:  ... --entrypoint watch-pause -p action=ack -p by=<이름>
+    # 2시간 상한이라 잊어도 저절로 풀린다. 배포·마이그레이션의 빈 시간을 Git suspend 커밋 없이 만든다.
+    - name: watch-pause
+      inputs:
+        parameters:
+          - name: action
+            value: pause
+          - name: minutes
+            value: ""
+          - name: by
+          - name: reason
+            value: ""
+      activeDeadlineSeconds: 120
+      container:
+        image: eatbid-dataplane
+        imagePullPolicy: IfNotPresent
+        command: [/bin/sh, -ec]
+        args:
+          - |
+            case "$EATBID_WATCH_ACTION" in
+              pause) exec eatbid watch-pause --minutes "$EATBID_WATCH_MINUTES" --by "$EATBID_WATCH_BY" --reason "$EATBID_WATCH_REASON" ;;
+              resume) exec eatbid watch-pause --resume --by "$EATBID_WATCH_BY" ;;
+              ack) exec eatbid watch-pause --ack --by "$EATBID_WATCH_BY" ;;
+              *) echo "action은 pause, resume, ack 중 하나입니다" >&2; exit 64 ;;
+            esac
+        env:
+          - name: EATBID_WATCH_ACTION
+            value: "{{inputs.parameters.action}}"
+          - name: EATBID_WATCH_MINUTES
+            value: "{{inputs.parameters.minutes}}"
+          - name: EATBID_WATCH_BY
+            value: "{{inputs.parameters.by}}"
+          - name: EATBID_WATCH_REASON
+            value: "{{inputs.parameters.reason}}"
+          - *env-database-url
+          - *env-r2-endpoint
+          - *env-r2-bucket
+          - *env-r2-access-key
+          - *env-r2-secret-key

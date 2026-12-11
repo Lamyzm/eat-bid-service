@@ -46,6 +46,7 @@ from eatbid.ingest.postgres_run_closure import (
     # 맞게 풀리지만, 읽는 사람이 재귀로 오해할 자리라 별칭을 준다.
     close_stalled_run as close_stalled_run_in,
 )
+from eatbid.ingest.postgres_watch import PsycopgWatchRepository, WatchTick
 from eatbid.kubernetes_api import InClusterApi
 from eatbid.learned_pick.store import PsycopgLearnedPickStore
 from eatbid.mart.build_marts import (
@@ -119,6 +120,7 @@ from eatbid.pipeline.source_hold import (
     SourceHeldError,
 )
 from eatbid.pipeline.validate import validate_run
+from eatbid.pipeline.watch_tick import WatchTickPlan, run_watch_tick
 from eatbid.source.eat.http_client import EatHttpClient
 from eatbid.source.reference.mois_client import build_reference_client
 from eatbid.source.retry import TransientRetryPolicy
@@ -129,6 +131,7 @@ from eatbid.transaction_scope import (
     rollback_leftover,
 )
 from eatbid.value_check.store import PsycopgValueCheckStore
+from eatbid.watch_stages import ApplicationWatchStages, CountingTransport
 
 # 발행에 이르지 못한 상세 관측. 정규화된 적이 없거나 격리됐거나 정규화됐지만 revision이 없는 것 전부다. 창 범위는
 # 목록 요청 파라미터에서만 파생된다(backfill_coverage와 같은 자리). 관측마다 raw 객체 하나라 같은 공고가 여러 창에
@@ -203,6 +206,9 @@ def _log_tolerated(observation_id: int, reason: str) -> None:
 # 매니페스트(`replay_input`)를 release 관측(`source_release_observation`)에 대어 release를 찾는다. 두 표의
 # 기본 키가 (run, 관측)·(release, 관측)이라 replay run 수만큼의 index 탐색이다.
 #
+# **감시 줄 run은 후보가 아니다(ADR 0115 결정 3).** 감시 회차는 2분마다 오늘 창의 새 공고만 부르므로 그 실패는 다음 회차와
+# 정시 수집이 다시 부른다. 후보로 주우면 오늘 창 하나를 놓고 replay가 2분마다 생긴 실패 release를 차례로 다시 돈다.
+#
 # **해소되지 않은 제외가 남은 창도 후보다(ADR 0061 결정 5, EAT-294).** 그 창은 원장 덕에 `is_complete`라 위
 # 갈래에는 걸리지 않지만, 계약을 고친 뒤 재파싱이 채울 자리가 남아 있다. 상태는 `excluded`이고 선택 규칙은
 # failed와 같다(이미지가 다를 때만). 그 이미지는 해소 안 된 제외 관측을 **마지막으로 시도한** run의 것이다 —
@@ -249,7 +255,7 @@ select w.source_release_id, p.publication_id, r.build_sha, w.window_start,
         or (p.status = 'projecting'
             and p.projection_progressed_at
                 < %(as_of)s::timestamptz - %(projecting_stall_after)s::interval))
-  join ingest.run r on r.run_id = p.run_id
+  join ingest.run r on r.run_id = p.run_id and r.mode <> 'watch'
   join ingest.source_release rel on rel.source_release_id = w.source_release_id
   join ingest.backfill_coverage c
     on c.window_start = w.window_start and c.window_end = w.window_end
@@ -279,7 +285,7 @@ exclusion_attempt as (
       from unresolved_exclusion u
       join ingest.publication_exclusion e on e.observation_id = u.observation_id
       join ingest.publication p on p.publication_id = e.publication_id
-      join ingest.run r on r.run_id = p.run_id
+      join ingest.run r on r.run_id = p.run_id and r.mode <> 'watch'
     union all
     select u.source_release_id, u.window_start, p.publication_id, rr.build_sha, rr.started_at
       from unresolved_exclusion u
@@ -338,6 +344,9 @@ class Application:
         notify_cache: Any = None,
         monitoring: Any = None,
         hold_repository: Any = None,
+        watch_repository: Any = None,
+        sent_requests: Any = None,
+        watch_heartbeat: Any = None,
         page_budget: int = 1,
     ) -> None:
         # 소스 차단 보류(ADR 0055). 정시 실행은 소스를 부르기 전에 이것을 읽고, capture는 차단 응답을 보면
@@ -366,6 +375,11 @@ class Application:
         # 감시는 수집 DAG의 일부가 아니라 운영자 entrypoint다. 조립 시점에 없으면 None이고, 그때는
         # 명령이 실패한다. 없는 채로 성공하면 알림이 안 가는 상태가 정상으로 보인다.
         self._monitoring = monitoring
+        # 감시 줄(ADR 0115 결정 3)의 상태 표와, eaT로 나간 요청 수(회차 줄의 `source_calls`)다. 없으면 감시 명령이 실패한다.
+        self._watch = watch_repository
+        self._sent_requests = sent_requests
+        # 감시 줄 바깥 heartbeat다. 정시 감시의 것과 다른 check라 따로 받는다(ADR 0115 결정 9). 없으면 보내지 않는다.
+        self._watch_heartbeat = watch_heartbeat
         self._page_budget = page_budget
         self._closed = False
 
@@ -417,6 +431,9 @@ class Application:
             raw_store=self._store,
             baseline_reader=PsycopgRefetchBaselineReader(self._connection, self._store),
             first_seen=PsycopgFirstSeenRecorder(self._connection),
+            watch_selector=(
+                partial(_select_watch_new, self._watch) if self._watch is not None else None
+            ),
         )
         window = resolve_collection_window(
             args.mode,
@@ -447,6 +464,71 @@ class Application:
             persistence,
             self._http,
         )
+
+    def watch_tick(self, args: argparse.Namespace) -> WatchTick:
+        """감시 회차 하나를 돈다(ADR 0115 결정 3). 단계는 정시 수집과 같은 명령이다 — 순서와 실패 판정은 `run_watch_tick`이 갖는다."""
+        if self._watch is None or self._sent_requests is None:
+            raise RuntimeError("watch tick requires the watch repository and the request counter")
+        stages = ApplicationWatchStages(
+            application=self,
+            connection=self._connection,
+            watch=self._watch,
+            holds=self._holds,
+            release=self._release,
+            sent_requests=self._sent_requests,
+        )
+        tick = run_watch_tick(
+            WatchTickPlan(
+                workflow_uid=args.workflow_uid,
+                started_at=args.started_at,
+                build_sha=args.build_sha,
+                parser_version=args.parser_version,
+                workflow_name=args.workflow_name,
+            ),
+            stages,
+            clock=lambda: datetime.now(UTC),
+            report_failure=_report_watch_failure,
+        )
+        # 실패한 회차는 치지 않는다 — 실패가 25분 이어지면 바깥이 알린다. 보류·멈춤은 살아 있다는 신호라 친다.
+        if tick.outcome != "failed" and self._watch_heartbeat is not None:
+            self._watch_heartbeat()
+        return tick
+
+    def watch_close(self, args: argparse.Namespace) -> Any:
+        """실패·상한 초과로 끝난 감시 Workflow의 열린 run과 planned release를 닫는다. Workflow `onExit`만 부른다.
+
+        회차 줄은 쓰지 않는다 — 죽은 회차의 빈자리는 `watch-tick-gap`과 보고의 "줄 없음"이 따로 센다(ADR 0115 결정 3).
+        """
+        if self._watch is None:
+            raise RuntimeError("watch close requires the watch repository")
+        plan = WatchTickPlan(
+            workflow_uid=args.workflow_uid,
+            started_at=args.started_at,
+            build_sha=args.build_sha,
+            parser_version="",
+        )
+        closed = self._watch.close_open_runs(
+            category=args.failure_category,
+            now=datetime.now(UTC),
+            run_ids=(plan.discovery_run_id, plan.detail_run_id),
+        )
+        return {"closed_run_ids": [str(run_id) for run_id in closed]}
+
+    def watch_pause(self, args: argparse.Namespace) -> Any:
+        """감시 줄 스위치를 쓰는 유일한 길이다 — 멈춤(2시간 이내)·풀기·사람 확인(ADR 0115 결정 3). 사람이 psql로 쓰지 않는다."""
+        if self._watch is None:
+            raise RuntimeError("watch pause requires the watch repository")
+        now = datetime.now(UTC)
+        if args.action == "resume":
+            self._watch.resume(now=now)
+            return {"action": "resume"}
+        if args.action == "ack":
+            self._watch.acknowledge(now=now, acknowledged_by=args.by)
+            return {"action": "ack", "acknowledged_by": args.by}
+        until = self._watch.pause(
+            now=now, duration=timedelta(minutes=args.minutes), paused_by=args.by, reason=args.reason
+        )
+        return {"action": "pause", "paused_until": until.isoformat()}
 
     def capture(self, args: argparse.Namespace) -> Any:
         planned = self._release.load_preplanned_detail_request(
@@ -1219,6 +1301,8 @@ def build_application(config: ApplicationSettings) -> Application:
     http_client: Any = None
     reference_client: Any = None
     store: Any = None
+    # 전송 위에서 요청 수를 센다. 감시 회차 줄의 `source_calls`가 이 값이고, 다른 명령에서는 읽지 않는다.
+    counting = CountingTransport(httpx.HTTPTransport())
     construction_failure: ApplicationConfigurationError | None = None
     try:
         connection = psycopg.connect(dsn)
@@ -1228,7 +1312,9 @@ def build_application(config: ApplicationSettings) -> Application:
             write=config.source_write_timeout_seconds,
             pool=config.source_pool_timeout_seconds,
         )
-        http_client = EatHttpClient(timeout=timeout, retry_policy=_retry_policy(config))
+        http_client = EatHttpClient(
+            timeout=timeout, retry_policy=_retry_policy(config), transport=counting
+        )
         reference_client = build_reference_client(timeout)
         store = R2RawObjectStore(
             R2Settings(
@@ -1254,6 +1340,9 @@ def build_application(config: ApplicationSettings) -> Application:
         ingest_repository=PsycopgObservationRepository(connection),
         release_repository=PsycopgSourceReleaseRepository(connection),
         hold_repository=PsycopgSourceHoldRepository(connection),
+        watch_repository=PsycopgWatchRepository(connection),
+        sent_requests=lambda: counting.sent,
+        watch_heartbeat=_watch_heartbeat(config),
         normalization_repository=PsycopgNormalizationRepository(connection),
         publication_repository=PsycopgPublicationRepository(connection),
         replay_repository=PsycopgReplayRunRepository(connection),
@@ -1281,6 +1370,22 @@ def build_application(config: ApplicationSettings) -> Application:
     )
 
 
+def _select_watch_new(watch: PsycopgWatchRepository, external_bid_ids: tuple[str, ...]) -> tuple[str, ...]:
+    return watch.select_new(source_system=EAT_SOURCE, external_bid_ids=external_bid_ids)
+
+
+def _report_watch_failure(key: str, category: str, error: Exception) -> None:
+    """감시 회차 안의 실패를 한 줄 JSON으로 남긴다. 예외 문구는 남기지 않는다 — provider 상세와 비밀값이 실릴 수 있다."""
+    print(
+        json.dumps(
+            {"event": "watch-stage-failed", "item": key, "failure_category": category, "error": type(error).__name__},
+            sort_keys=True,
+            separators=(",", ":"),
+        ),
+        file=sys.stderr,
+    )
+
+
 def _web_cache_target(config: ApplicationSettings) -> WebCacheTarget | None:
     """왜: 둘 중 하나만 있는 설정은 "무효화를 켜려다 만 상태"다. 반쪽 설정으로 401을 반복해서
     남기는 것보다 켜지 않은 것으로 보는 편이 운영에서 읽기 쉽다."""
@@ -1289,6 +1394,13 @@ def _web_cache_target(config: ApplicationSettings) -> WebCacheTarget | None:
     return WebCacheTarget(
         base_url=str(config.web_internal_url), token=config.cache_revalidate_token
     )
+
+
+def _watch_heartbeat(config: ApplicationSettings) -> Any:
+    url = config.watch_heartbeat_url
+    if url is None:
+        return None
+    return partial(beat, url.get_secret_value())
 
 
 def _retry_policy(config: ApplicationSettings) -> TransientRetryPolicy:

@@ -63,6 +63,9 @@ LEARNED_PICK_MUTEX_TEMPLATES = (
 )
 # 운영자 확인 대상 재생(예약)과 연구 달별 모형 보관(운영자)이다(ADR 0090 결정 6·8). 어떤 수집 DAG도 task로 갖지 않는다(#471).
 VALUE_CHECK_COMMANDS = ("value-check-replay", "value-check-model-archive")
+# 감시 줄(ADR 0115 결정 3)의 회차(예약)·끝 처리(onExit)·스위치(운영자)다. 회차는 DAG가 아니라 파드 하나가 정시 수집과 같은
+# 명령을 잇는다 — 그래서 어떤 수집 DAG도 task로 갖지 않는다(#636).
+WATCH_COMMANDS = ("watch-tick", "watch-close", "watch-pause")
 PYTHON_ENTRYPOINT_TEMPLATES = ("discover", "replay")
 # 피크 월 창의 `TOT_CNT` 실측 약 17,000에 여유를 둔 상한이다. discover는 `total_count`가
 # page size × page budget을 넘으면 창을 거부하므로 그 곱이 이 값 아래로 내려가면 월 백필이 막힌다.
@@ -191,7 +194,8 @@ def test_product와_base_render가_kind_구성을_유지한다(
     # 학습 맞춤 값은 2026-12-06에 더했다 — 켜진 업체의 마감 전 공고 값을 저녁 두 번 만든다(#255, ADR 0076).
     # 학습 맞춤 학습은 2026-12-10에 더했다 — 개찰 달 모형을 매달 3일 새벽 운영에서 배운다(#284, ADR 0076 결정 4).
     # 확인 대상 재생은 2026-12-10에 더했다 — 운영자가 넣은 업체의 지난 12달 성적을 몇 분 안에 낸다(#471, ADR 0090).
-    assert manifests.kinds.count("CronWorkflow") == 14
+    # 감시 줄은 2026-12-11에 더했다 — 24시간 2분마다 새 공고만 불러 밤·주말 공고가 아침까지 비지 않게 한다(#636, ADR 0115).
+    assert manifests.kinds.count("CronWorkflow") == 15
     # migration(schema)과 db-provisioning(권한) 둘뿐이다. 여기를 늘리기 전에 새 Job이 왜 hook이어야
     # 하는지 먼저 답해야 한다.
     assert manifests.kinds.count("Job") == 2
@@ -283,6 +287,7 @@ def test_workflow_template가_현재_CLI와_지속_가능한_boundary를_사용�
         *ADVANCE_COMMANDS,
         *LEARNED_PICK_COMMANDS,
         *VALUE_CHECK_COMMANDS,
+        *WATCH_COMMANDS,
     )
     assert "replay" in templates
     assert "marts" in templates
@@ -417,6 +422,8 @@ def test_workflow_template가_현재_CLI와_지속_가능한_boundary를_사용�
         "eatbid-source-live": "1",
         "eatbid-source-reconcile": "2",
         "eatbid-source-results": "1",
+        # 감시 줄 전용이다(#636). live를 함께 쓰면 성수기 정시 수집 회차 뒤에 서서 2분 줄이 사라진다.
+        "eatbid-source-watch": "1",
         "eatbid-source-backfill": "8",
         "eatbid-source-limit": "1",
     }
@@ -450,6 +457,7 @@ def test_cron_workflow는_활성이고_pipeline만_schedule한다(
         "eatbid-daily-reconcile",
         "eatbid-reference-refresh",
         "eatbid-backfill-advance",
+        "eatbid-watch",
     }
 
     expected_schedules = {
@@ -466,6 +474,8 @@ def test_cron_workflow는_활성이고_pipeline만_schedule한다(
         # poll-open에 소스를 비켜 준다(runtime §2.6, EAT-329). 주말은 poll-open이 없어 매시다. 발행 mutex가 없어져
         # (ADR 0070) 그 밖의 낮 시간은 비울 이유가 없다.
         "eatbid-backfill-advance": ["0 0-7,12-23 * * 1-5", "0 * * * 0,6"],
+        # 홀수 분 2분이다. 정시 수집(:00/:10…)과 같은 순간에 같은 공고를 함께 부르지 않게 한다(ADR 0115 결정 3).
+        "eatbid-watch": ["1-59/2 * * * *"],
     }
     expected_modes = {
         "eatbid-poll-open": "poll-open",
@@ -473,6 +483,7 @@ def test_cron_workflow는_활성이고_pipeline만_schedule한다(
         "eatbid-daily-reconcile": "daily-reconcile",
         "eatbid-reference-refresh": "reference",
         "eatbid-backfill-advance": "backfill",
+        "eatbid-watch": "watch",
     }
     # 정부 코드 reference만 아직 멈춰 있다. 활성 release 하나가 화면 전체의 지역 모집단이 되므로
     # 아무도 확인하지 않은 파일이 스케줄로 먼저 들어오면 그것이 곧 기준이 된다(ADR 0035).
@@ -482,6 +493,9 @@ def test_cron_workflow는_활성이고_pipeline만_schedule한다(
         "eatbid-daily-reconcile": False,
         "eatbid-reference-refresh": True,
         "eatbid-backfill-advance": False,
+        # 감시 줄은 켜기 전이다. 첫 켜기는 이 값과 manifest를 같은 커밋에서 false로 바꾸는 사장님 승인이고, DB의 2시간 스위치는
+        # 켠 뒤의 잠깐 멈춤만 맡는다(ADR 0115 결정 3, #636). 꺼진 동안 감시 경보 기대는 test_monitoring_contract가 막는다.
+        "eatbid-watch": True,
     }
     expected_entrypoints = {
         "eatbid-reference-refresh": "reference-pipeline",
@@ -493,6 +507,8 @@ def test_cron_workflow는_활성이고_pipeline만_schedule한다(
         "eatbid-daily-reconcile": "reconcile-pipeline",
         # 결과 줄도 전용 진입점이다. 비우면 scheduled-pipeline이 불려 live key를 잡는다(EAT-335).
         "eatbid-poll-results": "results-pipeline",
+        # 감시 줄은 파드 하나짜리 진입점이다. 비우면 entrypoint-required가 실패로 알린다.
+        "eatbid-watch": "watch-pipeline",
     }
     for cron in cron_workflows:
         name = str(_metadata(cron)["name"])
@@ -2257,6 +2273,9 @@ def test_확인_대상_재생_예약은_5분마다_다른_예약과_다른_분�
         for item in manifests.of_kind("CronWorkflow")
     }
     mine = minutes.pop("eatbid-value-check-replay")
+    # 감시 줄은 ADR 0115 결정 3이 홀수 분 전부를 쓰므로 비킬 수 없다. mart mutex를 잡지 않고 core 전량을 읽지 않아 이 재생과
+    # 부딪칠 자원이 없다 — 이 단언이 막으려던 것은 같은 mutex를 매번 다투는 것이다.
+    minutes.pop("eatbid-watch")
     assert len(mine) == 12
     for name, other in minutes.items():
         assert mine.isdisjoint(other), name
