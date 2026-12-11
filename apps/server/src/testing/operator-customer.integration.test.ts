@@ -8,7 +8,9 @@ import { AdministerAccountPasses } from "../modules/entitlement/application/admi
 import { DrizzleAccountPassStore } from "../modules/entitlement/infrastructure/drizzle/drizzle-account-pass-store";
 import type { SeatAssignmentDatabase } from "../modules/entitlement/infrastructure/drizzle/drizzle-seat-assignment-store";
 import { BrowseOperatorCustomers } from "../modules/account/application/browse-operator-customers";
+import { OperatorCustomerChanges } from "../modules/account/application/operator-customer-changes";
 import { RevokeOperatorCustomerBusiness } from "../modules/account/application/revoke-operator-customer-business";
+import { DrizzleOperatorCustomerChangeStore } from "../modules/account/infrastructure/drizzle/drizzle-operator-customer-change-store";
 import { DrizzleAccountRepository } from "../modules/account/infrastructure/drizzle/drizzle-account-repository";
 import type { AccountDatabase } from "../modules/account/infrastructure/drizzle/account-sql";
 import { DrizzleOperatorCustomerReader } from "../modules/account/infrastructure/drizzle/drizzle-operator-customer-reader";
@@ -66,6 +68,7 @@ function setup(api: Sql, clock: Clock) {
   return {
     browse,
     revoke: new RevokeOperatorCustomerBusiness(new DrizzleAccountRepository(database as unknown as AccountDatabase), browse),
+    changes: new OperatorCustomerChanges(new DrizzleOperatorCustomerChangeStore(database as unknown as AccountDatabase), clock),
     passes: new AdministerAccountPasses(new DrizzleAccountPassStore(database as unknown as SeatAssignmentDatabase), clock),
   };
 }
@@ -152,13 +155,13 @@ describe("운영자 고객 조회", () => {
       // 같은 번호 조치(#473): 다른 고객의 등록 번호로는 못 빼고, 그 고객의 사업장을 빼면 양쪽의 같은 번호 표지가 풀린다.
       const endingBusiness = (await run(browse.get(ending))).businesses[0]!.registeredBusinessId;
       const freshBusiness = freshView.businesses[0]!.registeredBusinessId;
-      const wrong = await run(revoke.execute({ workspaceId: fresh, registeredBusinessId: endingBusiness }))
+      const wrong = await run(revoke.execute({ workspaceId: fresh, registeredBusinessId: endingBusiness, actorPrincipalId: operatorId }))
         .then(() => null, (error: unknown) => String(error));
       expect(wrong).toContain("Operator customer was not found");
-      const afterRevoke = await run(revoke.execute({ workspaceId: fresh, registeredBusinessId: freshBusiness }));
+      const afterRevoke = await run(revoke.execute({ workspaceId: fresh, registeredBusinessId: freshBusiness, actorPrincipalId: operatorId }));
       expect(afterRevoke.businesses).toEqual([]);
       expect((await run(browse.get(ending))).businesses.map((business) => business.sameNumberWorkspaceIds)).toEqual([[]]);
-      const again = await run(revoke.execute({ workspaceId: fresh, registeredBusinessId: freshBusiness }))
+      const again = await run(revoke.execute({ workspaceId: fresh, registeredBusinessId: freshBusiness, actorPrincipalId: operatorId }))
         .then(() => null, (error: unknown) => String(error));
       expect(again).toContain("Operator customer was not found");
 
@@ -175,6 +178,78 @@ describe("운영자 고객 조회", () => {
       const beyond = await run(browse.list({ ...listing, page: 9 }));
       expect(beyond.items).toEqual([]);
       expect(beyond.total).toBe(3);
+    });
+  }, 180_000);
+
+  test("새 고객은 사업장 등록 이력·이용권 이력 없음·빼기 안 함이고 빼기는 사건 줄과 변경 기록을 함께 남긴다", async () => {
+    await withAccountDatabase(async ({ api }) => {
+      const clock = new MovableClock(Temporal.Instant.from("2026-12-09T01:00:00Z"));
+      const { browse, passes, revoke, changes } = setup(api as unknown as Sql, clock);
+      const sql = api as unknown as Sql;
+      const operatorId = await operator(sql);
+      const fail = (effect: Promise<unknown>) => effect.then(() => null, (error: unknown) => String(error));
+
+      // 가입만 한 계정(사업장 없음)과 이용권을 받은 계정은 새 고객이 아니다. 사업장을 넣었다 스스로 뺀 계정과
+      // 받은 이용권을 운영자가 무른(취소한) 계정은 새 고객이다 — 무른 줄은 이용권 이력이 아니다.
+      const signedUp = await customer(sql, { subject: "s-signed", email: "signed@example.com", createdAt: "2026-12-01T00:00:00Z" });
+      const withdrawn = await customer(sql, { subject: "s-withdrawn", email: "withdrawn@example.com", createdAt: "2026-12-02T00:00:00Z" });
+      const paid = await customer(sql, { subject: "s-paid", email: "paid@example.com", createdAt: "2026-12-03T00:00:00Z" });
+      const undone = await customer(sql, { subject: "s-undone", email: "undone@example.com", createdAt: "2026-12-04T00:00:00Z" });
+      await register(sql, withdrawn, unobservedBusinessNumber);
+      await register(sql, undone, "1948112343");
+      await run(passes.grant({ actorPrincipalId: operatorId, workspaceId: undone, length: { kind: "months", months: 1 }, reason: "pilot", payerName: null, memo: null }));
+      const [undonePass] = await sql.unsafe(`select account_pass_id::text as id from app.account_pass where workspace_id = ${undone}`);
+      const undoneOutcome = await run(passes.cancel({ actorPrincipalId: operatorId, workspaceId: undone, accountPassId: BigInt(String(undonePass!.id)) }));
+      expect(undoneOutcome.kind).toBe("saved");
+      await register(sql, paid, observedBusinessNumber);
+      await run(passes.grant({ actorPrincipalId: operatorId, workspaceId: paid, length: { kind: "months", months: 1 }, reason: "payment", payerName: null, memo: null }));
+
+      // 고객이 스스로 뺀 사업장도 등록 이력이다(등록 기준은 텔레그램 새 고객 알림과 같다). 고객 빼기와 같은 저장소 길로 빼서
+      // 처리자 열이 그 고객 구성원으로 채워지는지까지 본다.
+      const withdrawnBusiness = (await run(browse.get(withdrawn))).businesses[0]!.registeredBusinessId;
+      const [member] = await sql.unsafe(`select principal_id::text as id from app.workspace_membership where workspace_id = ${withdrawn}`);
+      await new DrizzleAccountRepository(drizzle({ client: sql as never }) as unknown as AccountDatabase).revokeBusiness({
+        workspaceId: withdrawn,
+        registeredBusinessId: BigInt(withdrawnBusiness),
+        actorPrincipalId: BigInt(String(member!.id)),
+      });
+
+      const newIds = async () => (await run(browse.list({ ...listing, state: "new" }))).items.map((item) => item.workspaceId);
+      expect([...(await newIds())].sort()).toEqual([withdrawn, undone].sort());
+      expect((await run(browse.list(listing))).counts.new).toBe(2);
+      expect((await run(changes.read(undone))).newCustomer).toEqual({ state: "new" });
+      expect((await run(changes.read(withdrawn))).newCustomer).toEqual({ state: "new" });
+      expect((await run(changes.read(signedUp))).newCustomer).toEqual({ state: "none" });
+      expect((await run(changes.read(paid))).newCustomer).toEqual({ state: "none" });
+
+      // 빼기: 칩·수에서 빠지고, `확인함`과 같은 시각의 사건 줄이 한 번만 남는다. 두 번 눌러도 한 번이다.
+      clock.set("2026-12-09T02:00:00Z");
+      const dismissed = await run(changes.dismiss({ workspaceId: withdrawn, actorPrincipalId: operatorId }));
+      expect(dismissed.newCustomer.state).toBe("dismissed");
+      await run(changes.dismiss({ workspaceId: withdrawn, actorPrincipalId: operatorId }));
+      expect(await newIds()).toEqual([]);
+      expect((await run(browse.list(listing))).items.find((item) => item.workspaceId === withdrawn)?.isNew).toBe(false);
+      const events = await sql.unsafe(`select kind from app.operator_event where workspace_id = ${withdrawn} and kind = 'customer_dismissed'`);
+      expect(events).toHaveLength(1);
+
+      // 변경 기록: 최근 순으로 빼기 → 고객이 스스로 뺀 사업장 → 등록. 운영자가 뺀 사업장은 처리자가 운영자다.
+      expect(dismissed.changes.map((change) => change.kind)).toEqual(["new-customer-dismissed", "business-revoked", "business-registered"]);
+      expect(dismissed.changes[1]).toMatchObject({ kind: "business-revoked", revoker: "customer", businessNumber: unobservedBusinessNumber });
+      await register(sql, withdrawn, observedBusinessNumber);
+      const again = (await run(browse.get(withdrawn))).businesses[0]!.registeredBusinessId;
+      await run(revoke.execute({ workspaceId: withdrawn, registeredBusinessId: again, actorPrincipalId: operatorId }));
+      const revokedByOperator = (await run(changes.read(withdrawn))).changes.find((change) =>
+        change.kind === "business-revoked" && change.registeredBusinessId === again);
+      expect(revokedByOperator).toMatchObject({ revoker: "operator" });
+
+      // 새 고객이 아닌 고객은 뺄 수 없고(409), 없는 고객은 404다.
+      expect(await fail(run(changes.dismiss({ workspaceId: paid, actorPrincipalId: operatorId })))).toContain("not a new customer");
+      expect(await fail(run(changes.dismiss({ workspaceId: signedUp, actorPrincipalId: operatorId })))).toContain("not a new customer");
+      expect(await fail(run(changes.read(9_999n)))).toContain("Operator customer was not found");
+
+      // 뺀 뒤 이용권을 받으면 `확인함`이 아니라 판정 밖이다.
+      await run(passes.grant({ actorPrincipalId: operatorId, workspaceId: withdrawn, length: { kind: "months", months: 1 }, reason: "pilot", payerName: null, memo: null }));
+      expect((await run(changes.read(withdrawn))).newCustomer).toEqual({ state: "none" });
     });
   }, 180_000);
 

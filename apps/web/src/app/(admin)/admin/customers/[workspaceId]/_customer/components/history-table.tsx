@@ -1,13 +1,19 @@
 /**
- * @module 책임: 고객 한 명의 이용권 변경 이력을 표로 그리고, 가장 나중 줄에만 `취소`와 그 기한을 그 자리에 둔다(admin-area §6.6·§7.1).
- * 최근 20줄을 먼저 보이고 `더 보기`로 나머지를 연다.
+ * @module 책임: 고객 한 명의 변경 이력(이용권 기록과 계정 쪽 기록 — 사업장 등록·빼기, 넣을 지역 변경, 새 고객에서 빼기)을 시각순 한 표로 그리고,
+ * 이용권 가장 나중 줄에만 `취소`와 그 기한을 그 자리에 둔다(admin-area §6.6·§7.1, ADR 0094 결정 4). 최근 20줄을 먼저 보이고 `더 보기`로
+ * 나머지를 연다. 계정 쪽 기록을 못 읽으면 이용권 기록만 그리고 그 사실을 판 아래 한 줄로 말한다.
  */
 'use client';
 
 import { Temporal } from '@eatbid/domain';
 import { useState } from 'react';
 
-import { cancelAccountPass, type OperatorAccountPass } from '@/api/operator';
+import {
+  cancelAccountPass,
+  type AccountPassEvent,
+  type OperatorAccountPass,
+  type OperatorCustomerChange
+} from '@/api/operator';
 import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
@@ -15,10 +21,44 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { usePassCommand } from '@/app/(admin)/admin/customers/_hooks/use-pass-command';
 import { kstDateOf } from '@/app/(admin)/admin/customers/_utils/pass-dates';
 import { momentText, rejectionText } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { useAreaCatalog } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/hooks/use-area-catalog';
+import { qualifiedAreaName } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/utils/present-area';
+import { useCustomerChanges } from '../hooks/use-customer-changes';
+import { changeActorText, changeWhatText, type AreaNameOf } from '../utils/present-change';
 import { cancelDeadlineText, eventReasonText, eventText } from '../utils/present-pass';
 
 const FIRST_ROWS = 20;
 const HEAD = 'px-3 text-label font-medium text-ink-3';
+
+type HistoryRow =
+  | { readonly kind: 'pass'; readonly event: AccountPassEvent; readonly index: number }
+  | { readonly kind: 'account'; readonly change: OperatorCustomerChange };
+
+function occurredAt(row: HistoryRow): Temporal.Instant {
+  return Temporal.Instant.from(row.kind === 'pass' ? row.event.occurredAt : row.change.occurredAt);
+}
+
+/** 두 기록을 최근 순 한 줄로 합친다. 같은 시각이면 이용권 기록이 위다(정렬은 안정적이라 각 기록 안 차례는 그대로다). */
+function mergedRows(
+  events: readonly AccountPassEvent[],
+  changes: readonly OperatorCustomerChange[]
+): HistoryRow[] {
+  const rows: HistoryRow[] = [
+    ...events.map((event, index): HistoryRow => ({ kind: 'pass', event, index })),
+    ...changes.map((change): HistoryRow => ({ kind: 'account', change }))
+  ];
+  return rows.toSorted((left, right) => Temporal.Instant.compare(occurredAt(right), occurredAt(left)));
+}
+
+function rowKey(row: HistoryRow): string {
+  if (row.kind === 'pass') {
+    return `pass-${row.event.kind}-${row.event.accountPassId}-${row.event.occurredAt}`;
+  }
+  const change = row.change;
+  return change.kind === 'new-customer-dismissed'
+    ? `dismissed-${change.occurredAt}`
+    : `${change.kind}-${change.registeredBusinessId}-${change.occurredAt}`;
+}
 
 export function HistoryTable({
   workspaceId,
@@ -29,6 +69,18 @@ export function HistoryTable({
 }) {
   const today = kstDateOf(Temporal.Instant.from(board.asOf));
   const [all, setAll] = useState(false);
+  const read = useCustomerChanges(workspaceId);
+  const changes = read.kind === 'ready' ? read.changes.items : [];
+  const catalog = useAreaCatalog(changes.some((change) => change.kind === 'area-changed'));
+  const areaNameOf: AreaNameOf = (codeValueId) => {
+    if (catalog.kind !== 'ready') return null;
+    for (const group of catalog.groups) {
+      for (const area of [group.all, ...group.parts]) {
+        if (area.codeValueId === codeValueId) return qualifiedAreaName(area, catalog.index);
+      }
+    }
+    return null;
+  };
   const cancel = usePassCommand((accountPassId: string) =>
     cancelAccountPass(workspaceId, { accountPassId })
   );
@@ -42,7 +94,8 @@ export function HistoryTable({
             event.accountPassId === cancelable.accountPassId &&
             (event.kind === 'granted' || event.kind === 'extended')
         );
-  const events = all ? board.events : board.events.slice(0, FIRST_ROWS);
+  const merged = mergedRows(board.events, changes);
+  const rows = all ? merged : merged.slice(0, FIRST_ROWS);
   const rejected =
     cancel.data?.kind === 'rejected' ? rejectionText(cancel.data.rejection, today) : null;
 
@@ -51,7 +104,7 @@ export function HistoryTable({
       <h2 id='history-title' className='px-3.5 pt-4 pb-1.5 text-body font-bold'>
         변경 이력
       </h2>
-      {board.events.length === 0 ? (
+      {merged.length === 0 ? (
         <p className='px-3.5 pb-4 text-body text-ink-3'>아직 없어요</p>
       ) : (
         <Table className='text-body'>
@@ -81,43 +134,56 @@ export function HistoryTable({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {events.map((event, index) => (
-              <TableRow
-                key={`${event.kind}-${event.accountPassId}-${event.occurredAt}`}
-                className='h-12 border-line'
-              >
-                <TableCell className='px-3 text-ink-3 tabular-nums'>
-                  {momentText(event.occurredAt, today)}
-                </TableCell>
-                <TableCell className='px-3'>
-                  {event.actorPrincipalId === null ? '옮기기' : '운영자'}
-                </TableCell>
-                <TableCell className='px-3 tabular-nums'>{eventText(event, today)}</TableCell>
-                <TableCell className='px-3'>{eventReasonText(event)}</TableCell>
-                <TableCell className='px-3'>{event.payerName ?? '–'}</TableCell>
-                <TableCell className='max-w-64 truncate px-3 text-ink-3'>
-                  {event.memo ?? '–'}
-                </TableCell>
-                <TableCell className='px-3'>
-                  {index === cancelEventIndex && cancelable !== null ? (
-                    <span className='inline-flex items-center gap-1.5'>
-                      <LoadingButton
-                        variant='ghost'
-                        size='sm'
-                        className='text-brand-strong'
-                        loading={cancel.isPending}
-                        onClick={() => cancel.mutate(cancelable.accountPassId)}
-                      >
-                        취소
-                      </LoadingButton>
-                      <span className='text-label text-ink-3'>
-                        {cancelDeadlineText(cancelable)}
+            {rows.map((row) =>
+              row.kind === 'pass' ? (
+                <TableRow key={rowKey(row)} className='h-12 border-line'>
+                  <TableCell className='px-3 text-ink-3 tabular-nums'>
+                    {momentText(row.event.occurredAt, today)}
+                  </TableCell>
+                  <TableCell className='px-3'>
+                    {row.event.actorPrincipalId === null ? '옮기기' : '운영자'}
+                  </TableCell>
+                  <TableCell className='px-3 tabular-nums'>{eventText(row.event, today)}</TableCell>
+                  <TableCell className='px-3'>{eventReasonText(row.event)}</TableCell>
+                  <TableCell className='px-3'>{row.event.payerName ?? '–'}</TableCell>
+                  <TableCell className='max-w-64 truncate px-3 text-ink-3'>
+                    {row.event.memo ?? '–'}
+                  </TableCell>
+                  <TableCell className='px-3'>
+                    {row.index === cancelEventIndex && cancelable !== null ? (
+                      <span className='inline-flex items-center gap-1.5'>
+                        <LoadingButton
+                          variant='ghost'
+                          size='sm'
+                          className='text-brand-strong'
+                          loading={cancel.isPending}
+                          onClick={() => cancel.mutate(cancelable.accountPassId)}
+                        >
+                          취소
+                        </LoadingButton>
+                        <span className='text-label text-ink-3'>
+                          {cancelDeadlineText(cancelable)}
+                        </span>
                       </span>
-                    </span>
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
+                    ) : null}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                <TableRow key={rowKey(row)} className='h-12 border-line'>
+                  <TableCell className='px-3 text-ink-3 tabular-nums'>
+                    {momentText(row.change.occurredAt, today)}
+                  </TableCell>
+                  <TableCell className='px-3'>{changeActorText(row.change)}</TableCell>
+                  <TableCell className='px-3 tabular-nums'>
+                    {changeWhatText(row.change, areaNameOf)}
+                  </TableCell>
+                  <TableCell className='px-3'>–</TableCell>
+                  <TableCell className='px-3'>–</TableCell>
+                  <TableCell className='px-3 text-ink-3'>–</TableCell>
+                  <TableCell className='px-3' />
+                </TableRow>
+              )
+            )}
           </TableBody>
         </Table>
       )}
@@ -126,7 +192,15 @@ export function HistoryTable({
           {rejected}
         </p>
       )}
-      {!all && board.events.length > FIRST_ROWS ? (
+      {read.kind === 'failed' ? (
+        <p role='alert' className='flex items-center gap-2 px-3.5 pb-3 text-label text-ink-3'>
+          사업장·지역 기록을 읽지 못했어요.
+          <Button variant='outline' size='sm' onClick={read.retry}>
+            다시 읽기
+          </Button>
+        </p>
+      ) : null}
+      {!all && merged.length > FIRST_ROWS ? (
         <div className='px-3.5 pb-3'>
           <Button variant='outline' size='sm' onClick={() => setAll(true)}>
             더 보기

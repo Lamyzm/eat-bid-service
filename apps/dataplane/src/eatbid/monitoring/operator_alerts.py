@@ -3,7 +3,7 @@
 왜 감시가 보내는가: 서버는 텔레그램 토큰도 스케줄러도 갖지 않는다(AGENTS 9, ADR 0089 결정 10). 15분 감시 CronWorkflow가 이미 토큰과 주기를 갖고
 있고, 보낸 통의 원장(`monitoring.notification`)도 거기 있다. 같은 사건을 두 번 보내지 않는 근거는 그 원장의 `operator_event_id`다.
 
-왜 사건 줄만 읽는가: dataplane 역할은 `app`에서 이 표 하나만 SELECT한다. 보낼 사실(번호 앞자리·eaT 상호·같은 번호 계정·이용권 끝)은 서버가
+왜 사건 줄만 읽는가: dataplane 역할은 `app`에서 이 표 하나만 SELECT한다. 보낼 사실(번호 앞자리·eaT 상호·같은 사업자번호 계정·이용권 끝)은 서버가
 쓰는 순간 그 줄에 담았다. 사용자가 넣은 글·Google 이름·메일은 그 줄에 없으므로 이 모듈이 실수로 실을 길도 없다.
 """
 
@@ -178,14 +178,14 @@ def _customer_line(customer: NewCustomer) -> str:
     parts.append(f"{customer.business_number_prefix}-**")
     if customer.same_number_workspace_ids:
         parts.append(
-            "같은 번호: "
+            "같은 사업자번호: "
             + ", ".join(f"고객 {other}" for other in customer.same_number_workspace_ids)
         )
     return " · ".join(parts)
 
 
 def format_new_customer(customer: NewCustomer, *, origin: str | None) -> str:
-    """`새 고객 · 고객 12 · 청솔푸드 · 194-** · 같은 번호: 고객 1` 뒤에 고객 화면 링크(`docs/product/admin-area.md` §9.2)."""
+    """`새 고객 · 고객 12 · 청솔푸드 · 194-** · 같은 사업자번호: 고객 1` 뒤에 고객 화면 링크(`docs/product/admin-area.md` §9.2)."""
     text = f"새 고객 · {_customer_line(customer)}"
     link = _customer_link(origin, customer.workspace_id)
     return text if link is None else f"{text}\n{link}"

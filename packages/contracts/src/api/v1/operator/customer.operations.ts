@@ -1,4 +1,7 @@
-/** @module 책임: v1 운영자 고객 목록·고객 한 명·고객 이름 바꾸기·사업장 빼기 operation의 semantic route와 상태별 schema를 소유한다(#384·#473). */
+/**
+ * @module 책임: v1 운영자 고객 목록·고객 한 명·고객 이름 바꾸기·사업장 빼기·계정 변경 기록·새 고객에서 빼기 operation의 semantic route와 상태별
+ * schema를 소유한다(#384·#473·#689).
+ */
 import { z } from "zod";
 
 import { nonNegativeCountSchema } from "../../../atoms/count";
@@ -18,6 +21,7 @@ import {
   operatorCustomerSummarySchema,
   renameOperatorCustomerCommandSchema,
 } from "./customer.resource";
+import { maxOperatorCustomerChanges, operatorCustomerChangeSchema, operatorNewCustomerSchema } from "./customer-change.resource";
 
 /** 거른 고객의 한 쪽과 전체 수다. 수는 쪽과 무관하게 거르기를 만족하는 고객 수다(AGENTS 7). */
 const operatorCustomerListV1ResponseSchema = z.strictObject({
@@ -41,6 +45,13 @@ const operatorCustomerV1ResponseSchema = z.strictObject({
   pass: operatorCustomerPassSummarySchema,
   asOf: instantTextSchema,
 }).meta({ id: "OperatorCustomerV1Response" });
+
+/** 고객 한 명의 계정 쪽 변경 기록(최근 순)과 새 고객 판정의 지금 값이다. 이용권 기록은 `getOperatorAccountPass`가 싣는다. */
+const operatorCustomerChangesV1ResponseSchema = z.strictObject({
+  newCustomer: operatorNewCustomerSchema,
+  items: z.array(operatorCustomerChangeSchema).max(maxOperatorCustomerChanges),
+  asOf: instantTextSchema,
+}).meta({ id: "OperatorCustomerChangesV1Response" });
 
 const workspacePathSchema = z.strictObject({ workspaceId: positiveBigintTextSchema });
 const workspaceBusinessPathSchema = workspacePathSchema.safeExtend({ businessId: positiveBigintTextSchema });
@@ -130,6 +141,44 @@ export const operatorCustomerV1Operations = {
       404: { description: "고객이 없거나 그 고객의 지금 사업장이 아님", schema: problemDetailsSchema },
     },
   }),
+  listOperatorCustomerChanges: defineOperation({
+    method: "get",
+    versioning,
+    route: { resource: "operator", segments: ["customers", pathParameter("workspaceId"), "changes"] },
+    operationId: "listOperatorCustomerChanges",
+    implementationOwner: "server",
+    summary: "고객 한 명의 계정 쪽 변경 기록(사업장 등록·빼기, 넣을 지역 변경, 새 고객에서 빼기)을 최근 순으로, 새 고객 판정의 지금 값과 함께 조회한다.",
+    tags,
+    pathSchema: workspacePathSchema,
+    querySchema: z.undefined(),
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "변경 기록 조회 성공", schema: operatorCustomerChangesV1ResponseSchema },
+    },
+    problemResponses: { ...operatorProblems, 404: { description: "고객이 없음", schema: problemDetailsSchema } },
+  }),
+  dismissOperatorNewCustomer: defineOperation({
+    method: "post",
+    versioning,
+    route: { resource: "operator", segments: ["customers", pathParameter("workspaceId"), "new-customer-dismissal"] },
+    operationId: "dismissOperatorNewCustomer",
+    implementationOwner: "server",
+    summary: "운영자가 고객을 새 고객에서 빼고 뺀 뒤의 변경 기록을 돌려준다. 이미 뺐으면 그대로 성공한다."
+      + " 이용권 이력이 있거나 사업장을 등록한 적이 없는 고객은 새 고객이 아니라 409다.",
+    tags,
+    pathSchema: workspacePathSchema,
+    querySchema: z.undefined(),
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "뺀 뒤의 변경 기록", schema: operatorCustomerChangesV1ResponseSchema },
+    },
+    problemResponses: {
+      ...operatorProblems,
+      400: { description: "경로 형식 오류", schema: problemDetailsSchema },
+      404: { description: "고객이 없음", schema: problemDetailsSchema },
+      409: { description: "새 고객이 아님", schema: problemDetailsSchema },
+    },
+  }),
 } as const;
 
 export const operatorCustomerV1OperationRegistry = createOperationRegistry([
@@ -137,7 +186,10 @@ export const operatorCustomerV1OperationRegistry = createOperationRegistry([
   operatorCustomerV1Operations.getOperatorCustomer,
   operatorCustomerV1Operations.renameOperatorCustomer,
   operatorCustomerV1Operations.revokeOperatorCustomerBusiness,
+  operatorCustomerV1Operations.listOperatorCustomerChanges,
+  operatorCustomerV1Operations.dismissOperatorNewCustomer,
 ] as const);
 
 export type OperatorCustomerListV1Response = z.infer<typeof operatorCustomerListV1ResponseSchema>;
 export type OperatorCustomerV1Response = z.infer<typeof operatorCustomerV1ResponseSchema>;
+export type OperatorCustomerChangesV1Response = z.infer<typeof operatorCustomerChangesV1ResponseSchema>;

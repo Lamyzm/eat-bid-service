@@ -102,7 +102,7 @@ export const operatorCustomerSummarySchema = z.strictObject({
   sameNumberBusinessCount: nonNegativeCountSchema,
   // 이용권이 있는데 값을 못 받는 사업장 수다. 이용권이 없거나 끝난 고객은 0이다 — 그 원인은 이용권 상태가 말한다.
   noValueBusinessCount: nonNegativeCountSchema,
-  // 이용권 기록이 하나도 없는 고객이다(admin-area §5).
+  // 새 고객이다: 사업장을 등록한 적이 있고(뺀 사업장 포함) 이용권 이력(취소되지 않은 기간 줄)이 없으며 운영자가 `새 고객에서 빼기`를 누르지 않았다(admin-area §5).
   isNew: z.boolean(),
   pass: operatorCustomerPassSummarySchema,
   // 이번 달(KST) 개찰한 공고 가운데 이 고객 사업장이 실제로 넣은 공고 수다.

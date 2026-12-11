@@ -78,7 +78,7 @@ class FakeLedger:
 
 def test_새_고객_글은_고객_번호_상호_번호_앞자리_같은_번호와_고객_화면_링크다() -> None:
     assert format_new_customer(_customer(12), origin=ORIGIN) == (
-        "새 고객 · 고객 12 · 청솔푸드 · 194-** · 같은 번호: 고객 1\n"
+        "새 고객 · 고객 12 · 청솔푸드 · 194-** · 같은 사업자번호: 고객 1\n"
         "https://eatbid.net/admin/customers/12"
     )
 
@@ -116,7 +116,7 @@ def test_아침_한_통은_만료_목록과_처리_안_한_새_고객을_묶는�
         "https://eatbid.net/admin/customers\n"
         "\n"
         "처리 안 한 새 고객 1곳\n"
-        "고객 12 · 청솔푸드 · 194-** · 같은 번호: 고객 1\n"
+        "고객 12 · 청솔푸드 · 194-** · 같은 사업자번호: 고객 1\n"
         "https://eatbid.net/admin/customers/12"
     )
 
