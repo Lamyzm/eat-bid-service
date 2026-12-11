@@ -1,0 +1,70 @@
+/**
+ * @module 책임: 고객 한 명의 연락 기록 판을 읽어 읽는 중·실패·판 셋 가운데 한 상태로 돌려주고, 남기기·가리기가 돌려준 판으로 캐시를 바로 채운다(#695).
+ * 연락 기록 판과 오른쪽 칸의 `마지막 연락`·`다시 연락할 날`이 같은 캐시를 나눈다. 이 읽기가 실패해도 고객 화면은 선다.
+ */
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import {
+  addOperatorCustomerNote,
+  operatorQueries,
+  retractOperatorNote,
+  type AddOperatorNoteResult,
+  type OperatorFollowUpChoice,
+  type OperatorNoteBoardRead,
+  type OperatorNoteBoardV1Response,
+  type OperatorNoteChannel
+} from '@/api/operator';
+
+export type CustomerNotesState =
+  | { readonly kind: 'reading' }
+  | { readonly kind: 'failed'; readonly retry: () => void }
+  | { readonly kind: 'ready'; readonly board: OperatorNoteBoardV1Response };
+
+export function useCustomerNotes(workspaceId: string): CustomerNotesState {
+  const read = useQuery(operatorQueries.customerNotes(workspaceId));
+  // 고객 화면이 이미 그 고객을 읽었으므로 404는 그 사이 사라진 경우다. 실패와 같이 다시 읽기를 준다.
+  if (read.isError || read.data?.kind === 'not-found') {
+    return { kind: 'failed', retry: () => void read.refetch() };
+  }
+  if (read.data === undefined) return { kind: 'reading' };
+  return { kind: 'ready', board: read.data.response };
+}
+
+export interface AddNoteInput {
+  readonly requestId: string;
+  readonly channel: OperatorNoteChannel;
+  readonly body: string;
+  readonly followUp: OperatorFollowUpChoice;
+}
+
+/** 응답 판이 곧 남긴 뒤의 판이다. 다시 읽지 않고 캐시를 바꿔, 새 줄과 바뀐 날이 한 번에 보인다. */
+function useBoardWriter(workspaceId: string) {
+  const client = useQueryClient();
+  return (board: OperatorNoteBoardV1Response) => {
+    const read: OperatorNoteBoardRead = { kind: 'board', response: board };
+    client.setQueryData(operatorQueries.customerNotes(workspaceId).queryKey, read);
+  };
+}
+
+export function useAddCustomerNote(workspaceId: string, onAdded: () => void) {
+  const write = useBoardWriter(workspaceId);
+  return useMutation({
+    mutationFn: (input: AddNoteInput): Promise<AddOperatorNoteResult> =>
+      addOperatorCustomerNote(workspaceId, input),
+    onSuccess: (result) => {
+      if (result.kind !== 'added') return;
+      write(result.response);
+      onAdded();
+    }
+  });
+}
+
+export function useRetractNote(workspaceId: string) {
+  const write = useBoardWriter(workspaceId);
+  return useMutation({
+    mutationFn: (noteId: string) => retractOperatorNote(noteId),
+    onSuccess: write
+  });
+}

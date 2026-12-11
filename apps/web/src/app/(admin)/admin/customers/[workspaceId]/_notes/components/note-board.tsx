@@ -1,0 +1,139 @@
+/**
+ * @module 책임: 고객 화면의 연락 기록 판 — 남기기 한 줄, 최근 10줄과 `더 보기`, 접어 둔 가린 기록 — 을 조립한다(admin-ia spec §1.3, README §5.3).
+ * 판을 못 읽어도 고객 화면은 선다. 그 자리에서 실패 한 줄과 다시 읽기만 낸다.
+ */
+'use client';
+
+import { Temporal } from '@eatbid/domain';
+import { customerStateCopy } from '@eatbid/state-words';
+import { useState } from 'react';
+
+import type { OperatorNoteBoardV1Response } from '@/api/operator';
+import { stateActionLabel } from '@/shared/lib/state-action';
+import { Button } from '@/shared/ui/button';
+import { Skeleton } from '@/shared/ui/skeleton';
+
+import { useCustomerNotes } from '../hooks/use-customer-notes';
+import { followUpStanding } from '../utils/follow-up';
+import { retractedText } from '../utils/present-note';
+import { NoteForm } from './note-form';
+import { NoteRow } from './note-row';
+
+const FIRST_ROWS = 10;
+// 실패 문장은 상태 사전에서 가져온다(apps/web AGENTS 화면 상태).
+const readFailure = customerStateCopy('cell.read-failed', { subject: '연락 기록' });
+const RETRY_LABEL = stateActionLabel('cell.read-failed', 'retry');
+const HEADING_ID = 'notes-title';
+
+export function NoteBoard({ workspaceId }: { readonly workspaceId: string }) {
+  const read = useCustomerNotes(workspaceId);
+  const [all, setAll] = useState(false);
+  const [showRetracted, setShowRetracted] = useState(false);
+
+  return (
+    <section aria-labelledby={HEADING_ID} className='rounded-panel bg-panel'>
+      <h2
+        id={HEADING_ID}
+        tabIndex={-1}
+        className='px-3.5 pt-4 pb-3 text-body font-bold outline-none'
+      >
+        연락 기록
+      </h2>
+      {read.kind === 'reading' ? (
+        <div className='grid gap-2 px-3.5 pb-4'>
+          <Skeleton className='h-10 w-64' />
+          <Skeleton className='h-16 w-full' />
+        </div>
+      ) : read.kind === 'failed' ? (
+        <p role='alert' className='flex items-center gap-2 px-3.5 pb-4 text-label text-ink-3'>
+          {readFailure.title}
+          <Button variant='outline' size='sm' onClick={read.retry}>
+            {RETRY_LABEL}
+          </Button>
+        </p>
+      ) : (
+        <ReadyBoard
+          workspaceId={workspaceId}
+          board={read.board}
+          all={all}
+          onAll={() => setAll(true)}
+          showRetracted={showRetracted}
+          onToggleRetracted={() => setShowRetracted((shown) => !shown)}
+        />
+      )}
+    </section>
+  );
+}
+
+type ReadyBoardProps = {
+  readonly workspaceId: string;
+  readonly board: OperatorNoteBoardV1Response;
+  readonly all: boolean;
+  readonly onAll: () => void;
+  readonly showRetracted: boolean;
+  readonly onToggleRetracted: () => void;
+};
+
+function ReadyBoard({
+  workspaceId,
+  board,
+  all,
+  onAll,
+  showRetracted,
+  onToggleRetracted
+}: ReadyBoardProps) {
+  const today = Temporal.PlainDate.from(board.today);
+  const standing = followUpStanding(board.nextContactOn, today);
+  const rows = all ? board.items : board.items.slice(0, FIRST_ROWS);
+
+  return (
+    <>
+      <NoteForm workspaceId={workspaceId} standing={standing} today={today} />
+      {board.items.length === 0 ? (
+        <p className='border-t border-line px-3.5 py-3 text-body text-ink-3'>아직 없어요</p>
+      ) : (
+        <ul aria-label='남긴 연락 기록'>
+          {rows.map((note) => (
+            <NoteRow
+              key={note.noteId}
+              workspaceId={workspaceId}
+              note={note}
+              today={today}
+              headingId={HEADING_ID}
+            />
+          ))}
+        </ul>
+      )}
+      {!all && board.items.length > FIRST_ROWS ? (
+        <div className='px-3.5 pb-3'>
+          <Button variant='outline' size='sm' onClick={onAll}>
+            더 보기
+          </Button>
+        </div>
+      ) : null}
+      {board.retracted.length === 0 ? null : (
+        <div className='border-t border-line px-3.5 py-3'>
+          <Button
+            variant='ghost'
+            size='sm'
+            className='text-ink-2'
+            aria-expanded={showRetracted}
+            aria-controls='notes-retracted'
+            onClick={onToggleRetracted}
+          >
+            가린 기록 {board.retracted.length}
+          </Button>
+          {showRetracted ? (
+            <ul id='notes-retracted' className='grid gap-1 pt-2'>
+              {board.retracted.map((note) => (
+                <li key={note.noteId} className='text-label text-ink-3 tabular-nums'>
+                  {retractedText(note, today)}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      )}
+    </>
+  );
+}

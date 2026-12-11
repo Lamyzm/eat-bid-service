@@ -16,6 +16,8 @@ import type {
   OperatorCustomerV1Response,
   OperatorRecentFirmsV1Response,
   TerminateAccountPassCommand,
+  AddOperatorNoteCommand,
+  OperatorNoteBoardV1Response,
   ValueCheckCommandResult
 } from '@eatbid/contracts/api/v1/operator';
 
@@ -36,6 +38,7 @@ import {
   type DismissNewCustomerResult
 } from './customers';
 import { recordOperatorRecentFirmWith } from './firms';
+import { addOperatorCustomerNoteWith, retractOperatorNoteWith, type AddOperatorNoteResult } from './notes';
 import { createOperatorQueries } from './queries';
 import { addValueCheckTargetWith, removeValueCheckTargetWith } from './value-check';
 
@@ -74,6 +77,11 @@ export type {
   OperatorCustomerSummary,
   OperatorCustomerV1Response,
   OperatorFirmCandidate,
+  OperatorFollowUpChoice,
+  OperatorNote,
+  OperatorNoteBoardV1Response,
+  OperatorNoteChannel,
+  OperatorRetractedNote,
   OperatorFirmLedgerRowWire,
   OperatorFirmLedgerV1Response,
   OperatorFirmSearchV1Response,
@@ -91,6 +99,7 @@ export type {
 } from '@eatbid/contracts/api/v1/operator';
 export {
   maxAccountPassMonths,
+  maxOperatorNoteBodyLength,
   maxOperatorCustomerNameLength,
   operatorCustomerChangedFilterSchema,
   operatorCustomerSortSchema,
@@ -107,6 +116,7 @@ export type {
   OperatorCustomerRead
 } from './customers';
 export type { OperatorFirmLedgerRead } from './firm-ledger';
+export type { AddOperatorNoteResult, OperatorNoteBoardRead } from './notes';
 export type { CollectionBoardRead, CollectionSourceRead } from './collection-monitor';
 export type { OperatorContactSettingRead } from './contact-setting';
 export type {
@@ -140,6 +150,19 @@ export function revokeOperatorCustomerBusiness(
   registeredBusinessId: string
 ): Promise<OperatorCustomerV1Response> {
   return revokeOperatorCustomerBusinessWith(browserRequest, { workspaceId, registeredBusinessId });
+}
+
+/** 고객에게 연락 기록 한 줄을 남긴다. 같은 `requestId`를 다시 보내면 처음 남긴 줄이 그대로다. */
+export function addOperatorCustomerNote(
+  workspaceId: string,
+  command: AddOperatorNoteCommand
+): Promise<AddOperatorNoteResult> {
+  return addOperatorCustomerNoteWith(browserRequest, { workspaceId, command });
+}
+
+/** 기록 한 줄의 글을 가린다. 다시 연락할 날은 바뀌지 않는다. */
+export function retractOperatorNote(noteId: string): Promise<OperatorNoteBoardV1Response> {
+  return retractOperatorNoteWith(browserRequest, { noteId });
 }
 
 /** 고객을 새 고객에서 뺀다. 이용권을 받은 고객이면 `not-new`다. */
