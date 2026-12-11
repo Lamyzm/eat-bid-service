@@ -1,6 +1,7 @@
 # 0119 — 수집·값 계산의 신뢰성은 "결과가 DB에 있는가"로 감시하고, 값 받을 자격은 한곳이 정하며, 고친 것은 병합 뒤 곧 운영에 나간다
 
-- Status: Proposed
+- Status: Accepted
+- Accepted: 2026-12-11, 사장님이 근거 문서 §5 질문 여덟을 모두 추천안대로 확정("추천대로 해", 총괄 세션 전달)
 - Date: 2026-12-11
 - Supersedes: 없음.
 - 관련 작업: #834
@@ -8,7 +9,8 @@
 - 보충(바꾸지 않고 더함): [ADR 0115](0115-auction-event-drives-collection-and-values.md) 결정 9의 기대 목록에 기대 넷을 더한다.
   [ADR 0118](0118-every-registered-business-gets-its-own-value.md)을 "값 받을 자격"의 유일한 권위로 둔다(결정 2).
   [ADR 0091](0091-migrations-retry-locks-and-release-automatically.md)의 "사람이 운영 시험 뒤 반영할 문장" 처리 시점을 병합 전으로 옮긴다(결정 3).
-- 승인: 사장님 결정 대기(근거 문서 §5 질문 2·3·4·8)
+- 승인: 사장님(2026-12-11). 질문 1(막힌 릴리스 풀기)은 총괄이 v0.1.204로 처리한다. 질문 2~8은 아래 결정 1~6이다.
+- 구현 issue: #850(결정 2), #851·#852(결정 3), #853(결정 4), #854(결정 1의 영수증)
 
 ## Context
 
@@ -32,13 +34,15 @@
 ## Decision
 
 1. **성공은 DB 사실로만 판정한다.**
-   - 먼저(작은 것): ADR 0059의 거래 소유 규칙(읽기 메서드도 `with connection.transaction()` 안)을 dataplane 모든 repository에 정적 검사로 걸고,
-     CLI 단계 끝에서 연결이 idle임을 단언하는 통합 시험을 둔다. 0115 결정 3이 `watch-tick`에만 둔 단언을 전 단계로 넓힌다.
+   - 바탕은 이미 있다: ADR 0059 결정 2·3의 거래 소유 정적 검사(`test_transaction_ownership_static.py`, `src/eatbid` 전체)와 명령 경계 검사
+     (`test_command_transaction_boundary.py`, `UncommittedStepError`). 2026-09-28 뒤 savepoint 롤백은 다시 나지 않았다. 0115 결정 3의 `watch-tick` 단언은
+     이 장치를 단계마다 거는 것이다. 이 결정은 그 위에 남은 꼴(run 미종결, 늘 거짓 조건, 쓰기 실패 삼킴)을 잡는 영수증만 더한다.
    - 다음: 수집 단계마다 거래가 커밋된 뒤 **단계 영수증**(run, 단계, 쓴 행 수, 발행 id)을 남긴다. 기대 `step-receipt-mismatch`가 "run은 성공인데 영수증이
      없거나 영수증과 DB 행 수가 다름"을 연다(보통). 0115 조각 4a의 `ingest.run` 종결 상태와 같은 변경에서 한다.
 2. **값 받을 자격은 ADR 0118과 view `app.learned_pick_value_target` 하나가 정하고, 결과는 그 view를 믿지 않고 감시한다.**
-   - 다른 ADR·제품 문서에서 같은 뜻을 다시 적은 문장은 0118 링크로 바꾼다. 이 정의를 바꾸는 새 ADR은 0118을 `Supersedes`에 적어야 한다.
-   - 기대 `value-coverage`: 이용권이 살아 있는 계정에서 **`app.registered_business`로부터 직접 센** 연결된 사업장(업체 하나로 이어진 것)마다,
+   - 기준은 [ADR 0118](0118-every-registered-business-gets-its-own-value.md) 하나다(사장님 확정, 질문 2). 다른 ADR·제품 문서에서 같은 뜻을 다시 적은 문장을
+     0118 링크로 바꾸는 정리는 문서 정리 작업(#844)이 맡는다. 이 정의를 바꾸는 새 ADR은 0118을 `Supersedes`에 적어야 한다.
+   - 기대 `value-coverage`(사장님 확정 등급, 질문 3): 이용권이 살아 있는 계정에서 **`app.registered_business`로부터 직접 센** 연결된 사업장(업체 하나로 이어진 것)마다,
      마감 전 하한 90% 공고마다 값 줄 또는 명시된 결과(`below-memory-minimum`·`no-model`·`chain-failed`)가 있어야 한다. 없는 (사업장, 공고)가
      30분 넘게 이어지면 연다. 07~23시는 긴급, 밤은 아침 보고. view와 등록 표가 가리키는 사업장 수가 다르면 `value-target-drift`(긴급)를 따로 연다.
    - 0115 조각 6(값 원장)이 들어가기 전에는 활성 값 build와 `mart.learned_pick_value_firm`으로, 들어간 뒤에는 원장으로 센다. 기준은 같다.
@@ -50,7 +54,14 @@
    - 기대 `field-coverage-drop`: parser 판 × 마감 달(KST) × 주요 칸(품목 코드, 낙찰 업체 이름, 참가제한지역, 하한율, 명단 크기)의 비어 있지 않은 비율이
      지난 석 달 기준선보다 크게 떨어지면 연다. 칸 목록과 문턱은 `ingest.collection_source` 계열 표가 소유하고(ADR 0092 결정 4), 첫 값은 실측으로 정한다.
    - parser 판을 바꾸는 PR은 같은 raw 표본의 재파싱 전후 칸 diff를 PR에 붙인다.
-5. **새 기대는 0115 결정 9와 같은 체계·같은 2주 그림자 규칙을 따른다.** Alertmanager·새 스케줄러는 들이지 않는다. 판정은 기대 평가기(15분)가 하고,
+5. **순서(사장님 확정, 질문 5~8).**
+   - 1월 개찰 공고의 모형 공백(활성 모형은 개찰 달 2026-12 하나, 첫 예약 학습 2027-01-03): 1월 3일까지는 지금처럼 B0다(0115 결정 11, 고정하지 않음).
+     "개찰 달 모형이 없으면 직전 모형으로 계산"은 연구실이 재생 성적을 재고, 1월 안에 별도 결정으로 정한다.
+   - [ADR 0110](0110-source-call-limit-held-by-database.md)(소스 호출 상한을 DB가 쥠)은 0115 조각 4a(감시 줄 켜기, #636) **전에** 채택·구현한다.
+   - [ADR 0085](0085-postgres-on-cloudnativepg.md)(물리 백업)는 0115 조각 6b(값 원장 회수, #655) **전에** 정한다.
+   - 결정 4(칸 채움률)는 0115 조각보다 먼저 하고, 결정 1의 단계 영수증은 0115 조각 4a와 함께 한다(#854).
+   - 위 세 ADR의 본문은 이 ADR이 고치지 않는다. 각 ADR의 상태 변경은 그 ADR을 여는 작업이 한다.
+6. **새 기대는 0115 결정 9와 같은 체계·같은 2주 그림자 규칙을 따른다.** Alertmanager·새 스케줄러는 들이지 않는다. 판정은 기대 평가기(15분)가 하고,
    알림 억제 규칙(`watch-tick-gap`·보류가 열려 있으면 파생 경보는 보고에만)도 같다.
 
 ## Consequences
