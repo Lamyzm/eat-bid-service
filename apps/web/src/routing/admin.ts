@@ -9,7 +9,7 @@ export function buildCustomerRoute(workspaceId: string): CustomerRoute {
   return `/admin/customers/${encodeURIComponent(workspaceId)}`;
 }
 
-/** 고객 화면의 `넣을 지역` 판으로 바로 간다(#482). 운영자 할 일 띠가 쓴다. */
+/** 고객 화면의 `넣을 지역` 판으로 바로 간다(#482). 할 일의 지역 정할 사업장 줄이 쓴다(#701). */
 export function buildCustomerAreaRoute(workspaceId: string): CustomerRoute {
   return `${buildCustomerRoute(workspaceId)}#business-areas`;
 }

@@ -81,6 +81,7 @@ export const businessCte = sql`
          where business.supplier_party_count = 1
            and bid.supplier_party_id = business.supplier_party_id
            and bid.supplier_label is not null
+           and bid.supplier_label <> ''
          order by bid.opened_at desc
          limit 1
       ) label on true

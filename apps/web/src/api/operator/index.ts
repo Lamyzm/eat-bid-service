@@ -92,8 +92,12 @@ export type {
   OperatorFirmSearchV1Response,
   OperatorRecentFirm,
   OperatorRecentFirmsV1Response,
-  OperatorUnsetBusiness,
-  OperatorUnsetBusinessesV1Response,
+  OperatorTask,
+  OperatorTaskCustomer,
+  OperatorTaskFirm,
+  OperatorTaskKind,
+  OperatorTaskLastContact,
+  OperatorTaskListV1Response,
   SupplierFirm,
   ValueCheckCommandResult,
   ValueCheckScoreMonth,
@@ -108,7 +112,9 @@ export {
   maxOperatorCustomerNameLength,
   operatorCustomerChangedFilterSchema,
   operatorCustomerSortSchema,
-  operatorCustomerStateFilterSchema
+  operatorCustomerStateFilterSchema,
+  operatorTaskKindSchema,
+  operatorTaskPageSize
 } from '@eatbid/contracts/api/v1/operator';
 /** 이용권 판의 줄 하나와 변경 기록 하나다. 계약이 이름을 따로 내지 않아 판의 형태에서 꺼낸다. */
 export type AccountPass = OperatorAccountPass['passes'][number];
@@ -121,6 +127,7 @@ export type {
   OperatorCustomerRead
 } from './customers';
 export type { OperatorFirmLedgerRead } from './firm-ledger';
+export type { OperatorTaskListInput, OperatorTaskListRead } from './tasks';
 export type { AddOperatorNoteResult, OperatorNoteBoardRead } from './notes';
 export type { CollectionBoardRead, CollectionSourceRead } from './collection-monitor';
 export type { OperatorContactSettingRead } from './contact-setting';

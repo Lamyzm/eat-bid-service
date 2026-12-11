@@ -3,7 +3,7 @@ import { queryOptions } from '@tanstack/react-query';
 
 import { queryFreshness } from '@/shared/lib/time-policy';
 import type { ContractRequest } from '../_transport/request-contract';
-import { getOperatorBusinessAreasWith, listOperatorUnsetBusinessesWith } from './business-areas';
+import { getOperatorBusinessAreasWith } from './business-areas';
 import { getCollectionBoardWith, getCollectionSourceWith } from './collection-monitor';
 import { pollIntervalOf } from './collection-poll-interval';
 import {
@@ -35,11 +35,10 @@ export const operatorQueryKeys = {
   // 고객 목록 줄의 기록 조각이다. 목록과 같이 고객 갈래 아래에 두어 고객 갈래를 무효화하면 함께 다시 읽는다.
   customerNoteMatchesAll: () => [...operatorQueryKeys.customers(), 'note-matches'] as const,
   customerNoteMatches: (q: string) => [...operatorQueryKeys.customerNoteMatchesAll(), q] as const,
-  // 지역을 바꾸면 그 고객의 지역과 모든 고객의 지역 모름 목록이 함께 바뀐다. 둘을 한 갈래에 두어 한 번에 무효화한다.
+  // 지역을 바꾸면 그 고객의 사업장 지역 판을 다시 읽는다. 할 일의 지역 정할 사업장은 서버 화면이라 다시 열 때 읽는다.
   businessAreas: () => [...operatorQueryKeys.all(), 'business-areas'] as const,
   customerBusinessAreas: (workspaceId: string) =>
     [...operatorQueryKeys.businessAreas(), 'customer', workspaceId] as const,
-  unsetBusinesses: () => [...operatorQueryKeys.businessAreas(), 'unset'] as const,
   // 수집 관제는 원장의 관측이라 무효화할 명령이 없다. 다시 읽기는 아래 queryOptions의 폴링 주기가 정한다.
   collection: () => [...operatorQueryKeys.all(), 'collection'] as const,
   collectionBoard: () => [...operatorQueryKeys.collection(), 'board'] as const,
@@ -105,12 +104,6 @@ export function createOperatorQueries(request: ContractRequest) {
           const read = query.state.data;
           return read?.kind === 'source' ? pollIntervalOf([read.response.summary]) : false;
         }
-      });
-    },
-    unsetBusinesses() {
-      return queryOptions({
-        queryKey: operatorQueryKeys.unsetBusinesses(),
-        queryFn: ({ signal }) => listOperatorUnsetBusinessesWith(request, { signal })
       });
     }
   };

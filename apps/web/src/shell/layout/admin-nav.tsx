@@ -7,11 +7,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Suspense } from 'react';
 
-import { isCurrentRoute } from '@/routing/current-route';
 import { cn } from '@/shared/lib/cn';
 import { Icons } from '@/shared/ui/icons';
 
-import type { NavGroup, NavItem } from './nav-config';
+import { isCurrentNavItem, type NavGroup, type NavItem } from './nav-config';
 
 // 접힌 메뉴에서는 이름을 화면에서만 감추고(sr-only) 읽기 이름으로 남긴다. 초점 테두리는 안쪽에 그린다 — 좁은 메뉴 폭에서 잘리지 않게.
 const ITEM =
@@ -74,7 +73,7 @@ function NavGroups({
                 <AdminNavLink
                   item={item}
                   collapsed={collapsed}
-                  current={isCurrentRoute(pathname, item.url)}
+                  current={isCurrentNavItem(pathname, item)}
                   onNavigate={onNavigate}
                 />
               </li>

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { accountRoutes, isCurrentRoute } from '@/routing/current-route';
 
-import { accountTabs, adminMenu, adminNavGroups, mainMenu } from './nav-config';
+import { accountTabs, adminMenu, adminNavGroups, isCurrentNavItem, mainMenu } from './nav-config';
 
 describe('위 머리 메뉴', () => {
   test('메뉴는 결과·넣을 공고·성적·심화 분석 넷이고 결과가 맨 앞이다', () => {
@@ -34,10 +34,17 @@ describe('지금 화면 판정', () => {
 });
 
 describe('운영 왼쪽 메뉴', () => {
-  test('운영 메뉴는 고객이 맨 앞이고 모든 항목이 운영 주소 아래다', () => {
-    const items = adminMenu.flatMap((group) => group.items);
-    expect(items[0]?.title).toBe('고객');
-    for (const item of items) expect(item.url.startsWith('/admin/')).toBe(true);
+  test('운영 메뉴는 할 일이 맨 앞이고 나머지 항목은 운영 주소 아래다', () => {
+    const [first, ...rest] = adminMenu.flatMap((group) => group.items);
+    expect([first?.title, first?.url]).toEqual(['할 일', '/admin']);
+    for (const item of rest) expect(item.url.startsWith('/admin/')).toBe(true);
+  });
+
+  test('할 일은 /admin 그 주소에서만 켜지고 고객 메뉴는 고객 화면 아래에서도 켜진다', () => {
+    const [tasks, customers] = adminMenu.flatMap((group) => group.items);
+    expect(isCurrentNavItem('/admin', tasks!)).toBe(true);
+    expect(isCurrentNavItem('/admin/customers', tasks!)).toBe(false);
+    expect(isCurrentNavItem('/admin/customers/12', customers!)).toBe(true);
   });
 
   test('운영 명령 검색은 운영 메뉴 다음에 사장님 화면 메뉴 넷을 둔다', () => {

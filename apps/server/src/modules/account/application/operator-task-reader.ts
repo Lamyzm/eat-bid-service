@@ -63,7 +63,7 @@ export interface OperatorTaskReader {
   newCustomerIds(): Promise<readonly bigint[]>;
   /**
    * 대상마다 지금 다시 연락할 날(가장 큰 변경 줄)이 `today`이거나 그 전인 고객·업체다. 날이 오래된 순이다.
-   * 업체 `영업 안 함`은 아직 없다(spec §4 순서 5) — 생기면 이 거르기에 더한다.
+   * 지금은 고객 줄만 싣는다. 업체 줄은 업체 한 곳 화면과 `영업 안 함` 거르기(spec §4 순서 5)와 함께 켠다 — 그 전에는 줄을 눌러도 날을 풀 곳이 없다(#701).
    */
   followUps(today: Temporal.PlainDate, page: OperatorTaskPage): Promise<OperatorTaskSlice<FollowUpTaskRow>>;
   describeCustomers(workspaceIds: readonly bigint[]): Promise<ReadonlyMap<bigint, OperatorTaskCustomerRecord>>;

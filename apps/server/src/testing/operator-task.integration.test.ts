@@ -38,9 +38,9 @@ describe("운영 할 일 PostgreSQL 판정", () => {
       const pass = (workspaceId: bigint, startsAt: string, endsAt: string) => one(api, `
         insert into app.account_pass (workspace_id, starts_at, ends_at, reason, created_by_principal_id, created_at)
         values (${workspaceId}, '${startsAt}', '${endsAt}', 'payment', ${actor}, '${startsAt}') returning account_pass_id::text as id`);
-      const refund = (passId: bigint, workspaceId: bigint, nextEndsAt: string) => api.unsafe(`
+      const refund = (passId: bigint, workspaceId: bigint, nextEndsAt: string, reason = "refund") => api.unsafe(`
         insert into app.account_pass_event (account_pass_id, workspace_id, kind, occurred_at, actor_principal_id, reason, next_ends_at)
-        values (${passId}, ${workspaceId}, 'terminated', '2026-12-01T00:00:00Z', ${actor}, 'refund', '${nextEndsAt}')`);
+        values (${passId}, ${workspaceId}, 'terminated', '2026-12-01T00:00:00Z', ${actor}, '${reason}', '${nextEndsAt}')`);
       let request = 0;
       const note = (target: string, channel: string, at: string, retracted = false) => api.unsafe(`
         insert into app.operator_note (${target.startsWith("w") ? "workspace_id" : "supplier_party_id"}, channel, body, written_by_principal_id, written_at, request_id,
@@ -83,6 +83,21 @@ describe("운영 할 일 PostgreSQL 판정", () => {
       const old = await pass(extendedAfterRefund, "2026-11-06T15:00:00Z", "2026-12-06T15:00:00Z");
       await refund(old, extendedAfterRefund, "2026-12-06T15:00:00Z");
       await pass(extendedAfterRefund, "2026-12-06T15:00:00Z", "2026-12-17T15:00:00Z");
+      // 창의 끝값: 만료일 오늘+7(12-18)은 들고 오늘+8은 빠진다. `정정` 해지는 기간을 바로잡은 것이라 그대로 센다.
+      const lastDay = await customer(null);
+      await pass(lastDay, "2026-11-18T15:00:00Z", "2026-12-18T15:00:00Z");
+      const dayAfter = await customer(null);
+      await pass(dayAfter, "2026-11-19T15:00:00Z", "2026-12-19T15:00:00Z");
+      const corrected = await customer(null);
+      const fixed = await pass(corrected, "2026-11-13T15:00:00Z", "2026-12-13T15:00:00Z");
+      await refund(fixed, corrected, "2026-12-13T15:00:00Z", "correction");
+      // 만료됨의 끝값: 만료일 오늘−14(11-27)와 어제(12-10)는 들고 오늘−15는 빠진다.
+      const fourteen = await customer(null);
+      await pass(fourteen, "2026-10-27T15:00:00Z", "2026-11-27T15:00:00Z");
+      const fifteen = await customer(null);
+      await pass(fifteen, "2026-10-26T15:00:00Z", "2026-11-26T15:00:00Z");
+      const yesterday = await customer(null);
+      await pass(yesterday, "2026-11-10T15:00:00Z", "2026-12-10T15:00:00Z");
 
       const newOnes = await tasks.newCustomers(page);
       expect(newOnes.count).toBe(3);
@@ -96,17 +111,21 @@ describe("운영 할 일 PostgreSQL 판정", () => {
 
       const soon = await passes.expiring(window, page);
       expect(soon.rows.map((row) => [row.workspaceId, row.endsAt.toString()])).toEqual([
+        [corrected, "2026-12-13T15:00:00Z"],
         [expiring, "2026-12-15T15:00:00Z"],
         [extendedAfterRefund, "2026-12-17T15:00:00Z"],
+        [lastDay, "2026-12-18T15:00:00Z"],
       ]);
-      expect(soon.count).toBe(2);
+      expect(soon.count).toBe(4);
+      expect((await passes.expiring(window, { offset: 1, limit: 2 })).rows.map((row) => row.workspaceId)).toEqual([expiring, extendedAfterRefund]);
       const gone = await passes.expired(window, page);
-      expect(gone.rows.map((row) => row.workspaceId)).toEqual([expired]);
+      expect(gone.rows.map((row) => row.workspaceId)).toEqual([fourteen, expired, yesterday]);
+      expect(gone.count).toBe(3);
       const standing = await passes.standing(window);
-      expect([...standing.active].sort()).toEqual([expiring, far, refundedActive, extendedAfterRefund].sort());
-      expect(standing.recentlyEnded).toEqual([expired]);
+      expect([...standing.active].sort()).toEqual([expiring, far, refundedActive, extendedAfterRefund, lastDay, dayAfter, corrected].sort());
+      expect([...standing.recentlyEnded].sort()).toEqual([fourteen, expired, yesterday].sort());
 
-      // 다시 연락은 대상마다 가장 큰 변경 줄이 지금 값이다. 비운 날·미래 날은 뜨지 않는다.
+      // 다시 연락은 대상마다 가장 큰 변경 줄이 지금 값이다. 비운 날·미래 날은 뜨지 않는다. 업체 줄은 업체 화면(순서 5)과 함께 켜므로 지금은 없다.
       await followUp(`w${expiring}`, "2026-12-09", "2026-12-01T00:00:00Z");
       await followUp(`w${expiring}`, "2026-12-20", "2026-12-02T00:00:00Z");
       await followUp(`w${expired}`, "2026-12-11", "2026-12-03T00:00:00Z");
@@ -114,9 +133,8 @@ describe("운영 할 일 PostgreSQL 판정", () => {
       await followUp(`w${far}`, null, "2026-12-04T00:00:00Z");
       await followUp(`f${linkedSupplierPartyId}`, "2026-12-08", "2026-12-01T00:00:00Z");
       const due = await tasks.followUps(window.today, page);
-      expect(due.count).toBe(2);
+      expect(due.count).toBe(1);
       expect(due.rows.map((row) => [row.target, row.nextContactOn.toString()])).toEqual([
-        [{ kind: "firm", supplierPartyId: linkedSupplierPartyId }, "2026-12-08"],
         [{ kind: "customer", workspaceId: expired }, "2026-12-11"],
       ]);
 

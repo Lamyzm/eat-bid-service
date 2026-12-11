@@ -109,7 +109,10 @@ export class DrizzleOperatorTaskReader implements OperatorTaskReader {
          order by change.workspace_id, change.supplier_party_id, change.operator_follow_up_change_id desc
       ),
       due as (
-        select * from current_change where next_contact_on is not null and next_contact_on <= ${today.toString()}::date
+        select * from current_change
+         where next_contact_on is not null and next_contact_on <= ${today.toString()}::date
+           -- 업체 줄은 업체 한 곳 화면(spec §4 순서 5)과 함께 켠다. 그 전에는 눌러도 기록을 남겨 날을 풀 곳이 없다(#701 기획 결정, 켜는 것은 #712).
+           and workspace_id is not null
       )`;
     const [total] = rows<{ total: Count }>(await this.database.execute(sql`${due} select count(*) as total from due`));
     const found = rows<{ workspace_id: Id | null; supplier_party_id: Id | null; next_contact_on: string }>(await this.database.execute(sql`
@@ -180,7 +183,7 @@ export class DrizzleOperatorTaskReader implements OperatorTaskReader {
           left join lateral (
             select bid.supplier_label
               from core.bid_submission bid
-             where bid.supplier_party_id = target.supplier_party_id and bid.supplier_label is not null
+             where bid.supplier_party_id = target.supplier_party_id and bid.supplier_label is not null and bid.supplier_label <> ''
              order by bid.opened_at desc
              limit 1
           ) label on true
