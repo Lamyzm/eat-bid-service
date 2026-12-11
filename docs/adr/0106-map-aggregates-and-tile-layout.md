@@ -1,6 +1,7 @@
 # 0106 — 지도 화면은 갈래마다 자기 지역 체계로 센 mart 집계와 DB의 칸 배치표로 그린다
 
-- Status: Proposed
+- Status: Accepted
+  (확정 근거: 사장님 결정 2026-12-10(직접 답, 미답은 추천안), #556 병합 · #807)
 - Date: 2026-12-10
 - Supersedes: 없음
 - 함께 보는 결정: [ADR 0035](0035-administrative-region-canonical-and-mapping.md)(행정구역 canonical·좌표), [ADR 0089](0089-account-pass-gates-values.md)(넣을 공고 목록의 사업장 지역, #419),
