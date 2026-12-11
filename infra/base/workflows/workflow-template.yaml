@@ -56,8 +56,10 @@ spec:
       # `RBID_YN`이 아니다. eat-v4는 이미 배포돼 정시 수집이 그 이름으로 payload를 봉인했으므로 고치지 않고 이름을 더한다.
       # eat-v6은 주요 취급 품목 참가 제한(`MN_TRMT_LMT_YN`)과 인증 종류(`CERT_KND_CD`)를 `terms`에 싣는다(EAT-370, ADR 0072).
       # 품목 칸이 빈 공고가 "못 읽음"이 아니라 "제한하지 않음"임을 코드로 남겨 시장 자리가 받게 한다.
+      # eat-v7은 초 단위 등록 시각(`ds_info.FRST_REG_DT`)을 `schedule.postedAt`에 싣는다(#634). 공고가 올라온 뒤
+      # 우리가 처음 보기까지의 지연을 재려면 이 값이 있어야 한다. 그 version을 아는 이미지(v0.1.204)가 배포된 뒤에 올렸다.
       - name: parser-version
-        value: eat-v6
+        value: eat-v7
       # mart 계산 규칙의 version이다. parser-version과 같은 자리에 두는 이유는 둘 다 "이 실행이 어떤
       # 해석 규칙으로 만든 결과인가"를 기록하는 값이고, 규칙을 바꾼 배포가 옛 build를 조용히 덮어쓰지
       # 않으려면 새 값으로 새 build를 만들어야 하기 때문이다(ADR 0034).
