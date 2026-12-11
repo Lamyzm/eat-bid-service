@@ -11,10 +11,17 @@ from datetime import timedelta
 from eatbid.mart.firm_directory import fill_firm_directory
 from eatbid.mart.firm_round_entry import fill_firm_round_entry
 from eatbid.mart.org_round_summary import fill_org_round_summary
+from eatbid.mart.reaper import reap_expired_builds
 from eatbid.pipeline.project import project_publication
 
 from .conftest import PipelineServices
-from .mart_support import build_mart, create_source_release, fetch_all, mart_plan
+from .mart_support import (
+    MART_COMPUTED_AT,
+    build_mart,
+    create_source_release,
+    fetch_all,
+    mart_plan,
+)
 from .test_normalize_validate import BUILD_SHA
 from .test_project import ACTIVATED_AT
 from .test_project_v2 import ROSTER_FIXTURE, publish_v2_observation
@@ -200,3 +207,109 @@ def test_업체_목록은_활성_이력_build에서_최근_12달_숫자를_세�
         assert (recent_entries, recent_awards) == (entries, awards)
         assert label is not None
         assert last_opened is not None and last_opened >= opened_at
+
+
+def test_예정가격을_모르는_회차는_하한_위_아래를_가르지_않고_회차_요약처럼_모름으로_둔다(
+    pipeline_services: PipelineServices,
+) -> None:
+    attempt_id, opened_at = _publish_roster(pipeline_services)
+    # core의 예정가격은 null 아니면 양수다. 추첨 전 공고처럼 예정가격을 관측하지 못한 개정본을 만든다.
+    fetch_all(
+        pipeline_services,
+        """
+        update core.auction_revision set planned_amount = null
+         where auction_attempt_id = %s
+        returning auction_revision_id
+        """,
+        (attempt_id,),
+    )
+    pipeline_services.connection.commit()
+    release = create_source_release(pipeline_services)
+    as_of = opened_at + timedelta(days=1)
+    summary_build, _ = build_mart(
+        pipeline_services, mart_plan(release, as_of=as_of), fill_org_round_summary
+    )
+    entry_build, _ = build_mart(
+        pipeline_services,
+        mart_plan(release, mart_name="firm_round_entry", as_of=as_of),
+        fill_firm_round_entry,
+    )
+
+    ((below_count, floor_rate),) = fetch_all(
+        pipeline_services,
+        "select below_day_floor_count, floor_rate from mart.org_round_summary "
+        "where build_id = %s and auction_attempt_id = %s",
+        (summary_build, attempt_id),
+    )
+    outcomes = {
+        row[0]
+        for row in fetch_all(
+            pipeline_services,
+            "select outcome from mart.firm_round_entry where build_id = %s and auction_attempt_id = %s",
+            (entry_build, attempt_id),
+        )
+    }
+    # 하한율은 관측했다 — 예정가격 하나만 빠진 경우를 시험한다.
+    assert floor_rate is not None
+    assert below_count is None
+    assert outcomes and not outcomes & {"above_floor", "below_floor"}
+    assert "unknown" in outcomes
+
+
+def test_목록이_실패한_밤에도_활성_목록이_센_이력_build는_회수하지_않는다(
+    pipeline_services: PipelineServices,
+) -> None:
+    _, opened_at = _publish_roster(pipeline_services)
+    release = create_source_release(pipeline_services)
+    as_of = opened_at + timedelta(days=1)
+    old_entry, old_rows = build_mart(
+        pipeline_services,
+        mart_plan(
+            release, mart_name="firm_round_entry", calc_version="firm-r1", as_of=as_of
+        ),
+        fill_firm_round_entry,
+    )
+    build_mart(
+        pipeline_services,
+        mart_plan(
+            release, mart_name="firm_directory", calc_version="firm-r1", as_of=as_of
+        ),
+        fill_firm_directory,
+    )
+    # 다음 밤: 이력은 활성이 되고 목록은 실패해 옛 목록이 옛 이력 build를 계속 가리킨다.
+    new_entry, _ = build_mart(
+        pipeline_services,
+        mart_plan(
+            release, mart_name="firm_round_entry", calc_version="firm-r2", as_of=as_of
+        ),
+        fill_firm_round_entry,
+    )
+    reap_at = MART_COMPUTED_AT + timedelta(days=8)
+
+    first = reap_expired_builds(pipeline_services.connection, as_of=reap_at)
+
+    assert old_entry not in {item.build_id for item in first.reaped}
+    assert _entry_rows(pipeline_services, old_entry) == old_rows
+
+    # 목록이 새 이력 build로 다시 서면 옛 이력 build는 다음 회수에 지워진다.
+    build_mart(
+        pipeline_services,
+        mart_plan(
+            release, mart_name="firm_directory", calc_version="firm-r2", as_of=as_of
+        ),
+        fill_firm_directory,
+    )
+    second = reap_expired_builds(pipeline_services.connection, as_of=reap_at)
+
+    assert old_entry in {item.build_id for item in second.reaped}
+    assert _entry_rows(pipeline_services, old_entry) == 0
+    assert _entry_rows(pipeline_services, new_entry) > 0
+
+
+def _entry_rows(services: PipelineServices, build_id: int) -> int:
+    ((count,),) = fetch_all(
+        services,
+        "select count(*) from mart.firm_round_entry where build_id = %s",
+        (build_id,),
+    )
+    return int(count)

@@ -117,19 +117,22 @@ select
   case when exists (select 1 from entry_build) then coalesce(recent_count.entry_count, 0) end,
   case when exists (select 1 from entry_build) then coalesce(recent_count.award_count, 0) end
 from core.supplier_party as party
--- 마지막 투찰은 창 밖 업체에도 있어야 해서 core에서 읽는다. `(supplier_party_id, opened_at)` 색인을 거꾸로 한 줄만 탄다.
+-- 마지막 투찰은 창 밖 업체에도 있어야 해서 core에서 읽는다. `(supplier_party_id, opened_at)` 색인을 거꾸로 한 줄만 탄다. 같은 개찰
+-- 시각에 개정본마다 다시 쌓인 행은 최신 개정본·앞 순번으로 끊어 build마다 같은 줄을 고른다.
 left join lateral (
   select nullif(btrim(coalesce(submission.supplier_label, '')), '') as supplier_label, submission.opened_at
     from core.bid_submission as submission
    where submission.supplier_party_id = party.supplier_party_id
      and submission.opened_at is not null
-   order by submission.opened_at desc
+   order by submission.opened_at desc, submission.auction_revision_id desc, submission.roster_ordinal
    limit 1
 ) as last_bid on true
 left join lateral (
   select window_label.supplier_label, window_label.last_opened_at
     from window_label
    where window_label.supplier_party_id = party.supplier_party_id
+     -- 지금 상호를 모르면 무엇이 "이전"인지도 모른다. 빈 지금 상호와 다르다는 이유로 사실상 지금 상호를 이전 상호로 싣지 않는다.
+     and last_bid.supplier_label is not null
      and window_label.supplier_label is distinct from last_bid.supplier_label
    order by window_label.last_opened_at desc, window_label.supplier_label
    limit 1

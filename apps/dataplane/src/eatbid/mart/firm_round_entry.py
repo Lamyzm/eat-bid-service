@@ -30,7 +30,8 @@ BASE_RELATIVE_STORABLE_MAX = 1000
 # 1. eaT가 이 업체를 낙찰로 적었으면 낙찰이다(`award_decision`, `BID_STT` 002).
 # 2. 철회 행은 그 값이 하한 위인지 아래인지 말하지 않는다 — 모름이다.
 # 3. 명단을 관측했는데 낙찰 행이 없으면 eaT가 낙찰 없이 닫은 공고다(유찰). 이 줄이 있다는 것 자체가 명단을 관측했다는 뜻이다.
-# 4. 하한율이나 예정가격을 관측하지 못했으면 하한 위·아래를 가를 수 없다 — 모름이다(예정가격 0은 추첨 전이다, org_round_summary 주석).
+# 4. 하한율이나 예정가격을 관측하지 못했으면 하한 위·아래를 가를 수 없다 — 모름이다. core의 예정가격은 null 아니면 양수라
+#    (`auction_revision_planned_amount_positive`) `> 0` 하나로는 null을 거르지 못한다 — 삼값 논리에서 `not (null > 0)`은 참이 아니다.
 # 5. 나머지는 관측 사정률과 관측 하한율의 비교다. 회차 요약의 `below_day_floor_count`와 같은 부등식이다.
 FIRM_ROUND_ENTRY_FILL_SQL = f"""
 insert into mart.firm_round_entry (
@@ -75,7 +76,7 @@ select
     when award.supplier_party_id = entry.supplier_party_id then 'awarded'
     when entry.withdrawal_code = 'Y' then 'unknown'
     when award.auction_revision_id is null then 'failed'
-    when latest.floor_rate is null or not (latest.planned_amount > 0) then 'unknown'
+    when latest.floor_rate is null or coalesce(latest.planned_amount, 0) <= 0 then 'unknown'
     when entry.bid_rate < latest.floor_rate then 'below_floor'
     else 'above_floor'
   end,
@@ -95,7 +96,8 @@ from windowed as latest
 -- 명단은 개정본마다 한 번 색인으로 읽는다. `opened_at`을 함께 거는 이유는 투찰 행이 개찰 연도 파티션이라서다 — 투영이 개정본의
 -- 개찰 시각을 투찰 행에 그대로 복사하므로(`postgres_roster_writer.py`) 같은 값이고, 이 조건이 없으면 planner가 모든 연도 파티션을
 -- 훑어 정렬한다(2026-12-11 운영 계획, 투찰 행 약 9,600만).
--- 한 명단에 같은 업체가 두 줄이면(계정 둘) 앞 순번 한 줄만 이 업체의 값으로 센다. 명단 크기는 거르기 전 줄 수다(창 함수는 distinct 앞에
+-- 한 명단에 같은 업체가 두 줄이면(계정 둘) 철회하지 않은 줄 가운데 앞 순번 한 줄만 이 업체의 값으로 센다 — 앞 줄이 철회라는 이유로
+-- 뒤의 정상 투찰을 버리고 `모름`으로 두지 않는다. 명단 크기는 거르기 전 줄 수다(창 함수는 distinct 앞에
 -- 계산된다).
 cross join lateral (
   select distinct on (submission.supplier_party_id)
@@ -109,7 +111,7 @@ cross join lateral (
       on withdrawal.code_value_id = submission.withdrawal_code_value_id
    where submission.auction_revision_id = latest.auction_revision_id
      and submission.opened_at = latest.opened_at
-   order by submission.supplier_party_id, submission.roster_ordinal
+   order by submission.supplier_party_id, (withdrawal.code = 'Y') is true, submission.roster_ordinal
 ) as entry
 join core.auction_organization as purchaser
   on purchaser.auction_revision_id = latest.auction_revision_id
