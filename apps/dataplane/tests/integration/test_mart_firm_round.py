@@ -313,3 +313,56 @@ def _entry_rows(services: PipelineServices, build_id: int) -> int:
         (build_id,),
     )
     return int(count)
+
+
+def test_마지막_투찰의_상호_칸이_비어도_상호가_적힌_가장_최근_줄로_이름을_남긴다(
+    pipeline_services: PipelineServices,
+) -> None:
+    first_attempt, opened_at = _publish_roster(pipeline_services)
+    second_attempt, _ = _publish_roster(pipeline_services)
+    ((party, label),) = fetch_all(
+        pipeline_services,
+        """
+        select submission.supplier_party_id, btrim(submission.supplier_label)
+          from core.bid_submission as submission
+          join core.auction_revision as revision on revision.auction_revision_id = submission.auction_revision_id
+         where revision.auction_attempt_id = %s and nullif(btrim(submission.supplier_label), '') is not null
+         order by submission.roster_ordinal
+         limit 1
+        """,
+        (first_attempt,),
+    )
+    # 뒤에 관측한 명단에서만 이 업체의 상호 칸이 빈다.
+    fetch_all(
+        pipeline_services,
+        """
+        update core.bid_submission as submission set supplier_label = null
+          from core.auction_revision as revision
+         where revision.auction_revision_id = submission.auction_revision_id
+           and revision.auction_attempt_id = %s and submission.supplier_party_id = %s
+        returning submission.supplier_party_id
+        """,
+        (second_attempt, party),
+    )
+    pipeline_services.connection.commit()
+    release = create_source_release(pipeline_services)
+    as_of = opened_at + timedelta(days=1)
+    build_mart(
+        pipeline_services,
+        mart_plan(release, mart_name="firm_round_entry", as_of=as_of),
+        fill_firm_round_entry,
+    )
+    directory_build, _ = build_mart(
+        pipeline_services,
+        mart_plan(release, mart_name="firm_directory", as_of=as_of),
+        fill_firm_directory,
+    )
+
+    ((latest_label, previous_label),) = fetch_all(
+        pipeline_services,
+        "select latest_label, previous_label from mart.firm_directory where build_id = %s and supplier_party_id = %s",
+        (directory_build, party),
+    )
+    assert latest_label == label
+    # 같은 상호만 관측했으므로 이전 상호는 없다. 빈 칸을 "다른 상호"로 세지 않는다.
+    assert previous_label is None
