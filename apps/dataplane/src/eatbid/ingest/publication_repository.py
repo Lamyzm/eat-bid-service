@@ -51,6 +51,7 @@ class CompletenessValidator(Protocol):
         duplicate_source_entities: int,
         missing_code_schemes: tuple[str, ...],
         schema_contract_violations: int,
+        run_mode: str = "",
     ) -> CompletenessResult: ...
 
 

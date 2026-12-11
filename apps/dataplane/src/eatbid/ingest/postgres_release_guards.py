@@ -63,7 +63,7 @@ class PostgresReleaseGuardMixin:
         with self._connection.transaction(), self._connection.cursor() as cursor:
             cursor.execute(
                 """
-                select u.request_unit_id, u.request_params, u.request_params_hash
+                select u.request_unit_id, u.request_params, u.request_params_hash, run.mode
                 from ingest.source_release r
                 join ingest.source_release_run sr using (source_release_id)
                 join ingest.run run on run.run_id = sr.run_id
@@ -83,7 +83,7 @@ class PostgresReleaseGuardMixin:
             )
         row = rows[0]
         return PlannedRequestUnit(
-            int(row[0]), run_id, "eat", "bid-detail", dict(row[1]), str(row[2])
+            int(row[0]), run_id, "eat", "bid-detail", dict(row[1]), str(row[2]), run_mode=str(row[3])
         )
 
     def require_processing_observation(

@@ -29,11 +29,14 @@ ReferenceRunMode = Literal["reference"]
 # 소스 경계가 다르기 때문이다 — 실패 모양도, 어느 semaphore를 잡는지도, 무엇을 봉인하는지도 다르다.
 # 한 이름으로 묶으면 run 표가 "정부 파일을 받았다"와 "eaT 어휘를 받았다"를 구분하지 못한다.
 CodeVocabularyRunMode = Literal["code-vocabulary"]
-# 세 목록의 합을 Literal로 다시 적는 이유: `Literal[...] | Literal[...]`은 `get_args`가 문자열이
-# 아니라 Literal 타입들을 돌려주어 값 검사가 조용히 통과한다. 넷이 어긋나지 않는지는
+# 감시 줄(ADR 0115 결정 3)이다. 목록·상세를 eaT에서 받는 수집 run이지만 `discover --mode`가 받지 않는다 — 상세 선택이 기준
+# release가 아니라 `new` 판정이라 일반 discover로 부르면 전부 다시 부른다. `watch-tick`(#636)만 이 모드로 run을 연다.
+WatchRunMode = Literal["watch"]
+# 네 목록의 합을 Literal로 다시 적는 이유: `Literal[...] | Literal[...]`은 `get_args`가 문자열이
+# 아니라 Literal 타입들을 돌려주어 값 검사가 조용히 통과한다. 다섯이 어긋나지 않는지는
 # `tests/unit/test_run_modes.py`가 고정한다.
 CaptureRunMode = Literal[
-    "poll-open", "daily-reconcile", "backfill", "poll-results", "reference", "code-vocabulary"
+    "poll-open", "daily-reconcile", "backfill", "poll-results", "reference", "code-vocabulary", "watch"
 ]
 
 

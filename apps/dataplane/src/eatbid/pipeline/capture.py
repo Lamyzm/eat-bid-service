@@ -39,6 +39,8 @@ def capture(
     store: RawObjectStore,
     repository: IngestRepository,
     client: SourceClient,
+    *,
+    record_missing_tolerated: bool = False,
 ) -> CapturedObservation:
     # 왜 fetch 전에 ledger를 보나. 실패한 chunk를 다시 돌리는 재시도는 세계를 다시 관측하는 것이
     # 아니라 못 받은 건을 마저 받는 일이다. 이미 받은 건까지 다시 부르면 재시도 비용이 chunk 전체가
@@ -47,7 +49,9 @@ def capture(
     if existing is not None:
         return existing
     response = client.fetch(request)
-    return capture_response(request, response, store, repository)
+    return capture_response(
+        request, response, store, repository, record_missing_tolerated=record_missing_tolerated
+    )
 
 
 def capture_response(
@@ -55,8 +59,15 @@ def capture_response(
     response: SourceResponse,
     store: RawObjectStore,
     repository: IngestRepository,
+    *,
+    record_missing_tolerated: bool = False,
 ) -> CapturedObservation:
-    """왜: 이미 받은 응답도 archive→observation 순서를 우회하지 못하게 한다."""
+    """왜: 이미 받은 응답도 archive→observation 순서를 우회하지 못하게 한다.
+
+    `record_missing_tolerated`는 감시 줄만 켠다(ADR 0115 결정 3). 그때 404는 run을 실패시키지 않고 관측만 남긴다 —
+    raw가 이미 보존됐으므로 release 구성원이 되고, 정규화가 `RECORD_MISSING_REASON`으로 격리해 제외 원장이 받는다.
+    봉인 등식은 하나도 바뀌지 않는다. 404가 아닌 4xx·5xx·302와 403·429는 켜져 있어도 지금처럼 run 실패다.
+    """
     if not isinstance(response, SourceResponse):
         raise TypeError("source client must return SourceResponse")
     existing = repository.reserve_capture(
@@ -73,7 +84,9 @@ def capture_response(
             stored = store.put(
                 source=request.source, endpoint=request.endpoint, body=response.body,
             )
-            failure_category = _failure_category(response.status_code)
+            failure_category = _failure_category(
+                response.status_code, record_missing_tolerated=record_missing_tolerated
+            )
             observation = repository.record_observation(
                 request=request, response=response, stored=stored,
                 failure_category=failure_category,
@@ -101,7 +114,9 @@ def capture_response(
     return observation
 
 
-def _failure_category(status_code: int) -> str | None:
+def _failure_category(status_code: int, *, record_missing_tolerated: bool) -> str | None:
+    if record_missing_tolerated and status_code == 404:
+        return None
     if status_code in {403, 429}:
         return SOURCE_THROTTLED
     if not 200 <= status_code <= 299:
