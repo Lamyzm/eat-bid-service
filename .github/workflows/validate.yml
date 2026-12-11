@@ -216,6 +216,29 @@ jobs:
             node tools/agent-workflow/design-review.mjs < /dev/null
           fi
 
+  # #848: PR은 열린 GitHub issue 하나에 이어져야 한다 — 가지 `<type>/<N>-<slug>`, #N이 열린 issue, 본문 `Closes #N`(ADR 0119).
+  # `pnpm workflow:pr`이 같은 규칙으로 PR을 열지만 `gh pr create`를 직접 쓰면 건너뛸 수 있어 서버에서 다시 본다.
+  # 보드에 올랐는지는 보지 않는다. 사용자 소유 보드는 기본 토큰으로 읽을 수 없고, issue를 만드는 쪽이 올린다.
+  issue-link:
+    name: PR의 issue 연결
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - name: source checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Node 설치
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.20.0'
+      - name: 가지·issue·본문으로 판정
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/agent-workflow/issue-link.mjs
+
   delivery-checks:
     name: delivery 계약·Argo 엄격 lint
     needs: delivery-paths
@@ -397,7 +420,7 @@ jobs:
     # `if: always()`가 없으면 갈래가 실패할 때 이 job이 skipped가 되고, skipped인 required check는 병합을 막지 못한다.
     # 예외는 image-scan 하나다. 이미지에 닿는 경로가 안 바뀐 PR에서는 경로 판정으로 건너뛰는 것이 정상이다.
     # 경로 판정 자체가 실패하면 delivery-paths가 실패로 남아 여기서 걸린다.
-    needs: [repository-core, server-test, dataplane-test, delivery-paths, design-review, delivery-checks, image-scan, secret-scan]
+    needs: [repository-core, server-test, dataplane-test, delivery-paths, design-review, issue-link, delivery-checks, image-scan, secret-scan]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15

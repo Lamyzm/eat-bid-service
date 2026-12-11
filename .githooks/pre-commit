@@ -1,3 +1,6 @@
 #!/bin/sh
-# 커밋 직전에 merge-base 대비 변경 경로의 architecture 검사만 병렬로 실행한다. 전체 gate는 pull request의 CI가 맡는다.
+# 커밋 직전 두 가지만 본다.
+# 1. 지금 가지가 GitHub issue 번호를 든 `<type>/<N>-<slug>`인가(ADR 0119). 네트워크 없이 이름만 본다.
+# 2. merge-base 대비 변경 경로의 architecture 검사(ADR 0042). 전체 gate는 pull request의 CI가 맡는다.
+node tools/git/check-branch.mjs || exit 1
 exec node tools/architecture/run-checks.mjs --changed

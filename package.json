@@ -48,6 +48,8 @@
     "workflow:argo-smoke": "node tools/agent-workflow/cli.mjs argo-smoke",
     "workflow:tag": "node tools/agent-workflow/cli.mjs tag",
     "workflow:train": "node tools/agent-workflow/cli.mjs train",
+    "work:start": "node tools/agent-workflow/cli.mjs start",
+    "board:sync": "node tools/agent-workflow/cli.mjs board-sync",
     "dev:db": "node tools/dev/db.mjs",
     "dev:local": "node tools/dev/serve.mjs",
     "db:generate": "pnpm --filter @eatbid/db db:generate",

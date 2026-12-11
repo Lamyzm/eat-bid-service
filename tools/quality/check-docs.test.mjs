@@ -122,7 +122,7 @@ test("active 문서가 AGENTS→ARCHITECTURE→docs/README 지도에서 링크�
   }
 });
 
-test("ADR·PDR의 Supersedes와 Superseded-by는 양방향으로 일치해야 하고 부분 대체 문장은 요구하지 않는다", () => {
+test("ADR·PDR의 Supersedes와 Superseded-by는 양방향으로 일치해야 하고 고친 기록의 부분 대체 문장은 막는다", () => {
   const fixture = repository(baseFiles);
   try {
     const report = inspect(fixture, {
@@ -138,7 +138,11 @@ test("ADR·PDR의 Supersedes와 Superseded-by는 양방향으로 일치해야 �
     assert.equal(pdr.length, 2);
     assert.match(messages, /Status가 Superseded가 아닙니다/u);
     assert.match(messages, /'Superseded-by:'에 0002/u);
-    assert.ok(!report.violations.some((item) => item.path.includes("0002-second") || item.path.includes("0003-partial")));
+    assert.ok(!report.violations.some((item) => item.path.includes("0002-second")));
+    // 부분 대체는 양방향을 요구하지 않는 대신 고친 기록에서 아예 쓸 수 없다(ADR 0119).
+    const partial = report.violations.filter((item) => item.path.includes("0003-partial"));
+    assert.equal(partial.length, 1);
+    assert.match(partial[0].message, /부분 대체는 쓰지 않습니다/u);
   } finally {
     fixture.close();
   }

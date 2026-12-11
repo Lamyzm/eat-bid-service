@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { changedScope, describeScope } from "../git/changed-paths.mjs";
+import { inspectDecisionDocs } from "./check-decision-docs.mjs";
 
 // 지도의 뿌리 셋이다. AGENTS → ARCHITECTURE → docs/README 순서로 읽으라는 필수 읽기 순서와 같다.
 const ROOT_DOCUMENTS = ["AGENTS.md", "ARCHITECTURE.md", "docs/README.md"];
@@ -16,6 +17,7 @@ const TARGET_DIRECTORIES = [
   "docs/operations",
   "docs/adr",
   "docs/governance",
+  "docs/rules",
 ];
 // 시안·목업·생성기 산출물은 문서가 아니라 자산이라 frontmatter를 요구하지 않는다.
 // `generated`가 목록에 없어서 DB 스키마를 바꿀 때마다 ERD 재생성이 이 검사를 깨뜨렸다(EAT-167에서 관측).
@@ -305,6 +307,10 @@ export function inspectDocs({ repoRoot, changedPaths }) {
         report(file, `상대 링크 '${target}'의 앵커가 대상 문서 heading에 없습니다.`);
     }
   }
+
+  // 결정 문서 세 층의 규칙(ADR 0119)은 책임이 달라 따로 둔 모듈이 판정한다.
+  for (const violation of inspectDecisionDocs({ sources, changedPaths: changed ? [...changed] : undefined }))
+    report(violation.path, violation.message);
 
   const sortViolations = (list) =>
     list.sort((left, right) => compare(left.path, right.path) || compare(left.message, right.message));
