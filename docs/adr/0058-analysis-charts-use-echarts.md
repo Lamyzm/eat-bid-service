@@ -2,11 +2,11 @@
 
 - Status: Accepted
 - Date: 2026-09-28
-- Superseded-in-part-by: [0117](0117-small-observation-dot-charts-stay-inline-svg.md)(Proposed) — 결정 1을 점마다 초점이 가고
-  확대·이동이 없는 500점 이하 관측 점그림에 한해 대체한다. 0117이 Accepted가 될 때 효력이 생긴다. 나머지는 유효.
 - Supersedes: [ADR 0031](0031-decision-screen-frontend-rendering.md) 3항("호가창과 흐름은 우리가 소유한 inline
   SVG/HTML 컴포넌트로 그린다. recharts와 lightweight-charts는 새 코드에서 import하지 않는다")을 **분석 그림에
   한해** 대체한다. 표·호가창처럼 그림이 아닌 지면과 0031의 나머지 항은 그대로다.
+- Superseded-in-part-by (조건부): [0117](0117-small-observation-dot-charts-stay-inline-svg.md) — 0117이 Accepted가 되면 결정 1을 점마다
+  초점이 가고 확대·이동이 없는 관측 점그림에 한해 대체한다. 나머지는 유효.
 - 관련 작업: EAT-285
 - 승인: 사용자(2026-09-28)
 
