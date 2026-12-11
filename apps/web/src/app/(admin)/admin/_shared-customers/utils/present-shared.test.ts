@@ -33,7 +33,7 @@ describe('함께 넣은 고객의 말', () => {
     expect(sharedSummaryText({ state: 'uncountable' })).toBe('넣을 지역을 정하면 볼 수 있어요');
     expect(
       sharedSummaryText({ state: 'counted', top: null, otherCount: 0, uncountableCount: 2 })
-    ).toBe('넣을 지역을 안 정한 고객 2곳');
+    ).toBe('넣을 지역을 정하지 않은 고객 2곳');
     expect(
       sharedSummaryText({ state: 'counted', top: null, otherCount: 0, uncountableCount: 0 })
     ).toBeNull();
@@ -43,12 +43,19 @@ describe('함께 넣은 고객의 말', () => {
     const theirsByArea = { ...counterpart, label: null, counterpartBasis: 'areas' as const };
     expect(
       sharedSummaryText({ state: 'counted', top: theirsByArea, otherCount: 0, uncountableCount: 1 })
-    ).toBe('고객 5(이용 중) 넣을 지역 공고 60건 중 41건(68%) 겹침 · 넣을 지역을 안 정한 고객 1곳');
+    ).toBe(
+      '고객 5(이용 중) 넣을 지역 공고 60건 중 41건(68%)에 이 고객이 넣음 · 넣을 지역을 정하지 않은 고객 1곳'
+    );
     // 이 새 고객을 넣을 지역으로 셌으면 상대 투찰 가운데 그 지역과 겹친 수다.
     const ownByArea = { ...counterpart, ownBasis: 'areas' as const };
     expect(
       sharedSummaryText({ state: 'counted', top: ownByArea, otherCount: 0, uncountableCount: 0 })
-    ).toBe('오뚜기축산(이용 중) 투찰 60건 중 41건(68%)이 넣을 지역과 겹침');
+    ).toBe('오뚜기축산(이용 중) 투찰 60건 중 41건(68%)이 이 고객 넣을 지역 공고');
+    // 두 쪽 다 넣을 지역이면 `넣을 지역`을 되풀이하지 않고 겹침으로 끝낸다.
+    const bothByArea = { ...ownByArea, counterpartBasis: 'areas' as const };
+    expect(
+      sharedSummaryText({ state: 'counted', top: bothByArea, otherCount: 0, uncountableCount: 0 })
+    ).toBe('오뚜기축산(이용 중) 넣을 지역 공고 60건 중 41건(68%) 겹침');
     expect(counterpartLine(ownByArea, '이 사업장', 2026)).toMatchObject({
       shared: '겹치는 공고 41건',
       theirShare: '오뚜기축산 투찰 60건 중 41건(68%)',

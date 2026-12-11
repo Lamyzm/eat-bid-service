@@ -23,7 +23,7 @@ export const SET_AREA_TEXT = '넣을 지역 정하기';
 export const NO_COUNTERPART_TEXT = '함께 넣은 고객이 없어요';
 export const BY_AREA_TEXT = '넣을 지역 기준';
 /** 공고 집합이 없는 상대다. `셀 수 없는`은 `셀 수 없이 많은`으로 들려 할 일을 말하는 꼴로 쓴다. */
-export const UNCOUNTABLE_COUNTERPART_TEXT = '넣을 지역을 안 정한 고객';
+export const UNCOUNTABLE_COUNTERPART_TEXT = '넣을 지역을 정하지 않은 고객';
 
 /** 0건이 아닌데 반올림이 0이면 `1% 미만`이다. 0%로 쓰면 겹침이 없다고 읽힌다. */
 export function percentText(part: number, whole: number): string {
@@ -67,7 +67,8 @@ export function anyByArea(counterpart: OperatorSharedCounterpart): boolean {
 
 /**
  * 할 일 새 고객 줄 `내용`의 함께 넣은 고객 조각이다. `오뚜기축산(이용 중) 투찰 60건 중 41건(68%) 함께 넣음 · 다른 고객 1곳`.
- * 수는 상대 쪽 분모로 쓴다 — 이득을 잃는 쪽이 상대다. 이 새 고객을 넣을 지역으로 셌으면 `…이 넣을 지역과 겹침`, 상대만 그러면 `… 겹침`이다.
+ * 수는 상대 쪽 분모로 쓴다 — 이득을 잃는 쪽이 상대다. 이 새 고객을 넣을 지역으로 셌으면 `…이 이 고객 넣을 지역 공고`, 상대만 그러면
+ * `…에 이 고객이 넣음`이다.
  * 셀 게 없으면 null이다(줄표는 부르는 쪽).
  */
 export function sharedSummaryText(summary: OperatorSharedSummary): string | null {
@@ -75,8 +76,17 @@ export function sharedSummaryText(summary: OperatorSharedSummary): string | null
   const parts: string[] = [];
   const { top } = summary;
   if (top !== null) {
+    // 이 새 고객이 투찰 없이 넣을 지역으로 셌으면 상대 투찰이 이 고객 지역 공고에 드는 것이고, 상대만 그러면 상대 지역 공고에 이 고객이 넣은
+    // 것이다. 어느 쪽이든 `함께 넣음`이라 쓰면 넣지 않은 쪽을 넣었다고 말한다. 두 쪽 다 지역이면 `넣을 지역`을 두 번 쓰면 같은 말을
+    // 되풀이하는 것처럼 들려 `겹침`으로 끝낸다.
     const verb =
-      top.ownBasis === 'areas' ? '이 넣을 지역과 겹침' : anyByArea(top) ? ' 겹침' : ' 함께 넣음';
+      top.ownBasis === 'areas' && top.counterpartBasis === 'areas'
+        ? ' 겹침'
+        : top.ownBasis === 'areas'
+          ? '이 이 고객 넣을 지역 공고'
+          : top.counterpartBasis === 'areas'
+            ? '에 이 고객이 넣음'
+            : ' 함께 넣음';
     parts.push(
       `${counterpartName(top)}(${STANDING_TEXT[top.customer.standing]}) ${shareCount(top.counterpartBasis, top.counterpartAttemptCount, top.sharedCount)}${verb}`
     );

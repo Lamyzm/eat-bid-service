@@ -98,7 +98,7 @@ function Lines({
   // 글이 판 밖으로 넘치지 않는다 — 다섯 칸을 모두 글 폭으로 세우면 1366 두 칸 배치에서 끝 칸이 잘린다.
   return (
     <>
-      <ul className='grid grid-cols-[max-content_max-content_max-content_minmax(0,1fr)] items-center gap-x-3'>
+      <ul className='grid grid-cols-[max-content_max-content_max-content_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5'>
         {business.counterparts.map((counterpart) => {
           const line = counterpartLine(counterpart, businessName, today.year);
           return (

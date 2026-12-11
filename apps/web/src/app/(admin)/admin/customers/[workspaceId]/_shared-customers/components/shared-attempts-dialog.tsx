@@ -123,17 +123,19 @@ export function SharedAttemptsDialog({
       <DialogContent className='gap-4 sm:max-w-read'>
         <DialogHeader>
           <DialogTitle className='text-title font-bold'>
-            {businessName}, {counterpartName} 두 곳이 {byArea ? '겹치는' : '함께 넣은'} 공고
+            {/* `두 곳이 겹치는 공고`는 두 곳이 서로 겹친다고 읽혀, 넣을 지역이면 주어 없이 두 이름을 잇는다. */}
+            {byArea
+              ? `${businessName} · ${counterpartName} 겹치는 공고`
+              : `${businessName}, ${counterpartName} 두 곳이 함께 넣은 공고`}
           </DialogTitle>
           <DialogDescription className='text-label text-ink-3 tabular-nums'>
-            {read.kind === 'ready'
-              ? [
-                  windowText(read.list.window),
-                  `${read.list.total}건`,
-                  ...(byArea ? [BY_AREA_TEXT] : []),
-                  '최근 개찰일 순'
-                ].join(' · ')
-              : '최근 개찰일 순'}
+            {[
+              ...(read.kind === 'ready'
+                ? [windowText(read.list.window), `${read.list.total}건`]
+                : []),
+              ...(byArea ? [BY_AREA_TEXT] : []),
+              '최근 개찰일 순'
+            ].join(' · ')}
           </DialogDescription>
         </DialogHeader>
         <div className='max-h-[min(60vh,28rem)] overflow-y-auto overscroll-contain rounded-control border border-line'>
@@ -144,7 +146,7 @@ export function SharedAttemptsDialog({
               <Skeleton className='h-6 w-full' />
             </div>
           ) : read.kind === 'failed' ? (
-            <ReadFailure subject='함께 넣은 공고' onRetry={read.retry} />
+            <ReadFailure subject={byArea ? '겹치는 공고' : '함께 넣은 공고'} onRetry={read.retry} />
           ) : read.list.attempts.length === 0 ? (
             <p className='px-3 py-4 text-body text-ink-3'>
               {byArea ? '겹치는 공고가 없어요' : '함께 넣은 공고가 없어요'}
