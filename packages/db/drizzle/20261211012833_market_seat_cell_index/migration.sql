@@ -1,0 +1,1 @@
+CREATE INDEX "market_seat_cell_idx" ON "app"."market_seat" ("region_code_value_id","item_code_value_id","ends_at");

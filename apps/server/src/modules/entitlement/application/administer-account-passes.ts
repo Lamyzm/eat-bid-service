@@ -1,5 +1,6 @@
 /**
- * @module 책임: 운영자가 계정 이용권을 조회·발급·연장·일괄 연장·취소·해지하는 use case와 그 상태 전이 규칙을 소유한다(ADR 0089 결정 2).
+ * @module 책임: 운영자가 계정 이용권을 조회·발급·연장·일괄 연장·취소·해지하는 use case와 그 상태 전이 규칙을, 같은 transaction에서 자리 줄이
+ * 이용권을 따라가는 규칙과 함께 소유한다(ADR 0089 결정 2, ADR 0116 결정 1·2).
  *
  * 여섯을 한 모듈에 두는 이유는 같은 이유로 바뀌기 때문이다 — "살아 있는 기간", "가장 나중 줄", "뒤에 해지가 있었나"를 모두 같은 줄 목록에서
  * 읽는다. 인가(운영자인가)는 controller의 guard가 진다.
@@ -16,8 +17,21 @@ import {
   type AccountPassTerminationPoint,
 } from "../domain/account-pass-period";
 import {
+  counted,
+  cutSeatEnds,
+  extendedSeatEnds,
+  isBefore,
+  lastHeldSeats,
+  lastTerminatedAt,
+  latestCounted,
+  liveEndsAt,
+  remainingEndAfterCancel,
+  uniqueSeats,
+} from "./account-pass-history";
+import {
   AccountPassUnavailable,
   AccountPassWorkspaceNotFound,
+  SeatTakenInRace,
   type AccountPassActor,
   type AccountPassEventRecord,
   type AccountPassGrantReasonRecord,
@@ -25,8 +39,14 @@ import {
   type AccountPassStore,
   type AccountPassTerminationReasonRecord,
   type LockedAccountPasses,
+  type ResolvedSeat,
+  type SeatConflict,
+  type SeatItemRecord,
+  type SeatTarget,
   type StoredAccountPass,
 } from "./account-pass-store";
+
+export { counted } from "./account-pass-history";
 
 export type AccountPassRejectionRecord =
   | { readonly reason: "pass-active"; readonly endsAt: Temporal.Instant }
@@ -39,7 +59,13 @@ export type AccountPassRejectionRecord =
   | { readonly reason: "confirmation-mismatch" }
   | { readonly reason: "termination-in-past" }
   | { readonly reason: "termination-after-pass-end"; readonly endsAt: Temporal.Instant }
-  | { readonly reason: "memo-required" };
+  | { readonly reason: "memo-required" }
+  // 고른 자리를 그 기간에 다른 계정(또는 겹치는 자기 줄)이 가졌다. 걸린 자리 전부를 싣고, 이용권 줄도 쓰지 않는다(ADR 0116 결정 2).
+  | { readonly reason: "seat-taken"; readonly conflicts: readonly SeatConflict[] }
+  | { readonly reason: "seat-already-held" }
+  | { readonly reason: "seat-ended" }
+  | { readonly reason: "region-not-eligibility-area"; readonly regionCodeValueId: bigint }
+  | { readonly reason: "item-not-observed"; readonly item: SeatItemRecord };
 
 export interface AccountPassView extends StoredAccountPass {
   readonly cancelableUntil: Temporal.Instant | null;
@@ -69,43 +95,11 @@ interface GrantRequest {
   readonly reason: AccountPassGrantReasonRecord;
   readonly payerName: string | null;
   readonly memo: string | null;
-}
-
-function isBefore(left: Temporal.Instant, right: Temporal.Instant): boolean {
-  return Temporal.Instant.compare(left, right) < 0;
-}
-
-/** 판정에 드는 줄이다. 취소한 줄과 해지로 비운 줄(시작 = 끝)은 아무 시각도 품지 않는다. 운영 고객 목록도 같은 정의로 상태를 센다. */
-export function counted(pass: StoredAccountPass): boolean {
-  return pass.canceledAt === null && isBefore(pass.startsAt, pass.endsAt);
-}
-
-/** 지금 이용 중이거나 앞으로 이어질 기간의 마지막 끝이다. 없으면 이용권이 끝났거나 받은 적이 없다. */
-function liveEndsAt(history: AccountPassHistory, now: Temporal.Instant): Temporal.Instant | null {
-  let last: Temporal.Instant | null = null;
-  for (const pass of history.passes) {
-    if (!counted(pass) || !isBefore(now, pass.endsAt)) continue;
-    if (last === null || isBefore(last, pass.endsAt)) last = pass.endsAt;
-  }
-  return last;
-}
-
-function latestCounted(history: AccountPassHistory): StoredAccountPass | null {
-  let latest: StoredAccountPass | null = null;
-  for (const pass of history.passes) {
-    if (pass.canceledAt !== null) continue;
-    if (latest === null || latest.accountPassId < pass.accountPassId) latest = pass;
-  }
-  return latest;
-}
-
-function lastTerminatedAt(history: AccountPassHistory): Temporal.Instant | null {
-  let last: Temporal.Instant | null = null;
-  for (const event of history.events) {
-    if (event.kind !== "terminated") continue;
-    if (last === null || isBefore(last, event.occurredAt)) last = event.occurredAt;
-  }
-  return last;
+  /**
+   * 새 기간에 잡을 자리다. 비우면(`undefined`) 그 계정이 마지막으로 가졌던 자리를 다시 잡고, 없으면 자리 없이 준다. 빈 목록은 자리 없이
+   * 주라는 뜻이다 — 운영자·시험 계정용이다(PDR-0029 결정 6).
+   */
+  readonly seats?: readonly SeatTarget[] | undefined;
 }
 
 export type CancelCheck =
@@ -165,14 +159,17 @@ export class AdministerAccountPasses {
     return this.single(input.actorPrincipalId, input.workspaceId, async (locked, actor) => {
       const live = liveEndsAt(locked.history, actor.at);
       if (live !== null) return { reason: "pass-active", endsAt: live };
-      return this.insert(locked, actor, input, null, null);
+      return this.insert(locked, actor, input, null);
     });
   }
 
-  /** 지금 끝 시각에서 잇는다. 끝난 계정이면 오늘부터 다시 주는 발급이 된다(기록도 발급으로 남는다). */
-  extend(input: GrantRequest): Effect.Effect<AccountPassCommandOutcome, AccountPassUnavailable | AccountPassWorkspaceNotFound> {
+  /**
+   * 지금 끝 시각에서 잇고 살아 있는 자리 줄도 새 끝까지 늘린다. 끝난 계정이면 오늘부터 다시 주는 발급이 되고(기록도 발급으로 남는다),
+   * 마지막으로 가졌던 자리를 다시 잡는다. 연장 요청은 자리를 고르지 않는다 — 자리는 이용권을 따라간다(seat-map §4.2).
+   */
+  extend(input: Omit<GrantRequest, "seats">): Effect.Effect<AccountPassCommandOutcome, AccountPassUnavailable | AccountPassWorkspaceNotFound> {
     return this.single(input.actorPrincipalId, input.workspaceId, async (locked, actor) =>
-      this.insert(locked, actor, input, liveEndsAt(locked.history, actor.at), null));
+      this.insert(locked, actor, { ...input, seats: undefined }, liveEndsAt(locked.history, actor.at)));
   }
 
   /**
@@ -212,6 +209,14 @@ export class AdministerAccountPasses {
           items.push({ kind: "rejected", workspaceId, rejection: { reason: period.kind } });
           continue;
         }
+        // 계정마다 자리 충돌을 먼저 읽는다. 23P01은 transaction 전체를 깨므로 savepoint 없이 미리 걸러 그 계정만 빼고, 그사이 경합으로 난
+        // 23P01은 묶음 전체 실패로 둔다(ADR 0116 결정 2).
+        const seatChanges = extendedSeatEnds(locked.seats, actor.at, period.endsAt);
+        const conflicts = await this.extensionConflicts(locked, seatChanges);
+        if (conflicts.length > 0) {
+          items.push({ kind: "rejected", workspaceId, rejection: { reason: "seat-taken", conflicts } });
+          continue;
+        }
         await locked.insert({
           kind: "extended",
           startsAt: period.startsAt,
@@ -222,6 +227,7 @@ export class AdministerAccountPasses {
           requestId: input.requestId,
           actor,
         });
+        await this.moveSeats(locked, seatChanges, "extended", input.reason, input.memo, actor);
         items.push({ kind: "extended", workspaceId, previousEndsAt: live, endsAt: period.endsAt });
       }
       return items;
@@ -238,6 +244,9 @@ export class AdministerAccountPasses {
       // 운영자가 본 줄이 아니면 그사이 다른 운영자가 줄을 더한 것이다. 엉뚱한 줄을 무르지 않는다.
       if (check.pass.accountPassId !== input.accountPassId) return { reason: "not-latest" };
       await locked.cancel({ accountPassId: check.pass.accountPassId, actor });
+      // 자리는 남는 이용권의 끝까지로 줄이기만 한다. 남는 줄이 없으면 시작 시각으로 비운다(ADR 0116 결정 1).
+      const remaining = remainingEndAfterCancel(locked.history, check.pass.accountPassId);
+      await this.moveSeats(locked, cutSeatEnds(locked.seats, actor.at, remaining), "corrected", "pass-canceled", null, actor);
       return null;
     });
   }
@@ -264,19 +273,40 @@ export class AdministerAccountPasses {
         .filter((pass) => counted(pass) && isBefore(cut.at, pass.endsAt))
         .map((pass) => ({ accountPassId: pass.accountPassId, previousEndsAt: pass.endsAt, nextEndsAt: terminatedEnd({ startsAt: pass.startsAt, cut: cut.at }) }));
       await locked.terminate({ changes, reason: input.reason, memo: input.memo, actor });
+      await this.moveSeats(locked, cutSeatEnds(locked.seats, actor.at, cut.at), "revoked", input.reason, input.memo, actor);
       return null;
     });
   }
 
+  /**
+   * 이용권 줄 하나를 더하고 자리를 그 기간에 맞춘다. 살아 있는 계정이면 살아 있는 자리 줄을 새 끝까지 늘리고, 새로 주는 계정이면 고른 자리
+   * (없으면 지난 자리)를 새 줄로 쓴다. 자리 충돌이 하나라도 있으면 이용권 줄도 쓰지 않는다(ADR 0116 결정 2).
+   */
   private async insert(
     locked: LockedAccountPasses,
     actor: AccountPassActor,
     input: GrantRequest,
     live: Temporal.Instant | null,
-    requestId: string | null,
   ): Promise<AccountPassRejectionRecord | null> {
     const period = nextPassPeriod({ now: actor.at, liveEndsAt: live, length: input.length });
     if (period.kind !== "period") return { reason: period.kind };
+    let opening: readonly ResolvedSeat[] = [];
+    const extending = live === null ? [] : extendedSeatEnds(locked.seats, actor.at, period.endsAt);
+    if (live === null) {
+      if (input.seats === undefined) {
+        opening = lastHeldSeats(locked.history, locked.seats);
+      } else {
+        const resolution = await locked.resolveSeats(input.seats);
+        if (resolution.kind === "region-not-eligibility-area") return { reason: resolution.kind, regionCodeValueId: resolution.regionCodeValueId };
+        if (resolution.kind === "item-not-observed") return { reason: resolution.kind, item: resolution.item };
+        opening = uniqueSeats(resolution.seats);
+      }
+      const conflicts = await locked.seatConflicts({ seats: opening, startsAt: period.startsAt, endsAt: period.endsAt, except: [] });
+      if (conflicts.length > 0) return { reason: "seat-taken", conflicts };
+    } else {
+      const conflicts = await this.extensionConflicts(locked, extending);
+      if (conflicts.length > 0) return { reason: "seat-taken", conflicts };
+    }
     await locked.insert({
       kind: live === null ? "granted" : "extended",
       startsAt: period.startsAt,
@@ -284,10 +314,43 @@ export class AdministerAccountPasses {
       reason: input.reason,
       payerName: input.payerName,
       memo: input.memo,
-      requestId,
+      requestId: null,
       actor,
     });
+    if (opening.length > 0) {
+      await locked.openSeats({ seats: opening, startsAt: period.startsAt, endsAt: period.endsAt, reason: input.reason, memo: input.memo, actor });
+    }
+    await this.moveSeats(locked, extending, "extended", input.reason, input.memo, actor);
     return null;
+  }
+
+  /** 늘릴 자리 줄마다 늘어나는 구간 `[지금 끝, 새 끝)`에 다른 줄이 있는지 미리 읽는다. */
+  private async extensionConflicts(
+    locked: LockedAccountPasses,
+    changes: ReturnType<typeof extendedSeatEnds>,
+  ): Promise<readonly SeatConflict[]> {
+    const conflicts: SeatConflict[] = [];
+    for (const change of changes) {
+      const seat = locked.seats.find((candidate) => candidate.marketSeatId === change.marketSeatId)!;
+      conflicts.push(...await locked.seatConflicts({
+        seats: [seat],
+        startsAt: change.previousEndsAt,
+        endsAt: change.nextEndsAt,
+        except: [seat.marketSeatId],
+      }));
+    }
+    return conflicts;
+  }
+
+  private async moveSeats(
+    locked: LockedAccountPasses,
+    changes: Parameters<LockedAccountPasses["moveSeatEnds"]>[0]["changes"],
+    kind: Parameters<LockedAccountPasses["moveSeatEnds"]>[0]["kind"],
+    reason: Parameters<LockedAccountPasses["moveSeatEnds"]>[0]["reason"],
+    memo: string | null,
+    actor: AccountPassActor,
+  ): Promise<void> {
+    if (changes.length > 0) await locked.moveSeatEnds({ changes, kind, reason, memo, actor });
   }
 
   private single(
@@ -296,10 +359,20 @@ export class AdministerAccountPasses {
     work: SingleWork,
   ): Effect.Effect<AccountPassCommandOutcome, AccountPassUnavailable | AccountPassWorkspaceNotFound> {
     const actor = { principalId: actorPrincipalId, at: this.clock.now() };
-    return this.store(() => this.passes.change([workspaceId], async (lockedById) => {
-      const locked = lockedById.get(workspaceId);
-      return locked === undefined ? undefined : await work(locked, actor);
-    })).pipe(
+    return this.store(async () => {
+      try {
+        return await this.passes.change([workspaceId], async (lockedById) => {
+          const locked = lockedById.get(workspaceId);
+          return locked === undefined ? undefined : await work(locked, actor);
+        });
+      } catch (error) {
+        // 미리 읽은 뒤 다른 운영자가 같은 자리를 먼저 썼다. transaction은 이미 되돌려졌으니 바깥에서 지금 주인을 읽어 같은 거절로 답한다.
+        if (!(error instanceof SeatTakenInRace)) throw error;
+        const conflicts = await this.passes.seatConflicts(error.attempt);
+        if (conflicts.length === 0) throw error;
+        return { reason: "seat-taken", conflicts } satisfies AccountPassRejectionRecord;
+      }
+    }).pipe(
       Effect.flatMap((rejection) => {
         if (rejection === undefined) return Effect.fail(new AccountPassWorkspaceNotFound());
         if (rejection !== null) return Effect.succeed(rejected(rejection));

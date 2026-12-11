@@ -8,21 +8,28 @@ import type { Clock } from "@eatbid/domain";
 import { CLOCK } from "../../platform/clock/clock.module";
 import { ACCOUNT_PASS_READER, ACCOUNT_PASS_STORE, MARKET_SEAT_ADMIN_STORE } from "../../platform/database/database.tokens";
 import type { AccountPassReader, AccountPassStore } from "./application/account-pass-store";
+import { AdministerAccountPassSeats } from "./application/administer-account-pass-seats";
 import { AdministerAccountPasses } from "./application/administer-account-passes";
 import { AdministerMarketSeats } from "./application/administer-market-seats";
 import { CheckAuctionAmountAccess } from "./application/auction-amount-access";
 import type { MarketSeatAdminStore } from "./application/market-seat-admin-store";
+import { OperatorAccountPassSeatController } from "./presentation/http/operator-account-pass-seat.controller";
 import { OperatorAccountPassController } from "./presentation/http/operator-account-pass.controller";
 import { OperatorMarketSeatController } from "./presentation/http/operator-market-seat.controller";
 
 @Module({
-  controllers: [OperatorMarketSeatController, OperatorAccountPassController],
+  controllers: [OperatorMarketSeatController, OperatorAccountPassController, OperatorAccountPassSeatController],
   providers: [
     {
       provide: AdministerAccountPasses,
       // 같은 번호가 다른 계정에 있어도 발급·연장을 막지 않는다 — 운영자가 고객 화면에서 보고 조치한다(#473).
       inject: [ACCOUNT_PASS_STORE, CLOCK],
       useFactory: (store: AccountPassStore, clock: Clock) => new AdministerAccountPasses(store, clock),
+    },
+    {
+      provide: AdministerAccountPassSeats,
+      inject: [ACCOUNT_PASS_STORE, CLOCK],
+      useFactory: (store: AccountPassStore, clock: Clock) => new AdministerAccountPassSeats(store, clock),
     },
     {
       provide: AdministerMarketSeats,

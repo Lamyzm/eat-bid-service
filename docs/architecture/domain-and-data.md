@@ -410,6 +410,10 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   (`registered_business`)만으로는 줄이 생기지 않고 자리를 잡을 때만 생기므로, 등록의 전역 선점을 막은 ADR 0032 §7과 부딪히지 않는다.
 - **겹침 금지 둘은 `btree_gist` exclusion constraint다**(`market_seat_no_overlap`, `seat_business_claim_one_workspace`). Drizzle이
   선언하지 못해 custom 마이그레이션 SQL에 있고, 확장은 `app` 스키마에 둔다. 통합 테스트가 두 제약이 살아 있는지 지킨다.
+- **2026-12-11부터 자리는 이용권 쓰기와 같은 transaction에서 쓴다([ADR 0116](../adr/0116-seat-taken-with-pass-and-scopes-values.md) 결정 1·2·4).**
+  발급은 고른 자리(안 고르면 지난 자리)를 이용권 기간 그대로 `active`로 쓰고, 연장은 살아 있는 줄을 새 끝까지 늘리며, 취소는 남는 이용권 끝으로,
+  해지는 해지 시각으로 끝을 줄이기만 한다. 쓰는 도중 더하기·빼기는 이용권 줄을 쓰지 않는다. 찬 자리면 이용권 줄도 쓰지 않는다. 새 쓰기는
+  `seat_business_claim`을 쓰지 않는다. 찬 자리 판정은 `(region_code_value_id, item_code_value_id, ends_at)` 색인(`market_seat_cell_idx`)으로 찾는다.
 - **자리 변경 기록(`app.market_seat_event`)은 더하기만 한다.** 선점·활성화·연장·회수·해제·되찾기·제안·정정을 누가(비면 시스템)
   어떤 사유로 했는지와 바뀌기 전후의 끝을 남긴다. 만료는 기간이 지나 저절로 일어나므로 기록하지 않는다.
 - **공고 배정은 "누가 받을 자격이 있었나"의 권위다.** 자리와 공고에서 다시 계산할 수 없어(자리가 잘리고 정정공고가 오면 같은

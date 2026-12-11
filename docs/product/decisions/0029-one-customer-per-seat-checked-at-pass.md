@@ -1,6 +1,6 @@
 # PDR-0029 — 자리 하나는 고객 하나만 쓴다: 이용권을 줄 때 자리를 함께 잡고, 값은 내 자리에 걸린 공고에만 낸다
 
-- Status: Proposed
+- Status: Active
 - Date: 2026-12-11
 - Supersedes: 아래 Proposed 문서의 일부를 대체한다(병합 순서와 상관없이 이 문서가 뒤의 판단이다).
   - PDR-0015(#558, PR #583) 결정 1의 메뉴 다섯 — 운영 메뉴에 `자리`를 더한다. 결정 2의 "이용권 단추는 막지 않는다" — 자리로 막는다.
@@ -9,7 +9,7 @@
     업체 판에 양쪽 비율로 보인다.
 - Superseded-by: 없음
 - Issue: #657
-- 근거 아키텍처: [ADR 0116](../../adr/0116-seat-taken-with-pass-and-scopes-values.md)(Proposed — [ADR 0089](../../adr/0089-account-pass-gates-values.md) 결정 1을 일부 대체),
+- 근거 아키텍처: [ADR 0116](../../adr/0116-seat-taken-with-pass-and-scopes-values.md)(Accepted — [ADR 0089](../../adr/0089-account-pass-gates-values.md) 결정 1을 일부 대체),
   [ADR 0071](../../adr/0071-market-seat-and-auction-amount-assignment.md) 결정 1·2·7·8
 - 설계 문서: [`../seat-map.md`](../seat-map.md)
 

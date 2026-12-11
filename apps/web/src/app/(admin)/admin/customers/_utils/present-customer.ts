@@ -126,6 +126,10 @@ export function businessStatusLabel(status: OperatorBusinessStatus): {
   }
 }
 
+function seatItemText(item: { kind: 'atom'; atom: string } | { kind: 'no-main-item-restriction' }): string {
+  return item.kind === 'atom' ? item.atom : '품목 제한 없음';
+}
+
 /** 저장하지 못한 이유를 운영자 말로 옮긴다. 결과 union은 계약 그대로 두고 글만 바꾼다. */
 export function rejectionText(rejection: AccountPassRejection, today: Temporal.PlainDate): string {
   switch (rejection.reason) {
@@ -142,7 +146,7 @@ export function rejectionText(rejection: AccountPassRejection, today: Temporal.P
     case 'not-cancelable':
       return '취소할 수 없는 줄이에요';
     case 'no-active-pass':
-      return '해지할 이용권이 없어요';
+      return '이용 중인 이용권이 없어요';
     case 'confirmation-mismatch':
       return '고객 번호가 달라요';
     case 'termination-in-past':
@@ -151,5 +155,21 @@ export function rejectionText(rejection: AccountPassRejection, today: Temporal.P
       return `해지일이 만료일 ${expiryText(rejection.endsAt, today)} 뒤예요`;
     case 'memo-required':
       return '기타 사유는 메모를 적어 주세요';
+    case 'seat-taken': {
+      // 칸을 앞에 두고 주인을 붙인다(seat-map §4.2). 칸 수는 주인이 여럿인 칸을 한 번만 센다.
+      const [first] = rejection.conflicts;
+      const cells = new Set(rejection.conflicts.map((conflict) => `${conflict.seat.regionCodeValueId}:${seatItemText(conflict.seat.item)}`));
+      const cell = first === undefined ? '' : `${first.regionLabel ?? '지역'} · ${seatItemText(first.seat.item)}`;
+      const holder = first?.holder.name ?? '이름 없음';
+      return cells.size <= 1 ? `${cell} · ${holder} 자리예요` : `${cell} 외 ${cells.size - 1}칸 · 다른 고객 자리예요`;
+    }
+    case 'seat-already-held':
+      return '이미 이 고객 자리예요';
+    case 'seat-ended':
+      return '이미 끝난 자리예요';
+    case 'region-not-eligibility-area':
+      return '참가제한지역이 아니에요';
+    case 'item-not-observed':
+      return '아직 공고에 없는 품목이에요';
   }
 }

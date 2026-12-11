@@ -417,7 +417,242 @@
               "reason"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "conflicts": {
+                "items": {
+                  "$ref": "#/components/schemas/AccountPassSeatConflict"
+                },
+                "maxItems": 200,
+                "minItems": 1,
+                "type": "array"
+              },
+              "reason": {
+                "enum": [
+                  "seat-taken"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason",
+              "conflicts"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "seat-already-held"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "seat-ended"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "region-not-eligibility-area"
+                ],
+                "type": "string"
+              },
+              "regionCodeValueId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "reason",
+              "regionCodeValueId"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "item": {
+                "$ref": "#/components/schemas/MarketSeatItem"
+              },
+              "reason": {
+                "enum": [
+                  "item-not-observed"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason",
+              "item"
+            ],
+            "type": "object"
           }
+        ],
+        "type": "object"
+      },
+      "AccountPassSeat": {
+        "additionalProperties": false,
+        "properties": {
+          "endsAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "item": {
+            "$ref": "#/components/schemas/MarketSeatItem"
+          },
+          "marketSeatId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "regionCode": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "regionCodeValueId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "regionLabel": {
+            "maxLength": 200,
+            "nullable": true,
+            "type": "string"
+          },
+          "startsAt": {
+            "$ref": "#/components/schemas/InstantText"
+          }
+        },
+        "required": [
+          "marketSeatId",
+          "regionCodeValueId",
+          "regionCode",
+          "regionLabel",
+          "item",
+          "startsAt",
+          "endsAt"
+        ],
+        "type": "object"
+      },
+      "AccountPassSeatCommandResult": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "saved"
+                ],
+                "type": "string"
+              },
+              "seats": {
+                "$ref": "#/components/schemas/OperatorAccountPassSeats"
+              }
+            },
+            "required": [
+              "kind",
+              "seats"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              "rejection": {
+                "$ref": "#/components/schemas/AccountPassRejection"
+              }
+            },
+            "required": [
+              "kind",
+              "rejection"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "AccountPassSeatConflict": {
+        "additionalProperties": false,
+        "properties": {
+          "holder": {
+            "$ref": "#/components/schemas/AccountPassSeatHolder"
+          },
+          "holderEndsAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "regionLabel": {
+            "maxLength": 200,
+            "nullable": true,
+            "type": "string"
+          },
+          "seat": {
+            "$ref": "#/components/schemas/AccountPassSeatTarget"
+          }
+        },
+        "required": [
+          "seat",
+          "regionLabel",
+          "holder",
+          "holderEndsAt"
+        ],
+        "type": "object"
+      },
+      "AccountPassSeatHolder": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "nullable": true,
+            "type": "string"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "name"
+        ],
+        "type": "object"
+      },
+      "AccountPassSeatTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/MarketSeatItem"
+          },
+          "regionCodeValueId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "regionCodeValueId",
+          "item"
         ],
         "type": "object"
       },
@@ -7376,7 +7611,16 @@
           "payment-confirmed",
           "operator-correction",
           "refund-request",
-          "other"
+          "other",
+          "payment",
+          "free",
+          "correction",
+          "refund",
+          "pass-canceled",
+          "seat-added",
+          "customer-request",
+          "seat-correction",
+          "seat-termination"
         ],
         "type": "string"
       },
@@ -9807,6 +10051,37 @@
           "asOf"
         ],
         "type": "object"
+      },
+      "OperatorAccountPassSeats": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "seats": {
+            "items": {
+              "$ref": "#/components/schemas/AccountPassSeat"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "seats",
+          "asOf"
+        ],
+        "type": "object"
+      },
+      "OperatorAccountPassSeatsV1Response": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OperatorAccountPassSeats"
+          }
+        ]
       },
       "OperatorAccountPassV1Response": {
         "allOf": [
@@ -17229,6 +17504,279 @@
           }
         },
         "summary": "이용권을 지금 끝 시각부터 잇는다. 끝난 계정이면 오늘부터 다시 준다.",
+        "tags": [
+          "운영자 계정 이용권"
+        ]
+      }
+    },
+    "/api/v1/operator/account-passes/{workspaceId}/seats": {
+      "get": {
+        "operationId": "getOperatorAccountPassSeats",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAccountPassSeatsV1Response"
+                }
+              }
+            },
+            "description": "자리 조회 성공"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "계정 하나의 자리 줄(끝난 줄·잘린 줄 포함)을 조회한다.",
+        "tags": [
+          "운영자 계정 이용권"
+        ]
+      },
+      "post": {
+        "operationId": "addAccountPassSeat",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountPassSeatCommandResult"
+                }
+              }
+            },
+            "description": "자리를 더했거나 더하지 못한 이유"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "명령 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "이용 중인 계정에 자리 하나를 지금부터 이용권 끝까지 더한다. 찬 자리면 주인과 함께 거절한다.",
+        "tags": [
+          "운영자 계정 이용권"
+        ]
+      }
+    },
+    "/api/v1/operator/account-passes/{workspaceId}/seats/{marketSeatId}/removal": {
+      "post": {
+        "operationId": "removeAccountPassSeat",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "workspaceId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          },
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "marketSeatId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountPassSeatCommandResult"
+                }
+              }
+            },
+            "description": "자리를 뺐거나 빼지 못한 이유"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "명령 형식 오류"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "신뢰하지 않는 Origin 또는 운영자 권한 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "계정의 살아 있는 자리 줄 하나를 지금 끝낸다. 이용권은 그대로다.",
         "tags": [
           "운영자 계정 이용권"
         ]
