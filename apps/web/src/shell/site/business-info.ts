@@ -24,6 +24,11 @@ export interface BusinessInfo {
   readonly hostingProvider: BusinessField;
   /** 개인정보 보호책임자의 이름 또는 직책. */
   readonly privacyOfficer: BusinessField;
+  /**
+   * 전화 문의를 받는 시간이다(PDR-0017 결정 6). 법정 표시 칸이 아니라서 비어 있으면 "입력 필요"가 아니라 줄을 그리지 않는다 —
+   * `businessFieldText`로 그리지 않는다. 읽는 자리(`/help`, `내 계정` 이용권 줄, 랜딩)는 각 화면이 정한다.
+   */
+  readonly supportHours: BusinessField;
 }
 
 export const businessInfo: BusinessInfo = {
@@ -35,7 +40,9 @@ export const businessInfo: BusinessInfo = {
   contactEmail: null,
   contactPhone: null,
   hostingProvider: null,
-  privacyOfficer: null
+  privacyOfficer: null,
+  // 추천안 채택(사장님 2026-12-11, #678).
+  supportHours: '평일 09:00~18:00'
 };
 
 /** 비어 있는 칸에 보이는 말이다. 사장님이 값을 채우면 화면에서 사라진다. */
