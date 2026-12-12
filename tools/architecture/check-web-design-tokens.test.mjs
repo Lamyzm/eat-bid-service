@@ -135,6 +135,8 @@ test("움직임 줄이기 분기(미디어 질의·motion-safe:·motion-reduce:�
       "apps/web/src/shared/ui/d.tsx": "export const D = `group-open:rotate-180 motion-safe:transition-transform ${'x'}`;\n",
       "apps/web/src/shared/ui/e.ts": "export const E = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;\n",
       "apps/web/src/shared/ui/f.tsx": "// motion-reduce: 쓰지 않는다\nexport const F = 'motion-duration-press data-[motion=on]:opacity-100';\n",
+      "apps/web/src/styles/g.css": "@variant motion-safe { .a { transition: opacity 1s; } }\n",
+      "apps/web/src/shared/ui/h.tsx": "import { MotionConfig, useReducedMotion } from 'motion/react';\nexport const H = () => <MotionConfig reducedMotion='user'>{String(useReducedMotion())}</MotionConfig>;\n",
     },
     (root, sourceRoot) => {
       const findings = designTokenFindings(root, sourceRoot).filter((item) => item.rule === DESIGN_TOKEN_RULES.REDUCED_MOTION);
@@ -142,7 +144,9 @@ test("움직임 줄이기 분기(미디어 질의·motion-safe:·motion-reduce:�
         "apps/web/src/shared/ui/c.tsx",
         "apps/web/src/shared/ui/d.tsx",
         "apps/web/src/shared/ui/e.ts",
+        "apps/web/src/shared/ui/h.tsx",
         "apps/web/src/styles/a.css",
+        "apps/web/src/styles/g.css",
       ]);
     },
   );
