@@ -3,7 +3,7 @@ import { render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 
-import type { FirmSearchState } from '../hooks/use-firm-search';
+import type { FirmSearchState } from '../utils/firm-search-popup';
 
 /** 서버 검색은 hook이 `{ kind }`로 이미 갈랐다. 여기서는 그 갈래와 적은 글에 따라 후보 팝업이 무엇을 말하는지만 본다. */
 let state: FirmSearchState = { kind: 'idle' };
