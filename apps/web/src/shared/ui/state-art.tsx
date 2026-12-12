@@ -1,6 +1,6 @@
 /**
  * @module 책임: 상태 사전의 그림 열쇠를 web의 그림 파일(`public/states`)에 잇고, 전체 화면 그림은 첫 장면(Fluent 3D 정지)을 먼저 보인 뒤
- * 상태에 들어왔을 때 움직이는 그림(Fluent Animated, 한 번 재생)을 불러온다. 움직임 줄이기 사용자에게는 첫 장면만 보인다.
+ * 상태에 들어왔을 때 움직이는 그림(Fluent Animated, 한 번 재생)을 불러온다. OS 움직임 줄이기 설정과 상관없이 같다(#863).
  */
 'use client';
 
@@ -45,7 +45,6 @@ export function PageStateArt({
 
   useEffect(() => {
     if (files === undefined) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const preload = new window.Image();
     const ready = () => setAnimatedReady(true);
     preload.addEventListener('load', ready, { once: true });

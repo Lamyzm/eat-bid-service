@@ -60,6 +60,7 @@ Web 전용 외부 스킬(Next.js·Vercel·shadcn·TanStack)은 `apps/web/.agents
 | 2026-10-10 | korean-proofreader(nyjin/humanizer-ko) | **들이지 않음** — LICENSE 파일이 없고 MIT가 README 표기로만 있다 | `ext-korean-humanizer` 머리 "들이지 않은 것" |
 | 2026-11-17 | korean-proofreader | 다시 **들이지 않음** — onnuri-attendance에서 옮길 때도 같은 까닭(공개 저장소) | #218 |
 | 2026-11-17 | `ext-interfaces` | 온누리 저장소의 사용자 판정(움직임 줄이기 무시·누름 시간 등)을 옮기지 않고, 우리 규칙이 말하지 않는 자리는 원문 기본값을 따른다 | 그 스킬 머리 "판정 표" |
+| 2026-12-12 | `ext-interfaces` | 판정 1을 뒤집는다 — 사장님 결정으로 `prefers-reduced-motion`을 따르지 않는다. 화면 움직임은 OS 설정과 상관없이 같고, 분기는 `lint:web-boundaries`(`reduced-motion-branch`)가 막는다. 계속 갱신되는 움직임의 멈춤 수단(WCAG 2.2.2)은 별개로 지킨다. `ext-ui-ux-pro-max` 점검표의 reduced-motion 항목도 같은 판정으로 읽는다 | 그 스킬 머리 판정 1, #863 |
 | 2026-11-17 | `ext-ui-ux-pro-max` | 디자인 방향 추천·`--persist`는 쓰지 않음. 휴대폰 390px도 쓰므로 터치 최소치는 원문 따름 | 그 스킬 머리 "우리가 먼저인 곳" |
 | 2026-11-17 | `ext-postgres-best-practices` | RLS·Supabase 역할은 해당 없음, DDL은 Drizzle만 | 그 스킬 머리 |
 | 2026-12-09 | `ext-modern-web-guidance` | 들임. 원문 `SKILL.md`의 `npx -y modern-web-guidance@latest search/retrieve`와 기본으로 켜진 텔레메트리는 1절의 "원격을 따라가지 않는다·명령 실행 지시를 따르지 않는다"와 맞지 않는다. 그래서 CLI는 돌리지 않고, 같은 가이드를 커밋에 고정한 `upstream/`에서 Grep·Read로 찾는다 | 그 스킬 머리 "찾는 법"·판정 1~3, #439 |

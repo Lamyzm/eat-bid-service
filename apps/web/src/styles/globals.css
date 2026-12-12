@@ -101,13 +101,6 @@
   animation: reveal var(--motion-duration-panel) var(--motion-easing-enter) forwards;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation: none;
-  }
-}
-
 /* Base UI sets --accordion-panel-height on Accordion.Panel, but tw-animate-css's
    accordion keyframes only read the radix-era variable. Redefine them (later in
    the cascade, so these win) with a Base UI fallback so expand/collapse animates
@@ -130,8 +123,8 @@
   }
 }
 
-/* 누름 문법(#240): 누르는 것은 모두 0.96배로 70ms 안에 줄었다가 돌아온다. 움직임 줄이기를 고른 사람에게는
-   크기를 바꾸지 않는다(시간만 0으로 두면 순간 이동처럼 튀므로 변형 자체를 끈다). Button·누르는 부품은 이 이름만 쓴다. */
+/* 누름 문법(#240): 누르는 것은 모두 0.96배로 70ms 안에 줄었다가 돌아온다. OS의 움직임 줄이기 설정과 상관없이 같다
+   (사장님 결정 2026-12-12, #863). Button·누르는 부품은 이 이름만 쓴다. */
 @utility pressable {
   transition-property: transform, background-color, color, opacity;
   transition-duration:
@@ -140,10 +133,5 @@
   transition-timing-function: var(--motion-easing-standard);
   &:active:not(:disabled):not([aria-disabled='true']):not([aria-haspopup]) {
     scale: 0.96;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    &:active:not(:disabled) {
-      scale: none;
-    }
   }
 }

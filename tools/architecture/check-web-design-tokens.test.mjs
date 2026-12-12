@@ -125,6 +125,33 @@ test("aria-current 단축 변형은 group·peer 접두까지 잡고, 값을 적�
   );
 });
 
+test("움직임 줄이기 분기(미디어 질의·motion-safe:·motion-reduce:·matchMedia)는 CSS와 TS 모두 잡고, 주석과 다른 motion 이름은 통과시킨다", () => {
+  withTree(
+    {
+      [THEME]: themeFile,
+      "apps/web/src/styles/a.css": "@media (prefers-reduced-motion: reduce) { :root { --x: 0ms; } }\n",
+      "apps/web/src/styles/b.css": "/* prefers-reduced-motion은 따르지 않는다 */ .a { transition-duration: var(--motion-duration-state); }\n",
+      "apps/web/src/shared/ui/c.tsx": "export const C = () => <i className='animate-spin motion-reduce:animate-none'>x</i>;\n",
+      "apps/web/src/shared/ui/d.tsx": "export const D = `group-open:rotate-180 motion-safe:transition-transform ${'x'}`;\n",
+      "apps/web/src/shared/ui/e.ts": "export const E = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;\n",
+      "apps/web/src/shared/ui/f.tsx": "// motion-reduce: 쓰지 않는다\nexport const F = 'motion-duration-press data-[motion=on]:opacity-100';\n",
+      "apps/web/src/styles/g.css": "@variant motion-safe { .a { transition: opacity 1s; } }\n",
+      "apps/web/src/shared/ui/h.tsx": "import { MotionConfig, useReducedMotion } from 'motion/react';\nexport const H = () => <MotionConfig reducedMotion='user'>{String(useReducedMotion())}</MotionConfig>;\n",
+    },
+    (root, sourceRoot) => {
+      const findings = designTokenFindings(root, sourceRoot).filter((item) => item.rule === DESIGN_TOKEN_RULES.REDUCED_MOTION);
+      assert.deepEqual(findings.map((item) => item.path).sort(), [
+        "apps/web/src/shared/ui/c.tsx",
+        "apps/web/src/shared/ui/d.tsx",
+        "apps/web/src/shared/ui/e.ts",
+        "apps/web/src/shared/ui/h.tsx",
+        "apps/web/src/styles/a.css",
+        "apps/web/src/styles/g.css",
+      ]);
+    },
+  );
+});
+
 test("옛 위반은 기준 목록으로 넘어가고, 목록에 없는 새 위반과 주인 규칙 위반은 보고한다", async () => {
   await withTree(
     {
