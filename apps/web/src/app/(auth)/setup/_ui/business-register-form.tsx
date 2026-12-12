@@ -14,7 +14,7 @@ import {
   registerMyBusiness,
   type PrivateWorkspaceScope
 } from '@/api/account';
-import { Field, FieldLabel } from '@/shared/ui/field';
+import { Field, FieldError, FieldLabel } from '@/shared/ui/field';
 import { fieldMessages, useAppForm } from '@/shared/ui/form';
 import { Input } from '@/shared/ui/input';
 
@@ -127,7 +127,7 @@ export function BusinessRegisterForm({ scope, canWrite }: BusinessRegisterFormPr
           {(field) => {
             const invalid = fieldMessages(field.state.meta.errors).length > 0;
             return (
-              <Field>
+              <Field data-invalid={invalid || undefined}>
                 <FieldLabel htmlFor={inputId}>사업자등록번호</FieldLabel>
                 <Input
                   id={inputId}
@@ -158,7 +158,7 @@ export function BusinessRegisterForm({ scope, canWrite }: BusinessRegisterFormPr
             const messages = fieldMessages(field.state.meta.errors);
             const invalid = messages.length > 0;
             return (
-              <Field>
+              <Field data-invalid={invalid || undefined}>
                 <FieldLabel htmlFor={phoneId}>전화번호 (선택)</FieldLabel>
                 <Input
                   id={phoneId}
@@ -175,11 +175,7 @@ export function BusinessRegisterForm({ scope, canWrite }: BusinessRegisterFormPr
                   aria-invalid={invalid || undefined}
                   onChange={(event) => field.handleChange(event.target.value)}
                 />
-                {invalid ? (
-                  <p id={phoneMessageId} className='text-sm text-destructive'>
-                    {messages[0]?.message}
-                  </p>
-                ) : null}
+                <FieldError id={phoneMessageId} errors={messages} />
               </Field>
             );
           }}

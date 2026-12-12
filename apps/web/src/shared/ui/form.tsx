@@ -7,6 +7,8 @@
 import { createFormHook, createFormHookContexts } from '@tanstack/react-form';
 import { useId, type ComponentProps, type ReactNode } from 'react';
 
+import { cn } from '@/shared/lib/cn';
+
 import { Field, FieldDescription, FieldError, FieldLabel } from './field';
 import { Input } from './input';
 import { LoadingButton, type LoadingButtonProps } from './loading-button';
@@ -56,6 +58,12 @@ export function useFieldWiring(description: boolean) {
   };
 }
 
+/**
+ * 틀린 칸의 이름표는 오류색이다. Field는 색을 상속으로 바꾸므로, 화면이 이름표 색(`text-ink-2`)을 직접 주면 그 칸만 빨개지지 않는다.
+ * 어느 화면이든 같은 꼴로 보이도록 이름표에 직접 단다.
+ */
+const INVALID_LABEL = 'group-data-[invalid=true]/field:text-destructive';
+
 interface FieldFrameProps {
   readonly label: ReactNode;
   readonly description?: ReactNode;
@@ -86,7 +94,11 @@ function TextField({
   const wiring = useFieldWiring(description !== undefined);
   return (
     <Field data-invalid={wiring.invalid || undefined} className={fieldClassName}>
-      <FieldLabel id={wiring.labelId} htmlFor={wiring.inputId} className={labelClassName}>
+      <FieldLabel
+        id={wiring.labelId}
+        htmlFor={wiring.inputId}
+        className={cn(INVALID_LABEL, labelClassName)}
+      >
         {label}
       </FieldLabel>
       <Input
@@ -124,7 +136,11 @@ function TextareaField({
   const wiring = useFieldWiring(description !== undefined);
   return (
     <Field data-invalid={wiring.invalid || undefined} className={fieldClassName}>
-      <FieldLabel id={wiring.labelId} htmlFor={wiring.inputId} className={labelClassName}>
+      <FieldLabel
+        id={wiring.labelId}
+        htmlFor={wiring.inputId}
+        className={cn(INVALID_LABEL, labelClassName)}
+      >
         {label}
       </FieldLabel>
       <Textarea

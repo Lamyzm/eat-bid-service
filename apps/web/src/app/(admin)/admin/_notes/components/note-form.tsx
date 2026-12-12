@@ -14,6 +14,7 @@ import {
   type OperatorNoteChannel,
   type OperatorNoteTarget
 } from '@/api/operator';
+import { cn } from '@/shared/lib/cn';
 import { Calendar } from '@/shared/ui/calendar';
 import { ChoiceChips } from '@/shared/ui/choice-chips';
 import { FieldError } from '@/shared/ui/field';
@@ -159,7 +160,13 @@ export function NoteForm({ target, followUpClosed = false, standing, today }: No
         >
           {(field) => (
             <div className='grid gap-1.5'>
-              <span id={`${id}-channel`} className='text-label text-ink-2'>
+              <span
+                id={`${id}-channel`}
+                className={cn(
+                  'text-label',
+                  field.state.meta.errors.length > 0 ? 'text-destructive' : 'text-ink-2'
+                )}
+              >
                 연락 방법
               </span>
               <ChoiceChips
@@ -168,10 +175,7 @@ export function NoteForm({ target, followUpClosed = false, standing, today }: No
                 value={field.state.value}
                 onValueChange={field.handleChange}
               />
-              <FieldError
-                className='text-label text-danger'
-                errors={fieldMessages(field.state.meta.errors)}
-              />
+              <FieldError errors={fieldMessages(field.state.meta.errors)} />
             </div>
           )}
         </form.AppField>
@@ -203,7 +207,10 @@ export function NoteForm({ target, followUpClosed = false, standing, today }: No
               const askFollowUp = field.state.meta.errors.length > 0 || serverAsked;
               return (
                 <div className='grid gap-1.5'>
-                  <span id={`${id}-follow-up`} className='text-label text-ink-2'>
+                  <span
+                    id={`${id}-follow-up`}
+                    className={cn('text-label', askFollowUp ? 'text-destructive' : 'text-ink-2')}
+                  >
                     다시 연락할 날
                     {standing.kind === 'due' ? (
                       <span className='ms-2 text-caution tabular-nums'>
@@ -252,9 +259,7 @@ export function NoteForm({ target, followUpClosed = false, standing, today }: No
                     ) : null}
                   </div>
                   {askFollowUp ? (
-                    <FieldError id={`${id}-follow-up-missing`} className='text-label text-danger'>
-                      {CHOOSE_FOLLOW_UP}
-                    </FieldError>
+                    <FieldError id={`${id}-follow-up-missing`}>{CHOOSE_FOLLOW_UP}</FieldError>
                   ) : null}
                 </div>
               );
