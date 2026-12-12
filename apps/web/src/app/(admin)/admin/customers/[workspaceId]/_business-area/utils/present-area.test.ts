@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 
-import { areaSummary, filterGroups, qualifiedAreaName, sidoIndex, sourceTag } from './present-area';
+import {
+  areaSummary,
+  filterGroups,
+  qualifiedAreaName,
+  sameAreas,
+  sidoIndex,
+  sourceTag,
+  toggleArea
+} from './present-area';
 
 const area = (code: string, label: string | null) => ({
   codeValueId: code,
@@ -56,5 +64,23 @@ describe('넣을 지역 판의 말', () => {
     ]);
     expect(filterGroups([gyeongnam, busan], '김 해')).toHaveLength(1);
     expect(filterGroups([gyeongnam, busan], '서울')).toEqual([]);
+  });
+});
+
+describe('넣을 지역 창의 고름', () => {
+  const gimhae = area('15653', '경남/김해시');
+  const yangsan = area('15330', '경남/양산시');
+
+  test('지역을 켜면 끝에 붙고, 끄면 빠지며, 다시 켠 지역은 끝으로 간다', () => {
+    const picked = toggleArea(toggleArea([], gimhae, true), yangsan, true);
+    expect(picked.map((item) => item.code)).toEqual(['15653', '15330']);
+    expect(toggleArea(picked, gimhae, false).map((item) => item.code)).toEqual(['15330']);
+    expect(toggleArea(picked, gimhae, true).map((item) => item.code)).toEqual(['15330', '15653']);
+  });
+
+  test('고른 지역이 지금 정한 지역과 순서만 다르면 같은 묶음이고, 하나라도 다르면 다르다', () => {
+    expect(sameAreas([yangsan, gimhae], [gimhae, yangsan])).toBe(true);
+    expect(sameAreas([gimhae], [gimhae, yangsan])).toBe(false);
+    expect(sameAreas([], [])).toBe(true);
   });
 });
