@@ -39,7 +39,8 @@ const COLOR_LITERAL_OWNERS = new Set(["apps/web/src/shell/theme/meta-theme-color
 // 토스트 체계는 둘(sonner 틀, 공식 Base UI Toast)이지만 화면이 부르는 입구는 notify 하나다. 공식판을 들였다고 화면이 그 틀을 직접 부르면
 // 막아 둔 입구 옆에 뒷문이 생기므로(#866) 두 틀과 그 원본 import를 같은 주인 목록으로 묶는다. sonner 틀은 루트 layout이 꽂으므로 막지 않는다.
 const TOAST_OWNERS = new Set(["apps/web/src/shared/ui/notify.ts", "apps/web/src/shared/ui/sonner.tsx", "apps/web/src/shared/ui/toast.tsx"]);
-const TOAST_SPECIFIER = /^(?:sonner(?:\/.*)?|@base-ui\/react\/toast|@\/shared\/ui\/toast)$/;
+// `@base-ui/react` 루트는 Toast를 다시 내보내므로 루트 import도 같은 입구로 본다. shadcn 부품은 모두 하위 경로(`@base-ui/react/dialog` 등)를 쓴다.
+const TOAST_SPECIFIER = /^(?:sonner(?:\/.*)?|@base-ui\/react(?:\/toast)?|@\/shared\/ui\/toast|\.\/toast)$/;
 const NUMBER_FORMAT_OWNER = "apps/web/src/shared/lib/number-format.ts";
 
 const GREEN_CLASS = /(?:^|[\s:'"`!(])(?:bg|text|border|ring|fill|stroke|from|via|to|outline|decoration|divide|accent|caret|shadow|placeholder)-(?:green|emerald|lime|teal)-/;

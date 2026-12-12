@@ -100,6 +100,8 @@ test("토스트와 숫자 표기는 주인 파일 밖에서 쓰면 잡는다", (
       "apps/web/src/shared/ui/toast.tsx": "import { Toast } from '@base-ui/react/toast';\nvoid Toast;\n",
       "apps/web/src/capabilities/x/components/official.tsx": "import { Toaster } from '@/shared/ui/toast';\nvoid Toaster;\n",
       "apps/web/src/capabilities/x/components/primitive.tsx": "import { Toast } from '@base-ui/react/toast';\nvoid Toast;\n",
+      "apps/web/src/capabilities/x/components/root.tsx": "import { Toast } from '@base-ui/react';\nvoid Toast;\n",
+      "apps/web/src/capabilities/x/components/dialog.tsx": "import { Dialog } from '@base-ui/react/dialog';\nvoid Dialog;\n",
       "apps/web/src/entities/y/utils/count.ts": "export const c = (n: number) => new Intl.NumberFormat('ko-KR').format(n);\n",
       "apps/web/src/entities/y/utils/count.test.ts": "export const c = (n: number) => n.toLocaleString();\n",
     },
@@ -110,6 +112,7 @@ test("토스트와 숫자 표기는 주인 파일 밖에서 쓰면 잡는다", (
         `${DESIGN_TOKEN_RULES.TOAST_OWNER} apps/web/src/capabilities/x/components/hub.tsx`,
         `${DESIGN_TOKEN_RULES.TOAST_OWNER} apps/web/src/capabilities/x/components/official.tsx`,
         `${DESIGN_TOKEN_RULES.TOAST_OWNER} apps/web/src/capabilities/x/components/primitive.tsx`,
+        `${DESIGN_TOKEN_RULES.TOAST_OWNER} apps/web/src/capabilities/x/components/root.tsx`,
       ]);
     },
   );
