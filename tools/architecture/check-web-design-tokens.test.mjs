@@ -97,6 +97,11 @@ test("토스트와 숫자 표기는 주인 파일 밖에서 쓰면 잡는다", (
       "apps/web/src/shared/ui/notify.ts": "import { toast } from 'sonner';\nvoid toast;\n",
       "apps/web/src/shared/lib/number-format.ts": "export const f = (n: number) => n.toLocaleString('ko-KR');\n",
       "apps/web/src/capabilities/x/components/hub.tsx": "import { toast } from 'sonner';\nvoid toast;\n",
+      "apps/web/src/shared/ui/toast.tsx": "import { Toast } from '@base-ui/react/toast';\nvoid Toast;\n",
+      "apps/web/src/capabilities/x/components/official.tsx": "import { Toaster } from '@/shared/ui/toast';\nvoid Toaster;\n",
+      "apps/web/src/capabilities/x/components/primitive.tsx": "import { Toast } from '@base-ui/react/toast';\nvoid Toast;\n",
+      "apps/web/src/capabilities/x/components/root.tsx": "import { Toast } from '@base-ui/react';\nvoid Toast;\n",
+      "apps/web/src/capabilities/x/components/dialog.tsx": "import { Dialog } from '@base-ui/react/dialog';\nvoid Dialog;\n",
       "apps/web/src/entities/y/utils/count.ts": "export const c = (n: number) => new Intl.NumberFormat('ko-KR').format(n);\n",
       "apps/web/src/entities/y/utils/count.test.ts": "export const c = (n: number) => n.toLocaleString();\n",
     },
@@ -105,6 +110,9 @@ test("토스트와 숫자 표기는 주인 파일 밖에서 쓰면 잡는다", (
       assert.deepEqual(findings.map((item) => `${item.rule} ${item.path}`).sort(), [
         `${DESIGN_TOKEN_RULES.NUMBER_FORMAT_OWNER} apps/web/src/entities/y/utils/count.ts`,
         `${DESIGN_TOKEN_RULES.TOAST_OWNER} apps/web/src/capabilities/x/components/hub.tsx`,
+        `${DESIGN_TOKEN_RULES.TOAST_OWNER} apps/web/src/capabilities/x/components/official.tsx`,
+        `${DESIGN_TOKEN_RULES.TOAST_OWNER} apps/web/src/capabilities/x/components/primitive.tsx`,
+        `${DESIGN_TOKEN_RULES.TOAST_OWNER} apps/web/src/capabilities/x/components/root.tsx`,
       ]);
     },
   );
@@ -121,6 +129,33 @@ test("aria-current 단축 변형은 group·peer 접두까지 잡고, 값을 적�
     (root, sourceRoot) => {
       const findings = designTokenFindings(root, sourceRoot).filter((item) => item.rule === DESIGN_TOKEN_RULES.ARIA_CURRENT_SHORTHAND);
       assert.deepEqual(findings.map((item) => item.path).sort(), ["apps/web/src/shell/a.tsx", "apps/web/src/shell/b.tsx"]);
+    },
+  );
+});
+
+test("움직임 줄이기 분기(미디어 질의·motion-safe:·motion-reduce:·matchMedia)는 CSS와 TS 모두 잡고, 주석과 다른 motion 이름은 통과시킨다", () => {
+  withTree(
+    {
+      [THEME]: themeFile,
+      "apps/web/src/styles/a.css": "@media (prefers-reduced-motion: reduce) { :root { --x: 0ms; } }\n",
+      "apps/web/src/styles/b.css": "/* prefers-reduced-motion은 따르지 않는다 */ .a { transition-duration: var(--motion-duration-state); }\n",
+      "apps/web/src/shared/ui/c.tsx": "export const C = () => <i className='animate-spin motion-reduce:animate-none'>x</i>;\n",
+      "apps/web/src/shared/ui/d.tsx": "export const D = `group-open:rotate-180 motion-safe:transition-transform ${'x'}`;\n",
+      "apps/web/src/shared/ui/e.ts": "export const E = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;\n",
+      "apps/web/src/shared/ui/f.tsx": "// motion-reduce: 쓰지 않는다\nexport const F = 'motion-duration-press data-[motion=on]:opacity-100';\n",
+      "apps/web/src/styles/g.css": "@variant motion-safe { .a { transition: opacity 1s; } }\n",
+      "apps/web/src/shared/ui/h.tsx": "import { MotionConfig, useReducedMotion } from 'motion/react';\nexport const H = () => <MotionConfig reducedMotion='user'>{String(useReducedMotion())}</MotionConfig>;\n",
+    },
+    (root, sourceRoot) => {
+      const findings = designTokenFindings(root, sourceRoot).filter((item) => item.rule === DESIGN_TOKEN_RULES.REDUCED_MOTION);
+      assert.deepEqual(findings.map((item) => item.path).sort(), [
+        "apps/web/src/shared/ui/c.tsx",
+        "apps/web/src/shared/ui/d.tsx",
+        "apps/web/src/shared/ui/e.ts",
+        "apps/web/src/shared/ui/h.tsx",
+        "apps/web/src/styles/a.css",
+        "apps/web/src/styles/g.css",
+      ]);
     },
   );
 });

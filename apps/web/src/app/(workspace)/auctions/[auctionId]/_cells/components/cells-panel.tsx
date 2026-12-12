@@ -71,7 +71,7 @@ function ItemTable({ view }: { readonly view: CellsView }) {
         )}
       >
         품목별로 보기
-        <Icons.chevronDown aria-hidden className='size-4 group-open:rotate-180 motion-safe:transition-transform' />
+        <Icons.chevronDown aria-hidden className='size-4 group-open:rotate-180 transition-transform' />
       </summary>
       {/* 좁은 폭에서 옆으로 밀리는 표라 키보드로도 닿게 초점을 받는다. */}
       <div

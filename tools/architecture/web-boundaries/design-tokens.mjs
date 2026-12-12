@@ -1,7 +1,7 @@
 /**
  * @module 책임: Web 화면 토대(#240)를 우회하는 글자값을 찾는다 — 초록 계열 클래스, 토큰 파일 밖 색 글자값, 테마 파일 수, 임의 글자
  * 크기·임의 폭, 가운데 정렬로 화면 틀을 손으로 다시 짓는 자리, 토스트·숫자 표기의 주인 밖 사용, 규칙이 생기지 않는 `aria-current:`
- * 단축 변형. 옛 화면의 위반은 기준 목록에서
+ * 단축 변형, OS 움직임 줄이기에 따른 분기. 옛 화면의 위반은 기준 목록에서
  * 줄어들기만 하고(ADR 0075 방식), 주인이 하나인 규칙과 테마 수는 예외 없이 판정한다.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -19,6 +19,7 @@ export const DESIGN_TOKEN_RULES = Object.freeze({
   TOAST_OWNER: "toast-owner",
   NUMBER_FORMAT_OWNER: "number-format-owner",
   ARIA_CURRENT_SHORTHAND: "aria-current-shorthand",
+  REDUCED_MOTION: "reduced-motion-branch",
 });
 
 // 옛 화면에 이미 있는 위반은 그 화면을 지울 때 함께 사라진다. 지울 화면을 손보지 않으려고 기준 목록에 싣는다.
@@ -36,7 +37,11 @@ export const DESIGN_BASELINED_RULES = Object.freeze(
 export const THEME_DIRECTORY = "apps/web/src/styles/themes";
 // 색 글자값이 살 수 있는 자리: 테마 파일 하나와, CSS 변수를 못 읽는 meta theme-color용 거울(시험이 테마 파일과 같은지 단언한다).
 const COLOR_LITERAL_OWNERS = new Set(["apps/web/src/shell/theme/meta-theme-color.ts"]);
-const TOAST_OWNERS = new Set(["apps/web/src/shared/ui/notify.ts", "apps/web/src/shared/ui/sonner.tsx"]);
+// 토스트 체계는 둘(sonner 틀, 공식 Base UI Toast)이지만 화면이 부르는 입구는 notify 하나다. 공식판을 들였다고 화면이 그 틀을 직접 부르면
+// 막아 둔 입구 옆에 뒷문이 생기므로(#866) 두 틀과 그 원본 import를 같은 주인 목록으로 묶는다. sonner 틀은 루트 layout이 꽂으므로 막지 않는다.
+const TOAST_OWNERS = new Set(["apps/web/src/shared/ui/notify.ts", "apps/web/src/shared/ui/sonner.tsx", "apps/web/src/shared/ui/toast.tsx"]);
+// `@base-ui/react` 루트는 Toast를 다시 내보내므로 루트 import도 같은 입구로 본다. shadcn 부품은 모두 하위 경로(`@base-ui/react/dialog` 등)를 쓴다.
+const TOAST_SPECIFIER = /^(?:sonner(?:\/.*)?|@base-ui\/react(?:\/toast)?|@\/shared\/ui\/toast|\.\/toast)$/;
 const NUMBER_FORMAT_OWNER = "apps/web/src/shared/lib/number-format.ts";
 
 const GREEN_CLASS = /(?:^|[\s:'"`!(])(?:bg|text|border|ring|fill|stroke|from|via|to|outline|decoration|divide|accent|caret|shadow|placeholder)-(?:green|emerald|lime|teal)-/;
@@ -47,6 +52,11 @@ const ARBITRARY_WIDTH = /(?:^|[\s:'"`!])(?:min-|max-)?w-\[\d+(?:\.\d+)?(?:px|rem
 // Tailwind의 `aria-current:`(group-·peer- 변형 포함)는 `[aria-current="true"]`로만 컴파일된다. 탐색이 쓰는 page·date·step 값에는
 // CSS 규칙이 아예 없어, 클래스와 DOM은 멀쩡한데 스타일만 죽는다(2026-09-20 /today 탭 밑줄). 값을 적는 `aria-[current=page]:`만 허용한다.
 const ARIA_CURRENT_SHORTHAND = /(?:^|[\s:'"`!(-])aria-current:/;
+// 사장님 결정(2026-12-12, #863): 화면은 OS 움직임 줄이기 설정과 상관없이 같은 움직임을 보인다. 설정을 읽는 길(미디어 질의,
+// Tailwind `motion-safe:`·`motion-reduce:` 변형과 `@variant motion-*`, `matchMedia`, motion 라이브러리의 `useReducedMotion`·`reducedMotion=`)이 다시 들어오면 사람마다 다른 화면이 생긴다. 예외 목록은 두지 않는다.
+const REDUCED_MOTION = /prefers-reduced-motion|(?:^|[\s:'"`!(])motion-(?:safe|reduce):|@variant\s+motion-(?:safe|reduce)\b/;
+// motion 라이브러리의 설정 읽기는 글자값이 아니라 이름(hook·JSX 속성)이라 코드에서 찾는다.
+const REDUCED_MOTION_API = /\buseReducedMotion\b|\breducedMotion\s*=/;
 const NUMBER_FORMAT = /\btoLocaleString\s*\(|\bIntl\.NumberFormat\b/;
 
 function walkFiles(root, directory, accept) {
@@ -118,13 +128,14 @@ export function designTokenFindings(root, sourceRoot) {
 
     if (scanned.strings.some((value) => GREEN_CLASS.test(value))) add(DESIGN_TOKEN_RULES.GREEN_CLASS, displayPath, "초록 계열 클래스(green·emerald·lime·teal)는 쓰지 않습니다. 성공·낙찰도 브랜드 파랑이고 의미색은 주의·위험 둘뿐입니다(#240).");
     if (!colorOwners.has(displayPath) && scanned.strings.some((value) => COLOR_LITERAL.test(value))) add(DESIGN_TOKEN_RULES.COLOR_LITERAL, displayPath, `색 글자값(#hex·rgb()·oklch() …)은 테마 파일(${THEME_DIRECTORY}) 밖에 둘 수 없습니다. 토큰 이름(bg-primary·text-ink-3 …)을 쓰십시오.`);
+    if (scanned.strings.some((value) => REDUCED_MOTION.test(value)) || (!isCss && REDUCED_MOTION_API.test(scanned.code))) add(DESIGN_TOKEN_RULES.REDUCED_MOTION, displayPath, "움직임 줄이기(prefers-reduced-motion·motion-safe:·motion-reduce:)로 화면을 가르지 않습니다. 움직임은 누구에게나 같습니다(사장님 결정 2026-12-12, #863). 계속 갱신되는 움직임에는 멈춤 수단을 둡니다(WCAG 2.2.2).");
     if (isCss) continue;
     if (scanned.strings.some((value) => TEXT_ARBITRARY_SIZE.test(value))) add(DESIGN_TOKEN_RULES.TEXT_ARBITRARY_SIZE, displayPath, "글자 크기는 네 단(text-label·text-body·text-title·text-value)만 씁니다. text-[Npx]로 크기를 손으로 고르지 않습니다.");
     if (scanned.strings.some((value) => ARBITRARY_WIDTH.test(value))) add(DESIGN_TOKEN_RULES.ARBITRARY_WIDTH, displayPath, "폭은 이름 붙은 폭(max-w-read·max-w-notice)이나 간격 단위로만 고릅니다. w-[Npx] 같은 임의 폭을 쓰지 않습니다.");
     if (scanned.strings.some(bypassesFrame)) add(DESIGN_TOKEN_RULES.FRAME_BYPASS, displayPath, "화면 틀(폭·왼쪽 붙임·여백)은 PageFrame이 소유합니다. mx-auto와 max-w-로 틀을 다시 짓지 않습니다.");
     if (displayPath !== NUMBER_FORMAT_OWNER && NUMBER_FORMAT.test(scanned.code)) add(DESIGN_TOKEN_RULES.NUMBER_FORMAT_OWNER, displayPath, "숫자 표기(쉼표·원·건·%)는 shared/lib/number-format.ts 하나가 소유합니다. toLocaleString·Intl.NumberFormat을 직접 부르지 않습니다.");
     if (scanned.strings.some((value) => ARIA_CURRENT_SHORTHAND.test(value))) add(DESIGN_TOKEN_RULES.ARIA_CURRENT_SHORTHAND, displayPath, "`aria-current:` 단축 변형은 값이 \"true\"일 때만 규칙이 생깁니다. `aria-[current=page]:`처럼 값을 적으십시오(page·date·step에는 단축이 아무것도 칠하지 않습니다).");
-    if (!TOAST_OWNERS.has(displayPath) && scanned.imports.some((specifier) => specifier === "sonner" || specifier.startsWith("sonner/"))) add(DESIGN_TOKEN_RULES.TOAST_OWNER, displayPath, "토스트는 shared/ui/notify.ts 하나로만 띄웁니다. 누른 자리에서 보이는 결과(복사됨·저장됨)는 그 자리가 말합니다.");
+    if (!TOAST_OWNERS.has(displayPath) && scanned.imports.some((specifier) => TOAST_SPECIFIER.test(specifier))) add(DESIGN_TOKEN_RULES.TOAST_OWNER, displayPath, "토스트는 shared/ui/notify.ts 하나로만 띄웁니다. 누른 자리에서 보이는 결과(복사됨·저장됨)는 그 자리가 말합니다.");
   }
   return findings.sort((left, right) => codePointCompare(`${left.rule}\0${left.path}`, `${right.rule}\0${right.path}`));
 }
