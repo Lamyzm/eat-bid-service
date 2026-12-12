@@ -9,16 +9,16 @@ import type { Temporal } from '@eatbid/domain';
 import { customerStateCopy } from '@eatbid/state-words';
 import { useId, useRef } from 'react';
 
-import { phoneNumberInputSchema, type OperatorFirmPhone } from '@/api/operator';
+import type { OperatorFirmPhone } from '@/api/operator';
 import { Icons } from '@/shared/ui/icons';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
 import { momentText } from '@/app/(admin)/admin/_utils/operator-text';
 import { useFirmPhoneForm } from '../hooks/use-firm-phone-form';
+import { firmPhoneError } from '../utils/firm-phone';
 import type { MapSearch } from '../utils/present-firm';
 
 const SAVE_FAILED = customerStateCopy('cell.save-failed').title;
-const CHECK_NUMBER = '전화번호를 다시 확인해 주세요';
 
 interface PhonePanelProps {
   readonly supplierPartyId: string;
@@ -45,10 +45,7 @@ export function PhonePanel({ supplierPartyId, phone, mapSearch, today }: PhonePa
         <form.FormFrame blocked={saving} aria-label='업체 전화번호 저장' className='grid gap-2'>
           <form.AppField
             name='number'
-            validators={{
-              onSubmit: ({ value }) =>
-                phoneNumberInputSchema.safeParse(value.trim()).success ? undefined : CHECK_NUMBER
-            }}
+            validators={{ onSubmit: ({ value }) => firmPhoneError(value) }}
           >
             {(field) => (
               <field.TextField

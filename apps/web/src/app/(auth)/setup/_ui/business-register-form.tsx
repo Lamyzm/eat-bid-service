@@ -9,7 +9,12 @@ import { useQuery } from '@tanstack/react-query';
 import { accountQueries, type PrivateWorkspaceScope } from '@/api/account';
 
 import { useBusinessRegisterForm } from '../_hooks/use-business-register-form';
-import { registerFailureText } from '../_utils/business-register';
+import {
+  businessNumberError,
+  contactPhoneError,
+  hasRegisterWork,
+  registerFailureText
+} from '../_utils/business-register';
 
 interface BusinessRegisterFormProps {
   readonly scope: PrivateWorkspaceScope;
@@ -19,14 +24,14 @@ interface BusinessRegisterFormProps {
 
 export function BusinessRegisterForm({ scope, canWrite }: BusinessRegisterFormProps) {
   const savedPhone = useQuery(accountQueries.contactPhone(scope)).data?.phoneNumber ?? null;
-  const { form, register, businessNumberError, phoneError, hasWork } = useBusinessRegisterForm({
+  const { form, register } = useBusinessRegisterForm({
     scope,
     savedPhone
   });
 
   return (
     <form.AppForm>
-      <form.FormFrame className='grid max-w-80 gap-3'>
+      <form.FormFrame blocked={register.isPending} className='grid max-w-80 gap-3'>
         <form.AppField
           name='businessNumber'
           validators={{ onSubmit: ({ value }) => businessNumberError(value) }}
@@ -42,7 +47,10 @@ export function BusinessRegisterForm({ scope, canWrite }: BusinessRegisterFormPr
             />
           )}
         </form.AppField>
-        <form.AppField name='phone' validators={{ onSubmit: ({ value }) => phoneError(value) }}>
+        <form.AppField
+          name='phone'
+          validators={{ onSubmit: ({ value }) => contactPhoneError(value, savedPhone) }}
+        >
           {(field) => (
             <field.TextField
               label='전화번호 (선택)'
@@ -60,7 +68,7 @@ export function BusinessRegisterForm({ scope, canWrite }: BusinessRegisterFormPr
         <p role='alert' className='text-sm text-destructive empty:hidden'>
           {register.isError ? registerFailureText(register.error) : null}
         </p>
-        <form.Subscribe selector={(state) => hasWork(state.values)}>
+        <form.Subscribe selector={(state) => hasRegisterWork(state.values, savedPhone)}>
           {(work) => (
             <form.SubmitButton
               className='mt-1 w-full'

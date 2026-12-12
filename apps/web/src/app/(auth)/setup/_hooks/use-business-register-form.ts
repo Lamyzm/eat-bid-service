@@ -18,8 +18,6 @@ import { useAppForm } from '@/shared/ui/form';
 import { checkOptionalBusinessNumber, ContactPhoneSaveError } from '../_utils/business-register';
 import { contactPhoneChange, type ContactPhoneChange } from '../_utils/contact-phone-input';
 
-const PHONE_INVALID_TEXT = '전화번호를 010-1234-5678처럼 적어 주세요.';
-
 interface Submission {
   readonly businessNumber: string | null;
   readonly phone: ContactPhoneChange;
@@ -59,8 +57,6 @@ export function useBusinessRegisterForm(input: {
     // 전화번호 칸은 저장된 번호를 보인다. 조회가 늦게 와도 폼을 아무도 만지지 않았으면 TanStack Form이 새 처음 값으로 맞춘다.
     defaultValues: { businessNumber: '', phone: savedPhone ?? '' },
     onSubmit: ({ value }) => {
-      // pending 중 재제출을 막는다. 같은 번호의 두 번째 등록은 서버에서 409가 되지만 그 전에 화면이 멈춘다.
-      if (register.isPending) return;
       const business = checkOptionalBusinessNumber(value.businessNumber);
       register.mutate({
         businessNumber: business?.ok ? business.businessNumber : null,
@@ -80,19 +76,5 @@ export function useBusinessRegisterForm(input: {
     });
   }, [form, savedPhone]);
 
-  return {
-    form,
-    register,
-    /** 이 칸의 꼴 판정이다. 틀리면 그 칸 아래 오류 글이 된다. */
-    businessNumberError: (text: string) => {
-      const business = checkOptionalBusinessNumber(text);
-      return business !== null && !business.ok ? business.message : undefined;
-    },
-    phoneError: (text: string) =>
-      contactPhoneChange(text, savedPhone).kind === 'invalid' ? PHONE_INVALID_TEXT : undefined,
-    /** 보낼 것이 있는가다. 둘 다 비었거나 저장된 번호와 같으면 `등록`은 꺼진다. */
-    hasWork: (values: { readonly businessNumber: string; readonly phone: string }) =>
-      values.businessNumber.trim() !== '' ||
-      contactPhoneChange(values.phone, savedPhone).kind !== 'unchanged'
-  };
+  return { form, register };
 }

@@ -67,15 +67,20 @@ describe('연락 기록 저장 줄', () => {
     await waitFor(() => expect(screen.queryByText('내용을 적어 주세요')).toBeNull());
   });
 
-  test('연락 방법만 비면 옮길 칸이 없어 초점은 단추에 남고 칸 아래에서 말한다', async () => {
+  test('연락 방법만 비면 초점이 첫 칩으로 가고 칩 줄이 오류 글을 설명으로 가리키며, 알림으로 따로 읽히지 않는다', async () => {
     const user = userEvent.setup();
     const screen = show();
     await user.type(screen.getByLabelText('내용'), '메모');
-    const save = screen.getByRole('button', { name: '저장' });
-    await user.click(save);
+    await user.click(screen.getByRole('button', { name: '저장' }));
 
-    await waitFor(() => expect(screen.getByText('연락 방법을 선택해 주세요')).toBeTruthy());
-    expect(document.activeElement).toBe(save);
+    const first = screen.getByRole('radio', { name: '전화' });
+    await waitFor(() => expect(document.activeElement).toBe(first));
+    const group = screen.getByRole('radiogroup', { name: '연락 방법' });
+    expect(group.getAttribute('aria-invalid')).toBe('true');
+    const message = screen.getByText('연락 방법을 선택해 주세요');
+    expect(group.getAttribute('aria-describedby')).toBe(message.id);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(first.getAttribute('aria-checked')).toBe('false');
     expect(sent).toEqual([]);
   });
 

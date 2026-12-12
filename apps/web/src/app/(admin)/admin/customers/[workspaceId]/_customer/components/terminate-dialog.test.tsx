@@ -89,6 +89,17 @@ describe('이용권 해지 확인 창', () => {
     expect(submitButton(screen).disabled).toBe(true);
   });
 
+  test('조건을 다 채워도 고객 번호 칸의 Enter로는 해지가 나가지 않고 단추를 눌러야 한다', async () => {
+    const { user, screen } = await openDialog();
+
+    await user.click(screen.getByRole('radio', { name: /1달 뒤/ }));
+    await user.click(screen.getByRole('radio', { name: '정정' }));
+    await user.type(screen.getByLabelText('확인하려면 고객 번호를 적어 주세요'), '42{Enter}');
+    expect(submitButton(screen).hasAttribute('disabled')).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(sent).toEqual([]);
+  });
+
   test('조건을 다 채우면 고른 해지일·사유·메모와 적은 고객 번호를 보낸다', async () => {
     const { user, screen } = await openDialog();
 

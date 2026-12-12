@@ -22,6 +22,9 @@ interface ChoiceChipsProps<Value extends string> {
   readonly value: Value | null;
   readonly onValueChange: (value: Value) => void;
   readonly disabled?: boolean;
+  /** 칩 줄이 틀렸을 때(폼 검증) 그 오류 글 id다. 폼이 초점을 칩으로 옮기면 이 글이 칩 줄의 설명으로 읽힌다. */
+  readonly describedBy?: string;
+  readonly invalid?: boolean;
   readonly className?: string;
 }
 
@@ -35,11 +38,15 @@ export function ChoiceChips<Value extends string>({
   value,
   onValueChange,
   disabled,
+  describedBy,
+  invalid,
   className
 }: ChoiceChipsProps<Value>) {
   return (
     <RadioGroup<Value | null>
       aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      aria-invalid={invalid || undefined}
       value={value}
       onValueChange={(next) => {
         if (next !== null) onValueChange(next);

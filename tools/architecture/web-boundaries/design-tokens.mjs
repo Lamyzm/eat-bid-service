@@ -53,6 +53,7 @@ const FORM_SPECIFIER = /^(?:@tanstack\/(?:react-form|form-core)(?:\/.*)?|@base-u
 // 폼이 아닌 검색 칸은 type='search'로 스스로 밝힌다 — 이름 붙인 예외 목록을 두지 않는다. 입력 primitive를 짓는 shared/ui는 재료라 묻지 않는다.
 const INPUT_TAGS = new Set(["Input", "Textarea", "input", "textarea"]);
 const INPUT_PRIMITIVE_DIR = "apps/web/src/shared/ui/";
+const INPUT_MODULE = /^@\/shared\/ui\/(?:input|textarea)$/;
 
 const GREEN_CLASS = /(?:^|[\s:'"`!(])(?:bg|text|border|ring|fill|stroke|from|via|to|outline|decoration|divide|accent|caret|shadow|placeholder)-(?:green|emerald|lime|teal)-/;
 // 색 글자값: #rgb·#rgba·#rrggbb·#rrggbbaa와 색 함수. 앞뒤가 낱말 글자면 색이 아니라 이름(`#add-button`)이다.
@@ -89,9 +90,15 @@ function scanTypeScript(file, text) {
   const imports = [];
   const tags = [];
   const bareInputs = [];
+  // 입력 primitive를 별칭으로 들여와도(`Input as I`) 원래 부품으로 본다. import는 파일 머리에 있어 JSX보다 먼저 방문된다.
+  const inputNames = new Set(INPUT_TAGS);
   const visit = (node) => {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier)) {
       imports.push(node.moduleSpecifier.text);
+      const bindings = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : undefined;
+      if (INPUT_MODULE.test(node.moduleSpecifier.text) && bindings && ts.isNamedImports(bindings)) {
+        for (const element of bindings.elements) inputNames.add(element.name.text);
+      }
       return;
     }
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) {
@@ -100,7 +107,7 @@ function scanTypeScript(file, text) {
     }
     if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && ts.isIdentifier(node.tagName)) {
       tags.push(node.tagName.text);
-      if (INPUT_TAGS.has(node.tagName.text)) {
+      if (inputNames.has(node.tagName.text)) {
         const type = node.attributes.properties.find((attribute) => ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "type");
         const isSearch = type?.initializer !== undefined && ts.isStringLiteral(type.initializer) && type.initializer.text === "search";
         if (!isSearch) bareInputs.push(node.tagName.text);

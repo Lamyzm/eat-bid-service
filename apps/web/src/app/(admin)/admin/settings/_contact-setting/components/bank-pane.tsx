@@ -65,6 +65,7 @@ export function BankPane({ saved, onSaved }: BankPaneProps) {
             {(field) => (
               <field.TextField
                 label={spec.label}
+                fieldClassName='gap-1.5'
                 autoComplete='off'
                 spellCheck={false}
                 maxLength={spec.maxLength}

@@ -121,6 +121,8 @@ test("form 없이 짓는 손 입력 칸과 form-core·Base UI Form 우회는 잡
       [THEME]: themeFile,
       "apps/web/src/app/(admin)/admin/x/components/click-form.tsx":
         "import { Input } from '@/shared/ui/input';\nexport const C = () => <div><Input value='' /><button onClick={() => {}}>저장</button></div>;\n",
+      "apps/web/src/app/(admin)/admin/x/components/alias.tsx":
+        "import { Textarea as Box } from '@/shared/ui/textarea';\nexport const B = () => <Box value='' />;\n",
       "apps/web/src/app/(admin)/admin/x/components/core.tsx": "import { FormApi } from '@tanstack/form-core';\nvoid FormApi;\n",
       "apps/web/src/app/(admin)/admin/x/components/base-form.tsx": "import { Form } from '@base-ui/react/form';\nvoid Form;\n",
       "apps/web/src/app/(admin)/admin/x/components/created.tsx": "import { createElement } from 'react';\nexport const E = () => createElement('form');\n",
@@ -131,6 +133,7 @@ test("form 없이 짓는 손 입력 칸과 form-core·Base UI Form 우회는 잡
     (root, sourceRoot) => {
       const findings = designTokenFindings(root, sourceRoot);
       assert.deepEqual(findings.map((item) => `${item.rule} ${item.path}`).sort(), [
+        `${DESIGN_TOKEN_RULES.FORM_OWNER} apps/web/src/app/(admin)/admin/x/components/alias.tsx`,
         `${DESIGN_TOKEN_RULES.FORM_OWNER} apps/web/src/app/(admin)/admin/x/components/base-form.tsx`,
         `${DESIGN_TOKEN_RULES.FORM_OWNER} apps/web/src/app/(admin)/admin/x/components/click-form.tsx`,
         `${DESIGN_TOKEN_RULES.FORM_OWNER} apps/web/src/app/(admin)/admin/x/components/core.tsx`,

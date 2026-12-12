@@ -6,9 +6,10 @@
 
 import { useEffect } from 'react';
 
-import { phoneNumberInputSchema, type OperatorFirmPhone } from '@/api/operator';
+import type { OperatorFirmPhone } from '@/api/operator';
 import { useAppForm } from '@/shared/ui/form';
 
+import { firmPhoneNumber } from '../utils/firm-phone';
 import { useClearPhone, useSetPhone } from './use-firm';
 
 export function useFirmPhoneForm(supplierPartyId: string, phone: OperatorFirmPhone | null) {
@@ -17,11 +18,11 @@ export function useFirmPhoneForm(supplierPartyId: string, phone: OperatorFirmPho
   const form = useAppForm({
     defaultValues: { number: phone?.phoneNumber ?? '' },
     onSubmit: ({ value, formApi }) => {
-      // 칸의 꼴 규칙은 계약의 `phoneNumberInputSchema`가 정한다(칸 검증기가 먼저 막는다). 적은 표기를 정본 꼴로 맞춰 보낸다.
-      const parsed = phoneNumberInputSchema.safeParse(value.number.trim());
-      if (!parsed.success) return;
+      // 칸 검증기와 같은 판정으로 적은 표기를 정본 꼴로 맞춰 보낸다(칸 검증기가 먼저 막는다).
+      const number = firmPhoneNumber(value.number);
+      if (number === null) return;
       clear.reset();
-      save.mutate(parsed.data, {
+      save.mutate(number, {
         onSuccess: (firm) => formApi.reset({ number: firm.phone?.phoneNumber ?? '' })
       });
     }

@@ -212,6 +212,10 @@ export function TerminateDialog({
                   inputMode='numeric'
                   autoComplete='off'
                   className='h-10 w-40 text-body tabular-nums'
+                  // 되돌릴 수 없는 해지는 칸 안 Enter로 보내지 않는다. 낭독기 사용자는 단추 글("만료일 …로 해지")을 듣지 못한 채 보내게 된다.
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') event.preventDefault();
+                  }}
                 />
               )}
             </form.AppField>

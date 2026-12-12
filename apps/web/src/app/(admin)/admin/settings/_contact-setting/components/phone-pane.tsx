@@ -43,6 +43,7 @@ export function PhonePane({ saved, onSaved }: PhonePaneProps) {
         {(field) => (
           <field.TextField
             label='전화번호'
+            fieldClassName='gap-1.5'
             type='tel'
             inputMode='tel'
             autoComplete='off'

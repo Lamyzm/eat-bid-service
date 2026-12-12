@@ -119,11 +119,16 @@ export function NoteForm({ target, followUpClosed = false, standing, today }: No
               </span>
               <ChoiceChips
                 labelledBy={`${id}-channel`}
+                describedBy={`${id}-channel-missing`}
+                invalid={field.state.meta.errors.length > 0}
                 choices={CHANNELS.map((value) => ({ value, label: CHANNEL_TEXT[value] }))}
                 value={field.state.value}
                 onValueChange={field.handleChange}
               />
-              <FormFieldError errors={fieldMessages(field.state.meta.errors)} />
+              <FormFieldError
+                id={`${id}-channel-missing`}
+                errors={fieldMessages(field.state.meta.errors)}
+              />
             </div>
           )}
         </form.AppField>
@@ -174,6 +179,8 @@ export function NoteForm({ target, followUpClosed = false, standing, today }: No
                   <div className='flex flex-wrap items-center gap-1.5'>
                     <ChoiceChips
                       labelledBy={`${id}-follow-up`}
+                      describedBy={askFollowUp ? `${id}-follow-up-missing` : undefined}
+                      invalid={missing}
                       choices={choicesOf(draft.chosen)}
                       value={effectivePick}
                       onValueChange={(next) => {
