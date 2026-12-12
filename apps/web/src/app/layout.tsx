@@ -1,5 +1,5 @@
 /** @module 책임: 전역 provider·글꼴·toast·navigation progress를 static root HTML에 조립하고 명암 상태는 첫 paint 전 inline script로만 적용한다. */
-import { Toaster } from '@/shared/ui/sonner';
+import { Toaster } from '@/shared/ui/notify';
 import { AppProviders } from '@/shell/providers/app-providers';
 import { constructRootMetadata } from '@/shell/site/metadata';
 import { META_THEME_COLORS } from '@/shell/theme/meta-theme-color';

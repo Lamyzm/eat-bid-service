@@ -67,6 +67,14 @@ export const requestBudget = Object.freeze({
 });
 
 /**
+ * 토스트가 스스로 닫히기까지. 실패 문장 두 줄을 읽고 넘길 만큼이며 sonner 시절 기본값과 같다(#881). 토스트 위에 마우스나 초점이
+ * 있으면 Base UI가 시간을 멈춘다.
+ */
+export const toastTimeout = Object.freeze({
+  failure: elapsedSeconds(4)
+});
+
+/**
  * `revalidateTag`의 둘째 인자는 "표시한 뒤에도 얼마나 더 옛 값을 내보내도 되는가"다. 기본 profile을 주면 발행 직후 첫 열람이
  * 여전히 옛 값을 받아 "전환 뒤 첫 열람은 새 값"을 정의상 만족하지 못한다. push는 이미 새 사실이 있다는 신호이므로 유예를 두지
  * 않는다(ADR 0036-2).

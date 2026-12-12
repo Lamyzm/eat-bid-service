@@ -13,9 +13,9 @@ node tools/ops/third-party-licenses.mjs
 플랫폼별 바이너리 패키지(`*-win32-x64`·`*-linux-x64` 등)는 생성한 PC의 것이 실린다. 라이선스는 같은 묶음의 다른 플랫폼과 같다.
 dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리고 개발 PC에는 깔지 않아 이 표에 없다.
 
-## JavaScript (pnpm, 439개)
+## JavaScript (pnpm, 440개)
 
-요약: MIT 356, Apache-2.0 31, ISC 16, BSD-2-Clause 11, BSD-3-Clause 9, BlueOak-1.0.0 5, 0BSD 2, FSL-1.1-MIT 2, Hippocratic-2.1 2, (MIT OR CC0-1.0) 1, Apache-2.0 AND LGPL-3.0-or-later 1, CC-BY-4.0 1, Python-2.0 1, Unlicense 1
+요약: MIT 357, Apache-2.0 31, ISC 16, BSD-2-Clause 11, BSD-3-Clause 9, BlueOak-1.0.0 5, 0BSD 2, FSL-1.1-MIT 2, Hippocratic-2.1 2, (MIT OR CC0-1.0) 1, Apache-2.0 AND LGPL-3.0-or-later 1, CC-BY-4.0 1, Python-2.0 1, Unlicense 1
 
 | 패키지 | 판 | 라이선스 |
 |---|---|---|
@@ -147,7 +147,9 @@ dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리
 | @tanstack/react-query | 5.102.8 | MIT |
 | @tanstack/react-query-devtools | 5.102.8 | MIT |
 | @tanstack/react-store | 0.11.1 | MIT |
+| @tanstack/react-table | 8.21.3 | MIT |
 | @tanstack/store | 0.11.1 | MIT |
+| @tanstack/table-core | 8.21.3 | MIT |
 | @tokenizer/inflate | 0.4.1 | MIT |
 | @tokenizer/token | 0.3.0 | MIT |
 | @types/eslint | 9.6.1 | MIT |
@@ -406,7 +408,6 @@ dataplane `learn` 그룹(torch와 그 의존성)은 learn 이미지에만 깔리
 | side-channel-list | 1.0.1 | MIT |
 | side-channel-map | 1.0.1 | MIT |
 | side-channel-weakmap | 1.0.2 | MIT |
-| sonner | 1.7.4 | MIT |
 | source-map | 0.6.1 | BSD-3-Clause |
 | source-map-js | 1.2.2 | BSD-3-Clause |
 | source-map-support | 0.5.21 | MIT |

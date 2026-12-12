@@ -38,11 +38,13 @@ export const DESIGN_BASELINED_RULES = Object.freeze(
 export const THEME_DIRECTORY = "apps/web/src/styles/themes";
 // 색 글자값이 살 수 있는 자리: 테마 파일 하나와, CSS 변수를 못 읽는 meta theme-color용 거울(시험이 테마 파일과 같은지 단언한다).
 const COLOR_LITERAL_OWNERS = new Set(["apps/web/src/shell/theme/meta-theme-color.ts"]);
-// 토스트 체계는 둘(sonner 틀, 공식 Base UI Toast)이지만 화면이 부르는 입구는 notify 하나다. 공식판을 들였다고 화면이 그 틀을 직접 부르면
-// 막아 둔 입구 옆에 뒷문이 생기므로(#866) 두 틀과 그 원본 import를 같은 주인 목록으로 묶는다. sonner 틀은 루트 layout이 꽂으므로 막지 않는다.
-const TOAST_OWNERS = new Set(["apps/web/src/shared/ui/notify.ts", "apps/web/src/shared/ui/sonner.tsx", "apps/web/src/shared/ui/toast.tsx"]);
+// 토스트는 공식 Base UI Toast 틀 하나이고 화면이 부르는 입구는 notify 하나다(#881에서 sonner를 걷었다). 화면이 틀을 직접 부르면 막아 둔
+// 입구 옆에 뒷문이 생기므로(#866) 틀·관리자와 그 원본 import를 주인 목록으로 묶는다. 관리자는 입구가 client 값을 가져오지 않게 지시자
+// 없는 모듈에 따로 둔다. 루트 layout이 꽂는 자리(`Toaster`)도 notify가 내보낸다.
+// sonner는 의존성에서 빠졌지만 다시 들이면 같은 뒷문이라 이름을 계속 막는다.
+const TOAST_OWNERS = new Set(["apps/web/src/shared/ui/notify.ts", "apps/web/src/shared/ui/toast.tsx", "apps/web/src/shared/ui/toast-manager.ts"]);
 // `@base-ui/react` 루트는 Toast를 다시 내보내므로 루트 import도 같은 입구로 본다. shadcn 부품은 모두 하위 경로(`@base-ui/react/dialog` 등)를 쓴다.
-const TOAST_SPECIFIER = /^(?:sonner(?:\/.*)?|@base-ui\/react(?:\/toast)?|@\/shared\/ui\/toast|\.\/toast)$/;
+const TOAST_SPECIFIER = /^(?:sonner(?:\/.*)?|@base-ui\/react(?:\/toast)?|@\/shared\/ui\/toast(?:-manager)?|\.\/toast(?:-manager)?)$/;
 const NUMBER_FORMAT_OWNER = "apps/web/src/shared/lib/number-format.ts";
 // ADR 0023은 command draft를 TanStack Form에 맡겼지만 막는 검사가 없어 폼이 모두 손 상태(useState·preventDefault)로 지어졌다(#868).
 // 날 <form> 요소와 TanStack Form 원본 import를 폼 틀 하나에 묶으면, 화면은 useAppForm과 그 FormFrame·칸 부품을 거쳐야만 폼을 만든다.
