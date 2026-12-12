@@ -41,7 +41,8 @@ describe('폼 틀의 알림 줄', () => {
   test('이미 초점이 있던 칸에서 틀린 제출을 내면 오류 글을 알림 줄로 읽히고, 그대로 있으면 남는다', async () => {
     const { screen, input } = await announceInField();
     expect(document.activeElement).toBe(input);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // 시간으로 지우지 않는다 — 낭독이 끝나기 전에 사라지면 읽기가 잘린다.
+    await new Promise((resolve) => setTimeout(resolve, 500));
     expect(screen.getByRole('alert').textContent).toBe(NEED_NAME);
   });
 
@@ -67,7 +68,33 @@ describe('폼 틀의 알림 줄', () => {
 
   test('같은 칸에서 다시 틀린 제출을 내면 같은 글을 다시 읽힌다', async () => {
     const { user, screen } = await announceInField();
+    const first = screen.getByRole('alert');
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(NEED_NAME));
+    // 같은 노드에 같은 글이면 낭독기가 다시 읽지 않는다. 알림 줄이 새로 붙어야 한다.
+    await waitFor(() => expect(screen.getByRole('alert')).not.toBe(first));
+    expect(screen.getByRole('alert').textContent).toBe(NEED_NAME);
+  });
+
+  test('알림을 채우기 전에 초점이 떠났다면 알리지 않는다', async () => {
+    const user = userEvent.setup();
+    const screen = render(<NameForm />);
+    const input = screen.getByRole('textbox', { name: '이름' });
+    await user.click(input);
+    // 오류 칸을 찾는 frame과 알림을 채우는 frame 사이에 초점이 저장 단추로 옮겨 간다.
+    const frames: FrameRequestCallback[] = [];
+    const real = window.requestAnimationFrame;
+    window.requestAnimationFrame = (callback) => frames.push(callback);
+    try {
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(frames.length).toBe(1));
+      frames.shift()?.(0);
+      screen.getByRole('button', { name: '저장' }).focus();
+      expect(frames.length).toBe(1);
+      frames.shift()?.(0);
+    } finally {
+      window.requestAnimationFrame = real;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

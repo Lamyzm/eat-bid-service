@@ -204,11 +204,6 @@ interface FormFrameProps extends Omit<ComponentProps<'form'>, 'onSubmit' | 'noVa
 }
 
 /**
- * 폼의 날 `<form>`이다. 브라우저 검증 말풍선 대신 우리 오류 글을 쓰므로 `noValidate`를 늘 켜고, 제출은 TanStack Form의
- * `handleSubmit`(검증 → onSubmit)만 탄다. 제출이 막히면 첫 틀린 칸(칩 줄이면 고른 칩, 없으면 첫 칩)으로 초점을 옮긴다 — 오류 글이 칸 아래에
- * 떠도 초점이 단추에 남으면 낭독기 사용자는 무엇을 고칠지 모른다.
- */
-/**
  * 알림 줄이 읽힌 글과 그때의 칸·폼 값이다. 알림은 읽힌 뒤에도 낭독기 훑어 읽기에 남으므로, 값이 바뀌거나(고쳤으니 옛 오류 글은 틀린 말)
  * 그 칸에서 초점이 떠나면(오류 글은 칸 설명에 남는다) 그리지 않는다. 시간으로 지우지 않는다 — 사용자가 가만히 있는 동안은 글이 여전히
  * 맞고, 낭독이 끝나기 전에 지워 읽기가 잘릴 걱정도 없다(#886).
@@ -219,11 +214,17 @@ interface Announcement {
   readonly values: unknown;
 }
 
+/**
+ * 폼의 날 `<form>`이다. 브라우저 검증 말풍선 대신 우리 오류 글을 쓰므로 `noValidate`를 늘 켜고, 제출은 TanStack Form의
+ * `handleSubmit`(검증 → onSubmit)만 탄다. 제출이 막히면 첫 틀린 칸(칩 줄이면 고른 칩, 없으면 첫 칩)으로 초점을 옮긴다 — 오류 글이 칸 아래에
+ * 떠도 초점이 단추에 남으면 낭독기 사용자는 무엇을 고칠지 모른다.
+ */
 function FormFrame({ blocked = false, children, ...props }: FormFrameProps) {
   const form = useFormContext();
   const values = useStore(form.store, (state) => state.values);
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
-  // 값이 바뀌면 상태를 지우지 않고 그리지만 않는다 — effect로 지우면 한 번 더 그린다. 다음 제출이 어차피 새로 채운다.
+  // 값이 바뀌면 그리는 중에 바로 버린다(effect로 지우면 옛 글이 한 번 더 그려진다). 숨기기만 하면 값이 같은 참조로 돌아올 때 옛 글이 되살아난다.
+  if (announcement !== null && !Object.is(announcement.values, values)) setAnnouncement(null);
   const shown =
     announcement !== null && Object.is(announcement.values, values) ? announcement : null;
   // 그 칸에서 초점이 떠나면 지운다. 폼에 onBlur를 달면 폼이 누르는 요소처럼 읽혀(jsx-a11y) 칸에 직접 듣는다.
@@ -258,9 +259,12 @@ function FormFrame({ blocked = false, children, ...props }: FormFrameProps) {
             // 같은 글이 이어 와도 다시 읽히도록 비운 뒤 다음 frame에 채운다.
             setAnnouncement(null);
             const text = describedText(target);
-            requestAnimationFrame(() =>
-              setAnnouncement(text === '' ? null : { text, target, values: form.state.values })
-            );
+            const at = form.state.values;
+            if (text === '') return;
+            // 두 frame 사이에 초점이 떠났다면 알리지 않는다 — blur를 듣는 것은 알림을 그린 뒤라 그 사이의 blur는 놓친다.
+            requestAnimationFrame(() => {
+              if (document.activeElement === target) setAnnouncement({ text, target, values: at });
+            });
           });
         });
       }}
