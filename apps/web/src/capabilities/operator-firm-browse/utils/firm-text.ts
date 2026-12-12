@@ -79,7 +79,7 @@ function openedText(lastOpenedAt: string): string {
   return `마지막 개찰 ${date.year}년 ${date.month}월 ${date.day}일`;
 }
 
-/** 개찰일이 먼저, 명단 지역이 있으면 뒤에 붙는다. 명단이 없으면 지역만 있어도 쓰지 않는다. */
+/** 개찰일이 먼저, 명단 지역이 있으면 뒤에 붙는다. 개찰일이 없으면 지역이 있어도 쓰지 않는다. */
 function latestText(candidate: OperatorFirmCandidate): string | null {
   if (candidate.lastOpenedAt === null) return null;
   const opened = openedText(candidate.lastOpenedAt);

@@ -70,7 +70,7 @@ export function declineStanding(changes: readonly OperatorFirmDeclineChange[]): 
 
 /**
  * 판이 지금 무엇을 보이는지다. 켜짐은 끄기 단추와 사유 줄, 꺼짐은 켜기 단추, 사유 적는 중은 머리 단추 없이 사유 폼이다. 켜진 동안에는
- * 사유 칸이 열려 있었어도 켜짐이 이긴다 — 다른 창에서 켠 판이 들어와도 폼이 남지 않는다.
+ * 사유 칸이 열려 있었어도 켜짐이 이긴다 — 다른 창에서 켠 판이 들어와도 켜진 동안에는 폼을 그리지 않는다.
  */
 export type DeclinePanelMode =
   | Extract<DeclineStanding, { kind: 'on' }>
