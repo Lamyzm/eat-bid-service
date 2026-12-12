@@ -41,6 +41,12 @@ describe('칩 줄 ChoiceChips', () => {
     const screen = render(<Chips />);
     const group = screen.getByRole('radiogroup', { name: '연락 방법' });
     expect(group.getAttribute('data-slot')).toBe('radio-group');
+    // 공식 RadioGroup의 세로 격자(grid w-full)가 남으면 칩이 한 줄에 흐르지 않고 줄마다 쌓인다.
+    expect(group.className.split(' ')).toEqual(
+      expect.arrayContaining(['flex', 'flex-wrap', 'w-auto'])
+    );
+    expect(group.className.split(' ')).not.toContain('grid');
+    expect(group.className.split(' ')).not.toContain('w-full');
     const radios = screen.getAllByRole('radio');
     expect(radios.map((radio) => radio.getAttribute('data-slot'))).toEqual([
       'radio-group-chip',

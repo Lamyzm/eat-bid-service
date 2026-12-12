@@ -56,8 +56,9 @@ export function ChoiceChips<Value extends string>({
       aria-invalid={invalid || undefined}
       value={value}
       onValueChange={(next) => {
-        // 값은 이 줄이 넘긴 `choices`의 value뿐이다. 공식 RadioGroup은 값 타입을 좁히지 않아(unknown) 여기서 되돌린다.
-        if (next !== null) onValueChange(next as Value);
+        // 공식 RadioGroup은 값을 `any`로 넘기므로, 단언 대신 이 줄의 선택지에서 다시 찾아 `Value`로 좁힌다.
+        const picked = choices.find((choice) => choice.value === next);
+        if (picked !== undefined) onValueChange(picked.value);
       }}
       disabled={disabled}
       className={cn('flex w-auto flex-wrap gap-1.5', className)}
