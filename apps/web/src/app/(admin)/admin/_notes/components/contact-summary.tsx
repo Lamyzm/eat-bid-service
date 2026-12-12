@@ -8,7 +8,8 @@ import { Temporal } from '@eatbid/domain';
 
 import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
 import { useNotes } from '../hooks/use-notes';
-import { followUpStanding } from '../utils/follow-up';
+import { followUpStanding, type FollowUpStanding } from '../utils/follow-up';
+import { dueDateText } from '../utils/present-follow-up';
 import { lastContactText } from '../utils/present-note';
 
 export function ContactSummary({ workspaceId }: { readonly workspaceId: string }) {
@@ -32,17 +33,25 @@ export function ContactSummary({ workspaceId }: { readonly workspaceId: string }
       <dd className='text-right tabular-nums'>{last ?? '없음'}</dd>
       <dt className='text-ink-3'>다시 연락할 날</dt>
       <dd className='text-right tabular-nums'>
-        {standing.kind === 'none' ? (
-          '없음'
-        ) : standing.kind === 'ahead' ? (
-          dateText(standing.on, today)
-        ) : (
-          <span className='font-bold text-caution'>
-            {dateText(standing.on, today)}{' '}
-            {Temporal.PlainDate.compare(standing.on, today) === 0 ? '오늘' : '지남'}
-          </span>
-        )}
+        <NextContact standing={standing} today={today} />
       </dd>
     </>
   );
+}
+
+function NextContact({
+  standing,
+  today
+}: {
+  readonly standing: FollowUpStanding;
+  readonly today: Temporal.PlainDate;
+}) {
+  switch (standing.kind) {
+    case 'none':
+      return '없음';
+    case 'ahead':
+      return dateText(standing.on, today);
+    case 'due':
+      return <span className='font-bold text-caution'>{dueDateText(standing.on, today)}</span>;
+  }
 }

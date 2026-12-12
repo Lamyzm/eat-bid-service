@@ -16,7 +16,8 @@ import { NoteBoard } from './note-board';
 
 afterEach(cleanup);
 
-const target: OperatorNoteTarget = { kind: 'customer', workspaceId: '7' };
+const workspaceId = '7';
+const target: OperatorNoteTarget = { kind: 'customer', workspaceId };
 
 function note(id: number, channel: OperatorNote['channel'] = 'phone'): OperatorNote {
   return {
@@ -61,7 +62,7 @@ function showSummary(read: OperatorNoteBoardRead) {
   return render(
     <QueryClientProvider client={clientWith(read)}>
       <dl>
-        <ContactSummary workspaceId={target.workspaceId} />
+        <ContactSummary workspaceId={workspaceId} />
       </dl>
     </QueryClientProvider>
   );
@@ -148,11 +149,11 @@ describe('연락 기록 판', () => {
   });
 });
 
-describe('고객 오른쪽 칸의 연락 두 줄', () => {
-  function cells(screen: ReturnType<typeof render>) {
-    return Array.from(screen.container.querySelectorAll('dd')).map((cell) => cell.textContent);
-  }
+function cells(screen: ReturnType<typeof render>) {
+  return Array.from(screen.container.querySelectorAll('dd')).map((cell) => cell.textContent);
+}
 
+describe('고객 오른쪽 칸의 연락 두 줄', () => {
   test('판을 못 읽었으면 두 칸 모두 줄표다', () => {
     expect(cells(showSummary({ kind: 'not-found' }))).toEqual(['–', '–']);
   });
