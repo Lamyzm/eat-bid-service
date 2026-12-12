@@ -49,7 +49,7 @@ export function FaqSection() {
               {item.question}
               <Icons.chevronDown
                 aria-hidden
-                className='size-6 shrink-0 text-ink-3 transition-transform group-open:rotate-180 motion-reduce:transition-none'
+                className='size-6 shrink-0 text-ink-3 transition-transform group-open:rotate-180'
               />
             </summary>
             <p className='pb-7 text-body text-ink-2 text-pretty'>{item.answer}</p>

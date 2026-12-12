@@ -31,7 +31,7 @@ describe('공통 버튼 상호작용', () => {
     );
   });
 
-  test('누름은 공통 pressable 하나가 맡고 popup·움직임 줄이기 처리는 그 안에 있다', () => {
+  test('누름은 공통 pressable 하나가 맡고 popup 처리는 그 안에 있다', () => {
     const className = buttonVariants({ interaction: 'press' });
 
     expect(className).toContain('pressable');

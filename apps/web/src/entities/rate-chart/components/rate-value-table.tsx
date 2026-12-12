@@ -137,7 +137,7 @@ export function RateValueTable({ view }: { readonly view: RateChartView }) {
       <summary className='inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-chip pr-2 pl-1 text-label font-semibold text-ink-2 hover:bg-press [&::-webkit-details-marker]:hidden'>
         <Icons.chevronRight
           aria-hidden
-          className='size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none'
+          className='size-4 transition-transform group-open:rotate-90'
         />
         값 표
       </summary>

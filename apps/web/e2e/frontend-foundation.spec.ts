@@ -19,7 +19,8 @@ test('공고 화면은 공통 셸과 화면 전용 skeleton 뒤 계약 응답을
   await expect(page.locator('main')).toHaveCount(1);
 });
 
-test('움직임 축소 환경에서는 loading skeleton 애니메이션을 실행하지 않는다', async ({ page }) => {
+// OS가 움직임 줄이기를 켜도 화면은 같은 움직임을 보인다(사장님 결정 2026-12-12, #863).
+test('움직임 줄이기 환경에서도 loading skeleton은 깜빡인다', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/auctions/${REDUCED_MOTION_AUCTION_ID}`, { waitUntil: 'commit' });
 
@@ -28,7 +29,7 @@ test('움직임 축소 환경에서는 loading skeleton 애니메이션을 실�
     .locator('[data-slot="skeleton"]')
     .first();
   await expect(skeleton).toBeVisible();
-  await expect(skeleton).toHaveCSS('animation-name', 'none');
+  await expect(skeleton).toHaveCSS('animation-name', 'pulse');
 });
 
 test('유효하지 않거나 존재하지 않는 공고 ID는 같은 셸 안에서 찾을 수 없음으로 표시한다', async ({
@@ -57,13 +58,12 @@ test('없는 주소는 상태 그림과 함께 찾는 화면이 없어요를 보
   await expect(art).toHaveAttribute('src', /not-found\.webp/);
 });
 
-test('움직임 줄이기면 상태 그림은 정지 그림에 머문다', async ({ page }) => {
+test('움직임 줄이기 환경에서도 상태 그림은 움직이는 그림으로 바뀐다', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/없는-화면');
   const art = page.locator('[data-slot="state-art"]');
-  await expect(art).toHaveAttribute('src', /not-found\.png/);
-  await page.waitForLoadState('networkidle');
-  await expect(art).toHaveAttribute('data-playing', 'false');
+  await expect(art).toHaveAttribute('data-playing', 'true');
+  await expect(art).toHaveAttribute('src', /not-found\.webp/);
 });
 
 test('canonical 공고 화면의 header에는 legacy 지역 칩과 전역 설정 control이 없다', async ({
