@@ -25,15 +25,10 @@ import { Icons } from '@/shared/ui/icons';
 import { notifyFailure } from '@/shared/ui/notify';
 import { Spinner } from '@/shared/ui/spinner';
 
-import { firmSearchMaxLength, useFirmSearch, type FirmSearchState } from '../hooks/use-firm-search';
-import { firmSearchParsers, isWholeBusinessNumber } from '../utils/firm-search';
+import { firmSearchMaxLength, useFirmSearch } from '../hooks/use-firm-search';
+import { firmSearchParsers } from '../utils/firm-search';
+import { popupEmptyText } from '../utils/firm-search-popup';
 import type { FirmChip, FirmOption } from '../utils/firm-text';
-
-const EMPTY_TEXT: Record<Exclude<FirmSearchState['kind'], 'found'>, string> = {
-  idle: '두 글자 이상 적어 주세요',
-  searching: '찾는 중이에요',
-  failed: '찾지 못했어요. 잠시 뒤 다시 적어 주세요.'
-};
 
 function FirmOptionText({ option }: { readonly option: FirmOption }) {
   return (
@@ -70,6 +65,7 @@ export function FirmBar({ recent }: { readonly recent: readonly FirmChip[] }) {
   const [recording, setRecording] = useState(false);
   const search = useFirmSearch(text);
   const options = search.kind === 'found' ? search.options : [];
+  const emptyText = popupEmptyText(search, text);
 
   // 남긴 뒤에 주소를 바꾼다. 주소가 바뀌면 서버가 칩 줄을 다시 읽으므로, 먼저 남겨야 고른 업체가 칩 맨 앞에 선다. 남기지 못해도
   // 둘러보기는 연다 — 칩은 다시 찾는 편의일 뿐이다.
@@ -146,15 +142,7 @@ export function FirmBar({ recent }: { readonly recent: readonly FirmChip[] }) {
         {/* 팝업은 글자 자리가 아니라 알약에 맞춰 선다. 안 그러면 왼쪽 선이 라벨 너비만큼 어긋난다. */}
         <ComboboxContent anchor={pill} className='w-96'>
           {/* 후보가 있으면 빈 자리 글을 아예 그리지 않는다. 숨은 채로 두면 팝업 머리에 빈 띠가 남는다. */}
-          {options.length === 0 ? (
-            <ComboboxEmpty>
-              {search.kind !== 'found'
-                ? EMPTY_TEXT[search.kind]
-                : isWholeBusinessNumber(text)
-                  ? '이 사업자번호로 투찰한 업체가 없어요'
-                  : '그런 업체가 없어요'}
-            </ComboboxEmpty>
-          ) : null}
+          {emptyText === null ? null : <ComboboxEmpty>{emptyText}</ComboboxEmpty>}
           <ComboboxList className='max-h-80 overflow-y-auto'>
             {(firmId: string) => {
               const option = options.find((entry) => entry.firmId === firmId);

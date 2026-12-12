@@ -1,14 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 import { Temporal } from '@eatbid/domain';
 
-import type { OperatorFirmLedgerRowWire } from '@/api/operator';
+import type { OperatorFirmLedgerRowWire, OperatorFirmLedgerV1Response } from '@/api/operator';
 import { ledgerRow, ledgerValue } from '@/entities/auction-ledger/__fixtures__/ledger';
 import { NAVER_MAP_SEARCH_BASE } from '@/shared/lib/external-urls';
 
 import {
   declineChangeText,
+  declinePanelMode,
   declineStanding,
   ledgerLines,
+  ledgerView,
   LEDGER_ROW_LIMIT,
   mapSearchOf,
   ourCustomerLine,
@@ -16,6 +18,9 @@ import {
 } from './present-firm';
 
 const today = Temporal.PlainDate.from('2026-12-11');
+
+const ledgerWith = (rows: readonly OperatorFirmLedgerRowWire[]) =>
+  ({ rows }) as unknown as OperatorFirmLedgerV1Response;
 
 function firmRow(input: Parameters<typeof ledgerRow>[0] = {}): OperatorFirmLedgerRowWire {
   const { businessId: _businessId, eatbid: _eatbid, own, ...rest } = ledgerRow(input);
@@ -118,5 +123,28 @@ describe('업체 한 곳 화면 글', () => {
       result: '유찰'
     });
     expect(lines[1]).toMatchObject({ own: '89.605%', winning: '89.400%', result: '하한 위' });
+  });
+
+  test('영업 안 함 판은 켜져 있으면 사유 칸이 열려 있었어도 켜짐이고, 꺼져 있으면 사유 칸 열림으로 가른다', () => {
+    const on = { kind: 'on', reason: '거래처 있음', since: '2026-12-10T05:20:00Z' } as const;
+    expect(declinePanelMode(on, true)).toEqual(on);
+    expect(declinePanelMode(on, false)).toEqual(on);
+    expect(declinePanelMode({ kind: 'off' }, true)).toEqual({ kind: 'writing' });
+    expect(declinePanelMode({ kind: 'off' }, false)).toEqual({ kind: 'off' });
+  });
+
+  test('장부 표는 장부가 아닌 답을 모두 읽지 못함으로, 줄이 없으면 빈 기간으로, 있으면 줄로 가른다', () => {
+    expect(ledgerView(null, today)).toEqual({ kind: 'failed' });
+    expect(ledgerView({ kind: 'forbidden' }, today)).toEqual({ kind: 'failed' });
+    expect(ledgerView({ kind: 'not-found' }, today)).toEqual({ kind: 'failed' });
+    const empty = ledgerWith([]);
+    expect(ledgerView({ kind: 'ledger', response: empty }, today)).toEqual({
+      kind: 'empty',
+      response: empty
+    });
+    const one = ledgerWith([firmRow({ auctionId: '5' })]);
+    const view = ledgerView({ kind: 'ledger', response: one }, today);
+    expect(view.kind).toBe('lines');
+    expect(view.kind === 'lines' ? view.lines.map((line) => line.key) : []).toEqual(['5']);
   });
 });

@@ -1,13 +1,15 @@
 /**
- * @module 책임: 업체 한 곳 화면의 글 — 업체 이름·지역, `우리 고객` 한 줄, `영업 안 함` 지금 값과 바꾼 기록, 지도 검색 링크, 장부 표 줄 — 을
- * 운영 판 응답과 업체 장부에서 만든다(admin-ia spec §1.4, README §5.4, #712).
+ * @module 책임: 업체 한 곳 화면의 글 — 업체 이름·지역, `우리 고객` 한 줄, `영업 안 함` 지금 값과 바꾼 기록, 지도 검색 링크, 장부 표 줄 — 과
+ * `영업 안 함` 판·장부 표가 그릴 갈래를 운영 판 응답과 업체 장부에서 만든다(admin-ia spec §1.4, README §5.4, #712·#873).
  */
 import { Temporal } from '@eatbid/domain';
 
 import type {
   OperatorFirmCustomer,
   OperatorFirmDeclineChange,
-  OperatorFirmLedgerRowWire
+  OperatorFirmLedgerRead,
+  OperatorFirmLedgerRowWire,
+  OperatorFirmLedgerV1Response
 } from '@/api/operator';
 import { ownStateOf, shownRate } from '@/entities/auction-ledger/utils/ledger-result';
 import { STATE_WORD } from '@/entities/auction-ledger/utils/result-words';
@@ -66,6 +68,20 @@ export function declineStanding(changes: readonly OperatorFirmDeclineChange[]): 
   return { kind: 'on', reason: latest.reason, since: latest.changedAt };
 }
 
+/**
+ * 판이 지금 무엇을 보이는지다. 켜짐은 끄기 단추와 사유 줄, 꺼짐은 켜기 단추, 사유 적는 중은 머리 단추 없이 사유 폼이다. 켜진 동안에는
+ * 사유 칸이 열려 있었어도 켜짐이 이긴다 — 다른 창에서 켠 판이 들어와도 켜진 동안에는 폼을 그리지 않는다.
+ */
+export type DeclinePanelMode =
+  | Extract<DeclineStanding, { kind: 'on' }>
+  | { readonly kind: 'off' }
+  | { readonly kind: 'writing' };
+
+export function declinePanelMode(standing: DeclineStanding, writing: boolean): DeclinePanelMode {
+  if (standing.kind === 'on') return standing;
+  return writing ? { kind: 'writing' } : { kind: 'off' };
+}
+
 /** 바꾼 기록 한 줄 `12-10 14:20 켬 · 거래처가 정해져 있음` / `12-11 09:02 끔`. */
 export function declineChangeText(
   change: OperatorFirmDeclineChange,
@@ -108,6 +124,30 @@ export interface LedgerLine {
 
 function rateText(rate: string | undefined): string {
   return rate === undefined ? '–' : `${shownRate(rate)}%`;
+}
+
+/**
+ * 장부 표가 그릴 갈래다. 권한 없음·없는 업체도 읽지 못함과 같이 그린다 — 운영 판은 이미 섰고, 장부만 비는 까닭을 운영자가 가를 일이
+ * 없다. 넣은 공고가 없는 것은 실패가 아니므로 기간과 0건을 머리에 단다.
+ */
+export type LedgerView =
+  | { readonly kind: 'failed' }
+  | { readonly kind: 'empty'; readonly response: OperatorFirmLedgerV1Response }
+  | {
+      readonly kind: 'lines';
+      readonly response: OperatorFirmLedgerV1Response;
+      readonly lines: readonly LedgerLine[];
+    };
+
+export function ledgerView(
+  ledger: OperatorFirmLedgerRead | null,
+  today: Temporal.PlainDate
+): LedgerView {
+  if (ledger?.kind !== 'ledger') return { kind: 'failed' };
+  const { response } = ledger;
+  const lines = ledgerLines(response.rows, today);
+  if (lines.length === 0) return { kind: 'empty', response };
+  return { kind: 'lines', response, lines };
 }
 
 /** 최근 개찰 순으로 `LEDGER_ROW_LIMIT`줄이다. 결과 낱말은 성적 화면과 같은 판정(`ownStateOf`)에서 온다. */

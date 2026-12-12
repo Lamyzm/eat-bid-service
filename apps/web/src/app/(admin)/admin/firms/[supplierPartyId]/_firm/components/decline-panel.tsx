@@ -16,7 +16,12 @@ import { LoadingButton } from '@/shared/ui/loading-button';
 
 import { momentText } from '@/app/(admin)/admin/_utils/operator-text';
 import { useSetDecline } from '../hooks/use-firm';
-import { declineChangeText, declineStanding } from '../utils/present-firm';
+import {
+  declineChangeText,
+  declinePanelMode,
+  declineStanding,
+  type DeclinePanelMode
+} from '../utils/present-firm';
 
 const SAVE_FAILED = customerStateCopy('cell.save-failed').title;
 const WRITE_REASON = '사유를 적어 주세요';
@@ -29,9 +34,9 @@ interface DeclinePanelProps {
 
 export function DeclinePanel({ supplierPartyId, changes, today }: DeclinePanelProps) {
   const id = useId();
-  const standing = declineStanding(changes);
   const save = useSetDecline(supplierPartyId);
   const [writing, setWriting] = useState(false);
+  const mode = declinePanelMode(declineStanding(changes), writing);
   const [showHistory, setShowHistory] = useState(false);
   // 켜고 끄거나 사유 칸을 닫으면 누른 단추가 사라지고 판 머리에 다른 단추가 선다. 새로 선 단추로 초점을 옮긴다.
   const moved = useRef(false);
@@ -45,6 +50,18 @@ export function DeclinePanel({ supplierPartyId, changes, today }: DeclinePanelPr
     // 사유 폼은 닫히면 사라지므로 적던 사유와 오류도 함께 버려진다.
     setWriting(false);
   };
+  const turnOff = () => {
+    // 캐시를 고쳐 쓴 렌더에서 새 단추가 서므로 누르는 때 표시한다. 실패하면 단추가 그대로라 거둔다.
+    moved.current = true;
+    save.mutate(
+      { declined: false },
+      {
+        onError: () => {
+          moved.current = false;
+        }
+      }
+    );
+  };
 
   return (
     <section
@@ -54,55 +71,29 @@ export function DeclinePanel({ supplierPartyId, changes, today }: DeclinePanelPr
       <div className='flex items-center justify-between gap-3'>
         <h2 id={`${id}-title`} className='font-bold'>
           영업 안 함
-          {standing.kind === 'on' ? (
+          {mode.kind === 'on' ? (
             <span className='ms-2 text-ink-1'>켜짐</span>
           ) : (
             <span className='ms-2 font-normal text-ink-3'>꺼짐</span>
           )}
         </h2>
-        {standing.kind === 'on' ? (
-          <LoadingButton
-            ref={head}
-            variant='outline'
-            size='sm'
-            loading={save.isPending}
-            aria-label='영업 안 함 끄기'
-            onClick={() => {
-              // 캐시를 고쳐 쓴 렌더에서 새 단추가 서므로 누르는 때 표시한다. 실패하면 단추가 그대로라 거둔다.
-              moved.current = true;
-              save.mutate(
-                { declined: false },
-                {
-                  onError: () => {
-                    moved.current = false;
-                  }
-                }
-              );
-            }}
-          >
-            끄기
-          </LoadingButton>
-        ) : writing ? null : (
-          <Button
-            ref={head}
-            variant='outline'
-            size='sm'
-            aria-label='영업 안 함 켜기'
-            onClick={() => setWriting(true)}
-          >
-            켜기
-          </Button>
-        )}
+        <DeclineHeadAction
+          mode={mode}
+          buttonRef={head}
+          pending={save.isPending}
+          onTurnOff={turnOff}
+          onStartWriting={() => setWriting(true)}
+        />
       </div>
-      {standing.kind === 'on' ? (
+      {mode.kind === 'on' ? (
         <p className='text-ink-2'>
-          {standing.reason}
+          {mode.reason}
           <span className='ms-2 text-label text-ink-3 tabular-nums'>
-            {momentText(standing.since, today)}부터
+            {momentText(mode.since, today)}부터
           </span>
         </p>
       ) : null}
-      {standing.kind === 'off' && writing ? (
+      {mode.kind === 'writing' ? (
         <DeclineReasonForm
           pending={save.isPending}
           onClose={close}
@@ -142,6 +133,54 @@ export function DeclinePanel({ supplierPartyId, changes, today }: DeclinePanelPr
       )}
     </section>
   );
+}
+
+interface DeclineHeadActionProps {
+  readonly mode: DeclinePanelMode;
+  /** 켜고 끄거나 사유 칸을 닫은 뒤 새로 선 단추로 초점을 옮기는 ref다. */
+  readonly buttonRef: (node: HTMLButtonElement | null) => void;
+  readonly pending: boolean;
+  readonly onTurnOff: () => void;
+  readonly onStartWriting: () => void;
+}
+
+/** 판 머리 오른쪽 단추다. 사유를 적는 동안에는 폼이 켜기·그대로 두기를 가지므로 머리에는 단추가 없다. */
+function DeclineHeadAction({
+  mode,
+  buttonRef,
+  pending,
+  onTurnOff,
+  onStartWriting
+}: DeclineHeadActionProps) {
+  switch (mode.kind) {
+    case 'on':
+      return (
+        <LoadingButton
+          ref={buttonRef}
+          variant='outline'
+          size='sm'
+          loading={pending}
+          aria-label='영업 안 함 끄기'
+          onClick={onTurnOff}
+        >
+          끄기
+        </LoadingButton>
+      );
+    case 'off':
+      return (
+        <Button
+          ref={buttonRef}
+          variant='outline'
+          size='sm'
+          aria-label='영업 안 함 켜기'
+          onClick={onStartWriting}
+        >
+          켜기
+        </Button>
+      );
+    case 'writing':
+      return null;
+  }
 }
 
 interface DeclineReasonFormProps {
