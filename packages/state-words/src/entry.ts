@@ -10,8 +10,8 @@
 export type StateWeight = "page" | "block" | "cell";
 
 /**
- * 움직임. 전체 화면은 들어올 때 한 번 재생하고 마지막 장면에서 멈추며, 오류는 흔들림 두 번까지다. `prefers-reduced-motion`이면 첫
- * 장면만 보인다 — 그 판단은 그리는 쪽이 한다(§5).
+ * 움직임. 전체 화면은 들어올 때 한 번 재생하고 마지막 장면에서 멈추며, 오류는 흔들림 두 번까지다. OS 움직임 줄이기
+ * 설정은 따르지 않는다(#863, §5).
  */
 export type StateMotion = "none" | "once" | "loop" | "shake-twice";
 

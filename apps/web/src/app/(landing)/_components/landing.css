@@ -3,10 +3,8 @@
 @reference '../../../styles/tokens/breakpoints.css';
 
 /* 위에 붙은 머리 밑으로 메뉴 이동이 숨지 않게 하는 여백은 PublicShell main의 `scroll-mt`가 맡는다. 여기에 또 두면 두 번 쌓인다. */
-@media (prefers-reduced-motion: no-preference) {
-  html:has([data-slot='landing-hero']) {
-    scroll-behavior: smooth;
-  }
+html:has([data-slot='landing-hero']) {
+  scroll-behavior: smooth;
 }
 
 [data-landing-frame] {
@@ -28,14 +26,12 @@
 }
 
 /* 3단계(‘금액 칸에 넣기’를 누르면 금액 칸에 들어가요): 그림이 화면에 들어오면 금액 글자가 위에서 칸으로 떨어진다. 사장님이 스크롤하는 만큼만
-   움직이고 스스로 반복하지 않는다. 움직임 줄이기를 고른 사람과 스크롤 타임라인이 없는 브라우저에서는 처음부터 칸에 들어가 있다. */
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    [data-landing-drop] {
-      animation: landing-drop linear both;
-      animation-timeline: view();
-      animation-range: entry 60% cover 45%;
-    }
+   움직이고 스스로 반복하지 않는다. 스크롤 타임라인이 없는 브라우저에서는 처음부터 칸에 들어가 있다. */
+@supports (animation-timeline: view()) {
+  [data-landing-drop] {
+    animation: landing-drop linear both;
+    animation-timeline: view();
+    animation-range: entry 60% cover 45%;
   }
 }
 

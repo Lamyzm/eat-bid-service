@@ -45,7 +45,6 @@ export function PageStateArt({
 
   useEffect(() => {
     if (files === undefined) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const preload = new window.Image();
     const ready = () => setAnimatedReady(true);
     preload.addEventListener('load', ready, { once: true });
