@@ -82,8 +82,8 @@ eatbid-prod`로 진행한다. VM에 직접 ssh는 `ssh -p 2222 -i ~/.ssh/eatbid-
   `Resize-VHD -SizeBytes <DiskBytes>`로 먼저 키우고 `New-EatbidVm.ps1`을 실행한다. 이미 있는 디스크는 재사용만 하고
   키우지 않는다.
 - 부트스트랩은 새 호스트에서 돌렸다. 호스트에 kubectl(`winget install Kubernetes.kubectl`)을 깔고, 옛 운영
-  context와 새 클러스터 context(서버 주소는 VM IP)를 함께 담은 kubeconfig를 둔다. 수동 Secret을 옛 클러스터에서
-  복사하기 때문이다. 이전 기간에는 새 클러스터를 `eatbid-next`로 부르고, cutover 뒤 `eatbid-prod`로 바꾼다.
+  context와 새 클러스터 context(서버 주소는 VM IP)를 함께 담은 kubeconfig를 둔다. 데이터를 옛 클러스터에서
+  옮기기 때문이다(Secret은 더 복사하지 않는다, ADR 0083). 이전 기간에는 새 클러스터를 `eatbid-next`로 부르고, cutover 뒤 `eatbid-prod`로 바꾼다.
 - 운영 호스트에서 Docker Desktop의 자동 시작(`HKCU\...\Run`의 `Docker Desktop`)을 지운다. VM에 줄 메모리를 차지한다.
 
 Windows 기본 OpenSSH 서버가 구버전이라 동작하지 않는 기기가 있었다(2026-09-10 운영 PC). 그 경우
@@ -93,21 +93,30 @@ winget의 최신 OpenSSH나 다른 sshd를 쓰고 기본 기능은 다시 켜지
 ## 3. 부트스트랩
 
 ```powershell
-.\infra\vm\Bootstrap-EatbidCluster.ps1 -RepoRoot (Get-Location).Path
+infisical login
+pwsh -File .\infra\vm\Bootstrap-EatbidCluster.ps1 -RepoRoot (Get-Location).Path -TargetContext <새 context>
 kubectl --context <새 context> get application -n argocd
 ```
 
-Argo CD `v3.5.1`을 upstream manifest로 설치하고, Argo가 스스로 만들 수 없는 수동 Secret 다섯
-(`argocd/repo-eatbid`, `ghcr-pull`, `eatbid-infisical-operator`, `cloudflared-creds`, `eatbid-auth`)을
-옛 클러스터에서 복사한 뒤 `infra/platform`(argo-workflows·infisical-secrets-operator·openobserve·fluent-bit·grafana)과
-`infra/argocd`의 Application을 적용한다.
-나머지는 Argo CD가 `deploy/prod`의 `infra/envs/prod`로 세운다. 이유는 스크립트 머리말에 있다.
+사람이 클러스터에 넣는 Secret은 operator 열쇠 `eatbid-infisical-operator` 하나다(ADR 0083). 스크립트가 실행하는
+사람의 Infisical 로그인으로 `prod:/platform/kubernetes`의 `INFISICAL_CLIENT_ID/SECRET`을 읽어 만든다. 옛 클러스터는
+필요 없다. 나머지 Secret(이미지 pull·터널·로그인 자격 포함)은 operator가 InfisicalSecret 선언으로 만든다.
+dev 클러스터는 `-Environment dev`로 돌리며 `dev:/platform/kubernetes`의 dev 전용 열쇠를 쓴다.
 
-옛 클러스터가 없을 때(재해 복구)는 `-FromInfisical`로 Infisical `prod:/platform/kubernetes`의 복구 사본에서
-다시 만든다. 사본은 `Export-EatbidManualSecrets.ps1`이 올리며 2026-09-10 이전에는 이 경로에
-`INFISICAL_CLIENT_ID/SECRET` 둘만 있었다(EAT-127). 사본 형식은 `K8S_SECRET_<NS>_<NAME>` = 정리된 Secret
-manifest JSON의 base64이고, `eatbid-infisical-operator`는 두 identity 값으로 조립한다. Secret 값을 회전하면
-Export를 다시 돌린다.
+빈 클러스터 순서는 스크립트가 소유한다. 이유는 스크립트 머리말에 있고, 순서마다 2026-09·10에 실제로 멈춘 사례가 있다.
+
+1. Argo CD `v3.5.1` 설치
+2. operator 열쇠
+3. `infra/platform` Application 적용, operator·Argo Workflows 첫 sync, operator Healthy 대기
+4. 환경 overlay에서 렌더한 InfisicalSecret 적용과 **만들어질 Secret 전부의 생성 대기**. Argo는 InfisicalSecret이
+   Secret을 다 만들었는지 모르므로 이 대기가 없으면 migration Job이 `ghcr-pull`·migrator Secret보다 먼저 뜬다.
+   대기가 실패하면 `kubectl -n eatbid describe infisicalsecret <이름>`의 조건에 원인(경로·키 누락, 권한)이 있다.
+5. 관측 Application 첫 sync
+6. postgres만 먼저 적용하고 Ready 대기
+7. `infra/argocd`의 Application을 자동 sync 없이 적용. 나머지는 Argo CD가 `deploy/prod`의 `infra/envs/prod`로 세운다.
+
+옛 `argocd/repo-eatbid`·`K8S_SECRET_*` 복구 사본·`Export-EatbidManualSecrets.ps1`은 없앴다. 저장소가 public이라
+Argo CD에 자격이 필요 없고, 다른 Secret은 Infisical 원본에서 operator가 다시 만든다.
 
 postgres는 Infisical `prod:/runtime/postgres`(`POSTGRES_USER`·`POSTGRES_PASSWORD`·`POSTGRES_DB=eatbid`)가
 있어야 뜬다. 운영자 identity는 읽기 전용이라 이 폴더는 사용자가 만든다. 값은 옛 클러스터와 같은

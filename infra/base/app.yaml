@@ -99,8 +99,7 @@ spec:
           imagePullPolicy: IfNotPresent
           env:
             - { name: DATABASE_URL, value: "postgres://eatbid:eatbid@postgres:5432/eatbid" }
-            # Better Auth — Secret eatbid-auth 에 리더가 실값 주입
-            # kubectl -n eatbid create secret generic eatbid-auth             #   --from-literal=BETTER_AUTH_SECRET=... --from-literal=GOOGLE_CLIENT_ID=...             #   --from-literal=GOOGLE_CLIENT_SECRET=...
+            # Better Auth — Secret eatbid-auth는 InfisicalSecret이 `/runtime/auth`에서 만든다(secrets.yaml, ADR 0083).
             # ⚠ optional: true 를 뗐다. 그게 조용한 실패였다 —
             #   Secret 이 없으면 파드가 **정상적으로 뜨고 인증만 조용히 망가진다.**
             #   `?? 기본값`·`|| true` 와 같은 모양이다. 특히 새 기계 부트스트랩에서

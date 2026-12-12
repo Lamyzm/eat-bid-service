@@ -692,8 +692,9 @@ main 병합
 - promote는 `git push origin HEAD:main` normal push다. tag 발행 뒤 `main`이 움직였다면 preflight 비교나
   non-fast-forward에서 멈추고, promote commit 자체는 tag가 아니므로 다시 빌드를 시작하지 않는다.
 - 비밀값은 Infisical이 소유하고 클러스터는 사본을 받는다. `infra/base/secrets.yaml`의 InfisicalSecret이
-  경로와 Secret 이름만 선언하며 값은 저장소에 들어가지 않는다. operator 자신의 universal auth 자격증명만
-  클러스터에 수동으로 두고 같은 값을 `prod:/platform/kubernetes`에 복구용으로 보관한다.
+  경로와 Secret 이름만 선언하며 값은 저장소에 들어가지 않는다. 워크로드가 참조하는 Secret은 전부 이 선언이
+  만들고(이미지 pull·터널·로그인 자격 포함), 사람이 넣는 것은 operator 자신의 universal auth 자격증명
+  하나다. 그 값의 권위는 `<env>:/platform/kubernetes`이며 빈 클러스터 순서는 부트스트랩 스크립트가 소유한다(ADR 0083).
 - repository manifest 변경과 live cluster apply는 서로 다른 단계다. `infra/argocd/prod.application.yaml`을
   커밋해도 클러스터의 Application은 그대로이며, 실제 전환은 별도 승인 뒤 `kubectl apply`로 이뤄진다.
   절차는 [main-authority-cutover.md](../operations/main-authority-cutover.md)를 따른다.
@@ -756,8 +757,8 @@ GitHub Release에 붙이고, 스토어 비밀값이 있으면 `wxt submit`으로
 ## 7. 보안
 
 - 현재 비밀값·버전·접근권한·회전 상태는 Infisical만 권위가 된다. Git에는 값이 아닌 key 계약과
-  `SecretStore`/`ExternalSecret` 참조만 둔다. Kubernetes 전달은 ADR 0022의 Kubernetes Auth와
-  External Secrets Operator 경계를 따른다.
+  `InfisicalSecret` 선언만 둔다. Kubernetes 전달기는 Infisical Kubernetes Operator 하나이며 두 번째
+  Secret writer(ESO·Sealed Secrets·SOPS·사람의 kubectl)를 두지 않는다(ADR 0083, ADR 0022의 전달기 결정 대체).
 - source credential, R2 credential, DB role별 credential을 분리하고 최소 권한을 적용한다.
 - workflow service account는 필요한 Workflow/Secret/DB/R2 권한만 가진다.
 - API는 workspace와 supplier 소유권을 모든 command/query에서 검증한다.
@@ -916,7 +917,8 @@ namespace의 Deployment·Pod·PVC 읽기(get·list)를 더했다(`infra/base/wor
 - Python `uv`, Pydantic, Ruff, Pyright, pytest
 - 구조화 로그, `pg_trgm`, Infisical 로컬 주입 계약, run/correlation ID
 - OpenTelemetry 계측과 W3C trace context, 기대 기반 알림(§8.2·§8.3)
-- Kubernetes Auth + External Secrets Operator는 실제 workload 전환 issue에서 도입
+- Infisical Kubernetes Operator(InfisicalSecret)로 클러스터 Secret 전달(ADR 0083). Kubernetes Auth는 클러스터 API가
+  Infisical에서 닿을 때 재검토
 
 측정 후 도입:
 
