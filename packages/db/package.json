@@ -31,7 +31,7 @@
     "postgres": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "^26.4.0",
+    "@types/node": "^26.6.11",
     "auth": "1.7.7",
     "better-auth": "1.7.7",
     "drizzle-kit": "catalog:",
