@@ -25,6 +25,7 @@ from .cluster_explanations import (
     NODE_NOT_READY_EXPLANATION,
     cron_explanation,
     stuck_lock_explanation,
+    submitted_run_explanation,
 )
 from .expectations import Violation
 from .explanation import check_failed_explanation
@@ -32,8 +33,9 @@ from .stuck_locks import find_stuck_locks
 
 __all__ = [
     "APPLICATION_RUNBOOK",
-    "CRON_FAILURE_WINDOW",
     "CRON_RUNBOOK",
+    "CRON_WORKFLOWS_PATH",
+    "FAILED_RUN_GRACE",
     "NODE_RUNBOOK",
     "ResourceLister",
     "evaluate_cluster",
@@ -41,6 +43,7 @@ __all__ = [
     "judge_cron_workflows",
     "judge_nodes",
     "judge_stuck_locks",
+    "last_scheduled_times",
 ]
 
 NODE_RUNBOOK = "docs/operations/k3s-hyperv-vm.md"
@@ -57,12 +60,13 @@ WORKFLOWS_PATH = "/apis/argoproj.io/v1alpha1/namespaces/eatbid/workflows"
 
 CRON_LABEL = "workflows.argoproj.io/cron-workflow"
 
-# 실패한 회차가 이 시간 안에 만들어졌을 때만 위반으로 본다. 임의의 여유가 아니라 보존 정책이 강제하는
-# 값이다: 성공은 1시간, 실패는 24시간 남는다(ttlStrategy). 그래서 "남아 있는 것 중 가장 최근이 실패"는
-# 시간이 지나면 반드시 참이 된다 — 뒤따른 성공들이 먼저 지워지기 때문이다. 실제로 2026-09-14 21시에
-# poll-open은 05:50 실패 하나만 남아 있었고 그 뒤 성공 수십 회차는 이미 GC됐다.
-# 두 시간이면 매시 cron의 마지막 회차를 놓치지 않으면서 그 편향에 걸리지 않는다.
-CRON_FAILURE_WINDOW = timedelta(hours=2)
+CRON_WORKFLOWS_PATH = "/apis/argoproj.io/v1alpha1/namespaces/eatbid/cronworkflows"
+
+# 회복한 실패도 끝난 뒤 이만큼은 위반으로 낸다. 감시는 15분마다 돌므로 세 번 볼 기회다. 이 여유가 없으면 실패 뒤
+# 다음 감시 전에 성공이 오는 회차(10분 주기 lock-release)는 한 번도 알림에 닿지 못한다(#538). 45분은 critical
+# 재알림 간격(1시간)보다 짧아야 한다 — 길면 이미 회복한 poll-open 실패가 "아직 열림"으로 다시 울린다.
+# 감시가 45분 넘게 돌지 못하면 그 사이 회복한 실패는 놓칠 수 있다. 그 공백은 바깥 심장박동이 알린다(heartbeat.py).
+FAILED_RUN_GRACE = timedelta(minutes=45)
 
 _FAILED_PHASES: frozenset[str] = frozenset({"Failed", "Error"})
 
@@ -90,54 +94,155 @@ def _created_at(resource: Mapping[str, Any]) -> datetime | None:
     return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
 
 
+def _instant(raw: object) -> datetime | None:
+    if not isinstance(raw, str) or not raw:
+        return None
+    try:
+        moment = datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
+
+
+def _phase(resource: Mapping[str, Any]) -> str:
+    status = resource.get("status")
+    return str(status.get("phase") or "") if isinstance(status, Mapping) else ""
+
+
+def _finished_at(resource: Mapping[str, Any]) -> datetime | None:
+    status = resource.get("status")
+    finished = (
+        _instant(status.get("finishedAt")) if isinstance(status, Mapping) else None
+    )
+    return finished or _created_at(resource)
+
+
+def _cron_of(resource: Mapping[str, Any]) -> str | None:
+    labels = _metadata(resource).get("labels")
+    cron = labels.get(CRON_LABEL) if isinstance(labels, Mapping) else None
+    return cron if isinstance(cron, str) and cron else None
+
+
+def last_scheduled_times(
+    cron_workflows: Sequence[Mapping[str, Any]],
+) -> dict[str, datetime]:
+    """CronWorkflow마다 마지막으로 회차를 만든 시각(`status.lastScheduledTime`)."""
+    times: dict[str, datetime] = {}
+    for cron_workflow in cron_workflows:
+        status = cron_workflow.get("status")
+        moment = (
+            _instant(status.get("lastScheduledTime"))
+            if isinstance(status, Mapping)
+            else None
+        )
+        if moment is not None:
+            times[_name(cron_workflow)] = moment
+    return times
+
+
+def _recovered(
+    failed: Mapping[str, Any],
+    runs: Sequence[Mapping[str, Any]],
+    last_scheduled: datetime | None,
+) -> bool:
+    """실패한 cron 회차 뒤에 같은 cron의 더 새 회차가 있고 그것이 실패가 아니면 회복이다.
+
+    왜 CronWorkflow의 마지막 예약 시각까지 보는가: 성공 회차는 1시간, 실패는 24시간 남는다(ttlStrategy). 뒤따른
+    성공이 먼저 지워지면 남은 객체만으로는 실패가 "가장 최근"처럼 보인다 — 2026-09-14 21시에 poll-open이 05:50 실패
+    하나만 남은 꼴이었다. 마지막 예약이 남은 회차보다 새로우면 그 회차는 이미 지워진 것이고, 실패는 24시간 남으므로
+    지워졌다는 것은 실패가 아니었다는 뜻이다.
+    """
+    created = _created_at(failed)
+    if created is None:
+        return False
+    later = [run for run in runs if (_created_at(run) or created) > created]
+    newest = max(later, key=lambda run: _created_at(run) or created, default=None)
+    if newest is not None and _phase(newest) in _FAILED_PHASES:
+        return False
+    newest_seen = _created_at(newest) if newest is not None else created
+    if (
+        last_scheduled is not None
+        and newest_seen is not None
+        and last_scheduled > newest_seen
+    ):
+        return True
+    return newest is not None
+
+
 def judge_cron_workflows(
     workflows: Sequence[Mapping[str, Any]],
     *,
     now: datetime,
+    last_scheduled: Mapping[str, datetime] | None = None,
 ) -> list[Violation]:
-    """cron마다 가장 최근 회차 하나를 보고, 그것이 최근에 실패했으면 위반으로 돌려준다.
+    """Failed·Error로 끝난 회차를 하나씩 위반으로 돌려준다. 모든 실패가 적어도 한 번은 알림에 닿게 하는 것이 목적이다.
 
-    cron 라벨이 없는 Workflow는 보지 않는다. 사람이 직접 제출한 한 번짜리 실행이라 다음 회차라는 것이
-    없고, 실패했다면 제출한 사람이 그 자리에서 본다.
+    옛 판정은 cron마다 가장 최근 회차 하나만 봤다. 그래서 실패 뒤 다음 감시 전에 성공이 오면 실패가 한 번도 보이지
+    않았고, 손으로 제출한 회차는 아예 보지 않았다(#538). 지금은 회차마다 key가 다르고 다음 셋 중 하나면 위반이다.
 
-    회차가 하나도 안 남은 cron은 위반이 아니다. 성공이 TTL로 지워진 것과 한 번도 안 돈 것을 여기서는
-    구분할 수 없고, 구분할 수 없는 것을 위반이라 부르면 매일 울린다. 회차를 아예 건너뛰는 사고는
-    `capture-freshness` 기대가 DB 쪽에서 따로 본다.
+    - cron 회차가 아직 회복하지 않았다(_recovered). 회복하면 닫히고 해소 알림이 나간다.
+    - cron 회차가 회복했어도 끝난 지 `FAILED_RUN_GRACE`가 지나지 않았다. 감시 사이에 묻히지 않게 하는 여유다.
+    - cron이 아닌 회차(사람·에이전트가 제출한 재처리·백필·닫기)다. 다음 회차라는 것이 없으므로 회차 객체가 남아 있는
+      동안(지우거나 실패 보존 24시간이 지날 때까지) 열려 있다. 제출한 쪽이 그 자리에서 본다는 가정은 에이전트가
+      제출하고 떠나는 지금은 맞지 않는다.
+
+    critical은 회복하지 않은 실시간 수집(poll-open) 회차뿐이다(ADR 0054 결정 1).
     """
-    latest: dict[str, Mapping[str, Any]] = {}
+    scheduled = last_scheduled or {}
+    by_cron: dict[str, list[Mapping[str, Any]]] = {}
     for workflow in workflows:
-        labels = _metadata(workflow).get("labels")
-        cron = labels.get(CRON_LABEL) if isinstance(labels, Mapping) else None
-        if not isinstance(cron, str) or not cron:
-            continue
-        created = _created_at(workflow)
-        if created is None:
-            continue
-        current = latest.get(cron)
-        if current is None or created > (_created_at(current) or created):
-            latest[cron] = workflow
+        cron = _cron_of(workflow)
+        if cron is not None:
+            by_cron.setdefault(cron, []).append(workflow)
 
     violations: list[Violation] = []
-    for cron, workflow in sorted(latest.items()):
-        status = workflow.get("status")
-        phase = str(status.get("phase") or "") if isinstance(status, Mapping) else ""
+    for workflow in sorted(workflows, key=_name):
+        phase = _phase(workflow)
         if phase not in _FAILED_PHASES:
             continue
-        created = _created_at(workflow)
-        if created is None or now - created >= CRON_FAILURE_WINDOW:
+        status = workflow.get("status")
+        message = (
+            str(status.get("message") or "") if isinstance(status, Mapping) else ""
+        )
+        name = _name(workflow)
+        cron = _cron_of(workflow)
+        if cron is None:
+            template = workflow.get("spec")
+            reference = (
+                template.get("workflowTemplateRef")
+                if isinstance(template, Mapping)
+                else None
+            )
+            origin = (
+                str(reference.get("name"))
+                if isinstance(reference, Mapping) and reference.get("name")
+                else "unknown"
+            )
+            violations.append(
+                Violation(
+                    key=f"workflow-failed:{name}",
+                    title="손으로 제출한 회차가 끝까지 갔다",
+                    runbook=CRON_RUNBOOK,
+                    detail=f"회차={name}, 템플릿={origin}, 상태={phase}, 사유={message or 'unknown'}",
+                    explanation=submitted_run_explanation(name),
+                )
+            )
             continue
-        message = ""
-        if isinstance(status, Mapping):
-            message = str(status.get("message") or "")
-        # 실시간 수집 회차만 critical이다. 전진·백업·감시 회차의 실패는 다음 회차나 다른 기대가 받고,
-        # poll-open이 멈추면 오늘의 공고가 화면에 없다(ADR 0054 결정 1).
-        severity = "critical" if cron == LIVE_CRON else "normal"
+        recovered = _recovered(workflow, by_cron[cron], scheduled.get(cron))
+        finished = _finished_at(workflow)
+        recent = finished is not None and now - finished < FAILED_RUN_GRACE
+        if recovered and not recent:
+            continue
+        severity = "critical" if cron == LIVE_CRON and not recovered else "normal"
         violations.append(
             Violation(
-                key=f"cron-workflow:{cron}",
-                title=f"{cron}의 최근 회차가 끝까지 갔다",
+                key=f"cron-workflow:{cron}:{name}",
+                title=f"{cron}의 회차가 끝까지 갔다",
                 runbook=CRON_RUNBOOK,
-                detail=f"회차={_name(workflow)}, 상태={phase}, 사유={message or 'unknown'}",
+                detail=(
+                    f"회차={name}, 상태={phase}, 사유={message or 'unknown'}, "
+                    f"뒤_회차={'회복' if recovered else '아직 회복 안 함'}"
+                ),
                 severity=severity,
                 explanation=cron_explanation(cron, severity),
             )
@@ -272,7 +377,7 @@ def judge_stuck_locks(
         locks = ", ".join(sorted({item.lock.rsplit("/", 1)[-1] for item in items}))
         since = first.since.isoformat() if first.since is not None else "unknown"
         remedy = (
-            f"kubectl -n eatbid patch wf {workflow} --type merge -p '{{\"spec\":{{\"shutdown\":\"Terminate\"}}}}'"
+            f'kubectl -n eatbid patch wf {workflow} --type merge -p \'{{"spec":{{"shutdown":"Terminate"}}}}\''
             if first.releasable
             else f"kubectl -n eatbid delete wf {workflow} 뒤 workflow-controller rollout restart(runbook §4.4)"
         )
@@ -283,7 +388,9 @@ def judge_stuck_locks(
                 runbook=CRON_RUNBOOK,
                 detail=f"회차={workflow}, 자물쇠={locks}, 보유 단계 상태={first.holder_phase}, 그때부터={since}, 푸는 법={remedy}",
                 severity="critical",
-                explanation=stuck_lock_explanation(first.cron or workflow, locks, releasable=first.releasable),
+                explanation=stuck_lock_explanation(
+                    first.cron or workflow, locks, releasable=first.releasable
+                ),
             )
         )
     return violations
@@ -311,9 +418,15 @@ def evaluate_cluster(
         (
             WORKFLOWS_PATH,
             "cron-workflow",
-            "cron의 최근 회차가 끝까지 갔다",
+            "cron·제출 회차가 끝까지 갔다",
             CRON_RUNBOOK,
-            lambda items: judge_cron_workflows(items, now=moment),
+            lambda items: judge_cron_workflows(
+                items,
+                now=moment,
+                last_scheduled=last_scheduled_times(
+                    list_resources(CRON_WORKFLOWS_PATH)
+                ),
+            ),
         ),
         (
             WORKFLOWS_PATH,
@@ -323,8 +436,11 @@ def evaluate_cluster(
             lambda items: judge_stuck_locks(items, now=moment),
         ),
     ):
+        # 판정 안에서 더 읽는 것(cron 회차의 CronWorkflow 예약 시각)도 같은 try 안에 둔다. 그 조회가 막혔는데
+        # 판정을 그대로 돌리면 지워진 성공을 모르는 채 오래된 실패를 "회복 안 함"으로 다시 연다.
         try:
             items = list_resources(path)
+            found = judge(items)
         except Exception as error:  # noqa: BLE001 - 어떤 실패든 사람에게 알린다
             violations.append(
                 Violation(
@@ -336,5 +452,5 @@ def evaluate_cluster(
                 )
             )
             continue
-        violations.extend(judge(items))
+        violations.extend(found)
     return violations
