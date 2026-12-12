@@ -57,7 +57,7 @@ function SelectPageHead() {
   const picked = items.filter((customer) => selected.has(customer.workspaceId)).length;
   return (
     <Checkbox
-      aria-label='이 쪽 고객 모두 고르기'
+      aria-label='이 페이지 고객 모두 고르기'
       checked={items.length > 0 && picked === items.length}
       indeterminate={picked > 0 && picked < items.length}
       onCheckedChange={(checked) => onSelectPage(checked)}
