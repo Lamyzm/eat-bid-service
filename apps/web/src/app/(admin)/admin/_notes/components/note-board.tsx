@@ -18,7 +18,7 @@ import { stateActionLabel } from '@/shared/lib/state-action';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 
-import { useNotes, type NotesState } from '../hooks/use-notes';
+import { useNotes } from '../hooks/use-notes';
 import { followUpStanding } from '../utils/follow-up';
 import { retractedText } from '../utils/present-note';
 import { NoteForm } from './note-form';
@@ -45,6 +45,45 @@ export function NoteBoard({ target, followUpClosed = false }: NoteBoardProps) {
   const [all, setAll] = useState(false);
   const [showRetracted, setShowRetracted] = useState(false);
 
+  switch (read.kind) {
+    case 'reading':
+      return (
+        <NoteBoardFrame>
+          <div className='grid gap-2 px-3.5 pb-4'>
+            <Skeleton className='h-10 w-64' />
+            <Skeleton className='h-16 w-full' />
+          </div>
+        </NoteBoardFrame>
+      );
+    case 'failed':
+      return (
+        <NoteBoardFrame>
+          <p role='alert' className='flex items-center gap-2 px-3.5 pb-4 text-label text-ink-3'>
+            {readFailure.title}
+            <Button variant='outline' size='sm' onClick={read.retry}>
+              {RETRY_LABEL}
+            </Button>
+          </p>
+        </NoteBoardFrame>
+      );
+    case 'ready':
+      return (
+        <NoteBoardFrame>
+          <ReadyBoard
+            target={target}
+            followUpClosed={followUpClosed}
+            board={read.board}
+            all={all}
+            onAll={() => setAll(true)}
+            showRetracted={showRetracted}
+            onToggleRetracted={() => setShowRetracted((shown) => !shown)}
+          />
+        </NoteBoardFrame>
+      );
+  }
+}
+
+function NoteBoardFrame({ children }: { readonly children: React.ReactNode }) {
   return (
     <section aria-labelledby={HEADING_ID} className='rounded-panel bg-panel'>
       <h2
@@ -54,50 +93,9 @@ export function NoteBoard({ target, followUpClosed = false }: NoteBoardProps) {
       >
         연락 기록
       </h2>
-      <NoteBoardBody read={read}>
-        {(board) => (
-          <ReadyBoard
-            target={target}
-            followUpClosed={followUpClosed}
-            board={board}
-            all={all}
-            onAll={() => setAll(true)}
-            showRetracted={showRetracted}
-            onToggleRetracted={() => setShowRetracted((shown) => !shown)}
-          />
-        )}
-      </NoteBoardBody>
+      {children}
     </section>
   );
-}
-
-function NoteBoardBody({
-  read,
-  children
-}: {
-  readonly read: NotesState;
-  readonly children: (board: OperatorNoteBoardV1Response) => React.ReactNode;
-}) {
-  switch (read.kind) {
-    case 'reading':
-      return (
-        <div className='grid gap-2 px-3.5 pb-4'>
-          <Skeleton className='h-10 w-64' />
-          <Skeleton className='h-16 w-full' />
-        </div>
-      );
-    case 'failed':
-      return (
-        <p role='alert' className='flex items-center gap-2 px-3.5 pb-4 text-label text-ink-3'>
-          {readFailure.title}
-          <Button variant='outline' size='sm' onClick={read.retry}>
-            {RETRY_LABEL}
-          </Button>
-        </p>
-      );
-    case 'ready':
-      return children(read.board);
-  }
 }
 
 type ReadyBoardProps = {
