@@ -1,19 +1,28 @@
 /**
  * @module 책임: 토스트로 알리는 결과의 유일한 입구다. 토스트는 누른 자리가 이미 사라진 뒤에도 알려야 하는 결과(로그인 시작 실패·
- * 요청 실패)에만 쓰고, 복사됨·저장됨처럼 누른 자리에서 보이는 결과는 그 자리가 말한다(#240). `sonner`를 import하는 곳은 이
- * 파일과 토스트 틀(`sonner.tsx`) 둘뿐이며 architecture:check가 지킨다.
+ * 요청 실패)에만 쓰고, 복사됨·저장됨처럼 누른 자리에서 보이는 결과는 그 자리가 말한다(#240). 토스트가 뜨는 자리(`Toaster`)도 여기서
+ * 내보내 루트 layout이 공식 Toast 틀(`toast.tsx`)을 직접 부르지 않게 한다 — 그 틀과 관리자(`toast-manager.ts`)를 import하는 곳은
+ * 이 파일과 틀뿐이며 architecture:check(`toast-owner`)가 지킨다(#881).
  */
-import { toast } from 'sonner';
+import { toastTimeout } from '@/shared/lib/time-policy';
+import { toastManager } from '@/shared/ui/toast-manager';
+
+export { Toaster } from '@/shared/ui/toast';
 
 /**
- * 같은 `id`는 한 장으로 겹쳐 쌓이지 않는다. `description`은 상태 사전의 둘째 줄(할 일)이다 — 제목과 이어 붙여 한 문장으로 만들지 않고
- * 토스트의 둘째 줄로 둔다(state-words §1 결정 4 "무슨 일 + 할 일" 두 줄).
+ * 실패는 `priority: 'high'`로 띄워 낭독기가 하던 일을 끊고 바로 읽게 한다(알림 역할 `alert`). 같은 `id`는 한 장으로 겹쳐 쌓이지 않고
+ * 그 자리에서 고쳐 쓴다. `description`은 상태 사전의 둘째 줄(할 일)이다 — 제목과 이어 붙여 한 문장으로 만들지 않고 토스트의 둘째
+ * 줄로 둔다(state-words §1 결정 4 "무슨 일 + 할 일" 두 줄).
  */
 export function notifyFailure(
   message: string,
   options?: { readonly id?: string; readonly description?: string }
 ): void {
-  toast.error(message, {
+  toastManager.add({
+    title: message,
+    type: 'error',
+    priority: 'high',
+    timeout: toastTimeout.failure,
     ...(options?.id === undefined ? {} : { id: options.id }),
     ...(options?.description === undefined ? {} : { description: options.description })
   });

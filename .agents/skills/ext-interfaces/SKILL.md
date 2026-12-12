@@ -45,7 +45,7 @@ description: Jakub Krehel 의 interfaces 원문 고정본(외부 — jakubkrehel
 
 | # | 원문 | 판정 |
 | --- | --- | --- |
-| 1 | 움직임 줄이기를 따른다 — `better-ui` **Gate motion behind the reduced-motion preference**, `better-accessibility` **Honor prefers-reduced-motion** | **우리 따름 — 사장님 결정 2026-12-12, prefers-reduced-motion을 따르지 않는다.** OS 설정과 상관없이 누구에게나 같은 움직임을 보인다. `motion-safe:`·`motion-reduce:`·`prefers-reduced-motion` 분기는 `lint:web-boundaries`의 `reduced-motion-branch`가 막는다(#863). 원문을 근거로 움직임 줄이기 분기를 지적하지 않는다. 단 스스로 계속 갱신되거나 5초 넘게 움직이는 화면에는 멈춤 수단을 두는 원칙(WCAG 2.2.2 Pause, Stop, Hide)은 이 판정과 별개로 지킨다. 읽는 동안만 도는 뼈대·처리 중 표시는 2.2.2가 정한 '활동의 필수 일부'라 멈춤 수단을 두지 않는다. 라이브러리 안의 분기(sonner 토스트 css)는 덮어쓰지 않는다 |
+| 1 | 움직임 줄이기를 따른다 — `better-ui` **Gate motion behind the reduced-motion preference**, `better-accessibility` **Honor prefers-reduced-motion** | **우리 따름 — 사장님 결정 2026-12-12, prefers-reduced-motion을 따르지 않는다.** OS 설정과 상관없이 누구에게나 같은 움직임을 보인다. `motion-safe:`·`motion-reduce:`·`prefers-reduced-motion` 분기는 `lint:web-boundaries`의 `reduced-motion-branch`가 막는다(#863). 원문을 근거로 움직임 줄이기 분기를 지적하지 않는다. 단 스스로 계속 갱신되거나 5초 넘게 움직이는 화면에는 멈춤 수단을 두는 원칙(WCAG 2.2.2 Pause, Stop, Hide)은 이 판정과 별개로 지킨다. 읽는 동안만 도는 뼈대·처리 중 표시는 2.2.2가 정한 '활동의 필수 일부'라 멈춤 수단을 두지 않는다. 라이브러리 안의 분기(Base UI 같은 라이브러리 css)는 덮어쓰지 않는다 |
 | 2 | 누름은 scale `0.96`, 150ms ease-out — `better-ui` **Press scales to 0.96** | **판정 대기** — 공용 단추를 손볼 때 시안으로 정한다 |
 | 3 | 잦은 동작은 즉시, 드문 나타남만 300ms·blur·차례 — `better-ui` **High-frequency interactions respond instantly** | **원문 따름** — 목록·필터처럼 하루 여러 번 쓰는 곳은 움직임 없이 |
 | 4 | `better-writing` — 영어 화면 글 꼴("you" 화법, 대소문자, ICU 복수형) | **우리 따름** — 화면 글은 한국어이고 [`docs/product/ui-words.md`](../../../docs/product/ui-words.md)가 대상의 이름과 문장 근거 표를 정한다. 언어와 상관없는 원칙만 아래 표에서 따른다 |

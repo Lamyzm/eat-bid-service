@@ -1,5 +1,5 @@
 /**
- * @module 책임: Web의 시간 값(쿼리 신선도·재시도 대기·요청 예산·RSC 캐시 무효화 유예)을 한 곳에서 소유한다. 다른 파일에
+ * @module 책임: Web의 시간 값(쿼리 신선도·재시도 대기·요청 예산·토스트 머무는 시간·RSC 캐시 무효화 유예)을 한 곳에서 소유한다. 다른 파일에
  * 시간 숫자를 적는 것은 `time-literal` 검사가 막는다(#570). 층 순서(DB < API < 바깥)는 서버 값이 바뀌는 #571 뒤에 시험으로 고정한다.
  */
 import type { ElapsedMilliseconds } from '@eatbid/domain';
@@ -64,6 +64,14 @@ export const requestBudget = Object.freeze({
    * 아직 어느 화면도 읽지 않아 이 예산이 실제 포기 시각이다. 둘을 잇는 일은 #570 장부 후속에 있다.
    */
   browser: elapsedSeconds(12)
+});
+
+/**
+ * 토스트가 스스로 닫히기까지. 실패 문장 두 줄을 읽고 넘길 만큼이며 sonner 시절 기본값과 같다(#881). 토스트 위에 마우스나 초점이
+ * 있으면 Base UI가 시간을 멈춘다.
+ */
+export const toastTimeout = Object.freeze({
+  failure: elapsedSeconds(4)
 });
 
 /**

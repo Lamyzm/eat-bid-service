@@ -147,11 +147,13 @@ test("토스트와 숫자 표기는 주인 파일 밖에서 쓰면 잡는다", (
   withTree(
     {
       [THEME]: themeFile,
-      "apps/web/src/shared/ui/notify.ts": "import { toast } from 'sonner';\nvoid toast;\n",
+      "apps/web/src/shared/ui/notify.ts": "import { toast } from '@/shared/ui/toast';\nvoid toast;\n",
       "apps/web/src/shared/lib/number-format.ts": "export const f = (n: number) => n.toLocaleString('ko-KR');\n",
       "apps/web/src/capabilities/x/components/hub.tsx": "import { toast } from 'sonner';\nvoid toast;\n",
       "apps/web/src/shared/ui/toast.tsx": "import { Toast } from '@base-ui/react/toast';\nvoid Toast;\n",
+      "apps/web/src/shared/ui/sonner.tsx": "import { Toaster } from 'sonner';\nvoid Toaster;\n",
       "apps/web/src/capabilities/x/components/official.tsx": "import { Toaster } from '@/shared/ui/toast';\nvoid Toaster;\n",
+      "apps/web/src/capabilities/x/components/manager.tsx": "import { toastManager } from '@/shared/ui/toast-manager';\nvoid toastManager;\n",
       "apps/web/src/capabilities/x/components/primitive.tsx": "import { Toast } from '@base-ui/react/toast';\nvoid Toast;\n",
       "apps/web/src/capabilities/x/components/root.tsx": "import { Toast } from '@base-ui/react';\nvoid Toast;\n",
       "apps/web/src/capabilities/x/components/dialog.tsx": "import { Dialog } from '@base-ui/react/dialog';\nvoid Dialog;\n",
@@ -163,9 +165,11 @@ test("토스트와 숫자 표기는 주인 파일 밖에서 쓰면 잡는다", (
       assert.deepEqual(findings.map((item) => `${item.rule} ${item.path}`).sort(), [
         `${DESIGN_TOKEN_RULES.NUMBER_FORMAT_OWNER} apps/web/src/entities/y/utils/count.ts`,
         `${DESIGN_TOKEN_RULES.TOAST_OWNER} apps/web/src/capabilities/x/components/hub.tsx`,
+        `${DESIGN_TOKEN_RULES.TOAST_OWNER} apps/web/src/capabilities/x/components/manager.tsx`,
         `${DESIGN_TOKEN_RULES.TOAST_OWNER} apps/web/src/capabilities/x/components/official.tsx`,
         `${DESIGN_TOKEN_RULES.TOAST_OWNER} apps/web/src/capabilities/x/components/primitive.tsx`,
         `${DESIGN_TOKEN_RULES.TOAST_OWNER} apps/web/src/capabilities/x/components/root.tsx`,
+        `${DESIGN_TOKEN_RULES.TOAST_OWNER} apps/web/src/shared/ui/sonner.tsx`,
       ]);
     },
   );
