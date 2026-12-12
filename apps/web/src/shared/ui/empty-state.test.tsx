@@ -1,0 +1,73 @@
+import { describe, expect, mock, test } from 'bun:test';
+import { render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+/**
+ * 서버 화면 다시 받기는 Next 라우터 몫이다. 여기서는 단추가 그 길을 부르는지만 본다. bun의 `mock.module`은 되돌려지지 않아 같은
+ * 프로세스의 다른 시험에도 남는다 — 라우터를 Context로 주입하는 시험이 생기면 이 대역을 그 방식으로 바꾼다.
+ */
+const real = await import('next/navigation');
+let refreshed = 0;
+mock.module('next/navigation', () => ({
+  ...real,
+  useRouter: () => ({ refresh: () => (refreshed += 1) })
+}));
+
+const { EmptyState, ReadFailure } = await import('./empty-state');
+
+describe('빈 상태와 읽기 실패 덩이', () => {
+  test('빈 상태는 공식 Empty 조각 위에 제목·상태말·설명·행동을 그리고, 없는 줄은 자리도 만들지 않는다', () => {
+    const full = render(
+      <EmptyState
+        title='열린 경보가 없어요'
+        status='0건'
+        description='마지막 감시 3분 전'
+        action={<button type='button'>다시 보기</button>}
+      />
+    );
+    const block = full.getByRole('status');
+    expect(block.querySelector('[data-slot="empty-title"]')?.textContent).toBe(
+      '열린 경보가 없어요'
+    );
+    expect(block.querySelector('[data-slot="empty-description"]')?.textContent).toBe(
+      '마지막 감시 3분 전'
+    );
+    expect(block.querySelector('[data-slot="empty-content"]')?.textContent).toBe('다시 보기');
+    expect(block.textContent).toContain('0건');
+    // 공식 Empty의 가운데 정렬 꼴이 남으면 판 안 덩이의 글이 가운데로 간다(덮어쓰기가 빠졌을 때).
+    expect(block.className).not.toContain('text-center');
+    expect(block.className).not.toContain('items-center');
+    full.unmount();
+
+    const bare = render(<EmptyState title='감시 기록이 없어요' />);
+    const only = bare.getByRole('status');
+    expect(only.querySelector('[data-slot="empty-description"]')).toBeNull();
+    expect(only.querySelector('[data-slot="empty-content"]')).toBeNull();
+    expect(only.textContent).toBe('감시 기록이 없어요');
+  });
+
+  test('읽기 실패는 알림으로 읽히고, 다시 시도는 넘긴 다시 읽기를 부른 뒤 초점을 제목으로 돌린다', async () => {
+    const user = userEvent.setup();
+    let retried = 0;
+    const screen = render(<ReadFailure subject='넣을 지역' onRetry={() => (retried += 1)} />);
+    const alert = screen.getByRole('alert');
+    const title = alert.querySelector('[data-slot="empty-title"]');
+    expect(title?.textContent).toBe('넣을 지역을 불러오지 못했어요');
+
+    await user.click(screen.getByRole('button', { name: '다시 시도' }));
+
+    expect(retried).toBe(1);
+    expect(refreshed).toBe(0);
+    expect(document.activeElement).toBe(title);
+  });
+
+  test('다시 읽을 길을 넘기지 않으면 서버 화면을 다시 받는다', async () => {
+    const user = userEvent.setup();
+    refreshed = 0;
+    const screen = render(<ReadFailure subject='결과' size='page' />);
+
+    await user.click(screen.getByRole('button', { name: '다시 시도' }));
+
+    expect(refreshed).toBe(1);
+  });
+});

@@ -644,7 +644,7 @@ state로 표현하지 않는다.
 | 이동 | 메뉴를 누르면 그 화면의 틀과 뼈대(loading)가 바로 선다. 링크 옆 도는 표시는 두지 않는다(#366) — 틀은 미리 받아 한 시간 쓴다(`staleTimes.static`) | — |
 | 알림 | 누른 자리의 결과는 그 자리가 말하고, 사라지는 결과만 `notifyFailure`(토스트). 토스트는 창 아래 가운데에 뜬다 — 위 머리·보조 패널·운영 왼쪽 메뉴를 덮지 않는 자리(#569) | `sonner`·공식 Toast(`@/shared/ui/toast`·`@base-ui/react/toast`·`@base-ui/react` 루트) import는 `shared/ui/notify.ts`·`sonner.tsx`·`toast.tsx`뿐(`toast-owner`) |
 | 폼 | `@/shared/ui/form`의 `useAppForm`(TanStack Form, ADR 0023) — `form.FormFrame`·`form.SubmitButton`, 칸은 `field.TextField`·`field.TextareaField`(shadcn Field가 이름표·설명·오류·`aria-describedby`·`aria-invalid`를 잇는다). 검증은 계약 Zod를 쓰는 순수 판정 함수를 `validators.onSubmit`에 연결 | 날 `<form>`과 `@tanstack/react-form` import는 `shared/ui/form.tsx`뿐(`form-owner`, #868) |
-| 빈 상태·읽기 실패 | `EmptyState`·`ReadFailure` — 구역·화면 두 크기, "다시 시도" 뒤 초점 | — |
+| 빈 상태·읽기 실패 | `EmptyState`·`ReadFailure` — 공식 `Empty` 조각 위에 선 판 안 한 덩이(그림 없이 왼쪽 정렬, 그림은 전체 화면 `StatePage`만), 구역·화면 두 크기, "다시 시도" 뒤 초점(#880) | — |
 | 숫자 표기 | `shared/lib/number-format.ts`의 `groupDigits`·`formatCount`·`formatWon`·`formatPercent` | `toLocaleString`·`Intl.NumberFormat` 직접 호출 금지 |
 | 화면 글 | `docs/product/ui-words.md` | `pnpm copy:lint` — 금지 말 사전, 질문형 문구 금지 |
 
