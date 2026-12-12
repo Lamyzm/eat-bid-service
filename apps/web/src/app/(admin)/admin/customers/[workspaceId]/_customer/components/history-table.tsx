@@ -35,6 +35,20 @@ const FIRST_ROWS = 20;
 const readFailure = customerStateCopy('cell.read-failed', { subject: '사업장·지역 기록' });
 const RETRY_LABEL = stateActionLabel('cell.read-failed', 'retry');
 const HEAD = 'px-3 text-label font-medium text-ink-3';
+const WHAT = 'min-w-40 px-3 tabular-nums break-keep whitespace-normal';
+
+/** 숫자 사이 하이픈(날짜·사업자번호)에서 줄이 바뀌면 값 하나가 두 줄로 갈려 읽힌다. 접힌 무엇을 칸에서 그 토막만 한 줄로 묶는다(#885). */
+function WhatText({ text }: { readonly text: string }) {
+  return text.split(/(\S*\d-\d\S*)/).map((part, index) =>
+    index % 2 === 1 ? (
+      <span key={index} className='whitespace-nowrap'>
+        {part}
+      </span>
+    ) : (
+      part
+    )
+  );
+}
 
 type HistoryRow =
   | { readonly kind: 'pass'; readonly event: AccountPassEvent; readonly index: number }
@@ -151,7 +165,10 @@ export function HistoryTable({
                   <TableCell className='px-3'>
                     {row.event.actorPrincipalId === null ? '옮기기' : '운영자'}
                   </TableCell>
-                  <TableCell className='px-3 tabular-nums'>{eventText(row.event, today)}</TableCell>
+                  {/* 무엇을은 이력마다 길이가 달라 접을 수 있게 둔다. 접지 않으면 표 최소 폭이 왼쪽 칸(1366 폭에서 630px)을 넘어 가로로 밀린다(#885). */}
+                  <TableCell className={WHAT}>
+                    <WhatText text={eventText(row.event, today)} />
+                  </TableCell>
                   <TableCell className='px-3'>{eventReasonText(row.event)}</TableCell>
                   <TableCell className='px-3'>{row.event.payerName ?? '–'}</TableCell>
                   <TableCell className='max-w-64 truncate px-3 text-ink-3'>
@@ -159,7 +176,8 @@ export function HistoryTable({
                   </TableCell>
                   <TableCell className='px-3'>
                     {row.index === cancelEventIndex && cancelable !== null ? (
-                      <span className='inline-flex items-center gap-1.5'>
+                      // 취소와 그 기한을 위아래로 쌓아 칸 폭을 줄인다 — 나란히 두면 표가 왼쪽 칸보다 넓어진다(#885).
+                      <span className='inline-flex flex-col items-start'>
                         <LoadingButton
                           variant='ghost'
                           size='sm'
@@ -182,8 +200,8 @@ export function HistoryTable({
                     {momentText(row.change.occurredAt, today)}
                   </TableCell>
                   <TableCell className='px-3'>{changeActorText(row.change)}</TableCell>
-                  <TableCell className='px-3 tabular-nums'>
-                    {changeWhatText(row.change, areaNameOf)}
+                  <TableCell className={WHAT}>
+                    <WhatText text={changeWhatText(row.change, areaNameOf)} />
                   </TableCell>
                   <TableCell className='px-3'>–</TableCell>
                   <TableCell className='px-3'>–</TableCell>

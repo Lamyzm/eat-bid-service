@@ -66,7 +66,9 @@ export function CustomerScreen({ customer, board, contactPhone }: CustomerScreen
         </p>
       </div>
       <div className='grid gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]'>
-        <div className='grid min-w-0 content-start gap-4'>
+        {/* 열을 minmax(0,1fr) 하나로 못 박는다(grid-cols-1). 기본 auto 열은 가장 넓은 표의 최소 폭만큼 커져 판들이 이 고객 칸
+            밑으로 깔리고 이용권 판의 해지 단추가 가려졌다(#885). */}
+        <div className='grid min-w-0 grid-cols-1 content-start gap-4'>
           <PassBoard customer={customer} board={board} name={name} contactPhone={contactPhone} />
           <BusinessTable
             workspaceId={customer.workspaceId}

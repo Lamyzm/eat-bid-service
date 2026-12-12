@@ -18,7 +18,7 @@ export function CustomerScreenSkeleton() {
         <Skeleton className='h-5 w-96' />
       </div>
       <div className='grid gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]'>
-        <div className='grid content-start gap-4'>
+        <div className='grid min-w-0 grid-cols-1 content-start gap-4'>
           <Skeleton className='h-64 rounded-panel' />
           <Skeleton className='h-40 rounded-panel' />
         </div>
