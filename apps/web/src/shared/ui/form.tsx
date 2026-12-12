@@ -5,14 +5,7 @@
 'use client';
 
 import { createFormHook, createFormHookContexts } from '@tanstack/react-form';
-import {
-  createContext,
-  useContext,
-  useId,
-  useState,
-  type ComponentProps,
-  type ReactNode
-} from 'react';
+import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import {
@@ -63,19 +56,17 @@ export function useFieldWiring(description: boolean) {
 const INVALID_LABEL = 'group-data-[invalid=true]/field:text-destructive';
 
 /**
- * 제출이 막혔을 때 폼이 초점을 첫 틀린 칸으로 옮기는가다. 옮기면 낭독기는 그 칸의 설명(aria-describedby)으로 오류를 읽으므로, 오류 글까지
- * 알림(role=alert)으로 내면 같은 글을 두 번 듣고, 여러 알림이 초점 이동에 끊기기도 한다. 그래서 옮기는 폼은 오류 글을 알림으로 내지 않고
- * "초점 + 설명" 한 길로만 읽힌다. 옮기지 않는 폼만 알림으로 낸다.
+ * 오류 글은 알림(role=alert)으로 내지 않는다. 틀린 제출이면 폼이 초점을 첫 틀린 칸으로 옮기고 낭독기는 그 칸의 설명(aria-describedby)으로
+ * 오류를 읽는다. 오류 글까지 알림이면 같은 글을 두 번 듣고, 여러 알림이 초점 이동에 끊기기도 한다. 이미 초점이 있던 칸은 폼 틀의 알림 줄이 맡는다.
  */
-const MovesFocusContext = createContext(true);
+const NO_ALERT = { role: undefined };
 
 /**
  * 칸 하나의 오류 글이다. 화면이 칸을 직접 그릴 때(고름 칩)도 이 부품을 쓰고, 그 id를 칩 줄의 `describedBy`와 `invalid`에 이어야 폼이
  * 초점을 칩으로 옮겼을 때 오류가 읽힌다.
  */
 export function FormFieldError(props: ComponentProps<typeof FieldError>) {
-  const movesFocus = useContext(MovesFocusContext);
-  return <FieldError {...props} role={movesFocus ? undefined : 'alert'} />;
+  return <FieldError {...props} {...NO_ALERT} />;
 }
 
 interface FieldFrameProps {
@@ -206,11 +197,6 @@ function TextareaField({
 
 interface FormFrameProps extends Omit<ComponentProps<'form'>, 'onSubmit' | 'noValidate'> {
   /**
-   * 제출이 막히면 첫 틀린 글 칸으로 초점을 옮긴다. 오류 글이 칸 아래에 떠도 초점이 단추에 남으면 낭독기 사용자는 무엇을 고칠지 모른다.
-   * 고름 칩처럼 이름 있는 입력이 없는 칸만 틀리면 옮길 곳이 없어 그대로 둔다.
-   */
-  readonly focusInvalid?: boolean;
-  /**
    * 다른 저장이 진행 중이라 이 폼이 지금 제출되면 안 될 때다. 검증보다 먼저 막는다 — 검증이 먼저 돌면 아무것도 저장하지 않을 제출에
    * 오류 글과 초점 이동만 생긴다.
    */
@@ -219,50 +205,49 @@ interface FormFrameProps extends Omit<ComponentProps<'form'>, 'onSubmit' | 'noVa
 
 /**
  * 폼의 날 `<form>`이다. 브라우저 검증 말풍선 대신 우리 오류 글을 쓰므로 `noValidate`를 늘 켜고, 제출은 TanStack Form의
- * `handleSubmit`(검증 → onSubmit)만 탄다.
+ * `handleSubmit`(검증 → onSubmit)만 탄다. 제출이 막히면 첫 틀린 칸(칩 줄이면 고른 칩, 없으면 첫 칩)으로 초점을 옮긴다 — 오류 글이 칸 아래에
+ * 떠도 초점이 단추에 남으면 낭독기 사용자는 무엇을 고칠지 모른다.
  */
-function FormFrame({ focusInvalid = true, blocked = false, children, ...props }: FormFrameProps) {
+function FormFrame({ blocked = false, children, ...props }: FormFrameProps) {
   const form = useFormContext();
   const [announcement, setAnnouncement] = useState('');
   return (
-    <MovesFocusContext.Provider value={focusInvalid}>
-      <form
-        {...props}
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          if (blocked) return;
-          setAnnouncement('');
-          const element = event.currentTarget;
-          void form.handleSubmit().then(() => {
-            if (!focusInvalid || form.state.isValid) return;
-            // 오류 표시(aria-invalid)는 다음 그리기에서 붙으므로 한 frame 뒤에 찾는다.
-            requestAnimationFrame(() => {
-              const target = firstInvalid(element);
-              if (target === null) return;
-              if (target !== document.activeElement) {
-                target.focus();
-                return;
-              }
-              // 이미 그 칸에서 Enter를 눌렀다면 초점이 움직이지 않아 아무것도 다시 읽히지 않는다. 오류 글을 알림 줄로 한 번 읽힌다.
-              // 같은 글이 이어 와도 다시 읽히도록 비운 뒤 다음 frame에 채운다.
-              setAnnouncement('');
-              const text = describedText(target);
-              requestAnimationFrame(() => setAnnouncement(text));
-            });
+    <form
+      {...props}
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (blocked) return;
+        setAnnouncement('');
+        const element = event.currentTarget;
+        void form.handleSubmit().then(() => {
+          if (form.state.isValid) return;
+          // 오류 표시(aria-invalid)는 다음 그리기에서 붙으므로 한 frame 뒤에 찾는다.
+          requestAnimationFrame(() => {
+            const target = firstInvalid(element);
+            if (target === null) return;
+            if (target !== document.activeElement) {
+              target.focus();
+              return;
+            }
+            // 이미 그 칸에서 Enter를 눌렀다면 초점이 움직이지 않아 아무것도 다시 읽히지 않는다. 오류 글을 알림 줄로 한 번 읽힌다.
+            // 같은 글이 이어 와도 다시 읽히도록 비운 뒤 다음 frame에 채운다.
+            setAnnouncement('');
+            const text = describedText(target);
+            requestAnimationFrame(() => setAnnouncement(text));
           });
-        }}
-      >
-        {children}
-        {/* 읽을 글이 있을 때만 그린다. 글을 담고 새로 붙는 알림은 낭독기가 읽고, 늘 붙어 있는 빈 알림은 다른 알림과 섞인다. */}
-        {announcement === '' ? null : (
-          <p role='alert' className='sr-only'>
-            {announcement}
-          </p>
-        )}
-      </form>
-    </MovesFocusContext.Provider>
+        });
+      }}
+    >
+      {children}
+      {/* 읽을 글이 있을 때만 그린다. 글을 담고 새로 붙는 알림은 낭독기가 읽고, 늘 붙어 있는 빈 알림은 다른 알림과 섞인다. */}
+      {announcement === '' ? null : (
+        <p role='alert' className='sr-only'>
+          {announcement}
+        </p>
+      )}
+    </form>
   );
 }
 

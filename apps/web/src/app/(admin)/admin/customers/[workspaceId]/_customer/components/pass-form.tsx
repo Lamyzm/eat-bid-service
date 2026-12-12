@@ -112,7 +112,7 @@ export function PassForm({
 
   return (
     <form.AppForm>
-      <form.FormFrame aria-label={verb} className='grid gap-3.5'>
+      <form.FormFrame blocked={pending} aria-label={verb} className='grid gap-3.5'>
         <form.AppField name='term'>
           {(field) => {
             const term = field.state.value;

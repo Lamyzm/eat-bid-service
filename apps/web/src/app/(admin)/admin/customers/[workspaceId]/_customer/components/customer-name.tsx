@@ -84,7 +84,11 @@ export function CustomerName({ workspaceId, shown, operatorName }: CustomerNameP
 
   return (
     <form.AppForm>
-      <form.FormFrame aria-label='고객 이름 고치기' className='flex items-center gap-2'>
+      <form.FormFrame
+        blocked={rename.isPending}
+        aria-label='고객 이름 고치기'
+        className='flex items-center gap-2'
+      >
         <h1 id='customer-title' className='sr-only'>
           {shown}
         </h1>

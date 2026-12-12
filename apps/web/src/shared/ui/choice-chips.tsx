@@ -22,7 +22,10 @@ interface ChoiceChipsProps<Value extends string> {
   readonly value: Value | null;
   readonly onValueChange: (value: Value) => void;
   readonly disabled?: boolean;
-  /** 칩 줄이 틀렸을 때(폼 검증) 그 오류 글 id다. 폼이 초점을 칩으로 옮기면 이 글이 칩 줄의 설명으로 읽힌다. */
+  /**
+   * 칩 줄이 틀렸을 때(폼 검증) 그 오류 글 id다. 줄이 아니라 칩마다 잇는다 — 폼은 초점을 칩으로 옮기고, 줄의 설명은 낭독기마다 읽기도
+   * 건너뛰기도 해서다. 틀림 표시(`invalid`)는 폼이 첫 틀린 칸을 찾도록 줄에 둔다.
+   */
   readonly describedBy?: string;
   readonly invalid?: boolean;
   readonly className?: string;
@@ -45,7 +48,6 @@ export function ChoiceChips<Value extends string>({
   return (
     <RadioGroup<Value | null>
       aria-labelledby={labelledBy}
-      aria-describedby={describedBy}
       aria-invalid={invalid || undefined}
       value={value}
       onValueChange={(next) => {
@@ -58,6 +60,7 @@ export function ChoiceChips<Value extends string>({
         <Radio.Root
           key={choice.value}
           value={choice.value}
+          aria-describedby={describedBy}
           data-slot='choice-chip'
           className='pressable inline-flex h-10 items-center gap-1.5 rounded-control bg-press px-3.5 text-body text-ink-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:text-ink-3 data-checked:bg-brand-weak data-checked:font-bold data-checked:text-brand-strong'
         >

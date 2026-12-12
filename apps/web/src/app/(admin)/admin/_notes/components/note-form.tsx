@@ -96,7 +96,7 @@ export function NoteForm({ target, followUpClosed = false, standing, today }: No
 
   return (
     <form.AppForm>
-      {/* 내용 칸이 비면 그 칸으로 초점이 간다. 칩 칸(연락 방법·날)만 틀리면 옮길 입력이 없어 초점은 단추에 남는다. */}
+      {/* 틀린 제출이면 첫 틀린 칸으로 초점이 간다. 칩 칸(연락 방법·날)이면 고른 칩, 없으면 첫 칩이 받는다. */}
       <form.FormFrame
         blocked={saving}
         aria-label='연락 기록 저장'
