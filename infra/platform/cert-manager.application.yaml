@@ -1,0 +1,31 @@
+# Barman Cloud Plugin과 CloudNativePG operator가 서로 mTLS로 말하므로 인증서를 발급할 주체가 필요하다
+# (plugin-barman-cloud 설치 문서의 전제, ADR 0085 결정 1). 이 클러스터에서 cert-manager가 하는 일은 그 내부
+# 인증서뿐이다. 공개 인증서는 cloudflared 터널이 끝내므로 ClusterIssuer·ACME를 두지 않는다.
+#
+# 설치 순서는 cert-manager → cloudnative-pg → plugin-barman-cloud다. Argo CD Application 사이에는 순서가
+# 없으므로 처음 설치는 runbook(docs/operations/postgres-cnpg-cutover.md §3)이 하나씩 적용하고 Healthy를 본다.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cert-manager
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://charts.jetstack.io
+    chart: cert-manager
+    targetRevision: v1.21.3
+    helm:
+      valuesObject:
+        crds:
+          enabled: true
+          # Application을 지워도 CRD와 그 아래 Certificate가 함께 지워지지 않게 한다. 지워지면 plugin과
+          # operator 사이 인증서가 사라져 WAL 보관이 멈춘다.
+          keep: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cert-manager
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

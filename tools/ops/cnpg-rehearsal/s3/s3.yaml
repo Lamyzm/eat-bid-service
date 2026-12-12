@@ -1,0 +1,41 @@
+# R2 대신 쓰는 S3 호환 저장소다(SeaweedFS). 리허설은 운영 R2에 쓰지 않는다. R2 고유 문제(checksum 헤더)는
+# 전환 runbook §2가 실제 R2로 따로 확인한다. MinIO 공개 이미지는 2025년에 내려가 받을 수 없다.
+apiVersion: v1
+kind: Namespace
+metadata: { name: s3 }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: s3-identities, namespace: s3 }
+data:
+  s3.json: |
+    {"identities": [{"name": "rehearsal", "credentials": [{"accessKey": "rehearsal", "secretKey": "rehearsal-secret"}],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: s3, namespace: s3 }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: s3 } }
+  template:
+    metadata: { labels: { app: s3 } }
+    spec:
+      containers:
+        - name: s3
+          image: chrislusf/seaweedfs:3.97
+          args: [server, -dir=/data, -s3, -s3.port=9000, -s3.config=/etc/s3/s3.json, -master.volumeSizeLimitMB=1024]
+          ports: [{ containerPort: 9000 }]
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: identities, mountPath: /etc/s3 }
+      volumes:
+        - { name: data, emptyDir: {} }
+        - { name: identities, configMap: { name: s3-identities } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: s3, namespace: s3 }
+spec:
+  selector: { app: s3 }
+  ports: [{ port: 9000 }]
