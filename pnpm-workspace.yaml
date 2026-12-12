@@ -6,7 +6,7 @@ catalog:
   drizzle-orm: 1.0.0-rc.4
   drizzle-kit: 1.0.0-rc.4
   postgres: 3.4.9
-  zod: 4.5.4
+  zod: 4.6.7
 
 # 공급망 위생(#487): registry에 올라온 지 3일(4,320분)이 안 된 버전은 resolve하지 않는다.
 # 악성 배포는 대개 하루 안에 발견돼 내려가므로 그 사이에 받지 않으려는 지연이다.
