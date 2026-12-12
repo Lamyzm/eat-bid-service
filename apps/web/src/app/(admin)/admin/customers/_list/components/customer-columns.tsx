@@ -160,7 +160,10 @@ function ExtendCell({ customer }: CustomerCell) {
 
 const HEAD = 'px-3 text-label font-medium text-ink-3';
 
-/** 열 id 중 `number`·`name`·`ends`는 주소의 정렬 값과 같다(`../utils/column-sort`). 나머지 열은 서버 정렬이 없어 머리글을 누를 수 없다. */
+/**
+ * 열 id 중 `number`·`name`·`ends`는 주소의 정렬 값과 같다(`../utils/column-sort`). 나머지 열은 서버 정렬이 없어 머리글을 누를 수 없다.
+ * 정렬 열의 `accessorFn`은 줄을 늘어놓는 데 쓰이지 않지만(서버 정렬) TanStack은 값을 읽을 길이 없는 열을 정렬할 수 없다고 본다.
+ */
 export const CUSTOMER_COLUMNS: ColumnDef<OperatorCustomerSummary>[] = [
   {
     id: 'select',
@@ -171,6 +174,7 @@ export const CUSTOMER_COLUMNS: ColumnDef<OperatorCustomerSummary>[] = [
   },
   {
     id: 'number',
+    accessorFn: (customer) => customer.workspaceId,
     header: '고객 번호',
     meta: {
       headClassName: cn(HEAD, 'text-right'),
@@ -180,6 +184,7 @@ export const CUSTOMER_COLUMNS: ColumnDef<OperatorCustomerSummary>[] = [
   },
   {
     id: 'name',
+    accessorFn: (customer) => customer.name,
     header: '고객',
     meta: { headClassName: HEAD, cellClassName: 'px-3' },
     cell: ({ row }) => <NameCell customer={row.original} />
@@ -210,6 +215,7 @@ export const CUSTOMER_COLUMNS: ColumnDef<OperatorCustomerSummary>[] = [
   },
   {
     id: 'ends',
+    accessorFn: (customer) => customer.pass.endsAt,
     header: '만료일',
     meta: { headClassName: HEAD, cellClassName: 'px-3 text-label tabular-nums' },
     cell: ({ row }) => <EndsCell customer={row.original} />
