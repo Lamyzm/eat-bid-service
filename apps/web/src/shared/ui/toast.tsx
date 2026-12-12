@@ -1,6 +1,9 @@
 /**
  * @module 책임: 잠깐 떴다 사라지는 알림을 공식 Toast(Base UI)의 틀·제목·설명·행동 자리와 셸 안 뜨는 자리로 제공한다. 토스트를 띄우는
  * 입구는 `notify.ts` 하나다(#240·#881).
+ *
+ * 우리 접근성 규칙의 예외 하나: 높은 우선순위(실패) 토스트는 Base UI가 초점 받을 수 있는 본체에 `aria-hidden`을 걸고, 같은 글을 숨은
+ * `role="alert"`로 따로 읽힌다(두 번 읽히지 않게). 키보드로 들어오면 풀리고 마우스로 누를 때만 남는다 — 라이브러리 설계라 덮지 않는다.
  */
 'use client';
 
@@ -29,7 +32,8 @@ function ToastPortal({ ...props }: ToastPrimitive.Portal.Props) {
 
 /**
  * 아래 가운데에 띄운다(#569, #570 합의). 위 가운데는 늘 붙어 있는 위 머리(메뉴·계정 자리)를 덮고, 오른쪽 위·아래는 xl 보조 패널과,
- * 왼쪽은 운영 왼쪽 메뉴와 겹친다. 알림 영역 이름은 낭독기가 읽으므로 우리말로 둔다(Base UI 기본값은 영문).
+ * 왼쪽은 운영 왼쪽 메뉴와 겹친다. 대화창(z-50) 안에서 실패를 알려도 가리지 않게 그 위에 둔다. 폭은 sonner 시절과 같은 356px다.
+ * 알림 영역 이름은 낭독기가 읽으므로 우리말로 둔다(Base UI 기본값은 영문).
  */
 function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
   return (
@@ -37,7 +41,7 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
       data-slot='toast-viewport'
       aria-label='알림'
       className={cn(
-        'pointer-events-none fixed bottom-8 left-1/2 z-50 w-89 max-w-full -translate-x-1/2 outline-none',
+        'pointer-events-none fixed bottom-8 left-1/2 z-60 w-89 max-w-full -translate-x-1/2 outline-none',
         className
       )}
       {...props}

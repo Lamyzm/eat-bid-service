@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 
 import { notifyFailure, Toaster } from './notify';
@@ -41,5 +41,17 @@ describe('토스트 입구 notifyFailure', () => {
 
     act(() => notifyFailure('명단을 불러오지 못했어요'));
     await waitFor(() => expect(shownToasts().length).toBe(2));
+  });
+
+  test('실패 토스트는 4초 뒤에 닫히도록 시계를 건다', () => {
+    // bun 1.2에는 가짜 시계를 앞으로 돌리는 함수가 없어, Base UI가 닫기 시계를 몇 ms로 거는지 본다.
+    const timers = spyOn(globalThis, 'setTimeout');
+    try {
+      render(<Toaster />);
+      act(() => notifyFailure('명단을 불러오지 못했어요'));
+      expect(timers.mock.calls.map(([, delay]) => delay)).toContain(4_000);
+    } finally {
+      timers.mockRestore();
+    }
   });
 });
