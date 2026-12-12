@@ -59,7 +59,11 @@ export function BusinessTable({
               <TableHead scope='col' className={HEAD}>
                 지금
               </TableHead>
-              <TableHead scope='col' className={`${HEAD} text-right`}>
+              {/* 1366 폭에서 표가 왼쪽 칸(630px) 안에 다 들어가도록 머리를 접는다(#885). 값은 숫자 하나라 칸이 넓을 까닭이 없다. */}
+              <TableHead
+                scope='col'
+                className={`${HEAD} min-w-20 text-right text-balance whitespace-normal`}
+              >
                 이번 달 넣은 공고
               </TableHead>
               <TableHead scope='col' className={HEAD}>
@@ -74,9 +78,11 @@ export function BusinessTable({
               return (
                 <Fragment key={business.registeredBusinessId}>
                   <TableRow className='h-14 border-0'>
-                    <TableCell className='px-3'>
-                      <b>{label}</b>
-                      <span className='block text-label text-ink-3 tabular-nums'>
+                    {/* 상호는 길이가 제각각이라 접히게 둔다 — 접지 않으면 긴 상호 하나가 표를 넓혀 오른쪽 링크가 가로로 밀린다(#885). */}
+                    <TableCell className='min-w-24 px-3 break-keep whitespace-normal'>
+                      {/* 띄어쓰기 없는 긴 상호만 글자에서 꺾는다. 칸 전체에 걸면 칸 최소 폭이 무너져 등록일이 두 줄로 갈린다(#885). */}
+                      <b className='wrap-anywhere'>{label}</b>
+                      <span className='block text-label whitespace-nowrap text-ink-3 tabular-nums'>
                         {dateText(kstDateOfText(business.registeredAt), today)} 등록
                       </span>
                     </TableCell>
@@ -102,16 +108,17 @@ export function BusinessTable({
                     <TableCell className='px-3'>
                       {business.supplierPartyId === null ||
                       business.status === 'conflict' ? null : (
-                        <div className='flex gap-x-4'>
+                        // 링크 둘을 위아래로 쌓아 칸 폭을 줄인다 — 나란히 두면 1366 폭에서 표가 판보다 넓어져 가로로 밀린다(#885).
+                        <div className='flex flex-col items-start'>
                           <Link
                             href={buildFirmBrowseRoute(business.supplierPartyId)}
-                            className='inline-flex h-10 items-center text-label font-semibold whitespace-nowrap text-brand-strong hover:underline'
+                            className='inline-flex h-7 items-center text-label font-semibold whitespace-nowrap text-brand-strong hover:underline'
                           >
                             이 업체 값 보기<span className='sr-only'> {label}</span>
                           </Link>
                           <Link
                             href={buildFirmReviewRoute(business.supplierPartyId)}
-                            className='inline-flex h-10 items-center text-label font-semibold whitespace-nowrap text-brand-strong hover:underline'
+                            className='inline-flex h-7 items-center text-label font-semibold whitespace-nowrap text-brand-strong hover:underline'
                           >
                             성적 보기<span className='sr-only'> {label}</span>
                           </Link>
