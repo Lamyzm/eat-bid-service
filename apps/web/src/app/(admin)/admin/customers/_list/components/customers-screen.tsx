@@ -1,6 +1,7 @@
 /**
  * @module 책임: 고객 목록 화면을 조립한다 — 주소의 거르기·정렬·쪽과 화면 상태인 검색어·고른 줄을 들고, 칩·검색 줄·오늘 연장
  * 띠·일괄 연장 띠·표·쪽 나누기를 한 화면에 놓는다(admin-area §7). 표는 운영 틀의 테두리 판에 담고 쪽 나누기는 공용 부품을 쓴다(#475).
+ * 정렬은 정렬 고르기와 표 머리글 두 자리에서 바꾸지만 값은 주소 하나다(#865).
  */
 'use client';
 
@@ -66,6 +67,9 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
   });
 
   const goPage = (next: number) => void setSearch({ page: next === 1 ? null : next });
+  // 정렬 고르기와 표 머리글이 같은 주소 값을 바꾼다. 정렬이 바뀌면 첫 쪽부터 본다.
+  const sortBy = (sort: CustomerSearch['sort']) =>
+    void setSearch({ sort: sort === 'ends' ? null : sort, page: null });
   const select = (workspaceId: string, checked: boolean) =>
     setSelected((previous) => {
       const next = new Map(previous);
@@ -107,7 +111,7 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
           void setSearch({ changed: changed === 'all' ? null : changed, page: null })
         }
         sort={current.sort}
-        onSort={(sort) => void setSearch({ sort: sort === 'ends' ? null : sort, page: null })}
+        onSort={sortBy}
       />
       {list.failed ? (
         <Alert variant='destructive'>
@@ -146,6 +150,8 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
             selected={new Set(selected.keys())}
             onSelect={select}
             onSelectPage={selectPage}
+            sort={current.sort}
+            onSort={sortBy}
             today={today}
             now={now}
           />
