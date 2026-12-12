@@ -119,7 +119,9 @@ export function NoteForm({ target, followUpClosed = false, standing, today }: No
               </span>
               <ChoiceChips
                 labelledBy={`${id}-channel`}
-                describedBy={`${id}-channel-missing`}
+                describedBy={
+                  field.state.meta.errors.length > 0 ? `${id}-channel-missing` : undefined
+                }
                 invalid={field.state.meta.errors.length > 0}
                 choices={CHANNELS.map((value) => ({ value, label: CHANNEL_TEXT[value] }))}
                 value={field.state.value}

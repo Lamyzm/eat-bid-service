@@ -55,13 +55,6 @@ export function PhonePanel({ supplierPartyId, phone, mapSearch, today }: PhonePa
                 inputMode='tel'
                 autoComplete='off'
                 placeholder={phone === null ? '번호 없음' : undefined}
-                description={
-                  phone === null ? undefined : (
-                    <span className='text-label text-ink-3 tabular-nums'>
-                      {momentText(phone.updatedAt, today)} 저장
-                    </span>
-                  )
-                }
                 actions={
                   <>
                     <form.SubmitButton variant='outline' size='sm' loading={saving}>
@@ -83,6 +76,12 @@ export function PhonePanel({ supplierPartyId, phone, mapSearch, today }: PhonePa
               />
             )}
           </form.AppField>
+          {/* 저장 시각은 칸 설명에 잇지 않는다. 이으면 칸에 들어설 때마다, 틀렸을 때는 오류 바로 뒤에 "… 저장"이 붙어 들린다. */}
+          {phone === null ? null : (
+            <p className='text-label text-ink-3 tabular-nums'>
+              {momentText(phone.updatedAt, today)} 저장
+            </p>
+          )}
           {failed ? (
             <p role='alert' className='text-label text-danger'>
               {SAVE_FAILED}

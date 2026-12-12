@@ -83,6 +83,10 @@ description: Eatbid Web에 누르는 것·폼·표·모달·숨김 처리를 만
 자리를 옮기지 않는다. 값 자체가 형식에 안 맞으면 `aria-invalid`를 함께 준다(`my-rate-input.tsx`). 색만으로
 오류를 말하지 않는다.
 
+폼 틀(`shared/ui/form.tsx`, #868)로 만든 폼은 칸 오류를 알림으로 올리지 않는다. 틀린 제출이면 초점을 첫 틀린 칸(칩 줄이면 칩)으로
+옮겨 그 칸의 `aria-describedby` 오류 글로 읽히고, 이미 그 칸에 초점이 있었으면 폼 틀의 알림 줄이 오류 글만 한 번 읽힌다. 오류 글까지
+`role='alert'`로 올리면 같은 글을 두 번 듣는다. 저장 시각 같은 상태 글은 칸 설명에 잇지 않는다 — 오류 바로 뒤에 붙어 들린다.
+
 **진행 중은 비활성이 아니라 상태다.** `LoadingButton`은 `aria-busy`를 걸고 `role='status' aria-live='polite'`
 sr-only 문장으로 진행을 읽어 준다(`shared/ui/loading-button.tsx`). 새로 만드는 pending 버튼은 이것을 쓴다.
 

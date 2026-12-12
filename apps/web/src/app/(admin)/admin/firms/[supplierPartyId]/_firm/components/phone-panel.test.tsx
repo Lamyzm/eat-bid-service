@@ -84,9 +84,8 @@ describe('업체 전화번호 판', () => {
     } as OperatorFirmPhone);
     const input = screen.getByLabelText('업체 전화번호') as HTMLInputElement;
     expect(input.value).toBe('055-123-4567');
-    // 저장 시각 줄은 칸 설명으로 함께 읽힌다.
-    const description = input.getAttribute('aria-describedby') ?? '';
-    expect(description).not.toBe('');
+    // 저장 시각 줄은 칸 설명에 잇지 않는다(틀렸을 때 오류 뒤에 "… 저장"이 붙어 들리지 않게).
+    expect(input.getAttribute('aria-describedby')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: '비우기' }));
 
