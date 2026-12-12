@@ -171,7 +171,8 @@ export function HistoryTable({
                   </TableCell>
                   <TableCell className='px-3'>{eventReasonText(row.event)}</TableCell>
                   <TableCell className='px-3'>{row.event.payerName ?? '–'}</TableCell>
-                  <TableCell className='max-w-64 truncate px-3 text-ink-3'>
+                  {/* 메모는 한 줄로 잘라 둔다. 넓게 두면 긴 메모가 표를 왼쪽 칸보다 넓혀 끝의 취소가 가로로 밀린다(#885). */}
+                  <TableCell className='max-w-40 truncate px-3 text-ink-3'>
                     {row.event.memo ?? '–'}
                   </TableCell>
                   <TableCell className='px-3'>

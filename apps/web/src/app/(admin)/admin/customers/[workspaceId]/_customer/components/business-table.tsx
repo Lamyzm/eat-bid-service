@@ -62,7 +62,7 @@ export function BusinessTable({
               {/* 1366 폭에서 표가 왼쪽 칸(630px) 안에 다 들어가도록 머리를 접는다(#885). 값은 숫자 하나라 칸이 넓을 까닭이 없다. */}
               <TableHead
                 scope='col'
-                className={`${HEAD} min-w-16 text-right text-balance whitespace-normal`}
+                className={`${HEAD} min-w-20 text-right text-balance whitespace-normal`}
               >
                 이번 달 넣은 공고
               </TableHead>
@@ -78,7 +78,8 @@ export function BusinessTable({
               return (
                 <Fragment key={business.registeredBusinessId}>
                   <TableRow className='h-14 border-0'>
-                    <TableCell className='px-3'>
+                    {/* 상호는 길이가 제각각이라 접히게 둔다 — 접지 않으면 긴 상호 하나가 표를 넓혀 오른쪽 링크가 가로로 밀린다(#885). */}
+                    <TableCell className='min-w-24 px-3 break-keep whitespace-normal'>
                       <b>{label}</b>
                       <span className='block text-label text-ink-3 tabular-nums'>
                         {dateText(kstDateOfText(business.registeredAt), today)} 등록
