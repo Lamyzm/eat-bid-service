@@ -54,6 +54,22 @@ export type HelpAnchor =
   | "eat-sign-in"
   | "eat-open-detail";
 
+/**
+ * 표지가 아닌 `/help` 글의 anchor 이름이다. `내 계정` 준비 순서와 확장 첫 설치 탭이 이 글로 바로 간다(onboarding spec §1.2·§1.3). 확장
+ * `onInstalled`가 여는 주소와 `/help`의 글 id가 어긋나면 첫 설치 탭이 글 머리가 아닌 화면 맨 위에 떨어지므로, 표지 anchor처럼 이 사전이
+ * 이름을 소유하고 양쪽이 가져다 쓴다.
+ */
+export const HELP_GUIDE_ANCHORS = Object.freeze({
+  /** `시작하기` 묶음 머리. 준비 순서 블록 끝의 `도움말` 링크가 간다. */
+  start: "start",
+  /** `확장 추가하기` 글. 준비 순서의 `추가하는 법`이 간다. */
+  install: "install",
+  /** `확장 열기` 글. 확장을 처음 설치했을 때 여는 새 탭이 간다. */
+  openPanel: "open-panel",
+} as const);
+
+export type HelpGuideAnchor = (typeof HELP_GUIDE_ANCHORS)[keyof typeof HELP_GUIDE_ANCHORS];
+
 /** 사실이 없는 상태는 `undefined`, 사실이 있으면 그 사실로 글을 만든다. */
 export type StateText<Facts> = string | ((facts: Facts) => string);
 
