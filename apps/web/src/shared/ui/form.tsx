@@ -4,8 +4,8 @@
  */
 'use client';
 
-import { createFormHook, createFormHookContexts } from '@tanstack/react-form';
-import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { createFormHook, createFormHookContexts, useStore } from '@tanstack/react-form';
+import { useEffect, useId, useState, type ComponentProps, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import {
@@ -208,9 +208,32 @@ interface FormFrameProps extends Omit<ComponentProps<'form'>, 'onSubmit' | 'noVa
  * `handleSubmit`(검증 → onSubmit)만 탄다. 제출이 막히면 첫 틀린 칸(칩 줄이면 고른 칩, 없으면 첫 칩)으로 초점을 옮긴다 — 오류 글이 칸 아래에
  * 떠도 초점이 단추에 남으면 낭독기 사용자는 무엇을 고칠지 모른다.
  */
+/**
+ * 알림 줄이 읽힌 글과 그때의 칸·폼 값이다. 알림은 읽힌 뒤에도 낭독기 훑어 읽기에 남으므로, 값이 바뀌거나(고쳤으니 옛 오류 글은 틀린 말)
+ * 그 칸에서 초점이 떠나면(오류 글은 칸 설명에 남는다) 그리지 않는다. 시간으로 지우지 않는다 — 사용자가 가만히 있는 동안은 글이 여전히
+ * 맞고, 낭독이 끝나기 전에 지워 읽기가 잘릴 걱정도 없다(#886).
+ */
+interface Announcement {
+  readonly text: string;
+  readonly target: HTMLElement;
+  readonly values: unknown;
+}
+
 function FormFrame({ blocked = false, children, ...props }: FormFrameProps) {
   const form = useFormContext();
-  const [announcement, setAnnouncement] = useState('');
+  const values = useStore(form.store, (state) => state.values);
+  const [announcement, setAnnouncement] = useState<Announcement | null>(null);
+  // 값이 바뀌면 상태를 지우지 않고 그리지만 않는다 — effect로 지우면 한 번 더 그린다. 다음 제출이 어차피 새로 채운다.
+  const shown =
+    announcement !== null && Object.is(announcement.values, values) ? announcement : null;
+  // 그 칸에서 초점이 떠나면 지운다. 폼에 onBlur를 달면 폼이 누르는 요소처럼 읽혀(jsx-a11y) 칸에 직접 듣는다.
+  useEffect(() => {
+    if (announcement === null) return;
+    const target = announcement.target;
+    const clear = () => setAnnouncement(null);
+    target.addEventListener('blur', clear, { once: true });
+    return () => target.removeEventListener('blur', clear);
+  }, [announcement]);
   return (
     <form
       {...props}
@@ -219,7 +242,7 @@ function FormFrame({ blocked = false, children, ...props }: FormFrameProps) {
         event.preventDefault();
         event.stopPropagation();
         if (blocked) return;
-        setAnnouncement('');
+        setAnnouncement(null);
         const element = event.currentTarget;
         void form.handleSubmit().then(() => {
           if (form.state.isValid) return;
@@ -233,18 +256,20 @@ function FormFrame({ blocked = false, children, ...props }: FormFrameProps) {
             }
             // 이미 그 칸에서 Enter를 눌렀다면 초점이 움직이지 않아 아무것도 다시 읽히지 않는다. 오류 글을 알림 줄로 한 번 읽힌다.
             // 같은 글이 이어 와도 다시 읽히도록 비운 뒤 다음 frame에 채운다.
-            setAnnouncement('');
+            setAnnouncement(null);
             const text = describedText(target);
-            requestAnimationFrame(() => setAnnouncement(text));
+            requestAnimationFrame(() =>
+              setAnnouncement(text === '' ? null : { text, target, values: form.state.values })
+            );
           });
         });
       }}
     >
       {children}
       {/* 읽을 글이 있을 때만 그린다. 글을 담고 새로 붙는 알림은 낭독기가 읽고, 늘 붙어 있는 빈 알림은 다른 알림과 섞인다. */}
-      {announcement === '' ? null : (
+      {shown === null ? null : (
         <p role='alert' className='sr-only'>
-          {announcement}
+          {shown.text}
         </p>
       )}
     </form>
