@@ -1,11 +1,13 @@
-/** @module 책임: 몇 개 안 되는 선택지 하나를 고르는 칩 줄(radio group)의 시각·키보드·접근성 기본값을 제공한다. */
+/**
+ * @module 책임: 몇 개 안 되는 선택지 하나를 고르는 칩 줄을 공식 Radio Group(`radio-group.tsx`) 위에 짓고, 폼이 넘기는 틀림·오류 글
+ * 연결을 줄과 칩에 나눠 잇는다(#882).
+ */
 'use client';
 
-import { Radio } from '@base-ui/react/radio';
-import { RadioGroup } from '@base-ui/react/radio-group';
 import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import { RadioGroup, RadioGroupChip } from '@/shared/ui/radio-group';
 
 export interface Choice<Value extends string> {
   readonly value: Value;
@@ -34,6 +36,9 @@ interface ChoiceChipsProps<Value extends string> {
 /**
  * Select보다 칩을 쓰는 자리는 선택지가 다섯 이하이고 한눈에 비교해야 하는 곳이다. 화살표 키로 칩 사이를 옮기는 radio group 동작은
  * Base UI가 소유한다. 기본 선택은 두지 않는다 — 운영자가 늘 고르게 하는 질문(사유 등)이 있다.
+ *
+ * 공식 Toggle Group(single)이 아니라 Radio Group인 까닭: 하나를 고르는 질문이라 낭독기에 "라디오 단추, 3개 중 2번째"로 읽혀야 하고,
+ * Toggle Group은 누름 단추(`aria-pressed`) 묶음이라 다시 눌러 고름을 풀 수 있으며 폼이 첫 틀린 칸을 `radiogroup`으로 찾는 길과도 어긋난다.
  */
 export function ChoiceChips<Value extends string>({
   labelledBy,
@@ -46,31 +51,26 @@ export function ChoiceChips<Value extends string>({
   className
 }: ChoiceChipsProps<Value>) {
   return (
-    <RadioGroup<Value | null>
+    <RadioGroup
       aria-labelledby={labelledBy}
       aria-invalid={invalid || undefined}
       value={value}
       onValueChange={(next) => {
-        if (next !== null) onValueChange(next);
+        // 값은 이 줄이 넘긴 `choices`의 value뿐이다. 공식 RadioGroup은 값 타입을 좁히지 않아(unknown) 여기서 되돌린다.
+        if (next !== null) onValueChange(next as Value);
       }}
       disabled={disabled}
-      className={cn('flex flex-wrap gap-1.5', className)}
+      className={cn('flex w-auto flex-wrap gap-1.5', className)}
     >
       {choices.map((choice) => (
-        <Radio.Root
-          key={choice.value}
-          value={choice.value}
-          aria-describedby={describedBy}
-          data-slot='choice-chip'
-          className='pressable inline-flex h-10 items-center gap-1.5 rounded-control bg-press px-3.5 text-body text-ink-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:text-ink-3 data-checked:bg-brand-weak data-checked:font-bold data-checked:text-brand-strong'
-        >
+        <RadioGroupChip key={choice.value} value={choice.value} aria-describedby={describedBy}>
           {choice.label}
           {choice.hint === undefined ? null : (
             <span className='text-label font-medium text-ink-3 tabular-nums in-data-checked:text-brand-strong'>
               {choice.hint}
             </span>
           )}
-        </Radio.Root>
+        </RadioGroupChip>
       ))}
     </RadioGroup>
   );
