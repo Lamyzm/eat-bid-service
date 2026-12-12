@@ -155,15 +155,12 @@ interface DeclineReasonFormProps {
 function DeclineReasonForm({ pending, onSubmit, onClose }: DeclineReasonFormProps) {
   const form = useAppForm({
     defaultValues: { reason: '' },
-    onSubmit: ({ value }) => {
-      if (pending) return;
-      onSubmit(value.reason.trim());
-    }
+    onSubmit: ({ value }) => onSubmit(value.reason.trim())
   });
 
   return (
     <form.AppForm>
-      <form.FormFrame aria-label='영업 안 함 켜기' className='grid gap-2'>
+      <form.FormFrame blocked={pending} aria-label='영업 안 함 켜기' className='grid gap-2'>
         <form.AppField
           name='reason'
           validators={{

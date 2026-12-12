@@ -1,9 +1,9 @@
 /** @module 책임: 운영 설정 칸 하나의 틀(제목·입력·미리보기·저장 단추와 결과 글)을 두 칸이 같은 꼴로 쓰게 한다(#401). */
 'use client';
 
-import { useId, type ComponentProps, type ComponentType, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
-import type { LoadingButtonProps } from '@/shared/ui/loading-button';
+import type { useAppForm } from '@/shared/ui/form';
 
 /** 저장 결과다. 실패 글은 state-words `cell.save-failed` 하나로 정해져 있어 따로 받지 않는다. */
 export type PaneResult =
@@ -12,16 +12,10 @@ export type PaneResult =
   | null;
 
 /**
- * 칸이 만든 `useAppForm`에서 이 틀이 쓰는 부품만이다. 두 칸의 폼 값 꼴이 달라 폼 전체 타입을 받지 않고, 틀·제출 단추만 받아
- * 같은 꼴로 그린다.
+ * 칸이 만든 폼에서 이 틀이 쓰는 폼 부품(AppForm·FormFrame·SubmitButton)이다. 두 칸의 폼 값 꼴이 달라 `withForm`으로는 한 틀을
+ * 함께 쓸 수 없다 — withForm은 폼 값 꼴 하나에 묶인다. 폼 부품의 꼴은 폼 값과 상관없으므로 `useAppForm`이 돌려주는 꼴에서 그대로 고른다.
  */
-export interface PaneForm {
-  readonly AppForm: ComponentType<{ readonly children?: ReactNode }>;
-  readonly FormFrame: ComponentType<
-    Pick<ComponentProps<'form'>, 'aria-labelledby' | 'className' | 'children'>
-  >;
-  readonly SubmitButton: ComponentType<Omit<LoadingButtonProps, 'type'>>;
-}
+type PaneForm = Pick<ReturnType<typeof useAppForm>, 'AppForm' | 'FormFrame' | 'SubmitButton'>;
 
 interface SettingPaneProps {
   readonly form: PaneForm;
@@ -49,6 +43,7 @@ export function SettingPane({
   return (
     <form.AppForm>
       <form.FormFrame
+        blocked={locked}
         aria-labelledby={`${id}-title`}
         className='grid gap-5 rounded-panel border border-border bg-card p-6'
       >

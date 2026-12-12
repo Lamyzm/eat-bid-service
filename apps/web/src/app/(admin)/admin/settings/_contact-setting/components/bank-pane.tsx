@@ -1,26 +1,12 @@
-/** @module 책임: 고객에게 보일 입금 계좌 세 칸(은행·계좌번호·예금주)의 폼·칸별 판정 연결·저장 명령과 결과 글을 소유한다(ADR 0089 결정 7, #410). */
+/** @module 책임: 고객에게 보일 입금 계좌 세 칸(은행·계좌번호·예금주)과 그 미리보기 줄을 설정 칸 틀 안에 그린다(ADR 0089 결정 7, #410). */
 'use client';
 
-import { useIsMutating, useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
-
-import {
-  putOperatorContactSetting,
-  type BankAccount,
-  type OperatorContactSettingV1Response
-} from '@/api/operator';
-import { useAppForm } from '@/shared/ui/form';
+import type { OperatorContactSettingV1Response } from '@/api/operator';
 import { Icons } from '@/shared/ui/icons';
 
-import {
-  BANK_FIELD_KEYS,
-  bankDraft,
-  bankFieldsOf,
-  bankLineText,
-  type BankFieldKey
-} from '../utils/contact-form';
-import { CONTACT_SETTING_MUTATION_KEY } from '../utils/contact-setting-mutation';
-import { SettingPane, type PaneResult } from './setting-pane';
+import { useBankSettingForm } from '../hooks/use-bank-setting-form';
+import { BANK_FIELD_KEYS, bankDraft, bankLineText, type BankFieldKey } from '../utils/contact-form';
+import { SettingPane } from './setting-pane';
 
 interface BankPaneProps {
   readonly saved: OperatorContactSettingV1Response;
@@ -47,44 +33,7 @@ const FIELDS: Readonly<Record<BankFieldKey, FieldSpec>> = {
 };
 
 export function BankPane({ saved, onSaved }: BankPaneProps) {
-  const [result, setResult] = useState<PaneResult>(null);
-
-  const save = useMutation({
-    mutationKey: CONTACT_SETTING_MUTATION_KEY,
-    mutationFn: (bankAccount: BankAccount | null) =>
-      // 전화번호는 이 칸이 아니라 저장된 값을 그대로 보낸다. 다른 칸에 적다 만 글이 함께 저장되지 않게 한다.
-      putOperatorContactSetting({ phoneNumber: saved.contact.phoneNumber, bankAccount }),
-    onSuccess: (next) => {
-      onSaved(next);
-      // 서버가 다듬은 꼴(저장된 값)로 칸을 맞춘다.
-      form.reset(bankFieldsOf(next.contact.bankAccount));
-      setResult({
-        kind: 'done',
-        text: next.contact.bankAccount === null ? '입금 계좌를 지웠어요' : '저장했어요'
-      });
-    },
-    onError: () => setResult({ kind: 'failed' })
-  });
-  const locked =
-    useIsMutating({ mutationKey: CONTACT_SETTING_MUTATION_KEY }) > 0 && !save.isPending;
-
-  const form = useAppForm({
-    defaultValues: bankFieldsOf(saved.contact.bankAccount),
-    validators: {
-      onSubmit: ({ value }) => {
-        const draft = bankDraft(value);
-        return draft.kind === 'invalid' ? { fields: draft.errors } : undefined;
-      }
-    },
-    // 고치면 앞 저장의 결과 글은 지금 칸과 맞지 않으므로 지운다.
-    listeners: { onChange: () => setResult(null) },
-    onSubmit: ({ value }) => {
-      if (locked) return;
-      setResult(null);
-      const draft = bankDraft(value);
-      save.mutate(draft.kind === 'valid' ? draft.value : null);
-    }
-  });
+  const { form, saving, locked, result } = useBankSettingForm({ saved, onSaved });
 
   const preview = (
     <form.Subscribe selector={(state) => state.values}>
@@ -105,7 +54,7 @@ export function BankPane({ saved, onSaved }: BankPaneProps) {
       form={form}
       title='입금 계좌'
       preview={preview}
-      saving={save.isPending}
+      saving={saving}
       locked={locked}
       result={result}
     >

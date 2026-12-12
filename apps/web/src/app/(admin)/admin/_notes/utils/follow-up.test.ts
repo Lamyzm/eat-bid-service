@@ -1,7 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import { Temporal } from '@eatbid/domain';
 
-import { followUpChoice, followUpPicks, followUpStanding, initialFollowUpPick } from './follow-up';
+import {
+  draftFollowUpChoice,
+  draftFollowUpPick,
+  followUpChoice,
+  followUpPicks,
+  followUpStanding,
+  initialFollowUpPick,
+  untouchedFollowUp
+} from './follow-up';
 
 const today = Temporal.PlainDate.from('2026-12-10');
 
@@ -37,5 +45,23 @@ describe('다시 연락할 날짜 선택', () => {
     });
     expect(followUpChoice('clear', today, null)).toEqual({ kind: 'clear' });
     expect(followUpChoice(null, today, null)).toBeNull();
+  });
+
+  test('아직 고르지 않은 날 칸은 잡힌 날의 처음 칸을 따르고, 오늘이거나 지났으면 고를 때까지 남기지 못한다', () => {
+    const ahead = followUpStanding('2026-12-12', today);
+    const due = followUpStanding('2026-12-08', today);
+    expect(draftFollowUpPick(untouchedFollowUp, ahead)).toBe('keep');
+    expect(draftFollowUpChoice(untouchedFollowUp, ahead, today, false)).toEqual({ kind: 'keep' });
+    expect(draftFollowUpPick(untouchedFollowUp, due)).toBeNull();
+    expect(draftFollowUpChoice(untouchedFollowUp, due, today, false)).toBeNull();
+    expect(draftFollowUpChoice({ pick: 'plus3', chosen: null }, due, today, false)).toEqual({
+      kind: 'set',
+      on: '2026-12-13'
+    });
+  });
+
+  test('날 칸이 닫힌 업체는 고른 것과 상관없이 날을 그대로 둔다', () => {
+    const due = followUpStanding('2026-12-08', today);
+    expect(draftFollowUpChoice(untouchedFollowUp, due, today, true)).toEqual({ kind: 'keep' });
   });
 });

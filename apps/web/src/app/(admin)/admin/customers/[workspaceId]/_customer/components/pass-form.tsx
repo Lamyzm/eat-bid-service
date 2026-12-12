@@ -24,15 +24,9 @@ import {
   rejectionText
 } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
+import { passTermExpiry, type PassPeriod, type PassTerm } from '../utils/present-pass';
 
-type Period = '1' | '3' | '6' | '12' | 'until';
 const MONTHS = ['1', '3', '6', '12'] as const;
-
-/** 기간 칩과 `직접` 달력은 한 질문(얼마나)의 두 손잡이라 한 칸으로 둔다. 달력 날은 `직접`을 골랐을 때만 쓴다. */
-interface Term {
-  readonly period: Period | null;
-  readonly until: Temporal.PlainDate | null;
-}
 
 export interface PassFormCommand {
   readonly length: AccountPassLength;
@@ -59,7 +53,7 @@ interface PassFormProps {
   readonly onSubmit: (command: PassFormCommand) => void;
 }
 
-function initialPeriod(months: number | null): Period | null {
+function initialPeriod(months: number | null): PassPeriod | null {
   const text = months === null ? null : String(months);
   return MONTHS.find((value) => value === text) ?? null;
 }
@@ -82,16 +76,11 @@ export function PassForm({
   const verb = mode === 'grant' ? '이용권 발급' : '연장';
   const rejected = result?.kind === 'rejected' ? rejectionText(result.rejection, today) : null;
 
-  const expiryOf = (term: Term) =>
-    term.period === 'until'
-      ? term.until
-      : term.period === null
-        ? null
-        : previewExpiry({ now, liveEndsAt: start, months: Number(term.period) });
+  const expiryOf = (term: PassTerm) => passTermExpiry(term, { now, liveEndsAt: start });
 
   const form = useAppForm({
     defaultValues: {
-      term: { period: initialPeriod(initial.months), until: null } as Term,
+      term: { period: initialPeriod(initial.months), until: null } as PassTerm,
       reason: initial.reason as AccountPassGrantReason | null,
       payerName: initial.payerName ?? '',
       memo: ''

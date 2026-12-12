@@ -1,12 +1,12 @@
 /**
  * @module 책임: 고객 화면 머리의 고객 이름을 연필로 그 자리에서 고친다(admin-area §6.1). 비우고 저장하면 운영자 이름을 지워 상호 기본
- * 이름으로 돌아간다.
+ * 이름으로 돌아간다. 칸을 닫으면(저장·Esc·닫기) 초점을 연필 단추로 돌려준다.
  */
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import {
   maxOperatorCustomerNameLength,
@@ -30,10 +30,17 @@ export function CustomerName({ workspaceId, shown, operatorName }: CustomerNameP
   const client = useQueryClient();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
+  // 칸을 닫으면 칸과 단추가 사라져 초점이 body로 빠진다. 연 자리(연필)로 돌아가야 키보드·낭독기 사용자가 제자리에서 이어 간다.
+  // 처음 그릴 때는 초점을 뺏지 않도록, 칸을 닫은 뒤 그리는 연필에만 초점을 준다.
+  const returnFocus = useRef(false);
+  const close = () => {
+    returnFocus.current = true;
+    setEditing(false);
+  };
   const rename = useMutation({
     mutationFn: (name: string | null) => renameOperatorCustomer(workspaceId, name),
     onSuccess: async () => {
-      setEditing(false);
+      close();
       await client.invalidateQueries({ queryKey: operatorQueryKeys.customers() });
       router.refresh();
     },
@@ -62,6 +69,11 @@ export function CustomerName({ workspaceId, shown, operatorName }: CustomerNameP
           variant='ghost'
           size='icon'
           aria-label='고객 이름 고치기'
+          ref={(node) => {
+            if (node === null || !returnFocus.current) return;
+            returnFocus.current = false;
+            node.focus();
+          }}
           onClick={() => setEditing(true)}
         >
           <Icons.edit aria-hidden />
@@ -86,7 +98,7 @@ export function CustomerName({ workspaceId, shown, operatorName }: CustomerNameP
               maxLength={maxOperatorCustomerNameLength}
               placeholder={shown}
               onKeyDown={(event) => {
-                if (event.key === 'Escape') setEditing(false);
+                if (event.key === 'Escape') close();
               }}
               className='h-10 text-body'
             />
@@ -95,7 +107,7 @@ export function CustomerName({ workspaceId, shown, operatorName }: CustomerNameP
         <form.SubmitButton size='sm' loading={rename.isPending}>
           저장
         </form.SubmitButton>
-        <Button variant='ghost' size='sm' onClick={() => setEditing(false)}>
+        <Button variant='ghost' size='sm' onClick={close}>
           닫기
         </Button>
       </form.FormFrame>

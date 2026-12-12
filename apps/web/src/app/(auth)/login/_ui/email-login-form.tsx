@@ -6,9 +6,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { Field, FieldLabel } from '@/shared/ui/field';
 import { useAppForm } from '@/shared/ui/form';
-import { Input } from '@/shared/ui/input';
 import { signInWithEmail } from '@/shell/auth/auth-client';
 
 import { DEV_LOGIN_ACCOUNT } from '../_model/dev-login';
@@ -36,8 +34,6 @@ function failureText(failure: Failure): string | null {
 }
 
 export function EmailLoginForm({ returnPath, disabled, autoSubmit = false }: EmailLoginFormProps) {
-  const emailId = useId();
-  const passwordId = useId();
   const messageId = useId();
   // 칸 값은 폼이 소유한다. pending은 제출이 끝난 뒤에도(성공해 브라우저가 옮겨 가는 동안) 이어져야 해서 폼의 제출 중과 따로 둔다.
   const [pending, setPending] = useState(false);
@@ -85,36 +81,24 @@ export function EmailLoginForm({ returnPath, disabled, autoSubmit = false }: Ema
       <form.FormFrame aria-label='이메일 로그인' className='grid gap-3'>
         <form.AppField name='email'>
           {(field) => (
-            <Field>
-              <FieldLabel htmlFor={emailId}>이메일</FieldLabel>
-              <Input
-                id={emailId}
-                name={field.name}
-                type='email'
-                autoComplete='email'
-                value={field.state.value}
-                disabled={disabled}
-                aria-describedby={describedBy}
-                onChange={(event) => field.handleChange(event.target.value)}
-              />
-            </Field>
+            <field.TextField
+              label='이메일'
+              type='email'
+              autoComplete='email'
+              disabled={disabled}
+              describedBy={describedBy}
+            />
           )}
         </form.AppField>
         <form.AppField name='password'>
           {(field) => (
-            <Field>
-              <FieldLabel htmlFor={passwordId}>비밀번호</FieldLabel>
-              <Input
-                id={passwordId}
-                name={field.name}
-                type='password'
-                autoComplete='current-password'
-                value={field.state.value}
-                disabled={disabled}
-                aria-describedby={describedBy}
-                onChange={(event) => field.handleChange(event.target.value)}
-              />
-            </Field>
+            <field.TextField
+              label='비밀번호'
+              type='password'
+              autoComplete='current-password'
+              disabled={disabled}
+              describedBy={describedBy}
+            />
           )}
         </form.AppField>
         <p

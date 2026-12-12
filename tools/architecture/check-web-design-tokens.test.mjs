@@ -109,6 +109,32 @@ test("날 form 요소와 TanStack Form 원본 import는 폼 틀 밖에서 쓰면
       assert.deepEqual(findings.map((item) => `${item.rule} ${item.path}`).sort(), [
         `${DESIGN_TOKEN_RULES.FORM_OWNER} apps/web/src/app/(admin)/admin/x/components/direct.tsx`,
         `${DESIGN_TOKEN_RULES.FORM_OWNER} apps/web/src/app/(admin)/admin/x/components/hand-form.tsx`,
+        `${DESIGN_TOKEN_RULES.FORM_OWNER} apps/web/src/app/(admin)/admin/x/components/hand-form.tsx`,
+      ]);
+    },
+  );
+});
+
+test("form 없이 짓는 손 입력 칸과 form-core·Base UI Form 우회는 잡고 검색 칸과 입력 primitive는 둔다", () => {
+  withTree(
+    {
+      [THEME]: themeFile,
+      "apps/web/src/app/(admin)/admin/x/components/click-form.tsx":
+        "import { Input } from '@/shared/ui/input';\nexport const C = () => <div><Input value='' /><button onClick={() => {}}>저장</button></div>;\n",
+      "apps/web/src/app/(admin)/admin/x/components/core.tsx": "import { FormApi } from '@tanstack/form-core';\nvoid FormApi;\n",
+      "apps/web/src/app/(admin)/admin/x/components/base-form.tsx": "import { Form } from '@base-ui/react/form';\nvoid Form;\n",
+      "apps/web/src/app/(admin)/admin/x/components/created.tsx": "import { createElement } from 'react';\nexport const E = () => createElement('form');\n",
+      "apps/web/src/app/(admin)/admin/x/components/search.tsx":
+        "import { Input } from '@/shared/ui/input';\nexport const S = () => <Input type='search' aria-label='찾기' />;\n",
+      "apps/web/src/shared/ui/input-group.tsx": "export const G = () => <input data-slot='input-group-control' />;\n",
+    },
+    (root, sourceRoot) => {
+      const findings = designTokenFindings(root, sourceRoot);
+      assert.deepEqual(findings.map((item) => `${item.rule} ${item.path}`).sort(), [
+        `${DESIGN_TOKEN_RULES.FORM_OWNER} apps/web/src/app/(admin)/admin/x/components/base-form.tsx`,
+        `${DESIGN_TOKEN_RULES.FORM_OWNER} apps/web/src/app/(admin)/admin/x/components/click-form.tsx`,
+        `${DESIGN_TOKEN_RULES.FORM_OWNER} apps/web/src/app/(admin)/admin/x/components/core.tsx`,
+        `${DESIGN_TOKEN_RULES.FORM_OWNER} apps/web/src/app/(admin)/admin/x/components/created.tsx`,
       ]);
     },
   );

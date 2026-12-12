@@ -1,13 +1,13 @@
 /**
  * @module 책임: 연락 기록 판 위의 저장 한 줄 — 연락 방법·내용·다시 연락할 날·`저장` — 을 그린다(admin-ia spec §1.3, README §5.3).
- * 값과 빠진 칸 오류는 TanStack Form 하나가 소유한다(ADR 0023, #868). 잡힌 날이 오늘이거나 지났으면 새 날이나 `정하지 않음`(날 비우기)을
- * 골라야 남는다. 고르지 않고 누르면 날 칸 아래에서 말한다.
+ * 폼 값과 남기기 연결은 `useNoteForm`이 소유하고, 이 파일은 칸과 빠짐 글만 그린다(ADR 0023, #868). 잡힌 날이 오늘이거나 지났으면 새 날이나
+ * `정하지 않음`(날 비우기)을 골라야 남는다. 고르지 않고 누르면 날 칸 아래에서 말한다.
  */
 'use client';
 
 import { Temporal } from '@eatbid/domain';
 import { customerStateCopy } from '@eatbid/state-words';
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 
 import {
   maxOperatorNoteBodyLength,
@@ -18,16 +18,16 @@ import { cn } from '@/shared/lib/cn';
 import { Calendar } from '@/shared/ui/calendar';
 import { ChoiceChips } from '@/shared/ui/choice-chips';
 import { FieldError } from '@/shared/ui/field';
-import { fieldMessages, useAppForm } from '@/shared/ui/form';
+import { FormFieldError, fieldMessages } from '@/shared/ui/form';
 import { Icons } from '@/shared/ui/icons';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 
 import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
-import { useAddNote } from '../hooks/use-notes';
+import { useNoteForm } from '../hooks/use-note-form';
 import {
-  followUpChoice,
+  draftFollowUpChoice,
+  draftFollowUpPick,
   followUpPicks,
-  initialFollowUpPick,
   pickedDate,
   type FollowUpPick,
   type FollowUpStanding
@@ -50,15 +50,6 @@ const PICK_TEXT: Readonly<Record<FollowUpPick, string>> = {
   clear: '정하지 않음'
 };
 
-/**
- * 다시 연락할 날 칩과 `날짜 선택` 달력은 한 질문의 두 손잡이라 한 칸으로 둔다 — 달력에서 날을 고르면 그 칸의 빠짐 글도 함께 지워진다.
- * `pick`이 undefined면 아직 고르지 않았다는 뜻이고 그때는 잡힌 날에서 처음 칸을 정한다. 남긴 뒤 날이 바뀌어도 새 날에 맞는 처음 칸이 된다.
- */
-interface FollowUpDraft {
-  readonly pick: FollowUpPick | null | undefined;
-  readonly chosen: Temporal.PlainDate | null;
-}
-
 interface NoteFormProps {
   readonly target: OperatorNoteTarget;
   /**
@@ -72,55 +63,12 @@ interface NoteFormProps {
 export function NoteForm({ target, followUpClosed = false, standing, today }: NoteFormProps) {
   const id = useId();
   const [calendarOpen, setCalendarOpen] = useState(false);
-  // 한 번 누른 남기기를 그대로 다시 보내도(느린 망) 한 줄이다. 무엇이든 고치면 다른 기록이므로 새 번호를 쓴다 — 같은 번호로 고친 글을
-  // 보내면 서버가 거절한다.
-  const requestId = useRef(crypto.randomUUID());
-
-  const effectivePickOf = (draft: FollowUpDraft) =>
-    draft.pick === undefined ? initialFollowUpPick(standing) : draft.pick;
-  const choiceOf = (draft: FollowUpDraft) =>
-    followUpClosed
-      ? ({ kind: 'keep' } as const)
-      : followUpChoice(effectivePickOf(draft), today, draft.chosen);
-
-  const add = useAddNote(target, () => {
-    requestId.current = crypto.randomUUID();
+  const { form, saving, serverAsked, failed, forgetServerAnswer } = useNoteForm({
+    target,
+    followUpClosed,
+    standing,
+    today
   });
-
-  const form = useAppForm({
-    defaultValues: {
-      channel: null as OperatorNoteChannel | null,
-      body: '',
-      followUp: { pick: undefined, chosen: null } as FollowUpDraft
-    },
-    listeners: {
-      onChange: () => {
-        requestId.current = crypto.randomUUID();
-      }
-    },
-    onSubmit: ({ value, formApi }) => {
-      const choice = choiceOf(value.followUp);
-      if (add.isPending || value.channel === null || choice === null) return;
-      add.mutate(
-        {
-          requestId: requestId.current,
-          channel: value.channel,
-          body: value.body.trim(),
-          followUp: choice
-        },
-        {
-          // 남겼을 때만 비운다. 연락 방법도 비운다 — 다음 기록이 앞 방법을 모르게 물려받지 않게, 늘 고르게 한다.
-          onSuccess: (result) => {
-            if (result.kind === 'added') formApi.reset();
-          }
-        }
-      );
-    }
-  });
-
-  const serverAsked = add.data?.kind === 'choose-follow-up';
-  // 고르는 사이 다른 탭이 `영업 안 함`을 켜면 서버는 날을 고르라고 거절하고 날 칸은 닫힌다. 닫힌 칸을 가리키지 않고 저장 실패로 알린다.
-  const failed = add.isError || (followUpClosed && serverAsked);
   const tomorrow = today.add({ days: 1 });
 
   const choicesOf = (chosen: Temporal.PlainDate | null) =>
@@ -148,9 +96,9 @@ export function NoteForm({ target, followUpClosed = false, standing, today }: No
 
   return (
     <form.AppForm>
-      {/* 이 폼은 빠진 칸을 칸 아래 글로만 말하고 초점은 단추에 둔다(옮기기 전 동작 유지). */}
+      {/* 내용 칸이 비면 그 칸으로 초점이 간다. 칩 칸(연락 방법·날)만 틀리면 옮길 입력이 없어 초점은 단추에 남는다. */}
       <form.FormFrame
-        focusInvalid={false}
+        blocked={saving}
         aria-label='연락 기록 저장'
         className='grid gap-3.5 px-3.5 pb-4'
       >
@@ -175,7 +123,7 @@ export function NoteForm({ target, followUpClosed = false, standing, today }: No
                 value={field.state.value}
                 onValueChange={field.handleChange}
               />
-              <FieldError errors={fieldMessages(field.state.meta.errors)} />
+              <FormFieldError errors={fieldMessages(field.state.meta.errors)} />
             </div>
           )}
         </form.AppField>
@@ -198,13 +146,17 @@ export function NoteForm({ target, followUpClosed = false, standing, today }: No
           <form.AppField
             name='followUp'
             validators={{
-              onSubmit: ({ value }) => (choiceOf(value) === null ? CHOOSE_FOLLOW_UP : undefined)
+              onSubmit: ({ value }) =>
+                draftFollowUpChoice(value, standing, today, followUpClosed) === null
+                  ? CHOOSE_FOLLOW_UP
+                  : undefined
             }}
           >
             {(field) => {
               const draft = field.state.value;
-              const effectivePick = effectivePickOf(draft);
-              const askFollowUp = field.state.meta.errors.length > 0 || serverAsked;
+              const effectivePick = draftFollowUpPick(draft, standing);
+              const missing = field.state.meta.errors.length > 0;
+              const askFollowUp = missing || serverAsked;
               return (
                 <div className='grid gap-1.5'>
                   <span
@@ -226,7 +178,7 @@ export function NoteForm({ target, followUpClosed = false, standing, today }: No
                       value={effectivePick}
                       onValueChange={(next) => {
                         field.handleChange({ ...draft, pick: next });
-                        add.reset();
+                        forgetServerAnswer();
                         if (next === 'pick') setCalendarOpen(true);
                       }}
                     />
@@ -258,7 +210,12 @@ export function NoteForm({ target, followUpClosed = false, standing, today }: No
                       </Popover>
                     ) : null}
                   </div>
-                  {askFollowUp ? (
+                  {missing ? (
+                    <FormFieldError id={`${id}-follow-up-missing`}>
+                      {CHOOSE_FOLLOW_UP}
+                    </FormFieldError>
+                  ) : serverAsked ? (
+                    // 서버가 되물은 때는 검증이 막은 제출이 아니라 초점이 어디로도 가지 않는다. 알림으로 한 번 읽힌다.
                     <FieldError id={`${id}-follow-up-missing`}>{CHOOSE_FOLLOW_UP}</FieldError>
                   ) : null}
                 </div>
@@ -271,7 +228,7 @@ export function NoteForm({ target, followUpClosed = false, standing, today }: No
             {(followUpErrors) => (
               <form.SubmitButton
                 size='sm'
-                loading={add.isPending}
+                loading={saving}
                 aria-describedby={
                   !followUpClosed && (followUpErrors > 0 || serverAsked)
                     ? `${id}-follow-up-missing`

@@ -1,6 +1,7 @@
 import { describe, expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { accountQueries } from '@/api/account';
 import type { AccountSessionView } from '@/capabilities/account';
@@ -21,6 +22,8 @@ mock.module('@/capabilities/account', () => ({
 }));
 
 const { SetupScreen } = await import('./setup-screen');
+const { BusinessRegisterForm } = await import('./business-register-form');
+const { BusinessLocationForm } = await import('./business-location-form');
 
 const registered = [
   {
@@ -175,5 +178,89 @@ describe('설정 화면 상태', () => {
 
     expect(screen.container.textContent).toContain('등록과 주소 변경은 관리자만 할 수 있어요');
     expect(screen.container.querySelector('input')?.hasAttribute('disabled')).toBe(true);
+  });
+});
+
+const formScope = { principalId: '1', workspaceId: '1' };
+
+function showRegister(savedPhone: string | null | undefined) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } }
+  });
+  if (savedPhone !== undefined) {
+    client.setQueryData(accountQueries.contactPhone(formScope).queryKey, {
+      phoneNumber: savedPhone
+    });
+  }
+  const view = render(
+    <QueryClientProvider client={client}>
+      <BusinessRegisterForm scope={formScope} canWrite />
+    </QueryClientProvider>
+  );
+  return { view, client };
+}
+
+describe('설정 화면 등록 폼', () => {
+  test('사업자등록번호 꼴 오류는 그 칸 아래에 뜨고 칸 설명으로 이어지며, 공용 실패 줄은 비어 있다', async () => {
+    const { view } = showRegister(null);
+    const user = userEvent.setup();
+    const input = view.getByLabelText('사업자등록번호');
+
+    await user.type(input, '123');
+    await user.click(view.getByRole('button', { name: '등록' }));
+
+    await waitFor(() => expect(input.getAttribute('aria-invalid')).toBe('true'));
+    const describedBy = input.getAttribute('aria-describedby') ?? '';
+    const error = view.container.querySelector(`[id="${describedBy}"]`);
+    expect(error?.textContent).toBe('숫자 열 자리 사업자등록번호를 확인해 주세요.');
+    expect(view.getByRole('alert').textContent).toBe('');
+    view.unmount();
+  });
+
+  test('사업자등록번호를 먼저 적은 뒤에 저장된 전화번호가 와도 전화번호 칸은 그 번호를 보인다', async () => {
+    const { view, client } = showRegister(undefined);
+    const user = userEvent.setup();
+
+    await user.type(view.getByLabelText('사업자등록번호'), '124');
+    act(() => {
+      client.setQueryData(accountQueries.contactPhone(formScope).queryKey, {
+        phoneNumber: '010-1234-5678'
+      });
+    });
+
+    await waitFor(() =>
+      expect((view.getByLabelText('전화번호 (선택)') as HTMLInputElement).value).toBe(
+        '010-1234-5678'
+      )
+    );
+    view.unmount();
+  });
+});
+
+const locatedBusiness = {
+  businessId: '7',
+  businessNumber: '1248100998',
+  registeredAt: '2026-09-09T00:00:00Z',
+  supplier: { kind: 'unobserved' as const },
+  location: { addressText: '서울특별시 중구 세종대로 110', updatedAt: '2026-09-09T00:00:00Z' },
+  supplierLabel: null
+};
+
+describe('사업장 주소 칸', () => {
+  test('실패 글 자리는 처음부터 알림 역할로 비어 있고, 안내 글은 칸 설명으로 이어진다', () => {
+    const view = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <BusinessLocationForm business={locatedBusiness} scope={formScope} canWrite />
+      </QueryClientProvider>
+    );
+    const input = view.getByLabelText('사업장 주소 (선택)');
+
+    expect(view.getByRole('alert').textContent).toBe('');
+    const describedBy = input.getAttribute('aria-describedby') ?? '';
+    expect(view.container.querySelector(`[id="${describedBy}"]`)?.textContent).toBe(
+      '주소는 직접 입력합니다.'
+    );
+    expect(view.getByRole('button', { name: '주소 지우기' })).toBeTruthy();
+    view.unmount();
   });
 });
