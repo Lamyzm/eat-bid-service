@@ -39,8 +39,8 @@ export function firstInvalid(form: HTMLFormElement): HTMLElement | null {
 }
 
 /**
- * 칸의 설명(aria-describedby) 가운데 오류 글이다. 이미 초점이 있는 칸에서 낸 틀린 제출은 이 글을 알림 줄로 한 번 읽힌다. 저장 시각 같은
- * 설명까지 이으면 귀로는 "확인해 주세요 … 저장"처럼 두 사실이 한 문장으로 들리므로, 오류 글(`field-error`)이 있으면 그것만 읽는다.
+ * 칸의 설명(aria-describedby) 가운데 오류 글이다. 이미 초점이 있는 칸에서 낸 틀린 제출은 이 글을 알림 줄로 한 번 읽힌다. 도움말까지
+ * 이으면 귀로는 두 사실이 한 문장으로 들리므로, 오류 글(`field-error`)이 있으면 그것만 읽는다.
  */
 export function describedText(element: HTMLElement): string {
   const owner = element.closest('[aria-describedby]') ?? element;

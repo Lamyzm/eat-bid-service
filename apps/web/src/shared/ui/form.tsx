@@ -34,7 +34,7 @@ export function useFieldWiring(description: boolean) {
   const id = useId();
   const messages = fieldMessages(field.state.meta.errors);
   const invalid = messages.length > 0;
-  // 오류를 설명보다 먼저 잇는다 — 틀렸을 때 낭독기가 저장 시각 같은 설명보다 고칠 것을 먼저 말하게 한다.
+  // 오류를 설명보다 먼저 잇는다 — 틀렸을 때 낭독기가 도움말보다 고칠 것을 먼저 말하게 한다.
   const describedBy = [invalid ? `${id}-error` : null, description ? `${id}-description` : null]
     .filter((value): value is string => value !== null)
     .join(' ');

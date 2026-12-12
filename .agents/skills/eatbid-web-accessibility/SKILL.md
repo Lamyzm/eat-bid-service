@@ -79,8 +79,8 @@ description: Eatbid Web에 누르는 것·폼·표·모달·숨김 처리를 만
 같은 이유로 예시 숫자도 거부한다 — 예시 값은 추천값으로 읽힌다(AGENTS 8).
 
 **보조 설명과 오류는 입력에 프로그램적으로 잇는다.** `aria-describedby`로 잇고, 오류일 때만 그 요소를
-`role='alert'`로 올린다. `business-location-form.tsx`는 도움말과 실패 문구가 **같은 `<p>` 하나**라 설명이
-자리를 옮기지 않는다. 값 자체가 형식에 안 맞으면 `aria-invalid`를 함께 준다(`my-rate-input.tsx`). 색만으로
+`role='alert'`로 올린다. `business-location-form.tsx`는 칸의 도움말과 별도로, 저장 실패 문구를 늘 붙어 있는 `<p>`
+하나에 채워 알림이 자리를 옮기지 않게 한다. 값 자체가 형식에 안 맞으면 `aria-invalid`를 함께 준다(`my-rate-input.tsx`). 색만으로
 오류를 말하지 않는다.
 
 폼 틀(`shared/ui/form.tsx`, #868)로 만든 폼은 칸 오류를 알림으로 올리지 않는다. 틀린 제출이면 초점을 첫 틀린 칸(칩 줄이면 칩)으로

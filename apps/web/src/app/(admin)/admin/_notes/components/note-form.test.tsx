@@ -70,6 +70,7 @@ describe('연락 기록 저장 줄', () => {
   test('연락 방법만 비면 초점이 첫 칩으로 가고 칩이 오류 글을 설명으로 가리키며, 알림으로 따로 읽히지 않는다', async () => {
     const user = userEvent.setup();
     const screen = show();
+    expect(screen.getByRole('radio', { name: '전화' }).getAttribute('aria-describedby')).toBeNull();
     await user.type(screen.getByLabelText('내용'), '메모');
     await user.click(screen.getByRole('button', { name: '저장' }));
 
