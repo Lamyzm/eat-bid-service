@@ -34,6 +34,7 @@
     "agent:instructions:check": "node tools/agent-config/check-instruction-size.mjs",
     "agent:skills:check": "node tools/agent-config/sync-skills.mjs --check",
     "agent:skills:write": "node tools/agent-config/sync-skills.mjs --write",
+    "report:web-complexity": "node tools/quality/report-web-complexity.mjs",
     "agent:eval": "node tools/agent-config/agent-eval.mjs",
     "quality:check": "node tools/architecture/run-checks.mjs --only test-names,korean-comments,docs",
     "test:quality": "node --test tools/agent-config/*.test.mjs tools/agent-hooks/*.test.mjs tools/agent-workflow/*.test.mjs tools/architecture/*.test.mjs tools/quality/*.test.mjs tools/git/*.test.mjs tools/ops/*.test.mjs tools/dev/*.test.mjs && uv run --project apps/dataplane pytest tools/quality/test_check_python_semantic_values.py tools/m1/firm-backtest -q",

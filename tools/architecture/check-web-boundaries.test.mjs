@@ -185,7 +185,6 @@ test("공통 primitive의 token 기반 press motion은 허용한다", async () =
       "  'transition-[color,background-color,border-color,opacity,transform]',",
       "  'duration-[var(--motion-duration-state)]',",
       "  'data-[interaction=press]:active:not-aria-[haspopup]:translate-y-px',",
-      "  'motion-reduce:transform-none',",
       "].join(' ');",
       "void Button;",
     ].join("\n"),

@@ -639,7 +639,7 @@ state로 표현하지 않는다.
 | 반경 | `rounded-chip`(8)·`rounded-control`(12)·`rounded-panel`(16) | — |
 | 글자 | Pretendard 가변 글꼴 하나(저장소 `styles/fonts`, next/font로 내보냄), `text-label`·`text-body`·`text-title`·`text-value`, 랜딩만 `text-headline`·`text-display` | `text-[Npx]` 금지 |
 | 단추·입력 | `Button`(기본 48px·17px·bold, `sm` 40px·14px), `Input`(48px·17px) | — |
-| 누름 | `pressable` — 0.96배·70ms, 움직임 줄이기에서는 크기를 바꾸지 않음 | 화면의 손수 press 변형 금지 |
+| 누름 | `pressable` — 0.96배·70ms, OS 움직임 줄이기 설정과 상관없이 같음(#863) | 화면의 손수 press 변형 금지, 움직임 줄이기 분기(`prefers-reduced-motion`·`motion-safe:`·`motion-reduce:`) 금지(`reduced-motion-branch`) |
 | 화면 틀 | `PageFrame width`(`narrow` 672·`wide` 1760·`fill` 2560, 기본값 없음)·`PageHeader` — 틀은 셸 칸 전부, 머리 줄과 내용이 같은 상한에서 왼쪽 정렬(§4). 뼈대(loading)도 같은 틀 | `mx-auto`+`max-w-` 틀 금지, 임의 폭 금지, 화면 틀 파일(page·layout·`*-frame`)의 손 폭 금지(`frame-hand-width`) |
 | 이동 | 메뉴를 누르면 그 화면의 틀과 뼈대(loading)가 바로 선다. 링크 옆 도는 표시는 두지 않는다(#366) — 틀은 미리 받아 한 시간 쓴다(`staleTimes.static`) | — |
 | 알림 | 누른 자리의 결과는 그 자리가 말하고, 사라지는 결과만 `notifyFailure`(토스트). 토스트는 창 아래 가운데에 뜬다 — 위 머리·보조 패널·운영 왼쪽 메뉴를 덮지 않는 자리(#569) | `sonner` import는 `shared/ui/notify.ts`·`sonner.tsx`뿐 |

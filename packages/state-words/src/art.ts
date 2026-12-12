@@ -71,7 +71,7 @@ export const ART_FAMILY_BY_WEIGHT: Readonly<Record<StateWeight, ArtFamilyId>> = 
   cell: "tabler",
 });
 
-/** 전체 화면 그림의 첫 장면. `prefers-reduced-motion`이거나 움직이는 그림을 불러오기 전에 보인다(§5). */
+/** 전체 화면 그림의 첫 장면. 움직이는 그림을 불러오기 전에 보인다(§5). */
 export const PAGE_STILL_FAMILY: ArtFamilyId = "fluent-3d";
 
 export interface ArtSource {
