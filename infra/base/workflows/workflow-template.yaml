@@ -44,6 +44,8 @@ spec:
       # discover-backfill 주석). entrypoint를 빠뜨리면 entrypoint-required가 실패로 알려 준다.
       #   argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint backfill-pipeline \
       #     -p mode=backfill -p start-date=20250901 -p end-date=20251130
+      # 같은 제출을 날짜 검사·겹침 확인과 함께 하는 저장소 스크립트도 있다(ADR 0087 결정 4).
+      #   pnpm ops:backfill -- --start 20250901 --end 20251130 [--submit]
       - name: mode
         value: poll-open
       # 기본값은 상세 응답의 명단·낙찰·재공고 블록을 읽으면서 참가제한지역 라벨까지 싣는 version이다

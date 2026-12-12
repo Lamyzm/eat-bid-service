@@ -88,7 +88,7 @@ SAMPLE_STAGE_ENV = {
     "EATBID_OBSERVATION_ID": "7",
     "EATBID_MART_CALC_VERSION": "mart-r6",
 }
-SHELL_CLOCK = '$(date -u +%Y-%m-%dT%H:%M:%SZ)'
+SHELL_CLOCK = "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 SHELL_VARIABLE = re.compile(r"\$\{?([A-Z_][A-Z0-9_]*)\}?")
 # eatbid-dataplane-learn은 학습 맞춤 학습(learned-pick-train, #284)이 쓰는 dataplane의 학습 꼴이다(ADR 0076 결정 5).
 PRODUCT_IMAGES = {
@@ -118,7 +118,9 @@ def _spec(document: Mapping[str, object]) -> Mapping[str, object]:
     return _mapping(document["spec"])
 
 
-def _templates(workflow_template: Mapping[str, object]) -> dict[str, Mapping[str, object]]:
+def _templates(
+    workflow_template: Mapping[str, object],
+) -> dict[str, Mapping[str, object]]:
     return {
         str(template["name"]): template
         for item in _sequence(_spec(workflow_template)["templates"])
@@ -199,9 +201,10 @@ def test_product와_base_render가_kind_구성을_유지한다(
     # migration(schema)과 db-provisioning(권한) 둘뿐이다. 여기를 늘리기 전에 새 Job이 왜 hook이어야
     # 하는지 먼저 답해야 한다.
     assert manifests.kinds.count("Job") == 2
-    assert {
-        _metadata(job)["name"] for job in manifests.of_kind("Job")
-    } == {"eatbid-migration", "eatbid-db-provisioning"}
+    assert {_metadata(job)["name"] for job in manifests.of_kind("Job")} == {
+        "eatbid-migration",
+        "eatbid-db-provisioning",
+    }
     assert manifests.kinds.count("CronJob") == 0
     assert manifests.kinds.count("Application") == 0
     assert manifests.kinds.count("Secret") == 0
@@ -245,7 +248,11 @@ def test_workflow_template가_현재_CLI와_지속_가능한_boundary를_사용�
     # 투찰·낙찰·업체가 정규화 record에 아예 담기지 않아 core 테이블이 비어 있는 채로 남는다.
     roster_parser_versions = {
         parser_version
-        for (_, endpoint, parser_version), contract in REVIEWED_EAT_SCHEMA_CONTRACTS.items()
+        for (
+            _,
+            endpoint,
+            parser_version,
+        ), contract in REVIEWED_EAT_SCHEMA_CONTRACTS.items()
         if endpoint == "bid-detail" and "ds_bidList" in contract.datasets
     }
     workflow_parameters = {
@@ -308,7 +315,9 @@ def test_workflow_template가_현재_CLI와_지속_가능한_boundary를_사용�
 
     def _source_semaphore_key(name: str) -> tuple[str, str]:
         synchronization = _mapping(templates[name]["synchronization"])
-        semaphores = [_mapping(item) for item in _sequence(synchronization["semaphores"])]
+        semaphores = [
+            _mapping(item) for item in _sequence(synchronization["semaphores"])
+        ]
         key_ref = _mapping(semaphores[0]["configMapKeyRef"])
         return (str(key_ref["name"]), str(key_ref["key"]))
 
@@ -321,7 +330,8 @@ def test_workflow_template가_현재_CLI와_지속_가능한_boundary를_사용�
         ("eatbid-workflow-limits", "eatbid-source-live"),
     ]
     assert [
-        _source_semaphore_key(name) for name in ("discover-backfill", "capture-backfill")
+        _source_semaphore_key(name)
+        for name in ("discover-backfill", "capture-backfill")
     ] == [
         ("eatbid-workflow-limits", "eatbid-source-backfill"),
         ("eatbid-workflow-limits", "eatbid-source-backfill"),
@@ -329,7 +339,8 @@ def test_workflow_template가_현재_CLI와_지속_가능한_boundary를_사용�
     # 아침 재대조도 자기 key를 쓴다(2026-09-18, EAT-275). 같은 key였을 때 재대조가 도는 네 시간 동안
     # poll-open이 굶었다.
     assert [
-        _source_semaphore_key(name) for name in ("discover-reconcile", "capture-reconcile")
+        _source_semaphore_key(name)
+        for name in ("discover-reconcile", "capture-reconcile")
     ] == [
         ("eatbid-workflow-limits", "eatbid-source-reconcile"),
         ("eatbid-workflow-limits", "eatbid-source-reconcile"),
@@ -556,7 +567,9 @@ def test_정시_수집과_아침_재대조는_같은_source_semaphore_key를_쓰
     template_spec = _spec(workflow_template)
     templates = {
         str(template["name"]): _mapping(template)
-        for template in (_mapping(item) for item in _sequence(template_spec["templates"]))
+        for template in (
+            _mapping(item) for item in _sequence(template_spec["templates"])
+        )
     }
 
     def _source_keys(entrypoint: str) -> set[str]:
@@ -568,13 +581,16 @@ def test_정시_수집과_아침_재대조는_같은_source_semaphore_key를_쓰
             if not isinstance(synchronization, Mapping):
                 continue
             for semaphore in (
-                _mapping(item) for item in _sequence(synchronization.get("semaphores", []))
+                _mapping(item)
+                for item in _sequence(synchronization.get("semaphores", []))
             ):
                 keys.add(str(_mapping(semaphore["configMapKeyRef"])["key"]))
         return keys
 
     def _entrypoint_of(cron_name: str) -> str:
-        workflow_spec = _mapping(_spec(manifests.named("CronWorkflow", cron_name))["workflowSpec"])
+        workflow_spec = _mapping(
+            _spec(manifests.named("CronWorkflow", cron_name))["workflowSpec"]
+        )
         return str(workflow_spec["entrypoint"])
 
     poll_open_keys = _source_keys(_entrypoint_of("eatbid-poll-open"))
@@ -599,7 +615,9 @@ def test_렌더된_어떤_이미지도_변환되지_않은_우리_이름으로_�
             if isinstance(image, str) and image.startswith("eatbid-"):
                 unresolved.append(image)
 
-    assert unresolved == [], f"kustomize가 바꾸지 못한 이미지 이름: {sorted(set(unresolved))}"
+    assert unresolved == [], (
+        f"kustomize가 바꾸지 못한 이미지 이름: {sorted(set(unresolved))}"
+    )
 
 
 def test_감시_CronWorkflow는_수집_템플릿에_매이지_않고_알림_비밀만_추가로_받는다(
@@ -620,7 +638,9 @@ def test_감시_CronWorkflow는_수집_템플릿에_매이지_않고_알림_비�
     assert "semaphore" not in rendered and "mutex" not in rendered
 
     template = next(
-        _mapping(item) for item in _sequence(workflow_spec["templates"]) if _mapping(item)["name"] == "check"
+        _mapping(item)
+        for item in _sequence(workflow_spec["templates"])
+        if _mapping(item)["name"] == "check"
     )
     container = _mapping(template["container"])
     # 렌더된 이미지는 digest로 고정돼 있어야 한다. 여기서 이름을 그대로 단언하면 kustomize가 그 이름을
@@ -670,7 +690,9 @@ def test_DB_백업_CronWorkflow는_매시간_소유자로_덤프해_R2에_두고
     rendered = yaml.safe_dump(backup)
     assert "semaphore" not in rendered and "mutex" not in rendered
     template = next(
-        _mapping(item) for item in _sequence(workflow_spec["templates"]) if _mapping(item)["name"] == "backup"
+        _mapping(item)
+        for item in _sequence(workflow_spec["templates"])
+        if _mapping(item)["name"] == "backup"
     )
     containers = {
         _mapping(item)["name"]: _mapping(item)
@@ -682,25 +704,40 @@ def test_DB_백업_CronWorkflow는_매시간_소유자로_덤프해_R2에_두고
     assert containers["dump"]["dependencies"] == ["prepare"]
     assert containers["upload"]["dependencies"] == ["prepare"]
     dump_env = {
-        _mapping(item)["name"]: _mapping(item) for item in _sequence(containers["dump"]["env"])
+        _mapping(item)["name"]: _mapping(item)
+        for item in _sequence(containers["dump"]["env"])
     }
     # 전체 덤프는 database 전체를 읽는다. 레거시 `public` 표가 있던 동안 migrator는 LOCK TABLE에서 거부됐고
     # (2026-09-10 실측) 그 표를 지운 뒤에도(EAT-312) 대상은 database 전체라 provisioning Job과 같은 bootstrap
     # 자격을 쓴다.
     assert "DATABASE_URL" not in dump_env
     for key in ("PGUSER", "PGPASSWORD", "PGDATABASE"):
-        assert dump_env[key]["valueFrom"]["secretKeyRef"]["name"] == "eatbid-postgres-bootstrap"
+        assert (
+            dump_env[key]["valueFrom"]["secretKeyRef"]["name"]
+            == "eatbid-postgres-bootstrap"
+        )
     dump_script = "".join(str(item) for item in _sequence(containers["dump"]["args"]))
     assert "--format=custom" in dump_script
     # schema를 좁히면 새로 생긴 schema가 백업에서 조용히 빠진다. 재해 복구 대상은 database 전체다.
     assert "--schema" not in dump_script
     upload_env = {
-        _mapping(item)["name"]: _mapping(item) for item in _sequence(containers["upload"]["env"])
+        _mapping(item)["name"]: _mapping(item)
+        for item in _sequence(containers["upload"]["env"])
     }
-    for key in ("RCLONE_CONFIG_R2_ENDPOINT", "RCLONE_CONFIG_R2_ACCESS_KEY_ID", "RCLONE_CONFIG_R2_SECRET_ACCESS_KEY", "R2_BUCKET"):
+    for key in (
+        "RCLONE_CONFIG_R2_ENDPOINT",
+        "RCLONE_CONFIG_R2_ACCESS_KEY_ID",
+        "RCLONE_CONFIG_R2_SECRET_ACCESS_KEY",
+        "R2_BUCKET",
+    ):
         assert upload_env[key]["valueFrom"]["secretKeyRef"]["name"] == "eatbid-r2"
-    upload_script = "".join(str(item) for item in _sequence(containers["upload"]["args"]))
-    assert "backup/postgres/hourly" in upload_script and "backup/postgres/daily" in upload_script
+    upload_script = "".join(
+        str(item) for item in _sequence(containers["upload"]["args"])
+    )
+    assert (
+        "backup/postgres/hourly" in upload_script
+        and "backup/postgres/daily" in upload_script
+    )
     assert "--min-age 48h" in upload_script and "--min-age 720h" in upload_script
 
 
@@ -715,7 +752,9 @@ def test_DB_백업은_덤프를_노드_디스크에_쓰지_않고_성공한_덤�
     backup = manifests.named("CronWorkflow", "eatbid-db-backup")
     workflow_spec = _mapping(_spec(backup)["workflowSpec"])
     template = next(
-        _mapping(item) for item in _sequence(workflow_spec["templates"]) if _mapping(item)["name"] == "backup"
+        _mapping(item)
+        for item in _sequence(workflow_spec["templates"])
+        if _mapping(item)["name"] == "backup"
     )
     # 파이프 양끝이 서로를 기다리다 영원히 막히지 않게 시한이 있다.
     assert int(template["activeDeadlineSeconds"]) > 0
@@ -723,7 +762,10 @@ def test_DB_백업은_덤프를_노드_디스크에_쓰지_않고_성공한_덤�
         _mapping(item)["name"]: _mapping(item)
         for item in _sequence(_mapping(template["containerSet"])["containers"])
     }
-    script = {name: "".join(str(item) for item in _sequence(c["args"])) for name, c in containers.items()}
+    script = {
+        name: "".join(str(item) for item in _sequence(c["args"]))
+        for name, c in containers.items()
+    }
 
     assert "mkfifo /work/dump.pipe" in script["prepare"]
     assert "--file=/work/dump.pipe" in script["dump"]
@@ -734,10 +776,12 @@ def test_DB_백업은_덤프를_노드_디스크에_쓰지_않고_성공한_덤�
     assert "echo ok > /work/dump.status" in script["dump"]
 
     upload = script["upload"]
-    assert "rclone rcat \"$incoming\"" in upload and "< /work/dump.pipe" in upload
+    assert 'rclone rcat "$incoming"' in upload and "< /work/dump.pipe" in upload
     assert "backup/postgres/incoming/" in upload
     # 표식을 확인하는 자리가 hourly로 옮기는 자리보다 앞이다.
-    assert upload.index('[ "$status" != "ok" ]') < upload.index('rclone moveto "$incoming" "$hourly"')
+    assert upload.index('[ "$status" != "ok" ]') < upload.index(
+        'rclone moveto "$incoming" "$hourly"'
+    )
     # daily는 hourly 사본이다. 로컬 덤프 파일은 이제 없다.
     assert 'rclone copyto "$hourly"' in upload
 
@@ -773,10 +817,15 @@ def test_스케줄_CronWorkflow는_backfill_기본_우선순위보다_높다(
     일반의 의미는 여전히 priority가 쥔다."""
     backfill_default_priority = 0
     scheduled = {
-        str(_metadata(cron)["name"]): _mapping(_spec(cron)["workflowSpec"]).get("priority")
+        str(_metadata(cron)["name"]): _mapping(_spec(cron)["workflowSpec"]).get(
+            "priority"
+        )
         for cron in manifests.of_kind("CronWorkflow")
     }
-    collection_priorities = {scheduled["eatbid-poll-open"], scheduled["eatbid-daily-reconcile"]}
+    collection_priorities = {
+        scheduled["eatbid-poll-open"],
+        scheduled["eatbid-daily-reconcile"],
+    }
     # 두 수집 스케줄은 서로 경쟁하지 않고 backfill보다만 앞서면 되므로 값 하나를 같이 쓴다.
     assert len(collection_priorities) == 1
     priority = collection_priorities.pop()
@@ -812,7 +861,9 @@ def test_backfill_pipeline은_discover_capture만_backfill_key로_바꾸고_나�
     # discover·capture는 template 필드만 다르고 나머지(dependencies·withParam·arguments)는 두 DAG가
     # 완전히 같은 task 정의를 anchor로 공유해야 한다. normalize·validate·project는 필드까지
     # 전부 같아야 한다 — semaphore가 없는 단계라 backfill 변형을 따로 둘 이유가 없다.
-    scheduled_tasks = {str(task["name"]): task for task in _dag_tasks(workflow_template)}
+    scheduled_tasks = {
+        str(task["name"]): task for task in _dag_tasks(workflow_template)
+    }
     for task in backfill_tasks:
         name = str(task["name"])
         scheduled_task = dict(scheduled_tasks[name])
@@ -828,13 +879,18 @@ def test_backfill_pipeline은_discover_capture만_backfill_key로_바꾸고_나�
     # 앞 단계에서 받는 것만 다르다(EAT-209).
     backfill_dags = {"backfill-pipeline", "windowed-backfill-pipeline"}
     live_only = {"discover", "capture"}
-    backfill_only = {"discover-backfill", "capture-backfill", "discover-backfill-windowed"}
+    backfill_only = {
+        "discover-backfill",
+        "capture-backfill",
+        "discover-backfill-windowed",
+    }
     for name, template in templates.items():
         dag = template.get("dag")
         if dag is None:
             continue
         task_templates = {
-            str(_mapping(task)["template"]) for task in _sequence(_mapping(dag)["tasks"])
+            str(_mapping(task)["template"])
+            for task in _sequence(_mapping(dag)["tasks"])
         }
         if name in backfill_dags:
             assert task_templates.isdisjoint(live_only), name
@@ -864,9 +920,17 @@ def test_eatbid_source_limit는_과도기_key이고_도는_backfill이_끝나면
     # 끝나지 않은 그 backfill의 스냅샷 안에만 남아 있다.
     workflow_template = manifests.workflow_template("eatbid-dataplane")
     templates = _templates(workflow_template)
-    for name in ("discover", "capture", "discover-backfill", "capture-backfill", "capture-reference"):
+    for name in (
+        "discover",
+        "capture",
+        "discover-backfill",
+        "capture-backfill",
+        "capture-reference",
+    ):
         synchronization = _mapping(templates[name]["synchronization"])
-        semaphores = [_mapping(item) for item in _sequence(synchronization["semaphores"])]
+        semaphores = [
+            _mapping(item) for item in _sequence(synchronization["semaphores"])
+        ]
         key_ref = _mapping(semaphores[0]["configMapKeyRef"])
         assert key_ref["key"] != "eatbid-source-limit", name
 
@@ -947,7 +1011,9 @@ def test_reference_pipeline이_수집과_투영_둘로만_돌고_예약_DAG를_�
     templates = _templates(workflow_template)
 
     # 예약 수집 DAG는 이 변경에서 그대로다. 지역 적재가 공고 수집 순서를 건드리면 안 된다.
-    assert [task["name"] for task in _dag_tasks(workflow_template)] == list(SCHEDULED_TASKS)
+    assert [task["name"] for task in _dag_tasks(workflow_template)] == list(
+        SCHEDULED_TASKS
+    )
     assert _spec(workflow_template)["entrypoint"] == "entrypoint-required"
 
     dag = _mapping(templates["reference-pipeline"]["dag"])
@@ -985,7 +1051,9 @@ def test_reference_pipeline이_수집과_투영_둘로만_돌고_예약_DAG를_�
 def test_reference_수집은_workflow_uid로_release_정체성을_결정적으로_만든다(
     manifests: ManifestSet, monkeypatch: object
 ) -> None:
-    argv = _execute_reference_capture_script(manifests, monkeypatch, SAMPLE_REFERENCE_ENV)
+    argv = _execute_reference_capture_script(
+        manifests, monkeypatch, SAMPLE_REFERENCE_ENV
+    )
     parsed = build_parser().parse_args(argv[1:])
     assert argv[0:2] == ["eatbid", "capture-reference"]
     assert parsed.run_id == UUID(SAMPLE_REFERENCE_ENV["EATBID_RUN_ID"])
@@ -993,8 +1061,12 @@ def test_reference_수집은_workflow_uid로_release_정체성을_결정적으�
     assert parsed.dataset == "legal-dong"
     assert parsed.parser_version == "mois-v1"
 
-    again = _execute_reference_capture_script(manifests, monkeypatch, SAMPLE_REFERENCE_ENV)
-    assert _flag_value(again, "--source-release-id") == _flag_value(argv, "--source-release-id")
+    again = _execute_reference_capture_script(
+        manifests, monkeypatch, SAMPLE_REFERENCE_ENV
+    )
+    assert _flag_value(again, "--source-release-id") == _flag_value(
+        argv, "--source-release-id"
+    )
 
 
 def test_reference_수집은_workflow_uid_없이_CLI를_부르지_않는다(
@@ -1003,7 +1075,9 @@ def test_reference_수집은_workflow_uid_없이_CLI를_부르지_않는다(
     for broken in ("", "not-a-uuid"):
         with pytest.raises(SystemExit) as error:
             _execute_reference_capture_script(
-                manifests, monkeypatch, {**SAMPLE_REFERENCE_ENV, "EATBID_RUN_ID": broken}
+                manifests,
+                monkeypatch,
+                {**SAMPLE_REFERENCE_ENV, "EATBID_RUN_ID": broken},
             )
         assert error.value.code == 64
 
@@ -1021,7 +1095,9 @@ def test_reference_투영의_argv가_CLI_parser의_필수_인자를_모두_채�
     parsed = build_parser().parse_args(argv[1:])
     assert parsed.observation_id == 7
     assert parsed.release_name == SAMPLE_REFERENCE_ENV["EATBID_RELEASE_NAME"]
-    assert parsed.source_release_id == UUID(SAMPLE_REFERENCE_ENV["EATBID_SOURCE_RELEASE_ID"])
+    assert parsed.source_release_id == UUID(
+        SAMPLE_REFERENCE_ENV["EATBID_SOURCE_RELEASE_ID"]
+    )
 
     declared = {
         str(item["name"])
@@ -1035,7 +1111,9 @@ def _execute_reference_capture_script(
     manifests: ManifestSet, monkeypatch: object, environment: Mapping[str, str]
 ) -> list[str]:
     workflow_template = manifests.workflow_template("eatbid-dataplane")
-    container = _mapping(_templates(workflow_template)["capture-reference"]["container"])
+    container = _mapping(
+        _templates(workflow_template)["capture-reference"]["container"]
+    )
     script = str(_sequence(container["args"])[0])
     captured: list[str] = []
 
@@ -1094,7 +1172,9 @@ def test_코드목록_pipeline이_수집과_투영_둘로만_돌고_예약_DAG�
     templates = _templates(workflow_template)
 
     # 예약 수집 DAG는 이 변경에서 그대로다. 어휘 적재가 공고 수집 순서를 건드리면 안 된다.
-    assert [task["name"] for task in _dag_tasks(workflow_template)] == list(SCHEDULED_TASKS)
+    assert [task["name"] for task in _dag_tasks(workflow_template)] == list(
+        SCHEDULED_TASKS
+    )
     assert _spec(workflow_template)["entrypoint"] == "entrypoint-required"
 
     dag = _mapping(templates["code-vocabulary-pipeline"]["dag"])
@@ -1120,12 +1200,14 @@ def test_코드목록_pipeline이_수집과_투영_둘로만_돌고_예약_DAG�
     # 어휘 적재는 제출하는 순간 멈추고, 그 사실은 실행해 봐야만 드러난다.
     template_parser_version = {
         item["name"]: item["value"]
-        for item in _sequence(_mapping(_spec(workflow_template)["arguments"])["parameters"])
+        for item in _sequence(
+            _mapping(_spec(workflow_template)["arguments"])["parameters"]
+        )
         if isinstance(item, Mapping)
     }["parser-version"]
-    assert require("code-list", parser_version=str(template_parser_version)).record_type == (
-        "code-vocabulary.v1"
-    )
+    assert require(
+        "code-list", parser_version=str(template_parser_version)
+    ).record_type == ("code-vocabulary.v1")
     for name in CODE_VOCABULARY_TASKS:
         container = _mapping(templates[name]["container"])
         assert _env(container, "EATBID_PARSER_VERSION")["value"] == (
@@ -1160,7 +1242,9 @@ def test_코드목록_수집은_workflow_uid로_release_정체성을_결정적�
     again = _execute_code_vocabulary_capture_script(
         manifests, monkeypatch, SAMPLE_CODE_VOCABULARY_ENV
     )
-    assert _flag_value(again, "--source-release-id") == _flag_value(argv, "--source-release-id")
+    assert _flag_value(again, "--source-release-id") == _flag_value(
+        argv, "--source-release-id"
+    )
     # 정부 파일 실행과 같은 workflow uid라도 다른 release 정체성을 만든다. 같은 값을 만들면 두 소스의
     # release가 서로를 막는다.
     reference = _execute_reference_capture_script(
@@ -1279,11 +1363,16 @@ def _execute_discover_script(
         assert executable == "eatbid"
         captured.extend(argv)
 
-    for key in list(SAMPLE_STAGE_ENV) + ["EATBID_START_DATE", "EATBID_END_DATE", "EATBID_RELEASE_NAME"]:
+    for key in list(SAMPLE_STAGE_ENV) + [
+        "EATBID_START_DATE",
+        "EATBID_END_DATE",
+        "EATBID_RELEASE_NAME",
+    ]:
         monkeypatch.delenv(key, raising=False)  # type: ignore[attr-defined]
     # page size는 workflow 파라미터가 아니라 template이 고정한 env라 pod가 받는 값 그대로 넣는다.
     monkeypatch.setenv(  # type: ignore[attr-defined]
-        "EATBID_DISCOVER_PAGE_SIZE", str(_env(container, "EATBID_DISCOVER_PAGE_SIZE")["value"])
+        "EATBID_DISCOVER_PAGE_SIZE",
+        str(_env(container, "EATBID_DISCOVER_PAGE_SIZE")["value"]),
     )
     for key, value in environment.items():
         monkeypatch.setenv(key, value)  # type: ignore[attr-defined]
@@ -1346,7 +1435,11 @@ def test_discover_단계는_같은_workflow에서_같은_정체성을_다시_만
         second.source_release_id,
         second.detail_run_id,
     )
-    assert (first.mode, first.start_date, first.end_date) == ("backfill", "20250901", "20251130")
+    assert (first.mode, first.start_date, first.end_date) == (
+        "backfill",
+        "20250901",
+        "20251130",
+    )
     assert first.release_name == "2025 가을 backfill"
 
 
@@ -1358,7 +1451,11 @@ def test_discover_단계는_workflow_uid_없이_CLI를_부르지_않는다(
             _execute_discover_script(
                 manifests,
                 monkeypatch,
-                {**SAMPLE_STAGE_ENV, "EATBID_RUN_ID": broken, "EATBID_RESULT_DIR": str(tmp_path)},
+                {
+                    **SAMPLE_STAGE_ENV,
+                    "EATBID_RUN_ID": broken,
+                    "EATBID_RESULT_DIR": str(tmp_path),
+                },
             )
         assert error.value.code == 64
 
@@ -1400,7 +1497,9 @@ def test_shell_단계의_argv는_CLI_parser의_필수_인자를_모두_채운다
     # 발견 뒤의 모든 단계는 detail run 정체성으로 돈다. 첫 live 실행에서 discovery run으로 발행을
     # 시도해 membership 오류가 났던 것이 근거다.
     assert parsed.run_id == UUID(SAMPLE_STAGE_ENV["EATBID_DETAIL_RUN_ID"])
-    assert parsed.source_release_id == UUID(SAMPLE_STAGE_ENV["EATBID_SOURCE_RELEASE_ID"])
+    assert parsed.source_release_id == UUID(
+        SAMPLE_STAGE_ENV["EATBID_SOURCE_RELEASE_ID"]
+    )
     assert parsed.build_sha == SAMPLE_STAGE_ENV["BUILD_SHA"]
 
     declared = {
@@ -1412,7 +1511,8 @@ def test_shell_단계의_argv는_CLI_parser의_필수_인자를_모두_채운다
     assert referenced - {"BUILD_SHA"} <= declared, referenced - declared
     for name in _input_names(template):
         assert any(
-            _env(container, str(item["name"]))["value"] == f"{{{{inputs.parameters.{name}}}}}"
+            _env(container, str(item["name"]))["value"]
+            == f"{{{{inputs.parameters.{name}}}}}"
             for item in _sequence(container["env"])
             if isinstance(item, Mapping) and "value" in item
         ), name
@@ -1421,7 +1521,9 @@ def test_shell_단계의_argv는_CLI_parser의_필수_인자를_모두_채운다
 def _stage_argv(
     manifests: ManifestSet, template_name: str, environment: Mapping[str, str]
 ) -> list[str]:
-    template = _templates(manifests.workflow_template("eatbid-dataplane"))[template_name]
+    template = _templates(manifests.workflow_template("eatbid-dataplane"))[
+        template_name
+    ]
     command = str(_sequence(_mapping(template["container"])["args"])[0])
     return _render_shell_argv(command, environment)
 
@@ -1463,9 +1565,7 @@ def test_망가진_chunk_값은_shell_확장_없이_인자_단계에서_닫힌�
     template_name = (
         "capture" if variable == "EATBID_EXTERNAL_BID_IDS_JSON" else "normalize"
     )
-    argv = _stage_argv(
-        manifests, template_name, {**SAMPLE_STAGE_ENV, variable: value}
-    )
+    argv = _stage_argv(manifests, template_name, {**SAMPLE_STAGE_ENV, variable: value})
 
     with pytest.raises(SystemExit):
         build_parser().parse_args(argv[1:])
@@ -1482,7 +1582,9 @@ def test_이미지가_굽는_release_commit_40자_BUILD_SHA로도_argv가_통과
     command = str(_sequence(_mapping(template["container"])["args"])[0])
     release_commit = "9c9ff63f479d03f0fbfcc036954e8470b182bb61"
 
-    argv = _render_shell_argv(command, {**SAMPLE_STAGE_ENV, "BUILD_SHA": release_commit})
+    argv = _render_shell_argv(
+        command, {**SAMPLE_STAGE_ENV, "BUILD_SHA": release_commit}
+    )
 
     assert build_parser().parse_args(argv[1:]).build_sha == release_commit
 
@@ -1495,7 +1597,9 @@ def test_DAG는_discover_output으로_capture와_normalize를_fan_out한다(
     tasks = {str(task["name"]): task for task in _dag_tasks(workflow_template)}
 
     discover_outputs = _output_paths(templates["discover"])
-    result_dir = _env(_mapping(templates["discover"]["container"]), "EATBID_RESULT_DIR")["value"]
+    result_dir = _env(
+        _mapping(templates["discover"]["container"]), "EATBID_RESULT_DIR"
+    )["value"]
     # 평평한 `external_bid_ids`는 pod 안에 파일로 남지만 output parameter가 아니다. 피크 월
     # 17,000건이면 아무도 읽지 않는 그 목록만으로 workflow status가 수백 KB 늘어난다.
     assert discover_outputs == {
@@ -1514,7 +1618,9 @@ def test_DAG는_discover_output으로_capture와_normalize를_fan_out한다(
     # poll-open이 상세 0건으로 좁힌 회차는 capture가 "Skipped, empty params"로 건너뛰어지고, Argo
     # v4.0.8은 건너뛴 task의 output에 valueFrom.default만 채운다. 이 값이 없으면 normalize의
     # withParam이 해석되지 않아 목록 관측만 있는 빈 회차가 발행되지 못한다(ADR 0037).
-    (capture_output,) = _sequence(_mapping(templates["capture"]["outputs"])["parameters"])
+    (capture_output,) = _sequence(
+        _mapping(templates["capture"]["outputs"])["parameters"]
+    )
     assert _mapping(_mapping(capture_output)["valueFrom"])["default"] == "[]"
 
     # fan-out 단위는 발견 건이 아니라 chunk다. 건당 pod를 띄우면 건당 약 17초 중 10초가 pod
@@ -1553,12 +1659,16 @@ def test_replay_DAG는_core만_다시_앉히고_mart는_예약에_맡긴다(
     workflow_template = manifests.workflow_template("eatbid-dataplane")
     templates = _templates(workflow_template)
     dag = _mapping(templates["replay-pipeline"]["dag"])
-    tasks = {str(_mapping(task)["name"]): _mapping(task) for task in _sequence(dag["tasks"])}
+    tasks = {
+        str(_mapping(task)["name"]): _mapping(task) for task in _sequence(dag["tasks"])
+    }
 
     assert set(tasks) == {"replay"}
     assert tasks["replay"].get("dependencies", []) == []
     # replay-pipeline이 받는 입력만으로 replay가 완전히 채워져야 ad hoc 실행이 CLI에서 멈추지 않는다.
-    assert _input_names(templates["replay-pipeline"]) == _input_names(templates["replay"])
+    assert _input_names(templates["replay-pipeline"]) == _input_names(
+        templates["replay"]
+    )
     for name, value in _task_arguments(tasks["replay"]).items():
         assert value == f"{{{{inputs.parameters.{name}}}}}", name
 
@@ -1571,12 +1681,16 @@ def test_재처리_예약은_다시_할_창이_있을_때만_replay를_돌리고
     workflow_template = manifests.workflow_template("eatbid-dataplane")
     templates = _templates(workflow_template)
     dag = _mapping(templates["advancing-replay-pipeline"]["dag"])
-    tasks = {str(_mapping(task)["name"]): _mapping(task) for task in _sequence(dag["tasks"])}
+    tasks = {
+        str(_mapping(task)["name"]): _mapping(task) for task in _sequence(dag["tasks"])
+    }
 
     assert set(tasks) == {"decide", "run"}
     # 고를 것이 있을 때만 run이 돈다.
     assert tasks["run"]["depends"] == "decide"
-    assert tasks["run"]["when"] == "{{tasks.decide.outputs.parameters.has-target}} == true"
+    assert (
+        tasks["run"]["when"] == "{{tasks.decide.outputs.parameters.has-target}} == true"
+    )
 
 
 def test_marts_단계는_열린_공고를_읽는_발행_DAG에만_붙는다(
@@ -1614,14 +1728,21 @@ def test_과거_기록_mart_예약은_하루_네_번_같은_mutex로_템플릿�
     assert workflow_spec["entrypoint"] == "history-marts"
     # 정시 수집(100)보다 낮아야 같은 mutex를 기다릴 때 사용자가 보는 스냅샷이 먼저다.
     priorities = {
-        str(_metadata(item)["name"]): _mapping(_spec(item)["workflowSpec"]).get("priority")
+        str(_metadata(item)["name"]): _mapping(_spec(item)["workflowSpec"]).get(
+            "priority"
+        )
         for item in manifests.of_kind("CronWorkflow")
     }
     assert isinstance(workflow_spec["priority"], int)
     assert workflow_spec["priority"] < priorities["eatbid-poll-open"]
 
-    template = _templates(manifests.workflow_template("eatbid-dataplane"))["history-marts"]
-    mutexes = [_mapping(item) for item in _sequence(_mapping(template["synchronization"])["mutexes"])]
+    template = _templates(manifests.workflow_template("eatbid-dataplane"))[
+        "history-marts"
+    ]
+    mutexes = [
+        _mapping(item)
+        for item in _sequence(_mapping(template["synchronization"])["mutexes"])
+    ]
     assert mutexes == [{"name": "eatbid-mart-build"}]
     container = _mapping(template["container"])
     command = str(_sequence(container["args"])[0])
@@ -1631,7 +1752,9 @@ def test_과거_기록_mart_예약은_하루_네_번_같은_mutex로_템플릿�
     assert parsed.calc_version == SAMPLE_STAGE_ENV["EATBID_MART_CALC_VERSION"]
     assert parsed.build_sha == SAMPLE_STAGE_ENV["BUILD_SHA"]
     declared = {
-        str(item["name"]) for item in _sequence(container["env"]) if isinstance(item, Mapping)
+        str(item["name"])
+        for item in _sequence(container["env"])
+        if isinstance(item, Mapping)
     }
     assert set(SHELL_VARIABLE.findall(command)) - {"BUILD_SHA"} <= declared
     assert _env(container, "EATBID_MART_CALC_VERSION")["value"] == (
@@ -1724,7 +1847,9 @@ def test_workflow_parameter는_mode_외에_backfill_창과_바닥만_추가로_�
     workflow_template = manifests.workflow_template("eatbid-dataplane")
     parameters = {
         str(item["name"]): item["value"]
-        for item in _sequence(_mapping(_spec(workflow_template)["arguments"])["parameters"])
+        for item in _sequence(
+            _mapping(_spec(workflow_template)["arguments"])["parameters"]
+        )
         if isinstance(item, Mapping)
     }
     assert parameters == {
@@ -1741,7 +1866,10 @@ def test_workflow_parameter는_mode_외에_backfill_창과_바닥만_추가로_�
     }
     discover = _templates(workflow_template)["discover"]
     discover_env = _mapping(discover["container"])
-    assert _env(discover_env, "EATBID_WORKFLOW_MODE")["value"] == "{{workflow.parameters.mode}}"
+    assert (
+        _env(discover_env, "EATBID_WORKFLOW_MODE")["value"]
+        == "{{workflow.parameters.mode}}"
+    )
     assert _env(discover_env, "EATBID_WORKFLOW_CREATED_AT")["value"] == (
         "{{workflow.creationTimestamp}}"
     )
@@ -1749,8 +1877,14 @@ def test_workflow_parameter는_mode_외에_backfill_창과_바닥만_추가로_�
     # 창은 입력을 거쳐 들어온다. 기본값이 workflow 파라미터라 부르는 쪽이 넘기지 않으면 예전과 같고,
     # 전진 pipeline만 앞 단계가 고른 창을 넘긴다(EAT-209). 이 간접이 없으면 창을 사람이 정해 주는
     # 모양에서 벗어날 수 없다.
-    assert _env(discover_env, "EATBID_START_DATE")["value"] == "{{inputs.parameters.start-date}}"
-    assert _env(discover_env, "EATBID_END_DATE")["value"] == "{{inputs.parameters.end-date}}"
+    assert (
+        _env(discover_env, "EATBID_START_DATE")["value"]
+        == "{{inputs.parameters.start-date}}"
+    )
+    assert (
+        _env(discover_env, "EATBID_END_DATE")["value"]
+        == "{{inputs.parameters.end-date}}"
+    )
     discover_inputs = {
         str(item["name"]): item.get("value")
         for item in _sequence(_mapping(discover["inputs"])["parameters"])
@@ -1807,11 +1941,18 @@ def test_migration은_sync_wave_1_hook이고_유한하며_secret_DATABASE_URL만
     # wave 0(postgres·Secret) → 1(migration) → 2(db-provisioning) → 3(server·web) 순서다.
     assert annotations["argocd.argoproj.io/hook"] == "Sync"
     assert annotations["argocd.argoproj.io/sync-wave"] == "1"
-    assert annotations["argocd.argoproj.io/hook-delete-policy"] == "BeforeHookCreation,HookSucceeded"
+    assert (
+        annotations["argocd.argoproj.io/hook-delete-policy"]
+        == "BeforeHookCreation,HookSucceeded"
+    )
     for name in ("server", "web"):
-        app_annotations = _mapping(_metadata(manifests.named("Deployment", name)).get("annotations", {}))
+        app_annotations = _mapping(
+            _metadata(manifests.named("Deployment", name)).get("annotations", {})
+        )
         assert app_annotations["argocd.argoproj.io/sync-wave"] == "3", name
-    postgres_annotations = _mapping(_metadata(manifests.named("Deployment", "postgres")).get("annotations", {}))
+    postgres_annotations = _mapping(
+        _metadata(manifests.named("Deployment", "postgres")).get("annotations", {})
+    )
     assert "argocd.argoproj.io/sync-wave" not in postgres_annotations
     spec = _spec(job)
     # 잠금 재시도 마감 55분 + 마지막 적용·시드 여유(ADR 0091). 근거는 test_db_provisioning_contract가 함께 고정한다.
@@ -1835,7 +1976,11 @@ def test_product_render는_hostPath와_literal_database_credential을_포함하�
     for document in manifests.documents:
         for mapping in _all_mappings(document):
             assert "hostPath" not in mapping
-            if mapping.get("name") in {"DATABASE_URL", "POSTGRES_PASSWORD", "PGPASSWORD"}:
+            if mapping.get("name") in {
+                "DATABASE_URL",
+                "POSTGRES_PASSWORD",
+                "PGPASSWORD",
+            }:
                 assert "value" not in mapping
                 assert "valueFrom" in mapping
 
@@ -1847,19 +1992,29 @@ def test_product_render는_hostPath와_literal_database_credential을_포함하�
 def test_database_credential은_cross_assignment_없이_consumer별로_분리된다(
     manifests: ManifestSet,
 ) -> None:
-    postgres_pod = _mapping(_mapping(_spec(manifests.named("Deployment", "postgres"))["template"])["spec"])
-    server_pod = _mapping(_mapping(_spec(manifests.named("Deployment", "server"))["template"])["spec"])
-    migration_pod = _mapping(_mapping(_spec(manifests.named("Job", "eatbid-migration"))["template"])["spec"])
+    postgres_pod = _mapping(
+        _mapping(_spec(manifests.named("Deployment", "postgres"))["template"])["spec"]
+    )
+    server_pod = _mapping(
+        _mapping(_spec(manifests.named("Deployment", "server"))["template"])["spec"]
+    )
+    migration_pod = _mapping(
+        _mapping(_spec(manifests.named("Job", "eatbid-migration"))["template"])["spec"]
+    )
     postgres = _mapping(_sequence(postgres_pod["containers"])[0])
     server = _mapping(_sequence(server_pod["containers"])[0])
     migration = _mapping(_sequence(migration_pod["containers"])[0])
     workflow = manifests.workflow_template("eatbid-dataplane")
     dataplane = _mapping(_templates(workflow)["discover"]["container"])
 
-    assert _secret_ref(_env(postgres, "POSTGRES_USER"))[0] == "eatbid-postgres-bootstrap"
+    assert (
+        _secret_ref(_env(postgres, "POSTGRES_USER"))[0] == "eatbid-postgres-bootstrap"
+    )
     assert _secret_ref(_env(server, "DATABASE_URL"))[0] == "eatbid-database-api"
     assert _secret_ref(_env(migration, "DATABASE_URL"))[0] == "eatbid-database-migrator"
-    assert _secret_ref(_env(dataplane, "DATABASE_URL"))[0] == "eatbid-database-dataplane"
+    assert (
+        _secret_ref(_env(dataplane, "DATABASE_URL"))[0] == "eatbid-database-dataplane"
+    )
 
     rendered = yaml.safe_dump_all(manifests.documents)
     # db-provisioning(소유자 권한 회수)과 db-backup(database 전체를 읽는 덤프)은 database 소유자
@@ -1874,12 +2029,15 @@ def test_database_credential은_cross_assignment_없이_consumer별로_분리된
         document = manifests.named(kind, name)
         text = yaml.safe_dump(document)
         assert assigned in text
-        assert all(secret == assigned or secret not in text for secret in (
-            "eatbid-postgres-bootstrap",
-            "eatbid-database-api",
-            "eatbid-database-migrator",
-            "eatbid-database-dataplane",
-        ))
+        assert all(
+            secret == assigned or secret not in text
+            for secret in (
+                "eatbid-postgres-bootstrap",
+                "eatbid-database-api",
+                "eatbid-database-migrator",
+                "eatbid-database-dataplane",
+            )
+        )
     assert "kind: Secret" not in rendered
 
 
@@ -1888,7 +2046,9 @@ def test_product가_정확히_image_넷을_소비하고_승격한다고_선언�
 ) -> None:
     kustomization = yaml.safe_load(PRODUCT_KUSTOMIZATION.read_text(encoding="utf-8"))
     declarations = _sequence(kustomization["images"])
-    assert {item["name"] for item in declarations if isinstance(item, Mapping)} == PRODUCT_IMAGES
+    assert {
+        item["name"] for item in declarations if isinstance(item, Mapping)
+    } == PRODUCT_IMAGES
     for item in declarations:
         image = _mapping(item)
         assert image["newName"] == f"ghcr.io/lamyzm/{image['name']}"
@@ -1917,10 +2077,15 @@ def test_product가_정확히_image_넷을_소비하고_승격한다고_선언�
     )["run"]
     for image in PRODUCT_IMAGES:
         app = image.removeprefix("eatbid-")
-        assert f"infra/envs/prod/kustomization.yaml {image} \"$(cat digests/{app})\"" in promote
+        assert (
+            f'infra/envs/prod/kustomization.yaml {image} "$(cat digests/{app})"'
+            in promote
+        )
 
 
-def test_platform_application은_최소_version으로_고정되고_live에_연결되지_않는다() -> None:
+def test_platform_application은_최소_version으로_고정되고_live에_연결되지_않는다() -> (
+    None
+):
     application = yaml.safe_load(PLATFORM_APPLICATION.read_text(encoding="utf-8"))
     source = application["spec"]["source"]
     assert source["repoURL"] == "https://argoproj.github.io/argo-helm"
@@ -1944,7 +2109,9 @@ def test_platform_application은_최소_version으로_고정되고_live에_연�
     assert "automated" not in application["spec"].get("syncPolicy", {})
 
 
-def test_fail_release_template은_DAG_밖의_운영자_entrypoint다(manifests: ManifestSet) -> None:
+def test_fail_release_template은_DAG_밖의_운영자_entrypoint다(
+    manifests: ManifestSet,
+) -> None:
     workflow_template = manifests.workflow_template("eatbid-dataplane")
     templates = _templates(workflow_template)
     template = templates["fail-release"]
@@ -1954,7 +2121,9 @@ def test_fail_release_template은_DAG_밖의_운영자_entrypoint다(manifests: 
         dag = candidate.get("dag")
         if dag is None:
             continue
-        task_templates = [_mapping(task)["template"] for task in _sequence(_mapping(dag)["tasks"])]
+        task_templates = [
+            _mapping(task)["template"] for task in _sequence(_mapping(dag)["tasks"])
+        ]
         assert "fail-release" not in task_templates
     assert "synchronization" not in template
     container = _mapping(template["container"])
@@ -2030,7 +2199,9 @@ def test_dataplane_container_template은_프로세스_설정_다섯을_모두_�
     assert checked > 0
 
 
-def test_discover는_workflow_이름을_env로_받아_run_행에_남긴다(manifests: ManifestSet) -> None:
+def test_discover는_workflow_이름을_env로_받아_run_행에_남긴다(
+    manifests: ManifestSet,
+) -> None:
     """알림의 run_id, R2 로그의 workflow 이름, 릴리스의 uid를 잇는 유일한 물건이 Workflow 객체였고 그것은
     TTL로 사라진다. discover가 이름을 run 행에 적어야 사후에 세 식별자가 만난다(ADR 0046 결정 1, EAT-231)."""
     workflow_template = manifests.workflow_template("eatbid-dataplane")
@@ -2039,7 +2210,11 @@ def test_discover는_workflow_이름을_env로_받아_run_행에_남긴다(manif
     assert _env(container, "EATBID_WORKFLOW_NAME")["value"] == "{{workflow.name}}"
     # 없을 때는 인자를 아예 빼야 한다 — 빈 문자열을 넘기면 "이름이 빈 워크플로"라는 거짓 사실이 남는다.
     source = "\n".join(str(argument) for argument in container["args"])  # type: ignore[index]
-    assert '"--workflow-name", workflow_name] if (workflow_name := os.environ.get("EATBID_WORKFLOW_NAME")) else []' in source
+    assert (
+        '"--workflow-name", workflow_name] if (workflow_name := os.environ.get("EATBID_WORKFLOW_NAME")) else []'
+        in source
+    )
+
 
 def test_mart_회수_cron은_수집이_없는_새벽에_하루_한_번_템플릿의_reap_marts를_부른다(
     manifests: ManifestSet,
@@ -2068,7 +2243,9 @@ def test_mart_회수_cron은_수집이_없는_새벽에_하루_한_번_템플릿
     reap = templates["reap-marts"]
     # 활성화와 mutex를 다투지 않는다 — 잡으면 첫 회수가 그동안 화면의 build 전환을 막는다.
     assert "synchronization" not in reap
-    args = " ".join(str(item) for item in _sequence(_mapping(reap["container"])["args"]))
+    args = " ".join(
+        str(item) for item in _sequence(_mapping(reap["container"])["args"])
+    )
     assert "eatbid reap-marts" in args
 
 
@@ -2089,7 +2266,9 @@ def test_학습_맞춤_값_예약은_저녁_두_번_mart_mutex를_낮은_우선�
     assert workflow_spec["entrypoint"] == "learned-pick-values"
     assert isinstance(workflow_spec["activeDeadlineSeconds"], int)
     priorities = {
-        str(_metadata(item)["name"]): _mapping(_spec(item)["workflowSpec"]).get("priority")
+        str(_metadata(item)["name"]): _mapping(_spec(item)["workflowSpec"]).get(
+            "priority"
+        )
         for item in manifests.of_kind("CronWorkflow")
     }
     assert isinstance(workflow_spec["priority"], int)
@@ -2115,7 +2294,8 @@ def test_학습_맞춤_값_예약은_저녁_두_번_mart_mutex를_낮은_우선�
     for name in LEARNED_PICK_MUTEX_TEMPLATES:
         template = templates[name]
         mutexes = [
-            _mapping(item) for item in _sequence(_mapping(template["synchronization"])["mutexes"])
+            _mapping(item)
+            for item in _sequence(_mapping(template["synchronization"])["mutexes"])
         ]
         assert mutexes == [{"name": "eatbid-mart-build"}], name
         for candidate in templates.values():
@@ -2134,7 +2314,11 @@ def test_학습_맞춤_값_예약은_저녁_두_번_mart_mutex를_낮은_우선�
     assert argv[0:2] == ["eatbid", "learned-pick-values"]
     parsed = build_parser().parse_args(argv[1:])
     assert parsed.build_sha == SAMPLE_STAGE_ENV["BUILD_SHA"]
-    declared = {str(item["name"]) for item in _sequence(values["env"]) if isinstance(item, Mapping)}
+    declared = {
+        str(item["name"])
+        for item in _sequence(values["env"])
+        if isinstance(item, Mapping)
+    }
     assert set(SHELL_VARIABLE.findall(command)) - {"BUILD_SHA"} <= declared
     limit_gib = _memory_gib(_mapping(_mapping(values["resources"])["limits"])["memory"])
     assert limit_gib <= 12 / 4
@@ -2147,7 +2331,10 @@ def test_학습_맞춤_값_예약은_저녁_두_번_mart_mutex를_낮은_우선�
     assert argv[0:2] == ["eatbid", "learned-pick-model-import"]
     parsed = build_parser().parse_args(argv[1:])
     assert parsed.frozen_month == "2026-12"
-    assert _env(container, "EATBID_FROZEN_MONTH")["value"] == "{{inputs.parameters.frozen-month}}"
+    assert (
+        _env(container, "EATBID_FROZEN_MONTH")["value"]
+        == "{{inputs.parameters.frozen-month}}"
+    )
 
 
 def test_학습_맞춤_학습_예약은_매달_3일_새벽_learn_꼴로_학습하고_값_계산을_잇는다(
@@ -2326,7 +2513,9 @@ def test_DAG_task는_부르는_template의_input을_하나도_빠뜨리지_않�
                 continue
             required = {
                 str(_mapping(item)["name"])
-                for item in _sequence(_mapping(called.get("inputs", {})).get("parameters", []))
+                for item in _sequence(
+                    _mapping(called.get("inputs", {})).get("parameters", [])
+                )
                 if "value" not in _mapping(item) and "valueFrom" not in _mapping(item)
             }
             supplied = {
@@ -2336,7 +2525,9 @@ def test_DAG_task는_부르는_template의_input을_하나도_빠뜨리지_않�
                 )
             }
             missing = required - supplied
-            assert not missing, f"{name}.{task_map.get('name')} -> {task_map.get('template')}: {missing}"
+            assert not missing, (
+                f"{name}.{task_map.get('name')} -> {task_map.get('template')}: {missing}"
+            )
 
 
 def test_개찰_결과_줄은_자기_key로_수집하고_목록_스냅샷을_만들지_않는다(
@@ -2349,10 +2540,21 @@ def test_개찰_결과_줄은_자기_key로_수집하고_목록_스냅샷을_만
     workflow_template = manifests.named("WorkflowTemplate", "eatbid-dataplane")
     templates = {
         str(template["name"]): _mapping(template)
-        for template in (_mapping(item) for item in _sequence(_spec(workflow_template)["templates"]))
+        for template in (
+            _mapping(item) for item in _sequence(_spec(workflow_template)["templates"])
+        )
     }
-    tasks = [_mapping(task) for task in _sequence(_mapping(templates["results-pipeline"]["dag"])["tasks"])]
-    assert [task["name"] for task in tasks] == ["discover", "capture", "normalize", "validate", "project"]
+    tasks = [
+        _mapping(task)
+        for task in _sequence(_mapping(templates["results-pipeline"]["dag"])["tasks"])
+    ]
+    assert [task["name"] for task in tasks] == [
+        "discover",
+        "capture",
+        "normalize",
+        "validate",
+        "project",
+    ]
     assert [task["template"] for task in tasks] == [
         "discover-results",
         "capture-results",
@@ -2366,3 +2568,9 @@ def test_개찰_결과_줄은_자기_key로_수집하고_목록_스냅샷을_만
     # 주기와 같은 300초다. 늦게 끝난 회차 뒤에 놓친 tick 하나만 만들어진다.
     assert spec["startingDeadlineSeconds"] == 300
 
+
+def test_모든_예약은_suspend를_Git_값으로_명시한다(manifests: ManifestSet) -> None:
+    """동기화는 kubectl로 바꾼 suspend를 Git 값으로 되돌린다(2026-10-07). 그 값을 Git이 소유하려면 매니페스트에
+    늘 적혀 있어야 한다. 비워 두면 기본값(false)이 암묵으로 소유한다(ADR 0087 결정 2)."""
+    for cron in manifests.of_kind("CronWorkflow"):
+        assert isinstance(_spec(cron).get("suspend"), bool), _metadata(cron)["name"]

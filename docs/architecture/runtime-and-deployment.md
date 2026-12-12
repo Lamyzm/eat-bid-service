@@ -136,7 +136,7 @@ semaphore key 분리다 — 스케줄 수집은 `eatbid-source-live`, backfill�
 | `poll-open` | 오늘 하루 | CLI가 `--as-of`에서 번역, 인자로 주면 거부 |
 | `poll-results` | 오늘 하루 | poll-open과 같다. CLI가 `--as-of`에서 번역, 인자로 주면 거부 |
 | `daily-reconcile` | 오늘-6일 ~ 오늘 | CLI가 `--as-of`에서 번역, 인자로 주면 거부 |
-| `backfill` | 사람이 지정 | `argo submit --from workflowtemplate/eatbid-dataplane --entrypoint backfill-pipeline -p mode=backfill -p start-date=YYYYMMDD -p end-date=YYYYMMDD` |
+| `backfill` | 사람이 지정 | `pnpm ops:backfill -- --start YYYYMMDD --end YYYYMMDD --submit`(진입점·mode·날짜를 한 모양으로 채운다, ADR 0087) |
 
 `eatbid-dataplane`의 기본 진입점은 일부러 실패하는 안내 단계 `entrypoint-required`다(ADR 0084 결정 5). 예약과 수동 제출은
 모두 `entrypoint`를 적는다. 빠뜨린 제출은 semaphore·DB에 닿기 전에 실패하고, `infra/tests`가 예약과 운영 문서의 제출 예시를
@@ -401,7 +401,14 @@ flowchart LR
   Terminate와 결과 보고 완료 표시로 풀고, 주인이 놓은 자물쇠를 아직 기다리는 회차를 깨운다. 이 예약은 전용
   ServiceAccount(Workflow patch·WorkflowTaskResult patch만)로 돌고 자물쇠·DB를 쓰지 않으며 `Replace`다. 이미 끝난
   회차가 남긴 자물쇠는 감시가 critical `stuck-lock`으로 알리고 사람이 [runbook §4.4](../operations/collection-runbook.md)
-  마지막 단계로 푼다.
+  마지막 단계로 푼다. 이 예약은 Argo의 결함을 메우는 것이다. 2026-12 기준 v4.0.16·v4.1.7에도 고쳐지지 않았고 설정으로
+  막을 수도 없다(argoproj/argo-workflows#17865 2번). 고친 버전으로 올리거나 자물쇠를 DB가 쥐게 되면([ADR 0084](../adr/0084-small-transactions-and-database-owned-locks.md))
+  지운다([ADR 0087](../adr/0087-argo-hands-off-operations.md) 결정 5).
+- **끝난 회차는 단계와 무관하게 TTL로 거둔다**(ADR 0087 결정 3). 모든 `ttlStrategy`가 `secondsAfterCompletion`을 갖는다.
+  Argo의 secondsAfterFailure는 `Failed`에만 쓰여서 `Error`로 끝난 회차와 그 실패 파드는 이 값이 없으면 영원히 남는다
+  (2026-10-14 회차가 55일 남았다). 템플릿을 부르는 예약은 템플릿의 TTL을 덮어쓰지 않는다.
+- **손 백필은 `pnpm ops:backfill`로 낸다**(ADR 0087 결정 4). 진입점을 빠뜨린 제출은 `entrypoint-required`가 막고(위 §2.1),
+  스크립트는 mode·날짜·겹침을 더 막는다. 예약은 모두 진입점을 적는다.
 - pod는 stateless다. hostPath, 로컬 SQLite, 공유 JSON 파일을 단계 계약으로 쓰지 않는다.
 - 각 실행/관측/로그에 `run_id`, correlation ID, Git SHA, image digest, parser/projector version을 남긴다.
 - 목록 응답의 `TOT_CNT`와 실제 발견 건수를 request unit 단위로 정확히 대조한다. 상세 캡처 건수는
@@ -635,6 +642,14 @@ main 병합
   회차를 기다리지 않는다. 쓰인 증거는 태그 메시지에 남고, 태그 빌드의 `test` job은 같은 증거가 있으면 validate와
   겹치는 시험을 건너뛴다(ADR 0080). 장애를 고치는 배포까지 막으면 안 되므로 `--hotfix "<사유>"`를 주면 통과하되,
   사유가 annotated tag 메시지에 남는다(EAT-242). 증거가 없는 hotfix 태그는 빌드에서 시험 전부를 돈다.
+- **동기화 시각은 Argo CD가 지킨다(2026-12-09, [ADR 0087](../adr/0087-argo-hands-off-operations.md)).** 운영
+  Application은 전용 AppProject `eatbid`(`infra/argocd/eatbid.appproject.yaml`)에 있다. deny sync window 둘이
+  자동 동기화를 미룬다. 하나는 매시 :00부터 37분으로 백업 동안이다. 다른 하나는 07·12·16·20시 :35부터 30분으로 과거 기록 mart 동안이다.
+  창 안에서 끝난 빌드는 창이 닫히는 순간 반영된다. 창이 열리기 전에 시작한 동기화는 끝까지 간다(`syncOverrun`). 사람의
+  장애 동기화는 창 안에서도 된다(`manualSync`). 그 대가로 마이그레이션 없는 릴리스의 반영이 평균 십여 분 늦어진다.
+- **예약 멈춤은 Git이 소유한다**(ADR 0087 결정 2). 동기화는 kubectl로 바꾼 `suspend`를 Git 값으로 되돌린다. 이것은
+  GitOps의 정상 동작이고 `ignoreDifferences`로 빼지 않는다. 예약 멈춤은 매니페스트의 `suspend`를 바꾸는 PR로만 한다
+  ([ADR 0084](../adr/0084-small-transactions-and-database-owned-locks.md) 결정 기록 2).
 - **마이그레이션은 잠금을 다시 시도하므로 동기화 시각을 고르지 않는다(ADR 0091, #535).** v0.1.64~66이 세 번 되감긴
   사고(2026-10-07)의 원인은 migration Job이 잠금을 한 번만 시도한 것이었다. 백업(pg_dump, 매시 :05부터 약 31분)이 모든 표에
   ACCESS SHARE를 쥐는 동안 ALTER가 실패했고, Drizzle이 대기 마이그레이션을 한 트랜잭션으로 적용하므로 같이 대기하던 것까지
@@ -654,8 +669,6 @@ main 병합
     백필·재처리 반영은 ADR 0084 2단계로 수 초 묶음이 됐다. dataplane·server에는 짧은 `lock_timeout`이 없어, 재시도하는 ALTER
     뒤에 2초 줄을 서도 늦어질 뿐 실패하지 않는다. 백업·mart 시각에는 ADR 0087(PR #367)의 deny sync window가 동기화 시작 자체를
     미룬다. 창이 없어도 재시도가 기다린다.
-  - 예약을 멈춰야 하면 `suspend: true`를 커밋한다(ADR 0084 결정 5). kubectl로 바꾼 suspend는 다음 동기화가 git 값으로
-    되돌리며, 그것이 정상 동작이다(`ignoreDifferences`를 두지 않는다).
 - **사람이 내는 마이그레이션 릴리스.** 자동 판정이 보류한 마이그레이션(지우기·이름이나 타입 바꾸기·행 고치기·큰 표 훑기·판정 불가)은
   사람이 낸다.
   - 태그 전에 대기 마이그레이션 SQL을 운영 DB에서 `begin; set local lock_timeout = '2s'; set local role eatbid_migrator; …;

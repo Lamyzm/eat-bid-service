@@ -501,6 +501,8 @@ kubectl -n eatbid rollout status deployment/argo-workflows-workflow-controller
 3. 소스 정책 위반이 우리 쪽 요청량이면 세마포어·페이지 크기·주기를 고쳐 릴리스한다. 보류는 시각이 지나면 스스로 풀린다 —
    손으로 `released_at`을 쓰지 않는다(수동 운영 쓰기 금지). 급하면 그것이 곧 "사람이 푸는 Workflow 진입점"이 필요하다는 뜻이고 별도 결정이다.
 4. 사람이 부르는 `backfill-pipeline`·`replay-pipeline`은 보류를 보지 않는다. replay는 소스를 부르지 않으므로 보류 중에도 안전하다.
+   손 백필은 `pnpm ops:backfill -- --start YYYYMMDD --end YYYYMMDD`로 매니페스트를 보고 `--submit`을 붙여 낸다. 손 YAML·`argo submit`은
+   쓰지 않는다. 템플릿에 기본 진입점이 없어 빠뜨리면 거부되고, mode·날짜를 맞추는 일은 이 스크립트가 한다(ADR 0087).
 
 ### 4.7 계약 빈틈을 한 번에 모으기 — `contract-scan` (2026-09-16, EAT-251)
 
