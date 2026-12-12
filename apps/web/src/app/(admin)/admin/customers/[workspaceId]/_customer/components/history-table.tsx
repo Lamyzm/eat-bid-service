@@ -174,7 +174,7 @@ export function HistoryTable({
                   {/* 메모는 칸 폭을 묶고 줄을 접는다 — 메모가 보이는 곳은 이 표뿐이라 자르지 않고, 넓게 두면 긴 메모가 표를 왼쪽 칸보다
                       넓혀 끝의 취소가 가로로 밀린다(#885). 메모가 있을 때만 최소 폭을 줘 어절마다 한 줄로 짓눌리지 않게 한다. */}
                   <TableCell
-                    className={`max-w-40 px-3 break-keep whitespace-normal text-ink-3 ${row.event.memo === null ? '' : 'min-w-32'}`}
+                    className={`max-w-40 px-3 wrap-anywhere break-keep whitespace-normal text-ink-3 ${row.event.memo === null ? '' : 'min-w-32'}`}
                   >
                     {row.event.memo ?? '–'}
                   </TableCell>

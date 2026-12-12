@@ -79,7 +79,7 @@ export function BusinessTable({
                 <Fragment key={business.registeredBusinessId}>
                   <TableRow className='h-14 border-0'>
                     {/* 상호는 길이가 제각각이라 접히게 둔다 — 접지 않으면 긴 상호 하나가 표를 넓혀 오른쪽 링크가 가로로 밀린다(#885). */}
-                    <TableCell className='min-w-24 px-3 break-keep whitespace-normal'>
+                    <TableCell className='min-w-24 px-3 wrap-anywhere break-keep whitespace-normal'>
                       <b>{label}</b>
                       <span className='block text-label text-ink-3 tabular-nums'>
                         {dateText(kstDateOfText(business.registeredAt), today)} 등록
