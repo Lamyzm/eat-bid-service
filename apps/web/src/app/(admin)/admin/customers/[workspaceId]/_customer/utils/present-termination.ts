@@ -32,7 +32,7 @@ export function lastExpiry(live: readonly AccountPass[]): Temporal.PlainDate | n
 }
 
 /** 해지일 칩의 `N달 뒤`다. */
-export const TERMINATION_MONTHS = ['1', '3'] as const;
+const TERMINATION_MONTHS = ['1', '3'] as const;
 
 /** 해지일은 이용권의 마지막 만료일 뒤일 수 없다. 그 뒤로 가는 `N달 뒤`는 고를 거리가 아니라 고르기에서 뺀다. */
 export function terminationMonthChoices(

@@ -6,17 +6,9 @@
 
 import { useQuery } from '@tanstack/react-query';
 
-import { operatorQueries, type OperatorCustomerSharedCustomersV1Response } from '@/api/operator';
+import { operatorQueries } from '@/api/operator';
 
-export type SharedCustomersState =
-  | { readonly kind: 'reading' }
-  | { readonly kind: 'failed'; readonly retry: () => void }
-  | {
-      readonly kind: 'ready';
-      readonly board: OperatorCustomerSharedCustomersV1Response;
-      /** 판을 읽은 뒤 등록한 사업장은 판에 없다. 그 줄은 다시 읽기를 준다. */
-      readonly retry: () => void;
-    };
+import type { SharedCustomersState } from '../utils/shared-business';
 
 export function useSharedCustomers(workspaceId: string): SharedCustomersState {
   const read = useQuery(operatorQueries.customerShared(workspaceId));

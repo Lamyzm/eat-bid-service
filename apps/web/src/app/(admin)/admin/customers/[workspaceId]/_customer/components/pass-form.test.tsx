@@ -103,4 +103,22 @@ describe('이용권 발급·연장 폼', () => {
 
     expect(screen.getByRole('alert').textContent).toBe('만료일이 시작일보다 앞이에요');
   });
+
+  test('사유를 고르지 않았거나 막힌 폼이면 입금자 칸에서 Enter를 눌러도 넘기지 않는다', async () => {
+    const user = userEvent.setup();
+    const unchosen = renderForm({ initial: { months: 1, reason: null, payerName: null } });
+    await user.type(unchosen.screen.getByLabelText('입금자 (선택)'), '김청솔{Enter}');
+    unchosen.screen.unmount();
+
+    const blocked = renderForm({
+      disabled: true,
+      initial: { months: 1, reason: 'payment', payerName: null }
+    });
+    blocked.screen.getByLabelText('입금자 (선택)').focus();
+    await user.keyboard('{Enter}');
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(unchosen.sent).toEqual([]);
+    expect(blocked.sent).toEqual([]);
+  });
 });

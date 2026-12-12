@@ -7,7 +7,16 @@ import type {
   OperatorSharedBusiness
 } from '@/api/operator';
 
-import type { SharedCustomersState } from '../hooks/use-shared-customers';
+/** 고객 한 명의 함께 넣은 고객 판 읽기 상태다. hook이 이 꼴로 돌려준다. */
+export type SharedCustomersState =
+  | { readonly kind: 'reading' }
+  | { readonly kind: 'failed'; readonly retry: () => void }
+  | {
+      readonly kind: 'ready';
+      readonly board: OperatorCustomerSharedCustomersV1Response;
+      /** 판을 읽은 뒤 등록한 사업장은 판에 없다. 그 줄은 다시 읽기를 준다. */
+      readonly retry: () => void;
+    };
 
 export type SharedBusinessState =
   | { readonly kind: 'reading' }
