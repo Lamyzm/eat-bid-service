@@ -8,7 +8,7 @@ import { terminateAccountPass } from '@/api/operator';
 import { useAppForm } from '@/shared/ui/form';
 
 import { usePassCommand } from '@/app/(admin)/admin/customers/_hooks/use-pass-command';
-import { terminationCommandOf, type TerminationValues } from '../utils/present-pass';
+import { terminationCommandOf, type TerminationValues } from '../utils/present-termination';
 
 const EMPTY: TerminationValues = {
   point: { choice: null, on: null },

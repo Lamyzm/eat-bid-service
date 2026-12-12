@@ -4,18 +4,16 @@
  */
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import type { KeyboardEvent } from 'react';
 
-import { operatorQueryKeys, revokeOperatorCustomerBusiness } from '@/api/operator';
 import { buildCustomerRoute } from '@/routing/admin';
 import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
-import { notifyFailure } from '@/shared/ui/notify';
-
 import { ToneTag } from '@/shared/ui/tone-tag';
+
+import { useConfirmStep } from '@/app/(admin)/admin/customers/_hooks/use-confirm-step';
+import { useRevokeBusiness } from '../hooks/use-revoke-business';
 
 interface SameNumberCellProps {
   readonly workspaceId: string;
@@ -34,34 +32,8 @@ export function SameNumberCell({
   headingId,
   sameNumberWorkspaceIds
 }: SameNumberCellProps) {
-  const client = useQueryClient();
-  const router = useRouter();
-  const [asking, setAsking] = useState(false);
-  // 확인 단계로 바뀌면 누른 단추가 사라진다. 초점은 안전한 쪽(그대로 두기)으로, 물러서면 처음 단추로 돌린다 — 빼기에는 주지 않는다.
-  const keep = useRef<HTMLButtonElement>(null);
-  const start = useRef<HTMLButtonElement>(null);
-  const moved = useRef(false);
-  useEffect(() => {
-    if (!moved.current) return;
-    (asking ? keep : start).current?.focus();
-  }, [asking]);
-  const ask = (next: boolean) => {
-    moved.current = true;
-    setAsking(next);
-  };
-  const revoke = useMutation({
-    mutationFn: () => revokeOperatorCustomerBusiness(workspaceId, registeredBusinessId),
-    // 확인 단계를 그대로 둔 채 줄이 사라지기를 기다린다 — 처음 단추로 돌아가면 그 사이 다시 누를 수 있다.
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: operatorQueryKeys.customers() });
-      document.getElementById(headingId)?.focus();
-      router.refresh();
-    },
-    onError: () =>
-      notifyFailure('사업장을 빼지 못했어요. 화면을 새로 고친 뒤 다시 눌러 주세요.', {
-        id: 'operator-revoke-business'
-      })
-  });
+  const { asking, ask, keepRef, startRef } = useConfirmStep();
+  const revoke = useRevokeBusiness({ workspaceId, registeredBusinessId, headingId });
 
   if (sameNumberWorkspaceIds.length === 0) return null;
   // 묶음이 아니라 두 단추가 Escape를 받는다 — 묶음(span)에 키 처리를 두면 상호작용 없는 요소가 키를 받는 꼴이 된다.
@@ -85,7 +57,7 @@ export function SameNumberCell({
         // 그대로 두기를 앞에 둔다 — 처음 단추와 같은 자리에 빼기가 오면 두 번 누름 한 번으로 빠진다.
         <span role='group' aria-label={businessLabel} className='inline-flex items-center gap-1'>
           <Button
-            ref={keep}
+            ref={keepRef}
             size='sm'
             variant='ghost'
             disabled={revoke.isPending || revoke.isSuccess}
@@ -109,7 +81,7 @@ export function SameNumberCell({
         </span>
       ) : (
         <Button
-          ref={start}
+          ref={startRef}
           size='sm'
           variant='ghost'
           className='text-ink-3'

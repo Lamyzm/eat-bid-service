@@ -11,8 +11,14 @@ const area = (code: string, label: string) => ({
   label
 });
 const groups = [{ all: area('15000', '경남/전체'), parts: [area('15653', '경남/김해시')] }];
+let catalog: unknown = { kind: 'ready', groups, index: new Map() };
 mock.module('../hooks/use-area-catalog', () => ({
-  useAreaCatalog: () => ({ kind: 'ready', groups, index: new Map() })
+  useAreaCatalog: () => catalog
+}));
+const navigation = await import('next/navigation');
+mock.module('next/navigation', () => ({
+  ...navigation,
+  useRouter: () => ({ refresh: () => undefined })
 }));
 const real = await import('@/api/operator');
 let saved: (readonly string[])[] = [];
@@ -29,9 +35,10 @@ const { AreaDialog } = await import('./area-dialog');
 afterEach(cleanup);
 beforeEach(() => {
   saved = [];
+  catalog = { kind: 'ready', groups, index: new Map() };
 });
 
-async function open() {
+async function open(current: readonly ReturnType<typeof area>[] = []) {
   const user = userEvent.setup();
   const screen = render(
     <QueryClientProvider client={new QueryClient()}>
@@ -39,7 +46,7 @@ async function open() {
         workspaceId='7'
         registeredBusinessId='3'
         businessName='청솔푸드'
-        current={[]}
+        current={current}
         trigger='지역 정하기'
       />
     </QueryClientProvider>
@@ -79,5 +86,31 @@ describe('넣을 지역 창', () => {
 
     await user.click(submit);
     await waitFor(() => expect(saved).toEqual([['15653']]));
+  });
+
+  test('찾는 말에 맞는 지역이 없으면 없다고 말하고, 지역 목록을 읽는 중·못 읽음을 목록 자리에서 말한다', async () => {
+    const { user, screen } = await open();
+    await user.type(screen.getByRole('searchbox', { name: '참가제한지역 찾기' }), '부산');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.getByText(/없어요/)).toBeTruthy();
+    screen.unmount();
+
+    catalog = { kind: 'reading' };
+    const reading = await open();
+    expect(reading.screen.queryByRole('checkbox')).toBeNull();
+    expect(reading.screen.queryByRole('alert')).toBeNull();
+    reading.screen.unmount();
+
+    catalog = { kind: 'failed', retry: () => undefined };
+    const failed = await open();
+    expect(failed.screen.getByRole('alert').textContent).toContain('지역 목록');
+  });
+
+  test('정해 둔 지역을 모두 빼면 단추가 `지역 지우기`를 말하고, 바뀐 것이 없으면 꺼져 있다', async () => {
+    const { user, screen } = await open([area('15653', '경남/김해시')]);
+    expect((screen.getByRole('button', { name: '저장' }) as HTMLButtonElement).disabled).toBe(true);
+
+    await user.click(screen.getByRole('checkbox', { name: '경남/김해시' }));
+    expect(screen.getByRole('button', { name: '지역 지우기' })).toBeTruthy();
   });
 });

@@ -5,16 +5,17 @@
  */
 'use client';
 
-import { Temporal } from '@eatbid/domain';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import type { Temporal } from '@eatbid/domain';
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
+import { useConfirmStep } from '../_hooks/use-confirm-step';
 import { useDismissNewCustomer } from '../_hooks/use-dismiss-new-customer';
-import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
-import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
+import { useFocusHeadingAfterVanish } from '../_hooks/use-focus-heading-after-vanish';
+import { dismissNoteOf, dismissNoteText, type DismissNote } from '../_utils/dismiss-note';
 
 interface DismissNewCustomerProps {
   readonly workspaceId: string;
@@ -42,63 +43,18 @@ export function DismissNewCustomer({
   fallbackFocusId,
   align
 }: DismissNewCustomerProps) {
-  const told = useRef<HTMLSpanElement>(null);
-  // 뺀 뒤에 사라질 때만 초점을 옮긴다. 쪽 넘김·개발 모드의 다시 붙이기로 사라질 때까지 제목으로 끌어가지 않는다.
-  const succeeded = useRef(false);
+  const markSucceeded = useFocusHeadingAfterVanish(fallbackFocusId);
   const dismiss = useDismissNewCustomer(workspaceId, {
     onDismissed: (at) => {
-      succeeded.current = true;
+      markSucceeded();
       onDismissed?.(at);
     }
   });
-  // 거른 목록에서는 다시 읽은 뒤 이 줄이 통째로 사라져 초점이 body로 떨어진다. 사라진 뒤 초점이 갈 곳을 잃었으면 남는 제목으로 보낸다.
-  // 다른 화면으로 옮겨 사라질 때는 그 id의 제목이 없어 아무것도 하지 않는다.
-  useEffect(() => {
-    if (fallbackFocusId === undefined) return;
-    return () => {
-      // 정리는 줄을 지우는 같은 commit 안에서 돈다. 지운 뒤의 초점을 보려고 commit이 끝난 다음 차례로 미룬다.
-      queueMicrotask(() => {
-        if (!succeeded.current) return;
-        if (document.activeElement !== null && document.activeElement !== document.body) return;
-        const heading = document.getElementById(fallbackFocusId);
-        heading?.setAttribute('tabindex', '-1');
-        heading?.focus();
-      });
-    };
-  }, [fallbackFocusId]);
-  const [asking, setAsking] = useState(false);
-  // 확인 단계로 바뀌면 누른 단추가 사라진다. 초점은 안전한 쪽(그대로 두기)으로, 물러서면 처음 단추로 돌린다.
-  const keep = useRef<HTMLButtonElement>(null);
-  const start = useRef<HTMLButtonElement>(null);
-  const moved = useRef(false);
-  useEffect(() => {
-    if (!moved.current) return;
-    (asking ? keep : start).current?.focus();
-  }, [asking]);
-  const ask = (next: boolean) => {
-    moved.current = true;
-    setAsking(next);
-  };
+  const { asking, ask, keepRef, startRef } = useConfirmStep();
 
-  const result = dismiss.data;
-  const answered = result !== undefined;
-  // 단추가 글로 바뀌면 초점이 body로 떨어진다. 결과 글로 옮겨 읽는 프로그램이 이어서 읽게 한다.
-  useEffect(() => {
-    if (answered) told.current?.focus();
-  }, [answered]);
-  const shownAt =
-    result?.kind === 'dismissed' && result.response.newCustomer.state === 'dismissed'
-      ? result.response.newCustomer.dismissedAt
-      : dismissedAt;
-
-  if (shownAt !== null || result?.kind === 'not-new') {
-    return (
-      <span ref={told} tabIndex={-1} className='rounded-chip text-label text-ink-3 tabular-nums'>
-        {shownAt === null
-          ? '이미 새 고객에서 빠졌어요'
-          : `확인함 · ${dateText(kstDateOf(Temporal.Instant.from(shownAt)), today)}`}
-      </span>
-    );
+  const note = dismissNoteOf(dismiss.data, dismissedAt);
+  if (note !== null) {
+    return <DismissNoteText note={note} today={today} answered={dismiss.data !== undefined} />;
   }
   if (asking) {
     const closeOnEscape = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -112,7 +68,7 @@ export function DismissNewCustomer({
         className={cn('flex flex-col gap-2', align === 'end' ? 'items-end' : 'items-start')}
       >
         <Button
-          ref={keep}
+          ref={keepRef}
           size='sm'
           variant='ghost'
           disabled={dismiss.isPending}
@@ -137,7 +93,7 @@ export function DismissNewCustomer({
   }
   return (
     <Button
-      ref={start}
+      ref={startRef}
       variant='ghost'
       size='sm'
       className='text-ink-2'
@@ -146,5 +102,26 @@ export function DismissNewCustomer({
     >
       새 고객에서 빼기
     </Button>
+  );
+}
+
+function DismissNoteText({
+  note,
+  today,
+  answered
+}: {
+  readonly note: DismissNote;
+  readonly today: Temporal.PlainDate;
+  /** 방금 누른 답으로 단추가 글로 바뀌었는지다. 그러면 초점이 body로 떨어지므로 이 글로 옮겨 읽는 프로그램이 이어서 읽게 한다. */
+  readonly answered: boolean;
+}) {
+  const told = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (answered) told.current?.focus();
+  }, [answered]);
+  return (
+    <span ref={told} tabIndex={-1} className='rounded-chip text-label text-ink-3 tabular-nums'>
+      {dismissNoteText(note, today)}
+    </span>
   );
 }
