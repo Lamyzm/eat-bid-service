@@ -1,25 +1,20 @@
 /**
- * @module 책임: 사업자등록번호와 선택 입력 전화번호를 받아 `등록` 한 번에 사업장 등록과 전화번호 저장을 차례로 보내고,
- * 두 명령의 검증·pending·실패 문구를 소유한다(#401·#417).
+ * @module 책임: 설정 화면 등록 카드의 두 칸(사업자등록번호·선택 전화번호)과 `등록` 단추·등록 실패 글을 그리고, 저장된 전화번호 조회를
+ * 등록 폼에 잇는다(ADR 0023, #401·#417·#868).
  */
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 
+import { accountQueries, type PrivateWorkspaceScope } from '@/api/account';
+
+import { useBusinessRegisterForm } from '../_hooks/use-business-register-form';
 import {
-  accountQueries,
-  isRegisteredBusinessConflictError,
-  putMyContactPhone,
-  registerMyBusiness,
-  type PrivateWorkspaceScope
-} from '@/api/account';
-import { Input } from '@/shared/ui/input';
-import { Label } from '@/shared/ui/label';
-import { LoadingButton } from '@/shared/ui/loading-button';
-
-import { contactPhoneChange, type ContactPhoneChange } from '../_utils/contact-phone-input';
-import { checkBusinessNumberInput } from '../_model/registered-business-view';
+  businessNumberError,
+  contactPhoneError,
+  hasRegisterWork,
+  registerFailureText
+} from '../_utils/business-register';
 
 interface BusinessRegisterFormProps {
   readonly scope: PrivateWorkspaceScope;
@@ -27,145 +22,65 @@ interface BusinessRegisterFormProps {
   readonly canWrite: boolean;
 }
 
-/** 등록과 전화번호 저장 중 어디서 멈췄는지 가른다. 사업장은 등록됐는데 번호만 못 남긴 경우를 같은 글로 덮지 않는다. */
-class ContactPhoneSaveError extends Error {}
-
-const PHONE_INVALID_TEXT = '전화번호를 010-1234-5678처럼 적어 주세요.';
-const PHONE_FAILED_TEXT = '전화번호를 저장하지 못했어요';
-
-function failureText(error: unknown): string {
-  if (error instanceof ContactPhoneSaveError) return PHONE_FAILED_TEXT;
-  if (isRegisteredBusinessConflictError(error)) {
-    return '이미 등록된 사업장이거나 등록할 수 있는 수를 넘었어요.';
-  }
-  return '등록하지 못했어요. 다시 시도해 주세요.';
-}
-
-interface Submission {
-  readonly businessNumber: string | null;
-  readonly phone: ContactPhoneChange;
-}
-
 export function BusinessRegisterForm({ scope, canWrite }: BusinessRegisterFormProps) {
-  const client = useQueryClient();
-  const inputId = useId();
-  const phoneId = useId();
-  const messageId = useId();
-  const phoneMessageId = useId();
-  const [value, setValue] = useState('');
-  // 적기 전에는 저장된 번호를 보인다. 한 번 고치면 그 글이 칸의 값이다.
-  const [phoneDraft, setPhoneDraft] = useState<string | null>(null);
-  const [formatMessage, setFormatMessage] = useState<string | null>(null);
-  const [phoneMessage, setPhoneMessage] = useState<string | null>(null);
-
-  const savedPhone = useQuery(accountQueries.contactPhone(scope));
-  const saved = savedPhone.data?.phoneNumber ?? null;
-  const phoneText = phoneDraft ?? saved ?? '';
-
-  const register = useMutation({
-    mutationFn: async ({ businessNumber, phone }: Submission) => {
-      if (businessNumber !== null) await registerMyBusiness({ businessNumber });
-      if (phone.kind !== 'save') return;
-      try {
-        await putMyContactPhone({ phoneNumber: phone.phoneNumber });
-      } catch (error) {
-        throw new ContactPhoneSaveError('전화번호 저장 실패', { cause: error });
-      }
-    },
-    onSuccess: () => {
-      setValue('');
-      setPhoneDraft(null);
-      setFormatMessage(null);
-    },
-    onSettled: (_data, error) => {
-      // 전화번호만 실패해도 사업장은 이미 등록됐을 수 있어 두 조회를 함께 새로 읽는다.
-      if (error instanceof ContactPhoneSaveError) setValue('');
-      return Promise.all([
-        client.invalidateQueries({ queryKey: accountQueries.businesses(scope).queryKey }),
-        client.invalidateQueries({ queryKey: accountQueries.contactPhone(scope).queryKey })
-      ]);
-    }
+  const savedPhone = useQuery(accountQueries.contactPhone(scope)).data?.phoneNumber ?? null;
+  const { form, register } = useBusinessRegisterForm({
+    scope,
+    savedPhone
   });
 
-  const phone = contactPhoneChange(phoneText, saved);
-  const hasBusinessNumber = value.trim() !== '';
-
-  function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    // pending 중 재제출을 막는다. 같은 번호의 두 번째 등록은 서버에서 409가 되지만 그 전에 화면이 멈춘다.
-    if (register.isPending) return;
-    const checked = hasBusinessNumber ? checkBusinessNumberInput(value) : null;
-    const businessInvalid = checked !== null && !checked.ok;
-    setFormatMessage(checked !== null && !checked.ok ? checked.message : null);
-    setPhoneMessage(phone.kind === 'invalid' ? PHONE_INVALID_TEXT : null);
-    if (businessInvalid) {
-      document.getElementById(inputId)?.focus();
-      return;
-    }
-    if (phone.kind === 'invalid') {
-      document.getElementById(phoneId)?.focus();
-      return;
-    }
-    register.mutate({ businessNumber: checked?.ok ? checked.businessNumber : null, phone });
-  }
-
-  const message = formatMessage ?? (register.isError ? failureText(register.error) : null);
-  const canSubmit = canWrite && (hasBusinessNumber || phone.kind !== 'unchanged');
-
   return (
-    <form onSubmit={submit} className='grid max-w-80 gap-3' noValidate>
-      <div className='grid gap-2'>
-        <Label htmlFor={inputId}>사업자등록번호</Label>
-        <Input
-          id={inputId}
-          value={value}
-          inputMode='numeric'
-          autoComplete='off'
-          placeholder='숫자 열 자리 또는 123-45-67890'
-          className='font-mono'
-          disabled={!canWrite}
-          aria-describedby={formatMessage === null ? undefined : messageId}
-          aria-invalid={formatMessage === null ? undefined : true}
-          onChange={(event) => setValue(event.target.value)}
-        />
-      </div>
-      <div className='grid gap-2'>
-        <Label htmlFor={phoneId}>전화번호 (선택)</Label>
-        <Input
-          id={phoneId}
-          value={phoneText}
-          type='tel'
-          inputMode='tel'
-          autoComplete='tel'
-          maxLength={24}
-          placeholder='010-0000-0000'
-          className='tabular-nums'
-          disabled={!canWrite}
-          aria-describedby={phoneMessage === null ? undefined : phoneMessageId}
-          aria-invalid={phoneMessage === null ? undefined : true}
-          onChange={(event) => {
-            setPhoneDraft(event.target.value);
-            setPhoneMessage(null);
-          }}
-        />
-        {phoneMessage === null ? null : (
-          <p id={phoneMessageId} className='text-sm text-destructive'>
-            {phoneMessage}
-          </p>
-        )}
-      </div>
-      <p id={messageId} role='alert' className='text-sm text-destructive empty:hidden'>
-        {message}
-      </p>
-      <LoadingButton
-        type='submit'
-        className='mt-1 w-full'
-        loading={register.isPending}
-        loadingLabel='등록 중…'
-        disabled={!canSubmit}
-      >
-        등록
-      </LoadingButton>
-    </form>
+    <form.AppForm>
+      <form.FormFrame blocked={register.isPending} className='grid max-w-80 gap-3'>
+        <form.AppField
+          name='businessNumber'
+          validators={{ onSubmit: ({ value }) => businessNumberError(value) }}
+        >
+          {(field) => (
+            <field.TextField
+              label='사업자등록번호'
+              inputMode='numeric'
+              autoComplete='off'
+              placeholder='숫자 열 자리 또는 123-45-67890'
+              className='font-mono'
+              disabled={!canWrite}
+            />
+          )}
+        </form.AppField>
+        <form.AppField
+          name='phone'
+          validators={{ onSubmit: ({ value }) => contactPhoneError(value, savedPhone) }}
+        >
+          {(field) => (
+            <field.TextField
+              label='전화번호 (선택)'
+              type='tel'
+              inputMode='tel'
+              autoComplete='tel'
+              maxLength={24}
+              placeholder='010-0000-0000'
+              className='tabular-nums'
+              disabled={!canWrite}
+            />
+          )}
+        </form.AppField>
+        {/* 등록·전화번호 저장의 실패 글이다. 칸의 꼴 오류는 그 칸 아래에 뜬다. 역할을 늘 두어야 낭독기가 바뀐 글을 놓치지 않는다. */}
+        <p role='alert' className='text-sm text-destructive empty:hidden'>
+          {register.isError ? registerFailureText(register.error) : null}
+        </p>
+        <form.Subscribe selector={(state) => hasRegisterWork(state.values, savedPhone)}>
+          {(work) => (
+            <form.SubmitButton
+              className='mt-1 w-full'
+              loading={register.isPending}
+              loadingLabel='등록 중…'
+              disabled={!canWrite || !work}
+            >
+              등록
+            </form.SubmitButton>
+          )}
+        </form.Subscribe>
+      </form.FormFrame>
+    </form.AppForm>
   );
 }

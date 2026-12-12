@@ -67,3 +67,36 @@ export function followUpChoice(
   const on = pickedDate(pick, today, chosen);
   return on === null ? null : { kind: 'set', on: on.toString() };
 }
+
+/**
+ * 저장 폼이 들고 있는 다시 연락할 날 칸의 값이다. 칩과 `날짜 선택` 달력은 한 질문의 두 손잡이라 한 값으로 둔다 — 달력에서 날을 고르면
+ * 그 칸의 빠짐 글도 함께 지워진다. `pick`이 undefined면 아직 고르지 않았다는 뜻이고 그때는 잡힌 날에서 처음 칸을 정한다. 남긴 뒤 날이
+ * 바뀌어도 새 날에 맞는 처음 칸이 된다.
+ */
+export interface FollowUpDraft {
+  readonly pick: FollowUpPick | null | undefined;
+  readonly chosen: Temporal.PlainDate | null;
+}
+
+export const untouchedFollowUp: FollowUpDraft = { pick: undefined, chosen: null };
+
+/** 지금 골라져 보이는 칸이다. 아직 고르지 않았으면 잡힌 날의 처음 칸이다. */
+export function draftFollowUpPick(
+  draft: FollowUpDraft,
+  standing: FollowUpStanding
+): FollowUpPick | null {
+  return draft.pick === undefined ? initialFollowUpPick(standing) : draft.pick;
+}
+
+/**
+ * 저장에 보낼 `followUp`이다. 날 칸이 닫힌 업체(`영업 안 함`)는 날을 건드리지 않는다. null이면 아직 고를 것이 남아 남기기를 막는다.
+ */
+export function draftFollowUpChoice(
+  draft: FollowUpDraft,
+  standing: FollowUpStanding,
+  today: Temporal.PlainDate,
+  closed: boolean
+): OperatorFollowUpChoice | null {
+  if (closed) return { kind: 'keep' };
+  return followUpChoice(draftFollowUpPick(draft, standing), today, draft.chosen);
+}

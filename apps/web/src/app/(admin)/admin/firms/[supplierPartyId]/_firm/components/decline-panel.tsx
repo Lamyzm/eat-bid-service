@@ -1,6 +1,7 @@
 /**
  * @module 책임: 업체의 `영업 안 함` 판 — 지금 값(꺼짐·켜짐과 사유), 켤 때 사유 한 줄(필수)과 끄기, 바꾼 기록 — 을 그린다(admin-ia spec §1.4,
- * README §5.4). 켜면 서버가 같은 거래로 다시 연락할 날을 비우고, 연락 기록 판은 켜진 동안 날 칸을 두지 않는다.
+ * README §5.4). 켜면 서버가 같은 거래로 다시 연락할 날을 비우고, 연락 기록 판은 켜진 동안 날 칸을 두지 않는다. 사유 폼의 값·오류는
+ * TanStack Form(`useAppForm`)이 소유한다(ADR 0023).
  */
 'use client';
 
@@ -10,8 +11,7 @@ import { useId, useRef, useState } from 'react';
 
 import { operatorFirmDeclineReasonMaxLength, type OperatorFirmDeclineChange } from '@/api/operator';
 import { Button } from '@/shared/ui/button';
-import { Input } from '@/shared/ui/input';
-import { Label } from '@/shared/ui/label';
+import { useAppForm } from '@/shared/ui/form';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
 import { momentText } from '@/app/(admin)/admin/_utils/operator-text';
@@ -32,8 +32,6 @@ export function DeclinePanel({ supplierPartyId, changes, today }: DeclinePanelPr
   const standing = declineStanding(changes);
   const save = useSetDecline(supplierPartyId);
   const [writing, setWriting] = useState(false);
-  const [reason, setReason] = useState('');
-  const [reasonMissing, setReasonMissing] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   // 켜고 끄거나 사유 칸을 닫으면 누른 단추가 사라지고 판 머리에 다른 단추가 선다. 새로 선 단추로 초점을 옮긴다.
   const moved = useRef(false);
@@ -44,9 +42,8 @@ export function DeclinePanel({ supplierPartyId, changes, today }: DeclinePanelPr
   };
   const close = () => {
     moved.current = true;
+    // 사유 폼은 닫히면 사라지므로 적던 사유와 오류도 함께 버려진다.
     setWriting(false);
-    setReason('');
-    setReasonMissing(false);
   };
 
   return (
@@ -106,48 +103,11 @@ export function DeclinePanel({ supplierPartyId, changes, today }: DeclinePanelPr
         </p>
       ) : null}
       {standing.kind === 'off' && writing ? (
-        <form
-          aria-label='영업 안 함 켜기'
-          className='grid gap-2'
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (save.isPending) return;
-            const trimmed = reason.trim();
-            setReasonMissing(trimmed === '');
-            if (trimmed === '') return;
-            save.mutate({ declined: true, reason: trimmed }, { onSuccess: close });
-          }}
-        >
-          <Label htmlFor={`${id}-reason`} className='text-label text-ink-2'>
-            사유
-          </Label>
-          <Input
-            id={`${id}-reason`}
-            autoFocus
-            value={reason}
-            maxLength={operatorFirmDeclineReasonMaxLength}
-            placeholder='예: 거래처가 정해져 있다고 하심'
-            aria-invalid={reasonMissing || undefined}
-            aria-describedby={reasonMissing ? `${id}-reason-missing` : undefined}
-            onChange={(event) => {
-              setReason(event.target.value);
-              setReasonMissing(false);
-            }}
-          />
-          {reasonMissing ? (
-            <p id={`${id}-reason-missing`} role='alert' className='text-label text-danger'>
-              {WRITE_REASON}
-            </p>
-          ) : null}
-          <div className='flex flex-wrap gap-2'>
-            <LoadingButton type='submit' variant='outline' size='sm' loading={save.isPending}>
-              켜기
-            </LoadingButton>
-            <Button type='button' variant='ghost' size='sm' onClick={close}>
-              그대로 두기
-            </Button>
-          </div>
-        </form>
+        <DeclineReasonForm
+          pending={save.isPending}
+          onClose={close}
+          onSubmit={(reason) => save.mutate({ declined: true, reason }, { onSuccess: close })}
+        />
       ) : null}
       {save.isError ? (
         <p role='alert' className='text-label text-danger'>
@@ -181,5 +141,51 @@ export function DeclinePanel({ supplierPartyId, changes, today }: DeclinePanelPr
         </div>
       )}
     </section>
+  );
+}
+
+interface DeclineReasonFormProps {
+  readonly pending: boolean;
+  /** 앞뒤 빈칸을 덜어 낸, 비어 있지 않은 사유를 받는다. */
+  readonly onSubmit: (reason: string) => void;
+  readonly onClose: () => void;
+}
+
+/** 켤 때 적는 사유 한 줄 폼이다. 사유 값과 `사유를 적어 주세요` 오류는 이 폼(TanStack Form)이 소유한다. */
+function DeclineReasonForm({ pending, onSubmit, onClose }: DeclineReasonFormProps) {
+  const form = useAppForm({
+    defaultValues: { reason: '' },
+    onSubmit: ({ value }) => onSubmit(value.reason.trim())
+  });
+
+  return (
+    <form.AppForm>
+      <form.FormFrame blocked={pending} aria-label='영업 안 함 켜기' className='grid gap-2'>
+        <form.AppField
+          name='reason'
+          validators={{
+            onSubmit: ({ value }) => (value.trim() === '' ? WRITE_REASON : undefined)
+          }}
+        >
+          {(field) => (
+            <field.TextField
+              label='사유'
+              labelClassName='text-label text-ink-2'
+              autoFocus
+              maxLength={operatorFirmDeclineReasonMaxLength}
+              placeholder='예: 거래처가 정해져 있다고 하심'
+            />
+          )}
+        </form.AppField>
+        <div className='flex flex-wrap gap-2'>
+          <form.SubmitButton variant='outline' size='sm' loading={pending}>
+            켜기
+          </form.SubmitButton>
+          <Button type='button' variant='ghost' size='sm' onClick={onClose}>
+            그대로 두기
+          </Button>
+        </div>
+      </form.FormFrame>
+    </form.AppForm>
   );
 }
