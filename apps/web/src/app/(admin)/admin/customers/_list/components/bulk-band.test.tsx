@@ -4,7 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import type { BulkExtendAccountPassCommand, OperatorCustomerSummary } from '@/api/operator';
+import type { bulkExtendAccountPasses, OperatorCustomerSummary } from '@/api/operator';
+
+type BulkExtendAccountPassCommand = Parameters<typeof bulkExtendAccountPasses>[0];
 
 /** 서버 왕복은 여기서 증명하지 않는다. 폼 틀로 옮긴 띠가 고른 기간·사유를 보내고, 같은 묶음을 다시 보내면 같은 요청 id를 쓰는지만 본다. */
 const real = await import('@/api/operator');

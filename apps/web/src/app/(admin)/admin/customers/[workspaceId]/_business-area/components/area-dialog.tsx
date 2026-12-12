@@ -1,7 +1,7 @@
 /**
  * @module 책임: 사업장 하나의 넣을 지역을 eaT 참가제한지역 목록에서 고르고 통째로 저장하는 창을 그린다(#482). 고른 코드 그대로 저장한다 —
  * 시군구를 골라도 그 시도 전체를 저절로 더하지 않는다(김해시 제한 공고만 넣는 업체가 경남 전체 공고를 받게 되므로, #419). 고른 지역은
- * 폼 틀이 갖고(`use-area-form`), 찾기 칸은 폼 값이 아니라 폼 밖에 둔다 — 찾다가 Enter를 눌러 저장되지 않게(#884).
+ * 폼 틀이 갖고(`use-area-form`), 찾기 칸은 폼 값이 아니라 폼 밖에 두고 체크박스의 Enter도 막는다 — 저장은 단추로만 한다(#884).
  */
 'use client';
 
@@ -65,7 +65,15 @@ function AreaOption({
       <Label
         className={`flex min-h-10 cursor-pointer items-center gap-2.5 rounded-control px-2 py-2 text-body hover:bg-press ${head ? 'font-semibold' : 'font-normal'}`}
       >
-        <Checkbox checked={checked} onCheckedChange={(next) => onToggle(area, next)} />
+        {/* Base UI 체크박스는 form 안에서 Enter를 받으면 저장 단추를 대신 누른다. 여러 곳을 고르는 중에 고른 일부만 저장되고
+            창이 닫히지 않게 Enter를 막는다 — 저장은 단추로만 한다(#884). */}
+        <Checkbox
+          checked={checked}
+          onCheckedChange={(next) => onToggle(area, next)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.preventDefault();
+          }}
+        />
         {areaName(area)}
       </Label>
     </li>
