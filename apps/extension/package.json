@@ -28,7 +28,7 @@
     "@playwright/test": "1.62.1",
     "@types/bun": "1.2.22",
     "@types/chrome": "0.3.10",
-    "typescript": "5.9.3",
+    "typescript": "7.0.2",
     "wxt": "0.21.5"
   }
 }
