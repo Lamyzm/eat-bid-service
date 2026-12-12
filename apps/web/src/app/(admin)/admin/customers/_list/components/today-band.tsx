@@ -1,5 +1,6 @@
 /**
  * @module 책임: 목록 위 `오늘 연장 N곳` 띠를 그리고, 건마다 연장한 기간을 그 기간이 시작되기 전까지 취소한다(admin-area §7·§7.1).
+ * 줄의 뼈대는 공식 `Item`이다(#883).
  */
 'use client';
 
@@ -7,6 +8,7 @@ import type { Temporal } from '@eatbid/domain';
 
 import { cancelAccountPass } from '@/api/operator';
 import { Icons } from '@/shared/ui/icons';
+import { Item, ItemActions, ItemContent } from '@/shared/ui/item';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
 import { usePassCommand } from '@/app/(admin)/admin/customers/_hooks/use-pass-command';
@@ -30,29 +32,35 @@ function TodayBandRow({
   const rejected =
     command.data?.kind === 'rejected' ? rejectionText(command.data.rejection, today) : null;
   return (
-    <li className='flex min-h-12 items-center gap-3 py-1 ps-9 pe-3.5 text-body'>
-      <span className='min-w-0 truncate'>
+    <Item
+      render={<li />}
+      // 공식 Item의 둥근 테두리 칸 대신 띠 안에서 아랫줄로 나뉘는 한 줄이다. 이름이 길면 줄을 넘기지 않고 말줄임한다.
+      className='min-h-12 flex-nowrap gap-3 rounded-none border-0 border-b border-line py-1 ps-9 pe-3.5 text-body last:border-b-0'
+    >
+      <ItemContent className='block min-w-0 flex-initial truncate'>
         <b>{item.name}</b>
         {item.nextEndsAt === null ? null : (
           <span className='tabular-nums'> 만료일 {expiryText(item.nextEndsAt, today)}</span>
         )}
-      </span>
+      </ItemContent>
       {rejected === null ? null : (
         <span role='alert' className='text-label text-danger'>
           {rejected}
         </span>
       )}
-      <LoadingButton
-        variant='ghost'
-        size='sm'
-        className='ms-auto text-brand-strong'
-        loading={command.isPending}
-        onClick={() => command.mutate(undefined)}
-        aria-label={`${item.name} 연장 취소`}
-      >
-        취소
-      </LoadingButton>
-    </li>
+      <ItemActions className='ms-auto'>
+        <LoadingButton
+          variant='ghost'
+          size='sm'
+          className='text-brand-strong'
+          loading={command.isPending}
+          onClick={() => command.mutate(undefined)}
+          aria-label={`${item.name} 연장 취소`}
+        >
+          취소
+        </LoadingButton>
+      </ItemActions>
+    </Item>
   );
 }
 
@@ -77,7 +85,7 @@ export function TodayBand({
         <Icons.check className='size-5 text-brand-strong' aria-hidden />
         오늘 연장 {items.length}곳
       </h2>
-      <ul className='grid divide-y divide-line'>
+      <ul className='grid'>
         {items.map((item) => (
           <TodayBandRow key={item.accountPassId} item={item} today={today} />
         ))}
