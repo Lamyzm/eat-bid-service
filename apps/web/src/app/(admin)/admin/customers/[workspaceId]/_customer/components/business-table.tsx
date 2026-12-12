@@ -79,9 +79,10 @@ export function BusinessTable({
                 <Fragment key={business.registeredBusinessId}>
                   <TableRow className='h-14 border-0'>
                     {/* 상호는 길이가 제각각이라 접히게 둔다 — 접지 않으면 긴 상호 하나가 표를 넓혀 오른쪽 링크가 가로로 밀린다(#885). */}
-                    <TableCell className='min-w-24 px-3 wrap-anywhere break-keep whitespace-normal'>
-                      <b>{label}</b>
-                      <span className='block text-label text-ink-3 tabular-nums'>
+                    <TableCell className='min-w-24 px-3 break-keep whitespace-normal'>
+                      {/* 띄어쓰기 없는 긴 상호만 글자에서 꺾는다. 칸 전체에 걸면 칸 최소 폭이 무너져 등록일이 두 줄로 갈린다(#885). */}
+                      <b className='wrap-anywhere'>{label}</b>
+                      <span className='block text-label whitespace-nowrap text-ink-3 tabular-nums'>
                         {dateText(kstDateOfText(business.registeredAt), today)} 등록
                       </span>
                     </TableCell>
