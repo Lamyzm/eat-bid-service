@@ -16,6 +16,7 @@ import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 import { TablePagination } from '@/shared/ui/table-pagination';
 
 import {
+  customerListHref,
   customerSearchParsers,
   normalizePage,
   type CustomerSearch
@@ -161,6 +162,7 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
           pageSize={response.pageSize}
           total={response.total}
           unit='곳'
+          hrefFor={(next) => customerListHref(current, next)}
           onPage={goPage}
         />
       </div>
