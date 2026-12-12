@@ -1,4 +1,4 @@
-/** @module 책임: 쪽 번호·이전·다음 링크로 이루어진 공식 Pagination 줄의 조각을 제공한다. */
+/** @module 책임: 페이지 번호·이전·다음 링크로 이루어진 공식 Pagination 줄의 조각을 제공한다. 낱말은 KRDS 페이지네이션을 따라 `페이지`다(#879). */
 import * as React from 'react';
 import { cn } from '@/shared/lib/cn';
 
@@ -9,7 +9,7 @@ function Pagination({ className, ...props }: React.ComponentProps<'nav'>) {
   return (
     <nav
       role='navigation'
-      aria-label='쪽 이동'
+      aria-label='페이지 이동'
       data-slot='pagination'
       className={cn('mx-auto flex w-full justify-center', className)}
       {...props}
@@ -70,7 +70,7 @@ function PaginationPrevious({
 }: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
   return (
     <PaginationLink
-      aria-label='이전 쪽'
+      aria-label='이전 페이지'
       size='default'
       className={cn('pl-1.5!', className)}
       {...props}
@@ -88,7 +88,7 @@ function PaginationNext({
 }: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
   return (
     <PaginationLink
-      aria-label='다음 쪽'
+      aria-label='다음 페이지'
       size='default'
       className={cn('pr-1.5!', className)}
       {...props}
@@ -110,7 +110,7 @@ function PaginationEllipsis({ className, ...props }: React.ComponentProps<'span'
       {...props}
     >
       <IconDots />
-      <span className='sr-only'>중간 쪽 생략</span>
+      <span className='sr-only'>중간 페이지 생략</span>
     </span>
   );
 }
