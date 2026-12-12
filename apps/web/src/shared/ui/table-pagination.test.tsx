@@ -39,7 +39,7 @@ describe('표 페이지 이동 줄', () => {
       ['마지막 페이지', '/admin/customers?page=3']
     ]);
     expect(nav.textContent).toContain('전체 45곳 가운데 21–40');
-    expect(nav.textContent).toContain('3페이지 중 2페이지');
+    expect(nav.textContent).toContain('총 3페이지 중 2페이지');
   });
 
   test('수정키 없는 클릭은 화면 안에서 페이지를 바꾸고, 새 탭으로 여는 클릭은 링크에 맡긴다', async () => {
@@ -71,7 +71,7 @@ describe('표 페이지 이동 줄', () => {
     const { screen } = show(9);
     const nav = screen.getByRole('navigation', { name: '페이지 이동' });
     expect(nav.textContent).toContain('전체 45곳 가운데 41–45');
-    expect(nav.textContent).toContain('3페이지 중 3페이지');
+    expect(nav.textContent).toContain('총 3페이지 중 3페이지');
     expect(screen.getByRole('link', { name: '이전 페이지' }).getAttribute('href')).toBe(
       '/admin/customers?page=2'
     );

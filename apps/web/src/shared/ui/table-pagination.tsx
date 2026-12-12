@@ -61,6 +61,8 @@ function PageLink({
     <PaginationItem className={className}>
       <Link
         href={hrefFor(target)}
+        // 화면 안에서만 주소 상태를 바꾸는 줄은 링크를 따라가지 않으니 미리 읽어 둘 것이 없다.
+        prefetch={onPage === undefined ? undefined : false}
         aria-label={label}
         aria-disabled={blocked || undefined}
         className={buttonVariants({
@@ -103,9 +105,9 @@ export function TablePagination({
   return (
     <Pagination className='mx-0 flex-wrap items-center justify-between gap-3 px-3.5 py-3 text-label text-ink-3'>
       <span className='tabular-nums'>{`전체 ${total}${unit} 가운데 ${first}–${last}`}</span>
-      <span className='flex items-center gap-1.5'>
+      <div className='flex items-center gap-1.5'>
         <span aria-live='polite' className='me-2 font-semibold text-ink-2 tabular-nums'>
-          {`${pages}페이지 중 ${shown}페이지`}
+          {`총 ${pages}페이지 중 ${shown}페이지`}
         </span>
         <PaginationContent className='gap-1.5'>
           <PageLink
@@ -138,7 +140,7 @@ export function TablePagination({
             <Icons.chevronsRight aria-hidden />
           </PageLink>
         </PaginationContent>
-      </span>
+      </div>
     </Pagination>
   );
 }

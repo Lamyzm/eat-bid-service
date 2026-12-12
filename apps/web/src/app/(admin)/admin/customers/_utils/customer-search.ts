@@ -3,7 +3,7 @@
  * 이동 링크가 가는 같은 화면 주소를 소유한다.
  *
  * 검색어는 주소에 남기지 않는다. 사업자번호·메일·입금자가 들어가므로 기록·공유 링크에 남지 않게 화면 상태로만 둔다(admin-area §4).
- * 기본값(전체·전체·만료일 가까운 순·첫 쪽)은 nuqs가 주소에서 뺀다 — 같은 화면이 두 주소를 갖지 않게 한다.
+ * 기본값(전체·전체·만료일 가까운 순·첫 페이지)은 nuqs가 주소에서 뺀다 — 같은 화면이 두 주소를 갖지 않게 한다.
  */
 import { createSerializer, parseAsInteger, parseAsStringLiteral } from 'nuqs/server';
 
