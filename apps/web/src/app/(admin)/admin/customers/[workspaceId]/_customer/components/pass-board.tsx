@@ -19,8 +19,8 @@ import { ToneTag } from '@/shared/ui/tone-tag';
 import { usePassCommand } from '@/app/(admin)/admin/customers/_hooks/use-pass-command';
 import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
 import { expiryText, passStateLabel } from '@/app/(admin)/admin/customers/_utils/present-customer';
-import { livePasses, passLineText } from '../utils/present-pass';
-import { PassForm, type PassFormCommand } from './pass-form';
+import { livePasses, passLineText, type PassFormCommand } from '../utils/present-pass';
+import { PassForm } from './pass-form';
 import { TerminateDialog } from './terminate-dialog';
 
 interface PassBoardProps {

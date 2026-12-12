@@ -124,7 +124,9 @@ describe('이용권 해지 확인 창', () => {
     const { user, screen } = await openDialog();
 
     expect(submitButton(screen).textContent).toBe('해지');
-    expect(screen.getByText(/이 고객 사업장에 값이 나가지 않아요/).textContent).toContain('지금부터');
+    expect(screen.getByText(/이 고객 사업장에 값이 나가지 않아요/).textContent).toContain(
+      '지금부터'
+    );
 
     await user.click(screen.getByRole('radio', { name: '즉시 해지' }));
     expect(submitButton(screen).textContent).toBe('즉시 해지');
@@ -140,7 +142,12 @@ describe('이용권 해지 확인 창', () => {
     const user = userEvent.setup();
     const shortLive = [
       { ...live[0], endsAt: '2027-01-31T15:00:00Z' },
-      { ...live[0], accountPassId: '2', startsAt: '2027-01-31T15:00:00Z', endsAt: '2027-02-28T15:00:00Z' }
+      {
+        ...live[0],
+        accountPassId: '2',
+        startsAt: '2027-01-31T15:00:00Z',
+        endsAt: '2027-02-28T15:00:00Z'
+      }
     ] as unknown as AccountPass[];
     const screen = render(
       <TerminateDialog

@@ -27,6 +27,7 @@ import {
 } from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
 import { SharedAttemptsDialog } from '@/app/(admin)/admin/_shared-customers/components/shared-attempts-dialog';
 import { useSharedCustomers } from '../hooks/use-shared-customers';
+import { sharedBusinessOf, type SharedBusinessState } from '../utils/shared-business';
 
 const SHARED_READ_FAILED = customerStateCopy('cell.read-failed', {
   subject: '함께 넣은 고객'
@@ -151,49 +152,59 @@ export function SharedCustomerRow({
   columnCount,
   today
 }: SharedCustomerRowProps) {
-  const read = useSharedCustomers(workspaceId);
-  const day = Temporal.PlainDate.from(today);
-  const business =
-    read.kind === 'ready'
-      ? read.board.businesses.find((entry) => entry.registeredBusinessId === registeredBusinessId)
-      : undefined;
-  const failed = read.kind === 'failed' || (read.kind === 'ready' && business === undefined);
+  const shared = sharedBusinessOf(useSharedCustomers(workspaceId), registeredBusinessId);
   return (
     <TableRow className='border-line hover:bg-transparent'>
       <TableCell colSpan={columnCount} className='px-3 pt-0 pb-3 text-label whitespace-normal'>
         <div className='grid gap-1 rounded-control bg-press px-3 py-2'>
           <p className='font-semibold text-ink-2 tabular-nums'>
             함께 넣은 고객
-            {business !== undefined && read.kind === 'ready' ? (
+            {shared.kind === 'ready' ? (
               <span className='font-normal text-ink-3'>
                 {' · '}
-                {windowText(read.board.window)}
-                {business.basis === null
+                {windowText(shared.window)}
+                {shared.business.basis === null
                   ? null
-                  : ` · ${businessName} ${basisNoun(business.basis)} ${business.attemptCount}건`}
+                  : ` · ${businessName} ${basisNoun(shared.business.basis)} ${shared.business.attemptCount}건`}
               </span>
             ) : null}
           </p>
-          {read.kind === 'reading' ? (
-            <Skeleton className='h-5 w-2/3' />
-          ) : failed ? (
-            <p role='alert' className='flex items-center gap-2 text-label text-ink-3'>
-              {SHARED_READ_FAILED}
-              <Button variant='outline' size='sm' onClick={read.retry}>
-                {RETRY_LABEL}
-              </Button>
-            </p>
-          ) : business === undefined ? null : (
-            <Lines
-              workspaceId={workspaceId}
-              business={business}
-              businessName={businessName}
-              businessTitle={businessTitle}
-              today={day}
-            />
-          )}
+          <SharedBusinessBody
+            shared={shared}
+            workspaceId={workspaceId}
+            businessName={businessName}
+            businessTitle={businessTitle}
+            today={Temporal.PlainDate.from(today)}
+          />
         </div>
       </TableCell>
     </TableRow>
   );
+}
+
+function SharedBusinessBody({
+  shared,
+  ...lines
+}: {
+  readonly shared: SharedBusinessState;
+  readonly workspaceId: string;
+  readonly businessName: string;
+  readonly businessTitle: string;
+  readonly today: Temporal.PlainDate;
+}) {
+  switch (shared.kind) {
+    case 'reading':
+      return <Skeleton className='h-5 w-2/3' />;
+    case 'failed':
+      return (
+        <p role='alert' className='flex items-center gap-2 text-label text-ink-3'>
+          {SHARED_READ_FAILED}
+          <Button variant='outline' size='sm' onClick={shared.retry}>
+            {RETRY_LABEL}
+          </Button>
+        </p>
+      );
+    case 'ready':
+      return <Lines {...lines} business={shared.business} />;
+  }
 }

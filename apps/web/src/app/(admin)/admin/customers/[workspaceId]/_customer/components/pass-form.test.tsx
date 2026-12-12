@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event';
 
 import type { AccountPassCommandResult } from '@/api/operator';
 
-import { PassForm, type PassFormCommand } from './pass-form';
+import type { PassFormCommand } from '../utils/present-pass';
+import { PassForm } from './pass-form';
 
 /** 서버 왕복은 판(pass-board)이 맡는다. 폼이 어떤 값일 때 단추를 켜고 무엇을 넘기는지만 본다. */
 const now = Temporal.Instant.from('2026-12-12T03:00:00Z');
