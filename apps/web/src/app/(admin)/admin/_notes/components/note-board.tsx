@@ -9,7 +9,11 @@ import { Temporal } from '@eatbid/domain';
 import { customerStateCopy } from '@eatbid/state-words';
 import { useState } from 'react';
 
-import type { OperatorNoteBoardV1Response, OperatorNoteTarget } from '@/api/operator';
+import type {
+  OperatorNoteBoardV1Response,
+  OperatorNoteTarget,
+  OperatorRetractedNote
+} from '@/api/operator';
 import { stateActionLabel } from '@/shared/lib/state-action';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -25,6 +29,7 @@ const FIRST_ROWS = 10;
 const readFailure = customerStateCopy('cell.read-failed', { subject: '연락 기록' });
 const RETRY_LABEL = stateActionLabel('cell.read-failed', 'retry');
 const HEADING_ID = 'notes-title';
+const RETRACTED_ID = 'notes-retracted';
 
 interface NoteBoardProps {
   readonly target: OperatorNoteTarget;
@@ -32,11 +37,53 @@ interface NoteBoardProps {
   readonly followUpClosed?: boolean;
 }
 
+/**
+ * `더 보기`와 숨긴 기록의 펼침은 판 머리가 갖는다. 다시 읽기가 한 번 실패했다 돌아와도 펼쳐 둔 것이 접히지 않게 판 본문 밖에 둔다.
+ */
 export function NoteBoard({ target, followUpClosed = false }: NoteBoardProps) {
   const read = useNotes(target);
   const [all, setAll] = useState(false);
   const [showRetracted, setShowRetracted] = useState(false);
 
+  switch (read.kind) {
+    case 'reading':
+      return (
+        <NoteBoardFrame>
+          <div className='grid gap-2 px-3.5 pb-4'>
+            <Skeleton className='h-10 w-64' />
+            <Skeleton className='h-16 w-full' />
+          </div>
+        </NoteBoardFrame>
+      );
+    case 'failed':
+      return (
+        <NoteBoardFrame>
+          <p role='alert' className='flex items-center gap-2 px-3.5 pb-4 text-label text-ink-3'>
+            {readFailure.title}
+            <Button variant='outline' size='sm' onClick={read.retry}>
+              {RETRY_LABEL}
+            </Button>
+          </p>
+        </NoteBoardFrame>
+      );
+    case 'ready':
+      return (
+        <NoteBoardFrame>
+          <ReadyBoard
+            target={target}
+            followUpClosed={followUpClosed}
+            board={read.board}
+            all={all}
+            onAll={() => setAll(true)}
+            showRetracted={showRetracted}
+            onToggleRetracted={() => setShowRetracted((shown) => !shown)}
+          />
+        </NoteBoardFrame>
+      );
+  }
+}
+
+function NoteBoardFrame({ children }: { readonly children: React.ReactNode }) {
   return (
     <section aria-labelledby={HEADING_ID} className='rounded-panel bg-panel'>
       <h2
@@ -46,29 +93,7 @@ export function NoteBoard({ target, followUpClosed = false }: NoteBoardProps) {
       >
         연락 기록
       </h2>
-      {read.kind === 'reading' ? (
-        <div className='grid gap-2 px-3.5 pb-4'>
-          <Skeleton className='h-10 w-64' />
-          <Skeleton className='h-16 w-full' />
-        </div>
-      ) : read.kind === 'failed' ? (
-        <p role='alert' className='flex items-center gap-2 px-3.5 pb-4 text-label text-ink-3'>
-          {readFailure.title}
-          <Button variant='outline' size='sm' onClick={read.retry}>
-            {RETRY_LABEL}
-          </Button>
-        </p>
-      ) : (
-        <ReadyBoard
-          target={target}
-          followUpClosed={followUpClosed}
-          board={read.board}
-          all={all}
-          onAll={() => setAll(true)}
-          showRetracted={showRetracted}
-          onToggleRetracted={() => setShowRetracted((shown) => !shown)}
-        />
-      )}
+      {children}
     </section>
   );
 }
@@ -123,29 +148,49 @@ function ReadyBoard({
           </Button>
         </div>
       ) : null}
-      {board.retracted.length === 0 ? null : (
-        <div className='border-t border-line px-3.5 py-3'>
-          <Button
-            variant='ghost'
-            size='sm'
-            className='text-ink-2'
-            aria-expanded={showRetracted}
-            aria-controls={showRetracted ? 'notes-retracted' : undefined}
-            onClick={onToggleRetracted}
-          >
-            숨긴 기록 {board.retracted.length}건
-          </Button>
-          {showRetracted ? (
-            <ul id='notes-retracted' className='grid gap-1 pt-2'>
-              {board.retracted.map((note) => (
-                <li key={note.noteId} className='text-label text-ink-3 tabular-nums'>
-                  {retractedText(note, today)}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      )}
+      <RetractedNotes
+        notes={board.retracted}
+        today={today}
+        shown={showRetracted}
+        onToggle={onToggleRetracted}
+      />
     </>
+  );
+}
+
+function RetractedNotes({
+  notes,
+  today,
+  shown,
+  onToggle
+}: {
+  readonly notes: readonly OperatorRetractedNote[];
+  readonly today: Temporal.PlainDate;
+  readonly shown: boolean;
+  readonly onToggle: () => void;
+}) {
+  if (notes.length === 0) return null;
+  return (
+    <div className='border-t border-line px-3.5 py-3'>
+      <Button
+        variant='ghost'
+        size='sm'
+        className='text-ink-2'
+        aria-expanded={shown}
+        aria-controls={shown ? RETRACTED_ID : undefined}
+        onClick={onToggle}
+      >
+        숨긴 기록 {notes.length}건
+      </Button>
+      {shown ? (
+        <ul id={RETRACTED_ID} className='grid gap-1 pt-2'>
+          {notes.map((note) => (
+            <li key={note.noteId} className='text-label text-ink-3 tabular-nums'>
+              {retractedText(note, today)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }

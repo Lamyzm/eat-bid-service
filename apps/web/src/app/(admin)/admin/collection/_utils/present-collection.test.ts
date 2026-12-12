@@ -10,6 +10,8 @@ import {
   judgeWindowText,
   medianText,
   momentText,
+  openViolationsAsideText,
+  previousMedianText,
   seoulDay,
   emptyTicksSinceProductive,
   tickResultText
@@ -123,5 +125,32 @@ describe('수집 관제 화면 글', () => {
     expect(emptyTicksSinceProductive(ticks, '2026-12-10T05:00:00Z')).toBe(2);
     expect(emptyTicksSinceProductive(ticks, '2026-12-10T04:00:00Z')).toBeNull();
     expect(emptyTicksSinceProductive(ticks, null)).toBeNull();
+  });
+
+  test('직전 중앙값은 표본이 가득 차면 수를 적지 않고, 직전 발행이 없으면 그렇게 말한다', () => {
+    expect(previousMedianText('7.5', 5)).toBe('직전 5회 중앙값 7.5건');
+    expect(previousMedianText('12.0', 14)).toBe('직전 중앙값 12건');
+    expect(previousMedianText(null, 0)).toBe('직전 발행 없음');
+  });
+
+  test('열린 경보 머리 옆은 잘렸으면 보이는 수, 아니면 마지막 감시 시각, 감시 기록이 없으면 비운다', () => {
+    const shown = [{}, {}] as never[];
+    expect(
+      openViolationsAsideText({
+        openViolationTotal: 1234,
+        openViolations: shown,
+        lastEvaluationAt: null
+      })
+    ).toBe('1,234건 중 2건');
+    expect(
+      openViolationsAsideText({
+        openViolationTotal: 2,
+        openViolations: shown,
+        lastEvaluationAt: '2026-12-10T05:30:00Z'
+      })
+    ).toBe('마지막 감시 14:30:00');
+    expect(
+      openViolationsAsideText({ openViolationTotal: 0, openViolations: [], lastEvaluationAt: null })
+    ).toBeUndefined();
   });
 });

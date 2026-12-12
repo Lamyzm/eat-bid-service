@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { Temporal } from '@eatbid/domain';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, waitFor } from '@testing-library/react';
+import { render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type {
@@ -37,12 +37,12 @@ beforeEach(() => {
   answer = { kind: 'added', response: {} as unknown as OperatorNoteBoardV1Response };
 });
 
-function show() {
+function show(nextContactOn: string | null = null) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <NoteForm
         target={{ kind: 'customer', workspaceId: '1' }}
-        standing={followUpStanding(null, today)}
+        standing={followUpStanding(nextContactOn, today)}
         today={today}
       />
     </QueryClientProvider>
@@ -118,5 +118,41 @@ describe('연락 기록 저장 줄', () => {
     expect(screen.getByRole('button', { name: '저장' }).getAttribute('aria-describedby')).toBe(
       alert.id
     );
+  });
+
+  test('잡힌 날이 지났는데 날을 고르지 않고 누르면 날 칸이 틀렸다고 말하고 알림으로 따로 읽히지 않으며 보내지 않는다', async () => {
+    const user = userEvent.setup();
+    const screen = show('2026-12-09');
+    await user.click(screen.getByRole('radio', { name: '전화' }));
+    await user.type(screen.getByLabelText('내용'), '통화함');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    const group = screen.getByRole('radiogroup', { name: /다시 연락할 날/u });
+    await waitFor(() => expect(group.getAttribute('aria-invalid')).toBe('true'));
+    const message = screen.getByText('다시 연락할 날을 선택해 주세요');
+    const [firstChip] = within(group).getAllByRole('radio');
+    expect(firstChip!.getAttribute('aria-describedby')).toBe(message.id);
+    expect(screen.getByRole('button', { name: '저장' }).getAttribute('aria-describedby')).toBe(
+      message.id
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(sent).toEqual([]);
+  });
+
+  test('날짜 선택을 누르면 달력이 열리고, 날을 고르면 닫히며 칩에 그 날이 붙고 그 날로 남긴다', async () => {
+    const user = userEvent.setup();
+    const screen = show();
+    await user.click(screen.getByRole('radio', { name: '메모' }));
+    await user.type(screen.getByLabelText('내용'), '다음 주 통화');
+    await user.click(screen.getByRole('radio', { name: '날짜 선택' }));
+
+    const day = await screen.findByRole('button', { name: '2026년 12월 18일' });
+    await user.click(day);
+    await waitFor(() => expect(screen.queryByRole('grid')).toBeNull());
+    expect(screen.getByRole('radio', { name: /날짜 선택/u }).textContent).toBe('날짜 선택12-18');
+
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(sent.length).toBe(1));
+    expect(sent[0]).toMatchObject({ followUp: { kind: 'set', on: '2026-12-18' } });
   });
 });
