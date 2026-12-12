@@ -35,6 +35,7 @@ function TodayBandRow({
     <Item
       render={<li />}
       // 공식 Item의 둥근 테두리 칸 대신 띠 안에서 아랫줄로 나뉘는 한 줄이다. 이름이 길면 줄을 넘기지 않고 말줄임한다.
+      // Item의 `px-3`는 cn이 지우지 않고 남지만, Tailwind가 `ps-*`·`pe-*`를 그 뒤에 내보내 이 줄의 여백이 이긴다.
       className='min-h-12 flex-nowrap gap-3 rounded-none border-0 border-b border-line py-1 ps-9 pe-3.5 text-body last:border-b-0'
     >
       <ItemContent className='block min-w-0 flex-initial truncate'>

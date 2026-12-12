@@ -47,7 +47,7 @@ export function NoteRow({ target, note, today, headingId }: NoteRowProps) {
   return (
     <Item
       render={<li />}
-      // 공식 Item은 둥근 테두리 칸이다. 판 안에서 윗줄 하나로 나뉘는 기록 줄이라 테두리·반경·글자를 판 꼴로 덮는다.
+      // 공식 Item은 둥근 테두리 칸이다. 판 안에서 윗줄 하나로 나뉘는 기록 줄이라 칸 꼴(테두리·반경·여백·간격·줄바꿈·글자)을 판 꼴로 덮는다.
       className='flex-nowrap items-start gap-3 rounded-none border-0 border-t border-line px-3.5 py-3 text-body'
     >
       <ItemContent className='min-w-0 gap-1'>

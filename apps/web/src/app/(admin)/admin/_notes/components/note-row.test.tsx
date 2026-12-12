@@ -45,6 +45,8 @@ describe('연락 기록 한 줄', () => {
     expect(classes).toEqual(expect.arrayContaining(['rounded-none', 'border-0', 'border-t']));
     expect(classes).not.toContain('rounded-lg');
     expect(classes).not.toContain('border-transparent');
+    expect(classes).not.toContain('text-sm');
+    expect(classes).not.toContain('flex-wrap');
   });
 
   test('숨기기를 누르면 같은 자리에서 그대로 두기로 초점이 가고, Escape로 물러서면 숨기기로 돌아온다', async () => {
