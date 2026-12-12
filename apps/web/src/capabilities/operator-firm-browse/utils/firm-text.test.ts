@@ -89,6 +89,23 @@ describe('업체를 부르는 글', () => {
     ).toEqual({ firmId: '7', name: '900-00-00035', businessNumber: '900-00-00035', latest: null });
   });
 
+  test('명단 지역이 없거나 비었으면 최근 명단은 개찰일만 쓴다', () => {
+    const base = {
+      supplierPartyId: '8',
+      supplierLabel: '다라식품',
+      businessNumber: null,
+      lastOpenedAt: '2026-11-27T16:00:00Z'
+    };
+    for (const latestEligibilityAreas of [null, []]) {
+      expect(presentFirmOption({ ...base, latestEligibilityAreas })).toEqual({
+        firmId: '8',
+        name: '다라식품',
+        businessNumber: null,
+        latest: '마지막 개찰 2026년 11월 28일'
+      });
+    }
+  });
+
   test('최근 칩은 업체 번호와 부르는 이름만 싣는다', () => {
     expect(
       presentFirmChip({
