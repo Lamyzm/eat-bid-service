@@ -1,4 +1,4 @@
-/** @module 책임: 여럿 중 하나를 고르는 공식 Radio Group과 각 고름 칸을 제공한다. */
+/** @module 책임: 여럿 중 하나를 고르는 공식 Radio Group과 각 고름 칸(동그라미 꼴·칩 꼴)을 제공한다. */
 'use client';
 
 import { Radio as RadioPrimitive } from '@base-ui/react/radio';
@@ -35,4 +35,21 @@ function RadioGroupItem({ className, ...props }: RadioPrimitive.Root.Props) {
   );
 }
 
-export { RadioGroup, RadioGroupItem };
+/**
+ * 글이 칸 안에 들어가는 칩 꼴 고름 칸이다. 공식 `RadioGroupItem`은 동그라미 표시만 그리고 글을 자식으로 받지 않아, 선택지 몇 개를 한눈에
+ * 비교하는 칩 줄(`ChoiceChips`)을 위해 같은 Base UI Radio에 칩 모양만 입힌다(#882). 고름·화살표 이동·초점은 Radio Group이 소유한다.
+ */
+function RadioGroupChip({ className, ...props }: RadioPrimitive.Root.Props) {
+  return (
+    <RadioPrimitive.Root
+      data-slot='radio-group-chip'
+      className={cn(
+        'pressable inline-flex h-10 items-center gap-1.5 rounded-control bg-press px-3.5 text-body text-ink-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:text-ink-3 data-checked:bg-brand-weak data-checked:font-bold data-checked:text-brand-strong',
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+export { RadioGroup, RadioGroupChip, RadioGroupItem };
