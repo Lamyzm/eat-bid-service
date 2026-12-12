@@ -79,7 +79,7 @@ export function TablePagination({ page, pageSize, total, unit, onPage }: TablePa
         </span>
         <PaginationContent className='gap-1.5'>
           <PageButton
-            label='첫 페이지'
+            label='처음 페이지'
             target={1}
             blocked={atStart}
             onPage={onPage}

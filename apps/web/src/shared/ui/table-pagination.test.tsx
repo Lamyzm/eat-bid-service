@@ -25,14 +25,14 @@ describe('표 페이지 이동 줄', () => {
     const items = within(nav).getAllByRole('listitem');
     expect(
       items.map((item) => within(item).getByRole('button').getAttribute('aria-label'))
-    ).toEqual(['첫 페이지', '이전 페이지', '다음 페이지', '마지막 페이지']);
+    ).toEqual(['처음 페이지', '이전 페이지', '다음 페이지', '마지막 페이지']);
     expect(nav.textContent).toContain('전체 45곳 가운데 21–40');
     expect(nav.textContent).toContain('2페이지 / 전체 3페이지');
   });
 
   test('가운데 페이지에서는 단추마다 그 페이지로 가자고 부르는 쪽에 알린다', async () => {
     const { screen, moved } = show(2);
-    for (const name of ['첫 페이지', '이전 페이지', '다음 페이지', '마지막 페이지']) {
+    for (const name of ['처음 페이지', '이전 페이지', '다음 페이지', '마지막 페이지']) {
       await userEvent.click(screen.getByRole('button', { name }));
     }
     expect(moved).toEqual([1, 1, 3, 3]);
@@ -44,7 +44,7 @@ describe('표 페이지 이동 줄', () => {
     expect(previous.getAttribute('aria-disabled')).toBe('true');
     expect(previous.hasAttribute('disabled')).toBe(false);
     await userEvent.click(previous);
-    await userEvent.click(screen.getByRole('button', { name: '첫 페이지' }));
+    await userEvent.click(screen.getByRole('button', { name: '처음 페이지' }));
     expect(moved).toEqual([]);
     expect(
       screen.getByRole('button', { name: '다음 페이지' }).getAttribute('aria-disabled')
