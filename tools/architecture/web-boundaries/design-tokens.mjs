@@ -1,6 +1,6 @@
 /**
  * @module 책임: Web 화면 토대(#240)를 우회하는 글자값을 찾는다 — 초록 계열 클래스, 토큰 파일 밖 색 글자값, 테마 파일 수, 임의 글자
- * 크기·임의 폭, 가운데 정렬로 화면 틀을 손으로 다시 짓는 자리, 토스트·숫자 표기의 주인 밖 사용, 규칙이 생기지 않는 `aria-current:`
+ * 크기·임의 폭, 가운데 정렬로 화면 틀을 손으로 다시 짓는 자리, 토스트·숫자 표기·폼의 주인 밖 사용, 규칙이 생기지 않는 `aria-current:`
  * 단축 변형, OS 움직임 줄이기에 따른 분기. 옛 화면의 위반은 기준 목록에서
  * 줄어들기만 하고(ADR 0075 방식), 주인이 하나인 규칙과 테마 수는 예외 없이 판정한다.
  */
@@ -17,6 +17,7 @@ export const DESIGN_TOKEN_RULES = Object.freeze({
   ARBITRARY_WIDTH: "arbitrary-width",
   FRAME_BYPASS: "frame-bypass",
   TOAST_OWNER: "toast-owner",
+  FORM_OWNER: "form-owner",
   NUMBER_FORMAT_OWNER: "number-format-owner",
   ARIA_CURRENT_SHORTHAND: "aria-current-shorthand",
   REDUCED_MOTION: "reduced-motion-branch",
@@ -43,6 +44,10 @@ const TOAST_OWNERS = new Set(["apps/web/src/shared/ui/notify.ts", "apps/web/src/
 // `@base-ui/react` 루트는 Toast를 다시 내보내므로 루트 import도 같은 입구로 본다. shadcn 부품은 모두 하위 경로(`@base-ui/react/dialog` 등)를 쓴다.
 const TOAST_SPECIFIER = /^(?:sonner(?:\/.*)?|@base-ui\/react(?:\/toast)?|@\/shared\/ui\/toast|\.\/toast)$/;
 const NUMBER_FORMAT_OWNER = "apps/web/src/shared/lib/number-format.ts";
+// ADR 0023은 command draft를 TanStack Form에 맡겼지만 막는 검사가 없어 폼이 모두 손 상태(useState·preventDefault)로 지어졌다(#868).
+// 날 <form> 요소와 TanStack Form 원본 import를 폼 틀 하나에 묶으면, 화면은 useAppForm과 그 FormFrame·칸 부품을 거쳐야만 폼을 만든다.
+const FORM_OWNER = "apps/web/src/shared/ui/form.tsx";
+const FORM_SPECIFIER = /^@tanstack\/(?:react-)?form(?:\/.*)?$/;
 
 const GREEN_CLASS = /(?:^|[\s:'"`!(])(?:bg|text|border|ring|fill|stroke|from|via|to|outline|decoration|divide|accent|caret|shadow|placeholder)-(?:green|emerald|lime|teal)-/;
 // 색 글자값: #rgb·#rgba·#rrggbb·#rrggbbaa와 색 함수. 앞뒤가 낱말 글자면 색이 아니라 이름(`#add-button`)이다.
@@ -77,6 +82,7 @@ function scanTypeScript(file, text) {
   const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const strings = [];
   const imports = [];
+  const tags = [];
   const visit = (node) => {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier)) {
       imports.push(node.moduleSpecifier.text);
@@ -86,11 +92,12 @@ function scanTypeScript(file, text) {
       imports.push(node.arguments[0].text);
       return;
     }
+    if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && ts.isIdentifier(node.tagName)) tags.push(node.tagName.text);
     if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node) || ts.isJsxText(node)) strings.push(node.text);
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);
-  return { strings, imports, code: text };
+  return { strings, imports, tags, code: text };
 }
 
 function stripCssComments(text) {
@@ -124,7 +131,7 @@ export function designTokenFindings(root, sourceRoot) {
     const displayPath = normalizedPath(root, file);
     const text = readFileSync(file, "utf8");
     const isCss = file.endsWith(".css");
-    const scanned = isCss ? { strings: [stripCssComments(text)], imports: [], code: stripCssComments(text) } : scanTypeScript(file, text);
+    const scanned = isCss ? { strings: [stripCssComments(text)], imports: [], tags: [], code: stripCssComments(text) } : scanTypeScript(file, text);
 
     if (scanned.strings.some((value) => GREEN_CLASS.test(value))) add(DESIGN_TOKEN_RULES.GREEN_CLASS, displayPath, "초록 계열 클래스(green·emerald·lime·teal)는 쓰지 않습니다. 성공·낙찰도 브랜드 파랑이고 의미색은 주의·위험 둘뿐입니다(#240).");
     if (!colorOwners.has(displayPath) && scanned.strings.some((value) => COLOR_LITERAL.test(value))) add(DESIGN_TOKEN_RULES.COLOR_LITERAL, displayPath, `색 글자값(#hex·rgb()·oklch() …)은 테마 파일(${THEME_DIRECTORY}) 밖에 둘 수 없습니다. 토큰 이름(bg-primary·text-ink-3 …)을 쓰십시오.`);
@@ -135,6 +142,7 @@ export function designTokenFindings(root, sourceRoot) {
     if (scanned.strings.some(bypassesFrame)) add(DESIGN_TOKEN_RULES.FRAME_BYPASS, displayPath, "화면 틀(폭·왼쪽 붙임·여백)은 PageFrame이 소유합니다. mx-auto와 max-w-로 틀을 다시 짓지 않습니다.");
     if (displayPath !== NUMBER_FORMAT_OWNER && NUMBER_FORMAT.test(scanned.code)) add(DESIGN_TOKEN_RULES.NUMBER_FORMAT_OWNER, displayPath, "숫자 표기(쉼표·원·건·%)는 shared/lib/number-format.ts 하나가 소유합니다. toLocaleString·Intl.NumberFormat을 직접 부르지 않습니다.");
     if (scanned.strings.some((value) => ARIA_CURRENT_SHORTHAND.test(value))) add(DESIGN_TOKEN_RULES.ARIA_CURRENT_SHORTHAND, displayPath, "`aria-current:` 단축 변형은 값이 \"true\"일 때만 규칙이 생깁니다. `aria-[current=page]:`처럼 값을 적으십시오(page·date·step에는 단축이 아무것도 칠하지 않습니다).");
+    if (displayPath !== FORM_OWNER && (scanned.tags.includes("form") || scanned.imports.some((specifier) => FORM_SPECIFIER.test(specifier)))) add(DESIGN_TOKEN_RULES.FORM_OWNER, displayPath, "폼은 @/shared/ui/form의 useAppForm으로 만들고 form.FormFrame·칸 부품으로 그립니다. 날 <form>과 @tanstack/react-form 직접 import는 그 파일만 씁니다(ADR 0023, #868).");
     if (!TOAST_OWNERS.has(displayPath) && scanned.imports.some((specifier) => TOAST_SPECIFIER.test(specifier))) add(DESIGN_TOKEN_RULES.TOAST_OWNER, displayPath, "토스트는 shared/ui/notify.ts 하나로만 띄웁니다. 누른 자리에서 보이는 결과(복사됨·저장됨)는 그 자리가 말합니다.");
   }
   return findings.sort((left, right) => codePointCompare(`${left.rule}\0${left.path}`, `${right.rule}\0${right.path}`));

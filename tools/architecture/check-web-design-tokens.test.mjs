@@ -90,6 +90,30 @@ test("임의 글자 크기·임의 폭·손으로 지은 화면 틀을 잡고 �
   );
 });
 
+test("날 form 요소와 TanStack Form 원본 import는 폼 틀 밖에서 쓰면 잡는다", () => {
+  withTree(
+    {
+      [THEME]: themeFile,
+      "apps/web/src/shared/ui/form.tsx":
+        "import { createFormHook } from '@tanstack/react-form';\nvoid createFormHook;\nexport const F = () => <form />;\n",
+      "apps/web/src/app/(admin)/admin/x/components/hand-form.tsx":
+        "export const H = () => <form onSubmit={(e) => e.preventDefault()}><input /></form>;\n",
+      "apps/web/src/app/(admin)/admin/x/components/direct.tsx":
+        "import { useForm } from '@tanstack/react-form';\nvoid useForm;\n",
+      "apps/web/src/app/(admin)/admin/x/components/app-form.tsx":
+        "import { useAppForm } from '@/shared/ui/form';\nvoid useAppForm;\nexport const A = () => <section aria-label='form' />;\n",
+      "apps/web/src/app/(admin)/admin/x/components/word.tsx": "export const W = () => <p>form</p>;\n",
+    },
+    (root, sourceRoot) => {
+      const findings = designTokenFindings(root, sourceRoot);
+      assert.deepEqual(findings.map((item) => `${item.rule} ${item.path}`).sort(), [
+        `${DESIGN_TOKEN_RULES.FORM_OWNER} apps/web/src/app/(admin)/admin/x/components/direct.tsx`,
+        `${DESIGN_TOKEN_RULES.FORM_OWNER} apps/web/src/app/(admin)/admin/x/components/hand-form.tsx`,
+      ]);
+    },
+  );
+});
+
 test("토스트와 숫자 표기는 주인 파일 밖에서 쓰면 잡는다", () => {
   withTree(
     {

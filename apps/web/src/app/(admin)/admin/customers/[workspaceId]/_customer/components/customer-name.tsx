@@ -15,8 +15,7 @@ import {
 } from '@/api/operator';
 import { Button } from '@/shared/ui/button';
 import { Icons } from '@/shared/ui/icons';
-import { Input } from '@/shared/ui/input';
-import { LoadingButton } from '@/shared/ui/loading-button';
+import { useAppForm } from '@/shared/ui/form';
 import { notifyFailure } from '@/shared/ui/notify';
 
 interface CustomerNameProps {
@@ -31,7 +30,6 @@ export function CustomerName({ workspaceId, shown, operatorName }: CustomerNameP
   const client = useQueryClient();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(operatorName ?? '');
   const rename = useMutation({
     mutationFn: (name: string | null) => renameOperatorCustomer(workspaceId, name),
     onSuccess: async () => {
@@ -43,6 +41,15 @@ export function CustomerName({ workspaceId, shown, operatorName }: CustomerNameP
       notifyFailure('이름을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.', {
         id: 'operator-rename'
       })
+  });
+
+  // 값은 폼이 소유한다. 비우고 저장하면 운영자 이름을 지워(null) 상호 기본 이름으로 돌아간다.
+  const form = useAppForm({
+    defaultValues: { name: operatorName ?? '' },
+    onSubmit: ({ value }) => {
+      const trimmed = value.name.trim();
+      rename.mutate(trimmed === '' ? null : trimmed);
+    }
   });
 
   if (!editing) {
@@ -64,36 +71,34 @@ export function CustomerName({ workspaceId, shown, operatorName }: CustomerNameP
   }
 
   return (
-    <form
-      aria-label='고객 이름 고치기'
-      className='flex items-center gap-2'
-      onSubmit={(event) => {
-        event.preventDefault();
-        const trimmed = text.trim();
-        rename.mutate(trimmed === '' ? null : trimmed);
-      }}
-    >
-      <h1 id='customer-title' className='sr-only'>
-        {shown}
-      </h1>
-      <Input
-        autoFocus
-        aria-label='고객 이름'
-        value={text}
-        maxLength={maxOperatorCustomerNameLength}
-        placeholder={shown}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') setEditing(false);
-        }}
-        className='h-10 w-72 text-body'
-      />
-      <LoadingButton type='submit' size='sm' loading={rename.isPending}>
-        저장
-      </LoadingButton>
-      <Button variant='ghost' size='sm' onClick={() => setEditing(false)}>
-        닫기
-      </Button>
-    </form>
+    <form.AppForm>
+      <form.FormFrame aria-label='고객 이름 고치기' className='flex items-center gap-2'>
+        <h1 id='customer-title' className='sr-only'>
+          {shown}
+        </h1>
+        <form.AppField name='name'>
+          {(field) => (
+            <field.TextField
+              label='고객 이름'
+              labelClassName='sr-only'
+              fieldClassName='w-72'
+              autoFocus
+              maxLength={maxOperatorCustomerNameLength}
+              placeholder={shown}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setEditing(false);
+              }}
+              className='h-10 text-body'
+            />
+          )}
+        </form.AppField>
+        <form.SubmitButton size='sm' loading={rename.isPending}>
+          저장
+        </form.SubmitButton>
+        <Button variant='ghost' size='sm' onClick={() => setEditing(false)}>
+          닫기
+        </Button>
+      </form.FormFrame>
+    </form.AppForm>
   );
 }

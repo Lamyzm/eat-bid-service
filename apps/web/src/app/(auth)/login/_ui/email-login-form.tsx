@@ -1,11 +1,14 @@
-/** @module 책임: 이메일·비밀번호 입력과 로그인 command 하나의 pending·실패 문구, 로컬 dev의 시드 계정 자동 제출을 소유한다. */
+/**
+ * @module 책임: 이메일·비밀번호 칸을 TanStack Form 하나로 받고(ADR 0023, #868), 로그인 command 하나의 pending·실패 문구와 로컬 dev의 시드
+ * 계정 자동 제출을 소유한다.
+ */
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
+import { Field, FieldLabel } from '@/shared/ui/field';
+import { useAppForm } from '@/shared/ui/form';
 import { Input } from '@/shared/ui/input';
-import { Label } from '@/shared/ui/label';
-import { LoadingButton } from '@/shared/ui/loading-button';
 import { signInWithEmail } from '@/shell/auth/auth-client';
 
 import { DEV_LOGIN_ACCOUNT } from '../_model/dev-login';
@@ -36,86 +39,106 @@ export function EmailLoginForm({ returnPath, disabled, autoSubmit = false }: Ema
   const emailId = useId();
   const passwordId = useId();
   const messageId = useId();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  // 칸 값은 폼이 소유한다. pending은 제출이 끝난 뒤에도(성공해 브라우저가 옮겨 가는 동안) 이어져야 해서 폼의 제출 중과 따로 둔다.
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure>('none');
 
-  const signIn = useCallback(async (credentials: { readonly email: string; readonly password: string }) => {
-    // pending 중 재제출을 막는다. 성공 뒤에는 provider가 복귀 경로로 브라우저를 옮기므로 pending을 유지한다.
-    if (pending) return;
-    setPending(true);
-    setFailure('none');
-    try {
-      const outcome = await signInWithEmail({ ...credentials, returnPath });
-      if (outcome === 'invalid-credentials') {
-        setFailure('invalid-credentials');
+  const form = useAppForm({
+    defaultValues: { email: '', password: '' },
+    onSubmit: async ({ value }) => {
+      // pending 중 재제출을 막는다. 처리 중 단추는 초점을 받도록 남아 있어 Enter 제출이 여기까지 온다.
+      // 성공 뒤에는 provider가 복귀 경로로 브라우저를 옮기므로 pending을 유지한다.
+      if (pending) return;
+      setPending(true);
+      setFailure('none');
+      try {
+        const outcome = await signInWithEmail({ ...value, returnPath });
+        if (outcome === 'invalid-credentials') {
+          setFailure('invalid-credentials');
+          setPending(false);
+        }
+      } catch {
+        // 원인 문자열에는 요청 식별자가 섞일 수 있어 실패했다는 사실만 말한다.
+        setFailure('failed');
         setPending(false);
       }
-    } catch {
-      // 원인 문자열에는 요청 식별자가 섞일 수 있어 실패했다는 사실만 말한다.
-      setFailure('failed');
-      setPending(false);
     }
-  }, [pending, returnPath]);
-
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    await signIn({ email, password });
-  }
+  });
 
   // 자동 제출은 화면이 붙은 뒤 한 번뿐이다. 실패한 뒤 다시 제출하면 같은 실패를 되풀이하며 문구가 깜박인다.
+  // 시드 값을 칸에 채운 뒤 사람이 누른 것과 같은 제출 길(handleSubmit)을 탄다.
   const autoSubmitted = useRef(false);
   useEffect(() => {
     if (!autoSubmit || disabled || autoSubmitted.current) return;
     autoSubmitted.current = true;
-    setEmail(DEV_LOGIN_ACCOUNT.email);
-    setPassword(DEV_LOGIN_ACCOUNT.password);
-    void signIn(DEV_LOGIN_ACCOUNT);
-    // pending이 바뀌면 signIn이 새로 만들어져 효과가 다시 돌지만, 위 ref가 첫 제출 하나만 남긴다.
-  }, [autoSubmit, disabled, signIn]);
+    form.setFieldValue('email', DEV_LOGIN_ACCOUNT.email);
+    form.setFieldValue('password', DEV_LOGIN_ACCOUNT.password);
+    void form.handleSubmit();
+  }, [autoSubmit, disabled, form]);
 
   const message = failureText(failure);
+  // 실패 글은 두 칸 모두의 설명이다. 어느 칸을 고쳐야 할지 provider가 말해 주지 않는다.
   const describedBy = message === null ? undefined : messageId;
 
   return (
-    <form onSubmit={(event) => void submit(event)} aria-label='이메일 로그인' className='grid gap-3'>
-      <div className='grid gap-2'>
-        <Label htmlFor={emailId}>이메일</Label>
-        <Input
-          id={emailId}
-          type='email'
-          autoComplete='email'
-          value={email}
-          disabled={disabled}
-          aria-describedby={describedBy}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-      </div>
-      <div className='grid gap-2'>
-        <Label htmlFor={passwordId}>비밀번호</Label>
-        <Input
-          id={passwordId}
-          type='password'
-          autoComplete='current-password'
-          value={password}
-          disabled={disabled}
-          aria-describedby={describedBy}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-      </div>
-      <p id={messageId} role={message === null ? undefined : 'alert'} className='text-sm text-destructive'>
-        {message}
-      </p>
-      <LoadingButton
-        type='submit'
-        variant='outline'
-        loading={pending}
-        loadingLabel='로그인 중…'
-        disabled={disabled || email.trim() === '' || password === ''}
-      >
-        이메일로 로그인
-      </LoadingButton>
-    </form>
+    <form.AppForm>
+      <form.FormFrame aria-label='이메일 로그인' className='grid gap-3'>
+        <form.AppField name='email'>
+          {(field) => (
+            <Field>
+              <FieldLabel htmlFor={emailId}>이메일</FieldLabel>
+              <Input
+                id={emailId}
+                name={field.name}
+                type='email'
+                autoComplete='email'
+                value={field.state.value}
+                disabled={disabled}
+                aria-describedby={describedBy}
+                onChange={(event) => field.handleChange(event.target.value)}
+              />
+            </Field>
+          )}
+        </form.AppField>
+        <form.AppField name='password'>
+          {(field) => (
+            <Field>
+              <FieldLabel htmlFor={passwordId}>비밀번호</FieldLabel>
+              <Input
+                id={passwordId}
+                name={field.name}
+                type='password'
+                autoComplete='current-password'
+                value={field.state.value}
+                disabled={disabled}
+                aria-describedby={describedBy}
+                onChange={(event) => field.handleChange(event.target.value)}
+              />
+            </Field>
+          )}
+        </form.AppField>
+        <p
+          id={messageId}
+          role={message === null ? undefined : 'alert'}
+          className='text-sm text-destructive'
+        >
+          {message}
+        </p>
+        <form.Subscribe
+          selector={(state) => state.values.email.trim() === '' || state.values.password === ''}
+        >
+          {(empty) => (
+            <form.SubmitButton
+              variant='outline'
+              loading={pending}
+              loadingLabel='로그인 중…'
+              disabled={disabled || empty}
+            >
+              이메일로 로그인
+            </form.SubmitButton>
+          )}
+        </form.Subscribe>
+      </form.FormFrame>
+    </form.AppForm>
   );
 }
