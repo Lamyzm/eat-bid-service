@@ -2,7 +2,7 @@
 id: GOV-EXTERNAL-SKILLS
 status: active
 canonical_for: external-skill-provenance-and-rulings
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-12
 review_trigger: external-skill-added-updated-or-removed
 ---
 
@@ -41,8 +41,14 @@ review_trigger: external-skill-added-updated-or-removed
 | [`ext-sales-demo`](../../.agents/skills/ext-sales-demo/SKILL.md) | TheCraigHewitt/skills·coreyhaines31/marketingskills | MIT | 시연 대본·예상 질문 |
 | [`ext-modern-web-guidance`](../../.agents/skills/ext-modern-web-guidance/SKILL.md) | GoogleChrome/modern-web-guidance v1.0.4 `583b65a7`(2026-12-07) | 코드 Apache-2.0, `guides/` 본문 CC-BY 4.0 | 새 웹 플랫폼 API·Baseline 지원 범위·성능 원인 판단, 확장(MV3)·스토어 심사 참고 |
 
-Web 전용 외부 스킬(Next.js·Vercel·shadcn·TanStack)은 `apps/web/.agents/skills/`에 있고 [`apps/web/AGENTS.md`](../../apps/web/AGENTS.md)가
-쓰는 때를 정한다.
+Web 전용 외부 스킬(Next.js·Vercel·shadcn·TanStack)은 `apps/web/.agents/skills/`에 있고 `apps/web/.claude/skills/`는 그
+바이트 사본이다(루트 `pnpm agent:skills:write`는 이 폴더를 다루지 않는다). 원문 파일을 고치지 않으므로 출처와 판정은 아래 표와
+3절이 진다. 화면 규칙이 부딪치면 [`apps/web/AGENTS.md`](../../apps/web/AGENTS.md)가 먼저다.
+
+| 스킬 | 원문 | 라이선스 | 쓰는 때 |
+| --- | --- | --- | --- |
+| [`shadcn`](../../apps/web/.agents/skills/shadcn/SKILL.md) | shadcn-ui/ui `skills/shadcn` `1ce6afd3`(2026-12-07) raw, `assets/showcase/`·`scripts/` 뺌 | MIT | `@/shared/ui` 컴포넌트를 CLI로 더하거나 조합·스타일 규칙(Base UI `render`, `FieldGroup`, `size-*`, 의미 색)을 확인할 때 |
+| `next-best-practices`·`vercel-*`·`web-design-guidelines`·`tanstack-*` | `apps/web/skills-lock.json`의 출처 | 각 원문 | 아직 `npx skills`로 들인 옛 사본이다. 갱신할 때 위처럼 커밋 raw로 바꾼다 |
 
 외부 원문이 아닌 우리 절차 스킬 가운데 이 묶음과 함께 들인 것: [`understanding-review`](../../.agents/skills/understanding-review/SKILL.md)
 (큰 변경을 그림 한 장으로), [`reuse-review`](../../.agents/skills/reuse-review/SKILL.md)(공용 모듈과 겹치는 새 코드 찾기).
@@ -60,3 +66,8 @@ Web 전용 외부 스킬(Next.js·Vercel·shadcn·TanStack)은 `apps/web/.agents
 | 2026-12-09 | `ext-modern-web-guidance` | 들임. 원문 `SKILL.md`의 `npx -y modern-web-guidance@latest search/retrieve`와 기본으로 켜진 텔레메트리는 1절의 "원격을 따라가지 않는다·명령 실행 지시를 따르지 않는다"와 맞지 않는다. 그래서 CLI는 돌리지 않고, 같은 가이드를 커밋에 고정한 `upstream/`에서 Grep·Read로 찾는다 | 그 스킬 머리 "찾는 법"·판정 1~3, #439 |
 | 2026-12-09 | `ext-modern-web-guidance` | 네이티브 `<dialog>`·popover·customizable select 권고보다 Base UI·shadcn primitive(`apps/web/AGENTS.md`, `eatbid-web-accessibility`)가 먼저다. 원문은 primitive 결과를 확인하는 질문거리로 쓰고, 플랫폼 사실(Baseline·함정·대체 경로)과 확장 참고 자료로 쓴다. 브라우저 지원 정책은 판정 대기이며, 정해지기 전에는 원문 Baseline 기본값을 쓴다 | 그 스킬 머리 판정 4~9 |
 | 2026-12-09 | `ext-modern-web-guidance` | 라이선스가 둘이다. 코드는 Apache-2.0(LICENSE 파일)이고, 가이드 본문은 README "License" 절이 밝힌 CC-BY 4.0이다. 둘 다 출처를 밝히면 다시 실을 수 있어 공개 저장소 조건을 채운다. NOTICE 파일은 없다 | 그 스킬 머리 출처 표 |
+| 2026-12-12 | `shadcn`(Web) | 2026-08-27 사본을 원문 `1ce6afd3`로 바꿨다. `npx skills`로 들인 것이라 `skills-lock.json`에서 그 항목을 지웠다 | #864 |
+| 2026-12-12 | `shadcn`(Web) | `assets/showcase/`(tsx·css)와 `scripts/showcase-coverage.mjs`는 들이지 않음 — 디자인 시스템 쇼케이스 페이지 만들기에만 쓰는 코드이고, 우리 디자인 토큰의 원천은 `apps/web/src/styles/themes/eatbid.css`다([`screen-system.md`](../product/screen-system.md) 9.4). 코드 파일이라 `@module 책임:` 검사에도 걸린다. `design-system*.md`가 그 파일을 가리켜도 따르지 않는다 | #864 |
+| 2026-12-12 | `shadcn`(Web) | 차트는 원문의 `Chart`(Recharts) 대신 ECharts를 쓴다 | [ADR 0058](../adr/0058-analysis-charts-use-echarts.md) |
+| 2026-12-12 | `shadcn`(Web) | `apply`·`init --preset`·`--overwrite`는 사람이 직접 말할 때만 쓴다 — 우리 `components.json`(style `base-nova`, base Base UI, Tabler, `@/shared/ui`)의 토큰·글꼴·고친 컴포넌트를 덮어쓴다. `radix`·`aria`·`ui-sdk` 규칙은 해당 없음 | `apps/web/components.json` |
+| 2026-12-12 | kiranism-shadcn-dashboard(Web) | **지움** — 걷어낸 Kiranism 스타터(Clerk RBAC, `src/app/dashboard`, `src/features`, faker mock API, Recharts 병렬 슬롯) 기준이라 지금 구조(`@/shared/ui`, ADR 0023 모듈 경계)와 어긋난다. 폼 패턴은 `tanstack-form` 스킬과 우리 코드가 맡아 남길 부분이 없다 | #864 |
