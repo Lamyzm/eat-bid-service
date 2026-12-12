@@ -62,6 +62,8 @@ function DataTableHead<TData>({ header }: { readonly header: Header<TData, unkno
   return (
     <TableHead
       scope='col'
+      // 묶은 머리글(예: "낙찰" 아래 금액·비율)은 아래 칸 수만큼 넓어진다. 1이면 속성을 두지 않는다.
+      colSpan={header.colSpan > 1 ? header.colSpan : undefined}
       aria-sort={ariaSortOf(header)}
       className={column.columnDef.meta?.headClassName}
     >
