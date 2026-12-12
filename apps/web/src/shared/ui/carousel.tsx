@@ -124,7 +124,7 @@ function Carousel({
         onKeyDownCapture={handleKeyDown}
         className={cn('relative', className)}
         role='region'
-        aria-roledescription='슬라이드 묶음'
+        aria-roledescription='슬라이드 목록'
         data-slot='carousel'
         {...props}
       >

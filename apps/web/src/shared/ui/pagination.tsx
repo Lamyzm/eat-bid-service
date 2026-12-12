@@ -102,7 +102,6 @@ function PaginationNext({
 function PaginationEllipsis({ className, ...props }: React.ComponentProps<'span'>) {
   return (
     <span
-      aria-hidden
       data-slot='pagination-ellipsis'
       className={cn(
         "flex size-8 items-center justify-center [&_svg:not([class*='size-'])]:size-4",
@@ -111,7 +110,7 @@ function PaginationEllipsis({ className, ...props }: React.ComponentProps<'span'
       {...props}
     >
       <IconDots />
-      <span className='sr-only'>사이 쪽 생략</span>
+      <span className='sr-only'>중간 쪽 생략</span>
     </span>
   );
 }

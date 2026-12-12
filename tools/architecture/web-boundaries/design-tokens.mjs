@@ -36,7 +36,10 @@ export const DESIGN_BASELINED_RULES = Object.freeze(
 export const THEME_DIRECTORY = "apps/web/src/styles/themes";
 // 색 글자값이 살 수 있는 자리: 테마 파일 하나와, CSS 변수를 못 읽는 meta theme-color용 거울(시험이 테마 파일과 같은지 단언한다).
 const COLOR_LITERAL_OWNERS = new Set(["apps/web/src/shell/theme/meta-theme-color.ts"]);
-const TOAST_OWNERS = new Set(["apps/web/src/shared/ui/notify.ts", "apps/web/src/shared/ui/sonner.tsx"]);
+// 토스트 체계는 둘(sonner 틀, 공식 Base UI Toast)이지만 화면이 부르는 입구는 notify 하나다. 공식판을 들였다고 화면이 그 틀을 직접 부르면
+// 막아 둔 입구 옆에 뒷문이 생기므로(#866) 두 틀과 그 원본 import를 같은 주인 목록으로 묶는다. sonner 틀은 루트 layout이 꽂으므로 막지 않는다.
+const TOAST_OWNERS = new Set(["apps/web/src/shared/ui/notify.ts", "apps/web/src/shared/ui/sonner.tsx", "apps/web/src/shared/ui/toast.tsx"]);
+const TOAST_SPECIFIER = /^(?:sonner(?:\/.*)?|@base-ui\/react\/toast|@\/shared\/ui\/toast)$/;
 const NUMBER_FORMAT_OWNER = "apps/web/src/shared/lib/number-format.ts";
 
 const GREEN_CLASS = /(?:^|[\s:'"`!(])(?:bg|text|border|ring|fill|stroke|from|via|to|outline|decoration|divide|accent|caret|shadow|placeholder)-(?:green|emerald|lime|teal)-/;
@@ -124,7 +127,7 @@ export function designTokenFindings(root, sourceRoot) {
     if (scanned.strings.some(bypassesFrame)) add(DESIGN_TOKEN_RULES.FRAME_BYPASS, displayPath, "화면 틀(폭·왼쪽 붙임·여백)은 PageFrame이 소유합니다. mx-auto와 max-w-로 틀을 다시 짓지 않습니다.");
     if (displayPath !== NUMBER_FORMAT_OWNER && NUMBER_FORMAT.test(scanned.code)) add(DESIGN_TOKEN_RULES.NUMBER_FORMAT_OWNER, displayPath, "숫자 표기(쉼표·원·건·%)는 shared/lib/number-format.ts 하나가 소유합니다. toLocaleString·Intl.NumberFormat을 직접 부르지 않습니다.");
     if (scanned.strings.some((value) => ARIA_CURRENT_SHORTHAND.test(value))) add(DESIGN_TOKEN_RULES.ARIA_CURRENT_SHORTHAND, displayPath, "`aria-current:` 단축 변형은 값이 \"true\"일 때만 규칙이 생깁니다. `aria-[current=page]:`처럼 값을 적으십시오(page·date·step에는 단축이 아무것도 칠하지 않습니다).");
-    if (!TOAST_OWNERS.has(displayPath) && scanned.imports.some((specifier) => specifier === "sonner" || specifier.startsWith("sonner/"))) add(DESIGN_TOKEN_RULES.TOAST_OWNER, displayPath, "토스트는 shared/ui/notify.ts 하나로만 띄웁니다. 누른 자리에서 보이는 결과(복사됨·저장됨)는 그 자리가 말합니다.");
+    if (!TOAST_OWNERS.has(displayPath) && scanned.imports.some((specifier) => TOAST_SPECIFIER.test(specifier))) add(DESIGN_TOKEN_RULES.TOAST_OWNER, displayPath, "토스트는 shared/ui/notify.ts 하나로만 띄웁니다. 누른 자리에서 보이는 결과(복사됨·저장됨)는 그 자리가 말합니다.");
   }
   return findings.sort((left, right) => codePointCompare(`${left.rule}\0${left.path}`, `${right.rule}\0${right.path}`));
 }

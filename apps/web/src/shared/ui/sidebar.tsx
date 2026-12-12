@@ -188,7 +188,7 @@ function Sidebar({
         >
           <SheetHeader className='sr-only'>
             <SheetTitle>메뉴</SheetTitle>
-            <SheetDescription>가려는 화면을 고르세요.</SheetDescription>
+            <SheetDescription>이동할 화면을 선택하세요.</SheetDescription>
           </SheetHeader>
           <div className='flex h-full w-full flex-col'>{children}</div>
         </SheetContent>
@@ -243,10 +243,13 @@ function Sidebar({
 }
 
 function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, isMobile, open, openMobile } = useSidebar();
+  // 이름은 고정하고 열림 상태는 aria-expanded 하나로 말한다. 이름까지 바꾸면 "메뉴 닫기, 펼쳐짐"처럼 상태를 두 번 읽는다.
+  const expanded = isMobile ? openMobile : open;
 
   return (
     <Button
+      aria-expanded={expanded}
       data-sidebar='trigger'
       data-slot='sidebar-trigger'
       variant='ghost'
@@ -259,24 +262,25 @@ function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<t
       {...props}
     >
       <IconLayoutSidebar />
-      <span className='sr-only'>메뉴 열고 닫기</span>
+      <span className='sr-only'>메뉴</span>
     </Button>
   );
 }
 
 function SidebarRail({ className, ...props }: React.ComponentProps<'button'>) {
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, open } = useSidebar();
+  const label = open ? '메뉴 닫기' : '메뉴 열기';
 
   return (
     <button
       data-sidebar='rail'
       data-slot='sidebar-rail'
-      aria-label='메뉴 열고 닫기'
+      aria-label={label}
       tabIndex={-1}
       onClick={toggleSidebar}
-      title='메뉴 열고 닫기'
+      title={label}
       className={cn(
-        'absolute inset-y-0 z-20 hidden w-4 transition-[left,right,transform] ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-0.5 hover:after:bg-sidebar-border sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2',
+        'absolute inset-y-0 z-20 hidden w-4 transition-[left,right,transform,background-color] duration-[var(--motion-duration-state)] ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-0.5 hover:after:bg-sidebar-border sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2',
         'in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize',
         '[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize',
         'group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full hover:group-data-[collapsible=offcanvas]:bg-sidebar',
