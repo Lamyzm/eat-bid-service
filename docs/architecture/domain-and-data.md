@@ -624,6 +624,7 @@ JSON은 bigint를 직접 표현하지 못하므로 HTTP path/response에서는 �
 | `eat:eligibility-area` | eaT 참가제한 `PDLC_CD` (라벨 `PDLC_NM`은 `eat-v3`부터 `code_label_observation`으로) | 관측된 `PDLC_CD` | 없음 | 같은 scheme/버전 |
 | `mois:administrative-region` | 행정안전부 **법정동코드** | 시도·시군구 두 단계만 승격 | `core.code_value_coordinate` | 같은 scheme/release |
 | `neis:school` | NEIS 학교 식별자 | 학교 | 없음 | 같은 scheme/버전 |
+| `svg-maps:south-korea-sido` | 시도 지도 도형 id(`@svg-maps/south-korea` 2.0.0, CC BY 4.0) | 도형 17 | 없음(도형은 web 정적 자산) | 같은 scheme/버전 |
 
 `SIDO_CD`/`SIGUNGU_CD`와 `PDLC_CD`가 같은 지역처럼 보여도 직접 조인하지 않는다. 소유기관과
 의미가 다른 코드 체계이므로 근거가 있는 `CodeMapping`을 통해서만 eligibility에 사용한다.
@@ -635,6 +636,14 @@ release별 사실로, 좌표는 `core.code_value_coordinate`가 CRS·근거 obse
 eaT 대응은 `core.code_mapping`의 `label_verified`(자동, 양쪽 유일 라벨 일치) 또는
 `reviewed`(사람) 행으로만 성립한다. 매핑 없음은 행의 부재이며 그 수는
 [`reference-data-coverage.md`](../operations/reference-data-coverage.md)가 센다.
+
+시도 지도 도형(ADR 0121 결정 3)은 지역의 정체가 아니라 "web 자산의 어느 path를 칠하는가"다. eaT 참가제한지역의
+시도 전체 코드(`01000`~`18000`) → 도형 대응은 `packages/db/src/seeds/eligibility-sido-shapes.ts`의 검토된 선언이
+배포마다 `core.code_mapping`에 `reviewed` 행으로 멱등하게 심는다. 근거는 eaT가 그 코드에 `{시도 축약}/전체` 라벨을
+붙인 첫 관측이며, 그 관측이 없는 코드는 행이 없다(지도에서 빠지고 목록에는 남는다). 시작 경계는 열일곱 시도 경계가
+성립한 2012-07-01(세종 출범)이다. eaT는 광주·전남을 `05000`·`13000`과 `18000 전남광주`로 함께 쓰므로(2026-12-14
+실측: `18000`은 2015년 공고부터 지금까지, `05000`·`13000`은 2026-07-13~08-03 공고에만) 서로를 유효기간으로 끊지
+않고, `18000`은 두 도형에 `overlaps` 두 줄로 잇는다. 시군구 코드는 도형에 잇지 않는다.
 
 ### 4.3 정부 코드가 없는 분류
 
