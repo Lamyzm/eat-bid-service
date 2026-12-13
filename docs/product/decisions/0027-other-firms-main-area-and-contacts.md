@@ -4,7 +4,7 @@
   (확정 근거: 사장님 결정 2026-12-10(직접 답, 미답은 추천안), #556 병합 · #807)
 - Date: 2026-12-10
 - Supersedes: [PDR-0001](0001-region-is-user-set.md)의 일부만 대체 — "참여 이력으로 유추하지 않는다"를 우리 사용자의 지역 설정으로 좁힌다
-- Superseded-by: 없음
+- Superseded-by: [PDR-0032](0032-results-and-analysis-tabs-no-map-screen.md) (결정 3의 끝 문장 "투찰만 한 업체의 이름 목록은 두지 않는다", 결정 7·8 — 지도 화면을 두지 않음)
 - Issue: #553
 
 ## 결정
