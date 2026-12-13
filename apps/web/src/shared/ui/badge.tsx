@@ -1,4 +1,4 @@
-/** @module 책임: 짧은 상태 라벨을 텍스트와 함께 전달하는 공통 Badge(칩: 14px·bold·모서리 8) 표면의 시각 variant를 소유한다. */
+/** @module 책임: 짧은 상태 라벨을 텍스트와 함께 전달하는 공통 Badge(옛 칩 꼴과 부품판 `kit` 표지) 표면의 시각 variant를 소유한다. */
 import { mergeProps } from '@base-ui/react/merge-props';
 import { useRender } from '@base-ui/react/use-render';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -19,7 +19,10 @@ const badgeVariants = cva(
           'bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20',
         outline: 'bg-muted text-muted-foreground [a]:hover:text-foreground',
         ghost: 'hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50',
-        link: 'text-primary underline-offset-4 hover:underline'
+        link: 'text-primary underline-offset-4 hover:underline',
+        // 부품판 표지(20·반경 5·안쪽 4, 글 13/500). 회색 하나다 — `전국 값`·`내 사업장`·`명단 대기`·`이 공고`가 모두 이 꼴이고
+        // 색으로 뜻을 나누지 않는다. 까닭(넣은 기록 N건 등)은 표지 글이 아니라 부르는 자리가 title·숨은 글·아래 줄로 붙인다.
+        kit: 'h-badge rounded-badge px-badge py-0 text-table leading-none font-medium bg-press text-ink-2'
       }
     },
     defaultVariants: {

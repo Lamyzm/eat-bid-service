@@ -48,3 +48,55 @@ describe('공통 버튼 상호작용', () => {
     }
   });
 });
+
+describe('부품판 단추 갈래(#913)', () => {
+  test('칩 갈래는 크기를 주지 않아도 칩 높이(28)·반경 7·글 13이고 옛 48 높이가 남지 않는다', () => {
+    const screen = render(<Button variant='chip'>1년</Button>);
+    const className = screen.getByRole('button', { name: '1년' }).className;
+
+    expect(className).toContain('h-chip');
+    expect(className).toContain('rounded-chip');
+    expect(className).toContain('text-table');
+    expect(className).not.toContain('h-12');
+    expect(className).not.toContain('text-body');
+  });
+
+  test('걸린 조건 칩은 파랑 글과 옅은 파랑 면이다', () => {
+    const screen = render(<Button variant='chip-brand'>새 3건 · 맨 위로</Button>);
+    const className = screen.getByRole('button').className;
+
+    expect(className).toContain('bg-brand-weak');
+    expect(className).toContain('text-brand-strong');
+  });
+
+  test('보통 단추(36·반경 9)와 큰 단추(48·반경 10)는 글 14/600이다', () => {
+    const screen = render(
+      <>
+        <Button variant='neutral' size='md'>
+          조건 풀기
+        </Button>
+        <Button size='cta'>eaT에서 열기</Button>
+      </>
+    );
+    const md = screen.getByRole('button', { name: '조건 풀기' }).className;
+    const cta = screen.getByRole('button', { name: 'eaT에서 열기' }).className;
+
+    expect(md).toContain('h-nav');
+    expect(md).toContain('rounded-nav');
+    expect(md).toContain('bg-press');
+    expect(cta).toContain('h-12');
+    expect(cta).toContain('rounded-cta');
+    for (const className of [md, cta]) {
+      expect(className).toContain('text-label');
+      expect(className).toContain('font-semibold');
+      expect(className).not.toContain('font-bold');
+    }
+  });
+
+  test('옛 기본 크기는 그대로 48·17이다', () => {
+    const className = buttonVariants({});
+
+    expect(className).toContain('h-12');
+    expect(className).toContain('text-body');
+  });
+});
