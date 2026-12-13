@@ -18,7 +18,7 @@
 | 4 | [04-results.md](04-results.md) | 결과 `내 공고 \| 내 지역 다른 공고` |
 | 5 | [05-analysis.md](05-analysis.md) | 심화 분석 `내 지역 \| 전국 \| 오늘 수집`, 지역 상세 |
 | 6 | [06-details.md](06-details.md) | 공고 상세(개찰 전·뒤), 학교 상세, 업체 상세, 머리 검색·업체 찾기 |
-| 7 | [07-slices-and-docs.md](07-slices-and-docs.md) | 바뀔 ADR·문서, 구현 조각 전체와 순서(잠정 — 총괄의 빠진 기능 대조 뒤 확정) |
+| 7 | [07-slices-and-docs.md](07-slices-and-docs.md) | 바뀔 ADR·문서, 구현 조각 전체와 순서(잠정 — 핵심 화면 디자인 뒤 확정), 이번 묶음 범위 |
 | 8 | [08-theme-kit.md](08-theme-kit.md) | 최종 부품판 → web 테마·shadcn(첫 조각 T0), 대비 충돌, 조건 판 숫자 뜻, 부품판 검사 옮기기 |
 
 ## 지금 코드에서 알게 된 것 (설계를 바꾼 사실)
