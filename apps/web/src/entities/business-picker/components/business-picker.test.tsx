@@ -1,0 +1,75 @@
+import { afterEach, describe, expect, test } from 'bun:test';
+import { cleanup, render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { presentBusinessOptions } from '../utils/present-business-options';
+import { BusinessPicker } from './business-picker';
+
+afterEach(cleanup);
+
+const options = presentBusinessOptions([
+  { businessId: '1', name: '청솔푸드', receivesValue: true },
+  { businessId: '7', name: '동원축산', receivesValue: true },
+  {
+    businessId: '2',
+    name: '아리푸드',
+    receivesValue: false,
+    notReceivingReason: '이 계정에서 값을 받지 않는 사업장'
+  },
+  { businessId: '3', name: '온미트', receivesValue: false }
+]);
+
+function renderPicker(changes: string[] = []) {
+  return render(
+    <BusinessPicker
+      options={options}
+      value='1'
+      onChange={(businessId) => changes.push(businessId)}
+      trailing={(businessId) => (businessId === '7' ? <span>전국 값</span> : <span>90.111%</span>)}
+    />
+  );
+}
+
+describe('사업장 고르기(business-picker)', () => {
+  test('고르기 칸은 고른 사업장 이름과 그 줄 오른쪽 자리를 보인다', () => {
+    const screen = renderPicker();
+    const trigger = screen.getByRole('button', { name: /청솔푸드/ });
+    expect(trigger.textContent).toContain('90.111%');
+    expect(trigger.className).toContain('h-row');
+    expect(trigger.className).toContain('rounded-row');
+  });
+
+  test('값 받는 곳만 라디오이고 안 받는 곳은 `값 안 받는 곳 N곳`으로 접혀 있다', async () => {
+    const screen = renderPicker();
+    await userEvent.click(screen.getByRole('button', { name: /청솔푸드/ }));
+    const radios = screen.getAllByRole('radio');
+    expect(radios.map((radio) => radio.textContent)).toEqual([
+      '청솔푸드90.111%',
+      '동원축산전국 값'
+    ]);
+    const fold = screen.getByRole('button', { name: '값 안 받는 곳 2곳' });
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('온미트')).toBeNull();
+  });
+
+  test('접은 줄을 펴면 안 받는 곳이 `–`로 서고 까닭은 숨은 글로 읽힌다', async () => {
+    const screen = renderPicker();
+    await userEvent.click(screen.getByRole('button', { name: /청솔푸드/ }));
+    await userEvent.click(screen.getByRole('button', { name: '값 안 받는 곳 2곳' }));
+    const list = screen.getByRole('list', { name: '값 안 받는 곳 2곳' });
+    expect(list.textContent).toContain('온미트 · 이 계정에서 값을 받지 않는 사업장');
+    expect(list.textContent).toContain('–');
+    expect(screen.queryAllByRole('radio')).toHaveLength(2);
+  });
+
+  test('사업장을 고르면 알리고 목록을 닫는다', async () => {
+    const changes: string[] = [];
+    const screen = renderPicker(changes);
+    await userEvent.click(screen.getByRole('button', { name: /청솔푸드/ }));
+    await userEvent.click(screen.getByRole('radio', { name: /동원축산/ }));
+    expect(changes).toEqual(['7']);
+    expect(screen.getByRole('button', { name: /청솔푸드/ }).getAttribute('aria-expanded')).toBe(
+      'false'
+    );
+  });
+});
