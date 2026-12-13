@@ -3,7 +3,7 @@
  */
 'use client';
 
-import { type ReactNode, type SVGProps, useLayoutEffect, useState } from 'react';
+import { type ReactNode, type SVGProps, useCallback, useLayoutEffect, useState } from 'react';
 
 interface PlotFrameProps {
   /** 그림 높이(px)다. 폭이 재지기 전에도 이 높이를 차지해 아래 칸이 밀리지 않는다(CLS 0). */
@@ -19,6 +19,14 @@ interface PlotFrameProps {
 export function PlotFrame({ height, label, children, svgProps, onFrame }: PlotFrameProps) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
+  // ref 콜백을 고정한다. 그릴 때마다 새 함수면 React가 null과 요소를 번갈아 넣어 관찰기를 다시 단다.
+  const attach = useCallback(
+    (node: HTMLDivElement | null) => {
+      setBox(node);
+      onFrame?.(node);
+    },
+    [onFrame]
+  );
   // 폭은 그리기 전에 잰다 — 첫 칠 뒤에 재면 빈 그림이 한 번 보였다 채워진다.
   useLayoutEffect(() => {
     if (box === null) return;
@@ -29,14 +37,7 @@ export function PlotFrame({ height, label, children, svgProps, onFrame }: PlotFr
     return () => observer.disconnect();
   }, [box]);
   return (
-    <div
-      ref={(node) => {
-        setBox(node);
-        onFrame?.(node);
-      }}
-      className='relative w-full'
-      style={{ height }}
-    >
+    <div ref={attach} className='relative w-full' style={{ height }}>
       <svg
         role='img'
         aria-label={label}

@@ -4,7 +4,7 @@
  */
 'use client';
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
@@ -121,6 +121,7 @@ function ConditionGroup({
       onCheckedChange={(checked) => onChange({ groupId: group.id, value: row.value, checked })}
     />
   ));
+  const legendId = useId();
   return (
     <fieldset
       className={cn(
@@ -130,11 +131,16 @@ function ConditionGroup({
           'border-t border-line @xl/conditions:border-t-0 @xl/conditions:border-l @xl/conditions:pl-2'
       )}
     >
-      <legend className='flex h-row-caption items-end px-2 pb-1 text-table font-medium text-ink-3'>
+      <legend
+        id={legendId}
+        className='flex h-row-caption items-end px-2 pb-1 text-table font-medium text-ink-3'
+      >
         {group.legend}
       </legend>
       {group.kind === 'radio' ? (
         <RadioGroup
+          // 묶음 이름을 라디오 묶음에도 잇는다. 이름 없는 radiogroup은 낭독기가 묶음 이름 없이 한 번 더 읽는다.
+          aria-labelledby={legendId}
           className='gap-0'
           value={group.rows.find((row) => row.checked)?.value ?? ''}
           onValueChange={(value) =>

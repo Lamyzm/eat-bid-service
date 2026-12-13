@@ -73,4 +73,17 @@ describe('사업장 고르기(business-picker)', () => {
       'false'
     );
   });
+
+  test('방향키로 옮기면 값은 바로 알리되 목록은 닫지 않고, Enter로 닫는다', async () => {
+    const changes: string[] = [];
+    const screen = renderPicker(changes);
+    await userEvent.click(screen.getByRole('button', { name: /청솔푸드/ }));
+    screen.getByRole('radio', { name: /청솔푸드/ }).focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(changes).toEqual(['7']);
+    const trigger = screen.getByRole('button', { name: /청솔푸드/ });
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    await userEvent.keyboard('{Enter}');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
 });

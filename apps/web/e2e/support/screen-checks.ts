@@ -26,8 +26,22 @@ export function collectConsoleErrors(page: Page): {
   };
 }
 
+/** `rgb()`·`rgba()`·`color(srgb …)`를 0~1 세 채널로 읽는다. 다 투명하거나 다른 꼴이면 null이다. */
+function srgbChannels(color: string): readonly [number, number, number] | null {
+  const rgb = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?/i.exec(color);
+  const srgb = /^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+%?))?/i.exec(color);
+  const match = rgb ?? srgb;
+  if (match === null) return null;
+  const alpha =
+    match[4] === undefined ? 1 : Number.parseFloat(match[4]) / (match[4].endsWith('%') ? 100 : 1);
+  if (alpha === 0) return null;
+  const scale = rgb === null ? 1 : 255;
+  return [Number(match[1]) / scale, Number(match[2]) / scale, Number(match[3]) / scale];
+}
+
 /**
- * 계산된 색 글이 초록 계열인지 가른다. 브라우저는 hex 토큰을 `rgb()`로, oklch 토큰을 `oklch()`로 돌려주므로 둘 다 읽는다.
+ * 계산된 색 글이 초록 계열인지 가른다. 브라우저는 hex 토큰을 `rgb()`로, oklch 토큰을 `oklch()`로, 투명도를 섞은 색을 `color(srgb …)`나
+ * `oklab()`으로 돌려준다. `expectNoComputedGreen`은 화면에서 색을 그려 읽은 sRGB 값을 넘기므로 한 경로로 판정되고, 여기서는 꼴별로도 읽는다.
  * 초록의 범위는 색상각으로 잡고, 거의 회색(채도 낮음)인 색은 초록으로 보지 않는다 — 우리 회색 일곱은 푸른 기가 살짝 있다.
  */
 export function isGreenish(color: string): boolean {
@@ -37,16 +51,9 @@ export function isGreenish(color: string): boolean {
     const hue = Number(oklch[3]);
     return chroma >= 0.05 && hue >= 110 && hue <= 175;
   }
-  const rgb = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?/i.exec(color);
-  if (rgb === null) return false;
-  const alpha =
-    rgb[4] === undefined ? 1 : Number.parseFloat(rgb[4]) / (rgb[4].endsWith('%') ? 100 : 1);
-  if (alpha === 0) return false;
-  const [r, g, b] = [rgb[1], rgb[2], rgb[3]].map((part) => Number(part) / 255) as [
-    number,
-    number,
-    number
-  ];
+  const channels = srgbChannels(color);
+  if (channels === null) return false;
+  const [r, g, b] = channels;
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   const delta = max - min;
@@ -76,17 +83,32 @@ const COLOR_PROPERTIES = [
 /** 보이는 요소의 계산된 색 중 초록 계열을 찾는다. 하나라도 있으면 요소·속성·값을 적어 실패한다. */
 export async function expectNoComputedGreen(page: Page): Promise<void> {
   const samples = await page.evaluate((properties) => {
+    // 색 함수의 꼴(oklab·color()·oklch)이 무엇이든 1×1 칸에 칠해 읽은 sRGB로 바꾼다 — 판정이 꼴마다 갈라지지 않게.
+    const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const toRgb = (value: string): string | null => {
+      if (paint === null || value === '' || value === 'none' || value.startsWith('url('))
+        return null;
+      paint.clearRect(0, 0, 1, 1);
+      paint.fillStyle = 'rgb(0 0 0 / 0)';
+      paint.fillStyle = value;
+      paint.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data;
+      return `rgba(${r}, ${g}, ${b}, ${(a ?? 0) / 255})`;
+    };
     const out: { where: string; property: string; value: string }[] = [];
     for (const element of document.querySelectorAll('body *')) {
       // 개발 서버에만 붙는 도구(TanStack Query devtools 단추의 초록 로고, Next 개발 표시)는 화면이 아니다.
-      if (element.closest('.tsqd-parent-container, [class*="tsqd-"], nextjs-portal') !== null) continue;
+      if (element.closest('.tsqd-parent-container, [class*="tsqd-"], nextjs-portal') !== null)
+        continue;
       const box = element.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) continue;
       const style = getComputedStyle(element);
       if (style.visibility === 'hidden') continue;
       const where = `${element.tagName.toLowerCase()}${element.getAttribute('data-slot') ? `[data-slot=${element.getAttribute('data-slot')}]` : ''}`;
-      for (const property of properties)
-        out.push({ where, property, value: style.getPropertyValue(property) });
+      for (const property of properties) {
+        const value = style.getPropertyValue(property);
+        out.push({ where, property, value: toRgb(value) ?? value });
+      }
     }
     return out;
   }, COLOR_PROPERTIES);

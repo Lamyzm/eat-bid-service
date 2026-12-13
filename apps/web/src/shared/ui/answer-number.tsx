@@ -12,7 +12,10 @@ export type AnswerNumberView =
       readonly kind: 'value';
       readonly number: string;
       readonly unit: string;
-      /** 숫자 뜻 색: eatbid 값은 파랑, 하한미달은 빨강, 그 밖은 검정. 초록은 없다. */
+      /**
+       * 숫자 뜻 색: eatbid 값은 파랑, 하한미달은 빨강, 그 밖은 검정. 초록은 없다. 색만으로 뜻을 말하지 않으므로 `under`를 쓰는 화면은
+       * `하한미달` 글을 숫자 곁(라벨·표지)에 함께 둔다.
+       */
       readonly tone?: 'plain' | 'eatbid' | 'under';
     }
   | { readonly kind: 'empty'; readonly reason: string };

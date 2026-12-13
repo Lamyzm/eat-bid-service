@@ -27,6 +27,12 @@ describe('계산된 색의 초록 판정', () => {
     }
   });
 
+  test('투명도를 섞은 색의 color(srgb …) 꼴도 읽는다', () => {
+    expect(isGreenish('color(srgb 0.086 0.639 0.29 / 0.5)')).toBe(true);
+    expect(isGreenish('color(srgb 0.122 0.435 0.898 / 0.5)')).toBe(false);
+    expect(isGreenish('color(srgb 0.086 0.639 0.29 / 0)')).toBe(false);
+  });
+
   test('투명한 색과 색이 아닌 값(none·url)은 초록이 아니다', () => {
     expect(isGreenish('rgba(22, 163, 74, 0)')).toBe(false);
     expect(isGreenish('none')).toBe(false);

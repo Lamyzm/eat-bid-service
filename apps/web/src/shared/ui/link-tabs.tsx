@@ -32,7 +32,8 @@ export function LinkTabs({
   readonly className?: string;
 }) {
   return (
-    <nav aria-label={label} className={cn('flex gap-1 overflow-x-auto', className)}>
+    // 가로 스크롤 틀은 세로 넘침도 자른다. 안쪽 여백 4로 초점 고리(두께 2·간격 2) 자리를 두고 같은 만큼 바깥 여백을 당겨 배치는 그대로 둔다.
+    <nav aria-label={label} className={cn('-m-1 flex gap-1 overflow-x-auto p-1', className)}>
       {items.map((item) => (
         <Link
           key={item.href}

@@ -129,6 +129,8 @@ function useKitCellClass(kind: 'head' | 'cell'): string | null {
   if (density !== 'kit') return null;
   if (rowVariant === 'group') return KIT_GROUP_CELL;
   if (section === 'head') return cn(KIT_CELL, 'h-row-head border-b-0 font-normal text-ink-3');
+  // 꼬리 줄(합계)은 hover 면 없이 굵게 둔다 — 누를 줄이 아니다.
+  if (section === 'foot') return cn(KIT_CELL, 'border-b-0 font-semibold text-ink-1');
   // 몸의 머리 칸(`scope="row"`, 학교·업체 이름)은 이름 굵기 600, 나머지 칸은 숫자 굵기 500이다.
   return cn(
     KIT_CELL,

@@ -72,9 +72,14 @@ export function Button({
   interaction,
   ...props
 }: ButtonProps) {
-  // 칩 갈래는 칩 크기가 짝이다. 크기를 따로 받으면 옛 기본 48이 칩 색에 붙어 부품판에 없는 단추가 생긴다.
+  // 부품판 색 갈래는 부품판 크기가 짝이다(칩 → 28, 회색 보통 단추 → 36). 크기를 따로 받게 두면 옛 기본 48이 붙어 부품판에 없는 단추가 생긴다.
   const resolvedSize =
-    size ?? (variant === 'chip' || variant === 'chip-brand' ? 'chip' : 'default');
+    size ??
+    (variant === 'chip' || variant === 'chip-brand'
+      ? 'chip'
+      : variant === 'neutral'
+        ? 'md'
+        : 'default');
   const resolvedInteraction = interaction ?? (variant === 'link' ? 'quiet' : 'press');
 
   return (
