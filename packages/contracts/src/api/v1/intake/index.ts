@@ -1,0 +1,12 @@
+// 이 진입점은 Web이 소비해도 안전한 수집 표지 계약만 공개한다.
+export {
+  intakeLaneStatusSchema,
+  intakeStateSchema,
+  intakeStatusV1ResponseSchema,
+  intakeVisibleBuildsSchema,
+  type IntakeLaneStatus,
+  type IntakeState,
+  type IntakeStatusV1Response,
+  type IntakeVisibleBuilds,
+} from "./status.response";
+export { intakeV1OperationRegistry, intakeV1Operations } from "./status.operations";

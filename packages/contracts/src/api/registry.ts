@@ -4,6 +4,7 @@ import { auctionV1OperationRegistry } from "./v1/auctions/operations";
 import { codeSchemeV1OperationRegistry } from "./v1/code-schemes/operations";
 import { eligibilityAreaV1OperationRegistry } from "./v1/eligibility-areas/operations";
 import { extensionV1OperationRegistry } from "./v1/extension/compatibility.operations";
+import { intakeV1OperationRegistry } from "./v1/intake/status.operations";
 import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
 import { auctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger.operations";
 import { areaAnalysisV1OperationRegistry } from "./v1/me/area-analysis.operations";
@@ -48,6 +49,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...sessionV1OperationRegistry,
   // 브라우저 확장이 자기 버전을 서버의 최소 버전과 맞춰 본다(#488). 개인 응답이 아니고 로그인 없이 부르므로 `me`가 아니라 따로 둔다.
   ...extensionV1OperationRegistry,
+  // 수집 표지다. 계정과 무관한 공개 사실이라 `me`가 아니라 자기 resource에 산다(ADR 0121 결정 4).
+  ...intakeV1OperationRegistry,
   ...meV1OperationRegistry,
   // 같은 `me` resource라 개인 응답 헤더 prefix는 계정 registry가 이미 만든다. 관심 지역도 개인 상태이며
   // 공개 registry에 함께 있어야 OpenAPI와 경계 검사가 이 두 operation을 본다.
