@@ -21,6 +21,7 @@ import {
 } from "../domain/bid-review";
 import { MARKET_POSITION_PICK } from "../domain/market-position-pick-table";
 import { MORNING_HABIT_PICK } from "../domain/morning-habit-pick-table";
+import { plannedComparableToBase } from "../domain/planned-base-comparable";
 import { PLANNED_RATIO_DISTRIBUTION } from "../domain/planned-ratio-distribution-table";
 import type { ReviewedDisplayMethod } from "./bid-display-ledger";
 import type { BidReviewLedgerRecord, BidReviewRoundRecord } from "./bid-review-reader";
@@ -143,7 +144,9 @@ export function reviewRound(
   decision: MarketPickDecision,
   habitRatios: readonly string[] | null,
 ): ReviewRoundRecord | null {
-  if (round.plannedAmount === null) return null;
+  // 복기 눈금은 예정가격 ÷ 기초금액이라, 예정가격이 단가로 적힌 공고(#905)는 하한이 0.00x로 나온다. 예정가격을 못 본 공고와
+  // 같이 대조하지 못한 공고로 세어 빼고(`unplannedRounds`), 다른 배수로 메우지 않는다.
+  if (round.plannedAmount === null || !plannedComparableToBase(round.plannedAmount, round.baseAmount)) return null;
   const facts: ReviewRoundFacts = {
     baseAmount: round.baseAmount,
     plannedAmount: round.plannedAmount,

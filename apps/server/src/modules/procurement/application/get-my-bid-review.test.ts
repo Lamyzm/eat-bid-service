@@ -140,6 +140,14 @@ describe("내 투찰 복기", () => {
     expect(record.selected!.unplannedRounds).toBe(1);
   });
 
+  // 운영 attempt 5050(2026-12-13 읽기 전용 조회): 기초금액 135,063,200원에 예정가격이 단가 139,785.50원으로 적혔다.
+  test("예정가격이 단가로 적힌 회차는 하한이 0.00x로 나오지 않게 대조에서 빼고 대조하지 못한 수로 센다", async () => {
+    const unitPrice = round({ auctionAttemptId: 2n, baseAmount: "135063200.00", plannedAmount: "139785.50", floorRate: "87.995" });
+    const record = await run(useCase({ rounds: [round({ auctionAttemptId: 1n }), unitPrice] }));
+    expect(record.selected!.rounds.map((reviewed) => reviewed.round.auctionAttemptId)).toEqual([1n]);
+    expect(record.selected!.unplannedRounds).toBe(1);
+  });
+
   test("달 요약은 방법마다 1등 자리·둘 다 하한 미달·기대와 다시 계산한 공고 수를 센다", async () => {
     const record = await run(useCase({ rounds: [round({ auctionAttemptId: 1n })] }));
     const byMethod = Object.fromEntries(record.selected!.summaries.map((summary) => [summary.method, summary]));
