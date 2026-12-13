@@ -48,6 +48,7 @@ import {
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-business-area-reader";
 import { DrizzleOwnBidReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-own-bid-reader";
 import { DrizzleCollectionMonitorReader } from "../../src/modules/operations/infrastructure/drizzle/drizzle-collection-monitor-reader";
+import { DrizzleIntakeStatusReader } from "../../src/modules/operations/infrastructure/drizzle/drizzle-intake-status-reader";
 import { DrizzleCodeReader } from "../../src/modules/reference/infrastructure/drizzle/drizzle-code-reader";
 import type { PlanSamples } from "./plan-samples";
 
@@ -497,5 +498,10 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.readBoard(samples.anchor);
       await reader.readSource(1n, samples.anchor);
     },
+  },
+  {
+    reader: "apps/server/src/modules/operations/infrastructure/drizzle/drizzle-intake-status-reader.ts",
+    name: "수집 표지(갈래별 마지막 발행·도는 회차·활성 build)",
+    run: ({ database, samples }) => new DrizzleIntakeStatusReader(database).read(samples.anchor),
   },
 ];

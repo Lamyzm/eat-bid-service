@@ -72,6 +72,11 @@
       "import": "./src/api/v1/me/index.ts",
       "default": "./src/api/v1/me/index.ts"
     },
+    "./api/v1/intake": {
+      "types": "./src/api/v1/intake/index.ts",
+      "import": "./src/api/v1/intake/index.ts",
+      "default": "./src/api/v1/intake/index.ts"
+    },
     "./api/v1/session": {
       "types": "./src/api/v1/session/index.ts",
       "import": "./src/api/v1/session/index.ts",

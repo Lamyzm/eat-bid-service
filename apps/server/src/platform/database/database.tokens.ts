@@ -78,3 +78,6 @@ export const VALUE_CHECK_SCORE_READER = Symbol("VALUE_CHECK_SCORE_READER");
 
 /** 운영자 수집 관제는 수집·감시 원장 읽기뿐이다. 연결을 이 전역 모듈 밖으로 내보내지 않으므로 reader를 토큰으로 건넨다(ADR 0092, #574). */
 export const COLLECTION_MONITOR_READER = Symbol("COLLECTION_MONITOR_READER");
+
+/** 수집 표지는 운영자 관제와 같은 원장을 읽지만 공개 범위가 달라 port를 나눈다(ADR 0121 결정 4). */
+export const INTAKE_STATUS_READER = Symbol("INTAKE_STATUS_READER");

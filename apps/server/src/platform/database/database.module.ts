@@ -80,6 +80,8 @@ import type { FloorLineReader } from "../../modules/procurement/application/floo
 import type { ValueCheckScoreReader } from "../../modules/procurement/application/value-check-score-reader";
 import type { CollectionMonitorReader } from "../../modules/operations/application/collection-monitor-reader";
 import { DrizzleCollectionMonitorReader } from "../../modules/operations/infrastructure/drizzle/drizzle-collection-monitor-reader";
+import type { IntakeStatusReader } from "../../modules/operations/application/intake-status-reader";
+import { DrizzleIntakeStatusReader } from "../../modules/operations/infrastructure/drizzle/drizzle-intake-status-reader";
 import type { ItemCellReader } from "../../modules/procurement/application/item-cell-reader";
 import type { AnalysisTimeSeriesReader } from "../../modules/procurement/application/analysis-time-series-reader";
 import type { CodeReader } from "../../modules/reference/application/code-reader";
@@ -131,6 +133,7 @@ import {
   FLOOR_LINE_READER,
   VALUE_CHECK_SCORE_READER,
   COLLECTION_MONITOR_READER,
+  INTAKE_STATUS_READER,
   ITEM_CELL_READER,
   MY_FLOOR_BID_READER,
   ANALYSIS_TIME_SERIES_READER,
@@ -182,6 +185,7 @@ export interface DatabaseModuleOverrides {
   readonly floorLineReader?: FloorLineReader;
   readonly valueCheckScoreReader?: ValueCheckScoreReader;
   readonly collectionMonitorReader?: CollectionMonitorReader;
+  readonly intakeStatusReader?: IntakeStatusReader;
   readonly itemCellReader?: ItemCellReader;
   readonly codeReader?: CodeReader;
   readonly bidDisplayLedger?: BidDisplayLedger;
@@ -531,6 +535,12 @@ export class DatabaseModule {
         useFactory: (connection: ManagedDatabase): CollectionMonitorReader =>
           overrides.collectionMonitorReader ?? new DrizzleCollectionMonitorReader(connection.database),
       },
+      {
+        provide: INTAKE_STATUS_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): IntakeStatusReader =>
+          overrides.intakeStatusReader ?? new DrizzleIntakeStatusReader(connection.database),
+      },
     ];
     return {
       global: true,
@@ -540,6 +550,7 @@ export class DatabaseModule {
         ACCOUNT_REPOSITORY,
         VALUE_CHECK_SCORE_READER,
         COLLECTION_MONITOR_READER,
+        INTAKE_STATUS_READER,
         OPERATOR_GRANT_READER,
         REGION_PREFERENCE_REPOSITORY,
         CONTACT_REPOSITORY,
