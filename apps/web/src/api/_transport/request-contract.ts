@@ -7,6 +7,8 @@ import {
   type OperationSuccess,
   type PublicHttpOperation
 } from '@eatbid/contracts/api';
+import { markSignInRequired } from '@/shared/ui/state-page-signal';
+
 import { parseApiOrigin } from './api-origin';
 import { ContractResponseError, HttpProblemError, HttpStatusError, isUpstreamUnavailable } from './http-problem';
 import {
@@ -39,6 +41,11 @@ export interface ContractRequestOptions {
   readonly resolveOrigin?: () => string | undefined;
   /** 생략하면 시간 제한도 재시도도 없다. 조립 지점이 자기 예산을 명시할 때만 전송에 얹는다. */
   readonly resilience?: TransportResilience;
+  /**
+   * 401(세션 끝)을 받았을 때 부른다. 브라우저는 화면 전체를 `page.sign-in`으로 바꾸는 신호를 켜고, 서버는 넘기지 않는다 — 서버 렌더의
+   * 401은 오류에 붙인 digest로 브라우저 경계에 닿는다.
+   */
+  readonly onSignInRequired?: () => void;
 }
 
 const safeRequestIdPattern = /^[A-Za-z0-9._:-]{1,128}$/;
@@ -91,17 +98,35 @@ async function parseSuccess<Operation extends PublicHttpOperation>(
   return parsed.data as OperationSuccess<Operation>;
 }
 
-async function parseFailure(operation: PublicHttpOperation, response: Response): Promise<never> {
+async function failureOf(
+  operation: PublicHttpOperation,
+  response: Response
+): Promise<HttpProblemError | HttpStatusError> {
   const decoded = await jsonBody(response);
   const statusContract = operation.problemResponses[response.status];
   if (decoded.ok && statusContract) {
     const common = problemDetailsSchema.safeParse(decoded.value);
     const specific = statusContract.schema.safeParse(decoded.value);
     if (common.success && specific.success && common.data.status === response.status) {
-      throw new HttpProblemError(common.data);
+      return new HttpProblemError(common.data);
     }
   }
-  throw new HttpStatusError(response.status, safeRequestId(response));
+  return new HttpStatusError(response.status, safeRequestId(response));
+}
+
+/**
+ * 401은 Problem이든 아니든 세션이 끝났다는 한 사실이다. 표지와 신호를 여기 한 곳에서 붙여 resource마다 status를 세지 않게 한다.
+ * 오류 종류는 그대로 두므로 resource가 401을 업무 오류로 감싸는 기존 갈래도 그대로 돈다.
+ */
+async function parseFailure(
+  operation: PublicHttpOperation,
+  response: Response,
+  onSignInRequired: (() => void) | undefined
+): Promise<never> {
+  const failure = await failureOf(operation, response);
+  if (failure.status !== 401) throw failure;
+  onSignInRequired?.();
+  throw markSignInRequired(failure);
 }
 
 export function createContractRequest(options: ContractRequestOptions): ContractRequest {
@@ -126,7 +151,7 @@ export function createContractRequest(options: ContractRequestOptions): Contract
       });
       return response.ok
         ? parseSuccess(input.operation, response)
-        : parseFailure(input.operation, response);
+        : parseFailure(input.operation, response, options.onSignInRequired);
     },
     {
       isProblem: (error: unknown): error is HttpProblemError => error instanceof HttpProblemError,
