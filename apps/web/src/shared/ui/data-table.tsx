@@ -17,7 +17,15 @@ import type { ComponentProps } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { Icons } from '@/shared/ui/icons';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  type TableDensity
+} from '@/shared/ui/table';
 
 declare module '@tanstack/react-table' {
   // TanStack이 열 정의의 `meta` 꼴을 이 이름으로 넓히게 한다. 두 형식 인자는 TanStack 선언과 같아야 합쳐진다.
@@ -93,6 +101,8 @@ interface DataTableProps<TData> extends Omit<ComponentProps<'table'>, 'children'
   readonly table: TanstackTable<TData>;
   /** 줄마다 덧붙일 속성(고른 줄의 `data-state`, 줄 색)이다. */
   readonly rowProps?: (row: Row<TData>) => RowProps;
+  /** 표 밀도다. 새 화면은 부품판 `kit`(줄 40·머리 36)을 주고, 옛 화면은 주지 않아 옛 꼴을 지킨다. */
+  readonly density?: TableDensity;
 }
 
 export function DataTable<TData>({ table, rowProps, ...tableProps }: DataTableProps<TData>) {
