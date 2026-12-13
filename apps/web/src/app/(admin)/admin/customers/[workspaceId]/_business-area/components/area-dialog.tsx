@@ -11,14 +11,13 @@ import { useId, useState } from 'react';
 import type { EligibilityArea } from '@/api/eligibility-areas';
 import { Button } from '@/shared/ui/button';
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger
-} from '@/shared/ui/dialog';
+  AppDialog,
+  AppDialogBody,
+  AppDialogClose,
+  AppDialogFooter,
+  AppDialogHeader,
+  AppDialogTitle
+} from '@/shared/ui/app-dialog';
 import { Icons } from '@/shared/ui/icons';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -60,7 +59,8 @@ export function AreaDialog({
     catalog.kind === 'ready' ? qualifiedAreaName(area, catalog.index) : areaName(area);
 
   return (
-    <Dialog
+    <AppDialog
+      variant='long'
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -69,17 +69,20 @@ export function AreaDialog({
         save.reset();
         form.reset({ picked: current });
       }}
+      trigger={
+        <Button
+          variant='ghost'
+          size='sm'
+          className='text-brand-strong'
+          aria-label={`${businessName} ${trigger}`}
+        >
+          {trigger}
+        </Button>
+      }
     >
-      <DialogTrigger
-        render={<Button variant='ghost' size='sm' className='text-brand-strong' />}
-        aria-label={`${businessName} ${trigger}`}
-      >
-        {trigger}
-      </DialogTrigger>
-      <DialogContent className='gap-4 sm:max-w-read'>
-        <DialogHeader>
-          <DialogTitle className='text-title font-bold'>{businessName} 넣을 지역</DialogTitle>
-        </DialogHeader>
+      {/* 찾기 칸은 머리에 둔다 — 폼(<form>) 밖이라 Enter가 저장하지 않고, 목록을 내려도 칸이 제자리에 남는다. */}
+      <AppDialogHeader className='gap-4'>
+        <AppDialogTitle>{businessName} 넣을 지역</AppDialogTitle>
         <div className='grid gap-1.5'>
           <Label htmlFor={`${id}-find`} className='text-label text-ink-2'>
             참가제한지역 찾기
@@ -95,9 +98,11 @@ export function AreaDialog({
             className='h-10 text-body'
           />
         </div>
-        <form.AppForm>
-          {/* 폼은 자리를 차지하지 않는다(contents) — 창의 세로 간격이 칸마다 그대로 걸린다. */}
-          <form.FormFrame blocked={save.isPending} className='contents'>
+      </AppDialogHeader>
+      <form.AppForm>
+        {/* 폼은 자리를 차지하지 않는다(contents) — 본문과 바닥이 창의 세로 틀에 바로 걸려야 본문만 스크롤한다. */}
+        <form.FormFrame blocked={save.isPending} className='contents'>
+          <AppDialogBody>
             <form.AppField name='picked'>
               {(field) => {
                 const chosen = field.state.value;
@@ -143,29 +148,28 @@ export function AreaDialog({
                 );
               }}
             </form.AppField>
-            <form.Subscribe selector={(state) => state.values.picked}>
-              {(chosen) => (
-                <DialogFooter className='items-center'>
-                  {save.isError ? (
-                    <p role='alert' className='me-auto text-label font-semibold text-danger'>
+          </AppDialogBody>
+          <form.Subscribe selector={(state) => state.values.picked}>
+            {(chosen) => (
+              <AppDialogFooter
+                message={
+                  save.isError ? (
+                    <p role='alert' className='text-label font-semibold text-danger'>
                       {SAVE_FAILED}
                     </p>
-                  ) : null}
-                  <DialogClose render={<Button variant='outline' size='sm' />}>닫기</DialogClose>
-                  <form.SubmitButton
-                    size='sm'
-                    loading={save.isPending}
-                    disabled={sameAreas(chosen, current)}
-                  >
-                    {/* 고른 것을 모두 빼고 저장하면 운영자 지역을 지운다. 그때만 단추가 그 일을 말한다. */}
-                    {chosen.length === 0 && current.length > 0 ? '지역 지우기' : '저장'}
-                  </form.SubmitButton>
-                </DialogFooter>
-              )}
-            </form.Subscribe>
-          </form.FormFrame>
-        </form.AppForm>
-      </DialogContent>
-    </Dialog>
+                  ) : null
+                }
+              >
+                <AppDialogClose />
+                <form.SubmitButton loading={save.isPending} disabled={sameAreas(chosen, current)}>
+                  {/* 고른 것을 모두 빼고 저장하면 운영자 지역을 지운다. 그때만 단추가 그 일을 말한다. */}
+                  {chosen.length === 0 && current.length > 0 ? '지역 지우기' : '저장'}
+                </form.SubmitButton>
+              </AppDialogFooter>
+            )}
+          </form.Subscribe>
+        </form.FormFrame>
+      </form.AppForm>
+    </AppDialog>
   );
 }
