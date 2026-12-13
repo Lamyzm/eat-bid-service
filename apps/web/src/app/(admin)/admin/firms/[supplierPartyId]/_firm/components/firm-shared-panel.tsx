@@ -22,7 +22,7 @@ import {
   uncountableText,
   windowText
 } from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
-import { useFirmShared } from '../hooks/use-firm-shared';
+import { useFirmShared, type FirmSharedState } from '../hooks/use-firm-shared';
 
 const SHARED_READ_FAILED = customerStateCopy('cell.read-failed', {
   subject: '함께 넣은 고객'
@@ -127,23 +127,25 @@ export function FirmSharedPanel({ supplierPartyId, firmName, today }: FirmShared
           </span>
         ) : null}
       </h2>
-      {read.kind === 'reading' ? (
-        <Skeleton className='h-5 w-2/3' />
-      ) : read.kind === 'failed' ? (
+      <SharedBody read={read} supplierPartyId={supplierPartyId} firmName={firmName} today={today} />
+    </section>
+  );
+}
+
+function SharedBody({ read, ...lines }: FirmSharedPanelProps & { readonly read: FirmSharedState }) {
+  switch (read.kind) {
+    case 'reading':
+      return <Skeleton className='h-5 w-2/3' />;
+    case 'failed':
+      return (
         <p role='alert' className='flex items-center gap-2 text-label text-ink-3'>
           {SHARED_READ_FAILED}
           <Button variant='outline' size='sm' onClick={read.retry}>
             {RETRY_LABEL}
           </Button>
         </p>
-      ) : (
-        <Lines
-          supplierPartyId={supplierPartyId}
-          firm={read.board.firm}
-          firmName={firmName}
-          today={today}
-        />
-      )}
-    </section>
-  );
+      );
+    case 'ready':
+      return <Lines {...lines} firm={read.board.firm} />;
+  }
 }
