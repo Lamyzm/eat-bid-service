@@ -10,13 +10,13 @@ afterEach(cleanup);
 const options = presentBusinessOptions([
   { businessId: '1', name: '청솔푸드', receivesValue: true },
   { businessId: '7', name: '동원축산', receivesValue: true },
+  { businessId: '2', name: '아리푸드', receivesValue: false },
   {
-    businessId: '2',
-    name: '아리푸드',
+    businessId: '3',
+    name: '온미트',
     receivesValue: false,
-    notReceivingReason: '이 계정에서 값을 받지 않는 사업장'
-  },
-  { businessId: '3', name: '온미트', receivesValue: false }
+    notReceivingReason: '양산시 제한 공고만 넣는 곳'
+  }
 ]);
 
 function renderPicker(changes: string[] = []) {
@@ -57,7 +57,8 @@ describe('사업장 고르기(business-picker)', () => {
     await userEvent.click(screen.getByRole('button', { name: /청솔푸드/ }));
     await userEvent.click(screen.getByRole('button', { name: '값 안 받는 곳 2곳' }));
     const list = screen.getByRole('list', { name: '값 안 받는 곳 2곳' });
-    expect(list.textContent).toContain('온미트 · 이 계정에서 값을 받지 않는 사업장');
+    expect(list.textContent).toContain('온미트 · 양산시 제한 공고만 넣는 곳');
+    expect(list.textContent).not.toContain('아리푸드 ·');
     expect(list.textContent).toContain('–');
     expect(screen.queryAllByRole('radio')).toHaveLength(2);
   });

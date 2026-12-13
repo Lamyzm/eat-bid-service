@@ -28,26 +28,37 @@ export function NotReceivingList({ label, businesses }: NotReceivingListProps) {
         <ul aria-label={label}>
           {businesses.map((business) => (
             <li key={business.businessId}>
-              <Tooltip>
-                {/* 고를 수 없는 줄이라 초점을 받지 않는다. 까닭은 숨은 글로 늘 읽히고, 팁은 마우스 쓰는 사람을 위한 같은 글이다. */}
-                <TooltipTrigger
-                  render={<div />}
-                  className='flex h-row items-center justify-between gap-4 px-2.5 text-table text-ink-3'
-                >
-                  <span className='truncate font-semibold'>
-                    {business.name}
-                    <span className='sr-only'> · {business.reason}</span>
-                  </span>
-                  <span aria-hidden='true'>–</span>
-                </TooltipTrigger>
-                <TooltipContent variant='kit' side='left'>
-                  {business.reason}
-                </TooltipContent>
-              </Tooltip>
+              <NotReceivingRow business={business} />
             </li>
           ))}
         </ul>
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+const ROW = 'flex h-row items-center justify-between gap-4 px-2.5 text-table text-ink-3';
+
+function NotReceivingRow({ business }: { readonly business: NotReceivingBusinessView }) {
+  const content = (
+    <>
+      <span className='truncate font-semibold'>
+        {business.name}
+        {business.reason === null ? null : <span className='sr-only'> · {business.reason}</span>}
+      </span>
+      <span aria-hidden='true'>–</span>
+    </>
+  );
+  if (business.reason === null) return <div className={ROW}>{content}</div>;
+  return (
+    <Tooltip>
+      {/* 고를 수 없는 줄이라 초점을 받지 않는다. 까닭은 숨은 글로 늘 읽히고, 팁은 마우스 쓰는 사람을 위한 같은 글이다. */}
+      <TooltipTrigger render={<div />} className={ROW}>
+        {content}
+      </TooltipTrigger>
+      <TooltipContent variant='kit' side='left'>
+        {business.reason}
+      </TooltipContent>
+    </Tooltip>
   );
 }

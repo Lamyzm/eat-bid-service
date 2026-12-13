@@ -20,7 +20,8 @@ export interface BusinessOptionView {
 }
 
 export interface NotReceivingBusinessView extends BusinessOptionView {
-  readonly reason: string;
+  /** 까닭을 받지 못했으면 null이다. 지어낸 글로 채우지 않고 팁·숨은 글을 두지 않는다. */
+  readonly reason: string | null;
 }
 
 export interface BusinessOptionsView {
@@ -29,9 +30,6 @@ export interface BusinessOptionsView {
   /** 접은 줄 글 `값 안 받는 곳 N곳`. 값 안 받는 곳이 없으면 null이라 접는 줄을 그리지 않는다. */
   readonly foldLabel: string | null;
 }
-
-// 까닭을 모르면 지어내지 않는다 — 계정 설정이 값 받는 곳을 정하므로 그 사실만 말한다.
-const DEFAULT_REASON = '이 계정에서 값을 받지 않는 사업장';
 
 export function presentBusinessOptions(
   businesses: readonly BusinessOptionSource[]
@@ -48,7 +46,7 @@ export function presentBusinessOptions(
     .map(({ businessId, name, notReceivingReason }) => ({
       businessId,
       name,
-      reason: notReceivingReason ?? DEFAULT_REASON
+      reason: notReceivingReason ?? null
     }));
   return {
     receiving,

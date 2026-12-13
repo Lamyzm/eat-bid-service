@@ -35,7 +35,7 @@ export function BusinessPicker({ options, value, onChange, trailing }: BusinessP
       >
         <span className='flex min-w-0 items-center gap-2'>
           <span className='sr-only'>사업장 </span>
-          <span className='truncate'>{selected?.name ?? '사업장 고르기'}</span>
+          <span className='truncate'>{selected?.name ?? '사업장 선택'}</span>
           {selected === undefined ? null : trailing?.(selected.businessId)}
         </span>
       </PopoverTrigger>
