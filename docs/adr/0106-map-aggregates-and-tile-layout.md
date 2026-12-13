@@ -4,6 +4,7 @@
   (확정 근거: 사장님 결정 2026-12-10(직접 답, 미답은 추천안), #556 병합 · #807)
 - Date: 2026-12-10
 - Supersedes: 없음
+- 일부 대체됨: [ADR 0121](0121-map-merged-and-intake-shown-by-polling.md)(Proposed) — 결정 1의 `학교와 공고` 갈래, 결정 3(칸 배치표·`/map` 화면), "화면을 열 때 한 번 읽고 실시간 갱신은 하지 않는다". 0121이 Accepted가 되면 이 부분은 효력을 잃는다
 - 함께 보는 결정: [ADR 0035](0035-administrative-region-canonical-and-mapping.md)(행정구역 canonical·좌표), [ADR 0089](0089-account-pass-gates-values.md)(넣을 공고 목록의 사업장 지역, #419),
   [PDR-0027](../product/decisions/0027-other-firms-main-area-and-contacts.md)(다른 업체 주로 낸 지역·연락처), PDR-0001
 - 관련 작업: #553, 설계 [`docs/product/map-design.md`](../product/map-design.md) §14

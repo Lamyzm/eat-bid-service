@@ -2,7 +2,7 @@
 id: PRODUCT-SCREEN-SYSTEM
 status: active
 canonical_for: product-information-architecture-and-screen-contracts
-last_reviewed: 2026-12-10
+last_reviewed: 2026-12-14
 review_trigger: product-navigation-core-work-surface-or-visual-language-change
 ---
 
@@ -100,8 +100,9 @@ sidebar를 이 세 항목으로 바꾸는 시점은 `/work` route가 생기는 s
 ```
 
 - 메뉴는 `결과`·`넣을 공고`·`성적`·`심화 분석` 넷이고 첫 화면은 결과다. 옛 메뉴(오늘·복기·하한선 자리·시장 자리)는 두지 않는다.
-  새 주소가 생기기 전까지 각 메뉴는 그 화면이 들어설 옛 주소(`/today`·`/work`·`/review`·`/floor`)를 가리키며 정본은
-  `apps/web/src/shell/layout/nav-config.ts`다.
+  결과는 `/results`(`내 공고 | 내 지역 다른 공고`), 심화 분석은 `/analysis`(`내 지역 | 전국 | 오늘 수집`)로 옮긴다(PDR-0032). 화면이 옮겨지기 전까지
+  메뉴는 옛 주소(`/today`·`/work`·`/review`·`/floor`)를 가리키고, 옮긴 뒤 옛 주소는 영구 redirect다. 정본은 `apps/web/src/shell/layout/nav-config.ts`다.
+  지도 화면(`/map`)은 두지 않는다.
 - 지금 화면은 `aria-current="page"`와 옅은 회색 바탕·굵은 글자로 표시한다. 파랑은 쓰지 않는다.
 - `내 계정`은 계정 메뉴(사업장·로그인·로그아웃)를 연다. 내 계정 화면들 위에는 탭 줄(`사업장`·`지역·품목 이용권`·`확장 연결`)이
   서며, 주소가 생긴 탭만 그린다(지금은 사업장 `/setup`).
@@ -115,9 +116,12 @@ sidebar를 이 세 항목으로 바꾸는 시점은 `/work` route가 생기는 s
 
   | 종류 | 내용 상한 | 화면 |
   |---|---|---|
-  | `narrow` | 672 | 이용약관·개인정보처리방침·운영 설정 — 읽는 글·짧은 폼. 한글 40자 남짓이 한 줄이라 제목 옆 시행일이 글 끝에 붙는다 |
-  | `wide` | 1760 | 결과·넣을 공고·성적·학교·운영 고객 — 목록·비교 표·성적 |
-  | `fill` | 2560 | 심화 분석·공고 상세 — 공고 분석은 가용 폭을 모두 쓴다는 아래 「전체 폭과 전역 배치」 결정(2026-09-14)을 따른다. 2560을 넘는 창에서만 멈춘다 |
+  | `narrow` | 672 | 이용약관·개인정보처리방침·운영 설정·확장 안내·로그인·가입·이용권 기다림·첫 화면·404 — 읽는 글·짧은 폼. 한글 40자 남짓이 한 줄이라 제목 옆 시행일이 글 끝에 붙는다 |
+  | `wide` | 1760 | 결과·넣을 공고·성적·진행·업체 찾기·운영 고객 — 목록·비교 표·성적 |
+  | `fill` | 상한 없음 | 공고 상세(개찰 전·뒤)·학교 상세·업체 상세·심화 분석 세 탭·지역 상세 — 가용 폭을 모두 쓴다(「전체 폭과 전역 배치」 2026-09-14). 넓은 창은 글을 늘이지 않고 칸을 더한다: 1366 한 칸 → 1920 둘 → 2560 셋 → 3440 이상 넷(화면마다 CSS container query). 그림 한 칸은 최대 1600, 글 한 줄은 640~960에서 끊는다 |
+
+  2026-12-14 사장님 결정 11·12로 학교 상세를 wide에서 fill로 옮기고 `fill` 상한(2560)을 없앴다. 코드(`--container-fill`·`layout-width` 시험)는
+  구현 조각 S1이 바꾸며, 그 전까지 fill 화면은 2560에서 멈춘다.
 
 - 판째 가운데로 보내면(옛 1280 한 폭) 1920·2560에서 양옆이 320·640px 비고, 폭 종류를 늘리는 순간 화면을 옮길 때마다
   제목이 옆으로 튄다. 남는 폭은 곁 칸(보조 패널) → 열·칸 더하기 → 상한에서 멈춤 순서로 쓰고 글 한 줄을 늘이지 않는다.
@@ -621,12 +625,22 @@ state로 표현하지 않는다.
 ### 9.3 typography와 숫자
 
 - 한국어 UI는 Pretendard 하나와 system fallback을 사용하고 숫자는 tabular numeral을 켠다.
-- 글자 크기는 네 단이다 — 라벨 14px(`text-label`), 본문 17px(`text-body`), 제목 24px(`text-title`), 값 32px(`text-value`).
-  12px 이하는 쓰지 않고 두께는 800까지다. 첫 방문 랜딩(#478)만 그 위에 제목 두 단 — 40px(`text-headline`)·52px(`text-display`) —
+- 글자 크기는 다섯 단이다 — 표 13px(표 머리·표 이름·표 숫자·보조·칩·작은 탭·링크), 본문 14px(본문·단추·메뉴·큰 탭·소제목), 칸 제목 17px,
+  둘째 큰 숫자 24px, 답 숫자 32px(화면에 하나). 12px 이하와 16px은 쓰지 않고 굵기는 400~700이다(표 13px의 굵기는 머리·보조 400, 숫자 500,
+  이름·칩 600). 값은 최종 부품판 치수표(2026-12-14, https://claude.ai/artifact/Q7SA2xfdaGSgvxAjdikZ2k)가 원천이다.
+  토큰 이름은 구현 조각 T0이 `eatbid.css`에 들인다(새 `text-table` 13·`text-heading` 17). T0 전 코드와 아직 다시 짓지 않은 화면은
+  옛 네 단(라벨 14·본문 17·제목 24·값 32)을 쓰고, 마지막 옛 화면을 다시 지을 때 17px 본문(`text-body`)을 걷는다. 첫 방문 랜딩(#478)만 그 위에 제목 두 단 — 40px(`text-headline`)·52px(`text-display`) —
   을 더 쓴다. 처음 오는 사람에게 한 문장을 크게 읽히는 자리이고, 업무 화면은 네 단에서 멈춘다.
 - 비율의 소수 자릿수는 source precision과 measure contract가 정하며 화면마다 임의 반올림하지 않는다.
 - 금액은 원 단위와 천 단위 구분을 기본으로 하고 복사값의 정밀도를 별도 보존한다.
 - label보다 값만 크게 키우지 않고 단위·기준·시점을 같은 reading group에 둔다.
+- 숫자 표기: %는 소수 셋(`90.111%`), %p는 부호를 붙이고 빼기는 U+2212(`−0.190%p`), 원은 정확히 세 자리 쉼표, 만 원 줄임은 조건 범위 글에만.
+  남은 시간은 `N일 N시간 남음`·`N시간 N분 남음`·`N분 남음`, 30분 안이면 호박색.
+
+**부품판 치수(2026-12-14, T0·K0가 코드에 들임).** 표 줄 40·머리 36(두 줄 목록 52, 묶음 머리 44), 칸 안쪽 8·첫 칸 12, hover 면 양 끝 반경 8,
+조건 단추·칩 28·반경 7, 위 메뉴·큰 탭·보통 단추 36·반경 9, 큰 단추 48·반경 10, 표지 20·반경 5, 판 반경 12·요약 상자 16, 판 사이·화면 끝 12.
+줄 앞 모양 일곱(값 나옴·eaT에 들어감·계산 전·값 없음·내 사업장 낙찰·하한 위·하한미달)은 내 사업장 상태에만 쓰고 파랑을 쓰지 않는다.
+조건 판 숫자의 뜻은 판 꼴이 정한다(PDR-0032 결정 13). 글자 색의 빨강·호박은 대비 4.5:1을 넘는 지금 테마 값을 쓰고, 부품판의 밝은 빨강은 그림 선·모양에만 쓴다.
 
 ### 9.4 화면 토대 — 토큰·부품·검사(#240)
 
@@ -640,7 +654,7 @@ state로 표현하지 않는다.
 | 글자 | Pretendard 가변 글꼴 하나(저장소 `styles/fonts`, next/font로 내보냄), `text-label`·`text-body`·`text-title`·`text-value`, 랜딩만 `text-headline`·`text-display` | `text-[Npx]` 금지 |
 | 단추·입력 | `Button`(기본 48px·17px·bold, `sm` 40px·14px), `Input`(48px·17px) | — |
 | 누름 | `pressable` — 0.96배·70ms, OS 움직임 줄이기 설정과 상관없이 같음(#863) | 화면의 손수 press 변형 금지, 움직임 줄이기 분기(`prefers-reduced-motion`·`motion-safe:`·`motion-reduce:`) 금지(`reduced-motion-branch`) |
-| 화면 틀 | `PageFrame width`(`narrow` 672·`wide` 1760·`fill` 2560, 기본값 없음)·`PageHeader` — 틀은 셸 칸 전부, 머리 줄과 내용이 같은 상한에서 왼쪽 정렬(§4). 뼈대(loading)도 같은 틀 | `mx-auto`+`max-w-` 틀 금지, 임의 폭 금지, 화면 틀 파일(page·layout·`*-frame`)의 손 폭 금지(`frame-hand-width`) |
+| 화면 틀 | `PageFrame width`(`narrow` 672·`wide` 1760·`fill` 상한 없음 — S1 전까지 2560, 기본값 없음)·`PageHeader` — 틀은 셸 칸 전부, 머리 줄과 내용이 같은 상한에서 왼쪽 정렬(§4). 뼈대(loading)도 같은 틀 | `mx-auto`+`max-w-` 틀 금지, 임의 폭 금지, 화면 틀 파일(page·layout·`*-frame`)의 손 폭 금지(`frame-hand-width`) |
 | 이동 | 메뉴를 누르면 그 화면의 틀과 뼈대(loading)가 바로 선다. 링크 옆 도는 표시는 두지 않는다(#366) — 틀은 미리 받아 한 시간 쓴다(`staleTimes.static`) | — |
 | 알림 | 누른 자리의 결과는 그 자리가 말하고, 사라지는 결과만 `notifyFailure`(공식 Toast, 실패는 알림 `alert`로 읽히고 4초 머묾, 닫기 단추 없음). 토스트는 창 아래 가운데에 뜬다 — 위 머리·보조 패널·운영 왼쪽 메뉴를 덮지 않는 자리(#569). 루트 layout의 자리(`Toaster`)도 `notify`가 내보낸다(#881) | 공식 Toast(`@/shared/ui/toast`·`@base-ui/react/toast`·`@base-ui/react` 루트)·관리자(`@/shared/ui/toast-manager`)와 `sonner` import는 `shared/ui/notify.ts`·`toast.tsx`·`toast-manager.ts`뿐(`toast-owner`) |
 | 폼 | `@/shared/ui/form`의 `useAppForm`(TanStack Form, ADR 0023) — `form.FormFrame`·`form.SubmitButton`, 칸은 `field.TextField`·`field.TextareaField`(shadcn Field가 이름표·설명·오류·`aria-describedby`·`aria-invalid`를 잇는다). 검증은 계약 Zod를 쓰는 순수 판정 함수를 `validators.onSubmit`에 연결 | 날 `<form>`과 `@tanstack/react-form` import는 `shared/ui/form.tsx`뿐(`form-owner`, #868) |
@@ -687,6 +701,8 @@ Team gate 이후에도 `BidWorkItem` grain은 바뀌지 않는다. 담당자·�
 우선하고 승인 badge와 조직도를 먼저 만들지 않는다.
 
 ### 10.4 오늘 `/today`
+
+> 2026-12-14 PDR-0032로 이 화면은 결과 `/results`(`내 공고 | 내 지역 다른 공고`)가 대체한다. 구현 조각 R2가 `/results`를 지으면 이 절을 결과 절로 다시 쓴다.
 
 열린 공고를 **마감 임박 순**으로 한 줄씩 보이고, eaT가 주지 않는 값(지난번·보통·참여)을 옆에 세우는 화면이다.
 투찰은 언제나 eaT에서 일어나므로 이 화면의 값어치는 "무엇을 열어 볼지"를 고르게 하는 데 있고, 화면이 값을 추천하지

@@ -3,7 +3,7 @@
 - Status: Active
 - Date: 2026-12-11 (사장님이 기획 §9의 추천 셋을 채택해 Active)
 - Supersedes: 없음
-- Superseded-by: 없음
+- Superseded-by: [PDR-0032](0032-results-and-analysis-tabs-no-map-screen.md) ("학교의 업체 표는 낙찰한 업체만" — 학교 상세에 자주 넣는 업체를 더함)
 - Issue: #652
 - 기획: [`../explore-flow/plan.md`](../explore-flow/plan.md)
 

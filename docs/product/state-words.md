@@ -2,7 +2,7 @@
 id: PRODUCT-STATE-WORDS
 status: draft
 canonical_for: shared-state-copy-illustration-and-motion-dictionary
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-14
 review_trigger: new-state-code-or-illustration-set-change
 ---
 
@@ -194,6 +194,10 @@ interface StateEntry {
 - 상태 그림은 404 큰 글자와 돌림 아이콘뿐이다.
 
 ## 7. 정한 것과 남은 것
+
+- **더할 상태(2026-12-14, PDR-0032·ADR 0121).** 수집 즉시 반영의 `intake.collecting`(수집 중)·`intake.late`(수집 늦음, 위험 빨강 한 단)·`intake.unknown`(마지막 수집 –)과
+  화면 갈래 `area.too-few`(공고 50건 미만 `–`). §3.1 표는 사전(`packages/state-words`)과 시험으로 묶여 있으므로 표 줄은 구현 조각 L2·A1이 사전과 같은 변경에서 더한다.
+  `page.maintenance`·`page.sign-in`은 사전에 글이 이미 있고 화면에서 쓰는 곳이 없다 — 구현 조각 S2가 잇는다.
 
 2026-12-09 사용자가 정할 것을 추천안대로 모두 정했다(ADR 0089 결정 기록).
 
