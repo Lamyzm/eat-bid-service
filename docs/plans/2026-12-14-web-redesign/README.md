@@ -4,7 +4,8 @@
   결정은 §7.1의 ADR·PDR이 소유한다(docs/README §2 "구현 계획").
 - 입력: 확정 와이어(https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg), R3·W3(https://claude.ai/artifact/EZdfKvKNr4ZpnwS6DrXzCg),
   부품판(https://claude.ai/artifact/A1ip7YhPKZFTanU5ZJVnJV), 폭 조사(https://claude.ai/artifact/XDZuufvWNf5uegEZLFwPjK#width),
-  12-13·12-14 사장님 결정(지도 합침, 결정 열둘, 부품판 K1+K2, 오늘 수집 L3), 코드 조사(2026-12-14 `main` f6e3b418).
+  최종 부품판·치수표(https://claude.ai/artifact/Q7SA2xfdaGSgvxAjdikZ2k, 디자인 인계 `kit/handoff-impl.md`),
+  12-13·12-14 사장님 결정(지도 합침, 결정 열둘, 부품판 K1+K2, 오늘 수집 L3, 업체 실명·자주 넣는 업체 목록), 코드 조사(2026-12-14 `main` f6e3b418).
 - 이 세션은 설계만 했다. 제품 코드·시안은 바꾸지 않았다.
 
 ## 파일
@@ -17,7 +18,8 @@
 | 4 | [04-results.md](04-results.md) | 결과 `내 공고 \| 내 지역 다른 공고` |
 | 5 | [05-analysis.md](05-analysis.md) | 심화 분석 `내 지역 \| 전국 \| 오늘 수집`, 지역 상세 |
 | 6 | [06-details.md](06-details.md) | 공고 상세(개찰 전·뒤), 학교 상세, 업체 상세, 머리 검색·업체 찾기 |
-| 7 | [07-slices-and-docs.md](07-slices-and-docs.md) | 바뀔 ADR·문서, 구현 조각 전체와 순서 |
+| 7 | [07-slices-and-docs.md](07-slices-and-docs.md) | 바뀔 ADR·문서, 구현 조각 전체와 순서(잠정 — 총괄의 빠진 기능 대조 뒤 확정) |
+| 8 | [08-theme-kit.md](08-theme-kit.md) | 최종 부품판 → web 테마·shadcn(첫 조각 T0), 대비 충돌, 조건 판 숫자 뜻, 부품판 검사 옮기기 |
 
 ## 지금 코드에서 알게 된 것 (설계를 바꾼 사실)
 
@@ -37,6 +39,9 @@
 11. 지금 web의 서버 읽기는 로그인 쿠키를 동반(`privateServerRequest`)하므로 공개 사실도 `use cache` 대상이 아니다.
 
 ## 공통 결정
+
+- **겉모양은 모두 최종 부품판**에서, 구조는 와이어·고해상도 시안에서 가져온다. 테마 토큰(T0)이 구현 첫 조각이다(§8).
+- **업체 이름은 실명**이고 고객 배정만 숨긴다(§6 머리). 투찰만 한 업체 이름 목록(학교 상세 `자주 넣는 업체`)은 PDR-0027 결정 3을 바꾸는 새 PDR 뒤(§7.1 P2).
 
 - **route:** 탭은 주소 조각(`/results`·`/results/others`, `/analysis`·`/analysis/national`·`/analysis/today`), 머리·탭 줄은 layout이 소유. parallel route는 쓰지 않는다
   (칸이 따로 주소를 갖지 않고 Suspense로 충분). 걷는 주소(`/today`·`/floor`)는 영구 redirect. 상세 셋은 주소를 유지하고 속을 다시 짓는다.

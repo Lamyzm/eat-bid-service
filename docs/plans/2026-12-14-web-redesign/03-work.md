@@ -36,6 +36,8 @@
 - 입력: ①과 같은 조건(`businessId[]`, `eligibilityAreaId[]`, `item[]`, `q`, `due`)과 `asOfBuildId`. 소유 확인도 같다.
 - 200 `MyBidBoardFacetsV1Response`: `{ buildId, total, byBusiness: [{ businessId, count }], byArea: [{ eligibilityAreaId, count }], byItem: [{ item, count }], byDue: [{ due, count }] }` —
   각 축은 **그 축만 뺀 나머지 조건**으로 센 수(고르면 남는 건수, K2 결정). 401·403(이용권 없음은 200 + `pass`) Problem.
+- **숫자 뜻:** 넣을 공고 조건 판은 세 칸 묶음 꼴이라 칸 옆 숫자는 **다른 묶음 조건 아래 그 칸에 걸리는 공고 수**다 — 공고 상세의 "바꾸면 남는 건수"와
+  다르다(§8.6). 판 아래 `숫자는 그 칸에 걸리는 공고` 한 줄. 막는 칸은 누르면 0건이 되는 칸 하나뿐.
 - 왜 따로: 목록 응답에 넣으면 쪽마다 같은 집계를 다시 하고, 조건 판을 열 때만 필요하다(판을 열 때 부름).
 
 **③ 바뀐 줄 — 새 operation `listMyBidBoardArrivals`** · `GET /v1/me/bid-board/arrivals?sinceBuildId=&…조건`

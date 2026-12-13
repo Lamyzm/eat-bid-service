@@ -105,7 +105,7 @@ mart.eligibility_area_period_summary           -- 같은 build, 조건 없는 �
 |---|---|---|
 | 머리: `경남 김해시 제한 공고`, 기간(12달/6달 토글), 기준 시각 | — | 아래 셋이 `meta`로 |
 | 요약 넷 + 32: `낙찰 값 가운데는 하한선보다 N%p 위`(주인공), 지난 12달 공고·학교, 보통 참여, 하한미달 비율, `함께 연 공고`·`시도 전체를 연 공고` | `eligibility_round`(조건이 붙으면 그 자리에서 셈) | 새 `getAreaSummary` |
-| 조건 단추(낙찰 방식·하한율·품목·기초금액 범위) + 겹쳐 보기(내 사업장 넣은 자리) | 조건별 남는 건수 | `getAreaSummary`의 `facets` |
+| 조건 단추(낙찰 방식·하한율·품목·기초금액 범위) + 겹쳐 보기(내 사업장 넣은 자리) | 조건별 **바꾸면 남는 건수**(한 줄 목록 꼴, §8.6) | `getAreaSummary`의 `facets` |
 | 분포 그림(하한선 기준, 막대 누르면 그 구간 공고) | bins | 새 `getAreaDistribution` |
 | 달마다 공고 수·낙찰 값 가운데 | 달 줄 | 같은 응답 `months` |
 | 지금 열린 공고 | 열린 공고 + 사업장 값 | `listOpenAuctions(eligibilityArea=)` + 값 칸 entity |

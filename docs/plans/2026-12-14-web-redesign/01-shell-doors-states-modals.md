@@ -89,7 +89,7 @@ apps/web AGENTS "화면 상태" 표를 그대로 쓰고 아래만 정한다.
 
 | 조각 | 내용 | owned path | 앞 | 병렬 | 시험 |
 |---|---|---|---|---|---|
-| S1 껍데기·폭 | fill 상한 없음, container query 기준, 위 머리 K1 겉모양, 폭 시험 | `apps/web/src/shell/layout/{workspace-layout.css,top-bar*,main-menu*}`, `apps/web/src/styles/themes/eatbid.css`의 `--container-*` 줄만, `e2e/layout-width.spec.ts` | P3 | S2·S3와 병렬 | layout-width 5폭 |
+| S1 껍데기·폭 | fill 상한 없음, container query 기준, 위 머리 K1 겉모양, 폭 시험 | `apps/web/src/shell/layout/{workspace-layout.css,top-bar*,main-menu*}`, `apps/web/src/styles/themes/eatbid.css`의 `--container-*` 줄만, `e2e/layout-width.spec.ts` | P3, T0(`eatbid.css` 차례) | S2·S3와 병렬 | layout-width 5폭 |
 | S2 상태판 | `section-boundary`, `page.maintenance`·`page.sign-in`, 401 → 전체 화면, state-art `welcome` | `shared/ui/{section-boundary,state-page,state-art}*`, `api/_transport/**`(401 갈래만), `packages/state-words/src` | — | S1·S3와 병렬 | 단위(경계·union), e2e 401 |
 | S3 공통 모달 | `app-dialog` 세 꼴 + Drawer, 지금 쓰는 자리 옮김, #900 닫음 | `shared/ui/app-dialog*`, 모달 쓰는 자리 | — | S1·S2와 병렬 | 1366×768 해지 창, 400 시트, 초점 |
 | S4 문 화면 | 로그인·가입·이용권 없음·첫 화면·404, Fluent 그림 파일, `welcomed_at` | `app/(auth)/**`, `app/(workspace)/welcome/**`, `app/not-found.tsx`, `apps/web/public/states/**`, `packages/db`(열 하나), account 모듈 | S2 | 화면 조각과 병렬 | e2e 가입 흐름, 그림 진입 불러오기 |
