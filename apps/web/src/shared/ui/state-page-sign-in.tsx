@@ -5,6 +5,7 @@
 'use client';
 
 import { CUSTOMER_STATES, customerStateCopy } from '@eatbid/state-words';
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -35,17 +36,24 @@ export function SignInRequiredPage({ onSignIn }: SignInRequiredPageProps) {
   const copy = customerStateCopy('page.sign-in');
 
   useEffect(() => {
-    // 뒤 화면을 `inert`로 막아 Tab이 가려진 단추로 새지 않게 하고, 낭독기가 새 상태부터 읽도록 제목으로 초점을 옮긴다.
-    const siblings = [...document.body.children].filter(
-      (element): element is HTMLElement =>
-        element instanceof HTMLElement &&
-        element.dataset.slot !== 'sign-in-required' &&
-        !element.inert
-    );
-    for (const element of siblings) element.inert = true;
+    // 뒤 화면을 `inert`로 막아 Tab이 가려진 단추로 새지 않게 하고, 낭독기가 새 상태부터 읽도록 제목으로 초점을 옮긴다. 열린 채였던
+    // 창이나 나중에 body에 붙는 팝업·토스트 portal도 같은 뒤 화면이라 함께 막는다. 우리가 막은 것만 되돌린다.
+    const blocked = new Set<HTMLElement>();
+    const block = (element: Element) => {
+      if (!(element instanceof HTMLElement) || element.inert) return;
+      if (element.dataset.slot === 'sign-in-required' || element.contains(titleRef.current)) return;
+      element.inert = true;
+      blocked.add(element);
+    };
+    for (const element of document.body.children) block(element);
+    const observer = new MutationObserver((records) => {
+      for (const record of records) for (const node of record.addedNodes) if (node instanceof Element) block(node);
+    });
+    observer.observe(document.body, { childList: true });
     titleRef.current?.focus();
     return () => {
-      for (const element of siblings) element.inert = false;
+      observer.disconnect();
+      for (const element of blocked) element.inert = false;
     };
   }, []);
 
@@ -77,13 +85,25 @@ export function SignInRequiredPage({ onSignIn }: SignInRequiredPageProps) {
 
 /**
  * transport가 401을 받아 켠 신호를 듣고 있다가 켜지면 화면 전체를 `page.sign-in`으로 바꾼다. 앱 provider가 한 번만 둔다 — 칸마다 두면
- * 같은 상태가 겹쳐 뜬다.
+ * 같은 상태가 겹쳐 뜬다. 신호가 켜진 주소에서만 덮고, 다른 주소로 옮기면 그 화면의 게이트에 맡긴다(`state-page-signal`).
  */
 export function SignInRequiredGate({ onSignIn }: SignInRequiredPageProps) {
-  const required = useSyncExternalStore(
+  const requiredOn = useSyncExternalStore(
     subscribeSignInRequired,
     signInRequiredSnapshot,
     signInRequiredServerSnapshot
   );
-  return required ? <SignInRequiredPage onSignIn={onSignIn} /> : null;
+  return requiredOn === null ? null : <SignInRequiredOnPath requiredOn={requiredOn} onSignIn={onSignIn} />;
+}
+
+/**
+ * 주소는 신호가 켜진 뒤에만 읽는다. root layout에서 `usePathname`을 늘 부르면 Cache Components가 모든 route의 prerender를 막는다
+ * (`blocking-prerender-client-hook`). 신호는 브라우저에서 401 뒤에만 켜지므로 이 부품은 prerender에 그려지지 않는다.
+ */
+function SignInRequiredOnPath({
+  requiredOn,
+  onSignIn
+}: SignInRequiredPageProps & { readonly requiredOn: string }) {
+  const pathname = usePathname();
+  return requiredOn === pathname ? <SignInRequiredPage onSignIn={onSignIn} /> : null;
 }

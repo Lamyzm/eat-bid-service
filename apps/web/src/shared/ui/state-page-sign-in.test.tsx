@@ -1,16 +1,29 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { act, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-
-import { MaintenancePage } from './state-page-maintenance';
-import { SignInRequiredGate } from './state-page-sign-in';
-import {
-  requireSignIn,
-  resetSignInRequiredForTest,
-  signInRequiredSnapshot
-} from './state-page-signal';
 import { Temporal } from '@eatbid/domain';
 
+/** 화면 주소는 Next 라우터 몫이다. 시험은 지금 주소를 바꿔 가며 신호가 켜진 주소에서만 덮는지 본다. */
+const real = await import('next/navigation');
+let pathname = '/work';
+mock.module('next/navigation', () => ({
+  ...real,
+  useRouter: () => ({ refresh: () => undefined }),
+  usePathname: () => pathname
+}));
+
+const { MaintenancePage } = await import('./state-page-maintenance');
+const { SignInRequiredGate } = await import('./state-page-sign-in');
+const { requireSignIn, resetSignInRequiredForTest, signInRequiredSnapshot } =
+  await import('./state-page-signal');
+
+/** 신호는 브라우저 주소에서 켜진 자리를 읽는다. 라우터 대역과 같은 주소로 맞춘다. */
+function goTo(path: string) {
+  pathname = path;
+  window.history.replaceState(null, '', path);
+}
+
+beforeEach(() => goTo('/work'));
 afterEach(() => resetSignInRequiredForTest());
 
 describe('세션 끝 전체 화면', () => {
@@ -53,10 +66,37 @@ describe('세션 끝 전체 화면', () => {
     view.unmount();
   });
 
-  test('신호는 한 번 켜지면 같은 탭에서 꺼지지 않는다', () => {
-    requireSignIn();
-    requireSignIn();
-    expect(signInRequiredSnapshot()).toBe(true);
+  test('신호는 켜진 주소에서만 덮고, 다른 주소(로그아웃 뒤 로그인 화면)로 옮기면 덮지 않는다', () => {
+    goTo('/work');
+    const view = render(<SignInRequiredGate onSignIn={async () => undefined} />);
+    act(() => requireSignIn());
+    expect(signInRequiredSnapshot()).toBe('/work');
+    expect(document.querySelector('[data-slot="sign-in-required"]')).not.toBeNull();
+
+    goTo('/login');
+    view.rerender(<SignInRequiredGate onSignIn={async () => undefined} />);
+    expect(document.querySelector('[data-slot="sign-in-required"]')).toBeNull();
+    view.unmount();
+  });
+
+  test('덮은 뒤 body에 새로 붙는 팝업도 막고, 덮개가 사라지면 막은 것만 되돌린다', async () => {
+    const already = document.createElement('div');
+    already.inert = true;
+    document.body.append(already);
+    const view = render(<SignInRequiredGate onSignIn={async () => undefined} />);
+    act(() => requireSignIn());
+
+    const popup = document.createElement('div');
+    document.body.append(popup);
+    await act(async () => await Promise.resolve());
+    expect(popup.inert).toBe(true);
+
+    view.unmount();
+    expect(popup.inert).toBe(false);
+    // 덮기 전부터 막혀 있던 것은 우리가 푼 것이 아니다.
+    expect(already.inert).toBe(true);
+    popup.remove();
+    already.remove();
   });
 });
 

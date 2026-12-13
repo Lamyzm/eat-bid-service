@@ -30,15 +30,17 @@ export function isSignInRequired(error: unknown): boolean {
 type Listener = () => void;
 
 /**
- * 브라우저 한 탭의 세션은 하나라 신호도 하나다. 한 번 켜지면 다시 로그인해 페이지가 새로 열릴 때까지 끄지 않는다 — 끈 채로 두면 다음
- * 요청이 다시 401을 받아 화면이 깜빡인다.
+ * 세션 끝 신호는 켜진 화면의 주소(pathname)다. 브라우저 한 탭의 세션은 하나라 신호도 하나다. 같은 주소에 머무는 동안은 끄지 않는다 —
+ * 끈 채로 두면 다음 요청이 다시 401을 받아 화면이 깜빡인다. 다른 주소로 옮기면 그 화면의 게이트(proxy·layout)가 다시 판정하므로
+ * 덮지 않는다. 로그아웃 뒤 `router.refresh`가 로그인 화면으로 옮길 때 그 사이 401이 로그인 화면을 덮지 않게 하는 까닭이다.
  */
-let signInRequired = false;
+let requiredOn: string | null = null;
 const listeners = new Set<Listener>();
 
 export function requireSignIn(): void {
-  if (signInRequired) return;
-  signInRequired = true;
+  const here = window.location.pathname;
+  if (requiredOn === here) return;
+  requiredOn = here;
   for (const listener of listeners) listener();
 }
 
@@ -47,17 +49,18 @@ export function subscribeSignInRequired(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
-export function signInRequiredSnapshot(): boolean {
-  return signInRequired;
+/** 세션 끝 신호가 켜진 주소. 켜지지 않았으면 `null`이다. */
+export function signInRequiredSnapshot(): string | null {
+  return requiredOn;
 }
 
 /** 서버 렌더에는 브라우저 세션 신호가 없다. 서버 오류는 digest로 따로 닿는다. */
-export function signInRequiredServerSnapshot(): boolean {
-  return false;
+export function signInRequiredServerSnapshot(): null {
+  return null;
 }
 
 /** 시험이 탭 하나의 수명을 흉내 낼 때만 쓴다. */
 export function resetSignInRequiredForTest(): void {
-  signInRequired = false;
+  requiredOn = null;
   listeners.clear();
 }

@@ -8,7 +8,15 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { Component, Suspense, useCallback, useTransition, type ErrorInfo, type ReactNode } from 'react';
+import {
+  Component,
+  Suspense,
+  useCallback,
+  useRef,
+  useTransition,
+  type ErrorInfo,
+  type ReactNode
+} from 'react';
 
 import { ReadFailure } from './empty-state';
 import { isSignInRequired, requireSignIn } from './state-page-signal';
@@ -66,31 +74,40 @@ type SectionBoundaryProps = {
 };
 
 /**
- * 칸 하나의 틀. 실패 덩이는 보이지 않게 남긴 뼈대와 같은 grid 칸에 겹쳐 그린다 — 칸 크기를 뼈대(실제 칸과 같은 줄 수·열 폭)가 정하므로
- * 불러오는 중에서 실패로 바뀌어도, 다시 읽다 실패해도 아래 칸이 움직이지 않는다(흔들림 0). 크기를 JS로 재지 않는다(`js-viewport-measure`).
+ * 칸 하나의 틀. 실패 덩이는 보이지 않게 남긴 뼈대와 같은 grid 칸에 겹쳐 그린다 — 칸 크기를 뼈대가 정하므로 불러오는 중에서 실패로
+ * 바뀌어도 아래 칸이 움직이지 않는다(흔들림 0). 다 그린 뒤 실패하면 칸은 뼈대 크기가 되므로, 뼈대는 실제 칸과 같은 줄 수·열 폭이어야
+ * 하고 실패 덩이(제목 한 줄과 단추)보다 작지 않아야 한다. 크기를 JS로 재지 않는다(`js-viewport-measure`).
  */
 export function SectionBoundary({ subject, skeleton, onRetry, children }: SectionBoundaryProps) {
   const router = useRouter();
-  const [, startTransition] = useTransition();
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [refreshing, startTransition] = useTransition();
 
   const retry = useCallback(
     (reset: () => void) => {
-      if (onRetry !== undefined) {
+      // 서버 화면을 다시 받는 동안 또 누르면 같은 요청이 겹친다.
+      if (refreshing) return;
+      // 실패 덩이가 사라지면 초점이 body로 떨어진다. 칸 틀로 옮겨 다시 그린 칸을 같은 자리에서 읽게 한다.
+      const settle = () => {
         reset();
+        frameRef.current?.focus();
+      };
+      if (onRetry !== undefined) {
+        settle();
         onRetry();
         return;
       }
       // 서버 화면을 다시 받은 뒤에 경계를 푼다. 먼저 풀면 아직 바뀌지 않은 RSC가 같은 오류를 한 번 더 던진다(Next error 경계 안내).
       startTransition(() => {
         router.refresh();
-        reset();
+        settle();
       });
     },
-    [onRetry, router]
+    [onRetry, refreshing, router]
   );
 
   return (
-    <div data-slot='section-boundary'>
+    <div ref={frameRef} tabIndex={-1} data-slot='section-boundary' className='outline-none'>
       <SectionCatcher
         renderFailure={(failure, reset) => (
           <div data-failed={failure.kind} className='grid'>

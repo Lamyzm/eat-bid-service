@@ -73,9 +73,15 @@ test('칸이 불러오는 중에서 실패로 바뀌어도 칸 높이가 그대�
     const below = stage.querySelector('#below')!;
     const before = below.getBoundingClientRect().top;
 
+    // 화면 자체(넣을 공고)가 늦게 그리는 이동은 이 시험의 대상이 아니다. 원천이 시험 무대 안에 있는 이동만 센다.
+    type Shift = PerformanceEntry & { value: number; sources?: { node?: Node | null }[] };
     let shift = 0;
     const observer = new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) shift += (entry as PerformanceEntry & { value: number }).value;
+      for (const entry of list.getEntries() as Shift[]) {
+        if (entry.sources?.some((source) => source.node != null && stage.contains(source.node))) {
+          shift += entry.value;
+        }
+      }
     });
     observer.observe({ type: 'layout-shift', buffered: false });
 
@@ -87,9 +93,15 @@ test('칸이 불러오는 중에서 실패로 바뀌어도 칸 높이가 그대�
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     await new Promise((done) => setTimeout(done, 300));
     observer.disconnect();
-    return { moved: below.getBoundingClientRect().top - before, shift };
+    const moved = below.getBoundingClientRect().top - before;
+
+    // 음성 대조: 뼈대를 남기지 않고 실패 덩이만 그리면 아래 칸이 움직인다 — 이 측정이 흔들림을 잡을 수 있다는 증거다.
+    probe.innerHTML = `<div role="alert" class="rounded-panel border bg-card p-5"><div class="text-body font-bold">명단을 불러오지 못했어요</div></div>`;
+    const movedWithoutReserve = below.getBoundingClientRect().top - before;
+    return { moved, shift, movedWithoutReserve };
   });
 
   expect(result.moved).toBe(0);
   expect(result.shift).toBe(0);
+  expect(result.movedWithoutReserve).not.toBe(0);
 });

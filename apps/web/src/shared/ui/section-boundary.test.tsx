@@ -10,7 +10,8 @@ const real = await import('next/navigation');
 let refreshed = 0;
 mock.module('next/navigation', () => ({
   ...real,
-  useRouter: () => ({ refresh: () => (refreshed += 1) })
+  useRouter: () => ({ refresh: () => (refreshed += 1) }),
+  usePathname: () => window.location.pathname
 }));
 
 const { SectionBoundary, sectionFailureOf } = await import('./section-boundary');
@@ -84,7 +85,7 @@ describe('칸 경계', () => {
     expect(view.getByText('위 칸')).toBeDefined();
     expect(view.getByRole('alert').textContent).toContain('명단을 불러오지 못했어요');
     expect(view.getByRole('button', { name: '다시 시도' })).toBeDefined();
-    expect(signInRequiredSnapshot()).toBe(false);
+    expect(signInRequiredSnapshot()).toBeNull();
     // 칸 크기는 보이지 않게 남긴 뼈대가 정한다 — 실패 덩이와 같은 grid 칸에 겹쳐 있어 아래 칸이 밀리지 않는다.
     const reserve = view.container.querySelector('[data-failed="read-failed"] > [aria-hidden]');
     expect(reserve?.textContent).toBe('뼈대');
@@ -132,7 +133,7 @@ describe('칸 경계', () => {
     );
     expect(view.queryByRole('alert')).toBeNull();
     expect(view.queryByText('명단을 불러오지 못했어요')).toBeNull();
-    expect(signInRequiredSnapshot()).toBe(true);
+    expect(signInRequiredSnapshot()).toBe(window.location.pathname);
     expect(view.container.querySelector('[data-failed="sign-in"] > [aria-hidden]')?.textContent).toBe('뼈대');
     view.unmount();
   });
