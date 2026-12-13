@@ -114,7 +114,7 @@ export const myBidReviewV1ResponseSchema = z.strictObject({
     nationalRuleVersion: z.string().min(1).max(32),
     /** 추첨 평균 기대를 셀 때 적분한 예정가격 분포의 판과 그 분포를 만든 공고 수다. */
     plannedDistribution: z.strictObject({ version: z.string().min(1).max(32), sourceRounds: nonNegativeCountSchema }),
-    /** 예정가격이 관측되지 않아 대조하지 못한 공고 수다. 빼고 말하지 않는다. */
+    /** 예정가격이 관측되지 않았거나 기초금액과 같은 축이 아니어서(단가로 적힌 공고) 대조하지 못한 공고 수다. 빼고 말하지 않는다. */
     unplannedRounds: nonNegativeCountSchema,
     summaries: z.array(bidReviewSummarySchema),
     rounds: z.array(bidReviewRoundSchema).max(1000),
