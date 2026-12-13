@@ -123,9 +123,9 @@ test('위 머리는 메뉴 넷과 계정 자리를 두고 옛 메뉴는 없다(#
     await expect(page.getByRole('link', { name: old, exact: true })).toHaveCount(0);
   }
   await expect(page.getByRole('button', { name: '계정 메뉴' })).toBeVisible();
-  // 머리 높이는 시안 결과 v6과 같은 69px(안쪽 68px + 아래 선)이다.
+  // 머리 높이는 부품판 머리와 같은 60px(아래 선 없음)이다(#914).
   const header = page.locator('[data-slot="workspace-header"]');
-  await expect.poll(async () => (await header.boundingBox())?.height).toBe(69);
+  await expect.poll(async () => (await header.boundingBox())?.height).toBe(60);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1366);
 });
 
