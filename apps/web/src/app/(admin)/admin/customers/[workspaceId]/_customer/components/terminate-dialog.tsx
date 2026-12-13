@@ -4,7 +4,7 @@
  */
 'use client';
 
-import { Temporal } from '@eatbid/domain';
+import type { Temporal } from '@eatbid/domain';
 import { useId, useState } from 'react';
 
 import type { AccountPass, AccountPassTerminationReason } from '@/api/operator';
@@ -29,13 +29,13 @@ import {
 import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
 import { useTerminateForm } from '../hooks/use-terminate-form';
 import {
-  lastExpiry,
-  passLineText,
+  terminationActionText,
   terminationCommandOf,
   terminationExpiry,
-  terminationPointExpiry,
-  terminationPointOf
-} from '../utils/present-pass';
+  terminationMonthChoices,
+  terminationPointExpiry
+} from '../utils/present-termination';
+import { TerminateSummary, TerminationOutcome } from './terminate-summary';
 
 interface TerminateDialogProps {
   readonly workspaceId: string;
@@ -66,16 +66,7 @@ export function TerminateDialog({
     form.reset();
   }
 
-  const last = lastExpiry(live);
-  // 해지일은 이용권의 마지막 만료일 뒤일 수 없다. 그 뒤로 가는 `N달 뒤`는 고를 거리가 아니라 고르기에서 뺀다.
-  const monthChoices = (['1', '3'] as const).filter(
-    (months) =>
-      last !== null &&
-      Temporal.PlainDate.compare(
-        terminationExpiry({ kind: 'months', months: Number(months) }, now),
-        last
-      ) < 0
-  );
+  const monthChoices = terminationMonthChoices(live, now);
   const rejected =
     command.data?.kind === 'rejected' ? rejectionText(command.data.rejection, today) : null;
 
@@ -90,24 +81,13 @@ export function TerminateDialog({
         <DialogHeader>
           <DialogTitle className='text-title font-bold'>이용권 해지</DialogTitle>
         </DialogHeader>
-        <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-body'>
-          <dt className='text-ink-3'>고객</dt>
-          <dd className='font-bold'>
-            {name} · 고객 {workspaceId}
-          </dd>
-          <dt className='text-ink-3'>로그인</dt>
-          <dd>{loginEmails.join(', ') || '–'}</dd>
-          <dt className='text-ink-3'>지금 기간</dt>
-          <dd className='tabular-nums'>
-            {live[0] === undefined ? '–' : passLineText(live[0], today)}
-          </dd>
-          {live.slice(1).map((pass) => (
-            <div key={pass.accountPassId} className='contents'>
-              <dt className='text-ink-3'>뒤에 연장한 기간</dt>
-              <dd className='tabular-nums'>{passLineText(pass, today)}</dd>
-            </div>
-          ))}
-        </dl>
+        <TerminateSummary
+          workspaceId={workspaceId}
+          name={name}
+          loginEmails={loginEmails}
+          live={live}
+          today={today}
+        />
         <form.AppForm>
           <form.FormFrame blocked={command.isPending} className='grid gap-4'>
             <form.AppField name='point'>
@@ -185,23 +165,13 @@ export function TerminateDialog({
               )}
             </form.Subscribe>
             <form.Subscribe selector={(state) => state.values.point}>
-              {(point) => {
-                const expiry = terminationPointExpiry(point, now);
-                return (
-                  <div className='rounded-control bg-caution-weak px-3.5 py-3 text-body text-ink-1'>
-                    <b className='mb-1 block'>해지하면</b>
-                    <ul className='list-disc ps-5 break-keep text-pretty'>
-                      <li>
-                        {expiry === null
-                          ? '지금부터'
-                          : `${dateText(expiry.add({ days: 1 }), today)}부터`}{' '}
-                        이 고객 사업장에 값이 나가지 않아요
-                      </li>
-                      {live.length > 1 ? <li>해지일 뒤의 연장한 기간도 함께 없어져요</li> : null}
-                    </ul>
-                  </div>
-                );
-              }}
+              {(point) => (
+                <TerminationOutcome
+                  expiry={terminationPointExpiry(point, now)}
+                  hasLaterPasses={live.length > 1}
+                  today={today}
+                />
+              )}
             </form.Subscribe>
             <form.AppField name='confirm'>
               {(field) => (
@@ -227,26 +197,16 @@ export function TerminateDialog({
             <DialogFooter>
               <DialogClose render={<Button variant='outline' size='sm' />}>닫기</DialogClose>
               <form.Subscribe selector={(state) => state.values}>
-                {(values) => {
-                  const expiry = terminationPointExpiry(values.point, now);
-                  // 해지일을 고르기 전에는 무엇을 할지 정해지지 않았으니 단추도 `해지`만 말한다.
-                  const action =
-                    terminationPointOf(values.point) === null
-                      ? '해지'
-                      : expiry === null
-                        ? '즉시 해지'
-                        : `만료일 ${dateText(expiry, today)}로 해지`;
-                  return (
-                    <form.SubmitButton
-                      size='sm'
-                      className='bg-danger text-on-brand hover:bg-danger/90'
-                      disabled={terminationCommandOf(values, workspaceId) === null}
-                      loading={command.isPending}
-                    >
-                      {action}
-                    </form.SubmitButton>
-                  );
-                }}
+                {(values) => (
+                  <form.SubmitButton
+                    size='sm'
+                    className='bg-danger text-on-brand hover:bg-danger/90'
+                    disabled={terminationCommandOf(values, workspaceId) === null}
+                    loading={command.isPending}
+                  >
+                    {terminationActionText(values.point, now, today)}
+                  </form.SubmitButton>
+                )}
               </form.Subscribe>
             </DialogFooter>
           </form.FormFrame>
