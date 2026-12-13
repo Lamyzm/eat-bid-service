@@ -7,6 +7,7 @@
 import { Temporal } from '@eatbid/domain';
 
 import type {
+  CollectionBoardV1Response,
   CollectionExpectation,
   CollectionTick,
   CollectionUnfinishedTick
@@ -55,18 +56,22 @@ export function elapsedAgainstBasis(
   basisMinutes: number | null,
   observedAt: string
 ): { readonly elapsed: string; readonly basis: string } {
-  const elapsed =
-    instant === null
-      ? '없음'
-      : basisMinutes === null
-        ? agoText(instant, observedAt)
-        : basisMinutes >= HOUR_BASIS_FROM
-          ? `${groupDigits(Math.floor(elapsedMinutes(instant, observedAt) / 60))}시간 전`
-          : minutesAgoText(elapsedMinutes(instant, observedAt));
   return {
-    elapsed,
+    elapsed: elapsedText(instant, basisMinutes, observedAt),
     basis: basisMinutes === null ? '감시 안 함' : `기준 ${basisText(basisMinutes)}`
   };
+}
+
+function elapsedText(
+  instant: string | null,
+  basisMinutes: number | null,
+  observedAt: string
+): string {
+  if (instant === null) return '없음';
+  if (basisMinutes === null) return agoText(instant, observedAt);
+  const minutes = elapsedMinutes(instant, observedAt);
+  if (basisMinutes >= HOUR_BASIS_FROM) return `${groupDigits(Math.floor(minutes / 60))}시간 전`;
+  return minutesAgoText(minutes);
 }
 
 function minutesAgoText(minutes: number): string {
@@ -188,6 +193,33 @@ export function durationText(startedAt: string, endedAt: string): string {
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}분 ${seconds % 60}초`;
   return `${Math.floor(minutes / 60)}시간 ${minutes % 60}분`;
+}
+
+/** 직전 발행 표본의 계약 최대(14)면 수를 적지 않는다. 그보다 적을 때만 몇 회의 중앙값인지 적는다. */
+const FULL_MEDIAN_SAMPLE = 14;
+
+/** 모드 줄 `마지막 발행 건수` 아래의 `직전 5회 중앙값 7.5건`·`직전 중앙값 12건`·`직전 발행 없음`. */
+export function previousMedianText(median: string | null, sampleSize: number): string {
+  if (median === null) return '직전 발행 없음';
+  if (sampleSize < FULL_MEDIAN_SAMPLE) return `직전 ${sampleSize}회 중앙값 ${medianText(median)}`;
+  return `직전 중앙값 ${medianText(median)}`;
+}
+
+/**
+ * 보드 `열린 경보` 머리 옆 글이다. 목록이 잘렸으면 몇 건 중 몇 건인지, 아니면 마지막 감시 시각이고, 감시 기록이 없으면 비운다(목록이
+ * 그 자리에서 `감시 기록이 없어요`라고 말한다).
+ */
+export function openViolationsAsideText(
+  board: Pick<
+    CollectionBoardV1Response,
+    'openViolationTotal' | 'openViolations' | 'lastEvaluationAt'
+  >
+): string | undefined {
+  if (board.openViolationTotal > board.openViolations.length) {
+    return `${groupDigits(board.openViolationTotal)}건 중 ${groupDigits(board.openViolations.length)}건`;
+  }
+  if (board.lastEvaluationAt === null) return undefined;
+  return `마지막 감시 ${clockText(board.lastEvaluationAt)}`;
 }
 
 /** 중앙값은 소수 첫째 자리까지 온다(`7.5`). `.0`은 떼고 쉼표를 넣는다. */

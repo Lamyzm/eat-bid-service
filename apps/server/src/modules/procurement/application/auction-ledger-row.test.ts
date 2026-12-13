@@ -76,6 +76,38 @@ describe("공고 장부 값 환산", () => {
     expect(baseRelativeOf("89.001", money("990000.00"), money("1000000.00"))).toBe(baseRelativeBidRate(canonicalDecimal("88.1110", 4)));
     expect(baseRelativeOf("90.000", money("990000.00"), money("0.00"))).toBeNull();
   });
+
+  // 운영 attempt 6970195(국방부 적격심사, 2026-12-13 읽기 전용 조회): 기초금액 81,304,000원에 예정가격이 단가 14,509원으로 적혔다.
+  test("예정가격이 단가로 적힌 단가 계약 공고(비 0.5 미만)는 하한·값을 기초금액 대비 %로 옮기지 않고 값 없음으로 둔다", () => {
+    expect(baseRelativeOf("82.995", money("14509.00"), money("81304000.00"))).toBeNull();
+    const row = ledgerRow(
+      fact({
+        baseAmount: money("81304000.00"),
+        plannedAmount: money("14509.00"),
+        floorRate: bidRate(canonicalDecimal("82.995", 3)),
+        lowestValidRate: rate("86.120"),
+        ownLowestRate: rate("85.000"),
+        ownLowestValidRate: rate("85.000"),
+      }),
+      3n,
+      { state: "none", reason: "not-computed" },
+    );
+    expect(row.floor).toBeNull();
+    expect(row.outcome).toEqual({ state: "awarded", winning: null });
+    expect(row.own?.value).toBeNull();
+    // 하한 위·아래와 낙찰은 예정가격 축의 관측이라 그대로 가린다.
+    expect(row.own?.belowFloor).toBe(false);
+  });
+
+  test("예정가격이 기초금액의 두 배를 넘는 공고(비 2 초과)도 값 없음으로 둔다", () => {
+    expect(baseRelativeOf("88.000", money("2000000.01"), money("1000000.00"))).toBeNull();
+  });
+
+  test("비가 0.5배·2배 경계에 딱 걸린 공고는 mart와 같이 옮긴다", () => {
+    expect(baseRelativeOf("90.000", money("500000.00"), money("1000000.00"))).toBe(baseRelativeBidRate(canonicalDecimal("45.0000", 4)));
+    expect(baseRelativeOf("90.000", money("2000000.00"), money("1000000.00"))).toBe(baseRelativeBidRate(canonicalDecimal("180.0000", 4)));
+    expect(baseRelativeOf("90.000", money("499999.99"), money("1000000.00"))).toBeNull();
+  });
 });
 
 describe("공고 장부 한 줄 판정", () => {

@@ -20,6 +20,7 @@ import { positionBaseRelativeRate } from "../domain/bid-position-rule";
 import { KST_TIME_ZONE, kstMonthFirstDayText, kstMonthOf, kstMonthSpan, shiftKstMonth, type KstMonth } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE, learnedPickVersion } from "../domain/learned-pick-table";
 import { multipleText } from "../domain/market-position-pick";
+import { plannedComparableToBase } from "../domain/planned-base-comparable";
 import type { AccountPassPeriod, AuctionLedgerFactRecord } from "./auction-ledger-reader";
 import type { LearnedPickLookup, LearnedPickModelRecord } from "./learned-pick-reader";
 
@@ -27,7 +28,7 @@ import type { LearnedPickLookup, LearnedPickModelRecord } from "./learned-pick-r
  * 장부 규칙의 판이다. 낙찰 정의·값 환산·이용권 판정 가운데 하나라도 바꾸면 올린다 — 같은 판이면 같은 사실에서 같은 줄이 나와야
  * 지표를 되짚을 수 있다(AGENTS 7).
  */
-export const AUCTION_LEDGER_CALCULATION_VERSION = "auction-ledger-3";
+export const AUCTION_LEDGER_CALCULATION_VERSION = "auction-ledger-4";
 
 export interface LedgerValue {
   readonly rate: BaseRelativeBidRate;
@@ -111,11 +112,12 @@ export function ledgerAmount(baseAmount: Money, rate: BaseRelativeBidRate): Mone
 
 /**
  * 투찰률(예정가격 대비 %, 소수 셋째)을 기초금액 대비 %(소수 넷째)로 옮긴다: 투찰률 × 예정가격 ÷ 기초금액, 반올림. 하한율도 같은 길로
- * 이 공고 하한이 된다. 기초금액이 0이면 옮길 수 없다.
+ * 이 공고 하한이 된다. 기초금액이 0이거나 예정가격이 기초금액과 같은 축의 금액이 아니면(단가 계약 공고처럼 예정가격이 단가로 적힌
+ * 공고, #905) 옮길 수 없다 — 0.0x% 하한을 내느니 값 없음으로 둔다.
  */
 export function baseRelativeOf(rate: string, plannedAmount: Money, baseAmount: Money): BaseRelativeBidRate | null {
+  if (!plannedComparableToBase(plannedAmount.amount, baseAmount.amount)) return null;
   const base = scaled(baseAmount.amount, 2);
-  if (base <= 0n) return null;
   // 소수 셋째 × 10 = 소수 넷째. 반올림은 2배 더해 나누는 정수 산술이다.
   const numerator = scaled(rate, 3) * scaled(plannedAmount.amount, 2) * 10n;
   const coefficient = (numerator * 2n + base) / (base * 2n);

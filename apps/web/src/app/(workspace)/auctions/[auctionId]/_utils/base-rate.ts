@@ -22,7 +22,20 @@ function decimalText(coefficient: bigint, scale: number): string {
   return `${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
 }
 
-/** 투찰률(소수 셋째)을 기초금액 대비 %(소수 넷째, 반올림)로 옮긴다. 장부 `baseRelativeOf`와 같은 식이다. */
+/**
+ * 예정가격 ÷ 기초금액이 0.5~2배(양끝 포함) 안인가. 서버 `plannedComparableToBase`(procurement/domain/planned-base-comparable.ts)와
+ * mart `COMPARABLE_PLANNED_TO_BASE_MIN`·`MAX`와 같은 구간이어야 한다 — 다르면 장부 줄이 없는 공고만 위 칸과 명단 줄에서 0.0x%로 갈린다.
+ * 단가 계약 공고는 예정가격이 단가로 적혀 이 구간 밖이다(#905).
+ */
+function plannedComparableToBase(planned: bigint, base: bigint): boolean {
+  const tenths = planned * BigInt(10);
+  return tenths >= base * BigInt(5) && tenths <= base * BigInt(20);
+}
+
+/**
+ * 투찰률(소수 셋째)을 기초금액 대비 %(소수 넷째, 반올림)로 옮긴다. 장부 `baseRelativeOf`와 같은 식이다. 기초금액이 0이거나 예정가격이
+ * 기초금액과 같은 축의 금액이 아니면 옮기지 않는다(null) — 다른 배수로 메우지 않는다.
+ */
 export function baseRelativeOf(
   rate: string,
   plannedAmount: string,
@@ -30,6 +43,7 @@ export function baseRelativeOf(
 ): string | null {
   const base = scaled(baseAmount, 2);
   if (base <= BigInt(0)) return null;
+  if (!plannedComparableToBase(scaled(plannedAmount, 2), base)) return null;
   const numerator = scaled(rate, 3) * scaled(plannedAmount, 2) * BigInt(10);
   const coefficient = (numerator * BigInt(2) + base) / (base * BigInt(2));
   return decimalText(coefficient, 4);

@@ -25,7 +25,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
 import { kstDateOfText } from '@/app/(admin)/admin/_utils/pass-dates';
 import type { OperatorSharedAttemptsSource } from '@/api/operator';
-import { useSharedAttempts } from '../hooks/use-shared-attempts';
+import { useSharedAttempts, type SharedAttemptsState } from '../hooks/use-shared-attempts';
 import { BY_AREA_TEXT, windowText } from '../utils/present-shared';
 
 const HEAD = 'px-3 text-label font-medium text-ink-3';
@@ -87,6 +87,41 @@ function AttemptRows({
   );
 }
 
+/** 목록 자리는 읽는 중·못 읽음·없음·표 가운데 하나다. 넣을 지역 기준이면 `함께 넣은`이 아니라 `겹치는` 공고라고 말한다. */
+function AttemptsBody({
+  read,
+  byArea,
+  today
+}: {
+  readonly read: SharedAttemptsState;
+  readonly byArea: boolean;
+  readonly today: Temporal.PlainDate;
+}) {
+  switch (read.kind) {
+    case 'reading':
+      return (
+        <div className='grid gap-2 p-3'>
+          <Skeleton className='h-6 w-full' />
+          <Skeleton className='h-6 w-full' />
+          <Skeleton className='h-6 w-full' />
+        </div>
+      );
+    case 'failed':
+      return (
+        <ReadFailure subject={byArea ? '겹치는 공고' : '함께 넣은 공고'} onRetry={read.retry} />
+      );
+    case 'ready':
+      if (read.list.attempts.length === 0) {
+        return (
+          <p className='px-3 py-4 text-body text-ink-3'>
+            {byArea ? '겹치는 공고가 없어요' : '함께 넣은 공고가 없어요'}
+          </p>
+        );
+      }
+      return <AttemptRows attempts={read.list.attempts} today={today} />;
+  }
+}
+
 export function SharedAttemptsDialog({
   source,
   counterpartWorkspaceId,
@@ -131,21 +166,7 @@ export function SharedAttemptsDialog({
           </DialogDescription>
         </DialogHeader>
         <div className='max-h-[min(60vh,28rem)] overflow-y-auto overscroll-contain rounded-control border border-line'>
-          {read.kind === 'reading' ? (
-            <div className='grid gap-2 p-3'>
-              <Skeleton className='h-6 w-full' />
-              <Skeleton className='h-6 w-full' />
-              <Skeleton className='h-6 w-full' />
-            </div>
-          ) : read.kind === 'failed' ? (
-            <ReadFailure subject={byArea ? '겹치는 공고' : '함께 넣은 공고'} onRetry={read.retry} />
-          ) : read.list.attempts.length === 0 ? (
-            <p className='px-3 py-4 text-body text-ink-3'>
-              {byArea ? '겹치는 공고가 없어요' : '함께 넣은 공고가 없어요'}
-            </p>
-          ) : (
-            <AttemptRows attempts={read.list.attempts} today={today} />
-          )}
+          <AttemptsBody read={read} byArea={byArea} today={today} />
         </div>
         {read.kind === 'ready' && read.list.total > read.list.attempts.length ? (
           <p className='text-label text-ink-3 tabular-nums'>

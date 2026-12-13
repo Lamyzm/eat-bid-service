@@ -1,6 +1,7 @@
 /**
  * @module 책임: 고객 한 명 화면의 이용권 판과 변경 이력이 쓰는 셈과 글을 소유한다 — 살아 있는 기간 고르기, 변경 이력 한 줄의 `무엇을`,
- * 취소 기한 글, 발급·연장 폼이 고른 기간의 새 만료일, 해지 시점의 만료일과 해지 폼 값이 보낼 수 있는 명령이 되는지의 판정.
+ * 취소 기한 글, 발급·연장 폼이 고른 기간의 새 만료일·단추 글과 폼 값이 보낼 수 있는 명령이 되는지의 판정. 해지 창의 셈은
+ * `present-termination`이 갖는다.
  */
 import { Temporal } from '@eatbid/domain';
 
@@ -8,18 +9,12 @@ import type {
   AccountPass,
   AccountPassEvent,
   AccountPassGrantReason,
-  AccountPassTerminationPoint,
+  AccountPassLength,
   AccountPassTerminationReason,
-  OperatorAccountPass,
-  terminateAccountPass
+  OperatorAccountPass
 } from '@/api/operator';
 
-import {
-  expiresOnOf,
-  kstDateOf,
-  kstDateOfText,
-  previewExpiry
-} from '@/app/(admin)/admin/_utils/pass-dates';
+import { kstDateOfText, previewExpiry } from '@/app/(admin)/admin/_utils/pass-dates';
 import {
   GRANT_REASON_TEXT,
   TERMINATION_REASON_TEXT,
@@ -102,25 +97,17 @@ export function cancelDeadlineText(pass: AccountPass): string | null {
   return pass.cancelableUntil === pass.startsAt ? '시작 전까지' : '오늘 안';
 }
 
-/** 해지 시점마다 남는 만료일이다. 즉시 해지는 만료일이 없다(값이 곧바로 멈춤). */
-export function terminationExpiry(
-  point:
-    | { readonly kind: 'months'; readonly months: number }
-    | { readonly kind: 'on'; readonly expiresOn: Temporal.PlainDate },
-  now: Temporal.Instant
-): Temporal.PlainDate {
-  if (point.kind === 'on') return point.expiresOn;
-  return kstDateOf(now).add({ months: point.months }).subtract({ days: 1 });
-}
-
-/** 살아 있는 마지막 끝의 만료일이다. 해지일은 이 날보다 뒤일 수 없다. */
-export function lastExpiry(live: readonly AccountPass[]): Temporal.PlainDate | null {
-  const last = live.at(-1);
-  return last === undefined ? null : expiresOnOf(last.endsAt);
-}
-
 /** 발급·연장 폼의 기간 칩 값이다. `until`은 달력으로 직접 고른 만료일이다. */
 export type PassPeriod = '1' | '3' | '6' | '12' | 'until';
+
+/** 기간 칩의 달 수다. */
+export const PASS_MONTHS = ['1', '3', '6', '12'] as const;
+
+/** 지난번 기간이 칩 하나와 같으면 그 칩을 고른 채 펼친다. 직접 고른 만료일·해지로 줄어든 기간은 고르지 않는다. */
+export function initialPassPeriod(months: number | null): PassPeriod | null {
+  const text = months === null ? null : String(months);
+  return PASS_MONTHS.find((value) => value === text) ?? null;
+}
 
 /** 기간 칩과 `직접` 달력은 한 질문(얼마나)의 두 손잡이라 한 값으로 둔다. 달력 날은 `직접`을 골랐을 때만 쓴다. */
 export interface PassTerm {
@@ -138,63 +125,56 @@ export function passTermExpiry(
   return previewExpiry({ ...base, months: Number(term.period) });
 }
 
-/** 해지일 칩 값이다. `on`은 달력으로 고른 날이다. */
-export type TerminationChoice = 'now' | '1' | '3' | 'on';
-
-/** 해지 확인 창의 폼 값이다. 해지일 칩과 달력은 한 질문(언제)이라 한 값으로 둔다. */
-export interface TerminationValues {
-  readonly point: {
-    readonly choice: TerminationChoice | null;
-    readonly on: Temporal.PlainDate | null;
-  };
-  readonly reason: AccountPassTerminationReason | null;
+/** 발급·연장 폼의 값이다. 연장은 지난번 기간·사유·입금자가 골라진 채 펼친다. */
+export interface PassFormValues {
+  readonly term: PassTerm;
+  readonly reason: AccountPassGrantReason | null;
+  readonly payerName: string;
   readonly memo: string;
-  readonly confirm: string;
 }
 
-/** 고른 해지일을 명령의 해지 시점으로 옮긴다. `날짜 고르기`인데 날을 고르지 않았으면 아직 없다. */
-export function terminationPointOf(
-  point: TerminationValues['point']
-): AccountPassTerminationPoint | null {
-  if (point.choice === null) return null;
-  if (point.choice === 'now') return { kind: 'now' };
-  if (point.choice === 'on') {
-    return point.on === null ? null : { kind: 'on', expiresOn: point.on.toString() };
-  }
-  return { kind: 'months', months: Number(point.choice) };
+/** 발급·연장 폼이 판에 넘기는 명령이다. 입금자·메모는 다듬어 비면 뺀다. */
+export interface PassFormCommand {
+  readonly length: AccountPassLength;
+  readonly reason: AccountPassGrantReason;
+  readonly payerName?: string;
+  readonly memo?: string;
 }
-
-/** 고른 해지일에 남는 만료일이다. 즉시 해지와 아직 고르지 않은 해지일은 없다. */
-export function terminationPointExpiry(
-  point: TerminationValues['point'],
-  now: Temporal.Instant
-): Temporal.PlainDate | null {
-  const chosen = terminationPointOf(point);
-  if (chosen === null || chosen.kind === 'now') return null;
-  if (chosen.kind === 'on') return point.on;
-  return terminationExpiry({ kind: 'months', months: chosen.months }, now);
-}
-
-type TerminateCommand = Parameters<typeof terminateAccountPass>[1];
 
 /**
- * 해지 폼 값이 보낼 수 있는 명령이면 그 명령이고, 아니면 없다. 해지는 되돌릴 수 없어 해지일·사유를 모두 골라야 하고, `기타` 사유는
- * 메모가 있어야 하며, 고객 번호를 그대로 적어야 한다 — 손에 익은 대로 다른 고객을 해지하는 실수를 막는 확인이다. 단추를 켜는 판정과
- * Enter 제출을 막는 판정이 이 함수 하나를 쓴다.
+ * 발급·연장 폼 값이 보낼 수 있는 명령이면 그 명령이고, 아니면 없다. 기간(새 만료일이 정해짐)·사유를 골라야 하고 막힌 폼은 보내지 않는다.
+ * 단추를 켜는 판정과 Enter 제출을 막는 판정이 이 함수 하나를 쓴다.
  */
-export function terminationCommandOf(
-  values: TerminationValues,
-  workspaceId: string
-): TerminateCommand | null {
-  const point = terminationPointOf(values.point);
+export function passCommandOf(
+  values: PassFormValues,
+  base: { readonly now: Temporal.Instant; readonly liveEndsAt: string | null },
+  disabled: boolean
+): PassFormCommand | null {
+  const { period, until } = values.term;
+  if (disabled || period === null || values.reason === null) return null;
+  if (passTermExpiry(values.term, base) === null) return null;
+  const payerName = values.payerName.trim();
   const memo = values.memo.trim();
-  const confirm = values.confirm.trim();
-  if (point === null || values.reason === null || confirm !== workspaceId) return null;
-  if (values.reason === 'other' && memo === '') return null;
   return {
-    confirmWorkspaceId: confirm,
-    point,
+    length:
+      period === 'until' && until !== null
+        ? { kind: 'until', expiresOn: until.toString() }
+        : { kind: 'months', months: Number(period) },
     reason: values.reason,
+    ...(payerName === '' ? {} : { payerName }),
     ...(memo === '' ? {} : { memo })
   };
+}
+
+/** 발급·연장 단추 글이다. 새 만료일이 정해지면 고른 달 수와 그 만료일을 말하고, 직접 고른 만료일은 달 수 없이 말한다. */
+export function passActionText(
+  term: PassTerm,
+  base: { readonly now: Temporal.Instant; readonly liveEndsAt: string | null },
+  verb: string,
+  today: Temporal.PlainDate
+): string {
+  const expiry = passTermExpiry(term, base);
+  if (expiry === null) return verb;
+  const months = term.period === 'until' || term.period === null ? '' : `${term.period}달 `;
+  return `${months}${verb} · 만료일 ${dateText(expiry, today)}`;
 }

@@ -119,4 +119,52 @@ describe('이용권 해지 확인 창', () => {
       memo: '잘못 연장'
     });
   });
+
+  test('단추 글은 해지일을 고르기 전 `해지`, 즉시면 `즉시 해지`, 달 뒤면 남는 만료일을 말하고 결과 상자가 끊기는 날을 말한다', async () => {
+    const { user, screen } = await openDialog();
+
+    expect(submitButton(screen).textContent).toBe('해지');
+    expect(screen.getByText(/이 고객 사업장에 값이 나가지 않아요/).textContent).toContain(
+      '지금부터'
+    );
+
+    await user.click(screen.getByRole('radio', { name: '즉시 해지' }));
+    expect(submitButton(screen).textContent).toBe('즉시 해지');
+
+    await user.click(screen.getByRole('radio', { name: /1달 뒤/ }));
+    expect(submitButton(screen).textContent).toBe('만료일 2027-01-11로 해지');
+    expect(screen.getByText(/이 고객 사업장에 값이 나가지 않아요/).textContent).toContain(
+      '2027-01-12부터'
+    );
+  });
+
+  test('마지막 만료일을 넘는 `N달 뒤`는 고르기에서 빠지고 뒤에 연장한 기간이 있으면 함께 없어진다고 말한다', async () => {
+    const user = userEvent.setup();
+    const shortLive = [
+      { ...live[0], endsAt: '2027-01-31T15:00:00Z' },
+      {
+        ...live[0],
+        accountPassId: '2',
+        startsAt: '2027-01-31T15:00:00Z',
+        endsAt: '2027-02-28T15:00:00Z'
+      }
+    ] as unknown as AccountPass[];
+    const screen = render(
+      <TerminateDialog
+        workspaceId='42'
+        name='청솔푸드'
+        loginEmails={['a@example.com']}
+        live={shortLive}
+        now={now}
+        today={today}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: '해지' }));
+    await waitFor(() => screen.getByRole('dialog'));
+
+    expect(screen.queryByRole('radio', { name: /1달 뒤/ })).not.toBeNull();
+    expect(screen.queryByRole('radio', { name: /3달 뒤/ })).toBeNull();
+    expect(screen.getAllByText('뒤에 연장한 기간').length).toBe(1);
+    expect(screen.getByText('해지일 뒤의 연장한 기간도 함께 없어져요')).toBeTruthy();
+  });
 });

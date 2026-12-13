@@ -7,14 +7,9 @@
 import type { Temporal } from '@eatbid/domain';
 import { useId, useState } from 'react';
 
-import type {
-  AccountPassCommandResult,
-  AccountPassGrantReason,
-  AccountPassLength
-} from '@/api/operator';
+import type { AccountPassCommandResult, AccountPassGrantReason } from '@/api/operator';
 import { Calendar } from '@/shared/ui/calendar';
 import { ChoiceChips } from '@/shared/ui/choice-chips';
-import { useAppForm } from '@/shared/ui/form';
 import { Icons } from '@/shared/ui/icons';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 
@@ -24,16 +19,13 @@ import {
   rejectionText
 } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { dateText } from '@/app/(admin)/admin/_utils/operator-text';
-import { passTermExpiry, type PassPeriod, type PassTerm } from '../utils/present-pass';
-
-const MONTHS = ['1', '3', '6', '12'] as const;
-
-export interface PassFormCommand {
-  readonly length: AccountPassLength;
-  readonly reason: AccountPassGrantReason;
-  readonly payerName?: string;
-  readonly memo?: string;
-}
+import { usePassForm } from '../hooks/use-pass-form';
+import {
+  PASS_MONTHS,
+  passActionText,
+  passCommandOf,
+  type PassFormCommand
+} from '../utils/present-pass';
 
 interface PassFormProps {
   /** `grant`는 오늘부터, `extend`는 살아 있는 끝부터 잇는다. */
@@ -51,11 +43,6 @@ interface PassFormProps {
   readonly pending: boolean;
   readonly result: AccountPassCommandResult | undefined;
   readonly onSubmit: (command: PassFormCommand) => void;
-}
-
-function initialPeriod(months: number | null): PassPeriod | null {
-  const text = months === null ? null : String(months);
-  return MONTHS.find((value) => value === text) ?? null;
 }
 
 export function PassForm({
@@ -76,36 +63,11 @@ export function PassForm({
   const verb = mode === 'grant' ? '이용권 발급' : '연장';
   const rejected = result?.kind === 'rejected' ? rejectionText(result.rejection, today) : null;
 
-  const expiryOf = (term: PassTerm) => passTermExpiry(term, { now, liveEndsAt: start });
-
-  const form = useAppForm({
-    defaultValues: {
-      term: { period: initialPeriod(initial.months), until: null } as PassTerm,
-      reason: initial.reason as AccountPassGrantReason | null,
-      payerName: initial.payerName ?? '',
-      memo: ''
-    },
-    onSubmit: ({ value }) => {
-      // 기간·사유를 고르기 전엔 단추가 꺼져 있다. Enter 제출도 같은 판정으로 막는다.
-      const { period, until } = value.term;
-      if (disabled === true || period === null || value.reason === null) return;
-      if (expiryOf(value.term) === null) return;
-      const trimmedPayer = value.payerName.trim();
-      const trimmedMemo = value.memo.trim();
-      onSubmit({
-        length:
-          period === 'until' && until !== null
-            ? { kind: 'until', expiresOn: until.toString() }
-            : { kind: 'months', months: Number(period) },
-        reason: value.reason,
-        ...(trimmedPayer === '' ? {} : { payerName: trimmedPayer }),
-        ...(trimmedMemo === '' ? {} : { memo: trimmedMemo })
-      });
-    }
-  });
+  const base = { now, liveEndsAt: start };
+  const form = usePassForm({ initial, base, disabled: disabled === true, onSubmit });
 
   // 첫 칩만 `만료일`을 말하고 뒤는 날짜만 둔다 — 한 줄에 다섯 칩이 들어가야 직접 달력이 다음 줄로 밀리지 않는다(시안 ④).
-  const monthChoices = MONTHS.map((value, index) => {
+  const monthChoices = PASS_MONTHS.map((value, index) => {
     const date = dateText(previewExpiry({ now, liveEndsAt: start, months: Number(value) }), today);
     return { value, label: `${value}달`, hint: index === 0 ? `만료일 ${date}` : date };
   });
@@ -225,23 +187,16 @@ export function PassForm({
         </form.AppField>
         <div className='flex flex-wrap items-center gap-3'>
           <form.Subscribe selector={(state) => state.values}>
-            {(values) => {
-              const expiry = expiryOf(values.term);
-              const ready = expiry !== null && values.reason !== null && disabled !== true;
-              const period = values.term.period;
-              return (
-                <form.SubmitButton
-                  size='sm'
-                  loading={pending}
-                  disabled={!ready}
-                  aria-describedby={rejected === null ? undefined : `${id}-rejected`}
-                >
-                  {expiry === null
-                    ? verb
-                    : `${period === 'until' || period === null ? '' : `${period}달 `}${verb} · 만료일 ${dateText(expiry, today)}`}
-                </form.SubmitButton>
-              );
-            }}
+            {(values) => (
+              <form.SubmitButton
+                size='sm'
+                loading={pending}
+                disabled={passCommandOf(values, base, disabled === true) === null}
+                aria-describedby={rejected === null ? undefined : `${id}-rejected`}
+              >
+                {passActionText(values.term, base, verb, today)}
+              </form.SubmitButton>
+            )}
           </form.Subscribe>
           {rejected === null ? null : (
             <span id={`${id}-rejected`} role='alert' className='text-label text-danger'>
