@@ -38,7 +38,8 @@ class ReapTarget:
 
 
 # mart 이름과 표 이름이 같지만 둘로 적는 이유는 write-map gate가 실행 시점 표 이름 쓰기를
-# `table="..."` 리터럴로 잇기 때문이다. 새 mart를 더하면 `MART_TABLES`와 함께 여기도 움직인다.
+# `table="..."` 리터럴로 잇기 때문이다. 새 mart를 더하면 `MART_TABLES`와 함께 여기도 움직인다. 한 build가 표 둘을
+# 채우는 mart는 표마다 한 줄이다 — 요약 줄이 남으면 build 원장 FK가 걸려 다음 회수가 아니라 그 표가 계속 자란다.
 REAP_TARGETS: tuple[ReapTarget, ...] = (
     ReapTarget(mart_name="org_round_summary", table="org_round_summary"),
     ReapTarget(
@@ -46,6 +47,8 @@ REAP_TARGETS: tuple[ReapTarget, ...] = (
     ),
     ReapTarget(mart_name="open_auction_snapshot", table="open_auction_snapshot"),
     ReapTarget(mart_name="learned_pick_value", table="learned_pick_value"),
+    ReapTarget(mart_name="eligibility_round", table="eligibility_area_period_summary"),
+    ReapTarget(mart_name="eligibility_round", table="eligibility_round"),
 )
 
 # 회수 시한이 지났고 아직 회수되지 않은 superseded build다. `for update`를 잡지 않는 이유는 superseded는
@@ -103,7 +106,9 @@ def reap_expired_builds(connection: Any, *, as_of: datetime) -> ReapReport:
         message="mart reap requires an idle repository connection",
         error_type=MartTransactionScopeError,
     )
-    tables = {target.mart_name: target.table for target in REAP_TARGETS}
+    tables: dict[str, list[str]] = {}
+    for target in REAP_TARGETS:
+        tables.setdefault(target.mart_name, []).append(target.table)
     # 목록 읽기도 블록 안에서 끝낸다. 블록 없이 읽으면 psycopg가 연 암묵 트랜잭션이 첫 build의 삭제까지
     # 이어져, 회수 단위가 "build 하나"가 아니라 "목록 + 첫 build"가 된다.
     with connection.transaction(), connection.cursor() as cursor:
@@ -111,13 +116,17 @@ def reap_expired_builds(connection: Any, *, as_of: datetime) -> ReapReport:
         expired = [(int(row[0]), str(row[1]), row[2]) for row in cursor.fetchall()]
     reaped: list[ReapedBuild] = []
     for build_id, mart_name, retain_until in expired:
-        table = tables.get(mart_name)
-        if table is None:
+        mart_tables = tables.get(mart_name)
+        if mart_tables is None:
             raise ValueError(f"unknown mart in build ledger [mart={mart_name}]")
         # build 하나의 회수가 한 단위다. 블록을 나가며 commit하므로 뒤 build에서 죽어도 여기까지는 남는다.
         with connection.transaction(), connection.cursor() as cursor:
-            cursor.execute(f"delete from mart.{table} where build_id = %s", (build_id,))
-            rows_deleted = int(cursor.rowcount)
+            rows_deleted = 0
+            for table in mart_tables:
+                cursor.execute(
+                    f"delete from mart.{table} where build_id = %s", (build_id,)
+                )
+                rows_deleted += int(cursor.rowcount)
             # 보유율·제외 부속 행도 그 build의 산출물이다. 행이 없는 build의 부속 사실은 아무것도 설명하지 않는다.
             coverage_deleted = 0
             for statement in _BUILD_SIDE_DELETES:

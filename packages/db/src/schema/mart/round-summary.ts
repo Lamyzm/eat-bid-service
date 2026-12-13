@@ -95,6 +95,14 @@ export const orgRoundSummary = martSchema.table(
     // 문법은 통과했지만 업무적으로 불가능한 회차의 격리 사유다. null이 정상이다. 행을 지우지 않는 이유는 무엇이 왜
     // 걸렸는지 mart에서 보여야 하기 때문이고, 화면 조회는 이 열이 null인 행만 읽는다(AGENTS 3, EAT-199).
     quarantineReason: varchar("quarantine_reason", { length: 32, enum: ["opening-gap-over-45-days"] }),
+    /**
+     * 이 회차의 결과(명단)가 화면에 처음 보인 시각 — 명단을 처음 실은 build의 활성화 시각이다. 빌더가 앞 활성 build에서
+     * 이미 명단이 있던 회차의 값을 이어 받고, 이번 build에서 명단이 처음 생긴 회차만 이 build의 활성화 시각을 받는다.
+     * 결과 화면의 `방금 들어옴`과 오늘 수집의 결과 칸이 읽는다.
+     *
+     * null은 명단이 없거나 "모른다"다. 앞 활성 build가 없던 첫 build와 이 열이 생기기 전부터 명단이 있던 회차가 그렇다.
+     */
+    resultVisibleAt: timestamp("result_visible_at", { withTimezone: true }),
   },
   (table) => [
     primaryKey({ columns: [table.buildId, table.auctionAttemptId] }),
@@ -131,6 +139,8 @@ export const orgRoundSummary = martSchema.table(
       table.floorRate,
       table.openedAt,
     ),
+    // 오늘 수집의 결과 칸이 활성 build 안에서 최근에 결과가 들어온 회차부터 읽는다.
+    index("org_round_summary_build_result_visible_idx").on(table.buildId, table.resultVisibleAt.desc()),
     index("org_round_summary_build_org_announced_idx").on(
       table.buildId,
       table.organizationId,
