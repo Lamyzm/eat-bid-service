@@ -39,7 +39,11 @@ export function BusinessPicker({ options, value, onChange, trailing }: BusinessP
           {selected === undefined ? null : trailing?.(selected.businessId)}
         </span>
       </PopoverTrigger>
-      <PopoverContent variant='kit' className='w-(--anchor-width) p-1.5'>
+      <PopoverContent
+        variant='kit'
+        // 사업장 목록은 부품판 `.plist`대로 최대 320에서 스크롤한다(조건 판 420보다 짧다 — 고르기 칸 바로 아래에 붙는 목록이라).
+        className='max-h-[min(320px,var(--available-height))] w-(--anchor-width) p-1.5'
+      >
         <RadioGroup
           aria-label='사업장'
           className='gap-0'

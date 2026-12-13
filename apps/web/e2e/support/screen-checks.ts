@@ -78,6 +78,8 @@ export async function expectNoComputedGreen(page: Page): Promise<void> {
   const samples = await page.evaluate((properties) => {
     const out: { where: string; property: string; value: string }[] = [];
     for (const element of document.querySelectorAll('body *')) {
+      // 개발 서버에만 붙는 도구(TanStack Query devtools 단추의 초록 로고, Next 개발 표시)는 화면이 아니다.
+      if (element.closest('.tsqd-parent-container, [class*="tsqd-"], nextjs-portal') !== null) continue;
       const box = element.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) continue;
       const style = getComputedStyle(element);

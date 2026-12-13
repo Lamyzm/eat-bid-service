@@ -74,26 +74,25 @@ export function ConditionPanel({
         align={align}
         aria-label='조건'
         className={cn(
-          'w-max pb-0',
+          'pb-0',
+          // 세 칸 묶음은 판 폭을 정해 두고 그 폭으로 칸 수를 고른다(폭 질의는 내용 폭에 기댈 수 없다). 한 줄 목록은 글 길이만큼이다.
           layout === 'columns'
-            ? 'max-w-[min(720px,calc(100vw-32px))]'
-            : 'max-w-[min(420px,calc(100vw-32px))]'
+            ? 'w-[min(720px,calc(100vw-32px))]'
+            : 'w-max max-w-[min(420px,calc(100vw-32px))]'
         )}
       >
-        <div
-          className={cn(
-            '@container/conditions',
-            layout === 'columns' && 'grid gap-x-2 @xl/conditions:grid-cols-3'
-          )}
-        >
-          {groups.map((group, index) => (
-            <ConditionGroup
-              key={group.id}
-              group={group}
-              divided={layout === 'columns' && index > 0}
-              onChange={onChange}
-            />
-          ))}
+        {/* 폭 질의는 틀 자신이 아니라 안쪽만 고친다 — 틀(@container)과 칸 배치(grid)를 두 겹으로 둔다. */}
+        <div className={cn(layout === 'columns' && '@container/conditions')}>
+          <div className={cn(layout === 'columns' && 'grid gap-x-2 @xl/conditions:grid-cols-3')}>
+            {groups.map((group, index) => (
+              <ConditionGroup
+                key={group.id}
+                group={group}
+                divided={layout === 'columns' && index > 0}
+                onChange={onChange}
+              />
+            ))}
+          </div>
         </div>
         <p className='sticky bottom-0 mt-1 flex min-h-row items-center border-t border-line bg-panel px-2 text-table font-semibold text-ink-2'>
           <span>
