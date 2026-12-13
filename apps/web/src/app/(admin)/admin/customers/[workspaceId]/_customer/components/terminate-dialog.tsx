@@ -12,14 +12,13 @@ import { Button } from '@/shared/ui/button';
 import { Calendar } from '@/shared/ui/calendar';
 import { ChoiceChips } from '@/shared/ui/choice-chips';
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger
-} from '@/shared/ui/dialog';
+  AppDialog,
+  AppDialogBody,
+  AppDialogClose,
+  AppDialogFooter,
+  AppDialogHeader,
+  AppDialogTitle
+} from '@/shared/ui/app-dialog';
 
 import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
 import {
@@ -71,25 +70,31 @@ export function TerminateDialog({
     command.data?.kind === 'rejected' ? rejectionText(command.data.rejection, today) : null;
 
   return (
-    <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogTrigger
-        render={<Button variant='ghost' size='sm' className='text-danger hover:text-danger' />}
-      >
-        해지
-      </DialogTrigger>
-      <DialogContent className='gap-4 sm:max-w-read'>
-        <DialogHeader>
-          <DialogTitle className='text-title font-bold'>이용권 해지</DialogTitle>
-        </DialogHeader>
-        <TerminateSummary
-          workspaceId={workspaceId}
-          name={name}
-          loginEmails={loginEmails}
-          live={live}
-          today={today}
-        />
-        <form.AppForm>
-          <form.FormFrame blocked={command.isPending} className='grid gap-4'>
+    // 달력을 펴면 창이 화면보다 길어진다. 긴 내용 꼴이라 머리·바닥은 제자리에 두고 본문만 스크롤해 해지 단추가 늘 보인다(#900).
+    <AppDialog
+      variant='long'
+      open={open}
+      onOpenChange={changeOpen}
+      trigger={
+        <Button variant='ghost' size='sm' className='text-danger hover:text-danger'>
+          해지
+        </Button>
+      }
+    >
+      <AppDialogHeader>
+        <AppDialogTitle>이용권 해지</AppDialogTitle>
+      </AppDialogHeader>
+      <form.AppForm>
+        {/* 폼은 자리를 차지하지 않는다(contents) — 본문과 바닥이 창의 세로 틀에 바로 걸려야 본문만 스크롤한다. */}
+        <form.FormFrame blocked={command.isPending} className='contents'>
+          <AppDialogBody>
+            <TerminateSummary
+              workspaceId={workspaceId}
+              name={name}
+              loginEmails={loginEmails}
+              live={live}
+              today={today}
+            />
             <form.AppField name='point'>
               {(field) => {
                 const point = field.state.value;
@@ -189,29 +194,31 @@ export function TerminateDialog({
                 />
               )}
             </form.AppField>
-            {rejected === null ? null : (
-              <p role='alert' className='text-label text-danger'>
-                {rejected}
-              </p>
-            )}
-            <DialogFooter>
-              <DialogClose render={<Button variant='outline' size='sm' />}>닫기</DialogClose>
-              <form.Subscribe selector={(state) => state.values}>
-                {(values) => (
-                  <form.SubmitButton
-                    size='sm'
-                    className='bg-danger text-on-brand hover:bg-danger/90'
-                    disabled={terminationCommandOf(values, workspaceId) === null}
-                    loading={command.isPending}
-                  >
-                    {terminationActionText(values.point, now, today)}
-                  </form.SubmitButton>
-                )}
-              </form.Subscribe>
-            </DialogFooter>
-          </form.FormFrame>
-        </form.AppForm>
-      </DialogContent>
-    </Dialog>
+          </AppDialogBody>
+          <AppDialogFooter
+            message={
+              rejected === null ? null : (
+                <p role='alert' className='text-label text-danger'>
+                  {rejected}
+                </p>
+              )
+            }
+          >
+            <AppDialogClose />
+            <form.Subscribe selector={(state) => state.values}>
+              {(values) => (
+                <form.SubmitButton
+                  className='bg-danger text-on-brand hover:bg-danger/90'
+                  disabled={terminationCommandOf(values, workspaceId) === null}
+                  loading={command.isPending}
+                >
+                  {terminationActionText(values.point, now, today)}
+                </form.SubmitButton>
+              )}
+            </form.Subscribe>
+          </AppDialogFooter>
+        </form.FormFrame>
+      </form.AppForm>
+    </AppDialog>
   );
 }

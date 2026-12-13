@@ -11,13 +11,14 @@ import { useState } from 'react';
 import type { OperatorSharedAttempt } from '@/api/operator';
 import { Button } from '@/shared/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger
-} from '@/shared/ui/dialog';
+  AppDialog,
+  AppDialogBody,
+  AppDialogClose,
+  AppDialogDescription,
+  AppDialogFooter,
+  AppDialogHeader,
+  AppDialogTitle
+} from '@/shared/ui/app-dialog';
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
@@ -134,37 +135,39 @@ export function SharedAttemptsDialog({
   const [open, setOpen] = useState(false);
   const read = useSharedAttempts({ source, counterpartWorkspaceId, open });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={
-          <Button
-            variant='link'
-            size='sm'
-            className='h-10 justify-self-start px-0 font-semibold tabular-nums'
-          />
-        }
-        aria-label={`${businessName} · ${counterpartName} · ${trigger} 보기`}
-      >
-        {trigger}
-      </DialogTrigger>
-      <DialogContent className='gap-4 sm:max-w-read'>
-        <DialogHeader>
-          <DialogTitle className='text-title font-bold'>
-            {/* `두 곳이 겹치는 공고`는 두 곳이 서로 겹친다고 읽혀, 넣을 지역이면 주어 없이 두 이름을 잇는다. */}
-            {byArea
-              ? `${businessName} · ${counterpartName} 겹치는 공고`
-              : `${businessName}, ${counterpartName} 두 곳이 함께 넣은 공고`}
-          </DialogTitle>
-          <DialogDescription className='text-label text-ink-3 tabular-nums'>
-            {[
-              ...(read.kind === 'ready'
-                ? [windowText(read.list.window), `${read.list.total}건`]
-                : []),
-              ...(byArea ? [BY_AREA_TEXT] : []),
-              '최근 개찰일 순'
-            ].join(' · ')}
-          </DialogDescription>
-        </DialogHeader>
+    <AppDialog
+      variant='long'
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        <Button
+          variant='link'
+          size='sm'
+          className='h-10 justify-self-start px-0 font-semibold tabular-nums'
+          aria-label={`${businessName} · ${counterpartName} · ${trigger} 보기`}
+        >
+          {trigger}
+        </Button>
+      }
+    >
+      <AppDialogHeader>
+        <AppDialogTitle>
+          {/* `두 곳이 겹치는 공고`는 두 곳이 서로 겹친다고 읽혀, 넣을 지역이면 주어 없이 두 이름을 잇는다. */}
+          {byArea
+            ? `${businessName} · ${counterpartName} 겹치는 공고`
+            : `${businessName}, ${counterpartName} 두 곳이 함께 넣은 공고`}
+        </AppDialogTitle>
+        <AppDialogDescription className='text-label text-ink-3 tabular-nums'>
+          {[
+            ...(read.kind === 'ready'
+              ? [windowText(read.list.window), `${read.list.total}건`]
+              : []),
+            ...(byArea ? [BY_AREA_TEXT] : []),
+            '최근 개찰일 순'
+          ].join(' · ')}
+        </AppDialogDescription>
+      </AppDialogHeader>
+      <AppDialogBody>
         <div className='max-h-[min(60vh,28rem)] overflow-y-auto overscroll-contain rounded-control border border-line'>
           <AttemptsBody read={read} byArea={byArea} today={today} />
         </div>
@@ -173,7 +176,11 @@ export function SharedAttemptsDialog({
             {read.list.total}건 중 최근 {read.list.attempts.length}건
           </p>
         ) : null}
-      </DialogContent>
-    </Dialog>
+      </AppDialogBody>
+      {/* 읽기만 하는 창이라 단추는 닫기 하나다. 머리의 X를 두지 않으므로 바닥에 둔다. */}
+      <AppDialogFooter>
+        <AppDialogClose />
+      </AppDialogFooter>
+    </AppDialog>
   );
 }
