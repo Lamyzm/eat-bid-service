@@ -38,7 +38,14 @@ export type ArtKey =
   | "cell-read-failed"
   | "cell-save-failed"
   | "cell-sign-out-failed"
-  | "cell-sign-out-unconfirmed";
+  | "cell-sign-out-unconfirmed"
+  | "welcome";
+
+/**
+ * 상태가 아니라 문 화면(첫 화면)이 쓰는 그림 열쇠다. 상태 사전에 항목이 없어도 그림을 골라 두므로, 사전의 상태가 쓰는 열쇠와 함께
+ * 이 목록만 원천을 가질 수 있다 — 시험이 둘 밖의 원천을 막는다(web redesign 01 §1.2).
+ */
+export const SCREEN_ART_KEYS: readonly ArtKey[] = Object.freeze(["welcome"]);
 
 export type ArtFamilyId = "fluent-animated" | "fluent-3d" | "tossface" | "tabler";
 
@@ -82,7 +89,7 @@ export interface ArtSource {
 }
 
 /**
- * 그림을 고른 열쇠만 원천을 갖는다. 2026-12-09 시안 ⑫(그림 비교판)에서 고른 여섯이다. 나머지는 그림을 고르기 전이라 비워 두고,
+ * 그림을 고른 열쇠만 원천을 갖는다. 2026-12-09 시안 ⑫(그림 비교판)에서 고른 여섯과 web redesign(#909)에서 더한 셋이다. 나머지는 그림을 고르기 전이라 비워 두고,
  * 그리는 쪽은 원천이 없으면 그림 없이 글만 그린다. 고를 때 이 표에 더한다(#382 web, #383 확장).
  */
 export const ART_SOURCES: Readonly<Partial<Record<ArtKey, ArtSource>>> = Object.freeze({
@@ -92,4 +99,8 @@ export const ART_SOURCES: Readonly<Partial<Record<ArtKey, ArtSource>>> = Object.
   "pass-waiting": Object.freeze({ emoji: "\u{1F91D}", tabler: "ticket-off" }),
   loading: Object.freeze({ emoji: "\u{23F3}", tabler: "loader-2" }),
   "not-yet": Object.freeze({ emoji: "\u{23F0}", tabler: "alarm" }),
+  // 점검·로그인 필요는 web redesign 상태 판 ⑤(2026-12-13, #909)에서 골랐다. 로그인 필요는 로그인 화면과 같은 열쇠라 같은 그림이다.
+  maintenance: Object.freeze({ emoji: "\u{1F6E0}\u{FE0F}", tabler: "tool" }),
+  "sign-in": Object.freeze({ emoji: "\u{1F44B}", tabler: "hand-stop" }),
+  welcome: Object.freeze({ emoji: "\u{1F389}", tabler: "confetti" }),
 });

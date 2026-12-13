@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { ART_FAMILIES, ART_SOURCES } from "./art.js";
+import { ART_FAMILIES, ART_SOURCES, SCREEN_ART_KEYS } from "./art.js";
 import { CUSTOMER_STATES, type CustomerStateCode } from "./customer-states.js";
 import { OPERATOR_REASONS } from "./operator-reasons.js";
 import { PASS_STATUS_LABELS } from "./pass-status.js";
@@ -56,9 +56,15 @@ describe("그림 열쇠", () => {
     expect(new Set(sources.map((source) => source!.tabler)).size).toBe(sources.length);
   });
 
-  test("그림 원천이 있는 열쇠는 모두 사전의 상태가 쓰는 열쇠다", () => {
-    const used = new Set(Object.values(CUSTOMER_STATES).map((state) => state.art));
+  test("그림 원천이 있는 열쇠는 모두 사전의 상태나 문 화면이 쓰는 열쇠다", () => {
+    const used = new Set([...Object.values(CUSTOMER_STATES).map((state) => state.art), ...SCREEN_ART_KEYS]);
     for (const key of Object.keys(ART_SOURCES)) expect(used.has(key as never)).toBe(true);
+  });
+
+  test("문 화면 그림 열쇠는 상태 사전의 어느 상태도 쓰지 않는다", () => {
+    const used = new Set(Object.values(CUSTOMER_STATES).map((state) => state.art));
+    for (const key of SCREEN_ART_KEYS) expect(used.has(key)).toBe(false);
+    expect(ART_SOURCES.welcome).toEqual({ emoji: "\u{1F389}", tabler: "confetti" });
   });
 
   test("묶음의 라이선스 전문 파일이 패키지 안에 있다", () => {
