@@ -290,7 +290,8 @@
 :root {
   --container-narrow: 42rem; /* 672 — 약관·설정처럼 읽는 화면. 한글 40자 남짓이 한 줄이라 제목 옆 시행일이 글 끝에 붙는다 */
   --container-wide: 110rem; /* 1760 — 목록·비교 표·성적 */
-  --container-fill: 160rem; /* 2560 — 차트·큰 표를 펼치는 작업면 */
+  /* 상한 없음 — 상세·심화 분석처럼 칸을 더해 넓은 창을 쓰는 작업면. grid 칸(minmax)과 max-width에 함께 들어가야 해서 `none`이 아니라 100%다 */
+  --container-fill: 100%;
   /* 첫 방문 랜딩만 쓰는 가운데 폭이다. 폭 종류가 아니라 셸 정렬(PublicShell align='center')이 고르며 화면 틀 셋과 섞이지 않는다. */
   --container-landing: 80rem; /* 1280 */
 }
