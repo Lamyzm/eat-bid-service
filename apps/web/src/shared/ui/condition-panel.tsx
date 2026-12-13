@@ -35,7 +35,7 @@ export interface ConditionChange {
  */
 const MEANING = {
   list: '숫자는 고르면 나오는 공고 수',
-  columns: '숫자는 조건마다 해당하는 공고 수'
+  columns: '숫자는 그 조건에 맞는 공고 수'
 } as const;
 
 interface ConditionPanelProps {
