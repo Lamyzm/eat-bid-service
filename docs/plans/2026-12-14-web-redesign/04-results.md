@@ -41,9 +41,9 @@
 
 | 칸 | 보이는 것 | 자료 | 출처 |
 |---|---|---|---|
-| 주인공 | `지난 30일 낙찰` 32 + 한 줄(참가제한지역 목록 · 내가 안 넣은 공고) | 건수 | mart + `core` |
+| 주인공 | `지난 30일 낙찰` 32 + 한 줄(참가제한지역 목록 · 내가 안 넣은 공고) | 건수(아래 표와 같은 질의의 총수) | `core` 회차 사실 |
 | 기준 줄 | `개찰 기준 지난 30일 · 10-25 ~ 11-24` | 기간 | 서버 |
-| 표 | 개찰일 묶음 머리 · 개찰 · 학교(둘째 줄 공고번호) · 참가제한지역 · 낙찰 업체 · 참여 · 낙찰 값, 30줄씩 | 낙찰된 공고 | mart |
+| 표 | 개찰일 묶음 머리 · 개찰 · 학교(둘째 줄 공고번호) · 참가제한지역 · 낙찰 업체 · 참여 · 낙찰 값, 30줄씩 | 낙찰된 공고 | `core` 회차 사실 |
 | 옛 코드 사업장 | `광주 전체 · 전남 전체는 지금 eaT 공고에 쓰이지 않아요`, 그 사업장만이면 32 자리 `–` | 사업장 지역 코드의 사용 여부 | `core` code scheme 유효기간 |
 
 **③ 새 operation `listMyAreaAwards`** · `GET /v1/me/area-awards?businessId[]=&q=&cursor=` (resource `me`, family `area-awards`)
@@ -54,12 +54,16 @@
   배정만 숨기고 실명은 보임, 메모 "낙찰 업체 실명").
 - 두 탭의 공개 규칙은 같다: 명단을 수집해 발행한 때 들어온다(시안의 `개찰 뒤 30분` 규칙은 쓰지 않는다).
 
-**서버 — 참가제한지역 축이 `org_round_summary`에 없다.** 그 mart의 `region_sido/sigungu`는 **eaT 공고지역**이고(열 주석, AGENTS 6) build는 체계 하나다.
-참가제한지역은 한 공고에 여럿일 수 있다(`함께 연 공고`). 그래서 같은 build의 자식 표가 아니라 **자기 build를 갖는 새 mart `eligibility_round`**에
-회차 × 참가제한지역 한 줄로 둔다(정의는 §5.2). 이 mart 하나를 결과 다른 공고·심화 분석 세 탭·지역 상세가 함께 쓴다. 조각 M1.
+**서버 — ADR 0106 결정 5 그대로: 줄은 mart가 아니라 장부가 쓰는 회차 사실 SQL로 읽는다.** 이 operation은 지도 `낙찰 소식`의 `안 넣은 공고` 구역이
+옮겨 온 것이다(issue #809를 이 자리로 옮김). 업체 축 없는 회차 사실(`ledgerRoundsCte` + `roundFactOf`, #445) 중 낙찰 회차, 지역은 사업장 지역 집합의 코드를
+하나라도 포함한 회차(ADR 0089 넣을 공고 목록 규칙, #419), 개찰 기준 지난 30일, 격리 회차·명단 미관측 제외, 단독입찰은 묶음 경로(`latestSoloBidCte`).
+낙찰 업체 이름은 최근 명단 라벨, 링크는 `supplier_party_id`, `참여 N곳`은 명단의 업체 수. eatbid 값·품목 거름 없음.
 
-- 성수기 30일 경남 한 시도 제한 묶음은 1천 건 안팎 — 30줄 keyset `(opened_at desc, auction_attempt_id desc)`, 총수는 같은 인덱스 count. 지역이 여럿이면 `= ANY($areas)`.
-- 내가 넣은 공고 anti-join은 `core.bid_submission`(계정 사업장) 쪽이라 mart build와 무관하다.
+- **주인공 32는 이 목록 질의의 총수다.** mart(`eligibility_round`)의 30일 숫자와 섞지 않는다 — 0106이 적었듯 mart 칸 숫자(관측된 낙찰 결정·산출 시각 기준)와
+  장부 목록(계산상 낙찰 포함·수집 반영 시각 기준)은 같지 않다. 그래서 이 탭은 장부 쪽 하나로 센다. 심화 분석의 지역 숫자는 mart(§5.2)다.
+- 성수기 30일 경남 한 시도 제한 묶음은 1천 건 안팎 — 30줄 keyset `(opened_at desc, auction_attempt_id desc)`. R1에서 11월 성수기로 EXPLAIN을 재 적는다.
+- 내가 넣은 공고 anti-join은 `core.bid_submission`(계정 사업장, 어느 revision에든 있으면 제외).
+- 바뀐 줄 표지는 mart build가 아니라 회차 요약의 `result_visible_at`(§2.3)으로 가른다.
 
 ## 4.4 웹
 
@@ -87,5 +91,5 @@ app/(workspace)/results/
 | 조각 | 내용 | owned path | 앞 | 병렬 | 시험 |
 |---|---|---|---|---|---|
 | M1 참가제한지역 mart | `eligibility_round`·`eligibility_area_period_summary` 채움(dataplane), mart 등록 이름의 build 단계, replay 확인 | `apps/dataplane/src/eatbid/mart/eligibility_round*.py`, WorkflowTemplate 단계 | M0(표·등록) | L1·W1과 병렬 | pytest(함께 연 공고 둘, 시도 전체, 정확한 가운데값, 고정 기간 요약 = 줄 질의), build 원자성, replay 한 번(사장님 확인) |
-| R1 계약·서버 | `getMyAuctionLedger`·arrivals(줄 상태 비교)·`listMyAreaAwards` | `packages/contracts/src/api/v1/me/{auction-ledger,area-awards}*`, `apps/server/src/modules/procurement/**/{my-auction-ledger,area-awards}*` | M1(다른 공고만), L1 | 계약 lane(W1 뒤) | 계약 check, 통합(anti-join 내 투찰, 옛 코드 지역, keyset, 명단 대기 → 결과 바뀜) |
+| R1 계약·서버 | `getMyAuctionLedger`·arrivals(줄 상태 비교)·`listMyAreaAwards` | `packages/contracts/src/api/v1/me/{auction-ledger,area-awards}*`, `apps/server/src/modules/procurement/**/{my-auction-ledger,area-awards}*` | L1, M0(`result_visible_at`) | 계약 lane(W1 뒤) | 계약 check, 통합(anti-join 내 투찰, 옛 코드 지역, keyset, 명단 대기 → 결과 바뀜) |
 | R2 화면 | 새 `/results` 두 탭, `/today` 지움 + redirect | `apps/web/src/app/(workspace)/results/**`, `app/(workspace)/today/**`(지움), `next.config.ts`(redirect 한 줄) | R1, L2, S1~S3, K0 | W2와 병렬 | e2e result-screen(두 탭·들어옴·멈춤·늦음·400), 디자인 리뷰 |
