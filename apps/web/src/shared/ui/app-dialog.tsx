@@ -48,6 +48,7 @@ function pickMode(): AppDialogMode {
 
 interface AppDialogContextValue {
   readonly mode: AppDialogMode;
+  readonly variant: AppDialogVariant;
 }
 
 const AppDialogContext = React.createContext<AppDialogContextValue | null>(null);
@@ -81,7 +82,7 @@ const CENTER_WIDTH: Record<AppDialogVariant, string> = {
 export function AppDialog({ variant, open, onOpenChange, trigger, children }: AppDialogProps) {
   const [mode, setMode] = React.useState<AppDialogMode>('center');
   const triggerRef = React.useRef<HTMLButtonElement>(null);
-  const context = React.useMemo(() => ({ mode }), [mode]);
+  const context = React.useMemo(() => ({ mode, variant }), [mode, variant]);
   // 확인 창은 바깥을 눌러도 닫히지 않는다. 되돌릴 수 없는 일 앞에서 잘못 누른 바깥이 결정을 대신하지 않게 한다. Esc는 닫는다.
   const confirm = variant === 'confirm';
   const role = confirm ? 'alertdialog' : 'dialog';
@@ -191,12 +192,14 @@ export function AppDialogDescription({
 
 /** 본문이다. 창 높이 한도에 닿으면 여기만 스크롤한다. */
 export function AppDialogBody({ className, ...props }: React.ComponentProps<'div'>) {
-  const { mode } = useAppDialog();
+  const { mode, variant } = useAppDialog();
   return (
     <div
       data-slot='app-dialog-body'
       className={cn(
         'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain py-1',
+        // 긴 내용은 위아래 선으로 굴러가는 자리를 드러낸다 — 선이 없으면 바닥 단추 뒤로 잘린 글이 끝처럼 보인다.
+        variant === 'long' && 'border-y border-line py-4',
         insetOf(mode),
         className
       )}
