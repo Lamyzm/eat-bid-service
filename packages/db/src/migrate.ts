@@ -12,6 +12,7 @@ import { backupHoldingLocksSql, migrationLockRetryPolicy, withLockRetries } from
 import { createDiagnosticClient, withLockWaitDiagnostics } from "./lock-wait-diagnostics.js";
 import { seedAuctionItems } from "./seeds/auction-items.js";
 import { seedCodeSchemes } from "./seeds/code-schemes.js";
+import { seedEligibilitySidoShapes } from "./seeds/eligibility-sido-shapes.js";
 import {
   expectedMigration,
   migrationJournalInstant,
@@ -175,10 +176,11 @@ export async function migrate(): Promise<void> {
       ),
     ),
     assertVersion: async ({ orm }, expected) => assertSchemaVersion(orm, expected),
-    // 순서가 있다. 품목 원자는 `eatbid:auction-item` 체계 행을 골라 심으므로 체계가 먼저 있어야 한다.
+    // 순서가 있다. 품목 원자와 시도 도형은 자기 체계 행을 골라 심으므로 체계가 먼저 있어야 한다.
     seed: async ({ orm }) => {
       await seedCodeSchemes(orm);
       await seedAuctionItems(orm);
+      await seedEligibilitySidoShapes(orm);
     },
     log: console.log,
   });
