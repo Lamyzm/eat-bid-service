@@ -1,7 +1,7 @@
 /**
  * @module 책임: 넓은 창(1366~3840)에서 화면을 옮겨도 틀은 한 자리, 내용 폭은 세 갈래 이하, 화면 제목의 왼쪽 끝은 한 x이고 문서가
  * 옆으로 밀리지 않는지 숫자로 검사한다(가이드 P16 A안, #569). 1366 하나로만 보면 어느 폭 종류도 상한에 닿지 않아 제목이 튀는 것이
- * 보이지 않는다.
+ * 보이지 않는다. fill은 상한 없이 창 끝까지 가고, 틀이 칸 늘리기의 기준 container(`page`)인지도 함께 잰다(#914).
  */
 import { expect, test } from '@playwright/test';
 
@@ -10,7 +10,8 @@ import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/ses
 
 test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
 
-// 업무 셸(위 머리) 아래 화면을 폭 종류마다 넣는다. narrow는 약관·방침, wide는 결과·넣을 공고·성적·학교, fill은 심화 분석·공고 상세다.
+// 업무 셸(위 머리) 아래 화면을 폭 종류마다 넣는다. narrow는 약관·방침, wide는 결과·넣을 공고·성적, fill은 심화 분석·공고 상세다.
+// 학교 상세는 화면 조각이 fill로 옮긴다(screen-system §4) — 어느 쪽이든 폭 종류를 읽어 판정하므로 이 목록은 그대로 둔다.
 // 운영 화면은 왼쪽 메뉴가 있는 다른 셸이라 제목 x를 같은 줄로 대지 않는다.
 const ROUTES = [
   '/terms',
@@ -23,8 +24,8 @@ const ROUTES = [
   '/auctions/9007199254740993'
 ] as const;
 
-// 상한 숫자는 eatbid.css 토큰과 같아야 한다. 토큰이 사라지거나 바뀌면 이 단언이 먼저 깨진다.
-const CONTENT_CAP = { narrow: 672, wide: 1760, fill: 2560 } as const;
+// 상한 숫자는 eatbid.css 토큰과 같아야 한다. 토큰이 사라지거나 바뀌면 이 단언이 먼저 깨진다. fill은 상한이 없어 틀 안쪽 폭 전부다.
+const CONTENT_CAP = { narrow: 672, wide: 1760, fill: Number.POSITIVE_INFINITY } as const;
 
 const SIZES = [
   [1366, 768],
@@ -55,10 +56,17 @@ for (const [width, height] of SIZES) {
         const style = getComputedStyle(element);
         // 내용 폭은 브라우저가 푼 grid 한 줄의 폭이다. 자식이 스스로 더 좁게 묶은 칸은 폭 종류가 아니다.
         // 계산된 값에서 px 숫자만 뽑아, 화면이 칸을 더 나눴다면 한 줄이 아니라는 것도 함께 잡는다.
-        const tracks = [...style.gridTemplateColumns.matchAll(/(-?[\d.]+)px/g)].map((match) => Number.parseFloat(match[1] ?? '0'));
-        const inner = element.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+        const tracks = [...style.gridTemplateColumns.matchAll(/(-?[\d.]+)px/g)].map((match) =>
+          Number.parseFloat(match[1] ?? '0')
+        );
+        const inner =
+          element.clientWidth -
+          Number.parseFloat(style.paddingLeft) -
+          Number.parseFloat(style.paddingRight);
         const title = element.querySelector('h1')?.getBoundingClientRect();
-        const logo = document.querySelector('[data-slot="workspace-header-inner"]')?.firstElementChild?.getBoundingClientRect();
+        const logo = document
+          .querySelector('[data-slot="workspace-header-inner"]')
+          ?.firstElementChild?.getBoundingClientRect();
         return {
           kind: element.getAttribute('data-page-frame'),
           frame: `${Math.round(box.left)}:${Math.round(box.width)}`,
@@ -66,6 +74,7 @@ for (const [width, height] of SIZES) {
           inner: Math.round(inner),
           titleLeft: title === undefined ? null : Math.round(title.left),
           logoLeft: logo === undefined ? null : Math.round(logo.left),
+          container: `${style.containerName}/${style.containerType}`,
           overflow: document.documentElement.scrollWidth - window.innerWidth
         };
       });
@@ -73,11 +82,15 @@ for (const [width, height] of SIZES) {
       expect(cap, `${path} 폭 종류`).toBeDefined();
       // 소수점 폭을 반올림한 두 값이라 1px 안에서 같으면 같다.
       const expected = Math.min(cap ?? 0, measured.inner);
-      expect(Math.abs((measured.content ?? -10) - expected), `${path} 내용 폭`).toBeLessThanOrEqual(1);
+      expect(Math.abs((measured.content ?? -10) - expected), `${path} 내용 폭`).toBeLessThanOrEqual(
+        1
+      );
       frameBox.add(measured.frame);
       if (measured.content !== null) contentWidth.add(measured.content);
       if (measured.titleLeft !== null) titleX.add(measured.titleLeft);
       expect(measured.overflow, `${path} 가로 넘침`).toBeLessThanOrEqual(0);
+      // 화면이 넓은 창에서 칸을 더하는 기준은 틀 container다. 이름이 바뀌면 화면들의 `@container/page` 질의가 말없이 죽는다.
+      expect(measured.container, `${path} 틀 container`).toBe('page/inline-size');
       // 로고·화면 제목의 왼쪽 끝이 한 세로줄이다(#305).
       expect(measured.titleLeft, `${path} 로고와 제목 x`).toBe(measured.logoLeft);
     }

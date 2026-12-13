@@ -5,9 +5,9 @@
 /* 이 파일은 따로 컴파일된다. 층 순서를 여기서도 적어 두어 불러오는 순서와 상관없이 utilities가 components를 이기게 한다. */
 @layer theme, base, components, utilities;
 
-/* 위 머리 높이의 유일한 원천이다(시안 결과 v6: 안쪽 68px + 아래 선 1px). 화면의 sticky 자리들이 이 값 아래에 붙는다. */
+/* 위 머리 높이의 유일한 원천이다(부품판 머리 60px, 아래 선 없음). 화면의 sticky 자리들이 이 값 아래에 붙는다. */
 [data-workspace-shell] {
-  --workspace-header-height: 69px;
+  --workspace-header-height: 60px;
 }
 [data-slot='workspace-header'] {
   height: var(--workspace-header-height);
@@ -34,7 +34,11 @@
    짓지 않는다(#240).
    components 층에 두어 화면이 className으로 준 grid 칸이 있으면 그것이 이긴다(틀의 기본값일 뿐 화면 배치를 빼앗지 않는다). */
 @layer components {
+  /* 틀은 이름 있는 container(`page`)다. 넓은 창에서 칸을 늘리는 일은 화면이 `@container/page` 질의로 하고 JS로 창 폭을 재지
+     않는다 — server render 그대로 칸이 서서 흔들림(CLS)이 없다. fill 화면은 1366 한 칸 → 1920 둘 → 2560 셋 → 3440 이상 넷으로
+     칸을 더하고 글 한 줄은 칸 안에서 길이를 지킨다(screen-system §4). */
   [data-page-frame] {
+    container: page / inline-size;
     grid-template-columns: minmax(0, var(--page-content-max));
   }
   [data-page-frame='narrow'] {
