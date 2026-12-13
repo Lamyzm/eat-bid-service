@@ -3,6 +3,7 @@ export {
   ART_FAMILY_BY_WEIGHT,
   ART_SOURCES,
   PAGE_STILL_FAMILY,
+  SCREEN_ART_KEYS,
   type ArtFamily,
   type ArtFamilyId,
   type ArtKey,

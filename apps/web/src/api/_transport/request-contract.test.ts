@@ -3,6 +3,7 @@ import { auctionV1Operations } from '@eatbid/contracts/api/v1/auctions';
 import { ContractResponseError, HttpProblemError, HttpStatusError } from './http-problem';
 import { readServerApiOrigin } from './api-origin';
 import { createContractRequest } from './request-contract';
+import { SIGN_IN_REQUIRED_DIGEST, isSignInRequired } from '@/shared/ui/state-page-signal';
 
 const validAuction = {
   identity: {
@@ -144,6 +145,48 @@ describe('계약 검증 HTTP transport', () => {
 
     await request(auctionInput);
     expect(targets).toEqual(['http://localhost:4400/api/v1/auctions/9007199254740993']);
+  });
+
+  test('401은 Problem이든 아니든 세션 끝 표지(digest)를 달고 세션 끝 신호를 한 번 부른다', async () => {
+    let signalled = 0;
+    const problem = createContractRequest({
+      fetch: async () =>
+        Response.json(
+          {
+            type: 'https://eatbid.dev/problems/unauthenticated',
+            title: 'Authentication required',
+            status: 401,
+            code: 'UNAUTHENTICATED',
+            requestId: 'request-401'
+          },
+          { status: 401, headers: { 'content-type': 'application/problem+json' } }
+        ),
+      onSignInRequired: () => (signalled += 1)
+    });
+    const bare = createContractRequest({ fetch: async () => new Response('', { status: 401 }) });
+
+    const problemError = await problem(auctionInput).catch((reason: unknown) => reason);
+    expect(problemError).toBeInstanceOf(HttpProblemError);
+    expect((problemError as { digest?: string }).digest).toBe(SIGN_IN_REQUIRED_DIGEST);
+    expect(isSignInRequired(problemError)).toBe(true);
+    expect(signalled).toBe(1);
+
+    const bareError = await bare(auctionInput).catch((reason: unknown) => reason);
+    expect(bareError).toBeInstanceOf(HttpStatusError);
+    expect((bareError as { digest?: string }).digest).toBe(SIGN_IN_REQUIRED_DIGEST);
+  });
+
+  test('401이 아닌 실패에는 세션 끝 표지를 달지 않고 신호도 부르지 않는다', async () => {
+    let signalled = 0;
+    const request = createContractRequest({
+      fetch: async () => new Response('', { status: 403 }),
+      onSignInRequired: () => (signalled += 1)
+    });
+
+    const error = await request(auctionInput).catch((reason: unknown) => reason);
+    expect((error as { digest?: string }).digest).toBeUndefined();
+    expect(isSignInRequired(error)).toBe(false);
+    expect(signalled).toBe(0);
   });
 
   test('Server API origin은 development 기본값만 허용하고 운영 누락을 거부한다', () => {
