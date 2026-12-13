@@ -139,6 +139,16 @@ export const builtinCodeSchemes = [
     versionPolicy: "product-managed",
     validTimePolicy: "effective-dated",
   },
+  // 시도 지도 도형 묶음이다(ADR 0121 결정 3). 코드는 `@svg-maps/south-korea` 2.0.0(CC BY 4.0)의 도형 id이고, 지역의
+  // 정체가 아니라 "web 정적 자산의 어느 path를 칠하는가"만 말한다. eaT 참가제한지역과의 대응은 이 체계 안에 적지 않고
+  // `core.code_mapping`이 근거·유효기간과 함께 갖는다(`eligibility-sido-shapes.ts`, AGENTS 6). id를 정하는 것은 package
+  // 쪽이라 `source-managed`다. web 자산의 고정 버전을 올려 id가 바뀌면 같은 변경에서 이 체계의 값과 매핑을 다시 검토한다.
+  {
+    namespace: "svg-maps:south-korea-sido",
+    owner: "@svg-maps/south-korea",
+    versionPolicy: "source-managed",
+    validTimePolicy: "effective-dated",
+  },
 ] as const;
 
 /**
@@ -162,3 +172,9 @@ export async function seedCodeSchemes(db: CodeSchemeSeedDatabase): Promise<void>
     .values([...builtinCodeSchemes])
     .onConflictDoNothing({ target: codeScheme.namespace });
 }
+
+/** eaT 참가제한지역이다. 시도 도형 매핑의 출발 체계라 매핑 시드가 이 이름으로 코드를 고른다. */
+export const ELIGIBILITY_AREA_SCHEME: SeededNamespace = "eat:eligibility-area";
+
+/** 시도 지도 도형 묶음이다. 매핑 시드가 도형 값을 심고 매핑의 도착 체계로 고른다. */
+export const SIDO_SHAPE_SCHEME: SeededNamespace = "svg-maps:south-korea-sido";
