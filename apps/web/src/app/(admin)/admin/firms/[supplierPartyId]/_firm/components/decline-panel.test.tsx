@@ -13,11 +13,12 @@ import type {
 
 /** 서버 왕복은 보지 않는다. 지금 값과 사유 칸 열림에 따라 머리 단추·사유 줄·폼·초점이 어떻게 갈리는지만 본다. */
 const real = await import('@/api/operator');
+type DeclineOn = Extract<OperatorFirmDeclineChange, { declined: true }>;
 const ON = {
   declined: true,
   reason: '거래처가 정해져 있다고 하심',
   changedAt: '2026-12-10T05:20:00Z'
-} as unknown as OperatorFirmDeclineChange;
+} as unknown as DeclineOn;
 const OFF = { declined: false, changedAt: '2026-12-01T00:00:00Z' } as OperatorFirmDeclineChange;
 const firmWith = (changes: readonly OperatorFirmDeclineChange[]) =>
   ({ decline: { changes } }) as unknown as OperatorFirmV1Response;
