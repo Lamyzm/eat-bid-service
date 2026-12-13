@@ -14,9 +14,10 @@ from eatbid.mart.build_marts import (
     HISTORY_MARTS,
     OPEN_AUCTION_MARTS,
 )
-from eatbid.mart.models import MART_NAMES
+from eatbid.mart.models import DEFAULT_REGION_SCHEME, MART_NAMES, region_scheme_for
 from eatbid.mart.postgres_repository import MART_TABLES, RETENTION
 from eatbid.mart.reaper import REAP_TARGETS
+from eatbid.source.eat.code_schemes import ELIGIBILITY_AREA
 
 BUILD_SCHEMA = (
     Path(__file__).parents[4]
@@ -77,3 +78,14 @@ def test_빌더가_없는_mart는_예약이_만들지_않는다() -> None:
     assert not set(BUILDER_PENDING_MARTS) & set(HISTORY_MARTS)
     assert not set(BUILDER_PENDING_MARTS) & set(OPEN_AUCTION_MARTS)
     assert set(BUILDER_PENDING_MARTS) <= set(MART_NAMES)
+
+
+def test_참가제한지역_mart는_명령이_고른_지역_체계와_상관없이_참가제한지역_체계로_build한다() -> None:
+    # 예약은 `--region-scheme` 기본값(공고지역)을 모든 mart에 넘긴다. 이 mart가 그것을 받으면 한 build에 다른 체계를
+    # 선언하고, 빌더의 체계 조인이 아무 줄도 고르지 않는다.
+    assert (
+        region_scheme_for("eligibility_round", DEFAULT_REGION_SCHEME)
+        == ELIGIBILITY_AREA.namespace
+    )
+    assert region_scheme_for("org_round_summary", DEFAULT_REGION_SCHEME) == DEFAULT_REGION_SCHEME
+    assert "eligibility_round" in HISTORY_MARTS

@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 from eatbid.composition import Application
+from eatbid.mart.eligibility_round import fill_eligibility_round
 from eatbid.mart.models import DEFAULT_REGION_SCHEME
 from eatbid.mart.org_round_summary import fill_org_round_summary
 from eatbid.mart.postgres_repository import PsycopgMartBuildRepository
@@ -60,6 +61,7 @@ def _application(
             {
                 "org_round_summary": fill_org_round_summary,
                 "win_rate_distribution_monthly": fill_win_rate_distribution,
+                "eligibility_round": fill_eligibility_round,
             },
         ),
     )
@@ -73,7 +75,7 @@ def _first_built_at(services: PipelineServices) -> datetime:
     ((latest,),) = fetch_all(
         services,
         "select max(activated_at) from mart.build "
-        "where mart_name in ('org_round_summary', 'win_rate_distribution_monthly')",
+        "where mart_name in ('org_round_summary', 'win_rate_distribution_monthly', 'eligibility_round')",
     )
     floor = MART_AS_OF - timedelta(hours=3)
     return floor if latest is None or latest < floor else latest + timedelta(minutes=1)
@@ -104,6 +106,7 @@ def test_예약은_최신_발행을_반영하고_새_발행이_없으면_아무�
     assert [result.mart_name for result in built] == [
         "org_round_summary",
         "win_rate_distribution_monthly",
+        "eligibility_round",
     ]
     assert {result.status for result in built} == {"active"}
     rows = fetch_all(
@@ -113,6 +116,7 @@ def test_예약은_최신_발행을_반영하고_새_발행이_없으면_아무�
         (calc_version,),
     )
     assert rows == [
+        ("eligibility_round", release, publication),
         ("org_round_summary", release, publication),
         ("win_rate_distribution_monthly", release, publication),
     ]
@@ -129,7 +133,7 @@ def test_예약은_최신_발행을_반영하고_새_발행이_없으면_아무�
         "select count(*) from mart.build where calc_version = %s",
         (calc_version,),
     )
-    assert count[0] == 2
+    assert count[0] == 3
 
     # 새 발행이 생기면 그 발행을 입력으로 다시 만든다.
     _, newer = _publish_latest(pipeline_services, order=2)
@@ -140,6 +144,7 @@ def test_예약은_최신_발행을_반영하고_새_발행이_없으면_아무�
     assert [result.mart_name for result in rebuilt] == [
         "org_round_summary",
         "win_rate_distribution_monthly",
+        "eligibility_round",
     ]
     active = fetch_all(
         pipeline_services,

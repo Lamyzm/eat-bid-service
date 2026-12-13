@@ -1455,7 +1455,7 @@ spec:
           - *env-r2-access-key
           - *env-r2-secret-key
 
-    # 예약 entrypoint다(EAT-300, ADR 0060). 과거 기록 mart(회차 요약·낙찰률 분포)를 최신 발행까지 반영해 다시
+    # 예약 entrypoint다(EAT-300, ADR 0060). 과거 기록 mart(회차 요약·낙찰률 분포·참가제한지역 회차 #922)를 최신 발행까지 반영해 다시
     # 만든다. 입력 release·발행은 CLI가 원장에서 고르고, 최신 발행을 이미 반영한 활성 build가 있으면 아무것도 하지
     # 않고 성공한다. 발행 DAG의 marts와 같은 mutex를 잡는다 — 두 build가 같은 mart의 활성 포인터를 동시에 옮기면
     # 한쪽이 partial unique index에 끊기고, 같은 core를 동시에 전량 읽으면 단일 노드 DB가 두 배로 눌린다.

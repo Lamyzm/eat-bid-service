@@ -87,6 +87,9 @@ def test_새_발행이_있으면_그것을_반영하지_않은_과거_기록_mar
             "win_rate_distribution_monthly": ActiveBuildKey(
                 publication_id=LATEST, calc_version="mart-r11"
             ),
+            "eligibility_round": ActiveBuildKey(
+                publication_id=LATEST, calc_version="mart-r11"
+            ),
             # 스냅샷은 발행 DAG의 몫이라 예약이 보지 않는다.
             SNAPSHOT: ActiveBuildKey(publication_id=OLDER, calc_version="mart-r11"),
         }
