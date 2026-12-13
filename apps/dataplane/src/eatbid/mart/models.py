@@ -13,8 +13,14 @@ from uuid import UUID
 
 from eatbid.source.eat.code_schemes import AUCTION_LOCATION_SIGUNGU
 
+# 이름은 `packages/db`의 `martNames`·`mart_build_name_allowed`와 같은 글이어야 한다. 학습 맞춤·재생 성적처럼 자기 저장소가
+# build를 여닫는 mart는 여기 들지 않는다. 다섯 등록 자리(`martNames`, 이름 CHECK, 이것, `RETENTION`, `MART_TABLES`)가
+# 맞물리는지는 `tests/unit/test_mart_registration.py`가 본다.
 MartName = Literal[
-    "org_round_summary", "win_rate_distribution_monthly", "open_auction_snapshot"
+    "org_round_summary",
+    "win_rate_distribution_monthly",
+    "open_auction_snapshot",
+    "eligibility_round",
 ]
 
 MART_NAMES: tuple[MartName, ...] = get_args(MartName)

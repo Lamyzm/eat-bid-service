@@ -36,6 +36,7 @@ describe("mart.open_auction_snapshot 스키마", () => {
       "open_auction_snapshot_attempt_observed_idx",
       "open_auction_snapshot_build_region_sido_idx",
       "open_auction_snapshot_build_item_label_idx",
+      "open_auction_snapshot_build_first_visible_idx",
     ]);
   });
 

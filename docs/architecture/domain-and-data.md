@@ -789,13 +789,41 @@ revision을 재사용한다. 현행 뷰가 검증된 최신 revision을 선택�
 
 분석은 `core`의 사실을 소비하되 별도 `mart` 테이블에 저장한다.
 
-지금 존재하는 mart는 셋이고 각각 결정 화면의 한 자리를 읽는다.
+일반 빌드 흐름의 mart는 아래 셋과 참가제한지역 회차 mart이고, 앞의 셋은 각각 결정 화면의 한 자리를 읽는다.
 
 | 표 | grain | 읽는 화면 |
 |---|---|---|
 | `mart.org_round_summary` | `(build_id, auction_attempt_id)` | 결정(흐름·과거 회차·레일), 오늘(기관 요약) |
 | `mart.win_rate_distribution_monthly` | 대리키 + `(scope, region, org, floor_rate, award_method, month, bin)` | 결정(호가창), 비교집단 |
 | `mart.open_auction_snapshot` | `(build_id, auction_attempt_id, observed_at)` | 오늘(열린 공고), 결정(참여 수 추이) |
+
+**참가제한지역 회차 mart([ADR 0106](../adr/0106-map-aggregates-and-tile-layout.md) 결정 1·2, #911).** 심화 분석의 지역 숫자(공고 수·학교 수·보통 참여·
+낙찰 값 가운데·하한선과 차이·하한미달 비율)는 회차 요약이 아니라 이 mart에서 나온다. 회차 요약 build의 지역 축은 eaT 공고지역이고 build는
+체계 하나를 적으므로, 참가제한지역 줄은 자기 mart 이름(`eligibility_round`)과 build를 갖는다 — build의 `region_scheme`은
+`eat:eligibility-area`다(AGENTS 6). 한 build가 두 표를 함께 채우고 함께 회수된다. 두 표는 build 원장 말고는 FK가 없다(core FK는 만들 때
+백필 투영과 잠금이 부딪친다, EAT-340). 표와 등록은 #911이 두었고 채우는 빌더는 #922가 더한다 — 그 전까지는 과거 기록 예약이 이 mart를
+만들지 않는다(`BUILDER_PENDING_MARTS`).
+
+| 표 | grain | 담는 것 |
+|---|---|---|
+| `mart.eligibility_round` | `(build_id, auction_attempt_id, eligibility_area_code_value_id)` — 한 회차가 여러 지역에 열리면 지역마다 한 줄 | 개찰 시각, 기관, 낙찰 방식, 하한율, 품목 원자, 기초금액(통화), 참여 업체 수·투찰 수·하한미달 투찰 수, 결과 갈래(`awarded`·`not-awarded`·`roster-pending`·`unknown`), 낙찰 업체, 낙찰 값(기초금액 대비 투찰률)과 하한선과의 차이(%p), 함께 연 공고·시도 전체 제한 여부 |
+| `mart.eligibility_area_period_summary` | `(build_id, eligibility_area_code_value_id, period)` — 기간은 `12m`·`6m` | 기간 경계(KST 날짜), 공고 수·학교 수·낙찰 회차 수, 참여 가운데·낙찰 값 가운데·하한선과 차이 가운데, 투찰 수와 하한미달 투찰 수(비율은 분자·분모로) |
+
+조건(품목·기초금액 범위)이 붙은 숫자는 요약이 아니라 회차 줄에서 `(build_id, eligibility_area_code_value_id, opened_at desc)` 인덱스 범위로
+그 자리에서 센다. 물린 build는 회차 요약처럼 3시간 뒤 회수한다.
+
+**화면에 처음 보인 시각(#911).** 줄 표지 `N분 전 들어옴`과 오늘 수집 칸은 수집이 처음 본 시각(`ingest.attempt_first_seen`, API 역할은 못 읽음)이
+아니라 그 줄이 처음 실린 build의 활성화 시각을 읽는다. 활성 전환이 `activated_at`에 계획의 `computed_at`을 적으므로 빌더가 채우기 거래
+안에서 값을 정한다.
+
+- `mart.open_auction_snapshot.first_visible_at`: 앞 활성 스냅샷 build에 있던 공고는 그 값을 잇고, 없던 공고만 이 build의 활성화 시각을 받는다.
+- `mart.org_round_summary.result_visible_at`: 앞 활성 회차 요약 build에 명단 없이 있던 회차에 명단(`list_count`)이 생긴 때 그 build의 활성화
+  시각을 받고, 이미 명단이 있던 회차는 값을 잇는다. 명단이 없으면 null이다.
+- 둘 다 null은 "모름"이다. 앞 활성 build가 없는 첫 build, 열이 생기기 전부터 있던 줄, 앞 build에 없다가 명단을 들고 처음 나타난 회차(백필·재처리로
+  들어온 지난 회차)가 그렇다 — 지금 시각으로 메우면 이미 있던 줄 수천 건이 방금 들어온 것으로 보인다(AGENTS 3). 활성 build 안에서 최근 줄부터
+  읽는 인덱스 `(build_id, *_visible_at desc)`가 각각 있다.
+
+`ingest.run`에는 수집 표지가 갈래마다 마지막으로 끝난 회차를 찾는 인덱스 `ingest_run_mode_status_ended_idx (mode, status, ended_at desc)`가 있다.
 
 `mart.open_auction_snapshot`은 목록 관측만으로 만들어지지 않는다. 목록에는 마감·기초금액·참여 수만
 있고 하한율·품목·지역·기관 이름·제목·공고번호가 없어서, 빌더가 같은 `auction_attempt`의 **최신

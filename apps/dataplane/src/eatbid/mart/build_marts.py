@@ -22,8 +22,14 @@ OPEN_AUCTION_RUN_MODES: frozenset[str] = frozenset({"poll-open", "daily-reconcil
 
 # 과거 기록 mart다. core 전량을 다시 읽어 수십만~백만 행을 새 build로 쓰므로 발행마다 만들지 않고
 # `eatbid-history-marts` 예약이 정해진 시각에 한 번 만든다(ADR 0060). 발행 DAG는 스냅샷만 만든다.
+# 표와 이름은 있지만 빌더가 아직 없는 mart다. 과거 기록 예약에 넣으면 회차마다 `mart has no builder`로 끊겨 같은
+# 예약의 다른 mart까지 멈춘다. 빌더를 더하는 변경(참가제한지역 mart는 #922)이 여기서 이름을 뺀다.
+BUILDER_PENDING_MARTS: tuple[MartName, ...] = ("eligibility_round",)
+
 HISTORY_MARTS: tuple[MartName, ...] = tuple(
-    name for name in MART_NAMES if name not in OPEN_AUCTION_MARTS
+    name
+    for name in MART_NAMES
+    if name not in OPEN_AUCTION_MARTS and name not in BUILDER_PENDING_MARTS
 )
 
 
