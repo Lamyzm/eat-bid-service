@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import json
+import re
 from argparse import Namespace
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -12,6 +14,7 @@ from pydantic import SecretStr
 
 from eatbid.cache_revalidation import (
     REVALIDATE_PATH,
+    WEB_CACHED_MARTS,
     WebCacheTarget,
     all_auctions_scope,
     mart_scope,
@@ -64,6 +67,23 @@ def test_mart_범위는_활성화한_mart_이름만_싣는다() -> None:
     }
     # 다시 만든 mart가 없으면 보낼 범위도 없다. 빈 요청은 계약이 400으로 막는다.
     assert mart_scope(()) == {}
+
+
+def test_web_캐시가_없는_참가제한지역_mart는_무효화_범위에서_빠진다() -> None:
+    # 이름을 실으면 web 계약이 요청 전체를 거절해 함께 만든 회차 요약의 캐시까지 남는다.
+    assert mart_scope(("org_round_summary", "eligibility_round")) == {
+        "marts": ["org_round_summary"]
+    }
+    assert mart_scope(("eligibility_round",)) == {}
+
+
+def test_web_캐시_mart_셋은_계약의_mart_이름_셋과_같다() -> None:
+    contract = (
+        Path(__file__).parents[4] / "packages" / "contracts" / "src" / "values" / "cache-tag.ts"
+    ).read_text(encoding="utf-8")
+    match = re.search(r"martNameSchema = z\.enum\(\[(.*?)\]\)", contract, re.DOTALL)
+    assert match is not None, "martNameSchema를 찾지 못했다"
+    assert set(re.findall(r'"([a-z_]+)"', match.group(1))) == WEB_CACHED_MARTS
 
 
 def test_무효화는_Bearer_토큰과_함께_내부_URL로_POST한다() -> None:

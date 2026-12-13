@@ -53,8 +53,9 @@ from eatbid.mart.build_marts import (
     build_marts,
     resolve_marts,
 )
+from eatbid.mart.eligibility_round import fill_eligibility_round
 from eatbid.mart.history_schedule import history_marts_to_build, read_history_schedule
-from eatbid.mart.models import MartBuildPlan, MartName
+from eatbid.mart.models import MartBuildPlan, MartName, region_scheme_for
 from eatbid.mart.open_auction_snapshot import open_auction_snapshot_filler
 from eatbid.mart.org_round_summary import fill_org_round_summary
 from eatbid.mart.postgres_repository import PsycopgMartBuildRepository
@@ -1018,7 +1019,7 @@ replay_candidate_parameters(args.as_of),
                 calc_version=args.calc_version,
                 builder_version=args.build_sha,
                 parser_version=args.parser_version,
-                region_scheme=args.region_scheme,
+                region_scheme=region_scheme_for(mart_name, args.region_scheme),
                 as_of=args.as_of,
                 started_at=args.built_at,
                 computed_at=args.built_at,
@@ -1360,6 +1361,7 @@ def build_application(config: ApplicationSettings) -> Application:
                 "org_round_summary": fill_org_round_summary,
                 "win_rate_distribution_monthly": fill_win_rate_distribution,
                 "open_auction_snapshot": open_auction_snapshot_filler(store),
+                "eligibility_round": fill_eligibility_round,
             },
         ),
         reference_http_client=reference_client,

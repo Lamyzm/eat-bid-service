@@ -8,6 +8,7 @@ from uuid import UUID
 from eatbid.composition import Application
 from eatbid.ingest.postgres_first_seen import PsycopgFirstSeenRecorder
 from eatbid.ingest.postgres_release_repository import PsycopgSourceReleaseRepository
+from eatbid.mart.eligibility_round import fill_eligibility_round
 from eatbid.mart.models import DEFAULT_REGION_SCHEME
 from eatbid.mart.open_auction_snapshot import open_auction_snapshot_filler
 from eatbid.mart.org_round_summary import fill_org_round_summary
@@ -137,6 +138,7 @@ def _mart_repository(
             "org_round_summary": fill_org_round_summary,
             "win_rate_distribution_monthly": fill_win_rate_distribution,
             "open_auction_snapshot": open_auction_snapshot_filler(services.store),
+            "eligibility_round": fill_eligibility_round,
         },
     )
 
@@ -382,5 +384,6 @@ def test_backfill_발행의_build_marts는_열린_공고_스냅샷_build를_만�
     assert {result.mart_name for result in results} == {
         "org_round_summary",
         "win_rate_distribution_monthly",
+        "eligibility_round",
     }
     assert _스냅샷_build_수(pipeline_services, identity["publication_id"]) == 0

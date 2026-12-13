@@ -47,9 +47,18 @@ def all_auctions_scope() -> dict[str, object]:
     return {"allAuctions": True}
 
 
+# web 읽기 캐시가 태그로 붙는 mart다. `packages/contracts`의 `martNameSchema`와 같은 셋이어야 한다. 그 밖의 mart(참가제한지역
+# mart)는 web이 `use cache` 없이 읽어(ADR 0121 결정 6) 지울 캐시가 없고, 이름을 실으면 web 계약이 요청 전체를 400으로 거절해 함께
+# 다시 만든 회차 요약의 캐시까지 지워지지 않는다.
+WEB_CACHED_MARTS: frozenset[str] = frozenset(
+    {"org_round_summary", "win_rate_distribution_monthly", "open_auction_snapshot"}
+)
+
+
 def mart_scope(mart_names: Sequence[str]) -> dict[str, object]:
-    """다시 만든 mart가 없으면 보낼 범위도 없다. 빈 요청은 web 계약이 400으로 막는다."""
-    return {"marts": list(mart_names)} if mart_names else {}
+    """다시 만든 mart 가운데 web 캐시가 있는 것만 싣는다. 없으면 보낼 범위도 없다 — 빈 요청은 web 계약이 400으로 막는다."""
+    cached = [name for name in mart_names if name in WEB_CACHED_MARTS]
+    return {"marts": cached} if cached else {}
 
 
 def _log_failure(url: str, *, reason: str, status: int | None = None) -> None:

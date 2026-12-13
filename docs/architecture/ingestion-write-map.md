@@ -92,6 +92,8 @@ CLI 명령 하나가 Argo `WorkflowTemplate`의 task 하나다([runtime-and-depl
 | build-marts, build-history-marts | `mart/build_coverage.py` | `mart.build_coverage` |
 | build-marts, build-history-marts | `mart/build_exclusion.py` | `mart.build_exclusion_month`, `mart.build_stale_auction` (발행 제외 원장 전체에서 파생한 달별 제외 수와 최신 관측 미반영 공고, EAT-295, ADR 0061) |
 | build-marts, build-history-marts | `mart/org_round_summary.py` | `mart.org_round_summary`, `mart.org_round_summary_item` |
+| build-marts, build-history-marts | `mart/eligibility_round.py` | `mart.eligibility_round` (참가제한지역 회차 줄, ADR 0121 결정 1) |
+| build-marts, build-history-marts | `mart/eligibility_round_summary.py` | `mart.eligibility_area_period_summary` (같은 build의 회차 줄을 고정 기간으로 미리 센 값) |
 | build-marts, build-history-marts | `mart/item_bridge.py` | `mart.build_vocabulary_gap` (스냅샷·회차 요약 빌더가 넘긴 다리표 insert를 실행하고 어휘 밖 조각을 센다, EAT-256) |
 | build-marts, build-history-marts | `mart/win_rate_distribution.py` | `mart.win_rate_distribution_monthly` |
 | build-marts | `mart/open_auction_snapshot.py` | `mart.open_auction_snapshot`, `mart.open_auction_snapshot_item`, `core.auction_attempt` |

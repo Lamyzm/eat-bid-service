@@ -33,6 +33,9 @@ ALLOWED_OUTSIDE_TRANSACTION: dict[str, str] = {
     "mart/org_round_summary.py::fill_org_round_summary": (
         "mart 빌더다. 호출자(fill_build)가 트랜잭션을 열고 빌더는 받은 연결로 커서만 연다(ADR 0059 결정 1)"
     ),
+    "mart/eligibility_round.py::fill_eligibility_round": (
+        "mart 빌더다. 호출자(fill_build)가 트랜잭션을 열고 빌더는 받은 연결로 커서만 연다(ADR 0059 결정 1)"
+    ),
     "mart/win_rate_distribution.py::fill_win_rate_distribution": (
         "mart 빌더다. 호출자(fill_build)가 트랜잭션을 열고 빌더는 받은 연결로 커서만 연다(ADR 0059 결정 1)"
     ),
