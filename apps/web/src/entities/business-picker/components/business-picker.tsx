@@ -42,7 +42,6 @@ export function BusinessPicker({ options, value, onChange, trailing }: BusinessP
       </PopoverTrigger>
       <PopoverContent
         variant='kit'
-        aria-label='사업장'
         // 사업장 목록은 부품판 `.plist`대로 최대 320에서 스크롤한다(조건 판 420보다 짧다 — 고르기 칸 바로 아래에 붙는 목록이라).
         className='max-h-[min(320px,var(--available-height))] w-(--anchor-width) p-1.5'
       >

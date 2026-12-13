@@ -75,11 +75,15 @@ function TableBody({ className, ...props }: React.ComponentProps<'tbody'>) {
 }
 
 function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
+  const kit = React.use(DensityContext) === 'kit';
   return (
     <SectionContext value='foot'>
       <tfoot
         data-slot='table-footer'
-        className={cn('border-t bg-muted/50 font-medium [&>tr]:last:border-b-0', className)}
+        className={cn(
+          kit ? 'border-t border-line' : 'border-t bg-muted/50 font-medium [&>tr]:last:border-b-0',
+          className
+        )}
         {...props}
       />
     </SectionContext>

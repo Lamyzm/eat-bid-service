@@ -55,14 +55,14 @@ describe('조건 판(condition-panel)', () => {
     expect(screen.getByRole('group', { name: '기간' })).toBeTruthy();
   });
 
-  test('한 줄 목록은 판 아래에 "숫자는 바꾸면 남는 건수"를 붙인다', async () => {
+  test('한 줄 목록은 판 아래에 "숫자는 고르면 나오는 공고 수"를 붙인다', async () => {
     const screen = await openPanel([]);
-    expect(screen.getByText('지금 조건 공고 41건 · 숫자는 바꾸면 남는 건수')).toBeTruthy();
+    expect(screen.getByText('지금 조건 공고 41건 · 숫자는 고르면 나오는 공고 수')).toBeTruthy();
   });
 
-  test('세 칸 묶음은 판 아래에 "숫자는 그 칸에 걸리는 공고"를 붙인다', async () => {
+  test('세 칸 묶음은 판 아래에 "숫자는 조건마다 해당하는 공고 수"를 붙인다', async () => {
     const screen = await openPanel([], 'columns');
-    expect(screen.getByText('지금 조건 공고 41건 · 숫자는 그 칸에 걸리는 공고')).toBeTruthy();
+    expect(screen.getByText('지금 조건 공고 41건 · 숫자는 조건마다 해당하는 공고 수')).toBeTruthy();
   });
 
   test('누르면 0건이 되는 칸만 막고, 0건이어도 목록이 줄지 않는 칸은 막지 않는다', async () => {

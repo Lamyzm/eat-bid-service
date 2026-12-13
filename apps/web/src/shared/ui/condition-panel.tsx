@@ -34,8 +34,8 @@ export interface ConditionChange {
  * - `columns`: 세 칸 묶음(묶음 안 여럿 OR, 묶음 사이 AND) — 숫자 = 다른 묶음 조건 아래 그 칸에 걸리는 공고 수.
  */
 const MEANING = {
-  list: '숫자는 바꾸면 남는 건수',
-  columns: '숫자는 그 칸에 걸리는 공고'
+  list: '숫자는 고르면 나오는 공고 수',
+  columns: '숫자는 조건마다 해당하는 공고 수'
 } as const;
 
 interface ConditionPanelProps {
