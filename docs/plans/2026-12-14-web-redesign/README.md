@@ -1,6 +1,6 @@
 # 웹 화면 재설계 — 구현 전 화면별 설계 (2026-12-14)
 
-- 상태: 초안, 사장님 확인 대기. 작업 범위·상태의 원천은 GitHub issue다(ADR 0073). 이 문서는 실행 당시 계획 기록이며 결정의 권위는 아니다 —
+- 상태: 사장님 확인(12-14), 구현 조각은 issue #911~#939로 확정. 작업 범위·상태의 원천은 GitHub issue다(ADR 0073). 이 문서는 실행 당시 계획 기록이며 결정의 권위는 아니다 —
   결정은 §7.1의 ADR·PDR이 소유한다(docs/README §2 "구현 계획").
 - 입력: 확정 와이어(https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg), R3·W3(https://claude.ai/artifact/EZdfKvKNr4ZpnwS6DrXzCg),
   부품판(https://claude.ai/artifact/A1ip7YhPKZFTanU5ZJVnJV), 폭 조사(https://claude.ai/artifact/XDZuufvWNf5uegEZLFwPjK#width),
@@ -18,7 +18,7 @@
 | 4 | [04-results.md](04-results.md) | 결과 `내 공고 \| 내 지역 다른 공고` |
 | 5 | [05-analysis.md](05-analysis.md) | 심화 분석 `내 지역 \| 전국 \| 오늘 수집`, 지역 상세 |
 | 6 | [06-details.md](06-details.md) | 공고 상세(개찰 전·뒤), 학교 상세, 업체 상세, 머리 검색·업체 찾기 |
-| 7 | [07-slices-and-docs.md](07-slices-and-docs.md) | 바뀔 ADR·문서, 구현 조각 전체와 순서(잠정 — 핵심 화면 디자인 뒤 확정), 이번 묶음 범위 |
+| 7 | [07-slices-and-docs.md](07-slices-and-docs.md) | 바뀔 ADR·문서, 구현 조각 전체와 순서, 이번 묶음 범위, 확정 조각 issue(#911~#939) |
 | 8 | [08-theme-kit.md](08-theme-kit.md) | 최종 부품판 → web 테마·shadcn(첫 조각 T0), 대비 충돌, 조건 판 숫자 뜻, 부품판 검사 옮기기 |
 
 ## 지금 코드에서 알게 된 것 (설계를 바꾼 사실)

@@ -95,3 +95,16 @@
 | M4 업체 회차 mart | ADR 0099를 Accepted로(문서 조각) + `firm_round_entry` + 채움 | `packages/db/src/schema/mart/firm-round*.ts`, `apps/dataplane/src/eatbid/mart/firm_round*.py` | ADR 0099 승인, M0 뒤 마이그레이션 lane | M1과 병렬(dataplane 파일 안 겹침) | pytest, 이름 바뀐 업체 |
 | F1 업체 계약·서버 | profile·bids·search·searchFirms·quota | `packages/contracts/src/api/v1/{firms,search}*`, `apps/server/src/modules/procurement/**/firm-*`, `packages/db/src/schema/app/firm-search-usage.ts` | M4 | 계약 lane | 429 quota, 같은 이름 묶음 순서 |
 | F2 업체 상세·찾기·머리 검색 화면 | `/firms`, `/firms/[id]`, 머리 검색 칸 | `apps/web/src/app/(workspace)/firms/**`, `shell/layout/top-bar*`·`command-palette/**` | F1, S1, N1(머리 파일 차례) | — | e2e 검색 2자·5곳·모두 보기, 플래그 꺼짐이면 링크 없음 |
+
+## 6.6 공고 상세 값 자리 그림 — 이름표가 겹칠 때 (D2가 지킴, 총괄 12-14)
+
+값을 받는 사업장이 여럿이면 그림 위 이름표(`낙찰 값`·사업장마다 `내 값`·`eatbid 값`)가 겹친다. 핵심 화면 시안은 이름표 줄(lane)을 늘려 피했지만
+업체 이름이 길고 10곳이 넘으면 줄이 끝없이 쌓인다. 그래서 정한다:
+
+1. **이름표 줄은 둘까지.** 값 순으로 놓고 앞 이름표와 10px 안으로 붙으면 다음 줄로, 둘째 줄도 차면 2단계로 간다.
+2. **줄인다.** 긴 꼴 `{사업장 이름} 내 값 90.111%` → 짧은 꼴 `{사업장 이름 앞 8자…} 90.111%`(400 폭은 처음부터 짧은 꼴). 줄인 이름은 `title`·숨은 글로 전체를 읽는다.
+3. **옆 목록으로 넘긴다.** 짧은 꼴로도 두 줄에 안 들어가면 `낙찰 값` 이름표만 그림에 남기고, 내 사업장 점에는 번호 표지(13px 숫자, 원 없음)만 단다.
+   이름과 값은 옆 `내 결과` 목록이 같은 번호로 싣는다. 점에 hover·초점이면 목록 줄이, 목록 줄에 hover·초점이면 점이 함께 강조된다.
+4. 배치는 그리기와 떨어진 순수 함수(`layoutDotLabels(marks, width, measureText)`)다. 같은 입력이면 같은 배치이고 화면 폭이 바뀔 때만 다시 계산한다(흔들림 0).
+
+인수: 긴 실명 10곳 fixture(E1 소유)로 1366·1920·3840·400에서 이름표 상자 겹침 0, 줄 둘 이하, 모든 내 사업장 점이 이름표나 목록 번호 둘 중 하나를 가짐(bun 표시 모델 시험 + e2e 스크린샷).

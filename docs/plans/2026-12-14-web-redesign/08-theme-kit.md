@@ -1,7 +1,7 @@
 # 8. 테마와 부품 — 최종 부품판(K1+K2)을 web 테마·shadcn에 넣기
 
 [목차로](README.md) · 원천: 최종 치수표 `kit/final/measure.md`·`kit/final/kit.css`(디자인 세션 공유 노트, 12-14), 부품판 게시본
-https://claude.ai/artifact/Q7SA2xfdaGSgvxAjdikZ2k, 시험판 `n2.html`(공고 상세)·`w2.html`(넣을 공고)·`l3.html`(오늘 수집), 결정 `kit/06-decision.md`·`07-review.md`.
+https://claude.ai/artifact/Q7SA2xfdaGSgvxAjdikZ2k, **T0 값의 원천은 핵심 화면 아홉의 사본 `core9/kit.css`**(원본에 대비 고침·지도 파랑을 더한 것, 사장님 12-14 확인), 시험판 `n2.html`(공고 상세)·`w2.html`(넣을 공고)·`l3.html`(오늘 수집), 결정 `kit/06-decision.md`·`07-review.md`.
 
 나머지 화면은 HTML 시안을 새로 그리지 않는다. **구조는 와이어·고해상도 시안에서, 겉모양은 모두 이 부품판에서** 가져온다. 옛 고해상도의 색·칩·글 양은 따르지 않는다.
 그래서 테마 토큰이 구현 조각의 **첫 칸(T0)**이다 — 화면 조각은 모두 T0 뒤다.
@@ -22,13 +22,15 @@ https://claude.ai/artifact/Q7SA2xfdaGSgvxAjdikZ2k, 시험판 `n2.html`(공고 �
 |---|---|---|---|---|
 | `--ink`·`--ink2`·`--ink3` | #191f28·#4e5968·#66717d | `--eb-ink-1/2/3`(같은 값) | `text-ink-1/2/3` | 있음 |
 | `--ink4` | #8b95a1 | 새 `--eb-ink-4` | `fill-ink-4`·`stroke-ink-4`만 | **글자 금지**(대비 2.9). `text-ink-4`를 만들지 않는다 |
-| `--ink5` · 지도 단계 다섯 | #b0b8c1 · #f2f4f6~#8b95a1 | 새 `--eb-map-0..4` | `fill-map-0..4` | 회색 밝기 순. 지도는 누르지 않아 파랑 없음 |
+| `--ink5` | #b0b8c1 | 새 `--eb-ink-5` | `fill-ink-5`만 | 글자 금지 |
+| `--map1..5` (core9) | #cfe2fd·#94c0f8·#5a9bf2·#2a74e6·#1450b8 | 새 `--eb-map-1..5` | `fill-map-1..5` | 파랑 한 색 밝기 순(사장님 12-14 "지도는 파란색으로"). 0건·표본 없음은 `fill-press`. 원본의 회색 단계는 버림 |
 | `--line`·`--press`·`--bg`·`--panel` | #e5e8eb·#f2f4f6·#f9fafb·#fff | `--eb-line`·`--eb-press`·`--eb-surface`·`--eb-panel` | 있음 | |
 | `--line2` | #d1d6db | 새 `--eb-line-2` | `bg-line-2`·`stroke-line-2` | 막대·그림 기준선 |
 | `--brand`·`--brand-t`·`--brand-w` | #1f6fe5·#1b64da·#e8f3ff | `--eb-brand`·`-strong`·`-weak` | 있음 | eatbid 값과 누르는 것만 |
 | `--brand-w2` | #d6e8ff | 새 `--eb-brand-weak-2` | `bg-brand-weak-2` | 걸린 칩 hover |
-| `--danger`·`--danger-w` | #de2b39·#fdeced | `--eb-danger`·`-weak` | `text-danger` | **충돌 — §8.3** |
-| `--soon` | #b25e09 | `--eb-caution` | `text-caution` | **충돌 — §8.3** |
+| `--danger-t` (core9) | #c8202d | `--eb-danger`(같은 값) | `text-danger` | 빨강 글자·표지 글 |
+| `--danger`·`--danger-w` | #de2b39·#fdeced | 새 `--eb-danger-mark`·`--eb-danger-weak` | `fill-/stroke-danger-mark`, `bg-danger-weak` | #de2b39는 그림 선·줄 앞 모양·늦음 점만(§8.3) |
+| `--soon` (core9) | #8a5300 | `--eb-caution`(같은 값) | `text-caution` | 30분 안 남은 시간. 원본 #b25e09는 버림(§8.3) |
 
 **글자** — kit 단계는 13·14·17·24·32(12 이하·16 금지). 지금 테마는 14·17·24·32이고 `text-body`가 17이다.
 
@@ -72,9 +74,9 @@ https://claude.ai/artifact/Q7SA2xfdaGSgvxAjdikZ2k, 시험판 `n2.html`(공고 �
 | kit `--soon` #b25e09 | 4.67 | **4.47** | **4.23** | — |
 | 지금 `--eb-caution` #8a5300 | 6.33 | 6.06 | 5.74 | — |
 
-- 추천: **글자는 지금 값(#c8202d·#8a5300)을 쓴다.** 하한미달 글이 hover 줄(`--press`) 위에 오고 `수집 늦음`은 옅은 빨강 바탕 위라 kit 값은 실제 자리에서 미달이다.
+- **정함(core9가 같은 값으로 고쳐 사장님 확인): 글자는 지금 값(#c8202d·#8a5300)을 쓴다.** 하한미달 글이 hover 줄(`--press`) 위에 오고 `수집 늦음`은 옅은 빨강 바탕 위라 kit 값은 실제 자리에서 미달이다.
   kit의 #de2b39는 그림 선·줄 앞 모양(비글자, 3:1 기준)에만 `--eb-danger-mark`로 둔다. 뜻(하한미달·위험 둘만, 호박은 남은 시간 30분)은 kit 그대로.
-- 디자인 세션에 보낼 것: 이 두 값이 부품판 스크린샷의 색과 조금 달라진다는 것. 사장님께 물을 일은 아니다(접근성 규칙이 이미 정함).
+- 원본 `kit/final`의 고침은 `screen-system.md` §9.3 부품판 문단이 소유한다(이 PR). 원본 파일은 공유 노트라 고치지 않고, T0은 `core9/kit.css`만 본다.
 
 ## 8.4 shadcn 부품에 넣는 법
 
@@ -100,7 +102,7 @@ shadcn 부품은 저장소의 사본(`apps/web/src/shared/ui/*`, base-nova)이�
 
 | 조각 | 내용 | owned path | 앞 | 병렬 | 시험 |
 |---|---|---|---|---|---|
-| **T0 테마 토큰** (첫 조각) | §8.2 대응표 전부를 `eatbid.css`에(밝게·어둡게), §8.3 대비 결정, `next/font` CLS, `number-format` 갈래 | `apps/web/src/styles/themes/eatbid.css`, `apps/web/src/styles/tokens/**`, `apps/web/src/app/layout.tsx`(글꼴 옵션만), `apps/web/src/shared/lib/number-format*`, `apps/web/src/shell/theme/text-contrast.test.ts` | P4(T1 글자 규칙·토큰표 문서) | 서버·데이터 조각과 병렬 | 대비 시험(새 색 모두·두 테마), 토큰 검사(`lint:web-boundaries`), 글꼴 CLS 0 |
+| **T0 테마 토큰** (첫 조각) | `core9/kit.css` 값으로 §8.2 대응표 전부를 `eatbid.css`에(밝게·어둡게), §8.3 대비 결정, `next/font` CLS, `number-format` 갈래 | `apps/web/src/styles/themes/eatbid.css`, `apps/web/src/styles/tokens/**`, `apps/web/src/app/layout.tsx`(글꼴 옵션만), `apps/web/src/shared/lib/number-format*`, `apps/web/src/shell/theme/text-contrast.test.ts` | P4(T1 글자 규칙·토큰표 문서) | 서버·데이터 조각과 병렬 | 대비 시험(새 색 모두·두 테마), 토큰 검사(`lint:web-boundaries`), 글꼴 CLS 0 |
 | K0 공용 부품 | §8.4 표의 shadcn 갈래, `condition-panel`, `row-mark`, `business-picker` 올림 | `apps/web/src/shared/ui/{table,data-table,button,badge,popover,tooltip,hover-card,condition-panel}*`, `apps/web/src/entities/{row-mark,business-picker}/**` | T0 | S2·S3와 병렬 | 부품 단위, 부품 화면 4폭 스크린샷(§8.7 검사) |
 
 - S1(껍데기·폭)도 `eatbid.css`의 `--container-*`를 만지므로 T0 뒤로 간다(§7.3 lane).
@@ -117,7 +119,7 @@ kit 리뷰 판정(`07-review.md`)이 정했다 — **판의 꼴이 숫자 뜻을
 - 서버 계약도 둘로 갈린다: 넣을 공고 `getMyBidBoardFacets`는 축마다 "그 축만 뺀 나머지 조건"으로 센다(§3.2, 지금 설계 그대로). 공고·지역·학교의
   조건 건수는 "이 칸 하나를 뒤집었을 때 남는 수"라 응답 줄마다 `ifToggled` 건수를 싣는다(§5.6 `getAreaSummary.facets`, §6.1). 화면이 두 숫자를 서로 바꿔 계산하지 않는다.
 - 막는 규칙은 하나: **누르면 목록이 0건이 되는 칸만 막는다**(`disabled` + 글·건수 `text-ink-3`). 0건이어도 눌러서 목록이 줄지 않는 칸(넣을 공고의 공고 없는 사업장)은 막지 않는다.
-- 이 차이는 사장님 확인 전이다(인계 "열린 결정"). 미답이면 이대로 간다(메모 "미답은 추천대로").
+- 이 차이는 PDR-0032 결정 13으로 정했고 핵심 화면 아홉(12-14 사장님 확인)이 그대로 그렸다.
 
 ## 8.7 부품판 기계 검사(`kit/check-kit.mjs`)를 시험으로 옮길지
 
