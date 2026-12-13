@@ -107,14 +107,27 @@ describe("수집 표지 reader·판정(PostgreSQL)", () => {
       const leftovers = await status();
       expect(leftovers.notices).toMatchObject({ state: "fresh", runningSince: null });
 
-      // replay·backfill·재대조는 갈래에 들지 않는다: 돌아도 수집 중이 아니고, 발행해도 마지막 수집이 아니다.
+      // 뺀 mode(daily-reconcile·watch·replay·backfill)는 어느 갈래 판정에도 들지 않는다(#949 전까지 대응표 `INTAKE_LANE_MODES`).
+      // 모드마다 방금 발행한 회차와 지금 도는 회차를 둘 다 두어도 갈래는 마지막 수집도 도는 회차도 보지 않는다.
+      // watch는 수집 기준 행이 없어도, 있어도 빠져야 하므로 기준 행을 일부러 더한다.
       await reset();
-      await run(owner, { mode: "replay", workflow: "r-1", startedAt: minutesBefore(10), status: "running" });
-      await run(owner, { mode: "backfill", workflow: "b-1", startedAt: minutesBefore(20), endedAt: minutesBefore(1), status: "published" });
-      await run(owner, { mode: "daily-reconcile", workflow: "d-1", startedAt: minutesBefore(200), status: "running" });
-      const reprocessing = await status();
-      expect(reprocessing.notices).toEqual({ state: "late", lastPublishedAt: null, runningSince: null });
-      expect(reprocessing.results).toEqual({ state: "late", lastPublishedAt: null, runningSince: null });
+      await owner`
+        insert into ingest.collection_source
+          (source, mode, expected_interval_minutes, min_items, judge_weekdays_only, judge_start_hour, judge_end_hour, rule_version, evidence)
+        values ('eat', 'watch', 2, 0, false, null, null, 'test', '시험용 감시 줄 기준 행')`;
+      for (const mode of ["daily-reconcile", "watch", "replay", "backfill"]) {
+        await run(owner, { mode, workflow: `${mode}-done`, startedAt: minutesBefore(20), endedAt: minutesBefore(1), status: "published" });
+        await run(owner, { mode, workflow: `${mode}-now`, startedAt: minutesBefore(5), status: "running" });
+      }
+      const excluded = await status();
+      expect(excluded.notices).toEqual({ state: "late", lastPublishedAt: null, runningSince: null });
+      expect(excluded.results).toEqual({ state: "late", lastPublishedAt: null, runningSince: null });
+      // 갈래에 든 모드가 하나 돌기 시작하면 그 갈래만 바뀐다 — 위 결과가 "아무것도 못 읽음"이 아니었다는 대조다.
+      await run(owner, { mode: "poll-results", workflow: "p-0", startedAt: minutesBefore(3), status: "running" });
+      const control = await status();
+      expect(control.results.state).toBe("collecting");
+      expect(control.notices.state).toBe("late");
+      await owner`delete from ingest.collection_source where mode = 'watch'`;
 
       // 한 workflow 여러 run: 같은 예약 실행이 남긴 발행 run과 끝 기록 없는 짝 행(#391)은 끝난 회차 하나다.
       await reset();

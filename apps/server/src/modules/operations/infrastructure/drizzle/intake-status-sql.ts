@@ -1,11 +1,6 @@
 /** @module 책임: 수집 표지가 `ingest.collection_source`·`ingest.run`·`mart.build`를 읽는 SQL과 갈래 ↔ 수집 모드 대응을 소유한다(ADR 0121 결정 4·5). */
 
 /*
- * 갈래 대응. 새 공고는 `poll-open`, 개찰 결과는 `poll-results`와 `poll-open`이다 — 오후 개찰은 `poll-open`이 맡는다(poll-results 예약은
- * 평일 09~12시뿐, infra/base/workflows). `replay`·`backfill`은 재처리라 돌 때 `수집 중`으로 보이면 안 되고, `daily-reconcile`은 한 회차가
- * 수 시간이라(2026-09 최대 406분) 넣으면 매일 아침 `수집 늦음`이 된다. `watch`는 화면 줄을 만들지 않는다. 그래서 대응에 넣은 모드만 읽는다.
- * 이 대응은 `ingest.collection_source`에 갈래 열이 생기면 그 열로 옮긴다(L1 후속) — 그 전까지 서버에서 모드 이름을 적는 곳은 여기 하나다.
- *
  * 회차는 workflow 하나 = 회차 하나다. 한 예약 실행이 run 둘을 남기는 일이 있어(#391) `workflow_name`으로 묶는다. 이름 없는 끝 기록 없는
  * run은 `workflow_name`이 생기기 전의 잔여(운영 수백 행)나 손으로 띄운 replay라 도는 회차로 보지 않는다(운영자 관제와 같은 구분).
  *
@@ -17,6 +12,7 @@ import type { Temporal } from "@eatbid/domain";
 import { sql, type SQL } from "drizzle-orm";
 
 import { UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
+import type { IntakeLane } from "../../application/intake-status-reader";
 
 function instant(value: Temporal.Instant): SQL {
   return sql`${value.toString()}::timestamptz`;
@@ -27,6 +23,26 @@ function utc(column: SQL): SQL {
 }
 
 /**
+ * 갈래 ↔ 수집 모드 대응표다. **임시 자리다**: 설계(02 §2.3)는 이 대응을 `ingest.collection_source`가 소유하라고 했지만 그 표에 갈래 열이
+ * 없고, 열을 더하는 일은 마이그레이션 lane이라 L1에서 하지 않았다. 열이 생기면(#949) 이 상수를 지우고 그 열을 읽는다 — 그 전까지 서버에서
+ * 수집 모드 이름을 적는 곳은 여기 하나다.
+ *
+ * 새 공고는 `poll-open`, 개찰 결과는 `poll-results`와 `poll-open`이다 — 오후 개찰은 `poll-open`이 맡는다(poll-results 예약은 평일 09~12시뿐,
+ * infra/base/workflows). 표에 없는 모드는 어느 갈래에도 들지 않는다: `replay`·`backfill`은 재처리라 돌 때 `수집 중`으로 보이면 안 되고,
+ * `daily-reconcile`은 한 회차가 수 시간이라(2026-09 최대 406분) 넣으면 매일 아침 `수집 늦음`이 되며, `watch`는 화면 줄을 만들지 않는다.
+ */
+export const INTAKE_LANE_MODES = [
+  { lane: "notices", source: "eat", mode: "poll-open" },
+  { lane: "results", source: "eat", mode: "poll-results" },
+  { lane: "results", source: "eat", mode: "poll-open" },
+] as const satisfies readonly { readonly lane: IntakeLane; readonly source: string; readonly mode: string }[];
+
+const laneModeValues = sql.join(
+  INTAKE_LANE_MODES.map((entry) => sql`(${entry.lane}::text, ${entry.source}::text, ${entry.mode}::text)`),
+  sql`, `,
+);
+
+/**
  * 같은 모드에서 가장 늦게 끝난 발행·실패 run보다 늦게 시작한, 이름 있는 끝 기록 없는 회차만 도는 회차다. 그보다 먼저 시작한 끝 기록
  * 없는 회차는 뒤 회차가 이미 끝났으니 죽은 잔여다(concurrencyPolicy Forbid라 한 모드의 예약 회차는 겹치지 않는다). 같은 workflow에 끝난
  * run이 있으면(#391의 짝 행) 그 회차는 끝난 것이다.
@@ -34,9 +50,7 @@ function utc(column: SQL): SQL {
 export function intakeStatusQuery(asOf: Temporal.Instant): SQL {
   const now = instant(asOf);
   return sql`
-    with lane_mode(lane, source, mode) as (
-      values ('notices', 'eat', 'poll-open'), ('results', 'eat', 'poll-results'), ('results', 'eat', 'poll-open')
-    ),
+    with lane_mode(lane, source, mode) as (values ${laneModeValues}),
     src as (
       select lm.lane, s.mode, s.judge_weekdays_only, s.judge_start_hour, s.judge_end_hour
         from lane_mode lm
