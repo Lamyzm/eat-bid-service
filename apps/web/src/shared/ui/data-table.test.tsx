@@ -119,3 +119,18 @@ describe('공용 표 틀(TanStack Table)', () => {
     expect(firstColumn(table)).toEqual(['나래초', '가람중', '다솜고']);
   });
 });
+
+describe('부품판 표 밀도(#913)', () => {
+  function KitTable() {
+    const table = useDataTable({ data: rows, columns, getCoreRowModel: getCoreRowModel() });
+    return <DataTable table={table} density='kit' aria-label='학교' />;
+  }
+
+  test('DataTable에 density="kit"을 주면 머리 36·줄 40 칸으로 그린다', () => {
+    const screen = render(<KitTable />);
+    const table = screen.getByRole('table', { name: '학교' });
+    expect(table.getAttribute('data-density')).toBe('kit');
+    expect(screen.getAllByRole('columnheader')[0]?.className).toContain('h-row-head');
+    expect(screen.getAllByRole('cell')[0]?.className).toContain('h-row');
+  });
+});
