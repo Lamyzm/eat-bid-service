@@ -168,7 +168,8 @@ export function SharedAttemptsDialog({
         </AppDialogDescription>
       </AppDialogHeader>
       <AppDialogBody>
-        <div className='max-h-[min(60vh,28rem)] overflow-y-auto overscroll-contain rounded-control border border-line'>
+        {/* 목록은 창 본문이 굴린다. 안에 높이 한도를 또 두면 스크롤이 둘이 된다. */}
+        <div className='rounded-control border border-line'>
           <AttemptsBody read={read} byArea={byArea} today={today} />
         </div>
         {read.kind === 'ready' && read.list.total > read.list.attempts.length ? (

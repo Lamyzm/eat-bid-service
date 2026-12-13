@@ -75,7 +75,34 @@ async function openSample(variant?: AppDialogVariant) {
   return { user, screen, trigger };
 }
 
+function OpenedFromOutside() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>메뉴에서 열기</Button>
+      <AppDialog variant='form' open={open} onOpenChange={setOpen}>
+        <AppDialogHeader>
+          <AppDialogTitle>운영자 메모</AppDialogTitle>
+        </AppDialogHeader>
+        <AppDialogFooter>
+          <AppDialogClose />
+        </AppDialogFooter>
+      </AppDialog>
+    </>
+  );
+}
+
 describe('공용 대화창 틀', () => {
+  test('여는 단추 없이 부르는 자리가 open을 올려도 폭으로 꼴을 고른다', async () => {
+    setViewportWidth(375);
+    const user = userEvent.setup();
+    const screen = render(<OpenedFromOutside />);
+    await user.click(screen.getByRole('button', { name: '메뉴에서 열기' }));
+
+    const dialog = await screen.findByRole('dialog', { name: '운영자 메모' });
+    expect(dialog.getAttribute('data-slot')).toBe('drawer-popup');
+  });
+
   test('폭이 400 이상이면 가운데 판으로 연다', async () => {
     setViewportWidth(1366);
     const { screen } = await openSample();

@@ -66,9 +66,9 @@ interface AppDialogProps {
   /**
    * 여는 단추다. primitive의 Trigger를 쓰지 않는다 — 꼴(Dialog·Drawer)을 여는 순간 고르므로 Trigger를 그 안에 두면 누르는 순간 단추가
    * 다른 부품으로 다시 그려져 초점을 잃는다. 단추 모양은 부르는 자리가 정하고, 열기·펼침 상태는 틀이 얹는다. 닫으면 초점은 이 단추로
-   * 돌아온다.
+   * 돌아온다. 메뉴 항목처럼 부르는 자리가 `open`을 직접 올리면 두지 않아도 된다 — 그때 초점은 열기 전 자리로 돌아간다.
    */
-  readonly trigger: React.ReactElement;
+  readonly trigger?: React.ReactElement;
   readonly children: React.ReactNode;
 }
 
@@ -81,20 +81,26 @@ const CENTER_WIDTH: Record<AppDialogVariant, string> = {
 
 export function AppDialog({ variant, open, onOpenChange, trigger, children }: AppDialogProps) {
   const [mode, setMode] = React.useState<AppDialogMode>('center');
+  const [shownOpen, setShownOpen] = React.useState(open);
+  // 닫힘→열림을 그리는 중에 알아채 꼴을 고른다. 여는 단추로 열든 부르는 자리가 open을 올리든 같은 판정을 지나고, 같은 그리기 안에서
+  // 고르므로 다른 꼴이 한 번 그려졌다 바뀌지 않는다.
+  if (open !== shownOpen) {
+    setShownOpen(open);
+    if (open) setMode(pickMode());
+  }
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const context = React.useMemo(() => ({ mode, variant }), [mode, variant]);
   // 확인 창은 바깥을 눌러도 닫히지 않는다. 되돌릴 수 없는 일 앞에서 잘못 누른 바깥이 결정을 대신하지 않게 한다. Esc는 닫는다.
   const confirm = variant === 'confirm';
   const role = confirm ? 'alertdialog' : 'dialog';
   const changeOpen = (next: boolean) => onOpenChange(next);
+  const finalFocus = trigger === undefined ? undefined : triggerRef;
   const triggerElement = useRender({
+    enabled: trigger !== undefined,
     render: trigger,
     ref: triggerRef,
     props: {
-      onClick: () => {
-        setMode(pickMode());
-        onOpenChange(true);
-      },
+      onClick: () => onOpenChange(true),
       'aria-haspopup': 'dialog',
       'aria-expanded': open
     }
@@ -113,7 +119,7 @@ export function AppDialog({ variant, open, onOpenChange, trigger, children }: Ap
         >
           <DrawerContent
             role={role}
-            finalFocus={triggerRef}
+            finalFocus={finalFocus}
             // 시트는 화면 높이의 90%까지 오른다(와이어 Modal ③). 부품 기본값(화면 − 96px)보다 위에 둔다.
             style={{ '--drawer-content-max-height': '90dvh' } as React.CSSProperties}
           >
@@ -132,7 +138,7 @@ export function AppDialog({ variant, open, onOpenChange, trigger, children }: Ap
               data-slot='app-dialog'
               data-variant={variant}
               role={role}
-              finalFocus={triggerRef}
+              finalFocus={finalFocus}
               className={cn(
                 // 높이 한도(화면 − 위아래 24px씩)와 세로 flex — 머리·바닥은 제자리, 본문만 스크롤한다(#900).
                 'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-(--spacing(12)))] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-panel bg-popover text-popover-foreground shadow-float ring-1 ring-foreground/10 outline-none',
