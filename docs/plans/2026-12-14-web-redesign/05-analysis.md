@@ -141,7 +141,7 @@ entities/area-figure/     (`가운데 +N%p`·`–` 표기, 세 탭·지역 상�
 | 지역 목록 펼침 | `Collapsible` | |
 
 - 칸 늘리기는 `@container` 질의로(§1.1). 3840 네 칸 배치: 전국 = 지도 | 지역 순위 | 달별 흐름 | 고른 지역 판(폭 조사 `#width` 안).
-- `react-leaflet`·`leaflet`은 쓰지 않는다(시군구 실제 모양·배경 지도 없음, 12-14 결정 5) → 지우는 일은 Q2 답에 따른다.
+- `react-leaflet`·`leaflet`은 쓰지 않는다(시군구 실제 모양·배경 지도 없음, 12-14 결정 5) → A3에서 의존성을 지운다(Q2 답).
 
 ## 5.8 조각
 
@@ -152,6 +152,6 @@ M1(참가제한지역 mart)은 §4.5, 표·열 정의는 M0(§7.2) 한 마이그
 | M3 시도 도형 매핑 | 도형 `CodeScheme` 등록 + 시도 17줄 `code_mapping` 시드(데이터 마이그레이션) | 시드 마이그레이션 하나(마이그레이션 lane) | M0 | M1과 병렬 | 매핑 없는 코드 빠짐, 체계 섞임 없음, 유효기간 |
 | A1 분석 계약·서버 | overview·national·summary·distribution·organizations·winners·my-record, 옛 `getBusinessAreaAnalysis` 걷기 계획 | `packages/contracts/src/api/v1/{analysis/areas,me/areas}*`, `apps/server/src/modules/procurement/**/area-*` | M1, M3 | 계약 lane(R1 뒤) | 계약 check, 통합(50건 union, 정확한 가운데값, 재현 meta), 11월 build EXPLAIN |
 | A2 오늘 수집 계약·서버 | `listTodayIntake` | `packages/contracts/src/api/v1/intake/today*`, `apps/server/src/modules/operations/**/intake-today*` | L1, M0 | 계약 lane | 회차 묶음 상위 3줄, build 전 줄 없음 |
-| A3 내 지역·전국 화면 | `/analysis`·`/analysis/national`, sido-map entity, `/floor` 지움 + redirect | `apps/web/src/app/(workspace)/analysis/(tabs)/{page,national}**`, `analysis/layout.tsx`, `entities/{sido-map,area-figure}/**`, `app/(workspace)/floor/**`(지움), `next.config.ts`(redirect 한 줄) | A1, S1~S3, K0, **R2**(`next.config.ts` 차례) | A4·A5와 병렬 | 지도 키보드(roving), 4폭 칸 수, 디자인 리뷰 |
+| A3 내 지역·전국 화면 | `/analysis`·`/analysis/national`, sido-map entity, `/floor` 지움 + redirect | `apps/web/src/app/(workspace)/analysis/(tabs)/{page,national}**`, `analysis/layout.tsx`, `entities/{sido-map,area-figure}/**`, `app/(workspace)/floor/**`(지움), `next.config.ts`(redirect 한 줄), `apps/web/package.json`(`leaflet`·`react-leaflet` 지움) | A1, S1~S3, K0, **R2**(`next.config.ts` 차례) | A4·A5와 병렬 | 지도 키보드(roving), 4폭 칸 수, 디자인 리뷰 |
 | A4 오늘 수집 화면 | `/analysis/today` | `analysis/(tabs)/today/**` | A2, L2, A3(entity) | A5와 병렬 | 회차 들어옴·맨 위로 대기·CLS 0 |
 | A5 지역 상세 화면 | `/analysis/areas/[id]` | `analysis/areas/**` | A1, A3(entity), E1(분포 그림) | A4와 병렬 | 50건 `–`, ECharts 지연 로딩, 내 칸만 client, 빈 지역(공고 0) 상태 |
