@@ -9,7 +9,7 @@
 - Superseded-by: 없음
 - Issue: #908
 - 승인: 사장님 결정 2026-12-13("한번 해봐", 지도 합침)·2026-12-14(결정 열둘 "추천안으로", 질문 일곱 "추천대로할게", 업체 실명·"전부 다 넣는다"). 총괄 세션 전달.
-- 근거 아키텍처: [ADR 0121](../../adr/0121-map-merged-and-intake-shown-by-polling.md)(Proposed)
+- 근거 아키텍처: [ADR 0121](../../adr/0121-map-merged-and-intake-shown-by-polling.md)(Accepted)
 - 닫은 제안: PDR-0031(#824, PR #842, main에 들어오지 않음) — 살아남는 결정 셋은 이 문서의 결정 8~10으로 옮겼다.
 
 ## 결정
