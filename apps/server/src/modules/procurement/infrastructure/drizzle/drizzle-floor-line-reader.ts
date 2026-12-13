@@ -17,6 +17,7 @@ import type {
 } from "../../application/floor-line-reader";
 import type { MartBuildLineage } from "../../application/mart-build-lineage";
 import { rateMilliText } from "../../application/distribution-statistics";
+import { COMPARABLE_PLANNED_TO_BASE } from "../../domain/planned-base-comparable";
 import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
 import { activeMartBuildId, ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
 import { organizationLabelSql } from "./organization-label-sql";
@@ -41,7 +42,10 @@ export function floorLinePredicate(window: FloorLineWindow): SQL {
      and summary.opened_at < ${window.before.toString()}::timestamptz
      and summary.floor_rate = ${rateMilliText(window.floorRateMilli)}::numeric
      and summary.planned_amount is not null
-     and summary.base_amount > 0`;
+     and summary.base_amount > 0
+     -- 예정가격이 단가로 적힌 공고(#905)는 기초금액 축 하한이 0.0x%라 하한선 분포를 찢는다. mart와 같은 구간 밖은 뺀다.
+     and summary.planned_amount >= summary.base_amount * ${COMPARABLE_PLANNED_TO_BASE.min}::numeric
+     and summary.planned_amount <= summary.base_amount * ${COMPARABLE_PLANNED_TO_BASE.max}::numeric`;
 }
 
 function baseRelative(text: string): BaseRelativeBidRate {
