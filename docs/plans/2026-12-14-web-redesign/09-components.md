@@ -23,7 +23,11 @@
 6. **주소 상태**(nuqs)는 화면 `_utils/<화면>-search.ts` 하나가 parser를 소유하고, 읽는 hook은 일마다 따로(`use-period.ts`, `use-business.ts`).
 7. **같은 자료를 두 번 그리지 않는다.** 시안의 이중 그리기(표 + 좁은 폭 두 줄 목록, 공고 상세 2400 넘을 때 탭 안 + 옆 판)는 DOM 하나로 바꾼다:
    - 표 → 좁은 폭: 같은 `<table>`에서 `@container` 질의로 선택 열을 숨기고 첫 칸에 둘째 줄(`TableCellSub`, K0의 Table 갈래)을 보인다.
-   - 공고 상세 낙찰 업체 판: 모든 폭에서 `낙찰 업체` 탭 하나로 둔다. 2400 넘으면 그 탭 패널 안에서 두 목록을 나란히 놓는다(시안의 2400 옆 판은 같은 자료를 두 번 그려서 버림 — design-judge에서 확인).
+   - 공고 상세 낙찰 업체 판(사장님 12-14 "시안대로"): `낙찰 업체`·`자주 넣는 업체` 칸은 **한 번만 그리고 놓는 자리만 바꾼다.**
+     좁으면 `지난 낙찰 | 낙찰 업체` 탭 자리(탭이 `낙찰 업체`일 때만 보임), 넓으면(2400, `@container`) 셋째 칸(시안 3840 꼴)에 늘 보이고 탭 줄의 `낙찰 업체` 탭은 숨긴다.
+     - 칸은 Base UI `Tabs.Panel`이 아니라 제 제목을 가진 `section`이다. 넓을 때 탭이 사라져도 역할이 어긋나지 않고, 좁을 때는 `낙찰 업체` 탭이 `aria-controls`로 이 칸을 가리킨다.
+     - 보이고 숨김은 CSS가 정한다: 공고 상세 grid 틀의 `data-view`(지난 낙찰·낙찰 업체)와 `@container` 질의. 그래서 첫 그리기부터 자리가 맞고 흔들림이 없다.
+     - 탭이 `낙찰 업체`인 채 넓어지면 `지난 낙찰`로 돌린다. `use-past-view` hook이 `?view`(nuqs)를 쥐고, 같은 틀 폭을 재는 ResizeObserver가 2400을 넘는 순간 `past`로 바꾼다(주소도 replace).
 8. **SVG 그림은 문자열로 만들지 않는다**(시안은 문자열). 그림 하나 = ④ `<이름>-plot.tsx`(C, 60줄 안: `plot-frame` 안에 층을 놓고 hover 상태를 `use-plot-hover`로 쥠) + ③ 층 파일(`-dots`·`-labels`·`-axis`, 각 60줄 안) + ① `present-<이름>.ts`(좌표). 9.7~9.13의 `*-plot`·`*-scatter`·`round-band`는 모두 이 꼴로 나뉜다.
 9. **표 안에서는 `Collapsible`을 쓰지 않는다** — Base UI Collapsible 틀은 `div`라 `<table>`을 깨뜨린다. 표의 `모두 보기`·하한미달 펼침은 `useState` 하나 + `aria-expanded` 단추 + 줄 `slice`. `Collapsible`은 표 밖 목록에만.
 10. **entity는 다른 entity를 부르지 않는다**(`entity-cross-import`). 여러 entity를 함께 쓰는 자리(사업장 고르기 줄의 `전국 값` 표지, 열린 공고 줄의 값·학교 이름, 낙찰 업체 목록의 업체 이름)는 그 entity가 slot(`ReactNode` props)으로 받고 화면 ④가 채운다.

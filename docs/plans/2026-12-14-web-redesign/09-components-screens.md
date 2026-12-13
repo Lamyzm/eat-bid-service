@@ -149,8 +149,11 @@ page.tsx · load-auction.ts                        ④·② S —      20·70  {
 _components/auction-screen.tsx                    ④ S —          30  kind → pre / post 화면
 _components/auction-heading.tsx · _utils/present-heading.ts ③·① S — 60·80  머리 띠(대기면 Skeleton 자리)
 _components/same-day-notices.tsx                  ③ S —          40  같은 날 공고 Item
-_pre/components/pre-screen.tsx                    ④ S —          60  grid(그림 판 | 값 칸, 표, 2400 옆 판)
-_pre/components/past-awards-panel.tsx             ④ C —          60  Tabs(?view: 지난 낙찰 | 낙찰 업체) Root + 답 + 조건 + 범례 + 그림 slot. 낙찰 업체 패널은 organization-bidders 둘(2400 넘으면 패널 안 나란히)
+_pre/components/pre-screen.tsx                    ④ S —          40  읽기 결과를 칸 slot으로(server 칸을 children으로 client 틀에 넘김)
+_pre/components/pre-grid.tsx                      ④ C 보기      60  grid 틀 + `data-view` + 탭 줄(Tabs List만). 칸 넷(그림 판·표·낙찰 업체 칸·값 칸)을 slot으로 놓음 — 낙찰 업체 칸은 한 번만, 좁으면 탭 자리·넓으면 셋째 칸(9.1 규칙 7)
+_pre/components/bidders-section.tsx               ③ S —          40  `section`(제목·`aria-labelledby`) 안에 organization-bidders 둘
+_pre/hooks/use-past-view.ts                       ②              40  ?view 읽기·쓰기 + 틀 폭 2400 넘으면 `past`로 돌림
+_pre/components/past-awards-panel.tsx             ④ C —          60  답 + 조건 + 범례 + 그림 slot(탭 줄은 pre-grid가 쥠)
 _pre/components/past-awards-plot.tsx · past-awards-dots.tsx · past-awards-legend.tsx · past-awards-conditions.tsx ④·③·③·③ C hover·—·—·열림 60·60·40·50  floor-plot 층 위 점(9.1 규칙 8)
 _pre/components/past-awards-table.tsx             ③ C 펼침       80  Table + 처음 6줄(slice)
 _pre/components/value-rail.tsx                    ④ C —          50  use-picked-business·bid-values 읽기를 칸에 잇기
