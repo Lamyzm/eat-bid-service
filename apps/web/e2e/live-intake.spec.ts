@@ -19,6 +19,8 @@ test.beforeAll(() => {
       'build',
       'e2e/support/live-intake-stage.tsx',
       '--target=browser',
+      // 작업 공간 패키지(state-words 등)는 빌드한 dist가 아니라 원본을 묶는다 — 낡은 dist로 화면 글을 찍지 않게.
+      '--conditions=bun',
       '--outdir',
       STAGE_DIR,
       '--define',
