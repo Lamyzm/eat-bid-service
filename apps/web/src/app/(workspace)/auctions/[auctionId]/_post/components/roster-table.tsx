@@ -109,15 +109,18 @@ export function RosterTable({ view }: { readonly view: RosterView }) {
           !open && 'border-t border-danger pt-2'
         )}
       >
-        {open ? (
-          <span />
-        ) : (
+        {open ? null : (
           <span className='text-table font-semibold text-danger'>
             {view.floorText === null ? '하한선 모름' : `하한선 ${view.floorText}`}
           </span>
         )}
         {view.below.length === 0 ? null : (
-          <Button variant='chip' aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+          <Button
+            variant='chip'
+            className='ml-auto'
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
             {open ? '하한미달 접기' : `하한미달 ${formatCount(view.below.length, '곳')} 보기`}
           </Button>
         )}
