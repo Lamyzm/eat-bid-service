@@ -59,6 +59,8 @@ import { DrizzleBidBoardArrivalReader } from "../../modules/procurement/infrastr
 import { DrizzleBidBoardFacetReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-bid-board-facet-reader";
 import { DrizzleBidBoardItemHistoryReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-bid-board-item-history-reader";
 import { DrizzleBusinessAreaReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-business-area-reader";
+import { DrizzleMyAuctionLedgerReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
+import { DrizzleAreaAwardsReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-area-awards-reader";
 import type { SharedCustomerReader } from "../../modules/procurement/application/shared-customer-reader";
 import { DrizzleSharedCustomerReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
 import type { LearnedPickReader } from "../../modules/procurement/application/learned-pick-reader";
@@ -152,6 +154,8 @@ import {
   BID_BOARD_FACET_READER,
   BID_BOARD_ARRIVAL_READER,
   BID_BOARD_ITEM_HISTORY_READER,
+  MY_AUCTION_LEDGER_READER,
+  AREA_AWARDS_READER,
   OPERATOR_CUSTOMER_READER,
   OPERATOR_CUSTOMER_CHANGE_STORE,
   OPERATOR_NOTE_STORE,
@@ -293,6 +297,17 @@ export class DatabaseModule {
         // 공고 장부도 등록 사업장 판정과 같은 스냅샷 handle만 받아 읽는다.
         provide: AUCTION_LEDGER_READER,
         useValue: new DrizzleAuctionLedgerReader(),
+      },
+      {
+        // 결과 화면 장부는 스냅샷 handle로 읽고, 바뀐 줄만 build 비교라 연결을 직접 쓴다(#924).
+        provide: MY_AUCTION_LEDGER_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase) => new DrizzleMyAuctionLedgerReader(connection.database),
+      },
+      {
+        // 내 지역 다른 공고도 등록 사업장 판정과 같은 스냅샷 handle만 받아 읽는다(#924).
+        provide: AREA_AWARDS_READER,
+        useValue: new DrizzleAreaAwardsReader(),
       },
       {
         // 심화 분석도 등록 사업장 판정과 같은 스냅샷 handle만 받아 읽는다.
@@ -596,6 +611,8 @@ export class DatabaseModule {
         BID_BOARD_FACET_READER,
         BID_BOARD_ARRIVAL_READER,
         BID_BOARD_ITEM_HISTORY_READER,
+        MY_AUCTION_LEDGER_READER,
+        AREA_AWARDS_READER,
         OPERATOR_CUSTOMER_READER,
         OPERATOR_CUSTOMER_CHANGE_STORE,
         OPERATOR_NOTE_STORE,

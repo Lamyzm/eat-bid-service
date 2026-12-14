@@ -8335,6 +8335,222 @@
         ],
         "type": "string"
       },
+      "MyAreaAwardRow": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "awardedRate": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BaseRelativeBidRate"
+              }
+            ],
+            "nullable": true
+          },
+          "displayBidNo": {
+            "maxLength": 64,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "eligibilityAreas": {
+            "items": {
+              "$ref": "#/components/schemas/EligibilityArea"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "openedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "organization": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 200,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "organizationId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "organizationId",
+              "label"
+            ],
+            "type": "object"
+          },
+          "participantCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "winner": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "name": {
+                "maxLength": 512,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "supplierPartyId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "supplierPartyId",
+              "name"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "auctionId",
+          "openedAt",
+          "organization",
+          "displayBidNo",
+          "title",
+          "eligibilityAreas",
+          "winner",
+          "participantCount",
+          "awardedRate"
+        ],
+        "type": "object"
+      },
+      "MyAreaAwardsArea": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/EligibilityArea"
+          },
+          "inUse": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "area",
+          "inUse"
+        ],
+        "type": "object"
+      },
+      "MyAreaAwardsV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/MyAreaAwardsArea"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "businesses": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "areaSource": {
+                  "enum": [
+                    "past-bids",
+                    "operator",
+                    "unset"
+                  ],
+                  "type": "string"
+                },
+                "businessId": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              },
+              "required": [
+                "businessId",
+                "areaSource"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "calculationVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              "roundSummaryBuildId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "asOf",
+              "calculationVersion",
+              "roundSummaryBuildId"
+            ],
+            "type": "object"
+          },
+          "nextCursor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ],
+            "nullable": true
+          },
+          "period": {
+            "additionalProperties": false,
+            "properties": {
+              "fromDate": {
+                "$ref": "#/components/schemas/KstDateText"
+              },
+              "throughDate": {
+                "$ref": "#/components/schemas/KstDateText"
+              }
+            },
+            "required": [
+              "fromDate",
+              "throughDate"
+            ],
+            "type": "object"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/MyAreaAwardRow"
+            },
+            "maxItems": 30,
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "period",
+          "businesses",
+          "areas",
+          "total",
+          "rows",
+          "nextCursor",
+          "meta"
+        ],
+        "type": "object"
+      },
       "MyAttemptBidObservation": {
         "additionalProperties": false,
         "properties": {
@@ -8455,6 +8671,387 @@
           "attemptId",
           "revisionId",
           "result"
+        ],
+        "type": "object"
+      },
+      "MyAuctionLedgerArrivalsV1Response": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "ids": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "arrivedAt": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/InstantText"
+                        }
+                      ],
+                      "nullable": true
+                    },
+                    "auctionId": {
+                      "$ref": "#/components/schemas/PositiveBigintText"
+                    },
+                    "businessId": {
+                      "$ref": "#/components/schemas/PositiveBigintText"
+                    }
+                  },
+                  "required": [
+                    "auctionId",
+                    "businessId",
+                    "arrivedAt"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              "kind": {
+                "enum": [
+                  "rows"
+                ],
+                "type": "string"
+              },
+              "throughBuildId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "kind",
+              "ids",
+              "throughBuildId",
+              "asOf"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "kind": {
+                "enum": [
+                  "reload"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "asOf"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "MyAuctionLedgerResult": {
+        "enum": [
+          "won",
+          "above-floor",
+          "below-floor",
+          "failed",
+          "unknown",
+          "roster-pending"
+        ],
+        "type": "string"
+      },
+      "MyAuctionLedgerRow": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "baseAmount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "beforePass": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerBeforePass"
+              }
+            ],
+            "nullable": true
+          },
+          "bidderCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "businessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "displayBidNo": {
+            "maxLength": 64,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "eatbid": {
+            "$ref": "#/components/schemas/AuctionLedgerEatbid"
+          },
+          "floor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerValue"
+              }
+            ],
+            "nullable": true
+          },
+          "floorRate": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BidRate"
+              }
+            ],
+            "nullable": true
+          },
+          "openedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "openedMonth": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "organization": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 200,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "organizationId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "organizationId",
+              "label"
+            ],
+            "type": "object"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AuctionLedgerOutcome"
+          },
+          "own": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerOwnBid"
+              }
+            ],
+            "nullable": true
+          },
+          "result": {
+            "$ref": "#/components/schemas/MyAuctionLedgerResult"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "winner": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerWinner"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "auctionId",
+          "businessId",
+          "openedAt",
+          "openedMonth",
+          "organization",
+          "displayBidNo",
+          "title",
+          "baseAmount",
+          "floorRate",
+          "floor",
+          "bidderCount",
+          "outcome",
+          "own",
+          "eatbid",
+          "result"
+        ],
+        "type": "object"
+      },
+      "MyAuctionLedgerSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "aboveFloor": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "belowFloor": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "failed": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "rosterPending": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "total": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "unknown": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "won": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "total",
+          "won",
+          "aboveFloor",
+          "belowFloor",
+          "failed",
+          "unknown",
+          "rosterPending"
+        ],
+        "type": "object"
+      },
+      "MyAuctionLedgerV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "businesses": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "businessId": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                },
+                "linked": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "businessId",
+                "linked"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "calculationVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              "learnedValueBuild": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "buildId": {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  },
+                  "computedAt": {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                },
+                "required": [
+                  "buildId",
+                  "computedAt"
+                ],
+                "type": "object"
+              },
+              "roundSummaryBuildId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "asOf",
+              "calculationVersion",
+              "roundSummaryBuildId",
+              "learnedValueBuild"
+            ],
+            "type": "object"
+          },
+          "month": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "months": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                },
+                "month": {
+                  "$ref": "#/components/schemas/KstMonthText"
+                }
+              },
+              "required": [
+                "month",
+                "count"
+              ],
+              "type": "object"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "nextCursor": {
+            "maxLength": 64,
+            "minLength": 3,
+            "nullable": true,
+            "type": "string"
+          },
+          "pass": {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "inside-pass",
+                  "outside-pass"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/MyAuctionLedgerRow"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/MyAuctionLedgerSummary"
+          }
+        },
+        "required": [
+          "month",
+          "months",
+          "pass",
+          "businesses",
+          "summary",
+          "rows",
+          "nextCursor",
+          "meta"
         ],
         "type": "object"
       },
@@ -16529,6 +17126,352 @@
         "summary": "새 공고·개찰 결과 갈래마다 서버가 판정한 수집 상태, 마지막 발행 시각, 도는 회차 시작 시각과 화면이 읽는 활성 mart build를 조회한다.",
         "tags": [
           "수집 표지"
+        ]
+      }
+    },
+    "/api/v1/me/area-awards": {
+      "get": {
+        "operationId": "listMyAreaAwards",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "businessId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAreaAwardsV1Response"
+                }
+              }
+            },
+            "description": "내 지역 다른 공고 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "query가 유효하지 않음 또는 `cursor`의 줄이 목록에 없음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 계정의 사업장이 아닌 `businessId` 또는 계정 초기화 미완료"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "고른 사업장들의 참가제한지역을 하나라도 포함한 지난 30일 낙찰 공고 중 계정이 넣지 않은 공고를 개찰 늦은 순 30줄씩 조회한다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/auction-ledger": {
+      "get": {
+        "operationId": "getMyAuctionLedger",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/KstMonthText"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "businessId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "result",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/MyAuctionLedgerResult"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}-[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ids",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAuctionLedgerV1Response"
+                }
+              }
+            },
+            "description": "장부 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "query가 유효하지 않음, `cursor`와 `ids`를 함께 보냄, 또는 `cursor`의 줄이 장부에 없음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 계정의 사업장이 아닌 `businessId` 또는 계정 초기화 미완료"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "계정의 고른 사업장들이 고른 개찰 달에 넣은 공고를 결과 말과 함께 개찰 늦은 순 100줄씩 내고, 달 칩과 결과 칩 건수를 함께 싣는다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/auction-ledger/arrivals": {
+      "get": {
+        "operationId": "listMyAuctionLedgerArrivals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/KstMonthText"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "businessId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "query",
+            "name": "sinceBuildId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAuctionLedgerArrivalsV1Response"
+                }
+              }
+            },
+            "description": "바뀐 줄 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "query가 유효하지 않음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 계정의 사업장이 아닌 `businessId` 또는 계정 초기화 미완료"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "보낸 회차 요약 build 뒤에 결과(명단 revision·결과 발행)가 바뀐, 고른 달·사업장의 장부 줄 키를 조회한다. 비교할 수 없으면 다시 읽기를 낸다.",
+        "tags": [
+          "내 계정과 조건"
         ]
       }
     },

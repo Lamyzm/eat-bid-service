@@ -51,6 +51,10 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/extension/compatibility",
       // 화면 머리가 30초마다 읽는 수집 표지다. 계정과 무관한 사실이라 `me` 밖의 자기 resource다(ADR 0121).
       "/api/v1/intake/status",
+      // 결과 화면의 내 지역 다른 공고(#809)와 계정 단위 장부·바뀐 줄이다(#924). 사업장별 장부와 같은 줄 규칙을 업체 여럿에 편다.
+      "/api/v1/me/area-awards",
+      "/api/v1/me/auction-ledger",
+      "/api/v1/me/auction-ledger/arrivals",
       // 한 path에 조회와 등록 두 method가 함께 있다. path item을 덮어쓰면 하나가 문서에서 사라진다.
       // 운영자만 보는 오늘 투찰 한 장이다(PDR-0008). 관심 지역과 등록 사업자 시장으로 정해지는 개인 응답이라 `me` 아래다.
       "/api/v1/me/bid-board",
@@ -194,6 +198,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getCurrentSession",
         "getExtensionCompatibility",
         "getIntakeStatus",
+        "getMyAuctionLedger",
         "getMyBidBoard",
         "getMyBidBoardFacets",
         "getMyBidReview",
@@ -219,6 +224,8 @@ describe("canonical OpenAPI 산출물", () => {
         "linkBusinessNumber",
         "listCodes",
         "listEligibilityAreas",
+        "listMyAreaAwards",
+        "listMyAuctionLedgerArrivals",
         "listMyBidBoardArrivals",
         "listMyBusinesses",
         "listMyFilterCombinations",

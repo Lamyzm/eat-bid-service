@@ -57,6 +57,10 @@ export const BID_BOARD_FACET_READER = Symbol("BID_BOARD_FACET_READER");
 export const BID_BOARD_ARRIVAL_READER = Symbol("BID_BOARD_ARRIVAL_READER");
 /** 넣을 공고 `이 품목 첫 공고` 판정 재료 읽기다(#505, #919). */
 export const BID_BOARD_ITEM_HISTORY_READER = Symbol("BID_BOARD_ITEM_HISTORY_READER");
+/** 결과 화면 `내 공고`의 계정 단위 장부·달 칩·바뀐 줄 읽기다(#924). */
+export const MY_AUCTION_LEDGER_READER = Symbol("MY_AUCTION_LEDGER_READER");
+/** 결과 화면 `내 지역 다른 공고`의 회차 사실·지역 읽기다(#924). */
+export const AREA_AWARDS_READER = Symbol("AREA_AWARDS_READER");
 export const BUSINESS_EAT_OBSERVATION_STORE = Symbol("BUSINESS_EAT_OBSERVATION_STORE");
 /** 활성 학습 맞춤 값 build의 (업체, 공고 목록) 읽기다(ADR 0076 결정 6). 지정 쓰기와 토큰을 나눠 읽기 경로가 쓰기 표면을 얻지 않게 한다. */
 export const LEARNED_PICK_READER = Symbol("LEARNED_PICK_READER");

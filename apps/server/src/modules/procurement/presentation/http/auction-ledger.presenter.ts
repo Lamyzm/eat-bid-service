@@ -51,7 +51,8 @@ function beforePassWire(beforePass: LedgerBeforePass | null): AuctionLedgerBefor
   };
 }
 
-function rowWire(row: AuctionLedgerRowRecord): AuctionLedgerRowWire {
+/** 장부 줄 하나의 공개 꼴이다. 계정 단위 장부(#924)도 같은 변환으로 싣는다. */
+export function rowWire(row: AuctionLedgerRowRecord): AuctionLedgerRowWire {
   const { eatbid } = row;
   return {
     ...ledgerRowBaseWire(row),

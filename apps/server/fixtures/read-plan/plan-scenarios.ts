@@ -29,6 +29,11 @@ import { DrizzleAuctionLedgerReader } from "../../src/modules/procurement/infras
 import { DrizzleAuctionReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-auction-reader";
 import { DrizzleAuctionRosterReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-auction-roster-reader";
 import { DrizzleBidReviewReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-bid-review-reader";
+import { DrizzleAreaAwardsReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-area-awards-reader";
+import {
+  changedKeysQuery,
+  DrizzleMyAuctionLedgerReader,
+} from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
 import { DrizzleEligibilityAreaReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-eligibility-area-reader";
 import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
 import { DrizzleItemCellReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
@@ -171,6 +176,41 @@ export const planScenarios: readonly PlanScenario[] = [
       });
       await reader.organizationExists(snapshot, samples.organizationId);
       await reader.listPassPeriods(snapshot, samples.workspaceId);
+    }),
+  },
+  {
+    reader: procurement("drizzle-my-auction-ledger-reader.ts"),
+    name: "결과 — 계정 단위 장부·달 칩·바뀐 줄",
+    // 표본 작업공간에 사업장이 없을 수 있어 사업장 번호는 1로 둔다. 물러난 build가 없으면 reader가 build 확인에서 멈추므로 두 build 비교 SQL을
+    // 직접 재 그 계획도 본다.
+    run: async ({ database, unitOfWork, samples }) => {
+      const reader = new DrizzleMyAuctionLedgerReader(database);
+      const month = windowBefore(samples, 31);
+      const parties = { supplierPartyIds: [samples.supplierPartyId], registeredBusinessIds: [1n] };
+      await unitOfWork.run(async (snapshot) => {
+        await reader.findRosterFacts(snapshot, { ...month, supplierPartyIds: parties.supplierPartyIds });
+        await reader.findObservedRounds(snapshot, { ...month, registeredBusinessIds: parties.registeredBusinessIds });
+        await reader.listMonthKeys(snapshot, { ...windowBefore(samples, 365), ...parties });
+      });
+      const changed = { ...month, ...parties, sinceBuildId: 1n, limit: 100 };
+      await reader.listChangedKeys(changed);
+      await database.execute(changedKeysQuery(changed));
+    },
+  },
+  {
+    reader: procurement("drizzle-area-awards-reader.ts"),
+    name: "결과 — 내 지역 다른 공고",
+    run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
+      const reader = new DrizzleAreaAwardsReader();
+      const areaIds = [samples.eligibilityAreaCodeValueId];
+      const rounds = await reader.findRounds(snapshot, {
+        ...windowBefore(samples, 30),
+        areaIds,
+        supplierPartyIds: [samples.supplierPartyId],
+        registeredBusinessIds: [1n],
+      });
+      await reader.findRoundAreas(snapshot, [samples.auctionAttemptId, ...rounds.slice(0, 29).map((row) => row.round.auctionAttemptId)]);
+      await reader.findAreaUse(snapshot, { areaIds, usedSince: samples.anchor.subtract({ hours: 24 * 90 }) });
     }),
   },
   {

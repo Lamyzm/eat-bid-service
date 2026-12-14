@@ -292,8 +292,20 @@ export function beforePassOf(
 export type LedgerRowFacts = Omit<AuctionLedgerRowRecord, "registeredBusinessId" | "eatbid" | "winner" | "beforePass">;
 
 export function ledgerRowFacts(fact: AuctionLedgerFactRecord): LedgerRowFacts {
-  const floorRate = fact.floorRate;
   const outcome = roundOutcomeOf(fact);
+  return { ...roundRowFacts(fact, outcome), own: ownOf(fact, outcome) };
+}
+
+/**
+ * 업체 투찰 칸이 없는 줄 사실이다. 결과 화면의 `명단 대기` 줄처럼 확장이 관측한 투찰만 있고 명단에 그 업체 줄이 없으면 넣은 값을 명단에서
+ * 읽을 수 없다 — 업체 id를 지어내 `ledgerRowFacts`에 넘기지 않고 넣은 값을 null로 둔다(#445와 같은 까닭).
+ */
+export function ledgerRoundRowFacts(fact: Omit<AuctionLedgerFactRecord, "supplierPartyId">): LedgerRowFacts {
+  return { ...roundRowFacts(fact, roundOutcomeOf(fact)), own: null };
+}
+
+function roundRowFacts(fact: Omit<AuctionLedgerFactRecord, "supplierPartyId">, outcome: LedgerOutcome): Omit<LedgerRowFacts, "own"> {
+  const floorRate = fact.floorRate;
   return {
     auctionAttemptId: fact.auctionAttemptId,
     openedAt: fact.openedAt,
@@ -307,7 +319,6 @@ export function ledgerRowFacts(fact: AuctionLedgerFactRecord): LedgerRowFacts {
     floor: valueOf(floorRate, fact),
     bidderCount: fact.bidderCount,
     outcome,
-    own: ownOf(fact, outcome),
   };
 }
 
