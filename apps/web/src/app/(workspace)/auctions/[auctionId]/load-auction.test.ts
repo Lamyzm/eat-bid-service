@@ -158,7 +158,7 @@ describe('공고 상세 로더', () => {
     const view = await loadAuction(dependencies(opened('failed')));
     expect(view.kind).toBe('failed');
     if (view.kind !== 'failed' || view.body.kind !== 'failed') return;
-    expect(view.body.title).toBe('유찰된 공고예요');
+    expect(view.body.title).toBe('유찰이에요');
     expect(view.body.detail).toBe('참여 2곳');
   });
 });
