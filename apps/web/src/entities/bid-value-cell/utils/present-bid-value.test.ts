@@ -66,7 +66,7 @@ describe('값 칸 표시 모델(present-bid-value)', () => {
     });
     expect(presentBidValue({ state: 'not-receiving', reason: 'area-unset' })).toEqual({
       kind: 'not-receiving',
-      reason: '넣을 지역을 정하면 값이 나와요'
+      reason: '넣을 지역이 정해지면 값이 나와요'
     });
     expect(presentBidValue({ state: 'out-of-area' })).toEqual({
       kind: 'out-of-area',

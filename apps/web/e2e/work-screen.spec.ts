@@ -251,7 +251,7 @@ test('조건 판은 사업장을 한 묶음으로 두고 넣을 지역이 미정
   await expect(businessRows.first()).toContainText('지역 미정');
   await expect(businessRows.first().locator('[data-slot="badge"]')).toHaveAttribute(
     'title',
-    '넣을 지역을 정하면 값이 나와요'
+    '넣을 지역이 정해지면 값이 나와요'
   );
   // 지역 미정 두 곳은 사업장 묶음의 맨 아래 두 줄이다.
   const texts = await rows.allTextContents();

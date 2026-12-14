@@ -51,7 +51,7 @@ describe('값 칸(bid-value-cell)', () => {
   test('넣을 지역이 미정인 사업장은 `–`이고 까닭은 숨은 글이다', () => {
     const screen = render(<BidValueCell cell={view(8).cell} name={view(8).name} />);
     expect(screen.getByText('–')).toBeDefined();
-    expect(screen.container.textContent).toContain('넣을 지역을 정하면 값이 나와요');
+    expect(screen.container.textContent).toContain('넣을 지역이 정해지면 값이 나와요');
   });
 
   test('계산 전·이용권 없음은 회색 글로 둔다', () => {
