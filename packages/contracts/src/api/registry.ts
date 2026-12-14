@@ -7,6 +7,8 @@ import { extensionV1OperationRegistry } from "./v1/extension/compatibility.opera
 import { intakeV1OperationRegistry } from "./v1/intake/status.operations";
 import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
 import { auctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger.operations";
+import { myAuctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger-mine.operations";
+import { myAreaAwardsV1OperationRegistry } from "./v1/me/area-awards.operations";
 import { areaAnalysisV1OperationRegistry } from "./v1/me/area-analysis.operations";
 import { myBusinessBidValueV1OperationRegistry } from "./v1/me/business-bid-value.operations";
 import { myBusinessEatObservationV1OperationRegistry } from "./v1/me/business-eat-observation.operations";
@@ -70,6 +72,9 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...myBusinessEatObservationV1OperationRegistry,
   // 결과·성적·공고 상세·학교·확장이 같은 공고를 같은 값으로 세는 공고 장부다(#307). 내 사업장 범위의 개인 응답이라 `me`에 산다.
   ...auctionLedgerV1OperationRegistry,
+  // 결과 화면의 계정 단위 장부·바뀐 줄과 내 지역 다른 공고다(#924). 같은 장부 규칙을 쓰는 개인 응답이라 `me`에 산다.
+  ...myAuctionLedgerV1OperationRegistry,
+  ...myAreaAwardsV1OperationRegistry,
   // 심화 분석은 참가제한지역 하나의 공고를 내 사업장 기준 장부 줄로 싣는다(#313). 장부와 같은 줄 규칙이라 같은 `me` resource다.
   ...areaAnalysisV1OperationRegistry,
   // 하한선 자리에 겹칠 내 사업자 투찰이다(PDR-0009). 등록 사업자로 범위가 정해지는 개인 응답이라 `me`에 산다.

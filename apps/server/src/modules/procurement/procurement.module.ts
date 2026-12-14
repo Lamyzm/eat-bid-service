@@ -39,6 +39,13 @@ import { GetAreaAnalysis } from "./application/get-area-analysis";
 import type { AreaAnalysisReader } from "./application/area-analysis-reader";
 import type { AuctionLedgerReader } from "./application/auction-ledger-reader";
 import { AuctionLedgerController } from "./presentation/http/auction-ledger.controller";
+import { MyAuctionLedgerController } from "./presentation/http/my-auction-ledger.controller";
+import { MyAreaAwardsController } from "./presentation/http/area-awards.controller";
+import { GetMyAuctionLedger } from "./application/my-auction-ledger";
+import { ListMyAuctionLedgerArrivals } from "./application/my-auction-ledger-arrivals";
+import type { MyAuctionLedgerReader } from "./application/my-auction-ledger-reader";
+import { ListMyAreaAwards } from "./application/area-awards";
+import type { AreaAwardsReader } from "./application/area-awards-reader";
 import { OperatorFirmLedgerController } from "./presentation/http/operator-firm-ledger.controller";
 import { AreaAnalysisController } from "./presentation/http/area-analysis.controller";
 import type { BidReviewReader } from "./application/bid-review-reader";
@@ -108,6 +115,8 @@ import {
   BID_BOARD_ARRIVAL_READER,
   BID_BOARD_FACET_READER,
   BID_BOARD_ITEM_HISTORY_READER,
+  MY_AUCTION_LEDGER_READER,
+  AREA_AWARDS_READER,
   OWN_BID_READER,
   MARKET_ROUND_READER,
   MORNING_HABIT_READER,
@@ -398,6 +407,40 @@ const getAuctionLedgerProvider = {
   ) => new GetAuctionLedger(snapshot, businesses, reader, learned, clock),
 };
 
+// 결과 화면의 계정 단위 장부·바뀐 줄과 내 지역 다른 공고다(#924). 이용권 기간·활성 회차 요약 build는 캐시 없는 장부 reader로 같은 스냅샷에서 읽는다.
+const getMyAuctionLedgerProvider = {
+  provide: GetMyAuctionLedger,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER, LEARNED_PICK_READER, CLOCK],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    ledger: AuctionLedgerReader,
+    reader: MyAuctionLedgerReader,
+    learned: LearnedPickReader,
+    clock: Clock,
+  ) => new GetMyAuctionLedger(snapshot, businesses, ledger, reader, learned, clock),
+};
+
+const listMyAuctionLedgerArrivalsProvider = {
+  provide: ListMyAuctionLedgerArrivals,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, MY_AUCTION_LEDGER_READER, CLOCK],
+  useFactory: (snapshot: UnitOfWork, businesses: RegisteredBusinessReader, reader: MyAuctionLedgerReader, clock: Clock) =>
+    new ListMyAuctionLedgerArrivals(snapshot, businesses, reader, clock),
+};
+
+const listMyAreaAwardsProvider = {
+  provide: ListMyAreaAwards,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, BUSINESS_AREA_READER, AUCTION_LEDGER_READER, AREA_AWARDS_READER, CLOCK],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    businessAreas: BusinessAreaReader,
+    ledger: AuctionLedgerReader,
+    reader: AreaAwardsReader,
+    clock: Clock,
+  ) => new ListMyAreaAwards(snapshot, businesses, businessAreas, ledger, reader, clock),
+};
+
 // 운영자 업체 장부는 사장님 장부와 같은 개찰 사실·값 reader를 읽고, 학습 값이 없는 공고는 그 달 기준 계산식 값으로 채운다(#403).
 const getOperatorFirmLedgerProvider = {
   provide: GetOperatorFirmLedger,
@@ -470,6 +513,8 @@ const findMyBidObservationsProvider = {
     BusinessBidValueController,
     MyBidReviewController,
     AuctionLedgerController,
+    MyAuctionLedgerController,
+    MyAreaAwardsController,
     OperatorFirmLedgerController,
     AreaAnalysisController,
     MyBidObservationsController,
@@ -490,6 +535,9 @@ const findMyBidObservationsProvider = {
     getBusinessBidValueProvider,
     getMyBidReviewProvider,
     getAuctionLedgerProvider,
+    getMyAuctionLedgerProvider,
+    listMyAuctionLedgerArrivalsProvider,
+    listMyAreaAwardsProvider,
     getOperatorFirmLedgerProvider,
     getAreaAnalysisProvider,
     findAnalysisTimeSeriesProvider,
