@@ -18,16 +18,18 @@ const cellsOf = (auctionId: string) =>
   WORK_ROWS.find((row) => row.auctionId === auctionId)!.businessCells;
 
 describe('줄의 사업장 값 칸(present-business-values)', () => {
-  test('값 받는 곳은 칸으로 두고 값 안 받는 곳은 접어서 센다', () => {
+  test('값 받는 곳은 칸으로 두고 값 안 받는 곳은 줄에 두지 않는다', () => {
     const values = presentBusinessValues(cellsOf('501'), businesses, []);
     expect(values.view.kind).toBe('values');
     if (values.view.kind !== 'values') return;
     expect(values.view.entries).toHaveLength(VALUE_ENTRIES_SHOWN);
     expect(values.view.folds.map((fold) => fold.length)).toEqual([7, 6, 8 - VALUE_ENTRIES_SHOWN]);
-    expect(values.view.notReceiving.map((entry) => entry.name)).toEqual([
-      LONG_BUSINESS_NAMES[8],
-      LONG_BUSINESS_NAMES[9]
-    ]);
+    const shown = [
+      ...values.view.entries.map((entry) => entry.name),
+      ...values.view.all.map((entry) => entry.name)
+    ];
+    expect(shown).not.toContain(LONG_BUSINESS_NAMES[8]);
+    expect(shown).not.toContain(LONG_BUSINESS_NAMES[9]);
     expect(values.mark).toBe('value-ready');
   });
 
@@ -83,7 +85,7 @@ describe('줄의 사업장 값 칸(present-business-values)', () => {
     expect(values.view.entries.map((entry) => entry.businessId)).toEqual(['102']);
   });
 
-  test('긴 이름 10곳 표본은 지역 밖 한 곳만 빼고 모든 갈래를 이름과 함께 그린다', () => {
+  test('긴 이름 10곳 표본은 지역 밖과 값 안 받는 곳을 빼고 모든 갈래를 이름과 함께 그린다', () => {
     const cells = LONG_NAME_CELLS.map((entry, index) => ({
       ...entry,
       registeredBusinessId: WORK_BUSINESSES[index]!.businessId
@@ -92,9 +94,8 @@ describe('줄의 사업장 값 칸(present-business-values)', () => {
     if (values.view.kind !== 'values') throw new Error('값 칸이어야 한다');
     const names = [
       ...values.view.entries.map((entry) => entry.name),
-      ...values.view.folds[2]!.map((entry) => entry.name),
-      ...values.view.notReceiving.map((entry) => entry.name)
+      ...values.view.folds[2]!.map((entry) => entry.name)
     ];
-    expect(names.toSorted()).toEqual(LONG_BUSINESS_NAMES.slice(0, 9).toSorted());
+    expect(names.toSorted()).toEqual(LONG_BUSINESS_NAMES.slice(0, 8).toSorted());
   });
 });

@@ -3,7 +3,6 @@
  * 어느 사업장 칸을 둘지는 표시 모델(`present-business-values`)이 정했다.
  */
 import { BidValueCell } from '@/entities/bid-value-cell/components/bid-value-cell';
-import { NotReceivingCount } from '@/entities/bid-value-cell/components/not-receiving-count';
 import { cn } from '@/shared/lib/cn';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 
@@ -87,7 +86,6 @@ function Entries({ view }: { readonly view: BusinessValuesView }) {
               className={cn('work-fold', foldClass(index + 1, view.entries.length))}
             />
           ))}
-          <NotReceivingCount entries={view.notReceiving} />
         </>
       );
     case 'not-offered':

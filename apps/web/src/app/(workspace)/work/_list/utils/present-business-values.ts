@@ -3,7 +3,8 @@
  *
  * 값 칸의 갈래와 글은 entity `bid-value-cell`이 소유한다. 여기서는 어느 사업장 칸을 이 줄에 둘지만 정한다(시안 work.html):
  * - 이 공고 참가 지역 밖의 사업장(`out-of-area`)은 이 공고와 무관하므로 줄에 두지 않는다.
- * - 값을 받지 않는 사업장(`not-receiving`)은 값을 받는 사업장이 있으면 `값 안 받는 곳 N곳` 한 마디로 접고, 없으면 이름과 `–`를 셋까지 둔다.
+ * - 값을 받지 않는 사업장(`not-receiving`)은 값을 받는 사업장이 있으면 줄에 두지 않는다. 줄마다 같은 `값 안 받는 곳 N곳`이 되풀이되어
+ *   값을 가린다. 어느 사업장이 왜 값을 받지 않는지는 조건 판 사업장 단추와 그 팁이 말한다. 값 받는 곳이 없으면 이름과 `–`를 셋까지 둔다.
  * - 값을 받는 사업장이 모두 `값을 드리지 않는 공고`(하한 88%)면 사업장마다 `–`를 늘어놓지 않고 `–` 하나로 둔다.
  * - 값 받는 사업장 칸은 셋까지 두고 나머지는 `N곳 더보기`으로 접는다. 칸 폭이 모자라면 둘·하나만 두는데, 몇 칸이 서는지는 칸 폭을
  *   아는 CSS(container query)가 고르므로 여기서는 1·2·3칸을 둘 때의 `N곳 더보기`을 모두 만든다. 줄 높이가 정해져 있어 넘는 칸은 잘려
@@ -47,7 +48,6 @@ export type BusinessValuesView =
       readonly folds: readonly (readonly FoldedEntry[])[];
       /** 값 받는 사업장 전부다. 좁은 폭은 칸 대신 범위 한 줄이라 눌러 여는 목록으로 사업장마다의 값에 닿는다. */
       readonly all: readonly FoldedEntry[];
-      readonly notReceiving: readonly NotReceivingEntry[];
     }
   /** 값 받는 사업장이 모두 값을 드리지 않는 공고다. 까닭은 숨은 글로만 읽힌다. */
   | { readonly kind: 'not-offered'; readonly reason: string }
@@ -109,8 +109,7 @@ function viewOf(receiving: readonly ValueEntry[], gray: readonly NotReceivingEnt
     kind: 'values',
     entries,
     folds: entries.map((_, index) => folded.slice(index + 1)),
-    all: folded,
-    notReceiving: gray
+    all: folded
   } as const;
 }
 
