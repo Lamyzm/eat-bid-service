@@ -25,6 +25,12 @@ import { GetMyBidBoard } from "./application/get-my-bid-board";
 import { GetBusinessBidValue } from "./application/get-business-bid-value";
 import { BusinessBidValueController } from "./presentation/http/business-bid-value.controller";
 import { MyBidBoardController } from "./presentation/http/my-bid-board.controller";
+import { MyBidBoardConditionsController } from "./presentation/http/bid-board-conditions.controller";
+import { GetMyBidBoardFacets } from "./application/get-my-bid-board-facets";
+import { ListMyBidBoardArrivals } from "./application/list-my-bid-board-arrivals";
+import type { BidBoardArrivalReader } from "./application/bid-board-arrival-reader";
+import type { BidBoardFacetReader } from "./application/bid-board-facet-reader";
+import type { BidBoardItemHistoryReader } from "./application/bid-board-item-history-reader";
 import { MyBidReviewController } from "./presentation/http/my-bid-review.controller";
 import { GetMyBidReview } from "./application/get-my-bid-review";
 import { GetAuctionLedger } from "./application/get-auction-ledger";
@@ -99,6 +105,9 @@ import {
   OPEN_AUCTION_SUMMARY_READER,
   OPERATOR_FIRM_READER,
   BUSINESS_AREA_READER,
+  BID_BOARD_ARRIVAL_READER,
+  BID_BOARD_FACET_READER,
+  BID_BOARD_ITEM_HISTORY_READER,
   OWN_BID_READER,
   MARKET_ROUND_READER,
   MORNING_HABIT_READER,
@@ -310,7 +319,7 @@ const getMyBidBoardProvider = {
   provide: GetMyBidBoard,
   inject: [
     OPEN_AUCTION_READER, REGION_PREFERENCE_REPOSITORY, DecideMarketPick, DecideMorningHabitPick, CLOCK, QuietBidDisplayLedger,
-    OPERATOR_FIRM_READER, DecideLearnedPick, CheckAuctionAmountAccess, BUSINESS_AREA_READER,
+    OPERATOR_FIRM_READER, DecideLearnedPick, CheckAuctionAmountAccess, BUSINESS_AREA_READER, BID_BOARD_ITEM_HISTORY_READER,
   ],
   useFactory: (
     reader: OpenAuctionReader,
@@ -323,9 +332,25 @@ const getMyBidBoardProvider = {
     decideLearnedPick: DecideLearnedPick,
     amountAccess: CheckAuctionAmountAccess,
     businessAreas: BusinessAreaReader,
+    itemHistory: BidBoardItemHistoryReader,
   ) => new GetMyBidBoard(
-    reader, regions, decideMarketPick, decideMorningHabit, clock, ledger, firms, decideLearnedPick, amountAccess, businessAreas,
+    reader, regions, decideMarketPick, decideMorningHabit, clock, ledger, firms, decideLearnedPick, amountAccess, businessAreas, itemHistory,
   ),
+};
+
+// 넣을 공고 조건 건수와 바뀐 줄은 목록과 같은 사업장 지역·소유 확인을 쓰고, 세기·anti-join만 각자 reader에 둔다(#919).
+const getMyBidBoardFacetsProvider = {
+  provide: GetMyBidBoardFacets,
+  inject: [BID_BOARD_FACET_READER, BUSINESS_AREA_READER, CLOCK],
+  useFactory: (reader: BidBoardFacetReader, businessAreas: BusinessAreaReader, clock: Clock) =>
+    new GetMyBidBoardFacets(reader, businessAreas, clock),
+};
+
+const listMyBidBoardArrivalsProvider = {
+  provide: ListMyBidBoardArrivals,
+  inject: [BID_BOARD_ARRIVAL_READER, BUSINESS_AREA_READER, CLOCK],
+  useFactory: (reader: BidBoardArrivalReader, businessAreas: BusinessAreaReader, clock: Clock) =>
+    new ListMyBidBoardArrivals(reader, businessAreas, clock),
 };
 
 // 확장 사이드 패널의 사업장 하나·공고 하나 값이다(#270). 오늘 투찰의 학습 칸과 같은 결정·같은 장부를 쓴다.
@@ -441,6 +466,7 @@ const findMyBidObservationsProvider = {
     AuctionRosterController,
     EligibilityAreaController,
     MyBidBoardController,
+    MyBidBoardConditionsController,
     BusinessBidValueController,
     MyBidReviewController,
     AuctionLedgerController,
@@ -459,6 +485,8 @@ const findMyBidObservationsProvider = {
     quietBidDisplayLedgerProvider,
     findAuctionBidPositionProvider,
     getMyBidBoardProvider,
+    getMyBidBoardFacetsProvider,
+    listMyBidBoardArrivalsProvider,
     getBusinessBidValueProvider,
     getMyBidReviewProvider,
     getAuctionLedgerProvider,

@@ -107,6 +107,13 @@ export interface OpenAuctionQuery {
   readonly baseAmountMax: string | null;
   readonly cursor: bigint | null;
   readonly limit: number;
+  /**
+   * 하한율 조건이다(사정률 축 상수, canonical 3자리 text). 하한율을 관측하지 못한 행은 남긴다 — 하한율은 상세 수집에서만 오므로 그 수집이
+   * 밀린 날 행을 빼면 공고가 흔적 없이 사라진다. 없거나 null이면 거르지 않는다. 넣을 공고가 쪽 나눔에서 쪽을 꽉 채우려고 SQL에서 거른다.
+   */
+  readonly floorRates?: readonly string[] | null;
+  /** 이 공고들만이다(넣을 공고의 바뀐 줄 다시 읽기). 없거나 null이면 거르지 않는다. */
+  readonly auctionAttemptIds?: readonly bigint[] | null;
 }
 
 /**

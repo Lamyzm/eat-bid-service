@@ -166,6 +166,10 @@ export function openRowsCte(query: OpenAuctionQuery, extraCte: SQL = sql``): SQL
   // 술어의 `is null` 가지가 필터 없음을 뜻한다.
   const sigungu = query.sigunguCodeValueIds === null ? null : bigintArrayLiteral(query.sigunguCodeValueIds);
   const eligibility = query.eligibilityAreaCodeValueIds;
+  const floorRates = query.floorRates === undefined || query.floorRates === null ? null : textArrayLiteral(query.floorRates);
+  const attemptIds = query.auctionAttemptIds === undefined || query.auctionAttemptIds === null
+    ? null
+    : bigintArrayLiteral(query.auctionAttemptIds);
   // 필터가 없어도 두 판정 열은 그대로 만든다. 목록이 행마다 `제한지역 미관측`을 말해야 하고, 열이
   // 조건부로 생기면 세 조회가 서로 다른 CTE 모양을 보게 된다.
   const eligibilityFilter: SQL = eligibility === null
@@ -197,7 +201,8 @@ export function openRowsCte(query: OpenAuctionQuery, extraCte: SQL = sql``): SQL
         snapshot.bid_count,
         snapshot.observed_at,
         snapshot.source_last_changed_at,
-        snapshot.source_status_label
+        snapshot.source_status_label,
+        snapshot.first_visible_at
       from mart.open_auction_snapshot snapshot
       where snapshot.build_id = ${activeMartBuildId(OPEN_AUCTION_SNAPSHOT)}
       order by snapshot.auction_attempt_id, snapshot.observed_at desc
@@ -227,6 +232,8 @@ export function openRowsCte(query: OpenAuctionQuery, extraCte: SQL = sql``): SQL
         and ${itemAtomPredicate(sql`open_scope`, query.itemAtoms, query.includeUnknownItem)}
         and ${searchPredicate(sql`open_scope`, query.searchText)}
         and (not ${query.onlyWithoutBids}::boolean or open_scope.bid_count = 0)${eligibilityFilter}
+        and (${floorRates}::text is null or open_scope.floor_rate is null or open_scope.floor_rate = any(${floorRates}::numeric[]))
+        and (${attemptIds}::text is null or open_scope.auction_attempt_id = any(${attemptIds}::bigint[]))
     )${extraCte}
   `;
 }
