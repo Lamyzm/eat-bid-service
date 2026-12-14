@@ -1,0 +1,12 @@
+# 리허설의 "지금 운영" 상태다. smoke overlay(운영과 같은 base, 이미지만 로컬 태그)에 리허설 이미지를 씌운다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../../infra/envs/smoke
+images:
+  - name: eatbid-migration
+    newTag: cnpg-rehearsal
+  # 운영 postgres 파드가 실제로 돌리는 이미지(16.15, 2026-12-09 `kubectl get pod` imageID)로 고정한다. 태그만 두면
+  # 오늘 받은 16.16이 와서 운영과 다른 원본을 시험하게 된다.
+  - name: postgres
+    digest: sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea

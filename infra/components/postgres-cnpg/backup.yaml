@@ -1,0 +1,72 @@
+# WAL 연속 보관과 주 1회 base backup을 R2 `backup/postgres-cnpg/`에 둔다(ADR 0085 결정 2). 보존 30일이 특정 시점
+# 복구의 창이다. 물리 base backup은 표 잠금을 쥐지 않으므로 매시 pg_dump가 만들던 마이그레이션 충돌이 사라진다.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: eatbid-r2
+  namespace: eatbid
+spec:
+  retentionPolicy: "30d"
+  configuration:
+    # 버킷 이름은 운영 문서에 이미 공개돼 있다. endpoint는 R2 계정 ID를 담아 저장소(공개)에 적지 않는다.
+    # endpointURL을 비우면 barman-cloud(boto3)가 아래 sidecar env의 AWS_ENDPOINT_URL_S3를 쓴다.
+    destinationPath: s3://eatbid-lake/backup/postgres-cnpg
+    # R2는 경로 방식과 가상 호스트 방식을 모두 받는다. 경로 방식으로 고정해 리허설의 MinIO와 같은 요청 모양을 쓴다.
+    s3AddressingStyle: path
+    s3Credentials:
+      accessKeyId:
+        name: eatbid-r2
+        key: R2_ACCESS_KEY_ID
+      secretAccessKey:
+        name: eatbid-r2
+        key: R2_SECRET_ACCESS_KEY
+      region:
+        name: eatbid-r2-region
+        key: AWS_DEFAULT_REGION
+    wal:
+      compression: gzip
+      # 조각 여러 개를 한 번에 보낸다. 백필이 몰릴 때 보관이 밀리지 않게 한다.
+      maxParallel: 4
+    data:
+      compression: gzip
+      jobs: 4
+  instanceSidecarConfiguration:
+    env:
+      - name: AWS_ENDPOINT_URL_S3
+        valueFrom:
+          secretKeyRef:
+            name: eatbid-r2
+            key: R2_ENDPOINT_URL
+      # 최근 boto3가 기본으로 보내는 checksum 헤더를 R2가 받지 않는 사례가 있다(plugin-barman-cloud #411).
+      # 필요할 때만 계산하게 해 둔다. 운영 전 R2 실제 업로드로 확인한다(runbook §2).
+      - name: AWS_REQUEST_CHECKSUM_CALCULATION
+        value: when_required
+      - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+        value: when_required
+---
+# R2는 region을 쓰지 않지만 boto3는 비어 있으면 서명을 못 한다. 비밀이 아니라 Secret을 Infisical에 둘 이유가 없다.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: eatbid-r2-region
+  namespace: eatbid
+type: Opaque
+stringData:
+  AWS_DEFAULT_REGION: auto
+---
+# 주 1회 일요일 03:10 KST(토 18:10 UTC). operator의 cron은 초 칸을 포함한 여섯 칸이고 UTC다.
+# immediate는 전환 직후 첫 base backup을 바로 떠서 PITR 기점을 만든다. 그 전까지는 WAL만으로는 복구할 수 없다.
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: eatbid-pg-weekly
+  namespace: eatbid
+spec:
+  schedule: "0 10 18 * * 6"
+  immediate: true
+  backupOwnerReference: self
+  cluster:
+    name: eatbid-pg
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io

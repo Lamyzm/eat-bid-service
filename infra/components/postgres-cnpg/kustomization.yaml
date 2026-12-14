@@ -1,0 +1,15 @@
+# 운영 PostgreSQL을 CloudNativePG로 옮기는 전환의 1단계다(ADR 0085). CNPG Cluster를 만들어 옛 postgres에서 논리
+# import를 돌리고 WAL 보관을 켠다. 접속 이름 `postgres`는 아직 옛 DB를 가리킨다. 2단계(접속 전환)는
+# `postgres-cnpg-switch` component이며 import가 끝나고 대조가 통과한 뒤에만 적용한다. import 중에 옛 DB가
+# 꺼지면 안 되므로 둘을 한 단위로 묶지 않는다.
+#
+# 어느 overlay든 이 component를 넣는 커밋은 전환 그 자체다. 절차·확인·되돌리기는
+# docs/operations/postgres-cnpg-cutover.md가 소유한다.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+  - cluster.yaml
+  - backup.yaml
+  - services.yaml
+  - owner-secret.yaml

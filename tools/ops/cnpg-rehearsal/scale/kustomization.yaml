@@ -1,0 +1,41 @@
+# 운영 크기 시간 측정: 운영 component의 Cluster를 그대로 쓰되 원본을 이 PC의 운영 복사본 컨테이너(eatbid-restore,
+# 2026-12-06 11:05Z 운영 덤프를 복원한 62GB, tools/ops/restore-drill.sh)로 바꾼다. 그 컨테이너에는 읽기만 한다.
+# 복사본은 --no-owner로 복원돼 역할이 없으므로 역할 import는 끈다. 시간 측정이 목적이고 권한 대조는 legacy 리허설이 맡는다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: scale
+components:
+  - ../../../../infra/components/postgres-cnpg
+patches:
+  - target: { kind: InfisicalSecret }
+    patch: |-
+      $patch: delete
+      apiVersion: secrets.infisical.com/v1alpha1
+      kind: InfisicalSecret
+      metadata: { name: any }
+  - target: { kind: Service, name: postgres-legacy }
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: { name: postgres-legacy }
+  - target: { kind: ScheduledBackup }
+    patch: |-
+      - op: replace
+        path: /spec/immediate
+        value: false
+  - target: { kind: ObjectStore }
+    patch: |-
+      - op: replace
+        path: /spec/configuration/destinationPath
+        value: s3://eatbid-lake/scale
+  - target: { kind: Cluster }
+    patch: |-
+      - op: replace
+        path: /spec/externalClusters/0/connectionParameters
+        value: { host: 192.168.65.254, port: "15499", dbname: eatbid, user: postgres }
+      - op: replace
+        path: /spec/externalClusters/0/password
+        value: { name: restore-source, key: password }
+      - op: remove
+        path: /spec/bootstrap/initdb/import/roles

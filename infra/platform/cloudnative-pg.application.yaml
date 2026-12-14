@@ -1,0 +1,34 @@
+# 운영 PostgreSQL의 수명주기(기동·재시작·WAL 보관 연결·base backup·특정 시점 복구)를 맡는 operator다
+# (ADR 0085 결정 1). operator만 설치해서는 기존 postgres Deployment에 아무 일도 일어나지 않는다. DB를 옮기는
+# 것은 `infra/components/postgres-cnpg`를 운영 overlay에 넣는 전환 커밋이다.
+#
+# 1.30 이상이어야 Barman Cloud Plugin을 쓸 수 있다. 내장 barmanObjectStore는 1.26부터 deprecated이고 1.32.0에서
+# 빠지므로 처음부터 plugin으로 깐다. minor는 보통 3~4개월마다 나오며 올릴 때 이 줄과 plugin 줄을 함께 본다.
+#
+# CRD가 커서 client-side apply의 last-applied 주석 한도(256KiB)를 넘는다. 그래서 ServerSideApply로 적용한다.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudnative-pg
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://cloudnative-pg.github.io/charts
+    chart: cloudnative-pg
+    targetRevision: 0.29.2
+    helm:
+      valuesObject:
+        # 이 클러스터에는 Prometheus operator가 없다. PodMonitor CRD가 없으면 sync가 실패하므로 끈다.
+        # 백업 신선도는 감시 회차가 Cluster status(마지막 WAL 보관·base backup 시각)에서 읽는다(ADR 0085 Consequences).
+        monitoring:
+          podMonitorEnabled: false
+          grafanaDashboard:
+            create: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cnpg-system
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

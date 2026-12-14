@@ -1,0 +1,7 @@
+# 전환 1단계 커밋 뒤 운영이 받을 렌더(infra/envs/prod + postgres-cnpg). 계약 테스트만 쓴다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../envs/prod
+components:
+  - ../../../components/postgres-cnpg
