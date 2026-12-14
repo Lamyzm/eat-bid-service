@@ -21,6 +21,8 @@ declare global {
       /** build가 바뀌었는데 서버가 비교할 수 없다고(`reload`) 답한다. */
       tooMany: (since: string, through: string, asOf: string) => void;
       reloads: () => number;
+      /** 새 공고 갈래의 수집 상태만 바꾼다(늦음·모름 화면 확인용). */
+      setNotices: (lane: IntakeStatusV1Response['notices']) => void;
     };
   }
 }
@@ -56,7 +58,8 @@ function Stage() {
         server.tooMany(since, asOf);
         setCurrent(status(through, asOf));
       },
-      reloads: () => reloads
+      reloads: () => reloads,
+      setNotices: (lane) => setCurrent((previous) => ({ ...previous, notices: lane }))
     };
   }, []);
   return (
