@@ -86,6 +86,11 @@ describe("수집 표지 글", () => {
     expect(copy.title).toBe("52분째 새 수집 없음");
   });
 
+  test("늦음이 한 시간을 넘으면 시간으로 내림해 머리의 `N시간 전`과 단위를 맞춘다", () => {
+    const copy = customerStateCopy("intake.late", { lastPublishedAt: Temporal.Instant.from("2026-12-13T23:37:30Z"), asOf });
+    expect(copy.title).toBe("2시간째 새 수집 없음");
+  });
+
   test("끝난 회차가 한 번도 없으면 분을 쓰지 않는다", () => {
     expect(customerStateCopy("intake.late", { lastPublishedAt: null, asOf }).title).toBe("새 수집 없음");
   });

@@ -32,6 +32,11 @@ export function minutesBetween(from: Temporal.Instant, to: Temporal.Instant): nu
   return Math.max(0, Math.floor(to.since(from).total({ unit: "minutes" })));
 }
 
+/** 늘어나는 경과를 `52분`·`2시간`으로 쓴다. 한 시간부터는 시간으로 내림한다 — 머리의 `마지막 수집 2시간 전`과 단위를 맞춘다. */
+export function elapsedText(minutes: number): string {
+  return minutes < 60 ? `${minutes}분` : `${Math.floor(minutes / 60)}시간`;
+}
+
 /** 열 자리 사업자번호를 `123-45-67890`으로 쓴다. 정규화되지 않은 값은 받은 그대로 둔다 — 사전이 번호를 고치지 않는다. */
 export function businessNumberText(digits: string): string {
   return /^[0-9]{10}$/u.test(digits) ? `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}` : digits;

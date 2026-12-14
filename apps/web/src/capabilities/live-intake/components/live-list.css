@@ -16,17 +16,34 @@
   transition: transform 200ms ease-out;
 }
 
+/* 줄 안은 한 줄이다. 넘친 글이 다음 줄 위로 겹치지 않게 자르되, 초점 테두리는 보이게 조금 남긴다. */
 .live-list__slot[data-kind='row'] {
   height: var(--live-row-h);
+  overflow: clip;
+  overflow-clip-margin: 0.25rem;
 }
 
 .live-list__slot[data-kind='head'] {
   height: var(--live-head-h);
 }
 
-/* 1.2초 옅은 파랑을 머금었다가 0.8초에 걷힌다. 움직임 줄이기 설정은 따르지 않는다(2026-12-12 결정). */
+/*
+ * 새 줄은 옛 줄이 미끄러지는 200ms 동안 떠올라 같은 자리에서 두 줄 글이 겹쳐 보이지 않게 한다. 그 뒤 1.2초 옅은 파랑을 머금었다가
+ * 0.8초에 걷힌다. 움직임 줄이기 설정은 따르지 않는다(2026-12-12 결정).
+ */
 .live-list__slot[data-arrived] {
-  animation: live-list-arrive 2s linear 1;
+  animation:
+    live-list-enter 200ms ease-out 1,
+    live-list-arrive 2s linear 1;
+}
+
+@keyframes live-list-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes live-list-arrive {

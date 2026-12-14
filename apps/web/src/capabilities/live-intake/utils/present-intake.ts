@@ -36,7 +36,7 @@ const NOUN_COPY: Readonly<
   },
   결과: {
     arrived: (count) => `결과 ${count}건 들어옴`,
-    outside: (count) => `새 결과 ${count}건 · 지금 조건 밖`,
+    outside: (count) => `결과 ${count}건 · 지금 조건 밖`,
     reload: '새 결과가 있어요 · 다시 읽기'
   }
 };

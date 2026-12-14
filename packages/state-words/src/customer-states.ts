@@ -7,7 +7,7 @@
 import { seconds, type ElapsedMilliseconds, type FloorRate, type Temporal } from "@eatbid/domain";
 import type { ArtKey } from "./art.js";
 import type { HelpAnchor, StateAction, StateDetail, StateExtraLine, StateMotion, StateText, StateTone, StateWeight } from "./entry.js";
-import { businessNumberText, dayText, minutesBetween, objectParticle, percentText, timeText } from "./format.js";
+import { businessNumberText, dayText, elapsedText, minutesBetween, objectParticle, percentText, timeText } from "./format.js";
 
 /** 상태마다 글에 끼우는 사실. 날짜를 쓰는 상태는 오늘도 받는다 — 올해가 아니면 연도까지 쓰기 때문이다. */
 export interface CustomerStateFacts {
@@ -134,7 +134,7 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   // 수집 표지(ADR 0121, PDR-0032). 판정은 서버가 하고 사전은 글만 고른다. `수집 중`은 오늘 수집 머리만 띄운다(02 §2.5).
   "intake.collecting": entry("intake.collecting", { weight: "cell", label: "수집 중", title: ({ startedAt, today }) => `수집 중 · ${timeText(startedAt, today)} 시작`, art: "intake-collecting", motion: "none", tone: "neutral" }),
   // 늦음은 위험 빨강 한 단이다. 화면이 고칠 수 없으니 eaT에서 직접 보는 길만 둔다. #907 결과가 나오면 이 한 줄만 고친다(02 §2.7).
-  "intake.late": entry("intake.late", { weight: "cell", label: "수집 늦음", title: ({ lastPublishedAt, asOf }) => (lastPublishedAt === null ? "새 수집 없음" : `${minutesBetween(lastPublishedAt, asOf)}분째 새 수집 없음`), actions: [{ kind: "open-site", label: "eaT에서 확인" }], art: "intake-late", motion: "none", tone: "danger" }),
+  "intake.late": entry("intake.late", { weight: "cell", label: "수집 늦음", title: ({ lastPublishedAt, asOf }) => (lastPublishedAt === null ? "새 수집 없음" : `${elapsedText(minutesBetween(lastPublishedAt, asOf))}째 새 수집 없음`), actions: [{ kind: "open-site", label: "eaT에서 확인" }], art: "intake-late", motion: "none", tone: "danger" }),
   // 표지를 못 읽어도 목록은 그대로 두고 시각 자리만 비운다(02 §2.5).
   "intake.unknown": entry("intake.unknown", { weight: "cell", title: "마지막 수집 –", art: "intake-unknown", motion: "none", tone: "neutral" }),
 });

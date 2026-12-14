@@ -2,7 +2,9 @@
  * @module 책임: 즉시 반영 목록의 머리 한 줄 — 건수 문장(`role="status"`)·마지막 수집 글·기다림 칩(`새 N건 · 맨 위로`·다시 읽기·조건 밖)·
  * 자동 반영 멈춤 단추 — 을 그린다(web redesign 02 §2.4, 09 §9.2). view만 그리고 판정하지 않는다.
  *
- * 머리는 높이가 한 줄로 고정이라 글이 바뀌어도 아래 목록을 밀지 않는다. 기다림 칸은 비었을 때도 자리를 잡아 둔다.
+ * 머리 높이는 고정이라 글이 바뀌어도 아래 목록을 밀지 않는다. 넓은 폭은 한 줄이고, 좁은 폭(sm 아래)은 늘 두 줄 — 위는 기다림 칩,
+ * 아래는 갈래 글과 멈춤 — 이다. 칩이 없을 때도 위 줄 높이를 비워 두어 칩이 나타나도 높이가 그대로다. 오른쪽 맞춤이라 왼쪽에 칩이
+ * 나타나도 오른쪽 글은 움직이지 않는다.
  */
 'use client';
 
@@ -41,39 +43,47 @@ export function IntakeHeader({
     <div
       data-slot='intake-header'
       className={cn(
-        'flex h-chip min-w-0 items-center justify-end gap-3 whitespace-nowrap',
+        'flex min-w-0 items-center justify-end gap-3 whitespace-nowrap max-sm:flex-col max-sm:items-end max-sm:gap-0',
         className
       )}
     >
-      <WaitingSlot
-        view={view}
-        onRelease={onRelease}
-        onReload={onReload}
-        clearConditions={clearConditions}
-      />
-      {/* 건수가 바뀔 때만 글이 바뀐다. 경과 시각은 이 밖에 두어 1분마다 늙어도 낭독기가 다시 읽지 않는다. */}
-      <p role='status' aria-atomic='true' className='text-label text-ink-2 max-sm:sr-only'>
-        {view.arrived}
-      </p>
-      <LaneText lane={view.lane} />
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Toggle
-              size='sm'
-              aria-label={PAUSE_LABEL}
-              pressed={view.paused}
-              onPressedChange={onTogglePause}
-            />
-          }
-        >
-          {view.paused ? <Icons.play aria-hidden /> : <Icons.pause aria-hidden />}
-        </TooltipTrigger>
-        <TooltipContent variant='kit'>{view.pauseHint}</TooltipContent>
-      </Tooltip>
+      <div className='flex h-chip min-w-0 items-center justify-end gap-3'>
+        <WaitingSlot
+          view={view}
+          onRelease={onRelease}
+          onReload={onReload}
+          clearConditions={clearConditions}
+        />
+        {/* 건수가 바뀔 때만 글이 바뀐다. 경과 시각은 이 밖에 두어 1분마다 늙어도 낭독기가 다시 읽지 않는다. */}
+        <p role='status' aria-atomic='true' className='text-label text-ink-2 max-sm:sr-only'>
+          <span key={view.arrivedKey ?? 'none'}>{view.arrived}</span>
+        </p>
+      </div>
+      <div className='flex h-chip max-w-full min-w-0 items-center justify-end gap-3'>
+        <LaneText lane={view.lane} />
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Toggle
+                size='sm'
+                aria-label={PAUSE_LABEL}
+                pressed={view.paused}
+                onPressedChange={onTogglePause}
+                className={cn('shrink-0', TOUCH_REACH)}
+              />
+            }
+          >
+            {view.paused ? <Icons.play aria-hidden /> : <Icons.pause aria-hidden />}
+          </TooltipTrigger>
+          <TooltipContent variant='kit'>{view.pauseHint}</TooltipContent>
+        </Tooltip>
+      </div>
     </div>
   );
 }
+
+/** 좁은 폭(손가락)에서만 누름 자리를 44px 가까이 넓힌다. 보이는 크기는 그대로다. */
+const TOUCH_REACH = 'relative max-sm:after:absolute max-sm:after:-inset-2';
 
 function WaitingSlot({
   view,
@@ -85,13 +95,13 @@ function WaitingSlot({
   switch (waiting.kind) {
     case 'reload':
       return (
-        <Button variant='chip-brand' onClick={onReload}>
+        <Button variant='chip-brand' onClick={onReload} className={cn('shrink-0', TOUCH_REACH)}>
           {waiting.text}
         </Button>
       );
     case 'queued':
       return (
-        <Button variant='chip-brand' onClick={onRelease}>
+        <Button variant='chip-brand' onClick={onRelease} className={cn('shrink-0', TOUCH_REACH)}>
           {waiting.text}
         </Button>
       );
@@ -103,12 +113,7 @@ function WaitingSlot({
         </span>
       );
     case 'none':
-      // 칩이 나타날 때 옆 글이 밀리지 않게 빈 칩 자리를 잡아 둔다. 보이지 않고 읽히지도 않는다.
-      return (
-        <span aria-hidden='true' className='invisible inline-flex h-chip px-chip text-table'>
-          새 0건 · 맨 위로
-        </span>
-      );
+      return null;
   }
 }
 
@@ -116,13 +121,13 @@ function LaneText({ lane }: { readonly lane: IntakeLaneView }) {
   if (lane.kind === 'late') {
     return (
       <span className='inline-flex min-w-0 items-center gap-2 text-label'>
-        <strong className='font-semibold text-danger'>{lane.label}</strong>
+        <strong className='shrink-0 font-semibold text-danger'>{lane.label}</strong>
         <span className='truncate text-ink-2'>{lane.text}</span>
         <a
           href={EAT_SITE_URL}
           target='_blank'
           rel='noopener noreferrer'
-          className='inline-flex items-center gap-1 font-semibold text-brand-strong hover:underline'
+          className='inline-flex shrink-0 items-center gap-1 font-semibold text-brand-strong hover:underline'
         >
           {lane.actionLabel}
           <Icons.externalLink aria-hidden className='size-3.5' />

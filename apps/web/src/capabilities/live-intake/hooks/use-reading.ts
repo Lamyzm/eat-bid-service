@@ -19,13 +19,18 @@ export function useReading(onChange: (reading: boolean) => void): ReadingProbe {
 
   useEffect(() => {
     const top = topRef.current;
-    // IntersectionObserver는 조상 스크롤 판의 잘림까지 셈하므로 문서 스크롤과 오늘 수집의 고정 판 스크롤을 한 길로 본다.
     if (top === null || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry === undefined) return;
-      const rootTop = entry.rootBounds?.top ?? 0;
-      setScrolledPast(!entry.isIntersecting && entry.boundingClientRect.top < rootTop);
-    });
+    // 견줄 위 가장자리는 목록을 품은 가장 가까운 스크롤 판이다. 문서 화면 기준으로 견주면 쪽 가운데서 시작하는 안쪽 스크롤 판
+    // (오늘 수집의 고정 판)을 내려도 표식이 아직 화면 안이라 읽는 중을 놓친다.
+    const root = scrollParentOf(top);
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry === undefined) return;
+        const rootTop = entry.rootBounds?.top ?? 0;
+        setScrolledPast(!entry.isIntersecting && entry.boundingClientRect.top < rootTop);
+      },
+      { root }
+    );
     observer.observe(top);
     return () => observer.disconnect();
   }, []);
@@ -60,4 +65,14 @@ export function useReading(onChange: (reading: boolean) => void): ReadingProbe {
   }, [reading]);
 
   return { topRef, listRef };
+}
+
+/** 세로로 스크롤되는 가장 가까운 조상. 없으면 `null`(문서 화면)이다. */
+function scrollParentOf(element: HTMLElement): HTMLElement | null {
+  for (let node = element.parentElement; node !== null; node = node.parentElement) {
+    if (node === document.body || node === document.documentElement) return null;
+    const overflow = getComputedStyle(node).overflowY;
+    if (overflow === 'auto' || overflow === 'scroll' || overflow === 'overlay') return node;
+  }
+  return null;
 }

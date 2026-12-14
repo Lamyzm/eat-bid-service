@@ -32,10 +32,14 @@ test.beforeAll(() => {
   };
 });
 
-async function openStage(page: Page) {
+/** `panel`이면 쪽 가운데서 시작하는 안쪽 스크롤 판(오늘 수집의 고정 판 꼴) 안에 올린다. */
+async function openStage(page: Page, options: { readonly panel?: boolean } = {}) {
   await page.setViewportSize({ width: 1366, height: 768 });
+  const mount = options.panel
+    ? '<div style="height:200px"></div><div id="panel" style="height:400px;overflow:auto"><div id="root"></div></div>'
+    : '<div id="root"></div>';
   await page.setContent(
-    `<!doctype html><html lang="ko"><head><style>body{margin:0;padding-bottom:100vh;font:14px sans-serif}${stage.css}</style></head><body><div id="root"></div></body></html>`
+    `<!doctype html><html lang="ko"><head><style>body{margin:0;padding-bottom:100vh;font:14px sans-serif}${stage.css}</style></head><body>${mount}</body></html>`
   );
   // 모듈로 싣는다. 보통 script로 실으면 묶음의 최상위 이름이 전역을 덮는다.
   await page.addScriptTag({ content: stage.js, type: 'module' });
@@ -139,6 +143,28 @@ test('목록을 내려 읽는 중이면 새 줄은 `새 N건 · 맨 위로` 뒤�
   await chip.click();
   await expect(page.getByRole('link', { name: '새 학교 900' })).toBeFocused();
   expect((await schools(page))[0]).toBe('새 학교 900');
+});
+
+test('쪽 가운데서 시작하는 안쪽 스크롤 판을 내려도 읽는 중으로 보고 새 줄을 붙든다', async ({ page }) => {
+  await openStage(page, { panel: true });
+  // 판 안 표식은 판 위로 사라지지만 화면(viewport) 기준으로는 아직 위에서 80px 아래다 — 화면 기준 판정이면 여기서 읽는 중을 놓친다.
+  await page.evaluate(async () => {
+    document.getElementById('panel')!.scrollTop = 120;
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  });
+  await page.evaluate(() =>
+    window.liveIntake!.publish('41', '42', '2026-12-14T01:40:30Z', [
+      {
+        id: '900',
+        school: '새 학교 900',
+        order: 1,
+        area: '김해',
+        arrivedAt: '2026-12-14T01:40:30Z'
+      }
+    ])
+  );
+  await expect(page.getByRole('button', { name: '새 1건 · 맨 위로' })).toBeAttached();
+  expect((await schools(page))[0]).toBe('김해 학교 1');
 });
 
 test('멈춘 동안 받은 줄은 기다리고 줄에 둔 초점은 그대로다 — 다시 켜면 끼우고 초점이 새 줄로 간다', async ({

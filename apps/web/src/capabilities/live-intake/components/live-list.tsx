@@ -1,5 +1,5 @@
 /**
- * @module 책임: 줄이 끼어도 아래가 밀리지 않는(transform 자리, CLS 0) 묶음 목록을 그린다. 묶음 머리·줄 꽂기·새 줄 강조·읽는 중 알림·
+ * @module 책임: 줄이 끼어도 보던 줄의 레이아웃 자리가 그대로인(transform 자리, CLS 0) 묶음 목록을 그린다. 묶음 머리·줄 꽂기·새 줄 강조·읽는 중 알림·
  * `맨 위로` 뒤 초점 옮기기를 맡고, 줄의 생김새와 뜻은 화면의 `renderRow`·`renderHead`가 소유한다(09 §9.3 `live-list`).
  *
  * 화면은 머리(`IntakeHeader`)와 이 목록을 함께 감싼 판에 `data-live-region`을 단다 — 초점이 목록에서 머리 칩으로 옮겨도 읽는 중으로
@@ -76,6 +76,8 @@ export function LiveList<Row>({
           role={semantics === 'rowgroup' ? 'rowgroup' : undefined}
           aria-label={label}
           className='m-0 block list-none p-0'
+          // 판 높이는 줄 수만큼 늘어난다 — 목록이 화면보다 짧으면 목록 뒤 내용은 늘어난 만큼 내려간다. 붙들지 않을 때 줄이 내려가는
+          // 것은 눈에 보이는 의도된 움직임이다.
           style={{ height: stackOffset(layout.rowCount, layout.headCount) }}
         >
           {layout.slots.map((slot) => (
@@ -84,7 +86,10 @@ export function LiveList<Row>({
               data-key={slot.key}
               data-kind={slot.kind}
               data-arrived={flashing.has(slot.key) ? '' : undefined}
-              onAnimationEnd={() => settle(slot.key)}
+              onAnimationEnd={(event) => {
+                // 떠오름(200ms)이 먼저 끝난다. 강조가 끝날 때만 거둔다.
+                if (event.animationName === 'live-list-arrive') settle(slot.key);
+              }}
               className='live-list__slot'
               style={{ transform: `translateY(${stackOffset(slot.rowsBefore, slot.headsBefore)})` }}
             >

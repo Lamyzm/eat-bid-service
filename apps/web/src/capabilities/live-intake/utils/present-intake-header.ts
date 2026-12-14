@@ -28,6 +28,8 @@ export interface IntakeHeaderView {
   readonly lane: IntakeLaneView;
   /** `role="status"` 안의 건수 문장. 없으면 빈 글이다. */
   readonly arrived: string;
+  /** 건수 문장을 낸 묶음. 같은 건수가 연달아 와도 낭독기가 다시 읽도록 묶음이 바뀌면 문장 자리를 새로 꽂는다. */
+  readonly arrivedKey: number | null;
   readonly waiting: IntakeWaiting;
   readonly paused: boolean;
   /** 멈춤 단추의 팁 글. 단추 이름은 늘 `자동 반영 멈춤`이고 눌림 상태가 멈춤을 말한다. */
@@ -65,6 +67,7 @@ export function presentIntakeHeader(input: IntakeHeaderInput): IntakeHeaderView 
       showCollecting: input.showCollecting
     }),
     arrived: arrivedSentence(input.noun, input.batch, asOf),
+    arrivedKey: input.batch?.id ?? null,
     waiting: presentWaiting(input),
     paused: input.paused,
     pauseHint: input.paused ? '자동 반영 다시 켜기' : '자동 반영 멈추기'
