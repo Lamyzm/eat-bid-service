@@ -20,7 +20,9 @@ from .mart_support import build_mart, create_source_release, fetch_all, mart_pla
 # `MART_AS_OF`(2026-08-29 14:00 KST) 기준이다. 24달 창은 개찰 KST 날짜 2024-08-30부터 그날까지다.
 OPENED = datetime(2026, 5, 12, 1, 0, tzinfo=UTC)
 FIRST_DAY_IN_WINDOW = datetime(2024, 8, 29, 15, 30, tzinfo=UTC)  # 2024-08-30 00:30 KST
-LAST_DAY_OUT_OF_WINDOW = datetime(2024, 8, 29, 14, 30, tzinfo=UTC)  # 2024-08-29 23:30 KST
+LAST_DAY_OUT_OF_WINDOW = datetime(
+    2024, 8, 29, 14, 30, tzinfo=UTC
+)  # 2024-08-29 23:30 KST
 
 ENTRY_COLUMNS = (
     "supplier_party_id, auction_attempt_id, result, roster_size, submission_count, bid_base_rate, "
@@ -28,9 +30,15 @@ ENTRY_COLUMNS = (
 )
 
 
-def _build(services: PipelineServices, filler=fill_firm_round_entry, mart_name="firm_round_entry") -> int:
+def _build(
+    services: PipelineServices,
+    filler=fill_firm_round_entry,
+    mart_name="firm_round_entry",
+) -> int:
     build_id, _ = build_mart(
-        services, mart_plan(create_source_release(services), mart_name=mart_name), filler
+        services,
+        mart_plan(create_source_release(services), mart_name=mart_name),
+        filler,
     )
     return build_id
 
@@ -106,7 +114,9 @@ def _round(
     return attempt_id
 
 
-def _rows(services: PipelineServices, build_id: int, firms: list[int]) -> dict[tuple[int, int], tuple]:
+def _rows(
+    services: PipelineServices, build_id: int, firms: list[int]
+) -> dict[tuple[int, int], tuple]:
     rows = fetch_all(
         services,
         f"select {ENTRY_COLUMNS} from mart.firm_round_entry "
@@ -137,7 +147,10 @@ def test_결과_갈래와_값을_업체마다_기초금액_대비_투찰률_축�
         awarded_rate=Decimal("90.500"),
     )
     not_awarded = _round(
-        pipeline_services, winner, [(above, Decimal("90.100"), "위상회")], organization_id=school
+        pipeline_services,
+        winner,
+        [(above, Decimal("90.100"), "위상회")],
+        organization_id=school,
     )
     # 낙찰은 다른 업체인데 하한율이 없으면 하한 위아래를 가를 근거가 없다.
     no_floor = _round(
@@ -156,10 +169,21 @@ def test_결과_갈래와_값을_업체마다_기초금액_대비_투찰률_축�
     )
 
     assert rows[(winner.supplier_party_id, awarded)][2:] == (
-        "awarded", 3, 1, Decimal("89.5950"), Decimal("89.1000"), Decimal("89.5950"),
-        winner.supplier_party_id, "낙찰상회",
+        "awarded",
+        3,
+        1,
+        Decimal("89.5950"),
+        Decimal("89.1000"),
+        Decimal("89.5950"),
+        winner.supplier_party_id,
+        "낙찰상회",
     )
-    assert rows[(above.supplier_party_id, awarded)][2:6] == ("above-floor", 3, 1, Decimal("90.2880"))
+    assert rows[(above.supplier_party_id, awarded)][2:6] == (
+        "above-floor",
+        3,
+        1,
+        Decimal("90.2880"),
+    )
     assert rows[(below.supplier_party_id, awarded)][2] == "below-floor"
     # 낙찰 결정이 없는 공고는 낙찰 업체도 낙찰 값도 없다.
     assert rows[(above.supplier_party_id, not_awarded)][2] == "not-awarded"
@@ -185,7 +209,10 @@ def test_이름_바뀐_업체는_한_정체성으로_묶이고_줄마다_그때�
     after = _round(
         pipeline_services,
         renamed,
-        [(renamed, Decimal("90.600"), "새상호푸드"), (namesake, Decimal("91.000"), "옛상호축산")],
+        [
+            (renamed, Decimal("90.600"), "새상호푸드"),
+            (namesake, Decimal("91.000"), "옛상호축산"),
+        ],
         organization_id=school,
     )
 
@@ -221,10 +248,19 @@ def test_한_업체가_여러_번_낸_공고는_한_줄이고_낙찰된_투찰�
         awarded_rate=Decimal("90.500"),
     )
 
-    rows = _rows(pipeline_services, _build(pipeline_services), [firm.supplier_party_id, other.supplier_party_id])
+    rows = _rows(
+        pipeline_services,
+        _build(pipeline_services),
+        [firm.supplier_party_id, other.supplier_party_id],
+    )
 
     # 명단 크기는 업체 수(둘)이고 이 업체가 낸 수는 둘이다. 값은 두 투찰의 평균이 아니라 낙찰된 투찰이다.
-    assert rows[(firm.supplier_party_id, attempt)][2:6] == ("awarded", 2, 2, Decimal("89.5950"))
+    assert rows[(firm.supplier_party_id, attempt)][2:6] == (
+        "awarded",
+        2,
+        2,
+        Decimal("89.5950"),
+    )
     assert rows[(other.supplier_party_id, attempt)][3:5] == (2, 1)
 
 
@@ -247,15 +283,24 @@ def test_최신_개정본_명단만_읽고_낙찰자는_같은_core의_회차_�
     attempt = _round(
         pipeline_services,
         current,
-        [(current, Decimal("90.700"), "새명단상회"), (stale, Decimal("92.000"), "옛명단상회")],
+        [
+            (current, Decimal("90.700"), "새명단상회"),
+            (stale, Decimal("92.000"), "옛명단상회"),
+        ],
         organization_id=school,
         awarded_rate=Decimal("90.700"),
         external_bid_id=external,
     )
 
     firm_build = _build(pipeline_services)
-    summary_build = _build(pipeline_services, fill_org_round_summary, "org_round_summary")
-    rows = _rows(pipeline_services, firm_build, [stale.supplier_party_id, current.supplier_party_id])
+    summary_build = _build(
+        pipeline_services, fill_org_round_summary, "org_round_summary"
+    )
+    rows = _rows(
+        pipeline_services,
+        firm_build,
+        [stale.supplier_party_id, current.supplier_party_id],
+    )
 
     assert {key[0]: row[2] for key, row in rows.items() if key[1] == attempt} == {
         current.supplier_party_id: "awarded",
@@ -268,7 +313,9 @@ def test_최신_개정본_명단만_읽고_낙찰자는_같은_core의_회차_�
         (summary_build, attempt),
     )
     # 두 mart가 같은 공고에 다른 낙찰자를 내면 업체 상세와 학교 페이지가 다른 사실을 말한다(ADR 0099 결정 2).
-    assert {row[8] for key, row in rows.items() if key[1] == attempt} == {summary_winner}
+    assert {row[8] for key, row in rows.items() if key[1] == attempt} == {
+        summary_winner
+    }
 
 
 def test_24달_창_밖과_개찰이_45일_넘게_늦은_공고는_싣지_않는다(
@@ -290,7 +337,12 @@ def test_24달_창_밖과_개찰이_45일_넘게_늦은_공고는_싣지_않는�
         organization_id=school,
         opened_at=LAST_DAY_OUT_OF_WINDOW,
     )
-    gap = _round(pipeline_services, firm, [(firm, Decimal("90.500"), None)], organization_id=school)
+    gap = _round(
+        pipeline_services,
+        firm,
+        [(firm, Decimal("90.500"), None)],
+        organization_id=school,
+    )
     with pipeline_services.connection.cursor() as cursor:
         # 공고가 개찰보다 50일 앞이면 원천 입력 오류로 보고 회차 요약처럼 격리한다(EAT-199).
         cursor.execute(
@@ -314,7 +366,10 @@ def test_자리값이_섞인_사정률은_값만_비우고_줄과_판정은_남�
     attempt = _round(
         pipeline_services,
         winner,
-        [(winner, Decimal("90.500"), None), (garbled, Decimal("123456789012.000"), None)],
+        [
+            (winner, Decimal("90.500"), None),
+            (garbled, Decimal("123456789012.000"), None),
+        ],
         organization_id=school,
         awarded_rate=Decimal("90.500"),
     )
@@ -329,7 +384,9 @@ def test_자리값이_섞인_사정률은_값만_비우고_줄과_판정은_남�
     )
 
     rows = _rows(
-        pipeline_services, _build(pipeline_services), [winner.supplier_party_id, garbled.supplier_party_id]
+        pipeline_services,
+        _build(pipeline_services),
+        [winner.supplier_party_id, garbled.supplier_party_id],
     )
 
     assert rows[(garbled.supplier_party_id, attempt)][2] == "above-floor"
