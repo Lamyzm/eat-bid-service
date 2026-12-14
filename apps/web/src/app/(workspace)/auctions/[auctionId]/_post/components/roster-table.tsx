@@ -26,7 +26,7 @@ import type { RosterRowView, RosterView } from '../utils/post-view';
 function Row({ row }: { readonly row: RosterRowView }) {
   return (
     <TableRow data-mine={row.mine || undefined} className={cn(row.mine && 'bg-press')}>
-      <TableCell className='w-20 text-left'>
+      <TableCell className='w-20 text-left max-md:w-14'>
         <span className='inline-flex items-center gap-2'>
           <span className='inline-flex w-4'>
             {row.mark === null ? null : <RowMark kind={row.mark} />}
@@ -34,9 +34,12 @@ function Row({ row }: { readonly row: RosterRowView }) {
           {row.rankText}
         </span>
       </TableCell>
-      <TableCell className='max-w-60 text-left font-semibold text-ink-1'>
-        <span className='flex min-w-0 items-center gap-2'>
-          <span className='truncate'>{row.name}</span>
+      {/* 좁은 폭에서는 답 칸(기초금액 대비)이 밀려나지 않게 이름 칸을 줄이고 `내 사업장` 표지를 이름 아래로 내린다. */}
+      <TableCell className='max-w-60 text-left font-semibold text-ink-1 max-md:max-w-28'>
+        <span className='flex min-w-0 items-center gap-2 max-md:flex-col max-md:items-start max-md:gap-1'>
+          <span className='max-w-full truncate' title={row.name}>
+            {row.name}
+          </span>
           {row.mine ? <Badge variant='kit'>내 사업장</Badge> : null}
         </span>
       </TableCell>
@@ -65,7 +68,7 @@ export function RosterTable({ view }: { readonly view: RosterView }) {
         <span className='text-table text-ink-3'>{view.summaryText}</span>
       </div>
       <Table density='kit' data-slot='roster-table'>
-        <TableCaption className='sr-only'>개찰 명단. 개찰 순위 순서예요.</TableCaption>
+        <TableCaption className='sr-only'>개찰 명단. 개찰 순위대로예요.</TableCaption>
         <TableHeader>
           <TableRow>
             <TableHead className='text-left'>개찰 순위</TableHead>
@@ -98,10 +101,21 @@ export function RosterTable({ view }: { readonly view: RosterView }) {
           ) : null}
         </TableBody>
       </Table>
-      <div className='flex flex-wrap items-center justify-between gap-3 border-t border-danger pt-2'>
-        <span className='text-table font-semibold text-danger'>
-          {view.floorText === null ? '하한선 모름' : `하한선 ${view.floorText}`}
-        </span>
+      {/* 하한선은 한 번만 긋는다 — 펼치면 표 안 하한선 줄이 맡고, 여기에는 접는 단추만 남긴다. 두 번 그으면 펼친 하한미달 줄이
+          아래 하한선 기준으로 하한 위처럼 읽힌다. */}
+      <div
+        className={cn(
+          'flex flex-wrap items-center justify-between gap-3',
+          !open && 'border-t border-danger pt-2'
+        )}
+      >
+        {open ? (
+          <span />
+        ) : (
+          <span className='text-table font-semibold text-danger'>
+            {view.floorText === null ? '하한선 모름' : `하한선 ${view.floorText}`}
+          </span>
+        )}
         {view.below.length === 0 ? null : (
           <Button variant='chip' aria-expanded={open} onClick={() => setOpen((value) => !value)}>
             {open ? '하한미달 접기' : `하한미달 ${formatCount(view.below.length, '곳')} 보기`}

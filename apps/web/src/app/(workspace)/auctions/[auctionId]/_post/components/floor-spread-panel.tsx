@@ -65,7 +65,8 @@ function Bars({ width, view }: { readonly width: number; readonly view: FloorSpr
       {view.marks
         .filter((mark) => {
           const gap = plotNumber(mark.gapPp);
-          return gap >= plotNumber(view.minPp) && gap <= plotNumber(view.maxPp);
+          // 범위 밖 셈(`present-floor-spread`)과 같은 경계다 — 아래 끝은 안, 위 끝은 밖.
+          return gap >= plotNumber(view.minPp) && gap < plotNumber(view.maxPp);
         })
         .map((mark) => {
           const markX = x.toPixel(plotNumber(mark.gapPp));

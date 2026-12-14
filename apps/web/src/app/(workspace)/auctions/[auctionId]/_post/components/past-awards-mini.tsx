@@ -33,7 +33,7 @@ export function PastAwardsMini({ view }: { readonly view: PastAwardsView }) {
         </span>
       </div>
       {rows.length === 0 ? (
-        <EmptyState title='지난 1년 같은 하한율 낙찰이 없어요' />
+        <EmptyState title='지난 1년 하한율이 같은 낙찰이 없어요' />
       ) : (
         <>
           <PastAwardsPlot

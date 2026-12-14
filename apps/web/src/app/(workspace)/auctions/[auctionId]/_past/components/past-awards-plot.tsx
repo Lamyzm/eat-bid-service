@@ -117,7 +117,7 @@ function PlotLayers({
     <g
       tabIndex={0}
       role='group'
-      aria-label='점을 방향키로 옮겨 공고마다 낙찰 값을 읽어요'
+      aria-label='방향키로 점을 옮기면 공고마다 낙찰 값을 읽어 줘요'
       data-slot='past-plot'
       onPointerMove={focus.onPointerMove}
       onPointerLeave={focus.onPointerLeave}

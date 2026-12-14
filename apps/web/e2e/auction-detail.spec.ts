@@ -69,7 +69,9 @@ test.describe('사업장 둘 계정', () => {
 
   test('지난 낙찰 점 그림은 방향키로 점을 옮겨 공고마다 낙찰 값을 읽어 준다', async ({ page }) => {
     await open(page, UPCOMING_AUCTION_ID, 1366);
-    const plot = page.getByRole('group', { name: '점을 방향키로 옮겨 공고마다 낙찰 값을 읽어요' });
+    const plot = page.getByRole('group', {
+      name: '방향키로 점을 옮기면 공고마다 낙찰 값을 읽어 줘요'
+    });
     await plot.focus();
     await page.keyboard.press('Home');
     const live = plot.locator('[aria-live="polite"]');
@@ -183,6 +185,26 @@ test.describe('긴 실명 사업장 10곳 계정', () => {
         }
       }
 
+      // 명단의 답 칸(기초금액 대비)과 결과 칸은 긴 이름·내 사업장 표지가 있어도 판 안에 보인다.
+      // 판 테두리가 아니라 안쪽 여백을 뺀 내용 폭과 견준다 — 표가 여백까지 밀려도 글이 잘린다.
+      const rosterBox = await page.locator('[data-slot="roster-panel"]').evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        return { x: box.x, width: box.width - Number.parseFloat(style.paddingRight) };
+      });
+      const cells = page
+        .locator('[data-slot="roster-panel"] tbody tr[data-mine]')
+        .first()
+        .locator('td');
+      for (const index of [2, 4]) {
+        const cell = await cells.nth(index).boundingBox();
+        expect(
+          rosterBox !== null &&
+            cell !== null &&
+            cell.x + cell.width <= rosterBox.x + rosterBox.width + 0.5
+        ).toBe(true);
+      }
+
       await expectNoComputedGreen(page);
       await expectOneAnswerNumber(page);
       expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
@@ -207,6 +229,20 @@ test.describe('긴 실명 사업장 10곳 계정', () => {
       ).toBe(true);
     });
   }
+
+  test('명단의 하한미달 줄을 펴면 하한선 줄 하나 아래에 붙고 접으면 표 아래 하한선으로 돌아간다', async ({
+    page
+  }) => {
+    await open(page, CROWDED_AUCTION_ID, 1366);
+    const roster = page.locator('[data-slot="roster-panel"]');
+    await expect(roster.getByText('하한선 90.000%')).toHaveCount(1);
+    await roster.getByRole('button', { name: '하한미달 2곳 보기' }).click();
+    await expect(roster.locator('[data-slot="roster-floor-divider"]')).toHaveCount(1);
+    await expect(roster.getByText('하한선 90.000%')).toHaveCount(1);
+    await roster.getByRole('button', { name: '하한미달 접기' }).click();
+    await expect(roster.locator('[data-slot="roster-floor-divider"]')).toHaveCount(0);
+    await expect(roster.getByText('하한선 90.000%')).toHaveCount(1);
+  });
 
   test('번호 표지와 오른쪽 내 결과 줄은 가리키거나 초점을 주면 짝이 함께 강조된다', async ({
     page

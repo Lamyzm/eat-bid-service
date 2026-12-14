@@ -28,7 +28,7 @@ function Body({ view }: { readonly view: ValueRailView }) {
     case 'no-business':
       return <NoBusinessNotice />;
     case 'closed':
-      return <EmptyState title='마감했어요. 개찰을 기다려요' />;
+      return <EmptyState title='마감됐어요. 개찰을 기다리고 있어요' />;
     case 'values':
       return <Values view={view} />;
   }

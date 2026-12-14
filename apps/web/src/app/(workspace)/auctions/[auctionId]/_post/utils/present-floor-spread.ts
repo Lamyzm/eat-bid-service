@@ -76,7 +76,7 @@ export function presentFloorSpread(input: {
       ? []
       : [
           {
-            term: `하한 위 ${formatCount(above.length, '곳')} 가운데`,
+            term: `하한 위 ${formatCount(above.length, '곳')} 가운데 값`,
             detail: formatPercentPointDelta(medianAbove)
           }
         ]),
@@ -84,7 +84,7 @@ export function presentFloorSpread(input: {
       ? []
       : [
           {
-            term: `하한미달 ${formatCount(below.length, '곳')} 가운데`,
+            term: `하한미달 ${formatCount(below.length, '곳')} 가운데 값`,
             detail: formatPercentPointDelta(medianBelow)
           }
         ]),
