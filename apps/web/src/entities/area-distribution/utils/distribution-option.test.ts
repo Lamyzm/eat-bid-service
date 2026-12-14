@@ -21,7 +21,7 @@ describe('분포 그림 option(distribution-option)', () => {
   test('막대는 구간 가운데에 놓이고 폭은 그림 폭에서 구간 몫이다', () => {
     const bar = series[0] as { data: [number, number][]; barWidth: number };
     expect(bar.data[0]).toEqual([0.005, 2]);
-    expect(bar.barWidth).toBe((700 * 0.01) / 0.35 - 2);
+    expect(bar.barWidth).toBe((700 * 0.01) / 0.35 - 3);
   });
 
   test('하한미달 면은 축 왼쪽 끝부터 하한선까지, 선은 하한선과 가운데 둘이다', () => {

@@ -38,6 +38,9 @@ const AXIS = 28;
 const MARK_ROW = 11;
 const MARK_ROWS = 4;
 
+/** `하한미달` 글(13px 넉 자)과 양옆 여백이 들어가는 면 폭이다. */
+const UNDER_LABEL_PX = 64;
+
 const pp = (text: string) => Number(text);
 
 /** 같은 구간의 점을 위로 쌓는다. 하한선보다 축 왼쪽 끝 아래인 점은 맨 왼쪽 구간에 모아 그린다. */
@@ -63,7 +66,7 @@ export function distributionOption(
   const max = pp(view.axis.maxPp);
   const first = view.bins[0];
   const binWidth = first === undefined ? 0.01 : pp(first.toPp) - pp(first.fromPp);
-  const barPx = Math.max(1, (widthPx * binWidth) / (max - min) - 2);
+  const barPx = Math.max(1, (widthPx * binWidth) / (max - min) - 3);
   const marksHeight = view.marks.length === 0 ? 0 : 14 + MARK_ROW * MARK_ROWS;
   const ticks = view.axis.ticksPp.map(pp);
   const text = { fontFamily: palette.font, fontSize: LABEL, fontWeight: 600 } as const;
@@ -83,18 +86,20 @@ export function distributionOption(
       { left: 4, right: 4, bottom: AXIS, height: marksHeight }
     ],
     xAxis: [
+      { ...xAxis, gridIndex: 0, axisLabel: { show: false } },
       {
         ...xAxis,
-        gridIndex: 0,
+        gridIndex: 1,
+        // 눈금 글은 점 줄 아래 맨 밑에 둔다. 점이 없으면 점 칸 높이가 0이라 막대 바로 아래에 온다.
         axisLabel: {
           customValues: ticks,
+          alignMaxLabel: 'right',
           fontFamily: palette.font,
           fontSize: LABEL,
           color: palette.muted,
           formatter: (value: number) => (value === 0 ? '0' : `${value > 0 ? '+' : ''}${value}%p`)
         }
-      },
-      { ...xAxis, gridIndex: 1, show: false }
+      }
     ],
     yAxis: [
       { type: 'value', gridIndex: 0, show: false, min: 0 },
@@ -112,19 +117,27 @@ export function distributionOption(
         markArea: {
           silent: true,
           itemStyle: { color: palette.dangerWeak },
-          label: { ...text, color: palette.danger, position: 'insideBottomLeft', distance: 6 },
+          // 면이 이름표보다 좁으면(400 폭) 글이 하한선을 덮어 이름표를 뺀다. 면의 뜻은 하한선 이름표와 숨은 요약이 말한다.
+          label: {
+            ...text,
+            show: (widthPx * -min) / (max - min) >= UNDER_LABEL_PX,
+            color: palette.danger,
+            position: 'insideBottomLeft',
+            distance: 6
+          },
           data: [[{ xAxis: min, name: '하한미달' }, { xAxis: 0 }]]
         },
         markLine: {
           silent: true,
           symbol: 'none',
-          label: { ...text, position: 'insideEndTop' },
+          label: { ...text },
           data: [
             {
               xAxis: 0,
               name: '하한선',
               lineStyle: { color: palette.danger, width: 1.5, type: 'solid' },
-              label: { formatter: '{b}', color: palette.danger, position: 'insideEndBottom' }
+              // 하한선 이름표는 선 왼쪽, 가운데 이름표는 선 오른쪽에 둔다 — 두 선이 가까워도 글이 겹치지 않는다.
+              label: { formatter: '{b}', color: palette.danger, position: 'end', align: 'right' }
             },
             ...(view.medianPp === null
               ? []
@@ -133,7 +146,12 @@ export function distributionOption(
                     xAxis: pp(view.medianPp),
                     name: medianLabel(view.medianPp),
                     lineStyle: { color: palette.ink, width: 1.5, type: [4, 4] as number[] },
-                    label: { formatter: '{b}', color: palette.ink, position: 'end' as const }
+                    label: {
+                      formatter: '{b}',
+                      color: palette.ink,
+                      position: 'end' as const,
+                      align: 'left' as const
+                    }
                   }
                 ])
           ]
