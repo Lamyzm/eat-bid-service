@@ -5,6 +5,7 @@ import {
   baseRelativeBidRateTextSchema,
   bidRateTextSchema,
   observedBidRateTextSchema,
+  percentagePointDifferenceTextSchema,
   percentagePointsTextSchema,
   ratioTextSchema,
   reservePriceRatioTextSchema,
@@ -45,6 +46,15 @@ export const baseRelativeBidRateWireSchema = z.strictObject({
     + "fractional digits, matching numeric(9,4) mart columns.",
 });
 
+// 같은 기초금액 축의 두 값 사이 거리다. 값이 아니라 차라서 `BaseRelativeBidRate`에 음수를 허용하지 않고 따로 둔다.
+export const percentagePointDifferenceWireSchema = z.strictObject({
+  value: percentagePointDifferenceTextSchema,
+  unit: z.literal("percentage-points"),
+}).meta({
+  id: "PercentagePointDifference",
+  description: "A signed distance between two base-relative bid rates on a 100-point scale with four fractional digits.",
+});
+
 export const ratioWireSchema = z.strictObject({
   value: ratioTextSchema,
   unit: z.literal("ratio"),
@@ -64,5 +74,6 @@ export type PercentagePointsWire = z.infer<typeof percentagePointsWireSchema>;
 export type BidRateWire = z.infer<typeof bidRateWireSchema>;
 export type BaseRelativeBidRateWire = z.infer<typeof baseRelativeBidRateWireSchema>;
 export type ObservedBidRateWire = z.infer<typeof observedBidRateWireSchema>;
+export type PercentagePointDifferenceWire = z.infer<typeof percentagePointDifferenceWireSchema>;
 export type RatioWire = z.infer<typeof ratioWireSchema>;
 export type ReservePriceRatioWire = z.infer<typeof reservePriceRatioWireSchema>;

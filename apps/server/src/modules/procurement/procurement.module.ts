@@ -41,6 +41,12 @@ import type { AuctionLedgerReader } from "./application/auction-ledger-reader";
 import { AuctionLedgerController } from "./presentation/http/auction-ledger.controller";
 import { MyAuctionLedgerController } from "./presentation/http/my-auction-ledger.controller";
 import { MyAreaAwardsController } from "./presentation/http/area-awards.controller";
+import { AwardPointsController } from "./presentation/http/award-points.controller";
+import { AuctionDetailController } from "./presentation/http/auction-detail.controller";
+import { ListAreaAwardPoints } from "./application/award-points";
+import type { AwardPointsReader } from "./application/award-points-reader";
+import { GetMyAuctionBidValues } from "./application/auction-bid-values";
+import { GetMyAuctionOutcome } from "./application/auction-outcome";
 import { GetMyAuctionLedger } from "./application/my-auction-ledger";
 import { ListMyAuctionLedgerArrivals } from "./application/my-auction-ledger-arrivals";
 import type { MyAuctionLedgerReader } from "./application/my-auction-ledger-reader";
@@ -117,6 +123,7 @@ import {
   BID_BOARD_ITEM_HISTORY_READER,
   MY_AUCTION_LEDGER_READER,
   AREA_AWARDS_READER,
+  AWARD_POINTS_READER,
   OWN_BID_READER,
   MARKET_ROUND_READER,
   MORNING_HABIT_READER,
@@ -441,6 +448,50 @@ const listMyAreaAwardsProvider = {
   ) => new ListMyAreaAwards(snapshot, businesses, businessAreas, ledger, reader, clock),
 };
 
+// 지역 낙찰 점은 활성 지역 mart build 하나를 고정해 점과 조건 칸 건수를 같은 build에서 센다(#931).
+const listAreaAwardPointsProvider = {
+  provide: ListAreaAwardPoints,
+  inject: [AWARD_POINTS_READER],
+  useFactory: (reader: AwardPointsReader) => new ListAreaAwardPoints(reader),
+};
+
+// 공고 상세 값 칸은 넣을 공고와 같은 칸 조립·같은 장부를 쓴다 — 두 화면이 같은 공고에 다른 값을 보이지 않게(#931).
+const getMyAuctionBidValuesProvider = {
+  provide: GetMyAuctionBidValues,
+  inject: [
+    OPEN_AUCTION_READER, DecideLearnedPick, CheckAuctionAmountAccess, BUSINESS_AREA_READER, BID_BOARD_ITEM_HISTORY_READER,
+    QuietBidDisplayLedger, CLOCK,
+  ],
+  useFactory: (
+    reader: OpenAuctionReader,
+    decideLearnedPick: DecideLearnedPick,
+    amountAccess: CheckAuctionAmountAccess,
+    businessAreas: BusinessAreaReader,
+    itemHistory: BidBoardItemHistoryReader,
+    ledger: QuietBidDisplayLedger,
+    clock: Clock,
+  ) => new GetMyAuctionBidValues(reader, decideLearnedPick, amountAccess, businessAreas, itemHistory, ledger, clock),
+};
+
+// 공고 상세 결과 칸은 결과 화면 장부와 같은 회차 사실·같은 결과 말을 읽는다. 순위만 명단(캐시)에서 더한다(#931).
+const getMyAuctionOutcomeProvider = {
+  provide: GetMyAuctionOutcome,
+  inject: [
+    READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER,
+    CACHED_AUCTION_ROSTER_READER, LEARNED_PICK_READER, CLOCK,
+  ],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    auctions: AuctionReader,
+    ledger: AuctionLedgerReader,
+    myLedger: MyAuctionLedgerReader,
+    roster: AuctionRosterReader,
+    learned: LearnedPickReader,
+    clock: Clock,
+  ) => new GetMyAuctionOutcome(snapshot, businesses, auctions, ledger, myLedger, roster, learned, clock),
+};
+
 // 운영자 업체 장부는 사장님 장부와 같은 개찰 사실·값 reader를 읽고, 학습 값이 없는 공고는 그 달 기준 계산식 값으로 채운다(#403).
 const getOperatorFirmLedgerProvider = {
   provide: GetOperatorFirmLedger,
@@ -515,6 +566,8 @@ const findMyBidObservationsProvider = {
     AuctionLedgerController,
     MyAuctionLedgerController,
     MyAreaAwardsController,
+    AwardPointsController,
+    AuctionDetailController,
     OperatorFirmLedgerController,
     AreaAnalysisController,
     MyBidObservationsController,
@@ -538,6 +591,9 @@ const findMyBidObservationsProvider = {
     getMyAuctionLedgerProvider,
     listMyAuctionLedgerArrivalsProvider,
     listMyAreaAwardsProvider,
+    listAreaAwardPointsProvider,
+    getMyAuctionBidValuesProvider,
+    getMyAuctionOutcomeProvider,
     getOperatorFirmLedgerProvider,
     getAreaAnalysisProvider,
     findAnalysisTimeSeriesProvider,

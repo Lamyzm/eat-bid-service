@@ -61,6 +61,8 @@ export const BID_BOARD_ITEM_HISTORY_READER = Symbol("BID_BOARD_ITEM_HISTORY_READ
 export const MY_AUCTION_LEDGER_READER = Symbol("MY_AUCTION_LEDGER_READER");
 /** 결과 화면 `내 지역 다른 공고`의 회차 사실·지역 읽기다(#924). */
 export const AREA_AWARDS_READER = Symbol("AREA_AWARDS_READER");
+/** 공고 상세 `이 지역 낙찰 점`의 활성 지역 mart build 읽기다(#931). */
+export const AWARD_POINTS_READER = Symbol("AWARD_POINTS_READER");
 export const BUSINESS_EAT_OBSERVATION_STORE = Symbol("BUSINESS_EAT_OBSERVATION_STORE");
 /** 활성 학습 맞춤 값 build의 (업체, 공고 목록) 읽기다(ADR 0076 결정 6). 지정 쓰기와 토큰을 나눠 읽기 경로가 쓰기 표면을 얻지 않게 한다. */
 export const LEARNED_PICK_READER = Symbol("LEARNED_PICK_READER");
