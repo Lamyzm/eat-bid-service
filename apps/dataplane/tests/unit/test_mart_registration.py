@@ -11,6 +11,7 @@ from pathlib import Path
 
 from eatbid.mart.build_marts import (
     BUILDER_PENDING_MARTS,
+    FIRM_MARTS,
     HISTORY_MARTS,
     OPEN_AUCTION_MARTS,
 )
@@ -89,3 +90,12 @@ def test_참가제한지역_mart는_명령이_고른_지역_체계와_상관없�
     )
     assert region_scheme_for("org_round_summary", DEFAULT_REGION_SCHEME) == DEFAULT_REGION_SCHEME
     assert "eligibility_round" in HISTORY_MARTS
+
+
+def test_업체_회차_mart는_다섯_자리에_등록되고_밤_예약만_만든다() -> None:
+    assert "firm_round_entry" in MART_NAMES
+    assert MART_TABLES["firm_round_entry"] == "mart.firm_round_entry"
+    assert FIRM_MARTS == ("firm_round_entry",)
+    # 과거 기록 예약(하루 네 번)과 발행 DAG의 스냅샷 어느 쪽에도 들지 않는다(ADR 0099 결정 3).
+    assert not set(FIRM_MARTS) & set(HISTORY_MARTS)
+    assert not set(FIRM_MARTS) & set(OPEN_AUCTION_MARTS)

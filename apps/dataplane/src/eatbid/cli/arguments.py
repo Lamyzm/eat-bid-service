@@ -326,6 +326,9 @@ def build_parser(command_names: Iterable[str]) -> argparse.ArgumentParser:
     history_marts.add_argument("--as-of", required=True, type=aware_datetime)
     history_marts.add_argument("--region-scheme", default=DEFAULT_REGION_SCHEME)
     history_marts.add_argument("--result-dir", type=Path, default=None)
+    # 어느 예약의 mart 묶음인가. 과거 기록 예약(하루 네 번)과 밤 업체 예약(하루 한 번, ADR 0099 결정 3)이 같은 명령·같은
+    # 입력 고르기를 쓰고 만드는 mart만 다르다. 이름을 직접 받지 않는 이유는 묶음의 권위를 YAML이 아니라 코드에 두기 위해서다.
+    history_marts.add_argument("--set", dest="mart_set", choices=["history", "firm"], default="history")
 
     # 예약 entrypoint다(ADR 0076 결정 4). 입력 발행·모형·켜진 업체는 원장·스위치에서 명령이 고르므로 인자로 받지 않는다.
     # `--as-of`가 "마감 전"의 기준 시각이다.

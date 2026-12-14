@@ -54,7 +54,12 @@ from eatbid.mart.build_marts import (
     resolve_marts,
 )
 from eatbid.mart.eligibility_round import fill_eligibility_round
-from eatbid.mart.history_schedule import history_marts_to_build, read_history_schedule
+from eatbid.mart.firm_round import fill_firm_round_entry
+from eatbid.mart.history_schedule import (
+    SCHEDULED_MART_SETS,
+    history_marts_to_build,
+    read_history_schedule,
+)
 from eatbid.mart.models import MartBuildPlan, MartName, region_scheme_for
 from eatbid.mart.open_auction_snapshot import open_auction_snapshot_filler
 from eatbid.mart.org_round_summary import fill_org_round_summary
@@ -990,10 +995,15 @@ replay_candidate_parameters(args.as_of),
         """예약 entrypoint다. 최신 발행을 아직 반영하지 않은 과거 기록 mart만 다시 만든다(ADR 0060).
 
         새 발행이 없으면 빈 결과로 성공한다 — 할 일이 없는 것이 정상 상태다. 발행 DAG는 이제 스냅샷만 만들므로
-        회차 요약·낙찰률 분포가 새 발행을 따라가는 길은 이 명령 하나다.
+        회차 요약·낙찰률 분포가 새 발행을 따라가는 길은 이 명령 하나다. 밤 업체 예약은 같은 명령을 `--set firm`으로 불러
+        업체 회차 mart만 만든다(ADR 0099 결정 3).
         """
         schedule = read_history_schedule(self._connection)
-        marts = history_marts_to_build(schedule, calc_version=args.calc_version)
+        marts = history_marts_to_build(
+            schedule,
+            calc_version=args.calc_version,
+            marts=SCHEDULED_MART_SETS[getattr(args, "mart_set", "history")],
+        )
         if not marts or schedule.latest is None:
             return ()
         return self._build_and_announce(
@@ -1362,6 +1372,7 @@ def build_application(config: ApplicationSettings) -> Application:
                 "win_rate_distribution_monthly": fill_win_rate_distribution,
                 "open_auction_snapshot": open_auction_snapshot_filler(store),
                 "eligibility_round": fill_eligibility_round,
+                "firm_round_entry": fill_firm_round_entry,
             },
         ),
         reference_http_client=reference_client,

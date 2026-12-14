@@ -25,6 +25,7 @@ MART_TABLES: Mapping[MartName, str] = {
     "win_rate_distribution_monthly": "mart.win_rate_distribution_monthly",
     "open_auction_snapshot": "mart.open_auction_snapshot",
     "eligibility_round": "mart.eligibility_round",
+    "firm_round_entry": "mart.firm_round_entry",
 }
 
 # 한 mart build가 주 표 말고 함께 채우는 표다. 주 표만 지우고 재개하면 같은 build의 요약 줄이 남아 다시 넣을 때 PK에서
@@ -57,6 +58,9 @@ RETENTION: Mapping[MartName, timedelta] = {
     "open_auction_snapshot": timedelta(days=7),
     # 회차 요약과 같은 과거 기록 mart다. 물린 build를 읽는 화면이 없다.
     "eligibility_round": timedelta(hours=3),
+    # 업체 상세의 커서는 활성 build에 묶여 바뀌면 409라 물린 build를 읽는 요청이 없다. 사본 하나가 수 GB라 기본 1일로 두면
+    # 짓는 사본·활성 사본·어제 사본 셋이 함께 디스크를 든다(ADR 0099 Consequences).
+    "firm_round_entry": timedelta(hours=3),
 }
 
 # 맨 `FOR UPDATE`가 맞다. core·ingest가 `FOR NO KEY UPDATE`로 내린 이유(EAT-286)는 mart 행을 넣을 때

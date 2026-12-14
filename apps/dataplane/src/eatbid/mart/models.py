@@ -22,6 +22,7 @@ MartName = Literal[
     "win_rate_distribution_monthly",
     "open_auction_snapshot",
     "eligibility_round",
+    "firm_round_entry",
 ]
 
 MART_NAMES: tuple[MartName, ...] = get_args(MartName)
