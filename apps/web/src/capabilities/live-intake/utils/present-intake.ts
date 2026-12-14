@@ -32,13 +32,13 @@ const NOUN_COPY: Readonly<
 > = {
   공고: {
     arrived: (count) => `새 공고 ${count}건 들어옴`,
-    outside: (count) => `새 공고 ${count}건 · 조건에 안 맞아 숨김`,
+    outside: (count) => `걸어 둔 조건으로 숨긴 새 공고 ${count}건`,
     queued: (count) => `새 공고 ${count}건 · 맨 위로`,
     reload: '새 공고 불러오기'
   },
   결과: {
     arrived: (count) => `새 결과 ${count}건 들어옴`,
-    outside: (count) => `새 결과 ${count}건 · 조건에 안 맞아 숨김`,
+    outside: (count) => `걸어 둔 조건으로 숨긴 새 결과 ${count}건`,
     queued: (count) => `새 결과 ${count}건 · 맨 위로`,
     reload: '새 결과 불러오기'
   }
