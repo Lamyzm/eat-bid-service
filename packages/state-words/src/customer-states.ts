@@ -7,7 +7,7 @@
 import { seconds, type ElapsedMilliseconds, type FloorRate, type Temporal } from "@eatbid/domain";
 import type { ArtKey } from "./art.js";
 import type { HelpAnchor, StateAction, StateDetail, StateExtraLine, StateMotion, StateText, StateTone, StateWeight } from "./entry.js";
-import { businessNumberText, dayText, objectParticle, percentText, timeText } from "./format.js";
+import { businessNumberText, dayText, elapsedText, minutesBetween, objectParticle, percentText, timeText } from "./format.js";
 
 /** 상태마다 글에 끼우는 사실. 날짜를 쓰는 상태는 오늘도 받는다 — 올해가 아니면 연도까지 쓰기 때문이다. */
 export interface CustomerStateFacts {
@@ -45,6 +45,14 @@ export interface CustomerStateFacts {
   "cell.save-failed": undefined;
   "cell.sign-out-failed": undefined;
   "cell.sign-out-unconfirmed": undefined;
+  /** 지금 도는 수집이 시작한 시각이다. 오늘이면 시각만, 아니면 날짜까지 쓴다. */
+  "intake.collecting": { readonly startedAt: Temporal.ZonedDateTime; readonly today: Temporal.PlainDate };
+  /**
+   * 늦음은 마지막 발행 회차가 끝난 뒤 흐른 분으로 말한다. 기준 시각은 브라우저 시계가 아니라 서버가 판정한 시각(`asOf`)이다 —
+   * 판정 근거와 같은 "지금"이어야 한다(ADR 0121 결정 5). 한 번도 끝난 회차가 없으면 분을 쓰지 않는다.
+   */
+  "intake.late": { readonly lastPublishedAt: Temporal.Instant | null; readonly asOf: Temporal.Instant };
+  "intake.unknown": undefined;
 }
 
 export type CustomerStateCode = keyof CustomerStateFacts;
@@ -123,6 +131,12 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   "cell.save-failed": entry("cell.save-failed", { weight: "cell", title: "저장하지 못했어요", actions: [RETRY], art: "cell-save-failed", motion: "none", tone: "danger" }),
   "cell.sign-out-failed": entry("cell.sign-out-failed", { weight: "cell", title: "로그아웃하지 못했어요", art: "cell-sign-out-failed", motion: "none", tone: "danger" }),
   "cell.sign-out-unconfirmed": entry("cell.sign-out-unconfirmed", { weight: "cell", title: "로그아웃을 확인하지 못했어요", detail: () => ["새로고침해 주세요"], art: "cell-sign-out-unconfirmed", motion: "none", tone: "caution" }),
+  // 수집 표지(ADR 0121, PDR-0032). 판정은 서버가 하고 사전은 글만 고른다. `수집 중`은 오늘 수집 머리만 띄운다(02 §2.5).
+  "intake.collecting": entry("intake.collecting", { weight: "cell", label: "수집 중", title: ({ startedAt, today }) => `${timeText(startedAt, today)}부터 수집 중`, art: "intake-collecting", motion: "none", tone: "neutral" }),
+  // 늦음은 위험 빨강 한 단이다. 화면이 고칠 수 없으니 eaT에서 직접 보는 길만 둔다. #907 결과가 나오면 이 한 줄만 고친다(02 §2.7).
+  "intake.late": entry("intake.late", { weight: "cell", label: "수집 늦음", title: ({ lastPublishedAt, asOf }) => (lastPublishedAt === null ? "수집 기록 없음" : `마지막 수집 ${elapsedText(minutesBetween(lastPublishedAt, asOf))} 전`), actions: [{ kind: "open-site", label: "eaT에서 확인" }], art: "intake-late", motion: "none", tone: "danger" }),
+  // 표지를 못 읽어도 목록은 그대로 두고 시각 자리만 비운다(02 §2.5).
+  "intake.unknown": entry("intake.unknown", { weight: "cell", title: "마지막 수집 –", art: "intake-unknown", motion: "none", tone: "neutral" }),
 });
 
 /** 그리는 쪽이 받는 글. 사실을 끼운 뒤라 문자열만 남는다. */

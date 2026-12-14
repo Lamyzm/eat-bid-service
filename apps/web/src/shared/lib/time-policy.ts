@@ -26,7 +26,9 @@ export const queryFreshness = Object.freeze({
    * 업체 한 곳 운영 판과 함께 넣은 고객 판. 우리 고객의 이용권·사업장은 고객 화면 명령으로 바뀌고 그 명령은 업체 갈래를 무효화하지 않는다 —
    * 업체 화면에 들어올 때마다 다시 읽는다(#712).
    */
-  operatorFirm: elapsedSeconds(0)
+  operatorFirm: elapsedSeconds(0),
+  /** 수집 표지는 읽을 때마다 새 판정이다. 옛 `asOf`가 남으면 `마지막 수집 N분 전`이 거짓이 되므로 화면에 들어올 때마다 다시 읽는다. */
+  intake: elapsedSeconds(0)
 });
 
 /**
@@ -35,6 +37,17 @@ export const queryFreshness = Object.freeze({
 export const collectionPoll = Object.freeze({
   running: elapsedSeconds(2.5),
   idle: elapsedSeconds(30)
+});
+
+/**
+ * 수집 즉시 반영(ADR 0121, web redesign 02 §2.2·§2.4). 표지는 성수기 수집 회차(수 분)보다 촘촘하게 읽어 줄이 늦게 와도 30초 안에 보인다.
+ * 강조는 1.2초 옅은 파랑이 0.8초에 걷히고 `animationend`로 거두지만, 숨은 탭은 움직임을 돌리지 않아 타이머가 한 번 더 거둔다.
+ * 들어온 줄 표지와 머리 건수는 수집 뒤 30분까지 둔다.
+ */
+export const intakePoll = Object.freeze({
+  interval: elapsedSeconds(30),
+  flashSweep: elapsedSeconds(2.1),
+  arrivalLife: elapsedMinutes(30)
 });
 
 /** 재시도 지수 대기의 첫 칸과 상한. Problem 응답은 Retry-After를 싣지 않아 429도 같은 대기를 쓴다. */
