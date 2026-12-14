@@ -15,5 +15,5 @@ export function ArrivedMark({
 }) {
   const text = arrivedMarkText(arrivedAt, asOf);
   if (text === null) return null;
-  return <span className='text-label font-semibold text-brand-strong'>{text}</span>;
+  return <span className='text-label font-semibold text-ink-2'>{text}</span>;
 }

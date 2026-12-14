@@ -17,7 +17,7 @@ const SESSION_COOKIE_VALUE = 'fixture-session';
 export const UNINITIALIZED_SESSION_COOKIE_VALUE = 'fixture-uninitialized';
 /**
  * 사업장 여럿을 가진 운영자 계정이다. 넣을 공고는 운영자에게만 열리고(PDR-0011) 사업장 수에 따라 첫 화면이 달라서, 쿠키 값
- * 끝의 숫자가 등록 사업장 수(2·5)를 고른다. 사업장 목록 fixture도 같은 쿠키를 읽는다.
+ * 끝의 숫자가 등록 사업장 수(2·5·10)를 고른다. 10곳은 넣을 공고 긴 이름 표본이다. 사업장 목록 fixture도 같은 쿠키를 읽는다.
  */
 export const OWNER_SESSION_COOKIE_PREFIX = 'fixture-owner-';
 

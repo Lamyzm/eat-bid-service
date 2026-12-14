@@ -19,7 +19,7 @@ export interface NationalValueView {
 /**
  * 값 칸 표시 모델이다. `value`의 숫자는 기초금액 대비 % 소수 셋으로 꼴을 맞춘 글이고 단위는 따로 둔다(ADR 0074).
  * `not-offered`(하한 88% 공고처럼 값을 내지 않는 공고)는 `–`만 보이고 까닭은 숨은 글로만 둔다(PDR-0031 결정 10).
- * 값을 받지 않는 사업장(`not-receiving`·`out-of-area`)은 `–`이고 까닭은 마우스 팁과 숨은 글로만 읽힌다(12-14 결정 3).
+ * 값이 나오지 않는 사업장(`not-receiving`·`out-of-area`)은 `–`이고 까닭은 마우스 팁과 숨은 글로만 읽힌다(12-14 결정 3).
  * 값이 안 뜨는 까닭 글은 모두 상태 사전의 글이다(ui-words §3) — 여기서 새 까닭 문장을 짓지 않는다.
  */
 export type BidValueCellView =
@@ -45,12 +45,12 @@ function words(text: StateText<never> | undefined): string {
 const NOT_COMPUTED = words(CUSTOMER_STATES['value.not-yet'].label);
 const NO_PASS = words(CUSTOMER_STATES['value.pass-waiting'].label);
 const NOT_OFFERED = words(CUSTOMER_STATES['value.not-offered'].title);
-// 넣을 지역을 아직 정하지 않은 사업장은 운영자가 지역을 정해 줄 때까지 확인 중인 사업장이다(사전 `business.checking`).
+// 넣을 지역을 아직 정하지 않은 사업장은 지역을 정하면 값이 나온다(사전 `value.area-unset`). 확인 중이라는 사실은 목록 위 한 줄이 말한다.
 // 서버가 까닭 갈래를 넓히면 이 표의 열쇠가 모자라 typecheck가 깨지고, 새 까닭을 사전 글과 짝짓게 한다.
 const NOT_RECEIVING_REASON: Record<
   Extract<BidBoardValueCellWire, { state: 'not-receiving' }>['reason'],
   string
-> = { 'area-unset': words(CUSTOMER_STATES['business.checking'].title) };
+> = { 'area-unset': words(CUSTOMER_STATES['value.area-unset'].title) };
 
 function nationalReasonText(reason: BidBoardNationalReasonWire): string {
   switch (reason.reason) {
@@ -93,14 +93,4 @@ export function presentBidValue(cell: BidBoardValueCellWire): BidValueCellView {
       // 이 공고의 참가 지역에 넣지 않는 사업장이라 이 공고에는 값을 드리지 않는다. 화면 조각은 이 칸을 줄에서 접는다.
       return { kind: 'out-of-area', reason: NOT_OFFERED };
   }
-}
-
-/** 값을 받지 않는 칸인가다. 줄에서 `값 안 받는 곳 N곳`으로 접을 칸을 가르는 기준이 여기 하나다. */
-export function isNotReceiving(view: BidValueCellView): boolean {
-  return view.kind === 'not-receiving' || view.kind === 'out-of-area';
-}
-
-/** 접은 줄 글 `값 안 받는 곳 N곳`이다. 받지 않는 칸이 없으면 null이라 줄을 그리지 않는다. */
-export function notReceivingLabel(count: number): string | null {
-  return count === 0 ? null : `값 안 받는 곳 ${formatCount(count, '곳')}`;
 }

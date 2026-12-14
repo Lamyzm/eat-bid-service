@@ -22,7 +22,10 @@ export interface MyBidObservationsInput {
  * 바뀌면 다른 항목이 된다. 최대 200개 조합이라 문자열 하나로 두어도 key 비교 비용이 문제가 되지 않는다.
  */
 export function bidObservationsIdentity(attempts: readonly BidObservationAttemptKey[]): string {
-  return attempts.map((key) => `${key.attemptId}:${key.revisionId}`).toSorted().join(',');
+  return attempts
+    .map((key) => `${key.attemptId}:${key.revisionId}`)
+    .toSorted()
+    .join(',');
 }
 
 export async function findMyBidObservationsWith(
@@ -50,8 +53,16 @@ export async function findMyBidObservationsWith(
       response.businessId !== path.businessId
     ) {
       throw new BidObservationsLineageError({
-        requested: { buildId: input.buildId, organizationId: input.organizationId, businessId: path.businessId },
-        received: { buildId: response.meta.buildId, organizationId: response.organizationId, businessId: response.businessId }
+        requested: {
+          buildId: input.buildId,
+          organizationId: input.organizationId,
+          businessId: path.businessId
+        },
+        received: {
+          buildId: response.meta.buildId,
+          organizationId: response.organizationId,
+          businessId: response.businessId
+        }
       });
     }
     return response;

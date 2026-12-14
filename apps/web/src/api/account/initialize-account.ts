@@ -1,8 +1,5 @@
 /** @module 책임: 계정 초기화 command를 계약대로 보내고 실패를 재시도 가능한 의미로 올린다. */
-import {
-  meV1Operations,
-  type AccountInitializationV1Response
-} from '@eatbid/contracts/api/v1/me';
+import { meV1Operations, type AccountInitializationV1Response } from '@eatbid/contracts/api/v1/me';
 
 import type { ContractRequest } from '../_transport/request-contract';
 import { mapAccountResourceError } from './account-resource-error';

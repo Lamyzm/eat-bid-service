@@ -7,7 +7,7 @@ import { WorkFrame } from './_components/work-frame';
 
 export default function WorkError({ retry }: { readonly retry: () => void }) {
   return (
-    <WorkFrame stamp={null}>
+    <WorkFrame>
       <RouteFailure subject='넣을 공고' retry={retry} />
     </WorkFrame>
   );

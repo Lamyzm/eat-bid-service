@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { LONG_NAME_CELLS } from '../__fixtures__/long-business-names';
-import { isNotReceiving, notReceivingLabel, presentBidValue } from './present-bid-value';
+import { presentBidValue } from './present-bid-value';
 
 const position = {
   amount: { amount: '48213500', currency: 'KRW' as const },
@@ -66,7 +66,7 @@ describe('값 칸 표시 모델(present-bid-value)', () => {
     });
     expect(presentBidValue({ state: 'not-receiving', reason: 'area-unset' })).toEqual({
       kind: 'not-receiving',
-      reason: '이 사업장은 확인 중이에요'
+      reason: '넣을 지역이 정해지면 값이 나와요'
     });
     expect(presentBidValue({ state: 'out-of-area' })).toEqual({
       kind: 'out-of-area',
@@ -77,12 +77,5 @@ describe('값 칸 표시 모델(present-bid-value)', () => {
       text: '계산 전'
     });
     expect(presentBidValue({ state: 'no-pass' })).toEqual({ kind: 'no-pass', text: '이용권 없음' });
-  });
-
-  test('값 안 받는 칸은 둘이고 접은 줄 글은 곳 수를 센다', () => {
-    const views = LONG_NAME_CELLS.map(({ cell }) => presentBidValue(cell));
-    expect(views.filter(isNotReceiving)).toHaveLength(2);
-    expect(notReceivingLabel(2)).toBe('값 안 받는 곳 2곳');
-    expect(notReceivingLabel(0)).toBeNull();
   });
 });

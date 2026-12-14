@@ -21,6 +21,8 @@ export interface CustomerStateFacts {
   "block.forbidden": undefined;
   "block.empty.results": undefined;
   "block.empty.area-search": undefined;
+  "block.empty.work": undefined;
+  "block.empty.work-filtered": undefined;
   "block.no-business": undefined;
   loading: undefined;
   "value.pass-waiting": undefined;
@@ -29,6 +31,7 @@ export interface CustomerStateFacts {
   "value.not-yet": { readonly schoolName: string };
   /** 하한율은 공고의 낙찰하한율이다(`88` → `하한율 88%`). */
   "value.not-offered": { readonly schoolName: string; readonly floorRate: FloorRate };
+  "value.area-unset": undefined;
   "business.checking": undefined;
   /** 넣을 지역을 모르는 사업장의 이름이다(상호, 없으면 같은 화면 값 칸과 같은 `N번 사업장`). 계정의 다른 사업장 목록은 그대로 보인다. */
   "business.checking-some": { readonly businesses: readonly string[] };
@@ -103,6 +106,9 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   // 빈 목록은 화면마다 한 줄이다. 화면을 지을 때 그 화면의 코드를 `block.empty.<화면>`으로 더한다.
   "block.empty.results": entry("block.empty.results", { weight: "block", title: "이번 달 개찰된 공고가 아직 없어요", art: "empty-results", motion: "once", tone: "neutral" }),
   "block.empty.area-search": entry("block.empty.area-search", { weight: "block", title: "맞는 지역이 없어요", art: "empty-area-search", motion: "none", tone: "neutral" }),
+  "block.empty.work": entry("block.empty.work", { weight: "block", title: "진행 중인 공고가 없어요", art: "empty-work", motion: "none", tone: "neutral" }),
+  // 걸어 둔 조건 때문에 빈 목록이다. 할 일(조건 지우기)은 화면이 단추로 붙인다 — 조건 상태는 화면이 안다.
+  "block.empty.work-filtered": entry("block.empty.work-filtered", { weight: "block", title: "조건에 맞는 공고가 없어요", art: "empty-work-filtered", motion: "none", tone: "neutral" }),
   "block.no-business": entry("block.no-business", { weight: "block", title: "등록한 사업장이 없어요", actions: [{ kind: "register", label: "사업장 등록" }], art: "no-business", motion: "once", tone: "brand" }),
   // 블록과 칸 둘 다에 쓰며 무게는 블록이다. 10초가 넘으면 `block.read-failed`로 바뀐다(LOADING_GIVES_UP_AFTER).
   loading: entry("loading", { weight: "block", title: "불러오는 중이에요", art: "loading", motion: "loop", tone: "neutral" }),
@@ -113,6 +119,8 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   // 다시 볼 시각은 원천이 없어 적지 않고, 아침마다 전화를 부르지 않게 문의 줄도 두지 않는다(§3.1).
   "value.not-yet": entry("value.not-yet", { help: "value-not-yet", weight: "block", label: "계산 전", title: "아직 계산 전이에요", detail: ({ schoolName }) => [schoolName], art: "not-yet", motion: "once", tone: "neutral" }),
   "value.not-offered": entry("value.not-offered", { help: "value-not-offered", weight: "block", title: "이 공고는 값을 드리지 않아요", detail: ({ schoolName, floorRate }) => [schoolName, `하한율 ${percentText(floorRate)}%`], art: "not-offered", motion: "once", tone: "neutral" }),
+  // 넣을 지역을 아직 정하지 않은 사업장의 값 칸이다. 표지(`label`)는 사업장 이름 옆, 까닭(`title`)은 `–` 칸의 팁으로 읽힌다.
+  "value.area-unset": entry("value.area-unset", { help: "value-area-unset", weight: "cell", label: "지역 미정", title: "넣을 지역이 정해지면 값이 나와요", art: "value-area-unset", motion: "none", tone: "neutral" }),
   "business.checking": entry("business.checking", { help: "business-checking", weight: "block", title: "이 사업장은 확인 중이에요", detail: () => ["담당자가 연락드릴게요"], art: "business-checking", motion: "once", tone: "neutral" }),
   // 일부 사업장만 지역을 모를 때 목록 위 한 줄이다. 그 사업장 몫이 목록에 빠졌다는 사실과 할 일을 말한다(#482).
   "business.checking-some": entry("business.checking-some", { help: "business-checking-some", weight: "cell", title: ({ businesses }) => `사업장 ${businesses.length}곳은 확인 중이에요`, detail: ({ businesses }) => [businesses.join(" · "), "담당자가 연락드릴게요"], art: "business-checking-some", motion: "none", tone: "neutral" }),

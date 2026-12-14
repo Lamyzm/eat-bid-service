@@ -43,6 +43,13 @@ import {
 } from './filter-combinations';
 import { isAccountDependencyUnavailableError } from './account-resource-error';
 import { accountQueryKeys, type PrivateWorkspaceScope } from './queries';
+import {
+  getWorkBoardWith,
+  getWorkFacetsWith,
+  type WorkBoardConditions,
+  type WorkBoardRead,
+  type WorkFacetsRead
+} from './work-board';
 
 /**
  * 세션 의존 조회에는 `use cache`를 두지 않는다. 이 응답은 쿠키마다 다르고 캐시 경계 안에서는 쿠키를
@@ -198,3 +205,23 @@ export type { BusinessBidValueRead };
 export function myBusinessesCacheKey(scope: PrivateWorkspaceScope): readonly unknown[] {
   return accountQueryKeys.businesses(scope.principalId, scope.workspaceId);
 }
+
+/**
+ * 넣을 공고 조건 목록이다. 사업장마다 값 칸을 고르므로 첫 진입이 무겁다 — 복기와 같은 무거운 조회 예산을 쓴다. 남의 사업장은 `forbidden`이고
+ * 그 밖의 실패는 던져 화면의 실패 갈래가 다룬다.
+ */
+export async function getWorkBoardFromServer(
+  conditions: WorkBoardConditions
+): Promise<WorkBoardRead> {
+  return await getWorkBoardWith(privateServerHeavyRequest, { conditions });
+}
+
+/** 조건 판의 칸마다 걸리는 공고 수다. 못 읽어도 목록은 그린다 — 판의 숫자만 비운다. */
+export async function getWorkFacetsFromServer(
+  conditions: WorkBoardConditions
+): Promise<WorkFacetsRead> {
+  return await getWorkFacetsWith(privateServerRequest, { conditions });
+}
+
+export type { WorkBoardConditions, WorkBoardRead, WorkFacetsRead };
+export { workBoardQueryKeys } from './work-board-queries';
