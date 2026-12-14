@@ -46,7 +46,8 @@ export function ConditionRow({ row, kind, onCheckedChange }: ConditionRowProps) 
     >
       <span
         className={cn(
-          'flex items-center gap-2',
+          // 긴 이름은 이름 칸 안에서 줄을 바꾸고 숫자 칸을 밀어내지 않는다.
+          'flex min-w-0 items-center gap-2',
           blocked ? 'font-medium text-ink-3' : 'font-semibold text-ink-1'
         )}
       >
@@ -64,7 +65,7 @@ export function ConditionRow({ row, kind, onCheckedChange }: ConditionRowProps) 
       </span>
       <span
         className={cn(
-          'tabular-nums',
+          'shrink-0 whitespace-nowrap tabular-nums',
           blocked ? 'font-medium text-ink-3' : 'font-semibold text-ink-2'
         )}
       >

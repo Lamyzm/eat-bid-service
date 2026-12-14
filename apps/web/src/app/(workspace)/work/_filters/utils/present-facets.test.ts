@@ -16,19 +16,26 @@ const areas = presentWorkAreas(WORK_BUSINESS_AREAS);
 const none = { businessIds: [], eligibilityAreaIds: [], items: [] };
 
 describe('조건 판 묶음(present-facets)', () => {
-  test('사업장은 값 받는 곳과 값 안 받는 곳 두 묶음으로 나눠 센다', () => {
+  test('조건 판은 사업장·지역·품목 세 묶음이다', () => {
     const groups = presentFacets({ facets: WORK_FACETS, businesses, areas, conditions: none });
-    expect(groups.map((group) => group.legend)).toEqual([
-      '값 받는 곳 8곳',
-      '값 안 받는 곳 2곳',
-      '지역',
-      '품목'
+    expect(groups.map((group) => group.legend)).toEqual(['사업장', '지역', '품목']);
+  });
+
+  test('넣을 지역이 미정인 사업장은 사업장 묶음 아래쪽에 두고 지역 미정 표지를 단다', () => {
+    const [business] = presentFacets({ facets: WORK_FACETS, businesses, areas, conditions: none });
+    expect(business!.rows).toHaveLength(10);
+    expect(business!.rows.map((row) => row.areaUnset)).toEqual([
+      ...Array<boolean>(8).fill(false),
+      true,
+      true
     ]);
+    const unset = businesses.filter((entry) => !entry.receiving).map((entry) => entry.id);
+    expect(business!.rows.slice(8).map((row) => row.value)).toEqual(unset);
   });
 
   test('아무것도 고르지 않으면 모든 칸이 켜져 있다', () => {
-    const [receiving] = presentFacets({ facets: WORK_FACETS, businesses, areas, conditions: none });
-    expect(receiving!.rows.every((row) => row.checked)).toBe(true);
+    const [business] = presentFacets({ facets: WORK_FACETS, businesses, areas, conditions: none });
+    expect(business!.rows.every((row) => row.checked)).toBe(true);
   });
 
   test('켠 칸을 끄면 남는 칸이 모두 0건일 때만 막는다', () => {
@@ -63,14 +70,13 @@ describe('조건 판 묶음(present-facets)', () => {
     expect(groups.flatMap((group) => group.rows).every((row) => row.resultCount !== 0)).toBe(true);
   });
 
-  test('값 안 받는 곳이 없으면 그 묶음을 두지 않는다', () => {
-    const receiving = businesses.filter((business) => business.receiving);
-    const groups = presentFacets({
-      facets: WORK_FACETS,
-      businesses: receiving,
-      areas,
-      conditions: none
-    });
-    expect(groups.some((group) => group.id === 'business-other')).toBe(false);
+  test('지역과 품목 칸에는 지역 미정 표지가 없다', () => {
+    const groups = presentFacets({ facets: WORK_FACETS, businesses, areas, conditions: none });
+    expect(
+      groups
+        .slice(1)
+        .flatMap((group) => group.rows)
+        .some((row) => row.areaUnset)
+    ).toBe(false);
   });
 });

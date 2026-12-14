@@ -27,6 +27,7 @@ export type ArtKey =
   | "not-yet"
   | "not-offered"
   | "business-checking"
+  | "value-area-unset"
   | "business-checking-some"
   | "other-owner"
   | "firm-unobserved"

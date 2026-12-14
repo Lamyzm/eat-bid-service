@@ -127,7 +127,7 @@ for (const width of [1366, 1920, 3840, 400] as const) {
           element.scrollWidth >= element.clientWidth
       );
       expect(clipped, '긴 이름은 끝을 말줄임한다').toBe(true);
-      // 칸 폭에 못 둔 값 받는 곳은 `N곳 더보기` 단추 하나로 접는다.
+      // 칸 폭에 못 둔 사업장 값은 `N곳 더보기` 단추 하나로 접는다.
       await expect(
         list(page)
           .getByRole('button', { name: /^\d곳 더보기$/ })
@@ -230,6 +230,33 @@ test('접은 `N곳 더보기`는 키보드로 열려 사업장마다의 이름�
   await expect(panel.getByRole('listitem').first()).toBeVisible();
   await expect(panel.getByText(/\d+\.\d{3}%/).first()).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/work-fold-open-1366.png` });
+});
+
+test('조건 판은 사업장을 한 묶음으로 두고 넣을 지역이 미정인 사업장은 아래쪽에 지역 미정 표지를 단다', async ({
+  page
+}) => {
+  await openWork(page, 1366);
+  // 사업장을 값이 나오는 곳과 아닌 곳으로 나눠 부르지 않는다(2026-12-15 사장님 결정).
+  await expect(page.getByText(/값 (안 )?받는 곳/)).toHaveCount(0);
+  const chip = page.getByRole('button', { name: /^사업장 10곳/ });
+  await expect(chip).toHaveText(/^사업장 10곳$/);
+  await chip.click();
+  const panel = page.getByRole('dialog', { name: '조건' });
+  await expect(panel.getByText('사업장', { exact: true })).toBeVisible();
+  const rows = panel.locator('[data-slot="condition-row"]');
+  const businessRows = rows.filter({ has: page.locator('[data-slot="badge"]') });
+  await expect(businessRows).toHaveCount(2);
+  await expect(businessRows.first()).toContainText('지역 미정');
+  await expect(businessRows.first().locator('[data-slot="badge"]')).toHaveAttribute(
+    'title',
+    '넣을 지역을 정하면 값이 나와요'
+  );
+  // 지역 미정 두 곳은 사업장 묶음의 맨 아래 두 줄이다.
+  const texts = await rows.allTextContents();
+  const unsetAt = texts.flatMap((text, index) => (text.includes('지역 미정') ? [index] : []));
+  expect(unsetAt).toEqual([8, 9]);
+  await businessRows.last().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/work-conditions-1366.png` });
 });
 
 test('400폭에서도 조건 판·마감 막대·목록이 한 열로 서고 값은 범위 한 줄이다', async ({ page }) => {

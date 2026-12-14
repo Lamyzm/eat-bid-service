@@ -10,7 +10,7 @@ import type { BidBoardBusinessAreaWire, RegisteredBusiness } from '@eatbid/contr
 export interface WorkBusiness {
   readonly id: string;
   readonly name: string;
-  /** 넣을 지역을 아는 사업장이다. 지역을 아직 정하지 않은 사업장은 값을 받지 않는다(서버 값 칸 `not-receiving`). */
+  /** 넣을 지역을 아는 사업장이다. 지역을 아직 정하지 않은 사업장은 값이 나오지 않는다(서버 값 칸 `not-receiving`, 화면 표지 `지역 미정`). */
   readonly receiving: boolean;
 }
 

@@ -18,7 +18,7 @@ const cellsOf = (auctionId: string) =>
   WORK_ROWS.find((row) => row.auctionId === auctionId)!.businessCells;
 
 describe('줄의 사업장 값 칸(present-business-values)', () => {
-  test('값 받는 곳은 칸으로 두고 값 안 받는 곳은 줄에 두지 않는다', () => {
+  test('값이 나오는 사업장은 칸으로 두고 지역 미정 사업장은 줄에 두지 않는다', () => {
     const values = presentBusinessValues(cellsOf('501'), businesses, []);
     expect(values.view.kind).toBe('values');
     if (values.view.kind !== 'values') return;
@@ -56,14 +56,14 @@ describe('줄의 사업장 값 칸(present-business-values)', () => {
     expect(values.view.folds[0]![0]!.name).toBe(LONG_BUSINESS_NAMES[1]);
   });
 
-  test('값 받는 곳이 모두 값을 드리지 않는 공고면 칸 하나로 접는다', () => {
+  test('값이 나오는 사업장이 모두 값을 드리지 않는 공고면 칸 하나로 접는다', () => {
     const values = presentBusinessValues(cellsOf('505'), businesses, []);
     expect(values.view.kind).toBe('not-offered');
     expect(values.mark).toBe('no-value');
     expect(values.summary.dim).toBe(true);
   });
 
-  test('값 받는 곳이 없으면 값 안 받는 곳 이름을 셋까지 두고 나머지는 센다', () => {
+  test('값이 나오는 사업장이 없으면 지역 미정 사업장 이름을 셋까지 두고 나머지는 센다', () => {
     const allGray = WORK_BUSINESSES.map((business) => ({
       registeredBusinessId: business.businessId,
       cell: { state: 'not-receiving' as const, reason: 'area-unset' as const }
@@ -85,7 +85,7 @@ describe('줄의 사업장 값 칸(present-business-values)', () => {
     expect(values.view.entries.map((entry) => entry.businessId)).toEqual(['102']);
   });
 
-  test('긴 이름 10곳 표본은 지역 밖과 값 안 받는 곳을 빼고 모든 갈래를 이름과 함께 그린다', () => {
+  test('긴 이름 10곳 표본은 지역 밖과 지역 미정을 빼고 모든 갈래를 이름과 함께 그린다', () => {
     const cells = LONG_NAME_CELLS.map((entry, index) => ({
       ...entry,
       registeredBusinessId: WORK_BUSINESSES[index]!.businessId

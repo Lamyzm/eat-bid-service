@@ -3,16 +3,15 @@
  *
  * 값 칸의 갈래와 글은 entity `bid-value-cell`이 소유한다. 여기서는 어느 사업장 칸을 이 줄에 둘지만 정한다(시안 work.html):
  * - 이 공고 참가 지역 밖의 사업장(`out-of-area`)은 이 공고와 무관하므로 줄에 두지 않는다.
- * - 값을 받지 않는 사업장(`not-receiving`)은 값을 받는 사업장이 있으면 줄에 두지 않는다. 줄마다 같은 `값 안 받는 곳 N곳`이 되풀이되어
- *   값을 가린다. 어느 사업장이 왜 값을 받지 않는지는 조건 판 사업장 단추와 그 팁이 말한다. 값 받는 곳이 없으면 이름과 `–`를 셋까지 둔다.
- * - 값을 받는 사업장이 모두 `값을 드리지 않는 공고`(하한 88%)면 사업장마다 `–`를 늘어놓지 않고 `–` 하나로 둔다.
- * - 값 받는 사업장 칸은 셋까지 두고 나머지는 `N곳 더보기`으로 접는다. 칸 폭이 모자라면 둘·하나만 두는데, 몇 칸이 서는지는 칸 폭을
+ * - 넣을 지역이 미정인 사업장(`not-receiving`)은 값이 나오는 사업장이 있으면 줄에 두지 않는다(되풀이가 값을 가린다). 그 사실은 조건 판
+ *   `지역 미정` 표지가 말한다. 값이 나오는 사업장이 없으면 이름과 `–`를 셋까지 두고 까닭은 `–`의 팁이다.
+ * - 값이 나오는 사업장이 모두 `값을 드리지 않는 공고`(하한 88%)면 사업장마다 `–`를 늘어놓지 않고 `–` 하나로 둔다.
+ * - 값이 나오는 사업장 칸은 셋까지 두고 나머지는 `N곳 더보기`로 접는다. 칸 폭이 모자라면 둘·하나만 두는데, 몇 칸이 서는지는 칸 폭을
  *   아는 CSS(container query)가 고르므로 여기서는 1·2·3칸을 둘 때의 `N곳 더보기`을 모두 만든다. 줄 높이가 정해져 있어 넘는 칸은 잘려
  *   말없이 사라지고, 이름을 한두 글자까지 줄이면 읽히지 않는다. 접은 사업장의 이름과 값은 팁·숨은 글로 읽힌다.
  */
 import type { BidBoardBusinessCellWire } from '@eatbid/contracts/api/v1/me';
 
-import type { NotReceivingEntry } from '@/entities/bid-value-cell/components/not-receiving-count';
 import {
   presentBidValue,
   type BidValueCellView
@@ -22,16 +21,22 @@ import { formatCount } from '@/shared/lib/number-format';
 
 import type { WorkBusiness } from '@/app/(workspace)/work/_utils/present-work-businesses';
 
+/** 넣을 지역이 미정이라 값이 나오지 않는 사업장 한 곳이다. 까닭은 값 칸 팁으로 읽힌다. */
+export interface NotReceivingEntry {
+  readonly name: string;
+  readonly reason: string;
+}
+
 export interface ValueEntry {
   readonly businessId: string;
   readonly name: string;
   readonly cell: BidValueCellView;
 }
 
-/** 값 받는 사업장이 없는 줄에서 이름을 늘어놓는 상한이다. 넘으면 `N곳 더보기`이다. */
+/** 값이 나오는 사업장이 없는 줄에서 이름을 늘어놓는 상한이다. 넘으면 `N곳 더보기`이다. */
 export const GRAY_NAMES_SHOWN = 3;
 
-/** 한 줄에 칸으로 두는 값 받는 사업장 수다. 넘으면 `N곳 더보기`으로 접는다. */
+/** 한 줄에 칸으로 두는 값이 나오는 사업장 수다. 넘으면 `N곳 더보기`로 접는다. */
 export const VALUE_ENTRIES_SHOWN = 3;
 
 /** 접은 사업장 한 곳의 팁 한 줄(`이름: 90.114%`)이다. */
@@ -44,14 +49,14 @@ export type BusinessValuesView =
   | {
       readonly kind: 'values';
       readonly entries: readonly ValueEntry[];
-      /** 칸을 k개 둘 때 `N곳 더보기`으로 접는 값 받는 사업장이다(`folds[k - 1]`). 칸 수는 `entries` 길이까지다. */
+      /** 칸을 k개 둘 때 `N곳 더보기`로 접는 값이 나오는 사업장이다(`folds[k - 1]`). 칸 수는 `entries` 길이까지다. */
       readonly folds: readonly (readonly FoldedEntry[])[];
-      /** 값 받는 사업장 전부다. 좁은 폭은 칸 대신 범위 한 줄이라 눌러 여는 목록으로 사업장마다의 값에 닿는다. */
+      /** 값이 나오는 사업장 전부다. 좁은 폭은 칸 대신 범위 한 줄이라 눌러 여는 목록으로 사업장마다의 값에 닿는다. */
       readonly all: readonly FoldedEntry[];
     }
-  /** 값 받는 사업장이 모두 값을 드리지 않는 공고다. 까닭은 숨은 글로만 읽힌다. */
+  /** 값이 나오는 사업장이 모두 값을 드리지 않는 공고다. 까닭은 숨은 글로만 읽힌다. */
   | { readonly kind: 'not-offered'; readonly reason: string }
-  /** 값 받는 사업장이 이 줄에 없다. 값을 받지 않는 사업장 이름을 셋까지 둔다. */
+  /** 값이 나오는 사업장이 이 줄에 없다. 지역 미정 사업장 이름을 셋까지 둔다. */
   | {
       readonly kind: 'not-receiving-only';
       readonly shown: readonly NotReceivingEntry[];

@@ -45,8 +45,6 @@ interface ConditionPanelProps {
   readonly applied: boolean;
   readonly groups: readonly ConditionGroupView[];
   readonly layout: keyof typeof MEANING;
-  /** 세 칸 묶음의 넓을 때 칸 수다. 넣을 공고는 사업장을 값 받는 곳·안 받는 곳 두 묶음으로 나눠 넷이다(시안 work.html). */
-  readonly columns?: 3 | 4;
   /** 판 아래 줄 앞부분(`지금 조건 공고 N건`). 뜻 한 줄은 꼴에서 붙인다. */
   readonly footer: ReactNode;
   readonly onChange: (change: ConditionChange) => void;
@@ -58,7 +56,6 @@ export function ConditionPanel({
   applied,
   groups,
   layout,
-  columns = 3,
   footer,
   onChange,
   align = 'start'
@@ -86,20 +83,12 @@ export function ConditionPanel({
       >
         {/* 폭 질의는 틀 자신이 아니라 안쪽만 고친다 — 틀(@container)과 칸 배치(grid)를 두 겹으로 둔다. */}
         <div className={cn(layout === 'columns' && '@container/conditions')}>
-          <div
-            className={cn(
-              layout === 'columns' && 'grid gap-x-2',
-              layout === 'columns' &&
-                (columns === 4
-                  ? '@md/conditions:grid-cols-2 @2xl/conditions:grid-cols-4'
-                  : '@xl/conditions:grid-cols-3')
-            )}
-          >
+          <div className={cn(layout === 'columns' && 'grid gap-x-2 @xl/conditions:grid-cols-3')}>
             {groups.map((group, index) => (
               <ConditionGroup
                 key={group.id}
                 group={group}
-                divider={layout === 'columns' && index > 0 ? dividerOf(columns, index) : null}
+                divided={layout === 'columns' && index > 0}
                 onChange={onChange}
               />
             ))}
@@ -115,31 +104,13 @@ export function ConditionPanel({
   );
 }
 
-/**
- * 묶음 사이 선이다. 넓으면 칸 사이 세로 선, 좁아 한 줄로 쌓이면 묶음 사이 가로 선이다. 네 칸은 중간 폭에서 두 칸 두 줄이다.
- */
-function dividerOf(columns: 3 | 4, index: number): string {
-  if (columns === 3)
-    return 'border-t border-line @xl/conditions:border-t-0 @xl/conditions:border-l @xl/conditions:pl-2';
-  const side = '@2xl/conditions:border-t-0 @2xl/conditions:border-l @2xl/conditions:pl-2';
-  // 두 칸 두 줄일 때 첫 줄 둘째 묶음은 세로 선만, 둘째 줄은 두 묶음 모두 가로 선이고 둘째 묶음은 세로 선도 둔다.
-  if (index === 1)
-    return cn(
-      'border-t border-line @md/conditions:border-t-0 @md/conditions:border-l @md/conditions:pl-2',
-      side
-    );
-  if (index % 2 === 1)
-    return cn('border-t border-line @md/conditions:border-l @md/conditions:pl-2', side);
-  return cn('border-t border-line', side);
-}
-
 function ConditionGroup({
   group,
-  divider,
+  divided,
   onChange
 }: {
   readonly group: ConditionGroupView;
-  readonly divider: string | null;
+  readonly divided: boolean;
   readonly onChange: (change: ConditionChange) => void;
 }) {
   const rows = group.rows.map((row) => (
@@ -152,7 +123,14 @@ function ConditionGroup({
   ));
   const legendId = useId();
   return (
-    <fieldset className={cn('min-w-0', divider)}>
+    <fieldset
+      className={cn(
+        'min-w-0',
+        // 세 칸 묶음은 넓으면 칸 사이 세로 선, 좁아 한 줄로 쌓이면 묶음 사이 가로 선이다.
+        divided &&
+          'border-t border-line @xl/conditions:border-t-0 @xl/conditions:border-l @xl/conditions:pl-2'
+      )}
+    >
       <legend
         id={legendId}
         className='flex h-row-caption items-end px-2 pb-1 text-table font-medium text-ink-3'

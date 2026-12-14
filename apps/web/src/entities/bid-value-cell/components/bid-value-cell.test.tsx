@@ -4,7 +4,6 @@ import { cleanup, render } from '@testing-library/react';
 import { LONG_NAME_CELLS } from '../__fixtures__/long-business-names';
 import { presentBidValue } from '../utils/present-bid-value';
 import { BidValueCell } from './bid-value-cell';
-import { NotReceivingCount } from './not-receiving-count';
 
 afterEach(cleanup);
 
@@ -49,10 +48,10 @@ describe('값 칸(bid-value-cell)', () => {
     expect(screen.getByText('이 공고는 값을 드리지 않아요').className).toContain('sr-only');
   });
 
-  test('값 안 받는 곳은 `–`이고 까닭은 숨은 글이다', () => {
+  test('넣을 지역이 미정인 사업장은 `–`이고 까닭은 숨은 글이다', () => {
     const screen = render(<BidValueCell cell={view(8).cell} name={view(8).name} />);
     expect(screen.getByText('–')).toBeDefined();
-    expect(screen.container.textContent).toContain('이 사업장은 확인 중이에요');
+    expect(screen.container.textContent).toContain('넣을 지역을 정하면 값이 나와요');
   });
 
   test('계산 전·이용권 없음은 회색 글로 둔다', () => {
@@ -60,21 +59,5 @@ describe('값 칸(bid-value-cell)', () => {
       'text-ink-3'
     );
     expect(render(<BidValueCell cell={view(7).cell} />).getByText('이용권 없음')).toBeDefined();
-  });
-
-  test('값 안 받는 곳 N곳은 사업장마다 까닭을 숨은 글로 갖고, 없으면 그리지 않는다', () => {
-    const screen = render(
-      <NotReceivingCount
-        entries={[
-          { name: view(8).name, reason: '지역 미정' },
-          { name: view(9).name, reason: '지역 밖' }
-        ]}
-      />
-    );
-    expect(screen.getByText('값 안 받는 곳 2곳')).toBeDefined();
-    expect(screen.container.textContent).toContain(
-      `(${view(8).name}: 지역 미정, ${view(9).name}: 지역 밖)`
-    );
-    expect(render(<NotReceivingCount entries={[]} />).container.textContent).toBe('');
   });
 });

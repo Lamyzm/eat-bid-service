@@ -1,5 +1,5 @@
 // 넣을 공고(W2) 표시 시험과 브라우저 검증이 함께 쓰는 표본이다. 기준 시각은 2026-12-14(월) 07:30 KST, 사업장은 긴 실명 10곳(entity
-// `bid-value-cell` 표본) 가운데 값 받는 곳 여덟과 넣을 지역을 아직 정하지 않은 곳 둘이다. 공고는 오늘 09:00·10:00 마감과 내일·모레 마감이다.
+// `bid-value-cell` 표본) 가운데 값이 나오는 곳 여덟과 넣을 지역이 미정인 곳 둘이다. 공고는 오늘 09:00·10:00 마감과 내일·모레 마감이다.
 import type {
   BidBoardBusinessAreaWire,
   BidBoardBusinessCellWire,
@@ -75,7 +75,7 @@ const position = (rate: string) => ({
   baseRelativeRate: { value: rate, unit: 'percentage-points' as const }
 });
 
-/** 김해 공고의 사업장 칸이다. 셋은 값, 하나는 전국 값, 하나는 계산 전이고 지역을 모르는 둘은 값을 받지 않는다. */
+/** 김해 공고의 사업장 칸이다. 셋은 값, 하나는 전국 값, 하나는 계산 전이고 지역 미정인 둘은 값이 나오지 않는다. */
 function gimhaeCells(seed: number): readonly BidBoardBusinessCellWire[] {
   const cells: BidBoardValueCellWire[] = [
     {

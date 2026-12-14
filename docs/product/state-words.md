@@ -77,6 +77,7 @@ interface StateEntry {
 | `value.pass-ending` | 칸 | 12-15 만료 | `연장 문의` + 연락처 + 입금 계좌(값 아래 칩, 만료일 7일 안) | 없음 | 없음 |
 | `value.not-yet` | 블록 | 아직 계산 전이에요 | 학교 이름 | 한 번 | 확장 옛 표지(`not-computed`) |
 | `value.not-offered` | 블록 | 이 공고는 값을 드리지 않아요 | 학교 이름 · `하한율 88%` | 한 번 | 없음 |
+| `value.area-unset` | 칸 | 넣을 지역을 정하면 값이 나와요 | 짧은 말 `지역 미정`(사업장 이름 옆 표지) · 값 칸은 `–`이고 제목은 그 팁 | 없음 | 넣을 공고가 `값 안 받는 곳 N곳`·`이 사업장은 확인 중이에요`로 말함 |
 | `business.checking` | 블록 | 이 사업장은 확인 중이에요 | `담당자가 연락드릴게요` | 한 번 | 없음 |
 | `business.checking-some` | 칸 | 사업장 N곳은 확인 중이에요 | 상호 목록(`청솔푸드 · 2번 사업장` — 상호가 없으면 값 칸과 같은 `N번 사업장`) · `담당자가 연락드릴게요` | 없음 | 없음(아는 지역 목록만 그리고 빠진 사업장을 말하지 않음) |
 | `business.other-owner` | 블록 | 이 사업장 값은 다른 계정에서 받고 있어요 | 연락처 | 한 번 | 없음 |
@@ -102,6 +103,8 @@ interface StateEntry {
 - 확장 패널 머리는 **사업장 상호와 로그인한 본인 메일**(가리지 않음)이다. 운영자가 붙인 고객 이름은 보이지 않는다. 2026-12-09 사고는
   "어느 계정으로 로그인했나"를 몰라 생겼다.
 - `value.not-yet`에는 다시 볼 시각을 적지 않는다. 시각의 원천이 없다(ADR 0089 결정 7). 문의 줄도 두지 않는다 — 아침마다 전화를 부르지 않게.
+- `value.area-unset`은 넣을 지역을 아직 정하지 않은 사업장이다. 고객이 지역을 정하는 화면은 아직 없어(운영자가 정함) 표지에 링크를 두지 않는다.
+  `값 받는 곳`·`값 안 받는 곳`으로 사업장을 나눠 부르지 않는다 — 사장님이 뜻을 읽지 못했다(2026-12-15 결정, #921).
 - `value.pass-ending`은 값이 있을 때 값과 넣기 단추 **아래**에 붙는 칩이다. 넣기 단추와 다투지 않게 한다.
 - **연락처 줄**(`contact`)은 운영 설정의 운영자 전화번호를 글로 보이고, 휴대폰에서는 누르면 전화다. 번호가 비어 있으면 줄을 그리지 않는다.
   확장 PC 패널은 번호를 글로 크게 보인다(PC에는 누르면 전화가 없다).
@@ -119,7 +122,7 @@ interface StateEntry {
   web 표지와 확장 패널이 같은 이름으로 링크하고 `/help`가 같은 이름으로 글 id를 단다. 잇지 않는 표지는 셋이다: 화면 고장·불러오기(`page.*`·`cell.*`·
   `block.read-failed`·`loading`), 단추 하나로 풀리는 표지(`block.forbidden`의 `다른 계정으로 로그인`·`block.no-business`의 `사업장 등록`),
   값이 이미 뜬 안내(`school.first-auction`)·빈 목록(`block.empty.*`).
-  잇는 표지: `value.pass-waiting` · `value.pass-ended` · `value.pass-ending` · `value.not-yet` · `value.not-offered` · `business.checking` ·
+  잇는 표지: `value.pass-waiting` · `value.pass-ended` · `value.pass-ending` · `value.not-yet` · `value.not-offered` · `value.area-unset` · `business.checking` ·
   `business.checking-some` · `business.other-owner` · `business.unregistered` · `firm.unobserved` · `eatbid.sign-in` · `eatbid.setup` ·
   `eatbid.forbidden` · `eat.sign-in` · `eat.open-detail`.
 

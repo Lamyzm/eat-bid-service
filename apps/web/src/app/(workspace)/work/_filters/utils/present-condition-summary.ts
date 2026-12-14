@@ -1,5 +1,5 @@
 /**
- * @module 책임: 조건 단추 글(`사업장 N곳 · 값 받는 곳 M곳 · 김해시, 양산시 외 1`)과 조건이 걸렸는지, 판 아래 건수 글을 만든다.
+ * @module 책임: 조건 단추 글(`사업장 N곳 · 김해시, 양산시 외 1`)과 조건이 걸렸는지, 판 아래 건수 글을 만든다.
  */
 import type { WorkBoardConditions } from '@/api/account';
 import { formatCount } from '@/shared/lib/number-format';
@@ -29,12 +29,11 @@ export function presentConditionSummary(input: {
   const chosen = new Set(conditions.businessIds);
   const shown =
     chosen.size === 0 ? businesses : businesses.filter((business) => chosen.has(business.id));
-  const receiving = shown.filter((business) => business.receiving).length;
   const areaNames = areas
     .filter((area) => conditions.eligibilityAreaIds.includes(area.id))
     .map((area) => area.name);
   const parts = [
-    `사업장 ${formatCount(shown.length, '곳')} · 값 받는 곳 ${formatCount(receiving, '곳')}`,
+    `사업장 ${formatCount(shown.length, '곳')}`,
     names(areaNames),
     names(conditions.items)
   ].filter((part) => part.length > 0);

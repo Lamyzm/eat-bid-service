@@ -1,5 +1,5 @@
 /**
- * @module 책임: 공고 한 줄의 사업장 값 칸 — 값 받는 사업장마다의 값 칸과 눌러 여는 `N곳 더보기`, 좁은 폭의 값 범위 한 줄 — 을 그린다.
+ * @module 책임: 공고 한 줄의 사업장 값 칸 — 값이 나오는 사업장마다의 값 칸과 눌러 여는 `N곳 더보기`, 좁은 폭의 값 범위 한 줄 — 을 그린다.
  * 어느 사업장 칸을 둘지는 표시 모델(`present-business-values`)이 정했다.
  */
 import { BidValueCell } from '@/entities/bid-value-cell/components/bid-value-cell';
@@ -34,7 +34,7 @@ function EntryList({ entries }: { readonly entries: readonly FoldedEntry[] }) {
 }
 
 /**
- * 칸에 두지 못한 값 받는 사업장이다. 마우스만 닿는 팁이 아니라 단추라서 키보드·터치로도 열어 사업장마다의 값을 읽는다(03 §3.5 `+N곳 더`).
+ * 칸에 두지 못한 값이 나오는 사업장이다. 마우스만 닿는 팁이 아니라 단추라서 키보드·터치로도 열어 사업장마다의 값을 읽는다(03 §3.5 `+N곳 더`).
  */
 function FoldedValues({
   entries,
@@ -55,7 +55,7 @@ function FoldedValues({
       >
         {entries.length}곳 더보기
       </PopoverTrigger>
-      <PopoverContent variant='kit' align='end' aria-label='값 받는 사업장'>
+      <PopoverContent variant='kit' align='end' aria-label='사업장마다의 값'>
         <EntryList entries={entries} />
       </PopoverContent>
     </Popover>
@@ -120,7 +120,7 @@ function Entries({ view }: { readonly view: BusinessValuesView }) {
 }
 
 /**
- * 좁은 폭의 값 범위 한 줄이다. 값 받는 곳이 둘 이상이면 옆 꺾쇠 단추로 사업장마다의 값을 연다. 글은 단추 밖 한 줄 글로 두어 칸 폭 계산이
+ * 좁은 폭의 값 범위 한 줄이다. 값이 나오는 사업장이 둘 이상이면 옆 꺾쇠 단추로 사업장마다의 값을 연다. 글은 단추 밖 한 줄 글로 두어 칸 폭 계산이
  * 넓은 폭의 칸과 같게 글 길이를 따른다.
  */
 function NarrowValues({ values }: { readonly values: RowValues }) {
@@ -145,7 +145,7 @@ function NarrowValues({ values }: { readonly values: RowValues }) {
             aria-label={`사업장 ${view.all.length}곳 값 전체 보기`}
             className='ml-0.5 inline-flex size-6 items-center justify-center rounded-chip align-middle text-ink-3 hover:text-ink-1'
           />
-          <PopoverContent variant='kit' align='end' aria-label='값 받는 사업장'>
+          <PopoverContent variant='kit' align='end' aria-label='사업장마다의 값'>
             <EntryList entries={view.all} />
           </PopoverContent>
         </Popover>
