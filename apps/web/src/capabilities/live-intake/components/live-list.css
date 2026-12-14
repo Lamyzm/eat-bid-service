@@ -1,0 +1,40 @@
+/*
+ * 즉시 반영 목록(web redesign 02 §2.4). 줄은 판 안에 절대 자리로 놓이고 자리는 transform으로만 옮긴다 — 레이아웃 위치가 바뀌지 않아
+ * 새 줄이 끼어도 layout shift가 없다(CLS 0). 높이는 화면이 폭마다 변수로 바꾼다.
+ */
+.live-list {
+  --live-row-h: 2.5rem;
+  --live-head-h: 2.25rem;
+  position: relative;
+  contain: layout;
+}
+
+.live-list__slot {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  transition: transform 200ms ease-out;
+}
+
+.live-list__slot[data-kind='row'] {
+  height: var(--live-row-h);
+}
+
+.live-list__slot[data-kind='head'] {
+  height: var(--live-head-h);
+}
+
+/* 1.2초 옅은 파랑을 머금었다가 0.8초에 걷힌다. 움직임 줄이기 설정은 따르지 않는다(2026-12-12 결정). */
+.live-list__slot[data-arrived] {
+  animation: live-list-arrive 2s linear 1;
+}
+
+@keyframes live-list-arrive {
+  0%,
+  60% {
+    background-color: var(--color-brand-weak);
+  }
+  100% {
+    background-color: transparent;
+  }
+}

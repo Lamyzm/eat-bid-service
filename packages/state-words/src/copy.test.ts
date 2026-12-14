@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Temporal, floorRate, canonicalDecimal } from "@eatbid/domain";
 import { customerStateCopy } from "./customer-states.js";
-import { businessNumberText, dayText, objectParticle, percentText, timeText } from "./format.js";
+import { businessNumberText, dayText, minutesBetween, objectParticle, percentText, timeText } from "./format.js";
 import { OPERATOR_REASONS } from "./operator-reasons.js";
 
 const today = Temporal.PlainDate.from("2026-12-09");
@@ -74,5 +74,34 @@ describe("표기 규칙", () => {
     const detail = OPERATOR_REASONS["value.formula"].detail!;
     expect(detail({ cause: "not-learned-firm" })).toEqual(["학습 업체가 아님"]);
     expect(detail({ cause: "few-bids" })).toEqual(["투찰 기록 적음"]);
+  });
+});
+
+describe("수집 표지 글", () => {
+  const asOf = Temporal.Instant.from("2026-12-14T01:42:30Z");
+
+  test("수집 늦음은 서버가 판정한 시각에서 마지막 발행 회차 끝까지 내림한 분을 센다", () => {
+    const copy = customerStateCopy("intake.late", { lastPublishedAt: Temporal.Instant.from("2026-12-14T00:50:00Z"), asOf });
+    expect(copy.label).toBe("수집 늦음");
+    expect(copy.title).toBe("52분째 새 수집 없음");
+  });
+
+  test("끝난 회차가 한 번도 없으면 분을 쓰지 않는다", () => {
+    expect(customerStateCopy("intake.late", { lastPublishedAt: null, asOf }).title).toBe("새 수집 없음");
+  });
+
+  test("수집 중은 시작 시각을 서울 시각으로 쓴다", () => {
+    const startedAt = Temporal.Instant.from("2026-12-14T01:05:00Z").toZonedDateTimeISO("Asia/Seoul");
+    const copy = customerStateCopy("intake.collecting", { startedAt, today: Temporal.PlainDate.from("2026-12-14") });
+    expect(copy.title).toBe("수집 중 · 10:05 시작");
+    expect(copy.label).toBe("수집 중");
+  });
+
+  test("표지를 못 읽으면 시각 자리만 비운다", () => {
+    expect(customerStateCopy("intake.unknown").title).toBe("마지막 수집 –");
+  });
+
+  test("거꾸로 온 시각은 0분이다", () => {
+    expect(minutesBetween(asOf, Temporal.Instant.from("2026-12-14T01:00:00Z"))).toBe(0);
   });
 });

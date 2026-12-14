@@ -39,6 +39,9 @@ export type ArtKey =
   | "cell-save-failed"
   | "cell-sign-out-failed"
   | "cell-sign-out-unconfirmed"
+  | "intake-collecting"
+  | "intake-late"
+  | "intake-unknown"
   | "welcome";
 
 /**
