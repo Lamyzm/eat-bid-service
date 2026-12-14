@@ -55,6 +55,8 @@ stale은 정상 상태다).
      단일 노드 DB를 두 배로 누르고, 같은 mart를 동시에 활성화하려 들면 한쪽이 partial unique index에 끊긴다.
    - `priority`는 40으로 수집(100)보다 낮다. 같은 mutex를 기다릴 때 사용자가 보는 스냅샷이 먼저다.
    - 주기는 **매일 KST 07:40·12:40·16:40·20:40**(`40 7,12,16,20 * * *`)이다. 근거는 결정 4다.
+   - 업체 회차 mart(`firm_round_entry`)는 이 목록에 없다. 같은 CLI의 `--set firm`을 CronWorkflow `eatbid-firm-marts`가 매일 21:36에
+     따로 부르고, 입력 고르기와 mutex는 위와 같다(ADR 0099, #935).
 
 3. **"최신 관측 반영 안 됨"(`mart.build_stale_auction`)은 열린 공고 스냅샷의 활성 build에서 읽는다.** EAT-295는 이
    부속 행을 회차 요약의 활성 build에서 읽었다. 부속 행은 어느 mart build에나 같은 규칙(원장 전체)으로 실리지만,
