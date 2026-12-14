@@ -1,10 +1,11 @@
 /**
- * @module 책임: 하한선 기준 낙찰 값 분포 그림 칸(정한 높이의 그림 틀·가리킨 막대 팁·범위 밖 건수 글·숨은 요약)을 그린다.
+ * @module 책임: 하한선 기준 낙찰 값 분포 그림 칸(정한 높이의 그림 틀·가리킨 막대 팁·범위 밖 건수 글·요약 글)을 그린다.
  */
 'use client';
 
 import { useState } from 'react';
 
+import { cn } from '@/shared/lib/cn';
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
 
 import { useDistributionChart } from '../hooks/use-distribution-chart';
@@ -16,6 +17,7 @@ import {
 } from '../utils/distribution-view';
 
 interface AreaDistributionProps {
+  /** 렌더마다 새로 짓지 않는다 — 바뀌면 그림을 새로 만든다. */
   readonly view: DistributionView;
   /** 그림이 말하는 것 한 문장이다(예: `낙찰 값 분포`). 칸 제목과 같아도 된다. */
   readonly label: string;
@@ -25,7 +27,7 @@ interface AreaDistributionProps {
 
 export function AreaDistribution({ view, label, height = 270 }: AreaDistributionProps) {
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
-  const hovered = useDistributionChart(frame, view);
+  const { hovered, failed } = useDistributionChart(frame, view);
   const bin = hovered === null ? undefined : view.bins[hovered.index];
   const tip = bin === undefined ? null : binTip(bin, view.total);
   const note = overflowNote(view);
@@ -39,7 +41,10 @@ export function AreaDistribution({ view, label, height = 270 }: AreaDistribution
         className='relative w-full'
         style={{ height }}
       />
-      <figcaption className='sr-only'>{distributionSummary(view)}</figcaption>
+      {/* 팁은 키보드로 닿지 않아 같은 사실을 요약 글로 둔다. 그림을 받지 못하면 빈 칸 대신 이 글을 보인다. */}
+      <figcaption className={cn(failed ? 'text-table text-ink-2' : 'sr-only')}>
+        {distributionSummary(view)}
+      </figcaption>
       <PlotTooltip frame={frame} point={hovered}>
         {tip === null ? null : (
           <span className='flex flex-col gap-0.5'>

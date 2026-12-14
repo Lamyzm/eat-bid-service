@@ -3,24 +3,31 @@
  */
 import { cn } from '@/shared/lib/cn';
 import { AnswerNumber } from '@/shared/ui/answer-number';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
 import type { BidValueCellView } from '../utils/present-bid-value';
 import { NationalValueBadge } from './national-value-badge';
 import { ReasonTip } from './reason-tip';
 
-type BidValueCellSize = 'hero' | 'row' | 'inline';
+type BidValueCellProps =
+  | {
+      readonly cell: BidValueCellView;
+      /** 표·목록 줄은 `row`, 문장 속은 `inline`이다. */
+      readonly size?: 'row' | 'inline';
+      /** 줄에서 값 앞에 놓는 사업장 이름이다. 길면 말줄임하고 값·표지는 줄지 않는다. */
+      readonly name?: string;
+      readonly className?: string;
+    }
+  | {
+      readonly cell: BidValueCellView;
+      /** 공고 상세 오른쪽 칸의 고른 사업장 값이다. 이름은 사업장 고르기 칸이 말하므로 받지 않는다. */
+      readonly size: 'hero';
+      readonly className?: string;
+    };
 
-interface BidValueCellProps {
-  readonly cell: BidValueCellView;
-  /** 공고 상세 오른쪽 칸의 고른 사업장 값은 `hero`, 표·목록 줄은 `row`, 문장 속은 `inline`이다. */
-  readonly size?: BidValueCellSize;
-  /** 줄에서 값 앞에 놓는 사업장 이름이다. 길면 말줄임하고 값·표지는 줄지 않는다. */
-  readonly name?: string;
-  readonly className?: string;
-}
-
-export function BidValueCell({ cell, size = 'row', name, className }: BidValueCellProps) {
-  if (size === 'hero') return <HeroValue cell={cell} className={className} />;
+export function BidValueCell(props: BidValueCellProps) {
+  if (props.size === 'hero') return <HeroValue cell={props.cell} className={props.className} />;
+  const { cell, size = 'row', name, className } = props;
   return (
     <span
       data-slot='bid-value-cell'
@@ -30,11 +37,26 @@ export function BidValueCell({ cell, size = 'row', name, className }: BidValueCe
         className
       )}
     >
-      {name === undefined ? null : (
-        <span className='min-w-0 truncate font-semibold text-ink-1'>{name}</span>
-      )}
+      {name === undefined ? null : <BusinessName name={name} />}
       <CellMark cell={cell} />
     </span>
+  );
+}
+
+function BusinessName({ name }: { readonly name: string }) {
+  // 말줄임돼도 글은 DOM에 다 있어 낭독은 전부 읽는다. 팁은 마우스로 끝까지 보려는 사람을 위한 같은 글이다.
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<span />}
+        className='min-w-0 cursor-default truncate font-semibold text-ink-1'
+      >
+        {name}
+      </TooltipTrigger>
+      <TooltipContent variant='kit' side='top'>
+        {name}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -56,11 +78,11 @@ function CellMark({ cell }: { readonly cell: BidValueCellView }) {
     case 'no-pass':
       return <span className={DIM}>{cell.text}</span>;
     case 'not-offered':
-      // 값을 내지 않는 공고(하한 88%)는 글 없이 `–` 하나다(PDR-0031 결정 10). 낭독에는 `값 없음`으로 읽힌다.
+      // 값을 내지 않는 공고(하한 88%)는 보이는 글 없이 `–` 하나다(PDR-0031 결정 10). 낭독은 사전의 까닭을 읽는다.
       return (
         <span className={DIM}>
           <span aria-hidden='true'>–</span>
-          <span className='sr-only'>값 없음</span>
+          <span className='sr-only'>{cell.reason}</span>
         </span>
       );
     case 'not-receiving':
@@ -68,7 +90,6 @@ function CellMark({ cell }: { readonly cell: BidValueCellView }) {
       return (
         <ReasonTip reason={cell.reason} className={DIM}>
           <span aria-hidden='true'>–</span>
-          <span className='sr-only'>값 안 받는 곳</span>
         </ReasonTip>
       );
   }
@@ -94,15 +115,16 @@ function HeroValue({
       </div>
     );
   }
-  const reason = cell.kind === 'not-offered' ? null : 'reason' in cell ? cell.reason : cell.text;
+  const reason = 'reason' in cell ? cell.reason : cell.text;
   return (
     <div data-slot='bid-value-cell' className={cn('flex flex-col gap-1', className)}>
-      <span className='text-title font-bold text-ink-3'>–</span>
-      {reason === null ? (
-        <span className='sr-only'>값 없음</span>
-      ) : (
-        <span className='text-table text-ink-3'>{reason}</span>
-      )}
+      <span aria-hidden='true' className='text-title font-bold text-ink-3'>
+        –
+      </span>
+      {/* 88% 공고는 보이는 글을 두지 않고(PDR-0031 결정 10), 나머지는 까닭 한 줄을 보인다. */}
+      <span className={cell.kind === 'not-offered' ? 'sr-only' : 'text-table text-ink-3'}>
+        {reason}
+      </span>
     </div>
   );
 }

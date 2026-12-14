@@ -54,7 +54,18 @@ describe('값 칸 표시 모델(present-bid-value)', () => {
     expect(new Set(kinds)).toEqual(
       new Set(['value', 'not-computed', 'no-pass', 'not-receiving', 'out-of-area'])
     );
-    expect(presentBidValue({ state: 'not-offered' })).toEqual({ kind: 'not-offered' });
+    expect(presentBidValue({ state: 'not-offered' })).toEqual({
+      kind: 'not-offered',
+      reason: '이 공고는 값을 드리지 않아요'
+    });
+    expect(presentBidValue({ state: 'not-receiving', reason: 'area-unset' })).toEqual({
+      kind: 'not-receiving',
+      reason: '이 사업장은 확인 중이에요'
+    });
+    expect(presentBidValue({ state: 'out-of-area' })).toEqual({
+      kind: 'out-of-area',
+      reason: '이 공고는 값을 드리지 않아요'
+    });
     expect(presentBidValue({ state: 'not-computed' })).toEqual({ kind: 'not-computed', text: '계산 전' });
     expect(presentBidValue({ state: 'no-pass' })).toEqual({ kind: 'no-pass', text: '이용권 없음' });
   });

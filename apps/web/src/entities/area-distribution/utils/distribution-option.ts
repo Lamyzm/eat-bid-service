@@ -67,7 +67,10 @@ export function distributionOption(
   const first = view.bins[0];
   const binWidth = first === undefined ? 0.01 : pp(first.toPp) - pp(first.fromPp);
   const barPx = Math.max(1, (widthPx * binWidth) / (max - min) - 3);
-  const marksHeight = view.marks.length === 0 ? 0 : 14 + MARK_ROW * MARK_ROWS;
+  const stacked = stackMarks(view, binWidth);
+  // 점 칸은 실제로 쌓인 줄 수만큼만 높다. 점이 없으면 0이라 눈금 글이 막대 바로 아래 온다.
+  const rows = stacked.reduce((most, [, row]) => Math.max(most, row + 1), 0);
+  const marksHeight = rows === 0 ? 0 : 6 + MARK_ROW * rows;
   const ticks = view.axis.ticksPp.map(pp);
   const text = { fontFamily: palette.font, fontSize: LABEL, fontWeight: 600 } as const;
   const xAxis = {
@@ -86,7 +89,12 @@ export function distributionOption(
       { left: 4, right: 4, bottom: AXIS, height: marksHeight }
     ],
     xAxis: [
-      { ...xAxis, gridIndex: 0, axisLabel: { show: false } },
+      {
+        ...xAxis,
+        gridIndex: 0,
+        axisLabel: { show: false },
+        axisLine: { show: true, onZero: false, lineStyle: { color: palette.line } }
+      },
       {
         ...xAxis,
         gridIndex: 1,
@@ -96,14 +104,25 @@ export function distributionOption(
           alignMaxLabel: 'right',
           fontFamily: palette.font,
           fontSize: LABEL,
+          fontWeight: 500,
           color: palette.muted,
-          formatter: (value: number) => (value === 0 ? '0' : `${value > 0 ? '+' : ''}${value}%p`)
+          // 하한선 자리 `0`만 빨강 굵게 둔다(시안). 축 글은 그림 장식이고 뜻은 하한선 이름표와 숨은 요약이 말한다.
+          rich: { floor: { color: palette.danger, fontWeight: 600, fontSize: LABEL } },
+          formatter: (value: number) =>
+            value === 0 ? '{floor|0}' : `${value > 0 ? '+' : ''}${value}%p`
         }
       }
     ],
     yAxis: [
       { type: 'value', gridIndex: 0, show: false, min: 0 },
-      { type: 'value', gridIndex: 1, show: false, min: -0.5, max: MARK_ROWS - 0.5, inverse: true }
+      {
+        type: 'value',
+        gridIndex: 1,
+        show: false,
+        min: -0.5,
+        max: Math.max(rows, 1) - 0.5,
+        inverse: true
+      }
     ],
     series: [
       {
@@ -163,7 +182,7 @@ export function distributionOption(
         yAxisIndex: 1,
         silent: true,
         symbolSize: 8,
-        data: stackMarks(view, binWidth).map(([x, row, under]) => ({
+        data: stacked.map(([x, row, under]) => ({
           value: [x, row],
           itemStyle: {
             color: palette.panel,

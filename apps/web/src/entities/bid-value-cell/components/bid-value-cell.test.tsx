@@ -35,16 +35,24 @@ describe('값 칸(bid-value-cell)', () => {
     expect(screen.container.querySelector('.sr-only')).toBeNull();
   });
 
+  test('큰 값 칸의 88% 공고는 `–`만 보이고 까닭은 숨은 글이다', () => {
+    const screen = render(
+      <BidValueCell cell={presentBidValue({ state: 'not-offered' })} size='hero' />
+    );
+    expect(screen.getByText('–').getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByText('이 공고는 값을 드리지 않아요').className).toContain('sr-only');
+  });
+
   test('88% 공고처럼 값을 내지 않는 칸은 `–` 하나에 글을 보이지 않는다', () => {
     const screen = render(<BidValueCell cell={presentBidValue({ state: 'not-offered' })} />);
     expect(screen.getByText('–').getAttribute('aria-hidden')).toBe('true');
-    expect(screen.getByText('값 없음').className).toContain('sr-only');
+    expect(screen.getByText('이 공고는 값을 드리지 않아요').className).toContain('sr-only');
   });
 
   test('값 안 받는 곳은 `–`이고 까닭은 숨은 글이다', () => {
     const screen = render(<BidValueCell cell={view(8).cell} name={view(8).name} />);
     expect(screen.getByText('–')).toBeDefined();
-    expect(screen.container.textContent).toContain('넣을 지역을 아직 정하지 않은 사업장이에요');
+    expect(screen.container.textContent).toContain('이 사업장은 확인 중이에요');
   });
 
   test('계산 전·이용권 없음은 회색 글로 둔다', () => {
@@ -64,7 +72,7 @@ describe('값 칸(bid-value-cell)', () => {
       />
     );
     expect(screen.getByText('값 안 받는 곳 2곳')).toBeDefined();
-    expect(screen.container.textContent).toContain(`${view(9).name}: 지역 밖`);
+    expect(screen.container.textContent).toContain(`(${view(8).name}: 지역 미정, ${view(9).name}: 지역 밖)`);
     expect(render(<NotReceivingCount entries={[]} />).container.textContent).toBe('');
   });
 });

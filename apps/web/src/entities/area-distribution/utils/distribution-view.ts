@@ -51,27 +51,31 @@ export function medianLabel(medianPp: string): string {
   return `가운데 ${formatPercentPointDelta(medianPp)}`;
 }
 
+/** 부호 없는 %p 글이다. 낭독기가 `+`를 "플러스"로 읽어서 문장에서는 부호 대신 `높아요`·`낮아요`로 말한다. */
+function unsigned(pp: string): string {
+  return formatPercentPointDelta(pp).replace(/^[+−]/, '');
+}
+
+function aboveOrBelow(pp: string): string {
+  return `${unsigned(pp)} ${formatPercentPointDelta(pp).startsWith('−') ? '낮아요' : '높아요'}`;
+}
+
 /** 범위 밖 건수 글이다. 넘은 공고가 없으면 null이라 글을 두지 않는다. */
 export function overflowNote(view: DistributionView): string | null {
   if (view.overflowCount === 0) return null;
-  return `하한선보다 ${formatPercentPointDelta(view.axis.maxPp)} 넘게 위인 공고 ${formatCount(view.overflowCount)}은 그림 밖이에요.`;
+  return `하한선보다 ${unsigned(view.axis.maxPp)} 넘게 높은 공고 ${formatCount(view.overflowCount)}은 그래프에 없어요.`;
 }
 
-/** 그림 아래 숨은 요약이다. 팁은 키보드로 닿지 않으므로 같은 사실을 여기서 문장으로 말한다. */
+/** 그림 아래 숨은 요약이다. 팁은 키보드로 닿지 않으므로 같은 사실을 여기서 문장으로 말한다. 범위 밖 건수는 그림 위 보이는 글이 이미 말해 넣지 않는다. */
 export function distributionSummary(view: DistributionView): string {
-  const sentences = [`낙찰 공고 ${formatCount(view.total)}의 낙찰 값 분포예요.`];
+  const sentences = [`낙찰 공고 ${formatCount(view.total)}의 낙찰 값 그래프예요.`];
   if (view.medianPp !== null) {
-    sentences.push(`낙찰 값 가운데는 하한선보다 ${formatPercentPointDelta(view.medianPp)} 위예요.`);
+    sentences.push(`낙찰 값 가운데는 하한선보다 ${aboveOrBelow(view.medianPp)}.`);
   }
-  const note = overflowNote(view);
-  if (note !== null) sentences.push(note);
   if (view.marks.length > 0) {
+    sentences.push(`우리 사업장이 넣은 값 ${formatCount(view.marks.length)}도 함께 표시했어요.`);
     const under = view.marks.filter(isUnderFloor).length;
-    sentences.push(
-      under === 0
-        ? `우리 사업장이 넣은 값 ${formatCount(view.marks.length)}을 함께 그렸어요.`
-        : `우리 사업장이 넣은 값 ${formatCount(view.marks.length)}을 함께 그렸고, 그중 ${formatCount(under)}은 하한선 아래예요.`
-    );
+    if (under > 0) sentences.push(`그중 ${formatCount(under)}은 하한선 아래예요.`);
   }
   return sentences.join(' ');
 }
@@ -80,7 +84,7 @@ export function distributionSummary(view: DistributionView): string {
 export function binTip(bin: DistributionBin, total: number): { title: string; detail: string } {
   const share = total === 0 ? '0' : ((bin.count / total) * 100).toFixed(1);
   return {
-    title: `하한선보다 ${formatPercentPointDelta(bin.fromPp)}~${formatPercentPointDelta(bin.toPp)} 위`,
-    detail: `공고 ${formatCount(bin.count)}, 전체의 ${formatSharePercent(share)}`
+    title: `하한선보다 ${unsigned(bin.fromPp).replace('%p', '')}~${unsigned(bin.toPp)} 높음`,
+    detail: `공고 ${formatCount(bin.count)} (전체의 ${formatSharePercent(share)})`
   };
 }
