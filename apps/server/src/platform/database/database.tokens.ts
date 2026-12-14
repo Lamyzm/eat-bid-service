@@ -51,6 +51,12 @@ export const SHARED_CUSTOMER_READER = Symbol("SHARED_CUSTOMER_READER");
 export const OPERATOR_RECENT_FIRM_STORE = Symbol("OPERATOR_RECENT_FIRM_STORE");
 /** 등록 사업장마다 넣을 공고를 고를 참가제한지역 읽기다(#419). */
 export const BUSINESS_AREA_READER = Symbol("BUSINESS_AREA_READER");
+/** 넣을 공고 조건 판의 칸마다 공고 수 읽기다(#919). */
+export const BID_BOARD_FACET_READER = Symbol("BID_BOARD_FACET_READER");
+/** 넣을 공고의 두 build anti-join 바뀐 줄 읽기다(#919). */
+export const BID_BOARD_ARRIVAL_READER = Symbol("BID_BOARD_ARRIVAL_READER");
+/** 넣을 공고 `이 품목 첫 공고` 판정 재료 읽기다(#505, #919). */
+export const BID_BOARD_ITEM_HISTORY_READER = Symbol("BID_BOARD_ITEM_HISTORY_READER");
 export const BUSINESS_EAT_OBSERVATION_STORE = Symbol("BUSINESS_EAT_OBSERVATION_STORE");
 /** 활성 학습 맞춤 값 build의 (업체, 공고 목록) 읽기다(ADR 0076 결정 6). 지정 쓰기와 토큰을 나눠 읽기 경로가 쓰기 표면을 얻지 않게 한다. */
 export const LEARNED_PICK_READER = Symbol("LEARNED_PICK_READER");

@@ -32,6 +32,9 @@ import type { AccountPassReader, AccountPassStore } from "./modules/entitlement/
 import type { MarketSeatAdminStore } from "./modules/entitlement/application/market-seat-admin-store";
 import type { SeatAssignmentStore } from "./modules/entitlement/application/seat-assignment-store";
 import type { OperatorFirmReader } from "./modules/procurement/application/operator-firm-reader";
+import type { BidBoardArrivalReader } from "./modules/procurement/application/bid-board-arrival-reader";
+import type { BidBoardFacetReader } from "./modules/procurement/application/bid-board-facet-reader";
+import type { BidBoardItemHistoryReader } from "./modules/procurement/application/bid-board-item-history-reader";
 import type { BusinessAreaReader } from "./modules/procurement/application/business-area-reader";
 import type { OperatorCustomerReader } from "./modules/account/application/operator-customer-reader";
 import type { OperatorTaskReader } from "./modules/account/application/operator-task-reader";
@@ -81,6 +84,9 @@ export class AppModule {
           operatorFirmReader: runtime.operatorFirmReader,
           collectionMonitorReader: runtime.collectionMonitorReader,
           businessAreaReader: runtime.businessAreaReader,
+          bidBoardFacetReader: runtime.bidBoardFacetReader,
+          bidBoardArrivalReader: runtime.bidBoardArrivalReader,
+          bidBoardItemHistoryReader: runtime.bidBoardItemHistoryReader,
           operatorCustomerReader: runtime.operatorCustomerReader,
           operatorTaskReader: runtime.operatorTaskReader,
           passTaskReader: runtime.passTaskReader,
@@ -128,6 +134,9 @@ export interface AppModuleRuntime {
   readonly operatorFirmReader?: OperatorFirmReader;
   readonly collectionMonitorReader?: CollectionMonitorReader;
   readonly businessAreaReader?: BusinessAreaReader;
+  readonly bidBoardFacetReader?: BidBoardFacetReader;
+  readonly bidBoardArrivalReader?: BidBoardArrivalReader;
+  readonly bidBoardItemHistoryReader?: BidBoardItemHistoryReader;
   readonly operatorCustomerReader?: OperatorCustomerReader;
   readonly operatorTaskReader?: OperatorTaskReader;
   readonly passTaskReader?: PassTaskReader;

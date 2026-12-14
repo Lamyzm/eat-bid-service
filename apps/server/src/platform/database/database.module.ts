@@ -32,6 +32,9 @@ import { DrizzleMorningHabitReader } from "../../modules/procurement/infrastruct
 import { DrizzleBidDisplayLedger } from "../../modules/procurement/infrastructure/drizzle/drizzle-bid-display-ledger";
 import type { BidDisplayLedger } from "../../modules/procurement/application/bid-display-ledger";
 import type { OperatorFirmReader } from "../../modules/procurement/application/operator-firm-reader";
+import type { BidBoardArrivalReader } from "../../modules/procurement/application/bid-board-arrival-reader";
+import type { BidBoardFacetReader } from "../../modules/procurement/application/bid-board-facet-reader";
+import type { BidBoardItemHistoryReader } from "../../modules/procurement/application/bid-board-item-history-reader";
 import type { BusinessAreaReader } from "../../modules/procurement/application/business-area-reader";
 import type { OperatorCustomerReader } from "../../modules/account/application/operator-customer-reader";
 import { DrizzleOperatorCustomerReader } from "../../modules/account/infrastructure/drizzle/drizzle-operator-customer-reader";
@@ -52,6 +55,9 @@ import {
   type BusinessEatObservationDatabase,
 } from "../../modules/procurement/infrastructure/drizzle/drizzle-business-eat-observation-store";
 import { DrizzleOperatorFirmReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-operator-firm-reader";
+import { DrizzleBidBoardArrivalReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-bid-board-arrival-reader";
+import { DrizzleBidBoardFacetReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-bid-board-facet-reader";
+import { DrizzleBidBoardItemHistoryReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-bid-board-item-history-reader";
 import { DrizzleBusinessAreaReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-business-area-reader";
 import type { SharedCustomerReader } from "../../modules/procurement/application/shared-customer-reader";
 import { DrizzleSharedCustomerReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
@@ -143,6 +149,9 @@ import {
   SEAT_ASSIGNMENT_STORE,
   OPERATOR_FIRM_READER,
   BUSINESS_AREA_READER,
+  BID_BOARD_FACET_READER,
+  BID_BOARD_ARRIVAL_READER,
+  BID_BOARD_ITEM_HISTORY_READER,
   OPERATOR_CUSTOMER_READER,
   OPERATOR_CUSTOMER_CHANGE_STORE,
   OPERATOR_NOTE_STORE,
@@ -191,6 +200,9 @@ export interface DatabaseModuleOverrides {
   readonly bidDisplayLedger?: BidDisplayLedger;
   readonly operatorFirmReader?: OperatorFirmReader;
   readonly businessAreaReader?: BusinessAreaReader;
+  readonly bidBoardFacetReader?: BidBoardFacetReader;
+  readonly bidBoardArrivalReader?: BidBoardArrivalReader;
+  readonly bidBoardItemHistoryReader?: BidBoardItemHistoryReader;
   readonly operatorCustomerReader?: OperatorCustomerReader;
   readonly operatorCustomerChangeStore?: OperatorCustomerChangeStore;
   readonly operatorNoteStore?: OperatorNoteStore;
@@ -485,6 +497,25 @@ export class DatabaseModule {
             ?? new DrizzleBusinessAreaReader(connection.database),
       },
       {
+        // 넣을 공고 조건 건수·바뀐 줄·첫 품목 재료는 목록 reader와 바뀌는 까닭이 달라 따로 둔다(#919).
+        provide: BID_BOARD_FACET_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): BidBoardFacetReader =>
+          overrides.bidBoardFacetReader ?? new DrizzleBidBoardFacetReader(connection.database),
+      },
+      {
+        provide: BID_BOARD_ARRIVAL_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): BidBoardArrivalReader =>
+          overrides.bidBoardArrivalReader ?? new DrizzleBidBoardArrivalReader(connection.database),
+      },
+      {
+        provide: BID_BOARD_ITEM_HISTORY_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase): BidBoardItemHistoryReader =>
+          overrides.bidBoardItemHistoryReader ?? new DrizzleBidBoardItemHistoryReader(connection.database),
+      },
+      {
         // 값 줄·build·모형 근거·입력 열 비교를 한 문장으로 읽는다. 읽기 스냅샷을 따로 잡지 않아도 한 build만 본다.
         provide: LEARNED_PICK_READER,
         inject: [DATABASE_CONNECTION],
@@ -562,6 +593,9 @@ export class DatabaseModule {
         SEAT_ASSIGNMENT_STORE,
         OPERATOR_FIRM_READER,
         BUSINESS_AREA_READER,
+        BID_BOARD_FACET_READER,
+        BID_BOARD_ARRIVAL_READER,
+        BID_BOARD_ITEM_HISTORY_READER,
         OPERATOR_CUSTOMER_READER,
         OPERATOR_CUSTOMER_CHANGE_STORE,
         OPERATOR_NOTE_STORE,

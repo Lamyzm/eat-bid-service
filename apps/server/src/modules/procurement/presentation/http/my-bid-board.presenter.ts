@@ -14,6 +14,7 @@ import type { AuctionAmountAccess } from "../../../entitlement/application/aucti
 import type { MarketPickCell, MarketPickDecision } from "../../application/decide-market-pick";
 import type { MyBidBoardRecord, MyBidBoardRowRecord } from "../../application/get-my-bid-board";
 import { BID_POSITION_RULE } from "../../domain/bid-position-rule";
+import { businessCellWire } from "./bid-board-cell.presenter";
 import { businessValueWire } from "./business-bid-value.presenter";
 import { learnedFirmCellWire, learnedPickHeadWire } from "./learned-pick.presenter";
 import { marketPositionWire, morningHabitCellWire, morningHabitMethodWire, ruleResultWire } from "./auction-bid-position.presenter";
@@ -97,6 +98,8 @@ function rowWire(row: MyBidBoardRowRecord, include: RowIncludes): BidBoardRowWir
           value: businessValueWire(entry.value),
         })),
       }),
+    // `include=business-cells`일 때만 key를 싣는다(#919).
+    ...(row.businessCells === null ? {} : { businessCells: row.businessCells.map(businessCellWire) }),
   };
 }
 
@@ -139,5 +142,13 @@ export function toMyBidBoardResponse(record: MyBidBoardRecord): MyBidBoardV1Resp
       amountAccess: record.amountAccessRequested,
     })),
     truncated: record.truncated,
+    // 쪽 나눔을 요청했을 때만 key를 싣는다(#919). 옛 web이 strict 응답 검증으로 거부하지 않게 한다.
+    ...(record.page === null ? {} : {
+      page: {
+        nextCursor: record.page.nextCursor === null ? null : bigintText(record.page.nextCursor),
+        openAuctionBuildId: record.page.openAuctionBuildId === null ? null : bigintText(record.page.openAuctionBuildId),
+        valueLedgerAt: instantText(record.page.valueLedgerAt),
+      },
+    }),
   };
 }

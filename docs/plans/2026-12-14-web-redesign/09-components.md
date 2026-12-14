@@ -46,7 +46,7 @@ shadcn 사본은 `apps/web/src/shared/ui/*`(base-nova, Base UI). 겉모양은 �
 | 조건 판 안 라디오·체크 줄 `KIT.opt`(이름 + 건수, 0건 줄 막음) | 위와 같음 | `RadioGroup`·`Checkbox` + `Field`·`Label`(줄 40) — 묶음 머리는 `FieldSet`·`FieldLegend` |
 | 결과 칩 줄 `.chips > .chip[aria-pressed]`(하나 고름) | result·firm(묶음 칩) | 기존 `ChoiceChips`(`RadioGroup` 위) |
 | 범례 토글 `.legend button[aria-pressed]` | notice·school·analysis·region | `Toggle` 갈래 `legend`(꺼지면 취소선) |
-| 멈춤 단추 `#pause`(아이콘만) | work·result·오늘 수집 | `Toggle`(글 `aria-label` 바뀜) + `Tooltip` |
+| 멈춤 단추 `#pause`(아이콘만) | work·result·오늘 수집 | `Toggle`(고정 이름 `자동 반영 멈춤` + `aria-pressed`, 팁 글만 바뀜) + `Tooltip` |
 | `새 N건 · 맨 위로` 칩 `.newb` | work·result·오늘 수집 | `Button variant="chip"` 갈래 `brand` |
 | 주소 탭 `.tabs`(내 공고 \| 내 지역 다른 공고, 심화 분석 세 탭, 달 탭) | result·analysis | `link-tabs`(§9.3) — 주소를 바꾸는 탭이라 Base UI `Tabs`(패널 전환)가 아니다 |
 | 화면 안 탭 `.tabs.sm`(지난 낙찰 \| 낙찰 업체, 기간 12달 \| 2년, 전체 \| 낙찰만) | notice-pre·firm | `Tabs` + `TabsList` 갈래 `sm`(28) + `TabsTrigger`; `?view=`는 nuqs로 `value` |

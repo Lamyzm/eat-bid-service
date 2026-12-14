@@ -54,6 +54,9 @@ describe("canonical OpenAPI 산출물", () => {
       // 한 path에 조회와 등록 두 method가 함께 있다. path item을 덮어쓰면 하나가 문서에서 사라진다.
       // 운영자만 보는 오늘 투찰 한 장이다(PDR-0008). 관심 지역과 등록 사업자 시장으로 정해지는 개인 응답이라 `me` 아래다.
       "/api/v1/me/bid-board",
+      // 넣을 공고 조건 판의 칸 수와 build 사이 새 줄이다(#919). 목록 응답에 넣으면 쪽마다 같은 집계를 다시 한다.
+      "/api/v1/me/bid-board/arrivals",
+      "/api/v1/me/bid-board/facets",
       "/api/v1/me/bid-review",
       "/api/v1/me/businesses",
       "/api/v1/me/businesses/{businessId}",
@@ -192,6 +195,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getExtensionCompatibility",
         "getIntakeStatus",
         "getMyBidBoard",
+        "getMyBidBoardFacets",
         "getMyBidReview",
         "getMyBusinessBidValue",
         "getMyContactPhone",
@@ -215,6 +219,7 @@ describe("canonical OpenAPI 산출물", () => {
         "linkBusinessNumber",
         "listCodes",
         "listEligibilityAreas",
+        "listMyBidBoardArrivals",
         "listMyBusinesses",
         "listMyFilterCombinations",
         "listOpenAuctions",

@@ -127,6 +127,51 @@ export const bidBoardBusinessValueSchema = z.strictObject({
   value: businessValueSchema,
 }).meta({ id: "BidBoardBusinessValue" });
 
+/**
+ * 전국 규칙 값으로 물러선 까닭이다(#502·#505, 화면 `전국 값` 표지). 업체의 직전 석 달 하한 90% 공고가 맞춤 문턱보다 적으면 그 건수
+ * (`few-bids`, 업체로 아직 안 이어진 번호는 0건), 지난 12달 투찰 가운데 품목을 관측한 공고가 있는데 이 공고의 품목 원자와 겹치는 것이
+ * 하나도 없으면 `first-item`이다. 품목을 관측한 투찰이 없으면 첫 품목이라 단정하지 않는다(AGENTS 3).
+ */
+export const bidBoardNationalReasonSchema = z.discriminatedUnion("reason", [
+  z.strictObject({ reason: z.literal("few-bids"), bidCount: nonNegativeCountSchema }),
+  z.strictObject({ reason: z.literal("first-item") }),
+]).meta({ id: "BidBoardNationalReason" });
+
+/**
+ * 사업장 하나가 이 공고에서 받는 값 칸이다(`include=business-cells`). 값 고르는 순서는 `businessValueSchema`와 같고 갈래가 셋 더 있다.
+ * 전국 규칙 값이면 물러선 까닭(`nationalReason`, 모르면 null), 값을 받지 않는 사업장(`not-receiving` — 지금은 넣을 지역을 아직 정하지
+ * 않은 사업장 하나뿐), 이 공고의 참가제한지역이 사업장 지역 밖(`out-of-area`)이다. 받지 않는 칸·지역 밖 칸의 값은 계산하지도 장부에
+ * 남기지도 않는다. 확장이 쓰는 `businessValueSchema`를 넓히면 배포된 확장이 strict 응답을 거부해서 새 schema로 둔다.
+ */
+export const bidBoardValueCellSchema = z.discriminatedUnion("state", [
+  z.strictObject({
+    state: z.literal("value"),
+    method: businessValueMethodSchema,
+    position: learnedPositionSchema,
+    nationalReason: bidBoardNationalReasonSchema.nullable(),
+  }),
+  z.strictObject({ state: z.literal("no-pass") }),
+  z.strictObject({ state: z.literal("not-computed") }),
+  z.strictObject({ state: z.literal("not-offered") }),
+  z.strictObject({ state: z.literal("not-receiving"), reason: z.enum(["area-unset"]) }),
+  z.strictObject({ state: z.literal("out-of-area") }),
+]).meta({ id: "BidBoardValueCell" });
+
+export const bidBoardBusinessCellSchema = z.strictObject({
+  registeredBusinessId: positiveBigintTextSchema,
+  cell: bidBoardValueCellSchema,
+}).meta({ id: "BidBoardBusinessCell" });
+
+/**
+ * 쪽 나눔(`page=deadline-groups`)을 보낸 요청에만 싣는다. 줄은 마감 순 100줄이다. `openAuctionBuildId`는 줄을 읽은 활성 열린 공고 build
+ * (아직 없으면 null), `valueLedgerAt`은 이 응답의 값 칸이 화면 장부에 남은 기준 시각이다 — 같은 화면을 나중에 재현할 때 둘이 계보다(AGENTS 7).
+ */
+export const bidBoardPageSchema = z.strictObject({
+  nextCursor: positiveBigintTextSchema.nullable(),
+  openAuctionBuildId: positiveBigintTextSchema.nullable(),
+  valueLedgerAt: instantTextSchema,
+}).meta({ id: "BidBoardPage" });
+
 export const bidBoardRowSchema = z.strictObject({
   auctionId: positiveBigintTextSchema,
   closesAt: instantTextSchema.nullable(),
@@ -152,6 +197,8 @@ export const bidBoardRowSchema = z.strictObject({
   amountAccess: bidBoardAmountAccessSchema.nullable().optional(),
   // `include=business-values`로 요청할 때만 싣는다. 활성 등록 사업장마다 등록 순서로 한 칸이다.
   businessValues: z.array(bidBoardBusinessValueSchema).max(maxRegisteredBusinesses).optional(),
+  // `include=business-cells`로 요청할 때만 싣는다. 활성 등록 사업장마다 등록 순서로 한 칸이고, `businessId`로 좁히면 고른 사업장만이다.
+  businessCells: z.array(bidBoardBusinessCellSchema).max(maxRegisteredBusinesses).optional(),
 }).meta({ id: "BidBoardRow" });
 
 /**
@@ -264,8 +311,10 @@ export const myBidBoardV1ResponseSchema = z.discriminatedUnion("regionPreference
     learnedPick: bidBoardLearnedPickSchema.optional(),
     // 서버가 열린 공고 목록을 쪽 상한(200건 × 5쪽)까지 따라 읽고 하한율로 거른 결과다.
     rows: z.array(bidBoardRowSchema).max(1000),
-    // 쪽 상한에 닿아 늦게 마감하는 공고 일부를 읽지 못했다. 빠졌다는 사실은 화면이 말해야 한다.
+    // 쪽 상한에 닿아 늦게 마감하는 공고 일부를 읽지 못했다. 빠졌다는 사실은 화면이 말해야 한다. 쪽 나눔 요청은 늘 false다.
     truncated: z.boolean(),
+    // `page=deadline-groups`로 요청할 때만 싣는다.
+    page: bidBoardPageSchema.optional(),
   }),
   z.strictObject({
     regionPreference: z.literal("unconfirmed"),
@@ -289,3 +338,7 @@ export type LearnedPickFallbackReason = z.infer<typeof learnedPickFallbackReason
 export type BusinessValueWire = z.infer<typeof businessValueSchema>;
 export type BusinessValueMethod = z.infer<typeof businessValueMethodSchema>;
 export type BidBoardBusinessValueWire = z.infer<typeof bidBoardBusinessValueSchema>;
+export type BidBoardValueCellWire = z.infer<typeof bidBoardValueCellSchema>;
+export type BidBoardBusinessCellWire = z.infer<typeof bidBoardBusinessCellSchema>;
+export type BidBoardNationalReasonWire = z.infer<typeof bidBoardNationalReasonSchema>;
+export type BidBoardPageWire = z.infer<typeof bidBoardPageSchema>;

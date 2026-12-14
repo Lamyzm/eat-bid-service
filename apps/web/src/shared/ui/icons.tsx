@@ -63,6 +63,8 @@ import {
   IconPalette,
   IconPaperclip,
   IconPhone,
+  IconPlayerPause,
+  IconPlayerPlay,
   IconPhoto,
   IconPizza,
   IconPlus,
@@ -114,6 +116,9 @@ export const Icons = {
   help: IconHelpCircle,
   info: IconInfoCircle,
   spinner: IconLoader2,
+  // 자동 반영 멈춤·다시 켜기(live-intake 머리).
+  pause: IconPlayerPause,
+  play: IconPlayerPlay,
   search: IconSearch,
   settings: IconSettings,
   trash: IconTrash,
