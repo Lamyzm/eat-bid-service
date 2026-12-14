@@ -26,10 +26,17 @@ OPEN_AUCTION_RUN_MODES: frozenset[str] = frozenset({"poll-open", "daily-reconcil
 # 예약의 다른 mart까지 멈춘다. 빌더를 더하는 변경이 여기서 이름을 뺀다(참가제한지역 mart는 #922에서 뺐다).
 BUILDER_PENDING_MARTS: tuple[MartName, ...] = ()
 
+# 밤에 하루 한 번만 만드는 mart다. 업체 상세의 공고×업체 이력은 24달치 줄이 수천만 개라 과거 기록 예약(하루 네 번)에
+# 넣으면 같은 mutex를 오래 잡고 사본이 회차마다 쌓인다. 업체 상세는 마감 전날 밤에 쓰이므로 그날 개찰까지 담는 밤 한 번이면
+# 된다(ADR 0099 결정 3). `eatbid-firm-marts` 예약이 `build-history-marts --set firm`으로 부른다.
+FIRM_MARTS: tuple[MartName, ...] = ("firm_round_entry",)
+
 HISTORY_MARTS: tuple[MartName, ...] = tuple(
     name
     for name in MART_NAMES
-    if name not in OPEN_AUCTION_MARTS and name not in BUILDER_PENDING_MARTS
+    if name not in OPEN_AUCTION_MARTS
+    and name not in BUILDER_PENDING_MARTS
+    and name not in FIRM_MARTS
 )
 
 

@@ -195,7 +195,8 @@ def test_product와_base_render가_kind_구성을_유지한다(
     # 학습 맞춤 학습은 2026-12-10에 더했다 — 개찰 달 모형을 매달 3일 새벽 운영에서 배운다(#284, ADR 0076 결정 4).
     # 확인 대상 재생은 2026-12-10에 더했다 — 운영자가 넣은 업체의 지난 12달 성적을 몇 분 안에 낸다(#471, ADR 0090).
     # 감시 줄은 2026-12-11에 더했다 — 24시간 2분마다 새 공고만 불러 밤·주말 공고가 아침까지 비지 않게 한다(#636, ADR 0115).
-    assert manifests.kinds.count("CronWorkflow") == 15
+    # 업체 회차 mart는 2026-12-14에 더했다 — 업체 상세의 공고×업체 이력을 밤에 한 번 만든다(#935, ADR 0099).
+    assert manifests.kinds.count("CronWorkflow") == 16
     # migration(schema)과 db-provisioning(권한) 둘뿐이다. 여기를 늘리기 전에 새 Job이 왜 hook이어야
     # 하는지 먼저 답해야 한다.
     assert manifests.kinds.count("Job") == 2
@@ -444,6 +445,7 @@ def test_cron_workflow는_활성이고_pipeline만_schedule한다(
             "eatbid-expectation-check",
             "eatbid-mart-reap",
             "eatbid-history-marts",
+            "eatbid-firm-marts",
             "eatbid-replay-advance",
             "eatbid-lock-release",
             "eatbid-learned-pick-values",
@@ -1639,6 +1641,65 @@ def test_과거_기록_mart_예약은_하루_네_번_같은_mutex로_템플릿�
     )
     # mart를 활성화한 프로세스가 web 캐시를 무효화한다(ADR 0036-2).
     assert _env(container, "EATBID_WEB_INTERNAL_URL")["value"] == "http://web"
+
+
+def test_업체_회차_mart_예약은_밤에_한_번_같은_mutex를_학습_맞춤_값보다_낮은_우선순위로_잡는다(
+    manifests: ManifestSet,
+) -> None:
+    """왜: 업체 회차 mart는 24달 명단을 전량 읽어 수천만 줄을 쓴다. 과거 기록 예약처럼 하루 네 번 만들면 mutex를 오래 잡고
+    사본이 회차마다 쌓인다. 밤 한 번으로 두고, 같은 mutex를 기다릴 때 밤에 넣는 우리 값(학습 맞춤 값)이 먼저 돌게 우선순위를
+    그보다 낮춘다(ADR 0099 결정 3). 시각의 근거는 firm-marts.yaml 주석이 소유한다."""
+    cron = manifests.named("CronWorkflow", "eatbid-firm-marts")
+    spec = _spec(cron)
+    assert spec["schedules"] == ["36 21 * * *"]
+    assert spec["timezone"] == "Asia/Seoul"
+    assert spec["suspend"] is False
+    assert spec["concurrencyPolicy"] == "Forbid"
+    workflow_spec = _mapping(spec["workflowSpec"])
+    assert _mapping(workflow_spec["workflowTemplateRef"])["name"] == "eatbid-dataplane"
+    assert workflow_spec["entrypoint"] == "firm-marts"
+    assert isinstance(workflow_spec["activeDeadlineSeconds"], int)
+    priorities = {
+        str(_metadata(item)["name"]): _mapping(_spec(item)["workflowSpec"]).get("priority")
+        for item in manifests.of_kind("CronWorkflow")
+    }
+    assert isinstance(workflow_spec["priority"], int)
+    assert workflow_spec["priority"] < priorities["eatbid-learned-pick-values"]
+
+    # 다른 예약과 같은 분에 시작하지 않는다. 정시 수집은 19시에 끝나 21시와 겹치지 않는다.
+    minutes = {
+        str(_metadata(item)["name"]): {
+            minute
+            for schedule in _sequence(_spec(item)["schedules"])
+            for minute in _cron_minutes(str(schedule).split()[0])
+        }
+        for item in manifests.of_kind("CronWorkflow")
+    }
+    mine = minutes.pop("eatbid-firm-marts")
+    minutes.pop("eatbid-poll-open")
+    for name, other in minutes.items():
+        assert mine.isdisjoint(other), name
+
+    template = _templates(manifests.workflow_template("eatbid-dataplane"))["firm-marts"]
+    mutexes = [_mapping(item) for item in _sequence(_mapping(template["synchronization"])["mutexes"])]
+    assert mutexes == [{"name": "eatbid-mart-build"}]
+    container = _mapping(template["container"])
+    command = str(_sequence(container["args"])[0])
+    argv = _render_shell_argv(command, SAMPLE_STAGE_ENV)
+    assert argv[0:2] == ["eatbid", "build-history-marts"]
+    parsed = build_parser().parse_args(argv[1:])
+    assert parsed.mart_set == "firm"
+    assert parsed.calc_version == SAMPLE_STAGE_ENV["EATBID_MART_CALC_VERSION"]
+    declared = {
+        str(item["name"]) for item in _sequence(container["env"]) if isinstance(item, Mapping)
+    }
+    assert set(SHELL_VARIABLE.findall(command)) - {"BUILD_SHA"} <= declared
+    # 과거 기록 예약은 업체 mart를 만들지 않는다 — 같은 명령의 기본 묶음이다.
+    history = _templates(manifests.workflow_template("eatbid-dataplane"))["history-marts"]
+    history_argv = _render_shell_argv(
+        str(_sequence(_mapping(history["container"])["args"])[0]), SAMPLE_STAGE_ENV
+    )
+    assert build_parser().parse_args(history_argv[1:]).mart_set == "history"
 
 
 def test_mart_실행_시각은_다른_예약과_같은_분에_겹치지_않는다(

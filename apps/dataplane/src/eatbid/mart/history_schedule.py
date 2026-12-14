@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from eatbid.mart.build_marts import HISTORY_MARTS
+from eatbid.mart.build_marts import FIRM_MARTS, HISTORY_MARTS
 from eatbid.mart.models import MartName
 
 # 발행 시각이 같으면 id로 끊어 같은 원장에서 늘 같은 발행을 고른다.
@@ -106,10 +106,20 @@ def read_history_schedule(connection: Any) -> HistorySchedule:
     return HistorySchedule(latest=latest, active=active)
 
 
+# 예약 이름별 mart 묶음이다. 두 예약은 입력 고르기(최신 발행)와 "이미 반영했으면 건너뛴다"를 함께 쓰고 시각만 다르다.
+SCHEDULED_MART_SETS: Mapping[str, tuple[MartName, ...]] = {
+    "history": HISTORY_MARTS,
+    "firm": FIRM_MARTS,
+}
+
+
 def history_marts_to_build(
-    schedule: HistorySchedule, *, calc_version: str
+    schedule: HistorySchedule,
+    *,
+    calc_version: str,
+    marts: tuple[MartName, ...] = HISTORY_MARTS,
 ) -> tuple[MartName, ...]:
-    """최신 발행을 이 계산 규칙으로 아직 반영하지 않은 과거 기록 mart를 고른다.
+    """최신 발행을 이 계산 규칙으로 아직 반영하지 않은 예약 mart를 `marts` 가운데서 고른다.
 
     발행이 하나도 없으면 만들 입력이 없으므로 아무것도 고르지 않는다. 계산 규칙이 다르면 같은 발행이라도 다시
     만든다 — 새 calc-version을 배포한 뒤 첫 회차가 옛 규칙의 build를 새 규칙으로 바꾼다(ADR 0034).
@@ -119,7 +129,7 @@ def history_marts_to_build(
         return ()
     return tuple(
         name
-        for name in HISTORY_MARTS
+        for name in marts
         if schedule.active.get(name)
         != ActiveBuildKey(
             publication_id=latest.publication_id, calc_version=calc_version

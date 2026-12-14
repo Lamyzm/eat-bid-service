@@ -75,6 +75,8 @@ def test_web_캐시가_없는_참가제한지역_mart는_무효화_범위에서_
         "marts": ["org_round_summary"]
     }
     assert mart_scope(("eligibility_round",)) == {}
+    # 업체 회차 mart도 web `use cache` 태그가 없다. 이름을 실으면 web 계약이 요청 전체를 400으로 거절한다.
+    assert mart_scope(("firm_round_entry",)) == {}
 
 
 def test_web_캐시_mart_셋은_계약의_mart_이름_셋과_같다() -> None:

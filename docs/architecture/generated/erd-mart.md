@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261213183351_web_redesign_first_wave/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261213234955_firm_round_entry/snapshot.json -->
 # `mart` 스키마 ERD
 
-Drizzle 마이그레이션 `20261213183351_web_redesign_first_wave`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 17개.
+Drizzle 마이그레이션 `20261213234955_firm_round_entry`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 18개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -92,6 +92,24 @@ erDiagram
         numeric_9_4 above_floor_pp
         boolean joint_area
         boolean whole_sido
+    }
+    firm_round_entry {
+        bigint build_id PK, FK
+        bigint supplier_party_id PK
+        timestamptz opened_at PK
+        bigint auction_attempt_id PK
+        bigint organization_id
+        bigint award_method_code_value_id
+        numeric_6_3 floor_rate
+        bigint item_class_code_value_id
+        integer roster_size
+        integer submission_count
+        numeric_9_4 bid_base_rate
+        numeric_9_4 day_floor_bid_rate
+        numeric_9_4 awarded_bid_rate
+        varchar_16 result
+        bigint winner_supplier_party_id
+        text supplier_label
     }
     learned_pick_model {
         bigint build_id PK, FK
@@ -261,6 +279,7 @@ erDiagram
     build ||--o{ build_vocabulary_gap : "build_id"
     build ||--o{ eligibility_area_period_summary : "build_id"
     build ||--o{ eligibility_round : "build_id"
+    build ||--o{ firm_round_entry : "build_id"
     build ||--o{ learned_pick_model : "build_id"
     build ||--o{ learned_pick_value : "build_id"
     build ||--o{ learned_pick_value : "model_build_id"

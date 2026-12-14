@@ -137,6 +137,8 @@ describe("owner 범위 PostgreSQL 경계", () => {
       }]);
       expect(await api`select count(*)::int as count from core.auction_attempt`).toEqual<object[]>([{ count: 1 }]);
       expect(await api`select * from mart.api_read_probe`).toEqual<object[]>([{ probe_id: "1" }]);
+      // 업체 상세가 읽을 업체 회차 mart(#935)도 표별 GRANT 없이 provisioning의 mart 읽기 권한을 그대로 받는다.
+      expect(await api`select count(*)::int as count from mart.firm_round_entry`).toEqual<object[]>([{ count: 0 }]);
       await api`insert into app.principal default values`;
       expect(await api`select count(*)::int as count from app.principal`).toEqual<object[]>([{ count: 1 }]);
       await api`delete from app.principal`;

@@ -15,6 +15,7 @@ resources:
   - backfill-advance.yaml
   - mart-reap.yaml
   - history-marts.yaml
+  - firm-marts.yaml
   - learned-pick-values.yaml
   - learned-pick-train.yaml
   - value-check-replay.yaml
