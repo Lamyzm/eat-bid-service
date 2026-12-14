@@ -1,0 +1,159 @@
+/**
+ * @module 책임: 분포 표시 모델과 그림 폭·색을 ECharts option 하나로 옮긴다 — 막대·하한미달 면·하한선·가운데 점선·우리 사업장 점의 자리를 정한다.
+ */
+import type { BarSeriesOption, ScatterSeriesOption } from 'echarts/charts';
+import type {
+  GridComponentOption,
+  MarkAreaComponentOption,
+  MarkLineComponentOption
+} from 'echarts/components';
+import type { ComposeOption } from 'echarts/core';
+
+import { type DistributionView, isUnderFloor, medianLabel } from './distribution-view';
+
+export type DistributionOption = ComposeOption<
+  | BarSeriesOption
+  | ScatterSeriesOption
+  | GridComponentOption
+  | MarkAreaComponentOption
+  | MarkLineComponentOption
+>;
+
+/** 캔버스 라이브러리는 CSS 변수를 못 읽어 그릴 때 테마에서 읽은 색을 받는다. 글자값 색은 테마 파일 밖에 두지 않는다. */
+export interface DistributionPalette {
+  readonly bar: string;
+  readonly ink: string;
+  readonly muted: string;
+  readonly line: string;
+  readonly panel: string;
+  readonly danger: string;
+  readonly dangerWeak: string;
+  readonly font: string;
+}
+
+const LABEL = 13;
+const TOP = 28;
+const AXIS = 28;
+/** 점 한 줄 높이와 쌓는 줄 수다. 같은 구간에 넷 넘게 모이면 넷째 줄에 겹쳐 그린다(시안 그대로). */
+const MARK_ROW = 11;
+const MARK_ROWS = 4;
+
+const pp = (text: string) => Number(text);
+
+/** 같은 구간의 점을 위로 쌓는다. 하한선보다 축 왼쪽 끝 아래인 점은 맨 왼쪽 구간에 모아 그린다. */
+function stackMarks(view: DistributionView, binWidth: number): [number, number, boolean][] {
+  const min = pp(view.axis.minPp);
+  const max = pp(view.axis.maxPp);
+  const stacks = new Map<number, number>();
+  return view.marks.map((mark) => {
+    const gap = Math.min(max - binWidth / 2, Math.max(pp(mark.gapPp), min + binWidth / 2));
+    const slot = Math.floor((gap - min) / binWidth);
+    const row = Math.min(MARK_ROWS - 1, stacks.get(slot) ?? 0);
+    stacks.set(slot, row + 1);
+    return [min + (slot + 0.5) * binWidth, row, isUnderFloor(mark)];
+  });
+}
+
+export function distributionOption(
+  view: DistributionView,
+  widthPx: number,
+  palette: DistributionPalette
+): DistributionOption {
+  const min = pp(view.axis.minPp);
+  const max = pp(view.axis.maxPp);
+  const first = view.bins[0];
+  const binWidth = first === undefined ? 0.01 : pp(first.toPp) - pp(first.fromPp);
+  const barPx = Math.max(1, (widthPx * binWidth) / (max - min) - 2);
+  const marksHeight = view.marks.length === 0 ? 0 : 14 + MARK_ROW * MARK_ROWS;
+  const ticks = view.axis.ticksPp.map(pp);
+  const text = { fontFamily: palette.font, fontSize: LABEL, fontWeight: 600 } as const;
+  const xAxis = {
+    type: 'value' as const,
+    min,
+    max,
+    axisLine: { show: false },
+    splitLine: { show: false },
+    axisTick: { show: false }
+  };
+  return {
+    animation: false,
+    textStyle: { fontFamily: palette.font },
+    grid: [
+      { left: 4, right: 4, top: TOP, bottom: AXIS + marksHeight },
+      { left: 4, right: 4, bottom: AXIS, height: marksHeight }
+    ],
+    xAxis: [
+      {
+        ...xAxis,
+        gridIndex: 0,
+        axisLabel: {
+          customValues: ticks,
+          fontFamily: palette.font,
+          fontSize: LABEL,
+          color: palette.muted,
+          formatter: (value: number) => (value === 0 ? '0' : `${value > 0 ? '+' : ''}${value}%p`)
+        }
+      },
+      { ...xAxis, gridIndex: 1, show: false }
+    ],
+    yAxis: [
+      { type: 'value', gridIndex: 0, show: false, min: 0 },
+      { type: 'value', gridIndex: 1, show: false, min: -0.5, max: MARK_ROWS - 0.5, inverse: true }
+    ],
+    series: [
+      {
+        type: 'bar',
+        xAxisIndex: 0,
+        yAxisIndex: 0,
+        barWidth: barPx,
+        itemStyle: { color: palette.bar, borderRadius: [2, 2, 0, 0] },
+        emphasis: { itemStyle: { color: palette.ink } },
+        data: view.bins.map((bin) => [(pp(bin.fromPp) + pp(bin.toPp)) / 2, bin.count]),
+        markArea: {
+          silent: true,
+          itemStyle: { color: palette.dangerWeak },
+          label: { ...text, color: palette.danger, position: 'insideBottomLeft', distance: 6 },
+          data: [[{ xAxis: min, name: '하한미달' }, { xAxis: 0 }]]
+        },
+        markLine: {
+          silent: true,
+          symbol: 'none',
+          label: { ...text, position: 'insideEndTop' },
+          data: [
+            {
+              xAxis: 0,
+              name: '하한선',
+              lineStyle: { color: palette.danger, width: 1.5, type: 'solid' },
+              label: { formatter: '{b}', color: palette.danger, position: 'insideEndBottom' }
+            },
+            ...(view.medianPp === null
+              ? []
+              : [
+                  {
+                    xAxis: pp(view.medianPp),
+                    name: medianLabel(view.medianPp),
+                    lineStyle: { color: palette.ink, width: 1.5, type: [4, 4] as number[] },
+                    label: { formatter: '{b}', color: palette.ink, position: 'end' as const }
+                  }
+                ])
+          ]
+        }
+      },
+      {
+        type: 'scatter',
+        xAxisIndex: 1,
+        yAxisIndex: 1,
+        silent: true,
+        symbolSize: 8,
+        data: stackMarks(view, binWidth).map(([x, row, under]) => ({
+          value: [x, row],
+          itemStyle: {
+            color: palette.panel,
+            borderColor: under ? palette.danger : palette.ink,
+            borderWidth: 2
+          }
+        }))
+      }
+    ]
+  };
+}
