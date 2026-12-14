@@ -20,6 +20,8 @@ import { meV1OperationRegistry } from "./v1/me/operations";
 import { myRegionPreferenceV1OperationRegistry } from "./v1/me/region-preference.operations";
 import { analysisV1OperationRegistry } from "./v1/analysis/operations";
 import { floorLineV1OperationRegistry } from "./v1/analysis/floor-lines.operations";
+import { areaAwardPointsV1OperationRegistry } from "./v1/analysis/areas/award-points.operations";
+import { myAuctionV1OperationRegistry } from "./v1/me/auctions/operations";
 import { myContactV1OperationRegistry } from "./v1/me/contact.operations";
 import { myReadinessV1OperationRegistry } from "./v1/me/readiness.operations";
 import { operatorContactSettingV1OperationRegistry } from "./v1/operator/contact-setting.operations";
@@ -48,6 +50,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...analysisV1OperationRegistry,
   // 하한선 자리(PDR-0009)다. 같은 `analysis` resource의 시장 조회이며 로그인 게이트를 공유한다.
   ...floorLineV1OperationRegistry,
+  // 공고·학교 상세 지난 공고 판의 참가제한지역 낙찰 점이다(#931). 같은 `analysis` resource의 공개 낙찰 사실이라 로그인만 묻는다.
+  ...areaAwardPointsV1OperationRegistry,
   ...sessionV1OperationRegistry,
   // 브라우저 확장이 자기 버전을 서버의 최소 버전과 맞춰 본다(#488). 개인 응답이 아니고 로그인 없이 부르므로 `me`가 아니라 따로 둔다.
   ...extensionV1OperationRegistry,
@@ -75,6 +79,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   // 결과 화면의 계정 단위 장부·바뀐 줄과 내 지역 다른 공고다(#924). 같은 장부 규칙을 쓰는 개인 응답이라 `me`에 산다.
   ...myAuctionLedgerV1OperationRegistry,
   ...myAreaAwardsV1OperationRegistry,
+  // 공고 상세의 사업장마다 값 칸·결과다(#931). 넣을 공고와 장부의 판정을 공고 하나에 쓰는 개인 응답이라 `me`에 산다.
+  ...myAuctionV1OperationRegistry,
   // 심화 분석은 참가제한지역 하나의 공고를 내 사업장 기준 장부 줄로 싣는다(#313). 장부와 같은 줄 규칙이라 같은 `me` resource다.
   ...areaAnalysisV1OperationRegistry,
   // 하한선 자리에 겹칠 내 사업자 투찰이다(PDR-0009). 등록 사업자로 범위가 정해지는 개인 응답이라 `me`에 산다.

@@ -60,6 +60,7 @@ import { DrizzleBidBoardFacetReader } from "../../modules/procurement/infrastruc
 import { DrizzleBidBoardItemHistoryReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-bid-board-item-history-reader";
 import { DrizzleBusinessAreaReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-business-area-reader";
 import { DrizzleMyAuctionLedgerReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
+import { DrizzleAwardPointsReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-award-points-reader";
 import { DrizzleAreaAwardsReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-area-awards-reader";
 import type { SharedCustomerReader } from "../../modules/procurement/application/shared-customer-reader";
 import { DrizzleSharedCustomerReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
@@ -156,6 +157,7 @@ import {
   BID_BOARD_ITEM_HISTORY_READER,
   MY_AUCTION_LEDGER_READER,
   AREA_AWARDS_READER,
+  AWARD_POINTS_READER,
   OPERATOR_CUSTOMER_READER,
   OPERATOR_CUSTOMER_CHANGE_STORE,
   OPERATOR_NOTE_STORE,
@@ -308,6 +310,11 @@ export class DatabaseModule {
         // 내 지역 다른 공고도 등록 사업장 판정과 같은 스냅샷 handle만 받아 읽는다(#924).
         provide: AREA_AWARDS_READER,
         useValue: new DrizzleAreaAwardsReader(),
+      },
+      {
+        provide: AWARD_POINTS_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase) => new DrizzleAwardPointsReader(connection.database),
       },
       {
         // 심화 분석도 등록 사업장 판정과 같은 스냅샷 handle만 받아 읽는다.
@@ -613,6 +620,7 @@ export class DatabaseModule {
         BID_BOARD_ITEM_HISTORY_READER,
         MY_AUCTION_LEDGER_READER,
         AREA_AWARDS_READER,
+        AWARD_POINTS_READER,
         OPERATOR_CUSTOMER_READER,
         OPERATOR_CUSTOMER_CHANGE_STORE,
         OPERATOR_NOTE_STORE,

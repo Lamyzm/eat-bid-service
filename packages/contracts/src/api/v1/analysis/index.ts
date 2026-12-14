@@ -21,3 +21,5 @@ export * from "./operations";
 export * from "./floor-lines.resource";
 export * from "./find-floor-lines.response";
 export * from "./floor-lines.operations";
+export * from "./areas/award-points.response";
+export * from "./areas/award-points.operations";

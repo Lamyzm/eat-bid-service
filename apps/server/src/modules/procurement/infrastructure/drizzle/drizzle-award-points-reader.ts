@@ -1,0 +1,180 @@
+/**
+ * @module 책임: 참가제한지역 낙찰 점 port를 활성 `eligibility_round` build 하나의 지역 색인 범위 SQL(점 한 번, 조건 칸 건수 한 번)로 구현한다.
+ *
+ * 계보를 먼저 읽고 그 build id를 두 문장에 그대로 넘긴다 — 두 문장이 각자 활성 build를 고르면 그 사이 활성화가 끼어 점과 건수가 다른 build를
+ * 본다. 기간 경계는 dataplane 지역 요약(`eligibility_round_summary.py`)과 같은 식(build `as_of`의 KST 날짜에서 N달 빼고 하루 더함)이다.
+ */
+import { sql, type SQL } from "drizzle-orm";
+import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
+
+import { instantOf, UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
+import type {
+  AwardPointCounts,
+  AwardPointPeriod,
+  AwardPointPeriodBounds,
+  AwardPointRecord,
+  AwardPointsQuery,
+  AwardPointsRead,
+  AwardPointsReader,
+} from "../../application/award-points-reader";
+import { kstDate } from "../../domain/kst-day";
+import { percentagePointDifference } from "../../domain/percentage-point-difference";
+import type { AuctionReadDatabase } from "./drizzle-auction-reader";
+import { readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
+import { bidRateValue, bigintValue, moneyValue } from "./postgres-row-values";
+
+export const ELIGIBILITY_ROUND = "eligibility_round";
+
+type BoundsRow = Readonly<{
+  from_12m: string;
+  from_6m: string;
+  through: string;
+  count_12m: string | number;
+  count_6m: string | number;
+  floor_rate_toggled: string | number;
+  base_amount_toggled: string | number;
+}>;
+
+type PointRow = Readonly<{
+  auction_attempt_id: string | bigint;
+  organization_id: string | bigint;
+  opened_at: string;
+  above_floor_pp: string;
+  base_amount: string | null;
+  currency: string | null;
+  floor_rate: string | null;
+}>;
+
+async function rowsOf<Row>(database: AuctionReadDatabase, query: SQL): Promise<Row[]> {
+  const result = await database.execute(query);
+  return Array.isArray(result) ? result as Row[] : [];
+}
+
+/** 거름 하나를 켠 꼴이다. 꺼졌으면 참이다. 하한율·기초금액을 관측하지 못한 회차는 켠 거름에 걸리지 않는다(추측해 넣지 않음). */
+function floorRatePredicate(query: AwardPointsQuery, applied: boolean): SQL {
+  if (query.floorRate === null || !applied) return sql`true`;
+  return sql`round_row.floor_rate = ${query.floorRate.value}::numeric`;
+}
+
+function baseAmountPredicate(query: AwardPointsQuery, applied: boolean): SQL {
+  if (query.baseAmount === null || !applied) return sql`true`;
+  const { min, max } = query.baseAmount.value;
+  return sql`round_row.base_amount between ${min.amount}::numeric and ${max.amount}::numeric`;
+}
+
+/** 지역 하나·build 하나의 낙찰 회차를 잇는 join 꼴이다. mart 줄이 이미 12달까지만이라 기간 아래 끝은 고른 기간 경계로만 자른다. */
+function awardedRows(buildId: bigint, areaCodeValueId: bigint): SQL {
+  return sql`
+    mart.eligibility_round round_row
+      on round_row.build_id = ${buildId}
+       and round_row.eligibility_area_code_value_id = ${areaCodeValueId}
+       and round_row.result = 'awarded'
+       and round_row.above_floor_pp is not null`;
+}
+
+/**
+ * 기간의 날짜 경계와 그 날짜가 KST에서 시작·끝나는 시각이다. 술어는 시각으로 건다 — `opened_at`을 KST 날짜로 바꿔 비교하면 지역 색인
+ * `(build_id, eligibility_area_code_value_id, opened_at desc)`의 범위 스캔이 깨진다(kst-day.ts와 같은 이유).
+ */
+function boundsCte(buildId: bigint): SQL {
+  return sql`
+    dates as (
+      select ((build.as_of at time zone 'Asia/Seoul')::date - interval '12 months')::date + 1 as from_12m,
+             ((build.as_of at time zone 'Asia/Seoul')::date - interval '6 months')::date + 1 as from_6m,
+             (build.as_of at time zone 'Asia/Seoul')::date as through
+        from mart.build build
+       where build.build_id = ${buildId}
+    ),
+    bounds as (
+      select dates.*,
+             dates.from_12m::timestamp at time zone 'Asia/Seoul' as from_12m_at,
+             dates.from_6m::timestamp at time zone 'Asia/Seoul' as from_6m_at,
+             (dates.through + 1)::timestamp at time zone 'Asia/Seoul' as through_end_at
+        from dates
+    )`;
+}
+
+function inPeriod(period: AwardPointPeriod): SQL {
+  const from = period === "12m" ? sql`bounds.from_12m_at` : sql`bounds.from_6m_at`;
+  return sql`round_row.opened_at >= ${from} and round_row.opened_at < bounds.through_end_at`;
+}
+
+export function awardPointCountsQuery(buildId: bigint, query: AwardPointsQuery): SQL {
+  const floorNow = floorRatePredicate(query, query.floorRate?.applied ?? false);
+  const baseNow = baseAmountPredicate(query, query.baseAmount?.applied ?? false);
+  const floorFlipped = floorRatePredicate(query, !(query.floorRate?.applied ?? true));
+  const baseFlipped = baseAmountPredicate(query, !(query.baseAmount?.applied ?? true));
+  const chosen = inPeriod(query.period);
+  return sql`
+    with ${boundsCte(buildId)}
+    select to_char(bounds.from_12m, 'YYYY-MM-DD') as from_12m,
+           to_char(bounds.from_6m, 'YYYY-MM-DD') as from_6m,
+           to_char(bounds.through, 'YYYY-MM-DD') as through,
+           count(round_row.auction_attempt_id) filter (where ${inPeriod("12m")} and ${floorNow} and ${baseNow}) as count_12m,
+           count(round_row.auction_attempt_id) filter (where ${inPeriod("6m")} and ${floorNow} and ${baseNow}) as count_6m,
+           count(round_row.auction_attempt_id) filter (where ${chosen} and ${floorFlipped} and ${baseNow}) as floor_rate_toggled,
+           count(round_row.auction_attempt_id) filter (where ${chosen} and ${floorNow} and ${baseFlipped}) as base_amount_toggled
+      from bounds
+      left join ${awardedRows(buildId, query.areaCodeValueId)}
+       and ${inPeriod("12m")}
+     group by bounds.from_12m, bounds.from_6m, bounds.through`;
+}
+
+export function awardPointsQuery(buildId: bigint, query: AwardPointsQuery): SQL {
+  return sql`
+    with ${boundsCte(buildId)}
+    select round_row.auction_attempt_id, round_row.organization_id,
+           to_char(round_row.opened_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as opened_at,
+           round_row.above_floor_pp::text as above_floor_pp,
+           round_row.base_amount::text as base_amount, round_row.currency,
+           round_row.floor_rate::text as floor_rate
+      from bounds
+      join ${awardedRows(buildId, query.areaCodeValueId)}
+       and ${inPeriod(query.period)}
+       and ${floorRatePredicate(query, query.floorRate?.applied ?? false)}
+       and ${baseAmountPredicate(query, query.baseAmount?.applied ?? false)}
+     order by round_row.opened_at desc, round_row.auction_attempt_id desc
+     limit ${query.limit}`;
+}
+
+function pointOf(row: PointRow): AwardPointRecord {
+  return {
+    auctionAttemptId: bigintValue(row.auction_attempt_id),
+    organizationId: bigintValue(row.organization_id),
+    openedAt: instantOf(row.opened_at),
+    aboveFloorPp: percentagePointDifference(row.above_floor_pp),
+    // 금액 열이 있으면 통화가 있다(표의 check). 통화 없는 금액을 만들지 않는다.
+    baseAmount: row.base_amount === null || row.currency === null ? null : moneyValue(row.base_amount, row.currency, true),
+    floorRate: bidRateValue(row.floor_rate),
+  };
+}
+
+const count = (value: string | number): number => Number(value);
+
+export class DrizzleAwardPointsReader implements AwardPointsReader {
+  constructor(private readonly database: AuctionReadDatabase) {}
+
+  async read(query: AwardPointsQuery): Promise<AwardPointsRead> {
+    const [area] = await rowsOf<{ found: boolean }>(this.database, sql`
+      select exists (
+        select 1 from core.code_value value
+          join core.code_scheme scheme on scheme.code_scheme_id = value.code_scheme_id
+         where value.code_value_id = ${query.areaCodeValueId}
+           and scheme.namespace = ${CODE_SCHEME_NAMES.eligibilityArea}
+      ) as found`);
+    if (area?.found !== true) return { kind: "area-not-found" };
+    const lineage = await readActiveMartBuildLineage(this.database, ELIGIBILITY_ROUND);
+    if (lineage === null) return { kind: "no-build" };
+    const [summary] = await rowsOf<BoundsRow>(this.database, awardPointCountsQuery(lineage.buildId, query));
+    // 활성 build 행이 계보 읽기 뒤에 사라졌다(회수). 다른 build의 점을 섞지 않고 아직 없는 상태로 낸다.
+    if (summary === undefined) return { kind: "no-build" };
+    const points = await rowsOf<PointRow>(this.database, awardPointsQuery(lineage.buildId, query));
+    const bounds = (from: string): AwardPointPeriodBounds => ({ fromKst: kstDate(from), throughKst: kstDate(summary.through) });
+    const counts: AwardPointCounts = {
+      periods: { "12m": count(summary.count_12m), "6m": count(summary.count_6m) },
+      floorRateToggled: query.floorRate === null ? null : count(summary.floor_rate_toggled),
+      baseAmountToggled: query.baseAmount === null ? null : count(summary.base_amount_toggled),
+    };
+    return { kind: "read", lineage, bounds: { "12m": bounds(summary.from_12m), "6m": bounds(summary.from_6m) }, points: points.map(pointOf), counts };
+  }
+}

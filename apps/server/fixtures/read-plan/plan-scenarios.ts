@@ -6,7 +6,7 @@
  * 새 reader를 만들면 여기에 한 줄을 더해야 하고, 더하지 않으면 적용 범위 시험이 실패한다.
  */
 import type { drizzle } from "drizzle-orm/postgres-js";
-import { bidRate, canonicalDecimal, Temporal } from "@eatbid/domain";
+import { bidRate, canonicalDecimal, krw, Temporal } from "@eatbid/domain";
 
 import type { UnitOfWork } from "../../src/platform/database/unit-of-work";
 import { DrizzleAccountRepository } from "../../src/modules/account/infrastructure/drizzle/drizzle-account-repository";
@@ -30,6 +30,11 @@ import { DrizzleAuctionReader } from "../../src/modules/procurement/infrastructu
 import { DrizzleAuctionRosterReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-auction-roster-reader";
 import { DrizzleBidReviewReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-bid-review-reader";
 import { DrizzleAreaAwardsReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-area-awards-reader";
+import {
+  awardPointCountsQuery,
+  awardPointsQuery,
+  DrizzleAwardPointsReader,
+} from "../../src/modules/procurement/infrastructure/drizzle/drizzle-award-points-reader";
 import {
   changedKeysQuery,
   DrizzleMyAuctionLedgerReader,
@@ -212,6 +217,27 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.findRoundAreas(snapshot, [samples.auctionAttemptId, ...rounds.slice(0, 29).map((row) => row.round.auctionAttemptId)]);
       await reader.findAreaUse(snapshot, { areaIds, usedSince: samples.anchor.subtract({ hours: 24 * 90 }) });
     }),
+  },
+  {
+    reader: procurement("drizzle-award-points-reader.ts"),
+    name: "공고 상세 — 이 지역 낙찰 점·조건 칸 건수",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleAwardPointsReader(database);
+      const query = {
+        areaCodeValueId: samples.eligibilityAreaCodeValueId,
+        period: "12m",
+        floorRate: { value: floorRateOf(samples), applied: true },
+        baseAmount: {
+          value: { min: krw(canonicalDecimal("10000000.00", 2)), max: krw(canonicalDecimal("40000000.00", 2)) },
+          applied: true,
+        },
+        limit: 5000,
+      } as const;
+      await reader.read(query);
+      // 표본 DB에 활성 지역 mart build가 없어도 두 문장의 계획을 보게 build id를 직접 넘긴다.
+      await database.execute(awardPointCountsQuery(1n, query));
+      await database.execute(awardPointsQuery(1n, query));
+    },
   },
   {
     reader: procurement("drizzle-bid-review-reader.ts"),
