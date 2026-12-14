@@ -22,10 +22,19 @@ const NUMBER_Y = [108, 96, 84, 72] as const;
 const NUMBERED_LABEL_Y = 54;
 const AXIS_Y = H - 8;
 const SIDE = 8;
+/** `하한미달` 글이 하한선에 닿지 않고 들어갈 띠 폭(px)이다. */
+const BAND_TEXT_ROOM = 72;
 
-/** 눈금은 0.1%p마다다. 좁은 그림(560px 미만)은 글이 붙지 않게 0.2%p마다 둔다. */
+/** 눈금 글(`88.4%`) 하나가 옆 글과 붙지 않을 최소 간격(px)이다. */
+const TICK_ROOM = 64;
+/** 눈금 간격 후보(0.1%p 단위)다. 범위가 넓거나 그림이 좁으면 글이 겹치지 않는 가장 촘촘한 간격을 고른다. */
+const TICK_STEPS = [1, 2, 5, 10] as const;
+
 function ticksOf(min: number, max: number, width: number): number[] {
-  const step = width < 560 ? 2 : 1;
+  const tenths = Math.max(1, (max - min) * 10);
+  const step =
+    TICK_STEPS.find((candidate) => (tenths / candidate) * TICK_ROOM <= width) ??
+    TICK_STEPS[TICK_STEPS.length - 1];
   const ticks: number[] = [];
   for (let tenth = Math.ceil(min * 10); tenth <= Math.floor(max * 10 + 1e-6); tenth += 1)
     if (tenth % step === 0) ticks.push(tenth / 10);
@@ -33,6 +42,9 @@ function ticksOf(min: number, max: number, width: number): number[] {
 }
 
 /** 다른 업체 점을 같은 자리에서 겹치지 않게 세 줄로 흩는다. 자리는 값 순서로 정해 그릴 때마다 같다. */
+/** 양 끝 눈금 글은 가운데 맞춤이면 판 밖으로 잘리고, 안쪽으로 붙이면 옆 눈금과 겹치므로 끝 가까운 눈금은 뺀다. */
+const TICK_EDGE = 20;
+
 function jitter(index: number): number {
   return DOT_Y + 14 + (index % 3) * 7;
 }
@@ -84,9 +96,12 @@ function Layers({
         height={DOT_Y + 32 - 24}
         className='fill-danger-weak'
       />
-      <text x={SIDE + 6} y={DOT_Y + 26} className='fill-danger text-label'>
-        하한미달
-      </text>
+      {/* 띠가 글보다 좁으면 글이 하한선 위 점을 덮으므로 띠 색만 남긴다. */}
+      {floorX - SIDE >= BAND_TEXT_ROOM ? (
+        <text x={SIDE + 6} y={DOT_Y + 26} className='fill-danger text-label'>
+          하한미달
+        </text>
+      ) : null}
       <line
         x1={floorX}
         x2={floorX}
@@ -99,17 +114,22 @@ function Layers({
         하한선 {view.floorText}
       </text>
       <line x1={SIDE} x2={width - SIDE} y1={DOT_Y} y2={DOT_Y} className='stroke-line' />
-      {ticksOf(plotNumber(view.axis.min), plotNumber(view.axis.max), width).map((tick) => (
-        <text
-          key={tick}
-          x={x.toPixel(tick)}
-          y={AXIS_Y}
-          textAnchor='middle'
-          className='fill-ink-3 text-label tabular-nums'
-        >
-          {tick.toFixed(1)}%
-        </text>
-      ))}
+      {ticksOf(plotNumber(view.axis.min), plotNumber(view.axis.max), width)
+        .filter((tick) => {
+          const at = x.toPixel(tick);
+          return at >= SIDE + TICK_EDGE && at <= width - SIDE - TICK_EDGE;
+        })
+        .map((tick) => (
+          <text
+            key={tick}
+            x={x.toPixel(tick)}
+            y={AXIS_Y}
+            textAnchor='middle'
+            className='fill-ink-3 text-label tabular-nums'
+          >
+            {tick.toFixed(1)}%
+          </text>
+        ))}
       {showOthers
         ? view.others.map((rate, index) => (
             <circle

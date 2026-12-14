@@ -15,6 +15,8 @@ const H = FLOOR_SPREAD_PLOT_HEIGHT;
 const BASE_Y = H - 22;
 const TOP_Y = 34;
 const TICKS = [-0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6];
+/** 좁은 그림(560px 미만)은 눈금 글이 붙지 않게 하한선(0)부터 0.2%p마다만 둔다. */
+const NARROW_TICKS = [0, 0.2, 0.4, 0.6];
 
 function Bars({ width, view }: { readonly width: number; readonly view: FloorSpreadView }) {
   const x = linearScale([plotNumber(view.minPp), plotNumber(view.maxPp)], [8, width - 8]);
@@ -22,6 +24,7 @@ function Bars({ width, view }: { readonly width: number; readonly view: FloorSpr
   const y = linearScale([0, most], [BASE_Y, TOP_Y]);
   const step = (x.toPixel(0.02) - x.toPixel(0)) * 0.86;
   const floorX = x.toPixel(0);
+  const ticks = width < 560 ? NARROW_TICKS : TICKS;
   return (
     <g>
       <rect
@@ -31,9 +34,12 @@ function Bars({ width, view }: { readonly width: number; readonly view: FloorSpr
         height={BASE_Y - TOP_Y + 6}
         className='fill-danger-weak'
       />
-      <text x={12} y={TOP_Y + 8} className='fill-danger text-label'>
-        하한미달
-      </text>
+      {/* 띠가 글보다 좁으면 글이 하한선 막대를 덮으므로 띠 색만 남긴다. */}
+      {floorX - 8 >= 72 ? (
+        <text x={12} y={TOP_Y + 8} className='fill-danger text-label'>
+          하한미달
+        </text>
+      ) : null}
       {view.bins.map((bin) =>
         bin.count === 0 ? null : (
           <rect
@@ -79,12 +85,13 @@ function Bars({ width, view }: { readonly width: number; readonly view: FloorSpr
           </g>
         );
       })}
-      {TICKS.map((tick) => (
+      {ticks.map((tick) => (
         <text
           key={tick}
           x={x.toPixel(tick)}
           y={H - 4}
-          textAnchor='middle'
+          // 양 끝 눈금 글은 가운데 맞춤이면 판 밖으로 잘리므로 안쪽으로 붙인다.
+          textAnchor={tick === -0.1 ? 'start' : tick === 0.6 ? 'end' : 'middle'}
           className='fill-ink-3 text-label tabular-nums'
         >
           {tick === 0 ? '0' : `${tick > 0 ? '+' : '−'}${Math.abs(tick).toFixed(2)}`}
