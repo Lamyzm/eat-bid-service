@@ -22,7 +22,10 @@ describe('값 칸 표시 모델(present-bid-value)', () => {
       position,
       nationalReason: { reason: 'few-bids', bidCount: 3 }
     });
-    expect(few.kind === 'value' && few.national).toEqual({ label: '전국 값', reason: '넣은 기록 3건' });
+    expect(few.kind === 'value' && few.national).toEqual({
+      label: '전국 값',
+      reason: '넣은 기록 3건'
+    });
     const first = presentBidValue({
       state: 'value',
       method: 'national-rule',
@@ -46,7 +49,10 @@ describe('값 칸 표시 모델(present-bid-value)', () => {
       position,
       nationalReason: null
     });
-    expect(unknown.kind === 'value' && unknown.national).toEqual({ label: '전국 값', reason: null });
+    expect(unknown.kind === 'value' && unknown.national).toEqual({
+      label: '전국 값',
+      reason: null
+    });
   });
 
   test('서버 갈래 여섯이 화면 갈래 여섯으로 하나씩 간다(더하거나 합치지 않는다)', () => {
@@ -66,7 +72,10 @@ describe('값 칸 표시 모델(present-bid-value)', () => {
       kind: 'out-of-area',
       reason: '이 공고는 값을 드리지 않아요'
     });
-    expect(presentBidValue({ state: 'not-computed' })).toEqual({ kind: 'not-computed', text: '계산 전' });
+    expect(presentBidValue({ state: 'not-computed' })).toEqual({
+      kind: 'not-computed',
+      text: '계산 전'
+    });
     expect(presentBidValue({ state: 'no-pass' })).toEqual({ kind: 'no-pass', text: '이용권 없음' });
   });
 

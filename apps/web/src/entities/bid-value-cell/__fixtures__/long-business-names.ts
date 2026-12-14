@@ -27,8 +27,18 @@ const position = (amount: string, rate: string) => ({
  * 값 안 받는 곳 둘. 사업장 id는 등록 id 꼴(선행 0 없는 10진 글)이다.
  */
 const CELLS: readonly BidBoardValueCellWire[] = [
-  { state: 'value', method: 'learned', position: position('48213500', '90.1125'), nationalReason: null },
-  { state: 'value', method: 'market-pick', position: position('48190000', '90.0684'), nationalReason: null },
+  {
+    state: 'value',
+    method: 'learned',
+    position: position('48213500', '90.1125'),
+    nationalReason: null
+  },
+  {
+    state: 'value',
+    method: 'market-pick',
+    position: position('48190000', '90.0684'),
+    nationalReason: null
+  },
   {
     state: 'value',
     method: 'national-rule',
@@ -41,8 +51,18 @@ const CELLS: readonly BidBoardValueCellWire[] = [
     position: position('48177200', '90.0442'),
     nationalReason: { reason: 'first-item' }
   },
-  { state: 'value', method: 'learned', position: position('48230100', '90.1437'), nationalReason: null },
-  { state: 'value', method: 'market-pick', position: position('48190000', '90.0684'), nationalReason: null },
+  {
+    state: 'value',
+    method: 'learned',
+    position: position('48230100', '90.1437'),
+    nationalReason: null
+  },
+  {
+    state: 'value',
+    method: 'market-pick',
+    position: position('48190000', '90.0684'),
+    nationalReason: null
+  },
   { state: 'not-computed' },
   { state: 'no-pass' },
   { state: 'not-receiving', reason: 'area-unset' },

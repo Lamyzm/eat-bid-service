@@ -1,6 +1,8 @@
 import type { DistributionView } from '../utils/distribution-view';
 
-const counts = [2, 6, 11, 14, 12, 10, 9, 8, 7, 6, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0];
+const counts = [
+  2, 6, 11, 14, 12, 10, 9, 8, 7, 6, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0
+];
 
 /** 하한선 위 0~0.30%p를 0.01%p 구간 30개로 센 김해시 크기의 표본이다. 합은 116건이고 범위 밖 4건과 더해 120건이다. */
 export const SAMPLE_DISTRIBUTION: DistributionView = {

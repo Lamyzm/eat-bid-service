@@ -72,7 +72,9 @@ describe('값 칸(bid-value-cell)', () => {
       />
     );
     expect(screen.getByText('값 안 받는 곳 2곳')).toBeDefined();
-    expect(screen.container.textContent).toContain(`(${view(8).name}: 지역 미정, ${view(9).name}: 지역 밖)`);
+    expect(screen.container.textContent).toContain(
+      `(${view(8).name}: 지역 미정, ${view(9).name}: 지역 밖)`
+    );
     expect(render(<NotReceivingCount entries={[]} />).container.textContent).toBe('');
   });
 });

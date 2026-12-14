@@ -59,40 +59,45 @@ export function useDistributionChart(element: HTMLDivElement | null, view: Distr
       (echarts) => {
         if (disposed) return;
         setFailed(false);
-        const chart = echarts.init(element, undefined, { renderer: 'svg' });
-        const draw = () => {
-          chart.resize();
-          // 색은 그릴 때마다 테마에서 읽는다. 캔버스 라이브러리라 CSS 변수가 바뀌어도 스스로 다시 칠하지 않는다.
-          chart.setOption(distributionOption(view, chart.getWidth(), readPalette(element)), true);
-        };
-        draw();
-        const resize = new ResizeObserver(draw);
-        resize.observe(element);
-        // 밝게·어둡게는 `<html>`의 class로 바뀐다(eatbid.css). 바뀌면 같은 그림을 새 색으로 다시 그린다.
-        const theme = new MutationObserver(draw);
-        theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-        const zr = chart.getZr();
-        const onMove = (event: { offsetX: number; offsetY: number }) => {
-          const [x] = chart.convertFromPixel({ seriesIndex: 0 }, [event.offsetX, event.offsetY]);
-          const index = view.bins.findIndex(
-            (bin) => x !== undefined && x >= Number(bin.fromPp) && x < Number(bin.toPp)
-          );
-          const bin = view.bins[index];
-          if (bin === undefined) return setHovered(null);
-          const middle = (Number(bin.fromPp) + Number(bin.toPp)) / 2;
-          const [px = 0, py = 0] = chart.convertToPixel({ seriesIndex: 0 }, [middle, bin.count]);
-          setHovered({ index, x: px, y: py });
-        };
-        const onLeave = () => setHovered(null);
-        zr.on('mousemove', onMove);
-        zr.on('globalout', onLeave);
-        cleanup = () => {
-          resize.disconnect();
-          theme.disconnect();
-          zr.off('mousemove', onMove);
-          zr.off('globalout', onLeave);
-          chart.dispose();
-        };
+        // 그리기에서 던진 예외도 받기 실패와 같이 요약 글로 물러선다. 빈 그림 칸을 남기지 않는다.
+        try {
+          const chart = echarts.init(element, undefined, { renderer: 'svg' });
+          const draw = () => {
+            chart.resize();
+            // 색은 그릴 때마다 테마에서 읽는다. 캔버스 라이브러리라 CSS 변수가 바뀌어도 스스로 다시 칠하지 않는다.
+            chart.setOption(distributionOption(view, chart.getWidth(), readPalette(element)), true);
+          };
+          draw();
+          const resize = new ResizeObserver(draw);
+          resize.observe(element);
+          // 밝게·어둡게는 `<html>`의 class로 바뀐다(eatbid.css). 바뀌면 같은 그림을 새 색으로 다시 그린다.
+          const theme = new MutationObserver(draw);
+          theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+          const zr = chart.getZr();
+          const onMove = (event: { offsetX: number; offsetY: number }) => {
+            const [x] = chart.convertFromPixel({ seriesIndex: 0 }, [event.offsetX, event.offsetY]);
+            const index = view.bins.findIndex(
+              (bin) => x !== undefined && x >= Number(bin.fromPp) && x < Number(bin.toPp)
+            );
+            const bin = view.bins[index];
+            if (bin === undefined) return setHovered(null);
+            const middle = (Number(bin.fromPp) + Number(bin.toPp)) / 2;
+            const [px = 0, py = 0] = chart.convertToPixel({ seriesIndex: 0 }, [middle, bin.count]);
+            setHovered({ index, x: px, y: py });
+          };
+          const onLeave = () => setHovered(null);
+          zr.on('mousemove', onMove);
+          zr.on('globalout', onLeave);
+          cleanup = () => {
+            resize.disconnect();
+            theme.disconnect();
+            zr.off('mousemove', onMove);
+            zr.off('globalout', onLeave);
+            chart.dispose();
+          };
+        } catch {
+          setFailed(true);
+        }
       },
       () => {
         if (!disposed) setFailed(true);
