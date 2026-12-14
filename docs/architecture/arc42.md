@@ -216,9 +216,9 @@ topology에서 주입한다. `/api/**` ingress는 Nest 전용이며 Web-owned pu
 
 `main` PR의 publish 없는 deterministic gate를 먼저 확립한다. 그 뒤 CI는 한 Git SHA로
 web/server/dataplane image와 migration artifact를 만들고 GHCR에 push한다.
-Argo CD의 platform application은 CRD/controller/storage/ESO 기반을, product application은 migration,
+Argo CD의 platform application은 CRD/controller/storage/Infisical operator 기반을, product application은 migration,
 web/server, WorkflowTemplate/CronWorkflow를 동기화한다. 데이터 작업 자체는 Argo Workflows가 실행한다.
-CLI local smoke → Infisical workload identity/ESO → manual Workflow proof → product overlay cutover → schedule
+CLI local smoke → Infisical operator(InfisicalSecret) → manual Workflow proof → product overlay cutover → schedule
 activation을 서로 다른 rollback 단계로 유지한다.
 
 CI의 primary publication lane은 Ubuntu에서 `pnpm install --frozen-lockfile`과 `uv sync --frozen` 뒤
@@ -261,7 +261,8 @@ release tag마다 스토어용 zip을 제출한다. Argo CD가 배포하지 않�
 ### 보안과 개인정보
 
 - 현재 secret value는 Infisical만 권위로 두고 workload/DB 역할과 environment/path 접근권한을
-  분리한다. Kubernetes에는 Kubernetes Auth와 ESO로 필요한 key만 전달한다.
+  분리한다. Kubernetes에는 Infisical Kubernetes Operator가 필요한 key만 전달하고, 사람이 넣는 Secret은
+  operator의 열쇠 하나다(ADR 0083).
 - 사업자등록번호 같은 식별정보는 권한과 로그 마스킹을 적용한다.
 - workspace tenancy를 API query/command에서 강제한다.
 
