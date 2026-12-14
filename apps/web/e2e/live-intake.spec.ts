@@ -32,12 +32,18 @@ test.beforeAll(() => {
   };
 });
 
-/** `panel`이면 쪽 가운데서 시작하는 안쪽 스크롤 판(오늘 수집의 고정 판 꼴) 안에 올린다. */
-async function openStage(page: Page, options: { readonly panel?: boolean } = {}) {
+/**
+ * `panel`은 쪽 가운데서 시작하는 안쪽 스크롤 판(오늘 수집의 고정 판 꼴), `wide`는 가로로만 스크롤되는 표 감쌈(`overflow-x: auto`) 안에
+ * 올린다.
+ */
+async function openStage(page: Page, options: { readonly mount?: 'panel' | 'wide' } = {}) {
   await page.setViewportSize({ width: 1366, height: 768 });
-  const mount = options.panel
-    ? '<div style="height:200px"></div><div id="panel" style="height:400px;overflow:auto"><div id="root"></div></div>'
-    : '<div id="root"></div>';
+  const mount =
+    options.mount === 'panel'
+      ? '<div style="height:200px"></div><div id="panel" style="height:400px;overflow:auto"><div id="root"></div></div>'
+      : options.mount === 'wide'
+        ? '<div style="overflow-x:auto"><div id="root"></div></div>'
+        : '<div id="root"></div>';
   await page.setContent(
     `<!doctype html><html lang="ko"><head><style>body{margin:0;padding-bottom:100vh;font:14px sans-serif}${stage.css}</style></head><body>${mount}</body></html>`
   );
@@ -118,7 +124,7 @@ test('새 줄이 맨 위에 끼어도 보던 줄은 transform으로만 옮겨 �
   await page.screenshot({ path: 'test-results/foundation/live-intake-arrived-1366.png' });
 });
 
-test('목록을 내려 읽는 중이면 새 줄은 `새 N건 · 맨 위로` 뒤에서 기다리고, 누르면 끼우며 초점이 그 줄로 간다', async ({
+test('목록을 내려 읽는 중이면 새 줄은 `새 공고 N건 · 맨 위로` 뒤에서 기다리고, 누르면 끼우며 초점이 그 줄로 간다', async ({
   page
 }) => {
   await openStage(page);
@@ -136,7 +142,7 @@ test('목록을 내려 읽는 중이면 새 줄은 `새 N건 · 맨 위로` 뒤�
       }
     ])
   );
-  const chip = page.getByRole('button', { name: '새 1건 · 맨 위로' });
+  const chip = page.getByRole('button', { name: '새 공고 1건 · 맨 위로' });
   await expect(chip).toBeAttached();
   expect((await schools(page))[0]).toBe('김해 학교 1');
 
@@ -145,8 +151,33 @@ test('목록을 내려 읽는 중이면 새 줄은 `새 N건 · 맨 위로` 뒤�
   expect((await schools(page))[0]).toBe('새 학교 900');
 });
 
-test('쪽 가운데서 시작하는 안쪽 스크롤 판을 내려도 읽는 중으로 보고 새 줄을 붙든다', async ({ page }) => {
-  await openStage(page, { panel: true });
+test('가로로만 스크롤되는 표 감쌈 안이어도 문서를 내리면 읽는 중으로 보고 새 줄을 붙든다', async ({
+  page
+}) => {
+  await openStage(page, { mount: 'wide' });
+  // 목록 머리가 화면 위로 사라질 만큼 내린다.
+  await page.mouse.wheel(0, 200);
+  await page.waitForFunction(() => window.scrollY >= 100);
+  await page.evaluate(() =>
+    window.liveIntake!.publish('41', '42', '2026-12-14T01:40:30Z', [
+      {
+        id: '900',
+        school: '새 학교 900',
+        order: 1,
+        area: '김해',
+        arrivedAt: '2026-12-14T01:40:30Z'
+      }
+    ])
+  );
+  const chip = page.getByRole('button', { name: '새 공고 1건 · 맨 위로' });
+  await expect(chip).toBeAttached();
+  expect((await schools(page))[0]).toBe('김해 학교 1');
+});
+
+test('쪽 가운데서 시작하는 안쪽 스크롤 판을 내려도 읽는 중으로 보고 새 줄을 붙든다', async ({
+  page
+}) => {
+  await openStage(page, { mount: 'panel' });
   // 판 안 표식은 판 위로 사라지지만 화면(viewport) 기준으로는 아직 위에서 80px 아래다 — 화면 기준 판정이면 여기서 읽는 중을 놓친다.
   await page.evaluate(async () => {
     document.getElementById('panel')!.scrollTop = 120;
@@ -163,7 +194,7 @@ test('쪽 가운데서 시작하는 안쪽 스크롤 판을 내려도 읽는 중
       }
     ])
   );
-  await expect(page.getByRole('button', { name: '새 1건 · 맨 위로' })).toBeAttached();
+  await expect(page.getByRole('button', { name: '새 공고 1건 · 맨 위로' })).toBeAttached();
   expect((await schools(page))[0]).toBe('김해 학교 1');
 });
 
@@ -188,7 +219,7 @@ test('멈춘 동안 받은 줄은 기다리고 줄에 둔 초점은 그대로다
       }
     ])
   );
-  await expect(page.getByRole('button', { name: '새 1건 · 맨 위로' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '새 공고 1건 · 맨 위로' })).toBeVisible();
   await expect(reading).toBeFocused();
   await expect(page.getByRole('status')).toHaveText('새 공고 1건 들어옴');
 
@@ -197,13 +228,13 @@ test('멈춘 동안 받은 줄은 기다리고 줄에 둔 초점은 그대로다
   await expect(pause).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('바뀐 줄이 너무 많으면 목록을 갈아엎지 않고 `다시 불러오기` 배너를 띄워 누를 때만 다시 읽는다', async ({
+test('바뀐 줄이 너무 많으면 목록을 갈아엎지 않고 `새 공고 불러오기` 배너를 띄워 누를 때만 다시 읽는다', async ({
   page
 }) => {
   await openStage(page);
   const before = await schools(page);
   await page.evaluate(() => window.liveIntake!.tooMany('41', '45', '2026-12-14T01:41:00Z'));
-  const banner = page.getByRole('button', { name: '새 공고가 있어요 · 다시 불러오기' });
+  const banner = page.getByRole('button', { name: '새 공고 불러오기' });
   await expect(banner).toBeVisible();
   expect(await schools(page)).toEqual(before);
   expect(await page.evaluate(() => window.liveIntake!.reloads())).toBe(0);

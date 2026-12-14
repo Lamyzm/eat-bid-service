@@ -1,5 +1,5 @@
 /**
- * @module 책임: 즉시 반영 목록의 머리 한 줄 — 건수 문장(`role="status"`)·마지막 수집 글·기다림 칩(`새 N건 · 맨 위로`·다시 불러오기·조건 밖)·
+ * @module 책임: 즉시 반영 목록의 머리 한 줄 — 건수 문장(`role="status"`)·마지막 수집 글·기다림 칩(`새 공고 N건 · 맨 위로`·불러오기·조건에 안 맞음)·
  * 자동 반영 멈춤 단추 — 을 그린다(web redesign 02 §2.4, 09 §9.2). view만 그리고 판정하지 않는다.
  *
  * 머리 높이는 고정이라 글이 바뀌어도 아래 목록을 밀지 않는다. 넓은 폭은 한 줄이고, 좁은 폭(sm 아래)은 늘 두 줄 — 위는 기다림 칩,
@@ -22,11 +22,11 @@ import type { IntakeLaneView } from '../utils/present-intake';
 export interface IntakeHeaderProps {
   readonly view: IntakeHeaderView;
   readonly onTogglePause: () => void;
-  /** `새 N건 · 맨 위로`. 기다리는 줄을 끼우고 초점을 그 줄로 옮긴다. */
+  /** `새 공고 N건 · 맨 위로`. 기다리는 줄을 끼우고 초점을 그 줄로 옮긴다. */
   readonly onRelease: () => void;
-  /** `새 공고가 있어요 · 다시 불러오기`. 화면이 목록을 새로 읽는다. */
+  /** `새 공고 불러오기`. 화면이 목록을 새로 읽는다. */
   readonly onReload: () => void;
-  /** 들어온 줄이 조건 밖일 때 옆에 두는 `조건 지우기`(화면 몫). */
+  /** 들어온 줄이 지금 조건에 안 맞을 때 옆에 두는 `조건 지우기`(화면 몫). */
   readonly clearConditions?: ReactNode;
   readonly className?: string;
 }
@@ -43,7 +43,7 @@ export function IntakeHeader({
     <div
       data-slot='intake-header'
       className={cn(
-        'flex min-w-0 items-center justify-end gap-3 whitespace-nowrap max-sm:flex-col max-sm:items-end max-sm:gap-0',
+        'flex min-w-0 items-center justify-end gap-3 whitespace-nowrap max-sm:flex-col max-sm:items-end max-sm:gap-2',
         className
       )}
     >
@@ -82,8 +82,12 @@ export function IntakeHeader({
   );
 }
 
-/** 좁은 폭(손가락)에서만 누름 자리를 44px 가까이 넓힌다. 보이는 크기는 그대로다. */
-const TOUCH_REACH = 'relative max-sm:after:absolute max-sm:after:-inset-2';
+/**
+ * 좁은 폭(손가락)에서만 누름 자리를 넓힌다. 보이는 크기는 그대로다. 위아래는 두 줄 사이 간격(8px)의 절반씩만 넓혀 칩과 멈춤 단추의
+ * 누름 자리가 겹치지 않게 한다.
+ */
+const TOUCH_REACH =
+  'relative max-sm:after:absolute max-sm:after:-inset-x-2 max-sm:after:-inset-y-1';
 
 function WaitingSlot({
   view,
@@ -137,11 +141,11 @@ function LaneText({ lane }: { readonly lane: IntakeLaneView }) {
     );
   }
   if (lane.kind === 'unknown') {
-    // 줄표만 두면 낭독기가 "마이너스"로 읽는다. 눈에는 줄표, 귀에는 모른다는 말을 준다.
+    // 줄표만 두면 낭독기가 "마이너스"로 읽는다. 눈에는 줄표, 귀에는 확인할 수 없다는 말을 준다.
     return (
       <span className='min-w-0 truncate text-label text-ink-3'>
         <span aria-hidden='true'>{lane.text}</span>
-        <span className='sr-only'>마지막 수집 시각 모름</span>
+        <span className='sr-only'>마지막 수집 시각 확인 불가</span>
       </span>
     );
   }

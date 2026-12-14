@@ -83,16 +83,16 @@ describe("수집 표지 글", () => {
   test("수집 늦음은 서버가 판정한 시각에서 마지막 발행 회차 끝까지 내림한 분을 센다", () => {
     const copy = customerStateCopy("intake.late", { lastPublishedAt: Temporal.Instant.from("2026-12-14T00:50:00Z"), asOf });
     expect(copy.label).toBe("수집 늦음");
-    expect(copy.title).toBe("52분째 새 수집 없음");
+    expect(copy.title).toBe("마지막 수집 52분 전");
   });
 
-  test("늦음이 한 시간을 넘으면 시간으로 내림해 머리의 `N시간 전`과 단위를 맞춘다", () => {
+  test("늦음이 한 시간을 넘으면 시간으로 내림해 보통 갈래의 `N시간 전`과 꼴을 맞춘다", () => {
     const copy = customerStateCopy("intake.late", { lastPublishedAt: Temporal.Instant.from("2026-12-13T23:37:30Z"), asOf });
-    expect(copy.title).toBe("2시간째 새 수집 없음");
+    expect(copy.title).toBe("마지막 수집 2시간 전");
   });
 
-  test("끝난 회차가 한 번도 없으면 분을 쓰지 않는다", () => {
-    expect(customerStateCopy("intake.late", { lastPublishedAt: null, asOf }).title).toBe("새 수집 없음");
+  test("끝난 회차가 한 번도 없으면 수집 기록이 없다고 쓴다", () => {
+    expect(customerStateCopy("intake.late", { lastPublishedAt: null, asOf }).title).toBe("수집 기록 없음");
   });
 
   test("수집 중은 시작 시각을 서울 시각으로 쓴다", () => {

@@ -25,19 +25,22 @@ const NOUN_COPY: Readonly<
     {
       readonly arrived: (count: string) => string;
       readonly outside: (count: string) => string;
+      readonly queued: (count: string) => string;
       readonly reload: string;
     }
   >
 > = {
   공고: {
     arrived: (count) => `새 공고 ${count}건 들어옴`,
-    outside: (count) => `새 공고 ${count}건 · 지금 조건 밖`,
-    reload: '새 공고가 있어요 · 다시 불러오기'
+    outside: (count) => `새 공고 ${count}건 · 지금 조건에 안 맞음`,
+    queued: (count) => `새 공고 ${count}건 · 맨 위로`,
+    reload: '새 공고 불러오기'
   },
   결과: {
-    arrived: (count) => `결과 ${count}건 들어옴`,
-    outside: (count) => `결과 ${count}건 · 지금 조건 밖`,
-    reload: '새 결과가 있어요 · 다시 불러오기'
+    arrived: (count) => `새 결과 ${count}건 들어옴`,
+    outside: (count) => `새 결과 ${count}건 · 지금 조건에 안 맞음`,
+    queued: (count) => `새 결과 ${count}건 · 맨 위로`,
+    reload: '새 결과 불러오기'
   }
 };
 
@@ -130,9 +133,9 @@ export function reloadText(noun: IntakeNoun): string {
   return NOUN_COPY[noun].reload;
 }
 
-/** `새 3건 · 맨 위로`. 멈췄거나 목록을 읽는 동안 기다리는 줄 수다. */
-export function queuedText(count: number): string {
-  return `새 ${groupDigits(count)}건 · 맨 위로`;
+/** `새 공고 3건 · 맨 위로`. 멈췄거나 목록을 읽는 동안 기다리는 줄 수다. */
+export function queuedText(noun: IntakeNoun, count: number): string {
+  return NOUN_COPY[noun].queued(groupDigits(count));
 }
 
 function withinArrivalLife(arrivedAt: string, asOf: string): boolean {

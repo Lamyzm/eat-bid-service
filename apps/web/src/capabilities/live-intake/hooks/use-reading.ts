@@ -1,6 +1,6 @@
 /**
  * @module 책임: 사용자가 목록을 읽는 중인지(목록 머리를 지나 내렸거나 줄에 초점이 있음) 알아낸다. 읽는 동안 새 줄은 끼우지 않고
- * `새 N건 · 맨 위로` 뒤에서 기다린다(L3 결정, web redesign 02 §2.4) — 보던 줄이 발밑에서 밀리지 않게 한다.
+ * `새 공고 N건 · 맨 위로` 뒤에서 기다린다(L3 결정, web redesign 02 §2.4) — 보던 줄이 발밑에서 밀리지 않게 한다.
  */
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
@@ -20,19 +20,29 @@ export function useReading(onChange: (reading: boolean) => void): ReadingProbe {
   useEffect(() => {
     const top = topRef.current;
     if (top === null || typeof IntersectionObserver === 'undefined') return;
-    // 견줄 위 가장자리는 목록을 품은 가장 가까운 스크롤 판이다. 문서 화면 기준으로 견주면 쪽 가운데서 시작하는 안쪽 스크롤 판
-    // (오늘 수집의 고정 판)을 내려도 표식이 아직 화면 안이라 읽는 중을 놓친다.
-    const root = scrollParentOf(top);
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry === undefined) return;
-        const rootTop = entry.rootBounds?.top ?? 0;
-        setScrolledPast(!entry.isIntersecting && entry.boundingClientRect.top < rootTop);
-      },
-      { root }
+    // 문서 화면과 목록을 품은 가장 가까운 스크롤 판을 둘 다 본다. 어느 쪽에서든 표식이 위로 지나갔으면 읽는 중이다.
+    // 문서만 보면 쪽 가운데서 시작하는 안쪽 스크롤 판(오늘 수집의 고정 판)을 내려도 놓치고, 가까운 판만 보면 가로로만 스크롤되는
+    // 표 감쌈(`overflow-x: auto`는 세로 계산값도 auto가 된다)을 판으로 잘못 골라 문서 스크롤을 놓친다.
+    const roots = [null, scrollParentOf(top)].filter(
+      (root, index, all): root is HTMLElement | null => all.indexOf(root) === index
     );
-    observer.observe(top);
-    return () => observer.disconnect();
+    const passed = roots.map(() => false);
+    const observers = roots.map(
+      (root, index) =>
+        new IntersectionObserver(
+          ([entry]) => {
+            if (entry === undefined) return;
+            const rootTop = entry.rootBounds?.top ?? 0;
+            passed[index] = !entry.isIntersecting && entry.boundingClientRect.top < rootTop;
+            setScrolledPast(passed.some(Boolean));
+          },
+          { root }
+        )
+    );
+    for (const observer of observers) observer.observe(top);
+    return () => {
+      for (const observer of observers) observer.disconnect();
+    };
   }, []);
 
   useEffect(() => {

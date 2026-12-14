@@ -76,7 +76,7 @@ export function presentIntakeHeader(input: IntakeHeaderInput): IntakeHeaderView 
 
 function presentWaiting(input: IntakeHeaderInput): IntakeWaiting {
   if (input.reload) return { kind: 'reload', text: reloadText(input.noun) };
-  if (input.queued > 0) return { kind: 'queued', text: queuedText(input.queued) };
+  if (input.queued > 0) return { kind: 'queued', text: queuedText(input.noun, input.queued) };
   if (input.outside > 0) return { kind: 'outside', text: outsideText(input.noun, input.outside) };
   return { kind: 'none' };
 }

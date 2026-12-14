@@ -50,7 +50,9 @@ function mount(server: DemoIntakeServer, initial: IntakeStatusV1Response) {
 }
 
 const schools = () =>
-  ui().getAllByRole('listitem').map((item) => item.querySelector('a')?.textContent);
+  ui()
+    .getAllByRole('listitem')
+    .map((item) => item.querySelector('a')?.textContent);
 
 describe('수집 즉시 반영 — 화면에 꽂은 꼴', () => {
   test('활성 build가 바뀌면 바뀐 줄 id를 받고 목록 읽기(ids=)로 줄을 받아 제자리에 끼운다', async () => {
@@ -71,19 +73,19 @@ describe('수집 즉시 반영 — 화면에 꽂은 꼴', () => {
     const server = new DemoIntakeServer();
     const app = mount(server, status('41', '2026-12-14T01:40:00Z'));
     await user.click(ui().getByRole('button', { name: '자동 반영 멈춤' }));
-    expect(
-      ui().getByRole('button', { name: '자동 반영 멈춤' }).getAttribute('aria-pressed')
-    ).toBe('true');
+    expect(ui().getByRole('button', { name: '자동 반영 멈춤' }).getAttribute('aria-pressed')).toBe(
+      'true'
+    );
 
     server.publish('41', '42', '2026-12-14T01:40:30Z', [row('12', '김해외동초등학교', 5)]);
     app.poll(status('42', '2026-12-14T01:41:00Z'));
-    await ui().findByRole('button', { name: '새 1건 · 맨 위로' });
+    await ui().findByRole('button', { name: '새 공고 1건 · 맨 위로' });
     expect(schools()).toEqual(['김해중앙초등학교', '장유중학교']);
 
     await user.click(ui().getByRole('button', { name: '자동 반영 멈춤' }));
     await waitFor(() => expect(schools()[0]).toBe('김해외동초등학교'));
     await waitFor(() => expect(document.activeElement?.textContent).toBe('김해외동초등학교'));
-    expect(ui().queryByRole('button', { name: '새 1건 · 맨 위로' })).toBeNull();
+    expect(ui().queryByRole('button', { name: '새 공고 1건 · 맨 위로' })).toBeNull();
   });
 
   test('줄에 초점이 있으면 새 줄이 끼지 않아 초점이 그대로이고, `맨 위로`를 누르면 끼운다', async () => {
@@ -95,7 +97,7 @@ describe('수집 즉시 반영 — 화면에 꽂은 꼴', () => {
 
     server.publish('41', '42', '2026-12-14T01:40:30Z', [row('12', '김해외동초등학교', 5)]);
     app.poll(status('42', '2026-12-14T01:41:00Z'));
-    const chip = await ui().findByRole('button', { name: '새 1건 · 맨 위로' });
+    const chip = await ui().findByRole('button', { name: '새 공고 1건 · 맨 위로' });
     expect(document.activeElement).toBe(reading);
     expect(schools()).toEqual(['김해중앙초등학교', '장유중학교']);
 
@@ -110,20 +112,20 @@ describe('수집 즉시 반영 — 화면에 꽂은 꼴', () => {
     server.tooMany('41', '2026-12-14T01:40:30Z');
     app.poll(status('45', '2026-12-14T01:41:00Z'));
 
-    const banner = await ui().findByRole('button', { name: '새 공고가 있어요 · 다시 불러오기' });
+    const banner = await ui().findByRole('button', { name: '새 공고 불러오기' });
     expect(schools()).toEqual(['김해중앙초등학교', '장유중학교']);
     expect(app.reloads()).toBe(0);
     await user.click(banner);
     expect(app.reloads()).toBe(1);
   });
 
-  test('지금 조건 밖으로 들어온 줄은 끼우지 않고 머리에 건수와 `조건 지우기`를 둔다', async () => {
+  test('지금 조건에 안 맞게 들어온 줄은 끼우지 않고 머리에 건수와 `조건 지우기`를 둔다', async () => {
     const server = new DemoIntakeServer();
     const app = mount(server, status('41', '2026-12-14T01:40:00Z'));
     server.publish('41', '42', '2026-12-14T01:40:30Z', [row('12', '양산초등학교', 5, '양산')]);
     app.poll(status('42', '2026-12-14T01:41:00Z'));
 
-    await ui().findByText('새 공고 1건 · 지금 조건 밖');
+    await ui().findByText('새 공고 1건 · 지금 조건에 안 맞음');
     expect(ui().getByRole('button', { name: '조건 지우기' })).toBeTruthy();
     expect(schools()).toEqual(['김해중앙초등학교', '장유중학교']);
   });

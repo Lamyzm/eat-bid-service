@@ -37,7 +37,7 @@ describe('수집 갈래 글', () => {
     expect(presentIntakeLane(late, asOf, { showCollecting: false })).toEqual({
       kind: 'late',
       label: '수집 늦음',
-      text: '52분째 새 수집 없음',
+      text: '마지막 수집 52분 전',
       actionLabel: 'eaT에서 확인'
     });
   });
@@ -64,8 +64,8 @@ describe('건수 문장과 줄 표지', () => {
   const batch = { id: 1, count: 3, asOf: '2026-12-14T01:40:00Z' };
 
   test('건수 문장에는 경과를 넣지 않아 표지를 다시 읽어도 같은 글이다', () => {
-    expect(arrivedSentence('결과', batch, '2026-12-14T01:41:00Z')).toBe('결과 3건 들어옴');
-    expect(arrivedSentence('결과', batch, '2026-12-14T01:59:30Z')).toBe('결과 3건 들어옴');
+    expect(arrivedSentence('결과', batch, '2026-12-14T01:41:00Z')).toBe('새 결과 3건 들어옴');
+    expect(arrivedSentence('결과', batch, '2026-12-14T01:59:30Z')).toBe('새 결과 3건 들어옴');
     expect(arrivedSentence('공고', batch, '2026-12-14T01:41:00Z')).toBe('새 공고 3건 들어옴');
   });
 
