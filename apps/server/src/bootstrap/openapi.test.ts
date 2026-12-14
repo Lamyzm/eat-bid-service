@@ -25,6 +25,8 @@ describe("canonical OpenAPI 산출물", () => {
     expect(document.openapi).toBe("3.0.3");
     expect(Object.keys(document.paths).sort()).toEqual([
       // 조건 사전 조회다. 비교 지역·품목·기관 여닫이 셋이 같은 조건을 세 번 묻지 않도록 한 응답을 나눠 쓴다.
+      // 공고 상세 `이 지역 낙찰 점`이다(#931). 조건 칸마다 켜고 끈 건수를 같은 build에서 센다.
+      "/api/v1/analysis/areas/{eligibilityAreaId}/award-points",
       "/api/v1/analysis/condition-options",
       "/api/v1/analysis/distribution",
       // 하한선 자리(PDR-0009)다. 지역 목록을 고정 경로로 먼저 두어 같은 prefix의 조회와 겹치지 않게 한다.
@@ -55,6 +57,9 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/area-awards",
       "/api/v1/me/auction-ledger",
       "/api/v1/me/auction-ledger/arrivals",
+      // 공고 상세 오른쪽 칸이다(#931). 열린 공고는 사업장별 값 칸, 개찰된 공고는 사업장별 결과다.
+      "/api/v1/me/auctions/{auctionId}/bid-values",
+      "/api/v1/me/auctions/{auctionId}/outcome",
       // 한 path에 조회와 등록 두 method가 함께 있다. path item을 덮어쓰면 하나가 문서에서 사라진다.
       // 운영자만 보는 오늘 투찰 한 장이다(PDR-0008). 관심 지역과 등록 사업자 시장으로 정해지는 개인 응답이라 `me` 아래다.
       "/api/v1/me/bid-board",
@@ -198,7 +203,9 @@ describe("canonical OpenAPI 산출물", () => {
         "getCurrentSession",
         "getExtensionCompatibility",
         "getIntakeStatus",
+        "getMyAuctionBidValues",
         "getMyAuctionLedger",
+        "getMyAuctionOutcome",
         "getMyBidBoard",
         "getMyBidBoardFacets",
         "getMyBidReview",
@@ -223,6 +230,7 @@ describe("canonical OpenAPI 산출물", () => {
         "initializeCurrentAccount",
         "linkBusinessNumber",
         "listCodes",
+        "listAreaAwardPoints",
         "listEligibilityAreas",
         "listMyAreaAwards",
         "listMyAuctionLedgerArrivals",

@@ -1,0 +1,70 @@
+/**
+ * @module 책임: 공고 상세의 개인 칸 operation 둘 — 사업장마다 값 칸(`getMyAuctionBidValues`)과 사업장마다 결과(`getMyAuctionOutcome`) — 의
+ * semantic route·상태별 schema를 소유한다.
+ */
+import { z } from "zod";
+
+import { auctionIdPathSchema } from "../../../../atoms/identifier";
+import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../../common/problem-details";
+import { createOperationRegistry, defineOperation, pathParameter } from "../../../operation";
+import { myAuctionBidValuesV1ResponseSchema } from "./bid-values.response";
+import { myAuctionOutcomeV1ResponseSchema } from "./outcome.response";
+
+const auctionPathSchema = z.strictObject({ auctionId: auctionIdPathSchema });
+
+const problems = {
+  400: { description: "공고 id가 유효하지 않음", schema: problemDetailsSchema },
+  ...unauthenticatedProblemResponse,
+  403: { description: "계정 초기화 미완료", schema: problemDetailsSchema },
+  500: { description: "예상하지 못한 서버 결함", schema: problemDetailsSchema },
+  503: { description: "데이터베이스 또는 인증 의존성을 사용할 수 없음", schema: problemDetailsSchema },
+} as const;
+
+/**
+ * 공고 상세는 공개 사실 칸을 server에서 그리고 내 사업장 칸만 이 둘로 겹친다(06 §6.1). 사업장 하나씩 묻는 `getMyBusinessBidValue`를 업체
+ * 10곳 계정이 열 번 부르지 않게 공고 하나에 계정의 사업장 전부를 한 번에 싣는다.
+ */
+export const myAuctionV1Operations = {
+  getMyAuctionBidValues: defineOperation({
+    method: "get",
+    versioning: { kind: "uri", prefix: "api", version: "1" },
+    route: { resource: "me", segments: ["auctions", pathParameter("auctionId"), "bid-values"] },
+    operationId: "getMyAuctionBidValues",
+    implementationOwner: "server",
+    summary: "열린 공고 하나에 계정의 등록 사업장마다 받을 값 칸(넣을 공고와 같은 판정)을 한 번에 조회하고, 보인 값을 화면 장부에 남긴다."
+      + " 열린 공고가 아니면 그 상태로 낸다.",
+    tags: ["내 계정과 조건"],
+    pathSchema: auctionPathSchema,
+    querySchema: z.undefined(),
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "조회 성공. 열린 공고가 아니면 `not-open`이다", schema: myAuctionBidValuesV1ResponseSchema },
+    },
+    problemResponses: problems,
+  }),
+  getMyAuctionOutcome: defineOperation({
+    method: "get",
+    versioning: { kind: "uri", prefix: "api", version: "1" },
+    route: { resource: "me", segments: ["auctions", pathParameter("auctionId"), "outcome"] },
+    operationId: "getMyAuctionOutcome",
+    implementationOwner: "server",
+    summary: "개찰된 공고 하나에서 계정의 등록 사업장마다 넣은 값·결과 말·개찰 순위·낙찰 값과의 차이·그때 받은 eatbid 값을 조회한다."
+      + " 개찰 20분 전·명단을 받기 전에는 결과를 싣지 않는다.",
+    tags: ["내 계정과 조건"],
+    pathSchema: auctionPathSchema,
+    querySchema: z.undefined(),
+    bodySchema: z.undefined(),
+    successResponses: {
+      200: { description: "조회 성공. 개찰 전·명단 대기면 그 상태를 싣는다", schema: myAuctionOutcomeV1ResponseSchema },
+    },
+    problemResponses: {
+      ...problems,
+      404: { description: "공고를 찾을 수 없음", schema: problemDetailsSchema },
+    },
+  }),
+} as const;
+
+export const myAuctionV1OperationRegistry = createOperationRegistry([
+  myAuctionV1Operations.getMyAuctionBidValues,
+  myAuctionV1Operations.getMyAuctionOutcome,
+] as const);

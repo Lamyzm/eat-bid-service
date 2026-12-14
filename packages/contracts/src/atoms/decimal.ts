@@ -71,6 +71,18 @@ export const baseRelativeBidRateTextSchema = z.string()
       + "fractional digits and at most five integer digits, matching numeric(9,4) mart columns.",
   });
 
+// 두 기초금액 대비 투찰률의 차(내 값 − 낙찰 값, 낙찰 값 − 하한선)다. 차는 음수가 될 수 있어 부호 없는 atom들을
+// 넓히지 않고 따로 둔다 — 넓히면 하한율·투찰률 칸이 음수를 받아들인다. 자릿수는 두 값과 같은 numeric(9,4)이고
+// `-0.0000`은 같은 0을 두 글로 만들어 막는다.
+export const percentagePointDifferenceTextSchema = z.string()
+  .max(11)
+  .regex(/^(?:-(?!0\.0000$))?(?:0|[1-9][0-9]{0,4})\.[0-9]{4}$/)
+  .meta({
+    id: "PercentagePointDifferenceText",
+    description: "Signed difference between two base-relative bid rates in percentage points with exactly four "
+      + "fractional digits; negative zero is not allowed.",
+  });
+
 export const ratioTextSchema = z.string()
   .max(8)
   .regex(/^(?:0\.[0-9]{6}|1\.000000)$/)

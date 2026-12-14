@@ -3099,6 +3099,254 @@
         ],
         "type": "object"
       },
+      "AwardPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "aboveFloorPp": {
+            "$ref": "#/components/schemas/PercentagePointDifference"
+          },
+          "auctionId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "baseAmount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ],
+            "nullable": true
+          },
+          "floorRate": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BidRate"
+              }
+            ],
+            "nullable": true
+          },
+          "openedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "organizationId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "auctionId",
+          "organizationId",
+          "openedAt",
+          "aboveFloorPp",
+          "baseAmount",
+          "floorRate"
+        ],
+        "type": "object"
+      },
+      "AwardPointCondition": {
+        "enum": [
+          "floor-rate",
+          "base-amount"
+        ],
+        "type": "string"
+      },
+      "AwardPointFacets": {
+        "additionalProperties": false,
+        "properties": {
+          "baseAmount": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "applied": {
+                "type": "boolean"
+              },
+              "ifToggled": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "max": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "min": {
+                "$ref": "#/components/schemas/Money"
+              }
+            },
+            "required": [
+              "min",
+              "max",
+              "applied",
+              "ifToggled"
+            ],
+            "type": "object"
+          },
+          "floorRate": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "applied": {
+                "type": "boolean"
+              },
+              "ifToggled": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "value": {
+                "$ref": "#/components/schemas/BidRate"
+              }
+            },
+            "required": [
+              "value",
+              "applied",
+              "ifToggled"
+            ],
+            "type": "object"
+          },
+          "periods": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                },
+                "period": {
+                  "$ref": "#/components/schemas/AwardPointPeriod"
+                }
+              },
+              "required": [
+                "period",
+                "count"
+              ],
+              "type": "object"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "periods",
+          "floorRate",
+          "baseAmount"
+        ],
+        "type": "object"
+      },
+      "AwardPointPeriod": {
+        "enum": [
+          "12m",
+          "6m"
+        ],
+        "type": "string"
+      },
+      "AwardPointsV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "facets": {
+            "$ref": "#/components/schemas/AwardPointFacets"
+          },
+          "meta": {
+            "additionalProperties": false,
+            "properties": {
+              "lineage": {
+                "additionalProperties": false,
+                "properties": {
+                  "buildId": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/PositiveBigintText"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "calcVersion": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "computedAt": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "coverage": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/MartCoverage"
+                      }
+                    ],
+                    "nullable": true
+                  },
+                  "regionScheme": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "sourceReleaseId": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/SourceReleaseIdText"
+                      }
+                    ],
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "buildId",
+                  "sourceReleaseId",
+                  "calcVersion",
+                  "computedAt",
+                  "coverage",
+                  "regionScheme"
+                ],
+                "type": "object"
+              },
+              "period": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "fromKst": {
+                    "$ref": "#/components/schemas/KstDateText"
+                  },
+                  "period": {
+                    "$ref": "#/components/schemas/AwardPointPeriod"
+                  },
+                  "throughKst": {
+                    "$ref": "#/components/schemas/KstDateText"
+                  }
+                },
+                "required": [
+                  "period",
+                  "fromKst",
+                  "throughKst"
+                ],
+                "type": "object"
+              },
+              "sampleCount": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "lineage",
+              "period",
+              "sampleCount"
+            ],
+            "type": "object"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/AwardPoint"
+            },
+            "maxItems": 5000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "points",
+          "facets",
+          "meta"
+        ],
+        "type": "object"
+      },
       "BankAccount": {
         "additionalProperties": false,
         "description": "Deposit bank account shown to customers: bank name, account number as written by the operator, and holder name.",
@@ -8674,6 +8922,62 @@
         ],
         "type": "object"
       },
+      "MyAuctionBidValuesV1Response": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "not-open"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "cells": {
+                "items": {
+                  "$ref": "#/components/schemas/BidBoardBusinessCell"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              "computedAt": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                ],
+                "nullable": true
+              },
+              "state": {
+                "enum": [
+                  "open"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "cells",
+              "computedAt",
+              "asOf"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
       "MyAuctionLedgerArrivalsV1Response": {
         "oneOf": [
           {
@@ -9052,6 +9356,223 @@
           "rows",
           "nextCursor",
           "meta"
+        ],
+        "type": "object"
+      },
+      "MyAuctionOutcomeResult": {
+        "enum": [
+          "won",
+          "above-floor",
+          "below-floor",
+          "failed",
+          "unknown",
+          "roster-pending",
+          "not-bid"
+        ],
+        "type": "string"
+      },
+      "MyAuctionOutcomeRow": {
+        "additionalProperties": false,
+        "properties": {
+          "bid": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerValue"
+              }
+            ],
+            "nullable": true
+          },
+          "businessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "gapPp": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PercentagePointDifference"
+              }
+            ],
+            "nullable": true
+          },
+          "rank": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "of": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "rank": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "rank",
+              "of"
+            ],
+            "type": "object"
+          },
+          "result": {
+            "$ref": "#/components/schemas/MyAuctionOutcomeResult"
+          },
+          "sameAsShown": {
+            "nullable": true,
+            "type": "boolean"
+          },
+          "shownValue": {
+            "$ref": "#/components/schemas/AuctionLedgerEatbid"
+          }
+        },
+        "required": [
+          "businessId",
+          "result",
+          "bid",
+          "rank",
+          "gapPp",
+          "shownValue",
+          "sameAsShown"
+        ],
+        "type": "object"
+      },
+      "MyAuctionOutcomeV1Response": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "state": {
+                "enum": [
+                  "not-opened"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "asOf"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "businessIds": {
+                "items": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              "openedAt": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "rosterExpectedAt": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "state": {
+                "enum": [
+                  "roster-pending"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "asOf",
+              "openedAt",
+              "rosterExpectedAt",
+              "businessIds"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "bidderCount": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "floor": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AuctionLedgerValue"
+                  }
+                ],
+                "nullable": true
+              },
+              "meta": {
+                "additionalProperties": false,
+                "properties": {
+                  "calculationVersion": {
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "learnedValueBuild": {
+                    "additionalProperties": false,
+                    "nullable": true,
+                    "properties": {
+                      "buildId": {
+                        "$ref": "#/components/schemas/PositiveBigintText"
+                      },
+                      "computedAt": {
+                        "$ref": "#/components/schemas/InstantText"
+                      }
+                    },
+                    "required": [
+                      "buildId",
+                      "computedAt"
+                    ],
+                    "type": "object"
+                  },
+                  "roundSummaryBuildId": {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                },
+                "required": [
+                  "calculationVersion",
+                  "roundSummaryBuildId",
+                  "learnedValueBuild"
+                ],
+                "type": "object"
+              },
+              "openedAt": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "outcome": {
+                "$ref": "#/components/schemas/AuctionLedgerOutcome"
+              },
+              "rows": {
+                "items": {
+                  "$ref": "#/components/schemas/MyAuctionOutcomeRow"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              "state": {
+                "enum": [
+                  "opened"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "asOf",
+              "openedAt",
+              "outcome",
+              "floor",
+              "bidderCount",
+              "rows",
+              "meta"
+            ],
+            "type": "object"
+          }
         ],
         "type": "object"
       },
@@ -13610,6 +14131,32 @@
         ],
         "type": "object"
       },
+      "PercentagePointDifference": {
+        "additionalProperties": false,
+        "description": "A signed distance between two base-relative bid rates on a 100-point scale with four fractional digits.",
+        "properties": {
+          "unit": {
+            "enum": [
+              "percentage-points"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/PercentagePointDifferenceText"
+          }
+        },
+        "required": [
+          "value",
+          "unit"
+        ],
+        "type": "object"
+      },
+      "PercentagePointDifferenceText": {
+        "description": "Signed difference between two base-relative bid rates in percentage points with exactly four fractional digits; negative zero is not allowed.",
+        "maxLength": 11,
+        "pattern": "^(?:-(?!0\\.0000$))?(?:0|[1-9][0-9]{0,4})\\.[0-9]{4}$",
+        "type": "string"
+      },
       "PercentagePoints": {
         "additionalProperties": false,
         "description": "A rate expressed on a 100-point scale.",
@@ -14761,6 +15308,133 @@
   },
   "openapi": "3.0.3",
   "paths": {
+    "/api/v1/analysis/areas/{eligibilityAreaId}/award-points": {
+      "get": {
+        "operationId": "listAreaAwardPoints",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "eligibilityAreaId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/AwardPointPeriod"
+                }
+              ],
+              "default": "12m"
+            }
+          },
+          {
+            "in": "query",
+            "name": "floorRate",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/BidRateText"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "baseAmountNear",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/CanonicalMoneyAmount"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "off",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/AwardPointCondition"
+              },
+              "maxItems": 2,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardPointsV1Response"
+                }
+              }
+            },
+            "description": "조회 성공. 활성 build가 없거나 낙찰 공고가 없으면 빈 점이며 meta가 기준 build를 말한다"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "지역 id나 query가 유효하지 않음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "eaT 참가제한지역 코드값을 찾을 수 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스를 사용할 수 없음"
+          }
+        },
+        "summary": "eaT 참가제한지역 하나에서 고른 기간(12달·6달)에 낙찰된 공고마다 개찰 시각·하한선 위 %p·기초금액을 점으로 내고, 하한율·기초금액 비슷한 공고 조건과 기간 칸마다 그 칸을 바꾸면 남는 건수를 함께 싣는다.",
+        "tags": [
+          "공고와 분석"
+        ]
+      }
+    },
     "/api/v1/analysis/condition-options": {
       "get": {
         "operationId": "findAnalysisConditionOptions",
@@ -17470,6 +18144,180 @@
           }
         },
         "summary": "보낸 회차 요약 build 뒤에 결과(명단 revision·결과 발행)가 바뀐, 고른 달·사업장의 장부 줄 키를 조회한다. 비교할 수 없으면 다시 읽기를 낸다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/auctions/{auctionId}/bid-values": {
+      "get": {
+        "operationId": "getMyAuctionBidValues",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for an auction ID stored as a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "auctionId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AuctionId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAuctionBidValuesV1Response"
+                }
+              }
+            },
+            "description": "조회 성공. 열린 공고가 아니면 `not-open`이다"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "공고 id가 유효하지 않음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정 초기화 미완료"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "열린 공고 하나에 계정의 등록 사업장마다 받을 값 칸(넣을 공고와 같은 판정)을 한 번에 조회하고, 보인 값을 화면 장부에 남긴다. 열린 공고가 아니면 그 상태로 낸다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/auctions/{auctionId}/outcome": {
+      "get": {
+        "operationId": "getMyAuctionOutcome",
+        "parameters": [
+          {
+            "description": "Canonical positive decimal text for an auction ID stored as a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "path",
+            "name": "auctionId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AuctionId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAuctionOutcomeV1Response"
+                }
+              }
+            },
+            "description": "조회 성공. 개찰 전·명단 대기면 그 상태를 싣는다"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "공고 id가 유효하지 않음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "계정 초기화 미완료"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "공고를 찾을 수 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "개찰된 공고 하나에서 계정의 등록 사업장마다 넣은 값·결과 말·개찰 순위·낙찰 값과의 차이·그때 받은 eatbid 값을 조회한다. 개찰 20분 전·명단을 받기 전에는 결과를 싣지 않는다.",
         "tags": [
           "내 계정과 조건"
         ]
