@@ -48,7 +48,7 @@ describe('수집 머리 view', () => {
       presentIntakeHeader(input({ noun: '공고', lane: 'notices', outside: 2 })).waiting
     ).toEqual({
       kind: 'outside',
-      text: '새 공고 2건 · 지금 조건에 안 맞음'
+      text: '새 공고 2건 · 조건에 안 맞아 숨김'
     });
   });
 

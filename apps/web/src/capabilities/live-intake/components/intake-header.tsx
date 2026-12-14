@@ -1,5 +1,5 @@
 /**
- * @module 책임: 즉시 반영 목록의 머리 한 줄 — 건수 문장(`role="status"`)·마지막 수집 글·기다림 칩(`새 공고 N건 · 맨 위로`·불러오기·조건에 안 맞음)·
+ * @module 책임: 즉시 반영 목록의 머리 한 줄 — 건수 문장(`role="status"`)·마지막 수집 글·기다림 칩(`새 공고 N건 · 맨 위로`·불러오기·조건에 안 맞아 숨김)·
  * 자동 반영 멈춤 단추 — 을 그린다(web redesign 02 §2.4, 09 §9.2). view만 그리고 판정하지 않는다.
  *
  * 머리 높이는 고정이라 글이 바뀌어도 아래 목록을 밀지 않는다. 넓은 폭은 한 줄이고, 좁은 폭(sm 아래)은 늘 두 줄 — 위는 기다림 칩,
@@ -55,7 +55,15 @@ export function IntakeHeader({
           clearConditions={clearConditions}
         />
         {/* 건수가 바뀔 때만 글이 바뀐다. 경과 시각은 이 밖에 두어 1분마다 늙어도 낭독기가 다시 읽지 않는다. */}
-        <p role='status' aria-atomic='true' className='text-label text-ink-2 max-sm:sr-only'>
+        {/* 칩(`새 공고 N건 · 맨 위로`)이 같은 수를 말하는 동안은 눈에서만 감춘다 — 두 번 읽히지 않게. 낭독은 그대로 받는다. */}
+        <p
+          role='status'
+          aria-atomic='true'
+          className={cn(
+            'text-label text-ink-2 max-sm:sr-only',
+            view.waiting.kind === 'queued' && 'sr-only'
+          )}
+        >
           <span key={view.arrivedKey ?? 'none'}>{view.arrived}</span>
         </p>
       </div>

@@ -125,7 +125,7 @@ describe('수집 즉시 반영 — 화면에 꽂은 꼴', () => {
     server.publish('41', '42', '2026-12-14T01:40:30Z', [row('12', '양산초등학교', 5, '양산')]);
     app.poll(status('42', '2026-12-14T01:41:00Z'));
 
-    await ui().findByText('새 공고 1건 · 지금 조건에 안 맞음');
+    await ui().findByText('새 공고 1건 · 조건에 안 맞아 숨김');
     expect(ui().getByRole('button', { name: '조건 지우기' })).toBeTruthy();
     expect(schools()).toEqual(['김해중앙초등학교', '장유중학교']);
   });

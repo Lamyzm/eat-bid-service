@@ -42,7 +42,7 @@ export interface IntakeHeaderInput {
   readonly lane: 'notices' | 'results';
   /** 표지를 못 읽었으면 `null`이다. */
   readonly status: IntakeStatusV1Response | null;
-  /** `수집 중 · 10:05 시작`을 띄우는 화면(오늘 수집)만 `true`다. */
+  /** `10:05부터 수집 중`을 띄우는 화면(오늘 수집)만 `true`다. */
   readonly showCollecting: boolean;
   readonly batch: ArrivalBatch | null;
   readonly queued: number;

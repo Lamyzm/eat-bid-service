@@ -28,7 +28,7 @@ describe('수집 갈래 글', () => {
     const collecting = lane({ state: 'collecting', runningSince: '2026-12-14T01:05:00Z' });
     expect(presentIntakeLane(collecting, asOf, { showCollecting: true })).toEqual({
       kind: 'collecting',
-      text: '수집 중 · 10:05 시작'
+      text: '10:05부터 수집 중'
     });
   });
 

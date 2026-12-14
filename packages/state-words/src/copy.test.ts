@@ -98,7 +98,7 @@ describe("수집 표지 글", () => {
   test("수집 중은 시작 시각을 서울 시각으로 쓴다", () => {
     const startedAt = Temporal.Instant.from("2026-12-14T01:05:00Z").toZonedDateTimeISO("Asia/Seoul");
     const copy = customerStateCopy("intake.collecting", { startedAt, today: Temporal.PlainDate.from("2026-12-14") });
-    expect(copy.title).toBe("수집 중 · 10:05 시작");
+    expect(copy.title).toBe("10:05부터 수집 중");
     expect(copy.label).toBe("수집 중");
   });
 
