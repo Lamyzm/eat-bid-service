@@ -260,8 +260,7 @@ export async function loadAuction(dependencies: AuctionDependencies): Promise<Au
       past,
       body: {
         kind: 'failed',
-        title:
-          outcome.outcome.state === 'failed' ? '유찰된 공고예요' : '결과를 아직 가리지 못했어요',
+        title: outcome.outcome.state === 'failed' ? '유찰된 공고예요' : '결과 모름',
         detail: rosterView === null ? null : `참여 ${formatCount(entries.length, '곳')}`,
         roster: rosterView,
         mine

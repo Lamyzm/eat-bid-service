@@ -46,7 +46,8 @@ function Values({ view }: { readonly view: Extract<ValueRailView, { kind: 'value
     ])
   );
   return (
-    <div className='grid gap-4'>
+    // 긴 사업장 이름이 grid 최소 폭을 밀어 칸 밖으로 넘치지 않게 열을 칸 폭에 묶는다(고르기 칸은 말줄임).
+    <div className='grid min-w-0 grid-cols-1 gap-4'>
       <BusinessPicker
         // 값 받는 곳·안 받는 곳으로 가르지 않는다 — 고른 사업장의 값 칸이 `지역 미정`처럼 까닭을 말한다(12-14 결정).
         options={{
@@ -85,7 +86,7 @@ function Values({ view }: { readonly view: Extract<ValueRailView, { kind: 'value
 
 export function ValueRail({ view }: { readonly view: ValueRailView }) {
   return (
-    <Card variant='kit' data-slot='value-rail' className='grid gap-4 p-panel'>
+    <Card variant='kit' data-slot='value-rail' className='grid min-w-0 grid-cols-1 gap-4 p-panel'>
       <h2 className='text-label font-bold text-ink-1'>eatbid 값</h2>
       <Body view={view} />
     </Card>

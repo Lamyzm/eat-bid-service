@@ -123,9 +123,7 @@ export function PreScreen({
             >
               낙찰 업체
             </h2>
-            <span className='text-table text-ink-3'>
-              지난 1년 {formatCount(winners.length, '곳')}
-            </span>
+            <span className='text-table text-ink-3'>지난 1년 {formatCount(winners.length)}</span>
           </div>
           <WinnersList
             lines={winners}

@@ -150,11 +150,18 @@ test.describe('긴 실명 사업장 10곳 계정', () => {
 
       const plot = page.locator('[data-slot="value-place-plot"]');
       const marks = await plot.locator('[data-slot="place-mark"]').count();
+      const mine = await plot.locator('[data-slot="place-mark"][data-kind="mine"]').count();
       const labels = plot.locator('[data-slot="dot-label"]');
       const numbers = await plot.locator('[data-slot="dot-number"]').count();
       // 낙찰 값 이름표는 내 점이 아니라 뺀다.
-      const mineLabels = (await labels.count()) - 1;
-      expect(mineLabels + numbers).toBe(marks);
+      const markLabels = (await labels.count()) - 1;
+      if ((await plot.getAttribute('data-label-mode')) === 'numbered') {
+        // 번호는 내 점에만 하나씩 — 그때 보인 eatbid 값 점은 모양(채운 점)으로 가른다.
+        expect(numbers).toBe(mine);
+        expect(markLabels).toBe(0);
+      } else {
+        expect(markLabels).toBe(marks);
+      }
       const lanes = await labels.evaluateAll((nodes) =>
         nodes.map((node) => Number(node.getAttribute('data-lane')))
       );
@@ -183,13 +190,31 @@ test.describe('긴 실명 사업장 10곳 계정', () => {
     });
   }
 
+  for (const width of [400, 1366]) {
+    test(`${width}폭 개찰 전 값 칸은 긴 사업장 이름을 골라도 칸 폭을 넘지 않고 주 단추가 칸 안에 있다`, async ({
+      page
+    }) => {
+      await open(page, UPCOMING_AUCTION_ID, width);
+      const rail = page.locator('[data-slot="value-rail"]');
+      await expect(rail).toBeVisible();
+      expect(
+        await rail.evaluate((node) => node.scrollWidth - node.clientWidth)
+      ).toBeLessThanOrEqual(1);
+      const railBox = await rail.boundingBox();
+      const cta = await rail.getByRole('link', { name: /eaT에서 열기/ }).boundingBox();
+      expect(
+        railBox !== null && cta !== null && cta.x + cta.width <= railBox.x + railBox.width + 0.5
+      ).toBe(true);
+    });
+  }
+
   test('번호 표지와 오른쪽 내 결과 줄은 가리키거나 초점을 주면 짝이 함께 강조된다', async ({
     page
   }) => {
     await open(page, CROWDED_AUCTION_ID, 1366);
     const result = page.locator('[data-slot="my-result"]').first();
     await result.focus();
-    await expect(result).toHaveAttribute('aria-pressed', 'true');
+    await expect(result).toHaveAttribute('data-active', 'true');
     await expect(page.locator('[data-slot="place-mark"][r="7"]').first()).toBeVisible();
   });
 

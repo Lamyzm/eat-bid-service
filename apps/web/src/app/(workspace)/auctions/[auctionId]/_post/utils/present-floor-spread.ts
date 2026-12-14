@@ -93,7 +93,7 @@ export function presentFloorSpread(input: {
     ...(marks.length > 2
       ? [
           {
-            term: `내 사업장 ${formatCount(marks.length, '곳')} 가운데`,
+            term: `내 사업장 ${formatCount(marks.length, '곳')} 중`,
             detail: `하한미달 ${formatCount(marks.filter((mark) => mark.under).length, '곳')}`
           }
         ]

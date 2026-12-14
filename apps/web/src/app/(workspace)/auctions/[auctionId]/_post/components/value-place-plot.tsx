@@ -85,8 +85,11 @@ function Layers({
       number: mark.number
     }))
   ];
-  const layout = layoutDotLabels(labels, width);
   const markById = new Map(view.marks.map((mark) => [mark.id, mark]));
+  const layout = layoutDotLabels(labels, width);
+  // 번호 모드에서는 내 점에만 번호를 단다. 그때 보인 eatbid 값 점(채운 점)에 같은 번호를 달면 두 점을 색으로만 가르게 되고
+  // 좁은 폭에서 같은 번호가 겹쳐 쌓인다. 그 점과 내 점의 짝은 오른쪽 줄을 가리킬 때 함께 커지는 강조가 잇는다.
+  const numbered = layout.numbered.filter((item) => markById.get(item.id)?.kind !== 'shown');
   return (
     <g data-slot='value-place-plot' data-label-mode={layout.mode}>
       <rect
@@ -167,25 +170,19 @@ function Layers({
           </g>
         );
       })}
-      {layout.numbered.map((item) => {
-        const mark = markById.get(item.id);
-        return (
-          <text
-            key={item.id}
-            data-slot='dot-number'
-            data-lane={item.lane}
-            x={item.x}
-            y={NUMBER_Y[item.lane] ?? NUMBER_Y[0]}
-            textAnchor='middle'
-            className={cn(
-              'text-label font-bold tabular-nums',
-              mark?.kind === 'shown' ? 'fill-brand-strong' : 'fill-ink-1'
-            )}
-          >
-            {item.number}
-          </text>
-        );
-      })}
+      {numbered.map((item) => (
+        <text
+          key={item.id}
+          data-slot='dot-number'
+          data-lane={item.lane}
+          x={item.x}
+          y={NUMBER_Y[item.lane] ?? NUMBER_Y[0]}
+          textAnchor='middle'
+          className='fill-ink-1 text-label font-bold tabular-nums'
+        >
+          {item.number}
+        </text>
+      ))}
       {view.winning === null ? null : (
         <circle
           cx={x.toPixel(plotNumber(view.winning))}
@@ -200,6 +197,7 @@ function Layers({
           <circle
             key={mark.id}
             data-slot='place-mark'
+            data-kind={mark.kind}
             cx={x.toPixel(plotNumber(mark.rate))}
             cy={DOT_Y}
             r={active ? 7 : 5}

@@ -80,7 +80,22 @@ export function RosterTable({ view }: { readonly view: RosterView }) {
           {view.above.map((row) => (
             <Row key={row.key} row={row} />
           ))}
-          {open ? view.below.map((row) => <Row key={row.key} row={row} />) : null}
+          {open ? (
+            <>
+              {/* 펼친 하한미달 줄이 하한선 위에 붙어 보이지 않게 표 안에 하한선 줄을 먼저 둔다. */}
+              <TableRow data-slot='roster-floor-divider' className='hover:bg-transparent'>
+                <TableCell
+                  colSpan={6}
+                  className='border-t border-danger text-left text-table font-semibold text-danger'
+                >
+                  {view.floorText === null ? '하한선 모름' : `하한선 ${view.floorText}`}
+                </TableCell>
+              </TableRow>
+              {view.below.map((row) => (
+                <Row key={row.key} row={row} />
+              ))}
+            </>
+          ) : null}
         </TableBody>
       </Table>
       <div className='flex flex-wrap items-center justify-between gap-3 border-t border-danger pt-2'>

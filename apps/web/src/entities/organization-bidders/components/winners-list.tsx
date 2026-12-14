@@ -1,5 +1,5 @@
 /**
- * @module 책임: 기관 하나의 낙찰 업체 목록(업체·낙찰 건수·마지막 낙찰)을 표로 그리고, 처음에는 여덟 줄만 두고 `N곳 모두 보기`로 편다. 내 사업장
+ * @module 책임: 기관 하나의 지난 낙찰 업체 목록(개찰·업체·낙찰 값, 낙찰 공고마다 한 줄)을 표로 그리고, 처음에는 여덟 줄만 두고 `N건 모두 보기`로 편다. 내 사업장
  * 줄은 빼지 않고 `내 사업장` 표지를 단다. 제목·기간 글은 부르는 화면이 slot으로 채운다.
  */
 'use client';
@@ -42,22 +42,22 @@ export function WinnersList({
         <TableCaption className='sr-only'>{caption}</TableCaption>
         <TableHeader>
           <TableRow>
+            <TableHead className='text-left'>개찰</TableHead>
             <TableHead className='text-left'>업체</TableHead>
-            <TableHead>낙찰</TableHead>
-            <TableHead>마지막</TableHead>
+            <TableHead>낙찰 값</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {shown.map((line) => (
             <TableRow key={line.key}>
+              <TableCell className='text-left text-ink-2'>{line.dateText}</TableCell>
               <TableCell className='max-w-56 text-left font-semibold text-ink-1'>
                 <span className='flex min-w-0 items-center gap-2'>
                   <span className='truncate'>{line.name}</span>
                   {line.mine ? <Badge variant='kit'>내 사업장</Badge> : null}
                 </span>
               </TableCell>
-              <TableCell>{formatCount(line.wins)}</TableCell>
-              <TableCell className='text-ink-2'>{line.lastText}</TableCell>
+              <TableCell>{line.winningText}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -69,7 +69,7 @@ export function WinnersList({
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
-          {open ? '접기' : `${formatCount(lines.length, '곳')} 모두 보기`}
+          {open ? '접기' : `${formatCount(lines.length)} 모두 보기`}
         </Button>
       ) : null}
     </div>

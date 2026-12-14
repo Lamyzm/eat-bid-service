@@ -61,30 +61,34 @@ function Bars({ width, view }: { readonly width: number; readonly view: FloorSpr
         className='stroke-danger'
         strokeWidth={1.5}
       />
-      {view.marks.map((mark) => {
-        const markX = x.toPixel(
-          Math.min(Math.max(plotNumber(mark.gapPp), plotNumber(view.minPp)), plotNumber(view.maxPp))
-        );
-        return (
-          <g key={mark.id}>
-            <line
-              x1={markX}
-              x2={markX}
-              y1={14}
-              y2={BASE_Y}
-              className='stroke-ink-3'
-              strokeDasharray='2 2'
-            />
-            <circle
-              cx={markX}
-              cy={10}
-              r={4}
-              strokeWidth={1.5}
-              className={mark.under ? 'fill-panel stroke-danger' : 'fill-panel stroke-ink-1'}
-            />
-          </g>
-        );
-      })}
+      {/* 범위 밖 내 점은 끝에 눌러 그리면 하한선 가까이 넣은 것처럼 읽히므로 그리지 않는다 — 위 `범위 밖` 줄이 센다. */}
+      {view.marks
+        .filter((mark) => {
+          const gap = plotNumber(mark.gapPp);
+          return gap >= plotNumber(view.minPp) && gap <= plotNumber(view.maxPp);
+        })
+        .map((mark) => {
+          const markX = x.toPixel(plotNumber(mark.gapPp));
+          return (
+            <g key={mark.id}>
+              <line
+                x1={markX}
+                x2={markX}
+                y1={14}
+                y2={BASE_Y}
+                className='stroke-ink-3'
+                strokeDasharray='2 2'
+              />
+              <circle
+                cx={markX}
+                cy={10}
+                r={4}
+                strokeWidth={1.5}
+                className={mark.under ? 'fill-panel stroke-danger' : 'fill-panel stroke-ink-1'}
+              />
+            </g>
+          );
+        })}
       {ticks.map((tick) => (
         <text
           key={tick}

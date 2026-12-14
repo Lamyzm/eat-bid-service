@@ -25,10 +25,11 @@ function Result({
   const active = highlight.businessId === result.businessId;
   return (
     <li className='border-b border-line last:border-b-0'>
-      {/* 그림 번호 표지와 짝을 잇는 줄이라 단추다 — 가리키거나 초점을 주면 짝이 강조되고, 누르면 강조가 남는다. */}
+      {/* 그림 번호 표지와 짝을 잇는 줄이라 초점을 받는 단추다 — 가리키거나 초점을 주면 짝이 강조된다. 켜고 끄는 토글이 아니라서
+          `aria-pressed`를 달지 않는다. 단추 안에는 phrasing 요소만 두므로 줄은 block span이다. */}
       <button
         type='button'
-        aria-pressed={active}
+        data-active={active}
         data-slot='my-result'
         data-business-id={result.businessId}
         onPointerEnter={() => highlight.enter(result.businessId)}
@@ -41,13 +42,15 @@ function Result({
           active && 'bg-press'
         )}
       >
-        <div className='flex items-center justify-between gap-3'>
+        <span className='flex items-center justify-between gap-3'>
           <span className='flex min-w-0 items-center gap-2 text-label font-semibold text-ink-1'>
             <span className='w-5 shrink-0 text-center text-table font-bold text-ink-3 tabular-nums'>
               {result.number}
             </span>
             <RowMark kind={result.mark} />
-            <span className='truncate'>{result.name}</span>
+            <span className='truncate' title={result.name}>
+              {result.name}
+            </span>
           </span>
           {result.valueText === null ? null : (
             <span
@@ -59,14 +62,14 @@ function Result({
               {result.valueText}
             </span>
           )}
-        </div>
+        </span>
         {result.lines.map((line) => (
-          <p key={line} className='pl-7 text-table text-ink-2'>
+          <span key={line} className='block pl-7 text-table text-ink-2'>
             {line}
-          </p>
+          </span>
         ))}
         {result.shown === null ? null : (
-          <p className='pl-7 text-table text-ink-3'>
+          <span className='block pl-7 text-table text-ink-3'>
             {result.shown.valueText === null ? (
               result.shown.rest
             ) : (
@@ -78,7 +81,7 @@ function Result({
                 {result.shown.rest}
               </>
             )}
-          </p>
+          </span>
         )}
       </button>
     </li>

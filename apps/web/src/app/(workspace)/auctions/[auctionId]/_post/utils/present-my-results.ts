@@ -3,6 +3,7 @@
  * 옮긴다. 결과 말은 서버가 정했고 여기서 다시 판정하지 않는다.
  */
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
+import { CUSTOMER_STATES } from '@eatbid/state-words';
 
 import type { RowMarkKind } from '@/entities/row-mark/components/row-mark';
 import {
@@ -57,13 +58,16 @@ function linesOf(
   return lines;
 }
 
+/**
+ * 그때 보인 eatbid 값 줄이다. 이용권 밖이었으면 그 까닭(상태 사전 `이용권 없음`)을 말하고, 값을 내지 않은 공고(`not-computed` — 88% 공고처럼
+ * 원래 값을 드리지 않는 공고도 여기로 온다)는 줄을 두지 않는다. 지난 공고에 `계산 전`이라 쓰면 틀린 말이 된다.
+ */
 function shownOf(row: OpenedRow): MyResultView['shown'] {
   const shown = row.shownValue;
   if (shown.state === 'none')
-    return {
-      valueText: null,
-      rest: shown.reason === 'outside-pass' ? 'eatbid 값 입금 확인 전' : 'eatbid 값 계산 전'
-    };
+    return shown.reason === 'outside-pass'
+      ? { valueText: null, rest: `eatbid 값 · ${CUSTOMER_STATES['value.pass-waiting'].label}` }
+      : null;
   const same = row.sameAsShown === null ? '' : row.sameAsShown ? ' · 같게 넣음' : ' · 다르게 넣음';
   return { valueText: formatValuePercent(shown.value.rate.value), rest: same };
 }

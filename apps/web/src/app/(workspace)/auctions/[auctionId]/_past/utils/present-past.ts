@@ -145,32 +145,19 @@ export function presentPast(input: PresentPastInput): PastAwardsView {
   };
 }
 
-/** 낙찰 업체 목록이다. 많이 딴 업체가 위, 같으면 최근에 딴 업체가 위다. */
+/** 낙찰 업체 목록이다. 낙찰 공고마다 한 줄, 최근 개찰이 위다. 업체로 묶지 않는 까닭은 `WinnerLineView`에 있다. */
 export function presentWinners(rows: readonly PastRow[]): readonly WinnerLineView[] {
-  const lines = new Map<
-    string,
-    { name: string; mine: boolean; wins: number; last: number; lastText: string }
-  >();
-  for (const row of rows) {
+  return rows.flatMap((row) => {
     const name = row.winnerMine ?? row.winnerName;
-    if (name === null) continue;
-    const key = `${row.winnerMine === null ? 'firm' : 'mine'}:${name}`;
-    const line = lines.get(key) ?? {
-      name,
-      mine: row.winnerMine !== null,
-      wins: 0,
-      last: 0,
-      lastText: ''
-    };
-    line.wins += 1;
-    if (row.at > line.last) {
-      line.last = row.at;
-      line.lastText = row.dateText;
-    }
-    lines.set(key, line);
-  }
-  return [...lines.entries()]
-    .map(([key, line]) => ({ key, ...line }))
-    .toSorted((left, right) => right.wins - left.wins || right.last - left.last)
-    .map(({ key, name, mine, wins, lastText }) => ({ key, name, mine, wins, lastText }));
+    if (name === null) return [];
+    return [
+      {
+        key: row.auctionId,
+        dateText: row.dateText,
+        name,
+        mine: row.winnerMine !== null,
+        winningText: row.winningText
+      }
+    ];
+  });
 }
