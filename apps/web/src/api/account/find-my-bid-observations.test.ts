@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { myBidObservationV1Operations, type MyBidObservationsV1Response } from '@eatbid/contracts/api/v1/me';
+import {
+  myBidObservationV1Operations,
+  type MyBidObservationsV1Response
+} from '@eatbid/contracts/api/v1/me';
 
 import { HttpProblemError } from '../_transport/http-problem';
 import type { ContractRequest } from '../_transport/request-contract';
@@ -30,7 +33,10 @@ const response: MyBidObservationsV1Response = {
 
 function requestDouble(
   inputs: unknown[],
-  outcome: { readonly problem?: { readonly status: number; readonly code: string }; readonly body?: MyBidObservationsV1Response } = {}
+  outcome: {
+    readonly problem?: { readonly status: number; readonly code: string };
+    readonly body?: MyBidObservationsV1Response;
+  } = {}
 ): ContractRequest {
   return Object.assign(
     async (input: unknown) => {
@@ -79,7 +85,9 @@ describe('내 투찰 관측 batch 조회', () => {
 
   test('응답 build가 요청과 다르면 표와 점이 다른 계보를 말하므로 거부한다', async () => {
     const stale = { ...response, meta: { ...response.meta, buildId: '502' } };
-    const error = await findMyBidObservationsWith(requestDouble([], { body: stale }), input).catch((cause) => cause);
+    const error = await findMyBidObservationsWith(requestDouble([], { body: stale }), input).catch(
+      (cause) => cause
+    );
     expect(isBidObservationsLineageError(error)).toBe(true);
   });
 
@@ -93,15 +101,29 @@ describe('내 투찰 관측 batch 조회', () => {
       [503, 'DEPENDENCY_UNAVAILABLE', isAccountDependencyUnavailableError]
     ] as const;
     for (const [status, code, matches] of cases) {
-      const error = await findMyBidObservationsWith(requestDouble([], { problem: { status, code } }), input).catch((cause) => cause);
+      const error = await findMyBidObservationsWith(
+        requestDouble([], { problem: { status, code } }),
+        input
+      ).catch((cause) => cause);
       expect(matches(error), `${status}`).toBe(true);
     }
   });
 
   test('회차 조합 identity는 순서와 무관하게 같고 조합이 하나라도 다르면 다르다', () => {
-    const forward = bidObservationsIdentity([{ attemptId: '2', revisionId: '9' }, { attemptId: '1', revisionId: '8' }]);
-    const backward = bidObservationsIdentity([{ attemptId: '1', revisionId: '8' }, { attemptId: '2', revisionId: '9' }]);
+    const forward = bidObservationsIdentity([
+      { attemptId: '2', revisionId: '9' },
+      { attemptId: '1', revisionId: '8' }
+    ]);
+    const backward = bidObservationsIdentity([
+      { attemptId: '1', revisionId: '8' },
+      { attemptId: '2', revisionId: '9' }
+    ]);
     expect(forward).toBe(backward);
-    expect(bidObservationsIdentity([{ attemptId: '1', revisionId: '8' }, { attemptId: '2', revisionId: '10' }])).not.toBe(forward);
+    expect(
+      bidObservationsIdentity([
+        { attemptId: '1', revisionId: '8' },
+        { attemptId: '2', revisionId: '10' }
+      ])
+    ).not.toBe(forward);
   });
 });

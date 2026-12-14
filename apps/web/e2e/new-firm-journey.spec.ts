@@ -10,6 +10,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+
+import {
+  presentBidValue,
+  type BidValueCellView
+} from '../src/entities/bid-value-cell/utils/present-bid-value';
 import {
   operatorAccountPassV1Operations,
   operatorBusinessAreaV1Operations,
@@ -50,9 +55,14 @@ const EMAILS: Record<FirmKey, string> = {
 
 /** 기초금액 대비 % 한 줄이다(ADR 0074). 화면은 소수 셋째 자리에 `%`를 붙인다. */
 const PERCENT = /^\d{2}\.\d{3}%$/u;
-const NOT_YET = '아직 계산 전이에요';
-const NO_PASS = '이용권 없음';
-const NOT_OFFERED = '이 공고는 값을 드리지 않아요';
+// 값 칸 글은 상태 사전이 소유하고 entity 표시 모델이 꺼낸다. 화면과 같은 모델에서 읽어 글을 두 곳에 적지 않는다.
+const NOT_YET = textOf(presentBidValue({ state: 'not-computed' }));
+const NO_PASS = textOf(presentBidValue({ state: 'no-pass' }));
+const NOT_OFFERED = textOf(presentBidValue({ state: 'not-offered' }));
+
+function textOf(cell: BidValueCellView): string {
+  return 'text' in cell ? cell.text : 'reason' in cell ? cell.reason : '';
+}
 
 async function signedInContext(browser: Browser, cookie: string): Promise<BrowserContext> {
   const separator = cookie.indexOf('=');
@@ -72,23 +82,23 @@ async function signedInContext(browser: Browser, cookie: string): Promise<Browse
 }
 
 /**
- * 공고 줄 하나에 이 사장님이 받는 값 칸의 글이다. 값이 공고마다 다르면 그 공고 묶음 머리의 칸이고, 이달 값 판이 있으면 판의 칸이다
- * (work-board.ts). 사업장이 하나라 칸도 하나다.
+ * 공고 줄 하나에 이 사장님이 받는 값 칸의 글이다(넣을 공고 W2, #921). 사업장이 하나라 칸도 하나다. 값은 `90.123%`, 값이 없으면 칸의 글
+ * (`계산 전`·`이용권 없음`)이고, 값을 드리지 않는 공고(하한 88%)는 `–` 하나에 숨은 까닭 글이다.
  */
 async function valueFor(page: Page, organization: string): Promise<string> {
-  const main = page.locator('#main-content');
-  // 하한율 묶음 하나(`하한 88% 1건, …`)다. 화면 전체를 감싼 region도 같은 학교 이름을 품으므로 묶음 이름으로 좁힌다.
-  const group = main
-    .getByRole('region', { name: /^하한 / })
-    .filter({ has: page.getByText(organization, { exact: true }) });
-  await expect(group).toHaveCount(1);
-  const tiles = group.getByRole('list', { name: '사업장별 값' });
-  const cell =
-    (await tiles.count()) > 0 ? tiles : main.getByRole('complementary', { name: /값$/u });
-  const text = (await cell.getByRole('listitem').first().innerText())
-    .split('\n')
-    .map((line) => line.trim());
-  return text[text.length - 1] ?? '';
+  const row = page
+    .locator('#main-content')
+    .getByRole('table', { name: '넣을 공고' })
+    .getByRole('row')
+    .filter({ has: page.getByText(organization, { exact: true }) })
+    .first();
+  await expect(row).toBeVisible();
+  return row.locator('.work-values-wide').evaluate((wide) => {
+    const cell = wide.querySelector('[data-slot="bid-value-cell"]');
+    // 칸의 첫 자식은 사업장 이름, 둘째가 값·글이다.
+    if (cell !== null) return (cell.children[1]?.textContent ?? '').trim();
+    return (wide.querySelector('.sr-only')?.textContent ?? '').trim();
+  });
 }
 
 async function openWork(page: Page): Promise<void> {

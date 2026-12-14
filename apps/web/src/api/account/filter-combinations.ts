@@ -25,7 +25,9 @@ export type FilterCombinationCountsInput = {
   readonly baseAmountMax?: string;
 };
 
-export type SaveFilterCombinationInput = Omit<FilterCombinationCountsInput, 'q'> & { readonly name: string };
+export type SaveFilterCombinationInput = Omit<FilterCombinationCountsInput, 'q'> & {
+  readonly name: string;
+};
 
 export async function listFilterCombinationsWith(
   request: ContractRequest,

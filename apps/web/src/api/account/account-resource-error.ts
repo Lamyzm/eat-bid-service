@@ -81,7 +81,12 @@ class BidObservationsRejectedError extends Error {
 class BidObservationsLineageError extends Error {
   readonly name = 'BidObservationsLineageError';
 
-  constructor(readonly lineage: { readonly requested: Record<string, string>; readonly received: Record<string, string | null> }) {
+  constructor(
+    readonly lineage: {
+      readonly requested: Record<string, string>;
+      readonly received: Record<string, string | null>;
+    }
+  ) {
     super('내 값 응답이 요청과 맞지 않아요.');
   }
 }
@@ -93,15 +98,21 @@ export function mapBidObservationsError(request: ContractRequest, error: unknown
   return mapAccountResourceError(request, error);
 }
 
-export function isBidObservationsBuildChangedError(error: unknown): error is BidObservationsBuildChangedError {
+export function isBidObservationsBuildChangedError(
+  error: unknown
+): error is BidObservationsBuildChangedError {
   return error instanceof BidObservationsBuildChangedError;
 }
 
-export function isBidObservationsRejectedError(error: unknown): error is BidObservationsRejectedError {
+export function isBidObservationsRejectedError(
+  error: unknown
+): error is BidObservationsRejectedError {
   return error instanceof BidObservationsRejectedError;
 }
 
-export function isBidObservationsLineageError(error: unknown): error is BidObservationsLineageError {
+export function isBidObservationsLineageError(
+  error: unknown
+): error is BidObservationsLineageError {
   return error instanceof BidObservationsLineageError;
 }
 
@@ -118,7 +129,9 @@ export function mapAccountResourceError(request: ContractRequest, error: unknown
   return error;
 }
 
-export function isAccountUnauthenticatedError(error: unknown): error is AccountUnauthenticatedError {
+export function isAccountUnauthenticatedError(
+  error: unknown
+): error is AccountUnauthenticatedError {
   return error instanceof AccountUnauthenticatedError;
 }
 
@@ -126,7 +139,9 @@ export function isAccountForbiddenError(error: unknown): error is AccountForbidd
   return error instanceof AccountForbiddenError;
 }
 
-export function isBusinessNumberRejectedError(error: unknown): error is BusinessNumberRejectedError {
+export function isBusinessNumberRejectedError(
+  error: unknown
+): error is BusinessNumberRejectedError {
   return error instanceof BusinessNumberRejectedError;
 }
 

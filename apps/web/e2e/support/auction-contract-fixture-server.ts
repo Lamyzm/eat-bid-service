@@ -21,6 +21,7 @@ import { auctionLedgerResponse } from './auction-ledger-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
 import { floorLinesResponse } from './floor-lines-fixture';
 import { myBidBoardResponse } from './my-bid-board-fixture';
+import { workBoardFixtureResponse } from './work-board-fixture';
 import { operatorAdminFailureResponse } from './operator-admin-failure-fixture';
 import { operatorFirmLedgerResponse } from './operator-firm-ledger-fixture';
 import { resetValueChecks, valueCheckResponse } from './value-check-fixture';
@@ -330,6 +331,10 @@ Bun.serve({
     // 하한선 자리는 지역 목록·공고별 하한선·내 사업자 투찰 셋을 함께 읽는다.
     const floorLines = floorLinesResponse(request);
     if (floorLines) return floorLines;
+
+    // 넣을 공고(W2)는 사업장 지역 기준 목록·조건 건수·바뀐 줄·수집 표지를 읽는다. 둘러보기(`firm`)만 아래 옛 응답기가 답한다.
+    const workBoard = workBoardFixtureResponse(request);
+    if (workBoard) return workBoard;
 
     // 넣을 공고는 공고 한 장과 등록 사업장 목록을 읽는다.
     const bidBoard = myBidBoardResponse(request);

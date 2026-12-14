@@ -54,12 +54,27 @@ describe('계정 Query Options', () => {
       businessId: '7',
       organizationId: '41',
       buildId: '501',
-      attempts: [{ attemptId: '2', revisionId: '9' }, { attemptId: '1', revisionId: '8' }]
+      attempts: [
+        { attemptId: '2', revisionId: '9' },
+        { attemptId: '1', revisionId: '8' }
+      ]
     };
     const key = queries.bidObservations(first, input).queryKey;
-    expect(Array.from(key)).toEqual(['account', 'private', '9007199254740993', '11', 'bid-observations', '7', '41', '501', '1:8,2:9']);
+    expect(Array.from(key)).toEqual([
+      'account',
+      'private',
+      '9007199254740993',
+      '11',
+      'bid-observations',
+      '7',
+      '41',
+      '501',
+      '1:8,2:9'
+    ]);
     // 같은 집합을 다른 순서로 물어도 같은 항목이고, build가 바뀌면 다른 항목이다.
-    expect(queries.bidObservations(first, { ...input, attempts: input.attempts.toReversed() }).queryKey).toEqual(key);
+    expect(
+      queries.bidObservations(first, { ...input, attempts: input.attempts.toReversed() }).queryKey
+    ).toEqual(key);
     expect(queries.bidObservations(first, { ...input, buildId: '502' }).queryKey).not.toEqual(key);
 
     const client = new QueryClient();
@@ -67,7 +82,14 @@ describe('계정 Query Options', () => {
       businessId: '7',
       organizationId: '41',
       supplier: { kind: 'unobserved' },
-      meta: { buildId: '501', sourceReleaseId: null, calcVersion: null, computedAt: null, coverage: null, regionScheme: null }
+      meta: {
+        buildId: '501',
+        sourceReleaseId: null,
+        calcVersion: null,
+        computedAt: null,
+        coverage: null,
+        regionScheme: null
+      }
     });
     await discardOtherPrincipals(client, second.principalId);
     expect(client.getQueryData(key)).toBeUndefined();
@@ -81,7 +103,10 @@ describe('계정 Query Options', () => {
 
   test('bigint principal 문자열을 손실 없이 보존한다', () => {
     const queries = createAccountQueries(requestDouble([]));
-    const key = queries.businesses({ principalId: '9223372036854775807', workspaceId: '9223372036854775806' });
+    const key = queries.businesses({
+      principalId: '9223372036854775807',
+      workspaceId: '9223372036854775806'
+    });
 
     expect(Array.from(key.queryKey)[2]).toBe('9223372036854775807');
     expect(Array.from(key.queryKey)[3]).toBe('9223372036854775806');

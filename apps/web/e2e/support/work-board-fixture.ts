@@ -1,0 +1,93 @@
+/**
+ * @module 책임: 넣을 공고(W2)가 읽는 넷 — 사업장 지역 기준 목록(`areaBasis=business`, 조건·`ids`·`business-cells`), 조건 건수, 바뀐 줄,
+ * 수집 표지 — 을 재현하는 브라우저 검증 전용 fixture 응답기다. 제품 코드는 import하지 않는다.
+ *
+ * 표본은 표시 시험과 같은 `work-board.ts`다. 조건 거르기는 서버 술어를 흉내 낸 최소한이다 — 사업장은 그 사업장 칸이 지역 밖이 아닌 공고,
+ * 지역은 표본의 공고별 지역, 품목은 품목 글 안의 낱말로 고른다. 바뀐 줄은 기본으로 비어 있고, 들어옴을 보는 시험은 브라우저 요청을
+ * `page.route`로 바꿔 build를 올린다.
+ */
+import { intakeStatusV1ResponseSchema, intakeV1Operations } from '@eatbid/contracts/api/v1/intake';
+import {
+  myBidBoardArrivalsV1Operations,
+  myBidBoardArrivalsV1ResponseSchema,
+  myBidBoardFacetsV1Operations,
+  myBidBoardFacetsV1ResponseSchema,
+  myBidBoardV1Operations,
+  myBidBoardV1ResponseSchema,
+  type BidBoardRowWire
+} from '@eatbid/contracts/api/v1/me';
+
+import {
+  ARRIVING_ROWS,
+  WORK_AS_OF,
+  WORK_FACETS,
+  WORK_ROWS,
+  WORK_ROW_AREAS,
+  workBoardResponse
+} from '../../src/app/(workspace)/work/__fixtures__/work-board';
+
+export const WORK_BUILD_ID = WORK_FACETS.openAuctionBuildId;
+
+function keeps(row: BidBoardRowWire, search: URLSearchParams): boolean {
+  const businesses = search.getAll('businessId');
+  if (
+    businesses.length > 0 &&
+    !(row.businessCells ?? []).some(
+      (entry) =>
+        businesses.includes(entry.registeredBusinessId) && entry.cell.state !== 'out-of-area'
+    )
+  )
+    return false;
+  const areas = search.getAll('eligibilityAreaId');
+  if (areas.length > 0 && !areas.includes(WORK_ROW_AREAS[row.auctionId] ?? '')) return false;
+  const items = search.getAll('items');
+  return items.length === 0 || items.some((item) => (row.itemLabel ?? '').includes(item));
+}
+
+function board(search: URLSearchParams): Response {
+  const ids = search.getAll('ids');
+  const pool =
+    ids.length > 0
+      ? [...WORK_ROWS, ...ARRIVING_ROWS].filter((row) => ids.includes(row.auctionId))
+      : WORK_ROWS;
+  const cells = search.getAll('include').includes('business-cells');
+  const rows = pool
+    .filter((row) => keeps(row, search))
+    .map(({ businessCells, ...row }) => (cells ? { ...row, businessCells } : row));
+  return Response.json(myBidBoardV1ResponseSchema.parse(workBoardResponse(rows)));
+}
+
+export function workBoardFixtureResponse(request: Request): Response | undefined {
+  const url = new URL(request.url);
+  const { pathname, searchParams } = url;
+  if (pathname === intakeV1Operations.getIntakeStatus.openApiPath) {
+    const lane = { state: 'fresh', lastPublishedAt: WORK_AS_OF, runningSince: null } as const;
+    return Response.json(
+      intakeStatusV1ResponseSchema.parse({
+        notices: lane,
+        results: lane,
+        visible: { openAuctionBuildId: WORK_BUILD_ID, roundSummaryBuildId: null },
+        asOf: WORK_AS_OF
+      })
+    );
+  }
+  if (pathname === myBidBoardFacetsV1Operations.getMyBidBoardFacets.openApiPath)
+    return Response.json(myBidBoardFacetsV1ResponseSchema.parse(WORK_FACETS));
+  if (pathname === myBidBoardArrivalsV1Operations.listMyBidBoardArrivals.openApiPath)
+    return Response.json(
+      myBidBoardArrivalsV1ResponseSchema.parse({
+        kind: 'rows',
+        ids: [],
+        throughBuildId: searchParams.get('sinceBuildId') ?? WORK_BUILD_ID,
+        asOf: WORK_AS_OF
+      })
+    );
+  // 둘러보기(`firm`)와 관심 지역 기준 읽기는 옛 응답기가 답한다.
+  if (
+    pathname === myBidBoardV1Operations.getMyBidBoard.openApiPath &&
+    searchParams.get('areaBasis') === 'business' &&
+    !searchParams.has('firm')
+  )
+    return board(searchParams);
+  return undefined;
+}

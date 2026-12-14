@@ -76,7 +76,11 @@ export async function revokeMyBusinessWith(
 ): Promise<MyBusinessRevocationV1Response> {
   const path = meV1Operations.revokeMyBusiness.pathSchema.parse({ businessId: input.businessId });
   try {
-    return await request({ operation: meV1Operations.revokeMyBusiness, path, signal: input.signal });
+    return await request({
+      operation: meV1Operations.revokeMyBusiness,
+      path,
+      signal: input.signal
+    });
   } catch (error) {
     throw mapAccountResourceError(request, error);
   }
