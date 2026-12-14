@@ -197,13 +197,13 @@ test('멈춘 동안 받은 줄은 기다리고 줄에 둔 초점은 그대로다
   await expect(pause).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('바뀐 줄이 너무 많으면 목록을 갈아엎지 않고 `다시 읽기` 배너를 띄워 누를 때만 다시 읽는다', async ({
+test('바뀐 줄이 너무 많으면 목록을 갈아엎지 않고 `다시 불러오기` 배너를 띄워 누를 때만 다시 읽는다', async ({
   page
 }) => {
   await openStage(page);
   const before = await schools(page);
   await page.evaluate(() => window.liveIntake!.tooMany('41', '45', '2026-12-14T01:41:00Z'));
-  const banner = page.getByRole('button', { name: '새 공고가 있어요 · 다시 읽기' });
+  const banner = page.getByRole('button', { name: '새 공고가 있어요 · 다시 불러오기' });
   await expect(banner).toBeVisible();
   expect(await schools(page)).toEqual(before);
   expect(await page.evaluate(() => window.liveIntake!.reloads())).toBe(0);

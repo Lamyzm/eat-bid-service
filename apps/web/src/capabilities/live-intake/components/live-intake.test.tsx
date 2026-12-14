@@ -110,7 +110,7 @@ describe('수집 즉시 반영 — 화면에 꽂은 꼴', () => {
     server.tooMany('41', '2026-12-14T01:40:30Z');
     app.poll(status('45', '2026-12-14T01:41:00Z'));
 
-    const banner = await ui().findByRole('button', { name: '새 공고가 있어요 · 다시 읽기' });
+    const banner = await ui().findByRole('button', { name: '새 공고가 있어요 · 다시 불러오기' });
     expect(schools()).toEqual(['김해중앙초등학교', '장유중학교']);
     expect(app.reloads()).toBe(0);
     await user.click(banner);

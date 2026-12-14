@@ -38,7 +38,7 @@ describe('수집 머리 view', () => {
   test('다시 읽기가 기다리는 줄보다, 기다리는 줄이 조건 밖 알림보다 앞선다', () => {
     expect(presentIntakeHeader(input({ reload: true, queued: 3, outside: 2 })).waiting).toEqual({
       kind: 'reload',
-      text: '새 결과가 있어요 · 다시 읽기'
+      text: '새 결과가 있어요 · 다시 불러오기'
     });
     expect(presentIntakeHeader(input({ queued: 3, outside: 2 })).waiting).toEqual({
       kind: 'queued',

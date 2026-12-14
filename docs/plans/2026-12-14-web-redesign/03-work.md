@@ -49,7 +49,7 @@
 - 모듈 `procurement`(지금 `/me/bid-board`가 있는 곳). use case 둘을 더한다: `GetMyBidBoardFacets`, `ListMyBidBoardArrivals`.
   port는 지금 bid-board reader를 넓히지 않고 `BidBoardFacetReader`·`BidBoardArrivalReader`로 따로 둔다(바뀌는 까닭이 다르다).
 - arrivals 쿼리: 두 build의 `open_auction_snapshot`을 `auction_attempt_id`로 anti-join(`build_id = 새`에 있고 `= 옛`에 없음). 인덱스
-  `open_auction_snapshot_build_closes_idx (build_id, closes_at, auction_attempt_id)`가 이미 있다. `sinceBuildId`가 활성 build 둘 이상 앞이어도 `mart.build`에 남아 있으면(보존 7일) 그대로 비교하고, 지워졌거나 줄이 너무 많으면 `reload`(화면은 `다시 읽기` 배너, §2.3).
+  `open_auction_snapshot_build_closes_idx (build_id, closes_at, auction_attempt_id)`가 이미 있다. `sinceBuildId`가 활성 build 둘 이상 앞이어도 `mart.build`에 남아 있으면(보존 7일) 그대로 비교하고, 지워졌거나 줄이 너무 많으면 `reload`(화면은 `다시 불러오기` 배너, §2.3).
 - facets 쿼리: 한 번의 `GROUP BY GROUPING SETS`로 세 축. 성수기 열린 공고 약 1.5만 줄 × 지역 필터라 build 하나 안에서 수 ms~수십 ms 예상 —
   W1에서 운영 읽기 `EXPLAIN (ANALYZE, BUFFERS)`로 재서 PR에 적는다(성수기 기준은 11-18 같은 build를 고른다).
 - 재현 정보: 응답 `meta`에 `openAuctionBuildId`와 값 원장 기준 시각을 싣는다(지금 응답이 이미 build를 실으면 그대로).

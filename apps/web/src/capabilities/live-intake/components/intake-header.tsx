@@ -1,5 +1,5 @@
 /**
- * @module 책임: 즉시 반영 목록의 머리 한 줄 — 건수 문장(`role="status"`)·마지막 수집 글·기다림 칩(`새 N건 · 맨 위로`·다시 읽기·조건 밖)·
+ * @module 책임: 즉시 반영 목록의 머리 한 줄 — 건수 문장(`role="status"`)·마지막 수집 글·기다림 칩(`새 N건 · 맨 위로`·다시 불러오기·조건 밖)·
  * 자동 반영 멈춤 단추 — 을 그린다(web redesign 02 §2.4, 09 §9.2). view만 그리고 판정하지 않는다.
  *
  * 머리 높이는 고정이라 글이 바뀌어도 아래 목록을 밀지 않는다. 넓은 폭은 한 줄이고, 좁은 폭(sm 아래)은 늘 두 줄 — 위는 기다림 칩,
@@ -24,7 +24,7 @@ export interface IntakeHeaderProps {
   readonly onTogglePause: () => void;
   /** `새 N건 · 맨 위로`. 기다리는 줄을 끼우고 초점을 그 줄로 옮긴다. */
   readonly onRelease: () => void;
-  /** `새 공고가 있어요 · 다시 읽기`. 화면이 목록을 새로 읽는다. */
+  /** `새 공고가 있어요 · 다시 불러오기`. 화면이 목록을 새로 읽는다. */
   readonly onReload: () => void;
   /** 들어온 줄이 조건 밖일 때 옆에 두는 `조건 지우기`(화면 몫). */
   readonly clearConditions?: ReactNode;
@@ -133,6 +133,15 @@ function LaneText({ lane }: { readonly lane: IntakeLaneView }) {
           <Icons.externalLink aria-hidden className='size-3.5' />
           <span className='sr-only'>(새 창)</span>
         </a>
+      </span>
+    );
+  }
+  if (lane.kind === 'unknown') {
+    // 줄표만 두면 낭독기가 "마이너스"로 읽는다. 눈에는 줄표, 귀에는 모른다는 말을 준다.
+    return (
+      <span className='min-w-0 truncate text-label text-ink-3'>
+        <span aria-hidden='true'>{lane.text}</span>
+        <span className='sr-only'>마지막 수집 시각 모름</span>
       </span>
     );
   }

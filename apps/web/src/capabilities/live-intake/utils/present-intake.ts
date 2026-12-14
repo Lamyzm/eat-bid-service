@@ -32,12 +32,12 @@ const NOUN_COPY: Readonly<
   공고: {
     arrived: (count) => `새 공고 ${count}건 들어옴`,
     outside: (count) => `새 공고 ${count}건 · 지금 조건 밖`,
-    reload: '새 공고가 있어요 · 다시 읽기'
+    reload: '새 공고가 있어요 · 다시 불러오기'
   },
   결과: {
     arrived: (count) => `결과 ${count}건 들어옴`,
     outside: (count) => `결과 ${count}건 · 지금 조건 밖`,
-    reload: '새 결과가 있어요 · 다시 읽기'
+    reload: '새 결과가 있어요 · 다시 불러오기'
   }
 };
 
