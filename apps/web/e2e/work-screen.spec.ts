@@ -156,13 +156,15 @@ test('마감 막대는 기본 선 색이고 누른 묶음만 브랜드 색이며
   await expect(page.locator('[id="due-today-10:00"]')).toBeInViewport();
 });
 
-test('같은 학교가 이어지는 줄은 이름 대신 이어짐 표시를 두고 이름은 숨은 글로 읽힌다', async ({
-  page
-}) => {
+test('같은 학교가 이어지는 줄은 꺾은 선 뒤에 학교 이름을 흐리게 보인다', async ({ page }) => {
   await openWork(page, 1366);
   const rows = list(page).getByRole('row').filter({ hasText: '김해삼성초등학교' });
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(1).getByText('└')).toBeVisible();
+  // 둘째 줄도 학교 이름 전체가 눈에 보이고, 글자 `└`(한글 `ㄴ`처럼 읽힘)는 쓰지 않는다.
+  await expect(
+    rows.nth(1).getByRole('link', { name: '김해삼성초등학교', exact: true })
+  ).toBeVisible();
+  await expect(rows.nth(1).getByText('└')).toHaveCount(0);
 });
 
 test('새 공고가 들어오면 목록에 끼고 머리가 건수를 말하며 줄에 들어옴 표지가 붙는다', async ({
