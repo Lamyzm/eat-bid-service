@@ -3,12 +3,12 @@
 
 import { RouteFailure } from '@/shared/ui/route-failure';
 
-import { DetailFrame } from './_components/detail-frame';
+import { AuctionFrame, AuctionTitle, WORK_BACK } from './_components/auction-frame';
 
 export default function AuctionError({ retry }: { readonly retry: () => void }) {
   return (
-    <DetailFrame title='공고'>
+    <AuctionFrame back={WORK_BACK} heading={<AuctionTitle>공고</AuctionTitle>}>
       <RouteFailure subject='공고' retry={retry} />
-    </DetailFrame>
+    </AuctionFrame>
   );
 }

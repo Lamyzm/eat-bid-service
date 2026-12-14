@@ -324,8 +324,8 @@ Bun.serve({
     const organizationLedger = organizationLedgerResponse(request);
     if (organizationLedger) return organizationLedger;
 
-    // 공고 상세(#314)는 공고·명단에 더해 기관 장부와 개찰 전 사업장 값을 읽는다. 9001 명단은 아래 회차 명단 응답기보다 먼저 답한다.
-    const detail = auctionDetailResponse(request);
+    // 공고 상세(#932)는 공고·명단에 더해 기관 장부·내 결과·값 칸·열린 공고 줄·지역 낙찰 점을 읽는다. 명단은 아래 회차 명단 응답기보다 먼저 답한다.
+    const detail = await auctionDetailResponse(request);
     if (detail) return detail;
 
     // 하한선 자리는 지역 목록·공고별 하한선·내 사업자 투찰 셋을 함께 읽는다.

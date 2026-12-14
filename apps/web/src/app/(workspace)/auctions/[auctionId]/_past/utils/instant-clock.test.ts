@@ -1,0 +1,21 @@
+import { describe, expect, test } from 'bun:test';
+import { Temporal } from '@eatbid/domain';
+
+import { instantMilliseconds, kstMonthDayOf } from './instant-clock';
+
+describe('instant 글을 밀리초와 KST 날짜로 옮김', () => {
+  test('Temporal과 같은 밀리초를 낸다', () => {
+    for (const text of ['2026-11-23T02:00:00Z', '2024-02-29T23:59:59.5Z', '1999-12-31T15:00:00Z']) {
+      expect(instantMilliseconds(text)).toBe(Temporal.Instant.from(text).epochMilliseconds);
+    }
+  });
+
+  test('UTC 15시 뒤는 KST 다음 날이다', () => {
+    expect(kstMonthDayOf(instantMilliseconds('2026-11-22T15:00:00Z'))).toBe('11월 23일');
+    expect(kstMonthDayOf(instantMilliseconds('2026-12-31T14:59:59Z'))).toBe('12월 31일');
+  });
+
+  test('모양이 틀린 글은 던진다', () => {
+    expect(() => instantMilliseconds('2026-11-23 02:00')).toThrow();
+  });
+});

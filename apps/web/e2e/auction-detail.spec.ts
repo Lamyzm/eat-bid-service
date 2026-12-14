@@ -1,144 +1,233 @@
 /**
- * @module 책임: 공고 상세(#314)가 PC 첫 화면에 공고 사실과 사업장별 eatbid 값을 그리는지, 같은 공고면 결과 화면 줄과 같은 낙찰 값·내 값·
- * eatbid 값을 내는지, 개찰 전에는 하한선·명단을 한 칸에서 한 번만 미루는지, 명단 표가 개찰 순위·하한선·낙찰과 차이를 제 자리에 두는지
- * 검사한다. 공고·명단·장부는 fixture 서버의 합성 표본이다.
+ * @module 책임: 공고 상세(D2 #932)가 개찰 전·개찰 뒤·명단 대기 세 상태를 폭 넷(400·1366·1920·3840)에서 콘솔 오류·초록 없이 답 숫자
+ * 하나로 세우는지, 지난 낙찰 점 그림이 방향키로 읽히는지, 값 칸이 붙어 따라오는지, 낙찰 업체 칸이 한 번만 그려져 넓은 폭에서 셋째 칸으로
+ * 옮겨지는지, 긴 실명 10곳의 이름표가 겹치지 않는지, 명단이 들어와도 판 높이가 그대로인지 검사한다. 공고·명단·장부는 fixture 서버의
+ * 합성 표본이다.
  */
 import { expect, test, type Page } from '@playwright/test';
 
+import {
+  AUCTION_FIXTURE_RESET_PATH,
+  CROWDED_AUCTION_ID,
+  ROSTER_ARRIVE_PATH,
+  SETTLED_AUCTION_ID,
+  UPCOMING_AUCTION_ID,
+  WAITING_AUCTION_ID
+} from './support/auction-detail-fixture';
+import {
+  collectConsoleErrors,
+  expectNoComputedGreen,
+  expectOneAnswerNumber
+} from './support/screen-checks';
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
 
-const SETTLED = '/auctions/9001';
-const UPCOMING = '/auctions/9105';
-const KST_OFFSET_MILLISECONDS = 9 * 3_600_000;
-const PERCENT = /\d+\.\d{3}%p?/g;
-
-function kstDayBefore(daysAgo: number): string {
-  return new Date(Date.now() + KST_OFFSET_MILLISECONDS - daysAgo * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
-}
+const FIXTURE_ORIGIN = `http://127.0.0.1:${process.env.EATBID_FIXTURE_PORT ?? 4410}`;
+const WIDTHS = [400, 1366, 1920, 3840] as const;
 
 async function documentOverflow(page: Page): Promise<number> {
   return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 }
 
-function business(page: Page, name: string) {
-  return page.locator('[data-slot="business-value"]').filter({
-    has: page.getByRole('heading', { name, level: 3 })
-  });
+async function open(page: Page, auctionId: string, width: number) {
+  // 셸의 provider 세션 hook이 `/api/auth/get-session`을 읽는다. fixture 서버는 provider 경로를 재현하지 않아 404가 콘솔 오류로 남으므로
+  // 로그인하지 않은 답(null)을 준다(work-screen.spec.ts와 같은 까닭).
+  await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: null }));
+  await page.setViewportSize({ width, height: width >= 3840 ? 2160 : width <= 400 ? 860 : 900 });
+  await page.goto(`/auctions/${auctionId}`);
+  await expect(page.getByRole('heading', { name: '칠산초등학교', level: 1 })).toBeVisible();
 }
 
-test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
+test.describe('사업장 둘 계정', () => {
+  test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
 
-for (const width of [1366, 1920]) {
-  test(`${width}×768 첫 화면에 공고 사실과 사업장별 eatbid 값이 보이고 문서를 옆으로 밀지 않는다`, async ({
+  for (const width of WIDTHS) {
+    test(`${width}폭 개찰 전 화면은 콘솔 오류·초록 없이 답 숫자 하나로 서고 문서를 옆으로 밀지 않는다`, async ({
+      page
+    }) => {
+      const console = collectConsoleErrors(page);
+      await open(page, UPCOMING_AUCTION_ID, width);
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('[data-slot="value-rail"]')).toContainText('89.217%');
+      await expectNoComputedGreen(page);
+      await expectOneAnswerNumber(page);
+      expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+      console.expectNone();
+    });
+  }
+
+  test('개찰 전 화면은 학교 위치를 주소 줄과 새 창 지도 링크로 내고 같은 날 이 학교 공고를 잇는다', async ({
     page
   }) => {
-    await page.setViewportSize({ width, height: 768 });
-    await page.goto(SETTLED);
-    await expect(page.getByRole('heading', { name: '칠산초등학교', level: 1 })).toBeVisible();
-    const facts = page.locator('[data-slot="facts-panel"]');
-    await expect(facts).toContainText('기초금액');
-    await expect(facts).toContainText('1,000,000원');
-    await expect(facts).toContainText('예정가격의 89.1% 이상 최저가');
-    for (const name of ['오뚜기축산', '신성유통']) {
-      const eatbid = business(page, name).locator('[data-value="eatbid 값"]');
-      await expect(eatbid).toBeInViewport();
-    }
-    expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+    await open(page, UPCOMING_AUCTION_ID, 1366);
+    const location = page.locator('[data-slot="school-location"]');
+    await expect(location).toContainText('양산시');
+    const map = location.getByRole('link', { name: '지도에서 보기, 새 창으로 열림' });
+    await expect(map).toHaveAttribute('target', '_blank');
+    await expect(map).toHaveAttribute('rel', /noopener/);
+    await expect(page.locator('[data-slot="same-day"]')).toContainText('가공식품');
   });
-}
 
-test('같은 공고면 결과 화면 줄과 공고 상세가 같은 낙찰 값·내 값·eatbid 값을 낸다', async ({
-  page
-}) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto(`/today?unit=day&day=${kstDayBefore(1)}`);
-  const row = page.locator('[data-slot="result-row"]').filter({ hasText: '칠산초등학교' });
-  await expect(row).toHaveCount(1);
-  const listed = (await row.innerText()).match(PERCENT) ?? [];
-  // 낙찰 값, 두 사업장의 내 값과 낙찰과 차이, 두 사업장의 eatbid 값이다.
-  expect(listed).toEqual(['89.350%', '89.350%', '89.450%', '0.100%p', '89.300%', '89.300%']);
+  test('지난 낙찰 점 그림은 방향키로 점을 옮겨 공고마다 낙찰 값을 읽어 준다', async ({ page }) => {
+    await open(page, UPCOMING_AUCTION_ID, 1366);
+    const plot = page.getByRole('group', { name: '점을 방향키로 옮겨 공고마다 낙찰 값을 읽어요' });
+    await plot.focus();
+    await page.keyboard.press('Home');
+    const live = plot.locator('[aria-live="polite"]');
+    await expect(live).toContainText('낙찰 값');
+    const first = await live.textContent();
+    await page.keyboard.press('ArrowRight');
+    await expect(live).not.toHaveText(first ?? '');
+    await page.keyboard.press('Escape');
+    await expect(live).toHaveText('');
+  });
 
-  await row.getByRole('link', { name: '칠산초등학교', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`${SETTLED}$`));
-  await expect(page.locator('[data-cell="winning"]')).toContainText('89.350%');
-  const first = business(page, '오뚜기축산');
-  const second = business(page, '신성유통');
-  await expect(first.locator('[data-value="내 값"]')).toContainText('89.350%');
-  await expect(first.locator('[data-value="eatbid 값"]')).toContainText('89.300%');
-  await expect(second.locator('[data-value="내 값"]')).toContainText('89.450%');
-  await expect(second.locator('[data-value="내 값"]')).toContainText('낙찰과 차이 0.100%p');
-  await expect(second.locator('[data-value="eatbid 값"]')).toContainText('89.300%');
+  test('1366폭에서 아래로 내려도 eatbid 값 칸은 화면 안에 붙어 따라온다', async ({ page }) => {
+    await open(page, UPCOMING_AUCTION_ID, 1366);
+    const rail = page.locator('[data-slot="value-rail"]');
+    await expect(rail).toBeVisible();
+    await page.mouse.wheel(0, 900);
+    await expect.poll(async () => (await rail.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+    await expect(rail).toBeInViewport();
+  });
+
+  test('낙찰 업체 칸은 한 번만 그려져 좁은 폭은 탭 뒤, 넓은 폭은 셋째 칸으로 옮겨지고 넓어지면 보기가 지난 낙찰로 돌아온다', async ({
+    page
+  }) => {
+    await open(page, UPCOMING_AUCTION_ID, 1366);
+    const winners = page.locator('[data-slot="pre-winners"]');
+    await expect(winners).toHaveCount(1);
+    await expect(page.locator('[data-slot="winners-list"]')).toHaveCount(1);
+    await winners.evaluate((element) => element.setAttribute('data-probe', 'same-node'));
+    const tab = page.getByRole('tab', { name: '낙찰 업체' });
+    await tab.click();
+    await expect(page).toHaveURL(/view=winners/);
+    await expect(winners).toBeVisible();
+
+    await page.setViewportSize({ width: 3840, height: 2160 });
+    await expect(tab).toBeHidden();
+    await expect(winners).toBeVisible();
+    await expect(page).not.toHaveURL(/view=winners/);
+    await expect(page.locator('[data-slot="pre-board"]')).toHaveAttribute('data-view', 'past');
+    // 같은 마디가 자리만 옮겼다 — 다시 그렸으면 표지가 사라진다.
+    await expect(page.locator('[data-probe="same-node"]')).toHaveCount(1);
+    await expect(page.locator('[data-slot="winners-list"]')).toHaveCount(1);
+    const box = await winners.boundingBox();
+
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await expect(tab).toBeVisible();
+    await page.setViewportSize({ width: 3840, height: 2160 });
+    await expect.poll(async () => await winners.boundingBox()).toEqual(box);
+  });
+
+  test('개찰 뒤 명단은 내 사업장 두 줄을 사업장 번호와 표지로 남긴다', async ({ page }) => {
+    await open(page, SETTLED_AUCTION_ID, 1366);
+    const roster = page.locator('[data-slot="roster-panel"]');
+    await expect(roster.getByText('내 사업장')).toHaveCount(2);
+    await expect(page.locator('[data-slot="value-place-panel"]')).toContainText('낙찰 값');
+    await expect(page.locator('[data-slot="value-place-panel"]')).toContainText('89.350%');
+  });
 });
 
-test('개찰 뒤 명단은 개찰 순위순이고 하한선 구분 줄과 하한 위 줄의 낙찰과 차이를 둔다', async ({
-  page
-}) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto(SETTLED);
-  const table = page.getByRole('table', { name: '이 공고 명단, 개찰 순위순' });
-  await expect(table.getByRole('columnheader', { name: '개찰 순위' })).toBeVisible();
-  await expect(table.locator('[data-slot="roster-line"]')).toHaveCount(5);
-  await expect(table.locator('[data-slot="roster-floor"]')).toHaveText('하한선 89.100%');
-  await expect(table.getByText('내 사업장')).toHaveCount(2);
-  const below = table.locator('[data-slot="roster-line"][data-state="below"]');
-  await expect(below).toContainText('하한미달');
-  await expect(below).not.toContainText('%p');
-  await expect(table.getByRole('row', { name: /신성유통/ })).toContainText('+0.100%p');
-  await expect(page.locator('[data-cell="below"]')).toContainText('참여 5곳 · 하한 위 4곳');
-});
+test.describe('긴 실명 사업장 10곳 계정', () => {
+  // 명단 대기 공고는 fixture 서버의 상태 하나를 바꿔 명단을 들이므로 이 묶음은 차례로 돈다.
+  test.describe.configure({ mode: 'serial' });
+  test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}10`) });
 
-test('개찰 전에는 하한선·명단을 한 칸에서 한 번만 미루고 사업장마다 넣을 값을 낸다', async ({
-  page
-}) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto(UPCOMING);
-  await expect(page.getByRole('heading', { name: '칠산초등학교', level: 1 })).toBeVisible();
-  await expect(page.getByText('개찰 뒤', { exact: true })).toHaveCount(1);
-  await expect(page.locator('[data-slot="roster-panel"]')).toHaveCount(0);
-  await expect(page.getByText(/하한선 \d/)).toHaveCount(0);
-  const first = business(page, '오뚜기축산').locator('[data-value="eatbid 값"]');
-  await expect(first).toContainText('89.217%');
-  await expect(first).toContainText('892,170원');
-  await expect(business(page, '신성유통').locator('[data-value="eatbid 값"]')).toHaveText(
-    /이용권 없음/
-  );
-  await expect(page.locator('[data-value="내 값"]')).toHaveCount(0);
-});
+  for (const width of WIDTHS) {
+    test(`${width}폭 개찰 뒤 화면은 답 하나로 서고 내 점마다 이름표나 번호가 있으며 이름표는 두 줄 안에서 겹치지 않는다`, async ({
+      page
+    }) => {
+      const console = collectConsoleErrors(page);
+      await open(page, CROWDED_AUCTION_ID, width);
+      await page.waitForLoadState('networkidle');
+      const panel = page.locator('[data-slot="value-place-panel"]');
+      await expect(panel).toContainText('낙찰 값');
+      await expect(panel).toContainText('90.048%');
+      await expect(panel.getByRole('button', { name: /다른 업체/ })).toHaveAttribute(
+        'aria-pressed',
+        'false'
+      );
 
-test('같은 지역·같은 품목 공고 판은 이 공고 칸의 공고 수·기초금액·참여를 말하고 품목별 표와 지역 고르개를 둔다', async ({
-  page
-}, testInfo) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto(SETTLED);
-  const panel = page.locator('[data-slot="cells-panel"]');
-  await expect(panel.getByRole('heading', { name: '비슷한 공고', level: 2 })).toBeVisible();
-  await expect(panel).toContainText('이 학교는 최근 1년 동안 공고를 14건 냈어요.');
-  await expect(panel.getByRole('list', { name: '조건' })).toContainText('품목 육류');
-  await expect(panel).toContainText('이 조건에 맞는 공고가 9월부터 11월까지 112건 있었어요.');
-  await expect(panel).toContainText('기초금액은 보통 1,007만 원이에요.');
-  await expect(panel).not.toContainText(/\d+\.\d{3}%/);
-  await panel.getByText('품목별로 보기').click();
-  const table = panel.getByRole('table');
-  await expect(table.getByRole('row', { name: /육류.*이 공고/ })).toContainText('112건');
-  await expect(table.getByRole('row', { name: /수산물/ })).toContainText('5곳');
-  await expect(table.getByRole('row', { name: /그 밖의 품목\(1가지\)/ })).toContainText('1건');
-  await panel.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath('cells-panel-1366.png') });
-  expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+      const plot = page.locator('[data-slot="value-place-plot"]');
+      const marks = await plot.locator('[data-slot="place-mark"]').count();
+      const labels = plot.locator('[data-slot="dot-label"]');
+      const numbers = await plot.locator('[data-slot="dot-number"]').count();
+      // 낙찰 값 이름표는 내 점이 아니라 뺀다.
+      const mineLabels = (await labels.count()) - 1;
+      expect(mineLabels + numbers).toBe(marks);
+      const lanes = await labels.evaluateAll((nodes) =>
+        nodes.map((node) => Number(node.getAttribute('data-lane')))
+      );
+      expect(Math.max(...lanes)).toBeLessThanOrEqual(1);
+      const boxes = await labels.locator('text').evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const box = node.getBoundingClientRect();
+          return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+        })
+      );
+      for (const [index, box] of boxes.entries()) {
+        for (const other of boxes.slice(index + 1)) {
+          const overlap =
+            box.left < other.right - 0.5 &&
+            other.left < box.right - 0.5 &&
+            box.top < other.bottom - 0.5 &&
+            other.top < box.bottom - 0.5;
+          expect(overlap).toBe(false);
+        }
+      }
 
-  await panel.getByRole('link', { name: '양산시' }).click();
-  await expect(page).toHaveURL(/area=15670/);
-  await expect(panel.getByRole('list', { name: '조건' })).toContainText('참가제한지역 양산시');
-  await expect(panel).toContainText('이 조건에 맞는 공고가 9월부터 11월까지 31건 있었어요.');
-  await expect(panel.getByRole('link', { name: '양산시' })).toHaveAttribute('aria-current', 'true');
-});
+      await expectNoComputedGreen(page);
+      await expectOneAnswerNumber(page);
+      expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+      console.expectNone();
+    });
+  }
 
-test('참가제한지역을 몰라도 학교 층은 서고, 첫 공고인 학교는 표지로 말한다', async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto(UPCOMING);
-  const panel = page.locator('[data-slot="cells-panel"]');
-  await expect(panel.locator('[data-slot="school-first-auction"]')).toHaveText('첫 공고');
-  await expect(panel).toContainText('참가제한지역 정보가 없어서 비슷한 공고를 표시할 수 없어요.');
+  test('번호 표지와 오른쪽 내 결과 줄은 가리키거나 초점을 주면 짝이 함께 강조된다', async ({
+    page
+  }) => {
+    await open(page, CROWDED_AUCTION_ID, 1366);
+    const result = page.locator('[data-slot="my-result"]').first();
+    await result.focus();
+    await expect(result).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-slot="place-mark"][r="7"]').first()).toBeVisible();
+  });
+
+  test('명단 대기 화면은 회색 판 셋을 같은 높이로 두고 명단이 들어오면 판이 흔들리지 않고 바뀐다', async ({
+    page
+  }) => {
+    test.setTimeout(90_000);
+    await page.request.get(`${FIXTURE_ORIGIN}${AUCTION_FIXTURE_RESET_PATH}`);
+    await open(page, WAITING_AUCTION_ID, 1366);
+    const waiting = page.locator('[data-slot="roster-waiting"]');
+    await expect(waiting).toHaveRole('status');
+    const heights = async () =>
+      page.evaluate(() =>
+        ['value-place-panel', 'floor-spread-panel'].map(
+          (slot) =>
+            document.querySelector(`[data-slot="${slot}"]`)?.getBoundingClientRect().height ?? 0
+        )
+      );
+    const before = await heights();
+
+    await page.request.get(`${FIXTURE_ORIGIN}${ROSTER_ARRIVE_PATH}`);
+    await expect(waiting).toHaveCount(0, { timeout: 60_000 });
+    await expect(page.locator('[data-slot="value-place-panel"]')).toContainText('90.048%');
+    expect(await heights()).toEqual(before);
+    await page.request.get(`${FIXTURE_ORIGIN}${AUCTION_FIXTURE_RESET_PATH}`);
+  });
+
+  for (const width of [400, 1366]) {
+    test(`${width}폭 명단 대기 화면도 콘솔 오류·초록 없이 서고 문서를 옆으로 밀지 않는다`, async ({
+      page
+    }) => {
+      const console = collectConsoleErrors(page);
+      await page.request.get(`${FIXTURE_ORIGIN}${AUCTION_FIXTURE_RESET_PATH}`);
+      await open(page, WAITING_AUCTION_ID, width);
+      await expect(page.locator('[data-slot="roster-waiting"]')).toBeVisible();
+      await expectNoComputedGreen(page);
+      expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+      console.expectNone();
+    });
+  }
 });
