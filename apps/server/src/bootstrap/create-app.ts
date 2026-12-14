@@ -26,6 +26,9 @@ import type { MarketSeatAdminStore } from "../modules/entitlement/application/ma
 import type { SeatAssignmentStore } from "../modules/entitlement/application/seat-assignment-store";
 import type { OperatorFirmReader } from "../modules/procurement/application/operator-firm-reader";
 import type { CollectionMonitorReader } from "../modules/operations/application/collection-monitor-reader";
+import type { BidBoardArrivalReader } from "../modules/procurement/application/bid-board-arrival-reader";
+import type { BidBoardFacetReader } from "../modules/procurement/application/bid-board-facet-reader";
+import type { BidBoardItemHistoryReader } from "../modules/procurement/application/bid-board-item-history-reader";
 import type { BusinessAreaReader } from "../modules/procurement/application/business-area-reader";
 import type { OperatorCustomerReader } from "../modules/account/application/operator-customer-reader";
 import type { OperatorTaskReader } from "../modules/account/application/operator-task-reader";
@@ -89,6 +92,9 @@ export interface CreateAppOptions {
   readonly operatorFirmReader?: OperatorFirmReader;
   readonly collectionMonitorReader?: CollectionMonitorReader;
   readonly businessAreaReader?: BusinessAreaReader;
+  readonly bidBoardFacetReader?: BidBoardFacetReader;
+  readonly bidBoardArrivalReader?: BidBoardArrivalReader;
+  readonly bidBoardItemHistoryReader?: BidBoardItemHistoryReader;
   readonly operatorCustomerReader?: OperatorCustomerReader;
   readonly operatorTaskReader?: OperatorTaskReader;
   readonly passTaskReader?: PassTaskReader;
@@ -238,6 +244,9 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
         operatorFirmReader: options.operatorFirmReader,
         collectionMonitorReader: options.collectionMonitorReader,
         businessAreaReader: options.businessAreaReader,
+        bidBoardFacetReader: options.bidBoardFacetReader,
+        bidBoardArrivalReader: options.bidBoardArrivalReader,
+        bidBoardItemHistoryReader: options.bidBoardItemHistoryReader,
         operatorCustomerReader: options.operatorCustomerReader,
         operatorTaskReader: options.operatorTaskReader,
         passTaskReader: options.passTaskReader,

@@ -3277,6 +3277,22 @@
         ],
         "type": "string"
       },
+      "BidBoardBusinessCell": {
+        "additionalProperties": false,
+        "properties": {
+          "cell": {
+            "$ref": "#/components/schemas/BidBoardValueCell"
+          },
+          "registeredBusinessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "registeredBusinessId",
+          "cell"
+        ],
+        "type": "object"
+      },
       "BidBoardBusinessValue": {
         "additionalProperties": false,
         "properties": {
@@ -3292,6 +3308,15 @@
           "value"
         ],
         "type": "object"
+      },
+      "BidBoardDue": {
+        "enum": [
+          "today",
+          "3d",
+          "7d",
+          "30d"
+        ],
+        "type": "string"
       },
       "BidBoardLearnedFirmCell": {
         "oneOf": [
@@ -3704,6 +3729,75 @@
         ],
         "type": "object"
       },
+      "BidBoardNationalReason": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "bidCount": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "reason": {
+                "enum": [
+                  "few-bids"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason",
+              "bidCount"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "first-item"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "BidBoardPage": {
+        "additionalProperties": false,
+        "properties": {
+          "nextCursor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ],
+            "nullable": true
+          },
+          "openAuctionBuildId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ],
+            "nullable": true
+          },
+          "valueLedgerAt": {
+            "$ref": "#/components/schemas/InstantText"
+          }
+        },
+        "required": [
+          "nextCursor",
+          "openAuctionBuildId",
+          "valueLedgerAt"
+        ],
+        "type": "object"
+      },
       "BidBoardRow": {
         "additionalProperties": false,
         "properties": {
@@ -3733,6 +3827,13 @@
               }
             ],
             "nullable": true
+          },
+          "businessCells": {
+            "items": {
+              "$ref": "#/components/schemas/BidBoardBusinessCell"
+            },
+            "maxItems": 50,
+            "type": "array"
           },
           "businessValues": {
             "items": {
@@ -3830,6 +3931,138 @@
           "observedAt",
           "rule",
           "market"
+        ],
+        "type": "object"
+      },
+      "BidBoardValueCell": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "method": {
+                "$ref": "#/components/schemas/BusinessValueMethod"
+              },
+              "nationalReason": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/BidBoardNationalReason"
+                  }
+                ],
+                "nullable": true
+              },
+              "position": {
+                "additionalProperties": false,
+                "properties": {
+                  "amount": {
+                    "$ref": "#/components/schemas/Money"
+                  },
+                  "baseRelativeRate": {
+                    "$ref": "#/components/schemas/BaseRelativeBidRate"
+                  }
+                },
+                "required": [
+                  "amount",
+                  "baseRelativeRate"
+                ],
+                "type": "object"
+              },
+              "state": {
+                "enum": [
+                  "value"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "method",
+              "position",
+              "nationalReason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "no-pass"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "not-computed"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "not-offered"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "area-unset"
+                ],
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "not-receiving"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "reason"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "out-of-area"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          }
         ],
         "type": "object"
       },
@@ -8225,6 +8458,188 @@
         ],
         "type": "object"
       },
+      "MyBidBoardArrivalsV1Response": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "ids": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "arrivedAt": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/InstantText"
+                        }
+                      ],
+                      "nullable": true
+                    },
+                    "auctionId": {
+                      "$ref": "#/components/schemas/PositiveBigintText"
+                    }
+                  },
+                  "required": [
+                    "auctionId",
+                    "arrivedAt"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              "kind": {
+                "enum": [
+                  "rows"
+                ],
+                "type": "string"
+              },
+              "throughBuildId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "kind",
+              "ids",
+              "throughBuildId",
+              "asOf"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "$ref": "#/components/schemas/InstantText"
+              },
+              "kind": {
+                "enum": [
+                  "reload"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "asOf"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "MyBidBoardFacetsV1Response": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "byArea": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                },
+                "eligibilityAreaId": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              },
+              "required": [
+                "eligibilityAreaId",
+                "count"
+              ],
+              "type": "object"
+            },
+            "maxItems": 300,
+            "type": "array"
+          },
+          "byBusiness": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "businessId": {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                },
+                "count": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                }
+              },
+              "required": [
+                "businessId",
+                "count"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "byDue": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                },
+                "due": {
+                  "$ref": "#/components/schemas/BidBoardDue"
+                }
+              },
+              "required": [
+                "due",
+                "count"
+              ],
+              "type": "object"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
+          "byItem": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "$ref": "#/components/schemas/NonNegativeCount"
+                },
+                "item": {
+                  "$ref": "#/components/schemas/AuctionItemAtom"
+                }
+              },
+              "required": [
+                "item",
+                "count"
+              ],
+              "type": "object"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "openAuctionBuildId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ],
+            "nullable": true
+          },
+          "total": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "asOf",
+          "openAuctionBuildId",
+          "total",
+          "byBusiness",
+          "byArea",
+          "byItem",
+          "byDue"
+        ],
+        "type": "object"
+      },
       "MyBidBoardV1Response": {
         "oneOf": [
           {
@@ -8264,6 +8679,13 @@
                 "allOf": [
                   {
                     "$ref": "#/components/schemas/MorningHabitMethod"
+                  }
+                ]
+              },
+              "page": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/BidBoardPage"
                   }
                 ]
               },
@@ -16116,6 +16538,30 @@
         "parameters": [
           {
             "in": "query",
+            "name": "businessId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "eligibilityAreaId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 200,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
             "name": "items",
             "schema": {
               "items": {
@@ -16138,6 +16584,26 @@
           },
           {
             "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "due",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/BidBoardDue"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
             "name": "include",
             "schema": {
               "items": {
@@ -16145,11 +16611,12 @@
                   "morning-habit",
                   "learned-pick",
                   "amount-access",
-                  "business-values"
+                  "business-values",
+                  "business-cells"
                 ],
                 "type": "string"
               },
-              "maxItems": 4,
+              "maxItems": 5,
               "minItems": 1,
               "type": "array"
             }
@@ -16174,6 +16641,39 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "ids",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "enum": [
+                "deadline-groups"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              ]
+            }
           }
         ],
         "responses": {
@@ -16195,7 +16695,7 @@
                 }
               }
             },
-            "description": "query가 유효하지 않음"
+            "description": "query가 유효하지 않거나, 함께 올 수 없는 조건이거나, 쪽 cursor가 활성 build에 없음"
           },
           "401": {
             "content": {
@@ -16215,7 +16715,7 @@
                 }
               }
             },
-            "description": "업체 둘러보기(`firm`)에 운영자 권한 없음, 신뢰하지 않는 Origin 또는 계정 초기화 미완료"
+            "description": "업체 둘러보기(`firm`)에 운영자 권한 없음, 요청 계정의 사업장이 아닌 `businessId`, 신뢰하지 않는 Origin 또는 계정 초기화 미완료"
           },
           "404": {
             "content": {
@@ -16249,6 +16749,293 @@
           }
         },
         "summary": "관심 지역(또는 요청하면 계정 사업장의 지난 투찰 참가제한지역)의 30일 안 마감 하한율 90·88 공고마다 이번 달 맞춤과 전국 공식 금액을 한 번에 낸다. 요청하면 학습 맞춤 금액도 싣는다. 금액은 그 공고를 맡은 시장 자리의 워크스페이스에만 싣고 나머지 줄은 공고만 낸다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/bid-board/arrivals": {
+      "get": {
+        "operationId": "listMyBidBoardArrivals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "businessId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "eligibilityAreaId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 200,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "items",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/AuctionItemAtom"
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "itemUnknown",
+            "schema": {
+              "enum": [
+                "include"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "due",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/BidBoardDue"
+                }
+              ]
+            }
+          },
+          {
+            "description": "Canonical positive decimal text for a PostgreSQL signed bigint; maximum 9223372036854775807. 9223372036854775808 is rejected.",
+            "in": "query",
+            "name": "sinceBuildId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PositiveBigintText"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyBidBoardArrivalsV1Response"
+                }
+              }
+            },
+            "description": "바뀐 줄 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "query가 유효하지 않음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 계정의 사업장이 아닌 `businessId`, 신뢰하지 않는 Origin 또는 계정 초기화 미완료"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "보낸 열린 공고 build에 없고 지금 활성 build에 있는, 조건 안의 넣을 공고 id와 처음 보인 시각을 조회한다. 비교할 수 없으면 다시 읽기를 낸다.",
+        "tags": [
+          "내 계정과 조건"
+        ]
+      }
+    },
+    "/api/v1/me/bid-board/facets": {
+      "get": {
+        "operationId": "getMyBidBoardFacets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "businessId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "eligibilityAreaId",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              },
+              "maxItems": 200,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "items",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/AuctionItemAtom"
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "itemUnknown",
+            "schema": {
+              "enum": [
+                "include"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "due",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/BidBoardDue"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyBidBoardFacetsV1Response"
+                }
+              }
+            },
+            "description": "조건 건수 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "query가 유효하지 않음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "요청 계정의 사업장이 아닌 `businessId`, 신뢰하지 않는 Origin 또는 계정 초기화 미완료"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
+          }
+        },
+        "summary": "넣을 공고 조건 판의 사업장·참가제한지역·품목·마감 칩마다, 그 축만 뺀 나머지 조건 아래 걸리는 열린 공고 수를 조회한다.",
         "tags": [
           "내 계정과 조건"
         ]

@@ -46,6 +46,10 @@ import {
   businessAreaQuery,
   DrizzleBusinessAreaReader,
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-business-area-reader";
+import { arrivalRowsQuery, DrizzleBidBoardArrivalReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-bid-board-arrival-reader";
+import { DrizzleBidBoardFacetReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-bid-board-facet-reader";
+import { DrizzleBidBoardItemHistoryReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-bid-board-item-history-reader";
+import { boardQuery, BOARD_FLOOR_RATES, dueClosesBefore } from "../../src/modules/procurement/application/open-board-listing";
 import { DrizzleOwnBidReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-own-bid-reader";
 import { DrizzleCollectionMonitorReader } from "../../src/modules/operations/infrastructure/drizzle/drizzle-collection-monitor-reader";
 import { DrizzleIntakeStatusReader } from "../../src/modules/operations/infrastructure/drizzle/drizzle-intake-status-reader";
@@ -379,6 +383,52 @@ export const planScenarios: readonly PlanScenario[] = [
       await new DrizzleBusinessAreaReader(database).read(samples.workspaceId, windowBefore(samples, 365));
       await database.execute(businessAreaQuery([1n], [samples.supplierPartyId], windowBefore(samples, 365)));
     },
+  },
+  {
+    reader: procurement("drizzle-bid-board-facet-reader.ts"),
+    name: "넣을 공고 — 조건 건수",
+    run: ({ database, samples }) => {
+      const asOf = openAsOf(samples);
+      const areas = [samples.eligibilityAreaCodeValueId];
+      return new DrizzleBidBoardFacetReader(database).count({
+        asOf,
+        scopeAreaIds: areas,
+        selectedAreaIds: areas,
+        businessAreaIds: [{ businessId: 1n, areaIds: areas }],
+        areaCandidates: areas,
+        itemAtoms: ["육류"],
+        includeUnknownItem: false,
+        searchText: null,
+        closesBefore: dueClosesBefore(asOf, "30d"),
+        dues: (["today", "3d", "7d", "30d"] as const).map((due) => ({ due, closesBefore: dueClosesBefore(asOf, due) })),
+        floorRates: BOARD_FLOOR_RATES,
+      });
+    },
+  },
+  {
+    reader: procurement("drizzle-bid-board-arrival-reader.ts"),
+    name: "넣을 공고 — 바뀐 줄",
+    // 표본 DB에는 물러난 build가 없을 수 있어 reader는 build 확인에서 멈춘다. 두 build anti-join SQL을 직접 재 그 계획도 본다.
+    run: async ({ database, samples }) => {
+      const asOf = openAsOf(samples);
+      const closesBefore = dueClosesBefore(asOf, "30d");
+      const { limit: _limit, ...open } = boardQuery(asOf, closesBefore, [samples.eligibilityAreaCodeValueId], {
+        itemAtoms: null,
+        includeUnknownItem: false,
+      });
+      const query = { open, closesBefore, sinceBuildId: 1n, limit: 100 };
+      await new DrizzleBidBoardArrivalReader(database).listArrivals(query);
+      await database.execute(arrivalRowsQuery(query));
+    },
+  },
+  {
+    reader: procurement("drizzle-bid-board-item-history-reader.ts"),
+    name: "넣을 공고 — 첫 품목 재료",
+    run: ({ database, samples }) => new DrizzleBidBoardItemHistoryReader(database).read({
+      supplierPartyIds: [samples.supplierPartyId],
+      auctionAttemptIds: [samples.auctionAttemptId],
+      ...windowBefore(samples, 365),
+    }),
   },
   {
     reader: "apps/server/src/modules/reference/infrastructure/drizzle/drizzle-code-reader.ts",
