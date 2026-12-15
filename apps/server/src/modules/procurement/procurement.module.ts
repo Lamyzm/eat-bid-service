@@ -1,5 +1,6 @@
 /** @module 책임: 조달 기능의 use case와 HTTP controller를 주입 토큰에 연결하는 Nest 조립만 담당한다. */
 import { Module } from "@nestjs/common";
+import { FIRM_SEARCH_DAILY_LIMIT } from "@eatbid/contracts";
 import type { AuctionReader } from "./application/auction-reader";
 import type { AuctionRosterReader } from "./application/auction-roster-reader";
 import { CachedAuctionLedgerReader } from "./infrastructure/caching/cached-auction-ledger-reader";
@@ -47,6 +48,10 @@ import { MyAreaMarket } from "./application/area-market-mine";
 import type { AreaMarketReader } from "./application/area-market-reader";
 import { AwardPointsController } from "./presentation/http/award-points.controller";
 import { OrganizationDetailController } from "./presentation/http/organization-detail.controller";
+import { FirmDetailController } from "./presentation/http/firm-detail.controller";
+import { GetFirmDetail } from "./application/firm-detail";
+import { SearchFirms } from "./application/search-firms";
+import type { FirmDetailReader, FirmSearchUsageStore } from "./application/firm-detail-reader";
 import { OrganizationRecordController } from "./presentation/http/organization-record.controller";
 import { GetOrganizationDetail, ListOrganizationAwardPoints } from "./application/organization-detail";
 import type { OrganizationDetailReader } from "./application/organization-detail-reader";
@@ -135,6 +140,8 @@ import {
   AREA_MARKET_READER,
   AWARD_POINTS_READER,
   ORGANIZATION_DETAIL_READER,
+  FIRM_DETAIL_READER,
+  FIRM_SEARCH_USAGE_STORE,
   OWN_BID_READER,
   MARKET_ROUND_READER,
   MORNING_HABIT_READER,
@@ -493,6 +500,20 @@ const getOrganizationDetailProvider = {
   useFactory: (reader: OrganizationDetailReader, clock: Clock) => new GetOrganizationDetail(reader, clock),
 };
 
+// 업체 상세·업체 찾기다(#936). 이용권 판정은 금액 경로와 같은 계정 이용권 하나이고, 검색 하루 한도는 계약 상수다(ADR 0099 결정 6).
+const getFirmDetailProvider = {
+  provide: GetFirmDetail,
+  inject: [FIRM_DETAIL_READER, CheckAuctionAmountAccess, CLOCK],
+  useFactory: (reader: FirmDetailReader, pass: CheckAuctionAmountAccess, clock: Clock) => new GetFirmDetail(reader, pass, clock),
+};
+
+const searchFirmsProvider = {
+  provide: SearchFirms,
+  inject: [FIRM_DETAIL_READER, FIRM_SEARCH_USAGE_STORE, CheckAuctionAmountAccess, CLOCK],
+  useFactory: (reader: FirmDetailReader, usage: FirmSearchUsageStore, pass: CheckAuctionAmountAccess, clock: Clock) =>
+    new SearchFirms(reader, usage, pass, clock, FIRM_SEARCH_DAILY_LIMIT),
+};
+
 const listOrganizationAwardPointsProvider = {
   provide: ListOrganizationAwardPoints,
   inject: [AWARD_POINTS_READER],
@@ -621,6 +642,7 @@ const findMyBidObservationsProvider = {
     AreaMarketController,
     MyAreasController,
     OrganizationDetailController,
+    FirmDetailController,
     OrganizationRecordController,
     AuctionDetailController,
     OperatorFirmLedgerController,
@@ -650,6 +672,8 @@ const findMyBidObservationsProvider = {
     areaMarketProvider,
     myAreaMarketProvider,
     getOrganizationDetailProvider,
+    getFirmDetailProvider,
+    searchFirmsProvider,
     listOrganizationAwardPointsProvider,
     getMyOrganizationRecordProvider,
     getMyAuctionBidValuesProvider,

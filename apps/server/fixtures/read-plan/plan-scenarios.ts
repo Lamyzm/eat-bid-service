@@ -42,6 +42,15 @@ import {
   DrizzleOrganizationDetailReader,
   organizationBiddersQuery,
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-organization-detail-reader";
+import { DrizzleFirmDetailReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-firm-detail-reader";
+import {
+  firmBidsQuery,
+  firmBundlesQuery,
+  firmHeadFactsQuery,
+  firmMainAreaQuery,
+  firmProfileFactsQuery,
+  firmSearchQuery,
+} from "../../src/modules/procurement/infrastructure/drizzle/firm-detail-queries";
 import {
   changedKeysQuery,
   DrizzleMyAuctionLedgerReader,
@@ -249,6 +258,27 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.read(organization);
       await database.execute(awardPointCountsQuery(1n, organization, [samples.auctionAttemptId]));
       await database.execute(awardPointsQuery(1n, organization, [samples.auctionAttemptId]));
+    },
+  },
+  {
+    reader: procurement("drizzle-firm-detail-reader.ts"),
+    name: "업체 상세·업체 찾기 — 머리·묶음·요약·넣은 공고·주로 낸 지역·이름 검색",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleFirmDetailReader(database);
+      const range = { openedFrom: samples.anchor.subtract({ hours: 24 * 366 }), openedBefore: samples.anchor };
+      const scope = { buildId: 1n, supplierPartyId: samples.supplierPartyId, range, awardMethodId: null, floorRate: null };
+      await reader.readHead(samples.supplierPartyId);
+      // 표본 DB에 활성 업체 회차 mart build가 없어도 문장의 계획을 보게 build id를 직접 넘긴다(#936).
+      await database.execute(firmHeadFactsQuery(1n, samples.supplierPartyId));
+      await database.execute(firmBundlesQuery(1n, samples.supplierPartyId, range, 30));
+      await database.execute(firmProfileFactsQuery(scope, range.openedFrom.toString(), 5));
+      await database.execute(firmMainAreaQuery({
+        firmBuildId: 1n, areaBuildId: 1n, supplierPartyId: samples.supplierPartyId, range, minimumAuctions: 5, minimumShare: 0.9,
+      }));
+      await database.execute(firmBidsQuery({ ...scope, awardedOnly: false, organizationId: null, afterAuctionAttemptId: null, limit: 21 }));
+      await database.execute(firmSearchQuery({
+        text: "축산", afterSupplierPartyId: null, limit: 101, buildId: 1n, recentRange: range, labelSince: range.openedFrom,
+      }));
     },
   },
   {
