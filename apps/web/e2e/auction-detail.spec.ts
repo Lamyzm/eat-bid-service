@@ -148,7 +148,9 @@ test.describe('긴 실명 사업장 10곳 계정', () => {
       const othersToggle = panel.getByRole('button', { name: /다른 업체/ });
       await expect(othersToggle).toHaveAttribute('aria-pressed', 'false');
       // 꺼진 범례는 흐린 글만 쓴다 — 취소선은 '없음'으로 읽혀 쓰지 않는다(사장님 2026-12-15).
-      expect(await othersToggle.evaluate((el) => getComputedStyle(el).textDecorationLine)).toBe('none');
+      expect(await othersToggle.evaluate((el) => getComputedStyle(el).textDecorationLine)).toBe(
+        'none'
+      );
 
       const plot = page.locator('[data-slot="value-place-plot"]');
       const marks = await plot.locator('[data-slot="place-mark"]').count();
