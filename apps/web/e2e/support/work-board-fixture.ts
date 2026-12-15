@@ -44,12 +44,26 @@ function keeps(row: BidBoardRowWire, search: URLSearchParams): boolean {
   return items.length === 0 || items.some((item) => (row.itemLabel ?? '').includes(item));
 }
 
+/**
+ * 넓은 창 줄기(#971)를 눈으로 보려면 하루 131건 같은 긴 목록이 필요하다. `EATBID_FIXTURE_LONG_BOARD=N`이면 표본 줄을 N벌로 늘린다
+ * (공고 번호만 바꿔 같은 마감 묶음에 쌓인다). 기본은 꺼짐이라 다른 시험의 표본은 그대로다.
+ */
+function longPool(rows: readonly BidBoardRowWire[]): readonly BidBoardRowWire[] {
+  const copies = Number.parseInt(process.env.EATBID_FIXTURE_LONG_BOARD ?? '', 10);
+  if (!(copies > 1)) return rows;
+  return Array.from({ length: copies }, (_unused, copy) =>
+    rows.map((row) =>
+      copy === 0 ? row : { ...row, auctionId: String(BigInt(row.auctionId) * 100n + BigInt(copy)) }
+    )
+  ).flat();
+}
+
 function board(search: URLSearchParams): Response {
   const ids = search.getAll('ids');
   const pool =
     ids.length > 0
       ? [...WORK_ROWS, ...ARRIVING_ROWS].filter((row) => ids.includes(row.auctionId))
-      : WORK_ROWS;
+      : longPool(WORK_ROWS);
   const cells = search.getAll('include').includes('business-cells');
   const rows = pool
     .filter((row) => keeps(row, search))

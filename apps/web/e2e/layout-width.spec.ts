@@ -29,8 +29,20 @@ const ROUTES = [
 
 // 상한 숫자는 eatbid.css 토큰과 같아야 한다. 토큰이 사라지거나 바뀌면 이 단언이 먼저 깨진다. panels는 상한이 없어 틀 안쪽 전부다.
 const CONTENT_CAP = { narrow: 672, flow: 1360, panels: Number.POSITIVE_INFINITY } as const;
-// 줄기로 나뉘는 flow 틀이 틀 전부를 쓰기 시작하는 창 폭이다(workspace-layout.css).
-const STREAMS_FROM = 2260;
+// 줄기로 나뉘는 flow 틀이 줄기 k개 덩이까지 펼쳐지는 창 폭 띠다(workspace-layout.css). 목록이 짧으면 data-streams-max에서 멈춘다.
+const STREAM_BANDS = [
+  [2, 2277],
+  [3, 3369],
+  [4, 4461],
+  [5, 5553],
+  [6, 6645]
+] as const;
+function streamCap(width: number, most: number): number | null {
+  const band = STREAM_BANDS.filter(([, from]) => width >= from).at(-1)?.[0];
+  if (band === undefined || most < 2) return null;
+  const streams = Math.min(band, most);
+  return streams * 1360 + (streams - 1) * 12 + 24;
+}
 
 const SIZES = [
   [1366, 768],
@@ -99,6 +111,7 @@ for (const [width, height] of SIZES) {
         return {
           kind: element.getAttribute('data-page-frame'),
           streams: element.hasAttribute('data-page-streams'),
+          most: Number(element.querySelector('.live-list')?.getAttribute('data-streams-max') ?? 1),
           header:
             header === undefined ? null : `${Math.round(header.left)}:${Math.round(header.width)}`,
           sideGap: Math.round(trackLeft - innerLeft),
@@ -112,10 +125,10 @@ for (const [width, height] of SIZES) {
           overflow: document.documentElement.scrollWidth - window.innerWidth
         };
       });
-      const spread = measured.streams && width >= STREAMS_FROM;
-      const cap = spread
-        ? Number.POSITIVE_INFINITY
-        : Object.entries(CONTENT_CAP).find(([kind]) => kind === measured.kind)?.[1];
+      const bandCap = measured.streams ? streamCap(width, measured.most) : null;
+      const spread = bandCap !== null;
+      const cap =
+        bandCap ?? Object.entries(CONTENT_CAP).find(([kind]) => kind === measured.kind)?.[1];
       expect(cap, `${path} 폭 종류`).toBeDefined();
       // 소수점 폭을 반올림한 두 값이라 1px 안에서 같으면 같다.
       const expected = Math.min(cap ?? 0, measured.inner);

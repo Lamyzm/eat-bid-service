@@ -17,6 +17,8 @@ test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOK
  * - overflowBelow: 휴대폰 꼴을 아직 짓지 않아 그 폭 아래에서 표가 넘친다(PC 먼저, 사장님 2026-12 결정).
  * - gaps: 칸이 적은 표가 넓은 판을 혼자 채워 이름과 숫자 사이가 빈다. 판 꼴로 판을 나란히 세우는 화면을 지으며 푼다.
  */
+/** 본문이 1360에서 멈추는 화면이 바깥 여백 20%를 지키는 마지막 창 폭이다. */
+const PENDING_MARGINS_UNTIL = 2240;
 type Pending = {
   readonly margins?: number;
   readonly overflowBelow?: number;
@@ -25,17 +27,17 @@ type Pending = {
 };
 const PENDING: Readonly<Record<string, Pending>> = {
   '/today': {
-    margins: 2240,
+    margins: PENDING_MARGINS_UNTIL,
     overflowBelow: 1024,
     why: '사업장이 열로 늘어나는 옛 결과 표다. 줄기는 R2 결과 화면 #925, 휴대폰 넘침은 #416이 갚는다'
   },
   '/review': {
-    margins: 2240,
+    margins: PENDING_MARGINS_UNTIL,
     overflowBelow: 1024,
     why: '사업장별 성적 표 하나뿐이다. 달 추이 줄기는 #976, 휴대폰 넘침은 #416이 갚는다'
   },
   '/floor': {
-    margins: 2240,
+    margins: PENDING_MARGINS_UNTIL,
     gaps: true,
     why: '판 꼴로 옮길 심화 분석의 잠시 모습이다. 칸 넷 업체 표가 1360 판을 혼자 채워 빈다 — #928(A3)이 레일 + 상세 두 덩이로 갚는다'
   },
@@ -89,6 +91,9 @@ for (const path of ROUTES) {
     await page.waitForLoadState('networkidle');
     const failures: string[] = [];
     const live = (await page.locator('.live-list').count()) > 0;
+    // 목록이 짧아 줄기를 하나도 더 채우지 못하는 날은 펼치지 않고 1360 가운데에 선다(screen-system §4). 그 바깥 여백은 자료 상태라
+    // 줄기 없는 화면과 같은 폭까지만 잰다. 줄기로 펼친 경로는 긴 목록(EATBID_FIXTURE_LONG_BOARD)으로 같은 시험을 돌려 잰다.
+    const short = (await page.locator('.live-list[data-streams-max="1"]').count()) > 0;
     for (const width of new Set(WIDTHS)) {
       await page.setViewportSize({ width, height: 900 });
       // 즉시 반영 목록은 자리를 200ms 움직임으로 옮긴다. 폭을 바꾼 직전의 움직임 한가운데를 재지 않게 끝나길 기다린다.
@@ -222,7 +227,11 @@ for (const path of ROUTES) {
       const pending = PENDING[path];
       if (m.overflow > 0 && width >= (pending?.overflowBelow ?? 0))
         failures.push(`${width}: 가로 넘침 ${m.overflow}`);
-      if (!READING.has(path) && width <= (pending?.margins ?? Number.POSITIVE_INFINITY)) {
+      const marginsUntil = Math.min(
+        pending?.margins ?? Number.POSITIVE_INFINITY,
+        short ? PENDING_MARGINS_UNTIL : Number.POSITIVE_INFINITY
+      );
+      if (!READING.has(path) && width <= marginsUntil) {
         if (m.left > m.base * 0.2) failures.push(`${width}: 왼쪽 바깥 여백 ${m.left}`);
         if (m.right > m.base * 0.2) failures.push(`${width}: 오른쪽 바깥 여백 ${m.right}`);
       }

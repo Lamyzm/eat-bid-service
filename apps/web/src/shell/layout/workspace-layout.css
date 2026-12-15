@@ -100,22 +100,6 @@
   [data-page-frame='panels'] {
     --page-content-max: var(--container-panels);
   }
-  /* 줄기를 갖춘 흐름 틀은 틀 전부를 쓰되, 줄기 둘이 들어가기 전에는 그 안의 덩이를 1360에서 멈춰 가운데에 세운다. 틀 자신은 제
-     container 질의로 꾸밀 수 없어 덩이(틀의 자식)를 꾸민다 — 경계는 목록 줄기 경계(목록 2172 = 덩이 2196 - 판 안쪽 24)와 같은
-     container 값이라 오른쪽 보조 패널이 열려도 어긋나지 않는다. */
-  [data-page-frame='flow'][data-page-streams] {
-    --page-content-max: 100%;
-  }
-  [data-page-frame='flow'][data-page-streams] > * {
-    width: 100%;
-    max-width: var(--container-flow);
-    justify-self: center;
-  }
-  @container page (min-width: 2196px) {
-    [data-page-frame='flow'][data-page-streams] > * {
-      max-width: none;
-    }
-  }
   /* 랜딩만 머리 안쪽·틀·바닥글 안쪽을 더 좁은 한 폭(1280)에서 멈춘다(PublicShell width='landing'). 구역마다 창 폭 바탕 띠가 있고
      히어로가 그 안을 두 칸으로 나누므로 글과 그림이 한 덩이로 읽히게 한다. 틀에 max-width를 거는 까닭: 히어로처럼 화면이 grid
      칸을 직접 나눠도 폭이 풀리지 않게. */
@@ -130,20 +114,168 @@
   }
 }
 
-/* 줄기로 펼친 흐름의 머리: 머리는 틀 container 밖이라 창 폭 질의로 따라간다. 덩이 경계 2196에 틀 여백 64와 Windows 스크롤바 17을
-   더한 2277이다 — 사장님 PC(Windows Chrome)는 스크롤바가 자리를 차지한다. 스크롤바가 없는 창에서는 2260~2277 사이 17px만 머리가
-   가운데에 남는다. 오른쪽 보조 패널이 열린 동안은 패널 폭만큼 이 경계가 늦다(곁 자리 변수는 머리 정렬만 맞춘다). */
+/* 줄기로 펼친 흐름: 창에 줄기 k개가 들어가는 띠마다 틀과 머리 안쪽이 줄기 k개 덩이(1360×k + 12×(k-1) + 목록 판 안쪽 24)까지
+   펼쳐지고 그 띠 안에서는 그 폭에서 멈춰 가운데에 선다 — 줄기 하나가 1360을 넘지 않고(줄 안 빈칸), 바깥 여백은 띠 끝에서도 각
+   10% 아래다. 목록이 짧아 줄기를 m개만 채우면(live-list의 data-streams-max = m) m개 덩이에서 멈추고, m = 1이면 펼치지 않는다.
+   틀 자신은 제 container 질의로 꾸밀 수 없어 창 폭 질의를 쓴다. 띠 경계 = 목록 줄기 경계(1080×k + 12×(k-1)) + 판 안쪽 24 + 틀
+   여백 64 + Windows 스크롤바 17이라, 스크롤바가 있든 없든 틀이 펼쳐진 뒤에는 목록이 늘 그 수의 줄기로 나뉜다. 오른쪽 보조 패널이
+   열린 동안은 패널 폭(320)만큼 늦게 펼친다. 숫자는 live-list.css의 줄기 경계와 함께 바꾼다. */
+[data-workspace-shell] {
+  --streams-inset: 24px;
+}
 @media (min-width: 2277px) {
   @layer components {
+    [data-page-frame='flow'][data-page-streams]:has(
+        .live-list:is(
+          [data-streams-max='2'],
+          [data-streams-max='3'],
+          [data-streams-max='4'],
+          [data-streams-max='5'],
+          [data-streams-max='6']
+        )
+      ) {
+      --page-content-max: calc(2 * var(--container-flow) + 12px + var(--streams-inset));
+    }
     [data-workspace-shell]:has(
         #main-content
           [data-page-frame='flow'][data-page-streams]:not(
             [style*='display: none'],
             [style*='display: none'] *
           )
+          .live-list:is(
+            [data-streams-max='2'],
+            [data-streams-max='3'],
+            [data-streams-max='4'],
+            [data-streams-max='5'],
+            [data-streams-max='6']
+          )
       )
       :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
-      max-width: none;
+      max-width: calc(
+        2 * var(--container-flow) + 12px + var(--streams-inset) + 2 * var(--shell-gutter)
+      );
+    }
+  }
+}
+@media (min-width: 3369px) {
+  @layer components {
+    [data-page-frame='flow'][data-page-streams]:has(
+        .live-list:is(
+          [data-streams-max='3'],
+          [data-streams-max='4'],
+          [data-streams-max='5'],
+          [data-streams-max='6']
+        )
+      ) {
+      --page-content-max: calc(3 * var(--container-flow) + 24px + var(--streams-inset));
+    }
+    [data-workspace-shell]:has(
+        #main-content
+          [data-page-frame='flow'][data-page-streams]:not(
+            [style*='display: none'],
+            [style*='display: none'] *
+          )
+          .live-list:is(
+            [data-streams-max='3'],
+            [data-streams-max='4'],
+            [data-streams-max='5'],
+            [data-streams-max='6']
+          )
+      )
+      :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
+      max-width: calc(
+        3 * var(--container-flow) + 24px + var(--streams-inset) + 2 * var(--shell-gutter)
+      );
+    }
+  }
+}
+@media (min-width: 4461px) {
+  @layer components {
+    [data-page-frame='flow'][data-page-streams]:has(
+        .live-list:is([data-streams-max='4'], [data-streams-max='5'], [data-streams-max='6'])
+      ) {
+      --page-content-max: calc(4 * var(--container-flow) + 36px + var(--streams-inset));
+    }
+    [data-workspace-shell]:has(
+        #main-content
+          [data-page-frame='flow'][data-page-streams]:not(
+            [style*='display: none'],
+            [style*='display: none'] *
+          )
+          .live-list:is([data-streams-max='4'], [data-streams-max='5'], [data-streams-max='6'])
+      )
+      :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
+      max-width: calc(
+        4 * var(--container-flow) + 36px + var(--streams-inset) + 2 * var(--shell-gutter)
+      );
+    }
+  }
+}
+@media (min-width: 5553px) {
+  @layer components {
+    [data-page-frame='flow'][data-page-streams]:has(
+        .live-list:is([data-streams-max='5'], [data-streams-max='6'])
+      ) {
+      --page-content-max: calc(5 * var(--container-flow) + 48px + var(--streams-inset));
+    }
+    [data-workspace-shell]:has(
+        #main-content
+          [data-page-frame='flow'][data-page-streams]:not(
+            [style*='display: none'],
+            [style*='display: none'] *
+          )
+          .live-list:is([data-streams-max='5'], [data-streams-max='6'])
+      )
+      :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
+      max-width: calc(
+        5 * var(--container-flow) + 48px + var(--streams-inset) + 2 * var(--shell-gutter)
+      );
+    }
+  }
+}
+@media (min-width: 6645px) {
+  @layer components {
+    [data-page-frame='flow'][data-page-streams]:has(.live-list:is([data-streams-max='6'])) {
+      --page-content-max: calc(6 * var(--container-flow) + 60px + var(--streams-inset));
+    }
+    [data-workspace-shell]:has(
+        #main-content
+          [data-page-frame='flow'][data-page-streams]:not(
+            [style*='display: none'],
+            [style*='display: none'] *
+          )
+          .live-list:is([data-streams-max='6'])
+      )
+      :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
+      max-width: calc(
+        6 * var(--container-flow) + 60px + var(--streams-inset) + 2 * var(--shell-gutter)
+      );
+    }
+  }
+}
+
+@media (min-width: 2277px) and (max-width: 2596px) {
+  @layer components {
+    [data-workspace-shell]:has([data-dock-host='panel'] [data-slot='responsive-dock']:not([hidden]))
+      [data-page-frame='flow'][data-page-streams] {
+      --page-content-max: var(--container-flow);
+    }
+    /* 위 펼침 규칙과 겨룰 수 있게 같은 겹(#main-content 틀)을 더한다. */
+    [data-workspace-shell]:has(
+        [data-dock-host='panel'] [data-slot='responsive-dock']:not([hidden])
+      ):has(
+        #main-content
+          [data-page-frame='flow'][data-page-streams]
+          .live-list:is(
+            [data-streams-max='2'],
+            [data-streams-max='3'],
+            [data-streams-max='4'],
+            [data-streams-max='5'],
+            [data-streams-max='6']
+          )
+      )
+      :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
+      max-width: calc(var(--container-flow) + 2 * var(--shell-gutter));
     }
   }
 }

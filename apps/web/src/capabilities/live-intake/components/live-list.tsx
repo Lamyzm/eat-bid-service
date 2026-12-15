@@ -20,6 +20,7 @@ import {
   layoutLiveGroups,
   layoutStreams,
   stackOffset,
+  streamCountOf,
   type LiveGroup,
   type StreamLayout
 } from '../utils/live-layout';
@@ -91,7 +92,10 @@ export function LiveList<Row>({
   keepWithPrevious
 }: LiveListProps<Row>) {
   const layout = layoutLiveGroups(groups, rowKey);
-  const plans = Array.from({ length: Math.min(6, streams) - 1 }, (_unused, index) => {
+  // 목록 길이가 허락하는 줄기 수의 상한이다(줄기당 8자리). 이보다 많은 줄기의 자리는 만들지 않아, 넓은 창에서도 줄기가 1360을
+  // 넘지 않게 틀이 이 수만큼만 펼쳐진다(workspace-layout.css가 data-streams-max를 읽는다).
+  const most = streamCountOf(layout.rowCount + layout.headCount, Math.min(6, streams));
+  const plans = Array.from({ length: most - 1 }, (_unused, index) => {
     const k = index + 2;
     return [k, layoutStreams(layout, k, keepWithPrevious)] as const;
   });
@@ -115,9 +119,6 @@ export function LiveList<Row>({
   for (const [k, plan] of plans) {
     bodyVars[`--h${k}`] = heightOf(plan as StreamLayout<unknown>);
   }
-  // 폭이 허락하는 줄기 수 k마다 실제로 세울 줄기 수(목록이 짧으면 더 적다). CSS가 이 수로 줄기 폭과 가운데 자리를 낸다.
-  const listVars: Record<string, string> = {};
-  for (const [k, plan] of plans) listVars[`--n${k}`] = String(plan.count);
   const { flashing, settle } = useArrivalFlash(flash);
   const { topRef, listRef } = useReading(onReadingChange);
 
@@ -141,7 +142,7 @@ export function LiveList<Row>({
         ref={listRef}
         className={cn('live-list', className)}
         data-streams={plans.length === 0 ? undefined : plans.map(([k]) => k).join(' ')}
-        style={listVars as CSSProperties}
+        data-streams-max={streams > 1 ? most : undefined}
       >
         <List
           role={semantics === 'rowgroup' ? 'rowgroup' : undefined}
