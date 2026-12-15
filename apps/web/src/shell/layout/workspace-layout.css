@@ -8,6 +8,8 @@
 /* 위 머리 높이의 유일한 원천이다(부품판 머리 60px, 아래 선 없음). 화면의 sticky 자리들이 이 값 아래에 붙는다. */
 [data-workspace-shell] {
   --workspace-header-height: 60px;
+  /* 오른쪽 보조 패널의 폭이다. 패널과 머리·바닥글의 곁 자리가 같은 값을 읽는다. */
+  --shell-dock-width: 320px;
 }
 [data-slot='workspace-header'] {
   height: var(--workspace-header-height);
@@ -38,13 +40,12 @@
 
 /* 폭 정책(#971, #569를 대체): 넓은 창에서 남는 폭을 오른쪽 바탕 하나로 몰지 않는다. 화면은 "가운데 정렬(최대 폭)"이나
    "꽉 채움" 둘 중 하나로 선다(2026-12-16 사장님 결정, 토스증권·X 참고).
-   - 위 머리 안쪽과 바닥글 안쪽은 늘 wide 폭(1760)에서 멈춰 가운데에 선다. 화면을 옮겨도 메뉴가 한 자리에 있다.
    - 화면 틀은 셸 칸 전부를 차지하고, 그 안의 한 줄 grid(머리 줄과 내용)가 폭 종류의 상한에서 멈춰 가운데에 선다.
-     wide 화면은 머리 안쪽과 같은 폭·같은 가운데라 로고·화면 제목·내용의 왼쪽 끝이 한 세로줄이다.
+   - 위 머리 안쪽과 바닥글 안쪽은 지금 화면의 틀과 같은 꼴로 선다. 가운데 화면(narrow·wide)에서는 wide 폭(1760) 가운데,
+     꽉 채움 화면(fill)에서는 여백까지 꽉 채운다. 그래서 wide·fill 화면은 로고·화면 제목·내용의 왼쪽 끝이 한 세로줄이다.
+     값은 server render 때 이미 정해져(화면 틀이 HTML에 있다) 첫 그림부터 제자리다.
    #569는 "바탕 위에 카드만 떠 있어 가운데로 보내면 제목과 내용이 두 덩이로 갈라진다"며 왼쪽 정렬을 골랐다. 그 갈라짐은 머리만
-   왼쪽에 두고 본문만 가운데로 보낼 때 생긴다. 머리 안쪽도 같은 가운데 폭에 세우면 머리·제목·내용이 한 덩이로 읽힌다.
-   fill 화면(상세·심화 분석)은 상한 없이 창 끝까지 펴므로 1824보다 넓은 창에서는 로고보다 바깥에서 시작한다. 머리를 화면 종류에
-   따라 옮기면 결과 → 공고 상세로 갈 때마다 메뉴가 옆으로 튀어 그쪽을 고르지 않았다(screen-system §4).
+   왼쪽에 두고 본문만 가운데로 보낼 때 생긴다. 머리 안쪽도 본문과 같은 줄에 세우면 머리·제목·내용이 한 덩이로 읽힌다.
    폭 종류는 화면이 PageFrame의 width로 고르고 숫자는 eatbid.css 토큰만 쓴다. 화면이 mx-auto·max-w-로 틀을 다시 짓지 않는다(#240).
    components 층에 두어 화면이 className으로 준 grid 칸이 있으면 그것이 이긴다(틀의 기본값일 뿐 화면 배치를 빼앗지 않는다). */
 @layer components {
@@ -53,6 +54,25 @@
     max-width: calc(var(--container-wide) + 2 * var(--shell-gutter));
     margin-inline: auto;
     padding-inline: var(--shell-gutter);
+  }
+  /* 보이는 화면이 fill이면 머리·바닥글 안쪽도 꽉 채운다. Cache Components가 보관하는 숨은 화면 사본(Activity, display:none)이
+     DOM에 남아 있어도 그것은 고르지 않는다 — 숨은 사본이 fill이라고 머리가 끌려가면 가운데 화면에서 로고가 튄다. */
+  [data-workspace-shell]:has(
+      #main-content [data-page-frame='fill']:not([style*='display: none'], [style*='display: none'] *)
+    )
+    :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
+    max-width: none;
+  }
+  /* 곁 자리: 넓은 창에서 본문 양옆에 서는 보조 칸(오른쪽 보조 패널, 나중의 왼쪽 거르개·바로 가기)이 차지하는 폭이다. 머리와 바닥글이
+     그만큼 안쪽 칸을 줄여, 곁 칸이 열려도 머리 안쪽이 본문 칸과 같은 자리에서 가운데·꽉 채움을 계산한다. 본문 칸은
+     workspace-columns의 flex가 같은 폭만큼 줄인다. 새 곁 칸은 자기 폭을 이 변수에 싣기만 하고 정렬을 다시 짓지 않는다. */
+  [data-workspace-shell] {
+    --shell-aside-start: 0px;
+    --shell-aside-end: 0px;
+  }
+  [data-workspace-shell] [data-slot='workspace-header'],
+  [data-workspace-shell] [data-slot='site-footer'] {
+    padding-inline: var(--shell-aside-start) var(--shell-aside-end);
   }
   /* 틀은 이름 있는 container(`page`)다. 넓은 창에서 칸을 늘리는 일은 화면이 `@container/page` 질의로 하고 JS로 창 폭을 재지
      않는다 — server render 그대로 칸이 서서 흔들림(CLS)이 없다. fill 화면은 1366 한 칸 → 1920 둘 → 2560 셋 → 3440 이상 넷으로
@@ -131,10 +151,16 @@ body:has([data-workspace-fullscreen='true']) {
     height: calc(100dvh - var(--workspace-header-height));
     flex-shrink: 0;
   }
+  /* 열린 보조 패널은 오른쪽 곁 자리다. 머리·바닥글이 이 폭을 빼고 정렬해 본문과 어긋나지 않는다(#971). */
+  [data-workspace-shell]:has(
+    [data-slot='workspace-columns'] > [data-dock-host='panel'] [data-slot='responsive-dock']:not([hidden])
+  ) {
+    --shell-aside-end: var(--shell-dock-width);
+  }
   [data-slot='workspace-columns']
     > [data-dock-host='panel']:has([data-slot='responsive-dock']:not([hidden])) {
     display: block;
-    width: 320px;
+    width: var(--shell-dock-width);
     border-left: 1px solid var(--border);
     background: var(--background);
   }

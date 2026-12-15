@@ -1,6 +1,6 @@
 /**
- * @module 책임: 넓은 창(1366~3840)에서 화면을 옮겨도 머리·틀은 한 자리, 내용 폭은 세 갈래 이하, 내용 덩이의 좌우 여백이 같고
- * (가운데 정렬, #971) wide 화면의 제목이 로고와 한 세로줄이며 문서가 옆으로 밀리지 않는지 숫자로 검사한다. 1366 하나로만 보면
+ * @module 책임: 넓은 창(1366~3840)에서 화면을 옮겨도 틀은 한 자리, 머리는 꼴(가운데·꽉 채움)마다 한 자리, 내용 폭은 세 갈래 이하, 내용 덩이의 좌우 여백이 같고
+ * (가운데 정렬, #971) wide·fill 화면의 제목이 로고와 한 세로줄이며 문서가 옆으로 밀리지 않는지 숫자로 검사한다. 1366 하나로만 보면
  * 어느 폭 종류도 상한에 닿지 않아 정렬이 보이지 않는다. fill은 상한 없이 창 끝까지 가고, 틀이 칸 늘리기의 기준
  * container(`page`)인지도 함께 잰다(#914).
  */
@@ -39,14 +39,15 @@ const SIZES = [
 ] as const;
 
 for (const [width, height] of SIZES) {
-  test(`${width}폭에서 화면을 옮겨도 머리·틀 한 자리·내용 폭 셋 이하·내용 가운데·wide 제목이 로고 줄이고 문서가 옆으로 밀리지 않는다`, async ({
+  test(`${width}폭에서 화면을 옮겨도 머리·틀 한 자리·내용 폭 셋 이하·내용 가운데·제목이 로고 줄이고 문서가 옆으로 밀리지 않는다`, async ({
     page
   }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height });
     const frameBox = new Set<string>();
     const contentWidth = new Set<number>();
-    const headerBox = new Set<string>();
+    // 머리 자리는 가운데 화면(narrow·wide) 하나, 꽉 채움 화면(fill) 하나로 두 갈래다.
+    const headerBox = new Map<string, Set<string>>();
     const titleX = new Map<string, Set<number>>();
     for (const path of ROUTES) {
       await page.goto(path);
@@ -70,7 +71,13 @@ for (const [width, height] of SIZES) {
           element.clientWidth -
           Number.parseFloat(style.paddingLeft) -
           Number.parseFloat(style.paddingRight);
-        const title = element.querySelector('h1')?.getBoundingClientRect();
+        // 제목이 화면 읽개 전용(sr-only, absolute)인 화면은 grid 줄을 따르지 않으므로 줄 안에 선 첫 자식으로 왼쪽 끝을 잰다.
+        const heading = element.querySelector('h1');
+        const inFlow =
+          heading !== null && getComputedStyle(heading).position !== 'absolute'
+            ? heading
+            : [...element.children].find((child) => getComputedStyle(child).position !== 'absolute');
+        const title = inFlow?.getBoundingClientRect();
         const logo = document
           .querySelector('[data-slot="workspace-header-inner"]')
           ?.firstElementChild?.getBoundingClientRect();
@@ -100,7 +107,10 @@ for (const [width, height] of SIZES) {
         1
       );
       frameBox.add(measured.frame);
-      if (measured.header !== null) headerBox.add(measured.header);
+      if (measured.header !== null) {
+        const group = measured.kind === 'fill' ? 'fill' : 'center';
+        headerBox.set(group, (headerBox.get(group) ?? new Set()).add(measured.header));
+      }
       if (measured.content !== null) contentWidth.add(measured.content);
       if (measured.titleLeft !== null && measured.kind !== null) {
         titleX.set(measured.kind, (titleX.get(measured.kind) ?? new Set()).add(measured.titleLeft));
@@ -113,15 +123,38 @@ for (const [width, height] of SIZES) {
         Math.abs(measured.sideGap - measured.otherSideGap),
         `${path} 좌우 여백 ${measured.sideGap}·${measured.otherSideGap}`
       ).toBeLessThanOrEqual(1);
-      // wide 화면은 위 머리 안쪽과 같은 폭·같은 가운데라 로고·화면 제목의 왼쪽 끝이 한 세로줄이다(#305, #971).
-      if (measured.kind === 'wide') {
+      // wide 화면은 위 머리 안쪽과 같은 폭·같은 가운데, fill 화면은 머리 안쪽도 꽉 채워 로고·화면 제목의 왼쪽 끝이 한
+      // 세로줄이다(#305, #971). narrow(읽는 글 672)만 가운데 한 줄이라 로고보다 안쪽에 선다.
+      if (measured.kind !== 'narrow') {
         expect(measured.titleLeft, `${path} 로고와 제목 x`).toBe(measured.logoLeft);
       }
     }
     expect([...frameBox], '틀 자리').toHaveLength(1);
-    // 화면을 옮겨도 위 머리 안쪽(메뉴)이 움직이지 않는다.
-    expect([...headerBox], '머리 자리').toHaveLength(1);
+    // 같은 꼴의 화면끼리 옮기면 위 머리 안쪽(메뉴)이 움직이지 않는다.
+    for (const [group, boxes] of headerBox) expect([...boxes], `${group} 머리 자리`).toHaveLength(1);
     expect(contentWidth.size, `내용 폭 ${[...contentWidth].join('·')}`).toBeLessThanOrEqual(3);
     for (const [kind, xs] of titleX) expect([...xs], `${kind} 제목 x`).toHaveLength(1);
   });
 }
+
+// 화면 안에서 메뉴로 옮기면 Cache Components가 앞 화면을 숨긴 채 DOM에 보관한다. 숨은 fill 사본이 머리를 꽉 채움으로 끌고 가면
+// 가운데 화면에서 로고가 튄다 — 머리는 보이는 화면만 따라야 한다(#971).
+test('넓은 창에서 꽉 채움 화면에서 가운데 화면으로 메뉴를 눌러 옮기면 머리 안쪽이 가운데 화면 자리로 돌아온다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  const headerLeft = () =>
+    page
+      .locator('[data-slot="workspace-header-inner"]')
+      .evaluate((element) => Math.round(element.getBoundingClientRect().left));
+  await page.goto('/today');
+  await expect(page.locator('#main-content [data-page-frame="wide"] h1')).toBeAttached();
+  const centered = await headerLeft();
+  await page.goto('/floor');
+  await expect(page.locator('#main-content [data-page-frame="fill"] h1')).toBeVisible();
+  expect(await headerLeft(), '꽉 채움 화면의 머리').toBe(0);
+  await page.getByRole('link', { name: '결과', exact: true }).click();
+  await expect(page).toHaveURL(/\/today/);
+  await expect(page.locator('#main-content [data-page-frame="wide"] h1')).toBeAttached();
+  await expect.poll(headerLeft, { message: '돌아온 가운데 화면의 머리' }).toBe(centered);
+});
