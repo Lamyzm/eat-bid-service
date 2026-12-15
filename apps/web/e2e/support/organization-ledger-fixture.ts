@@ -83,6 +83,8 @@ const NOTICES: readonly Notice[] = [
   ['2026-01-22', '88.000', '87.6100', '87.6400', 18, '4226500', 1, null, null],
   ['2026-02-12', '90.000', '89.4100', '89.5900', 64, '20185600', 2, '89.7000', null],
   ['2026-02-26', '90.000', '89.8800', '89.9100', 15, '4413400', 3, null, '89.9900'],
+  // 유찰 하나 — 그림(낙찰만)과 표(유찰 포함)의 건수가 다르게 서는지 본다.
+  ['2026-03-05', '90.000', '89.4000', 'failed', 2, '3150000', 0, null, null],
   ['2026-03-19', '90.000', '89.2000', '89.2470', 70, '21791300', 4, null, null],
   ['2026-04-16', '90.000', '89.5500', '89.6600', 19, '4425000', 0, '89.8000', null],
   ['2026-04-23', '88.000', '87.9000', '87.9300', 15, '4141000', 5, null, null],
@@ -141,10 +143,13 @@ function ledgerRows(businessIds: readonly string[]) {
             label: SCHOOL,
             title: `2026년 ${Number(day.slice(5, 7))}월 학교급식 식재료(${floorRate === '88.000' ? '수산물' : '육류'}) 구매 견적 공고`,
             floor,
-            outcome: { state: 'awarded', winning: ledgerValue(winning) },
+            outcome:
+              winning === 'failed'
+                ? { state: 'failed' }
+                : { state: 'awarded', winning: ledgerValue(winning) },
             own: own(value, floor, winner === -1 && position === 0),
             eatbid:
-              floorRate === '90.000'
+              floorRate === '90.000' && winning !== 'failed'
                 ? {
                     state: 'value',
                     // 짝수 차례는 낙찰 값보다 조금 낮은 자리(낙찰), 홀수 차례는 낙찰 값보다 높은 자리(하한 위)다.
@@ -160,7 +165,10 @@ function ledgerRows(businessIds: readonly string[]) {
           baseAmount: { amount: `${base}.00`, currency: 'KRW' as const },
           floorRate: { value: floorRate, unit: 'percentage-points' as const },
           bidderCount: bidders,
-          winner: { name: winner === -1 ? '오뚜기축산' : (WINNERS[winner] ?? null) }
+          winner:
+            winning === 'failed'
+              ? null
+              : { name: winner === -1 ? '오뚜기축산' : (WINNERS[winner] ?? null) }
         };
       })
   );

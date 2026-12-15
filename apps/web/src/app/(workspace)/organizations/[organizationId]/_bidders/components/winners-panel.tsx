@@ -31,7 +31,7 @@ export function WinnersPanel({ lines }: { readonly lines: readonly WinnerLineVie
         <span className='text-table text-ink-3'>지난 1년 {formatCount(lines.length)}</span>
       </div>
       {lines.length === 0 ? (
-        <p className='py-2 text-table text-ink-3'>지난 1년 낙찰 업체가 없어요.</p>
+        <p className='py-2 text-table text-ink-3'>지난 1년 낙찰 업체가 없어요</p>
       ) : (
         <>
           <ul className='grid grid-cols-1'>

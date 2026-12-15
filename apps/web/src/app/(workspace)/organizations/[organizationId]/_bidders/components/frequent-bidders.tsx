@@ -36,7 +36,7 @@ export function FrequentBidders({ view }: { readonly view: BiddersView }) {
       {view.kind === 'failed' ? (
         <ReadFailure subject='자주 넣는 업체' />
       ) : view.lines.length === 0 ? (
-        <p className='py-2 text-table text-ink-3'>지난 1년 명단이 아직 없어요.</p>
+        <p className='py-2 text-table text-ink-3'>지난 1년 명단이 아직 없어요</p>
       ) : (
         <>
           <ul className='grid grid-cols-1'>

@@ -52,6 +52,7 @@ export function PastPanel({
   readonly schoolName: string;
 }) {
   const { conditions, clear } = usePastConditions(view);
+  const changed = conditions.period !== '12m' || conditions.rate !== (view.rates[0]?.value ?? null);
   const { picked } = usePickedBusiness(businesses);
   const [showAwards, setShowAwards] = useState(true);
   const [showOwn, setShowOwn] = useState(true);
@@ -73,19 +74,22 @@ export function PastPanel({
         <h2 id='school-past-title' className='text-label font-bold text-ink-1'>
           지난 공고
         </h2>
-        <span className='text-table text-ink-3'>{formatCount(awarded.length)}</span>
+        <span className='text-table text-ink-3'>낙찰 {formatCount(awarded.length)}</span>
       </div>
       {awarded.length === 0 ? (
         <div className='grid gap-3'>
           <div className='flex justify-end'>
             <PastConditionsChip view={view} />
           </div>
+          {/* 조건을 바꾼 때만 푸는 단추를 둔다 — 기본 조건에서 누르면 아무것도 바뀌지 않는다. */}
           <EmptyState
             title='조건에 맞는 낙찰 공고가 없어요'
             action={
-              <Button variant='chip' onClick={clear}>
-                조건 풀기
-              </Button>
+              changed ? (
+                <Button variant='chip' onClick={clear}>
+                  조건 풀기
+                </Button>
+              ) : undefined
             }
           />
         </div>
@@ -95,7 +99,7 @@ export function PastPanel({
             <div className='grid gap-1'>
               <p className='text-table text-ink-3'>
                 낙찰 값 가운데 · 하한선보다 ·{' '}
-                <b className='font-semibold text-ink-1'>공고 {formatCount(awarded.length)}</b>
+                <b className='font-semibold text-ink-1'>낙찰 공고 {formatCount(awarded.length)}</b>
               </p>
               <AnswerNumber
                 value={

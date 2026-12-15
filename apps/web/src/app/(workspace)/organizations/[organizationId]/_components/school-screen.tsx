@@ -10,7 +10,7 @@ import {
   NoBusinessNotice,
   UnobservedFirmNotice
 } from '@/entities/business/components/business-notices';
-import { ReadFailure } from '@/shared/ui/empty-state';
+import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 
 import { EligibilityAreas } from '../_areas/components/eligibility-areas';
 import { FrequentBidders } from '../_bidders/components/frequent-bidders';
@@ -37,6 +37,7 @@ function mainMax(board: SchoolBoard): string {
 
 function Board({ board }: { readonly board: SchoolBoard }) {
   const name = board.heading.name;
+  const empty = board.past.rows.length === 0;
   return (
     <div className='school-frame'>
       <div
@@ -46,13 +47,28 @@ function Board({ board }: { readonly board: SchoolBoard }) {
       >
         <div className='school-main'>
           <OpenNotices view={board.open} businesses={board.businesses} />
-          <PastPanel view={board.past} businesses={board.businesses} schoolName={name} />
-          <ScatterPanel view={board.past} open={board.open} schoolName={name} />
+          {empty ? (
+            // 지난 1년 공고가 없는 학교(처음 공고를 낸 학교 등)는 빈 그림·표 셋 대신 이 한 덩이다(06 §6.2).
+            <section
+              aria-label='지난 공고'
+              data-slot='school-past-empty'
+              className='rounded-panel bg-panel px-panel py-5 shadow-panel'
+            >
+              <EmptyState title='지난 1년 개찰한 공고가 없어요' />
+            </section>
+          ) : (
+            <>
+              <PastPanel view={board.past} businesses={board.businesses} schoolName={name} />
+              <ScatterPanel view={board.past} open={board.open} schoolName={name} />
+            </>
+          )}
         </div>
-        <div className='school-table'>
-          <PastTable view={board.past} businesses={board.businesses} />
-        </div>
-        <aside className='school-rail' aria-label='이 학교 둘레'>
+        {empty ? null : (
+          <div className='school-table'>
+            <PastTable view={board.past} businesses={board.businesses} />
+          </div>
+        )}
+        <aside className='school-rail' aria-label='이 학교 정보'>
           <WinnersPanel lines={board.winners} />
           <FrequentBidders view={board.bidders} />
           <MyRecordPanel view={board.past} businesses={board.businesses} />

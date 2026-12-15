@@ -56,13 +56,14 @@ export function MyRecordPanel({
   const { picked, pick } = usePickedBusiness(businesses);
   const { conditions } = usePastConditions(view);
   if (picked === null) return null;
-  const record = presentRecord(filterPast(view, conditions), picked.businessId);
+  const rows = filterPast(view, conditions);
+  const record = presentRecord(rows, picked.businessId);
   // 줄 오른쪽 글은 사업장마다 한 번 만들어 둔다. 고르기 칸이 줄을 그릴 때 꺼내 쓴다.
   const trailing = new Map(
     businesses.map((business) => [
       business.businessId,
       <span key={business.businessId} className='shrink-0 text-table font-normal text-ink-3'>
-        넣은 공고 {formatCount(enteredCount(view.rows, business.businessId))}
+        넣은 공고 {formatCount(enteredCount(rows, business.businessId))}
       </span>
     ])
   );

@@ -24,7 +24,10 @@ export function SchoolFrame({
 
 export function SchoolTitle({ children }: { readonly children: ReactNode }) {
   return (
-    <h1 id='school-title' className='text-title font-extrabold tracking-tight text-ink-1'>
+    <h1
+      id='school-title'
+      className='text-title font-extrabold tracking-tight text-balance text-ink-1'
+    >
       {children}
     </h1>
   );

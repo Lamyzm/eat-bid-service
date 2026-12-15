@@ -23,7 +23,7 @@ export function EligibilityAreas({ view }: { readonly view: AreasView }) {
       {view.kind === 'failed' ? (
         <ReadFailure subject='참가제한지역' />
       ) : view.lines.length === 0 ? (
-        <p className='py-2 text-table text-ink-3'>지난 1년 공고가 없어요.</p>
+        <p className='py-2 text-table text-ink-3'>지난 1년 공고가 없어요</p>
       ) : (
         <ul className='grid grid-cols-1'>
           {view.lines.map((line, index) => (

@@ -102,7 +102,7 @@ export function OpenNotices({
       {view.kind === 'failed' ? (
         <ReadFailure subject='열린 공고' />
       ) : view.rows.length === 0 ? (
-        <p className='py-2 text-table text-ink-3'>지금 열린 공고가 없어요.</p>
+        <p className='py-2 text-table text-ink-3'>지금 열린 공고가 없어요</p>
       ) : (
         <Rows rows={view.rows} businesses={businesses} />
       )}

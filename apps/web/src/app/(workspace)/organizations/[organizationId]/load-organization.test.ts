@@ -255,4 +255,22 @@ describe('학교 상세 조립', () => {
       below: true
     });
   });
+
+  test('유찰 공고는 표 줄에 남고 그림 줄(낙찰)에서는 빠지며, 지난 1년 공고가 없으면 줄이 비어 화면이 빈 덩이 하나를 그린다', async () => {
+    const failed = rows().map((line) =>
+      line.auctionId === '2' ? { ...line, outcome: { state: 'failed' as const } } : line
+    );
+    const view = ready(
+      await loadOrganization(dependencies({ readLedger: async () => ledger(failed) }))
+    );
+    const ninety = filterPast(view.past, { period: '12m', rate: '90.000' });
+    expect(ninety.map((row) => row.outcome)).toEqual(['awarded', 'failed']);
+    expect(awardedRows(ninety).map((row) => row.auctionId)).toEqual(['1']);
+    const none = ready(
+      await loadOrganization(dependencies({ readLedger: async () => ledger([]) }))
+    );
+    expect(none.past.rows).toEqual([]);
+    expect(none.past.rates).toEqual([]);
+    expect(none.heading.name).toBe('칠산초등학교');
+  });
 });

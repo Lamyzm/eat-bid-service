@@ -2,8 +2,8 @@
  * @module 책임: 학교 상세의 % 값·%p 차이를 Number 없이 다루는 십진 셈(빼기·견주기·가운데값)과 그림 좌표로 옮기기를 한 곳에 둔다.
  *
  * 계약 값은 십진 문자열이다(AGENTS 15). 가운데값·차이를 Number로 구하면 소수 셋째 자리가 흔들려 표와 그림이 다른 숫자를 낸다. 그림
- * 좌표만 마지막에 Number로 옮긴다(`plotNumber`). 공고 상세(`auctions/[auctionId]/_utils/decimal.ts`)와 같은 규칙이며, 두 화면이 함께
- * 쓰게 되면 `shared/lib`로 올린다.
+ * 좌표만 마지막에 Number로 옮긴다(`plotNumber`). 공고 상세(`auctions/[auctionId]/_utils/decimal.ts`)와 같은 규칙의 사본이며, 세 화면째가
+ * 쓰면 `shared/lib`로 올린다(route 사사 파일은 다른 화면이 import할 수 없다).
  */
 
 const SCALE = 4;

@@ -131,7 +131,12 @@ export async function loadOrganization(dependencies: Dependencies): Promise<Scho
   const ids = new Set(linked.map((business) => business.businessId));
   const auctions = gatherAuctions(ledger.response.rows.filter((row) => ids.has(row.businessId)));
   const businesses = linked.map(({ businessId, name }) => ({ businessId, name }));
-  const past = presentPast({ auctions, businesses, asOf: ledger.response.asOf });
+  const past = presentPast({
+    auctions,
+    businesses,
+    asOf: ledger.response.asOf,
+    fromMonth: ledger.response.window.fromMonth
+  });
   const profileResponse = profile?.kind === 'profile' ? profile.response : null;
   return {
     kind: 'ready',

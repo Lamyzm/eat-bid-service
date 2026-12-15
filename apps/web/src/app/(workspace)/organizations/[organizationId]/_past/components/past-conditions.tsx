@@ -47,7 +47,8 @@ export function PastConditionsChip({ view }: { readonly view: PastView }) {
   return (
     <ConditionPanel
       label={conditionsText(view, conditions)}
-      applied={conditions.period !== '12m' || conditions.rate !== (view.rates[0]?.value ?? null)}
+      // 하한율 거름은 늘 걸려 있다(기본도 한 하한율만 본다). 그래서 하한율을 아는 공고가 있으면 칩은 늘 걸린 꼴(파랑)이다 — 시안 `.chip.on`.
+      applied={conditions.rate !== null || conditions.period !== '12m'}
       groups={groupsOf(view, conditions)}
       layout='list'
       align='end'

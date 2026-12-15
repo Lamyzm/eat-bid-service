@@ -28,7 +28,7 @@ export function presentRecord(rows: readonly PastRow[], businessId: string): Rec
   };
 }
 
-/** 사업장 고르기 줄 오른쪽 글에 쓰는 넣은 공고 수다(조건과 상관없이 지난 1년). */
+/** 사업장 고르기 줄 오른쪽 글에 쓰는 넣은 공고 수다. 아래 `넣은 공고 N건 중`과 같은 조건의 줄을 받아 같은 낱말에 같은 숫자를 낸다. */
 export function enteredCount(rows: readonly PastRow[], businessId: string): number {
   return rows.filter((row) => row.own[businessId] !== undefined).length;
 }

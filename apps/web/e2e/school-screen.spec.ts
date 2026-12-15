@@ -2,7 +2,7 @@
  * @module 책임: 학교 상세(D4 #934)가 숫자 기관 ID 주소로 열려 사업장 1곳·3곳·10곳 계정에서 폭 넷(400·1366·1920·3840)에 콘솔 오류·초록 없이
  * 답 숫자 하나로 서는지, 머리 사실·열린 공고·지난 공고 그림·산점도·표(20줄 + 모두 보기)·자주 넣는 업체(`내 사업장` 표지)·내 성적이
  * 같은 조건을 따르는지, 사업장을 고르면 주소와 칸이 바뀌는지, 없는 학교는 없는 화면으로 가는지 검사한다. 자료는 fixture 서버의 합성
- * 표본이다(공고 22건, 하한율 90% 16건·88% 6건).
+ * 표본이다(공고 23건, 하한율 90% 17건(유찰 하나)·88% 6건).
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -73,7 +73,7 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
   }) => {
     await open(page, 1366);
     const heading = page.locator('[data-slot="page-frame"], [data-slot="school-screen"]').first();
-    await expect(heading).toContainText('22건');
+    await expect(heading).toContainText('23건');
     await expect(heading).toContainText('41곳');
     await expect(heading).toContainText('7,262,100원');
     await expect(heading).toContainText('경남 김해시');
@@ -83,13 +83,15 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     await expect(bidders.getByRole('button', { name: '13곳 모두 보기' })).toBeVisible();
   });
 
-  test('표는 처음 20줄만 두고 모두 보기로 펴며, 하한율을 바꾸면 그림·표·산점도가 같은 공고로 줄어든다', async ({
+  test('표는 공고가 가장 많은 하한율로 시작해 유찰까지 싣고, 하한율을 바꾸면 그림·표·산점도가 같은 공고로 줄어든다', async ({
     page
   }) => {
     await open(page, 1920);
     const table = page.locator('[data-slot="school-table"]');
-    // 하한율 기본은 공고가 가장 많은 90%다(16건). 20줄이 안 되어 모두 보기가 없다.
-    await expect(table.locator('tbody tr')).toHaveCount(16);
+    // 하한율 기본은 공고가 가장 많은 90%다(17건, 유찰 하나 포함). 그림 판은 낙찰 16건만 센다.
+    await expect(table.locator('tbody tr')).toHaveCount(17);
+    await expect(table).toContainText('유찰');
+    await expect(page.locator('[data-slot="school-past"]')).toContainText('낙찰 16건');
     await page.getByRole('button', { name: /1년 · 하한율 90%/ }).click();
     await page.getByRole('radio', { name: /88%/ }).click();
     await expect(page).toHaveURL(/rate=88\.000/);

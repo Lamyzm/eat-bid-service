@@ -34,10 +34,12 @@ import { filterPast } from '@/app/(workspace)/organizations/[organizationId]/_pa
 
 /** 첫 장의 줄 수다(screen-system §4 — 긴 목록은 20건 + 모두 보기). */
 const FIRST_ROWS = 20;
-/** 표 폭이 이보다 좁으면 기초금액·참여·하한선 칸을 숨긴다 — 1366 창의 큰 열(약 830)에서 공고 이름 칸이 읽히게 한다(시안과 같음). */
+/** 표 폭이 이보다 좁으면 기초금액·참여 칸을 숨긴다 — 1366 창의 큰 열(약 830)에서 공고 이름 칸이 읽히게 한다(시안과 같음). */
 const WIDE_ONLY = '@max-4xl/table:hidden';
 /** 표 폭이 이보다 좁으면 낙찰 업체 칸도 숨긴다. */
 const FIRM_ONLY = '@max-3xl/table:hidden';
+/** 하한선 칸은 하한선과 차이 칸이 같은 뜻을 말해 가장 먼저 숨긴다(표 폭 1024 아래). */
+const FLOOR_ONLY = '@max-5xl/table:hidden';
 /** 표 폭이 이보다 좁으면 개찰·하한선과 차이 칸도 숨기고 공고 칸 둘째 줄이 개찰일을 말한다. */
 const MEDIUM_ONLY = '@max-lg/table:hidden';
 
@@ -58,30 +60,35 @@ function Row({ row, picked }: { readonly row: PastRow; readonly picked: SchoolBu
       <TableCell className={cn('text-left font-semibold text-ink-1', MEDIUM_ONLY)}>
         {row.dateText}
       </TableCell>
-      <TableCell className='max-w-80 text-left'>
+      <TableCell className='text-left @lg/table:min-w-56'>
         <Link href={row.href} className='group grid min-w-0'>
           <span className='truncate font-semibold text-ink-1 group-hover:underline'>
             {row.title}
           </span>
-          <span className='truncate text-ink-3'>
-            <span className='@lg/table:hidden'>{row.dateText} 개찰 · </span>
+          {/* 둘째 줄은 넓은 표에서 공고번호, 좁은 표에서는 숨긴 칸(개찰일·기초금액·참여·낙찰 업체)을 대신 말한다(시안 400). */}
+          <span className='truncate text-ink-3 @max-3xl/table:hidden'>
             {row.bidNo ?? '공고번호 모름'}
+          </span>
+          <span className='truncate text-ink-3 @3xl/table:hidden'>
+            <span className='@lg/table:hidden'>{row.dateText} 개찰 · </span>
+            {row.baseText} · 참여 {row.biddersText}
+            {row.winnerName === null ? '' : ` · ${row.winnerName}`}
           </span>
         </Link>
       </TableCell>
       <TableCell className={WIDE_ONLY}>{row.baseText}</TableCell>
       <TableCell className={WIDE_ONLY}>{row.biddersText}</TableCell>
       <TableCell className='font-semibold text-ink-1'>{winning(row)}</TableCell>
-      <TableCell className={WIDE_ONLY}>{row.floorText ?? '–'}</TableCell>
+      <TableCell className={FLOOR_ONLY}>{row.floorText ?? '–'}</TableCell>
       <TableCell className={MEDIUM_ONLY}>{row.gapText ?? '–'}</TableCell>
-      <TableCell className={cn('max-w-48 text-left', FIRM_ONLY)}>
-        <span className='flex min-w-0 items-center gap-2'>
+      <TableCell className={cn('text-left', FIRM_ONLY)}>
+        <span className='flex max-w-48 min-w-0 items-center gap-2'>
           <span className='truncate font-semibold text-ink-1'>{row.winnerName ?? '–'}</span>
           {row.winnerMine ? <Badge variant='kit'>내 사업장</Badge> : null}
         </span>
       </TableCell>
       {picked === null ? null : (
-        <TableCell className={own?.below === true ? 'text-danger' : undefined}>
+        <TableCell className={cn(MEDIUM_ONLY, own?.below === true && 'text-danger')}>
           {own === undefined ? '' : (own.valueText ?? '–')}
         </TableCell>
       )}
@@ -131,11 +138,11 @@ export function PastTable({
                 <TableHead className={WIDE_ONLY}>기초금액</TableHead>
                 <TableHead className={WIDE_ONLY}>참여</TableHead>
                 <TableHead>낙찰 값</TableHead>
-                <TableHead className={WIDE_ONLY}>하한선</TableHead>
+                <TableHead className={FLOOR_ONLY}>하한선</TableHead>
                 <TableHead className={MEDIUM_ONLY}>하한선과 차이</TableHead>
                 <TableHead className={cn('text-left', FIRM_ONLY)}>낙찰 업체</TableHead>
                 {picked === null ? null : (
-                  <TableHead className='max-w-32'>
+                  <TableHead className={cn('w-28 max-w-28', MEDIUM_ONLY)}>
                     <span className='block truncate'>{picked.name}</span>
                   </TableHead>
                 )}

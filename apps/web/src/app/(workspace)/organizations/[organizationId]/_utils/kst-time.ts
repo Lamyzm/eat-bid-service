@@ -42,6 +42,12 @@ export function windowMilliseconds(
   return { from: start.epochMilliseconds, to: epochMilliseconds(asOf) };
 }
 
+/** KST 달(`2026-01`) 첫날 자정의 밀리초다. 장부 창의 시작을 그림 축의 왼쪽 끝으로 쓴다. */
+export function monthStartMilliseconds(month: string): number {
+  return Temporal.PlainYearMonth.from(month).toPlainDate({ day: 1 }).toZonedDateTime(KST)
+    .epochMilliseconds;
+}
+
 /** 축 눈금이 놓일 달 첫날들(KST)이다. 글은 `N월`, 1월이면 `YY년 1월`이다. */
 export function monthTicks(
   asOf: string,

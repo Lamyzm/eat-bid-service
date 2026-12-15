@@ -21,6 +21,7 @@ import {
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/decimal';
 import {
   kstMonthDayShort,
+  monthStartMilliseconds,
   monthTicks,
   windowMilliseconds,
   withinMonths
@@ -125,6 +126,8 @@ export function presentPast(input: {
   readonly auctions: readonly SchoolAuction[];
   readonly businesses: readonly SchoolBusiness[];
   readonly asOf: string;
+  /** 장부 창의 첫 KST 달이다. 1년 축이 이 달 첫날에서 시작해 장부가 센 공고와 축이 같은 창을 본다. */
+  readonly fromMonth: string;
 }): PastView {
   const names = new Map(input.businesses.map((business) => [business.businessId, business.name]));
   const rows = input.auctions.map((auction) => pastRow(auction, names, input.asOf));
@@ -132,7 +135,7 @@ export function presentPast(input: {
   return {
     rows,
     axis: {
-      from12m: year.from,
+      from12m: monthStartMilliseconds(input.fromMonth),
       from6m: windowMilliseconds(input.asOf, 6).from,
       to: year.to,
       ticks: monthTicks(input.asOf, 12)
