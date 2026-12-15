@@ -98,6 +98,7 @@ import type { CollectionMonitorReader } from "../../modules/operations/applicati
 import { DrizzleCollectionMonitorReader } from "../../modules/operations/infrastructure/drizzle/drizzle-collection-monitor-reader";
 import type { IntakeStatusReader } from "../../modules/operations/application/intake-status-reader";
 import { DrizzleIntakeStatusReader } from "../../modules/operations/infrastructure/drizzle/drizzle-intake-status-reader";
+import { DrizzleIntakeTodayReader } from "../../modules/operations/infrastructure/drizzle/drizzle-intake-today-reader";
 import type { ItemCellReader } from "../../modules/procurement/application/item-cell-reader";
 import type { AnalysisTimeSeriesReader } from "../../modules/procurement/application/analysis-time-series-reader";
 import type { CodeReader } from "../../modules/reference/application/code-reader";
@@ -150,6 +151,7 @@ import {
   VALUE_CHECK_SCORE_READER,
   COLLECTION_MONITOR_READER,
   INTAKE_STATUS_READER,
+  INTAKE_TODAY_READER,
   ITEM_CELL_READER,
   MY_FLOOR_BID_READER,
   ANALYSIS_TIME_SERIES_READER,
@@ -627,6 +629,12 @@ export class DatabaseModule {
         useFactory: (connection: ManagedDatabase): IntakeStatusReader =>
           overrides.intakeStatusReader ?? new DrizzleIntakeStatusReader(connection.database),
       },
+      {
+        // 오늘 수집도 원장·mart 읽기뿐이다. 활성 build 하나를 고정해 회차 띠와 줄을 읽는다(#927).
+        provide: INTAKE_TODAY_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase) => new DrizzleIntakeTodayReader(connection.database),
+      },
     ];
     return {
       global: true,
@@ -637,6 +645,7 @@ export class DatabaseModule {
         VALUE_CHECK_SCORE_READER,
         COLLECTION_MONITOR_READER,
         INTAKE_STATUS_READER,
+        INTAKE_TODAY_READER,
         OPERATOR_GRANT_READER,
         REGION_PREFERENCE_REPOSITORY,
         CONTACT_REPOSITORY,

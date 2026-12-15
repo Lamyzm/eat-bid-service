@@ -64,6 +64,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/firms/{supplierPartyId}/bids",
       // 화면 머리가 30초마다 읽는 수집 표지다. 계정과 무관한 사실이라 `me` 밖의 자기 resource다(ADR 0121).
       "/api/v1/intake/status",
+      // 오늘 수집이다(#927). 회차 띠·시도별 건수·회차 묶음 줄을 한 응답으로 싣는다.
+      "/api/v1/intake/today",
       // 결과 화면의 내 지역 다른 공고(#809)와 계정 단위 장부·바뀐 줄이다(#924). 사업장별 장부와 같은 줄 규칙을 업체 여럿에 편다.
       "/api/v1/me/area-awards",
       // 심화 분석 내 지역 목록과 지역 하나의 내 성적이다(#926). 계정 사업장으로 정해지는 개인 응답이다.
@@ -285,6 +287,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorWorkspaces",
         "listOrganizationAwardPoints",
         "listOrganizationBidders",
+        "listTodayIntake",
         "listValueCheckTargets",
         "previewNumberLink",
         "previewRegionCoverage",
