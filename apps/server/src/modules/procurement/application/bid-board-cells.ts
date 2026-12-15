@@ -27,18 +27,25 @@ export type BidBoardCellRecord =
   | { readonly kind: "not-receiving"; readonly reason: "area-unset" }
   | { readonly kind: "out-of-area" };
 
-export interface BidBoardBusinessCellRecord {
-  readonly registeredBusinessId: bigint;
-  /** 까닭을 붙일 때 업체를 다시 찾지 않게 칸과 함께 둔다. 업체로 이어지지 않은 번호는 null이다. */
+/**
+ * 업체 하나의 칸이다. 까닭을 붙일 때 업체를 다시 찾지 않게 칸과 함께 둔다. 업체로 이어지지 않은 번호는 null이다. 운영자 둘러보기는 등록
+ * 사업장 없이 업체 하나라 이 꼴만 쓴다(#963).
+ */
+export interface FirmCellRecord {
   readonly supplierPartyId: bigint | null;
   readonly cell: BidBoardCellRecord;
 }
 
+export interface BidBoardBusinessCellRecord extends FirmCellRecord {
+  readonly registeredBusinessId: bigint;
+}
+
 export interface BidBoardCellInput {
   readonly auction: OpenAuctionRecord;
-  readonly business: WorkspaceBusinessRecord;
+  /** 값은 업체만 보고 고른다 — 등록 id·등록 순서를 보면 같은 업체가 계정마다 다른 값을 받는다(#827). */
+  readonly business: Pick<WorkspaceBusinessRecord, "supplierPartyId">;
   /** 그 사업장의 넣을 지역이다. 등록과 지역 읽기 사이에 빠진 사업장이면 undefined이고 지역 모름과 같다. */
-  readonly area: BusinessAreaRecord | undefined;
+  readonly area: Pick<BusinessAreaRecord, "areas"> | undefined;
   readonly access: AuctionAmountAccess | null;
   readonly learned: LearnedPickDecision;
   readonly rule: BidPositionResult | null;
@@ -62,7 +69,7 @@ export function bidBoardCellFor(input: BidBoardCellInput): BidBoardCellRecord {
   return { kind: "value", value, nationalReason: value.method === "national-rule" ? fewBidsOf(business, input.learned) : null };
 }
 
-function outOfArea(auction: OpenAuctionRecord, area: BusinessAreaRecord): boolean {
+function outOfArea(auction: OpenAuctionRecord, area: Pick<BusinessAreaRecord, "areas">): boolean {
   const areas = auction.eligibilityAreas;
   if (areas === null || areas.length === 0) return false;
   return !areas.some((observed) => area.areas.some((own) => own.codeValueId === observed.codeValueId));
@@ -73,7 +80,7 @@ function outOfArea(auction: OpenAuctionRecord, area: BusinessAreaRecord): boolea
  * 맞춤이 직전 석 달 공고 수 문턱에 못 미쳤을 때 그 수를 낸다 — 학습 값(K2)도 같은 기억 창이라 문턱 아래면 둘 다 없다(#502). 다른 까닭으로
  * 물러섰으면 null이다.
  */
-function fewBidsOf(business: WorkspaceBusinessRecord, learned: LearnedPickDecision): BidBoardNationalReason | null {
+function fewBidsOf(business: Pick<WorkspaceBusinessRecord, "supplierPartyId">, learned: LearnedPickDecision): BidBoardNationalReason | null {
   if (business.supplierPartyId === null) return { kind: "few-bids", bidCount: 0 };
   if (learned.kind !== "on") return null;
   const fallback = learned.fallback;
@@ -83,7 +90,7 @@ function fewBidsOf(business: WorkspaceBusinessRecord, learned: LearnedPickDecisi
 
 /** 첫 품목을 물어야 하는 칸이다 — 전국 규칙 값이고 업체로 이어진 사업장만. 품목 이력 reader를 한 번만 부르려고 줄 전체에서 모은다. */
 export function firstItemTargets(
-  rows: readonly { readonly auctionAttemptId: bigint; readonly cells: readonly BidBoardBusinessCellRecord[] }[],
+  rows: readonly { readonly auctionAttemptId: bigint; readonly cells: readonly FirmCellRecord[] }[],
 ): { readonly supplierPartyIds: bigint[]; readonly auctionAttemptIds: bigint[] } {
   const suppliers = new Set<bigint>();
   const auctions = new Set<bigint>();
@@ -101,11 +108,11 @@ export function firstItemTargets(
  * 첫 품목이면 까닭을 그것으로 바꾼다. 기록이 적은 업체가 늘 넣던 품목이면 `넣은 기록 N건`, 새 품목이면 `이 품목 첫 공고`가 더 정확한 말이라
  * 첫 품목이 앞선다. 모르면(null) 앞의 까닭을 그대로 둔다.
  */
-export function withFirstItem(
-  entry: BidBoardBusinessCellRecord,
+export function withFirstItem<Entry extends FirmCellRecord>(
+  entry: Entry,
   auctionAttemptId: bigint,
   history: BidBoardItemHistory,
-): BidBoardBusinessCellRecord {
+): Entry {
   const { cell, supplierPartyId } = entry;
   if (cell.kind !== "value" || cell.value.method !== "national-rule" || supplierPartyId === null) return entry;
   if (isFirstItem(history, supplierPartyId, auctionAttemptId) !== true) return entry;
@@ -113,6 +120,6 @@ export function withFirstItem(
 }
 
 /** 장부에 남길 값 칸이다(보인 값만). 받지 않는 칸·지역 밖 칸은 값이 없어 빠진다. */
-export function shownValues(cells: readonly BidBoardBusinessCellRecord[]): BusinessValueRecord[] {
+export function shownValues(cells: readonly FirmCellRecord[]): BusinessValueRecord[] {
   return cells.flatMap((entry) => entry.cell.kind === "value" ? [entry.cell.value] : []);
 }

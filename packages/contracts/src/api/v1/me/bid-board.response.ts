@@ -199,6 +199,9 @@ export const bidBoardRowSchema = z.strictObject({
   businessValues: z.array(bidBoardBusinessValueSchema).max(maxRegisteredBusinesses).optional(),
   // `include=business-cells`로 요청할 때만 싣는다. 활성 등록 사업장마다 등록 순서로 한 칸이고, `businessId`로 좁히면 고른 사업장만이다.
   businessCells: z.array(bidBoardBusinessCellSchema).max(maxRegisteredBusinesses).optional(),
+  // 운영자 둘러보기에서 `include=firm-cell`로 요청할 때만 싣는다(#963). 그 업체가 고객 사업장으로 받는 칸과 같은 판정이다 — 둘러보기가
+  // 이번 달 맞춤(`market`)을 따로 옮겨 그리면 운영자가 고객이 받지 않은 값을 본다.
+  firmCell: bidBoardValueCellSchema.optional(),
 }).meta({ id: "BidBoardRow" });
 
 /**

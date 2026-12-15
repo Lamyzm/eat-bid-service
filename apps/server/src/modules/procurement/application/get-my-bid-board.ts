@@ -2,7 +2,7 @@
  * @module 책임: 요청자 워크스페이스의 관심 지역이나 등록 사업장의 지역(또는 운영자가 둘러보는 업체 하나가 넣은 지역)에서 앞으로 30일 안에 마감하는(사실상 열린)
  * 하한율 90·88 공고를 고르고, 공고마다 전국 공식·이번 달 맞춤 금액(두 장·한 장·예비)과 요청하면 아침 갱신·학습 맞춤 금액을 계산하는
  * 오늘 투찰 use case와 그 내부 record를 소유한다. 금액은 그 공고를 요청 워크스페이스의 시장 자리가 맡은 줄에만 싣는다(ADR 0071 결정 9).
- * 요청하면 사업장마다 값 칸 하나를 확장과 같은 판정(`businessValueFor`)으로 싣는다(#533). 조건(사업장·참가제한지역·품목·찾기·마감 칩)·사업장
+ * 요청하면 사업장마다(둘러보기면 그 업체 하나에, #963) 값 칸 하나를 확장과 같은 판정(`businessValueFor`)으로 싣는다(#533). 조건(사업장·참가제한지역·품목·찾기·마감 칩)·사업장
  * 소유 확인·바뀐 줄 다시 읽기·쪽 나눔을 같은 읽기에서 받는다(#919) — 값 칸이 화면 장부를 거치는 길은 이 읽기 하나다.
  */
 import { Temporal, type Clock } from "@eatbid/domain";
@@ -15,8 +15,8 @@ import { positionBids, type BidPositionResult } from "../domain/bid-position-rul
 import { KST_TIME_ZONE, kstMonthOf } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import { boardDisplayEntries, type BidDisplayEntry, type BidDisplayLedger } from "./bid-display-ledger";
-import type { BidBoardBusinessCellRecord } from "./bid-board-cells";
-import { businessCellRows } from "./bid-board-cell-rows";
+import type { BidBoardBusinessCellRecord, BidBoardCellRecord } from "./bid-board-cells";
+import { businessCellRows, firmCellRows } from "./bid-board-cell-rows";
 import type { BidBoardItemHistoryReader } from "./bid-board-item-history-reader";
 import { BidBoardBusinessNotOwned, resolveBidBoardScope, type BidBoardConditions } from "./bid-board-scope";
 import type { BusinessAreaReader, BusinessAreaRecord, BusinessAreaWindow } from "./business-area-reader";
@@ -27,7 +27,6 @@ import {
   type DecideLearnedPick,
   type LearnedPickCellRecord,
   type LearnedPickDecision,
-  type LearnedPickScope,
   type WorkspaceLearnedPick,
 } from "./decide-learned-pick";
 import {
@@ -76,6 +75,8 @@ export interface MyBidBoardRowRecord {
   readonly businessValues: readonly BusinessValueCellRecord[] | null;
   /** 사업장마다 넣을 공고 값 칸이다(`include=business-cells`). 요청하지 않았거나 둘러보기면 null이다. */
   readonly businessCells: readonly BidBoardBusinessCellRecord[] | null;
+  /** 둘러보는 업체 하나의 값 칸이다(`include=firm-cell`, #963). 고객 사업장 칸과 같은 판정이다. 둘러보기가 아니거나 요청하지 않았으면 null이다. */
+  readonly firmCell: BidBoardCellRecord | null;
 }
 
 export interface BusinessValueCellRecord {
@@ -137,6 +138,8 @@ export interface GetMyBidBoardInput {
   readonly page: { readonly cursor: bigint | null } | null;
   /** 사업장마다 넣을 공고 값 칸을 싣는다(`include=business-cells`). 사업장 지역 기준에서만 온다. */
   readonly includeBusinessCells: boolean;
+  /** 둘러보는 업체의 값 칸을 싣는다(`include=firm-cell`, #963). 둘러보기(`firm`)에서만 온다. */
+  readonly includeFirmCell: boolean;
 }
 
 type BoardAreas =
@@ -283,8 +286,23 @@ export class GetMyBidBoard {
       // 지역을 고른 창과 같은 달로 고른다. 따로 시계를 읽으면 달이 바뀌는 순간 값과 공고가 다른 창을 본다.
       this.decideMarketPick.decide({ supplierPartyId, month }),
     ]);
-    // 학습 맞춤도 스위치 대신 고른 업체 하나로 같은 값 읽기를 쓴다. 장부를 쓰지 않는 것은 위와 같은 이유다.
-    const learned = await this.learned(input, { kind: "firm", supplierPartyId }, asOf, listing.auctions);
+    // 학습 맞춤도 스위치 대신 고른 업체 하나로 같은 값 읽기를 쓴다. 장부를 쓰지 않는 것은 위와 같은 이유다. 업체 칸은 옛 학습 칸과 같은
+    // 결정을 쓴다 — 따로 읽으면 두 칸이 다른 스냅샷의 값 표를 본다.
+    const valued = input.includeLearnedPick || input.includeFirmCell
+      ? await this.decideLearnedPick.decide({ scope: { kind: "firm", supplierPartyId }, month, auctionAttemptIds: learnedTargets(listing.auctions) })
+      : null;
+    const learned = input.includeLearnedPick ? valued : null;
+    const rows = listing.auctions.map((auction) => rowOf(auction, decision, null, learned));
+    const firmCells = input.includeFirmCell && valued !== null
+      ? await firmCellRows({
+        rows,
+        supplierPartyId,
+        learned: valued,
+        areas: firm.market.areas.map((entry) => entry.area),
+        itemHistory: this.itemHistory,
+        asOf,
+      })
+      : null;
     return {
       state: "confirmed",
       asOf,
@@ -295,7 +313,7 @@ export class GetMyBidBoard {
       businessAreas: null,
       learned,
       amountAccessRequested: false,
-      rows: listing.auctions.map((auction) => rowOf(auction, decision, null, learned)),
+      rows: rows.map((row, index) => ({ ...row, firmCell: firmCells?.[index] ?? null })),
       truncated: listing.truncated,
       page: pageOf(input, listing, asOf),
     };
@@ -316,17 +334,6 @@ export class GetMyBidBoard {
     const preference = await this.regions.readPreference(workspaceId);
     if (preference.confirmedAt === null) return { kind: "unconfirmed" };
     return { kind: "areas", codeValueIds: preference.areas.map((area) => area.codeValueId), businessAreas: null, selectedBusinessIds: null };
-  }
-
-  /** 목록과 같은 기준 시각의 달로 물러설 맞춤을 고른다. */
-  private async learned(
-    input: GetMyBidBoardInput,
-    scope: LearnedPickScope,
-    asOf: Temporal.Instant,
-    auctions: readonly OpenAuctionRecord[],
-  ): Promise<LearnedPickDecision | null> {
-    if (!input.includeLearnedPick) return null;
-    return await this.decideLearnedPick.decide({ scope, month: kstMonthOf(asOf), auctionAttemptIds: learnedTargets(auctions) });
   }
 }
 
@@ -394,6 +401,7 @@ function rowOf(
   if (baseAmount === null) {
     return {
       auction, rule: null, market: null, morningHabit: null, learnedPick: null, amountAccess: null, businessValues: null, businessCells: null,
+      firmCell: null,
     };
   }
   const participation = auction.bidCount === null ? null : { bidCount: auction.bidCount, observedAt: auction.observedAt };
@@ -406,5 +414,5 @@ function rowOf(
     competitorCount: habitCompetitorCount({ floorRate, deadlineAt: auction.closesAt, participation }),
   });
   const learnedPick = learned === null ? null : learnedPickFor(learned, { auctionAttemptId: auction.auctionAttemptId, baseAmount, floorRate });
-  return { auction, rule, market, morningHabit, learnedPick, amountAccess: null, businessValues: null, businessCells: null };
+  return { auction, rule, market, morningHabit, learnedPick, amountAccess: null, businessValues: null, businessCells: null, firmCell: null };
 }
