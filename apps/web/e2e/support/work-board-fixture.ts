@@ -53,7 +53,9 @@ function longPool(rows: readonly BidBoardRowWire[]): readonly BidBoardRowWire[] 
   if (!(copies > 1)) return rows;
   return Array.from({ length: copies }, (_unused, copy) =>
     rows.map((row) =>
-      copy === 0 ? row : { ...row, auctionId: String(BigInt(row.auctionId) * 100n + BigInt(copy)) }
+      copy === 0
+        ? row
+        : { ...row, auctionId: String(BigInt(row.auctionId) * BigInt(100) + BigInt(copy)) }
     )
   ).flat();
 }
