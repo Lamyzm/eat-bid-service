@@ -25,8 +25,15 @@ describe("canonical OpenAPI 산출물", () => {
     expect(document.openapi).toBe("3.0.3");
     expect(Object.keys(document.paths).sort()).toEqual([
       // 조건 사전 조회다. 비교 지역·품목·기관 여닫이 셋이 같은 조건을 세 번 묻지 않도록 한 응답을 나눠 쓴다.
+      // 심화 분석 전국 탭이다(#926). 시도마다 도형 키와 시군구 지역 숫자를 한 응답으로 싣는다.
+      "/api/v1/analysis/areas",
       // 공고 상세 `이 지역 낙찰 점`이다(#931). 조건 칸마다 켜고 끈 건수를 같은 build에서 센다.
       "/api/v1/analysis/areas/{eligibilityAreaId}/award-points",
+      // 지역 상세의 공개 사실 넷이다(#926). 같은 기간·조건으로 요약·분포·학교·낙찰 업체를 따로 받는다.
+      "/api/v1/analysis/areas/{eligibilityAreaId}/distribution",
+      "/api/v1/analysis/areas/{eligibilityAreaId}/organizations",
+      "/api/v1/analysis/areas/{eligibilityAreaId}/summary",
+      "/api/v1/analysis/areas/{eligibilityAreaId}/winners",
       "/api/v1/analysis/condition-options",
       "/api/v1/analysis/distribution",
       // 하한선 자리(PDR-0009)다. 지역 목록을 고정 경로로 먼저 두어 같은 prefix의 조회와 겹치지 않게 한다.
@@ -55,6 +62,9 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/intake/status",
       // 결과 화면의 내 지역 다른 공고(#809)와 계정 단위 장부·바뀐 줄이다(#924). 사업장별 장부와 같은 줄 규칙을 업체 여럿에 편다.
       "/api/v1/me/area-awards",
+      // 심화 분석 내 지역 목록과 지역 하나의 내 성적이다(#926). 계정 사업장으로 정해지는 개인 응답이다.
+      "/api/v1/me/areas/overview",
+      "/api/v1/me/areas/{eligibilityAreaId}/record",
       "/api/v1/me/auction-ledger",
       "/api/v1/me/auction-ledger/arrivals",
       // 공고 상세 오른쪽 칸이다(#931). 열린 공고는 사업장별 값 칸, 개찰된 공고는 사업장별 결과다.
@@ -193,6 +203,8 @@ describe("canonical OpenAPI 산출물", () => {
         "findMyBidObservations",
         "findMyFloorBids",
         "findMyFloorRegion",
+        "getAreaDistribution",
+        "getAreaSummary",
         "getAuctionBidPosition",
         "getAuctionItemCells",
         "getAuctionRoster",
@@ -203,6 +215,8 @@ describe("canonical OpenAPI 산출물", () => {
         "getCurrentSession",
         "getExtensionCompatibility",
         "getIntakeStatus",
+        "getMyAreaRecord",
+        "getMyAreasOverview",
         "getMyAuctionBidValues",
         "getMyAuctionLedger",
         "getMyAuctionOutcome",
@@ -214,6 +228,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyOperatorContact",
         "getMyReadiness",
         "getMyRegionPreference",
+        "getNationalAreas",
         "getOperatorAccountPass",
         "getOperatorBusinessAreas",
         "getOperatorContactSetting",
@@ -230,6 +245,8 @@ describe("canonical OpenAPI 산출물", () => {
         "initializeCurrentAccount",
         "linkBusinessNumber",
         "listAreaAwardPoints",
+        "listAreaOrganizations",
+        "listAreaWinners",
         "listCodes",
         "listEligibilityAreas",
         "listMyAreaAwards",

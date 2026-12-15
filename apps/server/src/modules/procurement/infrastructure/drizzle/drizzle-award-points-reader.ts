@@ -76,7 +76,7 @@ function awardedRows(buildId: bigint, areaCodeValueId: bigint): SQL {
  * 기간의 날짜 경계와 그 날짜가 KST에서 시작·끝나는 시각이다. 술어는 시각으로 건다 — `opened_at`을 KST 날짜로 바꿔 비교하면 지역 색인
  * `(build_id, eligibility_area_code_value_id, opened_at desc)`의 범위 스캔이 깨진다(kst-day.ts와 같은 이유).
  */
-function boundsCte(buildId: bigint): SQL {
+export function boundsCte(buildId: bigint): SQL {
   return sql`
     dates as (
       select ((build.as_of at time zone 'Asia/Seoul')::date - interval '12 months')::date + 1 as from_12m,
@@ -94,7 +94,7 @@ function boundsCte(buildId: bigint): SQL {
     )`;
 }
 
-function inPeriod(period: AwardPointPeriod): SQL {
+export function inPeriod(period: AwardPointPeriod): SQL {
   const from = period === "12m" ? sql`bounds.from_12m_at` : sql`bounds.from_6m_at`;
   return sql`round_row.opened_at >= ${from} and round_row.opened_at < bounds.through_end_at`;
 }

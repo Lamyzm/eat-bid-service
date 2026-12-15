@@ -30,6 +30,9 @@ import { DrizzleAuctionReader } from "../../src/modules/procurement/infrastructu
 import { DrizzleAuctionRosterReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-auction-roster-reader";
 import { DrizzleBidReviewReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-bid-review-reader";
 import { DrizzleAreaAwardsReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-area-awards-reader";
+import { AREA_DISTRIBUTION_EDGES } from "../../src/modules/procurement/application/area-market-figure";
+import { DrizzleAreaMarketReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-area-market-reader";
+import { kstDate } from "../../src/modules/procurement/domain/kst-day";
 import {
   awardPointCountsQuery,
   awardPointsQuery,
@@ -237,6 +240,41 @@ export const planScenarios: readonly PlanScenario[] = [
       // 표본 DB에 활성 지역 mart build가 없어도 두 문장의 계획을 보게 build id를 직접 넘긴다.
       await database.execute(awardPointCountsQuery(1n, query));
       await database.execute(awardPointsQuery(1n, query));
+    },
+  },
+  {
+    reader: procurement("drizzle-area-market-reader.ts"),
+    name: "심화 분석 — 지역 요약·조건 칸·분포·표·전국·내 지역·내 성적",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleAreaMarketReader(database);
+      await reader.activeBuild();
+      // 표본 DB에 활성 지역 mart build가 없어도 문장마다 계획을 보게 build를 직접 만든다. 숫자는 보지 않는다.
+      const day = kstDate("2026-11-30");
+      const build = {
+        lineage: {
+          buildId: 1n, sourceReleaseId: "plan", calcVersion: "plan", computedAt: samples.anchor, coverage: null, regionScheme: null,
+        },
+        asOf: samples.anchor,
+        bounds: { "12m": { fromKst: day, throughKst: day }, "6m": { fromKst: day, throughKst: day } },
+      };
+      const [area] = (await reader.findAreas([samples.eligibilityAreaCodeValueId])).values();
+      if (area === undefined) return;
+      const scope = {
+        build,
+        area,
+        period: "12m",
+        conditions: { awardMethodId: null, floorRate: floorRateOf(samples), itemId: null, baseAmountBand: null },
+      } as const;
+      await reader.numbers(scope);
+      await reader.facetCounts(scope);
+      await reader.distribution(scope, AREA_DISTRIBUTION_EDGES);
+      await reader.organizations(scope, 5000);
+      await reader.winners(scope, 5000);
+      await reader.national(build, "12m", scope.conditions);
+      await reader.catalog(samples.anchor);
+      await reader.periodSummaries(build, "12m", [samples.eligibilityAreaCodeValueId]);
+      await reader.openCounts([samples.eligibilityAreaCodeValueId], samples.anchor);
+      await reader.partyBids(scope, [samples.supplierPartyId], 2000);
     },
   },
   {
