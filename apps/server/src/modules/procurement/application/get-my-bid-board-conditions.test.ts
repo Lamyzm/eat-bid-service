@@ -50,6 +50,7 @@ function byBusiness(
     rereadIds: options.rereadIds ?? null,
     page: options.page ?? null,
     includeBusinessCells: options.cells ?? false,
+    includeFirmCell: false,
   }));
 }
 

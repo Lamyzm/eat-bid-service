@@ -402,6 +402,24 @@ describe("학습 맞춤 HTTP 경계(배포 중 옛 web 보호)", () => {
     expect(reads).toEqual([]);
   });
 
+  test("운영자 둘러보기에 include=firm-cell을 주면 고객 사업장 칸과 같은 판정의 업체 칸을 싣는다 — 학습 값이 있으면 이번 달 맞춤 대신 학습 값이다(#963)", async () => {
+    await withServer({ grants: granted, firms, learnedPickReader: learnedReader() }, async (server) => {
+      const response = await request(server).get(`${path}?firm=1946&include=firm-cell&include=learned-pick`);
+      expect(response.status).toBe(200);
+      expect(myBidBoardV1ResponseSchema.safeParse(response.body).success).toBe(true);
+      const [row] = response.body.rows;
+      expect(row.firmCell).toEqual({
+        state: "value",
+        method: "learned",
+        position: row.learnedPick.firm.position,
+        nationalReason: null,
+      });
+      // 요청하지 않은 옛 web 응답에는 key가 없다.
+      const old = await request(server).get(`${path}?firm=1946`);
+      expect(old.body.rows[0]).not.toHaveProperty("firmCell");
+    });
+  });
+
   test("include 두 값을 함께 받고 어휘 밖 값은 400이다", async () => {
     await withServer({ grants: granted, firms, learnedPickReader: learnedReader() }, async (server) => {
       const both = await request(server).get(`${path}?firm=1946&include=morning-habit&include=learned-pick`);

@@ -170,6 +170,7 @@ export function openRowsCte(query: OpenAuctionQuery, extraCte: SQL = sql``): SQL
   const attemptIds = query.auctionAttemptIds === undefined || query.auctionAttemptIds === null
     ? null
     : bigintArrayLiteral(query.auctionAttemptIds);
+  const organizationId = query.organizationId === undefined || query.organizationId === null ? null : query.organizationId.toString(10);
   // 필터가 없어도 두 판정 열은 그대로 만든다. 목록이 행마다 `제한지역 미관측`을 말해야 하고, 열이
   // 조건부로 생기면 세 조회가 서로 다른 CTE 모양을 보게 된다.
   const eligibilityFilter: SQL = eligibility === null
@@ -234,6 +235,7 @@ export function openRowsCte(query: OpenAuctionQuery, extraCte: SQL = sql``): SQL
         and (not ${query.onlyWithoutBids}::boolean or open_scope.bid_count = 0)${eligibilityFilter}
         and (${floorRates}::text is null or open_scope.floor_rate is null or open_scope.floor_rate = any(${floorRates}::numeric[]))
         and (${attemptIds}::text is null or open_scope.auction_attempt_id = any(${attemptIds}::bigint[]))
+        and (${organizationId}::bigint is null or open_scope.organization_id = ${organizationId}::bigint)
     )${extraCte}
   `;
 }

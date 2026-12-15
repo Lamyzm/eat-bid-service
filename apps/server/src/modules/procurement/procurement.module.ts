@@ -46,6 +46,11 @@ import { AreaMarket } from "./application/area-market";
 import { MyAreaMarket } from "./application/area-market-mine";
 import type { AreaMarketReader } from "./application/area-market-reader";
 import { AwardPointsController } from "./presentation/http/award-points.controller";
+import { OrganizationDetailController } from "./presentation/http/organization-detail.controller";
+import { OrganizationRecordController } from "./presentation/http/organization-record.controller";
+import { GetOrganizationDetail, ListOrganizationAwardPoints } from "./application/organization-detail";
+import type { OrganizationDetailReader } from "./application/organization-detail-reader";
+import { GetMyOrganizationRecord } from "./application/organization-record";
 import { AuctionDetailController } from "./presentation/http/auction-detail.controller";
 import { ListAreaAwardPoints } from "./application/award-points";
 import type { AwardPointsReader } from "./application/award-points-reader";
@@ -129,6 +134,7 @@ import {
   AREA_AWARDS_READER,
   AREA_MARKET_READER,
   AWARD_POINTS_READER,
+  ORGANIZATION_DETAIL_READER,
   OWN_BID_READER,
   MARKET_ROUND_READER,
   MORNING_HABIT_READER,
@@ -480,6 +486,26 @@ const myAreaMarketProvider = {
   ) => new MyAreaMarket(snapshot, businesses, businessAreas, reader, clock),
 };
 
+// 학교 상세의 공개 사실 칸이다(#933). 머리·요약·자주 넣는 업체는 기관 장부와 같은 "지난 12달" 창, 지난 낙찰 점은 지역 점과 같은 규칙이다.
+const getOrganizationDetailProvider = {
+  provide: GetOrganizationDetail,
+  inject: [ORGANIZATION_DETAIL_READER, CLOCK],
+  useFactory: (reader: OrganizationDetailReader, clock: Clock) => new GetOrganizationDetail(reader, clock),
+};
+
+const listOrganizationAwardPointsProvider = {
+  provide: ListOrganizationAwardPoints,
+  inject: [AWARD_POINTS_READER],
+  useFactory: (reader: AwardPointsReader) => new ListOrganizationAwardPoints(reader),
+};
+
+// 학교 상세 내 성적은 기관 장부를 사업장마다 센다 — 같은 화면의 지난 공고 표와 같은 판정이다(#933).
+const getMyOrganizationRecordProvider = {
+  provide: GetMyOrganizationRecord,
+  inject: [GetAuctionLedger],
+  useFactory: (ledger: GetAuctionLedger) => new GetMyOrganizationRecord(ledger),
+};
+
 // 공고 상세 값 칸은 넣을 공고와 같은 칸 조립·같은 장부를 쓴다 — 두 화면이 같은 공고에 다른 값을 보이지 않게(#931).
 const getMyAuctionBidValuesProvider = {
   provide: GetMyAuctionBidValues,
@@ -594,6 +620,8 @@ const findMyBidObservationsProvider = {
     AwardPointsController,
     AreaMarketController,
     MyAreasController,
+    OrganizationDetailController,
+    OrganizationRecordController,
     AuctionDetailController,
     OperatorFirmLedgerController,
     AreaAnalysisController,
@@ -621,6 +649,9 @@ const findMyBidObservationsProvider = {
     listAreaAwardPointsProvider,
     areaMarketProvider,
     myAreaMarketProvider,
+    getOrganizationDetailProvider,
+    listOrganizationAwardPointsProvider,
+    getMyOrganizationRecordProvider,
     getMyAuctionBidValuesProvider,
     getMyAuctionOutcomeProvider,
     getOperatorFirmLedgerProvider,

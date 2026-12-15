@@ -1,13 +1,17 @@
 /**
- * @module 책임: 참가제한지역 낙찰 점 port를 활성 `eligibility_round` build 하나의 지역 색인 범위 SQL(점 한 번, 조건 칸 건수 한 번)로 구현한다.
+ * @module 책임: 지역·기관 낙찰 점 port를 활성 `eligibility_round` build 하나의 범위 SQL(점 한 번, 조건 칸 건수 한 번)로 구현한다.
  *
  * 계보를 먼저 읽고 그 build id를 두 문장에 그대로 넘긴다 — 두 문장이 각자 활성 build를 고르면 그 사이 활성화가 끼어 점과 건수가 다른 build를
  * 본다. 기간 경계는 dataplane 지역 요약(`eligibility_round_summary.py`)과 같은 식(build `as_of`의 KST 날짜에서 N달 빼고 하루 더함)이다.
+ *
+ * 기관 범위는 이 mart에 기관 색인이 없어 그 기관의 회차 번호를 회차 요약의 기관 색인으로 먼저 고르고, 이 mart는 PK(build, 회차)로만 짚는다 —
+ * build 하나를 통째로 훑지 않는다. 한 회차가 여러 지역에 열리면 지역마다 줄이라 점은 회차마다 하나로, 건수는 회차 수로 센다.
  */
 import { sql, type SQL } from "drizzle-orm";
 import { CODE_SCHEME_NAMES } from "@eatbid/contracts";
 
 import { instantOf, UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
+import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import type {
   AwardPointCounts,
   AwardPointPeriod,
@@ -16,11 +20,12 @@ import type {
   AwardPointsQuery,
   AwardPointsRead,
   AwardPointsReader,
+  AwardPointsScope,
 } from "../../application/award-points-reader";
 import { kstDate } from "../../domain/kst-day";
 import { percentagePointDifference } from "../../domain/percentage-point-difference";
 import type { AuctionReadDatabase } from "./drizzle-auction-reader";
-import { readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
+import { activeMartBuildId, ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
 import { bidRateValue, bigintValue, moneyValue } from "./postgres-row-values";
 
 export const ELIGIBILITY_ROUND = "eligibility_round";
@@ -62,12 +67,22 @@ function baseAmountPredicate(query: AwardPointsQuery, applied: boolean): SQL {
   return sql`round_row.base_amount between ${min.amount}::numeric and ${max.amount}::numeric`;
 }
 
-/** 지역 하나·build 하나의 낙찰 회차를 잇는 join 꼴이다. mart 줄이 이미 12달까지만이라 기간 아래 끝은 고른 기간 경계로만 자른다. */
-function awardedRows(buildId: bigint, areaCodeValueId: bigint): SQL {
+/**
+ * 범위 안의 회차를 build 안에서 짚는 술어다. 기관은 미리 고른 회차 번호(`organizationAttempts`)를 PK로 짚고 기관 열로 한 번 더 닫는다 —
+ * 회차 요약 build가 다른 시각의 것이어도 남의 기관 회차가 섞이지 않는다.
+ */
+function scopePredicate(scope: AwardPointsScope, organizationAttempts: readonly bigint[]): SQL {
+  if (scope.kind === "area") return sql`round_row.eligibility_area_code_value_id = ${scope.areaCodeValueId}`;
+  return sql`round_row.auction_attempt_id = any(${bigintArrayLiteral(organizationAttempts)}::bigint[])
+       and round_row.organization_id = ${scope.organizationId}`;
+}
+
+/** 범위 하나·build 하나의 낙찰 회차를 잇는 join 꼴이다. mart 줄이 이미 12달까지만이라 기간 아래 끝은 고른 기간 경계로만 자른다. */
+function awardedRows(buildId: bigint, scope: AwardPointsScope, organizationAttempts: readonly bigint[]): SQL {
   return sql`
     mart.eligibility_round round_row
       on round_row.build_id = ${buildId}
-       and round_row.eligibility_area_code_value_id = ${areaCodeValueId}
+       and ${scopePredicate(scope, organizationAttempts)}
        and round_row.result = 'awarded'
        and round_row.above_floor_pp is not null`;
 }
@@ -99,7 +114,7 @@ export function inPeriod(period: AwardPointPeriod): SQL {
   return sql`round_row.opened_at >= ${from} and round_row.opened_at < bounds.through_end_at`;
 }
 
-export function awardPointCountsQuery(buildId: bigint, query: AwardPointsQuery): SQL {
+export function awardPointCountsQuery(buildId: bigint, query: AwardPointsQuery, organizationAttempts: readonly bigint[] = []): SQL {
   const floorNow = floorRatePredicate(query, query.floorRate?.applied ?? false);
   const baseNow = baseAmountPredicate(query, query.baseAmount?.applied ?? false);
   const floorFlipped = floorRatePredicate(query, !(query.floorRate?.applied ?? true));
@@ -110,26 +125,28 @@ export function awardPointCountsQuery(buildId: bigint, query: AwardPointsQuery):
     select to_char(bounds.from_12m, 'YYYY-MM-DD') as from_12m,
            to_char(bounds.from_6m, 'YYYY-MM-DD') as from_6m,
            to_char(bounds.through, 'YYYY-MM-DD') as through,
-           count(round_row.auction_attempt_id) filter (where ${inPeriod("12m")} and ${floorNow} and ${baseNow}) as count_12m,
-           count(round_row.auction_attempt_id) filter (where ${inPeriod("6m")} and ${floorNow} and ${baseNow}) as count_6m,
-           count(round_row.auction_attempt_id) filter (where ${chosen} and ${floorFlipped} and ${baseNow}) as floor_rate_toggled,
-           count(round_row.auction_attempt_id) filter (where ${chosen} and ${floorNow} and ${baseFlipped}) as base_amount_toggled
+           count(distinct round_row.auction_attempt_id) filter (where ${inPeriod("12m")} and ${floorNow} and ${baseNow}) as count_12m,
+           count(distinct round_row.auction_attempt_id) filter (where ${inPeriod("6m")} and ${floorNow} and ${baseNow}) as count_6m,
+           count(distinct round_row.auction_attempt_id) filter (where ${chosen} and ${floorFlipped} and ${baseNow}) as floor_rate_toggled,
+           count(distinct round_row.auction_attempt_id) filter (where ${chosen} and ${floorNow} and ${baseFlipped}) as base_amount_toggled
       from bounds
-      left join ${awardedRows(buildId, query.areaCodeValueId)}
+      left join ${awardedRows(buildId, query.scope, organizationAttempts)}
        and ${inPeriod("12m")}
      group by bounds.from_12m, bounds.from_6m, bounds.through`;
 }
 
-export function awardPointsQuery(buildId: bigint, query: AwardPointsQuery): SQL {
+export function awardPointsQuery(buildId: bigint, query: AwardPointsQuery, organizationAttempts: readonly bigint[] = []): SQL {
+  // 한 회차의 지역 줄들은 이 열들이 모두 같다. `distinct on`으로 회차마다 한 점만 남긴다(지역 범위에서는 이미 하나다).
   return sql`
     with ${boundsCte(buildId)}
-    select round_row.auction_attempt_id, round_row.organization_id,
+    select distinct on (round_row.opened_at, round_row.auction_attempt_id)
+           round_row.auction_attempt_id, round_row.organization_id,
            to_char(round_row.opened_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as opened_at,
            round_row.above_floor_pp::text as above_floor_pp,
            round_row.base_amount::text as base_amount, round_row.currency,
            round_row.floor_rate::text as floor_rate
       from bounds
-      join ${awardedRows(buildId, query.areaCodeValueId)}
+      join ${awardedRows(buildId, query.scope, organizationAttempts)}
        and ${inPeriod(query.period)}
        and ${floorRatePredicate(query, query.floorRate?.applied ?? false)}
        and ${baseAmountPredicate(query, query.baseAmount?.applied ?? false)}
@@ -155,20 +172,16 @@ export class DrizzleAwardPointsReader implements AwardPointsReader {
   constructor(private readonly database: AuctionReadDatabase) {}
 
   async read(query: AwardPointsQuery): Promise<AwardPointsRead> {
-    const [area] = await rowsOf<{ found: boolean }>(this.database, sql`
-      select exists (
-        select 1 from core.code_value value
-          join core.code_scheme scheme on scheme.code_scheme_id = value.code_scheme_id
-         where value.code_value_id = ${query.areaCodeValueId}
-           and scheme.namespace = ${CODE_SCHEME_NAMES.eligibilityArea}
-      ) as found`);
-    if (area?.found !== true) return { kind: "area-not-found" };
+    if (!await this.scopeExists(query.scope)) return { kind: "scope-not-found" };
     const lineage = await readActiveMartBuildLineage(this.database, ELIGIBILITY_ROUND);
     if (lineage === null) return { kind: "no-build" };
-    const [summary] = await rowsOf<BoundsRow>(this.database, awardPointCountsQuery(lineage.buildId, query));
+    const attempts = query.scope.kind === "organization"
+      ? await this.organizationAttempts(lineage.buildId, query.scope.organizationId)
+      : [];
+    const [summary] = await rowsOf<BoundsRow>(this.database, awardPointCountsQuery(lineage.buildId, query, attempts));
     // 활성 build 행이 계보 읽기 뒤에 사라졌다(회수). 다른 build의 점을 섞지 않고 아직 없는 상태로 낸다.
     if (summary === undefined) return { kind: "no-build" };
-    const points = await rowsOf<PointRow>(this.database, awardPointsQuery(lineage.buildId, query));
+    const points = await rowsOf<PointRow>(this.database, awardPointsQuery(lineage.buildId, query, attempts));
     const bounds = (from: string): AwardPointPeriodBounds => ({ fromKst: kstDate(from), throughKst: kstDate(summary.through) });
     const counts: AwardPointCounts = {
       periods: { "12m": count(summary.count_12m), "6m": count(summary.count_6m) },
@@ -176,5 +189,32 @@ export class DrizzleAwardPointsReader implements AwardPointsReader {
       baseAmountToggled: query.baseAmount === null ? null : count(summary.base_amount_toggled),
     };
     return { kind: "read", lineage, bounds: { "12m": bounds(summary.from_12m), "6m": bounds(summary.from_6m) }, points: points.map(pointOf), counts };
+  }
+
+  private async scopeExists(scope: AwardPointsScope): Promise<boolean> {
+    const [row] = await rowsOf<{ found: boolean }>(this.database, scope.kind === "area"
+      ? sql`
+        select exists (
+          select 1 from core.code_value value
+            join core.code_scheme scheme on scheme.code_scheme_id = value.code_scheme_id
+           where value.code_value_id = ${scope.areaCodeValueId}
+             and scheme.namespace = ${CODE_SCHEME_NAMES.eligibilityArea}
+        ) as found`
+      : sql`select exists (select 1 from core.organization where organization_id = ${scope.organizationId}) as found`);
+    return row?.found === true;
+  }
+
+  /**
+   * 기관의 회차 번호다. 회차 요약 활성 build의 기관 색인으로 고르고, 이 mart 줄이 12달까지만이라 이 build 기준 시각에서 13달 전보다 앞선 회차는
+   * 묻지 않는다(경계 하루 차이를 넉넉히 덮는 여유). 회차 요약이 아직 없으면 빈 목록이고 점도 없다.
+   */
+  private async organizationAttempts(buildId: bigint, organizationId: bigint): Promise<readonly bigint[]> {
+    const rows = await rowsOf<{ auction_attempt_id: string | bigint }>(this.database, sql`
+      select candidate.auction_attempt_id
+        from mart.org_round_summary candidate
+       where candidate.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
+         and candidate.organization_id = ${organizationId}
+         and candidate.opened_at >= (select build.as_of from mart.build build where build.build_id = ${buildId}) - interval '13 months'`);
+    return rows.map((row) => bigintValue(row.auction_attempt_id));
   }
 }
