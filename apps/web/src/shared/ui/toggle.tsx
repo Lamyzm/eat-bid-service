@@ -12,10 +12,10 @@ const toggleVariants = cva(
       variant: {
         default: 'bg-transparent',
         outline: 'border border-input bg-transparent hover:bg-muted',
-        // 그림 범례 토글: 글 13 `ink-2`, 바탕 없음. 꺼지면 취소선과 `ink-3` — 색 점만으로 켜짐을 말하지 않는다.
+        // 그림 범례 토글: 글 13 `ink-2`, 바탕 없음. 꺼지면 흐린 `ink-3` 글만 — 취소선은 "없음"으로 읽혀 쓰지 않는다(사장님 2026-12-15). 켜짐은 aria-pressed가 말한다.
         // 눌림 면(aria-pressed:bg-muted)을 지운다 — 범례는 켜진 것이 기본이라 면을 칠하면 모든 범례가 눌린 단추로 보인다.
         legend:
-          'h-auto min-w-0 gap-1.5 rounded-focus bg-transparent px-0 text-table font-normal text-ink-2 hover:bg-transparent hover:text-ink-1 aria-pressed:bg-transparent data-[state=on]:bg-transparent not-aria-pressed:text-ink-3 not-aria-pressed:line-through'
+          'h-auto min-w-0 gap-1.5 rounded-focus bg-transparent px-0 text-table font-normal text-ink-2 hover:bg-transparent hover:text-ink-1 aria-pressed:bg-transparent data-[state=on]:bg-transparent not-aria-pressed:text-ink-3'
       },
       size: {
         default:
