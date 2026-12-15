@@ -8,7 +8,6 @@
  */
 import { sql, type SQL } from "drizzle-orm";
 
-import { latestRevisionOrder } from "../../../../platform/database/latest-revision-order";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
 import { AREA_BASE_AMOUNT_BANDS } from "../../application/area-market-figure";
@@ -225,28 +224,36 @@ export function areaPartyBidsQuery(scope: AreaScope, supplierPartyIds: readonly 
   return sql`
     with ${areaRowsCte(scope)},
     chosen as (select round_row.* from ${chosenRows(scope)}),
-    latest as (
-      select distinct on (revision.auction_attempt_id)
-             revision.auction_attempt_id, revision.auction_revision_id, revision.planned_amount, revision.base_amount, revision.floor_rate
-        from core.auction_revision revision
-       where revision.auction_attempt_id in (select chosen.auction_attempt_id from chosen)
-       order by revision.auction_attempt_id, ${latestRevisionOrder("revision")}
+    -- 내 업체 투찰을 (업체, 개찰 시각) 색인으로 먼저 고른다. 지역 회차 전부의 개정본을 읽으면 큰 지역(서울/전체 1만 8천 회차)에서
+    -- 개정본 18만 줄을 디스크에서 정렬했다(2026-12-16 운영 build 5284 EXPLAIN). 최신 개정본은 줄마다 "더 새 개정본이 없음"으로
+    -- 가린다 — 공고별 최신을 따로 모아 다시 잇던 꼴은 행 추정이 틀려 공고 수 × 투찰 수 반복이 됐다.
+    own as (
+      select submission.supplier_party_id, submission.rank, submission.bid_submission_id,
+             chosen.auction_attempt_id, chosen.opened_at, chosen.winner_supplier_party_id,
+             case when chosen.above_floor_pp is not null and revision.base_amount > 0
+                  then round(submission.bid_rate * revision.planned_amount / revision.base_amount, 4)
+                       - round(revision.floor_rate * revision.planned_amount / revision.base_amount, 4)
+             end as above_floor_pp
+        from bounds
+        join core.bid_submission submission
+          on submission.supplier_party_id = any(${bigintArrayLiteral(supplierPartyIds)}::bigint[])
+         and submission.opened_at >= bounds.from_12m_at
+         and submission.opened_at < bounds.through_end_at
+        join chosen
+          on chosen.auction_attempt_id = submission.auction_attempt_id
+         and chosen.opened_at = submission.opened_at
+        join core.auction_revision revision on revision.auction_revision_id = submission.auction_revision_id
+       where not exists (
+         select 1 from core.auction_revision newer
+          where newer.auction_attempt_id = revision.auction_attempt_id
+            and (newer.observation_id, newer.auction_revision_id) > (revision.observation_id, revision.auction_revision_id))
     ),
     mine as (
-      select distinct on (submission.supplier_party_id, chosen.auction_attempt_id)
-             submission.supplier_party_id, chosen.auction_attempt_id, chosen.opened_at,
-             case when chosen.above_floor_pp is not null and latest.base_amount > 0
-                  then round(submission.bid_rate * latest.planned_amount / latest.base_amount, 4)
-                       - round(latest.floor_rate * latest.planned_amount / latest.base_amount, 4)
-             end as above_floor_pp,
-             chosen.winner_supplier_party_id = submission.supplier_party_id as won
-        from chosen
-        join latest on latest.auction_attempt_id = chosen.auction_attempt_id
-        join core.bid_submission submission
-          on submission.auction_revision_id = latest.auction_revision_id
-         and submission.opened_at = chosen.opened_at
-         and submission.supplier_party_id = any(${bigintArrayLiteral(supplierPartyIds)}::bigint[])
-       order by submission.supplier_party_id, chosen.auction_attempt_id, submission.rank asc nulls last, submission.bid_submission_id
+      select distinct on (own.supplier_party_id, own.auction_attempt_id)
+             own.supplier_party_id, own.auction_attempt_id, own.opened_at, own.above_floor_pp,
+             own.winner_supplier_party_id = own.supplier_party_id as won
+        from own
+       order by own.supplier_party_id, own.auction_attempt_id, own.rank asc nulls last, own.bid_submission_id
     )
     select mine.supplier_party_id::text, mine.auction_attempt_id::text,
            to_char(mine.opened_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as opened_at,
