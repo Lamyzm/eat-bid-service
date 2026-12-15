@@ -10,6 +10,11 @@ import { privateServerRequest } from '../_transport/private-server-request.serve
 import { isAnalysisCohortNotFoundError } from './analysis-resource-error';
 import { findAnalysisDistributionWith } from './find-analysis-distribution';
 import {
+  listAreaAwardPointsWith,
+  type AreaAwardPointsInput,
+  type AreaAwardPointsRead
+} from './list-area-award-points';
+import {
   findAnalysisTimeSeriesWith,
   type AnalysisTimeSeriesQueryInput
 } from './find-analysis-time-series';
@@ -67,3 +72,16 @@ export async function findAnalysisDistributionFromServer(
     throw error;
   }
 }
+
+/**
+ * 지역 하나의 지난 낙찰 점이다(공고 상세 지난 낙찰 판). 세션 게이트 뒤라 `use cache`를 쓰지 않는다. 없는 지역은 결과 값이고 그 밖의 실패는
+ * 던져 화면이 그 판에서만 다룬다.
+ */
+export async function listAreaAwardPointsFromServer(
+  input: Omit<AreaAwardPointsInput, 'signal'>
+): Promise<AreaAwardPointsRead> {
+  return await listAreaAwardPointsWith(privateServerRequest, input);
+}
+
+export type { AreaAwardPointsInput, AreaAwardPointsRead };
+export { awardPointsQueryKeys } from './award-points-queries';

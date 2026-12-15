@@ -29,6 +29,7 @@ import {
 import { createAccountQueries } from './queries';
 import { putMyContactPhoneWith } from './contact';
 import { createWorkBoardQueries } from './work-board-queries';
+import { createMyAuctionQueries } from './my-auction-queries';
 
 export type { AccountLabel, CurrentSessionV1Response } from '@eatbid/contracts/api/v1/session';
 export type {
@@ -50,6 +51,7 @@ export type {
 export type { MyBidBoardInput, MyBidBoardRead } from './get-my-bid-board';
 export type { WorkBoardConditions, WorkBoardRead, WorkFacetsRead } from './work-board';
 export type { MyBidObservationsInput } from './find-my-bid-observations';
+export type { MyAuctionOutcomeRead } from './my-auction';
 export type {
   FilterCombinationCountsInput,
   SaveFilterCombinationInput
@@ -141,6 +143,9 @@ export const accountQueries = createAccountQueries(browserRequest);
 
 /** 넣을 공고 세 읽기다. 조건을 바꿀 때·바뀐 줄을 받을 때 브라우저가 부른다. */
 export const workBoardQueries = createWorkBoardQueries(browserRequest);
+
+/** 공고 상세의 내 결과다. 명단 대기인 동안 브라우저가 다시 읽어 명단이 들어온 순간을 안다. */
+export const myAuctionQueries = createMyAuctionQueries(browserRequest);
 
 /**
  * 조합 저장과 삭제다. 상한 초과와 이름 중복은 409로 오며 화면이 둘을 다른 문구로 안내한다 — 둘 다
