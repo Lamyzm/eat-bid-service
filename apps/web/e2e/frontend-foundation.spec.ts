@@ -132,7 +132,7 @@ test('위 머리는 메뉴 넷과 계정 자리를 두고 옛 메뉴는 없다(#
 test('메뉴의 지금 화면 표시는 aria-current="page"로 달리고 바탕색이 바뀐다(#305)', async ({
   page
 }) => {
-  await page.goto('/today');
+  await page.goto('/results');
   const menu = page.getByRole('navigation', { name: '주 메뉴' });
   const current = menu.getByRole('link', { name: '결과' });
   await expect(current).toHaveAttribute('aria-current', 'page');
