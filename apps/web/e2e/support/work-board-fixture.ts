@@ -25,6 +25,7 @@ import {
   WORK_ROW_AREAS,
   workBoardResponse
 } from '../../src/app/(workspace)/work/__fixtures__/work-board';
+import { OWNER_SESSION_COOKIE_PREFIX, SESSION_COOKIE_NAME } from './session-fixture';
 
 export const WORK_BUILD_ID = WORK_FACETS.openAuctionBuildId;
 
@@ -60,7 +61,23 @@ function longPool(rows: readonly BidBoardRowWire[]): readonly BidBoardRowWire[] 
   ).flat();
 }
 
-function board(search: URLSearchParams): Response {
+/**
+ * 심화 분석 지역 판(#928)은 사업장 1곳·3곳 계정으로도 지역의 열린 공고를 읽는다. 표본의 값 칸은 사업장 10곳 계정(101~110) 것이라, 다른
+ * 계정이 지역을 걸어 읽으면 칸의 사업장 id를 그 계정의 사업장(20부터)으로 앞에서부터 바꿔 끼운다. 넣을 공고(사업장 10곳)와 지역을 걸지
+ * 않은 읽기는 그대로다.
+ */
+function accountCells(row: BidBoardRowWire, request: Request): BidBoardRowWire['businessCells'] {
+  const owner = new RegExp(`${SESSION_COOKIE_NAME}=${OWNER_SESSION_COOKIE_PREFIX}(\\d+)`).exec(
+    request.headers.get('cookie') ?? ''
+  );
+  const count = owner === null ? 10 : Number(owner[1]);
+  if (count >= 10 || row.businessCells === undefined) return row.businessCells;
+  return row.businessCells
+    .slice(0, Math.min(count, 5))
+    .map((entry, index) => ({ ...entry, registeredBusinessId: String(20 + index) }));
+}
+
+function board(search: URLSearchParams, request: Request): Response {
   const ids = search.getAll('ids');
   const pool =
     ids.length > 0
@@ -68,6 +85,9 @@ function board(search: URLSearchParams): Response {
       : longPool(WORK_ROWS);
   const cells = search.getAll('include').includes('business-cells');
   const rows = pool
+    .map((row) =>
+      search.has('eligibilityAreaId') ? { ...row, businessCells: accountCells(row, request) } : row
+    )
     .filter((row) => keeps(row, search))
     .map(({ businessCells, ...row }) => (cells ? { ...row, businessCells } : row));
   return Response.json(myBidBoardV1ResponseSchema.parse(workBoardResponse(rows)));
@@ -104,6 +124,6 @@ export function workBoardFixtureResponse(request: Request): Response | undefined
     searchParams.get('areaBasis') === 'business' &&
     !searchParams.has('firm')
   )
-    return board(searchParams);
+    return board(searchParams, request);
   return undefined;
 }

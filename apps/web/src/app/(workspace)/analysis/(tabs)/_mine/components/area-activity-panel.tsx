@@ -55,9 +55,10 @@ function RecordTable({ pane }: { readonly pane: AreaPaneView }) {
     );
   if (pane.record.kind === 'empty') return <p className={NOTE}>이 기간에 넣은 공고가 없어요</p>;
   return (
-    // 좁은 창에서는 표만 가로로 밀어 본다 — 화면 전체가 옆으로 넘치지 않게.
+    // 좁은 창에서는 표만 가로로 밀어 본다 — 화면 전체가 옆으로 넘치지 않게. 표는 내용 폭에서 멈춘다 — 사업장이 한 곳이면 이름과
+    // 숫자 사이가 판 폭만큼 벌어져 한 줄로 읽히지 않는다.
     <div className='-mx-3 overflow-x-auto'>
-      <Table density='kit'>
+      <Table density='kit' className='w-auto'>
         <caption className='sr-only'>이 지역에 넣은 사업장마다 넣은 공고·낙찰·하한 위·하한미달 수와 마지막으로 넣은 공고의 개찰일</caption>
         <TableHeader>
           <TableRow>

@@ -201,10 +201,11 @@ function openOf(input: Input): AreaPaneView['open'] {
   );
   const shown = rows.slice(0, OPEN_SHOWN).map((row, index, list) => {
     const cells = (row.businessCells ?? [])
-      .filter((cell) => cell.cell.state !== 'out-of-area')
+      // 지역 밖 칸은 이 공고에 넣지 못하는 사업장이라 줄에서 접고, 계정 사업장 목록에 없는 칸(읽는 사이에 지운 사업장)은 이름을 말할 수 없어 뺀다.
+      .filter((cell) => cell.cell.state !== 'out-of-area' && names.has(cell.registeredBusinessId))
       .filter((cell) => input.businessId === null || cell.registeredBusinessId === input.businessId)
       .map((cell) => ({
-        name: names.get(cell.registeredBusinessId) ?? '사업장',
+        name: names.get(cell.registeredBusinessId) ?? '',
         receives: cell.cell.state !== 'not-receiving',
         view: presentBidValue(cell.cell)
       }));
