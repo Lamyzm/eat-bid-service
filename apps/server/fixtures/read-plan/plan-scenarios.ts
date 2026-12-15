@@ -70,6 +70,7 @@ import { boardQuery, BOARD_FLOOR_RATES, dueClosesBefore } from "../../src/module
 import { DrizzleOwnBidReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-own-bid-reader";
 import { DrizzleCollectionMonitorReader } from "../../src/modules/operations/infrastructure/drizzle/drizzle-collection-monitor-reader";
 import { DrizzleIntakeStatusReader } from "../../src/modules/operations/infrastructure/drizzle/drizzle-intake-status-reader";
+import { DrizzleIntakeTodayReader } from "../../src/modules/operations/infrastructure/drizzle/drizzle-intake-today-reader";
 import { DrizzleCodeReader } from "../../src/modules/reference/infrastructure/drizzle/drizzle-code-reader";
 import type { PlanSamples } from "./plan-samples";
 
@@ -678,5 +679,21 @@ export const planScenarios: readonly PlanScenario[] = [
     reader: "apps/server/src/modules/operations/infrastructure/drizzle/drizzle-intake-status-reader.ts",
     name: "수집 표지(갈래별 마지막 발행·도는 회차·활성 build)",
     run: ({ database, samples }) => new DrizzleIntakeStatusReader(database).read(samples.anchor),
+  },
+  {
+    reader: "apps/server/src/modules/operations/infrastructure/drizzle/drizzle-intake-today-reader.ts",
+    name: "오늘 수집(회차 띠·시도별 건수·회차 묶음 쪽, 두 갈래)",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleIntakeTodayReader(database);
+      // 표본 DB에 활성 build가 없어도 문장의 계획을 보게 build id를 직접 넘긴다. 하루는 기준 시각 앞 24시간이다.
+      const window = { from: samples.anchor.subtract({ hours: 24 }), until: samples.anchor, asOf: samples.anchor };
+      for (const kind of ["notices", "results"] as const) {
+        const lineage = await reader.activeBuild(kind);
+        const scope = { kind, buildId: lineage?.buildId ?? 1n, window };
+        await reader.overview(scope);
+        await reader.page(scope, { sidoId: null, runId: null, cursor: null, perRun: 3, limit: 20 });
+        await reader.page(scope, { sidoId: null, runId: "00000000-0000-4000-8000-000000000001", cursor: 1n, perRun: 3, limit: 20 });
+      }
+    },
   },
 ];

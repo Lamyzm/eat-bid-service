@@ -5,6 +5,7 @@ import { codeSchemeV1OperationRegistry } from "./v1/code-schemes/operations";
 import { eligibilityAreaV1OperationRegistry } from "./v1/eligibility-areas/operations";
 import { extensionV1OperationRegistry } from "./v1/extension/compatibility.operations";
 import { intakeV1OperationRegistry } from "./v1/intake/status.operations";
+import { intakeTodayV1OperationRegistry } from "./v1/intake/today.operations";
 import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
 import { auctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger.operations";
 import { myAuctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger-mine.operations";
@@ -64,6 +65,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...extensionV1OperationRegistry,
   // 수집 표지다. 계정과 무관한 공개 사실이라 `me`가 아니라 자기 resource에 산다(ADR 0121 결정 4).
   ...intakeV1OperationRegistry,
+  // 오늘 수집이다(#927). 같은 `intake` resource의 공개 수집 사실이라 로그인만 묻는다.
+  ...intakeTodayV1OperationRegistry,
   ...meV1OperationRegistry,
   // 같은 `me` resource라 개인 응답 헤더 prefix는 계정 registry가 이미 만든다. 관심 지역도 개인 상태이며
   // 공개 registry에 함께 있어야 OpenAPI와 경계 검사가 이 두 operation을 본다.

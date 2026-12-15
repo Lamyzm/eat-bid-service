@@ -90,7 +90,10 @@ mart.eligibility_area_period_summary           -- 같은 build, 조건 없는 �
 - **`listTodayIntake`** · `GET /v1/intake/today?kind=notices|results&sido=&cursor=` → `{ day, runs: [{ runId, startedAt, endedAt, count }], bySido, rows, nextCursor, meta }`.
   줄은 회차 묶음 순(최근 회차 먼저). 20줄 + `더 보기`(400은 페이지 하나만 스크롤, L3). 계정 무관 공개 사실.
 - 원천: 새 공고 = 열린 공고 snapshot의 `first_visible_at`이 오늘인 줄, 결과 = 회차 요약의 `result_visible_at`이 오늘인 줄(§2.3 — API 역할은
-  `ingest.attempt_first_seen`을 못 읽는다). 줄을 회차에 붙이는 것은 그 시각을 담은 run 구간으로. **회차는 `ingest.run` 실제 기록만**(L3 결정).
+  `ingest.attempt_first_seen`을 못 읽는다). 줄을 회차에 붙이는 것은 **받은 시각(build 활성화) 직전에 끝난 그 갈래의 발행 회차**로(A2 #927 —
+  build는 회차 끝 약 10초 뒤에 서서 "시각을 담은 run 구간"에는 걸리지 않는다. 발행 연결 `mart.build.publication_id → ingest.publication.run_id`와
+  운영 30일 1,222 build 중 1,217이 같았고, 그 연결은 API 역할 GRANT가 필요해 쓰지 않았다). **회차는 `ingest.run` 실제 기록만**(L3 결정)이고
+  07:00 정리 회차(`daily-reconcile`)도 회차로 싣되 `kind: reconcile`로 가른다. 줄마다 `runRowCount`(시도 거름 안 `이 회차 N건`)를 싣는다.
   화면에 보이는 줄은 활성 build에 들어온 것만(§2.3 — run만 끝나고 build 전이면 회차 띠에는 보이고 줄은 아직 없음).
 - 즉시 반영: `live-intake`를 쓰되 회차가 끝날 때 한 번에 들어오고, 목록을 내렸거나 초점이 있으면 `새 N건 · 맨 위로` 뒤에서 기다린다. 마지막 회차 줄은 10분 표시.
 - 성수기(11-18 08시 800건/24묶음): 회차마다 3줄 + `이 회차 N건`이라 화면 줄 수는 회차 수에 묶인다. 서버는 회차별 상위 3줄 + 건수만 기본으로 보내고
