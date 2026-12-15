@@ -2,9 +2,15 @@
  * @module 책임: 넣을 공고 한 장(getMyBidBoard) 하나만 재현하는 브라우저 검증 전용 fixture 응답기다. 제품 코드는 import하지 않는다.
  *
  * 표본은 넣을 공고 표시 테스트가 쓰는 것과 같다. 사업장 지역(`businessAreas`)은 서버처럼 `areaBasis=business`일 때만 싣는다(#419).
- * 운영자가 `firm`으로 업체 하나를 둘러보면 같은 공고에 그 업체의 `browse`를 실어 돌려주고, 모르는 업체는 404다(#251).
+ * 운영자가 `firm`으로 업체 하나를 둘러보면 같은 공고에 그 업체의 `browse`를 실어 돌려주고, 모르는 업체는 404다(#251). `include=firm-cell`이면
+ * 서버처럼 줄마다 업체 칸(`firmCell`)을 싣는다(#963) — 하한 90% 공고는 그 업체의 학습 값(이번 달 맞춤과 다른 값), 하한 88%는 드리지 않는
+ * 값이다. 화면이 맞춤 칸이 아니라 이 칸을 그리는지 보려고 일부러 맞춤 값과 다르게 둔다.
  */
-import { myBidBoardV1Operations, myBidBoardV1ResponseSchema } from '@eatbid/contracts/api/v1/me';
+import {
+  myBidBoardV1Operations,
+  myBidBoardV1ResponseSchema,
+  type BidBoardRowWire
+} from '@eatbid/contracts/api/v1/me';
 
 import { board } from '../../src/app/(workspace)/work/__fixtures__/bid-board';
 import { BROWSE_FIRM, OTHER_FIRM } from './operator-firms-fixture';
@@ -33,6 +39,25 @@ const BROWSE: Record<
   }
 };
 
+/** 업체의 학습 값이다. 공고마다 다르고 이번 달 맞춤 한 장(모든 공고 같은 값)과 다르다. */
+function firmCellOf(row: BidBoardRowWire): BidBoardRowWire['firmCell'] {
+  if (row.floorRate?.value === '88.000') return { state: 'not-offered' };
+  if (row.baseAmount === null) return { state: 'not-computed' };
+  const offset = Number(BigInt(row.auctionId) % 9n);
+  const rate = `88.${String(5870 - offset * 113).padStart(4, '0')}`;
+  const units = BigInt(rate.replace('.', ''));
+  const base = BigInt(row.baseAmount.amount.replace('.00', ''));
+  return {
+    state: 'value',
+    method: 'learned',
+    position: {
+      amount: { amount: `${((base * units) / 1_000_000n).toString()}.00`, currency: 'KRW' },
+      baseRelativeRate: { value: rate, unit: 'percentage-points' }
+    },
+    nationalReason: null
+  };
+}
+
 export function myBidBoardResponse(request: Request): Response | undefined {
   const url = new URL(request.url);
   if (url.pathname !== operation.openApiPath) return undefined;
@@ -56,5 +81,8 @@ export function myBidBoardResponse(request: Request): Response | undefined {
     });
     return Response.json(problem, { status: 404 });
   }
-  return Response.json(myBidBoardV1ResponseSchema.parse({ ...withoutAreas, browse }));
+  const rows = url.searchParams.getAll('include').includes('firm-cell')
+    ? withoutAreas.rows.map((row) => ({ ...row, firmCell: firmCellOf(row) }))
+    : withoutAreas.rows;
+  return Response.json(myBidBoardV1ResponseSchema.parse({ ...withoutAreas, rows, browse }));
 }
