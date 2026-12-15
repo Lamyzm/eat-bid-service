@@ -60,7 +60,8 @@
      React가 숨김을 인라인 `display: none`으로 적는 꼴에 기댄다. React·Next를 올릴 때는 layout-width.spec의 "메뉴를 눌러 옮기면"
      시험을 먼저 본다. */
   [data-workspace-shell]:has(
-      #main-content [data-page-frame='fill']:not([style*='display: none'], [style*='display: none'] *)
+      #main-content
+        [data-page-frame='fill']:not([style*='display: none'], [style*='display: none'] *)
     )
     :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
     max-width: none;
@@ -155,7 +156,9 @@ body:has([data-workspace-fullscreen='true']) {
   }
   /* 열린 보조 패널은 오른쪽 곁 자리다. 머리·바닥글이 이 폭을 빼고 정렬해 본문과 어긋나지 않는다(#971). */
   [data-workspace-shell]:has(
-    [data-slot='workspace-columns'] > [data-dock-host='panel'] [data-slot='responsive-dock']:not([hidden])
+    [data-slot='workspace-columns']
+      > [data-dock-host='panel']
+      [data-slot='responsive-dock']:not([hidden])
   ) {
     --shell-aside-end: var(--shell-dock-width);
   }

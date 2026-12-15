@@ -76,7 +76,9 @@ for (const [width, height] of SIZES) {
         const inFlow =
           heading !== null && getComputedStyle(heading).position !== 'absolute'
             ? heading
-            : [...element.children].find((child) => getComputedStyle(child).position !== 'absolute');
+            : [...element.children].find(
+                (child) => getComputedStyle(child).position !== 'absolute'
+              );
         const title = inFlow?.getBoundingClientRect();
         const logo = document
           .querySelector('[data-slot="workspace-header-inner"]')
@@ -87,7 +89,8 @@ for (const [width, height] of SIZES) {
         const trackLeft = title === undefined ? innerLeft : title.left;
         return {
           kind: element.getAttribute('data-page-frame'),
-          header: header === undefined ? null : `${Math.round(header.left)}:${Math.round(header.width)}`,
+          header:
+            header === undefined ? null : `${Math.round(header.left)}:${Math.round(header.width)}`,
           sideGap: Math.round(trackLeft - innerLeft),
           otherSideGap: Math.round(innerLeft + inner - (trackLeft + track)),
           frame: `${Math.round(box.left)}:${Math.round(box.width)}`,
@@ -131,7 +134,8 @@ for (const [width, height] of SIZES) {
     }
     expect([...frameBox], '틀 자리').toHaveLength(1);
     // 같은 꼴의 화면끼리 옮기면 위 머리 안쪽(메뉴)이 움직이지 않는다.
-    for (const [group, boxes] of headerBox) expect([...boxes], `${group} 머리 자리`).toHaveLength(1);
+    for (const [group, boxes] of headerBox)
+      expect([...boxes], `${group} 머리 자리`).toHaveLength(1);
     expect(contentWidth.size, `내용 폭 ${[...contentWidth].join('·')}`).toBeLessThanOrEqual(3);
     for (const [kind, xs] of titleX) expect([...xs], `${kind} 제목 x`).toHaveLength(1);
   });
