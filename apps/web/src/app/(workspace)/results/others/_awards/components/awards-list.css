@@ -1,0 +1,114 @@
+/*
+ * 결과 `내 지역 다른 공고` 목록 칸(시안 result.html R3 다른 공고 탭). 줄은 live-list 안 절대 자리라 칸 너비는 줄마다 같은 grid 틀로
+ * 맞춘다. 820 아래는 두 줄 52px 줄(학교 / 낙찰 값, 공고번호·낙찰 업체)이다.
+ */
+.awards-cols {
+  display: grid;
+  align-items: center;
+  column-gap: 1rem;
+  grid-template-columns:
+    3.25rem minmax(11.875rem, 1.4fr) minmax(8.125rem, 1fr) minmax(9.375rem, 1.2fr) 3.25rem
+    5.75rem;
+}
+
+.awards-cols > * {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.awards-list {
+  --live-head-h: 2.75rem;
+}
+
+.awards-streams {
+  container: live-streams / inline-size;
+}
+
+.awards-list-heads {
+  --n: 1;
+  display: grid;
+  column-gap: 12px;
+  grid-template-columns: repeat(var(--n), min(85rem, calc((100% - (var(--n) - 1) * 12px) / var(--n))));
+  grid-template-rows: auto;
+  grid-auto-rows: 0;
+  justify-content: center;
+  overflow: hidden;
+}
+
+@container live-streams (min-width: 2172px) {
+  .awards-list-heads {
+    --n: var(--n2);
+  }
+}
+
+@container live-streams (min-width: 3264px) {
+  .awards-list-heads {
+    --n: var(--n3);
+  }
+}
+
+@container live-streams (min-width: 4356px) {
+  .awards-list-heads {
+    --n: var(--n4);
+  }
+}
+
+@container live-streams (min-width: 5448px) {
+  .awards-list-heads {
+    --n: var(--n5);
+  }
+}
+
+@container live-streams (min-width: 6540px) {
+  .awards-list-heads {
+    --n: var(--n6);
+  }
+}
+
+@media (max-width: 820px) {
+  .awards-list {
+    --live-row-h: 3.25rem;
+  }
+  .awards-cols {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'school rate'
+      'winner winner';
+    column-gap: 0.75rem;
+    align-content: center;
+    padding-inline: 0.25rem;
+  }
+  .awards-list-head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .awards-cell-school {
+    grid-area: school;
+  }
+  .awards-cell-rate {
+    grid-area: rate;
+  }
+  .awards-cell-winner {
+    grid-area: winner;
+    color: var(--color-ink-3);
+    font-weight: 400;
+  }
+  .awards-cell-time,
+  .awards-cell-area,
+  .awards-cell-count,
+  .awards-bid-no {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

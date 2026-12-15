@@ -17,7 +17,8 @@ test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOK
 const ROUTES = [
   '/terms',
   '/privacy',
-  '/today',
+  '/results',
+  '/results/others',
   '/work',
   '/review',
   `/organizations/${FIXTURE_SCHOOL_ID}`,
@@ -184,14 +185,14 @@ test('넓은 창에서 꽉 채움 화면에서 가운데 화면으로 메뉴를 
     page
       .locator('[data-slot="workspace-header-inner"]')
       .evaluate((element) => Math.round(element.getBoundingClientRect().left));
-  await page.goto('/today');
+  await page.goto('/results');
   await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
   const centered = await headerLeft();
   await page.goto('/auctions/9105');
   await expect(page.locator('#main-content [data-page-frame="panels"] h1')).toBeVisible();
   expect(await headerLeft(), '꽉 채움 화면의 머리').toBe(0);
   await page.getByRole('link', { name: '결과', exact: true }).click();
-  await expect(page).toHaveURL(/\/today/);
+  await expect(page).toHaveURL(/\/results/);
   await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
   await expect.poll(headerLeft, { message: '돌아온 가운데 화면의 머리' }).toBe(centered);
 });

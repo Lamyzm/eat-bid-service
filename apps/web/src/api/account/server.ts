@@ -50,6 +50,13 @@ import {
 import { isAccountDependencyUnavailableError } from './account-resource-error';
 import { accountQueryKeys, type PrivateWorkspaceScope } from './queries';
 import {
+  getMyLedgerWith,
+  listMyAreaAwardsWith,
+  type MyAreaAwardsRead,
+  type MyLedgerConditions,
+  type MyLedgerRead
+} from './my-results';
+import {
   getWorkBoardWith,
   getWorkFacetsWith,
   type WorkBoardConditions,
@@ -250,3 +257,18 @@ export async function getWorkFacetsFromServer(
 
 export type { WorkBoardConditions, WorkBoardRead, WorkFacetsRead };
 export { workBoardQueryKeys } from './work-board-queries';
+
+/** 결과 화면 `내 공고` 첫 쪽이다. 계정 사업장 전부의 한 달 장부라 무거운 읽기 길을 쓴다. */
+export async function getMyLedgerFromServer(conditions: MyLedgerConditions): Promise<MyLedgerRead> {
+  return await getMyLedgerWith(privateServerHeavyRequest, { conditions });
+}
+
+/** 결과 화면 `내 지역 다른 공고` 첫 쪽이다. */
+export async function listMyAreaAwardsFromServer(
+  businessIds: readonly string[]
+): Promise<MyAreaAwardsRead> {
+  return await listMyAreaAwardsWith(privateServerHeavyRequest, { businessIds });
+}
+
+export type { MyAreaAwardsRead, MyLedgerConditions, MyLedgerRead };
+export { myResultsQueryKeys } from './my-results-queries';

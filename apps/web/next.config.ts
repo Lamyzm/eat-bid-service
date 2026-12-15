@@ -22,7 +22,11 @@ const baseConfig: NextConfig = {
     { source: '/:path*', headers: createSecurityHeaders({ nodeEnv: process.env.NODE_ENV }) }
   ],
   // 옛 시장 자리 화면은 운영 영역의 고객 목록이 대신한다(admin-area §4). 북마크·옛 알림 링크가 404에 닿지 않게 돌려보낸다.
-  redirects: async () => [{ source: '/seats', destination: '/admin/customers', permanent: true }],
+  redirects: async () => [
+    { source: '/seats', destination: '/admin/customers', permanent: true },
+    // 옛 결과(`/today`)는 걷고 새 결과(`/results`)로 옮겼다(#925). 옛 즐겨찾기와 메뉴(N1이 바꾸기 전)를 살린다.
+    { source: '/today', destination: '/results', permanent: true }
+  ],
   // ADR 0028: canonical route는 static shell + Suspense streaming이며 legacy dashboard와 /s/[token]만 instant=false로 제외한다.
   cacheComponents: true,
   experimental: {
