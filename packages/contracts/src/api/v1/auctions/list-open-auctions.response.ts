@@ -49,6 +49,8 @@ export const openAuctionListMetaSchema = z.strictObject({
   announcedOn: kstDateTextSchema.nullable(),
   baseAmountMin: canonicalMoneyAmountSchema.nullable(),
   baseAmountMax: canonicalMoneyAmountSchema.nullable(),
+  // 기관 필터를 건 요청에만 싣는다(#933). 늘 실으면 배포 중 옛 web이 모르는 key로 응답을 통째로 거부한다.
+  organization: positiveBigintTextSchema.optional(),
   openAuctionSnapshotBuild: martBuildLineageSchema,
   orgRoundSummaryBuild: martBuildLineageSchema,
 }).meta({ id: "OpenAuctionListMeta" });

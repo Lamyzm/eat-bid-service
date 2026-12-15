@@ -243,6 +243,11 @@ describe("열린 공고 기관 요약의 하한율 코호트 PostgreSQL 경계",
         });
       }
       expect(summaryOf(10_486n)!.lastRound!.openedAt.toString()).toBe("2026-06-18T01:00:00Z");
+
+      // 학교 상세의 지금 열린 공고는 기관 id 하나로 거른다(#933). 표본 수도 그 기관의 열린 공고 수다.
+      const organizationPage = pageOf(await reader.listOpen({ ...baseQuery, organizationId: 1683n }));
+      expect(organizationPage.auctions.map((row) => row.auctionAttemptId)).toEqual([38_599n, 38_600n]);
+      expect(organizationPage.sampleCount).toBe(2);
     });
     await expectOwnedContainersCleanedUp();
   }, 180_000);

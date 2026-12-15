@@ -36,6 +36,10 @@ import {
   DrizzleAwardPointsReader,
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-award-points-reader";
 import {
+  DrizzleOrganizationDetailReader,
+  organizationBiddersQuery,
+} from "../../src/modules/procurement/infrastructure/drizzle/drizzle-organization-detail-reader";
+import {
   changedKeysQuery,
   DrizzleMyAuctionLedgerReader,
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
@@ -224,7 +228,7 @@ export const planScenarios: readonly PlanScenario[] = [
     run: async ({ database, samples }) => {
       const reader = new DrizzleAwardPointsReader(database);
       const query = {
-        areaCodeValueId: samples.eligibilityAreaCodeValueId,
+        scope: { kind: "area", areaCodeValueId: samples.eligibilityAreaCodeValueId },
         period: "12m",
         floorRate: { value: floorRateOf(samples), applied: true },
         baseAmount: {
@@ -237,6 +241,23 @@ export const planScenarios: readonly PlanScenario[] = [
       // 표본 DB에 활성 지역 mart build가 없어도 두 문장의 계획을 보게 build id를 직접 넘긴다.
       await database.execute(awardPointCountsQuery(1n, query));
       await database.execute(awardPointsQuery(1n, query));
+      // 학교 상세는 같은 문장을 기관 범위(회차 번호를 PK로 짚음)로 쓴다(#933).
+      const organization = { ...query, scope: { kind: "organization", organizationId: samples.organizationId } } as const;
+      await reader.read(organization);
+      await database.execute(awardPointCountsQuery(1n, organization, [samples.auctionAttemptId]));
+      await database.execute(awardPointsQuery(1n, organization, [samples.auctionAttemptId]));
+    },
+  },
+  {
+    reader: procurement("drizzle-organization-detail-reader.ts"),
+    name: "학교 상세 — 머리·요약·참가제한지역·자주 넣는 업체",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleOrganizationDetailReader(database);
+      const range = { openedFrom: samples.anchor.subtract({ hours: 24 * 366 }), openedBefore: samples.anchor };
+      await reader.readProfile({ organizationId: samples.organizationId, range });
+      await reader.readBidders({ organizationId: samples.organizationId, range, limit: 1000 });
+      // 표본 DB에 활성 업체 회차 mart build가 없어도 문장의 계획을 보게 build id를 직접 넘긴다.
+      await database.execute(organizationBiddersQuery(1n, samples.organizationId, range, 1000));
     },
   },
   {

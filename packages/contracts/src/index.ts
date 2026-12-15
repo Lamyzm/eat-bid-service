@@ -58,6 +58,7 @@ export * from "./api/v1/extension";
 export * from "./api/v1/intake";
 export * from "./api/v1/me";
 export * from "./api/v1/operator";
+export * from "./api/v1/organizations";
 export * from "./api/v1/session";
 export * from "./ingestion/v1/normalized-code-release";
 export * from "./ingestion/v1/normalized-code-vocabulary";

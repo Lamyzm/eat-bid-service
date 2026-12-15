@@ -118,11 +118,7 @@ export class GetAuctionLedger {
     // 요청당 한 번 읽는다. 창의 끝과 "이미 개찰한 회차" 판정이 같은 시각을 쓴다(AGENTS 17).
     const asOf = this.clock.now();
     const window = windowOf(input.scope, asOf);
-    // 아직 개찰하지 않은 회차(예정 개찰 시각만 있는 회차)는 결과가 없다. 창의 끝을 지금으로 자른다.
-    const range = {
-      openedFrom: monthStart(window.fromMonth),
-      openedBefore: earlier(monthStart(shiftKstMonth(window.throughMonth, 1)), asOf),
-    };
+    const range = ledgerOpenedRange(window, asOf);
     const read = await this.snapshot.run((handle) => this.readSnapshot(handle, input, range));
     const withBeforePass = input.scope.kind === "business" && input.scope.withBeforePass;
     const lookups = await this.lookups(read, withBeforePass);
@@ -223,11 +219,28 @@ export class GetAuctionLedger {
   }
 }
 
+/**
+ * 기관 화면의 "지난 N달"이다 — 이번 KST 달을 포함해 거슬러 N달. 학교 상세의 장부·머리 요약·자주 넣는 업체·내 성적이 이 한 식을 써서 같은
+ * 공고를 센다(#933).
+ */
+export function organizationLedgerWindow(months: number, asOf: Temporal.Instant): AuctionLedgerRecord["window"] {
+  const throughMonth = kstMonthOf(asOf);
+  return { fromMonth: shiftKstMonth(throughMonth, 1 - months), throughMonth };
+}
+
+/** 창의 개찰 시각 범위다. 아직 개찰하지 않은 회차(예정 개찰 시각만 있는 회차)는 결과가 없어 끝을 지금으로 자른다. */
+export function ledgerOpenedRange(
+  window: AuctionLedgerRecord["window"],
+  asOf: Temporal.Instant,
+): { readonly openedFrom: Temporal.Instant; readonly openedBefore: Temporal.Instant } {
+  return {
+    openedFrom: monthStart(window.fromMonth),
+    openedBefore: earlier(monthStart(shiftKstMonth(window.throughMonth, 1)), asOf),
+  };
+}
+
 function windowOf(scope: AuctionLedgerScope, asOf: Temporal.Instant): AuctionLedgerRecord["window"] {
-  if (scope.kind === "organization") {
-    const throughMonth = kstMonthOf(asOf);
-    return { fromMonth: shiftKstMonth(throughMonth, 1 - scope.months), throughMonth };
-  }
+  if (scope.kind === "organization") return organizationLedgerWindow(scope.months, asOf);
   const span = kstMonthSpan(scope.fromMonth, scope.throughMonth);
   if (span < 1 || span > MAX_AUCTION_LEDGER_MONTHS) throw new AuctionLedgerWindowInvalid(scope.fromMonth, scope.throughMonth);
   return { fromMonth: scope.fromMonth, throughMonth: scope.throughMonth };
