@@ -96,6 +96,8 @@ export function toOpenAuctionListResponse(result: OpenAuctionListResult): OpenAu
       announcedOn: query.announcedOnKst,
       baseAmountMin: query.baseAmountMin,
       baseAmountMax: query.baseAmountMax,
+      // 기관 필터를 건 요청에만 되돌린다. 늘 실으면 배포 중 옛 web이 모르는 key로 응답을 거부한다(#933).
+      ...(query.organizationId === undefined || query.organizationId === null ? {} : { organization: bigintText(query.organizationId) }),
       openAuctionSnapshotBuild: martBuildLineageWire(page.snapshotLineage),
       orgRoundSummaryBuild: martBuildLineageWire(page.orgSummaryLineage),
     },

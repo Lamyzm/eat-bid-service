@@ -92,6 +92,8 @@ describe("canonical OpenAPI 산출물", () => {
       // 고객 화면·확장이 연락처·입금 계좌 줄에 그릴 운영자 연락처다(#401).
       "/api/v1/me/operator-contact",
       "/api/v1/me/organizations/{organizationId}/auction-ledger",
+      // 학교 상세의 내 성적이다(#933). 기관 장부를 사업장마다 센다.
+      "/api/v1/me/organizations/{organizationId}/record",
       "/api/v1/me/readiness",
       // 조회와 통째 교체 두 method가 한 path에 있다. 부분 갱신 command는 만들지 않는다.
       "/api/v1/me/region-preference",
@@ -160,6 +162,10 @@ describe("canonical OpenAPI 산출물", () => {
       // 확인 대상의 다시 계산한 성적이다(#444). 운영자 업체 판이 읽는다.
       "/api/v1/operator/value-check-targets/{valueCheckTargetId}/score",
       "/api/v1/operator/workspaces",
+      // 학교(구매기관) 상세의 공개 사실 칸이다(#933). 머리·요약, 지난 낙찰 점(조건 칸 ifToggled), 자주 넣는 업체다.
+      "/api/v1/organizations/{organizationId}",
+      "/api/v1/organizations/{organizationId}/award-points",
+      "/api/v1/organizations/{organizationId}/bidders",
       "/api/v1/session",
       "/health/live",
       "/health/ready",
@@ -212,6 +218,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyBusinessBidValue",
         "getMyContactPhone",
         "getMyOperatorContact",
+        "getMyOrganizationRecord",
         "getMyReadiness",
         "getMyRegionPreference",
         "getOperatorAccountPass",
@@ -222,6 +229,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getOperatorFirm",
         "getOperatorFirmLedger",
         "getOrganizationAuctionLedger",
+        "getOrganizationProfile",
         "getValueCheckScore",
         "grantAccountPass",
         "grantMarketSeat",
@@ -252,6 +260,8 @@ describe("canonical OpenAPI 산출물", () => {
         "listOperatorTasks",
         "listOperatorUnsetBusinesses",
         "listOperatorWorkspaces",
+        "listOrganizationAwardPoints",
+        "listOrganizationBidders",
         "listValueCheckTargets",
         "previewNumberLink",
         "previewRegionCoverage",

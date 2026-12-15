@@ -114,6 +114,8 @@ export interface OpenAuctionQuery {
   readonly floorRates?: readonly string[] | null;
   /** 이 공고들만이다(넣을 공고의 바뀐 줄 다시 읽기). 없거나 null이면 거르지 않는다. */
   readonly auctionAttemptIds?: readonly bigint[] | null;
+  /** 이 구매기관의 공고만이다(학교 상세의 지금 열린 공고, #933). 없거나 null이면 거르지 않는다. */
+  readonly organizationId?: bigint | null;
 }
 
 /**

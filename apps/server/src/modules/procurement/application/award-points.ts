@@ -5,7 +5,13 @@
 import { canonicalDecimal, krw, type BidRate, type Money } from "@eatbid/domain";
 import { Effect } from "effect";
 
-import type { AwardPointPeriod, AwardPointPeriodBounds, AwardPointRecord, AwardPointsReader } from "./award-points-reader";
+import type {
+  AwardPointPeriod,
+  AwardPointPeriodBounds,
+  AwardPointRecord,
+  AwardPointsReader,
+  AwardPointsScope,
+} from "./award-points-reader";
 import { ProcurementDependencyUnavailable } from "./failures";
 import type { MartBuildLineage } from "./mart-build-lineage";
 
@@ -61,6 +67,36 @@ export interface AreaAwardPointsRecord {
   readonly baseAmount: { readonly min: Money; readonly max: Money; readonly applied: boolean; readonly ifToggled: number } | null;
 }
 
+/** 조건 입력이다. 범위(지역·기관)만 빼고 지역 점과 기관 점이 같은 입력을 쓴다. */
+export type AwardPointsConditionInput = Omit<ListAreaAwardPointsInput, "eligibilityAreaId">;
+
+/**
+ * 조건 기준 값을 거름으로 바꾸고 한 build에서 점과 칸 건수를 읽는다. 지역 점(#931)과 기관 점(#933)이 같은 규칙을 쓰도록 한 곳에 둔다.
+ * 범위가 없으면(없는 지역·기관) null이다 — 실패 종류는 부른 쪽이 정한다.
+ */
+export async function readAwardPoints(
+  reader: AwardPointsReader,
+  scope: AwardPointsScope,
+  input: AwardPointsConditionInput,
+): Promise<AreaAwardPointsRecord | null> {
+  const floorRate = input.floorRate === null ? null : { value: input.floorRate, applied: !input.off.has("floor-rate") };
+  const baseAmount = input.baseAmountNear === null
+    ? null
+    : { value: baseAmountRange(input.baseAmountNear), applied: !input.off.has("base-amount") };
+  const read = await reader.read({ scope, period: input.period, floorRate, baseAmount, limit: AWARD_POINTS_LIMIT });
+  if (read.kind === "scope-not-found") return null;
+  const counts = read.kind === "read" ? read.counts : { periods: { "12m": 0, "6m": 0 }, floorRateToggled: 0, baseAmountToggled: 0 };
+  return {
+    period: input.period,
+    lineage: read.kind === "read" ? read.lineage : null,
+    bounds: read.kind === "read" ? read.bounds : null,
+    points: read.kind === "read" ? read.points : [],
+    periods: counts.periods,
+    floorRate: floorRate === null ? null : { ...floorRate, ifToggled: counts.floorRateToggled ?? 0 },
+    baseAmount: baseAmount === null ? null : { ...baseAmount.value, applied: baseAmount.applied, ifToggled: counts.baseAmountToggled ?? 0 },
+  };
+}
+
 export class ListAreaAwardPoints {
   constructor(private readonly reader: AwardPointsReader) {}
 
@@ -72,23 +108,8 @@ export class ListAreaAwardPoints {
   }
 
   private async read(input: ListAreaAwardPointsInput): Promise<AreaAwardPointsRecord> {
-    const floorRate = input.floorRate === null ? null : { value: input.floorRate, applied: !input.off.has("floor-rate") };
-    const baseAmount = input.baseAmountNear === null
-      ? null
-      : { value: baseAmountRange(input.baseAmountNear), applied: !input.off.has("base-amount") };
-    const read = await this.reader.read({
-      areaCodeValueId: input.eligibilityAreaId, period: input.period, floorRate, baseAmount, limit: AWARD_POINTS_LIMIT,
-    });
-    if (read.kind === "area-not-found") throw new AwardPointsAreaNotFound(input.eligibilityAreaId);
-    const counts = read.kind === "read" ? read.counts : { periods: { "12m": 0, "6m": 0 }, floorRateToggled: 0, baseAmountToggled: 0 };
-    return {
-      period: input.period,
-      lineage: read.kind === "read" ? read.lineage : null,
-      bounds: read.kind === "read" ? read.bounds : null,
-      points: read.kind === "read" ? read.points : [],
-      periods: counts.periods,
-      floorRate: floorRate === null ? null : { ...floorRate, ifToggled: counts.floorRateToggled ?? 0 },
-      baseAmount: baseAmount === null ? null : { ...baseAmount.value, applied: baseAmount.applied, ifToggled: counts.baseAmountToggled ?? 0 },
-    };
+    const record = await readAwardPoints(this.reader, { kind: "area", areaCodeValueId: input.eligibilityAreaId }, input);
+    if (record === null) throw new AwardPointsAreaNotFound(input.eligibilityAreaId);
+    return record;
   }
 }

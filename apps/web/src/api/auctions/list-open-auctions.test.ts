@@ -70,7 +70,11 @@ describe('열린 공고 목록 resource 조회', () => {
       return emptyList;
     });
     await expect(
-      listOpenAuctionsWith(request, { sido: '41', closesWithinHours: 72, signal: controller.signal })
+      listOpenAuctionsWith(request, {
+        sido: '41',
+        closesWithinHours: 72,
+        signal: controller.signal
+      })
     ).resolves.toEqual(emptyList);
     expect(inputs).toEqual([
       {
@@ -106,7 +110,8 @@ describe('열린 공고 목록 resource 조회', () => {
       announcedOn: '2026-09-14',
       baseAmountMin: '3000000.00',
       baseAmountMax: '30000000.00',
-      cursor: '5796468'
+      cursor: '5796468',
+      organization: '3101'
     };
     const accepted = Object.keys(openAuctionListQuerySchema.shape).filter((key) => !fixed.has(key));
     expect(accepted.filter((key) => !(key in samples))).toEqual([]);
@@ -125,7 +130,8 @@ describe('열린 공고 목록 resource 조회', () => {
     // 계약 parse는 안 준 필드를 값 undefined인 key로 남기므로 그대로 펼치면 앞 호출의 값을 덮는다.
     const sent: Record<string, unknown> = {};
     for (const input of inputs) {
-      for (const [key, value] of Object.entries(input.query)) if (value !== undefined) sent[key] = value;
+      for (const [key, value] of Object.entries(input.query))
+        if (value !== undefined) sent[key] = value;
     }
     for (const key of accepted) expect(sent[key]).toEqual(samples[key]);
   });
@@ -157,7 +163,9 @@ describe('열린 공고 목록 resource 조회', () => {
     const request = requestDouble(async () => {
       throw problem(400, 'VALIDATION_ERROR');
     });
-    const withCursor = await listOpenAuctionsWith(request, { cursor: '5796468' }).catch((error: unknown) => error);
+    const withCursor = await listOpenAuctionsWith(request, { cursor: '5796468' }).catch(
+      (error: unknown) => error
+    );
     expect(isOpenAuctionCursorInvalidError(withCursor)).toBe(true);
     const withoutCursor = await listOpenAuctionsWith(request, {}).catch((error: unknown) => error);
     expect(isOpenAuctionCursorInvalidError(withoutCursor)).toBe(false);
@@ -168,7 +176,9 @@ describe('열린 공고 목록 resource 조회', () => {
     const request = requestDouble(async () => {
       throw problem(503, 'DEPENDENCY_UNAVAILABLE');
     });
-    const failure = await listOpenAuctionsWith(request, { cursor: '5796468' }).catch((error: unknown) => error);
+    const failure = await listOpenAuctionsWith(request, { cursor: '5796468' }).catch(
+      (error: unknown) => error
+    );
     expect(failure).toBeInstanceOf(HttpProblemError);
     expect(isOpenAuctionCursorInvalidError(failure)).toBe(false);
   });

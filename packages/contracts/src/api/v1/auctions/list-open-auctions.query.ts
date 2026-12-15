@@ -127,8 +127,15 @@ export const regionUnknownFilterSchema = z.literal("include");
  */
 export const searchTextSchema = z.string().trim().min(1).max(64);
 
+/**
+ * 기관(구매기관) 필터다. 학교 상세의 `지금 열린 공고`가 그 기관의 열린 공고만 받는다(#933). 값은 `core.organization`의 숫자 id 하나이고
+ * 기관 이름·코드 문자열로는 거르지 않는다(AGENTS 2). 다른 축과 함께 걸리며 AND다.
+ */
+export const organizationFilterSchema = positiveBigintTextSchema;
+
 export const openAuctionListQuerySchema = z.strictObject({
   state: openAuctionStateSchema.default("open"),
+  organization: organizationFilterSchema.optional(),
   sido: positiveBigintTextSchema.optional(),
   sigungu: sigunguFilterSchema.optional(),
   regionUnknown: regionUnknownFilterSchema.optional(),
