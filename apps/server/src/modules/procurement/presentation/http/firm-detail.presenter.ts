@@ -1,0 +1,127 @@
+/** @module 책임: 업체 상세·업체 찾기 record 셋(머리·요약, 넣은 공고, 이름 검색)을 공개 V1 응답으로 옮기는 순수 presenter다. */
+import type { FirmBidsV1Response, FirmProfileV1Response, FirmSearchV1Response } from "@eatbid/contracts";
+
+import {
+  baseRelativeBidRateWire,
+  bidRateWire,
+  bigintText,
+  codeReferenceWire,
+  instantText,
+  martBuildLineageWire,
+} from "../../../../platform/http/wire";
+import type { FirmOrganizationRecord } from "../../application/firm-detail-reader";
+import type { FirmBidsRecord, FirmProfileRecord, FirmScopeRecord } from "../../application/firm-detail";
+import type { Gated } from "../../application/firm-failures";
+import type { FirmSearchRecord } from "../../application/search-firms";
+
+const NO_PASS = { state: "no-pass" } as const;
+
+function organizationWire(organization: FirmOrganizationRecord) {
+  return { organizationId: bigintText(organization.organizationId), name: organization.name, type: organization.type };
+}
+
+function scopeWire(scope: FirmScopeRecord) {
+  return {
+    period: scope.period,
+    awardMethod: codeReferenceWire(scope.awardMethod),
+    floorRate: bidRateWire(scope.floorRate),
+    widened: scope.widened,
+  };
+}
+
+export function toFirmProfileResponse(gated: Gated<FirmProfileRecord>): FirmProfileV1Response {
+  if (gated.kind === "no-pass") return NO_PASS;
+  const record = gated.value;
+  const facts = record.facts;
+  return {
+    state: "ready",
+    firm: {
+      supplierPartyId: bigintText(record.head.supplierPartyId),
+      name: record.head.name,
+      previousNames: record.head.previousNames.slice(0, 20).map((previous) => ({ name: previous.name, lastSeenAt: instantText(previous.lastSeenAt) })),
+      mainArea: codeReferenceWire(record.head.mainArea),
+      lastBidAt: instantText(record.head.lastBidAt),
+    },
+    scope: scopeWire(record.scope),
+    bundles: record.bundles.map((bundle) => ({
+      awardMethod: codeReferenceWire(bundle.awardMethod),
+      floorRate: bidRateWire(bundle.floorRate),
+      auctionCount: bundle.auctionCount,
+    })),
+    summary: {
+      auctionCount: facts.auctionCount,
+      results: facts.results,
+      wonBidRate: { median: baseRelativeBidRateWire(facts.wonBidRateMedian), sampleCount: facts.wonBidRateSampleCount },
+      participants: { median: facts.participantMedian, sampleCount: facts.participantSampleCount },
+    },
+    months: facts.months.map((month) => ({ month: month.month, auctionCount: month.auctionCount, wonCount: month.wonCount })),
+    items: {
+      observedFromMonth: record.itemsObservedFrom,
+      sampleCount: facts.itemSampleCount,
+      rows: facts.items.map((row) => ({ item: codeReferenceWire(row.item), auctionCount: row.auctionCount })),
+    },
+    topOrganizations: facts.topOrganizations.map((top) => ({
+      organization: organizationWire(top.organization),
+      auctionCount: top.auctionCount,
+      wonCount: top.wonCount,
+    })),
+    topWinners: facts.topWinners.map((top) => ({ supplierPartyId: bigintText(top.supplierPartyId), name: top.name, auctionCount: top.auctionCount })),
+    meta: {
+      asOf: instantText(record.asOf),
+      window: record.window,
+      lineage: martBuildLineageWire(record.lineage),
+      mainAreaLineage: martBuildLineageWire(record.mainAreaLineage),
+    },
+  };
+}
+
+export function toFirmBidsResponse(gated: Gated<FirmBidsRecord>): FirmBidsV1Response {
+  if (gated.kind === "no-pass") return NO_PASS;
+  const record = gated.value;
+  return {
+    state: "ready",
+    scope: scopeWire(record.scope),
+    rows: record.rows.map((row) => ({
+      auctionId: bigintText(row.auctionAttemptId),
+      openedAt: instantText(row.openedAt),
+      organization: organizationWire(row.organization),
+      awardMethod: codeReferenceWire(row.awardMethod),
+      floorRate: bidRateWire(row.floorRate),
+      item: codeReferenceWire(row.item),
+      rosterSize: row.rosterSize,
+      submissionCount: row.submissionCount,
+      bidRate: baseRelativeBidRateWire(row.bidRate),
+      dayFloorBidRate: baseRelativeBidRateWire(row.dayFloorBidRate),
+      awardedBidRate: baseRelativeBidRateWire(row.awardedBidRate),
+      result: row.result,
+      winner: row.winner === null ? null : { supplierPartyId: bigintText(row.winner.supplierPartyId), name: row.winner.name },
+    })),
+    totalCount: record.totalCount,
+    nextCursor: bigintText(record.nextCursor),
+    meta: { asOf: instantText(record.asOf), window: record.window, lineage: martBuildLineageWire(record.lineage) },
+  };
+}
+
+export function toFirmSearchResponse(gated: Gated<FirmSearchRecord>): FirmSearchV1Response {
+  if (gated.kind === "no-pass") return NO_PASS;
+  const record = gated.value;
+  return {
+    state: "ready",
+    rows: record.rows.map((row) => ({
+      supplierPartyId: bigintText(row.supplierPartyId),
+      name: row.name,
+      sameName: row.sameName,
+      lastBidAt: instantText(row.lastBidAt),
+      recent: {
+        auctionCount: row.recentAuctionCount,
+        wonCount: row.recentWonCount,
+        topOrganization: row.topOrganization === null ? null : organizationWire(row.topOrganization),
+      },
+    })),
+    sameNameCount: record.sameNameCount,
+    totalCount: record.totalCount,
+    nextCursor: bigintText(record.nextCursor),
+    quota: record.quota,
+    meta: { asOf: instantText(record.asOf), lineage: martBuildLineageWire(record.lineage) },
+  };
+}

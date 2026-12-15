@@ -26,6 +26,7 @@ import { areaMarketV1OperationRegistry } from "./v1/analysis/areas/area-market.o
 import { myAreasV1OperationRegistry } from "./v1/me/areas/operations";
 import { myAuctionV1OperationRegistry } from "./v1/me/auctions/operations";
 import { myOrganizationV1OperationRegistry, organizationDetailV1OperationRegistry } from "./v1/organizations/operations";
+import { firmV1OperationRegistry } from "./v1/firms/operations";
 import { myContactV1OperationRegistry } from "./v1/me/contact.operations";
 import { myReadinessV1OperationRegistry } from "./v1/me/readiness.operations";
 import { operatorContactSettingV1OperationRegistry } from "./v1/operator/contact-setting.operations";
@@ -60,6 +61,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...areaMarketV1OperationRegistry,
   // 학교(구매기관) 상세의 공개 사실 칸이다(#933). 공개 공고·명단에서 센 것이라 로그인만 묻고 고객 배정은 싣지 않는다.
   ...organizationDetailV1OperationRegistry,
+  // 업체 상세·업체 찾기다(#936). 다른 업체의 이력이라 계정 이용권이 있을 때만 열고 고객 배정은 싣지 않는다(ADR 0099 결정 6).
+  ...firmV1OperationRegistry,
   ...sessionV1OperationRegistry,
   // 브라우저 확장이 자기 버전을 서버의 최소 버전과 맞춰 본다(#488). 개인 응답이 아니고 로그인 없이 부르므로 `me`가 아니라 따로 둔다.
   ...extensionV1OperationRegistry,
