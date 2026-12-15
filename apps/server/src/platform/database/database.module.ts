@@ -63,6 +63,11 @@ import { DrizzleMyAuctionLedgerReader } from "../../modules/procurement/infrastr
 import { DrizzleAwardPointsReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-award-points-reader";
 import { DrizzleAreaMarketReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-area-market-reader";
 import { DrizzleOrganizationDetailReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-organization-detail-reader";
+import { DrizzleFirmDetailReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-firm-detail-reader";
+import {
+  DrizzleFirmSearchUsageStore,
+  type FirmSearchUsageDatabase,
+} from "../../modules/procurement/infrastructure/drizzle/drizzle-firm-search-usage-store";
 import { DrizzleAreaAwardsReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-area-awards-reader";
 import type { SharedCustomerReader } from "../../modules/procurement/application/shared-customer-reader";
 import { DrizzleSharedCustomerReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
@@ -164,6 +169,8 @@ import {
   AWARD_POINTS_READER,
   AREA_MARKET_READER,
   ORGANIZATION_DETAIL_READER,
+  FIRM_DETAIL_READER,
+  FIRM_SEARCH_USAGE_STORE,
   OPERATOR_CUSTOMER_READER,
   OPERATOR_CUSTOMER_CHANGE_STORE,
   OPERATOR_NOTE_STORE,
@@ -332,6 +339,17 @@ export class DatabaseModule {
         provide: ORGANIZATION_DETAIL_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase) => new DrizzleOrganizationDetailReader(connection.database),
+      },
+      {
+        provide: FIRM_DETAIL_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase) => new DrizzleFirmDetailReader(connection.database),
+      },
+      {
+        provide: FIRM_SEARCH_USAGE_STORE,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase) =>
+          new DrizzleFirmSearchUsageStore(connection.database as unknown as FirmSearchUsageDatabase),
       },
       {
         // 심화 분석도 등록 사업장 판정과 같은 스냅샷 handle만 받아 읽는다.
@@ -647,6 +665,8 @@ export class DatabaseModule {
         AWARD_POINTS_READER,
         AREA_MARKET_READER,
         ORGANIZATION_DETAIL_READER,
+        FIRM_DETAIL_READER,
+        FIRM_SEARCH_USAGE_STORE,
         OPERATOR_CUSTOMER_READER,
         OPERATOR_CUSTOMER_CHANGE_STORE,
         OPERATOR_NOTE_STORE,

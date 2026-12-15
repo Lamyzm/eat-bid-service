@@ -58,6 +58,10 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/eligibility-areas/coverage",
       // 브라우저 확장이 자기 버전을 서버의 최소 버전과 맞춰 본다(#488). 로그인 없이 부르는 판정이라 `me` 밖이다.
       "/api/v1/extension/compatibility",
+      // 업체 찾기·업체 상세다(#936). 이용권 있는 계정만 열고 검색은 하루 횟수 한도가 있다.
+      "/api/v1/firms",
+      "/api/v1/firms/{supplierPartyId}",
+      "/api/v1/firms/{supplierPartyId}/bids",
       // 화면 머리가 30초마다 읽는 수집 표지다. 계정과 무관한 사실이라 `me` 밖의 자기 resource다(ADR 0121).
       "/api/v1/intake/status",
       // 오늘 수집이다(#927). 회차 띠·시도별 건수·회차 묶음 줄을 한 응답으로 싣는다.
@@ -222,6 +226,7 @@ describe("canonical OpenAPI 산출물", () => {
         "getCollectionSourceDetail",
         "getCurrentSession",
         "getExtensionCompatibility",
+        "getFirmProfile",
         "getIntakeStatus",
         "getMyAreaRecord",
         "getMyAreasOverview",
@@ -259,6 +264,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listAreaWinners",
         "listCodes",
         "listEligibilityAreas",
+        "listFirmBids",
         "listMyAreaAwards",
         "listMyAuctionLedgerArrivals",
         "listMyBidBoardArrivals",
@@ -299,6 +305,7 @@ describe("canonical OpenAPI 산출물", () => {
         "revokeMyBusiness",
         "revokeOperatorCustomerBusiness",
         "saveMyFilterCombination",
+        "searchFirms",
         "searchOperatorFirms",
         "setMyBusinessLocation",
         "setOperatorBusinessAreas",
