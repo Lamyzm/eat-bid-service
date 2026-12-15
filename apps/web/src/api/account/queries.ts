@@ -3,6 +3,7 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query';
 
 import type { ContractRequest } from '../_transport/request-contract';
 import { shouldRetryRead } from '@/shared/lib/request-failure';
+import { intakePoll } from '@/shared/lib/time-policy';
 
 import {
   isBidObservationsBuildChangedError,
@@ -182,3 +183,9 @@ export async function discardOtherPrincipals(
   await client.cancelQueries({ queryKey, predicate });
   client.removeQueries({ queryKey, predicate });
 }
+
+/**
+ * 명단 대기 화면이 명단 도착을 알아채는 다시 읽기 주기다. 명단은 수집이 들여오므로 수집 칸과 같은 주기보다 자주 물어도 새 답이 없다.
+ * 쿼리 정책은 이 파일이 소유하므로(query-policy-owner) 공고 결과 읽기(`my-auction-queries.ts`)가 여기서 가져다 붙인다.
+ */
+export const auctionOutcomeWatchPolicy = Object.freeze({ refetchInterval: intakePoll.interval });

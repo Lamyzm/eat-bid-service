@@ -21,7 +21,9 @@ const ROUTES = [
   '/review',
   `/organizations/${FIXTURE_SCHOOL_ID}`,
   '/floor',
-  '/auctions/9007199254740993'
+  '/auctions/9007199254740993',
+  '/auctions/9105',
+  '/auctions/9201'
 ] as const;
 
 // 상한 숫자는 eatbid.css 토큰과 같아야 한다. 토큰이 사라지거나 바뀌면 이 단언이 먼저 깨진다. fill은 상한이 없어 틀 안쪽 폭 전부다.
