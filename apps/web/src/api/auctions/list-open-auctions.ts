@@ -27,6 +27,8 @@ export type OpenAuctionListInput = {
   readonly baseAmountMax?: string;
   readonly cursor?: string;
   readonly limit?: number;
+  /** 구매기관 id 하나다. 학교 상세의 지금 열린 공고가 그 학교 공고만 받는다(#933). */
+  readonly organization?: string;
 };
 
 export async function listOpenAuctionsWith(
@@ -48,7 +50,8 @@ export async function listOpenAuctionsWith(
     baseAmountMin: input.baseAmountMin,
     baseAmountMax: input.baseAmountMax,
     cursor: input.cursor,
-    limit: input.limit
+    limit: input.limit,
+    organization: input.organization
   });
   try {
     return await request({

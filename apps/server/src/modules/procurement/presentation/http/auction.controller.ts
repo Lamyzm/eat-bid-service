@@ -128,8 +128,8 @@ export class AuctionController {
         baseAmountMax: query.baseAmountMax ?? null,
         cursor,
         limit: query.limit,
-        // 계약이 양의 bigint 문자열을 강제했다(학교 상세의 지금 열린 공고, #933).
-        organizationId: query.organization === undefined ? null : BigInt(query.organization),
+        // 계약이 양의 bigint 문자열을 강제했다(학교 상세의 지금 열린 공고, #933). 건 요청에만 싣는다 — 안 건 요청의 use case 입력은 그대로다.
+        ...(query.organization === undefined ? {} : { organizationId: BigInt(query.organization) }),
       })));
     } catch (error) {
       // use case의 예상 실패만 공개 taxonomy로 번역하고, 알 수 없는 결함은 전역 필터에 맡긴다.
