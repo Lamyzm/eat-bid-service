@@ -17,10 +17,10 @@ function cell(document: Document, label: string, value: string | null, testId: s
 
 /**
  * 제목은 학교, 그 아래 줄은 공고명이다. Server가 공고를 아직 알려 주지 않았으면(로그인 전, 열린 공고에 없음) 학교도 공고명도 모르므로
- * 제목을 `eaT에서 연 공고`로 둔다 — 이 판이 지금 eaT 화면의 공고를 말한다는 사실은 그대로라 네 칸은 같은 자리에 남는다.
+ * 제목을 `지금 보는 공고`로 둔다 — 이 판이 지금 eaT 화면의 공고를 말한다는 사실은 그대로라 네 칸은 같은 자리에 남는다.
  */
 export function noticeCard(document: Document, notice: NoticeFacts): HTMLElement {
-  const heading = notice.school ?? notice.title ?? 'eaT에서 연 공고';
+  const heading = notice.school ?? notice.title ?? '지금 보는 공고';
   const subline = notice.school !== null ? notice.title : null;
   return element(document, 'section', { className: 'panel fp', testId: 'panel-notice' }, [
     element(document, 'h2', { className: 'ttl2', testId: 'panel-notice-head' }, [heading]),

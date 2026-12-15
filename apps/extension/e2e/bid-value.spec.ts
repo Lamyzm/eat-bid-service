@@ -85,7 +85,7 @@ test('사이트에 로그인하지 않았으면 로그인 안내만 보이고 �
   await expect(panel.getByTestId('panel-account')).toHaveCount(0);
   await expect(panel.getByTestId('panel-percent')).toHaveCount(0);
   // 로그인 전에도 확인표 네 칸은 같은 자리에 있다. eaT에서 읽은 공고번호·기초금액만 차고 나머지는 빈칸이다.
-  await expect(panel.getByTestId('panel-notice-head')).toHaveText('eaT에서 연 공고');
+  await expect(panel.getByTestId('panel-notice-head')).toHaveText('지금 보는 공고');
   await expect(panel.getByTestId('panel-notice-bid-no')).toHaveText('E261204-702470-0');
   await expect(panel.getByTestId('panel-notice-base')).toHaveText('3,960,000원');
   await expect(panel.getByTestId('panel-notice-closes')).toHaveText('–');

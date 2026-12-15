@@ -58,12 +58,23 @@ function updateCard(document: Document, progress: UpdateProgress, act: PanelActi
 }
 
 /**
+ * `{사업장}으로`·`{사업장}로`의 조사다. 마지막 글자가 받침 있는 한글이면 `으로`(ㄹ 받침은 `로`), 받침 없는 한글이면 `로`다. 영문·숫자로
+ * 끝나면 읽는 법을 짐작하지 않고 `(으)로`로 둔다.
+ */
+function toParticle(word: string): string {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  if (code < 0 || code > 0xd7a3 - 0xac00) return '(으)로';
+  const final = code % 28;
+  return final === 0 || final === 8 ? '로' : '으로';
+}
+
+/**
  * eaT 공고 상세가 아닌 화면의 표지다. eaT에 로그인했으면 그 사업장 이름을 사실 줄로 둔다 — 상세를 열면 어느 사업장 값이 뜰지 미리 안다.
  */
 function openDetailCard(document: Document, view: PanelView, act: PanelActions): HTMLElement {
   const firm = view.firmName === null
     ? []
-    : [element(document, 'span', {}, ['eaT 로그인 사업장 ', element(document, 'span', { testId: 'panel-firm' }, [view.firmName])])];
+    : [element(document, 'span', {}, ['eaT에는 ', element(document, 'span', { testId: 'panel-firm' }, [view.firmName]), `${toParticle(view.firmName)} 로그인했어요`])];
   return stateCard(document, customerStateCopy('eat.open-detail'), { openHelp: act.openHelp, detail: firm });
 }
 
