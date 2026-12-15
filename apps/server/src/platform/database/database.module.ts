@@ -61,6 +61,7 @@ import { DrizzleBidBoardItemHistoryReader } from "../../modules/procurement/infr
 import { DrizzleBusinessAreaReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-business-area-reader";
 import { DrizzleMyAuctionLedgerReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
 import { DrizzleAwardPointsReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-award-points-reader";
+import { DrizzleAreaMarketReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-area-market-reader";
 import { DrizzleOrganizationDetailReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-organization-detail-reader";
 import { DrizzleAreaAwardsReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-area-awards-reader";
 import type { SharedCustomerReader } from "../../modules/procurement/application/shared-customer-reader";
@@ -159,6 +160,7 @@ import {
   MY_AUCTION_LEDGER_READER,
   AREA_AWARDS_READER,
   AWARD_POINTS_READER,
+  AREA_MARKET_READER,
   ORGANIZATION_DETAIL_READER,
   OPERATOR_CUSTOMER_READER,
   OPERATOR_CUSTOMER_CHANGE_STORE,
@@ -317,6 +319,12 @@ export class DatabaseModule {
         provide: AWARD_POINTS_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase) => new DrizzleAwardPointsReader(connection.database),
+      },
+      {
+        // 심화 분석 지역 숫자도 활성 지역 mart build 하나를 고정해 읽는다(#926).
+        provide: AREA_MARKET_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase) => new DrizzleAreaMarketReader(connection.database),
       },
       {
         provide: ORGANIZATION_DETAIL_READER,
@@ -628,6 +636,7 @@ export class DatabaseModule {
         MY_AUCTION_LEDGER_READER,
         AREA_AWARDS_READER,
         AWARD_POINTS_READER,
+        AREA_MARKET_READER,
         ORGANIZATION_DETAIL_READER,
         OPERATOR_CUSTOMER_READER,
         OPERATOR_CUSTOMER_CHANGE_STORE,

@@ -23,3 +23,8 @@ export * from "./find-floor-lines.response";
 export * from "./floor-lines.operations";
 export * from "./areas/award-points.response";
 export * from "./areas/award-points.operations";
+export * from "./areas/area-market.resource";
+export * from "./areas/area-national.response";
+export * from "./areas/area-detail.response";
+export * from "./areas/area-tables.response";
+export * from "./areas/area-market.operations";

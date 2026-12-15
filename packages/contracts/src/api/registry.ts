@@ -21,6 +21,8 @@ import { myRegionPreferenceV1OperationRegistry } from "./v1/me/region-preference
 import { analysisV1OperationRegistry } from "./v1/analysis/operations";
 import { floorLineV1OperationRegistry } from "./v1/analysis/floor-lines.operations";
 import { areaAwardPointsV1OperationRegistry } from "./v1/analysis/areas/award-points.operations";
+import { areaMarketV1OperationRegistry } from "./v1/analysis/areas/area-market.operations";
+import { myAreasV1OperationRegistry } from "./v1/me/areas/operations";
 import { myAuctionV1OperationRegistry } from "./v1/me/auctions/operations";
 import { myOrganizationV1OperationRegistry, organizationDetailV1OperationRegistry } from "./v1/organizations/operations";
 import { myContactV1OperationRegistry } from "./v1/me/contact.operations";
@@ -53,6 +55,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...floorLineV1OperationRegistry,
   // 공고·학교 상세 지난 공고 판의 참가제한지역 낙찰 점이다(#931). 같은 `analysis` resource의 공개 낙찰 사실이라 로그인만 묻는다.
   ...areaAwardPointsV1OperationRegistry,
+  // 심화 분석 전국·지역 상세의 공개 사실이다(#926). 같은 `analysis` resource의 지역 mart 숫자라 로그인만 묻는다.
+  ...areaMarketV1OperationRegistry,
   // 학교(구매기관) 상세의 공개 사실 칸이다(#933). 공개 공고·명단에서 센 것이라 로그인만 묻고 고객 배정은 싣지 않는다.
   ...organizationDetailV1OperationRegistry,
   ...sessionV1OperationRegistry,
@@ -82,6 +86,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   // 결과 화면의 계정 단위 장부·바뀐 줄과 내 지역 다른 공고다(#924). 같은 장부 규칙을 쓰는 개인 응답이라 `me`에 산다.
   ...myAuctionLedgerV1OperationRegistry,
   ...myAreaAwardsV1OperationRegistry,
+  // 심화 분석 내 지역 목록·지역 하나의 내 성적이다(#926). 계정 사업장으로 정해지는 개인 응답이라 `me`에 산다.
+  ...myAreasV1OperationRegistry,
   // 공고 상세의 사업장마다 값 칸·결과다(#931). 넣을 공고와 장부의 판정을 공고 하나에 쓰는 개인 응답이라 `me`에 산다.
   ...myAuctionV1OperationRegistry,
   // 학교 상세의 내 성적이다(#933). 기관 장부를 사업장마다 센 개인 응답이라 `me`에 산다.

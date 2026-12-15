@@ -41,6 +41,10 @@ import type { AuctionLedgerReader } from "./application/auction-ledger-reader";
 import { AuctionLedgerController } from "./presentation/http/auction-ledger.controller";
 import { MyAuctionLedgerController } from "./presentation/http/my-auction-ledger.controller";
 import { MyAreaAwardsController } from "./presentation/http/area-awards.controller";
+import { AreaMarketController, MyAreasController } from "./presentation/http/area-market.controller";
+import { AreaMarket } from "./application/area-market";
+import { MyAreaMarket } from "./application/area-market-mine";
+import type { AreaMarketReader } from "./application/area-market-reader";
 import { AwardPointsController } from "./presentation/http/award-points.controller";
 import { OrganizationDetailController } from "./presentation/http/organization-detail.controller";
 import { OrganizationRecordController } from "./presentation/http/organization-record.controller";
@@ -128,6 +132,7 @@ import {
   BID_BOARD_ITEM_HISTORY_READER,
   MY_AUCTION_LEDGER_READER,
   AREA_AWARDS_READER,
+  AREA_MARKET_READER,
   AWARD_POINTS_READER,
   ORGANIZATION_DETAIL_READER,
   OWN_BID_READER,
@@ -461,6 +466,26 @@ const listAreaAwardPointsProvider = {
   useFactory: (reader: AwardPointsReader) => new ListAreaAwardPoints(reader),
 };
 
+// 심화 분석 지역 숫자는 활성 참가제한지역 mart build 하나에서 읽고 50건 판정을 한 곳에서 붙인다(#926).
+const areaMarketProvider = {
+  provide: AreaMarket,
+  inject: [AREA_MARKET_READER, CLOCK],
+  useFactory: (reader: AreaMarketReader, clock: Clock) => new AreaMarket(reader, clock),
+};
+
+// 내 지역은 넣을 공고·결과와 같은 사업장 지역 규칙으로 정한다(#926).
+const myAreaMarketProvider = {
+  provide: MyAreaMarket,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, BUSINESS_AREA_READER, AREA_MARKET_READER, CLOCK],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    businessAreas: BusinessAreaReader,
+    reader: AreaMarketReader,
+    clock: Clock,
+  ) => new MyAreaMarket(snapshot, businesses, businessAreas, reader, clock),
+};
+
 // 학교 상세의 공개 사실 칸이다(#933). 머리·요약·자주 넣는 업체는 기관 장부와 같은 "지난 12달" 창, 지난 낙찰 점은 지역 점과 같은 규칙이다.
 const getOrganizationDetailProvider = {
   provide: GetOrganizationDetail,
@@ -593,6 +618,8 @@ const findMyBidObservationsProvider = {
     MyAuctionLedgerController,
     MyAreaAwardsController,
     AwardPointsController,
+    AreaMarketController,
+    MyAreasController,
     OrganizationDetailController,
     OrganizationRecordController,
     AuctionDetailController,
@@ -620,6 +647,8 @@ const findMyBidObservationsProvider = {
     listMyAuctionLedgerArrivalsProvider,
     listMyAreaAwardsProvider,
     listAreaAwardPointsProvider,
+    areaMarketProvider,
+    myAreaMarketProvider,
     getOrganizationDetailProvider,
     listOrganizationAwardPointsProvider,
     getMyOrganizationRecordProvider,
