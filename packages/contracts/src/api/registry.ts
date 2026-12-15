@@ -22,7 +22,7 @@ import { analysisV1OperationRegistry } from "./v1/analysis/operations";
 import { floorLineV1OperationRegistry } from "./v1/analysis/floor-lines.operations";
 import { areaAwardPointsV1OperationRegistry } from "./v1/analysis/areas/award-points.operations";
 import { myAuctionV1OperationRegistry } from "./v1/me/auctions/operations";
-import { myOrganizationV1OperationRegistry, organizationV1OperationRegistry } from "./v1/organizations/operations";
+import { myOrganizationV1OperationRegistry, organizationDetailV1OperationRegistry } from "./v1/organizations/operations";
 import { myContactV1OperationRegistry } from "./v1/me/contact.operations";
 import { myReadinessV1OperationRegistry } from "./v1/me/readiness.operations";
 import { operatorContactSettingV1OperationRegistry } from "./v1/operator/contact-setting.operations";
@@ -54,7 +54,7 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   // 공고·학교 상세 지난 공고 판의 참가제한지역 낙찰 점이다(#931). 같은 `analysis` resource의 공개 낙찰 사실이라 로그인만 묻는다.
   ...areaAwardPointsV1OperationRegistry,
   // 학교(구매기관) 상세의 공개 사실 칸이다(#933). 공개 공고·명단에서 센 것이라 로그인만 묻고 고객 배정은 싣지 않는다.
-  ...organizationV1OperationRegistry,
+  ...organizationDetailV1OperationRegistry,
   ...sessionV1OperationRegistry,
   // 브라우저 확장이 자기 버전을 서버의 최소 버전과 맞춰 본다(#488). 개인 응답이 아니고 로그인 없이 부르므로 `me`가 아니라 따로 둔다.
   ...extensionV1OperationRegistry,

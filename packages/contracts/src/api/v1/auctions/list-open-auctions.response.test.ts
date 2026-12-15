@@ -90,7 +90,15 @@ describe("열린 공고 목록 계약", () => {
    * (2026-09-15 `itemUnknown`·`bidState`가 그랬다).
    */
   test("표본 meta는 계약이 요구하는 키를 하나도 빠뜨리지 않는다", () => {
-    expect(Object.keys(meta).toSorted()).toEqual(Object.keys(openAuctionListMetaSchema.shape).toSorted());
+    // `organization`은 기관 필터를 건 요청에만 싣는 opt-in key라 늘 있는 키가 아니다(#933).
+    const required = Object.keys(openAuctionListMetaSchema.shape).filter((key) => key !== "organization");
+    expect(Object.keys(meta).toSorted()).toEqual(required.toSorted());
+  });
+
+  test("기관 필터를 건 응답의 meta는 기관 id를 되돌리고, 안 건 응답에는 그 키가 없어도 된다", () => {
+    expect(openAuctionListMetaSchema.safeParse({ ...meta, organization: "3101" }).success).toBe(true);
+    expect(openAuctionListMetaSchema.safeParse(meta).success).toBe(true);
+    expect(openAuctionListMetaSchema.safeParse({ ...meta, organization: null }).success).toBe(false);
   });
 
   test("열린 공고 목록 응답은 계보 둘을 각각 전부 null로 허용한다", () => {

@@ -27,7 +27,7 @@ const publicProblems = {
  * 학교 상세의 공개 사실 칸이다(06 §6.2). eaT가 공개한 공고·명단에서 센 것이라 계정 몫이 없고 로그인만 묻는다. 고객 배정·eatbid 값은
  * 어디에도 싣지 않는다(PDR-0032 결정 7). 내 사업장 칸은 `me` resource의 `getMyOrganizationRecord`가 겹친다.
  */
-export const organizationV1Operations = {
+export const organizationDetailV1Operations = {
   getOrganizationProfile: defineOperation({
     method: "get",
     versioning: { kind: "uri", prefix: "api", version: "1" },
@@ -112,10 +112,10 @@ export const myOrganizationV1Operations = {
   }),
 } as const;
 
-export const organizationV1OperationRegistry = createOperationRegistry([
-  organizationV1Operations.getOrganizationProfile,
-  organizationV1Operations.listOrganizationBidders,
-  organizationV1Operations.listOrganizationAwardPoints,
+export const organizationDetailV1OperationRegistry = createOperationRegistry([
+  organizationDetailV1Operations.getOrganizationProfile,
+  organizationDetailV1Operations.listOrganizationBidders,
+  organizationDetailV1Operations.listOrganizationAwardPoints,
 ] as const);
 
 export const myOrganizationV1OperationRegistry = createOperationRegistry([

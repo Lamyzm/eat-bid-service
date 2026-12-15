@@ -14,7 +14,7 @@ import {
 } from "@nestjs/common";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
-  organizationV1Operations,
+  organizationDetailV1Operations,
   type AwardPointsQuery,
   type AwardPointsV1Response,
   type OrganizationBiddersV1Response,
@@ -32,9 +32,9 @@ import { OrganizationNotFound } from "../../application/organization-not-found";
 import { toAwardPointsResponse } from "./award-points.presenter";
 import { toOrganizationBiddersResponse, toOrganizationProfileResponse } from "./organization-detail.presenter";
 
-const profile = organizationV1Operations.getOrganizationProfile;
-const bidders = organizationV1Operations.listOrganizationBidders;
-const awardPoints = organizationV1Operations.listOrganizationAwardPoints;
+const profile = organizationDetailV1Operations.getOrganizationProfile;
+const bidders = organizationDetailV1Operations.listOrganizationBidders;
+const awardPoints = organizationDetailV1Operations.listOrganizationAwardPoints;
 
 function httpFailure(error: unknown): unknown {
   if (error instanceof OrganizationNotFound) return new NotFoundException({ code: "ORGANIZATION_NOT_FOUND" });

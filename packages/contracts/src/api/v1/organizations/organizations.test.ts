@@ -4,7 +4,7 @@ import { publicHttpOperationRegistry } from "../../registry";
 import { openAuctionListQuerySchema } from "../auctions/list-open-auctions.query";
 import { organizationBiddersV1ResponseSchema } from "./bidders.response";
 import { myOrganizationRecordV1ResponseSchema } from "./my-record.response";
-import { myOrganizationV1Operations, organizationV1Operations } from "./operations";
+import { myOrganizationV1Operations, organizationDetailV1Operations } from "./operations";
 import { organizationProfileV1ResponseSchema } from "./profile.response";
 
 const lineage = {
@@ -76,12 +76,12 @@ describe("학교 상세 계약(#933)", () => {
     for (const id of ["getOrganizationProfile", "listOrganizationBidders", "listOrganizationAwardPoints", "getMyOrganizationRecord"]) {
       expect(ids).toContain(id);
     }
-    expect(organizationV1Operations.listOrganizationBidders.route).toEqual({ resource: "organizations", segments: [{ kind: "parameter", name: "organizationId" }, "bidders"] });
+    expect(organizationDetailV1Operations.listOrganizationBidders.route).toEqual({ resource: "organizations", segments: [{ kind: "parameter", name: "organizationId" }, "bidders"] });
     expect(myOrganizationV1Operations.getMyOrganizationRecord.route.resource).toBe("me");
   });
 
   test("지난 낙찰 점은 지역 점과 같은 조건 query를 받아 끈 조건도 기준 값을 함께 보낸다", () => {
-    const query = organizationV1Operations.listOrganizationAwardPoints.querySchema.parse({
+    const query = organizationDetailV1Operations.listOrganizationAwardPoints.querySchema.parse({
       floorRate: "90.000", baseAmountNear: "10000000.00", off: "base-amount",
     });
     expect(query).toEqual({ period: "12m", floorRate: "90.000", baseAmountNear: "10000000.00", off: ["base-amount"] });
