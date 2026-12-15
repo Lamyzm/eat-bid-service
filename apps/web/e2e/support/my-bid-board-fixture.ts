@@ -43,7 +43,7 @@ const BROWSE: Record<
 function firmCellOf(row: BidBoardRowWire): BidBoardRowWire['firmCell'] {
   if (row.floorRate?.value === '88.000') return { state: 'not-offered' };
   if (row.baseAmount === null) return { state: 'not-computed' };
-  const offset = Number(BigInt(row.auctionId) % 9n);
+  const offset = Number(BigInt(row.auctionId) % BigInt(9));
   const rate = `88.${String(5870 - offset * 113).padStart(4, '0')}`;
   const units = BigInt(rate.replace('.', ''));
   const base = BigInt(row.baseAmount.amount.replace('.00', ''));
@@ -51,7 +51,7 @@ function firmCellOf(row: BidBoardRowWire): BidBoardRowWire['firmCell'] {
     state: 'value',
     method: 'learned',
     position: {
-      amount: { amount: `${((base * units) / 1_000_000n).toString()}.00`, currency: 'KRW' },
+      amount: { amount: `${((base * units) / BigInt(1_000_000)).toString()}.00`, currency: 'KRW' },
       baseRelativeRate: { value: rate, unit: 'percentage-points' }
     },
     nationalReason: null
