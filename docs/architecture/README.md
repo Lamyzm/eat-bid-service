@@ -1,3 +1,11 @@
+---
+id: ARCHITECTURE-README
+status: active
+canonical_for: architecture-directory-document-map
+last_reviewed: 2026-12-16
+review_trigger: architecture-document-added-or-removed
+---
+
 # 아키텍처 문서 운영
 
 이 디렉터리는 eatbid의 목표 구조를 설명한다. 루트 [`AGENTS.md`](../../AGENTS.md)는
@@ -20,6 +28,7 @@
 | [own-bid-flow.md](own-bid-flow.md) | 내 투찰 관측 조회 한 요청이 어느 모듈·계층·port를 지나고 어떤 판정이 어떤 공개 상태가 되는가? |
 | [frontend-application-foundation.md](frontend-application-foundation.md) | Next route·shell·capability·resource API·routing·shared 경계를 어떻게 책임 분리하는가? |
 | [time-and-value-contracts.md](time-and-value-contracts.md) | 시간·금액·비율·수량·좌표의 의미와 Zod 계약은 어떻게 보존하는가? |
+| [value-model-registry.md](value-model-registry.md) | 값 모델은 무엇이 있고, 각각 무엇이며, 운영에 있고, 성적은 어떤가? |
 | [glossary.md](glossary.md) | 같은 단어를 같은 의미로 쓰고 있는가? |
 | [stack/README.md](stack/README.md) | 현재 기술 기준과 production 전 게이트는 무엇인가? |
 

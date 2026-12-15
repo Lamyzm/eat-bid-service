@@ -8,6 +8,9 @@
 - 근거: 운영 DB 읽기 전용 질의(2026-12-15 14:46~15:40 KST), `main` fffc1b6a 코드, 저장소 밖 실험실
   `F:/Project/eat-bid/data/mechanism/firm-backtest/research-2026-12/`(`stage4-confirm/REPORT.txt`, `lab/ideas.md`)
 
+> 값 모델의 목록·설명·성적·상태는 [`값 모델 장부`](../../architecture/value-model-registry.md)가 원천이다(#965). 아래 0절 표와 장부가
+> 다르면 장부를 따른다.
+
 ## 0. 기준 — 값 방식 전부 공개(사장님 최종 결정 2026-12-15)
 
 - 제품 안에 값 방식(B0·K2·V6·R3 등)을 모두 나열한다. 모델 이름을 내놓는 것과 같다.
