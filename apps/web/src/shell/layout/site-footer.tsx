@@ -35,7 +35,7 @@ export function SiteFooter({ note }: { readonly note?: React.ReactNode } = {}) {
     <footer data-slot='site-footer' className='border-t border-line bg-panel'>
       <div
         data-slot='site-footer-inner'
-        className='grid gap-4 px-4 pt-8 pb-12 text-label text-ink-3 sm:px-8'
+        className='grid gap-4 pt-8 pb-12 text-label text-ink-3'
       >
         <nav aria-label='약관과 방침'>
           <ul className='flex flex-wrap gap-x-5 gap-y-2'>

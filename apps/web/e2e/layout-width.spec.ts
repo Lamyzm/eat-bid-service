@@ -1,7 +1,8 @@
 /**
- * @module 책임: 넓은 창(1366~3840)에서 화면을 옮겨도 틀은 한 자리, 내용 폭은 세 갈래 이하, 화면 제목의 왼쪽 끝은 한 x이고 문서가
- * 옆으로 밀리지 않는지 숫자로 검사한다(가이드 P16 A안, #569). 1366 하나로만 보면 어느 폭 종류도 상한에 닿지 않아 제목이 튀는 것이
- * 보이지 않는다. fill은 상한 없이 창 끝까지 가고, 틀이 칸 늘리기의 기준 container(`page`)인지도 함께 잰다(#914).
+ * @module 책임: 넓은 창(1366~3840)에서 화면을 옮겨도 머리·틀은 한 자리, 내용 폭은 세 갈래 이하, 내용 덩이의 좌우 여백이 같고
+ * (가운데 정렬, #971) wide 화면의 제목이 로고와 한 세로줄이며 문서가 옆으로 밀리지 않는지 숫자로 검사한다. 1366 하나로만 보면
+ * 어느 폭 종류도 상한에 닿지 않아 정렬이 보이지 않는다. fill은 상한 없이 창 끝까지 가고, 틀이 칸 늘리기의 기준
+ * container(`page`)인지도 함께 잰다(#914).
  */
 import { expect, test } from '@playwright/test';
 
@@ -38,14 +39,15 @@ const SIZES = [
 ] as const;
 
 for (const [width, height] of SIZES) {
-  test(`${width}폭에서 화면을 옮겨도 틀 한 자리·내용 폭 셋 이하·제목 x 하나이고 문서가 옆으로 밀리지 않는다`, async ({
+  test(`${width}폭에서 화면을 옮겨도 머리·틀 한 자리·내용 폭 셋 이하·내용 가운데·wide 제목이 로고 줄이고 문서가 옆으로 밀리지 않는다`, async ({
     page
   }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height });
     const frameBox = new Set<string>();
     const contentWidth = new Set<number>();
-    const titleX = new Set<number>();
+    const headerBox = new Set<string>();
+    const titleX = new Map<string, Set<number>>();
     for (const path of ROUTES) {
       await page.goto(path);
       // 이동을 빠르게 하려고 미리 받아 둔 다른 화면 사본이 DOM에 함께 있을 수 있어 보이는 본문 안에서만 찾는다.
@@ -55,6 +57,9 @@ for (const [width, height] of SIZES) {
       await page.waitForLoadState('networkidle');
       const measured = await frame.evaluate((element) => {
         const box = element.getBoundingClientRect();
+        const header = document
+          .querySelector('[data-slot="workspace-header-inner"]')
+          ?.getBoundingClientRect();
         const style = getComputedStyle(element);
         // 내용 폭은 브라우저가 푼 grid 한 줄의 폭이다. 자식이 스스로 더 좁게 묶은 칸은 폭 종류가 아니다.
         // 계산된 값에서 px 숫자만 뽑아, 화면이 칸을 더 나눴다면 한 줄이 아니라는 것도 함께 잡는다.
@@ -69,8 +74,15 @@ for (const [width, height] of SIZES) {
         const logo = document
           .querySelector('[data-slot="workspace-header-inner"]')
           ?.firstElementChild?.getBoundingClientRect();
+        // 내용 덩이(grid 한 줄)의 좌우 여백이다. 틀 안쪽에서 한 줄이 가운데에 서면 둘이 같다.
+        const track = tracks.length === 1 ? (tracks[0] ?? 0) : 0;
+        const innerLeft = box.left + Number.parseFloat(style.paddingLeft);
+        const trackLeft = title === undefined ? innerLeft : title.left;
         return {
           kind: element.getAttribute('data-page-frame'),
+          header: header === undefined ? null : `${Math.round(header.left)}:${Math.round(header.width)}`,
+          sideGap: Math.round(trackLeft - innerLeft),
+          otherSideGap: Math.round(innerLeft + inner - (trackLeft + track)),
           frame: `${Math.round(box.left)}:${Math.round(box.width)}`,
           content: tracks.length === 1 ? Math.round(tracks[0] ?? 0) : null,
           inner: Math.round(inner),
@@ -88,16 +100,28 @@ for (const [width, height] of SIZES) {
         1
       );
       frameBox.add(measured.frame);
+      if (measured.header !== null) headerBox.add(measured.header);
       if (measured.content !== null) contentWidth.add(measured.content);
-      if (measured.titleLeft !== null) titleX.add(measured.titleLeft);
+      if (measured.titleLeft !== null && measured.kind !== null) {
+        titleX.set(measured.kind, (titleX.get(measured.kind) ?? new Set()).add(measured.titleLeft));
+      }
       expect(measured.overflow, `${path} 가로 넘침`).toBeLessThanOrEqual(0);
       // 화면이 넓은 창에서 칸을 더하는 기준은 틀 container다. 이름이 바뀌면 화면들의 `@container/page` 질의가 말없이 죽는다.
       expect(measured.container, `${path} 틀 container`).toBe('page/inline-size');
-      // 로고·화면 제목의 왼쪽 끝이 한 세로줄이다(#305).
-      expect(measured.titleLeft, `${path} 로고와 제목 x`).toBe(measured.logoLeft);
+      // 넓은 창에서 남는 폭이 한쪽 바탕으로 몰리지 않는다 — 내용 덩이의 좌우 여백이 같다(#971).
+      expect(
+        Math.abs(measured.sideGap - measured.otherSideGap),
+        `${path} 좌우 여백 ${measured.sideGap}·${measured.otherSideGap}`
+      ).toBeLessThanOrEqual(1);
+      // wide 화면은 위 머리 안쪽과 같은 폭·같은 가운데라 로고·화면 제목의 왼쪽 끝이 한 세로줄이다(#305, #971).
+      if (measured.kind === 'wide') {
+        expect(measured.titleLeft, `${path} 로고와 제목 x`).toBe(measured.logoLeft);
+      }
     }
     expect([...frameBox], '틀 자리').toHaveLength(1);
+    // 화면을 옮겨도 위 머리 안쪽(메뉴)이 움직이지 않는다.
+    expect([...headerBox], '머리 자리').toHaveLength(1);
     expect(contentWidth.size, `내용 폭 ${[...contentWidth].join('·')}`).toBeLessThanOrEqual(3);
-    expect([...titleX], '제목 x').toHaveLength(1);
+    for (const [kind, xs] of titleX) expect([...xs], `${kind} 제목 x`).toHaveLength(1);
   });
 }

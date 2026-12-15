@@ -1,4 +1,4 @@
-/* 위 머리 높이, 머리·바닥글과 화면 틀의 폭(왼쪽 정렬·폭 종류별 상한), 전역 상세 위치, 보여 주기·인쇄 때 머리에서 뺄 자리만 소유한다. 화면 데이터는 route에 남는다. */
+/* 위 머리 높이, 머리·바닥글과 화면 틀의 폭(가운데 정렬·폭 종류별 상한·좌우 여백), 전역 상세 위치, 보여 주기·인쇄 때 머리에서 뺄 자리만 소유한다. 화면 데이터는 route에 남는다. */
 /* 이 파일은 globals.css와 따로 컴파일되므로 폭 경계 이름(@variant md·xl)을 쓰려면 원천을 참조해야 한다.
    @reference는 값만 읽고 CSS를 다시 내보내지 않는다. 폭 숫자를 여기에 적지 않는다(EAT-154). */
 @reference '../../styles/tokens/breakpoints.css';
@@ -25,21 +25,43 @@
   display: none;
 }
 
-/* 화면 틀(PageFrame)은 머리·바닥글과 함께 늘 셸 칸 전부를 차지하고 같은 좌우 여백을 둔다. 틀 안은 폭 종류의 상한을 가진 한 줄
-   grid이고 머리 줄(제목·도구)과 내용이 모두 그 줄에 왼쪽(로고 x)부터 선다. 그래서 어느 화면·어느 창 폭에서나 로고·화면 제목·
-   내용의 왼쪽 끝이 한 세로줄이고, 제목 옆 기준 시각·검색도 내용의 오른쪽 끝에 맞는다(#305, #569).
-   가이드 P16 A안은 상한 걸린 내용을 가운데로 보내지만 그것은 셸 전폭의 흰 판이 제목과 내용을 한 덩이로 묶어 줄 때 맞는 꼴이다.
-   eatbid는 바탕 위에 카드만 떠 있어, 가운데로 보내면 제목과 내용이 두 덩이로 갈라진다(독립 리뷰 2026-12-10). 남는 폭은 오른쪽
-   바탕으로 둔다. 폭 종류는 화면이 PageFrame의 width로 고르고 숫자는 eatbid.css 토큰만 쓴다. 화면이 mx-auto·max-w-로 틀을 다시
-   짓지 않는다(#240).
+/* 셸 좌우 여백의 유일한 원천이다. 머리 안쪽·바닥글 안쪽·화면 틀이 같은 값을 읽어야 넓은 창에서 셋의 왼쪽 끝이 한 줄로 선다.
+   값은 Tailwind px-4·px-8과 같고 sm 경계에서 넓어진다. 화면이 className으로 px-를 다시 주지 않는다. */
+:root {
+  --shell-gutter: 1rem;
+}
+@variant sm {
+  :root {
+    --shell-gutter: 2rem;
+  }
+}
+
+/* 폭 정책(#971, #569를 대체): 넓은 창에서 남는 폭을 오른쪽 바탕 하나로 몰지 않는다. 화면은 "가운데 정렬(최대 폭)"이나
+   "꽉 채움" 둘 중 하나로 선다(2026-12-16 사장님 결정, 토스증권·X 참고).
+   - 위 머리 안쪽과 바닥글 안쪽은 늘 wide 폭(1760)에서 멈춰 가운데에 선다. 화면을 옮겨도 메뉴가 한 자리에 있다.
+   - 화면 틀은 셸 칸 전부를 차지하고, 그 안의 한 줄 grid(머리 줄과 내용)가 폭 종류의 상한에서 멈춰 가운데에 선다.
+     wide 화면은 머리 안쪽과 같은 폭·같은 가운데라 로고·화면 제목·내용의 왼쪽 끝이 한 세로줄이다.
+   #569는 "바탕 위에 카드만 떠 있어 가운데로 보내면 제목과 내용이 두 덩이로 갈라진다"며 왼쪽 정렬을 골랐다. 그 갈라짐은 머리만
+   왼쪽에 두고 본문만 가운데로 보낼 때 생긴다. 머리 안쪽도 같은 가운데 폭에 세우면 머리·제목·내용이 한 덩이로 읽힌다.
+   fill 화면(상세·심화 분석)은 상한 없이 창 끝까지 펴므로 1824보다 넓은 창에서는 로고보다 바깥에서 시작한다. 머리를 화면 종류에
+   따라 옮기면 결과 → 공고 상세로 갈 때마다 메뉴가 옆으로 튀어 그쪽을 고르지 않았다(screen-system §4).
+   폭 종류는 화면이 PageFrame의 width로 고르고 숫자는 eatbid.css 토큰만 쓴다. 화면이 mx-auto·max-w-로 틀을 다시 짓지 않는다(#240).
    components 층에 두어 화면이 className으로 준 grid 칸이 있으면 그것이 이긴다(틀의 기본값일 뿐 화면 배치를 빼앗지 않는다). */
 @layer components {
+  [data-slot='workspace-header-inner'],
+  [data-slot='site-footer-inner'] {
+    max-width: calc(var(--container-wide) + 2 * var(--shell-gutter));
+    margin-inline: auto;
+    padding-inline: var(--shell-gutter);
+  }
   /* 틀은 이름 있는 container(`page`)다. 넓은 창에서 칸을 늘리는 일은 화면이 `@container/page` 질의로 하고 JS로 창 폭을 재지
      않는다 — server render 그대로 칸이 서서 흔들림(CLS)이 없다. fill 화면은 1366 한 칸 → 1920 둘 → 2560 셋 → 3440 이상 넷으로
      칸을 더하고 글 한 줄은 칸 안에서 길이를 지킨다(screen-system §4). */
   [data-page-frame] {
     container: page / inline-size;
+    padding-inline: var(--shell-gutter);
     grid-template-columns: minmax(0, var(--page-content-max));
+    justify-content: center;
   }
   [data-page-frame='narrow'] {
     --page-content-max: var(--container-narrow);
@@ -50,15 +72,16 @@
   [data-page-frame='fill'] {
     --page-content-max: var(--container-fill);
   }
-  /* 랜딩만 머리 안쪽·틀·바닥글 안쪽을 한 폭에서 멈춰 가운데에 세운다(PublicShell align='center'). 구역마다 창 폭 바탕 띠가 있어
-     가운데로 보내도 제목과 내용이 한 덩이다. 틀에 max-width를 거는 까닭: 히어로처럼 화면이 grid 칸을 직접 나눠도 폭이 풀리지 않게. */
-  [data-shell-align='center'] [data-slot='workspace-header-inner'],
-  [data-shell-align='center'] [data-slot='site-footer-inner'],
-  [data-shell-align='center'] [data-page-frame] {
+  /* 랜딩만 머리 안쪽·틀·바닥글 안쪽을 더 좁은 한 폭(1280)에서 멈춘다(PublicShell width='landing'). 구역마다 창 폭 바탕 띠가 있고
+     히어로가 그 안을 두 칸으로 나누므로, 업무 화면의 1760보다 좁게 묶어 글과 그림이 한 덩이로 읽히게 한다. 틀에 max-width를 거는
+     까닭: 히어로처럼 화면이 grid 칸을 직접 나눠도 폭이 풀리지 않게. */
+  [data-shell-width='landing'] [data-slot='workspace-header-inner'],
+  [data-shell-width='landing'] [data-slot='site-footer-inner'],
+  [data-shell-width='landing'] [data-page-frame] {
     max-width: var(--container-landing);
     margin-inline: auto;
   }
-  [data-shell-align='center'] [data-page-frame] {
+  [data-shell-width='landing'] [data-page-frame] {
     --page-content-max: 100%;
   }
 }

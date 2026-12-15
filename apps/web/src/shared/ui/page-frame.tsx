@@ -1,7 +1,7 @@
 /**
  * @module 책임: 한 화면의 바깥 틀(폭 종류·여백)과 머리(제목·기준 시각)를 소유한다. 화면과 그 뼈대(loading)가 같은
  * 틀을 써야 불러오는 동안과 다 불러온 뒤의 칸이 같은 자리에 선다(#240). 화면은 폭·가운데 정렬을 손으로 고르지 않고 폭 종류 셋
- * 중 하나만 고른다(#569).
+ * 중 하나만 고른다(#569, #971).
  */
 import type { ReactNode } from 'react';
 
@@ -26,9 +26,9 @@ type PageFrameProps = {
 };
 
 /**
- * 틀은 늘 셸 칸 전부를 차지하고 위 머리와 같은 좌우 여백을 둔다. 틀 안의 머리 줄과 내용은 폭 종류의 상한에서 함께 멈추고 왼쪽에
- * 붙는다 — 화면 제목·내용의 왼쪽 끝이 어느 화면에서나 로고와 한 세로줄이다. 상한은 `data-page-frame`을 읽는 shell CSS가
- * 건다(workspace-layout.css).
+ * 틀은 늘 셸 칸 전부를 차지하고 위 머리와 같은 좌우 여백을 둔다. 틀 안의 머리 줄과 내용은 폭 종류의 상한에서 함께 멈추고
+ * 가운데에 선다 — 화면 제목과 내용은 늘 한 덩이이고, wide 화면은 위 머리 안쪽과 같은 폭이라 로고와도 한 세로줄이다. 상한·정렬·
+ * 좌우 여백은 `data-page-frame`을 읽는 shell CSS가 건다(workspace-layout.css).
  */
 export function PageFrame({ labelledBy, width, children, slot, className }: PageFrameProps) {
   return (
@@ -36,10 +36,7 @@ export function PageFrame({ labelledBy, width, children, slot, className }: Page
       data-slot={slot ?? 'page-frame'}
       data-page-frame={width}
       aria-labelledby={labelledBy}
-      className={cn(
-        'grid w-full min-w-0 content-start gap-8 px-4 pt-8 pb-16 sm:px-8 lg:pt-9',
-        className
-      )}
+      className={cn('grid w-full min-w-0 content-start gap-8 pt-8 pb-16 lg:pt-9', className)}
     >
       {children}
     </section>

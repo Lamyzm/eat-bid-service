@@ -28,7 +28,7 @@ export function TopBar({ account, operatorGate }: TopBarProps) {
           제목 x가 맞는다(#305). */}
       <div
         data-slot='workspace-header-inner'
-        className='flex h-full items-center gap-4 px-4 sm:px-8'
+        className='flex h-full items-center gap-4'
       >
         <BrandLink />
         <div className='flex min-w-0 items-center overflow-x-auto [scrollbar-width:none]'>
