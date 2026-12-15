@@ -73,6 +73,7 @@ export class MyBidBoardController {
         rereadIds: query.ids === undefined ? null : [...new Set(query.ids.map((id) => BigInt(id)))],
         page: query.page === undefined ? null : { cursor: query.cursor === undefined ? null : BigInt(query.cursor) },
         includeBusinessCells: query.include?.includes("business-cells") ?? false,
+        includeFirmCell: query.include?.includes("firm-cell") ?? false,
         includeMorningHabit: query.include?.includes("morning-habit") ?? false,
         includeLearnedPick: query.include?.includes("learned-pick") ?? false,
         includeAmountAccess: query.include?.includes("amount-access") ?? false,
@@ -105,7 +106,7 @@ export class MyBidBoardController {
 /**
  * 함께 올 수 없는 조건을 읽기 전에 400으로 막는다. 사업장·참가제한지역 조건과 사업장 값 칸은 사업장 지역 기준에서만 뜻이 있다 — 관심 지역
  * 갈래에서 받으면 고른 사업장과 무관한 지역의 공고가 나온다. 둘러보기는 남의 업체 하나를 보는 화면이라 내 사업장 조건·다시 읽기·쪽 나눔이
- * 없다. `cursor`는 쪽 나눔과만 온다.
+ * 없다. `cursor`는 쪽 나눔과만, 업체 칸(`firm-cell`)은 둘러보기와만 온다.
  */
 function rejectUnpairedConditions(query: MyBidBoardQuery): void {
   const businessScoped = query.businessId !== undefined || query.eligibilityAreaId !== undefined
@@ -113,4 +114,6 @@ function rejectUnpairedConditions(query: MyBidBoardQuery): void {
   if (businessScoped && query.areaBasis !== "business") throw new BadRequestException();
   if (query.firm !== undefined && (businessScoped || query.ids !== undefined || query.page !== undefined)) throw new BadRequestException();
   if (query.cursor !== undefined && query.page === undefined) throw new BadRequestException();
+  // 업체 칸은 둘러보는 업체의 것이다. 둘러보기가 아니면 칸의 주인이 없다.
+  if (query.firm === undefined && (query.include?.includes("firm-cell") ?? false)) throw new BadRequestException();
 }

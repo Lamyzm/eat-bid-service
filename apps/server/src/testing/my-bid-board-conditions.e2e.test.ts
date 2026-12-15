@@ -135,7 +135,7 @@ describe("넣을 공고 조건 HTTP 경계(#919)", () => {
     });
   });
 
-  test("사업장 조건과 사업장 칸은 사업장 기준에서만, cursor는 쪽 모드에서만 받는다", async () => {
+  test("사업장 조건과 사업장 칸은 사업장 기준에서만, cursor는 쪽 모드에서만, 업체 칸은 둘러보기에서만 받는다", async () => {
     await withServer(async (server, calls) => {
       const statuses = await Promise.all([
         request(server).get(boardPath).query({ businessId: "501" }),
@@ -143,8 +143,9 @@ describe("넣을 공고 조건 HTTP 경계(#919)", () => {
         request(server).get(boardPath).query({ include: "business-cells" }),
         request(server).get(boardPath).query({ areaBasis: "business", cursor: "3" }),
         request(server).get(boardPath).query({ firm: "7", areaBasis: "business", businessId: "501" }),
+        request(server).get(boardPath).query({ areaBasis: "business", include: "firm-cell" }),
       ].map(async (pending) => (await pending).status));
-      expect(statuses).toEqual([400, 400, 400, 400, 400]);
+      expect(statuses).toEqual([400, 400, 400, 400, 400, 400]);
       expect(calls.listed).toBe(0);
     });
   });

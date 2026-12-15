@@ -39,9 +39,10 @@ export async function getMyBidBoardWith(
     // 내 공고는 관심 지역 대신 계정 사업장의 참가제한지역으로 고른다(#222·#419). 둘러보기는 그 업체가 넣은 지역을 서버가 따로 읽으므로
     // 보내지 않는다. 이 query를 모르는 옛 server는 400을 내므로 server(v0.1.120) 배포 뒤의 web만 보낸다.
     ...(input.firm === undefined ? { areaBasis: 'business' } : { firm: input.firm }),
-    // 내 공고는 사업장마다 서버가 고른 값 칸을 받는다(#533) — 확장 패널과 같은 판정이라 두 화면이 같은 값을 보인다. 둘러보기 응답은
-    // 이 칸을 싣지 않는다. 이 값을 모르는 옛 server는 400을 내므로 server 배포 뒤의 web만 보낸다.
-    include: input.firm === undefined ? ['morning-habit', 'business-values'] : 'morning-habit'
+    // 내 공고는 사업장마다 서버가 고른 값 칸을 받는다(#533) — 확장 패널과 같은 판정이라 두 화면이 같은 값을 보인다. 둘러보기는 그
+    // 업체가 고객으로 받는 값 칸(`firm-cell`, #963)을 받는다 — 이번 달 맞춤을 따로 옮겨 그리면 운영자가 고객과 다른 값을 본다. 이 값을
+    // 모르는 옛 server는 400을 내므로 server 배포 뒤의 web만 보낸다.
+    include: input.firm === undefined ? ['morning-habit', 'business-values'] : 'firm-cell'
   });
   try {
     return {
