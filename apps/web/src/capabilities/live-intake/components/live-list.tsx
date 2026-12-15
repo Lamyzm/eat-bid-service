@@ -53,6 +53,8 @@ export interface LiveListProps<Row> {
    * 수가 정해진다(live-list.css). 1이면 나누지 않는다.
    */
   readonly streams?: number;
+  /** 줄기 경계에서 앞 줄과 떨어지면 안 되는 줄(재공고 하위 줄 따위)이면 참이다. 그 줄 앞에서는 줄기를 끊지 않는다. */
+  readonly keepWithPrevious?: (row: Row) => boolean;
 }
 
 /** 줄기 수 k마다 자리를 CSS 변수로 싣는다. 폭 질의가 k를 고르면 그 변수만 읽는다 — 서버 그림과 첫 그림이 같다. */
@@ -85,12 +87,13 @@ export function LiveList<Row>({
   focus,
   onReadingChange,
   className,
-  streams = 1
+  streams = 1,
+  keepWithPrevious
 }: LiveListProps<Row>) {
   const layout = layoutLiveGroups(groups, rowKey);
   const plans = Array.from({ length: Math.min(6, streams) - 1 }, (_unused, index) => {
     const k = index + 2;
-    return [k, layoutStreams(layout, k)] as const;
+    return [k, layoutStreams(layout, k, keepWithPrevious)] as const;
   });
   // 끊긴 묶음의 머리는 줄기 수마다 다르다. 모두 그려 두고 지금 줄기 수에 해당하는 것만 CSS가 보인다(data-on).
   const continuations = new Map<
@@ -109,7 +112,12 @@ export function LiveList<Row>({
   const bodyVars: Record<string, string> = {
     '--h1': stackOffset(layout.rowCount, layout.headCount)
   };
-  for (const [k, plan] of plans) bodyVars[`--h${k}`] = heightOf(plan as StreamLayout<unknown>);
+  for (const [k, plan] of plans) {
+    bodyVars[`--h${k}`] = heightOf(plan as StreamLayout<unknown>);
+  }
+  // 폭이 허락하는 줄기 수 k마다 실제로 세울 줄기 수(목록이 짧으면 더 적다). CSS가 이 수로 줄기 폭과 가운데 자리를 낸다.
+  const listVars: Record<string, string> = {};
+  for (const [k, plan] of plans) listVars[`--n${k}`] = String(plan.count);
   const { flashing, settle } = useArrivalFlash(flash);
   const { topRef, listRef } = useReading(onReadingChange);
 
@@ -133,6 +141,7 @@ export function LiveList<Row>({
         ref={listRef}
         className={cn('live-list', className)}
         data-streams={plans.length === 0 ? undefined : plans.map(([k]) => k).join(' ')}
+        style={listVars as CSSProperties}
       >
         <List
           role={semantics === 'rowgroup' ? 'rowgroup' : undefined}

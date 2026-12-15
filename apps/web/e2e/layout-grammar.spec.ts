@@ -27,26 +27,26 @@ const PENDING: Readonly<Record<string, Pending>> = {
   '/today': {
     margins: 2240,
     overflowBelow: 1024,
-    why: '사업장이 열로 늘어나는 옛 결과 표다. 확정 시안 R3 결과 화면이 줄기와 휴대폰 꼴을 갖는다'
+    why: '사업장이 열로 늘어나는 옛 결과 표다. 줄기는 R2 결과 화면 #925, 휴대폰 넘침은 #416이 갚는다'
   },
   '/review': {
     margins: 2240,
     overflowBelow: 1024,
-    why: '사업장별 성적 표 하나뿐이다. 달 추이 줄기와 휴대폰 꼴은 성적 화면을 지을 때 한다'
+    why: '사업장별 성적 표 하나뿐이다. 달 추이 줄기는 #976, 휴대폰 넘침은 #416이 갚는다'
   },
   '/floor': {
     margins: 2240,
     gaps: true,
-    why: '판 꼴로 옮길 심화 분석의 잠시 모습이다. 칸 넷 업체 표가 1360 판을 혼자 채워 빈다 — 지역 목록 레일 + 상세 두 덩이로 지을 때 푼다'
+    why: '판 꼴로 옮길 심화 분석의 잠시 모습이다. 칸 넷 업체 표가 1360 판을 혼자 채워 빈다 — #928(A3)이 레일 + 상세 두 덩이로 갚는다'
   },
   '/admin': {
     margins: Number.NEGATIVE_INFINITY,
-    why: '운영 화면 시험 자료(fixture)가 없어 읽기 실패 칸만 선다. 운영 화면을 지을 때 자료와 함께 잰다'
+    why: '운영 화면 시험 자료(fixture)가 없어 읽기 실패 칸만 선다. #976이 자료와 함께 잰다'
   },
   '/auctions/9105': {
     overflowBelow: 1024,
     gaps: true,
-    why: '공고 상세의 지난 낙찰 표가 칸을 비율로 나눠 빈다. 휴대폰 꼴과 함께 확정 시안 공고 상세를 지을 때 푼다'
+    why: '지난 낙찰 표가 칸을 비율로 나눠 빈다(#976). 휴대폰 넘침은 #416이 갚는다'
   }
 };
 /** 읽는 글 화면(672)은 바깥 여백 기준의 예외다 — 글을 넓히면 읽기 어렵다(screen-system §4). */
@@ -89,7 +89,7 @@ for (const path of ROUTES) {
     await page.waitForLoadState('networkidle');
     const failures: string[] = [];
     const live = (await page.locator('.live-list').count()) > 0;
-    for (const width of [...new Set(WIDTHS)]) {
+    for (const width of new Set(WIDTHS)) {
       await page.setViewportSize({ width, height: 900 });
       // 즉시 반영 목록은 자리를 200ms 움직임으로 옮긴다. 폭을 바꾼 직전의 움직임 한가운데를 재지 않게 끝나길 기다린다.
       if (live) await page.waitForTimeout(260);
@@ -150,7 +150,7 @@ for (const path of ROUTES) {
             (cell) => cell.children.length === 0 && (cell.textContent ?? '').trim() === '–'
           );
           if (dashOnly) continue;
-          const boxes = textBoxes(row).sort((a, b) => a.left - b.left);
+          const boxes = textBoxes(row).toSorted((a, b) => a.left - b.left);
           const panel =
             row.closest('[class*="rounded-panel"], section')?.getBoundingClientRect().width ??
             frame?.getBoundingClientRect().width ??

@@ -31,57 +31,47 @@
 }
 
 .work-list-heads {
+  --n: 1;
   display: grid;
   column-gap: 12px;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.work-list-heads > .work-list-head:not(:first-child) {
-  display: none;
+  /* 목록 줄기와 같은 폭·같은 가운데 자리다(live-list.css). 줄기 수보다 많은 사본은 높이 0인 다음 줄로 밀려 잘린다. */
+  grid-template-columns: repeat(
+    var(--n),
+    min(85rem, calc((100% - (var(--n) - 1) * 12px) / var(--n)))
+  );
+  grid-template-rows: auto;
+  grid-auto-rows: 0;
+  justify-content: center;
+  overflow: hidden;
 }
 
 @container live-streams (min-width: 2172px) {
   .work-list-heads {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .work-list-heads > .work-list-head:nth-child(-n + 2) {
-    display: grid;
+    --n: var(--n2);
   }
 }
 
 @container live-streams (min-width: 3264px) {
   .work-list-heads {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .work-list-heads > .work-list-head:nth-child(-n + 3) {
-    display: grid;
+    --n: var(--n3);
   }
 }
 
 @container live-streams (min-width: 4356px) {
   .work-list-heads {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .work-list-heads > .work-list-head:nth-child(-n + 4) {
-    display: grid;
+    --n: var(--n4);
   }
 }
 
 @container live-streams (min-width: 5448px) {
   .work-list-heads {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .work-list-heads > .work-list-head:nth-child(-n + 5) {
-    display: grid;
+    --n: var(--n5);
   }
 }
 
 @container live-streams (min-width: 6540px) {
   .work-list-heads {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .work-list-heads > .work-list-head:nth-child(-n + 6) {
-    display: grid;
+    --n: var(--n6);
   }
 }
 

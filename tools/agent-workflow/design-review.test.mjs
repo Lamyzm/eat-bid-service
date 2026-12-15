@@ -7,6 +7,7 @@ import {
   GATE_PULL_REQUEST,
   SECTION_HEADING,
   SENTENCE_GATE_PULL_REQUEST,
+  WIDTH_GATE_PULL_REQUEST,
   appliesByOpenedTime,
   describeVerdict,
   isScreenPath,
@@ -35,6 +36,8 @@ function filledSection(overrides = {}, evidence = EVIDENCE) {
     "ext-korean-humanizer": "해당 없음 — 글을 바꾸지 않음",
     "소리 내 읽기": "통과 — 근거 표의 문장 하나",
     "스크린샷(PC 1366×768)": "F:/eatbid-local/shots/work-1366.png",
+    "스크린샷(넓은 폭)": "F:/eatbid-local/shots/work-2560.png · work-3840.png",
+    꼴: "흐름 — 마감 시각 순서로 읽는 목록, 넓으면 줄기로 나눔",
     시안: "https://claude.ai/artifacts/abc",
     ...overrides,
   };
@@ -232,4 +235,36 @@ test("판정 글은 바뀐 화면 파일과 모자란 줄을 함께 말한다", 
 
   assert.match(text, /work-row\.tsx/u);
   assert.match(text, /PULL_REQUEST_TEMPLATE/u);
+});
+
+test("꼴 줄은 흐름·판·해당 없음 가운데 하나와 까닭을 요구한다", () => {
+  const judge = (form) => judgeDesignReview({ changedPaths: SCREEN, body: filledSection({ 꼴: form }) });
+  assert.equal(judge("판 — 요약·그림·표 판이 폭을 나눠 씀").ok, true);
+  assert.equal(judge("해당 없음 — 문구만 고침").ok, true);
+  assert.equal(judge("흐름").ok, false);
+  assert.equal(judge("가운데 정렬 — 넓으면 가운데").ok, false);
+  const missing = judge(null);
+  assert.equal(missing.ok, false);
+  assert.match(missing.problems.join("\n"), /꼴/u);
+});
+
+test("넓은 폭 스크린샷 줄은 경로·링크나 까닭 붙은 해당 없음을 요구한다", () => {
+  const judge = (wide) =>
+    judgeDesignReview({ changedPaths: SCREEN, body: filledSection({ "스크린샷(넓은 폭)": wide }) });
+  assert.equal(judge("https://claude.ai/artifact/shots — 2560·3840").ok, true);
+  assert.equal(judge("해당 없음 — 화면 배치를 바꾸지 않음").ok, true);
+  assert.equal(judge("해당 없음").ok, false);
+  assert.equal(judge(null).ok, false);
+});
+
+test("꼴·넓은 폭 칸을 들여온 PR 병합 전에 연 화면 PR은 그 둘을 빼고 판정한다", () => {
+  const old = filledSection({ 꼴: null, "스크린샷(넓은 폭)": null });
+  assert.equal(judgeDesignReview({ changedPaths: SCREEN, body: old, widthEvidence: false }).ok, true);
+  assert.equal(judgeDesignReview({ changedPaths: SCREEN, body: old }).ok, false);
+  const gateMergedAt = "2026-12-17T03:00:00Z";
+  const opened = (pullRequestNumber, createdAt) =>
+    appliesByOpenedTime({ pullRequestNumber, createdAt, gateMergedAt, gatePullRequest: WIDTH_GATE_PULL_REQUEST });
+  assert.equal(opened(972, "2026-12-16T09:00:00Z"), false);
+  assert.equal(opened(980, "2026-12-17T04:00:00Z"), true);
+  assert.equal(opened(WIDTH_GATE_PULL_REQUEST, "2026-12-16T09:00:00Z"), true);
 });

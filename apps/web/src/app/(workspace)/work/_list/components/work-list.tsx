@@ -4,7 +4,9 @@
  */
 'use client';
 
-import { LiveList } from '@/capabilities/live-intake';
+import type { CSSProperties } from 'react';
+
+import { LiveList, streamCountOf } from '@/capabilities/live-intake';
 import { cn } from '@/shared/lib/cn';
 
 import type { WorkGroupView, WorkRowView } from '../utils/present-work-groups';
@@ -52,12 +54,18 @@ function ColumnHead({ copy }: { readonly copy: number }) {
 
 export function WorkList({ groups, asOf, flash, focus, onReadingChange }: WorkListProps) {
   const heads = new Map(groups.map((group) => [group.key, group.head]));
+  // 열 머리 사본도 목록과 같은 줄기 수로 선다(--n{k}). 목록이 짧으면 넓은 창에서도 줄기가 적다(live-list와 같은 계산).
+  const slotCount = groups.reduce((sum, group) => sum + group.rows.length + 1, 0);
+  const streamVars: Record<string, string> = {};
+  for (let k = 2; k <= MAX_STREAMS; k += 1)
+    streamVars[`--n${k}`] = String(streamCountOf(slotCount, k));
   return (
     <div
       role='table'
       aria-label='넣을 공고'
       aria-describedby='work-list-caption'
       className='work-streams mt-2'
+      style={streamVars as CSSProperties}
     >
       <p id='work-list-caption' className='sr-only'>
         마감 시각별 공고 목록
@@ -71,6 +79,7 @@ export function WorkList({ groups, asOf, flash, focus, onReadingChange }: WorkLi
         semantics='rowgroup'
         className='work-list'
         streams={MAX_STREAMS}
+        keepWithPrevious={(row) => row.continued}
         groups={groups}
         rowKey={(row) => row.key}
         renderRow={(row) => <WorkRow row={row} asOf={asOf} />}

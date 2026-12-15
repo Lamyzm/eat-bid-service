@@ -5,9 +5,11 @@
 /* 이 파일은 따로 컴파일된다. 층 순서를 여기서도 적어 두어 불러오는 순서와 상관없이 utilities가 components를 이기게 한다. */
 @layer theme, base, components, utilities;
 
-/* 위 머리 높이의 유일한 원천이다(부품판 머리 60px, 아래 선 없음). 화면의 sticky 자리들이 이 값 아래에 붙는다. */
+/* 위 머리 높이의 유일한 원천이다(아래 선 없음). 화면의 sticky 자리들이 이 값 아래에 붙는다. 토스증권 PC 위 머리 실측(2026-12-16,
+   1366·2560 같음)에 맞춘 52다 — 메뉴 칸 36 위아래 8, 로고 글자 높이 18 남짓, 검색칸 32. 부품판·시안의 60은 메뉴 칸에 비해
+   위아래가 12씩 비어 두꺼워 보였다(사장님 지적, #971). */
 [data-workspace-shell] {
-  --workspace-header-height: 60px;
+  --workspace-header-height: 52px;
   /* 오른쪽 보조 패널의 폭이다. 패널과 머리·바닥글의 곁 자리가 같은 값을 읽는다. */
   --shell-dock-width: 320px;
 }
@@ -43,8 +45,9 @@
    - 흐름 꼴(narrow·flow): 위에서 아래로 읽는 목록·글이다. 한 줄은 내용이 실제로 채우는 폭(flow 1360, narrow 672)에서 멈춰
      가운데에 선다. 흐름을 줄기로 나눌 줄 아는 화면(`data-page-streams`)은 줄기 둘이 들어가는 창부터 틀 전부를 쓰고 목록이
      줄기(1080~1360)로 나뉜다 — 한 줄이 끝까지 늘거나 가운데 작은 덩이만 남지 않는다.
-   - 판 꼴(panels): 요약·그림·표 판이 폭을 나눠 쓰는 화면이다. 틀 전부를 쓰고 판이 제 최대 폭까지 늘며 옆에 선다.
-   - 위 머리 안쪽과 바닥글 안쪽은 보이는 틀과 같은 꼴로 선다: 흐름은 1360 가운데, 판·줄기로 펼친 흐름은 여백까지 꽉 채움.
+   - 판 꼴(panels): 요약·그림·표 판이 폭을 나눠 쓰는 화면이다. 판이 제 최대 폭까지 늘며 옆에 서고, 판이 다 늘면(4640) 덩이째
+     가운데에 선다. 없는 판을 지어 채우지 않는다.
+   - 위 머리 안쪽과 바닥글 안쪽은 보이는 틀과 같은 꼴로 선다: 흐름은 1360 가운데, 판은 4640 가운데, 줄기로 펼친 흐름은 꽉 채움.
      그래서 로고·화면 제목·내용의 왼쪽 끝이 한 세로줄이다(narrow만 읽는 글 한 줄이라 안쪽에 선다). 값은 server render 때 이미
      정해져(틀이 HTML에 있다) 첫 그림부터 제자리다.
    #569는 "가운데로 보내면 제목과 내용이 두 덩이로 갈라진다"며 왼쪽 정렬을 골랐다. 그 갈라짐은 머리만 왼쪽에 두고 본문만 가운데로
@@ -67,7 +70,7 @@
         [data-page-frame='panels']:not([style*='display: none'], [style*='display: none'] *)
     )
     :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
-    max-width: none;
+    max-width: calc(var(--container-panels) + 2 * var(--shell-gutter));
   }
   /* 곁 자리: 넓은 창에서 본문 양옆에 서는 보조 칸(오른쪽 보조 패널, 나중의 왼쪽 거르개·바로 가기)이 차지하는 폭이다. 머리와 바닥글이
      그만큼 안쪽 칸을 줄여, 곁 칸이 열려도 머리 안쪽이 본문 칸과 같은 자리에서 가운데·꽉 채움을 계산한다. 본문 칸은
@@ -95,7 +98,23 @@
     --page-content-max: var(--container-flow);
   }
   [data-page-frame='panels'] {
+    --page-content-max: var(--container-panels);
+  }
+  /* 줄기를 갖춘 흐름 틀은 틀 전부를 쓰되, 줄기 둘이 들어가기 전에는 그 안의 덩이를 1360에서 멈춰 가운데에 세운다. 틀 자신은 제
+     container 질의로 꾸밀 수 없어 덩이(틀의 자식)를 꾸민다 — 경계는 목록 줄기 경계(목록 2172 = 덩이 2196 - 판 안쪽 24)와 같은
+     container 값이라 오른쪽 보조 패널이 열려도 어긋나지 않는다. */
+  [data-page-frame='flow'][data-page-streams] {
     --page-content-max: 100%;
+  }
+  [data-page-frame='flow'][data-page-streams] > * {
+    width: 100%;
+    max-width: var(--container-flow);
+    justify-self: center;
+  }
+  @container page (min-width: 2196px) {
+    [data-page-frame='flow'][data-page-streams] > * {
+      max-width: none;
+    }
   }
   /* 랜딩만 머리 안쪽·틀·바닥글 안쪽을 더 좁은 한 폭(1280)에서 멈춘다(PublicShell width='landing'). 구역마다 창 폭 바탕 띠가 있고
      히어로가 그 안을 두 칸으로 나누므로 글과 그림이 한 덩이로 읽히게 한다. 틀에 max-width를 거는 까닭: 히어로처럼 화면이 grid
@@ -111,15 +130,11 @@
   }
 }
 
-/* 줄기로 펼친 흐름: 줄기 둘(1080×2 + 간격 12)과 판 안쪽 여백(24)·틀 여백(32×2)이 들어가는 창(2260)부터 틀 전부를 쓰고 머리도
-   꽉 채운다. 그 직전 창에서 본문 1360의 바깥 여백은 각 20% 아래다.
-   틀 자신의 칸은 자기 container 질의로 바꿀 수 없어 창 폭 질의를 쓴다 — 오른쪽 보조 패널이 열린 동안은 본문이 그만큼 좁아 줄기
-   판정(목록 container 질의)이 늦게 켜질 뿐 넘치지 않는다. 숫자는 live-list.css의 줄기 경계와 함께 바꾼다. */
-@media (min-width: 2260px) {
+/* 줄기로 펼친 흐름의 머리: 머리는 틀 container 밖이라 창 폭 질의로 따라간다. 덩이 경계 2196에 틀 여백 64와 Windows 스크롤바 17을
+   더한 2277이다 — 사장님 PC(Windows Chrome)는 스크롤바가 자리를 차지한다. 스크롤바가 없는 창에서는 2260~2277 사이 17px만 머리가
+   가운데에 남는다. 오른쪽 보조 패널이 열린 동안은 패널 폭만큼 이 경계가 늦다(곁 자리 변수는 머리 정렬만 맞춘다). */
+@media (min-width: 2277px) {
   @layer components {
-    [data-page-frame='flow'][data-page-streams] {
-      --page-content-max: 100%;
-    }
     [data-workspace-shell]:has(
         #main-content
           [data-page-frame='flow'][data-page-streams]:not(

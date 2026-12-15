@@ -81,12 +81,19 @@ for (const [width, height] of SIZES) {
             : [...element.children].find(
                 (child) => getComputedStyle(child).position !== 'absolute'
               );
-        const title = inFlow?.getBoundingClientRect();
+        // 줄기를 갖춘 흐름 틀은 틀 칸이 늘 전부이고 덩이(틀의 자식)가 1360에서 멈춘다. 그 틀은 가장 넓은 덩이로 왼쪽 끝과 폭을 잰다.
+        const streams = element.hasAttribute('data-page-streams');
+        const block = [...element.children]
+          .filter((child) => getComputedStyle(child).position !== 'absolute')
+          .toSorted((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0];
+        const title = (streams && block !== undefined ? block : inFlow)?.getBoundingClientRect();
         const logo = document
           .querySelector('[data-slot="workspace-header-inner"]')
           ?.firstElementChild?.getBoundingClientRect();
         // 내용 덩이(grid 한 줄)의 좌우 여백이다. 틀 안쪽에서 한 줄이 가운데에 서면 둘이 같다.
-        const track = tracks.length === 1 ? (tracks[0] ?? 0) : 0;
+        const trackPx = tracks.length === 1 ? (tracks[0] ?? 0) : 0;
+        const track =
+          streams && block !== undefined ? block.getBoundingClientRect().width : trackPx;
         const innerLeft = box.left + Number.parseFloat(style.paddingLeft);
         const trackLeft = title === undefined ? innerLeft : title.left;
         return {
@@ -97,7 +104,7 @@ for (const [width, height] of SIZES) {
           sideGap: Math.round(trackLeft - innerLeft),
           otherSideGap: Math.round(innerLeft + inner - (trackLeft + track)),
           frame: `${Math.round(box.left)}:${Math.round(box.width)}`,
-          content: tracks.length === 1 ? Math.round(tracks[0] ?? 0) : null,
+          content: tracks.length === 1 ? Math.round(track) : null,
           inner: Math.round(inner),
           titleLeft: title === undefined ? null : Math.round(title.left),
           logoLeft: logo === undefined ? null : Math.round(logo.left),
