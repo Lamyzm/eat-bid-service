@@ -31,6 +31,14 @@ export class CheckAuctionAmountAccess {
     private readonly clock: Clock,
   ) {}
 
+  /**
+   * 계정이 지금 이용권을 가졌는가다. 업체 조회(ADR 0099 결정 6)가 묻는다. 금액 경로와 달리 읽지 못하면 던진다 — 업체 조회는 닫아 둘 목록이
+   * 따로 없어, 장애를 `이용권 없음`으로 보이지 않고 503으로 알린다.
+   */
+  holdsPass(workspaceId: bigint): Promise<boolean> {
+    return this.passes.holdsActivePass({ workspaceId, at: this.clock.now() });
+  }
+
   async forWorkspace(input: {
     readonly workspaceId: bigint;
     readonly auctionAttemptIds: readonly bigint[];

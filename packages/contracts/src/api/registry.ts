@@ -5,6 +5,7 @@ import { codeSchemeV1OperationRegistry } from "./v1/code-schemes/operations";
 import { eligibilityAreaV1OperationRegistry } from "./v1/eligibility-areas/operations";
 import { extensionV1OperationRegistry } from "./v1/extension/compatibility.operations";
 import { intakeV1OperationRegistry } from "./v1/intake/status.operations";
+import { intakeTodayV1OperationRegistry } from "./v1/intake/today.operations";
 import { myBidBoardV1OperationRegistry } from "./v1/me/bid-board.operations";
 import { auctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger.operations";
 import { myAuctionLedgerV1OperationRegistry } from "./v1/me/auction-ledger-mine.operations";
@@ -21,8 +22,11 @@ import { myRegionPreferenceV1OperationRegistry } from "./v1/me/region-preference
 import { analysisV1OperationRegistry } from "./v1/analysis/operations";
 import { floorLineV1OperationRegistry } from "./v1/analysis/floor-lines.operations";
 import { areaAwardPointsV1OperationRegistry } from "./v1/analysis/areas/award-points.operations";
+import { areaMarketV1OperationRegistry } from "./v1/analysis/areas/area-market.operations";
+import { myAreasV1OperationRegistry } from "./v1/me/areas/operations";
 import { myAuctionV1OperationRegistry } from "./v1/me/auctions/operations";
 import { myOrganizationV1OperationRegistry, organizationDetailV1OperationRegistry } from "./v1/organizations/operations";
+import { firmV1OperationRegistry } from "./v1/firms/operations";
 import { myContactV1OperationRegistry } from "./v1/me/contact.operations";
 import { myReadinessV1OperationRegistry } from "./v1/me/readiness.operations";
 import { operatorContactSettingV1OperationRegistry } from "./v1/operator/contact-setting.operations";
@@ -53,13 +57,19 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...floorLineV1OperationRegistry,
   // 공고·학교 상세 지난 공고 판의 참가제한지역 낙찰 점이다(#931). 같은 `analysis` resource의 공개 낙찰 사실이라 로그인만 묻는다.
   ...areaAwardPointsV1OperationRegistry,
+  // 심화 분석 전국·지역 상세의 공개 사실이다(#926). 같은 `analysis` resource의 지역 mart 숫자라 로그인만 묻는다.
+  ...areaMarketV1OperationRegistry,
   // 학교(구매기관) 상세의 공개 사실 칸이다(#933). 공개 공고·명단에서 센 것이라 로그인만 묻고 고객 배정은 싣지 않는다.
   ...organizationDetailV1OperationRegistry,
+  // 업체 상세·업체 찾기다(#936). 다른 업체의 이력이라 계정 이용권이 있을 때만 열고 고객 배정은 싣지 않는다(ADR 0099 결정 6).
+  ...firmV1OperationRegistry,
   ...sessionV1OperationRegistry,
   // 브라우저 확장이 자기 버전을 서버의 최소 버전과 맞춰 본다(#488). 개인 응답이 아니고 로그인 없이 부르므로 `me`가 아니라 따로 둔다.
   ...extensionV1OperationRegistry,
   // 수집 표지다. 계정과 무관한 공개 사실이라 `me`가 아니라 자기 resource에 산다(ADR 0121 결정 4).
   ...intakeV1OperationRegistry,
+  // 오늘 수집이다(#927). 같은 `intake` resource의 공개 수집 사실이라 로그인만 묻는다.
+  ...intakeTodayV1OperationRegistry,
   ...meV1OperationRegistry,
   // 같은 `me` resource라 개인 응답 헤더 prefix는 계정 registry가 이미 만든다. 관심 지역도 개인 상태이며
   // 공개 registry에 함께 있어야 OpenAPI와 경계 검사가 이 두 operation을 본다.
@@ -82,6 +92,8 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   // 결과 화면의 계정 단위 장부·바뀐 줄과 내 지역 다른 공고다(#924). 같은 장부 규칙을 쓰는 개인 응답이라 `me`에 산다.
   ...myAuctionLedgerV1OperationRegistry,
   ...myAreaAwardsV1OperationRegistry,
+  // 심화 분석 내 지역 목록·지역 하나의 내 성적이다(#926). 계정 사업장으로 정해지는 개인 응답이라 `me`에 산다.
+  ...myAreasV1OperationRegistry,
   // 공고 상세의 사업장마다 값 칸·결과다(#931). 넣을 공고와 장부의 판정을 공고 하나에 쓰는 개인 응답이라 `me`에 산다.
   ...myAuctionV1OperationRegistry,
   // 학교 상세의 내 성적이다(#933). 기관 장부를 사업장마다 센 개인 응답이라 `me`에 산다.

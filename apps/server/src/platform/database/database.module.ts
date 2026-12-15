@@ -61,7 +61,13 @@ import { DrizzleBidBoardItemHistoryReader } from "../../modules/procurement/infr
 import { DrizzleBusinessAreaReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-business-area-reader";
 import { DrizzleMyAuctionLedgerReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-my-auction-ledger-reader";
 import { DrizzleAwardPointsReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-award-points-reader";
+import { DrizzleAreaMarketReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-area-market-reader";
 import { DrizzleOrganizationDetailReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-organization-detail-reader";
+import { DrizzleFirmDetailReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-firm-detail-reader";
+import {
+  DrizzleFirmSearchUsageStore,
+  type FirmSearchUsageDatabase,
+} from "../../modules/procurement/infrastructure/drizzle/drizzle-firm-search-usage-store";
 import { DrizzleAreaAwardsReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-area-awards-reader";
 import type { SharedCustomerReader } from "../../modules/procurement/application/shared-customer-reader";
 import { DrizzleSharedCustomerReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
@@ -92,6 +98,7 @@ import type { CollectionMonitorReader } from "../../modules/operations/applicati
 import { DrizzleCollectionMonitorReader } from "../../modules/operations/infrastructure/drizzle/drizzle-collection-monitor-reader";
 import type { IntakeStatusReader } from "../../modules/operations/application/intake-status-reader";
 import { DrizzleIntakeStatusReader } from "../../modules/operations/infrastructure/drizzle/drizzle-intake-status-reader";
+import { DrizzleIntakeTodayReader } from "../../modules/operations/infrastructure/drizzle/drizzle-intake-today-reader";
 import type { ItemCellReader } from "../../modules/procurement/application/item-cell-reader";
 import type { AnalysisTimeSeriesReader } from "../../modules/procurement/application/analysis-time-series-reader";
 import type { CodeReader } from "../../modules/reference/application/code-reader";
@@ -144,6 +151,7 @@ import {
   VALUE_CHECK_SCORE_READER,
   COLLECTION_MONITOR_READER,
   INTAKE_STATUS_READER,
+  INTAKE_TODAY_READER,
   ITEM_CELL_READER,
   MY_FLOOR_BID_READER,
   ANALYSIS_TIME_SERIES_READER,
@@ -159,7 +167,10 @@ import {
   MY_AUCTION_LEDGER_READER,
   AREA_AWARDS_READER,
   AWARD_POINTS_READER,
+  AREA_MARKET_READER,
   ORGANIZATION_DETAIL_READER,
+  FIRM_DETAIL_READER,
+  FIRM_SEARCH_USAGE_STORE,
   OPERATOR_CUSTOMER_READER,
   OPERATOR_CUSTOMER_CHANGE_STORE,
   OPERATOR_NOTE_STORE,
@@ -319,9 +330,26 @@ export class DatabaseModule {
         useFactory: (connection: ManagedDatabase) => new DrizzleAwardPointsReader(connection.database),
       },
       {
+        // 심화 분석 지역 숫자도 활성 지역 mart build 하나를 고정해 읽는다(#926).
+        provide: AREA_MARKET_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase) => new DrizzleAreaMarketReader(connection.database),
+      },
+      {
         provide: ORGANIZATION_DETAIL_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase) => new DrizzleOrganizationDetailReader(connection.database),
+      },
+      {
+        provide: FIRM_DETAIL_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase) => new DrizzleFirmDetailReader(connection.database),
+      },
+      {
+        provide: FIRM_SEARCH_USAGE_STORE,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase) =>
+          new DrizzleFirmSearchUsageStore(connection.database as unknown as FirmSearchUsageDatabase),
       },
       {
         // 심화 분석도 등록 사업장 판정과 같은 스냅샷 handle만 받아 읽는다.
@@ -601,6 +629,12 @@ export class DatabaseModule {
         useFactory: (connection: ManagedDatabase): IntakeStatusReader =>
           overrides.intakeStatusReader ?? new DrizzleIntakeStatusReader(connection.database),
       },
+      {
+        // 오늘 수집도 원장·mart 읽기뿐이다. 활성 build 하나를 고정해 회차 띠와 줄을 읽는다(#927).
+        provide: INTAKE_TODAY_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase) => new DrizzleIntakeTodayReader(connection.database),
+      },
     ];
     return {
       global: true,
@@ -611,6 +645,7 @@ export class DatabaseModule {
         VALUE_CHECK_SCORE_READER,
         COLLECTION_MONITOR_READER,
         INTAKE_STATUS_READER,
+        INTAKE_TODAY_READER,
         OPERATOR_GRANT_READER,
         REGION_PREFERENCE_REPOSITORY,
         CONTACT_REPOSITORY,
@@ -628,7 +663,10 @@ export class DatabaseModule {
         MY_AUCTION_LEDGER_READER,
         AREA_AWARDS_READER,
         AWARD_POINTS_READER,
+        AREA_MARKET_READER,
         ORGANIZATION_DETAIL_READER,
+        FIRM_DETAIL_READER,
+        FIRM_SEARCH_USAGE_STORE,
         OPERATOR_CUSTOMER_READER,
         OPERATOR_CUSTOMER_CHANGE_STORE,
         OPERATOR_NOTE_STORE,

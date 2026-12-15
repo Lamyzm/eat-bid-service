@@ -1,5 +1,6 @@
 /** @module 책임: 조달 기능의 use case와 HTTP controller를 주입 토큰에 연결하는 Nest 조립만 담당한다. */
 import { Module } from "@nestjs/common";
+import { FIRM_SEARCH_DAILY_LIMIT } from "@eatbid/contracts";
 import type { AuctionReader } from "./application/auction-reader";
 import type { AuctionRosterReader } from "./application/auction-roster-reader";
 import { CachedAuctionLedgerReader } from "./infrastructure/caching/cached-auction-ledger-reader";
@@ -41,8 +42,16 @@ import type { AuctionLedgerReader } from "./application/auction-ledger-reader";
 import { AuctionLedgerController } from "./presentation/http/auction-ledger.controller";
 import { MyAuctionLedgerController } from "./presentation/http/my-auction-ledger.controller";
 import { MyAreaAwardsController } from "./presentation/http/area-awards.controller";
+import { AreaMarketController, MyAreasController } from "./presentation/http/area-market.controller";
+import { AreaMarket } from "./application/area-market";
+import { MyAreaMarket } from "./application/area-market-mine";
+import type { AreaMarketReader } from "./application/area-market-reader";
 import { AwardPointsController } from "./presentation/http/award-points.controller";
 import { OrganizationDetailController } from "./presentation/http/organization-detail.controller";
+import { FirmDetailController } from "./presentation/http/firm-detail.controller";
+import { GetFirmDetail } from "./application/firm-detail";
+import { SearchFirms } from "./application/search-firms";
+import type { FirmDetailReader, FirmSearchUsageStore } from "./application/firm-detail-reader";
 import { OrganizationRecordController } from "./presentation/http/organization-record.controller";
 import { GetOrganizationDetail, ListOrganizationAwardPoints } from "./application/organization-detail";
 import type { OrganizationDetailReader } from "./application/organization-detail-reader";
@@ -128,8 +137,11 @@ import {
   BID_BOARD_ITEM_HISTORY_READER,
   MY_AUCTION_LEDGER_READER,
   AREA_AWARDS_READER,
+  AREA_MARKET_READER,
   AWARD_POINTS_READER,
   ORGANIZATION_DETAIL_READER,
+  FIRM_DETAIL_READER,
+  FIRM_SEARCH_USAGE_STORE,
   OWN_BID_READER,
   MARKET_ROUND_READER,
   MORNING_HABIT_READER,
@@ -461,11 +473,45 @@ const listAreaAwardPointsProvider = {
   useFactory: (reader: AwardPointsReader) => new ListAreaAwardPoints(reader),
 };
 
+// 심화 분석 지역 숫자는 활성 참가제한지역 mart build 하나에서 읽고 50건 판정을 한 곳에서 붙인다(#926).
+const areaMarketProvider = {
+  provide: AreaMarket,
+  inject: [AREA_MARKET_READER, CLOCK],
+  useFactory: (reader: AreaMarketReader, clock: Clock) => new AreaMarket(reader, clock),
+};
+
+// 내 지역은 넣을 공고·결과와 같은 사업장 지역 규칙으로 정한다(#926).
+const myAreaMarketProvider = {
+  provide: MyAreaMarket,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, BUSINESS_AREA_READER, AREA_MARKET_READER, CLOCK],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    businessAreas: BusinessAreaReader,
+    reader: AreaMarketReader,
+    clock: Clock,
+  ) => new MyAreaMarket(snapshot, businesses, businessAreas, reader, clock),
+};
+
 // 학교 상세의 공개 사실 칸이다(#933). 머리·요약·자주 넣는 업체는 기관 장부와 같은 "지난 12달" 창, 지난 낙찰 점은 지역 점과 같은 규칙이다.
 const getOrganizationDetailProvider = {
   provide: GetOrganizationDetail,
   inject: [ORGANIZATION_DETAIL_READER, CLOCK],
   useFactory: (reader: OrganizationDetailReader, clock: Clock) => new GetOrganizationDetail(reader, clock),
+};
+
+// 업체 상세·업체 찾기다(#936). 이용권 판정은 금액 경로와 같은 계정 이용권 하나이고, 검색 하루 한도는 계약 상수다(ADR 0099 결정 6).
+const getFirmDetailProvider = {
+  provide: GetFirmDetail,
+  inject: [FIRM_DETAIL_READER, CheckAuctionAmountAccess, CLOCK],
+  useFactory: (reader: FirmDetailReader, pass: CheckAuctionAmountAccess, clock: Clock) => new GetFirmDetail(reader, pass, clock),
+};
+
+const searchFirmsProvider = {
+  provide: SearchFirms,
+  inject: [FIRM_DETAIL_READER, FIRM_SEARCH_USAGE_STORE, CheckAuctionAmountAccess, CLOCK],
+  useFactory: (reader: FirmDetailReader, usage: FirmSearchUsageStore, pass: CheckAuctionAmountAccess, clock: Clock) =>
+    new SearchFirms(reader, usage, pass, clock, FIRM_SEARCH_DAILY_LIMIT),
 };
 
 const listOrganizationAwardPointsProvider = {
@@ -593,7 +639,10 @@ const findMyBidObservationsProvider = {
     MyAuctionLedgerController,
     MyAreaAwardsController,
     AwardPointsController,
+    AreaMarketController,
+    MyAreasController,
     OrganizationDetailController,
+    FirmDetailController,
     OrganizationRecordController,
     AuctionDetailController,
     OperatorFirmLedgerController,
@@ -620,7 +669,11 @@ const findMyBidObservationsProvider = {
     listMyAuctionLedgerArrivalsProvider,
     listMyAreaAwardsProvider,
     listAreaAwardPointsProvider,
+    areaMarketProvider,
+    myAreaMarketProvider,
     getOrganizationDetailProvider,
+    getFirmDetailProvider,
+    searchFirmsProvider,
     listOrganizationAwardPointsProvider,
     getMyOrganizationRecordProvider,
     getMyAuctionBidValuesProvider,
