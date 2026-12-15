@@ -89,8 +89,12 @@ function BusinessBlock({
       data-slot='summary-business'
       className='grid grid-cols-[10rem_10rem_repeat(5,minmax(0,7.5rem))] items-center gap-x-1 py-2 [&+&]:border-t [&+&]:border-line'
     >
-      <div className='row-span-2 grid content-center gap-0.5'>
-        <span className='text-body font-bold'>{business.name}</span>
+      {/* 이름 칸은 10rem 한 줄이다. 긴 업체 이름이 두 줄로 꺾이며 옆 `내 값` 칸 위로 넘치던 것(#971)을 줄임표로 막고, 온 이름은
+          마우스와 낭독에 남긴다. */}
+      <div className='row-span-2 grid min-w-0 content-center gap-0.5'>
+        <span className='truncate text-body font-bold' title={business.name}>
+          {business.name}
+        </span>
         <span className='flex items-baseline gap-2 text-label text-ink-2'>
           {scopeText} 낙찰
           <span

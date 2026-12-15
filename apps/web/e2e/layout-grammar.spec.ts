@@ -1,7 +1,7 @@
 /**
  * @module 책임: 화면이 375부터 7680(TV 다섯 대)까지 폭이 바뀌어도 꼴 문법(screen-system §4)대로 늘고 주는지 창 폭을 훑어 숫자로 잰다 —
  * 가로 넘침 없음, 내용 바깥 여백 각 20% 이하, 판 안 한 줄의 이웃한 두 글 사이 빈칸이 판 폭의 1/4 이하, 글 문단 960 이하, 줄기로
- * 나뉜 목록 자리끼리 겹침 없음(#971).
+ * 나뉜 목록 자리끼리 겹침 없음, 이웃한 글끼리 겹침 없음(#971).
  * 기준 폭 몇 개만 재면 그 사이의 실패 구간(예: 곁 칸이 서기 직전)을 건너뛰므로 64px 간격으로 훑는다.
  */
 import { expect, test } from '@playwright/test';
@@ -16,6 +16,7 @@ test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOK
  * - margins: 흐름을 아직 줄기로 나누지 않아 본문이 1360에서 멈춘다. 바깥 여백 20%를 그 폭까지만 지킨다.
  * - overflowBelow: 휴대폰 꼴을 아직 짓지 않아 그 폭 아래에서 표가 넘친다(PC 먼저, 사장님 2026-12 결정).
  * - gaps: 칸이 적은 표가 넓은 판을 혼자 채워 이름과 숫자 사이가 빈다. 판 꼴로 판을 나란히 세우는 화면을 지으며 푼다.
+ * - collisions: 이웃한 글이 겹친다(바꾸기 전 코드에도 있던 것). overflowBelow 아래의 겹침은 휴대폰 꼴과 함께 갚는다.
  */
 /** 본문이 1360에서 멈추는 화면이 바깥 여백 20%를 지키는 마지막 창 폭이다. */
 const PENDING_MARGINS_UNTIL = 2240;
@@ -23,6 +24,7 @@ type Pending = {
   readonly margins?: number;
   readonly overflowBelow?: number;
   readonly gaps?: boolean;
+  readonly collisions?: boolean;
   readonly why: string;
 };
 const PENDING: Readonly<Record<string, Pending>> = {
@@ -38,6 +40,7 @@ const PENDING: Readonly<Record<string, Pending>> = {
   },
   '/floor': {
     margins: PENDING_MARGINS_UNTIL,
+    overflowBelow: 1024,
     gaps: true,
     why: '판 꼴로 옮길 심화 분석의 잠시 모습이다. 칸 넷 업체 표가 1360 판을 혼자 채워 빈다 — #928(A3)이 레일 + 상세 두 덩이로 갚는다'
   },
@@ -48,7 +51,8 @@ const PENDING: Readonly<Record<string, Pending>> = {
   '/auctions/9105': {
     overflowBelow: 1024,
     gaps: true,
-    why: '지난 낙찰 표가 칸을 비율로 나눠 빈다(#976). 휴대폰 넘침은 #416이 갚는다'
+    collisions: true,
+    why: '지난 낙찰 표가 칸을 비율로 나눠 비고, 값 칸 조건 칩·낙찰 업체 이름과 표지가 겹친다(바꾸기 전에도 있음) — #976. 휴대폰은 #416'
   }
 };
 /** 읽는 글 화면(672)은 바깥 여백 기준의 예외다 — 글을 넓히면 읽기 어렵다(screen-system §4). */
@@ -78,6 +82,8 @@ type Measure = {
   readonly gap: { readonly size: number; readonly panel: number; readonly where: string };
   readonly widestText: number;
   readonly overlaps: number;
+  readonly collisions: number;
+  readonly collisionText: string;
 };
 
 for (const path of ROUTES) {
@@ -97,7 +103,8 @@ for (const path of ROUTES) {
     for (const width of new Set(WIDTHS)) {
       await page.setViewportSize({ width, height: 900 });
       // 즉시 반영 목록은 자리를 200ms 움직임으로 옮긴다. 폭을 바꾼 직전의 움직임 한가운데를 재지 않게 끝나길 기다린다.
-      if (live) await page.waitForTimeout(260);
+      // 그림(SVG)은 폭이 바뀐 뒤 한 번 더 그려진다. 다시 그리는 한가운데를 재지 않게 잠깐 기다린다.
+      await page.waitForTimeout(live ? 260 : 150);
       const m: Measure = await page.evaluate(() => {
         const frame = document.querySelector('#main-content [data-page-frame]');
         const mainBox = (
@@ -205,6 +212,84 @@ for (const path of ROUTES) {
             if (x > 4 && y > 4) overlaps += 1;
           }
         }
+        // 이웃한 글이 서로 겹치면(긴 이름이 꺾여 옆 칸 위로 넘침 따위) 읽을 수 없다. 글 조각(줄마다의 상자)끼리 2px 넘게 포개지면
+        // 위반이다. 같은 글의 줄끼리는 보지 않는다.
+        const fragments: { readonly box: DOMRect; readonly owner: number }[] = [];
+        if (frame !== null) {
+          const walker = document.createTreeWalker(frame, NodeFilter.SHOW_TEXT);
+          let owner = 0;
+          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+            owner += 1;
+            if ((node.textContent ?? '').trim() === '') continue;
+            const parent = node.parentElement;
+            if (parent === null || !visible(parent)) continue;
+            if (parent.closest('.sr-only,[aria-hidden="true"]') !== null) continue;
+            // 화면 읽개 전용으로 잘라 숨긴 칸(clip-path·1px 상자)은 눈에 보이지 않으니 겹침을 보지 않는다.
+            let clipped = false;
+            for (
+              let up: Element | null = parent;
+              up !== null && up !== frame;
+              up = up.parentElement
+            ) {
+              const style = getComputedStyle(up);
+              const box = up.getBoundingClientRect();
+              const closed =
+                up instanceof HTMLDetailsElement && !up.open && parent.closest('summary') === null;
+              if (
+                closed ||
+                style.clipPath !== 'none' ||
+                (style.position === 'absolute' && box.width <= 1)
+              ) {
+                clipped = true;
+                break;
+              }
+            }
+            if (clipped) continue;
+            // 줄임표로 잘린 글은 잘린 칸 안만 보인다. 글 상자를 overflow로 자르는 조상들의 상자와 겹친 부분으로 줄인다.
+            let left = Number.NEGATIVE_INFINITY;
+            let right = Number.POSITIVE_INFINITY;
+            for (
+              let up: Element | null = parent;
+              up !== null && up !== frame;
+              up = up.parentElement
+            ) {
+              if (getComputedStyle(up).overflowX === 'visible') continue;
+              const clip = up.getBoundingClientRect();
+              left = Math.max(left, clip.left);
+              right = Math.min(right, clip.right);
+            }
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            for (const line of range.getClientRects()) {
+              const box = new DOMRect(
+                Math.max(line.left, left),
+                line.top,
+                Math.min(line.right, right) - Math.max(line.left, left),
+                line.height
+              );
+              if (box.width > 0 && box.height > 0) fragments.push({ box, owner });
+            }
+          }
+        }
+        const byLeft = fragments.toSorted((a, b) => a.box.left - b.box.left);
+        let collisions = 0;
+        let collisionText = '';
+        for (let i = 0; i < byLeft.length; i += 1) {
+          const a = byLeft[i];
+          if (a === undefined) continue;
+          for (let j = i + 1; j < byLeft.length; j += 1) {
+            const b = byLeft[j];
+            if (b === undefined || b.box.left >= a.box.right - 2) break;
+            if (a.owner === b.owner) continue;
+            const x = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+            const y = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+            if (x > 2 && y > 2) {
+              collisions += 1;
+              if (collisionText === '')
+                collisionText = `${Math.round(a.box.left)},${Math.round(a.box.top)}`;
+            }
+          }
+        }
         let widestText = 0;
         for (const paragraph of frame?.querySelectorAll('p') ?? []) {
           if ((paragraph.textContent ?? '').length < 60 || !visible(paragraph)) continue;
@@ -221,7 +306,9 @@ for (const path of ROUTES) {
           base: Math.round(mainBox.width),
           gap,
           widestText: Math.round(widestText),
-          overlaps
+          overlaps,
+          collisions,
+          collisionText
         };
       });
       const pending = PENDING[path];
@@ -238,6 +325,12 @@ for (const path of ROUTES) {
       if (width >= GAPS_FROM && pending?.gaps !== true && m.gap.size > m.gap.panel / 4)
         failures.push(`${width}: 줄 안 빈칸 ${m.gap.size}/${m.gap.panel} "${m.gap.where}"`);
       if (m.overlaps > 0) failures.push(`${width}: 겹친 목록 자리 ${m.overlaps}`);
+      if (
+        m.collisions > 0 &&
+        pending?.collisions !== true &&
+        width >= (pending?.overflowBelow ?? 0)
+      )
+        failures.push(`${width}: 겹친 글 ${m.collisions}곳(${m.collisionText})`);
       if (m.widestText > 960) failures.push(`${width}: 글 한 줄 ${m.widestText}`);
     }
     expect(failures, `${path} 꼴 문법 위반`).toEqual([]);

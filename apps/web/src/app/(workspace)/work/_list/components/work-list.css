@@ -1,6 +1,6 @@
 /*
  * 넣을 공고 목록 칸(시안 work.html). 줄은 즉시 반영 목록(live-list) 안에 절대 자리로 놓이므로 칸 너비는 줄마다 같은 grid 틀로 맞춘다.
- * 1000 아래는 칸을 좁히고 열기 글을 숨기며, 700 아래는 두 줄(학교·값 / 품목·기초금액) 52px 줄이다.
+ * 1000 아래는 칸을 좁히고 열기 글을 숨기며, 820 아래는 두 줄(학교·값 / 품목·기초금액) 52px 줄이다.
  */
 .work-cols {
   display: grid;
@@ -129,11 +129,12 @@
   scroll-margin-top: 4.5rem;
 }
 
-/* 700~1000 사이는 판 안쪽이 640 남짓이다. 칸 최소 합이 그보다 크면 줄이 판 밖으로 넘쳤다(759에서 25px, #971). */
+/* 820~1000 사이는 판 안쪽이 730 남짓이다. 칸 최소 합이 그보다 크면 줄이 판 밖으로 넘치고(759에서 25px), 사업장 값 칸이 15rem보다
+   좁으면 값 하나와 `N곳 더보기`가 겹쳤다(#971). 그래서 두 줄 꼴을 820까지 올리고 값 칸은 15rem을 지킨다(칸 최소 합 640 + 간격 80). */
 @media (max-width: 1000px) {
   .work-cols {
     grid-template-columns:
-      minmax(8rem, 1.2fr) minmax(4.5rem, 1fr) 3.5rem 6.5rem minmax(10rem, 2fr)
+      minmax(8rem, 1.2fr) minmax(4.5rem, 1fr) 3.5rem 6.5rem minmax(15rem, 2fr)
       2.5rem;
   }
   .work-open-text {
@@ -141,7 +142,7 @@
   }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 820px) {
   .work-list {
     --live-row-h: 3.25rem;
     --live-head-h: 2.75rem;
