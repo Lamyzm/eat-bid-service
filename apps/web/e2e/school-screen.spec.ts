@@ -1,54 +1,138 @@
 /**
- * @module 책임: 학교 화면(#315)이 숫자 기관 ID 주소로 열려 PC 폭에서 머리 칸 넷·투찰률 그래프·지난 공고 표를 문서를 밀지 않고 그리는지,
- * 사업장을 고르면 칸이 그 사업장 수로 바뀌는지, 없는 학교는 없는 화면으로 가는지 검사한다. 장부는 fixture 서버의 학교 시안 상태 1이다.
+ * @module 책임: 학교 상세(D4 #934)가 숫자 기관 ID 주소로 열려 사업장 1곳·3곳·10곳 계정에서 폭 넷(400·1366·1920·3840)에 콘솔 오류·초록 없이
+ * 답 숫자 하나로 서는지, 머리 사실·열린 공고·지난 공고 그림·산점도·표(20줄 + 모두 보기)·자주 넣는 업체(`내 사업장` 표지)·내 성적이
+ * 같은 조건을 따르는지, 사업장을 고르면 주소와 칸이 바뀌는지, 없는 학교는 없는 화면으로 가는지 검사한다. 자료는 fixture 서버의 합성
+ * 표본이다(공고 22건, 하한율 90% 16건·88% 6건).
  */
 import { expect, test, type Page } from '@playwright/test';
 
 import { FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
+import {
+  collectConsoleErrors,
+  expectNoComputedGreen,
+  expectOneAnswerNumber
+} from './support/screen-checks';
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
+
+const WIDTHS = [400, 1366, 1920, 3840] as const;
 
 async function documentOverflow(page: Page): Promise<number> {
   return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 }
 
-test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
+async function open(page: Page, width: number, search = '') {
+  // 셸의 provider 세션 hook이 `/api/auth/get-session`을 읽는다. fixture 서버는 provider 경로를 재현하지 않아 404가 콘솔 오류로 남으므로
+  // 로그인하지 않은 답(null)을 준다(공고 상세 시험과 같은 까닭).
+  await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: null }));
+  await page.setViewportSize({ width, height: width >= 3840 ? 2160 : width <= 400 ? 860 : 900 });
+  await page.goto(`/organizations/${FIXTURE_SCHOOL_ID}${search}`);
+  await expect(page.getByRole('heading', { name: '진영대창초등학교', level: 1 })).toBeVisible();
+}
 
-for (const width of [1366, 1920]) {
-  test(`${width}폭에서 학교 이름·머리 칸·그래프·지난 공고를 그리고 문서를 옆으로 밀지 않는다`, async ({
-    page
-  }) => {
-    await page.setViewportSize({ width, height: 768 });
-    await page.goto(`/organizations/${FIXTURE_SCHOOL_ID}`);
-    await expect(page.getByRole('heading', { name: '진영대창초등학교', level: 1 })).toBeVisible();
-    const summary = page.locator('[data-slot="school-summary"]');
-    await expect(summary).toContainText('12건');
-    await expect(summary).toContainText('37곳');
-    await expect(summary).toContainText('공고 12건 · 합 444곳');
-    await expect(page.getByRole('heading', { name: '공고별 낙찰 값' })).toBeVisible();
-    await expect(page.locator('[data-slot="school-notice-row"]')).toHaveCount(12);
-    await expect(page.getByRole('cell', { name: /가야축산/ }).first()).toBeVisible();
-    expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+for (const businesses of [1, 3, 10] as const) {
+  test.describe(`사업장 ${businesses}곳 계정`, () => {
+    test.use({
+      storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}${businesses}`)
+    });
+
+    for (const width of WIDTHS) {
+      test(`${width}폭 학교 상세는 콘솔 오류·초록 없이 답 숫자 하나로 서고 문서를 옆으로 밀지 않는다`, async ({
+        page
+      }) => {
+        const console = collectConsoleErrors(page);
+        await open(page, width);
+        await page.waitForLoadState('networkidle');
+        await expect(page.locator('[data-slot="school-open-row"]')).toHaveCount(2);
+        await expect(page.locator('[data-slot="school-past"]')).toBeVisible();
+        await expectNoComputedGreen(page);
+        await expectOneAnswerNumber(page);
+        expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+        console.expectNone();
+      });
+    }
+
+    test('사업장 고르기는 둘 이상일 때만 서고, 하나면 그 이름 한 줄이 같은 자리를 채운다', async ({
+      page
+    }) => {
+      await open(page, 1366);
+      const record = page.locator('[data-slot="school-record"]');
+      await expect(record.getByRole('button', { name: /사업장/ })).toHaveCount(
+        businesses === 1 ? 0 : 1
+      );
+      await expect(record).toContainText('낙찰 1건');
+      await expect(record).toContainText('넣은 공고 7건 중');
+    });
   });
 }
 
-test('사업장을 고르면 주소에 사업장이 붙고 내 값 칸이 그 사업장 수로 바뀐다', async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto(`/organizations/${FIXTURE_SCHOOL_ID}`);
-  const summary = page.locator('[data-slot="school-summary"]');
-  await expect(summary).toContainText('하한미달 · 오뚜기축산');
-  await page.getByRole('link', { name: '신성유통' }).click();
-  await expect(page).toHaveURL(/firm=21/);
-  await expect(summary).toContainText('하한미달 · 신성유통');
-  await expect(summary).toContainText('넣은 공고 9건 중');
-  await expect(page.locator('[data-slot="school-own-below"] dd').first()).toHaveText('5건');
+test.describe('사업장 셋 계정의 조건과 고르기', () => {
+  test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}3`) });
+
+  test('머리는 지난 1년 공고·보통 참여·보통 기초금액을 내고 자주 넣는 업체는 내 사업장 줄에 표지를 단다', async ({
+    page
+  }) => {
+    await open(page, 1366);
+    const heading = page.locator('[data-slot="page-frame"], [data-slot="school-screen"]').first();
+    await expect(heading).toContainText('22건');
+    await expect(heading).toContainText('41곳');
+    await expect(heading).toContainText('7,262,100원');
+    await expect(heading).toContainText('경남 김해시');
+    const bidders = page.locator('[data-slot="school-bidders"]');
+    await expect(bidders).toContainText('명단 받은 공고 18건 중');
+    await expect(bidders.getByText('내 사업장')).toBeVisible();
+    await expect(bidders.getByRole('button', { name: '13곳 모두 보기' })).toBeVisible();
+  });
+
+  test('표는 처음 20줄만 두고 모두 보기로 펴며, 하한율을 바꾸면 그림·표·산점도가 같은 공고로 줄어든다', async ({
+    page
+  }) => {
+    await open(page, 1920);
+    const table = page.locator('[data-slot="school-table"]');
+    // 하한율 기본은 공고가 가장 많은 90%다(16건). 20줄이 안 되어 모두 보기가 없다.
+    await expect(table.locator('tbody tr')).toHaveCount(16);
+    await page.getByRole('button', { name: /1년 · 하한율 90%/ }).click();
+    await page.getByRole('radio', { name: /88%/ }).click();
+    await expect(page).toHaveURL(/rate=88\.000/);
+    await page.keyboard.press('Escape');
+    await expect(table.locator('tbody tr')).toHaveCount(6);
+    await expect(page.locator('[data-slot="school-scatter"]')).toContainText(
+      '6건 · 위와 같은 조건'
+    );
+  });
+
+  test('사업장을 고르면 주소에 사업장이 붙고 표의 내 값 칸과 내 성적이 그 사업장으로 바뀐다', async ({
+    page
+  }) => {
+    await open(page, 1366);
+    const record = page.locator('[data-slot="school-record"]');
+    await record.getByRole('button', { name: /사업장/ }).click();
+    await page.getByRole('radio', { name: /신성유통/ }).click();
+    await expect(page).toHaveURL(/firm=21/);
+    await expect(record).toContainText('넣은 공고 5건 중');
+    await expect(page.locator('[data-slot="school-table"] thead')).toContainText('신성유통');
+  });
+
+  test('지난 공고 점 그림은 방향키로 점을 옮겨 공고마다 낙찰 값을 읽어 준다', async ({ page }) => {
+    await open(page, 1366);
+    const plot = page.getByRole('group', {
+      name: '방향키로 점을 옮기면 공고마다 낙찰 값을 읽어 줘요'
+    });
+    await plot.focus();
+    await page.keyboard.press('Home');
+    await expect(plot.locator('[aria-live="polite"]')).toContainText('낙찰 값');
+  });
 });
 
-test('숫자가 아닌 학교 주소와 없는 학교는 같은 셸 안에서 없는 학교로 표시한다', async ({
-  page
-}) => {
-  for (const id of ['진영대창초', '999']) {
-    await page.goto(`/organizations/${encodeURIComponent(id)}`);
-    await expect(page.getByRole('heading', { name: '찾는 화면이 없어요' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: '주 메뉴' })).toBeVisible();
-  }
+test.describe('없는 학교', () => {
+  test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
+
+  test('숫자가 아닌 학교 주소와 없는 학교는 같은 셸 안에서 없는 학교로 표시한다', async ({
+    page
+  }) => {
+    for (const id of ['진영대창초', '999']) {
+      await page.goto(`/organizations/${encodeURIComponent(id)}`);
+      await expect(page.getByRole('heading', { name: '찾는 화면이 없어요' })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: '주 메뉴' })).toBeVisible();
+    }
+  });
 });
