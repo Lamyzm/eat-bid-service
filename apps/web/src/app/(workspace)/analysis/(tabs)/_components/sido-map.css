@@ -1,0 +1,23 @@
+/*
+ * 시도 지도의 크기와 윤곽이다. 지도는 판 폭에 맞춰 늘되 세로는 창 높이의 70%·560에서 멈춘다(시안 `.nmap svg`). 시도 사이 선은 판 바탕
+ * 색이고, 고른 시도는 검정 윤곽, 키보드 초점은 파랑 굵은 윤곽이다 — 색만으로 고름을 말하지 않고 `aria-pressed`가 함께 말한다.
+ */
+.sido-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(560px, 70vh);
+  margin-inline: auto;
+}
+.sido-map path {
+  stroke: var(--color-panel);
+  stroke-width: 1;
+}
+.sido-map g[aria-pressed='true'] path {
+  stroke: var(--color-ink-1);
+  stroke-width: 1.5;
+}
+.sido-map g:focus-visible path {
+  stroke: var(--color-brand);
+  stroke-width: 2.5;
+}

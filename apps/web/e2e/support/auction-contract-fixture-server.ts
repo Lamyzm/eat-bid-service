@@ -14,7 +14,7 @@ import {
 import { analysisConditionOptionsResponse } from './analysis-condition-options-fixture';
 import { analysisDistributionResponse } from './analysis-distribution-fixture';
 import { analysisTimeSeriesResponse } from './analysis-time-series-fixture';
-import { areaAnalysisFixtureResponse } from './area-analysis-fixture';
+import { analysisAreasFixtureResponse } from './analysis-areas-fixture';
 import { auctionDetailResponse } from './auction-detail-fixture';
 import { auctionItemCellsResponse } from './auction-item-cells-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
@@ -312,9 +312,9 @@ Bun.serve({
     const ledger = auctionLedgerResponse(request);
     if (ledger) return ledger;
 
-    // 심화 분석은 참가제한지역 목록과 지역 분석 하나를 읽는다.
-    const areaAnalysis = areaAnalysisFixtureResponse(request);
-    if (areaAnalysis) return areaAnalysis;
+    // 심화 분석은 내 지역 목록·전국 지역과 고른 지역의 요약·분포·내 성적을 읽는다.
+    const analysisAreas = analysisAreasFixtureResponse(request);
+    if (analysisAreas) return analysisAreas;
 
     // 운영자 성적 화면은 고른 업체의 장부 12달을 읽는다(#403·#444).
     const firmLedger = operatorFirmLedgerResponse(request);

@@ -1,0 +1,83 @@
+/**
+ * @module 책임: 지역 줄 표(지역·공고·보통 참여·낙찰 값 가운데)를 그린다 — 전국 탭의 시군구 표와 넓은 창 전국 순위 판이 같은 열을 쓴다.
+ * 지역 이름이 그 지역 판으로 가는 링크다.
+ */
+import Link from 'next/link';
+import { Fragment } from 'react';
+
+import { AreaFigure } from '@/entities/area-figure/components/area-figure';
+import { formatCount } from '@/shared/lib/number-format';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@/shared/ui/table';
+
+import type { AreaTableRow } from '../utils/present-national';
+
+export function AreaTable({
+  caption,
+  rows,
+  whole,
+  showSido = false
+}: {
+  readonly caption: string;
+  readonly rows: readonly AreaTableRow[];
+  /** 시도 전체를 연 공고 줄이다. 시군구 숫자와 겹쳐 세지 않게 묶음 머리 아래 따로 둔다. */
+  readonly whole?: AreaTableRow | null;
+  /** 전국 순위처럼 여러 시도가 섞이면 시도 열을 더한다. */
+  readonly showSido?: boolean;
+}) {
+  const columns = showSido ? 5 : 4;
+  const line = (row: AreaTableRow) => (
+    <TableRow key={row.id}>
+      <TableHead scope='row'>
+        <Link href={row.href} className='text-ink-1 hover:text-brand-strong hover:underline'>
+          {row.name}
+        </Link>
+      </TableHead>
+      {showSido ? <TableCell className='text-left'>{row.sido ?? '–'}</TableCell> : null}
+      <TableCell className='tabular-nums'>{formatCount(row.auctionCount)}</TableCell>
+      <TableCell className='tabular-nums'>
+        <AreaFigure figure={row.participants} />
+      </TableCell>
+      <TableCell className='tabular-nums'>
+        <AreaFigure figure={row.median} />
+      </TableCell>
+    </TableRow>
+  );
+  return (
+    <Table density='kit'>
+      <caption className='sr-only'>{caption}</caption>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope='col'>지역</TableHead>
+          {showSido ? (
+            <TableHead scope='col' className='text-left'>
+              시도
+            </TableHead>
+          ) : null}
+          <TableHead scope='col'>공고</TableHead>
+          <TableHead scope='col'>보통 참여</TableHead>
+          <TableHead scope='col'>낙찰 값 가운데</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map(line)}
+        {whole === undefined || whole === null ? null : (
+          <Fragment>
+            <TableRow variant='group'>
+              <TableHead scope='rowgroup' colSpan={columns}>
+                시도 전체를 연 공고 · 위 숫자 밖
+              </TableHead>
+            </TableRow>
+            {line(whole)}
+          </Fragment>
+        )}
+      </TableBody>
+    </Table>
+  );
+}

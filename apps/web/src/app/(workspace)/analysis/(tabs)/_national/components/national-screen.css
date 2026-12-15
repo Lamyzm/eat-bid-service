@@ -1,0 +1,61 @@
+/*
+ * 전국 탭 판 꼴(screen-system §4): 머리 판 아래에 지도 | 시도 표 | 고른 시도의 시군구 표. 판 높이는 한 줄에서 맞춰(stretch) 지도 판 아래가
+ * 비지 않게 하고(#928 인수 기준), 지도는 그 판 안에서 위에 붙어 내려온다. 경계는 창 폭 720·1280·2480을 틀 안쪽 폭으로 옮긴 값이다.
+ * 아주 넓은 창에서는 전국 지역 순위 판을 더하고, 판은 제 최대 폭(지도 1600·표 720·880·순위 1440)까지만 늘어 덩이째 가운데에 선다.
+ */
+.national-frame {
+  container: national-board / inline-size;
+}
+.national-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'head' 'sido' 'map' 'sgg';
+  gap: 1rem;
+  align-items: start;
+}
+.national-head {
+  grid-area: head;
+}
+.national-map {
+  grid-area: map;
+}
+.national-sido {
+  grid-area: sido;
+}
+.national-sgg {
+  grid-area: sgg;
+}
+.national-rank {
+  grid-area: rank;
+  display: none;
+}
+
+@container national-board (width >= 640px) {
+  .national-board {
+    grid-template-columns: minmax(18.75rem, 0.55fr) minmax(0, 1fr);
+    grid-template-areas: 'head head' 'map sido' 'sgg sgg';
+    align-items: stretch;
+  }
+}
+
+@container national-board (width >= 1200px) {
+  .national-board {
+    grid-template-columns: minmax(18.75rem, 1fr) minmax(0, 45rem) minmax(0, 55rem);
+    grid-template-areas: 'head head head' 'map sido sgg';
+  }
+  .national-map-inner {
+    position: sticky;
+    top: calc(var(--workspace-header-height) + 1rem);
+  }
+}
+
+@container national-board (width >= 2400px) {
+  .national-board {
+    grid-template-columns: minmax(0, 100rem) minmax(0, 45rem) minmax(0, 55rem) minmax(0, 90rem);
+    grid-template-areas: 'head head head head' 'map sido sgg rank';
+    justify-content: center;
+  }
+  .national-rank {
+    display: block;
+  }
+}
