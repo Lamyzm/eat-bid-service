@@ -5,7 +5,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 export function TasksScreenSkeleton() {
   return (
     <PageFrame
-      width='wide'
+      width='flow'
       labelledBy='tasks-title-loading'
       slot='admin-tasks'
       className='gap-6 pt-5'

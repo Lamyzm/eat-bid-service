@@ -38,7 +38,7 @@ export function CustomerScreen({ customer, board, contactPhone }: CustomerScreen
 
   return (
     <PageFrame
-      width='wide'
+      width='flow'
       labelledBy='customer-title'
       slot='admin-customer'
       className='gap-4 pt-5'

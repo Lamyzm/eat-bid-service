@@ -22,6 +22,69 @@
   --live-head-h: 2.75rem;
 }
 
+/*
+ * 넓은 창 줄기(screen-system §4 흐름 꼴): 표 틀이 `live-streams` container이고 live-list가 그 폭으로 줄기 수를 고른다. 열 머리는
+ * 줄기마다 하나씩 같은 경계로 선다 — 경계 숫자는 live-list.css와 같다.
+ */
+.work-streams {
+  container: live-streams / inline-size;
+}
+
+.work-list-heads {
+  display: grid;
+  column-gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.work-list-heads > .work-list-head:not(:first-child) {
+  display: none;
+}
+
+@container live-streams (min-width: 2172px) {
+  .work-list-heads {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .work-list-heads > .work-list-head:nth-child(-n + 2) {
+    display: grid;
+  }
+}
+
+@container live-streams (min-width: 3264px) {
+  .work-list-heads {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .work-list-heads > .work-list-head:nth-child(-n + 3) {
+    display: grid;
+  }
+}
+
+@container live-streams (min-width: 4356px) {
+  .work-list-heads {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .work-list-heads > .work-list-head:nth-child(-n + 4) {
+    display: grid;
+  }
+}
+
+@container live-streams (min-width: 5448px) {
+  .work-list-heads {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .work-list-heads > .work-list-head:nth-child(-n + 5) {
+    display: grid;
+  }
+}
+
+@container live-streams (min-width: 6540px) {
+  .work-list-heads {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .work-list-heads > .work-list-head:nth-child(-n + 6) {
+    display: grid;
+  }
+}
+
 .work-values-narrow {
   display: none;
 }
@@ -76,10 +139,11 @@
   scroll-margin-top: 4.5rem;
 }
 
+/* 700~1000 사이는 판 안쪽이 640 남짓이다. 칸 최소 합이 그보다 크면 줄이 판 밖으로 넘쳤다(759에서 25px, #971). */
 @media (max-width: 1000px) {
   .work-cols {
     grid-template-columns:
-      minmax(10.625rem, 1.2fr) minmax(5.625rem, 1fr) 4rem 6.5rem minmax(13.75rem, 2fr)
+      minmax(8rem, 1.2fr) minmax(4.5rem, 1fr) 3.5rem 6.5rem minmax(10rem, 2fr)
       2.5rem;
   }
   .work-open-text {

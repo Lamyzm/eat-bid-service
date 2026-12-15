@@ -15,7 +15,7 @@ const CODE = 'page.not-found';
 export default function CollectionSourceNotFound() {
   return (
     <PageFrame
-      width='wide'
+      width='flow'
       labelledBy={TITLE_ID}
       slot='admin-collection-source'
       className='gap-4 pt-5'

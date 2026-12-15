@@ -89,64 +89,68 @@ export function BusinessSummary({
         </h2>
         <p className='text-label text-ink-2 tabular-nums'>{rangeText}</p>
       </div>
-      <table className='w-full table-fixed border-collapse'>
-        <caption className='sr-only'>사업장별 {rangeText} 낙찰</caption>
-        <colgroup>
-          <col />
-          <col className='w-28' />
-          <col className='w-24' />
-          <col className='w-32' />
-          {/* eatbid 값 두 칸은 사업장 판의 eatbid 값 줄과 같은 옅은 바탕으로 묶는다. */}
-          <col className='w-24 bg-brand-weak/50' />
-          <col className='w-32 bg-brand-weak/50' />
-          <col className='w-56' />
-        </colgroup>
-        <thead>
-          <tr className={HEAD}>
-            <td aria-hidden />
-            <td aria-hidden />
-            <th scope='colgroup' colSpan={2} className='px-3 align-bottom font-bold text-ink-1'>
-              <span className='block border-b border-line pb-1.5'>내 값</span>
-            </th>
-            <th
-              scope='colgroup'
-              colSpan={2}
-              className='px-3 align-bottom font-bold text-brand-strong'
-            >
-              <span className='block border-b border-brand/40 pb-1.5'>eatbid 값</span>
-            </th>
-            <td aria-hidden />
-          </tr>
-          <tr className={HEAD}>
-            <th scope='col' className='pl-4 text-start font-semibold'>
-              사업장
-            </th>
-            <th scope='col' className='text-end font-semibold'>
-              넣은 공고
-            </th>
-            <th scope='col' className='text-end font-semibold'>
-              낙찰
-            </th>
-            <th scope='col' className='pr-3 text-end font-semibold'>
-              낙찰 금액
-            </th>
-            <th scope='col' className='text-end font-semibold'>
-              낙찰
-            </th>
-            <th scope='col' className='pr-3 text-end font-semibold'>
-              낙찰 금액
-            </th>
-            <th scope='col' className='pr-4 text-end font-semibold'>
-              결론
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <Row key={row.report.businessId} row={row} />
-          ))}
-        </tbody>
-      </table>
+      <div className='overflow-x-auto'>
+        <table className='w-full table-fixed border-collapse'>
+          <caption className='sr-only'>사업장별 {rangeText} 낙찰</caption>
+          {/* 모든 칸에 폭을 주어 table-fixed가 남는 폭을 칸마다 비율대로 나눈다. 사업장 칸만 남는 폭을 받으면 넓은 창에서 이름과
+            숫자 사이가 비었다(#971). */}
+          <colgroup>
+            <col className='w-60' />
+            <col className='w-28' />
+            <col className='w-24' />
+            <col className='w-32' />
+            {/* eatbid 값 두 칸은 사업장 판의 eatbid 값 줄과 같은 옅은 바탕으로 묶는다. */}
+            <col className='w-24 bg-brand-weak/50' />
+            <col className='w-32 bg-brand-weak/50' />
+            <col className='w-56' />
+          </colgroup>
+          <thead>
+            <tr className={HEAD}>
+              <td aria-hidden />
+              <td aria-hidden />
+              <th scope='colgroup' colSpan={2} className='px-3 align-bottom font-bold text-ink-1'>
+                <span className='block border-b border-line pb-1.5'>내 값</span>
+              </th>
+              <th
+                scope='colgroup'
+                colSpan={2}
+                className='px-3 align-bottom font-bold text-brand-strong'
+              >
+                <span className='block border-b border-brand/40 pb-1.5'>eatbid 값</span>
+              </th>
+              <td aria-hidden />
+            </tr>
+            <tr className={HEAD}>
+              <th scope='col' className='pl-4 text-start font-semibold'>
+                사업장
+              </th>
+              <th scope='col' className='text-end font-semibold'>
+                넣은 공고
+              </th>
+              <th scope='col' className='text-end font-semibold'>
+                낙찰
+              </th>
+              <th scope='col' className='pr-3 text-end font-semibold'>
+                낙찰 금액
+              </th>
+              <th scope='col' className='text-end font-semibold'>
+                낙찰
+              </th>
+              <th scope='col' className='pr-3 text-end font-semibold'>
+                낙찰 금액
+              </th>
+              <th scope='col' className='pr-4 text-end font-semibold'>
+                결론
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <Row key={row.report.businessId} row={row} />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

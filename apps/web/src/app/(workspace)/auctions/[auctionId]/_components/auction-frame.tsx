@@ -27,7 +27,7 @@ export function AuctionFrame({
   readonly children: ReactNode;
 }) {
   return (
-    <PageFrame width='fill' labelledBy='auction-title' slot='auction-detail' className='gap-4'>
+    <PageFrame width='panels' labelledBy='auction-title' slot='auction-detail' className='gap-4'>
       {/* 돌아가기 단추는 넓은 창에서 틀 왼쪽 여백에 내어 놓는다 — 화면 제목의 왼쪽 끝이 위 머리 로고와 한 세로줄이어야 해서다(#305). */}
       <div className='relative flex min-w-0 items-start gap-1'>
         <Link

@@ -26,10 +26,7 @@ export function TopBar({ account, operatorGate }: TopBarProps) {
     <header data-slot='workspace-header' className='sticky top-0 z-30 bg-panel'>
       {/* 로고와 메뉴 사이 16은 부품판 값(로고 오른쪽 12 + 줄 간격 4)이다. 좌우 여백은 화면 틀(PageFrame)과 같아야 로고 x와
           제목 x가 맞는다(#305). */}
-      <div
-        data-slot='workspace-header-inner'
-        className='flex h-full items-center gap-4'
-      >
+      <div data-slot='workspace-header-inner' className='flex h-full items-center gap-4'>
         <BrandLink />
         <div className='flex min-w-0 items-center overflow-x-auto [scrollbar-width:none]'>
           <LinkNav label='주 메뉴' items={mainMenu} variant='menu' />

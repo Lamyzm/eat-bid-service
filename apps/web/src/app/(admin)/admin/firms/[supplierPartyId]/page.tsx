@@ -34,7 +34,7 @@ async function FirmLoader({ params }: Props) {
   if (read.kind === 'not-found') notFound();
   if (read.kind === 'forbidden') {
     return (
-      <PageFrame width='wide' labelledBy='firm-title' slot='admin-firm'>
+      <PageFrame width='flow' labelledBy='firm-title' slot='admin-firm'>
         <PageHeader id='firm-title' title='업체' />
         <p className='text-body text-ink-2'>이 화면을 볼 권한이 없어요</p>
       </PageFrame>

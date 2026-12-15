@@ -1,0 +1,236 @@
+/**
+ * @module 책임: 화면이 375부터 7680(TV 다섯 대)까지 폭이 바뀌어도 꼴 문법(screen-system §4)대로 늘고 주는지 창 폭을 훑어 숫자로 잰다 —
+ * 가로 넘침 없음, 내용 바깥 여백 각 20% 이하, 판 안 한 줄의 이웃한 두 글 사이 빈칸이 판 폭의 1/4 이하, 글 문단 960 이하, 줄기로
+ * 나뉜 목록 자리끼리 겹침 없음(#971).
+ * 기준 폭 몇 개만 재면 그 사이의 실패 구간(예: 곁 칸이 서기 직전)을 건너뛰므로 64px 간격으로 훑는다.
+ */
+import { expect, test } from '@playwright/test';
+
+import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
+
+test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}10`) });
+
+/**
+ * 아직 꼴 문법을 다 갖추지 못한 화면과 규칙, 그 까닭이다. 이 목록은 줄어들기만 한다 — 화면을 지어 규칙을 갖추면 지우고, 새 화면이나
+ * 새 규칙을 더하지 않는다. 숫자는 그 규칙을 지키는 창 폭의 끝이다.
+ * - margins: 흐름을 아직 줄기로 나누지 않아 본문이 1360에서 멈춘다. 바깥 여백 20%를 그 폭까지만 지킨다.
+ * - overflowBelow: 휴대폰 꼴을 아직 짓지 않아 그 폭 아래에서 표가 넘친다(PC 먼저, 사장님 2026-12 결정).
+ * - gaps: 칸이 적은 표가 넓은 판을 혼자 채워 이름과 숫자 사이가 빈다. 판 꼴로 판을 나란히 세우는 화면을 지으며 푼다.
+ */
+type Pending = {
+  readonly margins?: number;
+  readonly overflowBelow?: number;
+  readonly gaps?: boolean;
+  readonly why: string;
+};
+const PENDING: Readonly<Record<string, Pending>> = {
+  '/today': {
+    margins: 2240,
+    overflowBelow: 1024,
+    why: '사업장이 열로 늘어나는 옛 결과 표다. 확정 시안 R3 결과 화면이 줄기와 휴대폰 꼴을 갖는다'
+  },
+  '/review': {
+    margins: 2240,
+    overflowBelow: 1024,
+    why: '사업장별 성적 표 하나뿐이다. 달 추이 줄기와 휴대폰 꼴은 성적 화면을 지을 때 한다'
+  },
+  '/floor': {
+    margins: 2240,
+    gaps: true,
+    why: '판 꼴로 옮길 심화 분석의 잠시 모습이다. 칸 넷 업체 표가 1360 판을 혼자 채워 빈다 — 지역 목록 레일 + 상세 두 덩이로 지을 때 푼다'
+  },
+  '/admin': {
+    margins: Number.NEGATIVE_INFINITY,
+    why: '운영 화면 시험 자료(fixture)가 없어 읽기 실패 칸만 선다. 운영 화면을 지을 때 자료와 함께 잰다'
+  },
+  '/auctions/9105': {
+    overflowBelow: 1024,
+    gaps: true,
+    why: '공고 상세의 지난 낙찰 표가 칸을 비율로 나눠 빈다. 휴대폰 꼴과 함께 확정 시안 공고 상세를 지을 때 푼다'
+  }
+};
+/** 읽는 글 화면(672)은 바깥 여백 기준의 예외다 — 글을 넓히면 읽기 어렵다(screen-system §4). */
+const READING = new Set(['/terms']);
+/** 휴대폰·태블릿 폭의 두 줄 꼴은 이름 왼쪽·숫자 오른쪽이 본디 모양이라 줄 안 빈칸은 이 폭부터 잰다. */
+const GAPS_FROM = 1024;
+
+const ROUTES = [
+  '/work',
+  '/today',
+  '/review',
+  '/floor',
+  '/auctions/9105',
+  '/admin',
+  '/terms'
+] as const;
+
+const WIDTHS = Array.from({ length: Math.floor((7680 - 375) / 64) + 1 }, (_unused, index) =>
+  Math.min(7680, 375 + index * 64)
+).concat([7680]);
+
+type Measure = {
+  readonly overflow: number;
+  readonly left: number;
+  readonly right: number;
+  readonly base: number;
+  readonly gap: { readonly size: number; readonly panel: number; readonly where: string };
+  readonly widestText: number;
+  readonly overlaps: number;
+};
+
+for (const path of ROUTES) {
+  test(`${path} 화면은 375~7680 어느 폭에서도 넘치지 않고 바깥·줄 안에 큰 빈칸을 남기지 않는다`, async ({
+    page
+  }) => {
+    test.setTimeout(300_000);
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto(path);
+    await expect(page.locator('#main-content [data-page-frame] h1').first()).toBeAttached();
+    await page.waitForLoadState('networkidle');
+    const failures: string[] = [];
+    const live = (await page.locator('.live-list').count()) > 0;
+    for (const width of [...new Set(WIDTHS)]) {
+      await page.setViewportSize({ width, height: 900 });
+      // 즉시 반영 목록은 자리를 200ms 움직임으로 옮긴다. 폭을 바꾼 직전의 움직임 한가운데를 재지 않게 끝나길 기다린다.
+      if (live) await page.waitForTimeout(260);
+      const m: Measure = await page.evaluate(() => {
+        const frame = document.querySelector('#main-content [data-page-frame]');
+        const mainBox = (
+          document.querySelector('#main-content') ?? document.body
+        ).getBoundingClientRect();
+        const visible = (element: Element) => {
+          const box = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          return box.width > 0 && box.height > 0 && style.visibility !== 'hidden';
+        };
+        // 글 상자: 글이 든 맨 끝 요소의 글 범위. 틀 상자로 재면 속이 비어도 통과하므로 보이는 글·그림만 합친다.
+        const textBoxes = (root: Element) => {
+          const boxes: DOMRect[] = [];
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+            if ((node.textContent ?? '').trim() === '') continue;
+            const parent = node.parentElement;
+            if (
+              parent === null ||
+              !visible(parent) ||
+              parent.closest('.sr-only,[aria-hidden="true"]') !== null
+            )
+              continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const box = range.getBoundingClientRect();
+            if (box.width > 0) boxes.push(box);
+          }
+          for (const graphic of root.querySelectorAll('svg, img, canvas')) {
+            if (visible(graphic)) boxes.push(graphic.getBoundingClientRect());
+          }
+          return boxes;
+        };
+        // 바깥 범위는 글·그림과 눈에 보이는 판 면(바탕색 있는 칸)을 합친다. 판 면만 있고 속이 빈 경우는 줄 안 빈칸 기준이 잡는다.
+        const surfaces = [...(frame?.querySelectorAll('*') ?? [])]
+          .filter((element) => {
+            const style = getComputedStyle(element);
+            return (
+              visible(element) &&
+              style.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+              style.position !== 'absolute'
+            );
+          })
+          .map((element) => element.getBoundingClientRect());
+        const all = frame === null ? [] : [...textBoxes(frame), ...surfaces];
+        const left = Math.min(...all.map((box) => box.left));
+        const right = Math.max(...all.map((box) => box.right));
+        let gap = { size: 0, panel: 1, where: '' };
+        for (const row of frame?.querySelectorAll('tbody tr, [role="row"], .work-cols') ?? []) {
+          if (!visible(row) || row.querySelector('th[scope="col"], [role="columnheader"]') !== null)
+            continue;
+          if (row.closest('[aria-hidden="true"]') !== null) continue;
+          // 값이 없어 `–`만 선 줄의 빈칸은 자료 상태라 기준 밖이다(screen-system §4).
+          const dashOnly = [...row.querySelectorAll('*')].some(
+            (cell) => cell.children.length === 0 && (cell.textContent ?? '').trim() === '–'
+          );
+          if (dashOnly) continue;
+          const boxes = textBoxes(row).sort((a, b) => a.left - b.left);
+          const panel =
+            row.closest('[class*="rounded-panel"], section')?.getBoundingClientRect().width ??
+            frame?.getBoundingClientRect().width ??
+            1;
+          // 같은 줄(세로로 겹치는 글)끼리만 잰다 — 좁은 창의 두 줄 꼴에서 윗줄 끝과 아랫줄 끝을 이웃으로 보지 않는다.
+          const lines: DOMRect[][] = [];
+          for (const box of boxes) {
+            const middle = box.top + box.height / 2;
+            const line = lines.find((items) => {
+              const first = items[0];
+              if (first === undefined) return false;
+              return (
+                Math.abs(first.top + first.height / 2 - middle) <
+                Math.max(first.height, box.height) / 2
+              );
+            });
+            if (line === undefined) lines.push([box]);
+            else line.push(box);
+          }
+          for (const line of lines) {
+            for (let index = 1; index < line.length; index += 1) {
+              const size =
+                (line[index]?.left ?? 0) -
+                Math.max(...line.slice(0, index).map((box) => box.right));
+              if (size / panel > gap.size / gap.panel) {
+                gap = {
+                  size: Math.round(size),
+                  panel: Math.round(panel),
+                  where: (row.textContent ?? '').slice(0, 24)
+                };
+              }
+            }
+          }
+        }
+        // 즉시 반영 목록이 줄기로 나뉠 때 두 자리가 한 곳에 겹치면 글이 포개진다(줄기 수별 자리 변수가 어긋난 경우).
+        const slots = [...(frame?.querySelectorAll('.live-list__slot') ?? [])]
+          .filter((slot) => visible(slot))
+          .map((slot) => slot.getBoundingClientRect());
+        let overlaps = 0;
+        for (let i = 0; i < slots.length; i += 1) {
+          for (let j = i + 1; j < slots.length; j += 1) {
+            const a = slots[i];
+            const b = slots[j];
+            if (a === undefined || b === undefined) continue;
+            const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+            const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            if (x > 4 && y > 4) overlaps += 1;
+          }
+        }
+        let widestText = 0;
+        for (const paragraph of frame?.querySelectorAll('p') ?? []) {
+          if ((paragraph.textContent ?? '').length < 60 || !visible(paragraph)) continue;
+          widestText = Math.max(
+            widestText,
+            textBoxes(paragraph).reduce((most, box) => Math.max(most, box.width), 0)
+          );
+        }
+        return {
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          // 바깥 여백은 본문 칸(#main-content)에서 잰다. 운영 화면의 왼쪽 메뉴처럼 본문 밖 곁 칸은 여백이 아니다.
+          left: Math.round(left - mainBox.left),
+          right: Math.round(mainBox.right - right),
+          base: Math.round(mainBox.width),
+          gap,
+          widestText: Math.round(widestText),
+          overlaps
+        };
+      });
+      const pending = PENDING[path];
+      if (m.overflow > 0 && width >= (pending?.overflowBelow ?? 0))
+        failures.push(`${width}: 가로 넘침 ${m.overflow}`);
+      if (!READING.has(path) && width <= (pending?.margins ?? Number.POSITIVE_INFINITY)) {
+        if (m.left > m.base * 0.2) failures.push(`${width}: 왼쪽 바깥 여백 ${m.left}`);
+        if (m.right > m.base * 0.2) failures.push(`${width}: 오른쪽 바깥 여백 ${m.right}`);
+      }
+      if (width >= GAPS_FROM && pending?.gaps !== true && m.gap.size > m.gap.panel / 4)
+        failures.push(`${width}: 줄 안 빈칸 ${m.gap.size}/${m.gap.panel} "${m.gap.where}"`);
+      if (m.overlaps > 0) failures.push(`${width}: 겹친 목록 자리 ${m.overlaps}`);
+      if (m.widestText > 960) failures.push(`${width}: 글 한 줄 ${m.widestText}`);
+    }
+    expect(failures, `${path} 꼴 문법 위반`).toEqual([]);
+  });
+}
