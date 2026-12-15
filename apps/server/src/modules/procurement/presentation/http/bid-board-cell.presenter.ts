@@ -9,7 +9,7 @@ function nationalReasonWire(reason: BidBoardNationalReason): BidBoardNationalRea
   return reason.kind === "few-bids" ? { reason: "few-bids", bidCount: reason.bidCount } : { reason: "first-item" };
 }
 
-function cellWire(cell: BidBoardCellRecord): BidBoardValueCellWire {
+export function cellWire(cell: BidBoardCellRecord): BidBoardValueCellWire {
   switch (cell.kind) {
     case "value":
       return {

@@ -4104,6 +4104,13 @@
             "nullable": true,
             "type": "string"
           },
+          "firmCell": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BidBoardValueCell"
+              }
+            ]
+          },
           "floorRate": {
             "allOf": [
               {
@@ -18403,11 +18410,12 @@
                   "learned-pick",
                   "amount-access",
                   "business-values",
-                  "business-cells"
+                  "business-cells",
+                  "firm-cell"
                 ],
                 "type": "string"
               },
-              "maxItems": 5,
+              "maxItems": 6,
               "minItems": 1,
               "type": "array"
             }

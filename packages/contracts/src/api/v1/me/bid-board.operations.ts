@@ -12,12 +12,12 @@ import { myBidBoardV1ResponseSchema } from "./bid-board.response";
 /**
  * 응답에 더 실을 칸이다. 하나만 보낸 옛 web(`include=morning-habit`)도 그대로 받도록 홑값을 목록으로 펴서 읽는다 — 아침 갱신과
  * 학습 맞춤을 한 요청에 함께 받아야 화면이 두 번 부르지 않는다. `amount-access`는 줄마다 금액을 받는지와 받지 않는 까닭이다
- * (ADR 0071 결정 9). `business-values`는 사업장마다 서버가 고른 값 한 칸이다(#533). 이 값을 모르는 옛 server는 400을 내므로 web은
- * server가 먼저 배포된 뒤에 보낸다.
+ * (ADR 0071 결정 9). `business-values`는 사업장마다 서버가 고른 값 한 칸이다(#533). `firm-cell`은 운영자 둘러보기(`firm`)에서 그 업체가
+ * 고객으로 받을 값 칸 하나다(#963). 이 값을 모르는 옛 server는 400을 내므로 web은 server가 먼저 배포된 뒤에 보낸다.
  */
 export const bidBoardIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
-  z.array(z.enum(["morning-habit", "learned-pick", "amount-access", "business-values", "business-cells"])).min(1).max(5),
+  z.array(z.enum(["morning-habit", "learned-pick", "amount-access", "business-values", "business-cells", "firm-cell"])).min(1).max(6),
 );
 
 /** 바뀐 줄 다시 읽기에 한 번에 받는 공고 수의 상한이다. 바뀐 줄 읽기가 이보다 많으면 `reload`를 내므로 같은 수다. */
@@ -49,7 +49,7 @@ export const myBidBoardQuerySchema = bidBoardConditionQuerySchema.safeExtend({
   // query를 모르는 옛 server는 400을 내므로 web은 server가 먼저 배포된 뒤에 보낸다(ADR 0067과 같은 순서).
   areaBasis: z.literal("business").optional(),
   // 사업장·참가제한지역 조건(`businessId`·`eligibilityAreaId`)과 `business-cells`는 사업장 지역 기준에서만 뜻이 있어 `areaBasis=business`와만
-  // 받는다. 둘러보기(`firm`)와 함께 오면 400이다.
+  // 받는다. 둘러보기(`firm`)와 함께 오면 400이다. 거꾸로 `firm-cell`은 둘러보기에서만 받는다.
   ids: bidBoardRereadIdsSchema.optional(),
   // 쪽 나눔이다. 보낸 요청에만 응답 `page`를 싣고 줄을 마감 순 100줄로 끊는다(응답 key 추가가 옛 web을 깨지 않게 opt-in). `cursor`는 앞
   // 쪽 `page.nextCursor`이며 그 공고가 활성 build에서 사라졌으면 400이다 — 빈 쪽으로 위장하면 "끝"과 "목록이 바뀜"을 가르지 못한다.

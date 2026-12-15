@@ -223,7 +223,32 @@ export const run = (
   includeBusinessValues = false,
 ) => new EffectRunner().run(subject.execute({
   principal, conditions: { ...NO_BID_BOARD_CONDITIONS, itemAtoms: items }, includeMorningHabit, includeLearnedPick, includeAmountAccess,
-  firm: browsed, areaBasis, includeBusinessValues, rereadIds: null, page: null, includeBusinessCells: false,
+  firm: browsed, areaBasis, includeBusinessValues, rereadIds: null, page: null, includeBusinessCells: false, includeFirmCell: false,
+}));
+
+/** 값 칸 갈래를 골라 부른다. 둘러보기 업체 칸(#963)과 고객 사업장 칸을 같은 조립에서 맞대 보려고 둔다. */
+export const runWith = (
+  subject: GetMyBidBoard,
+  options: {
+    readonly firm?: bigint;
+    readonly businessCells?: boolean;
+    readonly businessValues?: boolean;
+    readonly firmCell?: boolean;
+    readonly learnedPick?: boolean;
+  },
+) => new EffectRunner().run(subject.execute({
+  principal,
+  conditions: NO_BID_BOARD_CONDITIONS,
+  includeMorningHabit: false,
+  includeLearnedPick: options.learnedPick ?? false,
+  includeAmountAccess: false,
+  firm: options.firm ?? null,
+  areaBasis: options.businessCells === true ? "business" : "preference",
+  includeBusinessValues: options.businessValues ?? false,
+  rereadIds: null,
+  page: null,
+  includeBusinessCells: options.businessCells ?? false,
+  includeFirmCell: options.firmCell ?? false,
 }));
 export const runWithBusinessValues = (subject: GetMyBidBoard) => run(subject, null, false, null, false, false, "preference", true);
 
