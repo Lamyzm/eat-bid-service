@@ -109,8 +109,8 @@ export function firmMainAreaQuery(input: {
         from ranked top
         left join ranked second on second.position = 2
        where top.position = 1
-         and (select count(distinct lines.auction_attempt_id) from lines) >= ${input.minimumAuctions}
-         and top.auction_count >= ${input.minimumShare} * (select count(distinct lines.auction_attempt_id) from lines)
+         and (select count(distinct lines.auction_attempt_id) from lines) >= ${input.minimumAuctions}::integer
+         and top.auction_count >= ${input.minimumShare}::numeric * (select count(distinct lines.auction_attempt_id) from lines)
          and (second.auction_count is null or second.auction_count < top.auction_count)
     )
     select ${codeReferenceJson(sql`decided.area_id`)} as area from decided`;

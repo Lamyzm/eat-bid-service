@@ -29,10 +29,14 @@ const PASS = { holdsPass: async () => true };
 const labelSeed = `
   update core.bid_submission set supplier_label = null;
   update core.bid_submission set supplier_label = '동원축산' where auction_revision_id in (9101, 9102);
+  insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value values (7304, 7300, 'SHIPPER-4');
+  insert into core.source_supplier_account
+    (source_supplier_account_id, supplier_party_id, source_system, account_code_value_id, observation_id)
+  overriding system value values (7804, 7703, 'eat', 7304, 6101);
   insert into core.bid_submission
     (auction_revision_id, auction_attempt_id, opened_at, roster_ordinal, source_supplier_account_id, supplier_party_id, submitted_at,
      amount, effective_amount, currency, bid_rate, rank, source_status_code_value_id, observation_id, supplier_label)
-  select auction_revision_id, auction_attempt_id, opened_at, 50, source_supplier_account_id, 7703, submitted_at,
+  select auction_revision_id, auction_attempt_id, opened_at, 50, 7804, 7703, submitted_at,
          amount, effective_amount, currency, bid_rate, rank, source_status_code_value_id, observation_id, '동원축산유통'
     from core.bid_submission where auction_revision_id = 9109 and roster_ordinal = 0;
 `;
@@ -101,7 +105,7 @@ describe("업체 상세·업체 찾기 PostgreSQL 읽기(#936)", () => {
       expect(profile.firm.name).toBe("동원축산");
       expect(profile.firm.previousNames.map((previous) => previous.name)).toEqual(["동원식품"]);
       expect(profile.firm.mainArea?.codeValueId).toBe(AREA.toString());
-      expect(profile.firm.lastBidAt).toBe("2026-09-10T05:00:00.000000Z");
+      expect(profile.firm.lastBidAt).toBe("2026-09-10T05:00:00Z");
       expect(profile.scope).toMatchObject({ period: "12m", floorRate: { value: "88.000" }, widened: false });
       expect(profile.scope.awardMethod?.codeValueId).toBe(METHOD.toString());
       expect(profile.bundles.map((bundle) => [bundle.floorRate?.value, bundle.auctionCount])).toEqual([["88.000", 4], ["90.000", 1]]);
