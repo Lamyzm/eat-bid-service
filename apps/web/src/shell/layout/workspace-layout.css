@@ -56,7 +56,9 @@
     padding-inline: var(--shell-gutter);
   }
   /* 보이는 화면이 fill이면 머리·바닥글 안쪽도 꽉 채운다. Cache Components가 보관하는 숨은 화면 사본(Activity, display:none)이
-     DOM에 남아 있어도 그것은 고르지 않는다 — 숨은 사본이 fill이라고 머리가 끌려가면 가운데 화면에서 로고가 튄다. */
+     DOM에 남아 있어도 그것은 고르지 않는다 — 숨은 사본이 fill이라고 머리가 끌려가면 가운데 화면에서 로고가 튄다.
+     React가 숨김을 인라인 `display: none`으로 적는 꼴에 기댄다. React·Next를 올릴 때는 layout-width.spec의 "메뉴를 눌러 옮기면"
+     시험을 먼저 본다. */
   [data-workspace-shell]:has(
       #main-content [data-page-frame='fill']:not([style*='display: none'], [style*='display: none'] *)
     )
