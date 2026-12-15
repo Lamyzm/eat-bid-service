@@ -12,6 +12,10 @@ review_trigger: value-model-added-or-status-or-score-change
 사실은 이 장부가 원천이다. 화면·계약·ADR이 이 표와 다르면 아래 "장부와 어긋나는 문서"에 적고, 구현하는 변경에서 그 문서를 고친다.
 결정의 권위는 Accepted ADR에 있다(docs/README.md). 이 장부의 결정 세 줄은 ADR로 옮기기 전의 사장님 결정이다(#964, #965).
 
+[ADR 0114](../adr/0114-value-model-lifecycle-and-user-choice.md) 결정 1은 모델 등록부를 `packages/contracts`의 상수 하나로 두기로 했다.
+그 상수는 아직 없다. 이 장부는 그 상수가 생기기 전까지의 목록이다. 상수가 생기면 id·이름·종류·단계는 상수가 원천이 되고, 이 장부는
+성적 출처와 실험실 기록만 남기거나 상수에서 생성한다. 두 곳에 같은 사실을 손으로 적지 않는다(AGENTS 1).
+
 ## 사장님 결정 (2026-12-15)
 
 1. 모델은 모두 이름과 성적을 공개한다. 어느 쪽을 쓰라는 조언 문구는 넣지 않는다.
@@ -50,11 +54,18 @@ B0 대비 기대 낙찰 비율이다. 표의 숫자는 모두 실험실의 재�
 - [ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md)
   - 결정 1: "방법 이름은 사장님 화면에 보이지 않는다"가 결정 1과 반대다.
   - 결정 3·7: 켠 업체만 계산하는 스위치가 결정 2와 반대다.
+- [ADR 0114](../adr/0114-value-model-lifecycle-and-user-choice.md) (Accepted 2026-12-10)
+  - 결정 3: 값 차례가 "사용자 선택 → 업체 추천 → 전국 추천"이다. 결정 2(업체·달 선정)에는 사용자 선택이 없다. 둘을 함께 둘지 정해야 한다.
+  - 결정 1: 등록부가 계약 상수다. 이 장부와 원천이 겹친다(위 문단).
+  - 모델 이름은 이미 고객 화면에 내기로 했다. 결정 1과 같은 방향이다.
 - [ADR 0118](../adr/0118-every-registered-business-gets-its-own-value.md) 결정 1: "K2 → B0 → 전국 규칙" 차례가 결정 2(업체·달 선정)와 다르다.
 - [ADR 0090](../adr/0090-value-models-behind-one-port.md)
   - 결정 3·8: 운영 채점 대상과 모델 목록이 b0·k2뿐이다. 운영에서는 대상 0곳으로 돌지 않는다.
 - [PDR-0011](../product/decisions/0011-work-screen-pass-values-per-business.md) 결정 1과
-  [state-words](../product/state-words.md) §3.1: 고객 화면에 방법 이름을 내지 않는다는 규칙이 결정 1과 반대다.
+  [state-words](../product/state-words.md) §3.1: 고객 화면에 방법 이름을 내지 않는다는 규칙이 결정 1과 반대다. ADR 0114가 그 규칙 일부를
+  이미 대체했는데 state-words 글은 고쳐지지 않았다.
+- [값 계산 방법 고르기](../product/value-model-choice.md)(draft): 이름을 잠정 `계산 A/B/C`로 정했다. 이 장부는 모델 id(B0·K2·V6)를 쓴다.
+  고객 화면 이름은 ADR 0114 등록부가 정한다.
 - 계약 `packages/contracts/src/api/v1/me/bid-board.response.ts`의 `BidBoardValueCell`·`BusinessValue`: 모델 목록·성적·선정 자리가 없다.
 - [ADR 0071](../adr/0071-market-seat-and-auction-amount-assignment.md): 시장 자리·공고당 한 계정 규칙이 Accepted로 남아 있다. ADR 0089
   결정 3이 이미 판정에서 뺐다.
