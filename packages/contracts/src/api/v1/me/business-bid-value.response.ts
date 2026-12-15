@@ -13,6 +13,10 @@ export const businessBidValueAuctionSchema = bidBoardRowSchema.pick({
   organizationLabel: true,
   floorRate: true,
   closesAt: true,
+}).safeExtend({
+  // `include=auction-context`로 요청할 때만 싣는다(#982). 패널 확인표가 값이 붙은 공고를 이름으로 대게 한다. 상세를 아직 따지지 않은
+  // 공고는 null이다 — 비었다고 지어 넣지 않는다(AGENTS 3).
+  title: bidBoardRowSchema.shape.title.optional(),
 }).meta({ id: "BusinessBidValueAuction" });
 
 /**

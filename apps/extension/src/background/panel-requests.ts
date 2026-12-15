@@ -35,6 +35,11 @@ const panelRequestSchema = z.discriminatedUnion('type', [
     page: z.enum(['login', 'setup', 'home']),
     businessNumber: z.string().regex(/^[0-9]{10}$/u).optional(),
   }),
+  // 사이트의 공고 상세와 넣을 공고 목록이다(#982). 공고는 우리 숫자 id로만 가리킨다 — 공고번호 글자를 주소에 싣지 않는다(AGENTS 2).
+  z.discriminatedUnion('page', [
+    z.strictObject({ type: z.literal('eatbid:open-work'), page: z.literal('auction'), auctionId: bidValueOperation.pathSchema.shape.businessId }),
+    z.strictObject({ type: z.literal('eatbid:open-work'), page: z.literal('work') }),
+  ]),
   // 도움말 글 이름은 소문자·하이픈만 받는다. 주소의 `#` 뒤에만 붙으므로 다른 경로나 query로 새지 않는다.
   z.strictObject({ type: z.literal('eatbid:open-help'), anchor: z.string().regex(/^[a-z]+(?:-[a-z]+)*$/u).max(64) }),
 ]);
@@ -51,7 +56,10 @@ export interface PanelRequestHost {
       ): void;
     };
   };
-  readonly tabs: { create(properties: { url: string }): Promise<unknown> };
+  readonly tabs: {
+    create(properties: { url: string }): Promise<{ readonly id?: number } | unknown>;
+    update(tabId: number, properties: { url: string; active: true }): Promise<unknown>;
+  };
 }
 
 /**
@@ -66,6 +74,11 @@ export function sitePageUrl(siteOrigin: string, request: Extract<PanelRequest, {
   return url.toString();
 }
 
+/** 사이트의 일 화면이다. 경로는 web `app/` route(`/auctions/[auctionId]`·`/work`)와 같다. */
+export function workPageUrl(siteOrigin: string, request: Extract<PanelRequest, { type: 'eatbid:open-work' }>): string {
+  return new URL(request.page === 'auction' ? `/auctions/${request.auctionId}` : '/work', siteOrigin).toString();
+}
+
 /** 공개 도움말의 그 글이다. 표지 이름이 곧 글 id다(ADR 0096 결정 3). 로그인 없이 열린다. */
 export function helpPageUrl(siteOrigin: string, anchor: string): string {
   const url = new URL('/help', siteOrigin);
@@ -77,7 +90,10 @@ export function helpPageUrl(siteOrigin: string, anchor: string): string {
  * 확장 자신의 페이지(사이드 패널)가 보낸 요청만 받는다. eaT 화면에 붙은 content script도 같은 runtime으로 메시지를 보낼 수 있는데,
  * 그 길로 Server 값을 묻게 두면 eaT 화면 쪽 코드가 우리 세션으로 요청하는 통로가 된다.
  */
-function serverCall(client: ServerClient, request: Exclude<PanelRequest, { type: 'eatbid:open-site' | 'eatbid:open-help' }>): Promise<ServerResult> {
+function serverCall(
+  client: ServerClient,
+  request: Exclude<PanelRequest, { type: 'eatbid:open-site' | 'eatbid:open-help' | 'eatbid:open-work' }>,
+): Promise<ServerResult> {
   switch (request.type) {
     case 'eatbid:compatibility': return client.compatibility();
     case 'eatbid:session': return client.session();
@@ -88,13 +104,36 @@ function serverCall(client: ServerClient, request: Exclude<PanelRequest, { type:
   }
 }
 
+/**
+ * 공고 상세·넣을 공고 목록은 사이트 탭 하나를 다시 쓴다(#565 §3.2). 공고를 옮길 때마다 새 탭이 쌓이면 사장님이 eaT 탭을 찾느라 헤맨다.
+ * 그 탭을 닫았으면 고치기가 실패하므로 새로 연다.
+ */
+function workTabOpener(host: PanelRequestHost): (url: string) => Promise<void> {
+  let workTabId: number | undefined;
+  const create = async (url: string) => {
+    const tab = await host.tabs.create({ url });
+    const id = typeof tab === 'object' && tab !== null ? (tab as { id?: unknown }).id : undefined;
+    workTabId = typeof id === 'number' ? id : undefined;
+  };
+  return async (url) => {
+    if (workTabId === undefined) return create(url);
+    await host.tabs.update(workTabId, { url, active: true }).catch(() => create(url));
+  };
+}
+
 export function registerPanelRequests(host: PanelRequestHost, client: ServerClient, siteOrigin: string): void {
   const extensionOrigin = host.runtime.getURL('/');
+  const openWork = workTabOpener(host);
   host.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (sender.url === undefined || !sender.url.startsWith(extensionOrigin)) return undefined;
     const parsed = panelRequestSchema.safeParse(message);
     if (!parsed.success) return undefined;
     const request = parsed.data;
+    if (request.type === 'eatbid:open-work') {
+      void openWork(workPageUrl(siteOrigin, request)).catch(() => undefined);
+      sendResponse(null);
+      return undefined;
+    }
     if (request.type === 'eatbid:open-site' || request.type === 'eatbid:open-help') {
       void host.tabs.create({ url: request.type === 'eatbid:open-site' ? sitePageUrl(siteOrigin, request) : helpPageUrl(siteOrigin, request.anchor) });
       sendResponse(null);

@@ -10,10 +10,18 @@ function fakeHost() {
   type Listener = Parameters<PanelRequestHost['runtime']['onMessage']['addListener']>[0];
   let listener: Listener = () => undefined;
   const opened: string[] = [];
+  const updated: string[] = [];
   const calls: string[] = [];
+  const closed = new Set<number>();
   const host: PanelRequestHost = {
     runtime: { getURL: () => EXTENSION, onMessage: { addListener: (added) => (listener = added) } },
-    tabs: { create: async ({ url }) => opened.push(url) },
+    tabs: {
+      create: async ({ url }) => ({ id: opened.push(url) }),
+      update: async (tabId, { url }) => {
+        if (closed.has(tabId)) throw new Error('No tab with id');
+        updated.push(`${tabId} ${url}`);
+      },
+    },
   };
   const ok: ServerResult = { status: 200, body: { ok: true } };
   const client: ServerClient = {
@@ -33,7 +41,7 @@ function fakeHost() {
       if (kept === true) void answered.then((response) => resolve({ kept, response }));
       else void Promise.race([answered, Promise.resolve('none' as const)]).then((response) => resolve({ kept, response }));
     });
-  return { send, opened, calls };
+  return { send, opened, updated, calls, close: (tabId: number) => closed.add(tabId) };
 }
 
 describe('패널 요청 경계', () => {
@@ -113,7 +121,7 @@ describe('Server 전송', () => {
     await client.session();
     await client.readiness();
     expect(seen.map(({ url }) => url)).toEqual([
-      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value',
+      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context',
       'https://eatbid.net/api/v1/me/businesses?include=supplier-label',
       'https://eatbid.net/api/v1/session',
       'https://eatbid.net/api/v1/me/readiness',
@@ -152,5 +160,24 @@ describe('Server 전송', () => {
     await fake.send({ type: 'eatbid:compatibility' }, `${EXTENSION}sidepanel.html`);
     await fake.send({ type: 'eatbid:compatibility' }, 'https://ns.eat.co.kr/ep/detail');
     expect(fake.calls).toEqual(['compatibility']);
+  });
+
+  test('공고 상세·넣을 공고 목록은 사이트 탭 하나를 다시 쓰고, 닫혔으면 새로 연다(#982)', async () => {
+    const fake = fakeHost();
+    const from = `${EXTENSION}sidepanel.html`;
+    await fake.send({ type: 'eatbid:open-work', page: 'auction', auctionId: '2797346' }, from);
+    await fake.send({ type: 'eatbid:open-work', page: 'work' }, from);
+    await Bun.sleep(0);
+    expect(fake.opened).toEqual([`${SITE}/auctions/2797346`]);
+    expect(fake.updated).toEqual([`1 ${SITE}/work`]);
+    fake.close(1);
+    await fake.send({ type: 'eatbid:open-work', page: 'work' }, from);
+    await Bun.sleep(0);
+    expect(fake.opened).toEqual([`${SITE}/auctions/2797346`, `${SITE}/work`]);
+    // 공고는 우리 숫자 id로만 가리킨다. 공고번호 글자나 다른 경로는 받지 않는다.
+    await fake.send({ type: 'eatbid:open-work', page: 'auction', auctionId: 'E261204-702470-0' }, from);
+    await fake.send({ type: 'eatbid:open-work', page: 'auction', auctionId: '../admin' }, from);
+    await Bun.sleep(0);
+    expect(fake.opened).toHaveLength(2);
   });
 });

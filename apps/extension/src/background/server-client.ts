@@ -66,10 +66,11 @@ export function createServerClient(siteOrigin: string, fetchImpl: Fetch, extensi
     session: () => send(sessionV1Operations.getCurrentSession.buildPath({ path: undefined })),
     // 패널 머리에 업체 이름을 보이려고 원본 업체명을 함께 받는다. eaT 화면에서 이름을 못 읽은 때만 쓴다.
     businesses: () => send(meV1Operations.listMyBusinesses.buildPath({ path: undefined, query: { include: 'supplier-label' } })),
-    // 값 칸을 넣을 공고와 같은 판정(`valued`)으로 받는다(#533). 옛 server는 이 query에 400을 내므로 server 배포 뒤의 확장만 보낸다.
+    // 값 칸을 넣을 공고와 같은 판정(`valued`)으로(#533), 공고 머리에 공고명을 더해(#982) 받는다. 옛 server는 이 query에 400을 내므로
+    // server 배포 뒤의 확장만 보낸다.
     bidValue: (businessId, bidNo) => send(myBusinessBidValueV1Operations.getMyBusinessBidValue.buildPath({
       path: { businessId },
-      query: { bidNo, include: 'business-value' },
+      query: { bidNo, include: ['business-value', 'auction-context'] },
     })),
     // 이용권 없음과 만료를 가르고 만료 7일 안 칩을 붙일 기간이다(#383). 옛 server의 404는 패널이 모름으로 읽는다.
     readiness: () => send(myReadinessV1Operations.getMyReadiness.buildPath({ path: undefined })),

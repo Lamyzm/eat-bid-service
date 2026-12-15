@@ -84,6 +84,12 @@ test('사이트에 로그인하지 않았으면 로그인 안내만 보이고 �
   await expect(panel.getByTestId('panel-firm')).toHaveText('청솔푸드');
   await expect(panel.getByTestId('panel-account')).toHaveCount(0);
   await expect(panel.getByTestId('panel-percent')).toHaveCount(0);
+  // 로그인 전에도 확인표 네 칸은 같은 자리에 있다. eaT에서 읽은 공고번호·기초금액만 차고 나머지는 빈칸이다.
+  await expect(panel.getByTestId('panel-notice-head')).toHaveText('eaT에서 연 공고');
+  await expect(panel.getByTestId('panel-notice-bid-no')).toHaveText('E261204-702470-0');
+  await expect(panel.getByTestId('panel-notice-base')).toHaveText('3,960,000원');
+  await expect(panel.getByTestId('panel-notice-closes')).toHaveText('–');
+  await expect(panel.getByTestId('panel-open-auction')).toHaveCount(0);
 
   const requests = await fakeServerRequests(panel, siteOrigin);
   expect(requests.length).toBeGreaterThan(0);
@@ -106,14 +112,29 @@ test('사이트에 로그인하면 확장이 그 세션으로 이 업체·이 �
   // eaT 머리의 업체 이름 글자는 잘려 있다. 패널은 eaT 데이터의 온전한 이름을 보인다.
   await expect(eat.getByTestId('fake-login-firm')).toHaveText('청솔..');
   await expect(panel.getByTestId('panel-firm')).toHaveText('청솔푸드');
-  // 공고번호·하한·마감은 바로 옆 eaT 화면에 있어 패널에 다시 적지 않는다(#281 지적 ⑤).
-  await expect(panel.getByTestId('panel-body')).not.toContainText('E261204-702470-0');
+  // 값 아래 확인표가 어느 공고의 값인지 댄다(#967 B안). 기초금액은 eaT 화면에서, 학교·공고명·마감·하한율은 Server가 찾은 공고에서 온다.
+  await expect(panel.getByTestId('panel-notice-head')).toHaveText('김해수남고등학교');
+  await expect(panel.getByTestId('panel-notice-title')).toHaveText('2027년 1월 육류 구매');
+  await expect(panel.getByTestId('panel-notice-base')).toHaveText('3,960,000원');
+  await expect(panel.getByTestId('panel-notice-closes')).toHaveText('12-09 10:00');
+  await expect(panel.getByTestId('panel-notice-bid-no')).toHaveText('E261204-702470-0');
+  await expect(panel.getByTestId('panel-notice-floor')).toHaveText('90%');
   await expect(panel.getByTestId('panel-account')).toHaveText('t***@example.com');
 
   const requests = await fakeServerRequests(panel, siteOrigin);
   expect(requests.filter((request) => VALUE_PATH.test(request.path))).toEqual([
-    { path: '/api/v1/me/businesses/41/bid-value', search: '?bidNo=E261204-702470-0&include=business-value', signedIn: true },
+    {
+      path: '/api/v1/me/businesses/41/bid-value',
+      search: '?bidNo=E261204-702470-0&include=business-value&include=auction-context',
+      signedIn: true,
+    },
   ]);
+
+  // 사이트의 그 공고 상세는 우리 숫자 id로 연다. 공고번호 글자는 주소에 싣지 않는다.
+  const [detail] = await Promise.all([browser.context.waitForEvent('page'), panel.getByTestId('panel-open-auction').click()]);
+  await detail.waitForLoadState();
+  expect(detail.url()).toBe(`${siteOrigin}/auctions/2797346`);
+  await detail.close();
   // 사업자번호는 맞추기에만 쓴다. Server로 가는 요청 어디에도 싣지 않는다.
   expect(requests.filter((request) => request.search.includes('9000000016'))).toEqual([]);
 
@@ -161,6 +182,12 @@ test('공고 목록 화면이면 로그인 업체와 공고 상세를 열라는 
   expect((await fakeServerRequests(panel, siteOrigin)).filter(isValueOrList)).toEqual([]);
   await expect(panel.getByTestId('panel-percent')).toHaveCount(0);
   expect((await fakeServerRequests(panel, siteOrigin)).filter((request) => VALUE_PATH.test(request.path))).toEqual([]);
+  // 공고가 아닌 화면에는 확인표 대신 사이트의 넣을 공고 목록으로 가는 길이 있다.
+  await expect(panel.getByTestId('panel-notice')).toHaveCount(0);
+  const [work] = await Promise.all([browser.context.waitForEvent('page'), panel.getByTestId('panel-open-work').click()]);
+  await work.waitForLoadState();
+  expect(work.url()).toBe(`${siteOrigin}/work`);
+  await work.close();
   await panel.close();
   await eat.close();
 });

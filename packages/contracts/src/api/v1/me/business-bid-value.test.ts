@@ -34,6 +34,22 @@ describe("사업장 공고 값 operation 계약", () => {
     expect(businessBidValueQuerySchema.safeParse({ bidNo: "E261204-702470-0", businessNumber: "1248100998" }).success).toBe(false);
   });
 
+  test("include는 홑값(옛 확장)과 목록을 모두 받고 모르는 값은 거절한다(#982)", () => {
+    expect(businessBidValueQuerySchema.parse({ bidNo: "E261204-702470-0", include: "business-value" }).include).toEqual(["business-value"]);
+    expect(businessBidValueQuerySchema.parse({ bidNo: "E261204-702470-0", include: ["business-value", "auction-context"] }).include)
+      .toEqual(["business-value", "auction-context"]);
+    expect(businessBidValueQuerySchema.safeParse({ bidNo: "E261204-702470-0", include: "closed" }).success).toBe(false);
+    expect(myBusinessBidValueV1Operations.getMyBusinessBidValue.buildPath({
+      path: { businessId: "41" },
+      query: { bidNo: "E261204-702470-0", include: ["business-value", "auction-context"] },
+    })).toBe("/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context");
+  });
+
+  test("공고명은 요청할 때만 오는 공고 머리 칸이고 없을 수 있다", () => {
+    expect(businessBidValueV1ResponseSchema.safeParse({ state: "valued", auction: { ...auction, title: "2027년 1월 육류 구매" }, value: { state: "not-computed" } }).success).toBe(true);
+    expect(businessBidValueV1ResponseSchema.safeParse({ state: "valued", auction: { ...auction, title: null }, value: { state: "not-computed" } }).success).toBe(true);
+  });
+
   test("화면 글자는 앞뒤 공백만 걷고 꼴이 다르면 고쳐 맞추지 않는다", () => {
     expect(readEatBidNumber("  E261204-702470-0\n")).toBe("E261204-702470-0");
     expect(readEatBidNumber("E261204 702470 0")).toBeNull();

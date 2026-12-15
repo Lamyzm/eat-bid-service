@@ -97,6 +97,14 @@ describe("사업장 공고 값 HTTP 경계", () => {
     });
   });
 
+  test("include는 값 칸과 공고명을 한 요청에 받고 모르는 값은 400이다(#982)", async () => {
+    await withServer({ grants: granted }, async (server) => {
+      // DB가 없어 소유 판정에서 503으로 멈춘다. 400이 아니면 query 검증은 통과한 것이다.
+      expect((await request(server).get(`${path}&include=business-value&include=auction-context`)).status).toBe(503);
+      expect((await request(server).get(`${path}&include=closed`)).status).toBe(400);
+    });
+  });
+
   test("등록 사업장을 읽을 저장소가 없으면 503 Problem이며 내부 오류를 흘리지 않는다", async () => {
     // 이 시험은 DB 없이 돈다. 소유 판정을 읽을 스냅샷이 열리지 않는다.
     await withServer({ grants: granted }, async (server) => {
