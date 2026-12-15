@@ -96,3 +96,5 @@ export const COLLECTION_MONITOR_READER = Symbol("COLLECTION_MONITOR_READER");
 
 /** 수집 표지는 운영자 관제와 같은 원장을 읽지만 공개 범위가 달라 port를 나눈다(ADR 0121 결정 4). */
 export const INTAKE_STATUS_READER = Symbol("INTAKE_STATUS_READER");
+/** 오늘 수집의 회차 띠·시도별 건수·회차 묶음 줄 읽기다(#927). */
+export const INTAKE_TODAY_READER = Symbol("INTAKE_TODAY_READER");

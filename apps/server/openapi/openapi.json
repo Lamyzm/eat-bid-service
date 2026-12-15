@@ -8283,6 +8283,541 @@
         "pattern": "^(?:(?:[0-9][0-9][2468][048]|[0-9][0-9][13579][26]|[0-9][0-9]0[48]|[02468][048]00|[13579][26]00)-02-29|[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|(?:02)-(?:0[1-9]|1[0-9]|2[0-8])))T(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{0,8}[1-9])?(?:Z))$",
         "type": "string"
       },
+      "IntakeRunId": {
+        "description": "Canonical lowercase UUID text of the representative ingest run of one collection round.",
+        "maxLength": 36,
+        "minLength": 36,
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "type": "string"
+      },
+      "IntakeTodayBySido": {
+        "additionalProperties": false,
+        "properties": {
+          "sidos": {
+            "items": {
+              "$ref": "#/components/schemas/IntakeTodaySido"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "unknownRegionCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "sidos",
+          "unknownRegionCount"
+        ],
+        "type": "object"
+      },
+      "IntakeTodayKind": {
+        "enum": [
+          "notices",
+          "results"
+        ],
+        "type": "string"
+      },
+      "IntakeTodayMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "calculationVersion": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "day": {
+            "$ref": "#/components/schemas/KstDateText"
+          },
+          "lineage": {
+            "additionalProperties": false,
+            "properties": {
+              "buildId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              },
+              "calcVersion": {
+                "maxLength": 32,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "computedAt": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                ],
+                "nullable": true
+              },
+              "coverage": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/MartCoverage"
+                  }
+                ],
+                "nullable": true
+              },
+              "regionScheme": {
+                "maxLength": 64,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "sourceReleaseId": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SourceReleaseIdText"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "buildId",
+              "sourceReleaseId",
+              "calcVersion",
+              "computedAt",
+              "coverage",
+              "regionScheme"
+            ],
+            "type": "object"
+          },
+          "sampleCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "asOf",
+          "day",
+          "lineage",
+          "calculationVersion",
+          "sampleCount"
+        ],
+        "type": "object"
+      },
+      "IntakeTodayNoticeRow": {
+        "additionalProperties": false,
+        "properties": {
+          "arrivedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "auctionAttemptId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "baseAmount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ],
+            "nullable": true
+          },
+          "closesAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "displayBidNo": {
+            "maxLength": 64,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "floorRate": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BidRate"
+              }
+            ],
+            "nullable": true
+          },
+          "opensAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "organization": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IntakeTodayOrganization"
+              }
+            ],
+            "nullable": true
+          },
+          "region": {
+            "$ref": "#/components/schemas/IntakeTodayRegion"
+          },
+          "runId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IntakeRunId"
+              }
+            ],
+            "nullable": true
+          },
+          "runRowCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "title": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "auctionAttemptId",
+          "runId",
+          "runRowCount",
+          "arrivedAt",
+          "organization",
+          "title",
+          "displayBidNo",
+          "region",
+          "baseAmount",
+          "floorRate",
+          "closesAt",
+          "opensAt"
+        ],
+        "type": "object"
+      },
+      "IntakeTodayOrganization": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "organizationId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          }
+        },
+        "required": [
+          "organizationId",
+          "label"
+        ],
+        "type": "object"
+      },
+      "IntakeTodayRegion": {
+        "additionalProperties": false,
+        "properties": {
+          "sido": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CodeReference"
+              }
+            ],
+            "nullable": true
+          },
+          "sigungu": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CodeReference"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "sido",
+          "sigungu"
+        ],
+        "type": "object"
+      },
+      "IntakeTodayResultRow": {
+        "additionalProperties": false,
+        "properties": {
+          "arrivedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "auctionAttemptId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "awardedBidRate": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BaseRelativeBidRate"
+              }
+            ],
+            "nullable": true
+          },
+          "baseAmount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ],
+            "nullable": true
+          },
+          "displayBidNo": {
+            "maxLength": 64,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "floorRate": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BidRate"
+              }
+            ],
+            "nullable": true
+          },
+          "listCount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
+          },
+          "openedAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "organization": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IntakeTodayOrganization"
+              }
+            ],
+            "nullable": true
+          },
+          "region": {
+            "$ref": "#/components/schemas/IntakeTodayRegion"
+          },
+          "runId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IntakeRunId"
+              }
+            ],
+            "nullable": true
+          },
+          "runRowCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "title": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "winner": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "label": {
+                "maxLength": 512,
+                "minLength": 1,
+                "nullable": true,
+                "type": "string"
+              },
+              "supplierPartyId": {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            },
+            "required": [
+              "supplierPartyId",
+              "label"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "auctionAttemptId",
+          "runId",
+          "runRowCount",
+          "arrivedAt",
+          "organization",
+          "title",
+          "displayBidNo",
+          "region",
+          "baseAmount",
+          "floorRate",
+          "openedAt",
+          "winner",
+          "awardedBidRate",
+          "listCount"
+        ],
+        "type": "object"
+      },
+      "IntakeTodayRun": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "endedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "kind": {
+            "enum": [
+              "poll",
+              "reconcile"
+            ],
+            "type": "string"
+          },
+          "runId": {
+            "$ref": "#/components/schemas/IntakeRunId"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          }
+        },
+        "required": [
+          "runId",
+          "kind",
+          "startedAt",
+          "endedAt",
+          "count"
+        ],
+        "type": "object"
+      },
+      "IntakeTodaySido": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "shapeKeys": {
+            "items": {
+              "$ref": "#/components/schemas/SidoShapeKey"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
+          "sido": {
+            "$ref": "#/components/schemas/CodeReference"
+          }
+        },
+        "required": [
+          "sido",
+          "shapeKeys",
+          "count"
+        ],
+        "type": "object"
+      },
+      "IntakeTodayV1Response": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "bySido": {
+                "$ref": "#/components/schemas/IntakeTodayBySido"
+              },
+              "kind": {
+                "enum": [
+                  "notices"
+                ],
+                "type": "string"
+              },
+              "meta": {
+                "$ref": "#/components/schemas/IntakeTodayMeta"
+              },
+              "nextCursor": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              },
+              "rows": {
+                "items": {
+                  "$ref": "#/components/schemas/IntakeTodayNoticeRow"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              "runs": {
+                "items": {
+                  "$ref": "#/components/schemas/IntakeTodayRun"
+                },
+                "maxItems": 400,
+                "type": "array"
+              }
+            },
+            "required": [
+              "runs",
+              "bySido",
+              "nextCursor",
+              "meta",
+              "kind",
+              "rows"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "bySido": {
+                "$ref": "#/components/schemas/IntakeTodayBySido"
+              },
+              "kind": {
+                "enum": [
+                  "results"
+                ],
+                "type": "string"
+              },
+              "meta": {
+                "$ref": "#/components/schemas/IntakeTodayMeta"
+              },
+              "nextCursor": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  }
+                ],
+                "nullable": true
+              },
+              "rows": {
+                "items": {
+                  "$ref": "#/components/schemas/IntakeTodayResultRow"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              "runs": {
+                "items": {
+                  "$ref": "#/components/schemas/IntakeTodayRun"
+                },
+                "maxItems": 400,
+                "type": "array"
+              }
+            },
+            "required": [
+              "runs",
+              "bySido",
+              "nextCursor",
+              "meta",
+              "kind",
+              "rows"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
       "ItemCellCounts": {
         "additionalProperties": false,
         "properties": {
@@ -20015,6 +20550,110 @@
           }
         },
         "summary": "새 공고·개찰 결과 갈래마다 서버가 판정한 수집 상태, 마지막 발행 시각, 도는 회차 시작 시각과 화면이 읽는 활성 mart build를 조회한다.",
+        "tags": [
+          "수집 표지"
+        ]
+      }
+    },
+    "/api/v1/intake/today": {
+      "get": {
+        "operationId": "listTodayIntake",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IntakeTodayKind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sido",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "runId",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/IntakeRunId"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PositiveBigintText"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeTodayV1Response"
+                }
+              }
+            },
+            "description": "오늘 수집 조회 성공"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "query가 유효하지 않거나 `cursor`의 줄이 오늘 줄에 없음"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "유효한 세션이 없음"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "예상하지 못한 서버 결함"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "수집 원장 또는 데이터베이스를 사용할 수 없음"
+          }
+        },
+        "summary": "오늘(KST) 들어온 새 공고 또는 개찰 결과를 회차 묶음으로 20줄씩 내고, 오늘 회차 띠와 시도별 건수, 계보를 함께 싣는다.",
         "tags": [
           "수집 표지"
         ]
