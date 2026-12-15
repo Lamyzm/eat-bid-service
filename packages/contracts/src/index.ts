@@ -55,6 +55,7 @@ export {
 } from "./api/v1/code-schemes";
 export * from "./api/v1/eligibility-areas";
 export * from "./api/v1/extension";
+export * from "./api/v1/firms";
 export * from "./api/v1/intake";
 export * from "./api/v1/me";
 export * from "./api/v1/operator";

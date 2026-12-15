@@ -7,6 +7,8 @@ export * from "./auction-ledger-mine.response";
 export * from "./auction-ledger-arrivals.response";
 export * from "./area-awards.operations";
 export * from "./area-awards.response";
+export * from "./areas/areas.response";
+export * from "./areas/operations";
 export * from "./auctions/bid-values.response";
 export * from "./auctions/outcome.response";
 export * from "./auctions/operations";

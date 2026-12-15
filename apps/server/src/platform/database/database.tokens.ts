@@ -63,8 +63,13 @@ export const MY_AUCTION_LEDGER_READER = Symbol("MY_AUCTION_LEDGER_READER");
 export const AREA_AWARDS_READER = Symbol("AREA_AWARDS_READER");
 /** 공고 상세 `이 지역 낙찰 점`의 활성 지역 mart build 읽기다(#931). */
 export const AWARD_POINTS_READER = Symbol("AWARD_POINTS_READER");
+export const AREA_MARKET_READER = Symbol("AREA_MARKET_READER");
 /** 학교 상세의 머리·요약·자주 넣는 업체 읽기다(#933). */
 export const ORGANIZATION_DETAIL_READER = Symbol("ORGANIZATION_DETAIL_READER");
+/** 업체 상세·업체 찾기의 업체 회차 mart 읽기다(#936). */
+export const FIRM_DETAIL_READER = Symbol("FIRM_DETAIL_READER");
+/** 업체 검색 하루 횟수의 원자적 증가다(#936). 읽기 port와 토큰을 나눠 읽기 경로가 쓰기 표면을 얻지 않게 한다. */
+export const FIRM_SEARCH_USAGE_STORE = Symbol("FIRM_SEARCH_USAGE_STORE");
 export const BUSINESS_EAT_OBSERVATION_STORE = Symbol("BUSINESS_EAT_OBSERVATION_STORE");
 /** 활성 학습 맞춤 값 build의 (업체, 공고 목록) 읽기다(ADR 0076 결정 6). 지정 쓰기와 토큰을 나눠 읽기 경로가 쓰기 표면을 얻지 않게 한다. */
 export const LEARNED_PICK_READER = Symbol("LEARNED_PICK_READER");
@@ -95,3 +100,5 @@ export const COLLECTION_MONITOR_READER = Symbol("COLLECTION_MONITOR_READER");
 
 /** 수집 표지는 운영자 관제와 같은 원장을 읽지만 공개 범위가 달라 port를 나눈다(ADR 0121 결정 4). */
 export const INTAKE_STATUS_READER = Symbol("INTAKE_STATUS_READER");
+/** 오늘 수집의 회차 띠·시도별 건수·회차 묶음 줄 읽기다(#927). */
+export const INTAKE_TODAY_READER = Symbol("INTAKE_TODAY_READER");
