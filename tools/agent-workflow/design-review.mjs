@@ -1,4 +1,4 @@
-/** @module 책임: 화면을 바꾼 pull request의 본문에 디자인 스킬 다섯·독립 리뷰·소리 내 읽기 리뷰와 문장 근거 표를 거친 기록(`## 디자인 리뷰` 절)이 있는지 판정해 `pnpm workflow:pr`과 PR CI가 같은 규칙으로 막게 한다. */
+/** @module 책임: 화면을 바꾼 pull request의 본문에 디자인 스킬 다섯·독립 리뷰·소리 내 읽기 리뷰·문장 근거 표·꼴과 넓은 폭 스크린샷을 거친 기록(`## 디자인 리뷰` 절)이 있는지 판정해 `pnpm workflow:pr`과 PR CI가 같은 규칙으로 막게 한다. */
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -15,6 +15,12 @@ export const GATE_PULL_REQUEST = 437;
  * 이미 리뷰를 받는 중인 PR이 병합 직전에 새 칸 때문에 갑자기 막히지 않게 하려는 것이다. 나머지 칸은 위 게이트 시점을 따른다.
  */
 export const SENTENCE_GATE_PULL_REQUEST = 494;
+
+/**
+ * 꼴 줄과 넓은 폭 스크린샷 줄을 들여온 pull request 번호다(#973, 사장님 "기획할 때 조사 단계부터 화면 폭과 비율을 늘 다뤄라").
+ * 이 PR이 병합되기 전에 연 화면 PR은 그 둘을 빼고 판정한다 — 리뷰 중인 PR이 병합 직전에 새 칸 때문에 갑자기 막히지 않게 한다.
+ */
+export const WIDTH_GATE_PULL_REQUEST = 973;
 
 /** 본문에서 찾는 절 머리. PR 템플릿과 `apps/web/AGENTS.md` "디자인 리뷰"가 같은 글자를 쓴다. */
 export const SECTION_HEADING = "## 디자인 리뷰";
@@ -50,6 +56,11 @@ const RESEARCH_LABEL = "참고 조사";
 const REVIEWER_LABEL = "리뷰어";
 const ROUNDS_LABEL = "독립 리뷰 회차";
 const SCREENSHOT_LABEL = "스크린샷(PC 1366×768)";
+/** 화면이 넓은 창에서 어떻게 서는지 보이는 증거다. 흐름 꼴은 2560, 판 꼴은 3840 이상까지 적는다(screen-system §4). */
+export const WIDE_SCREENSHOT_LABEL = "스크린샷(넓은 폭)";
+/** 이 화면이 흐름 꼴인지 판 꼴인지와 그 까닭이다(screen-system §4 꼴 문법). */
+export const FORM_LABEL = "꼴";
+const FORM_VERDICT = /^(흐름|판|해당 없음)(.*)$/u;
 const MOCKUP_LABEL = "시안";
 const FINDINGS_HEADING = "### 지적과 처리";
 
@@ -144,7 +155,7 @@ function hasSentenceEvidence(section) {
  * 문구만 바꾼 작은 변경도 똑같이 적용한다. "작다"를 줄 수로 가르면 경계 바로 아래로 나누어 피할 수 있고, 화면 글은
  * 바로 `ext-korean-humanizer`가 봐야 하는 자리다. 닿지 않는 스킬은 "해당 없음 — 까닭"으로 한 줄이면 된다.
  */
-export function judgeDesignReview({ changedPaths = [], body = "", sentenceEvidence = true }) {
+export function judgeDesignReview({ changedPaths = [], body = "", sentenceEvidence = true, widthEvidence = true }) {
   const screenPaths = changedPaths.filter(isScreenPath);
   if (screenPaths.length === 0) return { applies: false, ok: true, screenPaths, problems: [] };
 
@@ -213,6 +224,22 @@ export function judgeDesignReview({ changedPaths = [], body = "", sentenceEviden
     if (!hasSentenceEvidence(section)) {
       problems.push(
         `\`${SENTENCE_EVIDENCE_HEADING}\` 표에 우리 문장·자리·국내 서비스의 실제 문장·출처를 모두 채운 줄을 적거나, 새 문장이 없으면 \`새 문장 없음 — 까닭\`을 적으세요.`,
+      );
+    }
+  }
+
+  if (widthEvidence) {
+    const form = String(fields.get(FORM_LABEL) ?? "").match(FORM_VERDICT);
+    if (!form || !meaningful(form[2])) {
+      problems.push(
+        `\`${FORM_LABEL}\` 줄에 이 화면이 \`흐름\`인지 \`판\`인지와 까닭을 적으세요(screen-system §4). 화면 배치를 바꾸지 않았으면 \`해당 없음 — 까닭\`을 적으세요.`,
+      );
+    }
+    const wide = String(fields.get(WIDE_SCREENSHOT_LABEL) ?? "");
+    const wideNotApplicable = /^해당 없음/u.test(wide) && meaningful(wide.replace(/^해당 없음/u, ""));
+    if (!meaningful(wide) || (/^해당 없음/u.test(wide) && !wideNotApplicable)) {
+      problems.push(
+        `\`${WIDE_SCREENSHOT_LABEL}\` 줄에 2560(판 꼴이면 3840 이상까지) 스크린샷 경로나 링크를 적으세요. 화면 배치를 바꾸지 않았으면 \`해당 없음 — 까닭\`을 적으세요.`,
       );
     }
   }
@@ -286,8 +313,22 @@ function main() {
     gatePullRequest: SENTENCE_GATE_PULL_REQUEST,
   });
 
+  // 꼴·넓은 폭 칸은 그 칸을 들여온 PR(#973)의 병합 시각을 따로 본다.
+  const widthGateMergedAt = gh([
+    "api",
+    `repos/${repository}/pulls/${WIDTH_GATE_PULL_REQUEST}`,
+    "--jq",
+    ".merged_at // empty",
+  ]);
+  const widthEvidence = appliesByOpenedTime({
+    pullRequestNumber: number,
+    createdAt: event.pull_request.created_at,
+    gateMergedAt: widthGateMergedAt,
+    gatePullRequest: WIDTH_GATE_PULL_REQUEST,
+  });
+
   const body = gh(["api", `repos/${repository}/pulls/${number}`, "--jq", ".body // empty"]);
-  const verdict = judgeDesignReview({ changedPaths, body, sentenceEvidence });
+  const verdict = judgeDesignReview({ changedPaths, body, sentenceEvidence, widthEvidence });
   process.stdout.write(`${describeVerdict(verdict)}\n`);
   if (!verdict.ok) {
     process.stdout.write(

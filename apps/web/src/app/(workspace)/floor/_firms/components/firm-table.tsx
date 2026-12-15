@@ -48,8 +48,15 @@ export function FirmTable({
         <p className='text-body text-ink-2'>넣은 업체가 없어요.</p>
       ) : (
         <div className='overflow-x-auto'>
-          <table className='w-full border-collapse'>
+          {/* 숫자 칸 셋은 판 폭의 1/5씩 잡는다. 업체 칸이 남는 폭을 다 먹으면 넓은 창에서 이름과 숫자 사이가 비었다(#971). */}
+          <table className='w-full min-w-xl table-fixed border-collapse'>
             <caption className='sr-only'>{areaName} 업체, 넣은 공고 많은 순</caption>
+            <colgroup>
+              <col />
+              <col className='w-1/5' />
+              <col className='w-1/5' />
+              <col className='w-1/5' />
+            </colgroup>
             <thead>
               <tr>
                 <th scope='col' className={HEAD}>

@@ -13,7 +13,13 @@
   position: absolute;
   inset-inline: 0;
   top: 0;
+  /* 자리는 transform으로만 옮긴다 — 줄기 사이 옮김(--x)도 위치값이 아니라 transform이라 layout shift가 없다. */
+  transform: translate(var(--x, 0px), var(--y, var(--y1)));
   transition: transform 200ms ease-out;
+}
+
+.live-list__body {
+  height: var(--h, var(--h1));
 }
 
 /* 줄 안은 한 줄이다. 넘친 글이 다음 줄 위로 겹치지 않게 자르되, 초점 테두리는 보이게 조금 남긴다. */
@@ -53,5 +59,106 @@
   }
   100% {
     background-color: transparent;
+  }
+}
+
+/*
+ * 줄기(screen-system §4 흐름 꼴): 목록을 감싼 판이 `live-streams` container이고, 목록 길이가 줄기 k개를 채울 만하면(줄기당 8자리,
+ * data-streams에 k가 있음) 판 폭에 줄기 k개(1080×k + 간격 12×(k-1))가 들어갈 때 자리 변수 k벌(--s{k}·--y{k}·--h{k})로 갈아탄다.
+ * 1080은 넣을 공고 한 줄 최소(1068)보다 넓어 줄이 판 밖으로 넘치지 않는다. 줄기 폭은 판을 k로 나눈 값이고, 틀이 목록 길이가 허락하는
+ * 줄기 수만큼만 펼쳐지므로(workspace-layout.css) 1360을 넘지 않는다. 가로 자리 --x는 자기 폭(100%) 단위라 transform 하나로 옮긴다.
+ * 끊긴 묶음의 머리 사본(data-cont)은 지금 k에 해당할 때만 보인다. 경계 숫자는 workspace-layout.css의 줄기 창 폭과 함께 바꾼다.
+ */
+.live-list__slot[data-cont] {
+  display: none;
+}
+
+@container live-streams (min-width: 2172px) {
+  .live-list[data-streams~='2'] .live-list__slot {
+    --x: calc(var(--s2) * (100% + 12px));
+    --y: var(--y2);
+    width: calc((100% - 12px) / 2);
+  }
+  .live-list[data-streams~='2'] .live-list__body {
+    --h: var(--h2);
+  }
+  /* 작은 k의 보이기 규칙과 겨룰 수 있게 같은 겹(:not)으로 숨긴다 — 뒤에 오는 이 규칙이 이긴다. */
+  .live-list[data-streams~='2'] .live-list__slot[data-cont]:not([data-on~='2']) {
+    display: none;
+  }
+  .live-list[data-streams~='2'] .live-list__slot[data-cont][data-on~='2'] {
+    display: block;
+  }
+}
+
+@container live-streams (min-width: 3264px) {
+  .live-list[data-streams~='3'] .live-list__slot {
+    --x: calc(var(--s3) * (100% + 12px));
+    --y: var(--y3);
+    width: calc((100% - 24px) / 3);
+  }
+  .live-list[data-streams~='3'] .live-list__body {
+    --h: var(--h3);
+  }
+  /* 작은 k의 보이기 규칙과 겨룰 수 있게 같은 겹(:not)으로 숨긴다 — 뒤에 오는 이 규칙이 이긴다. */
+  .live-list[data-streams~='3'] .live-list__slot[data-cont]:not([data-on~='3']) {
+    display: none;
+  }
+  .live-list[data-streams~='3'] .live-list__slot[data-cont][data-on~='3'] {
+    display: block;
+  }
+}
+
+@container live-streams (min-width: 4356px) {
+  .live-list[data-streams~='4'] .live-list__slot {
+    --x: calc(var(--s4) * (100% + 12px));
+    --y: var(--y4);
+    width: calc((100% - 36px) / 4);
+  }
+  .live-list[data-streams~='4'] .live-list__body {
+    --h: var(--h4);
+  }
+  /* 작은 k의 보이기 규칙과 겨룰 수 있게 같은 겹(:not)으로 숨긴다 — 뒤에 오는 이 규칙이 이긴다. */
+  .live-list[data-streams~='4'] .live-list__slot[data-cont]:not([data-on~='4']) {
+    display: none;
+  }
+  .live-list[data-streams~='4'] .live-list__slot[data-cont][data-on~='4'] {
+    display: block;
+  }
+}
+
+@container live-streams (min-width: 5448px) {
+  .live-list[data-streams~='5'] .live-list__slot {
+    --x: calc(var(--s5) * (100% + 12px));
+    --y: var(--y5);
+    width: calc((100% - 48px) / 5);
+  }
+  .live-list[data-streams~='5'] .live-list__body {
+    --h: var(--h5);
+  }
+  /* 작은 k의 보이기 규칙과 겨룰 수 있게 같은 겹(:not)으로 숨긴다 — 뒤에 오는 이 규칙이 이긴다. */
+  .live-list[data-streams~='5'] .live-list__slot[data-cont]:not([data-on~='5']) {
+    display: none;
+  }
+  .live-list[data-streams~='5'] .live-list__slot[data-cont][data-on~='5'] {
+    display: block;
+  }
+}
+
+@container live-streams (min-width: 6540px) {
+  .live-list[data-streams~='6'] .live-list__slot {
+    --x: calc(var(--s6) * (100% + 12px));
+    --y: var(--y6);
+    width: calc((100% - 60px) / 6);
+  }
+  .live-list[data-streams~='6'] .live-list__body {
+    --h: var(--h6);
+  }
+  /* 작은 k의 보이기 규칙과 겨룰 수 있게 같은 겹(:not)으로 숨긴다 — 뒤에 오는 이 규칙이 이긴다. */
+  .live-list[data-streams~='6'] .live-list__slot[data-cont]:not([data-on~='6']) {
+    display: none;
+  }
+  .live-list[data-streams~='6'] .live-list__slot[data-cont][data-on~='6'] {
+    display: block;
   }
 }

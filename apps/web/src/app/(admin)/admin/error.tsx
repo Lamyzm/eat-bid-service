@@ -8,7 +8,7 @@ const TITLE_ID = 'tasks-title-error';
 
 export default function TasksError({ retry }: { readonly retry: () => void }) {
   return (
-    <PageFrame width='wide' labelledBy={TITLE_ID} slot='admin-tasks' className='gap-6 pt-5'>
+    <PageFrame width='flow' labelledBy={TITLE_ID} slot='admin-tasks' className='gap-6 pt-5'>
       <PageHeader id={TITLE_ID} title='할 일' />
       <RouteFailure subject='할 일' retry={retry} />
     </PageFrame>

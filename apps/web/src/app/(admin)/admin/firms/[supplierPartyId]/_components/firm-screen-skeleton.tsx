@@ -5,7 +5,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 export function FirmScreenSkeleton() {
   return (
     <PageFrame
-      width='wide'
+      width='flow'
       labelledBy='firm-title-loading'
       slot='admin-firm'
       className='gap-4 pt-5'

@@ -46,7 +46,7 @@ export function SourceScreen({
   if (state.kind === 'forbidden') {
     return (
       <PageFrame
-        width='wide'
+        width='flow'
         labelledBy={TITLE_ID}
         slot='admin-collection-source'
         className='gap-4 pt-5'
@@ -61,7 +61,7 @@ export function SourceScreen({
   const earliest = ticks.at(-1);
   return (
     <PageFrame
-      width='wide'
+      width='flow'
       labelledBy={TITLE_ID}
       slot='admin-collection-source'
       className='gap-5 pt-5'

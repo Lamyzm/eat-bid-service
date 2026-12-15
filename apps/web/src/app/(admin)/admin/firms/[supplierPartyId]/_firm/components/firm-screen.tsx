@@ -30,7 +30,7 @@ export function FirmScreen({ firm, ledger }: FirmScreenProps) {
       : null;
 
   return (
-    <PageFrame width='wide' labelledBy='firm-title' slot='admin-firm' className='gap-4 pt-5'>
+    <PageFrame width='flow' labelledBy='firm-title' slot='admin-firm' className='gap-4 pt-5'>
       <div data-slot='firm-head' className='grid gap-1'>
         <div className='flex flex-wrap items-center gap-2'>
           <Link

@@ -9,7 +9,7 @@ const TITLE_ID = 'collection-source-title-error';
 export default function CollectionSourceError({ retry }: { readonly retry: () => void }) {
   return (
     <PageFrame
-      width='wide'
+      width='flow'
       labelledBy={TITLE_ID}
       slot='admin-collection-source'
       className='gap-4 pt-5'

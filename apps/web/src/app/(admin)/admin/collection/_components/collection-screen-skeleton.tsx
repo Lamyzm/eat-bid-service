@@ -5,7 +5,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 export function CollectionScreenSkeleton() {
   return (
     <PageFrame
-      width='wide'
+      width='flow'
       labelledBy='collection-title-loading'
       slot='admin-collection'
       className='gap-5 pt-5'

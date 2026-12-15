@@ -18,7 +18,7 @@ export function WorkFrame({
   readonly children: ReactNode;
 }) {
   return (
-    <PageFrame width='wide' labelledBy='work-title' slot='work-screen' className='gap-4'>
+    <PageFrame width='flow' streams labelledBy='work-title' slot='work-screen' className='gap-4'>
       {/* 숨은 글의 -1px 여백을 지워 숨은 제목도 로고와 같은 세로줄(#305)에 선다. */}
       <h1 id='work-title' className='sr-only m-0'>
         넣을 공고

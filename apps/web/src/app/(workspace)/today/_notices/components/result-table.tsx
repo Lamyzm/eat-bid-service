@@ -189,7 +189,8 @@ export function ResultTable({
     <section
       aria-label='개찰 공고 결과'
       data-slot='result-table'
-      className='overflow-x-auto rounded-panel bg-card pb-1'
+      // relative: 칸 안 화면 읽개 전용 글(sr-only, absolute)이 스크롤 칸 밖 문서 폭을 넓히지 않게 이 칸을 기준으로 삼는다(#971).
+      className='relative overflow-x-auto rounded-panel bg-card pb-1'
     >
       <table className='w-full table-fixed border-collapse [&_tbody_tr:first-child]:border-t-0'>
         <ColumnWidths businesses={names.length} />

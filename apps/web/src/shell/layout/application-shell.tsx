@@ -29,7 +29,7 @@ export function ApplicationShell({ children, account, operatorGate }: Applicatio
         </a>
         <div data-workspace-shell className='flex min-h-dvh flex-col bg-background'>
           <TopBar account={account} operatorGate={operatorGate} />
-          <main id='main-content' tabIndex={-1} className='flex-1 scroll-mt-17 outline-none'>
+          <main id='main-content' tabIndex={-1} className='flex-1 scroll-mt-15 outline-none'>
             <div data-slot='workspace-columns'>
               <div data-slot='workspace-page'>{children}</div>
               <DockSlotHost slot='panel' />

@@ -8,7 +8,7 @@ const TITLE_ID = 'firm-title-error';
 
 export default function FirmError({ retry }: { readonly retry: () => void }) {
   return (
-    <PageFrame width='wide' labelledBy={TITLE_ID} slot='admin-firm' className='gap-4 pt-5'>
+    <PageFrame width='flow' labelledBy={TITLE_ID} slot='admin-firm' className='gap-4 pt-5'>
       <PageHeader id={TITLE_ID} title='업체' />
       <RouteFailure subject='업체' retry={retry} />
     </PageFrame>

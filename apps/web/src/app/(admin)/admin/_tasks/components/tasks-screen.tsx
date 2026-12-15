@@ -25,7 +25,7 @@ export function TasksScreen({ read, kind }: TasksScreenProps) {
   const title = kind === null ? '할 일' : TASK_GROUP_TEXT[kind].title;
   if (read.kind === 'forbidden') {
     return (
-      <PageFrame width='wide' labelledBy={TITLE_ID} slot='admin-tasks'>
+      <PageFrame width='flow' labelledBy={TITLE_ID} slot='admin-tasks'>
         <PageHeader id={TITLE_ID} title={title} />
         <p className='text-body text-ink-2'>이 화면을 볼 권한이 없어요</p>
       </PageFrame>
@@ -38,7 +38,7 @@ export function TasksScreen({ read, kind }: TasksScreenProps) {
     kind === null ? response.groups.filter((group) => group.count > 0) : response.groups;
   const picked = kind === null ? null : groups[0];
   return (
-    <PageFrame width='wide' labelledBy={TITLE_ID} slot='admin-tasks' className='gap-6 pt-5'>
+    <PageFrame width='flow' labelledBy={TITLE_ID} slot='admin-tasks' className='gap-6 pt-5'>
       <div className='grid gap-1'>
         <div className='flex items-center gap-2'>
           {/* 돌아가는 단추는 고객 화면·수집 상세와 같은 꼴이다. 읽는 이름은 돌아갈 화면 이름이다. */}
