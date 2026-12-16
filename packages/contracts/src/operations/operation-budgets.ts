@@ -168,6 +168,8 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   listOrganizationBidders: tier("detail"),
   listOrganizationAwardPoints: tier("detail"),
   searchFirms: tier("list"),
+  // 머리 찾기 칸(#938). 지역·학교는 메모리 목록에서, 열린 공고 번호는 오늘 목록 build 하나에서 찾는다.
+  search: tier("list"),
   getFirmProfile: tier("detail"),
   listFirmBids: tier("detail"),
   // 세션·수집 표지·확장 호환

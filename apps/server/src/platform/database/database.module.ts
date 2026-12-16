@@ -64,6 +64,7 @@ import { DrizzleAwardPointsReader } from "../../modules/procurement/infrastructu
 import { DrizzleAreaMarketReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-area-market-reader";
 import { DrizzleOrganizationDetailReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-organization-detail-reader";
 import { DrizzleFirmDetailReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-firm-detail-reader";
+import { DrizzleHeadSearchReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-head-search-reader";
 import {
   DrizzleFirmSearchUsageStore,
   type FirmSearchUsageDatabase,
@@ -171,6 +172,7 @@ import {
   ORGANIZATION_DETAIL_READER,
   FIRM_DETAIL_READER,
   FIRM_SEARCH_USAGE_STORE,
+  HEAD_SEARCH_READER,
   OPERATOR_CUSTOMER_READER,
   OPERATOR_CUSTOMER_CHANGE_STORE,
   OPERATOR_NOTE_STORE,
@@ -344,6 +346,11 @@ export class DatabaseModule {
         provide: FIRM_DETAIL_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase) => new DrizzleFirmDetailReader(connection.database),
+      },
+      {
+        provide: HEAD_SEARCH_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase) => new DrizzleHeadSearchReader(connection.database),
       },
       {
         provide: FIRM_SEARCH_USAGE_STORE,
@@ -667,6 +674,7 @@ export class DatabaseModule {
         ORGANIZATION_DETAIL_READER,
         FIRM_DETAIL_READER,
         FIRM_SEARCH_USAGE_STORE,
+        HEAD_SEARCH_READER,
         OPERATOR_CUSTOMER_READER,
         OPERATOR_CUSTOMER_CHANGE_STORE,
         OPERATOR_NOTE_STORE,
