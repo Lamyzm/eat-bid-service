@@ -159,7 +159,8 @@ main { display: flex; flex-direction: column; gap: var(--gap); }
   gap: 8px;
   min-height: var(--row);
   padding: 0 8px;
-  border-radius: var(--row-r);
+  /* 판 반경 12 − 판 안쪽 여백 8 = 4. 안쪽 모서리를 판과 같은 중심으로 둔다. */
+  border-radius: 4px;
   font-size: 14px;
   font-weight: 700;
   color: var(--eb-ink-1);

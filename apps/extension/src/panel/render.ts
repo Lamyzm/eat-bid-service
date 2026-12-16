@@ -160,6 +160,11 @@ export function renderPanel(root: Element, view: PanelView, act: PanelActions): 
   // 사실이 바뀔 때마다 통째로 다시 그린다. 사장님이 펼쳐 둔 모델 목록은 펼친 채로 남긴다 — 사업장이 바뀌는 사이 목록 없는 상태(불러오는
   // 중)를 지나도 잃지 않게 판이 아니라 뿌리에 적어 둔다.
   const rootElement = root as HTMLElement;
+  // 통째로 다시 그리면 초점이 사라진다. 키보드로 목록을 여닫던 중이면 새 여는 줄로 초점을 돌려준다. 목록 없는 상태(불러오는 중)를 지나면
+  // 초점이 body로 떨어지므로, 다른 요소로 옮겨 간 때만 기억을 지운다.
+  const active = document.activeElement;
+  if (active?.matches('[data-testid="panel-models-summary"]') === true) rootElement.dataset.modelsFocus = 'true';
+  else if (active !== null && active !== document.body) rootElement.dataset.modelsFocus = 'false';
   const remember = (open: boolean) => { rootElement.dataset.modelsOpen = String(open); };
   const parts: Children = [
     topCard(document, view, view.body, act),
@@ -172,4 +177,5 @@ export function renderPanel(root: Element, view: PanelView, act: PanelActions): 
   const main = element(document, 'main', { testId: 'panel-body' }, parts);
   main.dataset.state = view.body.kind;
   root.replaceChildren(...[main, foot(document, view, act)].filter((node): node is HTMLElement => node !== null));
+  if (rootElement.dataset.modelsFocus === 'true') root.querySelector<HTMLElement>('[data-testid="panel-models-summary"]')?.focus();
 }

@@ -157,17 +157,19 @@ test('값 아래 이번 달 선정과 이유를 보이고, 확인표 아래 접�
   await panel.getByTestId('panel-models-summary').click();
   const lines = panel.getByTestId('panel-model-line');
   await expect(lines).toHaveCount(3);
-  await expect(lines.nth(0)).toContainText('K2이번 달 선정88.463%');
+  await expect(lines.nth(0)).toContainText('K2이번 달 선정이 공고 값 88.463%');
   await expect(lines.nth(0)).toContainText('이 값을 넣었다면 낙찰 12건');
-  await expect(lines.nth(1)).toContainText('V688.5859%');
+  await expect(lines.nth(1)).toContainText('V6이 공고 값 88.5859%');
   // 이 공고에 값을 못 낸 모델은 `–`이고 읽는 이에게는 뜻을 글로 준다. 줄에는 넣기·고르기 단추가 없다.
   await expect(lines.nth(2)).toContainText('이 공고 값 없음');
   await expect(list.locator('button')).toHaveCount(0);
 
-  // 같은 탭에서 eaT 틀만 바뀌어 패널이 다시 그려져도 펼친 목록은 접히지 않는다.
+  // 같은 탭에서 eaT 틀만 바뀌어 패널이 다시 그려져도 펼친 목록은 접히지 않고, 여는 줄에 있던 초점도 돌아온다.
+  await panel.getByTestId('panel-models-summary').focus();
   await setFakeEat(eat, OTTOGI);
   await expect(panel.getByTestId('panel-selection')).toHaveText('이번 달 선정 K2기록이 적어 전국 1등');
   await expect(panel.getByTestId('panel-model-line').first()).toBeVisible();
+  await expect(panel.getByTestId('panel-models-summary')).toBeFocused();
   await expect(panel.getByTestId('panel-model-line').nth(1)).toContainText('이 기간엔 계산할 기록이 없어요');
   await panel.close();
   await eat.close();

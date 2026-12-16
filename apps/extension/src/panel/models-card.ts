@@ -23,7 +23,8 @@ export function selectionBox(document: Document, models: PanelModels): HTMLEleme
 
 /** 이 공고에 그 모델이 값을 못 냈으면 `–`를 보이고, 읽는 이에게는 뜻을 글로 준다 — 기호만으로 뜻을 전하지 않는다. */
 function percentOf(document: Document, percent: string | null): HTMLElement {
-  if (percent !== null) return element(document, 'span', { className: 'pv' }, [`${percent}%`]);
+  // 값 있는 줄과 없는 줄이 읽는 이에게 같은 꼴로 들리게 앞에 `이 공고 값`을 숨은 글로 둔다.
+  if (percent !== null) return element(document, 'span', { className: 'pv' }, [element(document, 'span', { className: 'sr' }, ['이 공고 값 ']), `${percent}%`]);
   const none = element(document, 'span', { className: 'pv none' }, []);
   const dash = element(document, 'span', {}, ['–']);
   dash.setAttribute('aria-hidden', 'true');
