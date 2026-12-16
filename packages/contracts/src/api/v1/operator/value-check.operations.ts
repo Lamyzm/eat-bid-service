@@ -10,7 +10,7 @@ import {
   valueCheckCommandResultSchema,
   valueCheckTargetSchema,
 } from "./value-check.resource";
-import { valueCheckScoreV1ResponseSchema } from "./value-check-score.resource";
+import { valueCheckScoreQuerySchema, valueCheckScoreV1ResponseSchema } from "./value-check-score.resource";
 
 /** 확인 중인 줄의 상한이다. 영업 상담 중인 업체만 넣으므로 몇십 줄이다. 넘으면 페이지를 만든다. */
 export const maxValueCheckTargets = 200;
@@ -95,10 +95,11 @@ export const operatorValueCheckV1Operations = {
     route: { resource: "operator", segments: ["value-check-targets", pathParameter("valueCheckTargetId"), "score"] },
     operationId: "getValueCheckScore",
     implementationOwner: "server",
-    summary: "확인 대상 업체의 활성 재생 성적을 달별 숫자와 결론 표지·영업 준비 판정으로 조회한다. 아직 성적이 없으면 없음을 결과로 돌려준다.",
+    summary: "확인 대상 업체의 활성 재생 성적을 달별 숫자와 결론 표지·영업 준비 판정으로 조회한다. `include=models`면 모델별 줄과 이번 달 선정, 선정 모델 기준 판정을 함께 싣는다."
+      + " 아직 성적이 없으면 없음을 결과로 돌려준다.",
     tags: ["운영자 확인 대상"],
     pathSchema: valueCheckTargetPathSchema,
-    querySchema: z.undefined(),
+    querySchema: valueCheckScoreQuerySchema,
     bodySchema: z.undefined(),
     successResponses: {
       200: { description: "성적 조회 성공(성적이 아직 없으면 none)", schema: valueCheckScoreV1ResponseSchema },

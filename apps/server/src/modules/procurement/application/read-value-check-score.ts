@@ -2,8 +2,8 @@
  * @module 책임: 확인 대상 업체의 활성 재생 성적을 읽어 달마다 eatbid 값을 고르고(학습 값, 없으면 계산식 값) 결론 표지와 영업 준비 판정을
  * 한 번 내리는 use case를 소유한다(#444). 인가(운영자인가)는 controller의 guard가 진다.
  *
- * 달마다 고르는 규칙은 운영자 업체 장부(`GetOperatorFirmLedger`)의 "학습 값, 없으면 계산식 값"과 같다. 화면이 두 모델을 나란히 고르게 하지
- * 않는다(ui-words 원칙 3).
+ * 달마다 고르는 규칙은 운영자 업체 장부(`GetOperatorFirmLedger`)의 "학습 값, 없으면 계산식 값"과 같다. 요청하면 같은 성적을 모델별 줄과 이번 달
+ * 선정으로도 접는다(#1041, `value-check-model-score.ts`) — 같은 읽기 하나에서 두 꼴을 만들어 SQL을 늘리지 않는다.
  */
 import type { Clock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
@@ -17,6 +17,7 @@ import {
   type ValueCheckVerdict,
 } from "../domain/value-check-verdict";
 import { ProcurementDependencyUnavailable } from "./failures";
+import { foldModelScore, type ValueCheckModelScoreView } from "./value-check-model-score";
 import type { ValueCheckScoreReader, ValueCheckScoreRowRecord } from "./value-check-score-reader";
 
 export type ValueCheckMonthEatbid =
@@ -40,6 +41,8 @@ export type ValueCheckScoreView =
     readonly verdict: ValueCheckVerdict;
     readonly salesReadiness: SalesReadinessVerdict;
     readonly months: readonly ValueCheckScoreMonthView[];
+    /** `withModels`로 읽었을 때만 있다. */
+    readonly models?: ValueCheckModelScoreView;
   };
 
 interface PickedMonth {
@@ -72,7 +75,7 @@ function byMonth(rows: readonly ValueCheckScoreRowRecord[]): readonly (readonly 
 export class ReadValueCheckScore {
   constructor(private readonly reader: ValueCheckScoreReader, private readonly clock: Clock) {}
 
-  read(valueCheckTargetId: bigint): Effect.Effect<
+  read(valueCheckTargetId: bigint, options: { readonly withModels?: boolean } = {}): Effect.Effect<
     { readonly score: ValueCheckScoreView; readonly asOf: Temporal.Instant },
     ProcurementDependencyUnavailable
   > {
@@ -94,6 +97,7 @@ export class ReadValueCheckScore {
           verdict: decideValueCheckVerdict(scored),
           salesReadiness: decideSalesReadiness(scored),
           months: picked.map((month) => month.view),
+          ...options.withModels === true ? { models: foldModelScore(record, asOf) } : {},
         },
       } as const;
     }));

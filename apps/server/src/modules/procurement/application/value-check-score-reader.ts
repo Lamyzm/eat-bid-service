@@ -15,6 +15,11 @@ export interface ValueCheckScoreRowRecord {
   readonly month: string;
   readonly modelId: ValueModelId;
   readonly auctionCount: number;
+  /**
+   * mart 줄의 결과다. `below-memory-minimum`은 그 달 기억 공고가 문턱보다 적었고, `no-model`은 그 개찰 달의 모형이 없다. 모델별 화면이
+   * 빈칸 대신 이유를 적는 데 쓴다(#1041).
+   */
+  readonly outcome: "computed" | "below-memory-minimum" | "no-model";
   readonly actual: ReplayFigures;
   readonly model: null | (ReplayFigures & {
     readonly modelVersion: string;

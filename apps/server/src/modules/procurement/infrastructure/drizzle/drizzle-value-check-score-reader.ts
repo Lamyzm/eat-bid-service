@@ -87,6 +87,7 @@ function rowRecord(row: ScoreRow): ValueCheckScoreRowRecord {
     month: row.month,
     modelId: row.model_id,
     auctionCount: row.auction_count,
+    outcome: row.outcome,
     actual: figures(row.actual_expected_wins, row.actual_replay_wins, row.actual_expected_amount, row.actual_replay_amount),
     model: modelOf(row),
   };
