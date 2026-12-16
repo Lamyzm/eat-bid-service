@@ -105,11 +105,16 @@ write 1 rps 아래, operator 0에 가깝다.
 | listMyAuctionLedgerArrivals | list | 204만 → 3 | #1010(고침) | 보낸 build 존재 확인 EXISTS가 회차 요약 순차 훑기였다. PK 순서 스칼라 부분질의로 한 칸만 읽는다 |
 | findAnalysisConditionOptions | detail | 130만 | #1011 | 품목 건수를 build 키로 서버 안 재사용 또는 build 때 mart |
 | countMyFilterCombinations | list | 69만 | #1013 | 지역 코드 CTE를 열린 공고로 먼저 좁히기 |
-| getNationalAreas | list | 43만 | #1012 | 라벨 상관 부분질의를 조인으로, 지역 mart build 키 재사용 |
+| getNationalAreas | list | 43만 → 4천 | #1012(고침) | 시도 도형 매핑 부분질의를 CTE로 한 번 모아 붙임 |
 | previewRegionCoverage | list | 39만 | #1014 | core 대신 열린 공고 스냅숏 지역 열로 세기 |
 
 SQL 수는 모두 등급 안이었다(가장 많은 것: 운영자 업체 장부 29, 내 장부 14, 복기 13). 운영 p95로 3초를 넘던 복기·하한 투찰은 operator 등급이라 행
 기준 안이고, 오늘 판·장부·지역 분석은 analysis 등급 안이다 — 이들의 느림은 행 수보다 cold 읽기와 서버 계산(#578)의 몫이라 부하 시험으로 본다.
+
+**대표 요청은 화면이 보내는 가장 무거운 꼴이다.** `apps/server/fixtures/read-plan/operation-samples.ts`의 표본이 화면보다 가벼우면 검사가 넘는 것을
+놓친다. 넣을 공고(`getMyBidBoard`)는 `{}`로 재서 통과했지만 화면 꼴(`areaBasis=business`, 사업장 값 칸)로 재니 SQL 43개였다(2026-12-17, #1046) —
+사업장 값 결정이 업체마다 값 표와 맞춤 시장을 따로 읽는 N+1이었다. 업체 묶음을 한 문장씩 읽게 고친 뒤 두 화면 꼴을 합친 표본에서 19개다.
+화면이 `include`·조건을 더하면 표본도 같은 변경에서 그 꼴로 바꾼다. 기간(`period`)처럼 기본값이 가장 넓은 인자는 비워 둔다.
 
 ## 6. 로컬에서 돌리기
 

@@ -19,6 +19,7 @@ import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
 import { accountPassReaderFor } from "../../fixtures/amount-access.fixture";
 import type { AccountPassReader } from "../modules/entitlement/application/account-pass-store";
+import { learnedReaderOf } from "../../fixtures/per-firm-readers";
 
 const environment = parseEnvironment({
   NODE_ENV: "test",
@@ -96,7 +97,7 @@ async function withServer(
     openAuctionReader: options.reader ?? openAuctionReader,
     regionPreferenceRepository: options.regionPreferenceRepository ?? regions(options.preference ?? kimhae),
     operatorFirmReader: options.firms,
-    learnedPickReader: options.learnedPickReader,
+    learnedPickReader: options.learnedPickReader === undefined ? undefined : learnedReaderOf(options.learnedPickReader),
     learnedPickDesignationStore: options.learnedPickDesignationStore,
     accountPassReader: options.accountPassReader ?? accountPassReaderFor([7n]),
     businessAreaReader: options.businessAreaReader,
@@ -130,6 +131,19 @@ describe("오늘 투찰 HTTP 경계", () => {
       // 이 시험은 DB 없이 돈다. 맞춤 시장 조회가 실패해도 전국 공식은 살아 있다.
       expect(response.body.rows[0].market).toEqual({ state: "not-applicable", reasons: ["market-data-unavailable"] });
       expect(response.body.marketPick).toMatchObject({ state: "not-applicable", reasons: ["market-data-unavailable"], windowMonths: 3 });
+    });
+  });
+
+  test("include=value-models는 받는 값이고, 사업장 값 칸과 같은 업체 결정을 써서 그 결정을 못 읽으면 같은 응답을 낸다", async () => {
+    await withServer({ grants: notOperator }, async (server) => {
+      // 이 시험은 DB 없이 돈다. 업체 결정은 등록 목록을 읽지 못하면 던지므로(값을 받던 업체가 조용히 값을 잃지 않게) 둘 다 같은 503이다.
+      const models = await request(server).get(`${path}?items=육류&include=value-models`);
+      const values = await request(server).get(`${path}?items=육류&include=business-values`);
+      expect(models.status).not.toBe(400);
+      expect(models.status).toBe(values.status);
+      const plain = await request(server).get(`${path}?items=육류`);
+      expect(plain.status).toBe(200);
+      expect(plain.body.rows[0]).not.toHaveProperty("valueModels");
     });
   });
 

@@ -4907,6 +4907,13 @@
             "minLength": 1,
             "nullable": true,
             "type": "string"
+          },
+          "valueModels": {
+            "items": {
+              "$ref": "#/components/schemas/BusinessValueModels"
+            },
+            "maxItems": 50,
+            "type": "array"
           }
         },
         "required": [
@@ -6224,6 +6231,34 @@
           "national-rule"
         ],
         "type": "string"
+      },
+      "BusinessValueModels": {
+        "additionalProperties": false,
+        "properties": {
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ValueModelLine"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "registeredBusinessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/ValueModelSelection"
+          },
+          "windowAuctions": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "registeredBusinessId",
+          "selection",
+          "windowAuctions",
+          "models"
+        ],
+        "type": "object"
       },
       "CanonicalDecimalText": {
         "description": "Canonical nonnegative decimal text without sign, exponent, or grouping separators.",
@@ -18272,6 +18307,221 @@
         ],
         "type": "object"
       },
+      "ValueCheckModelMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "actual": {
+            "additionalProperties": false,
+            "properties": {
+              "expectedWins": {
+                "$ref": "#/components/schemas/CanonicalDecimalText"
+              },
+              "replayAmount": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "replayWins": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            },
+            "required": [
+              "replayWins",
+              "replayAmount",
+              "expectedWins"
+            ],
+            "type": "object"
+          },
+          "auctionCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ValueCheckModelMonthCell"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "month": {
+            "$ref": "#/components/schemas/KstMonthText"
+          }
+        },
+        "required": [
+          "month",
+          "auctionCount",
+          "actual",
+          "models"
+        ],
+        "type": "object"
+      },
+      "ValueCheckModelMonthCell": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "expectedWins": {
+                "$ref": "#/components/schemas/CanonicalDecimalText"
+              },
+              "modelId": {
+                "pattern": "^[a-z][a-z0-9-]{0,7}$",
+                "type": "string"
+              },
+              "modelVersion": {
+                "maxLength": 48,
+                "minLength": 1,
+                "type": "string"
+              },
+              "replayAmount": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "replayWins": {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              },
+              "state": {
+                "enum": [
+                  "value"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "replayWins",
+              "replayAmount",
+              "expectedWins",
+              "state",
+              "modelId",
+              "modelVersion"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "modelId": {
+                "pattern": "^[a-z][a-z0-9-]{0,7}$",
+                "type": "string"
+              },
+              "reason": {
+                "enum": [
+                  "below-memory-minimum",
+                  "no-model"
+                ],
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "modelId",
+              "reason"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "ValueCheckModelScore": {
+        "additionalProperties": false,
+        "properties": {
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/ValueCheckModelMonth"
+            },
+            "maxItems": 24,
+            "type": "array"
+          },
+          "salesReadiness": {
+            "$ref": "#/components/schemas/ValueCheckSalesReadiness"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/ValueCheckModelSelection"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/ValueCheckVerdict"
+          }
+        },
+        "required": [
+          "selection",
+          "verdict",
+          "salesReadiness",
+          "months"
+        ],
+        "type": "object"
+      },
+      "ValueCheckModelSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "modelId": {
+            "pattern": "^[a-z][a-z0-9-]{0,7}$",
+            "type": "string"
+          },
+          "month": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "reason": {
+            "enum": [
+              "leader",
+              "kept",
+              "few-records"
+            ],
+            "type": "string"
+          },
+          "ruleVersion": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "windowAuctionCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "windowFrom": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "windowTo": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "windowWins": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "modelId": {
+                  "pattern": "^[a-z][a-z0-9-]{0,7}$",
+                  "type": "string"
+                },
+                "replayWins": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/NonNegativeCount"
+                    }
+                  ],
+                  "nullable": true
+                }
+              },
+              "required": [
+                "modelId",
+                "replayWins"
+              ],
+              "type": "object"
+            },
+            "maxItems": 8,
+            "type": "array"
+          }
+        },
+        "required": [
+          "month",
+          "modelId",
+          "reason",
+          "windowFrom",
+          "windowTo",
+          "windowAuctionCount",
+          "windowWins",
+          "ruleVersion"
+        ],
+        "type": "object"
+      },
       "ValueCheckRejection": {
         "oneOf": [
           {
@@ -18516,6 +18766,13 @@
                     ],
                     "type": "string"
                   },
+                  "models": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/ValueCheckModelScore"
+                      }
+                    ]
+                  },
                   "months": {
                     "items": {
                       "$ref": "#/components/schemas/ValueCheckScoreMonth"
@@ -18721,6 +18978,96 @@
           "auctions"
         ],
         "type": "object"
+      },
+      "ValueModelId": {
+        "pattern": "^[a-z0-9]{1,16}$",
+        "type": "string"
+      },
+      "ValueModelLine": {
+        "additionalProperties": false,
+        "properties": {
+          "modelId": {
+            "$ref": "#/components/schemas/ValueModelId"
+          },
+          "value": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "amount": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "baseRelativeRate": {
+                "$ref": "#/components/schemas/BaseRelativeBidRate"
+              }
+            },
+            "required": [
+              "amount",
+              "baseRelativeRate"
+            ],
+            "type": "object"
+          },
+          "windowWins": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "modelId",
+          "value",
+          "windowWins"
+        ],
+        "type": "object"
+      },
+      "ValueModelSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "modelId": {
+            "$ref": "#/components/schemas/ValueModelId"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ValueModelSelectionReason"
+          },
+          "ruleVersion": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "scoreComputedAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "windowFrom": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "windowTo": {
+            "$ref": "#/components/schemas/KstMonthText"
+          }
+        },
+        "required": [
+          "modelId",
+          "reason",
+          "windowFrom",
+          "windowTo",
+          "ruleVersion",
+          "scoreComputedAt"
+        ],
+        "type": "object"
+      },
+      "ValueModelSelectionReason": {
+        "enum": [
+          "leader",
+          "kept",
+          "few-records"
+        ],
+        "type": "string"
       },
       "Wgs84Coordinate": {
         "additionalProperties": false,
@@ -23440,11 +23787,12 @@
                   "amount-access",
                   "business-values",
                   "business-cells",
-                  "firm-cell"
+                  "firm-cell",
+                  "value-models"
                 ],
                 "type": "string"
               },
-              "maxItems": 6,
+              "maxItems": 7,
               "minItems": 1,
               "type": "array"
             }
@@ -30704,6 +31052,16 @@
             "schema": {
               "$ref": "#/components/schemas/PositiveBigintText"
             }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "models"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -30768,7 +31126,7 @@
             "description": "데이터베이스 또는 인증 의존성을 사용할 수 없음"
           }
         },
-        "summary": "확인 대상 업체의 활성 재생 성적을 달별 숫자와 결론 표지·영업 준비 판정으로 조회한다. 아직 성적이 없으면 없음을 결과로 돌려준다.",
+        "summary": "확인 대상 업체의 활성 재생 성적을 달별 숫자와 결론 표지·영업 준비 판정으로 조회한다. `include=models`면 모델별 줄과 이번 달 선정, 선정 모델 기준 판정을 함께 싣는다. 아직 성적이 없으면 없음을 결과로 돌려준다.",
         "tags": [
           "운영자 확인 대상"
         ]

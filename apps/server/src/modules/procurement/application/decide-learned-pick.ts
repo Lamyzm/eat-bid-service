@@ -18,8 +18,9 @@ import {
   type MarketPickPosition,
 } from "../domain/market-position-pick";
 import type { AccountLearnedFirmReader } from "./account-learned-firm";
+import type { DecideFirmValueModels, FirmValueModels } from "./decide-firm-value-models";
 import { marketPickFor, type DecideMarketPick, type MarketPickDecision } from "./decide-market-pick";
-import type { LearnedPickModelRecord, LearnedPickReader, LearnedPickValues } from "./learned-pick-reader";
+import type { LearnedPickModelRecord, LearnedPickFirmsReader, LearnedPickValues } from "./learned-pick-reader";
 
 /** 학습 맞춤 업체가 지금 계산식으로 물러선 까닭이다. 공개 계약의 enum과 같은 값이다. */
 export type LearnedPickFallbackReason =
@@ -49,6 +50,11 @@ export type LearnedPickDecision =
     readonly values: LearnedPickValues | null;
     /** 그 업체 혼자의 이번 달 맞춤(B0)이다. 물러설 때 이 한 장을 낸다. */
     readonly fallback: MarketPickDecision;
+    /**
+     * 이번 달 선정과 V6 값이다(ADR 0124). 값 모델 목록을 요청한 화면(`include=value-models`)에서만 만들고, 그 밖에는 `undefined`다.
+     * 만들려 했는데 읽지 못했으면 null이다.
+     */
+    readonly models?: FirmValueModels | null;
   };
 
 export type LearnedFirmCellRecord =
@@ -78,6 +84,8 @@ interface LearnedPickInput {
   readonly scope: LearnedPickScope;
   readonly month: KstMonth;
   readonly auctionAttemptIds: readonly bigint[];
+  /** 값 모델 목록 재료(선정·V6)도 만든다. V6 시장 집계를 읽으므로 요청한 화면만 켠다. */
+  readonly withModels?: boolean;
 }
 
 /** 계정의 활성 등록 사업장 하나다. 원본 업체로 아직 이어지지 않은 번호는 `supplierPartyId`가 null이다. `order`는 등록 순서(1부터)다. */
@@ -102,8 +110,9 @@ export class DecideLearnedPick {
   constructor(
     private readonly snapshot: UnitOfWork,
     private readonly accounts: Pick<AccountLearnedFirmReader, "readForValues">,
-    private readonly reader: LearnedPickReader,
+    private readonly reader: LearnedPickFirmsReader,
     private readonly decideMarketPick: DecideMarketPick,
+    private readonly decideModels: Pick<DecideFirmValueModels, "decide"> | null = null,
   ) {}
 
   /**
@@ -127,8 +136,7 @@ export class DecideLearnedPick {
    */
   async decideForWorkspace(input: Omit<LearnedPickInput, "scope"> & { readonly workspaceId: bigint }): Promise<WorkspaceLearnedPick> {
     const account = await this.snapshot.run((snapshot) => this.accounts.readForValues(snapshot, input.workspaceId));
-    const firms = new Map(await Promise.all(firmsOf(account.businesses).map(async (supplierPartyId) =>
-      [supplierPartyId, await this.decideFor(input, supplierPartyId)] as const)));
+    const firms = await this.decideForFirms(input, firmsOf(account.businesses));
     const businesses = account.businesses.map((business, index) => ({
       registeredBusinessId: business.registeredBusinessId,
       supplierPartyId: business.supplierPartyId,
@@ -137,12 +145,46 @@ export class DecideLearnedPick {
     return { businesses, firms };
   }
 
+  /**
+   * 업체마다 `decideFor`와 같은 결정을 업체 수와 무관한 읽기 두 번(값 표 하나, 맞춤 시장 하나)으로 낸다. 업체마다 따로 부르면 넣을 공고 한
+   * 요청의 문장 수가 계정의 업체 수에 비례해 기준을 넘었다(#1046). 값 표 장애는 업체마다 따로 부를 때처럼 그 업체를 물러서게 한다.
+   */
+  private async decideForFirms(
+    input: Omit<LearnedPickInput, "scope">,
+    supplierPartyIds: readonly bigint[],
+  ): Promise<ReadonlyMap<bigint, LearnedPickDecision>> {
+    if (supplierPartyIds.length === 0) return new Map();
+    const wantsModels = input.withModels === true && this.decideModels !== null;
+    const [values, fallbacks, models] = await Promise.all([
+      this.reader.readFirms({ supplierPartyIds, auctionAttemptIds: input.auctionAttemptIds })
+        .catch((): ReadonlyMap<bigint, LearnedPickValues | null> => new Map()),
+      this.decideMarketPick.decideFirms({ supplierPartyIds, month: input.month }),
+      // 값 모델 목록은 아직 업체마다 읽는다. 그 안의 V6 시장 읽기는 dataplane 값 build로 옮긴다(#1039).
+      wantsModels
+        ? Promise.all(supplierPartyIds.map((supplierPartyId) =>
+          this.decideModels!.decide({ supplierPartyId, auctionAttemptIds: input.auctionAttemptIds })))
+        : Promise.resolve(null),
+    ]);
+    return new Map(supplierPartyIds.map((supplierPartyId, index): [bigint, LearnedPickDecision] => {
+      const fallback = fallbacks.get(supplierPartyId);
+      // decideFirms는 물은 업체마다 답한다. 빠졌다면 계약이 깨진 것이라 숨기지 않고 던진다.
+      if (fallback === undefined) throw new Error(`업체 ${supplierPartyId}의 맞춤 결정이 없다`);
+      const decision = { kind: "on", supplierPartyId, linked: true, values: values.get(supplierPartyId) ?? null, fallback } as const;
+      const firmModels = models?.[index];
+      return [supplierPartyId, firmModels === undefined ? decision : { ...decision, models: firmModels }];
+    }));
+  }
+
   private async decideFor(input: Omit<LearnedPickInput, "scope">, supplierPartyId: bigint): Promise<LearnedPickDecision> {
-    const [values, fallback] = await Promise.all([
+    const wantsModels = input.withModels === true && this.decideModels !== null;
+    const [values, fallback, models] = await Promise.all([
       this.reader.read({ supplierPartyId, auctionAttemptIds: input.auctionAttemptIds }).catch(() => null),
       this.decideMarketPick.decide({ supplierPartyId, month: input.month }),
+      wantsModels ? this.decideModels!.decide({ supplierPartyId, auctionAttemptIds: input.auctionAttemptIds }) : Promise.resolve(undefined),
     ]);
-    return { kind: "on", supplierPartyId, linked: true, values, fallback };
+    return models === undefined
+      ? { kind: "on", supplierPartyId, linked: true, values, fallback }
+      : { kind: "on", supplierPartyId, linked: true, values, fallback, models };
   }
 }
 

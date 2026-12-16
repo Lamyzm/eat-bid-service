@@ -10,7 +10,12 @@ import { AuctionRosterController } from "./presentation/http/auction-roster.cont
 import { AuctionBidPositionController } from "./presentation/http/auction-bid-position.controller";
 import { DecideMarketPick } from "./application/decide-market-pick";
 import { DecideLearnedPick } from "./application/decide-learned-pick";
-import type { LearnedPickReader } from "./application/learned-pick-reader";
+import { DecideFirmValueModels } from "./application/decide-firm-value-models";
+import { DecideSegmentPick } from "./application/decide-segment-pick";
+import { DecideValueModelSelection } from "./application/decide-value-model-selection";
+import type { SegmentMarketReader } from "./application/segment-market-reader";
+import type { ValueCheckScoreReader } from "./application/value-check-score-reader";
+import type { LearnedPickFirmsReader, LearnedPickReader } from "./application/learned-pick-reader";
 import { AccountLearnedFirmReader } from "./application/account-learned-firm";
 import type { LearnedPickDesignationStore } from "./application/learned-pick-designation-store";
 import type { NumberLinkStore } from "./application/number-link-store";
@@ -153,6 +158,8 @@ import {
   HEAD_SEARCH_READER,
   OWN_BID_READER,
   MARKET_ROUND_READER,
+  SEGMENT_MARKET_READER,
+  VALUE_CHECK_SCORE_READER,
   MORNING_HABIT_READER,
   NUMBER_LINK_STORE,
   READ_SNAPSHOT,
@@ -341,19 +348,29 @@ const previewRegionCoverageProvider = {
 };
 
 // 학습 맞춤은 학습 지정·등록·번호 연결을 한 읽기 스냅샷에서 보고(ADR 0089 결정 3·4), 물러설 값은 공고 상세·오늘 투찰과 같은 맞춤 결정으로 고른다(ADR 0076).
+// 값 모델 목록(ADR 0124)은 이번 달 선정(업체 성적)과 V6 값을 같은 업체 결정에 실어 화면마다 같은 재료를 쓴다.
+const decideFirmValueModelsProvider = {
+  provide: DecideFirmValueModels,
+  inject: [READ_SNAPSHOT, VALUE_CHECK_SCORE_READER, SEGMENT_MARKET_READER, CLOCK],
+  useFactory: (snapshot: UnitOfWork, scores: ValueCheckScoreReader, segments: SegmentMarketReader, clock: Clock) =>
+    new DecideFirmValueModels(new DecideValueModelSelection(scores, clock), new DecideSegmentPick(snapshot, segments, clock)),
+};
+
 const decideLearnedPickProvider = {
   provide: DecideLearnedPick,
   inject: [
     READ_SNAPSHOT, REGISTERED_BUSINESS_READER, NUMBER_LINK_STORE, LEARNED_PICK_DESIGNATION_STORE, LEARNED_PICK_READER, DecideMarketPick,
+    DecideFirmValueModels,
   ],
   useFactory: (
     snapshot: UnitOfWork,
     businesses: RegisteredBusinessReader,
     links: NumberLinkStore,
     designations: LearnedPickDesignationStore,
-    reader: LearnedPickReader,
+    reader: LearnedPickFirmsReader,
     decideMarketPick: DecideMarketPick,
-  ) => new DecideLearnedPick(snapshot, new AccountLearnedFirmReader(businesses, links, designations), reader, decideMarketPick),
+    decideModels: DecideFirmValueModels,
+  ) => new DecideLearnedPick(snapshot, new AccountLearnedFirmReader(businesses, links, designations), reader, decideMarketPick, decideModels),
 };
 
 // 오늘 투찰은 관심 지역을 query가 아니라 저장소에서 읽고(조합 건수와 같은 이유), 맞춤 배수는 공고 상세와 같은 결정 하나를 쓴다.
@@ -682,6 +699,7 @@ const findMyBidObservationsProvider = {
     findAuctionProvider,
     decideMarketPickProvider,
     decideMorningHabitPickProvider,
+    decideFirmValueModelsProvider,
     decideLearnedPickProvider,
     quietBidDisplayLedgerProvider,
     findAuctionBidPositionProvider,

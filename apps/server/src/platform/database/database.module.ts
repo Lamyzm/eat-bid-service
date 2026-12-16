@@ -112,6 +112,8 @@ import { DrizzleAnalysisHistoryReader } from "../../modules/procurement/infrastr
 import { DrizzleAnalysisDistributionReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-analysis-distribution-reader";
 import { DrizzleFloorLineReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-floor-line-reader";
 import { DrizzleValueCheckScoreReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
+import { CachedSegmentMarketReader } from "../../modules/procurement/infrastructure/drizzle/cached-segment-market-reader";
+import { DrizzleSegmentMarketReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-segment-market-reader";
 import { DrizzleItemCellReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
 import { DrizzleMyFloorBidReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-my-floor-bid-reader";
 import { DrizzleAnalysisTimeSeriesReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-analysis-time-series-reader";
@@ -135,6 +137,7 @@ import {
   OPEN_AUCTION_SUMMARY_READER,
   OWN_BID_READER,
   MARKET_ROUND_READER,
+  SEGMENT_MARKET_READER,
   MORNING_HABIT_READER,
   BID_DISPLAY_LEDGER,
   BID_REVIEW_READER,
@@ -294,6 +297,11 @@ export class DatabaseModule {
         // 스냅샷 handle만 받아 읽으므로 연결을 직접 들지 않는다.
         provide: MARKET_ROUND_READER,
         useValue: new DrizzleMarketRoundReader(),
+      },
+      {
+        // 값 모델 V6(ADR 0122)도 스냅샷 handle만 받아 읽는다. 전국 참여 수 집계는 창마다 한 번만 읽는다(ADR 0124).
+        provide: SEGMENT_MARKET_READER,
+        useValue: new CachedSegmentMarketReader(new DrizzleSegmentMarketReader()),
       },
       {
         // 매달 맞춤 읽기와 같이 스냅샷 handle만 받아 읽는다.
@@ -704,6 +712,7 @@ export class DatabaseModule {
         REGISTERED_BUSINESS_READER,
         OWN_BID_READER,
         MARKET_ROUND_READER,
+        SEGMENT_MARKET_READER,
         MORNING_HABIT_READER,
         BID_DISPLAY_LEDGER,
         BID_REVIEW_READER,

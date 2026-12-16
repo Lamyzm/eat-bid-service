@@ -157,10 +157,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   findFloorLines: tier("detail"),
   listAreaAwardPoints: tier("detail"),
   listNationalAwardPoints: tier("analysis"),
-  getNationalAreas: {
-    tier: "list",
-    exceeds: { estimatedRowsRead: estimatedRowCount(450_000), owner: "#1012", reason: "지역마다 라벨·부모 시도를 상관 부분질의로 되풀이해 약 43만 행을 읽는다" },
-  },
+  getNationalAreas: tier("list"),
   getAreaSummary: tier("detail"),
   getAreaDistribution: tier("detail"),
   listAreaOrganizations: tier("detail"),

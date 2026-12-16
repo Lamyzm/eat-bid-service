@@ -161,7 +161,7 @@ describe("오늘 투찰 한 장 use case", () => {
   });
 
   test("맞춤 시장 조회가 실패해도 전국 공식 금액은 그대로 내고 맞춤 칸만 계산하지 못했다고 한다", async () => {
-    const broken: MarketRoundReader = { findRounds: async () => { throw new Error("private connection failure"); } };
+    const broken: Pick<MarketRoundReader, "findRounds"> = { findRounds: async () => { throw new Error("private connection failure"); } };
     const result = await run(board({ auctions: [auction({ auctionAttemptId: 1n })], market: broken }));
     if (result.state !== "confirmed") throw new Error("확인된 지역이어야 한다");
     expect(result.rows[0]!.market?.result).toEqual({ state: "not-applicable", reasons: ["market-data-unavailable"], marketRounds: null });
