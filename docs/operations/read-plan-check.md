@@ -50,7 +50,7 @@ ADR 0084 결정 4와 이전 순서 5단계를 구현한 검사다(#375). 화면 
 
 - 모든 reader가 waiver 밖 위반 없이 계획된다.
 - 같은 DB에서 실제 서버를 띄워 읽기 operation마다 대표 요청을 HTTP로 보내고, 요청당 SQL 수와 추정 읽는 행을 operation 성능 기준과
-  맞댄다(ADR 0123). 기준과 셈은 [operation 성능 기준](operation-budget.md)이 소유한다.
+  맞댄다(ADR 0125). 기준과 셈은 [operation 성능 기준](operation-budget.md)이 소유한다.
 - `drizzle-*-reader.ts` 파일이 새로 생겼는데 시나리오가 없으면 실패한다.
 - `auction_revision_attempt_latest_idx`를 일부러 지우면 공고 회차 조회가 막힌다. 12-08 사고 재현이고, 검사가 실제로
   무는지 보는 음성 사례다.

@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { DynamicModule, Global, Module } from "@nestjs/common";
 
 /**
- * 요청 하나가 서버 연결로 보낸 SQL 문장 수다(ADR 0123 결정 4). 운영 완료 로그와 PR 성능 검사가 같은 정의로 센다. 문장 본문·인자는
+ * 요청 하나가 서버 연결로 보낸 SQL 문장 수다(ADR 0125 결정 4). 운영 완료 로그와 PR 성능 검사가 같은 정의로 센다. 문장 본문·인자는
  * 담지 않는다 — 로그에 개인정보가 새는 길을 만들지 않는다.
  */
 export class RequestStatementTally {

@@ -1,9 +1,9 @@
 /**
  * @module 책임: 읽기 계획 검사의 합성 DB에서 실제 서버(`createApp`)를 띄워 읽기 operation마다 대표 요청을 HTTP로 보내고, 요청이 보낸
- * SQL 수와 추정 읽는 행을 operation 성능 기준(ADR 0123)과 맞대 위반·낡은 허용·빠진 대표 요청을 가른다.
+ * SQL 수와 추정 읽는 행을 operation 성능 기준(ADR 0125)과 맞대 위반·낡은 허용·빠진 대표 요청을 가른다.
  *
  * reader 단위 계획 검사(plan-check.ts)가 "모양"을 본다면 이 검사는 operation 하나의 "합"을 본다. 같은 통계·같은 planner 설정이면
- * 두 값 모두 결정적이라 PR마다 흔들리지 않는다. 지연은 여기서 재지 않는다(부하 시험의 몫, ADR 0123 결정 5).
+ * 두 값 모두 결정적이라 PR마다 흔들리지 않는다. 지연은 여기서 재지 않는다(부하 시험의 몫, ADR 0125 결정 5).
  */
 import { writeFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -40,7 +40,7 @@ export function withBusinessNumberCheckDigit(number: string): string {
   return `${number.slice(0, 9)}${(10 - (sum % 10)) % 10}`;
 }
 
-/** POST로 보내지만 body가 길어 POST일 뿐인 읽기다. 쓰기 operation은 첫 구현에서 측정하지 않는다(ADR 0123 결정 3). */
+/** POST로 보내지만 body가 길어 POST일 뿐인 읽기다. 쓰기 operation은 첫 구현에서 측정하지 않는다(ADR 0125 결정 3). */
 const postReads = new Set(["previewRegionCoverage", "findMyBidObservations"]);
 
 export function isMeasuredRead(operation: PublicHttpOperation): boolean {
@@ -222,7 +222,7 @@ export async function runOperationCheck(input: {
   const verbose = process.env.OPERATION_VERBOSE === undefined ? undefined : new RegExp(process.env.OPERATION_VERBOSE);
   // 실패한 요청의 원인을 보고에 싣는다. 오류 줄만 모은다 — 요청마다 남는 완료 로그는 버린다.
   const errorLines: string[] = [];
-  // 운영 완료 로그의 `sqlStatements`가 이 검사가 센 수와 같은지 맞댄다. 같은 정의라야 운영 숫자로 대표 요청을 고칠 수 있다(ADR 0123 결정 4).
+  // 운영 완료 로그의 `sqlStatements`가 이 검사가 센 수와 같은지 맞댄다. 같은 정의라야 운영 숫자로 대표 요청을 고칠 수 있다(ADR 0125 결정 4).
   const loggedStatements = new Map<string, number>();
   const runtime = await createApp({
     environment: parseEnvironment({ NODE_ENV: "test", PORT: "0", DATABASE_URL: input.database.apiUrl }),

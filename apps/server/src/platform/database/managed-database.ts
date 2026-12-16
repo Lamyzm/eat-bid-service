@@ -28,7 +28,7 @@ export interface ObservedStatement {
 export interface ManagedDatabaseOptions {
   /**
    * drizzle이 문장을 보내기 직전에 호출자 async 문맥 안에서 동기로 부른다(`logQuery`). 그래서 요청 문맥(AsyncLocalStorage)으로
-   * 요청별 문장 수를 셀 수 있다(ADR 0123 결정 4). drizzle을 거치지 않는 driver 직접 호출은 세지 않는다.
+   * 요청별 문장 수를 셀 수 있다(ADR 0125 결정 4). drizzle을 거치지 않는 driver 직접 호출은 세지 않는다.
    */
   readonly onStatement?: (statement: ObservedStatement) => void;
 }

@@ -11,7 +11,7 @@ const scan = (type: string, relation: string, rows: number, relationship?: strin
 
 const sizes = new Map([["core.big", 2_000_000], ["core.small", 100]]);
 
-describe("계획 하나가 읽는 행의 planner 셈(ADR 0123)", () => {
+describe("계획 하나가 읽는 행의 planner 셈(ADR 0125)", () => {
   test("순차 훑기는 걸러진 결과가 아니라 표 전체 행을 읽는다고 센다", () => {
     expect(estimatedRowsRead(scan("Seq Scan", "big", 10), sizes)).toBe(2_000_000);
   });

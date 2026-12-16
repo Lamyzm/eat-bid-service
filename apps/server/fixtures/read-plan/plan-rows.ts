@@ -1,5 +1,5 @@
 /**
- * @module 책임: `EXPLAIN (FORMAT JSON)` 계획 하나가 읽는 행을 planner 예상으로 셈한다(ADR 0123 결정 2). operation 성능 검사가 요청
+ * @module 책임: `EXPLAIN (FORMAT JSON)` 계획 하나가 읽는 행을 planner 예상으로 셈한다(ADR 0125 결정 2). operation 성능 검사가 요청
  * 하나의 모든 문장에 대해 이 값을 더해 등급 상한과 맞댄다.
  *
  * 실제 행이 아니라 planner의 셈이다. 같은 통계·같은 설정이면 결정적이라 PR마다 흔들리지 않는 판정 열쇠가 된다. 셈 규칙을 바꾸면

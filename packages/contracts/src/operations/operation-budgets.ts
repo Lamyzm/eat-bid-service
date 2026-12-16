@@ -1,5 +1,5 @@
 /**
- * @module 책임: 공개 operation마다 성능 기준(등급)을 선언하고 등급별 숫자를 한 표로 소유한다(ADR 0123). 서버 PR 검사(요청당 SQL 수·
+ * @module 책임: 공개 operation마다 성능 기준(등급)을 선언하고 등급별 숫자를 한 표로 소유한다(ADR 0125). 서버 PR 검사(요청당 SQL 수·
  * 추정 읽는 행)와 정기 부하 시험(p95)이 같은 표를 읽는다.
  *
  * operation 정의(`defineOperation`)에 넣지 않고 옆 파일에 두는 이유: 기준은 wire 모양이 아니라 서비스 수준이고, 122개 정의 파일을
@@ -42,7 +42,7 @@ export interface OperationBudgetTier {
 }
 
 /**
- * 등급 숫자는 ADR 0123 결정 6의 용량 모형(동시 1,000명 → 약 350 rps, 서버 풀 10의 50% 이하)에서 거꾸로 셈했다. 성수기 실측 전의 가정이며
+ * 등급 숫자는 ADR 0125 결정 6의 용량 모형(동시 1,000명 → 약 350 rps, 서버 풀 10의 50% 이하)에서 거꾸로 셈했다. 성수기 실측 전의 가정이며
  * 고칠 때는 `docs/operations/operation-budget.md`의 셈을 함께 고친다.
  */
 export const operationBudgetTiers: Readonly<Record<OperationBudgetTierName, OperationBudgetTier>> = Object.freeze({

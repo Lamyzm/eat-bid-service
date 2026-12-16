@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { effectiveOperationBudget, operationBudgets, operationBudgetTiers } from "./operation-budgets";
 import { publicHttpOperationRegistry } from "../api/registry";
 
-describe("operation 성능 기준 선언(ADR 0123)", () => {
+describe("operation 성능 기준 선언(ADR 0125)", () => {
   test("공개 registry의 모든 operation에 성능 기준이 선언돼 있다", () => {
     const missing = publicHttpOperationRegistry
       .map((operation) => operation.operationId)

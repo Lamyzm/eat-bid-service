@@ -8,7 +8,7 @@ review_trigger: tier-numbers-load-model-or-peak-season-measurement-change
 
 # operation 성능 기준과 동시 1,000명 모형
 
-결정은 [ADR 0123](../adr/0123-operation-performance-budget-declared-and-checked.md)이 소유한다. 이 문서는 등급 숫자를 낳은 용량 모형,
+결정은 [ADR 0125](../adr/0125-operation-performance-budget-declared-and-checked.md)이 소유한다. 이 문서는 등급 숫자를 낳은 용량 모형,
 PR 검사의 셈 규칙, 기준을 넘는 operation을 다루는 절차를 적는다. 선언 자체는 `packages/contracts/src/operations/operation-budgets.ts`에 있다.
 
 ## 1. 무엇을 어디서 지키나
@@ -30,7 +30,7 @@ PR 검사의 셈 규칙, 기준을 넘는 operation을 다루는 절차를 적�
 - `detail`: 공고·학교·업체·지역 상세 칸과 공용 분석(mart).
 - `extension`: 확장이 eaT 화면 옆에서 기다리며 부르는 값.
 - `analysis`: 계정·사업장마다 다른 계산(오늘 판·장부·지역 분석). 응답 단위 재사용이 금지된 곳이라 숫자가 크다.
-- `write`: 명령. 쓰기 operation 측정은 아직 없다(ADR 0123 결정 3).
+- `write`: 명령. 쓰기 operation 측정은 아직 없다(ADR 0125 결정 3).
 - `operator`: 운영자 전용. 사람 몇 명이라 느슨하다. 경로가 `me`여도 운영자 전용이면 이 등급이다.
 - `probe`: health.
 

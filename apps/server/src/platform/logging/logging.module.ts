@@ -48,7 +48,7 @@ export interface CompletionFields {
   readonly status: number;
   readonly duration: ElapsedMilliseconds;
   readonly errorCode?: string;
-  /** 요청이 보낸 SQL 문장 수(ADR 0123 결정 4). 요청 문맥 밖에서 끝난 요청은 모른다. */
+  /** 요청이 보낸 SQL 문장 수(ADR 0125 결정 4). 요청 문맥 밖에서 끝난 요청은 모른다. */
   readonly sqlStatements?: number;
 }
 

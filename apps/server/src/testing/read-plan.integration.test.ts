@@ -74,7 +74,7 @@ describe("화면 읽기 계획 검사(ADR 0084 결정 4, #375)", () => {
   }, 300_000);
 
   // 색인을 지웠다 다시 만드는 음성 시험보다 앞에 둔다. 다시 만든 색인은 주입한 운영 통계가 아니라 합성 크기를 가져 계획이 달라진다.
-  test("operation마다 요청당 SQL 수와 추정 읽는 행이 성능 기준 안이고 낡은 허용·빠진 대표 요청이 없다(ADR 0123)", async () => {
+  test("operation마다 요청당 SQL 수와 추정 읽는 행이 성능 기준 안이고 낡은 허용·빠진 대표 요청이 없다(ADR 0125)", async () => {
     const database = await databaseReady();
     const capture = createPlanCapture(database.apiUrl, productionPlannerSettings());
     const sampler = postgres(database.apiUrl, { max: 1, onnotice: () => undefined });

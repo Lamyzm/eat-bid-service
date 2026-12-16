@@ -109,7 +109,7 @@ export interface CreateAppOptions {
   readonly mountPreParserRawTransport?: (application: Express) => void;
   readonly testOnlyImports?: readonly Type[];
   /**
-   * 요청이 보낸 SQL 문장을 요청 ID와 함께 받는 시험 전용 자리다. operation 성능 검사(ADR 0123 결정 3)가 문장을 EXPLAIN하려고 쓴다.
+   * 요청이 보낸 SQL 문장을 요청 ID와 함께 받는 시험 전용 자리다. operation 성능 검사(ADR 0125 결정 3)가 문장을 EXPLAIN하려고 쓴다.
    * test runtime이 아니면 조립을 거부한다 — 운영에서 문장 본문을 밖으로 넘기는 길을 두지 않는다.
    */
   readonly testOnlyStatementObserver?: (requestId: string | undefined, statement: ObservedStatement) => void;
