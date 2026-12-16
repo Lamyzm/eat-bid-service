@@ -66,7 +66,7 @@ function Line({
         {formatCount(tally.wins)}
       </td>
       <td className='pe-4 text-end tabular-nums'>
-        <b className='block text-body font-bold'>{tally.amountText}</b>
+        <b className='block text-body font-bold whitespace-nowrap'>{tally.amountText}</b>
         <span className='block text-label text-ink-2'>{cover}</span>
       </td>
     </tr>
