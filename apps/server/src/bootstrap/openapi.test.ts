@@ -182,6 +182,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/organizations/{organizationId}",
       "/api/v1/organizations/{organizationId}/award-points",
       "/api/v1/organizations/{organizationId}/bidders",
+      // 모든 화면 위 머리 찾기 칸이다(#938). 지역·학교·공고번호를 묶음마다 다섯 줄까지 낸다.
+      "/api/v1/search",
       "/api/v1/session",
       "/health/live",
       "/health/ready",
@@ -305,6 +307,7 @@ describe("canonical OpenAPI 산출물", () => {
         "revokeMyBusiness",
         "revokeOperatorCustomerBusiness",
         "saveMyFilterCombination",
+        "search",
         "searchFirms",
         "searchOperatorFirms",
         "setMyBusinessLocation",

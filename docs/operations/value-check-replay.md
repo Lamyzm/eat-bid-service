@@ -29,6 +29,7 @@ review_trigger: value-check-replay-job-or-score-mart-change
 ## 2. 처음 한 번: 연구 달별 K2 모형 보관
 
 지난 달의 K2 숫자는 그 달에 연구가 학습한 모형으로 낸다. 모형이 없는 달은 K2 줄이 `no-model`로 남고 B0와 실제 값 숫자만 나온다.
+보관한 뒤에는 그 달이 `no-model`이던 업체를 다음 회차들이 하나씩 다시 매긴다(ADR 0123 결정 3).
 
 연구 모형(`attn-K2-<달>.pt`)은 이미지에 npz로 실려 있다(`apps/dataplane/src/eatbid/value_check/archive/`, 2025-09~2026-11 열다섯 벌).
 2026-12 모형은 지금 달 값이 쓰는 `learned_pick/frozen/k2-2026-12.npz`이고, 이미 활성 모형으로 올라가 있으면 재생이 그대로 읽는다.

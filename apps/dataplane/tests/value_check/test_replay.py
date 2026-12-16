@@ -224,6 +224,22 @@ def test_달이_넘어가면_성적에_있는_업체도_다시_계산하고_그_
     assert [row.supplier_party_id for row in work.keep] == [2]
 
 
+def test_K2_모형이_없던_달에_보관_모형이_들어오면_이번_달_성적이_있어도_다시_매긴다() -> (
+    None
+):
+    state = _state([1, 2], active={1: NOVEMBER, 2: NOVEMBER}, last={})
+    rescored = CheckState(
+        targets=state.targets,
+        active_build_id=state.active_build_id,
+        active_rows=state.active_rows,
+        last_runs=state.last_runs,
+        newly_modeled={2: frozenset({OCTOBER})},
+    )
+    work = pending_work(rescored, NOVEMBER)
+    assert work.compute is not None and work.compute.supplier_party_id == 2
+    assert [row.supplier_party_id for row in work.keep] == [1]
+
+
 def test_앞_달에_실패한_업체는_달이_넘어가면_다시_집고_실패_뒤에_다시_넣어도_다시_집는다() -> (
     None
 ):

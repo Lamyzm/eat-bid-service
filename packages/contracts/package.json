@@ -82,6 +82,11 @@
       "import": "./src/api/v1/organizations/index.ts",
       "default": "./src/api/v1/organizations/index.ts"
     },
+    "./api/v1/search": {
+      "types": "./src/api/v1/search/index.ts",
+      "import": "./src/api/v1/search/index.ts",
+      "default": "./src/api/v1/search/index.ts"
+    },
     "./api/v1/session": {
       "types": "./src/api/v1/session/index.ts",
       "import": "./src/api/v1/session/index.ts",

@@ -26,10 +26,12 @@ export function isCurrentNavItem(pathname: string | null, item: NavItem): boolea
   return item.exact === true ? pathname === item.url : isCurrentRoute(pathname, item.url);
 }
 
-/** command palette의 group heading과 같은 묶음이다. */
+/** 메뉴 묶음 하나다. 운영 틀 command palette의 묶음과 머리 찾기 판의 묶음이 같은 꼴을 쓴다. */
 export interface NavGroup {
   readonly label: string;
   readonly items: readonly NavItem[];
+  /** 묶음 이름 옆 작은 글이다. */
+  readonly note?: string;
 }
 
 /**
@@ -72,18 +74,58 @@ export const adminMenu: readonly NavGroup[] = [
 export const ownerHome: NavItem = { title: '사장님 화면', url: '/today', icon: 'arrowRight' };
 
 /**
- * 내 계정 아래 탭이다. 시안은 `사업장`·`지역·품목 이용권`·`확장 연결` 셋이지만, 주소가 있는 탭만 둔다.
- * 이용권(#316)과 확장 연결(#317)은 그 화면을 만드는 변경이 주소와 함께 이 목록에 더한다.
+ * 내 계정 아래 탭이다. 시안은 `사업장`·`이용권`·`확장 연결` 셋이지만, 주소가 있는 탭만 둔다. 나머지는 아래 `upcomingTabs`에 이름만 있다.
  */
 export const accountTabs: readonly NavItem[] = [
   { title: '사업장', url: '/setup', icon: 'settings' }
 ];
 
-/** command palette가 쓰는 묶음이다. 머리 메뉴와 내 계정 탭과 같은 항목을 쓴다. */
-export const navGroups: readonly NavGroup[] = [
-  { label: '메뉴', items: mainMenu },
+/** 결과 화면 안 탭이다(04-results §4.1). 결과 화면의 탭 줄과 머리 찾기 판이 이 목록 하나를 읽는다. */
+export const resultsTabs: readonly NavItem[] = [
+  { title: '내 공고', url: '/results', exact: true },
+  { title: '내 지역 다른 공고', url: '/results/others' }
+];
+
+/** 심화 분석 화면 안 탭이다. 화면의 탭 줄과 머리 찾기 판이 이 목록 하나를 읽는다. */
+export const analysisTabs: readonly NavItem[] = [
+  { title: '내 지역', url: '/analysis', exact: true },
+  { title: '전국', url: '/analysis/national' }
+];
+
+/**
+ * 메뉴 묶음이다(#997 안 1+2, 사장님 12-16). 묶음 이름은 위 메뉴 넷과 내 계정이고, 묶음 안 줄은 그 화면 안 탭이다. 탭이 하나뿐인 화면(넣을
+ * 공고·성적)은 화면 안 탭 줄을 그리지 않고 이 묶음에만 그 화면 이름 한 줄을 둔다. 머리 찾기 판이 빈 칸·한 글자에서 이 묶음을 그린다.
+ *
+ * 주소가 아직 없는 탭(`upcomingTabs`)은 넣지 않는다 — 없는 화면으로 가는 줄을 만들지 않는다. 그 화면을 만드는 변경이 주소와 함께 이 묶음에
+ * 한 줄 더한다.
+ */
+export const menuGroups: readonly NavGroup[] = [
+  { label: '결과', items: resultsTabs },
+  { label: '넣을 공고', items: [{ title: '넣을 공고', url: '/work' }] },
+  { label: '성적', items: [{ title: '사업장별 성적', url: '/review' }] },
+  { label: '심화 분석', items: analysisTabs },
   { label: '내 계정', items: accountTabs }
 ];
+
+/**
+ * 메뉴가 늘 때 들어올 탭이다(#997). 주소가 없어 어디에도 그리지 않는다 — 화면을 만드는 issue가 주소를 얻으면 위 묶음으로 옮긴다. 묶음 이름은
+ * `menuGroups`의 이름과 같아야 한다(시험이 지킴).
+ */
+export const upcomingTabs: readonly { readonly group: string; readonly title: string }[] = [
+  { group: '성적', title: '월간 리포트' },
+  { group: '심화 분석', title: '오늘 수집' },
+  { group: '내 계정', title: '이용권' },
+  { group: '내 계정', title: '확장 연결' }
+];
+
+/**
+ * 운영자에게만 보이는 묶음이다. 판에서는 세션이 운영자라고 답할 때만 그린다. 운영 틀 왼쪽 메뉴와 같은 줄이다. 시안의 `운영자만` 표지는 달지
+ * 않는다 — 운영자만 보는 묶음이라 표지가 할 말이 없고, 사용자 화면에 운영자 표지를 섞지 않는다(ui-words 쓰지 않는 말).
+ */
+export const operatorMenuGroup: NavGroup = {
+  label: '운영',
+  items: adminMenu.flatMap((group) => group.items)
+};
 
 /** 운영 틀의 command palette 묶음이다. 운영 메뉴 다음에 사장님 화면 메뉴 넷을 둔다. */
 export const adminNavGroups: readonly NavGroup[] = [

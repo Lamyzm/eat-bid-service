@@ -2,7 +2,16 @@ import { describe, expect, test } from 'bun:test';
 
 import { accountRoutes, isCurrentRoute } from '@/routing/current-route';
 
-import { accountTabs, adminMenu, adminNavGroups, isCurrentNavItem, mainMenu } from './nav-config';
+import {
+  accountTabs,
+  adminMenu,
+  adminNavGroups,
+  isCurrentNavItem,
+  mainMenu,
+  menuGroups,
+  operatorMenuGroup,
+  upcomingTabs
+} from './nav-config';
 
 describe('위 머리 메뉴', () => {
   test('메뉴는 결과·넣을 공고·성적·심화 분석 넷이고 결과가 맨 앞이다', () => {
@@ -18,6 +27,42 @@ describe('위 머리 메뉴', () => {
   test('내 계정 탭은 사업장이 맨 앞이고 계정 자리가 쓰는 주소와 같은 주소를 가리킨다', () => {
     expect(accountTabs[0]?.title).toBe('사업장');
     expect(accountTabs.map((tab) => tab.url)).toEqual([...accountRoutes]);
+  });
+});
+
+describe('메뉴 묶음(#997 안 1+2)', () => {
+  test('묶음은 위 메뉴 넷과 내 계정이고 묶음 첫 줄은 그 메뉴의 주소다', () => {
+    expect(menuGroups.map((group) => group.label)).toEqual([
+      '결과',
+      '넣을 공고',
+      '성적',
+      '심화 분석',
+      '내 계정'
+    ]);
+    for (const menu of mainMenu) {
+      const group = menuGroups.find((entry) => entry.label === menu.title);
+      expect(group?.items[0]?.url).toBe(menu.url);
+    }
+  });
+
+  test('주소가 아직 없는 탭은 묶음에 없고, 그 탭의 묶음 이름은 있는 묶음이다', () => {
+    const titles = menuGroups.flatMap((group) => group.items.map((item) => item.title));
+    for (const upcoming of upcomingTabs) {
+      expect(titles).not.toContain(upcoming.title);
+      expect(menuGroups.map((group) => group.label)).toContain(upcoming.group);
+    }
+  });
+
+  test('업체 찾기는 메뉴나 탭으로 두지 않는다 — 머리 찾기 칸 하나가 길이다(#938)', () => {
+    const titles = [...menuGroups, operatorMenuGroup].flatMap((group) =>
+      group.items.map((item) => item.title)
+    );
+    expect(titles.some((title) => title.includes('업체'))).toBe(false);
+  });
+
+  test('운영 묶음은 운영 왼쪽 메뉴와 같은 줄이고 사용자 화면에 운영자 표지를 달지 않는다', () => {
+    expect(operatorMenuGroup.note).toBeUndefined();
+    expect(operatorMenuGroup.items).toEqual(adminMenu.flatMap((group) => group.items));
   });
 });
 
