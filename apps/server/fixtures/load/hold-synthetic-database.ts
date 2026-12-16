@@ -6,36 +6,20 @@
  *
  * 쓰는 법: `bun fixtures/load/hold-synthetic-database.ts <주소 JSON 경로> <멈춤 파일 경로>`
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, writeFileSync } from "node:fs";
 
 import { disposableDatabase } from "../disposable-database.fixture";
-import { applyStatistics, type ProductionStatistics } from "../read-plan/plan-statistics";
+import { advanceAppIdentities, seedSyntheticVolume } from "./synthetic-seed";
 
 const [addressFile, stopFile] = process.argv.slice(2);
 if (addressFile === undefined || stopFile === undefined) throw new Error("쓰는 법: bun fixtures/load/hold-synthetic-database.ts <주소 JSON> <멈춤 파일>");
-const readPlan = resolve(import.meta.dir, "../read-plan");
-const syntheticVolume = readFileSync(join(readPlan, "synthetic-volume.sql"), "utf8");
-const statistics = JSON.parse(readFileSync(join(readPlan, "production-statistics.json"), "utf8")) as ProductionStatistics;
 
 await disposableDatabase({
   task: "load-1006",
   migrationApplyCount: 1,
-  seed: async (owner) => {
-    await owner.unsafe(syntheticVolume);
-    await applyStatistics(owner, statistics);
-  },
+  seed: (owner) => seedSyntheticVolume(owner as never),
 }).withDatabase(async (database) => {
-  // 합성 자료는 app 표에 ID를 직접 넣었다. identity가 그 뒤로 넘어가야 시드의 INSERT가 충돌하지 않는다.
-  await database.owner.unsafe(`
-    do $$ declare c record; begin
-      for c in select n.nspname, t.relname, a.attname from pg_attribute a
-                 join pg_class t on t.oid = a.attrelid join pg_namespace n on n.oid = t.relnamespace
-                where a.attidentity <> '' and n.nspname = 'app' and t.relkind = 'r' loop
-        execute format('select setval(pg_get_serial_sequence(%L, %L), coalesce((select max(%I) from %I.%I), 0) + 1, false)',
-                       c.nspname || '.' || c.relname, c.attname, c.attname, c.nspname, c.relname);
-      end loop;
-    end $$`);
+  await advanceAppIdentities(database.owner as never);
   writeFileSync(addressFile, JSON.stringify({ ownerUrl: database.ownerUrl, apiUrl: database.apiUrl }));
   console.log(`합성 DB 준비: ${addressFile}`);
   while (!existsSync(stopFile)) await Bun.sleep(1_000);
