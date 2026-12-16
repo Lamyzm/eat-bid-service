@@ -116,8 +116,8 @@ test.describe('고름과 이동', () => {
     const curve = page.getByRole('group', { name: /누적 곡선 그래프예요/ });
     await curve.focus();
     await page.keyboard.press('Home');
-    await expect(curve.locator('[aria-live="polite"]')).toContainText('공고');
-    await expect(page.locator('[data-slot="tooltip-content"]')).toContainText('공고');
+    await expect(curve.locator('[aria-live="polite"]')).toContainText('하한선');
+    await expect(page.locator('[data-slot="tooltip-content"]')).toContainText('하한선');
   });
 
   test('지도는 탭 정지 하나이고 화살표로 시도를 옮겨 Enter로 고르면 시군구 표가 바뀐다', async ({

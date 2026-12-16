@@ -101,7 +101,8 @@ function Layers({
       kind: 'mark',
       under: isUnderFloor(mark),
       title: tip.title,
-      lines: [...tip.lines, edgeLine(edge, view.total)]
+      // 하한미달 값은 마디(하한선부터) 밖이라 끝줄을 두지 않는다 — 첫 줄 `하한선보다 N%p 낮아요`가 자리를 말한다.
+      lines: isUnderFloor(mark) ? tip.lines : [...tip.lines, edgeLine(edge, view.total)]
     };
   });
   const order = [...stepTargets, ...markTargets].toSorted(

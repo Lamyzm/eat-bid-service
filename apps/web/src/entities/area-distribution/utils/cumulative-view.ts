@@ -39,11 +39,9 @@ export function shareText(count: number, total: number): string {
  * 예: `낙찰 값이 하한선보다 0.050%p 이상 높았던 공고`, `낙찰 값이 하한선 이상이던 공고`.
  */
 export function stepPhrase(atOrAbovePp: string): string {
-  const value = Number(atOrAbovePp);
-  if (value === 0) return '낙찰 값이 하한선 이상이던 공고';
-  return value > 0
-    ? `낙찰 값이 하한선보다 ${unsigned(atOrAbovePp)} 이상 높았던 공고`
-    : `낙찰 값이 하한선보다 ${unsigned(atOrAbovePp)} 낮은 자리 이상이던 공고`;
+  return Number(atOrAbovePp) === 0
+    ? '낙찰 값이 하한선 이상이던 공고'
+    : `낙찰 값이 하한선보다 ${unsigned(atOrAbovePp)} 이상 높았던 공고`;
 }
 
 /** 마디 팁 두 줄이다. 첫 줄은 자리, 둘째 줄은 그 자리 이상에서 낙찰된 공고 수와 몫이다. */

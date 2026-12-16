@@ -177,6 +177,10 @@ export function PastPanel({
                   <span className='inline-flex items-center gap-1.5'>
                     <Swatch kind='pair' />내 값과 낙찰 값 차이
                   </span>
+                  <span className='inline-flex items-center gap-1.5'>
+                    <Swatch kind='median' />
+                    낙찰 값 가운데
+                  </span>
                 </div>
               ) : (
                 <div
