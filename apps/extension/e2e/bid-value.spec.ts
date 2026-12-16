@@ -164,6 +164,16 @@ test('eaT 로그인 업체가 바뀌면 패널의 업체 이름과 값이 그 �
   await eat.close();
 });
 
+test('긴 상호는 넣기와 복사를 세로로 쌓아도 넣기 단추가 48px 그대로다', async () => {
+  const eat = await openEat({ ...OTTOGI, firm: '(주)오뚜기축산', bidNo: 'E261204-702470-0' });
+  const panel = await openPanelFor(browser, eat);
+  await expect(panel.getByTestId('panel-fill')).toHaveText('(주)오뚜기축산 금액 칸에 넣기');
+  expect((await panel.getByTestId('panel-fill').boundingBox())?.height).toBe(48);
+  expect((await panel.getByTestId('panel-copy').boundingBox())?.height).toBe(48);
+  await panel.close();
+  await eat.close();
+});
+
 test('열린 공고에 없는 공고번호면 값 없이 아직 계산 전이에요만 보인다', async () => {
   const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-999999-0' });
   const panel = await openPanelFor(browser, eat);

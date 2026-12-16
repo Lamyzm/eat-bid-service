@@ -65,8 +65,12 @@ function done(document: Document, result: FillResult): HTMLElement | null {
   const node = element(document, 'p', { className: 'cmp', testId: 'panel-compare' }, [
     enteredGlyph(document),
     element(document, 'span', { className: 'tag', testId: 'panel-fill-tag' }, [filled ? 'eatbid 값과 같게 넣음' : 'eatbid 값과 다르게 넣음']),
-    result.fieldRate === null ? null : element(document, 'b', { testId: 'panel-field-rate' }, [`${result.fieldRate}%`]),
-    element(document, 'span', { testId: 'panel-field' }, [`${formatWon(result.fieldAmount)}원`]),
+    // %와 원은 한 묶음으로 줄바꿈한다. 원만 혼자 다음 줄로 떨어지면 어느 %의 금액인지 끊겨 읽힌다.
+    element(document, 'span', { className: 'amt' }, [
+      'eaT 칸',
+      result.fieldRate === null ? null : element(document, 'b', { testId: 'panel-field-rate' }, [`${result.fieldRate}%`]),
+      element(document, 'span', { testId: 'panel-field' }, [`${formatWon(result.fieldAmount)}원`]),
+    ]),
   ]);
   node.setAttribute('role', 'status');
   return node;

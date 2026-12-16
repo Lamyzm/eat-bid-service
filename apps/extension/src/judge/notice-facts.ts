@@ -1,5 +1,5 @@
 /**
- * @module 책임: 패널 확인표(지금 지금 보는 공고의 학교·공고명과 기초금액·마감·공고번호·하한율 네 칸)에 끼울 사실을 eaT 읽기와 Server 값
+ * @module 책임: 패널 확인표(지금 eaT에서 보는 공고의 학교·공고명과 기초금액·마감·공고번호·하한율 네 칸)에 끼울 사실을 eaT 읽기와 Server 값
  * 응답에서 모으고 화면 표기로 바꾸는 규칙을 소유한다(#967 B안, #982). 네 칸의 집합은 상태와 상관없이 같고, 모르는 칸은 빈칸(`–`)이다.
  */
 import type { BusinessBidValueV1Response } from '@eatbid/contracts/api/v1/me';

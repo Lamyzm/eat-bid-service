@@ -76,6 +76,7 @@ main { display: flex; flex-direction: column; gap: var(--gap); }
 .cmp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: var(--row); margin-top: 8px; font-size: 13px; color: var(--eb-ink-2); }
 .cmp b { font-weight: 600; color: var(--eb-ink-1); }
 .cmp .tag { font-weight: 600; }
+.cmp .amt { display: inline-flex; gap: 8px; white-space: nowrap; }
 .gl { flex: none; width: 16px; height: 16px; }
 
 /* 단추: 넣기는 48·반경 10·14/600. 넣은 뒤와 복사는 눌림 회색 면. */
@@ -102,11 +103,13 @@ main { display: flex; flex-direction: column; gap: var(--gap); }
 .btn.pri { background: var(--eb-brand); color: var(--eb-on-brand); }
 .btn.grow { flex: 1; }
 .acts.col .btn, .btn.full { width: 100%; }
+/* 세로로 쌓으면 grow의 flex-basis 0이 높이를 먹는다. 쌓인 단추는 늘 48로 둔다. */
+.acts.col .btn { flex: none; }
 .btn .bn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btn .bl { flex: none; white-space: nowrap; }
 /* 누른 뒤 기다리는 단추(업데이트 받는 중)다. 색을 빼 눌리지 않는 상태로 보이고 hover도 받지 않는다. */
 .btn:disabled { background: var(--eb-press); color: var(--eb-ink-3); cursor: default; }
-:focus-visible { outline: 2px solid var(--eb-brand); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--eb-brand); outline-offset: 2px; }
 @media (hover: hover) {
   .btn:not(:disabled):hover { background: var(--eb-line); }
   .btn.pri:not(:disabled):hover { background: var(--eb-brand-strong); }
@@ -137,7 +140,7 @@ main { display: flex; flex-direction: column; gap: var(--gap); }
 
 /* 이용권 만료 7일 안 표지는 넣기 단추 아래에 붙는다. 색만이 아니라 `N일 뒤 만료` 글로 뜻을 전한다. */
 .ending { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
-.badge { display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border-radius: 7px; background: var(--eb-caution-weak); font-size: 13px; font-weight: 600; color: var(--eb-ink-1); white-space: nowrap; }
+.badge { display: inline-flex; align-items: center; height: 20px; padding: 0 4px; border-radius: 5px; background: var(--eb-caution-weak); font-size: 13px; font-weight: 500; line-height: 1; color: var(--eb-ink-1); white-space: nowrap; }
 
 /* 확인표: 학교·공고명 아래 요약 상자 네 칸. 좁으면 두 줄 두 칸(긴 칸인 기초금액·공고번호가 넓은 왼쪽 열), 넓으면 한 줄 네 칸. */
 .fp .sub { margin-top: 2px; }

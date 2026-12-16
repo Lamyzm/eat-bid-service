@@ -68,10 +68,13 @@ export function createServerClient(siteOrigin: string, fetchImpl: Fetch, extensi
     businesses: () => send(meV1Operations.listMyBusinesses.buildPath({ path: undefined, query: { include: 'supplier-label' } })),
     // 값 칸을 넣을 공고와 같은 판정(`valued`)으로(#533), 공고 머리에 공고명을 더해(#982) 받는다. 옛 server는 이 query에 400을 내므로
     // server 배포 뒤의 확장만 보낸다.
-    bidValue: (businessId, bidNo) => send(myBusinessBidValueV1Operations.getMyBusinessBidValue.buildPath({
-      path: { businessId },
-      query: { bidNo, include: ['business-value', 'auction-context'] },
-    })),
+    // 공고명을 모르는 옛 server가 400을 내면 값 칸만 다시 묻는다 — 공고명 하나 때문에 값까지 못 보이지 않게 한다.
+    bidValue: async (businessId, bidNo) => {
+      const operation = myBusinessBidValueV1Operations.getMyBusinessBidValue;
+      const full = await send(operation.buildPath({ path: { businessId }, query: { bidNo, include: ['business-value', 'auction-context'] } }));
+      if (full.status !== 400) return full;
+      return send(operation.buildPath({ path: { businessId }, query: { bidNo, include: 'business-value' } }));
+    },
     // 이용권 없음과 만료를 가르고 만료 7일 안 칩을 붙일 기간이다(#383). 옛 server의 404는 패널이 모름으로 읽는다.
     readiness: () => send(myReadinessV1Operations.getMyReadiness.buildPath({ path: undefined })),
     recordEatObservation: (businessId, observation) => send(

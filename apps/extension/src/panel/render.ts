@@ -8,6 +8,7 @@ import { CUSTOMER_STATES, customerStateCopy, type HelpAnchor } from '@eatbid/sta
 import type { FillOrder, PanelBody, PanelView, UpdateProgress } from '../judge/panel-view';
 import { button, element, outIcon, type Children } from './dom';
 import { goLink, noticeCard } from './notice-card';
+import { toParticle } from './particle';
 import { actionLabel, noValueCopy, stateCard } from './state-card';
 import { valueCard } from './value-card';
 
@@ -55,17 +56,6 @@ function updateCard(document: Document, progress: UpdateProgress, act: PanelActi
   const title = element(document, 'p', { className: 'ttl', testId: 'panel-message' }, ['새 버전이 필요해요']);
   title.setAttribute('role', 'status');
   return element(document, 'section', { className: 'panel vp' }, [title, note, element(document, 'div', { className: 'acts' }, [update])]);
-}
-
-/**
- * `{사업장}으로`·`{사업장}로`의 조사다. 마지막 글자가 받침 있는 한글이면 `으로`(ㄹ 받침은 `로`), 받침 없는 한글이면 `로`다. 영문·숫자로
- * 끝나면 읽는 법을 짐작하지 않고 `(으)로`로 둔다.
- */
-function toParticle(word: string): string {
-  const code = word.charCodeAt(word.length - 1) - 0xac00;
-  if (code < 0 || code > 0xd7a3 - 0xac00) return '(으)로';
-  const final = code % 28;
-  return final === 0 || final === 8 ? '로' : '으로';
 }
 
 /**

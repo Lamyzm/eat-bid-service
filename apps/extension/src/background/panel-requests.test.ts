@@ -10,18 +10,10 @@ function fakeHost() {
   type Listener = Parameters<PanelRequestHost['runtime']['onMessage']['addListener']>[0];
   let listener: Listener = () => undefined;
   const opened: string[] = [];
-  const updated: string[] = [];
   const calls: string[] = [];
-  const closed = new Set<number>();
   const host: PanelRequestHost = {
     runtime: { getURL: () => EXTENSION, onMessage: { addListener: (added) => (listener = added) } },
-    tabs: {
-      create: async ({ url }) => ({ id: opened.push(url) }),
-      update: async (tabId, { url }) => {
-        if (closed.has(tabId)) throw new Error('No tab with id');
-        updated.push(`${tabId} ${url}`);
-      },
-    },
+    tabs: { create: async ({ url }) => opened.push(url) },
   };
   const ok: ServerResult = { status: 200, body: { ok: true } };
   const client: ServerClient = {
@@ -41,7 +33,7 @@ function fakeHost() {
       if (kept === true) void answered.then((response) => resolve({ kept, response }));
       else void Promise.race([answered, Promise.resolve('none' as const)]).then((response) => resolve({ kept, response }));
     });
-  return { send, opened, updated, calls, close: (tabId: number) => closed.add(tabId) };
+  return { send, opened, calls };
 }
 
 describe('패널 요청 경계', () => {
@@ -129,6 +121,20 @@ describe('Server 전송', () => {
     expect(seen[0]?.init).toMatchObject({ method: 'GET', credentials: 'include', cache: 'no-store' });
   });
 
+  test('공고명을 모르는 옛 server가 400을 내면 값 칸만 다시 물어 값을 잃지 않는다(#982)', async () => {
+    const seen: string[] = [];
+    const client = createServerClient(SITE, async (url) => {
+      seen.push(url);
+      const old = url.includes('auction-context');
+      return new Response(JSON.stringify(old ? { status: 400 } : { state: 'auction-not-found' }), { status: old ? 400 : 200 });
+    }, '0.1.0');
+    expect(await client.bidValue('41', 'E261204-702470-0')).toEqual({ status: 200, body: { state: 'auction-not-found' } });
+    expect(seen).toEqual([
+      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context',
+      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value',
+    ]);
+  });
+
   test('eaT 관측은 계약 경로로 JSON 본문을 실어 POST하고 사이트 쿠키를 싣는다', async () => {
     const seen: { url: string; init: RequestInit }[] = [];
     const client = createServerClient(SITE, async (url, init) => {
@@ -162,22 +168,16 @@ describe('Server 전송', () => {
     expect(fake.calls).toEqual(['compatibility']);
   });
 
-  test('공고 상세·넣을 공고 목록은 사이트 탭 하나를 다시 쓰고, 닫혔으면 새로 연다(#982)', async () => {
+  test('공고 상세·넣을 공고 목록은 우리 숫자 id로만 새 탭에 연다(#982)', async () => {
     const fake = fakeHost();
     const from = `${EXTENSION}sidepanel.html`;
     await fake.send({ type: 'eatbid:open-work', page: 'auction', auctionId: '2797346' }, from);
     await fake.send({ type: 'eatbid:open-work', page: 'work' }, from);
-    await Bun.sleep(0);
-    expect(fake.opened).toEqual([`${SITE}/auctions/2797346`]);
-    expect(fake.updated).toEqual([`1 ${SITE}/work`]);
-    fake.close(1);
-    await fake.send({ type: 'eatbid:open-work', page: 'work' }, from);
-    await Bun.sleep(0);
-    expect(fake.opened).toEqual([`${SITE}/auctions/2797346`, `${SITE}/work`]);
-    // 공고는 우리 숫자 id로만 가리킨다. 공고번호 글자나 다른 경로는 받지 않는다.
+    // 공고번호 글자나 다른 경로는 받지 않는다.
     await fake.send({ type: 'eatbid:open-work', page: 'auction', auctionId: 'E261204-702470-0' }, from);
     await fake.send({ type: 'eatbid:open-work', page: 'auction', auctionId: '../admin' }, from);
-    await Bun.sleep(0);
-    expect(fake.opened).toHaveLength(2);
+    // eaT 화면 쪽에서 온 요청은 받지 않는다.
+    await fake.send({ type: 'eatbid:open-work', page: 'work' }, 'https://ns.eat.co.kr/ep/detail');
+    expect(fake.opened).toEqual([`${SITE}/auctions/2797346`, `${SITE}/work`]);
   });
 });
