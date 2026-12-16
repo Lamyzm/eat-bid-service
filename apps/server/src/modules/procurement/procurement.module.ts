@@ -49,6 +49,10 @@ import type { AreaMarketReader } from "./application/area-market-reader";
 import { AwardPointsController } from "./presentation/http/award-points.controller";
 import { OrganizationDetailController } from "./presentation/http/organization-detail.controller";
 import { FirmDetailController } from "./presentation/http/firm-detail.controller";
+import { HeadSearchController } from "./presentation/http/head-search.controller";
+import { SearchHead } from "./application/head-search";
+import type { HeadSearchReader } from "./application/head-search-reader";
+import { BuildScopedOrganizationDirectory } from "./infrastructure/caching/build-scoped-organization-directory";
 import { GetFirmDetail } from "./application/firm-detail";
 import { SearchFirms } from "./application/search-firms";
 import type { FirmDetailReader, FirmSearchUsageStore } from "./application/firm-detail-reader";
@@ -142,6 +146,7 @@ import {
   ORGANIZATION_DETAIL_READER,
   FIRM_DETAIL_READER,
   FIRM_SEARCH_USAGE_STORE,
+  HEAD_SEARCH_READER,
   OWN_BID_READER,
   MARKET_ROUND_READER,
   MORNING_HABIT_READER,
@@ -514,6 +519,14 @@ const searchFirmsProvider = {
     new SearchFirms(reader, usage, pass, clock, FIRM_SEARCH_DAILY_LIMIT),
 };
 
+// 머리 찾기다(#938). 기관 목록은 활성 회차 요약 build마다 한 번 만들어 이 provider 하나가 pod 안에서 나눠 쓴다(ADR 0113 결정 3).
+const searchHeadProvider = {
+  provide: SearchHead,
+  inject: [ELIGIBILITY_AREA_READER, HEAD_SEARCH_READER, CLOCK],
+  useFactory: (areas: EligibilityAreaReader, reader: HeadSearchReader, clock: Clock) =>
+    new SearchHead(areas, new BuildScopedOrganizationDirectory(reader), reader, clock),
+};
+
 const listOrganizationAwardPointsProvider = {
   provide: ListOrganizationAwardPoints,
   inject: [AWARD_POINTS_READER],
@@ -643,6 +656,7 @@ const findMyBidObservationsProvider = {
     MyAreasController,
     OrganizationDetailController,
     FirmDetailController,
+    HeadSearchController,
     OrganizationRecordController,
     AuctionDetailController,
     OperatorFirmLedgerController,
@@ -674,6 +688,7 @@ const findMyBidObservationsProvider = {
     getOrganizationDetailProvider,
     getFirmDetailProvider,
     searchFirmsProvider,
+    searchHeadProvider,
     listOrganizationAwardPointsProvider,
     getMyOrganizationRecordProvider,
     getMyAuctionBidValuesProvider,

@@ -90,6 +90,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   listOrganizationAwardPoints: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
   // 두 글자 검색어가 가장 흔하고 가장 넓다(업체 찾기 기획).
   searchFirms: () => ({ query: { q: "합성" } }),
+  // 머리 찾기는 숫자 여섯 자리가 세 묶음을 모두 부르는 가장 넓은 요청이다(#938). 학교 목록은 첫 요청에 build 하나를 모아 pod에 둔다.
+  search: () => ({ query: { q: "706941" } }),
   getFirmProfile: (context) => ({ path: { supplierPartyId: id(context.samples.supplierPartyId) }, query: { bundle: "all" } }),
   listFirmBids: (context) => ({ path: { supplierPartyId: id(context.samples.supplierPartyId) } }),
   // 세션·수집 표지·확장 호환

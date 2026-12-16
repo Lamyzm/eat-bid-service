@@ -66,6 +66,8 @@ export const AWARD_POINTS_READER = Symbol("AWARD_POINTS_READER");
 export const AREA_MARKET_READER = Symbol("AREA_MARKET_READER");
 /** 학교 상세의 머리·요약·자주 넣는 업체 읽기다(#933). */
 export const ORGANIZATION_DETAIL_READER = Symbol("ORGANIZATION_DETAIL_READER");
+/** 머리 찾기의 기관 목록·공고번호 읽기다(#938). */
+export const HEAD_SEARCH_READER = Symbol("HEAD_SEARCH_READER");
 /** 업체 상세·업체 찾기의 업체 회차 mart 읽기다(#936). */
 export const FIRM_DETAIL_READER = Symbol("FIRM_DETAIL_READER");
 /** 업체 검색 하루 횟수의 원자적 증가다(#936). 읽기 port와 토큰을 나눠 읽기 경로가 쓰기 표면을 얻지 않게 한다. */
