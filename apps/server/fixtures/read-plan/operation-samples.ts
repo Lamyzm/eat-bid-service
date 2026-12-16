@@ -134,7 +134,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   listMyAreaAwards: () => ({}),
   getMyAreasOverview: () => ({}),
   getMyAreaRecord: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
-  getMyAuctionBidValues: (context) => ({ path: { auctionId: id(context.openAttemptId) } }),
+  // 공고 상세는 값 모델 목록(ADR 0124)까지 받는다.
+  getMyAuctionBidValues: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: ["value-models"] } }),
   getMyAuctionOutcome: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
   getMyOrganizationRecord: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
   getBusinessAreaAnalysis: (context) => ({
@@ -145,7 +146,7 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   // 확장이 보내는 꼴이다(#1046). 사업장 값과 공고 머리를 함께 받는다.
   getMyBusinessBidValue: (context) => ({
     path: { businessId: id(context.businessIds[0] ?? 0n) },
-    query: { bidNo: context.openBidNo, include: ["business-value", "auction-context"] },
+    query: { bidNo: context.openBidNo, include: ["business-value", "auction-context", "value-models"] },
   }),
   // 운영자 전용(`me` 경로 포함)
   getMyBidReview: (context) => ({ query: { month: context.month } }),
