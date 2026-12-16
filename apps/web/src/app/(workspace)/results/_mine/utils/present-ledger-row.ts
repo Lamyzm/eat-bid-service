@@ -9,7 +9,11 @@ import type { MyAuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 import { Temporal } from '@eatbid/domain';
 
 import type { RowMarkKind } from '@/entities/row-mark/components/row-mark';
-import { formatPercentPointDelta, formatValuePercent } from '@/shared/lib/number-format';
+import {
+  formatBidValuePercent,
+  formatPercentPointDelta,
+  formatValuePercent
+} from '@/shared/lib/number-format';
 
 import { kstTime } from '@/app/(workspace)/results/_utils/present-kst';
 
@@ -153,7 +157,7 @@ function thenOf(row: MyAuctionLedgerRowWire): ThenValueView {
       : units(own.rate.value) === units(rate)
         ? '같게 넣음'
         : compared(own.rate.value, rate, '높게 넣음', '낮게 넣음');
-  return { kind: 'value', rate: formatValuePercent(rate), compare };
+  return { kind: 'value', rate: formatBidValuePercent(rate), compare };
 }
 
 function winnerOf(row: MyAuctionLedgerRowWire, business: string): LedgerRowView['winner'] {

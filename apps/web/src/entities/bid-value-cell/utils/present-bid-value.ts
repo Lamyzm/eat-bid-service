@@ -8,7 +8,7 @@ import type {
 } from '@eatbid/contracts/api/v1/me';
 import { CUSTOMER_STATES, type StateText } from '@eatbid/state-words';
 
-import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
+import { formatBidValuePercent, formatCount } from '@/shared/lib/number-format';
 
 /** `전국 값` 표지다. 까닭을 받지 못했으면(서버 null) 표지만 두고 글을 지어내지 않는다(AGENTS 3). */
 export interface NationalValueView {
@@ -65,7 +65,7 @@ function nationalReasonText(reason: BidBoardNationalReasonWire): string {
 export function presentBidValue(cell: BidBoardValueCellWire): BidValueCellView {
   switch (cell.state) {
     case 'value': {
-      const percent = formatValuePercent(cell.position.baseRelativeRate.value);
+      const percent = formatBidValuePercent(cell.position.baseRelativeRate.value);
       return {
         kind: 'value',
         number: percent.slice(0, -1),

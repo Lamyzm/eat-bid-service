@@ -2,7 +2,10 @@
  * @module 책임: 사업장 목록과 공고 값 칸 응답(`getMyAuctionBidValues`)을 오른쪽 값 칸 표시 모델로 옮기고, 계산 시각을 `어제 21:10 계산` 꼴로
  * 쓴다. 값 칸 갈래는 값 칸 entity의 `presentBidValue`가 서버 union과 1:1로 옮긴다.
  */
-import type { BusinessValueModelsWire, MyAuctionBidValuesV1Response } from '@eatbid/contracts/api/v1/me';
+import type {
+  BusinessValueModelsWire,
+  MyAuctionBidValuesV1Response
+} from '@eatbid/contracts/api/v1/me';
 import {
   VALUE_MODEL_SELECTION_REASONS,
   valueModelsBasisText,
@@ -14,7 +17,7 @@ import { Temporal } from '@eatbid/domain';
 
 import { presentBidValue } from '@/entities/bid-value-cell/utils/present-bid-value';
 import { producingModelName } from '@/entities/bid-value-cell/utils/present-value-model';
-import { formatValuePercent } from '@/shared/lib/number-format';
+import { formatBidValuePercent } from '@/shared/lib/number-format';
 
 import {
   kstClock,
@@ -40,7 +43,9 @@ export function presentValueRail(
   if (businesses.length === 0) return { kind: 'no-business' };
   if (values.state === 'not-open') return { kind: 'closed' };
   const cells = new Map(values.cells.map((entry) => [entry.registeredBusinessId, entry.cell]));
-  const models = new Map((values.valueModels ?? []).map((entry) => [entry.registeredBusinessId, entry]));
+  const models = new Map(
+    (values.valueModels ?? []).map((entry) => [entry.registeredBusinessId, entry])
+  );
   const rows: RailBusiness[] = businesses.flatMap((business) => {
     const cell = cells.get(business.businessId);
     const wire = models.get(business.businessId);
@@ -72,7 +77,11 @@ export function presentRailModels(wire: BusinessValueModelsWire): RailModels {
   return {
     selectedName: valueModelWords(selection.modelId).name,
     reasonText: VALUE_MODEL_SELECTION_REASONS[selection.reason],
-    summaryText: valueModelsSummaryText(wire.models.length, selection.windowFrom, selection.windowTo),
+    summaryText: valueModelsSummaryText(
+      wire.models.length,
+      selection.windowFrom,
+      selection.windowTo
+    ),
     basisText: valueModelsBasisText(wire.windowAuctions),
     lines: wire.models.map((line) => {
       const words = valueModelWords(line.modelId);
@@ -80,7 +89,8 @@ export function presentRailModels(wire: BusinessValueModelsWire): RailModels {
         modelId: line.modelId,
         name: words.name,
         description: words.description,
-        valueText: line.value === null ? null : formatValuePercent(line.value.baseRelativeRate.value),
+        valueText:
+          line.value === null ? null : formatBidValuePercent(line.value.baseRelativeRate.value),
         winsText: valueModelWinsText(line.windowWins),
         selected: line.modelId === selection.modelId
       };

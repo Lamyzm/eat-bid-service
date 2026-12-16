@@ -56,6 +56,21 @@ function roundDecimal(value: string, scale: number): { negative: boolean; digits
   return { negative: sign === '-' && /[1-9]/.test(digits), digits };
 }
 
+/**
+ * eatbid 값(우리가 내는 추천 값)의 %다. eaT가 금액 칸 옆에 보이는 투찰률처럼 소수 셋째 자리에서 **버린다**(88.5859 → 88.585%). 확장 패널이
+ * 같은 규칙으로 보이므로 사이트와 확장이 같은 값을 같은 글자로 보인다(#1058). 반올림하면 넷째 자리가 5 이상인 값이 eaT 칸 옆 표시보다
+ * 0.001 높게 보인다.
+ *
+ * 끝의 0은 남긴다(88.4 → 88.400%). 사이트는 값을 열로 늘어놓아 tabular 숫자의 소수점 자리를 맞춰 읽게 하고, 확장은 한 값만 크게 보이며
+ * eaT 글자를 따라 끝 0을 지운다 — 자리 맞춤만 다르고 값은 같다. 하한율·낙찰률·분포처럼 우리 값이 아닌 %는 `formatValuePercent`를 쓴다.
+ */
+export function formatBidValuePercent(value: string): string {
+  const match = /^(\d+)(?:\.(\d*))?$/.exec(value.trim());
+  if (match === null) throw new RangeError(`십진 문자열이 아니다: ${value}`);
+  const [, whole = '', fraction = ''] = match;
+  return `${groupDigits(whole)}.${fraction.padEnd(3, '0').slice(0, 3)}%`;
+}
+
 /** 기초금액 대비 값의 %: 소수 셋으로 맞춘다. "90.1112" → "90.111%", "90" → "90.000%". 하한율·값·낙찰률처럼 값의 자리다. */
 export function formatValuePercent(value: string): string {
   const { negative, digits } = roundDecimal(value, 3);
