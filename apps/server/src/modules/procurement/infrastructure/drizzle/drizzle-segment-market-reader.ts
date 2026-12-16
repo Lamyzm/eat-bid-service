@@ -85,6 +85,7 @@ export function segmentFirmRoundQuery(query: SegmentWindowQuery & { readonly sup
  * 창 안 그 하한율 전국 공고(마지막 revision, 예정÷기초 0.969~1.031)마다 투찰 수(투찰률 0~200)를 세고 무리별로 더한다. 투찰 0건
  * 공고도 공고 수에 든다. `grouping`으로 어느 무리 줄인지 가른다(1 = 그 열로 묶지 않음).
  */
+// @plan-waiver index-without-leading-column core.auction_revision owner=#984 reason="V6 예상 참여 수는 창 안 모든 하한 90 최신 개정본의 참여 수를 무리별로 모아야 한다(운영 2.5초, 화면 경로 아님)" moveTrigger="성적 매기기(M3)가 업체마다 부르거나 운영 평균 3초 초과면 달마다 한 번 mart로 옮김(docs/operations/read-plan-check.md)"
 export function segmentParticipationQuery(query: SegmentWindowQuery): SQL {
   const from = query.openedFrom.toString();
   const before = query.openedBefore.toString();
