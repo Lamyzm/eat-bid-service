@@ -57,7 +57,7 @@ export function presentAwards(response: MyAreaAwardsV1Response): AwardsView {
     kind: 'ready',
     total: String(response.total),
     areas: inUse.map((entry) => areaName(entry.area)).join(', '),
-    period: `개찰 기준 지난 30일 · ${fromDate.slice(5)} ~ ${throughDate.slice(5)}`
+    period: `최근 30일(개찰일 기준) · ${fromDate.slice(5)} ~ ${throughDate.slice(5)}`
   };
 }
 
@@ -72,8 +72,8 @@ function rowOf(row: MyAreaAwardRowWire): AwardRowView {
     bidNo: row.displayBidNo,
     areas: first === undefined ? '–' : rest.length === 0 ? areaName(first) : `${areaName(first)} 외 ${rest.length}`,
     // 하한 위 최저를 둘 이상이 같은 값으로 내 누가 땄는지 가릴 수 없으면 서버가 null을 준다. 이름을 짓지 않는다.
-    winner: row.winner?.name ?? '–',
-    participants: `${row.participantCount}곳`,
+    winner: row.winner?.name ?? '업체 모름',
+    participants: `참여 ${row.participantCount}곳`,
     awarded: row.awardedRate === null ? '–' : formatValuePercent(row.awardedRate.value)
   };
 }

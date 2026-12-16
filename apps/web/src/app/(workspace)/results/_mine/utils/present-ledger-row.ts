@@ -48,7 +48,7 @@ export type ThenValueView =
   | {
       readonly kind: 'value';
       readonly rate: string;
-      /** 내가 그 값과 같게 넣었나(`같게 넣음`), 다르면 내 값 − eatbid 값(`다르게 −0.074%p`). 넣은 값을 모르면 null. */
+      /** 내가 그 값과 같게 넣었나(`같게 넣음`), 다르면 높게·낮게 얼마나(`0.074%p 낮게 넣음`). 넣은 값을 모르면 null. */
       readonly compare: string | null;
     }
   | { readonly kind: 'none'; readonly reason: string };
@@ -71,6 +71,13 @@ function text(value: bigint): string {
 /** 두 기초금액 대비 %의 차이(%p)다. 계약 값이 소수 넷째라 Number를 거치지 않고 정수 단위로 뺀다(AGENTS 15). */
 function delta(left: string, right: string): string {
   return formatPercentPointDelta(text(units(left) - units(right)));
+}
+
+/** `left`가 `right`보다 얼마나 높고 낮은지를 말로 낸다: `0.232%p 높아요`. 부호 대신 말로 읽혀야 소리 내 읽을 때 걸리지 않는다. */
+function compared(left: string, right: string, high: string, low: string): string {
+  const diff = units(left) - units(right);
+  const size = formatPercentPointDelta(text(diff < BigInt(0) ? -diff : diff)).replace('+', '');
+  return `${size} ${diff < BigInt(0) ? low : high}`;
 }
 
 export function isBeforeOpening(row: MyAuctionLedgerRowWire, now: string): boolean {
@@ -110,7 +117,7 @@ function resultOf(row: MyAuctionLedgerRowWire, before: boolean): LedgerRowView['
         sub:
           own === null || winning === null
             ? null
-            : `낙찰과 차이 ${delta(own.rate.value, winning.rate.value)}`
+            : `낙찰가보다 ${compared(own.rate.value, winning.rate.value, '높아요', '낮아요')}`
       };
     }
     case 'below-floor':
@@ -120,7 +127,7 @@ function resultOf(row: MyAuctionLedgerRowWire, before: boolean): LedgerRowView['
         sub:
           own === null || row.floor === null
             ? null
-            : `하한보다 ${delta(row.floor.rate.value, own.rate.value).replace('+', '')} 아래`
+            : `하한보다 ${delta(row.floor.rate.value, own.rate.value).replace('+', '')} 낮아요`
       };
     case 'failed':
       return { text: '유찰', tone: 'quiet', sub: null };
@@ -132,8 +139,8 @@ function resultOf(row: MyAuctionLedgerRowWire, before: boolean): LedgerRowView['
 }
 
 const NONE_REASON = {
-  'outside-pass': '그때 이용권이 없었어요',
-  'not-computed': '그때 계산한 값이 없었어요'
+  'outside-pass': '그때는 이용권이 없어서 값이 없어요',
+  'not-computed': '그때는 계산된 값이 없어요'
 } as const;
 
 function thenOf(row: MyAuctionLedgerRowWire): ThenValueView {
@@ -145,13 +152,13 @@ function thenOf(row: MyAuctionLedgerRowWire): ThenValueView {
       ? null
       : units(own.rate.value) === units(rate)
         ? '같게 넣음'
-        : `다르게 ${delta(own.rate.value, rate)}`;
+        : compared(own.rate.value, rate, '높게 넣음', '낮게 넣음');
   return { kind: 'value', rate: formatValuePercent(rate), compare };
 }
 
 function winnerOf(row: MyAuctionLedgerRowWire, business: string): LedgerRowView['winner'] {
   if (row.outcome.state !== 'awarded') return null;
-  const bidders = `${row.bidderCount}곳`;
+  const bidders = `참여 ${row.bidderCount}곳`;
   // 내 사업장이 땄으면 그 사업장 이름에 `내 사업장` 표지를 붙인다. 이름이 관측되지 않았어도 줄은 빼지 않는다(PDR-0032 결정 7).
   if (row.own?.won === true) return { name: business, mine: true, bidders };
   const name = row.winner?.name ?? null;

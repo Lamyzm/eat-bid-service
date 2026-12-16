@@ -12,6 +12,8 @@ import { cn } from '@/shared/lib/cn';
 import { buildAuctionRoute } from '@/routing/auction';
 import { buildSchoolRoute } from '@/routing/school';
 
+import { shortFirmName } from '@/app/(workspace)/results/_utils/present-results-businesses';
+
 import type { AwardGroupView, AwardRowView } from '../utils/present-awards';
 import './awards-list.css';
 
@@ -20,7 +22,7 @@ const COLUMNS = [
   { label: '개찰', right: false },
   { label: '학교', right: false },
   { label: '참가제한지역', right: false },
-  { label: '낙찰 업체 · 참여', right: false },
+  { label: '낙찰 업체', right: false },
   { label: '낙찰 값', right: true }
 ] as const;
 
@@ -70,7 +72,10 @@ function AwardRow({ row }: { readonly row: AwardRowView }) {
       </div>
       {/* 참여 수는 낙찰 업체 곁에 둔다(내 공고 탭과 같은 꼴). 칸을 따로 두면 짧은 업체 이름 뒤로 한 줄 안이 크게 빈다. */}
       <div role='cell' className='awards-cell-winner flex min-w-0 items-baseline gap-1.5'>
-        <span className='truncate font-semibold'>{row.winner}</span>
+        <span title={row.winner} className='truncate font-semibold'>
+          <span aria-hidden='true'>{shortFirmName(row.winner)}</span>
+          <span className='sr-only'>{row.winner}</span>
+        </span>
         <span className='shrink-0 font-normal text-ink-3 tabular-nums'>· {row.participants}</span>
       </div>
       <div role='cell' className='awards-cell-rate text-right tabular-nums'>

@@ -91,10 +91,15 @@ export function presentLedgerGroups({
     }));
     const openedWires = dayRows.filter((_row, index) => views[index]?.beforeOpening !== true);
     const auctions = new Set(openedWires.map((row) => row.auctionId));
-    const summary = ORDER.flatMap(([result, label]) => {
-      const count = new Set(
-        openedWires.filter((row) => row.result === result).map((row) => row.auctionId)
-      ).size;
+    // 공고 하나는 한 갈래로만 센다 — 사업장 여럿이 넣은 공고는 가장 좋은 결과(오늘 띠와 같은 차례)로. 그래야 갈래 수의 합이 머리의
+    // 공고 수와 같다(#925 소리 내 읽기 리뷰: 합이 안 맞으면 바로 걸린다).
+    const best = new Map<string, number>();
+    for (const row of openedWires) {
+      const rank = ORDER.findIndex(([result]) => result === row.result);
+      best.set(row.auctionId, Math.min(best.get(row.auctionId) ?? rank, rank));
+    }
+    const summary = ORDER.flatMap(([, label], rank) => {
+      const count = [...best.values()].filter((value) => value === rank).length;
       return count === 0 ? [] : [`${label} ${count}`];
     }).join(' · ');
     const nextTime = before.map((view) => view.time).toSorted()[0];
@@ -109,7 +114,7 @@ export function presentLedgerGroups({
         folded:
           before.length === 0
             ? null
-            : `개찰 전 ${formatCount(new Set(before.map((view) => view.auctionId)).size)} · 다음 ${nextTime ?? ''}`
+            : `개찰 전 ${formatCount(new Set(before.map((view) => view.auctionId)).size)} · 다음 개찰은 ${nextTime ?? ''}`
       }
     };
   });

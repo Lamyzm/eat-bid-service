@@ -11,8 +11,7 @@ describe('오늘 개찰 띠', () => {
     expect(view.title).toBe('오늘 개찰 10건');
     expect(view.columns.map((column) => column.time)).toEqual(['09:30', '10:00', '11:00', '13:00', '14:00']);
     expect(view.columns.reduce((sum, column) => sum + column.marks.length, 0)).toBe(10);
-    expect(view.legend.map((entry) => entry.text)).toContain('명단 대기 2');
-    expect(view.legend.map((entry) => entry.text)).toContain('개찰 전 3');
+    expect(view.legend.map((entry) => entry.text)).toContain('명단 대기 2 · 개찰 전 3');
     expect(view.ticks[0]?.label).toBe('8시');
     expect(view.ticks.at(-1)?.label).toBe('16시');
     expect(view.now).toBeCloseTo(((11 * 60 + 20 - 480) / 480) * 100, 5);

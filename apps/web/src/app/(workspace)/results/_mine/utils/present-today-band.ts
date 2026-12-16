@@ -123,9 +123,16 @@ export function presentTodayBand(
     (kind) => [kind, notices.filter((notice) => notice.kind === kind).length] as const
   );
   const nowMinute = minuteOfDay(now);
-  const legend = counts
-    .filter(([, count]) => count > 0)
-    .map(([kind, count]) => ({ kind, text: `${LABEL[kind]} ${count}` }));
+  // 명단 대기와 개찰 전은 같은 점선 원이다(core9 결정 4). 범례에서 같은 모양 둘이 따로 서면 가를 수 없어 한 항목으로 묶는다.
+  const waiting = counts.filter(([kind, count]) => count > 0 && (kind === 'roster-waiting' || kind === 'before-opening'));
+  const legend = [
+    ...counts
+      .filter(([kind, count]) => count > 0 && kind !== 'roster-waiting' && kind !== 'before-opening')
+      .map(([kind, count]) => ({ kind, text: `${LABEL[kind]} ${count}` })),
+    ...(waiting.length === 0
+      ? []
+      : [{ kind: waiting[0]?.[0] ?? 'roster-waiting', text: waiting.map(([kind, count]) => `${LABEL[kind]} ${count}`).join(' · ') }])
+  ];
   return {
     kind: 'dots',
     title: `오늘 개찰 ${formatCount(notices.length)}`,
@@ -149,6 +156,6 @@ export function presentTodayBand(
     })),
     now: nowMinute < from || nowMinute > to ? null : place(nowMinute),
     legend,
-    summary: `오늘 개찰 공고 ${notices.length}건 중 ${legend.map((entry) => `${entry.text}건`).join(', ')}`
+    summary: `오늘 개찰 공고 ${notices.length}건 중 ${counts.filter(([, count]) => count > 0).map(([kind, count]) => `${LABEL[kind]} ${count}건`).join(', ')}`
   };
 }

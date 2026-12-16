@@ -71,22 +71,22 @@ function Body({
   if (view.kind === 'legacy-area')
     return (
       <EmptyState
-        title={`이 사업장 참가제한지역(${view.areas})은 지금 eaT 공고에 쓰이지 않아요`}
+        title={`이 사업장의 참가제한지역(${view.areas})은 요즘 eaT 공고에 나오지 않아요`}
         action={
           <Button variant='secondary' onClick={onClear}>
-            사업장 전체 보기
+            전체 사업장 보기
           </Button>
         }
       />
     );
-  if (read.rows.length === 0) return <EmptyState title='지난 30일 내 지역에 다른 낙찰 공고가 없어요' />;
+  if (read.rows.length === 0) return <EmptyState title='최근 30일 동안 내 지역에 낙찰된 다른 공고가 없어요' />;
   return (
     <>
       <AwardsList groups={presentAwardGroups(read.rows, read.response.period.throughDate)} />
       {read.more === null ? null : (
         <div className='flex justify-center pt-3 pb-1'>
           <Button variant='secondary' disabled={read.more.loading} onClick={read.more.load}>
-            30줄 더 보기
+            더 보기
           </Button>
         </div>
       )}

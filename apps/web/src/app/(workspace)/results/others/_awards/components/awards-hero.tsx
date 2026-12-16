@@ -15,7 +15,7 @@ export function AwardsHero({
   return (
     <div className='mx-2 mt-1 flex flex-wrap items-end justify-between gap-x-10 gap-y-2 rounded-summary bg-surface px-5 py-4 max-sm:mx-1 max-sm:px-4'>
       <div className='flex min-w-0 flex-col gap-0.5'>
-        <p className='text-label font-semibold text-ink-1'>지난 30일 낙찰</p>
+        <p className='text-label font-semibold text-ink-1'>최근 30일 낙찰</p>
         <AnswerNumber value={{ kind: 'value', number: total, unit: '건' }} />
         <p className='text-label text-ink-2'>
           참가제한지역 <b className='font-semibold text-ink-1'>{areas}</b> · 내가 안 넣은 공고

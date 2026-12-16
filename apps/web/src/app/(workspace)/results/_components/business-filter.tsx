@@ -44,7 +44,7 @@ export function BusinessFilter({
           value={picked?.id ?? ALL}
           onValueChange={(value) => onChange(value === ALL ? null : String(value))}
         >
-          {[{ id: ALL, name: '사업장 전체' }, ...businesses].map((business) => (
+          {[{ id: ALL, name: '전체 사업장' }, ...businesses].map((business) => (
             <label
               key={business.id}
               className='flex min-h-row cursor-pointer items-center gap-2 rounded-row px-2 text-table font-semibold text-ink-1 hover:bg-press'

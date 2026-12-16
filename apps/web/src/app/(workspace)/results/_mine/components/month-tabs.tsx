@@ -6,6 +6,7 @@ import { LinkTabs } from '@/shared/ui/link-tabs';
 import { monthHref } from '@/app/(workspace)/results/_utils/results-search';
 
 import type { MonthTabView } from '../utils/present-mine-head';
+import './month-tabs.css';
 
 export function MonthTabs({
   months,
@@ -19,7 +20,7 @@ export function MonthTabs({
     <LinkTabs
       label='개찰 달'
       size='sm'
-      className='min-w-0'
+      className='results-month-tabs min-w-0'
       items={months.map((month) => ({
         href: monthHref(month.month, latest, businessIds),
         label: month.label,

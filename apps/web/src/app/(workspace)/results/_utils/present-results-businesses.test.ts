@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { MyBusinessesV1Response } from '@eatbid/contracts/api/v1/me';
 
-import { presentResultsBusinesses } from './present-results-businesses';
+import { presentResultsBusinesses, shortFirmName } from './present-results-businesses';
 
 const listed = {
   businesses: [
@@ -25,5 +25,12 @@ describe('결과 사업장 차례', () => {
       { id: '7', name: '1번 사업장' },
       { id: '9', name: '2번 사업장' }
     ]);
+  });
+
+  test('좁은 칸 이름은 법인 꼴 앞머리를 떼고, 다 떼면 비는 이름은 그대로 둔다', () => {
+    expect(shortFirmName('농업회사법인 주식회사 한빛정육')).toBe('한빛정육');
+    expect(shortFirmName('(주)가온축산')).toBe('가온축산');
+    expect(shortFirmName('나래푸드')).toBe('나래푸드');
+    expect(shortFirmName('주식회사')).toBe('주식회사');
   });
 });

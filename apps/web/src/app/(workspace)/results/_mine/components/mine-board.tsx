@@ -167,7 +167,7 @@ export function MineBoard({
       {more === null ? null : (
         <div className='flex justify-center pt-3 pb-1'>
           <Button variant='secondary' disabled={more.loading} onClick={more.load}>
-            100줄 더 보기
+            더 보기
           </Button>
         </div>
       )}

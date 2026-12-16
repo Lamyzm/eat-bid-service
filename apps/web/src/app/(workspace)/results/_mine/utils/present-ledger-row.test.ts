@@ -17,14 +17,14 @@ describe('결과 한 줄 표시', () => {
   test('하한 위 줄은 내 값과 낙찰 값의 차이를 부호 붙은 %p로 곁에 둔다', () => {
     const line = view({ ...pick((row) => row.result === 'above-floor' && row.outcome.state === 'awarded') });
     expect(line.result.text).toBe('하한 위');
-    expect(line.result.sub).toMatch(/^낙찰과 차이 \+0\.\d{3}%p$/);
+    expect(line.result.sub).toMatch(/^낙찰가보다 0\.\d{3}%p (높아요|낮아요)$/);
     expect(line.mark).toBe('above-floor');
   });
 
   test('하한미달 줄은 하한보다 얼마나 아래인지를 부호 없이 말하고 빨강 말이다', () => {
     const line = view(pick((row) => row.result === 'below-floor'));
     expect(line.result).toMatchObject({ text: '하한미달', tone: 'under' });
-    expect(line.result.sub).toMatch(/^하한보다 0\.\d{3}%p 아래$/);
+    expect(line.result.sub).toMatch(/^하한보다 0\.\d{3}%p 낮아요$/);
   });
 
   test('내 사업장이 딴 줄은 낙찰 업체 자리에 그 사업장과 내 사업장 표지를 둔다', () => {
@@ -46,9 +46,9 @@ describe('결과 한 줄 표시', () => {
   test('그때 보인 값이 있으면 같게·다르게를, 이용권 밖이면 까닭만 낸다', () => {
     const receiving = view(pick((row) => row.eatbid.state === 'value' && row.own?.value !== null && row.own !== null));
     expect(receiving.thenValue.kind).toBe('value');
-    if (receiving.thenValue.kind === 'value') expect(receiving.thenValue.compare).toMatch(/^(같게 넣음|다르게 [+−]0\.\d{3}%p)$/);
+    if (receiving.thenValue.kind === 'value') expect(receiving.thenValue.compare).toMatch(/^(같게 넣음|0\.\d{3}%p (높게|낮게) 넣음)$/);
     const outside = view(pick((row) => row.eatbid.state === 'none'));
-    expect(outside.thenValue).toEqual({ kind: 'none', reason: '그때 이용권이 없었어요' });
+    expect(outside.thenValue).toEqual({ kind: 'none', reason: '그때는 이용권이 없어서 값이 없어요' });
   });
 
   test('개찰 시각은 KST 시:분이다', () => {

@@ -71,7 +71,7 @@ export function TodayBand({
                 {entry.text}
               </li>
             ))}
-            {view.now === null ? null : <li className='text-ink-3'>점선은 지금</li>}
+            {view.now === null ? null : <li className='text-ink-3'>점선이 지금 시각이에요</li>}
           </ul>
         </>
       ) : (
