@@ -48,7 +48,8 @@ export function panelView(
   text: string,
   menus: readonly HeadSearchMenuGroup[],
   search: HeadSearchState,
-  businesses: readonly HeadSearchBusiness[] = []
+  businesses: readonly HeadSearchBusiness[] = [],
+  businessChips?: number
 ): PanelView {
   const typed = text.trim();
   if (typed === '')
@@ -56,7 +57,7 @@ export function panelView(
       hint: EMPTY_HINT,
       groups: [
         ...allMenuGroups(menus),
-        ...[businessGroup(businesses)].filter((group) => group !== null)
+        ...[businessGroup(businesses, businessChips)].filter((group) => group !== null)
       ],
       layout: 'grid',
       status: null

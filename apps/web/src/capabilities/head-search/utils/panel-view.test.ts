@@ -146,6 +146,51 @@ describe('머리 찾기 판 꼴(#938, #997 안 2)', () => {
     ).toBe(true);
   });
 
+  test('한 글자는 위 메뉴 이름과 그 화면 안 탭을 함께 내고 오른쪽에 어디 있는지 적는다(#1019)', () => {
+    const groups = [
+      {
+        label: '결과',
+        items: [
+          { title: '내 공고', url: '/results' as const },
+          { title: '내 지역 다른 공고', url: '/results/others' as const }
+        ]
+      },
+      { label: '성적', items: [{ title: '사업장별 성적', url: '/review' as const }] },
+      { label: '운영', note: '운영자만', items: [{ title: '할 일', url: '/admin' as const }] }
+    ];
+    const view = panelView('성', groups, { kind: 'short' });
+    expect(view.groups[0]?.items.map((item) => [item.label, item.sub, item.href])).toEqual([
+      ['성적', '위 메뉴', '/review'],
+      ['사업장별 성적', '성적 안 탭', '/review']
+    ]);
+    const empty = panelView('', groups, { kind: 'short' });
+    expect(empty.groups.map((group) => [group.value, group.note ?? null])).toEqual([
+      ['결과', null],
+      ['성적', null],
+      ['운영', '운영자만']
+    ]);
+  });
+
+  test('사업장이 둘 이상이면 빈 칸 판 맨 아래에 사업장마다 그 결과로 가는 칩과 모두 보기를 둔다', () => {
+    const two = [
+      { businessId: '3', name: '한빛식품' },
+      { businessId: '5', name: '대성축산' }
+    ];
+    const view = panelView('', menus, { kind: 'short' }, two);
+    const row = view.groups.at(-1);
+    expect(row).toMatchObject({ value: '내 사업장', note: '2곳', chips: true });
+    expect(row?.items.map((item) => [item.label, item.href])).toEqual([
+      ['한빛식품', '/results?biz=3'],
+      ['대성축산', '/results?biz=5'],
+      ['2곳 모두', '/results']
+    ]);
+    expect(
+      panelView('', menus, { kind: 'short' }, two.slice(0, 1)).groups.some(
+        (group) => group.value === '내 사업장'
+      )
+    ).toBe(false);
+  });
+
   test('강조는 친 글이 든 첫 조각이고 없으면 강조하지 않는다', () => {
     expect(highlightOf('김해삼계초등학교', '삼계')).toEqual({
       before: '김해',

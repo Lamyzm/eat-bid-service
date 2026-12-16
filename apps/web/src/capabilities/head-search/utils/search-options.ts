@@ -114,15 +114,22 @@ export function matchMenus(
   return items.length === 0 ? null : { value: '메뉴', items };
 }
 
+/** 내 사업장 줄에 이름으로 세우는 사업장 수다(시안: PC 다섯·좁은 폭 셋). 나머지는 `N곳 모두`가 맡는다 — 사업장 이름이 길어 판이 길어지지 않게 한다. */
+export const BUSINESS_CHIPS_DESKTOP = 5;
+export const BUSINESS_CHIPS_TOUCH = 3;
+
 /** 사업장이 둘 이상이면 빈 칸 판 맨 아래에 사업장마다 그 결과로 가는 줄을 둔다. 하나면 고를 것이 없어 그리지 않는다. */
-export function businessGroup(businesses: readonly HeadSearchBusiness[]): SearchGroup | null {
+export function businessGroup(
+  businesses: readonly HeadSearchBusiness[],
+  shown = BUSINESS_CHIPS_DESKTOP
+): SearchGroup | null {
   if (businesses.length < 2) return null;
   return {
     value: '내 사업장',
     note: `${businesses.length}곳`,
     chips: true,
     items: [
-      ...businesses.map((business) => ({
+      ...businesses.slice(0, shown).map((business) => ({
         id: `business:${business.businessId}`,
         label: business.name,
         sub: null,

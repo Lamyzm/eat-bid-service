@@ -14,10 +14,11 @@ import { Icons } from '@/shared/ui/icons';
 
 import { headSearchMaxLength, useHeadSearch } from '../hooks/use-head-search';
 import { panelView } from '../utils/panel-view';
-import type {
-  HeadSearchBusiness,
-  HeadSearchMenuGroup,
-  SearchOption
+import {
+  BUSINESS_CHIPS_TOUCH,
+  type HeadSearchBusiness,
+  type HeadSearchMenuGroup,
+  type SearchOption
 } from '../utils/search-options';
 import { SEARCH_PLACEHOLDER } from '../utils/panel-view';
 import { SearchPanelBody } from './search-panel-body';
@@ -46,7 +47,7 @@ export function SearchSheet({
   const id = useId();
   const [text, setText] = useState('');
   const search = useHeadSearch(text);
-  const view = panelView(text, menuGroups, search, businesses);
+  const view = panelView(text, menuGroups, search, businesses, BUSINESS_CHIPS_TOUCH);
   const change = (next: boolean) => {
     if (!next) setText('');
     onOpenChange(next);
