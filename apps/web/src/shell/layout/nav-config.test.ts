@@ -60,8 +60,8 @@ describe('메뉴 묶음(#997 안 1+2)', () => {
     expect(titles.some((title) => title.includes('업체'))).toBe(false);
   });
 
-  test('운영 묶음은 운영 왼쪽 메뉴와 같은 줄이고 운영자만 표지를 단다', () => {
-    expect(operatorMenuGroup.note).toBe('운영자만');
+  test('운영 묶음은 운영 왼쪽 메뉴와 같은 줄이고 사용자 화면에 운영자 표지를 달지 않는다', () => {
+    expect(operatorMenuGroup.note).toBeUndefined();
     expect(operatorMenuGroup.items).toEqual(adminMenu.flatMap((group) => group.items));
   });
 });

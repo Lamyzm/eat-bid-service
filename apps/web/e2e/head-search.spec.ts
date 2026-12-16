@@ -39,7 +39,7 @@ for (const businesses of [1, 10] as const) {
         const panel = page.locator('[data-slot="combobox-content"]');
         await expect(panel.getByRole('option', { name: '내 공고' })).toBeVisible();
         // 사장님 화면 fixture 세션은 운영자라 운영 묶음이 서고, 사업장이 둘 이상이면 내 사업장 줄이 선다(#1019).
-        await expect(panel.getByText('운영자만')).toBeVisible();
+        await expect(panel.getByRole('option', { name: '할 일' })).toBeVisible();
         await expect(panel.getByRole('option', { name: `${businesses}곳 모두 보기` })).toHaveCount(
           businesses > 1 ? 1 : 0
         );

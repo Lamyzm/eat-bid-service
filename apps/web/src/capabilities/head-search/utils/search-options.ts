@@ -17,7 +17,7 @@ export interface HeadSearchMenuItem {
   readonly url: Route;
 }
 
-/** 메뉴 묶음 하나다. `label`은 위 메뉴 이름이고 `items`는 그 화면 안 탭이다. `note`는 묶음 옆 작은 글(`운영자만`)이다. */
+/** 메뉴 묶음 하나다. `label`은 위 메뉴 이름이고 `items`는 그 화면 안 탭이다. `note`는 묶음 옆 작은 글이다. */
 export interface HeadSearchMenuGroup {
   readonly label: string;
   readonly items: readonly HeadSearchMenuItem[];
@@ -94,8 +94,8 @@ export function allMenuGroups(
 }
 
 /**
- * 이름에 검색어가 든 메뉴를 한 묶음(`메뉴`)으로 모은다. 위 메뉴 이름은 그 화면 첫 탭으로 가며 오른쪽에 `메뉴`, 화면 안 탭은 나라장터 안내처럼 `<메뉴> > <탭>` 경로를
- * 적는다 — "성"을 치면 `성적 · 메뉴`와 `사업장별 성적 · 성적 > 사업장별 성적` 탭`이 함께 선다(#997 안 2). 탭 이름이 메뉴 이름과 같으면 탭 줄은 뺀다.
+ * 이름에 검색어가 든 메뉴를 한 묶음(`메뉴`)으로 모은다. 위 메뉴 이름은 그 화면 첫 탭으로 가며 오른쪽에 `메뉴`, 화면 안 탭은 그 탭이 든 화면을
+ * `<메뉴> 화면`으로 적는다 — "성"을 치면 `성적 · 메뉴`와 `사업장별 성적 · 성적 화면`이 함께 선다(#997 안 2). 탭 이름이 메뉴 이름과 같으면 탭 줄은 뺀다.
  */
 export function matchMenus(
   groups: readonly HeadSearchMenuGroup[],
@@ -118,7 +118,7 @@ export function matchMenus(
       .map((item) => ({
         id: `menu:${group.label}:${item.url}`,
         label: item.title,
-        sub: `${group.label} > ${item.title}`,
+        sub: `${group.label} 화면`,
         href: item.url
       }));
     return [head, ...tabs];

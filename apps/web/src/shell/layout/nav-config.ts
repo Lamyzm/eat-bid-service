@@ -30,7 +30,7 @@ export function isCurrentNavItem(pathname: string | null, item: NavItem): boolea
 export interface NavGroup {
   readonly label: string;
   readonly items: readonly NavItem[];
-  /** 묶음 이름 옆 작은 글(`운영자만`)이다. */
+  /** 묶음 이름 옆 작은 글이다. */
   readonly note?: string;
 }
 
@@ -118,10 +118,12 @@ export const upcomingTabs: readonly { readonly group: string; readonly title: st
   { group: '내 계정', title: '확장 연결' }
 ];
 
-/** 운영자에게만 보이는 묶음이다. 판에서는 세션이 운영자라고 답할 때만 그린다. 운영 틀 왼쪽 메뉴와 같은 줄이다. */
+/**
+ * 운영자에게만 보이는 묶음이다. 판에서는 세션이 운영자라고 답할 때만 그린다. 운영 틀 왼쪽 메뉴와 같은 줄이다. 시안의 `운영자만` 표지는 달지
+ * 않는다 — 운영자만 보는 묶음이라 표지가 할 말이 없고, 사용자 화면에 운영자 표지를 섞지 않는다(ui-words 쓰지 않는 말).
+ */
 export const operatorMenuGroup: NavGroup = {
   label: '운영',
-  note: '운영자만',
   items: adminMenu.flatMap((group) => group.items)
 };
 

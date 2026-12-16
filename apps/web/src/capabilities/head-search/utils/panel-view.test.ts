@@ -156,18 +156,18 @@ describe('머리 찾기 판 꼴(#938, #997 안 2)', () => {
         ]
       },
       { label: '성적', items: [{ title: '사업장별 성적', url: '/review' as const }] },
-      { label: '운영', note: '운영자만', items: [{ title: '할 일', url: '/admin' as const }] }
+      { label: '운영', note: '묶음 옆 글', items: [{ title: '할 일', url: '/admin' as const }] }
     ];
     const view = panelView('성', groups, { kind: 'short' });
     expect(view.groups[0]?.items.map((item) => [item.label, item.sub, item.href])).toEqual([
       ['성적', '메뉴', '/review'],
-      ['사업장별 성적', '성적 > 사업장별 성적', '/review']
+      ['사업장별 성적', '성적 화면', '/review']
     ]);
     const empty = panelView('', groups, { kind: 'short' });
     expect(empty.groups.map((group) => [group.value, group.note ?? null])).toEqual([
       ['결과', null],
       ['성적', null],
-      ['운영', '운영자만']
+      ['운영', '묶음 옆 글']
     ]);
   });
 
