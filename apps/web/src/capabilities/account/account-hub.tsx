@@ -1,4 +1,4 @@
-/** @module 책임: 위 머리의 내 계정 자리에서 세션 상태를 그대로 보여 주고 로그인·사업장·로그아웃 진입만 제공한다. */
+/** @module 책임: 위 머리의 내 계정 자리에서 세션 상태를 그대로 보여 주고 로그인·사업장·화면 모드·로그아웃 진입만 제공한다. */
 'use client';
 
 import { customerStateCopy } from '@eatbid/state-words';
@@ -25,6 +25,7 @@ import { isProviderAuthError, signInWithGoogle } from '@/shell/auth/auth-client'
 import { setupRouteWithReturn } from '@/shell/auth/return-path';
 import { accountRoutes, isCurrentRoute } from '@/routing/current-route';
 import { ACCOUNT_TRIGGER, AccountSlotFace } from './account-slot-face';
+import { ThemeModeItem } from './components/theme-mode-item';
 import { useAccountSession, signOutAndDiscardAccountCache } from './use-account-session';
 
 /** 화면 문구는 세션 계약의 상태를 그대로 옮긴다. 여기서 새 역할 판정을 만들지 않는다(ADR 0032 §5). */
@@ -145,6 +146,7 @@ function AccountMenu({
           >
             <IconSettings /> 사업장
           </DropdownMenuLinkItem>
+          <ThemeModeItem />
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>

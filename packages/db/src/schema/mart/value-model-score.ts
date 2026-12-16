@@ -1,6 +1,9 @@
 /**
- * @module 책임: 확인 대상 업체마다 달 × 모델 버전의 재생 성적(`mart.value_model_score`)과 build가 담은 확인 대상마다의 계산 기록
+ * @module 책임: 성적 대상 업체마다 개찰 달 × 모델 버전의 재생 성적(`mart.value_model_score`)과 build가 담은 업체마다의 계산 기록
  * (`mart.value_model_score_target`)을 소유한다.
+ *
+ * 성적 대상은 운영자 확인 대상과 값을 받는 등록 업체의 합이고, 키는 업체 번호다(ADR 0123 결정 2). 두 갈래가 같은 업체를 가리켜도 성적은
+ * 하나다 — 같은 업체·달·모델의 숫자는 누가 넣었든 같기 때문이다.
  *
  * 성적은 core에서 다시 만들 수 있는 파생물이다(ADR 0090 결정 6). 재생은 "다른 업체 투찰을 그대로 두고 그 업체 자리에 모델 값을 넣어 본
  * 과거"이고, 같은 줄에 같은 공고들에서 업체가 실제로 낸 값의 같은 숫자를 둔다 — 견줄 기준이 같은 공고 집합이어야 차이가 뜻을 갖는다.
@@ -16,7 +19,7 @@ import { martSchema } from "../namespaces.js";
 import { martBuild } from "./build.js";
 
 /** 모델 id의 권위는 `packages/contracts`의 `valueModelIds`다(ADR 0090 결정 4). 여기는 DB가 모르는 글을 막는 check만 둔다. */
-export const valueModelScoreModelIds = ["b0", "k2"] as const;
+export const valueModelScoreModelIds = ["b0", "k2", "v6"] as const;
 
 /** 숫자의 출처다. 재생과 앞으로 기록한 숫자는 다른 칸이고 합치지 않는다(결정 6). 지금은 재생만 만든다. */
 export const valueModelScoreSources = ["replay"] as const;
@@ -34,13 +37,12 @@ export const valueModelScore = martSchema.table(
     buildId: bigint("build_id", { mode: "bigint" })
       .notNull()
       .references(() => martBuild.buildId),
-    // `app.value_check_target`의 번호다. mart → app FK는 두지 않는다(mart는 언제든 다시 만드는 파생물이다).
-    valueCheckTargetId: bigint("value_check_target_id", { mode: "bigint" }).notNull(),
+    // `core.supplier_party`의 번호다. FK는 두지 않는다(mart는 언제든 다시 만드는 파생물이다).
     supplierPartyId: bigint("supplier_party_id", { mode: "bigint" }).notNull(),
     // 개찰 달의 1일(KST)이다.
     awardMonthKst: date("award_month_kst").notNull(),
     modelId: varchar("model_id", { length: 8, enum: valueModelScoreModelIds }).notNull(),
-    // B0는 상수표 버전, K2는 값 규칙 버전과 모형 sha256 앞 12자리다(결정 4). 값을 내지 못한 달은 비어 있다.
+    // B0·V6는 상수표 버전, K2는 값 규칙 버전과 모형 sha256 앞 12자리다(결정 4). K2 모형이 없는 달은 비어 있다.
     modelVersion: varchar("model_version", { length: 48 }),
     source: varchar("source", { length: 16, enum: valueModelScoreSources }).notNull(),
     outcome: varchar("outcome", { length: 24, enum: valueModelScoreOutcomes }).notNull(),
@@ -72,9 +74,9 @@ export const valueModelScore = martSchema.table(
   (table) => [
     primaryKey({
       name: "value_model_score_pkey",
-      columns: [table.buildId, table.valueCheckTargetId, table.awardMonthKst, table.modelId, table.source],
+      columns: [table.buildId, table.supplierPartyId, table.awardMonthKst, table.modelId, table.source],
     }),
-    check("value_model_score_model_known", sql`${table.modelId} in ('b0', 'k2')`),
+    check("value_model_score_model_known", sql`${table.modelId} in ('b0', 'k2', 'v6')`),
     check("value_model_score_source_known", sql`${table.source} in ('replay')`),
     check(
       "value_model_score_outcome_known",
@@ -105,7 +107,7 @@ export const valueModelScore = martSchema.table(
 );
 
 /**
- * build 하나가 담은 확인 대상마다의 계산 기록이다. 이 build에서 새로 계산한 대상은 `computed_in_build_id`가 자기 build이고, 옮겨 온 대상은
+ * build 하나가 담은 업체마다의 계산 기록이다. 이 build에서 새로 계산한 업체는 `computed_in_build_id`가 자기 build이고, 옮겨 온 대상은
  * 앞 build 번호를 그대로 든다. 운영 화면의 상태(대기·계산 중·끝·실패)와 걸린 시간이 이 표와 build 원장에서 나온다.
  */
 export const valueModelScoreTarget = martSchema.table(
@@ -114,7 +116,6 @@ export const valueModelScoreTarget = martSchema.table(
     buildId: bigint("build_id", { mode: "bigint" })
       .notNull()
       .references(() => martBuild.buildId),
-    valueCheckTargetId: bigint("value_check_target_id", { mode: "bigint" }).notNull(),
     supplierPartyId: bigint("supplier_party_id", { mode: "bigint" }).notNull(),
     computedInBuildId: bigint("computed_in_build_id", { mode: "bigint" }).notNull(),
     // 재생한 개찰 달 범위의 첫 달·끝 달 1일이다.
@@ -129,9 +130,9 @@ export const valueModelScoreTarget = martSchema.table(
     computedAt: timestamp("computed_at", { withTimezone: true }).notNull(),
   },
   (table) => [
-    primaryKey({ name: "value_model_score_target_pkey", columns: [table.buildId, table.valueCheckTargetId] }),
-    // 운영 화면이 확인 대상마다 마지막으로 그 대상을 계산하려던 build를 찾는 길이다.
-    index("value_model_score_target_target_build_idx").on(table.valueCheckTargetId, table.buildId.desc()),
+    primaryKey({ name: "value_model_score_target_pkey", columns: [table.buildId, table.supplierPartyId] }),
+    // 운영 화면과 대기 줄 판정이 업체마다 마지막으로 그 업체를 계산하려던 build를 찾는 길이다.
+    index("value_model_score_target_party_build_idx").on(table.supplierPartyId, table.buildId.desc()),
     check(
       "value_model_score_target_months_first_day",
       sql`extract(day from ${table.fromMonthKst}) = 1 and extract(day from ${table.toMonthKst}) = 1

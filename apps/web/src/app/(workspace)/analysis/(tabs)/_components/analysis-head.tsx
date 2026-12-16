@@ -5,14 +5,16 @@
 import type { ReactNode } from 'react';
 
 import { LinkTabs } from '@/shared/ui/link-tabs';
+import { analysisTabs } from '@/shell/layout/nav-config';
 
 export type AnalysisTab = 'mine' | 'national';
 
-// 탭은 주소가 있는 화면만 둔다. `오늘 수집`은 그 화면(A4 #929)이 주소와 함께 이 줄에 더한다 — 없는 주소를 미리 링크하지 않는다.
-const TABS = [
-  { tab: 'mine', href: '/analysis', label: '내 지역' },
-  { tab: 'national', href: '/analysis/national', label: '전국' }
-] as const;
+// 탭 이름·주소는 메뉴 묶음 정의(`analysisTabs`) 하나에서 읽는다 — 머리 찾기 판의 `심화 분석` 묶음과 어긋나지 않게 한다(#1019). 탭은 주소가
+// 있는 화면만 둔다. `오늘 수집`은 그 화면이 주소와 함께 그 정의에 더한다 — 없는 주소를 미리 링크하지 않는다.
+const TAB_OF_URL: Record<string, AnalysisTab> = {
+  '/analysis': 'mine',
+  '/analysis/national': 'national'
+};
 
 export function AnalysisHead({
   current,
@@ -26,10 +28,10 @@ export function AnalysisHead({
     <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
       <LinkTabs
         label='심화 분석 보기'
-        items={TABS.map((item) => ({
-          href: item.href,
-          label: item.label,
-          current: item.tab === current
+        items={analysisTabs.map((item) => ({
+          href: item.url,
+          label: item.title,
+          current: TAB_OF_URL[item.url] === current
         }))}
       />
       {tools === undefined ? null : (

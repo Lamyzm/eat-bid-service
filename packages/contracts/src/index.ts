@@ -1,6 +1,7 @@
 export * from "./common/problem-details";
 export * from "./api/operation";
 export * from "./api/registry";
+export * from "./operations/operation-budgets";
 export * from "./operations/health";
 export * from "./atoms/business-number";
 export * from "./atoms/calendar";
@@ -56,6 +57,7 @@ export {
 export * from "./api/v1/eligibility-areas";
 export * from "./api/v1/extension";
 export * from "./api/v1/firms";
+export * from "./api/v1/search";
 export * from "./api/v1/intake";
 export * from "./api/v1/me";
 export * from "./api/v1/operator";
