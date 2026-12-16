@@ -1,8 +1,8 @@
 """모듈 책임: 업체 재생 성적이 app·mart·core에서 읽는 것(대기 줄 판정 재료, 개찰 달별 보관 모형, 재생 공고의 예정가격 비율·기초금액)을 읽기 전용으로 모은다.
 
 대기 줄 판정은 이 모듈의 `pending_work` 하나가 정한다. 서버의 상태 판정(`administer-value-check.ts`)과 같은 규칙이다:
-활성 성적의 끝 달이 지난 달이면 끝, 같은 끝 달로 마지막 계산 build가 실패했으면 다시 집지 않음, 그 밖(한 번도 안 집음, 달이 넘어감,
-계산하다 죽은 build)은 대기다.
+활성 성적의 끝 달이 지난 달이고 K2 모형이 없던 달에 모형이 새로 생기지 않았으면 끝, 같은 끝 달로 마지막 계산 build가 실패했으면 다시
+집지 않음, 그 밖(한 번도 안 집음, 달이 넘어감, 보관 모형이 뒤에 들어옴, 계산하다 죽은 build)은 대기다.
 계산하다 죽은 build를 대기로 보는 까닭은 이 예약이 mart mutex를 잡고 돌기 때문이다 — 회차가 시작할 때 `building`인 성적 build는 앞
 회차가 끝내지 못하고 죽은 것뿐이다.
 """
@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -51,6 +51,21 @@ select distinct on (t.supplier_party_id) t.supplier_party_id, b.status, t.to_mon
   join mart.build b on b.build_id = t.build_id
  where t.computed_in_build_id = t.build_id
  order by t.supplier_party_id, t.build_id desc
+"""
+
+# 활성 성적에서 K2가 `no-model`로 남은 업체·달이다. 그 달 모형이 뒤에 보관되면(`value-check-model-archive`) 그 업체를 다시 매긴다.
+_NO_MODEL_MONTHS_SQL = """
+select supplier_party_id, award_month_kst
+  from mart.value_model_score
+ where build_id = %s and model_id = 'k2' and outcome = 'no-model'
+"""
+
+# 재생이 읽을 수 있는 K2 모형이 있는 개찰 달이다(`_MODELS_SQL`과 같은 build 상태).
+_MODEL_MONTHS_SQL = """
+select distinct m.award_month_kst
+  from mart.learned_pick_model m
+  join mart.build b on b.build_id = m.build_id
+ where b.mart_name = 'learned_pick_model' and b.status in ('active', 'verified', 'superseded')
 """
 
 # 개찰 달마다 K2 모형 한 벌이다. 활성 모형(지금 달), 보관 import로 검증까지만 한 모형(지난 달), 물린 모형이 모두 후보다. 같은 달에
@@ -110,6 +125,8 @@ class CheckState:
     active_build_id: int | None
     active_rows: tuple[ScoreTargetRow, ...]
     last_runs: dict[int, LastRun]
+    # 업체마다 활성 성적에서 K2 모형이 없던 달 가운데 지금은 모형이 있는 달이다. 비어 있지 않으면 그 업체를 다시 매긴다.
+    newly_modeled: dict[int, frozenset[date]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,7 +156,11 @@ def _due(target: CheckTarget, state: CheckState, last_month: date) -> bool:
         ),
         None,
     )
-    if current is not None and current.to_month >= last_month:
+    if (
+        current is not None
+        and current.to_month >= last_month
+        and not state.newly_modeled.get(target.supplier_party_id)
+    ):
         return False
     last = state.last_runs.get(target.supplier_party_id)
     return not (
@@ -198,8 +219,22 @@ def read_check_state(connection: Any) -> CheckState:
             int(r[0]): LastRun(status=str(r[1]), to_month=r[2], started_at=r[3])
             for r in cursor.fetchall()
         }
+        newly: dict[int, frozenset[date]] = {}
+        if active is not None:
+            cursor.execute(_MODEL_MONTHS_SQL)
+            modeled = {r[0] for r in cursor.fetchall()}
+            cursor.execute(_NO_MODEL_MONTHS_SQL, (active,))
+            gaps: dict[int, set[date]] = {}
+            for party, month in cursor.fetchall():
+                if month in modeled:
+                    gaps.setdefault(int(party), set()).add(month)
+            newly = {party: frozenset(months) for party, months in gaps.items()}
     return CheckState(
-        targets=targets, active_build_id=active, active_rows=rows, last_runs=last
+        targets=targets,
+        active_build_id=active,
+        active_rows=rows,
+        last_runs=last,
+        newly_modeled=newly,
     )
 
 
