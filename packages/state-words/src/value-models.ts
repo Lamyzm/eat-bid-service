@@ -13,8 +13,8 @@ export interface ValueModelWords {
 
 const MODELS: Readonly<Record<string, ValueModelWords>> = {
   k2: { name: "K2", description: "전국 공고로 배운 신경망이 공고마다 고른 값" },
-  v6: { name: "V6", description: "이 사업장 지난 공고를 보고 기초금액과 참여 업체 수에 맞춰 고른 값" },
-  b0: { name: "B0", description: "이 사업장 지난 석 달 공고로 정해, 이번 달 모든 공고에 같이 쓰는 값" },
+  v6: { name: "V6", description: "이 사업장 지난 공고를 바탕으로, 공고마다 기초금액과 참여 업체 수에 맞춰 고른 값" },
+  b0: { name: "B0", description: "이 사업장 지난 석 달 공고를 바탕으로 정해, 이번 달 모든 공고에 똑같이 쓰는 값" },
 };
 
 export function valueModelWords(modelId: string): ValueModelWords {
@@ -46,7 +46,7 @@ export function valueModelWinsText(wins: number | null): string {
  * 재생이라는 뜻을 같은 자리에서 한 번 밝힌다(ui-words `이 값을 넣었다면 낙찰 N건` 줄).
  */
 export function valueModelsBasisText(auctions: number): string {
-  return `아래 낙찰 건수는 넣은 공고 ${auctions}건에서 다른 업체 값과 예정가격은 그대로 두고, 이 사업장 값만 모델 값으로 바꿔 계산했어요`;
+  return `아래 낙찰 건수는 넣은 공고 ${auctions}건에서 이 사업장 값만 모델 값으로 바꿔 다시 계산했어요(다른 업체 값과 예정가격은 그대로)`;
 }
 
 /** 목록을 여는 줄의 글이다. 기간은 `2026-06~11`처럼 같은 해면 끝 달만 줄인다. */
