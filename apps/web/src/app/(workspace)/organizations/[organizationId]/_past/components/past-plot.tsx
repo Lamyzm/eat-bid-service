@@ -206,10 +206,11 @@ function PlotLayers({
       </text>
       {props.overCount === undefined || props.overCount === 0 ? null : (
         // 위 끝을 넘은 공고는 그림 위 가장자리 안 작은 표시로만 둔다(사장님 지적 12-16: 그림 위 설명 줄이 판을 두껍게 했다).
+        // 낭독기는 판의 숨은 문장이 말한다(SVG 글의 aria-label은 읽히지 않는다).
         <text
           x={8}
           y={(model.levels.at(-1)?.y ?? 4) + 16}
-          aria-label={`하한선보다 ${model.levels.at(-1)?.label ?? ''} 넘게 낙찰된 공고 ${formatCount(props.overCount)}은 그리지 않았어요`}
+          aria-hidden='true'
           className='fill-ink-2 text-label font-semibold tabular-nums'
         >
           ↑ {formatCount(props.overCount)}

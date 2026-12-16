@@ -209,6 +209,9 @@ export function PastPanel({
                 </TabsList>
               )}
             </div>
+            {over === 0 ? null : (
+              <p className='sr-only'>{`하한선보다 ${top.toFixed(1)}%p 넘게 낙찰된 공고 ${formatCount(over)}은 그림 위 끝 밖이라 그리지 않았어요.`}</p>
+            )}
             {tabbed ? (
               <TabsContent value={gapView ? 'gap' : 'dots'}>{plotElement}</TabsContent>
             ) : (
