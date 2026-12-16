@@ -52,8 +52,6 @@ export type FirmCheck =
       readonly targetId: string;
       readonly businessNumber: string | null;
       readonly card: CheckCard;
-      /** 다시 계산할 때 넣을 기간이다. 고른 범위를 담는 가장 짧은 기간이라, 3년을 보다가 다시 계산해도 1년으로 줄지 않는다. */
-      readonly period: CheckPeriod;
     };
 
 /** 관측 번호가 넣기 명령을 통과할 때만 그 번호를 돌려준다. 관측 번호는 검증번호를 보지 않고 오기 때문이다. */
@@ -124,14 +122,7 @@ export async function loadFirmCheck(input: FirmCheckInput): Promise<FirmCheck> {
           period: neededPeriod(input.current, range)
         };
       const card = presentCheckCard(read.score, models);
-      if (card !== null)
-        return {
-          kind: 'scored',
-          targetId,
-          businessNumber: number,
-          card,
-          period: neededPeriod(input.current, range)
-        };
+      if (card !== null) return { kind: 'scored', targetId, businessNumber: number, card };
       const placed = models.months.some((month) => month.auctionCount > 0);
       return {
         kind: 'empty',

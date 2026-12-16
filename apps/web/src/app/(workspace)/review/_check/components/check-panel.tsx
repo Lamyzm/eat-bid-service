@@ -56,7 +56,7 @@ function statusText(check: FirmCheck): string {
     case 'empty':
       return EMPTY_TEXT[check.reason];
     case 'gap':
-      return `${PERIOD_YEARS[check.period]} 성적은 아직 계산한 적이 없어요.`;
+      return `${PERIOD_YEARS[check.period]} 성적은 아직 계산하지 않았어요.`;
     case 'scored':
       return '다시 계산한 성적이 나왔어요.';
   }
@@ -70,21 +70,14 @@ const EMPTY_TEXT = {
   'no-value': '이 기간에는 계산된 값이 없어요.'
 } as const;
 
+/** 기간을 보내지 않는다 — 서버가 그 업체에 골라 둔 기간을 잇는다(1년을 보다 눌러도 3년이 1년으로 줄지 않는다). */
 function Recalculate({
   check
 }: {
-  readonly check: {
-    readonly targetId: string;
-    readonly businessNumber: string | null;
-    readonly period?: 12 | 24 | 36;
-  };
+  readonly check: { readonly targetId: string; readonly businessNumber: string | null };
 }) {
   return check.businessNumber === null ? undefined : (
-    <CheckButton
-      businessNumber={check.businessNumber}
-      replaceTargetId={check.targetId}
-      {...(check.period === undefined ? {} : { periodMonths: check.period })}
-    >
+    <CheckButton businessNumber={check.businessNumber} replaceTargetId={check.targetId}>
       다시 계산하기
     </CheckButton>
   );
@@ -164,7 +157,7 @@ function Body({ check, range }: { readonly check: FirmCheck; readonly range: Che
                 replaceTargetId={check.targetId}
                 periodMonths={check.period}
               >
-                {`${PERIOD_YEARS[check.period]} 계산하기`}
+                {`${PERIOD_YEARS[check.period]} 성적 계산하기`}
               </CheckButton>
             )}
           </div>

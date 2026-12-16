@@ -1,5 +1,5 @@
 /**
- * @module 책임: 다시 계산한 성적을 볼 개찰 달 범위를 직접 고르는 폼(시작 달·끝 달·보기, #1041)이다. 보기를 누르면 그 범위를 주소에 싣고
+ * @module 책임: 다시 계산한 성적을 볼 개찰 달 범위를 직접 고르는 폼(시작 월·종료 월·조회하기, #1041)이다. 조회하기를 누르면 그 범위를 주소에 싣고
  * 서버 화면이 다시 그린다. 뒤집힌 범위는 막는다.
  */
 'use client';
@@ -68,20 +68,20 @@ export function CheckCustomRange({ range }: { readonly range: CheckRangeView }) 
     <form.AppForm>
       <form.FormFrame aria-label='기간 직접 고르기' className='mt-3 flex flex-wrap items-end gap-3'>
         <form.AppField name='from'>
-          {() => <MonthSelect label='시작 달' months={range.months} />}
+          {() => <MonthSelect label='시작 월' months={range.months} />}
         </form.AppField>
         <form.AppField
           name='to'
           validators={{
             onSubmit: ({ value, fieldApi }) =>
               value < fieldApi.form.getFieldValue('from')
-                ? '끝 달이 시작 달보다 앞이에요.'
+                ? '종료 월은 시작 월 이후로 골라 주세요.'
                 : undefined
           }}
         >
-          {() => <MonthSelect label='끝 달' months={range.months} />}
+          {() => <MonthSelect label='종료 월' months={range.months} />}
         </form.AppField>
-        <form.SubmitButton size='sm'>보기</form.SubmitButton>
+        <form.SubmitButton size='sm'>조회하기</form.SubmitButton>
       </form.FormFrame>
     </form.AppForm>
   );
