@@ -34,15 +34,15 @@ async function closeBuild(writer: TestSql, id: string, rowCount: number, activat
   if (activate) await writer`update mart.build set status = 'active', activated_at = now() where build_id = ${id}::bigint`;
 }
 
-async function score(writer: TestSql, buildId: string, month: string, modelId: "b0" | "k2", computed: boolean): Promise<void> {
+async function score(writer: TestSql, buildId: string, month: string, modelId: "b0" | "k2" | "v6", computed: boolean): Promise<void> {
   await writer`
     insert into mart.value_model_score
-      (build_id, value_check_target_id, supplier_party_id, award_month_kst, model_id, model_version, source, outcome,
+      (build_id, supplier_party_id, award_month_kst, model_id, model_version, source, outcome,
        auction_count, expected_wins, replay_wins, expected_amount, replay_amount,
        actual_expected_wins, actual_replay_wins, actual_expected_amount, actual_replay_amount,
        wins_difference_low, wins_difference_high, amount_difference_low, amount_difference_high,
        computed_in_build_id, source_release_id, calc_version, computed_at)
-    values (${buildId}::bigint, ${targetId}::bigint, ${supplierPartyId}::bigint, ${month}::date, ${modelId},
+    values (${buildId}::bigint, ${supplierPartyId}::bigint, ${month}::date, ${modelId},
        ${computed ? `${modelId}-v1` : null}, 'replay', ${computed ? "computed" : "no-model"},
        30, ${computed ? "3.250000" : null}, ${computed ? 3 : null}, ${computed ? "31000000.00" : null}, ${computed ? "30000000.00" : null},
        '2.000000', 2, '20000000.00', '19000000.00',
@@ -51,20 +51,28 @@ async function score(writer: TestSql, buildId: string, month: string, modelId: "
 }
 
 describe("확인 대상 성적 reader(PostgreSQL)", () => {
-  test("활성 성적 build의 그 대상 줄만 달·모델 순으로 읽고, 값을 못 낸 줄은 모델 숫자 없이 옮긴다", async () => {
+  test("확인 대상의 업체로 활성 성적 build 줄만 달·모델 순으로 읽고, 값을 못 낸 줄은 모델 숫자 없이 옮긴다", async () => {
     await withDatabase(async ({ owner, api, dataplaneUrl }) => {
       const dataplane = connectTestSql(dataplaneUrl, { max: 2, connect_timeout: 2 });
       try {
         await owner`
           insert into ingest.source_release (source_release_id, source, release_name, status, as_of)
           values (${releaseId}::uuid, 'eat', 'value check probe', 'planned', now())`;
+        // 성적은 업체 키다(ADR 0123). 확인 대상 번호는 그 업체를 찾는 길이다.
+        const [principal] = await owner`insert into app.principal default values returning principal_id::text as id`;
+        await owner`
+          insert into app.value_check_target
+            (value_check_target_id, business_number, supplier_party_id, reason, added_at, added_by_principal_id)
+          overriding system value
+          values (${targetId}::bigint, '1234567890', ${supplierPartyId}::bigint, '시험', now(), ${String(principal?.id)}::bigint)`;
         const old = await openBuild(dataplane, "value-check-replay-0");
         await score(dataplane, old, "2026-09-01", "b0", true);
         await closeBuild(dataplane, old, 1, false);
         const live = await openBuild(dataplane, "value-check-replay-1");
         await score(dataplane, live, "2026-11-01", "k2", false);
         await score(dataplane, live, "2026-10-01", "b0", true);
-        await closeBuild(dataplane, live, 2, true);
+        await score(dataplane, live, "2026-10-01", "v6", true);
+        await closeBuild(dataplane, live, 3, true);
 
         const reader = new DrizzleValueCheckScoreReader(drizzle({ client: api }) as unknown as ValueCheckScoreDatabase);
         const record = await reader.readActive(targetId);
@@ -73,6 +81,7 @@ describe("확인 대상 성적 reader(PostgreSQL)", () => {
         expect(record?.computedAt.toString()).toBe("2026-12-10T00:55:00Z");
         expect(record?.rows.map((row) => [row.month, row.modelId, row.model === null])).toEqual([
           ["2026-10", "b0", false],
+          ["2026-10", "v6", false],
           ["2026-11", "k2", true],
         ]);
         const [october] = record?.rows ?? [];

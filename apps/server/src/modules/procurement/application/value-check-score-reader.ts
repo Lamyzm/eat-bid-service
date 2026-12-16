@@ -7,7 +7,7 @@ import type { Temporal } from "@eatbid/domain";
 
 import type { ReplayFigures, StatisticInterval } from "../domain/value-check-verdict";
 
-export type ValueModelId = "b0" | "k2";
+export type ValueModelId = "b0" | "k2" | "v6";
 
 /** 한 달 × 한 모델 줄이다. 모델 값을 내지 못한 달(`computed`가 아님)은 모델 숫자가 없다. */
 export interface ValueCheckScoreRowRecord {

@@ -8,8 +8,9 @@ review_trigger: value-check-replay-job-or-score-mart-change
 
 # 확인 대상 재생 운영
 
-운영자가 고객이 아닌 업체 하나를 "확인 대상"으로 넣으면 몇 분 안에 그 업체의 지난 12달 성적(실제 값 대 B0·K2)이
-`mart.value_model_score`에 오른다. 결정은 [ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 6·8이 소유하고, 표의 뜻은
+운영자가 고객이 아닌 업체 하나를 "확인 대상"으로 넣으면 몇 분 안에 그 업체의 지난 12달 성적(실제 값 대 B0·K2·V6)이
+`mart.value_model_score`에 오른다. 값을 받는 등록 업체는 넣지 않아도 저절로 성적 대상이고, 달이 넘어가면 업체마다 한 번씩 다시 매긴다.
+결정은 [ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 6과 [ADR 0123](../adr/0123-value-model-firm-month-score-in-dataplane-replay.md)이 소유하고, 표의 뜻은
 [도메인과 데이터](../architecture/domain-and-data.md), 쓰기 경계는 [수집 쓰기 지도](../architecture/ingestion-write-map.md)가 소유한다.
 이 문서는 운영자가 할 일과 막혔을 때 보는 순서만 적는다.
 
@@ -17,9 +18,10 @@ review_trigger: value-check-replay-job-or-score-mart-change
 
 1. 운영자가 운영 API(`POST /api/v1/operator/value-check-targets`)로 사업자번호와 까닭을 넣는다. 서버는 번호를 업체 하나에 잇지
    못하면(관측 안 됨·둘 이상) 넣지 않고 이유를 돌려준다.
-2. 5분마다 도는 `eatbid-value-check-replay`(2·7·12…분)가 대기 줄 하나를 집는다. 가장 먼저 넣은 줄부터다.
-3. 회차는 지난 18달 core를 한 스냅숏으로 읽고, 달마다 업체가 실제로 낸 하한 90% 공고를 지금 서버 계산식(B0)과 그 달의 K2 모형으로
-   다시 굴린다. 결과는 앞 성적 build의 다른 대상 줄과 함께 새 성적 build로 물린다.
+2. 5분마다 도는 `eatbid-value-check-replay`(2·7·12…분)가 계산할 업체 하나를 집는다. 성적이 없거나 끝 달이 지난 달보다 앞선 업체이고,
+   가장 먼저 대상이 된 업체부터다. 같은 업체가 확인 대상이면서 값 받는 업체여도 성적은 하나다(키는 업체).
+3. 회차는 지난 18달 core를 한 스냅숏으로 읽고, 달마다 업체가 실제로 낸 하한 90% 공고를 지금 서버 계산식(B0), V6(서버와 같은 실험실
+   동결본), 그 달의 K2 모형으로 다시 굴린다. 결과는 앞 성적 build의 다른 업체 줄과 함께 새 성적 build로 물린다.
 4. 운영 화면의 확인 대상 줄은 대기 → 계산 중 → 끝(또는 실패)으로 바뀐다. 상태는 app에 적지 않고 성적 build 원장에서 읽는다.
 
 빼면 다음 회차가 그 대상 줄을 옮기지 않은 새 build를 물린다.
@@ -64,15 +66,14 @@ argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint valu
 |---|---|---|
 | `never-picked` | 회차가 그 줄을 아직 집지 못했다 | `eatbid-value-check-replay` 최근 회차가 도는지 본다. 모두 `Pending`이면 `eatbid-mart-build` mutex를 오래 쥔 단계가 있다 — [수집 runbook](collection-runbook.md)의 자물쇠 절과 `eatbid-lock-release` 결과를 본다. 앞 줄이 여럿이면 5분에 하나씩 밀린다 |
 | `building`·`verified` | 집었는데 끝나지 않았다 | 그 회차 로그를 본다. 회차가 죽었으면 다음 회차가 같은 줄을 다시 집는다(죽은 `building`은 대기로 본다) |
-| `failed` | 계산이 실패했다 | `mart.build.failure_category`와 회차 로그를 본다. 실패한 줄은 다시 집지 않는다 — 원인을 고친 뒤 운영자가 빼고 다시 넣는다 |
+| `failed` | 계산이 실패했다 | `mart.build.failure_category`와 회차 로그를 본다. 같은 달에는 다시 집지 않는다 — 원인을 고친 뒤 운영자가 빼고 다시 넣거나 다음 달을 기다린다 |
 
 ```sql
--- 확인 대상마다 마지막 계산 build와 걸린 초
-select t.value_check_target_id, t.supplier_party_id, b.build_id, b.status, b.failure_category,
+-- 업체마다 마지막 계산 build와 끝 달·걸린 초
+select s.supplier_party_id, s.to_month_kst, b.build_id, b.status, b.failure_category,
        s.read_seconds, s.compute_seconds, b.started_at, b.activated_at
   from mart.value_model_score_target s
   join mart.build b on b.build_id = s.build_id
-  join app.value_check_target t using (value_check_target_id)
  where s.computed_in_build_id = s.build_id
  order by s.build_id desc
  limit 20;
@@ -80,7 +81,7 @@ select t.value_check_target_id, t.supplier_party_id, b.build_id, b.status, b.fai
 
 ## 4. 숫자 읽는 법
 
-- 줄 하나는 (확인 대상, 개찰 달, 모델)이다. `auction_count`는 그 달 업체가 실제로 낸 하한 90% 공고 수다.
+- 줄 하나는 (업체, 개찰 달, 모델)이다. `auction_count`는 그 달 업체가 실제로 낸 하한 90% 공고 수다.
 - `expected_wins`·`expected_amount`는 예정가격 분포 위의 기대값이고, `replay_wins`·`replay_amount`는 실제로 뽑힌 예정가격 하나로
   다시 굴린 결과다. `actual_*`은 같은 공고에서 업체가 실제로 낸 값의 같은 숫자다.
 - `wins_difference_low/high`·`amount_difference_low/high`는 (모델 − 실제) 기대 차이의 95% 운 구간이다. 구간이 0을 품으면 그 달

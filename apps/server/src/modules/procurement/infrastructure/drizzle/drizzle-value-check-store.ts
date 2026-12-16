@@ -50,7 +50,8 @@ function runOf(row: TargetRow): ValueCheckRunRecord | null {
 
 export class DrizzleValueCheckStore implements ValueCheckStore {
   async listActive(transaction: TransactionHandle, limit: number): Promise<readonly ValueCheckTargetRecord[]> {
-    // 마지막 계산 build는 그 대상을 자기 build에서 새로 계산한 줄(`computed_in_build_id = build_id`) 가운데 가장 늦은 것이다. 옮겨 온
+    // 성적은 업체 키다(ADR 0123) — 같은 업체가 값 받는 업체로도 계산됐으면 그 성적이 이 확인 대상의 성적이다.
+    // 마지막 계산 build는 그 업체를 자기 build에서 새로 계산한 줄(`computed_in_build_id = build_id`) 가운데 가장 늦은 것이다. 옮겨 온
     // 줄은 계산이 아니라 복사라 상태를 정하지 않는다.
     const result = await execute(transaction, sql`
       select target.value_check_target_id::text as value_check_target_id,
@@ -68,7 +69,7 @@ export class DrizzleValueCheckStore implements ValueCheckStore {
                select 1
                  from mart.value_model_score_target live
                  join mart.build live_build on live_build.build_id = live.build_id
-                where live.value_check_target_id = target.value_check_target_id
+                where live.supplier_party_id = target.supplier_party_id
                   and live_build.mart_name = 'value_model_score' and live_build.status = 'active'
              ) as in_active_score
         from app.value_check_target target
@@ -79,7 +80,7 @@ export class DrizzleValueCheckStore implements ValueCheckStore {
           select build.status, build.started_at, build.activated_at, build.failure_category
             from mart.value_model_score_target computed
             join mart.build build on build.build_id = computed.build_id
-           where computed.value_check_target_id = target.value_check_target_id
+           where computed.supplier_party_id = target.supplier_party_id
              and computed.computed_in_build_id = computed.build_id
            order by computed.build_id desc
            limit 1
