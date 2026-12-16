@@ -39,6 +39,10 @@ import {
   DrizzleAwardPointsReader,
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-award-points-reader";
 import {
+  DrizzleNationalAwardPointsReader,
+  nationalAwardPointsQuery,
+} from "../../src/modules/procurement/infrastructure/drizzle/drizzle-national-award-points-reader";
+import {
   DrizzleOrganizationDetailReader,
   organizationBiddersQuery,
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-organization-detail-reader";
@@ -262,6 +266,24 @@ export const planScenarios: readonly PlanScenario[] = [
       await reader.read(organization);
       await database.execute(awardPointCountsQuery(1n, organization, [samples.auctionAttemptId]));
       await database.execute(awardPointsQuery(1n, organization, [samples.auctionAttemptId]));
+    },
+  },
+  {
+    reader: procurement("drizzle-national-award-points-reader.ts"),
+    name: "점 그림 — 전국 낙찰 옅은 점·품목 칸 건수·달별 가운데",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleNationalAwardPointsReader(database);
+      const national = {
+        period: "12m",
+        areaCodeValueIds: null,
+        itemFilter: { kind: "cells", atoms: ["육류"], unrestricted: true },
+        monthly: true,
+        limit: 20_000,
+      } as const;
+      await reader.read(national);
+      // 표본 DB에 활성 지역 mart build가 없어도 문장의 계획을 보게 build id를 직접 넘긴다. 지역 거름은 지역 색인을 탄다.
+      await database.execute(nationalAwardPointsQuery(1n, national));
+      await database.execute(nationalAwardPointsQuery(1n, { ...national, areaCodeValueIds: [samples.eligibilityAreaCodeValueId] }));
     },
   },
   {

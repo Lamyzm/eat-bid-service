@@ -7,11 +7,11 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { awardPointsQueries } from '@/api/analysis';
+import { instantMilliseconds } from '@/shared/lib/instant-clock';
 
 import type { PastConditions } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/filter-past';
 import type { AreaDot } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-plot';
 import type { PastAwardsView } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-view';
-import { instantMilliseconds } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/instant-clock';
 
 export type AreaPointsState =
   | { readonly kind: 'off' }

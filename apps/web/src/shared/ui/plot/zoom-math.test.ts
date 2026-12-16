@@ -48,6 +48,15 @@ describe('휠 가르기', () => {
     expect(intent?.kind === 'zoom' && intent.factor < 1).toBe(true);
   });
 
+  test('브라우저 300% 확대에서 마우스 Ctrl+휠 한 칸(33.33)은 핀치가 아니라 글자 키우기에 돌려준다', () => {
+    const notch = wheel({ ctrlKey: true, deltaY: 100 / 3 });
+    expect(isPinch(notch)).toBe(true);
+    expect(isPinch(notch, 3)).toBe(false);
+    expect(wheelIntent(notch, 800, 3)).toBeNull();
+    // 고밀도 화면의 핀치는 작은 소수라 그대로 핀치다.
+    expect(isPinch(wheel({ ctrlKey: true, deltaY: -2.5 }), 2)).toBe(true);
+  });
+
   test('그냥 휠은 위로 굴리면 좁히고 아래로 굴리면 넓힌다', () => {
     const up = wheelIntent(wheel({ deltaY: -100 }), 800);
     const down = wheelIntent(wheel({ deltaY: 100 }), 800);
