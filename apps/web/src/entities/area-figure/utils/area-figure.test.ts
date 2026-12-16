@@ -8,7 +8,8 @@ import {
   belowFloorText,
   participantsText,
   ratioToPercent,
-  splitAreaLabel
+  splitAreaLabel,
+  tooFewReason
 } from './area-figure';
 
 const pp = (value: string) => ({ value, unit: 'percentage-points' as const });
@@ -27,9 +28,10 @@ describe('지역 숫자 칸 글(area-figure)', () => {
       kind: 'value',
       text: '+0.036%p'
     });
+    expect(tooFewReason(11, '가운데 값')).toBe('공고가 11건이라 가운데 값을 내지 않아요. 50건부터 내요.');
     expect(aboveFloorText({ kind: 'too-few', count: 11 })).toEqual({
       kind: 'empty',
-      reason: '공고 11건이라 50건부터 내요'
+      reason: '공고가 11건이라 숫자를 내지 않아요. 50건부터 내요.'
     });
   });
 

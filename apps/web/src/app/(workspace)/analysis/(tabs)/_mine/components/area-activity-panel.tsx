@@ -55,25 +55,30 @@ function RecordTable({ pane }: { readonly pane: AreaPaneView }) {
     );
   if (pane.record.kind === 'empty') return <p className={NOTE}>이 기간에 넣은 공고가 없어요</p>;
   return (
-    // 좁은 창에서는 표만 가로로 밀어 본다 — 화면 전체가 옆으로 넘치지 않게. 표는 내용 폭에서 멈춘다 — 사업장이 한 곳이면 이름과
-    // 숫자 사이가 판 폭만큼 벌어져 한 줄로 읽히지 않는다.
-    <div className='-mx-3 overflow-x-auto'>
-      <Table density='kit' className='w-auto'>
-        <caption className='sr-only'>이 지역에 넣은 사업장마다 넣은 공고·낙찰·하한 위·하한미달 수와 마지막으로 넣은 공고의 개찰일</caption>
+    // 표의 폭은 판 꼴 CSS(`.mine-record`)가 정한다: 내 성적·열린 공고가 나란히 서면 칸을 채우고, 위아래로 쌓인 넓은 칸에서는 내용 폭에서
+    // 멈춘다(사업장이 한 곳이면 이름과 숫자 사이가 판 폭만큼 벌어진다). 좁은 창에서는 머리를 줄여(`넣은`·`미달`) 다섯 칸이 다 든다.
+    <div className='mine-record -mx-3 overflow-x-auto'>
+      <Table density='kit'>
+        <caption className='sr-only'>이 지역에 넣은 사업장마다 넣은 공고·낙찰·하한 위·하한미달 수</caption>
         <TableHeader>
           <TableRow>
             <TableHead scope='col'>사업장</TableHead>
-            <TableHead scope='col'>넣은 공고</TableHead>
+            <TableHead scope='col'>
+              <span className='long'>넣은 공고</span>
+              <span className='short'>넣은</span>
+            </TableHead>
             <TableHead scope='col'>낙찰</TableHead>
             <TableHead scope='col'>하한 위</TableHead>
-            <TableHead scope='col'>하한미달</TableHead>
-            <TableHead scope='col'>마지막</TableHead>
+            <TableHead scope='col'>
+              <span className='long'>하한미달</span>
+              <span className='short'>미달</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {pane.record.rows.map((row) => (
             <TableRow key={row.businessId}>
-              <TableHead scope='row' className='max-w-48 truncate'>
+              <TableHead scope='row' className='mine-record-name truncate' title={row.name}>
                 {row.name}
               </TableHead>
               <TableCell className='tabular-nums'>{formatCount(row.entered)}</TableCell>
@@ -82,7 +87,6 @@ function RecordTable({ pane }: { readonly pane: AreaPaneView }) {
               <TableCell className={cn('tabular-nums', row.under > 0 && 'text-danger')}>
                 {formatCount(row.under)}
               </TableCell>
-              <TableCell className='tabular-nums'>{row.last ?? '–'}</TableCell>
             </TableRow>
           ))}
         </TableBody>

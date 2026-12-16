@@ -18,7 +18,13 @@ import type {
 
 /** 축 오른쪽 끝(하한선 위 %p)이다. 서버의 고른 칸(0.05%p)이 여기까지다. */
 const AXIS_MAX = '1';
-const TICKS = ['0', '0.2', '0.4', '0.6', '0.8', '1'] as const;
+/**
+ * 축 왼쪽 끝이다. 하한선 아래 칸은 고른 칸 폭 하나지만 축은 그보다 넓게 연다 — 하한미달 면이 축의 1/6쯤 돼야 좁은 창(375)에서도
+ * `하한선`·`하한미달` 이름표가 면 안에 들고 잘리지 않는다(시안의 하한미달 면 비율과 같다).
+ */
+const AXIS_MIN = '-0.2';
+/** 눈금은 셋이다. 좁은 창(375)에서 다섯이면 끝 둘(`+0.75%p+1%p`)이 붙었다. */
+const TICKS = ['0', '0.5', '1'] as const;
 
 const num = (text: string) => Number(text);
 
@@ -47,10 +53,10 @@ export function presentAreaDistribution(input: {
   const first = inside[0];
   // 하한선 아래 칸은 아래 끝이 없다. 그림에는 고른 칸 하나 폭으로 하한선 바로 왼쪽에 둔다 — 하한미달 낙찰도 막대로 보이게.
   const width = first === undefined ? 0.05 : num(first.toPp.value) - num(first.fromPp.value);
-  const minPp = (-width).toFixed(2);
+  const minPp = AXIS_MIN;
   const below = bins.find((bin) => bin.fromPp === null);
   const viewBins: DistributionBin[] = [
-    ...(below === undefined ? [] : [{ fromPp: minPp, toPp: '0', count: below.count }]),
+    ...(below === undefined ? [] : [{ fromPp: (-width).toFixed(2), toPp: '0', count: below.count }]),
     ...inside.map((bin) => ({ fromPp: bin.fromPp.value, toPp: bin.toPp.value, count: bin.count }))
   ];
   const total = bins.reduce((sum, bin) => sum + bin.count, 0);

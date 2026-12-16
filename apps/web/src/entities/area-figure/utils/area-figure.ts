@@ -9,6 +9,7 @@ import type {
   AreaBelowFloorFigure,
   AreaParticipantFigure
 } from '@eatbid/contracts/api/v1/analysis';
+import { objectParticle } from '@eatbid/state-words';
 
 import {
   formatCount,
@@ -24,8 +25,9 @@ export type AreaFigureText =
   | { readonly kind: 'value'; readonly text: string }
   | { readonly kind: 'empty'; readonly reason: string };
 
-export function tooFewReason(count: number): string {
-  return `공고 ${formatCount(count)}이라 ${MIN_SAMPLE}건부터 내요`;
+/** `–`의 까닭이다(시안 `하한율 90% 공고가 N건이라 가운데 값을 내지 않아요. 50건부터 내요.`의 꼴). */
+export function tooFewReason(count: number, what = '숫자'): string {
+  return `공고가 ${formatCount(count)}이라 ${what}${objectParticle(what)} 내지 않아요. ${MIN_SAMPLE}건부터 내요.`;
 }
 
 /** 낙찰 값 가운데: `+0.036%p`. */

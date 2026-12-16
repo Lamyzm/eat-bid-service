@@ -49,8 +49,6 @@ export interface RecordRowView {
   readonly won: number;
   readonly above: number;
   readonly under: number;
-  /** 마지막으로 넣은 공고의 개찰일 `12.04`다. */
-  readonly last: string | null;
 }
 
 export interface OpenRowView {
@@ -106,11 +104,6 @@ function closesText(instant: string): string {
   return `${at.month}.${pad(at.day)} (${WEEKDAYS[at.dayOfWeek - 1] ?? ''}) ${pad(at.hour)}:${pad(at.minute)}`;
 }
 
-function dayText(instant: string): string {
-  const at = Temporal.Instant.from(instant).toZonedDateTimeISO(KST);
-  return `${at.month}.${String(at.day).padStart(2, '0')}`;
-}
-
 function basisText(meta: AreaMeta): string | null {
   if (meta.period === null) return null;
   const parts = [`개찰 ${meta.period.fromKst} ~ ${meta.period.throughKst}`];
@@ -125,7 +118,7 @@ function basisText(meta: AreaMeta): string | null {
 function answerOf(summary: AreaSummaryV1Response): AnswerNumberView {
   const figure = summary.summary.aboveFloorPp;
   if (figure.kind === 'too-few')
-    return { kind: 'empty', reason: `${tooFewReason(figure.count)}. 그래서 가운데 값을 비워요.` };
+    return { kind: 'empty', reason: tooFewReason(figure.count, '가운데 값') };
   return { kind: 'value', ...aboveFloorAnswer(figure) };
 }
 
@@ -136,15 +129,13 @@ function recordOf(input: Input): AreaPaneView['record'] {
     .filter((row) => input.businessId === null || row.businessId === input.businessId)
     .map((row) => {
       const gaps = row.bids.flatMap((bid) => (bid.aboveFloorPp === null ? [] : [bid.aboveFloorPp.value]));
-      const last = row.bids.map((bid) => bid.openedAt).toSorted().at(-1);
       return {
         businessId: row.businessId,
         name: names.get(row.businessId) ?? '사업장',
         entered: row.enteredCount,
         won: row.wonCount,
         above: gaps.filter((gap) => !gap.startsWith('-')).length,
-        under: gaps.filter((gap) => gap.startsWith('-')).length,
-        last: last === undefined ? null : dayText(last)
+        under: gaps.filter((gap) => gap.startsWith('-')).length
       };
     })
     .toSorted((a, b) => b.entered - a.entered);
@@ -163,7 +154,7 @@ function marksOf(input: Input): string[] {
 function distributionOf(input: Input): PaneDistribution {
   if (input.distribution === null) return { kind: 'unread' };
   if (input.distribution.tooFew)
-    return { kind: 'too-few', reason: tooFewReason(input.distribution.meta.sampleCount) };
+    return { kind: 'too-few', reason: '공고가 50건 아래라 그림은 그리지 않아요.' };
   const median = input.summary.summary.aboveFloorPp;
   const marks = marksOf(input);
   return {
@@ -221,7 +212,8 @@ function openOf(input: Input): AreaPaneView['open'] {
         auctionId: row.auctionId,
         href: buildAuctionRoute({ auctionId: row.auctionId }),
         school,
-        item: row.itemLabel,
+        // eaT 품목 글은 `육류 , 가금류`처럼 쉼표 앞에 빈칸이 있다. 화면은 다른 품목 표기와 같이 가운뎃점으로 잇는다.
+        item: row.itemLabel === null ? null : row.itemLabel.split(/\s*,\s*/).join('·'),
         sameAsAbove,
         closes: sameAsAbove || row.closesAt === null ? null : closesText(row.closesAt),
         businesses: businessesText(cells)

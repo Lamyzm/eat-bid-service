@@ -137,7 +137,7 @@ describe('분포 그림 모델(presentAreaDistribution)', () => {
     const response = areaDistributionFixture(GIMHAE_ID);
     if (response === null) throw new Error('표본 없음');
     const view = presentAreaDistribution({ response, medianPp: '0.0360', marks: ['-0.0150'] });
-    expect(view.axis.minPp).toBe('-0.05');
+    expect(view.axis.minPp).toBe('-0.2');
     expect(view.bins[0]).toEqual({ fromPp: '-0.05', toPp: '0', count: 20 });
     expect(view.bins).toHaveLength(21);
     const shown = view.bins.reduce((sum, bin) => sum + bin.count, 0);

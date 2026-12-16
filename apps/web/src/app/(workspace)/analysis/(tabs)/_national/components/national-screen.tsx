@@ -20,7 +20,7 @@ export function NationalScreen({ page }: { readonly page: NationalPage }) {
       <div className='national-frame'>
         <div className='national-board'>
           <NationalHead view={page.view} periodLabel={ANALYSIS_PERIOD_LABEL[page.period]} />
-          <NationalBoard view={page.view} />
+          <NationalBoard view={page.view} preferredSidoId={page.preferredSidoId} />
         </div>
       </div>
     </>

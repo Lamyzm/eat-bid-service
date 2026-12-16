@@ -51,7 +51,11 @@ export function SidoTable({
           {sidos.map((sido) => {
             const on = sido.id === selected;
             return (
-              <TableRow key={sido.id} data-state={on ? 'selected' : undefined}>
+              <TableRow
+                key={sido.id}
+                data-state={on ? 'selected' : undefined}
+                className={on ? '[&>*]:bg-brand-weak' : undefined}
+              >
                 <TableHead scope='row'>
                   <button
                     type='button'
@@ -76,7 +80,7 @@ export function SidoTable({
         </TableBody>
       </Table>
       <p className='px-3 pt-2 text-table text-ink-3'>
-        시도 전체는 시도 전체를 참가지역으로 연 공고예요. 공고 50건 아래는 –로 비워요.
+        시도 전체는 시도 전체로 참가를 제한한 공고 수예요. 공고 50건 아래는 –로 비워요.
       </p>
     </section>
   );

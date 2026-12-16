@@ -55,7 +55,8 @@ for (const owner of [1, 3, 10] as const) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto('/analysis/national');
         await expect(page.getByRole('group', { name: /시도별 공고 지도/ })).toBeVisible();
-        await expect(page.getByRole('heading', { name: '경기 시군구' })).toBeVisible();
+        // 주소에 시도가 없으면 내 지역의 시도(경남)를 먼저 편다.
+        await expect(page.getByRole('heading', { name: '경남 시군구' })).toBeVisible();
         await expectOneAnswerNumber(page);
         await expectNoComputedGreen(page);
       }

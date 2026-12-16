@@ -62,6 +62,8 @@ export interface NationalPage {
   readonly period: AnalysisPeriod;
   readonly periodCounts: readonly { readonly period: AnalysisPeriod; readonly count: number }[];
   readonly view: NationalView;
+  /** 주소에 시도가 없을 때 먼저 펼칠 시도다 — 내 지역(공고 많은 첫 지역)의 시도. 사업장 지역을 모르면 null이고 공고 많은 시도를 편다. */
+  readonly preferredSidoId: string | null;
 }
 
 const tooFewLast = (row: { readonly median: AreaFigureText }) =>

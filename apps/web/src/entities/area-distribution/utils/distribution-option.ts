@@ -67,6 +67,8 @@ export function distributionOption(
   const first = view.bins[0];
   const binWidth = first === undefined ? 0.01 : pp(first.toPp) - pp(first.fromPp);
   const barPx = Math.max(1, (widthPx * binWidth) / (max - min) - 3);
+  const plotPx = Math.max(1, widthPx - 8);
+  const overflow = ((max - min) * barPx) / 2 / Math.max(1, plotPx - barPx);
   const stacked = stackMarks(view, binWidth);
   // 점 칸은 실제로 쌓인 줄 수만큼만 높다. 점이 없으면 0이라 눈금 글이 막대 바로 아래 온다.
   const rows = stacked.reduce((most, [, row]) => Math.max(most, row + 1), 0);
@@ -97,6 +99,10 @@ export function distributionOption(
       },
       {
         ...xAxis,
+        // 값 축에 막대가 있으면 ECharts가 막대가 넘치지 않게 그 축의 범위를 양쪽으로 반 막대만큼 넓힌다. 점·눈금 축(아래 칸)에는 막대가
+        // 없어 두 축의 0이 어긋났다(눈금 `0`이 하한선보다 반 막대 왼쪽, #928 리뷰). 같은 만큼 넓힌 범위를 아래 칸에 직접 준다.
+        min: min - overflow,
+        max: max + overflow,
         gridIndex: 1,
         // 눈금 글은 점 줄 아래 맨 밑에 둔다. 점이 없으면 점 칸 높이가 0이라 막대 바로 아래에 온다.
         axisLabel: {
@@ -107,7 +113,7 @@ export function distributionOption(
           fontWeight: 500,
           color: palette.muted,
           // 하한선 자리 `0`만 빨강 굵게 둔다(시안). 축 글은 그림 장식이고 뜻은 하한선 이름표와 숨은 요약이 말한다.
-          rich: { floor: { color: palette.danger, fontWeight: 600, fontSize: LABEL } },
+          rich: { floor: { color: palette.danger, fontWeight: 600, fontSize: LABEL, align: 'center' } },
           formatter: (value: number) =>
             value === 0 ? '{floor|0}' : `${value > 0 ? '+' : ''}${value}%p`
         }

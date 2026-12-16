@@ -54,9 +54,7 @@ function Distribution({ pane }: { readonly pane: AreaPaneView }) {
       );
     case 'too-few':
       return (
-        <p className='text-table text-ink-3'>
-          {pane.distribution.reason}. 그래서 그림은 그리지 않아요.
-        </p>
+        <p className='text-table text-ink-3'>{pane.distribution.reason}</p>
       );
     case 'unread':
       return <p className='text-table text-ink-3'>{customerStateCopy('cell.read-failed', { subject: '그림' }).title}</p>;

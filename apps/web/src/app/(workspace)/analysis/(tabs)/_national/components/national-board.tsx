@@ -16,8 +16,17 @@ const HEAD = 'flex items-baseline justify-between gap-2 px-3 pb-2';
 const TITLE = 'text-label font-bold text-ink-1';
 const COUNT = 'text-table font-medium text-ink-3';
 
-export function NationalBoard({ view }: { readonly view: NationalView }) {
-  const [selected, select] = useSelectedSido(view.sidos.map((sido) => sido.id));
+export function NationalBoard({
+  view,
+  preferredSidoId
+}: {
+  readonly view: NationalView;
+  readonly preferredSidoId: string | null;
+}) {
+  const [selected, select] = useSelectedSido(
+    view.sidos.map((sido) => sido.id),
+    preferredSidoId
+  );
   const sido = view.sidos.find((row) => row.id === selected);
   return (
     <>
@@ -40,7 +49,7 @@ export function NationalBoard({ view }: { readonly view: NationalView }) {
           />
         )}
         <p className='px-3 pt-2 text-table text-ink-3'>
-          낙찰 값 가운데는 하한선보다 몇 %p 위인지예요. 지역을 누르면 그 지역 판으로 가요.
+          낙찰 값 가운데는 하한선보다 몇 %p 높은지 보여 줘요. 지역을 누르면 그 지역 분석으로 가요.
         </p>
       </section>
       {/* 넓은 창에서만 서는 판이다(national-screen.css). 시도를 넘어 공고가 많은 지역을 한눈에 견준다. */}

@@ -6,14 +6,18 @@
  */
 import type { NationalAreasV1Response } from '@eatbid/contracts/api/v1/analysis';
 
+import type { MyAreasOverviewRead } from '@/api/account/server';
 import { ANALYSIS_PERIODS, type AnalysisPeriod } from '@/shared/lib/analysis-search';
 
 import { presentNational, type NationalPage } from '../_national/utils/present-national';
 
 export async function loadNational(
   period: AnalysisPeriod,
-  readNational: (input: { readonly period: AnalysisPeriod }) => Promise<NationalAreasV1Response>
+  readNational: (input: { readonly period: AnalysisPeriod }) => Promise<NationalAreasV1Response>,
+  readOverview: (input: { readonly period: AnalysisPeriod }) => Promise<MyAreasOverviewRead>
 ): Promise<NationalPage> {
+  // 내 지역은 먼저 펼칠 시도를 고르는 데만 쓴다. 못 읽어도 전국 화면은 공고 많은 시도로 선다.
+  const overview = readOverview({ period }).catch(() => null);
   const reads = await Promise.all(
     ANALYSIS_PERIODS.map(async (each) => {
       if (each === period) return { period: each, response: await readNational({ period: each }) };
@@ -31,6 +35,12 @@ export async function loadNational(
     periodCounts: reads.flatMap((read) =>
       read.response === null ? [] : [{ period: read.period, count: read.response.meta.sampleCount }]
     ),
-    view: presentNational(current, period)
+    view: presentNational(current, period),
+    preferredSidoId: preferredSido(await overview)
   };
+}
+
+function preferredSido(read: MyAreasOverviewRead | null): string | null {
+  if (read === null || read.kind !== 'overview') return null;
+  return read.response.areas.find((row) => row.reference.sido !== null)?.reference.sido?.codeValueId ?? null;
 }

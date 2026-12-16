@@ -74,10 +74,35 @@
   }
 }
 
-/* B 안 두 칸(내 성적 | 열린 공고)은 B 판 폭이 정한다 — 내 성적 표 여섯 칸과 열린 공고 두 줄이 각자 520 넘게 서야 나란히 둔다.
-   그래서 창 1600쯤부터 2080 전까지(레일 | A, 그 아래 B), 그리고 3200부터(레일 | A | B) 나란히 서고, 그 사이는 위아래다. */
-@container mine-b (width >= 1100px) {
+/* 내 성적 표: 위아래로 쌓인 넓은 칸에서는 내용 폭에서 멈추고 이름은 넉넉히(288) 둔다. 좁은 창에서는 머리를 줄인다(시안 400). */
+.mine-record table {
+  width: auto;
+}
+.mine-record-name {
+  max-width: 18rem;
+}
+.mine-record .short {
+  display: none;
+}
+@container mine-b (width < 480px) {
+  .mine-record .long {
+    display: none;
+  }
+  .mine-record .short {
+    display: inline;
+  }
+  .mine-record-name {
+    max-width: 7rem;
+  }
+}
+
+/* B 안 두 칸(내 성적 | 열린 공고)은 B 판 폭이 정한다 — 각자 420 넘게 서야 나란히 둔다(시안 1366과 같음). 그래서 창 1366부터 2080
+   전까지(레일 | A, 그 아래 B)와 B가 다시 860을 넘는 창(2560쯤)부터 나란히 서고, 그 사이(B가 좁은 셋째 칸)는 위아래다. */
+@container mine-b (width >= 820px) {
   .mine-b-inner {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mine-record table {
+    width: 100%;
   }
 }

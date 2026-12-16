@@ -4,6 +4,7 @@
 import { createLoader } from 'nuqs/server';
 import { Suspense } from 'react';
 
+import { getMyAreasOverviewFromServer } from '@/api/account/server';
 import { getNationalAreasFromServer } from '@/api/analysis/server';
 import { analysisSearchParsers } from '@/shared/lib/analysis-search';
 import { constructMetadata } from '@/shell/site/metadata';
@@ -19,7 +20,7 @@ const loadSearch = createLoader({ period: analysisSearchParsers.period });
 
 async function NationalLoader({ searchParams }: Props) {
   const { period } = await loadSearch(searchParams);
-  return <NationalScreen page={await loadNational(period, getNationalAreasFromServer)} />;
+  return <NationalScreen page={await loadNational(period, getNationalAreasFromServer, getMyAreasOverviewFromServer)} />;
 }
 
 // searchParams를 page 최상위에서 await하면 static shell이 사라진다(ADR 0028). Suspense 안 loader에서만 읽는다.

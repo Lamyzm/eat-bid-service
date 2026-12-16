@@ -85,7 +85,7 @@ export function AreaRail({ list, period, periodLabel, businessId }: AreaRailProp
       <div className='mine-rail-table px-1 pb-1'>
         <Table density='kit'>
           <caption className='sr-only'>
-            참가제한지역별 낙찰 값 가운데와 공고 수. 지역을 누르면 그 지역 판이 열려요.
+            참가제한지역별 낙찰 값 가운데와 공고 수. 지역을 누르면 오른쪽에 그 지역 분석이 나와요.
           </caption>
           <TableHeader>
             <TableRow>
@@ -118,7 +118,11 @@ export function AreaRail({ list, period, periodLabel, businessId }: AreaRailProp
                   </TableHead>
                 </TableRow>
                 {group.rows.map((row) => (
-                  <TableRow key={row.id} data-state={row.current ? 'selected' : undefined}>
+                  <TableRow
+                    key={row.id}
+                    data-state={row.current ? 'selected' : undefined}
+                    className={row.current ? '[&>*]:bg-brand-weak' : undefined}
+                  >
                     <TableHead scope='row' className='font-semibold'>
                       <Link
                         href={href(row)}
