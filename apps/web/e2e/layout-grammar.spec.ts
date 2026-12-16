@@ -374,9 +374,13 @@ for (const { path, plot, label } of PICKED_PLOTS) {
       const before = await legend.textContent();
       // 처음 짚는 자리와 끝 자리(내 점이 있으면 대개 내 점)를 따로 잰다 — 바뀌는 줄이 다르다.
       for (const key of ['Home', 'End'] as const) {
-        await target.focus();
-        await page.keyboard.press(key);
-        await expect(legend, `${key}로 짚은 값이 범례에 서야 한다`).not.toHaveText(before ?? '');
+        // 분포 막대는 ECharts를 나중에 받아(동적 import) 짚을 대상이 그 뒤에 생긴다 — 그 전에 누른 Home은 할 일이 없다. 대상이
+        // 생길 때까지 초점과 키를 다시 보내고, 끝내 범례가 안 바뀌면 그대로 실패한다(단언은 그대로).
+        await expect(async () => {
+          await target.focus();
+          await page.keyboard.press(key);
+          await expect(legend).not.toHaveText(before ?? '', { timeout: 1_000 });
+        }, `${key}로 짚은 값이 범례에 서야 한다`).toPass({ timeout: 15_000 });
         for (const width of new Set(WIDTHS.filter((_unused, index) => index % 2 === 0))) {
           await page.setViewportSize({ width, height: 900 });
           await page.waitForTimeout(150);
