@@ -230,7 +230,14 @@ export function myLedgerResponse(query: MyLedgerQuery): MyAuctionLedgerV1Respons
     summary.total += 1;
     summary[SUMMARY_KEYS[row.result]] += 1;
   }
-  const matching = inMonth.filter((row) => query.result === null || row.result === query.result);
+  // 서버 장부와 같은 차례다: 개찰 늦은 순, 같으면 공고 id 큰 순.
+  const matching = inMonth
+    .filter((row) => query.result === null || row.result === query.result)
+    .toSorted(
+      (left, right) =>
+        Temporal.Instant.compare(Temporal.Instant.from(right.openedAt), Temporal.Instant.from(left.openedAt)) ||
+        Number(BigInt(right.auctionId) - BigInt(left.auctionId))
+    );
   let rows: readonly MyAuctionLedgerRowWire[];
   let nextCursor: string | null = null;
   if (query.ids.length > 0) rows = matching.filter((row) => query.ids.includes(row.auctionId));

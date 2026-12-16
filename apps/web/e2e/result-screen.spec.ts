@@ -238,6 +238,9 @@ test.describe('사업장 3곳', () => {
     await expect(rows.filter({ hasNotText: '한빛정육' })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await page.screenshot({ path: `${SHOTS}/mine-3-1366.png` });
+    await page.setViewportSize({ width: 2560, height: 900 });
+    await expect(page.locator('[data-slot="today-band"]')).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/mine-3-2560.png` });
   });
 });
 

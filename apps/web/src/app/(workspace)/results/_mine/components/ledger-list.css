@@ -8,12 +8,12 @@
   column-gap: 1rem;
   grid-template-columns:
     3.25rem minmax(10rem, 1.1fr) minmax(6.875rem, 0.8fr) 5.25rem minmax(14rem, 1.4fr)
-    5.75rem minmax(9.375rem, 1.1fr) minmax(11.875rem, 1.2fr);
+    5.75rem minmax(11.5rem, 1.2fr) minmax(11.875rem, 1.2fr);
 }
 
 .ledger-cols.ledger-cols-one {
   grid-template-columns:
-    3.25rem minmax(12rem, 1.3fr) 5.25rem minmax(14rem, 1.4fr) 5.75rem minmax(9.375rem, 1.1fr)
+    3.25rem minmax(12rem, 1.3fr) 5.25rem minmax(14rem, 1.4fr) 5.75rem minmax(11.5rem, 1.2fr)
     minmax(11.875rem, 1.2fr);
 }
 
@@ -139,6 +139,14 @@
   .ledger-cols-one .ledger-cell-mine {
     padding-left: 1.5rem;
     text-align: left;
+  }
+  /* 두 줄 꼴은 열 머리가 숨으므로 아랫줄 두 값에 이름을 붙인다 — 이름 없이 `89.400% 89.400%`로 나란히 서면 가를 수 없다. */
+  .ledger-cell-mine::before {
+    content: '내 값 ';
+    color: var(--color-ink-3);
+  }
+  .ledger-cell-winning:not(:empty)::before {
+    content: '낙찰 ';
   }
   .ledger-cell-winning {
     grid-area: winning;
