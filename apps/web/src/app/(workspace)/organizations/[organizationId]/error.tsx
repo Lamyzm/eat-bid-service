@@ -3,11 +3,11 @@
 
 import { RouteFailure } from '@/shared/ui/route-failure';
 
-import { SchoolFrame } from './_components/school-frame';
+import { SchoolFrame, SchoolTitle } from './_components/school-frame';
 
 export default function SchoolError({ retry }: { readonly retry: () => void }) {
   return (
-    <SchoolFrame title='학교'>
+    <SchoolFrame heading={<SchoolTitle>학교</SchoolTitle>}>
       <RouteFailure subject='학교' retry={retry} />
     </SchoolFrame>
   );
