@@ -55,15 +55,19 @@ function ownerBusinesses(count: number) {
   });
 }
 
-export function myBusinessesResponse(request: Request): Response | undefined {
-  const { pathname } = new URL(request.url);
-  if (pathname !== operation.openApiPath) return undefined;
+/** 요청 쿠키가 고른 계정의 등록 사업장이다. 결과 화면 fixture도 같은 계정의 사업장으로 장부를 깐다. */
+export function businessesFor(request: Request) {
   const owner = new RegExp(`${SESSION_COOKIE_NAME}=${OWNER_SESSION_COOKIE_PREFIX}(\\d+)`).exec(
     request.headers.get('cookie') ?? ''
   );
-  if (owner === null) return Response.json(BUSINESSES);
+  if (owner === null) return BUSINESSES;
   // 10곳은 넣을 공고(W2)의 긴 이름 10곳 표본이다. 목록 표본의 사업장 칸과 같은 id라야 값 칸이 이름과 맞는다.
-  if (owner[1] === '10')
-    return Response.json(myBusinessesV1ResponseSchema.parse({ businesses: WORK_BUSINESSES }));
-  return Response.json(ownerBusinesses(Number(owner[1])));
+  if (owner[1] === '10') return myBusinessesV1ResponseSchema.parse({ businesses: WORK_BUSINESSES });
+  return ownerBusinesses(Number(owner[1]));
+}
+
+export function myBusinessesResponse(request: Request): Response | undefined {
+  const { pathname } = new URL(request.url);
+  if (pathname !== operation.openApiPath) return undefined;
+  return Response.json(businessesFor(request));
 }

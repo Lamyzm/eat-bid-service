@@ -43,5 +43,5 @@ def test_web_readiness_probe는_실제_Next_page_라우트를_가리킨다() -> 
     container = _deployment_container("web")
     probe_path = container["readinessProbe"]["httpGet"]["path"]
     routes = _static_web_routes()
-    assert "/today" in routes, routes
+    assert "/results" in routes, routes
     assert probe_path in routes, (probe_path, sorted(routes))

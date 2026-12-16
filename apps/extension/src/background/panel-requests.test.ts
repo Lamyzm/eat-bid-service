@@ -113,12 +113,26 @@ describe('Server 전송', () => {
     await client.session();
     await client.readiness();
     expect(seen.map(({ url }) => url)).toEqual([
-      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value',
+      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context',
       'https://eatbid.net/api/v1/me/businesses?include=supplier-label',
       'https://eatbid.net/api/v1/session',
       'https://eatbid.net/api/v1/me/readiness',
     ]);
     expect(seen[0]?.init).toMatchObject({ method: 'GET', credentials: 'include', cache: 'no-store' });
+  });
+
+  test('공고명을 모르는 옛 server가 400을 내면 값 칸만 다시 물어 값을 잃지 않는다(#982)', async () => {
+    const seen: string[] = [];
+    const client = createServerClient(SITE, async (url) => {
+      seen.push(url);
+      const old = url.includes('auction-context');
+      return new Response(JSON.stringify(old ? { status: 400 } : { state: 'auction-not-found' }), { status: old ? 400 : 200 });
+    }, '0.1.0');
+    expect(await client.bidValue('41', 'E261204-702470-0')).toEqual({ status: 200, body: { state: 'auction-not-found' } });
+    expect(seen).toEqual([
+      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context',
+      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value',
+    ]);
   });
 
   test('eaT 관측은 계약 경로로 JSON 본문을 실어 POST하고 사이트 쿠키를 싣는다', async () => {
@@ -152,5 +166,18 @@ describe('Server 전송', () => {
     await fake.send({ type: 'eatbid:compatibility' }, `${EXTENSION}sidepanel.html`);
     await fake.send({ type: 'eatbid:compatibility' }, 'https://ns.eat.co.kr/ep/detail');
     expect(fake.calls).toEqual(['compatibility']);
+  });
+
+  test('공고 상세·넣을 공고 목록은 우리 숫자 id로만 새 탭에 연다(#982)', async () => {
+    const fake = fakeHost();
+    const from = `${EXTENSION}sidepanel.html`;
+    await fake.send({ type: 'eatbid:open-work', page: 'auction', auctionId: '2797346' }, from);
+    await fake.send({ type: 'eatbid:open-work', page: 'work' }, from);
+    // 공고번호 글자나 다른 경로는 받지 않는다.
+    await fake.send({ type: 'eatbid:open-work', page: 'auction', auctionId: 'E261204-702470-0' }, from);
+    await fake.send({ type: 'eatbid:open-work', page: 'auction', auctionId: '../admin' }, from);
+    // eaT 화면 쪽에서 온 요청은 받지 않는다.
+    await fake.send({ type: 'eatbid:open-work', page: 'work' }, 'https://ns.eat.co.kr/ep/detail');
+    expect(fake.opened).toEqual([`${SITE}/auctions/2797346`, `${SITE}/work`]);
   });
 });

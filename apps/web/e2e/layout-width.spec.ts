@@ -11,17 +11,19 @@ import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/ses
 
 test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
 
-// 업무 셸(위 머리) 아래 화면을 꼴마다 넣는다. narrow는 약관·방침, flow는 결과·넣을 공고(줄기)·성적·심화 분석(잠시)·학교 상세,
-// panels는 공고 상세다. 꼴은 화면이 고른 값을 읽어 판정하므로 화면이 꼴을 옮겨도 이 목록은 그대로 둔다.
+// 업무 셸(위 머리) 아래 화면을 꼴마다 넣는다. narrow는 약관·방침, flow는 결과·넣을 공고(줄기)·성적·심화 분석(잠시),
+// panels는 학교 상세·공고 상세다. 꼴은 화면이 고른 값을 읽어 판정하므로 화면이 꼴을 옮겨도 이 목록은 그대로 둔다.
 // 운영 화면은 왼쪽 메뉴가 있는 다른 셸이라 제목 x를 같은 줄로 대지 않는다.
 const ROUTES = [
   '/terms',
   '/privacy',
-  '/today',
+  '/results',
+  '/results/others',
   '/work',
   '/review',
   `/organizations/${FIXTURE_SCHOOL_ID}`,
-  '/floor',
+  '/analysis',
+  '/analysis/national',
   '/auctions/9007199254740993',
   '/auctions/9105',
   '/auctions/9201'
@@ -184,14 +186,14 @@ test('넓은 창에서 꽉 채움 화면에서 가운데 화면으로 메뉴를 
     page
       .locator('[data-slot="workspace-header-inner"]')
       .evaluate((element) => Math.round(element.getBoundingClientRect().left));
-  await page.goto('/today');
+  await page.goto('/results');
   await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
   const centered = await headerLeft();
   await page.goto('/auctions/9105');
   await expect(page.locator('#main-content [data-page-frame="panels"] h1')).toBeVisible();
   expect(await headerLeft(), '꽉 채움 화면의 머리').toBe(0);
   await page.getByRole('link', { name: '결과', exact: true }).click();
-  await expect(page).toHaveURL(/\/today/);
+  await expect(page).toHaveURL(/\/results/);
   await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
   await expect.poll(headerLeft, { message: '돌아온 가운데 화면의 머리' }).toBe(centered);
 });

@@ -1,62 +1,263 @@
 /**
- * @module 책임: 결과 화면(#310)이 PC 폭에서 성적 띠·기간 막대·사업장 칸·공고 표를 문서를 밀지 않고 그리는지, 개찰 없는 날과 값이
- * 없는 까닭을 그 칸에서 말하는지, 사업장 칸을 누르면 공고 줄 수가 그 칸의 수와 같은지 검사한다. 장부는 fixture 서버가 응답 시각의
- * 오늘에서 거꾸로 깐 합성 표본이다.
+ * @module 책임: 결과 화면(R2 #925, `/results` 두 탭)을 사업장 1·3·10곳 계정으로 띄워 네 폭(1366·1920·3840·400)에서 콘솔 오류·초록·답
+ * 숫자 하나·가로 넘침을 보고, 오늘 띠·결과 칩·탭·다음 쪽·즉시 반영(들어옴·멈춤·늦음)·옛 주소 redirect·상세에서 돌아올 때 조건 유지를 검사한다.
+ *
+ * 첫 읽기는 RSC가 fixture 서버에서 받고 수집 표지·바뀐 줄은 브라우저가 30초마다 읽는다. 표본의 "지금"은 2026-12-14 11:20이라 수집 표지도
+ * 그 시각으로 바꿔 둔다. 들어옴은 브라우저 요청을 `page.route`로 바꿔 build를 올리고 시계를 30초 앞당겨 다음 읽기를 부른다.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { intakeV1Operations } from '@eatbid/contracts/api/v1/intake';
+import { myAuctionLedgerV1Operations } from '@eatbid/contracts/api/v1/me';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import {
+  RESULTS_BUILD_ID,
+  RESULTS_NOW,
+  kst
+} from '../src/app/(workspace)/results/__fixtures__/my-results';
+import {
+  collectConsoleErrors,
+  expectNoComputedGreen,
+  expectOneAnswerNumber
+} from './support/screen-checks';
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
 
-const KST_OFFSET_MILLISECONDS = 9 * 3_600_000;
+const SHOTS = 'test-results/result-screen';
+const NEXT_BUILD = String(Number(RESULTS_BUILD_ID) + 1);
+const ARRIVED_AT = kst('2026-12-14', '11:31');
 
-function kstDayBefore(daysAgo: number): string {
-  return new Date(Date.now() + KST_OFFSET_MILLISECONDS - daysAgo * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
-}
+const ten = signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}10`);
+const three = signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}3`);
 
-async function documentOverflow(page: Page): Promise<number> {
-  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-}
+const list = (page: Page) =>
+  page.locator('#main-content').getByRole('table', { name: /개찰 결과/ });
 
-test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
+type Lane = 'fresh' | 'late';
 
-for (const width of [1366, 1920]) {
-  test(`${width}폭에서 성적 띠와 사업장 칸·공고 표를 그리고 문서를 옆으로 밀지 않는다`, async ({
-    page
-  }) => {
-    await page.setViewportSize({ width, height: 768 });
-    await page.goto(`/today?unit=day&day=${kstDayBefore(1)}`);
-    await expect(page.getByRole('heading', { name: '결과', level: 1 })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '최근 3개월 성적' })).toBeVisible();
-    await expect(page.locator('[data-slot="score-verdict"]')).toHaveCount(2);
-    await expect(page.locator('[data-slot="result-row"]')).toHaveCount(3);
-    await expect(page.getByRole('cell', { name: '이용권 없음' }).first()).toBeVisible();
-    await expect(page.getByRole('cell', { name: '계산 전' }).first()).toBeVisible();
-    await expect(page.getByRole('cell', { name: '안 넣음' }).first()).toBeVisible();
-    expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+/** 수집 표지를 표본의 지금과 회차 요약 build에 맞춘다. `late`면 결과 갈래가 늦음이다. */
+async function stageIntake(
+  page: Page,
+  options: { readonly lane?: Lane; readonly build?: string } = {}
+) {
+  await page.unroute(`**${intakeV1Operations.getIntakeStatus.openApiPath}`);
+  await page.route(`**${intakeV1Operations.getIntakeStatus.openApiPath}`, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const late = options.lane === 'late';
+    await route.fulfill({
+      response,
+      json: {
+        ...body,
+        results: late
+          ? { state: 'late', lastPublishedAt: kst('2026-12-14', '09:48'), runningSince: null }
+          : { state: 'fresh', lastPublishedAt: kst('2026-12-14', '11:18'), runningSince: null },
+        visible: { ...body.visible, roundSummaryBuildId: options.build ?? RESULTS_BUILD_ID },
+        asOf: options.build === undefined ? RESULTS_NOW : ARRIVED_AT
+      }
+    });
   });
 }
 
-test('개찰이 없는 날은 표 자리에서 없다고 말하고 사업장 칸은 0이다', async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/today?unit=day');
-  await expect(page.getByText('이날 개찰한 공고가 없어요.')).toBeVisible();
-  await expect(page.locator('[data-slot="result-row"]')).toHaveCount(0);
-  await expect(page.locator('[data-slot="summary-won"]').first()).toHaveText('0건');
+test.beforeEach(async ({ page }) => {
+  // 셸의 provider 세션 hook이 `/api/auth/get-session`을 읽는다. fixture 서버는 provider 경로를 재현하지 않아 null로 답한다.
+  await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: null }));
+  await stageIntake(page);
 });
 
-test('사업장 칸을 누르면 그 상태의 공고만 남고 전체 보기로 돌아온다', async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto(`/today?unit=day&day=${kstDayBefore(1)}`);
-  const chip = page.getByRole('link', { name: '오뚜기축산 내 값 하한미달 1건' });
-  await chip.click();
-  await expect(page).toHaveURL(/state=below/);
-  await expect(page.getByRole('link', { name: /하한미달 1건/ }).first()).toHaveAttribute(
-    'aria-current',
-    'true'
-  );
-  await expect(page.locator('[data-slot="result-row"]')).toHaveCount(1);
-  await page.getByRole('link', { name: '전체 보기' }).click();
-  await expect(page.locator('[data-slot="result-row"]')).toHaveCount(3);
+async function openResults(page: Page, width: number, path = '/results') {
+  await page.setViewportSize({ width, height: width === 400 ? 860 : 900 });
+  await page.goto(path);
+  await expect(page.locator('[data-slot="today-band"]')).toBeVisible();
+}
+
+/** 표지 읽기 주기(30초)를 시계로 앞당겨 `expected`가 보일 때까지 다음 읽기를 부른다. */
+async function pollUntil(page: Page, expected: Locator) {
+  await expect(async () => {
+    await page.clock.fastForward('00:31');
+    await expect(expected).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+}
+
+for (const width of [1366, 1920, 2560, 3840, 400] as const) {
+  test.describe(`${width}폭`, () => {
+    test.use({ storageState: ten });
+    test(`${width}폭에서 콘솔 오류·초록 없이 답 숫자 하나로 서고 문서가 옆으로 넘치지 않는다`, async ({
+      page
+    }) => {
+      const console = collectConsoleErrors(page);
+      await openResults(page, width);
+      await expect(list(page).getByRole('row').nth(2)).toBeVisible();
+      await expectOneAnswerNumber(page);
+      await expectNoComputedGreen(page);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+      ).toBeLessThanOrEqual(0);
+      await page.screenshot({ path: `${SHOTS}/mine-10-${width}.png` });
+      console.expectNone();
+    });
+  });
+}
+
+test.describe('사업장 10곳', () => {
+  test.use({ storageState: ten });
+
+  test('오늘 띠는 오늘 공고의 결과·명단 대기·개찰 전을 세고, 목록은 개찰 전 줄을 오늘 머리에 접는다', async ({
+    page
+  }) => {
+    await openResults(page, 1366);
+    const band = page.locator('[data-slot="today-band"]');
+    await expect(band.getByRole('heading', { name: '오늘 개찰 10건' })).toBeVisible();
+    await expect(band.locator('li', { hasText: '명단 대기 2 · 개찰 전 3' })).toBeVisible();
+    await expect(list(page).getByText(/개찰 전 3건 · 다음 개찰은 13:00/)).toBeVisible();
+  });
+
+  test('결과 칩을 누르면 그 결과의 줄만 남고 주소에 남는다', async ({ page }) => {
+    await openResults(page, 1366);
+    await page.getByRole('radio', { name: /하한미달/ }).click();
+    await expect(page).toHaveURL(/result=below-floor/);
+    const rows = list(page).locator('[data-slot="ledger-row"]');
+    await expect(rows.first()).toBeVisible();
+    await expect(rows.filter({ hasNotText: '하한미달' })).toHaveCount(0);
+  });
+
+  test('공고 상세로 갔다가 뒤로 오면 고른 결과 칩과 목록이 그대로다', async ({ page }) => {
+    await openResults(page, 1366, '/results?result=below-floor');
+    await list(page).locator('[data-slot="ledger-row"]').first().getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/auctions\//);
+    await page.goBack();
+    await expect(page).toHaveURL(/result=below-floor/);
+    await expect(page.getByRole('radio', { name: /하한미달/ })).toBeChecked();
+  });
+
+  test('다음 쪽을 펼치면 100줄 뒤 줄이 이어진다', async ({ page }) => {
+    await openResults(page, 1366, '/results?m=2026-11');
+    const rows = list(page).locator('[data-slot="ledger-row"]');
+    await expect(rows).toHaveCount(100);
+    await page.getByRole('button', { name: '더 보기' }).click();
+    await expect(async () => expect(await rows.count()).toBeGreaterThan(100)).toPass();
+  });
+
+  test('내 지역 다른 공고 탭은 최근 30일 낙찰 총수와 낙찰 업체 실명을 보이고 30줄씩 더 펼친다', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/results');
+    await page.getByRole('link', { name: '내 지역 다른 공고' }).click();
+    await expect(page).toHaveURL(/\/results\/others/);
+    await expect(page.getByText('최근 30일 낙찰')).toBeVisible();
+    const table = page.getByRole('table', { name: '내 지역 다른 공고 낙찰' });
+    await expect(table.locator('[data-slot="award-row"]')).toHaveCount(30);
+    await expect(table.getByText('가온축산(주)').first()).toBeVisible();
+    await page.getByRole('button', { name: '더 보기' }).click();
+    await expect(table.locator('[data-slot="award-row"]')).toHaveCount(60);
+    await expectOneAnswerNumber(page);
+    await page.screenshot({ path: `${SHOTS}/others-10-1366.png` });
+  });
+
+  test('결과 갈래가 늦으면 수집 머리가 늦음을 말한다', async ({ page }) => {
+    await stageIntake(page, { lane: 'late' });
+    await openResults(page, 1366);
+    await expect(
+      page.locator('[data-slot="intake-header"]').getByText(/마지막 수집 1시간/)
+    ).toBeVisible();
+  });
+
+  test('명단 대기 줄에 결과가 들어오면 그 줄을 바꿔 끼우고 들어옴 표지를 붙이며, 멈춤이면 기다린다', async ({
+    page
+  }) => {
+    await page.clock.install({ time: new Date(RESULTS_NOW) });
+    const firstIntake = page.waitForResponse((response) =>
+      response.url().includes(intakeV1Operations.getIntakeStatus.openApiPath)
+    );
+    await openResults(page, 1366);
+    await firstIntake;
+    await page.getByRole('button', { name: '자동 반영 멈춤' }).click();
+    await stageIntake(page, { build: NEXT_BUILD });
+    await page.route(
+      `**${myAuctionLedgerV1Operations.listMyAuctionLedgerArrivals.openApiPath}?*`,
+      (route) =>
+        route.fulfill({
+          json: {
+            kind: 'rows',
+            ids: [{ auctionId: '900005', businessId: '106', arrivedAt: ARRIVED_AT }],
+            throughBuildId: NEXT_BUILD,
+            asOf: ARRIVED_AT
+          }
+        })
+    );
+    await page.route(
+      `**${myAuctionLedgerV1Operations.getMyAuctionLedger.openApiPath}?*ids=*`,
+      async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        await route.fulfill({
+          response,
+          json: {
+            ...body,
+            rows: body.rows.map((row: Record<string, unknown>) => ({
+              ...row,
+              result: 'above-floor',
+              outcome: {
+                state: 'awarded',
+                winning: {
+                  rate: { value: '89.4000', unit: 'percentage-points' },
+                  amount: { amount: '1000000.00', currency: 'KRW' }
+                }
+              },
+              own: {
+                value: {
+                  rate: { value: '89.6000', unit: 'percentage-points' },
+                  amount: { amount: '1000000.00', currency: 'KRW' }
+                },
+                belowFloor: false,
+                won: false
+              }
+            }))
+          }
+        });
+      }
+    );
+    const waiting = page.getByRole('button', { name: /새 결과 1건 · 맨 위로/ });
+    await pollUntil(page, waiting);
+    await page.screenshot({ path: `${SHOTS}/mine-paused-1366.png` });
+    await waiting.click();
+    await expect(list(page).getByText('방금 들어옴').first()).toBeVisible();
+    await expect(list(page).getByText('낙찰가보다 0.200%p 높아요').first()).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/mine-arrived-1366.png` });
+  });
+});
+
+test.describe('사업장 3곳', () => {
+  test.use({ storageState: three });
+  test('사업장 고르기로 한 곳을 고르면 그 사업장 줄만 남는다', async ({ page }) => {
+    await openResults(page, 1366);
+    await page.getByRole('button', { name: '사업장 3곳' }).click();
+    await page.getByRole('radio', { name: '한빛정육' }).click();
+    await expect(page).toHaveURL(/biz=22/);
+    const rows = list(page).locator('[data-slot="ledger-row"]');
+    await expect(rows.first()).toBeVisible();
+    await expect(rows.filter({ hasNotText: '한빛정육' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.screenshot({ path: `${SHOTS}/mine-3-1366.png` });
+    await page.setViewportSize({ width: 2560, height: 900 });
+    await expect(page.locator('[data-slot="today-band"]')).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/mine-3-2560.png` });
+  });
+});
+
+test.describe('사업장 1곳', () => {
+  test('사업장이 하나면 사업장 칸과 고르기 없이 서고 줄은 공고 하나에 하나다', async ({ page }) => {
+    for (const width of [1366, 2560, 400] as const) {
+      await openResults(page, width);
+      await expect(page.getByRole('columnheader', { name: '사업장' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /사업장 \d+곳/ })).toHaveCount(0);
+      await expectOneAnswerNumber(page);
+      await page.screenshot({ path: `${SHOTS}/mine-1-${width}.png` });
+    }
+  });
+});
+
+test('옛 주소 /today는 결과로 영구 이동한다', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/today');
+  await expect(page).toHaveURL(/\/results$/);
 });

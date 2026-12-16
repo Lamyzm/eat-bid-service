@@ -28,21 +28,10 @@ type Pending = {
   readonly why: string;
 };
 const PENDING: Readonly<Record<string, Pending>> = {
-  '/today': {
-    margins: PENDING_MARGINS_UNTIL,
-    overflowBelow: 1024,
-    why: '사업장이 열로 늘어나는 옛 결과 표다. 줄기는 R2 결과 화면 #925, 휴대폰 넘침은 #416이 갚는다'
-  },
   '/review': {
     margins: PENDING_MARGINS_UNTIL,
     overflowBelow: 1024,
     why: '사업장별 성적 표 하나뿐이다. 달 추이 줄기는 #976, 휴대폰 넘침은 #416이 갚는다'
-  },
-  '/floor': {
-    margins: PENDING_MARGINS_UNTIL,
-    overflowBelow: 1024,
-    gaps: true,
-    why: '판 꼴로 옮길 심화 분석의 잠시 모습이다. 칸 넷 업체 표가 1360 판을 혼자 채워 빈다 — #928(A3)이 레일 + 상세 두 덩이로 갚는다'
   },
   '/admin': {
     margins: Number.NEGATIVE_INFINITY,
@@ -62,10 +51,13 @@ const GAPS_FROM = 1024;
 
 const ROUTES = [
   '/work',
-  '/today',
+  '/results',
+  '/results/others',
   '/review',
-  '/floor',
+  '/analysis',
+  '/analysis/national',
   '/auctions/9105',
+  '/organizations/42',
   '/admin',
   '/terms'
 ] as const;

@@ -7,7 +7,7 @@ import type { PrivateWorkspaceScope } from '@/api/account';
 import { PostScreen } from '../_post/components/post-screen';
 import { PreScreen } from '../_pre/components/pre-screen';
 import type { AuctionScreenView } from '../load-auction';
-import { AuctionFrame, RESULTS_BACK, WORK_BACK } from './auction-frame';
+import { AuctionFrame } from './auction-frame';
 import { AuctionHeading } from './auction-heading';
 import { SameDayNotices } from './same-day-notices';
 
@@ -20,10 +20,7 @@ export function AuctionScreen({
 }) {
   const sameDay = <SameDayNotices lines={view.sameDay} />;
   return (
-    <AuctionFrame
-      back={view.kind === 'before-open' ? WORK_BACK : RESULTS_BACK}
-      heading={<AuctionHeading view={view.heading} />}
-    >
+    <AuctionFrame heading={<AuctionHeading view={view.heading} />}>
       {view.kind === 'before-open' ? (
         <PreScreen past={view.past} winners={view.winners} rail={view.rail} sameDay={sameDay} />
       ) : (

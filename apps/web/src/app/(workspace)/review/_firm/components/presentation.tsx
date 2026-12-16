@@ -15,7 +15,7 @@ interface Presenting {
 
 const PresentingContext = createContext<Presenting | null>(null);
 
-/** 인쇄 동안만 접힌 표·도움말을 펼친다. 종이에서는 누를 수 없어 접힌 내용이 사라진다. */
+/** 인쇄 동안만 접힌 표를 펼친다. 종이에서는 누를 수 없어 접힌 내용이 사라진다. */
 function openDetailsWhilePrinting(scope: HTMLElement | null): () => void {
   const opened: HTMLDetailsElement[] = [];
   const before = () => {

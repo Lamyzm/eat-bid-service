@@ -109,8 +109,8 @@ test.describe('로그인 계정의 사업자 설정', () => {
     // 2026-09-10 사용자 결정 이후 공개 화면은 없다(ADR 0032 §12) — 오늘 화면도 로그인으로 보낸다.
     // 로그인한 사용자가 실제 Nest 위에서 공고 상세를 보는 검사는 옛 상세와 함께 지운 own-bid.spec.ts가
     // 맡았다(EAT-165). 새 상세 위의 같은 검사는 내 투찰 기록을 다시 붙이는 EAT-283이 되살린다.
-    await page.goto('/today');
-    await expect(page).toHaveURL(`${WEB_ORIGIN}/login?next=%2Ftoday`);
+    await page.goto('/results');
+    await expect(page).toHaveURL(`${WEB_ORIGIN}/login?next=%2Fresults`);
     await guest.close();
   });
 
@@ -270,10 +270,10 @@ test.describe('로그인 계정의 사업자 설정', () => {
   });
 
   test('계정 메뉴의 사업장 진입은 canonical 설정 하나로 모인다', async () => {
-    await firstPage.goto('/today');
+    await firstPage.goto('/results');
     await firstPage.getByRole('button', { name: '계정 메뉴' }).click();
     await firstPage.getByRole('menuitem', { name: '사업장' }).click();
     // 보던 화면으로 돌아갈 길을 함께 싣는다. 받는 쪽이 같은 앱 경로인지 다시 판정한다.
-    await expect(firstPage).toHaveURL(`${WEB_ORIGIN}/setup?next=%2Ftoday`);
+    await expect(firstPage).toHaveURL(`${WEB_ORIGIN}/setup?next=%2Fresults`);
   });
 });
