@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-11
+- Superseded-in-part-by: [0124](0124-value-model-month-selection-rule.md) — 결정 1의 값 차례(K2 → B0 → 전국 규칙)를 "이번 달 선정 모델 → 그 업체 B0 → 전국 규칙"으로 바꾼다(2026-12-17, #1004).
 - Supersedes:
   - [ADR 0089](0089-account-pass-gates-values.md) 결정 4 — "학습 맞춤은 계정의 한 업체, 나머지 사업장은 그 업체를 뺀 집 안 조율 값"과
     "학습 지정 표가 값 모양을 정한다". 지정 표는 남기되 값 판정·장부·계산 대상에 쓰지 않는다(결정 4).

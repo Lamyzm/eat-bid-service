@@ -22,14 +22,21 @@ export class DecideFirmValueModels {
     private readonly segment: DecideSegmentPick,
   ) {}
 
+  /**
+   * 선정은 늘 정한다 — 고객 값 한 칸이 선정 모델을 먼저 쓰기 때문이다(ADR 0124 결정 4). V6는 선정이 V6이거나 모델 목록 전체를 그릴 때만
+   * 계산한다. V6 계산은 업체 지난 공고와 시장 집계를 읽어 선정만 필요한 요청에는 무겁다.
+   */
   async decide(input: {
     readonly supplierPartyId: bigint;
     readonly auctionAttemptIds: readonly bigint[];
+    readonly allModels: boolean;
   }): Promise<FirmValueModels | null> {
-    const [selection, segment] = await Promise.all([
-      Effect.runPromise(this.selection.decide(input.supplierPartyId)).catch(() => null),
-      this.segment.decide(input).catch(() => null),
-    ]);
-    return selection === null ? null : { selection, segment };
+    const selection = await Effect.runPromise(this.selection.decide(input.supplierPartyId)).catch(() => null);
+    if (selection === null) return null;
+    const needsSegment = input.allModels || selection.selection.modelId === "v6";
+    const segment = needsSegment
+      ? await this.segment.decide({ supplierPartyId: input.supplierPartyId, auctionAttemptIds: input.auctionAttemptIds }).catch(() => null)
+      : null;
+    return { selection, segment };
   }
 }

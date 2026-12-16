@@ -51,8 +51,8 @@ export type LearnedPickDecision =
     /** 그 업체 혼자의 이번 달 맞춤(B0)이다. 물러설 때 이 한 장을 낸다. */
     readonly fallback: MarketPickDecision;
     /**
-     * 이번 달 선정과 V6 값이다(ADR 0124). 값 모델 목록을 요청한 화면(`include=value-models`)에서만 만들고, 그 밖에는 `undefined`다.
-     * 만들려 했는데 읽지 못했으면 null이다.
+     * 이번 달 선정과 V6 값이다(ADR 0124). 선정은 늘 있고(고객 값 한 칸이 선정 모델을 먼저 쓴다), V6 값은 선정이 V6이거나 모델 목록을
+     * 요청한 화면(`include=value-models`)에서만 있다. 값 모델 재료를 주입받지 않은 결정(시험 등)은 `undefined`, 읽지 못했으면 null이다.
      */
     readonly models?: FirmValueModels | null;
   };
@@ -84,7 +84,7 @@ interface LearnedPickInput {
   readonly scope: LearnedPickScope;
   readonly month: KstMonth;
   readonly auctionAttemptIds: readonly bigint[];
-  /** 값 모델 목록 재료(선정·V6)도 만든다. V6 시장 집계를 읽으므로 요청한 화면만 켠다. */
+  /** 모델 목록 전체(모든 모델의 이 공고 값)를 그린다. V6 시장 집계를 읽으므로 요청한 화면만 켠다. 선정은 이와 상관없이 늘 정한다. */
   readonly withModels?: boolean;
 }
 
@@ -147,11 +147,12 @@ export class DecideLearnedPick {
   }
 
   private async decideFor(input: Omit<LearnedPickInput, "scope">, supplierPartyId: bigint): Promise<LearnedPickDecision> {
-    const wantsModels = input.withModels === true && this.decideModels !== null;
     const [values, fallback, models] = await Promise.all([
       this.reader.read({ supplierPartyId, auctionAttemptIds: input.auctionAttemptIds }).catch(() => null),
       this.decideMarketPick.decide({ supplierPartyId, month: input.month }),
-      wantsModels ? this.decideModels!.decide({ supplierPartyId, auctionAttemptIds: input.auctionAttemptIds }) : Promise.resolve(undefined),
+      this.decideModels === null
+        ? Promise.resolve(undefined)
+        : this.decideModels.decide({ supplierPartyId, auctionAttemptIds: input.auctionAttemptIds, allModels: input.withModels === true }),
     ]);
     return models === undefined
       ? { kind: "on", supplierPartyId, linked: true, values, fallback }

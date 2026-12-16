@@ -1,0 +1,1 @@
+ALTER TABLE "app"."bid_display_record" DROP CONSTRAINT "bid_display_record_method_known", ADD CONSTRAINT "bid_display_record_method_known" CHECK ("method" in ('market-pick', 'national-rule', 'morning-habit', 'learned', 'segment-pick'));

@@ -11,12 +11,17 @@
  */
 import type { BidRate, Money } from "@eatbid/domain";
 
+
 import type { AuctionAmountAccess } from "../../entitlement/application/auction-amount-access";
 import type { BidPositionNotApplicableReason, BidPositionResult } from "../domain/bid-position-rule";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import type { MarketPickPosition } from "../domain/market-position-pick";
 import { learnedDisplayEntry, ruleDisplayEntry, type BidDisplayEntry } from "./bid-display-ledger";
+import { positionBaseRelativeRate } from "../domain/bid-position-rule";
+import { SEGMENT_POSITION_PICK } from "../domain/segment-position-pick-table";
 import { learnedPickFor, type LearnedFirmCellRecord, type LearnedPickDecision } from "./decide-learned-pick";
+import { marketPickFor } from "./decide-market-pick";
+import type { SegmentPickDecision } from "./decide-segment-pick";
 
 type Position = Omit<MarketPickPosition, "order">;
 
@@ -30,6 +35,23 @@ export type BusinessValueRecord =
     readonly method: "learned" | "market-pick";
     readonly position: Position;
     readonly source: { readonly kind: "learned-firm"; readonly firm: LearnedFirmCellRecord; readonly decision: LearnedPickDecision };
+  }
+  | {
+    /** 이번 달 선정이 B0이라 K2 값을 보지 않고 그 업체 혼자의 이번 달 맞춤 한 장을 냈다(ADR 0124). */
+    readonly kind: "value";
+    readonly method: "market-pick";
+    readonly position: Position;
+    readonly source: { readonly kind: "selected-market"; readonly decision: OnDecision; readonly marketRounds: number };
+  }
+  | {
+    /**
+     * 이번 달 선정이 V6이고 이 공고에 V6 값이 있다(ADR 0124). 공개 wire의 `method`는 옛 확장 zip이 strict enum으로 읽으므로 `market-pick`
+     * (업체 자기 기록으로 고른 값)으로 나가고, 정확한 모델은 값 모델 목록 칸(`include=value-models`)이 말한다. 장부에는 `segment-pick`으로 남긴다.
+     */
+    readonly kind: "value";
+    readonly method: "segment-pick";
+    readonly position: Position;
+    readonly source: { readonly kind: "selected-segment"; readonly decision: OnDecision; readonly segment: PickedSegment };
   }
   | { readonly kind: "value"; readonly method: "national-rule"; readonly position: Position; readonly source: { readonly kind: "rule" } }
   | { readonly kind: "no-pass" }
@@ -84,6 +106,8 @@ export function businessValueFor(input: BusinessValueInput): BusinessValueRecord
       : { kind: "not-computed" };
   }
   if (floorRate === LEARNED_PICK_FLOOR_RATE && learned.kind === "on" && business.supplierPartyId === learned.supplierPartyId) {
+    const selected = selectedValueOf(learned, { auctionAttemptId: auction.auctionAttemptId, baseAmount, floorRate });
+    if (selected !== null) return selected;
     const firm = learnedPickFor(learned, { auctionAttemptId: auction.auctionAttemptId, baseAmount, floorRate })?.firm ?? null;
     if (firm !== null && firm.state !== "not-applicable") {
       return {
@@ -95,6 +119,53 @@ export function businessValueFor(input: BusinessValueInput): BusinessValueRecord
     }
   }
   return ruleValueOf(input.rule);
+}
+
+type OnDecision = Extract<LearnedPickDecision, { kind: "on" }>;
+type PickedSegment = {
+  readonly window: SegmentPickDecision["window"];
+  readonly firmRounds: number;
+  readonly multiple: string;
+};
+
+/**
+ * 이번 달 선정이 K2가 아니면 그 모델 값을 먼저 낸다(ADR 0124 결정 4). K2면 null을 돌려 지금 차례(K2 → 그 업체 B0)를 그대로 탄다.
+ * 선정 모델 값이 이 공고에 없으면(V6 기억 문턱 미달, 새 공고가 계산 전) 그 업체 B0, 그것도 없으면 null로 돌려 호출자가 전국 규칙을 낸다.
+ * 선정을 읽지 못한 결정(`models`가 null·없음)은 선정이 없다고 보고 지금 차례를 탄다 — 선정을 지어내지 않는다.
+ */
+function selectedValueOf(
+  decision: OnDecision,
+  auction: { readonly auctionAttemptId: bigint; readonly baseAmount: Money; readonly floorRate: BidRate },
+): BusinessValueRecord | null {
+  const modelId = decision.models?.selection.selection.modelId;
+  if (modelId === undefined || modelId === "k2") return null;
+  if (modelId === "v6") {
+    const segment = decision.models?.segment;
+    const picked = segment?.kind === "picked"
+      ? segment.values.find((value) => value.auctionAttemptId === auction.auctionAttemptId)
+      : undefined;
+    if (segment?.kind === "picked" && picked?.state === "picked") {
+      return {
+        kind: "value",
+        method: "segment-pick",
+        position: { amount: picked.amount, baseRelativeRate: positionBaseRelativeRate(auction.floorRate, picked.pick.multiple) },
+        source: {
+          kind: "selected-segment",
+          decision,
+          segment: { window: segment.window, firmRounds: segment.firmRounds, multiple: picked.pick.multiple },
+        },
+      };
+    }
+  }
+  const market = marketPickFor(decision.fallback, auction);
+  return market.state === "applicable"
+    ? {
+      kind: "value",
+      method: "market-pick",
+      position: { amount: market.single.amount, baseRelativeRate: market.single.baseRelativeRate },
+      source: { kind: "selected-market", decision, marketRounds: market.marketRounds },
+    }
+    : null;
 }
 
 function ruleValueOf(rule: BidPositionResult | null): BusinessValueRecord {
@@ -131,6 +202,39 @@ export function businessValueLedgerEntries(
     if (value.source.kind === "learned-firm") {
       const entry = learnedDisplayEntry(auctionAttemptId, floorRate, value.source.decision, value.source.firm);
       if (entry !== null) entries.push(entry);
+    }
+    // 이번 달 선정으로 낸 값(ADR 0124)도 그 업체 줄이다. B0는 물러선 맞춤과 같은 `market-pick` 줄, V6는 `segment-pick` 줄로 남긴다 — 복기가
+    // 보인 값의 모델을 장부 줄로 센다(ADR 0114 결정 6a).
+    if (value.source.kind === "selected-market") {
+      const { decision, marketRounds } = value.source;
+      const { method, window } = decision.fallback;
+      entries.push({
+        auctionAttemptId,
+        supplierPartyId: decision.supplierPartyId,
+        method: "market-pick",
+        methodVersion: method.version,
+        floorRate,
+        baseRelativeRates: [value.position.baseRelativeRate],
+        singleBaseRelativeRate: value.position.baseRelativeRate,
+        basisPeriod: `${window.fromMonth}~${window.throughMonth}`,
+        basisObservedThrough: null,
+        basisCount: marketRounds,
+      });
+    }
+    if (value.source.kind === "selected-segment") {
+      const { decision, segment } = value.source;
+      entries.push({
+        auctionAttemptId,
+        supplierPartyId: decision.supplierPartyId,
+        method: "segment-pick",
+        methodVersion: SEGMENT_POSITION_PICK.version,
+        floorRate,
+        baseRelativeRates: [value.position.baseRelativeRate],
+        singleBaseRelativeRate: value.position.baseRelativeRate,
+        basisPeriod: `${segment.window.fromMonth}~${segment.window.throughMonth}`,
+        basisObservedThrough: null,
+        basisCount: segment.firmRounds,
+      });
     }
   }
   // 규칙 줄은 계정 줄 하나다. 사업장 여럿이 규칙 1순위를 받아도 같은 값이라 한 번만 남긴다.
