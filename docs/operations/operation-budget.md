@@ -118,3 +118,28 @@ pnpm --dir apps/server exec bun test src/testing/read-plan.integration.test.ts -
 ```
 
 `OPERATION_VERBOSE`에 operationId 정규식을 주면 문장마다 추정 행을 찍고, `OPERATION_PLAN_DUMP`에 폴더를 주면 그 계획 JSON을 남긴다.
+
+## 7. 부하 시험 하네스
+
+지연(p95)과 오류율은 PR 검사가 보지 않는다. 부하 시험이 4절 모형대로 서버 API를 두드려 잰다. 조각은 셋이다.
+
+| 조각 | 파일 | 하는 일 |
+|---|---|---|
+| 모형 | `tools/load/mix.mjs` | 화면 섞임·화면당 operation·도착률(4절의 셈) |
+| 계획 | `apps/server/fixtures/load/load-plan.ts` | 일회용 DB에 합성 계정 N개(세션·사업장 1~10곳·이용권·관심 지역)를 심고, 계정마다 요청 경로(contracts `buildPath`)·서명된 세션 쿠키·등급 p95를 `plan.json`으로 쓴다 |
+| 부하 | `tools/load/operation-mix.k6.js` | `constant-arrival-rate`로 web 화면·확장 조회를 보내고 operation마다 p95를 등급과 맞대 `load-summary.json`을 남긴다 |
+
+운영 DB와 운영 도메인에는 붙지 않는다(두 스크립트가 주소를 보고 거부한다).
+
+**이 PC에서 하네스 확인.** `apps/server/fixtures/load/hold-synthetic-database.ts`가 읽기 계획 검사와 같은 합성 DB(1/100 자료)를 띄운다.
+그 위의 지연은 운영 크기가 아니므로 하네스가 도는지와 상대 순서만 본다. 무거운 일 잠금(`F:/eatbid-local/heavy-lock`) 아래에서 돈다.
+
+**운영 크기 판정(남은 일).** R2 매시 백업의 최신 덤프를 복원한 일회용 DB, 실제 서버 이미지, 수집 쪽 부하(history-marts 재생성과
+poll-results 재생)를 한 Argo WorkflowTemplate `eatbid-load-test`로 묶는다(ADR 0123 결정 5). 운영 클러스터에는 넣지 않으므로 dev 클러스터
+(별도 기기) 또는 이 PC의 k3d가 필요하다. 계획 단계를 돌릴 이미지(bun + fixtures)가 아직 없다.
+
+**첫 하네스 실행(2026-12-16, 이 PC, 합성 1/100 자료, 계정 200, 모형의 0.5배 = 약 85 rps, 2분).** 요청 10,177개, 실패 0. 등급 p95를 넘은
+것은 session 셋(세션 197ms·내 사업장 260ms·수집 표지 166ms, 기준 100ms)과 list 둘(조건 칩 449ms·새로 온 공고 432ms, 기준 300ms)이다.
+analysis·detail·extension은 모두 기준 안이었다(오늘 판 496ms, 공고 결과 528ms). 가벼운 조회가 넘은 것은 쿼리 자체가 아니라 화면 하나가 한꺼번에
+보내는 호출들이 서버 풀 10 연결을 무거운 조회와 나눠 기다린 몫으로 읽는다 — 같은 기계에서 DB·서버·k6가 CPU를 나눠 숫자는 운영 크기 판정이 아니다.
+운영 크기 판정에서도 같은 모양이면 풀 크기(`max: 10`)와 세션 조회(쿠키 사본 없이 매번 DB)를 먼저 본다.
