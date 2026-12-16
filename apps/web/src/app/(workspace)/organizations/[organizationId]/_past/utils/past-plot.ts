@@ -121,9 +121,11 @@ export function pastPlotModel(input: {
   readonly top: number;
   /** `gap`이면 고른 사업장이 넣은 공고만 두고 내 점과 낙찰 점을 선으로 잇는다(낙찰 점 끄기는 따르지 않는다). */
   readonly view?: 'dots' | 'gap';
+  /** 그림 높이(px)다. 크게 보기 판은 판의 남은 높이를 다 쓴다. 비우면 화면 안 높이다. */
+  readonly height?: number;
 }): PastPlotModel {
   const gapView = input.view === 'gap';
-  const height = PAST_PLOT_HEIGHT;
+  const height = input.height ?? PAST_PLOT_HEIGHT;
   const plotRight = Math.max(1, input.width - PAD.right);
   const x = linearScale([input.from, input.to], [6, plotRight - 6]);
   const floorY = height - PAD.bottom - BAND_PX;
@@ -132,7 +134,8 @@ export function pastPlotModel(input: {
   const yOf = (gap: number) => (gap < 0 ? floorY + BAND_PX / 2 : scale.toPixel(gap));
   const dots: PastDot[] = [];
   for (const row of input.rows) {
-    if (row.at < input.from || row.gapPp === null) continue;
+    // 크게 보기에서 기간을 좁히면 범위 밖 공고는 그리지 않는다.
+    if (row.at < input.from || row.at > input.to || row.gapPp === null) continue;
     const own = input.businessId === null ? undefined : row.own[input.businessId];
     if (gapView && (own?.gapPp === null || own?.gapPp === undefined)) continue;
     if (own?.gapPp !== null && own?.gapPp !== undefined) {
@@ -161,7 +164,7 @@ export function pastPlotModel(input: {
     });
   }
   // 눈금 글이 서로 겹치지 않게 달 사이 폭이 좁으면 두 달마다 하나만 남긴다.
-  const shown = input.monthTicks.filter((tick) => tick.at >= input.from);
+  const shown = input.monthTicks.filter((tick) => tick.at >= input.from && tick.at <= input.to);
   const spacing = shown.length > 1 ? plotRight / shown.length : plotRight;
   const step = spacing < 56 ? 2 : 1;
   const spread = spreadSameDay(dots);
