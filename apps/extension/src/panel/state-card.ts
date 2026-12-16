@@ -6,7 +6,7 @@ import type { Temporal } from '@eatbid/domain';
 import { CUSTOMER_STATES, customerStateCopy, type CustomerStateCopy, type HelpAnchor } from '@eatbid/state-words';
 
 import type { NoValueState, PanelView } from '../judge/panel-view';
-import { element, type Children } from './dom';
+import { element, outIcon, type Children } from './dom';
 
 /** 도움말 단추가 부탁하는 일이다. 크롬 API는 진입점이 넘긴다. */
 export type OpenHelp = (anchor: HelpAnchor) => void;
@@ -15,14 +15,15 @@ export type OpenHelp = (anchor: HelpAnchor) => void;
  * 맨 위 판의 제목 `청솔푸드 eatbid 값`이다. 값이 있든 없든 같은 자리에 같은 사업장 이름을 둬, 같은 공고를 다른 사업장으로 다시 열었을 때
  * 바뀐 것을 제목에서 바로 알게 한다(#967 §1). 이름은 e2e가 읽는 `panel-firm`이다.
  */
-export function firmTitle(document: Document, firmName: string | null): HTMLElement | null {
-  if (firmName === null) return null;
+export function firmTitle(document: Document, firmName: string | null): HTMLElement {
+  if (firmName === null) return element(document, 'h2', { className: 'ttl2' }, ['eatbid 값']);
   const name = element(document, 'span', { testId: 'panel-firm' }, [firmName]);
   return element(document, 'h2', { className: 'ttl2' }, [name, ' eatbid 값']);
 }
 
 export interface StateCardOptions {
   readonly openHelp: OpenHelp;
+  /** 판 제목의 사업장이다. null이면 사업장 없이 `eatbid 값`, 없으면(undefined) 제목을 두지 않는다. */
   readonly firmName?: string | null;
   readonly buttons?: Children;
   /** 사전의 사실 줄 대신 보일 줄이다. 확인표가 이미 가진 사실(학교·하한율)을 되풀이하지 않을 때 빈 목록을 준다. */
@@ -41,7 +42,7 @@ export function stateCard(document: Document, copy: CustomerStateCopy, options: 
   const help = CUSTOMER_STATES[copy.code].help;
   const buttons = options.buttons ?? [];
   return element(document, 'section', { className: 'panel vp' }, [
-    firmTitle(document, options.firmName ?? null),
+    options.firmName === undefined ? null : firmTitle(document, options.firmName),
     heading,
     help === undefined ? null : helpLink(document, help, options.openHelp),
     ...(options.detail ?? copy.detail).map((line) => element(document, 'p', { className: 'sub', testId: 'panel-detail' }, [line])),
@@ -51,7 +52,8 @@ export function stateCard(document: Document, copy: CustomerStateCopy, options: 
 
 /** 패널을 떠나 사이트의 공개 도움말을 여는 글 단추다. 넣기·로그인 단추와 다투지 않게 회색 글로 둔다. */
 function helpLink(document: Document, anchor: HelpAnchor, openHelp: OpenHelp): HTMLButtonElement {
-  const link = element(document, 'button', { className: 'lnk help', testId: 'panel-help' }, ['도움말']);
+  // 회색 글만으로는 누를 수 있는지 모른다(총괄 지적). 밑줄과 바깥 열기 표지로 사이트로 가는 링크임을 보인다.
+  const link = element(document, 'button', { className: 'lnk help', testId: 'panel-help' }, ['도움말', outIcon(document)]);
   link.type = 'button';
   link.addEventListener('click', () => openHelp(anchor));
   return link;

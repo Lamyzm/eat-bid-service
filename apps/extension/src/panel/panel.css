@@ -114,7 +114,7 @@ main { display: flex; flex-direction: column; gap: var(--gap); }
   .btn:not(:disabled):hover { background: var(--eb-line); }
   .btn.pri:not(:disabled):hover { background: var(--eb-brand-strong); }
 }
-.btn svg.out path, .lnk svg path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.btn svg.out path, .lnk svg path, .lnk svg.out path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
 /* 글 단추(도움말·사이트 이동·로그아웃): 13/600 회색, 누를 자리 40. */
 .lnk {
@@ -137,6 +137,8 @@ main { display: flex; flex-direction: column; gap: var(--gap); }
 @media (hover: hover) { .lnk:hover { color: var(--eb-ink-1); background: var(--eb-press); } }
 /* 제목에 붙은 도움말은 누를 자리(40)는 두되 제목과 다음 줄 사이가 벌어지지 않게 위아래를 겹친다. */
 .vp .help { margin: -4px 0 -8px -4px; }
+.help { color: var(--eb-ink-2); text-decoration: underline; text-underline-offset: 3px; }
+.help svg.out { width: 14px; height: 14px; }
 
 /* 이용권 만료 7일 안 표지는 넣기 단추 아래에 붙는다. 색만이 아니라 `N일 뒤 만료` 글로 뜻을 전한다. */
 .ending { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }

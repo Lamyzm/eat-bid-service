@@ -81,7 +81,8 @@ test('사이트에 로그인하지 않았으면 로그인 안내만 보이고 �
   const panel = await openPanelFor(browser, eat);
 
   await expect(panel.getByRole('button', { name: 'eatbid 로그인', exact: true })).toBeVisible();
-  await expect(panel.getByTestId('panel-firm')).toHaveText('청솔푸드');
+  // 로그인 전에는 어느 사업장 값인지 모르므로 제목에 사업장을 두지 않는다.
+  await expect(panel.getByTestId('panel-firm')).toHaveCount(0);
   await expect(panel.getByTestId('panel-account')).toHaveCount(0);
   await expect(panel.getByTestId('panel-percent')).toHaveCount(0);
   // 로그인 전에도 확인표 네 칸은 같은 자리에 있다. eaT에서 읽은 공고번호·기초금액만 차고 나머지는 빈칸이다.

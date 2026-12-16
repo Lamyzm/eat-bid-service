@@ -77,8 +77,10 @@ function topCard(document: Document, view: PanelView, state: PanelBody, act: Pan
     case 'update-required':
       return updateCard(document, state.progress, act);
     case 'eatbid-sign-in':
+      // 로그인 전에는 eatbid 계정의 어느 사업장 값인지 모른다. eaT에서 읽은 이름이어도 제목에 사업장을 두지 않는다(총괄 판단).
       return stateCard(document, customerStateCopy('eatbid.sign-in'), {
         ...base,
+        firmName: null,
         buttons: [button(document, [actionLabel('eatbid.sign-in')], act.signIn, 'pri grow')],
       });
     case 'eatbid-setup':

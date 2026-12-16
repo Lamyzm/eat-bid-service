@@ -57,7 +57,8 @@ function enteredGlyph(document: Document): SVGElement {
 /**
  * 넣은 뒤 eaT 칸을 다시 읽은 대조 한 줄이다(ADR 0077 조건 4). 원 단위로 1원이라도 다르면 다르게 넣음이다(ui-words). 칸을 읽지 못했으면
  * (다른 공고로 옮김, 칸을 못 찾음) 줄을 그리지 않는다 — 모르는 칸을 0원으로 보이면 사장님은 칸이 비었다고 읽는다(AGENTS 3).
- * 같게 넣었을 때 세 줄로 같은 사실을 되풀이하지 않고, 판정 말과 칸에 든 %·원을 한 줄에 둔다(#967 §9 리뷰).
+ * 같게 넣었으면 판정 말 하나만 둔다 — 칸의 %·원은 바로 위 값과 같아 되풀이일 뿐이다(총괄 판단). 다르게 넣었을 때만 eaT 칸의 %·원을
+ * 함께 보인다.
  */
 function done(document: Document, result: FillResult): HTMLElement | null {
   if (result.fieldAmount === null) return null;
@@ -66,7 +67,7 @@ function done(document: Document, result: FillResult): HTMLElement | null {
     enteredGlyph(document),
     element(document, 'span', { className: 'tag', testId: 'panel-fill-tag' }, [filled ? 'eatbid 값과 같게 넣음' : 'eatbid 값과 다르게 넣음']),
     // %와 원은 한 묶음으로 줄바꿈한다. 원만 혼자 다음 줄로 떨어지면 어느 %의 금액인지 끊겨 읽힌다.
-    element(document, 'span', { className: 'amt' }, [
+    filled ? null : element(document, 'span', { className: 'amt' }, [
       'eaT 칸',
       result.fieldRate === null ? null : element(document, 'b', { testId: 'panel-field-rate' }, [`${result.fieldRate}%`]),
       element(document, 'span', { testId: 'panel-field' }, [`${formatWon(result.fieldAmount)}원`]),
