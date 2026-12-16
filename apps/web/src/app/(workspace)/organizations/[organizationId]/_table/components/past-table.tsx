@@ -87,8 +87,9 @@ function Row({ row, picked }: { readonly row: PastRow; readonly picked: SchoolBu
           {row.winnerMine ? <Badge variant='kit'>내 사업장</Badge> : null}
         </span>
       </TableCell>
+      {/* 사업장 값 칸은 왼쪽 정렬이다 — 오른쪽 끝에 두면 넓은 표에서 낙찰 업체 칸과 사이가 벌어져 어느 줄의 값인지 흐려진다. */}
       {picked === null ? null : (
-        <TableCell className={cn(MEDIUM_ONLY, own?.below === true && 'text-danger')}>
+        <TableCell className={cn('text-left', MEDIUM_ONLY, own?.below === true && 'text-danger')}>
           {own === undefined ? '' : (own.valueText ?? '–')}
         </TableCell>
       )}
@@ -142,8 +143,11 @@ export function PastTable({
                 <TableHead className={MEDIUM_ONLY}>하한선과 차이</TableHead>
                 <TableHead className={cn('text-left', FIRM_ONLY)}>낙찰 업체</TableHead>
                 {picked === null ? null : (
-                  <TableHead className={cn('w-24 max-w-24', MEDIUM_ONLY)}>
-                    <span className='block truncate'>{picked.name}</span>
+                  <TableHead className={cn('w-24 max-w-24 text-left', MEDIUM_ONLY)}>
+                    {/* 긴 사업장 이름은 잘리므로 전체 이름을 팁으로 둔다. */}
+                    <span className='block truncate' title={picked.name}>
+                      {picked.name}
+                    </span>
                   </TableHead>
                 )}
               </TableRow>

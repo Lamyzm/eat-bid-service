@@ -73,7 +73,8 @@ export function MyRecordPanel({
       data-slot='school-record'
       className='grid min-w-0 grid-cols-1 content-start gap-3 rounded-panel bg-panel p-panel shadow-panel'
     >
-      <div className='flex items-baseline justify-between gap-3'>
+      {/* 오른쪽 열 320에서는 제목과 부제가 한 줄에 다 들지 않는다 — 넘치면 부제가 다음 줄로 내려간다. */}
+      <div className='flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5'>
         <h2 id='school-record-title' className='text-label font-bold text-ink-1'>
           이 학교에서 내 성적
         </h2>
