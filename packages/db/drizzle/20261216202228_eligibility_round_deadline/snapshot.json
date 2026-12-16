@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "c870dd15-b64c-4b9f-a018-e9c66238146a",
+  "id": "d4377cdc-67a9-4000-8c91-7d8a87f539b0",
   "prevIds": [
     "52104ea8-aea6-4a9a-ab7a-bb03329a1b2d"
   ],
@@ -8283,19 +8283,6 @@
       "table": "value_check_target"
     },
     {
-      "type": "smallint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "12",
-      "generated": null,
-      "identity": null,
-      "name": "period_months",
-      "entityType": "columns",
-      "schema": "app",
-      "table": "value_check_target"
-    },
-    {
       "type": "bigint",
       "typeSchema": null,
       "notNull": true,
@@ -11062,6 +11049,19 @@
       "table": "eligibility_round"
     },
     {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "deadline_at",
+      "entityType": "columns",
+      "schema": "mart",
+      "table": "eligibility_round"
+    },
+    {
       "type": "bigint",
       "typeSchema": null,
       "notNull": true,
@@ -13723,6 +13723,41 @@
       "method": "btree",
       "concurrently": false,
       "name": "eligibility_round_build_area_opened_idx",
+      "entityType": "indexes",
+      "schema": "mart",
+      "table": "eligibility_round"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "build_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "eligibility_area_code_value_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "deadline_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "eligibility_round_build_area_deadline_idx",
       "entityType": "indexes",
       "schema": "mart",
       "table": "eligibility_round"
@@ -19579,13 +19614,6 @@
     {
       "value": "(\"removed_at\" is null) = (\"removed_by_principal_id\" is null)",
       "name": "value_check_target_removed_complete",
-      "entityType": "checks",
-      "schema": "app",
-      "table": "value_check_target"
-    },
-    {
-      "value": "\"period_months\" in (12, 24, 36)",
-      "name": "value_check_target_period_known",
       "entityType": "checks",
       "schema": "app",
       "table": "value_check_target"

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { instantTextSchema } from "../../../../atoms/instant";
 import { bidBoardBusinessCellSchema } from "../bid-board.response";
 import { maxRegisteredBusinesses } from "../business.resource";
+import { businessValueModelsSchema } from "../value-models.response";
 
 /**
  * 칸은 넣을 공고의 사업장 값 칸(`include=business-cells`)과 같은 schema·같은 판정이다 — 두 화면이 같은 공고에 다른 값을 보이면 사장님은
@@ -21,6 +22,8 @@ export const myAuctionBidValuesV1ResponseSchema = z.discriminatedUnion("state", 
     cells: z.array(bidBoardBusinessCellSchema).max(maxRegisteredBusinesses),
     computedAt: instantTextSchema.nullable(),
     asOf: instantTextSchema,
+    // `include=value-models`로 요청할 때만 싣는다(ADR 0124). 값을 받는 사업장마다 이번 달 선정과 모델별 이 공고 값·최근 6개월 성적이다.
+    valueModels: z.array(businessValueModelsSchema).max(maxRegisteredBusinesses).optional(),
   }),
 ]).meta({ id: "MyAuctionBidValuesV1Response" });
 

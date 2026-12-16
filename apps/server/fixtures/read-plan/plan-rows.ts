@@ -18,12 +18,20 @@ type RowsNode = PlanNode & { readonly "Parent Relationship"?: string };
 /**
  * - 순차 훑기는 표 전체 행(`reltuples`)을 읽는다고 본다. 조건으로 거른 결과(`Plan Rows`)는 읽은 양이 아니다.
  * - 색인·비트맵 훑기는 예상 결과 행이 곧 읽는 행이다.
- * - Nested Loop 안쪽과 SubPlan은 바깥 예상 행 수만큼 되풀이한다. InitPlan은 한 번이다.
+ * - Nested Loop 안쪽과 SubPlan은 바깥 예상 행 수만큼 되풀이한다. InitPlan과 hashed SubPlan은 한 번이다.
  * - Materialize·Hash 아래는 한 번만 읽는다(담아 둔 것을 되풀이한다).
  * - Limit은 아래가 흘려보내는 동안 그 비율만큼만 읽게 한다. 정렬·집계처럼 끝까지 읽어야 하는 node를 만나면 비율은 1로 돌아간다.
  * - Merge Join은 한쪽이 끝나면 멈춘다. 한쪽 예상 행이 표 전체여도 다른 쪽·결과 행 중 큰 쪽까지만 읽는다고 본다(키가 고르게
  *   섞였다는 가정이며, 치우친 키에서는 덜 센다).
  */
+/** 부모 식에 `hashed SubPlan N`으로 적힌 부분계획은 해시 집합을 한 번 만들고 행마다 그 집합을 본다. */
+function isHashed(parent: RowsNode, child: PlanNode): boolean {
+  const name = (child as RowsNode & { readonly "Subplan Name"?: string })["Subplan Name"];
+  if (name === undefined) return false;
+  const { Plans: _children, ...own } = parent;
+  return new RegExp(`hashed ${name}\\b`).test(JSON.stringify(own));
+}
+
 function visit(node: RowsNode, loops: number, fraction: number, relationRows: ReadonlyMap<string, number>): number {
   const type = node["Node Type"];
   let own = 0;
@@ -42,7 +50,7 @@ function visit(node: RowsNode, loops: number, fraction: number, relationRows: Re
     let childFraction = blocking.has(type) ? 1 : fraction;
     if (type === "Materialize" || type === "Hash") childLoops = 1;
     else if (type === "Nested Loop" && relationship === "Inner") childLoops = loops * Math.max(1, outer?.["Plan Rows"] ?? 1);
-    else if (relationship === "SubPlan") childLoops = loops * Math.max(1, node["Plan Rows"]);
+    else if (relationship === "SubPlan" && !isHashed(node, child)) childLoops = loops * Math.max(1, node["Plan Rows"]);
     if (relationship === "InitPlan") {
       childLoops = 1;
       childFraction = 1;

@@ -2,7 +2,7 @@
 import type { BusinessValueModelsWire } from "@eatbid/contracts";
 
 import { bigintText, instantText } from "../../../../platform/http/wire";
-import type { BusinessValueModelsRecord } from "../../application/get-my-bid-board";
+import type { BusinessValueModelsRecord } from "../../application/value-models-cell";
 import { learnedPositionWire } from "./learned-pick.presenter";
 
 export function businessValueModelsWire(entry: BusinessValueModelsRecord): BusinessValueModelsWire {

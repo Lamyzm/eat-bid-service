@@ -43,6 +43,9 @@ from eatbid.source.eat.code_schemes import ELIGIBILITY_AREA
 # 품목은 최신 개정본의 품목 원자 연결(`role = 'item'`)이 정확히 하나일 때만 싣는다. 둘 이상인 라벨(`쇠고기, 돼지고기`)을
 # 한 원자로 고르면 없는 사실을 만들고, 연결이 없는 회차(품목 코드가 생기기 전 마감분)는 품목 미상이다.
 #
+# 마감 시각은 최신 개정본 값을 그대로 싣는다. 참가 가능 지역 미리보기가 지난 창의 하루별 마감 공고 수를 core 대신 이 줄에서
+# 센다(#1014, ADR 0125). 그 수는 지역 줄을 공고 단위로 다시 묶어 세므로(공고가 여러 지역에 걸림) 여기서 미리 합치지 않는다.
+#
 # 개찰이 공고보다 상한을 넘어 뒤인 회차는 회차 요약에서 격리하는 것과 같은 판정으로 뺀다. 이 표에는 격리 사유 열이
 # 없어 줄을 남기면 화면이 그 회차를 관측된 사실로 센다(EAT-199).
 ELIGIBILITY_ROUND_FILL_SQL = f"""
@@ -50,7 +53,7 @@ insert into mart.eligibility_round (
   build_id, auction_attempt_id, eligibility_area_code_value_id, opened_at, organization_id,
   award_method_code_value_id, floor_rate, item_class_code_value_id, base_amount, currency,
   participant_count, bid_count, below_floor_bid_count, result, winner_supplier_party_id,
-  awarded_bid_rate, above_floor_pp, joint_area, whole_sido
+  awarded_bid_rate, above_floor_pp, joint_area, whole_sido, deadline_at
 )
 with latest as (
   select distinct on (revision.auction_attempt_id)
@@ -58,6 +61,7 @@ with latest as (
          revision.auction_attempt_id,
          revision.announced_at,
          revision.opened_at,
+         revision.deadline_at,
          revision.floor_rate,
          revision.base_amount,
          revision.planned_amount,
@@ -176,7 +180,8 @@ select
          - round(in_period.floor_rate * in_period.planned_amount / in_period.base_amount, 4)
   end,
   area.area_count > 1,
-  area.whole_sido
+  area.whole_sido,
+  in_period.deadline_at
 from in_period
 join area on area.auction_revision_id = in_period.auction_revision_id
 join core.auction_organization as purchaser

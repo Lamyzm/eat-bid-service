@@ -834,7 +834,7 @@ revision을 재사용한다. 현행 뷰가 검증된 최신 revision을 선택�
 
 | 표 | grain | 담는 것 |
 |---|---|---|
-| `mart.eligibility_round` | `(build_id, auction_attempt_id, eligibility_area_code_value_id)` — 한 회차가 여러 지역에 열리면 지역마다 한 줄 | 개찰 시각, 기관, 낙찰 방식, 하한율, 품목 원자, 기초금액(통화), 참여 업체 수·투찰 수·하한미달 투찰 수, 결과 갈래(`awarded`·`not-awarded`·`roster-pending`·`unknown`), 낙찰 업체, 낙찰 값(기초금액 대비 투찰률)과 하한선과의 차이(%p), 함께 연 공고·시도 전체 제한 여부 |
+| `mart.eligibility_round` | `(build_id, auction_attempt_id, eligibility_area_code_value_id)` — 한 회차가 여러 지역에 열리면 지역마다 한 줄 | 개찰 시각, 기관, 낙찰 방식, 하한율, 품목 원자, 기초금액(통화), 참여 업체 수·투찰 수·하한미달 투찰 수, 결과 갈래(`awarded`·`not-awarded`·`roster-pending`·`unknown`), 낙찰 업체, 낙찰 값(기초금액 대비 투찰률)과 하한선과의 차이(%p), 함께 연 공고·시도 전체 제한 여부, 최신 개정본의 마감 시각(참가 가능 지역 미리보기의 하루별 마감 수, #1014 — 열이 생기기 전 build는 비어 있다) |
 | `mart.eligibility_area_period_summary` | `(build_id, eligibility_area_code_value_id, period)` — 기간은 `12m`·`6m` | 기간 경계(KST 날짜), 공고 수·학교 수·낙찰 회차 수, 참여 가운데·낙찰 값 가운데·하한선과 차이 가운데, 투찰 수와 하한미달 투찰 수(비율은 분자·분모로) |
 
 조건(품목·기초금액 범위)이 붙은 숫자는 요약이 아니라 회차 줄에서 `(build_id, eligibility_area_code_value_id, opened_at desc)` 인덱스 범위로

@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261216200352_value_check_target_period/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261216231438_value_check_target_period/snapshot.json -->
 # `mart` 스키마 ERD
 
-Drizzle 마이그레이션 `20261216200352_value_check_target_period`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 18개.
+Drizzle 마이그레이션 `20261216231438_value_check_target_period`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 18개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -77,6 +77,7 @@ erDiagram
         bigint auction_attempt_id PK
         bigint eligibility_area_code_value_id PK
         timestamptz opened_at
+        timestamptz deadline_at
         bigint organization_id
         bigint award_method_code_value_id
         numeric_6_3 floor_rate

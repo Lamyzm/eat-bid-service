@@ -1,4 +1,5 @@
 /** @module 책임: 등록 사업장 하나가 eaT 공고 하나에 넣을 값 응답(공고 머리·학습 맞춤 한 장 또는 값을 못 내는 까닭)을 소유한다. */
+import { businessValueModelsSchema } from "./value-models.response";
 import { z } from "zod";
 
 import { bidBoardLearnedFirmCellSchema, bidBoardRowSchema, businessValueSchema } from "./bid-board.response";
@@ -36,7 +37,14 @@ export const businessBidValueV1ResponseSchema = z.discriminatedUnion("state", [
   }),
   // `include=business-value`로 요청할 때만 낸다(#533). 넣을 공고의 `businessValues` 칸과 같은 판정이라 두 화면이 같은 값을 보인다.
   // 요청하지 않은 옛 확장은 위 두 갈래로 같은 판정을 받는다 — 새 state를 모르는 확장이 응답을 통째로 거부하지 않게 한다.
-  z.strictObject({ state: z.literal("valued"), auction: businessBidValueAuctionSchema, value: businessValueSchema }),
+  z.strictObject({
+    state: z.literal("valued"),
+    auction: businessBidValueAuctionSchema,
+    value: businessValueSchema,
+    // `include=value-models`로 요청할 때만 싣는다(ADR 0124). 이 사업장의 이번 달 선정과 모델별 이 공고 값·최근 6개월 성적이고,
+    // 업체로 이어지지 않았거나 재료를 읽지 못했으면 null이다.
+    valueModels: businessValueModelsSchema.nullable().optional(),
+  }),
 ]).meta({ id: "BusinessBidValueV1Response" });
 
 export type BusinessBidValueV1Response = z.infer<typeof businessBidValueV1ResponseSchema>;

@@ -1,0 +1,2 @@
+ALTER TABLE "mart"."eligibility_round" ADD COLUMN "deadline_at" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "eligibility_round_build_area_deadline_idx" ON "mart"."eligibility_round" ("build_id","eligibility_area_code_value_id","deadline_at");
