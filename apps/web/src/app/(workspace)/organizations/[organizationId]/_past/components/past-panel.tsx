@@ -91,7 +91,6 @@ export function PastPanel({
     ...awarded.flatMap((row) => (row.gapPp === null ? [] : [row.gapPp])),
     ...ownGaps
   ]);
-  const topText = top.toFixed(1);
   const over = awarded.filter((row) => plotNumber(row.gapPp ?? '0') > top).length;
   const plotElement = (
     <PastPlot
@@ -105,6 +104,7 @@ export function PastPanel({
       business={(showOwn || gapView) && picked !== null ? picked : null}
       view={gapView ? 'gap' : 'dots'}
       label={`${schoolName} 지난 낙찰 값을 하한선과 견준 점 그림`}
+      overCount={over}
     />
   );
   return (
@@ -139,11 +139,9 @@ export function PastPanel({
       ) : (
         <>
           <div className='flex flex-wrap items-end justify-between gap-3'>
-            <div className='grid gap-1'>
-              <p className='text-table text-ink-3'>
-                낙찰 값 가운데 · 하한선보다 ·{' '}
-                <b className='font-semibold text-ink-1'>낙찰 공고 {formatCount(awarded.length)}</b>
-              </p>
+            {/* 낙찰 건수는 판 머리 오른쪽 `낙찰 N건` 하나만 둔다(사장님 지적 12-16: 두 번 나와 두꺼웠다). */}
+            <div className='grid gap-0.5'>
+              <p className='text-table text-ink-3'>낙찰 값 가운데 · 하한선보다</p>
               <AnswerNumber
                 value={
                   median === null
@@ -211,11 +209,6 @@ export function PastPanel({
                 </TabsList>
               )}
             </div>
-            <p className='text-table text-ink-3'>
-              {over === 0
-                ? `하한선보다 ${topText}%p 넘게 낙찰된 공고 없음`
-                : `하한선보다 ${topText}%p 넘게 낙찰된 공고 ${formatCount(over)}`}
-            </p>
             {tabbed ? (
               <TabsContent value={gapView ? 'gap' : 'dots'}>{plotElement}</TabsContent>
             ) : (

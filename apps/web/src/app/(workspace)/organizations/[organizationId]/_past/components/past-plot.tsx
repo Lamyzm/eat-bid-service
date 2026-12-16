@@ -6,6 +6,7 @@
 
 import { useState } from 'react';
 
+import { formatCount } from '@/shared/lib/number-format';
 import { PlotFrame } from '@/shared/ui/plot/plot-frame';
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
 
@@ -37,6 +38,8 @@ interface PastPlotProps {
   readonly label: string;
   /** 그림 보기다. `gap`이면 고른 사업장이 넣은 공고만 내 점과 낙찰 점을 선으로 잇는다. */
   readonly view: 'dots' | 'gap';
+  /** 세로 위 끝을 넘어 그리지 않은 낙찰 공고 수다. 있을 때만 그림 위 가장자리 안에 `↑ N건`을 둔다. */
+  readonly overCount?: number;
 }
 
 /** 차이 글끼리 이만큼(px) 안이면 뒤 글을 빼고 팁에 맡긴다 — 한 달에 두 건이면 글이 겹친다. */
@@ -201,6 +204,17 @@ function PlotLayers({
       <text x={model.plotRight + 8} y={model.floorY + 4} className='fill-danger text-label'>
         하한선
       </text>
+      {props.overCount === undefined || props.overCount === 0 ? null : (
+        // 위 끝을 넘은 공고는 그림 위 가장자리 안 작은 표시로만 둔다(사장님 지적 12-16: 그림 위 설명 줄이 판을 두껍게 했다).
+        <text
+          x={8}
+          y={(model.levels.at(-1)?.y ?? 4) + 16}
+          aria-label={`하한선보다 ${model.levels.at(-1)?.label ?? ''} 넘게 낙찰된 공고 ${formatCount(props.overCount)}은 그리지 않았어요`}
+          className='fill-ink-2 text-label font-semibold tabular-nums'
+        >
+          ↑ {formatCount(props.overCount)}
+        </text>
+      )}
       <PairLines pairs={model.pairs} plotRight={model.plotRight} />
       {model.medianY === null ? null : (
         <line

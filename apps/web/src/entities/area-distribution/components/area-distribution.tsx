@@ -7,6 +7,7 @@
 import { useState } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import { formatCount } from '@/shared/lib/number-format';
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
 
 import { type ChartTarget, useDistributionChart } from '../hooks/use-distribution-chart';
@@ -15,8 +16,7 @@ import {
   binTip,
   type DistributionView,
   distributionSummary,
-  markTip,
-  overflowNote
+  markTip
 } from '../utils/distribution-view';
 
 interface AreaDistributionProps {
@@ -48,26 +48,42 @@ export function AreaDistribution({ view, label, height = 270 }: AreaDistribution
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
   const { active, failed, onKeyDown, onBlur } = useDistributionChart(frame, view);
   const tip = tipOf(view, active);
-  const note = overflowNote(view);
+  const overflow = view.overflowCount;
   return (
     <figure className='m-0 min-w-0'>
-      {note === null ? null : <p className='mb-1 text-table text-ink-2'>{note}</p>}
+      <p aria-hidden='true' className='mb-1 text-label text-ink-3'>
+        낙찰 공고 수
+      </p>
       {/* 틀에 초점을 두면 방향키로 막대·점을 하나씩 짚고, 짚은 것의 글을 낭독기가 읽는다(§9.5). 학교 점 그림의 `<g tabIndex>`와 같은 꼴이다. */}
-      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- 그림 틀이 방향키로 막대·점을 짚는 자리라 키 사건을 받는다 */}
-      <div
-        ref={setFrame}
-        role='group'
-        aria-label={`${label} 그래프예요. 방향키로 막대와 점을 하나씩 읽을 수 있어요`}
-        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 마우스 팁과 같은 글을 키보드로도 읽게 그림 틀이 초점을 받는다(§9.5)
-        tabIndex={0}
-        onKeyDown={onKeyDown}
-        onBlur={onBlur}
-        className={cn(
-          'relative w-full cursor-crosshair rounded-chip outline-none',
-          'focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-panel'
+      <div className='relative'>
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- 그림 틀이 방향키로 막대·점을 짚는 자리라 키 사건을 받는다 */}
+        <div
+          ref={setFrame}
+          role='group'
+          aria-label={`${label} 그래프예요. 방향키로 막대와 점을 하나씩 읽을 수 있어요`}
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 마우스 팁과 같은 글을 키보드로도 읽게 그림 틀이 초점을 받는다(§9.5)
+          tabIndex={0}
+          onKeyDown={onKeyDown}
+          onBlur={onBlur}
+          className={cn(
+            'relative w-full cursor-crosshair rounded-chip outline-none',
+            'focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-panel'
+          )}
+          style={{ height }}
+        />
+        {/* 축 오른쪽 끝을 넘은 공고는 그림 오른쪽 가장자리 안 작은 표시로만 둔다(사장님 지적 12-16: 그림 위 설명 줄이 판을 두껍게 했다). */}
+        {overflow === 0 ? null : (
+          <span
+            aria-hidden='true'
+            className='pointer-events-none absolute top-1 right-2 text-label font-semibold text-ink-2 tabular-nums'
+          >
+            → {formatCount(overflow)}
+          </span>
         )}
-        style={{ height }}
-      />
+      </div>
+      <p aria-hidden='true' className='mt-1 text-center text-label text-ink-3'>
+        하한선보다 높은 정도(%p)
+      </p>
       <p className='sr-only' aria-live='polite'>
         {tip === null ? '' : [tip.title, ...tip.lines].join(', ')}
       </p>

@@ -269,6 +269,9 @@ export function AreaCumulative({
   const steps = useMemo(() => cumulativeSteps(view), [view]);
   return (
     <figure className='m-0 min-w-0'>
+      <p aria-hidden='true' className='mb-1 text-label text-ink-3'>
+        이 값 이상으로 낙찰된 공고 비율
+      </p>
       <PlotFrame
         height={height}
         label='낙찰 값 누적 곡선'
@@ -286,6 +289,9 @@ export function AreaCumulative({
           />
         )}
       </PlotFrame>
+      <p aria-hidden='true' className='mt-1 text-center text-label text-ink-3'>
+        하한선보다 높은 정도(%p)
+      </p>
       <figcaption className='sr-only'>{cumulativeSummary(view, steps)}</figcaption>
     </figure>
   );

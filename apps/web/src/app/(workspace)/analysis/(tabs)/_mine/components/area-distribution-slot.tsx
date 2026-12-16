@@ -41,8 +41,8 @@ export function AreaDistributionSlot({
         <div className='flex flex-wrap items-center gap-x-4 gap-y-1 text-table text-ink-2'>
           {chart === 'curve' ? (
             <span className='inline-flex items-center gap-1.5'>
-              <span aria-hidden className='inline-block h-0.5 w-4 rounded-full bg-ink-2' />그 자리
-              이상에서 낙찰된 공고 몫
+              <span aria-hidden className='inline-block h-0.5 w-4 rounded-full bg-ink-2' />
+              누적 곡선
             </span>
           ) : (
             <span className='inline-flex items-center gap-1.5'>
