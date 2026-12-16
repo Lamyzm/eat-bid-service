@@ -49,14 +49,15 @@ export function panelView(
   menus: readonly HeadSearchMenuGroup[],
   search: HeadSearchState,
   businesses: readonly HeadSearchBusiness[] = [],
-  businessChips?: number
+  businessChips?: number,
+  pathname: string | null = null
 ): PanelView {
   const typed = text.trim();
   if (typed === '')
     return {
       hint: EMPTY_HINT,
       groups: [
-        ...allMenuGroups(menus),
+        ...allMenuGroups(menus, pathname),
         ...[businessGroup(businesses, businessChips)].filter((group) => group !== null)
       ],
       layout: 'grid',

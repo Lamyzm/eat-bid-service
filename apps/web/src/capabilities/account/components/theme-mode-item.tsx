@@ -16,7 +16,7 @@ export function ThemeModeItem() {
   return (
     <DropdownMenuItem onClick={() => setTheme(dark ? 'light' : 'dark')}>
       {dark ? <Icons.sun aria-hidden /> : <Icons.moon aria-hidden />}
-      {dark ? '밝게 보기' : '어둡게 보기'}
+      {dark ? '라이트 모드로 바꾸기' : '다크 모드로 바꾸기'}
     </DropdownMenuItem>
   );
 }

@@ -160,8 +160,8 @@ describe('머리 찾기 판 꼴(#938, #997 안 2)', () => {
     ];
     const view = panelView('성', groups, { kind: 'short' });
     expect(view.groups[0]?.items.map((item) => [item.label, item.sub, item.href])).toEqual([
-      ['성적', '위 메뉴', '/review'],
-      ['사업장별 성적', '성적 안 탭', '/review']
+      ['성적', '메뉴', '/review'],
+      ['사업장별 성적', '성적 > 사업장별 성적', '/review']
     ]);
     const empty = panelView('', groups, { kind: 'short' });
     expect(empty.groups.map((group) => [group.value, group.note ?? null])).toEqual([
@@ -182,13 +182,32 @@ describe('머리 찾기 판 꼴(#938, #997 안 2)', () => {
     expect(row?.items.map((item) => [item.label, item.href])).toEqual([
       ['한빛식품', '/results?biz=3'],
       ['대성축산', '/results?biz=5'],
-      ['2곳 모두', '/results']
+      ['2곳 모두 보기', '/results']
     ]);
     expect(
       panelView('', menus, { kind: 'short' }, two.slice(0, 1)).groups.some(
         (group) => group.value === '내 사업장'
       )
     ).toBe(false);
+  });
+
+  test('빈 칸 판은 지금 화면의 탭 하나만 칠한다 — 아래 주소에서 위 탭까지 칠하지 않는다', () => {
+    const groups = [
+      {
+        label: '결과',
+        items: [
+          { title: '내 공고', url: '/results' as const },
+          { title: '내 지역 다른 공고', url: '/results/others' as const }
+        ]
+      }
+    ];
+    const current = (path: string) =>
+      panelView('', groups, { kind: 'short' }, [], undefined, path)
+        .groups[0]?.items.filter((item) => item.current)
+        .map((item) => item.label);
+    expect(current('/results/others')).toEqual(['내 지역 다른 공고']);
+    expect(current('/results')).toEqual(['내 공고']);
+    expect(current('/work')).toEqual([]);
   });
 
   test('강조는 친 글이 든 첫 조각이고 없으면 강조하지 않는다', () => {

@@ -47,7 +47,14 @@ export function SearchSheet({
   const id = useId();
   const [text, setText] = useState('');
   const search = useHeadSearch(text);
-  const view = panelView(text, menuGroups, search, businesses, BUSINESS_CHIPS_TOUCH);
+  const view = panelView(
+    text,
+    menuGroups,
+    search,
+    businesses,
+    BUSINESS_CHIPS_TOUCH,
+    open ? window.location.pathname : null
+  );
   const change = (next: boolean) => {
     if (!next) setText('');
     onOpenChange(next);

@@ -79,15 +79,17 @@ export function SearchPanelBody({ view, text, touch }: SearchPanelBodyProps) {
                     <ComboboxItem
                       key={option.id}
                       value={option}
+                      title={option.label}
                       className={cn(
-                        'w-auto rounded-chip px-2 pr-2 text-table font-semibold data-highlighted:ring-2 data-highlighted:ring-ring',
-                        touch ? 'h-9' : 'h-7',
+                        'w-auto max-w-56 rounded-chip px-2 pr-2 text-table font-semibold data-highlighted:ring-2 data-highlighted:ring-ring',
+                        touch ? 'h-11' : 'h-7',
                         option.id === 'business:all'
                           ? 'bg-brand-weak text-brand-strong'
                           : 'bg-press text-ink-2'
                       )}
                     >
-                      {option.label}
+                      {/* 사업장 이름이 길면 줄을 넘기지 않고 끝을 줄인다. 전체 이름은 title이 말한다. */}
+                      <span className='min-w-0 truncate'>{option.label}</span>
                     </ComboboxItem>
                   )}
                 </ComboboxCollection>
@@ -106,8 +108,10 @@ export function SearchPanelBody({ view, text, touch }: SearchPanelBodyProps) {
                     key={option.id}
                     value={option}
                     disabled={option.disabled === true}
+                    aria-current={option.current === true ? 'page' : undefined}
                     className={cn(
                       'gap-2 rounded-row px-3 pr-3 text-label font-medium text-ink-2 data-highlighted:bg-press data-highlighted:text-ink-1',
+                      option.current === true && 'bg-press text-ink-1',
                       touch ? 'h-11' : 'h-9'
                     )}
                   >

@@ -48,7 +48,9 @@ export function HeadSearch({
   const [open, setOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const search = useHeadSearch(text);
-  const view = panelView(text, menuGroups, search, businesses);
+  // 지금 화면 탭은 판이 열려 있을 때만 읽는다. 머리는 static shell이라 렌더 중 주소 hook을 쓰면 dynamic 경계로 끌려간다(ADR 0028).
+  const pathname = open ? window.location.pathname : null;
+  const view = panelView(text, menuGroups, search, businesses, undefined, pathname);
 
   // 판을 연 채 창을 1024 위로 넓히면 판은 CSS로 숨는데 대화상자는 남아 화면을 막는다. 그 폭에서는 닫는다.
   useEffect(() => {

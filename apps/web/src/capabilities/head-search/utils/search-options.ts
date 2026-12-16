@@ -36,6 +36,8 @@ export interface SearchOption {
   readonly label: string;
   readonly sub: string | null;
   readonly href: SearchHref;
+  /** 지금 보고 있는 화면의 탭이다. 빈 칸 판이 그 줄을 칠하고 `aria-current`로 알린다. */
+  readonly current?: boolean;
   /** 앞 검색어의 결과라 고를 수 없는 줄이다. 새 결과가 오기 전에 Enter가 다른 곳으로 데려가지 않게 한다. */
   readonly disabled?: boolean;
 }
@@ -65,7 +67,17 @@ export function searchKey(text: string): string {
 }
 
 /** 빈 칸이면 모든 메뉴를 묶음 그대로 보인다 — 묶음 이름이 위 메뉴, 그 아래 줄이 그 화면 안 탭이다. */
-export function allMenuGroups(groups: readonly HeadSearchMenuGroup[]): SearchGroup[] {
+export function allMenuGroups(
+  groups: readonly HeadSearchMenuGroup[],
+  pathname: string | null = null
+): SearchGroup[] {
+  // 지금 화면은 주소가 가장 길게 맞는 탭 하나다 — `/results/others`에서 `/results`(내 공고)까지 칠하지 않는다.
+  const current = groups
+    .flatMap((group) => group.items)
+    .filter(
+      (item) => pathname !== null && (pathname === item.url || pathname.startsWith(`${item.url}/`))
+    )
+    .toSorted((left, right) => right.url.length - left.url.length)[0];
   return groups
     .filter((group) => group.items.length > 0)
     .map((group) => ({
@@ -75,14 +87,15 @@ export function allMenuGroups(groups: readonly HeadSearchMenuGroup[]): SearchGro
         id: `menu:${group.label}:${item.url}`,
         label: item.title,
         sub: null,
-        href: item.url
+        href: item.url,
+        current: item === current
       }))
     }));
 }
 
 /**
- * 이름에 검색어가 든 메뉴를 한 묶음(`메뉴`)으로 모은다. 위 메뉴 이름은 그 화면 첫 탭으로 가며 오른쪽에 `위 메뉴`, 화면 안 탭은 `<메뉴> 안 탭`을
- * 적는다 — "성"을 치면 `성적 · 위 메뉴`와 `사업장별 성적 · 성적 안 탭`이 함께 선다(#997 안 2). 탭 이름이 메뉴 이름과 같으면 탭 줄은 뺀다.
+ * 이름에 검색어가 든 메뉴를 한 묶음(`메뉴`)으로 모은다. 위 메뉴 이름은 그 화면 첫 탭으로 가며 오른쪽에 `메뉴`, 화면 안 탭은 나라장터 안내처럼 `<메뉴> > <탭>` 경로를
+ * 적는다 — "성"을 치면 `성적 · 메뉴`와 `사업장별 성적 · 성적 > 사업장별 성적` 탭`이 함께 선다(#997 안 2). 탭 이름이 메뉴 이름과 같으면 탭 줄은 뺀다.
  */
 export function matchMenus(
   groups: readonly HeadSearchMenuGroup[],
@@ -97,7 +110,7 @@ export function matchMenus(
     const head: SearchOption = {
       id: `menu-head:${group.label}`,
       label: group.label,
-      sub: '위 메뉴',
+      sub: '메뉴',
       href: first.url
     };
     const tabs = group.items
@@ -105,7 +118,7 @@ export function matchMenus(
       .map((item) => ({
         id: `menu:${group.label}:${item.url}`,
         label: item.title,
-        sub: `${group.label} 안 탭`,
+        sub: `${group.label} > ${item.title}`,
         href: item.url
       }));
     return [head, ...tabs];
@@ -137,7 +150,7 @@ export function businessGroup(
       })),
       {
         id: 'business:all',
-        label: `${businesses.length}곳 모두`,
+        label: `${businesses.length}곳 모두 보기`,
         sub: null,
         href: buildResultsRoute({ businessId: null })
       }
