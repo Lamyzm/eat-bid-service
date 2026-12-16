@@ -13,6 +13,7 @@ import type { FirmValueModels } from "./decide-firm-value-models";
 import { DecideMarketPick } from "./decide-market-pick";
 import type { LearnedPickModelRecord } from "./learned-pick-reader";
 import { valueModelsCellFor } from "./value-models-cell";
+import { learnedReaderOf, marketRoundsOf } from "../../../../fixtures/per-firm-readers";
 
 const FIRM = BigInt(3450);
 const month = kstMonth("2026-12");
@@ -70,14 +71,14 @@ function subject(withModels: FirmValueModels | null) {
   const clock = fixedClock(Temporal.Instant.from("2026-12-06T01:00:00Z"));
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
   const businesses = { find: async () => ({ kind: "not-found" as const }), list: async () => [business] };
-  const decideMarketPick = new DecideMarketPick(snapshot, businesses, { findRounds: async () => rounds }, clock);
+  const decideMarketPick = new DecideMarketPick(snapshot, businesses, marketRoundsOf({ findRounds: async () => rounds }), clock);
   const reader = {
     read: async () => ({
       valueBuild: { buildId: BigInt(900), computedAt: Temporal.Instant.from("2026-12-05T18:10:00Z") },
       byAuction: new Map([[BigInt(1), { kind: "value" as const, multipleTenThousandths: 9887, memoryRounds: 412, model }]]),
     }),
   };
-  return new DecideLearnedPick(snapshot, accountLearnedFirm({ businesses: [business] }), reader, decideMarketPick,
+  return new DecideLearnedPick(snapshot, accountLearnedFirm({ businesses: [business] }), learnedReaderOf(reader), decideMarketPick,
     { decide: async () => withModels });
 }
 

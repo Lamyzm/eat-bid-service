@@ -13,6 +13,11 @@ import { FLOOR_RELATIVE_RATIO_SCALE, floorRelativeRatio, type MarketRound } from
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../platform/database/unit-of-work";
 import type { AuctionReadDatabase } from "./drizzle-auction-reader";
+import { bigintValue } from "./postgres-row-values";
+
+function partyArray(supplierPartyIds: readonly bigint[]): SQL {
+  return sql`${bigintArrayLiteral(supplierPartyIds)}::bigint[]`;
+}
 
 type MarketRoundRow = Readonly<{
   auction_attempt_id: string | bigint;
@@ -23,8 +28,7 @@ type MarketRoundRow = Readonly<{
  * 등록 사업자 시장의 회차 정의(`own`, `latest` CTE)다. 매달 맞춤과 아침 습관 맞춤이 같은 시장을 보도록 한곳에 둔다 — 둘이
  * 다른 회차를 세면 두 방법의 성적을 같은 공고에 대어 볼 수 없다. 우리 투찰이 마지막 revision에 있는지는 호출자가 `having`으로 본다.
  */
-export function ownMarketRevisions(query: MarketRoundQuery): SQL {
-  const parties = bigintArrayLiteral(query.supplierPartyIds);
+export function ownMarketRevisions(query: MarketRoundQuery, parties: SQL = partyArray(query.supplierPartyIds)): SQL {
   const from = query.openedFrom.toString();
   const before = query.openedBefore.toString();
   return sql`
@@ -32,7 +36,7 @@ export function ownMarketRevisions(query: MarketRoundQuery): SQL {
       -- (업체, 개찰 시각) 색인으로 먼저 좁힌다. 회차 전체를 훑고 나서 업체를 고르면 창 안의 모든 투찰을 읽는다.
       select distinct own_bid.auction_attempt_id
         from core.bid_submission own_bid
-       where own_bid.supplier_party_id = any(${parties}::bigint[])
+       where own_bid.supplier_party_id = any(${parties})
          and own_bid.opened_at >= ${from}::timestamptz
          and own_bid.opened_at < ${before}::timestamptz
     ), latest as (
@@ -56,24 +60,43 @@ export function ownMarketRevisions(query: MarketRoundQuery): SQL {
  * 투찰률(예정가격 대비 %)을 하한 기준액 대비로 옮긴다: x = 투찰률 ÷ 하한율 × 예정가격 ÷ 기초금액. 실격 투찰의 금액 열은
  * 자리표시자라 쓰지 않고 투찰률로 계산한다(실험 기록 §2). 예정가격이 기초금액 ±3.1% 밖이면 추첨 장치 밖의 값이라 뺀다.
  */
-export function marketRoundQuery(query: MarketRoundQuery): SQL {
-  const parties = bigintArrayLiteral(query.supplierPartyIds);
+export function marketRoundQuery(query: MarketRoundQuery, parties: SQL = partyArray(query.supplierPartyIds)): SQL {
   return sql`
-    with ${ownMarketRevisions(query)}
+    with ${ownMarketRevisions(query, parties)}
     select latest.auction_attempt_id,
            array_agg(round((bid.bid_rate / latest.floor_rate) * (latest.planned_amount / latest.base_amount),
                            ${FLOOR_RELATIVE_RATIO_SCALE}::int)::text
                      order by bid.bid_rate, bid.roster_ordinal)
-             filter (where not (bid.supplier_party_id = any(${parties}::bigint[]))
+             filter (where not (bid.supplier_party_id = any(${parties}))
                        and bid.bid_rate > 0 and bid.bid_rate < 200) as competitor_ratios
       from latest
       join core.bid_submission bid on bid.auction_revision_id = latest.auction_revision_id
      where latest.planned_amount / latest.base_amount between 0.969 and 1.031
      group by latest.auction_attempt_id
     -- 마지막 revision에 우리 투찰이 있어야 그 회차가 우리 시장이다. 앞 revision에만 있던 투찰은 정정 전 기록이다.
-    having bool_or(bid.supplier_party_id = any(${parties}::bigint[]))
+    having bool_or(bid.supplier_party_id = any(${parties}))
      order by latest.auction_attempt_id
   `;
+}
+
+/**
+ * 업체마다 따로 본 시장을 한 문장으로 읽는다. 업체 하나를 `marketRoundQuery`에 넣은 계획을 `lateral`로 업체마다 돌린다 — 업체 묶음을 한 집합
+ * 질의로 합치면 결과는 같아도 계획이 바뀌어 운영 DB에서 4배 느려졌다(2026-12-17, 업체 3곳 159ms → 625ms, `lateral` 160ms, #1046).
+ */
+export function marketRoundsByFirmQuery(query: MarketRoundQuery): SQL {
+  return sql`
+    select firm.supplier_party_id::text as supplier_party_id, market.auction_attempt_id, market.competitor_ratios
+      from unnest(${partyArray(query.supplierPartyIds)}) as firm(supplier_party_id)
+      cross join lateral (${marketRoundQuery(query, sql`array[firm.supplier_party_id]`)}) as market
+     order by firm.supplier_party_id, market.auction_attempt_id
+  `;
+}
+
+function roundOf(row: MarketRoundRow): MarketRound {
+  return {
+    competitorRatios: (row.competitor_ratios ?? []).map((ratio) =>
+      floorRelativeRatio(canonicalDecimal(ratio, FLOOR_RELATIVE_RATIO_SCALE))),
+  };
 }
 
 export class DrizzleMarketRoundReader implements MarketRoundReader {
@@ -83,9 +106,17 @@ export class DrizzleMarketRoundReader implements MarketRoundReader {
     const database = transactionDatabase(snapshot) as AuctionReadDatabase;
     const result = await database.execute(marketRoundQuery(query));
     const rows = Array.isArray(result) ? result as MarketRoundRow[] : [];
-    return rows.map((row) => ({
-      competitorRatios: (row.competitor_ratios ?? []).map((ratio) =>
-        floorRelativeRatio(canonicalDecimal(ratio, FLOOR_RELATIVE_RATIO_SCALE))),
-    }));
+    return rows.map(roundOf);
+  }
+
+  async findRoundsByFirm(snapshot: TransactionHandle, query: MarketRoundQuery): Promise<ReadonlyMap<bigint, readonly MarketRound[]>> {
+    // 시장이 빈 업체도 빈 목록으로 답한다. 빠진 열쇠를 "읽지 못함"과 헷갈리지 않게 한다.
+    const byFirm = new Map<bigint, MarketRound[]>(query.supplierPartyIds.map((id) => [id, []]));
+    if (query.supplierPartyIds.length === 0) return byFirm;
+    const database = transactionDatabase(snapshot) as AuctionReadDatabase;
+    const result = await database.execute(marketRoundsByFirmQuery(query));
+    const rows = Array.isArray(result) ? result as (MarketRoundRow & { supplier_party_id: string })[] : [];
+    for (const row of rows) byFirm.get(bigintValue(row.supplier_party_id))?.push(roundOf(row));
+    return byFirm;
   }
 }

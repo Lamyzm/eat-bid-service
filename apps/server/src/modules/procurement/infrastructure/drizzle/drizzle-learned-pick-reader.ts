@@ -4,7 +4,7 @@
 import { canonicalDecimal } from "@eatbid/domain";
 
 import { instantOf } from "../../../account/infrastructure/drizzle/account-sql";
-import type { LearnedPickLookup, LearnedPickModelRecord, LearnedPickReader, LearnedPickValues } from "../../application/learned-pick-reader";
+import type { LearnedPickFirmsReader, LearnedPickLookup, LearnedPickModelRecord, LearnedPickValues } from "../../application/learned-pick-reader";
 import { kstMonth } from "../../domain/kst-month";
 import type { AuctionReadDatabase } from "./drizzle-auction-reader";
 import {
@@ -70,27 +70,60 @@ function lookupOf(row: LearnedPickValueRow, models: Map<bigint, LearnedPickModel
   };
 }
 
-export class DrizzleLearnedPickReader implements LearnedPickReader {
+export class DrizzleLearnedPickReader implements LearnedPickFirmsReader {
   constructor(private readonly database: AuctionReadDatabase) {}
 
   async read(input: { readonly supplierPartyId: bigint; readonly auctionAttemptIds: readonly bigint[] }): Promise<LearnedPickValues> {
-    const result = input.auctionAttemptIds.length === 0
+    const result = rows<LearnedPickValueRow>(input.auctionAttemptIds.length === 0
       ? []
-      : rows<LearnedPickValueRow>(await this.database.execute(learnedPickValuesQuery(input)));
-    const first = result[0];
-    // 물은 공고가 없거나 최신 개정본을 하나도 찾지 못했어도 머리에는 값 build 계산 시각을 싣는다.
-    if (first === undefined) {
-      const [build] = rows<LearnedPickValueBuildRow>(await this.database.execute(activeLearnedPickValueBuildQuery()));
-      return {
-        valueBuild: build === undefined ? null : { buildId: bigintValue(build.build_id), computedAt: instantOf(build.computed_at) },
-        byAuction: new Map(),
-      };
-    }
-    const valueBuild = first.value_build_id === null || first.value_computed_at === null
-      ? null
-      : { buildId: bigintValue(first.value_build_id), computedAt: instantOf(first.value_computed_at) };
-    const models = new Map<bigint, LearnedPickModelRecord>();
-    const byAuction = new Map(result.map((row) => [bigintValue(row.auction_attempt_id), lookupOf(row, models)] as const));
-    return { valueBuild, byAuction };
+      : await this.database.execute(learnedPickValuesQuery({ supplierPartyIds: [input.supplierPartyId], auctionAttemptIds: input.auctionAttemptIds })));
+    // 업체 하나를 물을 때는 계약 위반을 그대로 던진다. 호출자가 물러서기로 닫는다.
+    return result.length === 0 ? await this.emptyValues() : valuesOf(result);
   }
+
+  async readFirms(input: {
+    readonly supplierPartyIds: readonly bigint[];
+    readonly auctionAttemptIds: readonly bigint[];
+  }): Promise<ReadonlyMap<bigint, LearnedPickValues | null>> {
+    if (input.supplierPartyIds.length === 0) return new Map();
+    const result = rows<LearnedPickValueRow>(input.auctionAttemptIds.length === 0
+      ? []
+      : await this.database.execute(learnedPickValuesQuery(input)));
+    // 최신 개정본을 하나도 찾지 못하면 모든 업체가 빈 값이고 머리의 build만 같다. 하나라도 찾으면 업체마다 같은 공고 줄이 있다.
+    const empty = result.length === 0 ? await this.emptyValues() : null;
+    const byFirm = new Map<bigint, LearnedPickValueRow[]>();
+    for (const row of result) {
+      const firm = bigintValue(row.supplier_party_id);
+      const list = byFirm.get(firm) ?? [];
+      list.push(row);
+      byFirm.set(firm, list);
+    }
+    return new Map(input.supplierPartyIds.map((firm) => {
+      if (empty !== null) return [firm, empty] as const;
+      try {
+        return [firm, valuesOf(byFirm.get(firm) ?? [])] as const;
+      } catch {
+        return [firm, null] as const;
+      }
+    }));
+  }
+
+  /** 물은 공고가 없거나 최신 개정본을 하나도 찾지 못했어도 머리에는 값 build 계산 시각을 싣는다. */
+  private async emptyValues(): Promise<LearnedPickValues> {
+    const [build] = rows<LearnedPickValueBuildRow>(await this.database.execute(activeLearnedPickValueBuildQuery()));
+    return {
+      valueBuild: build === undefined ? null : { buildId: bigintValue(build.build_id), computedAt: instantOf(build.computed_at) },
+      byAuction: new Map(),
+    };
+  }
+}
+
+function valuesOf(result: readonly LearnedPickValueRow[]): LearnedPickValues {
+  const first = result[0];
+  const valueBuild = first === undefined || first.value_build_id === null || first.value_computed_at === null
+    ? null
+    : { buildId: bigintValue(first.value_build_id), computedAt: instantOf(first.value_computed_at) };
+  const models = new Map<bigint, LearnedPickModelRecord>();
+  const byAuction = new Map(result.map((row) => [bigintValue(row.auction_attempt_id), lookupOf(row, models)] as const));
+  return { valueBuild, byAuction };
 }

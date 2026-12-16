@@ -19,6 +19,7 @@ import type { OperatorGrantReader } from "../platform/auth/operator-grant-reader
 import { signedInSessionAuthenticator } from "../../fixtures/session-authenticator.fixture";
 import { accountPassReaderFor } from "../../fixtures/amount-access.fixture";
 import type { AccountPassReader } from "../modules/entitlement/application/account-pass-store";
+import { learnedReaderOf } from "../../fixtures/per-firm-readers";
 
 const environment = parseEnvironment({
   NODE_ENV: "test",
@@ -96,7 +97,7 @@ async function withServer(
     openAuctionReader: options.reader ?? openAuctionReader,
     regionPreferenceRepository: options.regionPreferenceRepository ?? regions(options.preference ?? kimhae),
     operatorFirmReader: options.firms,
-    learnedPickReader: options.learnedPickReader,
+    learnedPickReader: options.learnedPickReader === undefined ? undefined : learnedReaderOf(options.learnedPickReader),
     learnedPickDesignationStore: options.learnedPickDesignationStore,
     accountPassReader: options.accountPassReader ?? accountPassReaderFor([7n]),
     businessAreaReader: options.businessAreaReader,

@@ -16,6 +16,7 @@ import {
   pickMarketMultiples,
   spareMarketMultiples,
   type MarketPick,
+  type MarketRound,
   type MarketPickNotApplicableReason,
   type MarketPickPosition,
   type MarketPickResult,
@@ -138,27 +139,31 @@ export class DecideMarketPick {
         return { linkedBusinesses: supplierPartyIds.length, rounds };
       });
       if (market === null) return closed(["no-linked-business"], null);
-      if (market.rounds.length < method.minimumRounds) return closed(["market-rounds-below-minimum"], market.rounds.length);
-      // 검증한 장수는 한 장과 두 장뿐이다. 사업자가 셋 이상이어도 두 장까지만 낸다.
-      const pickOf = (tickets: 1 | 2) => pickMarketMultiples({
-        rounds: market.rounds, tickets, candidates: method.candidates, distribution: PLANNED_RATIO_DISTRIBUTION,
-      });
-      const single = pickOf(1);
-      const pick = market.linkedBusinesses >= 2 ? pickOf(2) : single;
-      const spares = spareMarketMultiples({
-        rounds: market.rounds,
-        candidates: method.candidates,
-        distribution: PLANNED_RATIO_DISTRIBUTION,
-        taken: [...pick.multiples, ...single.multiples],
-        count: SPARE_COUNT,
-        minimumGapTenThousandths: SPARE_MINIMUM_GAP,
-      });
-      return {
-        kind: "picked", method, window, pick, single, spares,
-        marketRounds: market.rounds.length, linkedBusinesses: market.linkedBusinesses,
-      };
+      return decisionOf(window, market.rounds, market.linkedBusinesses);
     } catch {
       return closed(["market-data-unavailable"], null);
+    }
+  }
+
+  /**
+   * 업체마다 그 업체 혼자의 맞춤을 한 스냅샷·한 시장 읽기로 고른다. 결과는 업체마다 `decide({ supplierPartyId, month })`를 부른 것과 같다.
+   * 업체마다 따로 부르면 계정의 업체 수만큼 스냅샷과 시장 SQL이 늘어 넣을 공고 한 요청이 문장 기준을 넘었다(#1046). 시장을 읽지 못하면
+   * 모든 업체가 `market-data-unavailable`로 닫힌다 — 따로 부를 때도 한 DB 장애는 모든 업체를 함께 닫았다.
+   */
+  async decideFirms(input: { readonly supplierPartyIds: readonly bigint[]; readonly month: KstMonth }): Promise<ReadonlyMap<bigint, MarketPickDecision>> {
+    const method = MARKET_POSITION_PICK;
+    const window = marketPickWindowOf(input.month);
+    if (input.supplierPartyIds.length === 0) return new Map();
+    try {
+      const byFirm = await this.snapshot.run((snapshot) => this.marketRounds.findRoundsByFirm(snapshot, {
+        supplierPartyIds: input.supplierPartyIds,
+        floorRate: method.floorRate as BidRate,
+        ...marketPickOpenedRange(window),
+      }));
+      return new Map(input.supplierPartyIds.map((id) => [id, decisionOf(window, byFirm.get(id) ?? [], 1)] as const));
+    } catch {
+      const unavailable: MarketPickDecision = { kind: "not-applicable", method, window, reasons: ["market-data-unavailable"], marketRounds: null };
+      return new Map(input.supplierPartyIds.map((id) => [id, unavailable] as const));
     }
   }
 
@@ -168,6 +173,29 @@ export class DecideMarketPick {
     return businesses.flatMap((business) =>
       business.supplier.kind === "linked" ? [business.supplier.supplierPartyId] : []);
   }
+}
+
+/** 읽은 시장으로 배수를 고른다. 업체 묶음 하나든 업체 하나씩이든 같은 계산을 쓴다 — 갈리면 같은 업체가 길에 따라 다른 값을 받는다. */
+function decisionOf(window: MarketPickWindow, rounds: readonly MarketRound[], linkedBusinesses: number): MarketPickDecision {
+  const method = MARKET_POSITION_PICK;
+  if (rounds.length < method.minimumRounds) {
+    return { kind: "not-applicable", method, window, reasons: ["market-rounds-below-minimum"], marketRounds: rounds.length };
+  }
+  // 검증한 장수는 한 장과 두 장뿐이다. 사업자가 셋 이상이어도 두 장까지만 낸다.
+  const pickOf = (tickets: 1 | 2) => pickMarketMultiples({
+    rounds, tickets, candidates: method.candidates, distribution: PLANNED_RATIO_DISTRIBUTION,
+  });
+  const single = pickOf(1);
+  const pick = linkedBusinesses >= 2 ? pickOf(2) : single;
+  const spares = spareMarketMultiples({
+    rounds,
+    candidates: method.candidates,
+    distribution: PLANNED_RATIO_DISTRIBUTION,
+    taken: [...pick.multiples, ...single.multiples],
+    count: SPARE_COUNT,
+    minimumGapTenThousandths: SPARE_MINIMUM_GAP,
+  });
+  return { kind: "picked", method, window, pick, single, spares, marketRounds: rounds.length, linkedBusinesses };
 }
 
 /** 결정을 공고 하나의 금액으로 바꾼다. 하한율이 관측되지 않았거나 맞춤 하한율 밖이면 그 이유로 닫는다. */
