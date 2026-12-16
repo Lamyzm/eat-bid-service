@@ -2,7 +2,7 @@
  * @module 책임: 성적 화면 사업장 판의 위쪽 — 이름·기간·넣은 공고, 결론 표지, 두 줄(eatbid 값·내 값)의 낙찰 수·금액·낙찰 없는 달, 하한 위
  * 비율과 낙찰 비율 줄 — 을 그린다. 결론 표지를 두 줄 바로 위에 둬 큰 결론과 그 근거 숫자가 한눈에 붙어 읽히게 한다.
  */
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import { VerdictMark } from '@/entities/auction-ledger/components/verdict-mark';
 import { formatCount } from '@/shared/lib/number-format';
@@ -43,26 +43,30 @@ function SeriesRow({
   readonly months: number;
   readonly noValue: string | null;
 }) {
+  const id = useId();
   return (
     <tr data-slot={`report-${tone}`} className={cn('h-12', tone === 'ours' && 'bg-brand-weak/50')}>
       <th
         scope='row'
-        aria-label={label}
+        // 머리 이름에서 `?` 단추만 뺀다. 곁 라벨(운영자 값 종류)은 이름에 남아야 한다.
+        aria-labelledby={
+          note === undefined || note === null ? `${id}-label` : `${id}-label ${id}-note`
+        }
         className={cn(
           'pl-4 text-start text-body font-bold',
           tone === 'ours' ? 'text-brand-strong' : 'text-ink-1'
         )}
       >
         <span className='flex flex-wrap items-center gap-x-2 gap-y-1'>
-          {help === undefined ? (
-            label
-          ) : (
-            <span className='inline-flex items-center gap-x-0.5'>
-              {label}
-              {help}
+          <span className='inline-flex items-center gap-x-0.5'>
+            <span id={`${id}-label`}>{label}</span>
+            {help}
+          </span>
+          {note === undefined || note === null ? null : (
+            <span id={`${id}-note`} className='contents'>
+              {note}
             </span>
           )}
-          {note}
         </span>
       </th>
       {noValue === null ? (
@@ -205,7 +209,9 @@ export function BusinessReportTable({
             <td aria-hidden />
             <th scope='col' aria-label='낙찰' className='text-end font-semibold'>
               <span className='inline-flex items-center gap-x-0.5'>
-                <TermHelp term='낙찰'>낙찰 수는 eatbid 값이 있고 낙찰로 끝난 공고에서 세요.</TermHelp>
+                <TermHelp term='낙찰' side='top'>
+                  eatbid 값이 있는 공고 가운데 낙찰로 끝난 공고 수예요.
+                </TermHelp>
                 낙찰
               </span>
             </th>

@@ -136,8 +136,8 @@ export function BusinessSummary({
               </th>
               <th scope='col' aria-label='낙찰' className='text-end font-semibold'>
                 <span className='inline-flex items-center gap-x-0.5'>
-                  <TermHelp term='낙찰'>
-                    낙찰 수는 eatbid 값이 있고 낙찰로 끝난 공고에서 세요.
+                  <TermHelp term='낙찰' side='top'>
+                    eatbid 값이 있는 공고 가운데 낙찰로 끝난 공고 수예요.
                   </TermHelp>
                   낙찰
                 </span>

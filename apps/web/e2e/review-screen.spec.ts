@@ -68,7 +68,7 @@ test('말 옆 물음표를 누르면 그 말의 뜻이 뜨고 Esc로 닫히며 �
   await expect(page.locator('[data-slot="term-help"]')).toHaveCount(3);
   const terms = [
     ['eatbid 값', '그달이 시작되기 전에 계산해 둔 값이에요.'],
-    ['낙찰', '낙찰 수는 eatbid 값이 있고 낙찰로 끝난 공고에서 세요.'],
+    ['낙찰', 'eatbid 값이 있는 공고 가운데 낙찰로 끝난 공고 수예요.'],
     ['낙찰 비율', '하한 위 비율과 낙찰 비율에는 유찰과 결과 모름 공고를 넣지 않아요.']
   ] as const;
   for (const [term, text] of terms) {
@@ -134,6 +134,15 @@ test('운영자가 업체를 보여 주거나 인쇄하면 운영 자리(업체 
   // 업체 이름·번호와 성적 판은 남는다.
   await expect(page.locator('[data-slot="review-firm"]')).toContainText('다라유통');
   await expect(page.locator('[data-slot="review-business"]')).toBeVisible();
+
+  // 말 풀이를 닫는 Esc는 풀이만 닫는다. 보여 주기까지 꺼지면 상대 앞에 운영 자리가 뜬다.
+  const term = page.getByRole('button', { name: 'eatbid 값 풀이', exact: true });
+  await term.click();
+  const termPanel = page.getByRole('dialog', { name: 'eatbid 값 풀이', exact: true });
+  await expect(termPanel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(termPanel).toBeHidden();
+  await expect(show).toHaveAttribute('aria-pressed', 'true');
 
   // 날짜와 내 사업장 고르개(우리 사업장 이름)도 빠진다.
   await expect(page.getByRole('navigation', { name: '사업장' })).toBeHidden();
