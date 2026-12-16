@@ -6,6 +6,10 @@ import { diffSentence, ownMinusAward, type PastDot, type PastPair } from '../uti
 
 /** 차이 글끼리 이만큼(px) 안이면 뒤 글을 빼고 팁에 맡긴다 — 한 달에 두 건이면 글이 겹친다. */
 const DIFF_LABEL_GAP = 52;
+/** 오른쪽 끝에서 이만큼(px) 안의 차이 글은 선 왼쪽에 둔다 — 글 폭(`−0.080%p` 약 64px)과 하한선 이름표 자리를 함께 비킨다. */
+const DIFF_FLIP_PX = 110;
+/** 이보다 좁은 그림에서는 차이 글을 그리지 않고 팁에 맡긴다 — 375에서 글이 점과 하한선 글자 위에 얹혔다. */
+const DIFF_LABEL_MIN_PLOT_PX = 480;
 
 export function PairLines({
   pairs,
@@ -16,7 +20,7 @@ export function PairLines({
 }) {
   let lastLabelX = Number.NEGATIVE_INFINITY;
   return pairs.map((pair) => {
-    const showLabel = pair.x - lastLabelX >= DIFF_LABEL_GAP;
+    const showLabel = plotRight >= DIFF_LABEL_MIN_PLOT_PX && pair.x - lastLabelX >= DIFF_LABEL_GAP;
     if (showLabel) lastLabelX = pair.x;
     return (
       <g key={pair.id} aria-hidden='true'>
@@ -31,9 +35,9 @@ export function PairLines({
         {showLabel ? (
           <text
             // 하한선·가운데 점선 위에 걸려도 읽히게 판 색 테두리를 글 뒤에 깐다. 오른쪽 끝 가까이는 선 왼쪽에 둔다.
-            x={pair.x > plotRight - 64 ? pair.x - 7 : pair.x + 7}
+            x={pair.x > plotRight - DIFF_FLIP_PX ? pair.x - 7 : pair.x + 7}
             y={(pair.awardY + pair.ownY) / 2 + 4}
-            textAnchor={pair.x > plotRight - 64 ? 'end' : 'start'}
+            textAnchor={pair.x > plotRight - DIFF_FLIP_PX ? 'end' : 'start'}
             paintOrder='stroke'
             strokeWidth={3}
             strokeLinejoin='round'

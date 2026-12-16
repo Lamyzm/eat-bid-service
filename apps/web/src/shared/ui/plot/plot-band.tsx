@@ -18,6 +18,7 @@ export function PlotBand({
   children,
   more,
   folded,
+  moreLabel = '더보기',
   end
 }: {
   /** 늘 띠에 남는 갈래(보기·기간 분절 단추)다. 갈래 사이에 세로 금이 선다. */
@@ -26,6 +27,8 @@ export function PlotBand({
   readonly more?: ReactNode;
   /** 접힌 `⋯` 판 안에 놓을 것이다. 주지 않으면 `more`를 그대로 넣는다. */
   readonly folded?: ReactNode;
+  /** 접힌 `⋯` 단추와 판의 이름이다. 무엇이 걸렸는지 말하게 부르는 판이 준다(예: `조건: 1년 · 하한율 90%`). */
+  readonly moreLabel?: string;
   /** 오른쪽 끝 자리다(판 다루기 단추). */
   readonly end?: ReactNode;
 }) {
@@ -55,8 +58,8 @@ export function PlotBand({
               <Popover>
                 <PopoverTrigger
                   appearance='plain'
-                  aria-label='더보기'
-                  title='더보기'
+                  aria-label={moreLabel}
+                  title={moreLabel}
                   render={
                     <Button
                       variant='chip'
@@ -66,7 +69,7 @@ export function PlotBand({
                 >
                   <Icons.moreHorizontal aria-hidden='true' className='size-4' />
                 </PopoverTrigger>
-                <PopoverContent variant='kit' align='end' aria-label='더보기'>
+                <PopoverContent variant='kit' align='end' aria-label={moreLabel}>
                   {folded ?? more}
                 </PopoverContent>
               </Popover>

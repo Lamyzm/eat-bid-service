@@ -23,7 +23,7 @@ import type {
   SchoolBusiness
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 import { usePastConditions } from '../hooks/use-past-conditions';
-import { awardedRows, filterPast, medianGap } from '../utils/filter-past';
+import { awardedRows, filterPast, medianGap, conditionsText } from '../utils/filter-past';
 import { enteredRows, PAST_LEGEND_MAX_ROWS, pastLegendEntries } from '../utils/past-legend';
 import { pastTopPp } from '../utils/past-plot';
 import { PastConditionsBody, PastConditionsChip } from './past-conditions';
@@ -121,7 +121,11 @@ export function PastPanel({
       </div>
       {awarded.length === 0 ? (
         <div className='grid gap-3'>
-          <PlotBand more={conditionsChip} folded={conditionsBody} />
+          <PlotBand
+            more={conditionsChip}
+            folded={conditionsBody}
+            moreLabel={`조건: ${conditionsText(view, conditions)}`}
+          />
           {/* 조건을 바꾼 때만 푸는 단추를 둔다 — 기본 조건에서 누르면 아무것도 바뀌지 않는다. */}
           <EmptyState
             title='조건에 맞는 낙찰 공고가 없어요'
@@ -152,7 +156,11 @@ export function PastPanel({
             />
           </div>
           {/* 띠: 왼쪽부터 보기 → 조건(§9.6). 조건 단추는 회색이다 — 차트 판에 파랑은 내 점뿐이다. 좁은 띠에서는 조건이 `⋯` 판으로 접힌다. */}
-          <PlotBand more={conditionsChip} folded={conditionsBody}>
+          <PlotBand
+            more={conditionsChip}
+            folded={conditionsBody}
+            moreLabel={`조건: ${conditionsText(view, conditions)}`}
+          >
             {tabbed ? (
               <PlotSegmented
                 label='그림 보기'
