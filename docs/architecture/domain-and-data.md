@@ -34,7 +34,7 @@ dataplane이 `app`을 읽는 곳은 셋이다. `app`에는 쓰지 않는다.
   `number-holding.ts`) 서버 통합 시험이 view와 같은 답인지 묶는다. 값 지연 감시(`learned-pick-value-lag`)도 이 view를 읽는다.
   view는 질의 시각으로 만들어 이력이 없으므로 `target_since` 열(그 줄을 바꿀 수 있는 사건 중 가장 늦은 시각)로 "회차 전부터 대상이었나"를
   가늠한다(#628). 옛 스위치 표 `app.learned_pick_enablement`는 이제 아무도 읽지 않고, 그 SELECT 권한은 감시 배포 다음 배포에서 거둔다.
-- 확인 대상 재생이 대기 줄을 고르려고 확인 대상 표 `app.value_check_target`을 SELECT한다([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 8).
+- 업체 재생 성적이 대기 줄을 고르려고 확인 대상 표 `app.value_check_target`과 값 받는 업체 view `app.learned_pick_value_target`을 SELECT한다([ADR 0123](../adr/0123-value-model-firm-month-score-in-dataplane-replay.md) 결정 2).
   넣고 뺀 것은 운영자 API만 쓰고, 계산 상태는 dataplane이 app에 적지 않고 성적 build 원장에서 파생한다.
 - 15분 감시가 운영 알림을 보내려고 운영 사건 표 `app.operator_event`를 SELECT한다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 10).
   보낼 사실은 서버가 쓰는 순간 그 줄에 굳혀 두므로 사업장·이용권·계정 표는 열지 않는다.
@@ -931,14 +931,16 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
 그 개정본과 지금 최신 개정본(관측 번호 순, ADR 0065)의 K2 입력 열이 모두 같을 때만 쓴다 — 개정본 번호는 상세를 다시 받을
 때마다 바뀌므로 비교하지 않는다. 금액은 저장하지 않는다 — 서버가 배수와 그때의 기초금액·하한율로 만든다.
 
-**확인 대상 성적 mart 둘([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 6·8).** 운영자 확인 대상마다 지난 12달을 재생한 성적이다.
-build 하나가 활성 확인 대상 전부의 성적을 담는다 — 새 대상을 계산할 때 앞 활성 build의 다른 대상 줄을 계보 열(`computed_in_build_id`·
-발행·`calc_version`·`computed_at`)째 옮기고 그 대상 줄만 새로 넣어 원자적으로 활성화한다. 뺀 대상의 줄은 옮기지 않는다.
+**업체 성적 mart 둘([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 6, [ADR 0123](../adr/0123-value-model-firm-month-score-in-dataplane-replay.md)).**
+성적 대상 업체(운영자 확인 대상 + 값 받는 등록 업체)마다 지난 12달을 B0·K2·V6로 재생한 성적이다. 키는 업체 번호다.
+build 하나가 대상 업체 전부의 성적을 담는다 — 한 업체를 계산할 때 앞 활성 build의 다른 업체 줄을 계보 열(`computed_in_build_id`·
+발행·`calc_version`·`computed_at`)째 옮기고 그 업체 줄만 새로 넣어 원자적으로 활성화한다. 대상에서 빠진 업체의 줄은 옮기지 않는다.
+달이 넘어가면(활성 줄의 끝 달이 지난 달보다 앞서면) 업체마다 다시 계산한다.
 
 | 표 | grain | 만드는 곳 | 읽는 자리 |
 |---|---|---|---|
-| `mart.value_model_score` | `(build_id, value_check_target_id, award_month_kst, model_id, source)` — 모델은 `b0`·`k2`, 출처는 `replay` | 5분마다 `value-check-replay` | 운영 성적 화면의 확인 대상 줄 |
-| `mart.value_model_score_target` | `(build_id, value_check_target_id)` — 재생 달 범위, 읽기·계산에 걸린 초 | 성적 build 개시(걸린 초 0)와 채움 | 확인 대상 계산 상태, 걸린 시간 |
+| `mart.value_model_score` | `(build_id, supplier_party_id, award_month_kst, model_id, source)` — 모델은 `b0`·`k2`·`v6`, 출처는 `replay` | 5분마다 `value-check-replay` | 운영 성적 화면의 확인 대상 줄, 이번 달 선정(#1003) |
+| `mart.value_model_score_target` | `(build_id, supplier_party_id)` — 재생 달 범위, 읽기·계산에 걸린 초 | 성적 build 개시(걸린 초 0)와 채움 | 업체 계산 상태, 걸린 시간, 달 넘김 판정 |
 
 줄마다 그 달 업체가 실제로 낸 하한 90% 공고 수, 모델 값의 기대 낙찰·재생 낙찰·금액, 같은 공고에서 업체 실제 값의 같은 숫자, 두 값의
 낙찰 차이와 금액 차이의 95% 운 구간을 담는다. 모델 값을 못 낸 달은 이유(`below-memory-minimum`: 직전 석 달 70건 미만,

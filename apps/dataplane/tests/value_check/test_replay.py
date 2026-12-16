@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -18,6 +18,7 @@ from eatbid.value_check.model_archive import archived_models
 from eatbid.value_check.reader import (
     CheckState,
     CheckTarget,
+    LastRun,
     ScoreTargetRow,
     pending_work,
 )
@@ -163,31 +164,81 @@ def test_기억이_70건보다_적으면_B0_값이_없다() -> None:
     assert b0_pick(market, 1, 100) is None
 
 
-def _state(targets: list[int], active: list[int], last: dict[int, str]) -> CheckState:
-    at = datetime(2026, 12, 10, tzinfo=UTC)
+NOVEMBER = date(2026, 11, 1)
+OCTOBER = date(2026, 10, 1)
+_AT = datetime(2026, 12, 10, tzinfo=UTC)
+
+
+def _state(
+    targets: list[int],
+    active: dict[int, date],
+    last: dict[int, tuple[str, date]],
+    last_since: datetime = _AT,
+) -> CheckState:
     return CheckState(
-        targets=tuple(CheckTarget(t, t * 10, at) for t in targets),
+        targets=tuple(CheckTarget(t, _AT, last_since) for t in targets),
         active_build_id=5 if active else None,
-        active_rows=tuple(ScoreTargetRow(t, t * 10, 5) for t in active),
-        last_run_status=last,
+        active_rows=tuple(ScoreTargetRow(t, 5, month) for t, month in active.items()),
+        last_runs={
+            t: LastRun(
+                status=status, to_month=month, started_at=_AT + timedelta(minutes=1)
+            )
+            for t, (status, month) in last.items()
+        },
     )
 
 
-def test_대기_줄은_성적에_없고_실패하지_않은_가장_먼저_넣은_대상_하나다() -> None:
-    work = pending_work(_state([1, 2, 3], active=[1], last={2: "failed"}))
-    assert work.compute is not None and work.compute.value_check_target_id == 3
-    assert [row.value_check_target_id for row in work.keep] == [1]
+def test_대기_줄은_성적에_없고_같은_달로_실패하지_않은_가장_먼저_들어온_업체_하나다() -> (
+    None
+):
+    work = pending_work(
+        _state([1, 2, 3], active={1: NOVEMBER}, last={2: ("failed", NOVEMBER)}),
+        NOVEMBER,
+    )
+    assert work.compute is not None and work.compute.supplier_party_id == 3
+    assert [row.supplier_party_id for row in work.keep] == [1]
     assert work.dropped == ()
 
 
-def test_뺀_대상은_성적에서_빠지고_계산하다_죽은_대상은_다시_집는다() -> None:
-    work = pending_work(_state([2], active=[1], last={2: "building"}))
-    assert work.compute is not None and work.compute.value_check_target_id == 2
+def test_뺀_업체는_성적에서_빠지고_계산하다_죽은_업체는_다시_집는다() -> None:
+    work = pending_work(
+        _state([2], active={1: NOVEMBER}, last={2: ("building", NOVEMBER)}), NOVEMBER
+    )
+    assert work.compute is not None and work.compute.supplier_party_id == 2
     assert work.dropped == (1,)
 
 
-def test_모두_성적에_있으면_할_일이_없다() -> None:
-    assert pending_work(_state([1, 2], active=[1, 2], last={})).is_empty
+def test_모두_지난_달까지_성적에_있으면_할_일이_없다() -> None:
+    assert pending_work(
+        _state([1, 2], active={1: NOVEMBER, 2: NOVEMBER}, last={}), NOVEMBER
+    ).is_empty
+
+
+def test_달이_넘어가면_성적에_있는_업체도_다시_계산하고_그_업체_줄은_옮기지_않는다() -> (
+    None
+):
+    work = pending_work(
+        _state([1, 2], active={1: OCTOBER, 2: NOVEMBER}, last={}), NOVEMBER
+    )
+    assert work.compute is not None and work.compute.supplier_party_id == 1
+    assert [row.supplier_party_id for row in work.keep] == [2]
+
+
+def test_앞_달에_실패한_업체는_달이_넘어가면_다시_집고_실패_뒤에_다시_넣어도_다시_집는다() -> (
+    None
+):
+    assert (
+        pending_work(
+            _state([1], active={}, last={1: ("failed", OCTOBER)}), NOVEMBER
+        ).compute
+        is not None
+    )
+    later = _AT + timedelta(hours=1)
+    work = pending_work(
+        _state([1], active={}, last={1: ("failed", NOVEMBER)}, last_since=later),
+        NOVEMBER,
+    )
+    assert work.compute is not None
 
 
 def test_재생_달은_기준_시각이_든_KST_달을_뺀_끝난_12달이다() -> None:

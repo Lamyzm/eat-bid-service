@@ -358,25 +358,25 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         # 함께 실어 셋을 가른다. 실패한 대상은 다시 집지 않으므로 운영자가 빼고 다시 넣을 때까지 열려 있는 것이 맞다.
         sql="""
             with active as (
-              select s.value_check_target_id
+              select s.supplier_party_id
                 from mart.value_model_score_target s
                 join mart.build b on b.build_id = s.build_id
                where b.mart_name = 'value_model_score' and b.status = 'active'
             ),
             last_run as (
-              select distinct on (s.value_check_target_id) s.value_check_target_id, b.status
+              select distinct on (s.supplier_party_id) s.supplier_party_id, b.status
                 from mart.value_model_score_target s
                 join mart.build b on b.build_id = s.build_id
                where s.computed_in_build_id = s.build_id
-               order by s.value_check_target_id, s.build_id desc
+               order by s.supplier_party_id, s.build_id desc
             )
             select t.value_check_target_id, t.supplier_party_id, t.added_at,
                    coalesce(r.status, 'never-picked') as last_run_status
               from app.value_check_target t
-              left join last_run r on r.value_check_target_id = t.value_check_target_id
+              left join last_run r on r.supplier_party_id = t.supplier_party_id
              where t.removed_at is null
                and t.added_at < now() - interval '30 minutes'
-               and not exists (select 1 from active a where a.value_check_target_id = t.value_check_target_id)
+               and not exists (select 1 from active a where a.supplier_party_id = t.supplier_party_id)
              order by t.added_at
         """,
         parameters={},

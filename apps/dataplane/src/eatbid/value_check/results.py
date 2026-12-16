@@ -1,4 +1,4 @@
-"""모듈 책임: 확인 대상 재생 명령이 workflow에 남기는 machine result의 모양을 둔다.
+"""모듈 책임: 업체 재생 성적 명령이 workflow에 남기는 machine result의 모양을 둔다.
 
 CLI 입구가 결과 모양을 읽으므로 numpy를 쓰는 계산 모듈과 나눠 둔다 — 다른 명령의 시작에 numpy 적재를 얹지 않으려는 것이다.
 """
@@ -15,14 +15,13 @@ class ValueCheckReplayResult:
     # skipped의 까닭이다: no-pending(할 일 없음), no-publication(발행 없음).
     reason: str | None
     build_id: int | None
-    value_check_target_id: int | None
     supplier_party_id: int | None
     from_month: str | None
     to_month: str | None
     row_count: int
     kept_targets: int
     dropped_targets: int
-    # 아직 성적이 없는 대기 줄 수다(이번 회차가 집은 줄 포함). 운영 기대가 대기 줄이 오래 남는지를 본다.
+    # 성적이 없거나 끝 달이 지난 달보다 앞선 업체 수다(이번 회차가 집은 업체 포함). 운영 기대가 대기 줄이 오래 남는지를 본다.
     waiting_targets: int
     read_seconds: float
     compute_seconds: float
@@ -35,7 +34,6 @@ class ValueCheckReplayResult:
             "status": self.status,
             "reason": self.reason or "",
             "build_id": blank(self.build_id),
-            "value_check_target_id": blank(self.value_check_target_id),
             "supplier_party_id": blank(self.supplier_party_id),
             "from_month": self.from_month or "",
             "to_month": self.to_month or "",

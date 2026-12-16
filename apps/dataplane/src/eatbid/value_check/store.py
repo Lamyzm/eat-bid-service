@@ -1,4 +1,4 @@
-"""모듈 책임: 확인 대상 재생 성적 build를 `mart.build` 원장의 멱등 개시·채움(앞 build 줄 옮기기 + 새 대상 줄)·재검증·원자 활성화·실패 내구화로 쓴다.
+"""모듈 책임: 업체 재생 성적 build를 `mart.build` 원장의 멱등 개시·채움(앞 build 줄 옮기기 + 새 대상 줄)·재검증·원자 활성화·실패 내구화로 쓴다.
 
 학습 맞춤 저장소(`learned_pick/store.py`)를 쓰지 않는 까닭은 표가 다르고 채움이 "앞 활성 build의 다른 대상 줄을 옮기고 한 대상만 새로
 넣는다"이기 때문이다(ADR 0090 결정 8). 상태 전이와 트랜잭션 경계 규칙은 같다(ADR 0034·0059).
@@ -24,7 +24,7 @@ from eatbid.mart.repository import MartBuildContractError, MartTransactionScopeE
 from eatbid.transaction_scope import require_idle, rollback_leftover
 
 ScoreOutcome = Literal["computed", "below-memory-minimum", "no-model"]
-ModelId = Literal["b0", "k2"]
+ModelId = Literal["b0", "k2", "v6"]
 
 _FIND_BUILD_SQL = """
 select build_id, status, row_count
@@ -47,53 +47,53 @@ returning build_id
 
 _INSERT_TARGET_SQL = """
 insert into mart.value_model_score_target
-  (build_id, value_check_target_id, supplier_party_id, computed_in_build_id, from_month_kst, to_month_kst,
+  (build_id, supplier_party_id, computed_in_build_id, from_month_kst, to_month_kst,
    read_seconds, compute_seconds, source_release_id, publication_id, calc_version, computed_at)
-values (%(build_id)s, %(target)s, %(party)s, %(build_id)s, %(from_month)s, %(to_month)s, 0, 0,
+values (%(build_id)s, %(party)s, %(build_id)s, %(from_month)s, %(to_month)s, 0, 0,
         %(source_release_id)s, %(publication_id)s, %(calc_version)s, %(computed_at)s)
 """
 
 _UPDATE_TARGET_SECONDS_SQL = """
 update mart.value_model_score_target
    set read_seconds = %(read_seconds)s, compute_seconds = %(compute_seconds)s
- where build_id = %(build_id)s and value_check_target_id = %(target)s
+ where build_id = %(build_id)s and supplier_party_id = %(party)s
 """
 
 # 앞 활성 build에서 남길 대상의 줄을 계보 열까지 그대로 옮긴다. build 번호만 새 build다.
 _COPY_SCORES_SQL = """
 insert into mart.value_model_score
-  (build_id, value_check_target_id, supplier_party_id, award_month_kst, model_id, model_version, source, outcome,
+  (build_id, supplier_party_id, award_month_kst, model_id, model_version, source, outcome,
    auction_count, expected_wins, replay_wins, expected_amount, replay_amount, actual_expected_wins,
    actual_replay_wins, actual_expected_amount, actual_replay_amount, wins_difference_low, wins_difference_high,
    amount_difference_low, amount_difference_high, computed_in_build_id, source_release_id, publication_id,
    calc_version, computed_at)
-select %(build_id)s, value_check_target_id, supplier_party_id, award_month_kst, model_id, model_version, source, outcome,
+select %(build_id)s, supplier_party_id, award_month_kst, model_id, model_version, source, outcome,
        auction_count, expected_wins, replay_wins, expected_amount, replay_amount, actual_expected_wins,
        actual_replay_wins, actual_expected_amount, actual_replay_amount, wins_difference_low, wins_difference_high,
        amount_difference_low, amount_difference_high, computed_in_build_id, source_release_id, publication_id,
        calc_version, computed_at
   from mart.value_model_score
- where build_id = %(previous)s and value_check_target_id = any(%(keep)s)
+ where build_id = %(previous)s and supplier_party_id = any(%(keep)s)
 """
 
 _COPY_TARGETS_SQL = """
 insert into mart.value_model_score_target
-  (build_id, value_check_target_id, supplier_party_id, computed_in_build_id, from_month_kst, to_month_kst,
+  (build_id, supplier_party_id, computed_in_build_id, from_month_kst, to_month_kst,
    read_seconds, compute_seconds, source_release_id, publication_id, calc_version, computed_at)
-select %(build_id)s, value_check_target_id, supplier_party_id, computed_in_build_id, from_month_kst, to_month_kst,
+select %(build_id)s, supplier_party_id, computed_in_build_id, from_month_kst, to_month_kst,
        read_seconds, compute_seconds, source_release_id, publication_id, calc_version, computed_at
   from mart.value_model_score_target
- where build_id = %(previous)s and value_check_target_id = any(%(keep)s)
+ where build_id = %(previous)s and supplier_party_id = any(%(keep)s)
 """
 
 _INSERT_SCORE_SQL = """
 insert into mart.value_model_score
-  (build_id, value_check_target_id, supplier_party_id, award_month_kst, model_id, model_version, source, outcome,
+  (build_id, supplier_party_id, award_month_kst, model_id, model_version, source, outcome,
    auction_count, expected_wins, replay_wins, expected_amount, replay_amount, actual_expected_wins,
    actual_replay_wins, actual_expected_amount, actual_replay_amount, wins_difference_low, wins_difference_high,
    amount_difference_low, amount_difference_high, computed_in_build_id, source_release_id, publication_id,
    calc_version, computed_at)
-values (%s, %s, %s, %s, %s, %s, 'replay', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+values (%s, %s, %s, %s, %s, 'replay', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 """
 
 _FILL_CLOCK_SQL = "select clock_timestamp()"
@@ -120,9 +120,8 @@ class ScoreBuildPlan:
 
 @dataclass(frozen=True, slots=True)
 class ComputeTarget:
-    """이번 build에서 새로 계산할 확인 대상과 재생 달 범위다."""
+    """이번 build에서 새로 계산할 업체와 재생 달 범위다."""
 
-    value_check_target_id: int
     supplier_party_id: int
     from_month: date
     to_month: date
@@ -222,7 +221,6 @@ class PsycopgValueCheckStore:
                     _INSERT_TARGET_SQL,
                     {
                         "build_id": build_id,
-                        "target": compute.value_check_target_id,
                         "party": compute.supplier_party_id,
                         "from_month": compute.from_month,
                         "to_month": compute.to_month,
@@ -274,7 +272,6 @@ class PsycopgValueCheckStore:
                     [
                         (
                             build_id,
-                            compute.value_check_target_id,
                             compute.supplier_party_id,
                             row.award_month,
                             row.model_id,
@@ -306,7 +303,7 @@ class PsycopgValueCheckStore:
                     _UPDATE_TARGET_SECONDS_SQL,
                     {
                         "build_id": build_id,
-                        "target": compute.value_check_target_id,
+                        "party": compute.supplier_party_id,
                         "read_seconds": Decimal(f"{read_seconds:.3f}"),
                         "compute_seconds": Decimal(f"{compute_seconds:.3f}"),
                     },
