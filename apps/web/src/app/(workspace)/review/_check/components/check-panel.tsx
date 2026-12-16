@@ -1,6 +1,6 @@
 /**
- * @module 책임: 운영자가 둘러보는 업체의 다시 계산한 성적 칸(#444)을 갈래마다 그린다 — 계산하기, 계산 중, 실패, 읽지 못함, 셀 공고 없음,
- * 성적. 성적이 아닌 갈래는 운영 자리라 업체에 보여 줄 때 칸째 빠진다.
+ * @module 책임: 운영자가 둘러보는 업체의 다시 계산한 성적 칸(#444, #1041)을 갈래마다 그린다 — 계산하기, 계산 중, 실패, 읽지 못함, 셀 공고
+ * 없음, 고른 기간을 아직 계산하지 않음, 성적. 성적이 아닌 갈래는 운영 자리라 업체에 보여 줄 때 칸째 빠진다.
  */
 import type { ReactNode } from 'react';
 
@@ -8,10 +8,12 @@ import { cn } from '@/shared/lib/cn';
 import { ReadFailure } from '@/shared/ui/empty-state';
 
 import { hiddenWhilePresenting } from '@/app/(workspace)/review/_firm/utils/presenting';
+import type { CheckRangeView } from '../utils/check-range';
 import type { FirmCheck } from '../utils/present-check';
 import { CheckButton, RefreshButton } from './check-actions';
 import { CheckAnnouncer } from './check-announcer';
 import { CheckCardView } from './check-card';
+import { CheckRangePicker } from './check-range-picker';
 
 const TITLE_ID = 'firm-check-title';
 
@@ -53,10 +55,14 @@ function statusText(check: FirmCheck): string {
         : '계산하지 못했어요.';
     case 'empty':
       return EMPTY_TEXT[check.reason];
+    case 'gap':
+      return `${PERIOD_YEARS[check.period]} 성적은 아직 계산한 적이 없어요.`;
     case 'scored':
       return '다시 계산한 성적이 나왔어요.';
   }
 }
+
+const PERIOD_YEARS = { 12: '1년', 24: '2년', 36: '3년' } as const;
 
 const EMPTY_TEXT = {
   'not-published': '성적을 정리하는 중이에요.',
@@ -67,16 +73,24 @@ const EMPTY_TEXT = {
 function Recalculate({
   check
 }: {
-  readonly check: { readonly targetId: string; readonly businessNumber: string | null };
+  readonly check: {
+    readonly targetId: string;
+    readonly businessNumber: string | null;
+    readonly period?: 12 | 24 | 36;
+  };
 }) {
   return check.businessNumber === null ? undefined : (
-    <CheckButton businessNumber={check.businessNumber} replaceTargetId={check.targetId}>
+    <CheckButton
+      businessNumber={check.businessNumber}
+      replaceTargetId={check.targetId}
+      {...(check.period === undefined ? {} : { periodMonths: check.period })}
+    >
       다시 계산하기
     </CheckButton>
   );
 }
 
-function Body({ check }: { readonly check: FirmCheck }) {
+function Body({ check, range }: { readonly check: FirmCheck; readonly range: CheckRangeView }) {
   const text = statusText(check);
   switch (check.kind) {
     case 'unavailable':
@@ -137,17 +151,43 @@ function Body({ check }: { readonly check: FirmCheck }) {
           <Status>{text}</Status>
         </>
       );
+    case 'gap':
+      return (
+        <>
+          <Head />
+          <CheckRangePicker range={range} />
+          <div className='flex flex-wrap items-center gap-3'>
+            <Status>{text}</Status>
+            {check.businessNumber === null ? null : (
+              <CheckButton
+                businessNumber={check.businessNumber}
+                replaceTargetId={check.targetId}
+                periodMonths={check.period}
+              >
+                {`${PERIOD_YEARS[check.period]} 계산하기`}
+              </CheckButton>
+            )}
+          </div>
+        </>
+      );
     case 'scored':
       return (
         <>
           <Head sub={check.card.periodText} action={<Recalculate check={check} />} />
+          <CheckRangePicker range={range} />
           <CheckCardView card={check.card} />
         </>
       );
   }
 }
 
-export function CheckPanel({ check }: { readonly check: FirmCheck }) {
+export function CheckPanel({
+  check,
+  range
+}: {
+  readonly check: FirmCheck;
+  readonly range: CheckRangeView;
+}) {
   return (
     <section
       aria-labelledby={TITLE_ID}
@@ -159,7 +199,7 @@ export function CheckPanel({ check }: { readonly check: FirmCheck }) {
       )}
     >
       <CheckAnnouncer kind={check.kind} message={statusText(check)} headingId={TITLE_ID} />
-      <Body check={check} />
+      <Body check={check} range={range} />
     </section>
   );
 }
