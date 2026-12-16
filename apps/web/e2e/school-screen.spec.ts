@@ -165,6 +165,77 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     await expect(award).toHaveText(before);
   });
 
+  test('화면 안 그림의 전국 낙찰 옅은 점은 기본 꺼져 있고 범례에서 켜면 그림 뒤에 canvas가 깔린다', async ({
+    page
+  }) => {
+    await open(page, 1366);
+    const past = page.locator('[data-slot="school-past"]');
+    const toggle = past
+      .getByRole('group', { name: '지난 공고 범례' })
+      .getByRole('button', { name: '전국 낙찰' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(past.locator('[data-slot="plot-haze"]')).toHaveCount(0);
+    const read = page.waitForRequest((request) => request.url().includes('/analysis/award-points'));
+    await toggle.click();
+    await read;
+    await expect(page).toHaveURL(/bg=on/);
+    await expect(past.locator('[data-slot="plot-haze"]')).toHaveCount(1);
+    await expect(toggle).toContainText('1,200건');
+  });
+
+  test('크게 보기 판은 전국 낙찰을 기본으로 켜고, 품목을 고르면 요청 query와 건수 글이 바뀐다', async ({
+    page
+  }) => {
+    await open(page, 1366);
+    await page
+      .locator('[data-slot="school-past"]')
+      .getByRole('button', { name: '크게 보기' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: /지난 공고$/ });
+    await expect(dialog.locator('[data-slot="plot-haze"]')).toHaveCount(1);
+    await expect(
+      dialog.getByRole('group', { name: '지난 공고 범례' }).getByRole('button', { name: '전국 낙찰' })
+    ).toHaveAttribute('aria-pressed', 'true');
+    await dialog.getByRole('button', { name: /^전국 낙찰 · 전국 · 모든 품목/ }).click();
+    const filter = page.getByLabel('전국 낙찰 조건');
+    await expect(filter).toContainText('낙찰 1,200건 중 300건 표시');
+    const read = page.waitForRequest(
+      (request) =>
+        request.url().includes('/analysis/award-points') &&
+        new URL(request.url()).searchParams.getAll('items').includes('육류') &&
+        new URL(request.url()).searchParams.getAll('include').includes('monthly')
+    );
+    await filter.getByRole('checkbox', { name: /육류/ }).click();
+    await read;
+    await expect(page).toHaveURL(/bgi=/);
+    await expect(filter).toContainText('낙찰 136건 중 34건 표시');
+    await page.keyboard.press('Escape');
+    await expect(
+      dialog.getByRole('group', { name: '품목별 달 가운데 범례' })
+    ).toContainText('육류 가운데');
+    await expect(dialog.locator('[data-slot="school-past-trends"] polyline').first()).toBeVisible();
+  });
+
+  test('크게 보기에서 확대하면 세로 위 끝을 보이는 기간 안 학교 점에 맞춰 다시 정한다', async ({
+    page
+  }) => {
+    await open(page, 1366);
+    await page
+      .locator('[data-slot="school-past"]')
+      .getByRole('button', { name: '크게 보기' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: /지난 공고$/ });
+    const topLabel = (text: string) => dialog.locator('svg text', { hasText: text });
+    await expect(topLabel('+0.6%p')).toHaveCount(1);
+    await dialog
+      .getByRole('group', { name: '방향키로 점을 옮기면 공고마다 낙찰 값을 읽어 줘요' })
+      .focus();
+    for (let step = 0; step < 4; step += 1) await page.keyboard.press('+');
+    for (let step = 0; step < 10; step += 1) await page.keyboard.press('Shift+ArrowLeft');
+    await expect(topLabel('+0.3%p')).toHaveCount(1);
+    await expect(topLabel('+0.6%p')).toHaveCount(0);
+  });
+
   test('지난 공고 점 그림은 방향키로 점을 옮겨 공고마다 낙찰 값을 읽어 준다', async ({ page }) => {
     await open(page, 1366);
     const plot = page.getByRole('group', {

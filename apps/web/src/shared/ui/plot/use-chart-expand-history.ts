@@ -75,8 +75,13 @@ export function useChartExpandHistory({ keys, shallow }: ChartExpandKeep) {
         return;
       }
       // 쌓은 칸을 그대로 두고 `big`만 지우면 그 칸이 고아로 남아 뒤로 가기가 판 안 선택을 되돌리고, 화면을 떠나려면 두 번 눌러야 한다.
-      const changed = window.location.search !== entry.search;
+      // 판 안에서 바꾼 값이 없으면 뒤로 가기 한 번으로 끝낸다 — 같은 값을 다시 쓰면 주소가 한 번 더 바뀌고, 서버가 세는 값(`shallow` 거짓)이면
+      // 화면을 한 번 더 읽어 닫을 때 깜빡인다.
+      const before = new URLSearchParams(entry.search);
       const snapshot = kept;
+      const changed = Object.entries(snapshot).some(
+        ([key, value]) => (before.get(key) ?? null) !== (value ?? null)
+      );
       window.history.back();
       if (!changed) return;
       await afterPopState();

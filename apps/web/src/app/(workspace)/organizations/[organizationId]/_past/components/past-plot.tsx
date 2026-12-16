@@ -1,6 +1,6 @@
 /**
- * @module 책임: 학교 지난 공고 점 그림 — 하한미달 띠·하한선·가운데 점선·낙찰 점·고른 사업장의 넣은 자리·달 눈금·그림 위 범례 —
- * 을 그리고, 짚은 점의 팁을 단다. 점은 방향키로도 옮겨 짚고, 짚은 공고의 값은 범례 숫자로도 보인다. 크게 보기 판에서는 남은 자리를 채우고
+ * @module 책임: 학교 지난 공고 점 그림 — 하한미달 띠·하한선·가운데 점선·낙찰 점·고른 사업장의 넣은 자리·달 눈금·그림 위 범례, 그 뒤에 까는
+ * 전국 낙찰 옅은 점과 품목 달별 가운데 선 — 을 그리고, 짚은 점의 팁을 단다. 점은 방향키로도 옮겨 짚고, 짚은 공고의 값은 범례 숫자로도 보인다. 크게 보기 판에서는 남은 자리를 채우고
  * 확대한 기간만 그린다(screen-system §9.6).
  */
 'use client';
@@ -23,6 +23,8 @@ import type {
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 import { keyboardOrder, PAST_PLOT_HEIGHT, pastPlotModel } from '../utils/past-plot';
 import { PAST_LEGEND_ONE_LINE_FROM, pastPicked } from '../utils/past-legend';
+import type { TrendLine } from '../utils/national-filter';
+import { NationalHaze, TrendLines } from './past-national-layers';
 import { Dot, PairLines, Tip } from './past-plot-marks';
 
 interface PastPlotProps {
@@ -44,6 +46,13 @@ interface PastPlotProps {
   readonly legend: readonly PlotLegendRow[];
   /** 크게 보기 판에서 남은 세로 자리를 채운다. 이때 그림 최소 높이는 `minHeight`다. */
   readonly fill?: { readonly minHeight: number };
+  /** 그림 틀 뒤에 까는 전국 낙찰 옅은 점(`[개찰 밀리초, %p, …]`)이다. 끄면 null이다. 세로 위 끝을 정하지 않는다. */
+  readonly haze?: Float64Array | null;
+  /** 고른 품목의 달별 가운데 선(앞 셋)과 그 범례 줄이다. 크게 보기에서만 준다. */
+  readonly trends?: {
+    readonly lines: readonly TrendLine[];
+    readonly legend: readonly PlotLegendRow[];
+  };
 }
 
 function PlotLayers({
@@ -134,6 +143,14 @@ function PlotLayers({
         >
           ↑ {formatCount(props.overCount)}
         </text>
+      )}
+      {props.trends === undefined || props.trends.lines.length === 0 ? null : (
+        <TrendLines
+          lines={props.trends.lines}
+          width={width}
+          height={height}
+          span={{ from: props.from, to: props.to, top: props.top }}
+        />
       )}
       <PairLines pairs={model.pairs} plotRight={model.plotRight} />
       {model.medianY === null ? null : (
@@ -227,12 +244,27 @@ export function PastPlot(props: PastPlotProps) {
       )}
     >
       <PlotLegend label='지난 공고 범례' rows={legend} oneLineFrom={PAST_LEGEND_ONE_LINE_FROM} />
+      {props.trends === undefined || props.trends.legend.length === 0 ? null : (
+        <PlotLegend label='품목별 달 가운데 범례' rows={props.trends.legend} />
+      )}
       <PlotFrame
         height={props.fill?.minHeight ?? PAST_PLOT_HEIGHT}
         fill={props.fill !== undefined}
         label={props.label}
         onFrame={setFrame}
         svgProps={{ role: 'group' }}
+        renderBackground={
+          props.haze === undefined || props.haze === null
+            ? undefined
+            : (width, height) => (
+                <NationalHaze
+                  points={props.haze ?? new Float64Array()}
+                  width={width}
+                  height={height}
+                  span={{ from: props.from, to: props.to, top: props.top }}
+                />
+              )
+        }
       >
         {(width, height) => (
           <PlotLayers

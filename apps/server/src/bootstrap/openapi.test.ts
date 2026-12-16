@@ -34,6 +34,7 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/analysis/areas/{eligibilityAreaId}/organizations",
       "/api/v1/analysis/areas/{eligibilityAreaId}/summary",
       "/api/v1/analysis/areas/{eligibilityAreaId}/winners",
+      "/api/v1/analysis/award-points",
       "/api/v1/analysis/condition-options",
       "/api/v1/analysis/distribution",
       // 하한선 자리(PDR-0009)다. 지역 목록을 고정 경로로 먼저 두어 같은 prefix의 조회와 겹치지 않게 한다.
@@ -272,6 +273,7 @@ describe("canonical OpenAPI 산출물", () => {
         "listMyBidBoardArrivals",
         "listMyBusinesses",
         "listMyFilterCombinations",
+        "listNationalAwardPoints",
         "listOpenAuctions",
         "listOperatorCustomerChanges",
         "listOperatorCustomerNoteMatches",

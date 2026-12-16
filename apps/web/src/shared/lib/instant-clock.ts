@@ -1,11 +1,13 @@
 /**
- * @module 책임: 계약의 UTC instant 글(`2026-11-23T02:00:00Z`)을 그림 가로축 밀리초와 KST 날짜 글(`11월 23일`)로 옮긴다. 브라우저가 지역
- * 지난 낙찰 점을 그릴 때 쓰므로 `Temporal` runtime(서버 전용)과 `Date`(금지)를 쓰지 않고 달력 셈만 한다.
+ * @module 책임: 계약의 UTC instant 글(`2026-11-23T02:00:00Z`)과 KST 달 글(`2026-11`)을 그림 가로축 밀리초와 KST 날짜 글(`11월 23일`)로
+ * 옮긴다. 브라우저가 낙찰 점(공고 상세 지역 점·학교 상세 전국 점)을 그릴 때 쓰므로 `Temporal` runtime(서버 전용)과 `Date`(금지)를 쓰지 않고
+ * 달력 셈만 한다.
  */
 
 const DAY = 86_400_000;
 /** 한국은 1988년 뒤로 일광 절약 시간이 없어 UTC+9 고정이다. 계약의 instant는 그 뒤 시각뿐이다. */
 const KST_OFFSET = 9 * 3_600_000;
+const KST_MONTH = /^(\d{4})-(\d{2})$/;
 const INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?Z$/;
 
 /** 그레고리력 날짜의 1970-01-01부터 날 수다(Howard Hinnant `days_from_civil`). */
@@ -48,4 +50,18 @@ export function instantMilliseconds(instant: string): number {
 export function kstMonthDayOf(milliseconds: number): string {
   const { month, day } = civilFromDays(Math.floor((milliseconds + KST_OFFSET) / DAY));
   return `${month}월 ${day}일`;
+}
+
+/**
+ * KST 달(`2026-11`) 한가운데의 밀리초다 — 그 달 첫날 자정과 다음 달 첫날 자정의 가운데. 달별 값(가운데 값)을 그 달 눈금 사이에 놓을 때
+ * 쓴다. 모양이 틀리면 계약 위반이라 던진다.
+ */
+export function kstMonthMiddleMilliseconds(month: string): number {
+  const match = KST_MONTH.exec(month);
+  if (match === null) throw new RangeError(`KST 달 글이 아니다: ${month}`);
+  const year = Number(match[1]);
+  const index = Number(match[2]);
+  const start = daysFromCivil(year, index, 1);
+  const next = index === 12 ? daysFromCivil(year + 1, 1, 1) : daysFromCivil(year, index + 1, 1);
+  return ((start + next) / 2) * DAY - KST_OFFSET;
 }

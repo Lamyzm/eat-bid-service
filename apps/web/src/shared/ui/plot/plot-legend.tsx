@@ -8,7 +8,12 @@ import { cn } from '@/shared/lib/cn';
 import { Icons } from '@/shared/ui/icons';
 import { Toggle } from '@/shared/ui/toggle';
 
-import type { PlotLegendEntry, PlotLegendRow, PlotSwatch } from './plot-legend-layout';
+import {
+  PLOT_SERIES_LINES,
+  type PlotLegendEntry,
+  type PlotLegendRow,
+  type PlotSwatch
+} from './plot-legend-layout';
 
 function Swatch({ kind }: { readonly kind: PlotSwatch }) {
   switch (kind) {
@@ -38,6 +43,33 @@ function Swatch({ kind }: { readonly kind: PlotSwatch }) {
           />
         </svg>
       );
+    case 'haze':
+      return (
+        // 바탕의 옅은 점 셋이다. 그림의 canvas 점과 같은 글자 3 회색을 흐리게 둔다.
+        <svg viewBox='0 0 12 10' className='h-2.5 w-3' aria-hidden='true'>
+          <rect x={1} y={5} width={2} height={2} className='fill-ink-3 opacity-60' />
+          <rect x={5} y={2} width={2} height={2} className='fill-ink-3 opacity-60' />
+          <rect x={9} y={6} width={2} height={2} className='fill-ink-3 opacity-60' />
+        </svg>
+      );
+    case 'series-1':
+    case 'series-2':
+    case 'series-3': {
+      const line = PLOT_SERIES_LINES.find((style) => style.swatch === kind) ?? PLOT_SERIES_LINES[0];
+      return (
+        <svg viewBox='0 0 16 6' className='h-1.5 w-4' aria-hidden='true'>
+          <path
+            d='M0 3h16'
+            className={line.className}
+            strokeWidth={line.width}
+            strokeDasharray={line.dash}
+            strokeLinecap='round'
+          />
+        </svg>
+      );
+    }
+    case 'none':
+      return null;
     case 'stem':
     case 'open':
       return (
@@ -60,7 +92,9 @@ function RowBody({ row }: { readonly row: PlotLegendEntry }) {
       <span className='text-ink-2'>{row.name}</span>
       {/* 값은 짚을 때마다 바뀐다. 켜고 끄는 단추의 이름에 섞이면 짚을 때마다 단추 이름이 바뀌므로 단추는 계열 이름만 이름으로 쓴다(아래 aria-label).
           값은 그림의 낭독 글(aria-live)이 따로 읽는다. */}
-      <span className='font-semibold text-ink-1 tabular-nums'>{row.value}</span>
+      {row.value === '' ? null : (
+        <span className='font-semibold text-ink-1 tabular-nums'>{row.value}</span>
+      )}
     </>
   );
 }

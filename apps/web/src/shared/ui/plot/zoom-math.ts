@@ -58,12 +58,15 @@ const PINCH_MAX_DELTA = 50;
  * 트랙패드 핀치인가. Chrome·Edge·Firefox는 핀치를 Ctrl+휠 사건으로 보내 마우스 Ctrl+휠과 키 상태로는 가를 수 없다. 핀치는 px 단위
  * (`deltaMode` 0)의 작은 소수 값을 잇달아 보내고, 마우스 휠은 한 칸이 큰 값이거나 줄 단위다. 셋을 다 만족할 때만 핀치로 본다 — 틀리면
  * 마우스 Ctrl+휠을 가로채 브라우저 글자 키우기를 막으므로(WCAG 1.4.4) 애매하면 브라우저에 돌려준다.
+ *
+ * 브라우저 확대를 키우면 마우스 한 칸이 CSS px로 작아진다(300%에서 100 → 33.33, 작은 소수). 그래서 크기는 `pixelScale`(화면 px 대 CSS px,
+ * 곧 `devicePixelRatio`)을 곱해 화면 px로 되돌려 견준다. 소수인지는 받은 값 그대로 본다 — 되돌린 값은 핀치의 작은 소수도 정수로 만들 수 있다.
  */
-export function isPinch(event: WheelInput): boolean {
+export function isPinch(event: WheelInput, pixelScale = 1): boolean {
   return (
     event.ctrlKey &&
     event.deltaMode === 0 &&
-    Math.abs(event.deltaY) < PINCH_MAX_DELTA &&
+    Math.abs(event.deltaY * Math.max(1, pixelScale)) < PINCH_MAX_DELTA &&
     !Number.isInteger(event.deltaY)
   );
 }
@@ -86,10 +89,15 @@ export type WheelIntent =
 
 /**
  * 크게 보기 판 그림 위 휠 사건 하나를 가른다. null이면 손대지 않고 브라우저에 돌려준다(마우스 Ctrl+휠 = 글자 키우기).
- * 가로로 더 크게 민 트랙패드 사건은 옮기기, 나머지 휠은 확대(아래로 굴리면 넓게)다. `widthPx`는 그림 칸 폭이다.
+ * 가로로 더 크게 민 트랙패드 사건은 옮기기, 나머지 휠은 확대(아래로 굴리면 넓게)다. `widthPx`는 그림 칸 폭, `pixelScale`은
+ * `devicePixelRatio`다(`isPinch`).
  */
-export function wheelIntent(event: WheelInput, widthPx: number): WheelIntent | null {
-  if (event.ctrlKey && !isPinch(event)) return null;
+export function wheelIntent(
+  event: WheelInput,
+  widthPx: number,
+  pixelScale = 1
+): WheelIntent | null {
+  if (event.ctrlKey && !isPinch(event, pixelScale)) return null;
   const dx = pixels(event.deltaX, event.deltaMode);
   const dy = pixels(event.deltaY, event.deltaMode);
   if (!event.ctrlKey && Math.abs(dx) > Math.abs(dy))

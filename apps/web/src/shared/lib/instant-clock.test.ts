@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Temporal } from '@eatbid/domain';
 
-import { instantMilliseconds, kstMonthDayOf } from './instant-clock';
+import { instantMilliseconds, kstMonthDayOf, kstMonthMiddleMilliseconds } from './instant-clock';
 
 describe('instant 글을 밀리초와 KST 날짜로 옮김', () => {
   test('Temporal과 같은 밀리초를 낸다', () => {
@@ -17,5 +17,13 @@ describe('instant 글을 밀리초와 KST 날짜로 옮김', () => {
 
   test('모양이 틀린 글은 던진다', () => {
     expect(() => instantMilliseconds('2026-11-23 02:00')).toThrow();
+  });
+
+  test('KST 달 가운데는 그 달 첫날과 다음 달 첫날 자정의 가운데다', () => {
+    const start = Temporal.PlainDate.from('2026-02-01').toZonedDateTime('Asia/Seoul').epochMilliseconds;
+    const next = Temporal.PlainDate.from('2026-03-01').toZonedDateTime('Asia/Seoul').epochMilliseconds;
+    expect(kstMonthMiddleMilliseconds('2026-02')).toBe((start + next) / 2);
+    expect(kstMonthDayOf(kstMonthMiddleMilliseconds('2026-12'))).toBe('12월 16일');
+    expect(() => kstMonthMiddleMilliseconds('2026-13-01')).toThrow();
   });
 });
