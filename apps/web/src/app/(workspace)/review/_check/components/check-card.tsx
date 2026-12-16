@@ -160,8 +160,9 @@ export function CheckCardView({ card }: { readonly card: CheckCard }) {
           </table>
         </div>
         <p className='text-label text-pretty text-ink-2'>
-          모델 줄의 숫자는 이 값을 넣었다면 낙찰이에요. 다른 업체의 투찰가와 예정가격은 그대로 두고
-          이 업체 투찰가만 바꿨어요. 자료나 모형이 없는 달은 그 모델 합계에서 뺐어요.
+          모델 줄의 숫자는 &apos;이 값을 넣었다면 낙찰&apos;로 센 건수와 금액이에요. 다른 업체의
+          투찰가와 예정가격은 그대로 두고 이 업체 투찰가만 바꿨어요. 자료나 모형이 없는 달은 그 모델
+          합계에서 뺐어요.
         </p>
         <p data-slot='check-selection' className='text-label text-pretty text-ink-2'>
           <b className='text-ink-1'>
