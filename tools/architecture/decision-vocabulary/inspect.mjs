@@ -45,8 +45,10 @@ export function inspectDecisionVocabulary({ repoRoot, sourceRoots }) {
       const source = readFileSync(filePath, "utf8");
       const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true, filePath.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
       for (const { text, position } of visibleTexts(sourceFile)) {
-        for (const { rule, pattern, reason } of DECISION_VOCABULARY_RULES) {
-          const match = pattern.exec(text);
+        for (const { rule, pattern, reason, allowed = [] } of DECISION_VOCABULARY_RULES) {
+          // 정본 예외 문형은 같은 길이의 빈칸으로 지운 뒤 본다. 그 밖의 글자는 그대로라 다른 문형은 여전히 잡힌다.
+          const checked = allowed.reduce((current, exception) => current.replace(exception, (found) => " ".repeat(found.length)), text);
+          const match = pattern.exec(checked);
           if (!match) continue;
           const { line } = sourceFile.getLineAndCharacterOfPosition(position);
           findings.push({ path: normalizedPath(repoRoot, filePath), line: line + 1, rule, phrase: match[0], reason });
