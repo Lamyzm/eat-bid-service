@@ -1,0 +1,121 @@
+/**
+ * @module 책임: 학교 지난 공고 점 그림의 좌표(가로 개찰 시각·세로 하한선 대비 %p)와 눈금·위 끝 밖 건수를 폭 하나에서 정한다. 그리는 잎은
+ * 이 결과만 읽는다. 세로 위 끝은 이 학교 낙찰 점이 다 들어가는 가장 낮은 칸(`TOP_STEPS`)이라 하한선 가까이 몰린 학교는 +0.3%p로
+ * 촘촘하고, 멀리 떨어진 학교도 점이 빈 판으로 사라지지 않는다. 공고 상세 지난 낙찰 그림과 같은 축 규칙이다.
+ */
+import { linearScale } from '@/shared/ui/plot/scale';
+
+import { plotNumber } from '@/app/(workspace)/organizations/[organizationId]/_utils/decimal';
+import type {
+  MonthTick,
+  OwnBid,
+  PastRow
+} from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
+
+export const PAST_PLOT_HEIGHT = 340;
+/** 세로축 위 끝(%p) 후보다. 셋으로 나눠 떨어지는 값만 두어 눈금 셋이 고르다. 마지막 칸을 넘는 공고는 점 대신 글로 센다. */
+const TOP_STEPS = [0.3, 0.6, 0.9, 1.5, 3] as const;
+/** 하한미달 띠의 깊이(px)다. 낙찰 값은 하한선 아래일 수 없어 띠는 넣은 값 자리 표시라 위 끝이 바뀌어도 같은 두께다. */
+const BAND_PX = 28;
+const PAD = { right: 52, top: 12, bottom: 28 } as const;
+
+export function pastTopPp(gaps: readonly string[]): number {
+  const highest = Math.max(0, ...gaps.map(plotNumber));
+  return TOP_STEPS.find((step) => highest <= step) ?? TOP_STEPS[TOP_STEPS.length - 1];
+}
+
+export interface PastDot {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  /** `award`는 낙찰 값, `own`은 고른 사업장이 넣은 자리다. */
+  readonly kind: 'award' | 'own';
+  readonly below: boolean;
+  readonly row: PastRow;
+  readonly own: OwnBid | null;
+}
+
+export interface PastPlotModel {
+  readonly dots: readonly PastDot[];
+  readonly ticks: readonly { readonly x: number; readonly label: string }[];
+  readonly levels: readonly { readonly y: number; readonly label: string }[];
+  readonly floorY: number;
+  readonly bandBottom: number;
+  readonly medianY: number | null;
+  readonly plotRight: number;
+}
+
+export function pastPlotModel(input: {
+  readonly width: number;
+  readonly from: number;
+  readonly to: number;
+  readonly monthTicks: readonly MonthTick[];
+  readonly rows: readonly PastRow[];
+  /** 넣은 자리를 그릴 사업장이다. 끄면 null이다. */
+  readonly businessId: string | null;
+  readonly showAwards: boolean;
+  readonly medianPp: string | null;
+  readonly top: number;
+}): PastPlotModel {
+  const height = PAST_PLOT_HEIGHT;
+  const plotRight = Math.max(1, input.width - PAD.right);
+  const x = linearScale([input.from, input.to], [6, plotRight - 6]);
+  const floorY = height - PAD.bottom - BAND_PX;
+  const scale = linearScale([0, input.top], [floorY, PAD.top]);
+  // 하한선 아래 넣은 값은 깊이와 상관없이 띠 가운데에 놓는다 — 띠는 "하한미달"이라는 자리이지 눈금이 아니다.
+  const yOf = (gap: number) => (gap < 0 ? floorY + BAND_PX / 2 : scale.toPixel(gap));
+  const dots: PastDot[] = [];
+  for (const row of input.rows) {
+    if (row.at < input.from || row.gapPp === null) continue;
+    const own = input.businessId === null ? undefined : row.own[input.businessId];
+    if (own?.gapPp !== null && own?.gapPp !== undefined) {
+      const gap = plotNumber(own.gapPp);
+      if (gap <= input.top)
+        dots.push({
+          id: `own-${row.auctionId}`,
+          x: x.toPixel(row.at),
+          y: yOf(gap),
+          kind: 'own',
+          below: gap < 0,
+          row,
+          own
+        });
+    }
+    const gap = plotNumber(row.gapPp);
+    if (!input.showAwards || gap > input.top) continue;
+    dots.push({
+      id: row.auctionId,
+      x: x.toPixel(row.at),
+      y: yOf(gap),
+      kind: 'award',
+      below: false,
+      row,
+      own: own ?? null
+    });
+  }
+  // 눈금 글이 서로 겹치지 않게 달 사이 폭이 좁으면 두 달마다 하나만 남긴다.
+  const shown = input.monthTicks.filter((tick) => tick.at >= input.from);
+  const spacing = shown.length > 1 ? plotRight / shown.length : plotRight;
+  const step = spacing < 56 ? 2 : 1;
+  return {
+    dots,
+    ticks: shown
+      .filter((_, index) => index % step === (shown.length - 1) % step)
+      .map((tick) => ({ x: x.toPixel(tick.at), label: tick.label })),
+    levels: [1, 2, 3].map((part) => ({
+      y: scale.toPixel((input.top * part) / 3),
+      label: `+${((input.top * part) / 3).toFixed(1)}`
+    })),
+    floorY,
+    bandBottom: floorY + BAND_PX,
+    medianY: input.medianPp === null ? null : yOf(Math.min(plotNumber(input.medianPp), input.top)),
+    plotRight
+  };
+}
+
+/** 키보드로 옮겨 다닐 점 순서(개찰 시각 순, 같은 공고는 낙찰 점 먼저)다. */
+export function keyboardOrder(dots: readonly PastDot[]): readonly PastDot[] {
+  return dots.toSorted(
+    (left, right) => left.x - right.x || Number(left.kind === 'own') - Number(right.kind === 'own')
+  );
+}

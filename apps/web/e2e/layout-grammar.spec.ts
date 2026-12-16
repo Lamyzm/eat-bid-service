@@ -61,6 +61,7 @@ const ROUTES = [
   '/analysis',
   '/analysis/national',
   '/auctions/9105',
+  '/organizations/42',
   '/admin',
   '/terms'
 ] as const;

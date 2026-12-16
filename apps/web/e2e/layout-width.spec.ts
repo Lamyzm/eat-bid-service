@@ -11,8 +11,8 @@ import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/ses
 
 test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
 
-// 업무 셸(위 머리) 아래 화면을 꼴마다 넣는다. narrow는 약관·방침, flow는 결과·넣을 공고(줄기)·성적·심화 분석(잠시)·학교 상세,
-// panels는 공고 상세다. 꼴은 화면이 고른 값을 읽어 판정하므로 화면이 꼴을 옮겨도 이 목록은 그대로 둔다.
+// 업무 셸(위 머리) 아래 화면을 꼴마다 넣는다. narrow는 약관·방침, flow는 결과·넣을 공고(줄기)·성적·심화 분석(잠시),
+// panels는 학교 상세·공고 상세다. 꼴은 화면이 고른 값을 읽어 판정하므로 화면이 꼴을 옮겨도 이 목록은 그대로 둔다.
 // 운영 화면은 왼쪽 메뉴가 있는 다른 셸이라 제목 x를 같은 줄로 대지 않는다.
 const ROUTES = [
   '/terms',
