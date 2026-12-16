@@ -16,6 +16,11 @@ if (ownerUrl === undefined || (data !== "synthetic" && data !== "restored")) {
 const owner = postgres(ownerUrl, { max: 1, onnotice: () => undefined });
 try {
   if (data === "synthetic") {
+    // 클러스터의 마이그레이션 Job은 운영 `migrate.ts`대로 기준 어휘(코드 체계·품목 원자)를 심는다. 합성 자료는 같은 고정 id로 자기 어휘를
+    // 심으므로(시험 fixture는 그 시드를 건너뛴다) 갓 만든 일회용 DB의 기준 어휘를 비우고 넣는다. 다른 core·app 표는 이때 비어 있다.
+    const [rows] = await owner<{ count: string }[]>`select count(*)::text as count from core.auction_attempt`;
+    if (rows?.count !== "0") throw new Error("공고가 이미 있는 DB다 — 합성 자료는 갓 만든 일회용 DB에만 채운다");
+    await owner.unsafe("truncate core.code_scheme cascade");
     await seedSyntheticVolume(owner);
     console.log("합성 운영 규모 자료를 채웠다.");
   }

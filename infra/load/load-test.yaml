@@ -49,6 +49,9 @@ spec:
           - name: k6
             template: k6
             dependencies: [server]
+            # 문턱을 넘으면 k6가 99로 끝난다. 결과는 report가 내므로 회차는 이어 간다.
+            continueOn:
+              failed: true
             arguments:
               parameters:
                 - name: server-ip
@@ -114,9 +117,6 @@ spec:
       inputs:
         parameters:
           - name: server-ip
-      # 문턱을 넘으면 k6가 99로 끝난다. 결과는 report가 내므로 회차는 이어 간다.
-      continueOn:
-        failed: true
       container:
         image: grafana/k6:1.4.2
         imagePullPolicy: IfNotPresent

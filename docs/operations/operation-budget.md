@@ -139,9 +139,21 @@ pnpm --dir apps/server exec bun test src/testing/read-plan.integration.test.ts -
 **이 PC에서 하네스 확인.** `apps/server/fixtures/load/hold-synthetic-database.ts`가 읽기 계획 검사와 같은 합성 DB(1/100 자료)를 띄운다.
 그 위의 지연은 운영 크기가 아니므로 하네스가 도는지와 상대 순서만 본다. 무거운 일 잠금(`F:/eatbid-local/heavy-lock`) 아래에서 돈다.
 
-**운영 크기 판정(남은 일).** R2 매시 백업의 최신 덤프를 복원한 일회용 DB, 실제 서버 이미지, 수집 쪽 부하(history-marts 재생성과
-poll-results 재생)를 한 Argo WorkflowTemplate `eatbid-load-test`로 묶는다(ADR 0125 결정 5). 운영 클러스터에는 넣지 않으므로 dev 클러스터
-(별도 기기) 또는 이 PC의 k3d가 필요하다. 계획 단계를 돌릴 이미지(bun + fixtures)가 아직 없다.
+**로컬 k3d 회차(사람이 누름).** Argo WorkflowTemplate `eatbid-load-test`(`infra/load/load-test.yaml`)를 이 PC의 k3d에 세워 한 회차를
+돈다. 운영 클러스터에는 넣지 않는다(ADR 0125 결정 5).
+
+```powershell
+pnpm workflow:load-test -- --scale 2 --duration 10m --accounts 1000
+```
+
+- 사장님이 PC를 쓰지 않는 시간에, 사람이 터미널에서 직접 누른다. 터미널이 아니면 시작하지 않는다(예약 없음).
+- 무거운 일 잠금(`F:/eatbid-local/heavy-lock`, `--lock`으로 바꿈)이 잡혀 있으면 시작하지 않는다.
+- 하는 일: k3d 클러스터 `eatbid-load` → argo-smoke와 같은 준비(운영과 같은 Argo chart·overlay·역할·마이그레이션·권한) → 서버·prepare 이미지
+  빌드 → 회차 제출(prepare: 합성 자료·계정·계획 → server daemon → k6와 운영 템플릿의 history-marts 동시 → report) → 결과를
+  `.load-results/<회차>.json`에 쓰고 클러스터를 지운다(`--keep`이면 남김). 수집 부하의 계산 version은 렌더한 `eatbid-dataplane` 기본값을 넘긴다.
+- 언제: 큰 배포 전, 성수기 앞(2월 말·8월 말), 등급 숫자를 바꿀 때.
+- 남은 일: 운영 크기 표본(R2 매시 백업 복원)을 채우는 단계. 지금 회차는 합성 1/100 자료(`data=synthetic`)다. 복원본은 사람이 미리 채운 DB에
+  `data=restored`로 돌리는 길을 열어 두었다.
 
 **첫 하네스 실행(2026-12-16, 이 PC, 합성 1/100 자료, 계정 200, 모형의 0.5배 = 약 85 rps, 2분).** 요청 10,177개, 실패 0. 등급 p95를 넘은
 것은 session 셋(세션 197ms·내 사업장 260ms·수집 표지 166ms, 기준 100ms)과 list 둘(조건 칩 449ms·새로 온 공고 432ms, 기준 300ms)이다.

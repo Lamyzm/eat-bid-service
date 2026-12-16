@@ -122,7 +122,17 @@ export async function runLoadTest({ cwd = process.cwd(), argv = process.argv.sli
     const file = join(out, `${name}.json`);
     writeFileSync(file, summary || JSON.stringify({ phase: finished.status?.phase, message: finished.status?.message ?? null }));
     process.stdout.write(`${summary}\n결과: ${file} (회차 ${finished.status?.phase})\n`);
-    if (finished.status?.phase !== "Succeeded") throw new Error(`부하 시험 회차가 ${finished.status?.phase}로 끝났습니다: ${finished.status?.message ?? ""}`);
+    if (finished.status?.phase !== "Succeeded") {
+      // 회차가 실패하면 어느 단계가 왜 죽었는지와 그 파드 로그 끝을 남긴다. 클러스터는 곧 지워지므로 지금 읽지 않으면 원인이 사라진다.
+      const items = JSON.parse(pods || "{\"items\":[]}").items;
+      for (const node of Object.values(finished.status?.nodes ?? {})) {
+        if (node.type !== "Pod" || node.phase === "Succeeded") continue;
+        process.stdout.write(`✖ ${node.displayName}: ${node.phase} ${node.message ?? ""}\n`);
+        const pod = items.find((item) => item.metadata?.annotations?.["workflows.argoproj.io/node-id"] === node.id)?.metadata?.name;
+        if (pod !== undefined) process.stdout.write(`${kubectl(root, ["logs", pod, "-c", "main", "--tail", "40"], { capture: true }, LOAD_TARGET).stdout}\n`);
+      }
+      throw new Error(`부하 시험 회차가 ${finished.status?.phase}로 끝났습니다: ${finished.status?.message ?? ""}`);
+    }
   } finally {
     if (keep) process.stdout.write(`클러스터를 남깁니다: kubectl --context ${LOAD_TARGET.context} -n eatbid ...\n`);
     else run(root, "k3d", ["cluster", "delete", LOAD_TARGET.cluster]);
