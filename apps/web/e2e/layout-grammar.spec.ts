@@ -28,11 +28,6 @@ type Pending = {
   readonly why: string;
 };
 const PENDING: Readonly<Record<string, Pending>> = {
-  '/today': {
-    margins: PENDING_MARGINS_UNTIL,
-    overflowBelow: 1024,
-    why: '사업장이 열로 늘어나는 옛 결과 표다. 줄기는 R2 결과 화면 #925, 휴대폰 넘침은 #416이 갚는다'
-  },
   '/review': {
     margins: PENDING_MARGINS_UNTIL,
     overflowBelow: 1024,
@@ -56,7 +51,8 @@ const GAPS_FROM = 1024;
 
 const ROUTES = [
   '/work',
-  '/today',
+  '/results',
+  '/results/others',
   '/review',
   '/analysis',
   '/analysis/national',

@@ -85,15 +85,6 @@ test('기간 고르개는 고른 사업장을 지키며 고른 달 수를 주소
   await expect(page.locator('[data-slot="month-trend"]').locator('li')).toHaveCount(12);
 });
 
-test('결과 화면 띠의 성적 보기는 그 사업장 판으로 온다', async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/today');
-  await page.getByRole('link', { name: '성적 보기' }).first().click();
-  await expect(page).toHaveURL(/\/review\?business=\d+$/);
-  await expect(page.getByRole('heading', { name: '성적', level: 1 })).toBeVisible();
-  await expect(page.locator('[data-slot="review-business"]')).toHaveCount(1);
-});
-
 test('운영자가 업체를 보여 주거나 인쇄하면 운영 자리(업체 막대·고르개·같은 번호 업체·값 종류·운영 메뉴·계정)가 빠지고 Esc로 돌아온다', async ({
   page
 }) => {

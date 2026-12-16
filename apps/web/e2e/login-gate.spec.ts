@@ -12,8 +12,8 @@ const AUCTION_ID = '9007199254740993';
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test('미로그인 브라우저는 결과 화면 대신 로그인 화면을 본다', async ({ page }) => {
-  await page.goto('/today');
-  await expect(page).toHaveURL(/\/login\?next=%2Ftoday$/);
+  await page.goto('/results');
+  await expect(page).toHaveURL(/\/login\?next=%2Fresults$/);
   await expect(page.getByRole('button', { name: 'Google로 로그인' })).toBeVisible();
 });
 
