@@ -1,7 +1,8 @@
-"""모듈 책임: 확인 대상 재생이 app·mart·core에서 읽는 것(대기 줄 판정 재료, 개찰 달별 보관 모형, 재생 공고의 예정가격 비율·기초금액)을 읽기 전용으로 모은다.
+"""모듈 책임: 업체 재생 성적이 app·mart·core에서 읽는 것(대기 줄 판정 재료, 개찰 달별 보관 모형, 재생 공고의 예정가격 비율·기초금액)을 읽기 전용으로 모은다.
 
 대기 줄 판정은 이 모듈의 `pending_work` 하나가 정한다. 서버의 상태 판정(`administer-value-check.ts`)과 같은 규칙이다:
-활성 성적에 줄이 있으면 끝, 마지막 계산 build가 실패했으면 다시 집지 않음, 그 밖(한 번도 안 집음, 계산하다 죽은 build)은 대기다.
+활성 성적의 끝 달이 지난 달이면 끝, 같은 끝 달로 마지막 계산 build가 실패했으면 다시 집지 않음, 그 밖(한 번도 안 집음, 달이 넘어감,
+계산하다 죽은 build)은 대기다.
 계산하다 죽은 build를 대기로 보는 까닭은 이 예약이 mart mutex를 잡고 돌기 때문이다 — 회차가 시작할 때 `building`인 성적 build는 앞
 회차가 끝내지 못하고 죽은 것뿐이다.
 """
@@ -10,17 +11,24 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
 from eatbid.transaction_scope import require_idle
 
+# 성적을 매길 업체다. 운영자가 넣은 확인 대상과 값을 받는 등록 업체(`app.learned_pick_value_target`)의 합이다(ADR 0123 결정 2).
+# 같은 업체가 둘 다에 있어도 한 줄이다. `first_since`는 줄 세우기(먼저 들어온 업체부터), `last_since`는 실패 뒤 다시 집기의 기준이다.
 _ACTIVE_TARGETS_SQL = """
-select value_check_target_id, supplier_party_id, added_at
-  from app.value_check_target
- where removed_at is null
- order by added_at, value_check_target_id
+select supplier_party_id, min(since), max(since)
+  from (select supplier_party_id, added_at as since
+          from app.value_check_target
+         where removed_at is null
+        union all
+        select supplier_party_id, target_since
+          from app.learned_pick_value_target) target
+ group by supplier_party_id
+ order by 2, 1
 """
 
 _ACTIVE_SCORE_BUILD_SQL = """
@@ -30,19 +38,19 @@ select b.build_id
 """
 
 _SCORE_TARGETS_SQL = """
-select value_check_target_id, supplier_party_id, computed_in_build_id
+select supplier_party_id, computed_in_build_id, to_month_kst
   from mart.value_model_score_target
  where build_id = %s
- order by value_check_target_id
+ order by supplier_party_id
 """
 
-# 확인 대상마다 그 대상을 새로 계산하려던 가장 늦은 build의 상태다. 옮겨 온 줄(계산한 build가 자기가 아닌 줄)은 계산이 아니다.
+# 업체마다 그 업체를 새로 계산하려던 가장 늦은 build의 상태·끝 달·시작 시각이다. 옮겨 온 줄(계산한 build가 자기가 아닌 줄)은 계산이 아니다.
 _LAST_RUN_SQL = """
-select distinct on (t.value_check_target_id) t.value_check_target_id, b.status
+select distinct on (t.supplier_party_id) t.supplier_party_id, b.status, t.to_month_kst, b.started_at
   from mart.value_model_score_target t
   join mart.build b on b.build_id = t.build_id
  where t.computed_in_build_id = t.build_id
- order by t.value_check_target_id, t.build_id desc
+ order by t.supplier_party_id, t.build_id desc
 """
 
 # 개찰 달마다 K2 모형 한 벌이다. 활성 모형(지금 달), 보관 import로 검증까지만 한 모형(지난 달), 물린 모형이 모두 후보다. 같은 달에
@@ -73,16 +81,25 @@ class ValueCheckReadError(RuntimeError):
 
 @dataclass(frozen=True, slots=True)
 class CheckTarget:
-    value_check_target_id: int
+    """성적을 매길 업체 하나다. 두 시각은 그 업체를 대상으로 만든 사건(확인 대상 넣기, 값 받기 시작) 중 가장 이른·늦은 시각이다."""
+
     supplier_party_id: int
-    added_at: datetime
+    first_since: datetime
+    last_since: datetime
 
 
 @dataclass(frozen=True, slots=True)
 class ScoreTargetRow:
-    value_check_target_id: int
     supplier_party_id: int
     computed_in_build_id: int
+    to_month: date
+
+
+@dataclass(frozen=True, slots=True)
+class LastRun:
+    status: str
+    to_month: date
+    started_at: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,12 +109,12 @@ class CheckState:
     targets: tuple[CheckTarget, ...]
     active_build_id: int | None
     active_rows: tuple[ScoreTargetRow, ...]
-    last_run_status: dict[int, str]
+    last_runs: dict[int, LastRun]
 
 
 @dataclass(frozen=True, slots=True)
 class PendingWork:
-    """이번 회차가 할 일이다. 새로 계산할 대상은 많아야 하나이고, 성적에서 뺄 대상은 여럿일 수 있다."""
+    """이번 회차가 할 일이다. 새로 계산할 업체는 많아야 하나이고, 성적에서 뺄 업체는 여럿일 수 있다."""
 
     compute: CheckTarget | None
     keep: tuple[ScoreTargetRow, ...]
@@ -108,26 +125,45 @@ class PendingWork:
         return self.compute is None and not self.dropped
 
 
-def pending_work(state: CheckState) -> PendingWork:
-    """가장 먼저 넣은 대기 줄 하나를 고르고, 활성 성적에서 옮길 줄과 뺄 줄을 가른다."""
-    active_ids = {target.value_check_target_id for target in state.targets}
-    in_score = {row.value_check_target_id for row in state.active_rows}
-    compute = next(
+def _due(target: CheckTarget, state: CheckState, last_month: date) -> bool:
+    """이 업체를 이번 회차에 계산해야 하나. 성적이 없거나 끝 달이 지난 달보다 앞서면(달이 넘어감) 계산한다.
+
+    같은 끝 달로 계산하다 실패했으면 다시 집지 않는다 — 실패가 회차마다 mutex를 붙잡지 않게 하려는 것이다. 다음 달로 넘어가거나 그 실패 뒤에
+    운영자가 다시 넣으면(늦은 시각이 실패 시작보다 뒤) 다시 집는다(ADR 0114 결정 5, ADR 0123 결정 3).
+    """
+    current = next(
         (
-            target
-            for target in state.targets
-            if target.value_check_target_id not in in_score
-            and state.last_run_status.get(target.value_check_target_id) != "failed"
+            row
+            for row in state.active_rows
+            if row.supplier_party_id == target.supplier_party_id
         ),
         None,
     )
+    if current is not None and current.to_month >= last_month:
+        return False
+    last = state.last_runs.get(target.supplier_party_id)
+    return not (
+        last is not None
+        and last.status == "failed"
+        and last.to_month >= last_month
+        and last.started_at >= target.last_since
+    )
+
+
+def pending_work(state: CheckState, last_month: date) -> PendingWork:
+    """가장 먼저 들어온 계산할 업체 하나를 고르고, 활성 성적에서 옮길 줄과 뺄 줄을 가른다."""
+    active_ids = {target.supplier_party_id for target in state.targets}
+    compute = next((t for t in state.targets if _due(t, state, last_month)), None)
+    computing = None if compute is None else compute.supplier_party_id
     keep = tuple(
-        row for row in state.active_rows if row.value_check_target_id in active_ids
+        row
+        for row in state.active_rows
+        if row.supplier_party_id in active_ids and row.supplier_party_id != computing
     )
     dropped = tuple(
-        row.value_check_target_id
+        row.supplier_party_id
         for row in state.active_rows
-        if row.value_check_target_id not in active_ids
+        if row.supplier_party_id not in active_ids
     )
     return PendingWork(compute=compute, keep=keep, dropped=dropped)
 
@@ -142,7 +178,7 @@ def read_check_state(connection: Any) -> CheckState:
         cursor.execute("set transaction read only")
         cursor.execute(_ACTIVE_TARGETS_SQL)
         targets = tuple(
-            CheckTarget(int(row[0]), int(row[1]), row[2]) for row in cursor.fetchall()
+            CheckTarget(int(row[0]), row[1], row[2]) for row in cursor.fetchall()
         )
         cursor.execute(_ACTIVE_SCORE_BUILD_SQL)
         builds = [int(row[0]) for row in cursor.fetchall()]
@@ -155,13 +191,15 @@ def read_check_state(connection: Any) -> CheckState:
         if active is not None:
             cursor.execute(_SCORE_TARGETS_SQL, (active,))
             rows = tuple(
-                ScoreTargetRow(int(r[0]), int(r[1]), int(r[2]))
-                for r in cursor.fetchall()
+                ScoreTargetRow(int(r[0]), int(r[1]), r[2]) for r in cursor.fetchall()
             )
         cursor.execute(_LAST_RUN_SQL)
-        last = {int(r[0]): str(r[1]) for r in cursor.fetchall()}
+        last = {
+            int(r[0]): LastRun(status=str(r[1]), to_month=r[2], started_at=r[3])
+            for r in cursor.fetchall()
+        }
     return CheckState(
-        targets=targets, active_build_id=active, active_rows=rows, last_run_status=last
+        targets=targets, active_build_id=active, active_rows=rows, last_runs=last
     )
 
 

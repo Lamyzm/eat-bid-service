@@ -60,10 +60,12 @@ def no_targets(pipeline_services: PipelineServices) -> None:
         )
 
 
-def _run(services: PipelineServices, store: PsycopgValueCheckStore) -> Any:
+def _run(
+    services: PipelineServices, store: PsycopgValueCheckStore, as_of: datetime = AS_OF
+) -> Any:
     at = _tick()
     return run_value_check_replay(
-        services.connection, store, as_of=AS_OF, built_at=at, build_sha=BUILD_SHA
+        services.connection, store, as_of=as_of, built_at=at, build_sha=BUILD_SHA
     )
 
 
@@ -95,10 +97,11 @@ def _add(services: PipelineServices, party: int) -> int:
             """
             insert into app.value_check_target
               (business_number, supplier_party_id, reason, added_at, added_by_principal_id)
-            values ('2482400480', %s, '영업 상담', now() - interval '1 hour', %s)
+            values ('2482400480', %s, '영업 상담', %s, %s)
             returning value_check_target_id
             """,
-            (party, principal[0]),
+            # 넣은 시각은 재생 시계(AS_OF) 앞이다. 실패 뒤 다시 집기는 "실패 시작보다 늦게 넣었나"로 가르므로 같은 시계여야 한다.
+            (party, AS_OF - timedelta(hours=1), principal[0]),
         )
         row = cursor.fetchone()
     assert row is not None
@@ -117,10 +120,10 @@ def _scores(services: PipelineServices, build_id: int) -> list[tuple[Any, ...]]:
     return fetch_all(
         services,
         """
-        select value_check_target_id, award_month_kst, model_id, outcome, auction_count,
+        select supplier_party_id, award_month_kst, model_id, outcome, auction_count,
                actual_replay_wins, actual_expected_wins, computed_in_build_id
           from mart.value_model_score where build_id = %s
-         order by value_check_target_id, award_month_kst, model_id
+         order by supplier_party_id, award_month_kst, model_id
         """,
         (build_id,),
     )
@@ -133,30 +136,31 @@ def _status(services: PipelineServices, build_id: int) -> str:
     return str(status)
 
 
-def test_대기_줄_하나를_재생해_12달_두_모델_줄을_올리고_다시_돌면_할_일이_없다(
+def test_대기_줄_하나를_재생해_12달_세_모델_줄을_올리고_다시_돌면_할_일이_없다(
     pipeline_services: PipelineServices, store: PsycopgValueCheckStore, no_targets: None
 ) -> None:
     party = _published_firm(pipeline_services)
-    target = _add(pipeline_services, party)
+    _add(pipeline_services, party)
 
     result = _run(pipeline_services, store)
 
-    assert result.status == "active" and result.value_check_target_id == target
+    assert result.status == "active" and result.supplier_party_id == party
     assert (result.from_month, result.to_month) == ("2025-01", "2025-12")
     assert (
         result.build_id is not None
         and _status(pipeline_services, result.build_id) == "active"
     )
     rows = _scores(pipeline_services, result.build_id)
-    assert len(rows) == result.row_count == 24
+    assert len(rows) == result.row_count == 36
     november = [row for row in rows if row[1] == date(2025, 11, 1)]
     # 원본 고정 파일의 공고가 든 달이다. 같은 DB를 쓰는 다른 시험이 그 업체 공고를 더 올릴 수 있어 공고 수는 고정하지 않고
-    # 두 모델 줄이 같은 공고 집합을 센다는 것만 본다. B0는 직전 석 달 기억이 70건에 못 미쳐 못 내고, K2는 그 달 모형이 없다.
+    # 세 모델 줄이 같은 공고 집합을 센다는 것만 본다. B0·V6는 직전 석 달 기억이 70건에 못 미쳐 못 내고, K2는 그 달 모형이 없다.
     assert [(row[2], row[3]) for row in november] == [
         ("b0", "below-memory-minimum"),
         ("k2", "no-model"),
+        ("v6", "below-memory-minimum"),
     ]
-    assert november[0][4] == november[1][4] >= 1
+    assert november[0][4] == november[1][4] == november[2][4] >= 1
     assert Decimal(november[0][6]) > 0
     ((read_seconds, from_month, computed_in),) = fetch_all(
         pipeline_services,
@@ -182,31 +186,35 @@ def test_새_대상은_앞_build의_줄을_옮겨_함께_물리고_뺀_대상은
 ) -> None:
     party = _published_firm(pipeline_services)
     first = _add(pipeline_services, party)
-    one = _run(pipeline_services, store)
+    # 성적 키가 업체라 앞 시험이 이 달 성적을 이미 낸 업체는 다시 계산하지 않는다. 한 달 뒤 기준으로 돌려 달 넘김으로 다시 매기게 한다.
+    february = AS_OF + timedelta(days=31)
+    one = _run(pipeline_services, store, february)
+    assert one.build_id is not None and one.supplier_party_id == party
     # 관측된 공고가 없는 업체도 성적 줄은 생긴다(달마다 0건).
-    second = _add(pipeline_services, party + 900_000)
+    second_party = party + 900_000
+    _add(pipeline_services, second_party)
 
-    two = _run(pipeline_services, store)
+    two = _run(pipeline_services, store, february)
 
-    assert two.kept_targets == 1 and two.value_check_target_id == second
+    assert two.kept_targets == 1 and two.supplier_party_id == second_party
     assert _status(pipeline_services, one.build_id) == "superseded"
     rows = _scores(pipeline_services, two.build_id)
-    assert len(rows) == 48
+    assert len(rows) == 72
     # 옮긴 줄은 처음 계산한 build를 가리킨다.
-    assert {row[7] for row in rows if row[0] == first} == {one.build_id}
-    assert {row[7] for row in rows if row[0] == second} == {two.build_id}
-    assert all(row[4] == 0 for row in rows if row[0] == second)
+    assert {row[7] for row in rows if row[0] == party} == {one.build_id}
+    assert {row[7] for row in rows if row[0] == second_party} == {two.build_id}
+    assert all(row[4] == 0 for row in rows if row[0] == second_party)
 
     _remove(pipeline_services, first)
-    three = _run(pipeline_services, store)
+    three = _run(pipeline_services, store, february)
 
-    assert (three.dropped_targets, three.value_check_target_id) == (1, None)
+    assert (three.dropped_targets, three.supplier_party_id) == (1, None)
     rows = _scores(pipeline_services, three.build_id)
-    assert {row[0] for row in rows} == {second}
+    assert {row[0] for row in rows} == {second_party}
     assert {row[7] for row in rows} == {two.build_id}
 
 
-def test_재생이_실패하면_build를_failed로_남기고_그_대상은_다시_집지_않는다(
+def test_재생이_실패하면_build를_failed로_남기고_같은_달에는_그_업체를_다시_집지_않는다(
     pipeline_services: PipelineServices,
     store: PsycopgValueCheckStore,
     no_targets: None,
@@ -219,8 +227,9 @@ def test_재생이_실패하면_build를_failed로_남기고_그_대상은_다�
         raise job.ValueCheckComputeError("시험이 일부러 낸 실패")
 
     monkeypatch.setattr(job, "score_firm", broken)
+    march = AS_OF + timedelta(days=59)
     with pytest.raises(job.ValueCheckComputeError):
-        _run(pipeline_services, store)
+        _run(pipeline_services, store, march)
     ((build_id, status, category),) = fetch_all(
         pipeline_services,
         """
@@ -232,9 +241,9 @@ def test_재생이_실패하면_build를_failed로_남기고_그_대상은_다�
     assert _scores(pipeline_services, int(build_id)) == []
 
     monkeypatch.undo()
-    after = _run(pipeline_services, store)
+    after = _run(pipeline_services, store, march)
     # 앞 시험이 남긴 성적이 있으면 그 줄을 빼는 build는 생길 수 있다. 실패한 대상은 집지 않고 대기 수에만 남는다.
-    assert after.value_check_target_id is None and after.waiting_targets == 1
+    assert after.supplier_party_id is None and after.waiting_targets == 1
 
 
 def _model_builds(services: PipelineServices) -> dict[int, str]:

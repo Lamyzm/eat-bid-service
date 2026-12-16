@@ -96,7 +96,7 @@ export class DrizzleValueCheckScoreReader implements ValueCheckScoreReader {
   constructor(private readonly database: ValueCheckScoreDatabase) {}
 
   async readActive(valueCheckTargetId: bigint): Promise<ValueCheckScoreRecord | null> {
-    // PK(build_id, value_check_target_id, …)의 앞 두 열로 닿는다. 활성 build는 mart마다 하나다.
+    // 성적은 업체 키다(ADR 0123). 확인 대상 번호로 업체를 찾고 PK(build_id, supplier_party_id, …)의 앞 두 열로 닿는다. 활성 build는 mart마다 하나다.
     const result = await this.database.execute(sql`
       select score.build_id::text as build_id,
              to_char(score.award_month_kst, 'YYYY-MM') as month,
@@ -112,10 +112,11 @@ export class DrizzleValueCheckScoreReader implements ValueCheckScoreReader {
              score.amount_difference_high::text as amount_difference_high,
              score.calc_version,
              to_char(score.computed_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as computed_at
-        from mart.build build
-        join mart.value_model_score score on score.build_id = build.build_id
-       where build.mart_name = 'value_model_score' and build.status = 'active'
-         and score.value_check_target_id = ${valueCheckTargetId}::bigint
+        from app.value_check_target target
+        join mart.value_model_score score on score.supplier_party_id = target.supplier_party_id
+        join mart.build build on build.build_id = score.build_id
+       where target.value_check_target_id = ${valueCheckTargetId}::bigint
+         and build.mart_name = 'value_model_score' and build.status = 'active'
          and score.source = 'replay'
        order by score.award_month_kst, score.model_id`);
     const scoreRows = rows<ScoreRow>(result);
