@@ -1,5 +1,5 @@
 /**
- * @module 책임: 확인 대상 업체 하나의 활성 재생 성적(`mart.value_model_score`)을 읽는 port와 그 record를 정의한다(#444, ADR 0090 결정 6).
+ * @module 책임: 확인 대상 또는 값 받는 업체 하나의 활성 재생 성적(`mart.value_model_score`)을 읽는 port와 그 record를 정의한다(#444, ADR 0090 결정 6).
  *
  * record는 mart 줄을 모델마다 그대로 싣는다. 그달 어느 모델을 eatbid 값으로 고를지와 판정은 use case가 한다 — reader는 사실만 옮긴다.
  */
@@ -34,4 +34,6 @@ export interface ValueCheckScoreRecord {
 export interface ValueCheckScoreReader {
   /** 활성 성적 build에 그 대상 줄이 없으면 null이다. */
   readActive(valueCheckTargetId: bigint): Promise<ValueCheckScoreRecord | null>;
+  /** 업체 번호로 읽는다. 값 받는 업체의 이번 달 선정(ADR 0124)이 쓴다. 줄이 없으면 null이다. */
+  readActiveForFirm(supplierPartyId: bigint): Promise<ValueCheckScoreRecord | null>;
 }

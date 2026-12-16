@@ -1,5 +1,5 @@
 /**
- * @module 책임: 확인 대상 성적 port를 활성 `value_model_score` build의 그 대상 줄을 읽는 SQL 하나와 행 매핑으로 구현한다(#444).
+ * @module 책임: 업체 성적 port를 활성 `value_model_score` build의 그 업체 줄을 읽는 SQL 하나와 행 매핑으로 구현한다(#444, ADR 0123).
  *
  * 서버는 mart를 읽기만 한다. 활성 build는 build 원장(`mart.build`)이 정한다 — 줄에 적힌 계산 build가 아니다(옮겨 온 줄도 공개 중이다).
  */
@@ -96,7 +96,18 @@ export class DrizzleValueCheckScoreReader implements ValueCheckScoreReader {
   constructor(private readonly database: ValueCheckScoreDatabase) {}
 
   async readActive(valueCheckTargetId: bigint): Promise<ValueCheckScoreRecord | null> {
-    // 성적은 업체 키다(ADR 0123). 확인 대상 번호로 업체를 찾고 PK(build_id, supplier_party_id, …)의 앞 두 열로 닿는다. 활성 build는 mart마다 하나다.
+    // 성적은 업체 키다(ADR 0123). 확인 대상 번호로 업체를 찾는다.
+    return this.readForParty(sql`(
+      select target.supplier_party_id from app.value_check_target target
+       where target.value_check_target_id = ${valueCheckTargetId}::bigint)`);
+  }
+
+  async readActiveForFirm(supplierPartyId: bigint): Promise<ValueCheckScoreRecord | null> {
+    return this.readForParty(sql`${supplierPartyId}::bigint`);
+  }
+
+  /** PK(build_id, supplier_party_id, …)의 앞 두 열로 닿는다. 활성 build는 mart마다 하나다. */
+  private async readForParty(party: SQL): Promise<ValueCheckScoreRecord | null> {
     const result = await this.database.execute(sql`
       select score.build_id::text as build_id,
              to_char(score.award_month_kst, 'YYYY-MM') as month,
@@ -112,11 +123,10 @@ export class DrizzleValueCheckScoreReader implements ValueCheckScoreReader {
              score.amount_difference_high::text as amount_difference_high,
              score.calc_version,
              to_char(score.computed_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as computed_at
-        from app.value_check_target target
-        join mart.value_model_score score on score.supplier_party_id = target.supplier_party_id
-        join mart.build build on build.build_id = score.build_id
-       where target.value_check_target_id = ${valueCheckTargetId}::bigint
-         and build.mart_name = 'value_model_score' and build.status = 'active'
+        from mart.build build
+        join mart.value_model_score score on score.build_id = build.build_id
+       where build.mart_name = 'value_model_score' and build.status = 'active'
+         and score.supplier_party_id = ${party}
          and score.source = 'replay'
        order by score.award_month_kst, score.model_id`);
     const scoreRows = rows<ScoreRow>(result);
