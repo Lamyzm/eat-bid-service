@@ -11,12 +11,12 @@
  *   말없이 사라지고, 이름을 한두 글자까지 줄이면 읽히지 않는다. 접은 사업장의 이름과 값은 팁·숨은 글로 읽힌다.
  */
 import type { BidBoardBusinessCellWire, BusinessValueModelsWire } from '@eatbid/contracts/api/v1/me';
-import { valueModelWords } from '@eatbid/state-words';
 
 import {
   presentBidValue,
   type BidValueCellView
 } from '@/entities/bid-value-cell/utils/present-bid-value';
+import { producingModelName } from '@/entities/bid-value-cell/utils/present-value-model';
 import type { RowMarkKind } from '@/entities/row-mark/utils/present-row-mark';
 import { formatCount } from '@/shared/lib/number-format';
 
@@ -32,7 +32,7 @@ export interface ValueEntry {
   readonly businessId: string;
   readonly name: string;
   readonly cell: BidValueCellView;
-  /** 이 값을 낸 이번 달 선정 모델 이름(`K2`)이다. 값이 아닌 칸이거나 목록을 받지 않았으면 null이다(ADR 0124). */
+  /** 이 칸의 값을 낸 모델 이름(`K2`)이다. 선정 모델 값이 아니거나(물러선 값·전국 규칙) 목록을 받지 않았으면 null이다(ADR 0124). */
   readonly model: string | null;
 }
 
@@ -83,7 +83,7 @@ export function presentBusinessValues(
   valueModels: readonly BusinessValueModelsWire[] = []
 ): RowValues {
   const cellOf = new Map((cells ?? []).map((entry) => [entry.registeredBusinessId, entry.cell]));
-  const modelOf = new Map(valueModels.map((entry) => [entry.registeredBusinessId, valueModelWords(entry.selection.modelId).name]));
+  const modelsOf = new Map(valueModels.map((entry) => [entry.registeredBusinessId, entry]));
   const chosen = new Set(selected);
   const receiving: ValueEntry[] = [];
   const gray: NotReceivingEntry[] = [];
@@ -98,7 +98,7 @@ export function presentBusinessValues(
       businessId: business.id,
       name: business.name,
       cell,
-      model: cell.kind === 'value' ? (modelOf.get(business.id) ?? null) : null
+      model: producingModelName(wire, modelsOf.get(business.id))
     });
   }
   return {

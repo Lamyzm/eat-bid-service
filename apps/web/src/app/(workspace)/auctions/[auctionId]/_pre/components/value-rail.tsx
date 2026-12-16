@@ -68,7 +68,8 @@ function Values({ view }: { readonly view: Extract<ValueRailView, { kind: 'value
           </p>
         </div>
       )}
-      {chosen?.models == null ? null : <ValueModels models={chosen.models} />}
+      {/* 고른 사업장 값이 없으면(88% 공고·계산 전) 선정 상자를 두지 않는다 — 그 모델이 `–`를 낸 것처럼 읽힌다. */}
+      {chosen?.models == null || chosen.cell.kind !== 'value' ? null : <ValueModels models={chosen.models} />}
       <a
         href={EAT_SITE_URL}
         target='_blank'

@@ -43,6 +43,7 @@ export { NEW_CUSTOMER_LABEL, PASS_STATUS_LABELS, type PassStatus } from "./pass-
 export {
   VALUE_MODEL_SELECTED_LABEL,
   VALUE_MODEL_SELECTION_REASONS,
+  valueModelsBasisText,
   valueModelsSummaryText,
   valueModelWinsText,
   valueModelWords,

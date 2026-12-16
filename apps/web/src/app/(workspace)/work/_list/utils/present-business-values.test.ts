@@ -56,24 +56,32 @@ describe('줄의 사업장 값 칸(present-business-values)', () => {
     expect(values.view.folds[0]![0]!.name).toBe(LONG_BUSINESS_NAMES[1]);
   });
 
-  test('값 모델 목록을 받으면 값 칸에 이번 달 선정 모델 이름을 달고, 값이 아닌 칸에는 달지 않는다', () => {
-    const cells = cellsOf('501');
-    const models = (cells ?? []).map((entry) => ({
-      registeredBusinessId: entry.registeredBusinessId,
-      selection: {
-        modelId: entry.registeredBusinessId === '101' ? 'v6' : 'k2',
-        reason: 'leader' as const,
-        windowFrom: '2026-06',
-        windowTo: '2026-11',
-        ruleVersion: 'sel-2026-12-16',
-        scoreComputedAt: null
-      },
-      windowAuctions: 30,
-      models: []
-    }));
+  test('값 칸에는 그 값을 낸 모델 이름만 달고, 선정 모델 값과 다른 칸·값이 아닌 칸에는 달지 않는다', () => {
+    const cells = cellsOf('501') ?? [];
+    const models = cells.map((entry, index) => {
+      const value = entry.cell.state === 'value' ? entry.cell.position : null;
+      // 첫 사업장은 선정 모델(V6) 값이 칸 값과 같고, 둘째는 다르다(물러선 값).
+      const v6 = index === 1 && value !== null
+        ? { ...value, baseRelativeRate: { ...value.baseRelativeRate, value: '99.0000' } }
+        : value;
+      return {
+        registeredBusinessId: entry.registeredBusinessId,
+        selection: {
+          modelId: 'v6',
+          reason: 'leader' as const,
+          windowFrom: '2026-06',
+          windowTo: '2026-11',
+          ruleVersion: 'sel-2026-12-16',
+          scoreComputedAt: null
+        },
+        windowAuctions: 30,
+        models: [{ modelId: 'v6', value: v6, windowWins: 6 }]
+      };
+    });
     const values = presentBusinessValues(cells, businesses, [], models);
     if (values.view.kind !== 'values') throw new Error('값 칸이어야 한다');
     expect(values.view.entries[0]).toMatchObject({ businessId: '101', model: 'V6' });
+    expect(values.view.entries[1]?.model).toBeNull();
     const notValue = values.view.all.find((entry) => entry.text === '계산 전');
     expect(notValue?.model).toBeNull();
   });

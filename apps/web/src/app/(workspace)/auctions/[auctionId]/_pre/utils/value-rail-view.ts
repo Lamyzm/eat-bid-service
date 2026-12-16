@@ -18,6 +18,8 @@ export interface RailModels {
   readonly selectedName: string;
   readonly reasonText: string;
   readonly summaryText: string;
+  /** 펼친 목록 머리 한 줄이다. 성적의 표본(넣은 공고 수)과 재생이라는 뜻을 한 번 밝힌다(ui-words 185행, AGENTS 7). */
+  readonly basisText: string;
   readonly lines: readonly RailModelLine[];
 }
 
@@ -27,6 +29,8 @@ export interface RailBusiness {
   readonly cell: BidValueCellView;
   /** 값 모델 목록을 받지 못했거나 업체로 이어지지 않은 사업장은 null이다. */
   readonly models: RailModels | null;
+  /** 이 칸의 값을 낸 모델 이름이다. 물러선 값·전국 규칙이면 null이다. */
+  readonly producingModel: string | null;
 }
 
 /**

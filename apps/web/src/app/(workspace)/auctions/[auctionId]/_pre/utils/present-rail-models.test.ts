@@ -31,7 +31,7 @@ describe('공고 상세 값 모델 목록', () => {
     expect(view.lines.map((line) => [line.name, line.selected, line.valueText, line.winsText])).toEqual([
       ['K2', false, '89.631%', '이 값을 넣었다면 낙찰 2건'],
       ['V6', true, '89.487%', '이 값을 넣었다면 낙찰 6건'],
-      ['B0', false, null, '성적 없음']
+      ['B0', false, null, '이 기간 성적이 없어요']
     ]);
   });
 });

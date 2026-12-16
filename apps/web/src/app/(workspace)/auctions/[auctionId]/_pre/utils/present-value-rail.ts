@@ -5,6 +5,7 @@
 import type { BusinessValueModelsWire, MyAuctionBidValuesV1Response } from '@eatbid/contracts/api/v1/me';
 import {
   VALUE_MODEL_SELECTION_REASONS,
+  valueModelsBasisText,
   valueModelsSummaryText,
   valueModelWinsText,
   valueModelWords
@@ -12,6 +13,7 @@ import {
 import { Temporal } from '@eatbid/domain';
 
 import { presentBidValue } from '@/entities/bid-value-cell/utils/present-bid-value';
+import { producingModelName } from '@/entities/bid-value-cell/utils/present-value-model';
 import { formatValuePercent } from '@/shared/lib/number-format';
 
 import {
@@ -49,7 +51,8 @@ export function presentValueRail(
             businessId: business.businessId,
             name: business.name,
             cell: presentBidValue(cell),
-            models: wire === undefined ? null : presentRailModels(wire)
+            models: wire === undefined ? null : presentRailModels(wire),
+            producingModel: producingModelName(cell, wire)
           }
         ];
   });
@@ -70,6 +73,7 @@ export function presentRailModels(wire: BusinessValueModelsWire): RailModels {
     selectedName: valueModelWords(selection.modelId).name,
     reasonText: VALUE_MODEL_SELECTION_REASONS[selection.reason],
     summaryText: valueModelsSummaryText(wire.models.length, selection.windowFrom, selection.windowTo),
+    basisText: valueModelsBasisText(wire.windowAuctions),
     lines: wire.models.map((line) => {
       const words = valueModelWords(line.modelId);
       return {

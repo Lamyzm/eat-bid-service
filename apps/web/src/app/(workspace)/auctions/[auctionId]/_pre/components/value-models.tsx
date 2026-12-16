@@ -32,6 +32,7 @@ export function ValueModels({ models }: { readonly models: RailModels }) {
           />
         </CollapsibleTrigger>
         <CollapsibleContent>
+          <p className='px-1 pb-2 text-table text-ink-3'>{models.basisText}</p>
           <ul className='grid gap-2 px-1 pb-1'>
             {models.lines.map((line) => (
               <li key={line.modelId} className='grid gap-0.5'>
@@ -41,7 +42,12 @@ export function ValueModels({ models }: { readonly models: RailModels }) {
                     <span className='text-brand-strong'>{VALUE_MODEL_SELECTED_LABEL}</span>
                   ) : null}
                   <span className='ms-auto font-semibold text-ink-1 tabular-nums'>
-                    {line.valueText ?? <span className='font-normal text-ink-3'>–</span>}
+                    {line.valueText ?? (
+                      <span className='font-normal text-ink-3'>
+                        <span aria-hidden='true'>–</span>
+                        <span className='sr-only'>이 공고 값 없음</span>
+                      </span>
+                    )}
                   </span>
                 </p>
                 {line.description === '' ? null : (

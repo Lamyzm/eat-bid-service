@@ -31,7 +31,7 @@ export function OtherBusinesses({ businesses }: { readonly businesses: readonly 
               <BidValueCell
                 cell={business.cell}
                 name={business.name}
-                model={business.models?.selectedName ?? null}
+                model={business.producingModel}
                 className='w-full justify-between'
               />
             </li>
