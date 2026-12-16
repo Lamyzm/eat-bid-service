@@ -159,7 +159,12 @@ export function changedBuildQuery(sinceBuildId: bigint): SQL {
               where since.build_id = ${sinceBuildId}::bigint
                 and since.mart_name = ${ORG_ROUND_SUMMARY}
                 and since.status in ('active', 'superseded')
-                and exists (select 1 from mart.org_round_summary kept where kept.build_id = since.build_id)
+                -- PK 순서로 한 줄만 본다. EXISTS로 쓰면 planner가 안의 order by·limit을 지우고, 활성 build 하나가 표 대부분이라며 순차
+                -- 훑기를 골라 활성 행이 heap 뒤쪽이면 앞의 옛 build 행을 다 지난다. 스칼라 부분질의는 순서와 limit을 지켜 PK 한 칸만 읽는다.
+                -- 30초마다 부르는 폴링이라 그 값이 계정 수만큼 곱해진다(#1010, ADR 0125).
+                and (select kept.build_id from mart.org_round_summary kept
+                      where kept.build_id = since.build_id
+                      order by kept.build_id, kept.auction_attempt_id limit 1) is not null
            ) as since_present
   `;
 }
