@@ -25,7 +25,7 @@ describe('전국 탭 모델(presentNational)', () => {
   test('두 도형에 걸친 시도는 도형 키 둘을 그대로 싣고 낭독 이름에 공고 수를 말한다', () => {
     const shape = view.shapes.find((item) => item.shapeKeys.length === 2);
     expect(shape?.shapeKeys).toEqual(['gwangju', 'south-jeolla']);
-    expect(shape?.label).toBe('전남광주, 낙찰 공고 18,764건');
+    expect(shape?.label).toBe('전남광주, 공고 18,764건');
   });
 
   test('순위 판은 시도를 넘어 공고 많은 지역부터 서른 줄까지다', () => {

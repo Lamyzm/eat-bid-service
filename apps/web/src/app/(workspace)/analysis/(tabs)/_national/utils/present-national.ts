@@ -122,7 +122,7 @@ export function presentNational(
       id: sido.id,
       shapeKeys: sido.shapeKeys,
       step: stepOf(sido.quartile),
-      label: `${sido.name}, 낙찰 공고 ${formatCount(sido.auctionCount)}`
+      label: `${sido.name}, 공고 ${formatCount(sido.auctionCount)}`
     })),
     legend: legendOf(response.sidos),
     sidos: sidos.map(({ shapeKeys: _shapes, quartile: _quartile, ...row }) => row),
