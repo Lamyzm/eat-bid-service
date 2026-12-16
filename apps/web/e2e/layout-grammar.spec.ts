@@ -38,12 +38,6 @@ const PENDING: Readonly<Record<string, Pending>> = {
     overflowBelow: 1024,
     why: '사업장별 성적 표 하나뿐이다. 달 추이 줄기는 #976, 휴대폰 넘침은 #416이 갚는다'
   },
-  '/floor': {
-    margins: PENDING_MARGINS_UNTIL,
-    overflowBelow: 1024,
-    gaps: true,
-    why: '판 꼴로 옮길 심화 분석의 잠시 모습이다. 칸 넷 업체 표가 1360 판을 혼자 채워 빈다 — #928(A3)이 레일 + 상세 두 덩이로 갚는다'
-  },
   '/admin': {
     margins: Number.NEGATIVE_INFINITY,
     why: '운영 화면 시험 자료(fixture)가 없어 읽기 실패 칸만 선다. #976이 자료와 함께 잰다'
@@ -64,7 +58,8 @@ const ROUTES = [
   '/work',
   '/today',
   '/review',
-  '/floor',
+  '/analysis',
+  '/analysis/national',
   '/auctions/9105',
   '/organizations/42',
   '/admin',

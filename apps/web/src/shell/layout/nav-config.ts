@@ -36,14 +36,14 @@ export interface NavGroup {
  * 위 머리 메뉴 넷이다(#281 결정 1: 첫 화면은 결과). 순서와 이름이 메뉴의 정본이다(ui-words).
  *
  * 화면마다 새 주소가 생기기 전까지 각 메뉴는 그 화면이 들어설 옛 주소를 가리킨다 — 결과는 `/today`(#310),
- * 성적은 `/review`(#311), 넣을 공고는 `/work`(#312), 심화 분석은 `/floor`(#313) 자리다. 화면 issue가 주소를 바꾸면
+ * 성적은 `/review`(#311), 넣을 공고는 `/work`(#312) 자리다. 심화 분석은 `/analysis`로 옮겼다(#928). 화면 issue가 주소를 바꾸면
  * 이 줄도 같은 변경에서 바꾼다. 옛 메뉴(오늘·복기·하한선 자리·시장 자리)는 두지 않는다(#305).
  */
 export const mainMenu: readonly NavItem[] = [
   { title: '결과', url: '/today', icon: 'sun', shortcut: ['g', 'r'] },
   { title: '넣을 공고', url: '/work', icon: 'post', shortcut: ['g', 'w'] },
   { title: '성적', url: '/review', icon: 'trendingUp', shortcut: ['g', 's'] },
-  { title: '심화 분석', url: '/floor', icon: 'dashboard', shortcut: ['g', 'a'] }
+  { title: '심화 분석', url: '/analysis', icon: 'dashboard', shortcut: ['g', 'a'] }
 ];
 
 /**
