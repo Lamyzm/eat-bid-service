@@ -147,16 +147,27 @@ const NONE_REASON = {
   'not-computed': '그때는 계산된 값이 없어요'
 } as const;
 
+/**
+ * eaT 칸 옆 투찰률처럼 셋째 자리에서 버린 값이다(#1058). 그때 eatbid 값은 넷째 자리까지 올 수 있고 넣은 투찰률은 셋째 자리까지라, 넷째
+ * 자리를 남긴 채 견주면 그 값을 그대로 넣어도 `0.001%p 낮게 넣음`이 된다. 견주기는 eaT에 보이는 값끼리 한다.
+ */
+function eatShown(rate: string): string {
+  const value = units(rate);
+  return text(value - (value % BigInt(10)));
+}
+
 function thenOf(row: MyAuctionLedgerRowWire): ThenValueView {
   if (row.eatbid.state === 'none') return { kind: 'none', reason: NONE_REASON[row.eatbid.reason] };
   const rate = row.eatbid.value.rate.value;
   const own = row.own?.value ?? null;
+  const ownShown = own === null ? null : eatShown(own.rate.value);
+  const rateShown = eatShown(rate);
   const compare =
-    own === null
+    ownShown === null
       ? null
-      : units(own.rate.value) === units(rate)
+      : units(ownShown) === units(rateShown)
         ? '같게 넣음'
-        : compared(own.rate.value, rate, '높게 넣음', '낮게 넣음');
+        : compared(ownShown, rateShown, '높게 넣음', '낮게 넣음');
   return { kind: 'value', rate: formatBidValuePercent(rate), compare };
 }
 
