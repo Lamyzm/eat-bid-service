@@ -31,7 +31,11 @@ review_trigger: validate-yml-job-set-or-notification-mechanism-change
   TypeScript workspace 설치를 다시 해야 하므로, TypeScript workspace 설치가 이미 끝난 이 job 안에서 돈다.
 - `pnpm build`(TypeScript workspace)
 
-`frontend-browser` job (ubuntu-latest, 기본 제공 Docker 사용), 순서대로:
+`frontend-browser-shard` matrix job 셋(ubuntu-latest, 기본 제공 Docker 사용)이 아래 묶음을 나눠 돌고, 집계 job
+`frontend-browser`가 필수 검사 이름 `프론트엔드 browser 기반 검증`으로 셋의 결과를 모은다(#1036). 화면 묶음
+`test:e2e:today`는 Playwright `--fully-parallel --shard=N/3`으로 세 조각 모두에 나뉜다. 1조각은 화면 묶음만,
+2조각은 foundation·decision을, 3조각은 cache·auth를 더 싣는다. 실패를 볼 때는 집계 job이 아니라 빨간 조각 job과
+그 조각의 증거 artifact(`browser-failure-evidence-N`)를 연다. 조각 안의 순서는 이렇다:
 
 - `test:e2e:foundation`, `test:e2e:decision`(기존)
 - `test:e2e:today` — foundation·decision과 같은 dev 모드 fixture 서버라 비용이 같다(로컬 실측 8개 전부
@@ -86,7 +90,8 @@ EAT-143 보장이 지금까지 어떤 CI에서도 검사된 적이 없었다는 
 2. `gh run list --repo Lamyzm/eat-bid-service --workflow=validate.yml --branch=main --limit=5`로 최근
    실행을 본다.
 3. `gh run view <run-id> --repo Lamyzm/eat-bid-service --log-failed`로 실패한 step의 로그만 본다.
-4. `repository`/`frontend-browser` 중 어느 job인지, 그 안의 어느 step인지 확인한다.
+4. `repository`/`frontend-browser` 중 어느 job인지, 그 안의 어느 step인지 확인한다. `frontend-browser`가 빨가면
+   집계 job이라 원인은 빨간 `frontend-browser-shard` 조각 쪽 로그에 있다.
 5. 고치는 새 커밋을 `main`에 push하거나, 원인이 된 병합을 되돌린다(`git revert`). 직접 push해도 이미지는
    발행되지 않으므로(ADR 0024, [`main-authority-cutover.md`](main-authority-cutover.md) §1) 급하게 release
    tag부터 만들지 않는다 — `validate.yml`이 다시 초록인 것을 먼저 본다.
