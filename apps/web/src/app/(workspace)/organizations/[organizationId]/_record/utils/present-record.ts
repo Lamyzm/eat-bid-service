@@ -1,5 +1,5 @@
 /**
- * @module 책임: 고른 사업장의 이 학교 성적(내 값: 넣은 공고·낙찰·하한 위, eatbid 값: 값 있던 공고·그중 낙찰)을 지난 공고와 같은 조건의 줄에서
+ * @module 책임: 고른 사업장의 이 학교 성적(내 값: 넣은 공고·낙찰·하한 위, eatbid 값: 값이 나온 공고·그중 낙찰)을 지난 공고와 같은 조건의 줄에서
  * 센다. 판정은 결과 화면과 같은 장부 규칙(`ownStateOf`·`eatbidStateOf`)을 서버가 줄마다 이미 내 두었다.
  */
 import type { PastRow } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';

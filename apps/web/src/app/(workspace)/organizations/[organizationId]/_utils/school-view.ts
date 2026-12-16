@@ -124,7 +124,7 @@ export type BiddersView =
   | {
       readonly kind: 'bidders';
       readonly lines: readonly BidderLine[];
-      /** 명단을 센 공고 수다(머리 글 `명단 받은 공고 N건 중`). */
+      /** 명단을 센 공고 수다(머리 글 `참여 명단이 나온 공고 N건 중`). */
       readonly auctionCount: number;
     }
   | { readonly kind: 'failed' };
