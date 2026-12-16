@@ -66,6 +66,7 @@ function inputsEqual(used: SQL, latest: SQL): SQL {
 }
 
 export type LearnedPickValueRow = Readonly<{
+  supplier_party_id: string;
   auction_attempt_id: string;
   value_build_id: string | null;
   value_computed_at: string | null;
@@ -85,11 +86,12 @@ export type LearnedPickValueRow = Readonly<{
 }>;
 
 /**
- * 물은 공고마다 한 줄이다. 최신 개정본은 관측 번호 순이다(ADR 0065). 값 줄이 쓴 개정본이 최신 개정본과 같으면 비교 없이 같다.
+ * (물은 업체, 물은 공고)마다 한 줄이다. 업체 묶음을 한 문장으로 묻는다 — 업체마다 따로 물으면 넣을 공고 한 요청의 문장 수가 계정의 업체
+ * 수에 비례해 는다(#1046). 최신 개정본은 업체와 무관해 한 번만 고른다. 최신 개정본은 관측 번호 순이다(ADR 0065). 값 줄이 쓴 개정본이 최신 개정본과 같으면 비교 없이 같다.
  * 개찰 달 모형 유무는 그 달 모형 build가 활성이거나 대체된 적이 있는지로 본다 — 활성화되지 못한 build는 쓰인 적 없는 모형이다.
  */
 export function learnedPickValuesQuery(input: {
-  readonly supplierPartyId: bigint;
+  readonly supplierPartyIds: readonly bigint[];
   readonly auctionAttemptIds: readonly bigint[];
 }): SQL {
   const used = sql.raw("used");
@@ -105,12 +107,17 @@ export function learnedPickValuesQuery(input: {
         join asked on asked.auction_attempt_id = revision.auction_attempt_id
        order by revision.auction_attempt_id, ${latestRevisionOrder("revision")}
     ),
+    firm as (
+      select distinct firm.supplier_party_id
+        from unnest(${bigintArrayLiteral(input.supplierPartyIds)}::bigint[]) as firm(supplier_party_id)
+    ),
     value_build as (
       select build.build_id, build.computed_at
         from mart.build build
        where build.mart_name = ${LEARNED_PICK_VALUE_MART} and build.status = 'active'
     )
-    select latest.auction_attempt_id::text as auction_attempt_id,
+    select firm.supplier_party_id::text as supplier_party_id,
+           latest.auction_attempt_id::text as auction_attempt_id,
            value_build.build_id::text as value_build_id,
            to_char(value_build.computed_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as value_computed_at,
            value.multiple_ten_thousandths,
@@ -138,15 +145,16 @@ export function learnedPickValuesQuery(input: {
                 and month_build.status in ('active', 'superseded')
            ) as model_available
       from latest_revision latest
+     cross join firm
       left join value_build on true
       left join mart.learned_pick_value value
         on value.build_id = value_build.build_id
-       and value.supplier_party_id = ${input.supplierPartyId}::bigint
+       and value.supplier_party_id = firm.supplier_party_id
        and value.auction_attempt_id = latest.auction_attempt_id
       left join mart.learned_pick_model model on model.build_id = value.model_build_id
       left join mart.build model_build on model_build.build_id = value.model_build_id
       left join core.auction_revision used on used.auction_revision_id = value.auction_revision_id
-     order by latest.auction_attempt_id
+     order by firm.supplier_party_id, latest.auction_attempt_id
   `;
 }
 

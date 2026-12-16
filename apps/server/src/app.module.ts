@@ -40,7 +40,7 @@ import type { OperatorCustomerReader } from "./modules/account/application/opera
 import type { OperatorTaskReader } from "./modules/account/application/operator-task-reader";
 import type { PassTaskReader } from "./modules/entitlement/application/pass-task-reader";
 import type { OperatorRecentFirmStore } from "./modules/procurement/application/operator-recent-firm-store";
-import type { LearnedPickReader } from "./modules/procurement/application/learned-pick-reader";
+import type { LearnedPickFirmsReader } from "./modules/procurement/application/learned-pick-reader";
 import type { LearnedPickDesignationStore } from "./modules/procurement/application/learned-pick-designation-store";
 import type { CollectionMonitorReader } from "./modules/operations/application/collection-monitor-reader";
 import { OperationsModule } from "./modules/operations/operations.module";
@@ -141,7 +141,7 @@ export interface AppModuleRuntime {
   readonly operatorTaskReader?: OperatorTaskReader;
   readonly passTaskReader?: PassTaskReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
-  readonly learnedPickReader?: LearnedPickReader;
+  readonly learnedPickReader?: LearnedPickFirmsReader;
   readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
   readonly connection?: ManagedDatabase;
   readonly sessionAuthenticator?: SessionAuthenticator | null;

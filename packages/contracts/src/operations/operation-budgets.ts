@@ -213,10 +213,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getBusinessAuctionLedger: tier("analysis"),
   getOrganizationAuctionLedger: tier("analysis"),
   getMyAuctionLedger: tier("analysis"),
-  listMyAuctionLedgerArrivals: {
-    tier: "list",
-    exceeds: { estimatedRowsRead: estimatedRowCount(2_100_000), owner: "#1010", reason: "30초 폴링인데 바뀐 줄을 build 비교로 찾느라 약 204만 행을 읽는다" },
-  },
+  listMyAuctionLedgerArrivals: tier("list"),
   listMyAreaAwards: tier("analysis"),
   getMyAreasOverview: tier("analysis"),
   getMyAreaRecord: tier("analysis"),

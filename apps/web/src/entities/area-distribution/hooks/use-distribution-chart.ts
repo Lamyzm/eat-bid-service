@@ -79,10 +79,7 @@ function targetsOf(chart: Chart, view: DistributionView): ChartTarget[] {
  * `view`가 바뀌면 그림을 새로 만든다. 부르는 쪽은 표시 모델을 렌더마다 새로 짓지 않는다(server에서 받은 값이거나 `useMemo`).
  * 반환의 `failed`는 ECharts를 받지 못한 상태다 — 그림 칸은 빈 채로 두지 않고 요약 글을 보인다. `onKeyDown`·`onBlur`는 그림 틀에 단다.
  */
-export function useDistributionChart(
-  element: HTMLDivElement | null,
-  view: DistributionView
-) {
+export function useDistributionChart(element: HTMLDivElement | null, view: DistributionView) {
   const [active, setActive] = useState<ChartTarget | null>(null);
   const [failed, setFailed] = useState(false);
   const chartRef = useRef<Chart | null>(null);
@@ -103,10 +100,7 @@ export function useDistributionChart(
           const draw = () => {
             chart.resize();
             // 색은 그릴 때마다 테마에서 읽는다. 캔버스 라이브러리라 CSS 변수가 바뀌어도 스스로 다시 칠하지 않는다.
-            chart.setOption(
-              distributionOption(view, chart.getWidth(), readPalette(element)),
-              true
-            );
+            chart.setOption(distributionOption(view, chart.getWidth(), readPalette(element)), true);
             const targets = targetsOf(chart, view);
             targetsRef.current = targets;
             // 폭이 바뀌면 짚은 자리의 좌표도 바뀐다. 같은 막대·점을 새 좌표로 옮겨 쥔다 — 처음 그린 뒤 크기 감시가 한 번 더 그려도
@@ -196,6 +190,8 @@ export function useDistributionChart(
     active,
     failed,
     onKeyDown: (event: KeyboardEvent<Element>) => {
+      // 조합 키(Shift+←/→ 옮기기, Ctrl 확대 등)는 그림을 품은 판·브라우저의 몫이다.
+      if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === 'ArrowRight' || event.key === 'ArrowDown') step(1);
       else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') step(-1);
       else if (event.key === 'Home') setActive(targetsRef.current[0] ?? null);

@@ -18,6 +18,7 @@ function row(month: string, modelId: "b0" | "k2", computed: boolean): ValueCheck
     month,
     modelId,
     auctionCount: 30,
+    outcome: computed ? "computed" : "below-memory-minimum",
     actual: replay("2.000000", 2, "20000000.00"),
     model: computed
       ? {

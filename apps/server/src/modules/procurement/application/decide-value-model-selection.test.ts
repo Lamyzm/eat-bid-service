@@ -15,6 +15,7 @@ function row(month: string, modelId: ValueModelId, wins: number | null): ValueCh
     month,
     modelId,
     auctionCount: 40,
+    outcome: wins === null ? "no-model" : "computed",
     actual: figures,
     model: wins === null
       ? null

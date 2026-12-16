@@ -16,7 +16,7 @@ import { DecideSegmentPick } from "./application/decide-segment-pick";
 import { DecideValueModelSelection } from "./application/decide-value-model-selection";
 import type { SegmentMarketReader } from "./application/segment-market-reader";
 import type { ValueCheckScoreReader } from "./application/value-check-score-reader";
-import type { LearnedPickReader } from "./application/learned-pick-reader";
+import type { LearnedPickFirmsReader, LearnedPickReader } from "./application/learned-pick-reader";
 import { AccountLearnedFirmReader } from "./application/account-learned-firm";
 import type { LearnedPickDesignationStore } from "./application/learned-pick-designation-store";
 import type { NumberLinkStore } from "./application/number-link-store";
@@ -371,7 +371,7 @@ const decideLearnedPickProvider = {
     businesses: RegisteredBusinessReader,
     links: NumberLinkStore,
     designations: LearnedPickDesignationStore,
-    reader: LearnedPickReader,
+    reader: LearnedPickFirmsReader,
     decideMarketPick: DecideMarketPick,
     decideModels: DecideFirmValueModels,
   ) => new DecideLearnedPick(snapshot, new AccountLearnedFirmReader(businesses, links, designations), reader, decideMarketPick, decideModels),

@@ -173,6 +173,16 @@ describe("학습 맞춤 값 PostgreSQL 읽기", () => {
         .toEqual({ kind: "no-value", modelAvailable: true });
       expect(await reader.read({ supplierPartyId: MY_SUPPLIER_PARTY_ID, auctionAttemptIds: [] }))
         .toEqual({ valueBuild: after.valueBuild, byAuction: new Map() });
+
+      // 업체 묶음 읽기(#1046)는 업체마다 따로 읽은 것과 같다. 물을 공고가 없어도 업체마다 머리의 값 build를 싣는다.
+      const asked = [8101n, 8102n, 8103n, 8104n, 8108n, 8109n];
+      const together = await reader.readFirms({ supplierPartyIds: [MY_SUPPLIER_PARTY_ID, RIVAL], auctionAttemptIds: asked });
+      expect([...together.keys()]).toEqual([MY_SUPPLIER_PARTY_ID, RIVAL]);
+      for (const supplierPartyId of [MY_SUPPLIER_PARTY_ID, RIVAL]) {
+        expect(together.get(supplierPartyId)).toEqual(await reader.read({ supplierPartyId, auctionAttemptIds: asked }));
+      }
+      expect(await reader.readFirms({ supplierPartyIds: [RIVAL], auctionAttemptIds: [] }))
+        .toEqual(new Map([[RIVAL, { valueBuild: after.valueBuild, byAuction: new Map() }]]));
     });
   }, 240_000);
 });

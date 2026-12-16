@@ -22,4 +22,10 @@ export interface MarketRoundReader {
    * 돌려준다. 회차마다 마지막 revision의 투찰만 쓴다 — 분석 스크립트(`sql/10`)와 같은 정의라야 검증 수치가 이 계산의 근거가 된다.
    */
   findRounds(snapshot: TransactionHandle, query: MarketRoundQuery): Promise<readonly MarketRound[]>;
+  /**
+   * 업체마다 그 업체 하나로 `findRounds`에 물은 것과 같은 시장을 한 번에 돌려준다. 업체마다 따로 물으면 요청 하나의 문장 수가 계정의 업체
+   * 수에 비례해 는다(#1046). 다른 업체의 투찰은 그 업체의 경쟁 배치에 남는다 — 업체 묶음 시장(`findRounds`)과 다르다. 물은 업체는 모두
+   * 열쇠로 있고, 시장이 없으면 빈 목록이다.
+   */
+  findRoundsByFirm(snapshot: TransactionHandle, query: MarketRoundQuery): Promise<ReadonlyMap<bigint, readonly MarketRound[]>>;
 }
