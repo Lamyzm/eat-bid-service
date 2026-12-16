@@ -6,7 +6,7 @@ import { BuildScopedOrganizationDirectory } from "../infrastructure/caching/buil
 import type { CodeReferenceRecord } from "./auction-reader";
 import type { EligibilityAreaReader } from "./eligibility-area-reader";
 import { ProcurementDependencyUnavailable } from "./failures";
-import { bidNumberLookup, matchAreas, matchOrganizations, SearchHead } from "./head-search";
+import { bidNumberFragment, matchAreas, matchOrganizations, SearchHead } from "./head-search";
 import type { HeadSearchReader, OrganizationDirectory, OrganizationDirectoryEntry } from "./head-search-reader";
 
 const area = (id: bigint, label: string): CodeReferenceRecord => ({ codeValueId: id, code: id.toString(), scheme: "eat:eligibility-area", label });
@@ -40,14 +40,12 @@ describe("머리 찾기 고르기(#938)", () => {
     expect(matchOrganizations(entries, "신김해").map((row) => row.organizationId)).toEqual([1n]);
   });
 
-  test("공고번호 열쇠는 일련 여섯 자리이거나 공고번호를 앞에서부터 일련까지 적었을 때만 낸다", () => {
-    expect(bidNumberLookup("706941")).toEqual({ serial: "706941", prefix: null });
-    expect(bidNumberLookup(" e261215-706941 ")).toEqual({ serial: "706941", prefix: "E261215-706941" });
-    expect(bidNumberLookup("E261215-706941-0")).toEqual({ serial: "706941", prefix: "E261215-706941-0" });
-    expect(bidNumberLookup("70694")).toBeNull();
-    expect(bidNumberLookup("E261215")).toBeNull();
-    expect(bidNumberLookup("김해 706941")).toBeNull();
-    expect(bidNumberLookup("%706941%")).toBeNull();
+  test("공고번호 조각은 공고번호 꼴 글자에 숫자 여섯 자리 이상일 때만 낸다", () => {
+    expect(bidNumberFragment("706941")).toBe("706941");
+    expect(bidNumberFragment(" e261215-706941 ")).toBe("E261215-706941");
+    expect(bidNumberFragment("70694")).toBeNull();
+    expect(bidNumberFragment("김해 706941")).toBeNull();
+    expect(bidNumberFragment("%706941%")).toBeNull();
   });
 });
 
@@ -60,8 +58,8 @@ function readerOf(overrides: Partial<HeadSearchReader> = {}): HeadSearchReader &
       calls.push(`directory:${buildId.toString()}`);
       return { buildId, entries: [school(41n, "김해삼계초등학교")] };
     },
-    findAuctionsByBidNumber: async (lookup) => {
-      calls.push(`auctions:${lookup.serial}`);
+    findOpenAuctionsByBidNumber: async (fragment) => {
+      calls.push(`auctions:${fragment}`);
       return [];
     },
     ...overrides,
@@ -88,7 +86,7 @@ describe("머리 찾기 use case(#938)", () => {
   });
 
   test("한 묶음을 못 읽으면 빈 묶음으로 숨기지 않고 의존성 실패로 닫는다", async () => {
-    const reader = readerOf({ findAuctionsByBidNumber: async () => { throw new Error("db"); } });
+    const reader = readerOf({ findOpenAuctionsByBidNumber: async () => { throw new Error("db"); } });
     const useCase = new SearchHead(areaReader([area(1n, "경남/전체")]), new BuildScopedOrganizationDirectory(reader), reader, clock);
     const exit = await Effect.runPromiseExit(useCase.execute("706941"));
     expect(exit._tag).toBe("Failure");

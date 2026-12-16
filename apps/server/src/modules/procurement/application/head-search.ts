@@ -9,7 +9,6 @@ import type { CodeReferenceRecord } from "./auction-reader";
 import type { EligibilityAreaReader } from "./eligibility-area-reader";
 import { ProcurementDependencyUnavailable } from "./failures";
 import type {
-  BidNumberLookup,
   HeadSearchAuctionRecord,
   HeadSearchReader,
   OrganizationDirectory,
@@ -77,16 +76,14 @@ export function matchOrganizations(entries: readonly OrganizationDirectoryEntry[
 }
 
 /**
- * 공고번호 찾기 열쇠다. 일련 조각 여섯 자리만 쳤거나(`706941`), 공고번호를 앞에서부터 일련 조각까지 옮겨 적었을 때(`E261215-706941`,
- * `E261215-706941-0`)만 낸다. 그 밖의 숫자(날짜 조각만, 다섯 자리)는 공고 수천 건에 걸려 뜻이 없어 찾지 않는다. 학교 이름을 친 검색은 공고 표를
- * 읽지 않는다.
+ * 공고번호 조각이다. 검색어가 공고번호 꼴 글자(`E`·숫자·`-`)로만 되어 있고 숫자가 여섯 자리 이상일 때만 낸다 — eaT 공고번호
+ * (`E261215-706941-0`)의 날짜·일련 조각이 여섯 자리라 그보다 짧은 숫자는 아무 공고에나 걸린다. 학교 이름을 친 검색은 공고를 읽지 않는다.
  */
-export function bidNumberLookup(text: string): BidNumberLookup | null {
+export function bidNumberFragment(text: string): string | null {
   const compact = text.replace(/\s+/gu, "").toUpperCase();
-  const serialOnly = new RegExp(`^[0-9]{${HEAD_SEARCH_BID_NUMBER_MIN_DIGITS.toString()}}$`, "u");
-  if (serialOnly.test(compact)) return { serial: compact, prefix: null };
-  const written = /^E[0-9]{6}-([0-9]{6})(?:-[0-9]{0,3})?$/u.exec(compact);
-  return written?.[1] === undefined ? null : { serial: written[1], prefix: compact };
+  if (!/^E?[0-9-]+$/u.test(compact)) return null;
+  const digits = compact.replace(/[^0-9]/gu, "").length;
+  return digits >= HEAD_SEARCH_BID_NUMBER_MIN_DIGITS ? compact : null;
 }
 
 /**
@@ -105,11 +102,11 @@ export class SearchHead {
     return Effect.tryPromise({
       try: async () => {
         const asOf = this.clock.now();
-        const lookup = bidNumberLookup(text);
+        const fragment = bidNumberFragment(text);
         const [catalog, directory, auctions] = await Promise.all([
           this.areas.listAreas(),
           this.directory.read(),
-          lookup === null ? Promise.resolve([]) : this.reader.findAuctionsByBidNumber(lookup, HEAD_SEARCH_GROUP_LIMIT),
+          fragment === null ? Promise.resolve([]) : this.reader.findOpenAuctionsByBidNumber(fragment, asOf, HEAD_SEARCH_GROUP_LIMIT),
         ]);
         return {
           asOf,

@@ -12,8 +12,8 @@ import { eligibilityAreaSchema } from "../../../values/eligibility-area";
 export const HEAD_SEARCH_GROUP_LIMIT = 5;
 
 /**
- * 공고번호 찾기를 여는 일련 조각의 자릿수다. eaT 공고번호(`E261215-706941-0`)의 가운데 일련이 여섯 자리이고, 사장님은 이 조각을 옮겨 적는다. 그보다
- * 짧은 숫자는 공고 수천 건에 걸려 줄이 뜻을 잃는다.
+ * 공고번호 찾기를 여는 검색어의 숫자 수 하한이다. eaT 공고번호(`E261215-706941-0`)의 날짜·일련 조각이 여섯 자리라, 그보다 짧은 숫자는 아무 공고에나
+ * 걸려 줄이 뜻을 잃는다.
  */
 export const HEAD_SEARCH_BID_NUMBER_MIN_DIGITS = 6;
 
@@ -38,8 +38,8 @@ export const headSearchOrganizationSchema = z.strictObject({
 }).meta({ id: "HeadSearchOrganization" });
 
 /**
- * 공고 한 줄이다. `auctionId`는 시도(`auction_attempt`) id이고 나머지는 그 시도의 가장 나중 개정본 관측이다. 공고번호는 찾는 열쇠일 뿐 정체성이
- * 아니다(AGENTS 2·4).
+ * 지금 열린 공고 한 줄이다. `auctionId`는 시도(`auction_attempt`) id이고 나머지는 오늘 목록의 가장 나중 관측이다. `deadlineAt`은 마감,
+ * `openedAt`은 개찰 예정 시각이다. 공고번호는 찾는 열쇠일 뿐 정체성이 아니다(AGENTS 2·4).
  */
 export const headSearchAuctionSchema = z.strictObject({
   auctionId: positiveBigintTextSchema,
@@ -51,7 +51,7 @@ export const headSearchAuctionSchema = z.strictObject({
 }).meta({ id: "HeadSearchAuction" });
 
 /**
- * 머리 찾기 결과다. 묶음마다 다섯 줄까지이며 맞는 것이 없으면 빈 배열이다. 공고 묶음은 검색어가 일련 여섯 자리이거나 공고번호를 앞에서부터 적었을 때만 찾는다.
+ * 머리 찾기 결과다. 묶음마다 다섯 줄까지이며 맞는 것이 없으면 빈 배열이다. 공고 묶음은 지금 열린 공고에서만, 검색어가 공고번호 꼴이고 숫자가 여섯 자리 이상일 때만 찾는다.
  * 업체 묶음은 없다 — 정정 요청 닫힘이 모든 이름 노출에 들어가기 전에는 업체 검색을 열지 않는다(ADR 0099 결정 7). 더할 때는 opt-in query로
  * 싣는다(#1005, 응답 key를 그냥 더하면 배포 중 옛 web이 응답을 거부한다).
  */

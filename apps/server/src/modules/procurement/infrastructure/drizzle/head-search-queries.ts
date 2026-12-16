@@ -4,8 +4,8 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import { UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
-import { latestRevisionOrder } from "../../../../platform/database/latest-revision-order";
-import { ORG_ROUND_SUMMARY } from "./drizzle-mart-build-reader";
+import { activeMartBuildId, ORG_ROUND_SUMMARY } from "./drizzle-mart-build-reader";
+import { OPEN_AUCTION_SNAPSHOT, openScopePredicate } from "./open-auction-queries";
 import { organizationLabelSql } from "./organization-label-sql";
 
 function instantText(column: SQL): SQL {
@@ -57,43 +57,29 @@ export function organizationDirectoryQuery(buildId: bigint): SQL {
 }
 
 /**
- * 공고번호 찾기다. eaT 공고번호의 일련 조각(`E261215-706941-0`의 `706941`)이 같은 개정본을 식 색인(`auction_revision_bid_serial_idx`)으로 짚고,
- * 앞 조각까지 받았으면 그 앞 일치로 더 거른다. 맞은 시도마다 가장 나중 개정본(ADR 0065)으로 줄을 만들고 그 개정본의 번호도 맞는 것만 남긴다 —
- * 정정으로 번호가 바뀐 옛 표기로는 찾지 않는다. `prefix`는 use case가 `E`·숫자·`-`만 통과시킨 값이라 LIKE 특수 글자가 없다.
+ * 열린 공고의 공고번호 부분일치다. 활성 오늘 목록 build 하나(수백 건)에서만 찾는다 — 사장님이 eaT 화면에서 옮겨 적는 번호는 넣을 공고의 것이다.
+ * 지난 공고까지 찾으려면 개정본 표(약 370만 줄)에 번호 색인이 먼저다(#938 범위 밖). 목록과 같은 열림 판정(`openScopePredicate`)을 쓰고
+ * 공고마다 가장 나중 관측 한 줄을 고른다. `fragment`는 use case가 `E`·숫자·`-`만 통과시킨 값이라 LIKE 특수 글자가 없다.
  */
-export function auctionsByBidNumberQuery(lookup: { readonly serial: string; readonly prefix: string | null }, limit: number): SQL {
-  const pattern = `${lookup.prefix ?? ""}%`;
+export function openAuctionsByBidNumberQuery(fragment: string, asOf: string, limit: number): SQL {
   return sql`
-    with hits as (
-      select distinct revision.auction_attempt_id
-        from core.auction_revision revision
-       where split_part(revision.display_bid_no, '-', 2) = ${lookup.serial}
-         and revision.display_bid_no is not null
-         and revision.display_bid_no like ${pattern}
-    ), latest as (
-      select hits.auction_attempt_id, picked.*
-        from hits
-        cross join lateral (
-          select revision.auction_revision_id, revision.display_bid_no, revision.title,
-                 revision.deadline_at, revision.opened_at, revision.announced_at
-            from core.auction_revision revision
-           where revision.auction_attempt_id = hits.auction_attempt_id
-           order by ${latestRevisionOrder("revision")}
-           limit 1) picked
-       where split_part(picked.display_bid_no, '-', 2) = ${lookup.serial}
-         and picked.display_bid_no like ${pattern}
-       order by picked.announced_at desc nulls last, hits.auction_attempt_id desc
-       limit ${limit}
+    with snapshot as (
+      select distinct on (snapshot.auction_attempt_id)
+             snapshot.auction_attempt_id, snapshot.display_bid_no, snapshot.title, snapshot.organization_label,
+             snapshot.closes_at, snapshot.opens_at, snapshot.announced_at, snapshot.source_status_label
+        from mart.open_auction_snapshot snapshot
+       where snapshot.build_id = ${activeMartBuildId(OPEN_AUCTION_SNAPSHOT)}
+       order by snapshot.auction_attempt_id, snapshot.observed_at desc
     )
-    select latest.auction_attempt_id::text as auction_attempt_id,
-           latest.display_bid_no,
-           latest.title,
-           (select ${organizationLabelSql(sql`purchaser.organization_id`)}
-              from core.auction_organization purchaser
-             where purchaser.auction_revision_id = latest.auction_revision_id and purchaser.role = 'purchaser'
-             limit 1) as organization_name,
-           ${instantText(sql`latest.deadline_at`)} as deadline_at,
-           ${instantText(sql`latest.opened_at`)} as opened_at
-      from latest
-     order by latest.announced_at desc nulls last, latest.auction_attempt_id desc`;
+    select snapshot.auction_attempt_id::text as auction_attempt_id,
+           snapshot.display_bid_no,
+           snapshot.title,
+           snapshot.organization_label as organization_name,
+           ${instantText(sql`snapshot.closes_at`)} as deadline_at,
+           ${instantText(sql`snapshot.opens_at`)} as opened_at
+      from snapshot
+     where snapshot.display_bid_no like ${`%${fragment}%`}
+       and ${openScopePredicate(sql`snapshot`, asOf)}
+     order by snapshot.closes_at asc nulls last, snapshot.auction_attempt_id desc
+     limit ${limit}`;
 }

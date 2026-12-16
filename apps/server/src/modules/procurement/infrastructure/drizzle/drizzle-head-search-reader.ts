@@ -1,12 +1,13 @@
 /**
  * @module 책임: 머리 찾기 port(#938)를 SQL 셋 — 활성 회차 요약 build id, 그 build의 기관 목록, 공고번호 부분일치 — 의 행 매핑으로 구현한다.
  */
+import type { Temporal } from "@eatbid/domain";
 import type { SQL } from "drizzle-orm";
 
 import { instantOf } from "../../../account/infrastructure/drizzle/account-sql";
-import type { BidNumberLookup, HeadSearchAuctionRecord, HeadSearchReader, OrganizationDirectory } from "../../application/head-search-reader";
+import type { HeadSearchAuctionRecord, HeadSearchReader, OrganizationDirectory } from "../../application/head-search-reader";
 import type { AuctionReadDatabase } from "./drizzle-auction-reader";
-import { activeDirectoryBuildQuery, auctionsByBidNumberQuery, organizationDirectoryQuery } from "./head-search-queries";
+import { activeDirectoryBuildQuery, openAuctionsByBidNumberQuery, organizationDirectoryQuery } from "./head-search-queries";
 import { bigintValue, codeReferenceRecord, observedLabel } from "./postgres-row-values";
 
 type DirectoryRow = Readonly<{
@@ -58,8 +59,8 @@ export class DrizzleHeadSearchReader implements HeadSearchReader {
     };
   }
 
-  async findAuctionsByBidNumber(lookup: BidNumberLookup, limit: number): Promise<readonly HeadSearchAuctionRecord[]> {
-    const rows = await rowsOf<AuctionRow>(this.database, auctionsByBidNumberQuery(lookup, limit));
+  async findOpenAuctionsByBidNumber(fragment: string, asOf: Temporal.Instant, limit: number): Promise<readonly HeadSearchAuctionRecord[]> {
+    const rows = await rowsOf<AuctionRow>(this.database, openAuctionsByBidNumberQuery(fragment, asOf.toString(), limit));
     return rows.flatMap((row) => {
       const title = observedLabel(row.title);
       const displayBidNumber = observedLabel(row.display_bid_no);

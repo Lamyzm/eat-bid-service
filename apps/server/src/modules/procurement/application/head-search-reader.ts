@@ -28,17 +28,11 @@ export interface HeadSearchAuctionRecord {
   readonly openedAt: Temporal.Instant | null;
 }
 
-/** 공고번호 찾기 열쇠다. `serial`은 일련 조각(숫자 여섯 자리), `prefix`는 받은 앞부분 표기(`E261215-706941`)이며 일련만 받았으면 null이다. */
-export interface BidNumberLookup {
-  readonly serial: string;
-  readonly prefix: string | null;
-}
-
 export interface HeadSearchReader {
   /** 활성 회차 요약 build id다. 아직 빌드된 적이 없으면 null이다. */
   readActiveDirectoryBuildId(): Promise<bigint | null>;
   /** 그 build에 공고가 있는 모든 기관이다. 1만여 줄이고 라벨을 기관마다 짚어 수 초가 걸린다 — 부르는 쪽이 build 단위로 묶어 둔다. */
   readOrganizationDirectory(buildId: bigint): Promise<OrganizationDirectory>;
-  /** 가장 나중 개정본의 공고번호가 열쇠에 맞는 공고를 공고일 늦은 순으로 `limit`개까지다. */
-  findAuctionsByBidNumber(lookup: BidNumberLookup, limit: number): Promise<readonly HeadSearchAuctionRecord[]>;
+  /** 지금 열린 공고 가운데 공고번호가 `fragment`를 담는 것을 마감 가까운 순으로 `limit`개까지다. */
+  findOpenAuctionsByBidNumber(fragment: string, asOf: Temporal.Instant, limit: number): Promise<readonly HeadSearchAuctionRecord[]>;
 }

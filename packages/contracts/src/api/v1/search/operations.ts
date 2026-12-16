@@ -18,7 +18,7 @@ export const searchV1Operations = {
     route: { resource: "search", segments: [] },
     operationId: "search",
     implementationOwner: "server",
-    summary: "검색어(두 글자부터)로 참가제한지역·학교(구매기관) 이름과 공고번호(일련 여섯 자리)를 찾아 묶음마다 다섯 줄까지 숫자 id와 함께 낸다.",
+    summary: "검색어(두 글자부터)로 참가제한지역·학교(구매기관) 이름과 열린 공고의 공고번호를 찾아 묶음마다 다섯 줄까지 숫자 id와 함께 낸다.",
     tags: ["공고와 분석"],
     pathSchema: z.undefined(),
     querySchema: headSearchQuerySchema,
