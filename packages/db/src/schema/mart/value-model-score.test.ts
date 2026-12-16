@@ -12,14 +12,15 @@ import {
 } from "./table-config.fixture";
 
 const migration = "20261209194005_value_check_replay";
+const firmKeyMigration = "20261216130202_value_model_score_firm_key";
 
-describe("확인 대상 재생 성적 표 스키마", () => {
-  test("한 줄은 (build, 확인 대상, 개찰 달, 모델, 출처)이고 모델 숫자는 값을 냈을 때만 함께 있다", () => {
+describe("업체 재생 성적 표 스키마", () => {
+  test("한 줄은 (build, 업체, 개찰 달, 모델, 출처)이고 모델 숫자는 값을 냈을 때만 함께 있다", () => {
     const config = getTableConfig(valueModelScore);
 
     expect(config.schema).toBe("mart");
     expect(config.primaryKeys.map((key) => key.columns.map((column) => column.name))).toEqual([
-      ["build_id", "value_check_target_id", "award_month_kst", "model_id", "source"],
+      ["build_id", "supplier_party_id", "award_month_kst", "model_id", "source"],
     ]);
     const nullable = columnNullability(valueModelScore);
     // 업체 실제 값의 숫자는 모델 값이 없던 달에도 있어야 한다.
@@ -48,14 +49,14 @@ describe("확인 대상 재생 성적 표 스키마", () => {
     }
   });
 
-  test("확인 대상 계산 기록은 걸린 시간을 남기고 대상마다 마지막 build를 찾는 길이 있다", () => {
+  test("업체 계산 기록은 걸린 시간을 남기고 업체마다 마지막 build를 찾는 길이 있다", () => {
     const config = getTableConfig(valueModelScoreTarget);
 
     expect(config.primaryKeys.map((key) => key.columns.map((column) => column.name))).toEqual([
-      ["build_id", "value_check_target_id"],
+      ["build_id", "supplier_party_id"],
     ]);
     expect(columnNullability(valueModelScoreTarget).compute_seconds).toBe(true);
-    expect(indexNames(valueModelScoreTarget)).toContain("value_model_score_target_target_build_idx");
+    expect(indexNames(valueModelScoreTarget)).toContain("value_model_score_target_party_build_idx");
     expect(forbiddenMartColumns(valueModelScoreTarget)).toEqual([]);
   });
 
@@ -67,5 +68,12 @@ describe("확인 대상 재생 성적 표 스키마", () => {
       expect(sql).toContain(`ON "mart"."${table}"`);
     }
     expect(sql).toContain("'learned_pick_value', 'value_model_score'");
+  });
+
+  test("V6 성적 줄을 받고 키를 업체로 바꾸는 마이그레이션은 옛 확인 대상 열을 걷는다", () => {
+    const sql = migrationSql(firmKeyMigration);
+
+    expect(sql).toContain("'b0', 'k2', 'v6'");
+    expect(sql).toContain(`DROP COLUMN "value_check_target_id"`);
   });
 });

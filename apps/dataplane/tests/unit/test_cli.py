@@ -200,7 +200,6 @@ class _기록애플리케이션:
             status="skipped",
             reason="no-pending",
             build_id=None,
-            value_check_target_id=None,
             supplier_party_id=None,
             from_month=None,
             to_month=None,
