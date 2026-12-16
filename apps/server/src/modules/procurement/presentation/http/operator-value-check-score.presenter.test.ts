@@ -16,7 +16,7 @@ function scored(models: boolean): ValueCheckScoreView {
     calculationVersion: "vcr2-abc",
     computedAt: Temporal.Instant.from("2026-12-01T00:10:00Z"),
     verdict: { mark: "not-yet", months: 1, auctions: 30, amount: null, wins: null, replayDisagrees: false },
-    salesReadiness: { readiness: "undecided", multiplier: null },
+    salesReadiness: { readiness: "undecided", multiplier: null, z: null },
     months: [{ month: "2026-11", auctionCount: 30, actual: figures, eatbid: { state: "none" } }],
     ...models
       ? {
@@ -32,7 +32,7 @@ function scored(models: boolean): ValueCheckScoreView {
             ruleVersion: "sel-2026-12-16",
           },
           verdict: { mark: "not-yet", months: 1, auctions: 30, amount: null, wins: null, replayDisagrees: false },
-          salesReadiness: { readiness: "undecided", multiplier: 1.234 },
+          salesReadiness: { readiness: "undecided", multiplier: 1.234, z: null },
           months: [{
             month: "2026-11",
             auctionCount: 30,
