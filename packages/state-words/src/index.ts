@@ -40,3 +40,12 @@ export {
   type ValuePendingCause,
 } from "./operator-reasons.js";
 export { NEW_CUSTOMER_LABEL, PASS_STATUS_LABELS, type PassStatus } from "./pass-status.js";
+export {
+  VALUE_MODEL_SELECTED_LABEL,
+  VALUE_MODEL_SELECTION_REASONS,
+  valueModelsSummaryText,
+  valueModelWinsText,
+  valueModelWords,
+  type ValueModelSelectionReasonCode,
+  type ValueModelWords,
+} from "./value-models.js";

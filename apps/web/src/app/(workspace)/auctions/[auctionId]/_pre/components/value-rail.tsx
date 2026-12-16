@@ -18,6 +18,7 @@ import { usePickedBusiness } from '../hooks/use-picked-business';
 import type { ValueRailView } from '../utils/value-rail-view';
 import { BusinessTrailing } from './business-trailing';
 import { OtherBusinesses } from './other-businesses';
+import { ValueModels } from './value-models';
 
 function Body({ view }: { readonly view: ValueRailView }) {
   switch (view.kind) {
@@ -67,6 +68,7 @@ function Values({ view }: { readonly view: Extract<ValueRailView, { kind: 'value
           </p>
         </div>
       )}
+      {chosen?.models == null ? null : <ValueModels models={chosen.models} />}
       <a
         href={EAT_SITE_URL}
         target='_blank'

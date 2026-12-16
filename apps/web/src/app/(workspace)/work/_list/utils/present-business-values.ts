@@ -10,7 +10,8 @@
  *   아는 CSS(container query)가 고르므로 여기서는 1·2·3칸을 둘 때의 `N곳 더보기`을 모두 만든다. 줄 높이가 정해져 있어 넘는 칸은 잘려
  *   말없이 사라지고, 이름을 한두 글자까지 줄이면 읽히지 않는다. 접은 사업장의 이름과 값은 팁·숨은 글로 읽힌다.
  */
-import type { BidBoardBusinessCellWire } from '@eatbid/contracts/api/v1/me';
+import type { BidBoardBusinessCellWire, BusinessValueModelsWire } from '@eatbid/contracts/api/v1/me';
+import { valueModelWords } from '@eatbid/state-words';
 
 import {
   presentBidValue,
@@ -31,6 +32,8 @@ export interface ValueEntry {
   readonly businessId: string;
   readonly name: string;
   readonly cell: BidValueCellView;
+  /** 이 값을 낸 이번 달 선정 모델 이름(`K2`)이다. 값이 아닌 칸이거나 목록을 받지 않았으면 null이다(ADR 0124). */
+  readonly model: string | null;
 }
 
 /** 값이 나오는 사업장이 없는 줄에서 이름을 늘어놓는 상한이다. 넘으면 `N곳 더보기`이다. */
@@ -43,6 +46,8 @@ export const VALUE_ENTRIES_SHOWN = 3;
 export interface FoldedEntry {
   readonly name: string;
   readonly text: string;
+  /** 값을 낸 이번 달 선정 모델 이름이다. 없으면 null이다. */
+  readonly model: string | null;
 }
 
 export type BusinessValuesView =
@@ -74,9 +79,11 @@ export interface RowValues {
 export function presentBusinessValues(
   cells: readonly BidBoardBusinessCellWire[] | undefined,
   businesses: readonly WorkBusiness[],
-  selected: readonly string[]
+  selected: readonly string[],
+  valueModels: readonly BusinessValueModelsWire[] = []
 ): RowValues {
   const cellOf = new Map((cells ?? []).map((entry) => [entry.registeredBusinessId, entry.cell]));
+  const modelOf = new Map(valueModels.map((entry) => [entry.registeredBusinessId, valueModelWords(entry.selection.modelId).name]));
   const chosen = new Set(selected);
   const receiving: ValueEntry[] = [];
   const gray: NotReceivingEntry[] = [];
@@ -87,7 +94,12 @@ export function presentBusinessValues(
     if (wire === undefined || wire.state === 'out-of-area') continue;
     const cell = presentBidValue(wire);
     if (cell.kind === 'not-receiving') gray.push({ name: business.name, reason: cell.reason });
-    else receiving.push({ businessId: business.id, name: business.name, cell });
+    else receiving.push({
+      businessId: business.id,
+      name: business.name,
+      cell,
+      model: cell.kind === 'value' ? (modelOf.get(business.id) ?? null) : null
+    });
   }
   return {
     view: viewOf(receiving, gray),
@@ -109,7 +121,7 @@ function viewOf(receiving: readonly ValueEntry[], gray: readonly NotReceivingEnt
   if (first.kind === 'not-offered' && receiving.every((entry) => entry.cell.kind === 'not-offered'))
     return { kind: 'not-offered', reason: first.reason } as const;
   const entries = receiving.slice(0, VALUE_ENTRIES_SHOWN);
-  const folded = receiving.map((entry) => ({ name: entry.name, text: foldedText(entry.cell) }));
+  const folded = receiving.map((entry) => ({ name: entry.name, text: foldedText(entry.cell), model: entry.model }));
   return {
     kind: 'values',
     entries,

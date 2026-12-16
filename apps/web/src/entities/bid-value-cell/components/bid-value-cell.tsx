@@ -3,6 +3,7 @@
  */
 import { cn } from '@/shared/lib/cn';
 import { AnswerNumber } from '@/shared/ui/answer-number';
+import { Badge } from '@/shared/ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
 import type { BidValueCellView } from '../utils/present-bid-value';
@@ -16,6 +17,8 @@ type BidValueCellProps =
       readonly size?: 'row' | 'inline';
       /** 줄에서 값 앞에 놓는 사업장 이름이다. 길면 말줄임하고 값·표지는 줄지 않는다. */
       readonly name?: string;
+      /** 값 뒤에 작게 다는 이 값을 낸 모델 이름(`K2`)이다(ADR 0124). 값이 아닌 칸에는 달지 않는다. */
+      readonly model?: string | null;
       readonly className?: string;
     }
   | {
@@ -27,7 +30,7 @@ type BidValueCellProps =
 
 export function BidValueCell(props: BidValueCellProps) {
   if (props.size === 'hero') return <HeroValue cell={props.cell} className={props.className} />;
-  const { cell, size = 'row', name, className } = props;
+  const { cell, size = 'row', name, model = null, className } = props;
   return (
     <span
       data-slot='bid-value-cell'
@@ -39,6 +42,7 @@ export function BidValueCell(props: BidValueCellProps) {
     >
       {name === undefined ? null : <BusinessName name={name} />}
       <CellMark cell={cell} />
+      {model === null || cell.kind !== 'value' ? null : <ModelTag name={model} />}
     </span>
   );
 }
@@ -61,6 +65,16 @@ function BusinessName({ name }: { readonly name: string }) {
 }
 
 const DIM = 'shrink-0 font-normal text-ink-3';
+
+/** 이 값을 낸 모델 이름이다. 값보다 낮은 위계(회색 작은 표지)이고, 낭독은 `모델 K2`로 읽는다. */
+export function ModelTag({ name }: { readonly name: string }) {
+  return (
+    <Badge variant='kit' className='shrink-0'>
+      <span className='sr-only'>모델 </span>
+      {name}
+    </Badge>
+  );
+}
 
 function CellMark({ cell }: { readonly cell: BidValueCellView }) {
   switch (cell.kind) {

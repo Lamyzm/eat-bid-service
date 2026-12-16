@@ -51,9 +51,31 @@ describe('줄의 사업장 값 칸(present-business-values)', () => {
     const values = presentBusinessValues(cellsOf('501'), businesses, []);
     if (values.view.kind !== 'values') throw new Error('값 칸이어야 한다');
     const afterThree = values.view.folds[2]!;
-    expect(afterThree[3]).toEqual({ name: LONG_BUSINESS_NAMES[6], text: '계산 전' });
+    expect(afterThree[3]).toEqual({ name: LONG_BUSINESS_NAMES[6], text: '계산 전', model: null });
     expect(afterThree[4]!.text).toBe('90.044% 전국 값');
     expect(values.view.folds[0]![0]!.name).toBe(LONG_BUSINESS_NAMES[1]);
+  });
+
+  test('값 모델 목록을 받으면 값 칸에 이번 달 선정 모델 이름을 달고, 값이 아닌 칸에는 달지 않는다', () => {
+    const cells = cellsOf('501');
+    const models = (cells ?? []).map((entry) => ({
+      registeredBusinessId: entry.registeredBusinessId,
+      selection: {
+        modelId: entry.registeredBusinessId === '101' ? 'v6' : 'k2',
+        reason: 'leader' as const,
+        windowFrom: '2026-06',
+        windowTo: '2026-11',
+        ruleVersion: 'sel-2026-12-16',
+        scoreComputedAt: null
+      },
+      windowAuctions: 30,
+      models: []
+    }));
+    const values = presentBusinessValues(cells, businesses, [], models);
+    if (values.view.kind !== 'values') throw new Error('값 칸이어야 한다');
+    expect(values.view.entries[0]).toMatchObject({ businessId: '101', model: 'V6' });
+    const notValue = values.view.all.find((entry) => entry.text === '계산 전');
+    expect(notValue?.model).toBeNull();
   });
 
   test('값이 나오는 사업장이 모두 값을 드리지 않는 공고면 칸 하나로 접는다', () => {
