@@ -26,7 +26,9 @@ const duration = __ENV.DURATION ?? "10m";
 const cookieName = __ENV.COOKIE_NAME ?? "better-auth.session_token";
 const rates = screenRates();
 
-const measured = new Set([...commonCalls, ...extensionCalls, ...webScreens.flatMap((screen) => screen.calls)]);
+// ONLY=opA,opB이면 화면 섞임 대신 고른 operation만 계정을 돌아가며 부른다. 고치기 전후 한 operation의 p95를 같은 조건에서 맞댈 때 쓴다.
+const only = (__ENV.ONLY ?? "").split(",").map((name) => name.trim()).filter((name) => name !== "");
+const measured = new Set(only.length > 0 ? only : [...commonCalls, ...extensionCalls, ...webScreens.flatMap((screen) => screen.calls)]);
 const thresholds = { http_req_failed: ["rate<0.001"] };
 for (const operationId of measured) {
   const budget = plan.budgets[operationId];
@@ -37,7 +39,17 @@ for (const operationId of measured) {
 export const options = {
   discardResponseBodies: true,
   thresholds,
-  scenarios: {
+  scenarios: only.length > 0 ? {
+    only: {
+      executor: "constant-arrival-rate",
+      exec: "onlyOperations",
+      rate: Number(__ENV.ONLY_RATE ?? "10"),
+      timeUnit: "1s",
+      duration,
+      preAllocatedVUs: 20,
+      maxVUs: 400,
+    },
+  } : {
     web: {
       executor: "constant-arrival-rate",
       exec: "webScreen",
@@ -92,6 +104,10 @@ function pickScreen() {
 export function webScreen() {
   const account = accountFor(exec.scenario.iterationInTest);
   fire(account, [...commonCalls, ...pickScreen().calls]);
+}
+
+export function onlyOperations() {
+  fire(accountFor(exec.scenario.iterationInTest), only);
 }
 
 export function extensionLookup() {
