@@ -61,7 +61,7 @@ export interface OpenRowView {
 }
 
 export type PaneDistribution =
-  | { readonly kind: 'chart'; readonly view: DistributionView; readonly marksLabel: string }
+  | { readonly kind: 'chart'; readonly view: DistributionView }
   | { readonly kind: 'too-few'; readonly reason: string }
   | { readonly kind: 'unread' };
 
@@ -185,8 +185,7 @@ function distributionOf(input: Input): PaneDistribution {
       response: input.distribution,
       medianPp: median.kind === 'value' ? median.value.value : null,
       marks
-    }),
-    marksLabel: `내 값 ${formatCount(marks.length)}`
+    })
   };
 }
 

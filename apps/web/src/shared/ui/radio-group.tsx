@@ -1,4 +1,4 @@
-/** @module 책임: 여럿 중 하나를 고르는 공식 Radio Group과 각 고름 칸(동그라미 꼴·칩 꼴)을 제공한다. */
+/** @module 책임: 여럿 중 하나를 고르는 공식 Radio Group과 각 고름 칸(동그라미 꼴·칩 꼴·그림 띠 분절 꼴)을 제공한다. */
 'use client';
 
 import { Radio as RadioPrimitive } from '@base-ui/react/radio';
@@ -52,4 +52,21 @@ function RadioGroupChip({ className, ...props }: RadioPrimitive.Root.Props) {
   );
 }
 
-export { RadioGroup, RadioGroupChip, RadioGroupItem };
+/**
+ * 그림 띠의 분절 단추 칸(보기·기간, screen-system §9.6)이다. 28·반경 7·13, 고른 것은 눌림 회색 면 + 굵게이고 파랑은 쓰지 않는다 — 차트 판에
+ * 파랑은 하한 위 내 점뿐이다(#994). 하나만 고르는 묶음이라 눌림 단추(Toggle)가 아니라 라디오로 읽힌다. 초점은 검정 테다(사장님 결정 2026-12-16).
+ */
+function RadioGroupSegment({ className, ...props }: RadioPrimitive.Root.Props) {
+  return (
+    <RadioPrimitive.Root
+      data-slot='radio-group-segment'
+      className={cn(
+        'inline-flex h-chip min-w-0 items-center justify-center rounded-chip px-chip text-table font-medium whitespace-nowrap text-ink-3 outline-none hover:text-ink-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink-1 disabled:cursor-not-allowed disabled:opacity-50 data-checked:bg-press data-checked:font-bold data-checked:text-ink-1',
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+export { RadioGroup, RadioGroupChip, RadioGroupItem, RadioGroupSegment };

@@ -1,6 +1,6 @@
 /**
- * @module 책임: 기초금액과 참여 업체 판 — 범례, 산점도(기초금액은 로그 눈금)(지난 공고 점·열린 공고 기초금액 세로선), 짚은 점 팁 — 을 지난 공고와 같은
- * 조건으로 그린다. 점은 방향키로도 옮겨 짚는다.
+ * @module 책임: 기초금액과 참여 업체 판 — 그림 위 범례, 산점도(기초금액은 로그 눈금)(지난 공고 점·열린 공고 기초금액 세로선), 짚은 점 팁 —
+ * 을 지난 공고와 같은 조건으로 그린다. 점은 방향키로도 옮겨 짚는다. 보기 탭이 없어 그림 띠를 두지 않는다(screen-system §9.6).
  */
 'use client';
 
@@ -9,6 +9,8 @@ import { useState } from 'react';
 import { formatCount } from '@/shared/lib/number-format';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { PlotFrame } from '@/shared/ui/plot/plot-frame';
+import { PlotLegend } from '@/shared/ui/plot/plot-legend';
+import type { PlotLegendRow } from '@/shared/ui/plot/plot-legend-layout';
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
 
 import { useDotFocus } from '@/app/(workspace)/organizations/[organizationId]/_hooks/use-dot-focus';
@@ -19,6 +21,7 @@ import type {
 import { usePastConditions } from '@/app/(workspace)/organizations/[organizationId]/_past/hooks/use-past-conditions';
 import { filterPast } from '@/app/(workspace)/organizations/[organizationId]/_past/utils/filter-past';
 import { SCATTER_HEIGHT, scatterModel, type ScatterDot } from '../utils/scatter-plot';
+
 
 type OpenBase = { readonly id: string; readonly base: number; readonly baseText: string };
 
@@ -46,21 +49,25 @@ function Layers({
       onPointerLeave={focus.onPointerLeave}
       onKeyDown={focus.onKeyDown}
       onBlur={focus.onBlur}
-      className='cursor-crosshair outline-none focus-visible:[&>rect:first-child]:stroke-brand'
+      // 그림 안 초점 테두리는 검정이다(§9.6).
+      className='cursor-crosshair outline-none focus-visible:[&>rect:first-child]:stroke-ink-1'
     >
       <rect
         x={0}
         y={0}
         width={width}
-        height={SCATTER_HEIGHT}
+        height={model.height}
         fill='transparent'
         strokeWidth={2}
         rx={8}
       />
-      <text x={0} y={14} className='fill-ink-2 text-label'>
-        참여 업체(곳)
-      </text>
-      <text x={model.plotRight} y={14} textAnchor='end' className='fill-ink-2 text-label'>
+      {/* 가로축 이름은 그림 맨 위 눈금 바로 위 오른쪽에 둔다. 왼쪽 위는 범례 자리다. */}
+      <text
+        x={model.plotRight}
+        y={model.plotTop - 14}
+        textAnchor='end'
+        className='fill-ink-2 text-label'
+      >
         기초금액(원)
       </text>
       {model.yTicks.map((tick) => (
@@ -87,7 +94,7 @@ function Layers({
           />
           <text
             x={tick.x}
-            y={SCATTER_HEIGHT - 6}
+            y={model.height - 6}
             textAnchor='middle'
             className='fill-ink-3 text-label tabular-nums'
           >
@@ -177,6 +184,19 @@ export function ScatterPanel({
             : [{ id: row.auctionId, base: row.base, baseText: row.baseText }]
         )
       : [];
+  const legend: readonly PlotLegendRow[] = [
+    { id: 'past', swatch: 'dot', name: '지난 공고', value: formatCount(rows.length) },
+    ...(openBases.length === 0
+      ? []
+      : [
+          {
+            id: 'open',
+            swatch: 'open' as const,
+            name: '열린 공고 기초금액',
+            value: formatCount(openBases.length)
+          }
+        ])
+  ];
   return (
     <section
       aria-labelledby='school-scatter-title'
@@ -192,37 +212,20 @@ export function ScatterPanel({
       {rows.length === 0 ? (
         <EmptyState title='조건에 맞는 공고가 없어요' />
       ) : (
-        <>
-          <div className='flex flex-wrap items-center gap-x-4 gap-y-1 text-table text-ink-2'>
-            <span className='inline-flex items-center gap-1.5'>
-              <svg viewBox='0 0 10 10' className='size-2.5' aria-hidden='true'>
-                <circle cx={5} cy={5} r={4} className='fill-ink-1' />
-              </svg>
-              지난 공고 하나
-            </span>
-            {openBases.length === 0 ? null : (
-              <span className='inline-flex items-center gap-1.5'>
-                <svg viewBox='0 0 8 12' className='h-3 w-2' aria-hidden='true'>
-                  <path
-                    d='M4 0v12'
-                    className='stroke-ink-2'
-                    strokeWidth={1.5}
-                    strokeDasharray='3 3'
-                  />
-                </svg>
-                열린 공고의 기초금액
-              </span>
-            )}
-          </div>
+        <div className='grid min-w-0 grid-cols-1 gap-1'>
+          {/* 범례 칸 높이는 칸 폭만 따른다 — 열린 공고가 없어 줄이 빠져도 그림이 흔들리지 않는다(§9.6). */}
+          <PlotLegend label='산점도 범례' rows={legend} oneLineFrom='2xs' />
           <PlotFrame
             height={SCATTER_HEIGHT}
             label={`${schoolName} 지난 공고의 기초금액과 참여 업체 수 산점도`}
             onFrame={setFrame}
             svgProps={{ role: 'group' }}
           >
-            {(width) => <Layers width={width} frame={frame} rows={rows} open={openBases} />}
+            {(width) => (
+              <Layers width={width} frame={frame} rows={rows} open={openBases} />
+            )}
           </PlotFrame>
-        </>
+        </div>
       )}
     </section>
   );

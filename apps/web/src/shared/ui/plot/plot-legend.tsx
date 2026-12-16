@@ -1,0 +1,144 @@
+/**
+ * @module 책임: 그림 바로 위 범례 칸 — 계열마다 표지·이름·지금 값을 가로 한 줄로 잇고(켜고 끄는 계열은 그 묶음 자체가 눈 아이콘 단추),
+ * 끝에 세로축 이름을 두며, 칸 높이를 폭 질의로 한 줄·두 줄 중에 정한다 — 를 그린다. 줄의 글과 짚은 값은 부르는 그림이 정한다(screen-system §9.6).
+ */
+'use client';
+
+import { cn } from '@/shared/lib/cn';
+import { Icons } from '@/shared/ui/icons';
+import { Toggle } from '@/shared/ui/toggle';
+
+import type { PlotLegendEntry, PlotLegendRow, PlotSwatch } from './plot-legend-layout';
+
+function Swatch({ kind }: { readonly kind: PlotSwatch }) {
+  switch (kind) {
+    case 'dot':
+    case 'mine':
+      return (
+        <svg viewBox='0 0 10 10' className='size-2.5' aria-hidden='true'>
+          {/* 내 점 표지만 파랑이다(§9.3). */}
+          <circle cx={5} cy={5} r={4} className={kind === 'mine' ? 'fill-brand' : 'fill-ink-1'} />
+        </svg>
+      );
+    case 'bar':
+      return (
+        <svg viewBox='0 0 8 10' className='h-2.5 w-2' aria-hidden='true'>
+          <rect x={0} y={0} width={8} height={10} rx={1} className='fill-ink-2' />
+        </svg>
+      );
+    case 'line':
+    case 'dash':
+      return (
+        <svg viewBox='0 0 16 6' className='h-1.5 w-4' aria-hidden='true'>
+          <path
+            d='M0 3h16'
+            className={kind === 'line' ? 'stroke-ink-2' : 'stroke-ink-1'}
+            strokeWidth={kind === 'line' ? 2 : 1.5}
+            strokeDasharray={kind === 'dash' ? '4 4' : undefined}
+          />
+        </svg>
+      );
+    case 'stem':
+    case 'open':
+      return (
+        <svg viewBox='0 0 6 12' className='h-3 w-1.5' aria-hidden='true'>
+          <path
+            d='M3 0v12'
+            className={kind === 'stem' ? 'stroke-ink-3' : 'stroke-ink-2'}
+            strokeWidth={1.5}
+            strokeDasharray={kind === 'open' ? '3 3' : undefined}
+          />
+        </svg>
+      );
+  }
+}
+
+function RowBody({ row }: { readonly row: PlotLegendEntry }) {
+  return (
+    <>
+      <Swatch kind={row.swatch} />
+      <span className='text-ink-2'>{row.name}</span>
+      {/* 값은 짚을 때마다 바뀐다. 켜고 끄는 단추의 이름에 섞이면 짚을 때마다 단추 이름이 바뀌므로 단추는 계열 이름만 이름으로 쓴다(아래 aria-label).
+          값은 그림의 낭독 글(aria-live)이 따로 읽는다. */}
+      <span className='font-semibold text-ink-1 tabular-nums'>{row.value}</span>
+    </>
+  );
+}
+
+/**
+ * 범례 칸이 한 줄(24) 높이가 되는 칸 폭이다. 그보다 좁으면 두 줄(48) 높이를 처음부터 차지한다 — 짚은 값으로 글 폭이 바뀌어 줄이 넘어가도
+ * 그림이 흔들리지 않게 높이를 글이 아니라 칸 폭(CSS 폭 질의)이 정한다. 부르는 그림은 범례 글이 가장 길 때 한 줄에 드는 단계를 고른다
+ * (layout-grammar 시험이 375~7680에서 넘침이 없는지 본다).
+ */
+const ONE_LINE_FROM = {
+  '2xs': 'h-12 @2xs/plot-legend:h-6',
+  lg: 'h-12 @lg/plot-legend:h-6',
+  xl: 'h-12 @xl/plot-legend:h-6',
+  '2xl': 'h-12 @2xl/plot-legend:h-6'
+} as const;
+
+export function PlotLegend({
+  rows,
+  label,
+  axis,
+  oneLineFrom = 'lg'
+}: {
+  readonly rows: readonly PlotLegendRow[];
+  /** 범례 묶음 이름이다(`낙찰 값 분포 범례`처럼 그림마다 다르게). 한 화면에 그림이 여럿이면 낭독기가 이 이름으로 범례를 가른다. */
+  readonly label: string;
+  /** 범례 칸 오른쪽 끝에 두는 세로축 이름이다(예: `낙찰 공고 수`). 축 이름에 줄을 따로 쓰지 않는다(§9.6). */
+  readonly axis?: string;
+  readonly oneLineFrom?: keyof typeof ONE_LINE_FROM;
+}) {
+  if (rows.length === 0 && axis === undefined) return null;
+  return (
+    <div data-slot='plot-legend' className='@container/plot-legend'>
+      <div
+        role='group'
+        aria-label={label}
+        className={cn(
+          'flex flex-wrap content-start items-center gap-x-3 px-1',
+          ONE_LINE_FROM[oneLineFrom]
+        )}
+      >
+        {rows.map((row) =>
+          row.toggle === undefined ? (
+            <div key={row.id} className='flex h-6 items-center gap-1.5 text-table whitespace-nowrap'>
+              <RowBody row={row} />
+            </div>
+          ) : (
+            <Toggle
+              key={row.id}
+              variant='legend'
+              pressed={row.toggle.pressed}
+              onPressedChange={row.toggle.onPressedChange}
+              aria-label={row.name}
+              className={cn(
+                '-mx-1 h-6 rounded-badge px-1 hover:bg-press',
+                // 끈 계열은 표지·이름·값을 함께 흐린다. 눈 아이콘이 감긴 꼴로 바뀌어 색만으로 상태를 말하지 않는다.
+                '[&[aria-pressed=false]>*:not(:last-child)]:opacity-40',
+                'focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ink-1'
+              )}
+            >
+              <RowBody row={row} />
+              {row.toggle.pressed ? (
+                <Icons.eye aria-hidden='true' className='size-4 text-ink-3' />
+              ) : (
+                <Icons.eyeOff aria-hidden='true' className='size-4 text-ink-3' />
+              )}
+            </Toggle>
+          )
+        )}
+        {axis === undefined ? null : (
+          // 축 이름은 그림이 말하는 단위라 낭독기는 그림 이름·요약 글로 듣는다.
+          <span
+            aria-hidden='true'
+            className='ml-auto flex h-6 items-center text-label whitespace-nowrap text-ink-3'
+          >
+            {axis}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}

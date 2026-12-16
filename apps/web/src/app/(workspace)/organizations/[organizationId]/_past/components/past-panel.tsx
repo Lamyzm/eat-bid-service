@@ -1,6 +1,6 @@
 /**
- * @module 책임: 지난 공고 판 — 답 숫자(낙찰 값 가운데 · 하한선보다), 조건 칩, 켜고 끄는 범례(낙찰 값·고른 사업장의 넣은 자리), 위 끝 밖
- * 건수, 점 그림 — 을 조건 하나로 묶어 그린다. 조건에 맞는 공고가 없으면 조건을 푸는 단추 한 덩이다.
+ * @module 책임: 지난 공고 판 — 답 숫자(낙찰 값 가운데 · 하한선보다), 그림 띠(보기 분절 단추·조건 단추, 좁으면 조건은 `⋯` 판), 그림 위 범례(낙찰 값·고른
+ * 사업장의 내 값 켜고 끄기), 위 끝 밖 건수, 점 그림 — 을 조건 하나로 묶어 그린다. 조건에 맞는 공고가 없으면 조건을 푸는 단추 한 덩이다.
  */
 'use client';
 
@@ -11,48 +11,23 @@ import { formatCount, formatPercentPointDelta } from '@/shared/lib/number-format
 import { AnswerNumber } from '@/shared/ui/answer-number';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
-import { Toggle } from '@/shared/ui/toggle';
+import { PlotBand } from '@/shared/ui/plot/plot-band';
+import type { PlotLegendRow } from '@/shared/ui/plot/plot-legend-layout';
+import { PlotSegmented } from '@/shared/ui/plot/plot-segmented';
 
 import { usePickedBusiness } from '@/app/(workspace)/organizations/[organizationId]/_hooks/use-picked-business';
 import { plotNumber } from '@/app/(workspace)/organizations/[organizationId]/_utils/decimal';
-import {
-  type PastPlotView,
-  schoolSearchParsers
-} from '@/app/(workspace)/organizations/[organizationId]/_utils/school-search';
+import { schoolSearchParsers } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-search';
 import type {
   PastView,
   SchoolBusiness
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 import { usePastConditions } from '../hooks/use-past-conditions';
-import { awardedRows, filterPast, medianGap } from '../utils/filter-past';
+import { awardedRows, filterPast, medianGap, conditionsText } from '../utils/filter-past';
+import { enteredRows, pastLegendEntries } from '../utils/past-legend';
 import { pastTopPp } from '../utils/past-plot';
-import { PastConditionsChip } from './past-conditions';
+import { PastConditionsBody, PastConditionsChip } from './past-conditions';
 import { PastPlot } from './past-plot';
-
-function Swatch({ kind }: { readonly kind: 'award' | 'own' | 'median' | 'pair' }) {
-  if (kind === 'pair')
-    return (
-      <svg viewBox='0 0 6 12' className='h-3 w-1.5' aria-hidden='true'>
-        <path d='M3 0v12' className='stroke-ink-3' strokeWidth={1.5} />
-      </svg>
-    );
-  if (kind === 'median')
-    return (
-      <svg viewBox='0 0 16 6' className='h-1.5 w-4' aria-hidden='true'>
-        <path d='M0 3h16' className='stroke-ink-1' strokeWidth={1.5} strokeDasharray='4 4' />
-      </svg>
-    );
-  return (
-    <svg viewBox='0 0 10 10' className='size-2.5' aria-hidden='true'>
-      {kind === 'award' ? (
-        <circle cx={5} cy={5} r={4} className='fill-ink-1' />
-      ) : (
-        <circle cx={5} cy={5} r={4.5} className='fill-brand' />
-      )}
-    </svg>
-  );
-}
 
 export function PastPanel({
   view,
@@ -75,10 +50,10 @@ export function PastPanel({
   const rows = filterPast(view, conditions);
   const awarded = awardedRows(rows);
   const median = medianGap(rows);
-  const entered =
-    picked === null ? 0 : rows.filter((row) => row.own[picked.businessId] !== undefined).length;
-  // 차이 보기는 고른 사업장이 넣은 공고가 있을 때만 고를 수 있다. 주소에 `gap`이 남아도 넣은 공고가 없으면 공고별 점으로 그린다.
-  const tabbed = picked !== null && entered > 0;
+  const businessId = picked?.businessId ?? null;
+  // 차이 보기는 범례가 세는 공고(낙찰 값과 고른 사업장의 내 값을 둘 다 아는 공고)가 있을 때만 고를 수 있다 — 범례 `넣은 공고`의 수와
+  // 같은 기준이다. 주소에 `gap`이 남아도 그런 공고가 없으면 공고별 점으로 그린다.
+  const tabbed = enteredRows(awarded, businessId).length > 0;
   const gapView = plot === 'gap' && tabbed;
   const ownGaps =
     gapView && picked !== null
@@ -92,6 +67,26 @@ export function PastPanel({
     ...ownGaps
   ]);
   const over = awarded.filter((row) => plotNumber(row.gapPp ?? '0') > top).length;
+  const entries = pastLegendEntries({
+    view: gapView ? 'gap' : 'dots',
+    awarded,
+    businessId,
+    medianPp: median
+  });
+  // 켜고 끄는 계열은 공고별 점 보기의 낙찰 값·내 값 둘이라 범례 줄 자체가 단추다(§9.6). 차이 보기는 짝을 이뤄야 읽히므로 끄지 않는다.
+  const legend: readonly PlotLegendRow[] = entries.map((entry) =>
+    gapView || (entry.id !== 'award' && entry.id !== 'own')
+      ? entry
+      : {
+          ...entry,
+          toggle:
+            entry.id === 'award'
+              ? { pressed: showAwards, onPressedChange: setShowAwards }
+              : { pressed: showOwn, onPressedChange: setShowOwn }
+        }
+  );
+  const conditionsChip = <PastConditionsChip view={view} />;
+  const conditionsBody = <PastConditionsBody view={view} />;
   const plotElement = (
     <PastPlot
       rows={awarded}
@@ -99,12 +94,14 @@ export function PastPanel({
       to={view.axis.to}
       ticks={view.axis.ticks}
       top={top}
-      medianPp={median}
+      // 차이 보기는 낙찰 값 가운데 선을 그리지 않는다 — 차이 보기의 답은 공고마다의 차이다(부품판 #998).
+      medianPp={gapView ? null : median}
       showAwards={showAwards}
       business={(showOwn || gapView) && picked !== null ? picked : null}
       view={gapView ? 'gap' : 'dots'}
       label={`${schoolName} 지난 낙찰 값을 하한선과 견준 점 그림`}
       overCount={over}
+      legend={legend}
     />
   );
   return (
@@ -121,9 +118,11 @@ export function PastPanel({
       </div>
       {awarded.length === 0 ? (
         <div className='grid gap-3'>
-          <div className='flex justify-end'>
-            <PastConditionsChip view={view} />
-          </div>
+          <PlotBand
+            more={conditionsChip}
+            folded={conditionsBody}
+            moreLabel={`조건: ${conditionsText(view, conditions)}`}
+          />
           {/* 조건을 바꾼 때만 푸는 단추를 둔다 — 기본 조건에서 누르면 아무것도 바뀌지 않는다. */}
           <EmptyState
             title='조건에 맞는 낙찰 공고가 없어요'
@@ -138,89 +137,44 @@ export function PastPanel({
         </div>
       ) : (
         <>
-          <div className='flex flex-wrap items-end justify-between gap-3'>
-            {/* 낙찰 건수는 판 머리 오른쪽 `낙찰 N건` 하나만 둔다(사장님 지적 12-16: 두 번 나와 두꺼웠다). */}
-            <div className='grid gap-0.5'>
-              <p className='text-table text-ink-3'>낙찰 값 가운데 · 하한선보다</p>
-              <AnswerNumber
-                value={
-                  median === null
-                    ? { kind: 'empty', reason: '조건에 맞는 낙찰 공고가 없어요' }
-                    : {
-                        kind: 'value',
-                        number: formatPercentPointDelta(median).slice(0, -2),
-                        unit: '%p'
-                      }
-                }
-              />
-            </div>
-            <PastConditionsChip view={view} />
+          {/* 낙찰 건수는 판 머리 오른쪽 `낙찰 N건` 하나만 둔다(사장님 지적 12-16: 두 번 나와 두꺼웠다). */}
+          <div className='grid gap-0.5'>
+            <p className='text-table text-ink-3'>낙찰 값 가운데 · 하한선보다</p>
+            <AnswerNumber
+              value={
+                median === null
+                  ? { kind: 'empty', reason: '조건에 맞는 낙찰 공고가 없어요' }
+                  : {
+                      kind: 'value',
+                      number: formatPercentPointDelta(median).slice(0, -2),
+                      unit: '%p'
+                    }
+              }
+            />
           </div>
-          <Tabs
-            value={gapView ? 'gap' : 'dots'}
-            onValueChange={(value: PastPlotView) => void setPlot(value)}
-            // 한 칸짜리 줄이어야 그림이 판 폭을 따라 줄어든다 — 칸 폭이 내용(그림 폭)을 따르면 창을 줄여도 그림이 옛 폭을 붙든다.
-            className='grid min-w-0 grid-cols-1 gap-3'
+          {/* 띠: 왼쪽부터 보기 → 조건(§9.6). 조건 단추는 회색이다 — 차트 판에 파랑은 내 점뿐이다. 좁은 띠에서는 조건이 `⋯` 판으로 접힌다. */}
+          <PlotBand
+            more={conditionsChip}
+            folded={conditionsBody}
+            moreLabel={`조건: ${conditionsText(view, conditions)}`}
           >
-            <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
-              {gapView ? (
-                <div className='flex flex-wrap items-center gap-x-4 gap-y-1 text-table text-ink-2'>
-                  <span className='inline-flex items-center gap-1.5'>
-                    <Swatch kind='award' />
-                    낙찰 값
-                  </span>
-                  <span className='inline-flex items-center gap-1.5'>
-                    <Swatch kind='own' />
-                    {picked?.name} 내 값
-                  </span>
-                  <span className='inline-flex items-center gap-1.5'>
-                    <Swatch kind='pair' />내 값과 낙찰 값 차이
-                  </span>
-                  <span className='inline-flex items-center gap-1.5'>
-                    <Swatch kind='median' />
-                    낙찰 값 가운데
-                  </span>
-                </div>
-              ) : (
-                <div
-                  role='group'
-                  aria-label='그림에 보일 것'
-                  className='flex flex-wrap items-center gap-x-4 gap-y-1 text-table text-ink-2'
-                >
-                  <Toggle variant='legend' pressed={showAwards} onPressedChange={setShowAwards}>
-                    <Swatch kind='award' />
-                    낙찰 값
-                  </Toggle>
-                  {picked === null || entered === 0 ? null : (
-                    <Toggle variant='legend' pressed={showOwn} onPressedChange={setShowOwn}>
-                      <Swatch kind='own' />
-                      {picked.name} 내 값
-                    </Toggle>
-                  )}
-                  <span className='inline-flex items-center gap-1.5'>
-                    <Swatch kind='median' />
-                    낙찰 값 가운데
-                  </span>
-                </div>
-              )}
-              {!tabbed ? null : (
-                <TabsList variant='sm' aria-label='그림 보기'>
-                  <TabsTrigger value='dots'>공고별 점</TabsTrigger>
-                  <TabsTrigger value='gap'>내 값과 낙찰 값</TabsTrigger>
-                </TabsList>
-              )}
-            </div>
-            {over === 0 ? null : (
-              <p className='sr-only'>{`하한선보다 ${top.toFixed(1)}%p 넘게 낙찰된 공고 ${formatCount(over)}은 그림 위 끝 밖이라 그리지 않았어요.`}</p>
-            )}
             {tabbed ? (
-              <TabsContent value={gapView ? 'gap' : 'dots'} className='min-w-0'>
-                {plotElement}
-              </TabsContent>
-            ) : (
-              plotElement
-            )}
-          </Tabs>
+              <PlotSegmented
+                label='그림 보기'
+                value={gapView ? 'gap' : 'dots'}
+                options={[
+                  { value: 'dots', label: '공고별 점' },
+                  { value: 'gap', label: '내 값과 낙찰 값' }
+                ]}
+                onValueChange={(next) => void setPlot(next)}
+              />
+            ) : null}
+          </PlotBand>
+          {over === 0 ? null : (
+            <p className='sr-only'>{`하한선보다 ${top.toFixed(1)}%p 넘게 낙찰된 공고 ${formatCount(over)}은 그림 위 끝 밖이라 그리지 않았어요.`}</p>
+          )}
+          {/* 한 칸짜리 줄이어야 그림이 판 폭을 따라 줄어든다 — 칸 폭이 내용(그림 폭)을 따르면 창을 줄여도 그림이 옛 폭을 붙든다. */}
+          <div className='grid min-w-0 grid-cols-1'>{plotElement}</div>
         </>
       )}
     </section>

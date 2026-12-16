@@ -17,6 +17,7 @@ import type {
   PastRow
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 
+/** 그림 틀 높이(px)다. 범례 칸은 그 위에 따로 선다(screen-system §9.6). */
 export const PAST_PLOT_HEIGHT = 340;
 /**
  * 세로축 위 끝(%p) 후보다. 셋으로 나눠 떨어지는 값만 두어 눈금 셋이 고르다. 마지막 칸을 넘는 공고는 점 대신 글로 센다.
@@ -47,6 +48,8 @@ export interface PastDot {
 }
 
 export interface PastPlotModel {
+  /** 그림 높이(px)다. */
+  readonly height: number;
   readonly dots: readonly PastDot[];
   readonly ticks: readonly { readonly x: number; readonly label: string }[];
   readonly levels: readonly { readonly y: number; readonly label: string }[];
@@ -184,6 +187,7 @@ export function pastPlotModel(input: {
   // 글 겹침을 가르는 쪽(그림 잎)이 가로 순서로 훑으므로 가로 순으로 둔다. 행은 최근 공고부터 온다.
   pairs.sort((left, right) => left.x - right.x);
   return {
+    height,
     dots: spread,
     pairs,
     ticks: shown

@@ -1,7 +1,7 @@
 /**
  * @module 책임: 화면이 375부터 7680(TV 다섯 대)까지 폭이 바뀌어도 꼴 문법(screen-system §4)대로 늘고 주는지 창 폭을 훑어 숫자로 잰다 —
  * 가로 넘침 없음, 내용 바깥 여백 각 20% 이하, 판 안 한 줄의 이웃한 두 글 사이 빈칸이 판 폭의 1/4 이하, 글 문단 960 이하, 줄기로
- * 나뉜 목록 자리끼리 겹침 없음, 이웃한 글끼리 겹침 없음(#971).
+ * 나뉜 목록 자리끼리 겹침 없음, 이웃한 글끼리 겹침 없음(#971), 그림 범례 글이 정한 칸 높이를 넘지 않음(#998).
  * 기준 폭 몇 개만 재면 그 사이의 실패 구간(예: 곁 칸이 서기 직전)을 건너뛰므로 64px 간격으로 훑는다.
  */
 import { expect, test } from '@playwright/test';
@@ -76,6 +76,7 @@ type Measure = {
   readonly overlaps: number;
   readonly collisions: number;
   readonly collisionText: string;
+  readonly legendOverflow: string;
 };
 
 for (const path of ROUTES) {
@@ -102,6 +103,7 @@ for (const path of ROUTES) {
         const mainBox = (
           document.querySelector('#main-content') ?? document.body
         ).getBoundingClientRect();
+        // oxlint-disable-next-line unicorn/consistent-function-scoping -- page.evaluate 안에서 브라우저로 옮겨 도는 함수라 바깥으로 뺄 수 없다
         const visible = (element: Element) => {
           const box = element.getBoundingClientRect();
           const style = getComputedStyle(element);
@@ -282,6 +284,14 @@ for (const path of ROUTES) {
             }
           }
         }
+        // 그림 범례 칸은 높이를 글이 아니라 칸 폭이 정한다(screen-system §9.6). 글이 그 높이를 넘으면 그림 위에 얹히므로 넘친 범례를 센다.
+        const legendOverflow = [...(frame?.querySelectorAll('[data-slot="plot-legend"] > *') ?? [])]
+          .filter((legend) => visible(legend) && legend.scrollHeight > legend.clientHeight + 1)
+          .map(
+            (legend) =>
+              `${legend.getAttribute('aria-label') ?? ''} ${legend.scrollHeight}/${legend.clientHeight}`
+          )
+          .join(', ');
         let widestText = 0;
         for (const paragraph of frame?.querySelectorAll('p') ?? []) {
           if ((paragraph.textContent ?? '').length < 60 || !visible(paragraph)) continue;
@@ -300,7 +310,8 @@ for (const path of ROUTES) {
           widestText: Math.round(widestText),
           overlaps,
           collisions,
-          collisionText
+          collisionText,
+          legendOverflow
         };
       });
       const pending = PENDING[path];
@@ -323,6 +334,7 @@ for (const path of ROUTES) {
         width >= (pending?.overflowBelow ?? 0)
       )
         failures.push(`${width}: 겹친 글 ${m.collisions}곳(${m.collisionText})`);
+      if (m.legendOverflow !== '') failures.push(`${width}: 범례 넘침 ${m.legendOverflow}`);
       if (m.widestText > 960) failures.push(`${width}: 글 한 줄 ${m.widestText}`);
     }
     expect(failures, `${path} 꼴 문법 위반`).toEqual([]);

@@ -195,12 +195,8 @@ export function distributionOption(
                     xAxis: pp(view.medianPp),
                     name: medianLabel(view.medianPp),
                     lineStyle: { color: palette.ink, width: 1.5, type: [4, 4] as number[] },
-                    label: {
-                      formatter: '{b}',
-                      color: palette.ink,
-                      position: 'end' as const,
-                      align: 'left' as const
-                    }
+                    // 값은 그림 위 범례 `낙찰 값 가운데` 줄이 말한다. 선 이름표로 같은 값을 다시 적지 않는다.
+                    label: { show: false }
                   }
                 ])
           ]

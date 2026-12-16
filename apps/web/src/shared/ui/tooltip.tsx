@@ -28,12 +28,20 @@ function TooltipContent({
   alignOffset = 0,
   variant = 'default',
   anchor,
+  collisionBoundary,
+  collisionPadding,
   children,
   ...props
 }: TooltipPrimitive.Popup.Props &
   Pick<
     TooltipPrimitive.Positioner.Props,
-    'align' | 'alignOffset' | 'side' | 'sideOffset' | 'anchor'
+    | 'align'
+    | 'alignOffset'
+    | 'side'
+    | 'sideOffset'
+    | 'anchor'
+    | 'collisionBoundary'
+    | 'collisionPadding'
   > & {
     readonly variant?: 'default' | 'kit';
   }) {
@@ -48,6 +56,9 @@ function TooltipContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
+        // 그림 팁은 그림 틀 안에서만 뜬다(plot-tooltip). 다른 팁은 기본 칸(화면)을 쓴다.
+        collisionBoundary={collisionBoundary}
+        collisionPadding={collisionPadding}
         className='isolate z-50'
       >
         <TooltipPrimitive.Popup
