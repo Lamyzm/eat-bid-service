@@ -8,6 +8,7 @@ import { VerdictMark } from '@/entities/auction-ledger/components/verdict-mark';
 import { formatCount } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
 
+import { TermHelp } from '@/app/(workspace)/review/_components/term-help';
 import type { SummaryRow } from '@/app/(workspace)/review/load-review-page';
 import { NO_VALUE_WORD } from '@/app/(workspace)/review/_utils/report-period';
 
@@ -114,9 +115,15 @@ export function BusinessSummary({
               <th
                 scope='colgroup'
                 colSpan={2}
+                aria-label='eatbid 값'
                 className='px-3 align-bottom font-bold text-brand-strong'
               >
-                <span className='block border-b border-brand/40 pb-1.5'>eatbid 값</span>
+                <span className='flex items-center justify-center gap-x-0.5 border-b border-brand/40 pb-1.5'>
+                  eatbid 값
+                  <TermHelp term='eatbid 값' tableHead>
+                    그달이 시작되기 전에 계산해 둔 값이에요. 결과를 보고 고치지 않아요.
+                  </TermHelp>
+                </span>
               </th>
               <td aria-hidden />
             </tr>
@@ -127,8 +134,13 @@ export function BusinessSummary({
               <th scope='col' className='text-end font-semibold'>
                 넣은 공고
               </th>
-              <th scope='col' className='text-end font-semibold'>
-                낙찰
+              <th scope='col' aria-label='낙찰' className='text-end font-semibold'>
+                <span className='inline-flex items-center gap-x-0.5'>
+                  <TermHelp term='낙찰' tableHead>
+                    eatbid 값이 있는 공고 가운데 낙찰로 끝난 공고 수예요.
+                  </TermHelp>
+                  낙찰
+                </span>
               </th>
               <th scope='col' className='pr-3 text-end font-semibold'>
                 낙찰 금액
