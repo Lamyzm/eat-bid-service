@@ -33,7 +33,7 @@ DATABASE_VOLUME = "pgdata"
 # 경로를 Service를 거쳐 한 번 더 묻는다 — 파드가 Ready여도 Service가 엉뚱한 곳을 가리키면 사이트는 죽어 있다.
 WORKLOADS: tuple[tuple[str, str], ...] = (
     ("server", f"http://server.{NAMESPACE}.svc/health/ready"),
-    ("web", f"http://web.{NAMESPACE}.svc/today"),
+    ("web", f"http://web.{NAMESPACE}.svc/results"),
 )
 
 
