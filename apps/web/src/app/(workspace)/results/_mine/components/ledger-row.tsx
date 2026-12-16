@@ -96,13 +96,22 @@ export function LedgerRow({
           </span>
         )}
       </div>
-      <div role='cell' className='ledger-cell-winning text-right tabular-nums'>
-        {row.continued ? null : row.winning}
+      {/* 같은 공고의 둘째 줄도 낙찰 값·낙찰 업체를 흐리게 다시 둔다. 비워 두면 결과와 그때 값 사이가 한 줄 안에서 크게 빈다. */}
+      <div
+        role='cell'
+        className={cn('ledger-cell-winning text-right tabular-nums', row.continued && 'font-normal text-ink-3')}
+      >
+        {row.winning}
       </div>
-      <div role='cell' className='ledger-cell-winner flex min-w-0 items-center gap-1.5'>
-        {row.continued || row.winner === null ? null : (
+      <div
+        role='cell'
+        className={cn('ledger-cell-winner flex min-w-0 items-center gap-1.5', row.continued && 'text-ink-3')}
+      >
+        {row.winner === null ? null : (
           <>
-            <span className='truncate font-semibold'>{row.winner.name}</span>
+            <span className={cn('truncate', row.continued ? 'font-normal' : 'font-semibold')}>
+              {row.winner.name}
+            </span>
             {row.winner.mine ? <Badge variant='kit'>내 사업장</Badge> : null}
             <span className='shrink-0 font-normal text-ink-3'>· {row.winner.bidders}</span>
           </>

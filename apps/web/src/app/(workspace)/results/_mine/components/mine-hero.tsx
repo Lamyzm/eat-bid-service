@@ -11,7 +11,7 @@ import type { MineHeadView } from '../utils/present-mine-head';
 export function MineHero({ head, band }: { readonly head: MineHeadView; readonly band: ReactNode }) {
   return (
     <div className='mx-2 mt-1 flex flex-wrap items-stretch gap-x-10 gap-y-4 rounded-summary bg-surface px-5 py-4 max-sm:mx-1 max-sm:px-4'>
-      <div className='flex shrink-0 flex-col justify-end gap-0.5'>
+      <div className='flex min-w-0 flex-col justify-end gap-0.5 max-sm:basis-full'>
         <p className='text-label font-semibold text-ink-1'>{head.heroLabel}</p>
         <AnswerNumber value={{ kind: 'value', number: head.won, unit: '건' }} />
         <p className='text-label text-ink-2'>

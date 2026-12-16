@@ -20,8 +20,7 @@ const COLUMNS = [
   { label: '개찰', right: false },
   { label: '학교', right: false },
   { label: '참가제한지역', right: false },
-  { label: '낙찰 업체', right: false },
-  { label: '참여', right: true },
+  { label: '낙찰 업체 · 참여', right: false },
   { label: '낙찰 값', right: true }
 ] as const;
 
@@ -69,11 +68,10 @@ function AwardRow({ row }: { readonly row: AwardRowView }) {
       <div role='cell' className='awards-cell-area truncate font-normal text-ink-2'>
         {row.areas}
       </div>
-      <div role='cell' className='awards-cell-winner truncate font-semibold'>
-        {row.winner}
-      </div>
-      <div role='cell' className='awards-cell-count text-right font-normal text-ink-2 tabular-nums'>
-        {row.participants}
+      {/* 참여 수는 낙찰 업체 곁에 둔다(내 공고 탭과 같은 꼴). 칸을 따로 두면 짧은 업체 이름 뒤로 한 줄 안이 크게 빈다. */}
+      <div role='cell' className='awards-cell-winner flex min-w-0 items-baseline gap-1.5'>
+        <span className='truncate font-semibold'>{row.winner}</span>
+        <span className='shrink-0 font-normal text-ink-3 tabular-nums'>· {row.participants}</span>
       </div>
       <div role='cell' className='awards-cell-rate text-right tabular-nums'>
         {row.awarded}

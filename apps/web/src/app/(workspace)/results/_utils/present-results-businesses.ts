@@ -11,14 +11,18 @@ export interface ResultsBusiness {
 
 export function presentResultsBusinesses(
   listed: MyBusinessesV1Response | null,
+  /** 사업장 목록을 못 읽었을 때만 쓰는 차례다(장부가 다룬 이어진 사업장). */
   fallbackIds: readonly string[]
 ): readonly ResultsBusiness[] {
-  const ordered =
-    listed?.businesses ?? fallbackIds.map((businessId) => ({ businessId, supplierLabel: null }));
-  return ordered.map((business, index) => ({
-    id: business.businessId,
-    name: business.supplierLabel ?? `${index + 1}번 사업장`
-  }));
+  // 원본 업체로 이어진 사업장만 고르기와 사업장 칸에 둔다. eaT 명단에 아직 나오지 않은 사업장은 장부 줄이 없어 고르면 늘 빈 목록이고,
+  // 그런 사업장 하나 때문에 사업장이 하나뿐인 계정에 사업장 칸이 서면 모든 줄이 같은 이름이다. 이름 순번은 등록 순서 그대로 둔다.
+  if (listed === null)
+    return fallbackIds.map((id, index) => ({ id, name: `${index + 1}번 사업장` }));
+  return listed.businesses.flatMap((business, index) =>
+    business.supplier.kind === 'linked'
+      ? [{ id: business.businessId, name: business.supplierLabel ?? `${index + 1}번 사업장` }]
+      : []
+  );
 }
 
 export function businessNameOf(

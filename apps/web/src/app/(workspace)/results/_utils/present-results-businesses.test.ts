@@ -1,0 +1,29 @@
+import { describe, expect, test } from 'bun:test';
+
+import type { MyBusinessesV1Response } from '@eatbid/contracts/api/v1/me';
+
+import { presentResultsBusinesses } from './present-results-businesses';
+
+const listed = {
+  businesses: [
+    { businessId: '7', supplierLabel: '오뚜기축산', supplier: { kind: 'linked', supplierPartyId: '1' } },
+    { businessId: '8', supplierLabel: null, supplier: { kind: 'unobserved' } },
+    { businessId: '9', supplierLabel: null, supplier: { kind: 'linked', supplierPartyId: '2' } }
+  ]
+} as unknown as MyBusinessesV1Response;
+
+describe('결과 사업장 차례', () => {
+  test('원본 업체로 이어진 사업장만 남기고 이름이 없으면 등록 순번으로 부른다', () => {
+    expect(presentResultsBusinesses(listed, [])).toEqual([
+      { id: '7', name: '오뚜기축산' },
+      { id: '9', name: '3번 사업장' }
+    ]);
+  });
+
+  test('목록을 못 읽었으면 장부가 다룬 사업장 차례로 센다', () => {
+    expect(presentResultsBusinesses(null, ['7', '9'])).toEqual([
+      { id: '7', name: '1번 사업장' },
+      { id: '9', name: '2번 사업장' }
+    ]);
+  });
+});

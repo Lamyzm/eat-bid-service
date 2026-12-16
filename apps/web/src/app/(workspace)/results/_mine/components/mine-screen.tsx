@@ -33,7 +33,9 @@ export function MineScreen({
           scope={scope}
           businesses={presentResultsBusinesses(
             view.reads.businesses,
-            view.reads.ledger.businesses.map((business) => business.businessId)
+            view.reads.ledger.businesses
+              .filter((business) => business.linked)
+              .map((business) => business.businessId)
           )}
         />
       );

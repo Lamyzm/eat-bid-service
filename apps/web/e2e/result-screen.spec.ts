@@ -106,8 +106,8 @@ test.describe('사업장 10곳', () => {
     await openResults(page, 1366);
     const band = page.locator('[data-slot="today-band"]');
     await expect(band.getByRole('heading', { name: '오늘 개찰 10건' })).toBeVisible();
-    await expect(band.getByText(/명단 대기 2/)).toBeVisible();
-    await expect(band.getByText(/개찰 전 3/)).toBeVisible();
+    await expect(band.locator('li', { hasText: '명단 대기 2' })).toBeVisible();
+    await expect(band.locator('li', { hasText: '개찰 전 3' })).toBeVisible();
     await expect(list(page).getByText(/개찰 전 3건 · 다음 13:00/)).toBeVisible();
   });
 

@@ -46,7 +46,7 @@ const LABEL: Readonly<Record<BandKind, string>> = {
 };
 
 /** 한 칸에 쌓는 점의 상한이다. 넘는 수는 칸 위에 `+N`으로 적는다 — 띠 높이를 날마다 같게 둔다. */
-export const BAND_STACK = 6;
+export const BAND_STACK = 4;
 
 export interface BandColumn {
   readonly key: string;

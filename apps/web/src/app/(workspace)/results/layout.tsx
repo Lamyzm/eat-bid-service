@@ -15,7 +15,10 @@ export default function ResultsLayout({ children }: { readonly children: ReactNo
       <h1 id='results-title' className='sr-only m-0'>
         결과
       </h1>
-      <ResultsTabs />
+      {/* 탭 줄은 초점 고리 자리로 바깥 여백을 4씩 당긴다. 틀의 한 줄 폭을 넘지 않게 한 겹 감싼다. */}
+      <div className='min-w-0'>
+        <ResultsTabs />
+      </div>
       {children}
     </PageFrame>
   );
