@@ -255,8 +255,8 @@ describe('패널 한 장', () => {
         windowAuctions: 44,
         models: [
           { modelId: 'k2', value: rate('89.2170'), windowWins: 12 },
-          { modelId: 'v6', value: null, windowWins: 16 },
-          { modelId: 'b0', value: rate('89.4000'), windowWins: null },
+          { modelId: 'v6', value: rate('88.5859'), windowWins: 16 },
+          { modelId: 'b0', value: rate('89.4009'), windowWins: null },
         ],
       },
     } as BusinessBidValueV1Response;
@@ -272,7 +272,8 @@ describe('패널 한 장', () => {
           modelId: 'v6',
           name: 'V6',
           description: '이 사업장 지난 공고를 바탕으로, 공고마다 기초금액과 참여 업체 수에 맞춰 고른 값',
-          percent: null,
+          // 넷째 자리는 큰 값처럼 버린다(반올림하면 88.586).
+          percent: '88.585',
           winsText: '이 값을 넣었다면 낙찰 16건',
           selected: false,
         },
@@ -280,7 +281,7 @@ describe('패널 한 장', () => {
           modelId: 'b0',
           name: 'B0',
           description: '이 사업장 지난 석 달 공고를 바탕으로 정해, 이번 달 모든 공고에 똑같이 쓰는 값',
-          percent: '89.400',
+          percent: '89.4',
           winsText: '이 기간엔 계산할 기록이 없어요',
           selected: false,
         },

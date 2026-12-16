@@ -14,14 +14,17 @@ import {
   valueModelWords,
 } from '@eatbid/state-words';
 
-import { formatPercent } from './value-format';
+import { truncatedRate } from './eat-amount';
 
 export interface PanelModelLine {
   readonly modelId: string;
   readonly name: string;
   /** 사전에 없는 새 모델이면 비어 있다. 그 줄은 설명 없이 그린다. */
   readonly description: string;
-  /** 이 공고에 그 모델이 낸 기초금액 대비 %다. 못 냈으면 null이고 패널은 `–`로 그린다. */
+  /**
+   * 이 공고에 그 모델이 낸 기초금액 대비 %다. 위 큰 값과 같은 규칙(eaT 칸 옆 표시처럼 셋째 자리 버림, 글자 그대로 자르기)이라 선정 모델 줄이
+   * 큰 값과 같은 글자로 보인다. 못 냈으면 null이고 패널은 `–`로 그린다.
+   */
   readonly percent: string | null;
   readonly winsText: string;
   readonly selected: boolean;
@@ -48,7 +51,7 @@ export function panelModels(wire: BusinessValueModelsWire): PanelModels {
         modelId: line.modelId,
         name: words.name,
         description: words.description,
-        percent: line.value === null ? null : formatPercent(line.value.baseRelativeRate.value),
+        percent: line.value === null ? null : truncatedRate(line.value.baseRelativeRate.value) ?? line.value.baseRelativeRate.value,
         winsText: valueModelWinsText(line.windowWins),
         selected: line.modelId === selection.modelId,
       };
