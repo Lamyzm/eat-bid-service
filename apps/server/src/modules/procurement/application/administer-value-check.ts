@@ -10,7 +10,12 @@ import type { Clock, Temporal } from "@eatbid/domain";
 import type { TransactionHandle, UnitOfWork } from "../../../platform/database/unit-of-work";
 import type { BusinessNumberSupplierReader } from "../../account/application/registered-business-reader";
 import { ProcurementDependencyUnavailable } from "./failures";
-import type { ValueCheckRunRecord, ValueCheckStore, ValueCheckTargetRecord } from "./value-check-store";
+import type {
+  ValueCheckPeriodMonths,
+  ValueCheckRunRecord,
+  ValueCheckStore,
+  ValueCheckTargetRecord,
+} from "./value-check-store";
 
 /** 확인 중인 줄 목록 상한이다. 공개 계약의 목록 상한과 같다. */
 export const MAX_VALUE_CHECK_TARGETS = 200;
@@ -103,6 +108,7 @@ export class AdministerValueCheck {
   add(input: {
     readonly businessNumber: string;
     readonly reason: string;
+    readonly periodMonths?: ValueCheckPeriodMonths;
     readonly actorPrincipalId: bigint;
   }): Effect.Effect<ValueCheckOutcome, Failure> {
     const at = this.clock.now();
@@ -119,6 +125,8 @@ export class AdministerValueCheck {
         businessNumber: input.businessNumber,
         supplierPartyId: supplier.supplierPartyId,
         reason,
+        // 옛 web은 기간을 보내지 않는다. 그때는 지난 1년이다.
+        periodMonths: input.periodMonths ?? 12,
         actorPrincipalId: input.actorPrincipalId,
         at,
       });

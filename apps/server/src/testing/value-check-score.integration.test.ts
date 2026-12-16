@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
 
 import { connectTestSql, disposableDatabase, type TestSql } from "../../fixtures/disposable-database.fixture";
+import { createUnitOfWork } from "../platform/database/unit-of-work";
+import { DrizzleValueCheckStore } from "../modules/procurement/infrastructure/drizzle/drizzle-value-check-store";
 import {
   DrizzleValueCheckScoreReader,
   type ValueCheckScoreDatabase,
@@ -72,7 +74,15 @@ describe("확인 대상 성적 reader(PostgreSQL)", () => {
         await score(dataplane, live, "2026-11-01", "k2", false);
         await score(dataplane, live, "2026-10-01", "b0", true);
         await score(dataplane, live, "2026-10-01", "v6", true);
-        await closeBuild(dataplane, live, 3, true);
+        // 끝 달에서 열네 달 앞 줄이다. 확인 대상 읽기에는 있지만 선정 읽기(끝 12달)에는 없다(#1041).
+        await score(dataplane, live, "2025-10-01", "b0", true);
+        await dataplane`
+          insert into mart.value_model_score_target
+            (build_id, supplier_party_id, computed_in_build_id, from_month_kst, to_month_kst,
+             read_seconds, compute_seconds, source_release_id, calc_version, computed_at)
+          values (${live}::bigint, ${supplierPartyId}::bigint, ${live}::bigint, '2025-10-01', '2026-11-01',
+                  1, 1, ${releaseId}::uuid, 'value-check-replay-1', now())`;
+        await closeBuild(dataplane, live, 4, true);
 
         const reader = new DrizzleValueCheckScoreReader(drizzle({ client: api }) as unknown as ValueCheckScoreDatabase);
         const record = await reader.readActive(targetId);
@@ -80,11 +90,12 @@ describe("확인 대상 성적 reader(PostgreSQL)", () => {
         expect(record?.calculationVersion).toBe("value-check-replay-1");
         expect(record?.computedAt.toString()).toBe("2026-12-10T00:55:00Z");
         expect(record?.rows.map((row) => [row.month, row.modelId, row.model === null])).toEqual([
+          ["2025-10", "b0", false],
           ["2026-10", "b0", false],
           ["2026-10", "v6", false],
           ["2026-11", "k2", true],
         ]);
-        const [october] = record?.rows ?? [];
+        const [, october] = record?.rows ?? [];
         expect(october?.model).toMatchObject({
           modelVersion: "b0-v1",
           expectedWins: "3.250000",
@@ -96,12 +107,20 @@ describe("확인 대상 성적 reader(PostgreSQL)", () => {
         // 값 받는 업체의 이번 달 선정은 업체 번호로 같은 줄을 읽는다(ADR 0124).
         const byFirm = await reader.readActiveForFirm(supplierPartyId);
         expect(byFirm?.buildId).toBe(BigInt(live));
-        expect(byFirm?.rows.length).toBe(3);
+        expect(byFirm?.rows.map((row) => row.month)).toEqual(["2026-10", "2026-10", "2026-11"]);
         expect(await reader.readActiveForFirm(supplierPartyId - 2n)).toBeNull();
-        // 업체 묶음 읽기는 한 문장이고, 성적 없는 업체도 열쇠로 남는다(ADR 0125).
+        // 업체 묶음 읽기는 한 문장이고, 성적 없는 업체도 열쇠로 남는다(ADR 0125). 선정 읽기는 끝 12달만이다.
         const firms = await reader.readActiveForFirms([supplierPartyId, supplierPartyId - 2n]);
         expect(firms.get(supplierPartyId)?.rows.length).toBe(3);
         expect(firms.get(supplierPartyId - 2n)).toBeNull();
+        // 확인 대상 상태: 활성 성적이 2025-10~2026-11(14달)을 담으므로 1년은 끝이고, 3년으로 고르면 아직 끝이 아니다(#1041).
+        const store = new DrizzleValueCheckStore();
+        const unit = createUnitOfWork({ transaction: (work) => drizzle({ client: owner }).transaction((transaction) => work(transaction)) });
+        const before = await unit.run((transaction) => store.listActive(transaction, 10));
+        expect(before.map((entry) => entry.inActiveScore)).toEqual([true]);
+        await owner`update app.value_check_target set period_months = 36 where value_check_target_id = ${targetId}::bigint`;
+        const after = await unit.run((transaction) => store.listActive(transaction, 10));
+        expect(after.map((entry) => entry.inActiveScore)).toEqual([false]);
       } finally {
         await dataplane.end({ timeout: 1 }).catch(() => undefined);
       }

@@ -65,11 +65,19 @@ function verdictMonth(row: ValueCheckScoreRowRecord): ValueCheckMonth | null {
   return { auctionCount: row.auctionCount, model, actual: row.actual, winsDifference, amountDifference };
 }
 
-export function foldModelScore(record: ValueCheckScoreRecord, asOf: Temporal.Instant): ValueCheckModelScoreView {
+/**
+ * `record`는 화면이 고른 범위의 줄이고, `selectionRecord`는 이번 달 선정을 정할 끝 12달의 줄이다. 선정은 고른 범위와 상관없이 같아야
+ * 해서 따로 받는다. 판정은 고른 범위의 선정 모델 줄로 낸다.
+ */
+export function foldModelScore(
+  record: ValueCheckScoreRecord,
+  asOf: Temporal.Instant,
+  selectionRecord: ValueCheckScoreRecord = record,
+): ValueCheckModelScoreView {
   const groups = new Map<string, ValueCheckScoreRowRecord[]>();
   for (const row of record.rows) groups.set(row.month, [...(groups.get(row.month) ?? []), row]);
   const months = [...groups.keys()].sort().map((month) => monthOf(groups.get(month) ?? []));
-  const selection = selectValueModel(monthModelWinsOf(record), kstMonthOf(asOf));
+  const selection = selectValueModel(monthModelWinsOf(selectionRecord), kstMonthOf(asOf));
   const scored = record.rows
     .filter((row) => row.modelId === selection.modelId)
     .flatMap((row) => {

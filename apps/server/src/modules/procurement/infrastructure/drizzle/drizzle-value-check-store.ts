@@ -9,7 +9,12 @@ import type { Temporal } from "@eatbid/domain";
 
 import { transactionDatabase, type TransactionHandle } from "../../../../platform/database/unit-of-work";
 import { instantOf, UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
-import type { ValueCheckRunRecord, ValueCheckStore, ValueCheckTargetRecord } from "../../application/value-check-store";
+import type {
+  ValueCheckPeriodMonths,
+  ValueCheckRunRecord,
+  ValueCheckStore,
+  ValueCheckTargetRecord,
+} from "../../application/value-check-store";
 import type { AuctionReadDatabase } from "./drizzle-auction-reader";
 import { observedBusinessNumber } from "./drizzle-operator-firm-reader";
 import { latestSupplierLabelLateral } from "./operator-firm-queries";
@@ -71,6 +76,8 @@ export class DrizzleValueCheckStore implements ValueCheckStore {
                  join mart.build live_build on live_build.build_id = live.build_id
                 where live.supplier_party_id = target.supplier_party_id
                   and live_build.mart_name = 'value_model_score' and live_build.status = 'active'
+                  -- 운영자가 더 긴 기간을 고르면 짧은 성적은 그 기간을 담지 못한다(#1041). 끝 달에서 기간만큼 거슬러 간 첫 달까지 있어야 끝이다.
+                  and live.from_month_kst <= (live.to_month_kst - make_interval(months => target.period_months - 1))::date
              ) as in_active_score
         from app.value_check_target target
         left join core.supplier_party party on party.supplier_party_id = target.supplier_party_id
@@ -113,13 +120,14 @@ export class DrizzleValueCheckStore implements ValueCheckStore {
     readonly businessNumber: string;
     readonly supplierPartyId: bigint;
     readonly reason: string;
+    readonly periodMonths: ValueCheckPeriodMonths;
     readonly actorPrincipalId: bigint;
     readonly at: Temporal.Instant;
   }): Promise<bigint> {
     const [row] = rows<{ value_check_target_id: string }>(await execute(transaction, sql`
-      insert into app.value_check_target (business_number, supplier_party_id, reason, added_at, added_by_principal_id)
+      insert into app.value_check_target (business_number, supplier_party_id, reason, added_at, added_by_principal_id, period_months)
       values (${input.businessNumber}, ${input.supplierPartyId}::bigint, ${input.reason}, ${input.at.toString()}::timestamptz,
-              ${input.actorPrincipalId}::bigint)
+              ${input.actorPrincipalId}::bigint, ${input.periodMonths}::smallint)
       returning value_check_target_id::text as value_check_target_id`));
     if (row === undefined) throw new Error("확인 대상 INSERT가 번호를 돌려주지 않았다");
     return bigintValue(row.value_check_target_id);

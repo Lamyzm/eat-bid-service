@@ -13,13 +13,14 @@ import pytest
 from eatbid.learned_pick.grid import cumulative
 from eatbid.learned_pick.market import AuctionInput, BidInput, PastMarket
 from eatbid.learned_pick.model_import import model_row
-from eatbid.value_check.job import replay_month_range, score_calc_version
+from eatbid.value_check.job import month_chunks, replay_month_range, score_calc_version
 from eatbid.value_check.model_archive import archived_models
 from eatbid.value_check.reader import (
     CheckState,
     CheckTarget,
     LastRun,
     ScoreTargetRow,
+    first_month_of,
     pending_work,
 )
 from eatbid.value_check.replay import (
@@ -261,6 +262,61 @@ def test_재생_달은_기준_시각이_든_KST_달을_뺀_끝난_12달이다() 
     # 2026-12-01 00:30 KST는 UTC로 11-30이지만 KST 12월이다. 재생은 2025-12~2026-11이다.
     first, last = replay_month_range(datetime(2026, 11, 30, 15, 30, tzinfo=UTC))
     assert (first, last) == (2025 * 12 + 11, 2026 * 12 + 10)
+
+
+def test_더_긴_기간을_고른_업체는_성적_첫_달이_그_기간보다_늦으면_다시_계산하고_짧은_기간은_그대로_둔다() -> (
+    None
+):
+    one_year = date(2025, 12, 1)
+    state = CheckState(
+        targets=(CheckTarget(1, _AT, _AT, 36), CheckTarget(2, _AT, _AT, 12)),
+        active_build_id=5,
+        active_rows=(
+            ScoreTargetRow(1, 5, NOVEMBER, one_year),
+            ScoreTargetRow(2, 5, NOVEMBER, date(2023, 12, 1)),
+        ),
+        last_runs={},
+    )
+    work = pending_work(state, NOVEMBER)
+    assert work.compute is not None and work.compute.supplier_party_id == 1
+    assert work.compute.months == 36
+    assert [row.supplier_party_id for row in work.keep] == [2]
+    assert first_month_of(NOVEMBER, 36) == date(2023, 12, 1)
+
+
+def test_긴_기간으로_같은_끝_달에_실패했으면_다시_집지_않지만_짧게_실패한_것은_긴_기간을_막지_않는다() -> (
+    None
+):
+    def state(failed_from: date) -> CheckState:
+        return CheckState(
+            targets=(CheckTarget(1, _AT, _AT, 36),),
+            active_build_id=None,
+            active_rows=(),
+            last_runs={
+                1: LastRun(
+                    status="failed",
+                    to_month=NOVEMBER,
+                    started_at=_AT + timedelta(minutes=1),
+                    from_month=failed_from,
+                )
+            },
+        )
+
+    assert pending_work(state(date(2023, 12, 1)), NOVEMBER).compute is None
+    assert pending_work(state(date(2025, 12, 1)), NOVEMBER).compute is not None
+
+
+def test_재생_기간은_끝에서부터_12달씩_끊고_이른_덩이부터_낸다() -> None:
+    last = 2026 * 12 + 10
+    assert month_chunks(last - 11, last) == [(last - 11, last)]
+    assert month_chunks(last - 35, last) == [
+        (last - 35, last - 24),
+        (last - 23, last - 12),
+        (last - 11, last),
+    ]
+    assert month_chunks(last - 13, last) == [(last - 13, last - 12), (last - 11, last)]
+    first, end = replay_month_range(datetime(2026, 12, 10, tzinfo=UTC), 24)
+    assert (first, end) == (last - 23, last)
 
 
 def test_성적_build_키는_대상_묶음과_직전_build와_재생_달마다_다르고_32자_안이다() -> (
