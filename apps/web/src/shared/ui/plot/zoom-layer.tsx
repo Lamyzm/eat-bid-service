@@ -189,7 +189,8 @@ export function ZoomLayer({ zoom, inset, formatRange, children }: ZoomLayerProps
       ref={box}
       data-slot='zoom-layer'
       // 커서가 옆으로 끄는 꼴이라 처음 연 사람도 끌어 볼 수 있다는 것을 안다(띠에 안내 문장을 두지 않는다, §9.6). 범례 단추는 누르는 꼴이다.
-      className='relative flex min-h-0 flex-1 touch-pan-y flex-col select-none **:cursor-ew-resize [&_button]:cursor-pointer'
+      // 두 손가락 확대(브라우저 글자 키우기)는 막지 않는다 — Ctrl+휠을 돌려준 까닭(WCAG 1.4.4)과 같다.
+      className='relative flex min-h-0 flex-1 touch-pan-y touch-pinch-zoom flex-col select-none **:cursor-ew-resize [&_button]:cursor-pointer'
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
