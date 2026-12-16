@@ -79,12 +79,16 @@
   width: auto;
 }
 .mine-record-name {
-  max-width: 18rem;
+  max-width: 14rem;
 }
 .mine-record .short {
   display: none;
 }
 @container mine-b (width < 480px) {
+  /* 좁으면 칸이 넷뿐이라 채워도 줄 안 빈칸이 크지 않다 — 줄 선이 판 끝까지 간다. */
+  .mine-record table {
+    width: 100%;
+  }
   .mine-record .long {
     display: none;
   }
@@ -102,7 +106,24 @@
   .mine-b-inner {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* 나란히 선 칸에서는 표가 칸을 채우고(고정 배치), 숫자 열은 머리 글 폭에 맞춰 두고 남는 폭을 이름이 쓴다 — 이름이 길면 이름에서
+     말줄임하고 숫자 열은 늘 보인다. */
   .mine-record table {
     width: 100%;
+    table-layout: fixed;
+  }
+  /* 칸이 넓어지면 숫자 열도 같이 늘어 이름과 첫 숫자 사이가 판 폭의 1/4을 넘지 않는다(사업장 1곳, 1920). */
+  .mine-record .w-entered,
+  .mine-record .w-under {
+    width: max(5rem, 16%);
+  }
+  .mine-record .w-won {
+    width: max(3.5rem, 16%);
+  }
+  .mine-record .w-above {
+    width: max(4.25rem, 16%);
+  }
+  .mine-record-name {
+    max-width: none;
   }
 }

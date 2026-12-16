@@ -63,13 +63,17 @@ function RecordTable({ pane }: { readonly pane: AreaPaneView }) {
         <TableHeader>
           <TableRow>
             <TableHead scope='col'>사업장</TableHead>
-            <TableHead scope='col'>
+            <TableHead scope='col' className='w-entered'>
               <span className='long'>넣은 공고</span>
               <span className='short'>넣은</span>
             </TableHead>
-            <TableHead scope='col'>낙찰</TableHead>
-            <TableHead scope='col'>하한 위</TableHead>
-            <TableHead scope='col'>
+            <TableHead scope='col' className='w-won'>
+              낙찰
+            </TableHead>
+            <TableHead scope='col' className='w-above'>
+              하한 위
+            </TableHead>
+            <TableHead scope='col' className='w-under'>
               <span className='long'>하한미달</span>
               <span className='short'>미달</span>
             </TableHead>
@@ -78,8 +82,9 @@ function RecordTable({ pane }: { readonly pane: AreaPaneView }) {
         <TableBody>
           {pane.record.rows.map((row) => (
             <TableRow key={row.businessId}>
-              <TableHead scope='row' className='mine-record-name truncate' title={row.name}>
-                {row.name}
+              <TableHead scope='row' title={row.name}>
+                {/* 표 칸에는 max-width·말줄임이 먹지 않아 이름은 안쪽 글 상자에서 자른다 — 칸이 늘면 숫자 열이 가로 스크롤 뒤로 숨는다. */}
+                <span className='mine-record-name block truncate'>{row.name}</span>
               </TableHead>
               <TableCell className='tabular-nums'>{formatCount(row.entered)}</TableCell>
               <TableCell className='tabular-nums'>{formatCount(row.won)}</TableCell>

@@ -62,7 +62,11 @@ export function AreaTable({
           ) : null}
           <TableHead scope='col'>공고</TableHead>
           <TableHead scope='col'>보통 참여</TableHead>
-          <TableHead scope='col'>낙찰 값 가운데</TableHead>
+          <TableHead scope='col'>
+            {/* 좁은 표(375)에서는 머리를 줄여 값의 %p가 잘리지 않게 한다. */}
+            <span className='hidden @md/table:inline'>낙찰 값 가운데</span>
+            <span className='@md/table:hidden'>가운데 값</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -70,7 +74,7 @@ export function AreaTable({
         {whole === undefined || whole === null ? null : (
           <Fragment>
             <TableRow variant='group'>
-              <TableHead scope='rowgroup' colSpan={columns}>
+              <TableHead scope='rowgroup' colSpan={columns} className='whitespace-normal'>
                 시도 전체로 참가를 제한한 공고 · 위 숫자에는 넣지 않았어요
               </TableHead>
             </TableRow>

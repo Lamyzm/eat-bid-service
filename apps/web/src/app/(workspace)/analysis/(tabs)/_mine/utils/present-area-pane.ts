@@ -154,7 +154,7 @@ function marksOf(input: Input): string[] {
 function distributionOf(input: Input): PaneDistribution {
   if (input.distribution === null) return { kind: 'unread' };
   if (input.distribution.tooFew)
-    return { kind: 'too-few', reason: '공고가 50건이 안 돼서 그림은 그리지 않아요.' };
+    return { kind: 'too-few', reason: tooFewReason(input.distribution.meta.sampleCount, '그림') };
   const median = input.summary.summary.aboveFloorPp;
   const marks = marksOf(input);
   return {

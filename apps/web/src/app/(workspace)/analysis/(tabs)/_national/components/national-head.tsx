@@ -26,10 +26,14 @@ export function NationalHead({
         <AnswerNumber value={{ kind: 'value', number: groupDigits(view.total), unit: '건' }} />
       </div>
       <p className='text-table text-ink-3'>
-        {view.basis === null ? null : `${view.basis}. `}
-        {view.ungroupedCount === 0
-          ? null
-          : `시도로 묶지 못한 지역 ${formatCount(view.ungroupedCount, '곳')}은 전체 건수에는 들어가지만 지도와 표에서는 빠져요.`}
+        {[
+          view.basis,
+          view.ungroupedCount === 0
+            ? null
+            : `시도로 묶지 못한 지역 ${formatCount(view.ungroupedCount, '곳')}은 전체 건수에는 들어가지만 지도와 표에서는 빠져요.`
+        ]
+          .filter((part) => part !== null)
+          .join(' · ')}
       </p>
     </Card>
   );
