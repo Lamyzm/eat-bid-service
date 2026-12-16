@@ -141,6 +141,30 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     await expect(page).not.toHaveURL(/big=1/);
   });
 
+  test('지난 공고 크게 보기에서 확대하면 범례의 낙찰 건수를 보이는 기간 안에서 다시 센다', async ({
+    page
+  }) => {
+    await open(page, 1366);
+    await page
+      .locator('[data-slot="school-past"]')
+      .getByRole('button', { name: '크게 보기' })
+      .click();
+    const dialog = page.getByRole('dialog');
+    const award = dialog
+      .getByRole('group', { name: '지난 공고 범례' })
+      .getByRole('button', { name: '낙찰 값' });
+    const before = (await award.textContent()) ?? '';
+    await dialog
+      .getByRole('group', { name: '방향키로 점을 옮기면 공고마다 낙찰 값을 읽어 줘요' })
+      .focus();
+    for (let step = 0; step < 4; step += 1) await page.keyboard.press('+');
+    for (let step = 0; step < 10; step += 1) await page.keyboard.press('Shift+ArrowLeft');
+    await expect(dialog.locator('[data-slot="chart-expand-range"]')).toContainText('확대 중');
+    await expect(award).not.toHaveText(before);
+    await dialog.getByRole('button', { name: '전체 보기' }).click();
+    await expect(award).toHaveText(before);
+  });
+
   test('지난 공고 점 그림은 방향키로 점을 옮겨 공고마다 낙찰 값을 읽어 준다', async ({ page }) => {
     await open(page, 1366);
     const plot = page.getByRole('group', {

@@ -1,6 +1,6 @@
 /**
  * @module 책임: 심화 분석 '내 지역' 그림의 크게 보기 판 — 띠의 보기 분절(분포 막대·누적 곡선, 화면 안 띠와 같은 주소 `chart`)과 기간 분절
- * (지난 12달·6달, 화면의 기간과 같은 주소 `period`), 가로 확대(끌기·Ctrl+휠·전체 보기) — 을 잇는다. 무거운 도구는 화면 안 그림에 두지 않고
+ * (지난 12달·6달, 화면의 기간과 같은 주소 `period`), 가로 확대(끌기·휠·키·띠 단추) — 을 잇는다. 무거운 도구는 화면 안 그림에 두지 않고
  * 여기만 둔다(#998). 기간을 바꾸면 서버가 다시 세어 범례 건수가 바뀐다(screen-system §9.5 예외).
  */
 'use client';
@@ -21,6 +21,7 @@ import { ChartExpand, EXPAND_PLOT_MIN_PX } from '@/shared/ui/plot/chart-expand';
 import { PlotSegmented } from '@/shared/ui/plot/plot-segmented';
 import { useZoomDomain, type XDomain, ZoomLayer } from '@/shared/ui/plot/zoom-layer';
 
+import { AREA_CHART_EXPAND_KEEP } from '../utils/chart-expand-keep';
 import {
   AREA_CHART_VIEW_OPTIONS,
   type AreaChartView,
@@ -42,7 +43,8 @@ const PERIODS = ANALYSIS_PERIODS.map((value) => ({
 }));
 
 const signed = (value: number) => `${value >= 0 ? '+' : '−'}${Math.abs(value).toFixed(2)}`;
-const rangeText = ([from, to]: XDomain) => `하한선 ${signed(from)} ~ ${signed(to)}%p`;
+// 소리 내 읽어도 무엇과 견준 범위인지 들리게 기준(하한선보다)을 앞에 둔다.
+const rangeText = ([from, to]: XDomain) => `하한선보다 ${signed(from)} ~ ${signed(to)}%p`;
 
 export function AreaChartExpand({
   title,
@@ -66,14 +68,14 @@ export function AreaChartExpand({
     { shallow: false, history: 'replace', startTransition }
   );
   const full: XDomain = [Number(view.axis.minPp), Number(view.axis.maxPp)];
-  const { domain, zoomed, setDomain, reset } = useZoomDomain(full);
-  const shownDomain = zoomed ? domain : undefined;
+  const zoom = useZoomDomain(full, MIN_SPAN);
+  const shownDomain = zoom.zoomed ? zoom.domain : undefined;
   return (
     <ChartExpand
       title={`${title} 공고의 낙찰 값`}
-      zoomed={zoomed}
-      rangeText={rangeText(domain)}
-      onResetZoom={reset}
+      zoom={zoom}
+      rangeText={rangeText(zoom.domain)}
+      keep={AREA_CHART_EXPAND_KEEP}
       band={[
         <PlotSegmented
           key='view'
@@ -93,12 +95,9 @@ export function AreaChartExpand({
       ]}
     >
       <ZoomLayer
-        full={full}
-        domain={domain}
-        onDomainChange={setDomain}
+        zoom={zoom}
         inset={INSET[chart]}
         formatRange={([from, to]) => `${signed(from)} ~ ${signed(to)}%p`}
-        minSpan={MIN_SPAN}
       >
         {chart === 'curve' ? (
           <AreaCumulative

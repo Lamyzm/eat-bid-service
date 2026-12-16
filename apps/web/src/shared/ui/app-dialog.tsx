@@ -34,6 +34,8 @@ export type AppDialogVariant = 'confirm' | 'form' | 'long' | 'expand';
 /** 닫는 까닭과 막기다. 가운데 판·시트 두 부품이 같은 꼴로 준다. */
 export interface AppDialogChangeDetails {
   readonly reason: string;
+  /** 닫게 한 사건이다. 안쪽이 이미 쓴 Esc(`defaultPrevented`)를 가려낼 때 본다. */
+  readonly event?: Event;
   readonly cancel: () => void;
 }
 

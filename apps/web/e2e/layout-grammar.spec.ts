@@ -343,7 +343,8 @@ for (const path of ROUTES) {
 
 /**
  * 그림을 짚으면 범례 숫자가 짚은 값으로 바뀌어 글 폭이 달라진다(§9.6). 칸 높이는 글이 아니라 칸 폭이 정하므로, 짚은 상태에서도 범례 글이
- * 칸 높이를 넘지 않는지 같은 폭들에서 잰다. 짚기는 그림 틀에 초점을 두고 방향키로 한다 — 짚은 자리는 폭을 바꿔도 남는다.
+ * 칸 높이를 넘지 않는지 같은 폭들에서 잰다. 화면 안 그림과 크게 보기 판 안 그림을 따로 잰다. 짚기는 그림 틀에 초점을 두고 방향키로 한다 —
+ * 짚은 자리는 폭을 바꿔도 남는다. 짚기가 실패하면 기본 범례만 재고 통과하므로 범례 글이 실제로 바뀌었는지 먼저 본다.
  */
 const PICKED_PLOTS = [
   { path: '/analysis', plot: /분포 그래프예요/, label: '낙찰 값 분포 범례' },
@@ -356,31 +357,39 @@ const PICKED_PLOTS = [
 ] as const;
 
 for (const { path, plot, label } of PICKED_PLOTS) {
-  test(`${path} 그림 범례는 짚은 값으로 글이 바뀌어도 375~7680 어느 폭에서도 칸 높이를 넘지 않는다`, async ({
-    page
-  }) => {
-    test.setTimeout(300_000);
-    await page.setViewportSize({ width: 1366, height: 900 });
-    await page.goto(path);
-    await page.waitForLoadState('networkidle');
-    const failures: string[] = [];
-    const legend = page.getByRole('group', { name: label });
-    // 처음 짚는 자리와 끝 자리(내 점이 있으면 대개 내 점)를 따로 잰다 — 바뀌는 줄이 다르다.
-    for (const key of ['Home', 'End'] as const) {
-      await page.getByRole('group', { name: plot }).focus();
-      await page.keyboard.press(key);
-      for (const width of new Set(WIDTHS.filter((_unused, index) => index % 2 === 0))) {
-        await page.setViewportSize({ width, height: 900 });
-        await page.waitForTimeout(150);
-        const over = await legend.evaluate((element) =>
-          element.scrollHeight > element.clientHeight + 1
-            ? `${element.scrollHeight}/${element.clientHeight}`
-            : ''
-        );
-        if (over !== '') failures.push(`${key} ${width}: 짚은 범례 넘침 ${over}`);
-      }
+  for (const big of [false, true] as const) {
+    const where = big ? '크게 보기 판' : '화면';
+    test(`${path} ${where} 그림 범례는 짚은 값으로 글이 바뀌어도 375~7680 어느 폭에서도 칸 높이를 넘지 않는다`, async ({
+      page
+    }) => {
+      test.setTimeout(300_000);
       await page.setViewportSize({ width: 1366, height: 900 });
-    }
-    expect(failures, `${path} 짚은 범례`).toEqual([]);
-  });
+      await page.goto(big ? `${path}${path.includes('?') ? '&' : '?'}big=1` : path);
+      await page.waitForLoadState('networkidle');
+      const scope = big ? page.getByRole('dialog') : page;
+      const failures: string[] = [];
+      const legend = scope.getByRole('group', { name: label });
+      const target = scope.getByRole('group', { name: plot });
+      await expect(target).toBeVisible();
+      const before = await legend.textContent();
+      // 처음 짚는 자리와 끝 자리(내 점이 있으면 대개 내 점)를 따로 잰다 — 바뀌는 줄이 다르다.
+      for (const key of ['Home', 'End'] as const) {
+        await target.focus();
+        await page.keyboard.press(key);
+        await expect(legend, `${key}로 짚은 값이 범례에 서야 한다`).not.toHaveText(before ?? '');
+        for (const width of new Set(WIDTHS.filter((_unused, index) => index % 2 === 0))) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(150);
+          const over = await legend.evaluate((element) =>
+            element.scrollHeight > element.clientHeight + 1
+              ? `${element.scrollHeight}/${element.clientHeight}`
+              : ''
+          );
+          if (over !== '') failures.push(`${key} ${width}: 짚은 범례 넘침 ${over}`);
+        }
+        await page.setViewportSize({ width: 1366, height: 900 });
+      }
+      expect(failures, `${path} ${where} 짚은 범례`).toEqual([]);
+    });
+  }
 }

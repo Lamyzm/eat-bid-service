@@ -14,6 +14,7 @@ import { PlotFrame } from '@/shared/ui/plot/plot-frame';
 import { PlotLegend } from '@/shared/ui/plot/plot-legend';
 import { type PlotLegendRow, pickedLegend } from '@/shared/ui/plot/plot-legend-layout';
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
+import { useZoomDragging } from '@/shared/ui/plot/zoom-layer';
 
 import { useDotFocus } from '@/app/(workspace)/organizations/[organizationId]/_hooks/use-dot-focus';
 import type {
@@ -210,9 +211,13 @@ export function PastPlot(props: PastPlotProps) {
     activeId === null
       ? undefined
       : props.rows.find((row) => row.auctionId === activeId.replace(/^own-/, ''));
+  // 옆으로 끄는 동안 범례는 기본 값에 머문다 — 포인터가 지나는 막대 값이 범례에서 깜빡이면 고르는 범위 글과 다툰다.
+  const dragging = useZoomDragging();
   const legend = pickedLegend(
     props.legend,
-    pickedRow === undefined ? null : pastPicked(pickedRow, props.business?.businessId ?? null)
+    pickedRow === undefined || dragging
+      ? null
+      : pastPicked(pickedRow, props.business?.businessId ?? null)
   );
   return (
     <div
@@ -221,11 +226,7 @@ export function PastPlot(props: PastPlotProps) {
         props.fill === undefined ? 'grid grid-cols-1' : 'flex min-h-0 flex-1 flex-col'
       )}
     >
-      <PlotLegend
-        label='지난 공고 범례'
-        rows={legend}
-        oneLineFrom={PAST_LEGEND_ONE_LINE_FROM}
-      />
+      <PlotLegend label='지난 공고 범례' rows={legend} oneLineFrom={PAST_LEGEND_ONE_LINE_FROM} />
       <PlotFrame
         height={props.fill?.minHeight ?? PAST_PLOT_HEIGHT}
         fill={props.fill !== undefined}

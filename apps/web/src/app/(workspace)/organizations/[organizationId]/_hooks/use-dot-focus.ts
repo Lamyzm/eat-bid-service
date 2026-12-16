@@ -46,11 +46,14 @@ export function useDotFocus<T extends PlotPoint>(
     },
     onPointerLeave: () => setActiveId(null),
     onKeyDown: (event: KeyboardEvent<Element>) => {
+      // 조합 키(Shift+←/→ 옮기기, Ctrl 확대 등)는 그림을 품은 판·브라우저의 몫이다.
+      if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === 'ArrowRight' || event.key === 'ArrowDown') step(1);
       else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') step(-1);
       else if (event.key === 'Home') setActiveId(order[0]?.id ?? null);
       else if (event.key === 'End') setActiveId(order.at(-1)?.id ?? null);
-      else if (event.key === 'Escape') setActiveId(null);
+      // 짚은 것이 없으면 Esc를 삼키지 않는다 — 그림을 품은 판이 Esc로 닫히게 둔다.
+      else if (event.key === 'Escape' && activeId !== null) setActiveId(null);
       else return;
       event.preventDefault();
     },

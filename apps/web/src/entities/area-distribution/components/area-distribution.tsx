@@ -13,6 +13,7 @@ import { PlotLegend } from '@/shared/ui/plot/plot-legend';
 import { FILL_PLOT_CLASS, growingPlotStyle } from '@/shared/ui/plot/plot-frame';
 import { pickedLegend } from '@/shared/ui/plot/plot-legend-layout';
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
+import { useZoomDragging } from '@/shared/ui/plot/zoom-layer';
 
 import { type ChartTarget, useDistributionChart } from '../hooks/use-distribution-chart';
 import {
@@ -90,6 +91,8 @@ export function AreaDistribution({
   const { active, failed, onKeyDown, onBlur } = useDistributionChart(frame, view);
   const tip = tipOf(view, active);
   const pickedMark = active?.kind === 'mark' ? view.marks[active.index] : undefined;
+  // 옆으로 끄는 동안 범례는 기본 값에 머문다 — 포인터가 지나는 막대 값이 범례에서 깜빡이면 고르는 범위 글과 다툰다.
+  const dragging = useZoomDragging();
   const picked =
     active?.kind === 'bin'
       ? binPicked(view, active.index)
@@ -110,7 +113,7 @@ export function AreaDistribution({
         label='낙찰 값 분포 범례'
         axis='낙찰 공고 수'
         oneLineFrom={AREA_LEGEND_ONE_LINE_FROM}
-        rows={legendRowsOf(pickedLegend(entries, picked), marks)}
+        rows={legendRowsOf(pickedLegend(entries, dragging ? null : picked), marks)}
       />
       {/* 틀에 초점을 두면 방향키로 막대·점을 하나씩 짚고, 짚은 것의 글을 낭독기가 읽는다(§9.5). 학교 점 그림의 `<g tabIndex>`와 같은 꼴이다. */}
       <div className={cn('relative', fill && 'flex min-h-0 flex-1 flex-col')}>

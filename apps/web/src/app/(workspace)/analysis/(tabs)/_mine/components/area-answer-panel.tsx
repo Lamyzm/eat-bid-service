@@ -9,6 +9,7 @@ import { Card } from '@/shared/ui/card';
 import { ClearChartExpand } from '@/shared/ui/plot/chart-expand';
 import { StatStrip } from '@/shared/ui/stat-strip';
 
+import { AREA_CHART_EXPAND_KEEP } from '../utils/chart-expand-keep';
 import type { AreaPaneView } from '../utils/present-area-pane';
 import { AreaDistributionSlot } from './area-distribution-slot';
 
@@ -16,7 +17,12 @@ export function AreaAnswerPanel({ pane }: { readonly pane: AreaPaneView }) {
   return (
     <Card variant='kit' className='mine-a gap-5 p-5'>
       <div>
-        <h2 id='area-pane-title' className='text-heading font-bold text-ink-1'>
+        {/* 판 안에서 기간을 바꿔 그림이 빠지면 판이 사라지고 초점이 이 제목으로 온다(`ClearChartExpand`). */}
+        <h2
+          id='area-pane-title'
+          tabIndex={-1}
+          className='text-heading font-bold text-ink-1 outline-none'
+        >
           {pane.title}
         </h2>
         <p className='text-table text-ink-3'>{pane.subtitle}</p>
@@ -52,14 +58,14 @@ function Distribution({ pane }: { readonly pane: AreaPaneView }) {
     case 'too-few':
       return (
         <>
-          <ClearChartExpand />
+          <ClearChartExpand keep={AREA_CHART_EXPAND_KEEP} focusId='area-pane-title' />
           <p className='text-table text-ink-3'>{pane.distribution.reason}</p>
         </>
       );
     case 'unread':
       return (
         <>
-          <ClearChartExpand />
+          <ClearChartExpand keep={AREA_CHART_EXPAND_KEEP} focusId='area-pane-title' />
           <p className='text-table text-ink-3'>
             {customerStateCopy('cell.read-failed', { subject: '그림' }).title}
           </p>

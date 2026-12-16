@@ -49,6 +49,8 @@ export function CumulativeLayers({
     setActive(order[next] ?? null);
   };
   const onKeyDown = (event: KeyboardEvent<SVGGElement>) => {
+    // 조합 키(Shift+←/→ 옮기기, Ctrl 확대 등)는 그림을 품은 판·브라우저의 몫이다.
+    if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') step(1);
     else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') step(-1);
     else if (event.key === 'Home') setActive(order[0] ?? null);
@@ -207,4 +209,3 @@ export function CumulativeLayers({
     </g>
   );
 }
-

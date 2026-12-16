@@ -61,6 +61,7 @@ import {
   IconMessage,
   IconMinimize,
   IconMinus,
+  IconZoomReset,
   IconMoon,
   IconMusic,
   IconPalette,
@@ -191,6 +192,7 @@ export const Icons = {
   minus: IconMinus,
   maximize: IconMaximize,
   minimize: IconMinimize,
+  zoomReset: IconZoomReset,
 
   // Theme
   sun: IconSun,

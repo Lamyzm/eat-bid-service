@@ -11,6 +11,7 @@ import { cn } from '@/shared/lib/cn';
 import { PlotFrame } from '@/shared/ui/plot/plot-frame';
 import { PlotLegend } from '@/shared/ui/plot/plot-legend';
 import { pickedLegend } from '@/shared/ui/plot/plot-legend-layout';
+import { useZoomDragging } from '@/shared/ui/plot/zoom-layer';
 
 import type { CumulativeTarget } from '../utils/cumulative-plot';
 import { cumulativeSteps, cumulativeSummary } from '../utils/cumulative-view';
@@ -55,6 +56,8 @@ export function AreaCumulative({
   const entries = areaLegendEntries(view, 'curve', marks?.count ?? view.marks.length);
   const pickedStep = active?.kind === 'step' ? steps[active.index] : undefined;
   const pickedMark = active?.kind === 'mark' ? view.marks[active.index] : undefined;
+  // 옆으로 끄는 동안 범례는 기본 값에 머문다 — 포인터가 지나는 막대 값이 범례에서 깜빡이면 고르는 범위 글과 다툰다.
+  const dragging = useZoomDragging();
   const picked =
     pickedStep !== undefined
       ? stepPicked(pickedStep, view.total)
@@ -73,7 +76,7 @@ export function AreaCumulative({
         label='누적 곡선 범례'
         axis='이 값 이상 낙찰 비율'
         oneLineFrom={AREA_LEGEND_ONE_LINE_FROM}
-        rows={legendRowsOf(pickedLegend(entries, picked), marks)}
+        rows={legendRowsOf(pickedLegend(entries, dragging ? null : picked), marks)}
       />
       <div className={cn('relative', fill && 'flex min-h-0 flex-1 flex-col')}>
         {/* 넓은 판에서는 분포 막대와 같은 2:1 꼴로 커진다 — 2560 화면에서 곡선이 납작하게 눌리지 않는다(§9.6). */}

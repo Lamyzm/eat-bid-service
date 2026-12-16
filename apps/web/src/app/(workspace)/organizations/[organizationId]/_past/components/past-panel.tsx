@@ -18,8 +18,12 @@ import { PlotSegmented } from '@/shared/ui/plot/plot-segmented';
 
 import { usePickedBusiness } from '@/app/(workspace)/organizations/[organizationId]/_hooks/use-picked-business';
 import { plotNumber } from '@/app/(workspace)/organizations/[organizationId]/_utils/decimal';
-import { schoolSearchParsers } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-search';
+import {
+  PAST_EXPAND_KEEP,
+  schoolSearchParsers
+} from '@/app/(workspace)/organizations/[organizationId]/_utils/school-search';
 import type {
+  PastRow,
   PastView,
   SchoolBusiness
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
@@ -69,24 +73,26 @@ export function PastPanel({
     ...ownGaps
   ]);
   const over = awarded.filter((row) => plotNumber(row.gapPp ?? '0') > top).length;
-  const entries = pastLegendEntries({
-    view: gapView ? 'gap' : 'dots',
-    awarded,
-    businessId,
-    medianPp: median
-  });
-  // 켜고 끄는 계열은 공고별 점 보기의 낙찰 값·내 값 둘이라 범례 줄 자체가 단추다(§9.6). 차이 보기는 짝을 이뤄야 읽히므로 끄지 않는다.
-  const legend: readonly PlotLegendRow[] = entries.map((entry) =>
-    gapView || (entry.id !== 'award' && entry.id !== 'own')
-      ? entry
-      : {
-          ...entry,
-          toggle:
-            entry.id === 'award'
-              ? { pressed: showAwards, onPressedChange: setShowAwards }
-              : { pressed: showOwn, onPressedChange: setShowOwn }
-        }
-  );
+  // 범례 건수는 그림에 선 공고에서 센다. 크게 보기 판에서 확대하면 보이는 기간 안의 공고만 다시 센다.
+  const legendOf = (shown: readonly PastRow[]): readonly PlotLegendRow[] =>
+    pastLegendEntries({
+      view: gapView ? 'gap' : 'dots',
+      awarded: shown,
+      businessId,
+      medianPp: median
+    }).map((entry) =>
+      // 켜고 끄는 계열은 공고별 점 보기의 낙찰 값·내 값 둘이라 범례 줄 자체가 단추다(§9.6). 차이 보기는 짝을 이뤄야 읽히므로 끄지 않는다.
+      gapView || (entry.id !== 'award' && entry.id !== 'own')
+        ? entry
+        : {
+            ...entry,
+            toggle:
+              entry.id === 'award'
+                ? { pressed: showAwards, onPressedChange: setShowAwards }
+                : { pressed: showOwn, onPressedChange: setShowOwn }
+          }
+    );
+  const legend = legendOf(awarded);
   const conditionsChip = <PastConditionsChip view={view} />;
   const conditionsBody = <PastConditionsBody view={view} />;
   const moreLabel = `조건: ${conditionsText(view, conditions)}`;
@@ -124,7 +130,11 @@ export function PastPanel({
       className='grid min-w-0 grid-cols-1 content-start gap-3 rounded-panel bg-panel px-panel py-5 shadow-panel'
     >
       <div className='flex items-baseline justify-between gap-3'>
-        <h2 id='school-past-title' className='text-label font-bold text-ink-1'>
+        <h2
+          id='school-past-title'
+          tabIndex={-1}
+          className='text-label font-bold text-ink-1 outline-none'
+        >
           지난 공고
         </h2>
         <span className='text-table text-ink-3'>낙찰 {formatCount(awarded.length)}</span>
@@ -132,7 +142,7 @@ export function PastPanel({
       {awarded.length === 0 ? (
         <div className='grid gap-3'>
           {/* 판 안에서 조건을 바꿔 그림이 빠지면 판도 빠진다. 주소의 크게 보기 열림을 지워 다음에 저절로 열리지 않게 한다. */}
-          <ClearChartExpand />
+          <ClearChartExpand keep={PAST_EXPAND_KEEP} focusId='school-past-title' />
           <PlotBand more={conditionsChip} folded={conditionsBody} moreLabel={moreLabel} />
           {/* 조건을 바꾼 때만 푸는 단추를 둔다 — 기본 조건에서 누르면 아무것도 바뀌지 않는다. */}
           <EmptyState
@@ -179,6 +189,7 @@ export function PastPanel({
                 folded={conditionsBody}
                 moreLabel={moreLabel}
                 plot={plotProps}
+                legendOf={legendOf}
               />
             }
           >

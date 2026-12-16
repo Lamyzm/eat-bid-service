@@ -130,9 +130,12 @@ test.describe('고름과 이동', () => {
     await expect(page).toHaveURL(/big=1/);
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: /낙찰 값$/ })).toBeVisible();
-    // 판 안에도 화면과 같은 범례가 서고, 확대 전에는 전체 보기를 누를 수 없다.
+    // 판 안에도 화면과 같은 범례가 서고, 확대 전에는 축소·전체 보기를 누를 수 없다.
     await expect(dialog.getByRole('group', { name: '낙찰 값 분포 범례' })).toBeVisible();
     await expect(dialog.getByRole('button', { name: '전체 보기' })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: '축소' })).toBeDisabled();
+    const range = dialog.locator('[data-slot="chart-expand-range"]');
+    await expect(range).toHaveText(/^하한선보다 /);
     const layer = dialog.locator('[data-slot="zoom-layer"]');
     await expect(layer.locator('svg').first()).toBeVisible();
     const box = await layer.boundingBox();
@@ -141,10 +144,16 @@ test.describe('고름과 이동', () => {
     await page.mouse.down();
     await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2, { steps: 5 });
     await page.mouse.up();
-    await expect(dialog.getByRole('status')).toContainText('확대 중');
+    await expect(range).toContainText('확대 중');
     await expect(dialog.getByRole('button', { name: '전체 보기' })).toBeEnabled();
+    // 확대 중 Esc는 확대부터 풀므로 작게 보기 툴팁에 단축키를 적지 않는다.
+    await expect(dialog.getByRole('button', { name: '작게 보기' })).toHaveAttribute(
+      'title',
+      '작게 보기'
+    );
     await page.keyboard.press('Escape');
-    await expect(dialog.getByRole('status')).not.toContainText('확대 중');
+    await expect(range).not.toContainText('확대 중');
+    await expect(dialog.getByRole('status')).toHaveText('확대를 풀었어요');
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
@@ -152,18 +161,124 @@ test.describe('고름과 이동', () => {
     await expect(open).toBeFocused();
   });
 
-  test('크게 보기 안에서 바꾼 보기는 작게 보기로 닫아도 화면 안 그림에 남는다', async ({ page }) => {
+  test('크게 보기 판 안 그림 위 그냥 휠은 확대하고, 마우스 Ctrl+휠은 막지 않아 브라우저 글자 키우기에 돌려주며, 트랙패드 핀치는 확대한다', async ({
+    page
+  }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/analysis?big=1');
+    const dialog = page.getByRole('dialog');
+    const range = dialog.locator('[data-slot="chart-expand-range"]');
+    const layer = dialog.locator('[data-slot="zoom-layer"]');
+    await expect(layer.locator('svg').first()).toBeVisible();
+    // 마우스 Ctrl+휠(한 칸 100px, 정수)은 기본 동작을 막지 않는다. page 확대 배율은 잴 수 없으니 막지 않았는지와 확대가 없는지를 본다.
+    const wheel = (init: { readonly ctrlKey: boolean; readonly deltaY: number }) =>
+      layer.evaluate((element, options) => {
+        const rect = element.getBoundingClientRect();
+        return element.dispatchEvent(
+          new WheelEvent('wheel', {
+            bubbles: true,
+            cancelable: true,
+            clientX: rect.left + rect.width / 2,
+            clientY: rect.top + rect.height / 2,
+            ...options
+          })
+        );
+      }, init);
+    expect(await wheel({ ctrlKey: true, deltaY: -100 })).toBe(true);
+    await expect(range).not.toContainText('확대 중');
+    // 트랙패드 핀치(작은 소수 Ctrl+휠)는 가로채 확대한다.
+    expect(await wheel({ ctrlKey: true, deltaY: -12.5 })).toBe(false);
+    await expect(range).toContainText('확대 중');
+    await dialog.getByRole('button', { name: '전체 보기' }).click();
+    await expect(range).not.toContainText('확대 중');
+    // 판이 화면을 덮어 내릴 페이지가 없으므로 그림 위 그냥 휠이 확대한다.
+    const box = await layer.boundingBox();
+    if (box === null) throw new Error('그림 칸 없음');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, -300);
+    await expect(range).toContainText('확대 중');
+  });
+
+  test('크게 보기는 그림에 초점이 있을 때 +·- 키로 넓히고 좁히고 Shift+→로 옮기며, 띠의 확대·축소·전체 보기 단추로도 같은 일을 한다', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/analysis?big=1');
+    const dialog = page.getByRole('dialog');
+    const range = dialog.locator('[data-slot="chart-expand-range"]');
+    const plot = dialog.getByRole('group', { name: /분포 그래프예요/ });
+    await expect(dialog.locator('[data-slot="zoom-layer"] svg').first()).toBeVisible();
+    await plot.focus();
+    await page.keyboard.press('+');
+    await expect(range).toContainText('확대 중');
+    const zoomed = await range.textContent();
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect(range).not.toHaveText(zoomed ?? '');
+    await page.keyboard.press('-');
+    await expect(range).not.toContainText('확대 중');
+    // 그냥 방향키는 막대·점 짚기 그대로다.
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('[data-slot="tooltip-content"]')).toBeVisible();
+    await expect(range).not.toContainText('확대 중');
+
+    await dialog.getByRole('button', { name: '확대' }).click();
+    await expect(range).toContainText('확대 중');
+    await dialog.getByRole('button', { name: '축소' }).click();
+    await expect(range).not.toContainText('확대 중');
+    await dialog.getByRole('button', { name: '확대' }).click();
+    const reset = dialog.getByRole('button', { name: '전체 보기' });
+    await reset.click();
+    await expect(range).not.toContainText('확대 중');
+    // 누르고 나면 누를 수 없게 되지만 초점은 그 단추에 남는다.
+    await expect(reset).toBeDisabled();
+    await expect(reset).toBeFocused();
+  });
+
+  test('크게 보기에서 그림을 짚은 채 Esc를 누르면 짚기만 풀리고, 다음 Esc가 확대를, 그다음이 판을 닫는다', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/analysis?big=1');
+    const dialog = page.getByRole('dialog');
+    const range = dialog.locator('[data-slot="chart-expand-range"]');
+    const plot = dialog.getByRole('group', { name: /분포 그래프예요/ });
+    await expect(dialog.locator('[data-slot="zoom-layer"] svg').first()).toBeVisible();
+    await plot.focus();
+    await page.keyboard.press('+');
+    await page.keyboard.press('ArrowRight');
+    const tip = page.locator('[data-slot="tooltip-content"]');
+    await expect(tip).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(tip).toHaveCount(0);
+    await expect(range).toContainText('확대 중');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(range).not.toContainText('확대 중');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test('크게 보기 안에서 바꾼 보기·기간은 닫아도 화면에 남고, 닫은 뒤 뒤로 가기 한 번이면 앞 화면으로 간다', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/analysis/national');
     await page.goto('/analysis');
     await page.getByRole('button', { name: '크게 보기' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('radio', { name: '누적 곡선' }).click();
     await expect(page).toHaveURL(/chart=curve/);
+    await dialog.getByRole('radio', { name: '지난 6달' }).click();
+    await expect(page).toHaveURL(/period=6m/);
     await dialog.getByRole('button', { name: '작게 보기' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page).toHaveURL(/chart=curve/);
+    await expect(page).toHaveURL(/period=6m/);
     await expect(page).not.toHaveURL(/big=1/);
     await expect(page.getByRole('group', { name: /누적 곡선 그래프예요/ })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/analysis\/national$/);
   });
 
   test('크게 보기의 기간 단추를 바꾸면 주소 기간이 바뀌고 판 안 범례의 낙찰 건수가 다시 세어진다', async ({
