@@ -186,7 +186,7 @@ function distributionOf(input: Input): PaneDistribution {
       medianPp: median.kind === 'value' ? median.value.value : null,
       marks
     }),
-    marksLabel: `우리 사업장이 넣은 값 ${formatCount(marks.length)}`
+    marksLabel: `내 값 ${formatCount(marks.length)}`
   };
 }
 

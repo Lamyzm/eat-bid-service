@@ -58,7 +58,7 @@ export function AreaDistribution({ view, label, height = 270 }: AreaDistribution
         ref={setFrame}
         role='group'
         aria-roledescription='그래프'
-        aria-label={`${label}, 방향키로 막대와 점을 하나씩 읽어요`}
+        aria-label={`${label} 그래프예요. 방향키로 막대와 점을 하나씩 읽을 수 있어요`}
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 마우스 팁과 같은 글을 키보드로도 읽게 그림 틀이 초점을 받는다(§9.5)
         tabIndex={0}
         onKeyDown={onKeyDown}

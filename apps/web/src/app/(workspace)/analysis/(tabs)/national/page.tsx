@@ -20,7 +20,11 @@ const loadSearch = createLoader({ period: analysisSearchParsers.period });
 
 async function NationalLoader({ searchParams }: Props) {
   const { period } = await loadSearch(searchParams);
-  return <NationalScreen page={await loadNational(period, getNationalAreasFromServer, getMyAreasOverviewFromServer)} />;
+  return (
+    <NationalScreen
+      page={await loadNational(period, getNationalAreasFromServer, getMyAreasOverviewFromServer)}
+    />
+  );
 }
 
 // searchParams를 page 최상위에서 await하면 static shell이 사라진다(ADR 0028). Suspense 안 loader에서만 읽는다.

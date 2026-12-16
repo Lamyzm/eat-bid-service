@@ -158,8 +158,8 @@ export function distributionOption(
         xAxisIndex: 0,
         yAxisIndex: 0,
         barWidth: barPx,
-        // 누르는 것이 아니라 짚어 읽는 그림이라 손가락 대신 십자 커서를 둔다.
-        cursor: 'crosshair',
+        // 짚기·강조는 훅이 zr 사건과 dispatchAction 하나로만 한다. ECharts가 스스로 hover 강조를 풀면 팁은 떠 있는데 막대가 흐려진다.
+        silent: true,
         itemStyle: { color: palette.bar, borderRadius: [2, 2, 0, 0] },
         emphasis: { itemStyle: { color: palette.ink } },
         data: view.bins.map((bin) => [(pp(bin.fromPp) + pp(bin.toPp)) / 2, bin.count]),
@@ -210,7 +210,7 @@ export function distributionOption(
         type: 'scatter',
         xAxisIndex: 1,
         yAxisIndex: 1,
-        cursor: 'crosshair',
+        silent: true,
         symbolSize: 9,
         itemStyle: { color: palette.brand, borderColor: palette.panel, borderWidth: 1.5 },
         // 짚은 점은 커지고 테두리가 진해진다. 팁은 훅이 띄운다(ECharts 팁은 쓰지 않는다 — 다른 그림과 같은 부품판 팁).

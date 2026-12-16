@@ -126,7 +126,7 @@ export function PastPanel({
             {picked === null || entered === 0 ? null : (
               <Toggle variant='legend' pressed={showOwn} onPressedChange={setShowOwn}>
                 <Swatch kind='own' />
-                {picked.name} 넣은 자리
+                {picked.name} 내 값
               </Toggle>
             )}
             <span className='inline-flex items-center gap-1.5'>

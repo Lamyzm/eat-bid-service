@@ -69,7 +69,10 @@ function MineState({ kind }: { readonly kind: Exclude<MineView['kind'], 'ready'>
       ) : (
         // 지역이 없다는 것은 사업장마다 넣을 지역이 아직 정해지지 않았다는 뜻이다. 넣을 공고 화면이 같은 사실을 사업장 줄로 말한다.
         <EmptyState
-          title={customerStateCopy(kind === 'forbidden' ? 'block.forbidden' : 'block.empty.area-search').title}
+          title={
+            customerStateCopy(kind === 'forbidden' ? 'block.forbidden' : 'block.empty.area-search')
+              .title
+          }
         />
       )}
     </>

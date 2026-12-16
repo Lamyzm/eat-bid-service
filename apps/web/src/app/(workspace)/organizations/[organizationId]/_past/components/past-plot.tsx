@@ -36,7 +36,7 @@ function Tip({ dot, businessName }: { readonly dot: PastDot; readonly businessNa
     return (
       <div className='grid gap-0.5 text-table tabular-nums'>
         <span className='font-semibold text-ink-1'>
-          {businessName} 넣은 값 {dot.own?.valueText ?? '–'}
+          {businessName} 내 값 {dot.own?.valueText ?? '–'}
         </span>
         <span>{row.dateText} 개찰</span>
         <span>{dot.below ? '하한미달' : '하한선 위'}</span>
@@ -200,7 +200,7 @@ function PlotLayers({
         {active === null
           ? ''
           : active.kind === 'own'
-            ? `${props.business?.name ?? ''} 넣은 값 ${active.own?.valueText ?? ''}, ${active.row.dateText} 개찰`
+            ? `${props.business?.name ?? ''} 내 값 ${active.own?.valueText ?? ''}, ${active.row.dateText} 개찰`
             : `낙찰 값 ${active.row.winningText ?? ''}, ${active.row.dateText} 개찰, 하한선과 차이 ${active.row.gapText ?? ''}`}
       </text>
       {/* 팁은 body 아래로 띄우는 포털이라 그림 안에 두어도 SVG에 HTML이 들어가지 않는다. */}

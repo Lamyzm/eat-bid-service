@@ -59,7 +59,9 @@ function RecordTable({ pane }: { readonly pane: AreaPaneView }) {
     // 멈춘다(사업장이 한 곳이면 이름과 숫자 사이가 판 폭만큼 벌어진다). 좁은 창에서는 머리를 줄여(`넣은`·`미달`) 다섯 칸이 다 든다.
     <div className='mine-record -mx-3 overflow-x-auto'>
       <Table density='kit'>
-        <caption className='sr-only'>이 지역에 넣은 사업장마다 넣은 공고·낙찰·하한 위·하한미달 수</caption>
+        <caption className='sr-only'>
+          이 지역에 넣은 사업장마다 넣은 공고·낙찰·하한 위·하한미달 수
+        </caption>
         <TableHeader>
           <TableRow>
             <TableHead scope='col'>사업장</TableHead>

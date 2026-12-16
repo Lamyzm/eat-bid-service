@@ -77,12 +77,7 @@ export function SidoMap({
   };
 
   return (
-    <svg
-      viewBox={SIDO_VIEW_BOX}
-      role='group'
-      aria-label={label}
-      className='sido-map'
-    >
+    <svg viewBox={SIDO_VIEW_BOX} role='group' aria-label={label} className='sido-map'>
       {drawn.map((shape, index) => {
         const on = shape.id === selected;
         return (

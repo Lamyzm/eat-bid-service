@@ -21,7 +21,7 @@ export const PAST_PLOT_HEIGHT = 340;
 const TOP_STEPS = [0.3, 0.6, 0.9, 1.5, 3] as const;
 /** 하한미달 띠의 깊이(px)다. 낙찰 값은 하한선 아래일 수 없어 띠는 넣은 값 자리 표시라 위 끝이 바뀌어도 같은 두께다. */
 const BAND_PX = 28;
-const PAD = { right: 60, top: 12, bottom: 28 } as const;
+const PAD = { right: 68, top: 12, bottom: 28 } as const;
 /** 같은 날 개찰한 점끼리 옆으로 벌리는 간격(px)이다. 점 지름(9)보다 좁아 살짝 겹치지만 몇 개인지는 셀 수 있다. */
 const SAME_DAY_SPREAD = 5;
 
@@ -51,26 +51,29 @@ export interface PastPlotModel {
   readonly plotRight: number;
 }
 
-/** 같은 날(같은 표기 날짜)·같은 종류 점을 가운데 기준으로 옆으로 편다 — 겹친 점이 하나로 보여 공고 수를 잘못 읽지 않게. */
+/** KST 하루를 가르는 값이다. 표기 날짜(`11-04`)에는 해가 없어 12달을 넘는 기간에서 다른 해의 같은 날이 묶이므로 쓰지 않는다. */
+const DAY_MS = 86_400_000;
+const KST_OFFSET_MS = 9 * 3_600_000;
+
+/**
+ * 같은 날 개찰한 공고들을 가운데 기준으로 옆으로 편다 — 겹친 점이 하나로 보여 공고 수를 잘못 읽지 않게. 벌림 몫은 공고마다 한 번 정해
+ * 그 공고의 낙찰 점과 내 점에 같이 준다. 종류별로 따로 벌리면 내 점이 다른 공고의 낙찰 점 위에 서서 짝을 잘못 읽는다.
+ */
 function spreadSameDay(dots: readonly PastDot[]): PastDot[] {
-  const groups = new Map<string, number[]>();
-  dots.forEach((dot, index) => {
-    const key = `${dot.kind}|${dot.row.dateText}`;
-    groups.set(key, [...(groups.get(key) ?? []), index]);
-  });
-  const shifted = [...dots];
-  for (const members of groups.values()) {
-    if (members.length < 2) continue;
-    members.forEach((dotIndex, order) => {
-      const dot = dots[dotIndex];
-      if (dot === undefined) return;
-      shifted[dotIndex] = {
-        ...dot,
-        x: dot.x + (order - (members.length - 1) / 2) * SAME_DAY_SPREAD
-      };
-    });
+  const days = new Map<number, string[]>();
+  for (const dot of dots) {
+    const day = Math.floor((dot.row.at + KST_OFFSET_MS) / DAY_MS);
+    const auctions = days.get(day) ?? [];
+    if (!auctions.includes(dot.row.auctionId)) auctions.push(dot.row.auctionId);
+    days.set(day, auctions);
   }
-  return shifted;
+  const offsets = new Map<string, number>();
+  for (const auctions of days.values()) {
+    auctions.forEach((auctionId, order) =>
+      offsets.set(auctionId, (order - (auctions.length - 1) / 2) * SAME_DAY_SPREAD)
+    );
+  }
+  return dots.map((dot) => ({ ...dot, x: dot.x + (offsets.get(dot.row.auctionId) ?? 0) }));
 }
 
 export function pastPlotModel(input: {

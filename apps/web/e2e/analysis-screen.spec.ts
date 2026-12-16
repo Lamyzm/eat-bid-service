@@ -90,7 +90,7 @@ test.describe('고름과 이동', () => {
   }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto('/analysis');
-    const chart = page.getByRole('group', { name: /낙찰 값 분포, 방향키로/ });
+    const chart = page.getByRole('group', { name: /낙찰 값 분포 그래프예요\. 방향키로/ });
     // ECharts는 그림이 보일 때 받아 그린다. 그려지기 전의 방향키는 짚을 것이 없다.
     await expect(chart.locator('svg')).toBeVisible();
     await chart.focus();
@@ -99,11 +99,11 @@ test.describe('고름과 이동', () => {
     await expect(live).toContainText('하한선보다');
     // 막대와 점은 가로 순서로 섞여 있다. 내 점(`… 넣은 값`)에 닿을 때까지 오른쪽으로 옮긴다.
     for (let step = 0; step < 80; step += 1) {
-      if ((await live.textContent())?.includes('넣은 값')) break;
+      if ((await live.textContent())?.includes('내 값')) break;
       await page.keyboard.press('ArrowRight');
     }
-    await expect(live).toContainText('넣은 값');
-    await expect(page.locator('[data-slot="tooltip-content"]')).toContainText('넣은 값');
+    await expect(live).toContainText('내 값');
+    await expect(page.locator('[data-slot="tooltip-content"]')).toContainText('내 값');
   });
 
   test('지도는 탭 정지 하나이고 화살표로 시도를 옮겨 Enter로 고르면 시군구 표가 바뀐다', async ({

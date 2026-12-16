@@ -43,8 +43,8 @@ describe('분포 표시 모델 글(distribution-view)', () => {
 
   test('내 점 팁은 사업장·하한선과의 차·개찰일·낙찰을 줄마다 말한다', () => {
     expect(markTip(SAMPLE_DISTRIBUTION.marks[0]!, 1)).toEqual({
-      title: '한빛미트 넣은 값',
-      lines: ['하한선보다 0.032%p 높아요', '11-04 개찰', '낙찰']
+      title: '한빛미트 내 값',
+      lines: ['하한선보다 0.032%p 높아요', '11-04 개찰', '낙찰됐어요']
     });
   });
 
@@ -52,7 +52,7 @@ describe('분포 표시 모델 글(distribution-view)', () => {
     expect(markTip(SAMPLE_DISTRIBUTION.marks[2]!, 3).lines).toEqual([
       '하한선보다 0.012%p 낮아요',
       '12-02 개찰',
-      '같은 자리 점 3개'
+      '같은 자리에 값 3개가 겹쳤어요'
     ]);
   });
 });

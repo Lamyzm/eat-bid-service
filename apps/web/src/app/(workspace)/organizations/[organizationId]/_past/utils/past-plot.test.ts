@@ -57,6 +57,30 @@ describe('학교 지난 공고 점 그림 모델(pastPlotModel)', () => {
     ]);
   });
 
+  test('같은 날 공고의 벌림 몫은 공고마다 같아 내 점이 제 공고 낙찰 점과 같은 가로에 선다', () => {
+    const own = { valueText: '89.900%', gapPp: '0.05', mark: null, below: false };
+    const rows = [
+      row('a', DAY, '0.1', '01-02'),
+      row('b', DAY, '0.2', '01-02'),
+      { ...row('c', DAY, '0.15', '01-02'), own: { biz: own } }
+    ];
+    const dots = pastPlotModel({
+      width: 600,
+      from: 0,
+      to: 4 * MONTH,
+      monthTicks: ticks,
+      rows,
+      businessId: 'biz',
+      showAwards: true,
+      medianPp: null,
+      top: 0.3
+    }).dots;
+    const award = dots.find((dot) => dot.id === 'c');
+    const mine = dots.find((dot) => dot.id === 'own-c');
+    expect(mine?.x).toBe(award?.x);
+    expect(new Set(dots.filter((dot) => dot.kind === 'award').map((dot) => dot.x)).size).toBe(3);
+  });
+
   test('같은 날 개찰한 점은 옆으로 벌려 겹치지 않게 한다', () => {
     const rows = [row('a', DAY, '0.1', '01-02'), row('b', DAY, '0.1', '01-02')];
     const [left, right] = model(rows).dots;

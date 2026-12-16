@@ -194,7 +194,8 @@ export function useDistributionChart(element: HTMLDivElement | null, view: Distr
       else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') step(-1);
       else if (event.key === 'Home') setActive(targetsRef.current[0] ?? null);
       else if (event.key === 'End') setActive(targetsRef.current.at(-1) ?? null);
-      else if (event.key === 'Escape') setActive(null);
+      // 짚은 것이 없으면 Esc를 삼키지 않는다 — 그림을 품은 창·시트가 Esc로 닫히게 둔다.
+      else if (event.key === 'Escape' && active !== null) setActive(null);
       else return;
       event.preventDefault();
     },

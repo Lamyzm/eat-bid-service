@@ -95,12 +95,12 @@ export function markTip(
   sharing: number
 ): { title: string; lines: readonly string[] } {
   return {
-    title: `${mark.businessName} 넣은 값`,
+    title: `${mark.businessName} 내 값`,
     lines: [
       `하한선보다 ${aboveOrBelow(mark.gapPp)}`,
       `${mark.dateText} 개찰`,
-      ...(mark.won ? ['낙찰'] : []),
-      ...(sharing > 1 ? [`같은 자리 점 ${formatCount(sharing, '개')}`] : [])
+      ...(mark.won ? ['낙찰됐어요'] : []),
+      ...(sharing > 1 ? [`같은 자리에 값 ${formatCount(sharing, '개')}가 겹쳤어요`] : [])
     ]
   };
 }

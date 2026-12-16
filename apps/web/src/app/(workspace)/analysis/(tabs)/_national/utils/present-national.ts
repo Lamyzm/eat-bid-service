@@ -15,7 +15,11 @@ import { formatCount } from '@/shared/lib/number-format';
 
 import type { SidoShapeView } from '@/app/(workspace)/analysis/(tabs)/_components/sido-map';
 import { buildAnalysisRoute, type AnalysisRoute } from '@/routing/analysis';
-import { legendOf, stepOf, type LegendStep } from '@/app/(workspace)/analysis/(tabs)/_utils/map-steps';
+import {
+  legendOf,
+  stepOf,
+  type LegendStep
+} from '@/app/(workspace)/analysis/(tabs)/_utils/map-steps';
 
 /** 넓은 창 순위 판의 줄 수 상한이다. 판이 넓을수록 줄기로 나뉘어 더 많이 보이고, 좁으면 CSS가 앞 줄만 남긴다. */
 const RANKING_ROWS = 60;
