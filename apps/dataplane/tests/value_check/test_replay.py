@@ -23,10 +23,12 @@ from eatbid.value_check.reader import (
     pending_work,
 )
 from eatbid.value_check.replay import (
+    REPLAY_RULE_VERSION,
     ReplayRound,
     actual_score,
     b0_pick,
     compare,
+    eat_bid,
     outcome_of,
     replay_rounds,
 )
@@ -62,6 +64,29 @@ def test_아래_경쟁_최댓값과_값_사이에_예정가격이_뽑히면_낙�
     # 금액은 기초 × 하한율 × 값이다. 값은 실수의 이진 값 그대로 Decimal로 옮긴다.
     value = won.value
     assert won.amount == Decimal(10000000) * Decimal("0.9") * Decimal(value)
+
+
+def test_모델_값은_eaT에_들어갈_올림_금액으로_견준다() -> None:
+    # 기초 1,234,567원 × 0.9 × 0.9913 = 1,101,443.64…원 → eaT 칸에는 1,101,444원이 들어간다.
+    base = Decimal(1234567)
+    amount, exact = eat_bid(base, 9913 / 10000)
+    assert amount == Decimal(1101444)
+    assert exact == amount / (base * Decimal("0.9"))
+    assert exact > Decimal("0.9913")
+    # 하한가가 배수 그대로와 올림 금액 사이(1원 미만 틈)에 걸린 공고다: 배수 그대로면 하한 미달, eaT 금액이면 낙찰이다.
+    planned = (Decimal("0.9913") + exact) / 2
+    round_ = ReplayRound(
+        attempt_id=1,
+        competitors=np.array([0.98], dtype=np.float64),
+        firm_value=0.97,
+        planned_ratio=planned,
+        base_amount=base,
+    )
+    assert not outcome_of(round_, 0.9913).won
+    model = outcome_of(round_, 0.9913, eat_amount=True)
+    assert model.won and model.amount == Decimal(1101444)
+    # 비교 숫자의 모델 쪽은 eaT 금액 판정이다.
+    assert compare([round_], [0.9913]).replay_wins == 1
 
 
 def test_모델_값과_실제_값이_같으면_차이와_운_구간이_0이다() -> None:
@@ -236,6 +261,27 @@ def test_K2_모형이_없던_달에_보관_모형이_들어오면_이번_달_성
         newly_modeled={2: frozenset({OCTOBER})},
     )
     work = pending_work(rescored, NOVEMBER)
+    assert work.compute is not None and work.compute.supplier_party_id == 2
+    assert [row.supplier_party_id for row in work.keep] == [1]
+
+
+def test_다른_재생_규칙_판으로_계산한_업체는_이번_달_성적이_있어도_다시_매긴다() -> (
+    None
+):
+    state = _state([1, 2], active={1: NOVEMBER, 2: NOVEMBER}, last={})
+    rows = (
+        ScoreTargetRow(1, 5, NOVEMBER, REPLAY_RULE_VERSION),
+        ScoreTargetRow(2, 5, NOVEMBER, "vcr2"),
+    )
+    work = pending_work(
+        CheckState(
+            targets=state.targets,
+            active_build_id=state.active_build_id,
+            active_rows=rows,
+            last_runs={},
+        ),
+        NOVEMBER,
+    )
     assert work.compute is not None and work.compute.supplier_party_id == 2
     assert [row.supplier_party_id for row in work.keep] == [1]
 

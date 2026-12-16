@@ -49,6 +49,7 @@ from eatbid.value_check.reader import (
     read_revision_prices,
 )
 from eatbid.value_check.replay import (
+    REPLAY_RULE_VERSION,
     ActualScore,
     ComparisonScore,
     ReplayRound,
@@ -66,8 +67,6 @@ from eatbid.value_check.store import (
     ScoreRow,
 )
 
-# 재생 규칙의 판이다. 재생·구간·금액 계산이나 모델 목록을 바꾸면 올린다(vcr2: V6 추가, 업체 키).
-REPLAY_RULE_VERSION = "vcr2"
 # 서버 B0 계산식의 판(`market-position-pick.ts`의 version)이다. 서버 계산식이 바뀌면 같이 바꾸고 대조 시험(`b0-parity.json`)을 다시 만든다.
 B0_MODEL_VERSION = "b0-2026-10-10"
 REPLAY_MONTHS = 12
@@ -102,7 +101,7 @@ def score_calc_version(
     previous_active_build_id: int,
     first_month: int,
 ) -> str:
-    """`vcr2-<지문 16자>`. `mart.build.calc_version`(32자) 안에 든다. 재생 달이 바뀌면(달이 넘어가면) 같은 대상이라도 다른 키다."""
+    """`<재생 규칙 판>-<지문 16자>`. `mart.build.calc_version`(32자) 안에 든다. 재생 달이 바뀌면(달이 넘어가면) 같은 대상이라도 다른 키다."""
     text = "|".join(
         [
             "" if compute is None else str(compute),

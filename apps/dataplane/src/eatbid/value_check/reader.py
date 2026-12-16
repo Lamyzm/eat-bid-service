@@ -16,6 +16,7 @@ from decimal import Decimal
 from typing import Any
 
 from eatbid.transaction_scope import require_idle
+from eatbid.value_check.replay import REPLAY_RULE_VERSION
 
 # 성적을 매길 업체다. 운영자가 넣은 확인 대상과 값을 받는 등록 업체(`app.learned_pick_value_target`)의 합이다(ADR 0123 결정 2).
 # 같은 업체가 둘 다에 있어도 한 줄이다. `first_since`는 줄 세우기(먼저 들어온 업체부터), `last_since`는 실패 뒤 다시 집기의 기준이다.
@@ -37,11 +38,13 @@ select b.build_id
  where b.mart_name = 'value_model_score' and b.status = 'active'
 """
 
+# 계산한 build의 판 머리(`vcr3-…`의 `vcr3`)를 함께 읽는다. 재생 규칙이 바뀌면 그 판으로 계산한 업체를 다시 매긴다.
 _SCORE_TARGETS_SQL = """
-select supplier_party_id, computed_in_build_id, to_month_kst
-  from mart.value_model_score_target
- where build_id = %s
- order by supplier_party_id
+select t.supplier_party_id, t.computed_in_build_id, t.to_month_kst, split_part(b.calc_version, '-', 1)
+  from mart.value_model_score_target t
+  join mart.build b on b.build_id = t.computed_in_build_id
+ where t.build_id = %s
+ order by t.supplier_party_id
 """
 
 # 업체마다 그 업체를 새로 계산하려던 가장 늦은 build의 상태·끝 달·시작 시각이다. 옮겨 온 줄(계산한 build가 자기가 아닌 줄)은 계산이 아니다.
@@ -108,6 +111,8 @@ class ScoreTargetRow:
     supplier_party_id: int
     computed_in_build_id: int
     to_month: date
+    # 이 업체 성적을 계산한 재생 규칙 판이다.
+    rule_version: str = REPLAY_RULE_VERSION
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,7 +148,8 @@ class PendingWork:
 
 
 def _due(target: CheckTarget, state: CheckState, last_month: date) -> bool:
-    """이 업체를 이번 회차에 계산해야 하나. 성적이 없거나 끝 달이 지난 달보다 앞서면(달이 넘어감) 계산한다.
+    """이 업체를 이번 회차에 계산해야 하나. 성적이 없거나 끝 달이 지난 달보다 앞서면(달이 넘어감), 또는 지금과 다른 재생 규칙 판으로
+    계산했으면(#1061) 계산한다 — 판이 다른 성적을 같은 판인 양 남기지 않는다(AGENTS 7).
 
     같은 끝 달로 계산하다 실패했으면 다시 집지 않는다 — 실패가 회차마다 mutex를 붙잡지 않게 하려는 것이다. 다음 달로 넘어가거나 그 실패 뒤에
     운영자가 다시 넣으면(늦은 시각이 실패 시작보다 뒤) 다시 집는다(ADR 0114 결정 5, ADR 0123 결정 3).
@@ -159,6 +165,7 @@ def _due(target: CheckTarget, state: CheckState, last_month: date) -> bool:
     if (
         current is not None
         and current.to_month >= last_month
+        and current.rule_version == REPLAY_RULE_VERSION
         and not state.newly_modeled.get(target.supplier_party_id)
     ):
         return False
@@ -212,7 +219,8 @@ def read_check_state(connection: Any) -> CheckState:
         if active is not None:
             cursor.execute(_SCORE_TARGETS_SQL, (active,))
             rows = tuple(
-                ScoreTargetRow(int(r[0]), int(r[1]), r[2]) for r in cursor.fetchall()
+                ScoreTargetRow(int(r[0]), int(r[1]), r[2], str(r[3]))
+                for r in cursor.fetchall()
             )
         cursor.execute(_LAST_RUN_SQL)
         last = {
