@@ -55,8 +55,8 @@ function RecordTable({ pane }: { readonly pane: AreaPaneView }) {
     );
   if (pane.record.kind === 'empty') return <p className={NOTE}>이 기간에 넣은 공고가 없어요</p>;
   return (
-    // 표의 폭은 판 꼴 CSS(`.mine-record`)가 정한다: 내 성적·열린 공고가 나란히 서면 칸을 채우고, 위아래로 쌓인 넓은 칸에서는 내용 폭에서
-    // 멈춘다(사업장이 한 곳이면 이름과 숫자 사이가 판 폭만큼 벌어진다). 좁은 창에서는 머리를 줄여(`넣은`·`미달`) 다섯 칸이 다 든다.
+    // 표의 폭은 판 꼴 CSS(`.mine-record`)가 정한다: 쌓였든 나란히 섰든 칸을 채우고 숫자 열은 칸 폭의 몫이라 이름과 숫자 사이가 크게
+    // 벌어지지 않는다(#1055). 좁은 창에서는 머리를 줄여(`넣은`·`미달`) 다섯 칸이 다 든다.
     <div className='mine-record -mx-3 overflow-x-auto'>
       <Table density='kit'>
         <caption className='sr-only'>
