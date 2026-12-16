@@ -111,7 +111,7 @@ test.describe('고름과 이동', () => {
   }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto('/analysis');
-    await page.getByRole('button', { name: '누적 곡선' }).click();
+    await page.getByRole('radio', { name: '누적 곡선' }).click();
     await expect(page).toHaveURL(/chart=curve/);
     const curve = page.getByRole('group', { name: /누적 곡선 그래프예요/ });
     await curve.focus();

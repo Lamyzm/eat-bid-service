@@ -190,7 +190,7 @@ function PlotLayers({
             : `낙찰 값 ${active.row.winningText ?? ''}, ${active.row.dateText} 개찰, 하한선과 차이 ${active.row.gapText ?? ''}`}
       </text>
       {/* 팁은 body 아래로 띄우는 포털이라 그림 안에 두어도 SVG에 HTML이 들어가지 않는다. */}
-      <PlotTooltip frame={frame} point={active}>
+      <PlotTooltip frame={frame} point={active} legendInset={props.inset}>
         {active === null ? null : <Tip dot={active} businessName={props.business?.name ?? ''} />}
       </PlotTooltip>
     </g>
@@ -221,7 +221,7 @@ export function PastPlot(props: PastPlotProps) {
           <PlotLayers width={width} frame={frame} props={props} held={[activeId, setActiveId]} />
         )}
       </PlotFrame>
-      <PlotLegend label='범례' rows={legend} />
+      <PlotLegend label='지난 공고 범례' rows={legend} />
     </div>
   );
 }

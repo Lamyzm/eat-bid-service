@@ -22,6 +22,9 @@ import { usePastConditions } from '@/app/(workspace)/organizations/[organization
 import { filterPast } from '@/app/(workspace)/organizations/[organizationId]/_past/utils/filter-past';
 import { SCATTER_HEIGHT, scatterModel, type ScatterDot } from '../utils/scatter-plot';
 
+/** 이 그림 범례가 가질 수 있는 가장 많은 줄 수다(지난 공고·열린 공고 기초금액). */
+const SCATTER_LEGEND_MAX_ROWS = 2;
+
 type OpenBase = { readonly id: string; readonly base: number; readonly baseText: string };
 
 function Layers({
@@ -152,7 +155,7 @@ function Layers({
           ? ''
           : `${active.row.dateText} 기초금액 ${active.row.baseText}, 참여 ${active.row.biddersText}`}
       </text>
-      <PlotTooltip frame={frame} point={active}>
+      <PlotTooltip frame={frame} point={active} legendInset={inset}>
         {active === null ? null : (
           <div className='grid gap-0.5 text-table tabular-nums'>
             <span className='font-semibold text-ink-1'>{active.row.dateText} 개찰</span>
@@ -198,7 +201,8 @@ export function ScatterPanel({
           }
         ])
   ];
-  const inset = legendInset(legend.length);
+  // 열린 공고가 없으면 줄이 하나 빠지지만 그림 위 여백은 가장 많은 줄 수(지난 공고·열린 공고 기초금액 둘)로 둔다 — 흔들림 없음(§9.6).
+  const inset = legendInset(SCATTER_LEGEND_MAX_ROWS);
   return (
     <section
       aria-labelledby='school-scatter-title'
@@ -225,7 +229,7 @@ export function ScatterPanel({
               <Layers width={width} frame={frame} rows={rows} open={openBases} inset={inset} />
             )}
           </PlotFrame>
-          <PlotLegend label='범례' rows={legend} />
+          <PlotLegend label='산점도 범례' rows={legend} />
         </div>
       )}
     </section>

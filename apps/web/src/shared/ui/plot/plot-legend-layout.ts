@@ -1,11 +1,11 @@
 /**
  * @module 책임: 그림 안 범례의 자리 규칙 — 범례 줄 수에서 그림 위쪽을 비울 높이, 짚은 자리의 값으로 범례 줄 값을 바꾸는 일 — 을 소유한다.
- * 범례는 그림 위-왼쪽에 겹쳐 놓고 그 높이만큼 그림을 아래로 내린다(screen-system §9.6). 비운 높이는 줄 수로만 정해 짚거나 켜고 꺼도
- * 그림 높이가 변하지 않는다.
+ * 범례는 그림 위-왼쪽에 겹쳐 놓고 그 높이만큼 그림을 아래로 내린다(screen-system §9.6). 비운 높이는 그 화면 범례가 가질 수 있는 가장
+ * 많은 줄 수로 정해 자료·짚기·켜고 끄기에 따라 그림 높이가 변하지 않는다.
  */
 
-/** 범례 줄 하나의 높이(px)다(부품판 `.lr` 22). */
-export const LEGEND_ROW_PX = 22;
+/** 범례 줄 하나의 높이(px)다. 켜고 끄는 줄은 단추라 누름 목표 24(WCAG 2.2 2.5.8)를 채운다(Tailwind `h-6`과 같은 값). */
+export const LEGEND_ROW_PX = 24;
 /** 범례 아래와 그림 맨 위 눈금 사이 틈(px)이다. */
 const LEGEND_GAP_PX = 6;
 
@@ -28,7 +28,10 @@ export interface PlotLegendRow extends PlotLegendEntry {
   };
 }
 
-/** 범례 줄 수만큼 그림 위쪽을 비울 높이(px)다. 줄이 없으면 비우지 않는다. */
+/**
+ * 범례 줄 수만큼 그림 위쪽을 비울 높이(px)다. 줄이 없으면 비우지 않는다. 부르는 쪽은 지금 줄 수가 아니라 그 화면 범례의 가장 많은 줄 수를
+ * 넘긴다 — 자료에 따라 줄이 하나 빠질 때마다 그림 위 여백이 흔들리면 안 된다.
+ */
 export function legendInset(rowCount: number): number {
   return rowCount <= 0 ? 0 : rowCount * LEGEND_ROW_PX + LEGEND_GAP_PX;
 }

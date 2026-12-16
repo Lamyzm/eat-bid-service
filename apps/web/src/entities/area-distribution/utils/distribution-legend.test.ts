@@ -16,7 +16,7 @@ describe('지역 낙찰 값 그림 범례(distribution-legend)', () => {
     expect(bars.map((entry) => [entry.name, entry.value])).toEqual([
       ['낙찰 값', '120건'],
       ['내 값', '3건'],
-      ['가운데', '+0.045%p']
+      ['낙찰 값 가운데', '+0.045%p']
     ]);
     expect(curve).toHaveLength(bars.length);
     expect(curve[0]?.swatch).toBe('line');
@@ -29,6 +29,18 @@ describe('지역 낙찰 값 그림 범례(distribution-legend)', () => {
 
   test('짚은 막대는 그 구간 낙찰 공고 수와 같은 구간 내 값 수를 낸다', () => {
     expect(binPicked(SAMPLE_DISTRIBUTION, 3)).toEqual({ award: '14건', own: '2건' });
+  });
+
+  test('축 오른쪽 끝을 넘은 내 값은 그림처럼 끝 구간 점으로 세어 범례 수가 그림의 점 수와 맞는다', () => {
+    const last = SAMPLE_DISTRIBUTION.bins.length - 1;
+    const first = SAMPLE_DISTRIBUTION.marks[0];
+    if (first === undefined) throw new Error('표본에 내 점이 있어야 한다');
+    const far = {
+      ...SAMPLE_DISTRIBUTION,
+      marks: [...SAMPLE_DISTRIBUTION.marks, { ...first, gapPp: '99' }]
+    };
+    const before = Number.parseInt(binPicked(SAMPLE_DISTRIBUTION, last).own ?? '0', 10);
+    expect(binPicked(far, last).own).toBe(`${before + 1}건`);
   });
 
   test('짚은 마디는 그 자리 이상 낙찰 몫, 짚은 내 점은 하한선과의 차를 낸다', () => {

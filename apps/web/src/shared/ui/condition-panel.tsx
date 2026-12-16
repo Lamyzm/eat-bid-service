@@ -1,5 +1,6 @@
 /**
- * @module 책임: 조건 칩 하나와 그 아래 떠 있는 조건 판(묶음·줄·판 아래 뜻 한 줄)의 열림과 배치를 맡는다. 줄 하나의 막음 규칙은 `condition-row`가,
+ * @module 책임: 조건 칩 하나와 그 아래 떠 있는 조건 판(묶음·줄·판 아래 뜻 한 줄)의 열림과 배치를 맡고, 다른 떠 있는 판(그림 띠의 `⋯`)에
+ * 넣을 판 몸통만도 내준다. 줄 하나의 막음 규칙은 `condition-row`가,
  * 숫자와 걸린 조건 글은 부르는 화면이 정한다.
  */
 'use client';
@@ -95,26 +96,42 @@ export function ConditionPanel({
             : 'w-max max-w-[min(420px,calc(100vw-32px))]'
         )}
       >
-        {/* 폭 질의는 틀 자신이 아니라 안쪽만 고친다 — 틀(@container)과 칸 배치(grid)를 두 겹으로 둔다. */}
-        <div className={cn(layout === 'columns' && '@container/conditions')}>
-          <div className={cn(layout === 'columns' && 'grid gap-x-2 @xl/conditions:grid-cols-3')}>
-            {groups.map((group, index) => (
-              <ConditionGroup
-                key={group.id}
-                group={group}
-                divided={layout === 'columns' && index > 0}
-                onChange={onChange}
-              />
-            ))}
-          </div>
-        </div>
-        <p className='sticky bottom-0 mt-1 flex min-h-row items-center border-t border-line bg-panel px-2 text-table font-semibold text-ink-2'>
-          <span>
-            {footer} · {MEANING[layout]}
-          </span>
-        </p>
+        <ConditionPanelBody groups={groups} layout={layout} footer={footer} onChange={onChange} />
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * 조건 판의 몸통(묶음들과 판 아래 뜻 한 줄)이다. 칩이 여는 판과, 좁은 그림 띠가 조건 칩을 접어 넣는 `⋯` 판이 같은 몸통을 쓴다(screen-system §9.6).
+ */
+export function ConditionPanelBody({
+  groups,
+  layout,
+  footer,
+  onChange
+}: Pick<ConditionPanelProps, 'groups' | 'layout' | 'footer' | 'onChange'>) {
+  return (
+    <>
+      {/* 폭 질의는 틀 자신이 아니라 안쪽만 고친다 — 틀(@container)과 칸 배치(grid)를 두 겹으로 둔다. */}
+      <div className={cn(layout === 'columns' && '@container/conditions')}>
+        <div className={cn(layout === 'columns' && 'grid gap-x-2 @xl/conditions:grid-cols-3')}>
+          {groups.map((group, index) => (
+            <ConditionGroup
+              key={group.id}
+              group={group}
+              divided={layout === 'columns' && index > 0}
+              onChange={onChange}
+            />
+          ))}
+        </div>
+      </div>
+      <p className='sticky bottom-0 mt-1 flex min-h-row items-center border-t border-line bg-panel px-2 text-table font-semibold text-ink-2'>
+        <span>
+          {footer} · {MEANING[layout]}
+        </span>
+      </p>
+    </>
   );
 }
 

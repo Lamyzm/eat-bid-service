@@ -1,37 +1,79 @@
 /**
- * @module 책임: 그림 판 머리의 도구 띠 한 줄 — 왼쪽 무리(보기·기간·조건, 갈래 사이 세로 금)와 오른쪽 끝 자리(크게 보기·설정) — 의 배치를
- * 소유한다. 무엇을 넣을지는 부르는 판이 정한다(screen-system §9.6).
+ * @module 책임: 그림 판 머리의 도구 띠 한 줄 — 왼쪽 무리(보기·기간·조건, 갈래 사이 세로 금)와 오른쪽 끝 자리 — 의 배치와, 좁은 띠에서
+ * 보기·기간 밖의 갈래(조건 등)를 `⋯` 더보기 판으로 접는 일을 소유한다. 무엇을 넣을지는 부르는 판이 정한다(screen-system §9.6).
  */
+'use client';
+
 import { Children, Fragment, type ReactNode } from 'react';
+
+import { Button } from '@/shared/ui/button';
+import { Icons } from '@/shared/ui/icons';
+import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
+
+function Divider() {
+  return <span aria-hidden='true' className='mx-1.5 h-4 w-px bg-line' />;
+}
 
 export function PlotBand({
   children,
+  more,
+  folded,
   end
 }: {
-  /** 왼쪽 무리의 갈래들이다(분절 단추·조건 단추). 갈래 사이에 세로 금이 선다. */
+  /** 늘 띠에 남는 갈래(보기·기간 분절 단추)다. 갈래 사이에 세로 금이 선다. */
   readonly children?: ReactNode;
-  /** 오른쪽 끝 자리다. 크게 보기 아이콘 단추가 늘 맨 끝에 선다. */
+  /** 넓은 띠에서는 왼쪽 무리 뒤에 서고, 좁은 띠(@md 아래)에서는 `⋯` 더보기 판으로 접히는 갈래(조건 단추 등)다. */
+  readonly more?: ReactNode;
+  /** 접힌 `⋯` 판 안에 놓을 것이다. 주지 않으면 `more`를 그대로 넣는다. */
+  readonly folded?: ReactNode;
+  /** 오른쪽 끝 자리다(판 다루기 단추). */
   readonly end?: ReactNode;
 }) {
   const items = Children.toArray(children);
-  if (items.length === 0 && end === undefined) return null;
+  if (items.length === 0 && more === undefined && end === undefined) return null;
   return (
-    // 좁은 판(375)에서는 갈래가 다음 줄로 내려갈 수 있다. 세로 금이 줄 끝에 홀로 남지 않게 판이 좁으면 금 대신 틈으로 가른다.
+    // 접고 펴기는 띠 자신의 폭 질의(@container)가 정한다 — JS로 폭을 재면 서버 그림과 첫 그림이 어긋난다(js-viewport-measure).
     <div data-slot='plot-band' className='@container/plot-band'>
-      <div className='flex min-h-chip flex-wrap items-center gap-x-2 gap-y-2 @md/plot-band:gap-x-1'>
+      <div className='flex min-h-chip items-center gap-x-1'>
         {items.map((item, index) => (
           // oxlint-disable-next-line react/no-array-index-key -- 띠 갈래는 부르는 판이 정한 고정 순서라 자리가 곧 정체다
           <Fragment key={index}>
-            {index === 0 ? null : (
-              <span
-                aria-hidden='true'
-                className='mx-1.5 hidden h-4 w-px bg-line @md/plot-band:block'
-              />
-            )}
+            {index === 0 ? null : <Divider />}
             {item}
           </Fragment>
         ))}
-        {end === undefined ? null : <div className='ml-auto flex items-center gap-1'>{end}</div>}
+        {more === undefined ? null : (
+          // 넓은 띠에서만 보인다. 좁은 띠에서는 display:none이라 낭독기에서도 빠지고, 같은 갈래는 아래 `⋯` 판이 맡는다.
+          <div className='hidden min-w-0 items-center @md/plot-band:flex'>
+            {items.length === 0 ? null : <Divider />}
+            {more}
+          </div>
+        )}
+        <div className='ml-auto flex items-center gap-1'>
+          {more === undefined ? null : (
+            <div className='@md/plot-band:hidden'>
+              <Popover>
+                <PopoverTrigger
+                  appearance='plain'
+                  aria-label='더보기'
+                  title='더보기'
+                  render={
+                    <Button
+                      variant='chip'
+                      className='w-7 bg-transparent px-0 text-ink-3 focus-visible:outline-ink-1'
+                    />
+                  }
+                >
+                  <Icons.moreHorizontal aria-hidden='true' className='size-4' />
+                </PopoverTrigger>
+                <PopoverContent variant='kit' align='end' aria-label='더보기'>
+                  {folded ?? more}
+                </PopoverContent>
+              </Popover>
+            </div>
+          )}
+          {end}
+        </div>
       </div>
     </div>
   );

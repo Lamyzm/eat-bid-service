@@ -1,6 +1,6 @@
 /**
  * @module 책임: 하한선 기준 낙찰 값 누적 곡선 칸(구간 경계마다 "이 자리 이상에서 낙찰된 공고 몫" 곡선·하한선·가운데 선·내 점·그림 안 범례·
- * 짚은 마디 팁)을 SVG로 그린다. 분포 막대와 같은 가로축·같은 범례 줄 수·같은 높이라 보기를 바꿔도 아래 칸이 흔들리지 않는다. 마디·점은
+ * 짚은 마디 팁)을 SVG로 그린다. 넓은 판에서는 2:1로 커진다. 분포 막대와 같은 가로축·같은 범례 줄 수·같은 높이라 보기를 바꿔도 아래 칸이 흔들리지 않는다. 마디·점은
  * 방향키로도 짚고, 짚은 값은 범례 숫자로도 보인다(screen-system §9.5·§9.6).
  */
 'use client';
@@ -17,6 +17,7 @@ import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
 import { type CumulativeTarget, cumulativePlot } from '../utils/cumulative-plot';
 import { cumulativeSteps, cumulativeSummary } from '../utils/cumulative-view';
 import {
+  AREA_LEGEND_MAX_ROWS,
   areaLegendEntries,
   legendRowsOf,
   markPicked,
@@ -190,7 +191,7 @@ function Layers({
       <text className='sr-only' aria-live='polite'>
         {active === null ? '' : [active.title, ...active.lines].join(', ')}
       </text>
-      <PlotTooltip frame={frame} point={active}>
+      <PlotTooltip frame={frame} point={active} legendInset={inset}>
         {active === null ? null : (
           <span className='flex flex-col gap-0.5 tabular-nums'>
             <span className='font-semibold text-ink-1'>{active.title}</span>
@@ -212,14 +213,15 @@ export function AreaCumulative({
   readonly view: DistributionView;
   /** 범례의 `내 값` 줄 켜고 끄기다. 점이 없으면 null이다. */
   readonly marks: MarksToggle | null;
-  /** 범례를 뺀 그림 높이다. 분포 막대와 같다 — 보기를 바꿔도 아래 칸이 밀리지 않는다. */
+  /** 범례를 뺀 그림의 최소 높이다. 분포 막대와 같다 — 보기를 바꿔도 아래 칸이 밀리지 않는다. */
   readonly height?: number;
 }) {
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
   const [active, setActive] = useState<CumulativeTarget | null>(null);
   const steps = useMemo(() => cumulativeSteps(view), [view]);
   const entries = areaLegendEntries(view, 'curve', marks?.count ?? view.marks.length);
-  const inset = legendInset(entries.length);
+  // 여백은 범례의 가장 많은 줄 수로 정한다 — 분포 막대와 같은 높이라 보기를 바꿔도 아래 칸이 흔들리지 않는다(§9.6).
+  const inset = legendInset(AREA_LEGEND_MAX_ROWS);
   const pickedStep = active?.kind === 'step' ? steps[active.index] : undefined;
   const pickedMark = active?.kind === 'mark' ? view.marks[active.index] : undefined;
   const picked =
@@ -234,16 +236,18 @@ export function AreaCumulative({
         이 값 이상으로 낙찰된 공고 비율
       </p>
       <div className='relative'>
+        {/* 넓은 판에서는 분포 막대와 같은 2:1 꼴로 커진다 — 2560 화면에서 곡선이 납작하게 눌리지 않는다(§9.6). */}
         <PlotFrame
           height={height + inset}
+          grow
           label='낙찰 값 누적 곡선'
           onFrame={setFrame}
           svgProps={{ role: 'group' }}
         >
-          {(width) => (
+          {(width, frameHeight) => (
             <Layers
               width={width}
-              height={height + inset}
+              height={frameHeight}
               inset={inset}
               view={view}
               frame={frame}
@@ -252,7 +256,10 @@ export function AreaCumulative({
             />
           )}
         </PlotFrame>
-        <PlotLegend label='범례' rows={legendRowsOf(pickedLegend(entries, picked), marks)} />
+        <PlotLegend
+          label='누적 곡선 범례'
+          rows={legendRowsOf(pickedLegend(entries, picked), marks)}
+        />
       </div>
       <p aria-hidden='true' className='mt-1 text-center text-label text-ink-3'>
         하한선보다 높은 정도(%p)

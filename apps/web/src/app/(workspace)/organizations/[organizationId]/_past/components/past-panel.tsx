@@ -1,5 +1,5 @@
 /**
- * @module 책임: 지난 공고 판 — 답 숫자(낙찰 값 가운데 · 하한선보다), 그림 띠(보기 분절 단추·조건 단추), 그림 안 범례(낙찰 값·고른
+ * @module 책임: 지난 공고 판 — 답 숫자(낙찰 값 가운데 · 하한선보다), 그림 띠(보기 분절 단추·조건 단추, 좁으면 조건은 `⋯` 판), 그림 안 범례(낙찰 값·고른
  * 사업장의 내 값 켜고 끄기), 위 끝 밖 건수, 점 그림 — 을 조건 하나로 묶어 그린다. 조건에 맞는 공고가 없으면 조건을 푸는 단추 한 덩이다.
  */
 'use client';
@@ -24,9 +24,9 @@ import type {
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 import { usePastConditions } from '../hooks/use-past-conditions';
 import { awardedRows, filterPast, medianGap } from '../utils/filter-past';
-import { pastLegendEntries } from '../utils/past-legend';
+import { enteredRows, PAST_LEGEND_MAX_ROWS, pastLegendEntries } from '../utils/past-legend';
 import { pastTopPp } from '../utils/past-plot';
-import { PastConditionsChip } from './past-conditions';
+import { PastConditionsBody, PastConditionsChip } from './past-conditions';
 import { PastPlot } from './past-plot';
 
 export function PastPanel({
@@ -50,10 +50,10 @@ export function PastPanel({
   const rows = filterPast(view, conditions);
   const awarded = awardedRows(rows);
   const median = medianGap(rows);
-  const entered =
-    picked === null ? 0 : rows.filter((row) => row.own[picked.businessId] !== undefined).length;
-  // 차이 보기는 고른 사업장이 넣은 공고가 있을 때만 고를 수 있다. 주소에 `gap`이 남아도 넣은 공고가 없으면 공고별 점으로 그린다.
-  const tabbed = picked !== null && entered > 0;
+  const businessId = picked?.businessId ?? null;
+  // 차이 보기는 범례가 세는 공고(낙찰 값과 고른 사업장의 내 값을 둘 다 아는 공고)가 있을 때만 고를 수 있다 — 범례 `넣은 공고`의 수와
+  // 같은 기준이다. 주소에 `gap`이 남아도 그런 공고가 없으면 공고별 점으로 그린다.
+  const tabbed = enteredRows(awarded, businessId).length > 0;
   const gapView = plot === 'gap' && tabbed;
   const ownGaps =
     gapView && picked !== null
@@ -67,27 +67,14 @@ export function PastPanel({
     ...ownGaps
   ]);
   const over = awarded.filter((row) => plotNumber(row.gapPp ?? '0') > top).length;
-  const businessId = picked?.businessId ?? null;
   const entries = pastLegendEntries({
     view: gapView ? 'gap' : 'dots',
     awarded,
     businessId,
     medianPp: median
   });
-  // 범례가 비운 높이는 두 보기 중 큰 줄 수로 정한다 — 보기를 바꿔도 그림 높이가 그대로다(흔들림 없음).
-  const inset = legendInset(
-    Math.max(
-      entries.length,
-      tabbed
-        ? pastLegendEntries({
-            view: gapView ? 'dots' : 'gap',
-            awarded,
-            businessId,
-            medianPp: median
-          }).length
-        : 0
-    )
-  );
+  // 범례가 비운 높이는 이 그림 범례의 가장 많은 줄 수로 정한다 — 보기·사업장·자료가 바뀌어도 그림 높이가 그대로다(흔들림 없음).
+  const inset = legendInset(PAST_LEGEND_MAX_ROWS);
   // 켜고 끄는 계열은 공고별 점 보기의 낙찰 값·내 값 둘이라 범례 줄 자체가 단추다(§9.6). 차이 보기는 짝을 이뤄야 읽히므로 끄지 않는다.
   const legend: readonly PlotLegendRow[] = entries.map((entry) =>
     gapView || (entry.id !== 'award' && entry.id !== 'own')
@@ -101,6 +88,7 @@ export function PastPanel({
         }
   );
   const conditionsChip = <PastConditionsChip view={view} />;
+  const conditionsBody = <PastConditionsBody view={view} />;
   const plotElement = (
     <PastPlot
       rows={awarded}
@@ -108,7 +96,7 @@ export function PastPanel({
       to={view.axis.to}
       ticks={view.axis.ticks}
       top={top}
-      // 차이 보기는 낙찰 값 가운데 선을 그리지 않는다 — 범례도 `차이 가운데`를 말한다(부품판 #998).
+      // 차이 보기는 낙찰 값 가운데 선을 그리지 않는다 — 차이 보기의 답은 공고마다의 차이다(부품판 #998).
       medianPp={gapView ? null : median}
       showAwards={showAwards}
       business={(showOwn || gapView) && picked !== null ? picked : null}
@@ -133,7 +121,7 @@ export function PastPanel({
       </div>
       {awarded.length === 0 ? (
         <div className='grid gap-3'>
-          <PlotBand>{conditionsChip}</PlotBand>
+          <PlotBand more={conditionsChip} folded={conditionsBody} />
           {/* 조건을 바꾼 때만 푸는 단추를 둔다 — 기본 조건에서 누르면 아무것도 바뀌지 않는다. */}
           <EmptyState
             title='조건에 맞는 낙찰 공고가 없어요'
@@ -163,8 +151,8 @@ export function PastPanel({
               }
             />
           </div>
-          {/* 띠: 왼쪽부터 보기 → 조건(§9.6). 조건 단추는 회색이다 — 차트 판에 파랑은 내 점뿐이다. */}
-          <PlotBand>
+          {/* 띠: 왼쪽부터 보기 → 조건(§9.6). 조건 단추는 회색이다 — 차트 판에 파랑은 내 점뿐이다. 좁은 띠에서는 조건이 `⋯` 판으로 접힌다. */}
+          <PlotBand more={conditionsChip} folded={conditionsBody}>
             {tabbed ? (
               <PlotSegmented
                 label='그림 보기'
@@ -176,7 +164,6 @@ export function PastPanel({
                 onValueChange={(next) => void setPlot(next)}
               />
             ) : null}
-            {conditionsChip}
           </PlotBand>
           {over === 0 ? null : (
             <p className='sr-only'>{`하한선보다 ${top.toFixed(1)}%p 넘게 낙찰된 공고 ${formatCount(over)}은 그림 위 끝 밖이라 그리지 않았어요.`}</p>

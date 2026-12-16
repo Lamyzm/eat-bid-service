@@ -1,11 +1,12 @@
 /**
- * @module 책임: 지역 낙찰 값 그림(분포 막대·누적 곡선)의 그림 안 범례 글 — 줄(낙찰 값·내 값·가운데)의 기본 값과, 짚은 막대·마디·내 점의
+ * @module 책임: 지역 낙찰 값 그림(분포 막대·누적 곡선)의 그림 안 범례 글 — 줄(낙찰 값·내 값·낙찰 값 가운데)의 기본 값과, 짚은 막대·마디·내 점의
  * 값 — 을 표시 모델에서 낸다. 두 보기는 같은 줄 수라 보기를 바꿔도 범례가 비운 높이가 같다(screen-system §9.6).
  */
 import { formatCount, formatPercentPointDelta } from '@/shared/lib/number-format';
 import type { PlotLegendEntry, PlotLegendRow } from '@/shared/ui/plot/plot-legend-layout';
 
 import { type CumulativeStep, shareText } from './cumulative-view';
+import { stackMarks } from './distribution-option';
 import type { DistributionMark, DistributionView } from './distribution-view';
 
 export type AreaLegendId = 'award' | 'own' | 'median';
@@ -13,6 +14,12 @@ export type AreaLegendId = 'award' | 'own' | 'median';
 export interface AreaLegendEntry extends PlotLegendEntry {
   readonly id: AreaLegendId;
 }
+
+/**
+ * 이 그림 범례가 가질 수 있는 가장 많은 줄 수다(낙찰 값·내 값·낙찰 값 가운데). 그림 위 여백은 이 수로 정한다 — 내 점이 없거나 가운데가
+ * 없는 지역으로 바꿔도 그림 높이가 흔들리지 않는다(§9.6).
+ */
+export const AREA_LEGEND_MAX_ROWS = 3;
 
 /**
  * 범례 줄이다. `marksCount`는 점을 껐어도 원래 내 점 수다 — 끈 계열 줄도 남아 다시 켤 수 있어야 하고, 줄 수가 같아야 그림 높이가 그대로다.
@@ -37,13 +44,16 @@ export function areaLegendEntries(
     rows.push({
       id: 'median',
       swatch: 'dash',
-      name: '가운데',
+      name: '낙찰 값 가운데',
       value: formatPercentPointDelta(view.medianPp)
     });
   return rows;
 }
 
-/** 짚은 막대의 값: 그 구간의 낙찰 공고 수와, 같은 구간에 넣은 내 값 수다. 점을 껐으면 내 값 줄은 기본 값을 둔다. */
+/**
+ * 짚은 막대의 값: 그 구간의 낙찰 공고 수와, 그 구간 아래 점 칸에 놓인 내 값 수다. 내 점은 그림이 `stackMarks`로 구간에 놓으므로(범위 밖
+ * 값은 끝 구간으로 당겨진다) 같은 놓임으로 세야 범례 숫자가 그림의 점 수와 맞는다. 점을 껐으면 내 값 줄은 기본 값을 둔다.
+ */
 export function binPicked(
   view: DistributionView,
   index: number
@@ -52,10 +62,7 @@ export function binPicked(
   if (bin === undefined) return {};
   const from = Number(bin.fromPp);
   const to = Number(bin.toPp);
-  const mine = view.marks.filter((mark) => {
-    const gap = Number(mark.gapPp);
-    return gap >= from && gap < to;
-  }).length;
+  const mine = stackMarks(view).filter((mark) => mark.x >= from && mark.x < to).length;
   return {
     award: formatCount(bin.count),
     ...(view.marks.length === 0 ? {} : { own: formatCount(mine) })

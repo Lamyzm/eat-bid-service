@@ -1,24 +1,59 @@
 /**
- * @module 책임: 그림 칸의 폭을 재서 같은 폭의 SVG 틀을 주고, 층(점·축·글)은 받은 폭으로 그리게 한다. 높이는 처음부터 정해 흔들림이 없다.
+ * @module 책임: 그림 칸의 폭(과 넓은 판에서 커지는 높이)을 재서 같은 크기의 SVG 틀을 주고, 층(점·축·글)은 받은 크기로 그리게 한다.
+ * 높이는 처음부터(커지는 칸도 CSS가 첫 칠부터) 정해 흔들림이 없다.
  */
 'use client';
 
-import { type ReactNode, type SVGProps, useCallback, useLayoutEffect, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  type SVGProps,
+  useCallback,
+  useLayoutEffect,
+  useState
+} from 'react';
+
+/** 넓은 판에서 커지는 그림의 높이 끝(px)이다. 2560 화면의 내 지역 그림 칸(폭 약 900)이 2:1로 닿는 높이에 여유를 더했다(§9.6). */
+const GROW_MAX_PX = 480;
+
+/**
+ * 넓은 판에서 폭 대 높이 2:1로 커지는 그림 칸의 꼴이다. `minHeight`보다 낮아지지 않고 480을 넘지 않는다. 높이를 JS로 재서 정하지 않고
+ * CSS `aspect-ratio`가 첫 칠부터 정하므로 그림을 받은 뒤 아래 칸이 밀리지 않는다(CLS 0). 두 보기(분포 막대·누적 곡선)가 같은 꼴을 써야 보기를
+ * 바꿔도 높이가 같다.
+ */
+export function growingPlotStyle(minHeight: number): CSSProperties {
+  return {
+    minHeight,
+    maxHeight: Math.max(minHeight, GROW_MAX_PX),
+    aspectRatio: '2 / 1'
+  };
+}
 
 interface PlotFrameProps {
   /** 그림 높이(px)다. 폭이 재지기 전에도 이 높이를 차지해 아래 칸이 밀리지 않는다(CLS 0). */
   readonly height: number;
+  /** 넓은 판에서 `height`를 최소로 두고 2:1로 커진다(`growingPlotStyle`). 층은 잰 높이를 받는다. */
+  readonly grow?: boolean;
   /** 그림이 말하는 것 한 문장이다. 숫자는 그림 아래 숨은 요약이나 옆 표가 따로 갖는다(팁은 키보드로 닿지 않는다). */
   readonly label: string;
-  readonly children: (width: number) => ReactNode;
+  readonly children: (width: number, height: number) => ReactNode;
   readonly svgProps?: Omit<SVGProps<SVGSVGElement>, 'width' | 'height' | 'viewBox' | 'ref'>;
   /** 틀 요소를 받는다. 팁(`PlotTooltip`)이 점 좌표를 화면 좌표로 옮길 때 이 틀의 자리를 쓴다. */
   readonly onFrame?: (frame: HTMLDivElement | null) => void;
 }
 
-export function PlotFrame({ height, label, children, svgProps, onFrame }: PlotFrameProps) {
+export function PlotFrame({
+  height: minHeight,
+  grow = false,
+  label,
+  children,
+  svgProps,
+  onFrame
+}: PlotFrameProps) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
+  const [grown, setGrown] = useState<number | null>(null);
+  const height = grow ? Math.max(minHeight, grown ?? minHeight) : minHeight;
   // ref 콜백을 고정한다. 그릴 때마다 새 함수면 React가 null과 요소를 번갈아 넣어 관찰기를 다시 단다.
   const attach = useCallback(
     (node: HTMLDivElement | null) => {
@@ -31,13 +66,19 @@ export function PlotFrame({ height, label, children, svgProps, onFrame }: PlotFr
   useLayoutEffect(() => {
     if (box === null) return;
     const observer = new ResizeObserver(([entry]) => {
-      if (entry !== undefined) setWidth(Math.floor(entry.contentRect.width));
+      if (entry === undefined) return;
+      setWidth(Math.floor(entry.contentRect.width));
+      setGrown(Math.floor(entry.contentRect.height));
     });
     observer.observe(box);
     return () => observer.disconnect();
   }, [box]);
   return (
-    <div ref={attach} className='relative w-full' style={{ height }}>
+    <div
+      ref={attach}
+      className='relative w-full'
+      style={grow ? growingPlotStyle(minHeight) : { height: minHeight }}
+    >
       <svg
         role='img'
         aria-label={label}
@@ -47,7 +88,7 @@ export function PlotFrame({ height, label, children, svgProps, onFrame }: PlotFr
         className='block overflow-visible'
         {...svgProps}
       >
-        {width > 0 ? children(width) : null}
+        {width > 0 ? children(width, height) : null}
       </svg>
     </div>
   );
