@@ -1,0 +1,302 @@
+/**
+ * @module 책임: 공개 operation마다 성능 기준(등급)을 선언하고 등급별 숫자를 한 표로 소유한다(ADR 0123). 서버 PR 검사(요청당 SQL 수·
+ * 추정 읽는 행)와 정기 부하 시험(p95)이 같은 표를 읽는다.
+ *
+ * operation 정의(`defineOperation`)에 넣지 않고 옆 파일에 두는 이유: 기준은 wire 모양이 아니라 서비스 수준이고, 122개 정의 파일을
+ * 한꺼번에 바꾸면 병렬 작업과 겹친다. 빠짐은 타입 대신 `operation-budgets.test.ts`가 registry와 맞대 막는다.
+ */
+import { milliseconds, type ElapsedMilliseconds } from "@eatbid/domain";
+
+declare const statementCountBrand: unique symbol;
+declare const estimatedRowCountBrand: unique symbol;
+
+/** 요청 하나가 서버 연결로 보낸 SQL 문장 수다. */
+export type StatementCount = number & { readonly [statementCountBrand]: "StatementCount" };
+/** 운영 통계 아래에서 planner가 셈한, 요청 하나의 모든 문장이 읽는 행의 합이다. 실제 행이 아니다. */
+export type EstimatedRowCount = number & { readonly [estimatedRowCountBrand]: "EstimatedRowCount" };
+
+function nonNegativeInteger(value: number, label: string): number {
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`${label}는 0 이상의 정수여야 합니다: ${value}`);
+  return value;
+}
+
+export const statementCount = (value: number): StatementCount => nonNegativeInteger(value, "SQL 문장 수") as StatementCount;
+export const estimatedRowCount = (value: number): EstimatedRowCount => nonNegativeInteger(value, "추정 읽는 행") as EstimatedRowCount;
+
+export type OperationBudgetTierName = "probe" | "session" | "list" | "detail" | "extension" | "analysis" | "write" | "operator";
+
+export interface OperationBudgetTier {
+  readonly description: string;
+  /** warm 서버 시간의 p95다. 부하 시험(정기)이 지킨다. 브라우저 시간은 엣지 몫이 더 붙는다. */
+  readonly serverP95: ElapsedMilliseconds;
+  /** 요청당 SQL 문장 수 상한이다. PR 검사가 지킨다. */
+  readonly maxStatements: StatementCount;
+  /** 요청당 추정 읽는 행 상한이다. PR 검사가 지킨다. */
+  readonly maxEstimatedRowsRead: EstimatedRowCount;
+  /**
+   * 캐시 선언이다. 정책 자체는 ADR 0113이 소유하고, 여기서는 그 결정을 operation 등급에 옮겨 적을 뿐 바꾸지 않는다.
+   * `private-no-store`는 `/api/v1` 전부에 붙는 응답 헤더, 서버 재사용은 결정 3의 공개 사실 port만이다.
+   */
+  readonly cache: "none" | "private-no-store";
+  readonly serverReuse: "none" | "public-fact-port-only" | "forbidden";
+}
+
+/**
+ * 등급 숫자는 ADR 0123 결정 6의 용량 모형(동시 1,000명 → 약 350 rps, 서버 풀 10의 50% 이하)에서 거꾸로 셈했다. 성수기 실측 전의 가정이며
+ * 고칠 때는 `docs/operations/operation-budget.md`의 셈을 함께 고친다.
+ */
+export const operationBudgetTiers: Readonly<Record<OperationBudgetTierName, OperationBudgetTier>> = Object.freeze({
+  probe: {
+    description: "health 확인. 준비 확인은 마이그레이션 기록과 역할 카탈로그를 한 문장으로 읽는다",
+    serverP95: milliseconds(50),
+    maxStatements: statementCount(1),
+    maxEstimatedRowsRead: estimatedRowCount(20_000),
+    cache: "none",
+    serverReuse: "none",
+  },
+  session: {
+    description: "세션·내 계정 상태·작은 설정. 화면마다 부르므로 가장 싸야 한다",
+    serverP95: milliseconds(100),
+    maxStatements: statementCount(4),
+    maxEstimatedRowsRead: estimatedRowCount(5_000),
+    cache: "private-no-store",
+    serverReuse: "forbidden",
+  },
+  list: {
+    description: "화면 한 장의 목록·건수. 색인이나 mart를 읽는다",
+    serverP95: milliseconds(300),
+    maxStatements: statementCount(8),
+    maxEstimatedRowsRead: estimatedRowCount(100_000),
+    cache: "private-no-store",
+    serverReuse: "public-fact-port-only",
+  },
+  detail: {
+    description: "공고·학교·업체·지역 상세와 공용 분석 칸(mart 읽기)",
+    serverP95: milliseconds(500),
+    maxStatements: statementCount(12),
+    maxEstimatedRowsRead: estimatedRowCount(200_000),
+    cache: "private-no-store",
+    serverReuse: "public-fact-port-only",
+  },
+  extension: {
+    description: "확장이 eaT 화면 옆에서 공고 하나의 값을 묻는 길. 사용자가 eaT에서 기다린다",
+    serverP95: milliseconds(500),
+    maxStatements: statementCount(15),
+    maxEstimatedRowsRead: estimatedRowCount(200_000),
+    cache: "private-no-store",
+    serverReuse: "forbidden",
+  },
+  analysis: {
+    description: "사업장별 계산·장부·지역 분석. 응답이 계정마다 달라 응답 단위 재사용이 없다",
+    serverP95: milliseconds(1_500),
+    maxStatements: statementCount(25),
+    maxEstimatedRowsRead: estimatedRowCount(1_000_000),
+    cache: "private-no-store",
+    serverReuse: "forbidden",
+  },
+  write: {
+    description: "명령(POST·PUT·DELETE)",
+    serverP95: milliseconds(300),
+    maxStatements: statementCount(10),
+    maxEstimatedRowsRead: estimatedRowCount(10_000),
+    cache: "private-no-store",
+    serverReuse: "forbidden",
+  },
+  operator: {
+    description: "운영자 전용 화면. 사람 몇 명이 쓰므로 느슨하다",
+    serverP95: milliseconds(3_000),
+    maxStatements: statementCount(40),
+    maxEstimatedRowsRead: estimatedRowCount(5_000_000),
+    cache: "private-no-store",
+    serverReuse: "forbidden",
+  },
+});
+
+/**
+ * 등급 기준을 넘는 operation의 허용이다. 별도 예외 목록을 두지 않고 그 operation 선언 안에 둔다(ADR 0042). 넘지 않는데 남은 허용은
+ * PR 검사가 낡았다고 실패시킨다. `owner`는 고칠 issue, `reason`은 왜 지금은 넘는지다.
+ */
+export interface OperationBudgetExceedance {
+  readonly statements?: StatementCount;
+  readonly estimatedRowsRead?: EstimatedRowCount;
+  readonly owner: `#${number}`;
+  readonly reason: string;
+}
+
+export interface OperationBudget {
+  readonly tier: OperationBudgetTierName;
+  readonly exceeds?: OperationBudgetExceedance;
+}
+
+const tier = (name: OperationBudgetTierName): OperationBudget => ({ tier: name });
+
+/** operationId → 기준. registry에 있는 operation은 빠짐없이, registry에 없는 id는 하나도 없어야 한다(operation-budgets.test.ts). */
+export const operationBudgets: Readonly<Record<string, OperationBudget>> = Object.freeze({
+  // 공고 목록·상세
+  listOpenAuctions: tier("list"),
+  summarizeOpenAuctions: tier("list"),
+  findAuction: tier("detail"),
+  getAuctionRoster: tier("detail"),
+  getAuctionItemCells: tier("detail"),
+  getAuctionBidPosition: tier("analysis"),
+  listCodes: tier("list"),
+  listEligibilityAreas: tier("list"),
+  previewRegionCoverage: {
+    tier: "list",
+    exceeds: { estimatedRowsRead: estimatedRowCount(400_000), owner: "#1014", reason: "고른 지역의 공고를 core 개정본·코드 다리에서 세어 약 39만 행을 읽는다" },
+  },
+  // 공용 분석(mart)
+  findAnalysisTimeSeries: tier("detail"),
+  findAnalysisConditionOptions: {
+    tier: "detail",
+    exceeds: { estimatedRowsRead: estimatedRowCount(1_300_000), owner: "#1011", reason: "품목 건수를 활성 회차 요약 build 전체에서 세어 약 130만 행을 읽는다" },
+  },
+  findAnalysisHistory: tier("detail"),
+  findAnalysisDistribution: tier("detail"),
+  findFloorLineRegions: tier("detail"),
+  findFloorLines: tier("detail"),
+  listAreaAwardPoints: tier("detail"),
+  getNationalAreas: {
+    tier: "list",
+    exceeds: { estimatedRowsRead: estimatedRowCount(450_000), owner: "#1012", reason: "지역마다 라벨·부모 시도를 상관 부분질의로 되풀이해 약 43만 행을 읽는다" },
+  },
+  getAreaSummary: tier("detail"),
+  getAreaDistribution: tier("detail"),
+  listAreaOrganizations: tier("detail"),
+  listAreaWinners: tier("detail"),
+  getOrganizationProfile: tier("detail"),
+  listOrganizationBidders: tier("detail"),
+  listOrganizationAwardPoints: tier("detail"),
+  searchFirms: tier("list"),
+  getFirmProfile: tier("detail"),
+  listFirmBids: tier("detail"),
+  // 세션·수집 표지·확장 호환
+  getCurrentSession: tier("session"),
+  getExtensionCompatibility: tier("session"),
+  getIntakeStatus: tier("session"),
+  listTodayIntake: tier("list"),
+  // 내 계정
+  initializeCurrentAccount: tier("write"),
+  listMyBusinesses: tier("session"),
+  registerMyBusiness: tier("write"),
+  setMyBusinessLocation: tier("write"),
+  clearMyBusinessLocation: tier("write"),
+  revokeMyBusiness: tier("write"),
+  getMyRegionPreference: tier("session"),
+  putMyRegionPreference: tier("write"),
+  findMyBidObservations: tier("analysis"),
+  listMyFilterCombinations: tier("session"),
+  countMyFilterCombinations: {
+    tier: "list",
+    exceeds: { estimatedRowsRead: estimatedRowCount(700_000), owner: "#1013", reason: "열린 공고 건수를 지역 코드 CTE에서 먼저 넓게 모아 약 69만 행을 읽는다" },
+  },
+  saveMyFilterCombination: tier("write"),
+  deleteMyFilterCombination: tier("write"),
+  getMyOperatorContact: tier("session"),
+  getMyContactPhone: tier("session"),
+  putMyContactPhone: tier("write"),
+  getMyReadiness: tier("session"),
+  // 오늘 판·결과·심화 분석(사업장별 계산)
+  getMyBidBoard: tier("analysis"),
+  getMyBidBoardFacets: tier("list"),
+  listMyBidBoardArrivals: tier("list"),
+  getBusinessAuctionLedger: tier("analysis"),
+  getOrganizationAuctionLedger: tier("analysis"),
+  getMyAuctionLedger: tier("analysis"),
+  listMyAuctionLedgerArrivals: {
+    tier: "list",
+    exceeds: { estimatedRowsRead: estimatedRowCount(2_100_000), owner: "#1010", reason: "30초 폴링인데 바뀐 줄을 build 비교로 찾느라 약 204만 행을 읽는다" },
+  },
+  listMyAreaAwards: tier("analysis"),
+  getMyAreasOverview: tier("analysis"),
+  getMyAreaRecord: tier("analysis"),
+  getMyAuctionBidValues: tier("analysis"),
+  getMyAuctionOutcome: tier("analysis"),
+  getMyOrganizationRecord: tier("analysis"),
+  getBusinessAreaAnalysis: tier("analysis"),
+  // 확장
+  getMyBusinessBidValue: tier("extension"),
+  recordMyBusinessEatObservation: tier("write"),
+  // 경로는 `me`지만 운영자 전용
+  getMyBidReview: tier("operator"),
+  findMyFloorBids: tier("operator"),
+  findMyFloorRegion: tier("operator"),
+  // 운영자 읽기
+  listOperatorMarketSeats: tier("operator"),
+  listOperatorWorkspaces: tier("operator"),
+  searchOperatorFirms: tier("operator"),
+  listOperatorRecentFirms: tier("operator"),
+  getOperatorFirmLedger: tier("operator"),
+  getOperatorContactSetting: tier("operator"),
+  previewNumberLink: tier("operator"),
+  getOperatorAccountPass: tier("operator"),
+  listOperatorCustomers: tier("operator"),
+  getOperatorCustomer: tier("operator"),
+  getOperatorCustomerContactPhone: tier("operator"),
+  listOperatorCustomerChanges: tier("operator"),
+  listOperatorCustomerNotes: tier("operator"),
+  listOperatorFirmNotes: tier("operator"),
+  listOperatorCustomerNoteMatches: tier("operator"),
+  listOperatorTasks: tier("operator"),
+  listOperatorCustomerSharedCustomers: tier("operator"),
+  listOperatorSharedAttempts: tier("operator"),
+  listOperatorFirmSharedCustomers: tier("operator"),
+  listOperatorFirmSharedAttempts: tier("operator"),
+  getOperatorFirm: tier("operator"),
+  getOperatorBusinessAreas: tier("operator"),
+  listOperatorUnsetBusinesses: tier("operator"),
+  listValueCheckTargets: tier("operator"),
+  getValueCheckScore: tier("operator"),
+  getCollectionBoard: tier("operator"),
+  getCollectionSourceDetail: tier("operator"),
+  // 운영자 명령
+  grantMarketSeat: tier("write"),
+  extendMarketSeat: tier("write"),
+  revokeMarketSeat: tier("write"),
+  recordOperatorRecentFirm: tier("write"),
+  putOperatorContactSetting: tier("write"),
+  designateLearnedFirm: tier("write"),
+  linkBusinessNumber: tier("write"),
+  relinkBusinessNumber: tier("write"),
+  cancelNumberLink: tier("write"),
+  grantAccountPass: tier("write"),
+  extendAccountPass: tier("write"),
+  cancelAccountPass: tier("write"),
+  terminateAccountPass: tier("write"),
+  bulkExtendAccountPasses: tier("write"),
+  renameOperatorCustomer: tier("write"),
+  revokeOperatorCustomerBusiness: tier("write"),
+  dismissOperatorNewCustomer: tier("write"),
+  addOperatorCustomerNote: tier("write"),
+  addOperatorFirmNote: tier("write"),
+  retractOperatorNote: tier("write"),
+  setOperatorFirmDecline: tier("write"),
+  setOperatorFirmPhone: tier("write"),
+  clearOperatorFirmPhone: tier("write"),
+  setOperatorBusinessAreas: tier("write"),
+  addValueCheckTarget: tier("write"),
+  removeValueCheckTarget: tier("write"),
+  // probe
+  healthLive: tier("probe"),
+  healthReady: tier("probe"),
+});
+
+/** 등급 숫자에 그 operation의 허용을 얹은, 실제로 맞댈 상한이다. */
+export function effectiveOperationBudget(operationId: string): {
+  readonly tier: OperationBudgetTierName;
+  readonly maxStatements: StatementCount;
+  readonly maxEstimatedRowsRead: EstimatedRowCount;
+  readonly serverP95: ElapsedMilliseconds;
+  readonly exceeds: OperationBudgetExceedance | undefined;
+} {
+  const budget = operationBudgets[operationId];
+  if (budget === undefined) throw new Error(`성능 기준이 선언되지 않은 operation: ${operationId}`);
+  const spec = operationBudgetTiers[budget.tier];
+  return {
+    tier: budget.tier,
+    maxStatements: budget.exceeds?.statements ?? spec.maxStatements,
+    maxEstimatedRowsRead: budget.exceeds?.estimatedRowsRead ?? spec.maxEstimatedRowsRead,
+    serverP95: spec.serverP95,
+    exceeds: budget.exceeds,
+  };
+}

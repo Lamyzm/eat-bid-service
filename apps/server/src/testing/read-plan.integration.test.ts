@@ -5,7 +5,9 @@ import postgres from "postgres";
 
 import { disposableDatabase, type DisposableDatabase } from "../../fixtures/disposable-database.fixture";
 import { createPlanCapture, productionPlannerSettings, type PlanCapture } from "../../fixtures/read-plan/plan-capture";
-import { describeReport, repositoryRoot, runPlanCheck, type PlanCheckReport } from "../../fixtures/read-plan/plan-check";
+import { describeReport, relationRows, repositoryRoot, runPlanCheck, type PlanCheckReport } from "../../fixtures/read-plan/plan-check";
+import { describeOperationReport, runOperationCheck } from "../../fixtures/read-plan/operation-check";
+import { Temporal } from "@eatbid/domain";
 import { findingKey } from "../../fixtures/read-plan/plan-findings";
 import { planScenarios } from "../../fixtures/read-plan/plan-scenarios";
 import { applyStatistics, type ProductionStatistics } from "../../fixtures/read-plan/plan-statistics";
@@ -71,6 +73,29 @@ describe("화면 읽기 계획 검사(ADR 0084 결정 4, #375)", () => {
       .toEqual({ violations: 0, staleWaivers: 0, failures: 0 });
   }, 300_000);
 
+  // 색인을 지웠다 다시 만드는 음성 시험보다 앞에 둔다. 다시 만든 색인은 주입한 운영 통계가 아니라 합성 크기를 가져 계획이 달라진다.
+  test("operation마다 요청당 SQL 수와 추정 읽는 행이 성능 기준 안이고 낡은 허용·빠진 대표 요청이 없다(ADR 0123)", async () => {
+    const database = await databaseReady();
+    const capture = createPlanCapture(database.apiUrl, productionPlannerSettings());
+    const sampler = postgres(database.apiUrl, { max: 1, onnotice: () => undefined });
+    try {
+      const report = await runOperationCheck({
+        database,
+        capture,
+        relationRows: await relationRows(sampler),
+        now: Temporal.Instant.from("2026-12-05T03:00:00Z"),
+      });
+      console.log(describeOperationReport(report));
+      expect(report.measurements.length).toBeGreaterThan(80);
+      expect(
+        { violations: report.violations, staleExceedances: report.staleExceedances, failures: report.failures },
+        describeOperationReport(report),
+      ).toEqual({ violations: [], staleExceedances: [], failures: [] });
+    } finally {
+      await Promise.all([capture.close(), sampler.end()]);
+    }
+  }, 300_000);
+
   test("새 reader 파일은 시나리오 없이 들어오지 못한다", () => {
     const modules = resolve(repositoryRoot, "apps/server/src/modules");
     const readers = readdirSync(modules, { recursive: true, encoding: "utf8" })
@@ -94,4 +119,5 @@ describe("화면 읽기 계획 검사(ADR 0084 결정 4, #375)", () => {
         (auction_attempt_id, observation_id desc, auction_revision_id desc)`);
     }
   }, 300_000);
+
 });
