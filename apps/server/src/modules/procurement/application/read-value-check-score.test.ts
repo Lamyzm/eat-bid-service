@@ -31,7 +31,7 @@ function row(month: string, modelId: "b0" | "k2", computed: boolean): ValueCheck
 }
 
 function useCase(record: ValueCheckScoreRecord | null) {
-  return new ReadValueCheckScore({ readActive: async () => record }, clock);
+  return new ReadValueCheckScore({ readActive: async () => record, readActiveForFirm: async () => null }, clock);
 }
 
 describe("확인 대상 성적 읽기", () => {
