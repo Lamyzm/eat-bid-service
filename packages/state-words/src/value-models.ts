@@ -21,14 +21,50 @@ export function valueModelWords(modelId: string): ValueModelWords {
   return MODELS[modelId] ?? { name: modelId.toUpperCase(), description: "" };
 }
 
-/** 이번 달 선정 이유다(사장님 확정 2026-12-17). 서버 이유 코드 셋과 일대일이다. */
+/** 이번 달 선정 이유 가운데 숫자가 끼지 않는 둘이다(사장님 결정 2026-12-17 "추천대로"). `kept`는 숫자가 끼므로 `valueModelSelectionReasonText`가 짓는다. */
 export const VALUE_MODEL_SELECTION_REASONS = {
   leader: "최근 6개월 성적 1등",
-  kept: "1·2등 차이가 작아 지난달 선정 유지",
-  "few-records": "기록이 적어 전국 1등",
-} as const satisfies Record<"leader" | "kept" | "few-records", string>;
+  "few-records": "이 사업장 기록이 적어 전국 1등 방식을 써요",
+} as const satisfies Record<"leader" | "few-records", string>;
 
-export type ValueModelSelectionReasonCode = keyof typeof VALUE_MODEL_SELECTION_REASONS;
+/**
+ * 선정 규칙 판마다 "바꾸는 기준"의 배수다. 1등이 지난달 선정보다 `배수 × √(1등 재생 낙찰)`건 넘게 앞서야 바꾼다. 원천은 서버
+ * `apps/server/src/modules/procurement/domain/value-model-selection.ts`의 `VALUE_MODEL_SELECTION`(ADR 0124)이고, 같은지는 이 패키지 시험이
+ * 그 파일을 읽어 지킨다. 모르는 판이면 숫자를 지어내지 않고 숫자 없는 문장을 낸다.
+ */
+const SWITCH_MARGINS: Readonly<Record<string, number>> = { "sel-2026-12-16": 1.5 };
+
+export interface ValueModelSelectionReasonInput {
+  readonly selection: {
+    readonly modelId: string;
+    readonly reason: "leader" | "kept" | "few-records";
+    readonly ruleVersion: string;
+  };
+  /** 모델마다 창 6개월 재생 낙찰이다(값 모델 목록 칸의 줄). 1등은 이 가운데 가장 큰 값이다. */
+  readonly models: readonly { readonly modelId: string; readonly windowWins: number | null }[];
+}
+
+/**
+ * 이번 달 선정 이유 한 줄이다. `kept`는 1등과 지난달 선정(= 이번 달 선정)의 재생 낙찰 차이(N)와 바꾸는 기준(M)을 업체마다 넣는다.
+ *
+ * M은 "이만큼 차이가 나면 바꾼다"의 가장 작은 건수다: 규칙이 `차이 > 배수 × √1등`이고 차이는 정수라 `내림(배수 × √1등) + 1`이다. 소수
+ * (6.0건)나 반올림(1등 18건이면 6.36 → 6)을 보이면 "6건 차이인데 왜 유지냐"처럼 문장과 규칙이 어긋나므로, 늘 N < M이 되는 이 정수를 쓴다.
+ */
+export function valueModelSelectionReasonText(input: ValueModelSelectionReasonInput): string {
+  const { selection, models } = input;
+  if (selection.reason !== "kept") return VALUE_MODEL_SELECTION_REASONS[selection.reason];
+  const margin = SWITCH_MARGINS[selection.ruleVersion];
+  const wins = models.map((line) => line.windowWins);
+  const selectedWins = models.find((line) => line.modelId === selection.modelId)?.windowWins ?? null;
+  if (margin === undefined || selectedWins === null || wins.length === 0 || wins.some((value) => value === null)) {
+    return "1등과 차이가 바꾸는 기준에 못 미쳐 지난달 선정 유지";
+  }
+  const leaderWins = Math.max(...wins.map((value) => value ?? 0));
+  const threshold = Math.floor(margin * Math.sqrt(leaderWins)) + 1;
+  return `1등과 ${leaderWins - selectedWins}건 차이라 바꾸는 기준(${threshold}건)에 못 미쳐 지난달 선정 유지`;
+}
+
+export type ValueModelSelectionReasonCode = ValueModelSelectionReasonInput["selection"]["reason"];
 
 /** 이번 달 선정을 말하는 머리 글이다. */
 export const VALUE_MODEL_SELECTED_LABEL = "이번 달 선정";

@@ -69,7 +69,7 @@ const DIM = 'shrink-0 font-normal text-ink-3';
 /** 이 값을 낸 모델 이름이다. 값보다 낮은 위계(회색 작은 표지)이고, 낭독은 `모델 K2`로 읽는다. */
 export function ModelTag({ name }: { readonly name: string }) {
   return (
-    <Badge variant='kit' className='shrink-0'>
+    <Badge variant='kit' className='shrink-0' data-model-tag=''>
       <span className='sr-only'>모델 </span>
       {name}
     </Badge>
