@@ -17,9 +17,13 @@ export interface DistributionBin {
   readonly count: number;
 }
 
-/** 겹쳐 그리는 우리 사업장이 넣은 자리 하나다. 하한선 아래면 빨간 테두리로 그리고 글은 숨은 요약이 말한다. */
+/** 겹쳐 그리는 우리 사업장이 넣은 자리 하나다. 팁이 어느 사업장이 언제 넣은 값인지 말한다. */
 export interface DistributionMark {
   readonly gapPp: string;
+  readonly businessName: string;
+  /** 개찰일 `12-03`이다. */
+  readonly dateText: string;
+  readonly won: boolean;
 }
 
 export interface DistributionAxis {
@@ -80,6 +84,25 @@ export function distributionSummary(view: DistributionView): string {
     if (under > 0) sentences.push(`그중 ${formatCount(under)}은 하한선 아래예요.`);
   }
   return sentences.join(' ');
+}
+
+/**
+ * 내 점 팁이다. 첫 줄은 누구 값인지, 둘째 줄은 하한선과의 차(그림 축과 같은 %p), 다음은 개찰일과 낙찰 여부다. 같은 자리에 겹친 점이
+ * 있으면 몇 개인지 덧붙인다 — 점 하나로 보여도 여럿일 수 있어서다.
+ */
+export function markTip(
+  mark: DistributionMark,
+  sharing: number
+): { title: string; lines: readonly string[] } {
+  return {
+    title: `${mark.businessName} 내 값`,
+    lines: [
+      `하한선보다 ${aboveOrBelow(mark.gapPp)}`,
+      `${mark.dateText} 개찰`,
+      ...(mark.won ? ['낙찰됐어요'] : []),
+      ...(sharing > 1 ? [`같은 자리에 값 ${formatCount(sharing, '개')}가 겹쳤어요`] : [])
+    ]
+  };
 }
 
 /** 막대 팁 두 줄이다. 첫 줄은 구간, 둘째 줄은 공고 수와 전체 가운데 몫이다. */

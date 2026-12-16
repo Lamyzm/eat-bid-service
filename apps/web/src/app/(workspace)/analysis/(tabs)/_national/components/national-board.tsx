@@ -33,7 +33,11 @@ export function NationalBoard({
     <>
       <NationalMapPanel view={view} selected={selected} onSelect={select} />
       <SidoTable sidos={view.sidos} selected={selected} onSelect={select} />
-      <section aria-labelledby='national-sgg-title' aria-live='polite' className={`national-sgg ${PANEL}`}>
+      <section
+        aria-labelledby='national-sgg-title'
+        aria-live='polite'
+        className={`national-sgg ${PANEL}`}
+      >
         <div className={HEAD}>
           <h2 id='national-sgg-title' className={TITLE}>
             {sido === undefined ? '시군구' : `${sido.name} 시군구`}

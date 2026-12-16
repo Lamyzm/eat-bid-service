@@ -5,14 +5,7 @@
 
 import { AreaFigure } from '@/entities/area-figure/components/area-figure';
 import { formatCount } from '@/shared/lib/number-format';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@/shared/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import type { SidoRowView } from '../utils/present-national';
 
@@ -37,7 +30,9 @@ export function SidoTable({
         <span className='text-table font-medium text-ink-3'>{formatCount(sidos.length, '곳')}</span>
       </div>
       <Table density='kit' className='w-auto'>
-        <caption className='sr-only'>시도별 공고. 시도를 누르면 시군구 표가 그 시도로 바뀌어요.</caption>
+        <caption className='sr-only'>
+          시도별 공고. 시도를 누르면 시군구 표가 그 시도로 바뀌어요.
+        </caption>
         <TableHeader>
           <TableRow>
             <TableHead scope='col'>시도</TableHead>
@@ -80,7 +75,8 @@ export function SidoTable({
         </TableBody>
       </Table>
       <p className='px-3 pt-2 text-table text-ink-3'>
-        ‘시도 전체’ 칸은 시군구가 아니라 시도 전체로 참가를 제한한 공고 수예요. 공고가 50건이 안 되면 –로 비워요.
+        ‘시도 전체’ 칸은 시군구가 아니라 시도 전체로 참가를 제한한 공고 수예요. 공고가 50건이 안
+        되면 –로 비워요.
       </p>
     </section>
   );

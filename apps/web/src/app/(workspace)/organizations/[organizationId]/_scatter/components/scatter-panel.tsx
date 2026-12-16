@@ -1,5 +1,5 @@
 /**
- * @module 책임: 기초금액과 참여 업체 판 — 범례, 로그 눈금 산점도(지난 공고 점·열린 공고 기초금액 세로선), 짚은 점 팁 — 을 지난 공고와 같은
+ * @module 책임: 기초금액과 참여 업체 판 — 범례, 산점도(기초금액은 로그 눈금)(지난 공고 점·열린 공고 기초금액 세로선), 짚은 점 팁 — 을 지난 공고와 같은
  * 조건으로 그린다. 점은 방향키로도 옮겨 짚는다.
  */
 'use client';
@@ -46,7 +46,7 @@ function Layers({
       onPointerLeave={focus.onPointerLeave}
       onKeyDown={focus.onKeyDown}
       onBlur={focus.onBlur}
-      className='outline-none focus-visible:[&>rect:first-child]:stroke-brand'
+      className='cursor-crosshair outline-none focus-visible:[&>rect:first-child]:stroke-brand'
     >
       <rect
         x={0}
@@ -61,7 +61,7 @@ function Layers({
         참여 업체(곳)
       </text>
       <text x={model.plotRight} y={14} textAnchor='end' className='fill-ink-2 text-label'>
-        기초금액(원, 로그 눈금)
+        기초금액(원)
       </text>
       {model.yTicks.map((tick) => (
         <g key={tick.label}>
@@ -118,6 +118,27 @@ function Layers({
           strokeWidth={2}
         />
       ))}
+      {/* 짚은 점 표지는 지난 공고 그림과 같다(시안 core9 school): 세로 점선과 고리. */}
+      {active === null ? null : (
+        <g aria-hidden='true'>
+          <line
+            x1={active.x}
+            x2={active.x}
+            y1={model.plotTop}
+            y2={model.plotBottom}
+            className='stroke-ink-3'
+            strokeDasharray='2 3'
+          />
+          <circle
+            cx={active.x}
+            cy={active.y}
+            r={9}
+            fill='none'
+            className='stroke-ink-1'
+            strokeWidth={1.5}
+          />
+        </g>
+      )}
       <text className='sr-only' aria-live='polite'>
         {active === null
           ? ''

@@ -85,6 +85,27 @@ test.describe('고름과 이동', () => {
     await expect(page.getByRole('heading', { name: '경남 양산시 제한', level: 2 })).toBeVisible();
   });
 
+  test('분포 그림은 탭 정지 하나이고 방향키로 막대와 내 점을 짚어 팁 글을 읽어 준다', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/analysis');
+    const chart = page.getByRole('group', { name: /낙찰 값 분포 그래프예요\. 방향키로/ });
+    // ECharts는 그림이 보일 때 받아 그린다. 그려지기 전의 방향키는 짚을 것이 없다.
+    await expect(chart.locator('svg')).toBeVisible();
+    await chart.focus();
+    await page.keyboard.press('Home');
+    const live = page.locator('figure [aria-live="polite"]');
+    await expect(live).toContainText('하한선보다');
+    // 막대와 점은 가로 순서로 섞여 있다. 내 점(`… 넣은 값`)에 닿을 때까지 오른쪽으로 옮긴다.
+    for (let step = 0; step < 80; step += 1) {
+      if ((await live.textContent())?.includes('내 값')) break;
+      await page.keyboard.press('ArrowRight');
+    }
+    await expect(live).toContainText('내 값');
+    await expect(page.locator('[data-slot="tooltip-content"]')).toContainText('내 값');
+  });
+
   test('지도는 탭 정지 하나이고 화살표로 시도를 옮겨 Enter로 고르면 시군구 표가 바뀐다', async ({
     page
   }) => {
@@ -98,10 +119,7 @@ test.describe('고름과 이동', () => {
     // 탭 정지는 고른 시도(내 지역의 경남)이고, 다음 칸은 공고 많은 순으로 그다음인 대구다.
     await expect(page.getByRole('heading', { name: '대구 시군구' })).toBeVisible();
     await expect(page).toHaveURL(/sido=2200/);
-    await expect(map.getByRole('button', { name: /대구/ })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
+    await expect(map.getByRole('button', { name: /대구/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('시도 전체 제한 링크처럼 주소에 시도가 실려 오면 그 시도를 펼친 채로 연다', async ({
@@ -112,7 +130,9 @@ test.describe('고름과 이동', () => {
     await expect(page.getByRole('heading', { name: '서울 시군구' })).toBeVisible();
     await page.goto('/analysis/national?sido=4900');
     await expect(page.getByRole('heading', { name: '경남 시군구' })).toBeVisible();
-    await expect(page.getByText('시도 전체로 참가를 제한한 공고 · 위 숫자에는 넣지 않았어요')).toBeVisible();
+    await expect(
+      page.getByText('시도 전체로 참가를 제한한 공고 · 위 숫자에는 넣지 않았어요')
+    ).toBeVisible();
   });
 
   test('옛 하한선 자리 주소는 심화 분석 내 지역 탭으로 영구 이동한다', async ({ page }) => {

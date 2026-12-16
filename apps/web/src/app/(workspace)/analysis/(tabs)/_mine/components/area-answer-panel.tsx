@@ -53,10 +53,12 @@ function Distribution({ pane }: { readonly pane: AreaPaneView }) {
         />
       );
     case 'too-few':
-      return (
-        <p className='text-table text-ink-3'>{pane.distribution.reason}</p>
-      );
+      return <p className='text-table text-ink-3'>{pane.distribution.reason}</p>;
     case 'unread':
-      return <p className='text-table text-ink-3'>{customerStateCopy('cell.read-failed', { subject: '그림' }).title}</p>;
+      return (
+        <p className='text-table text-ink-3'>
+          {customerStateCopy('cell.read-failed', { subject: '그림' }).title}
+        </p>
+      );
   }
 }
