@@ -22,6 +22,8 @@ export const queryFreshness = Object.freeze({
   standard: elapsedMinutes(1),
   /** 업체 이름과 최근 명단은 하루에 몇 번 바뀌는 관측이다. 같은 검색어를 되돌아 칠 때 다시 묻지 않는다. */
   firmSearch: elapsedMinutes(5),
+  /** 머리 찾기의 지역·학교·공고번호다. 학교 목록은 하루 네 번 바뀌는 build라 같은 검색어를 되돌아 칠 때 다시 묻지 않는다(#938). */
+  headSearch: elapsedMinutes(5),
   /**
    * 업체 한 곳 운영 판과 함께 넣은 고객 판. 우리 고객의 이용권·사업장은 고객 화면 명령으로 바뀌고 그 명령은 업체 갈래를 무효화하지 않는다 —
    * 업체 화면에 들어올 때마다 다시 읽는다(#712).
