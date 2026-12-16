@@ -8,7 +8,8 @@
 import { sql, type SQL } from "drizzle-orm";
 import { latestRevisionOrder } from "../../../../platform/database/latest-revision-order";
 import { canonicalDecimal } from "@eatbid/domain";
-import type { MarketRoundQuery, MarketRoundReader } from "../../application/market-round-reader";
+import type { FirmMarketRound, MarketRoundQuery, MarketRoundReader } from "../../application/market-round-reader";
+import { traitColumns, traitsOf, type TraitColumns } from "./drizzle-segment-market-reader";
 import { FLOOR_RELATIVE_RATIO_SCALE, floorRelativeRatio, type MarketRound } from "../../domain/market-position-pick";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../platform/database/unit-of-work";
@@ -85,10 +86,36 @@ export function marketRoundQuery(query: MarketRoundQuery, parties: SQL = partyAr
  */
 export function marketRoundsByFirmQuery(query: MarketRoundQuery): SQL {
   return sql`
-    select firm.supplier_party_id::text as supplier_party_id, market.auction_attempt_id, market.competitor_ratios
+    select firm.supplier_party_id::text as supplier_party_id, market.auction_attempt_id, market.competitor_ratios,
+           market.opened_month_kst, market.base_amount, market.organization_key, market.eligibility_area_key, market.location_key
       from unnest(${partyArray(query.supplierPartyIds)}) as firm(supplier_party_id)
-      cross join lateral (${marketRoundQuery(query, sql`array[firm.supplier_party_id]`)}) as market
+      cross join lateral (${firmMarketRoundQuery(query, sql`array[firm.supplier_party_id]`)}) as market
      order by firm.supplier_party_id, market.auction_attempt_id
+  `;
+}
+
+/**
+ * `marketRoundQuery`와 같은 회차·같은 경쟁 배치에 V6가 쓰는 개찰 KST 달과 특징 열(ADR 0122 결정 2·5)을 붙인다. 업체마다 B0 시장을 읽는 김에
+ * 함께 실어 V6가 같은 회차를 다시 읽지 않게 한다(ADR 0124, #1004). 특징 열은 회차마다 코드 다리 몇 줄을 더 읽을 뿐이다.
+ */
+function firmMarketRoundQuery(query: MarketRoundQuery, parties: SQL): SQL {
+  return sql`
+    with ${ownMarketRevisions(query, parties)}
+    select latest.auction_attempt_id,
+           to_char(latest.opened_at at time zone 'Asia/Seoul', 'YYYY-MM') as opened_month_kst,
+           round(latest.base_amount, 2)::text as base_amount,
+           ${traitColumns(sql`latest.auction_revision_id`)},
+           array_agg(round((bid.bid_rate / latest.floor_rate) * (latest.planned_amount / latest.base_amount),
+                           ${FLOOR_RELATIVE_RATIO_SCALE}::int)::text
+                     order by bid.bid_rate, bid.roster_ordinal)
+             filter (where not (bid.supplier_party_id = any(${parties}))
+                       and bid.bid_rate > 0 and bid.bid_rate < 200) as competitor_ratios
+      from latest
+      join core.bid_submission bid on bid.auction_revision_id = latest.auction_revision_id
+     where latest.planned_amount / latest.base_amount between 0.969 and 1.031
+     group by latest.auction_attempt_id, latest.auction_revision_id, latest.base_amount, latest.opened_at
+    having bool_or(bid.supplier_party_id = any(${parties}))
+     order by latest.auction_attempt_id
   `;
 }
 
@@ -109,14 +136,23 @@ export class DrizzleMarketRoundReader implements MarketRoundReader {
     return rows.map(roundOf);
   }
 
-  async findRoundsByFirm(snapshot: TransactionHandle, query: MarketRoundQuery): Promise<ReadonlyMap<bigint, readonly MarketRound[]>> {
+  async findRoundsByFirm(snapshot: TransactionHandle, query: MarketRoundQuery): Promise<ReadonlyMap<bigint, readonly FirmMarketRound[]>> {
     // 시장이 빈 업체도 빈 목록으로 답한다. 빠진 열쇠를 "읽지 못함"과 헷갈리지 않게 한다.
-    const byFirm = new Map<bigint, MarketRound[]>(query.supplierPartyIds.map((id) => [id, []]));
+    const byFirm = new Map<bigint, FirmMarketRound[]>(query.supplierPartyIds.map((id) => [id, []]));
     if (query.supplierPartyIds.length === 0) return byFirm;
     const database = transactionDatabase(snapshot) as AuctionReadDatabase;
     const result = await database.execute(marketRoundsByFirmQuery(query));
-    const rows = Array.isArray(result) ? result as (MarketRoundRow & { supplier_party_id: string })[] : [];
-    for (const row of rows) byFirm.get(bigintValue(row.supplier_party_id))?.push(roundOf(row));
+    const rows = Array.isArray(result)
+      ? result as (MarketRoundRow & TraitColumns & { supplier_party_id: string; opened_month_kst: string })[]
+      : [];
+    for (const row of rows) {
+      byFirm.get(bigintValue(row.supplier_party_id))?.push({
+        ...roundOf(row),
+        auctionAttemptId: bigintValue(row.auction_attempt_id),
+        openedMonthKst: row.opened_month_kst,
+        traits: traitsOf(row),
+      });
+    }
     return byFirm;
   }
 }

@@ -8,6 +8,7 @@ import type postgres from "postgres";
 
 import type { MarketRoundQuery } from "../modules/procurement/application/market-round-reader";
 import { DrizzleMarketRoundReader } from "../modules/procurement/infrastructure/drizzle/drizzle-market-round-reader";
+import { DrizzleSegmentMarketReader } from "../modules/procurement/infrastructure/drizzle/drizzle-segment-market-reader";
 import { createUnitOfWork } from "../platform/database/unit-of-work";
 import { disposableDatabase } from "../../fixtures/disposable-database.fixture";
 import { MY_SUPPLIER_PARTY_ID, seedOwnBid } from "../../fixtures/own-bid.fixture";
@@ -48,12 +49,22 @@ describe("맞춤 시장 회차 PostgreSQL 읽기", () => {
       const together = await snapshot.run((handle) => reader.findRoundsByFirm(handle, september(firms)));
       expect([...together.keys()]).toEqual(firms);
       for (const firm of firms) {
-        expect(together.get(firm)).toEqual(await snapshot.run((handle) => reader.findRounds(handle, september([firm]))));
+        // 경쟁 배치는 업체 하나로 물은 시장과 같다. 묶음 읽기는 V6가 쓸 개찰 달·특징을 더 싣는다(ADR 0124).
+        expect(together.get(firm)?.map((round) => ({ competitorRatios: round.competitorRatios })))
+          .toEqual([...await snapshot.run((handle) => reader.findRounds(handle, september([firm])))]);
       }
       // 두 업체가 함께 넣은 회차가 있어야 이 대조가 "다른 업체의 투찰이 경쟁 배치에 남는다"를 가른다.
       expect(together.get(MY_SUPPLIER_PARTY_ID)?.length).toBeGreaterThan(0);
       expect(together.get(RIVAL)?.length).toBeGreaterThan(0);
       expect(together.get(UNSEEN)).toEqual([]);
+      // V6는 같은 회차를 다시 읽지 않고 이 묶음 읽기의 특징을 쓴다(ADR 0124). V6 자기 공고 읽기와 특징·경쟁 배치·개찰 달 순서가 같아야 한다.
+      const segment = new DrizzleSegmentMarketReader();
+      for (const firm of [MY_SUPPLIER_PARTY_ID, RIVAL]) {
+        const own = await snapshot.run((handle) => segment.findFirmRounds(handle, { ...september([firm]), supplierPartyId: firm }));
+        const reused = [...(together.get(firm) ?? [])].sort((left, right) =>
+          left.openedMonthKst.localeCompare(right.openedMonthKst) || Number(left.auctionAttemptId - right.auctionAttemptId));
+        expect(reused.map(({ competitorRatios, traits }) => ({ competitorRatios, traits }))).toEqual([...own]);
+      }
       // 묶음 시장(`findRounds`)은 두 업체의 투찰을 함께 빼므로 업체 하나씩의 시장과 다르다.
       const pooled = await snapshot.run((handle) => reader.findRounds(handle, september([MY_SUPPLIER_PARTY_ID, RIVAL])));
       expect(pooled).not.toEqual(together.get(MY_SUPPLIER_PARTY_ID));

@@ -112,7 +112,7 @@ export class DecideLearnedPick {
     private readonly accounts: Pick<AccountLearnedFirmReader, "readForValues">,
     private readonly reader: LearnedPickFirmsReader,
     private readonly decideMarketPick: DecideMarketPick,
-    private readonly decideModels: Pick<DecideFirmValueModels, "decide"> | null = null,
+    private readonly decideModels: Pick<DecideFirmValueModels, "decide" | "decideFirms"> | null = null,
   ) {}
 
   /**
@@ -154,24 +154,27 @@ export class DecideLearnedPick {
     supplierPartyIds: readonly bigint[],
   ): Promise<ReadonlyMap<bigint, LearnedPickDecision>> {
     if (supplierPartyIds.length === 0) return new Map();
-    const wantsModels = input.withModels === true && this.decideModels !== null;
-    const [values, fallbacks, models] = await Promise.all([
+    const [values, market] = await Promise.all([
       this.reader.readFirms({ supplierPartyIds, auctionAttemptIds: input.auctionAttemptIds })
         .catch((): ReadonlyMap<bigint, LearnedPickValues | null> => new Map()),
-      this.decideMarketPick.decideFirms({ supplierPartyIds, month: input.month }),
-      // 값 모델 목록은 아직 업체마다 읽는다. 그 안의 V6 시장 읽기는 dataplane 값 build로 옮긴다(#1039).
-      wantsModels
-        ? Promise.all(supplierPartyIds.map((supplierPartyId) =>
-          this.decideModels!.decide({ supplierPartyId, auctionAttemptIds: input.auctionAttemptIds })))
-        : Promise.resolve(null),
+      this.decideMarketPick.decideFirmsWithRounds({ supplierPartyIds, month: input.month }),
     ]);
-    return new Map(supplierPartyIds.map((supplierPartyId, index): [bigint, LearnedPickDecision] => {
+    const fallbacks = market.decisions;
+    // 선정은 늘 정하고(고객 값 한 칸이 선정 모델을 먼저 쓴다), V6는 B0가 읽은 업체 시장 회차로 고른다(ADR 0124, ADR 0125).
+    const models = this.decideModels === null
+      ? null
+      : await this.decideModels.decideFirms({
+        supplierPartyIds,
+        auctionAttemptIds: input.auctionAttemptIds,
+        allModels: input.withModels === true,
+        roundsByFirm: market.rounds,
+      });
+    return new Map(supplierPartyIds.map((supplierPartyId): [bigint, LearnedPickDecision] => {
       const fallback = fallbacks.get(supplierPartyId);
       // decideFirms는 물은 업체마다 답한다. 빠졌다면 계약이 깨진 것이라 숨기지 않고 던진다.
       if (fallback === undefined) throw new Error(`업체 ${supplierPartyId}의 맞춤 결정이 없다`);
       const decision = { kind: "on", supplierPartyId, linked: true, values: values.get(supplierPartyId) ?? null, fallback } as const;
-      const firmModels = models?.[index];
-      return [supplierPartyId, firmModels === undefined ? decision : { ...decision, models: firmModels }];
+      return [supplierPartyId, models === null ? decision : { ...decision, models: models.get(supplierPartyId) ?? null }];
     }));
   }
 

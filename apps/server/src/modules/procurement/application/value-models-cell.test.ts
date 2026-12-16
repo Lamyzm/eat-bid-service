@@ -80,7 +80,7 @@ function subject(withModels: FirmValueModels | null) {
     }),
   };
   return new DecideLearnedPick(snapshot, accountLearnedFirm({ businesses: [business] }), learnedReaderOf(reader), decideMarketPick,
-    { decide: async () => withModels });
+    { decide: async () => withModels, decideFirms: async (input) => new Map(input.supplierPartyIds.map((id) => [id, withModels])) });
 }
 
 describe("값 모델 목록 칸", () => {

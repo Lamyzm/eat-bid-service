@@ -98,6 +98,10 @@ describe("확인 대상 성적 reader(PostgreSQL)", () => {
         expect(byFirm?.buildId).toBe(BigInt(live));
         expect(byFirm?.rows.length).toBe(3);
         expect(await reader.readActiveForFirm(supplierPartyId - 2n)).toBeNull();
+        // 업체 묶음 읽기는 한 문장이고, 성적 없는 업체도 열쇠로 남는다(ADR 0125).
+        const firms = await reader.readActiveForFirms([supplierPartyId, supplierPartyId - 2n]);
+        expect(firms.get(supplierPartyId)?.rows.length).toBe(3);
+        expect(firms.get(supplierPartyId - 2n)).toBeNull();
       } finally {
         await dataplane.end({ timeout: 1 }).catch(() => undefined);
       }

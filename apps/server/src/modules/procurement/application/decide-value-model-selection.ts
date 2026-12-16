@@ -47,17 +47,30 @@ export function monthModelWinsOf(record: ValueCheckScoreRecord | null): readonly
 export class DecideValueModelSelection {
   constructor(private readonly reader: ValueCheckScoreReader, private readonly clock: Clock) {}
 
+  /** 업체 묶음의 선정을 성적 한 번 읽기로 낸다(ADR 0125). 성적이 없는 업체도 답이 있다(기록이 적어 전국 1등). */
+  decideFirms(supplierPartyIds: readonly bigint[]): Effect.Effect<ReadonlyMap<bigint, ValueModelSelectionView>, ProcurementDependencyUnavailable> {
+    const asOf = this.clock.now();
+    return Effect.tryPromise({
+      try: () => this.reader.readActiveForFirms(supplierPartyIds),
+      catch: (cause) => new ProcurementDependencyUnavailable(cause),
+    }).pipe(Effect.map((records) => new Map(supplierPartyIds.map((id) => [id, viewOf(records.get(id) ?? null, asOf)] as const))));
+  }
+
   decide(supplierPartyId: bigint): Effect.Effect<ValueModelSelectionView, ProcurementDependencyUnavailable> {
     const asOf = this.clock.now();
     return Effect.tryPromise({
       try: () => this.reader.readActiveForFirm(supplierPartyId),
       catch: (cause) => new ProcurementDependencyUnavailable(cause),
-    }).pipe(Effect.map((record) => ({
-      selection: selectValueModel(monthModelWinsOf(record), kstMonthOf(asOf)),
-      score: record === null
-        ? null
-        : { buildId: record.buildId, calculationVersion: record.calculationVersion, computedAt: record.computedAt },
-      asOf,
-    })));
+    }).pipe(Effect.map((record) => viewOf(record, asOf)));
   }
+}
+
+function viewOf(record: ValueCheckScoreRecord | null, asOf: Temporal.Instant): ValueModelSelectionView {
+  return {
+    selection: selectValueModel(monthModelWinsOf(record), kstMonthOf(asOf)),
+    score: record === null
+      ? null
+      : { buildId: record.buildId, calculationVersion: record.calculationVersion, computedAt: record.computedAt },
+    asOf,
+  };
 }
