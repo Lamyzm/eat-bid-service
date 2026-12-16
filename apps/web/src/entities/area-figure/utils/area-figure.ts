@@ -27,7 +27,7 @@ export type AreaFigureText =
 
 /** `–`의 까닭이다(시안 `하한율 90% 공고가 N건이라 가운데 값을 내지 않아요. 50건부터 내요.`의 꼴). */
 export function tooFewReason(count: number, what = '숫자'): string {
-  return `공고가 ${formatCount(count)}이라 ${what}${objectParticle(what)} 내지 않아요. ${MIN_SAMPLE}건부터 내요.`;
+  return `공고가 ${formatCount(count)}이라 ${what}${objectParticle(what)} 보여 드리지 않아요. ${MIN_SAMPLE}건부터 보여 드려요.`;
 }
 
 /** 낙찰 값 가운데: `+0.036%p`. */
@@ -53,12 +53,12 @@ export function ratioToPercent(ratio: string): string {
   return rest === '' ? integer : `${integer}.${rest}`;
 }
 
-/** 하한미달 비율(투찰 중 몫): `참여 중 45%`. 기초금액 대비 값이 아니라 정수 %이고 10% 아래만 소수 하나다(12-14 결정 6). */
+/** 하한미달 비율(투찰 중 몫): `참여 업체 중 45%`. 기초금액 대비 값이 아니라 정수 %이고 10% 아래만 소수 하나다(12-14 결정 6). */
 export function belowFloorText(figure: AreaBelowFloorFigure): AreaFigureText {
   if (figure.kind === 'too-few') return { kind: 'empty', reason: tooFewReason(figure.count) };
   return {
     kind: 'value',
-    text: `참여 중 ${formatSharePercent(ratioToPercent(figure.value.value))}`
+    text: `참여 업체 중 ${formatSharePercent(ratioToPercent(figure.value.value))}`
   };
 }
 

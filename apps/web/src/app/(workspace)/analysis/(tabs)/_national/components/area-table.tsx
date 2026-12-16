@@ -71,7 +71,7 @@ export function AreaTable({
           <Fragment>
             <TableRow variant='group'>
               <TableHead scope='rowgroup' colSpan={columns}>
-                시도 전체를 연 공고 · 위 숫자 밖
+                시도 전체로 참가를 제한한 공고 · 위 숫자에는 넣지 않았어요
               </TableHead>
             </TableRow>
             {line(whole)}

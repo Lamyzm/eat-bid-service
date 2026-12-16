@@ -102,7 +102,7 @@ test.describe('고름과 이동', () => {
   }) => {
     await page.goto('/analysis/national?sido=4900');
     await expect(page.getByRole('heading', { name: '경남 시군구' })).toBeVisible();
-    await expect(page.getByText('시도 전체를 연 공고 · 위 숫자 밖')).toBeVisible();
+    await expect(page.getByText('시도 전체로 참가를 제한한 공고 · 위 숫자에는 넣지 않았어요')).toBeVisible();
   });
 
   test('옛 하한선 자리 주소는 심화 분석 내 지역 탭으로 영구 이동한다', async ({ page }) => {

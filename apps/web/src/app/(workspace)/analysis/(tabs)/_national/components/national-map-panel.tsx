@@ -32,7 +32,7 @@ export function NationalMapPanel({
           onSelect={onSelect}
           label='시도별 공고 지도. 시도를 고르면 시군구 표가 그 시도로 바뀌어요.'
         />
-        <SidoLegend steps={view.legend} label='지도 색이 뜻하는 공고 수' />
+        <SidoLegend steps={view.legend} label='색깔별 공고 수' />
       </div>
     </section>
   );

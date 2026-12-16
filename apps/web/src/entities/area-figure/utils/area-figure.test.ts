@@ -28,10 +28,10 @@ describe('지역 숫자 칸 글(area-figure)', () => {
       kind: 'value',
       text: '+0.036%p'
     });
-    expect(tooFewReason(11, '가운데 값')).toBe('공고가 11건이라 가운데 값을 내지 않아요. 50건부터 내요.');
+    expect(tooFewReason(11, '가운데 값')).toBe('공고가 11건이라 가운데 값을 보여 드리지 않아요. 50건부터 보여 드려요.');
     expect(aboveFloorText({ kind: 'too-few', count: 11 })).toEqual({
       kind: 'empty',
-      reason: '공고가 11건이라 숫자를 내지 않아요. 50건부터 내요.'
+      reason: '공고가 11건이라 숫자를 보여 드리지 않아요. 50건부터 보여 드려요.'
     });
   });
 
@@ -61,8 +61,8 @@ describe('지역 숫자 칸 글(area-figure)', () => {
     expect(ratioToPercent('0.4532')).toBe('45.32');
     expect(ratioToPercent('0.016')).toBe('1.6');
     expect(ratioToPercent('1')).toBe('100');
-    expect(figure('0.4532')).toEqual({ kind: 'value', text: '참여 중 45%' });
-    expect(figure('0.016')).toEqual({ kind: 'value', text: '참여 중 1.6%' });
+    expect(figure('0.4532')).toEqual({ kind: 'value', text: '참여 업체 중 45%' });
+    expect(figure('0.016')).toEqual({ kind: 'value', text: '참여 업체 중 1.6%' });
   });
 
   test('지역 라벨을 시도와 시군구로 가르고 시도 전체는 전체로 부른다', () => {

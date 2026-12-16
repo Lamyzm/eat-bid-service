@@ -154,7 +154,7 @@ function marksOf(input: Input): string[] {
 function distributionOf(input: Input): PaneDistribution {
   if (input.distribution === null) return { kind: 'unread' };
   if (input.distribution.tooFew)
-    return { kind: 'too-few', reason: '공고가 50건 아래라 그림은 그리지 않아요.' };
+    return { kind: 'too-few', reason: '공고가 50건이 안 돼서 그림은 그리지 않아요.' };
   const median = input.summary.summary.aboveFloorPp;
   const marks = marksOf(input);
   return {
@@ -237,7 +237,7 @@ export function presentAreaPane(input: Input): AreaPaneView {
   return {
     id: input.id,
     title: areaFullTitle(name),
-    subtitle: `${reference.wholeSido ? '시도 전체를 연 공고' : '참가제한지역'} · ${period}`,
+    subtitle: `${reference.wholeSido ? '시도 전체로 참가를 제한한 공고' : '참가제한지역'} · ${period}`,
     answer: answerOf(summary),
     answerSample:
       numbers.aboveFloorPp.kind === 'value'

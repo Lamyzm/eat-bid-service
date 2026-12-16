@@ -29,7 +29,7 @@ export function NationalHead({
         {view.basis === null ? null : `${view.basis}. `}
         {view.ungroupedCount === 0
           ? null
-          : `시도로 묶지 못한 지역 ${formatCount(view.ungroupedCount, '곳')}은 지도와 표에서 빠져요.`}
+          : `시도로 묶지 못한 지역 ${formatCount(view.ungroupedCount, '곳')}은 전체 건수에는 들어가지만 지도와 표에서는 빠져요.`}
       </p>
     </Card>
   );
