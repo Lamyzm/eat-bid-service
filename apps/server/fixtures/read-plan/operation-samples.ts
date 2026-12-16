@@ -1,0 +1,184 @@
+/**
+ * @module 책임: 읽기 operation마다 운영 요청과 같은 모양의 대표 요청 하나를 적는다(ADR 0125 결정 3). operation 성능 검사가 이 요청을
+ * 실제 HTTP로 보내 요청당 SQL 수와 추정 읽는 행을 잰다.
+ *
+ * 대표 요청은 화면이 실제로 보내는 꼴 중 무거운 쪽을 고른다(업체 10곳 계정, 가장 바쁜 업체·기관·지역, 열두 달 창). 새 읽기 operation이
+ * 여기 없으면 검사가 실패한다 — 기준을 선언만 하고 재지 않는 operation을 남기지 않는다.
+ */
+import type { PlanSamples } from "./plan-samples";
+
+export interface OperationSampleContext {
+  readonly samples: PlanSamples;
+  readonly workspaceId: bigint;
+  /** 같은 공고에 함께 넣은 다른 고객 작업공간 */
+  readonly counterpartWorkspaceId: bigint;
+  /** 이 계정의 등록 사업장. 첫째가 가장 바쁜 업체다. */
+  readonly businessIds: readonly bigint[];
+  readonly supplierPartyIds: readonly bigint[];
+  /** 지금 열린 공고 하나(열린 공고 스냅숏에서 고름) */
+  readonly openAttemptId: bigint;
+  readonly openBidNo: string;
+  /** 표본 기관의 활성 회차 요약 build 안 최근 회차(학교 판이 보내는 묶음) */
+  readonly observationAttempts: readonly { readonly attemptId: string; readonly revisionId: string }[];
+  readonly snapshotBuildId: bigint;
+  readonly roundSummaryBuildId: bigint;
+  /** KST 날짜 `YYYY-MM-DD`: 표본 "지금"과 그 열두 달 앞 */
+  readonly today: string;
+  readonly yearAgo: string;
+  /** `YYYY-MM`: 이번 달과 열한 달 앞 */
+  readonly month: string;
+  readonly monthYearAgo: string;
+  readonly valueCheckTargetId: bigint;
+  readonly collectionSourceId: bigint;
+}
+
+export interface OperationSampleRequest {
+  readonly path?: Record<string, string>;
+  readonly query?: Record<string, unknown>;
+  readonly body?: unknown;
+}
+
+type Sample = (context: OperationSampleContext) => OperationSampleRequest;
+
+const id = (value: bigint): string => value.toString();
+
+/** 분석 조회 묶음이 공유하는 조건이다. 화면의 기본값(열두 달, 개찰일 기준, 전국 비교)이다. */
+function analysisQuery(context: OperationSampleContext): Record<string, unknown> {
+  return {
+    organizationId: id(context.samples.organizationId),
+    from: context.yearAgo,
+    to: context.today,
+    dateBasis: "opened",
+    comparisonScope: "national",
+    floorRate: context.samples.floorRate,
+    awardMethodCodeValueId: id(context.samples.awardMethodCodeValueId),
+  };
+}
+
+function floorQuery(context: OperationSampleContext): Record<string, unknown> {
+  return { from: context.yearAgo, to: context.today, floorRate: context.samples.floorRate };
+}
+
+export const operationSamples: Readonly<Record<string, Sample>> = {
+  // 공고
+  listOpenAuctions: () => ({ query: { state: "open", limit: 50 } }),
+  summarizeOpenAuctions: (context) => ({ query: { state: "open", calendarFrom: context.today, calendarTo: context.today } }),
+  findAuction: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
+  getAuctionRoster: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
+  getAuctionItemCells: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
+  getAuctionBidPosition: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: "morning-habit" } }),
+  listCodes: () => ({ path: { scheme: "eat:auction-location-sigungu" } }),
+  listEligibilityAreas: () => ({}),
+  previewRegionCoverage: (context) => ({ body: { codeValueIds: [id(context.samples.sigunguCodeValueId)] } }),
+  // 공용 분석
+  findAnalysisTimeSeries: (context) => ({ query: analysisQuery(context) }),
+  findAnalysisConditionOptions: (context) => ({ query: analysisQuery(context) }),
+  findAnalysisHistory: (context) => ({ query: { ...analysisQuery(context), population: "comparison" } }),
+  findAnalysisDistribution: (context) => ({ query: analysisQuery(context) }),
+  findFloorLineRegions: (context) => ({ query: floorQuery(context) }),
+  findFloorLines: (context) => ({
+    query: { ...floorQuery(context), regionScheme: "eat:auction-location-sigungu", regionCodeValueId: id(context.samples.sigunguCodeValueId), include: "ranks" },
+  }),
+  listAreaAwardPoints: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
+  getNationalAreas: () => ({}),
+  getAreaSummary: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
+  getAreaDistribution: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
+  listAreaOrganizations: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
+  listAreaWinners: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
+  getOrganizationProfile: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
+  listOrganizationBidders: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
+  listOrganizationAwardPoints: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
+  // 두 글자 검색어가 가장 흔하고 가장 넓다(업체 찾기 기획).
+  searchFirms: () => ({ query: { q: "합성" } }),
+  getFirmProfile: (context) => ({ path: { supplierPartyId: id(context.samples.supplierPartyId) }, query: { bundle: "all" } }),
+  listFirmBids: (context) => ({ path: { supplierPartyId: id(context.samples.supplierPartyId) } }),
+  // 세션·수집 표지·확장 호환
+  getCurrentSession: () => ({ query: { include: "operator" } }),
+  getExtensionCompatibility: () => ({ query: { version: "1.0.0" } }),
+  getIntakeStatus: () => ({}),
+  listTodayIntake: () => ({ query: { kind: "notices" } }),
+  // 내 계정
+  listMyBusinesses: () => ({ query: { include: "supplier-label" } }),
+  getMyRegionPreference: () => ({}),
+  findMyBidObservations: (context) => ({
+    path: { businessId: id(context.businessIds[0] ?? 0n) },
+    body: {
+      organizationId: id(context.samples.organizationId),
+      buildId: id(context.roundSummaryBuildId),
+      attempts: context.observationAttempts,
+    },
+  }),
+  listMyFilterCombinations: () => ({}),
+  countMyFilterCombinations: () => ({ query: { state: "open" } }),
+  getMyOperatorContact: () => ({}),
+  getMyContactPhone: () => ({}),
+  getMyReadiness: () => ({}),
+  // 오늘 판·결과·심화 분석
+  getMyBidBoard: () => ({}),
+  getMyBidBoardFacets: () => ({}),
+  listMyBidBoardArrivals: (context) => ({ query: { sinceBuildId: id(context.snapshotBuildId) } }),
+  getBusinessAuctionLedger: (context) => ({
+    path: { businessId: id(context.businessIds[0] ?? 0n) },
+    query: { fromMonth: context.monthYearAgo, throughMonth: context.month },
+  }),
+  getOrganizationAuctionLedger: (context) => ({ path: { organizationId: id(context.samples.organizationId) }, query: { include: "winner" } }),
+  getMyAuctionLedger: () => ({}),
+  listMyAuctionLedgerArrivals: (context) => ({ query: { sinceBuildId: id(context.roundSummaryBuildId) } }),
+  listMyAreaAwards: () => ({}),
+  getMyAreasOverview: () => ({}),
+  getMyAreaRecord: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
+  getMyAuctionBidValues: (context) => ({ path: { auctionId: id(context.openAttemptId) } }),
+  getMyAuctionOutcome: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
+  getMyOrganizationRecord: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
+  getBusinessAreaAnalysis: (context) => ({
+    path: { businessId: id(context.businessIds[0] ?? 0n) },
+    query: { fromMonth: context.monthYearAgo, throughMonth: context.month, floorRate: context.samples.floorRate },
+  }),
+  // 확장
+  getMyBusinessBidValue: (context) => ({ path: { businessId: id(context.businessIds[0] ?? 0n) }, query: { bidNo: context.openBidNo } }),
+  // 운영자 전용(`me` 경로 포함)
+  getMyBidReview: (context) => ({ query: { month: context.month } }),
+  findMyFloorBids: (context) => ({
+    query: { ...floorQuery(context), regionScheme: "eat:auction-location-sigungu", regionCodeValueId: id(context.samples.sigunguCodeValueId) },
+  }),
+  findMyFloorRegion: (context) => ({ query: floorQuery(context) }),
+  listOperatorMarketSeats: () => ({}),
+  listOperatorWorkspaces: () => ({}),
+  searchOperatorFirms: () => ({ query: { q: "합성" } }),
+  listOperatorRecentFirms: () => ({}),
+  getOperatorFirmLedger: (context) => ({
+    path: { supplierPartyId: id(context.samples.supplierPartyId) },
+    query: { fromMonth: context.monthYearAgo, throughMonth: context.month },
+  }),
+  getOperatorContactSetting: () => ({}),
+  previewNumberLink: (context) => ({ path: { registeredBusinessId: id(context.businessIds[0] ?? 0n) } }),
+  getOperatorAccountPass: (context) => ({ path: { workspaceId: id(context.workspaceId) } }),
+  listOperatorCustomers: () => ({}),
+  getOperatorCustomer: (context) => ({ path: { workspaceId: id(context.workspaceId) } }),
+  getOperatorCustomerContactPhone: (context) => ({ path: { workspaceId: id(context.workspaceId) } }),
+  listOperatorCustomerChanges: (context) => ({ path: { workspaceId: id(context.workspaceId) } }),
+  listOperatorCustomerNotes: (context) => ({ path: { workspaceId: id(context.workspaceId) } }),
+  listOperatorFirmNotes: (context) => ({ path: { supplierPartyId: id(context.samples.supplierPartyId) } }),
+  listOperatorCustomerNoteMatches: () => ({ query: { q: "연락" } }),
+  listOperatorTasks: () => ({ query: { include: "shared" } }),
+  listOperatorCustomerSharedCustomers: (context) => ({ path: { workspaceId: id(context.workspaceId) } }),
+  listOperatorSharedAttempts: (context) => ({
+    path: { workspaceId: id(context.workspaceId), businessId: id(context.businessIds[0] ?? 0n) },
+    query: { with: id(context.counterpartWorkspaceId) },
+  }),
+  listOperatorFirmSharedCustomers: (context) => ({ path: { supplierPartyId: id(context.samples.supplierPartyId) } }),
+  listOperatorFirmSharedAttempts: (context) => ({
+    path: { supplierPartyId: id(context.samples.supplierPartyId) },
+    query: { with: id(context.counterpartWorkspaceId) },
+  }),
+  getOperatorFirm: (context) => ({ path: { supplierPartyId: id(context.samples.supplierPartyId) } }),
+  getOperatorBusinessAreas: (context) => ({ path: { workspaceId: id(context.workspaceId) } }),
+  listOperatorUnsetBusinesses: () => ({}),
+  listValueCheckTargets: () => ({}),
+  getValueCheckScore: (context) => ({ path: { valueCheckTargetId: id(context.valueCheckTargetId) } }),
+  getCollectionBoard: () => ({}),
+  getCollectionSourceDetail: (context) => ({ path: { collectionSourceId: id(context.collectionSourceId) } }),
+  // probe
+  healthLive: () => ({}),
+  healthReady: () => ({}),
+};
