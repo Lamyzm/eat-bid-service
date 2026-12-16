@@ -30,6 +30,7 @@ import { operatorFirmsResponse } from './operator-firms-fixture';
 import { organizationLedgerResponse } from './organization-ledger-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
 import { myResultsFixtureResponse } from './my-results-fixture';
+import { nationalAwardPointsResponse } from './national-award-points-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
 import { openAuctionSummaryResponse } from './open-auctions-summary-fixture';
 import { sessionResponse } from './session-fixture';
@@ -321,6 +322,10 @@ Bun.serve({
     // 심화 분석은 내 지역 목록·전국 지역과 고른 지역의 요약·분포·내 성적을 읽는다.
     const analysisAreas = analysisAreasFixtureResponse(request);
     if (analysisAreas) return analysisAreas;
+
+    // 학교 상세 지난 공고 그림은 전국 낙찰 옅은 점을 켰을 때 읽는다(#1044).
+    const nationalPoints = nationalAwardPointsResponse(request);
+    if (nationalPoints) return nationalPoints;
 
     // 운영자 성적 화면은 고른 업체의 장부 12달을 읽는다(#403·#444).
     const firmLedger = operatorFirmLedgerResponse(request);
