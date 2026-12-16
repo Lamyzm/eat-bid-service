@@ -4,27 +4,43 @@
  */
 'use client';
 
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import { Icons } from '@/shared/ui/icons';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 
+/** 두 줄짜리 풀이 판과 사이 띄움이 들어가는 높이(px)다. 단추 위가 이보다 좁으면 위로 열 수 없다. */
+const ROOM_ABOVE = 80;
+
 export function TermHelp({
   term,
-  side = 'bottom',
+  tableHead = false,
   children
 }: {
-  /** 판이 열리는 쪽이다. 표 머리는 아래로 열면 풀이하는 숫자를 판이 가려 위로 연다. */
-  readonly side?: 'top' | 'bottom';
+  /** 표 머리의 말이다. 아래에 숫자가 있어 판을 위로 열고, 위가 좁을 때만 옆으로 연다. 아래로는 열지 않는다. */
+  readonly tableHead?: boolean;
   /** 풀이하는 말이다. 단추와 판의 접근 가능한 이름이 된다. */
   readonly term: string;
   readonly children: ReactNode;
 }) {
   const name = `${term} 풀이`;
+  const trigger = useRef<HTMLButtonElement>(null);
+  // 판 primitive의 충돌 처리는 위가 막히면 먼저 아래로 뒤집는다. 그러면 숫자를 가려서 열 때 공간을 재 옆을 고른다.
+  const [crowded, setCrowded] = useState(false);
+  const measure = (open: boolean) => {
+    if (open && tableHead && trigger.current !== null)
+      setCrowded(trigger.current.getBoundingClientRect().top < ROOM_ABOVE);
+  };
+  const placement = !tableHead
+    ? ({ side: 'bottom', align: 'start' } as const)
+    : crowded
+      ? ({ side: 'inline-end', align: 'center' } as const)
+      : ({ side: 'top', align: 'end' } as const);
   return (
-    <Popover>
+    <Popover onOpenChange={measure}>
       {/* 누르는 자리는 24px이고 터치에서는 44px이다. 줄 높이를 늘리지 않게 위아래를 당긴다. 종이에서는 누를 수 없어 인쇄에서 뺀다. */}
       <PopoverTrigger
+        ref={trigger}
         appearance='plain'
         aria-label={name}
         data-slot='term-help'
@@ -34,7 +50,7 @@ export function TermHelp({
       </PopoverTrigger>
       <PopoverContent
         variant='kit'
-        side={side}
+        {...placement}
         aria-label={name}
         className='w-64 p-3 text-start text-label font-medium text-ink-1'
       >

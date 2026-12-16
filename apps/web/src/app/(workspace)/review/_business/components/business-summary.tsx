@@ -120,7 +120,7 @@ export function BusinessSummary({
               >
                 <span className='flex items-center justify-center gap-x-0.5 border-b border-brand/40 pb-1.5'>
                   eatbid 값
-                  <TermHelp term='eatbid 값'>
+                  <TermHelp term='eatbid 값' tableHead>
                     그달이 시작되기 전에 계산해 둔 값이에요. 결과를 보고 고치지 않아요.
                   </TermHelp>
                 </span>
@@ -136,7 +136,7 @@ export function BusinessSummary({
               </th>
               <th scope='col' aria-label='낙찰' className='text-end font-semibold'>
                 <span className='inline-flex items-center gap-x-0.5'>
-                  <TermHelp term='낙찰' side='top'>
+                  <TermHelp term='낙찰' tableHead>
                     eatbid 값이 있는 공고 가운데 낙찰로 끝난 공고 수예요.
                   </TermHelp>
                   낙찰

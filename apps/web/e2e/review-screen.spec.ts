@@ -84,6 +84,46 @@ test('말 옆 물음표를 누르면 그 말의 뜻이 뜨고 Esc로 닫히며 �
   }
 });
 
+test('표 머리의 말 풀이는 숫자를 가리지 않게 위로 열리고, 위가 좁으면 옆으로 열린다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/review');
+  for (const term of ['eatbid 값', '낙찰']) {
+    const name = `${term} 풀이`;
+    const trigger = page.getByRole('button', { name, exact: true });
+    const panel = page.getByRole('dialog', { name, exact: true });
+    await trigger.click();
+    // 열리는 동안 자리가 잡히므로 값이 맞을 때까지 다시 잰다.
+    await expect
+      .poll(async () => {
+        const [button, box] = [await trigger.boundingBox(), await panel.boundingBox()];
+        return button !== null && box !== null && box.y + box.height <= button.y;
+      })
+      .toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+  }
+
+  await page.setViewportSize({ width: 1366, height: 260 });
+  const trigger = page.getByRole('button', { name: 'eatbid 값 풀이', exact: true });
+  await trigger.evaluate((node) =>
+    window.scrollBy({ top: node.getBoundingClientRect().top - 40, behavior: 'instant' })
+  );
+  await trigger.click();
+  const panel = page.getByRole('dialog', { name: 'eatbid 값 풀이', exact: true });
+  await expect
+    .poll(async () => {
+      const [button, box] = [await trigger.boundingBox(), await panel.boundingBox()];
+      return (
+        button !== null &&
+        box !== null &&
+        (box.x >= button.x + button.width || box.x + box.width <= button.x)
+      );
+    })
+    .toBe(true);
+});
+
 test('요약 표는 사업장 이름이 아닌 줄의 빈 곳을 눌러도 그 사업장으로 들어간다', async ({
   page
 }) => {

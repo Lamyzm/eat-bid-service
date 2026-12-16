@@ -209,7 +209,7 @@ export function BusinessReportTable({
             <td aria-hidden />
             <th scope='col' aria-label='낙찰' className='text-end font-semibold'>
               <span className='inline-flex items-center gap-x-0.5'>
-                <TermHelp term='낙찰' side='top'>
+                <TermHelp term='낙찰' tableHead>
                   eatbid 값이 있는 공고 가운데 낙찰로 끝난 공고 수예요.
                 </TermHelp>
                 낙찰
