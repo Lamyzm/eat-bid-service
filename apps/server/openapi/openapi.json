@@ -6079,6 +6079,14 @@
               },
               "value": {
                 "$ref": "#/components/schemas/BusinessValue"
+              },
+              "valueModels": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/BusinessValueModels"
+                  }
+                ],
+                "nullable": true
               }
             },
             "required": [
@@ -11672,6 +11680,13 @@
                   "open"
                 ],
                 "type": "string"
+              },
+              "valueModels": {
+                "items": {
+                  "$ref": "#/components/schemas/BusinessValueModels"
+                },
+                "maxItems": 50,
+                "type": "array"
               }
             },
             "required": [
@@ -23190,6 +23205,21 @@
             "schema": {
               "$ref": "#/components/schemas/AuctionId"
             }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "value-models"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
+            }
           }
         ],
         "responses": {
@@ -24592,11 +24622,12 @@
               "items": {
                 "enum": [
                   "business-value",
-                  "auction-context"
+                  "auction-context",
+                  "value-models"
                 ],
                 "type": "string"
               },
-              "maxItems": 2,
+              "maxItems": 3,
               "minItems": 1,
               "type": "array"
             }
