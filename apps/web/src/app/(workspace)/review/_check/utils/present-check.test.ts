@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type {
+  ValueCheckModelMonth,
   ValueCheckScoreMonth,
   ValueCheckScoreV1Response,
   ValueCheckTarget
@@ -47,10 +48,35 @@ function month(
   };
 }
 
+/** 옛 꼴의 달에서 모델별 달을 만든다. eatbid 값이 있던 달은 K2 값, 없던 달은 K2 모형 없음이고 B0는 실제와 같은 숫자다. */
+function modelMonth(entry: ValueCheckScoreMonth): ValueCheckModelMonth {
+  const { eatbid } = entry;
+  return {
+    month: entry.month,
+    auctionCount: entry.auctionCount,
+    actual: entry.actual,
+    models: [
+      eatbid.state === 'value'
+        ? {
+            state: 'value',
+            modelId: 'k2',
+            modelVersion: 'k2-v',
+            replayWins: eatbid.replayWins,
+            replayAmount: eatbid.replayAmount,
+            expectedWins: eatbid.expectedWins
+          }
+        : { state: 'none', modelId: 'k2', reason: 'no-model' },
+      { state: 'value', modelId: 'b0', modelVersion: 'b0-v', ...entry.actual }
+    ]
+  };
+}
+
 function scored(
   mark: 'beats' | 'similar' | 'falls-short' | 'not-yet',
-  months: readonly ValueCheckScoreMonth[]
+  months: readonly ValueCheckScoreMonth[],
+  verdictMonths = months.length
 ): ValueCheckScoreV1Response {
+  const verdict = { mark, months: verdictMonths, auctions: 30 * months.length };
   return {
     valueCheckTargetId: '31',
     asOf: '2026-12-10T02:00:00Z',
@@ -59,9 +85,27 @@ function scored(
       buildId: '9',
       calculationVersion: 'value-check-replay-1',
       computedAt: '2026-12-10T05:20:00Z',
-      verdict: { mark, months: months.length, auctions: 30 * months.length },
+      verdict,
       salesReadiness: { readiness: 'not-working', multiplier: '1.03' },
-      months: [...months]
+      months: [...months],
+      models: {
+        selection: {
+          month: '2026-12',
+          modelId: 'k2',
+          reason: 'leader',
+          windowFrom: '2026-06',
+          windowTo: '2026-11',
+          windowAuctionCount: 180,
+          windowWins: [
+            { modelId: 'k2', replayWins: 9 },
+            { modelId: 'b0', replayWins: null }
+          ],
+          ruleVersion: 'sel-2026-12-16'
+        },
+        verdict,
+        salesReadiness: { readiness: 'not-working', multiplier: '1.03' },
+        months: months.map(modelMonth)
+      }
     }
   };
 }
@@ -155,7 +199,7 @@ describe('다시 계산한 성적 칸 고르기', () => {
     ).toEqual({ kind: 'score-unavailable' });
   });
 
-  test('두 줄은 eatbid 값이 선 달만 더하고, 표지는 서버 판정을 옮기며 배수 문장은 평균에서 낸다', async () => {
+  test('모델 줄은 값을 낸 달만 더하고 일부만 셌으면 같은 달 실제를 함께 들며, 표지·문장은 선정 모델로 낸다', async () => {
     const done = target({
       kind: 'done',
       startedAt: '2026-12-10T05:07:00Z',
@@ -166,14 +210,9 @@ describe('다시 계산한 성적 칸 고르기', () => {
         listTargets: async () => ({ targets: [done] }),
         readScore: async () =>
           scored('beats', [
-            month(
-              '2025-12',
-              replay(1, '8111282.00', '1.000000'),
-              replay(2, '20000000.00', '1.300000'),
-              'learned'
-            ),
+            month('2025-12', replay(1, '8111282.00', '1.000000'), replay(2, '20000000.00', '1.300000')),
             month('2026-01', replay(0, '0.00', '0.500000'), replay(1, '5474000.00', '0.700000')),
-            // eatbid 값이 없는 달의 내 낙찰은 두 줄에 넣지 않는다.
+            // K2 모형이 없는 달이다. K2 줄은 이 달을 세지 않고 같은 두 달의 실제를 함께 든다.
             month('2026-02', replay(3, '29324500.00', '2.000000'), null)
           ])
       })
@@ -181,34 +220,54 @@ describe('다시 계산한 성적 칸 고르기', () => {
     if (check.kind !== 'scored') throw new Error(`성적이어야 하는데 ${check.kind}이다.`);
     const { card } = check;
     expect(card.verdict).toEqual({ kind: 'eatbid-better' });
-    expect(card.headline).toBe('평균으로 보면 eatbid 값이 내 값보다 1.3배 많이 따요');
+    expect(card.headline).toBe('평균으로 보면 K2 값이 내 값보다 1.3배 많이 따요');
     expect(card.periodText).toBe('2025년 12월~2026년 2월');
-    expect([card.auctions, card.countedMonths]).toEqual([60, 2]);
-    expect(card.ours).toEqual({
-      wins: 3,
-      amountText: '2,547만 원',
-      averageText: '2.0',
-      emptyMonths: 0
-    });
-    expect(card.mine).toEqual({
-      wins: 1,
-      amountText: '811만 원',
-      averageText: '1.5',
-      emptyMonths: 1
-    });
-    expect(card.months.map((row) => [row.label, row.mine.wins, row.ours?.wins ?? null])).toEqual([
-      ['2025년 12월', 1, 2],
-      ['2026년 1월', 0, 1],
-      ['2월', 3, null]
+    expect([card.auctions, card.placedMonths]).toEqual([90, 3]);
+    expect(card.actual).toEqual({ wins: 4, amountText: '3,744만 원' });
+    expect(card.models.map((line) => [line.name, line.selected, line.wins, line.partial])).toEqual([
+      ['K2', true, 3, { countedMonths: 2, sameActual: { wins: 1, amountText: '811만 원' } }],
+      ['B0', false, 4, null]
     ]);
+    expect(card.months[2]?.cells?.[0]).toEqual({
+      state: 'none',
+      modelId: 'k2',
+      label: '모형 없음',
+      reason: '이 달 계산에 쓸 모형이 아직 없어요'
+    });
+    expect(card.selection).toEqual({
+      monthText: '12월',
+      name: 'K2',
+      windowText: '2026년 6~11월',
+      windowWinsText: 'K2 9건, B0 자료 없음',
+      fewRecords: false
+    });
     expect(card.facts).toEqual({
-      learnedMonths: 1,
-      formulaMonths: 1,
       computedText: '12월 10일 14:20',
       calculationVersion: 'value-check-replay-1',
+      ruleVersion: 'sel-2026-12-16',
       salesText: '안 먹힘',
       multiplierText: '1.03배'
     });
+  });
+
+  test('옛 server가 모델별 줄 없이 답하면 한 줄 숫자로 판을 짓지 않고 읽지 못함이다', async () => {
+    const done = target({
+      kind: 'done',
+      startedAt: '2026-12-10T05:07:00Z',
+      finishedAt: '2026-12-10T05:20:00Z'
+    });
+    const full = scored('beats', [
+      month('2026-01', replay(1, '100.00', '1.000000'), replay(1, '100.00', '1.000000'))
+    ]);
+    if (full.score.kind !== 'scored') throw new Error('성적이어야 한다.');
+    const { models: _models, ...legacy } = full.score;
+    const check = await loadFirmCheck(
+      input({
+        listTargets: async () => ({ targets: [done] }),
+        readScore: async () => ({ ...full, score: legacy })
+      })
+    );
+    expect(check).toEqual({ kind: 'score-unavailable' });
   });
 
   test('표지와 평균 배수의 방향이 어긋나면 배수 문장을 두지 않고, 석 달이 안 된 아직 모름은 달 수를 말한다', async () => {
@@ -236,7 +295,7 @@ describe('다시 계산한 성적 칸 고르기', () => {
     expect(notYet.card.headline).toBe('공고를 넣은 달이 석 달도 안 돼서 아직 알 수 없어요');
   });
 
-  test('계산은 끝났는데 공고는 있고 eatbid 값이 선 달이 없으면 값을 내지 못한 빈 칸이다', async () => {
+  test('계산은 끝났는데 공고는 있고 어느 모델도 값을 낸 달이 없으면 값을 내지 못한 빈 칸이다', async () => {
     const done = target({
       kind: 'done',
       startedAt: '2026-12-10T05:07:00Z',
@@ -245,8 +304,26 @@ describe('다시 계산한 성적 칸 고르기', () => {
     const check = await loadFirmCheck(
       input({
         listTargets: async () => ({ targets: [done] }),
-        readScore: async () =>
-          scored('not-yet', [month('2026-01', replay(0, '0.00', '0.100000'), null)])
+        readScore: async () => {
+          const response = scored('not-yet', [
+            month('2026-01', replay(0, '0.00', '0.100000'), null)
+          ]);
+          if (response.score.kind !== 'scored' || response.score.models === undefined)
+            throw new Error('성적이어야 한다.');
+          // B0도 기억이 모자라 값을 내지 못한 달이다.
+          const months = response.score.models.months.map((entry) => ({
+            ...entry,
+            models: entry.models.map((cell) => ({
+              state: 'none' as const,
+              modelId: cell.modelId,
+              reason: 'below-memory-minimum' as const
+            }))
+          }));
+          return {
+            ...response,
+            score: { ...response.score, models: { ...response.score.models, months } }
+          };
+        }
       })
     );
     expect(check).toEqual({
@@ -297,12 +374,7 @@ describe('다시 계산한 성적 칸 고르기', () => {
         input({ listTargets: async () => ({ targets: [done] }), readScore: async () => score })
       );
     const similar = await read(scored('similar', months));
-    const notYet = scored('not-yet', months);
-    if (notYet.score.kind !== 'scored') throw new Error('성적이어야 한다.');
-    const fewMonths = await read({
-      ...notYet,
-      score: { ...notYet.score, verdict: { mark: 'not-yet', months: 2, auctions: 90 } }
-    });
+    const fewMonths = await read(scored('not-yet', months, 2));
     if (similar.kind !== 'scored' || fewMonths.kind !== 'scored')
       throw new Error('성적이어야 한다.');
     expect(similar.card.headline).toBeNull();

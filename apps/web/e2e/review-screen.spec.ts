@@ -211,29 +211,38 @@ test('운영자가 업체를 보여 주거나 인쇄하면 운영 자리(업체 
   await expect(page.locator('[data-slot="review-business"]')).toBeVisible();
 });
 
-test('운영자가 계산한 업체는 다시 계산한 성적 판을 보고, 보여 줄 때는 그 판에서 운영 사실과 장부 판만 빠진다', async ({
+test('운영자가 계산한 업체는 실제와 모델마다 이 값을 넣었다면 낙찰을 보고, 보여 줄 때는 그 판에서 운영 사실과 장부 판만 빠진다', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/review?firm=7701');
   const check = page.locator('[data-slot="firm-check"]');
   await expect(check.getByRole('heading', { name: '다시 계산한 성적' })).toBeVisible();
-  await expect(check.locator('[data-slot="score-verdict"]')).toHaveText('비슷해요');
-  // 비슷해요에는 '거의 같다'는 문장을 두지 않는다(평균이 기울어도 운으로 생길 수 있는 폭이라는 뜻).
-  await expect(check).not.toContainText('거의 같아요');
-  // 합계 줄은 두 줄과 같은 달만 센다. eatbid 값을 못 낸 달은 합계에 넣지 않는다.
-  await expect(check.locator('[data-slot="check-total"]')).toContainText('3건');
-  await expect(check.locator('[data-counted="false"]')).toContainText('합계에 넣지 않은 달');
-  await expect(check).toContainText('eatbid 값이 나오지 않은 달은 합계에 넣지 않았어요.');
-  await expect(check.locator('[data-slot="check-ours"]')).toContainText('평균 9.0건');
+  await expect(check.locator('[data-slot="score-verdict"]')).toHaveText('eatbid 값이 나아요');
+  // 실제 한 줄과 모델 셋(K2·V6·B0)이고, 이번 달 선정은 K2 줄에만 붙는다.
+  const lines = check.locator('[data-slot="check-line"]');
+  await expect(lines).toHaveCount(4);
+  await expect(lines.nth(1)).toHaveAttribute('data-selected', 'true');
+  await expect(lines.nth(1)).toContainText('12월 선정');
+  await expect(lines.nth(1)).toContainText('15건');
+  // V6는 넣은 11달 가운데 10달만 셌으므로 같은 달 실제를 함께 든다.
+  await expect(lines.nth(2)).toContainText('11개월 중 10개월 기준 · 같은 달 실제 낙찰 8건');
+  await expect(check.locator('[data-slot="check-selection"]')).toContainText(
+    '다시 계산한 낙찰은 K2 9건, V6 8건, B0 5건이에요.'
+  );
+  // 값을 못 낸 칸과 공고를 넣지 않은 달은 빈칸이 아니라 이유를 적는다.
+  await expect(check).toContainText('직전 3개월 입찰 공고가 적어요');
+  await expect(check).toContainText('이 달에는 하한 90% 공고에 입찰하지');
+  await expect(check.locator('[data-slot="check-total"]')).toContainText('15건11,682만 원');
   const facts = check.locator('[data-slot="check-facts"]');
-  await expect(facts).toContainText('영업 준비 안 먹힘');
-  await expect(facts).toContainText('value-check-replay-1');
+  await expect(facts).toContainText('영업 준비 먹힘');
+  await expect(facts).toContainText('sel-2026-12-16');
   const recalc = check.getByRole('button', { name: '다시 계산하기' });
   await expect(recalc).toBeVisible();
 
   await page.getByRole('button', { name: '보여 주기' }).click();
   await expect(check.locator('[data-slot="score-verdict"]')).toBeVisible();
+  await expect(check.locator('[data-slot="check-selection"]')).toBeVisible();
   await expect(facts).toBeHidden();
   await expect(recalc).toBeHidden();
   // 장부 판의 표지는 다른 규칙이라 상대 앞에 두 표지가 엇갈리지 않게 뺀다.
