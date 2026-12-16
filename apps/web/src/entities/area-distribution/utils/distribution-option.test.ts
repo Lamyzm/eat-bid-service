@@ -69,4 +69,35 @@ describe('분포 그림 option(distribution-option)', () => {
     };
     expect(bar.markLine.data).toHaveLength(1);
   });
+
+  test('축 오른쪽 끝 값과 같은 내 점은 마지막 구간 아래에 선다', () => {
+    const edge = {
+      ...SAMPLE_DISTRIBUTION,
+      marks: [{ ...SAMPLE_DISTRIBUTION.marks[0]!, gapPp: '0.30' }]
+    };
+    expect(stackMarks(edge)[0]?.x).toBeCloseTo(0.295);
+  });
+
+  test('확대해 축 왼쪽 끝이 구간 격자에서 벗어나도 내 점은 제 값이 든 구간 아래에 선다', () => {
+    const zoomed = {
+      ...SAMPLE_DISTRIBUTION,
+      axis: { minPp: '0.023', maxPp: '0.081', ticksPp: [] },
+      marks: [{ ...SAMPLE_DISTRIBUTION.marks[0]!, gapPp: '0.0249' }]
+    };
+    expect(stackMarks(zoomed)[0]?.x).toBeCloseTo(0.025);
+  });
+
+  test('확대해 하한선과 가운데가 범위 밖이면 하한미달 면과 두 선을 그리지 않는다', () => {
+    const zoomed = distributionOption(
+      { ...SAMPLE_DISTRIBUTION, axis: { minPp: '0.1', maxPp: '0.2', ticksPp: ['0.1', '0.2'] } },
+      700,
+      palette
+    );
+    const bar = (Array.isArray(zoomed.series) ? zoomed.series : [])[0] as {
+      markArea: { data: unknown[] };
+      markLine: { data: unknown[] };
+    };
+    expect(bar.markArea.data).toEqual([]);
+    expect(bar.markLine.data).toEqual([]);
+  });
 });

@@ -7,10 +7,12 @@ import { customerStateCopy } from '@eatbid/state-words';
 import { ANALYSIS_PERIOD_LABEL } from '@/shared/lib/analysis-search';
 import { NoBusinessNotice } from '@/entities/business/components/business-notices';
 import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
+import { ClearChartExpand } from '@/shared/ui/plot/chart-expand';
 
 import { AnalysisHead } from '@/app/(workspace)/analysis/(tabs)/_components/analysis-head';
 import { PeriodFilter } from '@/app/(workspace)/analysis/(tabs)/_components/period-filter';
 import type { MineView } from '@/app/(workspace)/analysis/(tabs)/load-my-areas';
+import { AREA_CHART_EXPAND_KEEP } from '../utils/chart-expand-keep';
 import { AreaActivityPanel } from './area-activity-panel';
 import { AreaAnswerPanel } from './area-answer-panel';
 import { AreaRail } from './area-rail';
@@ -46,6 +48,8 @@ export function MineScreen({ view }: { readonly view: MineView }) {
           />
           {'kind' in view.pane ? (
             <div className='mine-a'>
+              {/* 판 안에서 기간을 바꿔 지역 숫자를 못 읽으면 그림과 판이 함께 빠진다. 주소의 크게 보기 열림도 지운다. */}
+              <ClearChartExpand keep={AREA_CHART_EXPAND_KEEP} />
               <ReadFailure subject='이 지역 숫자' />
             </div>
           ) : (
@@ -64,6 +68,8 @@ function MineState({ kind }: { readonly kind: Exclude<MineView['kind'], 'ready'>
   return (
     <>
       <AnalysisHead current='mine' />
+      {/* 판 안에서 기간을 바꿔 이 갈래로 오면(권한·지역이 사라짐) 그림과 판이 함께 빠진다. 크게 보기를 닫힘 경로로 보낸다. */}
+      <ClearChartExpand keep={AREA_CHART_EXPAND_KEEP} />
       {kind === 'no-business' ? (
         <NoBusinessNotice />
       ) : (

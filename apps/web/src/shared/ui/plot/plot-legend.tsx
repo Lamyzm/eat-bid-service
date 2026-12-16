@@ -66,15 +66,15 @@ function RowBody({ row }: { readonly row: PlotLegendEntry }) {
 }
 
 /**
- * 범례 칸이 한 줄(24) 높이가 되는 칸 폭이다. 그보다 좁으면 두 줄(48) 높이를 처음부터 차지한다 — 짚은 값으로 글 폭이 바뀌어 줄이 넘어가도
+ * 범례 칸이 한 줄(24) 높이가 되는 칸 폭이다. 그보다 좁으면 두 줄(24 + 틈 4 + 24) 높이를 처음부터 차지한다 — 짚은 값으로 글 폭이 바뀌어 줄이 넘어가도
  * 그림이 흔들리지 않게 높이를 글이 아니라 칸 폭(CSS 폭 질의)이 정한다. 부르는 그림은 범례 글이 가장 길 때 한 줄에 드는 단계를 고른다
  * (layout-grammar 시험이 375~7680에서 넘침이 없는지 본다).
  */
 const ONE_LINE_FROM = {
-  '2xs': 'h-12 @2xs/plot-legend:h-6',
-  lg: 'h-12 @lg/plot-legend:h-6',
-  xl: 'h-12 @xl/plot-legend:h-6',
-  '2xl': 'h-12 @2xl/plot-legend:h-6'
+  '2xs': 'h-13 @2xs/plot-legend:h-6',
+  lg: 'h-13 @lg/plot-legend:h-6',
+  xl: 'h-13 @xl/plot-legend:h-6',
+  '2xl': 'h-13 @2xl/plot-legend:h-6'
 } as const;
 
 export function PlotLegend({
@@ -97,7 +97,8 @@ export function PlotLegend({
         role='group'
         aria-label={label}
         className={cn(
-          'flex flex-wrap content-start items-center gap-x-3 px-1',
+          // 두 줄로 꺾이면 줄 사이를 4 띄운다 — 붙으면 짚은 줄의 눌림 면이 윗줄 글에 닿는다.
+          'flex flex-wrap content-start items-center gap-x-3 gap-y-1 px-1',
           ONE_LINE_FROM[oneLineFrom]
         )}
       >
@@ -130,11 +131,10 @@ export function PlotLegend({
           )
         )}
         {axis === undefined ? null : (
-          // 축 이름은 그림이 말하는 단위라 낭독기는 그림 이름·요약 글로 듣는다.
-          <span
-            aria-hidden='true'
-            className='ml-auto flex h-6 items-center text-label whitespace-nowrap text-ink-3'
-          >
+          // 축 이름은 계열 줄과 세로 금으로 가른다 — 좁은 칸에서 둘째 줄 끝 항목에 붙으면 값의 단위처럼 읽힌다. 금은 줄 사이 틈(12) 가운데에
+          // 떠서 폭을 더 차지하지 않는다(375에서 두 줄 안에 든다). 그림 요약 글은 축을 말하지 않으므로 낭독기는 `세로축`을 앞에 붙여 듣는다.
+          <span className='relative ml-auto flex h-6 items-center text-label whitespace-nowrap text-ink-3 before:absolute before:-left-1.5 before:h-3 before:w-px before:bg-line'>
+            <span className='sr-only'>세로축 </span>
             {axis}
           </span>
         )}
