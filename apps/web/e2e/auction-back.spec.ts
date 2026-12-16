@@ -8,10 +8,6 @@ import { UPCOMING_AUCTION_ID } from './support/auction-detail-fixture';
 import { FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
 
-const KST_OFFSET_MILLISECONDS = 9 * 3_600_000;
-const yesterday = () =>
-  new Date(Date.now() + KST_OFFSET_MILLISECONDS - 86_400_000).toISOString().slice(0, 10);
-
 test.use({
   storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`),
   // 적은 줄로도 문서가 세로로 밀려야 스크롤이 남는지 볼 수 있다.
@@ -61,12 +57,13 @@ async function roundTrip(page: Page, link: Locator) {
 test('결과에서 조건을 걸고 들어간 상세의 꺾쇠는 조건과 스크롤이 남은 결과로 돌아온다', async ({
   page
 }) => {
-  await page.goto(`/today?unit=day&day=${yesterday()}`);
-  await page.getByRole('link', { name: '오뚜기축산 내 값 하한미달 1건' }).click();
-  await expect(page).toHaveURL(/state=below/);
-  await expect(page.locator('[data-slot="result-row"]')).toHaveCount(1);
-  await roundTrip(page, page.locator('[data-slot="result-row"] a[href^="/auctions/"]').first());
-  await expect(page.locator('[data-slot="result-row"]')).toHaveCount(1);
+  await page.goto('/results?result=below-floor');
+  const rows = page.locator('[data-slot="ledger-row"]');
+  await expect(rows.first()).toBeVisible();
+  const count = await rows.count();
+  await roundTrip(page, rows.locator('a[href^="/auctions/"]').nth(1));
+  await expect(page).toHaveURL(/result=below-floor/);
+  await expect(rows).toHaveCount(count);
 });
 
 test.describe('사업장 셋 계정', () => {
