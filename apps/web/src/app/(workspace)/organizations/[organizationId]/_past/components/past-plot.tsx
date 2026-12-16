@@ -231,10 +231,11 @@ function PlotLayers({
       {model.ticks.map((tick) => (
         <text
           key={tick.label}
-          x={tick.x}
+          // 맨 왼쪽 달(`26년 1월`)은 가운데 맞춤이면 그림 왼쪽 끝 밖으로 잘린다. 왼쪽 맞춤으로 두면 이웃 달 글을 덮으므로
+          // 가운데 맞춤을 지키고 글 반 폭만큼만 안으로 들인다.
+          x={Math.max(tick.x, tick.label.length * 4 + 2)}
           y={height - 6}
-          // 맨 왼쪽 달(`26년 1월`)은 가운데 맞춤이면 그림 왼쪽 끝 밖으로 잘린다. 끝에 붙은 눈금만 왼쪽 맞춤으로 둔다.
-          textAnchor={tick.x < 32 ? 'start' : 'middle'}
+          textAnchor='middle'
           className='fill-ink-3 text-label'
         >
           {tick.label}

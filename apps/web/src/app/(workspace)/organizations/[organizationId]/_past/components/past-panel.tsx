@@ -159,7 +159,8 @@ export function PastPanel({
           <Tabs
             value={gapView ? 'gap' : 'dots'}
             onValueChange={(value: PastPlotView) => void setPlot(value)}
-            className='grid gap-3'
+            // 한 칸짜리 줄이어야 그림이 판 폭을 따라 줄어든다 — 칸 폭이 내용(그림 폭)을 따르면 창을 줄여도 그림이 옛 폭을 붙든다.
+            className='grid min-w-0 grid-cols-1 gap-3'
           >
             <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
               {gapView ? (
@@ -213,7 +214,9 @@ export function PastPanel({
               <p className='sr-only'>{`하한선보다 ${top.toFixed(1)}%p 넘게 낙찰된 공고 ${formatCount(over)}은 그림 위 끝 밖이라 그리지 않았어요.`}</p>
             )}
             {tabbed ? (
-              <TabsContent value={gapView ? 'gap' : 'dots'}>{plotElement}</TabsContent>
+              <TabsContent value={gapView ? 'gap' : 'dots'} className='min-w-0'>
+                {plotElement}
+              </TabsContent>
             ) : (
               plotElement
             )}
