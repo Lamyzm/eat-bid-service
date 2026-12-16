@@ -11,6 +11,7 @@ import { moneyWireSchema } from "../../../values/money";
 import { bidRateWireSchema } from "../../../values/rate";
 import { supplierFirmSchema } from "../../../values/supplier-firm";
 import { maxRegisteredBusinesses } from "./business.resource";
+import { businessValueModelsSchema } from "./value-models.response";
 import {
   bidPositionMarketEvidenceSchema,
   bidPositionMarketPickReasonSchema,
@@ -202,6 +203,9 @@ export const bidBoardRowSchema = z.strictObject({
   // 운영자 둘러보기에서 `include=firm-cell`로 요청할 때만 싣는다(#963). 그 업체가 고객 사업장으로 받는 칸과 같은 판정이다 — 둘러보기가
   // 이번 달 맞춤(`market`)을 따로 옮겨 그리면 운영자가 고객이 받지 않은 값을 본다.
   firmCell: bidBoardValueCellSchema.optional(),
+  // `include=value-models`로 요청할 때만 싣는다(ADR 0124, #1004). 값을 받는 사업장마다 이번 달 선정과 모델별 이 공고 값·최근 6개월 성적이다.
+  // 업체로 이어지지 않은 사업장은 성적이 없어 빠진다.
+  valueModels: z.array(businessValueModelsSchema).max(maxRegisteredBusinesses).optional(),
 }).meta({ id: "BidBoardRow" });
 
 /**

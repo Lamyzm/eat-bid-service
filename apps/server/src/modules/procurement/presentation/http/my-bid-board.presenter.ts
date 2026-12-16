@@ -19,6 +19,7 @@ import { businessValueWire } from "./business-bid-value.presenter";
 import { learnedFirmCellWire, learnedPickHeadWire } from "./learned-pick.presenter";
 import { marketPositionWire, morningHabitCellWire, morningHabitMethodWire, ruleResultWire } from "./auction-bid-position.presenter";
 import { supplierFirmWire } from "./operator-firm.presenter";
+import { businessValueModelsWire } from "./value-models.presenter";
 
 function marketPickHeadWire(decision: MarketPickDecision): BidBoardMarketPickWire {
   const { method, window } = decision;
@@ -102,6 +103,8 @@ function rowWire(row: MyBidBoardRowRecord, include: RowIncludes): BidBoardRowWir
     ...(row.businessCells === null ? {} : { businessCells: row.businessCells.map(businessCellWire) }),
     // 둘러보기에서 `include=firm-cell`일 때만 key를 싣는다(#963).
     ...(row.firmCell === null ? {} : { firmCell: cellWire(row.firmCell) }),
+    // `include=value-models`일 때만 key를 싣는다(ADR 0124).
+    ...(row.valueModels === undefined ? {} : { valueModels: row.valueModels.map(businessValueModelsWire) }),
   };
 }
 

@@ -4868,6 +4868,13 @@
             "minLength": 1,
             "nullable": true,
             "type": "string"
+          },
+          "valueModels": {
+            "items": {
+              "$ref": "#/components/schemas/BusinessValueModels"
+            },
+            "maxItems": 50,
+            "type": "array"
           }
         },
         "required": [
@@ -6185,6 +6192,34 @@
           "national-rule"
         ],
         "type": "string"
+      },
+      "BusinessValueModels": {
+        "additionalProperties": false,
+        "properties": {
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ValueModelLine"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "registeredBusinessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/ValueModelSelection"
+          },
+          "windowAuctions": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "registeredBusinessId",
+          "selection",
+          "windowAuctions",
+          "models"
+        ],
+        "type": "object"
       },
       "CanonicalDecimalText": {
         "description": "Canonical nonnegative decimal text without sign, exponent, or grouping separators.",
@@ -18493,6 +18528,96 @@
         ],
         "type": "object"
       },
+      "ValueModelId": {
+        "pattern": "^[a-z0-9]{1,16}$",
+        "type": "string"
+      },
+      "ValueModelLine": {
+        "additionalProperties": false,
+        "properties": {
+          "modelId": {
+            "$ref": "#/components/schemas/ValueModelId"
+          },
+          "value": {
+            "additionalProperties": false,
+            "nullable": true,
+            "properties": {
+              "amount": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "baseRelativeRate": {
+                "$ref": "#/components/schemas/BaseRelativeBidRate"
+              }
+            },
+            "required": [
+              "amount",
+              "baseRelativeRate"
+            ],
+            "type": "object"
+          },
+          "windowWins": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "modelId",
+          "value",
+          "windowWins"
+        ],
+        "type": "object"
+      },
+      "ValueModelSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "modelId": {
+            "$ref": "#/components/schemas/ValueModelId"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ValueModelSelectionReason"
+          },
+          "ruleVersion": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "scoreComputedAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ],
+            "nullable": true
+          },
+          "windowFrom": {
+            "$ref": "#/components/schemas/KstMonthText"
+          },
+          "windowTo": {
+            "$ref": "#/components/schemas/KstMonthText"
+          }
+        },
+        "required": [
+          "modelId",
+          "reason",
+          "windowFrom",
+          "windowTo",
+          "ruleVersion",
+          "scoreComputedAt"
+        ],
+        "type": "object"
+      },
+      "ValueModelSelectionReason": {
+        "enum": [
+          "leader",
+          "kept",
+          "few-records"
+        ],
+        "type": "string"
+      },
       "Wgs84Coordinate": {
         "additionalProperties": false,
         "description": "Finite WGS84 coordinate with an explicit CRS.",
@@ -23086,11 +23211,12 @@
                   "amount-access",
                   "business-values",
                   "business-cells",
-                  "firm-cell"
+                  "firm-cell",
+                  "value-models"
                 ],
                 "type": "string"
               },
-              "maxItems": 6,
+              "maxItems": 7,
               "minItems": 1,
               "type": "array"
             }

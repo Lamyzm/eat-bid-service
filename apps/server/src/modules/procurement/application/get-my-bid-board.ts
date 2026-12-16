@@ -29,6 +29,7 @@ import {
   type LearnedPickDecision,
   type WorkspaceLearnedPick,
 } from "./decide-learned-pick";
+import { valueModelsCellFor, type ValueModelsCellRecord } from "./value-models-cell";
 import {
   marketPickCellFor,
   marketPickWindowOf,
@@ -77,6 +78,16 @@ export interface MyBidBoardRowRecord {
   readonly businessCells: readonly BidBoardBusinessCellRecord[] | null;
   /** 둘러보는 업체 하나의 값 칸이다(`include=firm-cell`, #963). 고객 사업장 칸과 같은 판정이다. 둘러보기가 아니거나 요청하지 않았으면 null이다. */
   readonly firmCell: BidBoardCellRecord | null;
+  /**
+   * 사업장마다 이번 달 선정과 모델별 이 공고 값·최근 6개월 성적이다(`include=value-models`, ADR 0124). 요청하지 않았으면 없다. 금액을 받지
+   * 않는 줄(배정 막힘)은 모델 값이 모두 null이고 선정·성적만 있다.
+   */
+  readonly valueModels?: readonly BusinessValueModelsRecord[];
+}
+
+export interface BusinessValueModelsRecord {
+  readonly registeredBusinessId: bigint;
+  readonly cell: ValueModelsCellRecord;
 }
 
 export interface BusinessValueCellRecord {
@@ -140,6 +151,8 @@ export interface GetMyBidBoardInput {
   readonly includeBusinessCells: boolean;
   /** 둘러보는 업체의 값 칸을 싣는다(`include=firm-cell`, #963). 둘러보기(`firm`)에서만 온다. */
   readonly includeFirmCell: boolean;
+  /** 사업장마다 이번 달 선정과 모델별 값·성적을 싣는다(`include=value-models`, ADR 0124). */
+  readonly includeValueModels?: boolean;
 }
 
 type BoardAreas =
@@ -199,13 +212,16 @@ export class GetMyBidBoard {
       : await listOpenBoard(this.reader, asOf, areas.codeValueIds, boardFilter(input));
     // 배수는 공고와 무관해 한 번만 고른다. 하한율이 섞여 있어 하한율을 넘기지 않는다. 세 결정과 배정 판정은 서로 기다릴 이유가 없다.
     const workspaceId = input.principal.workspace.workspaceId;
-    const wantsLearned = input.includeLearnedPick || input.includeBusinessValues || input.includeBusinessCells;
+    const wantsModels = input.includeValueModels === true;
+    const wantsLearned = input.includeLearnedPick || input.includeBusinessValues || input.includeBusinessCells || wantsModels;
     const [decision, habit, valued, access] = await Promise.all([
       this.decideMarketPick.decide({ workspaceId }),
       input.includeMorningHabit ? this.decideMorningHabit.decide({ workspaceId }) : Promise.resolve(null),
       // 학습 칸과 사업장 값 칸은 같은 결정을 쓴다. 따로 부르면 두 칸이 다른 스냅샷의 등록 목록을 볼 수 있다.
       wantsLearned
-        ? this.decideLearnedPick.decideForWorkspace({ workspaceId, month: kstMonthOf(asOf), auctionAttemptIds: learnedTargets(listing.auctions) })
+        ? this.decideLearnedPick.decideForWorkspace({
+          workspaceId, month: kstMonthOf(asOf), auctionAttemptIds: learnedTargets(listing.auctions), withModels: wantsModels,
+        })
         : Promise.resolve(null),
       // 순서가 권한 경계다(ADR 0071 결정 3): 배정을 먼저 기록하고, 맡은 줄에만 금액을 싣고, 그 응답을 장부에 남긴다. 판정은 실패를
       // 던지지 않고 `withheld`로 닫으므로 배정 장애가 공고 목록까지 503으로 만들지 않는다.
@@ -231,10 +247,22 @@ export class GetMyBidBoard {
       })
       : null;
     if (cellRows !== null) ledgerEntries.push(...cellRows.ledgerEntries);
+    // 모델 값도 금액이라 배정이 막힌 줄에는 싣지 않는다. 기초금액을 비운 공고로 넘기면 선정·성적만 남고 값은 null이 된다.
+    const modelsOf = (auction: OpenAuctionRecord): { valueModels?: readonly BusinessValueModelsRecord[] } => {
+      if (!wantsModels || valued === null) return {};
+      const granted = rowAccessOf(auction)?.kind === "granted";
+      const target = { ...auction, baseAmount: granted ? auction.baseAmount : null };
+      return {
+        valueModels: valued.businesses.flatMap((business) => {
+          const cell = valueModelsCellFor(decisionForBusiness(valued, business), target);
+          return cell === null ? [] : [{ registeredBusinessId: business.registeredBusinessId, cell }];
+        }),
+      };
+    };
     const rows = ungated.map((row, index) => {
       const { auction } = row;
       const businessCells = cellRows?.cells[index] ?? null;
-      if (!input.includeBusinessValues || valued === null) return { ...gated(row, access), businessCells };
+      if (!input.includeBusinessValues || valued === null) return { ...gated(row, access), businessCells, ...modelsOf(auction) };
       const values = valued.businesses.map((business) => ({
         registeredBusinessId: business.registeredBusinessId,
         value: businessValueFor({
@@ -242,7 +270,7 @@ export class GetMyBidBoard {
         }),
       }));
       ledgerEntries.push(...businessValueLedgerEntries(auction, row.rule, values.map((entry) => entry.value)));
-      return { ...gated(row, access), businessValues: values, businessCells };
+      return { ...gated(row, access), businessValues: values, businessCells, ...modelsOf(auction) };
     });
     const record: MyBidBoardRecord = {
       state: "confirmed",
