@@ -15,6 +15,7 @@ import { Icons } from '@/shared/ui/icons';
 import { headSearchMaxLength, useHeadSearch } from '../hooks/use-head-search';
 import { panelView } from '../utils/panel-view';
 import type { HeadSearchMenuGroup, SearchOption } from '../utils/search-options';
+import { SEARCH_PLACEHOLDER } from '../utils/panel-view';
 import { SearchPanelBody } from './search-panel-body';
 
 interface SearchSheetProps {
@@ -29,7 +30,13 @@ interface SearchSheetProps {
 const optionLabel = (option: SearchOption) => option.label;
 const sameOption = (left: SearchOption, right: SearchOption) => left.id === right.id;
 
-export function SearchSheet({ open, onOpenChange, menuGroups, onChoose, returnFocus }: SearchSheetProps) {
+export function SearchSheet({
+  open,
+  onOpenChange,
+  menuGroups,
+  onChoose,
+  returnFocus
+}: SearchSheetProps) {
   const id = useId();
   const [text, setText] = useState('');
   const search = useHeadSearch(text);
@@ -69,21 +76,22 @@ export function SearchSheet({ open, onOpenChange, menuGroups, onChoose, returnFo
           }}
         >
           <div className='flex items-center gap-2 border-b border-line px-3 py-2.5'>
-            <div className='flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control bg-panel px-3 ring-2 ring-ring ring-inset'>
+            <div className='flex h-11 min-w-0 flex-1 items-center gap-2 rounded-control bg-panel px-3 ring-2 ring-ring ring-inset'>
               <Icons.search aria-hidden className='size-4 shrink-0 text-ink-2' />
               <label htmlFor={`${id}-q`} className='sr-only'>
-                메뉴·학교·지역 찾기
+                {SEARCH_PLACEHOLDER}
               </label>
               <ComboboxInput
                 id={`${id}-q`}
                 autoFocus
-                placeholder='메뉴·학교·지역 찾기'
+                placeholder={SEARCH_PLACEHOLDER}
                 maxLength={headSearchMaxLength}
                 autoComplete='off'
-                className='h-full min-w-0 rounded-none border-0 bg-transparent px-0 text-body text-ink-1 placeholder:text-ink-3 focus-visible:ring-0'
+                spellCheck={false}
+                className='h-full min-w-0 rounded-none border-0 bg-transparent px-0 text-label text-ink-1 placeholder:text-ink-3 focus-visible:ring-0'
               />
             </div>
-            <DialogClose className='pressable h-10 shrink-0 rounded-control px-2 text-body font-semibold text-ink-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'>
+            <DialogClose className='pressable h-11 shrink-0 rounded-control px-2 text-label font-semibold text-ink-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'>
               닫기
             </DialogClose>
           </div>

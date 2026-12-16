@@ -24,5 +24,6 @@ export function useHeadSearch(text: string): HeadSearchState {
   if (!term.safeParse(typed).success) return { kind: 'short' };
   if (query.isError) return { kind: 'failed' };
   if (query.data === undefined) return { kind: 'searching' };
-  return { kind: 'found', response: query.data };
+  // 앞 검색어의 결과가 남아 있는 동안(`keepPreviousData`)은 그 줄을 보이되 고를 수 없게 한다 — 새 글로 Enter를 누르면 앞 결과로 가지 않는다.
+  return { kind: 'found', response: query.data, stale: query.isPlaceholderData || asked !== typed };
 }

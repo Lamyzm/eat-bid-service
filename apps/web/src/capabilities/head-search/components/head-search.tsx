@@ -8,21 +8,19 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { Combobox, ComboboxContent, ComboboxInput } from '@/shared/ui/combobox';
+import { atLeastQuery } from '@/shared/lib/breakpoints';
 import { Icons } from '@/shared/ui/icons';
 
 import { headSearchMaxLength, useHeadSearch } from '../hooks/use-head-search';
 import { useSearchShortcut } from '../hooks/use-search-shortcut';
-import { panelView } from '../utils/panel-view';
+import { panelView, SEARCH_PLACEHOLDER } from '../utils/panel-view';
 import type { HeadSearchMenuGroup, SearchOption } from '../utils/search-options';
 import { SearchKeys } from './search-keys';
 import { SearchPanelBody } from './search-panel-body';
 import { SearchSheet } from './search-sheet';
-
-/** 칸의 이름이자 빈 칸 안내 글이다. 업체 찾기는 이름 내리기 처리가 들어간 뒤 더한다(#1005). */
-export const SEARCH_PLACEHOLDER = '메뉴·학교·지역 찾기';
 
 const optionLabel = (option: SearchOption) => option.label;
 const sameOption = (left: SearchOption, right: SearchOption) => left.id === right.id;
@@ -44,6 +42,16 @@ export function HeadSearch({
   const [sheetOpen, setSheetOpen] = useState(false);
   const search = useHeadSearch(text);
   const view = panelView(text, menuGroups, search);
+
+  // 판을 연 채 창을 1024 위로 넓히면 판은 CSS로 숨는데 대화상자는 남아 화면을 막는다. 그 폭에서는 닫는다.
+  useEffect(() => {
+    const wide = window.matchMedia(atLeastQuery('lg'));
+    const close = () => {
+      if (wide.matches) setSheetOpen(false);
+    };
+    wide.addEventListener('change', close);
+    return () => wide.removeEventListener('change', close);
+  }, []);
 
   useSearchShortcut(() => {
     const field = input.current;
@@ -103,23 +111,31 @@ export function HeadSearch({
             placeholder={SEARCH_PLACEHOLDER}
             maxLength={headSearchMaxLength}
             autoComplete='off'
+            spellCheck={false}
             aria-keyshortcuts='Control+K Meta+K'
             onFocus={() => setOpen(true)}
             onKeyDown={(event) => {
-              if (event.key !== 'Escape' || open) return;
+              // 한글을 조합하는 중의 Esc는 조합을 끝낼 뿐 칸을 떠나지 않는다.
+              if (
+                event.key !== 'Escape' ||
+                open ||
+                event.nativeEvent.isComposing ||
+                event.defaultPrevented
+              )
+                return;
               const target = returnTo.current;
               returnTo.current = null;
               if (target !== null && target.isConnected) target.focus();
               else input.current?.blur();
             }}
-            className='h-full min-w-0 rounded-none border-0 bg-transparent px-0 text-body text-ink-1 placeholder:text-ink-3 focus-visible:ring-0'
+            className='h-full min-w-0 rounded-none border-0 bg-transparent px-0 text-label text-ink-1 placeholder:text-ink-3 focus-visible:ring-0'
           />
         </div>
         {/* 판은 칸 바로 아래, 칸 오른쪽 끝에 맞춰 연다(폭 560). 높이는 화면 남은 높이까지이고 그 안에서 줄이 넘친다. */}
         <ComboboxContent
           anchor={box}
           align='end'
-          sideOffset={6}
+          sideOffset={4}
           className='flex w-140 flex-col overflow-hidden rounded-panel bg-panel p-0 text-ink-2 shadow-float ring-0'
         >
           <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain'>

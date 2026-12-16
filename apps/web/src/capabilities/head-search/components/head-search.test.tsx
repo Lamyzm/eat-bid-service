@@ -17,7 +17,14 @@ mock.module('@/api/search', () => ({
     head: (q: string) => ({
       queryKey: ['search', 'head', q],
       queryFn: async () => ({
-        areas: [{ codeValueId: '7651', code: '15653', scheme: 'eat:eligibility-area', label: '경남/김해시' }],
+        areas: [
+          {
+            codeValueId: '7651',
+            code: '15653',
+            scheme: 'eat:eligibility-area',
+            label: '경남/김해시'
+          }
+        ],
         organizations: [{ organizationId: '41', name: '김해삼계초등학교', area: null }],
         auctions: [],
         meta: { asOf: '2026-12-16T09:00:00Z' }
@@ -70,7 +77,10 @@ describe('머리 찾기 칸(#938)', () => {
     await user.click(screen.getByRole('combobox'));
     await user.keyboard('김해');
     await waitFor(() =>
-      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['경남 김해시참가제한지역', '김해삼계초등학교'])
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        '경남 김해시참가제한지역',
+        '김해삼계초등학교'
+      ])
     );
     // 결과가 늦게 붙으면 아직 아무 줄도 골라져 있지 않다. 지역 → 학교로 두 번 내린다.
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');

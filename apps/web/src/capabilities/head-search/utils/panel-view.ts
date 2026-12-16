@@ -18,7 +18,7 @@ export type HeadSearchState =
   | { readonly kind: 'short' }
   | { readonly kind: 'searching' }
   | { readonly kind: 'failed' }
-  | { readonly kind: 'found'; readonly response: HeadSearchV1Response };
+  | { readonly kind: 'found'; readonly response: HeadSearchV1Response; readonly stale: boolean };
 
 export interface PanelView {
   /** 묶음 위 안내 한 줄이다. */
@@ -30,14 +30,16 @@ export interface PanelView {
   readonly status: string | null;
 }
 
-export const EMPTY_HINT =
-  '가고 싶은 곳을 고르세요. 학교·지역 이름이나 공고번호를 넣으면 바로 찾아요.';
-export const ONE_CHAR_HINT = '두 글자부터 학교·지역·공고번호도 찾아요.';
+/** 칸의 이름이자 빈 칸 안내 글이다. 업체 찾기는 이름 내리기 처리가 들어간 뒤 더한다(#1005). */
+export const SEARCH_PLACEHOLDER = '메뉴·학교·지역 찾기';
+
+export const EMPTY_HINT = '학교·지역 이름이나 공고번호를 넣으면 바로 찾아요.';
+export const ONE_CHAR_HINT = '두 글자부터 학교·지역·공고번호를 찾아요.';
 export const SEARCHING_STATUS = '찾는 중이에요.';
-export const FAILED_STATUS = customerStateCopy('cell.read-failed', { subject: '찾기 결과' }).title;
+export const FAILED_STATUS = customerStateCopy('cell.read-failed', { subject: '검색 결과' }).title;
 
 export function noMatchStatus(text: string): string {
-  return `‘${text.trim()}’에 맞는 곳이 없어요.`;
+  return `‘${text.trim()}’ 검색 결과가 없어요.`;
 }
 
 export function panelView(
@@ -63,7 +65,14 @@ export function panelView(
     return { hint: null, groups: menuGroups, layout: 'list', status: SEARCHING_STATUS };
   if (search.kind === 'failed')
     return { hint: null, groups: menuGroups, layout: 'list', status: FAILED_STATUS };
-  const groups = [...menuGroups, ...resultGroups(search.response)];
+  // 앞 검색어의 결과는 자리를 지키되 고를 수 없게 흐린다. 판 높이가 글자마다 흔들리지 않고, Enter가 앞 결과로 데려가지 않는다.
+  const results = resultGroups(search.response).map((group) =>
+    search.stale
+      ? { ...group, items: group.items.map((item) => ({ ...item, disabled: true })) }
+      : group
+  );
+  const groups = [...menuGroups, ...results];
+  if (search.stale) return { hint: null, groups, layout: 'list', status: SEARCHING_STATUS };
   return {
     hint: null,
     groups,

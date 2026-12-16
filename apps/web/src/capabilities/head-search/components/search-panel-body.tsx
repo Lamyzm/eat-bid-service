@@ -40,7 +40,7 @@ export function SearchPanelBody({ view, text, touch }: SearchPanelBodyProps) {
   return (
     <>
       {view.hint === null ? null : (
-        <p className='px-4 pt-3 pb-1 text-label text-ink-3'>{view.hint}</p>
+        <p className='px-4 pt-3 pb-1 text-table text-ink-3'>{view.hint}</p>
       )}
       <ComboboxList
         className={cn(
@@ -59,24 +59,34 @@ export function SearchPanelBody({ view, text, touch }: SearchPanelBodyProps) {
             items={[...group.items]}
             className={cn(!grid && 'border-t border-line pt-1 first:border-t-0 first:pt-0')}
           >
-            <ComboboxGroupLabel className='px-3 pt-2 pb-1 text-label font-semibold text-ink-1'>
+            <ComboboxGroupLabel className='flex gap-1.5 px-3 pt-2 pb-1 text-table font-semibold text-ink-1'>
               {group.value}
+              {group.note === undefined ? null : (
+                <span className='font-normal text-ink-3'>{group.note}</span>
+              )}
             </ComboboxGroupLabel>
             <ComboboxCollection>
               {(option: SearchOption) => (
                 <ComboboxItem
                   key={option.id}
                   value={option}
+                  disabled={option.disabled === true}
                   className={cn(
-                    'gap-2 rounded-control px-3 pr-3 text-body font-medium text-ink-2 data-highlighted:bg-press data-highlighted:text-ink-1',
+                    'gap-2 rounded-row px-3 pr-3 text-label font-medium text-ink-2 data-highlighted:bg-press data-highlighted:text-ink-1',
                     touch ? 'h-11' : 'h-9'
                   )}
                 >
-                  <span className='min-w-0 truncate font-semibold text-ink-1'>
+                  {/* 빈 칸의 메뉴 묶음은 시안대로 보통 굵기·옅은 글자이고, 친 글로 찾은 줄만 진하게 세운다. */}
+                  <span
+                    className={cn(
+                      'min-w-0 truncate',
+                      grid ? 'font-medium text-ink-2' : 'font-semibold text-ink-1'
+                    )}
+                  >
                     <OptionLabel label={option.label} text={text} />
                   </span>
                   {option.sub === null ? null : (
-                    <span className='ms-auto shrink-0 truncate text-label font-normal text-ink-3'>
+                    <span className='ms-auto shrink-0 truncate text-table font-normal text-ink-3'>
                       {option.sub}
                     </span>
                   )}
@@ -90,7 +100,7 @@ export function SearchPanelBody({ view, text, touch }: SearchPanelBodyProps) {
       <p
         role='status'
         className={cn(
-          'px-4 text-label text-ink-3',
+          'px-4 text-table text-ink-3',
           view.status === null ? 'h-0 overflow-hidden' : 'py-3'
         )}
       >

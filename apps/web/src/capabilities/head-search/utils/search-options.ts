@@ -27,6 +27,8 @@ export interface SearchOption {
   readonly label: string;
   readonly sub: string | null;
   readonly href: SearchHref;
+  /** 앞 검색어의 결과라 고를 수 없는 줄이다. 새 결과가 오기 전에 Enter가 다른 곳으로 데려가지 않게 한다. */
+  readonly disabled?: boolean;
 }
 
 /** 줄이 갈 주소다. 메뉴는 화면 주소, 찾기 결과는 routing builder가 만든 값 붙은 주소다. */
@@ -36,7 +38,12 @@ export type SearchHref = Route | AnalysisRoute | SchoolRoute | AuctionRoute;
 export interface SearchGroup {
   readonly value: string;
   readonly items: readonly SearchOption[];
+  /** 묶음 이름 옆 작은 글(`5곳까지`)이다. */
+  readonly note?: string;
 }
+
+/** 위 머리 메뉴 묶음의 이름이다(`nav-config`의 `navGroups` 첫 묶음). 맞는 메뉴 줄 오른쪽에 `위 메뉴`로 적는다. */
+const TOP_MENU_GROUP = '메뉴';
 
 /** 두 글자 넘게 친 판에서 맞는 메뉴는 세 줄까지만 위에 둔다 — 찾기 결과가 첫 화면에서 밀려나지 않게 한다(#997 안 2). */
 export const TYPED_MENU_LIMIT = 3;
@@ -91,7 +98,7 @@ export function matchMenus(
     .filter((entry) => searchKey(entry.option.label).includes(key))
     .map((entry) => ({
       ...entry.option,
-      sub: entry.group === entry.option.label ? null : entry.group
+      sub: entry.group === TOP_MENU_GROUP ? '위 메뉴' : entry.group
     }))
     .slice(0, limit);
   return items.length === 0 ? null : { value: '메뉴', items };
@@ -134,6 +141,7 @@ export function resultGroups(response: HeadSearchV1Response): SearchGroup[] {
     },
     {
       value: '학교',
+      note: '5곳까지',
       items: response.organizations.map((organization) => ({
         id: `school:${organization.organizationId}`,
         label: organization.name,
