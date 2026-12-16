@@ -27,7 +27,6 @@ import { MonthTable } from '../_trend/components/month-table';
 import { MonthTrend } from '../_trend/components/month-trend';
 import type { BusinessBoard, ReviewBoard, ReviewView } from '../load-review-page';
 import { ReviewFrame } from './review-frame';
-import { ReviewHelp } from './review-help';
 
 const linkClass = 'text-body font-bold text-brand-strong hover:underline';
 
@@ -129,7 +128,6 @@ export function ReviewScreen({
         }
       >
         <ReviewFocusView view={view} />
-        <ReviewHelp />
       </ReviewFrame>
     );
   if (view.kind === 'ready')
@@ -145,7 +143,6 @@ export function ReviewScreen({
       >
         <PresentationOff />
         <ReviewFocusView view={view} />
-        <ReviewHelp />
       </ReviewFrame>
     );
   if (view.kind === 'no-business')

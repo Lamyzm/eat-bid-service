@@ -29,11 +29,12 @@ function PopoverTrigger({
 }: PopoverPrimitive.Trigger.Props & {
   /**
    * `bare`는 껍데기를 `render`로 받은 단추(부품판 조건 칩 `<Button variant="chip"/>`, 사업장 고르기 칸)에 맡긴다. 껍데기 클래스를
-   * 겹치면 칩 높이 28 위에 옛 32 테두리가 남는다. 여닫이라는 `⌄`는 두 꼴 모두 둔다.
+   * 겹치면 칩 높이 28 위에 옛 32 테두리가 남는다. 여닫이라는 `⌄`는 두 꼴 모두 둔다. `plain`은 안에 든 것이 그대로 단추 그림인
+   * 자리(말 옆 `?`)라 껍데기도 `⌄`도 붙이지 않는다.
    */
-  readonly appearance?: 'pill' | 'bare';
+  readonly appearance?: 'pill' | 'bare' | 'plain';
 }) {
-  const bare = appearance === 'bare';
+  const bare = appearance !== 'pill';
   return (
     <PopoverPrimitive.Trigger
       data-slot='popover-trigger'
@@ -45,10 +46,12 @@ function PopoverTrigger({
       {...props}
     >
       {children}
-      <IconChevronDown
-        aria-hidden
-        className={bare ? 'pointer-events-none size-3.5 shrink-0' : controlPillIconClass}
-      />
+      {appearance === 'plain' ? null : (
+        <IconChevronDown
+          aria-hidden
+          className={bare ? 'pointer-events-none size-3.5 shrink-0' : controlPillIconClass}
+        />
+      )}
     </PopoverPrimitive.Trigger>
   );
 }

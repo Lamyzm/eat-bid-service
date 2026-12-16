@@ -8,6 +8,7 @@ import { VerdictMark } from '@/entities/auction-ledger/components/verdict-mark';
 import { formatCount } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
 
+import { TermHelp } from '@/app/(workspace)/review/_components/term-help';
 import type { Ratio } from '@/app/(workspace)/review/_utils/report-numbers';
 import { NO_VALUE_WORD } from '@/app/(workspace)/review/_utils/report-period';
 import type { BusinessReport, SeriesLine } from '../utils/present-report';
@@ -23,6 +24,7 @@ function compareHead(report: BusinessReport): string {
 
 function SeriesRow({
   label,
+  help,
   note,
   line,
   max,
@@ -31,6 +33,8 @@ function SeriesRow({
   noValue
 }: {
   readonly label: string;
+  /** 줄 이름 옆 뜻 풀이 단추다. */
+  readonly help?: ReactNode;
   /** 줄 이름 곁에 붙는 라벨이다. 운영자 판이 eatbid 값 줄에 값 종류를 붙인다(#403). */
   readonly note?: ReactNode;
   readonly line: SeriesLine;
@@ -43,13 +47,21 @@ function SeriesRow({
     <tr data-slot={`report-${tone}`} className={cn('h-12', tone === 'ours' && 'bg-brand-weak/50')}>
       <th
         scope='row'
+        aria-label={label}
         className={cn(
           'pl-4 text-start text-body font-bold',
           tone === 'ours' ? 'text-brand-strong' : 'text-ink-1'
         )}
       >
         <span className='flex flex-wrap items-center gap-x-2 gap-y-1'>
-          {label}
+          {help === undefined ? (
+            label
+          ) : (
+            <span className='inline-flex items-center gap-x-0.5'>
+              {label}
+              {help}
+            </span>
+          )}
           {note}
         </span>
       </th>
@@ -94,17 +106,28 @@ function SeriesRow({
   );
 }
 
-function RatioFact({ label, ratio }: { readonly label: string; readonly ratio: Ratio }) {
+function RatioFact({
+  label,
+  help,
+  ratio
+}: {
+  readonly label: string;
+  readonly help?: ReactNode;
+  readonly ratio: Ratio;
+}) {
   return (
-    <p className='flex items-baseline gap-2'>
-      <span className='text-label text-ink-2'>{label}</span>
+    <div className='flex items-baseline gap-2'>
+      <span className='inline-flex items-center gap-x-0.5 text-label text-ink-2'>
+        {label}
+        {help}
+      </span>
       <b className='text-body font-bold tabular-nums'>{ratio.percentText ?? '–'}</b>
       {ratio.percentText === null ? null : (
         <span className='text-label text-ink-2 tabular-nums'>
           {formatCount(ratio.total)} 중 {formatCount(ratio.part)}
         </span>
       )}
-    </p>
+    </div>
   );
 }
 
@@ -180,8 +203,11 @@ export function BusinessReportTable({
               {compareHead(report)}
             </th>
             <td aria-hidden />
-            <th scope='col' className='text-end font-semibold'>
-              낙찰
+            <th scope='col' aria-label='낙찰' className='text-end font-semibold'>
+              <span className='inline-flex items-center gap-x-0.5'>
+                <TermHelp term='낙찰'>낙찰 수는 eatbid 값이 있고 낙찰로 끝난 공고에서 세요.</TermHelp>
+                낙찰
+              </span>
             </th>
             <th scope='col' className='text-end font-semibold'>
               낙찰 금액
@@ -194,6 +220,11 @@ export function BusinessReportTable({
         <tbody className='divide-y divide-line'>
           <SeriesRow
             label='eatbid 값'
+            help={
+              <TermHelp term='eatbid 값'>
+                그달이 시작되기 전에 계산해 둔 값이에요. 결과를 보고 고치지 않아요.
+              </TermHelp>
+            }
             note={oursNote}
             line={report.ours}
             max={max}
@@ -229,7 +260,15 @@ export function BusinessReportTable({
             {formatCount(report.floor.below)}
           </b>
         </p>
-        <RatioFact label='낙찰 비율' ratio={report.floor.won} />
+        <RatioFact
+          label='낙찰 비율'
+          help={
+            <TermHelp term='낙찰 비율'>
+              하한 위 비율과 낙찰 비율에는 유찰과 결과 모름 공고를 넣지 않아요.
+            </TermHelp>
+          }
+          ratio={report.floor.won}
+        />
         {excluded === null ? null : (
           <p className='ml-auto text-label text-ink-2 tabular-nums'>{excluded}</p>
         )}
