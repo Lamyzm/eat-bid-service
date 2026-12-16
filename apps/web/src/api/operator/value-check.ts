@@ -31,8 +31,8 @@ export async function getValueCheckScoreWith(
   return await request({
     operation: operations.getValueCheckScore,
     path: { valueCheckTargetId: input.valueCheckTargetId },
-    // 모델별 줄은 화면이 옮겨 간 뒤에 요청한다(#1041). query schema가 생겨 빈 query를 함께 넘긴다.
-    query: {},
+    // 모델별 줄과 이번 달 선정을 함께 받는다(#1041). 옛 server는 이 query를 읽지 않아 models 없이 답한다.
+    query: { include: 'models' },
     signal: input.signal
   });
 }

@@ -1,6 +1,6 @@
 /**
- * @module 책임: 운영자가 둘러보는 업체의 다시 계산한 성적 칸(#444)을 확인 대상 상태와 재생 성적 응답에서 그 칸의 갈래 하나로 고른다. 성적
- * 판의 숫자 꼴은 `present-check-card.ts`가 만든다.
+ * @module 책임: 운영자가 둘러보는 업체의 다시 계산한 성적 칸(#444, #1041)을 확인 대상 상태와 재생 성적 응답에서 그 칸의 갈래 하나로 고른다.
+ * 성적 판의 숫자 꼴은 `present-check-card.ts`가 만든다.
  */
 import {
   operatorValueCheckV1Operations,
@@ -10,7 +10,7 @@ import {
 
 import { kstText, presentCheckCard, type CheckCard } from './present-check-card';
 
-export type { CheckCard, CheckMonthRow, CheckSide } from './present-check-card';
+export type { CheckCard, CheckCell, CheckModelLine, CheckMonthRow } from './present-check-card';
 
 /** 넣기 명령의 까닭 칸에 적는 글이다. 운영자가 어디서 넣었는지 기록에 남긴다. */
 export const CHECK_REASON = '업체 성적 화면에서 계산';
@@ -27,7 +27,7 @@ export type FirmCheck =
   | { readonly kind: 'score-unavailable' }
   /**
    * 계산은 끝났는데 견줄 숫자가 없다. `not-published`는 활성 성적에 아직 그 업체 줄이 없고, `no-auctions`는 지난 12달 넣은 공고가
-   * 없으며, `no-value`는 공고는 있는데 어느 달도 eatbid 값을 내지 못했다. 까닭마다 할 일이 달라 한 문장으로 뭉치지 않는다.
+   * 없으며, `no-value`는 공고는 있는데 어느 모델도 값을 내지 못했다. 까닭마다 할 일이 달라 한 문장으로 뭉치지 않는다.
    */
   | {
       readonly kind: 'empty';
@@ -88,9 +88,12 @@ export async function loadFirmCheck(input: FirmCheckInput): Promise<FirmCheck> {
       if (read === null) return { kind: 'score-unavailable' };
       if (read.score.kind === 'none')
         return { kind: 'empty', reason: 'not-published', targetId, businessNumber: number };
-      const card = presentCheckCard(read.score);
+      // 모델별 줄은 include로 요청했다. 없으면 옛 server가 답한 것이라 판을 짓지 못한다 — 한 줄로 접은 옛 숫자를 모델 판처럼 그리지 않는다.
+      const { models } = read.score;
+      if (models === undefined) return { kind: 'score-unavailable' };
+      const card = presentCheckCard(read.score, models);
       if (card !== null) return { kind: 'scored', targetId, businessNumber: number, card };
-      const placed = read.score.months.some((month) => month.auctionCount > 0);
+      const placed = models.months.some((month) => month.auctionCount > 0);
       return {
         kind: 'empty',
         reason: placed ? 'no-value' : 'no-auctions',

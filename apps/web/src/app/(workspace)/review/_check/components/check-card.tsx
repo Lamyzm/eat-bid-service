@@ -1,102 +1,87 @@
 /**
- * @module 책임: 다시 계산한 성적이 있을 때 그 판 — 결론 표지와 한 문장, 두 줄(eatbid 값·내 값)의 낙찰·금액·평균·낙찰 없는 달, 달별 낙찰과
- * 합계, 운영자 사실 줄 — 을 그린다(#444). 업체에 보여 줄 때는 운영자 사실 줄만 빠진다. 달별 표의 합계 줄은 두 줄과 같은 달만 센다 —
- * eatbid 값을 내지 못한 달은 흐리게 두고 합계에 넣지 않아 상대 앞에서 두 숫자가 어긋나지 않게 한다.
+ * @module 책임: 다시 계산한 성적이 있을 때 그 판의 위쪽 — 결론 표지와 한 문장, 실제 낙찰과 모델마다 그 값으로 다시 계산한 낙찰 한 줄, 이번 달
+ * 선정 근거 — 과 아래 달별 표, 운영자 사실 줄을 그린다(#444, #1041). 업체에 보여 줄 때는 운영자 사실 줄만 빠진다.
  */
 import { VerdictMark } from '@/entities/auction-ledger/components/verdict-mark';
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 
 import { hiddenWhilePresenting } from '@/app/(workspace)/review/_firm/utils/presenting';
-import type { CheckCard, CheckSide } from '../utils/present-check';
+import type { CheckCard, CheckModelLine, CheckTally } from '../utils/present-check-card';
+import { CheckMonths } from './check-months';
 
-function SideRow({
-  label,
-  side,
-  max,
-  months,
-  tone
+function Line({
+  name,
+  kind,
+  desc,
+  selected,
+  selectionMonth,
+  tally,
+  cover,
+  max
 }: {
-  readonly label: string;
-  readonly side: CheckSide;
+  readonly name: string;
+  readonly kind: string | null;
+  readonly desc: string | null;
+  readonly selected: boolean;
+  readonly selectionMonth: string;
+  readonly tally: CheckTally;
+  readonly cover: string;
   readonly max: number;
-  readonly months: number;
-  readonly tone: 'ours' | 'mine';
 }) {
   return (
-    <tr data-slot={`check-${tone}`} className={cn('h-14', tone === 'ours' && 'bg-brand-weak/50')}>
-      <th
-        scope='row'
-        className={cn(
-          'pl-4 text-start text-body font-bold',
-          tone === 'ours' ? 'text-brand-strong' : 'text-ink-1'
-        )}
-      >
-        {label}
-        <span className='block text-label font-normal text-ink-2 tabular-nums'>
-          평균 {side.averageText}건
+    <tr
+      data-slot='check-line'
+      data-selected={selected}
+      className={cn('h-16', selected && 'bg-brand-weak/50')}
+    >
+      <th scope='row' className='py-3 ps-4 text-start font-normal'>
+        <span className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+          <b className={cn('text-body font-bold', selected ? 'text-brand-strong' : 'text-ink-1')}>
+            {name}
+          </b>
+          {kind === null ? null : <span className='text-label text-ink-2'>{kind}</span>}
+          {selected ? (
+            <span className='rounded-chip bg-card px-2 py-0.5 text-label font-bold text-brand-strong'>
+              {selectionMonth} 선정
+            </span>
+          ) : null}
         </span>
+        {desc === null ? null : <span className='block text-label text-ink-2'>{desc}</span>}
       </th>
-      <td aria-hidden className='px-6'>
-        <span className='block h-3 overflow-hidden rounded-full bg-press'>
+      <td aria-hidden className='hidden px-6 sm:table-cell'>
+        <span className='block h-2.5 overflow-hidden rounded-full bg-press'>
           <span
-            className={cn('block h-full rounded-full', tone === 'ours' ? 'bg-brand' : 'bg-ink-3')}
-            style={{ width: `${(side.wins / max) * 100}%` }}
+            className={cn('block h-full rounded-full', selected ? 'bg-brand' : 'bg-ink-3')}
+            style={{ width: `${(tally.wins / max) * 100}%` }}
           />
         </span>
       </td>
       <td
         className={cn(
-          'text-end text-title font-extrabold tabular-nums',
-          tone === 'ours' ? 'text-brand-strong' : 'text-ink-1'
+          'px-3 text-end text-title font-extrabold tabular-nums',
+          selected ? 'text-brand-strong' : 'text-ink-1'
         )}
       >
-        {formatCount(side.wins)}
+        {formatCount(tally.wins)}
       </td>
-      <td className='text-end text-body font-bold tabular-nums'>{side.amountText}</td>
-      <td className='pr-4 text-end text-label text-ink-2 tabular-nums'>
-        {months}달 중 <b className='font-bold text-ink-1'>{side.emptyMonths}달</b>
+      <td className='pe-4 text-end tabular-nums'>
+        <b className='block text-body font-bold'>{tally.amountText}</b>
+        <span className='block text-label text-ink-2'>{cover}</span>
       </td>
     </tr>
   );
 }
 
-function WinCell({
-  cell,
-  tone,
-  counted
-}: {
-  readonly cell: { readonly wins: number; readonly amountText: string } | null;
-  readonly tone: 'ours' | 'mine';
-  /** 두 줄과 합계에 센 달이다. 세지 않은 달은 흐리게 둔다. */
-  readonly counted: boolean;
-}) {
-  if (cell === null)
-    return (
-      <td className='px-3 text-end text-ink-3'>
-        –<span className='sr-only'>합계에 넣지 않은 달</span>
-      </td>
-    );
-  return (
-    <td
-      className={cn(
-        'px-3 text-end tabular-nums',
-        !counted || cell.wins === 0 ? 'text-ink-3' : tone === 'ours' && 'text-brand-strong'
-      )}
-    >
-      <b>{formatCount(cell.wins)}</b>
-      {cell.wins === 0 ? null : (
-        <span className={cn('ms-2.5', counted ? 'text-ink-2' : 'text-ink-3')}>
-          {cell.amountText}
-        </span>
-      )}
-    </td>
-  );
+function coverText(line: CheckModelLine, placedMonths: number): string {
+  if (line.partial === null) return `입찰한 ${placedMonths}개월 전부`;
+  const same = line.partial.sameActual;
+  return `${placedMonths}개월 중 ${line.partial.countedMonths}개월 기준 · 같은 달 실제 낙찰 ${formatCount(same.wins)}`;
 }
 
 export function CheckCardView({ card }: { readonly card: CheckCard }) {
-  const max = Math.max(card.ours.wins, card.mine.wins, 1);
-  const { facts } = card;
+  const max = Math.max(card.actual.wins, ...card.models.map((line) => line.wins), 1);
+  const { facts, selection } = card;
   return (
     <>
       <div className='grid gap-2'>
@@ -107,95 +92,79 @@ export function CheckCardView({ card }: { readonly card: CheckCard }) {
           <p className='text-title font-extrabold text-balance'>{card.headline}</p>
         )}
       </div>
-      <table className='w-full table-fixed border-collapse'>
-        <caption className='sr-only'>{card.periodText} 다시 넣어 본 낙찰</caption>
-        <colgroup>
-          <col className='w-72' />
-          <col />
-          <col className='w-28' />
-          <col className='w-36' />
-          <col className='w-36' />
-        </colgroup>
-        <thead>
-          <tr className='h-10 border-b border-line text-label font-semibold text-ink-2'>
-            <th scope='col' className='pl-4 text-start font-semibold tabular-nums'>
-              낙찰 · {formatCount(card.auctions)} 중
-            </th>
-            <td aria-hidden />
-            <th scope='col' className='text-end font-semibold'>
-              낙찰
-            </th>
-            <th scope='col' className='text-end font-semibold'>
-              낙찰 금액
-            </th>
-            <th scope='col' className='pr-4 text-end font-semibold'>
-              낙찰 없는 달
-            </th>
-          </tr>
-        </thead>
-        <tbody className='divide-y divide-line'>
-          <SideRow
-            label='eatbid 값'
-            side={card.ours}
-            max={max}
-            months={card.countedMonths}
-            tone='ours'
-          />
-          <SideRow
-            label='내 값'
-            side={card.mine}
-            max={max}
-            months={card.countedMonths}
-            tone='mine'
-          />
-        </tbody>
-      </table>
-      <div className='grid gap-2'>
-        <h3 className='text-body font-bold'>달별 낙찰</h3>
-        <table className='w-full border-collapse text-body'>
-          <thead>
-            <tr className='h-10 border-b border-line text-label font-semibold text-ink-2'>
-              <th scope='col' className='px-3 text-start font-semibold'>
-                달
-              </th>
-              <th scope='col' className='px-3 text-end font-semibold'>
-                eatbid 값
-              </th>
-              <th scope='col' className='px-3 text-end font-semibold'>
-                내 값
-              </th>
-            </tr>
-          </thead>
-          <tbody className='divide-y divide-line'>
-            {card.months.map((row) => (
-              <tr key={row.month} data-counted={row.ours !== null} className='h-11'>
-                <th
-                  scope='row'
-                  className={cn('px-3 text-start font-semibold', row.ours === null && 'text-ink-3')}
-                >
-                  {row.label}
+      <div className='grid gap-3'>
+        <h3 className='text-body font-bold tabular-nums'>
+          이 업체가 입찰한 공고 {formatCount(card.auctions)}으로 다시 계산했어요
+        </h3>
+        <div className='overflow-hidden rounded-panel ring-1 ring-line'>
+          <table className='w-full border-collapse sm:table-fixed'>
+            <caption className='sr-only'>
+              {card.periodText} 실제 낙찰과 모델마다 다시 계산한 낙찰
+            </caption>
+            <colgroup>
+              <col className='sm:w-5/12' />
+              <col className='hidden sm:table-column' />
+              <col className='sm:w-24' />
+              <col className='sm:w-80' />
+            </colgroup>
+            {/* 머리글은 표 흐름 안에 두고 글자만 가린다. thead째 sr-only로 빼면 scope 연결이 끊긴다. */}
+            <thead>
+              <tr className='h-0'>
+                <th scope='col' className='p-0'>
+                  <span className='sr-only'>값</span>
                 </th>
-                <WinCell cell={row.ours} tone='ours' counted={row.ours !== null} />
-                <WinCell cell={row.mine} tone='mine' counted={row.ours !== null} />
+                <th scope='col' className='hidden p-0 sm:table-cell'>
+                  <span className='sr-only'>견줌 막대</span>
+                </th>
+                <th scope='col' className='p-0'>
+                  <span className='sr-only'>낙찰</span>
+                </th>
+                <th scope='col' className='p-0'>
+                  <span className='sr-only'>낙찰 금액</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr data-slot='check-total' className='h-11 border-t-2 border-ink-1 font-extrabold'>
-              <th scope='row' className='px-3 text-start'>
-                합계
-              </th>
-              <WinCell cell={card.ours} tone='ours' counted />
-              <WinCell cell={card.mine} tone='mine' counted />
-            </tr>
-          </tfoot>
-        </table>
-        {card.months.some((row) => row.ours === null) ? (
-          <p className='text-label text-ink-2'>
-            eatbid 값이 나오지 않은 달은 합계에 넣지 않았어요.
-          </p>
-        ) : null}
+            </thead>
+            <tbody className='divide-y divide-line'>
+              <Line
+                name='실제 낙찰'
+                kind={null}
+                desc='이 업체가 실제로 쓴 투찰가로 낙찰된 공고'
+                selected={false}
+                selectionMonth={selection.monthText}
+                tally={card.actual}
+                cover={`입찰한 ${card.placedMonths}개월`}
+                max={max}
+              />
+              {card.models.map((line) => (
+                <Line
+                  key={line.modelId}
+                  name={line.name}
+                  kind={line.kind}
+                  desc={line.desc}
+                  selected={line.selected}
+                  selectionMonth={selection.monthText}
+                  tally={line}
+                  cover={coverText(line, card.placedMonths)}
+                  max={max}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className='text-label text-pretty text-ink-2'>
+          각 모델 줄은 그 모델의 투찰가로 다시 계산한 낙찰이에요. 자료나 모형이 없는 달은 그 모델
+          합계에서 뺐어요.
+        </p>
+        <p data-slot='check-selection' className='text-label text-pretty text-ink-2'>
+          <b className='text-ink-1'>
+            {selection.monthText} 선정 모델은 {selection.name}예요.
+          </b>{' '}
+          {selection.fewRecords
+            ? `지난 6개월(${selection.windowText}) 기록이 적어 전국 성적이 가장 좋은 ${selection.name}로 정했어요.`
+            : `지난 6개월(${selection.windowText}) 다시 계산한 낙찰은 ${selection.windowWinsText}이에요.`}
+        </p>
       </div>
+      <CheckMonths card={card} />
       <p
         data-slot='check-facts'
         className={cn(
@@ -203,12 +172,6 @@ export function CheckCardView({ card }: { readonly card: CheckCard }) {
           hiddenWhilePresenting
         )}
       >
-        <span>
-          학습 값 <b className='text-ink-1 tabular-nums'>{facts.learnedMonths}달</b>
-        </span>
-        <span>
-          계산식 값 <b className='text-ink-1 tabular-nums'>{facts.formulaMonths}달</b>
-        </span>
         <span>
           영업 준비 <b className='text-ink-1'>{facts.salesText}</b>
           {facts.multiplierText === null ? null : (
@@ -220,6 +183,9 @@ export function CheckCardView({ card }: { readonly card: CheckCard }) {
         </span>
         <span>
           계산 버전 <b className='text-ink-1'>{facts.calculationVersion}</b>
+        </span>
+        <span>
+          이달 모델 선정 기준 <b className='text-ink-1'>{facts.ruleVersion}</b>
         </span>
       </p>
     </>
