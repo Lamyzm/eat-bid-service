@@ -63,7 +63,9 @@ function aboveOrBelow(pp: string): string {
 /** 범위 밖 건수 글이다. 넘은 공고가 없으면 null이라 글을 두지 않는다. */
 export function overflowNote(view: DistributionView): string | null {
   if (view.overflowCount === 0) return null;
-  return `하한선보다 ${unsigned(view.axis.maxPp)} 넘게 높은 공고 ${formatCount(view.overflowCount)}은 그래프에 담지 않았어요.`;
+  // 축 끝은 경계 숫자라 값 자리처럼 소수 셋으로 쓰지 않는다(`1.000%p` → `1%p`).
+  const edge = unsigned(view.axis.maxPp).replace(/\.0+%p$/, '%p');
+  return `하한선보다 ${edge} 넘게 높은 공고 ${formatCount(view.overflowCount)}은 그래프에 담지 않았어요.`;
 }
 
 /** 그림 아래 숨은 요약이다. 팁은 키보드로 닿지 않으므로 같은 사실을 여기서 문장으로 말한다. 범위 밖 건수는 그림 위 보이는 글이 이미 말해 넣지 않는다. */

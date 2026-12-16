@@ -11,6 +11,7 @@ import type {
   MyFilterCombinationsV1Response
 } from '@eatbid/contracts/api/v1/me';
 import type { CurrentSessionV1Response } from '@eatbid/contracts/api/v1/session';
+import type { AwardPointPeriod } from '@eatbid/contracts/api/v1/analysis';
 import { cache } from 'react';
 
 import { privateServerRequest } from '../_transport/private-server-request.server';
@@ -23,10 +24,11 @@ import {
   type BusinessAuctionLedgerRead
 } from './get-business-auction-ledger';
 import {
-  getBusinessAreaAnalysisWith,
-  type BusinessAreaAnalysisInput,
-  type BusinessAreaAnalysisRead
-} from './get-business-area-analysis';
+  getMyAreaRecordWith,
+  getMyAreasOverviewWith,
+  type MyAreaRecordRead,
+  type MyAreasOverviewRead
+} from './my-areas';
 import {
   getBusinessBidValueWith,
   type BusinessBidValueInput,
@@ -182,16 +184,22 @@ export async function getBusinessAuctionLedgerFromServer(
 
 export type { BusinessAuctionLedgerRead };
 
-/**
- * 심화 분석이다. 지역 하나의 공고 전부를 명단 업체마다 세므로 장부보다 무겁다(12달이면 수천 회차 × 명단). 같은 무거운 조회 예산을 쓴다.
- */
-export async function getBusinessAreaAnalysisFromServer(
-  input: Omit<BusinessAreaAnalysisInput, 'signal'>
-): Promise<BusinessAreaAnalysisRead> {
-  return await getBusinessAreaAnalysisWith(privateServerHeavyRequest, input);
+/** 심화 분석 내 지역 목록이다. 계정 사업장의 참가제한지역 합집합마다 미리 센 요약 한 줄이라 가볍다. */
+export async function getMyAreasOverviewFromServer(input: {
+  readonly period: AwardPointPeriod;
+}): Promise<MyAreasOverviewRead> {
+  return await getMyAreasOverviewWith(privateServerRequest, input);
 }
 
-export type { BusinessAreaAnalysisRead };
+/** 지역 하나의 내 사업장 성적이다. 넣은 공고마다 한 줄을 실어 와 분포 그림의 넣은 자리 점이 된다. */
+export async function getMyAreaRecordFromServer(input: {
+  readonly eligibilityAreaId: string;
+  readonly period: AwardPointPeriod;
+}): Promise<MyAreaRecordRead> {
+  return await getMyAreaRecordWith(privateServerRequest, input);
+}
+
+export type { MyAreaRecordRead, MyAreasOverviewRead };
 
 /**
  * 기관 하나의 지난 12달 장부다. 공고 상세가 사업장마다 결과 화면과 같은 줄을 읽는다(#314). 사업장 수만큼 줄이 곱해져 무거운 조회 예산을 쓴다.

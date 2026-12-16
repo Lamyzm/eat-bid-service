@@ -25,7 +25,9 @@ const baseConfig: NextConfig = {
   redirects: async () => [
     { source: '/seats', destination: '/admin/customers', permanent: true },
     // 옛 결과(`/today`)는 걷고 새 결과(`/results`)로 옮겼다(#925). 옛 즐겨찾기와 메뉴(N1이 바꾸기 전)를 살린다.
-    { source: '/today', destination: '/results', permanent: true }
+    { source: '/today', destination: '/results', permanent: true },
+    // 옛 하한선 자리는 심화 분석 내 지역 탭이 대체한다(#928, PDR-0032). 옛 주소의 query(region·month)는 새 화면이 읽지 않아 버린다.
+    { source: '/floor', destination: '/analysis', permanent: true }
   ],
   // ADR 0028: canonical route는 static shell + Suspense streaming이며 legacy dashboard와 /s/[token]만 instant=false로 제외한다.
   cacheComponents: true,

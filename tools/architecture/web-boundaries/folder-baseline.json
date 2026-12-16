@@ -43,39 +43,19 @@
     "apps/web/src/capabilities/account/account-slot-face.tsx",
     "apps/web/src/capabilities/account/use-account-session.test.tsx",
     "apps/web/src/capabilities/account/use-account-session.ts",
-    "apps/web/src/entities/bid-figure/bid-figure-line.tsx",
-    "apps/web/src/entities/bid-figure/bid-figure.test.ts",
-    "apps/web/src/entities/bid-figure/bid-figure.ts",
-    "apps/web/src/entities/floor-line/floor-entry-line.tsx",
-    "apps/web/src/entities/floor-line/floor-entry.test.ts",
-    "apps/web/src/entities/floor-line/floor-entry.ts",
-    "apps/web/src/entities/floor-line/floor-period.test.ts",
-    "apps/web/src/entities/floor-line/floor-period.ts",
-    "apps/web/src/entities/floor-line/floor-range.test.ts",
-    "apps/web/src/entities/floor-line/floor-range.ts",
-    "apps/web/src/entities/floor-line/floor-units.ts",
     "apps/web/src/entities/item/item-label.test.ts",
-    "apps/web/src/entities/item/item-label.ts",
-    "apps/web/src/entities/market-pick-record/market-pick-record.test.ts",
-    "apps/web/src/entities/market-pick-record/market-pick-record.ts",
-    "apps/web/src/entities/market-pick-record/record-bar-list.tsx"
+    "apps/web/src/entities/item/item-label.ts"
   ],
   "layer-direction": [
     "apps/web/src/capabilities/account/account-hub.tsx -> apps/web/src/shell/auth/auth-client.ts",
     "apps/web/src/capabilities/account/account-hub.tsx -> apps/web/src/shell/auth/return-path.ts",
     "apps/web/src/capabilities/account/account-shell.tsx -> apps/web/src/shell/layout/application-shell.tsx",
-    "apps/web/src/capabilities/account/use-account-session.ts -> apps/web/src/shell/auth/auth-client.ts",
-    "apps/web/src/entities/floor-line/floor-entry.ts -> apps/web/src/routing/floor.ts"
+    "apps/web/src/capabilities/account/use-account-session.ts -> apps/web/src/shell/auth/auth-client.ts"
   ],
-  "number-format-owner": [
-    "apps/web/src/entities/floor-line/floor-units.ts",
-    "apps/web/src/entities/market-pick-record/market-pick-record.ts"
-  ],
+  "number-format-owner": [],
   "route-private": [],
   "slice-cycle": [],
   "text-arbitrary-size": [
-    "apps/web/src/entities/bid-figure/bid-figure-line.tsx",
-    "apps/web/src/entities/floor-line/floor-entry-line.tsx",
     "apps/web/src/shared/ui/copy-value.tsx"
   ]
 }
