@@ -40,7 +40,7 @@ PR 검사의 셈 규칙, 기준을 넘는 operation을 다루는 절차를 적�
 떠서 더한다.
 
 - 순차 훑기는 표 전체 행(`reltuples`, 운영 값으로 주입됨), 색인·비트맵 훑기는 예상 결과 행.
-- Nested Loop 안쪽과 SubPlan은 바깥 예상 행만큼 되풀이, InitPlan은 한 번, Materialize·Hash 아래는 한 번.
+- Nested Loop 안쪽과 SubPlan은 바깥 예상 행만큼 되풀이, InitPlan과 hashed SubPlan은 한 번, Materialize·Hash 아래는 한 번.
 - Limit은 아래가 흘려보내는 동안 그 비율만큼, 정렬·집계를 만나면 끝까지. Merge Join은 한쪽이 끝나면 멈춘다고 본다.
 
 실제 행이 아니라 planner의 셈이다. **셈이 줄었다고 실제가 준 것은 아니다.** 2026-12-17 운영 실측에서 #1013은 셈과 실제가 함께
@@ -108,7 +108,7 @@ write 1 rps 아래, operator 0에 가깝다.
 |---|---|---|---|---|
 | listMyAuctionLedgerArrivals | list | 204만 → 3 | #1010(고침) | 보낸 build 존재 확인 EXISTS가 회차 요약 순차 훑기였다. PK 순서 스칼라 부분질의로 한 칸만 읽는다 |
 | findAnalysisConditionOptions | detail | 130만 | #1011 | 품목 건수를 build 키로 서버 안 재사용 또는 build 때 mart |
-| countMyFilterCombinations | list | 69만 | #1013 | 지역 코드 CTE를 열린 공고로 먼저 좁히기 |
+| countMyFilterCombinations | list | 69만 → 1,442 | #1013(고침) | 공고마다 자기 지역을 PK로 읽어 매칭 집합과 배열 겹침으로 본다(목록·칩·미리보기 공통 조각) |
 | getNationalAreas | list | 43만 → 4천 | #1012(고침) | 시도 도형 매핑 부분질의를 CTE로 한 번 모아 붙임 |
 | previewRegionCoverage | list | 39만 | #1014 | core 대신 열린 공고 스냅숏 지역 열로 세기 |
 
