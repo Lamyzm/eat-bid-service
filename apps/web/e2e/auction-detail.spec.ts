@@ -153,9 +153,12 @@ test.describe('긴 실명 사업장 10곳 계정', () => {
       );
 
       const plot = page.locator('[data-slot="value-place-plot"]');
+      const labels = plot.locator('[data-slot="dot-label"]');
+      // 그림 층은 틀이 폭을 잰 뒤(ResizeObserver 첫 보고)에야 그려진다. count()는 기다리지 않으므로 낙찰 값 이름표
+      // (이 공고에 늘 하나)가 붙을 때까지 기다린 뒤 센다 — 먼저 세면 모두 0이 되어 이름표 수가 -1로 읽힌다(#1031).
+      await expect(labels.first()).toBeAttached();
       const marks = await plot.locator('[data-slot="place-mark"]').count();
       const mine = await plot.locator('[data-slot="place-mark"][data-kind="mine"]').count();
-      const labels = plot.locator('[data-slot="dot-label"]');
       const numbers = await plot.locator('[data-slot="dot-number"]').count();
       // 낙찰 값 이름표는 내 점이 아니라 뺀다.
       const markLabels = (await labels.count()) - 1;

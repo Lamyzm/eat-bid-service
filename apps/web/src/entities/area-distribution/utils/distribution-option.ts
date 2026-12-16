@@ -66,12 +66,17 @@ export function stackMarks(view: DistributionView): StackedMark[] {
   const min = pp(view.axis.minPp);
   const max = pp(view.axis.maxPp);
   const stacks = new Map<number, number>();
+  // 칸은 서버 구간 격자(첫 구간 왼쪽 끝부터 구간 폭)로 센다 — 크게 보기에서 확대해 축 왼쪽 끝이 격자에서 벗어나도 점이 제 막대 아래 선다.
+  const origin = view.bins[0] === undefined ? min : pp(view.bins[0].fromPp);
   const placed = view.marks.map((mark) => {
-    const gap = Math.min(max - binWidth / 2, Math.max(pp(mark.gapPp), min + binWidth / 2));
-    const slot = Math.floor((gap - min) / binWidth);
+    // 범위 안 값은 당기지 않는다 — 끝 근처 값을 칸 반 폭만큼 당기면 옆 칸 아래로 간다. 범위 밖(하한미달 끝·오른쪽 끝)과 끝 값 자체만
+    // 끝 칸에 모은다. 끝 값(`max`)을 그대로 세면 마지막 구간 다음 칸이 된다(구간은 `[from, to)`).
+    const raw = pp(mark.gapPp);
+    const gap = raw < min ? min + binWidth / 2 : raw >= max ? max - binWidth / 2 : raw;
+    const slot = Math.floor((gap - origin) / binWidth);
     const row = Math.min(MARK_ROWS - 1, stacks.get(slot) ?? 0);
     stacks.set(slot, row + 1);
-    return { x: min + (slot + 0.5) * binWidth, row, key: `${slot}|${row}` };
+    return { x: origin + (slot + 0.5) * binWidth, row, key: `${slot}|${row}` };
   });
   const counts = new Map<string, number>();
   for (const mark of placed) counts.set(mark.key, (counts.get(mark.key) ?? 0) + 1);
@@ -174,21 +179,32 @@ export function distributionOption(
             position: 'insideBottomLeft',
             distance: 6
           },
-          data: [[{ xAxis: min, name: '하한미달' }, { xAxis: 0 }]]
+          // 크게 보기에서 확대해 하한선이 범위 밖이면 면을 두지 않는다 — 거꾸로 된 면이 그림을 덮는다.
+          data: min < 0 ? [[{ xAxis: min, name: '하한미달' }, { xAxis: Math.min(0, max) }]] : []
         },
         markLine: {
           silent: true,
           symbol: 'none',
           label: { ...text },
           data: [
-            {
-              xAxis: 0,
-              name: '하한선',
-              lineStyle: { color: palette.danger, width: 1.5, type: 'solid' },
-              // 하한선 이름표는 선 왼쪽, 가운데 이름표는 선 오른쪽에 둔다 — 두 선이 가까워도 글이 겹치지 않는다.
-              label: { formatter: '{b}', color: palette.danger, position: 'end', align: 'right' }
-            },
-            ...(view.medianPp === null
+            // 확대해 하한선·가운데가 범위 밖이면 선을 가장자리에 그리지 않는다.
+            ...(min <= 0 && max >= 0
+              ? [
+                  {
+                    xAxis: 0,
+                    name: '하한선',
+                    lineStyle: { color: palette.danger, width: 1.5, type: 'solid' as const },
+                    // 하한선 이름표는 선 왼쪽, 가운데 이름표는 선 오른쪽에 둔다 — 두 선이 가까워도 글이 겹치지 않는다.
+                    label: {
+                      formatter: '{b}',
+                      color: palette.danger,
+                      position: 'end' as const,
+                      align: 'right' as const
+                    }
+                  }
+                ]
+              : []),
+            ...(view.medianPp === null || pp(view.medianPp) < min || pp(view.medianPp) > max
               ? []
               : [
                   {

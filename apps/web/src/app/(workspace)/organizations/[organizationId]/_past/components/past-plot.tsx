@@ -1,16 +1,20 @@
 /**
  * @module 책임: 학교 지난 공고 점 그림 — 하한미달 띠·하한선·가운데 점선·낙찰 점·고른 사업장의 넣은 자리·달 눈금·그림 위 범례 —
- * 을 그리고, 짚은 점의 팁을 단다. 점은 방향키로도 옮겨 짚고, 짚은 공고의 값은 범례 숫자로도 보인다(screen-system §9.6).
+ * 을 그리고, 짚은 점의 팁을 단다. 점은 방향키로도 옮겨 짚고, 짚은 공고의 값은 범례 숫자로도 보인다. 크게 보기 판에서는 남은 자리를 채우고
+ * 확대한 기간만 그린다(screen-system §9.6).
  */
 'use client';
 
 import { useState } from 'react';
+
+import { cn } from '@/shared/lib/cn';
 
 import { formatCount } from '@/shared/lib/number-format';
 import { PlotFrame } from '@/shared/ui/plot/plot-frame';
 import { PlotLegend } from '@/shared/ui/plot/plot-legend';
 import { type PlotLegendRow, pickedLegend } from '@/shared/ui/plot/plot-legend-layout';
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
+import { useZoomDragging } from '@/shared/ui/plot/zoom-layer';
 
 import { useDotFocus } from '@/app/(workspace)/organizations/[organizationId]/_hooks/use-dot-focus';
 import type {
@@ -38,15 +42,19 @@ interface PastPlotProps {
   readonly overCount?: number;
   /** 그림 위 범례 줄(기본 값)이다. 짚은 공고가 있으면 그 공고 값으로 바꿔 보인다. */
   readonly legend: readonly PlotLegendRow[];
+  /** 크게 보기 판에서 남은 세로 자리를 채운다. 이때 그림 최소 높이는 `minHeight`다. */
+  readonly fill?: { readonly minHeight: number };
 }
 
 function PlotLayers({
   width,
+  height: frameHeight,
   frame,
   props,
   held
 }: {
   readonly width: number;
+  readonly height: number;
   readonly frame: HTMLDivElement | null;
   readonly props: PastPlotProps;
   readonly held: readonly [string | null, (id: string | null) => void];
@@ -61,7 +69,8 @@ function PlotLayers({
     showAwards: props.showAwards,
     medianPp: props.medianPp,
     top: props.top,
-    view: props.view
+    view: props.view,
+    height: frameHeight
   });
   const focus = useDotFocus(model.dots, keyboardOrder(model.dots), held);
   const active = focus.active;
@@ -202,25 +211,37 @@ export function PastPlot(props: PastPlotProps) {
     activeId === null
       ? undefined
       : props.rows.find((row) => row.auctionId === activeId.replace(/^own-/, ''));
+  // 옆으로 끄는 동안 범례는 기본 값에 머문다 — 포인터가 지나는 막대 값이 범례에서 깜빡이면 고르는 범위 글과 다툰다.
+  const dragging = useZoomDragging();
   const legend = pickedLegend(
     props.legend,
-    pickedRow === undefined ? null : pastPicked(pickedRow, props.business?.businessId ?? null)
+    pickedRow === undefined || dragging
+      ? null
+      : pastPicked(pickedRow, props.business?.businessId ?? null)
   );
   return (
-    <div className='grid min-w-0 grid-cols-1 gap-1'>
-      <PlotLegend
-        label='지난 공고 범례'
-        rows={legend}
-        oneLineFrom={PAST_LEGEND_ONE_LINE_FROM}
-      />
+    <div
+      className={cn(
+        'min-w-0 gap-1',
+        props.fill === undefined ? 'grid grid-cols-1' : 'flex min-h-0 flex-1 flex-col'
+      )}
+    >
+      <PlotLegend label='지난 공고 범례' rows={legend} oneLineFrom={PAST_LEGEND_ONE_LINE_FROM} />
       <PlotFrame
-        height={PAST_PLOT_HEIGHT}
+        height={props.fill?.minHeight ?? PAST_PLOT_HEIGHT}
+        fill={props.fill !== undefined}
         label={props.label}
         onFrame={setFrame}
         svgProps={{ role: 'group' }}
       >
-        {(width) => (
-          <PlotLayers width={width} frame={frame} props={props} held={[activeId, setActiveId]} />
+        {(width, height) => (
+          <PlotLayers
+            width={width}
+            height={height}
+            frame={frame}
+            props={props}
+            held={[activeId, setActiveId]}
+          />
         )}
       </PlotFrame>
     </div>
