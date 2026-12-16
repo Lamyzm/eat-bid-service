@@ -1,5 +1,5 @@
 /**
- * @module 책임: 다시 계산한 성적이 있을 때 그 판의 위쪽 — 결론 표지와 한 문장, 실제 낙찰과 모델마다 그 값으로 다시 계산한 낙찰 한 줄, 이번 달
+ * @module 책임: 다시 계산한 성적이 있을 때 그 판의 위쪽 — 결론 표지와 한 문장, 실제 낙찰과 모델마다 '이 값을 넣었다면 낙찰' 한 줄(사장님 정본 문구, #1049), 이번 달
  * 선정 근거 — 과 아래 달별 표, 운영자 사실 줄을 그린다(#444, #1041). 업체에 보여 줄 때는 운영자 사실 줄만 빠진다.
  */
 import { VerdictMark } from '@/entities/auction-ledger/components/verdict-mark';
@@ -18,6 +18,7 @@ function Line({
   selectionMonth,
   tally,
   cover,
+  lead,
   max
 }: {
   readonly name: string;
@@ -27,6 +28,8 @@ function Line({
   readonly selectionMonth: string;
   readonly tally: CheckTally;
   readonly cover: string;
+  /** 건수 위의 작은 머리말이다. 모델 줄은 정본 문구 '이 값을 넣었다면 낙찰'이다. */
+  readonly lead: string | null;
   readonly max: number;
 }) {
   return (
@@ -63,6 +66,9 @@ function Line({
           selected ? 'text-brand-strong' : 'text-ink-1'
         )}
       >
+        {lead === null ? null : (
+          <span className='block text-label font-semibold text-ink-2'>{lead}</span>
+        )}
         {formatCount(tally.wins)}
       </td>
       <td className='pe-4 text-end tabular-nums'>
@@ -99,12 +105,12 @@ export function CheckCardView({ card }: { readonly card: CheckCard }) {
         <div className='overflow-hidden rounded-panel ring-1 ring-line'>
           <table className='w-full border-collapse sm:table-fixed'>
             <caption className='sr-only'>
-              {card.periodText} 실제 낙찰과 모델마다 다시 계산한 낙찰
+              {card.periodText} 실제 낙찰과 모델마다 이 값을 넣었다면 낙찰
             </caption>
             <colgroup>
               <col className='sm:w-5/12' />
               <col className='hidden sm:table-column' />
-              <col className='sm:w-24' />
+              <col className='sm:w-40' />
               <col className='sm:w-80' />
             </colgroup>
             {/* 머리글은 표 흐름 안에 두고 글자만 가린다. thead째 sr-only로 빼면 scope 연결이 끊긴다. */}
@@ -133,6 +139,7 @@ export function CheckCardView({ card }: { readonly card: CheckCard }) {
                 selectionMonth={selection.monthText}
                 tally={card.actual}
                 cover={`입찰한 ${card.placedMonths}개월`}
+                lead={null}
                 max={max}
               />
               {card.models.map((line) => (
@@ -145,6 +152,7 @@ export function CheckCardView({ card }: { readonly card: CheckCard }) {
                   selectionMonth={selection.monthText}
                   tally={line}
                   cover={coverText(line, card.placedMonths)}
+                  lead='이 값을 넣었다면 낙찰'
                   max={max}
                 />
               ))}
@@ -152,8 +160,8 @@ export function CheckCardView({ card }: { readonly card: CheckCard }) {
           </table>
         </div>
         <p className='text-label text-pretty text-ink-2'>
-          각 모델 줄은 그 모델의 투찰가로 다시 계산한 낙찰이에요. 자료나 모형이 없는 달은 그 모델
-          합계에서 뺐어요.
+          모델 줄의 숫자는 이 값을 넣었다면 낙찰이에요. 다른 업체의 투찰가와 예정가격은 그대로 두고
+          이 업체 투찰가만 바꿨어요. 자료나 모형이 없는 달은 그 모델 합계에서 뺐어요.
         </p>
         <p data-slot='check-selection' className='text-label text-pretty text-ink-2'>
           <b className='text-ink-1'>
