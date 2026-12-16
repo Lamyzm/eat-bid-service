@@ -34,13 +34,12 @@ describe('분포 그림 option(distribution-option)', () => {
     expect(bar.markLine.data.map((line) => line.name)).toEqual(['하한선', '가운데 +0.045%p']);
   });
 
-  test('우리 점은 같은 구간이면 위로 쌓고 모두 파랑 한 색이다', () => {
+  test('우리 점은 같은 구간이면 위로 쌓고 하한 위는 파랑, 하한미달은 빨강이다', () => {
     const marks = series[1] as {
-      data: [number, number][];
-      itemStyle: { color: string };
+      data: { value: [number, number]; itemStyle: { color: string } }[];
     };
-    expect(marks.data.map((mark) => mark[1])).toEqual([0, 1, 0]);
-    expect(marks.itemStyle.color).toBe('brand');
+    expect(marks.data.map((mark) => mark.value[1])).toEqual([0, 1, 0]);
+    expect(marks.data.map((mark) => mark.itemStyle.color)).toEqual(['brand', 'brand', 'danger']);
   });
 
   test('파랑은 우리 점에만 쓰고 막대는 회색이다', () => {

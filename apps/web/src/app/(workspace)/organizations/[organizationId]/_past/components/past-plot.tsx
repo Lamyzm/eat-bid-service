@@ -60,8 +60,8 @@ function Dot({ dot, active }: { readonly dot: PastDot; readonly active: boolean 
         cx={dot.x}
         cy={dot.y}
         r={active ? 6.5 : 5}
-        // 차트 하나에 파랑은 내 사업장 점뿐이다(사장님 결정 2026-12-16, screen-system §9.3). 하한미달은 띠 자리가 말한다.
-        className='fill-brand stroke-panel'
+        // 내 점은 하한 위면 파랑, 하한미달이면 빨강으로 채운다(사장님 결정 2026-12-16·확정 시안 core9, screen-system §9.3).
+        className={dot.below ? 'fill-danger stroke-panel' : 'fill-brand stroke-panel'}
         strokeWidth={active ? 2.5 : 1.5}
       />
     );

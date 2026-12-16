@@ -10,7 +10,7 @@ import type {
 } from 'echarts/components';
 import type { ComposeOption } from 'echarts/core';
 
-import { type DistributionView, medianLabel } from './distribution-view';
+import { type DistributionView, isUnderFloor, medianLabel } from './distribution-view';
 
 export type DistributionOption = ComposeOption<
   | BarSeriesOption
@@ -23,7 +23,7 @@ export type DistributionOption = ComposeOption<
 /** 캔버스 라이브러리는 CSS 변수를 못 읽어 그릴 때 테마에서 읽은 색을 받는다. 글자값 색은 테마 파일 밖에 두지 않는다. */
 export interface DistributionPalette {
   readonly bar: string;
-  /** 내 사업장 점 하나에만 쓴다 — 그림 하나에 파랑은 내 점뿐이다(사장님 결정 2026-12-16, screen-system §9.3). */
+  /** 하한 위 내 점에만 쓴다 — 그림 하나에 파랑은 내 점뿐이고 하한미달 내 점은 빨강이다(사장님 결정 2026-12-16, screen-system §9.3). */
   readonly brand: string;
   readonly ink: string;
   readonly muted: string;
@@ -215,7 +215,15 @@ export function distributionOption(
         itemStyle: { color: palette.brand, borderColor: palette.panel, borderWidth: 1.5 },
         // 짚은 점은 커지고 테두리가 진해진다. 팁은 훅이 띄운다(ECharts 팁은 쓰지 않는다 — 다른 그림과 같은 부품판 팁).
         emphasis: { scale: 1.6, itemStyle: { borderColor: palette.ink, borderWidth: 2 } },
-        data: stacked.map((mark) => [mark.x, mark.row])
+        data: stacked.map((mark, index) => {
+          const source = view.marks[index];
+          return {
+            value: [mark.x, mark.row],
+            itemStyle: {
+              color: source !== undefined && isUnderFloor(source) ? palette.danger : palette.brand
+            }
+          };
+        })
       }
     ]
   };
