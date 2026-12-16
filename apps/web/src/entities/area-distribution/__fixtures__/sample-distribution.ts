@@ -15,5 +15,9 @@ export const SAMPLE_DISTRIBUTION: DistributionView = {
   total: 120,
   overflowCount: 4,
   medianPp: '0.0451',
-  marks: [{ gapPp: '0.032' }, { gapPp: '0.035' }, { gapPp: '-0.012' }]
+  marks: [
+    { gapPp: '0.032', businessName: '한빛미트', dateText: '11-04', won: true },
+    { gapPp: '0.035', businessName: '오뚜기축산', dateText: '11-18', won: false },
+    { gapPp: '-0.012', businessName: '한빛미트', dateText: '12-02', won: false }
+  ]
 };

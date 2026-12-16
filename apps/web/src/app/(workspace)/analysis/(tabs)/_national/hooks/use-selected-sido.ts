@@ -12,7 +12,10 @@ export function useSelectedSido(
   ids: readonly string[],
   preferred: string | null
 ): readonly [string | null, (id: string) => void] {
-  const [sido, setSido] = useQueryState('sido', analysisSearchParsers.sido.withOptions({ history: 'replace' }));
+  const [sido, setSido] = useQueryState(
+    'sido',
+    analysisSearchParsers.sido.withOptions({ history: 'replace' })
+  );
   const pick = (id: string | null) => (id !== null && ids.includes(id) ? id : null);
   const selected = pick(sido) ?? pick(preferred) ?? ids[0] ?? null;
   return [selected, (id: string) => void setSido(id)] as const;

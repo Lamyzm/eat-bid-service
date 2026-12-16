@@ -42,5 +42,8 @@ export async function loadNational(
 
 function preferredSido(read: MyAreasOverviewRead | null): string | null {
   if (read === null || read.kind !== 'overview') return null;
-  return read.response.areas.find((row) => row.reference.sido !== null)?.reference.sido?.codeValueId ?? null;
+  return (
+    read.response.areas.find((row) => row.reference.sido !== null)?.reference.sido?.codeValueId ??
+    null
+  );
 }

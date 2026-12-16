@@ -1,5 +1,5 @@
 /**
- * @module 책임: 고른 지역의 낙찰 값 분포 그림과 범례(`낙찰 값`·`우리 사업장이 넣은 값` 켜고 끄기)를 잇는다. 점을 끄면 그림 모델에서 점만 뺀다.
+ * @module 책임: 고른 지역의 낙찰 값 분포 그림과 범례(`낙찰 값`·`내 값` 켜고 끄기)를 잇는다. 점을 끄면 그림 모델에서 점만 뺀다.
  */
 'use client';
 
@@ -14,7 +14,7 @@ export function AreaDistributionSlot({
   marksLabel
 }: {
   readonly view: DistributionView;
-  /** 점 범례 글 `우리 사업장이 넣은 값 25건`이다. */
+  /** 점 범례 글 `내 값 25건`이다. */
   readonly marksLabel: string;
 }) {
   const [marks, setMarks] = useState(true);
@@ -29,10 +29,7 @@ export function AreaDistributionSlot({
         </span>
         {view.marks.length === 0 ? null : (
           <Toggle variant='legend' pressed={marks} onPressedChange={setMarks}>
-            <span
-              aria-hidden
-              className='inline-block size-2.5 rounded-full ring-2 ring-ink-1 ring-inset'
-            />
+            <span aria-hidden className='inline-block size-2.5 rounded-full bg-brand' />
             {marksLabel}
           </Toggle>
         )}

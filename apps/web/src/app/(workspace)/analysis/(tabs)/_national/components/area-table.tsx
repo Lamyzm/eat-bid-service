@@ -7,14 +7,7 @@ import { Fragment } from 'react';
 
 import { AreaFigure } from '@/entities/area-figure/components/area-figure';
 import { formatCount } from '@/shared/lib/number-format';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@/shared/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import type { AreaTableRow } from '../utils/present-national';
 
