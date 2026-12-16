@@ -1,38 +1,98 @@
 /**
  * @module 책임: 학교 상세 지난 공고 그림의 전국 낙찰 옅은 점(`listNationalAwardPoints`)을 재현하는 브라우저 검증 전용 fixture 응답기다. 제품 코드는
- * import하지 않는다. 합성 공고 300건이 2026년에 고르게 깔리고, 공고마다 품목 칸 하나와 참가제한지역 하나를 갖는다. 전체 수(`sampleCount`)는
- * 점 수의 네 배라 화면이 늘 "몇 건 중 몇 건 표시"를 말하게 한다.
+ * import하지 않는다. 합성 낙찰 48,000건이 한 해에 깔리고(학기 초·2학기 초가 몰림), 품목 칸은 운영처럼 육류·농산물이 많고 우유류가 적으며
+ * 23%는 품목 제한 없는 공고다. 하한선 위 %p는 하한선 가까이 몰리고 꼬리가 길다. 서버와 같이 걸린 수가 2만을 넘을 때만 고르게 뽑는다.
  */
 import { AUCTION_ITEM_ATOMS } from '@eatbid/contracts/api/v1/auctions';
 import {
+  maxNationalAwardPoints,
   nationalAwardPointsV1Operations,
   nationalAwardPointsV1ResponseSchema,
   type AwardItemKey
 } from '@eatbid/contracts/api/v1/analysis';
 
-const POINT_COUNT = 300;
-/** 표본 배율이다. 전체 수 = 걸린 점 × 이 값. */
-const SAMPLE_SCALE = 4;
+const ROUND_COUNT = 48_000;
 const TOKENS = [...AUCTION_ITEM_ATOMS, 'unrestricted'] as const;
-/** 심화 분석 지역 fixture(`analysis/(tabs)/__fixtures__/areas.ts`)의 경남 전체·김해·양산·창원과 서울 강남의 id다. */
-const AREA_IDS = ['4900', '4901', '4903', '4904', '1001'] as const;
-const YEAR_START_MS = Date.UTC(2026, 0, 1, 2);
+type Token = (typeof TOKENS)[number];
+/**
+ * 품목 칸 몫(천분율)이다. 운영 원문 라벨 실측(#496 댓글 12-16: 라벨 있음 75~78%)의 모양만 흉내 낸 합성 값이고, 한 공고에 칸 하나만 준다.
+ */
+const TOKEN_WEIGHTS: Readonly<Record<Token, number>> = {
+  육류: 280,
+  가금류: 45,
+  농산물: 200,
+  수산물: 75,
+  가공식품: 115,
+  김치류: 25,
+  곡류: 20,
+  우유류: 10,
+  unrestricted: 230
+};
+/** 심화 분석 지역 fixture의 경남 전체·김해·양산·창원과 서울 강남, 그리고 그 밖의 전국이다. 몫은 천분율. */
+const AREA_WEIGHTS: readonly (readonly [string, number])[] = [
+  ['4900', 8],
+  ['4901', 30],
+  ['4903', 18],
+  ['4904', 36],
+  ['1001', 40],
+  ['9999', 868]
+];
+const FROM_MS = Date.UTC(2025, 11, 14, 2);
 const DAY_MS = 86_400_000;
+/** 달마다 개찰 몫이다(12월부터). 학기 초(3월)·2학기 초(8~9월)에 몰리고 방학 달은 적다. */
+const MONTH_WEIGHTS = [6, 5, 7, 14, 10, 9, 7, 5, 12, 10, 8, 7] as const;
 
 interface Seed {
   readonly at: number;
   readonly pp: number;
-  readonly token: (typeof TOKENS)[number];
-  readonly area: (typeof AREA_IDS)[number];
+  readonly token: Token;
+  readonly area: string;
+  readonly order: number;
 }
 
-const SEEDS: readonly Seed[] = Array.from({ length: POINT_COUNT }, (_unused, index) => ({
-  at: YEAR_START_MS + Math.floor((index * 345) / POINT_COUNT) * DAY_MS,
-  // 하한선 바로 위(0)부터 +0.49%p까지 고르게 깔고, 몇 점은 하한선 아래(하한미달 띠)에 둔다.
-  pp: index % 97 === 0 ? -0.01 : ((index * 37) % 50) / 100,
-  token: TOKENS[index % TOKENS.length] ?? 'unrestricted',
-  area: AREA_IDS[index % AREA_IDS.length] ?? '4901'
-}));
+/** 결정적 의사 난수다(mulberry32). 같은 fixture가 늘 같은 점을 낸다. */
+function random(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+function pick<Value>(weights: readonly (readonly [Value, number])[], roll: number): Value {
+  const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
+  let left = roll * total;
+  for (const [value, weight] of weights) {
+    left -= weight;
+    if (left < 0) return value;
+  }
+  return weights[weights.length - 1]?.[0] as Value;
+}
+
+const MONTH_PICKS = MONTH_WEIGHTS.map((weight, index) => [index, weight] as const);
+const TOKEN_PICKS = TOKENS.map((token) => [token, TOKEN_WEIGHTS[token]] as const);
+
+const SEEDS: readonly Seed[] = (() => {
+  const next = random(998);
+  return Array.from({ length: ROUND_COUNT }, () => {
+    const month = pick(MONTH_PICKS, next());
+    const day = Math.floor(next() * 30);
+    const token = pick(TOKEN_PICKS, next());
+    // 하한선 가까이 몰리고 꼬리가 긴 모양(지수 분포, 평균 약 0.11%p). 육류는 조금 높고 품목 제한 없는 공고는 조금 낮다.
+    const shift = token === '육류' ? 0.03 : token === 'unrestricted' ? -0.02 : 0;
+    const pp = Math.min(0.95, Math.max(0, -Math.log(1 - next()) * 0.11 + shift));
+    return {
+      at: FROM_MS + (month * 30 + day) * DAY_MS,
+      pp: Math.round(pp * 10_000) / 10_000,
+      token,
+      area: pick(AREA_WEIGHTS, next()),
+      order: Math.floor(next() * 2 ** 31)
+    };
+  });
+})();
 
 const ppText = (value: number) => ({
   value: value.toFixed(4),
@@ -71,12 +131,17 @@ function respond(url: URL): Response {
         ? unrestricted !== null
         : unrestricted !== 'only' && atoms.includes(seed.token))
   );
+  // 서버처럼 걸린 수가 상한을 넘을 때만 정해진 순서(서버의 해시 순 대신 미리 섞은 번호)로 고르게 뽑는다.
+  const shown =
+    picked.length > maxNationalAwardPoints
+      ? picked.toSorted((a, b) => a.order - b.order).slice(0, maxNationalAwardPoints)
+      : picked;
   const body = {
-    points: picked.map((seed) => ({ openedAt: isoOf(seed.at), aboveFloorPp: ppText(seed.pp) })),
+    points: shown.map((seed) => ({ openedAt: isoOf(seed.at), aboveFloorPp: ppText(seed.pp) })),
     facets: {
       items: TOKENS.map((token) => ({
         item: keyOf(token),
-        count: base.filter((seed) => seed.token === token).length * SAMPLE_SCALE
+        count: base.filter((seed) => seed.token === token).length
       }))
     },
     monthly: monthly
@@ -108,7 +173,7 @@ function respond(url: URL): Response {
         fromKst: period === '6m' ? '2026-06-14' : '2025-12-14',
         throughKst: '2026-12-13'
       },
-      sampleCount: picked.length * SAMPLE_SCALE
+      sampleCount: picked.length
     }
   };
   return Response.json(nationalAwardPointsV1ResponseSchema.parse(body));

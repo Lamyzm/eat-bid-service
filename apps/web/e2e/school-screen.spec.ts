@@ -180,7 +180,7 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     await read;
     await expect(page).toHaveURL(/bg=on/);
     await expect(past.locator('[data-slot="plot-haze"]')).toHaveCount(1);
-    await expect(toggle).toContainText('1,200건');
+    await expect(toggle).toContainText('48,000건');
   });
 
   test('크게 보기 판은 전국 낙찰을 기본으로 켜고, 품목을 고르면 요청 query와 건수 글이 바뀌며 그림은 밀리지 않고 닫으면 거름이 사라진다', async ({
@@ -198,7 +198,8 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     const before = await frame.boundingBox();
     await dialog.getByRole('button', { name: /^전국 낙찰: 전체/ }).click();
     const filter = page.locator('[data-slot="national-filter"]');
-    await expect(filter).toContainText('전국 낙찰 점은 1,200건 중 300건만 그렸어요');
+    // 걸린 수가 상한(2만)을 넘을 때만 고르게 뽑았다고 말한다.
+    await expect(filter).toContainText('전국 낙찰 점은 48,000건 중 20,000건만 그렸어요');
     // 1366에서 품목 아홉 칸이 판을 내리지 않고 다 보인다.
     await expect(filter.getByRole('checkbox', { name: /품목 제한 없는 공고/ })).toBeInViewport();
     const read = page.waitForRequest(
@@ -210,7 +211,9 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     await filter.getByRole('checkbox', { name: /육류/ }).click();
     await read;
     await expect(page).toHaveURL(/bgi=/);
-    await expect(filter).toContainText('전국 낙찰 점은 136건 중 34건만 그렸어요');
+    // 육류만 고르면 상한 아래라 모두 그리고 건수만 말한다.
+    await expect(filter).toContainText('낙찰 13,482건');
+    await expect(filter).not.toContainText('만 그렸어요');
     await page.keyboard.press('Escape');
     await expect(dialog.getByRole('button', { name: /^전국 낙찰: 육류/ })).toBeVisible();
     await expect(
