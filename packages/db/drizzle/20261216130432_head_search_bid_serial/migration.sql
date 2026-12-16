@@ -1,0 +1,1 @@
+CREATE INDEX "auction_revision_bid_serial_idx" ON "core"."auction_revision" (split_part("display_bid_no", '-', 2)) WHERE "display_bid_no" is not null;

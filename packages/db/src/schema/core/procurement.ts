@@ -96,6 +96,11 @@ export const auctionRevision = coreSchema.table(
       table.observationId.desc().nullsFirst(),
       table.auctionRevisionId.desc().nullsFirst(),
     ),
+    // 머리 찾기 칸의 공고번호 찾기 경로다(#938). 사장님은 eaT 공고번호(`E261215-706941-0`)의 가운데 일련 여섯 자리를 옮겨 적는다. 앞이 열린
+    // LIKE는 표 전체(약 370만 개정본)를 훑으므로 일련 조각을 식 색인으로 두고 같음으로 찾는다. 번호가 없는 개정본은 담지 않는다.
+    index("auction_revision_bid_serial_idx")
+      .on(sql`split_part(${table.displayBidNo}, '-', 2)`)
+      .where(sql`${table.displayBidNo} is not null`),
   ],
 );
 

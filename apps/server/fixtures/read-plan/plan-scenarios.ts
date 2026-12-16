@@ -43,6 +43,8 @@ import {
   organizationBiddersQuery,
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-organization-detail-reader";
 import { DrizzleFirmDetailReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-firm-detail-reader";
+import { DrizzleHeadSearchReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-head-search-reader";
+import { organizationDirectoryQuery } from "../../src/modules/procurement/infrastructure/drizzle/head-search-queries";
 import {
   firmBidsQuery,
   firmBundlesQuery,
@@ -281,6 +283,19 @@ export const planScenarios: readonly PlanScenario[] = [
       await database.execute(firmSearchQuery({
         text: "축산", afterSupplierPartyId: null, limit: 101, buildId: 1n, recentRange: range, labelSince: range.openedFrom,
       }));
+    },
+  },
+  {
+    reader: procurement("drizzle-head-search-reader.ts"),
+    name: "머리 찾기 — 활성 build·기관 목록·공고번호",
+    run: async ({ database, samples }) => {
+      const reader = new DrizzleHeadSearchReader(database);
+      await reader.readActiveDirectoryBuildId();
+      // 표본 DB에 활성 회차 요약 build가 없어도 기관 목록 문장의 계획을 보게 build id를 직접 넘긴다(#938).
+      await database.execute(organizationDirectoryQuery(1n));
+      await reader.findAuctionsByBidNumber({ serial: "706941", prefix: null }, 5);
+      await reader.findAuctionsByBidNumber({ serial: "706941", prefix: "E261215-706941" }, 5);
+      void samples;
     },
   },
   {
