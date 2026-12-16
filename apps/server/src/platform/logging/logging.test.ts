@@ -31,6 +31,15 @@ describe("운영 logging", () => {
     expect(JSON.stringify(logger.records)).not.toContain("?token=");
   });
 
+  test("완료 record는 요청이 보낸 SQL 문장 수를 싣고, 모르면 필드를 비운다(ADR 0125)", async () => {
+    const { RecordingJsonLogger } = await import("./logging.module");
+    const logger = new RecordingJsonLogger({ buildSha: "b".repeat(40), clock, write: () => undefined });
+    logger.completion({ requestId: "req-2", method: "GET", route: "/api/v1/things", status: 200, duration: milliseconds(3), sqlStatements: 4 });
+    expect(logger.records.at(-1)).toMatchObject({ requestId: "req-2", sqlStatements: 4 });
+    logger.completion({ requestId: "req-3", method: "GET", route: "/api/v1/things", status: 200, duration: milliseconds(3) });
+    expect(logger.records.at(-1)).not.toHaveProperty("sqlStatements");
+  });
+
   test("부수 기록 실패는 경고 한 줄로 남기고 오류 원문을 싣지 않는다", async () => {
     const { RecordingJsonLogger } = await import("./logging.module");
     const logger = new RecordingJsonLogger({ buildSha: "c".repeat(40), clock, write: () => undefined });
