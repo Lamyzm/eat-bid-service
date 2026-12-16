@@ -29,7 +29,7 @@ review_trigger: value-model-added-or-status-or-score-change
 
 ## 가는 길
 
-M0 장부(이 문서) → M1 서버 한 곳에서 값을 결정하고 확장에 공고 정보를 보임 → M2 V6 이식 → M3 업체·달 성적 → M4 선정 →
+M0 장부(이 문서) → M1 서버 한 곳에서 값을 결정하고 확장에 공고 정보를 보임 → M2 V6 이식(ADR 0122, 계산만) → M3 업체·달 성적 → M4 선정 →
 M5 목록·선정 표시 → M6 실제 대조(선정이 다음 달에 맞았는지 숫자로 확인).
 
 ## 모델 표
@@ -47,7 +47,7 @@ B0 대비 기대 낙찰 비율이다. 표의 숫자는 모두 실험실의 재�
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | B0 | 그 업체가 지난 석 달 넣은 공고로 이번 달 값 하나를 고른다 | 규칙 | 업체·달마다 하나 | 운영 `apps/server/src/modules/procurement/application/decide-market-pick.ts`, `domain/market-position-pick.ts` | 있음 | 청솔 15개월 33건 · 뒤 7개월 15건 (ideas 469, REPORT 144) · 전국 1 (기준) | 운영 중. K2 값이 없을 때 대신 나간다 |
 | K2 | 전국 공고로 배운 신경망이 공고마다 값을 고른다(업체를 뺀 경쟁 곡선을 읽음) | 신경망 | 공고마다 | 운영 `apps/dataplane/src/eatbid/learned_pick/`, 서버 `decide-learned-pick.ts`, 표 `mart.learned_pick_value` | 있음 | 청솔 15개월 40건 · 뒤 7개월 15건 (ideas 469, REPORT 144) · 전국 1.0656 [1.0617, 1.0696] (REPORT 13) | 운영 중. 지금 모든 등록 업체에 먼저 나간다(ADR 0118). 김해 재생은 B0보다 적다(912 대 1,090, REPORT 22) |
-| V6 | B0를 기초금액 대역 × 예상 참여 수 대역 묶음마다 따로 고른다 | 규칙 | 공고마다(묶음 칸마다) | 실험실 `lab/forward/2026-12/methods/V6/methods_segment.py` | 없음 | 청솔 15개월 기록 없음 · 뒤 7개월 18건 (REPORT 144) · 전국 1.0344 [1.0311, 1.0379] (REPORT 12) | 실험실만. 확인 달 합격 |
+| V6 | B0를 기초금액 대역 × 예상 참여 수 대역 묶음마다 따로 고른다 | 규칙 | 공고마다(묶음 칸마다) | 운영 `apps/server/src/modules/procurement/application/decide-segment-pick.ts`, `domain/segment-position-pick.ts`(ADR 0122). 실험실 `lab/forward/2026-12/methods/V6/methods_segment.py` | 있음(계산만) | 청솔 15개월 기록 없음 · 뒤 7개월 18건 (REPORT 144) · 전국 1.0344 [1.0311, 1.0379] (REPORT 12) | 서버가 계산하지만 고객 값에는 쓰지 않는다. 실험실 동결본과 17,732건 같음(ADR 0122). 확인 달 합격 |
 | R3 | B0에 같은 달 앞서 공개된 개찰 값을 더한다 | 규칙 | 업체·달마다 하나 | 실험실 `stage2-sameweek/` | 없음 | 청솔 15개월 36건 · 뒤 7개월 15건 (ideas 469·473) · 전국 기대 B0 대비 +2.5%, K2 대비 0.970 (ideas 470) | 탈락. K2 대비 기대 0.970(ideas 51) |
 | 전국 규칙 | 업체를 보지 않고 참여 수 구간마다 정한 1순위 자리 | 규칙 | 공고마다(참여 수 구간) | 운영 `apps/server/src/modules/procurement/domain/bid-position-rule.ts` | 있음 | 실험실 장부에서 같은 잣대의 청솔·전국 성적을 찾지 못했다 | 운영 중. B0도 없을 때(기록 문턱 미달, 업체 미연결) 나간다 |
 | E1 | K1 신경망과 L1 LightGBM 곡선을 반반 섞는다 | 신경망 | 공고마다 | 실험실 `stage2-learn/` | 없음 | 확인 달 채점 안 함 | 보류(ideas 41) |
