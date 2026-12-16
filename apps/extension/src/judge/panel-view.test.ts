@@ -101,6 +101,8 @@ describe('패널 한 장', () => {
         fill: null,
         result: null,
         passEnding: null,
+        // 옛 갈래(`evaluated`)에는 모델 목록이 없다.
+        models: null,
       },
       // 기초금액은 eaT 화면에서 읽은 값이라 이 읽기(금액 쪽 없음)에서는 모른다. 마감은 한국 시각이다.
       notice: {
@@ -232,6 +234,61 @@ describe('패널 한 장', () => {
       } as BusinessBidValueV1Response),
     });
     expect(view.body).toMatchObject({ kind: 'value', percent: '90.27' });
+  });
+
+  test('모델 목록이 오면 이번 달 선정과 이유, 등록부 순서의 모델 줄을 사전 글로 넘긴다(ADR 0124)', () => {
+    const rate = (value: string) => ({ amount: { amount: '3532994.00', currency: 'KRW' }, baseRelativeRate: { value, unit: 'percentage-points' } });
+    const response = {
+      state: 'valued',
+      auction: AUCTION,
+      value: { state: 'value', method: 'learned', position: rate('89.2170') },
+      valueModels: {
+        registeredBusinessId: '41',
+        selection: {
+          modelId: 'k2',
+          reason: 'kept',
+          windowFrom: '2026-06',
+          windowTo: '2026-11',
+          ruleVersion: 'sel-2026-12-16',
+          scoreComputedAt: '2026-12-01T00:10:00Z',
+        },
+        windowAuctions: 44,
+        models: [
+          { modelId: 'k2', value: rate('89.2170'), windowWins: 12 },
+          { modelId: 'v6', value: null, windowWins: 16 },
+          { modelId: 'b0', value: rate('89.4000'), windowWins: null },
+        ],
+      },
+    } as BusinessBidValueV1Response;
+    const view = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(response) });
+    expect(view.body.kind === 'value' ? view.body.models : null).toEqual({
+      selectedName: 'K2',
+      reasonText: '1·2등 차이가 작아 지난달 선정 유지',
+      summaryText: '모델 3개 · 최근 6개월(2026-06~11)',
+      basisText: '아래 낙찰 건수는 넣은 공고 44건에서 이 사업장 값만 모델 값으로 바꿔 다시 계산했어요(다른 업체 값과 예정가격은 그대로)',
+      lines: [
+        { modelId: 'k2', name: 'K2', description: '전국 공고로 배운 신경망이 공고마다 고른 값', percent: '89.217', winsText: '이 값을 넣었다면 낙찰 12건', selected: true },
+        {
+          modelId: 'v6',
+          name: 'V6',
+          description: '이 사업장 지난 공고를 바탕으로, 공고마다 기초금액과 참여 업체 수에 맞춰 고른 값',
+          percent: null,
+          winsText: '이 값을 넣었다면 낙찰 16건',
+          selected: false,
+        },
+        {
+          modelId: 'b0',
+          name: 'B0',
+          description: '이 사업장 지난 석 달 공고를 바탕으로 정해, 이번 달 모든 공고에 똑같이 쓰는 값',
+          percent: '89.400',
+          winsText: '이 기간엔 계산할 기록이 없어요',
+          selected: false,
+        },
+      ],
+    });
+    // 서버가 모델 목록을 싣지 못했으면(null) 지어내지 않고 값 판만 그린다.
+    const without = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered({ ...response, valueModels: null } as BusinessBidValueV1Response) });
+    expect(without.body).toMatchObject({ kind: 'value', models: null });
   });
 
   test('eaT 탭이 아니면 로그인 상태와 상관없이 공고 상세를 열라고 한다', () => {

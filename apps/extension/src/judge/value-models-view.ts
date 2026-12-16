@@ -1,0 +1,57 @@
+/**
+ * @module 책임: 값 판 아래 `이번 달 선정` 줄과 접힌 모델 목록(모델마다 이름·설명·이 공고 값·최근 6개월 성적)이 보일 글을 서버의 값 모델 칸에서
+ * 정한다(ADR 0124, #967 B안 §7 결정 3). 사이트 공고 상세 값 판과 같은 사전 글을 써서 두 화면이 같은 사실을 다른 말로 부르지 않게 한다.
+ *
+ * 목록은 고르는 자리가 아니다(사장님 결정 4). 줄 순서는 서버가 보낸 등록부 순서 그대로이고 순위로 바꾸지 않는다 — 1등을 맨 위로 올리면
+ * 그 줄을 넣으라는 조언으로 읽힌다(AGENTS 8).
+ */
+import type { BusinessValueModelsWire } from '@eatbid/contracts/api/v1/me';
+import {
+  VALUE_MODEL_SELECTION_REASONS,
+  valueModelsBasisText,
+  valueModelsSummaryText,
+  valueModelWinsText,
+  valueModelWords,
+} from '@eatbid/state-words';
+
+import { formatPercent } from './value-format';
+
+export interface PanelModelLine {
+  readonly modelId: string;
+  readonly name: string;
+  /** 사전에 없는 새 모델이면 비어 있다. 그 줄은 설명 없이 그린다. */
+  readonly description: string;
+  /** 이 공고에 그 모델이 낸 기초금액 대비 %다. 못 냈으면 null이고 패널은 `–`로 그린다. */
+  readonly percent: string | null;
+  readonly winsText: string;
+  readonly selected: boolean;
+}
+
+export interface PanelModels {
+  readonly selectedName: string;
+  readonly reasonText: string;
+  readonly summaryText: string;
+  readonly basisText: string;
+  readonly lines: readonly PanelModelLine[];
+}
+
+export function panelModels(wire: BusinessValueModelsWire): PanelModels {
+  const { selection } = wire;
+  return {
+    selectedName: valueModelWords(selection.modelId).name,
+    reasonText: VALUE_MODEL_SELECTION_REASONS[selection.reason],
+    summaryText: valueModelsSummaryText(wire.models.length, selection.windowFrom, selection.windowTo),
+    basisText: valueModelsBasisText(wire.windowAuctions),
+    lines: wire.models.map((line) => {
+      const words = valueModelWords(line.modelId);
+      return {
+        modelId: line.modelId,
+        name: words.name,
+        description: words.description,
+        percent: line.value === null ? null : formatPercent(line.value.baseRelativeRate.value),
+        winsText: valueModelWinsText(line.windowWins),
+        selected: line.modelId === selection.modelId,
+      };
+    }),
+  };
+}

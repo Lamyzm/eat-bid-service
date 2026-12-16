@@ -144,6 +144,42 @@ main { display: flex; flex-direction: column; gap: var(--gap); }
 .ending { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 .badge { display: inline-flex; align-items: center; height: 20px; padding: 0 4px; border-radius: 5px; background: var(--eb-caution-weak); font-size: 13px; font-weight: 500; line-height: 1; color: var(--eb-ink-1); white-space: nowrap; }
 
+/* 이번 달 선정 상자: 큰 값 아래 지면 회색 상자 두 줄(사이트 공고 상세 값 판과 같은 꼴). */
+.sel { margin-top: 12px; padding: 8px 12px; border-radius: var(--cta-r); background: var(--eb-surface); font-size: 13px; line-height: 20px; color: var(--eb-ink-1); }
+.sel .k { color: var(--eb-ink-3); }
+.sel b { font-weight: 600; }
+.sel .why { color: var(--eb-ink-2); }
+
+/* 접힌 모델 목록: 여는 줄 40·hover 눌림 회색, 펼치면 계산 뜻 한 줄과 모델 줄. 줄에 단추는 없다(고르는 자리가 아님). */
+.mp { padding: 8px; }
+.mp summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--row);
+  padding: 0 8px;
+  border-radius: var(--row-r);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--eb-ink-1);
+  list-style: none;
+  cursor: pointer;
+}
+.mp summary::-webkit-details-marker { display: none; }
+.mp summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-right: 4px; border: solid var(--eb-ink-3); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+.mp details[open] summary::after { transform: translateY(2px) rotate(-135deg); }
+@media (hover: hover) { .mp summary:hover { background: var(--eb-press); } }
+.mp .basis { padding: 4px 8px 8px; font-size: 13px; line-height: 20px; color: var(--eb-ink-3); }
+.mp ul { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0 8px 8px; list-style: none; }
+.mp li p { font-size: 13px; line-height: 20px; color: var(--eb-ink-2); }
+.mp .hd { display: flex; align-items: baseline; gap: 8px; font-size: 14px; color: var(--eb-ink-1); }
+.mp .hd b { font-weight: 700; }
+.mp .hd .on { font-size: 13px; color: var(--eb-brand-strong); }
+.mp .pv { margin-left: auto; font-weight: 600; }
+.mp .pv.none { font-weight: 400; color: var(--eb-ink-3); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 /* 확인표: 학교·공고명 아래 요약 상자 네 칸. 좁으면 두 줄 두 칸(긴 칸인 기초금액·공고번호가 넓은 왼쪽 열), 넓으면 한 줄 네 칸. */
 .fp .sub { margin-top: 2px; }
 .sum { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); margin-top: 12px; background: var(--eb-surface); border-radius: var(--sum-r); }
