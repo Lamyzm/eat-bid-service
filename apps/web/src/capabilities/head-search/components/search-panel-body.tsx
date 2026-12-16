@@ -28,6 +28,17 @@ function OptionLabel({ label, text }: { readonly label: string; readonly text: s
   );
 }
 
+function GroupLabel({ group }: { readonly group: SearchGroup }) {
+  return (
+    <ComboboxGroupLabel className='flex gap-1.5 px-3 pt-2 pb-1 text-table font-semibold text-ink-1'>
+      {group.value}
+      {group.note === undefined ? null : (
+        <span className='font-normal text-ink-3'>{group.note}</span>
+      )}
+    </ComboboxGroupLabel>
+  );
+}
+
 interface SearchPanelBodyProps {
   readonly view: PanelView;
   readonly text: string;
@@ -53,48 +64,77 @@ export function SearchPanelBody({ view, text, touch }: SearchPanelBodyProps) {
           view.groups.length === 0 && 'hidden'
         )}
       >
-        {(group: SearchGroup) => (
-          <ComboboxGroup
-            key={group.value}
-            items={[...group.items]}
-            className={cn(!grid && 'border-t border-line pt-1 first:border-t-0 first:pt-0')}
-          >
-            <ComboboxGroupLabel className='flex gap-1.5 px-3 pt-2 pb-1 text-table font-semibold text-ink-1'>
-              {group.value}
-              {group.note === undefined ? null : (
-                <span className='font-normal text-ink-3'>{group.note}</span>
-              )}
-            </ComboboxGroupLabel>
-            <ComboboxCollection>
-              {(option: SearchOption) => (
-                <ComboboxItem
-                  key={option.id}
-                  value={option}
-                  disabled={option.disabled === true}
-                  className={cn(
-                    'gap-2 rounded-row px-3 pr-3 text-label font-medium text-ink-2 data-highlighted:bg-press data-highlighted:text-ink-1',
-                    touch ? 'h-11' : 'h-9'
+        {(group: SearchGroup) =>
+          group.chips === true ? (
+            // 내 사업장 줄은 판 폭 전체에 칩으로 잇는다. 방향키는 여전히 한 줄로 오간다.
+            <ComboboxGroup
+              key={group.value}
+              items={[...group.items]}
+              className='col-span-full mt-1 border-t border-line pt-1'
+            >
+              <GroupLabel group={group} />
+              <div className='flex flex-wrap gap-1.5 px-3 pb-2'>
+                <ComboboxCollection>
+                  {(option: SearchOption) => (
+                    <ComboboxItem
+                      key={option.id}
+                      value={option}
+                      title={option.label}
+                      className={cn(
+                        'w-auto max-w-56 rounded-chip px-2 pr-2 text-table font-semibold data-highlighted:ring-2 data-highlighted:ring-ring',
+                        touch ? 'h-11' : 'h-7',
+                        option.id === 'business:all'
+                          ? 'bg-brand-weak text-brand-strong'
+                          : 'bg-press text-ink-2'
+                      )}
+                    >
+                      {/* 사업장 이름이 길면 줄을 넘기지 않고 끝을 줄인다. 전체 이름은 title이 말한다. */}
+                      <span className='min-w-0 truncate'>{option.label}</span>
+                    </ComboboxItem>
                   )}
-                >
-                  {/* 빈 칸의 메뉴 묶음은 시안대로 보통 굵기·옅은 글자이고, 친 글로 찾은 줄만 진하게 세운다. */}
-                  <span
+                </ComboboxCollection>
+              </div>
+            </ComboboxGroup>
+          ) : (
+            <ComboboxGroup
+              key={group.value}
+              items={[...group.items]}
+              className={cn(!grid && 'border-t border-line pt-1 first:border-t-0 first:pt-0')}
+            >
+              <GroupLabel group={group} />
+              <ComboboxCollection>
+                {(option: SearchOption) => (
+                  <ComboboxItem
+                    key={option.id}
+                    value={option}
+                    disabled={option.disabled === true}
+                    aria-current={option.current === true ? 'page' : undefined}
                     className={cn(
-                      'min-w-0 truncate',
-                      grid ? 'font-medium text-ink-2' : 'font-semibold text-ink-1'
+                      'gap-2 rounded-row px-3 pr-3 text-label font-medium text-ink-2 data-highlighted:bg-press data-highlighted:text-ink-1',
+                      option.current === true && 'bg-press text-ink-1',
+                      touch ? 'h-11' : 'h-9'
                     )}
                   >
-                    <OptionLabel label={option.label} text={text} />
-                  </span>
-                  {option.sub === null ? null : (
-                    <span className='ms-auto shrink-0 truncate text-table font-normal text-ink-3'>
-                      {option.sub}
+                    {/* 빈 칸의 메뉴 묶음은 시안대로 보통 굵기·옅은 글자이고, 친 글로 찾은 줄만 진하게 세운다. */}
+                    <span
+                      className={cn(
+                        'min-w-0 truncate',
+                        grid ? 'font-medium text-ink-2' : 'font-semibold text-ink-1'
+                      )}
+                    >
+                      <OptionLabel label={option.label} text={text} />
                     </span>
-                  )}
-                </ComboboxItem>
-              )}
-            </ComboboxCollection>
-          </ComboboxGroup>
-        )}
+                    {option.sub === null ? null : (
+                      <span className='ms-auto shrink-0 truncate text-table font-normal text-ink-3'>
+                        {option.sub}
+                      </span>
+                    )}
+                  </ComboboxItem>
+                )}
+              </ComboboxCollection>
+            </ComboboxGroup>
+          )
+        }
       </ComboboxList>
       {/* 상태 한 줄은 늘 같은 자리에 있어 화면 낭독기가 바뀐 글을 읽는다. 비어 있으면 높이를 차지하지 않는다. */}
       <p

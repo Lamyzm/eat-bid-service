@@ -37,7 +37,12 @@ for (const businesses of [1, 10] as const) {
         const box = page.getByRole('combobox', { name: '메뉴·학교·지역 찾기' });
         await box.click();
         const panel = page.locator('[data-slot="combobox-content"]');
-        await expect(panel.getByRole('option', { name: '결과' })).toBeVisible();
+        await expect(panel.getByRole('option', { name: '내 공고' })).toBeVisible();
+        // 사장님 화면 fixture 세션은 운영자라 운영 묶음이 서고, 사업장이 둘 이상이면 내 사업장 줄이 선다(#1019).
+        await expect(panel.getByRole('option', { name: '할 일' })).toBeVisible();
+        await expect(panel.getByRole('option', { name: `${businesses}곳 모두 보기` })).toHaveCount(
+          businesses > 1 ? 1 : 0
+        );
         await box.fill('김해');
         await expect(panel.getByRole('option')).toHaveCount(6);
         const field = await page.locator('[data-slot="workspace-search"]').boundingBox();
@@ -74,6 +79,17 @@ for (const businesses of [1, 10] as const) {
     });
   });
 }
+
+test.describe('내 계정 메뉴', () => {
+  test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}1`) });
+
+  test('가운데 명령 창 대신 내 계정 메뉴의 한 줄로 화면 모드를 바꾼다', async ({ page }) => {
+    await open(page, 1366);
+    await page.getByRole('button', { name: '계정 메뉴' }).click();
+    await page.getByRole('menuitem', { name: '다크 모드로 바꾸기' }).click();
+    await expect(page.locator('html')).toHaveClass(/dark/u);
+  });
+});
 
 test.describe('키보드', () => {
   test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}1`) });

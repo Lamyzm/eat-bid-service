@@ -17,7 +17,11 @@ import { Icons } from '@/shared/ui/icons';
 import { headSearchMaxLength, useHeadSearch } from '../hooks/use-head-search';
 import { useSearchShortcut } from '../hooks/use-search-shortcut';
 import { panelView, SEARCH_PLACEHOLDER } from '../utils/panel-view';
-import type { HeadSearchMenuGroup, SearchOption } from '../utils/search-options';
+import type {
+  HeadSearchBusiness,
+  HeadSearchMenuGroup,
+  SearchOption
+} from '../utils/search-options';
 import { SearchKeys } from './search-keys';
 import { SearchPanelBody } from './search-panel-body';
 import { SearchSheet } from './search-sheet';
@@ -26,9 +30,12 @@ const optionLabel = (option: SearchOption) => option.label;
 const sameOption = (left: SearchOption, right: SearchOption) => left.id === right.id;
 
 export function HeadSearch({
-  menuGroups
+  menuGroups,
+  businesses = []
 }: {
   readonly menuGroups: readonly HeadSearchMenuGroup[];
+  /** 계정의 사업장이다. 둘 이상이면 빈 칸 판 맨 아래에 `내 사업장` 줄을 둔다. */
+  readonly businesses?: readonly HeadSearchBusiness[];
 }) {
   const id = useId();
   const router = useRouter();
@@ -41,7 +48,9 @@ export function HeadSearch({
   const [open, setOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const search = useHeadSearch(text);
-  const view = panelView(text, menuGroups, search);
+  // 지금 화면 탭은 판이 열려 있을 때만 읽는다. 머리는 static shell이라 렌더 중 주소 hook을 쓰면 dynamic 경계로 끌려간다(ADR 0028).
+  const pathname = open ? window.location.pathname : null;
+  const view = panelView(text, menuGroups, search, businesses, undefined, pathname);
 
   // 판을 연 채 창을 1024 위로 넓히면 판은 CSS로 숨는데 대화상자는 남아 화면을 막는다. 그 폭에서는 닫는다.
   useEffect(() => {
@@ -158,6 +167,7 @@ export function HeadSearch({
         open={sheetOpen}
         onOpenChange={setSheetOpen}
         menuGroups={menuGroups}
+        businesses={businesses}
         onChoose={choose}
         returnFocus={sheetTrigger}
       />

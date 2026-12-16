@@ -15,7 +15,7 @@ import {
   CommandList,
   CommandShortcut
 } from '@/shared/ui/command';
-import { navGroups, type NavGroup } from '../nav-config';
+import { adminNavGroups, type NavGroup } from '../nav-config';
 import {
   CommandPaletteContext,
   type CommandPaletteAction,
@@ -143,10 +143,10 @@ export function CommandPaletteRoot({
   );
 }
 
-/** 틀마다 이동 묶음이 다르다 — 업무 틀은 메뉴 넷과 내 계정, 운영 틀은 운영 메뉴와 사장님 화면(#475). 화면 모드 명령은 같다. */
+/** 운영 틀만 쓴다 — 업무 틀은 머리 찾기 칸이 Ctrl K를 받는다(#938). 이동 묶음은 운영 메뉴와 사장님 화면(#475)이다. */
 export default function CommandPalette({
   children,
-  groups = navGroups
+  groups = adminNavGroups
 }: {
   children: React.ReactNode;
   groups?: readonly NavGroup[];
