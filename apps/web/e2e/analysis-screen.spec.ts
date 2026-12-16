@@ -106,12 +106,12 @@ test.describe('고름과 이동', () => {
     await expect(page.locator('[data-slot="tooltip-content"]')).toContainText('내 값');
   });
 
-  test('누적 곡선 탭을 고르면 주소에 보기가 실리고 방향키로 자리를 짚어 낙찰 몫을 읽어 준다', async ({
+  test('누적 곡선 단추를 고르면 주소에 보기가 실리고 방향키로 자리를 짚어 낙찰 몫을 읽어 준다', async ({
     page
   }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto('/analysis');
-    await page.getByRole('tab', { name: '누적 곡선' }).click();
+    await page.getByRole('button', { name: '누적 곡선' }).click();
     await expect(page).toHaveURL(/chart=curve/);
     const curve = page.getByRole('group', { name: /누적 곡선 그래프예요/ });
     await curve.focus();

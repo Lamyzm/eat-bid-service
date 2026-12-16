@@ -46,12 +46,7 @@ export function AreaAnswerPanel({ pane }: { readonly pane: AreaPaneView }) {
 function Distribution({ pane }: { readonly pane: AreaPaneView }) {
   switch (pane.distribution.kind) {
     case 'chart':
-      return (
-        <AreaDistributionSlot
-          view={pane.distribution.view}
-          marksLabel={pane.distribution.marksLabel}
-        />
-      );
+      return <AreaDistributionSlot view={pane.distribution.view} />;
     case 'too-few':
       return <p className='text-table text-ink-3'>{pane.distribution.reason}</p>;
     case 'unread':

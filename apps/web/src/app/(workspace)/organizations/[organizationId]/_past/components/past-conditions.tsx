@@ -1,5 +1,5 @@
 /**
- * @module 책임: 지난 공고 조건 칩과 판(기간 라디오·하한율 라디오)을 그리고 고른 칸을 조건 hook으로 넘긴다. 칸 옆 숫자는 그 칸을 고르면 남는
+ * @module 책임: 지난 공고 그림 띠의 조건 단추와 판(기간 라디오·하한율 라디오)을 그리고 고른 칸을 조건 hook으로 넘긴다. 칸 옆 숫자는 그 칸을 고르면 남는
  * 이 학교 공고 수다.
  */
 'use client';
@@ -47,11 +47,12 @@ export function PastConditionsChip({ view }: { readonly view: PastView }) {
   return (
     <ConditionPanel
       label={conditionsText(view, conditions)}
-      // 하한율 거름은 늘 걸려 있다(기본도 한 하한율만 본다). 그래서 하한율을 아는 공고가 있으면 칩은 늘 걸린 꼴(파랑)이다 — 시안 `.chip.on`.
       applied={conditions.rate !== null || conditions.period !== '12m'}
+      // 그림 띠의 조건 단추라 걸린 조건이어도 회색이다 — 차트 판에 파랑은 하한 위 내 점뿐이다(사장님 결정 2026-12-16, screen-system §9.6).
+      tone='neutral'
       groups={groupsOf(view, conditions)}
       layout='list'
-      align='end'
+      align='start'
       footer={`지금 조건 공고 ${formatCount(filterPast(view, conditions).length)}`}
       onChange={(change) => {
         if (!change.checked) return;

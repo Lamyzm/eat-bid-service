@@ -9,6 +9,7 @@ import { type ReactNode, useId } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { ConditionRow, type ConditionRowView } from '@/shared/ui/condition-row';
+import { Icons } from '@/shared/ui/icons';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { RadioGroup } from '@/shared/ui/radio-group';
 
@@ -49,6 +50,11 @@ interface ConditionPanelProps {
   readonly footer: ReactNode;
   readonly onChange: (change: ConditionChange) => void;
   readonly align?: 'start' | 'end';
+  /**
+   * `neutral`은 걸린 조건이어도 늘 회색 칩에 여닫이 표지(⌄)를 단다. 차트 판 띠의 조건 단추가 쓴다 — 차트 판 하나에 파랑은 하한 위 내 점뿐이라
+   * 걸린 조건을 파랑으로 칠하지 않는다(screen-system §9.6, 사장님 결정 2026-12-16). 기본 `applied`는 걸리면 파랑이다.
+   */
+  readonly tone?: 'applied' | 'neutral';
 }
 
 export function ConditionPanel({
@@ -58,16 +64,24 @@ export function ConditionPanel({
   layout,
   footer,
   onChange,
-  align = 'start'
+  align = 'start',
+  tone = 'applied'
 }: ConditionPanelProps) {
+  const neutral = tone === 'neutral';
   return (
     <Popover>
       <PopoverTrigger
         appearance='bare'
         title={label}
-        render={<Button variant={applied ? 'chip-brand' : 'chip'} className='max-w-full' />}
+        render={
+          <Button
+            variant={applied && !neutral ? 'chip-brand' : 'chip'}
+            className={cn('max-w-full', neutral && 'pr-1')}
+          />
+        }
       >
         <span className='truncate'>{label}</span>
+        {neutral ? <Icons.chevronDown aria-hidden='true' className='size-4 text-ink-3' /> : null}
       </PopoverTrigger>
       <PopoverContent
         variant='kit'

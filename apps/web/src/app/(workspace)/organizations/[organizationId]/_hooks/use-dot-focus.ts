@@ -1,7 +1,8 @@
 /**
  * @module 책임: 점 그림 하나의 짚은 점(포인터에서 가장 가까운 점 또는 방향키로 옮긴 점)을 쥐고, 포인터·키 사건을 그 점으로 바꾼다. 팁은
  * 마우스만 닿으면 키보드 사용자가 숫자를 못 읽으므로 같은 점을 방향키로도 짚게 한다. 학교 상세의 두 그림(지난 공고·산점도)이 쓴다.
- * 공고 상세(`auctions/[auctionId]/_past/hooks/use-dot-focus.ts`)와 같은 꼴이며, 세 화면째가 쓰면 `shared/ui/plot`으로 올린다.
+ * 공고 상세(`auctions/[auctionId]/_past/hooks/use-dot-focus.ts`)와 같은 꼴이며, 세 화면째가 쓰면 `shared/ui/plot`으로 올린다. 짚은 점을 그림
+ * 밖(그림 안 범례)도 읽어야 하면 부르는 쪽이 상태를 쥐고 넘긴다.
  */
 'use client';
 
@@ -11,8 +12,14 @@ import { nearestPoint, type PlotPoint } from '@/shared/ui/plot/nearest-point';
 
 const HOVER_RADIUS = 24;
 
-export function useDotFocus<T extends PlotPoint>(points: readonly T[], order: readonly T[]) {
-  const [activeId, setActiveId] = useState<string | null>(null);
+export function useDotFocus<T extends PlotPoint>(
+  points: readonly T[],
+  order: readonly T[],
+  /** 바깥이 쥔 짚은 점 id와 바꾸개다. 없으면 이 hook이 쥔다. */
+  held?: readonly [string | null, (id: string | null) => void]
+) {
+  const own = useState<string | null>(null);
+  const [activeId, setActiveId] = held ?? own;
   const active = points.find((point) => point.id === activeId) ?? null;
   const step = (delta: number) => {
     if (order.length === 0) return;

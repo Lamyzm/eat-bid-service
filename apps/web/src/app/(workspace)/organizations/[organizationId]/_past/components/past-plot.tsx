@@ -1,6 +1,6 @@
 /**
- * @module 책임: 학교 지난 공고 점 그림 — 하한미달 띠·하한선·가운데 점선·낙찰 점·고른 사업장의 넣은 자리·달 눈금 —
- * 을 그리고, 짚은 점의 팁을 단다. 점은 방향키로도 옮겨 짚는다.
+ * @module 책임: 학교 지난 공고 점 그림 — 하한미달 띠·하한선·가운데 점선·낙찰 점·고른 사업장의 넣은 자리·달 눈금·그림 안 범례 —
+ * 을 그리고, 짚은 점의 팁을 단다. 점은 방향키로도 옮겨 짚고, 짚은 공고의 값은 범례 숫자로도 보인다(screen-system §9.6).
  */
 'use client';
 
@@ -8,6 +8,8 @@ import { useState } from 'react';
 
 import { formatCount } from '@/shared/lib/number-format';
 import { PlotFrame } from '@/shared/ui/plot/plot-frame';
+import { PlotLegend } from '@/shared/ui/plot/plot-legend';
+import { type PlotLegendRow, pickedLegend } from '@/shared/ui/plot/plot-legend-layout';
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
 
 import { useDotFocus } from '@/app/(workspace)/organizations/[organizationId]/_hooks/use-dot-focus';
@@ -15,15 +17,9 @@ import type {
   MonthTick,
   PastRow
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
-import {
-  keyboardOrder,
-  diffSentence,
-  ownMinusAward,
-  PAST_PLOT_HEIGHT,
-  pastPlotModel,
-  type PastDot,
-  type PastPair
-} from '../utils/past-plot';
+import { keyboardOrder, PAST_PLOT_HEIGHT, pastPlotModel } from '../utils/past-plot';
+import { pastPicked } from '../utils/past-legend';
+import { Dot, PairLines, Tip } from './past-plot-marks';
 
 interface PastPlotProps {
   readonly rows: readonly PastRow[];
@@ -38,110 +34,24 @@ interface PastPlotProps {
   readonly label: string;
   /** 그림 보기다. `gap`이면 고른 사업장이 넣은 공고만 내 점과 낙찰 점을 선으로 잇는다. */
   readonly view: 'dots' | 'gap';
-  /** 세로 위 끝을 넘어 그리지 않은 낙찰 공고 수다. 있을 때만 그림 위 가장자리 안에 `↑ N건`을 둔다. */
+  /** 세로 위 끝을 넘어 그리지 않은 낙찰 공고 수다. 있을 때만 그림 위 오른쪽 가장자리 안에 `↑ N건`을 둔다. */
   readonly overCount?: number;
-}
-
-/** 차이 글끼리 이만큼(px) 안이면 뒤 글을 빼고 팁에 맡긴다 — 한 달에 두 건이면 글이 겹친다. */
-const DIFF_LABEL_GAP = 52;
-
-function PairLines({
-  pairs,
-  plotRight
-}: {
-  readonly pairs: readonly PastPair[];
-  readonly plotRight: number;
-}) {
-  let lastLabelX = Number.NEGATIVE_INFINITY;
-  return pairs.map((pair) => {
-    const showLabel = pair.x - lastLabelX >= DIFF_LABEL_GAP;
-    if (showLabel) lastLabelX = pair.x;
-    return (
-      <g key={pair.id} aria-hidden='true'>
-        <line
-          x1={pair.x}
-          x2={pair.x}
-          y1={pair.awardY}
-          y2={pair.ownY}
-          className='stroke-ink-3'
-          strokeWidth={1.5}
-        />
-        {showLabel ? (
-          <text
-            // 하한선·가운데 점선 위에 걸려도 읽히게 판 색 테두리를 글 뒤에 깐다. 오른쪽 끝 가까이는 선 왼쪽에 둔다.
-            x={pair.x > plotRight - 64 ? pair.x - 7 : pair.x + 7}
-            y={(pair.awardY + pair.ownY) / 2 + 4}
-            textAnchor={pair.x > plotRight - 64 ? 'end' : 'start'}
-            paintOrder='stroke'
-            strokeWidth={3}
-            strokeLinejoin='round'
-            className='fill-ink-2 stroke-panel text-label font-semibold tabular-nums'
-          >
-            {pair.diffText}
-          </text>
-        ) : null}
-      </g>
-    );
-  });
-}
-
-function Tip({ dot, businessName }: { readonly dot: PastDot; readonly businessName: string }) {
-  const { row } = dot;
-  const diff = ownMinusAward(row, dot.own);
-  // 첫 줄은 사장님이 eaT에서 보는 기초금액 대비 % 값이다. 하한선과의 차(%p)는 세로축이 말하므로 아랫줄로 둔다.
-  if (dot.kind === 'own')
-    return (
-      <div className='grid gap-0.5 text-table tabular-nums'>
-        <span className='font-semibold text-ink-1'>
-          {businessName} 내 값 {dot.own?.valueText ?? '–'}
-        </span>
-        <span>{row.dateText} 개찰</span>
-        <span>{dot.below ? '하한미달' : '하한선 위'}</span>
-        {diff === null ? null : <span>{diffSentence(diff)}</span>}
-      </div>
-    );
-  return (
-    <div className='grid gap-0.5 text-table tabular-nums'>
-      <span className='font-semibold text-ink-1'>낙찰 값 {row.winningText ?? '–'}</span>
-      <span>{row.dateText} 개찰</span>
-      <span>하한선과 차이 {row.gapText}</span>
-      <span>참여 {row.biddersText}</span>
-      {row.winnerName === null ? null : <span>낙찰 업체 {row.winnerName}</span>}
-    </div>
-  );
-}
-
-function Dot({ dot, active }: { readonly dot: PastDot; readonly active: boolean }) {
-  if (dot.kind === 'own')
-    return (
-      <circle
-        cx={dot.x}
-        cy={dot.y}
-        r={active ? 6.5 : 5}
-        // 내 점은 하한 위면 파랑, 하한미달이면 빨강으로 채운다(사장님 결정 2026-12-16·확정 시안 core9, screen-system §9.3).
-        className={dot.below ? 'fill-danger stroke-panel' : 'fill-brand stroke-panel'}
-        strokeWidth={active ? 2.5 : 1.5}
-      />
-    );
-  return (
-    <circle
-      cx={dot.x}
-      cy={dot.y}
-      r={active ? 6 : 4.5}
-      className='fill-ink-1 stroke-panel'
-      strokeWidth={2}
-    />
-  );
+  /** 그림 안 범례 줄(기본 값)이다. 짚은 공고가 있으면 그 공고 값으로 바꿔 보인다. */
+  readonly legend: readonly PlotLegendRow[];
+  /** 범례가 비운 높이(px)다. 보기를 바꿔도 같게 부르는 쪽이 두 보기 중 큰 줄 수로 정한다. */
+  readonly inset: number;
 }
 
 function PlotLayers({
   width,
   frame,
-  props
+  props,
+  held
 }: {
   readonly width: number;
   readonly frame: HTMLDivElement | null;
   readonly props: PastPlotProps;
+  readonly held: readonly [string | null, (id: string | null) => void];
 }) {
   const model = pastPlotModel({
     width,
@@ -153,11 +63,12 @@ function PlotLayers({
     showAwards: props.showAwards,
     medianPp: props.medianPp,
     top: props.top,
-    view: props.view
+    view: props.view,
+    inset: props.inset
   });
-  const focus = useDotFocus(model.dots, keyboardOrder(model.dots));
+  const focus = useDotFocus(model.dots, keyboardOrder(model.dots), held);
   const active = focus.active;
-  const height = PAST_PLOT_HEIGHT;
+  const { height } = model;
   return (
     <g
       tabIndex={0}
@@ -168,7 +79,8 @@ function PlotLayers({
       onPointerLeave={focus.onPointerLeave}
       onKeyDown={focus.onKeyDown}
       onBlur={focus.onBlur}
-      className='cursor-crosshair outline-none focus-visible:[&>rect:first-child]:stroke-brand'
+      // 그림 안 초점 테두리는 검정이다 — 차트 판에 파랑은 내 점뿐이다(§9.6).
+      className='cursor-crosshair outline-none focus-visible:[&>rect:first-child]:stroke-ink-1'
     >
       <rect x={0} y={0} width={width} height={height} fill='transparent' strokeWidth={2} rx={8} />
       <rect
@@ -205,11 +117,12 @@ function PlotLayers({
         하한선
       </text>
       {props.overCount === undefined || props.overCount === 0 ? null : (
-        // 위 끝을 넘은 공고는 그림 위 가장자리 안 작은 표시로만 둔다(사장님 지적 12-16: 그림 위 설명 줄이 판을 두껍게 했다).
-        // 낭독기는 판의 숨은 문장이 말한다(SVG 글의 aria-label은 읽히지 않는다).
+        // 위 끝을 넘은 공고는 그림 위 오른쪽 가장자리 안 작은 표시로만 둔다(사장님 지적 12-16: 그림 위 설명 줄이 판을 두껍게 했다). 왼쪽은
+        // 그림 안 범례 자리다(§9.6). 낭독기는 판의 숨은 문장이 말한다(SVG 글의 aria-label은 읽히지 않는다).
         <text
-          x={8}
+          x={model.plotRight - 8}
           y={(model.levels.at(-1)?.y ?? 4) + 16}
+          textAnchor='end'
           aria-hidden='true'
           className='fill-ink-2 text-label font-semibold tabular-nums'
         >
@@ -286,14 +199,29 @@ function PlotLayers({
 
 export function PastPlot(props: PastPlotProps) {
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
+  // 짚은 점은 그림 밖 범례도 읽으므로 여기서 쥔다. 점 id는 낙찰 점이 공고 id, 내 점이 `own-공고 id`다.
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const pickedRow =
+    activeId === null
+      ? undefined
+      : props.rows.find((row) => row.auctionId === activeId.replace(/^own-/, ''));
+  const legend = pickedLegend(
+    props.legend,
+    pickedRow === undefined ? null : pastPicked(pickedRow, props.business?.businessId ?? null)
+  );
   return (
-    <PlotFrame
-      height={PAST_PLOT_HEIGHT}
-      label={props.label}
-      onFrame={setFrame}
-      svgProps={{ role: 'group' }}
-    >
-      {(width) => <PlotLayers width={width} frame={frame} props={props} />}
-    </PlotFrame>
+    <div className='relative'>
+      <PlotFrame
+        height={PAST_PLOT_HEIGHT + props.inset}
+        label={props.label}
+        onFrame={setFrame}
+        svgProps={{ role: 'group' }}
+      >
+        {(width) => (
+          <PlotLayers width={width} frame={frame} props={props} held={[activeId, setActiveId]} />
+        )}
+      </PlotFrame>
+      <PlotLegend label='범례' rows={legend} />
+    </div>
   );
 }

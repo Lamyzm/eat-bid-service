@@ -1,53 +1,37 @@
 /**
- * @module 책임: 하한선 기준 낙찰 값 누적 곡선 칸(구간 경계마다 "이 자리 이상에서 낙찰된 공고 몫" 곡선·하한선·내 점·짚은 마디 팁)을 SVG로
- * 그린다. 분포 막대와 같은 가로축·같은 높이라 보기 탭을 바꿔도 아래 칸이 흔들리지 않는다. 마디·점은 방향키로도 짚는다(§9.5).
+ * @module 책임: 하한선 기준 낙찰 값 누적 곡선 칸(구간 경계마다 "이 자리 이상에서 낙찰된 공고 몫" 곡선·하한선·가운데 선·내 점·그림 안 범례·
+ * 짚은 마디 팁)을 SVG로 그린다. 분포 막대와 같은 가로축·같은 범례 줄 수·같은 높이라 보기를 바꿔도 아래 칸이 흔들리지 않는다. 마디·점은
+ * 방향키로도 짚고, 짚은 값은 범례 숫자로도 보인다(screen-system §9.5·§9.6).
  */
 'use client';
 
 import { type KeyboardEvent, type PointerEvent, useMemo, useState } from 'react';
 
 import { cn } from '@/shared/lib/cn';
-import { formatCount } from '@/shared/lib/number-format';
 import { nearestPoint } from '@/shared/ui/plot/nearest-point';
 import { PlotFrame } from '@/shared/ui/plot/plot-frame';
+import { PlotLegend } from '@/shared/ui/plot/plot-legend';
+import { legendInset, pickedLegend } from '@/shared/ui/plot/plot-legend-layout';
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
-import { linearScale } from '@/shared/ui/plot/scale';
 
+import { type CumulativeTarget, cumulativePlot } from '../utils/cumulative-plot';
+import { cumulativeSteps, cumulativeSummary } from '../utils/cumulative-view';
 import {
-  cumulativeSteps,
-  cumulativeSummary,
-  markStep,
-  shareText,
-  stepPhrase,
-  stepTip
-} from '../utils/cumulative-view';
-import { type DistributionView, isUnderFloor, markTip } from '../utils/distribution-view';
+  areaLegendEntries,
+  legendRowsOf,
+  markPicked,
+  type MarksToggle,
+  stepPicked
+} from '../utils/distribution-legend';
+import type { DistributionView } from '../utils/distribution-view';
 
-const PAD = { left: 4, right: 44, top: 16, bottom: 28 } as const;
-
-/** 내 점 팁 끝줄이다. 점이 선 마디(그 값을 품은 구간의 왼쪽 경계) 자리를 이름으로 붙여 그 자리 이상에서 낙찰된 공고 수와 몫을 말한다. */
-function edgeLine(
-  edge: { readonly atOrAbovePp: string; readonly count: number },
-  total: number
-): string {
-  return `${stepPhrase(edge.atOrAbovePp)} ${formatCount(edge.count)} (${shareText(edge.count, total)})`;
-}
 /** 포인터가 점에서 이만큼(px) 안이면 마디보다 내 점을 짚는다. */
 const MARK_RADIUS = 10;
-
-interface Target {
-  readonly id: string;
-  readonly x: number;
-  readonly y: number;
-  readonly title: string;
-  readonly lines: readonly string[];
-  readonly kind: 'step' | 'mark';
-  readonly under: boolean;
-}
 
 function Layers({
   width,
   height,
+  inset,
   view,
   frame,
   active,
@@ -55,64 +39,15 @@ function Layers({
 }: {
   readonly width: number;
   readonly height: number;
+  readonly inset: number;
   readonly view: DistributionView;
   readonly frame: HTMLDivElement | null;
-  readonly active: Target | null;
-  readonly setActive: (target: Target | null) => void;
+  readonly active: CumulativeTarget | null;
+  readonly setActive: (target: CumulativeTarget | null) => void;
 }) {
   const steps = useMemo(() => cumulativeSteps(view), [view]);
-  const plotRight = Math.max(1, width - PAD.right);
-  const x = linearScale([Number(view.axis.minPp), Number(view.axis.maxPp)], [PAD.left, plotRight]);
-  const y = linearScale([0, 1], [height - PAD.bottom, PAD.top]);
-  const total = Math.max(1, view.total);
-  const stepTargets: Target[] = steps.map((step) => ({
-    id: `step-${step.atOrAbovePp}`,
-    x: x.toPixel(Number(step.atOrAbovePp)),
-    y: y.toPixel(step.count / total),
-    kind: 'step',
-    under: false,
-    ...stepTip(step, view.total)
-  }));
-  const minPp = Number(view.axis.minPp);
-  const maxPp = Number(view.axis.maxPp);
-  // 그린 선 위 높이다. 마디 사이는 그린 직선을 따른다 — 점이 제 값 자리에 서되 선에서 떨어져 뜨지 않게 한다.
-  const lineY = (pp: number): number => {
-    const px = x.toPixel(pp);
-    const first = stepTargets[0];
-    if (first === undefined) return y.toPixel(0);
-    if (px <= first.x) return first.y;
-    for (let index = 1; index < stepTargets.length; index += 1) {
-      const left = stepTargets[index - 1];
-      const right = stepTargets[index];
-      if (left === undefined || right === undefined || px > right.x) continue;
-      return left.y + ((right.y - left.y) * (px - left.x)) / Math.max(1, right.x - left.x);
-    }
-    return stepTargets.at(-1)?.y ?? y.toPixel(0);
-  };
-  const markTargets: Target[] = view.marks.map((mark, index) => {
-    const edge = markStep(mark, steps);
-    const pp = Math.min(maxPp, Math.max(minPp, Number(mark.gapPp)));
-    const tip = markTip(mark, 1);
-    // 점은 제 값 자리(분포 막대와 같은 가로)에 선다. 팁 끝줄은 그 값이 든 칸의 왼쪽 경계 자리를 이름으로 말한다.
-    return {
-      id: `mark-${index}`,
-      x: x.toPixel(pp),
-      y: lineY(pp),
-      kind: 'mark',
-      under: isUnderFloor(mark),
-      title: tip.title,
-      // 하한미달 값은 마디(하한선부터) 밖이라 끝줄을 두지 않는다 — 첫 줄 `하한선보다 N%p 낮아요`가 자리를 말한다.
-      lines: isUnderFloor(mark) ? tip.lines : [...tip.lines, edgeLine(edge, view.total)]
-    };
-  });
-  const order = [...stepTargets, ...markTargets].toSorted(
-    (left, right) =>
-      left.x - right.x || Number(left.kind === 'mark') - Number(right.kind === 'mark')
-  );
-  const path = stepTargets
-    .map((target, index) => `${index === 0 ? 'M' : 'L'}${target.x},${target.y}`)
-    .join(' ');
-  const floorX = x.toPixel(0);
+  const plot = cumulativePlot({ view, steps, width, height, inset });
+  const { order } = plot;
   const step = (delta: number) => {
     const index = order.findIndex((target) => target.id === active?.id);
     const next =
@@ -136,12 +71,12 @@ function Layers({
     const box = event.currentTarget.getBoundingClientRect();
     const px = event.clientX - box.left;
     const py = event.clientY - box.top;
-    const mark = nearestPoint(markTargets, px, py, MARK_RADIUS);
+    const mark = nearestPoint(plot.markTargets, px, py, MARK_RADIUS);
     if (mark !== null) return setActive(mark);
     // 마디는 가로 자리만으로 고른다 — 곡선 위아래 어디에 대도 그 자리의 몫을 읽는다.
     setActive(
       nearestPoint(
-        stepTargets.map((target) => ({ ...target, y: py })),
+        plot.stepTargets.map((target) => ({ ...target, y: py })),
         px,
         py
       ) ?? null
@@ -157,64 +92,77 @@ function Layers({
       onPointerLeave={() => setActive(null)}
       onKeyDown={onKeyDown}
       onBlur={() => setActive(null)}
-      className='cursor-crosshair outline-none focus-visible:[&>rect:first-child]:stroke-brand'
+      // 그림 안 초점 테두리는 검정이다 — 차트 판에 파랑은 내 점뿐이다(§9.6).
+      className='cursor-crosshair outline-none focus-visible:[&>rect:first-child]:stroke-ink-1'
     >
       <rect x={0} y={0} width={width} height={height} fill='transparent' strokeWidth={2} rx={8} />
       <rect
-        x={PAD.left}
-        y={PAD.top}
-        width={Math.max(0, floorX - PAD.left)}
-        height={height - PAD.top - PAD.bottom}
+        x={4}
+        y={plot.plotTop}
+        width={Math.max(0, plot.floorX - 4)}
+        height={plot.plotBottom - plot.plotTop}
         className='fill-danger-weak'
       />
-      {[0, 0.5, 1].map((share) => (
-        <g key={share}>
-          <line
-            x1={PAD.left}
-            x2={plotRight}
-            y1={y.toPixel(share)}
-            y2={y.toPixel(share)}
-            className='stroke-line'
-          />
+      {plot.levels.map((level) => (
+        <g key={level.label}>
+          <line x1={4} x2={plot.plotRight} y1={level.y} y2={level.y} className='stroke-line' />
           <text
-            x={plotRight + 8}
-            y={y.toPixel(share) + 4}
+            x={plot.plotRight + 8}
+            y={level.y + 4}
             className='fill-ink-3 text-label tabular-nums'
           >
-            {`${share * 100}%`}
+            {level.label}
           </text>
         </g>
       ))}
       <line
-        x1={floorX}
-        x2={floorX}
-        y1={PAD.top}
-        y2={height - PAD.bottom}
+        x1={plot.floorX}
+        x2={plot.floorX}
+        y1={plot.plotTop}
+        y2={plot.plotBottom}
         className='stroke-danger'
         strokeWidth={1.5}
       />
-      {view.axis.ticksPp.map((tick) => (
+      {plot.medianX === null ? null : (
+        // 분포 막대의 가운데 점선과 같은 자리다 — 범례 `가운데` 줄이 두 보기에서 같은 선을 가리킨다.
+        <line
+          x1={plot.medianX}
+          x2={plot.medianX}
+          y1={plot.plotTop}
+          y2={plot.plotBottom}
+          className='stroke-ink-1'
+          strokeWidth={1.5}
+          strokeDasharray='4 4'
+        />
+      )}
+      {plot.ticks.map((tick) => (
         <text
-          key={tick}
-          x={x.toPixel(Number(tick))}
+          key={tick.label}
+          x={tick.x}
           y={height - 8}
-          textAnchor={Number(tick) === Number(view.axis.maxPp) ? 'end' : 'middle'}
+          textAnchor={tick.end ? 'end' : 'middle'}
           className={cn(
             'text-label tabular-nums',
-            Number(tick) === 0 ? 'fill-danger font-semibold' : 'fill-ink-3'
+            tick.floor ? 'fill-danger font-semibold' : 'fill-ink-3'
           )}
         >
-          {Number(tick) === 0 ? '0' : `+${Number(tick)}%p`}
+          {tick.label}
         </text>
       ))}
-      <path d={path} fill='none' className='stroke-ink-2' strokeWidth={2} strokeLinejoin='round' />
+      <path
+        d={plot.path}
+        fill='none'
+        className='stroke-ink-2'
+        strokeWidth={2}
+        strokeLinejoin='round'
+      />
       {active === null ? null : (
         <g aria-hidden='true'>
           <line
             x1={active.x}
             x2={active.x}
-            y1={PAD.top}
-            y2={height - PAD.bottom}
+            y1={plot.plotTop}
+            y2={plot.plotBottom}
             className='stroke-ink-3'
             strokeDasharray='2 3'
           />
@@ -228,7 +176,7 @@ function Layers({
           />
         </g>
       )}
-      {markTargets.map((target) => (
+      {plot.markTargets.map((target) => (
         <circle
           key={target.id}
           cx={target.x}
@@ -258,37 +206,54 @@ function Layers({
 
 export function AreaCumulative({
   view,
+  marks,
   height = 270
 }: {
   readonly view: DistributionView;
-  /** 분포 막대와 같은 높이다 — 보기 탭을 바꿔도 아래 칸이 밀리지 않는다. */
+  /** 범례의 `내 값` 줄 켜고 끄기다. 점이 없으면 null이다. */
+  readonly marks: MarksToggle | null;
+  /** 범례를 뺀 그림 높이다. 분포 막대와 같다 — 보기를 바꿔도 아래 칸이 밀리지 않는다. */
   readonly height?: number;
 }) {
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
-  const [active, setActive] = useState<Target | null>(null);
+  const [active, setActive] = useState<CumulativeTarget | null>(null);
   const steps = useMemo(() => cumulativeSteps(view), [view]);
+  const entries = areaLegendEntries(view, 'curve', marks?.count ?? view.marks.length);
+  const inset = legendInset(entries.length);
+  const pickedStep = active?.kind === 'step' ? steps[active.index] : undefined;
+  const pickedMark = active?.kind === 'mark' ? view.marks[active.index] : undefined;
+  const picked =
+    pickedStep !== undefined
+      ? stepPicked(pickedStep, view.total)
+      : pickedMark !== undefined
+        ? markPicked(pickedMark)
+        : null;
   return (
     <figure className='m-0 min-w-0'>
       <p aria-hidden='true' className='mb-1 text-label text-ink-3'>
         이 값 이상으로 낙찰된 공고 비율
       </p>
-      <PlotFrame
-        height={height}
-        label='낙찰 값 누적 곡선'
-        onFrame={setFrame}
-        svgProps={{ role: 'group' }}
-      >
-        {(width) => (
-          <Layers
-            width={width}
-            height={height}
-            view={view}
-            frame={frame}
-            active={active}
-            setActive={setActive}
-          />
-        )}
-      </PlotFrame>
+      <div className='relative'>
+        <PlotFrame
+          height={height + inset}
+          label='낙찰 값 누적 곡선'
+          onFrame={setFrame}
+          svgProps={{ role: 'group' }}
+        >
+          {(width) => (
+            <Layers
+              width={width}
+              height={height + inset}
+              inset={inset}
+              view={view}
+              frame={frame}
+              active={active}
+              setActive={setActive}
+            />
+          )}
+        </PlotFrame>
+        <PlotLegend label='범례' rows={legendRowsOf(pickedLegend(entries, picked), marks)} />
+      </div>
       <p aria-hidden='true' className='mt-1 text-center text-label text-ink-3'>
         하한선보다 높은 정도(%p)
       </p>

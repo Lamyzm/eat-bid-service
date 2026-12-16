@@ -17,6 +17,7 @@ import type {
   PastRow
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 
+/** 범례를 뺀 그림 높이(px)다. 그림 위-왼쪽 범례가 비운 높이(`inset`)를 더한 것이 실제 높이다(screen-system §9.6). */
 export const PAST_PLOT_HEIGHT = 340;
 /**
  * 세로축 위 끝(%p) 후보다. 셋으로 나눠 떨어지는 값만 두어 눈금 셋이 고르다. 마지막 칸을 넘는 공고는 점 대신 글로 센다.
@@ -47,6 +48,8 @@ export interface PastDot {
 }
 
 export interface PastPlotModel {
+  /** 범례가 비운 높이를 더한 그림 높이(px)다. */
+  readonly height: number;
   readonly dots: readonly PastDot[];
   readonly ticks: readonly { readonly x: number; readonly label: string }[];
   readonly levels: readonly { readonly y: number; readonly label: string }[];
@@ -118,13 +121,16 @@ export function pastPlotModel(input: {
   readonly top: number;
   /** `gap`이면 고른 사업장이 넣은 공고만 두고 내 점과 낙찰 점을 선으로 잇는다(낙찰 점 끄기는 따르지 않는다). */
   readonly view?: 'dots' | 'gap';
+  /** 그림 위-왼쪽 범례가 비운 높이(px)다. 맨 위 눈금이 그만큼 내려온다. */
+  readonly inset?: number;
 }): PastPlotModel {
   const gapView = input.view === 'gap';
-  const height = PAST_PLOT_HEIGHT;
+  const inset = input.inset ?? 0;
+  const height = PAST_PLOT_HEIGHT + inset;
   const plotRight = Math.max(1, input.width - PAD.right);
   const x = linearScale([input.from, input.to], [6, plotRight - 6]);
   const floorY = height - PAD.bottom - BAND_PX;
-  const scale = linearScale([0, input.top], [floorY, PAD.top]);
+  const scale = linearScale([0, input.top], [floorY, PAD.top + inset]);
   // 하한선 아래 넣은 값은 깊이와 상관없이 띠 가운데에 놓는다 — 띠는 "하한미달"이라는 자리이지 눈금이 아니다.
   const yOf = (gap: number) => (gap < 0 ? floorY + BAND_PX / 2 : scale.toPixel(gap));
   const dots: PastDot[] = [];
@@ -184,6 +190,7 @@ export function pastPlotModel(input: {
   // 글 겹침을 가르는 쪽(그림 잎)이 가로 순서로 훑으므로 가로 순으로 둔다. 행은 최근 공고부터 온다.
   pairs.sort((left, right) => left.x - right.x);
   return {
+    height,
     dots: spread,
     pairs,
     ticks: shown

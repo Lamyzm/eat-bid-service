@@ -79,7 +79,12 @@ function targetsOf(chart: Chart, view: DistributionView): ChartTarget[] {
  * `view`가 바뀌면 그림을 새로 만든다. 부르는 쪽은 표시 모델을 렌더마다 새로 짓지 않는다(server에서 받은 값이거나 `useMemo`).
  * 반환의 `failed`는 ECharts를 받지 못한 상태다 — 그림 칸은 빈 채로 두지 않고 요약 글을 보인다. `onKeyDown`·`onBlur`는 그림 틀에 단다.
  */
-export function useDistributionChart(element: HTMLDivElement | null, view: DistributionView) {
+export function useDistributionChart(
+  element: HTMLDivElement | null,
+  view: DistributionView,
+  /** 그림 위-왼쪽 범례가 비운 높이(px)다. 범례 줄 수로만 정해지므로 짚어도 바뀌지 않는다. */
+  insetPx = 0
+) {
   const [active, setActive] = useState<ChartTarget | null>(null);
   const [failed, setFailed] = useState(false);
   const chartRef = useRef<Chart | null>(null);
@@ -100,7 +105,10 @@ export function useDistributionChart(element: HTMLDivElement | null, view: Distr
           const draw = () => {
             chart.resize();
             // 색은 그릴 때마다 테마에서 읽는다. 캔버스 라이브러리라 CSS 변수가 바뀌어도 스스로 다시 칠하지 않는다.
-            chart.setOption(distributionOption(view, chart.getWidth(), readPalette(element)), true);
+            chart.setOption(
+              distributionOption(view, chart.getWidth(), readPalette(element), insetPx),
+              true
+            );
             const targets = targetsOf(chart, view);
             targetsRef.current = targets;
             // 폭이 바뀌면 짚은 자리의 좌표도 바뀐다. 같은 막대·점을 새 좌표로 옮겨 쥔다 — 처음 그린 뒤 크기 감시가 한 번 더 그려도
@@ -158,7 +166,7 @@ export function useDistributionChart(element: HTMLDivElement | null, view: Distr
       // 그림을 새로 만들면 앞 그림의 자리는 뜻이 없다.
       setActive(null);
     };
-  }, [element, view]);
+  }, [element, view, insetPx]);
 
   // 짚은 자리를 그림에도 진하게 보인다 — 팁만 뜨고 어느 막대·점인지 그림에서 못 찾는 일이 없게.
   useEffect(() => {

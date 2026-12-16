@@ -1,6 +1,6 @@
 /**
- * @module 책임: 하한선 기준 낙찰 값 분포 그림 칸(정한 높이의 그림 틀·짚은 막대나 내 점의 팁·범위 밖 건수 글·요약 글)을 그린다. 막대와
- * 점은 마우스로도, 틀에 초점을 둔 뒤 방향키로도 짚는다(screen-system §9.5).
+ * @module 책임: 하한선 기준 낙찰 값 분포 그림 칸(정한 높이의 그림 틀·그림 안 범례·짚은 막대나 내 점의 팁·범위 밖 건수 글·요약 글)을 그린다.
+ * 막대와 점은 마우스로도, 틀에 초점을 둔 뒤 방향키로도 짚고, 짚은 값은 범례 숫자로도 보인다(screen-system §9.5·§9.6).
  */
 'use client';
 
@@ -8,9 +8,18 @@ import { useState } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
+import { PlotLegend } from '@/shared/ui/plot/plot-legend';
+import { legendInset, pickedLegend } from '@/shared/ui/plot/plot-legend-layout';
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
 
 import { type ChartTarget, useDistributionChart } from '../hooks/use-distribution-chart';
+import {
+  areaLegendEntries,
+  binPicked,
+  legendRowsOf,
+  markPicked,
+  type MarksToggle
+} from '../utils/distribution-legend';
 import { stackMarks } from '../utils/distribution-option';
 import {
   binTip,
@@ -24,7 +33,11 @@ interface AreaDistributionProps {
   readonly view: DistributionView;
   /** 그림이 말하는 것 한 문장이다(예: `낙찰 값 분포`). 칸 제목과 같아도 된다. */
   readonly label: string;
-  /** 그림 높이(px)다. ECharts를 받기 전에도 이 높이를 차지해 아래 칸이 밀리지 않는다(CLS 0). */
+  /** 범례의 `내 값` 줄 켜고 끄기다. 점이 없으면 null이다. */
+  readonly marks: MarksToggle | null;
+  /**
+   * 범례를 뺀 그림 높이(px)다. 범례 줄 수만큼 더한 높이를 ECharts를 받기 전부터 차지해 아래 칸이 밀리지 않는다(CLS 0).
+   */
   readonly height?: number;
 }
 
@@ -44,10 +57,19 @@ function tipOf(
   return mark === undefined ? null : markTip(mark, sharing);
 }
 
-export function AreaDistribution({ view, label, height = 270 }: AreaDistributionProps) {
+export function AreaDistribution({ view, label, marks, height = 270 }: AreaDistributionProps) {
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
-  const { active, failed, onKeyDown, onBlur } = useDistributionChart(frame, view);
+  const entries = areaLegendEntries(view, 'bars', marks?.count ?? view.marks.length);
+  const inset = legendInset(entries.length);
+  const { active, failed, onKeyDown, onBlur } = useDistributionChart(frame, view, inset);
   const tip = tipOf(view, active);
+  const pickedMark = active?.kind === 'mark' ? view.marks[active.index] : undefined;
+  const picked =
+    active?.kind === 'bin'
+      ? binPicked(view, active.index)
+      : pickedMark === undefined
+        ? null
+        : markPicked(pickedMark);
   const overflow = view.overflowCount;
   return (
     <figure className='m-0 min-w-0'>
@@ -67,10 +89,12 @@ export function AreaDistribution({ view, label, height = 270 }: AreaDistribution
           onBlur={onBlur}
           className={cn(
             'relative w-full cursor-crosshair rounded-chip outline-none',
-            'focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-panel'
+            // 그림 안 초점 테두리는 검정이다 — 차트 판에 파랑은 내 점뿐이다(§9.6).
+            'focus-visible:ring-2 focus-visible:ring-ink-1 focus-visible:ring-offset-2 focus-visible:ring-offset-panel'
           )}
-          style={{ height }}
+          style={{ height: height + inset }}
         />
+        <PlotLegend label='범례' rows={legendRowsOf(pickedLegend(entries, picked), marks)} />
         {/* 축 오른쪽 끝을 넘은 공고는 그림 오른쪽 가장자리 안 작은 표시로만 둔다(사장님 지적 12-16: 그림 위 설명 줄이 판을 두껍게 했다). */}
         {overflow === 0 ? null : (
           <span
