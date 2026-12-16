@@ -1,14 +1,15 @@
-"""모듈 책임: 확인 대상 대기 줄 하나를 집어 지난 12달 × (B0, K2)를 재생하고, 앞 성적 build의 다른 대상 줄과 함께 새 성적 build로 올린다.
+"""모듈 책임: 성적을 매길 업체 하나를 집어 지난 12달 × (B0, K2, V6)를 재생하고, 앞 성적 build의 다른 업체 줄과 함께 새 성적 build로 올린다.
 
 한 회차의 흐름(ADR 0090 결정 6·8):
 
-1. app 확인 대상과 활성 성적을 읽어 할 일을 정한다(`reader.pending_work`). 새로 계산할 대상도 뺄 대상도 없으면 아무것도 쓰지 않고 끝난다 —
+1. 성적 대상 업체(운영자 확인 대상 + 값 받는 등록 업체, ADR 0123)와 활성 성적을 읽어 할 일을 정한다(`reader.pending_work`). 성적이 없거나
+   끝 달이 지난 달보다 앞선 업체가 계산 대상이다 — 달이 넘어가면 업체마다 한 번씩 다시 계산된다. 할 일이 없으면 아무것도 쓰지 않고 끝난다.
    5분마다 도는 예약이라 대부분의 회차가 여기서 끝난다.
 2. build를 열 때 새로 계산할 대상의 기록 줄을 함께 넣는다. 운영 화면은 이 줄로 "계산 중"을 안다.
 3. 지난 공고를 한 스냅숏에서 18달 읽는다. 재생 달 M의 K2 기억은 M−3~M−1, 그 기억 공고의 시장 특징은 다시 그 앞 석 달을 읽으므로
    가장 이른 재생 달보다 여섯 달 앞까지 있어야 한다. 특징 계산은 달 M보다 앞선 달만 보므로 한 시장으로 열두 달을 재생해도 미래가 새지
    않는다(`learned_pick/features.py`).
-4. 달마다 업체가 실제로 낸 하한 90% 공고를 B0(지금 서버 계산식)와 그 달의 K2 보관 모형으로 다시 굴리고, 업체 실제 값의 같은 숫자를 함께 낸다.
+4. 달마다 업체가 실제로 낸 하한 90% 공고를 B0(지금 서버 계산식), V6(서버와 같은 실험실 동결본), 그 달의 K2 보관 모형으로 다시 굴리고, 업체 실제 값의 같은 숫자를 함께 낸다.
 5. 채움·검증·활성화. 도중에 실패하면 build를 `failed`로 남긴다 — 그 대상은 운영자가 빼고 다시 넣을 때까지 다시 집지 않는다.
 
 `calc_version`은 (규칙 판, 새로 계산할 대상, 옮길 대상, 뺄 대상, 직전 활성 build)의 지문이다. 직전 활성 build를 싣는 까닭은 값 build와
@@ -57,6 +58,7 @@ from eatbid.value_check.replay import (
     replay_rounds,
 )
 from eatbid.value_check.results import ValueCheckReplayResult
+from eatbid.value_check.segment import V6_MODEL_VERSION, v6_pick
 from eatbid.value_check.store import (
     ComputeTarget,
     PsycopgValueCheckStore,
@@ -64,8 +66,8 @@ from eatbid.value_check.store import (
     ScoreRow,
 )
 
-# 재생 규칙의 판이다. 재생·구간·금액 계산을 바꾸면 올린다.
-REPLAY_RULE_VERSION = "vcr1"
+# 재생 규칙의 판이다. 재생·구간·금액 계산이나 모델 목록을 바꾸면 올린다(vcr2: V6 추가, 업체 키).
+REPLAY_RULE_VERSION = "vcr2"
 # 서버 B0 계산식의 판(`market-position-pick.ts`의 version)이다. 서버 계산식이 바뀌면 같이 바꾸고 대조 시험(`b0-parity.json`)을 다시 만든다.
 B0_MODEL_VERSION = "b0-2026-10-10"
 REPLAY_MONTHS = 12
@@ -100,7 +102,7 @@ def score_calc_version(
     previous_active_build_id: int,
     first_month: int,
 ) -> str:
-    """`vcr1-<지문 16자>`. `mart.build.calc_version`(32자) 안에 든다. 재생 달이 바뀌면(달이 넘어가면) 같은 대상이라도 다른 키다."""
+    """`vcr2-<지문 16자>`. `mart.build.calc_version`(32자) 안에 든다. 재생 달이 바뀌면(달이 넘어가면) 같은 대상이라도 다른 키다."""
     text = "|".join(
         [
             "" if compute is None else str(compute),
@@ -195,7 +197,7 @@ def score_firm(
     planned_ratios: Mapping[int, Decimal],
     base_amounts: Mapping[int, Decimal],
 ) -> list[ScoreRow]:
-    """달마다 B0·K2 두 줄을 낸다. 공고 사전은 공고 번호로 찾는다."""
+    """달마다 B0·V6·K2 세 줄을 낸다. 공고 사전은 공고 번호로 찾는다."""
     rows: list[ScoreRow] = []
     for month in months:
         cells = market.firm_rounds(firm, [month])
@@ -213,6 +215,16 @@ def score_firm(
         else:
             score = compare(rounds, [b0 / 10000] * len(rounds))
             rows.append(_row(month, "b0", B0_MODEL_VERSION, actual, score, "computed"))
+        v6 = v6_pick(market, firm, month, cells.tolist())
+        if v6 is None:
+            rows.append(
+                _row(
+                    month, "v6", V6_MODEL_VERSION, actual, None, "below-memory-minimum"
+                )
+            )
+        else:
+            score = compare(rounds, [multiple / 10000 for multiple in v6])
+            rows.append(_row(month, "v6", V6_MODEL_VERSION, actual, score, "computed"))
         model = models.get(month)
         if model is None:
             rows.append(_row(month, "k2", None, actual, None, "no-model"))
@@ -239,7 +251,6 @@ def _skipped(reason: str, waiting: int, work: PendingWork) -> ValueCheckReplayRe
         status="skipped",
         reason=reason,
         build_id=None,
-        value_check_target_id=None,
         supplier_party_id=None,
         from_month=None,
         to_month=None,
@@ -261,24 +272,28 @@ def run_value_check_replay(
     build_sha: str,
     failure_category: str = "CONFIGURATION",
 ) -> ValueCheckReplayResult:
+    first, last = replay_month_range(as_of)
     state = read_check_state(connection)
-    work = pending_work(state)
-    in_score = {row.value_check_target_id for row in state.active_rows}
+    work = pending_work(state, month_first_day(last))
+    current = {
+        row.supplier_party_id
+        for row in state.active_rows
+        if row.to_month >= month_first_day(last)
+    }
     waiting = sum(
-        1 for target in state.targets if target.value_check_target_id not in in_score
+        1 for target in state.targets if target.supplier_party_id not in current
     )
     if work.is_empty:
         return _skipped("no-pending", waiting, work)
     latest = read_history_schedule(connection).latest
     if latest is None:
         return _skipped("no-publication", waiting, work)
-    first, last = replay_month_range(as_of)
-    keep_ids = [row.value_check_target_id for row in work.keep]
+    keep_ids = [row.supplier_party_id for row in work.keep]
     plan = ScoreBuildPlan(
         source_release_id=latest.source_release_id,
         publication_id=latest.publication_id,
         calc_version=score_calc_version(
-            None if work.compute is None else work.compute.value_check_target_id,
+            None if work.compute is None else work.compute.supplier_party_id,
             keep_ids,
             work.dropped,
             state.active_build_id or 0,
@@ -293,7 +308,6 @@ def run_value_check_replay(
         None
         if work.compute is None
         else ComputeTarget(
-            value_check_target_id=work.compute.value_check_target_id,
             supplier_party_id=work.compute.supplier_party_id,
             from_month=month_first_day(first),
             to_month=month_first_day(last),
@@ -363,9 +377,6 @@ def run_value_check_replay(
         status="active",
         reason=None,
         build_id=opened.build_id,
-        value_check_target_id=None
-        if compute is None
-        else compute.value_check_target_id,
         supplier_party_id=None if compute is None else compute.supplier_party_id,
         from_month=month_name_of(first),
         to_month=month_name_of(last),

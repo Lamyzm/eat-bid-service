@@ -73,9 +73,10 @@ entrypoint `firm-marts`(CLI `build-history-marts --set firm`)로 하루 한 번 
 (`learned_pick/frozen/k2-2026-12.npz`)을 운영자 entrypoint `learned-pick-model-import`(`-p frozen-month=2026-12`)로 한 번 올린다.
 이 entrypoint는 어떤 예약에도 들지 않으며 운영 DB 쓰기라 사람이 부른다.
 
-**확인 대상 재생은 5분마다 도는 entrypoint 하나다([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 8).** 같은
-`WorkflowTemplate`의 `value-check-replay`가 app 확인 대상과 활성 성적을 읽어 대기 줄 하나를 고르고, 없으면 쓰지 않고 바로 끝난다.
-있으면 core 지난 18달을 한 스냅숏으로 읽어 그 업체의 지난 12달을 B0·K2로 재생하고 `mart.value_model_score` 새 build로 올린다. mutex는
+**업체 재생 성적은 5분마다 도는 entrypoint 하나다([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 8, [ADR 0123](../adr/0123-value-model-firm-month-score-in-dataplane-replay.md)).** 같은
+`WorkflowTemplate`의 `value-check-replay`가 성적 대상 업체(app 확인 대상 + 값 받는 등록 업체)와 활성 성적을 읽어 계산할 업체 하나를
+고르고(성적이 없거나 끝 달이 지난 달보다 앞선 업체), 없으면 쓰지 않고 바로 끝난다.
+있으면 core 지난 18달을 한 스냅숏으로 읽어 그 업체의 지난 12달을 B0·K2·V6로 재생하고 `mart.value_model_score` 새 build로 올린다. mutex는
 `eatbid-mart-build`이고 priority는 과거 기록 mart(40)·학습 맞춤(30)·재처리 전진(20)보다 낮고 회수(10)보다 높은 15다 — 정시 수집 뒤의 mart 짓기를 밀어내지 않는다. 회차마다
 대기 줄 수를 결과에 남기고, 운영 기대 `value-check-target-waiting`이 30분 넘게 성적에 오르지 않은 대상을 알린다. 지난 달 K2 모형은
 이미지에 실린 연구 달별 모형(`value_check/archive/`)을 운영자 entrypoint `value-check-model-archive`로 한 번 보관한다(활성화하지 않음).
