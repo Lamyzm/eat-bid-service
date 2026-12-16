@@ -493,9 +493,9 @@ jobs:
     # 시각대는 박지 않는다 — 운영 web·server 파드도 TZ 없이 UTC로 돌아 러너 UTC와 이미 같다.
     env:
       LANG: C.UTF-8
-    # 조각 최장 추정: 화면 1조각 약 9분(2026-12-16 화면 묶음 103개 13.6분 중 layout-grammar·analysis 몫) + 준비 약 1분 → 2배 반올림.
-    # PR 실측으로 다시 맞춘다(#1036). 매달린 job이 병합을 360분 막지 않게 한다(EAT-292).
-    timeout-minutes: 20
+    # 조각 실측(#1036 PR, 2026-12-17): 1조각 508초·2조각 344초·3조각 251초. 최장 8.5분 → 3배 반올림 25분.
+    # 화면 시험이 1조각에 몰리는 편이라(시험 수로 나눔) 여유를 3배로 둔다. 매달린 job이 병합을 360분 막지 않게 한다(EAT-292).
+    timeout-minutes: 25
     steps:
       - name: source checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
