@@ -6,6 +6,7 @@ import {
   Get,
   HttpCode,
   Param,
+  Query,
   Post,
   ServiceUnavailableException,
   UseGuards,
@@ -16,6 +17,7 @@ import {
   operatorValueCheckV1Operations,
   type AddValueCheckTargetCommand,
   type ValueCheckCommandResult,
+  type ValueCheckScoreQuery,
   type ValueCheckScoreV1Response,
   type ValueCheckTargetsV1Response,
 } from "@eatbid/contracts";
@@ -92,10 +94,12 @@ export class OperatorValueCheckController {
   @ResponseSchema(score.successResponses[200].schema)
   async readScore(
     @Param("valueCheckTargetId", new StandardSchemaPipe(score.pathSchema.shape.valueCheckTargetId)) rawTargetId: string,
+    @Query(new StandardSchemaPipe(score.querySchema)) query: ValueCheckScoreQuery,
   ): Promise<ValueCheckScoreV1Response> {
     const valueCheckTargetId = identifier(rawTargetId);
     try {
-      return toValueCheckScoreResponse(valueCheckTargetId, await this.runner.run(this.scores.read(valueCheckTargetId)));
+      const read = this.scores.read(valueCheckTargetId, { withModels: query.include === "models" });
+      return toValueCheckScoreResponse(valueCheckTargetId, await this.runner.run(read));
     } catch (error) {
       return translate(error);
     }
