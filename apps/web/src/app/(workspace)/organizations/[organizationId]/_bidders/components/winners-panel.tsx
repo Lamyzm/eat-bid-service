@@ -28,7 +28,9 @@ export function WinnersPanel({ lines }: { readonly lines: readonly WinnerLineVie
         <h2 id='school-winners-title' className='text-label font-bold text-ink-1'>
           낙찰 업체
         </h2>
-        <span className='text-table text-ink-3'>지난 1년 {formatCount(lines.length)}</span>
+        {lines.length === 0 ? null : (
+          <span className='text-table text-ink-3'>지난 1년 {formatCount(lines.length)}</span>
+        )}
       </div>
       {lines.length === 0 ? (
         <p className='py-2 text-table text-ink-3'>지난 1년 낙찰 업체가 없어요</p>

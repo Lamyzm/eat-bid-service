@@ -102,13 +102,13 @@ export function MyRecordPanel({
           number={record.valued === 0 ? '–' : `낙찰 ${formatCount(record.eatbidWon)}`}
           rest={
             record.valued === 0
-              ? '이 조건에는 값 있던 공고가 없어요'
-              : `값 있던 공고 ${formatCount(record.valued)} 중`
+              ? '이 조건에서는 eatbid 값이 나온 공고가 없어요'
+              : `eatbid 값이 나온 공고 ${formatCount(record.valued)} 중`
           }
         />
         <Line
           term='내 값'
-          number={record.entered === 0 ? '넣은 공고 0건' : `낙찰 ${formatCount(record.won)}`}
+          number={record.entered === 0 ? '넣은 공고 없음' : `낙찰 ${formatCount(record.won)}`}
           rest={
             record.entered === 0
               ? ''

@@ -18,7 +18,9 @@ export function EligibilityAreas({ view }: { readonly view: AreasView }) {
         <h2 id='school-areas-title' className='text-label font-bold text-ink-1'>
           참가제한지역
         </h2>
-        <span className='text-table text-ink-3'>지난 1년 공고</span>
+        {view.kind === 'areas' && view.lines.length > 0 ? (
+          <span className='text-table text-ink-3'>지난 1년 공고</span>
+        ) : null}
       </div>
       {view.kind === 'failed' ? (
         <ReadFailure subject='참가제한지역' />

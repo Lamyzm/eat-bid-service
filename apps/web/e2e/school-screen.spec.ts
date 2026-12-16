@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-import { FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
+import { EMPTY_SCHOOL_ID, FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
 import {
   collectConsoleErrors,
   expectNoComputedGreen,
@@ -78,7 +78,7 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     await expect(heading).toContainText('7,262,100원');
     await expect(heading).toContainText('경남 김해시');
     const bidders = page.locator('[data-slot="school-bidders"]');
-    await expect(bidders).toContainText('명단 받은 공고 18건 중');
+    await expect(bidders).toContainText('참여 명단이 나온 공고 18건 중');
     await expect(bidders.getByText('내 사업장')).toBeVisible();
     await expect(bidders.getByRole('button', { name: '13곳 모두 보기' })).toBeVisible();
   });
@@ -123,6 +123,34 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     await page.keyboard.press('Home');
     await expect(plot.locator('[aria-live="polite"]')).toContainText('낙찰 값');
   });
+});
+
+test.describe('지난 1년 공고가 없는 학교', () => {
+  test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}3`) });
+
+  for (const width of [1366, 2560] as const) {
+    test(`${width}폭에서 빈 그림·표 대신 한 덩이를 두고 빈 표 칸 없이 큰 열과 오른쪽 열만 세운다`, async ({
+      page
+    }) => {
+      await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: null }));
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(`/organizations/${EMPTY_SCHOOL_ID}`);
+      await expect(page.getByRole('heading', { name: '율하새봄초등학교', level: 1 })).toBeVisible();
+      await expect(page.locator('[data-slot="school-past-empty"]')).toContainText(
+        '지난 1년 개찰한 공고가 없어요'
+      );
+      await expect(page.locator('[data-slot="school-table"]')).toHaveCount(0);
+      await expect(page.locator('[data-slot="school-record"]')).toHaveCount(0);
+      // 큰 열과 오른쪽 열 사이에 빈 표 칸이 남지 않는다 — 두 판이 판 사이 간격(16)만큼 떨어진다.
+      const gap = await page.evaluate(() => {
+        const main = document.querySelector('.school-main')?.getBoundingClientRect();
+        const rail = document.querySelector('.school-rail')?.getBoundingClientRect();
+        return main === undefined || rail === undefined ? -1 : rail.left - main.right;
+      });
+      if (width >= 2560) expect(gap).toBeLessThanOrEqual(16);
+      expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
 });
 
 test.describe('없는 학교', () => {

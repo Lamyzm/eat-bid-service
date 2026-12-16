@@ -43,6 +43,7 @@ function Board({ board }: { readonly board: SchoolBoard }) {
       <div
         className='school-board'
         data-slot='school-board'
+        data-empty={empty ? '' : undefined}
         style={{ '--school-main-max': mainMax(board) } as CSSProperties}
       >
         <div className='school-main'>
@@ -71,7 +72,8 @@ function Board({ board }: { readonly board: SchoolBoard }) {
         <aside className='school-rail' aria-label='이 학교 정보'>
           <WinnersPanel lines={board.winners} />
           <FrequentBidders view={board.bidders} />
-          <MyRecordPanel view={board.past} businesses={board.businesses} />
+          {/* 지난 공고가 없으면 셀 공고도, 견줄 조건도 없다 — 빈 숫자만 남는 판을 세우지 않는다. */}
+          {empty ? null : <MyRecordPanel view={board.past} businesses={board.businesses} />}
           <EligibilityAreas view={board.areas} />
         </aside>
       </div>

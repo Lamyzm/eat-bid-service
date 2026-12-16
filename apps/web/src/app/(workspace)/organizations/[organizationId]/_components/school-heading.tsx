@@ -11,7 +11,10 @@ export function SchoolHeading({ view }: { readonly view: SchoolHeadingView }) {
     <div className='flex flex-wrap items-end justify-between gap-x-8 gap-y-3'>
       <div className='grid min-w-0 gap-1'>
         <SchoolTitle>{view.name}</SchoolTitle>
-        {view.areaText === null ? null : <p className='text-table text-ink-3'>{view.areaText}</p>}
+        {/* 주소가 아니다 — 학교 이름 바로 아래 지명만 두면 주소로 읽혀서 무엇의 지역인지 앞에 밝힌다. */}
+        {view.areaText === null ? null : (
+          <p className='text-table text-ink-3'>참가제한지역 {view.areaText}</p>
+        )}
       </div>
       {view.facts.length === 0 ? null : (
         <FactList items={view.facts} className='tabular-nums md:justify-end' />

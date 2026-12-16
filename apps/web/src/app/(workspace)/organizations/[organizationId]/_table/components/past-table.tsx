@@ -66,10 +66,10 @@ function Row({ row, picked }: { readonly row: PastRow; readonly picked: SchoolBu
             {row.title}
           </span>
           {/* 둘째 줄은 넓은 표에서 공고번호, 좁은 표에서는 숨긴 칸(개찰일·기초금액·참여·낙찰 업체)을 대신 말한다(시안 400). */}
-          <span className='truncate text-ink-3 @max-3xl/table:hidden'>
+          <span className='truncate text-ink-3 @max-4xl/table:hidden'>
             {row.bidNo ?? '공고번호 모름'}
           </span>
-          <span className='truncate text-ink-3 @3xl/table:hidden'>
+          <span className='truncate text-ink-3 @4xl/table:hidden'>
             <span className='@lg/table:hidden'>{row.dateText} 개찰 · </span>
             {row.baseText} · 참여 {row.biddersText}
             {row.winnerName === null ? '' : ` · ${row.winnerName}`}
@@ -142,7 +142,7 @@ export function PastTable({
                 <TableHead className={MEDIUM_ONLY}>하한선과 차이</TableHead>
                 <TableHead className={cn('text-left', FIRM_ONLY)}>낙찰 업체</TableHead>
                 {picked === null ? null : (
-                  <TableHead className={cn('w-28 max-w-28', MEDIUM_ONLY)}>
+                  <TableHead className={cn('w-24 max-w-24', MEDIUM_ONLY)}>
                     <span className='block truncate'>{picked.name}</span>
                   </TableHead>
                 )}

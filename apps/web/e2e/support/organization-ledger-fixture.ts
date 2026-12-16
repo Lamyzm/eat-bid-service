@@ -33,6 +33,8 @@ import { OWNER_SESSION_COOKIE_PREFIX, SESSION_COOKIE_NAME } from './session-fixt
 
 /** 화면 검사가 여는 학교다. 공고 상세 fixture의 칠산초(41)와 겹치지 않게 따로 둔다. */
 export const FIXTURE_SCHOOL_ID = '42';
+/** 지난 1년 공고가 하나도 없는 학교다(처음 공고를 낸 학교). 빈 학교 갈래와 그 넓은 폭 배치를 본다. */
+export const EMPTY_SCHOOL_ID = '43';
 /** 장부·머리가 없다고 답하는(404 Problem) 기관이다. */
 export const MISSING_SCHOOL_ID = '999';
 const SCHOOL = '진영대창초등학교';
@@ -187,10 +189,10 @@ function notFound(operation: {
   return Response.json(problem, { status: 404 });
 }
 
-function ledger(request: Request): Response {
+function ledger(request: Request, empty: boolean): Response {
   const businesses = sessionBusinesses(request);
   const body = {
-    ...ledgerResponse(ledgerRows(businesses.map((business) => business.businessId))),
+    ...ledgerResponse(empty ? [] : ledgerRows(businesses.map((business) => business.businessId))),
     asOf: AS_OF,
     window: WINDOW,
     businesses: businesses.map((business) => ({ businessId: business.businessId, linked: true }))
@@ -205,7 +207,25 @@ const area = (codeValueId: string, code: string, label: string) => ({
   label
 });
 
-function profile(): Response {
+function profile(empty: boolean): Response {
+  if (empty)
+    return Response.json(
+      organizationProfileV1ResponseSchema.parse({
+        organization: { organizationId: EMPTY_SCHOOL_ID, name: '율하새봄초등학교', type: 'school' },
+        eligibilityAreas: [],
+        summary: {
+          auctionCount: 0,
+          participants: { median: null, sampleCount: 0 },
+          baseAmount: { median: null, sampleCount: 0 }
+        },
+        meta: {
+          asOf: AS_OF,
+          window: WINDOW,
+          roundSummaryBuild: lineage('org-round-1', null),
+          eligibilityRoundBuild: lineage('eligibility-round-1', 'eat:eligibility-area')
+        }
+      })
+    );
   return Response.json(
     organizationProfileV1ResponseSchema.parse({
       organization: { organizationId: FIXTURE_SCHOOL_ID, name: SCHOOL, type: 'school' },
@@ -246,7 +266,20 @@ const BIDDER_NAMES = [
   '칠산유통'
 ] as const;
 
-function bidders(request: Request): Response {
+function bidders(request: Request, empty: boolean): Response {
+  if (empty)
+    return Response.json(
+      organizationBiddersV1ResponseSchema.parse({
+        bidders: [],
+        meta: {
+          asOf: AS_OF,
+          window: WINDOW,
+          lineage: lineage('supplier-round-1', null),
+          auctionCount: 0,
+          bidderCount: 0
+        }
+      })
+    );
   const [first] = sessionBusinesses(request);
   const lines = BIDDER_NAMES.map((name, index) => ({
     supplierPartyId: String(5100 + index),
@@ -302,9 +335,12 @@ function openRow(now: number, auctionId: string, index: number) {
   };
 }
 
-function openAuctions(): Response {
+function openAuctions(organization: string): Response {
   const now = Date.now();
-  const auctions = OPEN_AUCTION_IDS.map((auctionId, index) => openRow(now, auctionId, index));
+  const auctions =
+    organization === FIXTURE_SCHOOL_ID
+      ? OPEN_AUCTION_IDS.map((auctionId, index) => openRow(now, auctionId, index))
+      : [];
   return Response.json(
     openAuctionListV1ResponseSchema.parse({
       auctions,
@@ -327,7 +363,7 @@ function openAuctions(): Response {
         closesWithinHours: null,
         baseAmountMin: null,
         baseAmountMax: null,
-        organization: FIXTURE_SCHOOL_ID,
+        organization,
         openAuctionSnapshotBuild: lineage('mart-r2', 'eat:auction-location-sigungu'),
         orgRoundSummaryBuild: lineage('org-round-1', null)
       }
@@ -374,29 +410,31 @@ export function organizationLedgerResponse(request: Request): Response | undefin
   const { pathname } = url;
   const ours = (match: RegExpExecArray | null) => {
     const id = decodeURIComponent(match?.[1] ?? '');
-    return id === FIXTURE_SCHOOL_ID || id === MISSING_SCHOOL_ID ? id : null;
+    return [FIXTURE_SCHOOL_ID, EMPTY_SCHOOL_ID, MISSING_SCHOOL_ID].includes(id) ? id : null;
   };
   const ledgerId = ours(LEDGER_PATTERN.exec(pathname));
   if (ledgerId !== null)
     return ledgerId === MISSING_SCHOOL_ID
       ? notFound(auctionLedgerV1Operations.getOrganizationAuctionLedger)
-      : ledger(request);
+      : ledger(request, ledgerId === EMPTY_SCHOOL_ID);
   const profileId = ours(PROFILE_PATTERN.exec(pathname));
   if (profileId !== null)
     return profileId === MISSING_SCHOOL_ID
       ? notFound(organizationDetailV1Operations.getOrganizationProfile)
-      : profile();
+      : profile(profileId === EMPTY_SCHOOL_ID);
   const biddersId = ours(BIDDERS_PATTERN.exec(pathname));
   if (biddersId !== null)
     return biddersId === MISSING_SCHOOL_ID
       ? notFound(organizationDetailV1Operations.listOrganizationBidders)
-      : bidders(request);
+      : bidders(request, biddersId === EMPTY_SCHOOL_ID);
   if (
     pathname === auctionV1Operations.listOpen.openApiPath &&
     url.searchParams.get('organization') !== null
   ) {
     const organization = url.searchParams.get('organization');
-    return organization === FIXTURE_SCHOOL_ID ? openAuctions() : undefined;
+    return organization === FIXTURE_SCHOOL_ID || organization === EMPTY_SCHOOL_ID
+      ? openAuctions(organization)
+      : undefined;
   }
   const values = BID_VALUES_PATTERN.exec(pathname);
   const auctionId = decodeURIComponent(values?.[1] ?? '');

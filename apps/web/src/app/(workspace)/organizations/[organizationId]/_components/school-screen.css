@@ -51,6 +51,11 @@
     grid-template-areas: 'main table rail';
     justify-content: center;
   }
+  /* 지난 공고가 없는 학교는 표 판이 없다. 표 칸을 남기면 그 자리가 빈칸으로 늘어난다. */
+  .school-board[data-empty] {
+    grid-template-columns: minmax(0, var(--school-main-max, 125rem)) 22.5rem;
+    grid-template-areas: 'main rail';
+  }
   .school-rail {
     grid-row: auto;
   }

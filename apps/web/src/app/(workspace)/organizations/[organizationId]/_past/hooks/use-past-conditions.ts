@@ -21,6 +21,8 @@ export function usePastConditions(view: PastView) {
   };
   return {
     conditions,
+    /** 기본(1년·공고가 가장 많은 하한율)에서 바꾼 조건인가. `조건 풀기`를 둘지 가른다. */
+    changed: search.period !== '12m' || conditions.rate !== (view.rates[0]?.value ?? null),
     setPeriod: (period: AwardPointPeriod) => void setSearch({ period }),
     // 기본 하한율(공고가 가장 많은 것)은 주소에서 뺀다.
     setRate: (rate: string) =>

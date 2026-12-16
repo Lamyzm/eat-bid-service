@@ -51,8 +51,7 @@ export function PastPanel({
   readonly businesses: readonly SchoolBusiness[];
   readonly schoolName: string;
 }) {
-  const { conditions, clear } = usePastConditions(view);
-  const changed = conditions.period !== '12m' || conditions.rate !== (view.rates[0]?.value ?? null);
+  const { conditions, changed, clear } = usePastConditions(view);
   const { picked } = usePickedBusiness(businesses);
   const [showAwards, setShowAwards] = useState(true);
   const [showOwn, setShowOwn] = useState(true);
@@ -60,7 +59,7 @@ export function PastPanel({
   const awarded = awardedRows(rows);
   const median = medianGap(rows);
   const top = pastTopPp(awarded.flatMap((row) => (row.gapPp === null ? [] : [row.gapPp])));
-  const topText = `+${top.toFixed(1)}%p`;
+  const topText = top.toFixed(1);
   const over = awarded.filter((row) => plotNumber(row.gapPp ?? '0') > top).length;
   const entered =
     picked === null ? 0 : rows.filter((row) => row.own[picked.businessId] !== undefined).length;
@@ -136,7 +135,9 @@ export function PastPanel({
             </span>
           </div>
           <p className='text-table text-ink-3'>
-            {over === 0 ? `${topText} 넘는 공고 없음` : `${topText} 넘는 공고 ${formatCount(over)}`}
+            {over === 0
+              ? `하한선보다 ${topText}%p 넘게 낙찰된 공고 없음`
+              : `하한선보다 ${topText}%p 넘게 낙찰된 공고 ${formatCount(over)}`}
           </p>
           <PastPlot
             rows={awarded}
