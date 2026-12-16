@@ -158,7 +158,7 @@ spec:
           # 원인이 커밋 diff에 안 보인다(2026-09-09 `/dashboard/today` 삭제, EAT-126).
           # `infra/tests/test_server_health_probes.py`가 이 경로를 `apps/web/src/app`과 대조한다.
           readinessProbe:
-            httpGet: { path: /today, port: 3000 }
+            httpGet: { path: /results, port: 3000 }
             periodSeconds: 10
             timeoutSeconds: 5
 ---

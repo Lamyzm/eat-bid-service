@@ -14,7 +14,7 @@ import {
 import { analysisConditionOptionsResponse } from './analysis-condition-options-fixture';
 import { analysisDistributionResponse } from './analysis-distribution-fixture';
 import { analysisTimeSeriesResponse } from './analysis-time-series-fixture';
-import { areaAnalysisFixtureResponse } from './area-analysis-fixture';
+import { analysisAreasFixtureResponse } from './analysis-areas-fixture';
 import { auctionDetailResponse } from './auction-detail-fixture';
 import { auctionItemCellsResponse } from './auction-item-cells-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
@@ -28,6 +28,7 @@ import { resetValueChecks, valueCheckResponse } from './value-check-fixture';
 import { operatorFirmsResponse } from './operator-firms-fixture';
 import { organizationLedgerResponse } from './organization-ledger-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
+import { myResultsFixtureResponse } from './my-results-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
 import { openAuctionSummaryResponse } from './open-auctions-summary-fixture';
 import { sessionResponse } from './session-fixture';
@@ -312,9 +313,9 @@ Bun.serve({
     const ledger = auctionLedgerResponse(request);
     if (ledger) return ledger;
 
-    // 심화 분석은 참가제한지역 목록과 지역 분석 하나를 읽는다.
-    const areaAnalysis = areaAnalysisFixtureResponse(request);
-    if (areaAnalysis) return areaAnalysis;
+    // 심화 분석은 내 지역 목록·전국 지역과 고른 지역의 요약·분포·내 성적을 읽는다.
+    const analysisAreas = analysisAreasFixtureResponse(request);
+    if (analysisAreas) return analysisAreas;
 
     // 운영자 성적 화면은 고른 업체의 장부 12달을 읽는다(#403·#444).
     const firmLedger = operatorFirmLedgerResponse(request);
@@ -335,6 +336,8 @@ Bun.serve({
     // 넣을 공고(W2)는 사업장 지역 기준 목록·조건 건수·바뀐 줄·수집 표지를 읽는다. 둘러보기(`firm`)만 아래 옛 응답기가 답한다.
     const workBoard = workBoardFixtureResponse(request);
     if (workBoard) return workBoard;
+    const myResults = myResultsFixtureResponse(request);
+    if (myResults) return myResults;
 
     // 넣을 공고는 공고 한 장과 등록 사업장 목록을 읽는다.
     const bidBoard = myBidBoardResponse(request);

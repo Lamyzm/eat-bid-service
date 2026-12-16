@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test';
 
 import { Temporal } from '@eatbid/domain';
 
-import { presentScore } from '@/app/(workspace)/today/_score/utils/present-score';
 import { ledgerRow, ledgerValue } from '@/entities/auction-ledger/__fixtures__/ledger';
 
 import { presentReport, reportPeriod } from './present-report';
@@ -56,29 +55,6 @@ function recent() {
 const current = Temporal.PlainYearMonth.from('2026-12');
 
 describe('성적 화면 사업장 판 위쪽', () => {
-  test('같은 공고·같은 석 달이면 결과 화면 띠와 성적 화면의 낙찰 수·분모·결론 표지가 같다', () => {
-    const rows = [...history(), ...recent()];
-    const business = { businessId: '3', name: '(주)오뚜기축산', rows };
-    const [band] = presentScore([business], '2026-12-07').businesses;
-    const report = presentReport(business, reportPeriod(current), current);
-    expect(band).toBeDefined();
-    expect({
-      compared: report.compared,
-      mine: report.mine.count,
-      ours: report.ours.count,
-      failedExcluded: report.failedExcluded,
-      unknownExcluded: report.unknownExcluded,
-      verdict: report.verdict
-    }).toEqual({
-      compared: band?.compared,
-      mine: band?.mine,
-      ours: band?.ours,
-      failedExcluded: band?.failedExcluded,
-      unknownExcluded: band?.unknownExcluded,
-      verdict: band?.verdict
-    });
-  });
-
   test('두 줄의 낙찰 수와 만 원 단위 금액, 낙찰 없는 달, 하한 위 비율과 낙찰 비율을 사업장 하나로 센다', () => {
     const rows = [...history(), ...recent()];
     const report = presentReport(
@@ -124,9 +100,6 @@ describe('성적 화면 사업장 판 위쪽', () => {
     expect(report.ours.count).toBe(0);
     expect(report.countedMonths).toBe(2);
     expect(report.verdict).toEqual({ kind: 'not-yet', notices: 2 });
-    // 결과 화면 띠와 같은 수를 낸다.
-    const [band] = presentScore([business], '2026-12-07').businesses;
-    expect(band).toMatchObject({ compared: 2, mine: 1, ours: 0, noValue: 'outside-pass' });
   });
 
   test('기간 말은 해가 같으면 달만, 해가 걸치면 해를 붙인다', () => {

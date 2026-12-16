@@ -15,13 +15,17 @@ import type { BusinessBidValueRecord } from "../../application/get-business-bid-
 import type { OpenAuctionRecord } from "../../application/open-auction-reader";
 import { learnedFirmCellWire, learnedPositionWire } from "./learned-pick.presenter";
 
-function auctionWire(auction: OpenAuctionRecord): BusinessBidValueAuctionWire {
+/** 응답에 더 실을 것이다. 요청하지 않은 칸은 key째 빼 옛 확장·web이 모르는 key를 받지 않게 한다. */
+type BusinessBidValueInclude = { readonly businessValue: boolean; readonly auctionContext: boolean };
+
+function auctionWire(auction: OpenAuctionRecord, include: BusinessBidValueInclude): BusinessBidValueAuctionWire {
   return {
     auctionId: bigintText(auction.auctionAttemptId),
     displayBidNo: auction.displayBidNo,
     organizationLabel: auction.organization?.label ?? null,
     floorRate: bidRateWire(auction.floorRate),
     closesAt: instantText(auction.closesAt),
+    ...(include.auctionContext ? { title: auction.title } : {}),
   };
 }
 
@@ -42,9 +46,9 @@ function legacyCellOf(value: Extract<BusinessValueRecord, { kind: "value" }>): B
   }
 }
 
-export function toBusinessBidValueResponse(record: BusinessBidValueRecord, include: { readonly businessValue: boolean }): BusinessBidValueV1Response {
+export function toBusinessBidValueResponse(record: BusinessBidValueRecord, include: BusinessBidValueInclude): BusinessBidValueV1Response {
   if (record.state === "auction-not-found") return { state: "auction-not-found" };
-  const auction = auctionWire(record.auction);
+  const auction = auctionWire(record.auction, include);
   const { value } = record;
   if (include.businessValue) return { state: "valued", auction, value: businessValueWire(value) };
   // 옛 확장에는 이용권 없음을 말할 상태가 없다. 지금까지처럼 값을 받지 않는 사업장으로 닫는다.

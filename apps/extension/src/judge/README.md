@@ -10,4 +10,5 @@
 - `amount-fill.ts`: 금액 넣기 단추를 켤지(ADR 0077 조건 2·5)와 넣은 뒤 다시 읽은 칸이 우리 값인지(조건 4).
 - `server-facts.ts`: Server 응답을 계약 schema로 확인해 세션·등록 맞추기·공고 값 사실로 바꾸는 규칙.
 - `panel-view.ts`: 무엇을 어떤 순서로 묻고 패널에 어떤 상태를 보일지, %·원·마감 표기.
+- `notice-facts.ts`: 값 아래 공고 확인표(학교·공고명, 기초금액·마감·공고번호·하한율)에 끼울 사실과 그 표기(#982).
 - `eat-page-messages.ts`: content script와 패널이 주고받는 메시지 이름(두 칸이 모두 judge만 부를 수 있어 여기 둔다).

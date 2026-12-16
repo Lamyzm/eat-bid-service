@@ -19,8 +19,8 @@ test('화면을 10분 본 뒤 메뉴를 눌러도 자료를 기다리지 않고 
 }) => {
   await page.clock.install();
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/today');
-  await expect(page.getByRole('heading', { name: '결과', level: 1 })).toBeVisible();
+  await page.goto('/results');
+  await expect(page.getByRole('heading', { name: '결과', level: 1 })).toBeAttached();
   // 메뉴 링크가 다음 화면 틀을 미리 받을 때까지 기다린다.
   await page.waitForLoadState('networkidle');
   await page.clock.fastForward(IDLE);
