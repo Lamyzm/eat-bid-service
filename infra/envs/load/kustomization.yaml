@@ -1,0 +1,8 @@
+# 로컬 부하 시험 overlay(ADR 0125 결정 5, #1016). smoke overlay를 그대로 물려받아 운영과 같은 템플릿·Argo·DB 설정을 쓰고,
+# 부하 시험 템플릿 하나만 더한다. 운영 overlay(infra/envs/prod)는 infra/load를 포함하지 않는다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../smoke
+  - ../../load

@@ -27,3 +27,4 @@ tools/m1/*.npy
 # Codex hook 설정은 사용자 전역 $CODEX_HOME/hooks.json이 소유한다. 저장소에는 참고 계약인
 # .codex/hooks.example.json만 둔다.
 .codex/hooks.json
+.load-results/

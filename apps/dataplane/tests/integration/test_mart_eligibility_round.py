@@ -584,3 +584,29 @@ def test_한_build의_줄과_요약은_함께_활성이_되고_채우다_끊기�
     )
     assert stored[0][0] == row_count
     assert stored[0][1] == 2
+
+
+def test_줄마다_최신_개정본의_마감_시각을_싣는다(pipeline_services: PipelineServices) -> None:
+    # 참가 가능 지역 미리보기가 하루별 마감 공고 수를 core 대신 이 줄에서 센다(#1014, ADR 0125). 지역 줄마다 같은 공고의 마감이다.
+    evidence = seed_evidence(pipeline_services)
+    school = seed_organization(pipeline_services, "마감 시각 학교")
+    first = _area(pipeline_services, "93101")
+    second = _area(pipeline_services, "93102")
+    attempt = _round(pipeline_services, evidence, organization_id=school, areas=[first, second])
+    no_deadline = _round(pipeline_services, evidence, organization_id=school, areas=[first])
+    deadline = datetime(2026, 5, 11, 5, 0, tzinfo=UTC)
+    with pipeline_services.connection.cursor() as cursor:
+        cursor.execute(
+            "update core.auction_revision set deadline_at = %s where auction_attempt_id = %s",
+            (deadline, attempt),
+        )
+    pipeline_services.connection.commit()
+
+    rows = fetch_all(
+        pipeline_services,
+        "select eligibility_area_code_value_id, auction_attempt_id, deadline_at from mart.eligibility_round "
+        "where build_id = %s and eligibility_area_code_value_id = any(%s) order by 1, 2",
+        (_build(pipeline_services), [first, second]),
+    )
+
+    assert rows == [(first, attempt, deadline), (first, no_deadline, None), (second, attempt, deadline)]

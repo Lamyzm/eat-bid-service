@@ -101,6 +101,8 @@ describe("사업장 공고 값 HTTP 경계", () => {
     await withServer({ grants: granted }, async (server) => {
       // DB가 없어 소유 판정에서 503으로 멈춘다. 400이 아니면 query 검증은 통과한 것이다.
       expect((await request(server).get(`${path}&include=business-value&include=auction-context`)).status).toBe(503);
+      // 값 모델 목록(ADR 0124)도 받는 값이다.
+      expect((await request(server).get(`${path}&include=business-value&include=value-models`)).status).toBe(503);
       expect((await request(server).get(`${path}&include=closed`)).status).toBe(400);
     });
   });

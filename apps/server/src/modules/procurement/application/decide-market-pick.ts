@@ -23,7 +23,7 @@ import {
 } from "../domain/market-position-pick";
 import { MARKET_POSITION_PICK, type MarketPositionPickMethod } from "../domain/market-position-pick-table";
 import { PLANNED_RATIO_DISTRIBUTION } from "../domain/planned-ratio-distribution-table";
-import type { MarketRoundReader } from "./market-round-reader";
+import type { FirmMarketRound, MarketRoundReader } from "./market-round-reader";
 
 /** 예비 순위 수와 서로 떨어뜨릴 간격(0.0001 단위)이다. 화면이 1~5순위를 보이므로 두 장 뒤 셋이다(PDR-0008). */
 const SPARE_COUNT = 3;
@@ -151,19 +151,32 @@ export class DecideMarketPick {
    * 모든 업체가 `market-data-unavailable`로 닫힌다 — 따로 부를 때도 한 DB 장애는 모든 업체를 함께 닫았다.
    */
   async decideFirms(input: { readonly supplierPartyIds: readonly bigint[]; readonly month: KstMonth }): Promise<ReadonlyMap<bigint, MarketPickDecision>> {
+    return (await this.decideFirmsWithRounds(input)).decisions;
+  }
+
+  /**
+   * `decideFirms`와 같고 읽은 업체 시장 회차도 함께 돌려준다. V6가 같은 회차를 다시 읽지 않고 쓴다(ADR 0124). 시장을 읽지 못하면 회차는 null이다.
+   */
+  async decideFirmsWithRounds(input: { readonly supplierPartyIds: readonly bigint[]; readonly month: KstMonth }): Promise<{
+    readonly decisions: ReadonlyMap<bigint, MarketPickDecision>;
+    readonly rounds: ReadonlyMap<bigint, readonly FirmMarketRound[]> | null;
+  }> {
     const method = MARKET_POSITION_PICK;
     const window = marketPickWindowOf(input.month);
-    if (input.supplierPartyIds.length === 0) return new Map();
+    if (input.supplierPartyIds.length === 0) return { decisions: new Map(), rounds: new Map() };
     try {
       const byFirm = await this.snapshot.run((snapshot) => this.marketRounds.findRoundsByFirm(snapshot, {
         supplierPartyIds: input.supplierPartyIds,
         floorRate: method.floorRate as BidRate,
         ...marketPickOpenedRange(window),
       }));
-      return new Map(input.supplierPartyIds.map((id) => [id, decisionOf(window, byFirm.get(id) ?? [], 1)] as const));
+      return {
+        decisions: new Map(input.supplierPartyIds.map((id) => [id, decisionOf(window, byFirm.get(id) ?? [], 1)] as const)),
+        rounds: byFirm,
+      };
     } catch {
       const unavailable: MarketPickDecision = { kind: "not-applicable", method, window, reasons: ["market-data-unavailable"], marketRounds: null };
-      return new Map(input.supplierPartyIds.map((id) => [id, unavailable] as const));
+      return { decisions: new Map(input.supplierPartyIds.map((id) => [id, unavailable] as const)), rounds: null };
     }
   }
 

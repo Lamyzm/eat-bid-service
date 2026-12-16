@@ -16,13 +16,14 @@ import type { MorningHabitDecision, MorningHabitPickResult } from "./decide-morn
 import type { MyBidBoardRecord } from "./get-my-bid-board";
 
 /** `learned`는 학습 맞춤(ADR 0076 결정 9)이다. 판은 모형 sha256 앞 12자리다. */
-export type BidDisplayMethod = "market-pick" | "national-rule" | "morning-habit" | "learned";
+export type BidDisplayMethod = "market-pick" | "national-rule" | "morning-habit" | "learned" | "segment-pick";
 
 /**
  * 복기가 대조하는 방법이다. 학습 맞춤의 복기는 같은 공고의 이번 달 맞춤 값과 나란히 다시 재는 따로 세기라(ADR 0076 결정 12) 이 복기
- * 화면의 방법 목록에 아직 넣지 않는다 — 장부 reader가 그 줄을 거른다.
+ * 화면의 방법 목록에 아직 넣지 않는다 — 장부 reader가 그 줄을 거른다. 이번 달 선정 V6 줄(`segment-pick`, ADR 0124)도 같은 업체 모델 값이라
+ * 모델별 복기(ADR 0114 결정 6a)가 들어올 때 함께 넣는다.
  */
-export type ReviewedDisplayMethod = Exclude<BidDisplayMethod, "learned">;
+export type ReviewedDisplayMethod = Exclude<BidDisplayMethod, "learned" | "segment-pick">;
 
 export interface BidDisplayEntry {
   readonly auctionAttemptId: bigint;

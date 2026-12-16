@@ -80,6 +80,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
     query: { ...floorQuery(context), regionScheme: "eat:auction-location-sigungu", regionCodeValueId: id(context.samples.sigunguCodeValueId), include: "ranks" },
   }),
   listAreaAwardPoints: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
+  // 크게 보기가 보내는 가장 무거운 꼴이다 — 전국, 열두 달, 품목 거름과 달별 가운데까지.
+  listNationalAwardPoints: () => ({ query: { period: "12m", items: ["육류"], itemUnrestricted: "include", include: ["monthly"] } }),
   getNationalAreas: () => ({}),
   getAreaSummary: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
   getAreaDistribution: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
@@ -117,7 +119,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   getMyReadiness: () => ({}),
   // 오늘 판·결과·심화 분석
   // 대표 요청은 화면이 보내는 가장 무거운 꼴이다(#1046). 넣을 공고는 사업장 값 칸, 내 공고는 아침 갱신·사업장 값을 받는다 — 둘을 합친 꼴이 두 화면의 위다.
-  getMyBidBoard: () => ({ query: { areaBasis: "business", include: ["morning-habit", "business-values", "business-cells"] } }),
+  // 값 모델 목록(ADR 0124, `value-models`)도 넣을 공고가 받으므로 함께 잰다.
+  getMyBidBoard: () => ({ query: { areaBasis: "business", include: ["morning-habit", "business-values", "business-cells", "value-models"] } }),
   getMyBidBoardFacets: () => ({}),
   listMyBidBoardArrivals: (context) => ({ query: { sinceBuildId: id(context.snapshotBuildId) } }),
   getBusinessAuctionLedger: (context) => ({
@@ -131,7 +134,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   listMyAreaAwards: () => ({}),
   getMyAreasOverview: () => ({}),
   getMyAreaRecord: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
-  getMyAuctionBidValues: (context) => ({ path: { auctionId: id(context.openAttemptId) } }),
+  // 공고 상세는 값 모델 목록(ADR 0124)까지 받는다.
+  getMyAuctionBidValues: (context) => ({ path: { auctionId: id(context.openAttemptId) }, query: { include: ["value-models"] } }),
   getMyAuctionOutcome: (context) => ({ path: { auctionId: id(context.samples.auctionAttemptId) } }),
   getMyOrganizationRecord: (context) => ({ path: { organizationId: id(context.samples.organizationId) } }),
   getBusinessAreaAnalysis: (context) => ({
@@ -142,7 +146,7 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   // 확장이 보내는 꼴이다(#1046). 사업장 값과 공고 머리를 함께 받는다.
   getMyBusinessBidValue: (context) => ({
     path: { businessId: id(context.businessIds[0] ?? 0n) },
-    query: { bidNo: context.openBidNo, include: ["business-value", "auction-context"] },
+    query: { bidNo: context.openBidNo, include: ["business-value", "auction-context", "value-models"] },
   }),
   // 운영자 전용(`me` 경로 포함)
   getMyBidReview: (context) => ({ query: { month: context.month } }),
