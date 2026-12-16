@@ -43,7 +43,11 @@ PR 검사의 셈 규칙, 기준을 넘는 operation을 다루는 절차를 적�
 - Nested Loop 안쪽과 SubPlan은 바깥 예상 행만큼 되풀이, InitPlan은 한 번, Materialize·Hash 아래는 한 번.
 - Limit은 아래가 흘려보내는 동안 그 비율만큼, 정렬·집계를 만나면 끝까지. Merge Join은 한쪽이 끝나면 멈춘다고 본다.
 
-실제 행이 아니라 planner의 셈이다. 운영 실측과의 대조(2026-12-16): 오늘 판은 추정 21만 행, #578의 운영 `EXPLAIN ANALYZE`에서 단골 이력 한
+실제 행이 아니라 planner의 셈이다. **셈이 줄었다고 실제가 준 것은 아니다.** 2026-12-17 운영 실측에서 #1013은 셈과 실제가 함께
+줄었지만(681ms → 2.6ms), #1011 품목 건수는 셈이 줄었는데 실제는 늘었고(266ms → 398ms), #1014는 셈만 줄고 실제는 그대로였다. 그래서
+operation을 고치는 PR은 옛·새 SQL을 운영 인자로 렌더해 운영 DB에서 읽기 전용 `EXPLAIN (ANALYZE, BUFFERS)`로 맞대고(매시 :36~:04),
+결과 행 해시가 같은지와 시간·버퍼를 PR 본문에 남긴다. 고칠 후보는 SQL 손질만이 아니라 미리 계산(mart)·캐시(공개 사실 port의 서버 재사용,
+ADR 0113 결정 3)·N+1 묶기·도구 교체를 함께 놓고 고른다(사장님 지시 2026-12-16). 운영 실측과의 대조(2026-12-16): 오늘 판은 추정 21만 행, #578의 운영 `EXPLAIN ANALYZE`에서 단골 이력 한
 문장이 17.9만 행을 읽었다. 셈 규칙을 바꾸면 모든 숫자가 함께 바뀌므로 `exceeds` 값도 같은 변경에서 맞춘다.
 
 ## 4. 동시 1,000명 → 요청 섞임
@@ -139,9 +143,23 @@ pnpm --dir apps/server exec bun test src/testing/read-plan.integration.test.ts -
 **이 PC에서 하네스 확인.** `apps/server/fixtures/load/hold-synthetic-database.ts`가 읽기 계획 검사와 같은 합성 DB(1/100 자료)를 띄운다.
 그 위의 지연은 운영 크기가 아니므로 하네스가 도는지와 상대 순서만 본다. 무거운 일 잠금(`F:/eatbid-local/heavy-lock`) 아래에서 돈다.
 
-**운영 크기 판정(남은 일).** R2 매시 백업의 최신 덤프를 복원한 일회용 DB, 실제 서버 이미지, 수집 쪽 부하(history-marts 재생성과
-poll-results 재생)를 한 Argo WorkflowTemplate `eatbid-load-test`로 묶는다(ADR 0125 결정 5). 운영 클러스터에는 넣지 않으므로 dev 클러스터
-(별도 기기) 또는 이 PC의 k3d가 필요하다. 계획 단계를 돌릴 이미지(bun + fixtures)가 아직 없다.
+**로컬 k3d 회차(사람이 누름).** Argo WorkflowTemplate `eatbid-load-test`(`infra/load/load-test.yaml`)를 이 PC의 k3d에 세워 한 회차를
+돈다. 운영 클러스터에는 넣지 않는다(ADR 0125 결정 5).
+
+```powershell
+pnpm workflow:load-test -- --scale 2 --duration 10m --accounts 1000
+```
+
+- 사장님이 PC를 쓰지 않는 시간에, 사람이 터미널에서 직접 누른다. 터미널이 아니면 시작하지 않는다(예약 없음).
+- 무거운 일 잠금(`F:/eatbid-local/heavy-lock`, `--lock`으로 바꿈)이 잡혀 있으면 시작하지 않는다.
+- 하는 일: k3d 클러스터 `eatbid-load` → argo-smoke와 같은 준비(운영과 같은 Argo chart·overlay·역할·마이그레이션·권한) → 서버·prepare 이미지
+  빌드 → 회차 제출(prepare: 합성 자료·계정·계획 → server daemon → k6와 운영 템플릿의 history-marts 동시 → report) → 결과를
+  `.load-results/<회차>.json`에 쓰고 클러스터를 지운다(`--keep`이면 남김). 수집 부하의 계산 version은 렌더한 `eatbid-dataplane` 기본값을 넘긴다.
+- 언제: 큰 배포 전, 성수기 앞(2월 말·8월 말), 등급 숫자를 바꿀 때.
+- 첫 회차(2026-12-17 0시, 하네스 확인): 배수 0.3·2분·계정 200·합성 자료, history-marts 동시. 요청 6,188개, 51.5 rps, 실패 0,
+  측정 operation 25개 모두 등급 p95 안. 운영 크기 판정은 아니다.
+- 남은 일: 운영 크기 표본(R2 매시 백업 복원)을 채우는 단계. 지금 회차는 합성 1/100 자료(`data=synthetic`)다. 복원본은 사람이 미리 채운 DB에
+  `data=restored`로 돌리는 길을 열어 두었다.
 
 **첫 하네스 실행(2026-12-16, 이 PC, 합성 1/100 자료, 계정 200, 모형의 0.5배 = 약 85 rps, 2분).** 요청 10,177개, 실패 0. 등급 p95를 넘은
 것은 session 셋(세션 197ms·내 사업장 260ms·수집 표지 166ms, 기준 100ms)과 list 둘(조건 칩 449ms·새로 온 공고 432ms, 기준 300ms)이다.

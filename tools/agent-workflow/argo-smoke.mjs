@@ -88,15 +88,22 @@ spec:
  * helm이 실제로 읽는 OpenAPI 문서와 apiserver 준비 상태(/readyz)를 함께 묻는다.
  * 근거: https://kubernetes.io/docs/reference/using-api/health-checks/
  */
-export const API_READY_PROBES = [
-  ["--context", CONTEXT, "get", "--raw", "/readyz"],
-  ["--context", CONTEXT, "api-resources"],
-  ["--context", CONTEXT, "get", "--raw", "/openapi/v2"],
-  ["--context", CONTEXT, "get", "--raw", "/openapi/v3"],
-];
+export function apiReadyProbes(context) {
+  return [
+    ["--context", context, "get", "--raw", "/readyz"],
+    ["--context", context, "api-resources"],
+    ["--context", context, "get", "--raw", "/openapi/v2"],
+    ["--context", context, "get", "--raw", "/openapi/v3"],
+  ];
+}
 
-function kubectlArgs(args) {
-  return ["--context", CONTEXT, "-n", NAMESPACE, ...args];
+export const API_READY_PROBES = apiReadyProbes(CONTEXT);
+
+/** smoke와 부하 시험(load-test.mjs)이 같은 준비 절차를 클러스터 이름·overlay만 바꿔 쓴다. 기본값은 smoke다. */
+export const SMOKE_TARGET = Object.freeze({ cluster: CLUSTER, context: CONTEXT, overlay: OVERLAY });
+
+function kubectlArgs(args, target = SMOKE_TARGET) {
+  return ["--context", target.context, "-n", NAMESPACE, ...args];
 }
 
 /**
@@ -107,24 +114,32 @@ function kubectlArgs(args) {
  * 있고, smoke가 그것을 밀어내면 다른 세션의 kubectl이 조용히 다른 클러스터를 보게 된다. 모든 호출은
  * --context를 명시한다.
  */
-export function planArgoSmoke({ skipBuild = false, gitSha = "0".repeat(40) } = {}) {
+export function planArgoSmoke({
+  skipBuild = false,
+  gitSha = "0".repeat(40),
+  target = SMOKE_TARGET,
+  extraBuilds = [],
+  extraImages = [],
+  secretOverrides = {},
+} = {}) {
   const steps = [
-    { label: "cleanup-before", command: "k3d", args: ["cluster", "delete", CLUSTER], allowFailure: true },
+    { label: "cleanup-before", command: "k3d", args: ["cluster", "delete", target.cluster], allowFailure: true },
     {
       label: "cluster",
       command: "k3d",
-      args: ["cluster", "create", "--config", K3D_CONFIG, "--kubeconfig-switch-context=false"],
+      // 이름을 인자로 주면 설정 파일의 이름을 덮는다. smoke와 부하 시험 클러스터가 서로를 지우지 않는다.
+      args: ["cluster", "create", target.cluster, "--config", K3D_CONFIG, "--kubeconfig-switch-context=false"],
     },
-    { label: "namespace", command: "kubectl", args: ["--context", CONTEXT, "create", "namespace", NAMESPACE] },
+    { label: "namespace", command: "kubectl", args: ["--context", target.context, "create", "namespace", NAMESPACE] },
     // monitoring-rbac.yaml이 argocd namespace의 Role을 함께 내므로 그 namespace가 있어야 apply가 선다.
-    { label: "namespace-argocd", command: "kubectl", args: ["--context", CONTEXT, "create", "namespace", "argocd"] },
+    { label: "namespace-argocd", command: "kubectl", args: ["--context", target.context, "create", "namespace", "argocd"] },
     {
       label: "argo",
       command: "helm",
       args: [
         "upgrade", "--install", "argo-workflows", "argo-workflows",
         "--repo", CHART_REPO, "--version", CHART_VERSION,
-        "--kube-context", CONTEXT, "-n", NAMESPACE, "--wait", "--timeout", "180s",
+        "--kube-context", target.context, "-n", NAMESPACE, "--wait", "--timeout", "180s",
         ...HELM_VALUES.flatMap((value) => ["--set", value]),
       ],
     },
@@ -135,14 +150,20 @@ export function planArgoSmoke({ skipBuild = false, gitSha = "0".repeat(40) } = {
     steps.push(
       { label: "build-dataplane", command: "docker", args: ["build", "--build-arg", `GIT_SHA=${gitSha}`, "-t", "eatbid-dataplane:smoke", "-f", "apps/dataplane/Dockerfile", "apps/dataplane"] },
       { label: "build-migration", command: "docker", args: ["build", "-t", "eatbid-migration:smoke", "-f", "packages/db/Dockerfile", "."] },
+      ...extraBuilds,
     );
   }
-  steps.push({ label: "import", command: "k3d", args: ["image", "import", "eatbid-dataplane:smoke", "eatbid-migration:smoke", "-c", CLUSTER] });
-  for (const [name, data] of Object.entries(DUMMY_SECRETS)) {
+  steps.push({
+    label: "import",
+    command: "k3d",
+    args: ["image", "import", "eatbid-dataplane:smoke", "eatbid-migration:smoke", ...extraImages, "-c", target.cluster],
+  });
+  for (const [name, defaults] of Object.entries(DUMMY_SECRETS)) {
+    const data = { ...defaults, ...(secretOverrides[name] ?? {}) };
     steps.push({
       label: `secret:${name}`,
       command: "kubectl",
-      args: kubectlArgs(["create", "secret", "generic", name, ...Object.entries(data).map(([key, value]) => `--from-literal=${key}=${value}`)]),
+      args: kubectlArgs(["create", "secret", "generic", name, ...Object.entries(data).map(([key, value]) => `--from-literal=${key}=${value}`)], target),
     });
   }
   return steps;
@@ -192,7 +213,7 @@ export function judgeSmoke(workflow) {
  * 기본 maxBuffer(1MB)를 넘겨 ENOBUFS로 smoke 전체가 죽는다(#529, 2026-12-10 CI). 출력을 읽지 않는 질의는
  * 받지 않는다.
  */
-function run(cwd, command, args, { capture = false, discard = false, input } = {}) {
+export function run(cwd, command, args, { capture = false, discard = false, input } = {}) {
   const stdin = input === undefined ? "ignore" : "pipe";
   const result = spawnSync(command, args, {
     cwd,
@@ -207,11 +228,11 @@ function run(cwd, command, args, { capture = false, discard = false, input } = {
   return { status: result.status ?? 1, stdout: String(result.stdout ?? "").trim(), stderr: String(result.stderr ?? "").trim() };
 }
 
-function kubectl(cwd, args, options) {
-  return run(cwd, "kubectl", kubectlArgs(args), options);
+export function kubectl(cwd, args, options, target = SMOKE_TARGET) {
+  return run(cwd, "kubectl", kubectlArgs(args, target), options);
 }
 
-function waitFor(cwd, label, probe, { timeoutMs, intervalMs = 5000 }) {
+export function waitFor(cwd, label, probe, { timeoutMs, intervalMs = 5000 }) {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const verdict = probe();
@@ -221,13 +242,62 @@ function waitFor(cwd, label, probe, { timeoutMs, intervalMs = 5000 }) {
   }
 }
 
-function applyOverlay(cwd) {
-  const rendered = run(cwd, "kubectl", ["kustomize", OVERLAY], { capture: true });
+function applyOverlay(cwd, target = SMOKE_TARGET) {
+  const rendered = run(cwd, "kubectl", ["kustomize", target.overlay], { capture: true });
   if (rendered.status !== 0) throw new Error(`kustomize 렌더 실패:\n${rendered.stderr}`);
   // -n을 붙이지 않는다. 렌더의 모든 객체가 namespace를 이미 갖고 있고, monitoring-rbac.yaml의 Role 둘은
   // argocd namespace라 -n eatbid와 어긋나면 kubectl이 그 둘을 거부한다(2026-09-16 첫 실행에서 실측).
-  const applied = run(cwd, "kubectl", ["--context", CONTEXT, "apply", "-f", "-"], { input: rendered.stdout });
+  const applied = run(cwd, "kubectl", ["--context", target.context, "apply", "-f", "-"], { input: rendered.stdout });
   if (applied.status !== 0) throw new Error("overlay apply 실패");
+}
+
+/**
+ * 클러스터를 만들고 운영과 같은 overlay·Argo·역할·마이그레이션·권한까지 세운다. smoke와 부하 시험이 같은 절차를 쓴다 — 따로
+ * 적으면 두 하네스가 서로 다른 운영을 재현하게 된다. 지우는 일은 호출자가 finally에서 한다.
+ */
+export function prepareCluster(root, steps, target = SMOKE_TARGET) {
+  for (const step of steps) {
+    process.stdout.write(`▶ ${step.label}\n`);
+    const { status } = run(root, step.command, step.args);
+    if (status !== 0 && !step.allowFailure) throw new Error(`${step.label} 단계가 실패했습니다(exit ${status}).`);
+    if (step.label === "cluster") {
+      waitFor(root, "kube-apiserver 준비", () => apiReadyProbes(target.context).every((args) => run(root, "kubectl", args, { discard: true }).status === 0), { timeoutMs: 120_000, intervalMs: 3000 });
+    }
+  }
+
+  // 첫 apply는 Job 둘이 역할 부재로 죽는다(provisioning SQL이 역할 존재를 전제한다). postgres가 뜬 뒤
+  // 역할을 만들고 Job만 지워 다시 apply한다 — manifest는 한 글자도 손대지 않는다.
+  process.stdout.write("▶ apply(1차)\n");
+  applyOverlay(root, target);
+  // rollout status나 socket pg_isready로는 부족하다. postgres 이미지는 initdb 뒤 init 스크립트용 임시 서버를
+  // unix socket에만 띄웠다가 내리고 진짜 서버를 다시 올린다. 그 사이 socket이 사라져 psql이
+  // "No such file or directory"로 죽는다(2026-09-16 main push 회차 실측 — PR 회차는 운으로 지나갔다).
+  // 임시 서버는 TCP를 듣지 않으므로 TCP로 준비를 묻고 roles도 TCP로 넣는다.
+  waitFor(root, "postgres", () => kubectl(root, ["exec", "deployment/postgres", "--", "pg_isready", "-h", "127.0.0.1", "-U", "eatbid"], { capture: true }, target).status === 0, { timeoutMs: 180_000 });
+  process.stdout.write("▶ roles\n");
+  const roles = kubectl(root, ["exec", "deployment/postgres", "--", "psql", "-h", "127.0.0.1", "-U", "eatbid", "-d", "eatbid", "-v", "ON_ERROR_STOP=1", "-c", ROLES_SQL], { capture: true }, target);
+  if (roles.status !== 0) throw new Error(`역할 생성 실패:\n${roles.stderr}`);
+  kubectl(root, ["delete", "job", "eatbid-migration", "eatbid-db-provisioning", "--ignore-not-found"], { capture: true }, target);
+  process.stdout.write("▶ apply(2차)\n");
+  applyOverlay(root, target);
+  // Job의 최종 상태는 pod 실패 횟수가 아니라 conditions로 읽는다. backoffLimit 안의 재시도 중에는 failed가
+  // 1이어도 아직 지지 않은 것이다 — 2026-09-16 3차 실행에서 그 순간을 최종 실패로 읽어 멈췄다.
+  const waitJob = (job) => {
+    process.stdout.write(`▶ wait ${job}\n`);
+    waitFor(root, job, () => {
+      const conditions = kubectl(root, ["get", "job", job, "-o", "jsonpath={.status.conditions[*].type}"], { capture: true }, target).stdout.split(/\s+/);
+      if (conditions.includes("Complete")) return true;
+      if (conditions.includes("Failed")) throw new Error(`${job}이(가) 실패했다. kubectl --context ${target.context} -n ${NAMESPACE} logs job/${job}`);
+      return false;
+    }, { timeoutMs: 300_000 });
+  };
+  waitJob("eatbid-migration");
+  // Argo CD는 sync-wave로 migration(1) 뒤에 provisioning(2)을 세우지만 kubectl apply에는 순서가 없다.
+  // 둘이 함께 뜨면 provisioning이 스키마 없음으로 한 번 죽고 재시도에 기댄다. 순서를 여기서 명시한다.
+  kubectl(root, ["delete", "job", "eatbid-db-provisioning", "--ignore-not-found"], { capture: true }, target);
+  process.stdout.write("▶ apply(3차: provisioning)\n");
+  applyOverlay(root, target);
+  waitJob("eatbid-db-provisioning");
 }
 
 /** 계획을 실행하고 판정한다. 실패한 단계에서 멈추고, 어느 경우든 클러스터를 지운다(--keep 제외). */
@@ -241,48 +311,7 @@ export async function runArgoSmoke({ cwd = process.cwd(), argv = process.argv.sl
   if (!/^[0-9a-f]{40}$/.test(gitSha)) throw new Error("HEAD sha를 읽지 못했습니다.");
 
   try {
-    for (const step of planArgoSmoke({ skipBuild, gitSha })) {
-      process.stdout.write(`▶ ${step.label}\n`);
-      const { status } = run(root, step.command, step.args);
-      if (status !== 0 && !step.allowFailure) throw new Error(`${step.label} 단계가 실패했습니다(exit ${status}).`);
-      if (step.label === "cluster") {
-        waitFor(root, "kube-apiserver 준비", () => API_READY_PROBES.every((args) => run(root, "kubectl", args, { discard: true }).status === 0), { timeoutMs: 120_000, intervalMs: 3000 });
-      }
-    }
-
-    // 첫 apply는 Job 둘이 역할 부재로 죽는다(provisioning SQL이 역할 존재를 전제한다). postgres가 뜬 뒤
-    // 역할을 만들고 Job만 지워 다시 apply한다 — manifest는 한 글자도 손대지 않는다.
-    process.stdout.write("▶ apply(1차)\n");
-    applyOverlay(root);
-    // rollout status나 socket pg_isready로는 부족하다. postgres 이미지는 initdb 뒤 init 스크립트용 임시 서버를
-    // unix socket에만 띄웠다가 내리고 진짜 서버를 다시 올린다. 그 사이 socket이 사라져 psql이
-    // "No such file or directory"로 죽는다(2026-09-16 main push 회차 실측 — PR 회차는 운으로 지나갔다).
-    // 임시 서버는 TCP를 듣지 않으므로 TCP로 준비를 묻고 roles도 TCP로 넣는다.
-    waitFor(root, "postgres", () => kubectl(root, ["exec", "deployment/postgres", "--", "pg_isready", "-h", "127.0.0.1", "-U", "eatbid"], { capture: true }).status === 0, { timeoutMs: 180_000 });
-    process.stdout.write("▶ roles\n");
-    const roles = kubectl(root, ["exec", "deployment/postgres", "--", "psql", "-h", "127.0.0.1", "-U", "eatbid", "-d", "eatbid", "-v", "ON_ERROR_STOP=1", "-c", ROLES_SQL], { capture: true });
-    if (roles.status !== 0) throw new Error(`역할 생성 실패:\n${roles.stderr}`);
-    kubectl(root, ["delete", "job", "eatbid-migration", "eatbid-db-provisioning", "--ignore-not-found"], { capture: true });
-    process.stdout.write("▶ apply(2차)\n");
-    applyOverlay(root);
-    // Job의 최종 상태는 pod 실패 횟수가 아니라 conditions로 읽는다. backoffLimit 안의 재시도 중에는 failed가
-    // 1이어도 아직 지지 않은 것이다 — 2026-09-16 3차 실행에서 그 순간을 최종 실패로 읽어 멈췄다.
-    const waitJob = (job) => {
-      process.stdout.write(`▶ wait ${job}\n`);
-      waitFor(root, job, () => {
-        const conditions = kubectl(root, ["get", "job", job, "-o", "jsonpath={.status.conditions[*].type}"], { capture: true }).stdout.split(/\s+/);
-        if (conditions.includes("Complete")) return true;
-        if (conditions.includes("Failed")) throw new Error(`${job}이(가) 실패했다. kubectl --context ${CONTEXT} -n ${NAMESPACE} logs job/${job}`);
-        return false;
-      }, { timeoutMs: 300_000 });
-    };
-    waitJob("eatbid-migration");
-    // Argo CD는 sync-wave로 migration(1) 뒤에 provisioning(2)을 세우지만 kubectl apply에는 순서가 없다.
-    // 둘이 함께 뜨면 provisioning이 스키마 없음으로 한 번 죽고 재시도에 기댄다. 순서를 여기서 명시한다.
-    kubectl(root, ["delete", "job", "eatbid-db-provisioning", "--ignore-not-found"], { capture: true });
-    process.stdout.write("▶ apply(3차: provisioning)\n");
-    applyOverlay(root);
-    waitJob("eatbid-db-provisioning");
+    prepareCluster(root, planArgoSmoke({ skipBuild, gitSha }));
 
     process.stdout.write("▶ submit\n");
     const created = kubectl(root, ["create", "-f", "-", "-o", "name"], { capture: true, input: SMOKE_WORKFLOW });
