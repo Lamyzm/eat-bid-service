@@ -11,6 +11,7 @@ import { AuctionBidPositionController } from "./presentation/http/auction-bid-po
 import { DecideMarketPick } from "./application/decide-market-pick";
 import { DecideLearnedPick } from "./application/decide-learned-pick";
 import { DecideFirmValueModels } from "./application/decide-firm-value-models";
+import { WarmSegmentParticipation } from "./application/warm-segment-participation";
 import { DecideSegmentPick } from "./application/decide-segment-pick";
 import { DecideValueModelSelection } from "./application/decide-value-model-selection";
 import type { SegmentMarketReader } from "./application/segment-market-reader";
@@ -352,6 +353,13 @@ const decideFirmValueModelsProvider = {
     new DecideFirmValueModels(new DecideValueModelSelection(scores, clock), new DecideSegmentPick(snapshot, segments, clock)),
 };
 
+// 서버가 뜰 때 이번 달 V6 전국 참여 수 집계를 뒤에서 미리 읽는다(ADR 0124). 배포마다 첫 넣을 공고 요청이 기다리지 않게 하려는 것이다.
+const warmSegmentParticipationProvider = {
+  provide: WarmSegmentParticipation,
+  inject: [READ_SNAPSHOT, SEGMENT_MARKET_READER, CLOCK],
+  useFactory: (snapshot: UnitOfWork, segments: SegmentMarketReader, clock: Clock) => new WarmSegmentParticipation(snapshot, segments, clock),
+};
+
 const decideLearnedPickProvider = {
   provide: DecideLearnedPick,
   inject: [
@@ -688,6 +696,7 @@ const findMyBidObservationsProvider = {
     decideMarketPickProvider,
     decideMorningHabitPickProvider,
     decideFirmValueModelsProvider,
+    warmSegmentParticipationProvider,
     decideLearnedPickProvider,
     quietBidDisplayLedgerProvider,
     findAuctionBidPositionProvider,

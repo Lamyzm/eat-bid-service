@@ -35,7 +35,7 @@ function record(k2: number | null, v6: number, b0: number): ValueCheckScoreRecor
 
 function decide(found: ValueCheckScoreRecord | null) {
   const useCase = new DecideValueModelSelection(
-    { readActive: async () => null, readActiveForFirm: async () => found },
+    { readActive: async () => null, readActiveForFirm: async () => found, readActiveForFirms: async (ids) => new Map(ids.map((id) => [id, found])) },
     clock,
   );
   return Effect.runPromise(useCase.decide(BigInt(1946)));

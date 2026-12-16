@@ -379,6 +379,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   같은 이름으로 부르지 않는다.
 - 장부 이전 기간을 다시 계산해 보이던 복기 응답(`getMyBidReview`)은 [ADR 0093](../adr/0093-recommended-value-one-business-per-auction.md)
   결정 7로 지운다. 그 뒤 이 표를 읽는 제품 코드는 없고 쓰기만 이어진다.
+- 이번 달 선정이 V6라 낸 값은 방법 `segment-pick`, 판은 V6 상수표 판(`2026-12-05`)이고 업체를 채운다([ADR 0124](../adr/0124-value-model-month-selection-rule.md)). 선정이 B0라 낸 값은 물러선 맞춤과 같은 `market-pick` 줄이다.
 - 학습 맞춤은 방법 `learned`, 판은 모형 sha256 앞 12자리다. 학습 맞춤 값이 없어 지금 계산식으로 물러선 줄은 실제로 보인 방법
   (이번 달 맞춤)으로 남는다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 9).
 

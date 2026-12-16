@@ -11,10 +11,11 @@ import { positionAmount } from "../domain/bid-position-rule";
 import { kstMonthOf, type KstMonth } from "../domain/kst-month";
 import { MARKET_POSITION_PICK } from "../domain/market-position-pick-table";
 import { PLANNED_RATIO_DISTRIBUTION } from "../domain/planned-ratio-distribution-table";
-import { pickSegmentMultiples, type SegmentPick } from "../domain/segment-position-pick";
+import { pickSegmentMultiples, type ParticipationTable, type SegmentPick, type SegmentRound } from "../domain/segment-position-pick";
 import { SEGMENT_POSITION_PICK } from "../domain/segment-position-pick-table";
 import { marketPickOpenedRange, marketPickWindowOf, type MarketPickWindow } from "./decide-market-pick";
-import type { SegmentMarketReader } from "./segment-market-reader";
+import type { FirmMarketRound } from "./market-round-reader";
+import type { SegmentMarketReader, SegmentTarget } from "./segment-market-reader";
 
 export type SegmentTargetNotApplicableReason = "auction-not-found" | "floor-rate-unobserved" | "floor-rate-outside-market-pick"
   | "base-amount-unobserved";
@@ -63,6 +64,41 @@ export class DecideSegmentPick {
       participation: await this.reader.findParticipation(snapshot, query),
       targets: await this.reader.findTargets(snapshot, input.auctionAttemptIds),
     }));
+    return pickOf(window, read.rounds, read.participation, read.targets, input.auctionAttemptIds);
+  }
+
+  /**
+   * 업체 묶음의 V6를 이미 읽은 업체 시장 회차(B0 묶음 읽기, ADR 0124)로 고른다. 대상 공고 특징과 시장 참여 수 집계만 한 번 읽는다 — 업체마다
+   * 자기 공고를 다시 읽으면 넣을 공고 한 요청이 업체 수만큼 무거워진다(ADR 0125). 회차는 (개찰 KST 달, 공고 번호) 순으로 다시 세운다.
+   */
+  async decideFromRounds(input: {
+    readonly roundsByFirm: ReadonlyMap<bigint, readonly FirmMarketRound[]>;
+    readonly auctionAttemptIds: readonly bigint[];
+  }): Promise<ReadonlyMap<bigint, SegmentPickDecision>> {
+    const window = marketPickWindowOf(kstMonthOf(this.clock.now()));
+    const query = { floorRate: MARKET_POSITION_PICK.floorRate as BidRate, ...marketPickOpenedRange(window) };
+    const read = await this.snapshot.run(async (snapshot) => ({
+      participation: await this.reader.findParticipation(snapshot, query),
+      targets: await this.reader.findTargets(snapshot, input.auctionAttemptIds),
+    }));
+    return new Map([...input.roundsByFirm].map(([firm, rounds]) => {
+      const ordered = [...rounds].sort((left, right) =>
+        left.openedMonthKst < right.openedMonthKst ? -1 : left.openedMonthKst > right.openedMonthKst ? 1
+          : left.auctionAttemptId < right.auctionAttemptId ? -1 : left.auctionAttemptId > right.auctionAttemptId ? 1 : 0);
+      return [firm, pickOf(window, ordered, read.participation, read.targets, input.auctionAttemptIds)] as const;
+    }));
+  }
+}
+
+function pickOf(
+  window: MarketPickWindow,
+  rounds: readonly SegmentRound[],
+  participation: ParticipationTable,
+  targets: readonly SegmentTarget[],
+  auctionAttemptIds: readonly bigint[],
+): SegmentPickDecision {
+    const read = { rounds, participation, targets };
+    const input = { auctionAttemptIds };
     const firmRounds = read.rounds.length;
     if (firmRounds < MARKET_POSITION_PICK.minimumRounds) {
       return { kind: "not-applicable", window, reason: "firm-rounds-below-minimum", firmRounds };
@@ -99,5 +135,4 @@ export class DecideSegmentPick {
       };
     });
     return { kind: "picked", window, firmRounds, marketRounds: read.participation.overall.rounds, values };
-  }
 }
