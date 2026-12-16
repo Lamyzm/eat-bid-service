@@ -1,11 +1,10 @@
 /**
- * @module 책임: 위 머리 한 줄(로고·메뉴 넷·검색 칸·계정 자리)의 배치와 높이를 소유한다. 본문과 같은 좌우 여백 안에 서서 로고의
+ * @module 책임: 위 머리 한 줄(로고·메뉴 넷·찾기 자리·계정 자리)의 배치와 높이를 소유한다. 본문과 같은 좌우 여백 안에 서서 로고의
  * 왼쪽 끝과 화면 제목의 왼쪽 끝이 같은 세로줄에 선다.
  */
 import { BrandLink } from './brand-link';
 import { LinkNav } from './main-menu';
-import { mainMenu, operatorMenu } from './nav-config';
-import { TopBarSearch } from './top-bar-search';
+import { mainMenu, navGroups, operatorMenu, type NavGroup } from './nav-config';
 
 interface TopBarProps {
   /** 세션을 읽는 계정 자리다. shell은 endpoint를 읽지 않으므로 상위 layout이 넣는다. */
@@ -15,13 +14,18 @@ interface TopBarProps {
    * 문이 없으면 운영자 메뉴를 그리지 않는다.
    */
   readonly operatorGate?: (menu: React.ReactNode) => React.ReactNode;
+  /**
+   * 머리 찾기 칸 자리다(#938). 찾기는 제품 endpoint를 읽으므로 shell이 그리지 않고 상위 layout이 넣는다. 판에 그릴 메뉴 묶음은 머리가 소유한
+   * 정의(`navGroups`)를 넘겨 메뉴·판이 어긋나지 않게 한다.
+   */
+  readonly search?: (menu: readonly NavGroup[]) => React.ReactNode;
 }
 
 /**
  * 머리는 화면을 내려도 위에 붙어 있다. 그 높이는 `--workspace-header-height`가 소유하고, 아래 sticky 자리들이 같은 값을 읽는다
  * (workspace-layout.css). 부품판 머리처럼 아래 선 없이 흰 판과 회색 바탕의 차이로만 본문과 갈린다.
  */
-export function TopBar({ account, operatorGate }: TopBarProps) {
+export function TopBar({ account, operatorGate, search }: TopBarProps) {
   return (
     <header data-slot='workspace-header' className='sticky top-0 z-30 bg-panel'>
       {/* 로고와 메뉴 사이 16은 부품판 값(로고 오른쪽 12 + 줄 간격 4)이다. 좌우 여백은 화면 틀(PageFrame)과 같아야 로고 x와
@@ -38,7 +42,7 @@ export function TopBar({ account, operatorGate }: TopBarProps) {
           )}
         </div>
         <div className='ms-auto flex shrink-0 items-center gap-1'>
-          <TopBarSearch />
+          {search?.(navGroups)}
           <div data-slot='workspace-account' className='flex shrink-0 items-center'>
             {account}
           </div>
