@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
-import { binTip, distributionSummary, medianLabel, overflowNote } from './distribution-view';
+import {
+  binTip,
+  distributionSummary,
+  markTip,
+  medianLabel,
+  overflowNote
+} from './distribution-view';
 import { SAMPLE_DISTRIBUTION } from '../__fixtures__/sample-distribution';
 
 describe('분포 표시 모델 글(distribution-view)', () => {
@@ -33,5 +39,20 @@ describe('분포 표시 모델 글(distribution-view)', () => {
       detail: '공고 12건 (전체의 10%)'
     });
     expect(medianLabel('0.0451')).toBe('가운데 +0.045%p');
+  });
+
+  test('내 점 팁은 사업장·하한선과의 차·개찰일·낙찰을 줄마다 말한다', () => {
+    expect(markTip(SAMPLE_DISTRIBUTION.marks[0]!, 1)).toEqual({
+      title: '한빛미트 넣은 값',
+      lines: ['하한선보다 0.032%p 높아요', '11-04 개찰', '낙찰']
+    });
+  });
+
+  test('하한선 아래 내 점은 낮다고 말하고 겹친 점 수를 덧붙인다', () => {
+    expect(markTip(SAMPLE_DISTRIBUTION.marks[2]!, 3).lines).toEqual([
+      '하한선보다 0.012%p 낮아요',
+      '12-02 개찰',
+      '같은 자리 점 3개'
+    ]);
   });
 });

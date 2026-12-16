@@ -13,11 +13,17 @@ import type {
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 
 export const PAST_PLOT_HEIGHT = 340;
-/** 세로축 위 끝(%p) 후보다. 셋으로 나눠 떨어지는 값만 두어 눈금 셋이 고르다. 마지막 칸을 넘는 공고는 점 대신 글로 센다. */
+/**
+ * 세로축 위 끝(%p) 후보다. 셋으로 나눠 떨어지는 값만 두어 눈금 셋이 고르다. 마지막 칸을 넘는 공고는 점 대신 글로 센다.
+ * 시안(core9)은 +0.3%p 고정이었지만 고정하지 않는다: 전국 12달 낙찰(낙찰 5건 이상 기관 6,920곳, 2026-12-12 실측)의 30%가 +0.3%p를
+ * 넘고 기관 53%는 제 점의 4분의 1 넘게를 잃는다. 하한선 가까이 몰린 학교는 첫 칸(+0.3%p)이라 시안과 같은 그림이다(#994).
+ */
 const TOP_STEPS = [0.3, 0.6, 0.9, 1.5, 3] as const;
 /** 하한미달 띠의 깊이(px)다. 낙찰 값은 하한선 아래일 수 없어 띠는 넣은 값 자리 표시라 위 끝이 바뀌어도 같은 두께다. */
 const BAND_PX = 28;
-const PAD = { right: 52, top: 12, bottom: 28 } as const;
+const PAD = { right: 60, top: 12, bottom: 28 } as const;
+/** 같은 날 개찰한 점끼리 옆으로 벌리는 간격(px)이다. 점 지름(9)보다 좁아 살짝 겹치지만 몇 개인지는 셀 수 있다. */
+const SAME_DAY_SPREAD = 5;
 
 export function pastTopPp(gaps: readonly string[]): number {
   const highest = Math.max(0, ...gaps.map(plotNumber));
@@ -43,6 +49,28 @@ export interface PastPlotModel {
   readonly bandBottom: number;
   readonly medianY: number | null;
   readonly plotRight: number;
+}
+
+/** 같은 날(같은 표기 날짜)·같은 종류 점을 가운데 기준으로 옆으로 편다 — 겹친 점이 하나로 보여 공고 수를 잘못 읽지 않게. */
+function spreadSameDay(dots: readonly PastDot[]): PastDot[] {
+  const groups = new Map<string, number[]>();
+  dots.forEach((dot, index) => {
+    const key = `${dot.kind}|${dot.row.dateText}`;
+    groups.set(key, [...(groups.get(key) ?? []), index]);
+  });
+  const shifted = [...dots];
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    members.forEach((dotIndex, order) => {
+      const dot = dots[dotIndex];
+      if (dot === undefined) return;
+      shifted[dotIndex] = {
+        ...dot,
+        x: dot.x + (order - (members.length - 1) / 2) * SAME_DAY_SPREAD
+      };
+    });
+  }
+  return shifted;
 }
 
 export function pastPlotModel(input: {
@@ -98,13 +126,13 @@ export function pastPlotModel(input: {
   const spacing = shown.length > 1 ? plotRight / shown.length : plotRight;
   const step = spacing < 56 ? 2 : 1;
   return {
-    dots,
+    dots: spreadSameDay(dots),
     ticks: shown
       .filter((_, index) => index % step === (shown.length - 1) % step)
       .map((tick) => ({ x: x.toPixel(tick.at), label: tick.label })),
     levels: [1, 2, 3].map((part) => ({
       y: scale.toPixel((input.top * part) / 3),
-      label: `+${((input.top * part) / 3).toFixed(1)}`
+      label: `+${((input.top * part) / 3).toFixed(1)}%p`
     })),
     floorY,
     bandBottom: floorY + BAND_PX,

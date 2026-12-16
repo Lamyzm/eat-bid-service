@@ -29,10 +29,7 @@ export function AreaDistributionSlot({
         </span>
         {view.marks.length === 0 ? null : (
           <Toggle variant='legend' pressed={marks} onPressedChange={setMarks}>
-            <span
-              aria-hidden
-              className='inline-block size-2.5 rounded-full ring-2 ring-ink-1 ring-inset'
-            />
+            <span aria-hidden className='inline-block size-2.5 rounded-full bg-brand' />
             {marksLabel}
           </Toggle>
         )}

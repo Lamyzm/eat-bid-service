@@ -19,7 +19,10 @@ import {
   tooFewReason,
   type AreaFigureText
 } from '@/entities/area-figure/utils/area-figure';
-import type { DistributionView } from '@/entities/area-distribution/utils/distribution-view';
+import type {
+  DistributionMark,
+  DistributionView
+} from '@/entities/area-distribution/utils/distribution-view';
 import {
   presentBidValue,
   type BidValueCellView
@@ -110,7 +113,7 @@ function basisText(meta: AreaMeta): string | null {
   const computed = meta.lineage.computedAt;
   if (computed !== null) {
     const at = Temporal.Instant.from(computed).toZonedDateTimeISO(KST);
-      parts.push(`${pad(at.month)}-${pad(at.day)} ${pad(at.hour)}:${pad(at.minute)} 계산`);
+    parts.push(`${pad(at.month)}-${pad(at.day)} ${pad(at.hour)}:${pad(at.minute)} 계산`);
   }
   return parts.join(' · ');
 }
@@ -128,7 +131,9 @@ function recordOf(input: Input): AreaPaneView['record'] {
   const rows = input.record.rows
     .filter((row) => input.businessId === null || row.businessId === input.businessId)
     .map((row) => {
-      const gaps = row.bids.flatMap((bid) => (bid.aboveFloorPp === null ? [] : [bid.aboveFloorPp.value]));
+      const gaps = row.bids.flatMap((bid) =>
+        bid.aboveFloorPp === null ? [] : [bid.aboveFloorPp.value]
+      );
       return {
         businessId: row.businessId,
         name: names.get(row.businessId) ?? '사업장',
@@ -142,12 +147,29 @@ function recordOf(input: Input): AreaPaneView['record'] {
   return rows.length === 0 ? { kind: 'empty' } : { kind: 'rows', rows };
 }
 
-function marksOf(input: Input): string[] {
+function openedDayText(instant: string): string {
+  const at = Temporal.Instant.from(instant).toZonedDateTimeISO(KST);
+  return `${pad(at.month)}-${pad(at.day)}`;
+}
+
+function marksOf(input: Input): DistributionMark[] {
   if (input.record === null) return [];
+  const names = new Map(input.businesses.map((business) => [business.businessId, business.name]));
   return input.record.rows
     .filter((row) => input.businessId === null || row.businessId === input.businessId)
     .flatMap((row) =>
-      row.bids.flatMap((bid) => (bid.aboveFloorPp === null ? [] : [bid.aboveFloorPp.value]))
+      row.bids.flatMap((bid) =>
+        bid.aboveFloorPp === null
+          ? []
+          : [
+              {
+                gapPp: bid.aboveFloorPp.value,
+                businessName: names.get(row.businessId) ?? '사업장',
+                dateText: openedDayText(bid.openedAt),
+                won: bid.won
+              }
+            ]
+      )
     );
 }
 

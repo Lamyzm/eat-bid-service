@@ -45,8 +45,8 @@ export function presentAreaDistribution(input: {
   readonly response: AreaDistributionV1Response;
   /** 낙찰 값 가운데(하한선 위 %p)다. 표본이 모자라 비웠으면 null이다. */
   readonly medianPp: string | null;
-  /** 우리 사업장이 넣은 자리(하한선과의 차 %p)다. */
-  readonly marks: readonly string[];
+  /** 우리 사업장이 넣은 자리(하한선과의 차 %p와 누가·언제 넣었는지)다. */
+  readonly marks: readonly DistributionMark[];
 }): DistributionView {
   const bins = input.response.bins;
   const inside = bins.filter(inAxis);
@@ -56,18 +56,19 @@ export function presentAreaDistribution(input: {
   const minPp = AXIS_MIN;
   const below = bins.find((bin) => bin.fromPp === null);
   const viewBins: DistributionBin[] = [
-    ...(below === undefined ? [] : [{ fromPp: (-width).toFixed(2), toPp: '0', count: below.count }]),
+    ...(below === undefined
+      ? []
+      : [{ fromPp: (-width).toFixed(2), toPp: '0', count: below.count }]),
     ...inside.map((bin) => ({ fromPp: bin.fromPp.value, toPp: bin.toPp.value, count: bin.count }))
   ];
   const total = bins.reduce((sum, bin) => sum + bin.count, 0);
   const shown = viewBins.reduce((sum, bin) => sum + bin.count, 0);
-  const marks: DistributionMark[] = input.marks.map((gapPp) => ({ gapPp }));
   return {
     axis: { minPp, maxPp: AXIS_MAX, ticksPp: TICKS },
     bins: viewBins,
     total,
     overflowCount: total - shown,
     medianPp: input.medianPp,
-    marks
+    marks: input.marks
   };
 }

@@ -36,7 +36,7 @@ function Swatch({ kind }: { readonly kind: 'award' | 'own' | 'median' }) {
       {kind === 'award' ? (
         <circle cx={5} cy={5} r={4} className='fill-ink-1' />
       ) : (
-        <circle cx={5} cy={5} r={3.5} className='fill-panel stroke-ink-2' strokeWidth={2} />
+        <circle cx={5} cy={5} r={4.5} className='fill-brand' />
       )}
     </svg>
   );

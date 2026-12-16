@@ -1,6 +1,6 @@
 /**
- * @module 책임: 학교 지난 공고 점 그림 — 하한미달 띠·하한선·가운데 점선·낙찰 점·고른 사업장의 넣은 자리·달 눈금 — 을 그리고, 짚은 점의 팁을
- * 단다. 점은 방향키로도 옮겨 짚는다.
+ * @module 책임: 학교 지난 공고 점 그림 — 하한미달 띠·하한선·가운데 점선·낙찰 점·고른 사업장의 넣은 자리·달 눈금 —
+ * 을 그리고, 짚은 점의 팁을 단다. 점은 방향키로도 옮겨 짚는다.
  */
 'use client';
 
@@ -31,20 +31,21 @@ interface PastPlotProps {
 
 function Tip({ dot, businessName }: { readonly dot: PastDot; readonly businessName: string }) {
   const { row } = dot;
+  // 첫 줄은 사장님이 eaT에서 보는 기초금액 대비 % 값이다. 하한선과의 차(%p)는 세로축이 말하므로 아랫줄로 둔다.
   if (dot.kind === 'own')
     return (
       <div className='grid gap-0.5 text-table tabular-nums'>
-        <span className='font-semibold text-ink-1'>{row.dateText} 개찰</span>
-        <span>
+        <span className='font-semibold text-ink-1'>
           {businessName} 넣은 값 {dot.own?.valueText ?? '–'}
         </span>
+        <span>{row.dateText} 개찰</span>
         <span>{dot.below ? '하한미달' : '하한선 위'}</span>
       </div>
     );
   return (
     <div className='grid gap-0.5 text-table tabular-nums'>
-      <span className='font-semibold text-ink-1'>{row.dateText} 개찰</span>
-      <span>낙찰 값 {row.winningText}</span>
+      <span className='font-semibold text-ink-1'>낙찰 값 {row.winningText ?? '–'}</span>
+      <span>{row.dateText} 개찰</span>
       <span>하한선과 차이 {row.gapText}</span>
       <span>참여 {row.biddersText}</span>
       {row.winnerName === null ? null : <span>낙찰 업체 {row.winnerName}</span>}
@@ -58,9 +59,10 @@ function Dot({ dot, active }: { readonly dot: PastDot; readonly active: boolean 
       <circle
         cx={dot.x}
         cy={dot.y}
-        r={active ? 5.5 : 4}
-        className={dot.below ? 'fill-panel stroke-danger' : 'fill-panel stroke-ink-2'}
-        strokeWidth={2}
+        r={active ? 6.5 : 5}
+        // 차트 하나에 파랑은 내 사업장 점뿐이다(사장님 결정 2026-12-16, screen-system §9.3). 하한미달은 띠 자리가 말한다.
+        className='fill-brand stroke-panel'
+        strokeWidth={active ? 2.5 : 1.5}
       />
     );
   return (
@@ -107,7 +109,7 @@ function PlotLayers({
       onPointerLeave={focus.onPointerLeave}
       onKeyDown={focus.onKeyDown}
       onBlur={focus.onBlur}
-      className='outline-none focus-visible:[&>rect:first-child]:stroke-brand'
+      className='cursor-crosshair outline-none focus-visible:[&>rect:first-child]:stroke-brand'
     >
       <rect x={0} y={0} width={width} height={height} fill='transparent' strokeWidth={2} rx={8} />
       <rect
@@ -159,21 +161,47 @@ function PlotLayers({
           key={tick.label}
           x={tick.x}
           y={height - 6}
-          textAnchor='middle'
+          // 맨 왼쪽 달(`26년 1월`)은 가운데 맞춤이면 그림 왼쪽 끝 밖으로 잘린다. 끝에 붙은 눈금만 왼쪽 맞춤으로 둔다.
+          textAnchor={tick.x < 32 ? 'start' : 'middle'}
           className='fill-ink-3 text-label'
         >
           {tick.label}
         </text>
       ))}
-      {model.dots.map((dot) => (
-        <Dot key={dot.id} dot={dot} active={active?.id === dot.id} />
-      ))}
+      {/* 짚은 점 표지(시안 core9 school): 위에서 점까지 내려오는 세로 점선과 점을 두르는 고리. 커서가 정확히 점 위가 아니어도 어느 점을
+          읽는지 보인다. */}
+      {active === null ? null : (
+        <g aria-hidden='true' data-slot='school-past-focus'>
+          <line
+            x1={active.x}
+            x2={active.x}
+            y1={model.levels.at(-1)?.y ?? 0}
+            y2={model.bandBottom}
+            className='stroke-ink-3'
+            strokeDasharray='2 3'
+          />
+          <circle
+            cx={active.x}
+            cy={active.y}
+            r={9}
+            fill='none'
+            className='stroke-ink-1'
+            strokeWidth={1.5}
+          />
+        </g>
+      )}
+      {/* 내 사업장 점을 낙찰 점 위에 그린다 — 같은 자리에 겹쳐도 파랑이 가려지지 않게. */}
+      {model.dots
+        .toSorted((a, b) => Number(a.kind === 'own') - Number(b.kind === 'own'))
+        .map((dot) => (
+          <Dot key={dot.id} dot={dot} active={active?.id === dot.id} />
+        ))}
       <text className='sr-only' aria-live='polite'>
         {active === null
           ? ''
           : active.kind === 'own'
-            ? `${active.row.dateText} ${props.business?.name ?? ''} 넣은 값 ${active.own?.valueText ?? ''}`
-            : `${active.row.dateText} 낙찰 값 ${active.row.winningText ?? ''}, 하한선과 차이 ${active.row.gapText ?? ''}`}
+            ? `${props.business?.name ?? ''} 넣은 값 ${active.own?.valueText ?? ''}, ${active.row.dateText} 개찰`
+            : `낙찰 값 ${active.row.winningText ?? ''}, ${active.row.dateText} 개찰, 하한선과 차이 ${active.row.gapText ?? ''}`}
       </text>
       {/* 팁은 body 아래로 띄우는 포털이라 그림 안에 두어도 SVG에 HTML이 들어가지 않는다. */}
       <PlotTooltip frame={frame} point={active}>
