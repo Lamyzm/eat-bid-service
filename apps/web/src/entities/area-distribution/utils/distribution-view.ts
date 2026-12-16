@@ -56,7 +56,7 @@ export function medianLabel(medianPp: string): string {
 }
 
 /** 부호 없는 %p 글이다. 낭독기가 `+`를 "플러스"로 읽어서 문장에서는 부호 대신 `높아요`·`낮아요`로 말한다. */
-function unsigned(pp: string): string {
+export function unsigned(pp: string): string {
   return formatPercentPointDelta(pp).replace(/^[+−]/, '');
 }
 

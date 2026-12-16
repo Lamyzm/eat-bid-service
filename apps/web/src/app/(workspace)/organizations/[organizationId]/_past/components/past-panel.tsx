@@ -93,6 +93,20 @@ export function PastPanel({
   ]);
   const topText = top.toFixed(1);
   const over = awarded.filter((row) => plotNumber(row.gapPp ?? '0') > top).length;
+  const plotElement = (
+    <PastPlot
+      rows={awarded}
+      from={conditions.period === '6m' ? view.axis.from6m : view.axis.from12m}
+      to={view.axis.to}
+      ticks={view.axis.ticks}
+      top={top}
+      medianPp={median}
+      showAwards={showAwards}
+      business={(showOwn || gapView) && picked !== null ? picked : null}
+      view={gapView ? 'gap' : 'dots'}
+      label={`${schoolName} 지난 낙찰 값을 하한선과 견준 점 그림`}
+    />
+  );
   return (
     <section
       aria-labelledby='school-past-title'
@@ -199,33 +213,9 @@ export function PastPanel({
                 : `하한선보다 ${topText}%p 넘게 낙찰된 공고 ${formatCount(over)}`}
             </p>
             {tabbed ? (
-              <TabsContent value={gapView ? 'gap' : 'dots'}>
-                <PastPlot
-                  rows={awarded}
-                  from={conditions.period === '6m' ? view.axis.from6m : view.axis.from12m}
-                  to={view.axis.to}
-                  ticks={view.axis.ticks}
-                  top={top}
-                  medianPp={median}
-                  showAwards={showAwards}
-                  business={(showOwn || gapView) && picked !== null ? picked : null}
-                  view={gapView ? 'gap' : 'dots'}
-                  label={`${schoolName} 지난 낙찰 값을 하한선과 견준 점 그림`}
-                />
-              </TabsContent>
+              <TabsContent value={gapView ? 'gap' : 'dots'}>{plotElement}</TabsContent>
             ) : (
-              <PastPlot
-                rows={awarded}
-                from={conditions.period === '6m' ? view.axis.from6m : view.axis.from12m}
-                to={view.axis.to}
-                ticks={view.axis.ticks}
-                top={top}
-                medianPp={median}
-                showAwards={showAwards}
-                business={(showOwn || gapView) && picked !== null ? picked : null}
-                view={gapView ? 'gap' : 'dots'}
-                label={`${schoolName} 지난 낙찰 값을 하한선과 견준 점 그림`}
-              />
+              plotElement
             )}
           </Tabs>
         </>

@@ -13,14 +13,24 @@ import { PlotFrame } from '@/shared/ui/plot/plot-frame';
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
 import { linearScale } from '@/shared/ui/plot/scale';
 
-import { cumulativeSteps, cumulativeSummary, markStep, shareText, stepTip } from '../utils/cumulative-view';
+import {
+  cumulativeSteps,
+  cumulativeSummary,
+  markStep,
+  shareText,
+  stepPhrase,
+  stepTip
+} from '../utils/cumulative-view';
 import { type DistributionView, isUnderFloor, markTip } from '../utils/distribution-view';
 
 const PAD = { left: 4, right: 44, top: 16, bottom: 28 } as const;
 
-/** 내 점 팁 끝줄이다. 점이 선 마디(구간 왼쪽 경계) 이상에서 낙찰된 공고 수와 몫을 짧게 말한다. */
-function edgeLine(edge: { readonly atOrAbovePp: string; readonly count: number }, total: number): string {
-  return `이 자리 이상에서 낙찰된 공고 ${formatCount(edge.count)} (${shareText(edge.count, total)})`;
+/** 내 점 팁 끝줄이다. 점이 선 마디(그 값을 품은 구간의 왼쪽 경계) 자리를 이름으로 붙여 그 자리 이상에서 낙찰된 공고 수와 몫을 말한다. */
+function edgeLine(
+  edge: { readonly atOrAbovePp: string; readonly count: number },
+  total: number
+): string {
+  return `${stepPhrase(edge.atOrAbovePp)} ${formatCount(edge.count)} (${shareText(edge.count, total)})`;
 }
 /** 포인터가 점에서 이만큼(px) 안이면 마디보다 내 점을 짚는다. */
 const MARK_RADIUS = 10;
@@ -63,17 +73,31 @@ function Layers({
     under: false,
     ...stepTip(step, view.total)
   }));
-  const edges = view.marks.map((mark) => markStep(mark, steps));
-  const sharing = new Map<string, number>();
-  for (const edge of edges) sharing.set(edge.atOrAbovePp, (sharing.get(edge.atOrAbovePp) ?? 0) + 1);
+  const minPp = Number(view.axis.minPp);
+  const maxPp = Number(view.axis.maxPp);
+  // 그린 선 위 높이다. 마디 사이는 그린 직선을 따른다 — 점이 제 값 자리에 서되 선에서 떨어져 뜨지 않게 한다.
+  const lineY = (pp: number): number => {
+    const px = x.toPixel(pp);
+    const first = stepTargets[0];
+    if (first === undefined) return y.toPixel(0);
+    if (px <= first.x) return first.y;
+    for (let index = 1; index < stepTargets.length; index += 1) {
+      const left = stepTargets[index - 1];
+      const right = stepTargets[index];
+      if (left === undefined || right === undefined || px > right.x) continue;
+      return left.y + ((right.y - left.y) * (px - left.x)) / Math.max(1, right.x - left.x);
+    }
+    return stepTargets.at(-1)?.y ?? y.toPixel(0);
+  };
   const markTargets: Target[] = view.marks.map((mark, index) => {
-    const edge = edges[index] ?? markStep(mark, steps);
-    const tip = markTip(mark, sharing.get(edge.atOrAbovePp) ?? 1);
-    // 점은 그 값을 품은 구간의 왼쪽 경계 마디에 세워 곡선 위에 놓는다. 같은 구간 점은 같은 자리에 겹치고 팁이 겹친 수를 센다.
+    const edge = markStep(mark, steps);
+    const pp = Math.min(maxPp, Math.max(minPp, Number(mark.gapPp)));
+    const tip = markTip(mark, 1);
+    // 점은 제 값 자리(분포 막대와 같은 가로)에 선다. 팁 끝줄은 그 값이 든 칸의 왼쪽 경계 자리를 이름으로 말한다.
     return {
       id: `mark-${index}`,
-      x: x.toPixel(Number(edge.atOrAbovePp)),
-      y: y.toPixel(edge.count / total),
+      x: x.toPixel(pp),
+      y: lineY(pp),
       kind: 'mark',
       under: isUnderFloor(mark),
       title: tip.title,
@@ -126,7 +150,7 @@ function Layers({
     <g
       tabIndex={0}
       role='group'
-      aria-label='낙찰 값 누적 곡선 그래프예요. 방향키로 자리와 점을 하나씩 읽을 수 있어요'
+      aria-label='낙찰 값 누적 곡선 그래프예요. 방향키로 하나씩 읽을 수 있어요'
       data-slot='area-cumulative'
       onPointerMove={onPointerMove}
       onPointerLeave={() => setActive(null)}

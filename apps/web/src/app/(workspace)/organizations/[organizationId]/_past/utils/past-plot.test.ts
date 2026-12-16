@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { PastRow } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
-import { pastPlotModel } from './past-plot';
+import { diffSentence, pastPlotModel } from './past-plot';
 
 const DAY = 86_400_000;
 const MONTH = 30 * DAY;
@@ -106,5 +106,13 @@ describe('학교 지난 공고 점 그림 모델(pastPlotModel)', () => {
     expect(model.dots.map((dot) => dot.id).toSorted()).toEqual(['b', 'own-b']);
     expect(model.pairs).toHaveLength(1);
     expect(model.pairs[0]?.diffText).toBe('−0.150%p');
+  });
+});
+
+describe('차이 문장(diffSentence)', () => {
+  test('부호 대신 높아요·낮아요로 말하고 0이면 같다고 말한다', () => {
+    expect(diffSentence('+0.040%p')).toBe('낙찰 값보다 0.040%p 높아요');
+    expect(diffSentence('−0.012%p')).toBe('낙찰 값보다 0.012%p 낮아요');
+    expect(diffSentence('0.000%p')).toBe('낙찰 값과 같아요');
   });
 });

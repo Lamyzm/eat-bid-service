@@ -67,6 +67,13 @@ export interface PastPair {
   readonly diffText: string;
 }
 
+/** 팁의 차이 문장이다. 부호 대신 `높아요`·`낮아요`로 말해 낭독기가 "플러스"로 읽지 않는다. */
+export function diffSentence(diffText: string): string {
+  if (/^[+−]?0\.0+%p$/.test(diffText)) return '낙찰 값과 같아요';
+  const body = diffText.replace(/^[+−]/, '');
+  return `낙찰 값보다 ${body} ${diffText.startsWith('−') ? '낮아요' : '높아요'}`;
+}
+
 /** 내 값 − 낙찰 값(%p) 글이다. 둘 중 하나를 모르면 null이다. */
 export function ownMinusAward(row: PastRow, own: OwnBid | null): string | null {
   if (own === null || own.gapPp === null || row.gapPp === null) return null;
@@ -162,10 +169,9 @@ export function pastPlotModel(input: {
       const mine = spread.find((dot) => dot.id === `own-${award.row.auctionId}`);
       const diffText = ownMinusAward(award.row, award.own);
       if (mine === undefined || diffText === null) continue;
-      // 내 값이 낙찰 값과 같고 이 공고 낙찰이 내 사업장이면 차이 0 대신 `낙찰`이라 쓴다 — 선이 없어 0만 적으면 무엇인지 모른다.
-      const won =
-        award.row.winnerMine &&
-        differenceOf(award.own?.gapPp ?? '0', award.row.gapPp ?? '0').replace(/[-0.]/g, '') === '';
+      // 고른 사업장이 이 공고를 땄으면(사업장별 표지 `my-win`) 차이 대신 `낙찰`이라 쓴다. 계정 전체 낙찰(`winnerMine`)로 가르면 같은 값을
+      // 넣은 다른 사업장의 낙찰을 이 사업장 것으로 적는다.
+      const won = award.own?.mark === 'my-win';
       pairs.push({
         id: award.row.auctionId,
         x: award.x,

@@ -16,6 +16,7 @@ import type {
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 import {
   keyboardOrder,
+  diffSentence,
   ownMinusAward,
   PAST_PLOT_HEIGHT,
   pastPlotModel,
@@ -41,7 +42,13 @@ interface PastPlotProps {
 /** 차이 글끼리 이만큼(px) 안이면 뒤 글을 빼고 팁에 맡긴다 — 한 달에 두 건이면 글이 겹친다. */
 const DIFF_LABEL_GAP = 52;
 
-function PairLines({ pairs }: { readonly pairs: readonly PastPair[] }) {
+function PairLines({
+  pairs,
+  plotRight
+}: {
+  readonly pairs: readonly PastPair[];
+  readonly plotRight: number;
+}) {
   let lastLabelX = Number.NEGATIVE_INFINITY;
   return pairs.map((pair) => {
     const showLabel = pair.x - lastLabelX >= DIFF_LABEL_GAP;
@@ -58,9 +65,14 @@ function PairLines({ pairs }: { readonly pairs: readonly PastPair[] }) {
         />
         {showLabel ? (
           <text
-            x={pair.x + 7}
+            // 하한선·가운데 점선 위에 걸려도 읽히게 판 색 테두리를 글 뒤에 깐다. 오른쪽 끝 가까이는 선 왼쪽에 둔다.
+            x={pair.x > plotRight - 64 ? pair.x - 7 : pair.x + 7}
             y={(pair.awardY + pair.ownY) / 2 + 4}
-            className='fill-ink-2 text-label font-semibold tabular-nums'
+            textAnchor={pair.x > plotRight - 64 ? 'end' : 'start'}
+            paintOrder='stroke'
+            strokeWidth={3}
+            strokeLinejoin='round'
+            className='fill-ink-2 stroke-panel text-label font-semibold tabular-nums'
           >
             {pair.diffText}
           </text>
@@ -82,7 +94,7 @@ function Tip({ dot, businessName }: { readonly dot: PastDot; readonly businessNa
         </span>
         <span>{row.dateText} 개찰</span>
         <span>{dot.below ? '하한미달' : '하한선 위'}</span>
-        {diff === null ? null : <span>낙찰 값과 차이 {diff}</span>}
+        {diff === null ? null : <span>{diffSentence(diff)}</span>}
       </div>
     );
   return (
@@ -189,7 +201,7 @@ function PlotLayers({
       <text x={model.plotRight + 8} y={model.floorY + 4} className='fill-danger text-label'>
         하한선
       </text>
-      <PairLines pairs={model.pairs} />
+      <PairLines pairs={model.pairs} plotRight={model.plotRight} />
       {model.medianY === null ? null : (
         <line
           x1={0}

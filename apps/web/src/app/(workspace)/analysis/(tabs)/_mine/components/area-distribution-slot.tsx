@@ -39,10 +39,17 @@ export function AreaDistributionSlot({
     >
       <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
         <div className='flex flex-wrap items-center gap-x-4 gap-y-1 text-table text-ink-2'>
-          <span className='inline-flex items-center gap-1.5'>
-            <span aria-hidden className='inline-block size-2.5 rounded-badge bg-ink-2' />
-            낙찰 값
-          </span>
+          {chart === 'curve' ? (
+            <span className='inline-flex items-center gap-1.5'>
+              <span aria-hidden className='inline-block h-0.5 w-4 rounded-full bg-ink-2' />그 자리
+              이상에서 낙찰된 공고 몫
+            </span>
+          ) : (
+            <span className='inline-flex items-center gap-1.5'>
+              <span aria-hidden className='inline-block size-2.5 rounded-badge bg-ink-2' />
+              낙찰 값
+            </span>
+          )}
           {view.marks.length === 0 ? null : (
             <Toggle variant='legend' pressed={marks} onPressedChange={setMarks}>
               <span aria-hidden className='inline-block size-2.5 rounded-full bg-brand' />
