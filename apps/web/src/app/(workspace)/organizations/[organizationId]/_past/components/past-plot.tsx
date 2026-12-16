@@ -22,7 +22,7 @@ import type {
   PastRow
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 import { keyboardOrder, PAST_PLOT_HEIGHT, pastPlotModel } from '../utils/past-plot';
-import { PAST_LEGEND_ONE_LINE_FROM, pastPicked } from '../utils/past-legend';
+import { PAST_LEGEND_HEIGHT, pastPicked } from '../utils/past-legend';
 import { type TrendLine, trendLegendRows } from '../utils/national-trend';
 import { NationalHaze, TrendLines } from './past-national-layers';
 import { Dot, PairLines, Tip } from './past-plot-marks';
@@ -249,7 +249,7 @@ export function PastPlot(props: PastPlotProps) {
         props.fill === undefined ? 'grid grid-cols-1' : 'flex min-h-0 flex-1 flex-col'
       )}
     >
-      <PlotLegend label='지난 공고 범례' rows={legend} oneLineFrom={PAST_LEGEND_ONE_LINE_FROM} />
+      <PlotLegend label='지난 공고 범례' rows={legend} reserve={PAST_LEGEND_HEIGHT} />
       {props.trends === undefined ? null : (
         <PlotLegend
           label='품목별 낙찰 값 가운데 범례'
