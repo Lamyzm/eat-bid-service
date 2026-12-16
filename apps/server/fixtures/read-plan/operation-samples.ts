@@ -116,7 +116,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   getMyContactPhone: () => ({}),
   getMyReadiness: () => ({}),
   // 오늘 판·결과·심화 분석
-  getMyBidBoard: () => ({}),
+  // 넣을 공고 화면이 보내는 꼴(사업장 지역 기준, 사업장 값 칸)에 값 모델 목록(ADR 0124)을 더한 무거운 쪽이다.
+  getMyBidBoard: () => ({ query: { areaBasis: "business", include: ["business-cells", "value-models"] } }),
   getMyBidBoardFacets: () => ({}),
   listMyBidBoardArrivals: (context) => ({ query: { sinceBuildId: id(context.snapshotBuildId) } }),
   getBusinessAuctionLedger: (context) => ({

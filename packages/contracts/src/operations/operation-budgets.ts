@@ -199,7 +199,15 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   putMyContactPhone: tier("write"),
   getMyReadiness: tier("session"),
   // 오늘 판·결과·심화 분석(사업장별 계산)
-  getMyBidBoard: tier("analysis"),
+  getMyBidBoard: {
+    tier: "analysis",
+    exceeds: {
+      statements: statementCount(80),
+      estimatedRowsRead: estimatedRowCount(1_150_000),
+      owner: "#1039",
+      reason: "사업장 10곳 계정에서 업체마다 학습 값·B0·선정·V6 자기 공고를 따로 읽어 SQL 73개, 약 108만 행이다",
+    },
+  },
   getMyBidBoardFacets: tier("list"),
   listMyBidBoardArrivals: tier("list"),
   getBusinessAuctionLedger: tier("analysis"),
