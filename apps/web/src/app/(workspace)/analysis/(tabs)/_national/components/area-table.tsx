@@ -50,7 +50,8 @@ export function AreaTable({
     </TableRow>
   );
   return (
-    <Table density='kit'>
+    // 표는 내용 폭에서 멈춘다 — 칸 넷짜리 표가 넓은 판을 꽉 채우면 이름과 숫자 사이가 판 폭만큼 벌어진다(꼴 문법 줄 안 빈칸).
+    <Table density='kit' className='w-auto'>
       <caption className='sr-only'>{caption}</caption>
       <TableHeader>
         <TableRow>

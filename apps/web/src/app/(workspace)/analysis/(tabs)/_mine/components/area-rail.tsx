@@ -83,7 +83,7 @@ export function AreaRail({ list, period, periodLabel, businessId }: AreaRailProp
 
       {/* 넓은 레일: 같은 숫자를 열로 편 지역 표(screen-system §4 심화 분석 A안). 줄 머리 칸이 그 지역 판으로 가는 링크다. */}
       <div className='mine-rail-table px-1 pb-1'>
-        <Table density='kit'>
+        <Table density='kit' className='w-auto'>
           <caption className='sr-only'>
             참가제한지역별 낙찰 값 가운데와 공고 수. 지역을 누르면 오른쪽에 그 지역 분석이 나와요.
           </caption>

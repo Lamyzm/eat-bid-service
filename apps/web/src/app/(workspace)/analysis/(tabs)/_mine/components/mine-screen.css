@@ -64,7 +64,9 @@
 
 @container mine-board (width >= 4000px) {
   .mine-board {
-    grid-template-columns: minmax(0, 75rem) minmax(0, 125rem) minmax(0, 100rem);
+    /* 지역 표는 내용 폭(최대 1200)에서 멈춘다 — 칸 여섯짜리 표를 1200에 펴면 이름과 숫자 사이가 빈다. B는 그만큼 더 늘어 바깥
+       여백이 창의 20%를 넘지 않게 한다(7680). */
+    grid-template-columns: fit-content(75rem) minmax(0, 125rem) minmax(0, 120rem);
   }
   .mine-rail-list {
     display: none;

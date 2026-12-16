@@ -7,6 +7,7 @@ import { formatCount } from '@/shared/lib/number-format';
 
 import { useSelectedSido } from '../hooks/use-selected-sido';
 import type { NationalView } from '../utils/present-national';
+import { AreaRank } from './area-rank';
 import { AreaTable } from './area-table';
 import { NationalMapPanel } from './national-map-panel';
 import { SidoTable } from './sido-table';
@@ -58,9 +59,9 @@ export function NationalBoard({
           <h2 id='national-rank-title' className={TITLE}>
             공고 많은 지역
           </h2>
-          <span className={COUNT}>상위 {formatCount(view.ranking.length, '곳')}</span>
+          <span className={COUNT}>전국 공고 많은 순</span>
         </div>
-        <AreaTable caption='전국 참가제한지역 중 공고가 많은 순.' rows={view.ranking} showSido />
+        <AreaRank rows={view.ranking} />
       </section>
     </>
   );

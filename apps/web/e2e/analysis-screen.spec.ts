@@ -14,6 +14,12 @@ import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/ses
 
 const WIDTHS = [400, 1366, 1920, 3840] as const;
 
+// 셸의 provider 세션 hook이 `/api/auth/get-session`을 읽는다. fixture 서버는 provider 경로를 재현하지 않아 404가 콘솔 오류로 남으므로
+// 로그인 주체 없음(null)으로 답한다(work-screen과 같은 처리). 화면은 canonical 세션 계약(fixture)으로 열린다.
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: null }));
+});
+
 for (const owner of [1, 3, 10] as const) {
   test.describe(`사업장 ${owner}곳 계정`, () => {
     test.use({
@@ -89,9 +95,10 @@ test.describe('고름과 이동', () => {
     await map.locator('[tabindex="0"]').focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: '전남광주 시군구' })).toBeVisible();
-    await expect(page).toHaveURL(/sido=1800/);
-    await expect(map.getByRole('button', { name: /전남광주/ })).toHaveAttribute(
+    // 탭 정지는 고른 시도(내 지역의 경남)이고, 다음 칸은 공고 많은 순으로 그다음인 대구다.
+    await expect(page.getByRole('heading', { name: '대구 시군구' })).toBeVisible();
+    await expect(page).toHaveURL(/sido=2200/);
+    await expect(map.getByRole('button', { name: /대구/ })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
@@ -100,6 +107,9 @@ test.describe('고름과 이동', () => {
   test('시도 전체 제한 링크처럼 주소에 시도가 실려 오면 그 시도를 펼친 채로 연다', async ({
     page
   }) => {
+    // 내 지역 시도(경남)가 아닌 시도도 주소대로 펼친다.
+    await page.goto('/analysis/national?sido=1000');
+    await expect(page.getByRole('heading', { name: '서울 시군구' })).toBeVisible();
     await page.goto('/analysis/national?sido=4900');
     await expect(page.getByRole('heading', { name: '경남 시군구' })).toBeVisible();
     await expect(page.getByText('시도 전체로 참가를 제한한 공고 · 위 숫자에는 넣지 않았어요')).toBeVisible();

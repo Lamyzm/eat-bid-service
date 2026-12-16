@@ -36,7 +36,7 @@ export function SidoTable({
         </h2>
         <span className='text-table font-medium text-ink-3'>{formatCount(sidos.length, '곳')}</span>
       </div>
-      <Table density='kit'>
+      <Table density='kit' className='w-auto'>
         <caption className='sr-only'>시도별 공고. 시도를 누르면 시군구 표가 그 시도로 바뀌어요.</caption>
         <TableHeader>
           <TableRow>

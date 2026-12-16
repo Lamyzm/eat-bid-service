@@ -17,8 +17,8 @@ import type { SidoShapeView } from '@/app/(workspace)/analysis/(tabs)/_component
 import { buildAnalysisRoute, type AnalysisRoute } from '@/routing/analysis';
 import { legendOf, stepOf, type LegendStep } from '@/app/(workspace)/analysis/(tabs)/_utils/map-steps';
 
-/** 넓은 창 순위 판의 줄 수다. 판 높이가 옆 표들과 비슷하게 끝나는 길이다. */
-const RANKING_ROWS = 30;
+/** 넓은 창 순위 판의 줄 수 상한이다. 판이 넓을수록 줄기로 나뉘어 더 많이 보이고, 좁으면 CSS가 앞 줄만 남긴다. */
+const RANKING_ROWS = 60;
 
 export interface AreaTableRow {
   readonly id: string;
