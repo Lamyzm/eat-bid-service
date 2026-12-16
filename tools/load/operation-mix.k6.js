@@ -1,6 +1,6 @@
 /**
  * @module 책임: 성수기 평일 오전 동시 1,000명 모형(mix.mjs)대로 서버 API를 두드리고, operation마다 p95를 contracts 등급 기준과
- * 맞대 보고한다(ADR 0123 결정 5). 요청 경로·세션 쿠키·기준은 `apps/server/fixtures/load/load-plan.ts`가 만든 plan.json에서 읽는다 —
+ * 맞대 보고한다(ADR 0125 결정 5). 요청 경로·세션 쿠키·기준은 `apps/server/fixtures/load/load-plan.ts`가 만든 plan.json에서 읽는다 —
  * 이 파일은 경로를 손으로 적지 않는다(AGENTS 19).
  *
  * 운영에 돌리지 않는다. BASE_URL이 운영 도메인이면 시작하지 않는다.
@@ -99,7 +99,7 @@ export function extensionLookup() {
   fire(account, extensionCalls);
 }
 
-/** operation마다 p95·요청 수·기준·판정을 JSON과 표로 남긴다. 기준을 넘어도 배포를 막지 않는다 — 경보다(ADR 0123 결정 5). */
+/** operation마다 p95·요청 수·기준·판정을 JSON과 표로 남긴다. 기준을 넘어도 배포를 막지 않는다 — 경보다(ADR 0125 결정 5). */
 export function handleSummary(data) {
   const rows = [];
   for (const operationId of [...measured].sort()) {

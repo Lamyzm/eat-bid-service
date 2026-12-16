@@ -135,7 +135,7 @@ pnpm --dir apps/server exec bun test src/testing/read-plan.integration.test.ts -
 그 위의 지연은 운영 크기가 아니므로 하네스가 도는지와 상대 순서만 본다. 무거운 일 잠금(`F:/eatbid-local/heavy-lock`) 아래에서 돈다.
 
 **운영 크기 판정(남은 일).** R2 매시 백업의 최신 덤프를 복원한 일회용 DB, 실제 서버 이미지, 수집 쪽 부하(history-marts 재생성과
-poll-results 재생)를 한 Argo WorkflowTemplate `eatbid-load-test`로 묶는다(ADR 0123 결정 5). 운영 클러스터에는 넣지 않으므로 dev 클러스터
+poll-results 재생)를 한 Argo WorkflowTemplate `eatbid-load-test`로 묶는다(ADR 0125 결정 5). 운영 클러스터에는 넣지 않으므로 dev 클러스터
 (별도 기기) 또는 이 PC의 k3d가 필요하다. 계획 단계를 돌릴 이미지(bun + fixtures)가 아직 없다.
 
 **첫 하네스 실행(2026-12-16, 이 PC, 합성 1/100 자료, 계정 200, 모형의 0.5배 = 약 85 rps, 2분).** 요청 10,177개, 실패 0. 등급 p95를 넘은

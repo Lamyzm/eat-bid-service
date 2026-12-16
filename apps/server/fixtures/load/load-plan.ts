@@ -1,6 +1,6 @@
 /**
  * @module 책임: 부하 시험용 일회용 DB에 합성 계정 N개(로그인 세션·작업공간·등록 사업장·이용권·관심 지역)를 심고, 계정마다 k6가 보낼
- * operation 요청(경로·본문)과 서명된 세션 쿠키를 `plan.json`으로 쓴다(ADR 0123 결정 5).
+ * operation 요청(경로·본문)과 서명된 세션 쿠키를 `plan.json`으로 쓴다(ADR 0125 결정 5).
  *
  * 경로는 손으로 적지 않고 contracts operation의 `buildPath`로 만든다(AGENTS 19). 대표 요청 모양은 PR 검사와 같은
  * `operation-samples.ts`를 쓴다 — 부하 시험과 PR 검사가 같은 요청을 재야 두 결과를 맞댈 수 있다.
