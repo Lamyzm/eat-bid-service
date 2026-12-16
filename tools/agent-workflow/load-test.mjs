@@ -117,7 +117,9 @@ export async function runLoadTest({ cwd = process.cwd(), argv = process.argv.sli
     const pods = kubectl(root, ["get", "pods", "-l", `workflows.argoproj.io/workflow=${name}`, "-o", "json"], { capture: true }, LOAD_TARGET).stdout;
     const reportPod = JSON.parse(pods || "{\"items\":[]}").items
       .find((pod) => pod.metadata?.annotations?.["workflows.argoproj.io/node-id"] === report?.id)?.metadata?.name;
-    const summary = reportPod === undefined ? "" : kubectl(root, ["logs", reportPod, "-c", "main"], { capture: true }, LOAD_TARGET).stdout;
+    const log = reportPod === undefined ? "" : kubectl(root, ["logs", reportPod, "-c", "main"], { capture: true }, LOAD_TARGET).stdout;
+    // emissary가 같은 로그 사이사이에 자기 줄(`time=… level=INFO …`)을 섞는다. 그 줄을 걷어 요약 JSON 본문만 남긴다.
+    const summary = log.split(/\r?\n/).filter((line) => !/^time=\S+ level=/.test(line)).join("\n").trim();
     mkdirSync(out, { recursive: true });
     const file = join(out, `${name}.json`);
     writeFileSync(file, summary || JSON.stringify({ phase: finished.status?.phase, message: finished.status?.message ?? null }));

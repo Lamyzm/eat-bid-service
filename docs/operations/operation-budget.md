@@ -152,6 +152,8 @@ pnpm workflow:load-test -- --scale 2 --duration 10m --accounts 1000
   빌드 → 회차 제출(prepare: 합성 자료·계정·계획 → server daemon → k6와 운영 템플릿의 history-marts 동시 → report) → 결과를
   `.load-results/<회차>.json`에 쓰고 클러스터를 지운다(`--keep`이면 남김). 수집 부하의 계산 version은 렌더한 `eatbid-dataplane` 기본값을 넘긴다.
 - 언제: 큰 배포 전, 성수기 앞(2월 말·8월 말), 등급 숫자를 바꿀 때.
+- 첫 회차(2026-12-17 0시, 하네스 확인): 배수 0.3·2분·계정 200·합성 자료, history-marts 동시. 요청 6,188개, 51.5 rps, 실패 0,
+  측정 operation 25개 모두 등급 p95 안. 운영 크기 판정은 아니다.
 - 남은 일: 운영 크기 표본(R2 매시 백업 복원)을 채우는 단계. 지금 회차는 합성 1/100 자료(`data=synthetic`)다. 복원본은 사람이 미리 채운 DB에
   `data=restored`로 돌리는 길을 열어 두었다.
 
