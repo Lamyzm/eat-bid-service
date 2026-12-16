@@ -55,8 +55,8 @@ function RecordTable({ pane }: { readonly pane: AreaPaneView }) {
     );
   if (pane.record.kind === 'empty') return <p className={NOTE}>이 기간에 넣은 공고가 없어요</p>;
   return (
-    // 표의 폭은 판 꼴 CSS(`.mine-record`)가 정한다: 내 성적·열린 공고가 나란히 서면 칸을 채우고, 위아래로 쌓인 넓은 칸에서는 내용 폭에서
-    // 멈춘다(사업장이 한 곳이면 이름과 숫자 사이가 판 폭만큼 벌어진다). 좁은 창에서는 머리를 줄여(`넣은`·`미달`) 다섯 칸이 다 든다.
+    // 표의 폭은 판 꼴 CSS(`.mine-record`)가 정한다: 쌓였든 나란히 섰든 칸을 채우고 숫자 열은 칸 폭의 몫이라 이름과 숫자 사이가 크게
+    // 벌어지지 않는다(#1055). 좁은 창에서는 머리를 줄여(`넣은`·`미달`) 다섯 칸이 다 든다.
     <div className='mine-record -mx-3 overflow-x-auto'>
       <Table density='kit'>
         <caption className='sr-only'>
@@ -66,18 +66,22 @@ function RecordTable({ pane }: { readonly pane: AreaPaneView }) {
           <TableRow>
             <TableHead scope='col'>사업장</TableHead>
             <TableHead scope='col' className='w-entered'>
-              <span className='long'>넣은 공고</span>
-              <span className='short'>넣은</span>
+              <span className='mine-num'>
+                <span className='long'>넣은 공고</span>
+                <span className='short'>넣은</span>
+              </span>
             </TableHead>
             <TableHead scope='col' className='w-won'>
-              낙찰
+              <span className='mine-num'>낙찰</span>
             </TableHead>
             <TableHead scope='col' className='w-above'>
-              하한 위
+              <span className='mine-num'>하한 위</span>
             </TableHead>
             <TableHead scope='col' className='w-under'>
-              <span className='long'>하한미달</span>
-              <span className='short'>미달</span>
+              <span className='mine-num'>
+                <span className='long'>하한미달</span>
+                <span className='short'>미달</span>
+              </span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -88,11 +92,17 @@ function RecordTable({ pane }: { readonly pane: AreaPaneView }) {
                 {/* 표 칸에는 max-width·말줄임이 먹지 않아 이름은 안쪽 글 상자에서 자른다 — 칸이 늘면 숫자 열이 가로 스크롤 뒤로 숨는다. */}
                 <span className='mine-record-name block truncate'>{row.name}</span>
               </TableHead>
-              <TableCell className='tabular-nums'>{formatCount(row.entered)}</TableCell>
-              <TableCell className='tabular-nums'>{formatCount(row.won)}</TableCell>
-              <TableCell className='tabular-nums'>{formatCount(row.above)}</TableCell>
+              <TableCell className='tabular-nums'>
+                <span className='mine-num'>{formatCount(row.entered)}</span>
+              </TableCell>
+              <TableCell className='tabular-nums'>
+                <span className='mine-num'>{formatCount(row.won)}</span>
+              </TableCell>
+              <TableCell className='tabular-nums'>
+                <span className='mine-num'>{formatCount(row.above)}</span>
+              </TableCell>
               <TableCell className={cn('tabular-nums', row.under > 0 && 'text-danger')}>
-                {formatCount(row.under)}
+                <span className='mine-num'>{formatCount(row.under)}</span>
               </TableCell>
             </TableRow>
           ))}
