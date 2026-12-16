@@ -70,7 +70,7 @@ export function readWaivers(reader: string, source = readFileSync(resolve(reposi
  * 표 크기는 planner가 보는 값(`pg_class.reltuples`)을 그대로 쓴다. 합성 DB에서는 운영 실측으로 맞춰 둔 값이고, 복원본에서는 실제
  * 값이다. 분할 표는 자식마다 따로 둔다 — 판정은 실제로 훑는 물리 표의 크기로 한다(plan-findings.ts).
  */
-async function relationRows(sql: ReturnType<typeof postgres>): Promise<ReadonlyMap<string, number>> {
+export async function relationRows(sql: ReturnType<typeof postgres>): Promise<ReadonlyMap<string, number>> {
   const rows = await sql<{ relation: string; tuples: number }[]>`
     select n.nspname || '.' || c.relname as relation, greatest(c.reltuples, 0)::float8 as tuples
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
