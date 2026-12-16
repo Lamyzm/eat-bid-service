@@ -1,5 +1,5 @@
 /**
- * @module 책임: 지난 공고 판 — 답 숫자(낙찰 값 가운데 · 하한선보다), 그림 띠(보기 분절 단추·조건 단추, 좁으면 조건은 `⋯` 판), 그림 안 범례(낙찰 값·고른
+ * @module 책임: 지난 공고 판 — 답 숫자(낙찰 값 가운데 · 하한선보다), 그림 띠(보기 분절 단추·조건 단추, 좁으면 조건은 `⋯` 판), 그림 위 범례(낙찰 값·고른
  * 사업장의 내 값 켜고 끄기), 위 끝 밖 건수, 점 그림 — 을 조건 하나로 묶어 그린다. 조건에 맞는 공고가 없으면 조건을 푸는 단추 한 덩이다.
  */
 'use client';
@@ -12,7 +12,7 @@ import { AnswerNumber } from '@/shared/ui/answer-number';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { PlotBand } from '@/shared/ui/plot/plot-band';
-import { legendInset, type PlotLegendRow } from '@/shared/ui/plot/plot-legend-layout';
+import type { PlotLegendRow } from '@/shared/ui/plot/plot-legend-layout';
 import { PlotSegmented } from '@/shared/ui/plot/plot-segmented';
 
 import { usePickedBusiness } from '@/app/(workspace)/organizations/[organizationId]/_hooks/use-picked-business';
@@ -24,7 +24,7 @@ import type {
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 import { usePastConditions } from '../hooks/use-past-conditions';
 import { awardedRows, filterPast, medianGap, conditionsText } from '../utils/filter-past';
-import { enteredRows, PAST_LEGEND_MAX_ROWS, pastLegendEntries } from '../utils/past-legend';
+import { enteredRows, pastLegendEntries } from '../utils/past-legend';
 import { pastTopPp } from '../utils/past-plot';
 import { PastConditionsBody, PastConditionsChip } from './past-conditions';
 import { PastPlot } from './past-plot';
@@ -73,8 +73,6 @@ export function PastPanel({
     businessId,
     medianPp: median
   });
-  // 범례가 비운 높이는 이 그림 범례의 가장 많은 줄 수로 정한다 — 보기·사업장·자료가 바뀌어도 그림 높이가 그대로다(흔들림 없음).
-  const inset = legendInset(PAST_LEGEND_MAX_ROWS);
   // 켜고 끄는 계열은 공고별 점 보기의 낙찰 값·내 값 둘이라 범례 줄 자체가 단추다(§9.6). 차이 보기는 짝을 이뤄야 읽히므로 끄지 않는다.
   const legend: readonly PlotLegendRow[] = entries.map((entry) =>
     gapView || (entry.id !== 'award' && entry.id !== 'own')
@@ -104,7 +102,6 @@ export function PastPanel({
       label={`${schoolName} 지난 낙찰 값을 하한선과 견준 점 그림`}
       overCount={over}
       legend={legend}
-      inset={inset}
     />
   );
   return (

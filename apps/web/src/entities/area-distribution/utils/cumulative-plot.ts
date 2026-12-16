@@ -1,6 +1,6 @@
 /**
- * @module 책임: 누적 곡선 그림의 좌표 — 마디·내 점의 짚을 자리와 팁 글, 곡선 경로, 하한선·가운데 선 자리, 눈금 — 를 폭·높이·범례가 비운
- * 높이에서 정한다. 그리는 잎(`area-cumulative`)은 이 결과만 읽는다.
+ * @module 책임: 누적 곡선 그림의 좌표 — 마디·내 점의 짚을 자리와 팁 글, 곡선 경로, 하한선·가운데 선 자리, 눈금 — 를 폭·높이에서
+ * 정한다. 그리는 잎(`area-cumulative`)은 이 결과만 읽는다.
  */
 import { formatCount } from '@/shared/lib/number-format';
 import { linearScale } from '@/shared/ui/plot/scale';
@@ -55,12 +55,10 @@ export function cumulativePlot(input: {
   readonly steps: readonly CumulativeStep[];
   readonly width: number;
   readonly height: number;
-  /** 그림 위-왼쪽 범례가 비운 높이(px)다. 곡선의 맨 위(100%)가 그만큼 내려온다. */
-  readonly inset: number;
 }): CumulativePlot {
   const { view, steps, width, height } = input;
   const plotRight = Math.max(1, width - PAD.right);
-  const plotTop = PAD.top + input.inset;
+  const plotTop = PAD.top;
   const plotBottom = height - PAD.bottom;
   const minPp = Number(view.axis.minPp);
   const maxPp = Number(view.axis.maxPp);

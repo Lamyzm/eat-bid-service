@@ -56,7 +56,7 @@ function TooltipContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
-        // 그림 팁은 범례가 비운 위쪽을 빼고 그림 틀 안에서만 뜬다(plot-tooltip). 다른 팁은 기본 칸(화면)을 쓴다.
+        // 그림 팁은 그림 틀 안에서만 뜬다(plot-tooltip). 다른 팁은 기본 칸(화면)을 쓴다.
         collisionBoundary={collisionBoundary}
         collisionPadding={collisionPadding}
         className='isolate z-50'

@@ -1,5 +1,5 @@
 /**
- * @module 책임: 학교 지난 공고 점 그림 — 하한미달 띠·하한선·가운데 점선·낙찰 점·고른 사업장의 넣은 자리·달 눈금·그림 안 범례 —
+ * @module 책임: 학교 지난 공고 점 그림 — 하한미달 띠·하한선·가운데 점선·낙찰 점·고른 사업장의 넣은 자리·달 눈금·그림 위 범례 —
  * 을 그리고, 짚은 점의 팁을 단다. 점은 방향키로도 옮겨 짚고, 짚은 공고의 값은 범례 숫자로도 보인다(screen-system §9.6).
  */
 'use client';
@@ -18,7 +18,7 @@ import type {
   PastRow
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 import { keyboardOrder, PAST_PLOT_HEIGHT, pastPlotModel } from '../utils/past-plot';
-import { pastPicked } from '../utils/past-legend';
+import { PAST_LEGEND_ONE_LINE_FROM, pastPicked } from '../utils/past-legend';
 import { Dot, PairLines, Tip } from './past-plot-marks';
 
 interface PastPlotProps {
@@ -36,10 +36,8 @@ interface PastPlotProps {
   readonly view: 'dots' | 'gap';
   /** 세로 위 끝을 넘어 그리지 않은 낙찰 공고 수다. 있을 때만 그림 위 오른쪽 가장자리 안에 `↑ N건`을 둔다. */
   readonly overCount?: number;
-  /** 그림 안 범례 줄(기본 값)이다. 짚은 공고가 있으면 그 공고 값으로 바꿔 보인다. */
+  /** 그림 위 범례 줄(기본 값)이다. 짚은 공고가 있으면 그 공고 값으로 바꿔 보인다. */
   readonly legend: readonly PlotLegendRow[];
-  /** 범례가 비운 높이(px)다. 보기를 바꿔도 같게 부르는 쪽이 두 보기 중 큰 줄 수로 정한다. */
-  readonly inset: number;
 }
 
 function PlotLayers({
@@ -63,8 +61,7 @@ function PlotLayers({
     showAwards: props.showAwards,
     medianPp: props.medianPp,
     top: props.top,
-    view: props.view,
-    inset: props.inset
+    view: props.view
   });
   const focus = useDotFocus(model.dots, keyboardOrder(model.dots), held);
   const active = focus.active;
@@ -117,8 +114,8 @@ function PlotLayers({
         하한선
       </text>
       {props.overCount === undefined || props.overCount === 0 ? null : (
-        // 위 끝을 넘은 공고는 그림 위 오른쪽 가장자리 안 작은 표시로만 둔다(사장님 지적 12-16: 그림 위 설명 줄이 판을 두껍게 했다). 왼쪽은
-        // 그림 안 범례 자리다(§9.6). 낭독기는 판의 숨은 문장이 말한다(SVG 글의 aria-label은 읽히지 않는다).
+        // 위 끝을 넘은 공고는 그림 위 오른쪽 가장자리 안 작은 표시로만 둔다(사장님 지적 12-16: 그림 위 설명 줄이 판을 두껍게 했다).
+        // 낭독기는 판의 숨은 문장이 말한다(SVG 글의 aria-label은 읽히지 않는다).
         <text
           x={model.plotRight - 8}
           y={(model.levels.at(-1)?.y ?? 4) + 16}
@@ -190,7 +187,7 @@ function PlotLayers({
             : `낙찰 값 ${active.row.winningText ?? ''}, ${active.row.dateText} 개찰, 하한선과 차이 ${active.row.gapText ?? ''}`}
       </text>
       {/* 팁은 body 아래로 띄우는 포털이라 그림 안에 두어도 SVG에 HTML이 들어가지 않는다. */}
-      <PlotTooltip frame={frame} point={active} legendInset={props.inset}>
+      <PlotTooltip frame={frame} point={active}>
         {active === null ? null : <Tip dot={active} businessName={props.business?.name ?? ''} />}
       </PlotTooltip>
     </g>
@@ -210,9 +207,14 @@ export function PastPlot(props: PastPlotProps) {
     pickedRow === undefined ? null : pastPicked(pickedRow, props.business?.businessId ?? null)
   );
   return (
-    <div className='relative'>
+    <div className='grid min-w-0 grid-cols-1 gap-1'>
+      <PlotLegend
+        label='지난 공고 범례'
+        rows={legend}
+        oneLineFrom={PAST_LEGEND_ONE_LINE_FROM}
+      />
       <PlotFrame
-        height={PAST_PLOT_HEIGHT + props.inset}
+        height={PAST_PLOT_HEIGHT}
         label={props.label}
         onFrame={setFrame}
         svgProps={{ role: 'group' }}
@@ -221,7 +223,6 @@ export function PastPlot(props: PastPlotProps) {
           <PlotLayers width={width} frame={frame} props={props} held={[activeId, setActiveId]} />
         )}
       </PlotFrame>
-      <PlotLegend label='지난 공고 범례' rows={legend} />
     </div>
   );
 }

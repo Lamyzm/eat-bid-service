@@ -1,5 +1,5 @@
 /**
- * @module 책임: 분포 표시 모델과 그림 폭·색·범례가 비운 높이를 ECharts option 하나로 옮긴다 — 막대·하한미달 면·하한선·가운데 점선·우리 사업장 점(쌓는 자리와
+ * @module 책임: 분포 표시 모델과 그림 폭·색을 ECharts option 하나로 옮긴다 — 막대·하한미달 면·하한선·가운데 점선·우리 사업장 점(쌓는 자리와
  * 겹친 수)을 정한다.
  */
 import type { BarSeriesOption, ScatterSeriesOption } from 'echarts/charts';
@@ -78,14 +78,10 @@ export function stackMarks(view: DistributionView): StackedMark[] {
   return placed.map(({ x, row, key }) => ({ x, row, sharing: counts.get(key) ?? 1 }));
 }
 
-/**
- * `insetPx`는 그림 위-왼쪽 범례가 비운 높이다(screen-system §9.6). 막대 칸 맨 위가 그만큼 내려와 범례가 막대·선 이름표를 덮지 않는다.
- */
 export function distributionOption(
   view: DistributionView,
   widthPx: number,
-  palette: DistributionPalette,
-  insetPx = 0
+  palette: DistributionPalette
 ): DistributionOption {
   const min = pp(view.axis.minPp);
   const max = pp(view.axis.maxPp);
@@ -111,7 +107,7 @@ export function distributionOption(
     animation: false,
     textStyle: { fontFamily: palette.font },
     grid: [
-      { left: 4, right: 4, top: TOP + insetPx, bottom: AXIS + marksHeight },
+      { left: 4, right: 4, top: TOP, bottom: AXIS + marksHeight },
       { left: 4, right: 4, bottom: AXIS, height: marksHeight }
     ],
     xAxis: [
@@ -199,7 +195,7 @@ export function distributionOption(
                     xAxis: pp(view.medianPp),
                     name: medianLabel(view.medianPp),
                     lineStyle: { color: palette.ink, width: 1.5, type: [4, 4] as number[] },
-                    // 값은 그림 안 범례 `낙찰 값 가운데` 줄이 말한다. 선 이름표로 같은 값을 다시 적지 않는다.
+                    // 값은 그림 위 범례 `낙찰 값 가운데` 줄이 말한다. 선 이름표로 같은 값을 다시 적지 않는다.
                     label: { show: false }
                   }
                 ])

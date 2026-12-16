@@ -7,7 +7,7 @@ import { linearScale, logScale } from '@/shared/ui/plot/scale';
 
 import type { PastRow } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 
-/** 범례를 뺀 그림 높이(px)다. 그림 위-왼쪽 범례가 비운 높이(`inset`)를 더한 것이 실제 높이다(screen-system §9.6). */
+/** 그림 틀 높이(px)다. 범례 칸은 그 위에 따로 선다(screen-system §9.6). */
 export const SCATTER_HEIGHT = 300;
 const PAD = { right: 44, top: 28, bottom: 28 } as const;
 /** 기초금액 눈금 후보(원)다. 1·2·5 꼴이라 로그 눈금에서 고르게 선다. */
@@ -27,7 +27,7 @@ export interface OpenLine {
 }
 
 export interface ScatterModel {
-  /** 범례가 비운 높이를 더한 그림 높이(px)다. */
+  /** 그림 높이(px)다. */
   readonly height: number;
   readonly dots: readonly ScatterDot[];
   readonly openLines: readonly OpenLine[];
@@ -51,12 +51,10 @@ export function scatterModel(input: {
     readonly base: number;
     readonly baseText: string;
   }[];
-  /** 그림 위-왼쪽 범례가 비운 높이(px)다. 맨 위 눈금이 그만큼 내려온다. */
-  readonly inset?: number;
 }): ScatterModel {
-  const height = SCATTER_HEIGHT + (input.inset ?? 0);
+  const height = SCATTER_HEIGHT;
   const plotRight = Math.max(1, input.width - PAD.right);
-  const plotTop = PAD.top + (input.inset ?? 0);
+  const plotTop = PAD.top;
   const plotBottom = height - PAD.bottom;
   const shown = input.rows.filter(
     (row): row is PastRow & { readonly bidders: number } => row.bidders !== null && row.base > 0
@@ -93,7 +91,7 @@ export function scatterModel(input: {
     xTicks: ticks.map((tick) => ({ x: x.toPixel(tick), label: groupDigits(tick) })),
     yTicks: Array.from({ length: top / step + 1 }, (_, index) => ({
       y: y.toPixel(index * step),
-      // 축 이름 `참여 업체(곳)`을 그림 안 범례 자리에 내주고 단위는 눈금 글이 말한다(§9.6).
+      // 축 이름 `참여 업체(곳)`을 그림 위 범례 자리에 내주고 단위는 눈금 글이 말한다(§9.6).
       label: `${index * step}곳`
     })),
     plotRight,

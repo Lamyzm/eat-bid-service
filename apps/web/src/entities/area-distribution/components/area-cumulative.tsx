@@ -1,6 +1,6 @@
 /**
- * @module 책임: 하한선 기준 낙찰 값 누적 곡선 칸(구간 경계마다 "이 자리 이상에서 낙찰된 공고 몫" 곡선·하한선·가운데 선·내 점·그림 안 범례·
- * 짚은 마디 팁)을 SVG로 그린다. 넓은 판에서는 2:1로 커진다. 분포 막대와 같은 가로축·같은 범례 줄 수·같은 높이라 보기를 바꿔도 아래 칸이 흔들리지 않는다. 마디·점은
+ * @module 책임: 하한선 기준 낙찰 값 누적 곡선 칸(구간 경계마다 "이 자리 이상에서 낙찰된 공고 몫" 곡선·하한선·가운데 선·내 점·그림 위 범례·
+ * 짚은 마디 팁)을 SVG로 그린다. 넓은 판에서는 2:1로 커진다. 분포 막대와 같은 가로축·같은 범례 칸 높이·같은 그림 높이라 보기를 바꿔도 아래 칸이 흔들리지 않는다. 마디·점은
  * 방향키로도 짚고, 짚은 값은 범례 숫자로도 보인다(screen-system §9.5·§9.6).
  */
 'use client';
@@ -11,13 +11,13 @@ import { cn } from '@/shared/lib/cn';
 import { nearestPoint } from '@/shared/ui/plot/nearest-point';
 import { PlotFrame } from '@/shared/ui/plot/plot-frame';
 import { PlotLegend } from '@/shared/ui/plot/plot-legend';
-import { legendInset, pickedLegend } from '@/shared/ui/plot/plot-legend-layout';
+import { pickedLegend } from '@/shared/ui/plot/plot-legend-layout';
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
 
 import { type CumulativeTarget, cumulativePlot } from '../utils/cumulative-plot';
 import { cumulativeSteps, cumulativeSummary } from '../utils/cumulative-view';
 import {
-  AREA_LEGEND_MAX_ROWS,
+  AREA_LEGEND_ONE_LINE_FROM,
   areaLegendEntries,
   legendRowsOf,
   markPicked,
@@ -32,7 +32,6 @@ const MARK_RADIUS = 10;
 function Layers({
   width,
   height,
-  inset,
   view,
   frame,
   active,
@@ -40,14 +39,13 @@ function Layers({
 }: {
   readonly width: number;
   readonly height: number;
-  readonly inset: number;
   readonly view: DistributionView;
   readonly frame: HTMLDivElement | null;
   readonly active: CumulativeTarget | null;
   readonly setActive: (target: CumulativeTarget | null) => void;
 }) {
   const steps = useMemo(() => cumulativeSteps(view), [view]);
-  const plot = cumulativePlot({ view, steps, width, height, inset });
+  const plot = cumulativePlot({ view, steps, width, height });
   const { order } = plot;
   const step = (delta: number) => {
     const index = order.findIndex((target) => target.id === active?.id);
@@ -191,7 +189,7 @@ function Layers({
       <text className='sr-only' aria-live='polite'>
         {active === null ? '' : [active.title, ...active.lines].join(', ')}
       </text>
-      <PlotTooltip frame={frame} point={active} legendInset={inset}>
+      <PlotTooltip frame={frame} point={active}>
         {active === null ? null : (
           <span className='flex flex-col gap-0.5 tabular-nums'>
             <span className='font-semibold text-ink-1'>{active.title}</span>
@@ -213,15 +211,13 @@ export function AreaCumulative({
   readonly view: DistributionView;
   /** 범례의 `내 값` 줄 켜고 끄기다. 점이 없으면 null이다. */
   readonly marks: MarksToggle | null;
-  /** 범례를 뺀 그림의 최소 높이다. 분포 막대와 같다 — 보기를 바꿔도 아래 칸이 밀리지 않는다. */
+  /** 그림 틀의 최소 높이다(범례 칸은 그 위에 따로 선다). 분포 막대와 같다 — 보기를 바꿔도 아래 칸이 밀리지 않는다. */
   readonly height?: number;
 }) {
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
   const [active, setActive] = useState<CumulativeTarget | null>(null);
   const steps = useMemo(() => cumulativeSteps(view), [view]);
   const entries = areaLegendEntries(view, 'curve', marks?.count ?? view.marks.length);
-  // 여백은 범례의 가장 많은 줄 수로 정한다 — 분포 막대와 같은 높이라 보기를 바꿔도 아래 칸이 흔들리지 않는다(§9.6).
-  const inset = legendInset(AREA_LEGEND_MAX_ROWS);
   const pickedStep = active?.kind === 'step' ? steps[active.index] : undefined;
   const pickedMark = active?.kind === 'mark' ? view.marks[active.index] : undefined;
   const picked =
@@ -231,14 +227,18 @@ export function AreaCumulative({
         ? markPicked(pickedMark)
         : null;
   return (
-    <figure className='m-0 min-w-0'>
-      <p aria-hidden='true' className='mb-1 text-label text-ink-3'>
-        이 값 이상으로 낙찰된 공고 비율
-      </p>
+    <figure className='m-0 grid min-w-0 grid-cols-1 gap-1'>
+      {/* 범례 칸은 분포 막대와 같은 높이 단계라 보기를 바꿔도 그림이 흔들리지 않는다. 세로축 이름은 칸 끝에 둔다(§9.6). */}
+      <PlotLegend
+        label='누적 곡선 범례'
+        axis='이 값 이상 낙찰 비율'
+        oneLineFrom={AREA_LEGEND_ONE_LINE_FROM}
+        rows={legendRowsOf(pickedLegend(entries, picked), marks)}
+      />
       <div className='relative'>
         {/* 넓은 판에서는 분포 막대와 같은 2:1 꼴로 커진다 — 2560 화면에서 곡선이 납작하게 눌리지 않는다(§9.6). */}
         <PlotFrame
-          height={height + inset}
+          height={height}
           grow
           label='낙찰 값 누적 곡선'
           onFrame={setFrame}
@@ -248,7 +248,6 @@ export function AreaCumulative({
             <Layers
               width={width}
               height={frameHeight}
-              inset={inset}
               view={view}
               frame={frame}
               active={active}
@@ -256,12 +255,8 @@ export function AreaCumulative({
             />
           )}
         </PlotFrame>
-        <PlotLegend
-          label='누적 곡선 범례'
-          rows={legendRowsOf(pickedLegend(entries, picked), marks)}
-        />
       </div>
-      <p aria-hidden='true' className='mt-1 text-center text-label text-ink-3'>
+      <p aria-hidden='true' className='text-center text-label text-ink-3'>
         하한선보다 높은 정도(%p)
       </p>
       <figcaption className='sr-only'>{cumulativeSummary(view, steps)}</figcaption>

@@ -81,9 +81,7 @@ function targetsOf(chart: Chart, view: DistributionView): ChartTarget[] {
  */
 export function useDistributionChart(
   element: HTMLDivElement | null,
-  view: DistributionView,
-  /** 그림 위-왼쪽 범례가 비운 높이(px)다. 범례 줄 수로만 정해지므로 짚어도 바뀌지 않는다. */
-  insetPx = 0
+  view: DistributionView
 ) {
   const [active, setActive] = useState<ChartTarget | null>(null);
   const [failed, setFailed] = useState(false);
@@ -106,7 +104,7 @@ export function useDistributionChart(
             chart.resize();
             // 색은 그릴 때마다 테마에서 읽는다. 캔버스 라이브러리라 CSS 변수가 바뀌어도 스스로 다시 칠하지 않는다.
             chart.setOption(
-              distributionOption(view, chart.getWidth(), readPalette(element), insetPx),
+              distributionOption(view, chart.getWidth(), readPalette(element)),
               true
             );
             const targets = targetsOf(chart, view);
@@ -166,7 +164,7 @@ export function useDistributionChart(
       // 그림을 새로 만들면 앞 그림의 자리는 뜻이 없다.
       setActive(null);
     };
-  }, [element, view, insetPx]);
+  }, [element, view]);
 
   // 짚은 자리를 그림에도 진하게 보인다 — 팁만 뜨고 어느 막대·점인지 그림에서 못 찾는 일이 없게.
   useEffect(() => {
