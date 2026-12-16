@@ -63,24 +63,28 @@ export function nationalAreasQuery(buildId: bigint, period: AreaPeriod, conditio
  * `core.code_mapping`만 소유하고 여기서 지어내지 않는다(ADR 0121 결정 3, AGENTS 6).
  */
 export function areaCatalogQuery(asOf: string): SQL {
+  // 도형 매핑은 시도마다 부분질의로 찾지 않고 한 번 모아 붙인다. 부분질의는 지역 코드(약 1,800)마다 매핑 표를 훑는 계획으로 읽혀
+  // operation 성능 검사의 추정 행을 부풀리고, 모아 붙여도 결과는 같다(#1012, ADR 0125).
   return sql`
+    with shape as (
+      select mapping.from_code_value_id, json_agg(shape.code order by shape.code) as shape_keys
+        from core.code_mapping mapping
+        join core.code_value shape on shape.code_value_id = mapping.to_code_value_id
+        join core.code_scheme shape_scheme on shape_scheme.code_scheme_id = shape.code_scheme_id
+       where shape_scheme.namespace = ${SIDO_SHAPE_SCHEME}
+         and mapping.status = 'reviewed'
+         and mapping.relation in ('exact', 'overlaps')
+         and (mapping.valid_from is null or mapping.valid_from <= ${asOf}::timestamptz)
+         and (mapping.valid_to is null or mapping.valid_to > ${asOf}::timestamptz)
+       group by mapping.from_code_value_id
+    )
     select code.code_value_id::text, code.code, scheme.namespace as scheme, left(code.code, 2) as prefix,
            code.code = left(code.code, 2) || '000' as whole,
            ${codeLabel(sql`code.code_value_id`)} as label,
-           case when code.code = left(code.code, 2) || '000' then (
-             select coalesce(json_agg(shape.code order by shape.code), '[]'::json)
-               from core.code_mapping mapping
-               join core.code_value shape on shape.code_value_id = mapping.to_code_value_id
-               join core.code_scheme shape_scheme on shape_scheme.code_scheme_id = shape.code_scheme_id
-              where mapping.from_code_value_id = code.code_value_id
-                and shape_scheme.namespace = ${SIDO_SHAPE_SCHEME}
-                and mapping.status = 'reviewed'
-                and mapping.relation in ('exact', 'overlaps')
-                and (mapping.valid_from is null or mapping.valid_from <= ${asOf}::timestamptz)
-                and (mapping.valid_to is null or mapping.valid_to > ${asOf}::timestamptz)
-           ) end as shape_keys
+           case when code.code = left(code.code, 2) || '000' then coalesce(shape.shape_keys, '[]'::json) end as shape_keys
       from core.code_value code
       join core.code_scheme scheme on scheme.code_scheme_id = code.code_scheme_id
+      left join shape on shape.from_code_value_id = code.code_value_id
      where scheme.namespace = ${CODE_SCHEME_NAMES.eligibilityArea}
      order by code.code`;
 }
