@@ -79,7 +79,7 @@ export const accountTabs: readonly NavItem[] = [
   { title: '사업장', url: '/setup', icon: 'settings' }
 ];
 
-/** command palette가 쓰는 묶음이다. 머리 메뉴와 내 계정 탭과 같은 항목을 쓴다. */
+/** 머리 찾기 판이 빈 칸·한 글자에서 그리는 메뉴 묶음이다(#938). 머리 메뉴와 내 계정 탭과 같은 항목을 쓴다. */
 export const navGroups: readonly NavGroup[] = [
   { label: '메뉴', items: mainMenu },
   { label: '내 계정', items: accountTabs }

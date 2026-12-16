@@ -1,5 +1,5 @@
-/** @module 책임: 위 머리·화면이 주입하는 보조 패널 자리·바닥글과 command palette를 단일 main landmark의 공통 workspace shell로 조립한다. */
-import CommandPalette from './command-palette/command-palette';
+/** @module 책임: 위 머리·화면이 주입하는 보조 패널 자리·바닥글을 단일 main landmark의 공통 workspace shell로 조립한다. */
+import type { NavGroup } from './nav-config';
 import { SiteFooter } from './site-footer';
 import { TopBar } from './top-bar';
 import { DockSlotHost, DockSlotsProvider } from '@/shared/ui/workspace-dock-slots';
@@ -11,33 +11,38 @@ interface ApplicationShellProps {
   readonly account?: React.ReactNode;
   /** 운영자 메뉴를 그릴지는 세션이 답하므로, 그 판정을 하는 문을 같은 방식으로 주입받는다. */
   readonly operatorGate?: (menu: React.ReactNode) => React.ReactNode;
+  /** 머리 찾기 칸도 endpoint를 읽으므로 같은 방식으로 주입받는다(#938). Ctrl K는 이 칸이 받는다 — 가운데 명령 창은 걷었다. */
+  readonly search?: (menu: readonly NavGroup[]) => React.ReactNode;
 }
 
 /**
  * 업무 route들이 같은 위 머리와 본문 틀을 공유하도록 소유하는 서버 셸이다. cookies()를 읽지 않아 static shell로
  * prerender되고(ADR 0028), 지금 화면 표시와 계정만 각자의 Suspense leaf가 request 시점에 채운다.
  */
-export function ApplicationShell({ children, account, operatorGate }: ApplicationShellProps) {
+export function ApplicationShell({
+  children,
+  account,
+  operatorGate,
+  search
+}: ApplicationShellProps) {
   return (
-    <CommandPalette>
-      <DockSlotsProvider>
-        <a
-          href='#main-content'
-          className='sr-only rounded-control bg-panel px-3 py-2 text-label font-semibold focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:ring-2 focus:ring-ring'
-        >
-          본문으로 건너뛰기
-        </a>
-        <div data-workspace-shell className='flex min-h-dvh flex-col bg-background'>
-          <TopBar account={account} operatorGate={operatorGate} />
-          <main id='main-content' tabIndex={-1} className='flex-1 scroll-mt-15 outline-none'>
-            <div data-slot='workspace-columns'>
-              <div data-slot='workspace-page'>{children}</div>
-              <DockSlotHost slot='panel' />
-            </div>
-          </main>
-          <SiteFooter />
-        </div>
-      </DockSlotsProvider>
-    </CommandPalette>
+    <DockSlotsProvider>
+      <a
+        href='#main-content'
+        className='sr-only rounded-control bg-panel px-3 py-2 text-label font-semibold focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:ring-2 focus:ring-ring'
+      >
+        본문으로 건너뛰기
+      </a>
+      <div data-workspace-shell className='flex min-h-dvh flex-col bg-background'>
+        <TopBar account={account} operatorGate={operatorGate} search={search} />
+        <main id='main-content' tabIndex={-1} className='flex-1 scroll-mt-15 outline-none'>
+          <div data-slot='workspace-columns'>
+            <div data-slot='workspace-page'>{children}</div>
+            <DockSlotHost slot='panel' />
+          </div>
+        </main>
+        <SiteFooter />
+      </div>
+    </DockSlotsProvider>
   );
 }
