@@ -1,0 +1,147 @@
+# 정기 부하 시험 WorkflowTemplate(ADR 0125 결정 5, #1016). **운영 overlay에 넣지 않는다** — 로컬 k3d(`pnpm workflow:load-test`)와
+# 나중의 dev 클러스터 overlay만 이 폴더를 포함한다. 운영 렌더에 없음을 infra 시험이 지킨다.
+#
+# 한 회차는 이렇게 돈다.
+#   1. prepare: overlay의 일회용 postgres(운영과 같은 planner 설정)에 표본 자료와 합성 계정을 심고 k6 계획을 공유 볼륨에 쓴다.
+#   2. server: 실제 서버 이미지를 daemon으로 띄운다.
+#   3. 부하와 수집 부하를 함께: k6가 동시 1,000명 모형대로 API를 두드리는 동안, 운영과 같은 eatbid-dataplane 템플릿의
+#      history-marts가 mart를 다시 만든다(운영에서 사용자 첨두와 겹치는 무거운 일, survey 2026-12-16).
+#   4. report: operation마다 p95와 등급 기준을 맞댄 load-summary.json을 로그로 낸다.
+# 기준을 넘어도 회차는 성공으로 끝난다 — 부하 시험은 판정자가 아니라 경보다(ADR 0125 결정 5).
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: eatbid-load-test
+  namespace: eatbid
+spec:
+  entrypoint: load-test
+  serviceAccountName: eatbid-dataplane
+  arguments:
+    parameters:
+      # 모형(tools/load/mix.mjs) 대비 배수다. 2가 몰림(약 350 rps)이고, 이 PC에서는 작게 시작한다.
+      - name: load-scale
+        value: "2"
+      - name: duration
+        value: "10m"
+      - name: accounts
+        value: "1000"
+      # synthetic: 읽기 계획 검사와 같은 1/100 자료(하네스 확인용). 운영 크기 판정은 복원본을 넣은 DB에서 한다.
+      - name: data
+        value: synthetic
+      # 수집 부하로 부르는 eatbid-dataplane의 history-marts가 읽는 값이다. 사본을 여기 적지 않는다 — `pnpm workflow:load-test`가
+      # 렌더한 eatbid-dataplane 템플릿의 기본값을 읽어 제출 때 그대로 넘긴다(운영 값과 갈라지지 않게).
+      - name: calc-version
+      - name: parser-version
+  volumeClaimTemplates:
+    - metadata: { name: work }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 2Gi } }
+  templates:
+    - name: load-test
+      dag:
+        tasks:
+          - name: prepare
+            template: prepare
+          - name: server
+            template: server
+            dependencies: [prepare]
+          - name: k6
+            template: k6
+            dependencies: [server]
+            # 문턱을 넘으면 k6가 99로 끝난다. 결과는 report가 내므로 회차는 이어 간다.
+            continueOn:
+              failed: true
+            arguments:
+              parameters:
+                - name: server-ip
+                  value: "{{tasks.server.ip}}"
+          - name: collection-load
+            dependencies: [server]
+            templateRef:
+              name: eatbid-dataplane
+              template: history-marts
+          - name: report
+            template: report
+            dependencies: [k6, collection-load]
+
+    - name: prepare
+      container:
+        image: eatbid-load-runner:load
+        imagePullPolicy: Never
+        workingDir: /workspace/apps/server
+        command: [/bin/sh, -ec]
+        args:
+          - >-
+            OWNER="postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@postgres:5432/$POSTGRES_DB"
+            && bun fixtures/load/prepare-database.ts "$OWNER" "{{workflow.parameters.data}}"
+            && LOAD_ACCOUNTS="{{workflow.parameters.accounts}}" LOAD_FIX_CHECK_DIGITS="{{workflow.parameters.data}}"
+            bun fixtures/load/load-plan.ts "$OWNER" /work/plan.json
+            && cp -r /workspace/tools/load /work/load
+        env:
+          - name: POSTGRES_USER
+            valueFrom: { secretKeyRef: { name: eatbid-postgres-bootstrap, key: POSTGRES_USER } }
+          - name: POSTGRES_PASSWORD
+            valueFrom: { secretKeyRef: { name: eatbid-postgres-bootstrap, key: POSTGRES_PASSWORD } }
+          - name: POSTGRES_DB
+            valueFrom: { secretKeyRef: { name: eatbid-postgres-bootstrap, key: POSTGRES_DB } }
+          - name: BETTER_AUTH_SECRET
+            valueFrom: { secretKeyRef: { name: eatbid-auth, key: BETTER_AUTH_SECRET } }
+        volumeMounts:
+          - { name: work, mountPath: /work }
+
+    - name: server
+      daemon: true
+      container:
+        image: eatbid-server:load
+        imagePullPolicy: Never
+        # Argo emissary는 이미지의 진입점을 레지스트리에서 읽지 못하면 명시를 요구한다. 서버 이미지(Dockerfile.server)와 같은 값이다.
+        command: [/nodejs/bin/node]
+        args: [dist/main.js]
+        workingDir: /app
+        env:
+          - { name: NODE_ENV, value: production }
+          - { name: PORT, value: "4400" }
+          - { name: BUILD_SHA, value: "0000000000000000000000000000000000000000" }
+          - { name: CORS_ORIGINS, value: "https://load.invalid" }
+          - { name: BETTER_AUTH_URL, value: "https://load.invalid" }
+          - name: DATABASE_URL
+            valueFrom: { secretKeyRef: { name: eatbid-database-api, key: DATABASE_URL } }
+          - name: BETTER_AUTH_SECRET
+            valueFrom: { secretKeyRef: { name: eatbid-auth, key: BETTER_AUTH_SECRET } }
+          - name: GOOGLE_CLIENT_ID
+            valueFrom: { secretKeyRef: { name: eatbid-auth, key: GOOGLE_CLIENT_ID } }
+          - name: GOOGLE_CLIENT_SECRET
+            valueFrom: { secretKeyRef: { name: eatbid-auth, key: GOOGLE_CLIENT_SECRET } }
+        readinessProbe:
+          httpGet: { path: /health/ready, port: 4400 }
+          periodSeconds: 3
+
+    - name: k6
+      inputs:
+        parameters:
+          - name: server-ip
+      container:
+        image: grafana/k6:1.4.2
+        imagePullPolicy: IfNotPresent
+        workingDir: /work/load
+        command: [k6]
+        args: [run, --quiet, operation-mix.k6.js]
+        env:
+          - { name: BASE_URL, value: "http://{{inputs.parameters.server-ip}}:4400" }
+          - { name: PLAN_FILE, value: /work/plan.json }
+          - { name: SUMMARY_FILE, value: /work/load-summary.json }
+          - { name: LOAD_SCALE, value: "{{workflow.parameters.load-scale}}" }
+          - { name: DURATION, value: "{{workflow.parameters.duration}}" }
+          - { name: COOKIE_NAME, value: "__Secure-better-auth.session_token" }
+          - { name: ORIGIN, value: "https://load.invalid" }
+        volumeMounts:
+          - { name: work, mountPath: /work }
+
+    - name: report
+      container:
+        image: busybox:1.37
+        imagePullPolicy: IfNotPresent
+        command: [cat, /work/load-summary.json]
+        volumeMounts:
+          - { name: work, mountPath: /work }
