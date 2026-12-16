@@ -120,14 +120,19 @@ export class DrizzleValueCheckStore implements ValueCheckStore {
     readonly businessNumber: string;
     readonly supplierPartyId: bigint;
     readonly reason: string;
-    readonly periodMonths: ValueCheckPeriodMonths;
+    readonly periodMonths: ValueCheckPeriodMonths | null;
     readonly actorPrincipalId: bigint;
     readonly at: Temporal.Instant;
   }): Promise<bigint> {
     const [row] = rows<{ value_check_target_id: string }>(await execute(transaction, sql`
       insert into app.value_check_target (business_number, supplier_party_id, reason, added_at, added_by_principal_id, period_months)
       values (${input.businessNumber}, ${input.supplierPartyId}::bigint, ${input.reason}, ${input.at.toString()}::timestamptz,
-              ${input.actorPrincipalId}::bigint, ${input.periodMonths}::smallint)
+              ${input.actorPrincipalId}::bigint,
+              coalesce(${input.periodMonths}::smallint, (
+                select previous.period_months from app.value_check_target previous
+                 where previous.supplier_party_id = ${input.supplierPartyId}::bigint
+                 order by previous.added_at desc, previous.value_check_target_id desc
+                 limit 1), 12))
       returning value_check_target_id::text as value_check_target_id`));
     if (row === undefined) throw new Error("확인 대상 INSERT가 번호를 돌려주지 않았다");
     return bigintValue(row.value_check_target_id);
