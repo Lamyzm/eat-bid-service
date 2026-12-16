@@ -39,7 +39,7 @@ describe('품목별 달 가운데 선', () => {
     const lines = trendLines(response, ['육류', 'unrestricted']);
     expect(trendLegendRows(lines, null).map((row) => [row.name, row.value])).toEqual([
       ['전국 육류 낙찰 값 가운데', '–'],
-      ['전국 제한 없는 공고 낙찰 값 가운데', '–']
+      ['전국 품목 제한 없는 공고 낙찰 값 가운데', '–']
     ]);
     const march = instantMilliseconds('2026-03-10T02:00:00Z');
     expect(trendLegendRows(lines, march).map((row) => row.value)).toEqual(['+0.050%p', '–']);

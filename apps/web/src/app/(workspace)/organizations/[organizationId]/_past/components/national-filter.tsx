@@ -114,7 +114,7 @@ export function NationalFilterBody({
             품목
           </legend>
           {/* 칸 숫자는 다른 거름(기간·지역) 아래 그 칸에 걸리는 공고 수다. 칸 안 여럿은 "또는"이라 다른 칸을 골라 둔 뒤 누르면 나오는 수와
-              다르다 — 그래서 학교 판의 `고르면 나오는 공고 수`가 아니라 묶음 꼴의 `그 조건에 맞는 공고 수`를 쓴다. */}
+              다르다 — 그래서 학교 판의 `고르면 나오는 공고 수`가 아니라 `그 칸만 골랐을 때`라고 말한다(소리 내 읽기 3회차). */}
           <div className='grid grid-cols-1 gap-x-2 sm:grid-cols-2'>
             {rows.map((row) => (
               <ConditionRow
@@ -146,7 +146,7 @@ export function NationalFilterBody({
         <p role='status' className='font-semibold text-ink-2'>
           {footer}
         </p>
-        {rows.length === 0 ? null : <p className='text-ink-3'>숫자는 그 조건에 맞는 공고 수</p>}
+        {rows.length === 0 ? null : <p className='text-ink-3'>숫자는 그 칸만 골랐을 때의 낙찰 건수</p>}
       </div>
     </section>
   );

@@ -15,13 +15,16 @@ import { itemLabel, itemTokenOf, orderedItems } from './national-filter';
 export const MAX_TREND_LINES = 3;
 
 /** 넷 이상 골랐을 때 거름 판 품목 칸 아래에 두는 말이다. 선은 고른 순서가 아니라 판 목록 순서(`orderedItems`)로 앞 셋이다. */
-export const TREND_LIMIT_NOTE = `선은 목록 앞쪽 품목 ${MAX_TREND_LINES}개까지 그려요`;
+export const TREND_LIMIT_NOTE = `선은 목록 순서대로 품목 ${MAX_TREND_LINES}개까지 그려요`;
 
 export interface TrendLine {
   readonly token: NationalItemToken;
   /** 칸 이름(`육류`·`품목 제한 없는 공고`)이다. 숨은 요약이 쓴다. */
   readonly label: string;
-  /** 범례 줄에 쓰는 짧은 이름이다. 제한 없는 공고만 `제한 없는 공고`로 줄인다 — 줄 셋이 넓은 판에서 한 줄에 들게(`TREND_LEGEND_HEIGHT`). */
+  /**
+   * 범례 줄 이름이다. 제한 없는 공고도 `품목`을 빼지 않는다 — `제한 없는 공고`는 eaT에서 참가지역 제한이 없다는 뜻으로 들린다(소리 내 읽기
+   * 3회차). 넓은 판에서 줄 셋이 한 줄을 넘으면 범례 칸이 잡아 둔 둘째 줄로 꺾인다(`TREND_LEGEND_HEIGHT`).
+   */
   readonly shortLabel: string;
   /** 달마다 `{ KST 달 글, 가운데(%p 글), 건수 }`다. 달 순이다. */
   readonly months: readonly {
@@ -45,7 +48,7 @@ export function trendLines(
   return ordered.slice(0, MAX_TREND_LINES).map((token) => ({
     token,
     label: itemLabel(token),
-    shortLabel: token === 'unrestricted' ? '제한 없는 공고' : itemLabel(token),
+    shortLabel: itemLabel(token),
     months: monthly
       .filter((row) => itemTokenOf(row.item) === token)
       .map((row) => ({
