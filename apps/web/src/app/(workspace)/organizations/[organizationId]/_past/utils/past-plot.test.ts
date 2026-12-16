@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { PastRow } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
-import { pastPlotModel } from './past-plot';
+import { diffSentence, pastPlotModel } from './past-plot';
 
 const DAY = 86_400_000;
 const MONTH = 30 * DAY;
@@ -86,5 +86,33 @@ describe('학교 지난 공고 점 그림 모델(pastPlotModel)', () => {
     const [left, right] = model(rows).dots;
     expect(left?.y).toBe(right?.y);
     expect(Math.abs((right?.x ?? 0) - (left?.x ?? 0))).toBe(5);
+  });
+
+  test('차이 보기는 내가 넣은 공고만 두고 내 점과 낙찰 점을 이어 차이를 %p로 적는다', () => {
+    const own = { valueText: '89.900%', gapPp: '0.05', mark: null, below: false };
+    const rows = [row('a', DAY, '0.1'), { ...row('b', MONTH + DAY, '0.2'), own: { biz: own } }];
+    const model = pastPlotModel({
+      width: 600,
+      from: 0,
+      to: 4 * MONTH,
+      monthTicks: ticks,
+      rows,
+      businessId: 'biz',
+      showAwards: false,
+      medianPp: null,
+      top: 0.3,
+      view: 'gap'
+    });
+    expect(model.dots.map((dot) => dot.id).toSorted()).toEqual(['b', 'own-b']);
+    expect(model.pairs).toHaveLength(1);
+    expect(model.pairs[0]?.diffText).toBe('−0.150%p');
+  });
+});
+
+describe('차이 문장(diffSentence)', () => {
+  test('부호 대신 높아요·낮아요로 말하고 0이면 같다고 말한다', () => {
+    expect(diffSentence('+0.040%p')).toBe('낙찰 값보다 0.040%p 높아요');
+    expect(diffSentence('−0.012%p')).toBe('낙찰 값보다 0.012%p 낮아요');
+    expect(diffSentence('0.000%p')).toBe('낙찰 값과 같아요');
   });
 });

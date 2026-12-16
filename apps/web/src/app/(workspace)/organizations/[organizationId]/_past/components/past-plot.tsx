@@ -6,6 +6,7 @@
 
 import { useState } from 'react';
 
+import { formatCount } from '@/shared/lib/number-format';
 import { PlotFrame } from '@/shared/ui/plot/plot-frame';
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
 
@@ -14,7 +15,15 @@ import type {
   MonthTick,
   PastRow
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
-import { keyboardOrder, PAST_PLOT_HEIGHT, pastPlotModel, type PastDot } from '../utils/past-plot';
+import {
+  keyboardOrder,
+  diffSentence,
+  ownMinusAward,
+  PAST_PLOT_HEIGHT,
+  pastPlotModel,
+  type PastDot,
+  type PastPair
+} from '../utils/past-plot';
 
 interface PastPlotProps {
   readonly rows: readonly PastRow[];
@@ -27,10 +36,58 @@ interface PastPlotProps {
   /** 넣은 자리를 그릴 사업장이다. 범례에서 껐으면 null이다. */
   readonly business: { readonly businessId: string; readonly name: string } | null;
   readonly label: string;
+  /** 그림 보기다. `gap`이면 고른 사업장이 넣은 공고만 내 점과 낙찰 점을 선으로 잇는다. */
+  readonly view: 'dots' | 'gap';
+  /** 세로 위 끝을 넘어 그리지 않은 낙찰 공고 수다. 있을 때만 그림 위 가장자리 안에 `↑ N건`을 둔다. */
+  readonly overCount?: number;
+}
+
+/** 차이 글끼리 이만큼(px) 안이면 뒤 글을 빼고 팁에 맡긴다 — 한 달에 두 건이면 글이 겹친다. */
+const DIFF_LABEL_GAP = 52;
+
+function PairLines({
+  pairs,
+  plotRight
+}: {
+  readonly pairs: readonly PastPair[];
+  readonly plotRight: number;
+}) {
+  let lastLabelX = Number.NEGATIVE_INFINITY;
+  return pairs.map((pair) => {
+    const showLabel = pair.x - lastLabelX >= DIFF_LABEL_GAP;
+    if (showLabel) lastLabelX = pair.x;
+    return (
+      <g key={pair.id} aria-hidden='true'>
+        <line
+          x1={pair.x}
+          x2={pair.x}
+          y1={pair.awardY}
+          y2={pair.ownY}
+          className='stroke-ink-3'
+          strokeWidth={1.5}
+        />
+        {showLabel ? (
+          <text
+            // 하한선·가운데 점선 위에 걸려도 읽히게 판 색 테두리를 글 뒤에 깐다. 오른쪽 끝 가까이는 선 왼쪽에 둔다.
+            x={pair.x > plotRight - 64 ? pair.x - 7 : pair.x + 7}
+            y={(pair.awardY + pair.ownY) / 2 + 4}
+            textAnchor={pair.x > plotRight - 64 ? 'end' : 'start'}
+            paintOrder='stroke'
+            strokeWidth={3}
+            strokeLinejoin='round'
+            className='fill-ink-2 stroke-panel text-label font-semibold tabular-nums'
+          >
+            {pair.diffText}
+          </text>
+        ) : null}
+      </g>
+    );
+  });
 }
 
 function Tip({ dot, businessName }: { readonly dot: PastDot; readonly businessName: string }) {
   const { row } = dot;
+  const diff = ownMinusAward(row, dot.own);
   // 첫 줄은 사장님이 eaT에서 보는 기초금액 대비 % 값이다. 하한선과의 차(%p)는 세로축이 말하므로 아랫줄로 둔다.
   if (dot.kind === 'own')
     return (
@@ -40,6 +97,7 @@ function Tip({ dot, businessName }: { readonly dot: PastDot; readonly businessNa
         </span>
         <span>{row.dateText} 개찰</span>
         <span>{dot.below ? '하한미달' : '하한선 위'}</span>
+        {diff === null ? null : <span>{diffSentence(diff)}</span>}
       </div>
     );
   return (
@@ -94,7 +152,8 @@ function PlotLayers({
     businessId: props.business?.businessId ?? null,
     showAwards: props.showAwards,
     medianPp: props.medianPp,
-    top: props.top
+    top: props.top,
+    view: props.view
   });
   const focus = useDotFocus(model.dots, keyboardOrder(model.dots));
   const active = focus.active;
@@ -145,6 +204,19 @@ function PlotLayers({
       <text x={model.plotRight + 8} y={model.floorY + 4} className='fill-danger text-label'>
         하한선
       </text>
+      {props.overCount === undefined || props.overCount === 0 ? null : (
+        // 위 끝을 넘은 공고는 그림 위 가장자리 안 작은 표시로만 둔다(사장님 지적 12-16: 그림 위 설명 줄이 판을 두껍게 했다).
+        // 낭독기는 판의 숨은 문장이 말한다(SVG 글의 aria-label은 읽히지 않는다).
+        <text
+          x={8}
+          y={(model.levels.at(-1)?.y ?? 4) + 16}
+          aria-hidden='true'
+          className='fill-ink-2 text-label font-semibold tabular-nums'
+        >
+          ↑ {formatCount(props.overCount)}
+        </text>
+      )}
+      <PairLines pairs={model.pairs} plotRight={model.plotRight} />
       {model.medianY === null ? null : (
         <line
           x1={0}
@@ -159,10 +231,11 @@ function PlotLayers({
       {model.ticks.map((tick) => (
         <text
           key={tick.label}
-          x={tick.x}
+          // 맨 왼쪽 달(`26년 1월`)은 가운데 맞춤이면 그림 왼쪽 끝 밖으로 잘린다. 왼쪽 맞춤으로 두면 이웃 달 글을 덮으므로
+          // 가운데 맞춤을 지키고 글 반 폭만큼만 안으로 들인다.
+          x={Math.max(tick.x, tick.label.length * 4 + 2)}
           y={height - 6}
-          // 맨 왼쪽 달(`26년 1월`)은 가운데 맞춤이면 그림 왼쪽 끝 밖으로 잘린다. 끝에 붙은 눈금만 왼쪽 맞춤으로 둔다.
-          textAnchor={tick.x < 32 ? 'start' : 'middle'}
+          textAnchor='middle'
           className='fill-ink-3 text-label'
         >
           {tick.label}

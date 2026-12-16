@@ -56,7 +56,7 @@ export function medianLabel(medianPp: string): string {
 }
 
 /** 부호 없는 %p 글이다. 낭독기가 `+`를 "플러스"로 읽어서 문장에서는 부호 대신 `높아요`·`낮아요`로 말한다. */
-function unsigned(pp: string): string {
+export function unsigned(pp: string): string {
   return formatPercentPointDelta(pp).replace(/^[+−]/, '');
 }
 
@@ -72,7 +72,7 @@ export function overflowNote(view: DistributionView): string | null {
   return `하한선보다 ${edge} 넘게 높은 공고 ${formatCount(view.overflowCount)}은 그래프에 담지 않았어요.`;
 }
 
-/** 그림 아래 숨은 요약이다. 팁은 키보드로 닿지 않으므로 같은 사실을 여기서 문장으로 말한다. 범위 밖 건수는 그림 위 보이는 글이 이미 말해 넣지 않는다. */
+/** 그림 아래 숨은 요약이다. 팁은 키보드로 닿지 않으므로 같은 사실을 여기서 문장으로 말한다. */
 export function distributionSummary(view: DistributionView): string {
   const sentences = [`낙찰 공고 ${formatCount(view.total)}의 값을 그린 그래프예요.`];
   if (view.medianPp !== null) {
@@ -83,6 +83,9 @@ export function distributionSummary(view: DistributionView): string {
     const under = view.marks.filter(isUnderFloor).length;
     if (under > 0) sentences.push(`그중 ${formatCount(under)}은 하한선 아래예요.`);
   }
+  // 범위 밖 건수는 그림 오른쪽 가장자리 `→ N건` 표시로만 보이므로 낭독기에는 문장으로 말한다.
+  const overflow = overflowNote(view);
+  if (overflow !== null) sentences.push(overflow);
   return sentences.join(' ');
 }
 
