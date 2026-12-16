@@ -56,6 +56,7 @@ export class BusinessBidValueController {
         principal,
         registeredBusinessId: BigInt(businessId),
         bidNo: query.bidNo,
+        includeValueModels: query.include?.includes("value-models") ?? false,
       })), {
         businessValue: query.include?.includes("business-value") ?? false,
         auctionContext: query.include?.includes("auction-context") ?? false,

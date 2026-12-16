@@ -6,6 +6,7 @@
  * 값을 새로 고르지 않는다. 넣을 공고의 사업장 칸과 같은 판정(`businessValueFor`)을 공고 하나에 쓴다 — 두 화면이 같은 공고에 다른 값을
  * 보이면 사장님은 어느 값을 넣어야 할지 모른다.
  */
+import { businessValueModelsFor, type BusinessValueModelsRecord } from "./value-models-cell";
 import type { Clock } from "@eatbid/domain";
 import { Effect } from "effect";
 
@@ -28,6 +29,8 @@ export interface GetBusinessBidValueInput {
   readonly registeredBusinessId: bigint;
   /** eaT 화면에서 읽은 공고번호-차수다. 계약 schema가 꼴을 이미 확인했다. */
   readonly bidNo: string;
+  /** 이 사업장의 이번 달 선정과 모델별 값·성적도 만든다(`include=value-models`, ADR 0124). */
+  readonly includeValueModels?: boolean;
 }
 
 /**
@@ -36,7 +39,13 @@ export interface GetBusinessBidValueInput {
  */
 export type BusinessBidValueRecord =
   | { readonly state: "auction-not-found" }
-  | { readonly state: "valued"; readonly auction: OpenAuctionRecord; readonly value: BusinessValueRecord };
+  | {
+    readonly state: "valued";
+    readonly auction: OpenAuctionRecord;
+    readonly value: BusinessValueRecord;
+    /** 요청하지 않았으면 없다. 업체로 이어지지 않았거나 재료를 못 읽었으면 null이다. */
+    readonly valueModels?: BusinessValueModelsRecord | null;
+  };
 
 export class GetBusinessBidValue {
   constructor(
@@ -81,6 +90,7 @@ export class GetBusinessBidValue {
         workspaceId,
         month: kstMonthOf(asOf),
         auctionAttemptIds: baseAmount === null ? [] : [auction.auctionAttemptId],
+        withModels: input.includeValueModels === true,
       }),
       // 순서가 권한 경계다: 계정 이용권을 확인한 뒤에만 금액을 내고, 응답한 값을 장부에 남긴다(ADR 0089 결정 1).
       baseAmount === null
@@ -100,6 +110,8 @@ export class GetBusinessBidValue {
     const value = businessValueFor({ auction, business, access, learned: decisionForBusiness(valued, business), rule });
     // 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다(ADR 0068).
     await this.ledger.record({ workspaceId, servedAt: asOf, entries: businessValueLedgerEntries(auction, rule, [value]) });
-    return { state: "valued", auction, value };
+    if (input.includeValueModels !== true) return { state: "valued", auction, value };
+    const models = businessValueModelsFor(valued, auction, access).find((entry) => entry.registeredBusinessId === input.registeredBusinessId);
+    return { state: "valued", auction, value, valueModels: models ?? null };
   }
 }

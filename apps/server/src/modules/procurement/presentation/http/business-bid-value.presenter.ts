@@ -14,6 +14,7 @@ import { bidRateWire, bigintText, instantText } from "../../../../platform/http/
 import type { BusinessValueRecord } from "../../application/decide-business-value";
 import type { BusinessBidValueRecord } from "../../application/get-business-bid-value";
 import type { OpenAuctionRecord } from "../../application/open-auction-reader";
+import { businessValueModelsWire } from "./value-models.presenter";
 import { learnedFirmCellWire, learnedPositionWire } from "./learned-pick.presenter";
 
 /** 응답에 더 실을 것이다. 요청하지 않은 칸은 key째 빼 옛 확장·web이 모르는 key를 받지 않게 한다. */
@@ -62,7 +63,12 @@ export function toBusinessBidValueResponse(record: BusinessBidValueRecord, inclu
   if (record.state === "auction-not-found") return { state: "auction-not-found" };
   const auction = auctionWire(record.auction, include);
   const { value } = record;
-  if (include.businessValue) return { state: "valued", auction, value: businessValueWire(value) };
+  if (include.businessValue) {
+    const valued = { state: "valued" as const, auction, value: businessValueWire(value) };
+    // `include=value-models`일 때만 key를 싣는다(ADR 0124).
+    if (record.valueModels === undefined) return valued;
+    return { ...valued, valueModels: record.valueModels === null ? null : businessValueModelsWire(record.valueModels) };
+  }
   // 옛 확장에는 이용권 없음을 말할 상태가 없다. 지금까지처럼 값을 받지 않는 사업장으로 닫는다.
   if (value.kind === "no-pass") return { state: "business-not-enabled", auction };
   return { state: "evaluated", auction, value: value.kind === "value" ? legacyCellOf(value) : null };

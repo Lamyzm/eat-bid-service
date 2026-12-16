@@ -156,6 +156,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   findFloorLineRegions: tier("detail"),
   findFloorLines: tier("detail"),
   listAreaAwardPoints: tier("detail"),
+  listNationalAwardPoints: tier("analysis"),
   getNationalAreas: tier("list"),
   getAreaSummary: tier("detail"),
   getAreaDistribution: tier("detail"),

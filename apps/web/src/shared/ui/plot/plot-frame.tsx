@@ -1,6 +1,6 @@
 /**
- * @module 책임: 그림 칸의 폭(과 넓은 판에서 커지는 높이·크게 보기 판에서 남은 자리를 채우는 높이)을 재서 같은 크기의 SVG 틀을 주고, 층(점·축·글)은
- * 받은 크기로 그리게 한다. 높이는 처음부터(커지는 칸도 CSS가 첫 칠부터) 정해 흔들림이 없다.
+ * @module 책임: 그림 칸의 폭(과 넓은 판에서 커지는 높이·크게 보기 판에서 남은 자리를 채우는 높이)을 재서 같은 크기의 SVG 틀을 주고, 층(점·축·글)과
+ * SVG 뒤에 까는 바탕 층(수천 점의 canvas 같은 것)은 받은 크기로 그리게 한다. 높이는 처음부터(커지는 칸도 CSS가 첫 칠부터) 정해 흔들림이 없다.
  */
 'use client';
 
@@ -45,6 +45,11 @@ interface PlotFrameProps {
   /** 그림이 말하는 것 한 문장이다. 숫자는 그림 아래 숨은 요약이나 옆 표가 따로 갖는다(팁은 키보드로 닿지 않는다). */
   readonly label: string;
   readonly children: (width: number, height: number) => ReactNode;
+  /**
+   * SVG 뒤에 까는 바탕 층이다. 같은 크기를 받아 틀 왼쪽 위에 겹쳐 그린다(예: 수천 점을 그리는 canvas). 바탕은 짚을 수 없어야 하므로 그리는 쪽이
+   * `pointer-events: none`을 둔다.
+   */
+  readonly renderBackground?: (width: number, height: number) => ReactNode;
   readonly svgProps?: Omit<SVGProps<SVGSVGElement>, 'width' | 'height' | 'viewBox' | 'ref'>;
   /** 틀 요소를 받는다. 팁(`PlotTooltip`)이 점 좌표를 화면 좌표로 옮길 때 이 틀의 자리를 쓴다. */
   readonly onFrame?: (frame: HTMLDivElement | null) => void;
@@ -56,6 +61,7 @@ export function PlotFrame({
   fill = false,
   label,
   children,
+  renderBackground,
   svgProps,
   onFrame
 }: PlotFrameProps) {
@@ -90,13 +96,15 @@ export function PlotFrame({
         fill ? { minHeight } : grow ? growingPlotStyle(minHeight) : { height: minHeight }
       }
     >
+      {width > 0 && renderBackground !== undefined ? renderBackground(width, height) : null}
+      {/* 바탕 층(절대 위치) 위에 서도록 SVG도 자리 잡은 요소로 둔다 — 그리기 순서상 뒤에 와야 점·하한선이 바탕을 덮는다. */}
       <svg
         role='img'
         aria-label={label}
         width={width}
         height={height}
         viewBox={`0 0 ${width} ${height}`}
-        className='block overflow-visible'
+        className='relative block overflow-visible'
         {...svgProps}
       >
         {width > 0 ? children(width, height) : null}

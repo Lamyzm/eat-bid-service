@@ -171,7 +171,7 @@ export function ZoomLayer({ zoom, inset, formatRange, children }: ZoomLayerProps
     const onWheel = (event: WheelEvent) => {
       const now = latest.current;
       const point = now.pointAt(event.clientX);
-      const intent = wheelIntent(event, point.width);
+      const intent = wheelIntent(event, point.width, window.devicePixelRatio || 1);
       // 마우스 Ctrl+휠은 브라우저 글자 키우기다 — 막지 않는다(WCAG 1.4.4).
       if (intent === null) return;
       event.preventDefault();

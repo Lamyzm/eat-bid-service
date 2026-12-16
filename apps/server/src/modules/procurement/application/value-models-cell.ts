@@ -10,7 +10,8 @@ import type { BidRate, Money, Temporal } from "@eatbid/domain";
 import { positionBaseRelativeRate } from "../domain/bid-position-rule";
 import type { MarketPickPosition } from "../domain/market-position-pick";
 import { SELECTABLE_VALUE_MODELS, type SelectableValueModel, type ValueModelSelection } from "../domain/value-model-selection";
-import { learnedPickFor, type LearnedPickDecision } from "./decide-learned-pick";
+import type { AuctionAmountAccess } from "../../entitlement/application/auction-amount-access";
+import { decisionForBusiness, learnedPickFor, type LearnedPickDecision, type WorkspaceLearnedPick } from "./decide-learned-pick";
 import { marketPickFor } from "./decide-market-pick";
 
 type Position = Omit<MarketPickPosition, "order">;
@@ -67,4 +68,25 @@ export function valueModelsCellFor(
         : null,
     };
   }
+}
+
+export interface BusinessValueModelsRecord {
+  readonly registeredBusinessId: bigint;
+  readonly cell: ValueModelsCellRecord;
+}
+
+/**
+ * 계정의 사업장마다 이 공고의 값 모델 목록 칸이다(넣을 공고·공고 상세·확장이 같이 쓴다). 모델 값도 금액이라 배정이 막힌 공고(`access`가
+ * `granted`가 아님)에는 값을 싣지 않고 선정·성적만 둔다. 업체로 이어지지 않았거나 재료를 못 읽은 사업장은 빠진다.
+ */
+export function businessValueModelsFor(
+  valued: WorkspaceLearnedPick,
+  auction: { readonly auctionAttemptId: bigint; readonly baseAmount: Money | null; readonly floorRate: BidRate | null },
+  access: AuctionAmountAccess | null,
+): readonly BusinessValueModelsRecord[] {
+  const target = { ...auction, baseAmount: access?.kind === "granted" ? auction.baseAmount : null };
+  return valued.businesses.flatMap((business) => {
+    const cell = valueModelsCellFor(decisionForBusiness(valued, business), target);
+    return cell === null ? [] : [{ registeredBusinessId: business.registeredBusinessId, cell }];
+  });
 }
