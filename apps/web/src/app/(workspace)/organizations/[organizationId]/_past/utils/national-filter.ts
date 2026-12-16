@@ -17,8 +17,11 @@ import {
   type NationalItemToken
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-search';
 
-/** 품목 제한 없는 공고 칸의 이름이다. 라벨 없는 공고는 품목을 모르는 것이 아니라 원문이 품목 제한을 두지 않은 공고다(#496). */
-const UNRESTRICTED_LABEL = '품목 제한 없음';
+/**
+ * 품목 제한 없는 공고 칸의 이름이다. 라벨 없는 공고는 품목을 모르는 것이 아니라 원문이 품목 제한을 두지 않은 공고다(#496). `품목 제한 없음`은
+ * "거르지 않음"으로 읽혀(소리 내 읽기 리뷰) 공고를 가리키는 말로 둔다.
+ */
+const UNRESTRICTED_LABEL = '품목 제한 없는 공고';
 
 export function itemTokenOf(key: AwardItemKey): NationalItemToken {
   return key.kind === 'atom' ? key.atom : 'unrestricted';
@@ -120,7 +123,6 @@ export function regionGroups(areas: NationalAreasV1Response): readonly RegionGro
 
 /** 지역을 고르지 않았을 때의 이름이다. 지역 고르기 첫 줄과 단추 글이 같은 말을 쓴다. */
 export const ALL_REGIONS_LABEL = '지역 전체';
-const ALL_ITEMS_LABEL = '품목 전체';
 
 /** 고른 지역의 짧은 이름이다(`지역 전체`·`경남`·`김해시`). 목록이 아직 없으면 `참가제한지역`이다. */
 export function regionLabel(choice: RegionChoice, areas: NationalAreasV1Response | null): string {
@@ -135,8 +137,8 @@ export function regionLabel(choice: RegionChoice, areas: NationalAreasV1Response
 }
 
 /**
- * 띠 조건 단추 글이다. 거름이 없으면 `전국 낙찰: 전체`, 있으면 `전국 낙찰: 경남 · 육류 외 1개`다. 묶음 이름을 앞에 두어 학교 조건 단추와
- * 가른다. `region`은 `regionLabel`의 글이다.
+ * 띠 조건 단추 글이다. 건 거름만 적는다 — 없으면 `전국 낙찰: 전체`, 지역만 `전국 낙찰: 경남`, 품목만 `전국 낙찰: 육류 외 1개`, 둘 다
+ * `전국 낙찰: 경남 · 육류 외 1개`다. 묶음 이름을 앞에 두어 학교 조건 단추와 가른다. `regionText`는 `regionLabel`의 글이다.
  */
 export function filterChipText(
   region: RegionChoice,
@@ -145,20 +147,20 @@ export function filterChipText(
 ): string {
   const ordered = orderedItems(tokens);
   const first = ordered[0];
-  if (region.kind === 'all' && first === undefined) return '전국 낙찰: 전체';
   const items =
     first === undefined
-      ? ALL_ITEMS_LABEL
+      ? null
       : ordered.length === 1
         ? itemLabel(first)
         : `${itemLabel(first)} 외 ${ordered.length - 1}개`;
-  return `전국 낙찰: ${regionText} · ${items}`;
+  const parts = [...(region.kind === 'all' ? [] : [regionText]), ...(items === null ? [] : [items])];
+  return `전국 낙찰: ${parts.length === 0 ? '전체' : parts.join(' · ')}`;
 }
 
 /** 거름 판 아래 줄이다. 점이 상한을 넘어 고르게 뽑혔으면 몇 건만 그렸는지 말하고, 아니면 건수만 둔다. */
 export function sampleSentence(sampleCount: number, shown: number): string {
   return shown < sampleCount
-    ? `점은 ${formatCount(sampleCount)} 중 ${formatCount(shown)}만 그렸어요`
+    ? `전국 낙찰 점은 ${formatCount(sampleCount)} 중 ${formatCount(shown)}만 그렸어요`
     : `낙찰 ${formatCount(sampleCount)}`;
 }
 

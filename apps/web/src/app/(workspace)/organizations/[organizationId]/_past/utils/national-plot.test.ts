@@ -35,7 +35,7 @@ describe('전국 낙찰 옅은 점 자리', () => {
 const line = (months: readonly (readonly [string, string, number])[]) => ({
   token: '육류' as const,
   label: '육류',
-  count: 40,
+  shortLabel: '육류',
   months: months.map(([month, medianPp, count]) => ({ month, medianPp, count }))
 });
 

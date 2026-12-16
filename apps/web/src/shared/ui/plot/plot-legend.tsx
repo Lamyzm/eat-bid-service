@@ -131,11 +131,13 @@ export function PlotLegend({
   readonly reserve?: string;
 }) {
   if (rows.length === 0 && axis === undefined && reserve === undefined) return null;
+  // 자리만 잡아 둔 빈 칸(`reserve`)은 낭독기에서 뺀다 — 이름만 남은 빈 범례 무리를 읽지 않게.
+  const empty = rows.length === 0 && axis === undefined;
   return (
-    <div data-slot='plot-legend' className='@container/plot-legend'>
+    <div data-slot='plot-legend' className='@container/plot-legend' aria-hidden={empty || undefined}>
       <div
-        role='group'
-        aria-label={label}
+        role={empty ? undefined : 'group'}
+        aria-label={empty ? undefined : label}
         className={cn(
           // 두 줄로 꺾이면 줄 사이를 4 띄운다 — 붙으면 짚은 줄의 눌림 면이 윗줄 글에 닿는다.
           'flex flex-wrap content-start items-center gap-x-3 gap-y-1 px-1',

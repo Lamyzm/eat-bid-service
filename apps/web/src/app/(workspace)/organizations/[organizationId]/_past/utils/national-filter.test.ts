@@ -85,21 +85,24 @@ describe('전국 낙찰 거름 판의 글', () => {
     expect(regionLabel({ kind: 'all' }, AREAS)).toBe('지역 전체');
   });
 
-  test('단추 글은 거름이 없으면 전체, 있으면 지역·품목(첫 품목 외 N개)이다', () => {
+  test('단추 글은 건 거름만 적는다 — 없으면 전체, 지역만·품목만·둘 다', () => {
     expect(filterChipText({ kind: 'all' }, '지역 전체', [])).toBe('전국 낙찰: 전체');
-    expect(filterChipText({ kind: 'sido', id: '4900' }, '경남', [])).toBe(
-      '전국 낙찰: 경남 · 품목 전체'
-    );
+    expect(filterChipText({ kind: 'sido', id: '4900' }, '경남', [])).toBe('전국 낙찰: 경남');
     expect(filterChipText({ kind: 'all' }, '지역 전체', ['unrestricted'])).toBe(
-      '전국 낙찰: 지역 전체 · 품목 제한 없음'
+      '전국 낙찰: 품목 제한 없는 공고'
+    );
+    expect(filterChipText({ kind: 'all' }, '지역 전체', ['곡류', '육류'])).toBe(
+      '전국 낙찰: 육류 외 1개'
     );
     expect(filterChipText({ kind: 'sido', id: '4900' }, '경남', ['곡류', '육류'])).toBe(
       '전국 낙찰: 경남 · 육류 외 1개'
     );
   });
 
-  test('고르게 뽑아 그렸으면 몇 건만 그렸는지 말하고, 아니면 건수만 둔다', () => {
-    expect(sampleSentence(140_000, 20_000)).toBe('점은 140,000건 중 20,000건만 그렸어요');
+  test('고르게 뽑아 그렸으면 전국 낙찰 점을 몇 건만 그렸는지 말하고, 아니면 건수만 둔다', () => {
+    expect(sampleSentence(140_000, 20_000)).toBe(
+      '전국 낙찰 점은 140,000건 중 20,000건만 그렸어요'
+    );
     expect(sampleSentence(320, 320)).toBe('낙찰 320건');
   });
 
@@ -109,7 +112,7 @@ describe('전국 낙찰 거름 판의 글', () => {
       { item: { kind: 'unrestricted' as const }, count: 12 }
     ];
     const none = itemRows(facets, []);
-    expect(none.map((item) => item.label).at(-1)).toBe('품목 제한 없음');
+    expect(none.map((item) => item.label).at(-1)).toBe('품목 제한 없는 공고');
     expect(none.find((item) => item.value === '육류')?.count).toBe(40);
     expect(none.find((item) => item.value === '곡류')).toEqual({
       value: '곡류',

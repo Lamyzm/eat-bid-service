@@ -9,11 +9,13 @@ import type { NationalAreasV1Response } from '@eatbid/contracts/api/v1/analysis'
 import { customerStateCopy } from '@eatbid/state-words';
 import { useId } from 'react';
 
+import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { ConditionRow } from '@/shared/ui/condition-row';
 import { Icons } from '@/shared/ui/icons';
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@/shared/ui/native-select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
+import { Skeleton } from '@/shared/ui/skeleton';
 
 import type { NationalItemToken } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-search';
 import type { NationalHazeData } from '../hooks/use-national-haze';
@@ -48,7 +50,17 @@ function footerText(model: NationalFilterModel): string {
   return sampleSentence(model.data.sampleCount, model.data.shown);
 }
 
-export function NationalFilterBody({ model }: { readonly model: NationalFilterModel }) {
+/** 처음 읽는 동안 품목 칸 아홉 자리에 두는 뼈대 수다. */
+const ITEM_SLOTS = 9;
+
+export function NationalFilterBody({
+  model,
+  folded = false
+}: {
+  readonly model: NationalFilterModel;
+  /** 좁은 띠의 `⋯` 판 안이면 참이다. 그 판은 학교 조건 몸통 뒤에 이어 붙으므로 아래 줄을 판 끝에 한 번만 두고 붙들지 않는다. */
+  readonly folded?: boolean;
+}) {
   const selectId = useId();
   const headingId = useId();
   const itemsId = useId();
@@ -59,7 +71,7 @@ export function NationalFilterBody({ model }: { readonly model: NationalFilterMo
     // 품목 아홉 칸이 1366에서 스크롤 없이 다 보이게 넓은 창에서는 두 칸 격자다. 좁은 창(375)은 한 칸이고 판 안에서 내린다.
     <section aria-labelledby={headingId} data-slot='national-filter' className='grid gap-1 sm:w-md'>
       <h3 id={headingId} className='px-2 pt-1 text-table font-semibold text-ink-1'>
-        전국 낙찰 거르기
+        전국 낙찰 조건
       </h3>
       <div className='grid gap-1 px-2 pb-1'>
         <label htmlFor={selectId} className='text-table font-medium text-ink-3'>
@@ -83,6 +95,16 @@ export function NationalFilterBody({ model }: { readonly model: NationalFilterMo
           ))}
         </NativeSelect>
       </div>
+      {model.data === null && !model.failed ? (
+        // 처음 읽는 동안은 품목 칸 자리에 뼈대를 둔다 — 받은 뒤 칸이 들어와도 판 높이가 바뀌지 않게.
+        <div className='grid grid-cols-1 gap-x-2 pt-8 sm:grid-cols-2'>
+          {Array.from({ length: ITEM_SLOTS }, (_unused, index) => (
+            <div key={index} className='flex min-h-row items-center px-2'>
+              <Skeleton className='h-4 w-full' />
+            </div>
+          ))}
+        </div>
+      ) : null}
       {rows.length === 0 ? null : (
         <fieldset className='min-w-0'>
           <legend
@@ -91,7 +113,8 @@ export function NationalFilterBody({ model }: { readonly model: NationalFilterMo
           >
             품목
           </legend>
-          {/* 칸 숫자는 다른 거름(기간·지역) 아래 그 칸에 걸리는 공고 수다. 칸 안 여럿은 "또는"이다. */}
+          {/* 칸 숫자는 다른 거름(기간·지역) 아래 그 칸에 걸리는 공고 수다. 칸 안 여럿은 "또는"이라 다른 칸을 골라 둔 뒤 누르면 나오는 수와
+              다르다 — 그래서 학교 판의 `고르면 나오는 공고 수`가 아니라 묶음 꼴의 `그 조건에 맞는 공고 수`를 쓴다. */}
           <div className='grid grid-cols-1 gap-x-2 sm:grid-cols-2'>
             {rows.map((row) => (
               <ConditionRow
@@ -114,7 +137,12 @@ export function NationalFilterBody({ model }: { readonly model: NationalFilterMo
         </fieldset>
       )}
       {/* 아래 줄은 학교 조건 판과 같은 자리다. 숫자 뜻은 칸 숫자가 있을 때만 둘째 줄로 붙인다 — 그린 점 수 문장 뒤에 이으면 한 문장으로 읽힌다. */}
-      <div className='sticky bottom-0 mt-1 grid min-h-row content-center border-t border-line bg-panel px-2 py-1 text-table'>
+      <div
+        className={cn(
+          'mt-1 grid min-h-row content-center border-t border-line bg-panel px-2 py-1 text-table',
+          !folded && 'sticky bottom-0'
+        )}
+      >
         <p role='status' className='font-semibold text-ink-2'>
           {footer}
         </p>
@@ -140,7 +168,7 @@ export function NationalFilterChip({ model }: { readonly model: NationalFilterMo
       <PopoverContent
         variant='kit'
         align='start'
-        aria-label='전국 낙찰 거르기'
+        aria-label='전국 낙찰 조건'
         className='max-w-(--available-width) pb-0'
       >
         <NationalFilterBody model={model} />

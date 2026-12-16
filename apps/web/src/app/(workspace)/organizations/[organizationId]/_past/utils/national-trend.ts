@@ -14,12 +14,15 @@ import { itemLabel, itemTokenOf, orderedItems } from './national-filter';
 /** 한 그림에 그리는 품목 선의 수다. 회색 명도·점선 꼴로 가를 수 있는 것이 셋이라(`PLOT_SERIES_LINES`) 넷째부터는 선을 그리지 않는다. */
 export const MAX_TREND_LINES = 3;
 
-/** 넷 이상 골랐을 때 거름 판 품목 칸 아래에 두는 말이다. */
-export const TREND_LIMIT_NOTE = `선은 ${MAX_TREND_LINES}개 품목까지 그려요`;
+/** 넷 이상 골랐을 때 거름 판 품목 칸 아래에 두는 말이다. 선은 고른 순서가 아니라 판 목록 순서(`orderedItems`)로 앞 셋이다. */
+export const TREND_LIMIT_NOTE = `선은 목록 앞쪽 품목 ${MAX_TREND_LINES}개까지 그려요`;
 
 export interface TrendLine {
   readonly token: NationalItemToken;
+  /** 칸 이름(`육류`·`품목 제한 없는 공고`)이다. 숨은 요약이 쓴다. */
   readonly label: string;
+  /** 범례 줄에 쓰는 짧은 이름이다. 제한 없는 공고만 `제한 없는 공고`로 줄인다 — 줄 셋이 넓은 판에서 한 줄에 들게(`TREND_LEGEND_HEIGHT`). */
+  readonly shortLabel: string;
   /** 달마다 `{ KST 달 글, 가운데(%p 글), 건수 }`다. 달 순이다. */
   readonly months: readonly {
     readonly month: string;
@@ -42,6 +45,7 @@ export function trendLines(
   return ordered.slice(0, MAX_TREND_LINES).map((token) => ({
     token,
     label: itemLabel(token),
+    shortLabel: token === 'unrestricted' ? '제한 없는 공고' : itemLabel(token),
     months: monthly
       .filter((row) => itemTokenOf(row.item) === token)
       .map((row) => ({
@@ -57,7 +61,8 @@ export function trendLines(
 const NO_PICK = '–';
 
 /**
- * 품목 선의 범례 줄이다. 이름은 학교 줄(`낙찰 값 가운데`)과 같은 꼴(`육류 낙찰 값 가운데`)이고, 값은 짚은 공고가 열린 달의 그 품목 가운데(%p)다.
+ * 품목 선의 범례 줄이다. 이름은 학교 줄(`낙찰 값 가운데`)과 같은 꼴에 `전국`을 앞에 붙인다(`전국 육류 낙찰 값 가운데`) — 학교 줄 바로 아래라
+ * 붙이지 않으면 "이 학교의 육류"로 읽힌다(디자인 리뷰 2회차). 값은 짚은 공고가 열린 달의 그 품목 가운데(%p)다.
  * 짚지 않았으면 `–`다 — 범례 값 자리에 건수를 두면 `가운데 136건`으로 읽힌다(#1044 리뷰). 품목 건수는 거름 판 칸에만 둔다.
  */
 export function trendLegendRows(
@@ -70,22 +75,34 @@ export function trendLegendRows(
     return {
       id: `trend-${line.token}`,
       swatch: (PLOT_SERIES_LINES[index] ?? PLOT_SERIES_LINES[0]).swatch,
-      name: `${line.label} 낙찰 값 가운데`,
+      name: `전국 ${line.shortLabel} 낙찰 값 가운데`,
       value: picked === undefined ? NO_PICK : formatPercentPointDelta(picked.medianPp)
     };
   });
 }
 
-/** 그림 아래 숨은 요약이다. 선은 낭독기로 닿지 않으므로 고른 품목마다 마지막 달의 가운데를 읽어 준다. 선이 없으면 빈 글이다. */
+/** 가운데가 하한선과 어떻게 놓이는지 한 마디다. 부호 대신 `높아요`·`낮아요`로 말해 낭독기가 "플러스"로 읽지 않는다. */
+function aboveFloorSentence(medianPp: string): string {
+  const text = formatPercentPointDelta(medianPp);
+  if (!/[1-9]/.test(text)) return '하한선과 같아요';
+  const body = text.replace(/^[+−]/, '');
+  return `하한선보다 ${body} ${text.startsWith('−') ? '낮아요' : '높아요'}`;
+}
+
+/**
+ * 그림 아래 숨은 요약이다. 선은 낭독기로 닿지 않으므로 고른 품목마다 마지막 달의 가운데를 한 문장으로 읽어 준다(`마지막 달인 11월 전국 육류
+ * 낙찰 값 가운데는 하한선보다 0.230%p 높아요.`). `마지막 달 가운데`는 '달 중순'으로 들려 쓰지 않는다. 선이 없으면 빈 글이다.
+ */
 export function trendSummary(lines: readonly TrendLine[]): string {
-  const parts = lines.flatMap((line) => {
+  const sentences = lines.flatMap((line) => {
     const last = line.months.at(-1);
     if (last === undefined) return [];
+    const month = Number(last.month.slice(5));
     return [
-      `${line.label} ${Number(last.month.slice(5))}월 ${formatPercentPointDelta(last.medianPp)}`
+      `마지막 달인 ${month}월 전국 ${line.label} 낙찰 값 가운데는 ${aboveFloorSentence(last.medianPp)}.`
     ];
   });
-  return parts.length === 0
+  return sentences.length === 0
     ? ''
-    : `품목별 낙찰 값 가운데 선을 그렸어요. 마지막 달 가운데는 ${parts.join(', ')}예요.`;
+    : ['전국 품목별 낙찰 값 가운데 선을 그렸어요.', ...sentences].join(' ');
 }

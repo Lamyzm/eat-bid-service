@@ -198,9 +198,9 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     const before = await frame.boundingBox();
     await dialog.getByRole('button', { name: /^전국 낙찰: 전체/ }).click();
     const filter = page.locator('[data-slot="national-filter"]');
-    await expect(filter).toContainText('점은 1,200건 중 300건만 그렸어요');
+    await expect(filter).toContainText('전국 낙찰 점은 1,200건 중 300건만 그렸어요');
     // 1366에서 품목 아홉 칸이 판을 내리지 않고 다 보인다.
-    await expect(filter.getByRole('checkbox', { name: /품목 제한 없음/ })).toBeInViewport();
+    await expect(filter.getByRole('checkbox', { name: /품목 제한 없는 공고/ })).toBeInViewport();
     const read = page.waitForRequest(
       (request) =>
         request.url().includes('/analysis/award-points') &&
@@ -210,12 +210,12 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     await filter.getByRole('checkbox', { name: /육류/ }).click();
     await read;
     await expect(page).toHaveURL(/bgi=/);
-    await expect(filter).toContainText('점은 136건 중 34건만 그렸어요');
+    await expect(filter).toContainText('전국 낙찰 점은 136건 중 34건만 그렸어요');
     await page.keyboard.press('Escape');
-    await expect(dialog.getByRole('button', { name: /^전국 낙찰: 지역 전체 · 육류/ })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /^전국 낙찰: 육류/ })).toBeVisible();
     await expect(
       dialog.getByRole('group', { name: '품목별 낙찰 값 가운데 범례' })
-    ).toContainText('육류 낙찰 값 가운데');
+    ).toContainText('전국 육류 낙찰 값 가운데');
     await expect(dialog.locator('[data-slot="school-past-trends"] polyline').first()).toBeVisible();
     // 품목 범례 칸은 처음부터 자리를 잡아 두어 그림이 밀리지 않는다(§9.6).
     expect((await frame.boundingBox())?.y).toBe(before?.y);

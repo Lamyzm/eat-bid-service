@@ -120,7 +120,7 @@ export function PastExpand({
           {folded}
           {model === null ? null : (
             <div className='mt-2 border-t border-line pt-1'>
-              <NationalFilterBody model={model} />
+              <NationalFilterBody model={model} folded />
             </div>
           )}
         </>
