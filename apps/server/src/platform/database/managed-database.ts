@@ -19,11 +19,25 @@ import { seconds, toMilliseconds } from "@eatbid/domain";
  */
 export const apiStatementTimeout = seconds(16);
 
+/** 서버 연결이 보낸 문장 하나다. 관측 hook에만 넘기며 로그에 쓰지 않는다. */
+export interface ObservedStatement {
+  readonly text: string;
+  readonly parameters: readonly unknown[];
+}
+
+export interface ManagedDatabaseOptions {
+  /**
+   * drizzle이 문장을 보내기 직전에 호출자 async 문맥 안에서 동기로 부른다(`logQuery`). 그래서 요청 문맥(AsyncLocalStorage)으로
+   * 요청별 문장 수를 셀 수 있다(ADR 0125 결정 4). drizzle을 거치지 않는 driver 직접 호출은 세지 않는다.
+   */
+  readonly onStatement?: (statement: ObservedStatement) => void;
+}
+
 export class ManagedDatabase implements OnApplicationShutdown {
   readonly client: ReturnType<typeof postgres>;
   readonly database: ReturnType<typeof drizzle>;
 
-  constructor(databaseUrl: string) {
+  constructor(databaseUrl: string, options: ManagedDatabaseOptions = {}) {
     this.client = postgres(databaseUrl, {
       max: 10,
       connection: {
@@ -31,7 +45,10 @@ export class ManagedDatabase implements OnApplicationShutdown {
         statement_timeout: toMilliseconds(apiStatementTimeout),
       },
     });
-    this.database = drizzle({ client: this.client });
+    const onStatement = options.onStatement;
+    this.database = onStatement === undefined
+      ? drizzle({ client: this.client })
+      : drizzle({ client: this.client, logger: { logQuery: (text, parameters) => onStatement({ text, parameters }) } });
   }
 
   async onApplicationShutdown(): Promise<void> {
@@ -40,6 +57,6 @@ export class ManagedDatabase implements OnApplicationShutdown {
   }
 }
 
-export function createManagedDatabase(databaseUrl: string): ManagedDatabase {
-  return new ManagedDatabase(databaseUrl);
+export function createManagedDatabase(databaseUrl: string, options: ManagedDatabaseOptions = {}): ManagedDatabase {
+  return new ManagedDatabase(databaseUrl, options);
 }

@@ -30,15 +30,22 @@ export function activeDirectoryBuildQuery(): SQL {
 /**
  * build 하나에 공고가 있는 기관마다 이름과 가장 최근 공고의 공고지역(시군구)이다. 이름은 학교 상세와 같은 라벨 규칙(`organizationLabelSql`)이라
  * 찾기 칸과 상세가 같은 학교를 같은 이름으로 부른다. 이름이 관측되지 않은 기관은 찾을 수 없어 뺀다.
+ *
+ * 기관(약 1만 곳)마다 `(build_id, organization_id, announced_at desc)` 색인의 첫 줄 하나를 짚는다. build의 회차 요약 전부(약 200만 줄)를
+ * `distinct on`으로 훑으면 요청 성능 기준(ADR 0125 list)을 스무 배 넘는다.
  */
 export function organizationDirectoryQuery(buildId: bigint): SQL {
   return sql`
     with latest as (
-      select distinct on (summary.organization_id)
-             summary.organization_id, summary.region_sigungu_code_value_id, summary.announced_at
-        from mart.org_round_summary summary
-       where summary.build_id = ${buildId}
-       order by summary.organization_id, summary.announced_at desc
+      select organization.organization_id, picked.region_sigungu_code_value_id, picked.announced_at
+        from core.organization organization
+        cross join lateral (
+          select summary.region_sigungu_code_value_id, summary.announced_at
+            from mart.org_round_summary summary
+           where summary.build_id = ${buildId}
+             and summary.organization_id = organization.organization_id
+           order by summary.announced_at desc nulls last, summary.auction_attempt_id desc nulls last
+           limit 1) picked
     ), named as (
       select latest.*, ${organizationLabelSql(sql`latest.organization_id`)} as name
         from latest
