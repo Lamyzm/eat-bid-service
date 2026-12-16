@@ -13,6 +13,7 @@ import { canonicalDecimal, floorRate, Temporal, type FloorRate } from '@eatbid/d
 
 import { displayRate, fillReady, fillResult, serverWonDigits, type FillResult, type OurValue } from './amount-fill';
 import type { EatBidAbility, EatPageReading, EatScreen } from './eat-page';
+import { noticeFacts, type NoticeFacts } from './notice-facts';
 import type { BidValueFact, BusinessMatch, CompatibilityFact, PassFact, SessionFact } from './server-facts';
 
 /**
@@ -112,7 +113,15 @@ export interface PanelView {
   /** 공고 상세 화면이 아니면 null이다. */
   readonly bidPlace: EatBidPlace | null;
   readonly body: PanelBody;
+  /**
+   * 값 아래 확인표다(#967 B안). eaT 공고 상세를 읽었을 때만 있고, 새 버전이 필요하거나 아직 불러오는 중이면 두지 않는다 — 앞 공고의 표가
+   * 남거나 반쯤 찬 표가 잠깐 보였다 바뀌지 않게 한다.
+   */
+  readonly notice: NoticeFacts | null;
 }
+
+/** 확인표를 두지 않는 몸이다. 불러오는 중은 값이 오면 표가 함께 그려지고, 공고 상세가 아닌 화면은 표에 끼울 공고가 없다. */
+const NO_NOTICE: ReadonlySet<PanelBody['kind']> = new Set(['checking', 'update-required', 'eat-open-detail']);
 
 /** 패널이 모은 사실이다. 아직 묻지 않았거나 앞 단계에서 멈춰 묻지 않을 것은 undefined다. */
 export interface PanelFacts {
@@ -175,8 +184,10 @@ export function panelView(facts: PanelFacts): PanelView {
     account,
     bidPlace: screen === null ? null : { screen, ability: facts.reading?.ability ?? null },
   };
-  const body = bodyOf(facts);
-  return { ...base, body: body.kind === 'checking' && facts.stalled === true ? { kind: 'unavailable', referenceId: null } : body };
+  const bodyNow = bodyOf(facts);
+  const body: PanelBody = bodyNow.kind === 'checking' && facts.stalled === true ? { kind: 'unavailable', referenceId: null } : bodyNow;
+  const response = facts.value?.kind === 'answered' ? facts.value.response : null;
+  return { ...base, body, notice: NO_NOTICE.has(body.kind) ? null : noticeFacts(facts.reading, response, facts.today) };
 }
 
 function bodyOf(facts: PanelFacts): PanelBody {

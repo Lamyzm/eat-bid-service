@@ -1,9 +1,10 @@
 /*
- * 사이드 패널 B안(#318, 시안 #281 업체 24px·값 32px)의 꼴이다.
+ * 사이드 패널 B안(#967 결정, #982 1단계)의 꼴이다. 겉모양은 웹 재설계의 최종 부품판(K1, 토스증권 PC 꼴 — 기획 §9)을 따른다: 판은 흰 면·반경 12·
+ * 고리 그림자, 판 사이 12, 칸 제목 14/700, 보조 글 13, eatbid 값은 파랑 32/700(화면에 하나), 넣기 단추 48·반경 10·14/600, 줄 높이 40,
+ * 확인표는 요약 상자(지면 회색·반경 16). 글자는 13 아래로 내리지 않고 굵기는 700까지다.
  *
  * 색 토큰은 사이트 토큰 정본 apps/web/src/styles/themes/eatbid.css의 밝게(:root) 값을 같은 이름으로 그대로 쓴다. 확장은 사이트
  * CSS를 불러올 수 없는 별도 배포 단위라 값을 옮겨 적고, 같은지는 tokens.test.ts가 지킨다. 초록은 쓰지 않는다.
- * 글자는 네 단(14·17·24·32px)뿐이고 단추는 48px이다.
  */
 :root {
   --eb-brand: #1f6fe5;
@@ -18,133 +19,155 @@
   --eb-surface: #f9fafb;
   --eb-panel: #ffffff;
   --eb-caution-weak: #fff3df;
-  --t-label: 14px;
-  --t-body: 17px;
-  --t-title: 24px;
-  --t-value: 32px;
-  --r-control: 12px;
-  --r-panel: 16px;
+  /* 부품판(K1) 치수 */
+  --gap: 12px;
+  --row: 40px;
+  --row-r: 8px;
+  --panel-r: 12px;
+  --sum-r: 16px;
+  --cta-h: 48px;
+  --cta-r: 10px;
+  --ring: 0 0 0 .75px rgb(7 25 76 / .04), 0 0 .5px 0 rgb(0 0 0 / .08), 0 1px 1px 0 rgb(0 0 0 / .04);
   color-scheme: light;
 }
 
-* { box-sizing: border-box; }
+* { box-sizing: border-box; min-width: 0; }
 
 body {
   margin: 0;
   background: var(--eb-surface);
-  color: var(--eb-ink-1);
-  font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  font-size: var(--t-body);
-  line-height: 1.5;
+  color: var(--eb-ink-2);
+  font: 400 14px/1.43 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
   word-break: keep-all;
 }
 
-p, h1 { margin: 0; }
+p, h2, dl, dd { margin: 0; }
 
+/* 패널 폭을 끝까지 쓴다. 넓게 연 패널에서 판만 가운데 좁게 남지 않게 하고, 확인표는 폭을 보고 칸 수를 바꾼다. */
 #app {
-  max-width: 400px;
   min-height: 100vh;
-  padding: 16px;
+  padding: var(--gap);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--gap);
+  container-type: inline-size;
 }
 
-.num { font-variant-numeric: tabular-nums; }
+main { display: flex; flex-direction: column; gap: var(--gap); }
 
-/* 머리: eaT 로그인 업체 이름. 두 줄까지 줄바꿈하고 넘으면 말줄임한다. */
-.firm-name {
-  font-size: var(--t-title);
-  font-weight: 800;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
+/* 판: 흰 면 + 고리 그림자. 판 안에 판을 두지 않는다. */
+.panel { background: var(--eb-panel); border-radius: var(--panel-r); box-shadow: var(--ring); padding: 16px; }
 
-main { display: flex; flex-direction: column; gap: 12px; }
+.ttl2 { font-size: 14px; font-weight: 700; line-height: 20px; color: var(--eb-ink-1); overflow-wrap: anywhere; }
+.ttl { font-size: 17px; font-weight: 700; line-height: 24px; color: var(--eb-ink-1); letter-spacing: -.01em; text-wrap: balance; }
+.sub { font-size: 13px; line-height: 20px; color: var(--eb-ink-3); text-wrap: balance; }
+.vp .ttl2 + .ttl { margin-top: 8px; }
+.vp .sub { margin-top: 4px; }
 
-/* eatbid 값 판(판단 층). 흰 판 위에 표지 글과 % 하나. */
-.judge { background: var(--eb-panel); border-radius: var(--r-panel); padding: 16px; }
-.judge .lbl { font-size: var(--t-label); font-weight: 700; color: var(--eb-ink-2); line-height: 2; }
-.value { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
-.value .pct { font-size: var(--t-value); font-weight: 800; line-height: 1.2; color: var(--eb-ink-1); }
-.value .won { font-size: var(--t-body); color: var(--eb-ink-2); }
+/* eatbid 값: 화면에 하나뿐인 파랑 32. %가 주 숫자, 원은 보조 줄(ADR 0074). */
+.big { display: flex; align-items: baseline; gap: 2px; margin: 12px 0 4px; color: var(--eb-brand-strong); font-weight: 700; letter-spacing: -.02em; }
+.big .n { font-size: 32px; line-height: 40px; }
+.big .u { font-size: 17px; font-weight: 600; }
+.when { font-size: 13px; line-height: 20px; color: var(--eb-ink-3); }
 
-/* 단추 */
-.acts { display: flex; gap: 8px; }
+/* 넣은 뒤: eaT 칸을 다시 읽은 한 줄. 줄 앞 모양은 `넣음`(빈 원 + 화살촉, 회색)이다 — 파랑 체크는 사이트에서 `낙찰` 전용이다. */
+.cmp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: var(--row); margin-top: 8px; font-size: 13px; color: var(--eb-ink-2); }
+.cmp b { font-weight: 600; color: var(--eb-ink-1); }
+.cmp .tag { font-weight: 600; }
+.cmp .amt { display: inline-flex; gap: 8px; white-space: nowrap; }
+.gl { flex: none; width: 16px; height: 16px; }
+
+/* 단추: 넣기는 48·반경 10·14/600. 넣은 뒤와 복사는 눌림 회색 면. */
+.acts { display: flex; gap: 8px; margin-top: 16px; }
 .acts.col { flex-direction: column; }
-.acts.col .btn { width: 100%; flex: none; }
 .btn {
-  flex-shrink: 0;
-  height: 48px;
-  border: 0;
-  border-radius: var(--r-control);
-  padding: 0 16px;
-  font: inherit;
-  font-size: var(--t-body);
-  font-weight: 700;
-  cursor: pointer;
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-width: 0;
+  height: var(--cta-h);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--cta-r);
+  background: var(--eb-press);
+  color: var(--eb-ink-1);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
 }
-.btn.primary { flex: 1; background: var(--eb-brand); color: var(--eb-on-brand); }
-.btn.second { background: var(--eb-panel); color: var(--eb-ink-1); }
-.btn.second.grow { flex: 1; }
-.btn.full { width: 100%; flex: none; }
-.btn .bn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.btn .bl { white-space: nowrap; flex: none; }
-.btn:focus-visible, .link:focus-visible { outline: 2px solid var(--eb-brand); outline-offset: 2px; }
+.btn.pri { background: var(--eb-brand); color: var(--eb-on-brand); }
+.btn.grow { flex: 1; }
+.acts.col .btn, .btn.full { width: 100%; }
+/* 세로로 쌓으면 grow의 flex-basis 0이 높이를 먹는다. 쌓인 단추는 늘 48로 둔다. */
+.acts.col .btn { flex: none; }
+.btn .bn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn .bl { flex: none; white-space: nowrap; }
 /* 누른 뒤 기다리는 단추(업데이트 받는 중)다. 색을 빼 눌리지 않는 상태로 보이고 hover도 받지 않는다. */
-.btn:disabled { background: var(--eb-press); color: var(--eb-ink-2); cursor: default; }
+.btn:disabled { background: var(--eb-press); color: var(--eb-ink-3); cursor: default; }
+:focus-visible { outline: 2px solid var(--eb-brand); outline-offset: 2px; }
 @media (hover: hover) {
-  .btn.primary:not(:disabled):hover { background: var(--eb-brand-strong); }
-  .btn.second:not(:disabled):hover { background: var(--eb-press); }
+  .btn:not(:disabled):hover { background: var(--eb-line); }
+  .btn.pri:not(:disabled):hover { background: var(--eb-brand-strong); }
+}
+.btn svg.out path, .lnk svg path, .lnk svg.out path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 글 단추(도움말·사이트 이동·로그아웃): 13/600 회색, 누를 자리 40. */
+.lnk {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  align-self: flex-start;
+  min-height: var(--row);
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--row-r);
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--eb-ink-3);
+  white-space: nowrap;
+  cursor: pointer;
+}
+@media (hover: hover) { .lnk:hover { color: var(--eb-ink-1); background: var(--eb-press); } }
+/* 제목에 붙은 도움말은 누를 자리(40)는 두되 제목과 다음 줄 사이가 벌어지지 않게 위아래를 겹친다. */
+.vp .help { margin: -4px 0 -8px -4px; }
+.help { color: var(--eb-ink-2); text-decoration: underline; text-underline-offset: 3px; }
+.help svg.out { width: 14px; height: 14px; }
+
+/* 이용권 만료 7일 안 표지는 넣기 단추 아래에 붙는다. 색만이 아니라 `N일 뒤 만료` 글로 뜻을 전한다. */
+.ending { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.badge { display: inline-flex; align-items: center; height: 20px; padding: 0 4px; border-radius: 5px; background: var(--eb-caution-weak); font-size: 13px; font-weight: 500; line-height: 1; color: var(--eb-ink-1); white-space: nowrap; }
+
+/* 확인표: 학교·공고명 아래 요약 상자 네 칸. 좁으면 두 줄 두 칸(긴 칸인 기초금액·공고번호가 넓은 왼쪽 열), 넓으면 한 줄 네 칸. */
+.fp .sub { margin-top: 2px; }
+.sum { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); margin-top: 12px; background: var(--eb-surface); border-radius: var(--sum-r); }
+.sum > div { position: relative; padding: 12px 16px; }
+.sum > div + div::before { content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 1px; background: var(--eb-line); }
+.sum > div:nth-child(3)::before { display: none; }
+.sum dt { font-size: 13px; font-weight: 500; line-height: 20px; color: var(--eb-ink-3); }
+.sum dd { font-size: 14px; font-weight: 700; line-height: 20px; color: var(--eb-ink-1); overflow-wrap: anywhere; }
+@container (min-width: 560px) {
+  .sum { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, .8fr); }
+  .sum > div:nth-child(3)::before { display: block; }
 }
 
-/* 넣은 뒤 대조: 판 없이 줄만 둔다. */
-.done { padding: 0 4px; }
-.done-row { display: flex; align-items: center; gap: 8px; height: 44px; font-weight: 700; color: var(--eb-brand-strong); }
-.done-row svg path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.cmp { display: flex; align-items: center; gap: 12px; height: 36px; font-size: var(--t-label); color: var(--eb-ink-2); border-top: 1px solid var(--eb-line); }
-.cmp.first { border-top: 0; height: 44px; }
-.cmp .lbl { width: 64px; }
-.cmp .pct { font-size: var(--t-body); font-weight: 700; color: var(--eb-ink-1); }
-.cmp.tag { height: 48px; font-size: var(--t-body); font-weight: 700; }
-.cmp.tag.same { color: var(--eb-brand-strong); }
-.cmp.tag.diff { color: var(--eb-ink-2); }
-
-/* 값이 없거나 상태만 보이는 흰 판 */
-.empty { background: var(--eb-panel); border-radius: var(--r-panel); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-.empty .t { font-size: var(--t-title); font-weight: 800; line-height: 1.3; }
-.reason { font-size: var(--t-value); font-weight: 800; line-height: 1.2; text-wrap: balance; }
-/* 도움말은 할 일 단추와 다투지 않는 밑줄 글이다. 누를 자리는 44px로 둔다. */
-.help { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; min-height: 44px; font-size: var(--t-body); }
-/* 제목에 붙은 도움말은 누를 자리(44px)는 두되 제목과 사실 줄 사이가 벌어지지 않게 위아래 여백을 겹친다. */
-.empty .help { margin: -12px 0 -8px; }
-/* 이용권 만료 7일 안 칩은 넣기 단추 아래에 붙는다(시안 ⑩ 결정 C). 색만이 아니라 `N일 뒤 만료` 글로 뜻을 전한다. */
-.ending { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
-.chip.caution { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 8px; background: var(--eb-caution-weak); font-size: var(--t-label); font-weight: 700; color: var(--eb-ink-1); }
-.btn svg.out path, .link svg.out path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.empty .note { font-size: var(--t-body); color: var(--eb-ink-2); line-height: 1.5; text-wrap: balance; }
-.kv { display: flex; justify-content: space-between; align-items: center; height: 36px; }
-.kv .k { color: var(--eb-ink-2); }
-
-/* 바닥: 계정 */
-.foot {
+/* 바닥: 로그인한 eatbid 계정과 사이트에서 로그아웃. */
+.ft {
   margin-top: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 44px;
+  gap: 8px;
+  min-height: 44px;
   border-top: 1px solid var(--eb-line);
-  font-size: var(--t-label);
-  color: var(--eb-ink-2);
+  font-size: 13px;
+  color: var(--eb-ink-3);
 }
-.link { border: 0; background: none; padding: 0; font: inherit; color: var(--eb-ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ft > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ft .lnk { align-self: center; }

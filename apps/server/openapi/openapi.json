@@ -5977,6 +5977,12 @@
             "minLength": 1,
             "nullable": true,
             "type": "string"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
@@ -24114,10 +24120,16 @@
             "in": "query",
             "name": "include",
             "schema": {
-              "enum": [
-                "business-value"
-              ],
-              "type": "string"
+              "items": {
+                "enum": [
+                  "business-value",
+                  "auction-context"
+                ],
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 1,
+              "type": "array"
             }
           }
         ],
