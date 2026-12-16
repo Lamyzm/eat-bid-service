@@ -119,7 +119,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   getMyReadiness: () => ({}),
   // 오늘 판·결과·심화 분석
   // 대표 요청은 화면이 보내는 가장 무거운 꼴이다(#1046). 넣을 공고는 사업장 값 칸, 내 공고는 아침 갱신·사업장 값을 받는다 — 둘을 합친 꼴이 두 화면의 위다.
-  getMyBidBoard: () => ({ query: { areaBasis: "business", include: ["morning-habit", "business-values", "business-cells"] } }),
+  // 값 모델 목록(ADR 0124, `value-models`)도 넣을 공고가 받으므로 함께 잰다.
+  getMyBidBoard: () => ({ query: { areaBasis: "business", include: ["morning-habit", "business-values", "business-cells", "value-models"] } }),
   getMyBidBoardFacets: () => ({}),
   listMyBidBoardArrivals: (context) => ({ query: { sinceBuildId: id(context.snapshotBuildId) } }),
   getBusinessAuctionLedger: (context) => ({

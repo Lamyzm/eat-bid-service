@@ -12,6 +12,7 @@ import { DecideLearnedPick } from "./decide-learned-pick";
 import type { FirmValueModels } from "./decide-firm-value-models";
 import { DecideMarketPick } from "./decide-market-pick";
 import type { LearnedPickModelRecord } from "./learned-pick-reader";
+import { businessValueFor, businessValueLedgerEntries } from "./decide-business-value";
 import { valueModelsCellFor } from "./value-models-cell";
 import { learnedReaderOf, marketRoundsOf } from "../../../../fixtures/per-firm-readers";
 
@@ -79,7 +80,7 @@ function subject(withModels: FirmValueModels | null) {
     }),
   };
   return new DecideLearnedPick(snapshot, accountLearnedFirm({ businesses: [business] }), learnedReaderOf(reader), decideMarketPick,
-    { decide: async () => withModels });
+    { decide: async () => withModels, decideFirms: async (input) => new Map(input.supplierPartyIds.map((id) => [id, withModels])) });
 }
 
 describe("값 모델 목록 칸", () => {
@@ -103,11 +104,50 @@ describe("값 모델 목록 칸", () => {
     expect(cell?.models.every((line) => line.value === null)).toBe(true);
   });
 
-  test("값 모델 목록을 요청하지 않았거나 재료를 읽지 못했으면 칸이 없다", async () => {
-    const unasked = await subject(models).decide({ scope: { kind: "firm", supplierPartyId: FIRM }, month, auctionAttemptIds: [BigInt(1)] });
+  test("재료를 읽지 못했으면 선정을 지어내지 않고 칸이 없다", async () => {
     const unreadable = await subject(null).decide({ scope: { kind: "firm", supplierPartyId: FIRM }, month, auctionAttemptIds: [BigInt(1)], withModels: true });
 
-    expect(valueModelsCellFor(unasked, ninety)).toBeNull();
     expect(valueModelsCellFor(unreadable, ninety)).toBeNull();
+  });
+});
+
+/** 창 6개월에서 `leader`가 크게 앞서는 성적이다. */
+function selectionFavoring(leader: "k2" | "v6" | "b0"): FirmValueModels["selection"] {
+  const rows = ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"].flatMap((m) =>
+    (["k2", "v6", "b0"] as const).map((modelId) => ({ month: m, modelId, replayWins: modelId === leader ? 3 : 1, auctionCount: 30 })));
+  return { ...models.selection, selection: selectValueModel(rows, "2026-12") };
+}
+
+async function valueWith(firmModels: FirmValueModels | null) {
+  const decision = await subject(firmModels).decide({ scope: { kind: "firm", supplierPartyId: FIRM }, month, auctionAttemptIds: [BigInt(1)] });
+  const access = { kind: "granted" } as never;
+  return businessValueFor({ auction: ninety, business: { supplierPartyId: FIRM }, access, learned: decision, rule: null });
+}
+
+describe("고객 값 한 칸은 이번 달 선정 모델을 먼저 쓴다(ADR 0124)", () => {
+  test("선정이 V6면 그 공고의 V6 값을 낸다. 장부에는 segment-pick 줄로 남는다", async () => {
+    const value = await valueWith({ selection: selectionFavoring("v6"), segment: models.segment });
+
+    expect(value).toMatchObject({ kind: "value", method: "segment-pick" });
+    expect(String(value.kind === "value" ? value.position.amount.amount : "")).toBe("8915400.00");
+    const [entry] = businessValueLedgerEntries(ninety, null, [value]);
+    expect(entry).toMatchObject({ method: "segment-pick", methodVersion: "2026-12-05", supplierPartyId: FIRM, basisCount: 120 });
+  });
+
+  test("선정이 V6인데 이 공고에 V6 값이 없으면 그 업체 B0를 낸다", async () => {
+    const value = await valueWith({ selection: selectionFavoring("v6"), segment: null });
+
+    expect(value).toMatchObject({ kind: "value", method: "market-pick" });
+  });
+
+  test("선정이 B0면 K2 값이 있어도 B0를 낸다", async () => {
+    const value = await valueWith({ selection: selectionFavoring("b0"), segment: null });
+
+    expect(value).toMatchObject({ kind: "value", method: "market-pick", source: { kind: "selected-market" } });
+  });
+
+  test("선정이 K2이거나 선정을 읽지 못했으면 지금 차례(K2 값)를 그대로 탄다", async () => {
+    expect(await valueWith({ selection: selectionFavoring("k2"), segment: null })).toMatchObject({ method: "learned" });
+    expect(await valueWith(null)).toMatchObject({ method: "learned" });
   });
 });

@@ -7,6 +7,18 @@
 import type { BidRate, Temporal } from "@eatbid/domain";
 import type { TransactionHandle } from "../../../platform/database/unit-of-work";
 import type { MarketRound } from "../domain/market-position-pick";
+import type { SegmentTraits } from "../domain/segment-position-pick";
+
+/**
+ * 업체마다 읽은 시장 회차 하나다. B0는 경쟁 배치만 쓰고, 이번 달 선정이 V6이거나 값 모델 목록을 그리는 요청은 같은 회차의 특징으로 V6를
+ * 고른다(ADR 0124). 같은 회차를 V6가 따로 다시 읽지 않게 하려고 한 줄에 함께 싣는다 — V6 자기 공고는 B0 시장과 같은 정의다(ADR 0122 결정 3).
+ */
+export interface FirmMarketRound extends MarketRound {
+  readonly auctionAttemptId: bigint;
+  /** 개찰 KST 달 `YYYY-MM`이다. V6는 (개찰 달, 공고 번호) 순으로 곡선을 더해야 실험실과 같은 칸이 이긴다. */
+  readonly openedMonthKst: string;
+  readonly traits: SegmentTraits;
+}
 
 export interface MarketRoundQuery {
   readonly supplierPartyIds: readonly bigint[];
@@ -27,5 +39,5 @@ export interface MarketRoundReader {
    * 수에 비례해 는다(#1046). 다른 업체의 투찰은 그 업체의 경쟁 배치에 남는다 — 업체 묶음 시장(`findRounds`)과 다르다. 물은 업체는 모두
    * 열쇠로 있고, 시장이 없으면 빈 목록이다.
    */
-  findRoundsByFirm(snapshot: TransactionHandle, query: MarketRoundQuery): Promise<ReadonlyMap<bigint, readonly MarketRound[]>>;
+  findRoundsByFirm(snapshot: TransactionHandle, query: MarketRoundQuery): Promise<ReadonlyMap<bigint, readonly FirmMarketRound[]>>;
 }

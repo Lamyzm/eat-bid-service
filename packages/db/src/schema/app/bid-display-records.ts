@@ -63,10 +63,11 @@ export const bidDisplayRecord = appSchema.table(
       )
       .nullsNotDistinct(),
     index("bid_display_record_workspace_served_idx").on(table.workspaceId, table.firstServedAt),
-    // `learned`는 학습 맞춤 모형이 고른 값이다(ADR 0076 결정 9). 물러선 값은 실제로 보인 방법으로 남는다.
+    // `learned`는 학습 맞춤 모형이 고른 값이다(ADR 0076 결정 9). 물러선 값은 실제로 보인 방법으로 남는다. `segment-pick`은 이번 달 선정이
+    // V6라 낸 값이다(ADR 0124).
     check(
       "bid_display_record_method_known",
-      sql`${table.method} in ('market-pick', 'national-rule', 'morning-habit', 'learned')`,
+      sql`${table.method} in ('market-pick', 'national-rule', 'morning-habit', 'learned', 'segment-pick')`,
     ),
     check("bid_display_record_served_order", sql`${table.firstServedAt} <= ${table.lastServedAt}`),
     check("bid_display_record_served_count_positive", sql`${table.servedCount} >= 1`),

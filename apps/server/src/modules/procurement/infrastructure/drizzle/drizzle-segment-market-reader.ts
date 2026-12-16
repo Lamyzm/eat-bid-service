@@ -19,7 +19,7 @@ import type { AuctionReadDatabase } from "./drizzle-auction-reader";
 import { ownMarketRevisions } from "./drizzle-market-round-reader";
 import { bidRateValue } from "./postgres-row-values";
 
-type TraitColumns = Readonly<{
+export type TraitColumns = Readonly<{
   base_amount: string | null;
   organization_key: string;
   eligibility_area_key: string;
@@ -30,7 +30,7 @@ type TraitColumns = Readonly<{
  * revision 하나의 무리 표지 열이다. 구매기관은 가장 작은 번호 하나(실험실이 `;`로 이은 첫 기관), 참가제한지역과 공고지역은 코드 값
  * 번호를 정렬해 이은 묶음이다. 값이 없으면 빈 묶음 표지 하나로 모인다.
  */
-function traitColumns(revisionId: SQL): SQL {
+export function traitColumns(revisionId: SQL): SQL {
   const codes = (role: string) => sql`coalesce((
       select array_agg(link.code_value_id order by link.code_value_id)::text
         from core.auction_revision_code_value link
@@ -48,7 +48,7 @@ function moneyOf(amount: string | null): Money | null {
   return amount === null ? null : krw(canonicalDecimal(amount, 2));
 }
 
-function traitsOf(row: TraitColumns): SegmentTraits {
+export function traitsOf(row: TraitColumns): SegmentTraits {
   return {
     baseAmount: moneyOf(row.base_amount),
     participation: { organization: row.organization_key, eligibilityArea: row.eligibility_area_key, location: row.location_key },
