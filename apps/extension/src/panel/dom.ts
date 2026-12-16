@@ -1,5 +1,5 @@
 /**
- * @module 책임: 사이드 패널이 쓰는 DOM 부품(요소·단추·바깥 열기 표지·표지 판)을 만든다. 패널 상태와 글은 모르고 꼴만 소유한다.
+ * @module 책임: 사이드 패널이 쓰는 DOM 부품(요소·단추·바깥 열기 표지·꺾쇠)을 만든다. 패널 상태와 글은 모르고 꼴만 소유한다.
  */
 export type Children = (Node | string | null)[];
 
@@ -37,6 +37,15 @@ export function outIcon(document: Document): SVGElement {
   return icon;
 }
 
-export function card(document: Document, children: Children): HTMLElement {
-  return element(document, 'div', { className: 'empty' }, children);
+/** 사이트로 옮겨 가는 글 단추의 꺾쇠다(부품판 `.lnk` 꼴). */
+export function chevron(document: Document): SVGElement {
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('viewBox', '0 0 16 16');
+  icon.setAttribute('width', '14');
+  icon.setAttribute('height', '14');
+  icon.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M6 4l4 4-4 4');
+  icon.append(path);
+  return icon;
 }

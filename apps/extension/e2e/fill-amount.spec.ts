@@ -67,10 +67,10 @@ test('화면을 열기만 해서는 칸이 그대로고 금액 넣기를 누르�
 
   await panel.getByTestId('panel-fill').click();
 
-  await expect(panel.getByTestId('panel-message')).toHaveText('금액 칸에 들어갔어요');
-  await expect(panel.getByTestId('panel-field-rate')).toHaveText('88.463%');
-  await expect(panel.getByTestId('panel-field')).toHaveText('3,503,135원');
   await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 같게 넣음');
+  // 같게 넣었으면 판정 말 하나만 둔다. eaT 칸 %·원은 다르게 넣었을 때만 보인다.
+  await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 같게 넣음');
+  await expect(panel.getByTestId('panel-field')).toHaveCount(0);
   await expect(panel.getByTestId('panel-fill')).toHaveText('청솔푸드 다시 넣기');
   await expect(eat.getByTestId('fake-amount')).toHaveValue('3,503,135');
   // eaT가 칸 옆에 보이는 %가 패널의 %와 같다. 사장님은 이 %로 맞춘다.
@@ -87,7 +87,7 @@ test('소수 넷째 자리 %도 패널과 eaT 칸 옆 표시가 같은 88.463로
   await expect(panel.getByTestId('panel-percent')).toHaveText('88.463%');
   await expect(panel.getByTestId('panel-won')).toHaveText('3,503,155원');
   await panel.getByTestId('panel-fill').click();
-  await expect(panel.getByTestId('panel-message')).toHaveText('금액 칸에 들어갔어요');
+  await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 같게 넣음');
   await expect(eat.getByTestId('fake-bid-rate')).toHaveText('(연습 투찰률 : 88.463%)');
   await panel.close();
   await eat.close();
@@ -131,7 +131,7 @@ test('넣은 뒤 사용자가 칸에 다른 금액을 치면 패널이 그 금�
   const eat = await openEat(CHEONGSOL);
   const panel = await openPanelFor(browser, eat);
   await panel.getByTestId('panel-fill').click();
-  await expect(panel.getByTestId('panel-message')).toHaveText('금액 칸에 들어갔어요');
+  await expect(panel.getByTestId('panel-fill-tag')).toHaveText('eatbid 값과 같게 넣음');
   const valueRequests = async () => (await fakeServerRequests(panel, siteOrigin)).filter((request) => VALUE_PATH.test(request.path)).length;
   const asked = await valueRequests();
 

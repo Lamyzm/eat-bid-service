@@ -33,6 +33,8 @@ export interface PanelPorts {
    */
   updateExtension(): Promise<unknown>;
   openSite(page: 'login' | 'setup' | 'home', businessNumber?: string): void;
+  /** 사이트의 공고 상세(`auction`)나 넣을 공고 목록(`work`)을 사이트 탭 하나에 연다(#982). */
+  openWork(target: { readonly page: 'auction'; readonly auctionId: string } | { readonly page: 'work' }): void;
   /** 사이트의 공개 도움말에서 그 표지의 글을 연다(ADR 0096 결정 3). */
   openHelp(anchor: HelpAnchor): void;
   /** 다시 모을 때다(탭 바뀜, eaT 화면 바뀜, 사이트 로그인 탭 닫힘, 패널이 다시 보임). */
@@ -74,6 +76,8 @@ export function startPanel(root: Element, ports: PanelPorts): void {
     openSetup: () => ports.openSite('setup'),
     register: (businessNumber) => ports.openSite('setup', businessNumber),
     signOutOnSite: () => ports.openSite('home'),
+    openAuction: (auctionId) => ports.openWork({ page: 'auction', auctionId }),
+    openWork: () => ports.openWork({ page: 'work' }),
     openHelp: (anchor) => ports.openHelp(anchor),
     retry: () => void collect(),
     fill: (order) => void fill(order),

@@ -1,40 +1,59 @@
 /**
- * @module 책임: 상태 사전(`@eatbid/state-words`)의 표지 한 장을 패널 자리에 그린다 — 제목·사실 줄·단추 글·도움말 단추와 만료 칩.
- * 사전이 글을 바꾸면 여기만 따라가고, 어느 표지를 고를지는 judge의 `PanelView`가 정한다.
+ * @module 책임: 상태 사전(`@eatbid/state-words`)의 표지 한 장을 패널 맨 위 판(값 판과 같은 자리·같은 꼴)에 그린다 — 사업장 제목·표지 제목·
+ * 도움말·사실 줄·단추와 만료 표지. 사전이 글을 바꾸면 여기만 따라가고, 어느 표지를 고를지는 judge의 `PanelView`가 정한다.
  */
 import type { Temporal } from '@eatbid/domain';
 import { CUSTOMER_STATES, customerStateCopy, type CustomerStateCopy, type HelpAnchor } from '@eatbid/state-words';
 
 import type { NoValueState, PanelView } from '../judge/panel-view';
-import { card, element, outIcon, type Children } from './dom';
+import { element, outIcon, type Children } from './dom';
 
 /** 도움말 단추가 부탁하는 일이다. 크롬 API는 진입점이 넘긴다. */
 export type OpenHelp = (anchor: HelpAnchor) => void;
 
 /**
- * 상태 표지 한 장이다. 제목은 무슨 일, 둘째 줄들은 사전이 정한 사실, 단추는 할 일이다(state-words §1 원칙 4). 사전이 도움말 글을 이은 표지면
- * 제목 바로 아래에 `도움말`을 둔다(시안 ⑩ "표지 옆 도움말") — 값이 안 뜬 까닭을 사장님이 혼자 풀 수 있게, 그 까닭을 말하는 제목에 붙인다.
+ * 맨 위 판의 제목 `청솔푸드 eatbid 값`이다. 값이 있든 없든 같은 자리에 같은 사업장 이름을 둬, 같은 공고를 다른 사업장으로 다시 열었을 때
+ * 바뀐 것을 제목에서 바로 알게 한다(#967 §1). 이름은 e2e가 읽는 `panel-firm`이다.
  */
-export function stateCard(
-  document: Document,
-  copy: CustomerStateCopy,
-  options: { readonly openHelp: OpenHelp; readonly buttons?: Children; readonly heading?: 'title' | 'reason'; readonly alert?: boolean },
-): HTMLElement {
-  const heading = element(document, 'p', { className: options.heading === 'reason' ? 'reason' : 't', testId: 'panel-message' }, [copy.title]);
+export function firmTitle(document: Document, firmName: string | null): HTMLElement {
+  if (firmName === null) return element(document, 'h2', { className: 'ttl2' }, ['eatbid 값']);
+  const name = element(document, 'span', { testId: 'panel-firm' }, [firmName]);
+  return element(document, 'h2', { className: 'ttl2' }, [name, ' eatbid 값']);
+}
+
+export interface StateCardOptions {
+  readonly openHelp: OpenHelp;
+  /** 판 제목의 사업장이다. null이면 사업장 없이 `eatbid 값`, 없으면(undefined) 제목을 두지 않는다. */
+  readonly firmName?: string | null;
+  readonly buttons?: Children;
+  /** 사전의 사실 줄 대신 보일 줄이다. 확인표가 이미 가진 사실(학교·하한율)을 되풀이하지 않을 때 빈 목록을 준다. */
+  readonly detail?: readonly (string | Node)[];
+  readonly alert?: boolean;
+}
+
+/**
+ * 상태 표지 한 장이다. 제목은 무슨 일, 둘째 줄들은 사전이 정한 사실, 단추는 할 일이다(state-words §1 원칙 4). 사전이 도움말 글을 이은 표지면
+ * 제목 바로 아래에 `도움말`을 둔다 — 값이 안 뜬 까닭을 사장님이 혼자 풀 수 있게, 그 까닭을 말하는 제목에 붙인다.
+ */
+export function stateCard(document: Document, copy: CustomerStateCopy, options: StateCardOptions): HTMLElement {
+  const heading = element(document, 'p', { className: 'ttl', testId: 'panel-message' }, [copy.title]);
   heading.setAttribute('role', options.alert === true ? 'alert' : 'status');
   heading.dataset.state = copy.code;
   const help = CUSTOMER_STATES[copy.code].help;
-  return card(document, [
+  const buttons = options.buttons ?? [];
+  return element(document, 'section', { className: 'panel vp' }, [
+    options.firmName === undefined ? null : firmTitle(document, options.firmName),
     heading,
     help === undefined ? null : helpLink(document, help, options.openHelp),
-    ...copy.detail.map((line) => element(document, 'p', { className: 'note', testId: 'panel-detail' }, [line])),
-    ...(options.buttons ?? []),
+    ...(options.detail ?? copy.detail).map((line) => element(document, 'p', { className: 'sub', testId: 'panel-detail' }, [line])),
+    buttons.length === 0 ? null : element(document, 'div', { className: 'acts' }, buttons),
   ]);
 }
 
-/** 패널을 떠나 사이트의 공개 도움말을 여는 글 단추다. 넣기·로그인 단추와 다투지 않게 밑줄 글로 둔다. */
+/** 패널을 떠나 사이트의 공개 도움말을 여는 글 단추다. 넣기·로그인 단추와 다투지 않게 회색 글로 둔다. */
 function helpLink(document: Document, anchor: HelpAnchor, openHelp: OpenHelp): HTMLButtonElement {
-  const link = element(document, 'button', { className: 'link help', testId: 'panel-help' }, ['도움말', outIcon(document)]);
+  // 회색 글만으로는 누를 수 있는지 모른다(총괄 지적). 밑줄과 바깥 열기 표지로 사이트로 가는 링크임을 보인다.
+  const link = element(document, 'button', { className: 'lnk help', testId: 'panel-help' }, ['도움말', outIcon(document)]);
   link.type = 'button';
   link.addEventListener('click', () => openHelp(anchor));
   return link;
@@ -79,12 +98,12 @@ export function actionLabel(code: 'eatbid.sign-in' | 'eatbid.setup' | 'eatbid.fo
 }
 
 /**
- * 만료일 7일 안이면 값과 넣기 단추 **아래**에 붙는 칩이다(`value.pass-ending`, 시안 ⑩ 결정 C). 넣기 단추와 다투지 않게 단추 아래에 두고,
+ * 만료일 7일 안이면 값과 넣기 단추 **아래**에 붙는 표지다(`value.pass-ending`). 넣기 단추와 다투지 않게 단추 아래에 두고,
  * 연장 길은 도움말 글이 맡는다 — 패널에는 고객이 읽을 연락처 원천이 아직 없다.
  */
 export function passEnding(document: Document, expiresOn: Temporal.PlainDate, today: PanelView['today'], openHelp: OpenHelp): HTMLElement {
   const copy = customerStateCopy('value.pass-ending', { expiresOn, today });
-  const chip = element(document, 'p', { className: 'chip caution', testId: 'panel-pass-ending' }, [copy.label ?? copy.title]);
+  const chip = element(document, 'p', { className: 'badge', testId: 'panel-pass-ending' }, [copy.label ?? copy.title]);
   const help = CUSTOMER_STATES['value.pass-ending'].help;
   return element(document, 'div', { className: 'ending' }, [chip, help === undefined ? null : helpLink(document, help, openHelp)]);
 }
