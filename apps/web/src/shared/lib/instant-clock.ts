@@ -20,8 +20,12 @@ function daysFromCivil(year: number, month: number, day: number): number {
   return era * 146_097 + doe - 719_468;
 }
 
-/** 날 수를 달·날로 되돌린다(`civil_from_days`). */
-function civilFromDays(days: number): { readonly month: number; readonly day: number } {
+/** 날 수를 해·달·날로 되돌린다(`civil_from_days`). */
+function civilFromDays(days: number): {
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+} {
   const z = days + 719_468;
   const era = Math.floor(z / 146_097);
   const doe = z - era * 146_097;
@@ -30,7 +34,12 @@ function civilFromDays(days: number): { readonly month: number; readonly day: nu
   );
   const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
   const mp = Math.floor((5 * doy + 2) / 153);
-  return { day: doy - Math.floor((153 * mp + 2) / 5) + 1, month: mp < 10 ? mp + 3 : mp - 9 };
+  const month = mp < 10 ? mp + 3 : mp - 9;
+  return {
+    year: yoe + era * 400 + (month <= 2 ? 1 : 0),
+    day: doy - Math.floor((153 * mp + 2) / 5) + 1,
+    month
+  };
 }
 
 /** 계약 instant의 밀리초다. 모양이 틀리면 계약 위반이라 던진다 — 0으로 메우면 점이 1970년에 놓인다. */
@@ -50,6 +59,12 @@ export function instantMilliseconds(instant: string): number {
 export function kstMonthDayOf(milliseconds: number): string {
   const { month, day } = civilFromDays(Math.floor((milliseconds + KST_OFFSET) / DAY));
   return `${month}월 ${day}일`;
+}
+
+/** 밀리초 시각의 KST 달 글 `2026-11`이다(계약의 KST 달 글과 같은 꼴). */
+export function kstMonthTextOf(milliseconds: number): string {
+  const { year, month } = civilFromDays(Math.floor((milliseconds + KST_OFFSET) / DAY));
+  return `${year}-${String(month).padStart(2, '0')}`;
 }
 
 /**

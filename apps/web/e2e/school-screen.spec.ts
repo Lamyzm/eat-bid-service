@@ -183,22 +183,24 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     await expect(toggle).toContainText('1,200건');
   });
 
-  test('크게 보기 판은 전국 낙찰을 기본으로 켜고, 품목을 고르면 요청 query와 건수 글이 바뀐다', async ({
+  test('크게 보기 판은 전국 낙찰을 기본으로 켜고, 품목을 고르면 요청 query와 건수 글이 바뀌며 그림은 밀리지 않고 닫으면 거름이 사라진다', async ({
     page
   }) => {
     await open(page, 1366);
-    await page
-      .locator('[data-slot="school-past"]')
-      .getByRole('button', { name: '크게 보기' })
-      .click();
+    const past = page.locator('[data-slot="school-past"]');
+    await past.getByRole('button', { name: '크게 보기' }).click();
     const dialog = page.getByRole('dialog', { name: /지난 공고$/ });
     await expect(dialog.locator('[data-slot="plot-haze"]')).toHaveCount(1);
     await expect(
       dialog.getByRole('group', { name: '지난 공고 범례' }).getByRole('button', { name: '전국 낙찰' })
     ).toHaveAttribute('aria-pressed', 'true');
-    await dialog.getByRole('button', { name: /^전국 낙찰 · 전국 · 모든 품목/ }).click();
-    const filter = page.getByLabel('전국 낙찰 조건');
-    await expect(filter).toContainText('낙찰 1,200건 중 300건 표시');
+    const frame = dialog.locator('[data-slot="plot-haze"]');
+    const before = await frame.boundingBox();
+    await dialog.getByRole('button', { name: /^전국 낙찰: 전체/ }).click();
+    const filter = page.locator('[data-slot="national-filter"]');
+    await expect(filter).toContainText('점은 1,200건 중 300건만 그렸어요');
+    // 1366에서 품목 아홉 칸이 판을 내리지 않고 다 보인다.
+    await expect(filter.getByRole('checkbox', { name: /품목 제한 없음/ })).toBeInViewport();
     const read = page.waitForRequest(
       (request) =>
         request.url().includes('/analysis/award-points') &&
@@ -208,12 +210,22 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     await filter.getByRole('checkbox', { name: /육류/ }).click();
     await read;
     await expect(page).toHaveURL(/bgi=/);
-    await expect(filter).toContainText('낙찰 136건 중 34건 표시');
+    await expect(filter).toContainText('점은 136건 중 34건만 그렸어요');
     await page.keyboard.press('Escape');
+    await expect(dialog.getByRole('button', { name: /^전국 낙찰: 지역 전체 · 육류/ })).toBeVisible();
     await expect(
-      dialog.getByRole('group', { name: '품목별 달 가운데 범례' })
-    ).toContainText('육류 가운데');
+      dialog.getByRole('group', { name: '품목별 낙찰 값 가운데 범례' })
+    ).toContainText('육류 낙찰 값 가운데');
     await expect(dialog.locator('[data-slot="school-past-trends"] polyline').first()).toBeVisible();
+    // 품목 범례 칸은 처음부터 자리를 잡아 두어 그림이 밀리지 않는다(§9.6).
+    expect((await frame.boundingBox())?.y).toBe(before?.y);
+    await dialog.getByRole('button', { name: '작게 보기' }).click();
+    await expect(dialog).toHaveCount(0);
+    // 거름은 판 안에서만 산다 — 닫으면 주소에서 사라지고 화면 안 그림의 전국 낙찰은 기본(끔) 그대로다.
+    await expect(page).not.toHaveURL(/bgi=|bgr=|bgp=/);
+    await expect(
+      past.getByRole('group', { name: '지난 공고 범례' }).getByRole('button', { name: '전국 낙찰' })
+    ).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('크게 보기에서 확대하면 세로 위 끝을 보이는 기간 안 학교 점에 맞춰 다시 정한다', async ({

@@ -25,6 +25,11 @@ let pushedEntry: { readonly search: string } | null = null;
 export interface ChartExpandKeep {
   readonly keys: readonly string[];
   readonly shallow: boolean;
+  /**
+   * 판 안에서만 사는 검색 값이다. 판을 닫으면 지운다 — 화면 안 그림이 판 안 선택(거름 등)을 몰래 물려받지 않게. 단추로 연 판은 뒤로 가기가
+   * 이미 지우고, 링크로 바로 연 판은 `big`과 함께 지운다.
+   */
+  readonly drop?: readonly string[];
 }
 
 /** 뒤로 가기가 끝나기를 기다린다. 사건이 오지 않아도 한도(`historyBackWait`)가 지나면 넘어간다 — 닫기가 멈춰 서지 않게. */
@@ -40,11 +45,10 @@ function afterPopState(): Promise<void> {
   });
 }
 
-export function useChartExpandHistory({ keys, shallow }: ChartExpandKeep) {
-  const [big, setBig] = useQueryState('big', bigParser);
-  // 열쇠 목록은 부르는 자리가 고정 글로 준다. 글로 묶어 렌더마다 새 parser 표를 만들지 않는다.
+/** 열쇠 목록은 부르는 자리가 고정 글로 준다. 글로 묶어 렌더마다 새 parser 표를 만들지 않는다. */
+function useStringKeys(keys: readonly string[]) {
   const signature = keys.join(' ');
-  const keyMap = useMemo(
+  return useMemo(
     () =>
       Object.fromEntries(
         signature
@@ -54,7 +58,12 @@ export function useChartExpandHistory({ keys, shallow }: ChartExpandKeep) {
       ),
     [signature]
   );
-  const [kept, setKept] = useQueryStates(keyMap);
+}
+
+export function useChartExpandHistory({ keys, shallow, drop = [] }: ChartExpandKeep) {
+  const [big, setBig] = useQueryState('big', bigParser);
+  const [kept, setKept] = useQueryStates(useStringKeys(keys));
+  const [, setDropped] = useQueryStates(useStringKeys(drop));
   return {
     open: big === '1',
     openPushed: () => {
@@ -71,7 +80,11 @@ export function useChartExpandHistory({ keys, shallow }: ChartExpandKeep) {
       const entry = pushedEntry;
       pushedEntry = null;
       if (entry === null) {
-        await setBig(null, { history: 'replace' });
+        // 같은 틱에 건 두 바꿈은 nuqs가 주소 한 번으로 묶는다.
+        await Promise.all([
+          setBig(null, { history: 'replace' }),
+          setDropped(Object.fromEntries(drop.map((key) => [key, null])), { history: 'replace' })
+        ]);
         return;
       }
       // 쌓은 칸을 그대로 두고 `big`만 지우면 그 칸이 고아로 남아 뒤로 가기가 판 안 선택을 되돌리고, 화면을 떠나려면 두 번 눌러야 한다.

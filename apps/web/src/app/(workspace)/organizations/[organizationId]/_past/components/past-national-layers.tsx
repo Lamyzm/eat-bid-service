@@ -9,7 +9,7 @@ import { useMemo } from 'react';
 import { PlotHaze } from '@/shared/ui/plot/plot-haze';
 import { PLOT_SERIES_LINES } from '@/shared/ui/plot/plot-legend-layout';
 
-import type { TrendLine } from '../utils/national-filter';
+import type { TrendLine } from '../utils/national-trend';
 import { hazePixels, trendPoints } from '../utils/national-plot';
 import { pastGeometry } from '../utils/past-plot';
 

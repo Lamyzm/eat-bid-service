@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type {
-  NationalAreasV1Response,
-  NationalAwardPointsV1Response
-} from '@eatbid/contracts/api/v1/analysis';
+import type { NationalAreasV1Response } from '@eatbid/contracts/api/v1/analysis';
 
 import {
   filterChipText,
@@ -14,8 +11,7 @@ import {
   regionGroups,
   regionLabel,
   regionToken,
-  sampleText,
-  trendLines
+  sampleSentence
 } from './national-filter';
 
 const ref = (codeValueId: string, label: string) => ({
@@ -43,7 +39,6 @@ const AREAS = {
   ]
 } as unknown as NationalAreasV1Response;
 
-const pp = (value: string) => ({ value, unit: 'percentage-points' as const });
 
 describe('전국 낙찰 거름을 계약 query로 옮김', () => {
   test('품목 제한 없음만 고르면 only, 원자와 함께면 include, 안 고르면 거르지 않는다', () => {
@@ -86,20 +81,26 @@ describe('전국 낙찰 거름 판의 글', () => {
     ]);
     expect(regionLabel({ kind: 'sido', id: '4900' }, AREAS)).toBe('경남');
     expect(regionLabel({ kind: 'area', id: '4901' }, AREAS)).toBe('김해시');
-    expect(regionLabel({ kind: 'area', id: '4901' }, null)).toBe('지역');
+    expect(regionLabel({ kind: 'area', id: '4901' }, null)).toBe('참가제한지역');
+    expect(regionLabel({ kind: 'all' }, AREAS)).toBe('지역 전체');
   });
 
-  test('단추 글은 묶음 이름·지역·품목(첫 품목 외 N)이다', () => {
-    expect(filterChipText('전국', [])).toBe('전국 낙찰 · 전국 · 모든 품목');
-    expect(filterChipText('경남', ['unrestricted'])).toBe('전국 낙찰 · 경남 · 품목 제한 없음');
-    expect(filterChipText('경남', ['unrestricted', '육류', '곡류'])).toBe(
-      '전국 낙찰 · 경남 · 육류 외 2'
+  test('단추 글은 거름이 없으면 전체, 있으면 지역·품목(첫 품목 외 N개)이다', () => {
+    expect(filterChipText({ kind: 'all' }, '지역 전체', [])).toBe('전국 낙찰: 전체');
+    expect(filterChipText({ kind: 'sido', id: '4900' }, '경남', [])).toBe(
+      '전국 낙찰: 경남 · 품목 전체'
+    );
+    expect(filterChipText({ kind: 'all' }, '지역 전체', ['unrestricted'])).toBe(
+      '전국 낙찰: 지역 전체 · 품목 제한 없음'
+    );
+    expect(filterChipText({ kind: 'sido', id: '4900' }, '경남', ['곡류', '육류'])).toBe(
+      '전국 낙찰: 경남 · 육류 외 1개'
     );
   });
 
-  test('고르게 뽑아 그렸으면 몇 건 중 몇 건을 그렸는지 말한다', () => {
-    expect(sampleText(140_000, 20_000)).toBe('140,000건 중 20,000건 표시');
-    expect(sampleText(320, 320)).toBe('320건');
+  test('고르게 뽑아 그렸으면 몇 건만 그렸는지 말하고, 아니면 건수만 둔다', () => {
+    expect(sampleSentence(140_000, 20_000)).toBe('점은 140,000건 중 20,000건만 그렸어요');
+    expect(sampleSentence(320, 320)).toBe('낙찰 320건');
   });
 
   test('품목 칸은 서버 건수를 싣고, 다른 칸을 골랐으면 0건 칸도 막지 않는다', () => {
@@ -117,58 +118,5 @@ describe('전국 낙찰 거름 판의 글', () => {
       checked: false
     });
     expect(itemRows(facets, ['육류']).find((item) => item.value === '곡류')?.resultCount).toBe(1);
-  });
-});
-
-describe('품목별 달 가운데 선', () => {
-  const response = {
-    facets: {
-      items: [
-        { item: { kind: 'atom' as const, atom: '육류' as const }, count: 40 },
-        { item: { kind: 'unrestricted' as const }, count: 12 }
-      ]
-    },
-    monthly: [
-      {
-        item: { kind: 'atom' as const, atom: '육류' as const },
-        month: '2026-03',
-        medianAboveFloorPp: pp('0.0500'),
-        count: 9
-      },
-      {
-        item: { kind: 'atom' as const, atom: '육류' as const },
-        month: '2026-02',
-        medianAboveFloorPp: pp('0.0400'),
-        count: 2
-      },
-      {
-        item: { kind: 'unrestricted' as const },
-        month: '2026-02',
-        medianAboveFloorPp: pp('0.1000'),
-        count: 6
-      }
-    ]
-  } satisfies Pick<NationalAwardPointsV1Response, 'facets' | 'monthly'>;
-
-  test('고른 품목을 판 순서로 달 순 선으로 내고, 품목을 안 고르면 선이 없다', () => {
-    const { lines, omitted } = trendLines(response, ['unrestricted', '육류']);
-    expect(lines.map((line) => line.label)).toEqual(['육류', '품목 제한 없음']);
-    expect(lines[0]?.months.map((month) => month.month)).toEqual(['2026-02', '2026-03']);
-    expect(lines[0]?.count).toBe(40);
-    expect(omitted).toBe(0);
-    expect(trendLines(response, []).lines).toEqual([]);
-    expect(trendLines({ ...response, monthly: null }, ['육류']).lines).toEqual([]);
-  });
-
-  test('넷 이상 고르면 앞 셋만 선으로 내고 남은 수를 센다', () => {
-    const { lines, omitted } = trendLines(response, [
-      '육류',
-      '가금류',
-      '농산물',
-      '수산물',
-      'unrestricted'
-    ]);
-    expect(lines.map((line) => line.label)).toEqual(['육류', '가금류', '농산물']);
-    expect(omitted).toBe(2);
   });
 });

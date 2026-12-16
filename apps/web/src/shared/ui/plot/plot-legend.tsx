@@ -115,7 +115,8 @@ export function PlotLegend({
   rows,
   label,
   axis,
-  oneLineFrom = 'lg'
+  oneLineFrom = 'lg',
+  reserve
 }: {
   readonly rows: readonly PlotLegendRow[];
   /** 범례 묶음 이름이다(`낙찰 값 분포 범례`처럼 그림마다 다르게). 한 화면에 그림이 여럿이면 낭독기가 이 이름으로 범례를 가른다. */
@@ -123,8 +124,13 @@ export function PlotLegend({
   /** 범례 칸 오른쪽 끝에 두는 세로축 이름이다(예: `낙찰 공고 수`). 축 이름에 줄을 따로 쓰지 않는다(§9.6). */
   readonly axis?: string;
   readonly oneLineFrom?: keyof typeof ONE_LINE_FROM;
+  /**
+   * 줄이 나중에 생기거나 늘어나는 범례의 칸 높이다(폭 질의 클래스, 예: `h-20 @2xl/plot-legend:h-13`). 주면 `oneLineFrom` 대신 이 높이를 쓰고
+   * 줄이 없어도 칸을 비워 둔다 — 고르기로 줄이 생길 때 그림이 밀리지 않게 가장 많은 줄 수로 처음부터 잡는다(§9.6).
+   */
+  readonly reserve?: string;
 }) {
-  if (rows.length === 0 && axis === undefined) return null;
+  if (rows.length === 0 && axis === undefined && reserve === undefined) return null;
   return (
     <div data-slot='plot-legend' className='@container/plot-legend'>
       <div
@@ -133,7 +139,7 @@ export function PlotLegend({
         className={cn(
           // 두 줄로 꺾이면 줄 사이를 4 띄운다 — 붙으면 짚은 줄의 눌림 면이 윗줄 글에 닿는다.
           'flex flex-wrap content-start items-center gap-x-3 gap-y-1 px-1',
-          ONE_LINE_FROM[oneLineFrom]
+          reserve ?? ONE_LINE_FROM[oneLineFrom]
         )}
       >
         {rows.map((row) =>

@@ -23,7 +23,7 @@ import type {
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 import { keyboardOrder, PAST_PLOT_HEIGHT, pastPlotModel } from '../utils/past-plot';
 import { PAST_LEGEND_ONE_LINE_FROM, pastPicked } from '../utils/past-legend';
-import type { TrendLine } from '../utils/national-filter';
+import { type TrendLine, trendLegendRows } from '../utils/national-trend';
 import { NationalHaze, TrendLines } from './past-national-layers';
 import { Dot, PairLines, Tip } from './past-plot-marks';
 
@@ -48,12 +48,18 @@ interface PastPlotProps {
   readonly fill?: { readonly minHeight: number };
   /** 그림 틀 뒤에 까는 전국 낙찰 옅은 점(`[개찰 밀리초, %p, …]`)이다. 끄면 null이다. 세로 위 끝을 정하지 않는다. */
   readonly haze?: Float64Array | null;
-  /** 고른 품목의 달별 가운데 선(앞 셋)과 그 범례 줄이다. 크게 보기에서만 준다. */
-  readonly trends?: {
-    readonly lines: readonly TrendLine[];
-    readonly legend: readonly PlotLegendRow[];
-  };
+  /**
+   * 고른 품목의 달별 가운데 선(앞 셋)이다. 크게 보기에서만 준다 — 주면 품목 범례 칸을 선이 없어도 가장 많은 줄 수 높이로 비워 둔다(품목을
+   * 고를 때 그림이 밀리지 않게, §9.6).
+   */
+  readonly trends?: readonly TrendLine[];
 }
+
+/**
+ * 품목 범례 칸 높이다. 줄 하나가 가장 길 때(`품목 제한 없음 낙찰 값 가운데 +0.040%p`, 약 300px) 셋이 한 줄에 드는 폭(@5xl)부터 한 줄, 둘이 드는 폭
+ * (@2xl)부터 두 줄, 그 아래(375)는 세 줄이다.
+ */
+const TREND_LEGEND_HEIGHT = 'h-20 @2xl/plot-legend:h-13 @5xl/plot-legend:h-6';
 
 function PlotLayers({
   width,
@@ -144,9 +150,9 @@ function PlotLayers({
           ↑ {formatCount(props.overCount)}
         </text>
       )}
-      {props.trends === undefined || props.trends.lines.length === 0 ? null : (
+      {props.trends === undefined || props.trends.length === 0 ? null : (
         <TrendLines
-          lines={props.trends.lines}
+          lines={props.trends}
           width={width}
           height={height}
           span={{ from: props.from, to: props.to, top: props.top }}
@@ -244,8 +250,15 @@ export function PastPlot(props: PastPlotProps) {
       )}
     >
       <PlotLegend label='지난 공고 범례' rows={legend} oneLineFrom={PAST_LEGEND_ONE_LINE_FROM} />
-      {props.trends === undefined || props.trends.legend.length === 0 ? null : (
-        <PlotLegend label='품목별 달 가운데 범례' rows={props.trends.legend} />
+      {props.trends === undefined ? null : (
+        <PlotLegend
+          label='품목별 낙찰 값 가운데 범례'
+          rows={trendLegendRows(
+            props.trends,
+            pickedRow === undefined || dragging ? null : pickedRow.at
+          )}
+          reserve={TREND_LEGEND_HEIGHT}
+        />
       )}
       <PlotFrame
         height={props.fill?.minHeight ?? PAST_PLOT_HEIGHT}

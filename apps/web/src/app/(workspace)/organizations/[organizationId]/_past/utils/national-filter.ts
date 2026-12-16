@@ -118,36 +118,48 @@ export function regionGroups(areas: NationalAreasV1Response): readonly RegionGro
     .toSorted((a, b) => a.name.localeCompare(b.name, 'ko'));
 }
 
-/** 고른 지역의 짧은 이름이다(`전국`·`경남`·`김해시`). 목록이 아직 없으면 전국이 아닌 한 `지역`이다. */
+/** 지역을 고르지 않았을 때의 이름이다. 지역 고르기 첫 줄과 단추 글이 같은 말을 쓴다. */
+export const ALL_REGIONS_LABEL = '지역 전체';
+const ALL_ITEMS_LABEL = '품목 전체';
+
+/** 고른 지역의 짧은 이름이다(`지역 전체`·`경남`·`김해시`). 목록이 아직 없으면 `참가제한지역`이다. */
 export function regionLabel(choice: RegionChoice, areas: NationalAreasV1Response | null): string {
-  if (choice.kind === 'all') return '전국';
+  if (choice.kind === 'all') return ALL_REGIONS_LABEL;
   const value = regionToken(choice);
   const groups = areas === null ? [] : regionGroups(areas);
   for (const group of groups) {
     const option = group.options.find((row) => row.value === value);
     if (option !== undefined) return choice.kind === 'sido' ? group.name : option.label;
   }
-  return '지역';
+  return '참가제한지역';
 }
 
-/** 띠 조건 단추 글(`전국 낙찰 · 경남 · 육류 외 1`)이다. 묶음 이름을 앞에 두어 학교 조건 단추와 가른다. */
-export function filterChipText(region: string, tokens: readonly NationalItemToken[]): string {
+/**
+ * 띠 조건 단추 글이다. 거름이 없으면 `전국 낙찰: 전체`, 있으면 `전국 낙찰: 경남 · 육류 외 1개`다. 묶음 이름을 앞에 두어 학교 조건 단추와
+ * 가른다. `region`은 `regionLabel`의 글이다.
+ */
+export function filterChipText(
+  region: RegionChoice,
+  regionText: string,
+  tokens: readonly NationalItemToken[]
+): string {
   const ordered = orderedItems(tokens);
   const first = ordered[0];
+  if (region.kind === 'all' && first === undefined) return '전국 낙찰: 전체';
   const items =
     first === undefined
-      ? '모든 품목'
+      ? ALL_ITEMS_LABEL
       : ordered.length === 1
         ? itemLabel(first)
-        : `${itemLabel(first)} 외 ${ordered.length - 1}`;
-  return `전국 낙찰 · ${region} · ${items}`;
+        : `${itemLabel(first)} 외 ${ordered.length - 1}개`;
+  return `전국 낙찰: ${regionText} · ${items}`;
 }
 
-/** 전국 낙찰 건수 글이다. 점이 상한을 넘어 고르게 뽑혔으면 몇 건 중 몇 건을 그렸는지 말한다. */
-export function sampleText(sampleCount: number, shown: number): string {
+/** 거름 판 아래 줄이다. 점이 상한을 넘어 고르게 뽑혔으면 몇 건만 그렸는지 말하고, 아니면 건수만 둔다. */
+export function sampleSentence(sampleCount: number, shown: number): string {
   return shown < sampleCount
-    ? `${formatCount(sampleCount)} 중 ${formatCount(shown)} 표시`
-    : formatCount(sampleCount);
+    ? `점은 ${formatCount(sampleCount)} 중 ${formatCount(shown)}만 그렸어요`
+    : `낙찰 ${formatCount(sampleCount)}`;
 }
 
 /** 품목 칸 한 줄이다(`ConditionRowView`와 같은 꼴). */
@@ -180,50 +192,4 @@ export function itemRows(
       checked
     };
   });
-}
-
-/** 한 그림에 그리는 품목 선의 수다. 회색 명도·점선 꼴로 가를 수 있는 것이 셋이라(`PLOT_SERIES_LINES`) 넷째부터는 선을 그리지 않는다. */
-export const MAX_TREND_LINES = 3;
-
-export interface TrendLine {
-  readonly token: NationalItemToken;
-  readonly label: string;
-  readonly count: number;
-  /** 달마다 `{ 달 이름, 가운데(%p 글), 건수 }`다. 달 순이다. */
-  readonly months: readonly {
-    readonly month: string;
-    readonly medianPp: string;
-    readonly count: number;
-  }[];
-}
-
-/**
- * 고른 품목의 달별 가운데 선이다. 앞 셋만 그리고 몇 개를 그리지 않았는지 함께 낸다. 품목을 고르지 않았거나 달별 값이 없으면 선이 없다.
- * 가운데는 서버가 센 값 그대로다(§9.5) — 건수가 적은 달을 빼거나 메우지 않고, 그 달의 건수만 함께 넘겨 그리는 쪽이 옅게 그린다.
- */
-export function trendLines(
-  response: Pick<NationalAwardPointsV1Response, 'monthly' | 'facets'> | null,
-  tokens: readonly NationalItemToken[]
-): { readonly lines: readonly TrendLine[]; readonly omitted: number } {
-  const ordered = orderedItems(tokens);
-  if (response === null || response.monthly === null || ordered.length === 0)
-    return { lines: [], omitted: 0 };
-  const monthly = response.monthly;
-  const counts = new Map(
-    response.facets.items.map((facet) => [itemTokenOf(facet.item), facet.count])
-  );
-  const lines = ordered.slice(0, MAX_TREND_LINES).map((token) => ({
-    token,
-    label: itemLabel(token),
-    count: counts.get(token) ?? 0,
-    months: monthly
-      .filter((row) => itemTokenOf(row.item) === token)
-      .map((row) => ({
-        month: row.month,
-        medianPp: row.medianAboveFloorPp.value,
-        count: row.count
-      }))
-      .toSorted((a, b) => a.month.localeCompare(b.month))
-  }));
-  return { lines, omitted: Math.max(0, ordered.length - MAX_TREND_LINES) };
 }

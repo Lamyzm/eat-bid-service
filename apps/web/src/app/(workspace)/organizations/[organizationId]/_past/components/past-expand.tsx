@@ -1,7 +1,7 @@
 /**
- * @module 책임: 학교 지난 공고 그림의 크게 보기 판 — 화면 안 띠와 같은 보기 분절(공고별 점·내 값과 낙찰 값, 주소 `plot`)과 회색 조건 단추, 전국 낙찰
- * 거름 단추와 옅은 점(기본 켬)·고른 품목의 달별 가운데 선, 보이는 기간에서 다시 센 범례·가운데 값·세로 위 끝, 개찰 시각 가로 확대(끌기·휠·키·
- * 띠 단추) — 을 잇는다. 무거운 도구는 화면 안 그림에 두지 않고 여기만 둔다(#998).
+ * @module 책임: 학교 지난 공고 그림의 크게 보기 판 — 화면 안 띠와 같은 보기 분절(공고별 점·내 값과 낙찰 값, 주소 `plot`)과 회색 조건 단추, 판 안에서만
+ * 사는 전국 낙찰 거름 단추와 옅은 점(기본 켬)·고른 품목의 달별 가운데 선, 보이는 기간에서 다시 센 범례 건수·세로 위 끝, 개찰 시각 가로 확대
+ * (끌기·휠·키·띠 단추) — 을 잇는다. 무거운 도구는 화면 안 그림에 두지 않고 여기만 둔다(#998).
  */
 'use client';
 
@@ -9,17 +9,15 @@ import type { AwardPointPeriod } from '@eatbid/contracts/api/v1/analysis';
 import { useQueryState } from 'nuqs';
 import type { ComponentProps, ReactNode } from 'react';
 
-import { formatCount } from '@/shared/lib/number-format';
 import { ChartExpand, EXPAND_PLOT_MIN_PX } from '@/shared/ui/plot/chart-expand';
-import { PLOT_SERIES_LINES, type PlotLegendRow } from '@/shared/ui/plot/plot-legend-layout';
+import type { PlotLegendRow } from '@/shared/ui/plot/plot-legend-layout';
 import { useZoomDomain, type XDomain, ZoomLayer } from '@/shared/ui/plot/zoom-layer';
 
 import { plotNumber } from '@/app/(workspace)/organizations/[organizationId]/_utils/decimal';
 import { PAST_EXPAND_KEEP } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-search';
 import type { PastRow } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 import { useNationalLayer } from '../hooks/use-national-layer';
-import { medianGap } from '../utils/filter-past';
-import { trendLines } from '../utils/national-filter';
+import { trendLines, trendSummary } from '../utils/national-trend';
 import { schoolTopPp } from '../utils/past-plot';
 import {
   NationalFilterBody,
@@ -42,24 +40,6 @@ function rangeOf(inside: readonly PastRow[]): string {
   const last = sorted.at(-1);
   if (first === undefined || last === undefined) return '공고 없음';
   return first === last ? `${first.dateText} 개찰` : `${first.dateText} ~ ${last.dateText} 개찰`;
-}
-
-/** 품목 선의 범례 줄이다. 선을 다 그리지 못했으면 마지막 줄이 몇 품목까지 그렸는지 말한다. */
-function trendLegend(trends: ReturnType<typeof trendLines>): readonly PlotLegendRow[] {
-  const rows: PlotLegendRow[] = trends.lines.map((line, index) => ({
-    id: `trend-${line.token}`,
-    swatch: (PLOT_SERIES_LINES[index] ?? PLOT_SERIES_LINES[0]).swatch,
-    name: `${line.label} 가운데`,
-    value: formatCount(line.count)
-  }));
-  if (trends.omitted > 0)
-    rows.push({
-      id: 'trend-omitted',
-      swatch: 'none',
-      name: `선은 앞 ${rows.length}개 품목만`,
-      value: ''
-    });
-  return rows;
 }
 
 export function PastExpand({
@@ -86,7 +66,7 @@ export function PastExpand({
   readonly folded: ReactNode;
   readonly moreLabel: string;
   readonly plot: PlotProps;
-  /** 주어진 공고와 가운데 값으로 범례 줄을 다시 센다. 확대하면 보이는 기간 안 공고만 넘긴다. */
+  /** 주어진 공고로 범례 건수를 다시 센다(가운데 값은 그대로 받는다). 확대하면 보이는 기간 안 공고만 넘긴다. */
   readonly legendOf: (
     rows: readonly PastRow[],
     medianPp: string | null
@@ -100,23 +80,27 @@ export function PastExpand({
   const [big] = useQueryState('big');
   const national = useNationalLayer(period, true, big === '1');
   const ready = national.state.kind === 'ready' ? national.state.data : null;
-  // 확대하면 범례 건수·가운데 값·세로 위 끝을 보이는 기간 안 학교 점에서 다시 정한다 — 전체 기간 값을 그대로 쓰면 범위 밖 공고가 축을 끌어
-  // 점이 아래로 몰린다(총괄 12-16). 확대하지 않았으면 화면 안 그림과 같은 값이다.
-  const median = zoom.zoomed ? medianGap(inside) : plot.medianPp;
+  // 확대하면 범례 건수와 세로 위 끝만 보이는 기간 안 학교 점에서 다시 정한다 — 전체 기간 위 끝을 그대로 쓰면 범위 밖 공고가 축을 끌어 점이
+  // 아래로 몰린다(총괄 12-16). 가운데 값은 화면에서 다시 세지 않고 전체 기간 값을 둔다(§9.5 — UI가 percentile을 만들지 않는다).
   const top = zoom.zoomed ? schoolTopPp(inside, plot.business?.businessId ?? null) : plot.top;
   const trends = trendLines(ready, national.filter.items);
-  // 거름 단추는 전국 점을 켜고 받은 뒤에만 선다 — 칸 옆 건수가 없는 판을 열면 칸이 모두 막혀 보인다.
+  // 거름 단추는 전국 점을 켜면 선다(읽는 중·실패도). 끈 동안은 거를 점이 없어 세우지 않는다.
   const model: NationalFilterModel | null =
-    ready === null
+    national.state.kind === 'off'
       ? null
       : {
           data: ready,
+          failed: national.state.kind === 'failed',
           areas: national.areas,
           items: national.filter.items,
           region: national.filter.region,
           setItems: national.filter.setItems,
           setRegion: national.filter.setRegion
         };
+  // 확대 중 전국 낙찰 건수는 보이는 기간이 아니라 고른 기간 전체라 학교 건수(보이는 기간)와 섞인다. 확대 중에는 모르는 값으로 둔다.
+  const nationalLegend =
+    zoom.zoomed && national.legend.value !== '' ? { ...national.legend, value: '–' } : national.legend;
+  const summary = trendSummary(trends);
   return (
     <ChartExpand
       title={`${schoolName}의 지난 공고`}
@@ -149,14 +133,17 @@ export function PastExpand({
           from={start}
           to={end}
           top={top}
-          medianPp={plot.medianPp === null ? null : median}
           // 범례 건수와 위 끝 밖 건수는 보이는 기간 안에서만 센다 — 확대한 판에 범위 밖 공고까지 세면 그림과 맞지 않는다.
-          legend={[...(zoom.zoomed ? legendOf(inside, median) : plot.legend), national.legend]}
+          legend={[
+            ...(zoom.zoomed ? legendOf(inside, plot.medianPp) : plot.legend),
+            nationalLegend
+          ]}
           overCount={inside.filter((row) => plotNumber(row.gapPp ?? '0') > top).length}
           fill={{ minHeight: EXPAND_PLOT_MIN_PX }}
           haze={ready === null || !national.filter.on ? null : ready.points}
-          trends={{ lines: trends.lines, legend: trendLegend(trends) }}
+          trends={trends}
         />
+        {summary === '' ? null : <p className='sr-only'>{summary}</p>}
       </ZoomLayer>
     </ChartExpand>
   );

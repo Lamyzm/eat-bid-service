@@ -23,11 +23,12 @@ export type PlotSwatch =
 
 /**
  * 한 그림에 겹쳐 그리는 회색 계열 선 셋의 꼴이다. 차트 판에 파랑은 내 점뿐이고 초록은 쓰지 않으므로(§9.3) 색이 아니라 회색 명도와 점선
- * 모양으로 가른다. 넷째부터는 셋과 가를 꼴이 남지 않아 셋에서 멈춘다. 그림 선과 범례 표지가 같은 표를 읽는다.
+ * 모양으로 가른다. 넷째부터는 셋과 가를 꼴이 남지 않아 셋에서 멈춘다. 그림 선과 범례 표지가 같은 표를 읽는다. 그림의 요약 선(`dash`, 글자 1
+ * 검정 `4 4` 점선)이 늘 가장 진하도록 셋은 글자 2·3 회색이고, 둘째는 그 점선과 헷갈리지 않게 긴 줄·점(`9 3 2 3`)이다.
  */
 export const PLOT_SERIES_LINES = [
   { swatch: 'series-1', className: 'stroke-ink-2', fillClassName: 'fill-ink-2', width: 1.5, dash: undefined },
-  { swatch: 'series-2', className: 'stroke-ink-2', fillClassName: 'fill-ink-2', width: 1.5, dash: '6 3' },
+  { swatch: 'series-2', className: 'stroke-ink-2', fillClassName: 'fill-ink-2', width: 1.5, dash: '9 3 2 3' },
   { swatch: 'series-3', className: 'stroke-ink-3', fillClassName: 'fill-ink-3', width: 2, dash: '1 3' }
 ] as const satisfies readonly {
   readonly swatch: PlotSwatch;

@@ -7,7 +7,7 @@ import type { NationalAwardPointWire } from '@eatbid/contracts/api/v1/analysis';
 import { instantMilliseconds, kstMonthMiddleMilliseconds } from '@/shared/lib/instant-clock';
 
 import { plotNumber } from '@/app/(workspace)/organizations/[organizationId]/_utils/decimal';
-import type { TrendLine } from './national-filter';
+import type { TrendLine } from './national-trend';
 import type { PastGeometry } from './past-plot';
 
 /** 계약 점을 `[개찰 밀리초, 하한선 위 %p, …]`로 편다. 2만 점을 그릴 때마다 글을 다시 읽지 않게 한 번만 옮긴다. */

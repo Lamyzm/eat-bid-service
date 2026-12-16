@@ -35,8 +35,14 @@ export function useNationalLayer(period: AwardPointPeriod, big: boolean, active 
     id: 'national',
     swatch: 'haze',
     name: '전국 낙찰',
-    // 범례 값은 지금 거름의 전체 건수다. 고르게 뽑아 그렸는지는 거름 판 아래 줄이 말한다. 끄면 읽지 않아 값을 비운다.
-    value: state.kind === 'ready' ? formatCount(state.data.sampleCount) : '',
+    // 범례 값은 지금 거름의 전체 건수다. 고르게 뽑아 그렸는지는 거름 판 아래 줄이 말한다. 끄거나 처음 읽는 중이면 값을 비우고, 못 읽었으면
+    // 모르는 값(`–`)이다 — 실패 문장은 거름 판 아래 줄이 말한다.
+    value:
+      state.kind === 'ready'
+        ? formatCount(state.data.sampleCount)
+        : state.kind === 'failed'
+          ? '–'
+          : '',
     toggle: { pressed: filter.on, onPressedChange: filter.setOn }
   };
   return { filter, areas, state, legend };
