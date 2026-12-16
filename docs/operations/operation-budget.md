@@ -102,7 +102,7 @@ write 1 rps 아래, operator 0에 가깝다.
 
 | operation | 등급 | 추정 읽는 행 | issue | 고칠 방향 |
 |---|---|---|---|---|
-| listMyAuctionLedgerArrivals | list | 204만 | #1010 | 30초 폴링. 활성 build가 같으면 DB를 읽지 않기, 사업장·build 색인 |
+| listMyAuctionLedgerArrivals | list | 204만 → 3 | #1010(고침) | 보낸 build 존재 확인 EXISTS가 회차 요약 순차 훑기였다. PK 순서 스칼라 부분질의로 한 칸만 읽는다 |
 | findAnalysisConditionOptions | detail | 130만 | #1011 | 품목 건수를 build 키로 서버 안 재사용 또는 build 때 mart |
 | countMyFilterCombinations | list | 69만 | #1013 | 지역 코드 CTE를 열린 공고로 먼저 좁히기 |
 | getNationalAreas | list | 43만 | #1012 | 라벨 상관 부분질의를 조인으로, 지역 mart build 키 재사용 |
