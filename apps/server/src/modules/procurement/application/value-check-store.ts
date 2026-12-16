@@ -43,8 +43,11 @@ export interface ValueCheckStore {
     readonly businessNumber: string;
     readonly supplierPartyId: bigint;
     readonly reason: string;
-    /** 재생할 끝난 달 수(12·24·36)다(#1041). */
-    readonly periodMonths: ValueCheckPeriodMonths;
+    /**
+     * 재생할 끝난 달 수(12·24·36)다(#1041). 없으면 같은 업체의 마지막 줄 기간을 잇고, 그런 줄도 없으면 1년이다 — '다시 계산하기'(빼고 다시
+     * 넣기)가 운영자가 골라 둔 긴 기간을 1년으로 줄이지 않게 한다.
+     */
+    readonly periodMonths: ValueCheckPeriodMonths | null;
     readonly actorPrincipalId: bigint;
     readonly at: Temporal.Instant;
   }): Promise<bigint>;

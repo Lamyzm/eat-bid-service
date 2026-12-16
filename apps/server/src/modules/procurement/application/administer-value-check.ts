@@ -125,8 +125,8 @@ export class AdministerValueCheck {
         businessNumber: input.businessNumber,
         supplierPartyId: supplier.supplierPartyId,
         reason,
-        // 옛 web은 기간을 보내지 않는다. 그때는 지난 1년이다.
-        periodMonths: input.periodMonths ?? 12,
+        // 기간을 보내지 않으면(옛 web, 다시 계산하기) 저장소가 그 업체의 마지막 기간을 잇는다.
+        periodMonths: input.periodMonths ?? null,
         actorPrincipalId: input.actorPrincipalId,
         at,
       });

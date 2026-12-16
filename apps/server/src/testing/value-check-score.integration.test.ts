@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Temporal } from "@eatbid/domain";
 import { drizzle } from "drizzle-orm/postgres-js";
 
 import { connectTestSql, disposableDatabase, type TestSql } from "../../fixtures/disposable-database.fixture";
@@ -121,6 +122,21 @@ describe("확인 대상 성적 reader(PostgreSQL)", () => {
         await owner`update app.value_check_target set period_months = 36 where value_check_target_id = ${targetId}::bigint`;
         const after = await unit.run((transaction) => store.listActive(transaction, 10));
         expect(after.map((entry) => entry.inActiveScore)).toEqual([false]);
+        // 다시 계산하기(빼고 기간 없이 다시 넣기)는 골라 둔 3년을 잇는다. 1년으로 줄지 않는다.
+        const at = Temporal.Instant.from("2026-12-17T00:00:00Z");
+        const again = await unit.run(async (transaction) => {
+          await store.remove(transaction, { valueCheckTargetId: targetId, actorPrincipalId: BigInt(String(principal?.id)), at });
+          return await store.add(transaction, {
+            businessNumber: "1234567890",
+            supplierPartyId,
+            reason: "다시 계산",
+            periodMonths: null,
+            actorPrincipalId: BigInt(String(principal?.id)),
+            at,
+          });
+        });
+        const [kept] = await owner`select period_months from app.value_check_target where value_check_target_id = ${again}::bigint`;
+        expect(Number(kept?.period_months)).toBe(36);
       } finally {
         await dataplane.end({ timeout: 1 }).catch(() => undefined);
       }
