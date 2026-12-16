@@ -1,6 +1,6 @@
 /**
  * @module 책임: 지난 공고 판 — 답 숫자(낙찰 값 가운데 · 하한선보다), 그림 띠(보기 분절 단추·조건 단추, 좁으면 조건은 `⋯` 판), 그림 위 범례(낙찰 값·고른
- * 사업장의 내 값 켜고 끄기), 위 끝 밖 건수, 점 그림 — 을 조건 하나로 묶어 그린다. 조건에 맞는 공고가 없으면 조건을 푸는 단추 한 덩이다.
+ * 사업장의 내 값 켜고 끄기), 위 끝 밖 건수, 점 그림, 띠 끝 크게 보기 — 을 조건 하나로 묶어 그린다. 조건에 맞는 공고가 없으면 조건을 푸는 단추 한 덩이다.
  */
 'use client';
 
@@ -11,6 +11,7 @@ import { formatCount, formatPercentPointDelta } from '@/shared/lib/number-format
 import { AnswerNumber } from '@/shared/ui/answer-number';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
+import { ClearChartExpand } from '@/shared/ui/plot/chart-expand';
 import { PlotBand } from '@/shared/ui/plot/plot-band';
 import type { PlotLegendRow } from '@/shared/ui/plot/plot-legend-layout';
 import { PlotSegmented } from '@/shared/ui/plot/plot-segmented';
@@ -27,6 +28,7 @@ import { awardedRows, filterPast, medianGap, conditionsText } from '../utils/fil
 import { enteredRows, pastLegendEntries } from '../utils/past-legend';
 import { pastTopPp } from '../utils/past-plot';
 import { PastConditionsBody, PastConditionsChip } from './past-conditions';
+import { PastExpand } from './past-expand';
 import { PastPlot } from './past-plot';
 
 export function PastPanel({
@@ -87,23 +89,34 @@ export function PastPanel({
   );
   const conditionsChip = <PastConditionsChip view={view} />;
   const conditionsBody = <PastConditionsBody view={view} />;
-  const plotElement = (
-    <PastPlot
-      rows={awarded}
-      from={conditions.period === '6m' ? view.axis.from6m : view.axis.from12m}
-      to={view.axis.to}
-      ticks={view.axis.ticks}
-      top={top}
-      // 차이 보기는 낙찰 값 가운데 선을 그리지 않는다 — 차이 보기의 답은 공고마다의 차이다(부품판 #998).
-      medianPp={gapView ? null : median}
-      showAwards={showAwards}
-      business={(showOwn || gapView) && picked !== null ? picked : null}
-      view={gapView ? 'gap' : 'dots'}
-      label={`${schoolName} 지난 낙찰 값을 하한선과 견준 점 그림`}
-      overCount={over}
-      legend={legend}
+  const moreLabel = `조건: ${conditionsText(view, conditions)}`;
+  const from = conditions.period === '6m' ? view.axis.from6m : view.axis.from12m;
+  const viewSegment = tabbed ? (
+    <PlotSegmented
+      label='그림 보기'
+      value={gapView ? 'gap' : 'dots'}
+      options={[
+        { value: 'dots', label: '공고별 점' },
+        { value: 'gap', label: '내 값과 낙찰 값' }
+      ]}
+      onValueChange={(next) => void setPlot(next)}
     />
-  );
+  ) : null;
+  // 화면 안 그림과 크게 보기 판이 같은 점·범례를 그린다. 판은 기간만 확대 범위로 바꾼다.
+  const plotProps = {
+    rows: awarded,
+    ticks: view.axis.ticks,
+    top,
+    // 차이 보기는 낙찰 값 가운데 선을 그리지 않는다 — 차이 보기의 답은 공고마다의 차이다(부품판 #998).
+    medianPp: gapView ? null : median,
+    showAwards,
+    business: (showOwn || gapView) && picked !== null ? picked : null,
+    view: gapView ? ('gap' as const) : ('dots' as const),
+    label: `${schoolName} 지난 낙찰 값을 하한선과 견준 점 그림`,
+    overCount: over,
+    legend
+  };
+  const plotElement = <PastPlot {...plotProps} from={from} to={view.axis.to} />;
   return (
     <section
       aria-labelledby='school-past-title'
@@ -118,11 +131,9 @@ export function PastPanel({
       </div>
       {awarded.length === 0 ? (
         <div className='grid gap-3'>
-          <PlotBand
-            more={conditionsChip}
-            folded={conditionsBody}
-            moreLabel={`조건: ${conditionsText(view, conditions)}`}
-          />
+          {/* 판 안에서 조건을 바꿔 그림이 빠지면 판도 빠진다. 주소의 크게 보기 열림을 지워 다음에 저절로 열리지 않게 한다. */}
+          <ClearChartExpand />
+          <PlotBand more={conditionsChip} folded={conditionsBody} moreLabel={moreLabel} />
           {/* 조건을 바꾼 때만 푸는 단추를 둔다 — 기본 조건에서 누르면 아무것도 바뀌지 않는다. */}
           <EmptyState
             title='조건에 맞는 낙찰 공고가 없어요'
@@ -152,23 +163,26 @@ export function PastPanel({
               }
             />
           </div>
-          {/* 띠: 왼쪽부터 보기 → 조건(§9.6). 조건 단추는 회색이다 — 차트 판에 파랑은 내 점뿐이다. 좁은 띠에서는 조건이 `⋯` 판으로 접힌다. */}
+          {/* 띠: 왼쪽부터 보기 → 조건 ‖ 끝에 크게 보기(§9.6). 조건 단추는 회색이다 — 차트 판에 파랑은 내 점뿐이다. 좁은 띠에서는 조건이
+              `⋯` 판으로 접힌다. 크게 보기 판의 띠도 같은 갈래를 쓴다. */}
           <PlotBand
             more={conditionsChip}
             folded={conditionsBody}
-            moreLabel={`조건: ${conditionsText(view, conditions)}`}
-          >
-            {tabbed ? (
-              <PlotSegmented
-                label='그림 보기'
-                value={gapView ? 'gap' : 'dots'}
-                options={[
-                  { value: 'dots', label: '공고별 점' },
-                  { value: 'gap', label: '내 값과 낙찰 값' }
-                ]}
-                onValueChange={(next) => void setPlot(next)}
+            moreLabel={moreLabel}
+            end={
+              <PastExpand
+                schoolName={schoolName}
+                from={from}
+                to={view.axis.to}
+                band={viewSegment}
+                more={conditionsChip}
+                folded={conditionsBody}
+                moreLabel={moreLabel}
+                plot={plotProps}
               />
-            ) : null}
+            }
+          >
+            {viewSegment}
           </PlotBand>
           {over === 0 ? null : (
             <p className='sr-only'>{`하한선보다 ${top.toFixed(1)}%p 넘게 낙찰된 공고 ${formatCount(over)}은 그림 위 끝 밖이라 그리지 않았어요.`}</p>

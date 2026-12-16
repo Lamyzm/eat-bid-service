@@ -6,6 +6,7 @@ import { customerStateCopy } from '@eatbid/state-words';
 import { AreaFigure } from '@/entities/area-figure/components/area-figure';
 import { AnswerNumber } from '@/shared/ui/answer-number';
 import { Card } from '@/shared/ui/card';
+import { ClearChartExpand } from '@/shared/ui/plot/chart-expand';
 import { StatStrip } from '@/shared/ui/stat-strip';
 
 import type { AreaPaneView } from '../utils/present-area-pane';
@@ -46,14 +47,23 @@ export function AreaAnswerPanel({ pane }: { readonly pane: AreaPaneView }) {
 function Distribution({ pane }: { readonly pane: AreaPaneView }) {
   switch (pane.distribution.kind) {
     case 'chart':
-      return <AreaDistributionSlot view={pane.distribution.view} />;
+      return <AreaDistributionSlot title={pane.title} view={pane.distribution.view} />;
+    // 그림이 빠진 자리에서는 주소의 크게 보기 열림을 지운다 — 판 안에서 기간을 바꿔 그림이 빠져도 다음에 저절로 열리지 않는다.
     case 'too-few':
-      return <p className='text-table text-ink-3'>{pane.distribution.reason}</p>;
+      return (
+        <>
+          <ClearChartExpand />
+          <p className='text-table text-ink-3'>{pane.distribution.reason}</p>
+        </>
+      );
     case 'unread':
       return (
-        <p className='text-table text-ink-3'>
-          {customerStateCopy('cell.read-failed', { subject: '그림' }).title}
-        </p>
+        <>
+          <ClearChartExpand />
+          <p className='text-table text-ink-3'>
+            {customerStateCopy('cell.read-failed', { subject: '그림' }).title}
+          </p>
+        </>
       );
   }
 }

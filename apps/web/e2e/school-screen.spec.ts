@@ -127,6 +127,20 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     await expect(past.locator('svg text').filter({ hasText: /%p$/ }).first()).toBeVisible();
   });
 
+  test('지난 공고 크게 보기는 같은 띠·범례로 판을 채우고 작게 보기로 닫힌다', async ({ page }) => {
+    await open(page, 1366);
+    const past = page.locator('[data-slot="school-past"]');
+    await past.getByRole('button', { name: '크게 보기' }).click();
+    await expect(page).toHaveURL(/big=1/);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('heading', { name: /지난 공고$/ })).toBeVisible();
+    await expect(dialog.getByRole('radio', { name: '내 값과 낙찰 값' })).toBeVisible();
+    await expect(dialog.getByRole('group', { name: '지난 공고 범례' })).toBeVisible();
+    await dialog.getByRole('button', { name: '작게 보기' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).not.toHaveURL(/big=1/);
+  });
+
   test('지난 공고 점 그림은 방향키로 점을 옮겨 공고마다 낙찰 값을 읽어 준다', async ({ page }) => {
     await open(page, 1366);
     const plot = page.getByRole('group', {

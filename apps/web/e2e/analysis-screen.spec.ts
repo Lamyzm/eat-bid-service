@@ -120,6 +120,80 @@ test.describe('고름과 이동', () => {
     await expect(page.locator('[data-slot="tooltip-content"]')).toContainText('하한선');
   });
 
+  test('크게 보기는 주소에 열림을 싣고, 끌어 확대한 뒤 Esc 한 번은 확대를 풀고 두 번째는 판을 닫아 단추로 초점을 돌린다', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/analysis');
+    const open = page.getByRole('button', { name: '크게 보기' });
+    await open.click();
+    await expect(page).toHaveURL(/big=1/);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('heading', { name: /낙찰 값$/ })).toBeVisible();
+    // 판 안에도 화면과 같은 범례가 서고, 확대 전에는 전체 보기를 누를 수 없다.
+    await expect(dialog.getByRole('group', { name: '낙찰 값 분포 범례' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: '전체 보기' })).toBeDisabled();
+    const layer = dialog.locator('[data-slot="zoom-layer"]');
+    await expect(layer.locator('svg').first()).toBeVisible();
+    const box = await layer.boundingBox();
+    if (box === null) throw new Error('그림 칸 없음');
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect(dialog.getByRole('status')).toContainText('확대 중');
+    await expect(dialog.getByRole('button', { name: '전체 보기' })).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(dialog.getByRole('status')).not.toContainText('확대 중');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(page).not.toHaveURL(/big=1/);
+    await expect(open).toBeFocused();
+  });
+
+  test('크게 보기 안에서 바꾼 보기는 작게 보기로 닫아도 화면 안 그림에 남는다', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/analysis');
+    await page.getByRole('button', { name: '크게 보기' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('radio', { name: '누적 곡선' }).click();
+    await expect(page).toHaveURL(/chart=curve/);
+    await dialog.getByRole('button', { name: '작게 보기' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/chart=curve/);
+    await expect(page).not.toHaveURL(/big=1/);
+    await expect(page.getByRole('group', { name: /누적 곡선 그래프예요/ })).toBeVisible();
+  });
+
+  test('크게 보기의 기간 단추를 바꾸면 주소 기간이 바뀌고 판 안 범례의 낙찰 건수가 다시 세어진다', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/analysis');
+    await page.getByRole('button', { name: '크게 보기' }).click();
+    const dialog = page.getByRole('dialog');
+    const award = dialog.getByRole('group', { name: '낙찰 값 분포 범례' }).getByText(/건$/).first();
+    const before = await award.textContent();
+    await dialog.getByRole('radio', { name: '지난 6달' }).click();
+    await expect(page).toHaveURL(/period=6m/);
+    await expect(dialog).toBeVisible();
+    await expect(award).not.toHaveText(before ?? '');
+  });
+
+  test('크게 보기는 뒤로 가기로 닫히고 주소로 바로 열린다', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/analysis');
+    await page.getByRole('button', { name: '크게 보기' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.goto('/analysis?big=1&chart=curve');
+    await expect(
+      page.getByRole('dialog').getByRole('group', { name: /누적 곡선 그래프예요/ })
+    ).toBeVisible();
+  });
+
   test('지도는 탭 정지 하나이고 화살표로 시도를 옮겨 Enter로 고르면 시군구 표가 바뀐다', async ({
     page
   }) => {

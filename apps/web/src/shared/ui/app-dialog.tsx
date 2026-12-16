@@ -1,5 +1,5 @@
 /**
- * @module 책임: 화면의 모든 대화창이 쓰는 공용 틀 하나 — 확인·입력·긴 내용 세 꼴과, 폭 400 아래에서 같은 머리·본문·바닥을 아래 시트로
+ * @module 책임: 화면의 모든 대화창이 쓰는 공용 틀 하나 — 확인·입력·긴 내용·크게 보기 네 꼴과, 폭 400 아래에서 같은 머리·본문·바닥을 아래 시트로
  * 바꿔 그리는 판정을 소유한다(설계 01 §1.4, #916). 높이 한도와 본문만 스크롤하는 규칙도 여기 하나에 둔다(#900).
  */
 'use client';
@@ -25,8 +25,17 @@ import {
   DrawerTitle
 } from '@/shared/ui/drawer';
 
-/** 대화창 세 꼴이다. 새 꼴이 필요하면 설계 01 §1.4 표를 먼저 고친다. */
-export type AppDialogVariant = 'confirm' | 'form' | 'long';
+/**
+ * 대화창 네 꼴이다. 새 꼴이 필요하면 설계 01 §1.4 표를 먼저 고친다. `expand`는 화면 안 그림을 크게 보는 판으로, 화면을 꽉 채우고 폭과
+ * 상관없이 가운데 판이다(아래 시트로 바꾸면 그림이 반만 보인다, #998).
+ */
+export type AppDialogVariant = 'confirm' | 'form' | 'long' | 'expand';
+
+/** 닫는 까닭과 막기다. 가운데 판·시트 두 부품이 같은 꼴로 준다. */
+export interface AppDialogChangeDetails {
+  readonly reason: string;
+  readonly cancel: () => void;
+}
 
 /** 가운데 판이냐 아래 시트냐다. 폭으로만 고르고 내용은 같다. */
 type AppDialogMode = 'center' | 'sheet';
@@ -62,7 +71,8 @@ function useAppDialog(): AppDialogContextValue {
 interface AppDialogProps {
   readonly variant: AppDialogVariant;
   readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
+  /** 닫는 까닭(`escape-key` 등)과 막기(`cancel()`)는 두 번째 값이 준다 — 크게 보기는 확대 중 Esc를 확대 풀기에 먼저 쓴다. */
+  readonly onOpenChange: (open: boolean, details?: AppDialogChangeDetails) => void;
   /**
    * 여는 단추다. primitive의 Trigger를 쓰지 않는다 — 꼴(Dialog·Drawer)을 여는 순간 고르므로 Trigger를 그 안에 두면 누르는 순간 단추가
    * 다른 부품으로 다시 그려져 초점을 잃는다. 단추 모양은 부르는 자리가 정하고, 열기·펼침 상태는 틀이 얹는다. 닫으면 초점은 이 단추로
@@ -76,7 +86,11 @@ interface AppDialogProps {
 const CENTER_WIDTH: Record<AppDialogVariant, string> = {
   confirm: 'max-w-100',
   form: 'max-w-105',
-  long: 'max-w-130'
+  long: 'max-w-130',
+  // 화면 가장자리 16px만 남기고 꽉 채운다. 높이도 채워 그림이 남은 자리를 다 쓴다. 휴대폰 폭(sm 아래)은 가장자리 없이 화면 전체다 —
+  // 16px씩 남기면 그림 범례가 두 줄 안에 들지 않는다.
+  expand:
+    'h-[calc(100dvh-(--spacing(8)))] max-h-none w-[calc(100%-(--spacing(8)))] max-w-none max-sm:h-dvh max-sm:w-full max-sm:rounded-none'
 };
 
 export function AppDialog({ variant, open, onOpenChange, trigger, children }: AppDialogProps) {
@@ -86,14 +100,15 @@ export function AppDialog({ variant, open, onOpenChange, trigger, children }: Ap
   // 고르므로 다른 꼴이 한 번 그려졌다 바뀌지 않는다.
   if (open !== shownOpen) {
     setShownOpen(open);
-    if (open) setMode(pickMode());
+    if (open) setMode(variant === 'expand' ? 'center' : pickMode());
   }
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const context = React.useMemo(() => ({ mode, variant }), [mode, variant]);
   // 확인 창은 바깥을 눌러도 닫히지 않는다. 되돌릴 수 없는 일 앞에서 잘못 누른 바깥이 결정을 대신하지 않게 한다. Esc는 닫는다.
   const confirm = variant === 'confirm';
   const role = confirm ? 'alertdialog' : 'dialog';
-  const changeOpen = (next: boolean) => onOpenChange(next);
+  const changeOpen = (next: boolean, details: AppDialogChangeDetails) =>
+    onOpenChange(next, details);
   const finalFocus = trigger === undefined ? undefined : triggerRef;
   const triggerElement = useRender({
     enabled: trigger !== undefined,

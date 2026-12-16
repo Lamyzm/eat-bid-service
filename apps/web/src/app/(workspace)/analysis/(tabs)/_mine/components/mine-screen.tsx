@@ -7,6 +7,7 @@ import { customerStateCopy } from '@eatbid/state-words';
 import { ANALYSIS_PERIOD_LABEL } from '@/shared/lib/analysis-search';
 import { NoBusinessNotice } from '@/entities/business/components/business-notices';
 import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
+import { ClearChartExpand } from '@/shared/ui/plot/chart-expand';
 
 import { AnalysisHead } from '@/app/(workspace)/analysis/(tabs)/_components/analysis-head';
 import { PeriodFilter } from '@/app/(workspace)/analysis/(tabs)/_components/period-filter';
@@ -46,6 +47,8 @@ export function MineScreen({ view }: { readonly view: MineView }) {
           />
           {'kind' in view.pane ? (
             <div className='mine-a'>
+              {/* 판 안에서 기간을 바꿔 지역 숫자를 못 읽으면 그림과 판이 함께 빠진다. 주소의 크게 보기 열림도 지운다. */}
+              <ClearChartExpand />
               <ReadFailure subject='이 지역 숫자' />
             </div>
           ) : (

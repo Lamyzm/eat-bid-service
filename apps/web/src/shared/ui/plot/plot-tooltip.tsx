@@ -1,12 +1,14 @@
 /**
  * @module 책임: 그림 위 가상 점(DOM 요소가 없는 자리)에 부품판 팁 하나를 붙이고, 팁이 짚은 점을 가리지 않고 그림 틀 안에 머물게 자리를 비킨다.
- * 어느 점인지는 `use-plot-hover`가, 팁 글은 부르는 그림이 정한다.
+ * 크게 보기에서 옆으로 끄는 동안은 닫는다. 어느 점인지는 `use-plot-hover`가, 팁 글은 부르는 그림이 정한다.
  */
 'use client';
 
 import type { ReactNode } from 'react';
 
 import { Tooltip, TooltipContent } from '@/shared/ui/tooltip';
+
+import { useZoomDragging } from './zoom-layer';
 
 interface PlotTooltipProps {
   /** 그림 틀(`PlotFrame`의 `onFrame`이 준 요소)이다. 점 좌표는 이 틀 왼쪽 위에서 잰 값이다. */
@@ -21,8 +23,10 @@ interface PlotTooltipProps {
 const TIP_GAP_PX = 14;
 
 export function PlotTooltip({ frame, point, children }: PlotTooltipProps) {
+  // 끄는 동안 옛 점의 팁이 떠 있으면 고른 칸의 범위 글을 가린다.
+  const dragging = useZoomDragging();
   return (
-    <Tooltip open={point !== null}>
+    <Tooltip open={point !== null && children !== null && !dragging}>
       <TooltipContent
         variant='kit'
         side='top'
@@ -40,7 +44,8 @@ export function PlotTooltip({ frame, point, children }: PlotTooltipProps) {
             return DOMRect.fromRect({ x, y, width: 0, height: 0 });
           }
         }}
-        className='pointer-events-none'
+        // 팁 폭은 그림 틀이 내주는 폭을 넘지 않는다 — 좁은 틀(375)에서 긴 줄이 틀 왼쪽 밖으로 나가지 않고 줄을 바꾼다.
+        className='pointer-events-none max-w-(--available-width)'
       >
         {children}
       </TooltipContent>
