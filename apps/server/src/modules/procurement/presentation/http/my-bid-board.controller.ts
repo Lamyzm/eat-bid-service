@@ -78,6 +78,7 @@ export class MyBidBoardController {
         includeLearnedPick: query.include?.includes("learned-pick") ?? false,
         includeAmountAccess: query.include?.includes("amount-access") ?? false,
         includeBusinessValues: query.include?.includes("business-values") ?? false,
+        includeValueModels: query.include?.includes("value-models") ?? false,
         firm: query.firm === undefined ? null : BigInt(query.firm),
         areaBasis: query.areaBasis ?? "preference",
       })));

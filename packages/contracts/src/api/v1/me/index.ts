@@ -14,6 +14,7 @@ export * from "./auctions/outcome.response";
 export * from "./auctions/operations";
 export * from "./bid-board.operations";
 export * from "./bid-board.response";
+export * from "./value-models.response";
 export * from "./bid-board-conditions.query";
 export * from "./bid-board-facets.operations";
 export * from "./bid-board-facets.response";

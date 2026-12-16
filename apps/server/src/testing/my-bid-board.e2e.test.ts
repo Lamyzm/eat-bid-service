@@ -133,6 +133,19 @@ describe("오늘 투찰 HTTP 경계", () => {
     });
   });
 
+  test("include=value-models는 받는 값이고, 사업장 값 칸과 같은 업체 결정을 써서 그 결정을 못 읽으면 같은 응답을 낸다", async () => {
+    await withServer({ grants: notOperator }, async (server) => {
+      // 이 시험은 DB 없이 돈다. 업체 결정은 등록 목록을 읽지 못하면 던지므로(값을 받던 업체가 조용히 값을 잃지 않게) 둘 다 같은 503이다.
+      const models = await request(server).get(`${path}?items=육류&include=value-models`);
+      const values = await request(server).get(`${path}?items=육류&include=business-values`);
+      expect(models.status).not.toBe(400);
+      expect(models.status).toBe(values.status);
+      const plain = await request(server).get(`${path}?items=육류`);
+      expect(plain.status).toBe(200);
+      expect(plain.body.rows[0]).not.toHaveProperty("valueModels");
+    });
+  });
+
   test("관심 지역을 확인하지 않았으면 행 없이 unconfirmed다", async () => {
     await withServer({ grants: granted, preference: { areas: [], confirmedAt: null } }, async (server) => {
       const response = await request(server).get(path);

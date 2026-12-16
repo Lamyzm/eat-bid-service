@@ -116,3 +116,14 @@ export function binTip(bin: DistributionBin, total: number): { title: string; de
     detail: `공고 ${formatCount(bin.count)} (전체의 ${formatSharePercent(share)})`
   };
 }
+
+/** 확대한 가로 범위의 눈금 넷 안팎이다. 범위 폭에 맞는 1·2·5 단계를 고르고 그 배수만 둔다(글자값은 계약처럼 십진 글). */
+export function zoomAxis(from: number, to: number): DistributionAxis {
+  const span = to - from;
+  const step = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5].find((candidate) => span / candidate <= 4) ?? 1;
+  const ticks: string[] = [];
+  for (let tick = Math.ceil(from / step - 1e-9) * step; tick <= to + 1e-9; tick += step) {
+    ticks.push(String(Number(tick.toFixed(2))));
+  }
+  return { minPp: String(from), maxPp: String(to), ticksPp: ticks };
+}
