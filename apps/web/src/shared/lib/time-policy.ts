@@ -1,5 +1,5 @@
 /**
- * @module 책임: Web의 시간 값(쿼리 신선도·재시도 대기·요청 예산·토스트 머무는 시간·RSC 캐시 무효화 유예)을 한 곳에서 소유한다. 다른 파일에
+ * @module 책임: Web의 시간 값(쿼리 신선도·재시도 대기·요청 예산·토스트 머무는 시간·뒤로 가기 기다림·RSC 캐시 무효화 유예)을 한 곳에서 소유한다. 다른 파일에
  * 시간 숫자를 적는 것은 `time-literal` 검사가 막는다(#570). 층 순서(DB < API < 바깥)는 서버 값이 바뀌는 #571 뒤에 시험으로 고정한다.
  */
 import type { ElapsedMilliseconds } from '@eatbid/domain';
@@ -87,6 +87,14 @@ export const requestBudget = Object.freeze({
  */
 export const toastTimeout = Object.freeze({
   failure: elapsedSeconds(4)
+});
+
+/**
+ * 크게 보기 판을 닫으며 쌓은 주소 칸을 뒤로 가기로 지운 뒤 그 끝(popstate)을 기다리는 한도. 사건이 오지 않아도 닫기가 멈춰 서지 않게
+ * 넘어간다. 뒤로 가기는 같은 화면 안이라 한 박자 안에 끝나므로 1초면 넉넉하다.
+ */
+export const historyBackWait = Object.freeze({
+  popState: elapsedSeconds(1)
 });
 
 /**

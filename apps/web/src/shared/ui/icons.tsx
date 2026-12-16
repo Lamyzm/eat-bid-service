@@ -57,8 +57,11 @@ import {
   IconLock,
   IconLogin,
   IconLogout,
+  IconMaximize,
   IconMessage,
+  IconMinimize,
   IconMinus,
+  IconZoomReset,
   IconMoon,
   IconMusic,
   IconPalette,
@@ -187,6 +190,9 @@ export const Icons = {
   plusCircle: IconCirclePlus,
   xCircle: IconCircleX,
   minus: IconMinus,
+  maximize: IconMaximize,
+  minimize: IconMinimize,
+  zoomReset: IconZoomReset,
 
   // Theme
   sun: IconSun,

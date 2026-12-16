@@ -1,6 +1,6 @@
 /**
- * @module 책임: 그림 칸의 폭(과 넓은 판에서 커지는 높이)을 재서 같은 크기의 SVG 틀을 주고, 층(점·축·글)은 받은 크기로 그리게 한다.
- * 높이는 처음부터(커지는 칸도 CSS가 첫 칠부터) 정해 흔들림이 없다.
+ * @module 책임: 그림 칸의 폭(과 넓은 판에서 커지는 높이·크게 보기 판에서 남은 자리를 채우는 높이)을 재서 같은 크기의 SVG 틀을 주고, 층(점·축·글)은
+ * 받은 크기로 그리게 한다. 높이는 처음부터(커지는 칸도 CSS가 첫 칠부터) 정해 흔들림이 없다.
  */
 'use client';
 
@@ -29,11 +29,19 @@ export function growingPlotStyle(minHeight: number): CSSProperties {
   };
 }
 
+/**
+ * 크게 보기 판에서 남은 세로 자리를 다 채우는 그림 칸의 꼴이다. 부모는 세로 flex이고 높이가 정해져 있어야 한다. `minHeight`보다 낮아지지
+ * 않는다 — 낮은 창에서도 축과 점이 읽힌다.
+ */
+export const FILL_PLOT_CLASS = 'min-h-0 flex-1';
+
 interface PlotFrameProps {
   /** 그림 높이(px)다. 폭이 재지기 전에도 이 높이를 차지해 아래 칸이 밀리지 않는다(CLS 0). */
   readonly height: number;
   /** 넓은 판에서 `height`를 최소로 두고 2:1로 커진다(`growingPlotStyle`). 층은 잰 높이를 받는다. */
   readonly grow?: boolean;
+  /** 크게 보기 판에서 남은 세로 자리를 채운다(`FILL_PLOT_CLASS`). `height`는 최소 높이다. 층은 잰 높이를 받는다. */
+  readonly fill?: boolean;
   /** 그림이 말하는 것 한 문장이다. 숫자는 그림 아래 숨은 요약이나 옆 표가 따로 갖는다(팁은 키보드로 닿지 않는다). */
   readonly label: string;
   readonly children: (width: number, height: number) => ReactNode;
@@ -45,6 +53,7 @@ interface PlotFrameProps {
 export function PlotFrame({
   height: minHeight,
   grow = false,
+  fill = false,
   label,
   children,
   svgProps,
@@ -53,7 +62,7 @@ export function PlotFrame({
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   const [grown, setGrown] = useState<number | null>(null);
-  const height = grow ? Math.max(minHeight, grown ?? minHeight) : minHeight;
+  const height = grow || fill ? Math.max(minHeight, grown ?? minHeight) : minHeight;
   // ref 콜백을 고정한다. 그릴 때마다 새 함수면 React가 null과 요소를 번갈아 넣어 관찰기를 다시 단다.
   const attach = useCallback(
     (node: HTMLDivElement | null) => {
@@ -76,8 +85,10 @@ export function PlotFrame({
   return (
     <div
       ref={attach}
-      className='relative w-full'
-      style={grow ? growingPlotStyle(minHeight) : { height: minHeight }}
+      className={fill ? `relative w-full ${FILL_PLOT_CLASS}` : 'relative w-full'}
+      style={
+        fill ? { minHeight } : grow ? growingPlotStyle(minHeight) : { height: minHeight }
+      }
     >
       <svg
         role='img'
