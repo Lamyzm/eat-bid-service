@@ -44,7 +44,7 @@ jobs:
         with:
           bun-version: '1.2.22'
       - name: uv와 Python 설치
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.12.6'
           python-version: '3.12'
@@ -134,7 +134,7 @@ jobs:
         with:
           bun-version: '1.2.22'
       - name: uv와 Python 설치
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.12.6'
           python-version: '3.12'
@@ -267,7 +267,7 @@ jobs:
         with:
           version: '10.34.9'
       - name: uv와 Python 설치
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.12.6'
           python-version: '3.12'
