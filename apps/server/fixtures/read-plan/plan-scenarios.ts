@@ -60,6 +60,7 @@ import { DrizzleFloorLineReader } from "../../src/modules/procurement/infrastruc
 import { DrizzleItemCellReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-item-cell-reader";
 import { DrizzleLearnedPickReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-learned-pick-reader";
 import { DrizzleMarketRoundReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-market-round-reader";
+import { DrizzleSegmentMarketReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-segment-market-reader";
 import { DrizzleMorningHabitReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-morning-habit-reader";
 import { DrizzleMyFloorBidReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-my-floor-bid-reader";
 import { DrizzleOpenAuctionFilterCountsReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-open-auction-filter-counts-reader";
@@ -349,6 +350,17 @@ export const planScenarios: readonly PlanScenario[] = [
         floorRate: floorRateOf(samples),
         ...windowBefore(samples, 90),
       })),
+  },
+  {
+    reader: procurement("drizzle-segment-market-reader.ts"),
+    name: "값 모델 V6 — 업체 공고·전국 참여 수·대상 특징",
+    run: ({ unitOfWork, samples }) => unitOfWork.run(async (snapshot) => {
+      const reader = new DrizzleSegmentMarketReader();
+      const window = { floorRate: floorRateOf(samples), ...windowBefore(samples, 90) };
+      await reader.findFirmRounds(snapshot, { ...window, supplierPartyId: samples.supplierPartyId });
+      await reader.findParticipation(snapshot, window);
+      await reader.findTargets(snapshot, [samples.auctionAttemptId]);
+    }),
   },
   {
     reader: procurement("drizzle-morning-habit-reader.ts"),
