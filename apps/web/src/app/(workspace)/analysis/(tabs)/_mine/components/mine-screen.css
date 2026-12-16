@@ -138,3 +138,12 @@
   }
 }
 
+/* 아주 넓은 B(창 4080부터, 칸 900 넘음)에서는 숫자 열 몫을 다시 늘린다 — 이름 열이 판에 비해 너무 넓어지면 짧은 이름 줄이 빈다. */
+@container mine-b (width >= 1700px) {
+  .mine-record .w-entered,
+  .mine-record .w-won,
+  .mine-record .w-above,
+  .mine-record .w-under {
+    width: 19%;
+  }
+}
