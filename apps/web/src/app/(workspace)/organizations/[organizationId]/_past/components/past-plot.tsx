@@ -14,7 +14,14 @@ import type {
   MonthTick,
   PastRow
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
-import { keyboardOrder, PAST_PLOT_HEIGHT, pastPlotModel, type PastDot } from '../utils/past-plot';
+import {
+  keyboardOrder,
+  ownMinusAward,
+  PAST_PLOT_HEIGHT,
+  pastPlotModel,
+  type PastDot,
+  type PastPair
+} from '../utils/past-plot';
 
 interface PastPlotProps {
   readonly rows: readonly PastRow[];
@@ -27,10 +34,45 @@ interface PastPlotProps {
   /** 넣은 자리를 그릴 사업장이다. 범례에서 껐으면 null이다. */
   readonly business: { readonly businessId: string; readonly name: string } | null;
   readonly label: string;
+  /** 그림 보기다. `gap`이면 고른 사업장이 넣은 공고만 내 점과 낙찰 점을 선으로 잇는다. */
+  readonly view: 'dots' | 'gap';
+}
+
+/** 차이 글끼리 이만큼(px) 안이면 뒤 글을 빼고 팁에 맡긴다 — 한 달에 두 건이면 글이 겹친다. */
+const DIFF_LABEL_GAP = 52;
+
+function PairLines({ pairs }: { readonly pairs: readonly PastPair[] }) {
+  let lastLabelX = Number.NEGATIVE_INFINITY;
+  return pairs.map((pair) => {
+    const showLabel = pair.x - lastLabelX >= DIFF_LABEL_GAP;
+    if (showLabel) lastLabelX = pair.x;
+    return (
+      <g key={pair.id} aria-hidden='true'>
+        <line
+          x1={pair.x}
+          x2={pair.x}
+          y1={pair.awardY}
+          y2={pair.ownY}
+          className='stroke-ink-3'
+          strokeWidth={1.5}
+        />
+        {showLabel ? (
+          <text
+            x={pair.x + 7}
+            y={(pair.awardY + pair.ownY) / 2 + 4}
+            className='fill-ink-2 text-label font-semibold tabular-nums'
+          >
+            {pair.diffText}
+          </text>
+        ) : null}
+      </g>
+    );
+  });
 }
 
 function Tip({ dot, businessName }: { readonly dot: PastDot; readonly businessName: string }) {
   const { row } = dot;
+  const diff = ownMinusAward(row, dot.own);
   // 첫 줄은 사장님이 eaT에서 보는 기초금액 대비 % 값이다. 하한선과의 차(%p)는 세로축이 말하므로 아랫줄로 둔다.
   if (dot.kind === 'own')
     return (
@@ -40,6 +82,7 @@ function Tip({ dot, businessName }: { readonly dot: PastDot; readonly businessNa
         </span>
         <span>{row.dateText} 개찰</span>
         <span>{dot.below ? '하한미달' : '하한선 위'}</span>
+        {diff === null ? null : <span>낙찰 값과 차이 {diff}</span>}
       </div>
     );
   return (
@@ -94,7 +137,8 @@ function PlotLayers({
     businessId: props.business?.businessId ?? null,
     showAwards: props.showAwards,
     medianPp: props.medianPp,
-    top: props.top
+    top: props.top,
+    view: props.view
   });
   const focus = useDotFocus(model.dots, keyboardOrder(model.dots));
   const active = focus.active;
@@ -145,6 +189,7 @@ function PlotLayers({
       <text x={model.plotRight + 8} y={model.floorY + 4} className='fill-danger text-label'>
         하한선
       </text>
+      <PairLines pairs={model.pairs} />
       {model.medianY === null ? null : (
         <line
           x1={0}

@@ -114,6 +114,15 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     await expect(page.locator('[data-slot="school-table"] thead')).toContainText('신성유통');
   });
 
+  test('내 값과 낙찰 값 탭은 주소에 보기를 싣고 넣은 공고마다 차이를 %p로 적는다', async ({ page }) => {
+    await open(page, 1366);
+    const past = page.locator('[data-slot="school-past"]');
+    await past.getByRole('tab', { name: '내 값과 낙찰 값' }).click();
+    await expect(page).toHaveURL(/plot=gap/);
+    await expect(past.getByText('내 값과 낙찰 값 차이')).toBeVisible();
+    await expect(past.locator('svg text').filter({ hasText: /%p$/ }).first()).toBeVisible();
+  });
+
   test('지난 공고 점 그림은 방향키로 점을 옮겨 공고마다 낙찰 값을 읽어 준다', async ({ page }) => {
     await open(page, 1366);
     const plot = page.getByRole('group', {

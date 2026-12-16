@@ -5,7 +5,12 @@
  */
 import { linearScale } from '@/shared/ui/plot/scale';
 
-import { plotNumber } from '@/app/(workspace)/organizations/[organizationId]/_utils/decimal';
+import { formatPercentPointDelta } from '@/shared/lib/number-format';
+
+import {
+  differenceOf,
+  plotNumber
+} from '@/app/(workspace)/organizations/[organizationId]/_utils/decimal';
 import type {
   MonthTick,
   OwnBid,
@@ -48,7 +53,24 @@ export interface PastPlotModel {
   readonly floorY: number;
   readonly bandBottom: number;
   readonly medianY: number | null;
+  /** 차이 그림(`gap`)에서 공고마다 내 점과 낙찰 점을 잇는 가는 선이다. 공고별 점 그림에서는 비었다. */
+  readonly pairs: readonly PastPair[];
   readonly plotRight: number;
+}
+
+export interface PastPair {
+  readonly id: string;
+  readonly x: number;
+  readonly awardY: number;
+  readonly ownY: number;
+  /** 내 값 − 낙찰 값(%p) 글 `−0.012%p`다. 같은 축(하한선 위 %p)의 두 값 차라 기초금액 대비 %의 차와 같다. */
+  readonly diffText: string;
+}
+
+/** 내 값 − 낙찰 값(%p) 글이다. 둘 중 하나를 모르면 null이다. */
+export function ownMinusAward(row: PastRow, own: OwnBid | null): string | null {
+  if (own === null || own.gapPp === null || row.gapPp === null) return null;
+  return formatPercentPointDelta(differenceOf(own.gapPp, row.gapPp));
 }
 
 /** KST 하루를 가르는 값이다. 표기 날짜(`11-04`)에는 해가 없어 12달을 넘는 기간에서 다른 해의 같은 날이 묶이므로 쓰지 않는다. */
@@ -87,7 +109,10 @@ export function pastPlotModel(input: {
   readonly showAwards: boolean;
   readonly medianPp: string | null;
   readonly top: number;
+  /** `gap`이면 고른 사업장이 넣은 공고만 두고 내 점과 낙찰 점을 선으로 잇는다(낙찰 점 끄기는 따르지 않는다). */
+  readonly view?: 'dots' | 'gap';
 }): PastPlotModel {
+  const gapView = input.view === 'gap';
   const height = PAST_PLOT_HEIGHT;
   const plotRight = Math.max(1, input.width - PAD.right);
   const x = linearScale([input.from, input.to], [6, plotRight - 6]);
@@ -99,6 +124,7 @@ export function pastPlotModel(input: {
   for (const row of input.rows) {
     if (row.at < input.from || row.gapPp === null) continue;
     const own = input.businessId === null ? undefined : row.own[input.businessId];
+    if (gapView && (own?.gapPp === null || own?.gapPp === undefined)) continue;
     if (own?.gapPp !== null && own?.gapPp !== undefined) {
       const gap = plotNumber(own.gapPp);
       if (gap <= input.top)
@@ -113,7 +139,7 @@ export function pastPlotModel(input: {
         });
     }
     const gap = plotNumber(row.gapPp);
-    if (!input.showAwards || gap > input.top) continue;
+    if ((!input.showAwards && !gapView) || gap > input.top) continue;
     dots.push({
       id: row.auctionId,
       x: x.toPixel(row.at),
@@ -128,8 +154,32 @@ export function pastPlotModel(input: {
   const shown = input.monthTicks.filter((tick) => tick.at >= input.from);
   const spacing = shown.length > 1 ? plotRight / shown.length : plotRight;
   const step = spacing < 56 ? 2 : 1;
+  const spread = spreadSameDay(dots);
+  const pairs: PastPair[] = [];
+  if (gapView) {
+    for (const award of spread) {
+      if (award.kind !== 'award') continue;
+      const mine = spread.find((dot) => dot.id === `own-${award.row.auctionId}`);
+      const diffText = ownMinusAward(award.row, award.own);
+      if (mine === undefined || diffText === null) continue;
+      // 내 값이 낙찰 값과 같고 이 공고 낙찰이 내 사업장이면 차이 0 대신 `낙찰`이라 쓴다 — 선이 없어 0만 적으면 무엇인지 모른다.
+      const won =
+        award.row.winnerMine &&
+        differenceOf(award.own?.gapPp ?? '0', award.row.gapPp ?? '0').replace(/[-0.]/g, '') === '';
+      pairs.push({
+        id: award.row.auctionId,
+        x: award.x,
+        awardY: award.y,
+        ownY: mine.y,
+        diffText: won ? '낙찰' : diffText
+      });
+    }
+  }
+  // 글 겹침을 가르는 쪽(그림 잎)이 가로 순서로 훑으므로 가로 순으로 둔다. 행은 최근 공고부터 온다.
+  pairs.sort((left, right) => left.x - right.x);
   return {
-    dots: spreadSameDay(dots),
+    dots: spread,
+    pairs,
     ticks: shown
       .filter((_, index) => index % step === (shown.length - 1) % step)
       .map((tick) => ({ x: x.toPixel(tick.at), label: tick.label })),
