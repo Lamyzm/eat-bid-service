@@ -102,9 +102,10 @@
   }
 }
 
-/* B 안 두 칸(내 성적 | 열린 공고)은 B 판 폭이 정한다 — 각자 420 넘게 서야 나란히 둔다(시안 1366과 같음). 그래서 창 1366부터 2080
-   전까지(레일 | A, 그 아래 B)와 B가 다시 860을 넘는 창(2560쯤)부터 나란히 서고, 그 사이(B가 좁은 셋째 칸)는 위아래다. */
-@container mine-b (width >= 820px) {
+/* B 안 두 칸(내 성적 | 열린 공고)은 B 판 폭이 정한다 — 내 성적 표가 숫자 넷(약 18rem)에 사업장 이름 열 글자를 함께 싣는 폭(칸마다
+   470 남짓)이 돼야 나란히 둔다. 그보다 좁으면 이름이 네다섯 글자에서 잘려(총괄 확인 2560 사업장 10곳) 위아래로 쌓는다.
+   그래서 창 1600쯤부터 2080 전까지(레일 | A, 그 아래 B)와 B가 다시 넓어지는 창(2900쯤)부터 나란히 선다. */
+@container mine-b (width >= 960px) {
   .mine-b-inner {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -114,18 +115,28 @@
     width: 100%;
     table-layout: fixed;
   }
-  /* 칸이 넓어지면 숫자 열도 같이 늘어 이름과 첫 숫자 사이가 판 폭의 1/4을 넘지 않는다(사업장 1곳, 1920). */
+  /* 숫자 열은 머리 글 폭이다. Chrome은 표 칸 폭의 max()·calc()에 든 %를 auto로 읽어(칸이 모두 같은 폭이 됐다) 고정 값과 %를
+     폭 단계로 나눠 둔다. */
   .mine-record .w-entered,
   .mine-record .w-under {
-    width: max(5rem, 16%);
+    width: 5rem;
   }
   .mine-record .w-won {
-    width: max(3.5rem, 16%);
+    width: 3.5rem;
   }
   .mine-record .w-above {
-    width: max(4.25rem, 16%);
+    width: 4.25rem;
   }
   .mine-record-name {
     max-width: none;
+  }
+}
+/* 칸이 넓어지면 숫자 열도 같이 늘어 이름과 첫 숫자 사이가 판 폭의 1/4을 넘지 않는다(사업장 1곳, 1920). */
+@container mine-b (width >= 1300px) {
+  .mine-record .w-entered,
+  .mine-record .w-won,
+  .mine-record .w-above,
+  .mine-record .w-under {
+    width: 14%;
   }
 }
