@@ -62,6 +62,7 @@ const ROUTES = [
   '/review',
   '/floor',
   '/auctions/9105',
+  '/organizations/42',
   '/admin',
   '/terms'
 ] as const;

@@ -3,13 +3,12 @@
  */
 import { Skeleton } from '@/shared/ui/skeleton';
 
-import { AuctionFrame, AuctionTitle, WORK_BACK } from './auction-frame';
+import { AuctionFrame, AuctionTitle } from './auction-frame';
 
 export function AuctionScreenSkeleton() {
   return (
     <div role='status' aria-label='공고 정보를 불러오는 중' className='contents'>
       <AuctionFrame
-        back={WORK_BACK}
         heading={
           <div className='grid gap-2'>
             <AuctionTitle>
