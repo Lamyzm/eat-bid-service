@@ -34,9 +34,16 @@ function percentOf(document: Document, percent: string | null): HTMLElement {
 
 /**
  * 확인표 아래 접힌 모델 목록 판이다. 패널은 사실이 바뀔 때마다 통째로 다시 그리므로 펼침 상태는 조립하는 쪽이 들고 있다가 넘기고(`open`),
- * 사장님이 여닫으면 알린다(`onToggle`) — 읽는 도중에 목록이 접히면 사장님은 무엇이 바뀌었는지 모른다.
+ * 사장님이 여닫으면 알린다(`onToggle`) — 읽는 도중에 목록이 접히면 사장님은 무엇이 바뀌었는지 모른다. 여는 줄의 초점이 들고 나는 것도
+ * 알린다(`onFocus`). 다시 그린 뒤 초점을 돌려줄지는 조립하는 쪽이 정한다.
  */
-export function modelsCard(document: Document, models: PanelModels, open: boolean, onToggle: (open: boolean) => void): HTMLElement {
+export function modelsCard(
+  document: Document,
+  models: PanelModels,
+  open: boolean,
+  onToggle: (open: boolean) => void,
+  onFocus: (focused: boolean) => void,
+): HTMLElement {
   const lines = models.lines.map((line) =>
     element(document, 'li', { testId: 'panel-model-line' }, [
       element(document, 'p', { className: 'hd' }, [
@@ -55,5 +62,7 @@ export function modelsCard(document: Document, models: PanelModels, open: boolea
   ]);
   details.open = open;
   details.addEventListener('toggle', () => onToggle(details.open));
+  summary.addEventListener('focus', () => onFocus(true));
+  summary.addEventListener('blur', () => onFocus(false));
   return element(document, 'section', { className: 'panel mp' }, [details]);
 }

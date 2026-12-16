@@ -171,6 +171,12 @@ test('값 아래 이번 달 선정과 이유를 보이고, 확인표 아래 접�
   await expect(panel.getByTestId('panel-model-line').first()).toBeVisible();
   await expect(panel.getByTestId('panel-models-summary')).toBeFocused();
   await expect(panel.getByTestId('panel-model-line').nth(1)).toContainText('이 기간엔 계산할 기록이 없어요');
+
+  // 사장님이 다른 곳으로 초점을 옮겼으면 다시 그려도 여는 줄로 끌어오지 않는다.
+  await panel.getByTestId('panel-copy').focus();
+  await setFakeEat(eat, CHEONGSOL);
+  await expect(panel.getByTestId('panel-selection')).toHaveText('이번 달 선정 K21·2등 차이가 작아 지난달 선정 유지');
+  await expect(panel.getByTestId('panel-models-summary')).not.toBeFocused();
   await panel.close();
   await eat.close();
 });
