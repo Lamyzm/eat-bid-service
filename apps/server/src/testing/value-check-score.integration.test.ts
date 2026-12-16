@@ -93,6 +93,11 @@ describe("확인 대상 성적 reader(PostgreSQL)", () => {
         });
         expect(String(october?.actual.replayAmount.amount)).toBe("19000000.00");
         expect(await reader.readActive(targetId + 1n)).toBeNull();
+        // 값 받는 업체의 이번 달 선정은 업체 번호로 같은 줄을 읽는다(ADR 0124).
+        const byFirm = await reader.readActiveForFirm(supplierPartyId);
+        expect(byFirm?.buildId).toBe(BigInt(live));
+        expect(byFirm?.rows.length).toBe(3);
+        expect(await reader.readActiveForFirm(supplierPartyId - 2n)).toBeNull();
       } finally {
         await dataplane.end({ timeout: 1 }).catch(() => undefined);
       }
