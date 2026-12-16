@@ -17,6 +17,7 @@ import { NO_BID_DISPLAY_LEDGER, type BidDisplayLedger } from "./bid-display-ledg
 import type { MarketRoundQuery, MarketRoundReader } from "./market-round-reader";
 import { AuctionAmountWithheld } from "./failures";
 import { amountAccessGate, noSeatGate, type AmountAccessGate } from "../../../../fixtures/amount-access.fixture";
+import { marketRoundsOf } from "../../../../fixtures/per-firm-readers";
 
 const auction: AuctionRecord = {
   auctionId: auctionId(5_800_123n),
@@ -55,7 +56,7 @@ const rounds: MarketRound[] = [0, 1, 2].flatMap(() => MARKET_PICK_FIXTURE.rounds
 
 function useCase(options: {
   readonly businesses: readonly RegisteredBusinessRecord[];
-  readonly market?: MarketRoundReader;
+  readonly market?: Pick<MarketRoundReader, "findRounds">;
   readonly floor?: string;
   readonly asked?: MarketRoundQuery[];
   readonly habit?: MorningHabitReader;
@@ -67,7 +68,7 @@ function useCase(options: {
     find: async () => ({ kind: "not-found" }),
     list: async () => options.businesses,
   };
-  const market: MarketRoundReader = options.market ?? {
+  const market: Pick<MarketRoundReader, "findRounds"> = options.market ?? {
     findRounds: async (_snapshot, query) => { options.asked?.push(query); return rounds; },
   };
   const record: AuctionRecord = options.floor === undefined ? auction : {
@@ -77,7 +78,7 @@ function useCase(options: {
   const habitReader: MorningHabitReader = options.habit ?? { findMarketRounds: async () => [], findFirmBids: async () => [] };
   return new FindAuctionBidPosition(
     { findById: async () => record },
-    new DecideMarketPick(snapshot, reader, market, clock),
+    new DecideMarketPick(snapshot, reader, marketRoundsOf(market), clock),
     new DecideMorningHabitPick(snapshot, reader, habitReader, clock),
     clock,
     options.ledger ?? NO_BID_DISPLAY_LEDGER,
@@ -125,13 +126,13 @@ describe("내 시장 맞춤 금액 use case", () => {
   });
 
   test("창 안 공고가 최소 공고 수보다 적으면 금액 대신 공고 수와 이유를 낸다", async () => {
-    const few: MarketRoundReader = { findRounds: async () => rounds.slice(0, 69) };
+    const few: Pick<MarketRoundReader, "findRounds"> = { findRounds: async () => rounds.slice(0, 69) };
     const result = await run(useCase({ businesses: [business(101n), business(102n)], market: few }));
     expect(result.marketPick.result).toEqual({ state: "not-applicable", reasons: ["market-rounds-below-minimum"], marketRounds: 69 });
   });
 
   test("시장 조회가 실패해도 전국 규칙은 그대로 내고 맞춤 금액만 계산하지 못했다고 한다", async () => {
-    const broken: MarketRoundReader = { findRounds: async () => { throw new Error("private connection failure"); } };
+    const broken: Pick<MarketRoundReader, "findRounds"> = { findRounds: async () => { throw new Error("private connection failure"); } };
     const result = await run(useCase({ businesses: [business(101n), business(102n)], market: broken }));
     expect(result.marketPick.result).toEqual({ state: "not-applicable", reasons: ["market-data-unavailable"], marketRounds: null });
     expect(result.result.state).toBe("applicable");

@@ -27,6 +27,7 @@ import type { OpenAuctionQuery, OpenAuctionReader, OpenAuctionRecord } from "../
 import type { FirmMarketWindow, OperatorFirmMarketRecord, OperatorFirmReader } from "../src/modules/procurement/application/operator-firm-reader";
 import { amountAccessGate, type AmountAccessGate } from "./amount-access.fixture";
 import { accountLearnedFirm } from "./learned-firm.fixture";
+import { marketRoundsOf, learnedReaderOf } from "./per-firm-readers";
 
 export const principal = {
   principalId: 4n,
@@ -79,7 +80,7 @@ export function board(options: {
   readonly pages?: readonly (readonly OpenAuctionRecord[])[];
   /** 이 cursor로 읽으면 목록이 바뀌어 cursor가 사라졌다고 답한다. */
   readonly goneCursor?: bigint;
-  readonly market?: MarketRoundReader;
+  readonly market?: Pick<MarketRoundReader, "findRounds">;
   readonly habit?: MorningHabitReader;
   readonly ledger?: BidDisplayLedger;
   readonly asked?: OpenAuctionQuery[];
@@ -140,7 +141,7 @@ export function board(options: {
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
   const market = options.market ?? { findRounds: async () => rounds };
-  const decide = new DecideMarketPick(snapshot, businesses, market, clock);
+  const decide = new DecideMarketPick(snapshot, businesses, marketRoundsOf(market), clock);
   const habitReader: MorningHabitReader = options.habit ?? { findMarketRounds: async () => [], findFirmBids: async () => [] };
   const habit = new DecideMorningHabitPick(snapshot, businesses, habitReader, clock);
   const firms: OperatorFirmReader = {
@@ -160,7 +161,7 @@ export function board(options: {
       return options.learnedValues ?? { valueBuild: null, byAuction: new Map() };
     },
   };
-  const learned = new DecideLearnedPick(snapshot, accounts, learnedReader, decide);
+  const learned = new DecideLearnedPick(snapshot, accounts, learnedReaderOf(learnedReader), decide);
   const businessAreas: BusinessAreaReader = {
     read: async (_workspaceId, window) => {
       options.businessAreaWindows?.push(window);

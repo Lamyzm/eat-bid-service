@@ -34,7 +34,7 @@ import type { OperatorCustomerReader } from "../modules/account/application/oper
 import type { OperatorTaskReader } from "../modules/account/application/operator-task-reader";
 import type { PassTaskReader } from "../modules/entitlement/application/pass-task-reader";
 import type { OperatorRecentFirmStore } from "../modules/procurement/application/operator-recent-firm-store";
-import type { LearnedPickReader } from "../modules/procurement/application/learned-pick-reader";
+import type { LearnedPickFirmsReader } from "../modules/procurement/application/learned-pick-reader";
 import type { LearnedPickDesignationStore } from "../modules/procurement/application/learned-pick-designation-store";
 import { createAuthInstance, type AuthInstance } from "../platform/auth/auth-instance";
 import { createAuthTransportMount } from "../platform/auth/auth-transport";
@@ -99,7 +99,7 @@ export interface CreateAppOptions {
   readonly operatorTaskReader?: OperatorTaskReader;
   readonly passTaskReader?: PassTaskReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
-  readonly learnedPickReader?: LearnedPickReader;
+  readonly learnedPickReader?: LearnedPickFirmsReader;
   readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
   /**
    * 실제 provider 대신 주체만 주입하는 자리다. 테스트가 Google 네트워크를 부르지 않게 하되, production

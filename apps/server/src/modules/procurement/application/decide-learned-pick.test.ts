@@ -12,6 +12,7 @@ import { DecideMarketPick } from "./decide-market-pick";
 import type { LearnedPickLookup, LearnedPickModelRecord, LearnedPickReader, LearnedPickValues } from "./learned-pick-reader";
 import type { MarketRoundReader } from "./market-round-reader";
 import { accountLearnedFirm } from "../../../../fixtures/learned-firm.fixture";
+import { marketRoundsOf, learnedReaderOf } from "../../../../fixtures/per-firm-readers";
 
 const CHEONGSOL = 1946n;
 const OTTOGI = 101n;
@@ -60,11 +61,13 @@ function harness(options: {
   readonly businesses?: readonly RegisteredBusinessRecord[];
   /** 값 표 읽기 결과다. "unreadable"이면 읽는 순간 실패한다. */
   readonly values?: LearnedPickValues | "unreadable";
-  readonly market?: MarketRoundReader;
+  readonly market?: Pick<MarketRoundReader, "findRounds">;
   /** 값 표에 물은 업체와 공고를 모은다. */
   readonly asked?: { supplierPartyId: bigint; auctionAttemptIds: readonly bigint[] }[];
   /** 맞춤 시장에 물은 업체 묶음을 모은다. */
   readonly markets?: (readonly bigint[])[];
+  /** 업체 묶음 읽기(값 표·맞춤 시장)를 부른 차례를 모은다. */
+  readonly batches?: string[];
 }) {
   const clock = fixedClock(Temporal.Instant.from("2026-12-06T01:00:00Z"));
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
@@ -84,14 +87,22 @@ function harness(options: {
     },
   };
   const baseMarket = options.market ?? { findRounds: async () => rounds };
-  const market: MarketRoundReader = {
+  const market: Pick<MarketRoundReader, "findRounds"> = {
     findRounds: async (transaction, query) => {
       options.markets?.push(query.supplierPartyIds);
       return await baseMarket.findRounds(transaction, query);
     },
   };
-  const decideMarketPick = new DecideMarketPick(snapshot, businesses, market, clock);
-  return new DecideLearnedPick(snapshot, accounts, reader, decideMarketPick);
+  const perFirmMarket = marketRoundsOf(market);
+  const perFirmValues = learnedReaderOf(reader);
+  const decideMarketPick = new DecideMarketPick(snapshot, businesses, {
+    ...perFirmMarket,
+    findRoundsByFirm: (transaction, query) => { options.batches?.push("market"); return perFirmMarket.findRoundsByFirm(transaction, query); },
+  }, clock);
+  return new DecideLearnedPick(snapshot, accounts, {
+    ...perFirmValues,
+    readFirms: (input) => { options.batches?.push("values"); return perFirmValues.readFirms(input); },
+  }, decideMarketPick);
 }
 
 const workspace: LearnedPickScope = { kind: "workspace", workspaceId: 4n };
@@ -218,6 +229,19 @@ describe("학습 맞춤 결정", () => {
     // 업체로 이어지지 않은 사업장은 학습 값이 없어 전국 규칙으로 간다.
     expect(valued.businesses.map((business) => business.supplierPartyId)).toEqual([CHEONGSOL, OTTOGI, SHINSUNG, OTTOGI, null]);
     expect(decisionForBusiness(valued, { supplierPartyId: null })).toEqual({ kind: "off" });
+  });
+
+  test("계정의 업체가 몇 곳이든 값 표와 맞춤 시장을 요청마다 한 번씩만 묻고, 업체마다 따로 고른 것과 같은 결정을 낸다(#1046)", async () => {
+    const batches: string[] = [];
+    const firms = [CHEONGSOL, OTTOGI, SHINSUNG];
+    const shared = values([[1n, learnedValue(9956)]]);
+    const valued = await harness({ businesses: firms.map(linked), values: shared, batches })
+      .decideForWorkspace({ workspaceId: 4n, month, auctionAttemptIds: [1n] });
+    expect(batches.sort()).toEqual(["market", "values"]);
+    for (const party of firms) {
+      const alone = await decide(harness({ businesses: [], values: shared }), { kind: "firm", supplierPartyId: party });
+      expect(decisionForBusiness(valued, { supplierPartyId: party })).toEqual(alone);
+    }
   });
 
   test("같은 업체는 어느 계정에서 보든 같은 공고에 같은 값이다 — 계정의 다른 사업장이 값을 바꾸지 않는다(#827)", async () => {

@@ -15,6 +15,7 @@ import type { BusinessAreaRecord } from "./business-area-reader";
 import { DecideLearnedPick } from "./decide-learned-pick";
 import { DecideMarketPick } from "./decide-market-pick";
 import type { OpenAuctionRecord } from "./open-auction-reader";
+import { marketRoundsOf, learnedReaderOf } from "../../../../fixtures/per-firm-readers";
 
 const GIMHAE = area(15653n, "경남/김해시");
 const YANGSAN = area(15660n, "경남/양산시");
@@ -34,11 +35,11 @@ function subject(options: {
   const clock = fixedClock(Temporal.Instant.from("2026-10-12T14:50:00Z"));
   const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
   const businesses: RegisteredBusinessReader = { find: async () => ({ kind: "not-found" }), list: async () => options.businesses };
-  const decide = new DecideMarketPick(snapshot, businesses, { findRounds: async () => rounds }, clock);
+  const decide = new DecideMarketPick(snapshot, businesses, marketRoundsOf({ findRounds: async () => rounds }), clock);
   const learned = new DecideLearnedPick(
     snapshot,
     accountLearnedFirm({ businesses: options.businesses }),
-    { read: async () => learnedValues },
+    learnedReaderOf({ read: async () => learnedValues }),
     decide,
   );
   return new GetMyAuctionBidValues(
