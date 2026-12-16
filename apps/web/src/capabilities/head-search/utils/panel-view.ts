@@ -6,9 +6,11 @@ import { customerStateCopy } from '@eatbid/state-words';
 
 import {
   allMenuGroups,
+  businessGroup,
   matchMenus,
   resultGroups,
   TYPED_MENU_LIMIT,
+  type HeadSearchBusiness,
   type HeadSearchMenuGroup,
   type SearchGroup
 } from './search-options';
@@ -45,11 +47,22 @@ export function noMatchStatus(text: string): string {
 export function panelView(
   text: string,
   menus: readonly HeadSearchMenuGroup[],
-  search: HeadSearchState
+  search: HeadSearchState,
+  businesses: readonly HeadSearchBusiness[] = [],
+  businessChips?: number,
+  pathname: string | null = null
 ): PanelView {
   const typed = text.trim();
   if (typed === '')
-    return { hint: EMPTY_HINT, groups: allMenuGroups(menus), layout: 'grid', status: null };
+    return {
+      hint: EMPTY_HINT,
+      groups: [
+        ...allMenuGroups(menus, pathname),
+        ...[businessGroup(businesses, businessChips)].filter((group) => group !== null)
+      ],
+      layout: 'grid',
+      status: null
+    };
   if (search.kind === 'short') {
     const menu = matchMenus(menus, typed);
     return {

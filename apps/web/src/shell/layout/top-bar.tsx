@@ -4,7 +4,7 @@
  */
 import { BrandLink } from './brand-link';
 import { LinkNav } from './main-menu';
-import { mainMenu, navGroups, operatorMenu, type NavGroup } from './nav-config';
+import { mainMenu, menuGroups, operatorMenu, operatorMenuGroup, type NavGroup } from './nav-config';
 
 interface TopBarProps {
   /** 세션을 읽는 계정 자리다. shell은 endpoint를 읽지 않으므로 상위 layout이 넣는다. */
@@ -16,9 +16,9 @@ interface TopBarProps {
   readonly operatorGate?: (menu: React.ReactNode) => React.ReactNode;
   /**
    * 머리 찾기 칸 자리다(#938). 찾기는 제품 endpoint를 읽으므로 shell이 그리지 않고 상위 layout이 넣는다. 판에 그릴 메뉴 묶음은 머리가 소유한
-   * 정의(`navGroups`)를 넘겨 메뉴·판이 어긋나지 않게 한다.
+   * 정의(`menuGroups`)를 넘겨 메뉴·탭·판이 어긋나지 않게 한다. 운영 묶음은 운영자인지 아는 쪽(세션을 읽는 문)이 붙인다(#1019).
    */
-  readonly search?: (menu: readonly NavGroup[]) => React.ReactNode;
+  readonly search?: (menu: readonly NavGroup[], operator: NavGroup) => React.ReactNode;
 }
 
 /**
@@ -42,7 +42,7 @@ export function TopBar({ account, operatorGate, search }: TopBarProps) {
           )}
         </div>
         <div className='ms-auto flex shrink-0 items-center gap-1'>
-          {search?.(navGroups)}
+          {search?.(menuGroups, operatorMenuGroup)}
           <div data-slot='workspace-account' className='flex shrink-0 items-center'>
             {account}
           </div>
