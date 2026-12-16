@@ -8,6 +8,7 @@ import type { Route } from 'next';
 
 import { buildAnalysisRoute, type AnalysisRoute } from '@/routing/analysis';
 import { buildAuctionRoute, type AuctionRoute } from '@/routing/auction';
+import { buildResultsRoute, type ResultsRoute } from '@/routing/results';
 import { buildSchoolRoute, type SchoolRoute } from '@/routing/school';
 
 /** 판이 그리는 메뉴 한 칸이다. 위 머리의 메뉴 정의(`nav-config`)가 이 꼴로 들어온다 — capability는 shell을 부르지 않는다. */
@@ -16,9 +17,17 @@ export interface HeadSearchMenuItem {
   readonly url: Route;
 }
 
+/** 메뉴 묶음 하나다. `label`은 위 메뉴 이름이고 `items`는 그 화면 안 탭이다. `note`는 묶음 옆 작은 글(`운영자만`)이다. */
 export interface HeadSearchMenuGroup {
   readonly label: string;
   readonly items: readonly HeadSearchMenuItem[];
+  readonly note?: string;
+}
+
+/** 판 맨 아래 `내 사업장` 줄의 사업장 하나다. 고르면 그 사업장의 결과로 간다. */
+export interface HeadSearchBusiness {
+  readonly businessId: string;
+  readonly name: string;
 }
 
 /** 판의 한 줄이다. `label`은 줄 이름, `sub`은 오른쪽 작은 글(없으면 null), `href`는 고르면 갈 주소다. */
@@ -32,7 +41,7 @@ export interface SearchOption {
 }
 
 /** 줄이 갈 주소다. 메뉴는 화면 주소, 찾기 결과는 routing builder가 만든 값 붙은 주소다. */
-export type SearchHref = Route | AnalysisRoute | SchoolRoute | AuctionRoute;
+export type SearchHref = Route | AnalysisRoute | SchoolRoute | AuctionRoute | ResultsRoute;
 
 /** 한 묶음이다. `value`가 묶음 이름이다(Base UI Combobox 묶음 꼴). */
 export interface SearchGroup {
@@ -40,10 +49,9 @@ export interface SearchGroup {
   readonly items: readonly SearchOption[];
   /** 묶음 이름 옆 작은 글(`5곳까지`)이다. */
   readonly note?: string;
+  /** 줄을 칩으로 옆에 잇는 묶음(내 사업장)이다. 판 폭 전체를 쓴다. */
+  readonly chips?: boolean;
 }
-
-/** 위 머리 메뉴 묶음의 이름이다(`nav-config`의 `navGroups` 첫 묶음). 맞는 메뉴 줄 오른쪽에 `위 메뉴`로 적는다. */
-const TOP_MENU_GROUP = '메뉴';
 
 /** 두 글자 넘게 친 판에서 맞는 메뉴는 세 줄까지만 위에 둔다 — 찾기 결과가 첫 화면에서 밀려나지 않게 한다(#997 안 2). */
 export const TYPED_MENU_LIMIT = 3;
@@ -56,37 +64,26 @@ export function searchKey(text: string): string {
     .replace(/[\s/]+/gu, '');
 }
 
-/** 묶음마다 메뉴 줄을 만든다. 같은 주소가 두 묶음에 있으면(주소가 아직 없는 탭이 메뉴 주소를 빌린 때) 처음 것만 남긴다. */
-function menuOptions(
-  groups: readonly HeadSearchMenuGroup[]
-): { readonly group: string; readonly option: SearchOption }[] {
-  const seen = new Set<string>();
-  return groups.flatMap((group) =>
-    group.items.flatMap((item) => {
-      if (seen.has(item.url)) return [];
-      seen.add(item.url);
-      return [
-        {
-          group: group.label,
-          option: { id: `menu:${item.url}`, label: item.title, sub: null, href: item.url }
-        }
-      ];
-    })
-  );
-}
-
-/** 빈 칸이면 모든 메뉴를 묶음 그대로 보인다. */
+/** 빈 칸이면 모든 메뉴를 묶음 그대로 보인다 — 묶음 이름이 위 메뉴, 그 아래 줄이 그 화면 안 탭이다. */
 export function allMenuGroups(groups: readonly HeadSearchMenuGroup[]): SearchGroup[] {
-  const options = menuOptions(groups);
   return groups
+    .filter((group) => group.items.length > 0)
     .map((group) => ({
       value: group.label,
-      items: options.filter((entry) => entry.group === group.label).map((entry) => entry.option)
-    }))
-    .filter((group) => group.items.length > 0);
+      ...(group.note === undefined ? {} : { note: group.note }),
+      items: group.items.map((item) => ({
+        id: `menu:${group.label}:${item.url}`,
+        label: item.title,
+        sub: null,
+        href: item.url
+      }))
+    }));
 }
 
-/** 이름에 검색어가 든 메뉴를 한 묶음(`메뉴`)으로 모은다. 줄 오른쪽에 그 메뉴가 든 묶음 이름을 적어 같은 이름의 칸을 가른다. */
+/**
+ * 이름에 검색어가 든 메뉴를 한 묶음(`메뉴`)으로 모은다. 위 메뉴 이름은 그 화면 첫 탭으로 가며 오른쪽에 `위 메뉴`, 화면 안 탭은 `<메뉴> 안 탭`을
+ * 적는다 — "성"을 치면 `성적 · 위 메뉴`와 `사업장별 성적 · 성적 안 탭`이 함께 선다(#997 안 2). 탭 이름이 메뉴 이름과 같으면 탭 줄은 뺀다.
+ */
 export function matchMenus(
   groups: readonly HeadSearchMenuGroup[],
   text: string,
@@ -94,14 +91,51 @@ export function matchMenus(
 ): SearchGroup | null {
   const key = searchKey(text);
   if (key === '') return null;
-  const items = menuOptions(groups)
-    .filter((entry) => searchKey(entry.option.label).includes(key))
-    .map((entry) => ({
-      ...entry.option,
-      sub: entry.group === TOP_MENU_GROUP ? '위 메뉴' : entry.group
-    }))
-    .slice(0, limit);
+  const entries: SearchOption[] = groups.flatMap((group) => {
+    const first = group.items[0];
+    if (first === undefined) return [];
+    const head: SearchOption = {
+      id: `menu-head:${group.label}`,
+      label: group.label,
+      sub: '위 메뉴',
+      href: first.url
+    };
+    const tabs = group.items
+      .filter((item) => item.title !== group.label)
+      .map((item) => ({
+        id: `menu:${group.label}:${item.url}`,
+        label: item.title,
+        sub: `${group.label} 안 탭`,
+        href: item.url
+      }));
+    return [head, ...tabs];
+  });
+  const items = entries.filter((entry) => searchKey(entry.label).includes(key)).slice(0, limit);
   return items.length === 0 ? null : { value: '메뉴', items };
+}
+
+/** 사업장이 둘 이상이면 빈 칸 판 맨 아래에 사업장마다 그 결과로 가는 줄을 둔다. 하나면 고를 것이 없어 그리지 않는다. */
+export function businessGroup(businesses: readonly HeadSearchBusiness[]): SearchGroup | null {
+  if (businesses.length < 2) return null;
+  return {
+    value: '내 사업장',
+    note: `${businesses.length}곳`,
+    chips: true,
+    items: [
+      ...businesses.map((business) => ({
+        id: `business:${business.businessId}`,
+        label: business.name,
+        sub: null,
+        href: buildResultsRoute({ businessId: business.businessId })
+      })),
+      {
+        id: 'business:all',
+        label: `${businesses.length}곳 모두`,
+        sub: null,
+        href: buildResultsRoute({ businessId: null })
+      }
+    ]
+  };
 }
 
 /** eaT 지역 라벨 `경남/김해시`를 화면 글 `경남 김해시`로 쓴다. */
