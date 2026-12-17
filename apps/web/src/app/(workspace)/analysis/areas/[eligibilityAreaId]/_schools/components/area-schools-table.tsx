@@ -44,14 +44,14 @@ export function AreaSchoolsTable({
                 <TableHead scope='col' className='w-40 sm:w-52'>
                   학교
                 </TableHead>
-                <TableHead scope='col'>공고</TableHead>
-                <TableHead scope='col' className='hidden sm:table-cell'>
+                <TableHead scope='col' className='text-left'>공고</TableHead>
+                <TableHead scope='col' className='hidden text-left sm:table-cell'>
                   낙찰
                 </TableHead>
-                <TableHead scope='col' className='hidden sm:table-cell'>
+                <TableHead scope='col' className='hidden text-left sm:table-cell'>
                   최근 개찰
                 </TableHead>
-                <TableHead scope='col'>열린 공고</TableHead>
+                <TableHead scope='col' className='text-left'>열린 공고</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -68,14 +68,14 @@ export function AreaSchoolsTable({
                       {row.name}
                     </Link>
                   </TableHead>
-                  <TableCell className='tabular-nums'>{formatCount(row.auctionCount)}</TableCell>
-                  <TableCell className='hidden tabular-nums sm:table-cell'>
+                  <TableCell className='text-left tabular-nums'>{formatCount(row.auctionCount)}</TableCell>
+                  <TableCell className='hidden text-left tabular-nums sm:table-cell'>
                     {formatCount(row.awardedCount)}
                   </TableCell>
-                  <TableCell className='hidden tabular-nums sm:table-cell'>
+                  <TableCell className='hidden text-left tabular-nums sm:table-cell'>
                     {row.lastText}
                   </TableCell>
-                  <TableCell className='tabular-nums'>
+                  <TableCell className='text-left tabular-nums'>
                     {row.openCount === 0 ? '–' : formatCount(row.openCount)}
                   </TableCell>
                 </TableRow>
