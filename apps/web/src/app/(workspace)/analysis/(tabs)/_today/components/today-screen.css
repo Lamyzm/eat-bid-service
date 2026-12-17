@@ -111,6 +111,10 @@
     height: auto;
     contain: size;
   }
+  /* 새 공고 칸 자리는 오른쪽 열 높이지만 흰 판은 줄만큼만 선다. 줄이 자리를 넘으면 판이 자리에 닿고 안에서 스크롤한다. */
+  .today-notices .today-lane-card {
+    flex: 0 1 auto;
+  }
   .today-results.today-lane {
     height: clamp(24rem, 45dvh, 36rem);
   }

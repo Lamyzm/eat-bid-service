@@ -136,6 +136,10 @@ for (const width of [1366, 1920, 2560, 3840, 400, 375] as const) {
 
     await expectNoComputedGreen(page);
     await expectOneAnswerNumber(page);
+    // 낙찰 판정을 못 본 결과 줄은 결과 상태 정본 낱말로 그린다(렌더 글 확인).
+    await expect(
+      page.getByRole('list', { name: '개찰 결과' }).getByText('결과 모름', { exact: true })
+    ).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     ).toBeLessThanOrEqual(0);
@@ -271,7 +275,9 @@ test('자동 반영을 멈추면 새 줄을 끼우지 않고 기다리는 건수
   await expect(school(notices(page), '김해대청초등학교')).toHaveCount(0);
 });
 
-test('`HH:MM에 받은 N건 중 M건 더 보기`를 누르면 그 회차의 나머지 줄을 받아 펼친다', async ({ page }) => {
+test('`HH:MM에 받은 N건 중 M건 더 보기`를 누르면 그 회차의 나머지 줄을 받아 펼친다', async ({
+  page
+}) => {
   await serveStatus(page, () => statusOf(FRESH));
   await openToday(page, 1366);
   const more = notices(page).getByRole('button', { name: '07:02에 받은 17건 중 14건 더 보기' });
@@ -289,9 +295,7 @@ test('시도를 누르면 두 칸이 그 시도로 걸러지고 다시 누르면
   await daejeon.click();
   await expect(daejeon).toHaveAttribute('aria-pressed', 'true');
   await expect(school(notices(page), '동천유치원')).toHaveCount(0);
-  await expect(
-    school(notices(page), '대전신일여자고등학교').first()
-  ).toBeVisible();
+  await expect(school(notices(page), '대전신일여자고등학교').first()).toBeVisible();
   await expect(page.getByText('대전만 · 받은 시각 순 · 기초금액')).toBeVisible();
   // 거른 칸이 비면 "오늘 없음"이 아니라 조건에 없음이라 말하고 전국 보기를 둔다.
   await expect(page.getByText('조건에 맞는 공고가 없어요')).toBeVisible();
