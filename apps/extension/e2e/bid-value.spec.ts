@@ -149,7 +149,7 @@ test('사이트에 로그인하면 확장이 그 세션으로 이 업체·이 �
 test('값 아래 이번 달 선정과 이유를 보이고, 확인표 아래 접힌 모델 목록은 다시 그려도 펼친 채로 남는다(ADR 0124)', async () => {
   const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702470-0' });
   const panel = await openPanelFor(browser, eat);
-  await expect(panel.getByTestId('panel-selection')).toHaveText('이번 달 선정 K21·2등 차이가 작아 지난달 선정 유지');
+  await expect(panel.getByTestId('panel-selection')).toHaveText('이번 달 선정 K21등과 지난달 선정이 4건 차이라 변경 기준 7건에 못 미쳐 유지');
   const list = panel.getByTestId('panel-models');
   await expect(panel.getByTestId('panel-models-summary')).toHaveText('모델 3개 · 최근 6개월(2026-06~11)');
   await expect(panel.getByTestId('panel-model-line').first()).toBeHidden();
@@ -167,7 +167,7 @@ test('값 아래 이번 달 선정과 이유를 보이고, 확인표 아래 접�
   // 같은 탭에서 eaT 틀만 바뀌어 패널이 다시 그려져도 펼친 목록은 접히지 않고, 여는 줄에 있던 초점도 돌아온다.
   await panel.getByTestId('panel-models-summary').focus();
   await setFakeEat(eat, OTTOGI);
-  await expect(panel.getByTestId('panel-selection')).toHaveText('이번 달 선정 K2기록이 적어 전국 1등');
+  await expect(panel.getByTestId('panel-selection')).toHaveText('이번 달 선정 K2이 사업장 기록이 적어 전국 1등 방식을 써요');
   await expect(panel.getByTestId('panel-model-line').first()).toBeVisible();
   await expect(panel.getByTestId('panel-models-summary')).toBeFocused();
   await expect(panel.getByTestId('panel-model-line').nth(1)).toContainText('이 기간엔 계산할 기록이 없어요');
@@ -175,7 +175,7 @@ test('값 아래 이번 달 선정과 이유를 보이고, 확인표 아래 접�
   // 사장님이 다른 곳으로 초점을 옮겼으면 다시 그려도 여는 줄로 끌어오지 않는다.
   await panel.getByTestId('panel-copy').focus();
   await setFakeEat(eat, CHEONGSOL);
-  await expect(panel.getByTestId('panel-selection')).toHaveText('이번 달 선정 K21·2등 차이가 작아 지난달 선정 유지');
+  await expect(panel.getByTestId('panel-selection')).toHaveText('이번 달 선정 K21등과 지난달 선정이 4건 차이라 변경 기준 7건에 못 미쳐 유지');
   await expect(panel.getByTestId('panel-models-summary')).not.toBeFocused();
   await panel.close();
   await eat.close();
