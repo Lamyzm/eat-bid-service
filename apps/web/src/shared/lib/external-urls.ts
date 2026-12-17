@@ -21,9 +21,6 @@ export const REPOSITORY_BLOB_BASE = 'https://github.com/Lamyzm/eat-bid-service/b
 export const EXTENSION_STORE_URL: string | null =
   'https://chromewebstore.google.com/detail/eatbid/cioiadncpcloimkghdbabhjpdmlcignh';
 
-/** eaT(공공급식통합플랫폼) 첫 화면. 확장이 붙는 주소(`ns.eat.co.kr`)와 같은 곳이라 여기서 로그인하면 패널이 공고를 읽는다. */
-export const EAT_SITE_URL = 'https://ns.eat.co.kr/';
-
 /** 구글이 크롬을 내려받게 하는 공식 주소. 크롬이 아닌 PC 브라우저로 내 계정을 연 사람에게 준다(#659). */
 export const CHROME_DOWNLOAD_URL = 'https://www.google.com/chrome/';
 
