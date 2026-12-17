@@ -28,7 +28,7 @@ export function LandingBand({
         labelledBy={labelledBy}
         slot={`landing-${labelledBy}`}
         className={cn(
-          'gap-10 pt-20 pb-20 md:gap-14 md:pt-28 md:pb-28 lg:gap-16 lg:pt-32 lg:pb-32',
+          'gap-10 pt-20 pb-20 md:gap-12 md:pt-28 md:pb-28 lg:gap-14 lg:pt-32 lg:pb-32',
           className
         )}
       >
@@ -40,17 +40,23 @@ export function LandingBand({
 
 export function LandingTitle({
   id,
+  eyebrow,
   children
 }: {
   readonly id: string;
+  /** 제목 위 파란 작은 줄이다. 이 구역이 무슨 이야기인지 먼저 말한다. */
+  readonly eyebrow: string;
   readonly children: ReactNode;
 }) {
   return (
-    <h2
-      id={id}
-      className='text-title font-bold tracking-tight text-balance md:text-value lg:text-headline'
-    >
-      {children}
-    </h2>
+    <div className='flex flex-col gap-3'>
+      <p className='text-body font-bold text-brand-strong'>{eyebrow}</p>
+      <h2
+        id={id}
+        className='text-title font-extrabold tracking-tight text-balance md:text-value lg:text-headline'
+      >
+        {children}
+      </h2>
+    </div>
   );
 }
