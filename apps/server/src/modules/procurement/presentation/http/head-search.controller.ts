@@ -1,16 +1,32 @@
 /**
- * @module 책임: 머리 찾기 operation(`search`, #938)의 로그인 인가·검색어 변환·응답과 의존성 실패(503)를 HTTP로 잇는다.
+ * @module 책임: 머리 찾기 operation(`search`, #938)의 로그인 인가·검색어 변환·opt-in 업체 묶음(#1005)의 계정 해소·응답과 의존성 실패(503)를
+ * HTTP로 잇는다.
  */
-import { Controller, Get, Query, ServiceUnavailableException, UseGuards, VERSION_NEUTRAL } from "@nestjs/common";
+import {
+  Controller,
+  ForbiddenException,
+  Get,
+  Inject,
+  Query,
+  Req,
+  ServiceUnavailableException,
+  UseGuards,
+  VERSION_NEUTRAL,
+} from "@nestjs/common";
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
-import { searchV1Operations, type HeadSearchQuery, type HeadSearchV1Response } from "@eatbid/contracts";
+import { HEAD_SEARCH_GROUP_LIMIT, searchV1Operations, type HeadSearchQuery, type HeadSearchV1Response } from "@eatbid/contracts";
 
-import { ProviderSessionGuard } from "../../../../platform/auth/session.guard";
+import { AUTH_TOKENS } from "../../../../platform/auth/auth.tokens";
+import type { PrincipalReader, ResolvedPrincipal } from "../../../../platform/auth/principal-reader";
+
+import { ProviderSessionGuard, readAuthenticatedSubject } from "../../../../platform/auth/session.guard";
 import { EffectRunner } from "../../../../platform/effect/effect-runner";
 import { ResponseSchema } from "../../../../platform/http/response-schema.interceptor";
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
+import type { Gated } from "../../application/firm-failures";
 import { SearchHead } from "../../application/head-search";
+import { SearchFirms, type FirmSearchPreviewRecord } from "../../application/search-firms";
 import { toHeadSearchResponse } from "./head-search.presenter";
 
 const search = searchV1Operations.search;
@@ -22,19 +38,52 @@ const search = searchV1Operations.search;
 @UseGuards(ProviderSessionGuard)
 @Controller({ path: search.controllerPath, version: search.version ?? VERSION_NEUTRAL })
 export class HeadSearchController {
-  constructor(private readonly searchHead: SearchHead, private readonly runner: EffectRunner) {}
+  constructor(
+    private readonly searchHead: SearchHead,
+    private readonly searchFirms: SearchFirms,
+    @Inject(AUTH_TOKENS.principalReader) private readonly principals: PrincipalReader,
+    private readonly runner: EffectRunner,
+  ) {}
+
+  /**
+   * 업체 묶음은 다른 업체의 이름이라 계정과 이용권까지 묻는다(ADR 0099 결정 6). 지역·학교만 찾는 요청에 계정 조회 한 번을 더하지 않으려고
+   * guard를 올리지 않고 `include=firms`일 때만 여기서 세션 주체를 계정으로 푼다. 계정이 없으면 `PrincipalGuard`와 같이 403이다.
+   */
+  private async firmsFor(request: unknown, text: string): Promise<Gated<FirmSearchPreviewRecord>> {
+    const subject = readAuthenticatedSubject(request);
+    let principal: ResolvedPrincipal | null;
+    try {
+      principal = await this.principals.findBySubject(subject.subject);
+    } catch (error) {
+      throw new ProcurementDependencyUnavailable(error);
+    }
+    if (principal === null) throw new ForbiddenException();
+    return await this.runner.run(this.searchFirms.preview({
+      workspaceId: principal.workspace.workspaceId,
+      text,
+      limit: HEAD_SEARCH_GROUP_LIMIT,
+    }));
+  }
 
   @Get(search.handlerPath)
   @ApiOperation({ operationId: search.operationId, summary: search.summary })
   @ApiResponse({ status: 200, description: search.successResponses[200].description })
   @ApiResponse({ status: 400, description: search.problemResponses[400].description })
   @ApiResponse({ status: 401, description: search.problemResponses[401].description })
+  @ApiResponse({ status: 403, description: search.problemResponses[403].description })
   @ApiResponse({ status: 500, description: search.problemResponses[500].description })
   @ApiResponse({ status: 503, description: search.problemResponses[503].description })
   @ResponseSchema(search.successResponses[200].schema)
-  async search(@Query(new StandardSchemaPipe(search.querySchema)) query: HeadSearchQuery): Promise<HeadSearchV1Response> {
+  async search(
+    @Req() request: unknown,
+    @Query(new StandardSchemaPipe(search.querySchema)) query: HeadSearchQuery,
+  ): Promise<HeadSearchV1Response> {
     try {
-      return toHeadSearchResponse(await this.runner.run(this.searchHead.execute(query.q)));
+      const [record, firms] = await Promise.all([
+        this.runner.run(this.searchHead.execute(query.q)),
+        query.include === "firms" ? this.firmsFor(request, query.q) : Promise.resolve(null),
+      ]);
+      return toHeadSearchResponse(record, firms);
     } catch (error) {
       if (error instanceof ProcurementDependencyUnavailable) {
         throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });

@@ -1,6 +1,6 @@
 /**
- * @module 책임: 업체 찾기(`searchFirms`) use case — 이용권 판정 뒤 계정의 KST 하루 검색 횟수를 원자적으로 쓰고 이름 검색 한 쪽을 읽는다 — 를
- * 소유한다(#936, ADR 0099 결정 6).
+ * @module 책임: 업체 찾기(`searchFirms`) use case — 이용권 판정 뒤 계정의 KST 하루 검색 횟수를 원자적으로 쓰고 이름 검색 한 쪽을 읽는다 — 와
+ * 머리 찾기 판의 업체 묶음(앞 몇 줄과 전체 수, 횟수를 쓰지 않음)을 소유한다(#936·#1005, ADR 0099 결정 6).
  */
 import type { Clock, Temporal } from "@eatbid/domain";
 import type { Effect } from "effect";
@@ -31,6 +31,12 @@ export interface FirmSearchRecord {
   readonly nextCursor: bigint | null;
   readonly quota: { readonly day: string; readonly used: number; readonly limit: number };
   readonly lineage: MartBuildLineage | null;
+}
+
+/** 머리 찾기 판의 업체 묶음이다. 업체 찾기 첫 쪽의 앞 줄과 같은 순서다. */
+export interface FirmSearchPreviewRecord {
+  readonly rows: readonly FirmSearchRowRecord[];
+  readonly totalCount: number;
 }
 
 export class SearchFirms {
@@ -85,6 +91,34 @@ export class SearchFirms {
           lineage,
         },
       };
+    });
+  }
+
+  /**
+   * 머리 찾기 판의 업체 묶음이다(#1005). 판은 글자를 칠 때마다 묻기 때문에 하루 검색 횟수를 쓰지 않는다 — 세면 업체 이름 하나를 치는 동안
+   * 한도가 바닥난다. 대신 `limit`(다섯 줄)만 낸다. 전체 목록을 넘겨 보는 길은 횟수를 세는 `execute`뿐이라 결과 수 한도와 횟수 한도가 함께
+   * 이름 긁기를 막는다. 이용권 판정은 같다.
+   */
+  preview(input: {
+    readonly workspaceId: bigint;
+    readonly text: string;
+    readonly limit: number;
+  }): Effect.Effect<Gated<FirmSearchPreviewRecord>, FirmFailure> {
+    return attemptFirm(async () => {
+      if (!await this.pass.holdsPass(input.workspaceId)) return { kind: "no-pass" };
+      const asOf = this.clock.now();
+      const lineage = await this.reader.readLineage();
+      const read = await this.reader.search({
+        text: input.text,
+        afterSupplierPartyId: null,
+        limit: input.limit,
+        buildId: lineage?.buildId ?? null,
+        recentRange: firmWindowOf("12m", asOf).range,
+        labelSince: firmWindowOf("24m", asOf).range.openedFrom,
+      });
+      // 커서 없이 읽었으므로 cursor-missing은 reader 결함이다. 빈 묶음으로 숨기지 않고 의존성 실패로 닫는다(AGENTS 3).
+      if (read.kind === "cursor-missing") throw new Error("커서 없는 업체 검색이 cursor-missing을 냈다");
+      return { kind: "ready", value: { rows: read.rows.slice(0, input.limit), totalCount: read.totalCount } };
     });
   }
 }
