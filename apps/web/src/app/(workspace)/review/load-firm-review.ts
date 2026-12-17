@@ -14,6 +14,7 @@ import type {
   OperatorFirmSearchV1Response
 } from '@/api/operator/server';
 
+import { checkRangeOf, presentCheckRange } from './_check/utils/check-range';
 import { loadFirmCheck, type FirmCheckInput } from './_check/utils/present-check';
 import { presentFirmHead, presentValueKinds } from './_firm/utils/present-firm';
 import { presentReport, type ReportPeriod } from './_report/utils/present-report';
@@ -28,6 +29,8 @@ export interface FirmReviewInput {
   readonly period: ReportPeriod;
   readonly todayText: string;
   readonly window: { readonly fromMonth: string; readonly throughMonth: string };
+  /** 다시 계산한 성적의 개찰 달 범위 주소 값이다(#1041). */
+  readonly checkSearch?: { readonly checkFrom?: string | null; readonly checkTo?: string | null };
   readonly readFirmLedger: (input: {
     readonly supplierPartyId: string;
     readonly fromMonth: string;
@@ -66,13 +69,16 @@ export async function loadFirmReview(input: FirmReviewInput): Promise<ReviewView
   if (read.kind === 'not-found')
     return { ...base, focus: { kind: 'firm-missing' } } satisfies ReviewBoard;
   const ledger = read.response;
+  const range = checkRangeOf(input.current, input.checkSearch ?? {});
   const [candidates, check] = await Promise.all([
     sameNumberCandidates(ledger.firm.businessNumber, input.searchFirms),
     loadFirmCheck({
       supplierPartyId: firmId,
       businessNumber: ledger.firm.businessNumber,
       listTargets: input.listCheckTargets,
-      readScore: input.readCheckScore
+      readScore: input.readCheckScore,
+      range,
+      current: input.current
     })
   ]);
   const head = presentFirmHead(ledger, candidates, months);
@@ -82,6 +88,7 @@ export async function loadFirmReview(input: FirmReviewInput): Promise<ReviewView
       kind: 'firm',
       head,
       check,
+      checkRange: presentCheckRange({ current: input.current, range, firmId, trendMonths: months }),
       board: {
         report: presentReport(
           { businessId: `firm-${firmId}`, name: head.name, rows: ledger.rows },

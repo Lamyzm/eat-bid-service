@@ -75,7 +75,11 @@ function ReviewFocusView({ view }: { readonly view: ReviewBoard }) {
       return (
         <>
           {/* 업체가 바뀌면 칸을 새로 그린다. 같은 칸이 남으면 갈래가 바뀐 것으로 읽혀 초점이 튄다. */}
-          <CheckPanel key={view.focus.head.firmId} check={view.focus.check} />
+          <CheckPanel
+            key={view.focus.head.firmId}
+            check={view.focus.check}
+            range={view.focus.checkRange}
+          />
           <div className={view.focus.check.kind === 'scored' ? hiddenWhilePresenting : undefined}>
             <BusinessCard board={view.focus.board} view={view} />
           </div>

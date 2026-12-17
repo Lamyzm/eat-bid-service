@@ -12,6 +12,7 @@ import type { BusinessAuctionLedgerRead, MyBusinessesRead } from '@/api/account/
 import { browseTargetOf } from '@/capabilities/operator-firm-browse';
 import { closedMonths } from '@/entities/auction-ledger/utils/ledger-score';
 
+import type { CheckRangeView } from './_check/utils/check-range';
 import type { FirmCheck } from './_check/utils/present-check';
 import type { FirmHead, FirmValueKinds } from './_firm/utils/present-firm';
 import { presentReport, reportPeriod, type BusinessReport } from './_report/utils/present-report';
@@ -61,6 +62,8 @@ export type ReviewFocus =
       readonly kind: 'firm';
       readonly head: FirmHead;
       readonly check: FirmCheck;
+      /** 다시 계산한 성적의 기간 단추와 고른 범위다(#1041). */
+      readonly checkRange: CheckRangeView;
       readonly board: BusinessBoard;
     }
   /** 주소의 업체 번호가 eaT 업체에 없거나 형식이 틀렸다. */
@@ -209,7 +212,8 @@ export async function loadReviewPage(dependencies: Dependencies): Promise<Review
         current,
         period,
         todayText: todayText(today),
-        window: reviewLedgerWindow(current)
+        window: reviewLedgerWindow(current),
+        checkSearch: { checkFrom: dependencies.search.checkFrom, checkTo: dependencies.search.checkTo }
       });
     }
     const listed = await dependencies.readBusinesses();
