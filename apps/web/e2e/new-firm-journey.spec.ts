@@ -137,7 +137,7 @@ test.describe('새 업체 한 바퀴', () => {
   test('세 사장님이 로그인해 각자 번호를 등록한다', async () => {
     for (const firm of FIRMS) {
       const page = pages.get(firm)!;
-      await page.goto('/setup');
+      await page.goto('/account');
       await page.getByRole('button', { name: '시작하기' }).click();
       await page.getByLabel('사업자등록번호').fill(journey.firms[firm]);
       await page.getByRole('button', { name: '사업장 추가', exact: true }).click();

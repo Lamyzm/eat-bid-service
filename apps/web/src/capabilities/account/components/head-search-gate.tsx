@@ -10,6 +10,8 @@ import { getCurrentSessionFromServer, listMyBusinessesFromServer } from '@/api/a
 import { renderHeadSearch, type HeadSearchMenuGroup } from '@/capabilities/head-search';
 import { firmPagesOpen } from '@/shared/lib/firm-pages';
 
+import { readOnlyAccountDoor } from '../utils/pass-door.server';
+
 interface HeadSearchGateProps {
   readonly menu: readonly HeadSearchMenuGroup[];
   readonly operator: HeadSearchMenuGroup;
@@ -21,10 +23,13 @@ interface HeadSearchGateProps {
  */
 async function GatedSearch({ menu, operator }: HeadSearchGateProps) {
   await connection();
-  const [session, businesses] = await Promise.all([
+  const [session, businesses, onlyAccount] = await Promise.all([
     getCurrentSessionFromServer(),
-    listMyBusinessesFromServer()
+    listMyBusinessesFromServer(),
+    readOnlyAccountDoor()
   ]);
+  // 이용권이 없는 계정은 `내 계정`만 열리므로 찾을 곳이 없다(ADR 0089 사용자 결정 F). 칸을 남기면 찾은 학교·공고가 닫힌 문으로 이어진다.
+  if (onlyAccount) return null;
   const isOperator =
     session.kind === 'session' &&
     session.response.state === 'active' &&

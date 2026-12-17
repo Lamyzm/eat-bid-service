@@ -1,13 +1,13 @@
 /**
  * @module 책임: canonical 업무 route를 공통 계정 chrome에 연결하고, 그 안에서는 세션이 항상 활성이 되도록 세션 계약을
- * 읽어 로그인·설정으로 돌려보내는 게이트를 건다.
+ * 읽어 로그인·내 계정으로 돌려보내는 게이트를 건다. 이용권이 없는 계정은 내 계정 탭만 연다(ADR 0089 사용자 결정 F).
  */
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { getCurrentSessionFromServer } from '@/api/account/server';
-import { AccountShell } from '@/capabilities/account/server';
+import { AccountShell, readOnlyAccountDoor } from '@/capabilities/account/server';
 import {
   RETURN_PATH_HEADER,
   loginRouteWithReturn,
@@ -32,12 +32,19 @@ async function WorkspaceSessionGate() {
   // 게이트가 실어 보낸 요청 경로다. layout은 자기 URL을 받지 못하고, 받는 쪽에서 같은 함수로 한 번 더
   // 판정하므로 이 값이 그대로 복귀 대상이 되지는 않는다.
   const requested = (await headers()).get(RETURN_PATH_HEADER);
-  const decision = workspaceGateDecision(await getCurrentSessionFromServer());
+  // 준비 상태는 활성 고객일 때만 묻는다. 두 조회 모두 요청 범위 memo라 위 머리 메뉴 문과 렌더 한 번에 한 번이다.
+  const [session, onlyAccount] = await Promise.all([
+    getCurrentSessionFromServer(),
+    readOnlyAccountDoor()
+  ]);
+  const decision = workspaceGateDecision(session, { requested, onlyAccount });
   switch (decision.kind) {
     case 'login':
       return redirect(loginRouteWithReturn(requested));
     case 'setup':
       return redirect(setupRouteWithReturn(requested));
+    case 'account':
+      return redirect('/account');
     case 'allow':
       return null;
   }

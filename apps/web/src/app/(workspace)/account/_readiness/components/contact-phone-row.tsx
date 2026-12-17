@@ -12,8 +12,7 @@ import { accountQueries, putMyContactPhone, type PrivateWorkspaceScope } from '@
 import { Button } from '@/shared/ui/button';
 import { useAppForm } from '@/shared/ui/form';
 
-import { contactPhoneError } from '../_utils/business-register';
-import { contactPhoneChange } from '../_utils/contact-phone-input';
+import { contactPhoneChange, contactPhoneError } from '../utils/contact-phone-input';
 
 function PhoneForm({
   scope,

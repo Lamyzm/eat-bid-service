@@ -7,8 +7,8 @@
 import type { PrivateWorkspaceScope } from '@/api/account';
 import { businessNumberDisplay } from '@/shared/lib/business-number-display';
 
-import { useBusinessRegisterForm } from '../_hooks/use-business-register-form';
-import { businessNumberError, registerFailureText } from '../_utils/business-register';
+import { useBusinessRegisterForm } from '../hooks/use-business-register-form';
+import { businessNumberError, registerFailureText } from '../utils/business-register';
 
 interface BusinessRegisterFormProps {
   readonly scope: PrivateWorkspaceScope;

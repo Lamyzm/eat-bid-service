@@ -23,7 +23,7 @@ import {
   businessListName,
   businessNumberDisplay,
   supplierStatusShort
-} from '../_utils/registered-business-view';
+} from '../utils/registered-business-view';
 import { BusinessLocationForm } from './business-location-form';
 import { BusinessRevokeButton } from './business-revoke-button';
 

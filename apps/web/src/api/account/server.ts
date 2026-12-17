@@ -8,7 +8,8 @@ import type {
   MyAuctionBidValuesV1Response,
   MyBusinessesV1Response,
   MyFilterCombinationCountsV1Response,
-  MyFilterCombinationsV1Response
+  MyFilterCombinationsV1Response,
+  MyReadinessV1Response
 } from '@eatbid/contracts/api/v1/me';
 import type { CurrentSessionV1Response } from '@eatbid/contracts/api/v1/session';
 import type { AwardPointPeriod } from '@eatbid/contracts/api/v1/analysis';
@@ -39,6 +40,7 @@ import {
   type OrganizationAuctionLedgerInput
 } from './get-organization-auction-ledger';
 import { listMyBusinessesWith } from './my-businesses';
+import { getMyReadinessWith } from './readiness';
 import {
   getMyAuctionBidValuesWith,
   getMyAuctionOutcomeWith,
@@ -115,6 +117,21 @@ export const listMyBusinessesFromServer = cache(
     } catch (error) {
       if (privateServerRequest.isProblem(error) && error.status === 403)
         return { kind: 'forbidden' };
+      return { kind: 'unread' };
+    }
+  }
+);
+
+// 이용권 문(ADR 0089 사용자 결정 F)을 업무 게이트·위 머리가 한 요청에서 함께 읽어 요청 범위 memo다. 못 읽은 것은 이용권 없음이 아니다(pass-door.ts).
+export type MyReadinessRead =
+  | { readonly kind: 'readiness'; readonly response: MyReadinessV1Response }
+  | { readonly kind: 'unread' };
+
+export const getMyReadinessFromServer = cache(
+  async function getMyReadinessFromServer(): Promise<MyReadinessRead> {
+    try {
+      return { kind: 'readiness', response: await getMyReadinessWith(privateServerRequest) };
+    } catch {
       return { kind: 'unread' };
     }
   }

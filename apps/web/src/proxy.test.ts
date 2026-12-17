@@ -41,9 +41,9 @@ describe('로그인 게이트 proxy', () => {
     expect(redirectTarget('/reports/2026-09')).toBe('/login?next=%2Freports%2F2026-09');
   });
 
-  it('로그인·설정 화면은 세션 없이 열린다', () => {
+  it('로그인 화면은 세션 없이 열리고 내 계정은 로그인으로 돌린다', () => {
     expect(redirectTarget('/login')).toBeNull();
-    expect(redirectTarget('/setup?next=%2Ftoday')).toBeNull();
+    expect(redirectTarget('/account')).toBe('/login?next=%2Faccount');
   });
 
   it('개인정보처리방침·이용약관·도움말은 세션 없이 열리고 검색에 나오도록 색인 거부를 붙이지 않는다', () => {

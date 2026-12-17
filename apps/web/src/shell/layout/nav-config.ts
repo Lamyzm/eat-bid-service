@@ -49,6 +49,13 @@ export const mainMenu: readonly NavItem[] = [
 ];
 
 /**
+ * 이용권이 없는 계정의 위 머리 메뉴다. 사이트에서 `내 계정`만 열리므로(ADR 0089 사용자 결정 F) 메뉴도 그 하나다(10-next-batch §10.2 이용권 대기).
+ */
+export const accountOnlyMenu: readonly NavItem[] = [
+  { title: '내 계정', url: '/account', icon: 'settings' }
+];
+
+/**
  * 운영자에게만 보이는 메뉴다. 메뉴 넷 오른쪽 세로 구분선 뒤에 선다(admin-area §4). 운영자인지는 세션이 답하므로 이 목록을 그리는
  * 자리는 세션을 읽는 계정 쪽 leaf다 — 위 머리는 세션을 모른다.
  */
@@ -74,10 +81,12 @@ export const adminMenu: readonly NavGroup[] = [
 export const ownerHome: NavItem = { title: '사장님 화면', url: '/today', icon: 'arrowRight' };
 
 /**
- * 내 계정 아래 탭이다. 시안은 `사업장`·`이용권`·`확장 연결` 셋이지만, 주소가 있는 탭만 둔다. 나머지는 아래 `upcomingTabs`에 이름만 있다.
+ * 내 계정 아래 주소 탭이다(10-next-batch §10.2, #317). 탭은 `사업장 | 지난 리포트 | 연락·알림` 셋이고, 주소가 생긴 탭만 둔다 — 지난 리포트(#1092)와
+ * 연락·알림(#1093)은 그 화면을 만드는 변경이 주소와 함께 `upcomingTabs`에서 이 목록으로 옮긴다. 요금 탭은 요금 방식이 정해질 때까지 두지 않는다
+ * (#672 보류, 사장님 2026-12-18). 사업장은 `/account` 그 주소일 때만 켜진다 — 앞부분 일치면 다른 탭에서도 함께 켜진다.
  */
 export const accountTabs: readonly NavItem[] = [
-  { title: '사업장', url: '/setup', icon: 'settings' }
+  { title: '사업장', url: '/account', icon: 'settings', exact: true }
 ];
 
 /** 결과 화면 안 탭이다(04-results §4.1). 결과 화면의 탭 줄과 머리 찾기 판이 이 목록 하나를 읽는다. */
@@ -114,8 +123,8 @@ export const menuGroups: readonly NavGroup[] = [
  */
 export const upcomingTabs: readonly { readonly group: string; readonly title: string }[] = [
   { group: '성적', title: '월간 리포트' },
-  { group: '내 계정', title: '이용권' },
-  { group: '내 계정', title: '확장 연결' }
+  { group: '내 계정', title: '지난 리포트' },
+  { group: '내 계정', title: '연락·알림' }
 ];
 
 /**

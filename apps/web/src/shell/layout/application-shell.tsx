@@ -11,6 +11,8 @@ interface ApplicationShellProps {
   readonly account?: React.ReactNode;
   /** 운영자 메뉴를 그릴지는 세션이 답하므로, 그 판정을 하는 문을 같은 방식으로 주입받는다. */
   readonly operatorGate?: (menu: React.ReactNode) => React.ReactNode;
+  /** 메뉴 넷과 `내 계정` 하나 가운데 무엇을 그릴지도 세션이 답하므로 같은 방식으로 주입받는다(ADR 0089 사용자 결정 F). */
+  readonly menuGate?: (full: React.ReactNode, accountOnly: React.ReactNode) => React.ReactNode;
   /** 머리 찾기 칸도 endpoint를 읽으므로 같은 방식으로 주입받는다(#938). Ctrl K는 이 칸이 받는다 — 가운데 명령 창은 걷었다. */
   readonly search?: (menu: readonly NavGroup[], operator: NavGroup) => React.ReactNode;
 }
@@ -23,6 +25,7 @@ export function ApplicationShell({
   children,
   account,
   operatorGate,
+  menuGate,
   search
 }: ApplicationShellProps) {
   return (
@@ -34,7 +37,7 @@ export function ApplicationShell({
         본문으로 건너뛰기
       </a>
       <div data-workspace-shell className='flex min-h-dvh flex-col bg-background'>
-        <TopBar account={account} operatorGate={operatorGate} search={search} />
+        <TopBar account={account} operatorGate={operatorGate} menuGate={menuGate} search={search} />
         <main id='main-content' tabIndex={-1} className='flex-1 scroll-mt-15 outline-none'>
           <div data-slot='workspace-columns'>
             <div data-slot='workspace-page'>{children}</div>

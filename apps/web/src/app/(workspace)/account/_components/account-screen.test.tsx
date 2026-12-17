@@ -21,9 +21,9 @@ mock.module('@/capabilities/account', () => ({
   signOutAndDiscardAccountCache: async () => undefined
 }));
 
-const { SetupScreen } = await import('./setup-screen');
-const { BusinessRegisterForm } = await import('./business-register-form');
-const { BusinessLocationForm } = await import('./business-location-form');
+const { AccountScreen } = await import('./account-screen');
+const { BusinessRegisterForm } = await import('../_business/components/business-register-form');
+const { BusinessLocationForm } = await import('../_business/components/business-location-form');
 
 const registered = [
   {
@@ -83,7 +83,7 @@ function show(next: Partial<AccountSessionView>, returnPath?: string, nextSeed?:
   }
   return render(
     <QueryClientProvider client={client}>
-      <SetupScreen returnPath={returnPath} />
+      <AccountScreen returnPath={returnPath} />
     </QueryClientProvider>
   );
 }
@@ -98,14 +98,14 @@ const active: CurrentSessionV1Response = {
   operator: false
 };
 
-describe('설정 화면 상태', () => {
+describe('내 계정 사업장 탭 상태', () => {
   test('미로그인이면 등록 화면 대신 로그인 안내와 복귀 경로를 담은 링크를 보여 준다', () => {
     const screen = show({ session: { state: 'unauthenticated' } });
 
     expect(screen.container.textContent).toContain('로그인이 필요해요');
     expect(
       screen.container.querySelector('a:not([data-slot="account-tab"])')?.getAttribute('href')
-    ).toBe('/login?next=%2Fsetup');
+    ).toBe('/login?next=%2Faccount');
   });
 
   test('초기화 미완료는 미로그인과 다른 화면이며 명시적 시작 버튼을 보여 준다', () => {
@@ -135,11 +135,11 @@ describe('설정 화면 상태', () => {
     expect(screen.container.textContent).not.toContain('돌아가기');
   });
 
-  test('활성 세션은 준비 순서·사업장 추가·사업장 판을 이 순서로 보이고 제목은 내 계정이다', () => {
+  test('활성 세션은 준비 순서·사업장 추가·사업장 판을 이 순서로 보이고 옛 제목을 쓰지 않는다', () => {
     const screen = show({ session: active, principalId: active.principalId });
     const text = screen.container.textContent ?? '';
 
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('내 계정');
+    // 화면 제목 `내 계정`은 탭들이 함께 쓰는 layout이 그린다(#317).
     expect(text).not.toContain('내 설정');
     expect(text.indexOf('준비 순서')).toBeLessThan(text.indexOf('사업장 추가'));
     expect(text.indexOf('사업장 추가')).toBeLessThan(text.indexOf('사업장 2곳'));
@@ -164,9 +164,10 @@ describe('설정 화면 상태', () => {
       operatorPhone: '010-2222-3333'
     });
 
-    expect(screen.getByRole('link', { name: '010-2222-3333' }).getAttribute('href')).toBe(
-      'tel:010-2222-3333'
-    );
+    // 준비 순서 줄과 넓은 화면 이용권 판이 같은 줄을 갖고, 폭에 따라 하나만 보인다(account-screen.css).
+    for (const link of screen.getAllByRole('link', { name: '010-2222-3333' })) {
+      expect(link.getAttribute('href')).toBe('tel:010-2222-3333');
+    }
   });
 
   test('사업장이 둘 이상이면 표로 보이고 확장 연결 수와 사업장별 연결 날짜를 함께 보인다', () => {
@@ -232,9 +233,9 @@ describe('설정 화면 상태', () => {
     });
 
     expect(screen.getAllByRole('heading', { name: '사업장 추가' })).toHaveLength(1);
-    expect(screen.container.querySelector('.setup-main #business-add-title')).toBeTruthy();
+    expect(screen.container.querySelector('.account-main #business-add-title')).toBeTruthy();
     expect(screen.container.textContent).toContain('등록 전');
-    expect(screen.container.querySelector('.setup-add')).toBeNull();
+    expect(screen.container.querySelector('.account-add')).toBeNull();
   });
 
   test('member는 등록 입력이 비활성이고 이유를 문장으로 말한다', () => {

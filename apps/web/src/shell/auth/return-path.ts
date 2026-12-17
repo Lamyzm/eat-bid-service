@@ -11,7 +11,7 @@ export const DEFAULT_RETURN_PATH = '/today';
  * 넘기는 `callbackURL`은 브라우저 탐색이라 검증된 상대 경로 전체를 그대로 쓴다. 두 경계의 요구가 달라서
  * 함수도 둘이다.
  */
-const REDIRECT_TARGETS = ['/', '/today', '/work', '/setup'] as const;
+const REDIRECT_TARGETS = ['/', '/today', '/work', '/account'] as const;
 
 /**
  * 공고 상세는 이 앱에서 가장 흔한 복귀 지점이라 목록에 적을 수 없는 동적 route를 하나 더 받는다.
@@ -31,7 +31,7 @@ export const RETURN_PATH_PARAMETER = 'next';
 export const RETURN_PATH_HEADER = 'x-eatbid-return-path';
 
 export type LoginRoute = '/login' | `/login?${string}`;
-export type SetupRoute = '/setup' | `/setup?${string}`;
+export type SetupRoute = '/account' | `/account?${string}`;
 /** typedRoutes의 `Route`는 동적 route를 literal 형태로만 인정하므로 공고 상세 template을 함께 적는다. */
 export type ReturnRoute = Route | `/auctions/${string}`;
 
@@ -128,12 +128,12 @@ export function loginRouteWithReturn(returnPath: unknown): LoginRoute {
 }
 
 /**
- * 설정 화면 링크다. 로그인만 끝난 사용자를 여기로 보낼 때 원래 보던 화면을 잃지 않게 같은 parameter를
+ * 내 계정 화면 링크다(옛 `/setup`, #317). 로그인만 끝난 사용자를 여기로 보낼 때 원래 보던 화면을 잃지 않게 같은 parameter를
  * 그대로 이어 나른다. 사업자등록번호처럼 사용자 자료를 URL에 담지 않는다.
  */
 export function setupRouteWithReturn(returnPath: unknown): SetupRoute {
-  if (!isSameAppReturnPath(returnPath)) return '/setup';
-  return `/setup?${returnQuery(returnPath)}`;
+  if (!isSameAppReturnPath(returnPath)) return '/account';
+  return `/account?${returnQuery(returnPath)}`;
 }
 
 function returnQuery(returnPath: unknown): string {

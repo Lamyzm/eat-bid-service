@@ -66,7 +66,7 @@ test('세션은 있지만 초기화가 끝나지 않은 계정은 설정 화면�
     { name: SESSION_COOKIE_NAME, value: UNINITIALIZED_SESSION_COOKIE_VALUE, url: baseURL! }
   ]);
   await page.goto(`/auctions/${AUCTION_ID}`);
-  await expect(page).toHaveURL(new RegExp(`/setup\\?next=%2Fauctions%2F${AUCTION_ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/account\\?next=%2Fauctions%2F${AUCTION_ID}$`));
 });
 
 test('화면 응답은 검색 색인을 거부한다', async ({ page }) => {

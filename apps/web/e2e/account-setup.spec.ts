@@ -46,7 +46,7 @@ async function signedInContext(browser: Browser, cookie: string): Promise<Browse
 }
 
 async function initializeAccount(page: Page): Promise<void> {
-  await page.goto('/setup');
+  await page.goto('/account');
   await page.getByRole('button', { name: '시작하기' }).click();
   await expect(page.getByLabel('사업자등록번호')).toBeVisible();
 }
@@ -111,13 +111,13 @@ test.describe('로그인 계정의 사업자 설정', () => {
     const guest = await browser.newContext();
     const page = await guest.newPage();
 
-    await page.goto('/setup');
-    await expect(page).toHaveURL(`${WEB_ORIGIN}/login?next=%2Fsetup`);
+    await page.goto('/account');
+    await expect(page).toHaveURL(`${WEB_ORIGIN}/login?next=%2Faccount`);
     await expect(page.getByRole('button', { name: 'Google로 로그인' })).toBeEnabled();
 
-    // 보던 공고에서 설정으로 왔다면 로그인 화면까지 그 경로를 잃지 않는다.
-    await page.goto(`/setup?next=${ENCODED_AUCTION_PATH}`);
-    await expect(page).toHaveURL(`${WEB_ORIGIN}/login?next=${ENCODED_AUCTION_PATH}`);
+    // 내 계정은 이제 업무 묶음이라 쿠키가 없으면 proxy가 먼저 로그인으로 돌린다(#317). 복귀 query가 실린 주소도 화면을 열지 않는다.
+    await page.goto(`/account?next=${ENCODED_AUCTION_PATH}`);
+    await expect(page).toHaveURL(new RegExp(`^${WEB_ORIGIN}/login\\?next=`));
 
     // 2026-09-10 사용자 결정 이후 공개 화면은 없다(ADR 0032 §12) — 오늘 화면도 로그인으로 보낸다.
     // 로그인한 사용자가 실제 Nest 위에서 공고 상세를 보는 검사는 옛 상세와 함께 지운 own-bid.spec.ts가
@@ -129,7 +129,7 @@ test.describe('로그인 계정의 사업자 설정', () => {
 
   test('초기화 실패는 세션을 지우지 않고 같은 버튼으로 다시 시도할 수 있다', async () => {
     await firstPage.route(`**${initializationPath}`, (route) => route.abort());
-    await firstPage.goto('/setup');
+    await firstPage.goto('/account');
     const initialize = firstPage.getByRole('button', { name: '시작하기' });
     await initialize.click();
     await expect(firstPage.getByText('시작하지 못했어요')).toBeVisible();
@@ -214,7 +214,7 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await secondPage.goto(`/login?next=${ENCODED_AUCTION_PATH}`);
 
     // 아직 시작하지 않은 계정은 로그인 화면에 머물지 않고 설정으로 가되 돌아갈 곳을 그대로 가져간다.
-    await expect(secondPage).toHaveURL(`${WEB_ORIGIN}/setup?next=${ENCODED_AUCTION_PATH}`);
+    await expect(secondPage).toHaveURL(`${WEB_ORIGIN}/account?next=${ENCODED_AUCTION_PATH}`);
     await expect(secondPage.getByRole('link', { name: '공고로 돌아가기' })).toHaveAttribute(
       'href',
       AUCTION_PATH
@@ -281,8 +281,8 @@ test.describe('로그인 계정의 사업자 설정', () => {
 
     const replay = await signedInContext(browser, reusedCookie);
     const page = await replay.newPage();
-    await page.goto('/setup');
-    await expect(page).toHaveURL(`${WEB_ORIGIN}/login?next=%2Fsetup`);
+    await page.goto('/account');
+    await expect(page).toHaveURL(`${WEB_ORIGIN}/login?next=%2Faccount`);
     await replay.close();
   });
 
@@ -291,6 +291,6 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await firstPage.getByRole('button', { name: '계정 메뉴' }).click();
     await firstPage.getByRole('menuitem', { name: '사업장' }).click();
     // 보던 화면으로 돌아갈 길을 함께 싣는다. 받는 쪽이 같은 앱 경로인지 다시 판정한다.
-    await expect(firstPage).toHaveURL(`${WEB_ORIGIN}/setup?next=%2Fresults`);
+    await expect(firstPage).toHaveURL(`${WEB_ORIGIN}/account?next=%2Fresults`);
   });
 });

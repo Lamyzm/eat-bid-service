@@ -15,13 +15,13 @@ import {
 import { ReadFailure } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 
-import { extensionRow } from '../_utils/readiness-view';
+import { extensionRow } from '@/app/(workspace)/account/_utils/readiness-view';
 import {
   businessAccessibleName,
   businessListName,
   businessNumberDisplay,
   supplierStatusShort
-} from '../_utils/registered-business-view';
+} from '../utils/registered-business-view';
 import { BusinessLocationForm } from './business-location-form';
 import { BusinessRevokeButton } from './business-revoke-button';
 import { BusinessTable } from './business-table';

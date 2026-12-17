@@ -1,11 +1,11 @@
 /**
- * @module 책임: 내 계정 맨 앞의 준비 순서 판 — 로그인 계정과 세 줄(사업장·이용권·크롬 확장)의 번호·체크, 상태 값, 줄마다 행동 하나와 지금 줄
- * 표시를 그린다(PDR-0017 결정 2·3·5·6, onboarding spec §1.2, #1065). 이용권·확장 줄은 준비 상태 조회 하나에서 오고, 그 조회가 실패해도
+ * @module 책임: 내 계정 맨 앞의 준비 순서 판 — 세 줄(사업장·이용권·크롬 확장)의 번호·체크, 상태 값, 줄마다 행동 하나와 지금 줄 표시, 이용권이
+ * 없을 때 머리의 대기 그림을 그린다(PDR-0017 결정 2·3·5·6, onboarding spec §1.2, #1065, 이용권 대기 #317). 이용권·확장 줄은 준비 상태 조회 하나에서 오고, 그 조회가 실패해도
  * 사업장 줄은 사업장 목록에서 따로 선다.
  */
 'use client';
 
-import { customerStateCopy } from '@eatbid/state-words';
+import { ART_SOURCES, customerStateCopy } from '@eatbid/state-words';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -14,11 +14,19 @@ import { cn } from '@/shared/lib/cn';
 import { EXTENSION_STORE_URL } from '@/shared/lib/external-urls';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { businessInfo } from '@/shell/site/business-info';
 
-import { ExtensionActions } from '../_extension/components/extension-actions';
-import { currentStep, extensionRow, passRow, type ReadinessStep } from '../_utils/readiness-view';
+import { ExtensionActions } from '@/app/(workspace)/account/_extension/components/extension-actions';
+import {
+  currentStep,
+  extensionRow,
+  passRow,
+  type ReadinessStep
+} from '@/app/(workspace)/account/_utils/readiness-view';
 import { ContactPhoneRow } from './contact-phone-row';
+import { OperatorContactLine } from './operator-contact-line';
+
+/** 이용권이 없을 때 블록 머리에 서는 그림이다(상태 사전 그림 열쇠 `pass-waiting`, 10-next-batch §10.2). 꾸밈이라 낭독하지 않는다. */
+const PASS_WAITING_ART = ART_SOURCES['pass-waiting']?.emoji ?? null;
 
 function Mark({
   done,
@@ -93,19 +101,15 @@ function Row({
 
 export function ReadinessPanel({
   scope,
-  accountLabel,
   businessCount,
   canWrite
 }: {
   readonly scope: PrivateWorkspaceScope;
-  /** 어느 Google 계정으로 들어왔는지(12-09 사고). 이름이 없으면 가린 메일이다. */
-  readonly accountLabel: string;
   /** 사업장 목록을 아직 못 읽었으면 null이다. 사업장 줄은 이 값에서 서고 준비 상태 조회와 묶이지 않는다. */
   readonly businessCount: number | null;
   readonly canWrite: boolean;
 }) {
   const readiness = useQuery(accountQueries.readiness(scope));
-  const contact = useQuery(accountQueries.operatorContact(scope));
   const pass = readiness.data === undefined ? null : passRow(readiness.data.pass);
   const extension = readiness.data === undefined ? null : extensionRow(readiness.data.businesses);
   const step: ReadinessStep | null =
@@ -116,17 +120,19 @@ export function ReadinessPanel({
           passDone: pass?.done ?? false,
           extensionDone: extension?.done ?? false
         });
-  const operatorPhone = contact.data?.contact.phoneNumber ?? null;
 
   return (
     <section aria-labelledby='readiness-title' className='rounded-panel bg-panel p-5'>
-      <div className='flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1'>
+      {/* 그림은 늘 같은 높이(28) 자리를 잡아 이용권 답이 늦게 와도 아래 줄이 밀리지 않는다. 로그인 계정은 화면 머리가 보인다(#317). */}
+      <div className='flex h-7 items-center gap-2'>
         <h2 id='readiness-title' className='text-body font-bold'>
           준비 순서
         </h2>
-        <span className='text-label text-ink-3'>
-          로그인 계정 <strong className='text-body text-ink-1'>{accountLabel}</strong>
-        </span>
+        {readiness.data?.pass.state === 'none' && PASS_WAITING_ART !== null ? (
+          <span aria-hidden className='text-title leading-none'>
+            {PASS_WAITING_ART}
+          </span>
+        ) : null}
       </div>
       <ol className='mt-2'>
         <Row
@@ -172,19 +178,12 @@ export function ReadinessPanel({
                 </span>
               ) : null}
               {pass?.fact ? <span className='text-ink-2'>{pass.fact}</span> : null}
-              {pass !== null && !pass.done && operatorPhone !== null ? (
-                <span>
-                  <span className='text-ink-3'>문의</span>{' '}
-                  <a
-                    href={`tel:${operatorPhone}`}
-                    className='font-semibold text-brand-strong tabular-nums'
-                  >
-                    {operatorPhone}
-                  </a>
-                  {businessInfo.supportHours === null ? null : (
-                    <span className='text-ink-3'> {businessInfo.supportHours}</span>
-                  )}
-                </span>
+              {/* 연장 길과 문의는 넓은 화면에서 오른쪽 이용권 판이 같은 말을 하므로 그 판이 설 때 이 줄에서는 접는다(account-screen.css). */}
+              {pass?.renewal ? (
+                <span className='account-pass-extra text-ink-2'>{pass.renewal}</span>
+              ) : null}
+              {pass !== null && !pass.done ? (
+                <OperatorContactLine scope={scope} className='account-pass-extra' />
               ) : null}
               {pass !== null && !pass.done ? (
                 <ContactPhoneRow scope={scope} canWrite={canWrite} />
