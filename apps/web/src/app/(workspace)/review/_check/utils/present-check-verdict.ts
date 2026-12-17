@@ -5,7 +5,11 @@
 import type { Verdict } from '@/entities/auction-ledger/utils/ledger-score';
 import { groupDigits } from '@/shared/lib/number-format';
 
-export const SALES_TEXT = { works: '먹힘', 'not-working': '안 먹힘', undecided: '판단 불가' } as const;
+export const SALES_TEXT = {
+  works: '먹힘',
+  'not-working': '안 먹힘',
+  undecided: '판단 불가'
+} as const;
 
 /** 두 평균의 배수를 소수 첫째로 낸다. 1.0배 이하나 분모 0이면 null이다. */
 function ratioText(top: bigint, bottom: bigint): string | null {
@@ -59,4 +63,3 @@ export function headlineOf(
       return null;
   }
 }
-
