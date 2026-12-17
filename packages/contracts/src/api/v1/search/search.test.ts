@@ -30,8 +30,28 @@ describe("머리 찾기 계약(#938)", () => {
     expect(headSearchV1ResponseSchema.safeParse({ ...response, areas: six }).success).toBe(false);
   });
 
-  test("업체 묶음·고객 표지는 받지 않는다", () => {
-    expect(headSearchV1ResponseSchema.safeParse({ ...response, firms: [] }).success).toBe(false);
+  test("업체 묶음은 다섯 줄과 전체 수 또는 이용권 없음으로만 싣는다(#1005)", () => {
+    const row = {
+      supplierPartyId: "3234",
+      name: "동원축산",
+      sameName: true,
+      lastBidAt: "2026-12-11T01:00:00Z",
+      recent: { auctionCount: 249, wonCount: 3, topOrganization: null },
+    };
+    const ready = { ...response, firms: { state: "ready", rows: [row], totalCount: 12 } };
+    expect(headSearchV1ResponseSchema.parse(ready)).toEqual(ready);
+    expect(headSearchV1ResponseSchema.parse({ ...response, firms: { state: "no-pass" } }).firms).toEqual({ state: "no-pass" });
+    const six = { ...response, firms: { state: "ready", rows: Array.from({ length: 6 }, () => row), totalCount: 6 } };
+    expect(headSearchV1ResponseSchema.safeParse(six).success).toBe(false);
+    expect(headSearchV1ResponseSchema.safeParse({ ...response, firms: { state: "ready", rows: [{ ...row, isCustomer: true }], totalCount: 1 } }).success).toBe(false);
+  });
+
+  test("업체 묶음은 include=firms 한 값으로만 청한다", () => {
+    expect(headSearchQuerySchema.parse({ q: "동원", include: "firms" })).toEqual({ q: "동원", include: "firms" });
+    expect(headSearchQuerySchema.safeParse({ q: "동원", include: "schools" }).success).toBe(false);
+  });
+
+  test("고객 표지는 받지 않는다", () => {
     const organization = { ...response.organizations[0], isCustomer: true };
     expect(headSearchV1ResponseSchema.safeParse({ ...response, organizations: [organization] }).success).toBe(false);
   });

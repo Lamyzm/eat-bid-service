@@ -20,6 +20,7 @@ import { auctionItemCellsResponse } from './auction-item-cells-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
 import { floorLinesResponse } from './floor-lines-fixture';
+import { firmResponse } from './firm-fixture';
 import { headSearchResponse } from './head-search-fixture';
 import { myBidBoardResponse } from './my-bid-board-fixture';
 import { workBoardFixtureResponse } from './work-board-fixture';
@@ -306,6 +307,10 @@ Bun.serve({
     // 모든 화면 위 머리 찾기 칸이다(#938). 판이 열릴 때 브라우저가 읽는다.
     const headSearch = headSearchResponse(request);
     if (headSearch) return headSearch;
+
+    // 업체 찾기·업체 상세다(#1005). 업체 화면 플래그가 켜진 web만 읽는다.
+    const firm = firmResponse(request);
+    if (firm) return firm;
 
     // 운영 화면 셋은 읽기가 끊긴 경우만 검사한다(#450). 오류 경계가 운영 탭과 위 머리를 남기는지 보려는 것이다.
     const operatorAdminFailure = operatorAdminFailureResponse(request);

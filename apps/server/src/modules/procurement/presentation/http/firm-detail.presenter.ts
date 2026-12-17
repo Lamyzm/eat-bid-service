@@ -1,5 +1,5 @@
 /** @module 책임: 업체 상세·업체 찾기 record 셋(머리·요약, 넣은 공고, 이름 검색)을 공개 V1 응답으로 옮기는 순수 presenter다. */
-import type { FirmBidsV1Response, FirmProfileV1Response, FirmSearchV1Response } from "@eatbid/contracts";
+import type { FirmBidsV1Response, FirmProfileV1Response, FirmSearchRowWire, FirmSearchV1Response } from "@eatbid/contracts";
 
 import {
   baseRelativeBidRateWire,
@@ -9,7 +9,7 @@ import {
   instantText,
   martBuildLineageWire,
 } from "../../../../platform/http/wire";
-import type { FirmOrganizationRecord } from "../../application/firm-detail-reader";
+import type { FirmOrganizationRecord, FirmSearchRowRecord } from "../../application/firm-detail-reader";
 import type { FirmBidsRecord, FirmProfileRecord, FirmScopeRecord } from "../../application/firm-detail";
 import type { Gated } from "../../application/firm-failures";
 import type { FirmSearchRecord } from "../../application/search-firms";
@@ -102,22 +102,27 @@ export function toFirmBidsResponse(gated: Gated<FirmBidsRecord>): FirmBidsV1Resp
   };
 }
 
+/** 업체 찾기 한 줄이다. 머리 찾기 판의 업체 묶음(#1005)도 같은 줄 꼴이라 함께 쓴다. */
+export function toFirmSearchRowWire(row: FirmSearchRowRecord): FirmSearchRowWire {
+  return {
+    supplierPartyId: bigintText(row.supplierPartyId),
+    name: row.name,
+    sameName: row.sameName,
+    lastBidAt: instantText(row.lastBidAt),
+    recent: {
+      auctionCount: row.recentAuctionCount,
+      wonCount: row.recentWonCount,
+      topOrganization: row.topOrganization === null ? null : organizationWire(row.topOrganization),
+    },
+  };
+}
+
 export function toFirmSearchResponse(gated: Gated<FirmSearchRecord>): FirmSearchV1Response {
   if (gated.kind === "no-pass") return NO_PASS;
   const record = gated.value;
   return {
     state: "ready",
-    rows: record.rows.map((row) => ({
-      supplierPartyId: bigintText(row.supplierPartyId),
-      name: row.name,
-      sameName: row.sameName,
-      lastBidAt: instantText(row.lastBidAt),
-      recent: {
-        auctionCount: row.recentAuctionCount,
-        wonCount: row.recentWonCount,
-        topOrganization: row.topOrganization === null ? null : organizationWire(row.topOrganization),
-      },
-    })),
+    rows: record.rows.map(toFirmSearchRowWire),
     sameNameCount: record.sameNameCount,
     totalCount: record.totalCount,
     nextCursor: bigintText(record.nextCursor),

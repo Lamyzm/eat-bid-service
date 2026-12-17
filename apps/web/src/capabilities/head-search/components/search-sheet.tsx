@@ -13,14 +13,13 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/shared/ui/dia
 import { Icons } from '@/shared/ui/icons';
 
 import { headSearchMaxLength, useHeadSearch } from '../hooks/use-head-search';
-import { panelView } from '../utils/panel-view';
+import { panelView, searchPlaceholder } from '../utils/panel-view';
 import {
   BUSINESS_CHIPS_TOUCH,
   type HeadSearchBusiness,
   type HeadSearchMenuGroup,
   type SearchOption
 } from '../utils/search-options';
-import { SEARCH_PLACEHOLDER } from '../utils/panel-view';
 import { SearchPanelBody } from './search-panel-body';
 
 interface SearchSheetProps {
@@ -28,6 +27,8 @@ interface SearchSheetProps {
   readonly onOpenChange: (open: boolean) => void;
   readonly menuGroups: readonly HeadSearchMenuGroup[];
   readonly businesses: readonly HeadSearchBusiness[];
+  /** 업체 화면 플래그다(#1005). */
+  readonly firms: boolean;
   readonly onChoose: (option: SearchOption | null) => void;
   /** 닫은 뒤 초점이 돌아갈 `찾기` 단추다. 대화상자를 단추가 아니라 상태(Ctrl K 포함)로 열어 Base UI가 스스로 알지 못한다. */
   readonly returnFocus: React.RefObject<HTMLButtonElement | null>;
@@ -41,19 +42,22 @@ export function SearchSheet({
   onOpenChange,
   menuGroups,
   businesses,
+  firms,
   onChoose,
   returnFocus
 }: SearchSheetProps) {
   const id = useId();
   const [text, setText] = useState('');
-  const search = useHeadSearch(text);
+  const search = useHeadSearch(text, firms);
+  const placeholder = searchPlaceholder(firms);
   const view = panelView(
     text,
     menuGroups,
     search,
     businesses,
     BUSINESS_CHIPS_TOUCH,
-    open ? window.location.pathname : null
+    open ? window.location.pathname : null,
+    firms
   );
   const change = (next: boolean) => {
     if (!next) setText('');
@@ -93,12 +97,12 @@ export function SearchSheet({
             <div className='flex h-11 min-w-0 flex-1 items-center gap-2 rounded-control bg-panel px-3 ring-2 ring-ring ring-inset'>
               <Icons.search aria-hidden className='size-4 shrink-0 text-ink-2' />
               <label htmlFor={`${id}-q`} className='sr-only'>
-                {SEARCH_PLACEHOLDER}
+                {placeholder}
               </label>
               <ComboboxInput
                 id={`${id}-q`}
                 autoFocus
-                placeholder={SEARCH_PLACEHOLDER}
+                placeholder={placeholder}
                 maxLength={headSearchMaxLength}
                 autoComplete='off'
                 spellCheck={false}
