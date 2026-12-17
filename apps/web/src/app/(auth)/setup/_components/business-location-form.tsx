@@ -27,7 +27,6 @@ export function BusinessLocationForm({ business, scope, canWrite }: BusinessLoca
           {(field) => (
             <field.TextField
               label='사업장 주소 (선택)'
-              description='주소는 직접 입력합니다.'
               autoComplete='off'
               placeholder='예: 서울특별시 중구 세종대로 110'
               className='min-w-0 flex-1'

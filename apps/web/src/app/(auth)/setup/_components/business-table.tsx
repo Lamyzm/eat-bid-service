@@ -1,0 +1,151 @@
+/**
+ * @module 책임: 사업장이 둘 이상일 때의 사업장 표 — 이름·사업자번호·투찰 기록·크롬 확장·주소 칸과 줄마다 `고치기`, 누르면 그 줄 아래로 펴지는
+ * 주소 칸과 `목록에서 빼기`를 그린다(#1065 시안). 좁은 표에서는 뒤 칸을 숨기고 그 값을 이름 칸 둘째 줄에 보인다(09 §9.1 규칙 7).
+ */
+'use client';
+
+import { Fragment, useState } from 'react';
+
+import type { PrivateWorkspaceScope, RegisteredBusiness } from '@/api/account';
+import { Button } from '@/shared/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableCellSub,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@/shared/ui/table';
+
+import {
+  businessAccessibleName,
+  businessListName,
+  businessNumberDisplay,
+  supplierStatusShort
+} from '../_utils/registered-business-view';
+import { BusinessLocationForm } from './business-location-form';
+import { BusinessRevokeButton } from './business-revoke-button';
+
+// kit 표는 숫자 칸 정렬(오른쪽)이 기본이다. 이 표의 칸은 글이라 왼쪽에 둔다.
+const WIDE_ONLY = 'hidden text-left @[44rem]/table:table-cell';
+const COLUMNS = 6;
+
+export function BusinessTable({
+  businesses,
+  connections,
+  scope,
+  canWrite
+}: {
+  readonly businesses: readonly RegisteredBusiness[];
+  /** 사업장별 확장 연결 날짜다. 준비 상태를 못 읽었으면 null이라 칸에 `–`를 둔다. */
+  readonly connections: ReadonlyMap<string, string | null> | null;
+  readonly scope: PrivateWorkspaceScope;
+  readonly canWrite: boolean;
+}) {
+  const [open, setOpen] = useState<string | null>(null);
+
+  return (
+    <Table density='kit' aria-label='등록한 사업장'>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope='col'>이름</TableHead>
+          <TableHead scope='col' className={WIDE_ONLY}>
+            사업자번호
+          </TableHead>
+          <TableHead scope='col' className={WIDE_ONLY}>
+            투찰 기록
+          </TableHead>
+          <TableHead scope='col' className={WIDE_ONLY}>
+            크롬 확장
+          </TableHead>
+          <TableHead scope='col' className={WIDE_ONLY}>
+            주소
+          </TableHead>
+          <TableHead scope='col'>
+            <span className='sr-only'>고치기</span>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {businesses.map((business, index) => {
+          const name = businessListName(business, index);
+          const number = businessNumberDisplay(business.businessNumber);
+          const record = supplierStatusShort(business);
+          const linked = business.supplier.kind === 'linked';
+          const connectedOn = connections?.get(business.businessId) ?? null;
+          const extension =
+            connections === null ? '–' : connectedOn === null ? '연결 전' : `연결됨 ${connectedOn}`;
+          const connected = connections !== null && connectedOn !== null;
+          const address = business.location?.addressText ?? '없음';
+          const isOpen = open === business.businessId;
+          const panelId = `business-edit-${business.businessId}`;
+          return (
+            <Fragment key={business.businessId}>
+              <TableRow>
+                <TableHead
+                  scope='row'
+                  className={business.supplierLabel === null ? 'text-ink-3' : undefined}
+                >
+                  {name}
+                  <TableCellSub className='@[44rem]/table:hidden'>
+                    {number} · 투찰 기록 {record} · {extension}
+                  </TableCellSub>
+                </TableHead>
+                <TableCell className={WIDE_ONLY}>{number}</TableCell>
+                <TableCell
+                  className={`${WIDE_ONLY} ${linked ? 'text-brand-strong' : 'text-ink-3'}`}
+                >
+                  {record}
+                </TableCell>
+                <TableCell className={`${WIDE_ONLY} ${connected ? '' : 'text-ink-3'}`}>
+                  {extension}
+                </TableCell>
+                <TableCell
+                  className={`${WIDE_ONLY} max-w-80 truncate ${business.location === null ? 'text-ink-3' : ''}`}
+                >
+                  {address}
+                </TableCell>
+                <TableCell className='text-right'>
+                  <Button
+                    type='button'
+                    variant='neutral'
+                    size='chip'
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    aria-label={`${name} ${number} 고치기`}
+                    onClick={() => setOpen(isOpen ? null : business.businessId)}
+                  >
+                    고치기
+                  </Button>
+                </TableCell>
+              </TableRow>
+              {isOpen ? (
+                <tr id={panelId}>
+                  <td
+                    colSpan={COLUMNS}
+                    className='border-b border-line bg-surface px-cell-first py-3'
+                  >
+                    <section
+                      aria-label={businessAccessibleName(business)}
+                      className='flex flex-wrap items-end justify-between gap-3'
+                    >
+                      <div className='min-w-0 flex-1 basis-80'>
+                        <BusinessLocationForm
+                          business={business}
+                          scope={scope}
+                          canWrite={canWrite}
+                        />
+                      </div>
+                      <BusinessRevokeButton business={business} scope={scope} canWrite={canWrite} />
+                    </section>
+                  </td>
+                </tr>
+              ) : null}
+            </Fragment>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}

@@ -61,6 +61,12 @@ export function kstMonthDayOf(milliseconds: number): string {
   return `${month}월 ${day}일`;
 }
 
+/** 밀리초 시각의 KST 짧은 날짜 글 `12-15`다(ui-words 날짜 꼴). 연도는 화면이 오늘을 알 때만 따로 붙인다. */
+export function kstShortDateOf(milliseconds: number): string {
+  const { month, day } = civilFromDays(Math.floor((milliseconds + KST_OFFSET) / DAY));
+  return `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 /** 밀리초 시각의 KST 달 글 `2026-11`이다(계약의 KST 달 글과 같은 꼴). */
 export function kstMonthTextOf(milliseconds: number): string {
   const { year, month } = civilFromDays(Math.floor((milliseconds + KST_OFFSET) / DAY));
