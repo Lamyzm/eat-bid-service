@@ -1,6 +1,6 @@
 /**
- * @module 책임: eaT 화면과 그 옆 eatbid 확장 창을 한 브라우저 틀에 나란히 세운 장면 한 장을 만든다. 첫 화면과 사용 방법 네 단계가
- * 같은 장면을 상태만 바꿔 쓴다.
+ * @module 책임: eaT 화면과 그 옆 eatbid 확장 창을 한 브라우저 틀에 나란히 세운 장면 한 장을 만든다. 첫 화면과 세 단계 무대의
+ * 셋째 단계가 같은 장면을 쓴다.
  */
 import { BrowserFrame } from './browser-frame';
 import './landing.css';
@@ -12,14 +12,12 @@ export function EatScene({
   view,
   panel,
   frame,
-  animateDrop = false,
   className
 }: {
   readonly label: string;
   readonly view: EatView;
   readonly panel: PanelState;
   readonly frame: 'hero' | 'step';
-  readonly animateDrop?: boolean;
   readonly className?: string;
 }) {
   return (
@@ -31,7 +29,7 @@ export function EatScene({
       className={className}
     >
       <div className='flex h-108'>
-        <EatScreen view={view} animateDrop={animateDrop} />
+        <EatScreen view={view} />
         <ExtensionPanel state={panel} />
       </div>
     </BrowserFrame>

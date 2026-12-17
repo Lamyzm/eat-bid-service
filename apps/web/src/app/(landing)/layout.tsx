@@ -1,7 +1,8 @@
-/** @module 책임: 첫 방문 랜딩(`/`)을 공개 셸에 세우고 위 머리에 쪽 안 메뉴와 로그인·시작하기 입구를 넣는다(#478). */
+/** @module 책임: 첫 방문 랜딩(`/`)을 공개 셸에 세우고 위 머리에 쪽 안 메뉴와 로그인·이용 신청 입구를 넣는다(#478, #1096). 넓은 창 배율은 `landing.css`가 셸째 건다. */
 import { PublicShell } from '@/shell/layout/public-shell';
 
 import { LandingHeader } from './_components/landing-header';
+import './_components/landing.css';
 
 export default function LandingLayout({ children }: { readonly children: React.ReactNode }) {
   return (
