@@ -42,15 +42,21 @@ const registered = [
   }
 ];
 
+type Pass =
+  | { readonly state: 'none' }
+  | { readonly state: 'active'; readonly expiresOn: string; readonly endingSoon: boolean };
+
 interface Seed {
   readonly businesses: typeof registered;
   readonly operatorPhone: string | null;
+  readonly pass: Pass;
 }
 
-let seed: Seed = { businesses: registered, operatorPhone: null };
+const NO_PASS: Pass = { state: 'none' };
+let seed: Seed = { businesses: registered, operatorPhone: null, pass: NO_PASS };
 
 function show(next: Partial<AccountSessionView>, returnPath?: string, nextSeed?: Partial<Seed>) {
-  seed = { businesses: registered, operatorPhone: null, ...nextSeed };
+  seed = { businesses: registered, operatorPhone: null, pass: NO_PASS, ...nextSeed };
   view = {
     session: undefined,
     isPending: false,
@@ -77,7 +83,7 @@ function show(next: Partial<AccountSessionView>, returnPath?: string, nextSeed?:
         businessId: business.businessId,
         firstEatObservedAt: index === 0 ? '2026-12-15T01:00:00Z' : null
       })),
-      pass: { state: 'none' }
+      pass: seed.pass
     });
     client.setQueryData(accountQueries.businesses(scope).queryKey, { businesses: seed.businesses });
   }
@@ -168,6 +174,29 @@ describe('내 계정 사업장 탭 상태', () => {
     for (const link of screen.getAllByRole('link', { name: '010-2222-3333' })) {
       expect(link.getAttribute('href')).toBe('tel:010-2222-3333');
     }
+  });
+
+  test('이용 중이면 만료일과 입금 확인 뒤 연장만 말하고 금액·계좌는 보이지 않는다', () => {
+    const screen = show({ session: active, principalId: active.principalId }, undefined, {
+      pass: { state: 'active', expiresOn: '2027-03-31', endingSoon: false }
+    });
+    const text = screen.container.textContent ?? '';
+
+    expect(text).toContain('이용 중');
+    expect(text).toContain('2027-03-31');
+    expect(text).toContain('입금 확인 뒤 연장');
+    // 요금 방식이 정해지기 전에는 금액·입금 계좌를 그리지 않는다(10-next-batch §10.5 1번).
+    expect(text).not.toContain('원');
+    expect(text).not.toContain('계좌');
+    // 이용권이 있으면 대기 그림을 세우지 않는다.
+    expect(text).not.toContain('🤝');
+  });
+
+  test('이용권이 없으면 준비 순서 머리에 대기 그림을 세운다', () => {
+    const screen = show({ session: active, principalId: active.principalId });
+    expect(
+      screen.container.querySelector('#readiness-title')?.parentElement?.textContent
+    ).toContain('🤝');
   });
 
   test('사업장이 둘 이상이면 표로 보이고 확장 연결 수와 사업장별 연결 날짜를 함께 보인다', () => {
