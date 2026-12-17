@@ -264,7 +264,7 @@ describe('패널 한 장', () => {
     expect(view.body.kind === 'value' ? view.body.models : null).toEqual({
       selectedName: 'K2',
       // 1등 V6 16건과 지난달 선정 K2 12건의 차이 4건, 변경 기준은 내림(1.5 × √16) + 1 = 7건이다.
-      reasonText: '1등과 지난달 선정이 4건 차이라 변경 기준 7건에 못 미쳐 유지',
+      reasonText: '1등과 지난달 선정이 4건 차이라 변경 기준 7건에 못\u00a0미쳐 유지',
       summaryText: '모델 3개 · 최근 6개월(2026-06~11)',
       basisText: '아래 낙찰 건수는 넣은 공고 44건에서 이 사업장 값만 모델 값으로 바꿔 다시 계산했어요(다른 업체 값과 예정가격은 그대로)',
       lines: [
