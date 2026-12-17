@@ -11,6 +11,7 @@ from eatbid.monitoring.explanation import explain
 from eatbid.monitoring.report_schedule import (
     SEOUL,
     planned_poll_open_ticks,
+    planned_watch_ticks,
     report_slot,
 )
 from eatbid.monitoring.state import UNOBSERVED, OpenViolation
@@ -23,6 +24,7 @@ from eatbid.monitoring.status_facts import (
     ReconcileFacts,
     StatusReport,
     Unavailable,
+    WatchFacts,
     WorkloadFacts,
 )
 from eatbid.monitoring.status_report import (
@@ -145,6 +147,54 @@ def test_정시_수집_계획_회차는_평일_08시부터_19시50분까지_10�
     assert planned_poll_open_ticks(start, end) == planned
 
 
+@pytest.mark.parametrize(
+    ("start", "end", "planned"),
+    [
+        (_kst(29, 0, 0), _kst(29, 1, 0), 30),  # 00:01~00:59 홀수 분
+        (_kst(29, 0, 1), _kst(29, 0, 3), 1),  # 끝은 들지 않는다
+        (
+            datetime(2026, 9, 29, 0, 0, 30, tzinfo=SEOUL),
+            _kst(29, 0, 4),
+            2,
+        ),  # 00:01·00:03
+        (_kst(29, 0, 2), _kst(29, 0, 3), 0),
+    ],
+    ids=["한_시간", "끝_제외", "초_올림", "빈_기간"],
+)
+def test_감시_줄_계획_회차는_홀수_분마다다(
+    start: datetime, end: datetime, planned: int
+) -> None:
+    assert planned_watch_ticks(start, end) == planned
+
+
+def test_감시_줄은_기록이_없으면_정상이고_실패나_빈_회차가_있으면_살펴보게_한다() -> (
+    None
+):
+    assert "· 감시 줄: 이 기간 기록 없음" in format_status_report(_정상_보고())
+    감시 = WatchFacts(
+        published=3,
+        no_new=590,
+        held=4,
+        paused=0,
+        failed=1,
+        missing=2,
+        new_count=5,
+        source_calls=1210,
+    )
+    보고 = _정상_보고(crawler=replace(_정상_보고().crawler, watch=감시))  # type: ignore[type-var]
+
+    assert _판정(보고)["크롤러"] == WARN
+    assert (
+        "· 감시 줄: 598회 (발행 3, 새 공고 없음 590, 보류 4, 멈춤 0, 실패 1, 줄 없음 2) · 새 공고 5건 · eaT 호출 1,210회"
+        in format_status_report(보고)
+    )
+    조용함 = replace(감시, failed=0, missing=0)
+    assert (
+        _판정(_정상_보고(crawler=replace(_정상_보고().crawler, watch=조용함)))["크롤러"]
+        == OK
+    )  # type: ignore[type-var]
+
+
 def test_모두_정상이면_구획마다_정상이라고_말하고_위반이_없어도_보낸다() -> None:
     문구 = format_status_report(_정상_보고())
 
@@ -247,7 +297,9 @@ def test_DB가_PVC_선언_용량보다_커도_디스크가_넉넉하면_정상�
     assert "%" in 문구 and "3338" not in 문구 and "볼륨" not in 문구
 
 
-def test_정시_수집에서_결과_없이_끝난_회차는_진행_중과_따로_세고_살펴보게_한다() -> None:
+def test_정시_수집에서_결과_없이_끝난_회차는_진행_중과_따로_세고_살펴보게_한다() -> (
+    None
+):
     """같은 회차의 닫히지 않은 쌍둥이 행이 "진행 중 72"로 보였다(2026-12-08, #388). 세는 쪽은 status_collect가 맡고,
     여기서는 끝맺지 못한 회차가 진행 중이라는 말로 숨지 않는지 본다."""
     크롤러 = replace(
@@ -274,7 +326,7 @@ def test_정시_수집에서_결과_없이_끝난_회차는_진행_중과_따로
 def test_일괄_대조는_결과마다_뜻이_있는_숫자만_적는다(
     status: str, ended_at: datetime | None, 기대_문구: str, 기대_판정: str
 ) -> None:
-    """"validated · 공고 0건 · 아직 도는 중"처럼 서로 모순인 줄을 내지 않는다(2026-12-08, #388)."""
+    """ "validated · 공고 0건 · 아직 도는 중"처럼 서로 모순인 줄을 내지 않는다(2026-12-08, #388)."""
     대조 = ReconcileFacts(
         status=status, started_at=_kst(29, 7, 0), ended_at=ended_at, published=512
     )
@@ -388,19 +440,22 @@ def test_같은_기대의_위반은_한_줄로_묶고_기간과_항목을_적는
     """2026-12-08 보고는 같은 종류 10건을 10줄로 되풀이해 보고의 절반을 덮었다(#388)."""
     지금 = datetime(2026, 12, 9, 8, 10, tzinfo=SEOUL)
     창들 = tuple(
-        _위반(f"unresolved-exclusion:2021060{index}:2021063{index}", 지금 - timedelta(days=77 - index * 4))
+        _위반(
+            f"unresolved-exclusion:2021060{index}:2021063{index}",
+            지금 - timedelta(days=77 - index * 4),
+        )
         for index in range(6)
     )
     품목 = OpenViolation(
         key="item-vocabulary-gap:org_round_summary:떡류",
         first_seen_at=(지금 - timedelta(days=79)).isoformat(),
         title="품목",
-        explanation=explain("품목 이름에 우리가 모르는 낱말이 나타났습니다", "품목 미상"),
+        explanation=explain(
+            "품목 이름에 우리가 모르는 낱말이 나타났습니다", "품목 미상"
+        ),
     )
 
-    문구 = format_status_report(
-        _정상_보고(now=지금, problems=(*창들, 품목))
-    )
+    문구 = format_status_report(_정상_보고(now=지금, problems=(*창들, 품목)))
 
     assert "⚠️ 열린 문제 7건(2가지)" in 문구
     assert "⚠️ 79일째 · 품목 이름에 우리가 모르는 낱말이 나타났습니다\n" in 문구
@@ -423,7 +478,7 @@ def test_같은_기대의_위반은_한_줄로_묶고_기간과_항목을_적는
 def test_보고의_급함은_열린_기간에_따라_바뀐다(
     열린_기간: timedelta, severity: str, 기대_급함: str
 ) -> None:
-    """"오늘 안에 보면 됨"이 77일 반복되면 급함 문장이 거짓이 된다(#388)."""
+    """ "오늘 안에 보면 됨"이 77일 반복되면 급함 문장이 거짓이 된다(#388)."""
     지금 = datetime(2026, 12, 9, 8, 10, tzinfo=SEOUL)
     위반 = _위반("unresolved-exclusion:a:b", 지금 - 열린_기간, severity=severity)
 

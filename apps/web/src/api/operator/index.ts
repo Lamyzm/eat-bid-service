@@ -1,6 +1,8 @@
 /**
  * @module 책임: browser consumer가 쓰는 운영자 고객·계정 이용권 명령, 사업장 지역 바꾸기, 연락처 설정, 업체 검색·고른 업체 남기기, 확인 대상
  * 넣기·빼기, 수집 관제 조회 공개 표면을 제공한다.
+ *
+ * @boundary-waiver source-file-size owner=#712 reason="계약 타입 다시 내보내기와 browserRequest를 묶는 한 줄짜리 명령 함수만 있는 공개 표면이라 나누면 소비자 import 자리만 갈라진다" splitTrigger="명령 함수에 조회 조립이나 결과 해석이 들어가거나 업체 영업 명령이 셋을 넘으면 업체 명령을 따로 묶는다"
  */
 import type {
   OperatorContactSettingV1Response,
@@ -16,6 +18,10 @@ import type {
   OperatorCustomerV1Response,
   OperatorRecentFirmsV1Response,
   TerminateAccountPassCommand,
+  AddOperatorNoteCommand,
+  OperatorFirmV1Response,
+  OperatorNoteBoardV1Response,
+  SetOperatorFirmDeclineCommand,
   ValueCheckCommandResult
 } from '@eatbid/contracts/api/v1/operator';
 
@@ -35,7 +41,18 @@ import {
   revokeOperatorCustomerBusinessWith,
   type DismissNewCustomerResult
 } from './customers';
+import {
+  clearOperatorFirmPhoneWith,
+  setOperatorFirmDeclineWith,
+  setOperatorFirmPhoneWith
+} from './firm-sales';
 import { recordOperatorRecentFirmWith } from './firms';
+import {
+  addOperatorNoteWith,
+  retractOperatorNoteWith,
+  type AddOperatorNoteResult,
+  type OperatorNoteTarget
+} from './notes';
 import { createOperatorQueries } from './queries';
 import { addValueCheckTargetWith, removeValueCheckTargetWith } from './value-check';
 
@@ -73,14 +90,40 @@ export type {
   OperatorCustomerStateFilter,
   OperatorCustomerSummary,
   OperatorCustomerV1Response,
+  OperatorFirm,
   OperatorFirmCandidate,
+  OperatorFirmCustomer,
+  OperatorFirmDeclineChange,
+  OperatorFirmPhone,
+  OperatorFirmSharedCustomersV1Response,
+  OperatorFirmV1Response,
+  SetOperatorFirmDeclineCommand,
+  OperatorFollowUpChoice,
+  OperatorCustomerNoteMatch,
+  OperatorNote,
+  OperatorNoteBoardV1Response,
+  OperatorNoteChannel,
+  OperatorRetractedNote,
   OperatorFirmLedgerRowWire,
   OperatorFirmLedgerV1Response,
   OperatorFirmSearchV1Response,
   OperatorRecentFirm,
   OperatorRecentFirmsV1Response,
-  OperatorUnsetBusiness,
-  OperatorUnsetBusinessesV1Response,
+  OperatorCustomerSharedCustomersV1Response,
+  OperatorSharedAttempt,
+  OperatorSharedAttemptsV1Response,
+  OperatorSharedBasis,
+  OperatorSharedBusiness,
+  OperatorSharedCounterpart,
+  OperatorSharedStanding,
+  OperatorSharedSummary,
+  OperatorSharedUncountable,
+  OperatorTask,
+  OperatorTaskCustomer,
+  OperatorTaskFirm,
+  OperatorTaskKind,
+  OperatorTaskLastContact,
+  OperatorTaskListV1Response,
   SupplierFirm,
   ValueCheckCommandResult,
   ValueCheckScoreMonth,
@@ -91,10 +134,14 @@ export type {
 } from '@eatbid/contracts/api/v1/operator';
 export {
   maxAccountPassMonths,
+  maxOperatorNoteBodyLength,
+  operatorFirmDeclineReasonMaxLength,
   maxOperatorCustomerNameLength,
   operatorCustomerChangedFilterSchema,
   operatorCustomerSortSchema,
-  operatorCustomerStateFilterSchema
+  operatorCustomerStateFilterSchema,
+  operatorTaskKindSchema,
+  operatorTaskPageSize
 } from '@eatbid/contracts/api/v1/operator';
 /** 이용권 판의 줄 하나와 변경 기록 하나다. 계약이 이름을 따로 내지 않아 판의 형태에서 꺼낸다. */
 export type AccountPass = OperatorAccountPass['passes'][number];
@@ -107,6 +154,15 @@ export type {
   OperatorCustomerRead
 } from './customers';
 export type { OperatorFirmLedgerRead } from './firm-ledger';
+export type {
+  OperatorFirmSharedCustomersRead,
+  OperatorSharedAttemptsRead,
+  OperatorSharedAttemptsSource,
+  OperatorSharedCustomersRead
+} from './shared-customers';
+export type { OperatorFirmRead } from './firm-sales';
+export type { OperatorTaskListInput, OperatorTaskListRead } from './tasks';
+export type { AddOperatorNoteResult, OperatorNoteBoardRead, OperatorNoteTarget } from './notes';
 export type { CollectionBoardRead, CollectionSourceRead } from './collection-monitor';
 export type { OperatorContactSettingRead } from './contact-setting';
 export type {
@@ -140,6 +196,39 @@ export function revokeOperatorCustomerBusiness(
   registeredBusinessId: string
 ): Promise<OperatorCustomerV1Response> {
   return revokeOperatorCustomerBusinessWith(browserRequest, { workspaceId, registeredBusinessId });
+}
+
+/** 고객이나 업체에 연락 기록 한 줄을 남긴다. 같은 `requestId`를 다시 보내면 처음 남긴 줄이 그대로다. */
+export function addOperatorNote(
+  target: OperatorNoteTarget,
+  command: AddOperatorNoteCommand
+): Promise<AddOperatorNoteResult> {
+  return addOperatorNoteWith(browserRequest, { target, command });
+}
+
+/** 업체의 `영업 안 함`을 켜거나 끈다. 켜면 서버가 같은 거래로 다시 연락할 날을 비운다. */
+export function setOperatorFirmDecline(
+  supplierPartyId: string,
+  command: SetOperatorFirmDeclineCommand
+): Promise<OperatorFirmV1Response> {
+  return setOperatorFirmDeclineWith(browserRequest, { supplierPartyId, command });
+}
+
+/** 운영자가 찾은 업체 전화번호를 적는다. 정본 꼴(`phoneNumberInputSchema`로 맞춘 값)만 보낸다. */
+export function setOperatorFirmPhone(
+  supplierPartyId: string,
+  phoneNumber: string
+): Promise<OperatorFirmV1Response> {
+  return setOperatorFirmPhoneWith(browserRequest, { supplierPartyId, phoneNumber });
+}
+
+export function clearOperatorFirmPhone(supplierPartyId: string): Promise<OperatorFirmV1Response> {
+  return clearOperatorFirmPhoneWith(browserRequest, { supplierPartyId });
+}
+
+/** 기록 한 줄의 글을 가린다. 다시 연락할 날은 바뀌지 않는다. */
+export function retractOperatorNote(noteId: string): Promise<OperatorNoteBoardV1Response> {
+  return retractOperatorNoteWith(browserRequest, { noteId });
 }
 
 /** 고객을 새 고객에서 뺀다. 이용권을 받은 고객이면 `not-new`다. */

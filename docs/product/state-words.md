@@ -2,7 +2,7 @@
 id: PRODUCT-STATE-WORDS
 status: draft
 canonical_for: shared-state-copy-illustration-and-motion-dictionary
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-14
 review_trigger: new-state-code-or-illustration-set-change
 ---
 
@@ -77,6 +77,7 @@ interface StateEntry {
 | `value.pass-ending` | 칸 | 12-15 만료 | `연장 문의` + 연락처 + 입금 계좌(값 아래 칩, 만료일 7일 안) | 없음 | 없음 |
 | `value.not-yet` | 블록 | 아직 계산 전이에요 | 학교 이름 | 한 번 | 확장 옛 표지(`not-computed`) |
 | `value.not-offered` | 블록 | 이 공고는 값을 드리지 않아요 | 학교 이름 · `하한율 88%` | 한 번 | 없음 |
+| `value.area-unset` | 칸 | 넣을 지역이 정해지면 값이 나와요 | 짧은 말 `지역 미정`(사업장 이름 옆 표지) · 값 칸은 `–`이고 제목은 그 팁 | 없음 | 넣을 공고가 `값 안 받는 곳 N곳`·`이 사업장은 확인 중이에요`로 말함 |
 | `business.checking` | 블록 | 이 사업장은 확인 중이에요 | `담당자가 연락드릴게요` | 한 번 | 없음 |
 | `business.checking-some` | 칸 | 사업장 N곳은 확인 중이에요 | 상호 목록(`청솔푸드 · 2번 사업장` — 상호가 없으면 값 칸과 같은 `N번 사업장`) · `담당자가 연락드릴게요` | 없음 | 없음(아는 지역 목록만 그리고 빠진 사업장을 말하지 않음) |
 | `business.other-owner` | 블록 | 이 사업장 값은 다른 계정에서 받고 있어요 | 연락처 | 한 번 | 없음 |
@@ -92,6 +93,9 @@ interface StateEntry {
 | `cell.save-failed` | 칸 | 저장하지 못했어요 | `다시 시도` | 없음 | "…못했습니다. 잠시 뒤…" 등 |
 | `cell.sign-out-failed` | 칸 | 로그아웃하지 못했어요 | — | 없음 | 계정 메뉴·`block.forbidden` 단추가 각자 쓴 글 |
 | `cell.sign-out-unconfirmed` | 칸 | 로그아웃을 확인하지 못했어요 | `새로고침해 주세요` | 없음 | 계정 메뉴가 직접 쓴 "…확인하지 못했어요. 새로고침해 주세요." |
+| `intake.collecting` | 칸 | {시작 시각}부터 수집 중 | 짧은 말 `수집 중`(오늘 수집 머리만 띄움) | 없음 | 없음 |
+| `intake.late` | 칸 | 마지막 수집 {N분·N시간} 전 | 짧은 말 `수집 늦음`(위험 빨강 한 단) · 새 창 `eaT에서 확인` | 없음 | 없음 |
+| `intake.unknown` | 칸 | 마지막 수집 – | 목록은 그대로 둠 | 없음 | 없음 |
 
 - 이용권이 없는 고객은 `value.pass-waiting`(`이용권 없음`, 받은 적 없음)과 `value.pass-ended`(`이용권 만료`)로 갈린다. `입금 확인 전`은 쓰지 않는다 —
   입금해야 한다는 것도 이용권이 없다는 것도 말해 주지 못한다(2026-12-09 사용자 결정, #423). `이용권 없음` 아래에는 설명 문장을 두지 않는다.
@@ -99,6 +103,8 @@ interface StateEntry {
 - 확장 패널 머리는 **사업장 상호와 로그인한 본인 메일**(가리지 않음)이다. 운영자가 붙인 고객 이름은 보이지 않는다. 2026-12-09 사고는
   "어느 계정으로 로그인했나"를 몰라 생겼다.
 - `value.not-yet`에는 다시 볼 시각을 적지 않는다. 시각의 원천이 없다(ADR 0089 결정 7). 문의 줄도 두지 않는다 — 아침마다 전화를 부르지 않게.
+- `value.area-unset`은 넣을 지역을 아직 정하지 않은 사업장이다. 고객이 지역을 정하는 화면은 아직 없어(운영자가 정함) 표지에 링크를 두지 않는다.
+  `값 받는 곳`·`값 안 받는 곳`으로 사업장을 나눠 부르지 않는다 — 사장님이 뜻을 읽지 못했다(2026-12-15 결정, #921).
 - `value.pass-ending`은 값이 있을 때 값과 넣기 단추 **아래**에 붙는 칩이다. 넣기 단추와 다투지 않게 한다.
 - **연락처 줄**(`contact`)은 운영 설정의 운영자 전화번호를 글로 보이고, 휴대폰에서는 누르면 전화다. 번호가 비어 있으면 줄을 그리지 않는다.
   확장 PC 패널은 번호를 글로 크게 보인다(PC에는 누르면 전화가 없다).
@@ -116,7 +122,7 @@ interface StateEntry {
   web 표지와 확장 패널이 같은 이름으로 링크하고 `/help`가 같은 이름으로 글 id를 단다. 잇지 않는 표지는 셋이다: 화면 고장·불러오기(`page.*`·`cell.*`·
   `block.read-failed`·`loading`), 단추 하나로 풀리는 표지(`block.forbidden`의 `다른 계정으로 로그인`·`block.no-business`의 `사업장 등록`),
   값이 이미 뜬 안내(`school.first-auction`)·빈 목록(`block.empty.*`).
-  잇는 표지: `value.pass-waiting` · `value.pass-ended` · `value.pass-ending` · `value.not-yet` · `value.not-offered` · `business.checking` ·
+  잇는 표지: `value.pass-waiting` · `value.pass-ended` · `value.pass-ending` · `value.not-yet` · `value.not-offered` · `value.area-unset` · `business.checking` ·
   `business.checking-some` · `business.other-owner` · `business.unregistered` · `firm.unobserved` · `eatbid.sign-in` · `eatbid.setup` ·
   `eatbid.forbidden` · `eat.sign-in` · `eat.open-detail`.
 
@@ -145,7 +151,7 @@ interface StateEntry {
 - `value.formula`의 세 갈래는 build 기록의 계산한 업체 집합과 학습 기억이 모자라 건너뛴 업체 집합에서 가른다(ADR 0089 결정 6).
 - 같은 번호의 연결 계정 쪽 고객에게는 아무것도 보이지 않는다. 누가 같은 번호를 넣었다는 사실을 드러내지 않는다.
 - **넣을 지역(`area.unset`, #482).** 넣을 공고는 사업장마다 지난 12달 투찰의 eaT 참가제한지역, 없으면 운영자가 정한 지역으로 고른다(ADR 0089 기록 #419).
-  투찰 기록이 없는 사업자도 가입을 받으므로(#502 결정 4) 둘 다 없는 사업장은 운영자 할 일이다 — 운영 화면 고객 목록 위 `지역 정할 사업장 N곳`과
+  투찰 기록이 없는 사업자도 가입을 받으므로(#502 결정 4) 둘 다 없는 사업장은 운영자 할 일이다 — 운영 화면 `할 일`의 `지역 정할 사업장` 묶음과
   고객 화면 `넣을 지역` 판에서 정한다. 지역은 고객에게 고르게 하지 않는다. 지난 투찰이 생기면 그 지역이 앞서고 운영자 지역은 쓰지 않는다.
   - 넣을 공고 화면에서는 모든 사업장이 지역 모름이면 번호가 명단에 있든 없든 `business.checking`이다. 처음 들어오는 업체를 `firm.unobserved`
     (`번호 다시 넣기`)로 막지 않는다. 번호 오타는 운영자가 연락하며 `번호 확인`으로 잡는다. 성적·하한선처럼 지난 투찰이 재료인 화면은 그대로
@@ -178,7 +184,7 @@ interface StateEntry {
 - 전체 화면 상태는 들어올 때 한 번 재생하고 마지막 장면에서 멈춘다.
 - 블록 상태는 나타날 때 0.6초 한 번.
 - 오류는 흔들림 두 번까지. 오류 화면에서 계속 흔들지 않는다.
-- `prefers-reduced-motion`이면 첫 장면(정지 그림)을 보이고 재생기를 부르지 않는다.
+- OS의 움직임 줄이기(`prefers-reduced-motion`) 설정은 따르지 않는다(사장님 결정 2026-12-12, #863). 첫 장면은 움직이는 그림을 받기 전까지만 보인다.
 - 그림은 꾸밈이라 대체 글을 비우고(`alt=""`·`aria-hidden`), 제목이 뜻을 말한다. 상태 변화는 `role="status"`, 실패는 `role="alert"`.
 - GIF는 쓰지 않는다.
 
@@ -194,6 +200,12 @@ interface StateEntry {
 - 상태 그림은 404 큰 글자와 돌림 아이콘뿐이다.
 
 ## 7. 정한 것과 남은 것
+
+- **더할 상태(2026-12-14, PDR-0032·ADR 0121).** 수집 즉시 반영의 `intake.collecting`(수집 중)·`intake.late`(수집 늦음, 위험 빨강 한 단)·`intake.unknown`(마지막 수집 –)은
+  L2(#918)가 §3.1 표와 사전에 더했다. `intake.late`의 N은 서버가 판정한 시각 − 마지막 발행 회차 끝이고, 끝난 회차가 한 번도 없으면 `수집 기록 없음`이다.
+  L1 계약 주석의 초안 문구 `N분째 끝난 회차 없음`은 `회차`가 사장님 화면에 쓰지 않는 말(ui-words)이라 바꿨다. 처음 쓴 `N분째 새 수집 없음`은 소리 내 읽기 리뷰에서 `새 수집`이 어색하고 멈춘 건지 새 공고가 없는 건지 갈리지 않는다고 짚여, 보통 갈래와 같은 사실 꼴 `마지막 수집 N분 전`을 빨간 `수집 늦음` 옆에 두는 것으로 정했다.
+  보통(`fresh`)은 상태가 아니라 `마지막 수집 N분 전` 글이라 사전에 두지 않는다. 화면 갈래 `area.too-few`(공고 50건 미만 `–`)는 구현 조각 A1이 사전과 같은 변경에서 더한다.
+  `page.maintenance`·`page.sign-in`은 사전에 글이 이미 있고 화면에서 쓰는 곳이 없다 — 구현 조각 S2가 잇는다.
 
 2026-12-09 사용자가 정할 것을 추천안대로 모두 정했다(ADR 0089 결정 기록).
 

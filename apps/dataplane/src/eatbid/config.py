@@ -135,6 +135,11 @@ class ApplicationSettings(BaseSettings):
     heartbeat_url: SecretStr | None = Field(
         None, validation_alias="EATBID_HEARTBEAT_URL", repr=False
     )
+    # 감시 줄(ADR 0115 결정 3) 바깥 heartbeat다. 정시 감시와 문턱이 달라(25분) 다른 check다. 감시 회차가 실패 없이 끝난 뒤에만
+    # 친다 — 평가기와 무관하게 먼저 알리려는 것이다(ADR 0115 결정 9).
+    watch_heartbeat_url: SecretStr | None = Field(
+        None, validation_alias="EATBID_WATCH_HEARTBEAT_URL", repr=False
+    )
 
     # 운영 알림(새 고객·아침 한 통)의 링크가 가리키는 공개 web 주소다(ADR 0089 결정 10). 감시만 쓰며, 비어 있으면 링크 줄 없이 보낸다 — 링크가
     # 없다고 알림을 막으면 새 고객을 모르는 쪽이 더 나쁘다.

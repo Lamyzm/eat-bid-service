@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-09
+- Superseded-in-part-by: [0118](0118-every-registered-business-gets-its-own-value.md) — 결정 4(학습 맞춤 한 업체 + 집 안 조율 값, 지정 표가
+  값 모양을 정함)를 대체한다(2026-12-11). 등록 사업장은 모두 자기 업체의 값을 받는다.
 - Supersedes: 아래를 대체한다. 판정 교체(#377)가 배포되기 전까지는 대체되는 규칙이 운영에서 그대로 돈다.
   - [ADR 0071](0071-market-seat-and-auction-amount-assignment.md) 결정 1·2·3·6·9 — 값을 받을 권리(시장 자리), 공고당 한 곳 배정,
     금액 전 배정 기록, 사업자번호 claim, 운영자 잠금 → 배정 확인. 결정 4·5(마감 뒤 확정·배정 이력)는 표를 남기되 판정에 쓰지 않는다.

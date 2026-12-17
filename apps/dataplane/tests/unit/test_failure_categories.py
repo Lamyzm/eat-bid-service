@@ -69,6 +69,7 @@ def _영속화(ingest: _기록_ingest) -> RawFirstDiscoveryPersistence:
         release_repository=object(),  # type: ignore[arg-type]
         raw_store=object(),  # type: ignore[arg-type]
         baseline_reader=object(),  # type: ignore[arg-type]
+        first_seen=object(),  # type: ignore[arg-type]
     )
 
 

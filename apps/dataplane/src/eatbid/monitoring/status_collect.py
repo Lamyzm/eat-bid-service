@@ -10,13 +10,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
 
 from .cluster import ResourceLister
 from .expectations import EXPECTATIONS, MONTH_WINDOW_PREDICATE, QueryRunner
-from .report_schedule import ReportSlot, planned_poll_open_ticks
+from .report_schedule import ReportSlot, planned_poll_open_ticks, planned_watch_ticks
 from .state import OpenViolation
 from .status_cluster import (
     HttpProbe,
@@ -33,6 +33,7 @@ from .status_facts import (
     ReconcileFacts,
     StatusReport,
     Unavailable,
+    WatchFacts,
     attempt,
 )
 
@@ -109,6 +110,20 @@ BACKFILL_SQL = f"""
       from ingest.backfill_coverage
 """
 
+# 감시 줄은 회차마다 결과 한 줄을 남긴다(`ingest.watch_tick`). 죽은 회차는 줄이 없어, 계획 대비 빈자리는 첫 기록부터 센다.
+WATCH_TICKS_SQL = """
+    select count(*) filter (where outcome = 'published') as published,
+           count(*) filter (where outcome = 'no-new') as no_new,
+           count(*) filter (where outcome = 'held') as held,
+           count(*) filter (where outcome = 'paused') as paused,
+           count(*) filter (where outcome = 'failed') as failed,
+           coalesce(sum(new_count), 0) as new_count,
+           coalesce(sum(source_calls), 0) as source_calls,
+           min(started_at) as first_started_at
+      from ingest.watch_tick
+     where line = 'watch' and started_at >= %(start)s and started_at < %(end)s
+"""
+
 DATABASE_SIZE_SQL = "select pg_database_size(current_database()) as size_bytes"
 
 
@@ -160,7 +175,28 @@ def _crawler(run_query: QueryRunner, slot: ReportSlot, now: datetime) -> Crawler
         average_duration=_span(runs.get("average_duration")),
         longest_duration=_span(runs.get("longest_duration")),
         reconcile=reconcile,
+        watch=attempt(lambda: _watch(run_query, slot)),
     )
+
+
+def _watch(run_query: QueryRunner, slot: ReportSlot) -> WatchFacts | None:
+    row = _one(run_query(WATCH_TICKS_SQL, {"start": slot.start, "end": slot.end}))
+    first = row.get("first_started_at")
+    if not isinstance(first, datetime):
+        return None
+    facts = WatchFacts(
+        published=_int(row, "published"),
+        no_new=_int(row, "no_new"),
+        held=_int(row, "held"),
+        paused=_int(row, "paused"),
+        failed=_int(row, "failed"),
+        missing=0,
+        new_count=_int(row, "new_count"),
+        source_calls=_int(row, "source_calls"),
+    )
+    # 첫 기록 회차의 예약 분부터 센다. 회차 시작 시각은 예약 분 몇 초 뒤라 그 분의 처음으로 내린다.
+    planned = planned_watch_ticks(first.replace(second=0, microsecond=0), slot.end)
+    return replace(facts, missing=max(planned - facts.recorded, 0))
 
 
 def _span(value: object) -> timedelta | None:

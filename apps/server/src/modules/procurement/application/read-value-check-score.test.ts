@@ -18,6 +18,7 @@ function row(month: string, modelId: "b0" | "k2", computed: boolean): ValueCheck
     month,
     modelId,
     auctionCount: 30,
+    outcome: computed ? "computed" : "below-memory-minimum",
     actual: replay("2.000000", 2, "20000000.00"),
     model: computed
       ? {
@@ -31,7 +32,7 @@ function row(month: string, modelId: "b0" | "k2", computed: boolean): ValueCheck
 }
 
 function useCase(record: ValueCheckScoreRecord | null) {
-  return new ReadValueCheckScore({ readActive: async () => record }, clock);
+  return new ReadValueCheckScore({ readActive: async () => record, readActiveForFirm: async () => null, readActiveForFirms: async () => new Map() }, clock);
 }
 
 describe("확인 대상 성적 읽기", () => {
@@ -63,5 +64,45 @@ describe("확인 대상 성적 읽기", () => {
     expect(result.score.verdict).toMatchObject({ mark: "beats", months: 3, auctions: 90 });
     // 공고 90건은 영업 준비 문턱(200건) 아래다.
     expect(result.score.salesReadiness.readiness).toBe("undecided");
+  });
+
+  test("범위를 고르지 않으면 끝 달까지 12달이고, 고르면 그 범위만 낸다(#1041)", async () => {
+    // 2023-12~2026-11 36달 성적이다.
+    const months = Array.from({ length: 36 }, (_, index) => {
+      const ordinal = 2023 * 12 + 11 + index;
+      return `${Math.floor(ordinal / 12)}-${String((ordinal % 12) + 1).padStart(2, "0")}`;
+    });
+    const record = {
+      buildId: 41n,
+      calculationVersion: "vcr2-abc",
+      computedAt: Temporal.Instant.from("2026-12-10T00:55:00Z"),
+      rows: months.flatMap((month) => [row(month, "b0", true), row(month, "k2", true)]),
+    };
+    const read = (range?: { from?: string; to?: string }) =>
+      Effect.runPromise(useCase(record).read(7n, { withModels: true, ...range === undefined ? {} : { range } }));
+    const latest = await read();
+    if (latest.score.kind !== "scored") throw new Error("성적이 있어야 한다");
+    expect(latest.score.months.map((month) => month.month)).toEqual(months.slice(24));
+    const all = await read({ from: "2023-12" });
+    if (all.score.kind !== "scored") throw new Error("성적이 있어야 한다");
+    expect(all.score.months).toHaveLength(36);
+    // 선정은 고른 범위와 상관없이 같은 끝 12달로 정한다.
+    expect(all.score.models?.selection).toEqual(latest.score.models?.selection);
+    const picked = await read({ from: "2024-03", to: "2024-05" });
+    if (picked.score.kind !== "scored") throw new Error("성적이 있어야 한다");
+    expect(picked.score.models?.months.map((month) => month.month)).toEqual(["2024-03", "2024-04", "2024-05"]);
+  });
+
+  test("뒤집힌 범위나 36달보다 긴 범위는 범위 오류다", async () => {
+    const record = {
+      buildId: 41n,
+      calculationVersion: "vcr2-abc",
+      computedAt: Temporal.Instant.from("2026-12-10T00:55:00Z"),
+      rows: [row("2026-11", "b0", true)],
+    };
+    for (const range of [{ from: "2026-11", to: "2026-10" }, { from: "2023-11", to: "2026-11" }, { from: "2023-01" }]) {
+      const exit = await Effect.runPromiseExit(useCase(record).read(7n, { range }));
+      expect(exit._tag).toBe("Failure");
+    }
   });
 });

@@ -1,0 +1,69 @@
+/**
+ * @module 책임: 운영자가 영업할 업체에 남기는 `영업 안 함` 변경 이력과 운영자가 적은 업체 전화번호(현재값)를 소유한다(ADR 0094 결정 2·3,
+ * admin-ia spec §3, #712).
+ *
+ * 왜 업체는 FK가 없는가: 업체(`core.supplier_party`)는 원천 해석이 소유하는 표다. `app` 표는 core를 번호로만 가리킨다 — core에 FK를 걸면
+ * 생성 때 참조 표를 잠가, 백필 투영이 core를 오래 쥐는 동안 배포가 막힌다(operator_note와 같은 이유).
+ *
+ * 전화번호는 운영자 화면에만 보인다. 텔레그램·로그·고객 화면·공개 API에 싣지 않는다(admin-area §9.2).
+ */
+import { sql } from "drizzle-orm";
+import { bigint, boolean, check, foreignKey, index, text, timestamp } from "drizzle-orm/pg-core";
+
+import { appSchema } from "../namespaces.js";
+import { principal } from "./principals.js";
+
+/** 켤 때 적는 사유의 글자 수 상한이다. 계약(`operatorFirmDeclineReasonSchema`)과 같은 값이다. */
+export const SALES_DECLINE_REASON_MAX_LENGTH = 200;
+
+/**
+ * 업체 `영업 안 함`의 변경 이력이다. 업체마다 가장 큰 번호 줄이 지금 값이다(ADR 0065처럼 순서는 시각이 아니라 번호). 고치지 않는다 — 켜고 끈
+ * 기록이 그대로 판 아래 이력이다. 업체의 사실이라 그 업체가 고객이 되었다 끝나도 남는다.
+ */
+export const salesDeclineChange = appSchema.table(
+  "sales_decline_change",
+  {
+    salesDeclineChangeId: bigint("sales_decline_change_id", { mode: "bigint" }).generatedAlwaysAsIdentity().primaryKey(),
+    supplierPartyId: bigint("supplier_party_id", { mode: "bigint" }).notNull(),
+    declined: boolean("declined").notNull(),
+    // 켤 때만 있다. 끌 때 사유를 받으면 켠 사유와 섞여 읽힌다.
+    reason: text("reason"),
+    changedByPrincipalId: bigint("changed_by_principal_id", { mode: "bigint" }).notNull(),
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "sales_decline_change_changed_by_fkey",
+      columns: [table.changedByPrincipalId],
+      foreignColumns: [principal.principalId],
+    }),
+    // 지금 값은 업체마다 가장 큰 번호 줄이다.
+    index("sales_decline_change_supplier_party_idx").on(table.supplierPartyId, table.salesDeclineChangeId),
+    check(
+      "sales_decline_change_reason_when_declined",
+      sql`(${table.declined} and ${table.reason} is not null and char_length(btrim(${table.reason})) between 1 and 200) or (not ${table.declined} and ${table.reason} is null)`,
+    ),
+  ],
+);
+
+/**
+ * 운영자가 공개된 사업장 정보에서 찾아 적은 업체 전화번호다. 현재값만 둔다 — 비우면 줄을 지운다. 이력을 남기면 개인정보만 는다
+ * (`workspace_contact_phone`과 같은 정책). 저장은 계약의 정본 꼴(하이픈 포함) 그대로이고, 검색은 읽을 때 숫자만 남겨 비교한다.
+ */
+export const operatorFirmPhone = appSchema.table(
+  "operator_firm_phone",
+  {
+    supplierPartyId: bigint("supplier_party_id", { mode: "bigint" }).primaryKey(),
+    phoneNumber: text("phone_number").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+    updatedByPrincipalId: bigint("updated_by_principal_id", { mode: "bigint" }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "operator_firm_phone_updated_by_principal_fkey",
+      columns: [table.updatedByPrincipalId],
+      foreignColumns: [principal.principalId],
+    }),
+    check("operator_firm_phone_present", sql`length(btrim(${table.phoneNumber})) > 0`),
+  ],
+);

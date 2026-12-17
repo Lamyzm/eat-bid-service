@@ -1,6 +1,6 @@
 /**
- * @module 책임: 사업장별·기관별 공고 장부를 요청자 워크스페이스의 등록 사업장 범위로 정하고, 한 읽기 스냅샷의 개찰 사실·이용권 기간·
- * 값 받는 업체와 학습 맞춤 값으로 장부 줄을 모으는 use case를 소유한다(#307, ADR 0090 결정 10).
+ * @module 책임: 사업장별·기관별 공고 장부를 요청자 워크스페이스의 등록 사업장 범위로 정하고, 한 읽기 스냅샷의 개찰 사실·이용권 기간과
+ * 학습 맞춤 값으로 장부 줄을 모으는 use case를 소유한다(#307, #827).
  *
  * 두 경로는 회차를 고르는 길만 다르다. 줄 하나(공고 × 사업장)는 같은 사실·같은 규칙(`auction-ledger-row`)·같은 값 읽기로 만든다 —
  * 그래야 결과·학교·공고 상세가 같은 공고를 같은 값으로 센다.
@@ -12,10 +12,8 @@ import type { TransactionHandle, UnitOfWork } from "../../../platform/database/u
 import { RegisteredBusinessForbidden, RegisteredBusinessNotFound } from "../../account/application/account-repository";
 import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { KST_TIME_ZONE, kstMonthFirstDayText, kstMonthOf, kstMonthSpan, shiftKstMonth, type KstMonth } from "../domain/kst-month";
-import type { LedgerAccountFirms } from "../domain/learned-firm-history";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import { organizationId as toOrganizationId } from "../domain/organization-id";
-import type { AccountLearnedFirmReader } from "./account-learned-firm";
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
 import {
   AUCTION_LEDGER_CALCULATION_VERSION,
@@ -85,11 +83,7 @@ interface SnapshotFacts {
   readonly roundSummaryBuildId: bigint | null;
   readonly facts: readonly AuctionLedgerFactRecord[];
   readonly passPeriods: readonly AccountPassPeriod[];
-  /** 계정의 사업장과 학습 지정 이력이다. 줄마다 개찰 시각의 값 받는 업체를 되짚는다(`learnedFirmAt`). */
-  readonly account: LedgerAccountFirms;
 }
-
-const NO_ACCOUNT_FIRMS: LedgerAccountFirms = { businesses: [], designations: [] };
 
 function monthStart(month: KstMonth): Temporal.Instant {
   return Temporal.PlainDate.from(kstMonthFirstDayText(month)).toZonedDateTime(KST_TIME_ZONE).toInstant();
@@ -110,7 +104,6 @@ export class GetAuctionLedger {
     private readonly businesses: RegisteredBusinessReader,
     private readonly reader: AuctionLedgerReader,
     private readonly learned: LearnedPickReader,
-    private readonly accounts: Pick<AccountLearnedFirmReader, "readForValues">,
     private readonly clock: Clock,
   ) {}
 
@@ -125,18 +118,14 @@ export class GetAuctionLedger {
     // 요청당 한 번 읽는다. 창의 끝과 "이미 개찰한 회차" 판정이 같은 시각을 쓴다(AGENTS 17).
     const asOf = this.clock.now();
     const window = windowOf(input.scope, asOf);
-    // 아직 개찰하지 않은 회차(예정 개찰 시각만 있는 회차)는 결과가 없다. 창의 끝을 지금으로 자른다.
-    const range = {
-      openedFrom: monthStart(window.fromMonth),
-      openedBefore: earlier(monthStart(shiftKstMonth(window.throughMonth, 1)), asOf),
-    };
+    const range = ledgerOpenedRange(window, asOf);
     const read = await this.snapshot.run((handle) => this.readSnapshot(handle, input, range));
     const withBeforePass = input.scope.kind === "business" && input.scope.withBeforePass;
     const lookups = await this.lookups(read, withBeforePass);
     const byParty = new Map<bigint, LinkedBusiness[]>();
     for (const business of read.linked) byParty.set(business.supplierPartyId, [...byParty.get(business.supplierPartyId) ?? [], business]);
     const rows = read.facts.flatMap((fact) => {
-      const share = ledgerShareOf(read.passPeriods, read.account, fact.supplierPartyId, fact.openedAt);
+      const share = ledgerShareOf(read.passPeriods, fact.openedAt);
       const lookup = lookups.byParty.get(fact.supplierPartyId)?.get(fact.auctionAttemptId);
       const eatbid = eatbidOf(fact, share === "inside-pass", lookup);
       const beforePass = withBeforePass ? beforePassOf(fact, share, lookup) : undefined;
@@ -190,7 +179,7 @@ export class GetAuctionLedger {
     const roundSummaryBuildId = await this.reader.activeRoundSummaryBuildId(handle);
     const parties = [...new Set(linked.map((business) => business.supplierPartyId))];
     if (roundSummaryBuildId === null || parties.length === 0) {
-      return { businesses, linked, roundSummaryBuildId, facts: [], passPeriods: [], account: NO_ACCOUNT_FIRMS };
+      return { businesses, linked, roundSummaryBuildId, facts: [], passPeriods: [] };
     }
     const facts = scope.kind === "business"
       ? await this.reader.findBySupplier(handle, { ...range, supplierPartyId: parties[0]! })
@@ -200,21 +189,9 @@ export class GetAuctionLedger {
         supplierPartyIds: parties,
         withWinner: scope.withWinner,
       });
-    // 사업장은 오늘 값 판정과 같은 읽기(`readForValues`)로 읽는다 — 장부가 화면과 다른 업체를 "안"으로 세지 않게. 지정은 지금 것이
-    // 아니라 이력 전부를 읽어 줄마다 그 시각의 값 받는 업체를 가린다.
-    const [passPeriods, account, designations] = await Promise.all([
-      this.reader.listPassPeriods(handle, workspaceId),
-      this.accounts.readForValues(handle, workspaceId),
-      this.reader.listDesignationPeriods(handle, workspaceId),
-    ]);
-    return {
-      businesses,
-      linked,
-      roundSummaryBuildId,
-      facts,
-      passPeriods,
-      account: { businesses: account.businesses, designations },
-    };
+    // 줄은 이 계정이 등록한 사업장의 것뿐이다. 등록한 사업장은 모두 값을 받으므로 몫은 이용권 기간만으로 가른다(#827).
+    const passPeriods = await this.reader.listPassPeriods(handle, workspaceId);
+    return { businesses, linked, roundSummaryBuildId, facts, passPeriods };
   }
 
   /**
@@ -228,8 +205,7 @@ export class GetAuctionLedger {
     const wanted = new Map<bigint, Set<bigint>>();
     for (const fact of read.facts) {
       if (fact.floorRate !== LEARNED_PICK_FLOOR_RATE) continue;
-      const share = ledgerShareOf(read.passPeriods, read.account, fact.supplierPartyId, fact.openedAt);
-      if (share === "elsewhere" || (share === "before-pass" && !withBeforePass)) continue;
+      if (ledgerShareOf(read.passPeriods, fact.openedAt) === "before-pass" && !withBeforePass) continue;
       wanted.set(fact.supplierPartyId, (wanted.get(fact.supplierPartyId) ?? new Set()).add(fact.auctionAttemptId));
     }
     const byParty = new Map<bigint, ReadonlyMap<bigint, LearnedPickLookup>>();
@@ -243,11 +219,28 @@ export class GetAuctionLedger {
   }
 }
 
+/**
+ * 기관 화면의 "지난 N달"이다 — 이번 KST 달을 포함해 거슬러 N달. 학교 상세의 장부·머리 요약·자주 넣는 업체·내 성적이 이 한 식을 써서 같은
+ * 공고를 센다(#933).
+ */
+export function organizationLedgerWindow(months: number, asOf: Temporal.Instant): AuctionLedgerRecord["window"] {
+  const throughMonth = kstMonthOf(asOf);
+  return { fromMonth: shiftKstMonth(throughMonth, 1 - months), throughMonth };
+}
+
+/** 창의 개찰 시각 범위다. 아직 개찰하지 않은 회차(예정 개찰 시각만 있는 회차)는 결과가 없어 끝을 지금으로 자른다. */
+export function ledgerOpenedRange(
+  window: AuctionLedgerRecord["window"],
+  asOf: Temporal.Instant,
+): { readonly openedFrom: Temporal.Instant; readonly openedBefore: Temporal.Instant } {
+  return {
+    openedFrom: monthStart(window.fromMonth),
+    openedBefore: earlier(monthStart(shiftKstMonth(window.throughMonth, 1)), asOf),
+  };
+}
+
 function windowOf(scope: AuctionLedgerScope, asOf: Temporal.Instant): AuctionLedgerRecord["window"] {
-  if (scope.kind === "organization") {
-    const throughMonth = kstMonthOf(asOf);
-    return { fromMonth: shiftKstMonth(throughMonth, 1 - scope.months), throughMonth };
-  }
+  if (scope.kind === "organization") return organizationLedgerWindow(scope.months, asOf);
   const span = kstMonthSpan(scope.fromMonth, scope.throughMonth);
   if (span < 1 || span > MAX_AUCTION_LEDGER_MONTHS) throw new AuctionLedgerWindowInvalid(scope.fromMonth, scope.throughMonth);
   return { fromMonth: scope.fromMonth, throughMonth: scope.throughMonth };

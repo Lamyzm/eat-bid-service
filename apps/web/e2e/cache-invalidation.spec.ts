@@ -5,7 +5,7 @@
  * EAT-165 이전에는 상세의 읽기가 `use cache`로 감싸여 있어 같은 build 재열람이 Nest를 다시 부르지 않았고,
  * 무효화 push가 있어야 새 계보를 읽었다. 게이트 대상 읽기가 `use cache`를 버리고 `privateServerRequest`로
  * 세션 쿠키를 전달하도록 바뀐 뒤(ADR 0032 §14)로는 매 열람이 실제로 Nest를 다시 부르므로 staleness 자체가
- * 없다. 공고 상세가 사실 판·사업장 값·명단 화면으로 바뀐 뒤(#314)에는 그 화면의 공고·명단 읽기가 같은 성질을
+ * 없다. 공고 상세가 개찰 전·뒤 화면으로 바뀐 뒤(#932)에는 개찰 뒤 화면의 공고·명단 읽기가 같은 성질을
  * 지키는지 본다. */
 import { expect, test } from '@playwright/test';
 import type { APIRequestContext, Page } from '@playwright/test';
@@ -13,10 +13,11 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { CACHE_REVALIDATE_TOKEN, FIXTURE_ORIGIN } from '../playwright.cache.config';
 import { COUNTS_PATH, RESET_PATH, type ObservedRoute } from './support/cache-observability';
 
-const AUCTION_ID = '5796468';
+// 어제 개찰해 명단까지 들어온 공고다. 개찰 전 공고는 명단을 읽지 않는다.
+const AUCTION_ID = '9001';
 const DETAIL_URL = `/auctions/${AUCTION_ID}`;
-// 열람이 끝났는지는 화면 문구가 아니라 자리로 기다린다. 사실 판은 서버가 공고를 읽었을 때만 있는 자리다.
-const FACTS_PANEL = '[data-slot="facts-panel"]';
+// 열람이 끝났는지는 화면 문구가 아니라 자리로 기다린다. 명단 판은 서버가 공고와 명단을 읽었을 때만 있는 자리다.
+const ROSTER_PANEL = '[data-slot="roster-panel"]';
 const REVALIDATE_URL = '/internal/cache/revalidate';
 
 type Counts = Record<ObservedRoute, number>;
@@ -29,12 +30,12 @@ async function counts(request: APIRequestContext): Promise<Counts> {
 
 async function openDetail(page: Page): Promise<void> {
   await page.goto(DETAIL_URL);
-  await expect(page.locator(FACTS_PANEL).first()).toBeVisible();
+  await expect(page.locator(ROSTER_PANEL).first()).toBeVisible();
 }
 
 async function reopenDetail(page: Page): Promise<void> {
   await page.reload();
-  await expect(page.locator(FACTS_PANEL).first()).toBeVisible();
+  await expect(page.locator(ROSTER_PANEL).first()).toBeVisible();
 }
 
 test.describe('결정 화면 읽기와 무효화 endpoint', () => {

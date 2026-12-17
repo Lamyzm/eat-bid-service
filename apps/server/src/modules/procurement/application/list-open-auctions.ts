@@ -38,6 +38,8 @@ export interface ListOpenAuctionsInput {
   readonly baseAmountMax: string | null;
   readonly cursor: bigint | null;
   readonly limit: number;
+  /** 이 구매기관의 공고만이다(#933). 없거나 null이면 거르지 않는다. */
+  readonly organizationId?: bigint | null;
 }
 
 /**

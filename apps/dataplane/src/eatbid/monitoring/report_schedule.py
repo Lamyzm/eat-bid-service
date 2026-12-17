@@ -1,4 +1,4 @@
-"""모듈 책임: 하루 두 번 상태 보고의 시각·대상 기간과 그 기간의 정시 수집 계획 회차 수를 순수 계산으로 정한다.
+"""모듈 책임: 하루 두 번 상태 보고의 시각·대상 기간과 그 기간의 정시 수집·감시 줄 계획 회차 수를 순수 계산으로 정한다.
 
 왜 시각이 둘인가: 아침 한 통의 위반 목록만으로는 "지금 괜찮은가"를 알 수 없었고, 위반이 없으면 한 줄뿐이라
 감시가 살아 있는지조차 흐렸다(2026-09-29, EAT-299). 밤사이를 아침에, 영업시간 전체를 저녁에 한 번씩 본다.
@@ -32,6 +32,10 @@ schedule과 이 문자열이 같은지 고정한다 — 주기를 바꾸는 커�
 POLL_OPEN_EVERY_MINUTES = 10
 POLL_OPEN_HOURS = range(8, 20)
 POLL_OPEN_ISO_WEEKDAYS = range(1, 6)
+
+WATCH_SCHEDULE = "1-59/2 * * * *"
+"""감시 줄 CronWorkflow의 schedule 문자열(`infra/base/workflows/watch.yaml`). 위 정시 수집 상수와 같은 이유로 상수이고,
+같은 계약 시험이 manifest와 같은지 고정한다. 홀수 분마다 한 회차다."""
 
 
 @dataclass(frozen=True)
@@ -73,6 +77,18 @@ def report_slot(now: datetime) -> ReportSlot | None:
             end=morning.astimezone(UTC),
         )
     return None
+
+
+def planned_watch_ticks(start: datetime, end: datetime) -> int:
+    """`[start, end)` 안에 감시 줄이 예약된 회차 수(홀수 분). 요일·시간 제한이 없다."""
+    tick = start.replace(second=0, microsecond=0)
+    if tick < start:
+        tick += timedelta(minutes=1)
+    if tick.minute % 2 == 0:
+        tick += timedelta(minutes=1)
+    if tick >= end:
+        return 0
+    return (int((end - tick).total_seconds()) - 1) // 120 + 1
 
 
 def planned_poll_open_ticks(start: datetime, end: datetime) -> int:

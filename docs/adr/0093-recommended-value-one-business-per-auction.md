@@ -2,6 +2,8 @@
 
 - Status: Proposed
 - Date: 2026-12-10
+- Superseded-in-part-by: [0118](0118-every-registered-business-gets-its-own-value.md) — 결정 1·3·7을 대체한다(2026-12-11). 값은 등록 사업장
+  모두가 받는다.
 - Supersedes: (승인되면)
   - [ADR 0089](0089-account-pass-gates-values.md) 결정 1의 "이용권이 살아 있는 계정의 모든 사업장은 … 값을 받는다" 중 "모든 사업장" — 이
     결정부터 계정의 값 받는 사업장 하나만, 그 사업장이 넣을 수 있는 공고에서 받는다. 이용권 판정(조회 시각이 기간 안인가)은 그대로다.

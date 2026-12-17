@@ -90,7 +90,7 @@ function EatDetail({
       <div className='flex items-center gap-2 font-semibold text-ink-2'>
         <span>입찰금액</span>
         <span className='inline-flex h-7.5 w-38 items-center justify-end overflow-clip rounded-chip border-2 border-brand bg-brand-weak px-2.5 text-ink-1 tabular-nums'>
-          {/* 3단계 그림에서는 이 글자가 스크롤에 맞춰 칸으로 떨어진다(landing.css). 움직임 줄이기에서는 처음부터 들어가 있다. */}
+          {/* 3단계 그림에서는 이 글자가 스크롤에 맞춰 칸으로 떨어진다(landing.css). 스크롤 타임라인이 없는 브라우저에서는 처음부터 들어가 있다. */}
           <span
             data-landing-drop={animateDrop ? '' : undefined}
             className={cn('inline-block', !filled && 'opacity-0')}

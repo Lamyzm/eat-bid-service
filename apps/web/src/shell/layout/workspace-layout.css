@@ -1,13 +1,17 @@
-/* 위 머리 높이, 머리·바닥글과 화면 틀의 폭(왼쪽 정렬·폭 종류별 상한), 전역 상세 위치, 보여 주기·인쇄 때 머리에서 뺄 자리만 소유한다. 화면 데이터는 route에 남는다. */
+/* 위 머리 높이, 머리·바닥글과 화면 틀의 폭(흐름·판 꼴, 상한·줄기 경계·좌우 여백·곁 자리), 전역 상세 위치, 보여 주기·인쇄 때 머리에서 뺄 자리만 소유한다. 화면 데이터는 route에 남는다. */
 /* 이 파일은 globals.css와 따로 컴파일되므로 폭 경계 이름(@variant md·xl)을 쓰려면 원천을 참조해야 한다.
    @reference는 값만 읽고 CSS를 다시 내보내지 않는다. 폭 숫자를 여기에 적지 않는다(EAT-154). */
 @reference '../../styles/tokens/breakpoints.css';
 /* 이 파일은 따로 컴파일된다. 층 순서를 여기서도 적어 두어 불러오는 순서와 상관없이 utilities가 components를 이기게 한다. */
 @layer theme, base, components, utilities;
 
-/* 위 머리 높이의 유일한 원천이다(시안 결과 v6: 안쪽 68px + 아래 선 1px). 화면의 sticky 자리들이 이 값 아래에 붙는다. */
+/* 위 머리 높이의 유일한 원천이다(아래 선 없음). 화면의 sticky 자리들이 이 값 아래에 붙는다. 토스증권 PC 위 머리 실측(2026-12-16,
+   1366·2560 같음)에 맞춘 52다 — 메뉴 칸 36 위아래 8, 로고 글자 높이 18 남짓, 검색칸 32. 부품판·시안의 60은 메뉴 칸에 비해
+   위아래가 12씩 비어 두꺼워 보였다(사장님 지적, #971). */
 [data-workspace-shell] {
-  --workspace-header-height: 69px;
+  --workspace-header-height: 52px;
+  /* 오른쪽 보조 패널의 폭이다. 패널과 머리·바닥글의 곁 자리가 같은 값을 읽는다. */
+  --shell-dock-width: 320px;
 }
 [data-slot='workspace-header'] {
   height: var(--workspace-header-height);
@@ -25,37 +29,254 @@
   display: none;
 }
 
-/* 화면 틀(PageFrame)은 머리·바닥글과 함께 늘 셸 칸 전부를 차지하고 같은 좌우 여백을 둔다. 틀 안은 폭 종류의 상한을 가진 한 줄
-   grid이고 머리 줄(제목·도구)과 내용이 모두 그 줄에 왼쪽(로고 x)부터 선다. 그래서 어느 화면·어느 창 폭에서나 로고·화면 제목·
-   내용의 왼쪽 끝이 한 세로줄이고, 제목 옆 기준 시각·검색도 내용의 오른쪽 끝에 맞는다(#305, #569).
-   가이드 P16 A안은 상한 걸린 내용을 가운데로 보내지만 그것은 셸 전폭의 흰 판이 제목과 내용을 한 덩이로 묶어 줄 때 맞는 꼴이다.
-   eatbid는 바탕 위에 카드만 떠 있어, 가운데로 보내면 제목과 내용이 두 덩이로 갈라진다(독립 리뷰 2026-12-10). 남는 폭은 오른쪽
-   바탕으로 둔다. 폭 종류는 화면이 PageFrame의 width로 고르고 숫자는 eatbid.css 토큰만 쓴다. 화면이 mx-auto·max-w-로 틀을 다시
-   짓지 않는다(#240).
+/* 셸 좌우 여백의 유일한 원천이다. 머리 안쪽·바닥글 안쪽·화면 틀이 같은 값을 읽어야 넓은 창에서 셋의 왼쪽 끝이 한 줄로 선다.
+   값은 Tailwind px-4·px-8과 같고 sm 경계에서 넓어진다. 화면이 className으로 px-를 다시 주지 않는다. */
+:root {
+  --shell-gutter: 1rem;
+}
+@variant sm {
+  :root {
+    --shell-gutter: 2rem;
+  }
+}
+
+/* 폭 정책(#971, #569를 대체 — screen-system §4 "꼴 문법"): 넓은 창에서 남는 폭을 한쪽 바탕으로 몰지 않는다. 화면은 꼴 둘 중
+   하나로 선다(2026-12-16 사장님 확정).
+   - 흐름 꼴(narrow·flow): 위에서 아래로 읽는 목록·글이다. 한 줄은 내용이 실제로 채우는 폭(flow 1360, narrow 672)에서 멈춰
+     가운데에 선다. 흐름을 줄기로 나눌 줄 아는 화면(`data-page-streams`)은 줄기 둘이 들어가는 창부터 틀 전부를 쓰고 목록이
+     줄기(1080~1360)로 나뉜다 — 한 줄이 끝까지 늘거나 가운데 작은 덩이만 남지 않는다.
+   - 판 꼴(panels): 요약·그림·표 판이 폭을 나눠 쓰는 화면이다. 판이 제 최대 폭까지 늘며 옆에 서고, 판이 다 늘면(4640) 덩이째
+     가운데에 선다. 없는 판을 지어 채우지 않는다.
+   - 위 머리 안쪽과 바닥글 안쪽은 보이는 틀과 같은 꼴로 선다: 흐름은 1360 가운데, 판은 4640 가운데, 줄기로 펼친 흐름은 꽉 채움.
+     그래서 로고·화면 제목·내용의 왼쪽 끝이 한 세로줄이다(narrow만 읽는 글 한 줄이라 안쪽에 선다). 값은 server render 때 이미
+     정해져(틀이 HTML에 있다) 첫 그림부터 제자리다.
+   #569는 "가운데로 보내면 제목과 내용이 두 덩이로 갈라진다"며 왼쪽 정렬을 골랐다. 그 갈라짐은 머리만 왼쪽에 두고 본문만 가운데로
+   보낼 때 생긴다. 머리 안쪽도 본문과 같은 줄에 세우면 머리·제목·내용이 한 덩이로 읽힌다.
+   꼴은 화면이 PageFrame의 width로 고르고 숫자는 eatbid.css 토큰만 쓴다. 화면이 mx-auto·max-w-로 틀을 다시 짓지 않는다(#240).
    components 층에 두어 화면이 className으로 준 grid 칸이 있으면 그것이 이긴다(틀의 기본값일 뿐 화면 배치를 빼앗지 않는다). */
 @layer components {
+  [data-slot='workspace-header-inner'],
+  [data-slot='site-footer-inner'] {
+    max-width: calc(var(--container-flow) + 2 * var(--shell-gutter));
+    margin-inline: auto;
+    padding-inline: var(--shell-gutter);
+  }
+  /* 보이는 화면이 판 꼴이면 머리·바닥글 안쪽도 꽉 채운다. Cache Components가 보관하는 숨은 화면 사본(Activity, display:none)이
+     DOM에 남아 있어도 그것은 고르지 않는다 — 숨은 사본에 머리가 끌려가면 흐름 화면에서 로고가 튄다.
+     React가 숨김을 인라인 `display: none`으로 적는 꼴에 기댄다. React·Next를 올릴 때는 layout-width.spec의 "메뉴를 눌러 옮기면"
+     시험을 먼저 본다. */
+  [data-workspace-shell]:has(
+      #main-content
+        [data-page-frame='panels']:not([style*='display: none'], [style*='display: none'] *)
+    )
+    :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
+    max-width: calc(var(--container-panels) + 2 * var(--shell-gutter));
+  }
+  /* 곁 자리: 넓은 창에서 본문 양옆에 서는 보조 칸(오른쪽 보조 패널, 나중의 왼쪽 거르개·바로 가기)이 차지하는 폭이다. 머리와 바닥글이
+     그만큼 안쪽 칸을 줄여, 곁 칸이 열려도 머리 안쪽이 본문 칸과 같은 자리에서 가운데·꽉 채움을 계산한다. 본문 칸은
+     workspace-columns의 flex가 같은 폭만큼 줄인다. 새 곁 칸은 자기 폭을 이 변수에 싣기만 하고 정렬을 다시 짓지 않는다. */
+  [data-workspace-shell] {
+    --shell-aside-start: 0px;
+    --shell-aside-end: 0px;
+  }
+  [data-workspace-shell] [data-slot='workspace-header'],
+  [data-workspace-shell] [data-slot='site-footer'] {
+    padding-inline: var(--shell-aside-start) var(--shell-aside-end);
+  }
+  /* 틀은 이름 있는 container(`page`)다. 넓은 창에서 칸을 늘리는 일은 화면이 `@container/page` 질의로 하고 JS로 창 폭을 재지
+     않는다 — server render 그대로 칸이 서서 흔들림(CLS)이 없다. */
   [data-page-frame] {
+    container: page / inline-size;
+    padding-inline: var(--shell-gutter);
     grid-template-columns: minmax(0, var(--page-content-max));
+    justify-content: center;
   }
   [data-page-frame='narrow'] {
     --page-content-max: var(--container-narrow);
   }
-  [data-page-frame='wide'] {
-    --page-content-max: var(--container-wide);
+  [data-page-frame='flow'] {
+    --page-content-max: var(--container-flow);
   }
-  [data-page-frame='fill'] {
-    --page-content-max: var(--container-fill);
+  [data-page-frame='panels'] {
+    --page-content-max: var(--container-panels);
   }
-  /* 랜딩만 머리 안쪽·틀·바닥글 안쪽을 한 폭에서 멈춰 가운데에 세운다(PublicShell align='center'). 구역마다 창 폭 바탕 띠가 있어
-     가운데로 보내도 제목과 내용이 한 덩이다. 틀에 max-width를 거는 까닭: 히어로처럼 화면이 grid 칸을 직접 나눠도 폭이 풀리지 않게. */
-  [data-shell-align='center'] [data-slot='workspace-header-inner'],
-  [data-shell-align='center'] [data-slot='site-footer-inner'],
-  [data-shell-align='center'] [data-page-frame] {
+  /* 랜딩만 머리 안쪽·틀·바닥글 안쪽을 더 좁은 한 폭(1280)에서 멈춘다(PublicShell width='landing'). 구역마다 창 폭 바탕 띠가 있고
+     히어로가 그 안을 두 칸으로 나누므로 글과 그림이 한 덩이로 읽히게 한다. 틀에 max-width를 거는 까닭: 히어로처럼 화면이 grid
+     칸을 직접 나눠도 폭이 풀리지 않게. */
+  [data-shell-width='landing'] [data-slot='workspace-header-inner'],
+  [data-shell-width='landing'] [data-slot='site-footer-inner'],
+  [data-shell-width='landing'] [data-page-frame] {
     max-width: var(--container-landing);
     margin-inline: auto;
   }
-  [data-shell-align='center'] [data-page-frame] {
+  [data-shell-width='landing'] [data-page-frame] {
     --page-content-max: 100%;
+  }
+}
+
+/* 줄기로 펼친 흐름: 창에 줄기 k개가 들어가는 띠마다 틀과 머리 안쪽이 줄기 k개 덩이(1360×k + 12×(k-1) + 목록 판 안쪽 24)까지
+   펼쳐지고 그 띠 안에서는 그 폭에서 멈춰 가운데에 선다 — 줄기 하나가 1360을 넘지 않고(줄 안 빈칸), 바깥 여백은 띠 끝에서도 각
+   10% 아래다. 목록이 짧아 줄기를 m개만 채우면(live-list의 data-streams-max = m) m개 덩이에서 멈추고, m = 1이면 펼치지 않는다.
+   틀 자신은 제 container 질의로 꾸밀 수 없어 창 폭 질의를 쓴다. 띠 경계 = 목록 줄기 경계(1080×k + 12×(k-1)) + 판 안쪽 24 + 틀
+   여백 64 + Windows 스크롤바 17이라, 스크롤바가 있든 없든 틀이 펼쳐진 뒤에는 목록이 늘 그 수의 줄기로 나뉜다. 오른쪽 보조 패널이
+   열린 동안은 패널 폭(320)만큼 늦게 펼친다. 숫자는 live-list.css의 줄기 경계와 함께 바꾼다. */
+[data-workspace-shell] {
+  --streams-inset: 24px;
+}
+@media (min-width: 2277px) {
+  @layer components {
+    [data-page-frame='flow'][data-page-streams]:has(
+        .live-list:is(
+          [data-streams-max='2'],
+          [data-streams-max='3'],
+          [data-streams-max='4'],
+          [data-streams-max='5'],
+          [data-streams-max='6']
+        )
+      ) {
+      --page-content-max: calc(2 * var(--container-flow) + 12px + var(--streams-inset));
+    }
+    [data-workspace-shell]:has(
+        #main-content
+          [data-page-frame='flow'][data-page-streams]:not(
+            [style*='display: none'],
+            [style*='display: none'] *
+          )
+          .live-list:is(
+            [data-streams-max='2'],
+            [data-streams-max='3'],
+            [data-streams-max='4'],
+            [data-streams-max='5'],
+            [data-streams-max='6']
+          )
+      )
+      :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
+      max-width: calc(
+        2 * var(--container-flow) + 12px + var(--streams-inset) + 2 * var(--shell-gutter)
+      );
+    }
+  }
+}
+@media (min-width: 3369px) {
+  @layer components {
+    [data-page-frame='flow'][data-page-streams]:has(
+        .live-list:is(
+          [data-streams-max='3'],
+          [data-streams-max='4'],
+          [data-streams-max='5'],
+          [data-streams-max='6']
+        )
+      ) {
+      --page-content-max: calc(3 * var(--container-flow) + 24px + var(--streams-inset));
+    }
+    [data-workspace-shell]:has(
+        #main-content
+          [data-page-frame='flow'][data-page-streams]:not(
+            [style*='display: none'],
+            [style*='display: none'] *
+          )
+          .live-list:is(
+            [data-streams-max='3'],
+            [data-streams-max='4'],
+            [data-streams-max='5'],
+            [data-streams-max='6']
+          )
+      )
+      :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
+      max-width: calc(
+        3 * var(--container-flow) + 24px + var(--streams-inset) + 2 * var(--shell-gutter)
+      );
+    }
+  }
+}
+@media (min-width: 4461px) {
+  @layer components {
+    [data-page-frame='flow'][data-page-streams]:has(
+        .live-list:is([data-streams-max='4'], [data-streams-max='5'], [data-streams-max='6'])
+      ) {
+      --page-content-max: calc(4 * var(--container-flow) + 36px + var(--streams-inset));
+    }
+    [data-workspace-shell]:has(
+        #main-content
+          [data-page-frame='flow'][data-page-streams]:not(
+            [style*='display: none'],
+            [style*='display: none'] *
+          )
+          .live-list:is([data-streams-max='4'], [data-streams-max='5'], [data-streams-max='6'])
+      )
+      :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
+      max-width: calc(
+        4 * var(--container-flow) + 36px + var(--streams-inset) + 2 * var(--shell-gutter)
+      );
+    }
+  }
+}
+@media (min-width: 5553px) {
+  @layer components {
+    [data-page-frame='flow'][data-page-streams]:has(
+        .live-list:is([data-streams-max='5'], [data-streams-max='6'])
+      ) {
+      --page-content-max: calc(5 * var(--container-flow) + 48px + var(--streams-inset));
+    }
+    [data-workspace-shell]:has(
+        #main-content
+          [data-page-frame='flow'][data-page-streams]:not(
+            [style*='display: none'],
+            [style*='display: none'] *
+          )
+          .live-list:is([data-streams-max='5'], [data-streams-max='6'])
+      )
+      :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
+      max-width: calc(
+        5 * var(--container-flow) + 48px + var(--streams-inset) + 2 * var(--shell-gutter)
+      );
+    }
+  }
+}
+@media (min-width: 6645px) {
+  @layer components {
+    [data-page-frame='flow'][data-page-streams]:has(.live-list:is([data-streams-max='6'])) {
+      --page-content-max: calc(6 * var(--container-flow) + 60px + var(--streams-inset));
+    }
+    [data-workspace-shell]:has(
+        #main-content
+          [data-page-frame='flow'][data-page-streams]:not(
+            [style*='display: none'],
+            [style*='display: none'] *
+          )
+          .live-list:is([data-streams-max='6'])
+      )
+      :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
+      max-width: calc(
+        6 * var(--container-flow) + 60px + var(--streams-inset) + 2 * var(--shell-gutter)
+      );
+    }
+  }
+}
+
+@media (min-width: 2277px) and (max-width: 2596px) {
+  @layer components {
+    [data-workspace-shell]:has([data-dock-host='panel'] [data-slot='responsive-dock']:not([hidden]))
+      [data-page-frame='flow'][data-page-streams] {
+      --page-content-max: var(--container-flow);
+    }
+    /* 위 펼침 규칙과 겨룰 수 있게 같은 겹(#main-content 틀)을 더한다. */
+    [data-workspace-shell]:has(
+        [data-dock-host='panel'] [data-slot='responsive-dock']:not([hidden])
+      ):has(
+        #main-content
+          [data-page-frame='flow'][data-page-streams]
+          .live-list:is(
+            [data-streams-max='2'],
+            [data-streams-max='3'],
+            [data-streams-max='4'],
+            [data-streams-max='5'],
+            [data-streams-max='6']
+          )
+      )
+      :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
+      max-width: calc(var(--container-flow) + 2 * var(--shell-gutter));
+    }
   }
 }
 
@@ -104,10 +325,18 @@ body:has([data-workspace-fullscreen='true']) {
     height: calc(100dvh - var(--workspace-header-height));
     flex-shrink: 0;
   }
+  /* 열린 보조 패널은 오른쪽 곁 자리다. 머리·바닥글이 이 폭을 빼고 정렬해 본문과 어긋나지 않는다(#971). */
+  [data-workspace-shell]:has(
+    [data-slot='workspace-columns']
+      > [data-dock-host='panel']
+      [data-slot='responsive-dock']:not([hidden])
+  ) {
+    --shell-aside-end: var(--shell-dock-width);
+  }
   [data-slot='workspace-columns']
     > [data-dock-host='panel']:has([data-slot='responsive-dock']:not([hidden])) {
     display: block;
-    width: 320px;
+    width: var(--shell-dock-width);
     border-left: 1px solid var(--border);
     background: var(--background);
   }

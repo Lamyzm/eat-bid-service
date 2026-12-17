@@ -1,6 +1,7 @@
 # 0099 — 업체 조회는 밤마다 한 번 만드는 공고×업체 이력 mart에서 읽고, 업체의 URL 정체성은 `supplier_party_id`다
 
-- Status: Proposed
+- Status: Accepted
+- Accepted: 2026-12-14(#935 — 성수기 크기·시간 측정이 Consequences의 문을 지남)
 - Date: 2026-12-10
 - Supersedes: 없음
 - 함께 보는 결정: [ADR 0034](0034-mart-build-identity-and-atomic-activation.md)(build 원장·원자적 활성화·partition 처방),
@@ -68,8 +69,33 @@ core를 그때그때 읽는 방법을 운영 DB에서 쟀다(2026-12-10, 읽기 
    업체 상세·검색은 막고, 명단·학교 페이지·지난 낙찰·지도의 이름 자리는 `withheld` 꼴로 싣는다. 이 처리가 모든 노출에 들어가기 전에는
    업체 상세를 열지 않는다. core·mart의 사실은 지우지 않는다(AGENTS 1·3).
 
+## 구현에서 정한 것(2026-12-14, #935)
+
+`firm_round_entry`와 밤 예약을 먼저 만들었다. 결정에서 벗어나거나 결정이 정하지 않은 것을 적는다.
+
+- **표는 `firm_round_entry` 하나다.** `firm_directory`와 품목 다리표 `firm_round_item`은 이번 조각에 없다. 품목은 그 공고의 품목이
+  하나일 때만 `item_class_code_value_id` 열에 싣고 여럿이면 null이다. 업체 이름 검색(`searchFirms`)은 이 표의 `supplier_label`을 훑으면
+  수천만 줄이므로 `firm_directory`가 그 operation보다 먼저 와야 한다.
+- **결과 갈래는 다섯 값이다.** `awarded`, `above-floor`, `below-floor`, `not-awarded`(낙찰 결정 없음), `unknown`(하한율이나 예정가격을
+  관측하지 못함). 낙찰 업체 열과 결과가 서로 맞물리는지는 표 CHECK가 막는다.
+- **낙찰자는 회차 요약과 같은 규칙을 같은 core에서 따로 계산한다.** 결정 2가 말한 공유 조각은 최신 개정본 고르기(`latest_revision_order`)
+  하나이고, 낙찰 판정은 "최신 개정본에 붙은 낙찰 결정"이라는 한 줄짜리 조인이라 조각으로 뽑지 않았다. 같은 낙찰자를 내는지는 통합
+  시험이 두 build를 같은 core에서 만들어 맞대어 본다.
+- **한 업체가 한 공고에 여러 번 낸 투찰은 한 줄이다.** 낙찰된 투찰 → 원천 순위 → 명단 순번으로 대표 하나의 값을 싣고 낸 수를
+  `submission_count`로 둔다.
+- **개찰이 공고보다 45일 넘게 늦은 회차는 싣지 않는다.** 회차 요약이 격리하는 것과 같은 판정이다(EAT-199). 이 표에는 격리 사유 열이
+  없어 남기면 관측된 사실로 세진다.
+- **색인은 PK와 기관 쪽 하나다.** PK `(build_id, supplier_party_id, opened_at, auction_attempt_id)`가 업체 쪽 범위 읽기를 겸한다.
+- **예약은 매일 21:36 KST다.** 21:30은 자물쇠 풀기 예약이 쓰는 분이라 옮겼다. 같은 mutex, priority 25(학습 맞춤 값 30보다 낮음).
+  CLI는 `build-history-marts --set firm`으로 과거 기록 예약과 입력 고르기를 함께 쓴다. 보존은 3시간이다 — 하루 한 번 빌드라 직전 사본이
+  다음 빌드 전에 회수되어 빌드 중에도 사본 둘만 함께 있다.
+
 ## Consequences
 
+- **크기 측정(2026-12-14 13:40 KST, 운영 DB 읽기 전용).** 채우기 SELECT를 그대로 돌려 셌다(쓰지 않고 ROLLBACK). 1,640만 행, 업체 6,244곳,
+  공고 287,709건, 행 데이터(`pg_column_size`) 2.75GB, SELECT 2분 7초였다. 사본 하나는 heap 약 3.0GB에 색인 둘 약 1.5GB를 더해
+  **약 4.5GB(추정)**, 빌드는 쓰기·색인을 더해 **10분 아래(추정)**다. 문 둘을 지나므로 24달을 유지한다. 크기 문과의 여유가 얇아,
+  첫 운영 빌드 뒤 `pg_total_relation_size`로 실측해 5GB를 넘으면 기간을 12달로 줄인다(새 `calc_version`).
 - **크기 추정(측정 전).** 공고·업체 쌍은 12달에 8,515,482개(실측)라 24달은 약 1,700만 행이다. 열이 늘어 행당 약 150바이트(튜플 머리 포함)로
   보면 heap 약 2.6GB, 색인 둘(`(build_id, supplier_party_id, opened_at)`, `(build_id, organization_id, opened_at)`)을 더해 사본 하나 약 3.5GB다.
   보존 기본값이 하루라(`DEFAULT_RETENTION`), 빌드 중에는 짓는 사본·활성 사본·아직 회수되지 않은 직전 사본 셋이 함께 있을 수 있어
@@ -77,11 +103,11 @@ core를 그때그때 읽는 방법을 운영 DB에서 쟀다(2026-12-10, 읽기 
 - **Accepted 전 크기 문.** 구현 단계 2가 운영과 같은 크기의 자료(backfill 환경)에서 첫 빌드를 돌려 행 수·시간·사본 크기·WAL을 잰다.
   사본 하나가 5GB를 넘거나 빌드가 10분을 넘으면 기간을 12달로 줄인다. 10분은 사장님이 쓰는 밤 시간에 단일 노드 DB를 오래 누르지 않으려는
   문턱이다. 입력 쪽도 잰다 — 24달치 투찰 행은 공고·업체 한 쌍당 여러 행이라 매일 1억 행 안팎을 읽을 수 있다(추정). 그래도 넘치면 partition·부분 다시 빌드가 필요한데, ADR 0034는 mart 전체 빌드만 두고 partition은 `org_round_summary`의 연도
-  단위만 예고했으므로 그것은 새 ADR로 정한다. 측정이 문을 지나기 전에는 이 ADR을 Proposed로 둔다.
+  단위만 예고했으므로 그것은 새 ADR로 정한다. 2026-12-14 측정이 문을 지나 Accepted로 올렸다(위 크기 측정).
 - 업체 상세의 모든 칸이 업체 하나의 mart 행(12달 99% 업체가 5,554건이라 대부분 24달 1만 행 남짓, 위 1% 약 56곳은 그보다 많다)에서 그 자리에서 계산된다. 묶음·기간 거르기가 표를 늘리지 않는다.
 - 업체 상세의 숫자는 전날 밤 빌드까지다. 오늘 낮 개찰은 오늘 밤 빌드에 들어간다.
 - 품목은 2026-09 개찰분부터만 있고 채움 약 66%다. 품목 다시 읽기(#496)가 지난 달을 채우면 다음 빌드에 저절로 들어간다.
-- 구현 때 [`domain-and-data.md`](../architecture/domain-and-data.md)의 mart 목록에 표를 더한다. 이 ADR이 Accepted가 되기 전에는 더하지 않는다.
+- [`domain-and-data.md`](../architecture/domain-and-data.md)의 mart 목록에 `firm_round_entry`를 더했다(#935).
 
 ## Rejected alternatives
 

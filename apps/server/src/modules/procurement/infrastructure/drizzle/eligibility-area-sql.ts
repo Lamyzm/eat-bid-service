@@ -51,14 +51,19 @@ export function eligibilityObservedExpression(revisionColumn: SQL): SQL {
   )`;
 }
 
-/** 이 revision의 제한지역이 매칭 집합과 겹치는가. */
+/**
+ * 이 revision의 제한지역이 매칭 집합과 겹치는가.
+ *
+ * 공고 revision의 지역을 PK로 읽어 매칭 집합(한 번만 셈)과 배열 겹침으로 본다. `exists ... in (select ...)`로 두면 planner가
+ * "고른 지역을 가진 모든 개정본"(운영 통계에서 1.3만~12.8만 행)을 지역 색인으로 훑어 맞대는 계획을 골랐다(#1013). 공고 하나의 지역은
+ * 몇 줄이라 PK 조회가 훨씬 적게 읽는다. 겹침이 없거나 지역 관측이 없으면 거짓이라 exists와 같다.
+ */
 export function eligibilityMatchedExpression(revisionColumn: SQL): SQL {
-  return sql`exists (
-    select 1 from core.auction_revision_code_value link
-     where link.auction_revision_id = ${revisionColumn}
-       and link.role = ${ELIGIBILITY_AREA_ROLE}
-       and link.code_value_id in (select code_value_id from matched_eligibility_area)
-  )`;
+  return sql`(array(
+      select link.code_value_id from core.auction_revision_code_value link
+       where link.auction_revision_id = ${revisionColumn}
+         and link.role = ${ELIGIBILITY_AREA_ROLE}
+    ) && array(select code_value_id from matched_eligibility_area))`;
 }
 
 /**

@@ -34,7 +34,7 @@ const CHIPS: readonly {
   { state: 'no-value', count: 'noValue', text: '값 못 받는 사업장' }
 ];
 
-/** 검색·거르기 줄이 나타나는 고객 수다(시안 ①). */
+/** `최근 변경`·`정렬`이 나타나는 고객 수다(시안 ①). 찾기 칸은 연락 기록 글도 찾으므로 고객 수와 상관없이 둔다(#695). */
 export const searchBarThreshold = 20;
 
 interface CustomerFiltersProps {
@@ -56,8 +56,7 @@ export function CustomerFilters(props: CustomerFiltersProps) {
   const chips = CHIPS.filter(
     (chip) => chip.state === 'all' || chip.state === state || counts[chip.count] > 0
   );
-  const showBar =
-    props.totalCustomers > searchBarThreshold || props.q !== '' || props.changed !== 'all';
+  const showControls = props.totalCustomers > searchBarThreshold || props.changed !== 'all';
   return (
     <div className='grid gap-3.5'>
       <div role='group' aria-label='이용권 상태' className='flex flex-wrap gap-2'>
@@ -79,38 +78,40 @@ export function CustomerFilters(props: CustomerFiltersProps) {
           </button>
         ))}
       </div>
-      {showBar ? (
-        <div className='flex flex-wrap items-center gap-2'>
-          <div className='relative min-w-64 flex-1'>
-            <Icons.search
-              aria-hidden
-              className='pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-ink-3'
-            />
-            <Input
-              type='search'
-              value={props.q}
-              maxLength={customerQueryMaxLength}
-              onChange={(event) => props.onQ(event.target.value)}
-              placeholder='이름·입금자·사업자번호·메일로 찾기'
-              autoComplete='off'
-              aria-label='고객 찾기'
-              className='h-10 ps-10 text-body'
-            />
-          </div>
-          <OptionSelect
-            label='최근 변경'
-            options={CUSTOMER_CHANGED.map((value) => ({ value, label: CHANGED_TEXT[value] }))}
-            value={props.changed}
-            onValueChange={props.onChanged}
+      <div className='flex flex-wrap items-center gap-2'>
+        <div className='relative min-w-64 flex-1'>
+          <Icons.search
+            aria-hidden
+            className='pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-ink-3'
           />
-          <OptionSelect
-            label='정렬'
-            options={CUSTOMER_SORTS.map((value) => ({ value, label: SORT_TEXT[value] }))}
-            value={props.sort}
-            onValueChange={props.onSort}
+          <Input
+            type='search'
+            value={props.q}
+            maxLength={customerQueryMaxLength}
+            onChange={(event) => props.onQ(event.target.value)}
+            placeholder='이름·입금자·사업자번호·메일·연락 기록으로 찾기'
+            autoComplete='off'
+            aria-label='고객 찾기'
+            className='h-10 ps-10 text-body'
           />
         </div>
-      ) : null}
+        {showControls ? (
+          <>
+            <OptionSelect
+              label='최근 변경'
+              options={CUSTOMER_CHANGED.map((value) => ({ value, label: CHANGED_TEXT[value] }))}
+              value={props.changed}
+              onValueChange={props.onChanged}
+            />
+            <OptionSelect
+              label='정렬'
+              options={CUSTOMER_SORTS.map((value) => ({ value, label: SORT_TEXT[value] }))}
+              value={props.sort}
+              onValueChange={props.onSort}
+            />
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }

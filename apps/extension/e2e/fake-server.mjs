@@ -60,6 +60,7 @@ const auction = (displayBidNo) => ({
   organizationLabel: "김해수남고등학교",
   floorRate: { value: "90.000", unit: "percentage-points" },
   closesAt: "2026-12-09T01:00:00Z",
+  title: "2027년 1월 육류 구매",
 });
 // 확장은 넣을 공고와 같은 값 칸(`valued`)을 받는다(#533). 서버가 고른 방법은 패널이 보지 않으므로 학습 값 하나로 둔다.
 const learned = (amount, rate) => ({
@@ -148,7 +149,7 @@ const server = createServer(async (request, response) => {
     const value = url.pathname === "/login" ? `${COOKIE}=1; Path=/; HttpOnly; SameSite=Lax` : `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
     return void response.writeHead(200, { "set-cookie": value, "content-type": "text/html; charset=utf-8" }).end("<!doctype html><title>사이트</title><p>사이트</p>");
   }
-  if (url.pathname === "/" || url.pathname === "/setup") {
+  if (url.pathname === "/" || url.pathname === "/setup" || url.pathname === "/work" || /^\/auctions\/[1-9][0-9]*$/u.test(url.pathname)) {
     return void response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end("<!doctype html><title>사이트</title><p>사이트</p>");
   }
 
@@ -178,9 +179,17 @@ const server = createServer(async (request, response) => {
   if (url.pathname === readinessOperation.openApiPath) return json(response, 200, { businesses: [], pass });
   const bidValue = BID_VALUE_PATH.exec(url.pathname);
   if (bidValue !== null) {
-    const query = bidValueOperation.querySchema.safeParse(Object.fromEntries(url.searchParams));
+    const include = url.searchParams.getAll("include");
+    const query = bidValueOperation.querySchema.safeParse({
+      ...Object.fromEntries(url.searchParams),
+      ...(include.length === 0 ? {} : { include }),
+    });
     if (!query.success) return json(response, 400, { type: "about:blank", title: "Bad Request", status: 400, code: "VALIDATION_FAILED" });
-    return json(response, 200, BID_VALUES.get(`${bidValue[1]} ${query.data.bidNo}`) ?? NOT_FOUND);
+    const answer = BID_VALUES.get(`${bidValue[1]} ${query.data.bidNo}`) ?? NOT_FOUND;
+    // 진짜 Server처럼 공고명은 `include=auction-context`를 요청할 때만 싣는다(#982).
+    if (answer.auction === undefined || query.data.include?.includes("auction-context")) return json(response, 200, answer);
+    const { title: _title, ...auction } = answer.auction;
+    return json(response, 200, { ...answer, auction });
   }
   json(response, 404, { type: "about:blank", title: "Not Found", status: 404, code: "NOT_FOUND" });
 });

@@ -1,5 +1,5 @@
 /**
- * @module 책임: RSC가 요청 쿠키로 운영자 고객 목록·고객 한 명·연락처 설정·업체 선택지·최근 본 업체·업체 장부·확인 대상과 다시 계산한 성적·수집 관제를
+ * @module 책임: RSC가 요청 쿠키로 운영자 고객 목록·고객 한 명·연락처 설정·업체 선택지·최근 본 업체·업체 한 곳 운영 판·업체 장부·확인 대상과 다시 계산한 성적·수집 관제를
  * 읽는다. 운영자 데이터라 캐시하지 않는다.
  */
 import 'server-only';
@@ -27,6 +27,7 @@ import {
   type OperatorCustomerListRead,
   type OperatorCustomerRead
 } from './customers';
+import { getOperatorFirmWith, type OperatorFirmRead } from './firm-sales';
 import {
   getOperatorFirmLedgerWith,
   type OperatorFirmLedgerInput,
@@ -37,6 +38,11 @@ import {
   searchOperatorFirmsWith,
   type OperatorRecentFirmsRead
 } from './firms';
+import {
+  listOperatorTasksWith,
+  type OperatorTaskListInput,
+  type OperatorTaskListRead
+} from './tasks';
 import { getValueCheckScoreWith, listValueCheckTargetsWith } from './value-check';
 
 export type {
@@ -48,7 +54,9 @@ export type {
   OperatorFirmCandidate,
   OperatorFirmSearchV1Response,
   OperatorFirmLedgerRead,
+  OperatorFirmRead,
   OperatorRecentFirmsRead,
+  OperatorTaskListRead,
   ValueCheckScoreV1Response,
   ValueCheckTargetsV1Response
 };
@@ -67,6 +75,13 @@ export async function listOperatorRecentFirmsFromServer(): Promise<OperatorRecen
   return await listOperatorRecentFirmsWith(privateServerRequest);
 }
 
+/** 할 일은 화면을 다시 열 때마다 사실에서 다시 만든다(spec §1.2). 캐시하지 않는다. */
+export async function listOperatorTasksFromServer(
+  input: OperatorTaskListInput
+): Promise<OperatorTaskListRead> {
+  return await listOperatorTasksWith(privateServerRequest, input);
+}
+
 export async function listOperatorCustomersFromServer(
   input: OperatorCustomerListInput
 ): Promise<OperatorCustomerListRead> {
@@ -81,6 +96,13 @@ export async function getOperatorCustomerFromServer(
 
 export async function getOperatorContactSettingFromServer(): Promise<OperatorContactSettingRead> {
   return await getOperatorContactSettingWith(privateServerRequest);
+}
+
+/** 업체 한 곳 화면의 운영 판(우리 고객·영업 안 함·전화번호·점검 사유)이다(#712). */
+export async function getOperatorFirmFromServer(
+  supplierPartyId: string
+): Promise<OperatorFirmRead> {
+  return await getOperatorFirmWith(privateServerRequest, { supplierPartyId });
 }
 
 /** 업체 하나의 12달 장부다. 사장님 장부와 같은 무거운 조회 예산을 쓴다. */

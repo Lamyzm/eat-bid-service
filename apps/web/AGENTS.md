@@ -171,7 +171,7 @@
 - 글자는 네 단(`text-label`·`text-body`·`text-title`·`text-value`)이고 첫 방문 랜딩만 제목 두 단(`text-headline`·`text-display`)을 더 쓴다. 반경은 셋(`rounded-chip`·`rounded-control`·`rounded-panel`)이다.
   `text-[Npx]`와 `w-[Npx]`·`max-w-[…]` 같은 임의 값을 새로 쓰지 않는다.
 - 화면은 `PageFrame`·`PageHeader`(`@/shared/ui/page-frame`)로 시작하고 뼈대도 같은 틀을 쓴다. 폭은 `width` 하나로 고른다(screen-system §4). 누르는 것은 `Button` 또는
-  `pressable`, 토스트는 `@/shared/ui/notify`, 숫자 표기는 `@/shared/lib/number-format`만 쓴다.
+  `pressable`을 쓰고, 토스트·숫자 표기·폼은 §9.4 표의 주인 파일만 쓴다.
 - 옛 위반은 폴더 꼴과 같은 기준 목록에서 줄어들기만 한다. 화면 글은 `pnpm copy:lint`가 따로 본다.
 
 ## 화면 글
@@ -210,6 +210,7 @@
   - 조사는 Artifact로 올리고 PR 본문 `참고 조사` 줄에 링크를 적는다. 기획 기록에도 같은 절을 둔다
     ([`docs/product/decisions/README.md`](../../docs/product/decisions/README.md) "새 PDR 형식").
   - 기존 화면의 문구·버그만 고치는 변경은 `참고 조사: 해당 없음 — 까닭`으로 적는다. 새 배치·새 기능·새 화면은 해당 없음이 아니다.
+- **폭과 꼴**: 조사·기획·증거에서 375~7680 폭과 비율을 늘 다룬다. 규칙은 screen-system §4 "기획 규칙"이 소유한다.
 - **리뷰어**: 화면을 만든 세션이 아닌 새 세션이나 서브에이전트가 한다. 만든 쪽의 채점은 통과만 돌려준다.
 - **스킬 다섯**을 리뷰어가 각각 연다: [`ext-interfaces`](../../.agents/skills/ext-interfaces/SKILL.md)(시각 마감),
   [`ext-ui-ux-pro-max`](../../.agents/skills/ext-ui-ux-pro-max/SKILL.md)(화면 구조·UX 점검표),
@@ -224,14 +225,14 @@
   짚는 기준은 하나다: 한국 회사가 그 문장을 실제로 그렇게 쓰는가. 근거 칸의 문장이 우리 문장과 뜻이 다르거나 지어낸 것으로
   보이면 그것도 짚는다. 짚은 문장은 고치거나 근거를 다시 찾고 회차를 센다.
 - **막는 지적은 고친다.** 고친 뒤 다시 리뷰받고, 회차를 센다. 막지 않는 지적은 처리(고침·보류와 까닭)를 적는다.
-- **증거**: PC 1366×768에서 실제로 띄운 화면의 스크린샷을 남긴다. 시안을 만들었으면 Artifact로 올리고 링크를 적는다.
+- **증거**: PC 1366×768과 넓은 폭에서 실제로 띄운 화면의 스크린샷을 남긴다. 시안을 만들었으면 Artifact로 올리고 링크를 적는다.
 - **기록 자리**: PR 본문의 `## 디자인 리뷰` 절이다(꼴은 [`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md)).
-  `참고 조사`(조사 Artifact나 사례 링크 하나 이상, 또는 `해당 없음 — 까닭`), `리뷰어`, `독립 리뷰 회차`(1 이상), 스킬 다섯 줄과 `소리 내 읽기` 줄(각각 `통과`·`고침`·`해당 없음 — 까닭`으로 시작), `### 문장 근거` 표(네 칸이 다 찬 줄, 또는 `새 문장 없음 — 까닭`), `스크린샷(PC 1366×768)`,
-  `시안`(링크 또는 `없음 — 까닭`), `### 지적과 처리` 표(회차·지적·처리, 없으면 `지적 없음`)가 모두 있어야 한다.
+  칸 이름과 채우는 꼴은 PR 템플릿 주석과 게이트(`tools/agent-workflow/design-review.mjs`)가 소유한다.
   `pnpm workflow:pr -- --body-file <절을 담은 파일>`로 넘긴다. 이미 연 PR이면 같은 명령이 본문을 바꾸고, CI는
   실패한 job만 다시 돌리면(`gh run rerun <id> --failed`) 고친 본문으로 판정한다.
 - 게이트는 기록의 구조만 본다. 리뷰가 잘 됐는지는 사람이 보고, AI 지적은 advisory다(AGENTS 22).
 - 게이트 PR(#437) 병합 전에 연 PR은 건너뛴다. 그 뒤에 여는 PR부터 적용한다. `소리 내 읽기` 줄과 `### 문장 근거` 표는 그 둘을 들인 PR(#479)이 병합된 뒤에 연 PR부터 본다.
+  `꼴`·`스크린샷(넓은 폭)` 줄은 #973 병합 뒤 연 PR부터 본다.
 
 ## 검증 명령
 

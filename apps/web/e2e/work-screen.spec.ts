@@ -1,247 +1,270 @@
 /**
- * @module 책임: 넣을 공고(#241 정본)가 폭과 사업장 수마다 첫 화면에 정해진 공고 줄 수를 들이고, 누를 수 있는 것이 마감일 칩과
- * 메뉴뿐이며, 사업장 이름을 자르거나 문서를 옆으로 밀지 않는지 검사한다. 이 route는 RSC가 서버에서 공고 한 장과 사업장 목록을
- * 조회하므로 fixture 서버가 응답한다. 운영자·사업장 수는 세션 쿠키 값(`fixture-owner-N`)으로 고른다.
+ * @module 책임: 넣을 공고(W2, #921)를 긴 이름 10곳 계정으로 띄워 네 폭(1366·1920·3840·400)에서 콘솔 오류·초록·답 숫자 하나·가로 넘침을
+ * 보고, 이름 말줄임과 전체 이름, 마감 막대, 수집 즉시 반영(들어옴·멈춤·조건 밖)이 사용자 눈에 맞게 움직이는지 검사한다.
+ *
+ * 첫 읽기는 RSC가 fixture 서버에서 받고, 수집 표지와 바뀐 줄은 브라우저가 30초마다 읽는다. 들어옴은 브라우저 요청을 `page.route`로 바꿔
+ * build를 올리고 시계를 30초 앞당겨 다음 읽기를 부른다.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { intakeV1Operations } from '@eatbid/contracts/api/v1/intake';
+import { myBidBoardArrivalsV1Operations } from '@eatbid/contracts/api/v1/me';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { ARRIVING_ROWS, kst } from '../src/app/(workspace)/work/__fixtures__/work-board';
 import {
-  OWNER_SESSION_COOKIE_PREFIX,
-  SESSION_COOKIE_NAME,
-  signedInStorageState
-} from './support/session-fixture';
-import { VIEWPORT_WIDTH } from './support/viewports';
+  collectConsoleErrors,
+  expectNoComputedGreen,
+  expectOneAnswerNumber
+} from './support/screen-checks';
+import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
+import { WORK_BUILD_ID } from './support/work-board-fixture';
 
-const HEIGHT = 768;
-const FIVE = ['오뚜기축산', '신성유통', '한빛정육', '대성미트', '청솔식품'];
+test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}10`) });
 
-/** 앱 창 맨 위에서 첫 화면 안에 온전히 들어온 공고 줄 수다. */
-async function rowsAboveFold(page: Page): Promise<number> {
-  return page.evaluate(
-    () =>
-      [...document.querySelectorAll('[data-slot="notice-row"]')].filter(
-        (row) => row.getBoundingClientRect().bottom <= window.innerHeight
-      ).length
+// 셸의 provider 세션 hook이 `/api/auth/get-session`을 읽는다. fixture 서버는 provider 경로를 재현하지 않아 404가 콘솔 오류로 남으므로
+// 로그인 주체 없음(null)으로 답한다 — 404일 때와 hook이 읽는 값이 같다. 화면은 canonical 세션 계약(fixture)으로 열린다.
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: null }));
+});
+
+const SHOTS = 'test-results/work-screen';
+const ARRIVED_AT = kst('2026-12-14', '07:31');
+const NEXT_BUILD = String(Number(WORK_BUILD_ID) + 1);
+
+const list = (page: Page) =>
+  page.locator('#main-content').getByRole('table', { name: '넣을 공고' });
+
+/** 브라우저의 첫 수집 표지 응답이다. 화면을 띄우기 전에 불러 두어야 놓치지 않는다. */
+const intakeRead = (page: Page) =>
+  page.waitForResponse((response) =>
+    response.url().includes(intakeV1Operations.getIntakeStatus.openApiPath)
+  );
+
+async function openWork(page: Page, width: number, search = '') {
+  await page.setViewportSize({ width, height: width === 400 ? 860 : 900 });
+  await page.goto(`/work${search}`);
+  await expect(list(page).getByText('김해율하중학교', { exact: true })).toBeVisible();
+}
+
+/**
+ * 화면이 첫 build에 맞춘 뒤 부른다. 그 뒤의 수집 표지 읽기부터 build가 하나 오르고, 바뀐 줄 읽기는 들어온 두 공고(김해 508·양산 509)를
+ * 준다. 화면을 띄우기 전에 걸면 첫 읽기를 몇 번 하느냐(개발 모드의 두 번 마운트 등)에 따라 화면이 오른 build를 처음 build로 삼는다.
+ */
+async function stageArrivals(page: Page, firstIntake: Promise<unknown>) {
+  // 브라우저가 첫 표지를 읽은 뒤라야 그 build가 비교 기준이 된다. 그 전에 걸면 오른 build를 처음 build로 삼아 들어옴이 없다.
+  await firstIntake;
+  await page.route(`**${intakeV1Operations.getIntakeStatus.openApiPath}`, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({
+      response,
+      json: {
+        ...body,
+        visible: { ...body.visible, openAuctionBuildId: NEXT_BUILD },
+        asOf: ARRIVED_AT
+      }
+    });
+  });
+  await page.route(
+    `**${myBidBoardArrivalsV1Operations.listMyBidBoardArrivals.openApiPath}?*`,
+    (route) =>
+      route.fulfill({
+        json: {
+          kind: 'rows',
+          ids: ARRIVING_ROWS.map((row) => ({ auctionId: row.auctionId, arrivedAt: ARRIVED_AT })),
+          throughBuildId: NEXT_BUILD,
+          asOf: ARRIVED_AT
+        }
+      })
   );
 }
 
-async function documentOverflow(page: Page): Promise<number> {
-  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+/**
+ * 표지 읽기 주기(30초)를 시계로 앞당겨 `expected`가 보일 때까지 다음 읽기를 부른다. 화면을 띄우기 전에 시계를 심어야 앞당길 수 있다. 첫
+ * 읽기의 응답이 화면에 닿기 전에 앞당기면 다음 읽기 타이머가 그 뒤에 서므로 한 번으로 끝나지 않을 수 있어 되풀이한다.
+ */
+async function pollUntil(page: Page, expected: Locator) {
+  await expect(async () => {
+    await page.clock.fastForward('00:31');
+    await expect(expected).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
 }
 
-async function openWork(page: Page, width: number) {
-  await page.setViewportSize({ width, height: HEIGHT });
-  await page.goto('/work');
-  await expect(page.getByRole('heading', { name: '넣을 공고', level: 1 })).toBeVisible();
-  await expect(page.getByRole('group', { name: '마감일' })).toBeVisible();
-}
-
-// 정본(screen-system §10.5)의 첫 화면 공고 줄 수다(1366 2곳·5곳 5줄, 1024 2곳 5줄·5곳 3줄, 683 2곳 3줄·5곳 1줄 이상).
-// 위 머리(69px, #305)가 PC에도 서면서 옛 기준보다 한 줄씩(1024·5곳은 머리 높이가 줄 경계를 둘 넘어 두 줄) 줄었다. 넣을 공고 새 시안(#312)이 다시 정한다.
-const FOLD = [
-  { businesses: 2, width: 1366, rows: 5 },
-  { businesses: 5, width: 1366, rows: 5 },
-  { businesses: 2, width: VIEWPORT_WIDTH.lg, rows: 5 },
-  { businesses: 5, width: VIEWPORT_WIDTH.lg, rows: 3 },
-  { businesses: 2, width: 683, rows: 3 },
-  { businesses: 5, width: 683, rows: 1 }
-] as const;
-
-for (const businesses of [2, 5] as const) {
-  test.describe(`사업장 ${businesses}곳`, () => {
-    test.use({
-      storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}${businesses}`)
-    });
-
-    for (const fold of FOLD.filter((entry) => entry.businesses === businesses)) {
-      test(`${fold.width}×768에서 첫 화면에 공고 줄을 ${fold.rows}줄 이상 들이고 이름을 자르거나 문서를 밀지 않는다`, async ({
-        page
-      }) => {
-        await openWork(page, fold.width);
-        expect(await rowsAboveFold(page)).toBeGreaterThanOrEqual(fold.rows);
-        expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
-        const panel = page.getByRole('complementary', { name: '10월 값' });
-        for (const name of FIVE.slice(0, businesses)) {
-          const label = panel.getByText(name, { exact: true });
-          await expect(label).toBeVisible();
-          expect(await label.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
-        }
-      });
-    }
-  });
-}
-
-test.describe('운영자 사업장 2곳', () => {
-  test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
-
-  test('이달 하한 90% 값은 판에, 88% 값은 묶음 머리에 사업장마다 기초금액 대비 %로 보인다', async ({
+for (const width of [1366, 1920, 3840, 400] as const) {
+  test(`${width}폭에서 콘솔 오류·초록 없이 답 숫자 하나로 서고 문서와 값 칸이 옆으로 넘치지 않는다`, async ({
     page
   }) => {
-    await openWork(page, 1366);
-    await expect(page.getByText('10월 21일 (수) 저녁 7시 기준')).toBeVisible();
-    const panel = page.getByRole('complementary', { name: '10월 값' });
-    await expect(panel).toContainText('하한 90%');
-    await expect(panel).toContainText('오뚜기축산88.641%');
-    await expect(panel).toContainText('신성유통89.010%');
-    const group88 = page.getByRole('region', { name: '하한 88% 3건' });
-    await expect(group88.getByRole('list', { name: '사업장별 값' })).toContainText(
-      '오뚜기축산86.724%'
-    );
-    await expect(group88.getByRole('list', { name: '사업장별 값' })).toContainText(
-      '신성유통87.164%'
-    );
-    await expect(group88).toContainText('장유고등학교');
-    await expect(page.getByRole('region', { name: '하한 90% 16건' })).toContainText(
-      '김해삼성초등학교'
-    );
-  });
+    const console = collectConsoleErrors(page);
+    await openWork(page, width);
+    await page.waitForLoadState('networkidle');
 
-  test('마감일 칩은 내일부터이고 고르면 그날 공고로 바뀐다', async ({ page }) => {
-    await openWork(page, 1366);
-    const chips = page.getByRole('group', { name: '마감일' }).getByRole('button');
-    // 칩의 이름은 날과 건수 사이를 띄워 "내일 22일 (목) 19건"으로 읽힌다.
-    for (const [index, name] of [
-      '내일 22일 (목) 19건',
-      '23일 (금) 16건',
-      '26일 (월) 17건',
-      '27일 (화) 2건',
-      '28일 (수) 1건'
-    ].entries())
-      await expect(chips.nth(index)).toHaveAccessibleName(name);
-    await expect(chips.first()).toHaveAttribute('aria-current', 'true');
-    await chips.nth(1).click();
-    await expect(chips.nth(1)).toHaveAttribute('aria-current', 'true');
-    await expect(page.getByRole('region', { name: '하한 88% 1건' })).toContainText('분성중학교');
-    await expect(page.getByText('장유고등학교')).toHaveCount(0);
-  });
-
-  test('운영자 업체 막대 밖의 본문에서 누를 수 있는 것은 마감일 칩뿐이고 링크·복사 단추가 없다', async ({
-    page
-  }) => {
-    await openWork(page, 1366);
-    const screen = page.locator('[data-slot="work-screen"]');
-    const chips = page.getByRole('group', { name: '마감일' }).getByRole('button');
-    await expect(chips).toHaveCount(5);
-    // 운영자 업체 막대의 단추는 최근 본 업체 칩 둘뿐이다. 둘러보지 않을 때는 `내 업체로`가 없다.
-    const tools = page.getByRole('group', { name: '업체 둘러보기' });
-    await expect(tools.getByRole('button')).toHaveCount(2);
-    await expect(screen.getByRole('button')).toHaveCount(5 + 2);
-    await expect(screen.getByRole('link')).toHaveCount(0);
-    await expect(screen.getByRole('textbox')).toHaveCount(0);
-    // 본문 밖에서 누를 수 있는 것은 위 머리의 로고·메뉴(넣을 공고가 지금 화면)·계정뿐이다. 오른쪽 도구 줄은 없다.
-    await expect(page.getByRole('button', { name: '계정 메뉴' })).toBeVisible();
-    await expect(page.getByRole('link', { name: '넣을 공고' })).toHaveAttribute(
-      'aria-current',
-      'page'
-    );
-    await expect(page.getByLabel('전역 바로가기')).toHaveCount(0);
-  });
-});
-
-test.describe('운영자 업체 둘러보기', () => {
-  test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
-
-  test('업체 검색과 최근 본 업체 칩은 제목 줄에 서고 둘러보지 않을 때는 내 업체로가 없다', async ({
-    page
-  }) => {
-    await openWork(page, 1366);
-    const heading = await page.getByRole('heading', { name: '넣을 공고', level: 1 }).boundingBox();
-    const search = await page.getByRole('combobox', { name: '업체 검색' }).boundingBox();
-    // 제목과 검색 칸의 세로 가운데가 같은 줄이다. 따로 한 줄을 차지하면 첫 화면 공고 줄이 한 줄씩 밀린다.
+    await expectNoComputedGreen(page);
+    await expectOneAnswerNumber(page);
     expect(
-      Math.abs(heading!.y + heading!.height / 2 - (search!.y + search!.height / 2))
-    ).toBeLessThan(16);
-    const recent = page.getByRole('group', { name: '최근 본 업체' });
-    await expect(recent.getByRole('button', { name: '가나식품' })).toBeVisible();
-    await expect(recent.getByRole('button', { name: '다라유통' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '내 업체로' })).toHaveCount(0);
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    ).toBeLessThanOrEqual(0);
+
+    // 줄의 칸마다 자기 칸 밖으로 글이 나가지 않는다. 긴 이름은 말줄임으로 잘리고 전체 이름은 DOM 글로 남는다.
+    const cells = await list(page).evaluate((table) =>
+      [...table.querySelectorAll('[role="cell"]')]
+        // 좁은 폭의 하한율 칸은 낭독용으로만 남긴 숨은 칸(1px)이라 잰다면 늘 넘친다.
+        .filter(
+          (cell) =>
+            cell.getBoundingClientRect().width > 0 && getComputedStyle(cell).position !== 'absolute'
+        )
+        .map((cell) => cell.scrollWidth - cell.clientWidth)
+    );
+    expect(Math.max(0, ...cells), '칸 넘침').toBeLessThanOrEqual(1);
+
+    if (width !== 400) {
+      const name = list(page)
+        .locator('[data-slot="bid-value-cell"] .truncate')
+        .filter({ hasText: '평창영월정선축산업협동조합 하나로마트 정선점' })
+        .first();
+      await expect(name).toHaveText('평창영월정선축산업협동조합 하나로마트 정선점');
+      const clipped = await name.evaluate(
+        (element) =>
+          getComputedStyle(element).textOverflow === 'ellipsis' &&
+          element.scrollWidth >= element.clientWidth
+      );
+      expect(clipped, '긴 이름은 끝을 말줄임한다').toBe(true);
+      // 칸 폭에 못 둔 사업장 값은 `N곳 더보기` 단추 하나로 접는다.
+      await expect(
+        list(page)
+          .getByRole('button', { name: /^\d곳 더보기$/ })
+          .first()
+      ).toBeVisible();
+    } else {
+      // 좁은 폭은 사업장 칸 대신 값 범위 한 줄이다(소수 셋, 단위 %).
+      await expect(list(page).getByText('90.018–90.114%').first()).toBeVisible();
+    }
+
+    await page.screenshot({ path: `${SHOTS}/work-${width}.png`, fullPage: true });
+    console.expectNone();
   });
+}
 
-  test('최근 칩을 누르면 그 업체 하나의 값과 둘러보기 줄이 보이고 내 업체로 돌아온다', async ({
-    page
-  }) => {
-    await openWork(page, 1366);
-    await page
-      .getByRole('group', { name: '최근 본 업체' })
-      .getByRole('button', { name: '가나식품' })
-      .click();
-    await expect(page).toHaveURL(/[?&]firm=7701\b/);
-    await expect(page.getByText('가나식품 · 김해시 공고 · 둘러보기')).toBeVisible();
-    const panel = page.getByRole('complementary', { name: '10월 값' });
-    await expect(panel).toContainText('가나식품88.641%');
-    await expect(panel).not.toContainText('신성유통');
-    await expect(
-      page.getByRole('group', { name: '최근 본 업체' }).getByRole('button', { name: '가나식품' })
-    ).toHaveAttribute('aria-current', 'true');
-    await page.getByRole('button', { name: '내 업체로' }).click();
-    await expect(page).not.toHaveURL(/firm=/);
-    await expect(panel).toContainText('오뚜기축산88.641%');
-    await expect(page.getByText('· 둘러보기')).toHaveCount(0);
-  });
-
-  test('업체를 바꿔 고르면 그 업체가 칩 맨 앞에 서고 새로 고쳐도 남는다', async ({ page }) => {
-    await openWork(page, 1366);
-    const recent = page.getByRole('group', { name: '최근 본 업체' });
-    await recent.getByRole('button', { name: '다라유통' }).click();
-    await expect(page).toHaveURL(/[?&]firm=7702$/);
-    await expect(page.getByText('다라유통 · 창원시, 경남 공고 · 둘러보기')).toBeVisible();
-    await expect(recent.getByRole('button').first()).toHaveText('다라유통');
-    await page.reload();
-    await expect(
-      page.getByRole('group', { name: '최근 본 업체' }).getByRole('button').first()
-    ).toHaveText('다라유통');
-  });
-
-  test('검색 칸에 이름 일부를 적으면 후보가 사업자번호·최근 개찰일과 함께 뜨고 고르면 그 업체를 둘러본다', async ({
-    page
-  }) => {
-    await openWork(page, 1366);
-    await page.getByRole('combobox', { name: '업체 검색' }).fill('가나');
-    const option = page.getByRole('option', { name: /가나식품/ });
-    await expect(option).toContainText('900-00-00016');
-    await expect(option).toContainText('마지막 개찰 2026년 10월 20일 · 김해시 공고');
-    await option.click();
-    await expect(page).toHaveURL(/[?&]firm=7701\b/);
-    await expect(page.getByText('가나식품 · 김해시 공고 · 둘러보기')).toBeVisible();
-  });
-
-  test('모르는 업체 번호로 열면 그 업체를 찾지 못했다고 말하고 막대와 내 업체로는 남는다', async ({
-    page
-  }) => {
-    await page.setViewportSize({ width: 1366, height: HEIGHT });
-    await page.goto('/work?firm=999');
-    await expect(
-      page.getByText('그런 업체를 찾지 못했어요. 업체 검색에서 다시 고르세요.')
-    ).toBeVisible();
-    await expect(page.getByRole('combobox', { name: '업체 검색' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '내 업체로' })).toBeVisible();
-  });
-});
-
-test.describe('운영자가 아닌 계정', () => {
-  test.use({ storageState: signedInStorageState('127.0.0.1') });
-
-  test('운영자가 아니면 업체 막대가 없다', async ({ page }) => {
-    await page.setViewportSize({ width: 1366, height: HEIGHT });
-    await page.goto('/work');
-    await expect(page.getByRole('heading', { name: '넣을 공고', level: 1 })).toBeVisible();
-    await expect(page.getByRole('combobox', { name: '업체 검색' })).toHaveCount(0);
-  });
-});
-
-test('휴대폰 폭에서도 넣을 공고가 문서를 가로로 밀지 않고 메뉴는 머리 막대에서 연다', async ({
+test('마감 막대는 기본 선 색이고 누른 묶음만 브랜드 색이며 그 묶음 머리로 간다', async ({
   page
 }) => {
-  await page.context().addCookies([
-    {
-      name: SESSION_COOKIE_NAME,
-      value: `${OWNER_SESSION_COOKIE_PREFIX}5`,
-      url: 'http://127.0.0.1'
-    }
-  ]);
-  await page.setViewportSize({ width: VIEWPORT_WIDTH.phone, height: 812 });
-  await page.goto('/work');
-  await expect(page.getByRole('heading', { name: '넣을 공고', level: 1 })).toBeVisible();
-  await expect(page.locator('[data-slot="workspace-header"]')).toBeVisible();
-  expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+  await openWork(page, 1366);
+  const bars = page.getByRole('navigation', { name: '마감 시각으로 가기' }).getByRole('link');
+  await expect(bars).toHaveCount(2);
+  await bars.nth(1).click();
+  await expect(page).toHaveURL(/#due-today-10:00$/);
+  await expect(bars.nth(1)).toHaveAttribute('aria-current', 'location');
+  await expect(bars.nth(0)).not.toHaveAttribute('aria-current', 'location');
+  await expect(page.locator('[id="due-today-10:00"]')).toBeInViewport();
+});
+
+test('같은 학교가 이어지는 줄은 꺾은 선 뒤에 학교 이름을 흐리게 보인다', async ({ page }) => {
+  await openWork(page, 1366);
+  const rows = list(page).getByRole('row').filter({ hasText: '김해삼성초등학교' });
+  await expect(rows).toHaveCount(2);
+  // 둘째 줄도 학교 이름 전체가 눈에 보이고, 글자 `└`(한글 `ㄴ`처럼 읽힘)는 쓰지 않는다.
+  await expect(
+    rows.nth(1).getByRole('link', { name: '김해삼성초등학교', exact: true })
+  ).toBeVisible();
+  await expect(rows.nth(1).getByText('└')).toHaveCount(0);
+});
+
+test('새 공고가 들어오면 목록에 끼고 머리가 건수를 말하며 줄에 들어옴 표지가 붙는다', async ({
+  page
+}) => {
+  await page.clock.install({ time: new Date('2026-12-13T22:30:00Z') });
+  const firstIntake = intakeRead(page);
+  await openWork(page, 1366);
+  await stageArrivals(page, firstIntake);
+  await pollUntil(page, list(page).getByText('김해대청초등학교', { exact: true }));
+
+  await expect(list(page).getByText('양산웅상중학교', { exact: true })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '새 공고 2건 들어옴' })).toBeAttached();
+  await expect(list(page).getByText('방금 들어옴').first()).toBeVisible();
+  // 끼운 줄의 자리 옮김(transform 전환)이 끝난 뒤 찍는다. 도중에 찍으면 아래 묶음이 겹쳐 보인다.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((animation) => animation.finished))
+  );
+  await page.screenshot({ path: `${SHOTS}/work-arrived-1366.png` });
+});
+
+test('자동 반영을 멈추면 새 공고를 끼우지 않고 기다리는 건수만 보인다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-13T22:30:00Z') });
+  const firstIntake = intakeRead(page);
+  await openWork(page, 1366);
+  await stageArrivals(page, firstIntake);
+  await page.getByRole('button', { name: '자동 반영 멈춤' }).click();
+  const waiting = page.getByRole('button', { name: /새 공고 2건 · 맨 위로/ });
+  await pollUntil(page, waiting);
+  await expect(list(page).getByText('김해대청초등학교', { exact: true })).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/work-paused-1366.png` });
+
+  await waiting.click();
+  await expect(list(page).getByText('김해대청초등학교', { exact: true })).toBeVisible();
+});
+
+test('걸어 둔 조건 밖의 새 공고는 끼우지 않고 숨긴 건수와 조건 지우기를 보인다', async ({
+  page
+}) => {
+  await page.clock.install({ time: new Date('2026-12-13T22:30:00Z') });
+  // 김해 지역만 고른다. 양산 공고(509)는 조건 밖이다.
+  const firstIntake = intakeRead(page);
+  await openWork(page, 1366, '?area=4901');
+  await stageArrivals(page, firstIntake);
+  await pollUntil(page, list(page).getByText('김해대청초등학교', { exact: true }));
+
+  await expect(list(page).getByText('양산웅상중학교', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('걸어 둔 조건으로 숨긴 새 공고 1건')).toBeVisible();
+  await expect(page.getByRole('button', { name: '조건 지우기' })).toBeVisible();
+  // 끼운 줄의 자리 옮김(transform 전환)이 끝난 뒤 찍는다. 도중에 찍으면 아래 묶음이 겹쳐 보인다.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((animation) => animation.finished))
+  );
+  await page.screenshot({ path: `${SHOTS}/work-outside-1366.png` });
+});
+
+test('접은 `N곳 더보기`는 키보드로 열려 사업장마다의 이름과 값을 보인다', async ({ page }) => {
+  await openWork(page, 1366);
+  const fold = list(page)
+    .getByRole('button', { name: /^\d곳 더보기$/ })
+    .first();
+  await fold.focus();
+  await page.keyboard.press('Enter');
+  const panel = page.locator('[data-slot="popover-content"]');
+  await expect(panel.getByRole('listitem').first()).toBeVisible();
+  await expect(panel.getByText(/\d+\.\d{3}%/).first()).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/work-fold-open-1366.png` });
+});
+
+test('조건 판은 사업장을 한 묶음으로 두고 넣을 지역이 미정인 사업장은 아래쪽에 지역 미정 표지를 단다', async ({
+  page
+}) => {
+  await openWork(page, 1366);
+  // 사업장을 값이 나오는 곳과 아닌 곳으로 나눠 부르지 않는다(2026-12-15 사장님 결정).
+  await expect(page.getByText(/값 (안 )?받는 곳/)).toHaveCount(0);
+  const chip = page.getByRole('button', { name: /^사업장 10곳/ });
+  await expect(chip).toHaveText(/^사업장 10곳$/);
+  await chip.click();
+  const panel = page.getByRole('dialog', { name: '조건' });
+  await expect(panel.getByText('사업장', { exact: true })).toBeVisible();
+  const rows = panel.locator('[data-slot="condition-row"]');
+  const businessRows = rows.filter({ has: page.locator('[data-slot="badge"]') });
+  await expect(businessRows).toHaveCount(2);
+  await expect(businessRows.first()).toContainText('지역 미정');
+  await expect(businessRows.first().locator('[data-slot="badge"]')).toHaveAttribute(
+    'title',
+    '넣을 지역이 정해지면 값이 나와요'
+  );
+  // 지역 미정 두 곳은 사업장 묶음의 맨 아래 두 줄이다.
+  const texts = await rows.allTextContents();
+  const unsetAt = texts.flatMap((text, index) => (text.includes('지역 미정') ? [index] : []));
+  expect(unsetAt).toEqual([8, 9]);
+  await businessRows.last().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/work-conditions-1366.png` });
+});
+
+test('400폭에서도 조건 판·마감 막대·목록이 한 열로 서고 값은 범위 한 줄이다', async ({ page }) => {
+  await openWork(page, 400);
+  await expect(page.getByRole('navigation', { name: '마감 시각으로 가기' })).toBeVisible();
+  const row = list(page).getByRole('row').filter({ hasText: '양산물금고등학교' });
+  await expect(row.locator('.work-values-narrow')).toHaveText(/^89\.99\d%$/);
+  await page.screenshot({ path: `${SHOTS}/work-400.png` });
 });

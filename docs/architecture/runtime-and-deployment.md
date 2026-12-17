@@ -48,11 +48,14 @@ CronWorkflow `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 
 반영한 활성 build가 있으면 아무것도 하지 않고 성공한다. mutex는 같은 `eatbid-mart-build`, priority는 40이다. 발행마다
 세 mart를 다 만들던 때 poll-open 한 회차가 36~46분(그중 marts 16~29분)이 되어 하루 72회 계획 중 5~24회만 돌았다.
 시각의 근거(개찰 반영·기존 예약과의 분 충돌)는 ADR 0060 결정 4와 `history-marts.yaml` 주석이다.
+업체 상세가 읽는 업체 회차 mart(`firm_round_entry`)는 이 묶음에 들지 않는다. CronWorkflow `eatbid-firm-marts`가 매일 21:36 KST에
+entrypoint `firm-marts`(CLI `build-history-marts --set firm`)로 하루 한 번 만든다. 입력 고르기와 "이미 반영했으면 건너뛴다"는 같고, mutex도
+같은 `eatbid-mart-build`, priority는 학습 맞춤 값(30)보다 낮은 25다(#935, [ADR 0099](../adr/0099-firm-lookup-reads-firm-round-mart.md) 결정 3).
 
 **학습 맞춤은 수집 DAG 밖의 entrypoint 둘이다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md)).** 같은 `WorkflowTemplate`의
 `learned-pick-train`이 매달 3일 03:10 KST에 개찰 달 M 모형을 2025-06부터 M−2달까지의 자료로 학습하고 M−1달로 검증해
 `mart.learned_pick_model` build로 활성화한 뒤 값 계산을 잇는다. `learned-pick-values`는 매일 17:10·21:10 KST에 계산 대상
-업체(이용권 계정의 학습 업체, `app.learned_pick_value_target` view — ADR 0089 결정 6)와 마감 전 하한 90% 공고의 값을
+업체(이용권 계정의 업체로 이어진 등록 사업장 전부, `app.learned_pick_value_target` view — ADR 0089 결정 6, ADR 0118)와 마감 전 하한 90% 공고의 값을
 `mart.learned_pick_value` build로 만들고 대상 업체마다의 결과를 `mart.learned_pick_value_firm`에 남긴다. 둘은 과거 기록 mart와 같은 mutex
 `eatbid-mart-build`를 그보다 낮은 priority로 잡는다 — 전국 자료 읽기가 다른 mart 전량 읽기와 겹치지 않게 하려는 ADR 0060의
 이유 그대로다. 시작할 때 발행된 publication 하나를 입력 시점으로 고정하고, 값 build는 활성 build가 (입력 publication, 모형 build, 대상
@@ -70,9 +73,10 @@ CronWorkflow `eatbid-history-marts`가 매일 07:40·12:40·16:40·20:40 KST에 
 (`learned_pick/frozen/k2-2026-12.npz`)을 운영자 entrypoint `learned-pick-model-import`(`-p frozen-month=2026-12`)로 한 번 올린다.
 이 entrypoint는 어떤 예약에도 들지 않으며 운영 DB 쓰기라 사람이 부른다.
 
-**확인 대상 재생은 5분마다 도는 entrypoint 하나다([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 8).** 같은
-`WorkflowTemplate`의 `value-check-replay`가 app 확인 대상과 활성 성적을 읽어 대기 줄 하나를 고르고, 없으면 쓰지 않고 바로 끝난다.
-있으면 core 지난 18달을 한 스냅숏으로 읽어 그 업체의 지난 12달을 B0·K2로 재생하고 `mart.value_model_score` 새 build로 올린다. mutex는
+**업체 재생 성적은 5분마다 도는 entrypoint 하나다([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 8, [ADR 0123](../adr/0123-value-model-firm-month-score-in-dataplane-replay.md)).** 같은
+`WorkflowTemplate`의 `value-check-replay`가 성적 대상 업체(app 확인 대상 + 값 받는 등록 업체)와 활성 성적을 읽어 계산할 업체 하나를
+고르고(성적이 없거나 끝 달이 지난 달보다 앞선 업체), 없으면 쓰지 않고 바로 끝난다.
+있으면 core 지난 18달을 한 스냅숏으로 읽어 그 업체의 지난 12달을 B0·K2·V6로 재생하고 `mart.value_model_score` 새 build로 올린다. mutex는
 `eatbid-mart-build`이고 priority는 과거 기록 mart(40)·학습 맞춤(30)·재처리 전진(20)보다 낮고 회수(10)보다 높은 15다 — 정시 수집 뒤의 mart 짓기를 밀어내지 않는다. 회차마다
 대기 줄 수를 결과에 남기고, 운영 기대 `value-check-target-waiting`이 30분 넘게 성적에 오르지 않은 대상을 알린다. 지난 달 K2 모형은
 이미지에 실린 연구 달별 모형(`value_check/archive/`)을 운영자 entrypoint `value-check-model-archive`로 한 번 보관한다(활성화하지 않음).
@@ -102,7 +106,7 @@ unique가 두 번째 봉인을 막으므로 재실행이 안전하다.
 
 | mode | 목적 | 초기 예약 |
 |---|---|---|
-| `watch` (ADR 0115, Accepted·구현 전) | 새 공고 감지. 목록을 다 읽고 활성 발행에 없던 공고만(공고당 3회까지) 부른 뒤 공고별 현재 상태를 갱신하고, 값·사업장 파생값은 사건이 제출하는 별도 Workflow가 잇는다(§2.9) | 24시간 2분 간격 |
+| `watch` (ADR 0115, Accepted·감지까지 구현, 예약은 `suspend: true`로 배포) | 새 공고 감지. 목록을 다 읽고 활성 발행에 없던 공고만(공고당 3회까지) 부른 뒤 공고별 현재 상태를 갱신하고, 값·사업장 파생값은 사건이 제출하는 별도 Workflow가 잇는다(§2.9) | 24시간 2분 간격 |
 | `poll-open` | 열린 공고·변경을 업무시간에 짧은 지연으로 반영. 상세는 목록 신호가 바뀐 공고만 다시 부른다(§2.4) | 평일 08:00~19:50 KST 10분 간격(§2.5). ADR 0115(Accepted)를 구현하면 같은 일(새 공고의 안전망 포함)을 24시간 10분 간격으로(공고별 현재 상태 조각 뒤) |
 | `poll-results` | 평일 오전 개찰 결과(명단)를 공개 뒤 몇 분 안에 core에 앉힘. 목록은 다 읽고 상세는 상태 라벨이 바뀐 공고만 부른다(§2.7, [ADR 0064](../adr/0064-results-only-collection-lane.md)) | 평일 09:00~12:25 KST 5분 간격 |
 | `daily-reconcile` | 전체 상태·변경·개찰·낙찰을 재대조. 창 안 공고 전부의 상세를 부르는 강제 재호출이다 | 일 1회 |
@@ -359,7 +363,17 @@ flowchart LR
 - 끝에서 끝까지 SLO의 시각(게시 `FRST_REG_DT`, 입찰 시작, 감지, raw, 발행, 값)은 `monitoring.auction_latency` view가 묶고 기대 `auction-e2e-slo`가 판정한다.
 - 감시 줄 소스 semaphore는 `eatbid-source-watch`(1)이다. 공용 보류(ADR 0055) 중 감시 회차는 `held`로 성공 종료한다. 감시 줄이 맞은 403·429도 처음부터 공용 보류를 열고, 보류가 한 번 열리면 감시 줄은 10분 주기로 물러선다.
 - 실행 상한 15분, 실패 회차는 `onExit`가 닫는다. 공고 단위 상세 실패(404·원천 계약 위반)는 감시 모드에서 run을 실패시키지 않고 quarantine → 제외 원장으로 받는다(ADR 0061 보충, 봉인 등식은 그대로). 20분 넘은 `running` 감시 run은 다음 회차가 닫는다.
-  죽은 회차는 3분마다 도는 `lock-release`가 푼다. 잠깐 멈추는 스위치는 `ingest.collection_source`의 `paused_until`(2시간 상한)이다.
+  죽은 회차는 3분 이하 간격으로 도는 `lock-release`가 푼다. 잠깐 멈추는 스위치는 `ingest.watch_control`의 `paused_until`(2시간 상한)이고, 쓰는 길은
+  entrypoint `watch-pause`(멈춤·풀기·사람 확인) 하나다. **첫 켜기 = suspend를 푸는 커밋, 2시간 스위치 = 켠 뒤의 잠깐 멈춤**이다. 예약은 `suspend: true`로
+  들어오고, 그것을 `false`로 바꾸는 커밋이 운영 승인이다. 오래 끄는 것도 `suspend: true` 커밋이다. 꺼진 동안 감시 경보 기대는 평가되지 않는다(ADR 0115 결정 3).
+- 회차 하나는 entrypoint `watch-pipeline`의 파드 하나가 `eatbid watch-tick`으로 돈다(#636). 정시 수집 DAG와 같은 명령(discover·capture·normalize·validate·project)을
+  한 프로세스가 잇고, 단계 경계마다 연결이 비었는지 본다. run·release·발행 id는 discover 템플릿과 같은 규칙으로 Workflow uid에서 나온다.
+  순서는 20분 넘은 열린 감시 run 정리 → 멈춤 → 공용 보류(`held`, 물러서기 시각 기록) → 물러서기(사람 확인 전 10분 간격) → discover다.
+  새 공고가 없으면 목록 release를 봉인하고 기대 0건 상세 run을 닫고 끝난다(`no-new`, 발행 없음). 공고 단위 실패 수는 발행 검증보다 먼저 센다.
+  회차마다 `ingest.watch_tick`에 한 줄을 남기고, 실패가 아닌 회차만 클러스터 밖 heartbeat를 친다(`eatbid-alerting`의 `WATCH_HEARTBEAT_URL`, 없어도 회차는 돈다).
+  실패·상한 초과로 끝난 Workflow는 `onExit` `watch-close`가 그 uid의 열린 run만 닫고 회차 줄은 쓰지 않는다 — 죽은 회차는 "줄 없음"으로 남는다.
+  감시 run은 재처리 후보 SQL에서 빠진다(수집 창 재처리는 정시 수집 run만 본다).
+  아침·저녁 상태 보고의 크롤러 구획에 감시 한 줄이 붙는다 — 결과별 회차 수, 첫 기록 뒤 예약 대비 "줄 없음"(실패와 따로), 새 공고 수, eaT 호출 수. 기간에 기록이 없으면 빈 회차를 지어내지 않는다.
 - 열린 공고 스냅숏은 build 통째 교체 대신 공고별 현재 상태(`mart.open_auction_current`)다. 순서는 관측 순(ADR 0065)이고 닫힘은 묘비 줄로 남긴다.
 - 예약 칸: 감시 줄은 매 2분이라 분을 고르지 않는다. 감시 줄은 홀수 분(`1-59/2`)이다. 한시 조치(계획서 조각 0)의 값 회차는 `:54`(매시 백업 :05~:36, 재처리·개찰 결과 :25를 피함)를 쓴다.
 

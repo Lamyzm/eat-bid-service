@@ -19,6 +19,10 @@ from eatbid.pipeline.replay_target import (
 )
 
 from .explanation import Explanation, check_failed_explanation, urgency_for
+from .value_coverage import value_coverage_expectations
+
+AUCTION_E2E_SLO = "auction-e2e-slo"
+"""끝에서 끝까지 지연 SLO 기대의 이름이다. ADR 0115와 runbook §4.14가 이 이름으로 부른다."""
 
 REPLAY_DEADLINE = "8 hours"
 """replay 한 회차의 실행 상한. `infra/base/workflows/replay-advance.yaml`의 activeDeadlineSeconds와 같아야 한다
@@ -354,25 +358,25 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         # 함께 실어 셋을 가른다. 실패한 대상은 다시 집지 않으므로 운영자가 빼고 다시 넣을 때까지 열려 있는 것이 맞다.
         sql="""
             with active as (
-              select s.value_check_target_id
+              select s.supplier_party_id
                 from mart.value_model_score_target s
                 join mart.build b on b.build_id = s.build_id
                where b.mart_name = 'value_model_score' and b.status = 'active'
             ),
             last_run as (
-              select distinct on (s.value_check_target_id) s.value_check_target_id, b.status
+              select distinct on (s.supplier_party_id) s.supplier_party_id, b.status
                 from mart.value_model_score_target s
                 join mart.build b on b.build_id = s.build_id
                where s.computed_in_build_id = s.build_id
-               order by s.value_check_target_id, s.build_id desc
+               order by s.supplier_party_id, s.build_id desc
             )
             select t.value_check_target_id, t.supplier_party_id, t.added_at,
                    coalesce(r.status, 'never-picked') as last_run_status
               from app.value_check_target t
-              left join last_run r on r.value_check_target_id = t.value_check_target_id
+              left join last_run r on r.supplier_party_id = t.supplier_party_id
              where t.removed_at is null
                and t.added_at < now() - interval '30 minutes'
-               and not exists (select 1 from active a where a.value_check_target_id = t.value_check_target_id)
+               and not exists (select 1 from active a where a.supplier_party_id = t.supplier_party_id)
              order by t.added_at
         """,
         parameters={},
@@ -544,7 +548,7 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         # - 회차 시각은 CronWorkflow `eatbid-learned-pick-values`의 17:10·21:10 KST다. 회차가 mutex를 기다리고 계산할
         #   여유로 `grace`를 둔다. 그 workflow의 실행 상한(activeDeadlineSeconds 7200)과 같은 2시간이다 — 그보다
         #   늦으면 그 회차는 이미 실패로 끝났다.
-        # - 대상은 값 계산 대상 view(`app.learned_pick_value_target`, 이용권 계정의 값 받는 업체)다. 옛 업체별 스위치
+        # - 대상은 값 계산 대상 view(`app.learned_pick_value_target`, 이용권 계정에 등록된 업체 전부, #827)다. 옛 업체별 스위치
         #   (`app.learned_pick_enablement`)는 읽지 않는다 — 값은 이용권만으로 나가므로 스위치 줄이 없는 계정이 감시에서
         #   빠지면 안 된다(ADR 0090 결정 10, #628). view는 질의 시각으로 만들어 이력이 없으므로, 회차 시각에 대상이었는지는
         #   view의 `target_since`(그 줄을 바꿀 수 있는 사건 중 가장 늦은 시각)가 회차보다 이른지로 가늠한다.
@@ -699,6 +703,51 @@ EXPECTATIONS: tuple[Expectation, ...] = (
         """,
         parameters={"at": None, "due": "3 days 9 hours", "first_month": "2027-01-01"},
     ),
+    Expectation(
+        key=AUCTION_E2E_SLO,
+        title="지난 1시간 새 공고가 투찰 가능해진 뒤 10분(p95) 안에 화면과 값에 보였다",
+        what="지난 1시간 새 공고가 투찰 가능해진 뒤 우리 화면이나 값에 보이기까지 10분(p95)을 넘겼습니다",
+        impact=(
+            "그 시간에 올라온 공고는 고객이 화면에서 늦게 보거나 값이 늦게 붙습니다. 마감이 가까운 공고일수록 "
+            "넣을 시간이 줄어듭니다"
+        ),
+        runbook="docs/operations/collection-runbook.md#414-새-공고가-늦게-보인다--auction-e2e-slo-2026-12-11-634-adr-0115",
+        # ADR 0115 결정 1·2의 SLO를 `monitoring.auction_latency` 하나로 잰다. 지금은 보고만 한다(normal, 아침·저녁 보고) —
+        # 통지를 켜는 것은 #645다. 표본은 시작점이 선 공고(`pre-existing`·`outside-window`·`unknown`은 뺀다)이고, 끝은
+        # 두 가지를 따로 잰다. "보임"은 처음 실린 열린 공고 스냅숏 build, "값"은 처음 실린 값 build다. 아직 안 보인 공고는
+        # 지금 시각까지를 지연으로 센다 — 끝을 모른다고 빼면 가장 늦은 공고가 표본에서 사라진다.
+        # 값 쪽은 "값 받는 사업장이 걸린 공고" view(결정 1)가 생기기 전이라 값 줄이 생긴 공고만 센다. 숫자 둘을 함께 싣는다.
+        sql="""
+            with base as (
+                select coalesce(%(at)s::timestamptz, now()) as at_time
+            ),
+            sample as (
+                select coalesce(latency.first_visible_at, base.at_time) - latency.start_at as visible_lag,
+                       latency.first_valued_at - latency.start_at as valued_lag
+                  from monitoring.auction_latency as latency
+                  cross join base
+                 where latency.start_at is not null
+                   and latency.start_at >= base.at_time - %(window)s::interval
+                   and latency.start_at <= base.at_time
+            ),
+            measured as (
+                select count(*) as samples,
+                       percentile_cont(0.95) within group (order by visible_lag) as visible_p95,
+                       count(valued_lag) as valued_samples,
+                       percentile_cont(0.95) within group (order by valued_lag) as valued_p95
+                  from sample
+            )
+            select samples,
+                   round(extract(epoch from visible_p95) / 60, 1) as visible_p95_minutes,
+                   valued_samples,
+                   round(extract(epoch from valued_p95) / 60, 1) as valued_p95_minutes
+              from measured
+             where samples > 0
+               and (visible_p95 > %(target)s::interval or valued_p95 > %(target)s::interval)
+        """,
+        parameters={"at": None, "window": "1 hour", "target": "10 minutes"},
+    ),
+    *value_coverage_expectations(),
 )
 
 

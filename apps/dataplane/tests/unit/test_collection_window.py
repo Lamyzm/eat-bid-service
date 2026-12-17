@@ -7,6 +7,7 @@ import pytest
 from eatbid.pipeline.collection_window import (
     COLLECTION_MODES,
     DAILY_RECONCILE_LOOKBACK,
+    WATCH_MODE,
     resolve_collection_window,
 )
 
@@ -63,3 +64,15 @@ def test_poll_results는_poll_open과_같은_서울_기준_오늘_하루_창이�
     assert resolve_collection_window("poll-results", as_of=SEOUL_MIDNIGHT_EDGE) == (
         resolve_collection_window("poll-open", as_of=SEOUL_MIDNIGHT_EDGE)
     )
+
+
+def test_감시_줄은_정시_수집과_같은_서울_기준_오늘_하루_창이다() -> None:
+    # 빠뜨리면 재대조의 7일 lookback 창으로 떨어진다(ADR 0115 결정 3).
+    window = resolve_collection_window(WATCH_MODE, as_of=SEOUL_MIDNIGHT_EDGE)
+
+    assert (window.start_date, window.end_date) == ("20260904", "20260904")
+
+
+def test_감시_줄은_일반_discover_모드_목록에_없어_CLI로_부를_수_없다() -> None:
+    # 감시 줄의 상세 선택은 기준 release가 아니라 new 판정이다. 일반 discover로 부르면 전부 다시 부른다.
+    assert WATCH_MODE not in COLLECTION_MODES

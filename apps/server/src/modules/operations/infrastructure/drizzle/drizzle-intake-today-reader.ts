@@ -1,0 +1,150 @@
+/**
+ * @module 책임: 오늘 수집 port를 활성 build 계보 읽기와 회차·시도·쪽 SQL 실행, JSON 행의 도메인 값 매핑으로 구현한다(05 §5.5).
+ *
+ * 매핑은 좁히기만 한다. 금액·비율·시각이 계약 밖이면 추측해 메우지 않고 예외로 올려 503이 되게 한다(AGENTS 3).
+ */
+import type { SQL } from "drizzle-orm";
+
+import { identifier, instantOf, rows } from "../../../account/infrastructure/drizzle/account-sql";
+import type { MartBuildLineage } from "../../../procurement/application/mart-build-lineage";
+import { readActiveMartBuildLineage } from "../../../procurement/infrastructure/drizzle/drizzle-mart-build-reader";
+import {
+  baseRelativeBidRateValue,
+  bidRateValue,
+  moneyValue,
+  observedLabel,
+} from "../../../procurement/infrastructure/drizzle/postgres-row-values";
+import type {
+  IntakeTodayCodeRecord,
+  IntakeTodayKind,
+  IntakeTodayOverviewRecord,
+  IntakeTodayPage,
+  IntakeTodayPageQuery,
+  IntakeTodayReader,
+  IntakeTodayRowRecord,
+  IntakeTodayScope,
+} from "../../application/intake-today-reader";
+import { intakeTodayOverviewQuery, intakeTodayPageQuery } from "./intake-today-sql";
+
+export interface IntakeTodayDatabase {
+  execute(query: SQL): Promise<unknown>;
+}
+
+/** 갈래가 읽는 mart다. 새 공고는 열린 공고 snapshot, 개찰 결과는 회차 요약이다. */
+const MART_OF: Readonly<Record<IntakeTodayKind, string>> = {
+  notices: "open_auction_snapshot",
+  results: "org_round_summary",
+};
+
+type CodeJson = Readonly<{ code_value_id: string; code: string; scheme: string; label: string | null }>;
+
+type OverviewRow = Readonly<{
+  runs: readonly Readonly<{ run_id: string; reconcile: boolean; started_at: string; ended_at: string; count: number }>[];
+  sidos: readonly Readonly<{ sido: CodeJson | null; shape_keys: readonly string[]; count: number }>[];
+  unknown_region_count: number;
+  sample_count: number;
+}>;
+
+type RowJson = Readonly<{
+  auction_attempt_id: string;
+  run_id: string | null;
+  run_row_count: number;
+  arrived_at: string;
+  organization_id: string | null;
+  organization_label: string | null;
+  title: string | null;
+  display_bid_no: string | null;
+  sido: CodeJson | null;
+  sigungu: CodeJson | null;
+  base_amount: string | null;
+  currency: string | null;
+  floor_rate: string | null;
+  closes_at: string | null;
+  opens_at: string | null;
+  opened_at: string | null;
+  winner_party_id: string | null;
+  winner_label: string | null;
+  awarded_bid_rate: string | null;
+  list_count: number | null;
+}>;
+
+type PageRow = Readonly<{ cursor_found: boolean; rows: readonly RowJson[] }>;
+
+function codeOf(json: CodeJson | null): IntakeTodayCodeRecord | null {
+  if (json === null) return null;
+  return { codeValueId: identifier(json.code_value_id), code: json.code, scheme: json.scheme, label: observedLabel(json.label) };
+}
+
+function optionalInstant(value: string | null) {
+  return value === null ? null : instantOf(value);
+}
+
+function rowOf(kind: IntakeTodayKind, json: RowJson): IntakeTodayRowRecord {
+  const base = {
+    auctionAttemptId: identifier(json.auction_attempt_id),
+    runId: json.run_id,
+    runRowCount: json.run_row_count,
+    arrivedAt: instantOf(json.arrived_at),
+    organization: json.organization_id === null
+      ? null
+      : { organizationId: identifier(json.organization_id), label: observedLabel(json.organization_label) },
+    title: observedLabel(json.title),
+    displayBidNo: observedLabel(json.display_bid_no),
+    sido: codeOf(json.sido),
+    sigungu: codeOf(json.sigungu),
+    // 통화 없는 금액은 해석할 수 없다. 두 mart 모두 DB check가 금액과 통화를 함께 묶는다.
+    baseAmount: json.base_amount === null || json.currency === null ? null : moneyValue(json.base_amount, json.currency, false),
+    floorRate: bidRateValue(json.floor_rate),
+  };
+  if (kind === "notices") {
+    return { ...base, kind, closesAt: optionalInstant(json.closes_at), opensAt: optionalInstant(json.opens_at) };
+  }
+  return {
+    ...base,
+    kind,
+    openedAt: optionalInstant(json.opened_at),
+    winner: json.winner_party_id === null
+      ? null
+      : { supplierPartyId: identifier(json.winner_party_id), label: observedLabel(json.winner_label) },
+    awardedBidRate: baseRelativeBidRateValue(json.awarded_bid_rate),
+    listCount: json.list_count,
+  };
+}
+
+export class DrizzleIntakeTodayReader implements IntakeTodayReader {
+  constructor(private readonly database: IntakeTodayDatabase) {}
+
+  activeBuild(kind: IntakeTodayKind): Promise<MartBuildLineage | null> {
+    return readActiveMartBuildLineage(this.database, MART_OF[kind]);
+  }
+
+  async overview(scope: IntakeTodayScope): Promise<IntakeTodayOverviewRecord> {
+    const row = rows<OverviewRow>(await this.database.execute(intakeTodayOverviewQuery(scope)))[0];
+    if (row === undefined) throw new TypeError("Today intake overview returned no row");
+    return {
+      runs: row.runs.map((run) => ({
+        runId: run.run_id,
+        reconcile: run.reconcile,
+        startedAt: instantOf(run.started_at),
+        endedAt: instantOf(run.ended_at),
+        count: run.count,
+      })),
+      sidos: row.sidos.map((entry) => {
+        const sido = codeOf(entry.sido);
+        // 줄이 가리키는 시도 id는 FK라 코드가 늘 있다. 없으면 원장이 깨진 것이라 메우지 않는다.
+        if (sido === null) throw new TypeError("Today intake sido code is missing");
+        return { sido, shapeKeys: entry.shape_keys, count: entry.count };
+      }),
+      unknownRegionCount: row.unknown_region_count,
+      sampleCount: row.sample_count,
+    };
+  }
+
+  async page(scope: IntakeTodayScope & { readonly buildId: bigint }, query: IntakeTodayPageQuery): Promise<IntakeTodayPage> {
+    const row = rows<PageRow>(await this.database.execute(intakeTodayPageQuery(scope, query)))[0];
+    if (row === undefined) throw new TypeError("Today intake page returned no row");
+    if (query.cursor !== null && !row.cursor_found) return { kind: "cursor-missing" };
+    const found = row.rows.map((json) => rowOf(scope.kind, json));
+    return { kind: "rows", rows: found.slice(0, query.limit), hasMore: found.length > query.limit };
+  }
+}

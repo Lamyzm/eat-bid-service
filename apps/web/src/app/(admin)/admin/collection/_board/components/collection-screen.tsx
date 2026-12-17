@@ -6,12 +6,15 @@
 import { customerStateCopy } from '@eatbid/state-words';
 
 import type { CollectionBoardRead } from '@/api/operator';
-import { formatCount, groupDigits } from '@/shared/lib/number-format';
+import { formatCount } from '@/shared/lib/number-format';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 
 import { StaleNotice } from '@/app/(admin)/admin/collection/_components/stale-notice';
-import { clockText } from '@/app/(admin)/admin/collection/_utils/present-collection';
+import {
+  clockText,
+  openViolationsAsideText
+} from '@/app/(admin)/admin/collection/_utils/present-collection';
 import { useCollectionBoard } from '../hooks/use-collection-board';
 import { SourceBoard } from './source-board';
 import { SummaryBand } from './summary-band';
@@ -48,7 +51,7 @@ export function CollectionScreen({ initial }: { readonly initial: CollectionBoar
 
   if (state.kind === 'forbidden') {
     return (
-      <PageFrame width='wide' labelledBy={TITLE_ID} slot='admin-collection' className='gap-4 pt-5'>
+      <PageFrame width='flow' labelledBy={TITLE_ID} slot='admin-collection' className='gap-4 pt-5'>
         <PageHeader id={TITLE_ID} title='수집' />
         <EmptyState title={customerStateCopy('block.forbidden').title} />
       </PageFrame>
@@ -56,9 +59,8 @@ export function CollectionScreen({ initial }: { readonly initial: CollectionBoar
   }
 
   const board = state.response;
-  const truncated = board.openViolationTotal > board.openViolations.length;
   return (
-    <PageFrame width='wide' labelledBy={TITLE_ID} slot='admin-collection' className='gap-5 pt-5'>
+    <PageFrame width='flow' labelledBy={TITLE_ID} slot='admin-collection' className='gap-5 pt-5'>
       <PageHeader
         id={TITLE_ID}
         title='수집'
@@ -86,13 +88,7 @@ export function CollectionScreen({ initial }: { readonly initial: CollectionBoar
       <Section
         id='collection-violations-title'
         title='열린 경보'
-        aside={
-          truncated
-            ? `${groupDigits(board.openViolationTotal)}건 중 ${groupDigits(board.openViolations.length)}건`
-            : board.lastEvaluationAt === null
-              ? undefined
-              : `마지막 감시 ${clockText(board.lastEvaluationAt)}`
-        }
+        aside={openViolationsAsideText(board)}
       >
         <div
           className={

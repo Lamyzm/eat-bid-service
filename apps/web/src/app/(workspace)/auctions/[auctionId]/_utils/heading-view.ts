@@ -1,0 +1,25 @@
+/**
+ * @module 책임: 공고 상세 머리(학교 이름·기초금액·둘째 줄·오른쪽 사실 칸·학교 위치)와 같은 날 이 학교 공고 칸의 표시 모델 모양을 소유한다.
+ */
+import type { AuctionRoute } from '@/routing/auction';
+import type { SchoolRoute } from '@/routing/school';
+
+export interface HeadingView {
+  readonly name: string;
+  /** 학교 화면 주소다. 공고가 기관을 싣지 못했으면 null이라 이름을 링크로 두지 않는다. */
+  readonly schoolHref: SchoolRoute | null;
+  readonly baseText: string;
+  /** 기초금액 옆 짧은 글들(`3일 1시간 남음`·공고번호)이다. */
+  readonly notes: readonly { readonly text: string; readonly tone: 'plain' | 'soon' | 'quiet' }[];
+  readonly facts: readonly { readonly term: string; readonly detail: string }[];
+  /** 학교 위치 한 줄이다. 시군구를 모르면 null이라 줄을 두지 않는다. */
+  readonly location: { readonly text: string; readonly mapHref: string } | null;
+}
+
+export interface SameDayLine {
+  readonly auctionId: string;
+  readonly href: AuctionRoute;
+  readonly title: string;
+  readonly amountText: string;
+  readonly detail: string | null;
+}

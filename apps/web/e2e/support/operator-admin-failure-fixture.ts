@@ -1,16 +1,18 @@
 /**
- * @module 책임: 운영 화면 셋(고객 목록·고객 한 명·설정)이 읽는 operation이 503으로 끊기게 재현하는 브라우저 검증 전용 fixture 응답기다.
+ * @module 책임: 운영 화면 넷(할 일·고객 목록·고객 한 명·설정)이 읽는 operation이 503으로 끊기게 재현하는 브라우저 검증 전용 fixture 응답기다.
  * 운영 route의 오류 경계가 운영 탭과 위 머리를 남기는지만 보려는 것이라 성공 응답은 만들지 않는다. 제품 코드는 import하지 않는다.
  */
 import {
   operatorContactSettingV1Operations,
-  operatorCustomerV1Operations
+  operatorCustomerV1Operations,
+  operatorTaskV1Operations
 } from '@eatbid/contracts/api/v1/operator';
 
 const CUSTOMER_PATTERN = new RegExp(
   `^${operatorCustomerV1Operations.getOperatorCustomer.openApiPath.replace('{workspaceId}', '[^/]+')}$`
 );
 const FAILING_PATHS: readonly string[] = [
+  operatorTaskV1Operations.listOperatorTasks.openApiPath,
   operatorCustomerV1Operations.listOperatorCustomers.openApiPath,
   operatorContactSettingV1Operations.getOperatorContactSetting.openApiPath
 ];

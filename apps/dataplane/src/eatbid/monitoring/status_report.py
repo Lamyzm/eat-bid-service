@@ -20,6 +20,7 @@ from .status_facts import (
     ReconcileFacts,
     StatusReport,
     Unavailable,
+    WatchFacts,
     WorkloadFacts,
 )
 from .status_problems import FAIL, OK, WARN, problem_block, problems_status
@@ -92,6 +93,10 @@ def _crawler(facts: CrawlerFacts | Unavailable, now: datetime) -> tuple[str, lis
     lines.append(
         f"· 발행된 공고: {facts.published:,}건 · 발행에서 뺀 공고: {facts.excluded:,}건"
     )
+    watch_status, watch_line = _watch(facts.watch)
+    lines.append(watch_line)
+    if watch_status != OK and status == OK:
+        status = WARN
     reconcile = facts.reconcile
     if reconcile is None:
         # 07:00 재대조는 두 보고 기간에 모두 들어 있다. 기간에 없으면 돌지 않은 것이다.
@@ -102,6 +107,27 @@ def _crawler(facts: CrawlerFacts | Unavailable, now: datetime) -> tuple[str, lis
         if reconcile.status != "published" and not _reconcile_running(reconcile, now):
             status = FAIL if status == FAIL else WARN
     return status, lines
+
+
+def _watch(facts: WatchFacts | Unavailable | None) -> tuple[str, str]:
+    """감시 줄 한 줄이다. 실패와 줄 없음(죽은 회차·건너뛴 예약)은 원인이 달라 따로 적는다. 경보는 이 줄이 아니라 기대가 한다."""
+    if isinstance(facts, Unavailable):
+        return WARN, f"· 감시 줄: {facts}"
+    if facts is None:
+        return OK, "· 감시 줄: 이 기간 기록 없음"
+    outcomes = [
+        f"발행 {facts.published}",
+        f"새 공고 없음 {facts.no_new}",
+        f"보류 {facts.held}",
+        f"멈춤 {facts.paused}",
+        f"실패 {facts.failed}",
+        f"줄 없음 {facts.missing}",
+    ]
+    line = (
+        f"· 감시 줄: {facts.recorded}회 ({', '.join(outcomes)}) · "
+        f"새 공고 {facts.new_count:,}건 · eaT 호출 {facts.source_calls:,}회"
+    )
+    return (WARN if facts.failed or facts.missing else OK), line
 
 
 def _reconcile_running(reconcile: ReconcileFacts, now: datetime) -> bool:

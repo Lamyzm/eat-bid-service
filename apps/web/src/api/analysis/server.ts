@@ -3,12 +3,29 @@ import 'server-only';
 
 import type {
   AnalysisDistributionV1Response,
-  AnalysisTimeSeriesV1Response
+  AnalysisTimeSeriesV1Response,
+  AreaDistributionV1Response,
+  AreaSummaryV1Response,
+  NationalAreasV1Response
 } from '@eatbid/contracts/api/v1/analysis';
 
 import { privateServerRequest } from '../_transport/private-server-request.server';
+import { privateServerHeavyRequest } from '../_transport/private-server-request.server';
 import { isAnalysisCohortNotFoundError } from './analysis-resource-error';
+import {
+  getAreaDistributionWith,
+  getAreaSummaryWith,
+  getNationalAreasWith,
+  type AreaInput,
+  type AreaPeriodInput,
+  type AreaRead
+} from './area-market';
 import { findAnalysisDistributionWith } from './find-analysis-distribution';
+import {
+  listAreaAwardPointsWith,
+  type AreaAwardPointsInput,
+  type AreaAwardPointsRead
+} from './list-area-award-points';
 import {
   findAnalysisTimeSeriesWith,
   type AnalysisTimeSeriesQueryInput
@@ -67,3 +84,40 @@ export async function findAnalysisDistributionFromServer(
     throw error;
   }
 }
+
+/**
+ * 지역 하나의 지난 낙찰 점이다(공고 상세 지난 낙찰 판). 세션 게이트 뒤라 `use cache`를 쓰지 않는다. 없는 지역은 결과 값이고 그 밖의 실패는
+ * 던져 화면이 그 판에서만 다룬다.
+ */
+export async function listAreaAwardPointsFromServer(
+  input: Omit<AreaAwardPointsInput, 'signal'>
+): Promise<AreaAwardPointsRead> {
+  return await listAreaAwardPointsWith(privateServerRequest, input);
+}
+
+/**
+ * 심화 분석 전국 탭이다. 활성 build 전체를 지역·시도로 한 번씩 정렬해 0.7초쯤 걸린다(#974 운영 EXPLAIN) — 무거운 조회 예산을 쓴다.
+ * 세션 게이트 뒤라 `use cache`를 쓰지 않는다(05 §5.4).
+ */
+export async function getNationalAreasFromServer(
+  input: Omit<AreaPeriodInput, 'signal'>
+): Promise<NationalAreasV1Response> {
+  return await getNationalAreasWith(privateServerHeavyRequest, input);
+}
+
+/** 지역 하나의 요약 숫자와 조건 칸 건수다. 없는 지역은 결과 값이다. */
+export async function getAreaSummaryFromServer(
+  input: Omit<AreaInput, 'signal'>
+): Promise<AreaRead<AreaSummaryV1Response>> {
+  return await getAreaSummaryWith(privateServerRequest, input);
+}
+
+/** 지역 하나의 하한선 기준 낙찰 값 구간과 달마다 숫자다. 없는 지역은 결과 값이다. */
+export async function getAreaDistributionFromServer(
+  input: Omit<AreaInput, 'signal'>
+): Promise<AreaRead<AreaDistributionV1Response>> {
+  return await getAreaDistributionWith(privateServerRequest, input);
+}
+
+export type { AreaAwardPointsInput, AreaAwardPointsRead, AreaRead };
+export { awardPointsQueryKeys } from './award-points-queries';

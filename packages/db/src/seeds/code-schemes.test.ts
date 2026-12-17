@@ -23,6 +23,7 @@ const approvedNamespaces = [
   "eat:main-item-restriction",
   "eat:certification-kind",
   "eatbid:auction-item",
+  "svg-maps:south-korea-sido",
 ];
 
 // eaT 상세 파서(`apps/dataplane/src/eatbid/source/eat/code_schemes.py`)가 싣는 열이다. 같은 목록을
@@ -163,6 +164,12 @@ const approvedCodeSchemes = [
     versionPolicy: "product-managed",
     validTimePolicy: "effective-dated",
   },
+  {
+    namespace: "svg-maps:south-korea-sido",
+    owner: "@svg-maps/south-korea",
+    versionPolicy: "source-managed",
+    validTimePolicy: "effective-dated",
+  },
 ];
 
 describe("내장 code scheme seed", () => {
@@ -197,8 +204,8 @@ describe("내장 code scheme seed", () => {
 
     expect([...rows.values()]).toEqual(approvedCodeSchemes);
     // 기관유형(EAT-187)과 품목 원자(EAT-230)가 각각 하나씩 더해 열여섯이었고, 단독입찰 처리 방법(EAT-249)과
-    // 게시 종류(EAT-262)가 하나씩 더해 열여덟이었고, 품목 제한·인증 종류(EAT-370)가 더해 스물이다.
-    expect(rows).toHaveLength(20);
+    // 게시 종류(EAT-262)가 하나씩 더해 열여덟이었고, 품목 제한·인증 종류(EAT-370)가 더해 스물, 시도 지도 도형(#923)이 더해 스물하나다.
+    expect(rows).toHaveLength(21);
     expect(conflictTargets).toEqual([codeScheme.namespace, codeScheme.namespace]);
   });
 
@@ -218,6 +225,7 @@ describe("내장 code scheme seed", () => {
       ["mois", "Ministry of the Interior and Safety"],
       ["neis", "Korea Education and Research Information Service"],
       ["eatbid", "eatbid"],
+      ["svg-maps", "@svg-maps/south-korea"],
     ]);
 
     for (const { namespace, owner, versionPolicy } of builtinCodeSchemes) {

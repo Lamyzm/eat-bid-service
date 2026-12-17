@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { Temporal } from "@eatbid/domain";
 import { drizzle } from "drizzle-orm/postgres-js";
 
 import { connectTestSql, disposableDatabase, type TestSql } from "../../fixtures/disposable-database.fixture";
+import { createUnitOfWork } from "../platform/database/unit-of-work";
+import { DrizzleValueCheckStore } from "../modules/procurement/infrastructure/drizzle/drizzle-value-check-store";
 import {
   DrizzleValueCheckScoreReader,
   type ValueCheckScoreDatabase,
@@ -34,15 +37,15 @@ async function closeBuild(writer: TestSql, id: string, rowCount: number, activat
   if (activate) await writer`update mart.build set status = 'active', activated_at = now() where build_id = ${id}::bigint`;
 }
 
-async function score(writer: TestSql, buildId: string, month: string, modelId: "b0" | "k2", computed: boolean): Promise<void> {
+async function score(writer: TestSql, buildId: string, month: string, modelId: "b0" | "k2" | "v6", computed: boolean): Promise<void> {
   await writer`
     insert into mart.value_model_score
-      (build_id, value_check_target_id, supplier_party_id, award_month_kst, model_id, model_version, source, outcome,
+      (build_id, supplier_party_id, award_month_kst, model_id, model_version, source, outcome,
        auction_count, expected_wins, replay_wins, expected_amount, replay_amount,
        actual_expected_wins, actual_replay_wins, actual_expected_amount, actual_replay_amount,
        wins_difference_low, wins_difference_high, amount_difference_low, amount_difference_high,
        computed_in_build_id, source_release_id, calc_version, computed_at)
-    values (${buildId}::bigint, ${targetId}::bigint, ${supplierPartyId}::bigint, ${month}::date, ${modelId},
+    values (${buildId}::bigint, ${supplierPartyId}::bigint, ${month}::date, ${modelId},
        ${computed ? `${modelId}-v1` : null}, 'replay', ${computed ? "computed" : "no-model"},
        30, ${computed ? "3.250000" : null}, ${computed ? 3 : null}, ${computed ? "31000000.00" : null}, ${computed ? "30000000.00" : null},
        '2.000000', 2, '20000000.00', '19000000.00',
@@ -51,20 +54,36 @@ async function score(writer: TestSql, buildId: string, month: string, modelId: "
 }
 
 describe("확인 대상 성적 reader(PostgreSQL)", () => {
-  test("활성 성적 build의 그 대상 줄만 달·모델 순으로 읽고, 값을 못 낸 줄은 모델 숫자 없이 옮긴다", async () => {
+  test("확인 대상의 업체로 활성 성적 build 줄만 달·모델 순으로 읽고, 값을 못 낸 줄은 모델 숫자 없이 옮긴다", async () => {
     await withDatabase(async ({ owner, api, dataplaneUrl }) => {
       const dataplane = connectTestSql(dataplaneUrl, { max: 2, connect_timeout: 2 });
       try {
         await owner`
           insert into ingest.source_release (source_release_id, source, release_name, status, as_of)
           values (${releaseId}::uuid, 'eat', 'value check probe', 'planned', now())`;
+        // 성적은 업체 키다(ADR 0123). 확인 대상 번호는 그 업체를 찾는 길이다.
+        const [principal] = await owner`insert into app.principal default values returning principal_id::text as id`;
+        await owner`
+          insert into app.value_check_target
+            (value_check_target_id, business_number, supplier_party_id, reason, added_at, added_by_principal_id)
+          overriding system value
+          values (${targetId}::bigint, '1234567890', ${supplierPartyId}::bigint, '시험', now(), ${String(principal?.id)}::bigint)`;
         const old = await openBuild(dataplane, "value-check-replay-0");
         await score(dataplane, old, "2026-09-01", "b0", true);
         await closeBuild(dataplane, old, 1, false);
         const live = await openBuild(dataplane, "value-check-replay-1");
         await score(dataplane, live, "2026-11-01", "k2", false);
         await score(dataplane, live, "2026-10-01", "b0", true);
-        await closeBuild(dataplane, live, 2, true);
+        await score(dataplane, live, "2026-10-01", "v6", true);
+        // 끝 달에서 열네 달 앞 줄이다. 확인 대상 읽기에는 있지만 선정 읽기(끝 12달)에는 없다(#1041).
+        await score(dataplane, live, "2025-10-01", "b0", true);
+        await dataplane`
+          insert into mart.value_model_score_target
+            (build_id, supplier_party_id, computed_in_build_id, from_month_kst, to_month_kst,
+             read_seconds, compute_seconds, source_release_id, calc_version, computed_at)
+          values (${live}::bigint, ${supplierPartyId}::bigint, ${live}::bigint, '2025-10-01', '2026-11-01',
+                  1, 1, ${releaseId}::uuid, 'value-check-replay-1', now())`;
+        await closeBuild(dataplane, live, 4, true);
 
         const reader = new DrizzleValueCheckScoreReader(drizzle({ client: api }) as unknown as ValueCheckScoreDatabase);
         const record = await reader.readActive(targetId);
@@ -72,10 +91,12 @@ describe("확인 대상 성적 reader(PostgreSQL)", () => {
         expect(record?.calculationVersion).toBe("value-check-replay-1");
         expect(record?.computedAt.toString()).toBe("2026-12-10T00:55:00Z");
         expect(record?.rows.map((row) => [row.month, row.modelId, row.model === null])).toEqual([
+          ["2025-10", "b0", false],
           ["2026-10", "b0", false],
+          ["2026-10", "v6", false],
           ["2026-11", "k2", true],
         ]);
-        const [october] = record?.rows ?? [];
+        const [, october] = record?.rows ?? [];
         expect(october?.model).toMatchObject({
           modelVersion: "b0-v1",
           expectedWins: "3.250000",
@@ -84,6 +105,38 @@ describe("확인 대상 성적 reader(PostgreSQL)", () => {
         });
         expect(String(october?.actual.replayAmount.amount)).toBe("19000000.00");
         expect(await reader.readActive(targetId + 1n)).toBeNull();
+        // 값 받는 업체의 이번 달 선정은 업체 번호로 같은 줄을 읽는다(ADR 0124).
+        const byFirm = await reader.readActiveForFirm(supplierPartyId);
+        expect(byFirm?.buildId).toBe(BigInt(live));
+        expect(byFirm?.rows.map((row) => row.month)).toEqual(["2026-10", "2026-10", "2026-11"]);
+        expect(await reader.readActiveForFirm(supplierPartyId - 2n)).toBeNull();
+        // 업체 묶음 읽기는 한 문장이고, 성적 없는 업체도 열쇠로 남는다(ADR 0125). 선정 읽기는 끝 12달만이다.
+        const firms = await reader.readActiveForFirms([supplierPartyId, supplierPartyId - 2n]);
+        expect(firms.get(supplierPartyId)?.rows.length).toBe(3);
+        expect(firms.get(supplierPartyId - 2n)).toBeNull();
+        // 확인 대상 상태: 활성 성적이 2025-10~2026-11(14달)을 담으므로 1년은 끝이고, 3년으로 고르면 아직 끝이 아니다(#1041).
+        const store = new DrizzleValueCheckStore();
+        const unit = createUnitOfWork({ transaction: (work) => drizzle({ client: owner }).transaction((transaction) => work(transaction)) });
+        const before = await unit.run((transaction) => store.listActive(transaction, 10));
+        expect(before.map((entry) => entry.inActiveScore)).toEqual([true]);
+        await owner`update app.value_check_target set period_months = 36 where value_check_target_id = ${targetId}::bigint`;
+        const after = await unit.run((transaction) => store.listActive(transaction, 10));
+        expect(after.map((entry) => entry.inActiveScore)).toEqual([false]);
+        // 다시 계산하기(빼고 기간 없이 다시 넣기)는 골라 둔 3년을 잇는다. 1년으로 줄지 않는다.
+        const at = Temporal.Instant.from("2026-12-17T00:00:00Z");
+        const again = await unit.run(async (transaction) => {
+          await store.remove(transaction, { valueCheckTargetId: targetId, actorPrincipalId: BigInt(String(principal?.id)), at });
+          return await store.add(transaction, {
+            businessNumber: "1234567890",
+            supplierPartyId,
+            reason: "다시 계산",
+            periodMonths: null,
+            actorPrincipalId: BigInt(String(principal?.id)),
+            at,
+          });
+        });
+        const [kept] = await owner`select period_months from app.value_check_target where value_check_target_id = ${again}::bigint`;
+        expect(Number(kept?.period_months)).toBe(36);
       } finally {
         await dataplane.end({ timeout: 1 }).catch(() => undefined);
       }

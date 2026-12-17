@@ -9,7 +9,7 @@ export function Spinner({ className, ...props }: React.ComponentProps<'svg'>) {
       data-slot='spinner'
       role='status'
       aria-label='처리 중'
-      className={cn('size-4 animate-spin motion-reduce:animate-none', className)}
+      className={cn('size-4 animate-spin', className)}
       {...props}
     />
   );

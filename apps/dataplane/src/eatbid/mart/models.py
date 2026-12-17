@@ -6,15 +6,23 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, get_args
 from uuid import UUID
 
-from eatbid.source.eat.code_schemes import AUCTION_LOCATION_SIGUNGU
+from eatbid.source.eat.code_schemes import AUCTION_LOCATION_SIGUNGU, ELIGIBILITY_AREA
 
+# 이름은 `packages/db`의 `martNames`·`mart_build_name_allowed`와 같은 글이어야 한다. 학습 맞춤·재생 성적처럼 자기 저장소가
+# build를 여닫는 mart는 여기 들지 않는다. 다섯 등록 자리(`martNames`, 이름 CHECK, 이것, `RETENTION`, `MART_TABLES`)가
+# 맞물리는지는 `tests/unit/test_mart_registration.py`가 본다.
 MartName = Literal[
-    "org_round_summary", "win_rate_distribution_monthly", "open_auction_snapshot"
+    "org_round_summary",
+    "win_rate_distribution_monthly",
+    "open_auction_snapshot",
+    "eligibility_round",
+    "firm_round_entry",
 ]
 
 MART_NAMES: tuple[MartName, ...] = get_args(MartName)
@@ -25,6 +33,17 @@ MartBuildStatus = Literal["building", "verified", "active", "superseded", "faile
 # 다른 namespace로 만들어지며, 그 사실은 `mart.build.region_scheme`이 기록한다(AGENTS 6, ADR 0034).
 # namespace 문자열의 권위는 code scheme 표 하나뿐이라 여기서 다시 적지 않는다.
 DEFAULT_REGION_SCHEME = AUCTION_LOCATION_SIGUNGU.namespace
+
+# 지역 축이 명령 인자가 아니라 mart 자체로 정해지는 mart다. 참가제한지역 mart는 그 체계로 셀 때만 뜻이 있고, 예약이 넘기는
+# `--region-scheme`(공고지역)를 받으면 한 build에 다른 체계를 선언하게 된다(AGENTS 6, ADR 0121 결정 1).
+FIXED_REGION_SCHEMES: Mapping[MartName, str] = {
+    "eligibility_round": ELIGIBILITY_AREA.namespace,
+}
+
+
+def region_scheme_for(mart_name: MartName, requested: str | None) -> str | None:
+    """build 계획에 적을 지역 체계다. mart가 체계를 고정하면 그것을, 아니면 명령이 고른 체계를 쓴다."""
+    return FIXED_REGION_SCHEMES.get(mart_name, requested)
 
 
 @dataclass(frozen=True, slots=True)

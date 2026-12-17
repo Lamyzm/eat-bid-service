@@ -1,5 +1,5 @@
 /**
- * @module 책임: 확인 대상 업체 하나의 활성 재생 성적(`mart.value_model_score`)을 읽는 port와 그 record를 정의한다(#444, ADR 0090 결정 6).
+ * @module 책임: 확인 대상 또는 값 받는 업체 하나의 활성 재생 성적(`mart.value_model_score`)을 읽는 port와 그 record를 정의한다(#444, ADR 0090 결정 6).
  *
  * record는 mart 줄을 모델마다 그대로 싣는다. 그달 어느 모델을 eatbid 값으로 고를지와 판정은 use case가 한다 — reader는 사실만 옮긴다.
  */
@@ -7,7 +7,7 @@ import type { Temporal } from "@eatbid/domain";
 
 import type { ReplayFigures, StatisticInterval } from "../domain/value-check-verdict";
 
-export type ValueModelId = "b0" | "k2";
+export type ValueModelId = "b0" | "k2" | "v6";
 
 /** 한 달 × 한 모델 줄이다. 모델 값을 내지 못한 달(`computed`가 아님)은 모델 숫자가 없다. */
 export interface ValueCheckScoreRowRecord {
@@ -15,6 +15,11 @@ export interface ValueCheckScoreRowRecord {
   readonly month: string;
   readonly modelId: ValueModelId;
   readonly auctionCount: number;
+  /**
+   * mart 줄의 결과다. `below-memory-minimum`은 그 달 기억 공고가 문턱보다 적었고, `no-model`은 그 개찰 달의 모형이 없다. 모델별 화면이
+   * 빈칸 대신 이유를 적는 데 쓴다(#1041).
+   */
+  readonly outcome: "computed" | "below-memory-minimum" | "no-model";
   readonly actual: ReplayFigures;
   readonly model: null | (ReplayFigures & {
     readonly modelVersion: string;
@@ -34,4 +39,8 @@ export interface ValueCheckScoreRecord {
 export interface ValueCheckScoreReader {
   /** 활성 성적 build에 그 대상 줄이 없으면 null이다. */
   readActive(valueCheckTargetId: bigint): Promise<ValueCheckScoreRecord | null>;
+  /** 업체 번호로 읽는다. 값 받는 업체의 이번 달 선정(ADR 0124)이 쓴다. 끝 12달만 낸다(#1041). 줄이 없으면 null이다. */
+  readActiveForFirm(supplierPartyId: bigint): Promise<ValueCheckScoreRecord | null>;
+  /** 업체 묶음을 한 번에 읽는다. 물은 업체는 모두 열쇠로 있고, 성적이 없으면 null이다. */
+  readActiveForFirms(supplierPartyIds: readonly bigint[]): Promise<ReadonlyMap<bigint, ValueCheckScoreRecord | null>>;
 }

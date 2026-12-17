@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { collectMigrationChanges, composeHoldNote, judgeAutoRelease, nextPatchVersion } from "./release-on-merge.mjs";
+import { waiveProvenFindings } from "./migration-proof.mjs";
+import { collectMigrationChanges } from "./migration-range.mjs";
+import { judgeMigrationSafety } from "./migration-safety.mjs";
+import { composeHoldNote, judgeAutoRelease, nextPatchVersion } from "./release-on-merge.mjs";
 
 const GREEN = { ok: true, evidence: { runId: 1, event: "pull_request", headSha: "b".repeat(40) }, reasons: [] };
 
@@ -125,4 +128,47 @@ test("보류 issue 본문은 커밋·직전 릴리스·이유·사람이 할 일
   assert.match(body, /BEGIN…ROLLBACK/u);
   assert.match(body, /pnpm workflow:tag -- vX\.Y\.Z/u);
   assert.match(body, /actions\/runs\/1/u);
+});
+
+const DROP_PATH = "packages/db/drizzle/20991231000000_drop_old/migration.sql";
+const PROOF_BODY = [
+  "Closes #1",
+  "",
+  "## 운영 마이그레이션 시험",
+  "",
+  "- 마이그레이션: `20991231000000_drop_old`",
+  "- 시각: 2026-12-11T15:20+09:00",
+  "- 역할: eatbid_migrator",
+  "- 걸린 시간: 3.4초",
+  "- 결과: ROLLBACK 확인, 권한·소유자 오류 없음",
+].join("\n");
+const NOW = Date.parse("2026-12-11T16:00+09:00");
+
+test("병합 전 운영 시험 증거가 있는 PR의 위험 문장은 보류 사유로 세지 않고 릴리스한다(ADR 0119 결정 3)", async () => {
+  const safety = await judgeMigrationSafety({ migrations: [{ path: DROP_PATH, sql: `DROP TABLE "core"."old"` }] });
+  assert.equal(safety.safe, false);
+
+  const migrationSafety = waiveProvenFindings({ safety, sources: new Map([[DROP_PATH, [{ pullRequest: 851, body: PROOF_BODY }]]]), now: NOW });
+  const verdict = judgeAutoRelease({ migrationPaths: [DROP_PATH], migrationSafety, validation: GREEN });
+
+  assert.deepEqual(verdict, { action: "release", reasons: [] });
+  assert.deepEqual(migrationSafety.waived.map(({ pullRequest }) => pullRequest), [851]);
+});
+
+test("들여온 PR 본문에 증거가 없거나 다른 마이그레이션을 가리키면 지금처럼 보류한다", async () => {
+  const safety = await judgeMigrationSafety({ migrations: [{ path: DROP_PATH, sql: `DROP TABLE "core"."old"` }] });
+  for (const body of ["Closes #1", PROOF_BODY.replace("20991231000000_drop_old", "20991231000000_other")]) {
+    const migrationSafety = waiveProvenFindings({ safety, sources: new Map([[DROP_PATH, [{ pullRequest: 851, body }]]]), now: NOW });
+    const verdict = judgeAutoRelease({ migrationPaths: [DROP_PATH], migrationSafety, validation: GREEN });
+
+    assert.equal(verdict.action, "hold");
+    assert.match(verdict.reasons.join("\n"), /core\.old/u);
+  }
+});
+
+test("이미 릴리스된 마이그레이션을 고친 이유는 증거가 있어도 보류한다 — 시험한 SQL과 적용될 SQL이 같다는 보장이 없다", async () => {
+  const safety = await judgeMigrationSafety({ migrations: [], modifiedExisting: ["packages/db/drizzle/20261209194005_value_check_replay/migration.sql"] });
+  const migrationSafety = waiveProvenFindings({ safety, sources: new Map(), now: NOW });
+
+  assert.equal(judgeAutoRelease({ migrationPaths: ["x"], migrationSafety, validation: GREEN }).action, "hold");
 });

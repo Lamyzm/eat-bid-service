@@ -46,6 +46,11 @@ function countingReader(calls: string[], options: { readonly failing?: boolean }
       fail();
       return { rows: [], histories: new Map(), total: 0, counts: { all: 0, new: 0, active: 0, ending: 0, expired: 0, noValue: 0 } };
     },
+    findNoteMatches: async (filter) => {
+      calls.push(`notes:${filter.query?.text ?? ""}`);
+      fail();
+      return [];
+    },
     findOne: async (workspaceId) => {
       calls.push("one");
       fail();
@@ -144,6 +149,22 @@ describe("운영자 고객 조회 HTTP 경계", () => {
       expect((await request(server).get(`${listPath}?page=0`)).status).toBe(400);
     });
     expect(calls).toEqual(["page:all:ends:0:", "page:ending:name:50:청솔"]);
+  });
+
+  test("기록 조각 조회는 고객 한 명 경로와 겹치지 않고, 검색어를 걷어 묻고 빈 검색어는 400, 운영자가 아니면 403이다", async () => {
+    const calls: string[] = [];
+    const matchPath = "/api/v1/operator/customer-note-matches";
+    await withServer({ grants: { hasActiveGrant: async () => false }, reader: countingReader(calls) }, async (server) => {
+      expect((await request(server).get(`${matchPath}?q=김철수`)).status).toBe(403);
+    });
+    await withServer({ grants: granted, reader: countingReader(calls) }, async (server) => {
+      const found = await request(server).get(`${matchPath}?q=%20${encodeURIComponent("김철수")}%20`);
+      expect(found.status).toBe(200);
+      expect(found.body).toEqual({ items: [] });
+      expect((await request(server).get(`${matchPath}?q=`)).status).toBe(400);
+      expect((await request(server).get(matchPath)).status).toBe(400);
+    });
+    expect(calls).toEqual(["notes:김철수"]);
   });
 
   test("고객 한 명은 메일을 가리지 않고 싣고, 없는 고객은 404, 저장소 장애는 503이다", async () => {

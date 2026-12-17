@@ -78,3 +78,22 @@ export function filterGroups(
     return parts.length === 0 ? [] : [{ ...group, parts }];
   });
 }
+
+/** 지역 하나를 켜거나 끈 새 목록이다. 다시 켠 지역은 끝에 붙는다 — 고른 칩 줄이 누른 순서대로 쌓인다. */
+export function toggleArea(
+  picked: readonly EligibilityArea[],
+  area: EligibilityArea,
+  checked: boolean
+): readonly EligibilityArea[] {
+  const rest = picked.filter((item) => item.codeValueId !== area.codeValueId);
+  return checked ? [...rest, area] : rest;
+}
+
+/** 고른 지역이 지금 정한 지역과 같은 묶음인지 본다. 같으면 저장하지 않는다 — 같은 지역을 다시 저장하면 정한 시각만 바뀐다. */
+export function sameAreas(
+  picked: readonly EligibilityArea[],
+  current: readonly EligibilityArea[]
+): boolean {
+  const ids = new Set(picked.map((area) => area.codeValueId));
+  return ids.size === current.length && current.every((area) => ids.has(area.codeValueId));
+}

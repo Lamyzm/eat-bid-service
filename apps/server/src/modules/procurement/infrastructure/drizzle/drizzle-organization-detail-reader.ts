@@ -1,0 +1,212 @@
+/**
+ * @module 책임: 학교(구매기관) 상세의 공개 사실 port를 기관 색인 범위 SQL로 구현한다 — 머리·참가제한지역·요약은 회차 요약 활성 build의 기관
+ * 색인, 자주 넣는 업체는 업체 회차 mart 활성 build의 기관 색인으로 읽는다(#933).
+ *
+ * 참여 업체 수는 참가제한지역 회차 mart에서 회차 PK로 짚는다 — 심화 분석의 보통 참여와 같은 열이다. 이 mart에는 기관 색인이 없어 기관으로
+ * 거르면 build 하나를 통째로 훑는다.
+ */
+import { sql, type SQL } from "drizzle-orm";
+
+import type { CodeReferenceRecord } from "../../application/auction-reader";
+import type {
+  OrganizationBiddersRead,
+  OrganizationDetailReader,
+  OrganizationOpenedRange,
+  OrganizationProfileRead,
+} from "../../application/organization-detail-reader";
+import type { AuctionReadDatabase } from "./drizzle-auction-reader";
+import { windowPredicate } from "./drizzle-auction-ledger-reader";
+import { ELIGIBILITY_ROUND } from "./drizzle-award-points-reader";
+import { activeMartBuildId, ORG_ROUND_SUMMARY, readActiveMartBuildLineage } from "./drizzle-mart-build-reader";
+import { ELIGIBILITY_AREA_ROLE, eligibilityAreaCodeCte } from "./eligibility-area-sql";
+import { organizationLabelSql, supplierPartyLabelSql } from "./organization-label-sql";
+import { bigintValue, moneyValue, observedLabel } from "./postgres-row-values";
+
+/** 업체 회차 mart 이름이다(ADR 0099). */
+export const FIRM_ROUND_ENTRY = "firm_round_entry";
+
+/** 한 기관 공고에 걸린 참가제한지역의 응답 상한이다. 공개 계약 `maxOrganizationProfileAreas`와 같다. */
+const MAX_PROFILE_AREAS = 50;
+
+async function rowsOf<Row>(database: AuctionReadDatabase, query: SQL): Promise<Row[]> {
+  const result = await database.execute(query);
+  return Array.isArray(result) ? result as Row[] : [];
+}
+
+const count = (value: string | number): number => Number(value);
+
+/**
+ * 창 안 기관 회차다. 격리된 회차와 개찰 시각이 없는 회차는 화면이 읽지 않는다(EAT-199) — 기관 장부와 같은 고르기다. `materialized`라
+ * 요약 셈 여럿이 같은 회차 집합을 한 번만 만든다.
+ */
+function organizationRoundsCte(organizationId: bigint, range: OrganizationOpenedRange): SQL {
+  return sql`
+    rounds as materialized (
+      select summary.auction_attempt_id, summary.auction_revision_id, summary.base_amount, summary.currency
+        from mart.org_round_summary summary
+       where summary.build_id = ${activeMartBuildId(ORG_ROUND_SUMMARY)}
+         and summary.organization_id = ${organizationId}
+         and summary.quarantine_reason is null
+         and summary.opened_at is not null
+         and ${windowPredicate(sql`summary.opened_at`, range)}
+    )`;
+}
+
+/**
+ * 요약 셈이다. 가운데 값은 `percentile_disc(0.5)`(아래쪽 가운데)라 실제 회차 하나의 값이다. 참여 업체 수는 회차마다 지역 줄 하나에서 읽고(한
+ * 회차의 지역 줄은 같은 명단이다), 명단을 관측하지 못한 회차(null)와 0은 모름이라 표본에서 뺀다(AGENTS 3).
+ */
+export function organizationSummaryQuery(organizationId: bigint, range: OrganizationOpenedRange): SQL {
+  return sql`
+    with ${organizationRoundsCte(organizationId, range)},
+    participants as (
+      select (select round_row.participant_count
+                from mart.eligibility_round round_row
+               where round_row.build_id = ${activeMartBuildId(ELIGIBILITY_ROUND)}
+                 and round_row.auction_attempt_id = rounds.auction_attempt_id
+               order by round_row.eligibility_area_code_value_id
+               limit 1) as participant_count
+        from rounds
+    )
+    select (select count(*) from rounds)::integer as auction_count,
+           (select percentile_disc(0.5) within group (order by participant_count)
+              from participants where participant_count >= 1) as participant_median,
+           (select count(*) from participants where participant_count >= 1)::integer as participant_sample,
+           (select (percentile_disc(0.5) within group (order by base_amount))::text from rounds) as base_amount_median,
+           (select min(currency) from rounds) as currency,
+           (select count(*) from rounds where base_amount is not null)::integer as base_amount_sample`;
+}
+
+/** 창 안 기관 회차에 걸린 참가제한지역과 그 회차 수다. 회차마다 요약이 고정한 revision의 지역 코드를 읽는다. */
+export function organizationAreasQuery(organizationId: bigint, range: OrganizationOpenedRange): SQL {
+  return sql`
+    with ${eligibilityAreaCodeCte()}, ${organizationRoundsCte(organizationId, range)}
+    select code.code_value_id, code.code, code.scheme, code.label, count(distinct rounds.auction_attempt_id)::integer as auction_count
+      from rounds
+      join core.auction_revision_code_value link
+        on link.auction_revision_id = rounds.auction_revision_id
+       and link.role = ${ELIGIBILITY_AREA_ROLE}
+      join eligibility_area_code code on code.code_value_id = link.code_value_id
+     group by code.code_value_id, code.code, code.scheme, code.label
+     order by auction_count desc, code.code
+     limit ${MAX_PROFILE_AREAS}`;
+}
+
+/**
+ * 자주 넣는 업체다. 업체 회차 mart 한 줄이 (업체, 공고)라 줄 수가 곧 넣은 공고 수다. 낙찰은 그 줄의 결과가 `awarded`(eaT 낙찰 결정이 이 업체)인
+ * 것이다. 계보를 읽은 build id를 그대로 받아 계보와 줄이 다른 build를 보지 않는다. 순서를 먼저 정해 `limit`으로 자른 뒤에만 이름을 찾는다 — 이름 lateral이 잘린 줄에서만 돈다. 업체가 없어도 합계 줄 하나는 남는다.
+ */
+export function organizationBiddersQuery(buildId: bigint, organizationId: bigint, range: OrganizationOpenedRange, limit: number): SQL {
+  return sql`
+    with entries as materialized (
+      select entry.supplier_party_id, entry.auction_attempt_id, entry.result
+        from mart.firm_round_entry entry
+       where entry.build_id = ${buildId}
+         and entry.organization_id = ${organizationId}
+         and ${windowPredicate(sql`entry.opened_at`, range)}
+    ),
+    counted as (
+      select entries.supplier_party_id, count(*)::integer as bid_count,
+             count(*) filter (where entries.result = 'awarded')::integer as won_count
+        from entries
+       group by entries.supplier_party_id
+    ),
+    totals as (
+      select (select count(*) from counted)::integer as bidder_count,
+             (select count(distinct entries.auction_attempt_id) from entries)::integer as auction_count
+    )
+    select page.supplier_party_id, page.bid_count, page.won_count,
+           case when page.supplier_party_id is null then null else ${supplierPartyLabelSql(sql`page.supplier_party_id`)} end as name,
+           totals.bidder_count, totals.auction_count
+      from totals
+      left join lateral (
+        select counted.* from counted
+         order by counted.bid_count desc, counted.won_count desc, counted.supplier_party_id
+         limit ${limit}
+      ) page on true
+     order by page.bid_count desc nulls last, page.won_count desc, page.supplier_party_id`;
+}
+
+type HeadRow = Readonly<{ organization_id: string | bigint; type: string; name: string | null }>;
+type SummaryRow = Readonly<{
+  auction_count: number | string;
+  participant_median: number | string | null;
+  participant_sample: number | string;
+  base_amount_median: string | null;
+  currency: string | null;
+  base_amount_sample: number | string;
+}>;
+type AreaRow = Readonly<{ code_value_id: string | bigint; code: string; scheme: string; label: string | null; auction_count: number | string }>;
+type BidderRow = Readonly<{
+  supplier_party_id: string | bigint | null;
+  bid_count: number | string | null;
+  won_count: number | string | null;
+  name: string | null;
+  bidder_count: number | string;
+  auction_count: number | string;
+}>;
+
+function areaOf(row: AreaRow): { readonly area: CodeReferenceRecord; readonly auctionCount: number } {
+  return {
+    area: { codeValueId: bigintValue(row.code_value_id), code: row.code, scheme: row.scheme, label: observedLabel(row.label) },
+    auctionCount: count(row.auction_count),
+  };
+}
+
+export class DrizzleOrganizationDetailReader implements OrganizationDetailReader {
+  constructor(private readonly database: AuctionReadDatabase) {}
+
+  async readProfile(input: { readonly organizationId: bigint; readonly range: OrganizationOpenedRange }): Promise<OrganizationProfileRead | null> {
+    const [head] = await rowsOf<HeadRow>(this.database, sql`
+      select organization.organization_id, organization.type,
+             ${organizationLabelSql(sql`organization.organization_id`)} as name
+        from core.organization organization
+       where organization.organization_id = ${input.organizationId}`);
+    if (head === undefined) return null;
+    const roundSummaryLineage = await readActiveMartBuildLineage(this.database, ORG_ROUND_SUMMARY);
+    const eligibilityRoundLineage = await readActiveMartBuildLineage(this.database, ELIGIBILITY_ROUND);
+    const [summary] = await rowsOf<SummaryRow>(this.database, organizationSummaryQuery(input.organizationId, input.range));
+    const areas = await rowsOf<AreaRow>(this.database, organizationAreasQuery(input.organizationId, input.range));
+    if (summary === undefined) throw new TypeError("Organization summary query returned no row");
+    return {
+      head: { organizationId: bigintValue(head.organization_id), name: observedLabel(head.name), type: head.type },
+      areas: areas.map(areaOf),
+      summary: {
+        auctionCount: count(summary.auction_count),
+        participantMedian: summary.participant_median === null ? null : count(summary.participant_median),
+        participantSampleCount: count(summary.participant_sample),
+        baseAmountMedian: summary.base_amount_median === null || summary.currency === null
+          ? null
+          : moneyValue(summary.base_amount_median, summary.currency, true),
+        baseAmountSampleCount: count(summary.base_amount_sample),
+      },
+      roundSummaryLineage,
+      eligibilityRoundLineage,
+    };
+  }
+
+  async readBidders(input: {
+    readonly organizationId: bigint;
+    readonly range: OrganizationOpenedRange;
+    readonly limit: number;
+  }): Promise<OrganizationBiddersRead | null> {
+    const [present] = await rowsOf<{ found: boolean }>(this.database, sql`
+      select exists (select 1 from core.organization where organization_id = ${input.organizationId}) as found`);
+    if (present?.found !== true) return null;
+    const lineage = await readActiveMartBuildLineage(this.database, FIRM_ROUND_ENTRY);
+    if (lineage === null) return { lineage: null, bidders: [], bidderCount: 0, auctionCount: 0 };
+    const rows = await rowsOf<BidderRow>(this.database, organizationBiddersQuery(lineage.buildId, input.organizationId, input.range, input.limit));
+    const first = rows[0];
+    return {
+      lineage,
+      bidders: rows.flatMap((row) => row.supplier_party_id === null ? [] : [{
+        supplierPartyId: bigintValue(row.supplier_party_id),
+        name: observedLabel(row.name),
+        bidCount: count(row.bid_count ?? 0),
+        wonCount: count(row.won_count ?? 0),
+      }]),
+      bidderCount: first === undefined ? 0 : count(first.bidder_count),
+      auctionCount: first === undefined ? 0 : count(first.auction_count),
+    };
+  }
+}

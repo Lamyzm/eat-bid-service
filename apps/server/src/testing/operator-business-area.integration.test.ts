@@ -97,6 +97,17 @@ describe("운영자 사업장 지역 PostgreSQL 저장(#482)", () => {
         ]);
       expect(before.truncated).toBe(false);
       expect((await runner.run(administer.listUnset(1))).truncated).toBe(true);
+      // 할 일 묶음은 넘긴 계정의 사업장만 보고, 쪽과 상관없이 전체 수를 준다(#701).
+      const asOf = Temporal.Instant.from("2026-12-09T05:00:00Z");
+      const scoped = await administer.unsetForTasks({ workspaceIds: [second.workspace.workspaceId], asOf, page: { offset: 0, limit: 50 } });
+      expect([scoped.count, scoped.rows.map((row) => row.registeredBusinessId)]).toEqual([1, [quietLinked]]);
+      const paged = await administer.unsetForTasks({
+        workspaceIds: [first.workspace.workspaceId, second.workspace.workspaceId],
+        asOf,
+        page: { offset: 1, limit: 1 },
+      });
+      expect([paged.count, paged.rows.map((row) => row.registeredBusinessId)]).toEqual([2, [newcomer]]);
+      expect((await administer.unsetForTasks({ workspaceIds: [], asOf, page: { offset: 0, limit: 50 } })).count).toBe(0);
 
       // 처음 들어오는 업체에 운영자가 김해시를 정하면 넣을 공고 목록과 같은 출처(`operator`)로 읽히고 할 일에서 빠진다.
       const saved = await runner.run(administer.set({

@@ -5,11 +5,13 @@
 import 'server-only';
 
 import type {
+  MyAuctionBidValuesV1Response,
   MyBusinessesV1Response,
   MyFilterCombinationCountsV1Response,
   MyFilterCombinationsV1Response
 } from '@eatbid/contracts/api/v1/me';
 import type { CurrentSessionV1Response } from '@eatbid/contracts/api/v1/session';
+import type { AwardPointPeriod } from '@eatbid/contracts/api/v1/analysis';
 import { cache } from 'react';
 
 import { privateServerRequest } from '../_transport/private-server-request.server';
@@ -22,10 +24,11 @@ import {
   type BusinessAuctionLedgerRead
 } from './get-business-auction-ledger';
 import {
-  getBusinessAreaAnalysisWith,
-  type BusinessAreaAnalysisInput,
-  type BusinessAreaAnalysisRead
-} from './get-business-area-analysis';
+  getMyAreaRecordWith,
+  getMyAreasOverviewWith,
+  type MyAreaRecordRead,
+  type MyAreasOverviewRead
+} from './my-areas';
 import {
   getBusinessBidValueWith,
   type BusinessBidValueInput,
@@ -37,12 +40,31 @@ import {
 } from './get-organization-auction-ledger';
 import { listMyBusinessesWith } from './my-businesses';
 import {
+  getMyAuctionBidValuesWith,
+  getMyAuctionOutcomeWith,
+  type MyAuctionOutcomeRead
+} from './my-auction';
+import {
   countFilterCombinationsWith,
   listFilterCombinationsWith,
   type FilterCombinationCountsInput
 } from './filter-combinations';
 import { isAccountDependencyUnavailableError } from './account-resource-error';
 import { accountQueryKeys, type PrivateWorkspaceScope } from './queries';
+import {
+  getMyLedgerWith,
+  listMyAreaAwardsWith,
+  type MyAreaAwardsRead,
+  type MyLedgerConditions,
+  type MyLedgerRead
+} from './my-results';
+import {
+  getWorkBoardWith,
+  getWorkFacetsWith,
+  type WorkBoardConditions,
+  type WorkBoardRead,
+  type WorkFacetsRead
+} from './work-board';
 
 /**
  * 세션 의존 조회에는 `use cache`를 두지 않는다. 이 응답은 쿠키마다 다르고 캐시 경계 안에서는 쿠키를
@@ -162,16 +184,22 @@ export async function getBusinessAuctionLedgerFromServer(
 
 export type { BusinessAuctionLedgerRead };
 
-/**
- * 심화 분석이다. 지역 하나의 공고 전부를 명단 업체마다 세므로 장부보다 무겁다(12달이면 수천 회차 × 명단). 같은 무거운 조회 예산을 쓴다.
- */
-export async function getBusinessAreaAnalysisFromServer(
-  input: Omit<BusinessAreaAnalysisInput, 'signal'>
-): Promise<BusinessAreaAnalysisRead> {
-  return await getBusinessAreaAnalysisWith(privateServerHeavyRequest, input);
+/** 심화 분석 내 지역 목록이다. 계정 사업장의 참가제한지역 합집합마다 미리 센 요약 한 줄이라 가볍다. */
+export async function getMyAreasOverviewFromServer(input: {
+  readonly period: AwardPointPeriod;
+}): Promise<MyAreasOverviewRead> {
+  return await getMyAreasOverviewWith(privateServerRequest, input);
 }
 
-export type { BusinessAreaAnalysisRead };
+/** 지역 하나의 내 사업장 성적이다. 넣은 공고마다 한 줄을 실어 와 분포 그림의 넣은 자리 점이 된다. */
+export async function getMyAreaRecordFromServer(input: {
+  readonly eligibilityAreaId: string;
+  readonly period: AwardPointPeriod;
+}): Promise<MyAreaRecordRead> {
+  return await getMyAreaRecordWith(privateServerRequest, input);
+}
+
+export type { MyAreaRecordRead, MyAreasOverviewRead };
 
 /**
  * 기관 하나의 지난 12달 장부다. 공고 상세가 사업장마다 결과 화면과 같은 줄을 읽는다(#314). 사업장 수만큼 줄이 곱해져 무거운 조회 예산을 쓴다.
@@ -192,9 +220,63 @@ export async function getBusinessBidValueFromServer(
 export type { BusinessBidValueRead };
 
 /**
+ * 공고 하나에 계정의 사업장마다 값 칸이다(공고 상세 오른쪽 칸). 사업장 하나씩 묻던 길을 한 번에 묻는다. 열린 공고가 아니면 `not-open`이다.
+ */
+export async function getMyAuctionBidValuesFromServer(input: {
+  readonly auctionId: string;
+}): Promise<MyAuctionBidValuesV1Response> {
+  return await getMyAuctionBidValuesWith(privateServerRequest, input);
+}
+
+/** 공고 하나에 계정의 사업장마다 결과다. 개찰 전·명단 대기도 그 상태로 오고, 없는 공고만 결과 값 `not-found`다. */
+export async function getMyAuctionOutcomeFromServer(input: {
+  readonly auctionId: string;
+}): Promise<MyAuctionOutcomeRead> {
+  return await getMyAuctionOutcomeWith(privateServerRequest, input);
+}
+
+export type { MyAuctionOutcomeRead };
+export { myAuctionQueryKeys } from './my-auction-queries';
+
+/**
  * 서버가 읽은 목록을 브라우저 캐시의 어느 자리에 놓을지는 조회를 소유한 query factory가 정한다. 여기서
  * key를 새로 적으면 등록·주소 변경 뒤의 무효화가 다른 자리를 지우게 되어 화면이 옛 목록에 머문다.
  */
 export function myBusinessesCacheKey(scope: PrivateWorkspaceScope): readonly unknown[] {
   return accountQueryKeys.businesses(scope.principalId, scope.workspaceId);
 }
+
+/**
+ * 넣을 공고 조건 목록이다. 사업장마다 값 칸을 고르므로 첫 진입이 무겁다 — 복기와 같은 무거운 조회 예산을 쓴다. 남의 사업장은 `forbidden`이고
+ * 그 밖의 실패는 던져 화면의 실패 갈래가 다룬다.
+ */
+export async function getWorkBoardFromServer(
+  conditions: WorkBoardConditions
+): Promise<WorkBoardRead> {
+  return await getWorkBoardWith(privateServerHeavyRequest, { conditions });
+}
+
+/** 조건 판의 칸마다 걸리는 공고 수다. 못 읽어도 목록은 그린다 — 판의 숫자만 비운다. */
+export async function getWorkFacetsFromServer(
+  conditions: WorkBoardConditions
+): Promise<WorkFacetsRead> {
+  return await getWorkFacetsWith(privateServerRequest, { conditions });
+}
+
+export type { WorkBoardConditions, WorkBoardRead, WorkFacetsRead };
+export { workBoardQueryKeys } from './work-board-queries';
+
+/** 결과 화면 `내 공고` 첫 쪽이다. 계정 사업장 전부의 한 달 장부라 무거운 읽기 길을 쓴다. */
+export async function getMyLedgerFromServer(conditions: MyLedgerConditions): Promise<MyLedgerRead> {
+  return await getMyLedgerWith(privateServerHeavyRequest, { conditions });
+}
+
+/** 결과 화면 `내 지역 다른 공고` 첫 쪽이다. */
+export async function listMyAreaAwardsFromServer(
+  businessIds: readonly string[]
+): Promise<MyAreaAwardsRead> {
+  return await listMyAreaAwardsWith(privateServerHeavyRequest, { businessIds });
+}
+
+export type { MyAreaAwardsRead, MyLedgerConditions, MyLedgerRead };
+export { myResultsQueryKeys } from './my-results-queries';

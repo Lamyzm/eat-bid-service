@@ -26,15 +26,21 @@ import type { RegionPreferenceRepository } from "./modules/account/application/r
 import type { ContactRepository } from "./modules/account/application/contact-repository";
 import type { ReadinessReader } from "./modules/account/application/readiness-reader";
 import { AccountModule } from "./modules/account/account.module";
+import { OperatorTaskModule } from "./modules/account/operator-task.module";
 import { EntitlementModule } from "./modules/entitlement/entitlement.module";
 import type { AccountPassReader, AccountPassStore } from "./modules/entitlement/application/account-pass-store";
 import type { MarketSeatAdminStore } from "./modules/entitlement/application/market-seat-admin-store";
 import type { SeatAssignmentStore } from "./modules/entitlement/application/seat-assignment-store";
 import type { OperatorFirmReader } from "./modules/procurement/application/operator-firm-reader";
+import type { BidBoardArrivalReader } from "./modules/procurement/application/bid-board-arrival-reader";
+import type { BidBoardFacetReader } from "./modules/procurement/application/bid-board-facet-reader";
+import type { BidBoardItemHistoryReader } from "./modules/procurement/application/bid-board-item-history-reader";
 import type { BusinessAreaReader } from "./modules/procurement/application/business-area-reader";
 import type { OperatorCustomerReader } from "./modules/account/application/operator-customer-reader";
+import type { OperatorTaskReader } from "./modules/account/application/operator-task-reader";
+import type { PassTaskReader } from "./modules/entitlement/application/pass-task-reader";
 import type { OperatorRecentFirmStore } from "./modules/procurement/application/operator-recent-firm-store";
-import type { LearnedPickReader } from "./modules/procurement/application/learned-pick-reader";
+import type { LearnedPickFirmsReader } from "./modules/procurement/application/learned-pick-reader";
 import type { LearnedPickDesignationStore } from "./modules/procurement/application/learned-pick-designation-store";
 import type { CollectionMonitorReader } from "./modules/operations/application/collection-monitor-reader";
 import { OperationsModule } from "./modules/operations/operations.module";
@@ -78,7 +84,12 @@ export class AppModule {
           operatorFirmReader: runtime.operatorFirmReader,
           collectionMonitorReader: runtime.collectionMonitorReader,
           businessAreaReader: runtime.businessAreaReader,
+          bidBoardFacetReader: runtime.bidBoardFacetReader,
+          bidBoardArrivalReader: runtime.bidBoardArrivalReader,
+          bidBoardItemHistoryReader: runtime.bidBoardItemHistoryReader,
           operatorCustomerReader: runtime.operatorCustomerReader,
+          operatorTaskReader: runtime.operatorTaskReader,
+          passTaskReader: runtime.passTaskReader,
           operatorRecentFirmStore: runtime.operatorRecentFirmStore,
           learnedPickReader: runtime.learnedPickReader,
           learnedPickDesignationStore: runtime.learnedPickDesignationStore,
@@ -87,6 +98,7 @@ export class AppModule {
         HealthModule.forState(runtime.readiness),
         ExtensionModule,
         AccountModule,
+        OperatorTaskModule,
         EntitlementModule,
         ProcurementModule,
         ReferenceModule,
@@ -122,9 +134,14 @@ export interface AppModuleRuntime {
   readonly operatorFirmReader?: OperatorFirmReader;
   readonly collectionMonitorReader?: CollectionMonitorReader;
   readonly businessAreaReader?: BusinessAreaReader;
+  readonly bidBoardFacetReader?: BidBoardFacetReader;
+  readonly bidBoardArrivalReader?: BidBoardArrivalReader;
+  readonly bidBoardItemHistoryReader?: BidBoardItemHistoryReader;
   readonly operatorCustomerReader?: OperatorCustomerReader;
+  readonly operatorTaskReader?: OperatorTaskReader;
+  readonly passTaskReader?: PassTaskReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
-  readonly learnedPickReader?: LearnedPickReader;
+  readonly learnedPickReader?: LearnedPickFirmsReader;
   readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
   readonly connection?: ManagedDatabase;
   readonly sessionAuthenticator?: SessionAuthenticator | null;

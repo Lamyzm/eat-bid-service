@@ -9,11 +9,20 @@ import { businessBidValueV1ResponseSchema } from "./business-bid-value.response"
 
 const businessBidValuePathSchema = z.strictObject({ businessId: positiveBigintTextSchema });
 
+/**
+ * 응답에 더 실을 것이다. 하나만 보낸 옛 확장·web(`include=business-value`)도 그대로 받도록 홑값을 목록으로 펴서 읽는다(선례
+ * `bidBoardIncludeSchema`). `business-value`는 값 칸을 넣을 공고와 같은 모양(`valued`)으로(#533), `auction-context`는 공고 머리에 공고명을
+ * 더해(#982), `value-models`는 이 사업장의 이번 달 선정과 모델별 값·성적을 더해(ADR 0124) 받는다. 이 값을 모르는 옛 server는 400을 내므로 확장은 server가 먼저 배포된 뒤에 보낸다.
+ */
+export const businessBidValueIncludeSchema = z.preprocess(
+  (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
+  z.array(z.enum(["business-value", "auction-context", "value-models"])).min(1).max(3),
+);
+
 /** eaT 화면에서 읽은 공고번호-차수다. 정체성이 아니라 열린 공고를 찾는 조회 키다(AGENTS 2). */
 export const businessBidValueQuerySchema = z.strictObject({
   bidNo: eatBidNumberTextSchema,
-  // 값 칸을 넣을 공고와 같은 모양(`valued`)으로 받는다(#533). 이 값을 모르는 옛 server는 400을 내므로 확장은 server가 먼저 배포된 뒤에 보낸다.
-  include: z.literal("business-value").optional(),
+  include: businessBidValueIncludeSchema.optional(),
 }).meta({ id: "BusinessBidValueQuery" });
 
 /**

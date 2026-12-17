@@ -60,10 +60,17 @@ export interface BusinessAreaStore {
     readonly actorPrincipalId: bigint;
     readonly at: Temporal.Instant;
   }): Promise<ReplaceBusinessAreasResult>;
-  /** 모든 계정의 지금 등록 가운데 창 안 투찰도 운영자 지역도 없는 등록이다. 등록 이른 순, `limit`을 넘으면 잘렸다고 말한다. */
-  listUnset(transaction: TransactionHandle, window: BusinessAreaWindow, limit: number): Promise<{
+  /**
+   * 지금 등록 가운데 창 안 투찰도 운영자 지역도 없는 등록이다. `workspaceIds`가 있으면 그 계정의 등록만 본다(할 일은 이용권이 살아 있거나
+   * 새 고객인 계정만, spec §3). 등록 이른 순으로 `offset`부터 `limit`줄을 주고, `count`는 자르기 전 전체 수다.
+   */
+  listUnset(transaction: TransactionHandle, window: BusinessAreaWindow, scope: {
+    readonly workspaceIds: readonly bigint[] | null;
+    readonly offset: number;
+    readonly limit: number;
+  }): Promise<{
     readonly items: readonly UnsetBusinessRecord[];
-    readonly truncated: boolean;
+    readonly count: number;
   }>;
 }
 
@@ -123,12 +130,32 @@ export class AdministerBusinessAreas {
     }));
   }
 
+  /** 고객 목록 위 지역 띠의 옛 읽기다. 할 일 묶음이 대신하며, 배포 중 옛 화면을 위해 모든 계정을 보는 꼴로 남긴다. */
   listUnset(limit: number): Effect.Effect<UnsetBusinessesView, ProcurementDependencyUnavailable> {
     const asOf = this.clock.now();
     return Effect.tryPromise({
-      try: () => this.unitOfWork.run((transaction) => this.store.listUnset(transaction, businessAreaWindowOf(asOf), limit)),
+      try: () => this.unitOfWork.run((transaction) =>
+        this.store.listUnset(transaction, businessAreaWindowOf(asOf), { workspaceIds: null, offset: 0, limit })),
       catch: (cause) => new ProcurementDependencyUnavailable(cause),
-    }).pipe(Effect.map((found) => ({ ...found, asOf })));
+    }).pipe(Effect.map((found) => ({ items: found.items, truncated: found.count > limit, asOf })));
+  }
+
+  /**
+   * 할 일 `지역 정할 사업장` 묶음이다(spec §3). 판정은 넣을 공고 목록과 같은 지역 읽기이고, 대상 계정 집합은 할 일 use case가
+   * 새 고객·이용권 판정에서 넘긴다. 실패는 호출한 use case가 자기 의존성 실패로 닫는다.
+   */
+  async unsetForTasks(input: {
+    readonly workspaceIds: readonly bigint[];
+    readonly asOf: Temporal.Instant;
+    readonly page: { readonly offset: number; readonly limit: number };
+  }): Promise<{ readonly count: number; readonly rows: readonly UnsetBusinessRecord[] }> {
+    if (input.workspaceIds.length === 0) return { count: 0, rows: [] };
+    const found = await this.unitOfWork.run((transaction) => this.store.listUnset(transaction, businessAreaWindowOf(input.asOf), {
+      workspaceIds: input.workspaceIds,
+      offset: input.page.offset,
+      limit: input.page.limit,
+    }));
+    return { count: found.count, rows: found.items };
   }
 
   private async readView(workspaceId: bigint): Promise<BusinessAreasView> {

@@ -1,5 +1,6 @@
 /** @module 책임: 조달 기능의 use case와 HTTP controller를 주입 토큰에 연결하는 Nest 조립만 담당한다. */
 import { Module } from "@nestjs/common";
+import { FIRM_SEARCH_DAILY_LIMIT } from "@eatbid/contracts";
 import type { AuctionReader } from "./application/auction-reader";
 import type { AuctionRosterReader } from "./application/auction-roster-reader";
 import { CachedAuctionLedgerReader } from "./infrastructure/caching/cached-auction-ledger-reader";
@@ -9,7 +10,13 @@ import { AuctionRosterController } from "./presentation/http/auction-roster.cont
 import { AuctionBidPositionController } from "./presentation/http/auction-bid-position.controller";
 import { DecideMarketPick } from "./application/decide-market-pick";
 import { DecideLearnedPick } from "./application/decide-learned-pick";
-import type { LearnedPickReader } from "./application/learned-pick-reader";
+import { DecideFirmValueModels } from "./application/decide-firm-value-models";
+import { WarmSegmentParticipation } from "./application/warm-segment-participation";
+import { DecideSegmentPick } from "./application/decide-segment-pick";
+import { DecideValueModelSelection } from "./application/decide-value-model-selection";
+import type { SegmentMarketReader } from "./application/segment-market-reader";
+import type { ValueCheckScoreReader } from "./application/value-check-score-reader";
+import type { LearnedPickFirmsReader, LearnedPickReader } from "./application/learned-pick-reader";
 import { AccountLearnedFirmReader } from "./application/account-learned-firm";
 import type { LearnedPickDesignationStore } from "./application/learned-pick-designation-store";
 import type { NumberLinkStore } from "./application/number-link-store";
@@ -25,6 +32,12 @@ import { GetMyBidBoard } from "./application/get-my-bid-board";
 import { GetBusinessBidValue } from "./application/get-business-bid-value";
 import { BusinessBidValueController } from "./presentation/http/business-bid-value.controller";
 import { MyBidBoardController } from "./presentation/http/my-bid-board.controller";
+import { MyBidBoardConditionsController } from "./presentation/http/bid-board-conditions.controller";
+import { GetMyBidBoardFacets } from "./application/get-my-bid-board-facets";
+import { ListMyBidBoardArrivals } from "./application/list-my-bid-board-arrivals";
+import type { BidBoardArrivalReader } from "./application/bid-board-arrival-reader";
+import type { BidBoardFacetReader } from "./application/bid-board-facet-reader";
+import type { BidBoardItemHistoryReader } from "./application/bid-board-item-history-reader";
 import { MyBidReviewController } from "./presentation/http/my-bid-review.controller";
 import { GetMyBidReview } from "./application/get-my-bid-review";
 import { GetAuctionLedger } from "./application/get-auction-ledger";
@@ -33,6 +46,39 @@ import { GetAreaAnalysis } from "./application/get-area-analysis";
 import type { AreaAnalysisReader } from "./application/area-analysis-reader";
 import type { AuctionLedgerReader } from "./application/auction-ledger-reader";
 import { AuctionLedgerController } from "./presentation/http/auction-ledger.controller";
+import { MyAuctionLedgerController } from "./presentation/http/my-auction-ledger.controller";
+import { MyAreaAwardsController } from "./presentation/http/area-awards.controller";
+import { AreaMarketController, MyAreasController } from "./presentation/http/area-market.controller";
+import { AreaMarket } from "./application/area-market";
+import { MyAreaMarket } from "./application/area-market-mine";
+import type { AreaMarketReader } from "./application/area-market-reader";
+import { AwardPointsController } from "./presentation/http/award-points.controller";
+import { NationalAwardPointsController } from "./presentation/http/national-award-points.controller";
+import { OrganizationDetailController } from "./presentation/http/organization-detail.controller";
+import { FirmDetailController } from "./presentation/http/firm-detail.controller";
+import { HeadSearchController } from "./presentation/http/head-search.controller";
+import { SearchHead } from "./application/head-search";
+import type { HeadSearchReader } from "./application/head-search-reader";
+import { BuildScopedOrganizationDirectory } from "./infrastructure/caching/build-scoped-organization-directory";
+import { GetFirmDetail } from "./application/firm-detail";
+import { SearchFirms } from "./application/search-firms";
+import type { FirmDetailReader, FirmSearchUsageStore } from "./application/firm-detail-reader";
+import { OrganizationRecordController } from "./presentation/http/organization-record.controller";
+import { GetOrganizationDetail, ListOrganizationAwardPoints } from "./application/organization-detail";
+import type { OrganizationDetailReader } from "./application/organization-detail-reader";
+import { GetMyOrganizationRecord } from "./application/organization-record";
+import { AuctionDetailController } from "./presentation/http/auction-detail.controller";
+import { ListAreaAwardPoints } from "./application/award-points";
+import type { AwardPointsReader } from "./application/award-points-reader";
+import { ListNationalAwardPoints } from "./application/national-award-points";
+import type { NationalAwardPointsReader } from "./application/national-award-points-reader";
+import { GetMyAuctionBidValues } from "./application/auction-bid-values";
+import { GetMyAuctionOutcome } from "./application/auction-outcome";
+import { GetMyAuctionLedger } from "./application/my-auction-ledger";
+import { ListMyAuctionLedgerArrivals } from "./application/my-auction-ledger-arrivals";
+import type { MyAuctionLedgerReader } from "./application/my-auction-ledger-reader";
+import { ListMyAreaAwards } from "./application/area-awards";
+import type { AreaAwardsReader } from "./application/area-awards-reader";
 import { OperatorFirmLedgerController } from "./presentation/http/operator-firm-ledger.controller";
 import { AreaAnalysisController } from "./presentation/http/area-analysis.controller";
 import type { BidReviewReader } from "./application/bid-review-reader";
@@ -99,8 +145,22 @@ import {
   OPEN_AUCTION_SUMMARY_READER,
   OPERATOR_FIRM_READER,
   BUSINESS_AREA_READER,
+  BID_BOARD_ARRIVAL_READER,
+  BID_BOARD_FACET_READER,
+  BID_BOARD_ITEM_HISTORY_READER,
+  MY_AUCTION_LEDGER_READER,
+  AREA_AWARDS_READER,
+  AREA_MARKET_READER,
+  AWARD_POINTS_READER,
+  NATIONAL_AWARD_POINTS_READER,
+  ORGANIZATION_DETAIL_READER,
+  FIRM_DETAIL_READER,
+  FIRM_SEARCH_USAGE_STORE,
+  HEAD_SEARCH_READER,
   OWN_BID_READER,
   MARKET_ROUND_READER,
+  SEGMENT_MARKET_READER,
+  VALUE_CHECK_SCORE_READER,
   MORNING_HABIT_READER,
   NUMBER_LINK_STORE,
   READ_SNAPSHOT,
@@ -289,19 +349,36 @@ const previewRegionCoverageProvider = {
 };
 
 // 학습 맞춤은 학습 지정·등록·번호 연결을 한 읽기 스냅샷에서 보고(ADR 0089 결정 3·4), 물러설 값은 공고 상세·오늘 투찰과 같은 맞춤 결정으로 고른다(ADR 0076).
+// 값 모델 목록(ADR 0124)은 이번 달 선정(업체 성적)과 V6 값을 같은 업체 결정에 실어 화면마다 같은 재료를 쓴다.
+const decideFirmValueModelsProvider = {
+  provide: DecideFirmValueModels,
+  inject: [READ_SNAPSHOT, VALUE_CHECK_SCORE_READER, SEGMENT_MARKET_READER, CLOCK],
+  useFactory: (snapshot: UnitOfWork, scores: ValueCheckScoreReader, segments: SegmentMarketReader, clock: Clock) =>
+    new DecideFirmValueModels(new DecideValueModelSelection(scores, clock), new DecideSegmentPick(snapshot, segments, clock)),
+};
+
+// 서버가 뜰 때 이번 달 V6 전국 참여 수 집계를 뒤에서 미리 읽는다(ADR 0124). 배포마다 첫 넣을 공고 요청이 기다리지 않게 하려는 것이다.
+const warmSegmentParticipationProvider = {
+  provide: WarmSegmentParticipation,
+  inject: [READ_SNAPSHOT, SEGMENT_MARKET_READER, CLOCK],
+  useFactory: (snapshot: UnitOfWork, segments: SegmentMarketReader, clock: Clock) => new WarmSegmentParticipation(snapshot, segments, clock),
+};
+
 const decideLearnedPickProvider = {
   provide: DecideLearnedPick,
   inject: [
     READ_SNAPSHOT, REGISTERED_BUSINESS_READER, NUMBER_LINK_STORE, LEARNED_PICK_DESIGNATION_STORE, LEARNED_PICK_READER, DecideMarketPick,
+    DecideFirmValueModels,
   ],
   useFactory: (
     snapshot: UnitOfWork,
     businesses: RegisteredBusinessReader,
     links: NumberLinkStore,
     designations: LearnedPickDesignationStore,
-    reader: LearnedPickReader,
+    reader: LearnedPickFirmsReader,
     decideMarketPick: DecideMarketPick,
-  ) => new DecideLearnedPick(snapshot, new AccountLearnedFirmReader(businesses, links, designations), reader, decideMarketPick),
+    decideModels: DecideFirmValueModels,
+  ) => new DecideLearnedPick(snapshot, new AccountLearnedFirmReader(businesses, links, designations), reader, decideMarketPick, decideModels),
 };
 
 // 오늘 투찰은 관심 지역을 query가 아니라 저장소에서 읽고(조합 건수와 같은 이유), 맞춤 배수는 공고 상세와 같은 결정 하나를 쓴다.
@@ -310,7 +387,7 @@ const getMyBidBoardProvider = {
   provide: GetMyBidBoard,
   inject: [
     OPEN_AUCTION_READER, REGION_PREFERENCE_REPOSITORY, DecideMarketPick, DecideMorningHabitPick, CLOCK, QuietBidDisplayLedger,
-    OPERATOR_FIRM_READER, DecideLearnedPick, CheckAuctionAmountAccess, BUSINESS_AREA_READER,
+    OPERATOR_FIRM_READER, DecideLearnedPick, CheckAuctionAmountAccess, BUSINESS_AREA_READER, BID_BOARD_ITEM_HISTORY_READER,
   ],
   useFactory: (
     reader: OpenAuctionReader,
@@ -323,9 +400,25 @@ const getMyBidBoardProvider = {
     decideLearnedPick: DecideLearnedPick,
     amountAccess: CheckAuctionAmountAccess,
     businessAreas: BusinessAreaReader,
+    itemHistory: BidBoardItemHistoryReader,
   ) => new GetMyBidBoard(
-    reader, regions, decideMarketPick, decideMorningHabit, clock, ledger, firms, decideLearnedPick, amountAccess, businessAreas,
+    reader, regions, decideMarketPick, decideMorningHabit, clock, ledger, firms, decideLearnedPick, amountAccess, businessAreas, itemHistory,
   ),
+};
+
+// 넣을 공고 조건 건수와 바뀐 줄은 목록과 같은 사업장 지역·소유 확인을 쓰고, 세기·anti-join만 각자 reader에 둔다(#919).
+const getMyBidBoardFacetsProvider = {
+  provide: GetMyBidBoardFacets,
+  inject: [BID_BOARD_FACET_READER, BUSINESS_AREA_READER, CLOCK],
+  useFactory: (reader: BidBoardFacetReader, businessAreas: BusinessAreaReader, clock: Clock) =>
+    new GetMyBidBoardFacets(reader, businessAreas, clock),
+};
+
+const listMyBidBoardArrivalsProvider = {
+  provide: ListMyBidBoardArrivals,
+  inject: [BID_BOARD_ARRIVAL_READER, BUSINESS_AREA_READER, CLOCK],
+  useFactory: (reader: BidBoardArrivalReader, businessAreas: BusinessAreaReader, clock: Clock) =>
+    new ListMyBidBoardArrivals(reader, businessAreas, clock),
 };
 
 // 확장 사이드 패널의 사업장 하나·공고 하나 값이다(#270). 오늘 투찰의 학습 칸과 같은 결정·같은 장부를 쓴다.
@@ -360,23 +453,164 @@ const getMyBidReviewProvider = {
   ) => new GetMyBidReview(snapshot, businesses, reader, decideMarketPick, decideMorningHabit, clock),
 };
 
-// 공고 장부는 등록 사업장 판정·개찰 사실·이용권 기간·값 받는 업체를 한 스냅샷에서 읽고, 학습 값은 오늘 투찰과 같은 값 reader로 읽는다
-// (#307, ADR 0090 결정 10). 값 받는 업체는 오늘 값 판정과 같은 `AccountLearnedFirmReader.readForValues`다.
+// 공고 장부는 등록 사업장 판정·개찰 사실·이용권 기간을 한 스냅샷에서 읽고, 학습 값은 오늘 투찰과 같은 값 reader로 읽는다(#307, #827).
 const getAuctionLedgerProvider = {
   provide: GetAuctionLedger,
-  inject: [
-    READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CACHED_AUCTION_LEDGER_READER, LEARNED_PICK_READER, NUMBER_LINK_STORE,
-    LEARNED_PICK_DESIGNATION_STORE, CLOCK,
-  ],
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CACHED_AUCTION_LEDGER_READER, LEARNED_PICK_READER, CLOCK],
   useFactory: (
     snapshot: UnitOfWork,
     businesses: RegisteredBusinessReader,
     reader: AuctionLedgerReader,
     learned: LearnedPickReader,
-    links: NumberLinkStore,
-    designations: LearnedPickDesignationStore,
     clock: Clock,
-  ) => new GetAuctionLedger(snapshot, businesses, reader, learned, new AccountLearnedFirmReader(businesses, links, designations), clock),
+  ) => new GetAuctionLedger(snapshot, businesses, reader, learned, clock),
+};
+
+// 결과 화면의 계정 단위 장부·바뀐 줄과 내 지역 다른 공고다(#924). 이용권 기간·활성 회차 요약 build는 캐시 없는 장부 reader로 같은 스냅샷에서 읽는다.
+const getMyAuctionLedgerProvider = {
+  provide: GetMyAuctionLedger,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER, LEARNED_PICK_READER, CLOCK],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    ledger: AuctionLedgerReader,
+    reader: MyAuctionLedgerReader,
+    learned: LearnedPickReader,
+    clock: Clock,
+  ) => new GetMyAuctionLedger(snapshot, businesses, ledger, reader, learned, clock),
+};
+
+const listMyAuctionLedgerArrivalsProvider = {
+  provide: ListMyAuctionLedgerArrivals,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, MY_AUCTION_LEDGER_READER, CLOCK],
+  useFactory: (snapshot: UnitOfWork, businesses: RegisteredBusinessReader, reader: MyAuctionLedgerReader, clock: Clock) =>
+    new ListMyAuctionLedgerArrivals(snapshot, businesses, reader, clock),
+};
+
+const listMyAreaAwardsProvider = {
+  provide: ListMyAreaAwards,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, BUSINESS_AREA_READER, AUCTION_LEDGER_READER, AREA_AWARDS_READER, CLOCK],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    businessAreas: BusinessAreaReader,
+    ledger: AuctionLedgerReader,
+    reader: AreaAwardsReader,
+    clock: Clock,
+  ) => new ListMyAreaAwards(snapshot, businesses, businessAreas, ledger, reader, clock),
+};
+
+// 지역 낙찰 점은 활성 지역 mart build 하나를 고정해 점과 조건 칸 건수를 같은 build에서 센다(#931).
+const listAreaAwardPointsProvider = {
+  provide: ListAreaAwardPoints,
+  inject: [AWARD_POINTS_READER],
+  useFactory: (reader: AwardPointsReader) => new ListAreaAwardPoints(reader),
+};
+
+// 전국 낙찰 옅은 점은 같은 지역 mart build 하나에서 점 표본·품목 칸 건수·달별 가운데를 한 문장으로 읽는다(#1044).
+const listNationalAwardPointsProvider = {
+  provide: ListNationalAwardPoints,
+  inject: [NATIONAL_AWARD_POINTS_READER],
+  useFactory: (reader: NationalAwardPointsReader) => new ListNationalAwardPoints(reader),
+};
+
+// 심화 분석 지역 숫자는 활성 참가제한지역 mart build 하나에서 읽고 50건 판정을 한 곳에서 붙인다(#926).
+const areaMarketProvider = {
+  provide: AreaMarket,
+  inject: [AREA_MARKET_READER, CLOCK],
+  useFactory: (reader: AreaMarketReader, clock: Clock) => new AreaMarket(reader, clock),
+};
+
+// 내 지역은 넣을 공고·결과와 같은 사업장 지역 규칙으로 정한다(#926).
+const myAreaMarketProvider = {
+  provide: MyAreaMarket,
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, BUSINESS_AREA_READER, AREA_MARKET_READER, CLOCK],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    businessAreas: BusinessAreaReader,
+    reader: AreaMarketReader,
+    clock: Clock,
+  ) => new MyAreaMarket(snapshot, businesses, businessAreas, reader, clock),
+};
+
+// 학교 상세의 공개 사실 칸이다(#933). 머리·요약·자주 넣는 업체는 기관 장부와 같은 "지난 12달" 창, 지난 낙찰 점은 지역 점과 같은 규칙이다.
+const getOrganizationDetailProvider = {
+  provide: GetOrganizationDetail,
+  inject: [ORGANIZATION_DETAIL_READER, CLOCK],
+  useFactory: (reader: OrganizationDetailReader, clock: Clock) => new GetOrganizationDetail(reader, clock),
+};
+
+// 업체 상세·업체 찾기다(#936). 이용권 판정은 금액 경로와 같은 계정 이용권 하나이고, 검색 하루 한도는 계약 상수다(ADR 0099 결정 6).
+const getFirmDetailProvider = {
+  provide: GetFirmDetail,
+  inject: [FIRM_DETAIL_READER, CheckAuctionAmountAccess, CLOCK],
+  useFactory: (reader: FirmDetailReader, pass: CheckAuctionAmountAccess, clock: Clock) => new GetFirmDetail(reader, pass, clock),
+};
+
+const searchFirmsProvider = {
+  provide: SearchFirms,
+  inject: [FIRM_DETAIL_READER, FIRM_SEARCH_USAGE_STORE, CheckAuctionAmountAccess, CLOCK],
+  useFactory: (reader: FirmDetailReader, usage: FirmSearchUsageStore, pass: CheckAuctionAmountAccess, clock: Clock) =>
+    new SearchFirms(reader, usage, pass, clock, FIRM_SEARCH_DAILY_LIMIT),
+};
+
+// 머리 찾기다(#938). 기관 목록은 활성 회차 요약 build마다 한 번 만들어 이 provider 하나가 pod 안에서 나눠 쓴다(ADR 0113 결정 3).
+const searchHeadProvider = {
+  provide: SearchHead,
+  inject: [ELIGIBILITY_AREA_READER, HEAD_SEARCH_READER, CLOCK],
+  useFactory: (areas: EligibilityAreaReader, reader: HeadSearchReader, clock: Clock) =>
+    new SearchHead(areas, new BuildScopedOrganizationDirectory(reader), reader, clock),
+};
+
+const listOrganizationAwardPointsProvider = {
+  provide: ListOrganizationAwardPoints,
+  inject: [AWARD_POINTS_READER],
+  useFactory: (reader: AwardPointsReader) => new ListOrganizationAwardPoints(reader),
+};
+
+// 학교 상세 내 성적은 기관 장부를 사업장마다 센다 — 같은 화면의 지난 공고 표와 같은 판정이다(#933).
+const getMyOrganizationRecordProvider = {
+  provide: GetMyOrganizationRecord,
+  inject: [GetAuctionLedger],
+  useFactory: (ledger: GetAuctionLedger) => new GetMyOrganizationRecord(ledger),
+};
+
+// 공고 상세 값 칸은 넣을 공고와 같은 칸 조립·같은 장부를 쓴다 — 두 화면이 같은 공고에 다른 값을 보이지 않게(#931).
+const getMyAuctionBidValuesProvider = {
+  provide: GetMyAuctionBidValues,
+  inject: [
+    OPEN_AUCTION_READER, DecideLearnedPick, CheckAuctionAmountAccess, BUSINESS_AREA_READER, BID_BOARD_ITEM_HISTORY_READER,
+    QuietBidDisplayLedger, CLOCK,
+  ],
+  useFactory: (
+    reader: OpenAuctionReader,
+    decideLearnedPick: DecideLearnedPick,
+    amountAccess: CheckAuctionAmountAccess,
+    businessAreas: BusinessAreaReader,
+    itemHistory: BidBoardItemHistoryReader,
+    ledger: QuietBidDisplayLedger,
+    clock: Clock,
+  ) => new GetMyAuctionBidValues(reader, decideLearnedPick, amountAccess, businessAreas, itemHistory, ledger, clock),
+};
+
+// 공고 상세 결과 칸은 결과 화면 장부와 같은 회차 사실·같은 결과 말을 읽는다. 순위만 명단(캐시)에서 더한다(#931).
+const getMyAuctionOutcomeProvider = {
+  provide: GetMyAuctionOutcome,
+  inject: [
+    READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER,
+    CACHED_AUCTION_ROSTER_READER, LEARNED_PICK_READER, CLOCK,
+  ],
+  useFactory: (
+    snapshot: UnitOfWork,
+    businesses: RegisteredBusinessReader,
+    auctions: AuctionReader,
+    ledger: AuctionLedgerReader,
+    myLedger: MyAuctionLedgerReader,
+    roster: AuctionRosterReader,
+    learned: LearnedPickReader,
+    clock: Clock,
+  ) => new GetMyAuctionOutcome(snapshot, businesses, auctions, ledger, myLedger, roster, learned, clock),
 };
 
 // 운영자 업체 장부는 사장님 장부와 같은 개찰 사실·값 reader를 읽고, 학습 값이 없는 공고는 그 달 기준 계산식 값으로 채운다(#403).
@@ -447,9 +681,21 @@ const findMyBidObservationsProvider = {
     AuctionRosterController,
     EligibilityAreaController,
     MyBidBoardController,
+    MyBidBoardConditionsController,
     BusinessBidValueController,
     MyBidReviewController,
     AuctionLedgerController,
+    MyAuctionLedgerController,
+    MyAreaAwardsController,
+    AwardPointsController,
+    NationalAwardPointsController,
+    AreaMarketController,
+    MyAreasController,
+    OrganizationDetailController,
+    FirmDetailController,
+    HeadSearchController,
+    OrganizationRecordController,
+    AuctionDetailController,
     OperatorFirmLedgerController,
     AreaAnalysisController,
     MyBidObservationsController,
@@ -461,13 +707,32 @@ const findMyBidObservationsProvider = {
     findAuctionProvider,
     decideMarketPickProvider,
     decideMorningHabitPickProvider,
+    decideFirmValueModelsProvider,
+    warmSegmentParticipationProvider,
     decideLearnedPickProvider,
     quietBidDisplayLedgerProvider,
     findAuctionBidPositionProvider,
     getMyBidBoardProvider,
+    getMyBidBoardFacetsProvider,
+    listMyBidBoardArrivalsProvider,
     getBusinessBidValueProvider,
     getMyBidReviewProvider,
     getAuctionLedgerProvider,
+    getMyAuctionLedgerProvider,
+    listMyAuctionLedgerArrivalsProvider,
+    listMyAreaAwardsProvider,
+    listAreaAwardPointsProvider,
+    listNationalAwardPointsProvider,
+    areaMarketProvider,
+    myAreaMarketProvider,
+    getOrganizationDetailProvider,
+    getFirmDetailProvider,
+    searchFirmsProvider,
+    searchHeadProvider,
+    listOrganizationAwardPointsProvider,
+    getMyOrganizationRecordProvider,
+    getMyAuctionBidValuesProvider,
+    getMyAuctionOutcomeProvider,
     getOperatorFirmLedgerProvider,
     getAreaAnalysisProvider,
     findAnalysisTimeSeriesProvider,

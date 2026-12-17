@@ -32,6 +32,25 @@ class ReconcileFacts:
 
 
 @dataclass(frozen=True)
+class WatchFacts:
+    """기간 안 감시 줄 회차(ADR 0115 결정 3). `missing`은 첫 기록 뒤 예약 대비 줄이 없는 회차다 — 파드가 죽었거나
+    Forbid가 건너뛴 회차로, 실패(`failed`)와 원인이 달라 따로 센다."""
+
+    published: int
+    no_new: int
+    held: int
+    paused: int
+    failed: int
+    missing: int
+    new_count: int
+    source_calls: int
+
+    @property
+    def recorded(self) -> int:
+        return self.published + self.no_new + self.held + self.paused + self.failed
+
+
+@dataclass(frozen=True)
 class CrawlerFacts:
     planned: int
     started: int
@@ -47,6 +66,8 @@ class CrawlerFacts:
     average_duration: timedelta | None
     longest_duration: timedelta | None
     reconcile: ReconcileFacts | None
+    # 감시 줄 기록이 기간에 하나도 없으면 None이다 — 예약이 아직 멈춰 있는 동안 보고가 "줄 없음 360"을 외치지 않게.
+    watch: WatchFacts | Unavailable | None = None
 
     @property
     def skipped(self) -> int:

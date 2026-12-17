@@ -11,15 +11,23 @@ from typing import Protocol, get_args
 from uuid import UUID
 
 from eatbid.core.build_identity import validate_build_sha
+from eatbid.core.projection_models import instant_datetime
 from eatbid.failures.errors import SourceContractError
-from eatbid.ingest.models import CapturedObservation, CaptureRequest, PlannedRequestUnit
+from eatbid.ingest.models import (
+    CapturedObservation,
+    CaptureRequest,
+    FirstSeenSighting,
+    PlannedRequestUnit,
+)
 from eatbid.ingest.release_models import ReleaseDatasetPlan, SourceReleasePlan
-from eatbid.ingest.repository import CollectionRunMode
+from eatbid.ingest.repository import DiscoveryRunMode
 from eatbid.pipeline.chunk import split_into_chunks
 from eatbid.pipeline.refetch_policy import (
     NARROWED_MODES,
+    DetailSelection,
     RefetchBaseline,
     select_detail_refetch,
+    select_watch_detail,
 )
 from eatbid.source.client import SourceClient, SourceResponse
 from eatbid.source.eat.bid_list import parse_bid_list_page
@@ -35,7 +43,7 @@ class DiscoveryPlan:
     detail_run_id: UUID
     # 어떤 모드가 이 발견을 만들었는지는 run ledger의 사실이다. 창은 이미 번역된 뒤이므로 여기서는
     # 모드를 다시 해석하지 않고 기록만 한다.
-    mode: CollectionRunMode
+    mode: DiscoveryRunMode
     release_name: str
     as_of: datetime
     build_sha: str
@@ -63,7 +71,7 @@ class DiscoveryPlan:
         if not self.release_name or not self.parser_version:
             raise ValueError("release_name and parser_version are required")
         # 발견은 날짜 창을 번역하는 실행이므로 창이 있는 모드만 받는다. `reference`는 창이 없다.
-        if self.mode not in get_args(CollectionRunMode):
+        if self.mode not in get_args(DiscoveryRunMode):
             raise ValueError("discovery mode must be a capture run mode")
         validate_build_sha(self.build_sha)
         if self.started_at.utcoffset() is None or self.completed_at.utcoffset() is None:
@@ -125,6 +133,9 @@ class DiscoveryPersistence(Protocol):
 
     def load_refetch_baseline(self, plan: DiscoveryPlan) -> RefetchBaseline | None: ...
 
+    # 감시 줄만 부른다. 목록 키 가운데 발행·제외 원장·실패 수로 아직 정리되지 않은 `new`만 돌려준다(ADR 0115 결정 3).
+    def select_watch_new(self, external_bid_ids: tuple[str, ...]) -> tuple[str, ...]: ...
+
     def plan_release(self, plan: SourceReleasePlan) -> None: ...
 
     def attach_run(self, source_release_id: UUID, run_id: UUID) -> None: ...
@@ -134,6 +145,10 @@ class DiscoveryPersistence(Protocol):
     ) -> None: ...
 
     def complete_discovery_run(self, run_id: UUID) -> None: ...
+
+    def record_first_seen(
+        self, plan: DiscoveryPlan, sightings: tuple[FirstSeenSighting, ...]
+    ) -> None: ...
 
     def fail_run(self, plan: DiscoveryPlan, error: Exception) -> None: ...
 
@@ -164,6 +179,9 @@ def discover_release(
         _require_page_size(page.external_bid_ids, 1, required_pages, total_count, plan.page_size)
         source_ids.extend(page.external_bid_ids)
         rows.extend(page.rows)
+        row_pages: list[tuple[CapturedObservation, tuple[BidListRow, ...]]] = [
+            (first[0], page.rows)
+        ]
         seen = set(page.external_bid_ids)
 
         # 소스는 최신순으로 주고 페이지가 정확히 이어진다(2026-09-14 원본 실측). 그래서 순회 중 목록이
@@ -204,9 +222,11 @@ def discover_release(
             )
             seen.update(fresh)
             source_ids.extend(fresh)
-            rows.extend(
+            fresh_rows = tuple(
                 row for row in current.rows if row.external_bid_id in set(fresh)
             )
+            rows.extend(fresh_rows)
+            row_pages.append((observation, fresh_rows))
 
         # 비교 대상은 마지막에 본 총수가 아니라 페이지 1의 총수다. 자란 만큼은 우리가 읽기 전에 앞에
         # 붙었으므로 이 회차의 집합에 들어오지 않는다. 그 사실은 drift로 남기고 다음 회차가 가져간다.
@@ -215,12 +235,7 @@ def discover_release(
         ordered_ids = tuple(sorted(source_ids, key=int))
         # 기준 읽기는 목록 관측이 끝난 뒤, 상세 run을 만들기 전이다. 기준을 못 읽는 실패도 이 run의
         # 실패로 남아야 하고, 좁히지 않는 모드는 R2를 다시 읽을 이유가 없다.
-        baseline = (
-            repository.load_refetch_baseline(plan) if plan.mode in NARROWED_MODES else None
-        )
-        selection = select_detail_refetch(
-            rows, mode=plan.mode, baseline=baseline, as_of=plan.as_of
-        )
+        selection = _select_details(plan, rows, ordered_ids, repository)
         detail_count = len(selection.external_bid_ids)
         repository.start_detail_run(plan, detail_count)
         detail_units = tuple(
@@ -236,6 +251,8 @@ def discover_release(
                 plan.source_release_id, observation.observation_id
             )
         repository.complete_discovery_run(plan.run_id)
+        # 목록을 다 읽고 닫힌 회차만 "처음 봄"을 적는다. 다 읽지 못한 회차의 일부 목록으로 적으면 직전 회차 판정이 흔들린다.
+        repository.record_first_seen(plan, _sightings(row_pages))
         manifest = json.dumps(
             ordered_ids, ensure_ascii=True, separators=(",", ":")
         ).encode()
@@ -256,6 +273,38 @@ def discover_release(
         error.__context__ = None
         error.__cause__ = None
         raise error from None
+
+
+def _select_details(
+    plan: DiscoveryPlan,
+    rows: list[BidListRow],
+    ordered_ids: tuple[str, ...],
+    repository: DiscoveryPersistence,
+) -> DetailSelection:
+    """상세를 부를 공고를 고른다. 감시 줄은 기준 release가 아니라 발행을 기준으로 고른다 — 봉인은 발행 판정보다 먼저라,
+    봉인 기준이면 발행이 거부된 회차의 새 공고가 다시는 `new`가 되지 않는다(ADR 0115 결정 3)."""
+    if plan.mode == "watch":
+        return select_watch_detail(rows, repository.select_watch_new(ordered_ids))
+    baseline = (
+        repository.load_refetch_baseline(plan) if plan.mode in NARROWED_MODES else None
+    )
+    return select_detail_refetch(rows, mode=plan.mode, baseline=baseline, as_of=plan.as_of)
+
+
+def _sightings(
+    row_pages: list[tuple[CapturedObservation, tuple[BidListRow, ...]]],
+) -> tuple[FirstSeenSighting, ...]:
+    """목록 행마다 그 행이 실린 쪽 관측을 붙인다. 처음 본 시각은 회차 시작이 아니라 그 쪽을 받은 시각이다."""
+    return tuple(
+        FirstSeenSighting(
+            external_bid_id=row.external_bid_id,
+            observation_id=observation.observation_id,
+            fetched_at=observation.fetched_at,
+            bid_opened_at=instant_datetime(row.bid_opened_at),
+        )
+        for observation, page_rows in row_pages
+        for row in page_rows
+    )
 
 
 def _best_effort_fail(

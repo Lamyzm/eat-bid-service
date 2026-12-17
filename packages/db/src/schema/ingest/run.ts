@@ -3,6 +3,7 @@ import {
   bigint,
   char,
   check,
+  index,
   integer,
   jsonb,
   text,
@@ -41,6 +42,8 @@ export const ingestRun = ingestSchema.table(
     excludedCount: integer("excluded_count").notNull().default(0),
   },
   (table) => [
+    // 수집 표지가 갈래마다 마지막으로 끝난 회차를 찾는다(`mode`로 replay·backfill을 빼고 `status`로 발행된 것만).
+    index("ingest_run_mode_status_ended_idx").on(table.mode, table.status, table.endedAt.desc()),
     check("run_status_allowed", sql`${table.status} in ('planned', 'running', 'failed', 'validated', 'published')`),
     check("run_expected_count_nonnegative", sql`${table.expectedCount} >= 0`),
     check("run_captured_count_nonnegative", sql`${table.capturedCount} >= 0`),

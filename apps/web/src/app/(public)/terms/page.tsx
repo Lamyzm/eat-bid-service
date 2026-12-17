@@ -7,7 +7,7 @@
  */
 import { LegalList, LegalOrderedList, LegalSection } from '@/shared/ui/legal-document';
 import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
-import { businessFieldText, businessInfo } from '@/shell/site/business-info';
+import { businessInfo } from '@/shell/site/business-info';
 import { constructMetadata } from '@/shell/site/metadata';
 
 export const metadata = constructMetadata({
@@ -15,6 +15,17 @@ export const metadata = constructMetadata({
   description: 'eatbid 서비스 이용 조건과 회원·회사의 권리와 의무',
   path: '/terms'
 });
+
+/**
+ * 제1조의 운영 주체다. 상호가 정해지기 전에는 "eatbid를 운영하는 사업자"로 부르고 자리 글을 손님에게 보이지 않는다(#709).
+ * 자리 글을 운영 주체 설명으로 바꾼 것은 회원의 권리·의무를 바꾸지 않아 개정으로 보지 않고 `EFFECTIVE_DATE`를 그대로 둔다(#709).
+ * 상호를 채우면 계약 주체가 개인인지 법인인지 정해지므로 개정 여부는 그때(#685) 따로 정한다. 조의 내용을 바꾸는 개정(#680)은
+ * 시행일을 바꾸고 제3조대로 알린다.
+ */
+const OPERATOR_CLAUSE =
+  businessInfo.companyName === null
+    ? 'eatbid를 운영하는 사업자(이하 회사)가 제공하는'
+    : `${businessInfo.companyName}(이하 회사)가 운영하는`;
 
 /** 약관을 고친 날이다. 내용을 바꾸면 함께 바꾼다. */
 const EFFECTIVE_DATE = '2026년 12월 10일';
@@ -27,9 +38,8 @@ export default function TermsPage() {
       <div className='grid gap-8 text-body text-ink-2'>
         <LegalSection id='terms-1' title='제1조 목적'>
           <p>
-            이 약관은 {businessFieldText(businessInfo.companyName)}(이하 회사)가 운영하는 eatbid
-            사이트와 크롬 확장 프로그램(이하 서비스)의 이용 조건, 회사와 회원의 권리와 의무를
-            정합니다.
+            이 약관은 {OPERATOR_CLAUSE} eatbid 사이트와 크롬 확장 프로그램(이하 서비스)의 이용 조건,
+            회사와 회원의 권리와 의무를 정합니다.
           </p>
         </LegalSection>
 

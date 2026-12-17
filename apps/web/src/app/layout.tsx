@@ -1,5 +1,5 @@
 /** @module 책임: 전역 provider·글꼴·toast·navigation progress를 static root HTML에 조립하고 명암 상태는 첫 paint 전 inline script로만 적용한다. */
-import { Toaster } from '@/shared/ui/sonner';
+import { Toaster } from '@/shared/ui/notify';
 import { AppProviders } from '@/shell/providers/app-providers';
 import { constructRootMetadata } from '@/shell/site/metadata';
 import { META_THEME_COLORS } from '@/shell/theme/meta-theme-color';
@@ -16,7 +16,11 @@ const pretendard = localFont({
   src: '../styles/fonts/PretendardVariable.woff2',
   weight: '45 920',
   display: 'swap',
-  variable: '--font-pretendard'
+  variable: '--font-pretendard',
+  // 첫 불러오기의 글꼴 교체가 글줄을 밀지 않게(CLS 0, #912) 두 가지를 기본값에 기대지 않고 적는다. preload는 첫 paint 전에 파일을
+  // 받게 하고, adjustFontFallback은 받기 전 잠깐 쓰는 대체 글꼴의 크기·줄 높이를 Pretendard 치수에 맞춘 `@font-face`를 만든다.
+  preload: true,
+  adjustFontFallback: 'Arial'
 });
 
 // 주소창 색은 viewport의 media 두 값이 운영체제 명암을 따라 바꾼다. 사용자가 밝게·어둡게를 직접 고른 경우에만 첫 paint 전에 두 meta를

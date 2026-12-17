@@ -9,10 +9,10 @@ import { sql, type SQL } from "drizzle-orm";
 
 import { AUTH_IDENTITY_ISSUER, AUTH_IDENTITY_PROVIDER } from "../../../../platform/auth/auth-identity";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
-import { learnedFirmOf } from "../../../procurement/domain/number-holding";
 import type {
   OperatorCustomerBusinessRow,
   OperatorCustomerFilter,
+  OperatorCustomerQueryRecord,
   OperatorCustomerRow,
   OperatorCustomerStateCountsRecord,
 } from "../../application/operator-customer-reader";
@@ -32,7 +32,8 @@ function at(instant: { toString(): string }): SQL {
 }
 
 /** 등록 조회와 같은 두 표기 정확 대조다. 유사도나 부분 일치로 넓히지 않는다. */
-const businessNumberCandidates = sql`(
+/** 등록 번호(`registration` 별칭)가 eaT 업체 사업자번호 코드와 맞는 두 표기(숫자만, 하이픈)다. 업체 화면의 우리 고객도 같은 대조를 쓴다. */
+export const businessNumberCandidates = sql`(
   registration.business_number::text,
   substr(registration.business_number::text, 1, 3) || '-'
     || substr(registration.business_number::text, 4, 2) || '-'
@@ -43,7 +44,7 @@ const businessNumberCandidates = sql`(
  * 살아 있는 등록마다 업체 대조·상호·같은 번호 여부·대표 사업장 차례를 붙인다. 상호는 업체가 하나로 대조됐을 때만 가장 최근 명단 줄에서
  * (업체, 개찰 시각) 색인으로 하나 읽는다.
  */
-const businessCte = sql`
+export const businessCte = sql`
   business as (
     select registration.workspace_id, registration.registered_business_id, registration.business_number,
            registration.registered_at, party.supplier_party_count, party.supplier_party_id
@@ -81,6 +82,7 @@ const businessCte = sql`
          where business.supplier_party_count = 1
            and bid.supplier_party_id = business.supplier_party_id
            and bid.supplier_label is not null
+           and bid.supplier_label <> ''
          order by bid.opened_at desc
          limit 1
       ) label on true
@@ -100,8 +102,11 @@ const memberCte = sql`
      group by membership.workspace_id
   )`;
 
-/** 고객 한 줄의 거르기 재료다. 상태 말은 use case가 이용권 줄로 다시 정하고, 여기서는 같은 정의로 거르기만 한다. */
-function customerCte(filter: OperatorCustomerFilter): SQL {
+/**
+ * 고객 한 줄의 거르기 재료다. 상태 말은 use case가 이용권 줄로 다시 정하고, 여기서는 같은 정의로 거르기만 한다. 기록 조각 조회
+ * (`operator-customer-note-match-queries.ts`)도 목록과 같은 고객 집합에서 고르도록 이 CTE를 쓴다.
+ */
+export function customerCte(filter: OperatorCustomerFilter): SQL {
   return sql`
   with ${businessCte},
   ${memberCte},
@@ -159,13 +164,21 @@ function customerCte(filter: OperatorCustomerFilter): SQL {
 }
 
 /** 대소문자를 가리지 않는 포함 검사다. `like`를 쓰지 않아 검색어의 `%`·`_`를 escape할 일이 없다. */
-function contains(column: SQL, text: string): SQL {
+export function contains(column: SQL, text: string): SQL {
   return sql`strpos(lower(coalesce(${column}, '')), lower(${text})) > 0`;
 }
 
 function queryCondition(filter: OperatorCustomerFilter): SQL {
   const query = filter.query;
   if (query === null) return sql`true`;
+  return sql`(${otherFieldMatch(query)} or ${noteMatch(query)})`;
+}
+
+/**
+ * 연락 기록 글을 뺀 검색 칸이다. `customer`(또는 같은 열을 가진 `scoped`를 `customer`로 부른 것) 줄 위에서 읽는다. 기록 조각 조회는
+ * 이 조건이 거짓인 고객만 고른다 — 다른 칸으로 걸린 줄은 왜 나왔는지 이미 보이므로 조각을 붙이지 않는다.
+ */
+export function otherFieldMatch(query: OperatorCustomerQueryRecord): SQL {
   // 숫자만 남긴 앞자리라 `like`의 특수 글자가 들어올 수 없다.
   const numberPrefix = query.businessNumberPrefix === null
     ? sql`false`
@@ -190,6 +203,15 @@ function queryCondition(filter: OperatorCustomerFilter): SQL {
       select 1 from app.account_pass_event event where event.workspace_id = customer.workspace_id
          and ${contains(sql`event.memo`, query.text)}
     )
+  )`;
+}
+
+/** 고객에게 남긴 연락 기록 글이다(#695). 숨긴 글은 찾지 않는다 — 숨기기는 그 글을 다시 보이지 않게 하려는 것이다. */
+function noteMatch(query: OperatorCustomerQueryRecord): SQL {
+  return sql`exists (
+    select 1 from app.operator_note note where note.workspace_id = customer.workspace_id
+       and note.retracted_at is null
+       and ${contains(sql`note.body`, query.text)}
   )`;
 }
 
@@ -365,14 +387,10 @@ export async function findCustomer(
   readonly members: readonly { readonly email: string; readonly joinedAt: string }[];
   readonly businesses: readonly OperatorCustomerBusinessRow[];
 } | null> {
-  const workspace = rows<{ operator_name: string | null; created_at: string; designated_supplier_party_id: string | bigint | null }>(
+  const workspace = rows<{ operator_name: string | null; created_at: string }>(
     await database.execute(sql`
-      select workspace.operator_name, to_char(workspace.created_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as created_at,
-             designation.supplier_party_id as designated_supplier_party_id
+      select workspace.operator_name, to_char(workspace.created_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as created_at
         from app.workspace workspace
-        left join app.learned_pick_designation designation
-          on designation.workspace_id = workspace.workspace_id
-         and designation.ended_at is null
        where workspace.workspace_id = ${workspaceId}
     `),
   )[0];
@@ -413,19 +431,10 @@ export async function findCustomer(
      where labeled.workspace_id = ${workspaceId}
      order by labeled.position
   `));
-  // `learned`는 "이 사업장이 계정의 값 받는 업체"다(ADR 0090 결정 10). 값 판정과 같은 규칙(`learnedFirmOf`: 지금 지정이 업체로 이어진
-  // 사업장이면 그 업체, 아니면 업체로 이어진 첫 등록 사업장)을 같은 함수로 부른다 — SQL로 다시 적으면 두 규칙이 갈라져 화면이 값과 다른
-  // 업체를 가리킨다. 옛 스위치 표는 보지 않는다. 같은 번호는 값을 막지 않으므로(#473) 모든 사업장이 값을 받는다(`holds: true`).
+  // `learned`는 "이 사업장이 학습 값을 받는 업체로 이어졌나"다. 계정이 등록한 사업장은 모두 자기 업체의 학습 값을 받으므로(#827) 업체로
+  // 하나만 이어지면 참이다 — 값 판정(`decide-learned-pick.ts`의 `firmsOf`)과 같은 규칙이다. 옛 스위치 표와 값 받는 업체 지정은 보지 않는다.
   const linkedSupplierOf = (row: BusinessRowShape) =>
     count(row.supplier_party_count) === 1 && row.supplier_party_id !== null ? identifier(row.supplier_party_id) : null;
-  const learnedFirm = learnedFirmOf(
-    businesses.map((row) => ({
-      registeredBusinessId: identifier(row.registered_business_id),
-      supplierPartyId: linkedSupplierOf(row),
-      holds: true,
-    })),
-    workspace.designated_supplier_party_id === null ? null : identifier(workspace.designated_supplier_party_id),
-  );
   return {
     operatorName: workspace.operator_name,
     createdAt: workspace.created_at,
@@ -439,7 +448,7 @@ export async function findCustomer(
         : row.supplier_party_id === null
           ? { kind: "unobserved" as const }
           : { kind: "linked" as const, supplierPartyId: identifier(row.supplier_party_id), label: row.supplier_label },
-      learned: learnedFirm !== null && linkedSupplierOf(row) === learnedFirm.supplierPartyId,
+      learned: linkedSupplierOf(row) !== null,
       sameNumberWorkspaceIds: textArray(
         Array.isArray(row.same_number_workspace_ids)
           ? row.same_number_workspace_ids.map(String)

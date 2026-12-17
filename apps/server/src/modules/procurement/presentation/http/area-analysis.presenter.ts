@@ -2,17 +2,17 @@
 import type { AreaAnalysisV1Response } from "@eatbid/contracts";
 
 import { bidRateWire, bigintText, instantText } from "../../../../platform/http/wire";
+import type { AreaAnalysisExploreRecord } from "../../application/area-analysis-explore";
+import type { EligibilityAreaRecord } from "../../application/area-analysis-reader";
 import type { AreaAnalysisRecord, AreaAnalysisRowRecord } from "../../application/get-area-analysis";
 import { ledgerRowBaseWire } from "./auction-ledger.presenter";
 
+function areaWire(area: EligibilityAreaRecord): AreaAnalysisV1Response["submittedAreas"][number]["value"] {
+  return { codeValueId: bigintText(area.codeValueId), code: area.code, scheme: area.scheme, label: area.label };
+}
+
 export function toAreaAnalysisResponse(record: AreaAnalysisRecord): AreaAnalysisV1Response {
   const outcomes = (state: AreaAnalysisRowRecord["outcome"]["state"]) => record.rows.filter((row) => row.outcome.state === state).length;
-  const areaWire = (area: AreaAnalysisRecord["submittedAreas"][number]["area"]) => ({
-    codeValueId: bigintText(area.codeValueId),
-    code: area.code,
-    scheme: area.scheme,
-    label: area.label,
-  });
   return {
     asOf: instantText(record.asOf),
     calculationVersion: record.calculationVersion,
@@ -27,7 +27,11 @@ export function toAreaAnalysisResponse(record: AreaAnalysisRecord): AreaAnalysis
       failed: outcomes("failed"),
       undetermined: outcomes("undetermined"),
     },
-    rows: record.rows.map(ledgerRowBaseWire),
+    // 낙찰 업체는 둘러보기에서만 줄에 있다(`include=explore`). 장부의 바탕 꼴은 그 칸을 옮기지 않는다.
+    rows: record.rows.map((row) => ({
+      ...ledgerRowBaseWire(row),
+      ...(row.winner === undefined ? {} : { winner: row.winner === null ? null : { name: row.winner.label } }),
+    })),
     firms: record.firms.map((firm) => ({
       supplierPartyId: bigintText(firm.supplierPartyId),
       label: firm.label,
@@ -36,5 +40,28 @@ export function toAreaAnalysisResponse(record: AreaAnalysisRecord): AreaAnalysis
       ...firm.counts,
     })),
     submittedAreas: record.submittedAreas.map(({ area, submitted }) => ({ value: areaWire(area), submitted })),
+    ...(record.explore === undefined ? {} : { explore: exploreWire(record.explore) }),
+  };
+}
+
+function exploreWire(explore: AreaAnalysisExploreRecord): NonNullable<AreaAnalysisV1Response["explore"]> {
+  return {
+    sidoRank: explore.sidoRank,
+    participants: explore.participants,
+    mostSubmitted: explore.mostSubmitted === null ? null : {
+      value: areaWire(explore.mostSubmitted.value),
+      auctionCount: explore.mostSubmitted.auctionCount,
+      participants: explore.mostSubmitted.participants,
+    },
+    openAuctions: {
+      totalCount: explore.openAuctions.totalCount,
+      rows: explore.openAuctions.rows.map((row) => ({
+        auctionId: bigintText(row.auctionAttemptId),
+        organization: { organizationId: bigintText(row.organizationId), label: row.organizationLabel },
+        displayBidNo: row.displayBidNo,
+        title: row.title,
+        closesAt: instantText(row.closesAt),
+      })),
+    },
   };
 }

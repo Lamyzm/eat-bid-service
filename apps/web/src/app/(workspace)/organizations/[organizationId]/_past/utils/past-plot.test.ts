@@ -1,0 +1,133 @@
+import { describe, expect, test } from 'bun:test';
+
+import type { PastRow } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
+import { diffSentence, pastPlotModel, schoolTopPp } from './past-plot';
+
+const DAY = 86_400_000;
+const MONTH = 30 * DAY;
+
+function row(id: string, at: number, gapPp: string, dateText = `d${at}`): PastRow {
+  return {
+    auctionId: id,
+    href: `/auctions/${id}` as PastRow['href'],
+    at,
+    dateText,
+    title: '공고',
+    bidNo: null,
+    base: 10_000_000,
+    baseText: '10,000,000원',
+    bidders: 10,
+    biddersText: '10곳',
+    floorRate: '87.745',
+    outcome: 'awarded',
+    winningText: '88.000%',
+    floorText: '87.745%',
+    gapPp,
+    gapText: `+${gapPp}%p`,
+    winnerName: null,
+    winnerMine: false,
+    recent: true,
+    own: {},
+    results: {}
+  };
+}
+
+const ticks = [0, 1, 2, 3].map((index) => ({ at: index * MONTH, label: `${index + 1}월` }));
+
+function model(rows: readonly PastRow[]) {
+  return pastPlotModel({
+    width: 600,
+    from: 0,
+    to: 4 * MONTH,
+    monthTicks: ticks,
+    rows,
+    businessId: null,
+    showAwards: true,
+    medianPp: null,
+    top: 0.3
+  });
+}
+
+describe('학교 지난 공고 점 그림 모델(pastPlotModel)', () => {
+  test('세로 눈금 글에 %p 단위를 붙인다', () => {
+    expect(model([row('1', DAY, '0.1')]).levels.map((level) => level.label)).toEqual([
+      '+0.1%p',
+      '+0.2%p',
+      '+0.3%p'
+    ]);
+  });
+
+  test('같은 날 공고의 벌림 몫은 공고마다 같아 내 점이 제 공고 낙찰 점과 같은 가로에 선다', () => {
+    const own = { valueText: '89.900%', gapPp: '0.05', mark: null, below: false };
+    const rows = [
+      row('a', DAY, '0.1', '01-02'),
+      row('b', DAY, '0.2', '01-02'),
+      { ...row('c', DAY, '0.15', '01-02'), own: { biz: own } }
+    ];
+    const dots = pastPlotModel({
+      width: 600,
+      from: 0,
+      to: 4 * MONTH,
+      monthTicks: ticks,
+      rows,
+      businessId: 'biz',
+      showAwards: true,
+      medianPp: null,
+      top: 0.3
+    }).dots;
+    const award = dots.find((dot) => dot.id === 'c');
+    const mine = dots.find((dot) => dot.id === 'own-c');
+    expect(mine?.x).toBe(award?.x);
+    expect(new Set(dots.filter((dot) => dot.kind === 'award').map((dot) => dot.x)).size).toBe(3);
+  });
+
+  test('같은 날 개찰한 점은 옆으로 벌려 겹치지 않게 한다', () => {
+    const rows = [row('a', DAY, '0.1', '01-02'), row('b', DAY, '0.1', '01-02')];
+    const [left, right] = model(rows).dots;
+    expect(left?.y).toBe(right?.y);
+    expect(Math.abs((right?.x ?? 0) - (left?.x ?? 0))).toBe(5);
+  });
+
+  test('차이 보기는 내가 넣은 공고만 두고 내 점과 낙찰 점을 이어 차이를 %p로 적는다', () => {
+    const own = { valueText: '89.900%', gapPp: '0.05', mark: null, below: false };
+    const rows = [row('a', DAY, '0.1'), { ...row('b', MONTH + DAY, '0.2'), own: { biz: own } }];
+    const model = pastPlotModel({
+      width: 600,
+      from: 0,
+      to: 4 * MONTH,
+      monthTicks: ticks,
+      rows,
+      businessId: 'biz',
+      showAwards: false,
+      medianPp: null,
+      top: 0.3,
+      view: 'gap'
+    });
+    expect(model.dots.map((dot) => dot.id).toSorted()).toEqual(['b', 'own-b']);
+    expect(model.pairs).toHaveLength(1);
+    expect(model.pairs[0]?.diffText).toBe('−0.150%p');
+  });
+});
+
+describe('차이 문장(diffSentence)', () => {
+  test('부호 대신 높아요·낮아요로 말하고 0이면 같다고 말한다', () => {
+    expect(diffSentence('+0.040%p')).toBe('낙찰 값보다 0.040%p 높아요');
+    expect(diffSentence('−0.012%p')).toBe('낙찰 값보다 0.012%p 낮아요');
+    expect(diffSentence('0.000%p')).toBe('낙찰 값과 같아요');
+  });
+});
+
+describe('학교 그림 세로 위 끝(schoolTopPp)', () => {
+  test('낙찰 값과 내 점을 그리는 사업장의 내 값이 다 드는 가장 낮은 칸이다', () => {
+    const high = {
+      ...row('2', MONTH, '0.1000'),
+      own: { b1: { gapPp: '0.5000' } } as unknown as PastRow['own']
+    };
+    expect(schoolTopPp([row('1', 0, '0.2000')], null)).toBe(0.3);
+    expect(schoolTopPp([row('1', 0, '0.2000'), high], null)).toBe(0.3);
+    expect(schoolTopPp([row('1', 0, '0.2000'), high], 'b1')).toBe(0.6);
+    // 확대해 보이는 기간에 낮은 점만 남으면 위 끝도 내려간다.
+    expect(schoolTopPp([row('3', 0, '0.4000')], null)).toBe(0.6);
+    expect(schoolTopPp([], null)).toBe(0.3);
+  });
+});

@@ -380,3 +380,19 @@ def test_꺾쇠_복구도_DTD와_entity_공격을_계속_막는다() -> None:
 
     with pytest.raises(NexacroParseError):
         parse_nexacro(attack, require_ds_info=True)
+
+
+def test_목록_입찰_시작은_서울_벽시각을_UTC로_읽고_모양이_어긋나면_발견을_멈추지_않고_모름으로_둔다() -> None:
+    """입찰 시작은 지연 측정 재료일 뿐 봉인·재호출 판정에 들지 않는다(ADR 0115 결정 2). 그래서 모양이 어긋난 값이
+    수집 전체를 세우지 않게 None으로 둔다 — 지연 view에서는 `unknown` 시작점으로 보인다."""
+    page = parse_bid_list_page(
+        list_page(
+            list_row("2", "7", BID_STRT_DT="20261211090000000"),
+            list_row("2", "8", BID_STRT_DT="2026-12-11"),
+        ),
+        parser_version="eat-v1",
+    )
+
+    opened = {row.external_bid_id: row.bid_opened_at for row in page.rows}
+    assert opened["7"] is not None and opened["7"].root == "2026-12-11T00:00:00Z"
+    assert opened["8"] is None

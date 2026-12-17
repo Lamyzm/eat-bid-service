@@ -185,8 +185,18 @@ const cellStatistics = (amount: string, bidders: number | null) => ({
   medianBaseAmount: { amount, currency: 'KRW' as const },
   medianBidderCount: bidders
 });
-const 김해 = { codeValueId: '15653', code: '15653', scheme: 'eat:eligibility-area', label: '경남/김해시' };
-const 양산 = { codeValueId: '15670', code: '15670', scheme: 'eat:eligibility-area', label: '경남/양산시' };
+const 김해 = {
+  codeValueId: '15653',
+  code: '15653',
+  scheme: 'eat:eligibility-area',
+  label: '경남/김해시'
+};
+const 양산 = {
+  codeValueId: '15670',
+  code: '15670',
+  scheme: 'eat:eligibility-area',
+  label: '경남/양산시'
+};
 
 /** 김해 참가제한지역·육류 공고의 칸 요약이다. 육류 칸은 가운데 값이 있고, 육류와 가금류 칸은 공고가 적어 가운데 값이 없다. */
 export function itemCells(

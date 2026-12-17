@@ -8,6 +8,7 @@
 import type { Temporal } from "@eatbid/domain";
 
 import type { AccountPassHistory } from "../../entitlement/application/account-pass-store";
+import type { OperatorNoteChannelRecord } from "./operator-notes";
 
 export type OperatorCustomerStateFilterRecord = "all" | "new" | "active" | "ending" | "expired" | "no-value";
 export type OperatorCustomerChangedFilterRecord = "all" | "today" | "week";
@@ -98,8 +99,22 @@ export interface OperatorCustomerDetailRow {
   readonly history: AccountPassHistory;
 }
 
+/** 검색어가 연락 기록 글로만 걸린 고객과 걸린 가장 최근 기록이다(admin-ia spec §1.1). */
+export interface OperatorCustomerNoteMatchRow {
+  readonly workspaceId: bigint;
+  readonly noteId: bigint;
+  readonly channel: OperatorNoteChannelRecord;
+  readonly body: string;
+  readonly writtenAt: Temporal.Instant;
+}
+
 export interface OperatorCustomerReader {
   findPage(filter: OperatorCustomerFilter): Promise<OperatorCustomerPage>;
+  /**
+   * 목록과 같은 고객 집합·검색 칸에서, 다른 칸으로는 걸리지 않고 숨기지 않은 연락 기록 글로만 걸린 고객을 고른다. 상태 칩·최근 변경·
+   * 정렬·쪽은 보지 않는다 — 화면이 보이는 줄에 고객 번호로 붙인다. 최근 기록 순으로 `limit`에서 자른다.
+   */
+  findNoteMatches(filter: OperatorCustomerFilter): Promise<readonly OperatorCustomerNoteMatchRow[]>;
   /** 고객이 없으면 null이다. */
   findOne(workspaceId: bigint, month: { readonly start: Temporal.Instant; readonly end: Temporal.Instant }): Promise<OperatorCustomerDetailRow | null>;
   /** 고객이 없으면 false다. null은 운영자 이름을 지운다. */

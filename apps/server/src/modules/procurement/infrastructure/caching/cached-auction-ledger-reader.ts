@@ -14,7 +14,6 @@ import type {
   AuctionLedgerReader,
   AuctionLedgerWindow,
 } from "../../application/auction-ledger-reader";
-import type { LearnedFirmDesignationPeriod } from "../../domain/learned-firm-history";
 import { kstMonthOf, kstMonthStart } from "../../domain/kst-month";
 import { BoundedLifetimeCache } from "./bounded-lifetime-cache";
 
@@ -53,7 +52,7 @@ export class CachedAuctionLedgerReader implements AuctionLedgerReader {
    */
   async findBySupplier(
     snapshot: TransactionHandle,
-    input: AuctionLedgerWindow & { readonly supplierPartyId: bigint },
+    input: AuctionLedgerWindow & { readonly supplierPartyId: bigint; readonly withWinner?: boolean },
   ): Promise<readonly AuctionLedgerFactRecord[]> {
     const boundary = kstMonthStart(kstMonthOf(this.clock.now()));
     // 창이 이번 달 안에서 시작하면 닫힌 달 몫이 없다.
@@ -68,6 +67,8 @@ export class CachedAuctionLedgerReader implements AuctionLedgerReader {
       input.openedFrom.toString(),
       closedBefore.toString(),
       buildId.toString(10),
+      // 낙찰 업체를 읽은 줄과 안 읽은 줄은 모양이 다르다. 한 키로 나눠 쓰면 먼저 넣은 쪽의 모양이 다른 호출자에게 간다.
+      input.withWinner === true ? "winner" : "plain",
     ].join("|");
     let closed = this.#closedMonths.get(key);
     if (closed === undefined) {
@@ -98,11 +99,6 @@ export class CachedAuctionLedgerReader implements AuctionLedgerReader {
   /** 이용권 기간은 워크스페이스의 사용자 상태라 재사용하지 않는다. */
   listPassPeriods(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly AccountPassPeriod[]> {
     return this.source.listPassPeriods(snapshot, workspaceId);
-  }
-
-  /** 학습 지정 이력도 사용자 상태라 재사용하지 않는다 — 지정을 바꾼 직후 장부가 옛 업체로 판정하면 안 된다. */
-  listDesignationPeriods(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly LearnedFirmDesignationPeriod[]> {
-    return this.source.listDesignationPeriods(snapshot, workspaceId);
   }
 }
 

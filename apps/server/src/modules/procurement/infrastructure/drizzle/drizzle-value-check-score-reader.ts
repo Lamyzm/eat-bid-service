@@ -1,5 +1,5 @@
 /**
- * @module 책임: 확인 대상 성적 port를 활성 `value_model_score` build의 그 대상 줄을 읽는 SQL 하나와 행 매핑으로 구현한다(#444).
+ * @module 책임: 업체 성적 port를 활성 `value_model_score` build의 그 업체 줄을 읽는 SQL 하나와 행 매핑으로 구현한다(#444, ADR 0123).
  *
  * 서버는 mart를 읽기만 한다. 활성 build는 build 원장(`mart.build`)이 정한다 — 줄에 적힌 계산 build가 아니다(옮겨 온 줄도 공개 중이다).
  */
@@ -14,6 +14,7 @@ import type {
   ValueModelId,
 } from "../../application/value-check-score-reader";
 import type { ReplayFigures } from "../../domain/value-check-verdict";
+import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { bigintValue } from "./postgres-row-values";
 
 export interface ValueCheckScoreDatabase {
@@ -87,18 +88,17 @@ function rowRecord(row: ScoreRow): ValueCheckScoreRowRecord {
     month: row.month,
     modelId: row.model_id,
     auctionCount: row.auction_count,
+    outcome: row.outcome,
     actual: figures(row.actual_expected_wins, row.actual_replay_wins, row.actual_expected_amount, row.actual_replay_amount),
     model: modelOf(row),
   };
 }
 
-export class DrizzleValueCheckScoreReader implements ValueCheckScoreReader {
-  constructor(private readonly database: ValueCheckScoreDatabase) {}
-
-  async readActive(valueCheckTargetId: bigint): Promise<ValueCheckScoreRecord | null> {
-    // PK(build_id, value_check_target_id, …)의 앞 두 열로 닿는다. 활성 build는 mart마다 하나다.
-    const result = await this.database.execute(sql`
+/** PK(build_id, supplier_party_id, …)의 앞 두 열로 닿는다. 활성 build는 mart마다 하나다. `party`는 `= 번호` 또는 `any(배열)` 조건이다. */
+function scoreRowsQuery(party: SQL): SQL {
+  return sql`
       select score.build_id::text as build_id,
+             score.supplier_party_id::text as supplier_party_id,
              to_char(score.award_month_kst, 'YYYY-MM') as month,
              score.model_id, score.model_version, score.outcome, score.auction_count,
              score.expected_wins::text as expected_wins, score.replay_wins,
@@ -115,18 +115,68 @@ export class DrizzleValueCheckScoreReader implements ValueCheckScoreReader {
         from mart.build build
         join mart.value_model_score score on score.build_id = build.build_id
        where build.mart_name = 'value_model_score' and build.status = 'active'
-         and score.value_check_target_id = ${valueCheckTargetId}::bigint
+         and score.supplier_party_id ${party}
          and score.source = 'replay'
-       order by score.award_month_kst, score.model_id`);
-    const scoreRows = rows<ScoreRow>(result);
-    const first = scoreRows[0];
-    if (first === undefined) return null;
-    const latest = scoreRows.reduce((late, row) => row.computed_at > late.computed_at ? row : late, first);
-    return {
-      buildId: bigintValue(first.build_id),
-      calculationVersion: latest.calc_version,
-      computedAt: instantOf(latest.computed_at),
-      rows: scoreRows.map(rowRecord),
-    };
+       order by score.supplier_party_id, score.award_month_kst, score.model_id`;
+}
+
+/** 이번 달 선정이 보는 성적 달 수다(재생 기본 기간과 같다). */
+const SELECTION_MONTHS = 12;
+
+/**
+ * 업체 성적의 끝 12달 줄만 남긴다. 운영자가 영업 상담에서 그 업체를 2·3년으로 넣어도(#1041) 값 받는 업체의 선정 사슬이 같은 12달에서
+ * 시작하게 한다 — 기간을 고른 일이 업체가 받는 값을 바꾸면 안 된다.
+ */
+function latestMonths(scoreRows: readonly ScoreRow[]): readonly ScoreRow[] {
+  const last = scoreRows.reduce((late, row) => row.month > late ? row.month : late, "");
+  const [year = "0", month = "1"] = last.split("-");
+  const index = Number(year) * 12 + Number(month) - 1 - (SELECTION_MONTHS - 1);
+  const from = `${String(Math.floor(index / 12)).padStart(4, "0")}-${String((index % 12) + 1).padStart(2, "0")}`;
+  return scoreRows.filter((row) => row.month >= from);
+}
+
+function recordOf(scoreRows: readonly ScoreRow[]): ValueCheckScoreRecord | null {
+  const first = scoreRows[0];
+  if (first === undefined) return null;
+  const latest = scoreRows.reduce((late, row) => row.computed_at > late.computed_at ? row : late, first);
+  return {
+    buildId: bigintValue(first.build_id),
+    calculationVersion: latest.calc_version,
+    computedAt: instantOf(latest.computed_at),
+    rows: scoreRows.map(rowRecord),
+  };
+}
+
+export class DrizzleValueCheckScoreReader implements ValueCheckScoreReader {
+  constructor(private readonly database: ValueCheckScoreDatabase) {}
+
+  async readActive(valueCheckTargetId: bigint): Promise<ValueCheckScoreRecord | null> {
+    // 성적은 업체 키다(ADR 0123). 확인 대상 번호로 업체를 찾는다.
+    return this.readForParty(sql`(
+      select target.supplier_party_id from app.value_check_target target
+       where target.value_check_target_id = ${valueCheckTargetId}::bigint)`);
+  }
+
+  /** 이번 달 선정이 읽는 길이다. 끝 12달만 낸다(`latestMonths`). */
+  async readActiveForFirm(supplierPartyId: bigint): Promise<ValueCheckScoreRecord | null> {
+    return (await this.readActiveForFirms([supplierPartyId])).get(supplierPartyId) ?? null;
+  }
+
+  /** 업체 묶음의 성적을 한 문장으로 읽는다. 업체마다 끝 12달만 낸다(`latestMonths`). 넣을 공고 한 요청이 업체 수만큼 문장을 늘리지 않게 한다(ADR 0125, #1046). 성적이 없는 업체는 null이다. */
+  async readActiveForFirms(supplierPartyIds: readonly bigint[]): Promise<ReadonlyMap<bigint, ValueCheckScoreRecord | null>> {
+    const byFirm = new Map<bigint, ValueCheckScoreRecord | null>(supplierPartyIds.map((id) => [id, null]));
+    if (supplierPartyIds.length === 0) return byFirm;
+    const result = await this.database.execute(scoreRowsQuery(sql`= any(${bigintArrayLiteral(supplierPartyIds)}::bigint[])`));
+    const grouped = new Map<bigint, ScoreRow[]>();
+    for (const row of rows<ScoreRow & { supplier_party_id: string }>(result)) {
+      const party = bigintValue(row.supplier_party_id);
+      grouped.set(party, [...(grouped.get(party) ?? []), row]);
+    }
+    for (const [party, scoreRows] of grouped) byFirm.set(party, recordOf(latestMonths(scoreRows)));
+    return byFirm;
+  }
+
+  private async readForParty(party: SQL): Promise<ValueCheckScoreRecord | null> {
+    return recordOf(rows<ScoreRow>(await this.database.execute(scoreRowsQuery(sql`= ${party}`))));
   }
 }

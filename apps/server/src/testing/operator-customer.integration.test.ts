@@ -253,7 +253,7 @@ describe("운영자 고객 조회", () => {
     });
   }, 180_000);
 
-  test("학습 업체 표시는 값 판정과 같은 규칙(지금 지정 → 대표 사업장)을 따른다", async () => {
+  test("학습 값 표시는 값 판정과 같이 업체로 이어진 등록 사업장 모두에 붙고 지정은 보지 않는다(#827)", async () => {
     await withAccountDatabase(async ({ api, owner }) => {
       const clock = new MovableClock(Temporal.Instant.from("2026-12-09T01:00:00Z"));
       const { browse, passes } = setup(api as unknown as Sql, clock);
@@ -276,18 +276,18 @@ describe("운영자 고객 조회", () => {
       await run(passes.grant({ actorPrincipalId: operatorId, workspaceId: household, length: { kind: "months", months: 1 }, reason: "pilot", payerName: null, memo: null }));
       const statuses = async () => (await run(browse.get(household))).businesses.map((business) => [business.businessNumber, business.status]);
 
-      expect(await statuses()).toEqual([[observedBusinessNumber, "learned"], ["9000000020", "formula"], [unobservedBusinessNumber, "unobserved"]]);
+      expect(await statuses()).toEqual([[observedBusinessNumber, "learned"], ["9000000020", "learned"], [unobservedBusinessNumber, "unobserved"]]);
 
-      // 두 번째 업체로 정하면 표시가 그 업체로 옮긴다. 옛 스위치 줄은 표시를 바꾸지 않는다.
+      // 값 받는 업체 지정과 옛 스위치 줄은 표시를 바꾸지 않는다.
       await sql.unsafe(`
         insert into app.learned_pick_designation (workspace_id, supplier_party_id, designated_at, designated_by_principal_id, cause)
         values (${household}, ${secondPartyId}, now(), ${operatorId}, 'operator');
         insert into app.learned_pick_enablement (workspace_id, supplier_party_id, enabled_at, enabled_by_principal_id)
         values (${household}, ${linkedSupplierPartyId}, now(), ${operatorId});
       `);
-      expect(await statuses()).toEqual([[observedBusinessNumber, "formula"], ["9000000020", "learned"], [unobservedBusinessNumber, "unobserved"]]);
+      expect(await statuses()).toEqual([[observedBusinessNumber, "learned"], ["9000000020", "learned"], [unobservedBusinessNumber, "unobserved"]]);
 
-      // 지정한 업체의 사업장을 빼면 대표 사업장 업체로 돌아간다(값 판정과 같다).
+      // 사업장을 빼면 그 줄만 사라진다.
       await sql.unsafe(`update app.registered_business set revoked_at = now() where workspace_id = ${household} and business_number = '9000000020'`);
       expect(await statuses()).toEqual([[observedBusinessNumber, "learned"], [unobservedBusinessNumber, "unobserved"]]);
     });

@@ -26,10 +26,15 @@ import type { MarketSeatAdminStore } from "../modules/entitlement/application/ma
 import type { SeatAssignmentStore } from "../modules/entitlement/application/seat-assignment-store";
 import type { OperatorFirmReader } from "../modules/procurement/application/operator-firm-reader";
 import type { CollectionMonitorReader } from "../modules/operations/application/collection-monitor-reader";
+import type { BidBoardArrivalReader } from "../modules/procurement/application/bid-board-arrival-reader";
+import type { BidBoardFacetReader } from "../modules/procurement/application/bid-board-facet-reader";
+import type { BidBoardItemHistoryReader } from "../modules/procurement/application/bid-board-item-history-reader";
 import type { BusinessAreaReader } from "../modules/procurement/application/business-area-reader";
 import type { OperatorCustomerReader } from "../modules/account/application/operator-customer-reader";
+import type { OperatorTaskReader } from "../modules/account/application/operator-task-reader";
+import type { PassTaskReader } from "../modules/entitlement/application/pass-task-reader";
 import type { OperatorRecentFirmStore } from "../modules/procurement/application/operator-recent-firm-store";
-import type { LearnedPickReader } from "../modules/procurement/application/learned-pick-reader";
+import type { LearnedPickFirmsReader } from "../modules/procurement/application/learned-pick-reader";
 import type { LearnedPickDesignationStore } from "../modules/procurement/application/learned-pick-designation-store";
 import { createAuthInstance, type AuthInstance } from "../platform/auth/auth-instance";
 import { createAuthTransportMount } from "../platform/auth/auth-transport";
@@ -38,7 +43,7 @@ import { OriginGuard } from "../platform/auth/origin.guard";
 import { mountPrivateResponseHeaders } from "../platform/auth/private-response.middleware";
 import type { SessionAuthenticator } from "../platform/auth/session-authenticator";
 import { createAuthDatabaseBinding } from "../platform/database/auth-database-adapter";
-import { createManagedDatabase, type ManagedDatabase } from "../platform/database/managed-database";
+import { createManagedDatabase, type ManagedDatabase, type ObservedStatement } from "../platform/database/managed-database";
 import type { AuctionReader } from "../modules/procurement/application/auction-reader";
 import type { AuctionRosterReader } from "../modules/procurement/application/auction-roster-reader";
 import type { OpenAuctionReader } from "../modules/procurement/application/open-auction-reader";
@@ -87,9 +92,14 @@ export interface CreateAppOptions {
   readonly operatorFirmReader?: OperatorFirmReader;
   readonly collectionMonitorReader?: CollectionMonitorReader;
   readonly businessAreaReader?: BusinessAreaReader;
+  readonly bidBoardFacetReader?: BidBoardFacetReader;
+  readonly bidBoardArrivalReader?: BidBoardArrivalReader;
+  readonly bidBoardItemHistoryReader?: BidBoardItemHistoryReader;
   readonly operatorCustomerReader?: OperatorCustomerReader;
+  readonly operatorTaskReader?: OperatorTaskReader;
+  readonly passTaskReader?: PassTaskReader;
   readonly operatorRecentFirmStore?: OperatorRecentFirmStore;
-  readonly learnedPickReader?: LearnedPickReader;
+  readonly learnedPickReader?: LearnedPickFirmsReader;
   readonly learnedPickDesignationStore?: LearnedPickDesignationStore;
   /**
    * 실제 provider 대신 주체만 주입하는 자리다. 테스트가 Google 네트워크를 부르지 않게 하되, production
@@ -98,6 +108,11 @@ export interface CreateAppOptions {
   readonly sessionAuthenticator?: SessionAuthenticator;
   readonly mountPreParserRawTransport?: (application: Express) => void;
   readonly testOnlyImports?: readonly Type[];
+  /**
+   * 요청이 보낸 SQL 문장을 요청 ID와 함께 받는 시험 전용 자리다. operation 성능 검사(ADR 0125 결정 3)가 문장을 EXPLAIN하려고 쓴다.
+   * test runtime이 아니면 조립을 거부한다 — 운영에서 문장 본문을 밖으로 넘기는 길을 두지 않는다.
+   */
+  readonly testOnlyStatementObserver?: (requestId: string | undefined, statement: ObservedStatement) => void;
 }
 
 export interface OperationalHttpApplication {
@@ -123,6 +138,9 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
   if (options.testOnlyImports && environment.runtimeMode !== "test") {
     throw new Error("testOnlyImports can only be used in the test runtime");
   }
+  if (options.testOnlyStatementObserver && environment.runtimeMode !== "test") {
+    throw new Error("testOnlyStatementObserver can only be used in the test runtime");
+  }
   // 관측 배열(records)은 test runtime에서만 필요하다(EAT-157). production·development 경로와
   // dev-login-seed 같은 CLI는 records가 아예 없는 LoggingModule.create를 그대로 받는다.
   const logger = environment.runtimeMode === "test"
@@ -136,7 +154,14 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
   // 연결 handle을 여기서 먼저 만드는 이유는 인증 adapter가 Nest DI보다 앞선 slot에서 필요하기 때문이다.
   // 이 시점에는 실제 dial이 일어나지 않지만 소유권은 아직 Nest 종료 단계에 없다. 조립이 실패하면
   // 재시작 루프가 연결을 계속 쌓으므로, Nest가 소유권을 받기 전 실패만 여기서 닫는다.
-  const connection: ManagedDatabase = createManagedDatabase(environment.databaseUrl);
+  const statementObserver = options.testOnlyStatementObserver;
+  const connection: ManagedDatabase = createManagedDatabase(environment.databaseUrl, {
+    onStatement: (statement) => {
+      const context = requestContext.current();
+      context?.sqlStatements.record();
+      statementObserver?.(context?.requestId, statement);
+    },
+  });
 
   // Nest가 자원으로 받기 전까지 풀 종료 책임은 이 조립에 있다. 여기서 실패하면 종료 lifecycle이 아직
   // 이 풀을 모르므로, 같은 프로세스에서 조립을 반복하는 경우 연결이 계속 쌓인다.
@@ -234,7 +259,12 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
         operatorFirmReader: options.operatorFirmReader,
         collectionMonitorReader: options.collectionMonitorReader,
         businessAreaReader: options.businessAreaReader,
+        bidBoardFacetReader: options.bidBoardFacetReader,
+        bidBoardArrivalReader: options.bidBoardArrivalReader,
+        bidBoardItemHistoryReader: options.bidBoardItemHistoryReader,
         operatorCustomerReader: options.operatorCustomerReader,
+        operatorTaskReader: options.operatorTaskReader,
+        passTaskReader: options.passTaskReader,
         operatorRecentFirmStore: options.operatorRecentFirmStore,
         learnedPickReader: options.learnedPickReader,
         learnedPickDesignationStore: options.learnedPickDesignationStore,
@@ -264,7 +294,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<Operati
   });
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });
   app.useGlobalInterceptors(
-    new RequestCompletionInterceptor(logger),
+    new RequestCompletionInterceptor(logger, requestContext),
     new ResponseSchemaInterceptor(),
   );
   // Origin 검사를 전역에 두는 이유: 새 mutation operation 하나가 decorator를 빠뜨려도 검사가 남는다.

@@ -2,9 +2,9 @@
  * @module 책임: 요청자 워크스페이스의 관심 지역이나 등록 사업장의 지역(또는 운영자가 둘러보는 업체 하나가 넣은 지역)에서 앞으로 30일 안에 마감하는(사실상 열린)
  * 하한율 90·88 공고를 고르고, 공고마다 전국 공식·이번 달 맞춤 금액(두 장·한 장·예비)과 요청하면 아침 갱신·학습 맞춤 금액을 계산하는
  * 오늘 투찰 use case와 그 내부 record를 소유한다. 금액은 그 공고를 요청 워크스페이스의 시장 자리가 맡은 줄에만 싣는다(ADR 0071 결정 9).
- * 요청하면 사업장마다 값 칸 하나를 확장과 같은 판정(`businessValueFor`)으로 싣는다(#533).
+ * 요청하면 사업장마다(둘러보기면 그 업체 하나에, #963) 값 칸 하나를 확장과 같은 판정(`businessValueFor`)으로 싣는다(#533). 조건(사업장·참가제한지역·품목·찾기·마감 칩)·사업장
+ * 소유 확인·바뀐 줄 다시 읽기·쪽 나눔을 같은 읽기에서 받는다(#919) — 값 칸이 화면 장부를 거치는 길은 이 읽기 하나다.
  */
-import type { AuctionItemAtom } from "@eatbid/contracts";
 import { Temporal, type Clock } from "@eatbid/domain";
 import { Effect } from "effect";
 
@@ -15,15 +15,21 @@ import { positionBids, type BidPositionResult } from "../domain/bid-position-rul
 import { KST_TIME_ZONE, kstMonthOf } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import { boardDisplayEntries, type BidDisplayEntry, type BidDisplayLedger } from "./bid-display-ledger";
+import type { BidBoardBusinessCellRecord, BidBoardCellRecord } from "./bid-board-cells";
+import { businessCellRows, firmCellRows } from "./bid-board-cell-rows";
+import type { BidBoardItemHistoryReader } from "./bid-board-item-history-reader";
+import { BidBoardBusinessNotOwned, resolveBidBoardScope, type BidBoardConditions } from "./bid-board-scope";
 import type { BusinessAreaReader, BusinessAreaRecord, BusinessAreaWindow } from "./business-area-reader";
 import { businessValueFor, businessValueLedgerEntries, type BusinessValueRecord } from "./decide-business-value";
 import {
+  decisionForBusiness,
   learnedPickFor,
   type DecideLearnedPick,
   type LearnedPickCellRecord,
   type LearnedPickDecision,
-  type LearnedPickScope,
+  type WorkspaceLearnedPick,
 } from "./decide-learned-pick";
+import { businessValueModelsFor, type BusinessValueModelsRecord } from "./value-models-cell";
 import {
   marketPickCellFor,
   marketPickWindowOf,
@@ -39,7 +45,7 @@ import {
   type MorningHabitPickResult,
 } from "./decide-morning-habit-pick";
 import { ProcurementDependencyUnavailable } from "./failures";
-import { emptyListing, listOpenBoard } from "./open-board-listing";
+import { BidBoardCursorNotFound, emptyListing, listOpenBoard, type BoardListing } from "./open-board-listing";
 import type { OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
 import type { OperatorFirmMarketRecord, OperatorFirmReader } from "./operator-firm-reader";
 import { firmMarketWindowOf, OperatorFirmNotFound } from "./operator-firms";
@@ -68,6 +74,15 @@ export interface MyBidBoardRowRecord {
    * 막힌 까닭(이용권 없음)을 칸이 말한다.
    */
   readonly businessValues: readonly BusinessValueCellRecord[] | null;
+  /** 사업장마다 넣을 공고 값 칸이다(`include=business-cells`). 요청하지 않았거나 둘러보기면 null이다. */
+  readonly businessCells: readonly BidBoardBusinessCellRecord[] | null;
+  /** 둘러보는 업체 하나의 값 칸이다(`include=firm-cell`, #963). 고객 사업장 칸과 같은 판정이다. 둘러보기가 아니거나 요청하지 않았으면 null이다. */
+  readonly firmCell: BidBoardCellRecord | null;
+  /**
+   * 사업장마다 이번 달 선정과 모델별 이 공고 값·최근 6개월 성적이다(`include=value-models`, ADR 0124). 요청하지 않았으면 없다. 금액을 받지
+   * 않는 줄(배정 막힘)은 모델 값이 모두 null이고 선정·성적만 있다.
+   */
+  readonly valueModels?: readonly BusinessValueModelsRecord[];
 }
 
 export interface BusinessValueCellRecord {
@@ -96,12 +111,16 @@ export type MyBidBoardRecord =
     readonly rows: readonly MyBidBoardRowRecord[];
     /** 쪽 상한에 닿아 늦게 마감하는 공고 일부를 읽지 못했다. */
     readonly truncated: boolean;
+    /** 쪽 나눔을 요청했을 때만 있다. `valueLedgerAt`은 장부에 남긴 기준 시각(= `asOf`)이다. */
+    readonly page: {
+      readonly nextCursor: bigint | null;
+      readonly openAuctionBuildId: bigint | null;
+      readonly valueLedgerAt: Temporal.Instant;
+    } | null;
   };
 
 export interface GetMyBidBoardInput {
   readonly principal: ResolvedPrincipal;
-  readonly itemAtoms: readonly AuctionItemAtom[] | null;
-  readonly includeUnknownItem: boolean;
   readonly includeMorningHabit: boolean;
   readonly includeLearnedPick: boolean;
   readonly includeAmountAccess: boolean;
@@ -114,11 +133,33 @@ export interface GetMyBidBoardInput {
    * `preference`는 옛 web을 위한 관심 지역이고, web이 옮기면 지운다. 둘러보기(`firm`)는 이 값을 보지 않는다.
    */
   readonly areaBasis: "preference" | "business";
+  /**
+   * 조건이다. 사업장·참가제한지역 조건은 사업장 지역 기준(`areaBasis=business`)에서만 온다 — 다른 기준과 함께 오는 요청은 controller가 400으로
+   * 막는다. 둘러보기는 품목·찾기·마감 칩만 본다.
+   */
+  readonly conditions: BidBoardConditions;
+  /** 바뀐 줄 다시 읽기의 공고 id다. null이면 조건 안 전부다. */
+  readonly rereadIds: readonly bigint[] | null;
+  /** 쪽 나눔이다. null이면 쪽 상한까지 따라 읽는다. */
+  readonly page: { readonly cursor: bigint | null } | null;
+  /** 사업장마다 넣을 공고 값 칸을 싣는다(`include=business-cells`). 사업장 지역 기준에서만 온다. */
+  readonly includeBusinessCells: boolean;
+  /** 둘러보는 업체의 값 칸을 싣는다(`include=firm-cell`, #963). 둘러보기(`firm`)에서만 온다. */
+  readonly includeFirmCell: boolean;
+  /** 사업장마다 이번 달 선정과 모델별 값·성적을 싣는다(`include=value-models`, ADR 0124). */
+  readonly includeValueModels?: boolean;
 }
 
 type BoardAreas =
   | { readonly kind: "unconfirmed" }
-  | { readonly kind: "areas"; readonly codeValueIds: readonly bigint[]; readonly businessAreas: readonly BusinessAreaRecord[] | null };
+  | {
+    readonly kind: "areas";
+    readonly codeValueIds: readonly bigint[];
+    /** 응답에 싣는 사업장 지역이다. 고른 사업장과 무관하게 계정 사업장 전부다. */
+    readonly businessAreas: readonly BusinessAreaRecord[] | null;
+    /** 값 칸을 받을 사업장이다(`businessId`로 고른 것, 고르지 않았으면 null). */
+    readonly selectedBusinessIds: readonly bigint[] | null;
+  };
 
 /**
  * 관심 지역은 query가 아니라 저장소에서 읽는다. 화면이 보낸 지역으로 남의 시장을 펼치지 않게 하는 것은 조합 건수 operation과
@@ -136,12 +177,19 @@ export class GetMyBidBoard {
     private readonly decideLearnedPick: DecideLearnedPick,
     private readonly amountAccess: Pick<CheckAuctionAmountAccess, "forWorkspace">,
     private readonly businessAreas: BusinessAreaReader,
+    private readonly itemHistory: BidBoardItemHistoryReader,
   ) {}
 
-  execute(input: GetMyBidBoardInput): Effect.Effect<MyBidBoardRecord, ProcurementDependencyUnavailable | OperatorFirmNotFound> {
+  execute(input: GetMyBidBoardInput): Effect.Effect<
+    MyBidBoardRecord,
+    ProcurementDependencyUnavailable | OperatorFirmNotFound | BidBoardBusinessNotOwned | BidBoardCursorNotFound
+  > {
     return Effect.tryPromise({
       try: () => this.read(input),
-      catch: (cause) => cause instanceof OperatorFirmNotFound ? cause : new ProcurementDependencyUnavailable(cause),
+      catch: (cause) =>
+        cause instanceof OperatorFirmNotFound || cause instanceof BidBoardBusinessNotOwned || cause instanceof BidBoardCursorNotFound
+          ? cause
+          : new ProcurementDependencyUnavailable(cause),
     });
   }
 
@@ -156,16 +204,19 @@ export class GetMyBidBoard {
     // 공고가 남는다. 관심 지역 갈래는 옛 동작을 그대로 둔다.
     const listing = areas.businessAreas !== null && areas.codeValueIds.length === 0
       ? emptyListing(asOf)
-      : await listOpenBoard(this.reader, asOf, areas.codeValueIds, input);
+      : await listOpenBoard(this.reader, asOf, areas.codeValueIds, boardFilter(input));
     // 배수는 공고와 무관해 한 번만 고른다. 하한율이 섞여 있어 하한율을 넘기지 않는다. 세 결정과 배정 판정은 서로 기다릴 이유가 없다.
     const workspaceId = input.principal.workspace.workspaceId;
-    const wantsLearned = input.includeLearnedPick || input.includeBusinessValues;
+    const wantsModels = input.includeValueModels === true;
+    const wantsLearned = input.includeLearnedPick || input.includeBusinessValues || input.includeBusinessCells || wantsModels;
     const [decision, habit, valued, access] = await Promise.all([
       this.decideMarketPick.decide({ workspaceId }),
       input.includeMorningHabit ? this.decideMorningHabit.decide({ workspaceId }) : Promise.resolve(null),
-      // 학습 칸과 사업장 값 칸은 같은 결정을 쓴다. 따로 부르면 두 칸이 다른 스냅샷의 학습 지정을 볼 수 있다.
+      // 학습 칸과 사업장 값 칸은 같은 결정을 쓴다. 따로 부르면 두 칸이 다른 스냅샷의 등록 목록을 볼 수 있다.
       wantsLearned
-        ? this.decideLearnedPick.decideForWorkspace({ workspaceId, month: kstMonthOf(asOf), auctionAttemptIds: learnedTargets(listing.auctions) })
+        ? this.decideLearnedPick.decideForWorkspace({
+          workspaceId, month: kstMonthOf(asOf), auctionAttemptIds: learnedTargets(listing.auctions), withModels: wantsModels,
+        })
         : Promise.resolve(null),
       // 순서가 권한 경계다(ADR 0071 결정 3): 배정을 먼저 기록하고, 맡은 줄에만 금액을 싣고, 그 응답을 장부에 남긴다. 판정은 실패를
       // 던지지 않고 `withheld`로 닫으므로 배정 장애가 공고 목록까지 503으로 만들지 않는다.
@@ -174,19 +225,37 @@ export class GetMyBidBoard {
         auctionAttemptIds: listing.auctions.filter((auction) => auction.baseAmount !== null).map((auction) => auction.auctionAttemptId),
       }),
     ]);
-    const learned = input.includeLearnedPick ? valued?.decision ?? null : null;
+    // 옛 학습 칸 하나는 업체로 이어진 첫 사업장의 결정이다. 사업장 값 칸은 사업장마다 자기 업체의 결정을 쓴다(#827).
+    const learned = input.includeLearnedPick ? firstDecision(valued) : null;
     const ledgerEntries: BidDisplayEntry[] = [];
-    const rows = listing.auctions.map((auction) => {
-      const row = rowOf(auction, decision, habit, learned);
-      if (!input.includeBusinessValues || valued === null) return gated(row, access);
-      // 값 칸은 막히기 전의 규칙 칸으로 고른다. 배정이 막힌 줄은 값 칸이 스스로 이용권 없음으로 닫는다.
-      const rowAccess = auction.baseAmount === null ? null : accessOf(access, auction.auctionAttemptId);
+    const ungated = listing.auctions.map((auction) => rowOf(auction, decision, habit, learned));
+    // 값 칸은 막히기 전의 규칙 칸으로 고른다. 배정이 막힌 줄은 값 칸이 스스로 이용권 없음으로 닫는다.
+    const rowAccessOf = (auction: OpenAuctionRecord) => auction.baseAmount === null ? null : accessOf(access, auction.auctionAttemptId);
+    const cellRows = input.includeBusinessCells && valued !== null && areas.businessAreas !== null
+      ? await businessCellRows({
+        rows: ungated.map((row) => ({ auction: row.auction, access: rowAccessOf(row.auction), rule: row.rule })),
+        valued,
+        businesses: areas.businessAreas,
+        selectedBusinessIds: areas.selectedBusinessIds,
+        itemHistory: this.itemHistory,
+        asOf,
+      })
+      : null;
+    if (cellRows !== null) ledgerEntries.push(...cellRows.ledgerEntries);
+    const modelsOf = (auction: OpenAuctionRecord): { valueModels?: readonly BusinessValueModelsRecord[] } =>
+      !wantsModels || valued === null ? {} : { valueModels: businessValueModelsFor(valued, auction, rowAccessOf(auction)) };
+    const rows = ungated.map((row, index) => {
+      const { auction } = row;
+      const businessCells = cellRows?.cells[index] ?? null;
+      if (!input.includeBusinessValues || valued === null) return { ...gated(row, access), businessCells, ...modelsOf(auction) };
       const values = valued.businesses.map((business) => ({
         registeredBusinessId: business.registeredBusinessId,
-        value: businessValueFor({ auction, business, access: rowAccess, learned: valued.decision, rule: row.rule }),
+        value: businessValueFor({
+          auction, business, access: rowAccessOf(auction), learned: decisionForBusiness(valued, business), rule: row.rule,
+        }),
       }));
-      ledgerEntries.push(...businessValueLedgerEntries(auction, valued.decision, row.rule, values.map((entry) => entry.value)));
-      return { ...gated(row, access), businessValues: values };
+      ledgerEntries.push(...businessValueLedgerEntries(auction, row.rule, values.map((entry) => entry.value)));
+      return { ...gated(row, access), businessValues: values, businessCells, ...modelsOf(auction) };
     });
     const record: MyBidBoardRecord = {
       state: "confirmed",
@@ -200,10 +269,12 @@ export class GetMyBidBoard {
       amountAccessRequested: input.includeAmountAccess,
       rows,
       truncated: listing.truncated,
+      page: pageOf(input, listing, asOf),
     };
     // 화면에 내보낸 금액을 장부에 남긴다(ADR 0068). 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다. 사업장 값 칸을 그리는
     // 화면은 그 칸만 보이므로 장부도 그 칸이 고른 방법만 남긴다 — 보이지 않은 맞춤·규칙 줄을 남기면 복기가 보이지 않은 값을 대조한다.
-    const entries = input.includeBusinessValues && valued !== null ? ledgerEntries : boardDisplayEntries(record);
+    const showsCells = (input.includeBusinessValues || input.includeBusinessCells) && valued !== null;
+    const entries = showsCells ? ledgerEntries : boardDisplayEntries(record);
     await this.ledger.record({ workspaceId, servedAt: asOf, entries });
     return record;
   }
@@ -224,12 +295,27 @@ export class GetMyBidBoard {
     const areas = firm.market.areas.map((entry) => entry.area.codeValueId);
     const [listing, decision] = await Promise.all([
       // 넣은 지역이 없으면 목록을 읽지 않는다. 빈 지역 목록은 목록 reader에서 "지역 미관측 공고만"이 되어 그 업체와 무관한 공고가 남는다.
-      areas.length === 0 ? Promise.resolve(emptyListing(asOf)) : listOpenBoard(this.reader, asOf, areas, input),
+      areas.length === 0 ? Promise.resolve(emptyListing(asOf)) : listOpenBoard(this.reader, asOf, areas, boardFilter(input)),
       // 지역을 고른 창과 같은 달로 고른다. 따로 시계를 읽으면 달이 바뀌는 순간 값과 공고가 다른 창을 본다.
       this.decideMarketPick.decide({ supplierPartyId, month }),
     ]);
-    // 학습 맞춤도 스위치 대신 고른 업체 하나로 같은 값 읽기를 쓴다. 장부를 쓰지 않는 것은 위와 같은 이유다.
-    const learned = await this.learned(input, { kind: "firm", supplierPartyId }, asOf, listing.auctions);
+    // 학습 맞춤도 스위치 대신 고른 업체 하나로 같은 값 읽기를 쓴다. 장부를 쓰지 않는 것은 위와 같은 이유다. 업체 칸은 옛 학습 칸과 같은
+    // 결정을 쓴다 — 따로 읽으면 두 칸이 다른 스냅샷의 값 표를 본다.
+    const valued = input.includeLearnedPick || input.includeFirmCell
+      ? await this.decideLearnedPick.decide({ scope: { kind: "firm", supplierPartyId }, month, auctionAttemptIds: learnedTargets(listing.auctions) })
+      : null;
+    const learned = input.includeLearnedPick ? valued : null;
+    const rows = listing.auctions.map((auction) => rowOf(auction, decision, null, learned));
+    const firmCells = input.includeFirmCell && valued !== null
+      ? await firmCellRows({
+        rows,
+        supplierPartyId,
+        learned: valued,
+        areas: firm.market.areas.map((entry) => entry.area),
+        itemHistory: this.itemHistory,
+        asOf,
+      })
+      : null;
     return {
       state: "confirmed",
       asOf,
@@ -240,8 +326,9 @@ export class GetMyBidBoard {
       businessAreas: null,
       learned,
       amountAccessRequested: false,
-      rows: listing.auctions.map((auction) => rowOf(auction, decision, null, learned)),
+      rows: rows.map((row, index) => ({ ...row, firmCell: firmCells?.[index] ?? null })),
       truncated: listing.truncated,
+      page: pageOf(input, listing, asOf),
     };
   }
 
@@ -253,24 +340,37 @@ export class GetMyBidBoard {
     const workspaceId = input.principal.workspace.workspaceId;
     if (input.areaBasis === "business") {
       const businessAreas = await this.businessAreas.read(workspaceId, businessAreaWindowOf(asOf));
-      const codeValueIds = [...new Set(businessAreas.flatMap((business) => business.areas.map((area) => area.codeValueId)))];
-      return { kind: "areas", codeValueIds, businessAreas };
+      // 소유 확인은 지역을 읽은 같은 등록 목록으로 한다. 남의 사업장이면 목록을 읽기 전에 403으로 끊는다.
+      const scope = resolveBidBoardScope(businessAreas, input.conditions);
+      return { kind: "areas", codeValueIds: scope.codeValueIds, businessAreas, selectedBusinessIds: input.conditions.businessIds };
     }
     const preference = await this.regions.readPreference(workspaceId);
     if (preference.confirmedAt === null) return { kind: "unconfirmed" };
-    return { kind: "areas", codeValueIds: preference.areas.map((area) => area.codeValueId), businessAreas: null };
+    return { kind: "areas", codeValueIds: preference.areas.map((area) => area.codeValueId), businessAreas: null, selectedBusinessIds: null };
   }
+}
 
-  /** 목록과 같은 기준 시각의 달로 물러설 맞춤을 고른다. */
-  private async learned(
-    input: GetMyBidBoardInput,
-    scope: LearnedPickScope,
-    asOf: Temporal.Instant,
-    auctions: readonly OpenAuctionRecord[],
-  ): Promise<LearnedPickDecision | null> {
-    if (!input.includeLearnedPick) return null;
-    return await this.decideLearnedPick.decide({ scope, month: kstMonthOf(asOf), auctionAttemptIds: learnedTargets(auctions) });
-  }
+function boardFilter(input: GetMyBidBoardInput) {
+  const { conditions } = input;
+  return {
+    itemAtoms: conditions.itemAtoms,
+    includeUnknownItem: conditions.includeUnknownItem,
+    searchText: conditions.searchText,
+    due: conditions.due,
+    auctionAttemptIds: input.rereadIds,
+    page: input.page,
+  };
+}
+
+function pageOf(input: GetMyBidBoardInput, listing: BoardListing, asOf: Temporal.Instant) {
+  if (input.page === null) return null;
+  return { nextCursor: listing.nextCursor, openAuctionBuildId: listing.openAuctionBuildId, valueLedgerAt: asOf };
+}
+
+function firstDecision(valued: WorkspaceLearnedPick | null): LearnedPickDecision | null {
+  if (valued === null) return null;
+  const [first] = valued.firms.values();
+  return first ?? { kind: "off" };
 }
 
 /** 학습 맞춤은 값을 낼 수 있는 공고(하한율 90%, 기초금액 관측)만 묻는다. */
@@ -312,7 +412,10 @@ function rowOf(
 ): MyBidBoardRowRecord {
   const { baseAmount, floorRate } = auction;
   if (baseAmount === null) {
-    return { auction, rule: null, market: null, morningHabit: null, learnedPick: null, amountAccess: null, businessValues: null };
+    return {
+      auction, rule: null, market: null, morningHabit: null, learnedPick: null, amountAccess: null, businessValues: null, businessCells: null,
+      firmCell: null,
+    };
   }
   const participation = auction.bidCount === null ? null : { bidCount: auction.bidCount, observedAt: auction.observedAt };
   const rule = positionBids({ baseAmount, floorRate, participation, deadlineAt: auction.closesAt });
@@ -324,5 +427,5 @@ function rowOf(
     competitorCount: habitCompetitorCount({ floorRate, deadlineAt: auction.closesAt, participation }),
   });
   const learnedPick = learned === null ? null : learnedPickFor(learned, { auctionAttemptId: auction.auctionAttemptId, baseAmount, floorRate });
-  return { auction, rule, market, morningHabit, learnedPick, amountAccess: null, businessValues: null };
+  return { auction, rule, market, morningHabit, learnedPick, amountAccess: null, businessValues: null, businessCells: null, firmCell: null };
 }

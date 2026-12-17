@@ -322,3 +322,67 @@ def test_source_response가_유효하지_않은_boundary를_거부한다(
 ) -> None:
     with pytest.raises((TypeError, ValueError)):
         SourceResponse(status_code, body, fetched_at)
+
+
+def test_감시_모드의_404는_run을_실패시키지_않고_관측만_남긴다() -> None:
+    # ADR 0115 결정 3: 공고 하나가 없다는 사실은 그 공고의 격리이지 회차의 실패가 아니다.
+    store = MemoryRawObjectStore()
+    repository = RecordingRepository()
+
+    observation = capture(
+        capture_request(),
+        store,
+        repository,
+        StaticSourceClient(SourceResponse(404, b"not found", FETCHED_AT)),
+        record_missing_tolerated=True,
+    )
+
+    assert observation.observation_id == 1
+    assert repository.records[0][3] is None
+
+
+@pytest.mark.parametrize("status", [404, 400, 410, 500, 503, 302])
+def test_감시_모드가_아니면_404도_다른_4xx_5xx_302도_지금처럼_실패다(status: int) -> None:
+    repository = RecordingRepository()
+
+    with pytest.raises(SourceContractError):
+        capture(
+            capture_request(),
+            MemoryRawObjectStore(),
+            repository,
+            StaticSourceClient(SourceResponse(status, b"x", FETCHED_AT)),
+        )
+
+    assert repository.records[0][3] == SOURCE_CONTRACT
+
+
+@pytest.mark.parametrize("status", [400, 410, 500, 503, 302])
+def test_감시_모드에서도_404가_아닌_비정상_응답은_회차_실패다(status: int) -> None:
+    repository = RecordingRepository()
+
+    with pytest.raises(SourceContractError):
+        capture(
+            capture_request(),
+            MemoryRawObjectStore(),
+            repository,
+            StaticSourceClient(SourceResponse(status, b"x", FETCHED_AT)),
+            record_missing_tolerated=True,
+        )
+
+    assert repository.records[0][3] == SOURCE_CONTRACT
+
+
+@pytest.mark.parametrize("status", [403, 429])
+def test_감시_모드의_403_429는_보류로_가는_차단_실패다(status: int) -> None:
+    repository = RecordingRepository()
+
+    with pytest.raises(SourceThrottledError):
+        capture(
+            capture_request(),
+            MemoryRawObjectStore(),
+            repository,
+            StaticSourceClient(SourceResponse(status, b"x", FETCHED_AT)),
+            record_missing_tolerated=True,
+        )
+
+    assert repository.records[0][3] == SOURCE_THROTTLED

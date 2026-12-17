@@ -20,6 +20,10 @@ export const martNames = [
   "learned_pick_value",
   // 확인 대상 업체의 재생 성적이다. build마다 앞 활성 build의 다른 대상 줄을 옮기고 한 대상만 새로 계산한다(ADR 0090 결정 8).
   "value_model_score",
+  // 참가제한지역 축의 회차 줄과 그 기간 요약이다. 체계가 회차 요약(eaT 공고지역)과 달라 자기 build를 갖는다(ADR 0106 결정 2).
+  "eligibility_round",
+  // 업체 상세가 읽는 공고×업체 이력이다. 과거 기록 예약이 아니라 밤 예약(`eatbid-firm-marts`)이 하루 한 번 만든다(ADR 0099 결정 3).
+  "firm_round_entry",
 ] as const;
 
 export const martBuildStatuses = ["building", "verified", "active", "superseded", "failed"] as const;
@@ -77,7 +81,8 @@ export const martBuild = martSchema.table(
     check(
       "mart_build_name_allowed",
       sql`${table.martName} in ('org_round_summary', 'win_rate_distribution_monthly', 'open_auction_snapshot',
-        'learned_pick_model', 'learned_pick_value', 'value_model_score')`,
+        'learned_pick_model', 'learned_pick_value', 'value_model_score', 'eligibility_round',
+        'firm_round_entry')`,
     ),
     check(
       "mart_build_status_allowed",

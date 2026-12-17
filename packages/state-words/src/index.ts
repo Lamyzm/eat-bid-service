@@ -3,6 +3,7 @@ export {
   ART_FAMILY_BY_WEIGHT,
   ART_SOURCES,
   PAGE_STILL_FAMILY,
+  SCREEN_ART_KEYS,
   type ArtFamily,
   type ArtFamilyId,
   type ArtKey,
@@ -29,7 +30,7 @@ export type {
   StateTone,
   StateWeight,
 } from "./entry.js";
-export { businessNumberText, dayText, fullDayText, objectParticle, percentText, timeText } from "./format.js";
+export { businessNumberText, dayText, elapsedText, fullDayText, minutesBetween, objectParticle, percentText, timeText } from "./format.js";
 export {
   OPERATOR_REASONS,
   type CustomerView,

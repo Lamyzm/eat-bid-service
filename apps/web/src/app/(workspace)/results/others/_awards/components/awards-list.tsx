@@ -1,0 +1,130 @@
+/**
+ * @module 책임: 결과 `내 지역 다른 공고` 표 틀(열 머리)과 개찰일 묶음 목록을 그린다. 넓은 창의 줄기 나눔은 `live-list`가 맡는다 — 이 목록은
+ * 즉시 반영이 없어 새 줄 강조·붙들기를 쓰지 않는다.
+ */
+'use client';
+
+import Link from 'next/link';
+import type { CSSProperties } from 'react';
+
+import { LiveList, streamCountOf } from '@/capabilities/live-intake';
+import { cn } from '@/shared/lib/cn';
+import { buildAuctionRoute } from '@/routing/auction';
+import { buildSchoolRoute } from '@/routing/school';
+
+import { shortFirmName } from '@/app/(workspace)/results/_utils/present-results-businesses';
+
+import type { AwardGroupView, AwardRowView } from '../utils/present-awards';
+import './awards-list.css';
+
+const MAX_STREAMS = 6;
+const COLUMNS = [
+  { label: '개찰', right: false },
+  { label: '학교', right: false },
+  { label: '참가제한지역', right: false },
+  { label: '낙찰 업체', right: false },
+  { label: '낙찰 값', right: true }
+] as const;
+
+function ColumnHead({ copy }: { readonly copy: number }) {
+  const hidden = copy > 0;
+  return (
+    <div
+      role={hidden ? undefined : 'row'}
+      aria-hidden={hidden ? 'true' : undefined}
+      className='awards-cols awards-list-head h-row px-(--spacing-cell-first) text-table text-ink-3'
+    >
+      {COLUMNS.map((column) => (
+        <span key={column.label} role={hidden ? undefined : 'columnheader'} className={cn(column.right && 'text-right')}>
+          {column.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function AwardRow({ row }: { readonly row: AwardRowView }) {
+  return (
+    <div
+      role='row'
+      data-slot='award-row'
+      className='awards-cols h-full rounded-row border-b border-line px-(--spacing-cell-first) text-table font-medium text-ink-1 hover:bg-press'
+    >
+      <div role='cell' className='awards-cell-time font-normal text-ink-3 tabular-nums'>
+        <Link href={buildAuctionRoute({ auctionId: row.auctionId })} className='hover:text-ink-1'>
+          {row.time}
+          <span className='sr-only'> 개찰 {row.school} 공고 상세</span>
+        </Link>
+      </div>
+      <div role='cell' className='awards-cell-school flex min-w-0 items-baseline gap-2'>
+        <Link
+          href={buildSchoolRoute({ organizationId: row.organizationId })}
+          className='min-w-0 truncate font-semibold hover:underline'
+        >
+          {row.school}
+        </Link>
+        {row.bidNo === null ? null : (
+          <span className='awards-bid-no shrink-0 font-normal text-ink-3 tabular-nums'>{row.bidNo}</span>
+        )}
+      </div>
+      <div role='cell' className='awards-cell-area truncate font-normal text-ink-2'>
+        {row.areas}
+      </div>
+      {/* 참여 수는 낙찰 업체 곁에 둔다(내 공고 탭과 같은 꼴). 칸을 따로 두면 짧은 업체 이름 뒤로 한 줄 안이 크게 빈다. */}
+      <div role='cell' className='awards-cell-winner flex min-w-0 items-baseline gap-1.5'>
+        <span title={row.winner} className='truncate font-semibold'>
+          <span aria-hidden='true'>{shortFirmName(row.winner)}</span>
+          <span className='sr-only'>{row.winner}</span>
+        </span>
+        <span className='shrink-0 font-normal text-ink-3 tabular-nums'>· {row.participants}</span>
+      </div>
+      <div role='cell' className='awards-cell-rate text-right tabular-nums'>
+        {row.awarded}
+      </div>
+    </div>
+  );
+}
+
+const noop = () => undefined;
+
+export function AwardsList({ groups }: { readonly groups: readonly AwardGroupView[] }) {
+  const heads = new Map(groups.map((group) => [group.key, group.head]));
+  const slotCount = groups.reduce((sum, group) => sum + group.rows.length + 1, 0);
+  const streamVars: Record<string, string> = {};
+  for (let k = 2; k <= MAX_STREAMS; k += 1) streamVars[`--n${k}`] = String(streamCountOf(slotCount, k));
+  return (
+    <div role='table' aria-label='내 지역 다른 공고 낙찰' className='awards-streams mt-2' style={streamVars as CSSProperties}>
+      <div className='awards-list-heads'>
+        {Array.from({ length: MAX_STREAMS }, (_unused, copy) => (
+          <ColumnHead key={copy} copy={copy} />
+        ))}
+      </div>
+      <LiveList<AwardRowView>
+        semantics='rowgroup'
+        className='awards-list'
+        streams={MAX_STREAMS}
+        groups={groups}
+        rowKey={(row) => row.key}
+        renderRow={(row) => <AwardRow row={row} />}
+        renderHead={(group, { continued }) => {
+          const head = heads.get(group.key);
+          if (head === undefined) return null;
+          return (
+            <div
+              role={continued ? undefined : 'row'}
+              className='flex h-full items-end gap-2 px-(--spacing-cell-first) pb-1.5 text-label font-bold text-ink-1'
+            >
+              <span role={continued ? undefined : 'rowheader'} className='flex items-baseline gap-2'>
+                {head.title}
+                <span className='text-table font-medium text-ink-3'>{head.count}</span>
+              </span>
+            </div>
+          );
+        }}
+        flash={null}
+        focus={null}
+        onReadingChange={noop}
+      />
+    </div>
+  );
+}

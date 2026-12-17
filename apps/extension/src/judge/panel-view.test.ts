@@ -83,7 +83,7 @@ describe('서버가 옛 확장을 막을 때(#488)', () => {
 });
 
 describe('패널 한 장', () => {
-  test('값이 오면 기초금액 대비 %와 원 금액을 보이고 공고 머리는 두지 않는다', () => {
+  test('값이 오면 기초금액 대비 %와 원 금액을 보이고 그 아래 공고 확인표를 둔다', () => {
     const view = panelView({ reading: READING, session: SIGNED_IN, match: MATCHED, value: answered(VALUE) });
     expect(view).toEqual({
       firmName: '청솔푸드',
@@ -102,7 +102,34 @@ describe('패널 한 장', () => {
         result: null,
         passEnding: null,
       },
+      // 기초금액은 eaT 화면에서 읽은 값이라 이 읽기(금액 쪽 없음)에서는 모른다. 마감은 한국 시각이다.
+      notice: {
+        auctionId: '2797346',
+        school: '김해수남고등학교',
+        title: null,
+        baseAmount: null,
+        closes: '12-09 10:00',
+        bidNo: 'E261204-702470-0',
+        floorRate: '90%',
+      },
     });
+  });
+
+  test('확인표는 eaT 공고 상세에서만, 불러오는 중이 아닐 때만 두고 Server가 모르는 칸은 비운다', () => {
+    const withAmount = { ...READING, amount: { baseAmount: '3960000', field: null } } as const;
+    expect(panelView({ reading: withAmount, session: undefined }).notice).toBeNull();
+    expect(panelView({ reading: LIST, session: SIGNED_IN }).notice).toBeNull();
+    // 로그인 전에는 eaT에서 읽은 공고번호·기초금액만 안다.
+    expect(panelView({ reading: withAmount, session: { kind: 'signed-out' } }).notice).toEqual({
+      auctionId: null, school: null, title: null, baseAmount: '3,960,000원', closes: null, bidNo: 'E261204-702470-0', floorRate: null,
+    });
+    const titled = { ...VALUE, auction: { ...AUCTION, title: '2027년 1월 육류 구매', closesAt: '2027-01-04T02:30:00Z' } } as BusinessBidValueV1Response;
+    expect(panelView({ reading: withAmount, session: SIGNED_IN, match: MATCHED, value: answered(titled) }).notice).toMatchObject({
+      title: '2027년 1월 육류 구매', baseAmount: '3,960,000원', closes: '2027-01-04 11:30',
+    });
+    // 열린 공고에 없는 번호면 다른 공고의 사실을 끼우지 않고 eaT에서 읽은 것만 둔다.
+    expect(panelView({ reading: withAmount, session: SIGNED_IN, match: MATCHED, value: answered({ state: 'auction-not-found' }) }).notice)
+      .toMatchObject({ auctionId: null, school: null, floorRate: null, bidNo: 'E261204-702470-0' });
   });
 
   test('상태마다 시안의 몸을 고른다', () => {

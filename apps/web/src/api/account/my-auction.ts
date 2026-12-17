@@ -1,0 +1,53 @@
+/**
+ * @module 책임: 공고 하나에 계정의 사업장마다 값 칸(`getMyAuctionBidValues`)과 결과(`getMyAuctionOutcome`)를 계약 경로로 읽고, 없는 공고를
+ * 예외가 아닌 결과 값으로 돌려준다.
+ */
+import {
+  myAuctionV1Operations,
+  type MyAuctionBidValuesV1Response,
+  type MyAuctionOutcomeV1Response
+} from '@eatbid/contracts/api/v1/me';
+
+import type { ContractRequest } from '../_transport/request-contract';
+
+export interface MyAuctionInput {
+  readonly auctionId: string;
+  readonly signal?: AbortSignal;
+}
+
+/** 값 칸은 열린 공고가 아니면 서버가 `not-open`으로 답하므로 예상된 실패가 없다. 그 밖의 실패는 던진다. */
+export async function getMyAuctionBidValuesWith(
+  request: ContractRequest,
+  input: MyAuctionInput
+): Promise<MyAuctionBidValuesV1Response> {
+  return await request({
+    operation: myAuctionV1Operations.getMyAuctionBidValues,
+    path: { auctionId: input.auctionId },
+    signal: input.signal
+  });
+}
+
+/**
+ * 결과는 없는 공고만 404다. 공고 상세는 공고 조회가 먼저 없는 공고를 가르므로 여기의 404는 공고가 그 사이 사라진 드문 경우라 값으로
+ * 돌려주고, 화면이 결과 칸만 비운다.
+ */
+export type MyAuctionOutcomeRead =
+  | { readonly kind: 'outcome'; readonly response: MyAuctionOutcomeV1Response }
+  | { readonly kind: 'not-found' };
+
+export async function getMyAuctionOutcomeWith(
+  request: ContractRequest,
+  input: MyAuctionInput
+): Promise<MyAuctionOutcomeRead> {
+  try {
+    const response = await request({
+      operation: myAuctionV1Operations.getMyAuctionOutcome,
+      path: { auctionId: input.auctionId },
+      signal: input.signal
+    });
+    return { kind: 'outcome', response };
+  } catch (error) {
+    if (request.isProblem(error) && error.status === 404) return { kind: 'not-found' };
+    throw error;
+  }
+}

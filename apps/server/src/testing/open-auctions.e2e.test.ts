@@ -202,6 +202,7 @@ describe("열린 공고 목록 HTTP 경로", () => {
         baseAmountMax: "3000000.00",
         cursor: "5796468",
         limit: 100,
+        organization: "3101",
       }));
       expect(response.status).toBe(200);
       expect(observed).toEqual([{
@@ -222,6 +223,8 @@ describe("열린 공고 목록 HTTP 경로", () => {
         baseAmountMax: "3000000.00",
         cursor: 5_796_468n,
         limit: 100,
+        // 학교 상세의 기관 필터다(#933). 건 요청에만 입력에 실린다.
+        organizationId: 3_101n,
       }] as never);
       // 목록이 비어도 요청 필터는 되돌아와야 표본 0이 어느 코호트의 0인지 응답만으로 닫힌다.
       expect(response.body.meta).toEqual({
@@ -242,6 +245,7 @@ describe("열린 공고 목록 HTTP 경로", () => {
         announcedOn: null,
         baseAmountMin: "2000000.00",
         baseAmountMax: "3000000.00",
+        organization: "3101",
         openAuctionSnapshotBuild: { buildId: null, sourceReleaseId: null, calcVersion: null, computedAt: null, coverage: null, regionScheme: null },
         orgRoundSummaryBuild: { buildId: null, sourceReleaseId: null, calcVersion: null, computedAt: null, coverage: null, regionScheme: null },
       });

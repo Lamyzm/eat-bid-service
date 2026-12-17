@@ -143,8 +143,8 @@ select {_observable_select("l")}
  order by l.auction_attempt_id
 """
 
-# 값 계산 대상은 Drizzle이 소유하는 view 하나가 정한다(ADR 0089 결정 6) — 이용권이 살아 있는 계정의 학습 업체다. 같은 업체가 두 계정의
-# 학습 업체여도 값은 업체 단위라 한 번만 계산한다. 규칙을 여기서 다시 적지 않는다(`packages/db/src/schema/app/learned-pick-value-targets.ts`).
+# 값 계산 대상은 Drizzle이 소유하는 view 하나가 정한다 — 이용권이 살아 있는 계정에 등록된 업체 전부다(#827). 같은 업체가 두 계정에
+# 등록돼 있어도 값은 업체 단위라 한 번만 계산한다. 규칙을 여기서 다시 적지 않는다(`packages/db/src/schema/app/learned-pick-value-targets.ts`).
 _TARGET_FIRMS_SQL = """
 select distinct supplier_party_id
   from app.learned_pick_value_target

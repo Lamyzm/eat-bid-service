@@ -42,10 +42,6 @@ function countingReader(): AuctionLedgerReader & { readonly calls: Call[]; build
       this.userStateReads += 1;
       return [];
     },
-    async listDesignationPeriods() {
-      this.userStateReads += 1;
-      return [];
-    },
   };
 }
 
@@ -206,15 +202,13 @@ describe("업체 장부의 닫힌 달 재사용", () => {
     ]);
   });
 
-  test("이용권 기간과 학습 지정 이력은 사용자 상태라 매번 읽는다(#628)", async () => {
+  test("이용권 기간은 사용자 상태라 매번 읽는다(#628)", async () => {
     const source = countingReader();
     const reader = new CachedAuctionLedgerReader(source, movingClock(NOW));
 
     await reader.listPassPeriods(snapshot, 1n);
     await reader.listPassPeriods(snapshot, 1n);
-    await reader.listDesignationPeriods(snapshot, 1n);
-    await reader.listDesignationPeriods(snapshot, 1n);
 
-    expect(source.userStateReads).toBe(4);
+    expect(source.userStateReads).toBe(2);
   });
 });

@@ -213,7 +213,9 @@ describe('계정 세션 hook', () => {
     await answer(firstAccount);
     const businessesKey = accountQueries.businesses(firstScope).queryKey;
     // 전환 직전에 떠난 이전 계정의 개인 요청이다. 응답은 전환 뒤에 도착한다.
-    const inFlight = client.fetchQuery(accountQueries.businesses(firstScope)).catch(() => undefined);
+    const inFlight = client
+      .fetchQuery(accountQueries.businesses(firstScope))
+      .catch(() => undefined);
 
     providerSubject = 'provider-second';
     await settle(() => screen.rerender(tree()));

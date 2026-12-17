@@ -29,6 +29,9 @@ class BidListRow(BaseModel):
     buyer_organization_code: SourceCode | None = None
     buyer_organization_name: str | None = None
     award_method_name: str | None = None
+    # 입찰 시작(`BID_STRT_DT`)이다. 재호출 신호가 아니라 "처음 본 공고가 직전 회차의 창 안에 있었나"를 가리는 재료다
+    # (ADR 0115 결정 2). 목록 원문이 비우면 None이다.
+    bid_opened_at: InstantText | None = None
 
 
 class BidListPage(BaseModel):

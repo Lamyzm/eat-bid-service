@@ -94,6 +94,7 @@ describe("mart.org_round_summary 스키마", () => {
       "org_round_summary_analysis_cohort_idx",
       // 하한선 자리·하한 투찰이 시군구·하한율·개찰 기간으로 거르는 색인이다. 없으면 요약 표 전부를 순차 스캔한다(#578).
       "org_round_summary_build_sigungu_floor_opened_idx",
+      "org_round_summary_build_result_visible_idx",
       "org_round_summary_build_org_announced_idx",
     ]);
 

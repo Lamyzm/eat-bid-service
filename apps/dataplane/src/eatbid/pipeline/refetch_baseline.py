@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Protocol
 
-from eatbid.ingest.repository import CollectionRunMode
+from eatbid.ingest.repository import DiscoveryRunMode
 from eatbid.pipeline.refetch_policy import ListSignal, RefetchBaseline
 from eatbid.source.eat.bid_list import parse_bid_list_page
 from eatbid.storage.object_store import RawObjectStore
@@ -15,7 +15,7 @@ LIST_ENDPOINT = "bid-list"
 _SCHEDULED_BASELINE_MODES: tuple[str, ...] = ("poll-open", "daily-reconcile")
 
 
-def baseline_run_modes(mode: CollectionRunMode) -> tuple[str, ...]:
+def baseline_run_modes(mode: DiscoveryRunMode) -> tuple[str, ...]:
     """이 모드가 비교 기준으로 삼을 봉인 release의 모드다(ADR 0064).
 
     결과 줄 release는 목록을 다 담지만 상세는 상태가 바뀐 공고만 불렀다. 그 신호가 정시 수집의 기준이 되면 투찰 수만

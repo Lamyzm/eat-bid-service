@@ -125,7 +125,8 @@ export const operatorCustomerStateCountsSchema = z.strictObject({
  * - `conflict`: 사업자번호가 eaT 업체 둘 이상을 가리킨다.
  * - `unobserved`: 이 번호가 개찰 명단에 한 번도 안 나왔다.
  * - `no-pass` · `expired`: 계정 이용권이 없거나 끝났다.
- * - `learned` · `formula`: 값이 나간다. 계정의 값 받는 업체(`learned`)면 학습 값, 아니면 집 안 조율 값 또는 계산식 값이다.
+ * - `learned` · `formula`: 값이 나간다. 업체로 이어진 사업장은 모두 자기 업체의 학습 값을 받는다(`learned`, #827). `formula`는 계산식 값만
+ *   받는 줄이며, 계정마다 값 받는 업체를 하나 고르던 때의 갈래라 지금 판정은 내지 않는다(배포 중 옛 web 호환으로 남긴다).
  */
 export const operatorBusinessStatusSchema = z.enum([
   "same-number",
@@ -147,9 +148,8 @@ export const operatorCustomerBusinessSchema = z.strictObject({
   // 업체가 하나로 대조됐을 때만 있다. `이 업체 값 보기`(`/work?firm=`)의 재료다.
   supplierPartyId: positiveBigintTextSchema.nullable(),
   /**
-   * 이 사업장이 계정의 값 받는 업체인가(ADR 0090 결정 10). 값 판정과 같은 규칙이다: 운영자 지정이 이 계정의 대조된 사업장 업체면 그
-   * 업체, 아니면 업체로 이어진 첫 등록 사업장. 이용권 여부와는 따로 계산한다 — 이용권이 없어도 "주면 어느 업체가 받는지"를 보인다.
-   * 옛 업체별 스위치는 보지 않는다.
+   * 이 사업장이 자기 업체의 학습 값을 받는가다. 계정이 등록한 사업장은 모두 받으므로(#827) 업체 하나로 대조되면 참이다 — 값 판정과 같은
+   * 규칙이다. 이용권 여부와는 따로 계산한다 — 이용권이 없어도 "주면 받는지"를 보인다. 옛 업체별 스위치와 값 받는 업체 지정은 보지 않는다.
    */
   learned: z.boolean(),
   // 같은 번호가 살아 있게 등록된 다른 고객 번호다. 오름차순이다.

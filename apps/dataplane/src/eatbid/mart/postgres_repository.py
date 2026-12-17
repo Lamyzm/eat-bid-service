@@ -24,6 +24,16 @@ MART_TABLES: Mapping[MartName, str] = {
     "org_round_summary": "mart.org_round_summary",
     "win_rate_distribution_monthly": "mart.win_rate_distribution_monthly",
     "open_auction_snapshot": "mart.open_auction_snapshot",
+    "eligibility_round": "mart.eligibility_round",
+    "firm_round_entry": "mart.firm_round_entry",
+}
+
+# 한 mart build가 주 표 말고 함께 채우는 표다. 주 표만 지우고 재개하면 같은 build의 요약 줄이 남아 다시 넣을 때 PK에서
+# 끊긴다. 행 수 검증은 주 표만 센다 — 요약 줄 수는 지역 × 기간이라 회차 수와 다르다.
+_MART_COMPANION_DELETES: Mapping[MartName, tuple[str, ...]] = {
+    "eligibility_round": (
+        "delete from mart.eligibility_area_period_summary where build_id = %s",
+    ),
 }
 
 # 어느 mart든 build마다 함께 적는 부속 표(보유율·제외)다. 재개·회수가 build의 행을 지울 때 함께 지운다 — 하나라도
@@ -46,6 +56,11 @@ RETENTION: Mapping[MartName, timedelta] = {
     "org_round_summary": timedelta(hours=3),
     "win_rate_distribution_monthly": timedelta(hours=3),
     "open_auction_snapshot": timedelta(days=7),
+    # 회차 요약과 같은 과거 기록 mart다. 물린 build를 읽는 화면이 없다.
+    "eligibility_round": timedelta(hours=3),
+    # 업체 상세의 커서는 활성 build에 묶여 바뀌면 409라 물린 build를 읽는 요청이 없다. 사본 하나가 수 GB라 기본 1일로 두면
+    # 짓는 사본·활성 사본·어제 사본 셋이 함께 디스크를 든다(ADR 0099 Consequences).
+    "firm_round_entry": timedelta(hours=3),
 }
 
 # 맨 `FOR UPDATE`가 맞다. core·ingest가 `FOR NO KEY UPDATE`로 내린 이유(EAT-286)는 mart 행을 넣을 때
@@ -172,6 +187,8 @@ class PsycopgMartBuildRepository:
             raise MartBuildContractError(
                 f"superseded mart build cannot be rebuilt [mart={plan.mart_name}]"
             )
+        for statement in _MART_COMPANION_DELETES.get(plan.mart_name, ()):
+            cursor.execute(statement, (build_id,))
         cursor.execute(
             f"delete from {MART_TABLES[plan.mart_name]} where build_id = %s",
             (build_id,),

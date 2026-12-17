@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-05
+- Superseded-in-part-by: [0118](0118-every-registered-business-gets-its-own-value.md) — 결정 6의 "같은 워크스페이스의 다른 사업장은 학습
+  맞춤 업체를 뺀 나머지로 계산식 값"을 대체한다(2026-12-11). 등록 사업장은 모두 자기 업체의 값을 받는다.
 - Supersedes: 없음. [ADR 0027](0027-predicted-win-probability-in-scope.md)(보정 공시)·[0062](0062-recommended-bid-in-scope.md)(근거와 입찰 시점
   관측값)·[0068](0068-bid-display-ledger.md)(화면 장부)·[0071](0071-market-seat-and-auction-amount-assignment.md)·[0072](0072-main-item-restriction-as-seat-item.md)
   (시장 자리와 공고당 한 곳)·[0074](0074-bid-value-shows-base-relative-percent.md)(기초금액 대비 %)를 그대로 따른다. mart 빌드 mutex는

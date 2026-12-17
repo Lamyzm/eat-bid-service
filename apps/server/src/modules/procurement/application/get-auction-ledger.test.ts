@@ -10,9 +10,6 @@ import {
 } from "../../account/application/account-repository";
 import type { RegisteredBusinessLookup, RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { kstMonth } from "../domain/kst-month";
-import type { LearnedFirmDesignationPeriod } from "../domain/learned-firm-history";
-import { learnedFirmOf } from "../domain/number-holding";
-import type { AccountLearnedFirmReader } from "./account-learned-firm";
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
 import { AuctionLedgerWindowInvalid, GetAuctionLedger, type AuctionLedgerScope } from "./get-auction-ledger";
 import type { LearnedPickLookup, LearnedPickReader } from "./learned-pick-reader";
@@ -70,10 +67,6 @@ function harness(options: {
   readonly lookup?: RegisteredBusinessLookup;
   readonly facts?: readonly AuctionLedgerFactRecord[];
   readonly passPeriods?: readonly AccountPassPeriod[];
-  /** 운영자가 정한 값 받는 업체다. 없으면 업체로 이어진 첫 사업장이 값 받는 업체다(오늘 값 판정과 같은 규칙). */
-  readonly designatedSupplierPartyId?: bigint;
-  /** 학습 지정 이력이다. 주지 않으면 `designatedSupplierPartyId`를 오래전부터 열린 지정 하나로 본다. */
-  readonly designations?: readonly LearnedFirmDesignationPeriod[];
   readonly organizationExists?: boolean;
   /** 학습 값이 있는 업체다. 주지 않으면 모든 공고가 값 없음이다. */
   readonly valuedParties?: readonly bigint[];
@@ -100,10 +93,6 @@ function harness(options: {
     },
     organizationExists: async () => options.organizationExists ?? true,
     listPassPeriods: async () => options.passPeriods ?? [],
-    listDesignationPeriods: async () => options.designations
-      ?? (options.designatedSupplierPartyId === undefined
-        ? []
-        : [{ supplierPartyId: options.designatedSupplierPartyId, startsAt: Temporal.Instant.from("2025-01-01T00:00:00Z"), endsAt: null }]),
   };
   const learned: LearnedPickReader = {
     read: async (input) => {
@@ -117,19 +106,8 @@ function harness(options: {
       };
     },
   };
-  const accounts: Pick<AccountLearnedFirmReader, "readForValues"> = {
-    readForValues: async () => {
-      const held = (options.businesses ?? [linked(3n, 7701n)]).map((business) => ({
-        registeredBusinessId: business.registeredBusinessId,
-        businessNumber: business.businessNumber,
-        supplierPartyId: business.supplier.kind === "linked" ? business.supplier.supplierPartyId : null,
-        holds: true,
-      }));
-      return { businesses: held, designation: null, learnedFirm: learnedFirmOf(held, options.designatedSupplierPartyId ?? null) };
-    },
-  };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
-  const useCase = new GetAuctionLedger(snapshot, businesses, reader, learned, accounts, fixedClock(NOW));
+  const useCase = new GetAuctionLedger(snapshot, businesses, reader, learned, fixedClock(NOW));
   const run = (scope: AuctionLedgerScope) => Effect.runPromise(Effect.match(useCase.execute({ workspaceId: WORKSPACE, scope }), {
     onFailure: (left) => ({ _tag: "Left" as const, left }),
     onSuccess: (right) => ({ _tag: "Right" as const, right }),
@@ -203,8 +181,8 @@ describe("공고 장부 use case", () => {
     expect(calls.bySupplier).toEqual([]);
   });
 
-  test("기관별 장부는 지난 12달을 이어진 사업장마다 한 줄씩 싣고, 학습 값은 이용권 안 값 받는 업체의 하한율 90 공고만 묻는다", async () => {
-    // 스위치 없이 이용권만 있는 계정이다. 대표 사업장(7701)이 값 받는 업체이고, 집 안의 다른 사업장(7702)은 조율 값이라 밖이다.
+  test("기관별 장부는 지난 12달을 이어진 사업장마다 한 줄씩 싣고, 학습 값은 이용권 안 등록 사업장 모두의 하한율 90 공고를 묻는다", async () => {
+    // 계정이 등록한 사업장은 모두 자기 업체의 값을 받으므로(#827) 이용권 안이면 7701·7702 모두 안이다.
     const pass: AccountPassPeriod = {
       startsAt: Temporal.Instant.from("2026-11-20T00:00:00Z"),
       endsAt: Temporal.Instant.from("2026-12-20T15:00:00Z"),
@@ -220,51 +198,34 @@ describe("공고 장부 use case", () => {
     });
     const result = await run({ kind: "organization", organizationId: 41n, months: 12, withWinner: false });
     expect(calls.byOrganization).toEqual([{ organizationId: 41n, supplierPartyIds: [7701n, 7702n] }]);
-    expect(calls.learned).toEqual([{ supplierPartyId: 7701n, auctionAttemptIds: [1n] }]);
+    expect(calls.learned).toEqual([
+      { supplierPartyId: 7701n, auctionAttemptIds: [1n] },
+      { supplierPartyId: 7702n, auctionAttemptIds: [1n] },
+    ]);
     if (result._tag !== "Right") throw new Error("기관별 장부가 실패했다");
     expect(result.right.window).toEqual({ fromMonth: kstMonth("2026-01"), throughMonth: kstMonth("2026-12") });
     expect(result.right.learnedValueBuild?.buildId).toBe(712n);
     expect(result.right.rows.map((row) => [row.auctionAttemptId, row.registeredBusinessId, row.eatbid])).toEqual([
       [1n, 3n, { state: "none", reason: "not-computed" }],
       [2n, 3n, { state: "none", reason: "not-computed" }],
-      [1n, 5n, { state: "none", reason: "outside-pass" }],
+      [1n, 5n, { state: "none", reason: "not-computed" }],
     ]);
   });
 
-  test("운영자가 값 받는 업체를 정하면 그 업체가 안이고 대표 사업장은 밖이다", async () => {
+  test("값 받는 업체를 따로 고르지 않는다 — 이용권 기간이면 등록 사업장 모두가 안이다(#827)", async () => {
     const { calls, run } = harness({
       businesses: [linked(3n, 7701n), linked(5n, 7702n)],
       facts: [fact(1n, 7701n), fact(1n, 7702n)],
       passPeriods: [{ startsAt: Temporal.Instant.from("2026-11-01T00:00:00Z"), endsAt: Temporal.Instant.from("2026-12-31T15:00:00Z") }],
-      designatedSupplierPartyId: 7702n,
+      valuedParties: [7701n, 7702n],
     });
     const result = await run({ kind: "organization", organizationId: 41n, months: 12, withWinner: false });
     if (result._tag !== "Right") throw new Error("기관별 장부가 실패했다");
-    expect(calls.learned).toEqual([{ supplierPartyId: 7702n, auctionAttemptIds: [1n] }]);
-    expect(result.right.rows.map((row) => [row.registeredBusinessId, row.eatbid])).toEqual([
-      [3n, { state: "none", reason: "outside-pass" }],
-      [5n, { state: "none", reason: "not-computed" }],
-    ]);
+    expect(calls.learned.map((call) => call.supplierPartyId)).toEqual([7701n, 7702n]);
+    expect(result.right.rows.map((row) => [row.registeredBusinessId, row.eatbid.state])).toEqual([[3n, "value"], [5n, "value"]]);
   });
 
-  test("값 받는 업체를 바꿔도 지난 달 장부는 그 달에 값을 받던 업체 기준이다(#628)", async () => {
-    // 11월 공고 뒤, 12월 1일 KST에 운영자가 값 받는 업체를 첫 사업장(7701)에서 7702로 바꿨다. 지금 지정은 7702다.
-    const { calls, run } = harness({
-      businesses: [linked(3n, 7701n), linked(5n, 7702n)],
-      facts: [fact(1n, 7701n), fact(1n, 7702n)],
-      passPeriods: [{ startsAt: Temporal.Instant.from("2026-11-01T00:00:00Z"), endsAt: Temporal.Instant.from("2026-12-31T15:00:00Z") }],
-      designations: [{ supplierPartyId: 7702n, startsAt: Temporal.Instant.from("2026-11-30T15:00:00Z"), endsAt: null }],
-    });
-    const result = await run({ kind: "organization", organizationId: 41n, months: 12, withWinner: false });
-    if (result._tag !== "Right") throw new Error("기관별 장부가 실패했다");
-    expect(calls.learned).toEqual([{ supplierPartyId: 7701n, auctionAttemptIds: [1n] }]);
-    expect(result.right.rows.map((row) => [row.registeredBusinessId, row.eatbid])).toEqual([
-      [3n, { state: "none", reason: "not-computed" }],
-      [5n, { state: "none", reason: "outside-pass" }],
-    ]);
-  });
-
-  test("이용권이 없으면 값 받는 업체도 밖이고, 취소·해지로 비운 이용권은 달과 겹쳐도 이용권이 아니다", async () => {
+  test("이용권이 없으면 등록 사업장도 밖이고, 취소·해지로 비운 이용권은 달과 겹쳐도 이용권이 아니다", async () => {
     const empty = Temporal.Instant.from("2026-11-10T00:00:00Z");
     for (const passPeriods of [[], [{ startsAt: empty, endsAt: empty }]]) {
       const { calls, run } = harness({ facts: [fact(1n, 7701n)], passPeriods });
@@ -309,9 +270,7 @@ describe("이용권 전 값", () => {
     ]);
   });
 
-  test("이용권 전 값은 그때 이 계정의 값 받는 업체 줄에만 싣고, 다른 계정이 받아 계산된 형제 사업장 값은 싣지 않는다(#615)", async () => {
-    // 이 계정은 이용권이 없고 값 받는 업체는 첫 사업장(7701)이다. 형제 사업장 업체(7702)는 다른 계정이 값 받는 업체로 두어 학습 값이 있다.
-    // 이 계정이 이용권을 가졌더라도 7702는 집 안 조율 값을 받았을 것이라, 그 학습 값은 이 계정의 "이용권 전" 값이 아니다.
+  test("이용권 전 값은 계정의 등록 사업장 모두에 싣는다 — 형제 사업장이라고 빼지 않는다(#827)", async () => {
     const { calls, run } = harness({
       businesses: [linked(3n, 7701n), linked(5n, 7702n)],
       facts: [fact(1n, 7701n), fact(1n, 7702n)],
@@ -320,16 +279,9 @@ describe("이용권 전 값", () => {
     });
     const result = await run(businessScope({ registeredBusinessId: 5n, withBeforePass: true }));
     if (result._tag !== "Right") throw new Error("장부가 실패했다");
-    expect(calls.learned).toEqual([]);
-    expect(result.right.rows.map((row) => [row.registeredBusinessId, row.eatbid, row.beforePass])).toEqual([
-      [5n, { state: "none", reason: "outside-pass" }, null],
+    expect(calls.learned).toEqual([{ supplierPartyId: 7702n, auctionAttemptIds: [1n] }]);
+    expect(result.right.rows.map((row) => [row.registeredBusinessId, row.eatbid, row.beforePass?.trainingThroughMonth])).toEqual([
+      [5n, { state: "none", reason: "outside-pass" }, kstMonth("2026-08")],
     ]);
-    const own = await harness({
-      businesses: [linked(3n, 7701n), linked(5n, 7702n)],
-      facts: [fact(1n, 7701n), fact(1n, 7702n)],
-      valuedParties: [7701n, 7702n],
-    }).run(businessScope({ withBeforePass: true }));
-    if (own._tag !== "Right") throw new Error("장부가 실패했다");
-    expect(own.right.rows.map((row) => row.beforePass?.trainingThroughMonth)).toEqual([kstMonth("2026-08")]);
   });
 });

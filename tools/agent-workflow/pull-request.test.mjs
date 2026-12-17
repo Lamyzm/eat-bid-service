@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
+import { judgeMigrationProof } from "./migration-proof.mjs";
+import { judgeMigrationSafety } from "./migration-safety.mjs";
 import { bodyFileFromArgs, issueFromBranch, planPullRequest } from "./pull-request.mjs";
 
 test("issue branch는 push·생성·자동 병합 셋을 순서대로 계획한다", () => {
@@ -83,6 +88,8 @@ test("본문 파일에 디자인 리뷰 절을 채우면 열고, 이미 연 PR�
     "- `ext-korean-humanizer`: 해당 없음 — 글을 바꾸지 않음",
     "- 소리 내 읽기: 해당 없음 — 글을 바꾸지 않음",
     "- 스크린샷(PC 1366×768): shots/work-1366.png",
+    "- 스크린샷(넓은 폭): shots/work-2560.png",
+    "- 꼴: 흐름 — 기존 목록 화면, 넓으면 줄기",
     "- 시안: 없음 — 기존 화면의 간격만 고침",
     "",
     "### 문장 근거",
@@ -112,4 +119,25 @@ test("본문 파일 인자는 pnpm이 넘기는 -- 뒤에서도 읽고 경로가
   assert.equal(bodyFileFromArgs(["--", "--body-file", "pr.md"]), "pr.md");
   assert.equal(bodyFileFromArgs([]), null);
   assert.throws(() => bodyFileFromArgs(["--body-file"]), /경로/u);
+});
+
+test("운영 시험이 필요한 마이그레이션의 증거가 없으면 원격에 닿기 전에 멈추고 채울 꼴을 보인다(ADR 0119 결정 3)", async () => {
+  const safety = await judgeMigrationSafety({
+    migrations: [{ path: "packages/db/drizzle/20991231000200_drop_old/migration.sql", sql: `DROP TABLE "core"."old"` }],
+  });
+  const migrationProof = judgeMigrationProof({ safety, body: "", now: Date.parse("2026-12-11T16:00+09:00") });
+  const plan = planPullRequest({ branch: "feat/851-migration-proof", subject: "제목", migrationProof });
+
+  assert.equal(plan.ok, false);
+  assert.match(plan.message, /## 운영 마이그레이션 시험/u);
+  assert.match(plan.message, /20991231000200_drop_old/u);
+  assert.match(plan.message, /--body-file/u);
+});
+
+test("cli.mjs가 정적으로 닿는 모듈은 파서(libpg-query) 사슬을 정적으로 import하지 않는다 — 의존성 없이 도는 workflow:argo-smoke가 깨진다", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  for (const file of ["cli.mjs", "pull-request.mjs", "migration-proof.mjs", "design-review.mjs"]) {
+    const source = readFileSync(join(here, file), "utf8");
+    assert.doesNotMatch(source, /^import [^;]*from "(\.\/migration-(range|safety)\.mjs|libpg-query)";/mu, file);
+  }
 });

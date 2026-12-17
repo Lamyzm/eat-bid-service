@@ -9,6 +9,7 @@ from decimal import InvalidOperation
 from pydantic import ValidationError
 
 from eatbid.failures.errors import SourceContractError
+from eatbid.generated.ingestion_v1 import InstantText
 from eatbid.source.eat.models import BidListPage, BidListRow
 from eatbid.source.eat.payload import MAX_ELECTRONIC_BID_ID_DIGITS
 from eatbid.source.eat.schema_contract import reviewed_schema_contract
@@ -106,6 +107,18 @@ def parse_bid_list_page(payload: bytes, *, parser_version: str) -> BidListPage:
     )
 
 
+def _measured_bid_opened_at(row: Mapping[str, str]) -> InstantText | None:
+    """입찰 시작은 지연 측정 재료일 뿐이라 모양이 어긋나도 발견을 멈추지 않고 모름(None)으로 둔다.
+
+    필수 칸과 달리 이 값은 재호출·봉인 어느 판정에도 들지 않는다. 측정 칸 하나가 수집 전체를 세우면 손해가 더 크다
+    (ADR 0115 결정 2). 모름은 지연 view에서 `unknown` 시작점으로 보이므로 숨지 않는다.
+    """
+    try:
+        return optional_instant_text(row, "BID_STRT_DT", "%Y%m%d%H%M%S")
+    except ValueError:
+        return None
+
+
 def _bid_list_row(row: Mapping[str, str]) -> BidListRow:
     """목록 행의 검토된 column을 해석한다. 필수 column의 부재나 잘못된 값은 발견 전체의 계약 위반이다.
 
@@ -140,6 +153,7 @@ def _bid_list_row(row: Mapping[str, str]) -> BidListRow:
             planned_price_type_name=optional_text(row, "PLNPRCE_TYPE_NM"),
             buyer_organization_code=optional_source_code(row, "PURR_CD"),
             buyer_organization_name=optional_text(row, "PURR_NM"),
+            bid_opened_at=_measured_bid_opened_at(row),
             award_method_name=optional_text(row, "SUCBD_DECISION_MTHD_NM"),
         )
     except (InvalidOperation, ValidationError, ValueError) as error:

@@ -1,5 +1,5 @@
 /**
- * @module 책임: Web의 시간 값(쿼리 신선도·재시도 대기·요청 예산·RSC 캐시 무효화 유예)을 한 곳에서 소유한다. 다른 파일에
+ * @module 책임: Web의 시간 값(쿼리 신선도·재시도 대기·요청 예산·토스트 머무는 시간·뒤로 가기 기다림·RSC 캐시 무효화 유예)을 한 곳에서 소유한다. 다른 파일에
  * 시간 숫자를 적는 것은 `time-literal` 검사가 막는다(#570). 층 순서(DB < API < 바깥)는 서버 값이 바뀌는 #571 뒤에 시험으로 고정한다.
  */
 import type { ElapsedMilliseconds } from '@eatbid/domain';
@@ -21,7 +21,16 @@ export const queryFreshness = Object.freeze({
   /** 전역 기본값. 화면 전환 사이에 같은 값을 다시 묻지 않을 만큼이다. */
   standard: elapsedMinutes(1),
   /** 업체 이름과 최근 명단은 하루에 몇 번 바뀌는 관측이다. 같은 검색어를 되돌아 칠 때 다시 묻지 않는다. */
-  firmSearch: elapsedMinutes(5)
+  firmSearch: elapsedMinutes(5),
+  /** 머리 찾기의 지역·학교·공고번호다. 학교 목록은 하루 네 번 바뀌는 build라 같은 검색어를 되돌아 칠 때 다시 묻지 않는다(#938). */
+  headSearch: elapsedMinutes(5),
+  /**
+   * 업체 한 곳 운영 판과 함께 넣은 고객 판. 우리 고객의 이용권·사업장은 고객 화면 명령으로 바뀌고 그 명령은 업체 갈래를 무효화하지 않는다 —
+   * 업체 화면에 들어올 때마다 다시 읽는다(#712).
+   */
+  operatorFirm: elapsedSeconds(0),
+  /** 수집 표지는 읽을 때마다 새 판정이다. 옛 `asOf`가 남으면 `마지막 수집 N분 전`이 거짓이 되므로 화면에 들어올 때마다 다시 읽는다. */
+  intake: elapsedSeconds(0)
 });
 
 /**
@@ -30,6 +39,17 @@ export const queryFreshness = Object.freeze({
 export const collectionPoll = Object.freeze({
   running: elapsedSeconds(2.5),
   idle: elapsedSeconds(30)
+});
+
+/**
+ * 수집 즉시 반영(ADR 0121, web redesign 02 §2.2·§2.4). 표지는 성수기 수집 회차(수 분)보다 촘촘하게 읽어 줄이 늦게 와도 30초 안에 보인다.
+ * 강조는 1.2초 옅은 파랑이 0.8초에 걷히고 `animationend`로 거두지만, 숨은 탭은 움직임을 돌리지 않아 타이머가 한 번 더 거둔다.
+ * 들어온 줄 표지와 머리 건수는 수집 뒤 30분까지 둔다.
+ */
+export const intakePoll = Object.freeze({
+  interval: elapsedSeconds(30),
+  flashSweep: elapsedSeconds(2.1),
+  arrivalLife: elapsedMinutes(30)
 });
 
 /** 재시도 지수 대기의 첫 칸과 상한. Problem 응답은 Retry-After를 싣지 않아 429도 같은 대기를 쓴다. */
@@ -59,6 +79,22 @@ export const requestBudget = Object.freeze({
    * 아직 어느 화면도 읽지 않아 이 예산이 실제 포기 시각이다. 둘을 잇는 일은 #570 장부 후속에 있다.
    */
   browser: elapsedSeconds(12)
+});
+
+/**
+ * 토스트가 스스로 닫히기까지. 실패 문장 두 줄을 읽고 넘길 만큼이며 sonner 시절 기본값과 같다(#881). 토스트 위에 마우스나 초점이
+ * 있으면 Base UI가 시간을 멈춘다.
+ */
+export const toastTimeout = Object.freeze({
+  failure: elapsedSeconds(4)
+});
+
+/**
+ * 크게 보기 판을 닫으며 쌓은 주소 칸을 뒤로 가기로 지운 뒤 그 끝(popstate)을 기다리는 한도. 사건이 오지 않아도 닫기가 멈춰 서지 않게
+ * 넘어간다. 뒤로 가기는 같은 화면 안이라 한 박자 안에 끝나므로 1초면 넉넉하다.
+ */
+export const historyBackWait = Object.freeze({
+  popState: elapsedSeconds(1)
 });
 
 /**

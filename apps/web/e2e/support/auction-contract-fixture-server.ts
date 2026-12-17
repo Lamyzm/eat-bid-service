@@ -14,19 +14,23 @@ import {
 import { analysisConditionOptionsResponse } from './analysis-condition-options-fixture';
 import { analysisDistributionResponse } from './analysis-distribution-fixture';
 import { analysisTimeSeriesResponse } from './analysis-time-series-fixture';
-import { areaAnalysisFixtureResponse } from './area-analysis-fixture';
+import { analysisAreasFixtureResponse } from './analysis-areas-fixture';
 import { auctionDetailResponse } from './auction-detail-fixture';
 import { auctionItemCellsResponse } from './auction-item-cells-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
 import { floorLinesResponse } from './floor-lines-fixture';
+import { headSearchResponse } from './head-search-fixture';
 import { myBidBoardResponse } from './my-bid-board-fixture';
+import { workBoardFixtureResponse } from './work-board-fixture';
 import { operatorAdminFailureResponse } from './operator-admin-failure-fixture';
 import { operatorFirmLedgerResponse } from './operator-firm-ledger-fixture';
 import { resetValueChecks, valueCheckResponse } from './value-check-fixture';
 import { operatorFirmsResponse } from './operator-firms-fixture';
 import { organizationLedgerResponse } from './organization-ledger-fixture';
 import { myBusinessesResponse } from './my-businesses-fixture';
+import { myResultsFixtureResponse } from './my-results-fixture';
+import { nationalAwardPointsResponse } from './national-award-points-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
 import { openAuctionSummaryResponse } from './open-auctions-summary-fixture';
 import { sessionResponse } from './session-fixture';
@@ -68,7 +72,7 @@ const SUCCESS_RESPONSE_DELAY_MILLISECONDS = 350;
 // 셸 검사는 dev 서버의 첫 route 컴파일과 세션 게이트 뒤에 skeleton이 흐르므로 350ms로는 CI runner에서
 // 본문이 같은 chunk에 실려 올 수 있다. 관측 창을 넉넉히 둔다.
 const SHELL_RESPONSE_DELAY_MILLISECONDS = 1_500;
-// 움직임 축소 검사는 goto·loading 찾기·skeleton 찾기를 차례로 기다린다. CI runner에서 그 셋이 5초를 넘겨 본문이 먼저
+// 움직임 줄이기 환경의 skeleton 검사는 goto·loading 찾기·skeleton 찾기를 차례로 기다린다. CI runner에서 그 셋이 5초를 넘겨 본문이 먼저
 // 도착한 적이 있어(#627) 창을 넉넉히 둔다. 검사는 skeleton을 보면 끝나므로 이 지연을 다 기다리지 않는다.
 const REDUCED_MOTION_RESPONSE_DELAY_MILLISECONDS = 15_000;
 const OPEN_DEADLINE_OFFSET_MILLISECONDS = 24 * 60 * 60 * 1_000;
@@ -298,6 +302,10 @@ Bun.serve({
     const session = sessionResponse(request);
     if (session) return session;
 
+    // 모든 화면 위 머리 찾기 칸이다(#938). 판이 열릴 때 브라우저가 읽는다.
+    const headSearch = headSearchResponse(request);
+    if (headSearch) return headSearch;
+
     // 운영 화면 셋은 읽기가 끊긴 경우만 검사한다(#450). 오류 경계가 운영 탭과 위 머리를 남기는지 보려는 것이다.
     const operatorAdminFailure = operatorAdminFailureResponse(request);
     if (operatorAdminFailure) return operatorAdminFailure;
@@ -311,9 +319,13 @@ Bun.serve({
     const ledger = auctionLedgerResponse(request);
     if (ledger) return ledger;
 
-    // 심화 분석은 참가제한지역 목록과 지역 분석 하나를 읽는다.
-    const areaAnalysis = areaAnalysisFixtureResponse(request);
-    if (areaAnalysis) return areaAnalysis;
+    // 심화 분석은 내 지역 목록·전국 지역과 고른 지역의 요약·분포·내 성적을 읽는다.
+    const analysisAreas = analysisAreasFixtureResponse(request);
+    if (analysisAreas) return analysisAreas;
+
+    // 학교 상세 지난 공고 그림은 전국 낙찰 옅은 점을 켰을 때 읽는다(#1044).
+    const nationalPoints = nationalAwardPointsResponse(request);
+    if (nationalPoints) return nationalPoints;
 
     // 운영자 성적 화면은 고른 업체의 장부 12달을 읽는다(#403·#444).
     const firmLedger = operatorFirmLedgerResponse(request);
@@ -323,13 +335,19 @@ Bun.serve({
     const organizationLedger = organizationLedgerResponse(request);
     if (organizationLedger) return organizationLedger;
 
-    // 공고 상세(#314)는 공고·명단에 더해 기관 장부와 개찰 전 사업장 값을 읽는다. 9001 명단은 아래 회차 명단 응답기보다 먼저 답한다.
-    const detail = auctionDetailResponse(request);
+    // 공고 상세(#932)는 공고·명단에 더해 기관 장부·내 결과·값 칸·열린 공고 줄·지역 낙찰 점을 읽는다. 명단은 아래 회차 명단 응답기보다 먼저 답한다.
+    const detail = await auctionDetailResponse(request);
     if (detail) return detail;
 
     // 하한선 자리는 지역 목록·공고별 하한선·내 사업자 투찰 셋을 함께 읽는다.
     const floorLines = floorLinesResponse(request);
     if (floorLines) return floorLines;
+
+    // 넣을 공고(W2)는 사업장 지역 기준 목록·조건 건수·바뀐 줄·수집 표지를 읽는다. 둘러보기(`firm`)만 아래 옛 응답기가 답한다.
+    const workBoard = workBoardFixtureResponse(request);
+    if (workBoard) return workBoard;
+    const myResults = myResultsFixtureResponse(request);
+    if (myResults) return myResults;
 
     // 넣을 공고는 공고 한 장과 등록 사업장 목록을 읽는다.
     const bidBoard = myBidBoardResponse(request);

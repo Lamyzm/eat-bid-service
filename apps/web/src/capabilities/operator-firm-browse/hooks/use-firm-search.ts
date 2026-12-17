@@ -12,18 +12,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useDeferredValue } from 'react';
 
 import { operatorQueries } from '@/api/operator';
-import { presentFirmOption, type FirmOption } from '../utils/firm-text';
+import type { FirmSearchState } from '../utils/firm-search-popup';
+import { presentFirmOption } from '../utils/firm-text';
 
 const term = operatorFirmSearchQuerySchema.shape.q;
 
 /** 계약이 받는 검색어 상한이다. 칸이 그보다 길게 받으면 적는 동안 서버가 400을 낸다. */
 export const firmSearchMaxLength = term.maxLength ?? undefined;
-
-export type FirmSearchState =
-  | { readonly kind: 'idle' }
-  | { readonly kind: 'searching' }
-  | { readonly kind: 'failed' }
-  | { readonly kind: 'found'; readonly options: readonly FirmOption[] };
 
 export function useFirmSearch(text: string): FirmSearchState {
   const typed = text.trim();

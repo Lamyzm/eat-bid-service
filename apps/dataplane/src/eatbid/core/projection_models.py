@@ -115,6 +115,9 @@ class AuctionV2Projection(AuctionProjection):
     roster: RosterProjection
     award: AwardProjection | None
     attempt_links: tuple[AttemptLinkProjection, ...]
+    # 원천의 초 단위 등록 시각(`schedule.postedAt`)이다. eat-v7 전의 payload에는 키가 없어 None이고 그것은 미관측이다.
+    # 끝에서 끝까지 지연의 시작점 후보라(ADR 0115 결정 2) 날짜뿐인 `announced_at`과 따로 둔다.
+    posted_at: datetime | None
 
 
 @dataclass(frozen=True, slots=True)

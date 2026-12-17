@@ -51,7 +51,7 @@ class PsycopgNormalizationRepository:
                          where ri.run_id = pr.run_id
                            and ri.observation_id = o.observation_id
                        ) as replay_member,
-                       pr.status
+                       pr.status, o.http_status
                 from ingest.run pr
                 cross join ingest.raw_observation o
                 join ingest.request_unit u
@@ -84,6 +84,7 @@ class PsycopgNormalizationRepository:
             planned_request_params=_string_mapping(row[8]),
             content_sha256=str(row[9]),
             object_key=str(row[10]),
+            http_status=int(row[13]),
         )
 
     def store_normalized(

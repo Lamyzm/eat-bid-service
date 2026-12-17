@@ -1,6 +1,6 @@
 """모듈 책임: 활성 모형과 계산 대상 업체로 마감 전 하한 90% 공고의 학습 맞춤 값을 계산해 값 build 하나로 쓰고 원자적으로 활성화한다.
 
-계산 대상은 `app.learned_pick_value_target` view가 정한다 — 이용권이 살아 있는 계정의 학습 업체다(ADR 0089 결정 6). build는 대상
+계산 대상은 `app.learned_pick_value_target` view가 정한다 — 이용권이 살아 있는 계정에 등록된 업체 전부다(#827). build는 대상
 업체마다 값을 만들었는지, 학습 기억이 모자라 건너뛰었는지를 `mart.learned_pick_value_firm`에 남긴다.
 
 멱등 키는 (입력 발행, 모형 build, 대상 업체 집합)이다(ADR 0076 결정 4). 지금 활성 build가 같은 발행·같은 모형·같은 대상이면 아무것도

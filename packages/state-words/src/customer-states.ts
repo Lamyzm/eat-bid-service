@@ -7,7 +7,7 @@
 import { seconds, type ElapsedMilliseconds, type FloorRate, type Temporal } from "@eatbid/domain";
 import type { ArtKey } from "./art.js";
 import type { HelpAnchor, StateAction, StateDetail, StateExtraLine, StateMotion, StateText, StateTone, StateWeight } from "./entry.js";
-import { businessNumberText, dayText, objectParticle, percentText, timeText } from "./format.js";
+import { businessNumberText, dayText, elapsedText, minutesBetween, objectParticle, percentText, timeText } from "./format.js";
 
 /** 상태마다 글에 끼우는 사실. 날짜를 쓰는 상태는 오늘도 받는다 — 올해가 아니면 연도까지 쓰기 때문이다. */
 export interface CustomerStateFacts {
@@ -21,6 +21,8 @@ export interface CustomerStateFacts {
   "block.forbidden": undefined;
   "block.empty.results": undefined;
   "block.empty.area-search": undefined;
+  "block.empty.work": undefined;
+  "block.empty.work-filtered": undefined;
   "block.no-business": undefined;
   loading: undefined;
   "value.pass-waiting": undefined;
@@ -29,6 +31,7 @@ export interface CustomerStateFacts {
   "value.not-yet": { readonly schoolName: string };
   /** 하한율은 공고의 낙찰하한율이다(`88` → `하한율 88%`). */
   "value.not-offered": { readonly schoolName: string; readonly floorRate: FloorRate };
+  "value.area-unset": undefined;
   "business.checking": undefined;
   /** 넣을 지역을 모르는 사업장의 이름이다(상호, 없으면 같은 화면 값 칸과 같은 `N번 사업장`). 계정의 다른 사업장 목록은 그대로 보인다. */
   "business.checking-some": { readonly businesses: readonly string[] };
@@ -45,6 +48,14 @@ export interface CustomerStateFacts {
   "cell.save-failed": undefined;
   "cell.sign-out-failed": undefined;
   "cell.sign-out-unconfirmed": undefined;
+  /** 지금 도는 수집이 시작한 시각이다. 오늘이면 시각만, 아니면 날짜까지 쓴다. */
+  "intake.collecting": { readonly startedAt: Temporal.ZonedDateTime; readonly today: Temporal.PlainDate };
+  /**
+   * 늦음은 마지막 발행 회차가 끝난 뒤 흐른 분으로 말한다. 기준 시각은 브라우저 시계가 아니라 서버가 판정한 시각(`asOf`)이다 —
+   * 판정 근거와 같은 "지금"이어야 한다(ADR 0121 결정 5). 한 번도 끝난 회차가 없으면 분을 쓰지 않는다.
+   */
+  "intake.late": { readonly lastPublishedAt: Temporal.Instant | null; readonly asOf: Temporal.Instant };
+  "intake.unknown": undefined;
 }
 
 export type CustomerStateCode = keyof CustomerStateFacts;
@@ -95,6 +106,9 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   // 빈 목록은 화면마다 한 줄이다. 화면을 지을 때 그 화면의 코드를 `block.empty.<화면>`으로 더한다.
   "block.empty.results": entry("block.empty.results", { weight: "block", title: "이번 달 개찰된 공고가 아직 없어요", art: "empty-results", motion: "once", tone: "neutral" }),
   "block.empty.area-search": entry("block.empty.area-search", { weight: "block", title: "맞는 지역이 없어요", art: "empty-area-search", motion: "none", tone: "neutral" }),
+  "block.empty.work": entry("block.empty.work", { weight: "block", title: "진행 중인 공고가 없어요", art: "empty-work", motion: "none", tone: "neutral" }),
+  // 걸어 둔 조건 때문에 빈 목록이다. 할 일(조건 지우기)은 화면이 단추로 붙인다 — 조건 상태는 화면이 안다.
+  "block.empty.work-filtered": entry("block.empty.work-filtered", { weight: "block", title: "조건에 맞는 공고가 없어요", art: "empty-work-filtered", motion: "none", tone: "neutral" }),
   "block.no-business": entry("block.no-business", { weight: "block", title: "등록한 사업장이 없어요", actions: [{ kind: "register", label: "사업장 등록" }], art: "no-business", motion: "once", tone: "brand" }),
   // 블록과 칸 둘 다에 쓰며 무게는 블록이다. 10초가 넘으면 `block.read-failed`로 바뀐다(LOADING_GIVES_UP_AFTER).
   loading: entry("loading", { weight: "block", title: "불러오는 중이에요", art: "loading", motion: "loop", tone: "neutral" }),
@@ -105,6 +119,8 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   // 다시 볼 시각은 원천이 없어 적지 않고, 아침마다 전화를 부르지 않게 문의 줄도 두지 않는다(§3.1).
   "value.not-yet": entry("value.not-yet", { help: "value-not-yet", weight: "block", label: "계산 전", title: "아직 계산 전이에요", detail: ({ schoolName }) => [schoolName], art: "not-yet", motion: "once", tone: "neutral" }),
   "value.not-offered": entry("value.not-offered", { help: "value-not-offered", weight: "block", title: "이 공고는 값을 드리지 않아요", detail: ({ schoolName, floorRate }) => [schoolName, `하한율 ${percentText(floorRate)}%`], art: "not-offered", motion: "once", tone: "neutral" }),
+  // 넣을 지역을 아직 정하지 않은 사업장의 값 칸이다. 표지(`label`)는 사업장 이름 옆, 까닭(`title`)은 `–` 칸의 팁으로 읽힌다.
+  "value.area-unset": entry("value.area-unset", { help: "value-area-unset", weight: "cell", label: "지역 미정", title: "넣을 지역이 정해지면 값이 나와요", art: "value-area-unset", motion: "none", tone: "neutral" }),
   "business.checking": entry("business.checking", { help: "business-checking", weight: "block", title: "이 사업장은 확인 중이에요", detail: () => ["담당자가 연락드릴게요"], art: "business-checking", motion: "once", tone: "neutral" }),
   // 일부 사업장만 지역을 모를 때 목록 위 한 줄이다. 그 사업장 몫이 목록에 빠졌다는 사실과 할 일을 말한다(#482).
   "business.checking-some": entry("business.checking-some", { help: "business-checking-some", weight: "cell", title: ({ businesses }) => `사업장 ${businesses.length}곳은 확인 중이에요`, detail: ({ businesses }) => [businesses.join(" · "), "담당자가 연락드릴게요"], art: "business-checking-some", motion: "none", tone: "neutral" }),
@@ -123,6 +139,12 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   "cell.save-failed": entry("cell.save-failed", { weight: "cell", title: "저장하지 못했어요", actions: [RETRY], art: "cell-save-failed", motion: "none", tone: "danger" }),
   "cell.sign-out-failed": entry("cell.sign-out-failed", { weight: "cell", title: "로그아웃하지 못했어요", art: "cell-sign-out-failed", motion: "none", tone: "danger" }),
   "cell.sign-out-unconfirmed": entry("cell.sign-out-unconfirmed", { weight: "cell", title: "로그아웃을 확인하지 못했어요", detail: () => ["새로고침해 주세요"], art: "cell-sign-out-unconfirmed", motion: "none", tone: "caution" }),
+  // 수집 표지(ADR 0121, PDR-0032). 판정은 서버가 하고 사전은 글만 고른다. `수집 중`은 오늘 수집 머리만 띄운다(02 §2.5).
+  "intake.collecting": entry("intake.collecting", { weight: "cell", label: "수집 중", title: ({ startedAt, today }) => `${timeText(startedAt, today)}부터 수집 중`, art: "intake-collecting", motion: "none", tone: "neutral" }),
+  // 늦음은 위험 빨강 한 단이다. 화면이 고칠 수 없으니 eaT에서 직접 보는 길만 둔다. #907 결과가 나오면 이 한 줄만 고친다(02 §2.7).
+  "intake.late": entry("intake.late", { weight: "cell", label: "수집 늦음", title: ({ lastPublishedAt, asOf }) => (lastPublishedAt === null ? "수집 기록 없음" : `마지막 수집 ${elapsedText(minutesBetween(lastPublishedAt, asOf))} 전`), actions: [{ kind: "open-site", label: "eaT에서 확인" }], art: "intake-late", motion: "none", tone: "danger" }),
+  // 표지를 못 읽어도 목록은 그대로 두고 시각 자리만 비운다(02 §2.5).
+  "intake.unknown": entry("intake.unknown", { weight: "cell", title: "마지막 수집 –", art: "intake-unknown", motion: "none", tone: "neutral" }),
 });
 
 /** 그리는 쪽이 받는 글. 사실을 끼운 뒤라 문자열만 남는다. */

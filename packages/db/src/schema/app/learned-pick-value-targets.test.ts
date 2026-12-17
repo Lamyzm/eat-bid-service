@@ -7,7 +7,7 @@ import { learnedPickValueTarget } from "./learned-pick-value-targets";
 const config = getViewConfig(learnedPickValueTarget);
 
 describe("값 계산 대상 view schema", () => {
-  test("app의 view이고 계정마다 학습 업체 한 줄을 낸다", () => {
+  test("app의 view이고 이용권 계정의 등록 사업장마다 한 줄을 낸다", () => {
     expect(config.schema).toBe("app");
     expect(config.name).toBe("learned_pick_value_target");
     expect(Object.keys(config.selectedFields)).toEqual(["workspaceId", "registeredBusinessId", "supplierPartyId", "source", "targetSince"]);
@@ -33,5 +33,20 @@ describe("값 계산 대상 view schema", () => {
     expect(definition).not.toContain("business_number_link");
     // 옛 스위치는 계산 대상이 아니다.
     expect(definition).not.toContain("learned_pick_enablement");
+  });
+
+  test("등록 사업장 전부를 대상으로 바꾸는 마이그레이션은 지정을 읽지 않고 view를 지우지 않는다(#827)", () => {
+    const migration = migrationSql("20261211074546_every_registered_business_value_target");
+    expect(migration).not.toContain(`DROP VIEW "app"."learned_pick_value_target"`);
+    expect(migration).toContain(`CREATE OR REPLACE VIEW "app"."learned_pick_value_target"`);
+    const definition = migration.slice(migration.indexOf("CREATE OR REPLACE VIEW"));
+    // 계정마다 한 줄로 줄이던 distinct on과 지정 표가 없어야 등록 사업장이 모두 대상이 된다.
+    expect(definition).not.toContain("learned_pick_designation");
+    expect(definition).not.toContain("distinct on (business.workspace_id)");
+    for (const table of ["app.account_pass", "app.registered_business", "core.supplier_party"]) {
+      expect(definition).toContain(table);
+    }
+    expect(definition).not.toContain("business_number_link");
+    expect(definition).toContain("as target_since");
   });
 });

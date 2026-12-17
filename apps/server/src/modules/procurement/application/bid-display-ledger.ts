@@ -16,13 +16,14 @@ import type { MorningHabitDecision, MorningHabitPickResult } from "./decide-morn
 import type { MyBidBoardRecord } from "./get-my-bid-board";
 
 /** `learned`는 학습 맞춤(ADR 0076 결정 9)이다. 판은 모형 sha256 앞 12자리다. */
-export type BidDisplayMethod = "market-pick" | "national-rule" | "morning-habit" | "learned";
+export type BidDisplayMethod = "market-pick" | "national-rule" | "morning-habit" | "learned" | "segment-pick";
 
 /**
  * 복기가 대조하는 방법이다. 학습 맞춤의 복기는 같은 공고의 이번 달 맞춤 값과 나란히 다시 재는 따로 세기라(ADR 0076 결정 12) 이 복기
- * 화면의 방법 목록에 아직 넣지 않는다 — 장부 reader가 그 줄을 거른다.
+ * 화면의 방법 목록에 아직 넣지 않는다 — 장부 reader가 그 줄을 거른다. 이번 달 선정 V6 줄(`segment-pick`, ADR 0124)도 같은 업체 모델 값이라
+ * 모델별 복기(ADR 0114 결정 6a)가 들어올 때 함께 넣는다.
  */
-export type ReviewedDisplayMethod = Exclude<BidDisplayMethod, "learned">;
+export type ReviewedDisplayMethod = Exclude<BidDisplayMethod, "learned" | "segment-pick">;
 
 export interface BidDisplayEntry {
   readonly auctionAttemptId: bigint;
@@ -64,10 +65,16 @@ function ratesOf(positions: readonly { readonly baseRelativeRate: BaseRelativeBi
   return second === undefined ? [first.baseRelativeRate] : [first.baseRelativeRate, second.baseRelativeRate];
 }
 
-export function ruleDisplayEntry(auctionAttemptId: bigint, floorRate: BidRate, result: BidPositionResult | null): BidDisplayEntry | null {
+export function ruleDisplayEntry(
+  auctionAttemptId: bigint,
+  floorRate: BidRate,
+  result: BidPositionResult | null,
+  shown: 1 | 2 = 2,
+): BidDisplayEntry | null {
   if (result === null || result.state !== "applicable") return null;
-  // 화면은 1번·2번만 칸에 둔다. 3번 뒤는 더 보기 안의 참고라 장부의 대조 대상이 아니다.
-  const rates = ratesOf(result.positions.slice(0, 2));
+  // 넣을 공고 옛 칸과 공고 상세는 1번·2번을 칸에 둔다. 3번 뒤는 더 보기 안의 참고라 장부의 대조 대상이 아니다. 사업장 값 칸은 1순위
+  // 하나만 보인다(#827) — 보이지 않은 2번을 남기면 복기가 보이지 않은 값을 대조한다.
+  const rates = ratesOf(result.positions.slice(0, shown));
   if (rates === null) return null;
   const basis = result.bidCountBasis;
   return {

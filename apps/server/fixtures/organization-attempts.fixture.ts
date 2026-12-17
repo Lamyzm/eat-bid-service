@@ -3,22 +3,14 @@ import { resolve } from "node:path";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
+import { REAP_LABEL, docker, reapOrphanTestContainersOnce, testContainerName } from "./test-container-reaper.fixture";
+
+export { docker };
 
 const repositoryRoot = resolve(import.meta.dir, "../../..");
 const migrationFolder = resolve(repositoryRoot, "packages/db/drizzle");
 const postgresImage = "postgres:16-alpine@sha256:20edbde7749f822887a1a022ad526fde0a47d6b2be9a8364433605cf65099416";
 export const taskLabel = "eatbid.task=eat37-org-attempts";
-
-export async function docker(...args: string[]): Promise<string> {
-  const child = Bun.spawn(["docker", ...args], { cwd: repositoryRoot, stdout: "pipe", stderr: "pipe" });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  if (exitCode !== 0) throw new Error(`docker ${args[0]} failed: ${stderr.trim()}`);
-  return stdout.trim();
-}
 
 const seed = `
   -- 운영처럼 canonical_name은 비워 둔다. 이름은 기관 코드에 매달린 관측 라벨에만 있다(EAT-278). 여기에 이름을
@@ -148,17 +140,18 @@ const seed = `
          (501, null, '2026-09-01', 10, 10, 10, 0, 'unknown');
 `;
 
-
 export async function withSeededDatabase(
   work: (context: { readonly url: string; readonly client: ReturnType<typeof postgres> }) => Promise<void>,
   beforeActivation?: (client: ReturnType<typeof postgres>) => Promise<void>,
 ): Promise<void> {
-  const name = `eatbid-eat37-${process.pid}-${Date.now()}`;
+  await reapOrphanTestContainersOnce();
+  const name = testContainerName("eat37");
   let client: ReturnType<typeof postgres> | undefined;
   await docker(
     "run", "--detach", "--rm",
     "--name", name,
     "--label", taskLabel,
+    "--label", REAP_LABEL,
     "--env", "POSTGRES_USER=eatbid_owner",
     "--env", "POSTGRES_PASSWORD=owner-test-secret",
     "--env", "POSTGRES_DB=eatbid_test",

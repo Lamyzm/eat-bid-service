@@ -56,8 +56,10 @@ spec:
       # `RBID_YN`이 아니다. eat-v4는 이미 배포돼 정시 수집이 그 이름으로 payload를 봉인했으므로 고치지 않고 이름을 더한다.
       # eat-v6은 주요 취급 품목 참가 제한(`MN_TRMT_LMT_YN`)과 인증 종류(`CERT_KND_CD`)를 `terms`에 싣는다(EAT-370, ADR 0072).
       # 품목 칸이 빈 공고가 "못 읽음"이 아니라 "제한하지 않음"임을 코드로 남겨 시장 자리가 받게 한다.
+      # eat-v7은 초 단위 등록 시각(`ds_info.FRST_REG_DT`)을 `schedule.postedAt`에 싣는다(#634). 공고가 올라온 뒤
+      # 우리가 처음 보기까지의 지연을 재려면 이 값이 있어야 한다. 그 version을 아는 이미지(v0.1.204)가 배포된 뒤에 올렸다.
       - name: parser-version
-        value: eat-v6
+        value: eat-v7
       # mart 계산 규칙의 version이다. parser-version과 같은 자리에 두는 이유는 둘 다 "이 실행이 어떤
       # 해석 규칙으로 만든 결과인가"를 기록하는 값이고, 규칙을 바꾼 배포가 옛 build를 조용히 덮어쓰지
       # 않으려면 새 값으로 새 build를 만들어야 하기 때문이다(ADR 0034).
@@ -1453,7 +1455,7 @@ spec:
           - *env-r2-access-key
           - *env-r2-secret-key
 
-    # 예약 entrypoint다(EAT-300, ADR 0060). 과거 기록 mart(회차 요약·낙찰률 분포)를 최신 발행까지 반영해 다시
+    # 예약 entrypoint다(EAT-300, ADR 0060). 과거 기록 mart(회차 요약·낙찰률 분포·참가제한지역 회차 #922)를 최신 발행까지 반영해 다시
     # 만든다. 입력 release·발행은 CLI가 원장에서 고르고, 최신 발행을 이미 반영한 활성 build가 있으면 아무것도 하지
     # 않고 성공한다. 발행 DAG의 marts와 같은 mutex를 잡는다 — 두 build가 같은 mart의 활성 포인터를 동시에 옮기면
     # 한쪽이 partial unique index에 끊기고, 같은 core를 동시에 전량 읽으면 단일 노드 DB가 두 배로 눌린다.
@@ -1474,6 +1476,47 @@ spec:
         args:
           - >-
             exec eatbid build-history-marts
+            --calc-version "$EATBID_MART_CALC_VERSION"
+            --as-of "$EATBID_WORKFLOW_CREATED_AT"
+            --built-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            --build-sha "$BUILD_SHA" --parser-version "$EATBID_PARSER_VERSION"
+            --result-dir "$EATBID_RESULT_DIR"
+        env:
+          - name: EATBID_MART_CALC_VERSION
+            value: "{{workflow.parameters.calc-version}}"
+          - *env-parser-version
+          - *env-created-at
+          - *env-result-dir
+          - *env-web-internal-url
+          - *env-cache-revalidate-token
+          - *env-database-url
+          - *env-r2-endpoint
+          - *env-r2-bucket
+          - *env-r2-access-key
+          - *env-r2-secret-key
+
+    # 예약 entrypoint다(#935, ADR 0099 결정 3). 업체 상세가 읽는 공고×업체 이력 mart를 최신 발행까지 반영해 밤에 한 번 다시
+    # 만든다. history-marts와 같은 명령·같은 입력 고르기이고 만드는 mart 묶음만 다르다(`--set firm`). 최신 발행을 이미 반영한
+    # 활성 build가 있으면 아무것도 하지 않고 성공한다. 같은 mutex를 잡는다 — 24달 명단을 전량 읽으므로 다른 전량 읽기와 겹치면
+    # 단일 노드 DB가 두 배로 눌리고, 같은 mart의 활성 포인터를 두 build가 동시에 옮기지 않는다.
+    - name: firm-marts
+      synchronization:
+        mutexes:
+          - name: eatbid-mart-build
+      container:
+        image: eatbid-dataplane
+        imagePullPolicy: IfNotPresent
+        # history-marts와 같은 한도다. 계산은 PostgreSQL 안에서 돌고 이 pod는 결과를 기다린다.
+        resources:
+          requests:
+            memory: 1Gi
+          limits:
+            memory: 2Gi
+        command: [/bin/sh, -ec]
+        args:
+          - >-
+            exec eatbid build-history-marts
+            --set firm
             --calc-version "$EATBID_MART_CALC_VERSION"
             --as-of "$EATBID_WORKFLOW_CREATED_AT"
             --built-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -1766,6 +1809,135 @@ spec:
           - name: EATBID_FAILURE_CATEGORY
             value: "{{inputs.parameters.failure-category}}"
           - *env-result-dir
+          - *env-database-url
+          - *env-r2-endpoint
+          - *env-r2-bucket
+          - *env-r2-access-key
+          - *env-r2-secret-key
+
+    # 감시 줄 회차 하나다(ADR 0115 결정 3, #636). 예약 `eatbid-watch`가 2분마다 부른다. 단계를 DAG로 나누지 않고 파드 하나가
+    # `eatbid watch-tick`으로 정시 수집과 같은 명령(discover·capture·normalize·validate·project)을 차례로 부른다 — 하루 720회차라
+    # 단계마다 파드를 띄우면 파드 생성 비용이 회차 길이를 넘는다. 새 공고가 없으면 목록 봉인에서 끝난다.
+    # run·release·발행 id는 정시 수집 discover와 같은 규칙으로 CLI가 Workflow uid에서 만든다.
+    - name: watch-pipeline
+      synchronization:
+        semaphores:
+          # 감시 줄 전용 key다. live를 함께 쓰면 성수기 몇 시간짜리 정시 수집 회차 뒤에 서서 2분 줄이 사라진다.
+          - configMapKeyRef:
+              name: eatbid-workflow-limits
+              key: eatbid-source-watch
+      container:
+        image: eatbid-dataplane
+        imagePullPolicy: IfNotPresent
+        # 회차당 상세 1~20건이고 project가 500건 batch로 흐르므로 정시 수집 project(2Gi)보다 작다. limit이 있어야 잘못돼도
+        # 노드가 아니라 이 파드만 죽는다.
+        resources:
+          requests:
+            memory: 256Mi
+          limits:
+            memory: 1Gi
+        command: [/bin/sh, -ec]
+        args:
+          - >-
+            exec eatbid watch-tick
+            --workflow-uid "$EATBID_RUN_ID"
+            --workflow-name "$EATBID_WORKFLOW_NAME"
+            --started-at "$EATBID_WORKFLOW_CREATED_AT"
+            --build-sha "$BUILD_SHA" --parser-version "$EATBID_PARSER_VERSION"
+            --result-dir "$EATBID_RESULT_DIR"
+        env:
+          - name: EATBID_WORKFLOW_NAME
+            value: "{{workflow.name}}"
+          - *env-run-id
+          - *env-parser-version
+          - *env-created-at
+          - *env-result-dir
+          - *env-web-internal-url
+          - *env-cache-revalidate-token
+          # 감시 줄 바깥 heartbeat다(ADR 0115 결정 9). 정시 감시와 문턱(25분)이 달라 다른 check이고, 비밀에 아직 key가 없으면
+          # 보내지 않은 채 돈다 — 그동안은 `watch-tick-gap` 기대가 빈자리를 잡는다.
+          - name: EATBID_WATCH_HEARTBEAT_URL
+            valueFrom:
+              secretKeyRef:
+                name: eatbid-alerting
+                key: WATCH_HEARTBEAT_URL
+                optional: true
+          - *env-database-url
+          - *env-r2-endpoint
+          - *env-r2-bucket
+          - *env-r2-access-key
+          - *env-r2-secret-key
+
+    # 감시 Workflow의 끝 처리다(`eatbid-watch`의 onExit). 실패·상한 초과로 끝난 회차만 열린 run과 planned release를 닫는다.
+    # Terminate·OOM은 끝 처리를 돌리지 않으므로 다음 회차의 20분 정리가 같은 규칙으로 한 번 더 닫는다(ADR 0115 결정 3).
+    - name: watch-exit
+      steps:
+        - - name: close
+            template: watch-close
+            when: "{{workflow.status}} != Succeeded"
+
+    - name: watch-close
+      # 끝 처리가 매달리면 Forbid가 감시 줄을 막는다. 거래 하나면 끝나는 일이다.
+      activeDeadlineSeconds: 120
+      container:
+        image: eatbid-dataplane
+        imagePullPolicy: IfNotPresent
+        command: [/bin/sh, -ec]
+        args:
+          - >-
+            exec eatbid watch-close
+            --workflow-uid "$EATBID_RUN_ID"
+            --started-at "$EATBID_WORKFLOW_CREATED_AT"
+            --build-sha "$BUILD_SHA"
+            --result-dir "$EATBID_RESULT_DIR"
+        env:
+          - *env-run-id
+          - *env-created-at
+          - *env-result-dir
+          - *env-database-url
+          - *env-r2-endpoint
+          - *env-r2-bucket
+          - *env-r2-access-key
+          - *env-r2-secret-key
+
+    # 운영자 entrypoint다(ADR 0115 결정 3). 감시 줄 스위치를 쓰는 유일한 길이다 — 사람이 psql로 쓰지 않는다.
+    #   멈춤(1~120분): argo submit --from workflowtemplate/eatbid-dataplane -n eatbid --entrypoint watch-pause \
+    #                  -p action=pause -p minutes=60 -p by=<이름> -p reason=<이유>
+    #   풀기:          ... --entrypoint watch-pause -p action=resume -p by=<이름>
+    #   보류 뒤 확인:  ... --entrypoint watch-pause -p action=ack -p by=<이름>
+    # 2시간 상한이라 잊어도 저절로 풀린다. 배포·마이그레이션의 빈 시간을 Git suspend 커밋 없이 만든다.
+    - name: watch-pause
+      inputs:
+        parameters:
+          - name: action
+            value: pause
+          - name: minutes
+            value: ""
+          - name: by
+          - name: reason
+            value: ""
+      activeDeadlineSeconds: 120
+      container:
+        image: eatbid-dataplane
+        imagePullPolicy: IfNotPresent
+        command: [/bin/sh, -ec]
+        args:
+          - |
+            case "$EATBID_WATCH_ACTION" in
+              pause) exec eatbid watch-pause --minutes "$EATBID_WATCH_MINUTES" --by "$EATBID_WATCH_BY" --reason "$EATBID_WATCH_REASON" ;;
+              resume) exec eatbid watch-pause --resume --by "$EATBID_WATCH_BY" ;;
+              ack) exec eatbid watch-pause --ack --by "$EATBID_WATCH_BY" ;;
+              *) echo "action은 pause, resume, ack 중 하나입니다" >&2; exit 64 ;;
+            esac
+        env:
+          - name: EATBID_WATCH_ACTION
+            value: "{{inputs.parameters.action}}"
+          - name: EATBID_WATCH_MINUTES
+            value: "{{inputs.parameters.minutes}}"
+          - name: EATBID_WATCH_BY
+            value: "{{inputs.parameters.by}}"
+          - name: EATBID_WATCH_REASON
+            value: "{{inputs.parameters.reason}}"
           - *env-database-url
           - *env-r2-endpoint
           - *env-r2-bucket

@@ -34,7 +34,7 @@ dataplane이 `app`을 읽는 곳은 셋이다. `app`에는 쓰지 않는다.
   `number-holding.ts`) 서버 통합 시험이 view와 같은 답인지 묶는다. 값 지연 감시(`learned-pick-value-lag`)도 이 view를 읽는다.
   view는 질의 시각으로 만들어 이력이 없으므로 `target_since` 열(그 줄을 바꿀 수 있는 사건 중 가장 늦은 시각)로 "회차 전부터 대상이었나"를
   가늠한다(#628). 옛 스위치 표 `app.learned_pick_enablement`는 이제 아무도 읽지 않고, 그 SELECT 권한은 감시 배포 다음 배포에서 거둔다.
-- 확인 대상 재생이 대기 줄을 고르려고 확인 대상 표 `app.value_check_target`을 SELECT한다([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 8).
+- 업체 재생 성적이 대기 줄을 고르려고 확인 대상 표 `app.value_check_target`과 값 받는 업체 view `app.learned_pick_value_target`을 SELECT한다([ADR 0123](../adr/0123-value-model-firm-month-score-in-dataplane-replay.md) 결정 2).
   넣고 뺀 것은 운영자 API만 쓰고, 계산 상태는 dataplane이 app에 적지 않고 성적 build 원장에서 파생한다.
 - 15분 감시가 운영 알림을 보내려고 운영 사건 표 `app.operator_event`를 SELECT한다([ADR 0089](../adr/0089-account-pass-gates-values.md) 결정 10).
   보낼 사실은 서버가 쓰는 순간 그 줄에 굳혀 두므로 사업장·이용권·계정 표는 열지 않는다.
@@ -44,6 +44,20 @@ dataplane이 `app`을 읽는 곳은 셋이다. `app`에는 쓰지 않는다.
 값마다 판정 규칙 버전과 근거 실측을 함께 든다. 행은 마이그레이션 시드로만 바뀐다. 관측(`ingest.run`)과 기준(이 표)을 나눠, 기준이
 바뀌어도 관측은 그대로다. 감시 평가기가 이 행으로 판정하고, 운영자 관제 화면은 같은 행을 읽어 보여 줄 뿐 다시 판정하지 않는다.
 `last_success_at`·연속 실패 수처럼 `ingest.run`에서 셀 수 있는 값은 저장하지 않는다.
+
+감시 줄(ADR 0115 결정 3)의 운영 상태는 표 셋이 소유한다(#806). `ingest.watch_tick`은 감시 회차마다 결과(`no-new`·`published`·
+`held`·`paused`·`failed`) 한 줄이다 — run 상태를 늘리지 않으므로 eaT를 부르지 않은 보류·멈춤 회차는 run 없이 이 줄만 남는다.
+`ingest.watch_control`은 줄마다 한 줄인 운영 스위치(2시간 상한 멈춤, 보류 뒤 물러서기, 사람 확인)이며 기대가 읽는 수집 줄 기준
+`collection_source`(마이그레이션으로만 바뀜)와 수명주기가 달라 따로 둔다. `ingest.attempt_watch_call`은 원천 키마다 감시 회차가
+공고 단위(404, 레코드 범위 격리)로 실패한 수로, 세 번이면 감시 줄이 그 공고를 놓고 정시 수집에 맡긴다. 감시 줄의 `new`는 저장하지
+않고 활성 발행·제외 원장·이 수에서 매 회차 판정한다.
+
+공고마다 "우리 목록에서 처음 본 회차·시각"은 `ingest.attempt_first_seen`이 소유한다([ADR 0115](../adr/0115-auction-event-drives-collection-and-values.md) 결정 2, #634).
+목록 원문은 R2에만 있어 DB에서 다시 만들 수 없으므로, 실시간 모드(`poll-open`·`poll-results`·`daily-reconcile`)의 discover가 목록을 다
+읽고 닫힌 순간 원천 키(`source_system`, `external_bid_id`)마다 한 번만 적는다. 백필은 적지 않는다. 직전 회차와 그 회차의 창 안에
+있었는지(입찰 시작일 ≤ 창 끝 날짜)를 함께 적어 대용 시작점이 지연을 작게 잡지 않게 한다. 게시(`core.auction_revision.posted_at`,
+eat-v7부터 `FRST_REG_DT`)·감지·raw·발행·보임·값 시각을 묶는 것은 저장하지 않는 view `monitoring.auction_latency` 하나이며, 첫 감지
+7일 창만 읽는다. 이 view는 소유자 권한으로 ingest·core·mart를 읽으므로 Grafana 자격에서는 거둔다.
 
 어느 수집 단계가 어느 표에 어떤 transaction 경계로 쓰는지는 [수집 쓰기 지도](ingestion-write-map.md)가
 모듈 단위로 답하고, 각 스키마의 현재 표·컬럼·외래키 모양은 [생성된 ERD](generated/)가 보여 준다.
@@ -269,6 +283,9 @@ code value가 짝인 label 관측이다. `organization_identifier.observation_id
   "모름")로 옮기고, `{schedule,announcedAt}`은 이미 있는 `announced_at`과 운영 126만 행 모두 같아 그 열을 읽는다.
   두 배포에 걸쳐 열을 채운 뒤 `source_payload`를 지웠다. 정규화 기록 전체가 필요하면 `normalized_record_id`로
   찾아간다. 관측 원문은 R2 raw와 정규화 기록에 남는다(규칙 3).
+- **`posted_at`은 원천의 초 단위 등록 시각이다(#634, ADR 0115 결정 2).** `announced_at`은 날짜뿐인 `PBANC_YMD`라 하루 중 언제
+  올라왔는지 말하지 못한다. eat-v7부터 `ds_info.FRST_REG_DT`를 `schedule.postedAt`(가산 optional)으로 읽어 이 열에 둔다. null은
+  "그 해석이 읽지 않았거나 원천이 비웠다"이고 재파싱으로 채운다. 이 값이 "게시 순간"인지는 측정이 가른다.
 - **`AwardDecision`은 revision당 0 또는 1이다.** 근거는 전수 리포트의 `multiple_award_rows = 0`이며,
   위반이 관측되면 두 행을 만드는 것이 아니라 격리한다.
 - **낙찰 행은 명단 행을 FK로 가리키지 않는다.** `awarded_roster_ordinal`은 같은 revision 명단의 관측
@@ -362,6 +379,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   같은 이름으로 부르지 않는다.
 - 장부 이전 기간을 다시 계산해 보이던 복기 응답(`getMyBidReview`)은 [ADR 0093](../adr/0093-recommended-value-one-business-per-auction.md)
   결정 7로 지운다. 그 뒤 이 표를 읽는 제품 코드는 없고 쓰기만 이어진다.
+- 이번 달 선정이 V6라 낸 값은 방법 `segment-pick`, 판은 V6 상수표 판(`2026-12-05`)이고 업체를 채운다([ADR 0124](../adr/0124-value-model-month-selection-rule.md)). 선정이 B0라 낸 값은 물러선 맞춤과 같은 `market-pick` 줄이다.
 - 학습 맞춤은 방법 `learned`, 판은 모형 sha256 앞 12자리다. 학습 맞춤 값이 없어 지금 계산식으로 물러선 줄은 실제로 보인 방법
   (이번 달 맞춤)으로 남는다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 9).
 
@@ -458,12 +476,16 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **값 판정(#377, #473에서 고침):** 같은 번호가 다른 계정에 있어도 값을 막지 않는다. 이용권 계정은 등록한 업체 값을 모두 받고
   이용권 발급·연장도 막지 않는다. 운영자는 고객 화면 사업장 줄에서 같은 번호 고객을 보고 사업장을 빼거나 이용권을 해지한다.
   연결 계정 결정 표와 운영 API는 남아 있지만 값에 영향이 없다(다시 막을 기준은 ADR 0089 결정 3).
-- **계산 대상 view(`app.learned_pick_value_target`, #379):** 이용권이 지금 살아 있는 계정(`[시작, 끝)`, 취소 안 됨)마다 학습 업체 한 줄
-  (계정, 등록 사업장, 업체, `designated`/`first-business`)이다. 사업자번호는 서버와 같은 두 표기 정확 대조로 업체에 잇고, 업체가 둘
+- **계산 대상 view(`app.learned_pick_value_target`, #379, #827):** 이용권이 지금 살아 있는 계정(`[시작, 끝)`, 취소 안 됨)의 업체로 이어진
+  등록 사업장마다 한 줄(계정, 등록 사업장, 업체, 늘 `registered`인 `source`, `target_since`)이다(ADR 0118). 사업자번호는 서버와 같은 두 표기 정확 대조로 업체에 잇고, 업체가 둘
   이상이거나 아직 관측되지 않은 번호는 건너뛴다. 같은 번호가 다른 계정에 있어도 빼지 않는다(#473). 표가 아니라 view인 이유는 등록 뒤
   처음 관측된 업체와 기간이 끝난 이용권이 쓰기 없이도 다음 읽기에 반영돼야 해서다. dataplane은 업체를 중복 없이 골라 계산한다.
-- **학습 업체가 아닌 사업장의 값(사용자 결정 A, 2026-12-09):** 그 사업장들을 등록 순으로 세워 집 안 맞춤의 낮은 금액부터 1·2번 자리를
-  주고, 셋째부터는 예비 자리를 차례로 준다. 하나뿐이면 한 장(`single`)이다. 한 집 사업장끼리 같은 금액을 받지 않는다.
+- **사업장마다의 값(ADR 0118, 2026-12-11):** 등록 사업장은 모두 자기 업체의 학습 값, 없으면 그 업체 혼자의 이번 달 맞춤 한 장, 그래도
+  없으면 전국 규칙 1순위를 받는다. 계정의 다른 사업장·등록 순서·값 받는 업체 지정을 보지 않아 같은 사업장은 어느 계정에서 봐도 같은 값이다.
+  집 안 조율(옛 사용자 결정 A)은 걷었다.
+- **값 모델 V6(ADR 0122, 2026-12-16, 계산만):** 서버가 B0와 같은 업체 자기 공고 창에서 기초금액 대역 × 예상 참여 수 대역 칸마다 따로 고른
+  공고별 배수다. 예상 참여 수는 대상 달 앞 석 달 전국 하한 90% 공고의 참여 수 평균(기관 → 참가제한지역 → 공고지역 → 전체)이라 입찰 시점에
+  관측 가능하다. 저장하는 표가 없고 core에서 매번 계산한다. 고객 값 차례에는 들지 않는다 — 업체·달 성적과 선정이 정해질 때 그 ADR이 넣는다.
 
 #### 확인 대상 (`app.value_check_target`)
 
@@ -472,8 +494,12 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 번호는 넣지 않는다. 넣은 사람·시각·까닭(1~200자)과 뺀 사람·시각을 남기며 업체마다 확인 중인 줄은 하나다(부분 unique). 업체 번호에
 외래키를 두지 않는 이유는 app이 core 수명에 묶이지 않게 하려는 것이다(다른 app 표와 같다).
 
+재생 기간 `period_months`(12·24·36, 기본 12)는 운영자가 영업 상담에서 고른 끝난 달 수다(#1041, 사장님 2026-12-17). dataplane은 같은 업체의
+값 받는 갈래(12)와 견줘 긴 쪽으로 재생하고, 12달씩 끊어 덩이마다 같은 18달 창으로 읽는다. 더 긴 기간은 빼고 다시 넣어 고른다.
+값 받는 업체의 이번 달 선정은 기간과 상관없이 성적 끝 12달에서 정한다.
+
 계산 상태(대기·계산 중·끝·실패)는 열로 두지 않는다. dataplane은 app에 쓰지 않으므로 서버가 `mart.value_model_score_target`과
-`mart.build`에서 파생한다 — 활성 성적에 줄이 있으면 끝, 그 대상을 새로 계산하던 가장 늦은 build가 `building`·`verified`면 계산 중,
+`mart.build`에서 파생한다 — 활성 성적에 그 기간을 담은 줄이 있으면 끝, 그 대상을 새로 계산하던 가장 늦은 build가 `building`·`verified`면 계산 중,
 `failed`면 실패, 없으면 대기다. 실패한 대상은 운영자가 빼고 다시 넣어야 다시 계산된다.
 
 #### 운영 사건 (`app.operator_event`)
@@ -502,6 +528,16 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   출처가 아니라 운영자 점검 화면이라, 장부에 남기면 요청자 워크스페이스가 받지 않은 다른 업체의 값이 받은 값처럼 남는다(ADR 0071
   결정 3·9의 보완).
 
+#### 업체 검색 하루 횟수 (`app.firm_search_usage`)
+
+고객이 업체 이름으로 다른 업체를 찾는 검색(`searchFirms`, #936)의 계정별 하루 횟수다([ADR 0099](../adr/0099-firm-lookup-reads-firm-round-mart.md)
+결정 6의 계정당 횟수 한도).
+
+- **한 줄은 (계정 `principal_id`, KST 날짜, 센 횟수)다.** 새 검색(첫 쪽)마다 한 줄을 원자적으로 올리고 상한에 닿으면 올리지 않고 429로
+  닫는다. 같은 검색의 다음 쪽은 세지 않는다. 날짜가 바뀌면 새 줄이라 KST 0시에 다시 열린다.
+- **검색어는 담지 않는다.** 무엇을 찾았는지의 기록(ADR 0099 결정 6의 90일 검색 기록)은 보관·열람 경계를 먼저 정할 다른 일이다.
+- 지나간 날의 줄은 지워도 잃는 사실이 없다. 화면 편의가 아니라 남용 방지의 셈이다.
+
 #### 운영자 연락처·고객 전화번호 (`app.operator_contact_setting`, `app.workspace_contact_phone`)
 
 고객 화면의 `입금 확인 전`·만료·`연장 문의` 자리에 보일 운영자 전화번호와 입금 계좌, 그리고 계정마다 남긴 고객 전화번호다
@@ -514,6 +550,31 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 - **고객 전화번호는 워크스페이스마다 많아야 한 줄이다.** 가입 때 받되 넣지 않아도 된다(사용자 결정 Q1). 지우면 줄을 지운다 — 지운
   번호를 남길 업무 이유가 없다. owner만 바꾼다.
 - 전화번호는 하이픈 넣은 canonical 꼴(`010-1234-5678`)로 저장한다. 꼴은 `packages/contracts`의 `PhoneNumberText`가 정한다.
+
+#### 운영자 연락 기록과 다시 연락할 날 (`app.operator_note`, `app.operator_follow_up_change`)
+
+운영자가 고객(워크스페이스)이나 업체와 연락한 줄과, 그때 정한 다음 연락 날의 바뀜 이력이다(#695). 운영자 경로(`OperatorGuard`)만 쓴다.
+
+- **한 줄의 대상은 고객 하나이거나 업체 하나다**(check `one_target`). 고객은 `app.workspace` FK, 업체는 `core.supplier_party`를
+  가리키되 FK를 걸지 않는다 — 운영자 최근 본 업체와 같은 이유이고, 업체 존재는 남기는 문장이 같은 transaction에서 본다.
+- **연락 방법은 `phone`·`message`·`memo` 셋이고 글은 1~1000자다.** 남긴 운영자와 시각을 함께 남긴다.
+- **같은 `request_id`는 한 줄이다**(unique). 느린 망에서 남기기를 다시 보내도 줄이 늘지 않고, 같은 번호를 다른 대상에 쓰면 거절한다.
+- **숨기기는 지우지 않는다.** `retracted_at`·`retracted_by_principal_id`를 함께 채우고(check), 응답은 숨긴 줄의 글을 빼고 시각만 준다.
+- **다시 연락할 날은 바뀜 이력의 마지막 줄이다.** 날을 바꾼 기록만 `app.operator_follow_up_change`에 한 줄(날 또는 null=끝)을 남기고
+  그 기록 번호를 가리킨다. 대상마다 advisory lock을 잡고 현재 날을 읽은 뒤 쓴다. 잡힌 날이 오늘이거나 지났는데 `그대로`면 거절하고,
+  지난 날로 정하는 것도 거절한다(KST 날짜 기준).
+- 고객 목록 검색은 숨기지 않은 고객 연락 기록의 글도 본다.
+
+#### 업체 영업 안 함과 운영자가 적은 업체 전화번호 (`app.sales_decline_change`, `app.operator_firm_phone`)
+
+운영자가 영업할 업체에 남기는 두 사실이다(#712, ADR 0094 결정 2·3). 운영자 경로만 쓰고, 업체(`core.supplier_party`)는 번호로만 가리킨다.
+
+- **`영업 안 함`은 바뀜 이력의 마지막 줄이다.** 업체마다 가장 큰 `sales_decline_change_id` 줄이 지금 값이고, 켤 때만 사유(1~200자)가
+  있다(check). 켜는 줄은 같은 거래로 그 업체의 다시 연락할 날을 비운다(`operator_follow_up_change` null 한 줄, 연락 기록과 같은 업체 잠금).
+  켜진 동안 업체 연락 기록은 새 날을 받지 않는다. 업체의 사실이라 그 업체가 고객이 되거나 끝나도 그대로다.
+- **업체 전화번호는 현재값 표다.** 업체 하나에 한 줄이고 비우면 줄을 지운다(`workspace_contact_phone`과 같은 정책 — 이력은 개인정보만
+  늘린다). 저장은 계약의 정본 꼴이고, 검색은 읽을 때 숫자만 남겨 비교한다.
+- `연락함`은 저장하지 않는다. 숨기지 않은 업체 연락 기록이 있으면 연락한 것이다.
 
 ### 3.6 Principal과 Workspace identity
 
@@ -581,6 +642,7 @@ JSON은 bigint를 직접 표현하지 못하므로 HTTP path/response에서는 �
 | `eat:eligibility-area` | eaT 참가제한 `PDLC_CD` (라벨 `PDLC_NM`은 `eat-v3`부터 `code_label_observation`으로) | 관측된 `PDLC_CD` | 없음 | 같은 scheme/버전 |
 | `mois:administrative-region` | 행정안전부 **법정동코드** | 시도·시군구 두 단계만 승격 | `core.code_value_coordinate` | 같은 scheme/release |
 | `neis:school` | NEIS 학교 식별자 | 학교 | 없음 | 같은 scheme/버전 |
+| `svg-maps:south-korea-sido` | 시도 지도 도형 id(`@svg-maps/south-korea` 2.0.0, CC BY 4.0) | 도형 17 | 없음(도형은 web 정적 자산) | 같은 scheme/버전 |
 
 `SIDO_CD`/`SIGUNGU_CD`와 `PDLC_CD`가 같은 지역처럼 보여도 직접 조인하지 않는다. 소유기관과
 의미가 다른 코드 체계이므로 근거가 있는 `CodeMapping`을 통해서만 eligibility에 사용한다.
@@ -592,6 +654,14 @@ release별 사실로, 좌표는 `core.code_value_coordinate`가 CRS·근거 obse
 eaT 대응은 `core.code_mapping`의 `label_verified`(자동, 양쪽 유일 라벨 일치) 또는
 `reviewed`(사람) 행으로만 성립한다. 매핑 없음은 행의 부재이며 그 수는
 [`reference-data-coverage.md`](../operations/reference-data-coverage.md)가 센다.
+
+시도 지도 도형(ADR 0121 결정 3)은 지역의 정체가 아니라 "web 자산의 어느 path를 칠하는가"다. eaT 참가제한지역의
+시도 전체 코드(`01000`~`18000`) → 도형 대응은 `packages/db/src/seeds/eligibility-sido-shapes.ts`의 검토된 선언이
+배포마다 `core.code_mapping`에 `reviewed` 행으로 멱등하게 심는다. 근거는 eaT가 그 코드에 `{시도 축약}/전체` 라벨을
+붙인 첫 관측이며, 그 관측이 없는 코드는 행이 없다(지도에서 빠지고 목록에는 남는다). 시작 경계는 열일곱 시도 경계가
+성립한 2012-07-01(세종 출범)이다. eaT는 광주·전남을 `05000`·`13000`과 `18000 전남광주`로 함께 쓰므로(2026-12-14
+실측: `18000`은 2015년 공고부터 지금까지, `05000`·`13000`은 2026-07-13~08-03 공고에만) 서로를 유효기간으로 끊지
+않고, `18000`은 두 도형에 `overlaps` 두 줄로 잇는다. 시군구 코드는 도형에 잇지 않는다.
 
 ### 4.3 정부 코드가 없는 분류
 
@@ -746,13 +816,81 @@ revision을 재사용한다. 현행 뷰가 검증된 최신 revision을 선택�
 
 분석은 `core`의 사실을 소비하되 별도 `mart` 테이블에 저장한다.
 
-지금 존재하는 mart는 셋이고 각각 결정 화면의 한 자리를 읽는다.
+일반 빌드 흐름의 mart는 아래 셋과 참가제한지역 회차 mart, 업체 회차 mart이고, 앞의 셋은 각각 결정 화면의 한 자리를 읽는다.
 
 | 표 | grain | 읽는 화면 |
 |---|---|---|
 | `mart.org_round_summary` | `(build_id, auction_attempt_id)` | 결정(흐름·과거 회차·레일), 오늘(기관 요약) |
 | `mart.win_rate_distribution_monthly` | 대리키 + `(scope, region, org, floor_rate, award_method, month, bin)` | 결정(호가창), 비교집단 |
 | `mart.open_auction_snapshot` | `(build_id, auction_attempt_id, observed_at)` | 오늘(열린 공고), 결정(참여 수 추이) |
+
+**참가제한지역 회차 mart([ADR 0106](../adr/0106-map-aggregates-and-tile-layout.md) 결정 1·2, #911).** 심화 분석의 지역 숫자(공고 수·학교 수·보통 참여·
+낙찰 값 가운데·하한선과 차이·하한미달 비율)는 회차 요약이 아니라 이 mart에서 나온다. 회차 요약 build의 지역 축은 eaT 공고지역이고 build는
+체계 하나를 적으므로, 참가제한지역 줄은 자기 mart 이름(`eligibility_round`)과 build를 갖는다 — build의 `region_scheme`은
+`eat:eligibility-area`다(AGENTS 6). 한 build가 두 표를 함께 채우고 함께 회수된다. 두 표는 build 원장 말고는 FK가 없다(core FK는 만들 때
+백필 투영과 잠금이 부딪친다, EAT-340). 표와 등록은 #911이 두었고 채우는 빌더(`mart/eligibility_round.py`·`eligibility_round_summary.py`)는
+#922가 더했다. 과거 기록 예약(`eatbid-history-marts`)이 회차 요약과 같은 회차에 만들고, 예약이 넘기는 공고지역 체계 인자와 상관없이 build의
+체계는 참가제한지역으로 고정된다(`FIXED_REGION_SCHEMES`). web 읽기 캐시가 없는 mart라 캐시 무효화 범위에는 싣지 않는다(ADR 0121 결정 6).
+
+| 표 | grain | 담는 것 |
+|---|---|---|
+| `mart.eligibility_round` | `(build_id, auction_attempt_id, eligibility_area_code_value_id)` — 한 회차가 여러 지역에 열리면 지역마다 한 줄 | 개찰 시각, 기관, 낙찰 방식, 하한율, 품목 원자, 기초금액(통화), 참여 업체 수·투찰 수·하한미달 투찰 수, 결과 갈래(`awarded`·`not-awarded`·`roster-pending`·`unknown`), 낙찰 업체, 낙찰 값(기초금액 대비 투찰률)과 하한선과의 차이(%p), 함께 연 공고·시도 전체 제한 여부, 최신 개정본의 마감 시각(참가 가능 지역 미리보기의 하루별 마감 수, #1014 — 열이 생기기 전 build는 비어 있다) |
+| `mart.eligibility_area_period_summary` | `(build_id, eligibility_area_code_value_id, period)` — 기간은 `12m`·`6m` | 기간 경계(KST 날짜), 공고 수·학교 수·낙찰 회차 수, 참여 가운데·낙찰 값 가운데·하한선과 차이 가운데, 투찰 수와 하한미달 투찰 수(비율은 분자·분모로) |
+
+조건(품목·기초금액 범위)이 붙은 숫자는 요약이 아니라 회차 줄에서 `(build_id, eligibility_area_code_value_id, opened_at desc)` 인덱스 범위로
+그 자리에서 센다. 물린 build는 회차 요약처럼 3시간 뒤 회수한다.
+
+셈 규칙(#922):
+
+- **기간**은 개찰 시각의 KST 날짜로 build `as_of` 날짜까지(포함) 거슬러 12달·6달이다(달력 달로 자르지 않는다). 줄 표는 12달 줄만 싣는다.
+- **공고 하나**는 최신 개정본(관측 번호 순)이고, 지역은 그 개정본의 참가제한지역 코드다. 개찰이 공고보다 45일 넘게 뒤인 회차는 회차 요약의
+  격리와 같은 판정으로 뺀다. 참가제한지역을 관측하지 못한 회차는 줄이 없다(제한 없음과 다르다).
+- **결과 갈래**: 어느 개정본에든 낙찰 결정이 있으면 `awarded`, 명단 줄이 있고 낙찰이 없으면 `not-awarded`, 명단 계약이 빈 명단을 말하면
+  `roster-pending`, 그 밖은 `unknown`이다. 명단이 없는 회차의 참여·투찰 수는 0이 아니라 없음이다.
+- **품목**은 품목 원자 연결이 정확히 하나일 때만 싣는다. 둘 이상인 회차와 연결 없는 회차는 없음이다.
+- **요약 가운데값**은 낙찰 회차만 세고(표본 수 `awarded_round_count`) 짝수 표본은 두 가운데의 정확한 평균이다(저장 열 자릿수로 반올림).
+  하한미달 비율의 분모는 하한미달을 셀 수 있었던 회차(예정가격 관측)의 투찰만 더한다. 그 지역에 그 기간 회차가 없으면 0과 없음의 줄이 있다.
+- 옛 광주·전남 코드(`05`·`13` 접두사)는 매핑하지 않고 자기 code value 줄로 남는다(AGENTS 6) — 2026-12 기준 12달 안에 171건이다.
+
+**업체 회차 mart([ADR 0099](../adr/0099-firm-lookup-reads-firm-round-mart.md), #935).** 업체 상세의 모든 칸(요약·달별 막대·값 점·넣은 공고 표·
+자주 넣은 학교·가져간 업체)은 업체 하나의 줄 범위에서 그 자리에서 센다. `core.bid_submission`은 개정본마다 명단을 다시 쌓아 공고·업체 한 쌍당
+약 8.7행이라, 요청마다 개정본 정리·단위 변환·낙찰 판정을 다시 하지 않도록 이 mart가 한 번 정리한다. 표 하나(`mart.firm_round_entry`)이고
+build 원장 말고는 FK가 없다(EAT-340). 빌더는 `mart/firm_round.py`이고, 과거 기록 예약이 아니라 밤 예약 `eatbid-firm-marts`(매일 21:36 KST,
+`build-history-marts --set firm`)가 하루 한 번 만든다 — 업체 상세는 마감 전날 밤에 쓰여 그날 낮 개찰까지 담으면 되고, 24달 줄을 하루 네 번
+다시 쓰면 같은 mutex를 오래 잡는다. 물린 build는 3시간 뒤 회수한다. web 읽기 캐시가 없는 mart라 캐시 무효화 범위에 싣지 않는다.
+
+| 표 | grain | 담는 것 |
+|---|---|---|
+| `mart.firm_round_entry` | `(build_id, supplier_party_id, opened_at, auction_attempt_id)` — 공고 하나에 업체 하나가 한 줄 | 기관, 낙찰 방식, 하한율, 품목 원자(하나일 때만), 명단 업체 수, 이 업체가 낸 투찰 수, 이 업체 값·개찰 뒤 하한선·낙찰 값(셋 다 기초금액 대비 투찰률), 결과 갈래(`awarded`·`above-floor`·`below-floor`·`not-awarded`·`unknown`), 낙찰 업체, 그 줄의 상호 원문 |
+
+업체 하나의 기간은 PK 앞 열 `(build_id, supplier_party_id, opened_at)` 범위로, 기관 하나의 기간은 `(build_id, organization_id, opened_at desc)`
+인덱스로 읽는다. 업체 쪽 인덱스를 PK와 따로 두지 않는 것은 사본 크기 때문이다(ADR 0099 Consequences).
+
+셈 규칙(#935):
+
+- **기간**은 개찰 시각의 KST 날짜로 build `as_of` 날짜까지(포함) 거슬러 24달이다. 개찰이 공고보다 45일 넘게 뒤인 회차는 뺀다(회차 요약의 격리와 같은 판정).
+- **명단**은 그 공고 최신 개정본(관측 번호 순)의 명단이다. 명단 줄이 없는 공고는 업체 줄도 없다.
+- **낙찰 업체**는 회차 요약과 같은 규칙이다 — 최신 개정본에 붙은 낙찰 결정. 같은 core로 만든 두 build가 같은 낙찰자를 내는지 통합 시험이 본다.
+  참가제한지역 mart는 "어느 개정본에든 낙찰 결정"을 쓰므로 최신 개정본이 결정을 잃은 드문 공고에서 둘이 갈릴 수 있다.
+- **대표 투찰**: 한 업체가 한 공고에 여러 번 냈으면 낙찰된 투찰, 그다음 원천 순위, 명단 순번 순으로 하나를 싣고 낸 수를 따로 둔다. 값을 평균하지 않는다.
+- **결과 갈래**: 낙찰 결정이 이 업체면 `awarded`, 결정이 없으면 `not-awarded`. 다른 업체가 낙찰이면 이 업체 사정률을 하한율과 견줘
+  `below-floor`·`above-floor`이고, 하한율이 없거나 예정가격을 관측하지 못했으면(추첨 전 0) `unknown`이다.
+- **값**은 예정가격 ÷ 기초금액이 0.5~2 밖이면 셋 다 없음이다(EAT-365). 사정률 절댓값이 10,000 이상인 투찰은 원천이 다른 값을 적은 것이라
+  그 업체 값만 없음이고 줄과 판정은 남는다.
+- **상호**는 그 줄 명단의 원문이다. 상호가 바뀐 업체도 숫자 id 하나로 묶이고, 줄마다 그때의 상호를 갖는다(ADR 0063). 이름으로 묶지 않는다(AGENTS 2).
+
+**화면에 처음 보인 시각(#911).** 줄 표지 `N분 전 들어옴`과 오늘 수집 칸은 수집이 처음 본 시각(`ingest.attempt_first_seen`, API 역할은 못 읽음)이
+아니라 그 줄이 처음 실린 build의 활성화 시각을 읽는다. 활성 전환이 `activated_at`에 계획의 `computed_at`을 적으므로 빌더가 채우기 거래
+안에서 값을 정한다.
+
+- `mart.open_auction_snapshot.first_visible_at`: 앞 활성 스냅샷 build에 있던 공고는 그 값을 잇고, 없던 공고만 이 build의 활성화 시각을 받는다.
+- `mart.org_round_summary.result_visible_at`: 앞 활성 회차 요약 build에 명단 없이 있던 회차에 명단(`list_count`)이 생긴 때 그 build의 활성화
+  시각을 받고, 이미 명단이 있던 회차는 값을 잇는다. 명단이 없으면 null이다.
+- 둘 다 null은 "모름"이다. 앞 활성 build가 없는 첫 build, 열이 생기기 전부터 있던 줄, 앞 build에 없다가 명단을 들고 처음 나타난 회차(백필·재처리로
+  들어온 지난 회차)가 그렇다 — 지금 시각으로 메우면 이미 있던 줄 수천 건이 방금 들어온 것으로 보인다(AGENTS 3). 활성 build 안에서 최근 줄부터
+  읽는 인덱스 `(build_id, *_visible_at desc)`가 각각 있다.
+
+`ingest.run`에는 수집 표지가 갈래마다 마지막으로 끝난 회차를 찾는 인덱스 `ingest_run_mode_status_ended_idx (mode, status, ended_at desc)`가 있다.
 
 `mart.open_auction_snapshot`은 목록 관측만으로 만들어지지 않는다. 목록에는 마감·기초금액·참여 수만
 있고 하한율·품목·지역·기관 이름·제목·공고번호가 없어서, 빌더가 같은 `auction_attempt`의 **최신
@@ -798,14 +936,16 @@ scheme_namespace, fragment, row_count)`에 build마다 남기고, 운영 기대 
 그 개정본과 지금 최신 개정본(관측 번호 순, ADR 0065)의 K2 입력 열이 모두 같을 때만 쓴다 — 개정본 번호는 상세를 다시 받을
 때마다 바뀌므로 비교하지 않는다. 금액은 저장하지 않는다 — 서버가 배수와 그때의 기초금액·하한율로 만든다.
 
-**확인 대상 성적 mart 둘([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 6·8).** 운영자 확인 대상마다 지난 12달을 재생한 성적이다.
-build 하나가 활성 확인 대상 전부의 성적을 담는다 — 새 대상을 계산할 때 앞 활성 build의 다른 대상 줄을 계보 열(`computed_in_build_id`·
-발행·`calc_version`·`computed_at`)째 옮기고 그 대상 줄만 새로 넣어 원자적으로 활성화한다. 뺀 대상의 줄은 옮기지 않는다.
+**업체 성적 mart 둘([ADR 0090](../adr/0090-value-models-behind-one-port.md) 결정 6, [ADR 0123](../adr/0123-value-model-firm-month-score-in-dataplane-replay.md)).**
+성적 대상 업체(운영자 확인 대상 + 값 받는 등록 업체)마다 지난 12달을 B0·K2·V6로 재생한 성적이다. 키는 업체 번호다.
+build 하나가 대상 업체 전부의 성적을 담는다 — 한 업체를 계산할 때 앞 활성 build의 다른 업체 줄을 계보 열(`computed_in_build_id`·
+발행·`calc_version`·`computed_at`)째 옮기고 그 업체 줄만 새로 넣어 원자적으로 활성화한다. 대상에서 빠진 업체의 줄은 옮기지 않는다.
+달이 넘어가면(활성 줄의 끝 달이 지난 달보다 앞서면) 업체마다 다시 계산한다.
 
 | 표 | grain | 만드는 곳 | 읽는 자리 |
 |---|---|---|---|
-| `mart.value_model_score` | `(build_id, value_check_target_id, award_month_kst, model_id, source)` — 모델은 `b0`·`k2`, 출처는 `replay` | 5분마다 `value-check-replay` | 운영 성적 화면의 확인 대상 줄 |
-| `mart.value_model_score_target` | `(build_id, value_check_target_id)` — 재생 달 범위, 읽기·계산에 걸린 초 | 성적 build 개시(걸린 초 0)와 채움 | 확인 대상 계산 상태, 걸린 시간 |
+| `mart.value_model_score` | `(build_id, supplier_party_id, award_month_kst, model_id, source)` — 모델은 `b0`·`k2`·`v6`, 출처는 `replay` | 5분마다 `value-check-replay` | 운영 성적 화면의 확인 대상 줄, 이번 달 선정(#1003) |
+| `mart.value_model_score_target` | `(build_id, supplier_party_id)` — 재생 달 범위, 읽기·계산에 걸린 초 | 성적 build 개시(걸린 초 0)와 채움 | 업체 계산 상태, 걸린 시간, 달 넘김 판정 |
 
 줄마다 그 달 업체가 실제로 낸 하한 90% 공고 수, 모델 값의 기대 낙찰·재생 낙찰·금액, 같은 공고에서 업체 실제 값의 같은 숫자, 두 값의
 낙찰 차이와 금액 차이의 95% 운 구간을 담는다. 모델 값을 못 낸 달은 이유(`below-memory-minimum`: 직전 석 달 70건 미만,

@@ -72,7 +72,9 @@ describe('등록 사업자 command', () => {
     const request = requestDouble([]);
 
     for (const businessId of ['01', '-1', '1.5', '']) {
-      expect(setMyBusinessLocationWith(request, { businessId, addressText: '주소' })).rejects.toThrow();
+      expect(
+        setMyBusinessLocationWith(request, { businessId, addressText: '주소' })
+      ).rejects.toThrow();
     }
   });
 

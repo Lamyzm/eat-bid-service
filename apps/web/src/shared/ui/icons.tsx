@@ -36,6 +36,7 @@ import {
   IconDotsVertical,
   IconEdit,
   IconExternalLink,
+  IconEye,
   IconEyeOff,
   IconFile,
   IconFileText,
@@ -46,6 +47,7 @@ import {
   IconFolder,
   IconGripVertical,
   IconHelpCircle,
+  IconInbox,
   IconInfoCircle,
   IconItalic,
   IconLayoutDashboard,
@@ -55,13 +57,18 @@ import {
   IconLock,
   IconLogin,
   IconLogout,
+  IconMaximize,
   IconMessage,
+  IconMinimize,
   IconMinus,
+  IconZoomReset,
   IconMoon,
   IconMusic,
   IconPalette,
   IconPaperclip,
   IconPhone,
+  IconPlayerPause,
+  IconPlayerPlay,
   IconPhoto,
   IconPizza,
   IconPlus,
@@ -113,6 +120,9 @@ export const Icons = {
   help: IconHelpCircle,
   info: IconInfoCircle,
   spinner: IconLoader2,
+  // 자동 반영 멈춤·다시 켜기(live-intake 머리).
+  pause: IconPlayerPause,
+  play: IconPlayerPlay,
   search: IconSearch,
   settings: IconSettings,
   trash: IconTrash,
@@ -129,6 +139,7 @@ export const Icons = {
 
   // Layout
   dashboard: IconLayoutDashboard,
+  inbox: IconInbox,
   kanban: IconLayoutKanban,
   panelLeft: IconLayoutSidebar,
 
@@ -179,6 +190,9 @@ export const Icons = {
   plusCircle: IconCirclePlus,
   xCircle: IconCircleX,
   minus: IconMinus,
+  maximize: IconMaximize,
+  minimize: IconMinimize,
+  zoomReset: IconZoomReset,
 
   // Theme
   sun: IconSun,
@@ -201,6 +215,7 @@ export const Icons = {
   // Data / Charts
   trendingDown: IconTrendingDown,
   trendingUp: IconTrendingUp,
+  eye: IconEye,
   eyeOff: IconEyeOff,
   adjustments: IconAdjustmentsHorizontal,
 

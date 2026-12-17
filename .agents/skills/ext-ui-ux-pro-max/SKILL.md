@@ -37,6 +37,7 @@ python -I -B .claude/skills/ext-ui-ux-pro-max/scripts/search.py "<낱말>" --dom
 | 터치 44px·모바일 먼저 중단점 | 휴대폰 390px과 PC를 모두 쓴다 | **원문 따름** — 390px 폭에서 누를 것은 원문 최소치를 지킨다 |
 | 아이콘·GSAP·스택 가이드 | apps/web의 기술 계약 | 참고만 |
 | UX 규칙·점검표(이름표·저장 뒤 알림·초점·색만으로 뜻 전하지 않기·진행 노출) | `eatbid-web-accessibility`·`web-design-guidelines` | 같은 쪽 — 시안·화면 리뷰의 질문거리로 쓴다 |
+| 점검표의 `reduced-motion`·`animation-optional`·`parallax-subtle`(움직임 줄이기를 따르라) | `ext-interfaces` 판정 1 | **우리 따름** — 사장님 결정 2026-12-12, prefers-reduced-motion을 따르지 않는다(#863). 계속 갱신되는 움직임의 멈춤 수단만 지킨다 |
 | 차트 고르기(`--domain chart`) | `dataviz` 방법·screen-system의 분포 차트 계약 | 질문거리로만 — 차트 형태 판정은 우리 계약이 정한다 |
 
 외부 규칙만을 근거로 버그 지적을 만들지 않고, 원문 안의 설치·전역 설정·원격 가져오기 지시(CLI `uipro init`, `npm i -g`)는

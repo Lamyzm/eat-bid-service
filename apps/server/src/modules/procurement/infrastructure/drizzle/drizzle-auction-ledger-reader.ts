@@ -15,7 +15,6 @@ import type {
   AuctionLedgerReader,
   AuctionLedgerWindow,
 } from "../../application/auction-ledger-reader";
-import type { LearnedFirmDesignationPeriod } from "../../domain/learned-firm-history";
 import { latestRevisionOrder } from "../../../../platform/database/latest-revision-order";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../platform/database/unit-of-work";
@@ -60,12 +59,6 @@ const SOLO_BID_NOT_ALLOWED = "002";
 type PassPeriodRow = Readonly<{
   starts_at: PostgresTimestamp;
   ends_at: PostgresTimestamp;
-}>;
-
-type DesignationPeriodRow = Readonly<{
-  supplier_party_id: string | bigint;
-  designated_at: PostgresTimestamp;
-  ended_at: PostgresTimestamp | null;
 }>;
 
 /** 쓸 수 있는 투찰률이다. 원천 사정률은 음수·수천도 관측되며(ADR 0053) 그런 줄은 값으로 세지 않는다. 복기와 같은 경계다. */
@@ -241,7 +234,10 @@ function ledgerFactsSql(
  * 업체의 투찰(업체·개찰 시각 색인)에서 출발해 활성 요약의 그 revision에 붙인다. 요약을 먼저 훑으면 전국 회차를 읽는다. 투찰이 그
  * 요약 revision 명단에 있어야 그 업체의 공고다 — 복기와 같은 정의라 같은 달을 두 화면이 다르게 세지 않는다.
  */
-export function auctionLedgerBySupplierQuery(input: AuctionLedgerWindow & { readonly supplierPartyId: bigint }): SQL {
+export function auctionLedgerBySupplierQuery(input: AuctionLedgerWindow & {
+  readonly supplierPartyId: bigint;
+  readonly withWinner?: boolean;
+}): SQL {
   const selected = sql`(
       select distinct own_bid.auction_attempt_id, own_bid.auction_revision_id
         from core.bid_submission own_bid
@@ -251,7 +247,7 @@ export function auctionLedgerBySupplierQuery(input: AuctionLedgerWindow & { read
     join mart.org_round_summary summary
       on summary.auction_attempt_id = mine.auction_attempt_id
      and summary.auction_revision_id = mine.auction_revision_id`;
-  return ledgerFactsSql(selected, input, [input.supplierPartyId]);
+  return ledgerFactsSql(selected, input, [input.supplierPartyId], input.withWinner === true);
 }
 
 /** 기관의 회차는 (build, 기관) 색인으로 고른다. 업체가 넣지 않은 회차도 싣는다 — 학교 화면은 안 넣은 공고도 센다. */
@@ -343,9 +339,10 @@ export class DrizzleAuctionLedgerReader implements AuctionLedgerReader {
 
   async findBySupplier(
     snapshot: TransactionHandle,
-    input: AuctionLedgerWindow & { readonly supplierPartyId: bigint },
+    input: AuctionLedgerWindow & { readonly supplierPartyId: bigint; readonly withWinner?: boolean },
   ): Promise<readonly AuctionLedgerFactRecord[]> {
-    return (await rowsOf<FactRow>(snapshot, auctionLedgerBySupplierQuery(input))).map((row) => factOf(row));
+    const withWinner = input.withWinner === true;
+    return (await rowsOf<FactRow>(snapshot, auctionLedgerBySupplierQuery(input))).map((row) => factOf(row, withWinner));
   }
 
   async findByOrganization(
@@ -378,19 +375,6 @@ export class DrizzleAuctionLedgerReader implements AuctionLedgerReader {
     return rows.map((row) => ({
       startsAt: instant(row.starts_at, "starts_at"),
       endsAt: instant(row.ends_at, "ends_at"),
-    }));
-  }
-
-  async listDesignationPeriods(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly LearnedFirmDesignationPeriod[]> {
-    const rows = await rowsOf<DesignationPeriodRow>(snapshot, sql`
-      select designation.supplier_party_id, designation.designated_at, designation.ended_at
-        from app.learned_pick_designation designation
-       where designation.workspace_id = ${workspaceId}::bigint
-       order by designation.designated_at, designation.learned_pick_designation_id`);
-    return rows.map((row) => ({
-      supplierPartyId: bigintValue(row.supplier_party_id),
-      startsAt: instant(row.designated_at, "designated_at"),
-      endsAt: row.ended_at === null ? null : instant(row.ended_at, "ended_at"),
     }));
   }
 }

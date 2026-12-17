@@ -142,6 +142,7 @@ describe("canonical column 계약", () => {
       "source_roster_size",
       "source_category_label",
       "lineage_observed",
+      "posted_at",
     ]);
     expect(columnNullability(auctionRevision)).toEqual({
       auction_revision_id: true,
@@ -157,6 +158,7 @@ describe("canonical column 계약", () => {
       opened_at: false,
       base_amount: false,
       planned_amount: false,
+      posted_at: false,
       floor_rate: false,
       currency: true,
       roster_submission_count: false,

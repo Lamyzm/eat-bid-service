@@ -2,6 +2,10 @@
 
 - Status: Accepted
 - Date: 2026-12-09
+- Superseded-in-part-by: [0118](0118-every-registered-business-gets-its-own-value.md) — 결정 10 조각 A의 "값 받는 업체"에 기대는 부분(장부
+  안/바깥, 지정 이력 시점, 운영자 `learned` 뜻, `target_since`의 `designated_at`)을 대체한다(2026-12-11).
+  [0123](0123-value-model-firm-month-score-in-dataplane-replay.md) — 결정 8의 성적 대상(확인 대상뿐)·키(확인 대상 번호)·"한 번 계산하면
+  끝"을 대체한다. 대상은 값 받는 업체까지, 키는 업체, 달이 넘어가면 다시 매긴다(2026-12-16).
 - Supersedes: [ADR 0076](0076-learned-pick-as-recommended-amount-engine.md) 결정 3(계산 대상)·6(서버가 값을 고르는 규칙)·12(중단 기준)를
   아래 결정으로 대체한다. 0076의 나머지(모형·값을 dataplane이 mart에 만든다, Argo 실행, `learn` 꼴, 근거 공시, 연구 대조 세 겹, 봉인 채점으로만
   바뀐다)는 그대로다. [ADR 0089](0089-account-pass-gates-values.md)의 이용권 판정·학습 지정(값 모양)·장부의 업체 열은 그대로 따른다.

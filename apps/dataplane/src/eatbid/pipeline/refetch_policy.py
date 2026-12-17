@@ -142,6 +142,18 @@ def select_detail_refetch(
     )
 
 
+def select_watch_detail(rows: Sequence[BidListRow], new_ids: Sequence[str]) -> DetailSelection:
+    """감시 줄의 상세 대상은 `new`뿐이다(ADR 0115 결정 3). 신호 변경·마감 뒤 창·정정은 정시 수집 몫이라 부르지 않는다."""
+    listed = {row.external_bid_id for row in rows}
+    chosen = tuple(sorted({key for key in new_ids if key in listed}, key=int))
+    return DetailSelection(
+        external_bid_ids=chosen,
+        reasons={key: "new" for key in chosen},
+        unchanged_count=len(listed) - len(chosen),
+        baseline_source_release_id=None,
+    )
+
+
 def _reason_for(
     row: BidListRow,
     *,

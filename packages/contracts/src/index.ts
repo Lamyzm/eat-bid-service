@@ -1,6 +1,7 @@
 export * from "./common/problem-details";
 export * from "./api/operation";
 export * from "./api/registry";
+export * from "./operations/operation-budgets";
 export * from "./operations/health";
 export * from "./atoms/business-number";
 export * from "./atoms/calendar";
@@ -55,8 +56,12 @@ export {
 } from "./api/v1/code-schemes";
 export * from "./api/v1/eligibility-areas";
 export * from "./api/v1/extension";
+export * from "./api/v1/firms";
+export * from "./api/v1/search";
+export * from "./api/v1/intake";
 export * from "./api/v1/me";
 export * from "./api/v1/operator";
+export * from "./api/v1/organizations";
 export * from "./api/v1/session";
 export * from "./ingestion/v1/normalized-code-release";
 export * from "./ingestion/v1/normalized-code-vocabulary";
@@ -75,5 +80,6 @@ export * from "./ingestion/v2/resources/reserve-price-draw";
 export * from "./ingestion/v2/resources/attempt-link";
 export * from "./ingestion/v2/resources/auction-terms";
 export * from "./ingestion/v2/resources/location";
+export * from "./ingestion/v2/resources/schedule";
 export * from "./ingestion/v2/normalized-auction";
 export * from "./portable-registry";

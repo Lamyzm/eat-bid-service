@@ -14,10 +14,12 @@ import type { AuctionAmountAccess } from "../../../entitlement/application/aucti
 import type { MarketPickCell, MarketPickDecision } from "../../application/decide-market-pick";
 import type { MyBidBoardRecord, MyBidBoardRowRecord } from "../../application/get-my-bid-board";
 import { BID_POSITION_RULE } from "../../domain/bid-position-rule";
+import { businessCellWire, cellWire } from "./bid-board-cell.presenter";
 import { businessValueWire } from "./business-bid-value.presenter";
 import { learnedFirmCellWire, learnedPickHeadWire } from "./learned-pick.presenter";
 import { marketPositionWire, morningHabitCellWire, morningHabitMethodWire, ruleResultWire } from "./auction-bid-position.presenter";
 import { supplierFirmWire } from "./operator-firm.presenter";
+import { businessValueModelsWire } from "./value-models.presenter";
 
 function marketPickHeadWire(decision: MarketPickDecision): BidBoardMarketPickWire {
   const { method, window } = decision;
@@ -80,7 +82,8 @@ function rowWire(row: MyBidBoardRowRecord, include: RowIncludes): BidBoardRowWir
       ? {
         learnedPick: row.learnedPick === null ? null : {
           firm: learnedFirmCellWire(row.learnedPick.firm),
-          others: row.learnedPick.others === null ? null : marketCellWire(row.learnedPick.others),
+          // 계정 안 다른 사업장의 조율 값은 #827에서 걷었다. 계약 칸은 옛 클라이언트를 위해 남기고 늘 null이다.
+          others: null,
         },
       }
       : {}),
@@ -96,6 +99,12 @@ function rowWire(row: MyBidBoardRowRecord, include: RowIncludes): BidBoardRowWir
           value: businessValueWire(entry.value),
         })),
       }),
+    // `include=business-cells`일 때만 key를 싣는다(#919).
+    ...(row.businessCells === null ? {} : { businessCells: row.businessCells.map(businessCellWire) }),
+    // 둘러보기에서 `include=firm-cell`일 때만 key를 싣는다(#963).
+    ...(row.firmCell === null ? {} : { firmCell: cellWire(row.firmCell) }),
+    // `include=value-models`일 때만 key를 싣는다(ADR 0124).
+    ...(row.valueModels === undefined ? {} : { valueModels: row.valueModels.map(businessValueModelsWire) }),
   };
 }
 
@@ -138,5 +147,13 @@ export function toMyBidBoardResponse(record: MyBidBoardRecord): MyBidBoardV1Resp
       amountAccess: record.amountAccessRequested,
     })),
     truncated: record.truncated,
+    // 쪽 나눔을 요청했을 때만 key를 싣는다(#919). 옛 web이 strict 응답 검증으로 거부하지 않게 한다.
+    ...(record.page === null ? {} : {
+      page: {
+        nextCursor: record.page.nextCursor === null ? null : bigintText(record.page.nextCursor),
+        openAuctionBuildId: record.page.openAuctionBuildId === null ? null : bigintText(record.page.openAuctionBuildId),
+        valueLedgerAt: instantText(record.page.valueLedgerAt),
+      },
+    }),
   };
 }

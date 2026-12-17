@@ -2,7 +2,16 @@ import { describe, expect, test } from 'bun:test';
 
 import { accountRoutes, isCurrentRoute } from '@/routing/current-route';
 
-import { accountTabs, adminMenu, adminNavGroups, mainMenu } from './nav-config';
+import {
+  accountTabs,
+  adminMenu,
+  adminNavGroups,
+  isCurrentNavItem,
+  mainMenu,
+  menuGroups,
+  operatorMenuGroup,
+  upcomingTabs
+} from './nav-config';
 
 describe('위 머리 메뉴', () => {
   test('메뉴는 결과·넣을 공고·성적·심화 분석 넷이고 결과가 맨 앞이다', () => {
@@ -21,6 +30,42 @@ describe('위 머리 메뉴', () => {
   });
 });
 
+describe('메뉴 묶음(#997 안 1+2)', () => {
+  test('묶음은 위 메뉴 넷과 내 계정이고 묶음 첫 줄은 그 메뉴의 주소다', () => {
+    expect(menuGroups.map((group) => group.label)).toEqual([
+      '결과',
+      '넣을 공고',
+      '성적',
+      '심화 분석',
+      '내 계정'
+    ]);
+    for (const menu of mainMenu) {
+      const group = menuGroups.find((entry) => entry.label === menu.title);
+      expect(group?.items[0]?.url).toBe(menu.url);
+    }
+  });
+
+  test('주소가 아직 없는 탭은 묶음에 없고, 그 탭의 묶음 이름은 있는 묶음이다', () => {
+    const titles = menuGroups.flatMap((group) => group.items.map((item) => item.title));
+    for (const upcoming of upcomingTabs) {
+      expect(titles).not.toContain(upcoming.title);
+      expect(menuGroups.map((group) => group.label)).toContain(upcoming.group);
+    }
+  });
+
+  test('업체 찾기는 메뉴나 탭으로 두지 않는다 — 머리 찾기 칸 하나가 길이다(#938)', () => {
+    const titles = [...menuGroups, operatorMenuGroup].flatMap((group) =>
+      group.items.map((item) => item.title)
+    );
+    expect(titles.some((title) => title.includes('업체'))).toBe(false);
+  });
+
+  test('운영 묶음은 운영 왼쪽 메뉴와 같은 줄이고 사용자 화면에 운영자 표지를 달지 않는다', () => {
+    expect(operatorMenuGroup.note).toBeUndefined();
+    expect(operatorMenuGroup.items).toEqual(adminMenu.flatMap((group) => group.items));
+  });
+});
+
 describe('지금 화면 판정', () => {
   test('같은 주소와 그 아래 주소는 그 메뉴의 화면이다', () => {
     expect(isCurrentRoute('/work', '/work')).toBe(true);
@@ -34,10 +79,17 @@ describe('지금 화면 판정', () => {
 });
 
 describe('운영 왼쪽 메뉴', () => {
-  test('운영 메뉴는 고객이 맨 앞이고 모든 항목이 운영 주소 아래다', () => {
-    const items = adminMenu.flatMap((group) => group.items);
-    expect(items[0]?.title).toBe('고객');
-    for (const item of items) expect(item.url.startsWith('/admin/')).toBe(true);
+  test('운영 메뉴는 할 일이 맨 앞이고 나머지 항목은 운영 주소 아래다', () => {
+    const [first, ...rest] = adminMenu.flatMap((group) => group.items);
+    expect([first?.title, first?.url]).toEqual(['할 일', '/admin']);
+    for (const item of rest) expect(item.url.startsWith('/admin/')).toBe(true);
+  });
+
+  test('할 일은 /admin 그 주소에서만 켜지고 고객 메뉴는 고객 화면 아래에서도 켜진다', () => {
+    const [tasks, customers] = adminMenu.flatMap((group) => group.items);
+    expect(isCurrentNavItem('/admin', tasks!)).toBe(true);
+    expect(isCurrentNavItem('/admin/customers', tasks!)).toBe(false);
+    expect(isCurrentNavItem('/admin/customers/12', customers!)).toBe(true);
   });
 
   test('운영 명령 검색은 운영 메뉴 다음에 사장님 화면 메뉴 넷을 둔다', () => {

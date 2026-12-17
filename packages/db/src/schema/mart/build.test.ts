@@ -73,6 +73,8 @@ describe("mart.build 스키마", () => {
       "learned_pick_model",
       "learned_pick_value",
       "value_model_score",
+      "eligibility_round",
+      "firm_round_entry",
     ]);
     expect([...martBuildStatuses]).toEqual(["building", "verified", "active", "superseded", "failed"]);
     expect(checkNames(martBuild)).toContain("mart_build_name_allowed");

@@ -1,9 +1,10 @@
-/** @module 책임: GitHub issue branch를 원격에 올리고 그 issue를 닫는 pull request를 열어 CI 초록에 자동 병합되게 하는 절차를 소유한다. */
+/** @module 책임: GitHub issue branch를 원격에 올리고 그 issue를 닫는 pull request를 열어 CI 초록에 자동 병합되게 하는 절차를 소유한다. 본문 기록 게이트(디자인 리뷰·운영 마이그레이션 시험)는 원격에 닿기 전에 CI와 같은 판정으로 먼저 본다. */
 import { spawnSync } from "node:child_process";
 
 import { readFileSync } from "node:fs";
 
 import { describeVerdict, judgeDesignReview } from "./design-review.mjs";
+import { describeProofVerdict, judgeMigrationProof } from "./migration-proof.mjs";
 import { repositoryContext } from "./runtime.mjs";
 
 const BASE_BRANCH = "main";
@@ -34,7 +35,7 @@ export function issueFromBranch(branch) {
  *
  * `main`을 직접 올리는 경로는 여기에 없다. 병합은 pull request의 CI가 정한다(ADR 0050 결정 1).
  */
-export function planPullRequest({ branch, subject, changedPaths = [], extraBody = "" }) {
+export function planPullRequest({ branch, subject, changedPaths = [], extraBody = "", migrationProof = { ok: true } }) {
   if (!branch || branch === BASE_BRANCH) {
     return { ok: false, message: `${BASE_BRANCH}에서는 pull request를 열 수 없습니다. issue branch로 옮기세요.` };
   }
@@ -67,6 +68,15 @@ export function planPullRequest({ branch, subject, changedPaths = [], extraBody 
     return {
       ok: false,
       message: `${describeVerdict(designReview)}\n절을 담은 파일을 \`pnpm workflow:pr -- --body-file <경로>\`로 넘기세요.`,
+    };
+  }
+
+  // 사람이 운영 시험할 마이그레이션은 시험 증거 없이 원격에 닿지 않는다(ADR 0119 결정 3). 판정은 부르는 쪽이 git과 본문으로
+  // 미리 낸다(`judgeMigrationProof`) — 이 함수는 원격에 닿는 일을 계획만 하는 순수 함수로 남긴다.
+  if (!migrationProof.ok) {
+    return {
+      ok: false,
+      message: `${describeProofVerdict(migrationProof)}\n절을 담은 파일을 \`pnpm workflow:pr -- --body-file <경로>\`로 넘기세요.`,
     };
   }
 
@@ -134,7 +144,19 @@ export async function runPullRequest({ cwd = process.cwd(), args = [] } = {}) {
     .stdout.split(/\r?\n/u)
     .filter(Boolean);
 
-  const plan = planPullRequest({ branch: repository.branch, subject, changedPaths, extraBody });
+  // CI(migration-proof.mjs)는 base와 PR 병합 커밋 사이를 본다. 여기서는 merge-base와 HEAD 사이를 본다 — 새로 더한 마이그레이션은 같다.
+  const git = (gitArgs) => {
+    const result = run(repository.worktreeRoot, "git", gitArgs, { capture: true });
+    if (result.status !== 0) throw new Error(`git ${gitArgs.slice(0, 3).join(" ")} 실패(exit ${result.status})`);
+    return result.stdout;
+  };
+  // 파서(libpg-query)를 쓰는 범위 읽기는 여기서만 부른다. `cli.mjs`가 이 모듈을 정적으로 import하므로, 정적 import면 의존성
+  // 설치 없이 도는 `workflow:argo-smoke`까지 깨진다(#858 첫 CI).
+  const { judgeMigrationRange } = await import("./migration-range.mjs");
+  const { safety } = await judgeMigrationRange({ base: git(["merge-base", `origin/${BASE_BRANCH}`, "HEAD"]), head: "HEAD", git });
+  const migrationProof = judgeMigrationProof({ safety, body: extraBody, now: Date.now() });
+
+  const plan = planPullRequest({ branch: repository.branch, subject, changedPaths, extraBody, migrationProof });
   if (!plan.ok) throw new Error(plan.message);
 
   const exists = () => pullRequestExists(repository.worktreeRoot, repository.branch);

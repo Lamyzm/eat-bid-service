@@ -17,3 +17,19 @@ describe('클래스 충돌 해소(cn)', () => {
     expect(cn('max-w-xl', 'max-w-read')).toBe('max-w-read');
   });
 });
+
+describe('부품판 이름(#913)', () => {
+  test('표 글자 단(text-table)은 글자 색을 지우지 않고 옛 글자 단을 덮는다', () => {
+    expect(cn('text-label text-ink-2', 'text-table')).toBe('text-ink-2 text-table');
+  });
+
+  test('칩·표지 높이와 안쪽은 옛 높이·안쪽을 덮는다', () => {
+    expect(cn('h-12 px-5', 'h-chip px-chip')).toBe('h-chip px-chip');
+    expect(cn('rounded-chip px-2', 'rounded-badge px-badge')).toBe('rounded-badge px-badge');
+  });
+
+  test('표 줄·칸 간격 이름도 같은 축으로 읽는다', () => {
+    expect(cn('h-10', 'h-row-head')).toBe('h-row-head');
+    expect(cn('p-2', 'px-cell')).toBe('p-2 px-cell');
+  });
+});

@@ -5,11 +5,14 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { launchExtension, openPanelFor, shootSideBySide, type ExtensionBrowser } from './extension';
 
-// 시안 대조용 화면 모음이다(#318). 1366×768 창에 eaT 화면과 오른쪽 사이드 패널(400px)을 나란히 찍는다. 대조할 때만
+// 시안 대조용 화면 모음이다(#318, #982). 1366×768 창에 eaT 화면과 오른쪽 사이드 패널(360px)을 나란히 찍고, 패널만 360px과 넓게 연
+// 600px로 따로 찍는다. 대조할 때만
 // `EATBID_PANEL_SHOTS_DIR`에 저장 폴더를 주고 돌린다 — 평소 e2e에서는 건너뛴다. 가짜 eaT·가짜 Server만 쓴다.
 const SHOTS_DIRECTORY = process.env.EATBID_PANEL_SHOTS_DIR;
 const WINDOW = { width: 1366, height: 768 } as const;
-const PANEL_WIDTH = 400;
+const PANEL_WIDTH = 360;
+/** 사이드 패널을 넓게 끌어 연 폭이다. 확인표가 한 줄 네 칸으로 바뀌는지 본다. */
+const WIDE_PANEL_WIDTH = 600;
 
 test.describe.configure({ mode: 'serial' });
 test.skip(SHOTS_DIRECTORY === undefined, '시안 대조 때만 EATBID_PANEL_SHOTS_DIR로 켠다');
@@ -51,7 +54,11 @@ async function shoot(name: string, eat: Page, panel: Page): Promise<void> {
   const directory = SHOTS_DIRECTORY ?? '';
   mkdirSync(directory, { recursive: true });
   await shootSideBySide(browser, eat, panel, WINDOW, PANEL_WIDTH, path.join(directory, `${name}.png`));
-  await panel.screenshot({ path: path.join(directory, `${name}-panel.png`) });
+  for (const width of [PANEL_WIDTH, WIDE_PANEL_WIDTH]) {
+    await panel.setViewportSize({ width, height: WINDOW.height });
+    await panel.screenshot({ path: path.join(directory, `${name}-panel-${width}.png`), fullPage: true });
+  }
+  await panel.setViewportSize({ width: PANEL_WIDTH, height: WINDOW.height });
 }
 
 async function close(...pages: Page[]): Promise<void> {
@@ -182,5 +189,16 @@ test('7 새 버전 필요: 서버가 이 확장 버전을 막음(#488)', async (
   await expect(panel.getByTestId('panel-update')).toBeEnabled();
   await shoot('07b-update-not-received', eat, panel);
   await control.request.get(`${siteOrigin}/__minimum`);
+  await close(panel, eat, control);
+});
+
+test('8 eatbid 로그인 전: eaT에서 읽은 공고만 확인표에', async () => {
+  const control = await browser.context.newPage();
+  await control.goto(`${siteOrigin}/logout`);
+  const eat = await openEat(CHEONGSOL);
+  const panel = await openPanelFor(browser, eat);
+  await expect(panel.getByTestId('panel-message')).toHaveText('eatbid 로그인이 필요해요');
+  await shoot('08-eatbid-signed-out', eat, panel);
+  await control.goto(`${siteOrigin}/login`);
   await close(panel, eat, control);
 });

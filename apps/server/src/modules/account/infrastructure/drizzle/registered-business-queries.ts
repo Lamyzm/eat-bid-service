@@ -60,7 +60,7 @@ function businessNumberCandidates(number: SQL): SQL {
  * 번호 하나가 가리키는 업체 수와 가장 작은 업체 번호를 내는 lateral이다. 등록 목록과 운영자 확인 대상(ADR 0090 결정 8)이 같은 규칙을
  * 쓰도록 대조는 이 조각 하나에만 둔다 — 두 곳에 살면 한쪽만 바뀌는 순간 같은 번호가 화면마다 다른 업체에 이어진다.
  */
-function supplierPartyOf(number: SQL): SQL {
+export function supplierPartyOf(number: SQL): SQL {
   return sql`(
       select count(distinct supplier.supplier_party_id) as supplier_party_count,
              min(supplier.supplier_party_id) as supplier_party_id

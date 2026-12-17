@@ -73,6 +73,9 @@ export const auctionRevision = coreSchema.table(
     sourceCategoryLabel: text("source_category_label"),
     // 이 해석이 사슬(`lineage`) 블록을 가진 계약이었는가. 거짓은 "사슬 없음"이 아니라 "모름"이다.
     lineageObserved: boolean("lineage_observed").notNull(),
+    // 원천의 초 단위 등록 시각(`ds_info.FRST_REG_DT`, eat-v7부터)이다. `announced_at`은 날짜뿐이라 끝에서 끝까지 지연의
+    // 시작점이 못 된다(ADR 0115 결정 2). null은 "그 해석이 이 칸을 읽지 않았거나 원천이 비웠다"이고 재파싱으로 채운다.
+    postedAt: timestamp("posted_at", { withTimezone: true }),
   },
   (table) => [
     unique("auction_revision_normalized_record_key").on(table.normalizedRecordId),
@@ -127,6 +130,11 @@ export const auctionRevisionCodeValue = coreSchema.table(
   },
   (table) => [
     primaryKey({ columns: [table.auctionRevisionId, table.codeValueId, table.role] }),
+    // 참가제한지역 하나에서 공고를 찾는 경로다(#757). PK가 개정본부터라 지역으로 찾으면 표 전체(2,900만 행)를 거꾸로 훑고, 지역 분석이
+    // 창 안 요약 전체를 먼저 읽어 작은 지역도 0.3초가 바닥이었다. 참가제한지역 줄(약 570만)만 담는다 — 다른 role은 이 길로 찾지 않는다.
+    index("auction_revision_code_value_eligibility_area_idx")
+      .on(table.codeValueId, table.auctionRevisionId)
+      .where(sql`${table.role} = 'eligibility_area'`),
     // `item`은 품목 원자(`eatbid:auction-item`)다. 라벨 한 문자열이 원자 여러 행으로 투영되므로 한 revision에
     // 같은 role 행이 여럿 서며, PK가 (revision, code, role)이라 그 다중성이 허용된다(EAT-230).
     check(

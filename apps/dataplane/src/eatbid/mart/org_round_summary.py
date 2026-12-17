@@ -50,9 +50,15 @@ insert into mart.org_round_summary (
   list_count, below_day_floor_count, withdrawn_count, withdrawal_cohort_age_days,
   region_sido_code_value_id, region_sigungu_code_value_id,
   winner_supplier_party_id, supersedes_attempt_id, lineage_status, opened_month_kst,
-  quarantine_reason
+  quarantine_reason, result_visible_at
 )
 with {REGION_TRANSLATION_CTE.strip()},
+-- 이 build가 채워지는 동안 아직 활성인 앞 build다. 없으면 한 줄의 null이라 아래 cross join이 행을 지우지 않는다.
+previous as (
+  select max(build_id) as build_id
+    from mart.build
+   where mart_name = 'org_round_summary' and status = 'active'
+),
 latest as (
   select distinct on (revision.auction_attempt_id)
          revision.auction_revision_id,
@@ -149,8 +155,22 @@ select
     when latest.opened_at is not null
          and latest.opened_at > latest.announced_at + make_interval(days => %(gap_days)s)
     then %(quarantine_reason)s
+  end,
+  -- 결과(명단)가 화면에 처음 보인 시각이다. 앞 활성 build에서 이미 명단이 있던 회차는 그 값을 잇고(null이면 null — 이 열이
+  -- 생기기 전부터 있던 결과를 지금으로 찍지 않는다), 앞 build에 명단 없이 있던 회차에 명단이 생긴 때만 이 build의 활성화
+  -- 시각을 받는다. 활성 전환이 `activated_at`에 `computed_at`을 적으므로 그 값을 쓴다. 앞 build에 없던 회차가 명단을 들고
+  -- 처음 나타나면 백필·재처리로 들어온 지난 회차라 모름(null)이다 — 지금으로 찍으면 지난 결과 수천 건이 오늘 들어온 것으로
+  -- 보인다. 앞 활성 build가 없는 첫 build도 모두 null이다(AGENTS 3).
+  case
+    when roster.list_count is null or prior.auction_attempt_id is null then null
+    when prior.list_count is not null then prior.result_visible_at
+    else %(visible_at)s::timestamptz
   end
 from latest
+cross join previous
+left join mart.org_round_summary as prior
+  on prior.build_id = previous.build_id
+ and prior.auction_attempt_id = latest.auction_attempt_id
 join core.auction_organization as purchaser
   on purchaser.auction_revision_id = latest.auction_revision_id
  and purchaser.role = 'purchaser'
@@ -219,6 +239,7 @@ def fill_org_round_summary(
                 "comparable_min": COMPARABLE_PLANNED_TO_BASE_MIN,
                 "comparable_max": COMPARABLE_PLANNED_TO_BASE_MAX,
                 "region_scheme": plan.region_scheme,
+                "visible_at": plan.computed_at,
             },
         )
         row_count = cursor.rowcount

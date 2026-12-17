@@ -1,6 +1,6 @@
 /**
- * @module 책임: 고객 한 명 화면을 조립한다 — 머리(이름·고객 번호·가입 시각·로그인 메일), 왼쪽은 이용권 판·사업장·넣을 지역·변경 이력,
- * 오른쪽은 이 고객 요약과 새 고객 줄(admin-area §5·§6). 좁은 폭에서는 머리 → 이용권 → 사업장 → 넣을 지역 → 변경 이력 순서로 한 칸에 쌓는다.
+ * @module 책임: 고객 한 명 화면을 조립한다 — 머리(이름·고객 번호·가입 시각·로그인 메일), 왼쪽은 이용권 판·사업장·넣을 지역·연락 기록·변경 이력,
+ * 오른쪽은 이 고객 요약(마지막 연락·다시 연락할 날 포함)과 새 고객 줄(admin-area §5·§6, #695). 좁은 폭에서는 왼쪽 순서대로 한 칸에 쌓는다.
  */
 import { Temporal } from '@eatbid/domain';
 import Link from 'next/link';
@@ -9,12 +9,12 @@ import type { OperatorAccountPass, OperatorCustomerV1Response } from '@/api/oper
 import { Icons } from '@/shared/ui/icons';
 import { PageFrame } from '@/shared/ui/page-frame';
 
+import { ContactSummary } from '@/app/(admin)/admin/_notes/components/contact-summary';
+import { NoteBoard } from '@/app/(admin)/admin/_notes/components/note-board';
 import { BusinessAreaPanel } from '@/app/(admin)/admin/customers/[workspaceId]/_business-area/components/business-area-panel';
-import { kstDateOf } from '@/app/(admin)/admin/customers/_utils/pass-dates';
-import {
-  customerNameText,
-  momentText
-} from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
+import { customerNameText } from '@/app/(admin)/admin/customers/_utils/present-customer';
+import { momentText } from '@/app/(admin)/admin/_utils/operator-text';
 import { BusinessTable } from './business-table';
 import { CustomerName } from './customer-name';
 import { HistoryTable } from './history-table';
@@ -38,7 +38,7 @@ export function CustomerScreen({ customer, board, contactPhone }: CustomerScreen
 
   return (
     <PageFrame
-      width='wide'
+      width='flow'
       labelledBy='customer-title'
       slot='admin-customer'
       className='gap-4 pt-5'
@@ -66,7 +66,9 @@ export function CustomerScreen({ customer, board, contactPhone }: CustomerScreen
         </p>
       </div>
       <div className='grid gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]'>
-        <div className='grid min-w-0 content-start gap-4'>
+        {/* 열을 minmax(0,1fr) 하나로 못 박는다(grid-cols-1). 기본 auto 열은 가장 넓은 표의 최소 폭만큼 커져 판들이 이 고객 칸
+            밑으로 깔리고 이용권 판의 해지 단추가 가려졌다(#885). */}
+        <div className='grid min-w-0 grid-cols-1 content-start gap-4'>
           <PassBoard customer={customer} board={board} name={name} contactPhone={contactPhone} />
           <BusinessTable
             workspaceId={customer.workspaceId}
@@ -74,6 +76,7 @@ export function CustomerScreen({ customer, board, contactPhone }: CustomerScreen
             today={today}
           />
           <BusinessAreaPanel workspaceId={customer.workspaceId} businesses={customer.businesses} />
+          <NoteBoard target={{ kind: 'customer', workspaceId: customer.workspaceId }} />
           <HistoryTable workspaceId={customer.workspaceId} board={board} />
         </div>
         <aside
@@ -90,6 +93,7 @@ export function CustomerScreen({ customer, board, contactPhone }: CustomerScreen
             <dd className='text-right tabular-nums'>{counted === 0 ? '없음' : `${counted}줄`}</dd>
             <dt className='text-ink-3'>사업장</dt>
             <dd className='text-right tabular-nums'>{customer.businesses.length}</dd>
+            <ContactSummary workspaceId={customer.workspaceId} />
           </dl>
           {customer.members.length === 0 ? null : (
             <>

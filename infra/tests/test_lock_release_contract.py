@@ -33,17 +33,23 @@ def test_모든_예약은_실행_시간_상한을_가진다(manifests: ManifestS
     assert missing == []
 
 
-def test_자물쇠_풀기_예약은_전용_계정으로_10분마다_돌고_자물쇠와_비밀을_받지_않는다(
+def test_자물쇠_풀기_예약은_전용_계정으로_3분_안팎마다_돌고_자물쇠와_비밀을_받지_않는다(
     manifests: ManifestSet,
 ) -> None:
     """왜: 푸는 쪽이 같은 자물쇠를 기다리거나 DB에 매이면 풀어야 할 때 함께 멈춘다. Forbid면 풀기 회차가 걸린 채
-    풀기 자체가 멈추므로 Replace다."""
+    풀기 자체가 멈추므로 Replace다. 간격은 감시 줄(2분) 유예 3분에 맞춘 3분 이하다 — 늘리면 ADR 0115 결정 3의 최악 끊김 합과
+    `watch-tick-gap` 문턱(25분)을 다시 계산한다."""
     cron = manifests.named("CronWorkflow", RELEASER)
     spec = cron["spec"]
     assert spec["suspend"] is False
     assert spec["concurrencyPolicy"] == "Replace"
     assert spec["timezone"] == "Asia/Seoul"
-    assert spec["schedules"] == ["1,11,21,31,41,51 * * * *"]
+    ((schedule,),) = [spec["schedules"]]
+    minute, *rest = schedule.split()
+    assert rest == ["*", "*", "*", "*"]
+    minutes = sorted(int(value) for value in minute.split(","))
+    gaps = [later - earlier for earlier, later in zip(minutes, [*minutes[1:], minutes[0] + 60], strict=True)]
+    assert max(gaps) <= 3
 
     workflow_spec = spec["workflowSpec"]
     assert workflow_spec["serviceAccountName"] == RELEASER

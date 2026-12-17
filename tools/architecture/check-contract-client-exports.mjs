@@ -21,7 +21,11 @@ const clientExports = Object.freeze([
   // 지역 목록의 응답 형태를 다시 선언하게 되고, 그 순간 선언이 둘이 된다(PDR-0001).
   ["./api/v1/eligibility-areas", "./src/api/v1/eligibility-areas/index.ts"],
   // 계정 계약은 로그인·설정 화면이 소비한다. subpath가 없으면 web이 응답 형태를 다시 선언하게 된다.
+  // 수집 표지는 화면 머리가 30초마다 읽는다(ADR 0121). subpath가 없으면 web이 상태 union을 다시 선언하게 된다.
+  ["./api/v1/intake", "./src/api/v1/intake/index.ts"],
   ["./api/v1/me", "./src/api/v1/me/index.ts"],
+  // 학교 상세가 머리·요약과 자주 넣는 업체를 읽는다(#934). subpath가 없으면 web이 응답 형태를 다시 선언하게 된다.
+  ["./api/v1/organizations", "./src/api/v1/organizations/index.ts"],
   ["./api/v1/operator", "./src/api/v1/operator/index.ts"],
   ["./api/v1/session", "./src/api/v1/session/index.ts"],
 ]);
@@ -53,7 +57,10 @@ function moduleSpecifiers(sourceFile) {
 
 function resolveRelative(from, specifier) {
   const base = path.resolve(path.dirname(from), specifier);
-  return [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts")].find(existsSync);
+  // 폴더 import(`../analysis`)는 그 폴더의 index.ts다. 폴더 자체를 파일로 읽으면 EISDIR로 검사가 죽는다.
+  return [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts")].find(
+    (candidate) => existsSync(candidate) && statSync(candidate).isFile(),
+  );
 }
 
 function walkClientGraph(root, entry, findings) {

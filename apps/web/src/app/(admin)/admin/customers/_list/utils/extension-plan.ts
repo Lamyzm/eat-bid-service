@@ -8,7 +8,7 @@ import type { Temporal } from '@eatbid/domain';
 
 import type { AccountPassGrantReason, OperatorCustomerSummary } from '@/api/operator';
 
-import { kstDateOfText } from '@/app/(admin)/admin/customers/_utils/pass-dates';
+import { kstDateOfText } from '@/app/(admin)/admin/_utils/pass-dates';
 
 export interface ExtensionPlan {
   readonly months: number;

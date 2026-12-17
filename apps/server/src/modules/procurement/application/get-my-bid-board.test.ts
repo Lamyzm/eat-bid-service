@@ -1,219 +1,27 @@
 import { describe, expect, test } from "bun:test";
-import { bidRate, canonicalDecimal, fixedClock, krw, Temporal } from "@eatbid/domain";
-import { EffectRunner } from "../../../platform/effect/effect-runner";
-import { createUnitOfWork } from "../../../platform/database/unit-of-work";
-import type { ResolvedPrincipal } from "../../../platform/auth/principal-reader";
-import type { RegisteredBusinessRecord } from "../../account/application/account-repository";
-import type { RegionPreferenceRecord, RegionPreferenceRepository } from "../../account/application/region-preference-repository";
-import type { RegisteredBusinessReader } from "../../account/application/registered-business-reader";
-import { MARKET_PICK_FIXTURE } from "../domain/__fixtures__/market-position-pick";
-import { kstMonth } from "../domain/kst-month";
-import { floorRelativeRatio, type MarketRound } from "../domain/market-position-pick";
-import { DecideMorningHabitPick } from "./decide-morning-habit-pick";
+import { bidRate, canonicalDecimal, Temporal } from "@eatbid/domain";
 import type { MorningHabitReader } from "./morning-habit-reader";
-import { DecideMarketPick } from "./decide-market-pick";
-import { DecideLearnedPick } from "./decide-learned-pick";
-import type { LearnedPickModelRecord, LearnedPickReader, LearnedPickValues } from "./learned-pick-reader";
-import { GetMyBidBoard } from "./get-my-bid-board";
-import { NO_BID_DISPLAY_LEDGER, QuietBidDisplayLedger, type BidDisplayLedger } from "./bid-display-ledger";
-import type { BusinessAreaReader, BusinessAreaRecord, BusinessAreaWindow } from "./business-area-reader";
+import { QuietBidDisplayLedger, type BidDisplayLedger } from "./bid-display-ledger";
+import type { BusinessAreaWindow } from "./business-area-reader";
 import type { MarketRoundReader } from "./market-round-reader";
-import type { OpenAuctionQuery, OpenAuctionReader, OpenAuctionRecord } from "./open-auction-reader";
-import type { FirmMarketWindow, OperatorFirmMarketRecord, OperatorFirmReader } from "./operator-firm-reader";
+import type { OpenAuctionQuery } from "./open-auction-reader";
+import type { FirmMarketWindow } from "./operator-firm-reader";
 import { OperatorFirmNotFound } from "./operator-firms";
-import { amountAccessGate, type AmountAccessGate } from "../../../../fixtures/amount-access.fixture";
-import { accountLearnedFirm } from "../../../../fixtures/learned-firm.fixture";
+import { amountAccessGate } from "../../../../fixtures/amount-access.fixture";
 
-const principal = {
-  principalId: 4n,
-  workspace: { workspaceId: 4n, name: "내 워크스페이스", role: "owner" },
-} as unknown as ResolvedPrincipal;
-
-const rounds: MarketRound[] = [0, 1, 2].flatMap(() => MARKET_PICK_FIXTURE.rounds.map((ratios) => ({
-  competitorRatios: ratios.map((ratio) => floorRelativeRatio(canonicalDecimal(ratio, 8))),
-})));
-
-const linked = (supplierPartyId: bigint): RegisteredBusinessRecord => ({
-  registeredBusinessId: supplierPartyId,
-  businessNumber: "1234567890",
-  registeredAt: Temporal.Instant.from("2026-10-10T02:25:00Z"),
-  supplier: { kind: "linked", supplierPartyId },
-  location: null,
-});
-
-function auction(overrides: Partial<OpenAuctionRecord> & { readonly auctionAttemptId: bigint }): OpenAuctionRecord {
-  return {
-    organization: { organizationId: 1n, label: "주촌초등학교", type: "school" },
-    itemLabel: "육류 , 가금류",
-    title: "(주촌초등학교) 2026년 11월 식재료(육류) 구입 소액수의 공고",
-    displayBidNo: "G2026-1013",
-    soloBidMethod: null,
-    changeKind: null,
-    floorRate: bidRate(canonicalDecimal("90.000", 3)),
-    region: null,
-    eligibilityAreas: null,
-    termsRevisionId: 9n,
-    closesAt: Temporal.Instant.from("2026-10-13T01:00:00Z"),
-    baseAmount: krw(canonicalDecimal("10000000.00", 2)),
-    bidCount: 52,
-    observedAt: Temporal.Instant.from("2026-10-12T14:40:00Z"),
-    sourceLastChangedAt: null,
-    orgSummary: null,
-    ...overrides,
-  };
-}
-
-const confirmed: RegionPreferenceRecord = {
-  areas: [{ codeValueId: 15653n, code: "15653", scheme: "eat:eligibility-area", label: "경남/김해시" }],
-  confirmedAt: Temporal.Instant.from("2026-10-01T00:00:00Z"),
-};
-
-function board(options: {
-  readonly preference?: RegionPreferenceRecord;
-  readonly auctions?: readonly OpenAuctionRecord[];
-  /** 여러 쪽으로 나뉜 목록이다. 쪽 번호를 cursor로 쓴다. 주면 `auctions`를 무시한다. */
-  readonly pages?: readonly (readonly OpenAuctionRecord[])[];
-  readonly market?: MarketRoundReader;
-  readonly habit?: MorningHabitReader;
-  readonly ledger?: BidDisplayLedger;
-  readonly asked?: OpenAuctionQuery[];
-  readonly now?: string;
-  /** 등록 사업자다. "unreadable"이면 읽는 순간 실패한다 — 둘러보기가 등록 사업장을 읽지 않는지 본다. */
-  readonly businesses?: readonly RegisteredBusinessRecord[] | "unreadable";
-  /** 운영자가 둘러보는 업체다. 주지 않으면 어느 업체도 없다. */
-  readonly firm?: OperatorFirmMarketRecord;
-  readonly firmWindows?: FirmMarketWindow[];
-  /** 워크스페이스에 학습 맞춤이 켜진 업체다. 주지 않으면 꺼져 있다. */
-  readonly learnedFirm?: bigint;
-  readonly learnedValues?: LearnedPickValues;
-  /** 학습 값 표에 물은 공고를 모은다. */
-  readonly learnedAsked?: (readonly bigint[])[];
-  /** 공고 배정 판정이다. 주지 않으면 모든 공고를 이 워크스페이스가 맡았다. */
-  readonly access?: AmountAccessGate;
-  /** 사업장마다의 지역이다. 주지 않으면 사업장 지역을 읽는 순간 실패한다 — 관심 지역 갈래가 이 port를 부르지 않는지 본다. */
-  readonly businessAreas?: readonly BusinessAreaRecord[];
-  readonly businessAreaWindows?: BusinessAreaWindow[];
-}) {
-  const clock = fixedClock(Temporal.Instant.from(options.now ?? "2026-10-12T14:50:00Z"));
-  const pages = options.pages ?? [options.auctions ?? []];
-  const reader: OpenAuctionReader = {
-    listOpen: async (query) => {
-      options.asked?.push(query);
-      const index = query.cursor === null ? 0 : Number(query.cursor);
-      const auctions = pages[index] ?? [];
-      return {
-        kind: "page",
-        page: {
-          auctions,
-          nextCursor: index + 1 < pages.length ? BigInt(index + 1) : null,
-          sampleCount: auctions.length,
-          eligibilityMatchedCount: auctions.length,
-          eligibilityUnobservedCount: 0,
-          snapshotLineage: null,
-          orgSummaryLineage: null,
-        },
-      };
-    },
-  };
-  const regions = {
-    readPreference: async () => {
-      if (options.firm !== undefined) throw new Error("둘러보기는 관심 지역을 읽지 않는다");
-      return options.preference ?? confirmed;
-    },
-  } as unknown as RegionPreferenceRepository;
-  const businesses: RegisteredBusinessReader = {
-    find: async () => ({ kind: "not-found" }),
-    list: async () => {
-      if (options.businesses === "unreadable") throw new Error("둘러보기는 등록 사업장을 읽지 않는다");
-      return options.businesses ?? [linked(101n), linked(102n)];
-    },
-  };
-  const snapshot = createUnitOfWork({ transaction: (work) => work({ execute: async () => [] }) });
-  const market = options.market ?? { findRounds: async () => rounds };
-  const decide = new DecideMarketPick(snapshot, businesses, market, clock);
-  const habitReader: MorningHabitReader = options.habit ?? { findMarketRounds: async () => [], findFirmBids: async () => [] };
-  const habit = new DecideMorningHabitPick(snapshot, businesses, habitReader, clock);
-  const firms: OperatorFirmReader = {
-    search: async () => [],
-    read: async (supplierPartyId, window) => {
-      options.firmWindows?.push(window);
-      return options.firm?.supplierPartyId === supplierPartyId ? options.firm : null;
-    },
-    identify: async () => null,
-  };
-  const accounts = accountLearnedFirm({
-    businesses: options.businesses === "unreadable" ? [] : options.businesses ?? [linked(101n), linked(102n)],
-    learnedFirm: options.learnedFirm ?? null,
-  });
-  const learnedReader: LearnedPickReader = {
-    read: async (input) => {
-      options.learnedAsked?.push(input.auctionAttemptIds);
-      return options.learnedValues ?? { valueBuild: null, byAuction: new Map() };
-    },
-  };
-  const learned = new DecideLearnedPick(snapshot, accounts, learnedReader, decide);
-  const businessAreas: BusinessAreaReader = {
-    read: async (_workspaceId, window) => {
-      options.businessAreaWindows?.push(window);
-      if (options.businessAreas === undefined) throw new Error("관심 지역 갈래는 사업장 지역을 읽지 않는다");
-      return options.businessAreas;
-    },
-  };
-  return new GetMyBidBoard(
-    reader, regions, decide, habit, clock, options.ledger ?? NO_BID_DISPLAY_LEDGER, firms, learned, options.access ?? amountAccessGate(),
-    businessAreas,
-  );
-}
-
-const learnedModel: LearnedPickModelRecord = {
-  modelBuildId: 77n,
-  sha256: "0123456789abcdef".repeat(4),
-  trainedBy: "research-freeze",
-  codeVersion: "learned-pick-2026.12.0",
-  openedMonth: kstMonth("2026-10"),
-  trainingFromMonth: kstMonth("2023-09"),
-  trainingThroughMonth: kstMonth("2026-08"),
-  validationMonth: kstMonth("2026-09"),
-  validationRatioToB0: canonicalDecimal("1.065600", 6),
-};
-
-const learnedValues: LearnedPickValues = {
-  valueBuild: { buildId: 900n, computedAt: Temporal.Instant.from("2026-10-12T09:00:00Z") },
-  byAuction: new Map([[1n, { kind: "value", multipleTenThousandths: 9956, memoryRounds: 412, model: learnedModel }]]),
-};
-
-function firm(areas: readonly bigint[], supplierPartyId = 101n): OperatorFirmMarketRecord {
-  return {
-    supplierPartyId,
-    supplierLabel: "가나식품",
-    businessNumber: "9000000016",
-    market: {
-      rounds: areas.length === 0 ? 0 : 40,
-      areas: areas.map((codeValueId, index) => ({
-        area: { codeValueId, code: String(codeValueId), scheme: "eat:eligibility-area", label: null },
-        rounds: 40 - index,
-      })),
-    },
-  };
-}
-
-const run = (
-  subject: GetMyBidBoard,
-  items: Parameters<GetMyBidBoard["execute"]>[0]["itemAtoms"] = null,
-  includeMorningHabit = false,
-  browsed: bigint | null = null,
-  includeLearnedPick = false,
-  includeAmountAccess = false,
-  areaBasis: "preference" | "business" = "preference",
-  includeBusinessValues = false,
-) => new EffectRunner().run(subject.execute({
-  principal, itemAtoms: items, includeUnknownItem: false, includeMorningHabit, includeLearnedPick, includeAmountAccess, firm: browsed,
-  areaBasis, includeBusinessValues,
-}));
-const runWithBusinessValues = (subject: GetMyBidBoard) => run(subject, null, false, null, false, false, "preference", true);
-
-const area = (codeValueId: bigint, label: string) => ({ codeValueId, code: String(codeValueId), scheme: "eat:eligibility-area", label });
-const runByBusiness = (subject: GetMyBidBoard) => run(subject, null, false, null, false, false, "business");
+import {
+  area,
+  auction,
+  board,
+  confirmed,
+  firm,
+  learnedValues,
+  linked,
+  rounds,
+  run,
+  runByBusiness,
+  runWithBusinessValues,
+} from "../../../../fixtures/get-my-bid-board.fixture";
 
 describe("넣을 공고를 사업장 지역으로 고르기(#419)", () => {
   test("관심 지역을 정하지 않은 계정도 김해시 제한을 받은 사업장이면 김해시 코드 하나로만 공고를 묻는다 — 경남 전체를 끼워 넣지 않는다", async () => {
@@ -353,7 +161,7 @@ describe("오늘 투찰 한 장 use case", () => {
   });
 
   test("맞춤 시장 조회가 실패해도 전국 공식 금액은 그대로 내고 맞춤 칸만 계산하지 못했다고 한다", async () => {
-    const broken: MarketRoundReader = { findRounds: async () => { throw new Error("private connection failure"); } };
+    const broken: Pick<MarketRoundReader, "findRounds"> = { findRounds: async () => { throw new Error("private connection failure"); } };
     const result = await run(board({ auctions: [auction({ auctionAttemptId: 1n })], market: broken }));
     if (result.state !== "confirmed") throw new Error("확인된 지역이어야 한다");
     expect(result.rows[0]!.market?.result).toEqual({ state: "not-applicable", reasons: ["market-data-unavailable"], marketRounds: null });
@@ -421,7 +229,6 @@ describe("오늘 투찰 공고 배정", () => {
         auction({ auctionAttemptId: 2n }),
         auction({ auctionAttemptId: 3n, baseAmount: null }),
       ],
-      learnedFirm: 101n,
       learnedValues,
       access: amountAccessGate({ withheld: new Map([[2n, "other-workspace"]]), asked }),
     }), null, true, null, true);
@@ -550,21 +357,21 @@ describe("오늘 투찰 학습 맞춤", () => {
 
   test("요청하지 않으면 켜진 업체가 있어도 값 표를 읽지 않고 결정과 행의 학습 칸이 비어 있다", async () => {
     const learnedAsked: (readonly bigint[])[] = [];
-    const record = await run(board({ auctions: [auction({ auctionAttemptId: 1n })], learnedFirm: 101n, learnedValues, learnedAsked }));
+    const record = await run(board({ auctions: [auction({ auctionAttemptId: 1n })], learnedValues, learnedAsked }));
     if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
     expect(record.learned).toBeNull();
     expect(record.rows.map((row) => row.learnedPick)).toEqual([null]);
     expect(learnedAsked).toHaveLength(0);
   });
 
-  test("요청해도 켜진 업체가 없으면 off 결정이고 행의 학습 칸은 비어 있다", async () => {
-    const record = await run(board({ auctions: [auction({ auctionAttemptId: 1n })] }), null, false, null, true);
+  test("요청해도 업체로 이어진 사업장이 없으면 off 결정이고 행의 학습 칸은 비어 있다", async () => {
+    const record = await run(board({ auctions: [auction({ auctionAttemptId: 1n })], businesses: [] }), null, false, null, true);
     if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
     expect(record.learned).toEqual({ kind: "off" });
     expect(record.rows.map((row) => row.learnedPick)).toEqual([null]);
   });
 
-  test("요청하면 하한율 90%·기초금액 관측 공고만 값 표에 묻고, 학습 업체 값과 다른 사업장의 맞춤을 한 줄에 함께 낸다", async () => {
+  test("요청하면 하한율 90%·기초금액 관측 공고만 등록 업체마다 값 표에 묻고, 줄의 학습 칸은 첫 업체의 값이다", async () => {
     const learnedAsked: (readonly bigint[])[] = [];
     const record = await run(board({
       auctions: [
@@ -573,19 +380,17 @@ describe("오늘 투찰 학습 맞춤", () => {
         auction({ auctionAttemptId: 3n, baseAmount: null }),
         auction({ auctionAttemptId: 4n, floorRate: null }),
       ],
-      learnedFirm: 101n,
       learnedValues,
       learnedAsked,
     }), null, false, null, true);
     if (record.state !== "confirmed") throw new Error("확인된 관심 지역이어야 한다");
-    expect(learnedAsked).toEqual([[1n]]);
+    // 등록 사업장 둘(101·102)이 모두 값을 받으므로 업체마다 한 번씩 묻는다(#827).
+    expect(learnedAsked).toEqual([[1n], [1n]]);
     const [ninety, ...rest] = record.rows;
     const firmCell = ninety?.learnedPick?.firm;
     if (firmCell?.state !== "learned") throw new Error("학습 값이 나와야 한다");
     expect(firmCell.memoryRounds).toBe(412);
     expect(firmCell.position.amount.amount).toBe<string>("8960400.00");
-    // 등록 사업자 둘 중 학습 업체(101)를 뺀 102 혼자의 맞춤이다.
-    expect(ninety?.learnedPick?.others?.result.state).toBe("applicable");
     expect(rest.map((row) => row.learnedPick)).toEqual([null, null, null]);
     // 기본 맞춤 칸은 학습 맞춤과 무관하게 지금 그대로다 — 옛 화면이 보던 값을 바꾸지 않는다.
     expect(ninety?.market?.result.state).toBe("applicable");
@@ -594,7 +399,7 @@ describe("오늘 투찰 학습 맞춤", () => {
   test("학습 값이 있는 줄은 장부에 학습 방법·모형 판·기억 수로 남기고, 워크스페이스 전체 맞춤 줄은 남기지 않는다", async () => {
     const recorded: Parameters<BidDisplayLedger["record"]>[0][] = [];
     const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
-    await run(board({ auctions: [auction({ auctionAttemptId: 1n })], learnedFirm: 101n, learnedValues, ledger }), null, false, null, true);
+    await run(board({ auctions: [auction({ auctionAttemptId: 1n })], learnedValues, ledger }), null, false, null, true);
     const entries = recorded[0]!.entries;
     expect(entries.map((entry) => entry.method).sort()).toEqual(["learned", "national-rule"]);
     expect(entries.find((entry) => entry.method === "learned")).toMatchObject({
@@ -614,7 +419,6 @@ describe("오늘 투찰 학습 맞춤", () => {
     const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
     const record = await run(board({
       auctions: [auction({ auctionAttemptId: 2n }), auction({ auctionAttemptId: 3n, floorRate: eightyEight })],
-      learnedFirm: 101n,
       learnedValues,
       ledger,
     }), null, false, null, true);
@@ -635,11 +439,10 @@ describe("오늘 투찰 학습 맞춤", () => {
     const recorded: unknown[] = [];
     const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
     const auctions = [auction({ auctionAttemptId: 1n })];
-    const own = await run(board({ auctions, learnedFirm: 101n, learnedValues }), null, false, null, true);
+    const own = await run(board({ auctions, learnedValues }), null, false, null, true);
     const browsed = await run(board({ auctions, learnedValues, ledger, firm: firm([15653n]) }), null, false, 101n, true);
     if (own.state !== "confirmed" || browsed.state !== "confirmed") throw new Error("확인된 화면이어야 한다");
     expect(browsed.rows[0]!.learnedPick?.firm).toEqual(own.rows[0]!.learnedPick?.firm);
-    expect(browsed.rows[0]!.learnedPick?.others).toBeNull();
     expect(recorded).toHaveLength(0);
   });
 });
@@ -647,7 +450,7 @@ describe("오늘 투찰 학습 맞춤", () => {
 describe("넣을 공고의 사업장 값 칸(#533)", () => {
   const eightyEight = bidRate(canonicalDecimal("88.000", 3));
 
-  test("학습 업체는 학습 값, 다른 사업장은 집 안 맞춤, 하한 88% 공고는 확장·상세와 같이 값을 드리지 않는다(#747)", async () => {
+  test("등록 사업장은 모두 자기 업체의 학습 값을 받고, 하한 88% 공고는 확장·상세와 같이 값을 드리지 않는다(#747, #827)", async () => {
     const recorded: Parameters<BidDisplayLedger["record"]>[0][] = [];
     const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
     const record = await runWithBusinessValues(board({
@@ -656,7 +459,6 @@ describe("넣을 공고의 사업장 값 칸(#533)", () => {
         auction({ auctionAttemptId: 2n, floorRate: eightyEight }),
         auction({ auctionAttemptId: 3n, baseAmount: null }),
       ],
-      learnedFirm: 101n,
       learnedValues,
       ledger,
     }));
@@ -666,14 +468,15 @@ describe("넣을 공고의 사업장 값 칸(#533)", () => {
       entry.value.kind === "value" ? entry.value.method : entry.value.kind,
     ]));
     expect(methods).toEqual([
-      [[101n, "learned"], [102n, "market-pick"]],
+      [[101n, "learned"], [102n, "learned"]],
       [[101n, "not-offered"], [102n, "not-offered"]],
       [[101n, "not-computed"], [102n, "not-computed"]],
     ]);
     // 학습 칸은 요청하지 않아 응답에 싣지 않는다. 값 칸은 같은 결정을 쓴다.
     expect(record.learned).toBeNull();
-    // 장부에는 화면이 그린 방법만 남는다 — 학습 값 줄이다. 집 안 맞춤·그리지 않은 맞춤 칸·값을 드리지 않는 88% 공고는 남기지 않는다.
-    expect(recorded[0]!.entries.map((entry) => [entry.auctionAttemptId, entry.method])).toEqual([[1n, "learned"]]);
+    // 장부에는 화면이 그린 방법만 남는다 — 업체마다의 학습 값 줄이다. 그리지 않은 맞춤 칸·값을 드리지 않는 88% 공고는 남기지 않는다.
+    expect(recorded[0]!.entries.map((entry) => [entry.auctionAttemptId, entry.method, entry.supplierPartyId]))
+      .toEqual([[1n, "learned", 101n], [1n, "learned", 102n]]);
   });
 
   test("이용권이 없으면 금액 칸을 모두 비우고 값 칸은 이용권 없음을 말하며 장부에 아무것도 남기지 않는다", async () => {
@@ -681,7 +484,6 @@ describe("넣을 공고의 사업장 값 칸(#533)", () => {
     const ledger: BidDisplayLedger = { record: async (input) => { recorded.push(input); } };
     const record = await runWithBusinessValues(board({
       auctions: [auction({ auctionAttemptId: 1n })],
-      learnedFirm: 101n,
       learnedValues,
       ledger,
       access: amountAccessGate({ withheld: new Map([[1n, "no-seat"]]) }),

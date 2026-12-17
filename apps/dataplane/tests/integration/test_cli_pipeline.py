@@ -12,6 +12,7 @@ import pytest
 
 from eatbid.composition import Application
 from eatbid.ingest.models import CaptureRequest
+from eatbid.ingest.postgres_first_seen import PsycopgFirstSeenRecorder
 from eatbid.ingest.postgres_release_repository import PsycopgSourceReleaseRepository
 from eatbid.ingest.release_repository import (
     ReleaseObservationMembershipError,
@@ -51,6 +52,7 @@ def test_offline_discover가_raw와_detail_manifest를_같은_planned_release에
         baseline_reader=PsycopgRefetchBaselineReader(
             pipeline_services.connection, pipeline_services.store
         ),
+        first_seen=PsycopgFirstSeenRecorder(pipeline_services.connection),
     )
 
     result = discover_release(

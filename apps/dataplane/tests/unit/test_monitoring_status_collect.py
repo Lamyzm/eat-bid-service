@@ -25,6 +25,7 @@ from eatbid.monitoring.status_collect import (
     EXCLUDED_SQL,
     LAST_SUCCESS_SQL,
     RECONCILE_SQL,
+    WATCH_TICKS_SQL,
     StatusSources,
     collect_status_report,
 )
@@ -34,6 +35,7 @@ from eatbid.monitoring.status_facts import (
     NodeDisk,
     PublicationFacts,
     Unavailable,
+    WatchFacts,
 )
 
 _지금 = datetime(2026, 9, 29, 11, 18, tzinfo=UTC)  # 20:18 KST
@@ -135,7 +137,9 @@ def _목록(path: str) -> Sequence[Mapping[str, Any]]:
     return _클러스터[path]
 
 
-def _시료(metric: str, mount: str, value: int, node: str = "eatbid-k3s") -> Mapping[str, Any]:
+def _시료(
+    metric: str, mount: str, value: int, node: str = "eatbid-k3s"
+) -> Mapping[str, Any]:
     return {
         "metric": {"__name__": metric, "node": node, "mountpoint": mount},
         "value": [1796751221, str(value)],
@@ -330,3 +334,51 @@ def test_이미지는_이름과_digest_앞_12자리로_줄인다() -> None:
         == "eatbid-web@sha256:d8a04107853d"
     )
     assert short_image("ghcr.io/lamyzm/eatbid-web:dev") == "eatbid-web:dev"
+
+
+def test_감시_줄은_첫_기록부터_예약_대비_빈_회차를_실패와_따로_센다() -> None:
+    # 보고 기간 끝(20:10 KST = 11:10 UTC) 20분 전 회차부터 기록이 있다 → 10:51~11:09 홀수 분 10회 예약.
+    행 = {
+        **_행,
+        WATCH_TICKS_SQL: [
+            {
+                "published": 1,
+                "no_new": 6,
+                "held": 0,
+                "paused": 0,
+                "failed": 1,
+                "new_count": 2,
+                "source_calls": 31,
+                "first_started_at": datetime(2026, 9, 29, 10, 51, 4, tzinfo=UTC),
+            }
+        ],
+    }
+    보고 = collect_status_report(
+        environment="prod",
+        slot=_자리,
+        now=_지금,
+        run_query=lambda sql, _parameters: 행[sql],
+        sources=StatusSources(),
+        problems=(),
+    )
+
+    assert isinstance(보고.crawler, CrawlerFacts)
+    감시 = 보고.crawler.watch
+    assert isinstance(감시, WatchFacts)
+    assert (감시.recorded, 감시.failed, 감시.missing) == (8, 1, 2)
+    assert (감시.new_count, 감시.source_calls) == (2, 31)
+
+
+def test_감시_줄_기록이_없는_기간은_빈_회차를_지어내지_않는다() -> None:
+    행 = {**_행, WATCH_TICKS_SQL: [{"first_started_at": None}]}
+    보고 = collect_status_report(
+        environment="prod",
+        slot=_자리,
+        now=_지금,
+        run_query=lambda sql, _parameters: 행[sql],
+        sources=StatusSources(),
+        problems=(),
+    )
+
+    assert isinstance(보고.crawler, CrawlerFacts)
+    assert 보고.crawler.watch is None

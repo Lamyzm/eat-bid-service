@@ -1,0 +1,1 @@
+CREATE INDEX "auction_revision_code_value_eligibility_area_idx" ON "core"."auction_revision_code_value" ("code_value_id","auction_revision_id") WHERE "role" = 'eligibility_area';

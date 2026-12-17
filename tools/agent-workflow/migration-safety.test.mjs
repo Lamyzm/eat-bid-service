@@ -12,7 +12,7 @@ const held = async (sql, extra) => {
   assert.equal(verdict.safe, false, `보류여야 한다: ${sql}`);
   return verdict.reasons.join("\n");
 };
-const auto = async (sql, extra) => assert.deepEqual(await judge(sql, extra), { safe: true, reasons: [] }, `자동이어야 한다: ${sql}`);
+const auto = async (sql, extra) => assert.deepEqual(await judge(sql, extra), { safe: true, reasons: [], findings: [] }, `자동이어야 한다: ${sql}`);
 
 test("새 표·스키마·view·함수·권한과 새 표에 대한 제약·색인·트리거·행 넣기는 자동으로 낸다", async () => {
   await auto(`CREATE SCHEMA "lab";--> statement-breakpoint
@@ -158,6 +158,24 @@ test("이미 릴리스된 마이그레이션을 고쳤거나 SQL을 읽지 못�
   const unreadable = await judge("CREATE TABLE a (x int)", { unreadable: ["packages/db/drizzle/20991231000000_x/migration.sql"] });
   assert.equal(unreadable.safe, false);
   assert.match(unreadable.reasons[0], /읽지 못했다/u);
+  // 이 둘은 운영 되감기 시험으로 풀 수 없는 이유라 경로를 붙이지 않는다(ADR 0119 결정 3).
+  assert.deepEqual([...modified.findings, ...unreadable.findings].map(({ path }) => path), [null, null]);
+});
+
+test("문장에서 나온 이유는 그 문장이 든 마이그레이션 경로를 함께 낸다 — 병합 전 운영 시험 증거가 이 경로로 짝지어진다", async () => {
+  const verdict = await judgeMigrationSafety({
+    migrations: [
+      { path: "packages/db/drizzle/20991231000100_ok/migration.sql", sql: `CREATE TABLE "app"."a" ("x" int)` },
+      { path: "packages/db/drizzle/20991231000200_drop/migration.sql", sql: `DROP TABLE "core"."x"` },
+      { path: "packages/db/drizzle/20991231000300_bad/migration.sql", sql: "this is not sql" },
+    ],
+  });
+
+  assert.deepEqual(
+    verdict.findings.map(({ path }) => path).sort(),
+    ["packages/db/drizzle/20991231000200_drop/migration.sql", "packages/db/drizzle/20991231000300_bad/migration.sql"],
+  );
+  assert.deepEqual(verdict.reasons, verdict.findings.map(({ reason }) => reason));
 });
 
 test("저장소의 지난 마이그레이션 중 운영을 실제로 멈추게 했거나 옛 server를 깨는 것은 모두 사람에게 간다", async () => {
@@ -184,6 +202,6 @@ test("저장소의 지난 마이그레이션 중 운영을 실제로 멈추게 �
     "20261209124135_publication_projecting_checkpoint",
     "20261209194005_value_check_replay",
   ]) {
-    assert.deepEqual(await verdictOf(name), { safe: true, reasons: [] }, name);
+    assert.deepEqual(await verdictOf(name), { safe: true, reasons: [], findings: [] }, name);
   }
 });

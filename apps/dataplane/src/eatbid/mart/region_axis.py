@@ -77,6 +77,10 @@ REGION_COLUMNS: Mapping[MartName, tuple[tuple[str, str], ...]] = {
         ("mart.org_round_summary", "region_sido_code_value_id"),
         ("mart.org_round_summary", "region_sigungu_code_value_id"),
     ),
+    "eligibility_round": (
+        ("mart.eligibility_round", "eligibility_area_code_value_id"),
+        ("mart.eligibility_area_period_summary", "eligibility_area_code_value_id"),
+    ),
 }
 
 _REGION_AXIS_ENFORCED_SQL = """

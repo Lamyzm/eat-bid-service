@@ -6,8 +6,15 @@ from uuid import UUID
 
 import pytest
 
-from eatbid.mart.build_marts import HISTORY_MARTS, OPEN_AUCTION_MARTS, resolve_marts
+from eatbid.mart.build_marts import (
+    BUILDER_PENDING_MARTS,
+    FIRM_MARTS,
+    HISTORY_MARTS,
+    OPEN_AUCTION_MARTS,
+    resolve_marts,
+)
 from eatbid.mart.history_schedule import (
+    SCHEDULED_MART_SETS,
     ActiveBuildKey,
     HistorySchedule,
     PublishedInput,
@@ -22,8 +29,10 @@ LATEST = UUID("00000000-0000-0000-0000-000000000002")
 OLDER = UUID("00000000-0000-0000-0000-000000000003")
 
 
-def test_과거_기록_mart와_스냅샷_mart를_합치면_mart_이름_전부다() -> None:
-    assert tuple(HISTORY_MARTS) + tuple(OPEN_AUCTION_MARTS) == MART_NAMES
+def test_과거_기록_스냅샷_밤_업체_빌더_대기_mart를_합치면_mart_이름_전부다() -> None:
+    assert sorted(
+        HISTORY_MARTS + OPEN_AUCTION_MARTS + FIRM_MARTS + BUILDER_PENDING_MARTS
+    ) == sorted(MART_NAMES)
 
 
 @pytest.mark.parametrize("run_mode", ["poll-open", "daily-reconcile"])
@@ -78,6 +87,9 @@ def test_새_발행이_있으면_그것을_반영하지_않은_과거_기록_mar
             "win_rate_distribution_monthly": ActiveBuildKey(
                 publication_id=LATEST, calc_version="mart-r11"
             ),
+            "eligibility_round": ActiveBuildKey(
+                publication_id=LATEST, calc_version="mart-r11"
+            ),
             # 스냅샷은 발행 DAG의 몫이라 예약이 보지 않는다.
             SNAPSHOT: ActiveBuildKey(publication_id=OLDER, calc_version="mart-r11"),
         }
@@ -106,3 +118,25 @@ def test_발행이_하나도_없으면_만들_입력이_없다() -> None:
     schedule = HistorySchedule(latest=None, active={})
 
     assert history_marts_to_build(schedule, calc_version="mart-r11") == ()
+
+
+def test_밤_업체_예약은_업체_회차_mart만_보고_과거_기록_예약은_그것을_만들지_않는다() -> None:
+    # 업체 회차 mart는 24달 명단을 전량 읽어 하루 네 번 만들지 않는다(ADR 0099 결정 3).
+    stale = ActiveBuildKey(publication_id=OLDER, calc_version="mart-r11")
+    schedule = _schedule({name: stale for name in (*HISTORY_MARTS, *FIRM_MARTS)})
+
+    assert "firm_round_entry" not in history_marts_to_build(
+        schedule, calc_version="mart-r11"
+    )
+    assert history_marts_to_build(
+        schedule, calc_version="mart-r11", marts=SCHEDULED_MART_SETS["firm"]
+    ) == ("firm_round_entry",)
+    current = ActiveBuildKey(publication_id=LATEST, calc_version="mart-r11")
+    assert (
+        history_marts_to_build(
+            _schedule({"firm_round_entry": current}),
+            calc_version="mart-r11",
+            marts=FIRM_MARTS,
+        )
+        == ()
+    )

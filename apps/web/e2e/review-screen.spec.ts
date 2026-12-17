@@ -31,7 +31,8 @@ for (const width of [1366, 1920]) {
     await expect(page.locator('[data-slot="score-verdict"]')).toHaveCount(2);
     // 사업장 판을 아래로 쌓지 않는다.
     await expect(page.locator('[data-slot="review-business"]')).toHaveCount(0);
-    await expect(page.locator('[data-slot="review-help"]')).toHaveCount(1);
+    // 뜻 풀이는 맨 아래 접기가 아니라 말 옆 `?`다(#981).
+    await expect(page.locator('[data-slot="term-help"]')).toHaveCount(2);
     expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
   });
 }
@@ -56,6 +57,71 @@ test('요약 표의 줄을 누르면 그 사업장 판 하나만 그리고 고�
     page.getByRole('navigation', { name: '사업장' }).locator('[aria-current="true"]')
   ).not.toHaveText('전체');
   expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
+});
+
+test('말 옆 물음표를 누르면 그 말의 뜻이 뜨고 Esc로 닫히며 초점이 단추로 돌아온다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/review');
+  await page.locator('[data-slot="review-summary-row"]').first().getByRole('link').click();
+  await expect(page.locator('[data-slot="term-help"]')).toHaveCount(3);
+  const terms = [
+    ['eatbid 값', '그달이 시작되기 전에 계산해 둔 값이에요.'],
+    ['낙찰', 'eatbid 값이 있는 공고 가운데 낙찰로 끝난 공고 수예요.'],
+    ['낙찰 비율', '하한 위 비율과 낙찰 비율에는 유찰과 결과 모름 공고를 넣지 않아요.']
+  ] as const;
+  for (const [term, text] of terms) {
+    const name = `${term} 풀이`;
+    const trigger = page.getByRole('button', { name, exact: true });
+    const panel = page.getByRole('dialog', { name, exact: true });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(panel).toContainText(text);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
+});
+
+test('표 머리의 말 풀이는 숫자를 가리지 않게 위로 열리고, 위가 좁으면 옆으로 열린다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/review');
+  for (const term of ['eatbid 값', '낙찰']) {
+    const name = `${term} 풀이`;
+    const trigger = page.getByRole('button', { name, exact: true });
+    const panel = page.getByRole('dialog', { name, exact: true });
+    await trigger.click();
+    // 열리는 동안 자리가 잡히므로 값이 맞을 때까지 다시 잰다.
+    await expect
+      .poll(async () => {
+        const [button, box] = [await trigger.boundingBox(), await panel.boundingBox()];
+        return button !== null && box !== null && box.y + box.height <= button.y;
+      })
+      .toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+  }
+
+  await page.setViewportSize({ width: 1366, height: 260 });
+  const trigger = page.getByRole('button', { name: 'eatbid 값 풀이', exact: true });
+  await trigger.evaluate((node) =>
+    window.scrollBy({ top: node.getBoundingClientRect().top - 40, behavior: 'instant' })
+  );
+  await trigger.click();
+  const panel = page.getByRole('dialog', { name: 'eatbid 값 풀이', exact: true });
+  await expect
+    .poll(async () => {
+      const [button, box] = [await trigger.boundingBox(), await panel.boundingBox()];
+      return (
+        button !== null &&
+        box !== null &&
+        (box.x >= button.x + button.width || box.x + box.width <= button.x)
+      );
+    })
+    .toBe(true);
 });
 
 test('요약 표는 사업장 이름이 아닌 줄의 빈 곳을 눌러도 그 사업장으로 들어간다', async ({
@@ -85,15 +151,6 @@ test('기간 고르개는 고른 사업장을 지키며 고른 달 수를 주소
   await expect(page.locator('[data-slot="month-trend"]').locator('li')).toHaveCount(12);
 });
 
-test('결과 화면 띠의 성적 보기는 그 사업장 판으로 온다', async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/today');
-  await page.getByRole('link', { name: '성적 보기' }).first().click();
-  await expect(page).toHaveURL(/\/review\?business=\d+$/);
-  await expect(page.getByRole('heading', { name: '성적', level: 1 })).toBeVisible();
-  await expect(page.locator('[data-slot="review-business"]')).toHaveCount(1);
-});
-
 test('운영자가 업체를 보여 주거나 인쇄하면 운영 자리(업체 막대·고르개·같은 번호 업체·값 종류·운영 메뉴·계정)가 빠지고 Esc로 돌아온다', async ({
   page
 }) => {
@@ -117,6 +174,15 @@ test('운영자가 업체를 보여 주거나 인쇄하면 운영 자리(업체 
   // 업체 이름·번호와 성적 판은 남는다.
   await expect(page.locator('[data-slot="review-firm"]')).toContainText('다라유통');
   await expect(page.locator('[data-slot="review-business"]')).toBeVisible();
+
+  // 말 풀이를 닫는 Esc는 풀이만 닫는다. 보여 주기까지 꺼지면 상대 앞에 운영 자리가 뜬다.
+  const term = page.getByRole('button', { name: 'eatbid 값 풀이', exact: true });
+  await term.click();
+  const termPanel = page.getByRole('dialog', { name: 'eatbid 값 풀이', exact: true });
+  await expect(termPanel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(termPanel).toBeHidden();
+  await expect(show).toHaveAttribute('aria-pressed', 'true');
 
   // 날짜와 내 사업장 고르개(우리 사업장 이름)도 빠진다.
   await expect(page.getByRole('navigation', { name: '사업장' })).toBeHidden();
@@ -145,29 +211,38 @@ test('운영자가 업체를 보여 주거나 인쇄하면 운영 자리(업체 
   await expect(page.locator('[data-slot="review-business"]')).toBeVisible();
 });
 
-test('운영자가 계산한 업체는 다시 계산한 성적 판을 보고, 보여 줄 때는 그 판에서 운영 사실과 장부 판만 빠진다', async ({
+test('운영자가 계산한 업체는 실제와 모델마다 이 값을 넣었다면 낙찰을 보고, 보여 줄 때는 그 판에서 운영 사실과 장부 판만 빠진다', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/review?firm=7701');
   const check = page.locator('[data-slot="firm-check"]');
   await expect(check.getByRole('heading', { name: '다시 계산한 성적' })).toBeVisible();
-  await expect(check.locator('[data-slot="score-verdict"]')).toHaveText('비슷해요');
-  // 비슷해요에는 '거의 같다'는 문장을 두지 않는다(평균이 기울어도 운으로 생길 수 있는 폭이라는 뜻).
-  await expect(check).not.toContainText('거의 같아요');
-  // 합계 줄은 두 줄과 같은 달만 센다. eatbid 값을 못 낸 달은 합계에 넣지 않는다.
-  await expect(check.locator('[data-slot="check-total"]')).toContainText('3건');
-  await expect(check.locator('[data-counted="false"]')).toContainText('합계에 넣지 않은 달');
-  await expect(check).toContainText('eatbid 값이 나오지 않은 달은 합계에 넣지 않았어요.');
-  await expect(check.locator('[data-slot="check-ours"]')).toContainText('평균 9.0건');
+  await expect(check.locator('[data-slot="score-verdict"]')).toHaveText('eatbid 값이 나아요');
+  // 실제 한 줄과 모델 셋(K2·V6·B0)이고, 이번 달 선정은 K2 줄에만 붙는다.
+  const lines = check.locator('[data-slot="check-line"]');
+  await expect(lines).toHaveCount(4);
+  await expect(lines.nth(1)).toHaveAttribute('data-selected', 'true');
+  await expect(lines.nth(1)).toContainText('12월 선정');
+  await expect(lines.nth(1)).toContainText('15건');
+  // V6는 넣은 11달 가운데 10달만 셌으므로 같은 달 실제를 함께 든다.
+  await expect(lines.nth(2)).toContainText('11개월 중 10개월 기준 · 같은 달 실제 낙찰 8건');
+  await expect(check.locator('[data-slot="check-selection"]')).toContainText(
+    '다시 계산한 낙찰은 K2 9건, V6 8건, B0 5건이에요.'
+  );
+  // 값을 못 낸 칸과 공고를 넣지 않은 달은 빈칸이 아니라 이유를 적는다.
+  await expect(check).toContainText('직전 3개월 입찰 공고가 적어요');
+  await expect(check).toContainText('이 달에는 하한 90% 공고에 입찰하지');
+  await expect(check.locator('[data-slot="check-total"]')).toContainText('15건11,682만 원');
   const facts = check.locator('[data-slot="check-facts"]');
-  await expect(facts).toContainText('영업 준비 안 먹힘');
-  await expect(facts).toContainText('value-check-replay-1');
+  await expect(facts).toContainText('영업 준비 먹힘');
+  await expect(facts).toContainText('sel-2026-12-16');
   const recalc = check.getByRole('button', { name: '다시 계산하기' });
   await expect(recalc).toBeVisible();
 
   await page.getByRole('button', { name: '보여 주기' }).click();
   await expect(check.locator('[data-slot="score-verdict"]')).toBeVisible();
+  await expect(check.locator('[data-slot="check-selection"]')).toBeVisible();
   await expect(facts).toBeHidden();
   await expect(recalc).toBeHidden();
   // 장부 판의 표지는 다른 규칙이라 상대 앞에 두 표지가 엇갈리지 않게 뺀다.

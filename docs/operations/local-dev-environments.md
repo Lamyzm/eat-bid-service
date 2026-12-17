@@ -2,7 +2,7 @@
 id: LOCAL-DEV-ENVIRONMENTS
 status: active
 canonical_for: local-development-environment-layers-and-dev-database-lifecycle
-last_reviewed: 2026-09-18
+last_reviewed: 2026-12-11
 review_trigger: dev-database-command-sample-data-port-contract-or-restore-resource-change
 ---
 
@@ -36,6 +36,7 @@ pnpm dev:db up      # 없으면 만들고 있으면 그대로 쓴다
 pnpm dev:db reset   # 버리고 처음부터 다시 만든다
 pnpm dev:db down    # 버린다(포트를 다투는 작업 전에)
 pnpm dev:db status  # 지금 상태만 보여 준다. 아무것도 바꾸지 않는다
+pnpm dev:db reap    # 만든 worktree가 사라진 개발 DB를 버린다(아래 "남은 컨테이너 회수")
 ```
 
 **고치는 명령은 없고 앞으로도 만들지 않는다.** 스키마가 저장소와 어긋나면 `up`은 고치는 대신 거부하고
@@ -54,6 +55,26 @@ pnpm dev:db status  # 지금 상태만 보여 준다. 아무것도 바꾸지 않
 6. `tools/dev/sample/*.sql`의 합성 표본 적재
 
 끝나면 적용된 마이그레이션 수와 저장소의 폴더 수가 같은지 확인하고, 다르면 그 자리에서 실패한다.
+
+#### 남은 컨테이너 회수(#857)
+
+Docker에는 주인이 사라진 컨테이너를 거둬 가는 기본 설정이 없다. 2026-12-11에는 컨테이너 7개 가운데 4개가
+주인 시험 프로세스가 이미 죽은 시험 DB였다. 이 컨테이너들은 4~10시간 동안 떠 있었다. 그래서 두 종류를 각자의 규칙으로 거둔다.
+
+- **개발 DB.** `up`이 컨테이너를 만들 때 만든 worktree(`eatbid.worktree`)와 저장소(`eatbid.repository`)를
+  label로 적는다. `pnpm dev:db reap`은 네 조건이 모두 맞는 컨테이너만 버린다. label이 있어야 하고, 이 저장소의
+  것이어야 하며, 그 worktree가 `git worktree list`에서 빠졌어야 하고, 붙어 있는 연결이 없어야 한다. `up`도
+  시작할 때 같은 회수를 조용히 돌린다. worktree를 지운 뒤에는 `pnpm dev:db reap`을 한 번 부른다.
+  이름(`eatbid-dev-<N>`)의 N으로 worktree를 찾지 않는다. 2026-12-11에 `eatbid-dev-712`는 712 worktree가 없는데도
+  다른 세션이 쓰고 있었다. label이 없는 옛 컨테이너는 지우지 않고 `reap`이 이름만 알린다.
+- **시험 DB.** 이름이 `eatbid-<task>-<pid>-<ms>`이고 label `eatbid.reap=owner-pid`가 붙는다. 시험 DB를 띄우기
+  전에 이름의 pid가 끝났거나, 그 pid가 컨테이너보다 나중에 시작한 다른 프로세스(재사용 번호)이면 지운다.
+  규칙은 `apps/server/fixtures/test-container-reaper.fixture.ts`가 갖고 dataplane 통합 시험
+  (`apps/dataplane/tests/integration/container_reaper.py`)도 같은 규칙을 따른다. Windows의 Node·Bun에서
+  `process.kill(pid, 0)`은 끝난 pid에만 ESRCH를 내고 권한이 다른 프로세스에는 EPERM을 낸다. 그래서 지우는
+  근거는 ESRCH뿐이다. Python의 `os.kill(pid, 0)`은 Windows에서 존재 확인이 아니라 CTRL_C 전송이므로 쓰지 않는다.
+
+지운 이름은 언제나 `[reap]`으로 시작하는 줄로 출력에 남는다.
 
 ### 2.2 표본 자료
 

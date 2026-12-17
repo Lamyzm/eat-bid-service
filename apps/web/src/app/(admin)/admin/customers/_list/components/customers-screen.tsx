@@ -1,6 +1,7 @@
 /**
- * @module 책임: 고객 목록 화면을 조립한다 — 주소의 거르기·정렬·쪽과 화면 상태인 검색어·고른 줄을 들고, 칩·검색 줄·지역 정할 사업장
- * 띠·오늘 연장 띠·일괄 연장 띠·표·쪽 나누기를 한 화면에 놓는다(admin-area §7). 표는 운영 틀의 테두리 판에 담고 쪽 나누기는 공용 부품을 쓴다(#475).
+ * @module 책임: 고객 목록 화면을 조립한다 — 주소의 거르기·정렬·페이지와 화면 상태인 검색어·고른 줄을 들고, 칩·검색 줄·오늘 연장
+ * 띠·일괄 연장 띠·표·페이지 이동 줄을 한 화면에 놓는다(admin-area §7). 표는 운영 틀의 테두리 판에 담고 페이지 이동 줄은 공용 부품을 쓴다(#475).
+ * 정렬은 정렬 고르기와 표 머리글 두 자리에서 바꾸지만 값은 주소 하나다(#865).
  */
 'use client';
 
@@ -15,15 +16,16 @@ import { PageFrame, PageHeader } from '@/shared/ui/page-frame';
 import { TablePagination } from '@/shared/ui/table-pagination';
 
 import {
+  customerListHref,
   customerSearchParsers,
   normalizePage,
   type CustomerSearch
 } from '@/app/(admin)/admin/customers/_utils/customer-search';
-import { UnsetAreaBand } from '@/app/(admin)/admin/customers/_unset-area/components/unset-area-band';
-import { kstDateOf } from '@/app/(admin)/admin/customers/_utils/pass-dates';
+import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
 import { customerNameText } from '@/app/(admin)/admin/customers/_utils/present-customer';
 import { useCustomerList } from '../hooks/use-customer-list';
 import { todayExtensionOf } from '../utils/extension-plan';
+import { noteMatchHead, noteSnippet } from '../utils/note-match';
 import { BulkBand } from './bulk-band';
 import { CustomerFilters } from './customer-filters';
 import { CustomerTable } from './customer-table';
@@ -47,7 +49,7 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
 
   if (list.read.kind === 'forbidden') {
     return (
-      <PageFrame width='wide' labelledBy='customers-title' slot='admin-customers'>
+      <PageFrame width='flow' labelledBy='customers-title' slot='admin-customers'>
         <PageHeader id='customers-title' title='고객' />
         <p className='text-body text-ink-2'>이 화면을 볼 권한이 없어요</p>
       </PageFrame>
@@ -66,6 +68,9 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
   });
 
   const goPage = (next: number) => void setSearch({ page: next === 1 ? null : next });
+  // 정렬 고르기와 표 머리글이 같은 주소 값을 바꾼다. 정렬이 바뀌면 첫 페이지부터 본다.
+  const sortBy = (sort: CustomerSearch['sort']) =>
+    void setSearch({ sort: sort === 'ends' ? null : sort, page: null });
   const select = (workspaceId: string, checked: boolean) =>
     setSelected((previous) => {
       const next = new Map(previous);
@@ -85,7 +90,12 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
     });
 
   return (
-    <PageFrame width='wide' labelledBy='customers-title' slot='admin-customers' className='gap-4 pt-5'>
+    <PageFrame
+      width='flow'
+      labelledBy='customers-title'
+      slot='admin-customers'
+      className='gap-4 pt-5'
+    >
       <PageHeader id='customers-title' title='고객' aside={`${response.counts.all}곳`} />
       <CustomerFilters
         counts={response.counts}
@@ -102,7 +112,7 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
           void setSearch({ changed: changed === 'all' ? null : changed, page: null })
         }
         sort={current.sort}
-        onSort={(sort) => void setSearch({ sort: sort === 'ends' ? null : sort, page: null })}
+        onSort={sortBy}
       />
       {list.failed ? (
         <Alert variant='destructive'>
@@ -110,7 +120,6 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
           <AlertDescription>목록을 불러오지 못했어요. 잠시 뒤 다시 골라 주세요.</AlertDescription>
         </Alert>
       ) : null}
-      <UnsetAreaBand today={today} />
       <TodayBand items={todayItems} today={today} />
       {selected.size === 0 ? null : (
         <BulkBand
@@ -133,9 +142,17 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
             items={response.items}
             nameOf={nameOf}
             extendedOf={(customer) => todayExtensionOf(customer, today)}
+            matchOf={(customer) => {
+              const note = list.noteMatches.get(customer.workspaceId);
+              return note === undefined
+                ? null
+                : { head: noteMatchHead(note, today), snippet: noteSnippet(note.body, list.q) };
+            }}
             selected={new Set(selected.keys())}
             onSelect={select}
             onSelectPage={selectPage}
+            sort={current.sort}
+            onSort={sortBy}
             today={today}
             now={now}
           />
@@ -145,6 +162,7 @@ export function CustomersScreen({ initial, initialSearch }: CustomersScreenProps
           pageSize={response.pageSize}
           total={response.total}
           unit='곳'
+          hrefFor={(next) => customerListHref(current, next)}
           onPage={goPage}
         />
       </div>

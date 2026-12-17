@@ -164,3 +164,19 @@ def test_회차_조회가_막히면_cron_판정과_자물쇠_판정_모두_모�
     키 = {v.key for v in evaluate_cluster(조회, now=_지금)}
 
     assert {"cron-workflow:check-failed", "stuck-lock:check-failed"} <= 키
+
+
+def test_감시_줄은_3분_유예로_죽은_보유를_본다() -> None:
+    # ADR 0115 결정 3: 2분 줄을 10분 유예로 두면 죽은 회차 하나가 다섯 회차를 막는다.
+    감시 = _보유_회차(node_started_ago=10, node_finished_ago=4)
+    감시["metadata"]["labels"]["workflows.argoproj.io/cron-workflow"] = "eatbid-watch"
+    다른_줄 = _보유_회차(node_started_ago=10, node_finished_ago=4)
+
+    assert [s.cron for s in find_stuck_locks([감시, 다른_줄], now=_지금)] == ["eatbid-watch"]
+
+
+def test_cron_라벨이_없는_손_제출_회차는_기본_유예다() -> None:
+    회차 = _보유_회차(node_started_ago=10, node_finished_ago=4)
+    회차["metadata"]["labels"] = {}
+
+    assert find_stuck_locks([회차], now=_지금) == []

@@ -1,0 +1,260 @@
+/**
+ * @module 책임: 오늘 수집이 활성 mart build의 오늘 줄(`first_visible_at`·`result_visible_at`)과 `ingest.run` 회차를 잇는 SQL — 갈래 ↔ 모드 대응,
+ * 회차 붙이기, 시도별 건수, 회차 묶음 쪽 읽기 — 을 소유한다(05 §5.5).
+ *
+ * 색인. 오늘 줄은 `open_auction_snapshot_build_first_visible_idx`·`org_round_summary_build_result_visible_idx`(build, 시각 desc)로 그 날 범위만
+ * 읽는다. 회차는 `ingest_run_mode_status_ended_idx (mode, status, ended_at desc nulls last)`를 모드마다 그 날 + 앞 사흘 범위로 짚는다.
+ */
+import type { Temporal } from "@eatbid/domain";
+import { sql, type SQL } from "drizzle-orm";
+
+import { UTC_INSTANT_FORMAT } from "../../../account/infrastructure/drizzle/account-sql";
+import { SIDO_SHAPE_SCHEME } from "../../../procurement/infrastructure/drizzle/area-market-national-queries";
+import { organizationLabelSql, supplierPartyLabelSql } from "../../../procurement/infrastructure/drizzle/organization-label-sql";
+import type { IntakeTodayKind, IntakeTodayPageQuery, IntakeTodayScope } from "../../application/intake-today-reader";
+import { INTAKE_LANE_MODES } from "./intake-status-sql";
+
+/** 아침 정리 회차의 모드다. 수집 표지 갈래에는 들지 않지만(한 회차가 수 시간이라 늦음 판정을 흔든다) 오늘 줄을 싣는 실제 회차라 여기에는 든다. */
+const RECONCILE_MODE = "daily-reconcile";
+
+/**
+ * 갈래마다 줄을 싣는 회차의 모드다. 정기 수집 모드는 수집 표지의 대응표(`INTAKE_LANE_MODES`, #949 전까지 서버 상수) 그대로이고 정리 회차를
+ * 더한다 — 운영 30일에 열린 공고 build의 촉발 회차가 poll-open과 daily-reconcile뿐이었다(2026-12-16). replay·backfill은 재처리라 회차 띠에
+ * 그리지 않는다. 그런 build가 실은 줄은 그 앞에 끝난 정기 회차에 붙는다.
+ */
+export const INTAKE_TODAY_LANE_MODES: readonly { readonly lane: IntakeTodayKind; readonly mode: string; readonly reconcile: boolean }[] = [
+  ...INTAKE_LANE_MODES.map((entry) => ({ lane: entry.lane, mode: entry.mode, reconcile: false })),
+  { lane: "notices", mode: RECONCILE_MODE, reconcile: true },
+  { lane: "results", mode: RECONCILE_MODE, reconcile: true },
+];
+
+/** 그 날 첫 줄이 앞날 저녁 회차에 붙을 수 있어 회차를 그 날 시작보다 사흘 앞(주말을 넘는 월요일)부터 본다. */
+const RUN_LOOKBACK = "3 days";
+
+function instant(value: Temporal.Instant): SQL {
+  return sql`${value.toString()}::timestamptz`;
+}
+
+function utc(column: SQL): SQL {
+  return sql`to_char(${column} at time zone 'UTC', ${UTC_INSTANT_FORMAT})`;
+}
+
+/** 코드 참조 한 건(JSON)이다. 라벨은 그 코드의 가장 나중 관측이다. 코드가 없으면 null이다. */
+function codeJson(codeValueId: SQL): SQL {
+  return sql`(
+    select json_build_object(
+             'code_value_id', code.code_value_id::text,
+             'code', code.code,
+             'scheme', scheme.namespace,
+             'label', (select observation.label from core.code_label_observation observation
+                        where observation.code_value_id = code.code_value_id
+                        order by observation.observed_at desc, observation.code_label_observation_id desc
+                        limit 1))
+      from core.code_value code
+      join core.code_scheme scheme on scheme.code_scheme_id = code.code_scheme_id
+     where code.code_value_id = ${codeValueId})`;
+}
+
+/**
+ * 시도 코드의 도형 키다. 도형 대응은 `core.code_mapping`의 검토된 매핑만 소유하고 여기서 지어내지 않는다(ADR 0121 결정 3, AGENTS 6). 공고지역
+ * 시도 코드에 매핑이 없으면 빈 배열이고 그 시도는 지도에서 빠지고 목록에는 남는다.
+ */
+function shapeKeysJson(codeValueId: SQL, asOf: Temporal.Instant): SQL {
+  return sql`(
+    select coalesce(json_agg(shape.code order by shape.code), '[]'::json)
+      from core.code_mapping mapping
+      join core.code_value shape on shape.code_value_id = mapping.to_code_value_id
+      join core.code_scheme shape_scheme on shape_scheme.code_scheme_id = shape.code_scheme_id
+     where mapping.from_code_value_id = ${codeValueId}
+       and shape_scheme.namespace = ${SIDO_SHAPE_SCHEME}
+       and mapping.status = 'reviewed'
+       and mapping.relation in ('exact', 'overlaps')
+       and (mapping.valid_from is null or mapping.valid_from <= ${instant(asOf)})
+       and (mapping.valid_to is null or mapping.valid_to > ${instant(asOf)}))`;
+}
+
+/**
+ * 공통 CTE 셋이다.
+ * - `lane_run`: 이 갈래 모드의 발행 회차다. 회차는 workflow 하나이고(한 예약 실행이 run 둘을 남기는 일이 있다, #391) 대표 id는 가장 늦게
+ *   끝난 run이다. 이름 없는 옛 run은 run 하나가 회차 하나다. 관측 시각 뒤에 끝난 회차는 보지 않는다.
+ * - `day_row`: 활성 build에서 받은 시각이 그 날인 줄이다. 열린 공고 snapshot은 공고마다 관측이 여럿이라 가장 나중 관측 하나를 고른다.
+ *   회차 요약은 격리된 회차를 화면에 내지 않는 규칙(`quarantine_reason is null`)을 따른다.
+ * - `arrival_run`: 받은 시각(build 활성화)마다 그 직전에 끝난 회차다. build는 회차가 발행한 뒤에 서므로 "시각을 담은 회차 구간"으로는 어느
+ *   회차에도 걸리지 않는다(운영: 회차 끝 뒤 약 10초).
+ */
+function baseCtes(scope: IntakeTodayScope): SQL {
+  const modes = INTAKE_TODAY_LANE_MODES.filter((entry) => entry.lane === scope.kind);
+  const modeValues = sql.join(modes.map((entry) => sql`(${entry.mode}::text, ${entry.reconcile}::boolean)`), sql`, `);
+  const { from, until, asOf } = scope.window;
+  const dayRows = scope.kind === "notices"
+    ? sql`
+      select distinct on (snapshot.auction_attempt_id)
+             snapshot.auction_attempt_id, snapshot.first_visible_at as arrived_at, snapshot.region_sido_code_value_id as sido_id
+        from mart.open_auction_snapshot snapshot
+       where snapshot.build_id = ${scope.buildId}::bigint
+         and snapshot.first_visible_at >= ${instant(from)} and snapshot.first_visible_at < ${instant(until)}
+       order by snapshot.auction_attempt_id, snapshot.observed_at desc`
+    : sql`
+      select summary.auction_attempt_id, summary.result_visible_at as arrived_at, summary.region_sido_code_value_id as sido_id
+        from mart.org_round_summary summary
+       where summary.build_id = ${scope.buildId}::bigint
+         and summary.result_visible_at >= ${instant(from)} and summary.result_visible_at < ${instant(until)}
+         and summary.quarantine_reason is null`;
+  return sql`
+    lane_mode(mode, reconcile) as (values ${modeValues}),
+    lane_run as materialized (
+      select (array_agg(run.run_id::text order by run.ended_at desc, run.run_id desc))[1] as run_id,
+             min(run.started_at) as started_at,
+             max(run.ended_at) as ended_at,
+             bool_or(lane_mode.reconcile) as reconcile
+        from lane_mode
+        join ingest.run run on run.mode = lane_mode.mode
+       where run.status = 'published'
+         and run.ended_at <= ${instant(asOf)}
+         and run.ended_at >= ${instant(from)} - interval '${sql.raw(RUN_LOOKBACK)}'
+       group by coalesce(run.workflow_name, run.run_id::text)
+    ),
+    day_row as materialized (${dayRows}),
+    arrival_run as materialized (
+      select arrival.arrived_at, picked.run_id
+        from (select distinct day_row.arrived_at from day_row) arrival
+        left join lateral (
+          select lane_run.run_id from lane_run
+           where lane_run.ended_at <= arrival.arrived_at
+           order by lane_run.ended_at desc, lane_run.run_id desc
+           limit 1
+        ) picked on true
+    )`;
+}
+
+/** 회차 띠·시도별 건수·지역 모름·표본 수를 한 행으로 낸다. 회차 띠는 그 날 끝난 회차와, 그 날 줄이 붙은 앞날 회차다. */
+export function intakeTodayOverviewQuery(scope: IntakeTodayScope): SQL {
+  return sql`
+    with ${baseCtes(scope)},
+    run_count as (
+      select arrival_run.run_id, count(*)::integer as count
+        from day_row join arrival_run on arrival_run.arrived_at = day_row.arrived_at
+       where arrival_run.run_id is not null
+       group by arrival_run.run_id
+    ),
+    sido_count as (
+      select day_row.sido_id, count(*)::integer as count from day_row where day_row.sido_id is not null group by day_row.sido_id
+    )
+    select
+      (select coalesce(json_agg(json_build_object(
+                'run_id', lane_run.run_id,
+                'reconcile', lane_run.reconcile,
+                'started_at', ${utc(sql`lane_run.started_at`)},
+                'ended_at', ${utc(sql`lane_run.ended_at`)},
+                'count', coalesce(run_count.count, 0)
+              ) order by lane_run.started_at, lane_run.run_id), '[]'::json)
+         from lane_run left join run_count on run_count.run_id = lane_run.run_id
+        where lane_run.ended_at >= ${instant(scope.window.from)} or run_count.run_id is not null) as runs,
+      (select coalesce(json_agg(json_build_object(
+                'sido', ${codeJson(sql`sido_count.sido_id`)},
+                'shape_keys', ${shapeKeysJson(sql`sido_count.sido_id`, scope.window.asOf)},
+                'count', sido_count.count
+              ) order by sido_count.count desc, sido_count.sido_id), '[]'::json)
+         from sido_count) as sidos,
+      (select count(*)::integer from day_row where day_row.sido_id is null) as unknown_region_count,
+      (select count(*)::integer from day_row) as sample_count`;
+}
+
+/** 쪽에 고른 줄의 칸이다. 갈래마다 읽는 mart가 달라 칸을 따로 적는다. 라벨·제목은 쪽 줄(최대 21)마다 색인 한 번이다. */
+function detailColumns(kind: IntakeTodayKind, buildId: bigint): SQL {
+  if (kind === "notices") {
+    return sql`
+      cross join lateral (
+        select snapshot.* from mart.open_auction_snapshot snapshot
+         where snapshot.build_id = ${buildId}::bigint and snapshot.auction_attempt_id = page.auction_attempt_id
+         order by snapshot.observed_at desc limit 1
+      ) source
+      cross join lateral (
+        select source.organization_id, source.organization_label as organization_label, source.title, source.display_bid_no,
+               ${utc(sql`source.closes_at`)} as closes_at, ${utc(sql`source.opens_at`)} as opens_at,
+               null::text as opened_at, null::text as winner_party_id, null::text as winner_label,
+               null::text as awarded_bid_rate, null::integer as list_count
+      ) detail`;
+  }
+  return sql`
+    cross join lateral (
+      select summary.* from mart.org_round_summary summary
+       where summary.build_id = ${buildId}::bigint and summary.auction_attempt_id = page.auction_attempt_id
+    ) source
+    left join core.auction_revision revision on revision.auction_revision_id = source.auction_revision_id
+    cross join lateral (
+      select source.organization_id, ${organizationLabelSql(sql`source.organization_id`)} as organization_label,
+             revision.title, revision.display_bid_no,
+             null::text as closes_at, null::text as opens_at, ${utc(sql`source.opened_at`)} as opened_at,
+             source.winner_supplier_party_id::text as winner_party_id,
+             case when source.winner_supplier_party_id is null then null
+                  else ${supplierPartyLabelSql(sql`source.winner_supplier_party_id`)} end as winner_label,
+             source.awarded_bid_rate::text as awarded_bid_rate, source.list_count
+    ) detail`;
+}
+
+/**
+ * 회차 묶음 쪽 하나다. 줄은 받은 시각 늦은 순, 같은 시각이면 공고 id 큰 순이고, 회차는 받은 시각에 대해 단조라 이 순서가 곧 회차 묶음 순
+ * (최근 회차 먼저)이다. 기본 읽기는 회차마다 앞 `perRun`줄, `runId`가 있으면 그 회차 줄 전부다. 쪽 키는 같은 거름 안의 줄이어야 하고,
+ * 없으면 `cursor_found = false`로 알린다. 한 행에 쪽 줄(JSON)과 쪽 키 확인을 함께 낸다 — 쪽 키 뒤 줄이 없을 때도 키가 있었는지 알아야 한다.
+ */
+export function intakeTodayPageQuery(scope: IntakeTodayScope & { readonly buildId: bigint }, query: IntakeTodayPageQuery): SQL {
+  const sido = query.sidoId === null ? sql`true` : sql`day_row.sido_id = ${query.sidoId}::bigint`;
+  const chosen = query.runId === null
+    ? sql`ranked.rank_in_run <= ${query.perRun}`
+    : sql`ranked.run_id = ${query.runId}::text`;
+  const after = query.cursor === null
+    ? sql`true`
+    : sql`(chosen.arrived_at, chosen.auction_attempt_id) < (select cursor_key.arrived_at, cursor_key.auction_attempt_id from cursor_key)`;
+  return sql`
+    with ${baseCtes(scope)},
+    ranked as materialized (
+      select day_row.auction_attempt_id, day_row.arrived_at, arrival_run.run_id,
+             row_number() over (partition by arrival_run.run_id order by day_row.arrived_at desc, day_row.auction_attempt_id desc) as rank_in_run,
+             count(*) over (partition by arrival_run.run_id)::integer as run_row_count,
+             day_row.sido_id
+        from day_row join arrival_run on arrival_run.arrived_at = day_row.arrived_at
+       where ${sido}
+    ),
+    chosen as (select * from ranked where ${chosen}),
+    cursor_key as (select chosen.arrived_at, chosen.auction_attempt_id from chosen where chosen.auction_attempt_id = ${query.cursor}::bigint),
+    page as (
+      select chosen.* from chosen
+       where ${after}
+       order by chosen.arrived_at desc, chosen.auction_attempt_id desc
+       limit ${query.limit + 1}
+    ),
+    page_detail as (
+      select page.auction_attempt_id, page.arrived_at, page.run_id, page.run_row_count, detail.*,
+             source.region_sido_code_value_id, source.region_sigungu_code_value_id,
+             source.base_amount::text as base_amount, source.currency, source.floor_rate::text as floor_rate
+        from page
+        ${detailColumns(scope.kind, scope.buildId)}
+    )
+    select exists (select 1 from cursor_key) as cursor_found,
+           coalesce((
+             select json_agg(json_build_object(
+                      'auction_attempt_id', page_detail.auction_attempt_id::text,
+                      'run_id', page_detail.run_id,
+                      'run_row_count', page_detail.run_row_count,
+                      'arrived_at', ${utc(sql`page_detail.arrived_at`)},
+                      'organization_id', page_detail.organization_id::text,
+                      'organization_label', page_detail.organization_label,
+                      'title', page_detail.title,
+                      'display_bid_no', page_detail.display_bid_no,
+                      'sido', ${codeJson(sql`page_detail.region_sido_code_value_id`)},
+                      'sigungu', ${codeJson(sql`page_detail.region_sigungu_code_value_id`)},
+                      'base_amount', page_detail.base_amount,
+                      'currency', page_detail.currency,
+                      'floor_rate', page_detail.floor_rate,
+                      'closes_at', page_detail.closes_at,
+                      'opens_at', page_detail.opens_at,
+                      'opened_at', page_detail.opened_at,
+                      'winner_party_id', page_detail.winner_party_id,
+                      'winner_label', page_detail.winner_label,
+                      'awarded_bid_rate', page_detail.awarded_bid_rate,
+                      'list_count', page_detail.list_count
+                    ) order by page_detail.arrived_at desc, page_detail.auction_attempt_id desc)
+               from page_detail
+           ), '[]'::json) as rows`;
+}

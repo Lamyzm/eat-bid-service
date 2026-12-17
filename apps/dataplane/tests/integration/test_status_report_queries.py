@@ -10,7 +10,7 @@ from psycopg.rows import dict_row
 
 from eatbid.monitoring.report_schedule import report_slot
 from eatbid.monitoring.status_collect import StatusSources, collect_status_report
-from eatbid.monitoring.status_facts import CrawlerFacts, PublicationFacts
+from eatbid.monitoring.status_facts import CrawlerFacts, PublicationFacts, Unavailable
 from eatbid.monitoring.status_report import format_status_report
 
 from .conftest import MigratedDatabase
@@ -54,6 +54,8 @@ def test_실제_스키마에서_상태_보고의_DB_구획이_확인_못_함_없
     assert isinstance(보고.crawler, CrawlerFacts), 보고.crawler
     assert 보고.crawler.planned == 72
     assert 보고.crawler.started == started
+    # 감시 줄 질의도 실제 열 이름으로 돈다. 깨지면 보고가 감시 줄만 조용히 "확인 못 함"으로 둔다.
+    assert not isinstance(보고.crawler.watch, Unavailable), 보고.crawler.watch
     assert isinstance(보고.publication, PublicationFacts), 보고.publication
     assert isinstance(보고.database.size_bytes, int) and 보고.database.size_bytes > 0
     assert len(format_status_report(보고)) <= 4096

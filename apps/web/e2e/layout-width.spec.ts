@@ -1,7 +1,8 @@
 /**
- * @module 책임: 넓은 창(1366~3840)에서 화면을 옮겨도 틀은 한 자리, 내용 폭은 세 갈래 이하, 화면 제목의 왼쪽 끝은 한 x이고 문서가
- * 옆으로 밀리지 않는지 숫자로 검사한다(가이드 P16 A안, #569). 1366 하나로만 보면 어느 폭 종류도 상한에 닿지 않아 제목이 튀는 것이
- * 보이지 않는다.
+ * @module 책임: 넓은 창(1366~3840)에서 화면을 옮겨도 틀은 한 자리, 머리는 꼴(가운데·꽉 채움)마다 한 자리, 내용 폭은 세 갈래 이하,
+ * 내용 덩이의 좌우 여백이 같고 flow·panels 화면의 제목이 로고와 한 세로줄이며 문서가 옆으로 밀리지 않는지 숫자로 검사한다(#971,
+ * screen-system §4 꼴 문법). 1366 하나로만 보면 어느 꼴도 상한에 닿지 않아 정렬이 보이지 않는다. panels와 줄기로 펼친 flow는 틀
+ * 전부를 쓰고, 틀이 칸 늘리기의 기준 container(`page`)인지도 함께 잰다(#914).
  */
 import { expect, test } from '@playwright/test';
 
@@ -10,21 +11,40 @@ import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/ses
 
 test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
 
-// 업무 셸(위 머리) 아래 화면을 폭 종류마다 넣는다. narrow는 약관·방침, wide는 결과·넣을 공고·성적·학교, fill은 심화 분석·공고 상세다.
+// 업무 셸(위 머리) 아래 화면을 꼴마다 넣는다. narrow는 약관·방침, flow는 결과·넣을 공고(줄기)·성적·심화 분석(잠시),
+// panels는 학교 상세·공고 상세다. 꼴은 화면이 고른 값을 읽어 판정하므로 화면이 꼴을 옮겨도 이 목록은 그대로 둔다.
 // 운영 화면은 왼쪽 메뉴가 있는 다른 셸이라 제목 x를 같은 줄로 대지 않는다.
 const ROUTES = [
   '/terms',
   '/privacy',
-  '/today',
+  '/results',
+  '/results/others',
   '/work',
   '/review',
   `/organizations/${FIXTURE_SCHOOL_ID}`,
-  '/floor',
-  '/auctions/9007199254740993'
+  '/analysis',
+  '/analysis/national',
+  '/auctions/9007199254740993',
+  '/auctions/9105',
+  '/auctions/9201'
 ] as const;
 
-// 상한 숫자는 eatbid.css 토큰과 같아야 한다. 토큰이 사라지거나 바뀌면 이 단언이 먼저 깨진다.
-const CONTENT_CAP = { narrow: 672, wide: 1760, fill: 2560 } as const;
+// 상한 숫자는 eatbid.css 토큰과 같아야 한다. 토큰이 사라지거나 바뀌면 이 단언이 먼저 깨진다. panels는 상한이 없어 틀 안쪽 전부다.
+const CONTENT_CAP = { narrow: 672, flow: 1360, panels: Number.POSITIVE_INFINITY } as const;
+// 줄기로 나뉘는 flow 틀이 줄기 k개 덩이까지 펼쳐지는 창 폭 띠다(workspace-layout.css). 목록이 짧으면 data-streams-max에서 멈춘다.
+const STREAM_BANDS = [
+  [2, 2277],
+  [3, 3369],
+  [4, 4461],
+  [5, 5553],
+  [6, 6645]
+] as const;
+function streamCap(width: number, most: number): number | null {
+  const band = STREAM_BANDS.filter(([, from]) => width >= from).at(-1)?.[0];
+  if (band === undefined || most < 2) return null;
+  const streams = Math.min(band, most);
+  return streams * 1360 + (streams - 1) * 12 + 24;
+}
 
 const SIZES = [
   [1366, 768],
@@ -35,14 +55,16 @@ const SIZES = [
 ] as const;
 
 for (const [width, height] of SIZES) {
-  test(`${width}폭에서 화면을 옮겨도 틀 한 자리·내용 폭 셋 이하·제목 x 하나이고 문서가 옆으로 밀리지 않는다`, async ({
+  test(`${width}폭에서 화면을 옮겨도 머리·틀 한 자리·내용 폭 셋 이하·내용 가운데·제목이 로고 줄이고 문서가 옆으로 밀리지 않는다`, async ({
     page
   }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height });
     const frameBox = new Set<string>();
     const contentWidth = new Set<number>();
-    const titleX = new Set<number>();
+    // 머리 자리는 가운데 화면(narrow·flow) 하나, 꽉 채움 화면(panels·줄기로 펼친 flow) 하나로 두 갈래다.
+    const headerBox = new Map<string, Set<string>>();
+    const titleX = new Map<string, Set<number>>();
     for (const path of ROUTES) {
       await page.goto(path);
       // 이동을 빠르게 하려고 미리 받아 둔 다른 화면 사본이 DOM에 함께 있을 수 있어 보이는 본문 안에서만 찾는다.
@@ -52,37 +74,126 @@ for (const [width, height] of SIZES) {
       await page.waitForLoadState('networkidle');
       const measured = await frame.evaluate((element) => {
         const box = element.getBoundingClientRect();
+        const header = document
+          .querySelector('[data-slot="workspace-header-inner"]')
+          ?.getBoundingClientRect();
         const style = getComputedStyle(element);
         // 내용 폭은 브라우저가 푼 grid 한 줄의 폭이다. 자식이 스스로 더 좁게 묶은 칸은 폭 종류가 아니다.
         // 계산된 값에서 px 숫자만 뽑아, 화면이 칸을 더 나눴다면 한 줄이 아니라는 것도 함께 잡는다.
-        const tracks = [...style.gridTemplateColumns.matchAll(/(-?[\d.]+)px/g)].map((match) => Number.parseFloat(match[1] ?? '0'));
-        const inner = element.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
-        const title = element.querySelector('h1')?.getBoundingClientRect();
-        const logo = document.querySelector('[data-slot="workspace-header-inner"]')?.firstElementChild?.getBoundingClientRect();
+        const tracks = [...style.gridTemplateColumns.matchAll(/(-?[\d.]+)px/g)].map((match) =>
+          Number.parseFloat(match[1] ?? '0')
+        );
+        const inner =
+          element.clientWidth -
+          Number.parseFloat(style.paddingLeft) -
+          Number.parseFloat(style.paddingRight);
+        // 제목이 화면 읽개 전용(sr-only, absolute)인 화면은 grid 줄을 따르지 않으므로 줄 안에 선 첫 자식으로 왼쪽 끝을 잰다.
+        const heading = element.querySelector('h1');
+        const inFlow =
+          heading !== null && getComputedStyle(heading).position !== 'absolute'
+            ? heading
+            : [...element.children].find(
+                (child) => getComputedStyle(child).position !== 'absolute'
+              );
+        // 줄기를 갖춘 흐름 틀은 틀 칸이 늘 전부이고 덩이(틀의 자식)가 1360에서 멈춘다. 그 틀은 가장 넓은 덩이로 왼쪽 끝과 폭을 잰다.
+        const streams = element.hasAttribute('data-page-streams');
+        const block = [...element.children]
+          .filter((child) => getComputedStyle(child).position !== 'absolute')
+          .toSorted((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0];
+        const title = (streams && block !== undefined ? block : inFlow)?.getBoundingClientRect();
+        const logo = document
+          .querySelector('[data-slot="workspace-header-inner"]')
+          ?.firstElementChild?.getBoundingClientRect();
+        // 내용 덩이(grid 한 줄)의 좌우 여백이다. 틀 안쪽에서 한 줄이 가운데에 서면 둘이 같다.
+        const trackPx = tracks.length === 1 ? (tracks[0] ?? 0) : 0;
+        const track =
+          streams && block !== undefined ? block.getBoundingClientRect().width : trackPx;
+        const innerLeft = box.left + Number.parseFloat(style.paddingLeft);
+        const trackLeft = title === undefined ? innerLeft : title.left;
         return {
           kind: element.getAttribute('data-page-frame'),
+          streams: element.hasAttribute('data-page-streams'),
+          most: Number(element.querySelector('.live-list')?.getAttribute('data-streams-max') ?? 1),
+          header:
+            header === undefined ? null : `${Math.round(header.left)}:${Math.round(header.width)}`,
+          sideGap: Math.round(trackLeft - innerLeft),
+          otherSideGap: Math.round(innerLeft + inner - (trackLeft + track)),
           frame: `${Math.round(box.left)}:${Math.round(box.width)}`,
-          content: tracks.length === 1 ? Math.round(tracks[0] ?? 0) : null,
+          content: tracks.length === 1 ? Math.round(track) : null,
           inner: Math.round(inner),
           titleLeft: title === undefined ? null : Math.round(title.left),
           logoLeft: logo === undefined ? null : Math.round(logo.left),
+          container: `${style.containerName}/${style.containerType}`,
           overflow: document.documentElement.scrollWidth - window.innerWidth
         };
       });
-      const cap = Object.entries(CONTENT_CAP).find(([kind]) => kind === measured.kind)?.[1];
+      const bandCap = measured.streams ? streamCap(width, measured.most) : null;
+      const spread = bandCap !== null;
+      const cap =
+        bandCap ?? Object.entries(CONTENT_CAP).find(([kind]) => kind === measured.kind)?.[1];
       expect(cap, `${path} 폭 종류`).toBeDefined();
       // 소수점 폭을 반올림한 두 값이라 1px 안에서 같으면 같다.
       const expected = Math.min(cap ?? 0, measured.inner);
-      expect(Math.abs((measured.content ?? -10) - expected), `${path} 내용 폭`).toBeLessThanOrEqual(1);
+      expect(Math.abs((measured.content ?? -10) - expected), `${path} 내용 폭`).toBeLessThanOrEqual(
+        1
+      );
       frameBox.add(measured.frame);
+      if (measured.header !== null) {
+        const group = measured.kind === 'panels' || spread ? 'full' : 'center';
+        headerBox.set(group, (headerBox.get(group) ?? new Set()).add(measured.header));
+      }
       if (measured.content !== null) contentWidth.add(measured.content);
-      if (measured.titleLeft !== null) titleX.add(measured.titleLeft);
+      if (measured.titleLeft !== null && measured.kind !== null) {
+        // 제목 자리는 꼴과 펼침에 따라 갈린다(narrow 가운데, flow 가운데, panels·줄기 꽉 채움).
+        const place =
+          measured.kind === 'narrow'
+            ? 'narrow'
+            : measured.kind === 'panels' || spread
+              ? 'full'
+              : 'flow';
+        titleX.set(place, (titleX.get(place) ?? new Set()).add(measured.titleLeft));
+      }
       expect(measured.overflow, `${path} 가로 넘침`).toBeLessThanOrEqual(0);
-      // 로고·화면 제목의 왼쪽 끝이 한 세로줄이다(#305).
-      expect(measured.titleLeft, `${path} 로고와 제목 x`).toBe(measured.logoLeft);
+      // 화면이 넓은 창에서 칸을 더하는 기준은 틀 container다. 이름이 바뀌면 화면들의 `@container/page` 질의가 말없이 죽는다.
+      expect(measured.container, `${path} 틀 container`).toBe('page/inline-size');
+      // 넓은 창에서 남는 폭이 한쪽 바탕으로 몰리지 않는다 — 내용 덩이의 좌우 여백이 같다(#971).
+      expect(
+        Math.abs(measured.sideGap - measured.otherSideGap),
+        `${path} 좌우 여백 ${measured.sideGap}·${measured.otherSideGap}`
+      ).toBeLessThanOrEqual(1);
+      // flow 화면은 위 머리 안쪽과 같은 폭·같은 가운데, panels·줄기 화면은 머리 안쪽도 꽉 채워 로고·화면 제목의 왼쪽 끝이 한
+      // 세로줄이다(#305, #971). narrow(읽는 글 672)만 가운데 한 줄이라 로고보다 안쪽에 선다.
+      if (measured.kind !== 'narrow') {
+        expect(measured.titleLeft, `${path} 로고와 제목 x`).toBe(measured.logoLeft);
+      }
     }
     expect([...frameBox], '틀 자리').toHaveLength(1);
+    // 같은 꼴의 화면끼리 옮기면 위 머리 안쪽(메뉴)이 움직이지 않는다.
+    for (const [group, boxes] of headerBox)
+      expect([...boxes], `${group} 머리 자리`).toHaveLength(1);
     expect(contentWidth.size, `내용 폭 ${[...contentWidth].join('·')}`).toBeLessThanOrEqual(3);
-    expect([...titleX], '제목 x').toHaveLength(1);
+    for (const [kind, xs] of titleX) expect([...xs], `${kind} 제목 x`).toHaveLength(1);
   });
 }
+
+// 화면 안에서 메뉴로 옮기면 Cache Components가 앞 화면을 숨긴 채 DOM에 보관한다. 숨은 panels 사본이 머리를 꽉 채움으로 끌고 가면
+// 가운데 화면에서 로고가 튄다 — 머리는 보이는 화면만 따라야 한다(#971).
+test('넓은 창에서 꽉 채움 화면에서 가운데 화면으로 메뉴를 눌러 옮기면 머리 안쪽이 가운데 화면 자리로 돌아온다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  const headerLeft = () =>
+    page
+      .locator('[data-slot="workspace-header-inner"]')
+      .evaluate((element) => Math.round(element.getBoundingClientRect().left));
+  await page.goto('/results');
+  await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
+  const centered = await headerLeft();
+  await page.goto('/auctions/9105');
+  await expect(page.locator('#main-content [data-page-frame="panels"] h1')).toBeVisible();
+  expect(await headerLeft(), '꽉 채움 화면의 머리').toBe(0);
+  await page.getByRole('link', { name: '결과', exact: true }).click();
+  await expect(page).toHaveURL(/\/results/);
+  await expect(page.locator('#main-content [data-page-frame="flow"] h1')).toBeAttached();
+  await expect.poll(headerLeft, { message: '돌아온 가운데 화면의 머리' }).toBe(centered);
+});

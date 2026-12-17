@@ -50,3 +50,15 @@ export interface LearnedPickValues {
 export interface LearnedPickReader {
   read(input: { readonly supplierPartyId: bigint; readonly auctionAttemptIds: readonly bigint[] }): Promise<LearnedPickValues>;
 }
+
+/** 계정의 업체 전부를 한 번에 묻는 값 결정(`DecideLearnedPick.decideForWorkspace`)이 쓰는 port다. 업체 하나만 보는 장부·성적은 `read`만 쓴다. */
+export interface LearnedPickFirmsReader extends LearnedPickReader {
+  /**
+   * 업체마다 `read`와 같은 값을 한 번에 읽는다. 업체마다 따로 읽으면 넣을 공고 한 요청의 문장 수가 계정의 업체 수에 비례해 는다(#1046).
+   * 물은 업체는 모두 열쇠로 있다. 업체 하나의 값 줄이 계약을 어기면 그 업체만 null이다 — 따로 읽을 때처럼 그 업체만 물러서게 한다.
+   */
+  readFirms(input: {
+    readonly supplierPartyIds: readonly bigint[];
+    readonly auctionAttemptIds: readonly bigint[];
+  }): Promise<ReadonlyMap<bigint, LearnedPickValues | null>>;
+}

@@ -32,8 +32,8 @@ __all__ = ["CanonicalProjectionWriter", "validate_projection"]
 
 def _payload_columns(
     projection: AuctionProjection,
-) -> tuple[int | None, int | None, str | None, bool]:
-    """`(명단 줄 수, 원본 명단 크기, 품목 라벨, 사슬 관측 여부)`를 계약 모양에서 읽는다.
+) -> tuple[int | None, int | None, str | None, bool, datetime | None]:
+    """`(명단 줄 수, 원본 명단 크기, 품목 라벨, 사슬 관측 여부, 게시 시각)`을 계약 모양에서 읽는다.
 
     v1 해석에는 명단·사슬 블록이 없다. 그 사실은 "명단이 비었다"(0)나 "사슬이 없다"가 아니라 "이 계약은 그것을
     말하지 않는다"이므로 줄 수·크기는 null, 사슬 관측은 거짓이다. v2 계약은 `lineage`를 필수로 갖는다.
@@ -44,8 +44,9 @@ def _payload_columns(
             projection.roster.source_roster_size,
             projection.source_category_label,
             True,
+            projection.posted_at,
         )
-    return (None, None, projection.source_category_label, False)
+    return (None, None, projection.source_category_label, False, None)
 
 class CanonicalProjectionWriter:
     """Insert-or-verify canonical rows within the caller's locked transaction."""
@@ -290,9 +291,9 @@ class CanonicalProjectionWriter:
                     announced_at, deadline_at, opened_at, base_amount,
                     planned_amount, floor_rate, currency,
                     roster_submission_count, source_roster_size,
-                    source_category_label, lineage_observed
+                    source_category_label, lineage_observed, posted_at
                 ) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                          %s, %s, %s, %s)
+                          %s, %s, %s, %s, %s)
                 on conflict (normalized_record_id) do nothing
                 returning auction_revision_id
                 """,
@@ -308,7 +309,7 @@ class CanonicalProjectionWriter:
                    announced_at, deadline_at, opened_at, base_amount,
                    planned_amount, floor_rate, currency,
                    roster_submission_count, source_roster_size,
-                   source_category_label, lineage_observed
+                   source_category_label, lineage_observed, posted_at
             from core.auction_revision where normalized_record_id = %s for no key update
             """,
             (projection.normalized_record_id,),

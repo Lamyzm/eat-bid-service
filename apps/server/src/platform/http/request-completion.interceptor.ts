@@ -9,12 +9,16 @@ import type { Request, Response } from "express";
 import { Observable } from "rxjs";
 import { RedactingJsonLogger } from "../logging/logging.module";
 import { requestIdOf } from "../request-context/request-context.middleware";
+import { RequestContextStore } from "../request-context/request-context.module";
 import { claimCompletionLog, routeTemplate } from "./request-completion-log";
 import { milliseconds } from "@eatbid/domain";
 
 @Injectable()
 export class RequestCompletionInterceptor implements NestInterceptor {
-  constructor(private readonly logger: RedactingJsonLogger) {}
+  constructor(
+    private readonly logger: RedactingJsonLogger,
+    private readonly requestContext: RequestContextStore,
+  ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const request = context.switchToHttp().getRequest<Request>();
@@ -22,6 +26,8 @@ export class RequestCompletionInterceptor implements NestInterceptor {
     // pipe·handler·filter가 이 뒤에서 무엇을 던지든 완료 로그는 이 interceptor가 남긴다고 먼저 선언한다.
     claimCompletionLog(response);
     const started = performance.now();
+    // finish·close 이벤트는 요청 async 문맥 밖에서 불릴 수 있어, 문장 수 집계는 문맥 안인 여기서 붙잡아 둔다.
+    const tally = this.requestContext.current()?.sqlStatements;
     let completed = false;
     // finish와 close가 함께 발생해도 Nest route 완료 로그는 한 번만 기록한다.
     const complete = (): void => {
@@ -33,6 +39,7 @@ export class RequestCompletionInterceptor implements NestInterceptor {
         route: routeTemplate(request),
         status: response.statusCode,
         duration: milliseconds(Math.max(0, Math.round(performance.now() - started))),
+        ...(tally === undefined ? {} : { sqlStatements: tally.statements }),
         ...(typeof response.locals.problemCode === "string"
           ? { errorCode: response.locals.problemCode }
           : {}),

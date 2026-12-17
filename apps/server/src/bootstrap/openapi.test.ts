@@ -25,6 +25,16 @@ describe("canonical OpenAPI 산출물", () => {
     expect(document.openapi).toBe("3.0.3");
     expect(Object.keys(document.paths).sort()).toEqual([
       // 조건 사전 조회다. 비교 지역·품목·기관 여닫이 셋이 같은 조건을 세 번 묻지 않도록 한 응답을 나눠 쓴다.
+      // 심화 분석 전국 탭이다(#926). 시도마다 도형 키와 시군구 지역 숫자를 한 응답으로 싣는다.
+      "/api/v1/analysis/areas",
+      // 공고 상세 `이 지역 낙찰 점`이다(#931). 조건 칸마다 켜고 끈 건수를 같은 build에서 센다.
+      "/api/v1/analysis/areas/{eligibilityAreaId}/award-points",
+      // 지역 상세의 공개 사실 넷이다(#926). 같은 기간·조건으로 요약·분포·학교·낙찰 업체를 따로 받는다.
+      "/api/v1/analysis/areas/{eligibilityAreaId}/distribution",
+      "/api/v1/analysis/areas/{eligibilityAreaId}/organizations",
+      "/api/v1/analysis/areas/{eligibilityAreaId}/summary",
+      "/api/v1/analysis/areas/{eligibilityAreaId}/winners",
+      "/api/v1/analysis/award-points",
       "/api/v1/analysis/condition-options",
       "/api/v1/analysis/distribution",
       // 하한선 자리(PDR-0009)다. 지역 목록을 고정 경로로 먼저 두어 같은 prefix의 조회와 겹치지 않게 한다.
@@ -49,9 +59,30 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/eligibility-areas/coverage",
       // 브라우저 확장이 자기 버전을 서버의 최소 버전과 맞춰 본다(#488). 로그인 없이 부르는 판정이라 `me` 밖이다.
       "/api/v1/extension/compatibility",
+      // 업체 찾기·업체 상세다(#936). 이용권 있는 계정만 열고 검색은 하루 횟수 한도가 있다.
+      "/api/v1/firms",
+      "/api/v1/firms/{supplierPartyId}",
+      "/api/v1/firms/{supplierPartyId}/bids",
+      // 화면 머리가 30초마다 읽는 수집 표지다. 계정과 무관한 사실이라 `me` 밖의 자기 resource다(ADR 0121).
+      "/api/v1/intake/status",
+      // 오늘 수집이다(#927). 회차 띠·시도별 건수·회차 묶음 줄을 한 응답으로 싣는다.
+      "/api/v1/intake/today",
+      // 결과 화면의 내 지역 다른 공고(#809)와 계정 단위 장부·바뀐 줄이다(#924). 사업장별 장부와 같은 줄 규칙을 업체 여럿에 편다.
+      "/api/v1/me/area-awards",
+      // 심화 분석 내 지역 목록과 지역 하나의 내 성적이다(#926). 계정 사업장으로 정해지는 개인 응답이다.
+      "/api/v1/me/areas/overview",
+      "/api/v1/me/areas/{eligibilityAreaId}/record",
+      "/api/v1/me/auction-ledger",
+      "/api/v1/me/auction-ledger/arrivals",
+      // 공고 상세 오른쪽 칸이다(#931). 열린 공고는 사업장별 값 칸, 개찰된 공고는 사업장별 결과다.
+      "/api/v1/me/auctions/{auctionId}/bid-values",
+      "/api/v1/me/auctions/{auctionId}/outcome",
       // 한 path에 조회와 등록 두 method가 함께 있다. path item을 덮어쓰면 하나가 문서에서 사라진다.
       // 운영자만 보는 오늘 투찰 한 장이다(PDR-0008). 관심 지역과 등록 사업자 시장으로 정해지는 개인 응답이라 `me` 아래다.
       "/api/v1/me/bid-board",
+      // 넣을 공고 조건 판의 칸 수와 build 사이 새 줄이다(#919). 목록 응답에 넣으면 쪽마다 같은 집계를 다시 한다.
+      "/api/v1/me/bid-board/arrivals",
+      "/api/v1/me/bid-board/facets",
       "/api/v1/me/bid-review",
       "/api/v1/me/businesses",
       "/api/v1/me/businesses/{businessId}",
@@ -78,6 +109,8 @@ describe("canonical OpenAPI 산출물", () => {
       // 고객 화면·확장이 연락처·입금 계좌 줄에 그릴 운영자 연락처다(#401).
       "/api/v1/me/operator-contact",
       "/api/v1/me/organizations/{organizationId}/auction-ledger",
+      // 학교 상세의 내 성적이다(#933). 기관 장부를 사업장마다 센다.
+      "/api/v1/me/organizations/{organizationId}/record",
       "/api/v1/me/readiness",
       // 조회와 통째 교체 두 method가 한 path에 있다. 부분 갱신 command는 만들지 않는다.
       "/api/v1/me/region-preference",
@@ -94,40 +127,64 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/operator/collection-sources/{collectionSourceId}",
       // 운영자 고객 목록·고객 한 명·운영자가 붙이는 고객 이름이다(#384). 이름은 고객 아래 통째 교체 segment다.
       "/api/v1/operator/contact-setting",
+      // 고객 목록 줄의 기록 조각이다(#695). 목록 응답에 칸을 더하지 않으려고 따로 두고, customers/{workspaceId}와 겹치지 않게 이름을 나눴다.
+      "/api/v1/operator/customer-note-matches",
       "/api/v1/operator/customers",
       "/api/v1/operator/customers/{workspaceId}",
       "/api/v1/operator/customers/{workspaceId}/business-areas",
       "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}",
       // 운영자가 정한 사업장 지역의 통째 교체다(#482).
       "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}/eligibility-areas",
+      // 사업장 하나와 함께 넣은 고객 한 곳이 같이 넣은 공고 목록이다(#707).
+      "/api/v1/operator/customers/{workspaceId}/businesses/{businessId}/shared-attempts",
       // 계정 쪽 변경 기록과 새 고객에서 빼기다(#689).
       "/api/v1/operator/customers/{workspaceId}/changes",
       // 운영자가 고객에게 연락할 번호 하나다(#682). 고객 한 건 응답에 key를 더하면 옛 web이 strict 검증에서 깨져 따로 둔다.
       "/api/v1/operator/customers/{workspaceId}/contact-phone",
       "/api/v1/operator/customers/{workspaceId}/name",
       "/api/v1/operator/customers/{workspaceId}/new-customer-dismissal",
+      // 운영자가 고객·업체에 남기는 연락 기록이다(#695). 숨기기는 기록 아래 동사 이름 segment다.
+      "/api/v1/operator/customers/{workspaceId}/notes",
+      // 고객 화면 사업장마다 같은 공고에 함께 넣은 우리 고객이다(#707). 할 일 요약은 tasks의 opt-in include다.
+      "/api/v1/operator/customers/{workspaceId}/shared-customers",
       // 운영자 시장 자리다(ADR 0071 결정 9). 자리 교체 뒤에도 운영자 전용이라 사장님 응답과 resource를 나눴다.
       // 연장·회수는 상태 변경 명령이라 자리 아래 동사 이름 segment다.
       // 운영자가 업체를 찾아 둘러보는 검색과 운영자 계정마다 남는 최근 본 업체다(#251).
       // 고객에게 보일 운영자 전화번호·입금 계좌 설정이다(#401). 조회와 통째 교체가 한 path다.
       "/api/v1/operator/firms",
+      // 업체 한 곳 운영 판과 그 `영업 안 함`·전화번호, 업체와 함께 넣은 고객이다(#712).
+      "/api/v1/operator/firms/{supplierPartyId}",
       "/api/v1/operator/firms/{supplierPartyId}/auction-ledger",
+      "/api/v1/operator/firms/{supplierPartyId}/decline",
+      "/api/v1/operator/firms/{supplierPartyId}/notes",
+      "/api/v1/operator/firms/{supplierPartyId}/phone",
+      "/api/v1/operator/firms/{supplierPartyId}/shared-attempts",
+      "/api/v1/operator/firms/{supplierPartyId}/shared-customers",
       "/api/v1/operator/learned-firm-designations",
       "/api/v1/operator/market-seats",
       "/api/v1/operator/market-seats/{marketSeatId}/extension",
       "/api/v1/operator/market-seats/{marketSeatId}/revocation",
+      "/api/v1/operator/notes/{noteId}/retraction",
       "/api/v1/operator/number-links/{businessNumberLinkId}/cancellation",
       "/api/v1/operator/recent-firms",
       "/api/v1/operator/recent-firms/{supplierPartyId}",
       "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-link-preview",
       "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-linking",
       "/api/v1/operator/registered-businesses/{registeredBusinessId}/number-relinking",
+      // 운영 할 일 다섯 종류다(#701). 저장하지 않고 읽을 때 사실에서 만든다.
+      "/api/v1/operator/tasks",
       // 영업 상담 중인 업체를 넣는 확인 대상이다(ADR 0090 결정 8). 넣기는 목록 path의 POST, 빼기는 줄 아래 동사 이름 segment다.
       "/api/v1/operator/value-check-targets",
       "/api/v1/operator/value-check-targets/{valueCheckTargetId}/removal",
       // 확인 대상의 다시 계산한 성적이다(#444). 운영자 업체 판이 읽는다.
       "/api/v1/operator/value-check-targets/{valueCheckTargetId}/score",
       "/api/v1/operator/workspaces",
+      // 학교(구매기관) 상세의 공개 사실 칸이다(#933). 머리·요약, 지난 낙찰 점(조건 칸 ifToggled), 자주 넣는 업체다.
+      "/api/v1/organizations/{organizationId}",
+      "/api/v1/organizations/{organizationId}/award-points",
+      "/api/v1/organizations/{organizationId}/bidders",
+      // 모든 화면 위 머리 찾기 칸이다(#938). 지역·학교·공고번호를 묶음마다 다섯 줄까지 낸다.
+      "/api/v1/search",
       "/api/v1/session",
       "/health/live",
       "/health/ready",
@@ -137,11 +194,14 @@ describe("canonical OpenAPI 산출물", () => {
     expect(new Set(operationIds).size).toBe(operationIds.length);
     expect(operationIds.sort())
       .toEqual([
+        "addOperatorCustomerNote",
+        "addOperatorFirmNote",
         "addValueCheckTarget",
         "bulkExtendAccountPasses",
         "cancelAccountPass",
         "cancelNumberLink",
         "clearMyBusinessLocation",
+        "clearOperatorFirmPhone",
         "countMyFilterCombinations",
         "deleteMyFilterCombination",
         "designateLearnedFirm",
@@ -158,6 +218,8 @@ describe("canonical OpenAPI 산출물", () => {
         "findMyBidObservations",
         "findMyFloorBids",
         "findMyFloorRegion",
+        "getAreaDistribution",
+        "getAreaSummary",
         "getAuctionBidPosition",
         "getAuctionItemCells",
         "getAuctionRoster",
@@ -167,20 +229,32 @@ describe("canonical OpenAPI 산출물", () => {
         "getCollectionSourceDetail",
         "getCurrentSession",
         "getExtensionCompatibility",
+        "getFirmProfile",
+        "getIntakeStatus",
+        "getMyAreaRecord",
+        "getMyAreasOverview",
+        "getMyAuctionBidValues",
+        "getMyAuctionLedger",
+        "getMyAuctionOutcome",
         "getMyBidBoard",
+        "getMyBidBoardFacets",
         "getMyBidReview",
         "getMyBusinessBidValue",
         "getMyContactPhone",
         "getMyOperatorContact",
+        "getMyOrganizationRecord",
         "getMyReadiness",
         "getMyRegionPreference",
+        "getNationalAreas",
         "getOperatorAccountPass",
         "getOperatorBusinessAreas",
         "getOperatorContactSetting",
         "getOperatorCustomer",
         "getOperatorCustomerContactPhone",
+        "getOperatorFirm",
         "getOperatorFirmLedger",
         "getOrganizationAuctionLedger",
+        "getOrganizationProfile",
         "getValueCheckScore",
         "grantAccountPass",
         "grantMarketSeat",
@@ -188,17 +262,36 @@ describe("canonical OpenAPI 산출물", () => {
         "healthReady",
         "initializeCurrentAccount",
         "linkBusinessNumber",
+        "listAreaAwardPoints",
+        "listAreaOrganizations",
+        "listAreaWinners",
         "listCodes",
         "listEligibilityAreas",
+        "listFirmBids",
+        "listMyAreaAwards",
+        "listMyAuctionLedgerArrivals",
+        "listMyBidBoardArrivals",
         "listMyBusinesses",
         "listMyFilterCombinations",
+        "listNationalAwardPoints",
         "listOpenAuctions",
         "listOperatorCustomerChanges",
+        "listOperatorCustomerNoteMatches",
+        "listOperatorCustomerNotes",
+        "listOperatorCustomerSharedCustomers",
         "listOperatorCustomers",
+        "listOperatorFirmNotes",
+        "listOperatorFirmSharedAttempts",
+        "listOperatorFirmSharedCustomers",
         "listOperatorMarketSeats",
         "listOperatorRecentFirms",
+        "listOperatorSharedAttempts",
+        "listOperatorTasks",
         "listOperatorUnsetBusinesses",
         "listOperatorWorkspaces",
+        "listOrganizationAwardPoints",
+        "listOrganizationBidders",
+        "listTodayIntake",
         "listValueCheckTargets",
         "previewNumberLink",
         "previewRegionCoverage",
@@ -211,13 +304,18 @@ describe("canonical OpenAPI 산출물", () => {
         "relinkBusinessNumber",
         "removeValueCheckTarget",
         "renameOperatorCustomer",
+        "retractOperatorNote",
         "revokeMarketSeat",
         "revokeMyBusiness",
         "revokeOperatorCustomerBusiness",
         "saveMyFilterCombination",
+        "search",
+        "searchFirms",
         "searchOperatorFirms",
         "setMyBusinessLocation",
         "setOperatorBusinessAreas",
+        "setOperatorFirmDecline",
+        "setOperatorFirmPhone",
         "summarizeOpenAuctions",
         "terminateAccountPass",
       ]);

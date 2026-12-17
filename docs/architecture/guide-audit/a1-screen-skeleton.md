@@ -155,7 +155,7 @@ review_trigger: shell-width-or-metadata-rule-change
 | T44-4 | OG 1200×630, alt 필수, 빌드 때 정적, 폰트 ttf/otf만 | 적용 | `app/opengraph-image.tsx` `alt`·`size` 있음, 한글을 그리지 않아 폰트 없음(주석) | — |
 | T44-5 | 오류 화면 `not-found`·`error`·`global-error` | 적용 | `app/not-found.tsx`, `error.tsx` 13개, `global-error.tsx` | — |
 | T44-6 | 빈 상태·오류 그림 하나의 캐릭터·SVG ≤10KB | 의도적으로 다름 | 상태 그림은 Fluent 묶음(`shared/ui/state-art.tsx`, 메모리 "상태 그림은 Fluent 유지" 12-09 사장님 결정) | — |
-| T44-7 | 오류 화면 관행: 120–160px 정지 그림 + 가벼운 float(reduced-motion 끔), 관리자 오류는 글+다음 행동 | 부분 | `state-art.tsx:48` reduced-motion 확인 있음 | 기록만(상태 그림 범위는 #570 상태 메시지) |
+| T44-7 | 오류 화면 관행: 120–160px 정지 그림 + 가벼운 float(reduced-motion 끔), 관리자 오류는 글+다음 행동 | 부분 | `state-art.tsx` reduced-motion 확인은 #863에서 걷었다(사장님 결정: 움직임 줄이기 설정을 따르지 않음) | 기록만(상태 그림 범위는 #570 상태 메시지) |
 | T44-8 | 아이콘은 종류마다 한 세트, 다른 패키지 import 금지 | 적용 | `@tabler/icons-react`를 `shared/ui` registry로만(`apps/web/AGENTS.md`). 가이드 기본은 lucide지만 "한 세트"가 규칙의 뜻 | 의도적으로 다름(세트 이름만) |
 | T44-9 | 로고 SVG 마크·워드마크 손으로 | 부분 | `brand-link.tsx`·`admin-frame.tsx`는 네모(`bg-brand`) + 글자 | 후속 — 브랜드 결정 몫 |
 | T44-10 | 라이선스 기록 `THIRD_PARTY.md` | 부분 | 글꼴은 파일 안 OFL(`app/layout.tsx:12` 주석), 기록 파일 없음 | 후속(D #573 출시 체크와 함께) |

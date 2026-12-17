@@ -1,6 +1,6 @@
-// docker PostgreSQL이 필요한 통합 테스트다. 값 계산 대상 view(`app.learned_pick_value_target`)가 서버의 세 규칙 — 이용권 판정,
-// 사업자번호→업체 대조(`readBusinesses`), 학습 업체(`learnedFirmOf`) — 과 같은 답을 내는지 계정마다 견준다(ADR 0089 결정 6).
-// view는 이 규칙을 SQL로 다시 적은 것이라, 한쪽만 바뀌면 운영 화면의 학습 업체와 dataplane이 계산한 업체가 갈린다.
+// docker PostgreSQL이 필요한 통합 테스트다. 값 계산 대상 view(`app.learned_pick_value_target`)가 서버의 두 규칙 — 이용권 판정,
+// 사업자번호→업체 대조(`readForValues`의 사업장) — 과 같은 답을 내는지 계정마다 견준다(ADR 0089 결정 6, ADR 0118).
+// view는 이 규칙을 SQL로 다시 적은 것이라, 한쪽만 바뀌면 서버가 값을 내는 업체와 dataplane이 계산한 업체가 갈린다.
 import { describe, expect, test } from "bun:test";
 import { Temporal } from "@eatbid/domain";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -53,7 +53,7 @@ async function grantPass(owner: TestSql, workspaceId: bigint, principalId: bigin
 }
 
 describe("값 계산 대상 view", () => {
-  test("이용권·사업자번호 대조·학습 지정이 서버 규칙과 같은 업체를 고르고, dataplane은 view만 읽는다", async () => {
+  test("이용권 계정의 업체로 이어진 등록 사업장을 모두 내고 값 받는 업체 지정은 보지 않으며, dataplane은 view만 읽는다(#827)", async () => {
     await targetDatabase.withDatabase(async ({ api, owner, dataplaneUrl }) => {
       const database = drizzle({ client: api });
       const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
@@ -67,13 +67,13 @@ describe("값 계산 대상 view", () => {
 
       type Scenario = { readonly name: string; readonly numbers: readonly string[]; readonly pass: PassShape; readonly designate?: bigint; readonly revokeAll?: true };
       const scenarios: readonly Scenario[] = [
-        // 지정이 등록 업체로 이어지면 그 업체다(첫 사업장은 오뚜기).
+        // 사업장 둘이 모두 대상이다. 지정(청솔)이 있어도 오뚜기를 빼지 않는다.
         { name: "지정", numbers: [conflictedBusinessNumber, myBusinessNumber], pass: "live", designate: CHEONGSOL },
         // 같은 번호를 다른 계정도 등록했다. 막지 않는다(#473).
         { name: "같은 번호", numbers: [myBusinessNumber], pass: "live" },
-        // 아직 eaT에 안 나온 번호는 건너뛰고 업체로 이어진 첫 사업장이다.
+        // 아직 eaT에 안 나온 번호는 업체를 정할 수 없어 건너뛴다.
         { name: "미관측 먼저", numbers: [unobservedBusinessNumber, conflictedBusinessNumber], pass: "live" },
-        // 지정 업체가 이 계정 등록에 없으면 첫 사업장으로 물러선다.
+        // 지정 업체가 이 계정 등록에 없어도 등록 사업장 그대로다.
         { name: "빠진 지정", numbers: [myBusinessNumber], pass: "live", designate: OTTOGI },
         { name: "이용권 없음", numbers: [myBusinessNumber], pass: "none" },
         { name: "취소", numbers: [myBusinessNumber], pass: "canceled" },
@@ -106,39 +106,48 @@ describe("값 계산 대상 view", () => {
         }
       }
 
-      const compare = async (): Promise<ReadonlyMap<bigint, readonly [bigint, string]>> => {
+      /** 계정 → 그 계정의 대상 줄(`등록 사업장:업체:source`)이다. 서버 규칙으로 기대를 만들고 view와 견준다. */
+      const compare = async (): Promise<ReadonlyMap<bigint, readonly string[]>> => {
         const [clock] = await owner<{ now: string }[]>`
           select to_char(clock_timestamp() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as now`;
         const at = Temporal.Instant.from(clock!.now);
-        const expected = new Map<bigint, readonly [bigint, string]>();
+        const expected = new Map<bigint, string[]>();
         for (const workspaceId of workspaces) {
           if (!await passes.holdsActivePass({ workspaceId, at })) continue;
-          const learned = (await unitOfWork.run((transaction) => accounts.readForValues(transaction, workspaceId))).learnedFirm;
-          if (learned !== null) expected.set(workspaceId, [learned.supplierPartyId, learned.source]);
+          const { businesses } = await unitOfWork.run((transaction) => accounts.readForValues(transaction, workspaceId));
+          const lines = businesses.flatMap((business) => business.supplierPartyId === null
+            ? []
+            : [`${business.registeredBusinessId}:${business.supplierPartyId}:registered`]);
+          if (lines.length > 0) expected.set(workspaceId, lines.sort());
         }
         const rows = await owner<TargetRow[]>`
           select workspace_id::text, registered_business_id::text, supplier_party_id::text, source
             from app.learned_pick_value_target`;
-        const actual = new Map(rows.map((row) => [BigInt(row.workspace_id), [BigInt(row.supplier_party_id), row.source] as const]));
+        const actual = new Map<bigint, string[]>();
+        for (const row of rows) {
+          const workspaceId = BigInt(row.workspace_id);
+          actual.set(workspaceId, [...actual.get(workspaceId) ?? [], `${row.registered_business_id}:${row.supplier_party_id}:${row.source}`].sort());
+        }
         expect(actual).toEqual(expected);
         return actual;
       };
+      const firmsOf = (lines: readonly string[] | undefined) => (lines ?? []).map((line) => BigInt(line.split(":")[1]!)).sort();
 
       const before = await compare();
       // 시나리오가 실제로 각 갈래를 밟았는지 본다 — 둘 다 비어 있어도 위 비교는 통과한다.
       const [designated, sameNumber, unobservedFirst, droppedDesignation] = workspaces;
-      expect(before).toEqual(new Map([
-        [designated!, [CHEONGSOL, "designated"]],
-        [sameNumber!, [CHEONGSOL, "first-business"]],
-        [unobservedFirst!, [OTTOGI, "first-business"]],
-        [droppedDesignation!, [CHEONGSOL, "first-business"]],
-      ]));
+      expect([...before.keys()].sort()).toEqual([designated!, sameNumber!, unobservedFirst!, droppedDesignation!].sort());
+      expect(firmsOf(before.get(designated!))).toEqual([OTTOGI, CHEONGSOL].sort());
+      expect(firmsOf(before.get(sameNumber!))).toEqual([CHEONGSOL]);
+      expect(firmsOf(before.get(unobservedFirst!))).toEqual([OTTOGI]);
+      expect(firmsOf(before.get(droppedDesignation!))).toEqual([CHEONGSOL]);
 
       // 하이픈 표기로 같은 번호의 다른 업체가 관측되면 그 번호는 어느 업체로도 잇지 않는다(서버의 evidence-conflict).
       await observeConflictingSupplier(owner);
       const after = await compare();
       expect(after.has(unobservedFirst!)).toBe(false);
-      expect(after.get(designated!)).toEqual([CHEONGSOL, "designated"]);
+      expect(firmsOf(after.get(designated!))).toEqual([CHEONGSOL]);
+      const afterLines = [...after.values()].reduce((total, lines) => total + lines.length, 0);
 
       // dataplane은 view만 읽고 바닥 표(이용권·사업장·지정)에는 닿지 않는다. view는 소유자 권한으로 읽는다.
       const dataplane = connectTestSql(dataplaneUrl, {
@@ -148,17 +157,15 @@ describe("값 계산 대상 view", () => {
       });
       try {
         expect(await dataplane`select count(*)::int as count from app.learned_pick_value_target`)
-          .toEqual<object[]>([{ count: after.size }]);
-        // 값 지연 감시가 읽는 `target_since`는 그 줄을 바꿀 수 있는 사건 중 가장 늦은 시각이다 — 지정 시각보다 이르지 않다(#628).
+          .toEqual<object[]>([{ count: afterLines }]);
+        // 값 지연 감시가 읽는 `target_since`는 그 줄을 바꿀 수 있는 사건 중 가장 늦은 시각이다 — 사업장 등록보다 이르지 않다(#628).
         expect(await dataplane`
           select count(*)::int as count from app.learned_pick_value_target where target_since is null`)
           .toEqual<object[]>([{ count: 0 }]);
         expect(await owner`
-          select target.target_since >= designation.designated_at as covers
+          select bool_and(target.target_since >= business.registered_at) as covers
             from app.learned_pick_value_target target
-            join app.learned_pick_designation designation
-              on designation.workspace_id = target.workspace_id and designation.ended_at is null
-           where target.workspace_id = ${designated!}`)
+            join app.registered_business business on business.registered_business_id = target.registered_business_id`)
           .toEqual<object[]>([{ covers: true }]);
         await expectDenied("dataplane pass read", () => dataplane`select * from app.account_pass`);
         await expectDenied("dataplane registration read", () => dataplane`select * from app.registered_business`);

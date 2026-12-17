@@ -57,6 +57,11 @@ const packageJson = JSON.stringify({
       import: "./src/api/v1/eligibility-areas/index.ts",
       default: "./src/api/v1/eligibility-areas/index.ts",
     },
+    "./api/v1/intake": {
+      types: "./src/api/v1/intake/index.ts",
+      import: "./src/api/v1/intake/index.ts",
+      default: "./src/api/v1/intake/index.ts",
+    },
     "./api/v1/me": {
       types: "./src/api/v1/me/index.ts",
       import: "./src/api/v1/me/index.ts",
@@ -154,6 +159,11 @@ test("범용 api subpath의 dist와 server-only 전이 의존도 거부한다", 
           import: "./src/api/v1/eligibility-areas/index.ts",
           default: "./src/api/v1/eligibility-areas/index.ts",
         },
+        "./api/v1/intake": {
+          types: "./src/api/v1/intake/index.ts",
+          import: "./src/api/v1/intake/index.ts",
+          default: "./src/api/v1/intake/index.ts",
+        },
         "./api/v1/me": {
           types: "./src/api/v1/me/index.ts",
           import: "./src/api/v1/me/index.ts",
@@ -230,6 +240,11 @@ test("client subpath의 dist·domain·ingestion·server-only 전이 의존을 �
           types: "./src/api/v1/eligibility-areas/index.ts",
           import: "./src/api/v1/eligibility-areas/index.ts",
           default: "./src/api/v1/eligibility-areas/index.ts",
+        },
+        "./api/v1/intake": {
+          types: "./src/api/v1/intake/index.ts",
+          import: "./src/api/v1/intake/index.ts",
+          default: "./src/api/v1/intake/index.ts",
         },
         "./api/v1/me": {
           types: "./src/api/v1/me/index.ts",

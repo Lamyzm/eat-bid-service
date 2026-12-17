@@ -1,0 +1,150 @@
+/**
+ * @module 책임: 업체 운영 판 port를 `app.sales_decline_change`(추가 전용)·`app.operator_firm_phone`(현재값)과 core 업체 관측으로 읽고 쓴다
+ * (ADR 0094 결정 2·3, #712).
+ *
+ * 왜 연락 기록과 같은 잠금 열쇠인가: `영업 안 함`을 켜는 거래는 다시 연락할 날을 비우고, 연락 기록 남기기는 켜진 업체에 새 날을 받지 않는다.
+ * 두 거래가 서로 다른 잠금을 잡으면 켜는 사이 남긴 기록이 새 날을 잡아 켠 업체가 할 일에 다시 뜬다. 같은 열쇠로 줄을 세운다.
+ */
+import { sql } from "drizzle-orm";
+
+import type {
+  OperatorFirmDeclineChangeRecord,
+  OperatorFirmDeclineInput,
+  OperatorFirmSalesRow,
+  OperatorFirmSalesStore,
+} from "../../application/operator-firm-sales";
+import { UTC_INSTANT_FORMAT, identifier, instantOf, rows, type AccountDatabase } from "./account-sql";
+import { firmNoteLockKey } from "./drizzle-operator-note-store";
+
+type HeadRow = Readonly<{
+  supplier_label: string | null;
+  business_number: string | null;
+  region: string | null;
+  phone_number: string | null;
+  phone_updated_at: string | null;
+  value_check_reason: string | null;
+}>;
+
+type ChangeRow = Readonly<{ declined: boolean; reason: string | null; changed_at: string; changed_by: string }>;
+
+function changeOf(row: ChangeRow): OperatorFirmDeclineChangeRecord {
+  const common = { changedAt: instantOf(row.changed_at), changedByPrincipalId: identifier(row.changed_by) };
+  if (!row.declined) return { declined: false, ...common };
+  if (row.reason === null) throw new TypeError("Declined sales change has no reason");
+  return { declined: true, reason: row.reason, ...common };
+}
+
+const firmExists = (supplierPartyId: bigint) =>
+  sql`exists (select 1 from core.supplier_party where supplier_party_id = ${supplierPartyId})`;
+
+export class DrizzleOperatorFirmSalesStore implements OperatorFirmSalesStore {
+  constructor(private readonly database: AccountDatabase) {}
+
+  async read(supplierPartyId: bigint, declineLimit: number): Promise<OperatorFirmSalesRow | null> {
+    const head = rows<HeadRow>(await this.database.execute(sql`
+      select label.supplier_label,
+             replace(number.code, '-', '') as business_number,
+             area.label as region,
+             phone.phone_number,
+             to_char(phone.updated_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as phone_updated_at,
+             target.reason as value_check_reason
+        from core.supplier_party party
+        left join core.code_value number
+          on number.code_value_id = party.business_number_code_value_id
+        -- 이름과 지역은 가장 최근 명단 한 줄에서 읽는다. 지역은 그 공고의 참가제한지역 코드의 최신 관측 이름이고(참가지역 목록과 같은 고르기),
+        -- 지도 검색 링크의 시군구로만 쓴다. 제한지역이 여럿이면 코드 순 첫 줄이다.
+        left join lateral (
+          select bid.supplier_label, bid.auction_revision_id
+            from core.bid_submission bid
+           where bid.supplier_party_id = party.supplier_party_id and bid.supplier_label is not null and bid.supplier_label <> ''
+           order by bid.opened_at desc
+           limit 1
+        ) label on true
+        left join lateral (
+          select (select observation.label
+                    from core.code_label_observation observation
+                   where observation.code_value_id = code.code_value_id
+                   order by observation.observed_at desc, observation.code_label_observation_id desc
+                   limit 1) as label
+            from core.auction_revision_code_value link
+            join core.code_value code on code.code_value_id = link.code_value_id
+           where link.auction_revision_id = label.auction_revision_id and link.role = 'eligibility_area'
+           order by code.code
+           limit 1
+        ) area on true
+        left join app.operator_firm_phone phone on phone.supplier_party_id = party.supplier_party_id
+        left join app.value_check_target target on target.supplier_party_id = party.supplier_party_id and target.removed_at is null
+       where party.supplier_party_id = ${supplierPartyId}
+    `))[0];
+    if (head === undefined) return null;
+    const changes = rows<ChangeRow>(await this.database.execute(sql`
+      select change.declined, change.reason,
+             to_char(change.changed_at at time zone 'utc', ${UTC_INSTANT_FORMAT}) as changed_at,
+             change.changed_by_principal_id::text as changed_by
+        from app.sales_decline_change change
+       where change.supplier_party_id = ${supplierPartyId}
+       order by change.sales_decline_change_id desc
+       limit ${declineLimit}
+    `));
+    return {
+      supplierPartyId,
+      label: head.supplier_label,
+      businessNumber: head.business_number,
+      region: head.region,
+      declineChanges: changes.map(changeOf),
+      phone: head.phone_number === null || head.phone_updated_at === null
+        ? null
+        : { phoneNumber: head.phone_number, updatedAt: instantOf(head.phone_updated_at) },
+      valueCheckReason: head.value_check_reason,
+    };
+  }
+
+  async setDecline(supplierPartyId: bigint, input: OperatorFirmDeclineInput, actorPrincipalId: bigint): Promise<boolean> {
+    return this.database.transaction(async (transaction) => {
+      await transaction.execute(sql`select pg_advisory_xact_lock(hashtextextended(${firmNoteLockKey(supplierPartyId)}, 0))`);
+      // 잠근 뒤의 다음 문장에서 지금 값을 읽는다(같은 문장이면 잠금을 기다리기 전 snapshot을 본다).
+      const head = rows<{ found: boolean; declined: boolean | null; next_contact_on: string | null }>(await transaction.execute(sql`
+        select ${firmExists(supplierPartyId)} as found,
+               (select declined from app.sales_decline_change
+                 where supplier_party_id = ${supplierPartyId} order by sales_decline_change_id desc limit 1) as declined,
+               (select next_contact_on::text from app.operator_follow_up_change
+                 where supplier_party_id = ${supplierPartyId} order by operator_follow_up_change_id desc limit 1) as next_contact_on
+      `))[0];
+      if (head === undefined || !head.found) return false;
+      // 지금 값과 같으면 줄을 남기지 않는다. 켠 채 사유만 다시 보내는 것도 같다 — 사유를 고치려면 끄고 다시 켠다(이력이 그대로 남는다).
+      if ((head.declined ?? false) === input.declined) return true;
+      await transaction.execute(sql`
+        insert into app.sales_decline_change (supplier_party_id, declined, reason, changed_by_principal_id, changed_at)
+        values (${supplierPartyId}, ${input.declined}, ${input.declined ? input.reason.trim() : null}, ${actorPrincipalId}, now())
+      `);
+      if (input.declined && head.next_contact_on !== null) {
+        await transaction.execute(sql`
+          insert into app.operator_follow_up_change (supplier_party_id, next_contact_on, changed_by_principal_id, changed_at)
+          values (${supplierPartyId}, null, ${actorPrincipalId}, now())
+        `);
+      }
+      return true;
+    });
+  }
+
+  async setPhone(supplierPartyId: bigint, phoneNumber: string, actorPrincipalId: bigint): Promise<boolean> {
+    const written = rows<{ supplier_party_id: string }>(await this.database.execute(sql`
+      insert into app.operator_firm_phone (supplier_party_id, phone_number, updated_at, updated_by_principal_id)
+      select ${supplierPartyId}, ${phoneNumber}, now(), ${actorPrincipalId}
+       where ${firmExists(supplierPartyId)}
+      on conflict (supplier_party_id) do update
+        set phone_number = excluded.phone_number,
+            updated_at = excluded.updated_at,
+            updated_by_principal_id = excluded.updated_by_principal_id
+      returning supplier_party_id::text
+    `));
+    return written.length === 1;
+  }
+
+  async clearPhone(supplierPartyId: bigint): Promise<boolean> {
+    const found = rows<{ found: boolean }>(await this.database.execute(sql`select ${firmExists(supplierPartyId)} as found`))[0];
+    if (found === undefined || !found.found) return false;
+    await this.database.execute(sql`delete from app.operator_firm_phone where supplier_party_id = ${supplierPartyId}`);
+    return true;
+  }
+}

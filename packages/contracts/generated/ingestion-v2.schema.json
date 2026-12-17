@@ -79,7 +79,7 @@
           "$ref": "#/$defs/NormalizedBidRoster"
         },
         "schedule": {
-          "$ref": "#/$defs/NormalizedAuctionSchedule"
+          "$ref": "#/$defs/NormalizedAuctionScheduleV2"
         },
         "terms": {
           "$ref": "#/$defs/NormalizedAuctionTerms"
@@ -326,9 +326,9 @@
       ],
       "type": "object"
     },
-    "NormalizedAuctionSchedule": {
+    "NormalizedAuctionScheduleV2": {
       "additionalProperties": false,
-      "description": "Nullable canonical UTC lifecycle instants observed during normalization.",
+      "description": "Nullable canonical UTC lifecycle instants plus, when the parser version observes it, the source registration instant of the announcement.",
       "properties": {
         "announcedAt": {
           "anyOf": [
@@ -351,6 +351,16 @@
           ]
         },
         "openedAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InstantText"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "postedAt": {
           "anyOf": [
             {
               "$ref": "#/$defs/InstantText"

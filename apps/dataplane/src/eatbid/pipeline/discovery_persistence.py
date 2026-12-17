@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from datetime import datetime
+from typing import Protocol
 from uuid import UUID
 
 from eatbid.failures.categories import failure_category_for_error
-from eatbid.ingest.models import CapturedObservation, CaptureRequest, PlannedRequestUnit
+from eatbid.ingest.models import (
+    CapturedObservation,
+    CaptureRequest,
+    FirstSeenSighting,
+    PlannedRequestUnit,
+)
 from eatbid.ingest.release_models import SourceReleasePlan
 from eatbid.ingest.release_repository import SourceReleaseRepository
 from eatbid.ingest.repository import IngestRepository
@@ -19,6 +26,22 @@ from eatbid.source.eat.registry import require
 from eatbid.storage.object_store import RawObjectStore
 
 
+class FirstSeenRecorder(Protocol):
+    def record(
+        self,
+        *,
+        source_system: str,
+        run_id: UUID,
+        mode: str,
+        started_at: datetime,
+        sightings: Sequence[FirstSeenSighting],
+    ) -> int: ...
+
+
+# 감시 줄의 `new` 판정이다(`PsycopgWatchRepository.select_new`). 정시 수집 조립에는 없다.
+WatchSelector = Callable[[tuple[str, ...]], tuple[str, ...]]
+
+
 class RawFirstDiscoveryPersistence:
     """왜: 객체 보존 성공 전에는 observation과 release membership을 만들지 않는다."""
 
@@ -29,11 +52,15 @@ class RawFirstDiscoveryPersistence:
         release_repository: SourceReleaseRepository,
         raw_store: RawObjectStore,
         baseline_reader: RefetchBaselineReader,
+        first_seen: FirstSeenRecorder,
+        watch_selector: WatchSelector | None = None,
     ) -> None:
         self._ingest = ingest_repository
         self._release = release_repository
         self._raw_store = raw_store
         self._baseline_reader = baseline_reader
+        self._first_seen = first_seen
+        self._watch_selector = watch_selector
         self._completed_at: datetime | None = None
 
     def start_run(self, plan: DiscoveryPlan) -> None:
@@ -106,6 +133,12 @@ class RawFirstDiscoveryPersistence:
             parser_version=plan.parser_version, modes=baseline_run_modes(plan.mode)
         )
 
+    def select_watch_new(self, external_bid_ids: tuple[str, ...]) -> tuple[str, ...]:
+        # 판정 없이 감시 회차를 돌리면 목록 전부를 다시 부른다. 조립이 빠졌으면 소스를 부르기 전에 멈춘다.
+        if self._watch_selector is None:
+            raise RuntimeError("watch discovery requires the watch new-key selector")
+        return self._watch_selector(external_bid_ids)
+
     def plan_release(self, plan: SourceReleasePlan) -> None:
         self._release.plan_release(plan)
 
@@ -122,6 +155,17 @@ class RawFirstDiscoveryPersistence:
             raise RuntimeError("discovery run was not started")
         self._ingest.complete_discovery_run(
             run_id=run_id, completed_at=self._completed_at
+        )
+
+    def record_first_seen(
+        self, plan: DiscoveryPlan, sightings: tuple[FirstSeenSighting, ...]
+    ) -> None:
+        self._first_seen.record(
+            source_system="eat",
+            run_id=plan.run_id,
+            mode=plan.mode,
+            started_at=plan.started_at,
+            sightings=sightings,
         )
 
     def fail_run(self, plan: DiscoveryPlan, error: Exception) -> None:

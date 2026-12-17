@@ -1,0 +1,42 @@
+/** @module 책임: 계정 단위 장부·바뀐 줄 record를 공개 V1 응답으로 옮긴다. 줄 꼴은 사업장별 장부의 변환을 그대로 쓴다. */
+import type { MyAuctionLedgerArrivalsV1Response, MyAuctionLedgerV1Response } from "@eatbid/contracts";
+
+import { bigintText, instantText } from "../../../../platform/http/wire";
+import type { MyAuctionLedgerRecord } from "../../application/my-auction-ledger";
+import type { MyAuctionLedgerArrivalsRecord } from "../../application/my-auction-ledger-arrivals";
+import { rowWire } from "./auction-ledger.presenter";
+
+export function toMyAuctionLedgerResponse(record: MyAuctionLedgerRecord): MyAuctionLedgerV1Response {
+  return {
+    month: record.month,
+    months: record.months.map(({ month, count }) => ({ month, count })),
+    pass: { state: record.insidePass ? "inside-pass" : "outside-pass" },
+    businesses: record.businesses.map((business) => ({ businessId: bigintText(business.registeredBusinessId), linked: business.linked })),
+    summary: { ...record.summary },
+    rows: record.rows.map((row) => ({ ...rowWire(row), result: row.result })),
+    nextCursor: record.nextCursor === null ? null : `${record.nextCursor.auctionAttemptId}-${record.nextCursor.registeredBusinessId}`,
+    meta: {
+      asOf: instantText(record.asOf),
+      calculationVersion: record.calculationVersion,
+      roundSummaryBuildId: bigintText(record.roundSummaryBuildId),
+      learnedValueBuild: record.learnedValueBuild === null ? null : {
+        buildId: bigintText(record.learnedValueBuild.buildId),
+        computedAt: instantText(record.learnedValueBuild.computedAt),
+      },
+    },
+  };
+}
+
+export function toMyAuctionLedgerArrivalsResponse(record: MyAuctionLedgerArrivalsRecord): MyAuctionLedgerArrivalsV1Response {
+  if (record.kind === "reload") return { kind: "reload", asOf: instantText(record.asOf) };
+  return {
+    kind: "rows",
+    ids: record.keys.map((key) => ({
+      auctionId: bigintText(key.auctionAttemptId),
+      businessId: bigintText(key.registeredBusinessId),
+      arrivedAt: instantText(key.arrivedAt),
+    })),
+    throughBuildId: bigintText(record.throughBuildId),
+    asOf: instantText(record.asOf),
+  };
+}

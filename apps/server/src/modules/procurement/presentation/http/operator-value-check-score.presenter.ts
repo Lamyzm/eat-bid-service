@@ -1,9 +1,19 @@
-/** @module 책임: 확인 대상 성적 view를 공개 V1 응답으로 직렬화하는 순수 presenter다(#444). 금액은 통화를 단 exact decimal 그대로 옮긴다. */
-import type { ValueCheckScoreMonth, ValueCheckScoreV1Response } from "@eatbid/contracts";
+/**
+ * @module 책임: 확인 대상 성적 view(요청하면 모델별 줄·이번 달 선정까지)를 공개 V1 응답으로 직렬화하는 순수 presenter다(#444, #1041).
+ * 금액은 통화를 단 exact decimal 그대로 옮긴다.
+ */
+import type {
+  ValueCheckModelMonth,
+  ValueCheckModelScore,
+  ValueCheckScoreMonth,
+  ValueCheckScoreV1Response,
+} from "@eatbid/contracts";
 import type { Money, Temporal } from "@eatbid/domain";
 
 import { bigintText, instantText } from "../../../../platform/http/wire";
 import type { ValueCheckScoreMonthView, ValueCheckScoreView } from "../../application/read-value-check-score";
+import type { ValueCheckModelMonthView, ValueCheckModelScoreView } from "../../application/value-check-model-score";
+import { SELECTABLE_VALUE_MODELS } from "../../domain/value-model-selection";
 import type { ReplayFigures } from "../../domain/value-check-verdict";
 
 function moneyWire(value: Money): { amount: string; currency: "KRW" } {
@@ -23,6 +33,37 @@ function monthWire(month: ValueCheckScoreMonthView): ValueCheckScoreMonth {
     eatbid: eatbid.state === "none"
       ? { state: "none", reason: "not-computed" }
       : { state: "value", kind: eatbid.kind, modelVersion: eatbid.modelVersion, ...replayWire(eatbid) },
+  };
+}
+
+function modelMonthWire(month: ValueCheckModelMonthView): ValueCheckModelMonth {
+  return {
+    month: month.month,
+    auctionCount: month.auctionCount,
+    actual: replayWire(month.actual),
+    models: month.models.map((cell) => cell.state === "none"
+      ? { state: "none", modelId: cell.modelId, reason: cell.reason }
+      : { state: "value", modelId: cell.modelId, modelVersion: cell.modelVersion, ...replayWire(cell) }),
+  };
+}
+
+function modelScoreWire(view: ValueCheckModelScoreView): ValueCheckModelScore {
+  const { selection } = view;
+  return {
+    selection: {
+      month: selection.month,
+      modelId: selection.modelId,
+      reason: selection.reason,
+      windowFrom: selection.windowFrom,
+      windowTo: selection.windowTo,
+      windowAuctionCount: selection.windowAuctionCount,
+      // 등록부 차례로 배열에 옮긴다. 계약은 모델 id를 열린 글로 받으므로 객체 key가 아니라 배열이다.
+      windowWins: SELECTABLE_VALUE_MODELS.map((modelId) => ({ modelId, replayWins: selection.windowWins[modelId] })),
+      ruleVersion: selection.ruleVersion,
+    },
+    verdict: { mark: view.verdict.mark, months: view.verdict.months, auctions: view.verdict.auctions },
+    salesReadiness: { readiness: view.salesReadiness.readiness, multiplier: multiplierText(view.salesReadiness.multiplier) },
+    months: view.months.map(modelMonthWire),
   };
 }
 
@@ -48,6 +89,7 @@ export function toValueCheckScoreResponse(
       verdict: { mark: score.verdict.mark, months: score.verdict.months, auctions: score.verdict.auctions },
       salesReadiness: { readiness: score.salesReadiness.readiness, multiplier: multiplierText(score.salesReadiness.multiplier) },
       months: score.months.map(monthWire),
+      ...score.models === undefined ? {} : { models: modelScoreWire(score.models) },
     },
   };
 }

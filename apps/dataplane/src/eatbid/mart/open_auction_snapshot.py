@@ -25,6 +25,7 @@ from eatbid.mart.latest_revision import latest_revision_order
 from eatbid.mart.models import MartBuildPlan
 from eatbid.mart.plausibility import IMPLAUSIBLE_OPENING_GAP_DAYS
 from eatbid.mart.region_axis import REGION_TRANSLATION_CTE
+from eatbid.mart.visible_since import carry_first_visible_at
 from eatbid.source.eat.bid_list import parse_bid_list_page
 from eatbid.source.eat.code_schemes import ORGANIZATION
 from eatbid.storage.object_store import RawObjectStore
@@ -277,6 +278,8 @@ def fill_open_auction_snapshot(
                 inserted += cursor.rowcount
 
     _fill_terms(connection, build_id=build_id, region_scheme=plan.region_scheme)
+    with connection.cursor() as cursor:
+        carry_first_visible_at(cursor, build_id=build_id, visible_at=plan.computed_at)
     return inserted
 
 

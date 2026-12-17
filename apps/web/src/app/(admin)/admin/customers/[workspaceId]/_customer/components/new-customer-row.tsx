@@ -7,7 +7,7 @@
 import { Temporal } from '@eatbid/domain';
 
 import { DismissNewCustomer } from '@/app/(admin)/admin/customers/_components/dismiss-new-customer';
-import { kstDateOf } from '@/app/(admin)/admin/customers/_utils/pass-dates';
+import { kstDateOf } from '@/app/(admin)/admin/_utils/pass-dates';
 import { useCustomerChanges } from '../hooks/use-customer-changes';
 
 export function NewCustomerRow({
