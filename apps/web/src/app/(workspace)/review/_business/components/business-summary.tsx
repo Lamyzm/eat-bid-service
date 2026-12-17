@@ -64,7 +64,7 @@ function Row({ row }: { readonly row: SummaryRow }) {
           {noValue}
         </td>
       )}
-      <td className='pr-4 text-end'>
+      <td className='ps-6 text-start'>
         <VerdictMark verdict={report.verdict} />
       </td>
     </tr>
@@ -95,6 +95,8 @@ export function BusinessSummary({
           <caption className='sr-only'>사업장별 {rangeText} 낙찰</caption>
           {/* 모든 칸에 폭을 주어 table-fixed가 남는 폭을 칸마다 비율대로 나눈다. 사업장 칸만 남는 폭을 받으면 넓은 창에서 이름과
             숫자 사이가 비었다(#971). */}
+          {/* 넓은 판에서 남는 폭은 칸 폭 비율로 나뉜다. 결론은 칸 왼쪽에 붙여 eatbid 값 묶음 바로 옆에 서게 하고, 남는 폭은 줄 끝에
+              둔다 — 오른쪽 끝에 붙이면 넓은 창에서 묶음과 결론 사이가 판의 5분의 1쯤 빈다(#1073). */}
           <colgroup>
             <col className='w-60' />
             <col className='w-28' />
@@ -103,7 +105,7 @@ export function BusinessSummary({
             {/* eatbid 값 두 칸은 사업장 판의 eatbid 값 줄과 같은 옅은 바탕으로 묶는다. */}
             <col className='w-24 bg-brand-weak/50' />
             <col className='w-32 bg-brand-weak/50' />
-            <col className='w-56' />
+            <col className='w-40' />
           </colgroup>
           <thead>
             <tr className={HEAD}>
@@ -151,7 +153,7 @@ export function BusinessSummary({
               <th scope='col' className='pr-3 text-end font-semibold'>
                 낙찰 금액
               </th>
-              <th scope='col' className='pr-4 text-end font-semibold'>
+              <th scope='col' className='ps-6 text-start font-semibold'>
                 결론
               </th>
             </tr>
