@@ -57,7 +57,6 @@ const EMAILS: Record<FirmKey, string> = {
 const PERCENT = /^\d{2}\.\d{3}%$/u;
 // 값 칸 글은 상태 사전이 소유하고 entity 표시 모델이 꺼낸다. 화면과 같은 모델에서 읽어 글을 두 곳에 적지 않는다.
 const NOT_YET = textOf(presentBidValue({ state: 'not-computed' }));
-const NO_PASS = textOf(presentBidValue({ state: 'no-pass' }));
 const NOT_OFFERED = textOf(presentBidValue({ state: 'not-offered' }));
 
 function textOf(cell: BidValueCellView): string {
@@ -145,8 +144,43 @@ test.describe('새 업체 한 바퀴', () => {
     }
   });
 
-  test('지난 투찰이 있는 두 업체는 운영자 손을 거치지 않고 넣을 공고가 열린다', async () => {
-    // 지역은 지난 12개월 투찰에서 온다(#419). 이용권이 없어 값은 아직 없다.
+  test('이용권이 없는 동안 사이트는 내 계정만 열린다', async () => {
+    // ADR 0089 사용자 결정 F(#317). 넣을 공고 주소를 직접 쳐도 업무 게이트가 내 계정으로 돌리고, 위 메뉴는 `내 계정` 하나다.
+    for (const firm of FIRMS) {
+      const page = pages.get(firm)!;
+      await page.goto('/work');
+      await expect(page).toHaveURL(`${WEB_ORIGIN}/account`);
+      await expect(page.getByText('이용권 없음').first()).toBeVisible();
+      const menu = page.getByRole('navigation', { name: '주 메뉴' });
+      await expect(menu.getByRole('link')).toHaveText(['내 계정']);
+    }
+  });
+
+  test('운영자가 세 고객에게 이용권을 준다', async () => {
+    const listed = await operator.request.get(
+      `${WEB_ORIGIN}${operatorCustomerV1Operations.listOperatorCustomers.buildPath({ path: undefined, query: { state: 'all' } })}`
+    );
+    expect(listed.status()).toBe(200);
+    const { items: customers } =
+      operatorCustomerV1Operations.listOperatorCustomers.successResponses[200].schema.parse(
+        await listed.json()
+      );
+    for (const firm of FIRMS) {
+      const customer = customers.find((entry) => entry.loginEmails.includes(EMAILS[firm]));
+      expect(customer, `${firm} 고객이 운영 목록에 있어야 한다`).toBeDefined();
+      const granted = await operator.request.post(
+        `${WEB_ORIGIN}${operatorAccountPassV1Operations.grantAccountPass.buildPath({ path: { workspaceId: customer!.workspaceId } })}`,
+        {
+          headers: { origin: WEB_ORIGIN },
+          data: { length: { kind: 'months', months: 1 }, reason: 'payment' }
+        }
+      );
+      expect(granted.status(), `${firm} 이용권`).toBeLessThan(300);
+    }
+  });
+
+  test('지난 투찰이 있는 두 업체는 이용권을 받으면 운영자 손을 거치지 않고 넣을 공고가 열린다', async () => {
+    // 지역은 지난 12개월 투찰에서 온다(#419).
     for (const firm of ['many', 'few'] as const) await openWork(pages.get(firm)!);
   });
 
@@ -156,13 +190,6 @@ test.describe('새 업체 한 바퀴', () => {
     await expect(
       page.locator('#main-content').getByText('이 사업장은 확인 중이에요')
     ).toBeVisible();
-  });
-
-  test('이용권이 없는 동안 값 칸은 이용권 없음을 말한다', async () => {
-    // 서버가 금액을 비운 까닭(이용권 없음)이 화면에 닿는다(#533 ③). 계산 전이라 쓰면 기다리면 온다는 거짓이 된다.
-    const page = pages.get('many')!;
-    await openWork(page);
-    expect(await valueFor(page, journey.auctions.floor90.organization)).toBe(NO_PASS);
   });
 
   test('운영자가 기록 없는 업체를 지역 정할 목록에서 찾아 지역을 정한다', async () => {
@@ -190,29 +217,6 @@ test.describe('새 업체 한 바퀴', () => {
     expect(saved.status()).toBe(200);
 
     await openWork(pages.get('none')!);
-  });
-
-  test('운영자가 세 고객에게 이용권을 준다', async () => {
-    const listed = await operator.request.get(
-      `${WEB_ORIGIN}${operatorCustomerV1Operations.listOperatorCustomers.buildPath({ path: undefined, query: { state: 'all' } })}`
-    );
-    expect(listed.status()).toBe(200);
-    const { items: customers } =
-      operatorCustomerV1Operations.listOperatorCustomers.successResponses[200].schema.parse(
-        await listed.json()
-      );
-    for (const firm of FIRMS) {
-      const customer = customers.find((entry) => entry.loginEmails.includes(EMAILS[firm]));
-      expect(customer, `${firm} 고객이 운영 목록에 있어야 한다`).toBeDefined();
-      const granted = await operator.request.post(
-        `${WEB_ORIGIN}${operatorAccountPassV1Operations.grantAccountPass.buildPath({ path: { workspaceId: customer!.workspaceId } })}`,
-        {
-          headers: { origin: WEB_ORIGIN },
-          data: { length: { kind: 'months', months: 1 }, reason: 'payment' }
-        }
-      );
-      expect(granted.status(), `${firm} 이용권`).toBeLessThan(300);
-    }
   });
 
   test('이용권을 받은 뒤 업체마다 다른 출처의 값이 보이고, 하한 88% 공고는 값을 드리지 않고, 기초금액 없는 공고는 계산 전이다', async () => {

@@ -286,11 +286,12 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await replay.close();
   });
 
-  test('계정 메뉴의 사업장 진입은 canonical 설정 하나로 모인다', async () => {
+  test('이용권이 없는 계정은 결과 대신 내 계정으로 가고 계정 메뉴의 사업장도 같은 곳이다', async () => {
+    // 이 스위트의 계정은 이용권이 없다. 사이트는 `내 계정`만 연다(ADR 0089 사용자 결정 F, #317).
     await firstPage.goto('/results');
+    await expect(firstPage).toHaveURL(`${WEB_ORIGIN}/account`);
     await firstPage.getByRole('button', { name: '계정 메뉴' }).click();
     await firstPage.getByRole('menuitem', { name: '사업장' }).click();
-    // 보던 화면으로 돌아갈 길을 함께 싣는다. 받는 쪽이 같은 앱 경로인지 다시 판정한다.
-    await expect(firstPage).toHaveURL(`${WEB_ORIGIN}/account?next=%2Fresults`);
+    await expect(firstPage).toHaveURL(new RegExp(`^${WEB_ORIGIN}/account(\\?|$)`));
   });
 });
