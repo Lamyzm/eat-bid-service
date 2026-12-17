@@ -101,6 +101,23 @@
   display: inline-flex;
 }
 
+/*
+ * 칸 하나만 서는 가장 좁은 넓은 꼴(값 칸 컨테이너 240px 안팎, 화면 821~950px)에는 이름 6자·값·`N곳 더보기` 옆에 모델 표지(`V6`) 자리가
+ * 없다. 표지를 두면 `N곳 더보기` 위로 넘쳐 글이 겹치므로 이 폭에서만 칸 안 표지를 눈에서 가린다(#1004). 트리에서 빼지 않아 낭독은
+ * 여전히 `모델 V6`을 읽고, 표지는 `N곳 더보기` 목록과 공고 상세에도 남는다.
+ */
+@container (max-width: 16rem) {
+  .work-value [data-model-tag] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 @container (min-width: 34rem) {
   .work-value-from-2 {
     display: inline-flex;

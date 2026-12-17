@@ -120,6 +120,21 @@ function scoreRowsQuery(party: SQL): SQL {
        order by score.supplier_party_id, score.award_month_kst, score.model_id`;
 }
 
+/** 이번 달 선정이 보는 성적 달 수다(재생 기본 기간과 같다). */
+const SELECTION_MONTHS = 12;
+
+/**
+ * 업체 성적의 끝 12달 줄만 남긴다. 운영자가 영업 상담에서 그 업체를 2·3년으로 넣어도(#1041) 값 받는 업체의 선정 사슬이 같은 12달에서
+ * 시작하게 한다 — 기간을 고른 일이 업체가 받는 값을 바꾸면 안 된다.
+ */
+function latestMonths(scoreRows: readonly ScoreRow[]): readonly ScoreRow[] {
+  const last = scoreRows.reduce((late, row) => row.month > late ? row.month : late, "");
+  const [year = "0", month = "1"] = last.split("-");
+  const index = Number(year) * 12 + Number(month) - 1 - (SELECTION_MONTHS - 1);
+  const from = `${String(Math.floor(index / 12)).padStart(4, "0")}-${String((index % 12) + 1).padStart(2, "0")}`;
+  return scoreRows.filter((row) => row.month >= from);
+}
+
 function recordOf(scoreRows: readonly ScoreRow[]): ValueCheckScoreRecord | null {
   const first = scoreRows[0];
   if (first === undefined) return null;
@@ -142,11 +157,12 @@ export class DrizzleValueCheckScoreReader implements ValueCheckScoreReader {
        where target.value_check_target_id = ${valueCheckTargetId}::bigint)`);
   }
 
+  /** 이번 달 선정이 읽는 길이다. 끝 12달만 낸다(`latestMonths`). */
   async readActiveForFirm(supplierPartyId: bigint): Promise<ValueCheckScoreRecord | null> {
     return (await this.readActiveForFirms([supplierPartyId])).get(supplierPartyId) ?? null;
   }
 
-  /** 업체 묶음의 성적을 한 문장으로 읽는다. 넣을 공고 한 요청이 업체 수만큼 문장을 늘리지 않게 한다(ADR 0125, #1046). 성적이 없는 업체는 null이다. */
+  /** 업체 묶음의 성적을 한 문장으로 읽는다. 업체마다 끝 12달만 낸다(`latestMonths`). 넣을 공고 한 요청이 업체 수만큼 문장을 늘리지 않게 한다(ADR 0125, #1046). 성적이 없는 업체는 null이다. */
   async readActiveForFirms(supplierPartyIds: readonly bigint[]): Promise<ReadonlyMap<bigint, ValueCheckScoreRecord | null>> {
     const byFirm = new Map<bigint, ValueCheckScoreRecord | null>(supplierPartyIds.map((id) => [id, null]));
     if (supplierPartyIds.length === 0) return byFirm;
@@ -156,7 +172,7 @@ export class DrizzleValueCheckScoreReader implements ValueCheckScoreReader {
       const party = bigintValue(row.supplier_party_id);
       grouped.set(party, [...(grouped.get(party) ?? []), row]);
     }
-    for (const [party, scoreRows] of grouped) byFirm.set(party, recordOf(scoreRows));
+    for (const [party, scoreRows] of grouped) byFirm.set(party, recordOf(latestMonths(scoreRows)));
     return byFirm;
   }
 

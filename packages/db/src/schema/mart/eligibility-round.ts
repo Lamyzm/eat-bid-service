@@ -42,6 +42,10 @@ export const eligibilityRound = martSchema.table(
     // 이 build의 `region_scheme`(eaT 참가제한지역) code value다. 한 회차가 여러 지역에 열리면 지역마다 한 줄이다.
     eligibilityAreaCodeValueId: bigint("eligibility_area_code_value_id", { mode: "bigint" }).notNull(),
     openedAt: timestamp("opened_at", { withTimezone: true }).notNull(),
+    // 최신 개정본의 입찰 마감 시각이다. 참가 가능 지역 미리보기가 "지난 창의 하루별 마감 공고 수"를 core 개정본 전체(운영 90일 창
+    // 약 137만 행) 대신 고른 지역의 줄에서 세도록 싣는다(#1014, ADR 0125). 이 열이 생기기 전 build의 줄은 비어 있다(null) —
+    // 서버는 활성 build에 값이 없으면 core에서 센다.
+    deadlineAt: timestamp("deadline_at", { withTimezone: true }),
     organizationId: bigint("organization_id", { mode: "bigint" }).notNull(),
     awardMethodCodeValueId: bigint("award_method_code_value_id", { mode: "bigint" }),
     floorRate: observedRate("floor_rate"),
@@ -73,6 +77,12 @@ export const eligibilityRound = martSchema.table(
       table.buildId,
       table.eligibilityAreaCodeValueId,
       table.openedAt.desc(),
+    ),
+    // 미리보기는 고른 지역들의 마감 창 안 줄만 읽는다.
+    index("eligibility_round_build_area_deadline_idx").on(
+      table.buildId,
+      table.eligibilityAreaCodeValueId,
+      table.deadlineAt,
     ),
     check(
       "eligibility_round_result_allowed",

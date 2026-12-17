@@ -135,7 +135,7 @@ for (const width of [1366, 1920, 3840, 400] as const) {
       ).toBeVisible();
     } else {
       // 좁은 폭은 사업장 칸 대신 값 범위 한 줄이다(소수 셋, 단위 %).
-      await expect(list(page).getByText('90.018–90.114%').first()).toBeVisible();
+      await expect(list(page).getByText('90.018–90.113%').first()).toBeVisible();
     }
 
     await page.screenshot({ path: `${SHOTS}/work-${width}.png`, fullPage: true });

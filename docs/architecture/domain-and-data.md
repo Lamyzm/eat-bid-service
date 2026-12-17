@@ -494,8 +494,12 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
 번호는 넣지 않는다. 넣은 사람·시각·까닭(1~200자)과 뺀 사람·시각을 남기며 업체마다 확인 중인 줄은 하나다(부분 unique). 업체 번호에
 외래키를 두지 않는 이유는 app이 core 수명에 묶이지 않게 하려는 것이다(다른 app 표와 같다).
 
+재생 기간 `period_months`(12·24·36, 기본 12)는 운영자가 영업 상담에서 고른 끝난 달 수다(#1041, 사장님 2026-12-17). dataplane은 같은 업체의
+값 받는 갈래(12)와 견줘 긴 쪽으로 재생하고, 12달씩 끊어 덩이마다 같은 18달 창으로 읽는다. 더 긴 기간은 빼고 다시 넣어 고른다.
+값 받는 업체의 이번 달 선정은 기간과 상관없이 성적 끝 12달에서 정한다.
+
 계산 상태(대기·계산 중·끝·실패)는 열로 두지 않는다. dataplane은 app에 쓰지 않으므로 서버가 `mart.value_model_score_target`과
-`mart.build`에서 파생한다 — 활성 성적에 줄이 있으면 끝, 그 대상을 새로 계산하던 가장 늦은 build가 `building`·`verified`면 계산 중,
+`mart.build`에서 파생한다 — 활성 성적에 그 기간을 담은 줄이 있으면 끝, 그 대상을 새로 계산하던 가장 늦은 build가 `building`·`verified`면 계산 중,
 `failed`면 실패, 없으면 대기다. 실패한 대상은 운영자가 빼고 다시 넣어야 다시 계산된다.
 
 #### 운영 사건 (`app.operator_event`)
@@ -830,7 +834,7 @@ revision을 재사용한다. 현행 뷰가 검증된 최신 revision을 선택�
 
 | 표 | grain | 담는 것 |
 |---|---|---|
-| `mart.eligibility_round` | `(build_id, auction_attempt_id, eligibility_area_code_value_id)` — 한 회차가 여러 지역에 열리면 지역마다 한 줄 | 개찰 시각, 기관, 낙찰 방식, 하한율, 품목 원자, 기초금액(통화), 참여 업체 수·투찰 수·하한미달 투찰 수, 결과 갈래(`awarded`·`not-awarded`·`roster-pending`·`unknown`), 낙찰 업체, 낙찰 값(기초금액 대비 투찰률)과 하한선과의 차이(%p), 함께 연 공고·시도 전체 제한 여부 |
+| `mart.eligibility_round` | `(build_id, auction_attempt_id, eligibility_area_code_value_id)` — 한 회차가 여러 지역에 열리면 지역마다 한 줄 | 개찰 시각, 기관, 낙찰 방식, 하한율, 품목 원자, 기초금액(통화), 참여 업체 수·투찰 수·하한미달 투찰 수, 결과 갈래(`awarded`·`not-awarded`·`roster-pending`·`unknown`), 낙찰 업체, 낙찰 값(기초금액 대비 투찰률)과 하한선과의 차이(%p), 함께 연 공고·시도 전체 제한 여부, 최신 개정본의 마감 시각(참가 가능 지역 미리보기의 하루별 마감 수, #1014 — 열이 생기기 전 build는 비어 있다) |
 | `mart.eligibility_area_period_summary` | `(build_id, eligibility_area_code_value_id, period)` — 기간은 `12m`·`6m` | 기간 경계(KST 날짜), 공고 수·학교 수·낙찰 회차 수, 참여 가운데·낙찰 값 가운데·하한선과 차이 가운데, 투찰 수와 하한미달 투찰 수(비율은 분자·분모로) |
 
 조건(품목·기초금액 범위)이 붙은 숫자는 요약이 아니라 회차 줄에서 `(build_id, eligibility_area_code_value_id, opened_at desc)` 인덱스 범위로

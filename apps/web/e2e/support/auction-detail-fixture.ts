@@ -9,6 +9,7 @@
  * 그 밖의 공고 id는 내 결과 `not-opened`·값 칸 `not-open`으로 답한다 — 공통 셸 시험의 공고가 개찰 전 화면으로 선다.
  * 예정가격을 기초금액과 같게 두어 명단 투찰률이 그대로 기초금액 대비 %가 된다. 숫자와 업체 이름은 합성이다.
  */
+import { valueModelsFor } from './value-models-fixture';
 import {
   auctionRosterV1ResponseSchema,
   auctionV1Operations,
@@ -593,9 +594,12 @@ export async function auctionDetailResponse(request: Request): Promise<Response 
   const values = BID_VALUES_PATTERN.exec(pathname);
   if (values !== null) {
     const auctionId = decodeURIComponent(values[1] ?? '');
-    return Response.json(
-      myAuctionBidValuesV1ResponseSchema.parse(bidValuesFor(auctionId, sessionBusinessIds(request)))
-    );
+    const response = bidValuesFor(auctionId, sessionBusinessIds(request));
+    const withModels =
+      url.searchParams.getAll('include').includes('value-models') && response.state === 'open'
+        ? { ...response, valueModels: valueModelsFor(response.cells as Parameters<typeof valueModelsFor>[0]) }
+        : response;
+    return Response.json(myAuctionBidValuesV1ResponseSchema.parse(withModels));
   }
   const organization = ORGANIZATION_LEDGER_PATTERN.exec(pathname);
   if (organization !== null && organization[1] === ORGANIZATION_ID)

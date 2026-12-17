@@ -141,10 +141,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getAuctionBidPosition: tier("analysis"),
   listCodes: tier("list"),
   listEligibilityAreas: tier("list"),
-  previewRegionCoverage: {
-    tier: "list",
-    exceeds: { estimatedRowsRead: estimatedRowCount(400_000), owner: "#1014", reason: "고른 지역의 공고를 core 개정본·코드 다리에서 세어 약 39만 행을 읽는다" },
-  },
+  previewRegionCoverage: tier("list"),
   // 공용 분석(mart)
   findAnalysisTimeSeries: tier("detail"),
   findAnalysisConditionOptions: {
@@ -186,10 +183,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   putMyRegionPreference: tier("write"),
   findMyBidObservations: tier("analysis"),
   listMyFilterCombinations: tier("session"),
-  countMyFilterCombinations: {
-    tier: "list",
-    exceeds: { estimatedRowsRead: estimatedRowCount(700_000), owner: "#1013", reason: "열린 공고 건수를 지역 코드 CTE에서 먼저 넓게 모아 약 69만 행을 읽는다" },
-  },
+  countMyFilterCombinations: tier("list"),
   saveMyFilterCombination: tier("write"),
   deleteMyFilterCombination: tier("write"),
   getMyOperatorContact: tier("session"),

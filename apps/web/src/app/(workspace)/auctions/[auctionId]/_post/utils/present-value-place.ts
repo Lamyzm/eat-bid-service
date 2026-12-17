@@ -4,7 +4,7 @@
  */
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
 
-import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
+import { formatBidValuePercent, formatCount, formatValuePercent } from '@/shared/lib/number-format';
 
 import type { RosterEntry } from '@/app/(workspace)/auctions/[auctionId]/_utils/auction-outcome';
 import {
@@ -48,7 +48,7 @@ function marksOf(businesses: readonly BusinessRef[], outcome: Opened): PlaceMark
         number: business.number,
         name: business.name,
         rate: row.shownValue.value.rate.value,
-        tail: `eatbid 값 ${formatValuePercent(row.shownValue.value.rate.value)}`,
+        tail: `eatbid 값 ${formatBidValuePercent(row.shownValue.value.rate.value)}`,
         under: false
       });
     return marks;
