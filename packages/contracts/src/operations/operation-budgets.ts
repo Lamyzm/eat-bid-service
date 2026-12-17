@@ -141,10 +141,7 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getAuctionBidPosition: tier("analysis"),
   listCodes: tier("list"),
   listEligibilityAreas: tier("list"),
-  previewRegionCoverage: {
-    tier: "list",
-    exceeds: { estimatedRowsRead: estimatedRowCount(400_000), owner: "#1014", reason: "고른 지역의 공고를 core 개정본·코드 다리에서 세어 약 39만 행을 읽는다" },
-  },
+  previewRegionCoverage: tier("list"),
   // 공용 분석(mart)
   findAnalysisTimeSeries: tier("detail"),
   findAnalysisConditionOptions: {

@@ -30,12 +30,12 @@ describe("값 모델 화면 글", () => {
     expect(reason({ reason: "leader" })).toBe("최근 6개월 성적 1등");
     expect(reason({ reason: "few-records" })).toBe("이 사업장 기록이 적어 전국 1등 방식을 써요");
     // 청솔푸드 12월: V6 16건 · K2 12건. 1.5 × √16 = 6이라 7건 차이부터 바꾼다.
-    expect(reason({ leaderWins: 16, selectedWins: 12 })).toBe("1등과 지난달 선정이 4건 차이라 변경 기준 7건에 못 미쳐 유지");
+    expect(reason({ leaderWins: 16, selectedWins: 12 })).toBe("1등과 지난달 선정이 4건 차이라 변경 기준 7건에 못\u00a0미쳐 유지");
     // 1.5 × √18 = 6.36 → 6건 차이는 아직 유지이고 기준은 7건이다(반올림 6건이면 문장과 규칙이 어긋난다).
-    expect(reason({ leaderWins: 18, selectedWins: 12 })).toBe("1등과 지난달 선정이 6건 차이라 변경 기준 7건에 못 미쳐 유지");
+    expect(reason({ leaderWins: 18, selectedWins: 12 })).toBe("1등과 지난달 선정이 6건 차이라 변경 기준 7건에 못\u00a0미쳐 유지");
     // 모르는 판이나 숫자가 없으면 숫자를 짓지 않는다.
-    expect(reason({ ruleVersion: "sel-2099-01-01", leaderWins: 16, selectedWins: 12 })).toBe("1등과 지난달 선정의 차이가 변경 기준에 못 미쳐 유지");
-    expect(reason({})).toBe("1등과 지난달 선정의 차이가 변경 기준에 못 미쳐 유지");
+    expect(reason({ ruleVersion: "sel-2099-01-01", leaderWins: 16, selectedWins: 12 })).toBe("1등과 지난달 선정의 차이가 변경 기준에 못\u00a0미쳐 유지");
+    expect(reason({})).toBe("1등과 지난달 선정의 차이가 변경 기준에 못\u00a0미쳐 유지");
   });
 
   test("바꾸는 기준의 배수는 서버 선정 규칙의 판·배수와 같다(ADR 0124)", () => {

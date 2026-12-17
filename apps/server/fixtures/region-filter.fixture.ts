@@ -60,6 +60,8 @@ const RELEASE_ID = "00000000-0000-0000-0000-000000000267";
 const BLOB = "c".repeat(64);
 const OBSERVATION_ID = 3_167;
 const BUILD_ID = 6_167;
+/** 과거 창은 참가제한지역 회차 mart의 마감 시각으로 센다(#1014). core 행과 같은 공고·지역·마감을 싣는다. */
+const ROUND_BUILD_ID = 6_168;
 
 const pastAttempts = [...PAST_DAYS.flatMap((day) => day.attemptIds), ...PAST_CHANGWON];
 const allAttempts = [...OPEN_ATTEMPT_IDS, CANCELLED, ...pastAttempts];
@@ -172,6 +174,22 @@ export const regionFilterSeed = `
   update mart.build set status = 'verified', computed_at = '2026-09-07T00:10:00Z',
     row_count = ${OPEN_ATTEMPT_IDS.length + 1} where build_id = ${BUILD_ID};
   update mart.build set status = 'active', activated_at = '2026-09-07T00:11:00Z' where build_id = ${BUILD_ID};
+  insert into mart.build
+    (build_id, mart_name, source_release_id, calc_version, builder_version, region_scheme,
+     status, as_of, started_at)
+  overriding system value
+  values (${ROUND_BUILD_ID}, 'eligibility_round', '${RELEASE_ID}', 'mart-r13', '${"b".repeat(40)}',
+    'eat:eligibility-area', 'building', '2026-09-07T00:00:00Z', '2026-09-07T00:05:00Z');
+  insert into mart.eligibility_round
+    (build_id, auction_attempt_id, eligibility_area_code_value_id, opened_at, organization_id, result,
+     joint_area, whole_sido, deadline_at)
+  values ${pastAttempts
+    .flatMap((id) => areaOf(id).map((area) => `(${ROUND_BUILD_ID}, ${id}, ${area}, '${deadlineOf(id)}', 41, 'unknown',
+      false, false, '${deadlineOf(id)}')`))
+    .join(",\n         ")};
+  update mart.build set status = 'verified', computed_at = '2026-09-07T00:10:00Z',
+    row_count = ${pastAttempts.length} where build_id = ${ROUND_BUILD_ID};
+  update mart.build set status = 'active', activated_at = '2026-09-07T00:11:00Z' where build_id = ${ROUND_BUILD_ID};
 `;
 
 export const regionFilterDatabase = disposableDatabase({

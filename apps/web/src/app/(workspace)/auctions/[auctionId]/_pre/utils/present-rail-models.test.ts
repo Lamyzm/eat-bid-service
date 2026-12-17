@@ -63,6 +63,6 @@ describe('공고 상세 값 모델 목록', () => {
         { modelId: 'b0', value: null, windowWins: 12 }
       ]
     } as never);
-    expect(view.reasonText).toBe('1등과 지난달 선정이 4건 차이라 변경 기준 7건에 못 미쳐 유지');
+    expect(view.reasonText).toBe('1등과 지난달 선정이 4건 차이라 변경 기준 7건에 못\u00a0미쳐 유지');
   });
 });
