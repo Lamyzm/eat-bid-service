@@ -14,6 +14,10 @@ import {
 import { analysisConditionOptionsResponse } from './analysis-condition-options-fixture';
 import { analysisDistributionResponse } from './analysis-distribution-fixture';
 import { analysisTimeSeriesResponse } from './analysis-time-series-fixture';
+import {
+  areaDetailFixtureResponse,
+  areaDetailPointsResponse
+} from './analysis-area-detail-fixture';
 import { analysisAreasFixtureResponse } from './analysis-areas-fixture';
 import { auctionDetailResponse } from './auction-detail-fixture';
 import { auctionItemCellsResponse } from './auction-item-cells-fixture';
@@ -325,6 +329,10 @@ Bun.serve({
     const ledger = auctionLedgerResponse(request);
     if (ledger) return ledger;
 
+    // 지역 상세는 조건이 걸린 요약·달마다 숫자가 든 분포·학교 표·낙찰 업체 표를 더 읽는다(#930). 세 탭보다 먼저 답한다.
+    const areaDetail = areaDetailFixtureResponse(request);
+    if (areaDetail) return areaDetail;
+
     // 심화 분석은 내 지역 목록·전국 지역과 고른 지역의 요약·분포·내 성적을 읽는다.
     const analysisAreas = analysisAreasFixtureResponse(request);
     if (analysisAreas) return analysisAreas;
@@ -344,6 +352,10 @@ Bun.serve({
     // 공고 상세(#932)는 공고·명단에 더해 기관 장부·내 결과·값 칸·열린 공고 줄·지역 낙찰 점을 읽는다. 명단은 아래 회차 명단 응답기보다 먼저 답한다.
     const detail = await auctionDetailResponse(request);
     if (detail) return detail;
+
+    // 지역 상세 낙찰 점(#930)이다. 공고 상세의 양산시 점은 위 응답기가 먼저 답한다.
+    const areaPoints = areaDetailPointsResponse(request);
+    if (areaPoints) return areaPoints;
 
     // 하한선 자리는 지역 목록·공고별 하한선·내 사업자 투찰 셋을 함께 읽는다.
     const floorLines = floorLinesResponse(request);

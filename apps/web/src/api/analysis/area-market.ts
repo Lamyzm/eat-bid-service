@@ -1,23 +1,36 @@
 /**
- * @module 책임: 심화 분석 지역 공개 사실 operation 셋(전국·지역 요약·지역 분포)을 계약 query로 호출하고, 없는 지역을 예외가 아닌 결과 값으로 돌려준다.
+ * @module 책임: 심화 분석 지역 공개 사실 operation(전국·지역 요약·분포·학교 표·낙찰 업체 표)을 계약 query로 호출하고, 없는 지역을 예외가 아닌
+ * 결과 값으로 돌려준다.
  */
 import {
   areaMarketV1Operations,
+  type AreaBaseAmountBand,
   type AreaDistributionV1Response,
+  type AreaOrganizationsV1Response,
   type AreaSummaryV1Response,
+  type AreaWinnersV1Response,
   type AwardPointPeriod,
   type NationalAreasV1Response
 } from '@eatbid/contracts/api/v1/analysis';
 
 import type { ContractRequest } from '../_transport/request-contract';
 
-/** 심화 분석 세 탭이 고르는 조건은 기간 하나다. 낙찰 방식·하한율·품목 조건은 지역 상세(A5)가 더한다. */
+/** 심화 분석 세 탭이 고르는 조건은 기간 하나다. */
 export interface AreaPeriodInput {
   readonly period: AwardPointPeriod;
   readonly signal?: AbortSignal;
 }
 
-export interface AreaInput extends AreaPeriodInput {
+/**
+ * 지역 상세가 더 거는 조건이다. 축마다 값 하나이고 비면(null) 그 축을 보내지 않는다 — 보내지 않은 축은 서버가 거르지 않는다(계약
+ * `areaConditionsQuerySchema`). 세 탭은 넘기지 않는다.
+ */
+export interface AreaConditionsInput {
+  readonly floorRate?: string | null;
+  readonly baseAmountBand?: AreaBaseAmountBand | null;
+}
+
+export interface AreaInput extends AreaPeriodInput, AreaConditionsInput {
   readonly eligibilityAreaId: string;
 }
 
@@ -51,6 +64,15 @@ async function readArea<T>(read: () => Promise<T>, request: ContractRequest): Pr
   }
 }
 
+/** 지역 operation 넷이 같은 query 꼴(기간 + 축마다 값 하나)을 받는다. 빈 축은 싣지 않는다. */
+function areaQuery(input: AreaInput) {
+  return {
+    period: input.period,
+    ...((input.floorRate ?? null) === null ? {} : { floorRate: input.floorRate }),
+    ...((input.baseAmountBand ?? null) === null ? {} : { baseAmountBand: input.baseAmountBand })
+  };
+}
+
 export async function getAreaSummaryWith(
   request: ContractRequest,
   input: AreaInput
@@ -61,7 +83,7 @@ export async function getAreaSummaryWith(
       request({
         operation,
         path: { eligibilityAreaId: input.eligibilityAreaId },
-        query: operation.querySchema.parse({ period: input.period }),
+        query: operation.querySchema.parse(areaQuery(input)),
         signal: input.signal
       }),
     request
@@ -78,7 +100,41 @@ export async function getAreaDistributionWith(
       request({
         operation,
         path: { eligibilityAreaId: input.eligibilityAreaId },
-        query: operation.querySchema.parse({ period: input.period }),
+        query: operation.querySchema.parse(areaQuery(input)),
+        signal: input.signal
+      }),
+    request
+  );
+}
+
+export async function listAreaOrganizationsWith(
+  request: ContractRequest,
+  input: AreaInput
+): Promise<AreaRead<AreaOrganizationsV1Response>> {
+  const operation = areaMarketV1Operations.listAreaOrganizations;
+  return await readArea(
+    () =>
+      request({
+        operation,
+        path: { eligibilityAreaId: input.eligibilityAreaId },
+        query: operation.querySchema.parse(areaQuery(input)),
+        signal: input.signal
+      }),
+    request
+  );
+}
+
+export async function listAreaWinnersWith(
+  request: ContractRequest,
+  input: AreaInput
+): Promise<AreaRead<AreaWinnersV1Response>> {
+  const operation = areaMarketV1Operations.listAreaWinners;
+  return await readArea(
+    () =>
+      request({
+        operation,
+        path: { eligibilityAreaId: input.eligibilityAreaId },
+        query: operation.querySchema.parse(areaQuery(input)),
         signal: input.signal
       }),
     request

@@ -13,7 +13,7 @@ import { PlotLegend } from '@/shared/ui/plot/plot-legend';
 import type { PlotLegendRow } from '@/shared/ui/plot/plot-legend-layout';
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
 
-import { useDotFocus } from '@/app/(workspace)/organizations/[organizationId]/_hooks/use-dot-focus';
+import { useDotFocus } from '@/shared/ui/plot/use-dot-focus';
 import type {
   OpenNoticesView,
   PastView
@@ -21,7 +21,6 @@ import type {
 import { usePastConditions } from '@/app/(workspace)/organizations/[organizationId]/_past/hooks/use-past-conditions';
 import { filterPast } from '@/app/(workspace)/organizations/[organizationId]/_past/utils/filter-past';
 import { SCATTER_HEIGHT, scatterModel, type ScatterDot } from '../utils/scatter-plot';
-
 
 type OpenBase = { readonly id: string; readonly base: number; readonly baseText: string };
 
@@ -221,9 +220,7 @@ export function ScatterPanel({
             onFrame={setFrame}
             svgProps={{ role: 'group' }}
           >
-            {(width) => (
-              <Layers width={width} frame={frame} rows={rows} open={openBases} />
-            )}
+            {(width) => <Layers width={width} frame={frame} rows={rows} open={openBases} />}
           </PlotFrame>
         </div>
       )}

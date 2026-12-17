@@ -15,11 +15,11 @@ describe('전국 탭 모델(presentNational)', () => {
     expect(gyeongnam?.wholeCount).toBe(1765);
   });
 
-  test('지역 링크는 내 지역 탭의 그 지역 판이고 기본 기간은 주소에서 뺀다', () => {
+  test('지역 링크는 그 지역 상세 화면이고 기본 기간은 주소에서 뺀다', () => {
     const gimhae = view.sidos.flatMap((sido) => sido.areas).find((row) => row.name === '김해시');
-    expect(gimhae?.href).toBe('/analysis?r=4901');
+    expect(gimhae?.href).toBe('/analysis/areas/4901');
     const sixMonths = presentNational(nationalAreasFixture('6m'), '6m');
-    expect(sixMonths.sidos[0]?.areas[0]?.href).toBe('/analysis?r=4001&period=6m');
+    expect(sixMonths.sidos[0]?.areas[0]?.href).toBe('/analysis/areas/4001?period=6m');
   });
 
   test('두 도형에 걸친 시도는 도형 키 둘을 그대로 싣고 낭독 이름에 공고 수를 말한다', () => {

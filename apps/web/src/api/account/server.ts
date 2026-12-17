@@ -192,10 +192,9 @@ export async function getMyAreasOverviewFromServer(input: {
 }
 
 /** 지역 하나의 내 사업장 성적이다. 넣은 공고마다 한 줄을 실어 와 분포 그림의 넣은 자리 점이 된다. */
-export async function getMyAreaRecordFromServer(input: {
-  readonly eligibilityAreaId: string;
-  readonly period: AwardPointPeriod;
-}): Promise<MyAreaRecordRead> {
+export async function getMyAreaRecordFromServer(
+  input: Omit<Parameters<typeof getMyAreaRecordWith>[1], 'signal'>
+): Promise<MyAreaRecordRead> {
   return await getMyAreaRecordWith(privateServerRequest, input);
 }
 
