@@ -39,7 +39,7 @@ export interface ValueCheckScoreRecord {
 export interface ValueCheckScoreReader {
   /** 활성 성적 build에 그 대상 줄이 없으면 null이다. */
   readActive(valueCheckTargetId: bigint): Promise<ValueCheckScoreRecord | null>;
-  /** 업체 번호로 읽는다. 값 받는 업체의 이번 달 선정(ADR 0124)이 쓴다. 줄이 없으면 null이다. */
+  /** 업체 번호로 읽는다. 값 받는 업체의 이번 달 선정(ADR 0124)이 쓴다. 끝 12달만 낸다(#1041). 줄이 없으면 null이다. */
   readActiveForFirm(supplierPartyId: bigint): Promise<ValueCheckScoreRecord | null>;
   /** 업체 묶음을 한 번에 읽는다. 물은 업체는 모두 열쇠로 있고, 성적이 없으면 null이다. */
   readActiveForFirms(supplierPartyIds: readonly bigint[]): Promise<ReadonlyMap<bigint, ValueCheckScoreRecord | null>>;

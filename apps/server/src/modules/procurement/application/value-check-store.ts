@@ -8,6 +8,9 @@ import type { Temporal } from "@eatbid/domain";
 
 import type { TransactionHandle } from "../../../platform/database/unit-of-work";
 
+/** 재생할 끝난 달 수다. 기본은 지난 1년이고 영업 상담에서 2·3년을 고를 수 있다(#1041). DB check와 같은 목록이다. */
+export type ValueCheckPeriodMonths = 12 | 24 | 36;
+
 /** 그 확인 대상을 마지막으로 계산하려던 성적 build의 사실이다. 한 번도 집지 않았으면 없다. */
 export interface ValueCheckRunRecord {
   readonly status: "building" | "verified" | "active" | "superseded" | "failed";
@@ -26,7 +29,7 @@ export interface ValueCheckTargetRecord {
   readonly supplierLabel: string | null;
   readonly businessNumber: string | null;
   readonly lastRun: ValueCheckRunRecord | null;
-  /** 지금 활성 성적 build에 이 확인 대상 줄이 있는가. */
+  /** 지금 활성 성적 build에 이 확인 대상의 기간을 담은 줄이 있는가. 짧은 기간 줄만 있으면(긴 기간을 새로 고름) 아직 없다. */
   readonly inActiveScore: boolean;
 }
 
@@ -40,6 +43,11 @@ export interface ValueCheckStore {
     readonly businessNumber: string;
     readonly supplierPartyId: bigint;
     readonly reason: string;
+    /**
+     * 재생할 끝난 달 수(12·24·36)다(#1041). 없으면 같은 업체의 마지막 줄 기간을 잇고, 그런 줄도 없으면 1년이다 — '다시 계산하기'(빼고 다시
+     * 넣기)가 운영자가 골라 둔 긴 기간을 1년으로 줄이지 않게 한다.
+     */
+    readonly periodMonths: ValueCheckPeriodMonths | null;
     readonly actorPrincipalId: bigint;
     readonly at: Temporal.Instant;
   }): Promise<bigint>;
