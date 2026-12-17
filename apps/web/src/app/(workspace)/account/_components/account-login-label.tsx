@@ -10,16 +10,19 @@ import { Skeleton } from '@/shared/ui/skeleton';
 export function AccountLoginLabel() {
   const view = useAccountSession();
   const session = view.session;
-  if (session === undefined) {
-    // 답을 기다리는 동안에도 같은 높이를 잡아 머리 아래 탭 줄이 밀리지 않게 한다.
-    return view.error == null ? <Skeleton className='h-5 w-40' /> : null;
-  }
-  if (session.state === 'unauthenticated') return null;
-  const label = session.account.maskedEmail ?? session.account.displayName;
-  if (label === null) return null;
+  const label =
+    session === undefined || session.state === 'unauthenticated'
+      ? null
+      : (session.account.maskedEmail ?? session.account.displayName);
+  if (session !== undefined && label === null) return null;
+  if (session === undefined && view.error != null) return null;
+  // 답을 기다리는 동안에도 같은 글줄(본문 크기)에 뼈대를 세워 머리 높이가 바뀌지 않게 한다.
   return (
     <span className='font-normal'>
-      로그인 계정 <strong className='text-body font-semibold text-ink-1'>{label}</strong>
+      로그인 계정{' '}
+      <strong className='text-body font-semibold text-ink-1'>
+        {label ?? <Skeleton className='inline-block h-4 w-36 align-middle' />}
+      </strong>
     </span>
   );
 }

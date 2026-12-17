@@ -29,7 +29,14 @@ async function GatedSearch({ menu, operator }: HeadSearchGateProps) {
     readOnlyAccountDoor()
   ]);
   // 이용권이 없는 계정은 `내 계정`만 열리므로 찾을 곳이 없다(ADR 0089 사용자 결정 F). 칸을 남기면 찾은 학교·공고가 닫힌 문으로 이어진다.
-  if (onlyAccount) return null;
+  // 대기 칸(메뉴만 든 찾기)이 먼저 그려진 자리를 그대로 비워 둔다 — 칸을 걷으면 오른쪽 계정 자리가 밀린다(CLS). 보이지도 눌리지도 않는다.
+  if (onlyAccount) {
+    return (
+      <div aria-hidden inert className='invisible'>
+        {renderHeadSearch({ menu, businesses: [] })}
+      </div>
+    );
+  }
   const isOperator =
     session.kind === 'session' &&
     session.response.state === 'active' &&

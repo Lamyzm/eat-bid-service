@@ -37,9 +37,13 @@ export function PassPanel({ scope }: { readonly scope: PrivateWorkspaceScope }) 
         </p>
       ) : (
         <dl className='grid gap-2'>
-          <Item label='상태'>
-            {pass === null ? <Skeleton className='h-5 w-20' /> : <strong>{pass.status}</strong>}
-          </Item>
+          {/* 판 제목이 `이용권`이라 상태 값은 라벨 없이 맨 위에 둔다. */}
+          <div>
+            <dt className='sr-only'>상태</dt>
+            <dd className='text-body font-bold'>
+              {pass === null ? <Skeleton className='h-5 w-20' /> : pass.status}
+            </dd>
+          </div>
           {pass?.expiresOn ? (
             <Item label='만료일'>
               <span className='tabular-nums'>{pass.expiresOn}</span>
@@ -47,6 +51,7 @@ export function PassPanel({ scope }: { readonly scope: PrivateWorkspaceScope }) 
           ) : null}
         </dl>
       )}
+      {pass?.fact ? <p className='text-body text-ink-2'>{pass.fact}</p> : null}
       {pass?.renewal ? <p className='text-body text-ink-2'>{pass.renewal}</p> : null}
       <OperatorContactLine scope={scope} className='text-body' />
     </section>

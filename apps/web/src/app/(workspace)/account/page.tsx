@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 
 import {
+  accountBoardServerReads,
   getCurrentSessionFromServer,
   listMyBusinessesFromServer,
   myBusinessesCacheKey
@@ -36,13 +37,21 @@ type AccountPageProps = PageProps<'/account'>;
  */
 async function hydratedBusinesses(session: CurrentSessionV1Response) {
   if (session.state !== 'active') return undefined;
-  const read = await listMyBusinessesFromServer();
-  if (read.kind !== 'businesses') return undefined;
   const scope = {
     principalId: session.principalId,
     workspaceId: session.workspace.workspaceId
   };
-  return dehydrateServerReads([{ queryKey: myBusinessesCacheKey(scope), data: read.response }]);
+  // 준비 순서의 이용권 줄도 첫 페인트에 제 높이로 서야 아래 판이 밀리지 않는다(readiness.server.ts).
+  const [read, board] = await Promise.all([
+    listMyBusinessesFromServer(),
+    accountBoardServerReads(scope)
+  ]);
+  return dehydrateServerReads([
+    ...(read.kind === 'businesses'
+      ? [{ queryKey: myBusinessesCacheKey(scope), data: read.response }]
+      : []),
+    ...board
+  ]);
 }
 
 async function AccountLoader({
