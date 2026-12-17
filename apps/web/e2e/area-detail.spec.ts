@@ -93,7 +93,7 @@ test.describe('조건·이동·상태', () => {
       page.getByRole('heading', { name: '경남 남해군 제한 공고', level: 2 })
     ).toBeVisible();
     await expect(
-      page.getByText('공고가 35건이라 그림을 보여 드리지 않아요. 50건부터 보여 드려요.')
+      page.getByText('공고가 35건이라 가운데 값을 보여 드리지 않아요. 50건부터 보여 드려요.')
     ).toBeVisible();
     await expect(page.getByRole('table', { name: /이 지역 낙찰 공고/ })).toBeVisible();
     await expect(

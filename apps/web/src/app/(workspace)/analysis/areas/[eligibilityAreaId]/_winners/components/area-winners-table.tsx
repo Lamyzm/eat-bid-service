@@ -1,6 +1,6 @@
 /**
- * @module 책임: 이 지역 낙찰 업체 표 — 업체 실명(내 사업장이면 표지)·낙찰 수 — 를 낙찰 많은 순으로 그리고 처음 열두 줄 뒤를 펼친다.
- * 업체 상세 링크는 두지 않는다(업체 화면은 이 판 밖의 일). 다른 업체가 eatbid를 쓰는지는 말하지 않는다.
+ * @module 책임: 이 지역 낙찰 업체 표 — 업체 실명(내 사업장이면 표지)·낙찰 수·최근 낙찰일 — 을 낙찰 많은 순으로 그리고 처음 열두 줄 뒤를 펼친다.
+ * 표는 내용 폭만큼만 선다(이름과 숫자 사이가 판 폭으로 벌어지지 않게). 업체 상세 링크는 두지 않는다(업체 화면은 이 판 밖의 일). 다른 업체가 eatbid를 쓰는지는 말하지 않는다.
  */
 import { formatCount } from '@/shared/lib/number-format';
 import { Badge } from '@/shared/ui/badge';
@@ -34,13 +34,16 @@ export function AreaWinnersTable({
         <p className='px-3 py-2 text-table text-ink-3'>조건에 맞는 낙찰 업체가 없어요</p>
       ) : (
         <MoreRows rest={Math.max(0, winners.rows.length - FIRST_ROWS)} unit='곳' noun='업체'>
-          <Table density='kit'>
+          <Table density='kit' className='w-auto min-w-1/2'>
             <caption className='sr-only'>이 지역 낙찰 업체별 낙찰 수. 낙찰 많은 순이에요.</caption>
             <TableHeader>
               <TableRow>
                 <TableHead scope='col'>업체</TableHead>
                 <TableHead scope='col' className='text-end'>
                   낙찰
+                </TableHead>
+                <TableHead scope='col' className='text-end'>
+                  최근 낙찰
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -59,6 +62,7 @@ export function AreaWinnersTable({
                   <TableCell className='text-end tabular-nums'>
                     {formatCount(row.wonCount)}
                   </TableCell>
+                  <TableCell className='text-end tabular-nums'>{row.lastText}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

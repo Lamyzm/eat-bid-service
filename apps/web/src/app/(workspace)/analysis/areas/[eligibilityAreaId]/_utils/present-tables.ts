@@ -23,6 +23,8 @@ export interface WinnerRowView {
   readonly name: string;
   readonly mine: boolean;
   readonly wonCount: number;
+  /** 이 지역에서 마지막으로 딴 날 `11.20`이다. */
+  readonly lastText: string;
 }
 
 export function presentSchools(
@@ -59,7 +61,8 @@ export function presentWinners(
         supplierPartyId: row.supplierPartyId,
         name: row.label ?? mine ?? '업체 이름 없음',
         mine: mine !== undefined,
-        wonCount: row.wonCount
+        wonCount: row.wonCount,
+        lastText: dayText(row.lastWonAt)
       };
     })
   };
