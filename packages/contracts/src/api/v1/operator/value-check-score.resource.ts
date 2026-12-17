@@ -62,7 +62,14 @@ export const valueCheckSalesReadinessSchema = z.strictObject({
  */
 export const valueCheckScoreQuerySchema = z.strictObject({
   include: z.literal("models").optional(),
+  // 볼 개찰 달 범위다(#1041). 둘 다 없으면 성적의 끝 달까지 지난 12달이다. 범위는 36달을 넘지 못한다(서버가 400으로 막는다).
+  // 옛 server는 이 query를 읽지 않으므로 web은 server가 먼저 배포된 뒤에 보낸다.
+  from: kstMonthTextSchema.optional(),
+  to: kstMonthTextSchema.optional(),
 }).meta({ id: "ValueCheckScoreQuery" });
+
+/** 한 번에 보는 달 수의 상한이다. 재생 기간의 상한(3년)과 같다. */
+export const maxValueCheckScoreMonths = 36;
 
 /**
  * 값 모델 id다. 형식만 보는 불투명 글이다(ADR 0114 결정 1) — 모델이 늘어도 계약을 바꾸지 않게 enum으로 닫지 않는다. 순서는 응답 배열이
@@ -117,7 +124,7 @@ export const valueCheckModelScoreSchema = z.strictObject({
   selection: valueCheckModelSelectionSchema,
   verdict: valueCheckVerdictSchema,
   salesReadiness: valueCheckSalesReadinessSchema,
-  months: z.array(valueCheckModelMonthSchema).max(24),
+  months: z.array(valueCheckModelMonthSchema).max(maxValueCheckScoreMonths),
 }).meta({ id: "ValueCheckModelScore" });
 
 export const valueCheckScoreV1ResponseSchema = z.strictObject({
@@ -134,8 +141,8 @@ export const valueCheckScoreV1ResponseSchema = z.strictObject({
       computedAt: instantTextSchema,
       verdict: valueCheckVerdictSchema,
       salesReadiness: valueCheckSalesReadinessSchema,
-      // 개찰 달 순이다. 재생은 지난 12달이다.
-      months: z.array(valueCheckScoreMonthSchema).max(24),
+      // 개찰 달 순이다. 기본은 지난 12달이고 `from`·`to`로 고른 범위다.
+      months: z.array(valueCheckScoreMonthSchema).max(maxValueCheckScoreMonths),
       // `include=models`를 보냈을 때만 있다.
       models: valueCheckModelScoreSchema.optional(),
     }),
