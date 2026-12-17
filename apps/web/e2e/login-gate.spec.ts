@@ -31,7 +31,7 @@ test('루트는 로그인 없이 랜딩을 열고 로그인 화면도 세션 없
   expect(landing?.status()).toBe(200);
   await expect(page).toHaveURL(/\/$/);
   await expect(
-    page.locator('#main-content').getByRole('heading', { level: 1, name: /eaT 투찰 금액/ })
+    page.locator('#main-content').getByRole('heading', { level: 1, name: /AI가 넣을 값을/ })
   ).toBeVisible();
 
   const direct = await page.goto('/login');
@@ -43,7 +43,7 @@ test('랜딩은 사이트 이름을 덧붙이지 않은 제목과 canonical, 루
   page
 }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle('eatbid — eaT 투찰 금액을 알려 드려요');
+  await expect(page).toHaveTitle('eatbid — AI가 넣을 값을 추천해요');
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     'href',
     // Next가 루트 canonical의 끝 빗금을 떼어 낸다.
