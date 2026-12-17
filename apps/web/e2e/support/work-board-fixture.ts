@@ -6,6 +6,7 @@
  * 지역은 표본의 공고별 지역, 품목은 품목 글 안의 낱말로 고른다. 바뀐 줄은 기본으로 비어 있고, 들어옴을 보는 시험은 브라우저 요청을
  * `page.route`로 바꿔 build를 올린다.
  */
+import { valueModelsFor } from './value-models-fixture';
 import { intakeStatusV1ResponseSchema, intakeV1Operations } from '@eatbid/contracts/api/v1/intake';
 import {
   myBidBoardArrivalsV1Operations,
@@ -84,12 +85,16 @@ function board(search: URLSearchParams, request: Request): Response {
       ? [...WORK_ROWS, ...ARRIVING_ROWS].filter((row) => ids.includes(row.auctionId))
       : longPool(WORK_ROWS);
   const cells = search.getAll('include').includes('business-cells');
+  const models = search.getAll('include').includes('value-models');
   const rows = pool
     .map((row) =>
       search.has('eligibilityAreaId') ? { ...row, businessCells: accountCells(row, request) } : row
     )
     .filter((row) => keeps(row, search))
-    .map(({ businessCells, ...row }) => (cells ? { ...row, businessCells } : row));
+    .map(({ businessCells, ...row }) => ({
+      ...(cells ? { ...row, businessCells } : row),
+      ...(models ? { valueModels: valueModelsFor(businessCells ?? []) } : {})
+    }));
   return Response.json(myBidBoardV1ResponseSchema.parse(workBoardResponse(rows)));
 }
 

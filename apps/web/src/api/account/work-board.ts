@@ -60,7 +60,7 @@ export async function getWorkBoardWith(
     ...conditionQuery(input.conditions),
     ...(input.ids === undefined ? {} : { ids: [...input.ids] }),
     areaBasis: 'business',
-    include: ['business-cells']
+    include: ['business-cells', 'value-models']
   });
   try {
     return {
