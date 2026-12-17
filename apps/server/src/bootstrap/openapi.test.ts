@@ -106,6 +106,8 @@ describe("canonical OpenAPI 산출물", () => {
       // 하한선 자리의 기본 지역이다. 내 사업자 투찰로 세어 me에 산다(EAT-360).
       "/api/v1/me/floor-region",
       "/api/v1/me/initialization",
+      // 광고성 정보 수신 동의다(#1090). 조회와 통째 교체 두 method가 한 path에 있다.
+      "/api/v1/me/marketing-consent",
       // 고객 화면·확장이 연락처·입금 계좌 줄에 그릴 운영자 연락처다(#401).
       "/api/v1/me/operator-contact",
       "/api/v1/me/organizations/{organizationId}/auction-ledger",
@@ -114,6 +116,8 @@ describe("canonical OpenAPI 산출물", () => {
       "/api/v1/me/readiness",
       // 조회와 통째 교체 두 method가 한 path에 있다. 부분 갱신 command는 만들지 않는다.
       "/api/v1/me/region-preference",
+      // 첫 화면 한 번이다(#1090). 조회와 기록 두 method가 한 path에 있다.
+      "/api/v1/me/welcome",
       // 운영자 계정 이용권이다(ADR 0089 결정 2). 일괄 연장은 계정 경로와 겹치지 않게 resource 이름을 따로 두었다.
       "/api/v1/operator/account-pass-extensions",
       "/api/v1/operator/account-passes/{workspaceId}",
@@ -241,10 +245,12 @@ describe("canonical OpenAPI 산출물", () => {
         "getMyBidReview",
         "getMyBusinessBidValue",
         "getMyContactPhone",
+        "getMyMarketingConsent",
         "getMyOperatorContact",
         "getMyOrganizationRecord",
         "getMyReadiness",
         "getMyRegionPreference",
+        "getMyWelcome",
         "getNationalAreas",
         "getOperatorAccountPass",
         "getOperatorBusinessAreas",
@@ -293,9 +299,11 @@ describe("canonical OpenAPI 산출물", () => {
         "listOrganizationBidders",
         "listTodayIntake",
         "listValueCheckTargets",
+        "markWelcomed",
         "previewNumberLink",
         "previewRegionCoverage",
         "putMyContactPhone",
+        "putMyMarketingConsent",
         "putMyRegionPreference",
         "putOperatorContactSetting",
         "recordMyBusinessEatObservation",

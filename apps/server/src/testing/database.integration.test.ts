@@ -346,6 +346,12 @@ describe("owner 범위 PostgreSQL 경계", () => {
           has_update: false,
         },
         {
+          sequence_name: "marketing_consent_event_marketing_consent_event_id_seq",
+          has_usage: false,
+          has_select: false,
+          has_update: false,
+        },
+        {
           sequence_name: "operator_event_operator_event_id_seq",
           has_usage: false,
           has_select: false,
@@ -395,6 +401,12 @@ describe("owner 범위 PostgreSQL 경계", () => {
         },
         {
           sequence_name: "seat_business_claim_seat_business_claim_id_seq",
+          has_usage: false,
+          has_select: false,
+          has_update: false,
+        },
+        {
+          sequence_name: "terms_consent_terms_consent_id_seq",
           has_usage: false,
           has_select: false,
           has_update: false,

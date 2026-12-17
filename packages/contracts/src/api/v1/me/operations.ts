@@ -7,6 +7,7 @@ import { problemDetailsSchema, unauthenticatedProblemResponse } from "../../../c
 import { workspaceSummarySchema } from "../../../resources/account/workspace";
 import { createOperationRegistry, defineOperation, pathParameter } from "../../operation";
 import { maxRegisteredBusinesses, registeredBusinessSchema } from "./business.resource";
+import { accountInitializationCommandSchema } from "./signup-consent.operations";
 
 const businessPathSchema = z.strictObject({ businessId: positiveBigintTextSchema });
 
@@ -89,16 +90,23 @@ export const meV1Operations = {
     operationId: "initializeCurrentAccount",
     implementationOwner: "server",
     summary: "유효한 provider 세션으로 principal·identity·개인 워크스페이스를 멱등하게 만든다."
-      + " 이미 초기화된 계정에는 같은 관계를 그대로 돌려준다.",
+      + " 새로 만들 때 받은 약관 동의와 수신 동의를 같은 transaction에 남긴다."
+      + " 이미 초기화된 계정에는 본문을 읽지 않고 같은 관계를 그대로 돌려준다.",
     tags: ["내 계정과 조건"],
     pathSchema: z.undefined(),
     querySchema: z.undefined(),
-    bodySchema: z.undefined(),
+    // 옛 화면은 본문 없이 부른다. 본문을 선택으로 두어 배포 순서와 무관하게 깨지지 않게 한다.
+    bodySchema: accountInitializationCommandSchema.optional(),
     successResponses: {
       200: { description: "계정 초기화 완료", schema: accountInitializationV1ResponseSchema },
     },
     // principal 부재를 전제하지 않는 유일한 command이지만, 상태를 바꾸므로 Origin 거절 403은 여기도 있다.
-    problemResponses: { ...sessionProblems, ...forbiddenProblem },
+    problemResponses: {
+      400: { description: "요청 본문 형식 오류", schema: problemDetailsSchema },
+      ...sessionProblems,
+      ...forbiddenProblem,
+      409: { description: "동의한 약관이 지금 시행 중인 판이 아님", schema: problemDetailsSchema },
+    },
   }),
   listMyBusinesses: defineOperation({
     method: "get",

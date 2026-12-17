@@ -189,6 +189,10 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   getMyOperatorContact: tier("session"),
   getMyContactPhone: tier("session"),
   putMyContactPhone: tier("write"),
+  getMyMarketingConsent: tier("session"),
+  putMyMarketingConsent: tier("write"),
+  getMyWelcome: tier("session"),
+  markWelcomed: tier("write"),
   getMyReadiness: tier("session"),
   // 오늘 판·결과·심화 분석(사업장별 계산)
   getMyBidBoard: tier("analysis"),
