@@ -68,7 +68,7 @@ export function IntakeHeader({
         </p>
       </div>
       <div className='flex h-chip max-w-full min-w-0 items-center justify-end gap-3'>
-        <LaneText lane={view.lane} />
+        <IntakeLaneText lane={view.lane} />
         <Tooltip>
           <TooltipTrigger
             render={
@@ -129,7 +129,8 @@ function WaitingSlot({
   }
 }
 
-function LaneText({ lane }: { readonly lane: IntakeLaneView }) {
+/** 갈래 하나의 수집 상태 글(보통·수집 중·늦음·모름)이다. 오늘 수집 머리처럼 두 갈래를 나란히 두는 화면이 따로 쓴다. */
+export function IntakeLaneText({ lane }: { readonly lane: IntakeLaneView }) {
   if (lane.kind === 'late') {
     return (
       <span className='inline-flex min-w-0 items-center gap-2 text-label'>
