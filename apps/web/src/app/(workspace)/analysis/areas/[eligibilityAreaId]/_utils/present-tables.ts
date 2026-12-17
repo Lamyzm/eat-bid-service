@@ -6,8 +6,6 @@ import type {
   AreaWinnersV1Response
 } from '@eatbid/contracts/api/v1/analysis';
 
-import { formatSharePercent } from '@/shared/lib/number-format';
-
 import { dayText } from './area-dates';
 import type { Section } from './present-area';
 
@@ -25,7 +23,6 @@ export interface WinnerRowView {
   readonly name: string;
   readonly mine: boolean;
   readonly wonCount: number;
-  readonly shareText: string;
 }
 
 export function presentSchools(
@@ -46,7 +43,7 @@ export function presentSchools(
 }
 
 /**
- * 낙찰 업체 줄이다. 낙찰 비율은 이 표의 낙찰 합 대비 몫이라 기초금액 대비 값이 아니다(정수 %, 10% 아래만 소수 하나). 내 사업장은 줄을 빼지
+ * 낙찰 업체 줄이다(낙찰 많은 순). 업체 사이 낙찰 몫은 두지 않는다 — `낙찰 비율`은 화면 글 사전에서 하한 위 공고 중 딴 비율이다. 내 사업장은 줄을 빼지
  * 않고 `내 사업장` 표지를 단다 — 다른 업체가 eatbid 고객인지는 응답에 없고 화면도 말하지 않는다.
  */
 export function presentWinners(
@@ -54,7 +51,6 @@ export function presentWinners(
   mySuppliers: ReadonlyMap<string, string>
 ): Section<{ readonly kind: 'rows'; readonly rows: readonly WinnerRowView[] }> {
   if (response === null) return { kind: 'unread' };
-  const total = response.rows.reduce((sum, row) => sum + row.wonCount, 0);
   return {
     kind: 'rows',
     rows: response.rows.map((row) => {
@@ -63,8 +59,7 @@ export function presentWinners(
         supplierPartyId: row.supplierPartyId,
         name: row.label ?? mine ?? '업체 이름 없음',
         mine: mine !== undefined,
-        wonCount: row.wonCount,
-        shareText: total === 0 ? '–' : formatSharePercent(((row.wonCount * 100) / total).toFixed(2))
+        wonCount: row.wonCount
       };
     })
   };

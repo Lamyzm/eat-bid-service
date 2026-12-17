@@ -9,7 +9,6 @@ import type { AreaBaseAmountBand } from '@eatbid/contracts/api/v1/analysis';
 import { formatCount } from '@/shared/lib/number-format';
 import {
   ConditionPanel,
-  ConditionPanelBody,
   type ConditionChange,
   type ConditionGroupView
 } from '@/shared/ui/condition-panel';
@@ -54,21 +53,6 @@ export function AreaConditions({ view }: { readonly view: ConditionsView }) {
         applied={view.changed}
         tone='neutral'
         align='end'
-        layout='list'
-        groups={model.groups}
-        footer={model.footer}
-        onChange={model.onChange}
-      />
-    </div>
-  );
-}
-
-/** 좁은 그림 띠가 조건 단추를 `⋯` 판에 접어 넣을 때 쓰는 몸통이다. */
-export function AreaConditionsBody({ view }: { readonly view: ConditionsView }) {
-  const model = useConditionModel(view);
-  return (
-    <div aria-busy={model.pending}>
-      <ConditionPanelBody
         layout='list'
         groups={model.groups}
         footer={model.footer}

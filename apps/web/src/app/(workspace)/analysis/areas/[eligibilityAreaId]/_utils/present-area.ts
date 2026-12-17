@@ -72,7 +72,7 @@ export function presentHeading(
     crumbs,
     title: `${areaFullTitle(name)} 공고`,
     subtitle: [
-      summary.area.wholeSido ? '시도 전체로 참가를 제한한 공고' : '참가제한지역 하나',
+      summary.area.wholeSido ? '시도 전체로 참가를 제한한 공고' : '참가제한지역',
       ANALYSIS_PERIOD_LABEL[period],
       range === null ? null : `개찰 ${range.fromKst} ~ ${range.throughKst}`
     ]
@@ -105,12 +105,12 @@ export function presentStats(
     },
     { term: '보통 참여', detail: participantsText(numbers.participants) },
     { term: '하한미달', detail: belowFloorText(numbers.belowFloor) },
-    { term: '함께 연 공고', detail: value(formatCount(numbers.jointAreaCount)) },
+    { term: '다른 지역과 함께 제한한 공고', detail: value(formatCount(numbers.jointAreaCount)) },
     ...(summary.area.wholeSido
       ? []
       : [
           {
-            term: `${sido ?? '시도'} 전체를 연 공고`,
+            term: `${sido ?? '시도'} 전체로 제한한 공고`,
             detail: value(formatCount(numbers.withWholeSidoCount))
           }
         ])

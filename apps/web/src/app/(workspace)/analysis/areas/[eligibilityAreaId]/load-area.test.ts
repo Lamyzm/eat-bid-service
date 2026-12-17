@@ -113,9 +113,7 @@ describe('지역 상세 조립(loadArea)', () => {
     expect(view.heading.crumbs[2]?.href).toBe('/analysis/national?sido=4900');
     expect(view.heading.crumbs[3]?.href).toBeNull();
     expect(view.heading.title).toBe('경남 김해시 제한 공고');
-    expect(view.heading.subtitle).toBe(
-      '참가제한지역 하나 · 지난 12달 · 개찰 2025-11-25 ~ 2026-11-24'
-    );
+    expect(view.heading.subtitle).toBe('참가제한지역 · 지난 12달 · 개찰 2025-11-25 ~ 2026-11-24');
   });
 
   test('답 숫자는 낙찰 값 가운데를 부호 없이 소수 셋과 `%p 위`로 낸다', async () => {
@@ -124,14 +122,14 @@ describe('지역 상세 조립(loadArea)', () => {
     expect(view.answerSample).toBe('공고 1,988건');
   });
 
-  test('요약 칸은 공고·학교, 보통 참여, 하한미달(정수 %), 함께 연 공고, 시도 전체를 연 공고다', async () => {
+  test('요약 칸은 공고·학교, 보통 참여, 하한미달(정수 %), 다른 지역과 함께 제한한 공고, 시도 전체로 제한한 공고다', async () => {
     const view = await ready(GIMHAE_ID);
     expect(view.stats.map((stat) => stat.term)).toEqual([
       '지난 12달 공고',
       '보통 참여',
       '하한미달',
-      '함께 연 공고',
-      '경남 전체를 연 공고'
+      '다른 지역과 함께 제한한 공고',
+      '경남 전체로 제한한 공고'
     ]);
     expect(view.stats[0]?.detail).toEqual({ kind: 'value', text: '1,988건 · 학교 221곳' });
     expect(view.stats[1]?.detail).toEqual({ kind: 'value', text: '68곳' });
@@ -179,12 +177,12 @@ describe('지역 상세 조립(loadArea)', () => {
     expect(view.conditions.periods.map((row) => row.checked)).toEqual([true, false]);
   });
 
-  test('낙찰 업체 줄은 내 사업장을 빼지 않고 표지를 달며 낙찰 비율은 정수 %(10% 아래만 소수 하나)다', async () => {
+  test('낙찰 업체 줄은 낙찰 많은 순이고 내 사업장을 빼지 않고 표지를 단다', async () => {
     const view = await ready(GIMHAE_ID);
     if (view.winners.kind !== 'rows') throw new Error('낙찰 업체가 없다');
     const mine = view.winners.rows.filter((row) => row.mine);
     expect(mine.map((row) => row.name)).toEqual(['오뚜기축산']);
-    expect(view.winners.rows[0]?.shareText).toBe('8.2%');
+    expect(view.winners.rows.map((row) => row.wonCount).slice(0, 3)).toEqual([31, 30, 29]);
   });
 
   test('학교 표 칸 하나를 못 읽어도 화면은 서고 그 칸만 비운다', async () => {

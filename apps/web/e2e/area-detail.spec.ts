@@ -53,7 +53,7 @@ for (const owner of [1, 3] as const) {
         await expect(page.getByRole('heading', { name: '이 지역 학교' })).toBeVisible();
         await expect(page.getByRole('heading', { name: '낙찰 업체' })).toBeVisible();
         await expect(page.getByRole('heading', { name: '같은 시도 다른 지역' })).toBeVisible();
-        await expect(page.getByRole('heading', { name: '이 지역 내 성적' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: '이 지역에서 내 성적' })).toBeVisible();
         await expectOneAnswerNumber(page);
         await expectNoComputedGreen(page);
         expect(
@@ -104,7 +104,7 @@ test.describe('조건·이동·상태', () => {
   test('공고가 한 건도 없는 지역은 빈 화면과 같은 시도 다른 지역을 둔다', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto('/analysis/areas/4999');
-    await expect(page.getByText('이 기간에 연 공고가 없어요')).toBeVisible();
+    await expect(page.getByText('이 기간에 올라온 공고가 없어요')).toBeVisible();
     await expect(page.getByRole('heading', { name: '같은 시도 다른 지역' })).toBeVisible();
   });
 

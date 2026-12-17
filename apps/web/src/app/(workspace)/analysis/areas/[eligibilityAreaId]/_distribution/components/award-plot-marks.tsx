@@ -40,15 +40,18 @@ export function Haze({
   return <PlotHaze width={width} height={height} pixels={pixels} />;
 }
 
+/** 내 값의 하한 거리 글이다. 하한미달은 낙찰이 아니라 하한과의 거리로 쓴다(화면 글 사전 `하한보다 N%p 아래`). */
+export function mineGapText(below: boolean, gapText: string): string {
+  return below ? `하한보다 ${gapText.replace(/^[−-]/, '')} 아래` : `하한선과 차이 ${gapText}`;
+}
+
 export function Tip({ dot }: { readonly dot: AwardDot }) {
   if (dot.kind === 'mine')
     return (
       <div className='grid gap-0.5 text-table tabular-nums'>
-        <span className='font-semibold text-ink-1'>{dot.bid.businessName} 넣은 값</span>
+        <span className='font-semibold text-ink-1'>{dot.bid.businessName} 내 값</span>
         <span>{dot.bid.dateText} 개찰</span>
-        <span>
-          {dot.below ? '하한미달' : '하한선과 차이'} {dot.bid.gapText}
-        </span>
+        <span>{mineGapText(dot.below, dot.bid.gapText)}</span>
         {dot.bid.won ? <span>낙찰</span> : null}
       </div>
     );

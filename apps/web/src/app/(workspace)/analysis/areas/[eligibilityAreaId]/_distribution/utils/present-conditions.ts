@@ -28,7 +28,7 @@ export interface ConditionsView {
 }
 
 const BAND_LABEL: Record<AreaFacets['baseAmountBands'][number]['band'], string> = {
-  'under-5m': '500만 원 아래',
+  'under-5m': '500만 원 미만',
   '5m-10m': '500만~1,000만 원',
   '10m-30m': '1,000만~3,000만 원',
   '30m-50m': '3,000만~5,000만 원',

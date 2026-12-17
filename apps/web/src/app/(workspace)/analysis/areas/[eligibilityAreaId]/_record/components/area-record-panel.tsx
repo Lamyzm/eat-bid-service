@@ -1,5 +1,5 @@
 /**
- * @module 책임: 이 지역 내 성적 판 — 사업장 고르기(전체 또는 한 곳, 주소 `biz`)와 넣은 사업장마다 한 줄(넣은 공고·낙찰·하한 위·하한미달) —
+ * @module 책임: 이 지역에서 내 성적 판 — 사업장 고르기(전체 또는 한 곳, 주소 `biz`)와 넣은 사업장마다 한 줄(넣은 공고·낙찰·하한 위·하한미달) —
  * 을 그린다. 고른 사업장은 그림의 내 점도 함께 거른다. 계정 몫 자료는 이미 다 받아 두어 고르기는 서버를 다시 읽지 않는다.
  */
 'use client';
@@ -74,10 +74,13 @@ function BusinessChoice({
 
 export function AreaRecordPanel({
   businesses,
-  record
+  record,
+  periodLabel
 }: {
   readonly businesses: readonly AreaBusiness[];
   readonly record: RecordView;
+  /** 머리 오른쪽 기간 글 `지난 12달`이다 — 성적 숫자가 어느 기간인지 말한다. */
+  readonly periodLabel: string;
 }) {
   const { businessId, setBusinessId } = useAreaBusiness(
     businesses.map((business) => business.businessId)
@@ -89,14 +92,17 @@ export function AreaRecordPanel({
       : [];
   return (
     <Card variant='kit' className='gap-2 p-4'>
-      <h3 className='text-label font-bold text-ink-1'>이 지역 내 성적</h3>
+      <h3 className='flex items-baseline justify-between gap-2 text-label font-bold text-ink-1'>
+        이 지역에서 내 성적
+        <span className='text-table font-medium text-ink-3'>{periodLabel}</span>
+      </h3>
       {businesses.length > 1 ? (
         <BusinessChoice businesses={businesses} current={businessId} onChange={setBusinessId} />
       ) : null}
       {record.kind === 'unread' ? (
         <p className={NOTE}>{customerStateCopy('cell.read-failed', { subject: '성적' }).title}</p>
       ) : rows.length === 0 ? (
-        <p className={NOTE}>이 조건에 넣은 공고가 없어요</p>
+        <p className={NOTE}>이 조건에서 넣은 공고가 없어요</p>
       ) : (
         <div className='-mx-2 overflow-x-auto'>
           <Table density='kit'>
@@ -107,7 +113,7 @@ export function AreaRecordPanel({
               <TableRow>
                 <TableHead scope='col'>사업장</TableHead>
                 <TableHead scope='col' className='text-end'>
-                  넣은
+                  넣은<span className='sr-only'> 공고</span>
                 </TableHead>
                 <TableHead scope='col' className='text-end'>
                   낙찰
@@ -116,7 +122,7 @@ export function AreaRecordPanel({
                   하한 위
                 </TableHead>
                 <TableHead scope='col' className='text-end'>
-                  미달
+                  <span className='sr-only'>하한</span>미달
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -124,17 +130,15 @@ export function AreaRecordPanel({
               {rows.map((row) => (
                 <TableRow key={row.businessId}>
                   <TableHead scope='row' title={row.name}>
-                    <span className='block max-w-32 truncate'>{row.name}</span>
+                    <span className='block max-w-24 truncate'>{row.name}</span>
                   </TableHead>
-                  <TableCell className='text-end tabular-nums'>
-                    {formatCount(row.entered)}
-                  </TableCell>
-                  <TableCell className='text-end tabular-nums'>{formatCount(row.won)}</TableCell>
-                  <TableCell className='text-end tabular-nums'>{formatCount(row.above)}</TableCell>
+                  <TableCell className='text-end tabular-nums'>{row.entered}</TableCell>
+                  <TableCell className='text-end tabular-nums'>{row.won}</TableCell>
+                  <TableCell className='text-end tabular-nums'>{row.above}</TableCell>
                   <TableCell
                     className={cn('text-end tabular-nums', row.under > 0 && 'text-danger')}
                   >
-                    {formatCount(row.under)}
+                    {row.under}
                   </TableCell>
                 </TableRow>
               ))}

@@ -1,6 +1,6 @@
 /**
- * @module 책임: 표본이 50건 아래라 점 그림을 그리지 않는 지역의 그림 자리 — `–`의 까닭 한 줄과 낙찰 공고 표(개찰일·학교·하한선과 차이) — 를
- * 그린다. 숫자를 내지 않아도 공고 하나하나는 보여 준다(05 §5.6).
+ * @module 책임: 표본이 50건 아래라 점 그림을 그리지 않는 지역의 그림 자리에 낙찰 공고 표(개찰일·학교·하한선과 차이)를 그린다. 숫자를 내지
+ * 않아도 공고 하나하나는 보여 준다(05 §5.6). `–`의 까닭은 바로 위 답 숫자 칸이 한 번만 말한다.
  */
 import Link from 'next/link';
 
@@ -9,16 +9,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 
 import type { FewAwardRow } from '../utils/present-awards';
 
-export function FewAwardsTable({
-  reason,
-  rows
-}: {
-  readonly reason: string;
-  readonly rows: readonly FewAwardRow[];
-}) {
+export function FewAwardsTable({ rows }: { readonly rows: readonly FewAwardRow[] }) {
   return (
     <div className='grid gap-2'>
-      <p className='text-table text-ink-3'>{reason}</p>
       {rows.length === 0 ? (
         <p className='py-2 text-table text-ink-3'>조건에 맞는 낙찰 공고가 없어요</p>
       ) : (
@@ -37,7 +30,7 @@ export function FewAwardsTable({
             {rows.map((row) => (
               <TableRow key={row.auctionId}>
                 <TableCell className='tabular-nums'>{row.dateText}</TableCell>
-                <TableHead scope='row' className='font-semibold'>
+                <TableHead scope='row' className='text-start font-semibold'>
                   <Link
                     href={buildAuctionRoute({ auctionId: row.auctionId })}
                     className='text-ink-1 hover:underline'

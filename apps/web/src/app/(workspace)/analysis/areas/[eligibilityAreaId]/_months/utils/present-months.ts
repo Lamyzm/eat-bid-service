@@ -45,7 +45,7 @@ export function presentMonths(response: AreaDistributionV1Response | null): Mont
 export const MONTH_BAR_PX = 150;
 export const MONTH_LINE_PX = 90;
 const LABEL_PX = 24;
-const RIGHT_AXIS_PX = 56;
+const RIGHT_AXIS_PX = 64;
 
 export interface MonthLayout {
   readonly height: number;
@@ -84,10 +84,12 @@ export function monthLayout(months: readonly MonthView[], width: number): MonthL
   const lineTopY = barBottom + LABEL_PX + 12;
   const lineBottom = lineTopY + MONTH_LINE_PX - 12;
   const medians = months.flatMap((month) =>
-    month.medianPp === null ? [] : [Math.max(0, Number(month.medianPp))]
+    month.medianPp === null ? [] : [Number(month.medianPp)]
   );
   const top = lineTop(medians);
-  const line = linearScale([0, top], [lineBottom, lineTopY]);
+  // 하한선 아래 가운데 값(음수)이 있는 달은 0 선에 붙이지 않고 축 아래 끝을 그만큼 내린다 — 붙이면 하한선 위였던 것처럼 보인다.
+  const bottom = Math.min(0, ...medians);
+  const line = linearScale([bottom, top], [lineBottom, lineTopY]);
   const narrow = columnWidth < 36;
   const columns = months.map((month, index) => ({
     month,
@@ -96,7 +98,7 @@ export function monthLayout(months: readonly MonthView[], width: number): MonthL
     x: columnWidth * index + columnWidth / 2,
     width: Math.min(48, columnWidth * 0.6),
     barTop: bar.toPixel(month.count),
-    lineY: month.medianPp === null ? null : line.toPixel(Math.max(0, Number(month.medianPp)))
+    lineY: month.medianPp === null ? null : line.toPixel(Number(month.medianPp))
   }));
   const segments: { x: number; y: number }[][] = [];
   let current: { x: number; y: number }[] = [];
@@ -118,7 +120,7 @@ export function monthLayout(months: readonly MonthView[], width: number): MonthL
     columns,
     lineLevels: [0, top / 2, top].map((level) => ({
       y: line.toPixel(level),
-      label: level === 0 ? '0' : `+${level.toFixed(2)}`
+      label: level === 0 ? '0' : `+${level.toFixed(2)}%p`
     })),
     segments
   };

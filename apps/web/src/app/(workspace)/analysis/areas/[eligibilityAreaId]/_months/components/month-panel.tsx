@@ -52,7 +52,7 @@ function MonthPlot({
               textAnchor='middle'
               className='fill-ink-1 text-label tabular-nums'
             >
-              {column.month.count}
+              {column.month.countText}
             </text>
           ) : null}
           {column.showLabel ? (

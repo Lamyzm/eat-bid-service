@@ -1,6 +1,6 @@
 /**
- * @module 책임: 긴 표의 `N곳 더 보기`·`접기` 단추와 그 열림을 쥔다. 표는 처음 몇 줄만 보이고 나머지는 같은 자리에서 펼친다 — 다 받은 줄을
- * 자르기만 하므로 서버를 다시 읽지 않는다(09 §9.1 규칙 9).
+ * @module 책임: 긴 표의 `N곳 더 보기`·`접기` 단추와 그 열림을 쥔다. 표의 줄은 서버가 다 그려 넘기고, 처음 몇 줄 뒤의 줄은 열림 표지
+ * (`data-open`)를 보고 CSS로만 숨긴다 — 표가 client로 넘어오지 않고 서버를 다시 읽지 않는다(09 §9.1 규칙 9).
  */
 'use client';
 
@@ -9,25 +9,23 @@ import { type ReactNode, useState } from 'react';
 import { formatCount } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 
-export function MoreRows<T>({
-  rows,
-  first,
+export function MoreRows({
+  rest,
   unit,
   noun,
   children
 }: {
-  readonly rows: readonly T[];
-  readonly first: number;
+  /** 접힌 줄 수다. 0이면 단추를 두지 않는다. */
+  readonly rest: number;
   readonly unit: string;
   /** 단추 글의 이름 `학교`·`업체`다. */
   readonly noun: string;
-  readonly children: (shown: readonly T[]) => ReactNode;
+  readonly children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const rest = rows.length - first;
   return (
-    <>
-      {children(open ? rows : rows.slice(0, first))}
+    <div data-open={open} className='group/more grid min-w-0 grid-cols-1'>
+      {children}
       {rest > 0 ? (
         <div className='px-3 pt-1'>
           <Button variant='chip' aria-expanded={open} onClick={() => setOpen((value) => !value)}>
@@ -35,6 +33,6 @@ export function MoreRows<T>({
           </Button>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }

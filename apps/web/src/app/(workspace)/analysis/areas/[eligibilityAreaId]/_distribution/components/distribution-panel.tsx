@@ -22,7 +22,7 @@ import { useNationalHaze, type NationalHazeState } from '../hooks/use-national-h
 import { overTopCount, topPp } from '../utils/award-dots';
 import type { ConditionsView } from '../utils/present-conditions';
 import type { AwardsView } from '../utils/present-awards';
-import { AreaConditions, AreaConditionsBody } from './area-conditions';
+import { AreaConditions } from './area-conditions';
 import { AwardExpand } from './award-expand';
 import { AwardPlot } from './award-plot';
 import { FewAwardsTable } from './few-awards-table';
@@ -86,17 +86,15 @@ export function DistributionPanel({
         <>
           {/* 그림이 빠진 자리에서는 주소의 크게 보기 열림을 지운다 — 조건을 바꿔 그림이 빠져도 다음에 저절로 열리지 않게. */}
           <ClearChartExpand keep={AREA_EXPAND_KEEP} focusId='area-awards-title' />
-          <PlotBand
-            more={<AreaConditions view={conditions} />}
-            folded={<AreaConditionsBody view={conditions} />}
-            moreLabel={`조건: ${conditions.label}`}
-          />
+          <PlotBand>
+            <AreaConditions view={conditions} />
+          </PlotBand>
           {awards.kind === 'unread' ? (
             <p className='text-table text-ink-3'>
               {customerStateCopy('cell.read-failed', { subject: '그림' }).title}
             </p>
           ) : (
-            <FewAwardsTable reason={awards.reason} rows={awards.rows} />
+            <FewAwardsTable rows={awards.rows} />
           )}
         </>
       ) : (
@@ -159,7 +157,7 @@ function Plot({
           {
             id: 'mine',
             swatch: 'mine' as const,
-            name: '내 사업장 넣은 값',
+            name: '내 값',
             value: formatCount(bids.length),
             toggle: { pressed: toggles.showMine, onPressedChange: toggles.setShowMine }
           }
@@ -193,9 +191,6 @@ function Plot({
     <>
       {/* 띠: 조건 ‖ 끝에 크게 보기(§9.6). 조건 단추는 회색이다 — 차트 판에 파랑은 내 점뿐이다. */}
       <PlotBand
-        more={<AreaConditions view={conditions} />}
-        folded={<AreaConditionsBody view={conditions} />}
-        moreLabel={`조건: ${conditions.label}`}
         end={
           <AwardExpand
             title={`${title}의 지난 낙찰 값`}
@@ -204,9 +199,12 @@ function Plot({
             nationalLegend={nationalLegend}
           />
         }
-      />
+      >
+        {/* 조건 단추는 좁은 띠에서도 접지 않는다 — 칩 글(`지난 12달`)이 짧고, `⋯`로 접으면 무엇을 고르는 단추인지 안 보인다. */}
+        <AreaConditions view={conditions} />
+      </PlotBand>
       {plot.overCount === 0 ? null : (
-        <p className='sr-only'>{`하한선보다 ${top.toFixed(1)}%p 넘게 낙찰된 공고 ${formatCount(plot.overCount)}은 그림 위 끝 밖이라 그리지 않았어요.`}</p>
+        <p className='sr-only'>{`하한선보다 ${formatPercentPointDelta(top.toFixed(3)).replace(/^\+/, '')} 넘게 낙찰된 공고 ${formatCount(plot.overCount)}은 그림 위 끝 밖이라 그리지 않았어요.`}</p>
       )}
       <div className='grid min-w-0 grid-cols-1'>
         <AwardPlot {...plot} haze={haze.kind === 'ready' && toggles.hazeOn ? haze.points : null} />

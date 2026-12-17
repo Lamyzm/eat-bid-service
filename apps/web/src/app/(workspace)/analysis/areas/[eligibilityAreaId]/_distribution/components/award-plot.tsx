@@ -15,7 +15,7 @@ import type { PlotLegendRow } from '@/shared/ui/plot/plot-legend-layout';
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
 import { useDotFocus } from '@/shared/ui/plot/use-dot-focus';
 
-import { Dot, Haze, Tip } from './award-plot-marks';
+import { Dot, Haze, mineGapText, Tip } from './award-plot-marks';
 import {
   AWARD_PLOT_HEIGHT,
   awardPlotModel,
@@ -182,7 +182,7 @@ function PlotLayers({
         {active === null
           ? ''
           : active.kind === 'mine'
-            ? `${active.bid.businessName} 넣은 값, ${active.bid.dateText} 개찰, ${active.below ? '하한미달' : '하한선과 차이'} ${active.bid.gapText}`
+            ? `${active.bid.businessName} 내 값, ${active.bid.dateText} 개찰, ${mineGapText(active.below, active.bid.gapText)}`
             : `${active.award.schoolName} 낙찰 값, ${active.award.dateText} 개찰, 하한선과 차이 ${active.award.gapText}`}
       </text>
       {/* 팁은 body 아래로 띄우는 포털이라 그림 안에 두어도 SVG에 HTML이 들어가지 않는다. */}

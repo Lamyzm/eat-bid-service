@@ -1,9 +1,7 @@
 /**
  * @module 책임: 이 지역 학교 표 — 학교(학교 상세 링크)·공고·낙찰·최근 개찰·지금 열린 공고 — 를 공고 많은 순으로 그리고 처음 열다섯 줄 뒤를
- * 펼친다. 펼침이 화면 안 상태라 client다.
+ * 펼친다.
  */
-'use client';
-
 import Link from 'next/link';
 
 import { buildSchoolRoute } from '@/routing/school';
@@ -13,6 +11,7 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { MoreRows } from '@/app/(workspace)/analysis/areas/[eligibilityAreaId]/_components/more-rows';
+import { FOLDED_ROW } from '@/app/(workspace)/analysis/areas/[eligibilityAreaId]/_utils/folded-row';
 import type { Section } from '@/app/(workspace)/analysis/areas/[eligibilityAreaId]/_utils/present-area';
 import type { SchoolRowView } from '@/app/(workspace)/analysis/areas/[eligibilityAreaId]/_utils/present-tables';
 
@@ -36,55 +35,56 @@ export function AreaSchoolsTable({
       ) : schools.rows.length === 0 ? (
         <p className='px-3 py-2 text-table text-ink-3'>조건에 맞는 공고를 낸 학교가 없어요</p>
       ) : (
-        <MoreRows rows={schools.rows} first={FIRST_ROWS} unit='곳' noun='학교'>
-          {(shown) => (
-            <Table density='kit'>
-              <caption className='sr-only'>이 지역 학교별 공고 수. 공고 많은 순이에요.</caption>
-              <TableHeader>
-                <TableRow>
-                  <TableHead scope='col'>학교</TableHead>
-                  <TableHead scope='col' className='text-end'>
-                    공고
+        <MoreRows rest={Math.max(0, schools.rows.length - FIRST_ROWS)} unit='곳' noun='학교'>
+          <Table density='kit'>
+            <caption className='sr-only'>이 지역 학교별 공고 수. 공고 많은 순이에요.</caption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope='col'>학교</TableHead>
+                <TableHead scope='col' className='text-end'>
+                  공고
+                </TableHead>
+                <TableHead scope='col' className='hidden text-end sm:table-cell'>
+                  낙찰
+                </TableHead>
+                <TableHead scope='col' className='hidden text-end sm:table-cell'>
+                  최근 개찰
+                </TableHead>
+                <TableHead scope='col' className='text-end'>
+                  열린 공고
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {schools.rows.map((row, index) => (
+                <TableRow
+                  key={row.organizationId}
+                  className={index < FIRST_ROWS ? undefined : FOLDED_ROW}
+                >
+                  <TableHead scope='row' className='font-semibold'>
+                    <Link
+                      href={buildSchoolRoute({ organizationId: row.organizationId })}
+                      className='text-ink-1 hover:text-brand-strong hover:underline'
+                    >
+                      {row.name}
+                    </Link>
                   </TableHead>
-                  <TableHead scope='col' className='text-end'>
-                    낙찰
-                  </TableHead>
-                  <TableHead scope='col' className='hidden text-end sm:table-cell'>
-                    최근 개찰
-                  </TableHead>
-                  <TableHead scope='col' className='text-end'>
-                    열린 공고
-                  </TableHead>
+                  <TableCell className='text-end tabular-nums'>
+                    {formatCount(row.auctionCount)}
+                  </TableCell>
+                  <TableCell className='text-end tabular-nums'>
+                    {formatCount(row.awardedCount)}
+                  </TableCell>
+                  <TableCell className='hidden text-end tabular-nums sm:table-cell'>
+                    {row.lastText}
+                  </TableCell>
+                  <TableCell className='text-end tabular-nums'>
+                    {row.openCount === 0 ? '–' : formatCount(row.openCount)}
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {shown.map((row) => (
-                  <TableRow key={row.organizationId}>
-                    <TableHead scope='row' className='font-semibold'>
-                      <Link
-                        href={buildSchoolRoute({ organizationId: row.organizationId })}
-                        className='text-ink-1 hover:text-brand-strong hover:underline'
-                      >
-                        {row.name}
-                      </Link>
-                    </TableHead>
-                    <TableCell className='text-end tabular-nums'>
-                      {formatCount(row.auctionCount)}
-                    </TableCell>
-                    <TableCell className='text-end tabular-nums'>
-                      {formatCount(row.awardedCount)}
-                    </TableCell>
-                    <TableCell className='hidden text-end tabular-nums sm:table-cell'>
-                      {row.lastText}
-                    </TableCell>
-                    <TableCell className='text-end tabular-nums'>
-                      {row.openCount === 0 ? '–' : formatCount(row.openCount)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+              ))}
+            </TableBody>
+          </Table>
         </MoreRows>
       )}
     </Card>
