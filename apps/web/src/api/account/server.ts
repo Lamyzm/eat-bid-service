@@ -40,6 +40,11 @@ import {
 } from './get-organization-auction-ledger';
 import { listMyBusinessesWith } from './my-businesses';
 import {
+  accountBoardReadsWith,
+  readMyReadinessWith,
+  type MyReadinessRead
+} from './readiness-reads';
+import {
   getMyAuctionBidValuesWith,
   getMyAuctionOutcomeWith,
   type MyAuctionOutcomeRead
@@ -119,6 +124,15 @@ export const listMyBusinessesFromServer = cache(
     }
   }
 );
+
+/** 이용권 문(업무 게이트·위 머리)과 준비 순서가 한 요청에서 함께 읽으므로 요청 범위 memo다. 못 읽음은 이용권 없음이 아니다(readiness-reads.ts). */
+export const getMyReadinessFromServer = cache(() => readMyReadinessWith(privateServerRequest));
+
+/** 내 계정 준비 순서 세 답을 첫 페인트 전에 읽어 브라우저 캐시 자리와 함께 내준다. */
+export async function accountBoardServerReads(scope: PrivateWorkspaceScope) {
+  return await accountBoardReadsWith(privateServerRequest, getMyReadinessFromServer(), scope);
+}
+export type { MyReadinessRead };
 
 /**
  * 조합 건수는 못 읽어도 화면이 서야 한다. 조합은 탐색을 빠르게 하는 기둥이지 목록의 전제가 아니므로,

@@ -1,14 +1,14 @@
 /**
- * @module 책임: 내 계정 `사업장 추가` 판 — 사업자등록번호 칸과 `사업장 추가` 단추, 등록 실패 글과 방금 등록한 번호를 말하는 알림 줄을 그린다
- * (ADR 0023, #401·#868·#1065).
+ * @module 책임: 사업장 판 머리의 `사업장 추가` 칸 — 사업자등록번호 칸과 `사업장 추가` 단추를 한 줄에, 등록 실패 글과 방금 등록한 번호를 말하는
+ * 알림 줄을 그 아래에 그린다(ADR 0023, #401·#868·#1065, 와이어 내 계정 A안 #317).
  */
 'use client';
 
 import type { PrivateWorkspaceScope } from '@/api/account';
 import { businessNumberDisplay } from '@/shared/lib/business-number-display';
 
-import { useBusinessRegisterForm } from '../_hooks/use-business-register-form';
-import { businessNumberError, registerFailureText } from '../_utils/business-register';
+import { useBusinessRegisterForm } from '../hooks/use-business-register-form';
+import { businessNumberError, registerFailureText } from '../utils/business-register';
 
 interface BusinessRegisterFormProps {
   readonly scope: PrivateWorkspaceScope;
@@ -22,23 +22,14 @@ export function BusinessRegisterForm({ scope, canWrite, primary }: BusinessRegis
   const { form, register, registered } = useBusinessRegisterForm({ scope });
 
   return (
-    <section aria-labelledby='business-add-title' className='grid gap-3 rounded-panel bg-panel p-5'>
-      <h2 id='business-add-title' className='text-body font-bold'>
-        사업장 추가
-      </h2>
+    <div data-slot='business-add' className='grid gap-1'>
       {canWrite ? null : (
         <p className='text-label text-ink-3'>사업장 추가는 관리자만 할 수 있어요.</p>
       )}
       <form.AppForm>
-        <form.FormFrame blocked={register.isPending} className='grid gap-3'>
-          {/* 사업장 자리에 설 때(사업장 0곳)는 판이 넓어 칸과 단추를 한 줄에 둔다 — 세로로 쌓으면 판 오른쪽 절반이 빈다. 곁 열에서는 쌓는다. */}
-          <div
-            className={
-              primary
-                ? 'flex flex-wrap items-end gap-3 *:first:min-w-64 *:first:flex-1'
-                : 'grid gap-3'
-            }
-          >
+        <form.FormFrame blocked={register.isPending} className='grid gap-1'>
+          {/* 칸과 단추를 한 줄에 둔다. 칸 이름은 단추 말(`사업장 추가`)과 칸 안 예시가 보이는 말을 대신하므로 낭독기에만 남긴다. */}
+          <div className='flex flex-wrap items-start gap-2 *:first:min-w-56 *:first:flex-1'>
             <form.AppField
               name='businessNumber'
               validators={{ onSubmit: ({ value }) => businessNumberError(value) }}
@@ -46,9 +37,10 @@ export function BusinessRegisterForm({ scope, canWrite, primary }: BusinessRegis
               {(field) => (
                 <field.TextField
                   label='사업자등록번호'
+                  labelClassName='sr-only'
                   inputMode='numeric'
                   autoComplete='off'
-                  placeholder='123-45-67890'
+                  placeholder='사업자등록번호 123-45-67890'
                   className='font-mono'
                   disabled={!canWrite}
                 />
@@ -58,7 +50,7 @@ export function BusinessRegisterForm({ scope, canWrite, primary }: BusinessRegis
               {(filled) => (
                 <form.SubmitButton
                   variant={primary ? 'default' : 'neutral'}
-                  className={primary ? undefined : 'w-full'}
+                  size='default'
                   loading={register.isPending}
                   loadingLabel='추가하는 중…'
                   disabled={!canWrite || !filled}
@@ -83,6 +75,6 @@ export function BusinessRegisterForm({ scope, canWrite, primary }: BusinessRegis
           </p>
         </form.FormFrame>
       </form.AppForm>
-    </section>
+    </div>
   );
 }

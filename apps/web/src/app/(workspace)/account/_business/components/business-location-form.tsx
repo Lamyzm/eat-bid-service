@@ -8,7 +8,7 @@ import { useId } from 'react';
 import type { PrivateWorkspaceScope, RegisteredBusiness } from '@/api/account';
 import { Button } from '@/shared/ui/button';
 
-import { useBusinessLocationForm } from '../_hooks/use-business-location-form';
+import { useBusinessLocationForm } from '../hooks/use-business-location-form';
 
 interface BusinessLocationFormProps {
   readonly business: RegisteredBusiness;

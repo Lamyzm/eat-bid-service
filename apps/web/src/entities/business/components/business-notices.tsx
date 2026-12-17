@@ -11,7 +11,7 @@ import { EmptyState } from '@/shared/ui/empty-state';
 const linkClass = 'text-body font-bold text-brand-strong hover:underline';
 
 /** 사업장 등록은 처음 설정 화면이 소유한다. */
-const REGISTER_HREF = '/setup';
+const REGISTER_HREF = '/account';
 
 export function NoBusinessNotice() {
   return (

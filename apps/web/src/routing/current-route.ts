@@ -5,7 +5,7 @@
 import type { Route } from 'next';
 
 /** 내 계정 아래 탭이 가리키는 주소들이다. 탭 이름과 순서는 shell의 nav-config가 소유한다. */
-export const accountRoutes: readonly Route[] = ['/setup'];
+export const accountRoutes: readonly Route[] = ['/account'];
 
 /**
  * 지금 주소가 그 화면인지 판정한다. 같은 주소이거나 그 아래 주소(`/work/…`)이면 그 화면이다.

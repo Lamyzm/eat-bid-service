@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { accountQueries, registerMyBusiness, type PrivateWorkspaceScope } from '@/api/account';
 import { useAppForm } from '@/shared/ui/form';
 
-import { businessNumberFromHash, checkOptionalBusinessNumber } from '../_utils/business-register';
+import { businessNumberFromHash, checkOptionalBusinessNumber } from '../utils/business-register';
 
 export function useBusinessRegisterForm(input: { readonly scope: PrivateWorkspaceScope }) {
   const client = useQueryClient();

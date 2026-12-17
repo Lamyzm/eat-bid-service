@@ -21,7 +21,7 @@ const menus: HeadSearchMenuGroup[] = [
       { title: '심화 분석', url: '/analysis' }
     ]
   },
-  { label: '내 계정', items: [{ title: '사업장', url: '/setup' }] }
+  { label: '내 계정', items: [{ title: '사업장', url: '/account' }] }
 ];
 
 const response: HeadSearchV1Response = {

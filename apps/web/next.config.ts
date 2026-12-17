@@ -27,7 +27,10 @@ const baseConfig: NextConfig = {
     // 옛 결과(`/today`)는 걷고 새 결과(`/results`)로 옮겼다(#925). 옛 즐겨찾기와 메뉴(N1이 바꾸기 전)를 살린다.
     { source: '/today', destination: '/results', permanent: true },
     // 옛 하한선 자리는 심화 분석 내 지역 탭이 대체한다(#928, PDR-0032). 옛 주소의 query(region·month)는 새 화면이 읽지 않아 버린다.
-    { source: '/floor', destination: '/analysis', permanent: true }
+    { source: '/floor', destination: '/analysis', permanent: true },
+    // 옛 설정(`/setup`)은 내 계정 사업장 탭(`/account`)으로 옮겼다(#317). 확장 패널의 `사이트에서 사업장 등록`이 여는 `/setup#business-number=…`와
+    // 로그인 뒤 복귀 query(`?next=`)도 이 redirect가 그대로 넘긴다 — 조각(hash)은 브라우저가 redirect 뒤에도 남긴다.
+    { source: '/setup', destination: '/account', permanent: true }
   ],
   // ADR 0028: canonical route는 static shell + Suspense streaming이며 legacy dashboard와 /s/[token]만 instant=false로 제외한다.
   cacheComponents: true,

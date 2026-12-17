@@ -1,6 +1,7 @@
 /**
  * @module 책임: 로그인하지 않은 브라우저가 업무 화면에 닿지 못하고 보던 경로와 함께 로그인 화면으로
- * 가는지, 초기화가 끝나지 않은 계정이 설정 화면으로 가는지, 로그인 화면 자체는 그대로 열리는지 검사한다.
+ * 가는지, 초기화가 끝나지 않은 계정이 내 계정으로 가는지, 옛 설정 주소가 내 계정으로 옮겨 가는지, 로그인 화면 자체는 그대로 열리는지
+ * 검사한다.
  */
 import { expect, test } from '@playwright/test';
 
@@ -56,7 +57,7 @@ test('랜딩은 사이트 이름을 덧붙이지 않은 제목과 canonical, 루
   );
 });
 
-test('세션은 있지만 초기화가 끝나지 않은 계정은 설정 화면으로 가고 보던 공고를 잃지 않는다', async ({
+test('세션은 있지만 초기화가 끝나지 않은 계정은 내 계정 시작하기로 가고 보던 공고를 잃지 않는다', async ({
   page,
   context,
   baseURL
@@ -66,7 +67,28 @@ test('세션은 있지만 초기화가 끝나지 않은 계정은 설정 화면�
     { name: SESSION_COOKIE_NAME, value: UNINITIALIZED_SESSION_COOKIE_VALUE, url: baseURL! }
   ]);
   await page.goto(`/auctions/${AUCTION_ID}`);
-  await expect(page).toHaveURL(new RegExp(`/setup\\?next=%2Fauctions%2F${AUCTION_ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/account\\?next=%2Fauctions%2F${AUCTION_ID}$`));
+  // 내 계정 주소 자체는 게이트가 통과시킨다 — 막으면 자기 자신으로 돌려보내는 고리가 된다(#317).
+  await expect(page.getByRole('button', { name: '시작하기' })).toBeVisible();
+});
+
+test('옛 설정 주소는 복귀 query와 함께 내 계정으로 영구 이동한다', async ({
+  page,
+  context,
+  baseURL,
+  request
+}) => {
+  // 즐겨찾기와 확장 패널의 `사이트에서 사업장 등록`이 아직 옛 주소를 연다(#317).
+  const moved = await request.get(`/setup?next=%2Fwork`, { maxRedirects: 0 });
+  expect(moved.status()).toBe(308);
+  expect(moved.headers()['location']).toBe('/account?next=%2Fwork');
+
+  await context.addCookies([
+    { name: SESSION_COOKIE_NAME, value: UNINITIALIZED_SESSION_COOKIE_VALUE, url: baseURL! }
+  ]);
+  await page.goto('/setup');
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole('heading', { level: 1, name: '내 계정' })).toBeVisible();
 });
 
 test('화면 응답은 검색 색인을 거부한다', async ({ page }) => {

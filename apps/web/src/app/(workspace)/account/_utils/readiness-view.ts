@@ -14,7 +14,15 @@ export interface PassRow {
   readonly expiresOn: string | null;
   /** 이용권이 없을 때 그 줄이 말하는 사실이다. 연락 줄과 함께 사장님이 기다리는 동안 무엇이 열리는지 말한다. */
   readonly fact: string | null;
+  /**
+   * 기간이 있었던 이용권(이용 중·만료)의 연장 길이다. 요금 방식이 정해지기 전에는 사람이 입금을 확인하고 손으로 연장하므로 금액·계좌·청구서
+   * 없이 이 말만 둔다(PDR-0016 머리, 10-next-batch §10.5 1번). 처음 받는 이용권은 연장이 아니라 문의가 길이라 없다.
+   */
+  readonly renewal: string | null;
 }
+
+/** 연장 길 한 마디다. 화면 글의 정본은 ui-words 준비 순서 줄이다. */
+export const PASS_RENEWAL = '입금 확인 뒤 연장';
 
 export interface ExtensionRow {
   readonly status: string;
@@ -38,17 +46,25 @@ export function passRow(pass: MyReadinessPass): PassRow {
         status: '이용권 없음',
         done: false,
         expiresOn: null,
-        fact: '이용권이 생기면 eaT 화면에 값이 나와요'
+        fact: '이용권이 생기면 eaT 화면에 값이 나와요',
+        renewal: null
       };
     case 'active':
       return {
         status: pass.endingSoon ? '만료 7일 전' : '이용 중',
         done: true,
         expiresOn: pass.expiresOn,
-        fact: null
+        fact: null,
+        renewal: PASS_RENEWAL
       };
     case 'ended':
-      return { status: '이용권 만료', done: false, expiresOn: pass.expiresOn, fact: null };
+      return {
+        status: '이용권 만료',
+        done: false,
+        expiresOn: pass.expiresOn,
+        fact: null,
+        renewal: PASS_RENEWAL
+      };
   }
 }
 
