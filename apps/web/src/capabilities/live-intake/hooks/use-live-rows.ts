@@ -61,6 +61,11 @@ export function useLiveRows<Row, ArrivalKey extends QueryKey, RowsKey extends Qu
   const latest = useRef<string | null>(null);
   const busy = useRef(false);
   const source = useRef(initialRows);
+  // 받기는 비동기 끝에서 붙듦 여부를 읽는다. 받는 사이 사용자가 내려 읽기 시작했으면 그때의 값을 따라야 한다.
+  const holding = useRef(hold);
+  useEffect(() => {
+    holding.current = hold;
+  }, [hold]);
 
   if (state.source !== initialRows) {
     // 렌더 중 되돌리기: 화면이 새 목록을 주면 같은 렌더에서 옛 줄을 버린다(effect로 미루면 한 번 옛 줄이 그려진다).
@@ -97,6 +102,10 @@ export function useLiveRows<Row, ArrivalKey extends QueryKey, RowsKey extends Qu
           if (read.ids.length > 0) {
             const rows = await queryClient.fetchQuery(rowsByIds(read.ids));
             dispatch({ type: 'received', rows, asOf: read.asOf });
+            // 붙들지 않으면 같은 렌더에서 끼운다. 대기열을 거쳐 다음 렌더의 effect에서 끼우면, 느린 기기에서 그 사이 프레임에
+            // `새 공고 N건 · 맨 위로` 칩이 한 번 깜빡이고 머리 높이가 고정이 아닌 자리에서는 쪽이 흔들린다(#1086). 두 dispatch는
+            // 같은 작업 안이라 React가 한 렌더로 묶는다.
+            if (!holding.current) dispatch({ type: 'release', moveFocus: false });
           }
           since.current = read.throughBuildId;
         }
