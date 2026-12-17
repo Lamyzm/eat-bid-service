@@ -46,8 +46,8 @@ describe('로그인 게이트 proxy', () => {
     expect(redirectTarget('/setup?next=%2Ftoday')).toBeNull();
   });
 
-  it('개인정보처리방침과 이용약관은 세션 없이 열리고 검색에 나오도록 색인 거부를 붙이지 않는다', () => {
-    for (const path of ['/privacy', '/terms']) {
+  it('개인정보처리방침·이용약관·도움말은 세션 없이 열리고 검색에 나오도록 색인 거부를 붙이지 않는다', () => {
+    for (const path of ['/privacy', '/terms', '/help']) {
       expect([path, redirectTarget(path)]).toEqual([path, null]);
       expect([path, proxy(requestFor(path)).headers.get('x-robots-tag')]).toEqual([path, null]);
     }
