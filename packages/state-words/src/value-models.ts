@@ -45,7 +45,7 @@ export interface ValueModelSelectionReasonInput {
 }
 
 /**
- * 이번 달 선정 이유 한 줄이다. `kept`는 1등과 지난달 선정(= 이번 달 선정)의 재생 낙찰 차이(N)와 바꾸는 기준(M)을 업체마다 넣는다.
+ * 이번 달 선정 이유 한 줄이다. 유지 문장은 비교 대상(2등이 아니라 지난달 선정)을 앞에 둔다(소리 내 읽기 리뷰). `kept`는 1등과 지난달 선정(= 이번 달 선정)의 재생 낙찰 차이(N)와 바꾸는 기준(M)을 업체마다 넣는다.
  *
  * M은 "이만큼 차이가 나면 바꾼다"의 가장 작은 건수다: 규칙이 `차이 > 배수 × √1등`이고 차이는 정수라 `내림(배수 × √1등) + 1`이다. 소수
  * (6.0건)나 반올림(1등 18건이면 6.36 → 6)을 보이면 "6건 차이인데 왜 유지냐"처럼 문장과 규칙이 어긋나므로, 늘 N < M이 되는 이 정수를 쓴다.
@@ -57,11 +57,11 @@ export function valueModelSelectionReasonText(input: ValueModelSelectionReasonIn
   const wins = models.map((line) => line.windowWins);
   const selectedWins = models.find((line) => line.modelId === selection.modelId)?.windowWins ?? null;
   if (margin === undefined || selectedWins === null || wins.length === 0 || wins.some((value) => value === null)) {
-    return "1등과 차이가 바꾸는 기준에 못 미쳐 지난달 선정 유지";
+    return "1등과 지난달 선정의 차이가 변경 기준에 못 미쳐 유지";
   }
   const leaderWins = Math.max(...wins.map((value) => value ?? 0));
   const threshold = Math.floor(margin * Math.sqrt(leaderWins)) + 1;
-  return `1등과 ${leaderWins - selectedWins}건 차이라 바꾸는 기준(${threshold}건)에 못 미쳐 지난달 선정 유지`;
+  return `1등과 지난달 선정이 ${leaderWins - selectedWins}건 차이라 변경 기준(${threshold}건)에 못 미쳐 유지`;
 }
 
 export type ValueModelSelectionReasonCode = ValueModelSelectionReasonInput["selection"]["reason"];
