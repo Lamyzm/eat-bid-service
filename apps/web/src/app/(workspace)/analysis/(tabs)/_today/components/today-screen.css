@@ -1,7 +1,9 @@
 /*
- * 오늘 수집 판 꼴(05 §5.5, L3·core9): 머리 띠 아래 새 공고 | 개찰 결과 두 칸을 나란히, 그 아래(넓은 창은 옆) 시도 지도 판, 바닥에 회차 띠.
- * 지도 판은 내용(지도 + 9×2 시도 목록) 폭에서 멈춘다 — 판 폭 전체로 펴면 지도와 목록 사이가 빈다(#929 리뷰 다듬기). 휴대폰은 한 칸으로
- * 머리 → 새 공고 → 개찰 결과 → 지도 → 띠 차례다. 경계는 창 폭 720·1600·2560을 틀 안쪽 폭으로 옮긴 값이다.
+ * 오늘 수집 판 꼴(05 §5.5, L3·core9): 머리 띠 아래 새 공고 | 개찰 결과, 시도 지도 판, 바닥에 회차 띠.
+ * - 휴대폰(틀 640 아래): 한 칸으로 머리 → 새 공고 → 개찰 결과 → 지도 → 띠.
+ * - 두 칸(640~1559, PC 1366): 왼쪽은 새 공고가 끝까지, 오른쪽은 개찰 결과 위·지도 아래로 쌓는다. 결과는 줄이 적어 칸 아래가 비고, 지도
+ *   판을 아래 줄 한쪽에 두면 다른 쪽이 통째로 빈다(총괄 리뷰) — 두 빈 곳을 서로 메운다.
+ * - 세 칸(1560~): 새 공고 | 개찰 결과 | 지도. 네 칸(3300~): 지도 판이 두 칸을 차지하고 지도와 시도 목록이 나란히 선다.
  */
 .today-frame {
   container: today-board / inline-size;
@@ -44,6 +46,13 @@
   }
 }
 
+/* 칸이 창보다 길면(두 칸 배치의 새 공고) 쪽이 스크롤된다. 그때도 칸 머리의 `새 공고 N건 · 맨 위로`가 보이게 위 머리 아래에 붙인다. */
+.today-lane-head {
+  position: sticky;
+  top: var(--workspace-header-height);
+  z-index: 1;
+}
+
 /* 줄은 두 줄 52px다(학교·지역 / 금액·받은 시각). 회차 끝 `이 회차 N건` 줄도 같은 높이라 자리 계산이 줄 수 하나로 끝난다. */
 .today-list {
   --live-row-h: 3.25rem;
@@ -80,13 +89,8 @@
 @container today-board (width >= 640px) {
   .today-board {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: 'head head' 'notices results' 'map map' 'band band';
+    grid-template-areas: 'head head' 'notices results' 'notices map' 'band band';
     align-items: stretch;
-  }
-  .today-map {
-    justify-self: start;
-    width: fit-content;
-    max-width: 100%;
   }
   .today-map-inner {
     flex-direction: row;
@@ -98,15 +102,25 @@
   }
 }
 
+/*
+ * 두 칸에서 새 공고는 오른쪽 두 판(개찰 결과 + 지도) 높이를 따라 늘고 스스로는 줄 높이를 정하지 않는다(size containment) — 정하면 새 공고
+ * 줄 수가 오른쪽 판 사이를 벌린다. 개찰 결과는 짧은 고정 높이로 두어 줄이 들어와도 아래 지도가 밀리지 않는다.
+ */
+@container today-board (640px <= width < 1560px) {
+  .today-notices.today-lane {
+    height: auto;
+    contain: size;
+  }
+  .today-results.today-lane {
+    height: clamp(24rem, 45dvh, 36rem);
+  }
+}
+
 /* 넓은 창은 지도 판이 두 칸 옆 셋째 칸이다. 세 판이 같은 높이로 서고 지도 판은 셋째 칸 폭을 다 쓴다. */
 @container today-board (width >= 1560px) {
   .today-board {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr);
     grid-template-areas: 'head head head' 'notices results map' 'band band band';
-  }
-  .today-map {
-    justify-self: stretch;
-    width: auto;
   }
   .today-map-figure {
     width: min(26rem, 55%);

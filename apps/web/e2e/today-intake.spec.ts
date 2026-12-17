@@ -232,7 +232,7 @@ for (const [width, height] of [
     await page.screenshot({ path: `${SHOTS}/today-arrived-${width}.png` });
   });
 
-test('목록을 내려 읽는 중이면 새 줄은 `새 공고 N건 · 맨 위로` 뒤에서 기다리고, 누르면 끼우며 초점이 그 줄로 간다', async ({
+test('목록의 줄에 초점이 있어 읽는 중이면 새 줄은 `새 공고 N건 · 맨 위로` 뒤에서 기다리고, 누르면 끼우며 초점이 그 줄로 간다', async ({
   page
 }) => {
   await page.clock.install({ time: START });
@@ -240,12 +240,8 @@ test('목록을 내려 읽는 중이면 새 줄은 `새 공고 N건 · 맨 위�
   await serveStatus(page, () => status);
   await openToday(page, 1366, 768);
   await page.waitForLoadState('networkidle');
-  // 넓은 틀의 칸은 높이가 고정이고 목록은 칸 안에서 스크롤한다. 칸 안을 내려 읽는다.
-  const scroller = page.locator('.today-notices .today-lane-scroll');
-  await scroller.hover();
-  await page.mouse.wheel(0, 300);
-  await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
-
+  // 줄에 초점이 있으면 읽는 중이다(L3 결정). 두 칸 배치는 새 공고 칸이 길어 칸 안이 스크롤되지 않으므로 초점으로 읽는 중을 만든다.
+  await school(notices(page), '영광재활원').focus();
   await publishRun(page, (next) => {
     status = next;
   });

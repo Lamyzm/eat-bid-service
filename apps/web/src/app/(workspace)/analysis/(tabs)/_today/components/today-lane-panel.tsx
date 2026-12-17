@@ -87,7 +87,7 @@ export function TodayLanePanel<View extends { readonly key: string }>({
       data-live-region=''
       className={cn('today-lane flex flex-col rounded-panel bg-panel px-2 pt-4 pb-2 shadow-panel', className)}
     >
-      <div className='flex min-h-12 shrink-0 items-start justify-between gap-3 px-3 pb-2'>
+      <div className='today-lane-head flex min-h-12 shrink-0 items-start justify-between gap-3 bg-panel px-3 pb-2'>
         <div className='flex min-w-0 flex-col gap-0.5'>
           <h2 id={titleId} className='text-label font-bold text-ink-1'>
             {title}

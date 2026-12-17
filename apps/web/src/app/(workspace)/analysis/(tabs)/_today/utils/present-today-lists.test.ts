@@ -75,22 +75,22 @@ describe('오늘 수집 줄 묶음', () => {
       awarded: '90.074%',
       winner: '올담축산',
       participants: '참여 20곳',
-      times: '10:00 개찰 · 10:33 받음'
+      times: '10:00 개찰 · 10:22 받음'
     });
   });
 
-  test('낙찰 판정을 못 본 줄은 유찰로 단정하지 않고 낙찰 업체 모름과 –로 둔다', () => {
+  test('낙찰 판정을 못 본 줄은 유찰로 단정하지 않고 결과 모름과 –로 둔다', () => {
     const view = resultRowView(RESULT_ROWS[5]!, { latestRunId: null, asOf: TODAY_AS_OF });
-    expect(view).toMatchObject({ awarded: '–', winner: '낙찰 업체 모름', participants: null });
+    expect(view).toMatchObject({ awarded: '–', winner: '결과 모름', participants: null });
   });
 
   test('마지막 회차 줄만 받은 뒤 10분 동안 새 줄로 표시한다', () => {
     const latest = latestRunIdOf(RESULT_RUNS);
     expect(latest).toBe(RESULT_RUNS[3]!.runId);
     const latestOfRows = RESULT_ROWS[0]!.runId;
-    expect(resultRowView(RESULT_ROWS[0]!, { latestRunId: latestOfRows, asOf: '2026-12-11T01:42:00Z' }).fresh).toBe(true);
-    expect(resultRowView(RESULT_ROWS[0]!, { latestRunId: latestOfRows, asOf: '2026-12-11T01:43:00Z' }).fresh).toBe(false);
-    expect(resultRowView(RESULT_ROWS[3]!, { latestRunId: latestOfRows, asOf: '2026-12-11T01:35:00Z' }).fresh).toBe(false);
+    expect(resultRowView(RESULT_ROWS[0]!, { latestRunId: latestOfRows, asOf: '2026-12-11T01:31:00Z' }).fresh).toBe(true);
+    expect(resultRowView(RESULT_ROWS[0]!, { latestRunId: latestOfRows, asOf: '2026-12-11T01:32:00Z' }).fresh).toBe(false);
+    expect(resultRowView(RESULT_ROWS[3]!, { latestRunId: latestOfRows, asOf: '2026-12-11T01:15:00Z' }).fresh).toBe(false);
   });
 
   test('회차 기록이 없는 줄은 받은 시각과 무관하게 맨 아래 한 묶음이다', () => {

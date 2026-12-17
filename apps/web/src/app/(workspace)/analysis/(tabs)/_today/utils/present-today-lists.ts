@@ -65,7 +65,7 @@ export interface ResultRowView extends RowViewBase {
   readonly lane: 'results';
   /** 낙찰 값(기초금액 대비 %, 소수 셋). 판정을 못 봤으면 `–`다. */
   readonly awarded: string;
-  /** 낙찰 업체 실명. 낙찰 판정을 못 봤으면 `낙찰 업체 모름`이다 — 유찰이라고 단정하지 않는다. */
+  /** 낙찰 업체 실명. 낙찰 판정을 못 봤으면 `결과 모름`이다 — 유찰이라고 단정하지 않는다. */
   readonly winner: string;
   readonly participants: string | null;
   /** `10:00 개찰 · 10:05 받음`. 개찰 시각을 모르면 받은 시각만이다. */
@@ -154,8 +154,8 @@ export function resultRowView(
     ...base,
     lane: 'results',
     awarded: row.awardedBidRate === null ? '–' : formatValuePercent(row.awardedBidRate.value),
-    // 낙찰 판정이 없으면 `낙찰 업체 모름`, 판정은 있는데 이름 관측만 없으면 `업체 이름 없음`이다.
-    winner: row.winner === null ? '낙찰 업체 모름' : (row.winner.label ?? '업체 이름 없음'),
+    // 낙찰 판정을 못 봤으면 결과 상태 정본 낱말 `결과 모름`(ui-words), 판정은 있는데 이름 관측만 없으면 `업체 이름 없음`이다.
+    winner: row.winner === null ? '결과 모름' : (row.winner.label ?? '업체 이름 없음'),
     participants: row.listCount === null ? null : `참여 ${formatCount(row.listCount, '곳')}`,
     times: row.openedAt === null ? base.arrived : `${kstClock(row.openedAt)} 개찰 · ${base.arrived}`
   };

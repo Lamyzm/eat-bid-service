@@ -2,6 +2,7 @@
  * 오늘 수집 시험 표본이다. 2026-12-11(목) 10:40 KST에 연 화면을 본뜬다 — 07:00 정리 회차 하나, 07:10부터 10분마다 새 공고 회차, 30분마다
  * 개찰 결과 회차. 단위 시험과 e2e fixture 서버가 함께 쓴다.
  */
+import { Temporal } from '@eatbid/domain';
 import {
   intakeTodayV1ResponseSchema,
   type IntakeTodayNoticeRow,
@@ -107,7 +108,8 @@ export function resultRow(
   return {
     ...base(seed, run, runRowCount, arrivedAt),
     baseAmount: { amount: '12000000.00', currency: 'KRW' },
-    openedAt: kst('10:00'),
+    // 명단은 개찰 뒤 21~24분에 공개된다. 받음(build 활성화)이 그보다 앞설 수 없으므로 개찰을 받음 22분 전으로 둔다.
+    openedAt: Temporal.Instant.from(arrivedAt).subtract({ minutes: 22 }).toString(),
     winner: winner === null ? null : { supplierPartyId: winner.id, label: winner.name },
     awardedBidRate: rate === null ? null : { value: rate, unit: 'percentage-points' },
     listCount
@@ -247,9 +249,9 @@ export const RECONCILE_MORE_ROWS: readonly IntakeTodayNoticeRow[] = Array.from(
 );
 
 export const RESULT_RUNS: readonly IntakeTodayRun[] = [
-  { runId: runId(2, 1), kind: 'poll', startedAt: kst('09:05'), endedAt: kst('09:09'), count: 4 },
-  { runId: runId(2, 2), kind: 'poll', startedAt: kst('09:35'), endedAt: kst('09:38'), count: 0 },
-  { runId: runId(2, 3), kind: 'poll', startedAt: kst('10:05'), endedAt: kst('10:09'), count: 3 },
+  { runId: runId(2, 1), kind: 'poll', startedAt: kst('09:08'), endedAt: kst('09:11').replace(':00Z', ':50Z'), count: 4 },
+  { runId: runId(2, 2), kind: 'poll', startedAt: kst('09:48'), endedAt: kst('09:51'), count: 0 },
+  { runId: runId(2, 3), kind: 'poll', startedAt: kst('10:18'), endedAt: kst('10:21').replace(':00Z', ':50Z'), count: 3 },
   { runId: runId(2, 4), kind: 'poll', startedAt: kst('10:35'), endedAt: kst('10:39'), count: 0 }
 ];
 
@@ -258,7 +260,7 @@ export const RESULT_ROWS: readonly IntakeTodayResultRow[] = [
     { id: '8001', school: '김해대곡초등학교', sido: '48', sigungu: '김해시', title: '축산물' },
     runId(2, 3),
     3,
-    kst('10:33'),
+    kst('10:22'),
     { id: '501', name: '올담축산' },
     '90.0740',
     20
@@ -267,7 +269,7 @@ export const RESULT_ROWS: readonly IntakeTodayResultRow[] = [
     { id: '8002', school: '김해대곡초등학교', sido: '48', sigungu: '김해시', title: '수산물' },
     runId(2, 3),
     3,
-    kst('10:33'),
+    kst('10:22'),
     { id: '502', name: '거제수산업협동조합' },
     '90.2840',
     14
@@ -276,7 +278,7 @@ export const RESULT_ROWS: readonly IntakeTodayResultRow[] = [
     { id: '8003', school: '김해대곡초등학교', sido: '48', sigungu: '김해시', title: '농공산품' },
     runId(2, 3),
     3,
-    kst('10:33'),
+    kst('10:22'),
     { id: '503', name: '용인푸드' },
     '90.0520',
     39
