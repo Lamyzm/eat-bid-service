@@ -18,7 +18,7 @@ function Item({ label, children }: { readonly label: string; readonly children: 
   return (
     <div className='grid grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-x-2.5'>
       <dt className='text-label text-ink-3'>{label}</dt>
-      <dd className='text-body'>{children}</dd>
+      <dd className='text-label'>{children}</dd>
     </div>
   );
 }
@@ -32,7 +32,7 @@ export function PassPanel({ scope }: { readonly scope: PrivateWorkspaceScope }) 
         이용권
       </h2>
       {readiness.isError ? (
-        <p className='text-body'>
+        <p className='text-label'>
           {customerStateCopy('cell.read-failed', { subject: '이용권' }).title}
         </p>
       ) : (
@@ -51,9 +51,10 @@ export function PassPanel({ scope }: { readonly scope: PrivateWorkspaceScope }) 
           ) : null}
         </dl>
       )}
-      {pass?.fact ? <p className='text-body text-ink-2'>{pass.fact}</p> : null}
-      {pass?.renewal ? <p className='text-body text-ink-2'>{pass.renewal}</p> : null}
-      <OperatorContactLine scope={scope} className='text-body' />
+      {/* 준비 순서 줄과 같은 글 크기다 — 같은 사실이 판마다 다른 크기로 보이지 않게 한다. */}
+      {pass?.fact ? <p className='text-label text-ink-2'>{pass.fact}</p> : null}
+      {pass?.renewal ? <p className='text-label text-ink-2'>{pass.renewal}</p> : null}
+      <OperatorContactLine scope={scope} className='text-label' />
     </section>
   );
 }

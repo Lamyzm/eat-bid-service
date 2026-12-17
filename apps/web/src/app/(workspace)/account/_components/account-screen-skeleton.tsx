@@ -4,7 +4,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 export function AccountScreenSkeleton() {
   return (
     <div className='account-board'>
-      <Skeleton className='account-ready h-72 w-full rounded-panel' />
+      <Skeleton className='account-ready h-96 w-full rounded-panel' />
       <Skeleton className='account-add h-48 w-full rounded-panel' />
       <Skeleton className='account-main h-160 w-full rounded-panel' />
       <Skeleton className='account-pass h-56 w-full rounded-panel' />
