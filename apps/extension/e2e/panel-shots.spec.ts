@@ -73,6 +73,18 @@ test('1 값: 업체 이름 → eatbid 값 → 금액 칸에 넣기', async () =>
   await close(panel, eat);
 });
 
+test('1f 값: 이번 달 선정과 펼친 모델 목록(ADR 0124)', async () => {
+  const eat = await openEat(CHEONGSOL);
+  const panel = await openPanelFor(browser, eat);
+  await expect(panel.getByTestId('panel-selection')).toBeVisible();
+  await panel.getByTestId('panel-models-summary').click();
+  await expect(panel.getByTestId('panel-model-line')).toHaveCount(3);
+  // 펼친 목록은 360px 창 아래로 길다. 나란히 찍기 전에 패널 전체 길이를 먼저 남긴다.
+  await panel.screenshot({ path: path.join(SHOTS_DIRECTORY ?? '', '01f-models-open-full-360.png'), fullPage: true });
+  await shoot('01f-models-open', eat, panel);
+  await close(panel, eat);
+});
+
 test('1b 값: 금액 칸이 없는 화면은 복사만, 긴 상호는 단추를 세로로', async () => {
   const viewOnly = await openEat({ ...CHEONGSOL, screen: 'view' });
   const viewOnlyPanel = await openPanelFor(browser, viewOnly);

@@ -9,10 +9,10 @@ const position = {
 };
 
 describe('값 칸 표시 모델(present-bid-value)', () => {
-  test('값은 기초금액 대비 % 소수 셋으로 맞추고 단위를 따로 둔다', () => {
+  test('값은 기초금액 대비 %를 eaT 칸 옆 표시처럼 소수 셋째 자리에서 버리고 단위를 따로 둔다', () => {
     expect(
       presentBidValue({ state: 'value', method: 'learned', position, nationalReason: null })
-    ).toEqual({ kind: 'value', number: '90.113', unit: '%', national: null });
+    ).toEqual({ kind: 'value', number: '90.112', unit: '%', national: null });
   });
 
   test('전국 규칙 값만 `전국 값` 표지를 받고 까닭은 넣은 기록 건수나 첫 품목이다', () => {

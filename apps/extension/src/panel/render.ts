@@ -1,5 +1,5 @@
 /**
- * @module 책임: 사이드 패널 한 장을 B안(#967) 순서로 조립한다 — 맨 위 판(eatbid 값과 넣기, 또는 상태 표지) → 공고 확인표 → 사이트로 옮겨 가는
+ * @module 책임: 사이드 패널 한 장을 B안(#967) 순서로 조립한다 — 맨 위 판(eatbid 값과 넣기, 또는 상태 표지) → 공고 확인표 → 접힌 모델 목록 → 사이트로 옮겨 가는
  * 글 단추 → 바닥(로그인 계정·사이트에서 로그아웃). 무엇을 보일지는 judge의 `PanelView`가, 상태의 글은 상태 사전(`@eatbid/state-words`)이
  * 정하고, 여기서는 상태마다 맨 위 판을 고르고 자리를 잇기만 한다.
  */
@@ -7,6 +7,7 @@ import { CUSTOMER_STATES, customerStateCopy, type HelpAnchor } from '@eatbid/sta
 
 import type { FillOrder, PanelBody, PanelView, UpdateProgress } from '../judge/panel-view';
 import { button, element, outIcon, type Children } from './dom';
+import { modelsCard } from './models-card';
 import { goLink, noticeCard } from './notice-card';
 import { toParticle } from './particle';
 import { actionLabel, noValueCopy, stateCard } from './state-card';
@@ -156,12 +157,27 @@ function foot(document: Document, view: PanelView, act: PanelActions): HTMLEleme
 
 export function renderPanel(root: Element, view: PanelView, act: PanelActions): void {
   const document = root.ownerDocument;
+  // 사실이 바뀔 때마다 통째로 다시 그린다. 사장님이 펼쳐 둔 모델 목록은 펼친 채로 남긴다 — 사업장이 바뀌는 사이 목록 없는 상태(불러오는
+  // 중)를 지나도 잃지 않게 판이 아니라 뿌리에 적어 둔다.
+  const rootElement = root as HTMLElement;
+  // 통째로 다시 그리면 초점이 사라진다. 여는 줄에 초점이 있었으면 새 여는 줄로 돌려준다. 기억은 여는 줄의 focus·blur가 적고, 다시
+  // 그리는 동안 떼어 내며 생긴 blur는 무시한다 — 사장님이 다른 곳을 눌러 생긴 blur만 기억을 지운다.
+  const remember = (open: boolean) => { rootElement.dataset.modelsOpen = String(open); };
+  const focusMemory = (focused: boolean) => {
+    if (rootElement.dataset.rendering !== 'true') rootElement.dataset.modelsFocus = String(focused);
+  };
   const parts: Children = [
     topCard(document, view, view.body, act),
     view.notice === null ? null : noticeCard(document, view.notice),
+    view.body.kind === 'value' && view.body.models !== null
+      ? modelsCard(document, view.body.models, rootElement.dataset.modelsOpen === 'true', remember, focusMemory)
+      : null,
     siteLink(document, view, act),
   ];
   const main = element(document, 'main', { testId: 'panel-body' }, parts);
   main.dataset.state = view.body.kind;
+  rootElement.dataset.rendering = 'true';
   root.replaceChildren(...[main, foot(document, view, act)].filter((node): node is HTMLElement => node !== null));
+  delete rootElement.dataset.rendering;
+  if (rootElement.dataset.modelsFocus === 'true') root.querySelector<HTMLElement>('[data-testid="panel-models-summary"]')?.focus();
 }
