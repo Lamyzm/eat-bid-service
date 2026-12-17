@@ -31,7 +31,7 @@ const DISTRIBUTION = areaPath(areaMarketV1Operations.getAreaDistribution.openApi
 const RECORD = areaPath(myAreasV1Operations.getMyAreaRecord.openApiPath);
 
 /** 등록 사업장 fixture와 같은 id다: 사업장 10곳은 101~110, 그 밖의 N곳은 20부터, 쿠키가 없으면 7·8. */
-function businessIdsOf(request: Request): string[] {
+export function businessIdsOf(request: Request): string[] {
   const owner = new RegExp(`${SESSION_COOKIE_NAME}=${OWNER_SESSION_COOKIE_PREFIX}(\\d+)`).exec(
     request.headers.get('cookie') ?? ''
   );

@@ -13,13 +13,19 @@ import {
   awardPointsV1ResponseSchema
 } from '@eatbid/contracts/api/v1/analysis';
 
+import { myAreaRecordV1ResponseSchema, myAreasV1Operations } from '@eatbid/contracts/api/v1/me';
+import { Temporal } from '@eatbid/domain';
+
+import { myAreaRecordFixture } from '../../src/app/(workspace)/analysis/(tabs)/__fixtures__/areas';
 import {
   areaAwardPointsFixture,
   areaDistributionWithMonths,
   areaOrganizationsFixture,
   areaSummaryWithConditions,
-  areaWinnersFixture
+  areaWinnersFixture,
+  seeded
 } from '../../src/app/(workspace)/analysis/areas/[eligibilityAreaId]/__fixtures__/area-detail';
+import { businessIdsOf } from './analysis-areas-fixture';
 
 const areaPath = (path: string) =>
   new RegExp(`^${path.replace('{eligibilityAreaId}', '([^/]+)')}$`);
@@ -28,6 +34,7 @@ const DISTRIBUTION = areaPath(areaMarketV1Operations.getAreaDistribution.openApi
 const ORGANIZATIONS = areaPath(areaMarketV1Operations.listAreaOrganizations.openApiPath);
 const WINNERS = areaPath(areaMarketV1Operations.listAreaWinners.openApiPath);
 const POINTS = areaPath(areaAwardPointsV1Operations.listAreaAwardPoints.openApiPath);
+const RECORD = areaPath(myAreasV1Operations.getMyAreaRecord.openApiPath);
 
 const notFound = () =>
   Response.json(
@@ -43,6 +50,38 @@ const notFound = () =>
 
 function reply<T>(body: T | null, schema: { parse: (value: unknown) => unknown }): Response {
   return body === null ? notFound() : Response.json(schema.parse(body));
+}
+
+/**
+ * 세 탭의 내 성적 표본은 넣은 날이 11월에 몰려 있어 지역 상세 점 그림에서 내 점이 한 달에 뭉친다. 같은 줄 수·낙찰 표지를 두고 넣은 날을
+ * 기간 안 여러 달로 흩고, 값은 하한선 바로 위에 몰리되 몇은 하한미달인 꼴로 바꾼다.
+ */
+function spreadRecord(id: string, businessIds: readonly string[], period: '12m' | '6m') {
+  const base = myAreaRecordFixture(id, businessIds, period);
+  if (base === null) return null;
+  const start = Temporal.Instant.from(
+    period === '12m' ? '2025-11-25T01:00:00Z' : '2026-05-25T01:00:00Z'
+  );
+  const days = period === '12m' ? 364 : 182;
+  return {
+    ...base,
+    rows: base.rows.map((row, rowIndex) => ({
+      ...row,
+      bids: row.bids.map((bid, index) => {
+        const seed = rowIndex * 1000 + index;
+        const gap =
+          seeded(seed * 5 + 3) < 0.2 ? -0.01 - seeded(seed) * 0.05 : seeded(seed * 5 + 4) * 0.12;
+        return {
+          ...bid,
+          openedAt: start.add({ hours: Math.floor(seeded(seed * 5 + 1) * days) * 24 }).toString(),
+          aboveFloorPp:
+            bid.aboveFloorPp === null
+              ? null
+              : { value: gap.toFixed(4), unit: 'percentage-points' as const }
+        };
+      })
+    }))
+  };
 }
 
 const idOf = (match: RegExpExecArray) => decodeURIComponent(match[1] ?? '');
@@ -72,6 +111,12 @@ export function areaDetailFixtureResponse(request: Request): Response | undefine
     return reply(
       areaOrganizationsFixture(idOf(organizations), period),
       areaOrganizationsV1ResponseSchema
+    );
+  const record = RECORD.exec(pathname);
+  if (record !== null)
+    return reply(
+      spreadRecord(idOf(record), businessIdsOf(request), period),
+      myAreaRecordV1ResponseSchema
     );
   const winners = WINNERS.exec(pathname);
   if (winners !== null)

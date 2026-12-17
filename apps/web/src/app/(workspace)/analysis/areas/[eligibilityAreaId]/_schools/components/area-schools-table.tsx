@@ -1,6 +1,7 @@
 /**
  * @module 책임: 이 지역 학교 표 — 학교(학교 상세 링크)·공고·낙찰·최근 개찰·지금 열린 공고 — 를 공고 많은 순으로 그리고 처음 열다섯 줄 뒤를
- * 펼친다. 표는 내용 폭만큼만 선다(학교 이름과 숫자 사이가 판 폭으로 벌어지지 않게).
+ * 펼친다. 표는 판 폭을 다 쓰고, 학교 칸 폭을 정해 두고 숫자는 칸 앞에 붙인다 — 숫자를 칸 끝에 붙이면 학교 이름과 숫자 사이가 판 폭만큼 빈다
+ * (layout-grammar 줄 안 빈칸).
  */
 import Link from 'next/link';
 
@@ -36,23 +37,21 @@ export function AreaSchoolsTable({
         <p className='px-3 py-2 text-table text-ink-3'>조건에 맞는 공고를 낸 학교가 없어요</p>
       ) : (
         <MoreRows rest={Math.max(0, schools.rows.length - FIRST_ROWS)} unit='곳' noun='학교'>
-          <Table density='kit' className='w-auto min-w-1/2'>
+          <Table density='kit' className='table-fixed'>
             <caption className='sr-only'>이 지역 학교별 공고 수. 공고 많은 순이에요.</caption>
             <TableHeader>
               <TableRow>
-                <TableHead scope='col'>학교</TableHead>
-                <TableHead scope='col' className='text-end'>
-                  공고
+                <TableHead scope='col' className='w-40 sm:w-52'>
+                  학교
                 </TableHead>
-                <TableHead scope='col' className='hidden text-end sm:table-cell'>
+                <TableHead scope='col'>공고</TableHead>
+                <TableHead scope='col' className='hidden sm:table-cell'>
                   낙찰
                 </TableHead>
-                <TableHead scope='col' className='hidden text-end sm:table-cell'>
+                <TableHead scope='col' className='hidden sm:table-cell'>
                   최근 개찰
                 </TableHead>
-                <TableHead scope='col' className='text-end'>
-                  열린 공고
-                </TableHead>
+                <TableHead scope='col'>열린 공고</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -61,7 +60,7 @@ export function AreaSchoolsTable({
                   key={row.organizationId}
                   className={index < FIRST_ROWS ? undefined : FOLDED_ROW}
                 >
-                  <TableHead scope='row' className='font-semibold'>
+                  <TableHead scope='row' className='truncate font-semibold'>
                     <Link
                       href={buildSchoolRoute({ organizationId: row.organizationId })}
                       className='text-ink-1 hover:text-brand-strong hover:underline'
@@ -69,16 +68,14 @@ export function AreaSchoolsTable({
                       {row.name}
                     </Link>
                   </TableHead>
-                  <TableCell className='text-end tabular-nums'>
-                    {formatCount(row.auctionCount)}
-                  </TableCell>
-                  <TableCell className='hidden text-end tabular-nums sm:table-cell'>
+                  <TableCell className='tabular-nums'>{formatCount(row.auctionCount)}</TableCell>
+                  <TableCell className='hidden tabular-nums sm:table-cell'>
                     {formatCount(row.awardedCount)}
                   </TableCell>
-                  <TableCell className='hidden text-end tabular-nums sm:table-cell'>
+                  <TableCell className='hidden tabular-nums sm:table-cell'>
                     {row.lastText}
                   </TableCell>
-                  <TableCell className='text-end tabular-nums'>
+                  <TableCell className='tabular-nums'>
                     {row.openCount === 0 ? '–' : formatCount(row.openCount)}
                   </TableCell>
                 </TableRow>

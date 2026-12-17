@@ -5,3 +5,6 @@
 
 /** 닫혀 있으면 숨고 열리면 표 줄로 선다. */
 export const FOLDED_ROW = 'hidden group-data-[open=true]/more:table-row';
+
+/** 목록 꼴(li)의 접힘이다. 열리면 flex로 선다. */
+export const FOLDED_ITEM = 'hidden group-data-[open=true]/more:flex';

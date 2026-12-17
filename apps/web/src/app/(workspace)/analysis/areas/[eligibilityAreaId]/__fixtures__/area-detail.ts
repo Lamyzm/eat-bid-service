@@ -22,53 +22,27 @@ import {
 
 type Period = '12m' | '6m';
 
-const SCHOOLS = [
-  '어방초등학교',
-  '김해신명초등학교',
-  '김해율하유치원',
-  '월산중학교',
-  '김해한일여자고등학교',
-  '장유유치원',
-  '가야중학교',
-  '관동초등학교',
-  '김해모산초등학교',
-  '김해생명과학고등학교',
-  '김해율산초등학교',
-  '분성초등학교',
-  '신문초등학교',
-  '주동유치원',
-  '경운초등학교',
-  '김해여자중학교',
-  '동해중학교',
-  '진영제일고등학교',
-  '삼계초등학교',
-  '내동중학교'
-] as const;
+const SCHOOLS =
+  '어방초등학교|김해신명초등학교|김해율하유치원|월산중학교|김해한일여자고등학교|장유유치원|가야중학교|관동초등학교|김해모산초등학교|김해생명과학고등학교|김해율산초등학교|분성초등학교|신문초등학교|주동유치원|경운초등학교|김해여자중학교|동해중학교|진영제일고등학교|삼계초등학교|내동중학교'.split(
+    '|'
+  );
 
-const WINNERS = [
-  '푸드메이트',
-  '한수유통',
-  '가나푸드',
-  '해솔푸드',
-  '엘림',
-  '아주푸드',
-  '기록푸드',
-  '온누리',
-  '용푸드',
-  '호야축산',
-  '농업회사법인 (주)태백축산',
-  '더클래식',
-  '다온식품',
-  '새벽농산',
-  '청솔푸드',
-  '바른유통'
-] as const;
+const WINNERS =
+  '푸드메이트|한수유통|가나푸드|해솔푸드|엘림|아주푸드|기록푸드|온누리|용푸드|호야축산|농업회사법인 (주)태백축산|더클래식|다온식품|새벽농산|청솔푸드|바른유통'.split(
+    '|'
+  );
 
-/** 하한선 위 %p 꼴: 대부분 0~0.1%p, 몇은 멀리. 규칙적인 의사 난수라 같은 표본이 늘 같다. */
+/** 같은 표본이 늘 같도록 씨앗을 받는 의사 난수(0~1)다. 줄 번호를 그대로 쓰면 날짜와 값이 함께 움직여 점이 비스듬한 격자로 찍힌다. */
+export function seeded(seed: number): number {
+  const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/** 하한선 위 %p다. 대부분 하한선 바로 위(지수 꼴, 가운데 약 +0.04%p)에 몰리고 3%만 +0.3~1.5%p로 멀리 떨어진다. */
 function gapOf(index: number): string {
-  const r = ((index * 7919) % 1000) / 1000;
-  const gap = r < 0.82 ? r * 0.12 : r < 0.96 ? 0.1 + (r - 0.82) * 1.5 : 0.4 + (r - 0.96) * 20;
-  return gap.toFixed(4);
+  const r = seeded(index * 3 + 1);
+  if (r < 0.03) return (0.3 + (r / 0.03) * 1.2).toFixed(4);
+  return Math.min(0.29, -Math.log(1 - seeded(index * 3 + 2)) * 0.055).toFixed(4);
 }
 
 /** 남해군 제한은 12달 공고가 35건이라 숫자를 내지 않는 지역이다(세 탭 표본과 같은 id). */
@@ -94,7 +68,7 @@ export function areaAwardPointsFixture(
   });
   const spanDays = period === '12m' ? 364 : 182;
   const points = Array.from({ length: total }, (_unused, index) => {
-    const day = Math.floor((index / total) * spanDays);
+    const day = Math.floor(seeded(index * 7 + 5) * spanDays);
     const at = start.add({ hours: day * 24 });
     return {
       auctionId: String(70_000 + index),

@@ -80,7 +80,10 @@ test.describe('조건·이동·상태', () => {
   test('낙찰 업체 표는 내 사업장 줄을 빼지 않고 `내 사업장` 표지를 단다', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto(GIMHAE);
-    const row = page.getByRole('row', { name: /오뚜기축산 내 사업장/ });
+    const row = page
+      .getByRole('list', { name: '낙찰 업체' })
+      .getByRole('listitem')
+      .filter({ hasText: '오뚜기축산' });
     await expect(row).toBeVisible();
     await expect(row.getByText('내 사업장')).toBeVisible();
   });
