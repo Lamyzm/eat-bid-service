@@ -23,6 +23,8 @@ export async function getMyAuctionBidValuesWith(
   return await request({
     operation: myAuctionV1Operations.getMyAuctionBidValues,
     path: { auctionId: input.auctionId },
+    // 사업장마다 이번 달 선정과 모델별 값·성적도 받는다(ADR 0124).
+    query: { include: ['value-models'] },
     signal: input.signal
   });
 }

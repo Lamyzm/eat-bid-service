@@ -15,6 +15,11 @@ import { displayRate, fillReady, fillResult, serverWonDigits, type FillResult, t
 import type { EatBidAbility, EatPageReading, EatScreen } from './eat-page';
 import { noticeFacts, type NoticeFacts } from './notice-facts';
 import type { BidValueFact, BusinessMatch, CompatibilityFact, PassFact, SessionFact } from './server-facts';
+import { formatPercent, formatWon } from './value-format';
+import { panelModels, type PanelModels } from './value-models-view';
+
+export { formatPercent, formatWon } from './value-format';
+export type { PanelModelLine, PanelModels } from './value-models-view';
 
 /**
  * 값이 안 뜨는 까닭이다. 어느 값을 낼지는 넣을 공고 화면과 같은 서버 판정이 정하고(#533), 패널은 그 칸의 까닭을 사전 표지 넷으로 옮긴다.
@@ -81,6 +86,11 @@ export type PanelBody =
     readonly result: FillResult | null;
     /** 이용권 만료일이 7일 안이면 그 날이다(`value.pass-ending` 칩). 값과 넣기 단추 아래에 붙는다. */
     readonly passEnding: Temporal.PlainDate | null;
+    /**
+     * 이 사업장의 이번 달 선정과 모델 목록이다(ADR 0124). 서버가 `include=value-models`를 모르거나(배포 사이) 재료를 읽지 못했으면 null이고,
+     * 그때 패널은 값 판만 그린다 — 모르는 선정을 지어내지 않는다(AGENTS 3).
+     */
+    readonly models: PanelModels | null;
   }
   /** `eatbid.forbidden`. 이용권 상태와 합치지 않는다 — 합치면 이용권 있는 고객에게 이용권 글이 뜬다. */
   | { readonly kind: 'forbidden' }
@@ -251,6 +261,7 @@ function answeredBody(response: BusinessBidValueV1Response, bidNo: string, facts
     passEnding: facts.pass?.state === 'active' && facts.pass.endingSoon
       ? Temporal.PlainDate.from(facts.pass.expiresOn)
       : null,
+    models: response.state === 'valued' && response.valueModels != null ? panelModels(response.valueModels) : null,
   };
 }
 
@@ -262,22 +273,4 @@ function passState(pass: PassFact | undefined): NoValueState {
 function floorRateOf(wire: { readonly value: string } | null): FloorRate | null {
   if (wire === null) return null;
   return floorRate(canonicalDecimal(wire.value, wire.value.split('.')[1]?.length ?? 0));
-}
-
-/**
- * 소수 끝의 0을 걷되 `minimumFraction` 자리까지는 남긴다. 기초금액 대비 %는 하한 90 공고에서 소수 셋째 자리로 떨어지므로(배수
- * 0.0001 × 90) 시안처럼 89.217로 보이고, 넷째 자리가 0이 아니면 자르지 않는다 — 반올림한 %로 금액을 다시 셈하면 원 단위가 어긋난다.
- */
-export function formatPercent(decimalText: string, minimumFraction = 3): string {
-  const [whole, fraction = ''] = decimalText.split('.');
-  let kept = fraction;
-  while (kept.length > minimumFraction && kept.endsWith('0')) kept = kept.slice(0, -1);
-  return kept.length === 0 ? `${whole}` : `${whole}.${kept}`;
-}
-
-/** 금액은 원 단위 올림이라 소수가 늘 .00이다. 혹시 남으면 자르지 않고 보인다. */
-export function formatWon(amountText: string): string {
-  const [whole = '', fraction = ''] = amountText.split('.');
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/gu, ',');
-  return /^0*$/u.test(fraction) ? grouped : `${grouped}.${fraction}`;
 }

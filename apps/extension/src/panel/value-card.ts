@@ -1,10 +1,12 @@
 /**
- * @module 책임: 맨 위 eatbid 값 판(사업장 제목·파랑 32 %·원 보조 줄·넣은 뒤 대조 한 줄·넣기와 복사 단추·만료 표지)의 DOM을 그린다.
+ * @module 책임: 맨 위 eatbid 값 판(사업장 제목·파랑 32 %·원 보조 줄·이번 달 선정 상자·넣은 뒤 대조 한 줄·넣기와 복사 단추·만료 표지)의 DOM을
+ * 그린다.
  * 넣기를 켤지와 넣은 뒤 판정은 judge(`amount-fill`·`panel-view`)가 정하고, 여기서는 그 결과를 부품판 꼴로 옮긴다(#967 B안).
  */
 import type { FillResult } from '../judge/amount-fill';
 import { formatWon, type FillOrder, type PanelBody, type PanelView } from '../judge/panel-view';
 import { button, element, type Children } from './dom';
+import { selectionBox } from './models-card';
 import { firmTitle, passEnding, type OpenHelp } from './state-card';
 
 type ValueBody = Extract<PanelBody, { kind: 'value' }>;
@@ -114,6 +116,7 @@ export function valueCard(document: Document, view: PanelView, state: ValueBody,
       '기초금액 대비 · ',
       element(document, 'span', { testId: 'panel-won' }, [`${state.won}원`]),
     ]),
+    state.models === null ? null : selectionBox(document, state.models),
     state.result === null ? null : done(document, state.result),
     actions(document, view.firmName, state, act),
     state.passEnding === null ? null : passEnding(document, state.passEnding, view.today, act.openHelp),

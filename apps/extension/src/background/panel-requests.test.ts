@@ -113,12 +113,26 @@ describe('Server 전송', () => {
     await client.session();
     await client.readiness();
     expect(seen.map(({ url }) => url)).toEqual([
-      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context',
+      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context&include=value-models',
       'https://eatbid.net/api/v1/me/businesses?include=supplier-label',
       'https://eatbid.net/api/v1/session',
       'https://eatbid.net/api/v1/me/readiness',
     ]);
     expect(seen[0]?.init).toMatchObject({ method: 'GET', credentials: 'include', cache: 'no-store' });
+  });
+
+  test('모델 목록을 모르는 server가 400을 내면 모델 목록만 빼고 다시 물어 값과 공고명을 잃지 않는다(ADR 0124)', async () => {
+    const seen: string[] = [];
+    const client = createServerClient(SITE, async (url) => {
+      seen.push(url);
+      const old = url.includes('value-models');
+      return new Response(JSON.stringify(old ? { status: 400 } : { state: 'auction-not-found' }), { status: old ? 400 : 200 });
+    }, '0.1.0');
+    expect(await client.bidValue('41', 'E261204-702470-0')).toEqual({ status: 200, body: { state: 'auction-not-found' } });
+    expect(seen).toEqual([
+      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context&include=value-models',
+      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context',
+    ]);
   });
 
   test('공고명을 모르는 옛 server가 400을 내면 값 칸만 다시 물어 값을 잃지 않는다(#982)', async () => {
@@ -130,6 +144,7 @@ describe('Server 전송', () => {
     }, '0.1.0');
     expect(await client.bidValue('41', 'E261204-702470-0')).toEqual({ status: 200, body: { state: 'auction-not-found' } });
     expect(seen).toEqual([
+      'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context&include=value-models',
       'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value&include=auction-context',
       'https://eatbid.net/api/v1/me/businesses/41/bid-value?bidNo=E261204-702470-0&include=business-value',
     ]);

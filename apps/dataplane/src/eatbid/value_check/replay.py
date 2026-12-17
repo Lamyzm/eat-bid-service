@@ -6,7 +6,10 @@
 
 - 기대 낙찰: 예정가격 분포 F 위의 낙찰 확률 F(x) − F(아래 경쟁 최댓값)의 합이다.
 - 재생 낙찰: 실제 개찰된 예정가격 비율 p 하나로 다시 굴린 낙찰 수다.
-- 금액: 값 x로 낸 투찰 금액(기초 × 하한율 × x)에 낙찰 확률(또는 재생 낙찰)을 곱한 합이다.
+- 금액: 값 x로 낸 투찰 금액에 낙찰 확률(또는 재생 낙찰)을 곱한 합이다.
+- 모델 값은 eaT 칸에 실제로 들어가는 금액으로 견준다(#1061): 서버처럼 `올림(기초 × 하한율 × 배수)` 원을 내고, 그 금액을 다시 이 축으로
+  옮긴 값이 낙찰 판정·확률·금액의 x다. 올림 폭은 1원 미만이라 예정가격이나 경쟁 금액이 그 틈에 걸릴 때만 판정이 갈린다. 업체 실제 값은
+  이미 eaT에 들어간 투찰에서 왔으므로 그대로 쓴다.
 - 운 구간: 모델 값과 실제 값은 같은 예정가격 추첨 아래 함께 움직이므로 공고마다 (모델 낙찰 − 실제 낙찰)의 분산을 두 구간의 겹침으로
   정확히 잰다. 공고끼리는 서로 다른 추첨이라 분산을 더하고, 차이 ± 1.96 × 표준편차를 95% 구간으로 둔다(#465 Q6의 "운 구간").
 
@@ -17,7 +20,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 
 import numpy as np
 import numpy.typing as npt
@@ -36,6 +39,9 @@ from eatbid.learned_pick.market import PastMarket
 Z_95 = 1.959963984540054
 _Z_95_DECIMAL = Decimal("1.959963984540054")
 _FLOOR_SHARE = Decimal(FLOOR_RATE_PERCENT) / 100
+# 재생 규칙의 판이다. 재생·구간·금액 계산이나 모델 목록을 바꾸면 올린다(vcr2: V6 추가, 업체 키 / vcr3: 모델 값을 eaT 올림 금액으로 견줌, #1061).
+# 성적 줄마다 계산한 판이 남고, 판이 다른 업체는 다시 매긴다(`reader._due`).
+REPLAY_RULE_VERSION = "vcr3"
 _ZERO = Decimal(0)
 
 
@@ -113,20 +119,44 @@ def bid_amount(base_amount: Decimal, value: float) -> Decimal:
     return base_amount * _FLOOR_SHARE * Decimal(value)
 
 
-def outcome_of(round_: ReplayRound, value: float) -> RoundOutcome:
+def eat_bid(base_amount: Decimal, value: float) -> tuple[Decimal, Decimal]:
+    """모델 값(0.0001 단위 배수)으로 eaT 칸에 들어갈 금액과 그 금액의 이 축 값이다.
+
+    금액은 서버 `positionBaseRelativeRate`·금액 계산처럼 `올림(기초 × 하한율 × 배수)` 원이다. 실수 값은 배수 ÷ 10000이므로 정수 배수로
+    되돌린 뒤 Decimal로 곱한다 — 실수를 그대로 Decimal로 옮기면 이진 오차가 올림 경계를 넘겨 1원이 틀어진다.
+    """
+    multiple = Decimal(round(value * 10000))
+    share = base_amount * _FLOOR_SHARE
+    amount = (share * multiple / 10000).to_integral_value(rounding=ROUND_CEILING)
+    return amount, amount / share
+
+
+def outcome_of(
+    round_: ReplayRound, value: float, *, eat_amount: bool = False
+) -> RoundOutcome:
+    """값 하나의 결과다. `eat_amount`면 모델 값을 eaT에 들어갈 올림 금액으로 바꿔 견준다(#1061). 업체 실제 값은 바꾸지 않는다."""
+    if eat_amount:
+        amount, exact = eat_bid(round_.base_amount, value)
+        point = float(exact)
+    else:
+        amount, exact, point = (
+            bid_amount(round_.base_amount, value),
+            Decimal(value),
+            value,
+        )
     competitors = round_.competitors
-    below = competitors[competitors < value]
+    below = competitors[competitors < point]
     lower = float(below.max()) if len(below) else None
     floor_cdf = 0.0 if lower is None else _cdf(lower)
-    probability = _cdf(value) - floor_cdf
+    probability = _cdf(point) - floor_cdf
     p = round_.planned_ratio
-    won = p <= value and (lower is None or lower < p)
+    won = p <= exact and (lower is None or lower < p)
     return RoundOutcome(
         probability=probability,
         won=won,
-        amount=bid_amount(round_.base_amount, value),
+        amount=amount,
         lower=lower,
-        value=value,
+        value=point,
     )
 
 
@@ -160,7 +190,7 @@ def compare(rounds: Sequence[ReplayRound], values: Sequence[float]) -> Compariso
     expected_amount = replay_amount = _ZERO
     actual_amount = actual_replay_amount = amount_variance = _ZERO
     for round_, value in zip(rounds, values, strict=True):
-        model = outcome_of(round_, value)
+        model = outcome_of(round_, value, eat_amount=True)
         actual = outcome_of(round_, round_.firm_value)
         both = joint_probability(model, actual)
         q_model, q_actual, q_both = (
