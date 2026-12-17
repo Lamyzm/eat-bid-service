@@ -146,7 +146,9 @@ export function NationalFilterBody({
         <p role='status' className='font-semibold text-ink-2'>
           {footer}
         </p>
-        {rows.length === 0 ? null : <p className='text-ink-3'>숫자는 그 칸만 골랐을 때의 낙찰 건수</p>}
+        {rows.length === 0 ? null : (
+          <p className='text-ink-3'>숫자는 그 칸만 골랐을 때의 낙찰 건수</p>
+        )}
       </div>
     </section>
   );

@@ -39,7 +39,6 @@ const AREAS = {
   ]
 } as unknown as NationalAreasV1Response;
 
-
 describe('전국 낙찰 거름을 계약 query로 옮김', () => {
   test('품목 제한 없음만 고르면 only, 원자와 함께면 include, 안 고르면 거르지 않는다', () => {
     expect(itemQueryOf(['unrestricted'])).toEqual({ items: [], itemUnrestricted: 'only' });
@@ -100,9 +99,7 @@ describe('전국 낙찰 거름 판의 글', () => {
   });
 
   test('고르게 뽑아 그렸으면 전국 낙찰 점을 몇 건만 그렸는지 말하고, 아니면 건수만 둔다', () => {
-    expect(sampleSentence(140_000, 20_000)).toBe(
-      '전국 낙찰 점은 140,000건 중 20,000건만 그렸어요'
-    );
+    expect(sampleSentence(140_000, 20_000)).toBe('전국 낙찰 점은 140,000건 중 20,000건만 그렸어요');
     expect(sampleSentence(320, 320)).toBe('낙찰 320건');
   });
 

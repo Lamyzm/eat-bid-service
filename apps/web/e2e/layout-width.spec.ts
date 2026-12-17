@@ -24,6 +24,7 @@ const ROUTES = [
   `/organizations/${FIXTURE_SCHOOL_ID}`,
   '/analysis',
   '/analysis/national',
+  '/analysis/areas/4901',
   '/auctions/9007199254740993',
   '/auctions/9105',
   '/auctions/9201'

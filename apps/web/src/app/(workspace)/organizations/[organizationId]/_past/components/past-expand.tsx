@@ -99,7 +99,9 @@ export function PastExpand({
         };
   // 확대 중 전국 낙찰 건수는 보이는 기간이 아니라 고른 기간 전체라 학교 건수(보이는 기간)와 섞인다. 확대 중에는 모르는 값으로 둔다.
   const nationalLegend =
-    zoom.zoomed && national.legend.value !== '' ? { ...national.legend, value: '–' } : national.legend;
+    zoom.zoomed && national.legend.value !== ''
+      ? { ...national.legend, value: '–' }
+      : national.legend;
   const summary = trendSummary(trends);
   return (
     <ChartExpand

@@ -5,7 +5,9 @@ import type {
   AnalysisDistributionV1Response,
   AnalysisTimeSeriesV1Response,
   AreaDistributionV1Response,
+  AreaOrganizationsV1Response,
   AreaSummaryV1Response,
+  AreaWinnersV1Response,
   NationalAreasV1Response
 } from '@eatbid/contracts/api/v1/analysis';
 
@@ -16,6 +18,8 @@ import {
   getAreaDistributionWith,
   getAreaSummaryWith,
   getNationalAreasWith,
+  listAreaOrganizationsWith,
+  listAreaWinnersWith,
   type AreaInput,
   type AreaPeriodInput,
   type AreaRead
@@ -119,5 +123,19 @@ export async function getAreaDistributionFromServer(
   return await getAreaDistributionWith(privateServerRequest, input);
 }
 
-export type { AreaAwardPointsInput, AreaAwardPointsRead, AreaRead };
+/** 지역 상세의 학교 표다. 계정과 무관한 공개 사실이지만 세션 게이트 뒤라 `use cache`를 쓰지 않는다. */
+export async function listAreaOrganizationsFromServer(
+  input: Omit<AreaInput, 'signal'>
+): Promise<AreaRead<AreaOrganizationsV1Response>> {
+  return await listAreaOrganizationsWith(privateServerRequest, input);
+}
+
+/** 지역 상세의 낙찰 업체 표다. 고객 여부는 응답에 없고 화면이 내 사업장만 따로 표지한다. */
+export async function listAreaWinnersFromServer(
+  input: Omit<AreaInput, 'signal'>
+): Promise<AreaRead<AreaWinnersV1Response>> {
+  return await listAreaWinnersWith(privateServerRequest, input);
+}
+
+export type { AreaAwardPointsInput, AreaAwardPointsRead, AreaInput, AreaRead };
 export { awardPointsQueryKeys } from './award-points-queries';

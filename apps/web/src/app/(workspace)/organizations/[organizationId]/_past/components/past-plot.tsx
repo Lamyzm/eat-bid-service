@@ -16,7 +16,7 @@ import { type PlotLegendRow, pickedLegend } from '@/shared/ui/plot/plot-legend-l
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
 import { useZoomDragging } from '@/shared/ui/plot/zoom-layer';
 
-import { useDotFocus } from '@/app/(workspace)/organizations/[organizationId]/_hooks/use-dot-focus';
+import { useDotFocus } from '@/shared/ui/plot/use-dot-focus';
 import type {
   MonthTick,
   PastRow

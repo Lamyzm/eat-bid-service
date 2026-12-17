@@ -153,7 +153,10 @@ export function filterChipText(
       : ordered.length === 1
         ? itemLabel(first)
         : `${itemLabel(first)} 외 ${ordered.length - 1}개`;
-  const parts = [...(region.kind === 'all' ? [] : [regionText]), ...(items === null ? [] : [items])];
+  const parts = [
+    ...(region.kind === 'all' ? [] : [regionText]),
+    ...(items === null ? [] : [items])
+  ];
   return `전국 낙찰: ${parts.length === 0 ? '전체' : parts.join(' · ')}`;
 }
 

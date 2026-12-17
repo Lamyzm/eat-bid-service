@@ -1,7 +1,7 @@
 /**
  * @module 책임: 계정 몫 지역 operation 둘(내 지역 목록·지역 하나의 내 성적)을 계약 query로 호출하고, 권한 없음·없는 지역을 결과 값으로 돌려준다.
  */
-import type { AwardPointPeriod } from '@eatbid/contracts/api/v1/analysis';
+import type { AreaBaseAmountBand, AwardPointPeriod } from '@eatbid/contracts/api/v1/analysis';
 import {
   myAreasV1Operations,
   type MyAreaRecordV1Response,
@@ -45,6 +45,9 @@ export async function getMyAreaRecordWith(
   input: {
     readonly eligibilityAreaId: string;
     readonly period: AwardPointPeriod;
+    /** 지역 상세의 조건이다. 공개 숫자와 같은 조건으로 세야 성적과 요약이 같은 공고를 본다. 비면 그 축을 보내지 않는다. */
+    readonly floorRate?: string | null;
+    readonly baseAmountBand?: AreaBaseAmountBand | null;
     readonly signal?: AbortSignal;
   }
 ): Promise<MyAreaRecordRead> {
@@ -53,7 +56,11 @@ export async function getMyAreaRecordWith(
     const response = await request({
       operation,
       path: { eligibilityAreaId: input.eligibilityAreaId },
-      query: operation.querySchema.parse({ period: input.period }),
+      query: operation.querySchema.parse({
+        period: input.period,
+        ...((input.floorRate ?? null) === null ? {} : { floorRate: input.floorRate }),
+        ...((input.baseAmountBand ?? null) === null ? {} : { baseAmountBand: input.baseAmountBand })
+      }),
       signal: input.signal
     });
     return { kind: 'record', response };

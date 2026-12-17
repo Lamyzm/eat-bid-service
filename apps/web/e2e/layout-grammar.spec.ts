@@ -56,6 +56,7 @@ const ROUTES = [
   '/review',
   '/analysis',
   '/analysis/national',
+  '/analysis/areas/4901',
   '/auctions/9105',
   '/organizations/42',
   '/admin',

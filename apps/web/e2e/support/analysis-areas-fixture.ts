@@ -43,7 +43,13 @@ function businessIdsOf(request: Request): string[] {
 
 const notFound = () =>
   Response.json(
-    { type: 'about:blank', title: 'Not Found', status: 404 },
+    {
+      type: 'https://eatbid.local/problems/not-found',
+      title: 'Not Found',
+      status: 404,
+      code: 'NOT_FOUND',
+      requestId: 'fixture-area-not-found'
+    },
     { status: 404, headers: { 'content-type': 'application/problem+json' } }
   );
 

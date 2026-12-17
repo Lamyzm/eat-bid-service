@@ -14,7 +14,7 @@ import type { AnalysisPeriod } from '@/shared/lib/analysis-search';
 import { formatCount } from '@/shared/lib/number-format';
 
 import type { SidoShapeView } from '@/app/(workspace)/analysis/(tabs)/_components/sido-map';
-import { buildAnalysisRoute, type AnalysisRoute } from '@/routing/analysis';
+import { buildAreaDetailRoute, type AreaDetailRoute } from '@/routing/analysis';
 import {
   legendOf,
   stepOf,
@@ -32,8 +32,8 @@ export interface AreaTableRow {
   readonly auctionCount: number;
   readonly participants: AreaFigureText;
   readonly median: AreaFigureText;
-  /** 그 지역 판(내 지역 탭의 `?r=`)이다. 지역 상세 화면이 생기면 그리로 옮긴다. */
-  readonly href: AnalysisRoute;
+  /** 그 지역 상세 화면이다(#930). 기간이 이어진다. */
+  readonly href: AreaDetailRoute;
 }
 
 export interface SidoRowView {
@@ -82,7 +82,7 @@ function tableRow(row: NationalAreaRow, period: AnalysisPeriod): AreaTableRow {
     auctionCount: row.auctionCount,
     participants: participantsText(row.participants),
     median: aboveFloorText(row.aboveFloorPp),
-    href: buildAnalysisRoute({ areaId: row.area.codeValueId, period, businessId: null })
+    href: buildAreaDetailRoute({ areaId: row.area.codeValueId, period })
   };
 }
 

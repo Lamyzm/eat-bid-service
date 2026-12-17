@@ -1,0 +1,48 @@
+/*
+ * 지역 상세 판 꼴(시안 core9 region, 폭 fill). 경계는 틀 안쪽 폭이다(창 폭에서 셸 여백 둘과 스크롤바를 뺀 폭).
+ *
+ *   ~943       그림 칸(요약·점 그림·달마다) / 오른쪽 칸(내 성적·열린 공고·같은 시도) / 표 칸(학교·낙찰 업체) 위에서 아래로
+ *   944~2319   그림 칸 + 표 칸 | 오른쪽 칸(20rem)
+ *   2320~3599  그림 칸 | 표 칸 | 오른쪽 칸(24rem)
+ *   3600~      같은 셋, 오른쪽 칸 30rem — 넓은 창에서도 판 안쪽까지 채운다(빈 가로 칸을 두지 않는다)
+ * 좁은 창에서 오른쪽 칸을 표 칸보다 앞에 두는 까닭: 내 성적·열린 공고는 짧고 자주 보는 칸이라 긴 학교 표 아래로 묻히지 않게 한다.
+ */
+.area-frame {
+  container: area-board / inline-size;
+}
+.area-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'chart' 'rail' 'tables';
+  align-items: start;
+  gap: 1rem;
+}
+.area-chart {
+  grid-area: chart;
+}
+.area-tables {
+  grid-area: tables;
+}
+.area-rail {
+  grid-area: rail;
+}
+
+@container area-board (width >= 944px) {
+  .area-board {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    grid-template-areas: 'chart rail' 'tables rail';
+  }
+}
+
+@container area-board (width >= 2320px) {
+  .area-board {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 24rem;
+    grid-template-areas: 'chart tables rail';
+  }
+}
+
+@container area-board (width >= 3600px) {
+  .area-board {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 30rem;
+  }
+}

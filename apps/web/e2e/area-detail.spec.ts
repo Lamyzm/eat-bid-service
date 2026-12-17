@@ -1,0 +1,147 @@
+/**
+ * @module 책임: 심화 분석 지역 상세(#930)가 사업장 1곳·3곳 계정과 네 폭에서 머리·요약·점 그림·달마다·표·오른쪽 칸을 그리는지, 화면 공통 검사
+ * (콘솔 오류 0·계산된 초록 0·32 숫자 하나)를 지키는지, 조건을 바꾸면 주소와 숫자가 바뀌는지, 50건 아래 지역은 `–`와 공고 표인지, 공고 0
+ * 지역은 빈 화면인지, 전국·내 지역 탭으로 가는 링크가 이어지는지 검사한다. 자료는 fixture 서버의 합성 김해시 표본이다.
+ */
+import { expect, test } from '@playwright/test';
+
+import {
+  collectConsoleErrors,
+  expectNoComputedGreen,
+  expectOneAnswerNumber
+} from './support/screen-checks';
+import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
+
+const GIMHAE = '/analysis/areas/4901';
+const WIDTHS = [400, 1366, 1920, 3840] as const;
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: null }));
+});
+
+for (const owner of [1, 3] as const) {
+  test.describe(`사업장 ${owner}곳 계정`, () => {
+    test.use({
+      storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}${owner}`)
+    });
+
+    test('지역 상세가 머리·요약·점 그림·달마다·표·오른쪽 칸을 그리고 화면 공통 검사를 지킨다', async ({
+      page
+    }) => {
+      const consoleErrors = collectConsoleErrors(page);
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(GIMHAE);
+        await expect(
+          page.getByRole('heading', { name: '경남 김해시 제한 공고', level: 2 })
+        ).toBeVisible();
+        const crumbs = page.getByRole('navigation', { name: '현재 위치' });
+        await expect(crumbs.getByRole('link', { name: '전국' })).toHaveAttribute(
+          'href',
+          '/analysis/national'
+        );
+        await expect(crumbs.getByRole('link', { name: '경남' })).toHaveAttribute(
+          'href',
+          '/analysis/national?sido=4900'
+        );
+        await expect(
+          page.getByRole('group', { name: '방향키로 점을 옮기면 공고마다 낙찰 값을 읽어 줘요' })
+        ).toBeVisible();
+        await expect(
+          page.getByRole('heading', { name: '달마다 공고 수와 낙찰 값 가운데' })
+        ).toBeVisible();
+        await expect(page.getByRole('heading', { name: '이 지역 학교' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: '낙찰 업체' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: '같은 시도 다른 지역' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: '이 지역 내 성적' })).toBeVisible();
+        await expectOneAnswerNumber(page);
+        await expectNoComputedGreen(page);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+        ).toBeLessThanOrEqual(0);
+      }
+      consoleErrors.expectNone();
+    });
+  });
+}
+
+test.describe('조건·이동·상태', () => {
+  test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}3`) });
+
+  test('낙찰 업체 표는 내 사업장 줄을 빼지 않고 `내 사업장` 표지를 단다', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto(GIMHAE);
+    const row = page.getByRole('row', { name: /오뚜기축산 내 사업장/ });
+    await expect(row).toBeVisible();
+    await expect(row.getByText('내 사업장')).toBeVisible();
+  });
+
+  test('조건 판에서 하한율을 고르면 주소에 실리고 숫자가 그 조건으로 바뀐다', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto(GIMHAE);
+    await page.getByRole('button', { name: '지난 12달' }).click();
+    await page.getByRole('radio', { name: /88\.000%/ }).click();
+    await expect(page).toHaveURL(/floor=88\.000/);
+    await expect(page.getByRole('button', { name: '지난 12달 · 하한율 88%' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /공고 398건/ })).toBeVisible();
+  });
+
+  test('50건 아래 지역은 숫자 대신 `–`와 까닭, 그림 대신 공고 표다', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/analysis/areas/4911');
+    await expect(
+      page.getByRole('heading', { name: '경남 남해군 제한 공고', level: 2 })
+    ).toBeVisible();
+    await expect(
+      page.getByText('공고가 35건이라 그림을 보여 드리지 않아요. 50건부터 보여 드려요.')
+    ).toBeVisible();
+    await expect(page.getByRole('table', { name: /이 지역 낙찰 공고/ })).toBeVisible();
+    await expect(
+      page.getByRole('group', { name: '방향키로 점을 옮기면 공고마다 낙찰 값을 읽어 줘요' })
+    ).toHaveCount(0);
+  });
+
+  test('공고가 한 건도 없는 지역은 빈 화면과 같은 시도 다른 지역을 둔다', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/analysis/areas/4999');
+    await expect(page.getByText('이 기간에 연 공고가 없어요')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '같은 시도 다른 지역' })).toBeVisible();
+  });
+
+  test('없는 지역과 숫자가 아닌 id는 심화 분석 틀 안의 찾는 화면 없음이다', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    for (const id of ['999999', 'gimhae']) {
+      await page.goto(`/analysis/areas/${id}`);
+      await expect(
+        page.getByRole('heading', { name: '찾는 화면이 없어요', level: 2 })
+      ).toBeVisible();
+    }
+  });
+
+  test('같은 시도 다른 지역을 누르면 그 지역 상세로, 내 지역에서 보기는 내 지역 탭으로 간다', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto(GIMHAE);
+    await page.getByRole('link', { name: /양산시 제한/ }).click();
+    await expect(page).toHaveURL(/\/analysis\/areas\/4903$/);
+    await expect(
+      page.getByRole('heading', { name: '경남 양산시 제한 공고', level: 2 })
+    ).toBeVisible();
+    await page.getByRole('link', { name: '내 지역에서 보기 ›' }).click();
+    await expect(page).toHaveURL(/\/analysis\?r=4903$/, { timeout: 15_000 });
+  });
+
+  test('크게 보기 판을 열면 전국 낙찰 옅은 점이 켜지고 확대 단추가 선다', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto(GIMHAE);
+    await page.getByRole('button', { name: '크게 보기' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: '전국 낙찰', exact: false })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(dialog.getByRole('button', { name: '확대' })).toBeVisible();
+  });
+});
