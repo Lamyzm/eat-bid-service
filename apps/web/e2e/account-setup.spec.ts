@@ -133,10 +133,10 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await registerBusiness(firstPage, unobservedNumber);
 
     await expect(
-      businessSection(firstPage, observedNumber).getByText('수집 원본에서 이 번호를 확인했습니다')
+      businessSection(firstPage, observedNumber).getByText('eaT 투찰 기록을 찾았어요')
     ).toBeVisible();
     await expect(
-      businessSection(firstPage, unobservedNumber).getByText('수집 원본에 아직 이 번호가 없습니다')
+      businessSection(firstPage, unobservedNumber).getByText('이 사업자번호의 투찰 기록을 아직 못 찾았어요')
     ).toBeVisible();
     await expect(firstPage.getByText('참여 기록 없음')).toHaveCount(0);
     await firstPage.screenshot({ path: 'test-results/auth/setup-registered.png', fullPage: true });
