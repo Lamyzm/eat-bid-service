@@ -126,7 +126,7 @@ test('사이트에 로그인하면 확장이 그 세션으로 이 업체·이 �
   expect(requests.filter((request) => VALUE_PATH.test(request.path))).toEqual([
     {
       path: '/api/v1/me/businesses/41/bid-value',
-      search: '?bidNo=E261204-702470-0&include=business-value&include=auction-context',
+      search: '?bidNo=E261204-702470-0&include=business-value&include=auction-context&include=value-models',
       signedIn: true,
     },
   ]);
@@ -142,6 +142,41 @@ test('사이트에 로그인하면 확장이 그 세션으로 이 업체·이 �
   // 값만 보였다. 금액 칸은 처음 값 0 그대로이고 입찰 단추는 눌리지 않았다(ADR 0077 조건 1 — 열기만 해서는 넣지 않는다).
   await expect(eat.getByTestId('fake-amount')).toHaveValue('0');
   expect(await eat.evaluate(() => (window as unknown as { fakeEatBidButtonPresses: number }).fakeEatBidButtonPresses)).toBe(0);
+  await panel.close();
+  await eat.close();
+});
+
+test('값 아래 이번 달 선정과 이유를 보이고, 확인표 아래 접힌 모델 목록은 다시 그려도 펼친 채로 남는다(ADR 0124)', async () => {
+  const eat = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702470-0' });
+  const panel = await openPanelFor(browser, eat);
+  await expect(panel.getByTestId('panel-selection')).toHaveText('이번 달 선정 K21등과 지난달 선정이 4건 차이라 변경 기준 7건에 못 미쳐 유지');
+  const list = panel.getByTestId('panel-models');
+  await expect(panel.getByTestId('panel-models-summary')).toHaveText('모델 3개 · 최근 6개월(2026-06~11)');
+  await expect(panel.getByTestId('panel-model-line').first()).toBeHidden();
+
+  await panel.getByTestId('panel-models-summary').click();
+  const lines = panel.getByTestId('panel-model-line');
+  await expect(lines).toHaveCount(3);
+  await expect(lines.nth(0)).toContainText('K2이번 달 선정이 공고 값 88.463%');
+  await expect(lines.nth(0)).toContainText('이 값을 넣었다면 낙찰 12건');
+  await expect(lines.nth(1)).toContainText('V6이 공고 값 88.585%');
+  // 이 공고에 값을 못 낸 모델은 `–`이고 읽는 이에게는 뜻을 글로 준다. 줄에는 넣기·고르기 단추가 없다.
+  await expect(lines.nth(2)).toContainText('이 공고 값 없음');
+  await expect(list.locator('button')).toHaveCount(0);
+
+  // 같은 탭에서 eaT 틀만 바뀌어 패널이 다시 그려져도 펼친 목록은 접히지 않고, 여는 줄에 있던 초점도 돌아온다.
+  await panel.getByTestId('panel-models-summary').focus();
+  await setFakeEat(eat, OTTOGI);
+  await expect(panel.getByTestId('panel-selection')).toHaveText('이번 달 선정 K2이 사업장 기록이 적어 전국 1등 방식을 써요');
+  await expect(panel.getByTestId('panel-model-line').first()).toBeVisible();
+  await expect(panel.getByTestId('panel-models-summary')).toBeFocused();
+  await expect(panel.getByTestId('panel-model-line').nth(1)).toContainText('이 기간엔 계산할 기록이 없어요');
+
+  // 사장님이 다른 곳으로 초점을 옮겼으면 다시 그려도 여는 줄로 끌어오지 않는다.
+  await panel.getByTestId('panel-copy').focus();
+  await setFakeEat(eat, CHEONGSOL);
+  await expect(panel.getByTestId('panel-selection')).toHaveText('이번 달 선정 K21등과 지난달 선정이 4건 차이라 변경 기준 7건에 못 미쳐 유지');
+  await expect(panel.getByTestId('panel-models-summary')).not.toBeFocused();
   await panel.close();
   await eat.close();
 });

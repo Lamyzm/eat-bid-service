@@ -15,7 +15,11 @@ import {
 } from '@/api/account';
 import { useAppForm } from '@/shared/ui/form';
 
-import { checkOptionalBusinessNumber, ContactPhoneSaveError } from '../_utils/business-register';
+import {
+  businessNumberFromHash,
+  checkOptionalBusinessNumber,
+  ContactPhoneSaveError
+} from '../_utils/business-register';
 import { contactPhoneChange, type ContactPhoneChange } from '../_utils/contact-phone-input';
 
 interface Submission {
@@ -75,6 +79,14 @@ export function useBusinessRegisterForm(input: {
       dontRunListeners: true
     });
   }, [form, savedPhone]);
+
+  // 확장에서 넘어온 번호를 한 번 채우고 주소 조각을 지운다. 남겨 두면 등록 뒤 새로고침에 같은 번호가 다시 칸에 선다.
+  useEffect(() => {
+    const businessNumber = businessNumberFromHash(window.location.hash);
+    if (businessNumber === null) return;
+    form.setFieldValue('businessNumber', businessNumber);
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }, [form]);
 
   return { form, register };
 }
