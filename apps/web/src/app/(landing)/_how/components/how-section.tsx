@@ -36,7 +36,7 @@ const STEPS: readonly Step[] = [
   },
   {
     name: 'eaT 옆에서',
-    title: '버튼 한 번이면 입찰금액 칸에 들어가요',
+    title: '버튼 한 번이면 값이 입찰금액 칸에 들어가요',
     description: 'eaT 화면 옆 eatbid 창에서 버튼을 누르면 돼요. 제출은 사장님이 직접 해요.',
     picture: (
       <EatScene

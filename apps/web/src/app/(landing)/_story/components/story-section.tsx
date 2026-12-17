@@ -11,9 +11,9 @@ export function StorySection() {
   return (
     <LandingBand id={LANDING_SECTION.story} labelledBy='story-title' tone='surface'>
       <LandingTitle id='story-title' eyebrow='다른 업체 이야기'>
-        지난 15달 공고를 eatbid 값으로
+        지난 15개월 공고를 eatbid 값으로
         <br />
-        다시 계산해 보니
+        다시 계산해 봤어요
       </LandingTitle>
       <p className='flex flex-wrap items-baseline gap-x-5 gap-y-2'>
         <span className='text-value font-extrabold tracking-tight tabular-nums md:text-display'>
@@ -21,7 +21,7 @@ export function StorySection() {
           <span className='text-brand-strong'>{STORY_TOTAL.better}</span>
         </span>
         <span className='text-title font-bold tracking-tight text-ink-2'>
-          eatbid 값일 때 낙찰이 더 많은 업체
+          eatbid 값으로 계산하면 실제보다 낙찰이 많아지는 업체
         </span>
       </p>
       <ul className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5'>
@@ -32,7 +32,7 @@ export function StorySection() {
               {`${group.firms} 중 `}
               <span className='text-brand-strong'>{group.better}</span>
             </p>
-            <p className='text-body text-ink-2'>eatbid 값일 때 낙찰이 더 많은 업체</p>
+            <p className='text-body text-ink-2'>eatbid 값으로 계산하면 실제보다 낙찰이 많아지는 업체</p>
           </li>
         ))}
       </ul>

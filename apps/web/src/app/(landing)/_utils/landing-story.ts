@@ -14,7 +14,7 @@ export const STORY_TOTAL = { firms: '4,230곳', better: '3,683곳' } as const;
 
 export const STORY_GROUPS = [
   { who: '한 달에 70건 넘게 넣는 업체', firms: '2,399곳', better: '2,212곳' },
-  { who: '한 달에 40건에서 69건 넣는 업체', firms: '898곳', better: '785곳' },
-  { who: '한 달에 20건에서 39건 넣는 업체', firms: '719곳', better: '574곳' },
-  { who: '한 달에 10건에서 19건 넣는 업체', firms: '178곳', better: '103곳' }
+  { who: '한 달에 40건에서 69건까지 넣는 업체', firms: '898곳', better: '785곳' },
+  { who: '한 달에 20건에서 39건까지 넣는 업체', firms: '719곳', better: '574곳' },
+  { who: '한 달에 10건에서 19건까지 넣는 업체', firms: '178곳', better: '103곳' }
 ] as const;
