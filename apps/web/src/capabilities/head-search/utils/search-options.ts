@@ -8,8 +8,11 @@ import type { Route } from 'next';
 
 import { buildAnalysisRoute, type AnalysisRoute } from '@/routing/analysis';
 import { buildAuctionRoute, type AuctionRoute } from '@/routing/auction';
+import type { FirmRoute, FirmSearchRoute } from '@/routing/firm';
 import { buildResultsRoute, type ResultsRoute } from '@/routing/results';
 import { buildSchoolRoute, type SchoolRoute } from '@/routing/school';
+
+import { firmGroup } from './firm-group';
 
 /** 판이 그리는 메뉴 한 칸이다. 위 머리의 메뉴 정의(`nav-config`)가 이 꼴로 들어온다 — capability는 shell을 부르지 않는다. */
 export interface HeadSearchMenuItem {
@@ -43,7 +46,14 @@ export interface SearchOption {
 }
 
 /** 줄이 갈 주소다. 메뉴는 화면 주소, 찾기 결과는 routing builder가 만든 값 붙은 주소다. */
-export type SearchHref = Route | AnalysisRoute | SchoolRoute | AuctionRoute | ResultsRoute;
+export type SearchHref =
+  | Route
+  | AnalysisRoute
+  | SchoolRoute
+  | AuctionRoute
+  | ResultsRoute
+  | FirmRoute
+  | FirmSearchRoute;
 
 /** 한 묶음이다. `value`가 묶음 이름이다(Base UI Combobox 묶음 꼴). */
 export interface SearchGroup {
@@ -176,10 +186,11 @@ function auctionSub(
 }
 
 /**
- * 찾기 결과 묶음이다. 순서는 지역 → 학교 → 공고번호다(06 §6.4). 비어 있는 묶음은 머리째 뺀다. 공고 줄은 번호 옆에 학교 이름을 붙인다 — 번호만으로는
+ * 찾기 결과 묶음이다. 순서는 지역 → 학교 → 업체 → 공고번호다(06 §6.4). 업체 묶음은 응답에 opt-in `firms`가 있을 때만 선다(#1005). 비어 있는
+ * 묶음은 머리째 뺀다. 공고 줄은 번호 옆에 학교 이름을 붙인다 — 번호만으로는
  * 고른 것이 맞는지 알 수 없다. 오늘은 응답의 `asOf`(KST)다 — 화면이 따로 시계를 읽지 않는다.
  */
-export function resultGroups(response: HeadSearchV1Response): SearchGroup[] {
+export function resultGroups(response: HeadSearchV1Response, text = ''): SearchGroup[] {
   const today = Temporal.Instant.from(response.meta.asOf)
     .toZonedDateTimeISO('Asia/Seoul')
     .toPlainDate();
@@ -203,6 +214,7 @@ export function resultGroups(response: HeadSearchV1Response): SearchGroup[] {
         href: buildSchoolRoute({ organizationId: organization.organizationId })
       }))
     },
+    ...[firmGroup(response.firms, text)].filter((group) => group !== null),
     {
       value: '공고번호',
       items: response.auctions.map((auction) => ({

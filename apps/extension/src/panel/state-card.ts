@@ -51,10 +51,10 @@ export function stateCard(document: Document, copy: CustomerStateCopy, options: 
 }
 
 /**
- * 사이트의 공개 도움말(`/help`, #706)이 아직 운영에 없다. 단추를 두면 로그인 화면이나 없는 화면으로 가서 막힌 사장님을 한 번 더 막는다.
- * 그래서 도움말이 운영에 뜰 때까지 단추를 그리지 않는다(#1065 B2). 뜨면 이 값만 true로 바꾼다 — 표지마다 이은 글 이름(`help`)은 그대로 둔다.
+ * 사이트의 공개 도움말(`/help`, #706)이 운영에 떠 있는가다. 없는 동안에는 단추가 로그인 화면이나 없는 화면으로 가서 막힌 사장님을 한 번 더
+ * 막았다(#1065 B2). #706이 운영에 뜬 뒤 켰다 — 도움말 화면을 내리면 이 값을 다시 끈다.
  */
-export const HELP_PAGE_PUBLISHED = false;
+export const HELP_PAGE_PUBLISHED = true;
 
 /** 패널을 떠나 사이트의 공개 도움말을 여는 글 단추다. 넣기·로그인 단추와 다투지 않게 회색 글로 둔다. */
 function helpLink(document: Document, anchor: HelpAnchor, openHelp: OpenHelp): HTMLButtonElement | null {

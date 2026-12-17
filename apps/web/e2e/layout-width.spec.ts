@@ -6,13 +6,14 @@
  */
 import { expect, test } from '@playwright/test';
 
+import { FIXTURE_FIRM_ID } from './support/firm-fixture';
 import { FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
 
 test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}2`) });
 
 // 업무 셸(위 머리) 아래 화면을 꼴마다 넣는다. narrow는 약관·방침, flow는 결과·넣을 공고(줄기)·성적·심화 분석(잠시),
-// panels는 학교 상세·공고 상세다. 꼴은 화면이 고른 값을 읽어 판정하므로 화면이 꼴을 옮겨도 이 목록은 그대로 둔다.
+// panels는 학교 상세·업체 상세·공고 상세다. 꼴은 화면이 고른 값을 읽어 판정하므로 화면이 꼴을 옮겨도 이 목록은 그대로 둔다.
 // 운영 화면은 왼쪽 메뉴가 있는 다른 셸이라 제목 x를 같은 줄로 대지 않는다.
 const ROUTES = [
   '/terms',
@@ -22,6 +23,9 @@ const ROUTES = [
   '/work',
   '/review',
   `/organizations/${FIXTURE_SCHOOL_ID}`,
+  // 업체 찾기(flow)·업체 상세(panels)다(#1005). 이 스위트의 web은 업체 화면 플래그를 연 web이다.
+  '/firms?q=%EA%B0%80%EB%9E%8C',
+  `/firms/${FIXTURE_FIRM_ID}`,
   '/analysis',
   '/analysis/national',
   '/auctions/9007199254740993',
