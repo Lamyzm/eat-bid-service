@@ -25,11 +25,17 @@ test('플래그가 꺼지면 머리 찾기 판에 업체 묶음이 없고 업체
   page
 }) => {
   await prepare(page);
+  // 프로덕션 build는 `/api/**`를 Nest ingress에 맡겨 rewrite가 없다. 브라우저의 머리 찾기 요청을 여기서 받아 무엇을 청했는지 잰다.
   const asked: string[] = [];
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname === searchV1Operations.search.openApiPath)
-      asked.push(request.url());
-  });
+  await page.route(
+    (url) => url.pathname === searchV1Operations.search.openApiPath,
+    (route) => {
+      asked.push(route.request().url());
+      return route.fulfill({
+        json: { areas: [], organizations: [], auctions: [], meta: { asOf: '2026-12-16T09:00:00Z' } }
+      });
+    }
+  );
   await page.goto(`/organizations/${FIXTURE_SCHOOL_ID}`);
   // 기본 세션은 연결 사업장이 없어 학교 이름 대신 `학교` 제목이 선다. 판을 열 셸만 서면 된다.
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
