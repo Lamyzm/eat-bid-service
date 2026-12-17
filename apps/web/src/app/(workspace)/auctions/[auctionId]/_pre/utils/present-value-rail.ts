@@ -7,7 +7,7 @@ import type {
   MyAuctionBidValuesV1Response
 } from '@eatbid/contracts/api/v1/me';
 import {
-  VALUE_MODEL_SELECTION_REASONS,
+  valueModelSelectionReasonText,
   valueModelsBasisText,
   valueModelsSummaryText,
   valueModelWinsText,
@@ -76,7 +76,7 @@ export function presentRailModels(wire: BusinessValueModelsWire): RailModels {
   const { selection } = wire;
   return {
     selectedName: valueModelWords(selection.modelId).name,
-    reasonText: VALUE_MODEL_SELECTION_REASONS[selection.reason],
+    reasonText: valueModelSelectionReasonText({ selection, models: wire.models }),
     summaryText: valueModelsSummaryText(
       wire.models.length,
       selection.windowFrom,
