@@ -35,7 +35,13 @@ export function BusinessLocationForm({ business, scope, canWrite }: BusinessLoca
               describedBy={failed ? failedId : undefined}
               actions={
                 <>
-                  <form.SubmitButton loading={pending} loadingLabel='저장 중…' disabled={!canWrite}>
+                  {/* 주소는 선택 칸이다. 사업장마다 파란 주 단추를 두면 열 곳일 때 파란 단추가 열 개라 이 화면의 할 일(`등록`)이 묻힌다(#1065). */}
+                  <form.SubmitButton
+                    variant='outline'
+                    loading={pending}
+                    loadingLabel='저장 중…'
+                    disabled={!canWrite}
+                  >
                     저장
                   </form.SubmitButton>
                   {business.location !== null ? (
