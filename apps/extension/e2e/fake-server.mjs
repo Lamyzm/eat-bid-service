@@ -87,6 +87,34 @@ const BID_VALUES = new Map(
 );
 const NOT_FOUND = businessBidValueV1ResponseSchema.parse({ state: "auction-not-found" });
 
+const rated = (amount, rate) => ({ amount: { amount, currency: "KRW" }, baseRelativeRate: { value: rate, unit: "percentage-points" } });
+/**
+ * (등록 id, 공고번호)마다의 이번 달 선정과 모델 목록이다(ADR 0124). 진짜 Server처럼 `include=value-models`를 요청할 때만 싣는다. 청솔푸드는
+ * 지난달 선정 유지(K2 값이 위 값과 같다), 오뚜기축산은 기록이 적어 전국 1등이다.
+ */
+const VALUE_MODELS = new Map(Object.entries({
+  "41 E261204-702470-0": {
+    registeredBusinessId: "41",
+    selection: { modelId: "k2", reason: "kept", windowFrom: "2026-06", windowTo: "2026-11", ruleVersion: "sel-2026-12-16", scoreComputedAt: "2026-12-01T00:10:00Z" },
+    windowAuctions: 44,
+    models: [
+      { modelId: "k2", value: rated("3503135.00", "88.4630"), windowWins: 12 },
+      { modelId: "v6", value: rated("3508000.00", "88.5859"), windowWins: 16 },
+      { modelId: "b0", value: null, windowWins: 12 },
+    ],
+  },
+  "42 E261204-702470-0": {
+    registeredBusinessId: "42",
+    selection: { modelId: "k2", reason: "few-records", windowFrom: "2026-06", windowTo: "2026-11", ruleVersion: "sel-2026-12-16", scoreComputedAt: null },
+    windowAuctions: 3,
+    models: [
+      { modelId: "k2", value: rated("3489830.00", "88.1270"), windowWins: null },
+      { modelId: "v6", value: null, windowWins: null },
+      { modelId: "b0", value: null, windowWins: null },
+    ],
+  },
+}));
+
 /** 받은 요청이다. 시험이 "값 요청이 나가지 않았다"를 이 목록으로 본다. 관측은 본문과 Origin을 함께 적는다. */
 const received = [];
 /**
@@ -185,7 +213,11 @@ const server = createServer(async (request, response) => {
       ...(include.length === 0 ? {} : { include }),
     });
     if (!query.success) return json(response, 400, { type: "about:blank", title: "Bad Request", status: 400, code: "VALIDATION_FAILED" });
-    const answer = BID_VALUES.get(`${bidValue[1]} ${query.data.bidNo}`) ?? NOT_FOUND;
+    const key = `${bidValue[1]} ${query.data.bidNo}`;
+    const found = BID_VALUES.get(key) ?? NOT_FOUND;
+    const answer = found.state === "valued" && query.data.include?.includes("value-models")
+      ? businessBidValueV1ResponseSchema.parse({ ...found, valueModels: VALUE_MODELS.get(key) ?? null })
+      : found;
     // 진짜 Server처럼 공고명은 `include=auction-context`를 요청할 때만 싣는다(#982).
     if (answer.auction === undefined || query.data.include?.includes("auction-context")) return json(response, 200, answer);
     const { title: _title, ...auction } = answer.auction;
