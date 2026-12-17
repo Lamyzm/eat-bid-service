@@ -57,11 +57,12 @@ export function valueModelSelectionReasonText(input: ValueModelSelectionReasonIn
   const wins = models.map((line) => line.windowWins);
   const selectedWins = models.find((line) => line.modelId === selection.modelId)?.windowWins ?? null;
   if (margin === undefined || selectedWins === null || wins.length === 0 || wins.some((value) => value === null)) {
-    return "1등과 지난달 선정의 차이가 변경 기준에 못 미쳐 유지";
+    return "1등과 지난달 선정의 차이가 변경 기준에 못\u00a0미쳐 유지";
   }
   const leaderWins = Math.max(...wins.map((value) => value ?? 0));
   const threshold = Math.floor(margin * Math.sqrt(leaderWins)) + 1;
-  return `1등과 지난달 선정이 ${leaderWins - selectedWins}건 차이라 변경 기준 ${threshold}건에 못 미쳐 유지`;
+  // `못 미쳐`는 줄 바뀌지 않는 빈칸(U+00A0)으로 잇는다. 좁은 판에서 `못`만 윗줄에 남으면 뜻이 끊겨 읽힌다.
+  return `1등과 지난달 선정이 ${leaderWins - selectedWins}건 차이라 변경 기준 ${threshold}건에 못\u00a0미쳐 유지`;
 }
 
 export type ValueModelSelectionReasonCode = ValueModelSelectionReasonInput["selection"]["reason"];
