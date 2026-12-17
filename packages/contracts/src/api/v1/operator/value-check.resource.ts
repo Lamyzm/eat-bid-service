@@ -47,6 +47,8 @@ export const addValueCheckTargetCommandSchema = z.strictObject({
   businessNumber: businessNumberTextSchema,
   // 앞뒤 공백은 서버가 걷어 낸 뒤 DB check(공백 아닌 글 1~200자)에 맞춘다. schema에 trim을 두면 portable 계약에 overwrite가 들어간다.
   reason: z.string().min(1).max(valueCheckReasonMaxLength),
+  // 재생할 끝난 달 수다(#1041). 보내지 않으면 지난 1년이다 — 옛 web은 이 칸을 모른다. 더 긴 기간은 영업 상담에서 운영자가 고른다.
+  periodMonths: z.union([z.literal(12), z.literal(24), z.literal(36)]).optional(),
 }).meta({ id: "AddValueCheckTargetCommand" });
 
 /**
