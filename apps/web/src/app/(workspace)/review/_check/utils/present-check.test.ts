@@ -205,7 +205,7 @@ describe('다시 계산한 성적 칸 고르기', () => {
     ).toEqual({ kind: 'score-unavailable' });
   });
 
-  test('모델 줄은 값을 낸 달만 더하고 일부만 셌으면 같은 달 실제를 함께 들며, 표지·문장은 선정 모델로 낸다', async () => {
+  test('모델 줄은 값을 낸 달만 더하고 일부만 셌으면 같은 달 실제를 함께 들며, 표지·문장은 선정 모델로 내며 문장 배수는 화면 건수로 다시 나눌 수 있다', async () => {
     const done = target({
       kind: 'done',
       startedAt: '2026-12-10T05:07:00Z',
@@ -230,7 +230,8 @@ describe('다시 계산한 성적 칸 고르기', () => {
     if (check.kind !== 'scored') throw new Error(`성적이어야 하는데 ${check.kind}이다.`);
     const { card } = check;
     expect(card.verdict).toEqual({ kind: 'eatbid-better' });
-    expect(card.headline).toBe('평균으로 보면 K2 값이 내 값보다 1.3배 많이 따요');
+    // 문장의 두 건수는 선정 줄 건수(3)와 같은 달 실제(1)라 화면 숫자로 다시 나눌 수 있다.
+    expect(card.headline).toBe('K2 값 낙찰 3건은 실제 낙찰 1건의 3.0배예요');
     expect(card.periodText).toBe('2025년 12월~2026년 2월');
     expect([card.auctions, card.placedMonths]).toEqual([90, 3]);
     expect(card.actual).toEqual({ wins: 4, amountText: '3,744만 원' });

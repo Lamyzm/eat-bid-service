@@ -265,8 +265,12 @@ test('운영자가 3년을 고르면 아직 계산하지 않은 기간이라 3�
   await expect(periods.getByRole('link', { name: '3년' })).toHaveAttribute('aria-current', 'page');
   await periods.getByRole('link', { name: '지난 1년' }).click();
   await expect(check.locator('[data-slot="check-line"]')).toHaveCount(4);
-  // 직접 고르기: 2025년 6월부터면 2년을 계산해야 그 범위가 선다.
-  await check.getByText('직접 고르기').click();
+  // 직접 고르기를 열면 앞 기간 선택이 풀리고, 조회하기 전까지 앞 기간의 성적을 숨긴다.
+  await check.getByRole('button', { name: '직접 고르기' }).click();
+  await expect(check.getByRole('button', { name: '직접 고르기' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(periods.getByRole('link', { name: '지난 1년' })).not.toHaveAttribute('aria-current', 'page');
+  await expect(check.locator('[data-slot="check-line"]')).toHaveCount(0);
+  // 2025년 6월부터면 2년을 계산해야 그 범위가 선다.
   await check.getByLabel('시작 월').selectOption('2025-06');
   await check.getByRole('button', { name: '조회하기' }).click();
   await expect(page).toHaveURL(/checkFrom=2025-06/);

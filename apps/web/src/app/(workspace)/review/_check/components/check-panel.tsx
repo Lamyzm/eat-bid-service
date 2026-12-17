@@ -13,7 +13,7 @@ import type { FirmCheck } from '../utils/present-check';
 import { CheckButton, RefreshButton } from './check-actions';
 import { CheckAnnouncer } from './check-announcer';
 import { CheckCardView } from './check-card';
-import { CheckRangePicker } from './check-range-picker';
+import { CheckRangeArea } from './check-range-picker';
 
 const TITLE_ID = 'firm-check-title';
 
@@ -60,6 +60,11 @@ function statusText(check: FirmCheck): string {
     case 'scored':
       return '다시 계산한 성적이 나왔어요.';
   }
+}
+
+/** 기간이 바뀌면 기간 고르기를 새로 그린다 — 직접 고르기를 열어 둔 상태가 다음 기간으로 넘어가지 않게 한다. */
+function rangeKey(range: CheckRangeView): string {
+  return `${range.range.from}-${range.range.to}`;
 }
 
 const PERIOD_YEARS = { 12: '1년', 24: '2년', 36: '3년' } as const;
@@ -148,27 +153,29 @@ function Body({ check, range }: { readonly check: FirmCheck; readonly range: Che
       return (
         <>
           <Head />
-          <CheckRangePicker range={range} />
-          <div className='flex flex-wrap items-center gap-3'>
-            <Status>{text}</Status>
-            {check.businessNumber === null ? null : (
-              <CheckButton
-                businessNumber={check.businessNumber}
-                replaceTargetId={check.targetId}
-                periodMonths={check.period}
-              >
-                {`${PERIOD_YEARS[check.period]} 성적 계산하기`}
-              </CheckButton>
-            )}
-          </div>
+          <CheckRangeArea key={rangeKey(range)} range={range}>
+            <div className='flex flex-wrap items-center gap-3'>
+              <Status>{text}</Status>
+              {check.businessNumber === null ? null : (
+                <CheckButton
+                  businessNumber={check.businessNumber}
+                  replaceTargetId={check.targetId}
+                  periodMonths={check.period}
+                >
+                  {`${PERIOD_YEARS[check.period]} 성적 계산하기`}
+                </CheckButton>
+              )}
+            </div>
+          </CheckRangeArea>
         </>
       );
     case 'scored':
       return (
         <>
           <Head sub={check.card.periodText} action={<Recalculate check={check} />} />
-          <CheckRangePicker range={range} />
-          <CheckCardView card={check.card} />
+          <CheckRangeArea key={rangeKey(range)} range={range}>
+            <CheckCardView card={check.card} />
+          </CheckRangeArea>
         </>
       );
   }

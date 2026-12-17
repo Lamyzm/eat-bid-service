@@ -14,15 +14,11 @@ import type {
 } from '@eatbid/contracts/api/v1/operator';
 
 import type { Verdict } from '@/entities/auction-ledger/utils/ledger-score';
-import { sumAtScale } from '@/shared/lib/decimal-sum';
 import { groupDigits } from '@/shared/lib/number-format';
 
 import { amountText } from '@/app/(workspace)/review/_utils/report-numbers';
 
 import { headlineOf, SALES_TEXT, verdictOf } from './present-check-verdict';
-
-/** 평균 낙찰 수(기대 낙찰)의 소수 자리다(계약 canonicalDecimal 6자리). */
-const EXPECTED_SCALE = 6;
 
 /** 모델 이름과 한 줄 설명이다. 원천은 값 모델 장부(`docs/architecture/value-model-registry.md`)다. 모르는 id는 id를 대문자로 쓴다. */
 const MODEL_WORDS: Readonly<Record<string, { readonly kind: string; readonly desc: string }>> = {
@@ -143,13 +139,6 @@ function tally(figures: readonly Figures[]): CheckTally {
   };
 }
 
-function expected(figures: readonly Figures[]): bigint {
-  return sumAtScale(
-    figures.map((figure) => figure.expectedWins),
-    EXPECTED_SCALE
-  );
-}
-
 const NONE_WORDS = {
   'below-memory-minimum': { label: '자료 없음', reason: '직전 3개월 입찰 공고가 적어요' },
   'no-model': { label: '모형 없음', reason: '이 달 계산에 쓸 모형이 아직 없어요' }
@@ -225,8 +214,9 @@ export function presentCheckCard(
       verdict,
       models.verdict.months,
       selectedName,
-      expected(compared.map((entry) => entry.value)),
-      expected(compared.map((entry) => entry.month.actual))
+      // 선정 모델 줄이 센 달과 같은 달의 재생 낙찰 건수다. 화면의 선정 줄 건수·'같은 달 실제' 건수와 같다.
+      compared.reduce((sum, entry) => sum + entry.value.replayWins, 0),
+      compared.reduce((sum, entry) => sum + entry.month.actual.replayWins, 0)
     ),
     periodText: first === undefined || last === undefined ? '' : rangeText(first.month, last.month),
     auctions: models.months.reduce((sum, month) => sum + month.auctionCount, 0),
