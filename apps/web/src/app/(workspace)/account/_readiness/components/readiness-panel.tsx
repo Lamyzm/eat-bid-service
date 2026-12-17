@@ -180,27 +180,37 @@ export function ReadinessPanel({
             <Row
               index={2}
               label='이용권'
-              status={pass === null ? <Skeleton className='h-5 w-20' /> : pass.status}
+              status={
+                pass === null ? (
+                  <Skeleton className='h-5 w-20' />
+                ) : (
+                  // 만료일은 상태와 한 줄에 둔다(와이어 `이용 중 · 만료일`). 판이 넓으면 오른쪽 이용권 판이 말하므로 접는다.
+                  <span className='flex flex-wrap items-baseline gap-x-3'>
+                    <span>{pass.status}</span>
+                    {pass.expiresOn ? (
+                      <span className='account-pass-extra text-label'>
+                        <span className='text-ink-3'>만료일</span>{' '}
+                        <span className='tabular-nums'>{pass.expiresOn}</span>
+                      </span>
+                    ) : null}
+                  </span>
+                )
+              }
               done={pass?.done ?? false}
               current={step === 'pass'}
             >
               {/* 만료일·사실·연장 길·문의는 넓은 화면에서 오른쪽 이용권 판이 같은 말을 하므로 그 판이 설 때 이 줄에서는 접는다. 상태와
                   연락받을 번호(할 일)만 남는다(account-screen.css). */}
-              {pass?.expiresOn ? (
-                <span className='account-pass-extra'>
-                  <span className='text-ink-3'>만료일</span>{' '}
-                  <span className='tabular-nums'>{pass.expiresOn}</span>
-                </span>
-              ) : null}
               {pass?.fact ? (
                 <span className='account-pass-extra text-ink-2'>{pass.fact}</span>
               ) : null}
-              {pass?.renewal ? (
-                <span className='account-pass-extra text-ink-2'>{pass.renewal}</span>
-              ) : null}
-              {/* 연장할 길(이용 중·만료)과 처음 받을 길(없음) 모두 문의가 행동이다 — 이용 중이라고 문의를 빼면 연장 말만 남은 막다른 줄이 된다. */}
+              {/* 연장 길과 문의는 한 줄이다. 연장할 길(이용 중·만료)과 처음 받을 길(없음) 모두 문의가 행동이다 — 이용 중이라고 문의를
+                  빼면 연장 말만 남은 막다른 줄이 된다. */}
               {pass !== null && (!pass.done || pass.renewal !== null) ? (
-                <OperatorContactLine scope={scope} className='account-pass-extra' />
+                <span className='account-pass-extra flex flex-wrap items-baseline gap-x-3'>
+                  {pass.renewal ? <span className='text-ink-2'>{pass.renewal}</span> : null}
+                  <OperatorContactLine scope={scope} />
+                </span>
               ) : null}
               {pass !== null && !pass.done ? (
                 <ContactPhoneRow scope={scope} canWrite={canWrite} />

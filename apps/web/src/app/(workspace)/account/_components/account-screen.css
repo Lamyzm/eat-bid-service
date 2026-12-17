@@ -1,7 +1,7 @@
 /*
  * 내 계정 사업장 탭 판 배치다(screen-system §4 판 꼴, 와이어 내 계정 A안 #317). 왼쪽 줄기에 준비 순서와 사업장 판이 위아래로 선다. 판 폭
  * 1700px(창 1920)부터 오른쪽에 이용권 판(520)이 선다 — 그보다 좁으면 준비 순서의 이용권 줄이 같은 말을 해서 그리지 않는다. 2400px부터 줄기는
- * 표 최대 폭(1600)에서 멈추고 이용권 판(560)과 함께 덩이째 가운데다.
+ * 1920, 이용권 판은 640에서 멈추고 덩이째 가운데다 — 3840에서 바깥 빈칸이 20% 안이다(줄기를 1600에서 멈추면 22%).
  * 와이어의 2560 셋째 칸(지난 리포트)은 리포트 화면(#1092)이 생길 때 그 조각이 더한다 — 없는 판을 지어 채우지 않는다(§4).
  */
 /* container query는 container 자신을 꾸미지 못한다. 그래서 바깥 틀(layout의 PageFrame)이 container이고 판은 그 안의 grid다. */
@@ -47,7 +47,7 @@
 
 @container account-board (width >= 2400px) {
   .account-board {
-    grid-template-columns: minmax(0, 100rem) 35rem;
+    grid-template-columns: minmax(0, 120rem) 40rem;
     justify-content: center;
   }
 }
@@ -58,7 +58,7 @@
   .account-frame > * {
     justify-self: center;
     width: 100%;
-    max-width: 136rem;
+    max-width: 161rem;
   }
 }
 

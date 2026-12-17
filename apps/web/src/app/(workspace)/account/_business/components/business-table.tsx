@@ -119,7 +119,7 @@ export function BusinessTable({
                   {extension}
                 </TableCell>
                 <TableCell
-                  className={`${WIDE_ONLY} max-w-80 truncate ${business.location === null ? 'text-ink-3' : ''}`}
+                  className={`${WIDE_ONLY} ${business.location === null ? 'text-ink-3' : ''}`}
                 >
                   {address}
                 </TableCell>
