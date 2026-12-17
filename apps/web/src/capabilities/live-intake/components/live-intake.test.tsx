@@ -68,6 +68,23 @@ describe('수집 즉시 반영 — 화면에 꽂은 꼴', () => {
     expect(ui().getByRole('status').textContent).toBe('새 공고 1건 들어옴');
   });
 
+  test('붙들지 않으면 받은 줄을 같은 렌더에서 끼워 `맨 위로` 칩이 한 번도 그려지지 않는다(#1086)', async () => {
+    const server = new DemoIntakeServer();
+    const app = mount(server, status('41', '2026-12-14T01:40:00Z'));
+    // 렌더마다 칩이 DOM에 있었는지 잡는다. 대기열을 거쳐 다음 렌더에 끼우면 그 사이 렌더에 칩이 한 번 나타난다.
+    let chipSeen = false;
+    const observer = new MutationObserver(() => {
+      if (document.body.textContent?.includes('맨 위로')) chipSeen = true;
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    server.publish('41', '42', '2026-12-14T01:40:30Z', [row('12', '김해외동초등학교', 5)]);
+    app.poll(status('42', '2026-12-14T01:41:00Z'));
+
+    await waitFor(() => expect(schools()[0]).toBe('김해외동초등학교'));
+    observer.disconnect();
+    expect(chipSeen).toBe(false);
+  });
+
   test('멈추면 받은 줄은 `새 N건 · 맨 위로` 뒤에서 기다리고, 다시 켜면 끼우며 초점이 그 줄 링크로 간다', async () => {
     const user = userEvent.setup();
     const server = new DemoIntakeServer();
