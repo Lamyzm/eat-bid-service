@@ -32,14 +32,17 @@ import './review-screen.css';
 /** 판 꼴의 안쪽 판이다. `firm`은 다시 계산한 성적 칸과 업체 판을 넓은 판에서 나란히, `single`은 판 하나를 최대 폭까지 세운다. */
 function Board({
   kind,
+  solo = false,
   children
 }: {
   readonly kind: 'firm' | 'single';
+  /** 보여 주기에서 업체 판이 빠지는가(다시 계산한 성적이 선 때). 그때만 남은 칸이 판을 혼자 쓴다. */
+  readonly solo?: boolean;
   readonly children: ReactNode;
 }) {
   return (
     <div className='review-body'>
-      <div className='review-board' data-board={kind}>
+      <div className='review-board' data-board={kind} data-solo={solo}>
         {children}
       </div>
     </div>
@@ -91,7 +94,7 @@ function ReviewFocusView({ view }: { readonly view: ReviewBoard }) {
     case 'firm':
       // 다시 계산한 성적이 있으면 업체에 보여 줄 때 그 판 하나만 남긴다. 장부 판의 표지는 다른 규칙이라 둘이 엇갈릴 수 있다(#465).
       return (
-        <Board kind='firm'>
+        <Board kind='firm' solo={view.focus.check.kind === 'scored'}>
           {/* 업체가 바뀌면 칸을 새로 그린다. 같은 칸이 남으면 갈래가 바뀐 것으로 읽혀 초점이 튄다. */}
           <CheckPanel
             key={view.focus.head.firmId}

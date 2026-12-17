@@ -2,9 +2,9 @@
  * 성적 화면의 판 배치다(판 꼴, screen-system §4, #1073). 틀은 셸 칸 전부를 쓰고 안쪽 판이 폭을 나눠 쓴다 — 틀만 가운데에 두고 안쪽을
  * 비우지 않는다(사장님 2026-12-16).
  * - 운영자 업체 둘러보기: 판 폭이 1800px부터 다시 계산한 성적 칸(넓은 표)과 업체 판을 3:2로 나란히 세운다.
- * - 보여 주기에서는 업체 판이 빠지므로 다시 계산한 성적 칸 하나가 판 폭을 쓴다.
- * - 사장님 화면(사업장별 요약 표·사업장 판 하나)은 180rem까지 늘고 가운데에 선다. 표 하나가 그보다 넓어지면 이름과 숫자 사이가 판의
- *   4분의 1 넘게 빈다(layout-grammar 시험의 줄 안 빈칸). 그래서 아주 넓은 창(4800 넘게)에서는 바깥 여백이 20%를 넘는다 — 옆에 세울
+ * - 보여 주기에서 업체 판이 빠지면(성적이 선 때) 다시 계산한 성적 칸 하나가 125rem까지 늘고 가운데에 선다.
+ * - 사장님 화면(사업장별 요약 표·사업장 판 하나)은 150rem까지 늘고 가운데에 선다. 표 하나가 그보다 넓어지면 이름과 숫자 사이가 판의
+ *   4분의 1 넘게 빈다(layout-grammar 시험의 줄 안 빈칸). 그래서 아주 넓은 창(4000 넘게)에서는 바깥 여백이 20%를 넘는다 — 옆에 세울
  *   둘째 판(달 추이 줄기, #976)이 생기면 푼다.
  */
 /* container query는 container 자신을 꾸미지 못한다. 그래서 바깥 틀이 container이고 판은 그 안의 grid다. */
@@ -19,7 +19,7 @@
 }
 .review-board[data-board='single'] {
   width: 100%;
-  max-width: 180rem;
+  max-width: 150rem;
   margin-inline: auto;
 }
 
@@ -27,9 +27,12 @@
   .review-board[data-board='firm'] {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
-  /* 보여 주기·인쇄에서 업체 판이 빠지면 남은 칸 하나가 판 폭을 쓴다. */
-  [data-presenting='true'] .review-board[data-board='firm'] {
+  /* 보여 주기에서 업체 판이 빠지면(성적이 선 때만, `data-solo`) 남은 칸 하나가 125rem까지 늘고 가운데에 선다 — 한 칸이 판 폭을
+     다 쓰면 3840에서 막대와 표 칸 사이가 크게 빈다. */
+  [data-presenting='true'] .review-board[data-board='firm'][data-solo='true'] {
     grid-template-columns: minmax(0, 1fr);
+    max-width: 125rem;
+    margin-inline: auto;
   }
 }
 
