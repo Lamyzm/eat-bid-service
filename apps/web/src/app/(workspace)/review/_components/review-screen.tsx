@@ -27,6 +27,24 @@ import { MonthTable } from '../_trend/components/month-table';
 import { MonthTrend } from '../_trend/components/month-trend';
 import type { BusinessBoard, ReviewBoard, ReviewView } from '../load-review-page';
 import { ReviewFrame } from './review-frame';
+import './review-screen.css';
+
+/** 판 꼴의 안쪽 판이다. `firm`은 다시 계산한 성적 칸과 업체 판을 넓은 판에서 나란히, `single`은 판 하나를 최대 폭까지 세운다. */
+function Board({
+  kind,
+  children
+}: {
+  readonly kind: 'firm' | 'single';
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className='review-body'>
+      <div className='review-board' data-board={kind}>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 const linkClass = 'text-body font-bold text-brand-strong hover:underline';
 
@@ -73,7 +91,7 @@ function ReviewFocusView({ view }: { readonly view: ReviewBoard }) {
     case 'firm':
       // 다시 계산한 성적이 있으면 업체에 보여 줄 때 그 판 하나만 남긴다. 장부 판의 표지는 다른 규칙이라 둘이 엇갈릴 수 있다(#465).
       return (
-        <>
+        <Board kind='firm'>
           {/* 업체가 바뀌면 칸을 새로 그린다. 같은 칸이 남으면 갈래가 바뀐 것으로 읽혀 초점이 튄다. */}
           <CheckPanel
             key={view.focus.head.firmId}
@@ -83,14 +101,22 @@ function ReviewFocusView({ view }: { readonly view: ReviewBoard }) {
           <div className={view.focus.check.kind === 'scored' ? hiddenWhilePresenting : undefined}>
             <BusinessCard board={view.focus.board} view={view} />
           </div>
-        </>
+        </Board>
       );
     case 'firm-missing':
       return <EmptyState title='이 업체 투찰 기록을 찾지 못했어요.' />;
     case 'all':
-      return <BusinessSummary rows={view.focus.rows} rangeText={view.rangeText} />;
+      return (
+        <Board kind='single'>
+          <BusinessSummary rows={view.focus.rows} rangeText={view.rangeText} />
+        </Board>
+      );
     case 'business':
-      return <BusinessCard board={view.focus.board} view={view} />;
+      return (
+        <Board kind='single'>
+          <BusinessCard board={view.focus.board} view={view} />
+        </Board>
+      );
     case 'missing':
       return (
         <EmptyState
