@@ -17,6 +17,7 @@ export type ArtKey =
   | "forbidden"
   | "empty-results"
   | "empty-area-search"
+  | "empty-area-period"
   | "empty-work"
   | "empty-work-filtered"
   | "empty-today-notices"

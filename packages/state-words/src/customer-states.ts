@@ -113,7 +113,7 @@ export const CUSTOMER_STATES: Dictionary = Object.freeze({
   "block.empty.work": entry("block.empty.work", { weight: "block", title: "진행 중인 공고가 없어요", art: "empty-work", motion: "none", tone: "neutral" }),
   // 걸어 둔 조건 때문에 빈 목록이다. 할 일(조건 지우기)은 화면이 단추로 붙인다 — 조건 상태는 화면이 안다.
   "block.empty.work-filtered": entry("block.empty.work-filtered", { weight: "block", title: "조건에 맞는 공고가 없어요", art: "empty-work-filtered", motion: "none", tone: "neutral" }),
-  "block.empty.area-period": entry("block.empty.area-period", { weight: "block", title: "이 기간에 올라온 공고가 없어요", detail: () => ["같은 시도의 다른 지역을 골라 보세요."], art: "empty-work", motion: "none", tone: "neutral" }),
+  "block.empty.area-period": entry("block.empty.area-period", { weight: "block", title: "이 기간에 올라온 공고가 없어요", detail: () => ["같은 시도의 다른 지역을 골라 보세요."], art: "empty-area-period", motion: "none", tone: "neutral" }),
   "block.empty.today-notices": entry("block.empty.today-notices", { weight: "block", title: "오늘 들어온 새 공고가 아직 없어요", art: "empty-today-notices", motion: "none", tone: "neutral" }),
   "block.empty.today-results": entry("block.empty.today-results", { weight: "block", title: "오늘 받은 개찰 결과가 아직 없어요", art: "empty-today-results", motion: "none", tone: "neutral" }),
   "block.no-business": entry("block.no-business", { weight: "block", title: "등록한 사업장이 없어요", actions: [{ kind: "register", label: "사업장 등록" }], art: "no-business", motion: "once", tone: "brand" }),
