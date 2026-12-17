@@ -11,13 +11,14 @@ export const SALES_TEXT = {
   undecided: '판단 불가'
 } as const;
 
-/** 두 평균의 배수를 소수 첫째로 낸다. 1.0배 이하나 분모 0이면 null이다. */
-function ratioText(top: bigint, bottom: bigint): string | null {
-  if (bottom === BigInt(0)) return null;
-  const tenths = (top * BigInt(20) + bottom) / (bottom * BigInt(2));
-  // 1.0배는 차이를 말하지 못한다. 표지는 금액으로, 배수는 건수로 정해 둘이 이렇게 가까울 수 있다.
-  if (tenths <= BigInt(10)) return null;
-  return `${tenths / BigInt(10)}.${tenths % BigInt(10)}배`;
+/** 두 건수의 배수를 소수 첫째로 반올림해 낸다. 1.0배 이하나 분모 0이면 null이다. */
+function ratioText(top: number, bottom: number): string | null {
+  if (bottom === 0) return null;
+  // 정수 건수끼리 반올림한다(부동소수 꼬리 없이). 15 ÷ 9 = 1.67 → 1.7배.
+  const tenths = Math.floor((top * 20 + bottom) / (bottom * 2));
+  // 1.0배는 차이를 말하지 못한다. 표지는 금액 기대로, 배수는 재생 건수로 정해 둘이 이렇게 가까울 수 있다.
+  if (tenths <= 10) return null;
+  return `${Math.floor(tenths / 10)}.${tenths % 10}배`;
 }
 
 export function verdictOf(verdict: { readonly mark: string; readonly auctions: number }): Verdict {
@@ -41,17 +42,22 @@ export function headlineOf(
   verdict: Verdict,
   verdictMonths: number,
   name: string,
-  ours: bigint,
-  mine: bigint
+  ours: number,
+  mine: number
 ): string | null {
+  // 문장에 두 건수를 함께 적는다. 바로 아래 줄의 숫자와 같아서 손님이 계산기로 나눠도 같은 배수가 나온다(#1041 총괄 지적).
   switch (verdict.kind) {
     case 'eatbid-better': {
       const ratio = ours > mine ? ratioText(ours, mine) : null;
-      return ratio === null ? null : `평균으로 보면 ${name} 값이 내 값보다 ${ratio} 많이 따요`;
+      return ratio === null
+        ? null
+        : `${name} 값 낙찰 ${groupDigits(ours)}건은 실제 낙찰 ${groupDigits(mine)}건의 ${ratio}예요`;
     }
     case 'mine-better': {
       const ratio = mine > ours ? ratioText(mine, ours) : null;
-      return ratio === null ? null : `평균으로 보면 내 값이 ${name} 값보다 ${ratio} 많이 따요`;
+      return ratio === null
+        ? null
+        : `실제 낙찰 ${groupDigits(mine)}건은 ${name} 값 낙찰 ${groupDigits(ours)}건의 ${ratio}예요`;
     }
     case 'not-yet':
       // 까닭은 서버가 센 달 수로 가른다. 공고 수 문턱을 화면이 다시 들지 않는다.
