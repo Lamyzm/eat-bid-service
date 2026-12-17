@@ -57,9 +57,18 @@ export interface AwardAxis {
 
 const num = (text: string) => Number(text);
 
+/** 위 끝이 담을 점의 몫이다. 한 지역은 공고가 수백 건이라 멀리 떨어진 몇 건에 맞추면 하한선 바로 위에 몰린 점이 납작해진다. */
+const TOP_SHARE = 0.95;
+
+/**
+ * 세로 위 끝이다. 점의 95%가 드는 가장 낮은 칸을 고르고, 그 위 점은 `↑ N건`으로 센다. 학교 그림(점 수십 건)은 가장 높은 점에 맞추지만
+ * 지역은 점이 많아 꼬리 몇 건이 축을 다섯 배로 늘린다(김해시 합성 표본 1.5%p → 0.3%p). 이 몫은 축을 고르는 데만 쓰고 숫자로 보이지 않는다.
+ */
 export function topPp(gaps: readonly string[]): number {
-  const highest = Math.max(0, ...gaps.map(num));
-  return TOP_STEPS.find((step) => highest <= step) ?? TOP_STEPS[TOP_STEPS.length - 1];
+  const sorted = gaps.map(num).toSorted((a, b) => a - b);
+  const index = Math.max(0, Math.ceil(sorted.length * TOP_SHARE) - 1);
+  const covered = Math.max(0, sorted[index] ?? 0);
+  return TOP_STEPS.find((step) => covered <= step) ?? TOP_STEPS[TOP_STEPS.length - 1];
 }
 
 /**

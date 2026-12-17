@@ -45,22 +45,26 @@ function MonthPlot({
             rx={2}
             className='fill-ink-2'
           />
-          <text
-            x={column.x}
-            y={column.barTop - 6}
-            textAnchor='middle'
-            className='fill-ink-1 text-label tabular-nums'
-          >
-            {column.month.count}
-          </text>
-          <text
-            x={column.x}
-            y={layout.barBottom + 18}
-            textAnchor='middle'
-            className='fill-ink-3 text-label'
-          >
-            {column.month.label}
-          </text>
+          {column.showCount ? (
+            <text
+              x={column.x}
+              y={column.barTop - 6}
+              textAnchor='middle'
+              className='fill-ink-1 text-label tabular-nums'
+            >
+              {column.month.count}
+            </text>
+          ) : null}
+          {column.showLabel ? (
+            <text
+              x={column.x}
+              y={layout.barBottom + 18}
+              textAnchor='middle'
+              className='fill-ink-3 text-label'
+            >
+              {column.month.label}
+            </text>
+          ) : null}
         </g>
       ))}
       {layout.lineLevels.map((level) => (

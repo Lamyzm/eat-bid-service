@@ -59,6 +59,9 @@ export interface MonthLayout {
     readonly width: number;
     readonly barTop: number;
     readonly lineY: number | null;
+    /** 칸이 좁으면(375) 달 이름은 두 달마다, 막대 위 숫자는 빼서 글이 겹치지 않게 한다. 숫자는 숨은 표가 늘 말한다. */
+    readonly showLabel: boolean;
+    readonly showCount: boolean;
   }[];
   readonly lineLevels: readonly { readonly y: number; readonly label: string }[];
   /** 선을 끊어 그릴 토막이다. 표본이 모자란 달에서 끊는다. */
@@ -85,8 +88,11 @@ export function monthLayout(months: readonly MonthView[], width: number): MonthL
   );
   const top = lineTop(medians);
   const line = linearScale([0, top], [lineBottom, lineTopY]);
+  const narrow = columnWidth < 36;
   const columns = months.map((month, index) => ({
     month,
+    showLabel: !narrow || index % 2 === (months.length - 1) % 2,
+    showCount: !narrow,
     x: columnWidth * index + columnWidth / 2,
     width: Math.min(48, columnWidth * 0.6),
     barTop: bar.toPixel(month.count),

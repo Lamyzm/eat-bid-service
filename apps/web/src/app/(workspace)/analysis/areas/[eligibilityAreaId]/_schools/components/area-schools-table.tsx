@@ -49,7 +49,7 @@ export function AreaSchoolsTable({
                   <TableHead scope='col' className='text-end'>
                     낙찰
                   </TableHead>
-                  <TableHead scope='col' className='text-end'>
+                  <TableHead scope='col' className='hidden text-end sm:table-cell'>
                     최근 개찰
                   </TableHead>
                   <TableHead scope='col' className='text-end'>
@@ -74,7 +74,9 @@ export function AreaSchoolsTable({
                     <TableCell className='text-end tabular-nums'>
                       {formatCount(row.awardedCount)}
                     </TableCell>
-                    <TableCell className='text-end tabular-nums'>{row.lastText}</TableCell>
+                    <TableCell className='hidden text-end tabular-nums sm:table-cell'>
+                      {row.lastText}
+                    </TableCell>
                     <TableCell className='text-end tabular-nums'>
                       {row.openCount === 0 ? '–' : formatCount(row.openCount)}
                     </TableCell>

@@ -20,7 +20,6 @@ import {
   AWARD_PLOT_HEIGHT,
   awardPlotModel,
   keyboardOrder,
-  type AwardDot,
   type AwardDotSource,
   type MonthTick,
   type MyBidSource
@@ -207,6 +206,8 @@ export function AwardPlot(props: AwardPlotProps) {
       <PlotFrame
         height={props.fill?.minHeight ?? AWARD_PLOT_HEIGHT}
         fill={props.fill !== undefined}
+        // 넓은 판에서는 2:1로 커진다 — 2560 이상 큰 열에서 340 높이로 두면 점이 가로로만 퍼져 납작하다.
+        grow={props.fill === undefined}
         label={props.label}
         onFrame={setFrame}
         svgProps={{ role: 'group' }}

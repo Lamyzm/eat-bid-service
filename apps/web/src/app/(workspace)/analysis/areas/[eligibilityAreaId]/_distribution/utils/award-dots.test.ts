@@ -12,11 +12,19 @@ const award = (id: string, at: number, gapPp: string): AwardDotSource => ({
 });
 
 describe('지역 낙찰 점 그림 좌표(award-dots)', () => {
-  test('세로 위 끝은 점이 다 드는 가장 낮은 칸이다', () => {
+  test('세로 위 끝은 점의 95%가 드는 가장 낮은 칸이라 멀리 떨어진 몇 건이 축을 늘리지 않는다', () => {
     expect(topPp(['0.0200', '0.2500'])).toBe(0.3);
     expect(topPp(['0.0200', '0.7000'])).toBe(0.9);
     expect(topPp(['9.0000'])).toBe(3);
     expect(topPp([])).toBe(0.3);
+    const many = [
+      ...Array.from({ length: 96 }, () => '0.0500'),
+      '1.2000',
+      '1.4000',
+      '2.0000',
+      '2.5000'
+    ];
+    expect(topPp(many)).toBe(0.3);
   });
 
   test('가로축은 기간 첫날 KST 자정부터 끝날 다음 자정까지이고 달 눈금은 그 달 가운데의 `N월`이다', () => {
