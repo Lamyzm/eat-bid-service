@@ -38,6 +38,14 @@ test.beforeAll(() => {
  * `panel`은 쪽 가운데서 시작하는 안쪽 스크롤 판(오늘 수집의 고정 판 꼴), `wide`는 가로로만 스크롤되는 표 감쌈(`overflow-x: auto`) 안에
  * 올린다.
  */
+/**
+ * 앱에서는 Tailwind `h-chip`·flex가 머리 두 줄의 높이를 고정해 건수 문장(`새 공고 2건 들어옴`)이 나타나도 목록이 밀리지 않는다. 무대는
+ * Tailwind를 싣지 않으므로 같은 고정 높이를 여기 적는다 — 적지 않으면 문장이 생기며 머리가 32px 자라 목록이 밀리고, 느린 CI 기계에서만
+ * 그 프레임이 잡혀 흔들림 0.023으로 떨어졌다(#1086). 부품 동작이 아니라 무대 배치의 차이다.
+ */
+const HEADER_ROWS =
+  '[data-slot="intake-header"]>div{display:flex;align-items:center;justify-content:flex-end;gap:12px;height:28px}[data-slot="intake-header"] p{margin:0}';
+
 async function openStage(page: Page, options: { readonly mount?: 'panel' | 'wide' } = {}) {
   await page.setViewportSize({ width: 1366, height: 768 });
   const mount =
@@ -47,7 +55,7 @@ async function openStage(page: Page, options: { readonly mount?: 'panel' | 'wide
         ? '<div style="overflow-x:auto"><div id="root"></div></div>'
         : '<div id="root"></div>';
   await page.setContent(
-    `<!doctype html><html lang="ko"><head><style>body{margin:0;padding-bottom:100vh;font:14px sans-serif}${stage.css}</style></head><body>${mount}</body></html>`
+    `<!doctype html><html lang="ko"><head><style>body{margin:0;padding-bottom:100vh;font:14px sans-serif}${HEADER_ROWS}${stage.css}</style></head><body>${mount}</body></html>`
   );
   // 모듈로 싣는다. 보통 script로 실으면 묶음의 최상위 이름이 전역을 덮는다.
   await page.addScriptTag({ content: stage.js, type: 'module' });
@@ -56,75 +64,105 @@ async function openStage(page: Page, options: { readonly mount?: 'panel' | 'wide
 
 const schools = (page: Page) => page.locator('[data-kind="row"] a').allTextContents();
 
-test('새 줄이 맨 위에 끼어도 보던 줄은 transform으로만 옮겨 흔들림이 0이다', async ({ page }) => {
-  await openStage(page);
-  const result = await page.evaluate(async () => {
-    type Shift = PerformanceEntry & { value: number; hadRecentInput: boolean };
-    let shift = 0;
-    const observer = new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as Shift[])
-        if (!entry.hadRecentInput) shift += entry.value;
-    });
-    observer.observe({ type: 'layout-shift', buffered: false });
-    const watched = document.querySelector<HTMLElement>('[data-key="105"]')!;
-    const layoutTopBefore = watched.offsetTop;
+for (const cpu of [1, 6] as const)
+  test(`새 줄이 맨 위에 끼어도 보던 줄은 transform으로만 옮겨 흔들림이 0이다(CPU ${cpu}배 느림)`, async ({
+    page
+  }) => {
+    // CI 기계처럼 느리면 받은 줄이 대기열에 머문 렌더가 한 프레임 그려져 칩이 깜빡이고 쪽이 흔들렸다(#1086). 느린 CPU로도 잰다.
+    if (cpu > 1) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
+    }
+    await openStage(page);
+    const result = await page.evaluate(async () => {
+      type Shift = PerformanceEntry & {
+        value: number;
+        hadRecentInput: boolean;
+        sources: {
+          node: Node | null;
+          previousRect: DOMRectReadOnly;
+          currentRect: DOMRectReadOnly;
+        }[];
+      };
+      let shift = 0;
+      // 흔들린 요소를 함께 적어 두어, 실패하면 무엇이 밀렸는지 메시지가 말한다.
+      const moved: string[] = [];
+      const observer = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries() as Shift[]) {
+          if (entry.hadRecentInput) continue;
+          shift += entry.value;
+          for (const source of entry.sources) {
+            const node =
+              source.node instanceof Element
+                ? source.node.outerHTML.slice(0, 120)
+                : String(source.node?.nodeName);
+            moved.push(
+              `${entry.value.toFixed(4)} ${node} y ${source.previousRect.y}→${source.currentRect.y} h ${source.previousRect.height}→${source.currentRect.height}`
+            );
+          }
+        }
+      });
+      observer.observe({ type: 'layout-shift', buffered: false });
+      const watched = document.querySelector<HTMLElement>('[data-key="105"]')!;
+      const layoutTopBefore = watched.offsetTop;
 
-    window.liveIntake!.publish('41', '42', '2026-12-14T01:40:30Z', [
-      {
-        id: '900',
-        school: '새 학교 900',
-        order: 1,
-        area: '김해',
-        arrivedAt: '2026-12-14T01:40:30Z'
-      },
-      {
-        id: '901',
-        school: '새 학교 901',
-        order: 2,
-        area: '김해',
-        arrivedAt: '2026-12-14T01:40:30Z'
-      }
+      window.liveIntake!.publish('41', '42', '2026-12-14T01:40:30Z', [
+        {
+          id: '900',
+          school: '새 학교 900',
+          order: 1,
+          area: '김해',
+          arrivedAt: '2026-12-14T01:40:30Z'
+        },
+        {
+          id: '901',
+          school: '새 학교 901',
+          order: 2,
+          area: '김해',
+          arrivedAt: '2026-12-14T01:40:30Z'
+        }
+      ]);
+      await new Promise<void>((done) => {
+        const wait = () =>
+          document.querySelector('[data-key="901"]') ? done() : requestAnimationFrame(wait);
+        wait();
+      });
+      // 자리 옮김(200ms)과 강조(2초)가 도는 동안의 이동까지 센다.
+      await new Promise((done) => setTimeout(done, 600));
+      observer.disconnect();
+
+      // 음성 대조: 같은 높이의 보통 흐름 목록 맨 위에 줄을 끼우면 아래 줄이 밀려 흔들림이 생긴다 — 이 측정이 흔들림을 잡는다는 증거다.
+      const control = document.createElement('ul');
+      control.style.cssText =
+        'position:fixed;top:0;left:0;width:300px;margin:0;padding:0;list-style:none';
+      control.innerHTML = '<li style="height:40px">가</li>'.repeat(10);
+      document.body.append(control);
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      let controlShift = 0;
+      const controlObserver = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries() as Shift[]) controlShift += entry.value;
+      });
+      controlObserver.observe({ type: 'layout-shift', buffered: false });
+      control.insertAdjacentHTML('afterbegin', '<li style="height:40px">새 줄</li>');
+      await new Promise((done) => setTimeout(done, 300));
+      controlObserver.disconnect();
+      control.remove();
+
+      return { shift, moved, controlShift, layoutTopAfter: watched.offsetTop, layoutTopBefore };
+    });
+
+    expect(await schools(page).then((names) => names.slice(0, 3))).toEqual([
+      '새 학교 900',
+      '새 학교 901',
+      '김해 학교 1'
     ]);
-    await new Promise<void>((done) => {
-      const wait = () =>
-        document.querySelector('[data-key="901"]') ? done() : requestAnimationFrame(wait);
-      wait();
-    });
-    // 자리 옮김(200ms)과 강조(2초)가 도는 동안의 이동까지 센다.
-    await new Promise((done) => setTimeout(done, 600));
-    observer.disconnect();
-
-    // 음성 대조: 같은 높이의 보통 흐름 목록 맨 위에 줄을 끼우면 아래 줄이 밀려 흔들림이 생긴다 — 이 측정이 흔들림을 잡는다는 증거다.
-    const control = document.createElement('ul');
-    control.style.cssText =
-      'position:fixed;top:0;left:0;width:300px;margin:0;padding:0;list-style:none';
-    control.innerHTML = '<li style="height:40px">가</li>'.repeat(10);
-    document.body.append(control);
-    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-    let controlShift = 0;
-    const controlObserver = new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as Shift[]) controlShift += entry.value;
-    });
-    controlObserver.observe({ type: 'layout-shift', buffered: false });
-    control.insertAdjacentHTML('afterbegin', '<li style="height:40px">새 줄</li>');
-    await new Promise((done) => setTimeout(done, 300));
-    controlObserver.disconnect();
-    control.remove();
-
-    return { shift, controlShift, layoutTopAfter: watched.offsetTop, layoutTopBefore };
+    expect(result.shift, result.moved.join('\n')).toBe(0);
+    // 보던 줄의 레이아웃 자리는 그대로이고 눈에 보이는 자리만 transform으로 옮겼다.
+    expect(result.layoutTopAfter).toBe(result.layoutTopBefore);
+    expect(result.controlShift).toBeGreaterThan(0);
+    if (cpu === 1)
+      await page.screenshot({ path: 'test-results/foundation/live-intake-arrived-1366.png' });
   });
-
-  expect(await schools(page).then((names) => names.slice(0, 3))).toEqual([
-    '새 학교 900',
-    '새 학교 901',
-    '김해 학교 1'
-  ]);
-  expect(result.shift).toBe(0);
-  // 보던 줄의 레이아웃 자리는 그대로이고 눈에 보이는 자리만 transform으로 옮겼다.
-  expect(result.layoutTopAfter).toBe(result.layoutTopBefore);
-  expect(result.controlShift).toBeGreaterThan(0);
-  await page.screenshot({ path: 'test-results/foundation/live-intake-arrived-1366.png' });
-});
 
 test('목록을 내려 읽는 중이면 새 줄은 `새 공고 N건 · 맨 위로` 뒤에서 기다리고, 누르면 끼우며 초점이 그 줄로 간다', async ({
   page
@@ -148,7 +186,10 @@ test('목록을 내려 읽는 중이면 새 줄은 `새 공고 N건 · 맨 위�
   await expect(chip).toBeAttached();
   expect((await schools(page))[0]).toBe('김해 학교 1');
 
-  await chip.click();
+  // 쪽을 움직이지 않고 누른다. 무대 머리는 위에 붙지 않아 칩이 화면 밖이고, `click()`은 누르기 전에 쪽을 올리는데 그러면 목록 머리가
+  // 보여 읽는 중이 풀리고 기다리던 줄이 먼저 끼며 칩이 사라진다(#1086 — 쪽을 올리면 끼우는 것은 의도된 동작이다). 화면에서는 칩이
+  // 머리에 붙어 보이는 채로 눌린다.
+  await chip.dispatchEvent('click');
   await expect(page.getByRole('link', { name: '새 학교 900' })).toBeFocused();
   expect((await schools(page))[0]).toBe('새 학교 900');
 });
