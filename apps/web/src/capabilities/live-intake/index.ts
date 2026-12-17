@@ -1,5 +1,9 @@
 export { ArrivedMark } from './components/arrived-mark';
-export { IntakeHeader, type IntakeHeaderProps } from './components/intake-header';
+export {
+  IntakeHeader,
+  IntakeLaneText,
+  type IntakeHeaderProps
+} from './components/intake-header';
 export { LiveList, type LiveListProps } from './components/live-list';
 export { useIntakeStatus, type IntakeStatusRead } from './hooks/use-intake-status';
 export {
@@ -11,7 +15,7 @@ export {
 export { usePause, type PauseControl } from './hooks/use-pause';
 export { streamCountOf, type LiveGroup } from './utils/live-layout';
 export type { LiveRowKeying } from './utils/merge-rows';
-export type { ArrivalBatch, IntakeNoun } from './utils/present-intake';
+export type { ArrivalBatch, IntakeLaneView, IntakeNoun } from './utils/present-intake';
 export {
   presentIntakeHeader,
   type IntakeHeaderInput,

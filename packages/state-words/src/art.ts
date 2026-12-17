@@ -19,6 +19,8 @@ export type ArtKey =
   | "empty-area-search"
   | "empty-work"
   | "empty-work-filtered"
+  | "empty-today-notices"
+  | "empty-today-results"
   | "no-business"
   | "loading"
   | "pass-waiting"

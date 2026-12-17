@@ -89,4 +89,37 @@ describe("업체 상세 use case 규칙(#936)", () => {
     })));
     expect(exit).toBeInstanceOf(FirmQueryInvalid);
   });
+
+  test("머리 찾기 업체 묶음은 하루 검색 횟수를 쓰지 않고 앞 다섯 줄과 전체 수를 낸다(#1005)", async () => {
+    const usage: FirmSearchUsageStore = {
+      consume: () => { throw new Error("횟수를 쓰면 안 된다"); },
+      read: () => { throw new Error("횟수를 읽으면 안 된다"); },
+    };
+    const row = (id: bigint) => ({
+      supplierPartyId: id,
+      name: `축산${id}`,
+      sameName: false,
+      lastBidAt: NOW,
+      recentAuctionCount: 1,
+      recentWonCount: 0,
+      topOrganization: null,
+    });
+    let asked = 0;
+    const reader = unusedReader({
+      search: async (input) => {
+        asked = input.limit;
+        return { kind: "page", rows: [1n, 2n, 3n, 4n, 5n].map(row), sameNameCount: 0, totalCount: 42 };
+      },
+    });
+    const search = new SearchFirms(reader, usage, { holdsPass: async () => true }, fixedClock(NOW), 100);
+    const result = await Effect.runPromise(search.preview({ workspaceId: 1n, text: "축산", limit: 5 }));
+    expect(asked).toBe(5);
+    expect(result.kind === "ready" ? [result.value.rows.length, result.value.totalCount] : null).toEqual([5, 42]);
+  });
+
+  test("이용권이 없으면 머리 찾기 업체 묶음도 읽지 않는다", async () => {
+    const usage: FirmSearchUsageStore = { consume: async () => 1, read: async () => 1 };
+    const search = new SearchFirms(unusedReader(), usage, { holdsPass: async () => false }, fixedClock(NOW), 100);
+    expect(await Effect.runPromise(search.preview({ workspaceId: 1n, text: "축산", limit: 5 }))).toEqual({ kind: "no-pass" });
+  });
 });

@@ -26,13 +26,21 @@ export async function listValueCheckTargetsWith(
 
 export async function getValueCheckScoreWith(
   request: ContractRequest,
-  input: { readonly valueCheckTargetId: string; readonly signal?: AbortSignal }
+  input: {
+    readonly valueCheckTargetId: string;
+    /** 개찰 달 범위다. 없으면 서버가 성적 끝 달까지 지난 1년을 낸다(#1041). */
+    readonly range?: { readonly from: string; readonly to: string };
+    readonly signal?: AbortSignal;
+  }
 ): Promise<ValueCheckScoreV1Response> {
   return await request({
     operation: operations.getValueCheckScore,
     path: { valueCheckTargetId: input.valueCheckTargetId },
     // 모델별 줄과 이번 달 선정을 함께 받는다(#1041). 옛 server는 이 query를 읽지 않아 models 없이 답한다.
-    query: { include: 'models' },
+    query:
+      input.range === undefined
+        ? { include: 'models' }
+        : { include: 'models', from: input.range.from, to: input.range.to },
     signal: input.signal
   });
 }
@@ -40,7 +48,12 @@ export async function getValueCheckScoreWith(
 /** 번호는 서버가 등록 사업자와 같은 대조 규칙으로 업체 하나에 잇는다. 번호가 업체 둘을 가리키면 거절 결과로 돌아온다. */
 export async function addValueCheckTargetWith(
   request: ContractRequest,
-  input: { readonly businessNumber: string; readonly reason: string }
+  input: {
+    readonly businessNumber: string;
+    readonly reason: string;
+    /** 재생할 끝난 달 수다. 없으면 서버가 지난 1년으로 넣는다. */
+    readonly periodMonths?: 12 | 24 | 36;
+  }
 ): Promise<ValueCheckCommandResult> {
   return await request({
     operation: operations.addValueCheckTarget,

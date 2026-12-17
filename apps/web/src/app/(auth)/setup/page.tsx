@@ -19,11 +19,11 @@ import {
 } from '@/shell/auth/return-path';
 import { dehydrateServerReads } from '@/shell/providers/server-hydration';
 
-import { SetupScreen } from './_ui/setup-screen';
-import { SetupScreenSkeleton } from './_ui/setup-screen-skeleton';
+import { SetupScreen } from './_components/setup-screen';
+import { SetupScreenSkeleton } from './_components/setup-screen-skeleton';
 import { constructMetadata } from '@/shell/site/metadata';
 
-export const metadata = constructMetadata({ title: '내 설정' });
+export const metadata = constructMetadata({ title: '내 계정' });
 
 type SetupPageProps = PageProps<'/setup'>;
 

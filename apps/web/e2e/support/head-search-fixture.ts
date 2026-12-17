@@ -1,8 +1,11 @@
 /**
  * @module 책임: 머리 찾기(`search`, #938)를 재현하는 브라우저 검증 전용 fixture 응답기다. 제품 코드는 import하지 않는다. `김해`는 지역 하나와
- * 학교 다섯(첫째가 학교 상세 fixture의 진영대창초 42), 숫자 여섯 자리는 열린 공고 하나, 그 밖은 빈 묶음을 낸다.
+ * 학교 다섯(첫째가 학교 상세 fixture의 진영대창초 42), 숫자 여섯 자리는 열린 공고 하나, 그 밖은 빈 묶음을 낸다. `include=firms`면 업체 묶음을
+ * 더한다(#1005, `가람`은 다섯 줄·전체 열두 곳).
  */
 import { headSearchV1ResponseSchema, searchV1Operations } from '@eatbid/contracts/api/v1/search';
+
+import { headSearchFirms } from './firm-fixture';
 
 const AS_OF = '2026-12-16T09:00:00Z';
 const area = {
@@ -60,7 +63,11 @@ export function headSearchResponse(request: Request): Response | null {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.pathname !== searchV1Operations.search.openApiPath)
     return null;
+  const q = url.searchParams.get('q') ?? '';
+  const body = responseFor(q);
   return Response.json(
-    headSearchV1ResponseSchema.parse(responseFor(url.searchParams.get('q') ?? ''))
+    headSearchV1ResponseSchema.parse(
+      url.searchParams.get('include') === 'firms' ? { ...body, firms: headSearchFirms(q) } : body
+    )
   );
 }

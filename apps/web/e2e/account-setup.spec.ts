@@ -53,19 +53,32 @@ async function initializeAccount(page: Page): Promise<void> {
 
 async function registerBusiness(page: Page, businessNumber: string): Promise<void> {
   await page.getByLabel('사업자등록번호').fill(businessNumber);
-  await page.getByRole('button', { name: '등록', exact: true }).click();
-  await expect(page.getByText(displayNumber(businessNumber))).toBeVisible();
+  await page.getByRole('button', { name: '사업장 추가', exact: true }).click();
+  await expect(
+    page.getByText(`${displayNumber(businessNumber)} 사업장을 등록했어요`)
+  ).toBeVisible();
 }
 
 function displayNumber(businessNumber: string): string {
   return `${businessNumber.slice(0, 3)}-${businessNumber.slice(3, 5)}-${businessNumber.slice(5)}`;
 }
 
-// 칸 이름은 업체명이 관측되면 번호 앞에 업체명을 둔다(EAT-338). 칸은 번호로 가려낸다.
-function businessSection(page: Page, businessNumber: string) {
-  return page.getByRole('region', {
+// 칸 이름은 업체명이 관측되면 번호 앞에 업체명을 둔다(EAT-338). 칸은 번호로 가려낸다. 사업장이 둘 이상이면 표라서 그 줄의 `고치기`를
+// 눌러야 주소 칸 구역이 펴진다(#1065). 한 곳이면 카드가 곧 그 구역이다.
+async function businessSection(page: Page, businessNumber: string) {
+  const region = page.getByRole('region', {
     name: new RegExp(`^등록 사업자 (.+ )?${displayNumber(businessNumber)}$`)
   });
+  const edit = page.getByRole('button', {
+    name: new RegExp(`${displayNumber(businessNumber)} 고치기$`)
+  });
+  await region.or(edit).first().waitFor();
+  if ((await region.count()) === 0) await edit.click();
+  return region;
+}
+
+function businessRow(page: Page, businessNumber: string) {
+  return page.getByRole('row').filter({ hasText: displayNumber(businessNumber) });
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -133,10 +146,10 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await registerBusiness(firstPage, unobservedNumber);
 
     await expect(
-      businessSection(firstPage, observedNumber).getByText('eaT 투찰 기록을 찾았어요')
+      businessRow(firstPage, observedNumber).getByText('찾았어요', { exact: true })
     ).toBeVisible();
     await expect(
-      businessSection(firstPage, unobservedNumber).getByText('이 사업자번호의 투찰 기록을 아직 못 찾았어요')
+      businessRow(firstPage, unobservedNumber).getByText('아직 못 찾았어요', { exact: true })
     ).toBeVisible();
     await expect(firstPage.getByText('참여 기록 없음')).toHaveCount(0);
     await firstPage.screenshot({ path: 'test-results/auth/setup-registered.png', fullPage: true });
@@ -149,24 +162,27 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await firstPage.keyboard.type(another);
     await firstPage.keyboard.press('Enter');
 
-    await expect(firstPage.getByText(displayNumber(another))).toBeVisible();
+    await expect(
+      firstPage.getByText(`${displayNumber(another)} 사업장을 등록했어요`)
+    ).toBeVisible();
+    await expect(businessRow(firstPage, another)).toHaveCount(1);
     // 성공한 등록은 입력을 비워 같은 번호가 두 번 제출되지 않게 한다.
     await expect(firstPage.getByLabel('사업자등록번호')).toHaveValue('');
   });
 
   test('형식이 틀린 번호는 서버에 보내기 전에 화면이 이유를 말한다', async () => {
     await firstPage.getByLabel('사업자등록번호').fill('124-81-00997');
-    await firstPage.getByRole('button', { name: '등록', exact: true }).click();
+    await firstPage.getByRole('button', { name: '사업장 추가', exact: true }).click();
 
     await expect(firstPage.getByText('숫자 열 자리 사업자등록번호를 확인해 주세요')).toBeVisible();
     // 형식 실패는 서버에 가지 않는다. 등록 수가 늘지 않았음을 목록 길이로 확인한다.
-    await expect(firstPage.getByRole('region', { name: /^등록 사업자 / })).toHaveCount(3);
+    await expect(firstPage.locator('[data-slot="table"] tbody tr')).toHaveCount(3);
     await firstPage.getByLabel('사업자등록번호').fill('');
   });
 
   test('같은 번호를 두 번 등록하면 이미 등록됐다고 말한다', async () => {
     await firstPage.getByLabel('사업자등록번호').fill(observedNumber);
-    await firstPage.getByRole('button', { name: '등록', exact: true }).click();
+    await firstPage.getByRole('button', { name: '사업장 추가', exact: true }).click();
 
     await expect(
       firstPage.getByText('이미 등록된 사업장이거나 등록할 수 있는 수를 넘었어요.')
@@ -175,13 +191,13 @@ test.describe('로그인 계정의 사업자 설정', () => {
   });
 
   test('사업장 주소를 저장하고 비우면 실제로 지워지며 새로고침 뒤 서버에서 복원된다', async () => {
-    const section = businessSection(firstPage, observedNumber);
+    const section = await businessSection(firstPage, observedNumber);
     await section.getByLabel('사업장 주소 (선택)').fill('경상남도 김해시 김해대로 2401');
     await section.getByRole('button', { name: '저장' }).click();
     await expect(section.getByRole('button', { name: '주소 지우기' })).toBeVisible();
 
     await firstPage.reload();
-    const restored = businessSection(firstPage, observedNumber);
+    const restored = await businessSection(firstPage, observedNumber);
     await expect(restored.getByLabel('사업장 주소 (선택)')).toHaveValue(
       '경상남도 김해시 김해대로 2401'
     );
@@ -190,7 +206,7 @@ test.describe('로그인 계정의 사업자 설정', () => {
     await expect(restored.getByRole('button', { name: '주소 지우기' })).toHaveCount(0);
     await firstPage.reload();
     await expect(
-      businessSection(firstPage, observedNumber).getByLabel('사업장 주소 (선택)')
+      (await businessSection(firstPage, observedNumber)).getByLabel('사업장 주소 (선택)')
     ).toHaveValue('');
   });
 
@@ -207,10 +223,11 @@ test.describe('로그인 계정의 사업자 설정', () => {
 
   test('다른 계정은 같은 번호를 등록할 수 있고 서로의 목록과 주소를 보지 못한다', async () => {
     await initializeAccount(secondPage);
-    await expect(secondPage.getByText('아직 등록한 사업자가 없습니다.')).toBeVisible();
+    // 사업장이 없으면 사업장 자리에 추가 칸이 서고 준비 순서는 등록 전이다(#1065).
+    await expect(secondPage.getByText('등록 전', { exact: true })).toBeVisible();
 
     await registerBusiness(secondPage, observedNumber);
-    const section = businessSection(secondPage, observedNumber);
+    const section = await businessSection(secondPage, observedNumber);
     await section.getByLabel('사업장 주소 (선택)').fill(SECOND_ADDRESS);
     await section.getByRole('button', { name: '저장' }).click();
     await expect(section.getByRole('button', { name: '주소 지우기' })).toBeVisible();
@@ -222,7 +239,7 @@ test.describe('로그인 계정의 사업자 설정', () => {
       await expect(input).not.toHaveValue(SECOND_ADDRESS);
     }
     await expect(
-      businessSection(firstPage, observedNumber).getByLabel('사업장 주소 (선택)')
+      (await businessSection(firstPage, observedNumber)).getByLabel('사업장 주소 (선택)')
     ).toHaveValue('');
     await expect(secondPage.getByText(displayNumber(unobservedNumber))).toHaveCount(0);
   });
@@ -250,7 +267,7 @@ test.describe('로그인 계정의 사업자 설정', () => {
     const reusedCookie = requiredEnvironment('EATBID_E2E_SESSION_COOKIE_SECOND');
     // 사라졌다는 확인이 뜻을 가지려면 로그아웃 전에 실제로 보이던 값이어야 한다.
     await expect(
-      businessSection(secondPage, observedNumber).getByLabel('사업장 주소 (선택)')
+      (await businessSection(secondPage, observedNumber)).getByLabel('사업장 주소 (선택)')
     ).toHaveValue(SECOND_ADDRESS);
 
     await secondPage.getByRole('button', { name: '계정 메뉴' }).click();

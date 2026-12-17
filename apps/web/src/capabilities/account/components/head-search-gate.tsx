@@ -1,5 +1,6 @@
 /**
- * @module 책임: 위 머리 찾기 칸에 세션이 답하는 두 가지 — 운영자면 운영 묶음, 계정의 사업장 목록 — 를 붙여 넣는다(#1019). 묶음의 모양은 shell이,
+ * @module 책임: 위 머리 찾기 칸에 세션이 답하는 두 가지 — 운영자면 운영 묶음, 계정의 사업장 목록 — 와 요청 시점의 업체 화면 플래그(#1005)를
+ * 붙여 넣는다(#1019). 묶음의 모양은 shell이,
  * 찾기 칸은 head-search가, 운영자인지·어느 사업장인지는 세션을 읽는 이 문이 소유한다.
  */
 import { connection } from 'next/server';
@@ -7,6 +8,7 @@ import { Suspense } from 'react';
 
 import { getCurrentSessionFromServer, listMyBusinessesFromServer } from '@/api/account/server';
 import { renderHeadSearch, type HeadSearchMenuGroup } from '@/capabilities/head-search';
+import { firmPagesOpen } from '@/shared/lib/firm-pages';
 
 interface HeadSearchGateProps {
   readonly menu: readonly HeadSearchMenuGroup[];
@@ -29,6 +31,8 @@ async function GatedSearch({ menu, operator }: HeadSearchGateProps) {
     session.response.operator === true;
   return renderHeadSearch({
     menu: isOperator ? [...menu, operator] : menu,
+    // 플래그는 `connection()` 뒤라 요청마다 읽힌다 — 배포 설정만 바꿔 업체 묶음을 열고 닫는다. Suspense 대체 칸은 닫힌 칸이다.
+    firms: firmPagesOpen(),
     businesses:
       businesses.kind === 'businesses'
         ? businesses.response.businesses.map((business, index) => ({

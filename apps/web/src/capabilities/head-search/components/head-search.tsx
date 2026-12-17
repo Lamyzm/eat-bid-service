@@ -16,7 +16,7 @@ import { Icons } from '@/shared/ui/icons';
 
 import { headSearchMaxLength, useHeadSearch } from '../hooks/use-head-search';
 import { useSearchShortcut } from '../hooks/use-search-shortcut';
-import { panelView, SEARCH_PLACEHOLDER } from '../utils/panel-view';
+import { panelView, searchPlaceholder } from '../utils/panel-view';
 import type {
   HeadSearchBusiness,
   HeadSearchMenuGroup,
@@ -31,11 +31,14 @@ const sameOption = (left: SearchOption, right: SearchOption) => left.id === righ
 
 export function HeadSearch({
   menuGroups,
-  businesses = []
+  businesses = [],
+  firms = false
 }: {
   readonly menuGroups: readonly HeadSearchMenuGroup[];
   /** 계정의 사업장이다. 둘 이상이면 빈 칸 판 맨 아래에 `내 사업장` 줄을 둔다. */
   readonly businesses?: readonly HeadSearchBusiness[];
+  /** 업체 화면 플래그다(#1005). 켜졌을 때만 업체 묶음을 청하고 칸 이름에 업체를 더한다. */
+  readonly firms?: boolean;
 }) {
   const id = useId();
   const router = useRouter();
@@ -47,10 +50,11 @@ export function HeadSearch({
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const search = useHeadSearch(text);
+  const search = useHeadSearch(text, firms);
+  const placeholder = searchPlaceholder(firms);
   // 지금 화면 탭은 판이 열려 있을 때만 읽는다. 머리는 static shell이라 렌더 중 주소 hook을 쓰면 dynamic 경계로 끌려간다(ADR 0028).
   const pathname = open ? window.location.pathname : null;
-  const view = panelView(text, menuGroups, search, businesses, undefined, pathname);
+  const view = panelView(text, menuGroups, search, businesses, undefined, pathname, firms);
 
   // 판을 연 채 창을 1024 위로 넓히면 판은 CSS로 숨는데 대화상자는 남아 화면을 막는다. 그 폭에서는 닫는다.
   useEffect(() => {
@@ -112,12 +116,12 @@ export function HeadSearch({
         >
           <Icons.search aria-hidden className='size-4 shrink-0' />
           <label htmlFor={`${id}-q`} className='sr-only'>
-            {SEARCH_PLACEHOLDER}
+            {placeholder}
           </label>
           <ComboboxInput
             ref={input}
             id={`${id}-q`}
-            placeholder={SEARCH_PLACEHOLDER}
+            placeholder={placeholder}
             maxLength={headSearchMaxLength}
             autoComplete='off'
             spellCheck={false}
@@ -168,6 +172,7 @@ export function HeadSearch({
         onOpenChange={setSheetOpen}
         menuGroups={menuGroups}
         businesses={businesses}
+        firms={firms}
         onChoose={choose}
         returnFocus={sheetTrigger}
       />

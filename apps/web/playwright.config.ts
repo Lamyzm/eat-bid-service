@@ -17,7 +17,11 @@ export default defineConfig({
   // 캐시 스위트는 프로덕션 build로만 의미가 있다. 여기서 함께 돌면 dev 모드 결과를 배포 동작의
   // 증거로 착각하게 되므로 config 자체를 나눈다(playwright.cache.config.ts).
   // 메뉴 즉시 이동도 링크가 틀을 미리 받는 프로덕션 build에서만 뜻이 있다(#366).
-  testIgnore: ['**/cache-invalidation.spec.ts', '**/menu-instant.spec.ts'],
+  testIgnore: [
+    '**/cache-invalidation.spec.ts',
+    '**/menu-instant.spec.ts',
+    '**/firm-pages-closed.spec.ts'
+  ],
   fullyParallel: false,
   workers: 1,
   reporter: 'line',
@@ -46,7 +50,9 @@ export default defineConfig({
       url: WEB_ORIGIN,
       env: {
         API_URL: FIXTURE_ORIGIN,
-        NEXT_PUBLIC_SENTRY_DISABLED: 'true'
+        NEXT_PUBLIC_SENTRY_DISABLED: 'true',
+        // 업체 화면(#1005)을 연 web이다. 닫힌 web(운영 기본)은 프로덕션 build 스위트(playwright.cache.config.ts)가 본다.
+        EATBID_FIRM_PAGES: 'on'
       },
       reuseExistingServer: false,
       timeout: WEB_START_TIMEOUT_MILLISECONDS

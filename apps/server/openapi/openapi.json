@@ -9467,6 +9467,51 @@
         ],
         "type": "object"
       },
+      "HeadSearchFirms": {
+        "discriminator": {
+          "mapping": {
+            "no-pass": "#/components/schemas/FirmNoPass",
+            "ready": "#/components/schemas/HeadSearchFirmsReady"
+          },
+          "propertyName": "state"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/HeadSearchFirmsReady"
+          },
+          {
+            "$ref": "#/components/schemas/FirmNoPass"
+          }
+        ],
+        "type": "object"
+      },
+      "HeadSearchFirmsReady": {
+        "additionalProperties": false,
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/FirmSearchRow"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "ready"
+            ],
+            "type": "string"
+          },
+          "totalCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "state",
+          "rows",
+          "totalCount"
+        ],
+        "type": "object"
+      },
       "HeadSearchOrganization": {
         "additionalProperties": false,
         "properties": {
@@ -9510,6 +9555,13 @@
             },
             "maxItems": 5,
             "type": "array"
+          },
+          "firms": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HeadSearchFirms"
+              }
+            ]
           },
           "meta": {
             "additionalProperties": false,
@@ -31550,6 +31602,16 @@
               "minLength": 2,
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "firms"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -31604,7 +31666,7 @@
             "description": "데이터베이스를 사용할 수 없음"
           }
         },
-        "summary": "검색어(두 글자부터)로 참가제한지역·학교(구매기관) 이름과 열린 공고의 공고번호를 찾아 묶음마다 다섯 줄까지 숫자 id와 함께 낸다.",
+        "summary": "검색어(두 글자부터)로 참가제한지역·학교(구매기관) 이름과 열린 공고의 공고번호를 찾아 묶음마다 다섯 줄까지 숫자 id와 함께 낸다. `include=firms`면 업체 화면이 열린 배포에서 이용권 있는 계정에 업체 묶음 다섯 줄과 전체 수를 더한다.",
         "tags": [
           "공고와 분석"
         ]

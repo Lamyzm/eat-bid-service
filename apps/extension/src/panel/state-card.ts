@@ -1,6 +1,6 @@
 /**
  * @module 책임: 상태 사전(`@eatbid/state-words`)의 표지 한 장을 패널 맨 위 판(값 판과 같은 자리·같은 꼴)에 그린다 — 사업장 제목·표지 제목·
- * 도움말·사실 줄·단추와 만료 표지. 사전이 글을 바꾸면 여기만 따라가고, 어느 표지를 고를지는 judge의 `PanelView`가 정한다.
+ * 도움말(공개 도움말이 운영에 뜬 뒤)·사실 줄·단추와 만료 표지. 사전이 글을 바꾸면 여기만 따라가고, 어느 표지를 고를지는 judge의 `PanelView`가 정한다.
  */
 import type { Temporal } from '@eatbid/domain';
 import { CUSTOMER_STATES, customerStateCopy, type CustomerStateCopy, type HelpAnchor } from '@eatbid/state-words';
@@ -50,8 +50,15 @@ export function stateCard(document: Document, copy: CustomerStateCopy, options: 
   ]);
 }
 
+/**
+ * 사이트의 공개 도움말(`/help`, #706)이 운영에 떠 있는가다. 없는 동안에는 단추가 로그인 화면이나 없는 화면으로 가서 막힌 사장님을 한 번 더
+ * 막았다(#1065 B2). #706이 운영에 뜬 뒤 켰다 — 도움말 화면을 내리면 이 값을 다시 끈다.
+ */
+export const HELP_PAGE_PUBLISHED = true;
+
 /** 패널을 떠나 사이트의 공개 도움말을 여는 글 단추다. 넣기·로그인 단추와 다투지 않게 회색 글로 둔다. */
-function helpLink(document: Document, anchor: HelpAnchor, openHelp: OpenHelp): HTMLButtonElement {
+function helpLink(document: Document, anchor: HelpAnchor, openHelp: OpenHelp): HTMLButtonElement | null {
+  if (!HELP_PAGE_PUBLISHED) return null;
   // 회색 글만으로는 누를 수 있는지 모른다(총괄 지적). 밑줄과 바깥 열기 표지로 사이트로 가는 링크임을 보인다.
   const link = element(document, 'button', { className: 'lnk help', testId: 'panel-help' }, ['도움말', outIcon(document)]);
   link.type = 'button';

@@ -24,6 +24,7 @@ import { auctionItemCellsResponse } from './auction-item-cells-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
 import { auctionRosterResponse } from './auction-roster-fixture';
 import { floorLinesResponse } from './floor-lines-fixture';
+import { firmResponse } from './firm-fixture';
 import { headSearchResponse } from './head-search-fixture';
 import { myBidBoardResponse } from './my-bid-board-fixture';
 import { workBoardFixtureResponse } from './work-board-fixture';
@@ -38,6 +39,7 @@ import { nationalAwardPointsResponse } from './national-award-points-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
 import { openAuctionSummaryResponse } from './open-auctions-summary-fixture';
 import { sessionResponse } from './session-fixture';
+import { todayIntakeFixtureResponse } from './today-intake-fixture';
 
 // 호가창이 코호트를 만들 재료다. 하한율 90·낙찰방식 003·경남 창원은 남산초 실관측 회차의 값이며
 // 이 셋이 없으면 비교집단 탭이 조회 자체를 만들지 못한다.
@@ -310,6 +312,10 @@ Bun.serve({
     const headSearch = headSearchResponse(request);
     if (headSearch) return headSearch;
 
+    // 업체 찾기·업체 상세다(#1005). 업체 화면 플래그가 켜진 web만 읽는다.
+    const firm = firmResponse(request);
+    if (firm) return firm;
+
     // 운영 화면 셋은 읽기가 끊긴 경우만 검사한다(#450). 오류 경계가 운영 탭과 위 머리를 남기는지 보려는 것이다.
     const operatorAdminFailure = operatorAdminFailureResponse(request);
     if (operatorAdminFailure) return operatorAdminFailure;
@@ -356,6 +362,9 @@ Bun.serve({
     if (floorLines) return floorLines;
 
     // 넣을 공고(W2)는 사업장 지역 기준 목록·조건 건수·바뀐 줄·수집 표지를 읽는다. 둘러보기(`firm`)만 아래 옛 응답기가 답한다.
+    // 오늘 수집(A4)은 새 공고·개찰 결과 두 갈래를 읽는다. 수집 표지는 넣을 공고 응답기가 답한다.
+    const todayIntake = todayIntakeFixtureResponse(request);
+    if (todayIntake) return todayIntake;
     const workBoard = workBoardFixtureResponse(request);
     if (workBoard) return workBoard;
     const myResults = myResultsFixtureResponse(request);

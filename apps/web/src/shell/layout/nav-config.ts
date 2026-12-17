@@ -89,7 +89,8 @@ export const resultsTabs: readonly NavItem[] = [
 /** 심화 분석 화면 안 탭이다. 화면의 탭 줄과 머리 찾기 판이 이 목록 하나를 읽는다. */
 export const analysisTabs: readonly NavItem[] = [
   { title: '내 지역', url: '/analysis', exact: true },
-  { title: '전국', url: '/analysis/national' }
+  { title: '전국', url: '/analysis/national' },
+  { title: '오늘 수집', url: '/analysis/today' }
 ];
 
 /**
@@ -113,7 +114,6 @@ export const menuGroups: readonly NavGroup[] = [
  */
 export const upcomingTabs: readonly { readonly group: string; readonly title: string }[] = [
   { group: '성적', title: '월간 리포트' },
-  { group: '심화 분석', title: '오늘 수집' },
   { group: '내 계정', title: '이용권' },
   { group: '내 계정', title: '확장 연결' }
 ];
