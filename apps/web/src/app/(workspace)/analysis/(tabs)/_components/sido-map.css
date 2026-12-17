@@ -17,6 +17,12 @@
   stroke: var(--color-ink-1);
   stroke-width: 1.5;
 }
+.sido-map .sido-map-inset {
+  fill: none;
+  stroke: var(--color-line);
+  stroke-width: 1;
+  pointer-events: none;
+}
 .sido-map g:focus-visible path {
   stroke: var(--color-brand);
   stroke-width: 2.5;
