@@ -1,103 +1,104 @@
 /**
- * @module 책임: 랜딩 '사용 방법' — 투찰하는 순서(공고 고르기 → 값 확인 → 금액 칸에 넣기 → 직접 입찰)를 네 단계로 세우고 단계마다 그
- * 순간의 eaT 화면 한 장을 옆에 둔다. 마지막 단계는 입찰을 사장님이 직접 한다는 제품 경계(AGENTS 8)를 그대로 보인다.
+ * @module 책임: 랜딩 '쓰는 방법' — 아침에 쓰는 순서(넣을 공고 → 사업장마다 다른 eatbid 값 → eaT 옆에서 금액 칸 채우기)를 세 단계로
+ * 세우고 단계마다 그 순간의 화면 한 장을 옆에 둔다(확정 와이어 L1의 붙는 무대). 장면 바꿈은 `landing.css`의 스크롤 타임라인이 맡고,
+ * 이 모듈은 단계 순서·글·그림만 소유한다. 제출은 사장님이 한다는 제품 경계(AGENTS 8)를 셋째 단계 글이 말한다.
  */
+import type { ReactNode } from 'react';
+
+import { PageFrame } from '@/shared/ui/page-frame';
+
 import { EatScene } from '@/app/(landing)/_components/eat-scene';
-import type { EatView } from '@/app/(landing)/_components/eat-screen';
-import type { PanelState } from '@/app/(landing)/_components/extension-panel';
-import { LandingBand, LandingTitle } from '@/app/(landing)/_components/landing-band';
-import { PanelExample } from '@/app/(landing)/_components/panel-example';
+import { LandingTitle } from '@/app/(landing)/_components/landing-band';
 import { LANDING_SECTION } from '@/app/(landing)/_components/landing-header';
 import { EXAMPLE_FIRM, OPEN_AUCTION } from '@/app/(landing)/_utils/landing-example';
 
-type Step = {
-  readonly title: readonly [string, string];
-  readonly description: string;
-  readonly view: EatView;
-  readonly panel: PanelState;
-  /** 그림이 보여 주는 장면 문장이다. 낭독기는 그림 대신 이 문장을 읽는다. */
-  readonly label: string;
-  /** 좁은 창에서 확장 창만 보일 때의 장면 문장이다. null이면 좁은 창에서는 그림을 두지 않는다(창만으로는 그 단계가 안 보인다). */
-  readonly panelLabel: string | null;
-};
+import { ValueScreen, WorkScreen } from './site-screens';
 
-const FILLED_PANEL_LABEL =
-  'eatbid 창 예시. ‘금액 칸에 들어갔어요’와 ‘eatbid 값과 같게 넣음’이 나와요.';
+type Step = {
+  readonly name: string;
+  readonly title: string;
+  readonly description: string;
+  readonly picture: ReactNode;
+};
 
 const STEPS: readonly Step[] = [
   {
-    title: ['eaT에서', '넣을 공고를 골라요'],
-    description: '지금처럼 공고를 찾아요.',
-    view: 'list',
-    panel: 'waiting',
-    label: 'eaT 공고 목록 화면 예시. 오른쪽 eatbid 창에 ‘eaT 공고 상세를 열어 주세요’라고 나와요.',
-    panelLabel: 'eatbid 창 예시. ‘eaT 공고 상세를 열어 주세요’라고 나와요.'
+    name: '넣을 공고',
+    title: '오늘 넣을 공고를 마감 순서대로 보여 드려요',
+    description: '사업장마다 참가할 수 있는 공고만 모아요.',
+    picture: <WorkScreen />
   },
   {
-    title: ['공고를 열면', '옆에 eatbid 값이 떠요'],
-    description: 'eatbid 값이 기초금액 대비 %와 원으로 함께 나와요.',
-    view: 'detail',
-    panel: 'value',
-    label: `eaT 공고 상세 화면 예시. 오른쪽 eatbid 창에 ${EXAMPLE_FIRM}의 eatbid 값 ${OPEN_AUCTION.valuePercent}, ${OPEN_AUCTION.valueWon}과 금액 칸에 넣기 버튼이 보여요.`,
-    panelLabel: `eatbid 창 예시. ${EXAMPLE_FIRM}의 eatbid 값 ${OPEN_AUCTION.valuePercent}, ${OPEN_AUCTION.valueWon}과 금액 칸에 넣기 버튼이 보여요.`
+    name: 'eatbid 값',
+    title: '사업장마다 다른 값을 AI가 골라요',
+    description: '기초금액의 몇 %로 넣을지 공고마다 하나씩 알려 드려요.',
+    picture: <ValueScreen />
   },
   {
-    title: ['‘금액 칸에 넣기’를 누르면', 'eaT 금액 칸에 들어가요'],
-    description: '들어간 금액이 eatbid 값과 같은지 확인해 드려요.',
-    view: 'filled',
-    panel: 'filled',
-    label: `eaT 입찰금액 칸에 ${OPEN_AUCTION.valueWon}이 들어간 화면 예시. eatbid 창에 ‘금액 칸에 들어갔어요’와 ‘eatbid 값과 같게 넣음’이 나와요.`,
-    panelLabel: FILLED_PANEL_LABEL
-  },
-  {
-    title: ['입찰은 지금처럼', '사장님이 직접 해요'],
-    description: '추첨 번호를 고르고 동의 항목에 표시한 뒤, 입찰 버튼을 직접 누르세요.',
-    view: 'bid',
-    panel: 'filled',
-    label: 'eaT 공고 상세 화면 예시. 입찰금액 칸이 채워져 있고, 입찰 버튼은 사장님이 직접 눌러요.',
-    panelLabel: null
+    name: 'eaT 옆에서',
+    title: '버튼 한 번이면 입찰금액 칸에 들어가요',
+    description: 'eaT 화면 옆 eatbid 창에서 버튼을 누르면 돼요. 제출은 사장님이 직접 해요.',
+    picture: (
+      <EatScene
+        label={`eaT 입찰금액 칸에 ${OPEN_AUCTION.valueWon}이 들어간 화면 예시. 옆 eatbid 창에 ${EXAMPLE_FIRM}의 eatbid 값 ${OPEN_AUCTION.valuePercent}와 ‘금액 칸에 들어갔어요’가 나와요.`}
+        view='filled'
+        panel='filled'
+        frame='step'
+      />
+    )
   }
 ];
 
 export function HowSection() {
   return (
-    <LandingBand id={LANDING_SECTION.how} labelledBy='how-title'>
-      <LandingTitle id='how-title'>
-        eaT 옆에서
-        <br />
-        이렇게 써요
-      </LandingTitle>
-      <ol className='grid gap-16 md:gap-24'>
-        {STEPS.map((step, index) => (
-          <li
-            key={step.view}
-            className='grid items-center gap-8 nav:grid-cols-[minmax(0,1fr)_auto] nav:gap-14'
-          >
-            <div>
-              <p aria-hidden className='text-label font-bold text-brand-strong tabular-nums'>
-                {index + 1} / {STEPS.length}
-              </p>
-              <h3 className='mt-3 text-title font-bold tracking-tight lg:text-value'>
-                {step.title[0]}
-                <br />
-                {step.title[1]}
-              </h3>
-              <p className='mt-4 text-body text-ink-2 text-pretty'>{step.description}</p>
-            </div>
-            <EatScene
-              label={step.label}
-              view={step.view}
-              panel={step.panel}
-              frame='step'
-              animateDrop={index === 2}
-              className='hidden md:block'
-            />
-            {step.panelLabel === null ? null : (
-              <PanelExample label={step.panelLabel} state={step.panel} />
-            )}
-          </li>
-        ))}
-      </ol>
-    </LandingBand>
+    <div id={LANDING_SECTION.how} data-landing-stage className='bg-panel'>
+      <div data-landing-stage-pin>
+        <PageFrame
+          width='flow'
+          labelledBy='how-title'
+          slot='landing-how-title'
+          className='gap-10 pt-20 pb-20 md:pt-28 md:pb-28 lg:gap-12 lg:py-0'
+        >
+          <div className='flex flex-wrap items-end justify-between gap-6'>
+            <LandingTitle id='how-title' eyebrow='쓰는 방법'>
+              아침마다 세 단계면 돼요
+            </LandingTitle>
+            {/* 지금 보이는 단계 표시다. 스크롤 무대가 있을 때만 서고(landing.css), 글은 아래 단계 제목과 같아 낭독기에서 뺀다. */}
+            <ol aria-hidden data-landing-step-mark className='hidden gap-6'>
+              {STEPS.map((step, index) => (
+                <li
+                  key={step.name}
+                  className='border-b-2 border-transparent pb-1.5 text-body font-bold text-ink-3 tabular-nums'
+                >
+                  {`0${index + 1} ${step.name}`}
+                </li>
+              ))}
+            </ol>
+          </div>
+          <ol data-landing-stage-steps className='grid gap-20'>
+            {STEPS.map((step, index) => (
+              <li
+                key={step.name}
+                data-landing-step={index}
+                className='grid items-center gap-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-14'
+              >
+                <div className='flex flex-col gap-4'>
+                  <p className='text-label font-bold text-brand-strong tabular-nums'>
+                    {`0${index + 1} ${step.name}`}
+                  </p>
+                  <h3 className='text-title font-extrabold tracking-tight text-balance lg:text-value'>
+                    {step.title}
+                  </h3>
+                  <p className='text-body text-ink-2 text-pretty'>{step.description}</p>
+                </div>
+                <div className='hidden justify-self-center md:block lg:justify-self-end'>
+                  {step.picture}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </PageFrame>
+      </div>
+    </div>
   );
 }
