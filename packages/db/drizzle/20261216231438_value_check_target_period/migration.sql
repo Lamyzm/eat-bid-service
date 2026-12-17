@@ -1,0 +1,2 @@
+ALTER TABLE "app"."value_check_target" ADD COLUMN "period_months" smallint DEFAULT 12 NOT NULL;--> statement-breakpoint
+ALTER TABLE "app"."value_check_target" ADD CONSTRAINT "value_check_target_period_known" CHECK ("period_months" in (12, 24, 36));

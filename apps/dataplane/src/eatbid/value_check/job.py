@@ -1,4 +1,4 @@
-"""모듈 책임: 성적을 매길 업체 하나를 집어 지난 12달 × (B0, K2, V6)를 재생하고, 앞 성적 build의 다른 업체 줄과 함께 새 성적 build로 올린다.
+"""모듈 책임: 성적을 매길 업체 하나를 집어 지난 12·24·36달 × (B0, K2, V6)를 재생하고, 앞 성적 build의 다른 업체 줄과 함께 새 성적 build로 올린다.
 
 한 회차의 흐름(ADR 0090 결정 6·8):
 
@@ -6,9 +6,10 @@
    끝 달이 지난 달보다 앞선 업체가 계산 대상이다 — 달이 넘어가면 업체마다 한 번씩 다시 계산된다. 할 일이 없으면 아무것도 쓰지 않고 끝난다.
    5분마다 도는 예약이라 대부분의 회차가 여기서 끝난다.
 2. build를 열 때 새로 계산할 대상의 기록 줄을 함께 넣는다. 운영 화면은 이 줄로 "계산 중"을 안다.
-3. 지난 공고를 한 스냅숏에서 18달 읽는다. 재생 달 M의 K2 기억은 M−3~M−1, 그 기억 공고의 시장 특징은 다시 그 앞 석 달을 읽으므로
-   가장 이른 재생 달보다 여섯 달 앞까지 있어야 한다. 특징 계산은 달 M보다 앞선 달만 보므로 한 시장으로 열두 달을 재생해도 미래가 새지
-   않는다(`learned_pick/features.py`).
+3. 재생 기간을 12달 덩이로 끊고(#1041), 덩이마다 지난 공고를 한 스냅숏에서 18달 읽는다. 재생 달 M의 K2 기억은 M−3~M−1, 그 기억
+   공고의 시장 특징은 다시 그 앞 석 달을 읽으므로 덩이의 가장 이른 재생 달보다 여섯 달 앞까지 있어야 한다. 특징 계산은 달 M보다 앞선
+   달만 보므로 한 시장으로 열두 달을 재생해도 미래가 새지 않는다(`learned_pick/features.py`). 덩이를 나누는 까닭은 메모리다 — 시장을
+   한 번에 42달 읽으면 재생 단계 한도(3Gi)를 넘을 수 있고, 덩이마다 같은 창이면 기간이 길어도 최대 메모리는 지금과 같다.
 4. 달마다 업체가 실제로 낸 하한 90% 공고를 B0(지금 서버 계산식), V6(서버와 같은 실험실 동결본), 그 달의 K2 보관 모형으로 다시 굴리고, 업체 실제 값의 같은 숫자를 함께 낸다.
 5. 채움·검증·활성화. 도중에 실패하면 build를 `failed`로 남긴다 — 그 대상은 운영자가 빼고 다시 넣을 때까지 다시 집지 않는다.
 
@@ -71,8 +72,10 @@ REPLAY_RULE_VERSION = "vcr2"
 # 서버 B0 계산식의 판(`market-position-pick.ts`의 version)이다. 서버 계산식이 바뀌면 같이 바꾸고 대조 시험(`b0-parity.json`)을 다시 만든다.
 B0_MODEL_VERSION = "b0-2026-10-10"
 REPLAY_MONTHS = 12
-# 재생 달 가장 이른 달의 K2 기억(석 달)과 그 기억의 시장 특징(석 달)까지 읽는다.
-READ_WINDOW_MONTHS = REPLAY_MONTHS + 2 * WINDOW_MONTHS
+# 한 번에 읽고 재생하는 달 수다. 기간이 이보다 길면 이 크기로 끊는다.
+CHUNK_MONTHS = 12
+# 덩이의 가장 이른 재생 달의 K2 기억(석 달)과 그 기억의 시장 특징(석 달)까지 읽는다.
+READ_WINDOW_MONTHS = CHUNK_MONTHS + 2 * WINDOW_MONTHS
 _KST = ZoneInfo("Asia/Seoul")
 
 
@@ -85,10 +88,21 @@ def kst_month_index(at: datetime) -> int:
     return local.year * 12 + local.month - 1
 
 
-def replay_month_range(as_of: datetime) -> tuple[int, int]:
-    """지난 12달(재생 기준 시각이 든 KST 달은 빼고, 끝난 달만)이다."""
+def replay_month_range(as_of: datetime, months: int = REPLAY_MONTHS) -> tuple[int, int]:
+    """지난 `months`달(재생 기준 시각이 든 KST 달은 빼고, 끝난 달만)이다."""
     last = kst_month_index(as_of) - 1
-    return last - REPLAY_MONTHS + 1, last
+    return last - months + 1, last
+
+
+def month_chunks(first: int, last: int) -> list[tuple[int, int]]:
+    """[first, last]를 끝에서부터 `CHUNK_MONTHS`달씩 끊어 이른 덩이부터 낸다. 맨 앞 덩이만 짧을 수 있다."""
+    chunks: list[tuple[int, int]] = []
+    end = last
+    while end >= first:
+        start = max(first, end - CHUNK_MONTHS + 1)
+        chunks.append((start, end))
+        end = start - 1
+    return list(reversed(chunks))
 
 
 def month_first_day(month_index: int) -> date:
@@ -246,6 +260,43 @@ def score_firm(
     return rows
 
 
+@dataclass(frozen=True, slots=True)
+class _Chunk:
+    market: PastMarket
+    models: Mapping[int, ArchivedModel]
+    auctions: Mapping[int, AuctionInput]
+    planned: Mapping[int, Decimal]
+    bases: Mapping[int, Decimal]
+
+
+def _read_chunk(
+    connection: Any, as_of: datetime, firm: int, first: int, last: int
+) -> _Chunk:
+    """덩이 하나의 재생 재료를 읽는다. 시장은 덩이 끝 다음 달을 기준으로 18달이다 — 앞 덩이의 시장은 이 함수가 끝나면 놓는다."""
+    inputs = read_value_inputs(
+        connection,
+        as_of=as_of,
+        award_month_index=last + 1,
+        window_months=READ_WINDOW_MONTHS,
+    )
+    market = PastMarket(inputs.past.rounds, inputs.past.bids)
+    cells = market.firm_rounds(firm, list(range(first, last + 1)))
+    revisions = market.int_column("revision_id")[cells].tolist()
+    attempts = market.int_column("attempt_id")[cells].tolist()
+    prices = read_revision_prices(connection, revisions)
+    return _Chunk(
+        market=market,
+        models=read_models(connection, first, last),
+        auctions={auction.attempt_id: auction for auction in inputs.past.rounds},
+        planned={
+            a: prices[r].planned_ratio for a, r in zip(attempts, revisions, strict=True)
+        },
+        bases={
+            a: prices[r].base_amount for a, r in zip(attempts, revisions, strict=True)
+        },
+    )
+
+
 def _skipped(reason: str, waiting: int, work: PendingWork) -> ValueCheckReplayResult:
     return ValueCheckReplayResult(
         status="skipped",
@@ -272,9 +323,12 @@ def run_value_check_replay(
     build_sha: str,
     failure_category: str = "CONFIGURATION",
 ) -> ValueCheckReplayResult:
-    first, last = replay_month_range(as_of)
+    _, last = replay_month_range(as_of)
     state = read_check_state(connection)
     work = pending_work(state, month_first_day(last))
+    first, _ = replay_month_range(
+        as_of, REPLAY_MONTHS if work.compute is None else work.compute.months
+    )
     current = {
         row.supplier_party_id
         for row in state.active_rows
@@ -323,41 +377,28 @@ def run_value_check_replay(
         if opened.status == "building":
             rows: list[ScoreRow] = []
             if compute is not None:
-                started = time.monotonic()
-                inputs = read_value_inputs(
-                    connection,
-                    as_of=as_of,
-                    award_month_index=last + 1,
-                    window_months=READ_WINDOW_MONTHS,
-                )
-                archived = read_models(connection, first, last)
-                market = PastMarket(inputs.past.rounds, inputs.past.bids)
                 firm = compute.supplier_party_id
-                months = list(range(first, last + 1))
-                cells = market.firm_rounds(firm, months)
-                revisions = market.int_column("revision_id")[cells].tolist()
-                attempts = market.int_column("attempt_id")[cells].tolist()
-                prices = read_revision_prices(connection, revisions)
-                read_seconds = time.monotonic() - started
-                started = time.monotonic()
-                planned = {
-                    a: prices[r].planned_ratio
-                    for a, r in zip(attempts, revisions, strict=True)
-                }
-                bases = {
-                    a: prices[r].base_amount
-                    for a, r in zip(attempts, revisions, strict=True)
-                }
-                rows = score_firm(
-                    market,
-                    firm,
-                    months,
-                    {month: replay_model_of(m) for month, m in archived.items()},
-                    {auction.attempt_id: auction for auction in inputs.past.rounds},
-                    planned,
-                    bases,
-                )
-                compute_seconds = time.monotonic() - started
+                for chunk_first, chunk_last in month_chunks(first, last):
+                    started = time.monotonic()
+                    chunk = _read_chunk(
+                        connection, as_of, firm, chunk_first, chunk_last
+                    )
+                    read_seconds += time.monotonic() - started
+                    started = time.monotonic()
+                    rows.extend(
+                        score_firm(
+                            chunk.market,
+                            firm,
+                            list(range(chunk_first, chunk_last + 1)),
+                            {m: replay_model_of(a) for m, a in chunk.models.items()},
+                            chunk.auctions,
+                            chunk.planned,
+                            chunk.bases,
+                        )
+                    )
+                    compute_seconds += time.monotonic() - started
+                    # 다음 덩이를 읽기 전에 이 덩이의 시장을 놓는다. 둘을 함께 쥐면 최대 메모리가 두 배가 된다.
+                    del chunk
             row_count = store.fill(
                 plan,
                 opened.build_id,
