@@ -16,9 +16,9 @@ import { OperatorContactLine } from './operator-contact-line';
 
 function Item({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
-    <div className='grid grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-x-2.5'>
+    <div className='grid grid-cols-[7.5rem_minmax(0,1fr)] items-baseline gap-x-3'>
       <dt className='text-label text-ink-3'>{label}</dt>
-      <dd className='text-label'>{children}</dd>
+      <dd className='text-label font-semibold'>{children}</dd>
     </div>
   );
 }
@@ -37,24 +37,19 @@ export function PassPanel({ scope }: { readonly scope: PrivateWorkspaceScope }) 
         </p>
       ) : (
         <dl className='grid gap-2'>
-          {/* 판 제목이 `이용권`이라 상태 값은 라벨 없이 맨 위에 둔다. */}
-          <div>
-            <dt className='sr-only'>상태</dt>
-            <dd className='text-body font-bold'>
-              {pass === null ? <Skeleton className='h-5 w-20' /> : pass.status}
-            </dd>
-          </div>
+          <Item label='상태'>
+            {pass === null ? <Skeleton className='h-5 w-20' /> : pass.status}
+          </Item>
           {pass?.expiresOn ? (
             <Item label='만료일'>
               <span className='tabular-nums'>{pass.expiresOn}</span>
             </Item>
           ) : null}
+          {pass?.renewal ? <Item label='연장'>{pass.renewal}</Item> : null}
+          <OperatorContactLine scope={scope} variant='item' />
         </dl>
       )}
-      {/* 준비 순서 줄과 같은 글 크기다 — 같은 사실이 판마다 다른 크기로 보이지 않게 한다. */}
       {pass?.fact ? <p className='text-label text-ink-2'>{pass.fact}</p> : null}
-      {pass?.renewal ? <p className='text-label text-ink-2'>{pass.renewal}</p> : null}
-      <OperatorContactLine scope={scope} className='text-label' />
     </section>
   );
 }

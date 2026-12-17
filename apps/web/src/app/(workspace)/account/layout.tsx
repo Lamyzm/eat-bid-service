@@ -19,7 +19,11 @@ export default function AccountLayout({ children }: { readonly children: ReactNo
       slot='account-screen'
       className='account-frame gap-4'
     >
-      <PageHeader id='account-title' title='내 계정' aside={<AccountLoginLabel />} />
+      {/* 로그인 계정은 제목 바로 옆에 본문 크기로 선다(와이어 내 계정 A안). 머리 오른쪽 끝에 두면 넓은 화면에서 제목과 갈라진다. */}
+      <div className='flex flex-wrap items-baseline gap-x-4 gap-y-1'>
+        <PageHeader id='account-title' title='내 계정' />
+        <AccountLoginLabel />
+      </div>
       {/* 탭 줄은 초점 고리 자리로 바깥 여백을 4씩 당긴다. 틀의 한 줄 폭을 넘지 않게 한 겹 감싼다. */}
       <div className='min-w-0'>
         <AccountTabs />

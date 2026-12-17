@@ -19,7 +19,6 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { isAuctionReturn, loginRouteWithReturn, returnRoute } from '@/shell/auth/return-path';
 
 import { AccountInitialization } from './account-initialization';
-import { BusinessRegisterForm } from '../_business/components/business-register-form';
 import { MyBusinessesPanel } from '../_business/components/my-businesses-panel';
 import { PassPanel } from '../_readiness/components/pass-panel';
 import { ReadinessPanel } from '../_readiness/components/readiness-panel';
@@ -47,8 +46,8 @@ function ReturnLink({ returnPath }: { readonly returnPath: string }) {
 }
 
 /**
- * 판 넷의 자리다. 사업장 수가 판 배치(한 곳이면 2400부터 판 셋)를 정하므로 목록 조회를 여기서도 읽는다 — 같은 캐시라 요청은 하나다. 이용권 판은
- * 판 폭 1760부터 오른쪽에 선다. 그보다 좁으면 준비 순서의 이용권 줄이 같은 말을 해서 그리지 않는다(account-screen.css).
+ * 판 셋의 자리다(와이어 내 계정 A안). 왼쪽 줄기에 준비 순서와 사업장 판(머리에 추가 칸)이 위아래로 서고, 판 폭 1700부터 오른쪽에 이용권 판이
+ * 선다. 그보다 좁으면 준비 순서의 이용권 줄이 같은 말을 해서 그리지 않는다(account-screen.css).
  */
 function AccountBoard({
   scope,
@@ -59,23 +58,12 @@ function AccountBoard({
 }) {
   const businesses = useQuery(accountQueries.businesses(scope));
   const count = businesses.data?.businesses.length ?? null;
-  // 사업장이 아직 없으면 추가 칸이 곧 지금 할 일이다. 곁 열 아래에 두면 빈 사업장 판만 눈에 들어오므로 사업장 자리에 세운다(spec §1.2).
-  const empty = count === 0;
   return (
-    <div className='account-board' data-count={empty ? 'none' : count === 1 ? 'one' : 'many'}>
-      <div className='account-ready'>
+    <div className='account-board'>
+      <div className='account-main grid gap-4'>
         <ReadinessPanel scope={scope} businessCount={count} canWrite={canWrite} />
+        <MyBusinessesPanel scope={scope} canWrite={canWrite} />
       </div>
-      {/* 추가 칸은 늘 같은 자리의 같은 부품이고 판 자리(class)만 바뀐다. 첫 등록으로 사업장 자리에서 곁 열로 옮길 때 부품이 다시 붙으면
-          `등록했어요` 알림이 사라진다(#1065 B10). */}
-      <div className={empty ? 'account-main' : 'account-add'}>
-        <BusinessRegisterForm scope={scope} canWrite={canWrite} primary={empty} />
-      </div>
-      {empty ? null : (
-        <div className='account-main'>
-          <MyBusinessesPanel scope={scope} canWrite={canWrite} />
-        </div>
-      )}
       <div className='account-pass'>
         <PassPanel scope={scope} />
       </div>

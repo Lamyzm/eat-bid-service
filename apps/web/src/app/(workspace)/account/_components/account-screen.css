@@ -1,10 +1,8 @@
 /*
- * 내 계정 사업장 탭 판 배치다(screen-system §4 판 꼴, #1065 시안 "2. 넓은 화면 배치", #317 와이어 내 계정 A안). 좁으면 판이 위에서 아래로
- * (준비 순서 → 사업장 추가 → 사업장) 하나씩 선다. 판 틀이 1024px부터 왼쪽 곁 열(준비 순서·사업장 추가, 400)과 오른쪽 사업장 판으로 나뉜다.
- * 1760px(창 1920)부터 오른쪽에 이용권 판(360)이 선다 — 그보다 좁으면 준비 순서의 이용권 줄이 같은 말을 해서 그리지 않는다. 2400px부터
- * 사업장이 여럿이면 곁 열 440 + 표 최대 1600 + 이용권 판, 한 곳이면 준비 순서 | 사업장 카드 720 | 사업장 추가·이용권 셋이 한 줄에 서고 덩이째
- * 가운데다 — 카드 하나를 1600까지 늘리면 판 안에 정보 없는 가로 빈칸이 생기고, 곁 열에 둘을 쌓아 두면 바깥 빈칸이 20%를 넘는다.
- * 지난 리포트 셋째 칸(와이어 2560)은 리포트 화면(#1092)이 생길 때 그 조각이 더한다 — 없는 판을 지어 채우지 않는다(§4).
+ * 내 계정 사업장 탭 판 배치다(screen-system §4 판 꼴, 와이어 내 계정 A안 #317). 왼쪽 줄기에 준비 순서와 사업장 판이 위아래로 선다. 판 폭
+ * 1700px(창 1920)부터 오른쪽에 이용권 판(520)이 선다 — 그보다 좁으면 준비 순서의 이용권 줄이 같은 말을 해서 그리지 않는다. 2400px부터 줄기는
+ * 표 최대 폭(1600)에서 멈추고 이용권 판(560)과 함께 덩이째 가운데다.
+ * 와이어의 2560 셋째 칸(지난 리포트)은 리포트 화면(#1092)이 생길 때 그 조각이 더한다 — 없는 판을 지어 채우지 않는다(§4).
  */
 /* container query는 container 자신을 꾸미지 못한다. 그래서 바깥 틀(layout의 PageFrame)이 container이고 판은 그 안의 grid다. */
 .account-frame {
@@ -13,89 +11,54 @@
 .account-board {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'ready' 'add' 'main';
   align-items: start;
   gap: 1rem;
 }
-.account-ready {
-  grid-area: ready;
-}
-.account-add {
-  grid-area: add;
-}
 .account-main {
-  grid-area: main;
   min-width: 0;
 }
 .account-pass {
-  grid-area: pass;
   display: none;
 }
 
-/* 사업장이 없으면 추가 칸이 사업장 자리에 선다. 곁 열에는 준비 순서만 남는다. */
-.account-board[data-count='none'] {
-  grid-template-areas: 'main' 'ready';
-}
-
-@container account-board (width >= 1024px) {
-  .account-board {
-    grid-template-columns: 25rem minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    grid-template-areas: 'ready main' 'add main';
+/* 준비 순서 줄의 행동(크롬에 추가)은 판이 넓으면 줄 오른쪽 끝에 선다. 좁으면 상태 아래(셋째 칸)에 남는다. */
+@container account-board (width >= 720px) {
+  .account-step {
+    grid-template-columns: 1.75rem 7.5rem minmax(0, 1fr) auto;
   }
-  .account-board[data-count='none'] {
-    grid-template-columns: 25rem minmax(0, 1fr);
-    grid-template-rows: auto;
-    grid-template-areas: 'ready main';
+  .account-step-action {
+    grid-column: 4;
+    grid-row: 1;
   }
 }
 
 /* 이용권 판이 서면 준비 순서 이용권 줄의 만료일·사실·연장 길·문의는 판이 말하므로 접는다. 상태와 연락받을 번호(할 일)는 줄에 남는다. */
-@container account-board (width >= 1760px) {
+@container account-board (width >= 1700px) {
   .account-board {
-    grid-template-columns: 25rem minmax(0, 1fr) 22.5rem;
-    grid-template-areas: 'ready main pass' 'add main pass';
-  }
-  .account-board[data-count='none'] {
-    grid-template-columns: 25rem minmax(0, 1fr) 22.5rem;
-    grid-template-areas: 'ready main pass';
+    grid-template-columns: minmax(0, 1fr) 32.5rem;
   }
   .account-pass {
     display: block;
   }
-  .account-ready .account-pass-extra {
+  .account-main .account-pass-extra {
     display: none;
   }
 }
 
 @container account-board (width >= 2400px) {
   .account-board {
-    grid-template-columns: 27.5rem minmax(0, 100rem) 22.5rem;
+    grid-template-columns: minmax(0, 100rem) 35rem;
     justify-content: center;
-  }
-  .account-board[data-count='none'] {
-    grid-template-columns: 27.5rem minmax(0, 45rem) 22.5rem;
-  }
-  .account-board[data-count='one'] {
-    grid-template-columns: 27.5rem minmax(0, 45rem) 27.5rem;
-    grid-template-rows: auto 1fr;
-    grid-template-areas: 'ready main add' 'ready main pass';
   }
 }
 
 /* 판 덩이가 가운데에 서면 화면 제목·탭도 같은 폭으로 같은 자리에 선다 — 제목만 왼쪽 끝에 남으면 제목과 내용이 두 덩이로 갈라진다
-   (screen-system §4). 틀은 grid라 칸 안에서 가운데에 세우는 것이지 틀을 다시 짓는 것이 아니다. 폭은 위 판 칸의 합(+ 칸 사이 1rem씩)이다. */
+   (screen-system §4). 폭은 위 판 칸의 합(+ 칸 사이 1rem)이다. */
 @container account-board (width >= 2400px) {
   .account-frame > * {
     justify-self: center;
     width: 100%;
-    max-width: 152rem;
-  }
-  .account-frame:has(.account-board[data-count='one']) > * {
-    max-width: 102rem;
-  }
-  .account-frame:has(.account-board[data-count='none']) > * {
-    max-width: 97rem;
+    max-width: 136rem;
   }
 }
 

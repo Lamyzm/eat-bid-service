@@ -141,16 +141,18 @@ describe('내 계정 사업장 탭 상태', () => {
     expect(screen.container.textContent).not.toContain('돌아가기');
   });
 
-  test('활성 세션은 준비 순서·사업장 추가·사업장 판을 이 순서로 보이고 옛 제목을 쓰지 않는다', () => {
+  test('활성 세션은 준비 순서 다음에 사업장 판을 두고 추가 칸은 그 판 머리에 서며 옛 제목을 쓰지 않는다', () => {
     const screen = show({ session: active, principalId: active.principalId });
     const text = screen.container.textContent ?? '';
 
     // 화면 제목 `내 계정`은 탭들이 함께 쓰는 layout이 그린다(#317).
     expect(text).not.toContain('내 설정');
-    expect(text.indexOf('준비 순서')).toBeLessThan(text.indexOf('사업장 추가'));
-    expect(text.indexOf('사업장 추가')).toBeLessThan(text.indexOf('사업장 2곳'));
+    expect(text.indexOf('준비 순서')).toBeLessThan(text.indexOf('사업장 2곳'));
+    // 와이어 내 계정 A안: 추가 칸은 사업장 판 머리 오른쪽이다.
+    const panel = screen.getByRole('region', { name: '사업장 2곳' });
+    expect(panel.querySelector('[data-slot="business-add"]')).toBeTruthy();
     expect(screen.getByLabelText('사업자등록번호').getAttribute('placeholder')).toBe(
-      '123-45-67890'
+      '사업자등록번호 123-45-67890'
     );
   });
 
@@ -256,15 +258,15 @@ describe('내 계정 사업장 탭 상태', () => {
     expect(screen.getByLabelText('사업장 주소 (선택)')).toBeTruthy();
   });
 
-  test('사업장이 아직 없으면 사업장 자리에 추가 칸이 파란 주 단추로 서고 준비 순서는 등록 전이다', () => {
+  test('사업장이 아직 없으면 사업장 판에 빈 목록 글과 추가 칸이 서고 준비 순서는 등록 전이다', () => {
     const screen = show({ session: active, principalId: active.principalId }, undefined, {
       businesses: []
     });
 
-    expect(screen.getAllByRole('heading', { name: '사업장 추가' })).toHaveLength(1);
-    expect(screen.container.querySelector('.account-main #business-add-title')).toBeTruthy();
+    const add = screen.getByRole('button', { name: '사업장 추가' });
+    expect(add.closest('[data-slot="business-add"]')).toBeTruthy();
+    expect(screen.container.textContent).toContain('아직 등록한 사업장이 없어요');
     expect(screen.container.textContent).toContain('등록 전');
-    expect(screen.container.querySelector('.account-add')).toBeNull();
   });
 
   test('member는 등록 입력이 비활성이고 이유를 문장으로 말한다', () => {

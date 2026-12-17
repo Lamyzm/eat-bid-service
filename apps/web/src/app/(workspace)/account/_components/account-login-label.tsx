@@ -18,7 +18,7 @@ export function AccountLoginLabel() {
   if (session === undefined && view.error != null) return null;
   // 답을 기다리는 동안에도 같은 글줄(본문 크기)에 뼈대를 세워 머리 높이가 바뀌지 않게 한다.
   return (
-    <span className='font-normal'>
+    <span className='text-label text-ink-3'>
       로그인 계정{' '}
       <strong className='text-body font-semibold text-ink-1'>
         {label ?? <Skeleton className='inline-block h-4 w-36 align-middle' />}

@@ -7,6 +7,7 @@
 
 import { ART_SOURCES, customerStateCopy } from '@eatbid/state-words';
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { accountQueries, type PrivateWorkspaceScope } from '@/api/account';
@@ -72,6 +73,7 @@ function Row({
   status,
   done,
   current,
+  action,
   children
 }: {
   readonly index: number;
@@ -79,12 +81,14 @@ function Row({
   readonly status: ReactNode;
   readonly done: boolean;
   readonly current: boolean;
+  /** 줄의 행동 하나다. 판이 넓으면 줄 오른쪽 끝, 좁으면 상태 아래에 선다(와이어 내 계정 A안). */
+  readonly action?: ReactNode;
   readonly children?: ReactNode;
 }) {
   return (
     <li
       aria-current={current ? 'step' : undefined}
-      className='grid grid-cols-[1.75rem_4.5rem_minmax(0,1fr)] items-start gap-x-2.5 border-t border-line py-3 first:border-t-0'
+      className='account-step grid grid-cols-[1.75rem_4.5rem_minmax(0,1fr)] items-start gap-x-2.5 gap-y-2 border-t border-line py-3 first:border-t-0'
     >
       <Mark done={done} current={current} index={index} />
       <span className='pt-0.5 text-body font-semibold'>{label}</span>
@@ -95,6 +99,9 @@ function Row({
         </span>
         {children}
       </div>
+      {action === undefined || action === null ? null : (
+        <div className='account-step-action col-start-3'>{action}</div>
+      )}
     </li>
   );
 }
@@ -133,6 +140,12 @@ export function ReadinessPanel({
             {PASS_WAITING_ART}
           </span>
         ) : null}
+        <Link
+          href={{ pathname: '/help', hash: 'eatbid-setup' }}
+          className='ms-auto text-label font-semibold text-ink-3 hover:text-ink-1'
+        >
+          도움말
+        </Link>
       </div>
       <ol className='mt-2'>
         <Row
@@ -199,14 +212,15 @@ export function ReadinessPanel({
               status={extension === null ? <Skeleton className='h-5 w-20' /> : extension.status}
               done={extension?.done ?? false}
               current={step === 'extension'}
-            >
-              {extension?.done ? null : (
-                <ExtensionActions
-                  storeUrl={EXTENSION_STORE_URL}
-                  primary={step === 'pass' || step === 'extension'}
-                />
-              )}
-            </Row>
+              action={
+                extension?.done ? null : (
+                  <ExtensionActions
+                    storeUrl={EXTENSION_STORE_URL}
+                    primary={step === 'pass' || step === 'extension'}
+                  />
+                )
+              }
+            />
           </>
         )}
       </ol>

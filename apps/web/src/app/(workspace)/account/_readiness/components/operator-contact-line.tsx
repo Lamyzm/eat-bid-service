@@ -12,14 +12,32 @@ import { businessInfo } from '@/shell/site/business-info';
 
 export function OperatorContactLine({
   scope,
-  className
+  className,
+  variant = 'line'
 }: {
   readonly scope: PrivateWorkspaceScope;
   readonly className?: string;
+  /** `item`은 이용권 판의 라벨·값 목록(`dl`) 한 줄로 그린다. */
+  readonly variant?: 'line' | 'item';
 }) {
   const contact = useQuery(accountQueries.operatorContact(scope));
   const phone = contact.data?.contact.phoneNumber ?? null;
   if (phone === null) return null;
+  if (variant === 'item') {
+    return (
+      <div className='grid grid-cols-[7.5rem_minmax(0,1fr)] items-baseline gap-x-3'>
+        <dt className='text-label text-ink-3'>문의</dt>
+        <dd className='text-label'>
+          <a href={`tel:${phone}`} className='font-semibold text-brand-strong tabular-nums'>
+            {phone}
+          </a>
+          {businessInfo.supportHours === null ? null : (
+            <span className='text-ink-3'> {businessInfo.supportHours}</span>
+          )}
+        </dd>
+      </div>
+    );
+  }
   return (
     <span className={cn(className)}>
       <span className='text-ink-3'>문의</span>{' '}
