@@ -74,6 +74,27 @@ test("과거 회차가 주어인 서술과 홀로 선 이 값이면 제목은 �
   }
 });
 
+test("사장님 정본 문구 '이 값을 넣었다면 낙찰'만 빼고 다른 넣었다면 문형은 같은 글 안에서도 잡는다", () => {
+  const { root, report } = inspect({
+    "apps/web/src/model.tsx": [
+      "export function Wins({ n }: { n: number }) { return <span>이 값을 넣었다면 낙찰 {n}건</span>; }",
+      "export const both = '이 값을 넣었다면 낙찰 3건, 그때 넣었다면 더 땄다';",
+      "export const other = '이 값을 넣었다면 3회';",
+    ].join("\n"),
+  });
+  try {
+    assert.deepEqual(
+      report.findings.map((item) => [item.line, item.rule, item.phrase]),
+      [
+        [2, "counterfactual-subject", "넣었다면"],
+        [3, "counterfactual-subject", "넣었다면"],
+      ],
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("CLI는 finding이 있으면 exit 1이고 없으면 살펴본 파일 수를 말한다", () => {
   const failing = inspect({ "apps/web/src/bad.ts": "export const bad = '안전구간 90.030';" });
   try {
