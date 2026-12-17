@@ -250,6 +250,33 @@ test('운영자가 계산한 업체는 실제와 모델마다 이 값을 넣었�
   expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
 });
 
+test('운영자가 3년을 고르면 아직 계산하지 않은 기간이라 3년 계산하기를 보이고, 지난 1년으로 돌아오면 성적이 다시 선다', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/review?firm=7701');
+  const check = page.locator('[data-slot="firm-check"]');
+  const periods = check.getByRole('navigation', { name: '다시 계산한 성적 기간' });
+  await expect(periods.getByRole('link', { name: '지난 1년' })).toHaveAttribute('aria-current', 'page');
+  await periods.getByRole('link', { name: '3년' }).click();
+  await expect(page).toHaveURL(/checkFrom=/);
+  await expect(check).toContainText('3년 성적은 아직 계산하지 않았어요.');
+  await expect(check.getByRole('button', { name: '3년 성적 계산하기' })).toBeVisible();
+  await expect(periods.getByRole('link', { name: '3년' })).toHaveAttribute('aria-current', 'page');
+  await periods.getByRole('link', { name: '지난 1년' }).click();
+  await expect(check.locator('[data-slot="check-line"]')).toHaveCount(4);
+  // 직접 고르기를 열면 앞 기간 선택이 풀리고, 조회하기 전까지 앞 기간의 성적을 숨긴다.
+  await check.getByRole('button', { name: '직접 고르기' }).click();
+  await expect(check.getByRole('button', { name: '직접 고르기' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(periods.getByRole('link', { name: '지난 1년' })).not.toHaveAttribute('aria-current', 'page');
+  await expect(check.locator('[data-slot="check-line"]')).toHaveCount(0);
+  // 2025년 6월부터면 2년을 계산해야 그 범위가 선다.
+  await check.getByLabel('시작 월').selectOption('2025-06');
+  await check.getByRole('button', { name: '조회하기' }).click();
+  await expect(page).toHaveURL(/checkFrom=2025-06/);
+  await expect(check).toContainText('2년 성적은 아직 계산하지 않았어요.');
+});
+
 test('운영자가 계산하지 않은 업체를 계산하기로 넣으면 그 칸이 계산 중으로 바뀐다', async ({
   page,
   request

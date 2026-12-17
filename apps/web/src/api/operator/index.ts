@@ -278,11 +278,17 @@ export function putOperatorContactSetting(
 }
 
 /** 업체를 확인 대상으로 넣는다. 5분 예약이 집어 지난 12달을 다시 계산한다. */
+/** 기간을 주지 않으면 서버가 지난 1년으로 넣는다. 더 긴 기간은 영업 상담에서 운영자가 고른다(#1041). */
 export function addValueCheckTarget(
   businessNumber: string,
-  reason: string
+  reason: string,
+  periodMonths?: 12 | 24 | 36
 ): Promise<ValueCheckCommandResult> {
-  return addValueCheckTargetWith(browserRequest, { businessNumber, reason });
+  return addValueCheckTargetWith(browserRequest, {
+    businessNumber,
+    reason,
+    ...(periodMonths === undefined ? {} : { periodMonths })
+  });
 }
 
 /** 확인 대상에서 뺀다. 실패한 줄은 다시 집지 않으므로 다시 계산은 빼고 다시 넣는 것이다. */
