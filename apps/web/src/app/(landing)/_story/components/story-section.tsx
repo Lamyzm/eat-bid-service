@@ -21,7 +21,7 @@ export function StorySection() {
           <span className='text-brand-strong'>{STORY_TOTAL.better}</span>
         </span>
         <span className='text-title font-bold tracking-tight text-ink-2'>
-          eatbid 값으로 계산하면 실제보다 낙찰이 많아지는 업체
+          eatbid 값으로 계산하면 실제보다 낙찰 건수가 늘어나는 업체
         </span>
       </p>
       <ul className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5'>
@@ -32,7 +32,7 @@ export function StorySection() {
               {`${group.firms} 중 `}
               <span className='text-brand-strong'>{group.better}</span>
             </p>
-            <p className='text-body text-ink-2'>eatbid 값으로 계산하면 실제보다 낙찰이 많아지는 업체</p>
+            <p className='text-body text-ink-2'>eatbid 값으로 계산하면 실제보다 낙찰 건수가 늘어나는 업체</p>
           </li>
         ))}
       </ul>

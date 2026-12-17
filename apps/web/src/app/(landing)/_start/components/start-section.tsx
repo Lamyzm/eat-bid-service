@@ -17,7 +17,7 @@ import { PLAN_PRICE } from '@/app/(landing)/_utils/landing-plan';
 
 const STEPS = [
   { title: '이용 신청', body: 'Google로 로그인하고 사업장을 등록해요.' },
-  { title: '확인', body: '담당자가 확인하면 이용권을 드려요.' },
+  { title: '확인', body: '담당자가 신청을 확인하면 이용권을 드려요.' },
   { title: '설치', body: '크롬에 확장 프로그램을 추가해요.' }
 ] as const;
 
