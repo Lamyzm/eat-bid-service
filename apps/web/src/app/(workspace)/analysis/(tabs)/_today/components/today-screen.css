@@ -1,0 +1,100 @@
+/*
+ * 오늘 수집 판 꼴(05 §5.5, L3·core9): 머리 띠 아래 새 공고 | 개찰 결과 두 칸을 나란히, 그 아래(넓은 창은 옆) 시도 지도 판, 바닥에 회차 띠.
+ * 지도 판은 내용(지도 + 9×2 시도 목록) 폭에서 멈춘다 — 판 폭 전체로 펴면 지도와 목록 사이가 빈다(#929 리뷰 다듬기). 휴대폰은 한 칸으로
+ * 머리 → 새 공고 → 개찰 결과 → 지도 → 띠 차례다. 경계는 창 폭 720·1600·2560을 틀 안쪽 폭으로 옮긴 값이다.
+ */
+.today-frame {
+  container: today-board / inline-size;
+}
+.today-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'head' 'notices' 'results' 'map' 'band';
+  gap: 1rem;
+  align-items: start;
+}
+.today-head {
+  grid-area: head;
+}
+.today-notices {
+  grid-area: notices;
+}
+.today-results {
+  grid-area: results;
+}
+.today-map {
+  grid-area: map;
+}
+.today-band {
+  grid-area: band;
+}
+
+/* 줄은 두 줄 52px다(학교·지역 / 금액·받은 시각). 회차 끝 `이 회차 N건` 줄도 같은 높이라 자리 계산이 줄 수 하나로 끝난다. */
+.today-list {
+  --live-row-h: 3.25rem;
+}
+.today-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 1rem;
+  align-items: center;
+}
+
+/* 시도 목록 9×2. 좁은 판은 지도 아래로 내려온다. */
+.today-sido-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(7.5rem, 1fr));
+  grid-auto-flow: row;
+  column-gap: 1.25rem;
+}
+.today-map-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.today-map-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.today-map-figure .sido-map {
+  max-height: 26.25rem;
+  width: 100%;
+}
+
+@container today-board (width >= 640px) {
+  .today-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: 'head head' 'notices results' 'map map' 'band band';
+    align-items: stretch;
+  }
+  .today-map {
+    justify-self: start;
+    width: fit-content;
+    max-width: 100%;
+  }
+  .today-map-inner {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .today-map-figure {
+    width: 20rem;
+    flex: none;
+  }
+}
+
+/* 넓은 창은 지도 판이 두 칸 옆 셋째 칸이다. 세 판이 같은 높이로 서고 지도 판은 셋째 칸 폭을 다 쓴다. */
+@container today-board (width >= 1560px) {
+  .today-board {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr);
+    grid-template-areas: 'head head head' 'notices results map' 'band band band';
+  }
+  .today-map {
+    justify-self: stretch;
+    width: auto;
+  }
+  .today-map-figure {
+    width: min(26rem, 55%);
+    flex: 1 1 auto;
+  }
+}

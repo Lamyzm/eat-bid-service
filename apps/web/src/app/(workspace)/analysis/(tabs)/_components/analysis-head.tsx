@@ -7,13 +7,14 @@ import type { ReactNode } from 'react';
 import { LinkTabs } from '@/shared/ui/link-tabs';
 import { analysisTabs } from '@/shell/layout/nav-config';
 
-export type AnalysisTab = 'mine' | 'national';
+export type AnalysisTab = 'mine' | 'national' | 'today';
 
 // 탭 이름·주소는 메뉴 묶음 정의(`analysisTabs`) 하나에서 읽는다 — 머리 찾기 판의 `심화 분석` 묶음과 어긋나지 않게 한다(#1019). 탭은 주소가
-// 있는 화면만 둔다. `오늘 수집`은 그 화면이 주소와 함께 그 정의에 더한다 — 없는 주소를 미리 링크하지 않는다.
+// 있는 화면만 둔다 — 없는 주소를 미리 링크하지 않는다.
 const TAB_OF_URL: Record<string, AnalysisTab> = {
   '/analysis': 'mine',
-  '/analysis/national': 'national'
+  '/analysis/national': 'national',
+  '/analysis/today': 'today'
 };
 
 export function AnalysisHead({

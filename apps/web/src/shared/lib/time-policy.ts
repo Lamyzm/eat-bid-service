@@ -30,7 +30,12 @@ export const queryFreshness = Object.freeze({
    */
   operatorFirm: elapsedSeconds(0),
   /** 수집 표지는 읽을 때마다 새 판정이다. 옛 `asOf`가 남으면 `마지막 수집 N분 전`이 거짓이 되므로 화면에 들어올 때마다 다시 읽는다. */
-  intake: elapsedSeconds(0)
+  intake: elapsedSeconds(0),
+  /**
+   * 오늘 수집 줄·회차 쪽은 표지 시점(`mark`)·쪽 키가 key에 들어 있어 같은 key는 같은 사실이다. 스스로 다시 읽으면 보던 줄이 통째로 갈리므로
+   * 다시 묻지 않고, 새 줄은 표지 시점이 바뀐 새 key로만 받는다(web redesign 05 §5.5).
+   */
+  intakeToday: Number.POSITIVE_INFINITY as ElapsedMilliseconds
 });
 
 /**
