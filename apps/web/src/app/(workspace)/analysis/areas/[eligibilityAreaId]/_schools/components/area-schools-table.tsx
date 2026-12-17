@@ -72,7 +72,7 @@ export function AreaSchoolsTable({
                   <TableCell className='text-end tabular-nums'>
                     {formatCount(row.auctionCount)}
                   </TableCell>
-                  <TableCell className='text-end tabular-nums'>
+                  <TableCell className='hidden text-end tabular-nums sm:table-cell'>
                     {formatCount(row.awardedCount)}
                   </TableCell>
                   <TableCell className='hidden text-end tabular-nums sm:table-cell'>

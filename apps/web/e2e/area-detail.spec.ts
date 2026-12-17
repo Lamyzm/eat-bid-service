@@ -51,6 +51,15 @@ for (const owner of [1, 3] as const) {
           page.getByRole('heading', { name: '달마다 공고 수와 낙찰 값 가운데' })
         ).toBeVisible();
         await expect(page.getByRole('heading', { name: '이 지역 학교' })).toBeVisible();
+        // 좁은 폭에서 숨는 열은 머리와 몸통이 함께 숨어 줄마다 칸 수가 머리와 같다.
+        const schoolTable = page.getByRole('table', { name: /이 지역 학교별 공고 수/ });
+        const headCells = await schoolTable.locator('thead th:visible').count();
+        const bodyCells = await schoolTable
+          .locator('tbody tr:visible')
+          .first()
+          .locator('th:visible, td:visible')
+          .count();
+        expect(bodyCells).toBe(headCells);
         await expect(page.getByRole('heading', { name: '낙찰 업체' })).toBeVisible();
         await expect(page.getByRole('heading', { name: '같은 시도 다른 지역' })).toBeVisible();
         await expect(page.getByRole('heading', { name: '이 지역에서 내 성적' })).toBeVisible();
