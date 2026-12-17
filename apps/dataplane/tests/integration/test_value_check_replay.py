@@ -306,3 +306,45 @@ def test_달별_모형을_보관해도_활성_모형은_그대로고_다시_보�
     assert all(month.reused for month in again.months)
     assert [m.build_id for m in again.months] == [m.build_id for m in first.months]
     assert _model_builds(pipeline_services) == after
+
+
+def test_운영자가_3년을_고르면_12달씩_끊어_36달을_재생하고_1년_성적은_그_기간을_담지_못해_다시_계산한다(
+    pipeline_services: PipelineServices, store: PsycopgValueCheckStore, no_targets: None
+) -> None:
+    party = _published_firm(pipeline_services)
+    target = _add(pipeline_services, party)
+    # 앞 시험들보다 늦은 기준이라 그 성적이 있어도 달 넘김으로 다시 매긴다. 같은 DB의 뒤 시험을 흔들지 않게 이 파일 맨 끝에 둔다.
+    april = AS_OF + timedelta(days=90)
+    one_year = _run(pipeline_services, store, april)
+    assert one_year.supplier_party_id == party
+    assert (one_year.from_month, one_year.to_month) == ("2025-04", "2026-03")
+    with (
+        pipeline_services.connection.transaction(),
+        pipeline_services.connection.cursor() as cursor,
+    ):
+        cursor.execute(
+            "update app.value_check_target set period_months = 36 where value_check_target_id = %s",
+            (target,),
+        )
+
+    three_years = _run(pipeline_services, store, april)
+
+    assert three_years.supplier_party_id == party
+    assert (three_years.from_month, three_years.to_month) == ("2023-04", "2026-03")
+    assert three_years.build_id is not None
+    rows = [
+        row
+        for row in _scores(pipeline_services, three_years.build_id)
+        if row[0] == party
+    ]
+    assert len({row[1] for row in rows}) == 36 and len(rows) == 108
+    # 덩이 경계(2024-04·2025-04)를 지나도 원본 공고가 든 달(2025-11)의 숫자는 1년 재생과 같다.
+    november = [row[2:6] for row in rows if row[1] == date(2025, 11, 1)]
+    before = [
+        row[2:6]
+        for row in _scores(pipeline_services, one_year.build_id or 0)
+        if row[0] == party and row[1] == date(2025, 11, 1)
+    ]
+    assert november == before
+    again = _run(pipeline_services, store, april)
+    assert (again.status, again.reason) == ("skipped", "no-pending")

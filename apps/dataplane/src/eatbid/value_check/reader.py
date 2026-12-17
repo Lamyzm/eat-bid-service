@@ -19,13 +19,14 @@ from eatbid.transaction_scope import require_idle
 
 # 성적을 매길 업체다. 운영자가 넣은 확인 대상과 값을 받는 등록 업체(`app.learned_pick_value_target`)의 합이다(ADR 0123 결정 2).
 # 같은 업체가 둘 다에 있어도 한 줄이다. `first_since`는 줄 세우기(먼저 들어온 업체부터), `last_since`는 실패 뒤 다시 집기의 기준이다.
+# 재생 달 수는 두 갈래 가운데 긴 쪽이다 — 값 받는 업체는 선정(최근 6달)에 1년이면 되고, 운영자는 영업 상담에서 2·3년을 고를 수 있다(#1041).
 _ACTIVE_TARGETS_SQL = """
-select supplier_party_id, min(since), max(since)
-  from (select supplier_party_id, added_at as since
+select supplier_party_id, min(since), max(since), max(period_months)
+  from (select supplier_party_id, added_at as since, period_months
           from app.value_check_target
          where removed_at is null
         union all
-        select supplier_party_id, target_since
+        select supplier_party_id, target_since, 12
           from app.learned_pick_value_target) target
  group by supplier_party_id
  order by 2, 1
@@ -38,7 +39,7 @@ select b.build_id
 """
 
 _SCORE_TARGETS_SQL = """
-select supplier_party_id, computed_in_build_id, to_month_kst
+select supplier_party_id, computed_in_build_id, to_month_kst, from_month_kst
   from mart.value_model_score_target
  where build_id = %s
  order by supplier_party_id
@@ -46,7 +47,7 @@ select supplier_party_id, computed_in_build_id, to_month_kst
 
 # 업체마다 그 업체를 새로 계산하려던 가장 늦은 build의 상태·끝 달·시작 시각이다. 옮겨 온 줄(계산한 build가 자기가 아닌 줄)은 계산이 아니다.
 _LAST_RUN_SQL = """
-select distinct on (t.supplier_party_id) t.supplier_party_id, b.status, t.to_month_kst, b.started_at
+select distinct on (t.supplier_party_id) t.supplier_party_id, b.status, t.to_month_kst, b.started_at, t.from_month_kst
   from mart.value_model_score_target t
   join mart.build b on b.build_id = t.build_id
  where t.computed_in_build_id = t.build_id
@@ -101,6 +102,8 @@ class CheckTarget:
     supplier_party_id: int
     first_since: datetime
     last_since: datetime
+    # 재생할 끝난 달 수(12·24·36)다.
+    months: int = 12
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +111,7 @@ class ScoreTargetRow:
     supplier_party_id: int
     computed_in_build_id: int
     to_month: date
+    from_month: date | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +119,7 @@ class LastRun:
     status: str
     to_month: date
     started_at: datetime
+    from_month: date | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,8 +147,23 @@ class PendingWork:
         return self.compute is None and not self.dropped
 
 
+def first_month_of(last_month: date, months: int) -> date:
+    """끝 달을 포함해 `months`달을 거슬러 간 첫 달(1일)이다."""
+    index = last_month.year * 12 + last_month.month - 1 - (months - 1)
+    return date(index // 12, index % 12 + 1, 1)
+
+
+def _covers(
+    from_month: date | None, to_month: date, last_month: date, first_month: date
+) -> bool:
+    return to_month >= last_month and (from_month is None or from_month <= first_month)
+
+
 def _due(target: CheckTarget, state: CheckState, last_month: date) -> bool:
     """이 업체를 이번 회차에 계산해야 하나. 성적이 없거나 끝 달이 지난 달보다 앞서면(달이 넘어감) 계산한다.
+
+    운영자가 더 긴 기간을 고르면(첫 달이 활성 성적의 첫 달보다 앞서면) 그 기간으로 다시 계산한다(#1041). 짧은 기간을 고른 것은 다시
+    계산하지 않는다 — 긴 성적이 짧은 기간을 이미 담고 있다.
 
     같은 끝 달로 계산하다 실패했으면 다시 집지 않는다 — 실패가 회차마다 mutex를 붙잡지 않게 하려는 것이다. 다음 달로 넘어가거나 그 실패 뒤에
     운영자가 다시 넣으면(늦은 시각이 실패 시작보다 뒤) 다시 집는다(ADR 0114 결정 5, ADR 0123 결정 3).
@@ -156,9 +176,10 @@ def _due(target: CheckTarget, state: CheckState, last_month: date) -> bool:
         ),
         None,
     )
+    first_month = first_month_of(last_month, target.months)
     if (
         current is not None
-        and current.to_month >= last_month
+        and _covers(current.from_month, current.to_month, last_month, first_month)
         and not state.newly_modeled.get(target.supplier_party_id)
     ):
         return False
@@ -166,7 +187,7 @@ def _due(target: CheckTarget, state: CheckState, last_month: date) -> bool:
     return not (
         last is not None
         and last.status == "failed"
-        and last.to_month >= last_month
+        and _covers(last.from_month, last.to_month, last_month, first_month)
         and last.started_at >= target.last_since
     )
 
@@ -199,7 +220,8 @@ def read_check_state(connection: Any) -> CheckState:
         cursor.execute("set transaction read only")
         cursor.execute(_ACTIVE_TARGETS_SQL)
         targets = tuple(
-            CheckTarget(int(row[0]), row[1], row[2]) for row in cursor.fetchall()
+            CheckTarget(int(row[0]), row[1], row[2], int(row[3]))
+            for row in cursor.fetchall()
         )
         cursor.execute(_ACTIVE_SCORE_BUILD_SQL)
         builds = [int(row[0]) for row in cursor.fetchall()]
@@ -212,11 +234,14 @@ def read_check_state(connection: Any) -> CheckState:
         if active is not None:
             cursor.execute(_SCORE_TARGETS_SQL, (active,))
             rows = tuple(
-                ScoreTargetRow(int(r[0]), int(r[1]), r[2]) for r in cursor.fetchall()
+                ScoreTargetRow(int(r[0]), int(r[1]), r[2], r[3])
+                for r in cursor.fetchall()
             )
         cursor.execute(_LAST_RUN_SQL)
         last = {
-            int(r[0]): LastRun(status=str(r[1]), to_month=r[2], started_at=r[3])
+            int(r[0]): LastRun(
+                status=str(r[1]), to_month=r[2], started_at=r[3], from_month=r[4]
+            )
             for r in cursor.fetchall()
         }
         newly: dict[int, frozenset[date]] = {}

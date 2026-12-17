@@ -16,9 +16,10 @@ import {
   type ValueCheckMonth,
   type ValueCheckVerdict,
 } from "../domain/value-check-verdict";
+import { kstMonth, kstMonthSpan, shiftKstMonth, type KstMonth } from "../domain/kst-month";
 import { ProcurementDependencyUnavailable } from "./failures";
 import { foldModelScore, type ValueCheckModelScoreView } from "./value-check-model-score";
-import type { ValueCheckScoreReader, ValueCheckScoreRowRecord } from "./value-check-score-reader";
+import type { ValueCheckScoreReader, ValueCheckScoreRecord, ValueCheckScoreRowRecord } from "./value-check-score-reader";
 
 export type ValueCheckMonthEatbid =
   | (ReplayFigures & { readonly state: "value"; readonly kind: "learned" | "formula"; readonly modelVersion: string })
@@ -66,6 +67,38 @@ export function pickMonth(rows: readonly ValueCheckScoreRowRecord[]): PickedMont
   };
 }
 
+/** 한 번에 보는 달 수의 상한이다. 재생 기간의 상한(3년)과 같고, 계약의 `maxValueCheckScoreMonths`와 같은 값이다. */
+export const MAX_VALUE_CHECK_SCORE_MONTHS = 36;
+/** 범위를 고르지 않았을 때와 이번 달 선정이 보는 달 수다. 선정이 기간 길이에 따라 바뀌지 않게 늘 같은 12달에서 정한다. */
+const DEFAULT_MONTHS = 12;
+
+/** 고른 범위가 뒤집혔거나 상한보다 길다. 계약의 형식 검사는 지났지만 화면이 보낼 수 없는 범위라 400으로 막는다. */
+export class ValueCheckRangeInvalid extends Error {
+  constructor() {
+    super("Value check score range is invalid");
+  }
+}
+
+export interface ValueCheckScoreRead {
+  readonly score: ValueCheckScoreView;
+  readonly asOf: Temporal.Instant;
+}
+
+export interface ValueCheckScoreRange {
+  readonly from?: string;
+  readonly to?: string;
+}
+
+/** 성적 줄의 끝 달에서 `months`달을 거슬러 간 범위다. */
+function latestWindow(rows: readonly ValueCheckScoreRowRecord[], months: number): { from: KstMonth; to: KstMonth } {
+  const to = kstMonth(rows.reduce((late, row) => row.month > late ? row.month : late, rows[0]?.month ?? ""));
+  return { from: shiftKstMonth(to, -(months - 1)), to };
+}
+
+function within(record: ValueCheckScoreRecord, window: { from: KstMonth; to: KstMonth }): ValueCheckScoreRecord {
+  return { ...record, rows: record.rows.filter((row) => row.month >= window.from && row.month <= window.to) };
+}
+
 function byMonth(rows: readonly ValueCheckScoreRowRecord[]): readonly (readonly ValueCheckScoreRowRecord[])[] {
   const groups = new Map<string, ValueCheckScoreRowRecord[]>();
   for (const row of rows) groups.set(row.month, [...(groups.get(row.month) ?? []), row]);
@@ -75,19 +108,34 @@ function byMonth(rows: readonly ValueCheckScoreRowRecord[]): readonly (readonly 
 export class ReadValueCheckScore {
   constructor(private readonly reader: ValueCheckScoreReader, private readonly clock: Clock) {}
 
-  read(valueCheckTargetId: bigint, options: { readonly withModels?: boolean } = {}): Effect.Effect<
-    { readonly score: ValueCheckScoreView; readonly asOf: Temporal.Instant },
-    ProcurementDependencyUnavailable
-  > {
+  /**
+   * `range`가 없으면 성적 끝 달까지 지난 12달이다. 한쪽만 주면 다른 쪽은 성적의 끝 달 또는 12달 앞이다. 이번 달 선정은 범위와 상관없이
+   * 늘 끝 12달로 정한다 — 영업 화면에서 3년을 골랐다고 업체가 받는 값의 선정이 달라지면 안 된다.
+   */
+  read(
+    valueCheckTargetId: bigint,
+    options: { readonly withModels?: boolean; readonly range?: ValueCheckScoreRange } = {},
+  ): Effect.Effect<ValueCheckScoreRead, ProcurementDependencyUnavailable | ValueCheckRangeInvalid> {
     const asOf = this.clock.now();
+    const range = options.range ?? {};
+    if (range.from !== undefined && range.to !== undefined) {
+      const span = kstMonthSpan(kstMonth(range.from), kstMonth(range.to));
+      if (span < 1 || span > MAX_VALUE_CHECK_SCORE_MONTHS) return Effect.fail(new ValueCheckRangeInvalid());
+    }
     return Effect.tryPromise({
       try: () => this.reader.readActive(valueCheckTargetId),
       catch: (cause) => new ProcurementDependencyUnavailable(cause),
-    }).pipe(Effect.map((record) => {
-      if (record === null || record.rows.length === 0) return { score: { kind: "none" } as const, asOf };
+    }).pipe(Effect.flatMap((full): Effect.Effect<ValueCheckScoreRead, ValueCheckRangeInvalid> => {
+      if (full === null || full.rows.length === 0) return Effect.succeed({ score: { kind: "none" } as const, asOf });
+      const latest = latestWindow(full.rows, DEFAULT_MONTHS);
+      const to = range.to === undefined ? latest.to : kstMonth(range.to);
+      const from = range.from === undefined ? shiftKstMonth(to, -(DEFAULT_MONTHS - 1)) : kstMonth(range.from);
+      if (kstMonthSpan(from, to) > MAX_VALUE_CHECK_SCORE_MONTHS) return Effect.fail(new ValueCheckRangeInvalid());
+      const record = within(full, { from, to });
+      if (record.rows.length === 0) return Effect.succeed({ score: { kind: "none" } as const, asOf });
       const picked = byMonth(record.rows).map(pickMonth);
       const scored = picked.flatMap((month) => month.scored === null ? [] : [month.scored]);
-      return {
+      return Effect.succeed({
         asOf,
         score: {
           kind: "scored",
@@ -97,9 +145,9 @@ export class ReadValueCheckScore {
           verdict: decideValueCheckVerdict(scored),
           salesReadiness: decideSalesReadiness(scored),
           months: picked.map((month) => month.view),
-          ...options.withModels === true ? { models: foldModelScore(record, asOf) } : {},
+          ...options.withModels === true ? { models: foldModelScore(record, asOf, within(full, latest)) } : {},
         },
-      } as const;
+      } as const);
     }));
   }
 }
