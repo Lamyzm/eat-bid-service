@@ -30,7 +30,7 @@ import { ResponseSchema } from "../../../../platform/http/response-schema.interc
 import { StandardSchemaPipe } from "../../../../platform/http/standard-schema.pipe";
 import { AdministerValueCheck, ValueCheckReasonBlank } from "../../application/administer-value-check";
 import { ProcurementDependencyUnavailable } from "../../application/failures";
-import { ReadValueCheckScore } from "../../application/read-value-check-score";
+import { ReadValueCheckScore, ValueCheckRangeInvalid } from "../../application/read-value-check-score";
 import { toValueCheckScoreResponse } from "./operator-value-check-score.presenter";
 import { toValueCheckCommandResult, toValueCheckTargetsResponse } from "./operator-value-check.presenter";
 
@@ -49,7 +49,9 @@ function identifier(raw: string): bigint {
 }
 
 function translate(error: unknown): never {
-  if (error instanceof ValueCheckReasonBlank) throw new BadRequestException({ code: "VALIDATION_ERROR" });
+  if (error instanceof ValueCheckReasonBlank || error instanceof ValueCheckRangeInvalid) {
+    throw new BadRequestException({ code: "VALIDATION_ERROR" });
+  }
   if (error instanceof ProcurementDependencyUnavailable) throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
   throw error;
 }
@@ -98,7 +100,10 @@ export class OperatorValueCheckController {
   ): Promise<ValueCheckScoreV1Response> {
     const valueCheckTargetId = identifier(rawTargetId);
     try {
-      const read = this.scores.read(valueCheckTargetId, { withModels: query.include === "models" });
+      const read = this.scores.read(valueCheckTargetId, {
+        withModels: query.include === "models",
+        range: { ...query.from === undefined ? {} : { from: query.from }, ...query.to === undefined ? {} : { to: query.to } },
+      });
       return toValueCheckScoreResponse(valueCheckTargetId, await this.runner.run(read));
     } catch (error) {
       return translate(error);
@@ -123,6 +128,7 @@ export class OperatorValueCheckController {
       return toValueCheckCommandResult(await this.runner.run(this.administer.add({
         businessNumber: body.businessNumber,
         reason: body.reason,
+        ...body.periodMonths === undefined ? {} : { periodMonths: body.periodMonths },
         actorPrincipalId: principal.principalId,
       })));
     } catch (error) {
