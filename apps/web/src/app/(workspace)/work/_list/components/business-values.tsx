@@ -2,7 +2,7 @@
  * @module 책임: 공고 한 줄의 사업장 값 칸 — 값이 나오는 사업장마다의 값 칸과 눌러 여는 `N곳 더보기`, 좁은 폭의 값 범위 한 줄 — 을 그린다.
  * 어느 사업장 칸을 둘지는 표시 모델(`present-business-values`)이 정했다.
  */
-import { BidValueCell } from '@/entities/bid-value-cell/components/bid-value-cell';
+import { BidValueCell, ModelTag } from '@/entities/bid-value-cell/components/bid-value-cell';
 import { cn } from '@/shared/lib/cn';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 
@@ -26,7 +26,10 @@ function EntryList({ entries }: { readonly entries: readonly FoldedEntry[] }) {
       {entries.map((entry) => (
         <li key={entry.name} className='flex min-w-0 items-baseline justify-between gap-3'>
           <span className='min-w-0 break-keep text-ink-2'>{entry.name}</span>
-          <span className='shrink-0 font-semibold text-ink-1 tabular-nums'>{entry.text}</span>
+          <span className='inline-flex shrink-0 items-center gap-1.5'>
+            <span className='font-semibold text-ink-1 tabular-nums'>{entry.text}</span>
+            {entry.model === null ? null : <ModelTag name={entry.model} />}
+          </span>
         </li>
       ))}
     </ul>
@@ -73,6 +76,7 @@ function Entries({ view }: { readonly view: BusinessValuesView }) {
               key={entry.businessId}
               cell={entry.cell}
               name={entry.name}
+              model={entry.model}
               className={cn(
                 'work-value min-w-0 flex-auto',
                 index > 0 && `work-value-from-${index + 1}`

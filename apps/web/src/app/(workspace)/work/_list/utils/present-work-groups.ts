@@ -120,7 +120,7 @@ function rowView(row: WorkRow, previous: WorkRow | null, input: WorkGroupsInput)
     floor: floorText(wire),
     base: wire.baseAmount === null ? '–' : formatWon(wholeWon(wire.baseAmount.amount)),
     bidNo: wire.displayBidNo,
-    values: presentBusinessValues(wire.businessCells, input.businesses, input.selectedBusinesses),
+    values: presentBusinessValues(wire.businessCells, input.businesses, input.selectedBusinesses, wire.valueModels),
     arrivedAt: row.arrivedAt
   };
 }

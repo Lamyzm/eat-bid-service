@@ -1,6 +1,6 @@
 /**
- * @module 책임: 설정 화면 등록 칸의 판정 — 비울 수 있는 사업자등록번호 칸의 꼴 판정, 전화번호 칸 판정, 보낼 것이 있는가와, 등록·전화번호 저장 중 어디서 멈췄는지에 따른
- * 실패 글 — 을 소유한다(#401·#417).
+ * @module 책임: 설정 화면 등록 칸의 판정 — 비울 수 있는 사업자등록번호 칸의 꼴 판정, 전화번호 칸 판정, 보낼 것이 있는가, 확장이 주소 조각에
+ * 실어 보낸 번호 읽기와, 등록·전화번호 저장 중 어디서 멈췄는지에 따른 실패 글 — 을 소유한다(#401·#417·#1065).
  */
 import { isRegisteredBusinessConflictError } from '@/api/account';
 
@@ -15,6 +15,18 @@ const PHONE_INVALID_TEXT = '전화번호를 010-1234-5678처럼 적어 주세요
 /** 꼴 판정은 계약 Zod를 쓰는 순수 함수가 정한다. 사업자등록번호는 비우면 등록하지 않는 선택 칸이라 빈 글은 null이다. */
 export function checkOptionalBusinessNumber(text: string): BusinessNumberCheck | null {
   return text.trim() === '' ? null : checkBusinessNumberInput(text);
+}
+
+const BUSINESS_NUMBER_HASH = 'business-number';
+
+/**
+ * 확장 패널의 `사이트에서 사업장 등록`은 eaT에서 읽은 번호를 `/setup#business-number=…`에 실어 연다(확장 `sitePageUrl`). 조각(hash)은
+ * 서버로 가지 않아 번호가 요청 기록에 남지 않는다. 화면은 그 번호를 칸에 채워 두기만 하고 등록은 사장님이 누른다. 꼴 검사는 칸의 검증이
+ * 그대로 하므로 여기서는 글자만 꺼낸다.
+ */
+export function businessNumberFromHash(hash: string): string | null {
+  const value = new URLSearchParams(hash.replace(/^#/, '')).get(BUSINESS_NUMBER_HASH)?.trim();
+  return value === undefined || value === '' ? null : value;
 }
 
 /** 사업자등록번호 칸의 오류 글이다. 비었거나 맞으면 없다. */

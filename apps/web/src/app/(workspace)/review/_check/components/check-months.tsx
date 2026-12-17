@@ -1,5 +1,5 @@
 /**
- * @module 책임: 다시 계산한 성적의 달별 표 — 달마다 넣은 공고, 실제 낙찰, 모델마다 그 값으로 다시 계산한 낙찰과 합계 줄 — 를 그린다(#1041).
+ * @module 책임: 다시 계산한 성적의 달별 표 — 달마다 넣은 공고, 실제 낙찰, 모델마다 '이 값을 넣었다면 낙찰'과 합계 줄 — 를 그린다(#1041).
  * 값을 못 낸 칸은 빈칸이 아니라 '자료 없음'·'모형 없음'과 이유 한 줄이고, 공고를 넣지 않은 달은 모델 칸 대신 그 사실 한 줄이다.
  */
 import { cn } from '@/shared/lib/cn';
@@ -48,7 +48,7 @@ export function CheckMonths({ card }: { readonly card: CheckCard }) {
       <div className='overflow-x-auto'>
         <table className='w-full min-w-200 table-fixed border-collapse text-body'>
           <caption className='sr-only'>
-            {card.periodText} 달별 실제 낙찰과 모델마다 다시 계산한 낙찰
+            {card.periodText} 달별 실제 낙찰과 모델마다 이 값을 넣었다면 낙찰
           </caption>
           <colgroup>
             <col className='w-32' />

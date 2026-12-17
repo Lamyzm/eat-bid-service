@@ -107,8 +107,8 @@ export function SetupScreen({ returnPath, initialSession }: SetupScreenProps) {
           workspaceId: view.session.workspace.workspaceId
         }}
         canWrite={view.session.workspace.role === 'owner'}
+        afterRegister={<ExtensionCard storeUrl={EXTENSION_STORE_URL} />}
       />
-      <ExtensionCard storeUrl={EXTENSION_STORE_URL} />
       {returnPath === undefined ? null : <ReturnLink returnPath={returnPath} />}
     </SetupFrame>
   );

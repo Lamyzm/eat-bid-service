@@ -1,7 +1,11 @@
-/** @module 책임: 활성 워크스페이스의 등록 사업자 목록 조회 상태와 등록·위치 편집 진입을 한 화면으로 조립한다. */
+/**
+ * @module 책임: 활성 워크스페이스의 등록 사업자 목록 조회 상태와 등록·위치 편집 진입을 한 화면으로 조립하고, 등록 칸과 목록 사이에
+ * 끼울 자리(크롬 확장 줄)를 연다.
+ */
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 
 import { accountQueries, type PrivateWorkspaceScope } from '@/api/account';
 import { Badge } from '@/shared/ui/badge';
@@ -22,9 +26,13 @@ import { BusinessRegisterForm } from './business-register-form';
 interface MyBusinessesPanelProps {
   readonly scope: PrivateWorkspaceScope;
   readonly canWrite: boolean;
+  /**
+   * 등록 칸 바로 아래, 목록 위에 그린다. 목록 뒤에 두면 사업장이 열 곳을 넘을 때 화면 몇 장 아래로 밀려 사장님이 찾지 못한다(#1065).
+   */
+  readonly afterRegister?: ReactNode;
 }
 
-export function MyBusinessesPanel({ scope, canWrite }: MyBusinessesPanelProps) {
+export function MyBusinessesPanel({ scope, canWrite, afterRegister = null }: MyBusinessesPanelProps) {
   const businesses = useQuery(accountQueries.businesses(scope));
 
   return (
@@ -41,6 +49,8 @@ export function MyBusinessesPanel({ scope, canWrite }: MyBusinessesPanelProps) {
           <BusinessRegisterForm scope={scope} canWrite={canWrite} />
         </CardContent>
       </Card>
+
+      {afterRegister}
 
       <Card>
         <CardHeader>

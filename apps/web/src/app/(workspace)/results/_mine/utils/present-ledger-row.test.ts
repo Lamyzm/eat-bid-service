@@ -15,7 +15,9 @@ const view = (row: (typeof rows)[number]) =>
 
 describe('결과 한 줄 표시', () => {
   test('하한 위 줄은 내 값과 낙찰 값의 차이를 부호 붙은 %p로 곁에 둔다', () => {
-    const line = view({ ...pick((row) => row.result === 'above-floor' && row.outcome.state === 'awarded') });
+    const line = view({
+      ...pick((row) => row.result === 'above-floor' && row.outcome.state === 'awarded')
+    });
     expect(line.result.text).toBe('하한 위');
     expect(line.result.sub).toMatch(/^낙찰가보다 0\.\d{3}%p (높아요|낮아요)$/);
     expect(line.mark).toBe('above-floor');
@@ -34,7 +36,9 @@ describe('결과 한 줄 표시', () => {
   });
 
   test('명단 대기 중 개찰 시각이 아직 오지 않은 줄만 개찰 전이다', () => {
-    const waiting = pick((row) => row.result === 'roster-pending' && !isBeforeOpening(row, RESULTS_NOW));
+    const waiting = pick(
+      (row) => row.result === 'roster-pending' && !isBeforeOpening(row, RESULTS_NOW)
+    );
     const before = pick((row) => isBeforeOpening(row, RESULTS_NOW));
     expect(view(waiting).result.text).toBe('명단 대기');
     expect(view(waiting).mark).toBe('roster-waiting');
@@ -44,14 +48,57 @@ describe('결과 한 줄 표시', () => {
   });
 
   test('그때 보인 값이 있으면 같게·다르게를, 이용권 밖이면 까닭만 낸다', () => {
-    const receiving = view(pick((row) => row.eatbid.state === 'value' && row.own?.value !== null && row.own !== null));
+    const receiving = view(
+      pick((row) => row.eatbid.state === 'value' && row.own?.value !== null && row.own !== null)
+    );
     expect(receiving.thenValue.kind).toBe('value');
-    if (receiving.thenValue.kind === 'value') expect(receiving.thenValue.compare).toMatch(/^(같게 넣음|0\.\d{3}%p (높게|낮게) 넣음)$/);
+    if (receiving.thenValue.kind === 'value')
+      expect(receiving.thenValue.compare).toMatch(/^(같게 넣음|0\.\d{3}%p (높게|낮게) 넣음)$/);
     const outside = view(pick((row) => row.eatbid.state === 'none'));
-    expect(outside.thenValue).toEqual({ kind: 'none', reason: '그때는 이용권이 없어서 값이 없어요' });
+    expect(outside.thenValue).toEqual({
+      kind: 'none',
+      reason: '그때는 이용권이 없어서 값이 없어요'
+    });
   });
 
   test('개찰 시각은 KST 시:분이다', () => {
     expect(view(pick((row) => row.openedAt === '2026-12-14T00:30:00Z')).time).toBe('09:30');
+  });
+
+  test('그때 값의 넷째 자리는 eaT 칸 옆 표시처럼 버리고 견준다 — 그 값을 그대로 넣었으면 같게 넣음이다(#1058)', () => {
+    const base = pick(
+      (row) => row.eatbid.state === 'value' && row.own !== null && row.own.value !== null
+    );
+    if (base.eatbid.state !== 'value' || base.own === null || base.own.value === null)
+      throw new Error('표본 줄이 있어야 한다.');
+    const shownValue = base.eatbid.value;
+    const ownBid = base.own;
+    const ownValue = base.own.value;
+    const withRates = (shown: string, own: string) =>
+      view({
+        ...base,
+        eatbid: {
+          state: 'value',
+          modelVersion: '207040fa1412',
+          value: { ...shownValue, rate: { ...shownValue.rate, value: shown } }
+        },
+        own: { ...ownBid, value: { ...ownValue, rate: { ...ownValue.rate, value: own } } }
+      }).thenValue;
+    // eaT는 88.5859를 88.585로 보인다. 넣은 투찰률 88.585와 같다.
+    expect(withRates('88.5859', '88.585')).toEqual({
+      kind: 'value',
+      rate: '88.585%',
+      compare: '같게 넣음'
+    });
+    expect(withRates('88.5859', '88.586')).toEqual({
+      kind: 'value',
+      rate: '88.585%',
+      compare: '0.001%p 높게 넣음'
+    });
+    expect(withRates('88.5859', '88.584')).toEqual({
+      kind: 'value',
+      rate: '88.585%',
+      compare: '0.001%p 낮게 넣음'
+    });
   });
 });
