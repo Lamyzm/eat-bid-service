@@ -8,6 +8,7 @@ import {
   formatPercentPointDelta,
   formatSharePercent,
   formatTimeLeft,
+  formatBidValuePercent,
   formatValuePercent,
   formatWon,
   groupDigits,
@@ -39,6 +40,16 @@ describe('숫자 표기 주인(number-format)', () => {
     expect(formatValuePercent('89.6855')).toBe('89.686%');
     expect(formatValuePercent('89.6854999')).toBe('89.685%');
     expect(formatValuePercent('99.9995')).toBe('100.000%');
+  });
+
+  test('eatbid 값 %는 eaT 칸 옆 표시처럼 셋째 자리에서 버리고 끝 0은 남긴다(#1058)', () => {
+    expect(formatBidValuePercent('88.5859')).toBe('88.585%');
+    expect(formatBidValuePercent('89.2170')).toBe('89.217%');
+    expect(formatBidValuePercent('88.4')).toBe('88.400%');
+    expect(formatBidValuePercent('90')).toBe('90.000%');
+    // 반올림이면 100.000%가 되는 값도 넘기지 않는다.
+    expect(formatBidValuePercent('99.9999')).toBe('99.999%');
+    expect(() => formatBidValuePercent('-1.2')).toThrow(RangeError);
   });
 
   test('%p는 부호를 늘 붙이고 빼기는 U+2212다', () => {

@@ -66,14 +66,18 @@ export function createServerClient(siteOrigin: string, fetchImpl: Fetch, extensi
     session: () => send(sessionV1Operations.getCurrentSession.buildPath({ path: undefined })),
     // 패널 머리에 업체 이름을 보이려고 원본 업체명을 함께 받는다. eaT 화면에서 이름을 못 읽은 때만 쓴다.
     businesses: () => send(meV1Operations.listMyBusinesses.buildPath({ path: undefined, query: { include: 'supplier-label' } })),
-    // 값 칸을 넣을 공고와 같은 판정(`valued`)으로(#533), 공고 머리에 공고명을 더해(#982) 받는다. 옛 server는 이 query에 400을 내므로
-    // server 배포 뒤의 확장만 보낸다.
-    // 공고명을 모르는 옛 server가 400을 내면 값 칸만 다시 묻는다 — 공고명 하나 때문에 값까지 못 보이지 않게 한다.
+    // 값 칸을 넣을 공고와 같은 판정(`valued`)으로(#533), 공고 머리에 공고명을 더해(#982), 이번 달 선정과 모델 목록을 더해(ADR 0124) 받는다.
+    // 옛 server는 모르는 include에 400을 내므로, 400이면 새로 더한 것부터 하나씩 빼고 다시 묻는다 — 공고명이나 모델 목록 하나 때문에 값까지
+    // 못 보이지 않게 한다.
     bidValue: async (businessId, bidNo) => {
       const operation = myBusinessBidValueV1Operations.getMyBusinessBidValue;
-      const full = await send(operation.buildPath({ path: { businessId }, query: { bidNo, include: ['business-value', 'auction-context'] } }));
+      const ask = (include: readonly ('business-value' | 'auction-context' | 'value-models')[]) =>
+        send(operation.buildPath({ path: { businessId }, query: { bidNo, include: [...include] } }));
+      const full = await ask(['business-value', 'auction-context', 'value-models']);
       if (full.status !== 400) return full;
-      return send(operation.buildPath({ path: { businessId }, query: { bidNo, include: 'business-value' } }));
+      const context = await ask(['business-value', 'auction-context']);
+      if (context.status !== 400) return context;
+      return ask(['business-value']);
     },
     // 이용권 없음과 만료를 가르고 만료 7일 안 칩을 붙일 기간이다(#383). 옛 server의 404는 패널이 모름으로 읽는다.
     readiness: () => send(myReadinessV1Operations.getMyReadiness.buildPath({ path: undefined })),
