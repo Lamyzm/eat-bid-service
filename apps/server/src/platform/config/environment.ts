@@ -57,6 +57,11 @@ export interface Environment {
    * 막아야 한다.
    */
   readonly extensionMinimumVersion: string | null;
+  /**
+   * 업체 화면 스위치다(#1005). 켜지기 전에는 머리 찾기의 업체 묶음(`search?include=firms`)을 싣지 않는다 — 정정 요청 닫힘이 모든 이름
+   * 노출에 들어가기 전에는 업체 이름 검색을 열지 않는다(ADR 0099 결정 7). web의 같은 이름 스위치와 함께 배포 설정 한 줄로 연다.
+   */
+  readonly firmPagesOpen: boolean;
 }
 
 type EnvironmentSource = Readonly<Record<string, string | undefined>>;
@@ -81,6 +86,7 @@ const sourceSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   EATBID_DEV_LOGIN: z.enum(["true", "false"]).optional(),
   EXTENSION_MINIMUM_VERSION: extensionVersionTextSchema.optional(),
+  EATBID_FIRM_PAGES: z.string().optional(),
 }).passthrough();
 
 /**
@@ -233,6 +239,7 @@ export function parseEnvironment(source: EnvironmentSource): Environment {
     databaseUrl: parseDatabaseUrl(parsed.DATABASE_URL),
     auth: parseAuth(parsed, parsed.NODE_ENV, devLoginEnabled),
     extensionMinimumVersion: parsed.EXTENSION_MINIMUM_VERSION ?? null,
+    firmPagesOpen: parsed.EATBID_FIRM_PAGES === "on",
   });
 }
 

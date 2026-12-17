@@ -1,0 +1,47 @@
+/*
+ * 업체 상세 판 배치다(시안 core9 firm). 좁으면 판이 위에서 아래로 하나씩, 판 틀이 1024px부터 왼쪽 큰 열(요약·달마다·넣은 값·넣은 공고·품목)과
+ * 오른쪽 열(자주 넣은 학교·가져간 업체)로 나뉜다. 2400px부터는 큰 열이 넣은 공고 표까지 넓게 쓰도록 오른쪽 열을 22.5rem에 두고 덩이째 가운데다.
+ */
+/* container query는 container 자신을 꾸미지 못한다. 그래서 바깥 틀이 container이고 판은 그 안의 grid다. */
+.firm-frame {
+  container: firm-board / inline-size;
+}
+.firm-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'main' 'rail';
+  align-items: start;
+  gap: 1rem;
+}
+.firm-main {
+  grid-area: main;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 1rem;
+}
+/* 좁은 틀에서 오른쪽 열의 판 둘은 두 칸까지 나란히 선다. */
+.firm-rail {
+  grid-area: rail;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+@container firm-board (width >= 1024px) {
+  .firm-board {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    grid-template-areas: 'main rail';
+  }
+  .firm-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container firm-board (width >= 2400px) {
+  .firm-board {
+    grid-template-columns: minmax(0, 150rem) 22.5rem;
+    justify-content: center;
+  }
+}

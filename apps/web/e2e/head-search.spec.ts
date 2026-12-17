@@ -9,6 +9,9 @@ import { FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
 import { collectConsoleErrors, expectNoComputedGreen } from './support/screen-checks';
 import { OWNER_SESSION_COOKIE_PREFIX, signedInStorageState } from './support/session-fixture';
 
+// 이 스위트의 web은 업체 화면 플래그를 연 web이라 칸 이름에 업체가 든다(#1005). 닫힌 web의 이름은 firm-pages-closed가 본다.
+const SEARCH_NAME = '메뉴·학교·업체·지역 찾기';
+
 async function open(page: Page, width: number) {
   await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: null }));
   await page.setViewportSize({ width, height: width >= 3840 ? 2160 : 900 });
@@ -34,7 +37,7 @@ for (const businesses of [1, 10] as const) {
       }) => {
         const console = collectConsoleErrors(page);
         await open(page, width);
-        const box = page.getByRole('combobox', { name: '메뉴·학교·지역 찾기' });
+        const box = page.getByRole('combobox', { name: SEARCH_NAME });
         await box.click();
         const panel = page.locator('[data-slot="combobox-content"]');
         await expect(panel.getByRole('option', { name: '내 공고' })).toBeVisible();
@@ -62,12 +65,12 @@ for (const businesses of [1, 10] as const) {
     }) => {
       const console = collectConsoleErrors(page);
       await open(page, 375);
-      await expect(page.getByRole('combobox', { name: '메뉴·학교·지역 찾기' })).toBeHidden();
+      await expect(page.getByRole('combobox', { name: SEARCH_NAME })).toBeHidden();
       const trigger = page.getByRole('button', { name: '찾기' });
       await trigger.click();
       const dialog = page.getByRole('dialog', { name: '찾기' });
       await expect(dialog).toBeVisible();
-      const input = dialog.getByRole('combobox', { name: '메뉴·학교·지역 찾기' });
+      const input = dialog.getByRole('combobox', { name: SEARCH_NAME });
       await expect(input).toBeFocused();
       await input.fill('김해');
       await expect(dialog.getByRole('option')).toHaveCount(6);
@@ -99,7 +102,7 @@ test.describe('키보드', () => {
   }) => {
     await open(page, 1366);
     await page.keyboard.press('Control+k');
-    const box = page.getByRole('combobox', { name: '메뉴·학교·지역 찾기' });
+    const box = page.getByRole('combobox', { name: SEARCH_NAME });
     await expect(box).toBeFocused();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.keyboard.type('김해');
@@ -120,7 +123,7 @@ test.describe('키보드', () => {
 
   test('Esc는 판을 닫고 공고번호 여섯 자리는 열린 공고 줄을 낸다', async ({ page }) => {
     await open(page, 1366);
-    const box = page.getByRole('combobox', { name: '메뉴·학교·지역 찾기' });
+    const box = page.getByRole('combobox', { name: SEARCH_NAME });
     await box.click();
     await box.fill('706941');
     await expect(page.getByRole('option', { name: /E261215-706941-0/u })).toBeVisible();
