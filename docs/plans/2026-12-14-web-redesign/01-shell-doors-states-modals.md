@@ -36,6 +36,8 @@
 | 첫 화면(처음 한 번) | 새 `(workspace)/welcome` | narrow | 사업장 수·오늘 넣을 공고 수(넣을 공고 operation의 건수), 확장 연결 여부 | 🎉, 다음 할 일 하나 |
 | 404 | `app/not-found.tsx`·각 group `not-found.tsx` | narrow | 없음 | 🧐, `뒤로`(기록 있을 때만)·`결과로 가기` |
 
+> 2026-12-18 바뀜(§[10](10-next-batch.md) 10.2): `이용권 없음`은 따로 문 화면을 짓지 않고 `내 계정` 준비 순서의 이용권 줄이 맡는다. 계좌 줄은 PDR-0017 결정 9로 빠졌다.
+
 - **첫 화면을 한 번만 보이는 사실**은 사용자 작성 상태라 `app.principal` 행에 `welcomed_at`(Temporal Instant, nullable)을 둔다 — `app` 사용자 표(`authUser`)는
   Better Auth가 모양을 소유하므로 거기에 열을 더하지 않는다. 브라우저 저장소에
   두면 다른 PC에서 다시 뜬다. 새 operation 하나(`account.markWelcomed`, `POST /v1/account/welcome`, 204 / 401 Problem)를 더한다.

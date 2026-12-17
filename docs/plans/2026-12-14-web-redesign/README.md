@@ -21,6 +21,7 @@
 | 7 | [07-slices-and-docs.md](07-slices-and-docs.md) | 바뀔 ADR·문서, 구현 조각 전체와 순서, 이번 묶음 범위, 확정 조각 issue(#911~#939) |
 | 8 | [08-theme-kit.md](08-theme-kit.md) | 최종 부품판 → web 테마·shadcn(첫 조각 T0), 대비 충돌, 조건 판 숫자 뜻, 부품판 검사 옮기기 |
 | 9 | [09-components.md](09-components.md) · [09-components-screens.md](09-components-screens.md) | 컴포넌트 분해 — 나누는 규칙, shadcn 대응표, 직접 만드는 부품, 공용 경계, 화면별 트리(#941) |
+| 10 | [10-next-batch.md](10-next-batch.md) | 다음 묶음(2026-12-18, #1089) — 가입·약관, 내 계정, 알림, 월간 리포트, 이용권 대기의 추천안과 구현 조각, 사장님 확인 |
 
 ## 지금 코드에서 알게 된 것 (설계를 바꾼 사실)
 
