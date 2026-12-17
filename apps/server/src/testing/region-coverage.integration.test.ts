@@ -55,7 +55,7 @@ const coverageDatabase = disposableDatabase({
 type WindowRow = { days_with_auctions: number; median_day_count: number | null; peak_date: string | null; peak_count: number | null };
 
 describe("참가 가능 지역 미리보기의 과거 창(#1014)", () => {
-  test("활성 지역 회차 mart에 마감 시각이 있으면 그 줄에서 공고 단위로 세고, 없으면 core에서 같은 규칙으로 센다", async () => {
+  test("활성 지역 회차 mart의 마감 시각으로 공고 단위로 세고, 마감 열이 빈 build면 core로 돌지 않고 빈 창을 낸다", async () => {
     await coverageDatabase.withDatabase(async ({ api, owner }) => {
       const database = drizzle({ client: api });
       const window = async (codeValueIds: readonly bigint[]): Promise<WindowRow | undefined> => {
@@ -67,7 +67,7 @@ describe("참가 가능 지역 미리보기의 과거 창(#1014)", () => {
       expect(await window([AREA, OTHER])).toEqual({ days_with_auctions: 2, median_day_count: 1, peak_date: "2026-09-07", peak_count: 2 });
       expect(await window([OTHER])).toEqual({ days_with_auctions: 1, median_day_count: 1, peak_date: "2026-09-07", peak_count: 1 });
 
-      // 마감 열이 생기기 전 build(값 없음)면 core에서 센다. 8199는 core에 없으므로 9월 7일 두 건만 남는다.
+      // 마감 열이 생기기 전 build(값 없음)면 core로 돌지 않는다 — 다음 build가 채울 때까지 창은 비어 있다.
       // 활성 build의 줄은 고칠 수 없다(트리거). 운영과 같은 꼴로, 마감 열 없이 만든 build를 새로 세워 활성으로 바꾼다.
       await owner.unsafe(`
         insert into ingest.source_release (source_release_id, source, release_name, status, as_of)
@@ -84,8 +84,8 @@ describe("참가 가능 지역 미리보기의 과거 창(#1014)", () => {
         update mart.build set status = 'superseded', superseded_at = '2026-09-20T02:36:00Z' where build_id = ${BUILD};
         update mart.build set status = 'active', activated_at = '2026-09-20T02:36:00Z' where build_id = ${OLD_BUILD};
       `);
-      expect(await window([AREA, OTHER])).toEqual({ days_with_auctions: 1, median_day_count: 2, peak_date: "2026-09-07", peak_count: 2 });
-      expect(await window([OTHER])).toEqual({ days_with_auctions: 1, median_day_count: 1, peak_date: "2026-09-07", peak_count: 1 });
+      expect(await window([AREA, OTHER])).toEqual({ days_with_auctions: 0, median_day_count: null, peak_date: null, peak_count: null });
+      expect(await window([OTHER])).toEqual({ days_with_auctions: 0, median_day_count: null, peak_date: null, peak_count: null });
     });
   }, 120_000);
 });
