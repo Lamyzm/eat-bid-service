@@ -7,6 +7,9 @@ import type {
   ValueCheckTarget
 } from '@eatbid/contracts/api/v1/operator';
 
+import { Temporal } from '@eatbid/domain';
+
+import { checkRangeOf, neededPeriod } from './check-range';
 import { loadFirmCheck, type FirmCheckInput } from './present-check';
 
 // 9000000016은 검증번호를 통과하는 표본 번호다. 9000000017은 통과하지 못한다.
@@ -118,6 +121,9 @@ function input(overrides: Partial<FirmCheckInput>): FirmCheckInput {
     readScore: async () => {
       throw new Error('성적을 읽지 않아야 한다');
     },
+    // 2026-12에 본다. 지난 1년은 2025-12~2026-11이다.
+    current: Temporal.PlainYearMonth.from('2026-12'),
+    range: checkRangeOf(Temporal.PlainYearMonth.from('2026-12'), {}),
     ...overrides
   };
 }
@@ -199,7 +205,7 @@ describe('다시 계산한 성적 칸 고르기', () => {
     ).toEqual({ kind: 'score-unavailable' });
   });
 
-  test('모델 줄은 값을 낸 달만 더하고 일부만 셌으면 같은 달 실제를 함께 들며, 표지·문장은 선정 모델로 낸다', async () => {
+  test('모델 줄은 값을 낸 달만 더하고 일부만 셌으면 같은 달 실제를 함께 들며, 표지·문장은 선정 모델로 내며 문장 배수는 화면 건수로 다시 나눌 수 있다', async () => {
     const done = target({
       kind: 'done',
       startedAt: '2026-12-10T05:07:00Z',
@@ -224,7 +230,8 @@ describe('다시 계산한 성적 칸 고르기', () => {
     if (check.kind !== 'scored') throw new Error(`성적이어야 하는데 ${check.kind}이다.`);
     const { card } = check;
     expect(card.verdict).toEqual({ kind: 'eatbid-better' });
-    expect(card.headline).toBe('평균으로 보면 K2 값이 내 값보다 1.3배 많이 따요');
+    // 문장의 두 건수는 선정 줄 건수(3)와 같은 달 실제(1)라 화면 숫자로 다시 나눌 수 있다.
+    expect(card.headline).toBe('K2 값 낙찰 3건은 실제 낙찰 1건의 3.0배예요');
     expect(card.periodText).toBe('2025년 12월~2026년 2월');
     expect([card.auctions, card.placedMonths]).toEqual([90, 3]);
     expect(card.actual).toEqual({ wins: 4, amountText: '3,744만 원' });
@@ -409,5 +416,52 @@ describe('다시 계산한 성적 칸 고르기', () => {
     if (notYet.kind !== 'scored' || flat.kind !== 'scored') throw new Error('성적이어야 한다.');
     expect(notYet.card.headline).toBe('공고가 90건뿐이라 아직 알 수 없어요');
     expect(flat.card.headline).toBeNull();
+  });
+
+  test('3년을 골랐는데 성적의 첫 달이 고른 첫 달보다 늦으면 그 기간을 아직 계산하지 않은 칸이다(#1041)', async () => {
+    const done = target({
+      kind: 'done',
+      startedAt: '2026-12-10T05:07:00Z',
+      finishedAt: '2026-12-10T05:20:00Z'
+    });
+    const current = Temporal.PlainYearMonth.from('2026-12');
+    const range = checkRangeOf(current, { checkFrom: '2023-12', checkTo: '2026-11' });
+    const asked: unknown[] = [];
+    const check = await loadFirmCheck(
+      input({
+        range,
+        listTargets: async () => ({ targets: [done] }),
+        readScore: async (_id, wanted) => {
+          asked.push(wanted);
+          return scored('beats', [
+            month('2025-12', replay(1, '100.00', '1.000000'), replay(1, '100.00', '1.000000'))
+          ]);
+        }
+      })
+    );
+    expect(asked).toEqual([{ from: '2023-12', to: '2026-11' }]);
+    expect(check).toEqual({ kind: 'gap', targetId: '31', businessNumber: NUMBER, period: 36 });
+  });
+
+  test('범위 주소는 형식이 틀리거나 3년 밖이면 지난 1년이고, 고른 범위의 첫 달까지 담는 가장 짧은 기간을 낸다', () => {
+    const current = Temporal.PlainYearMonth.from('2026-12');
+    expect(checkRangeOf(current, {})).toEqual({ from: '2025-12', to: '2026-11', isDefault: true });
+    expect(checkRangeOf(current, { checkFrom: '2022-01', checkTo: '2026-11' }).isDefault).toBe(
+      true
+    );
+    expect(checkRangeOf(current, { checkFrom: '2026-11', checkTo: '2026-01' }).isDefault).toBe(
+      true
+    );
+    expect(checkRangeOf(current, { checkFrom: '2024-12', checkTo: '2026-11' })).toEqual({
+      from: '2024-12',
+      to: '2026-11',
+      isDefault: false
+    });
+    expect(
+      neededPeriod(current, checkRangeOf(current, { checkFrom: '2024-12', checkTo: '2025-03' }))
+    ).toBe(24);
+    expect(
+      neededPeriod(current, checkRangeOf(current, { checkFrom: '2024-11', checkTo: '2025-03' }))
+    ).toBe(36);
   });
 });

@@ -8,6 +8,9 @@ import {
   type ValueCheckTarget
 } from '@eatbid/contracts/api/v1/operator';
 
+import type { Temporal } from '@eatbid/domain';
+
+import { neededPeriod, type CheckPeriod, type CheckRange } from './check-range';
 import { kstText, presentCheckCard, type CheckCard } from './present-check-card';
 
 export type { CheckCard, CheckCell, CheckModelLine, CheckMonthRow } from './present-check-card';
@@ -35,6 +38,15 @@ export type FirmCheck =
       readonly targetId: string;
       readonly businessNumber: string | null;
     }
+  /**
+   * 고른 범위의 앞 달까지 계산한 성적이 없다(#1041). 1년 성적만 있는데 3년을 골랐을 때다. `period`년으로 다시 넣어야 그 범위가 선다.
+   */
+  | {
+      readonly kind: 'gap';
+      readonly targetId: string;
+      readonly businessNumber: string | null;
+      readonly period: CheckPeriod;
+    }
   | {
       readonly kind: 'scored';
       readonly targetId: string;
@@ -57,7 +69,13 @@ export interface FirmCheckInput {
   /** 업체 장부가 관측한 사업자번호(열 자리 숫자)다. */
   readonly businessNumber: string | null;
   readonly listTargets: () => Promise<{ readonly targets: readonly ValueCheckTarget[] }>;
-  readonly readScore: (valueCheckTargetId: string) => Promise<ValueCheckScoreV1Response>;
+  readonly readScore: (
+    valueCheckTargetId: string,
+    range?: { readonly from: string; readonly to: string }
+  ) => Promise<ValueCheckScoreV1Response>;
+  /** 볼 개찰 달 범위다. 지난 1년이면 서버에 범위를 보내지 않는다. */
+  readonly range: CheckRange;
+  readonly current: Temporal.PlainYearMonth;
 }
 
 /**
@@ -84,13 +102,25 @@ export async function loadFirmCheck(input: FirmCheckInput): Promise<FirmCheck> {
     case 'failed':
       return { kind: 'failed', targetId, businessNumber: number };
     case 'done': {
-      const read = await input.readScore(targetId).catch(() => null);
+      const { range } = input;
+      const read = await input
+        .readScore(targetId, range.isDefault ? undefined : { from: range.from, to: range.to })
+        .catch(() => null);
       if (read === null) return { kind: 'score-unavailable' };
       if (read.score.kind === 'none')
         return { kind: 'empty', reason: 'not-published', targetId, businessNumber: number };
       // 모델별 줄은 include로 요청했다. 없으면 옛 server가 답한 것이라 판을 짓지 못한다 — 한 줄로 접은 옛 숫자를 모델 판처럼 그리지 않는다.
       const { models } = read.score;
       if (models === undefined) return { kind: 'score-unavailable' };
+      // 재생은 그 기간의 모든 달에 줄을 쓴다. 첫 줄이 고른 첫 달보다 늦으면 그 앞은 아직 계산하지 않은 것이다.
+      const first = models.months[0]?.month;
+      if (!range.isDefault && (first === undefined || first > range.from))
+        return {
+          kind: 'gap',
+          targetId,
+          businessNumber: number,
+          period: neededPeriod(input.current, range)
+        };
       const card = presentCheckCard(read.score, models);
       if (card !== null) return { kind: 'scored', targetId, businessNumber: number, card };
       const placed = models.months.some((month) => month.auctionCount > 0);

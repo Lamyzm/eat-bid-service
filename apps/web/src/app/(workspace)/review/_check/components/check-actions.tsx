@@ -37,11 +37,14 @@ function rejectionText(result: ValueCheckCommandResult): string | null {
 export function CheckButton({
   businessNumber,
   replaceTargetId = null,
+  periodMonths,
   children
 }: {
   readonly businessNumber: string;
   /** 다시 계산할 때 먼저 뺄 확인 대상 줄이다. 실패한 줄은 다시 집지 않아서 빼고 다시 넣는다. */
   readonly replaceTargetId?: string | null;
+  /** 재생할 끝난 달 수다(#1041). 주지 않으면 서버가 지난 1년으로 넣는다. */
+  readonly periodMonths?: 12 | 24 | 36;
   readonly children: string;
 }) {
   const router = useRouter();
@@ -49,7 +52,7 @@ export function CheckButton({
   const add = useMutation({
     mutationFn: async () => {
       if (replaceTargetId !== null) await removeValueCheckTarget(replaceTargetId);
-      return await addValueCheckTarget(businessNumber, CHECK_REASON);
+      return await addValueCheckTarget(businessNumber, CHECK_REASON, periodMonths);
     },
     onSuccess: (result) => {
       const rejected = rejectionText(result);
