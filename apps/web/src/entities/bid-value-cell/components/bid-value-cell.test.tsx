@@ -17,8 +17,8 @@ describe('값 칸(bid-value-cell)', () => {
   test('줄 값 칸은 사업장 이름 뒤에 파랑 값과 %를 둔다', () => {
     const { name, cell } = view(0);
     const screen = render(<BidValueCell cell={cell} name={name} />);
-    expect(screen.container.textContent).toBe(`${name}90.113%`);
-    expect(screen.getByText('90.113%').className).toContain('text-brand-strong');
+    expect(screen.container.textContent).toBe(`${name}90.112%`);
+    expect(screen.getByText('90.112%').className).toContain('text-brand-strong');
   });
 
   test('전국 값 표지의 까닭은 줄에서 숨은 글로 읽힌다', () => {

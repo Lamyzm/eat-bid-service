@@ -7,6 +7,7 @@ import { CUSTOMER_STATES } from '@eatbid/state-words';
 
 import type { RowMarkKind } from '@/entities/row-mark/components/row-mark';
 import {
+  formatBidValuePercent,
   formatCount,
   formatPercentPointDelta,
   formatValuePercent
@@ -69,7 +70,7 @@ function shownOf(row: OpenedRow): MyResultView['shown'] {
       ? { valueText: null, rest: `eatbid 값 · ${CUSTOMER_STATES['value.pass-waiting'].label}` }
       : null;
   const same = row.sameAsShown === null ? '' : row.sameAsShown ? ' · 같게 넣음' : ' · 다르게 넣음';
-  return { valueText: formatValuePercent(shown.value.rate.value), rest: same };
+  return { valueText: formatBidValuePercent(shown.value.rate.value), rest: same };
 }
 
 export function presentMyResults(
