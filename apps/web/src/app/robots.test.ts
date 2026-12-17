@@ -11,9 +11,9 @@ describe('검색엔진 robots 규칙', () => {
     expect(rule?.disallow).toBe('/');
   });
 
-  it('공개 고지 문서는 그대로 연다', () => {
+  it('공개 고지 문서와 도움말은 그대로 연다', () => {
     const rules = robots().rules;
     const rule = Array.isArray(rules) ? rules[0] : rules;
-    expect(rule?.allow).toEqual(expect.arrayContaining(['/privacy', '/terms']));
+    expect(rule?.allow).toEqual(expect.arrayContaining(['/privacy', '/terms', '/help']));
   });
 });
