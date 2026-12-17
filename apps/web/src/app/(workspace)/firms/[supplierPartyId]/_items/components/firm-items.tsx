@@ -1,5 +1,5 @@
 /**
- * @module 책임: 품목 판 — 품목마다 넣은 공고 수 막대(가장 많은 품목 대비)와 `모름` 줄, 분모를 말하는 머리 글(`2026-09부터 공고 N건`) — 을 그린다.
+ * @module 책임: 품목 판 — 품목마다 넣은 공고 수 회색 막대(가장 많은 품목 대비, 달 막대와 같은 회색)와 더 옅은 `모름` 줄, 분모를 말하는 머리 글(`2026-09부터 공고 N건`) — 을 그린다.
  */
 import { cn } from '@/shared/lib/cn';
 
@@ -34,7 +34,10 @@ export function FirmItems({ view }: { readonly view: FirmItemsView }) {
               </span>
               <span aria-hidden className='h-2.5 overflow-hidden rounded-chip bg-surface'>
                 <span
-                  className={cn('block h-full rounded-chip', bar.unknown ? 'bg-ink-3' : 'bg-ink-1')}
+                  className={cn(
+                    'block h-full rounded-chip',
+                    bar.unknown ? 'bg-ink-3 opacity-20' : 'bg-ink-3 opacity-40'
+                  )}
                   style={{ width: `${bar.percent}%` }}
                 />
               </span>
