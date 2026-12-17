@@ -68,7 +68,7 @@ export function HowSection() {
               {STEPS.map((step, index) => (
                 <li
                   key={step.name}
-                  className='border-b-2 border-transparent pb-1.5 text-body font-bold text-ink-3 tabular-nums'
+                  className='text-body font-bold text-ink-3 tabular-nums'
                 >
                   {`0${index + 1} ${step.name}`}
                 </li>

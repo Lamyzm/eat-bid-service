@@ -22,7 +22,7 @@ export function ResultSection() {
         </p>
         <p className='flex flex-col gap-1 rounded-panel bg-surface px-6 py-5'>
           <span className='text-title font-extrabold tracking-tight tabular-nums'>
-            개찰 뒤 21~24분
+            개찰 뒤 21분에서 24분 사이
           </span>
           <span className='text-label text-ink-2'>
             eaT 명단이 보통 이때 올라와요. 올라오는 대로 보여 드려요.

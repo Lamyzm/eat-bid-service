@@ -94,7 +94,8 @@ html:has([data-slot='landing-hero']) {
     }
     [data-landing-step] {
       grid-area: 1 / 1;
-      animation: linear both;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
       animation-timeline: --landing-stage;
       animation-range: contain 0% contain 100%;
     }
@@ -111,7 +112,8 @@ html:has([data-slot='landing-hero']) {
       display: flex;
     }
     [data-landing-step-mark] > li {
-      animation: linear both;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
       animation-timeline: --landing-stage;
       animation-range: contain 0% contain 100%;
     }

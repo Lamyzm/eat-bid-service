@@ -55,7 +55,7 @@ export function ValueScreen() {
           <span className='font-semibold text-ink-2'>기초금액 대비</span>
         </p>
         <div className='rounded-panel bg-brand-weak px-5 py-4'>
-          <p className='font-semibold text-ink-2'>{`${VALUE_ROWS[0].firm} · ${VALUE_ROWS[0].school} ${VALUE_ROWS[0].item}`}</p>
+          <p className='font-semibold text-ink-2'>{`${VALUE_ROWS[0].school} ${VALUE_ROWS[0].item}, ${VALUE_ROWS[0].firm}`}</p>
           <p className='text-display font-extrabold tracking-tight text-brand-strong tabular-nums'>
             {VALUE_ROWS[0].value}
           </p>

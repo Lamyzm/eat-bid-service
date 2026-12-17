@@ -11,18 +11,20 @@ export function StorySection() {
   return (
     <LandingBand id={LANDING_SECTION.story} labelledBy='story-title' tone='surface'>
       <LandingTitle id='story-title' eyebrow='다른 업체 이야기'>
-        지난 15달을 eatbid 값으로
+        지난 15달 공고를 eatbid 값으로
         <br />
-        다시 계산해 봤어요
+        다시 계산해 보니
       </LandingTitle>
       <p className='flex flex-wrap items-baseline gap-x-5 gap-y-2'>
         <span className='text-value font-extrabold tracking-tight tabular-nums md:text-display'>
           {`${STORY_TOTAL.firms} 중 `}
           <span className='text-brand-strong'>{STORY_TOTAL.better}</span>
         </span>
-        <span className='text-title font-bold tracking-tight text-ink-2'>낙찰이 더 많았어요</span>
+        <span className='text-title font-bold tracking-tight text-ink-2'>
+          eatbid 값일 때 낙찰이 더 많은 업체
+        </span>
       </p>
-      <ul className='grid gap-4 md:grid-cols-3 md:gap-5'>
+      <ul className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5'>
         {STORY_GROUPS.map((group) => (
           <li key={group.who} className='flex flex-col gap-3 rounded-panel bg-panel p-6 md:p-7'>
             <p className='text-body font-bold text-ink-2'>{group.who}</p>
@@ -30,13 +32,13 @@ export function StorySection() {
               {`${group.firms} 중 `}
               <span className='text-brand-strong'>{group.better}</span>
             </p>
-            <p className='text-body text-ink-2'>낙찰이 더 많았어요</p>
+            <p className='text-body text-ink-2'>eatbid 값일 때 낙찰이 더 많은 업체</p>
           </li>
         ))}
       </ul>
       <p className='max-w-read text-label text-ink-2 text-pretty md:text-body'>
-        2025년 9월부터 2026년 11월까지 업체마다 실제로 넣은 하한율 90% 공고에서 값만 eatbid 값으로 바꿔
-        계산했어요. 다른 업체가 넣은 값과 예정가격은 그대로 두었어요.
+        2025년 9월부터 2026년 11월까지 업체마다 실제로 넣은 하한율 90% 공고에서 값만 eatbid 값으로
+        바꿨어요. 다른 업체가 넣은 값과 예정가격은 그대로 두고, 그 업체 한 곳만 eatbid 값을 쓴다고 보고 계산했어요.
       </p>
     </LandingBand>
   );

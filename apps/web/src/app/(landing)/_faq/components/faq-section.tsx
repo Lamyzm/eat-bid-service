@@ -10,6 +10,7 @@ import { LANDING_SECTION } from '@/app/(landing)/_components/landing-header';
 
 const GROUPS = [
   {
+    id: 'value',
     name: 'eatbid 값',
     items: [
       {
@@ -27,6 +28,7 @@ const GROUPS = [
     ]
   },
   {
+    id: 'extension',
     name: '확장 · eaT',
     items: [
       {
@@ -34,12 +36,13 @@ const GROUPS = [
         answer: 'eatbid 사이트의 넣을 공고와 결과는 휴대폰에서도 볼 수 있어요.'
       },
       {
-        question: 'eaT에서 하시던 방식은 그대로예요',
-        answer: '공고를 찾고 입찰하는 건 지금처럼 eaT에서 하세요. eatbid는 eaT 옆 창에만 떠요.'
+        question: 'eaT에서 쓰던 방식은 그대로예요',
+        answer: '공고를 찾고 입찰하는 건 지금처럼 eaT에서 해요. eatbid는 eaT 옆 창에만 떠요.'
       }
     ]
   },
   {
+    id: 'signup',
     name: '사업장 · 가입',
     items: [
       {
@@ -64,10 +67,10 @@ export function FaqSection() {
         {GROUPS.map((group) => (
           <section
             key={group.name}
-            aria-label={group.name}
+            aria-labelledby={`faq-${group.id}`}
             className='rounded-panel bg-panel px-5 py-2 md:px-6'
           >
-            <h3 className='pt-4 pb-1 text-label font-bold text-ink-2'>{group.name}</h3>
+            <h3 id={`faq-${group.id}`} className='pt-4 pb-1 text-label font-bold text-ink-2'>{group.name}</h3>
             {group.items.map((item) => (
               <details key={item.question} className='group border-b border-line last:border-b-0'>
                 <summary className='flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 rounded-control text-body font-semibold outline-none hover:text-brand-strong focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden'>

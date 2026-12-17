@@ -56,7 +56,7 @@ export const VALUE_ROWS = [
 export const RESULT_EVENTS = [
   { time: '10:00', title: '개찰', detail: `${OPEN_AUCTION.organization} 축산물`, mark: null },
   { time: '10:22', title: '명단 공개', detail: '참가 38곳의 금액과 순위', mark: null },
-  { time: '10:22', title: EXAMPLE_FIRM, detail: `eatbid 값과 같게 넣음 · ${OPEN_AUCTION.valuePercent}`, mark: '1위' },
+  { time: '10:22', title: EXAMPLE_FIRM, detail: `eatbid 값 ${OPEN_AUCTION.valuePercent}와 같게 넣음`, mark: '1위' },
   { time: '10:23', title: '다음 공고', detail: '11:00 마감 3건의 eatbid 값이 나와 있어요', mark: null }
 ] as const;
 
