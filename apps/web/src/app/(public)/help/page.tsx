@@ -20,7 +20,7 @@ export const metadata = constructMetadata({
 
 export default function HelpPage() {
   return (
-    <PageFrame width='wide' labelledBy='help-title' slot='help'>
+    <PageFrame width='flow' labelledBy='help-title' slot='help'>
       <PageHeader id='help-title' title='도움말' />
       <div className='grid gap-10 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-16'>
         <HelpContents groups={HELP_GROUPS} />
