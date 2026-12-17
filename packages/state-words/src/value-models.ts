@@ -61,7 +61,7 @@ export function valueModelSelectionReasonText(input: ValueModelSelectionReasonIn
   }
   const leaderWins = Math.max(...wins.map((value) => value ?? 0));
   const threshold = Math.floor(margin * Math.sqrt(leaderWins)) + 1;
-  return `1등과 지난달 선정이 ${leaderWins - selectedWins}건 차이라 변경 기준(${threshold}건)에 못 미쳐 유지`;
+  return `1등과 지난달 선정이 ${leaderWins - selectedWins}건 차이라 변경 기준 ${threshold}건에 못 미쳐 유지`;
 }
 
 export type ValueModelSelectionReasonCode = ValueModelSelectionReasonInput["selection"]["reason"];
