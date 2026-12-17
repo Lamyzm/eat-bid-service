@@ -75,7 +75,8 @@ export function BusinessTable({
           <TableHead scope='col' className={WIDE_ONLY}>
             주소
           </TableHead>
-          <TableHead scope='col'>
+          {/* 고치기 칸은 단추 폭만 갖는다. 남는 폭은 앞 칸들이 나눠 가져 넓은 화면에서 주소 뒤에 큰 빈칸이 생기지 않는다(#317 리뷰). */}
+          <TableHead scope='col' className='w-px whitespace-nowrap'>
             <span className='sr-only'>고치기</span>
           </TableHead>
         </TableRow>
@@ -123,7 +124,7 @@ export function BusinessTable({
                 >
                   {address}
                 </TableCell>
-                <TableCell className='text-right'>
+                <TableCell className='w-px text-right whitespace-nowrap'>
                   <Button
                     type='button'
                     variant='neutral'
