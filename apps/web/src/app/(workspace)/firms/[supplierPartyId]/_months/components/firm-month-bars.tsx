@@ -11,7 +11,7 @@ const BAR_AREA_PX = 160;
 
 export function FirmMonthBars({ view }: { readonly view: FirmMonthsView }) {
   const columns = {
-    gridTemplateColumns: `3rem repeat(${view.bars.length}, minmax(2rem, 1fr))`
+    gridTemplateColumns: `2.25rem repeat(${view.bars.length}, minmax(1.5rem, 1fr))`
   } as CSSProperties;
   return (
     <section
@@ -25,7 +25,7 @@ export function FirmMonthBars({ view }: { readonly view: FirmMonthsView }) {
         </h2>
         <span className='text-table text-ink-3'>넣은 공고 {view.totalText}</span>
       </div>
-      {/* 좁은 폭에서 2년(24달)은 달 칸이 2rem 아래로 줄지 않고 판 안에서 옆으로 민다 — 화면 전체가 옆으로 밀리지 않는다. */}
+      {/* 좁은 폭에서 2년(24달)은 달 칸이 1.5rem 아래로 줄지 않고 판 안에서 옆으로 민다 — 화면 전체가 옆으로 밀리지 않는다. */}
       <div aria-hidden className='overflow-x-auto'>
         <div className='grid gap-y-1 text-table tabular-nums' style={columns}>
           <span />

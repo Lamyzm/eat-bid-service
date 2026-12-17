@@ -99,7 +99,7 @@ export function presentScope(profile: FirmProfileReadyWire): FirmScopeView {
   return {
     periods: (['12m', '24m'] as const).map((period) => ({
       key: period,
-      label: period === '12m' ? '최근 12달' : '최근 2년',
+      label: period === '12m' ? '지난 1년' : '지난 2년',
       href: buildFirmRoute({ supplierPartyId: id, period, ...axes }),
       current: scope.period === period
     })),
@@ -127,7 +127,7 @@ export function presentScope(profile: FirmProfileReadyWire): FirmScopeView {
         current: !filtered
       }
     ],
-    widenedNote: scope.widened ? '최근 12달에 넣은 공고가 없어 2년으로 보여요.' : null
+    widenedNote: scope.widened ? '지난 1년에 넣은 공고가 없어서 2년 기준으로 보여 드려요.' : null
   };
 }
 
@@ -184,7 +184,7 @@ export function presentSummary(
   };
 }
 
-/** 달 막대다. 창의 모든 달(빈 달 0)이 오래된 달부터 온다. 해가 바뀌는 달과 첫 달은 `26년 1월`처럼 해를 붙인다. */
+/** 달 막대다. 창의 모든 달(빈 달 0)이 오래된 달부터 온다. 해가 바뀌는 달은 `26년 1월`처럼 해를 붙인다(첫 달은 개찰 기간 줄이 해를 말한다). */
 export function presentMonths(profile: FirmProfileReadyWire): FirmMonthsView {
   let year: string | null = null;
   const bars = profile.months.map((month) => {

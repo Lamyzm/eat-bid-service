@@ -16,15 +16,15 @@ export function SearchState({ kind, q }: { readonly kind: SearchStateKind; reado
     case 'no-pass':
       return (
         <EmptyState
-          title='업체 조회 없음'
+          title='다른 업체 조회는 이용권이 있어야 해요'
           description='이용권이 있으면 다른 업체가 넣은 공고를 볼 수 있어요.'
         />
       );
     case 'limit':
       return (
         <EmptyState
-          title='오늘은 더 찾을 수 없어요'
-          description='찾기는 하루 100번까지예요. 내일 0시에 다시 찾을 수 있어요.'
+          title='오늘 찾을 수 있는 횟수를 다 썼어요'
+          description='내일 0시부터 다시 찾을 수 있어요.'
         />
       );
     case 'none':

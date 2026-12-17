@@ -89,7 +89,7 @@ export function presentFirmResults(q: string, response: Ready): FirmResultsView 
     totalNumber: groupDigits(response.totalCount),
     groups,
     nextHref: next,
-    quotaText: `오늘 ${formatCount(response.quota.limit, '번')} 가운데 ${formatCount(response.quota.used, '번')} 찾았어요`,
+    quotaText: `오늘 ${formatCount(response.quota.used, '번')} 찾았어요. 하루 ${formatCount(response.quota.limit, '번')}까지 찾을 수 있어요.`,
     empty: response.rows.length === 0
   };
 }

@@ -184,7 +184,7 @@ export function FirmValuePlot({ view }: { readonly view: FirmValuesView }) {
         <span className='text-table text-ink-3'>기초금액 대비 %</span>
       </div>
       {view.tooFew ? (
-        <p className='text-table text-ink-3'>넣은 공고가 5건이 안 돼 그림 없이 아래 표로 보여요.</p>
+        <p className='text-table text-ink-3'>넣은 공고가 5건이 안 돼서 표로만 보여요.</p>
       ) : (
         <>
           <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-1'>

@@ -9,7 +9,7 @@ export type FirmRoute = `/firms/${string}`;
 export type FirmSearchRoute = '/firms' | `/firms?${string}`;
 
 /**
- * 업체 상세의 보는 범위다. 비우면 서버가 기본(12달, 이 업체가 가장 많이 넣은 묶음)을 고른다 — 다른 화면에서 오는 링크는 범위를 싣지 않는다.
+ * 업체 상세의 보는 범위다. 비우면 서버가 기본(12달 — 비면 2년, 이 업체가 가장 많이 넣은 묶음)을 고른다 — 다른 화면에서 오는 링크는 범위를 싣지 않는다.
  * `bundle: 'all'`은 묶음을 거르지 않는다. 낙찰 방식은 코드 값의 숫자 id, 하한율은 소수 셋 글자다.
  */
 export interface FirmScopeInput {
@@ -24,7 +24,8 @@ export function buildFirmRoute(
 ): FirmRoute {
   const path = `/firms/${encodeURIComponent(input.supplierPartyId)}` as const;
   const query = new URLSearchParams();
-  if (input.period === '24m') query.set('period', '24m');
+  // 기간을 고른 링크는 12달도 주소에 싣는다 — 비우면 서버가 12달이 빈 업체를 2년으로 넓혀 `지난 1년`을 눌러도 2년이 다시 열린다.
+  if (input.period !== undefined && input.period !== null) query.set('period', input.period);
   if (input.bundle === 'all') query.set('bundle', 'all');
   else {
     if (input.awardMethod !== undefined && input.awardMethod !== null)

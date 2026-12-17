@@ -62,7 +62,7 @@ describe('업체 찾기 결과 표(#1005)', () => {
   test('다음 쪽 주소는 검색어와 커서를 싣고 오늘 찾은 횟수를 한 줄로 말한다', () => {
     const view = presentFirmResults('가람푸드', ready);
     expect(view.nextHref).toBe('/firms?q=%EA%B0%80%EB%9E%8C%ED%91%B8%EB%93%9C&cursor=3');
-    expect(view.quotaText).toBe('오늘 100번 가운데 12번 찾았어요');
+    expect(view.quotaText).toBe('오늘 12번 찾았어요. 하루 100번까지 찾을 수 있어요.');
     expect(presentFirmResults('가람푸드', { ...ready, nextCursor: null }).nextHref).toBeNull();
   });
 

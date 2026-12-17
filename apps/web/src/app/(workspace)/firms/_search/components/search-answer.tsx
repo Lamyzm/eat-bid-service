@@ -25,7 +25,7 @@ export function SearchAnswer({
         <AnswerNumber value={{ kind: 'value', number: results.totalNumber, unit: '곳' }} />
       </div>
       <div className='grid gap-0.5 text-table text-ink-3 md:text-right'>
-        <p>이름이 같은 업체를 먼저, 그다음 마지막 투찰이 최근인 순서로 보여요.</p>
+        <p>이름이 같은 업체가 먼저, 마지막 투찰이 최근인 순서예요.</p>
         <p>{results.quotaText}</p>
       </div>
     </section>

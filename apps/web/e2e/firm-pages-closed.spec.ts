@@ -39,6 +39,7 @@ test('플래그가 꺼지면 머리 찾기 판에 업체 묶음이 없고 업체
   const panel = page.locator('[data-slot="combobox-content"]');
   await expect(panel.getByText('‘가람’ 검색 결과가 없어요.')).toBeVisible();
   await expect(panel.getByRole('option', { name: /업체 .*모두 보기/ })).toHaveCount(0);
+  expect(asked.length).toBeGreaterThan(0);
   expect(asked.every((url) => !url.includes('include=firms'))).toBe(true);
   await expect(page.locator('a[href^="/firms"]')).toHaveCount(0);
 });

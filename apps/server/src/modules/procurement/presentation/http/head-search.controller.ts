@@ -4,7 +4,6 @@
  */
 import {
   Controller,
-  ForbiddenException,
   Get,
   Inject,
   Query,
@@ -17,6 +16,8 @@ import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import { HEAD_SEARCH_GROUP_LIMIT, searchV1Operations, type HeadSearchQuery, type HeadSearchV1Response } from "@eatbid/contracts";
 
 import { AUTH_TOKENS } from "../../../../platform/auth/auth.tokens";
+import { ENVIRONMENT } from "../../../../platform/config/config.module";
+import type { Environment } from "../../../../platform/config/environment";
 import type { PrincipalReader, ResolvedPrincipal } from "../../../../platform/auth/principal-reader";
 
 import { ProviderSessionGuard, readAuthenticatedSubject } from "../../../../platform/auth/session.guard";
@@ -42,14 +43,17 @@ export class HeadSearchController {
     private readonly searchHead: SearchHead,
     private readonly searchFirms: SearchFirms,
     @Inject(AUTH_TOKENS.principalReader) private readonly principals: PrincipalReader,
+    @Inject(ENVIRONMENT) private readonly environment: Environment,
     private readonly runner: EffectRunner,
   ) {}
 
   /**
    * 업체 묶음은 다른 업체의 이름이라 계정과 이용권까지 묻는다(ADR 0099 결정 6). 지역·학교만 찾는 요청에 계정 조회 한 번을 더하지 않으려고
-   * guard를 올리지 않고 `include=firms`일 때만 여기서 세션 주체를 계정으로 푼다. 계정이 없으면 `PrincipalGuard`와 같이 403이다.
+   * guard를 올리지 않고 `include=firms`일 때만 여기서 세션 주체를 계정으로 푼다. 업체 화면 스위치가 꺼졌거나 계정 초기화 전이면 업체 묶음만
+   * 빼고(key 없음) 지역·학교·공고 묶음은 그대로 낸다 — 업체를 못 찾는 일로 머리 찾기 전체를 잃지 않게 한다.
    */
-  private async firmsFor(request: unknown, text: string): Promise<Gated<FirmSearchPreviewRecord>> {
+  private async firmsFor(request: unknown, text: string): Promise<Gated<FirmSearchPreviewRecord> | null> {
+    if (!this.environment.firmPagesOpen) return null;
     const subject = readAuthenticatedSubject(request);
     let principal: ResolvedPrincipal | null;
     try {
@@ -57,7 +61,7 @@ export class HeadSearchController {
     } catch (error) {
       throw new ProcurementDependencyUnavailable(error);
     }
-    if (principal === null) throw new ForbiddenException();
+    if (principal === null) return null;
     return await this.runner.run(this.searchFirms.preview({
       workspaceId: principal.workspace.workspaceId,
       text,
@@ -70,7 +74,6 @@ export class HeadSearchController {
   @ApiResponse({ status: 200, description: search.successResponses[200].description })
   @ApiResponse({ status: 400, description: search.problemResponses[400].description })
   @ApiResponse({ status: 401, description: search.problemResponses[401].description })
-  @ApiResponse({ status: 403, description: search.problemResponses[403].description })
   @ApiResponse({ status: 500, description: search.problemResponses[500].description })
   @ApiResponse({ status: 503, description: search.problemResponses[503].description })
   @ResponseSchema(search.successResponses[200].schema)

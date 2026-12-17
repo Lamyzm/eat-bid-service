@@ -7,7 +7,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { FIXTURE_FIRM_ID, FIXTURE_FIRM_NAME } from './support/firm-fixture';
-import { FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
 import {
   collectConsoleErrors,
   expectNoComputedGreen,
@@ -32,8 +31,8 @@ test.describe('머리 찾기 업체 묶음', () => {
   }) => {
     const console = collectConsoleErrors(page);
     await prepare(page, 1366);
-    await page.goto(`/organizations/${FIXTURE_SCHOOL_ID}`);
-    await expect(page.getByRole('heading', { name: '진영대창초등학교', level: 1 })).toBeVisible();
+    await page.goto(`/firms/${FIXTURE_FIRM_ID}`);
+    await expect(page.getByRole('heading', { name: FIXTURE_FIRM_NAME, level: 1 })).toBeVisible();
     await page.waitForLoadState('networkidle');
     const box = page.getByRole('combobox', { name: '메뉴·학교·업체·지역 찾기' });
     await box.click();
@@ -74,7 +73,7 @@ test.describe('업체 찾기', () => {
   test('오늘 찾기 횟수를 다 쓰면 결과 대신 내일 다시 찾으라고 말한다', async ({ page }) => {
     await prepare(page, 1366);
     await page.goto('/firms?q=%ED%9A%9F%EC%88%98%EB%81%9D');
-    await expect(page.getByText('오늘은 더 찾을 수 없어요')).toBeVisible();
+    await expect(page.getByText('오늘 찾을 수 있는 횟수를 다 썼어요')).toBeVisible();
   });
 });
 
@@ -128,7 +127,9 @@ test.describe('업체 상세', () => {
       'page'
     );
     await bundles.getByRole('link', { name: /모든 묶음/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/firms/${FIXTURE_FIRM_ID}\\?bundle=all$`, 'u'));
+    await expect(page).toHaveURL(
+      new RegExp(`/firms/${FIXTURE_FIRM_ID}\\?period=12m&bundle=all$`, 'u')
+    );
   });
 
   test('없는 업체 ID는 없는 화면이다', async ({ page }) => {

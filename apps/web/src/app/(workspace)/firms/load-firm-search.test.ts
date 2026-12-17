@@ -32,6 +32,22 @@ describe('업체 찾기 로더(#1005)', () => {
     expect(asked).toEqual({ q: '푸드' });
   });
 
+  test('사라진 커서는 첫 쪽으로 다시 읽는다', async () => {
+    const asked: unknown[] = [];
+    const view = await loadFirmSearch({
+      q: '푸드',
+      cursor: '77',
+      search: async (input) => {
+        asked.push(input);
+        return input.cursor === undefined
+          ? { kind: 'page', response: { state: 'no-pass' } }
+          : { kind: 'stale-cursor' };
+      }
+    });
+    expect(asked).toEqual([{ q: '푸드', cursor: '77' }, { q: '푸드' }]);
+    expect(view.kind).toBe('no-pass');
+  });
+
   test('이용권이 없으면 업체 조회 없음 상태다', async () => {
     const view = await loadFirmSearch({
       q: '푸드',

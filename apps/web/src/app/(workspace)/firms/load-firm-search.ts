@@ -40,9 +40,13 @@ export async function loadFirmSearch(dependencies: Dependencies): Promise<FirmSe
   const parsed = firmSearchTextSchema.safeParse(q);
   if (!parsed.success) return { kind: 'short', q };
   const cursor = single(dependencies.cursor);
-  const read = await dependencies.search(
+  const first = await dependencies.search(
     CURSOR.test(cursor) ? { q: parsed.data, cursor } : { q: parsed.data }
   );
+  // 사라진 커서는 첫 쪽으로 다시 읽는다. 다음 쪽이 오류 화면이 되지 않게 한다.
+  const read =
+    first.kind === 'stale-cursor' ? await dependencies.search({ q: parsed.data }) : first;
+  if (read.kind === 'stale-cursor') throw new Error('커서 없는 업체 찾기가 사라진 커서를 냈다');
   if (read.kind === 'limit') return { kind: 'limit', q };
   if (read.response.state === 'no-pass') return { kind: 'no-pass', q };
   return { kind: 'ready', q, results: presentFirmResults(parsed.data, read.response) };

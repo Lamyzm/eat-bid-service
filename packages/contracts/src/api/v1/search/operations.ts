@@ -18,7 +18,7 @@ export const searchV1Operations = {
     route: { resource: "search", segments: [] },
     operationId: "search",
     implementationOwner: "server",
-    summary: "검색어(두 글자부터)로 참가제한지역·학교(구매기관) 이름과 열린 공고의 공고번호를 찾아 묶음마다 다섯 줄까지 숫자 id와 함께 낸다. `include=firms`면 업체 묶음 다섯 줄과 전체 수를 더한다.",
+    summary: "검색어(두 글자부터)로 참가제한지역·학교(구매기관) 이름과 열린 공고의 공고번호를 찾아 묶음마다 다섯 줄까지 숫자 id와 함께 낸다. `include=firms`면 업체 화면이 열린 배포에서 이용권 있는 계정에 업체 묶음 다섯 줄과 전체 수를 더한다.",
     tags: ["공고와 분석"],
     pathSchema: z.undefined(),
     querySchema: headSearchQuerySchema,
@@ -29,7 +29,6 @@ export const searchV1Operations = {
     problemResponses: {
       400: { description: "검색어가 유효하지 않음", schema: problemDetailsSchema },
       ...unauthenticatedProblemResponse,
-      403: { description: "업체 묶음(`include=firms`)을 청했는데 계정 초기화 미완료", schema: problemDetailsSchema },
       500: { description: "예상하지 못한 서버 결함", schema: problemDetailsSchema },
       503: { description: "데이터베이스를 사용할 수 없음", schema: problemDetailsSchema },
     },

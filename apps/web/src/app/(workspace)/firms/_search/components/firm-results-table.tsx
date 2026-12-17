@@ -79,7 +79,7 @@ export function FirmResultsTable({ results }: { readonly results: FirmResultsVie
           href={results.nextHref}
           className={cn(buttonVariants({ variant: 'chip', size: 'chip' }), 'w-fit')}
         >
-          다음 100곳 보기
+          100곳 더 보기
         </Link>
       )}
     </section>

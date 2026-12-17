@@ -50,7 +50,7 @@ export function FirmScreen({ view }: { readonly view: Exclude<FirmView, { kind: 
       return (
         <FirmsFrame width='panels' slot='firm-screen' heading={<FirmsTitle>업체</FirmsTitle>}>
           <EmptyState
-            title='업체 조회 없음'
+            title='다른 업체 조회는 이용권이 있어야 해요'
             description='이용권이 있으면 다른 업체가 넣은 공고를 볼 수 있어요.'
           />
         </FirmsFrame>

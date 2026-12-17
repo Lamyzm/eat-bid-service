@@ -20,13 +20,24 @@ export const VALUE_PLOT_MIN = 5;
 /** 옆 분포 막대 한 칸의 폭(%p)이다. */
 const BIN = 0.1;
 
-/** 값 범위다. 위아래 2%씩 잘라 멀리 떨어진 점 몇 개가 그림을 납작하게 만들지 않게 하고, 자른 점은 `그림 밖 N건`으로 센다. */
+/** 양끝을 자르기 시작하는 표본 수다. 이보다 적으면 2%가 한 점도 안 돼 자르면 멀쩡한 끝 점이 그림 밖으로 간다. */
+const TRIM_FROM = 50;
+
+/**
+ * 값 범위다. 표본이 많으면 위아래 2%씩(보간한 백분위) 잘라 멀리 떨어진 점 몇 개가 그림을 납작하게 만들지 않게 하고, 자른 점은 `그림 밖 N건`으로
+ * 센다. 표본이 적으면 자르지 않는다.
+ */
 function yDomain(values: readonly number[]): readonly [number, number] {
   const sorted = values.toSorted((left, right) => left - right);
-  const at = (share: number) =>
-    sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(share * (sorted.length - 1))))] ?? 0;
-  const low = at(0.02);
-  const high = at(0.98);
+  const at = (share: number) => {
+    const position = share * (sorted.length - 1);
+    const below = sorted[Math.floor(position)] ?? 0;
+    const above = sorted[Math.ceil(position)] ?? below;
+    return below + (above - below) * (position - Math.floor(position));
+  };
+  const trim = sorted.length >= TRIM_FROM;
+  const low = trim ? at(0.02) : (sorted[0] ?? 0);
+  const high = trim ? at(0.98) : (sorted.at(-1) ?? 0);
   const pad = Math.max(0.05, (high - low) * 0.08);
   return [Math.floor((low - pad) * 10) / 10, Math.ceil((high + pad) * 10) / 10];
 }
@@ -62,7 +73,7 @@ export function presentFirmValues(rows: readonly FirmBidRowWire[], asOf: string)
   );
   const counts = { awarded: 0, above: 0, below: 0, other: 0 };
   for (const row of valued) counts[KIND[row.result]] += 1;
-  const summary = `이 업체가 넣은 값 ${formatCount(valued.length)}: 낙찰 ${formatCount(counts.awarded)}, 하한 위 ${formatCount(counts.above)}, 하한미달 ${formatCount(counts.below)}`;
+  const summary = `이 업체가 넣은 공고는 ${formatCount(valued.length)}이고, 낙찰 ${formatCount(counts.awarded)}, 하한 위 ${formatCount(counts.above)}, 하한미달 ${formatCount(counts.below)}이에요`;
   const empty: FirmValuesView = {
     points: [],
     xDomain: [0, 1],

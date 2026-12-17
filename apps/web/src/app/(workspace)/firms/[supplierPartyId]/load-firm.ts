@@ -94,10 +94,16 @@ async function myFirms(read: () => Promise<MyBusinessesRead>): Promise<MyFirms> 
 export async function loadFirm(dependencies: Dependencies): Promise<FirmView> {
   const { supplierPartyId } = dependencies;
   if (!SUPPLIER_PARTY_ID.test(supplierPartyId)) return { kind: 'not-found' };
-  const [profile, mine] = await Promise.all([
+  const [asked, mine] = await Promise.all([
     dependencies.readProfile({ supplierPartyId, query: scopeQuery(dependencies.search) }),
     myFirms(dependencies.readBusinesses)
   ]);
+  // 서버가 주소의 범위를 거절하면 기본 범위로 다시 연다 — 손으로 고친 주소가 오류 화면이 되지 않게 한다.
+  const profile =
+    asked.kind === 'invalid-scope'
+      ? await dependencies.readProfile({ supplierPartyId, query: { bundle: 'most-entered' } })
+      : asked;
+  if (profile.kind === 'invalid-scope') throw new Error('기본 범위 업체 상세를 서버가 거절했다');
   if (profile.kind === 'not-found') return { kind: 'not-found' };
   if (profile.response.state === 'no-pass') return { kind: 'no-pass' };
   const ready = profile.response;

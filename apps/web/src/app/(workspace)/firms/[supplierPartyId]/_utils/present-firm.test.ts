@@ -34,16 +34,16 @@ describe('업체 상세 머리·범위·요약(#1005)', () => {
       ['최저가 낙찰하한율 90.000% 63건', false],
       ['모든 묶음 316건', false]
     ]);
-    expect(scope.bundles[1]?.href).toBe('/firms/3234?awardMethod=31&floorRate=90.000');
+    expect(scope.bundles[1]?.href).toBe('/firms/3234?period=12m&awardMethod=31&floorRate=90.000');
     expect(scope.periods.map((chip) => chip.href)).toEqual([
-      '/firms/3234?awardMethod=31&floorRate=88.000',
+      '/firms/3234?period=12m&awardMethod=31&floorRate=88.000',
       '/firms/3234?period=24m&awardMethod=31&floorRate=88.000'
     ]);
     expect(scope.widenedNote).toBeNull();
     expect(
       presentScope({ ...profile, scope: { ...profile.scope, period: '24m', widened: true } })
         .widenedNote
-    ).toBe('최근 12달에 넣은 공고가 없어 2년으로 보여요.');
+    ).toBe('지난 1년에 넣은 공고가 없어서 2년 기준으로 보여 드려요.');
   });
 
   test('낙찰이 5건 아래면 낙찰 값을 늘어놓고 5건부터는 가운데값이며 참여는 보통 참여 N곳이다', () => {
@@ -139,5 +139,14 @@ describe('넣은 공고 표·넣은 값 그림(#1005)', () => {
     expect(view.points).toHaveLength(6);
     expect(view.floorMark?.text).toBe('11-20 공고 하한선 88.002%');
     expect(view.bins.reduce((sum, bin) => sum + bin.count, 0)).toBe(6);
+  });
+
+  test('표본이 적으면 끝 점을 자르지 않아 멀리 떨어진 값도 그림 안에 든다', () => {
+    const rows = ['88.0', '88.1', '88.2', '88.3', '89.5'].map((value, index) =>
+      bid(index + 1, { value, openedAt: `2026-10-0${index + 1}T01:00:00Z` })
+    );
+    const view = presentFirmValues(rows, profile.meta.asOf);
+    expect(view.outside).toBe(0);
+    expect(view.yDomain[1]).toBeGreaterThanOrEqual(89.5);
   });
 });

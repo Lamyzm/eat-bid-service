@@ -7,8 +7,9 @@ describe('업체 화면 주소', () => {
     expect(buildFirmRoute({ supplierPartyId: '3234' })).toBe('/firms/3234');
   });
 
-  test('보는 범위는 2년·묶음(낙찰 방식·하한율) 또는 모든 묶음만 주소에 싣는다', () => {
-    expect(buildFirmRoute({ supplierPartyId: '7', period: '12m' })).toBe('/firms/7');
+  test('보는 범위는 고른 기간·묶음(낙찰 방식·하한율) 또는 모든 묶음만 주소에 싣는다', () => {
+    expect(buildFirmRoute({ supplierPartyId: '7' })).toBe('/firms/7');
+    expect(buildFirmRoute({ supplierPartyId: '7', period: '12m' })).toBe('/firms/7?period=12m');
     expect(
       buildFirmRoute({
         supplierPartyId: '7',

@@ -74,7 +74,7 @@ export const headSearchFirmsSchema = z.discriminatedUnion("state", [
 
 /**
  * 머리 찾기 결과다. 묶음마다 다섯 줄까지이며 맞는 것이 없으면 빈 배열이다. 공고 묶음은 지금 열린 공고에서만, 검색어가 공고번호 꼴이고 숫자가 여섯 자리 이상일 때만 찾는다.
- * 업체 묶음(`firms`)은 `include=firms`를 보낸 요청에만 있다(#1005).
+ * 업체 묶음(`firms`)은 `include=firms`를 보낸 요청에만 있고, 업체 화면 스위치가 꺼진 배포나 계정 초기화 전 세션에서는 그 요청에도 없다(#1005).
  */
 export const headSearchV1ResponseSchema = z.strictObject({
   areas: z.array(eligibilityAreaSchema).max(HEAD_SEARCH_GROUP_LIMIT),
