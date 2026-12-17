@@ -31,7 +31,8 @@ test('플래그가 꺼지면 머리 찾기 판에 업체 묶음이 없고 업체
       asked.push(request.url());
   });
   await page.goto(`/organizations/${FIXTURE_SCHOOL_ID}`);
-  await expect(page.getByRole('heading', { name: '진영대창초등학교', level: 1 })).toBeVisible();
+  // 기본 세션은 연결 사업장이 없어 학교 이름 대신 `학교` 제목이 선다. 판을 열 셸만 서면 된다.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.waitForLoadState('networkidle');
   const box = page.getByRole('combobox', { name: '메뉴·학교·지역 찾기' });
   await box.click();
