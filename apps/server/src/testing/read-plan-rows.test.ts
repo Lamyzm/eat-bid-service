@@ -40,6 +40,14 @@ describe("계획 하나가 읽는 행의 planner 셈(ADR 0125)", () => {
     expect(estimatedRowsRead(plan, sizes)).toBe(100 + 5);
   });
 
+  test("hashed SubPlan은 부모 행 수와 무관하게 한 번만 센다", () => {
+    const subplan = (name: string): Node => ({ ...scan("Index Scan", "big", 1_000, "SubPlan"), "Subplan Name": name } as Node);
+    const hashed = node("Seq Scan", 50, { Schema: "core", "Relation Name": "small", Filter: "(hashed SubPlan 1)", Plans: [subplan("SubPlan 1")] } as Partial<Node>);
+    expect(estimatedRowsRead(hashed, sizes)).toBe(100 + 1_000);
+    const correlated = node("Seq Scan", 50, { Schema: "core", "Relation Name": "small", Filter: "(SubPlan 1)", Plans: [subplan("SubPlan 1")] } as Partial<Node>);
+    expect(estimatedRowsRead(correlated, sizes)).toBe(100 + 50 * 1_000);
+  });
+
   test("Merge Join은 짧은 쪽이 끝나면 멈추므로 긴 쪽 전체를 세지 않는다", () => {
     const plan = node("Merge Join", 7, {
       Plans: [scan("Index Scan", "small", 7, "Outer"), scan("Index Scan", "big", 36_000, "Inner")],

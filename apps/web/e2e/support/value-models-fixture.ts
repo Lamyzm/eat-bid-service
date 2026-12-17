@@ -1,6 +1,6 @@
 /**
  * @module 책임: e2e 가짜 서버의 값 모델 목록 칸(`include=value-models`, ADR 0124) — 사업장마다 이번 달 선정·이유와 K2·V6·B0 줄 — 을 값 칸에서
- * 정해진 규칙으로 만든다. 첫 사업장은 V6가 성적 1등인 업체, 둘째는 기록이 적어 전국 1등, 나머지는 1·2등 차이가 작아 K2를 유지한 업체다.
+ * 정해진 규칙으로 만든다. 첫 사업장은 V6가 성적 1등인 업체, 둘째는 기록이 적어 전국 1등, 나머지는 1등(V6 16건)과 지난달 선정(K2 12건)이 4건 차이라 변경 기준(7건)에 못 미쳐 K2를 유지한 업체다.
  */
 import type { BidBoardBusinessCellWire, BusinessValueModelsWire } from '@eatbid/contracts/api/v1/me';
 

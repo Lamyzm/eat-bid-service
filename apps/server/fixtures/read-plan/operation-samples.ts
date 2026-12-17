@@ -80,6 +80,8 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
     query: { ...floorQuery(context), regionScheme: "eat:auction-location-sigungu", regionCodeValueId: id(context.samples.sigunguCodeValueId), include: "ranks" },
   }),
   listAreaAwardPoints: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
+  // 크게 보기가 보내는 가장 무거운 꼴이다 — 전국, 열두 달, 품목 거름과 달별 가운데까지.
+  listNationalAwardPoints: () => ({ query: { period: "12m", items: ["육류"], itemUnrestricted: "include", include: ["monthly"] } }),
   getNationalAreas: () => ({}),
   getAreaSummary: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
   getAreaDistribution: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),

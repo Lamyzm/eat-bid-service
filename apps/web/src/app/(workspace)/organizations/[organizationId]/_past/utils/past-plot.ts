@@ -36,6 +36,55 @@ export function pastTopPp(gaps: readonly string[]): number {
   return TOP_STEPS.find((step) => highest <= step) ?? TOP_STEPS[TOP_STEPS.length - 1];
 }
 
+/**
+ * 세로 위 끝을 정하는 학교 점이다 — 그림에 서는 낙찰 값과, 내 점을 그리는 사업장(`businessId`)의 내 값. 크게 보기에서 확대하면 보이는 기간 안
+ * 공고만 넘겨 위 끝을 다시 정한다(점이 아래로 몰리지 않게). 전국 옅은 점은 넣지 않는다 — 바탕이 축을 끌고 가면 학교 점이 납작해진다.
+ */
+export function schoolTopPp(rows: readonly PastRow[], businessId: string | null): number {
+  return pastTopPp(
+    rows.flatMap((row) => {
+      const own = businessId === null ? null : (row.own[businessId]?.gapPp ?? null);
+      return [...(row.gapPp === null ? [] : [row.gapPp]), ...(own === null ? [] : [own])];
+    })
+  );
+}
+
+/** 그림 칸의 가로·세로 자리다. 학교 점·전국 옅은 점·품목 선이 같은 자리 셈을 쓴다. */
+export interface PastGeometry {
+  readonly height: number;
+  readonly plotRight: number;
+  readonly floorY: number;
+  readonly bandBottom: number;
+  readonly xOf: (at: number) => number;
+  /** 하한선 위 %p를 세로 px로 옮긴다. 하한선 아래 값은 깊이와 상관없이 하한미달 띠 가운데다. */
+  readonly yOf: (gap: number) => number;
+  readonly levelY: (gap: number) => number;
+}
+
+export function pastGeometry(input: {
+  readonly width: number;
+  readonly height?: number;
+  readonly from: number;
+  readonly to: number;
+  readonly top: number;
+}): PastGeometry {
+  const height = input.height ?? PAST_PLOT_HEIGHT;
+  const plotRight = Math.max(1, input.width - PAD.right);
+  const x = linearScale([input.from, input.to], [6, plotRight - 6]);
+  const floorY = height - PAD.bottom - BAND_PX;
+  const scale = linearScale([0, input.top], [floorY, PAD.top]);
+  return {
+    height,
+    plotRight,
+    floorY,
+    bandBottom: floorY + BAND_PX,
+    xOf: (at) => x.toPixel(at),
+    // 하한선 아래 넣은 값은 깊이와 상관없이 띠 가운데에 놓는다 — 띠는 "하한미달"이라는 자리이지 눈금이 아니다.
+    yOf: (gap) => (gap < 0 ? floorY + BAND_PX / 2 : scale.toPixel(gap)),
+    levelY: (gap) => scale.toPixel(gap)
+  };
+}
+
 export interface PastDot {
   readonly id: string;
   readonly x: number;
@@ -125,13 +174,9 @@ export function pastPlotModel(input: {
   readonly height?: number;
 }): PastPlotModel {
   const gapView = input.view === 'gap';
-  const height = input.height ?? PAST_PLOT_HEIGHT;
-  const plotRight = Math.max(1, input.width - PAD.right);
-  const x = linearScale([input.from, input.to], [6, plotRight - 6]);
-  const floorY = height - PAD.bottom - BAND_PX;
-  const scale = linearScale([0, input.top], [floorY, PAD.top]);
-  // 하한선 아래 넣은 값은 깊이와 상관없이 띠 가운데에 놓는다 — 띠는 "하한미달"이라는 자리이지 눈금이 아니다.
-  const yOf = (gap: number) => (gap < 0 ? floorY + BAND_PX / 2 : scale.toPixel(gap));
+  const geometry = pastGeometry(input);
+  const { height, plotRight, floorY, yOf } = geometry;
+  const x = { toPixel: geometry.xOf };
   const dots: PastDot[] = [];
   for (const row of input.rows) {
     // 크게 보기에서 기간을 좁히면 범위 밖 공고는 그리지 않는다.
@@ -197,11 +242,11 @@ export function pastPlotModel(input: {
       .filter((_, index) => index % step === (shown.length - 1) % step)
       .map((tick) => ({ x: x.toPixel(tick.at), label: tick.label })),
     levels: [1, 2, 3].map((part) => ({
-      y: scale.toPixel((input.top * part) / 3),
+      y: geometry.levelY((input.top * part) / 3),
       label: `+${((input.top * part) / 3).toFixed(1)}%p`
     })),
     floorY,
-    bandBottom: floorY + BAND_PX,
+    bandBottom: geometry.bandBottom,
     medianY: input.medianPp === null ? null : yOf(Math.min(plotNumber(input.medianPp), input.top)),
     plotRight
   };

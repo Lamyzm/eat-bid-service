@@ -21,7 +21,7 @@ export function ValueModels({ models }: { readonly models: RailModels }) {
           <span className='text-ink-3'>{VALUE_MODEL_SELECTED_LABEL}</span>{' '}
           <span className='font-semibold'>{models.selectedName}</span>
         </p>
-        <p className='text-table text-ink-2'>{models.reasonText}</p>
+        <p className='text-table break-keep text-pretty text-ink-2'>{models.reasonText}</p>
       </div>
       <Collapsible className='grid gap-1'>
         <CollapsibleTrigger className='group flex h-row w-full items-center justify-between rounded-row px-1 text-label font-semibold text-ink-1 hover:bg-press focus-visible:outline-2 focus-visible:outline-brand'>
