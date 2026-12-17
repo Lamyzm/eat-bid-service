@@ -140,7 +140,7 @@ test.describe('새 업체 한 바퀴', () => {
       await page.goto('/setup');
       await page.getByRole('button', { name: '시작하기' }).click();
       await page.getByLabel('사업자등록번호').fill(journey.firms[firm]);
-      await page.getByRole('button', { name: '등록', exact: true }).click();
+      await page.getByRole('button', { name: '사업장 추가', exact: true }).click();
       await expect(page.getByLabel('사업자등록번호')).toHaveValue('');
     }
   });

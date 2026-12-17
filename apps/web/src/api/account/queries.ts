@@ -18,6 +18,7 @@ import { getCurrentSessionWith } from './get-current-session';
 import { listMyBusinessesWith } from './my-businesses';
 import { listFilterCombinationsWith } from './filter-combinations';
 import { getMyContactPhoneWith, getMyOperatorContactWith } from './contact';
+import { getMyReadinessWith } from './readiness';
 
 /**
  * 세션 조회는 principal을 아직 모르는 상태의 답이므로 개인 하위 트리 밖에 둔다. 그 아래의 개인 자료는
@@ -39,6 +40,8 @@ export const accountQueryKeys = {
     [...accountQueryKeys.workspace(principalId, workspaceId), 'contact-phone'] as const,
   operatorContact: (principalId: string, workspaceId: string) =>
     [...accountQueryKeys.workspace(principalId, workspaceId), 'operator-contact'] as const,
+  readiness: (principalId: string, workspaceId: string) =>
+    [...accountQueryKeys.workspace(principalId, workspaceId), 'readiness'] as const,
   bidObservations: (
     principalId: string,
     workspaceId: string,
@@ -100,6 +103,17 @@ export function createAccountQueries(request: ContractRequest) {
      * 고객 화면의 연락처·입금 계좌 줄이 읽는 운영자 연락처다. 모든 고객에게 같은 값이지만 로그인한 사람만 읽는
      * endpoint라 개인 하위 트리에 두어 로그아웃 때 함께 버린다.
      */
+    /**
+     * 내 계정 준비 순서의 이용권·확장 연결 사실이다. 사장님이 eaT 탭에서 패널을 연 뒤 이 탭으로 돌아오면 `연결됨`이 보여야 하므로 탭이
+     * 다시 보일 때 다시 읽는다(onboarding spec §1.2). 주기적인 폴링은 하지 않는다.
+     */
+    readiness(scope: PrivateWorkspaceScope) {
+      return queryOptions({
+        queryKey: accountQueryKeys.readiness(scope.principalId, scope.workspaceId),
+        queryFn: ({ signal }) => getMyReadinessWith(request, { signal }),
+        refetchOnWindowFocus: 'always'
+      });
+    },
     operatorContact(scope: PrivateWorkspaceScope) {
       return queryOptions({
         queryKey: accountQueryKeys.operatorContact(scope.principalId, scope.workspaceId),
