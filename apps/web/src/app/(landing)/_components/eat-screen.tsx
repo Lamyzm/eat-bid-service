@@ -11,14 +11,7 @@ const HEAD = cn(CELL, 'bg-press font-semibold text-ink-2');
 
 export type EatView = 'list' | 'detail' | 'filled' | 'bid';
 
-export function EatScreen({
-  view,
-  animateDrop = false
-}: {
-  readonly view: EatView;
-  /** 금액이 칸으로 떨어지는 움직임을 켠다. 사용 방법 3단계 그림 하나만 켠다. */
-  readonly animateDrop?: boolean;
-}) {
+export function EatScreen({ view }: { readonly view: EatView }) {
   return (
     <div className='flex min-w-0 flex-1 flex-col border-e border-line'>
       <div className='flex h-9 shrink-0 items-center gap-4 bg-ink-1 px-4 font-extrabold text-panel'>
@@ -28,7 +21,7 @@ export function EatScreen({
         <span className='font-medium opacity-85'>개찰결과</span>
       </div>
       <div className='flex flex-1 flex-col gap-3 bg-panel px-4.5 py-4'>
-        {view === 'list' ? <EatList /> : <EatDetail view={view} animateDrop={animateDrop} />}
+        {view === 'list' ? <EatList /> : <EatDetail view={view} />}
       </div>
     </div>
   );
@@ -56,13 +49,7 @@ function EatList() {
   );
 }
 
-function EatDetail({
-  view,
-  animateDrop
-}: {
-  readonly view: Exclude<EatView, 'list'>;
-  readonly animateDrop: boolean;
-}) {
+function EatDetail({ view }: { readonly view: Exclude<EatView, 'list'> }) {
   const filled = view !== 'detail';
   return (
     <>
@@ -90,11 +77,7 @@ function EatDetail({
       <div className='flex items-center gap-2 font-semibold text-ink-2'>
         <span>입찰금액</span>
         <span className='inline-flex h-7.5 w-38 items-center justify-end overflow-clip rounded-chip border-2 border-brand bg-brand-weak px-2.5 text-ink-1 tabular-nums'>
-          {/* 3단계 그림에서는 이 글자가 스크롤에 맞춰 칸으로 떨어진다(landing.css). 스크롤 타임라인이 없는 브라우저에서는 처음부터 들어가 있다. */}
-          <span
-            data-landing-drop={animateDrop ? '' : undefined}
-            className={cn('inline-block', !filled && 'opacity-0')}
-          >
+          <span className={cn('inline-block', !filled && 'opacity-0')}>
             {OPEN_AUCTION.fieldDigits}
           </span>
         </span>

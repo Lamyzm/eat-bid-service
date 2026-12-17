@@ -43,8 +43,9 @@ export function ExtensionPanel({
         ) : (
           <>
             <div className={CARD}>
+              {/* 값과 원 금액을 두 줄로 고정한다. 한 줄에 두면 글꼴이 늦게 들어올 때 줄이 꺾였다 펴지며 아래 칸이 밀린다(CLS). */}
               <p className='font-semibold text-ink-2'>eatbid 값 · 기초금액 대비</p>
-              <p className='mt-0.5 flex flex-wrap items-baseline gap-2'>
+              <p className='mt-0.5 flex flex-col'>
                 <span className='text-value font-extrabold tracking-tight tabular-nums'>
                   {OPEN_AUCTION.valuePercent}
                 </span>
