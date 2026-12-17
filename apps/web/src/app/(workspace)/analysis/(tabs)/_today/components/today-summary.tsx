@@ -13,6 +13,12 @@ import type { TodaySummaryView } from '../utils/present-today-summary';
 
 const PAUSE_LABEL = '자동 반영 멈춤';
 
+/**
+ * 칸 폭이 고정이라 늦음 글(`수집 늦음 마지막 수집 2시간 전 eaT에서 확인`)이 한 줄에 다 들어가지 않는다. 다른 화면 머리는 한 줄로 자르지만
+ * 여기서는 늦은 까닭이 읽혀야 하므로 줄을 바꾼다 — 보통·수집 중 글은 한 줄에 들어가 높이가 그대로다.
+ */
+const LANE_WRAP = '[&_.truncate]:overflow-visible [&_.truncate]:whitespace-normal [&>span]:flex-wrap';
+
 export function TodaySummary({
   view,
   onTogglePause
@@ -29,12 +35,16 @@ export function TodaySummary({
       <div className='flex w-48 max-w-full min-w-0 flex-col gap-1'>
         <span className='text-table text-ink-2'>오늘 새 공고</span>
         <AnswerNumber value={view.notices.count} />
-        <IntakeLaneText lane={view.notices.header.lane} />
+        <div className={LANE_WRAP}>
+          <IntakeLaneText lane={view.notices.header.lane} />
+        </div>
       </div>
       <div className='flex w-48 max-w-full min-w-0 flex-col gap-1'>
         <span className='text-table text-ink-2'>받은 개찰 결과</span>
         <AnswerNumber value={view.results.count} size='second' className='min-h-10 items-end' />
-        <IntakeLaneText lane={view.results.header.lane} />
+        <div className={LANE_WRAP}>
+          <IntakeLaneText lane={view.results.header.lane} />
+        </div>
       </div>
       <Tooltip>
         <TooltipTrigger
