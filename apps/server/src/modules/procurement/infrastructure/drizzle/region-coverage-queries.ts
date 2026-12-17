@@ -1,15 +1,15 @@
 /**
  * @module 책임: 지역 선택 미리보기가 오늘 세 숫자와 과거 창 관측을 읽는 SQL을 소유한다.
  *
- * 오늘 숫자는 활성 스냅샷 build에서, 과거 창은 core 관측에서 온다. 두 출처를 한 조회로 합치지 않는
+ * 오늘 숫자는 활성 스냅샷 build에서, 과거 창은 참가제한지역 회차 mart에서 온다. 두 출처를 한 조회로 합치지 않는
  * 이유는 build 하나가 성수기 하루를 담지 못하기 때문이다 — 스냅샷은 "지금 열린 것"이고 성수기는 이미
  * 마감된 날들이다(ADR 0034).
  */
 import { sql, type SQL } from "drizzle-orm";
-import { latestRevisionOrder } from "../../../../platform/database/latest-revision-order";
 import type { Temporal } from "@eatbid/domain";
 
 import { KST_TIME_ZONE } from "../../domain/kst-month";
+import { ELIGIBILITY_ROUND } from "./drizzle-award-points-reader";
 import { activeMartBuildId } from "./drizzle-mart-build-reader";
 import {
   eligibilityMatchedExpression,
@@ -65,8 +65,12 @@ export function coverageTodayQuery(input: {
  * 공고일로 세면 같은 덩어리가 며칠 앞으로 밀려 사용자의 달력과 어긋난다. 실측에서 김해 기준 하루 최대
  * 117건이 2026-06-22 마감에 몰렸다.
  *
- * attempt마다 revision 하나만 세는 이유는 정정이 같은 공고를 여러 번 세지 않게 하기 위해서다. 가장 큰
- * `auction_revision_id`가 마지막으로 관측된 조건이다.
+ * 어디서 세나(#1014, ADR 0125): 활성 참가제한지역 회차 mart(`eligibility_round`)에서 고른 지역의 줄만 색인으로 읽어
+ * 공고 단위로 센다. core에서 세면 90일 창 개정본(운영 약 137만 행)에서 공고마다 최신을 골라야 해 요청 하나가 1~2초였다.
+ * mart는 최신 개정본 기준이고 하루 네 번 다시 만든다 — 지난 창의 하루별 분포라 몇 시간 늦어도 판단이 바뀌지 않는다.
+ * 배포 직후 마감 열 없이 만든 build를 위한 core 갈래는 걷었다: 한 문장에 두 갈래를 두면 계획기가 쓰지 않는 core 갈래의
+ * 읽는 행까지 세어 예산 검사가 시각에 따라 문턱 위아래로 흔들렸다(#1014 후속). 마감 열이 빈 build면 창이 비어 보이고
+ * 다음 build에서 채워진다.
  *
  * 하루의 경계는 KST다. 그 시간대 이름의 선언은 `domain/kst-month.ts` 하나이며 여기서 다시 적지 않는다.
  */
@@ -79,20 +83,13 @@ export function coverageWindowQuery(input: {
   const windowEnd = instantParameter(input.asOf);
   return sql`
     with ${matchedEligibilityAreaCte(input.codeValueIds)},
-    latest as (
-      select distinct on (revision.auction_attempt_id)
-        revision.auction_attempt_id,
-        revision.auction_revision_id,
-        revision.deadline_at
-      from core.auction_revision revision
-      where revision.deadline_at >= ${windowStart}::timestamptz
-        and revision.deadline_at < ${windowEnd}::timestamptz
-      order by revision.auction_attempt_id, ${latestRevisionOrder("revision")}
-    ),
     matched as (
-      select latest.deadline_at
-        from latest
-       where ${eligibilityMatchedExpression(sql`latest.auction_revision_id`)}
+      select distinct round.auction_attempt_id, round.deadline_at
+        from mart.eligibility_round round
+       where round.build_id = ${activeMartBuildId(ELIGIBILITY_ROUND)}
+         and round.eligibility_area_code_value_id = any(array(select code_value_id from matched_eligibility_area))
+         and round.deadline_at >= ${windowStart}::timestamptz
+         and round.deadline_at < ${windowEnd}::timestamptz
     ),
     by_day as (
       select (matched.deadline_at at time zone ${KST_TIME_ZONE})::date as day, count(*)::int as day_count

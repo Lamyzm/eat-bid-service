@@ -21,6 +21,17 @@ const problems = {
 } as const;
 
 /**
+ * 공고 상세 값 칸에 더 실을 것이다. `value-models`는 사업장마다 이번 달 선정과 모델별 이 공고 값·최근 6개월 성적이다(ADR 0124). 보내지 않는
+ * 옛 web은 query 없이 그대로 받는다. 이 값을 모르는 옛 server는 400을 내므로 web은 server가 먼저 배포된 뒤에 보낸다.
+ */
+export const myAuctionBidValuesQuerySchema = z.strictObject({
+  include: z.preprocess(
+    (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
+    z.array(z.enum(["value-models"])).min(1).max(1),
+  ).optional(),
+}).optional().meta({ id: "MyAuctionBidValuesQuery" });
+
+/**
  * 공고 상세는 공개 사실 칸을 server에서 그리고 내 사업장 칸만 이 둘로 겹친다(06 §6.1). 사업장 하나씩 묻는 `getMyBusinessBidValue`를 업체
  * 10곳 계정이 열 번 부르지 않게 공고 하나에 계정의 사업장 전부를 한 번에 싣는다.
  */
@@ -35,7 +46,7 @@ export const myAuctionV1Operations = {
       + " 열린 공고가 아니면 그 상태로 낸다.",
     tags: ["내 계정과 조건"],
     pathSchema: auctionPathSchema,
-    querySchema: z.undefined(),
+    querySchema: myAuctionBidValuesQuerySchema,
     bodySchema: z.undefined(),
     successResponses: {
       200: { description: "조회 성공. 열린 공고가 아니면 `not-open`이다", schema: myAuctionBidValuesV1ResponseSchema },
@@ -68,3 +79,5 @@ export const myAuctionV1OperationRegistry = createOperationRegistry([
   myAuctionV1Operations.getMyAuctionBidValues,
   myAuctionV1Operations.getMyAuctionOutcome,
 ] as const);
+
+export type MyAuctionBidValuesQuery = z.infer<typeof myAuctionBidValuesQuerySchema>;

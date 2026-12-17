@@ -6,6 +6,7 @@
  * 88%(`not-offered`)·전국 값 까닭까지 같은 순서라 두 화면이 같은 공고에 다른 값을 보이지 않는다(ADR 0076 결정 6). 사업장 하나씩 묻던
  * `getMyBusinessBidValue`의 장부 기록도 같은 자리(`ledgerEntries`)에서 남는다.
  */
+import { businessValueModelsFor, type BusinessValueModelsRecord } from "./value-models-cell";
 import type { Clock, Temporal } from "@eatbid/domain";
 import { Effect } from "effect";
 
@@ -32,6 +33,8 @@ export type MyAuctionBidValuesRecord =
     /** 칸에 실린 학습 맞춤 값을 만든 값 build의 산출 시각이다. 학습 값이 하나도 없으면 null이다. */
     readonly computedAt: Temporal.Instant | null;
     readonly asOf: Temporal.Instant;
+    /** 사업장마다 이번 달 선정과 모델별 값·성적이다(`include=value-models`, ADR 0124). 요청하지 않았으면 없다. */
+    readonly valueModels?: readonly BusinessValueModelsRecord[];
   };
 
 /** 열린 공고 스냅샷에서 이 공고 하나만 묻는다. 지역·품목 조건을 걸지 않는다 — 사업장 지역은 칸이 따로 가린다. */
@@ -81,14 +84,18 @@ export class GetMyAuctionBidValues {
     private readonly clock: Clock,
   ) {}
 
-  execute(input: { readonly principal: ResolvedPrincipal; readonly auctionAttemptId: bigint }): Effect.Effect<
+  execute(input: { readonly principal: ResolvedPrincipal; readonly auctionAttemptId: bigint; readonly includeValueModels?: boolean }): Effect.Effect<
     MyAuctionBidValuesRecord,
     ProcurementDependencyUnavailable
   > {
     return Effect.tryPromise({ try: () => this.read(input), catch: (cause) => new ProcurementDependencyUnavailable(cause) });
   }
 
-  private async read(input: { readonly principal: ResolvedPrincipal; readonly auctionAttemptId: bigint }): Promise<MyAuctionBidValuesRecord> {
+  private async read(input: {
+    readonly principal: ResolvedPrincipal;
+    readonly auctionAttemptId: bigint;
+    readonly includeValueModels?: boolean;
+  }): Promise<MyAuctionBidValuesRecord> {
     // 요청당 한 번 읽는다. 열림 판정·맞춤 달·장부 시각이 같은 기준 시각을 쓴다(AGENTS 17).
     const asOf = this.clock.now();
     const workspaceId = input.principal.workspace.workspaceId;
@@ -98,7 +105,9 @@ export class GetMyAuctionBidValues {
     const valuable = baseAmount !== null && floorRate === LEARNED_PICK_FLOOR_RATE;
     const [businesses, valued, access] = await Promise.all([
       this.businessAreas.read(workspaceId, businessAreaWindowOf(asOf)),
-      this.decideLearnedPick.decideForWorkspace({ workspaceId, month: kstMonthOf(asOf), auctionAttemptIds: valuable ? [auction.auctionAttemptId] : [] }),
+      this.decideLearnedPick.decideForWorkspace({
+        workspaceId, month: kstMonthOf(asOf), auctionAttemptIds: valuable ? [auction.auctionAttemptId] : [], withModels: input.includeValueModels === true,
+      }),
       // 순서가 권한 경계다: 계정 이용권·자리 배정을 확인한 뒤에만 금액을 내고, 응답한 값을 장부에 남긴다(ADR 0071 결정 3, ADR 0089 결정 1).
       // 판정 map에 빠진 공고는 받는다고 보지 않는다(넣을 공고와 같은 fail-closed).
       baseAmount === null
@@ -123,6 +132,7 @@ export class GetMyAuctionBidValues {
     const cells = rows.cells[0] ?? [];
     // 장부는 던지지 않는다 — 실패해도 이 응답은 그대로 나간다(ADR 0068). 이 칸이 보인 값만 남긴다.
     await this.ledger.record({ workspaceId, servedAt: asOf, entries: rows.ledgerEntries });
-    return { state: "open", cells, computedAt: computedAtOf(valued, cells), asOf };
+    const record = { state: "open" as const, cells, computedAt: computedAtOf(valued, cells), asOf };
+    return input.includeValueModels === true ? { ...record, valueModels: businessValueModelsFor(valued, auction, access) } : record;
   }
 }

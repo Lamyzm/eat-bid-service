@@ -29,7 +29,7 @@ import {
   type LearnedPickDecision,
   type WorkspaceLearnedPick,
 } from "./decide-learned-pick";
-import { valueModelsCellFor, type ValueModelsCellRecord } from "./value-models-cell";
+import { businessValueModelsFor, type BusinessValueModelsRecord } from "./value-models-cell";
 import {
   marketPickCellFor,
   marketPickWindowOf,
@@ -83,11 +83,6 @@ export interface MyBidBoardRowRecord {
    * 않는 줄(배정 막힘)은 모델 값이 모두 null이고 선정·성적만 있다.
    */
   readonly valueModels?: readonly BusinessValueModelsRecord[];
-}
-
-export interface BusinessValueModelsRecord {
-  readonly registeredBusinessId: bigint;
-  readonly cell: ValueModelsCellRecord;
 }
 
 export interface BusinessValueCellRecord {
@@ -247,18 +242,8 @@ export class GetMyBidBoard {
       })
       : null;
     if (cellRows !== null) ledgerEntries.push(...cellRows.ledgerEntries);
-    // 모델 값도 금액이라 배정이 막힌 줄에는 싣지 않는다. 기초금액을 비운 공고로 넘기면 선정·성적만 남고 값은 null이 된다.
-    const modelsOf = (auction: OpenAuctionRecord): { valueModels?: readonly BusinessValueModelsRecord[] } => {
-      if (!wantsModels || valued === null) return {};
-      const granted = rowAccessOf(auction)?.kind === "granted";
-      const target = { ...auction, baseAmount: granted ? auction.baseAmount : null };
-      return {
-        valueModels: valued.businesses.flatMap((business) => {
-          const cell = valueModelsCellFor(decisionForBusiness(valued, business), target);
-          return cell === null ? [] : [{ registeredBusinessId: business.registeredBusinessId, cell }];
-        }),
-      };
-    };
+    const modelsOf = (auction: OpenAuctionRecord): { valueModels?: readonly BusinessValueModelsRecord[] } =>
+      !wantsModels || valued === null ? {} : { valueModels: businessValueModelsFor(valued, auction, rowAccessOf(auction)) };
     const rows = ungated.map((row, index) => {
       const { auction } = row;
       const businessCells = cellRows?.cells[index] ?? null;

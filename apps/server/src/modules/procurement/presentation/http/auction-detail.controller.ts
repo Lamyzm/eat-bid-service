@@ -7,6 +7,7 @@ import {
   Get,
   NotFoundException,
   Param,
+  Query,
   ServiceUnavailableException,
   UseGuards,
   VERSION_NEUTRAL,
@@ -14,6 +15,7 @@ import {
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
   myAuctionV1Operations,
+  type MyAuctionBidValuesQuery,
   type MyAuctionBidValuesV1Response,
   type MyAuctionOutcomeV1Response,
 } from "@eatbid/contracts";
@@ -64,11 +66,13 @@ export class AuctionDetailController {
   async bidValues(
     @CurrentPrincipal() principal: ResolvedPrincipal,
     @Param("auctionId", new StandardSchemaPipe(bidValues.pathSchema.shape.auctionId)) auctionId: string,
+    @Query(new StandardSchemaPipe(bidValues.querySchema)) query: MyAuctionBidValuesQuery,
   ): Promise<MyAuctionBidValuesV1Response> {
     try {
       return toMyAuctionBidValuesResponse(await this.runner.run(this.getBidValues.execute({
         principal,
         auctionAttemptId: BigInt(auctionId),
+        includeValueModels: query?.include?.includes("value-models") ?? false,
       })));
     } catch (error) {
       throw httpFailure(error);
