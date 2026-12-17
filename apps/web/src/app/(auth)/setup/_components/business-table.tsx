@@ -31,6 +31,18 @@ import { BusinessRevokeButton } from './business-revoke-button';
 const WIDE_ONLY = 'hidden text-left @[44rem]/table:table-cell';
 const COLUMNS = 6;
 
+/** 좁은 표 둘째 줄의 투찰 기록 말이다. 칸 머리가 없으므로 조사를 붙여 한 문장으로 읽히게 한다(소리 내 읽기 리뷰). */
+function recordPhrase(business: RegisteredBusiness): string {
+  switch (business.supplier.kind) {
+    case 'linked':
+      return '기록을 찾았어요';
+    case 'unobserved':
+      return '기록을 아직 못 찾았어요';
+    case 'evidence-conflict':
+      return '담당자가 기록을 확인하고 있어요';
+  }
+}
+
 export function BusinessTable({
   businesses,
   connections,
@@ -92,7 +104,7 @@ export function BusinessTable({
                   <TableCellSub className='@[44rem]/table:hidden'>
                     <span className='whitespace-nowrap'>{number}</span>
                     {' · '}
-                    <span className='whitespace-nowrap'>기록 {record}</span>
+                    <span className='whitespace-nowrap'>{recordPhrase(business)}</span>
                     {' · '}
                     <span className='whitespace-nowrap'>확장 {extension}</span>
                   </TableCellSub>

@@ -156,7 +156,7 @@ describe('설정 화면 상태', () => {
     expect(text).toContain('이용권이 생기면 eaT 화면에 값이 나와요');
     expect(text).not.toContain('문의');
     expect(text).toContain('연락받을 번호');
-    expect(screen.getByRole('button', { name: '적기' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '번호 적기' })).toBeTruthy();
   });
 
   test('운영 설정에 문의 번호가 있으면 이용권 줄에 전화로 걸 수 있게 보인다', () => {

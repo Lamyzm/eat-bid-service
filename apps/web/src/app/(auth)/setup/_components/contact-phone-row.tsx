@@ -101,7 +101,7 @@ export function ContactPhoneRow({
         <span className='tabular-nums'>{saved.isPending ? '…' : (savedPhone ?? '없음')}</span>
         {canWrite && !editing && !saved.isPending ? (
           <Button type='button' variant='neutral' size='chip' onClick={() => setEditing(true)}>
-            {savedPhone === null ? '적기' : '바꾸기'}
+            {savedPhone === null ? '번호 적기' : '번호 바꾸기'}
           </Button>
         ) : null}
       </div>
