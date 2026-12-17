@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from conftest import MONOREPO_ROOT, ManifestSet
+from conftest import MONOREPO_ROOT, ManifestSet, _render
 
 
 def test_product_별칭은_더_이상_없다() -> None:
@@ -180,3 +180,20 @@ def _without_images(template: dict[str, object]) -> list[dict[str, object]]:
             copy["container"] = {k: v for k, v in copy["container"].items() if k != "image"}  # type: ignore[union-attr]
         stripped.append(copy)
     return stripped
+
+
+def test_부하_시험_템플릿은_운영과_dev에_없고_로컬_부하_overlay에만_있다(
+    prod_manifests: ManifestSet, dev_manifests: ManifestSet
+) -> None:
+    # ADR 0125 결정 5: 부하 시험은 운영과 같은 호스트에서 돌지 않는다. 운영 렌더에 들어가면 Argo CD가 운영 클러스터에 올린다.
+    def 부하_템플릿(manifests: ManifestSet) -> list[str]:
+        return [
+            str(document["metadata"]["name"])  # type: ignore[index]
+            for document in manifests.of_kind("WorkflowTemplate")
+            if document["metadata"]["name"] == "eatbid-load-test"  # type: ignore[index]
+        ]
+
+    assert 부하_템플릿(prod_manifests) == []
+    assert 부하_템플릿(dev_manifests) == []
+    load = _render(MONOREPO_ROOT / "infra" / "envs" / "load")
+    assert 부하_템플릿(load) == ["eatbid-load-test"]

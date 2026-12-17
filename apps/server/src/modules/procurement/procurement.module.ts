@@ -11,6 +11,7 @@ import { AuctionBidPositionController } from "./presentation/http/auction-bid-po
 import { DecideMarketPick } from "./application/decide-market-pick";
 import { DecideLearnedPick } from "./application/decide-learned-pick";
 import { DecideFirmValueModels } from "./application/decide-firm-value-models";
+import { WarmSegmentParticipation } from "./application/warm-segment-participation";
 import { DecideSegmentPick } from "./application/decide-segment-pick";
 import { DecideValueModelSelection } from "./application/decide-value-model-selection";
 import type { SegmentMarketReader } from "./application/segment-market-reader";
@@ -52,6 +53,7 @@ import { AreaMarket } from "./application/area-market";
 import { MyAreaMarket } from "./application/area-market-mine";
 import type { AreaMarketReader } from "./application/area-market-reader";
 import { AwardPointsController } from "./presentation/http/award-points.controller";
+import { NationalAwardPointsController } from "./presentation/http/national-award-points.controller";
 import { OrganizationDetailController } from "./presentation/http/organization-detail.controller";
 import { FirmDetailController } from "./presentation/http/firm-detail.controller";
 import { HeadSearchController } from "./presentation/http/head-search.controller";
@@ -68,6 +70,8 @@ import { GetMyOrganizationRecord } from "./application/organization-record";
 import { AuctionDetailController } from "./presentation/http/auction-detail.controller";
 import { ListAreaAwardPoints } from "./application/award-points";
 import type { AwardPointsReader } from "./application/award-points-reader";
+import { ListNationalAwardPoints } from "./application/national-award-points";
+import type { NationalAwardPointsReader } from "./application/national-award-points-reader";
 import { GetMyAuctionBidValues } from "./application/auction-bid-values";
 import { GetMyAuctionOutcome } from "./application/auction-outcome";
 import { GetMyAuctionLedger } from "./application/my-auction-ledger";
@@ -148,6 +152,7 @@ import {
   AREA_AWARDS_READER,
   AREA_MARKET_READER,
   AWARD_POINTS_READER,
+  NATIONAL_AWARD_POINTS_READER,
   ORGANIZATION_DETAIL_READER,
   FIRM_DETAIL_READER,
   FIRM_SEARCH_USAGE_STORE,
@@ -352,6 +357,13 @@ const decideFirmValueModelsProvider = {
     new DecideFirmValueModels(new DecideValueModelSelection(scores, clock), new DecideSegmentPick(snapshot, segments, clock)),
 };
 
+// 서버가 뜰 때 이번 달 V6 전국 참여 수 집계를 뒤에서 미리 읽는다(ADR 0124). 배포마다 첫 넣을 공고 요청이 기다리지 않게 하려는 것이다.
+const warmSegmentParticipationProvider = {
+  provide: WarmSegmentParticipation,
+  inject: [READ_SNAPSHOT, SEGMENT_MARKET_READER, CLOCK],
+  useFactory: (snapshot: UnitOfWork, segments: SegmentMarketReader, clock: Clock) => new WarmSegmentParticipation(snapshot, segments, clock),
+};
+
 const decideLearnedPickProvider = {
   provide: DecideLearnedPick,
   inject: [
@@ -493,6 +505,13 @@ const listAreaAwardPointsProvider = {
   provide: ListAreaAwardPoints,
   inject: [AWARD_POINTS_READER],
   useFactory: (reader: AwardPointsReader) => new ListAreaAwardPoints(reader),
+};
+
+// 전국 낙찰 옅은 점은 같은 지역 mart build 하나에서 점 표본·품목 칸 건수·달별 가운데를 한 문장으로 읽는다(#1044).
+const listNationalAwardPointsProvider = {
+  provide: ListNationalAwardPoints,
+  inject: [NATIONAL_AWARD_POINTS_READER],
+  useFactory: (reader: NationalAwardPointsReader) => new ListNationalAwardPoints(reader),
 };
 
 // 심화 분석 지역 숫자는 활성 참가제한지역 mart build 하나에서 읽고 50건 판정을 한 곳에서 붙인다(#926).
@@ -669,6 +688,7 @@ const findMyBidObservationsProvider = {
     MyAuctionLedgerController,
     MyAreaAwardsController,
     AwardPointsController,
+    NationalAwardPointsController,
     AreaMarketController,
     MyAreasController,
     OrganizationDetailController,
@@ -688,6 +708,7 @@ const findMyBidObservationsProvider = {
     decideMarketPickProvider,
     decideMorningHabitPickProvider,
     decideFirmValueModelsProvider,
+    warmSegmentParticipationProvider,
     decideLearnedPickProvider,
     quietBidDisplayLedgerProvider,
     findAuctionBidPositionProvider,
@@ -701,6 +722,7 @@ const findMyBidObservationsProvider = {
     listMyAuctionLedgerArrivalsProvider,
     listMyAreaAwardsProvider,
     listAreaAwardPointsProvider,
+    listNationalAwardPointsProvider,
     areaMarketProvider,
     myAreaMarketProvider,
     getOrganizationDetailProvider,

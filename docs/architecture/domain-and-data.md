@@ -379,6 +379,7 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   같은 이름으로 부르지 않는다.
 - 장부 이전 기간을 다시 계산해 보이던 복기 응답(`getMyBidReview`)은 [ADR 0093](../adr/0093-recommended-value-one-business-per-auction.md)
   결정 7로 지운다. 그 뒤 이 표를 읽는 제품 코드는 없고 쓰기만 이어진다.
+- 이번 달 선정이 V6라 낸 값은 방법 `segment-pick`, 판은 V6 상수표 판(`2026-12-05`)이고 업체를 채운다([ADR 0124](../adr/0124-value-model-month-selection-rule.md)). 선정이 B0라 낸 값은 물러선 맞춤과 같은 `market-pick` 줄이다.
 - 학습 맞춤은 방법 `learned`, 판은 모형 sha256 앞 12자리다. 학습 맞춤 값이 없어 지금 계산식으로 물러선 줄은 실제로 보인 방법
   (이번 달 맞춤)으로 남는다([ADR 0076](../adr/0076-learned-pick-as-recommended-amount-engine.md) 결정 9).
 
@@ -829,7 +830,7 @@ revision을 재사용한다. 현행 뷰가 검증된 최신 revision을 선택�
 
 | 표 | grain | 담는 것 |
 |---|---|---|
-| `mart.eligibility_round` | `(build_id, auction_attempt_id, eligibility_area_code_value_id)` — 한 회차가 여러 지역에 열리면 지역마다 한 줄 | 개찰 시각, 기관, 낙찰 방식, 하한율, 품목 원자, 기초금액(통화), 참여 업체 수·투찰 수·하한미달 투찰 수, 결과 갈래(`awarded`·`not-awarded`·`roster-pending`·`unknown`), 낙찰 업체, 낙찰 값(기초금액 대비 투찰률)과 하한선과의 차이(%p), 함께 연 공고·시도 전체 제한 여부 |
+| `mart.eligibility_round` | `(build_id, auction_attempt_id, eligibility_area_code_value_id)` — 한 회차가 여러 지역에 열리면 지역마다 한 줄 | 개찰 시각, 기관, 낙찰 방식, 하한율, 품목 원자, 기초금액(통화), 참여 업체 수·투찰 수·하한미달 투찰 수, 결과 갈래(`awarded`·`not-awarded`·`roster-pending`·`unknown`), 낙찰 업체, 낙찰 값(기초금액 대비 투찰률)과 하한선과의 차이(%p), 함께 연 공고·시도 전체 제한 여부, 최신 개정본의 마감 시각(참가 가능 지역 미리보기의 하루별 마감 수, #1014 — 열이 생기기 전 build는 비어 있다) |
 | `mart.eligibility_area_period_summary` | `(build_id, eligibility_area_code_value_id, period)` — 기간은 `12m`·`6m` | 기간 경계(KST 날짜), 공고 수·학교 수·낙찰 회차 수, 참여 가운데·낙찰 값 가운데·하한선과 차이 가운데, 투찰 수와 하한미달 투찰 수(비율은 분자·분모로) |
 
 조건(품목·기초금액 범위)이 붙은 숫자는 요약이 아니라 회차 줄에서 `(build_id, eligibility_area_code_value_id, opened_at desc)` 인덱스 범위로

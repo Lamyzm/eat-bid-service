@@ -51,8 +51,8 @@ export type LearnedPickDecision =
     /** 그 업체 혼자의 이번 달 맞춤(B0)이다. 물러설 때 이 한 장을 낸다. */
     readonly fallback: MarketPickDecision;
     /**
-     * 이번 달 선정과 V6 값이다(ADR 0124). 값 모델 목록을 요청한 화면(`include=value-models`)에서만 만들고, 그 밖에는 `undefined`다.
-     * 만들려 했는데 읽지 못했으면 null이다.
+     * 이번 달 선정과 V6 값이다(ADR 0124). 선정은 늘 있고(고객 값 한 칸이 선정 모델을 먼저 쓴다), V6 값은 선정이 V6이거나 모델 목록을
+     * 요청한 화면(`include=value-models`)에서만 있다. 값 모델 재료를 주입받지 않은 결정(시험 등)은 `undefined`, 읽지 못했으면 null이다.
      */
     readonly models?: FirmValueModels | null;
   };
@@ -84,7 +84,7 @@ interface LearnedPickInput {
   readonly scope: LearnedPickScope;
   readonly month: KstMonth;
   readonly auctionAttemptIds: readonly bigint[];
-  /** 값 모델 목록 재료(선정·V6)도 만든다. V6 시장 집계를 읽으므로 요청한 화면만 켠다. */
+  /** 모델 목록 전체(모든 모델의 이 공고 값)를 그린다. V6 시장 집계를 읽으므로 요청한 화면만 켠다. 선정은 이와 상관없이 늘 정한다. */
   readonly withModels?: boolean;
 }
 
@@ -112,7 +112,7 @@ export class DecideLearnedPick {
     private readonly accounts: Pick<AccountLearnedFirmReader, "readForValues">,
     private readonly reader: LearnedPickFirmsReader,
     private readonly decideMarketPick: DecideMarketPick,
-    private readonly decideModels: Pick<DecideFirmValueModels, "decide"> | null = null,
+    private readonly decideModels: Pick<DecideFirmValueModels, "decide" | "decideFirms"> | null = null,
   ) {}
 
   /**
@@ -154,33 +154,37 @@ export class DecideLearnedPick {
     supplierPartyIds: readonly bigint[],
   ): Promise<ReadonlyMap<bigint, LearnedPickDecision>> {
     if (supplierPartyIds.length === 0) return new Map();
-    const wantsModels = input.withModels === true && this.decideModels !== null;
-    const [values, fallbacks, models] = await Promise.all([
+    const [values, market] = await Promise.all([
       this.reader.readFirms({ supplierPartyIds, auctionAttemptIds: input.auctionAttemptIds })
         .catch((): ReadonlyMap<bigint, LearnedPickValues | null> => new Map()),
-      this.decideMarketPick.decideFirms({ supplierPartyIds, month: input.month }),
-      // 값 모델 목록은 아직 업체마다 읽는다. 그 안의 V6 시장 읽기는 dataplane 값 build로 옮긴다(#1039).
-      wantsModels
-        ? Promise.all(supplierPartyIds.map((supplierPartyId) =>
-          this.decideModels!.decide({ supplierPartyId, auctionAttemptIds: input.auctionAttemptIds })))
-        : Promise.resolve(null),
+      this.decideMarketPick.decideFirmsWithRounds({ supplierPartyIds, month: input.month }),
     ]);
-    return new Map(supplierPartyIds.map((supplierPartyId, index): [bigint, LearnedPickDecision] => {
+    const fallbacks = market.decisions;
+    // 선정은 늘 정하고(고객 값 한 칸이 선정 모델을 먼저 쓴다), V6는 B0가 읽은 업체 시장 회차로 고른다(ADR 0124, ADR 0125).
+    const models = this.decideModels === null
+      ? null
+      : await this.decideModels.decideFirms({
+        supplierPartyIds,
+        auctionAttemptIds: input.auctionAttemptIds,
+        allModels: input.withModels === true,
+        roundsByFirm: market.rounds,
+      });
+    return new Map(supplierPartyIds.map((supplierPartyId): [bigint, LearnedPickDecision] => {
       const fallback = fallbacks.get(supplierPartyId);
       // decideFirms는 물은 업체마다 답한다. 빠졌다면 계약이 깨진 것이라 숨기지 않고 던진다.
       if (fallback === undefined) throw new Error(`업체 ${supplierPartyId}의 맞춤 결정이 없다`);
       const decision = { kind: "on", supplierPartyId, linked: true, values: values.get(supplierPartyId) ?? null, fallback } as const;
-      const firmModels = models?.[index];
-      return [supplierPartyId, firmModels === undefined ? decision : { ...decision, models: firmModels }];
+      return [supplierPartyId, models === null ? decision : { ...decision, models: models.get(supplierPartyId) ?? null }];
     }));
   }
 
   private async decideFor(input: Omit<LearnedPickInput, "scope">, supplierPartyId: bigint): Promise<LearnedPickDecision> {
-    const wantsModels = input.withModels === true && this.decideModels !== null;
     const [values, fallback, models] = await Promise.all([
       this.reader.read({ supplierPartyId, auctionAttemptIds: input.auctionAttemptIds }).catch(() => null),
       this.decideMarketPick.decide({ supplierPartyId, month: input.month }),
-      wantsModels ? this.decideModels!.decide({ supplierPartyId, auctionAttemptIds: input.auctionAttemptIds }) : Promise.resolve(undefined),
+      this.decideModels === null
+        ? Promise.resolve(undefined)
+        : this.decideModels.decide({ supplierPartyId, auctionAttemptIds: input.auctionAttemptIds, allModels: input.withModels === true }),
     ]);
     return models === undefined
       ? { kind: "on", supplierPartyId, linked: true, values, fallback }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { PastRow } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
-import { diffSentence, pastPlotModel } from './past-plot';
+import { diffSentence, pastPlotModel, schoolTopPp } from './past-plot';
 
 const DAY = 86_400_000;
 const MONTH = 30 * DAY;
@@ -114,5 +114,20 @@ describe('차이 문장(diffSentence)', () => {
     expect(diffSentence('+0.040%p')).toBe('낙찰 값보다 0.040%p 높아요');
     expect(diffSentence('−0.012%p')).toBe('낙찰 값보다 0.012%p 낮아요');
     expect(diffSentence('0.000%p')).toBe('낙찰 값과 같아요');
+  });
+});
+
+describe('학교 그림 세로 위 끝(schoolTopPp)', () => {
+  test('낙찰 값과 내 점을 그리는 사업장의 내 값이 다 드는 가장 낮은 칸이다', () => {
+    const high = {
+      ...row('2', MONTH, '0.1000'),
+      own: { b1: { gapPp: '0.5000' } } as unknown as PastRow['own']
+    };
+    expect(schoolTopPp([row('1', 0, '0.2000')], null)).toBe(0.3);
+    expect(schoolTopPp([row('1', 0, '0.2000'), high], null)).toBe(0.3);
+    expect(schoolTopPp([row('1', 0, '0.2000'), high], 'b1')).toBe(0.6);
+    // 확대해 보이는 기간에 낮은 점만 남으면 위 끝도 내려간다.
+    expect(schoolTopPp([row('3', 0, '0.4000')], null)).toBe(0.6);
+    expect(schoolTopPp([], null)).toBe(0.3);
   });
 });

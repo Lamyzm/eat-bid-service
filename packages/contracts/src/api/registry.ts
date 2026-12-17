@@ -22,6 +22,7 @@ import { myRegionPreferenceV1OperationRegistry } from "./v1/me/region-preference
 import { analysisV1OperationRegistry } from "./v1/analysis/operations";
 import { floorLineV1OperationRegistry } from "./v1/analysis/floor-lines.operations";
 import { areaAwardPointsV1OperationRegistry } from "./v1/analysis/areas/award-points.operations";
+import { nationalAwardPointsV1OperationRegistry } from "./v1/analysis/areas/national-award-points.operations";
 import { areaMarketV1OperationRegistry } from "./v1/analysis/areas/area-market.operations";
 import { myAreasV1OperationRegistry } from "./v1/me/areas/operations";
 import { myAuctionV1OperationRegistry } from "./v1/me/auctions/operations";
@@ -58,6 +59,7 @@ export const publicHttpOperationRegistry = createOperationRegistry([
   ...floorLineV1OperationRegistry,
   // 공고·학교 상세 지난 공고 판의 참가제한지역 낙찰 점이다(#931). 같은 `analysis` resource의 공개 낙찰 사실이라 로그인만 묻는다.
   ...areaAwardPointsV1OperationRegistry,
+  ...nationalAwardPointsV1OperationRegistry,
   // 심화 분석 전국·지역 상세의 공개 사실이다(#926). 같은 `analysis` resource의 지역 mart 숫자라 로그인만 묻는다.
   ...areaMarketV1OperationRegistry,
   // 학교(구매기관) 상세의 공개 사실 칸이다(#933). 공개 공고·명단에서 센 것이라 로그인만 묻고 고객 배정은 싣지 않는다.

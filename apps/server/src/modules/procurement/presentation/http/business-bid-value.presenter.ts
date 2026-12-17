@@ -6,6 +6,7 @@ import type {
   BidBoardLearnedFirmCellWire,
   BusinessBidValueAuctionWire,
   BusinessBidValueV1Response,
+  BusinessValueMethod,
   BusinessValueWire,
 } from "@eatbid/contracts";
 
@@ -13,6 +14,7 @@ import { bidRateWire, bigintText, instantText } from "../../../../platform/http/
 import type { BusinessValueRecord } from "../../application/decide-business-value";
 import type { BusinessBidValueRecord } from "../../application/get-business-bid-value";
 import type { OpenAuctionRecord } from "../../application/open-auction-reader";
+import { businessValueModelsWire } from "./value-models.presenter";
 import { learnedFirmCellWire, learnedPositionWire } from "./learned-pick.presenter";
 
 /** 응답에 더 실을 것이다. 요청하지 않은 칸은 key째 빼 옛 확장·web이 모르는 key를 받지 않게 한다. */
@@ -29,9 +31,17 @@ function auctionWire(auction: OpenAuctionRecord, include: BusinessBidValueInclud
   };
 }
 
+/**
+ * 공개 wire의 방법이다. 선정된 V6 값(`segment-pick`)은 `market-pick`(업체 자기 기록으로 고른 값)으로 나간다 — 값 칸의 method는 배포된 옛
+ * 확장 zip이 strict enum으로 읽어 새 값을 넣으면 응답 전체를 거부한다. 정확한 모델은 값 모델 목록 칸이 말한다(ADR 0124).
+ */
+export function businessValueMethodWire(method: Extract<BusinessValueRecord, { kind: "value" }>["method"]): BusinessValueMethod {
+  return method === "segment-pick" ? "market-pick" : method;
+}
+
 export function businessValueWire(value: BusinessValueRecord): BusinessValueWire {
   return value.kind === "value"
-    ? { state: "value", method: value.method, position: learnedPositionWire(value.position) }
+    ? { state: "value", method: businessValueMethodWire(value.method), position: learnedPositionWire(value.position) }
     : { state: value.kind };
 }
 
@@ -42,6 +52,9 @@ export function businessValueWire(value: BusinessValueRecord): BusinessValueWire
 function legacyCellOf(value: Extract<BusinessValueRecord, { kind: "value" }>): BidBoardLearnedFirmCellWire | null {
   switch (value.source.kind) {
     case "learned-firm": return learnedFirmCellWire(value.source.firm);
+    // 이번 달 선정으로 낸 값(ADR 0124)도 옛 칸에 그 까닭을 말할 자리가 없어 전국 규칙과 같이 값 없음으로 낸다.
+    case "selected-market":
+    case "selected-segment":
     case "rule": return null;
   }
 }
@@ -50,7 +63,12 @@ export function toBusinessBidValueResponse(record: BusinessBidValueRecord, inclu
   if (record.state === "auction-not-found") return { state: "auction-not-found" };
   const auction = auctionWire(record.auction, include);
   const { value } = record;
-  if (include.businessValue) return { state: "valued", auction, value: businessValueWire(value) };
+  if (include.businessValue) {
+    const valued = { state: "valued" as const, auction, value: businessValueWire(value) };
+    // `include=value-models`일 때만 key를 싣는다(ADR 0124).
+    if (record.valueModels === undefined) return valued;
+    return { ...valued, valueModels: record.valueModels === null ? null : businessValueModelsWire(record.valueModels) };
+  }
   // 옛 확장에는 이용권 없음을 말할 상태가 없다. 지금까지처럼 값을 받지 않는 사업장으로 닫는다.
   if (value.kind === "no-pass") return { state: "business-not-enabled", auction };
   return { state: "evaluated", auction, value: value.kind === "value" ? legacyCellOf(value) : null };

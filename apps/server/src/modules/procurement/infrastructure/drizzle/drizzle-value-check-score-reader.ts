@@ -14,6 +14,7 @@ import type {
   ValueModelId,
 } from "../../application/value-check-score-reader";
 import type { ReplayFigures } from "../../domain/value-check-verdict";
+import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { bigintValue } from "./postgres-row-values";
 
 export interface ValueCheckScoreDatabase {
@@ -93,24 +94,11 @@ function rowRecord(row: ScoreRow): ValueCheckScoreRowRecord {
   };
 }
 
-export class DrizzleValueCheckScoreReader implements ValueCheckScoreReader {
-  constructor(private readonly database: ValueCheckScoreDatabase) {}
-
-  async readActive(valueCheckTargetId: bigint): Promise<ValueCheckScoreRecord | null> {
-    // 성적은 업체 키다(ADR 0123). 확인 대상 번호로 업체를 찾는다.
-    return this.readForParty(sql`(
-      select target.supplier_party_id from app.value_check_target target
-       where target.value_check_target_id = ${valueCheckTargetId}::bigint)`);
-  }
-
-  async readActiveForFirm(supplierPartyId: bigint): Promise<ValueCheckScoreRecord | null> {
-    return this.readForParty(sql`${supplierPartyId}::bigint`);
-  }
-
-  /** PK(build_id, supplier_party_id, …)의 앞 두 열로 닿는다. 활성 build는 mart마다 하나다. */
-  private async readForParty(party: SQL): Promise<ValueCheckScoreRecord | null> {
-    const result = await this.database.execute(sql`
+/** PK(build_id, supplier_party_id, …)의 앞 두 열로 닿는다. 활성 build는 mart마다 하나다. `party`는 `= 번호` 또는 `any(배열)` 조건이다. */
+function scoreRowsQuery(party: SQL): SQL {
+  return sql`
       select score.build_id::text as build_id,
+             score.supplier_party_id::text as supplier_party_id,
              to_char(score.award_month_kst, 'YYYY-MM') as month,
              score.model_id, score.model_version, score.outcome, score.auction_count,
              score.expected_wins::text as expected_wins, score.replay_wins,
@@ -127,18 +115,52 @@ export class DrizzleValueCheckScoreReader implements ValueCheckScoreReader {
         from mart.build build
         join mart.value_model_score score on score.build_id = build.build_id
        where build.mart_name = 'value_model_score' and build.status = 'active'
-         and score.supplier_party_id = ${party}
+         and score.supplier_party_id ${party}
          and score.source = 'replay'
-       order by score.award_month_kst, score.model_id`);
-    const scoreRows = rows<ScoreRow>(result);
-    const first = scoreRows[0];
-    if (first === undefined) return null;
-    const latest = scoreRows.reduce((late, row) => row.computed_at > late.computed_at ? row : late, first);
-    return {
-      buildId: bigintValue(first.build_id),
-      calculationVersion: latest.calc_version,
-      computedAt: instantOf(latest.computed_at),
-      rows: scoreRows.map(rowRecord),
-    };
+       order by score.supplier_party_id, score.award_month_kst, score.model_id`;
+}
+
+function recordOf(scoreRows: readonly ScoreRow[]): ValueCheckScoreRecord | null {
+  const first = scoreRows[0];
+  if (first === undefined) return null;
+  const latest = scoreRows.reduce((late, row) => row.computed_at > late.computed_at ? row : late, first);
+  return {
+    buildId: bigintValue(first.build_id),
+    calculationVersion: latest.calc_version,
+    computedAt: instantOf(latest.computed_at),
+    rows: scoreRows.map(rowRecord),
+  };
+}
+
+export class DrizzleValueCheckScoreReader implements ValueCheckScoreReader {
+  constructor(private readonly database: ValueCheckScoreDatabase) {}
+
+  async readActive(valueCheckTargetId: bigint): Promise<ValueCheckScoreRecord | null> {
+    // 성적은 업체 키다(ADR 0123). 확인 대상 번호로 업체를 찾는다.
+    return this.readForParty(sql`(
+      select target.supplier_party_id from app.value_check_target target
+       where target.value_check_target_id = ${valueCheckTargetId}::bigint)`);
+  }
+
+  async readActiveForFirm(supplierPartyId: bigint): Promise<ValueCheckScoreRecord | null> {
+    return (await this.readActiveForFirms([supplierPartyId])).get(supplierPartyId) ?? null;
+  }
+
+  /** 업체 묶음의 성적을 한 문장으로 읽는다. 넣을 공고 한 요청이 업체 수만큼 문장을 늘리지 않게 한다(ADR 0125, #1046). 성적이 없는 업체는 null이다. */
+  async readActiveForFirms(supplierPartyIds: readonly bigint[]): Promise<ReadonlyMap<bigint, ValueCheckScoreRecord | null>> {
+    const byFirm = new Map<bigint, ValueCheckScoreRecord | null>(supplierPartyIds.map((id) => [id, null]));
+    if (supplierPartyIds.length === 0) return byFirm;
+    const result = await this.database.execute(scoreRowsQuery(sql`= any(${bigintArrayLiteral(supplierPartyIds)}::bigint[])`));
+    const grouped = new Map<bigint, ScoreRow[]>();
+    for (const row of rows<ScoreRow & { supplier_party_id: string }>(result)) {
+      const party = bigintValue(row.supplier_party_id);
+      grouped.set(party, [...(grouped.get(party) ?? []), row]);
+    }
+    for (const [party, scoreRows] of grouped) byFirm.set(party, recordOf(scoreRows));
+    return byFirm;
+  }
+
+  private async readForParty(party: SQL): Promise<ValueCheckScoreRecord | null> {
+    return recordOf(rows<ScoreRow>(await this.database.execute(scoreRowsQuery(sql`= ${party}`))));
   }
 }
