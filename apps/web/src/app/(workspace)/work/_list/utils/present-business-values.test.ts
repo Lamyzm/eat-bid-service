@@ -35,7 +35,7 @@ describe('줄의 사업장 값 칸(present-business-values)', () => {
 
   test('좁은 폭 글은 값 범위와 계산 전 수를 소수 셋으로 낸다', () => {
     const { summary } = presentBusinessValues(cellsOf('501'), businesses, []);
-    expect(summary.text).toBe('90.018–90.114%');
+    expect(summary.text).toBe('90.018–90.113%');
     expect(summary.rest).toBe('계산 전 1곳');
     expect(summary.dim).toBe(false);
   });

@@ -17,7 +17,7 @@ import { Temporal } from '@eatbid/domain';
 
 import { presentBidValue } from '@/entities/bid-value-cell/utils/present-bid-value';
 import { producingModelName } from '@/entities/bid-value-cell/utils/present-value-model';
-import { formatValuePercent } from '@/shared/lib/number-format';
+import { formatBidValuePercent } from '@/shared/lib/number-format';
 
 import {
   kstClock,
@@ -90,7 +90,7 @@ export function presentRailModels(wire: BusinessValueModelsWire): RailModels {
         name: words.name,
         description: words.description,
         valueText:
-          line.value === null ? null : formatValuePercent(line.value.baseRelativeRate.value),
+          line.value === null ? null : formatBidValuePercent(line.value.baseRelativeRate.value),
         winsText: valueModelWinsText(line.windowWins),
         selected: line.modelId === selection.modelId
       };
