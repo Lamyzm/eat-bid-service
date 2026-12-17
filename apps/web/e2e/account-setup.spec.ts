@@ -223,7 +223,8 @@ test.describe('로그인 계정의 사업자 설정', () => {
 
   test('다른 계정은 같은 번호를 등록할 수 있고 서로의 목록과 주소를 보지 못한다', async () => {
     await initializeAccount(secondPage);
-    await expect(secondPage.getByText('아직 등록한 사업장이 없어요')).toBeVisible();
+    // 사업장이 없으면 사업장 자리에 추가 칸이 서고 준비 순서는 등록 전이다(#1065).
+    await expect(secondPage.getByText('등록 전', { exact: true })).toBeVisible();
 
     await registerBusiness(secondPage, observedNumber);
     const section = await businessSection(secondPage, observedNumber);
