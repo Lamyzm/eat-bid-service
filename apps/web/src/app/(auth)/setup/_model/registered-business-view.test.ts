@@ -26,7 +26,7 @@ describe('등록 사업자 표시', () => {
 
   test('미관측을 미참여로 바꿔 말하지 않고 내부 말(수집 원본)을 쓰지 않는다', () => {
     expect(supplierStatusText(business({ kind: 'evidence-conflict' }))).toBe(
-      '같은 번호로 업체가 둘 보여 담당자가 확인해요'
+      '같은 번호로 업체가 둘 나와서 담당자가 확인하고 있어요'
     );
     expect(supplierStatusText(business({ kind: 'unobserved' }))).toBe(
       '이 사업자번호의 투찰 기록을 아직 못 찾았어요'

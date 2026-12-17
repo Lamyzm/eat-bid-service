@@ -42,7 +42,7 @@ export function supplierStatusText(business: RegisteredBusiness): string {
       return customerStateCopy('firm.unobserved').title;
     // 원본이 같은 번호를 서로 다른 두 업체로 관측한 상태다. 하나를 골라 연결했다고 말하지 않는다.
     case 'evidence-conflict':
-      return '같은 번호로 업체가 둘 보여 담당자가 확인해요';
+      return '같은 번호로 업체가 둘 나와서 담당자가 확인하고 있어요';
   }
 }
 
