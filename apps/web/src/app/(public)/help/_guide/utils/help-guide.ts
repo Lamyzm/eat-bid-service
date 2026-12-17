@@ -58,6 +58,7 @@ function stateTitle(
   code:
     | 'value.not-yet'
     | 'value.not-offered'
+    | 'value.area-unset'
     | 'business.checking'
     | 'business.other-owner'
     | 'business.unregistered'
@@ -83,7 +84,7 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
       article('sign-in-and-register', '로그인과 사업장 등록', [
         '오른쪽 위 **로그인**을 누르고 Google 계정으로 로그인해요.',
         '처음이면 **시작하기**를 눌러 계정을 만들어요.',
-        '사업자등록번호를 입력하고 **등록**을 눌러요. 연락받을 번호도 함께 남길 수 있어요.',
+        '사업자등록번호를 입력하고 **사업장 추가**를 눌러요. **준비 순서**의 연락받을 번호 줄에서 **번호 적기**를 누르면 번호를 남길 수 있어요.',
         '사업장이 여럿이면 번호마다 하나씩 등록해요.'
       ]),
       // `이용권 없음` 표지가 이 글로 온다. 이용권을 처음 받는 길이 곧 이 글이라 같은 내용을 두 글로 가르지 않는다(#706).
@@ -133,6 +134,12 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
         '하한율이나 참여 업체 수가 eatbid가 계산하는 범위 밖일 수 있어요.',
         '공고 하나에 값을 드리는 사업장 수는 정해져 있어요. 그래서 뒤에 등록한 사업장은 값을 받지 못할 수 있어요.',
         '이런 공고는 eaT에서 금액을 직접 정해 넣어요.'
+      ]),
+      // 넣을 공고에서 넣을 지역을 아직 정하지 않은 사업장 표지(`지역 미정`)다. 넣을 지역은 지난 투찰에서 오고, 투찰 기록이 없으면 운영자가 정한다(#419·#502).
+      article('value-area-unset', stateTitle('value.area-unset'), [
+        '**넣을 공고** 화면에서 이름 옆에 **지역 미정**이라고 붙은 사업장은 넣을 지역이 아직 정해지지 않은 곳이에요.',
+        '지난 투찰 기록이 없는 사업장은 넣을 지역을 담당자가 정해요. 정해지면 연락드려요.',
+        '지역이 정해지면 그 사업장의 값 칸에 값이 나와요.'
       ]),
       article('business-checking', stateTitle('business.checking'), [
         '담당자가 이 사업장을 확인하고 있어요.',
