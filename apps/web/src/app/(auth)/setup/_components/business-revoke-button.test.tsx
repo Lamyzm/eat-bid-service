@@ -26,7 +26,7 @@ describe('등록 사업자 빼기', () => {
   test('한 번 누르면 바로 빼지 않고 업체명으로 무엇이 빠지는지 묻는다', () => {
     const view = renderButton(true);
     fireEvent.click(view.getByRole('button', { name: '목록에서 빼기' }));
-    expect(view.getByText(/\(주\)오뚜기축산을\(를\) 내 사업자에서 뺄까요\?/)).toBeTruthy();
+    expect(view.getByText(/\(주\)오뚜기축산 사업장을 목록에서 빼요/)).toBeTruthy();
     expect(view.getByRole('button', { name: '빼기' })).toBeTruthy();
     fireEvent.click(view.getByRole('button', { name: '취소' }));
     expect(view.getByRole('button', { name: '목록에서 빼기' })).toBeTruthy();
@@ -36,11 +36,15 @@ describe('등록 사업자 빼기', () => {
   test('업체명이 관측되지 않은 등록은 사업자번호로 무엇이 빠지는지 말한다', () => {
     const view = render(
       <QueryClientProvider client={new QueryClient()}>
-        <BusinessRevokeButton business={{ ...business, supplierLabel: null }} scope={scope} canWrite />
+        <BusinessRevokeButton
+          business={{ ...business, supplierLabel: null }}
+          scope={scope}
+          canWrite
+        />
       </QueryClientProvider>
     );
     fireEvent.click(view.getByRole('button', { name: '목록에서 빼기' }));
-    expect(view.getByText(/124-81-00998을\(를\) 내 사업자에서 뺄까요\?/)).toBeTruthy();
+    expect(view.getByText(/124-81-00998 사업장을 목록에서 빼요/)).toBeTruthy();
     view.unmount();
   });
 

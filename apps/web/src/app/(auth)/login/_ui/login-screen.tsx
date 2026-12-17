@@ -60,8 +60,11 @@ export function LoginScreen({
     >
       <Card>
         <CardHeader>
-          <CardTitle id='login-title' className='text-xl'>로그인</CardTitle>
-          {hasReturnScreen ? <CardDescription>로그인하면 보던 화면으로 돌아가요.</CardDescription> : null}
+          {/* 랜딩의 `시작하기`도 이 화면으로 온다. 가입과 로그인이 같은 단추라 처음 온 사장님이 가입 자리를 찾다 멈추지 않게 둘을 함께 부른다(#1065 B8). */}
+          <CardTitle id='login-title' className='text-xl'>로그인 · 가입</CardTitle>
+          <CardDescription>
+            {hasReturnScreen ? '로그인하면 보던 화면으로 돌아가요.' : '처음이어도 Google 계정으로 바로 시작해요.'}
+          </CardDescription>
         </CardHeader>
         <CardContent className='grid gap-3'>
           {authUnavailable ? (

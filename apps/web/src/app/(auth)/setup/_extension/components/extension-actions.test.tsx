@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { cleanup, render } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 
-import { ExtensionCard } from './extension-card';
+import { ExtensionActions } from './extension-actions';
 
 const STORE = 'https://chromewebstore.google.com/detail/eatbid/cioiadncpcloimkghdbabhjpdmlcignh';
 const WINDOWS_CHROME =
@@ -26,11 +26,11 @@ afterEach(() => {
   asBrowser(original);
 });
 
-describe('내 계정 크롬 확장 줄', () => {
+describe('준비 순서 크롬 확장 줄의 행동', () => {
   test('크롬과 엣지에서는 크롬에 추가가 새 탭으로 스토어 항목을 연다', () => {
     for (const agent of [WINDOWS_CHROME, WINDOWS_EDGE]) {
       asBrowser(agent);
-      const screen = render(<ExtensionCard storeUrl={STORE} />);
+      const screen = render(<ExtensionActions storeUrl={STORE} primary={false} />);
       const link = screen.getByRole('link', { name: '크롬에 추가 (새 탭)' });
       expect(link.getAttribute('href')).toBe(STORE);
       expect(link.getAttribute('target')).toBe('_blank');
@@ -42,7 +42,7 @@ describe('내 계정 크롬 확장 줄', () => {
   test('웨일과 파이어폭스에서는 단추 대신 크롬에서 열어 주세요와 크롬 받기를 보인다', () => {
     for (const agent of [WINDOWS_WHALE, WINDOWS_FIREFOX]) {
       asBrowser(agent);
-      const screen = render(<ExtensionCard storeUrl={STORE} />);
+      const screen = render(<ExtensionActions storeUrl={STORE} primary={false} />);
       expect(screen.queryByRole('link', { name: /크롬에 추가/ })).toBeNull();
       expect(screen.getByText('크롬에서 열어 주세요')).toBeTruthy();
       expect(screen.getByRole('link', { name: '크롬 받기 (새 탭)' })).toBeTruthy();
@@ -52,21 +52,20 @@ describe('내 계정 크롬 확장 줄', () => {
 
   test('휴대폰에서는 PC에서 열어 주세요만 보인다', () => {
     asBrowser(ANDROID_CHROME);
-    const screen = render(<ExtensionCard storeUrl={STORE} />);
+    const screen = render(<ExtensionActions storeUrl={STORE} primary={false} />);
     expect(screen.getByText('PC에서 열어 주세요')).toBeTruthy();
     expect(screen.queryAllByRole('link')).toHaveLength(0);
   });
 
   test('서버 렌더에서는 브라우저를 모르므로 단추 대신 뼈대만 그린다', () => {
-    const html = renderToString(<ExtensionCard storeUrl={STORE} />);
-    expect(html).toContain('크롬 확장');
+    const html = renderToString(<ExtensionActions storeUrl={STORE} primary={false} />);
     expect(html).not.toContain('<a');
     expect(html).not.toContain('열어 주세요');
   });
 
   test('스토어 주소가 비면 줄을 그리지 않는다', () => {
     asBrowser(WINDOWS_CHROME);
-    const screen = render(<ExtensionCard storeUrl={null} />);
+    const screen = render(<ExtensionActions storeUrl={null} primary={false} />);
     expect(screen.container.textContent).toBe('');
     expect(screen.queryByRole('link')).toBeNull();
   });
