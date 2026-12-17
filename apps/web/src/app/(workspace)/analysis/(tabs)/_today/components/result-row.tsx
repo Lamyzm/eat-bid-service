@@ -18,6 +18,7 @@ export function ResultRow({ row }: { readonly row: ResultRowView }) {
             className='min-w-0 shrink-0 truncate font-semibold text-ink-1 hover:underline'
           >
             {row.school}
+            {row.title === null ? null : <span className='sr-only'> {row.title}</span>}
           </Link>
           {row.title === null ? null : (
             <span className='min-w-0 truncate text-ink-2'>{row.title}</span>

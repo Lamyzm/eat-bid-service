@@ -11,7 +11,7 @@ import { intakeQueries, type IntakeTodayKind, type IntakeTodayV1Response } from 
 
 import type { RunExpansion } from '../utils/present-today-lists';
 
-const EMPTY: ReadonlyMap<string, never> = new Map();
+const EMPTY: ReadonlyMap<string, never> = new Map<string, never>();
 
 export interface RunExpansions<Row> {
   readonly expansions: ReadonlyMap<string, RunExpansion<Row>>;

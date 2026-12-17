@@ -35,13 +35,13 @@ describe('오늘 수집 줄 묶음', () => {
     expect(first?.kind === 'row' ? first.school : null).toBe('동천유치원');
   });
 
-  test('회차 줄이 다 보이지 않으면 끝에 `HH:MM에 받은 N건 · M건 더` 줄을 둔다', () => {
+  test('회차 줄이 다 보이지 않으면 끝에 `HH:MM에 받은 N건 중 M건 더 보기` 줄을 둔다', () => {
     const groups = presentTodayGroups(
       { rows: NOTICE_ROWS, expansions: none, latestRunId: null, asOf: TODAY_AS_OF },
       (row) => noticeRowView(row, { latestRunId: null, asOf: TODAY_AS_OF })
     );
     const last = groups.at(-1)?.rows.at(-1);
-    expect(last).toMatchObject({ kind: 'more', text: '07:02에 받은 17건 · 14건 더' });
+    expect(last).toMatchObject({ kind: 'more', text: '07:02에 받은 17건 중 14건 더 보기' });
     // 줄이 다 보이는 회차에는 더 보기 줄이 없다.
     expect(groups[0]?.rows.every((item) => item.kind === 'row')).toBe(true);
   });
@@ -91,6 +91,21 @@ describe('오늘 수집 줄 묶음', () => {
     expect(resultRowView(RESULT_ROWS[0]!, { latestRunId: latestOfRows, asOf: '2026-12-11T01:42:00Z' }).fresh).toBe(true);
     expect(resultRowView(RESULT_ROWS[0]!, { latestRunId: latestOfRows, asOf: '2026-12-11T01:43:00Z' }).fresh).toBe(false);
     expect(resultRowView(RESULT_ROWS[3]!, { latestRunId: latestOfRows, asOf: '2026-12-11T01:35:00Z' }).fresh).toBe(false);
+  });
+
+  test('회차 기록이 없는 줄은 받은 시각과 무관하게 맨 아래 한 묶음이다', () => {
+    const orphan = { ...NOTICE_ROWS[0]!, auctionAttemptId: '7999', runId: null, arrivedAt: '2026-12-11T01:45:00Z' };
+    const groups = presentTodayGroups(
+      { rows: [orphan, ...NOTICE_ROWS], expansions: none, latestRunId: null, asOf: TODAY_AS_OF },
+      (row) => noticeRowView(row, { latestRunId: null, asOf: TODAY_AS_OF })
+    );
+    expect(groups.at(-1)?.key).toBe('none');
+    expect(groups.at(-1)?.rows).toHaveLength(1);
+  });
+
+  test('판정은 있는데 낙찰 업체 이름 관측만 없으면 업체 이름 없음이다', () => {
+    const row = { ...RESULT_ROWS[0]!, winner: { supplierPartyId: '501', label: null } };
+    expect(resultRowView(row, { latestRunId: null, asOf: TODAY_AS_OF }).winner).toBe('업체 이름 없음');
   });
 
   test('정리 회차는 마지막 회차로 고르지 않는다', () => {

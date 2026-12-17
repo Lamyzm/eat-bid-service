@@ -72,7 +72,7 @@ export interface ResultRowView extends RowViewBase {
   readonly times: string;
 }
 
-/** 회차 끝 줄 `07:02에 받은 17건 · 14건 더`(화면은 회차라는 말을 쓰지 않고 받은 시각으로 묶음을 부른다). 누르면 그 회차의 다음 줄을 받는다. */
+/** 회차 끝 줄 `07:02에 받은 17건 중 14건 더 보기`(화면은 회차라는 말을 쓰지 않고 받은 시각으로 묶음을 부른다). 누르면 그 회차의 다음 줄을 받는다. */
 export interface RunMoreView {
   readonly kind: 'more';
   readonly key: string;
@@ -154,7 +154,8 @@ export function resultRowView(
     ...base,
     lane: 'results',
     awarded: row.awardedBidRate === null ? '–' : formatValuePercent(row.awardedBidRate.value),
-    winner: row.winner?.label ?? '낙찰 업체 모름',
+    // 낙찰 판정이 없으면 `낙찰 업체 모름`, 판정은 있는데 이름 관측만 없으면 `업체 이름 없음`이다.
+    winner: row.winner === null ? '낙찰 업체 모름' : (row.winner.label ?? '업체 이름 없음'),
     participants: row.listCount === null ? null : `참여 ${formatCount(row.listCount, '곳')}`,
     times: row.openedAt === null ? base.arrived : `${kstClock(row.openedAt)} 개찰 · ${base.arrived}`
   };
@@ -162,7 +163,7 @@ export function resultRowView(
 
 /**
  * 줄을 회차 묶음으로 모은다. 묶음 차례는 묶음 첫 줄(가장 늦게 받은 줄)의 차례다. 펼친 회차는 받은 줄을 더하고, 그 회차의 줄이 다
- * 보이지 않으면 끝에 `HH:MM에 받은 N건 · M건 더` 줄을 둔다. N은 서버의 `runRowCount`(시도 거름 안)다.
+ * 보이지 않으면 끝에 `HH:MM에 받은 N건 중 M건 더 보기` 줄을 둔다. N은 서버의 `runRowCount`(시도 거름 안)다.
  */
 export function presentTodayGroups<Row extends TodayWireRow, View>(
   input: TodayListInput<Row>,
@@ -190,13 +191,17 @@ export function presentTodayGroups<Row extends TodayWireRow, View>(
         kind: 'more',
         key: `more:${runKey}`,
         runId: runKey,
-        text: `${kstClock(rows[0]!.arrivedAt)}에 받은 ${formatCount(total)} · ${formatCount(left)} 더`,
+        text: `${kstClock(rows[0]!.arrivedAt)}에 받은 ${formatCount(total)} 중 ${formatCount(left)} 더 보기`,
         loading: expansion?.loading ?? false
       });
     }
     groups.push({ key: runKey, hasHead: false, rows: items });
   }
-  return groups;
+  // 회차 기록이 없는 줄은 받은 시각과 무관하게 맨 아래 한 묶음이다 — 회차 묶음 사이에 끼면 앞뒤 회차의 줄로 읽힌다.
+  return [
+    ...groups.filter((group) => group.key !== NO_RUN),
+    ...groups.filter((group) => group.key === NO_RUN)
+  ];
 }
 
 /** 오늘 회차 띠의 마지막 회차다. 정리 회차는 줄 표시에 쓰지 않는다 — 아침 한 번 도는 회차라 "방금 들어옴"과 뜻이 다르다. */

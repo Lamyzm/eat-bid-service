@@ -17,7 +17,8 @@ function Marks({ marks, side }: { readonly marks: readonly BandMark[]; readonly 
         key={mark.key}
         title={mark.label}
         className={cn(
-          'absolute size-1.5 -translate-x-1/2 rounded-full border border-ink-3 bg-panel',
+          // 좁은 폭은 받은 것 없는 회차 동그라미를 빼 막대끼리 붙어 보이지 않게 한다.
+          'absolute size-1.5 -translate-x-1/2 rounded-full border border-ink-3 bg-panel max-sm:hidden',
           side === 'up' ? 'bottom-1/2 mb-0.5' : 'top-1/2 mt-0.5'
         )}
         style={{ left: percent(mark.x) }}
@@ -73,7 +74,7 @@ export function RoundBand({ view }: { readonly view: BandView }) {
           </div>
         )}
         <div className='min-w-0 flex-1'>
-          <div className='relative h-20'>
+          <div className='relative h-20 rounded-control bg-press/60'>
             <span className='absolute inset-x-0 top-1/2 h-px bg-line' />
             <Marks marks={view.notices} side='up' />
             <Marks marks={view.results} side='down' />

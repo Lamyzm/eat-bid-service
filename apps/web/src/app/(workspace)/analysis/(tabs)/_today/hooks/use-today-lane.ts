@@ -42,6 +42,8 @@ export interface TodayLane<Row> extends RunExpansions<Row> {
   /** 시도 거름 없는 가장 새 응답. 머리 숫자·회차 띠·시도 건수가 이것을 읽는다. */
   readonly overview: IntakeTodayV1Response;
   readonly live: LiveRows<Row>;
+  /** 둘째 쪽부터의 줄(더 이른 회차들). 즉시 반영 틀 밖에 따로 둔다 — 쪽을 더 받을 때 끼운 줄이 되돌려지지 않게. */
+  readonly tail: readonly Row[];
   /** 다음 쪽(더 이른 회차들)이 있으면 받기, 없으면 null이다. */
   readonly more: { readonly loading: boolean; readonly load: () => void } | null;
 }
@@ -52,7 +54,11 @@ export function useTodayLane<Row extends TodayRow>(input: TodayLaneInput<Row>): 
 
   const list = useInfiniteQuery(intakeQueries.today(kind, sido));
   const pages = list.data?.pages;
-  const initialRows = useMemo(() => (pages ?? []).flatMap(rowsOf), [pages, rowsOf]);
+  // 즉시 반영 틀에는 첫 쪽만 준다. 틀은 받은 목록 배열이 바뀌면 끼운 줄을 버리고 되돌아가므로, 쪽을 더 받을 때마다 새 배열을 주면
+  // 들어온 줄과 기다리던 줄이 사라진다. 첫 쪽 객체는 쪽을 더 받아도 같은 참조로 남는다.
+  const first = pages?.[0];
+  const initialRows = useMemo(() => (first === undefined ? [] : rowsOf(first)), [first, rowsOf]);
+  const later = useMemo(() => (pages ?? []).slice(1).flatMap(rowsOf), [pages, rowsOf]);
 
   const latest = useQuery({
     ...intakeQueries.todayAt(kind, null, mark ?? 'first'),
@@ -77,15 +83,18 @@ export function useTodayLane<Row extends TodayRow>(input: TodayLaneInput<Row>): 
       queryOptions({
         queryKey: ['intake-today-live', kind, sido, since, markRef.current] as const,
         queryFn: async (): Promise<ArrivalRead> => {
-          const response = await queryClient.fetchQuery(
-            intakeQueries.todayAt(kind, sido, markRef.current ?? 'first')
-          );
+          // 받기 시작할 때의 표지 시점과 build를 함께 잡는다. 받는 사이 build가 또 오르면 다음 받기가 그 build를 따로 받는다.
+          const mark = markRef.current ?? 'first';
+          const through = buildRef.current ?? since;
+          const response = await queryClient.fetchQuery(intakeQueries.todayAt(kind, sido, mark));
+          // 이미 목록에 있는 줄은 버린다. 오늘 수집 줄은 활성 build에 들어온 뒤 바뀌지 않는다(결과 줄도 명단이 보인 뒤에야 줄이
+          // 된다) — 넣을 공고·결과의 "같은 줄이 바뀌어 다시 온다"와 다르다.
           const fresh = rowsOf(response).filter((row) => !known.current.has(todayRowKey(row)));
           for (const row of fresh) received.current.set(todayRowKey(row), row);
           return {
             kind: 'rows',
             ids: fresh.map(todayRowKey),
-            throughBuildId: buildRef.current ?? since,
+            throughBuildId: through,
             asOf: response.meta.asOf
           };
         },
@@ -114,10 +123,13 @@ export function useTodayLane<Row extends TodayRow>(input: TodayLaneInput<Row>): 
   }, [live.rows, live.queue]);
 
   const runs = useRunExpansions(kind, sido, rowsOf);
+  const shown = useMemo(() => new Set(live.rows.map(todayRowKey)), [live.rows]);
+  const tail = useMemo(() => later.filter((row) => !shown.has(todayRowKey(row))), [later, shown]);
   return {
     ...runs,
     overview,
     live,
+    tail,
     more: list.hasNextPage
       ? { loading: list.isFetchingNextPage, load: () => void list.fetchNextPage() }
       : null

@@ -22,8 +22,14 @@ export function todayIntakeFixtureResponse(request: Request): Response | undefin
   if (!query.success) return Response.json({ title: 'bad query' }, { status: 400 });
   const { kind, sido, runId, cursor } = query.data;
   const base = kind === 'notices' ? NOTICE_ROWS : RESULT_ROWS;
-  let rows = runId === undefined ? base : [...base, ...(kind === 'notices' ? RECONCILE_MORE_ROWS : [])].filter((row) => row.runId === runId);
-  if (sido !== undefined) rows = rows.filter((row) => row.region.sido?.codeValueId === sido);
+  const inSido = <Row extends (typeof base)[number]>(row: Row) =>
+    sido === undefined || row.region.sido?.codeValueId === sido;
+  // 회차의 모든 줄(앞 3줄 + 펼치면 받는 줄)이다. `runRowCount`는 계약대로 시도 거름 안의 수로 다시 센다.
+  const whole = [...base, ...(kind === 'notices' ? RECONCILE_MORE_ROWS : [])].filter(inSido);
+  const countOf = (run: string | null) => whole.filter((row) => row.runId === run).length;
+  let rows = (
+    runId === undefined ? base.filter(inSido) : whole.filter((row) => row.runId === runId)
+  ).map((row) => ({ ...row, runRowCount: countOf(row.runId) }));
   if (cursor !== undefined) {
     const at = rows.findIndex((row) => row.auctionAttemptId === cursor);
     if (at < 0) return Response.json({ title: 'cursor gone' }, { status: 400 });

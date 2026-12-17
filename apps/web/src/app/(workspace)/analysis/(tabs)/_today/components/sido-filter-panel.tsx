@@ -32,7 +32,7 @@ export function SidoFilterPanel({
         </h2>
         {selected === null ? null : (
           <Button variant='chip-brand' size='chip' onClick={onClear}>
-            {view.selectedName} 거름 풀기
+            전국 보기
           </Button>
         )}
       </div>
@@ -42,7 +42,7 @@ export function SidoFilterPanel({
             shapes={view.shapes}
             selected={selected}
             onSelect={onToggle}
-            label='시도별 새 공고 지도. 시도를 고르면 두 칸이 그 시도 공고로 바뀌어요.'
+            label='시도별 새 공고 지도. 시도를 고르면 그 시도의 새 공고와 개찰 결과만 보여요.'
           />
           <SidoLegend steps={view.legend} label='색깔별 새 공고 수' />
         </div>

@@ -23,15 +23,15 @@ export function TodaySummary({
   return (
     <section
       aria-label='오늘 수집'
-      className='today-head relative flex flex-wrap items-center gap-x-10 gap-y-3 rounded-panel bg-panel px-5 py-4 shadow-panel'
+      className='today-head relative flex flex-wrap items-center gap-x-8 gap-y-3 rounded-panel bg-panel px-5 py-4 shadow-panel'
     >
       {/* 두 칸은 폭을 고정한다 — `마지막 수집 N분 전`이 분마다 바뀌어 글 폭이 달라져도 옆 칸이 밀리지 않는다(CLS 0). */}
-      <div className='flex w-72 max-w-full min-w-0 flex-col gap-1'>
+      <div className='flex w-48 max-w-full min-w-0 flex-col gap-1'>
         <span className='text-table text-ink-2'>오늘 새 공고</span>
         <AnswerNumber value={view.notices.count} />
         <IntakeLaneText lane={view.notices.header.lane} />
       </div>
-      <div className='flex w-72 max-w-full min-w-0 flex-col gap-1'>
+      <div className='flex w-48 max-w-full min-w-0 flex-col gap-1'>
         <span className='text-table text-ink-2'>받은 개찰 결과</span>
         <AnswerNumber value={view.results.count} size='second' className='min-h-10 items-end' />
         <IntakeLaneText lane={view.results.header.lane} />

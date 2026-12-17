@@ -108,9 +108,15 @@ export function TodayBoard({
       </Button>
     );
 
+  // 시도를 걸러 비었으면 "오늘 없음"이 아니라 "이 조건에 없음"이다 — 전국에는 줄이 있을 수 있다.
+  const emptyOf = (code: 'block.empty.today-notices' | 'block.empty.today-results') =>
+    clearFilter === undefined
+      ? { title: customerStateCopy(code).title }
+      : { title: customerStateCopy('block.empty.work-filtered').title, action: clearFilter };
+
   const noticeGroups = presentTodayGroups<IntakeTodayNoticeRow, NoticeRowView>(
     {
-      rows: notices.live.rows,
+      rows: [...notices.live.rows, ...notices.tail],
       expansions: notices.expansions,
       latestRunId: latestRunIdOf(notices.overview.runs),
       asOf
@@ -119,7 +125,7 @@ export function TodayBoard({
   );
   const resultGroups = presentTodayGroups<IntakeTodayResultRow, ResultRowView>(
     {
-      rows: results.live.rows,
+      rows: [...results.live.rows, ...results.tail],
       expansions: results.expansions,
       latestRunId: latestRunIdOf(results.overview.runs),
       asOf
@@ -145,7 +151,7 @@ export function TodayBoard({
           onExpand={notices.expand}
           renderRow={(row) => <NewNoticeRow row={row} />}
           more={notices.more}
-          empty={{ title: customerStateCopy('block.empty.today-notices').title, action: clearFilter }}
+          empty={emptyOf('block.empty.today-notices')}
         />
         <TodayLanePanel<ResultRowView>
           id='today-results'
@@ -161,7 +167,7 @@ export function TodayBoard({
           onExpand={results.expand}
           renderRow={(row) => <ResultRow row={row} />}
           more={results.more}
-          empty={{ title: customerStateCopy('block.empty.today-results').title, action: clearFilter }}
+          empty={emptyOf('block.empty.today-results')}
         />
         <SidoFilterPanel view={sidos} onToggle={filter.toggle} onClear={filter.clear} />
         <RoundBand view={band} />

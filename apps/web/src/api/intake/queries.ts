@@ -5,7 +5,7 @@
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query';
 import type { IntakeTodayKind } from '@eatbid/contracts/api/v1/intake';
 
-import { intakePoll, queryFreshness } from '@/shared/lib/time-policy';
+import { intakePoll, queryFreshness, queryKeep } from '@/shared/lib/time-policy';
 import type { ContractRequest } from '../_transport/request-contract';
 import { getIntakeStatusWith } from './get-intake-status';
 import { listTodayIntakeWith } from './list-today-intake';
@@ -49,7 +49,9 @@ export function createIntakeQueries(request: ContractRequest) {
         getNextPageParam: (last) => last.nextCursor,
         placeholderData: keepPreviousData,
         // 줄은 표지가 바뀔 때 `todayAt`이 받아 끼운다. 이 목록을 다시 읽으면 보던 줄이 통째로 갈리므로 스스로 다시 읽지 않는다.
-        staleTime: queryFreshness.intakeToday
+        staleTime: queryFreshness.intakeToday,
+        // 거름을 바꿔 떠난 목록은 남기지 않는다. 남기면 돌아올 때 그사이 들어온 줄이 빠진 옛 쪽이 보인다.
+        gcTime: queryKeep.intakeTodayList
       });
     },
     /**

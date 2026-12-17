@@ -29,6 +29,21 @@
   grid-area: band;
 }
 
+/*
+ * 고정 판(L3): 휴대폰은 페이지 하나만 스크롤하고, 그보다 넓은 틀은 두 칸 높이를 창 높이에 맞춰 고정한 뒤 목록을 칸 안에서 스크롤한다.
+ * 줄이 들어와도 칸 높이가 그대로라 아래 시도 판·회차 띠가 밀리지 않고(CLS 0), 내려 읽는 동안에도 칸 머리의 `새 공고 N건 · 맨 위로`가
+ * 눈에 남는다. 높이는 창에서 위 머리·탭·머리 띠 몫을 뺀 값이고 짧은 창에서도 줄 여덟이 보이게 하한을 둔다.
+ */
+@container today-board (width >= 640px) {
+  .today-lane {
+    height: clamp(30rem, calc(100dvh - var(--workspace-header-height) - 14rem), 64rem);
+  }
+  .today-lane-scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 /* 줄은 두 줄 52px다(학교·지역 / 금액·받은 시각). 회차 끝 `이 회차 N건` 줄도 같은 높이라 자리 계산이 줄 수 하나로 끝난다. */
 .today-list {
   --live-row-h: 3.25rem;
@@ -96,5 +111,27 @@
   .today-map-figure {
     width: min(26rem, 55%);
     flex: 1 1 auto;
+  }
+}
+
+/* 아주 넓은 창은 네 칸이다(L3 결정 3440 이상): 새 공고 | 개찰 결과 | 지도 | 시도 목록. 지도 판이 두 칸을 차지하고 그 안에서 지도와 목록이
+ * 반씩 선다 — 세 칸으로 두면 칸 하나가 1,200px을 넘어 줄의 이름과 금액 사이가 크게 빈다. */
+@container today-board (width >= 3300px) {
+  .today-board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas: 'head head head head' 'notices results map map' 'band band band band';
+  }
+  .today-map-inner {
+    gap: 2.5rem;
+  }
+  .today-map-figure {
+    width: auto;
+    max-width: 36rem;
+    flex: 1 1 0;
+  }
+  /* 목록은 이름과 건수가 한눈에 읽히는 폭에서 멈춘다 — 넓게 펴면 이름과 건수 사이가 판 폭만큼 빈다. */
+  .today-map-inner .today-sido-list {
+    flex: 0 1 26rem;
+    align-self: flex-start;
   }
 }

@@ -18,6 +18,8 @@ export function NewNoticeRow({ row }: { readonly row: NoticeRowView }) {
             className='min-w-0 shrink-0 truncate font-semibold text-ink-1 hover:underline'
           >
             {row.school}
+            {/* 같은 기관의 공고가 여럿이면 링크 이름이 같아진다. 낭독에는 공고 이름을 붙여 가른다. */}
+            {row.title === null ? null : <span className='sr-only'> {row.title}</span>}
           </Link>
           {row.title === null ? null : (
             <span className='min-w-0 truncate text-ink-2'>{row.title}</span>
@@ -37,8 +39,8 @@ export function NewNoticeRow({ row }: { readonly row: NoticeRowView }) {
 export function ArrivedTime({ text, fresh }: { readonly text: string; readonly fresh: boolean }) {
   return (
     <span className={cn(fresh ? 'font-semibold text-brand-strong' : 'text-ink-3')}>
-      {fresh ? <span className='sr-only'>새로 </span> : null}
       {text}
+      {fresh ? <span className='sr-only'>, 새로 들어옴</span> : null}
     </span>
   );
 }

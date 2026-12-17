@@ -62,11 +62,14 @@ async function serveStatus(page: Page, current: () => IntakeStatusV1Response) {
 }
 
 const notices = (page: Page) => page.getByRole('list', { name: '새 공고' });
+/** 줄 앞 기관 링크다. 링크 이름은 `기관 이름 + 공고 이름`(같은 기관 공고를 가르려고)이라 이름 머리로 찾는다. */
+const school = (list: Locator, name: string) =>
+  list.getByRole('link', { name: new RegExp(`^${name}( |$)`) });
 
 async function openToday(page: Page, width: number, height = width <= 400 ? 860 : 900) {
   await page.setViewportSize({ width, height });
   await page.goto('/analysis/today');
-  await expect(notices(page).getByText('동천유치원', { exact: true })).toBeVisible();
+  await expect(school(notices(page), '동천유치원')).toBeVisible();
 }
 
 /** 표지 읽기 주기(30초)를 시계로 앞당겨 `expected`가 보일 때까지 다음 읽기를 부른다. */
@@ -82,6 +85,8 @@ async function pollUntil(page: Page, expected: Locator) {
  * 줄 하나를 더 싣는다.
  */
 async function publishRun(page: Page, setStatus: (status: IntakeStatusV1Response) => void) {
+  // 화면이 첫 표지를 그린 뒤라야 그 build(41)가 비교 기준이다. 그 전에 바꾸면 오른 build를 처음 build로 삼아 들어옴이 없다.
+  await expect(page.getByText('마지막 수집 9분 전').first()).toBeVisible();
   const arrived = noticeRow(
     { id: '7100', school: '김해대청초등학교', sido: '48', sigungu: '김해시', title: '1월 수산물' },
     NEW_RUN,
@@ -164,60 +169,68 @@ for (const [name, lane, text] of [
   }
 }
 
-test('회차가 끝나 build가 오르면 새 줄이 맨 위에 끼고 머리가 건수를 말하며 흔들림이 0이다', async ({
-  page
-}) => {
-  await page.clock.install({ time: START });
-  let status = statusOf(FRESH);
-  await serveStatus(page, () => status);
-  await openToday(page, 1366, 768);
-  await page.waitForLoadState('networkidle');
-  // 흔들린 요소를 함께 적어 두어, 실패하면 무엇이 밀렸는지 메시지가 말한다. 오늘 수집 판 안 요소가 든 흔들림만 센다 — 위 머리(셸)의
-  // 계정 자리는 세션을 늦게 읽어 들어옴과 무관하게 옆으로 한 번 밀린다(셸 몫, 이 시험 밖).
-  await page.evaluate(() => {
-    const store = window as unknown as { __shift: number; __sources: string[] };
-    store.__shift = 0;
-    store.__sources = [];
-    type Shift = PerformanceEntry & {
-      value: number;
-      hadRecentInput: boolean;
-      sources: { node: Element | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[];
-    };
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as Shift[]) {
-        if (entry.hadRecentInput) continue;
-        if (!entry.sources.some((source) => source.node?.closest('.today-frame'))) continue;
-        store.__shift += entry.value;
-        for (const source of entry.sources)
-          store.__sources.push(
-            `${source.node?.outerHTML.slice(0, 120)} ${source.previousRect.x},${source.previousRect.y} → ${source.currentRect.x},${source.currentRect.y}`
-          );
-      }
-    }).observe({ type: 'layout-shift', buffered: false });
-  });
-  const watched = notices(page).locator('[data-key="7002"]');
-  const topBefore = await watched.evaluate((element) => (element as HTMLElement).offsetTop);
+for (const [width, height] of [
+  [1366, 768],
+  [1920, 1080]
+] as const)
+  test(`${width}×${height}에서 회차가 끝나 build가 오르면 새 줄이 맨 위에 끼고 머리가 건수를 말하며 흔들림이 0이다`, async ({
+    page
+  }) => {
+    await page.clock.install({ time: START });
+    let status = statusOf(FRESH);
+    await serveStatus(page, () => status);
+    await openToday(page, width, height);
+    await page.waitForLoadState('networkidle');
+    // 흔들린 요소를 함께 적어 두어, 실패하면 무엇이 밀렸는지 메시지가 말한다. 오늘 수집 판 안 요소가 든 흔들림만 센다 — 위 머리(셸)의
+    // 계정 자리는 세션을 늦게 읽어 들어옴과 무관하게 옆으로 한 번 밀린다(셸 몫, 이 시험 밖).
+    await page.evaluate(() => {
+      const store = window as unknown as { todayShift: number; todayShiftSources: string[] };
+      store.todayShift = 0;
+      store.todayShiftSources = [];
+      type Shift = PerformanceEntry & {
+        value: number;
+        hadRecentInput: boolean;
+        sources: {
+          node: Element | null;
+          previousRect: DOMRectReadOnly;
+          currentRect: DOMRectReadOnly;
+        }[];
+      };
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries() as Shift[]) {
+          if (entry.hadRecentInput) continue;
+          if (!entry.sources.some((source) => source.node?.closest('.today-frame'))) continue;
+          store.todayShift += entry.value;
+          for (const source of entry.sources)
+            store.todayShiftSources.push(
+              `${source.node?.outerHTML.slice(0, 120)} ${source.previousRect.x},${source.previousRect.y} → ${source.currentRect.x},${source.currentRect.y}`
+            );
+        }
+      }).observe({ type: 'layout-shift', buffered: false });
+    });
+    const watched = notices(page).locator('[data-key="7002"]');
+    const topBefore = await watched.evaluate((element) => (element as HTMLElement).offsetTop);
 
-  await publishRun(page, (next) => {
-    status = next;
-  });
-  await pollUntil(page, notices(page).getByText('김해대청초등학교', { exact: true }));
-  await page.evaluate(() =>
-    Promise.all(document.getAnimations().map((animation) => animation.finished))
-  );
+    await publishRun(page, (next) => {
+      status = next;
+    });
+    await pollUntil(page, school(notices(page), '김해대청초등학교'));
+    await page.evaluate(() =>
+      Promise.all(document.getAnimations().map((animation) => animation.finished))
+    );
 
-  const first = notices(page).locator('[data-kind="row"]').first();
-  await expect(first).toContainText('김해대청초등학교');
-  await expect(first).toContainText('10:40 받음');
-  await expect(page.getByRole('status').filter({ hasText: '새 공고 1건 들어옴' })).toBeAttached();
-  const shift = await page.evaluate(() => {
-    const store = window as unknown as { __shift: number; __sources: string[] };
-    return { value: store.__shift, sources: store.__sources };
+    const first = notices(page).locator('[data-kind="row"]').first();
+    await expect(first).toContainText('김해대청초등학교');
+    await expect(first).toContainText('10:40 받음');
+    await expect(page.getByRole('status').filter({ hasText: '새 공고 1건 들어옴' })).toBeAttached();
+    const shift = await page.evaluate(() => {
+      const store = window as unknown as { todayShift: number; todayShiftSources: string[] };
+      return { value: store.todayShift, sources: store.todayShiftSources };
+    });
+    expect(shift.value, shift.sources.join('\n')).toBe(0);
+    expect(await watched.evaluate((element) => (element as HTMLElement).offsetTop)).toBe(topBefore);
+    await page.screenshot({ path: `${SHOTS}/today-arrived-${width}.png` });
   });
-  expect(shift.value, shift.sources.join('\n')).toBe(0);
-  expect(await watched.evaluate((element) => (element as HTMLElement).offsetTop)).toBe(topBefore);
-  await page.screenshot({ path: `${SHOTS}/today-arrived-1366.png` });
-});
 
 test('목록을 내려 읽는 중이면 새 줄은 `새 공고 N건 · 맨 위로` 뒤에서 기다리고, 누르면 끼우며 초점이 그 줄로 간다', async ({
   page
@@ -227,19 +240,24 @@ test('목록을 내려 읽는 중이면 새 줄은 `새 공고 N건 · 맨 위�
   await serveStatus(page, () => status);
   await openToday(page, 1366, 768);
   await page.waitForLoadState('networkidle');
-  await page.mouse.wheel(0, 400);
-  await page.waitForFunction(() => window.scrollY >= 300);
+  // 넓은 틀의 칸은 높이가 고정이고 목록은 칸 안에서 스크롤한다. 칸 안을 내려 읽는다.
+  const scroller = page.locator('.today-notices .today-lane-scroll');
+  await scroller.hover();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
 
   await publishRun(page, (next) => {
     status = next;
   });
   const chip = page.getByRole('button', { name: '새 공고 1건 · 맨 위로' });
   await pollUntil(page, chip);
-  await expect(notices(page).getByText('김해대청초등학교', { exact: true })).toHaveCount(0);
+  // 칸 머리는 위에 붙어 있어 내려 읽는 중에도 칩이 화면 안에 보인다.
+  await expect(chip).toBeInViewport();
+  await expect(school(notices(page), '김해대청초등학교')).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/today-waiting-1366.png` });
 
   await chip.click();
-  const link = notices(page).getByRole('link', { name: '김해대청초등학교' });
+  const link = school(notices(page), '김해대청초등학교');
   await expect(link).toBeVisible();
   await expect(link).toBeFocused();
 });
@@ -254,15 +272,17 @@ test('자동 반영을 멈추면 새 줄을 끼우지 않고 기다리는 건수
     status = next;
   });
   await pollUntil(page, page.getByRole('button', { name: '새 공고 1건 · 맨 위로' }));
-  await expect(notices(page).getByText('김해대청초등학교', { exact: true })).toHaveCount(0);
+  await expect(school(notices(page), '김해대청초등학교')).toHaveCount(0);
 });
 
-test('`HH:MM에 받은 N건 · M건 더`를 누르면 그 회차의 나머지 줄을 받아 펼친다', async ({ page }) => {
+test('`HH:MM에 받은 N건 중 M건 더 보기`를 누르면 그 회차의 나머지 줄을 받아 펼친다', async ({ page }) => {
   await serveStatus(page, () => statusOf(FRESH));
   await openToday(page, 1366);
-  const more = notices(page).getByRole('button', { name: '07:02에 받은 17건 · 14건 더' });
+  const more = notices(page).getByRole('button', { name: '07:02에 받은 17건 중 14건 더 보기' });
   await more.click();
-  await expect(notices(page).getByText('경기 학교 14', { exact: true })).toBeAttached();
+  await expect(school(notices(page), '경기 학교 14')).toBeAttached();
+  // 누른 단추가 사라져도 초점은 새로 받은 첫 줄로 간다.
+  await expect(school(notices(page), '경기 학교 1')).toBeFocused();
   await expect(more).toHaveCount(0);
 });
 
@@ -272,14 +292,16 @@ test('시도를 누르면 두 칸이 그 시도로 걸러지고 다시 누르면
   const daejeon = page.getByRole('list', { name: '시도' }).getByRole('button', { name: /대전/ });
   await daejeon.click();
   await expect(daejeon).toHaveAttribute('aria-pressed', 'true');
-  await expect(notices(page).getByText('동천유치원', { exact: true })).toHaveCount(0);
+  await expect(school(notices(page), '동천유치원')).toHaveCount(0);
   await expect(
-    notices(page).getByText('대전신일여자고등학교', { exact: true }).first()
+    school(notices(page), '대전신일여자고등학교').first()
   ).toBeVisible();
   await expect(page.getByText('대전만 · 받은 시각 순 · 기초금액')).toBeVisible();
-  await expect(page.getByText('오늘 받은 개찰 결과가 아직 없어요')).toBeVisible();
+  // 거른 칸이 비면 "오늘 없음"이 아니라 조건에 없음이라 말하고 전국 보기를 둔다.
+  await expect(page.getByText('조건에 맞는 공고가 없어요')).toBeVisible();
+  await expect(page.getByRole('button', { name: '전국 보기' }).first()).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/today-sido-1366.png`, fullPage: true });
 
   await daejeon.click();
-  await expect(notices(page).getByText('동천유치원', { exact: true })).toBeVisible();
+  await expect(school(notices(page), '동천유치원')).toBeVisible();
 });

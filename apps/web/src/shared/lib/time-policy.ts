@@ -39,6 +39,14 @@ export const queryFreshness = Object.freeze({
 });
 
 /**
+ * 화면이 보지 않는 query를 cache에 남기는 시간. 오늘 수집 목록은 시도 거름을 바꿨다 돌아오면 남은 옛 쪽(그사이 들어온 줄이 빠진 쪽)이
+ * 다시 보이므로 남기지 않는다 — 돌아오면 그때 다시 읽는다(web redesign 05 §5.5).
+ */
+export const queryKeep = Object.freeze({
+  intakeTodayList: elapsedSeconds(0)
+});
+
+/**
  * 수집 관제가 원장을 다시 읽는 주기. 수집 중인 실행이 있으면 끝나는 순간을 바로 보이려 빠르게, 아니면 평가기 주기보다 짧게만 읽는다(#576).
  */
 export const collectionPoll = Object.freeze({
