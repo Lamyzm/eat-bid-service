@@ -124,8 +124,13 @@ export async function listValueCheckTargetsFromServer(): Promise<ValueCheckTarge
   return await listValueCheckTargetsWith(privateServerRequest);
 }
 
+/** 범위가 없으면 지난 1년이다(#1041). */
 export async function getValueCheckScoreFromServer(
-  valueCheckTargetId: string
+  valueCheckTargetId: string,
+  range?: { readonly from: string; readonly to: string }
 ): Promise<ValueCheckScoreV1Response> {
-  return await getValueCheckScoreWith(privateServerRequest, { valueCheckTargetId });
+  return await getValueCheckScoreWith(privateServerRequest, {
+    valueCheckTargetId,
+    ...(range === undefined ? {} : { range })
+  });
 }

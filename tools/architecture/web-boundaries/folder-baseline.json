@@ -11,9 +11,7 @@
   "feature-cycle": [],
   "frame-bypass": [
     "apps/web/src/app/(auth)/login/_ui/login-screen-skeleton.tsx",
-    "apps/web/src/app/(auth)/login/_ui/login-screen.tsx",
-    "apps/web/src/app/(auth)/setup/_ui/setup-screen-skeleton.tsx",
-    "apps/web/src/app/(auth)/setup/_ui/setup-screen.tsx"
+    "apps/web/src/app/(auth)/login/_ui/login-screen.tsx"
   ],
   "kind-folder": [
     "apps/web/src/app/(auth)/login/_model/dev-login.test.ts",
@@ -22,17 +20,6 @@
     "apps/web/src/app/(auth)/login/_ui/login-screen-skeleton.tsx",
     "apps/web/src/app/(auth)/login/_ui/login-screen.test.tsx",
     "apps/web/src/app/(auth)/login/_ui/login-screen.tsx",
-    "apps/web/src/app/(auth)/setup/_model/registered-business-view.test.ts",
-    "apps/web/src/app/(auth)/setup/_model/registered-business-view.ts",
-    "apps/web/src/app/(auth)/setup/_ui/account-initialization.tsx",
-    "apps/web/src/app/(auth)/setup/_ui/business-location-form.tsx",
-    "apps/web/src/app/(auth)/setup/_ui/business-register-form.tsx",
-    "apps/web/src/app/(auth)/setup/_ui/business-revoke-button.test.tsx",
-    "apps/web/src/app/(auth)/setup/_ui/business-revoke-button.tsx",
-    "apps/web/src/app/(auth)/setup/_ui/my-businesses-panel.tsx",
-    "apps/web/src/app/(auth)/setup/_ui/setup-screen-skeleton.tsx",
-    "apps/web/src/app/(auth)/setup/_ui/setup-screen.test.tsx",
-    "apps/web/src/app/(auth)/setup/_ui/setup-screen.tsx",
     "apps/web/src/app/(workspace)/_model/session-gate.test.ts",
     "apps/web/src/app/(workspace)/_model/session-gate.ts",
     "apps/web/src/app/internal/cache/revalidate/_dispatch.test.ts",

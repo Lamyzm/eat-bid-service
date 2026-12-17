@@ -1,6 +1,8 @@
 /** @module 책임: 등록 사업자 응답을 화면 문구로 옮기고 입력 사업자번호를 계약 command로 검증한다. */
-import { registerMyBusinessCommandSchema, type RegisteredBusiness } from '@eatbid/contracts/api/v1/me';
-import { customerStateCopy } from '@eatbid/state-words';
+import {
+  registerMyBusinessCommandSchema,
+  type RegisteredBusiness
+} from '@eatbid/contracts/api/v1/me';
 
 // 표기 규칙은 결정 화면의 내 투찰 선택도 같이 쓰므로 shared에 하나만 둔다. 이 route의 소비자는 그대로 둔다.
 import { businessNumberDisplay } from '@/shared/lib/business-number-display';
@@ -30,20 +32,24 @@ export function businessAccessibleName(business: RegisteredBusiness): string {
   return name === null ? `등록 사업자 ${number}` : `등록 사업자 ${name} ${number}`;
 }
 
-/**
- * 사장님이 읽는 말로 쓴다. `수집 원본`은 우리 내부 말이라 화면에 두지 않는다(apps/web AGENTS 화면 문구). 미관측 글은 다른 화면의
- * 같은 상태와 같은 말이 되도록 상태 사전 `firm.unobserved`에서 읽는다.
- */
-export function supplierStatusText(business: RegisteredBusiness): string {
+/** 사업장 표 `투찰 기록` 칸의 짧은 값이다. 칸 머리가 `투찰 기록`이라 주어를 빼고 상태만 쓴다. 뜻은 위 긴 글과 같다. */
+export function supplierStatusShort(business: RegisteredBusiness): string {
   switch (business.supplier.kind) {
     case 'linked':
-      return 'eaT 투찰 기록을 찾았어요';
+      return '찾았어요';
     case 'unobserved':
-      return customerStateCopy('firm.unobserved').title;
-    // 원본이 같은 번호를 서로 다른 두 업체로 관측한 상태다. 하나를 골라 연결했다고 말하지 않는다.
+      return '아직 못 찾았어요';
     case 'evidence-conflict':
-      return '같은 번호로 업체가 둘 나와서 담당자가 확인하고 있어요';
+      return '담당자가 확인하고 있어요';
   }
+}
+
+/**
+ * 표와 카드의 사업장 이름이다. eaT 명단의 상호가 없으면 등록 순서의 `N번 사업장`이다 — 넣을 공고·결과·성적이 같은 이름을 쓰므로 그 화면의
+ * `N번 사업장`이 어느 사업자번호인지 여기서 맞춘다(#1065 B12).
+ */
+export function businessListName(business: RegisteredBusiness, index: number): string {
+  return business.supplierLabel ?? `${index + 1}번 사업장`;
 }
 
 export type BusinessNumberCheck =

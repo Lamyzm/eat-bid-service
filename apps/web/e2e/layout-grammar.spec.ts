@@ -29,9 +29,9 @@ type Pending = {
 };
 const PENDING: Readonly<Record<string, Pending>> = {
   '/review': {
-    margins: PENDING_MARGINS_UNTIL,
+    margins: 4000,
     overflowBelow: 1024,
-    why: '사업장별 성적 표 하나뿐이다. 달 추이 줄기는 #976, 휴대폰 넘침은 #416이 갚는다'
+    why: '판 꼴로 옮겼다(#1073). 사업장별 요약 표 하나는 150rem에서 멈춰 4000 넘는 창의 여백은 달 추이 줄기(#976)가 갚고, 휴대폰 넘침은 #416이 갚는다'
   },
   '/admin': {
     margins: Number.NEGATIVE_INFINITY,

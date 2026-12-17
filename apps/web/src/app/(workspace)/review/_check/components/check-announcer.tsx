@@ -22,9 +22,11 @@ export function CheckAnnouncer({
   if (said.kind !== kind) setSaid({ kind, text: message });
   useEffect(() => {
     if (previous.current === kind) return;
+    const from = previous.current;
     previous.current = kind;
-    // 처음 열 때는 옮기지 않는다. 사용자가 누른 뒤 갈래가 바뀔 때만 옮긴다.
-    document.getElementById(headingId)?.focus();
+    // 처음 열 때는 옮기지 않는다. 누른 단추가 사라지는 전이(계산하기·다시 계산하기 → 계산 중, 새로고침 → 성적)에서만 옮긴다. 기간 단추로
+    // 성적 ↔ 아직 계산하지 않은 기간을 오가면 기간 단추가 그대로 남으므로 초점을 빼앗지 않는다(#1041).
+    if (kind === 'waiting' || from === 'waiting') document.getElementById(headingId)?.focus();
   }, [kind, headingId]);
   return (
     <p aria-live='polite' className='sr-only'>
