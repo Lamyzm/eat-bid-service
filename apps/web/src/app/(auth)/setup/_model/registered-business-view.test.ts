@@ -24,15 +24,15 @@ describe('등록 사업자 표시', () => {
     expect(businessNumberDisplay('1248100998')).toBe('124-81-00998');
   });
 
-  test('미관측을 미참여로 바꿔 말하지 않는다', () => {
+  test('미관측을 미참여로 바꿔 말하지 않고 내부 말(수집 원본)을 쓰지 않는다', () => {
     expect(supplierStatusText(business({ kind: 'evidence-conflict' }))).toBe(
-      '수집 원본에서 이 번호가 두 업체를 가리켜 연결을 확정하지 못했습니다'
+      '같은 번호로 업체가 둘 보여 담당자가 확인해요'
     );
     expect(supplierStatusText(business({ kind: 'unobserved' }))).toBe(
-      '수집 원본에 아직 이 번호가 없습니다'
+      '이 사업자번호의 투찰 기록을 아직 못 찾았어요'
     );
     expect(supplierStatusText(business({ kind: 'linked', supplierPartyId: '9' }))).toBe(
-      '수집 원본에서 이 번호를 확인했습니다'
+      'eaT 투찰 기록을 찾았어요'
     );
   });
 });
@@ -46,10 +46,18 @@ describe('등록 사업자 업체명', () => {
     expect(businessAccessibleName(named)).toBe('등록 사업자 (주)오뚜기축산 124-81-00998');
   });
 
-  test('이름이 관측되지 않았으면 미확인이라고 말하고, 옛 서버가 이름을 싣지 않았으면 아무것도 보이지 않는다', () => {
+  test('연결된 업체의 이름이 관측되지 않았으면 미확인이라고 말하고, 옛 서버가 이름을 싣지 않았으면 아무것도 보이지 않는다', () => {
     expect(businessNameText({ ...linked, supplierLabel: null })).toBe('업체 이름 없음');
     expect(businessNameText(linked)).toBeNull();
     expect(businessAccessibleName(linked)).toBe('등록 사업자 124-81-00998');
+  });
+});
+
+describe('아직 연결되지 않은 번호의 업체명', () => {
+  test('기록을 못 찾은 번호 앞에는 업체 이름 없음을 두지 않는다', () => {
+    const unobserved = { ...business({ kind: 'unobserved' }), supplierLabel: null };
+    expect(businessNameText(unobserved)).toBeNull();
+    expect(businessAccessibleName(unobserved)).toBe('등록 사업자 124-81-00998');
   });
 });
 

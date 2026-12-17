@@ -136,6 +136,14 @@ describe('설정 화면 상태', () => {
     expect(screen.container.textContent).toContain('220-81-62517');
   });
 
+  test('크롬 확장 줄은 등록 칸 바로 아래, 등록된 사업자 목록보다 위에 선다', () => {
+    const screen = show({ session: active, principalId: active.principalId });
+    const text = screen.container.textContent ?? '';
+
+    expect(text.indexOf('사업자등록번호를 넣어 주세요')).toBeLessThan(text.indexOf('크롬 확장'));
+    expect(text.indexOf('크롬 확장')).toBeLessThan(text.indexOf('등록된 사업자'));
+  });
+
   test('설정 화면과 등록 카드에 설명 글을 두지 않는다', () => {
     const screen = show({ session: active, principalId: active.principalId });
 
@@ -151,9 +159,9 @@ describe('설정 화면 상태', () => {
   test('미관측 등록을 참여 기록 없음으로 바꿔 말하지 않는다', () => {
     const screen = show({ session: active, principalId: active.principalId });
 
-    expect(screen.container.textContent).toContain('수집 원본에 아직 이 번호가 없습니다');
-    expect(screen.container.textContent).toContain('수집 원본에서 이 번호를 확인했습니다');
-    for (const banned of ['참여 기록 없음', '확인된 사업자', '미참여']) {
+    expect(screen.container.textContent).toContain('이 사업자번호의 투찰 기록을 아직 못 찾았어요');
+    expect(screen.container.textContent).toContain('eaT 투찰 기록을 찾았어요');
+    for (const banned of ['참여 기록 없음', '확인된 사업자', '미참여', '수집 원본']) {
       expect(screen.container.textContent).not.toContain(banned);
     }
   });
