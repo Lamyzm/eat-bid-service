@@ -8,6 +8,8 @@ import type { FirmRoute } from '@/routing/firm';
 import type { SchoolRoute } from '@/routing/school';
 import type { FactItem } from '@/shared/ui/fact-list';
 
+import type { FirmValuesView } from '@/app/(workspace)/firms/[supplierPartyId]/_values/utils/present-firm-values';
+
 export interface FirmHeadingView {
   readonly name: string;
   /** 이 업체가 이 계정의 사업장이면 그 사업장 이름이다. 다른 계정의 고객인지는 어디에도 없다. */
@@ -80,31 +82,6 @@ export interface WinnerLineView {
   readonly countText: string;
 }
 
-/** 넣은 값 그림의 점 하나다. `y`는 기초금액 대비 %의 근삿값(그림 좌표용)이고 글은 `rateText`다. */
-export interface ValuePointView {
-  readonly key: string;
-  readonly x: number;
-  readonly y: number;
-  readonly kind: 'awarded' | 'above' | 'below' | 'other';
-  readonly label: string;
-}
-
-export interface FirmValuesView {
-  readonly points: readonly ValuePointView[];
-  readonly xDomain: readonly [number, number];
-  readonly yDomain: readonly [number, number];
-  /** y 범위 밖이라 그리지 않은 점 수다. */
-  readonly outside: number;
-  /** 옆 분포 막대(0.1%p 칸)다. 아래 값부터다. */
-  readonly bins: readonly { readonly from: number; readonly count: number }[];
-  /** 고른 공고 하나(가장 최근 낙찰, 없으면 가장 최근)의 하한선 눈금이다. */
-  readonly floorMark: { readonly x: number; readonly y: number; readonly text: string } | null;
-  readonly summary: string;
-  /** 그림을 그리기에 공고가 모자라면(5건 미만) 그림을 빼고 표만 둔다. */
-  readonly tooFew: boolean;
-  readonly monthTicks: readonly { readonly x: number; readonly label: string }[];
-}
-
 export interface FirmBidRowView {
   readonly key: string;
   readonly dateText: string;
@@ -141,4 +118,6 @@ export type FirmBoard = {
   readonly schools: readonly SchoolLineView[];
   readonly winners: readonly WinnerLineView[];
   readonly sourceText: string;
+  /** 응답 시각의 KST 날짜(`2026-12-16`)다. 그림 판의 날짜 글이 기준으로 쓴다. */
+  readonly today: string;
 };

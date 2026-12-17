@@ -24,7 +24,7 @@ function Board({ board }: { readonly board: FirmBoard }) {
         <div className='firm-main'>
           <FirmSummaryPanel scope={board.scope} summary={board.summary} />
           <FirmMonthBars view={board.months} />
-          <FirmValuePlot view={board.values} />
+          <FirmValuePlot view={board.values} firmName={board.heading.name} today={board.today} />
           <FirmBidsTable view={board.bids} />
           <FirmItems view={board.items} />
           <p className='text-table text-ink-3'>{board.sourceText}</p>

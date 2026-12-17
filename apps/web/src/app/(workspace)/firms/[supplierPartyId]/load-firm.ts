@@ -12,6 +12,8 @@ import {
   type FirmProfileQuery
 } from '@eatbid/contracts/api/v1/firms';
 
+import { Temporal } from '@eatbid/domain';
+
 import type { MyBusinessesRead } from '@/api/account/server';
 import type { FirmBidsRead, FirmProfileRead } from '@/api/firms/server';
 
@@ -140,6 +142,10 @@ export async function loadFirm(dependencies: Dependencies): Promise<FirmView> {
     items: presentItems(ready),
     schools: presentSchools(ready),
     winners: presentWinners(ready, mine),
-    sourceText: '출처 eaT 개찰 결과'
+    sourceText: '출처 eaT 개찰 결과',
+    today: Temporal.Instant.from(ready.meta.asOf)
+      .toZonedDateTimeISO('Asia/Seoul')
+      .toPlainDate()
+      .toString()
   };
 }

@@ -124,29 +124,51 @@ describe('넣은 공고 표·넣은 값 그림(#1005)', () => {
     expect(view.truncatedNote).toBe('최근 1건만 보여요. 전체는 2,400건이에요.');
   });
 
-  test('넣은 공고가 5건 아래면 그림을 빼고, 5건부터 점과 가장 최근 낙찰의 하한선 눈금을 낸다', () => {
+  test('넣은 공고가 5건 아래면 그림을 빼고, 5건부터 하한선과의 차이(%p)로 점을 찍으며 하한선 0이 늘 범위 안이다', () => {
     expect(presentFirmValues([bid(1), bid(2)], profile.meta.asOf).tooFew).toBe(true);
     const rows = [
       bid(1, {
         result: 'awarded',
         openedAt: '2026-11-20T01:00:00Z',
-        dayFloorBidRate: rate('88.0020')
+        value: '88.0400',
+        dayFloorBidRate: rate('88.0000')
       }),
-      ...[2, 3, 4, 5, 6].map((id) => bid(id, { openedAt: `2026-10-0${id}T01:00:00Z` }))
+      bid(2, {
+        result: 'below-floor',
+        openedAt: '2026-10-02T01:00:00Z',
+        value: '87.9000',
+        dayFloorBidRate: rate('88.0000')
+      }),
+      ...[3, 4, 5, 6].map((id) =>
+        bid(id, {
+          openedAt: `2026-10-0${id}T01:00:00Z`,
+          value: '88.1000',
+          dayFloorBidRate: rate('88.0000')
+        })
+      )
     ];
     const view = presentFirmValues(rows, profile.meta.asOf);
     expect(view.tooFew).toBe(false);
     expect(view.points).toHaveLength(6);
-    expect(view.floorMark?.text).toBe('11-20 공고 하한선 88.002%');
+    expect(view.counts).toEqual({ awarded: 1, above: 4, below: 1, other: 0 });
+    expect(view.bottom).toBeLessThan(-0.1 + 1e-9);
+    expect(view.top).toBeGreaterThanOrEqual(0.1);
+    expect(view.points.find((point) => point.id === '2')?.tip.lines[1]).toBe(
+      '하한보다 0.100%p 아래'
+    );
     expect(view.bins.reduce((sum, bin) => sum + bin.count, 0)).toBe(6);
   });
 
   test('표본이 적으면 끝 점을 자르지 않아 멀리 떨어진 값도 그림 안에 든다', () => {
     const rows = ['88.0', '88.1', '88.2', '88.3', '89.5'].map((value, index) =>
-      bid(index + 1, { value, openedAt: `2026-10-0${index + 1}T01:00:00Z` })
+      bid(index + 1, {
+        value,
+        openedAt: `2026-10-0${index + 1}T01:00:00Z`,
+        dayFloorBidRate: rate('88.0000')
+      })
     );
     const view = presentFirmValues(rows, profile.meta.asOf);
     expect(view.outside).toBe(0);
-    expect(view.yDomain[1]).toBeGreaterThanOrEqual(89.5);
+    expect(view.top).toBeGreaterThanOrEqual(1.5);
   });
 });

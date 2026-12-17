@@ -3,6 +3,7 @@
  * 상세 조회를 Suspense 안에서 조립해 화면에 넘긴다. 없는 업체는 `notFound()`로 보낸다(#1005).
  */
 import { notFound } from 'next/navigation';
+import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { Suspense } from 'react';
 
 import { listMyBusinessesFromServer } from '@/api/account/server';
@@ -30,7 +31,12 @@ async function FirmLoader({ params, searchParams }: Props) {
     readBusinesses: listMyBusinessesFromServer
   });
   if (view.kind === 'not-found') notFound();
-  return <FirmScreen view={view} />;
+  // 넣은 값 그림의 크게 보기 판이 주소(`big`)로 열고 닫는다. canonical route는 이 경계 안에서 nuqs adapter를 새로 단다(apps/web AGENTS).
+  return (
+    <NuqsAdapter>
+      <FirmScreen view={view} />
+    </NuqsAdapter>
+  );
 }
 
 // params를 page 최상위에서 await하면 static shell이 사라진다(ADR 0028). Suspense 안 loader에서만 읽는다.

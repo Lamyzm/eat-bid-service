@@ -1,33 +1,90 @@
 /**
- * @module 책임: 업체가 넣은 공고 줄을 넣은 값 점 그림(개찰일 × 기초금액 대비 %, 결과마다 점 꼴)과 옆 분포 막대(0.1%p 칸)·하한선 눈금·그림 밖 셈
- * 표시 모델로 바꾼다(#1005). 화면 좌표는 컴포넌트가 정하고 여기서는 값 범위만 정한다.
+ * @module 책임: 업체가 넣은 공고 줄을 넣은 값 점 그림의 표시 모델 — 개찰일 × 그 공고 하한선과의 차이(%p), 결과마다 점 꼴, 옆 분포 막대(0.05%p 칸),
+ * 세로 범위와 그림 밖 셈, 짚은 점의 팁 글 — 로 바꾼다(#1005). 세로축을 하한선 기준 차이로 두어 학교 상세 지난 공고 그림과 같은 문법(하한선 0,
+ * 아래 하한미달 빨강 띠)으로 읽힌다. 화면 좌표와 확대는 컴포넌트가 정한다.
  */
 import type { FirmBidRowWire } from '@eatbid/contracts/api/v1/firms';
 import { Temporal } from '@eatbid/domain';
 import { dayText } from '@eatbid/state-words';
 
-import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
+import {
+  formatCount,
+  formatPercentPointDelta,
+  formatValuePercent
+} from '@/shared/lib/number-format';
 
-import { rateNumber } from '@/app/(workspace)/firms/[supplierPartyId]/_utils/rate-math';
-import type {
-  FirmValuesView,
-  ValuePointView
-} from '@/app/(workspace)/firms/[supplierPartyId]/_utils/firm-view';
+import {
+  rateDifference,
+  rateNumber
+} from '@/app/(workspace)/firms/[supplierPartyId]/_utils/rate-math';
 
 const KST = 'Asia/Seoul';
 /** 그림을 그리는 공고 수 하한이다(06 §6.3 "5건 미만이면 그림 빼고 표만"). */
 export const VALUE_PLOT_MIN = 5;
-/** 옆 분포 막대 한 칸의 폭(%p)이다. */
-const BIN = 0.1;
-
+/** 옆 분포 막대 한 칸의 폭(%p)이다. 하한선 가까이 몰린 값을 가를 만큼 잘게 둔다. */
+export const VALUE_BIN_PP = 0.05;
 /** 양끝을 자르기 시작하는 표본 수다. 이보다 적으면 2%가 한 점도 안 돼 자르면 멀쩡한 끝 점이 그림 밖으로 간다. */
 const TRIM_FROM = 50;
 
-/**
- * 값 범위다. 표본이 많으면 위아래 2%씩(보간한 백분위) 잘라 멀리 떨어진 점 몇 개가 그림을 납작하게 만들지 않게 하고, 자른 점은 `그림 밖 N건`으로
- * 센다. 표본이 적으면 자르지 않는다.
- */
-function yDomain(values: readonly number[]): readonly [number, number] {
+export type ValueKind = 'awarded' | 'above' | 'below' | 'other';
+
+export interface ValuePoint {
+  readonly id: string;
+  /** 개찰일(1970-01-01부터 날 수)이다. 확대 범위와 같은 단위다. */
+  readonly at: number;
+  /** 그 공고 하한선과의 차이(%p) 근삿값이다. 그림 좌표에만 쓰고 글은 `tip`이 갖는다. */
+  readonly gap: number;
+  readonly kind: ValueKind;
+  readonly tip: { readonly title: string; readonly lines: readonly string[] };
+}
+
+export interface FirmValuesView {
+  readonly points: readonly ValuePoint[];
+  /** 개찰일 범위(날 수)다. 확대의 전체 범위다. */
+  readonly from: number;
+  readonly to: number;
+  /** 세로 범위(%p)다. 늘 하한선 0을 담는다. */
+  readonly bottom: number;
+  readonly top: number;
+  /** 세로 범위 밖이라 그리지 않은 점 수다. */
+  readonly outside: number;
+  /** 옆 분포 막대(아래 칸부터)다. */
+  readonly bins: readonly { readonly from: number; readonly count: number }[];
+  readonly monthTicks: readonly { readonly at: number; readonly label: string }[];
+  readonly counts: Readonly<Record<ValueKind, number>>;
+  /** 그림 요약 한 문장이다(그림 이름·아래 글). */
+  readonly summary: string;
+  /** 그림을 그리기에 공고가 모자라면(5건 미만) 그림을 빼고 표만 둔다. */
+  readonly tooFew: boolean;
+}
+
+const KIND: Record<FirmBidRowWire['result'], ValueKind> = {
+  awarded: 'awarded',
+  'above-floor': 'above',
+  'below-floor': 'below',
+  'not-awarded': 'other',
+  unknown: 'other'
+};
+
+const KIND_TEXT: Record<ValueKind, string> = {
+  awarded: '낙찰',
+  above: '하한 위',
+  below: '하한미달',
+  other: '유찰·모름'
+};
+
+const EPOCH = Temporal.PlainDate.from('1970-01-01');
+
+function dayOf(at: string): Temporal.PlainDate {
+  return Temporal.Instant.from(at).toZonedDateTimeISO(KST).toPlainDate();
+}
+
+function dayNumber(day: Temporal.PlainDate): number {
+  return day.since(EPOCH, { largestUnit: 'days' }).days;
+}
+
+/** 보간한 백분위다. 표본이 적으면 자르지 않는다. */
+function span(values: readonly number[]): readonly [number, number] {
   const sorted = values.toSorted((left, right) => left - right);
   const at = (share: number) => {
     const position = share * (sorted.length - 1);
@@ -36,121 +93,109 @@ function yDomain(values: readonly number[]): readonly [number, number] {
     return below + (above - below) * (position - Math.floor(position));
   };
   const trim = sorted.length >= TRIM_FROM;
-  const low = trim ? at(0.02) : (sorted[0] ?? 0);
-  const high = trim ? at(0.98) : (sorted.at(-1) ?? 0);
-  const pad = Math.max(0.05, (high - low) * 0.08);
-  return [Math.floor((low - pad) * 10) / 10, Math.ceil((high + pad) * 10) / 10];
+  return [trim ? at(0.02) : (sorted[0] ?? 0), trim ? at(0.98) : (sorted.at(-1) ?? 0)];
 }
 
-const KIND: Record<FirmBidRowWire['result'], ValuePointView['kind']> = {
-  awarded: 'awarded',
-  'above-floor': 'above',
-  'below-floor': 'below',
-  'not-awarded': 'other',
-  unknown: 'other'
+type Placed = FirmBidRowWire & {
+  readonly bidRate: NonNullable<FirmBidRowWire['bidRate']>;
+  readonly dayFloorBidRate: NonNullable<FirmBidRowWire['dayFloorBidRate']>;
 };
 
-const KIND_TEXT: Record<ValuePointView['kind'], string> = {
-  awarded: '낙찰',
-  above: '하한 위',
-  below: '하한미달',
-  other: '유찰·모름'
-};
-
-function dayOf(at: string): Temporal.PlainDate {
-  return Temporal.Instant.from(at).toZonedDateTimeISO(KST).toPlainDate();
-}
-
-function epochDay(at: string): number {
-  return dayOf(at).since(Temporal.PlainDate.from('1970-01-01'), { largestUnit: 'days' }).days;
+function tipOf(row: Placed, kind: ValueKind, today: Temporal.PlainDate) {
+  const gap = rateDifference(row.bidRate.value, row.dayFloorBidRate.value);
+  const gapText = formatPercentPointDelta(gap);
+  return {
+    title: `${dayText(dayOf(row.openedAt), today)} ${row.organization.name ?? ''}`.trim(),
+    lines: [
+      `넣은 값 ${formatValuePercent(row.bidRate.value)}`,
+      kind === 'below' ? `하한보다 ${gapText.replace(/^−/u, '')} 아래` : `하한선보다 ${gapText}`,
+      KIND_TEXT[kind]
+    ]
+  };
 }
 
 export function presentFirmValues(rows: readonly FirmBidRowWire[], asOf: string): FirmValuesView {
   const today = dayOf(asOf);
-  const valued = rows.filter(
-    (row): row is FirmBidRowWire & { bidRate: NonNullable<FirmBidRowWire['bidRate']> } =>
-      row.bidRate !== null
+  // 하한선을 모르는 공고는 세로 자리가 없어 그리지 않는다 — 표에는 남는다.
+  const placed = rows.filter(
+    (row): row is Placed => row.bidRate !== null && row.dayFloorBidRate !== null
   );
-  const counts = { awarded: 0, above: 0, below: 0, other: 0 };
-  for (const row of valued) counts[KIND[row.result]] += 1;
-  const summary = `이 업체가 넣은 공고는 ${formatCount(valued.length)}이고, 낙찰 ${formatCount(counts.awarded)}, 하한 위 ${formatCount(counts.above)}, 하한미달 ${formatCount(counts.below)}이에요`;
-  const empty: FirmValuesView = {
-    points: [],
-    xDomain: [0, 1],
-    yDomain: [0, 1],
-    outside: 0,
-    bins: [],
-    floorMark: null,
-    summary,
-    tooFew: true,
-    monthTicks: []
-  };
-  if (valued.length < VALUE_PLOT_MIN) return empty;
-  const numbers = valued.map((row) => rateNumber(row.bidRate.value));
-  const domain = yDomain(numbers);
-  const days = valued.map((row) => epochDay(row.openedAt));
-  const xDomain: readonly [number, number] = [Math.min(...days) - 3, Math.max(...days) + 3];
-  const points: ValuePointView[] = [];
+  const counts: Record<ValueKind, number> = { awarded: 0, above: 0, below: 0, other: 0 };
+  for (const row of placed) counts[KIND[row.result]] += 1;
+  const summary = `이 업체가 넣은 공고는 ${formatCount(placed.length)}이고, 낙찰 ${formatCount(counts.awarded)}, 하한 위 ${formatCount(counts.above)}, 하한미달 ${formatCount(counts.below)}이에요`;
+  if (placed.length < VALUE_PLOT_MIN)
+    return {
+      points: [],
+      from: 0,
+      to: 1,
+      bottom: -0.1,
+      top: 0.1,
+      outside: 0,
+      bins: [],
+      monthTicks: [],
+      counts,
+      summary,
+      tooFew: true
+    };
+  const gaps = placed.map((row) =>
+    rateNumber(rateDifference(row.bidRate.value, row.dayFloorBidRate.value))
+  );
+  const [low, high] = span(gaps);
+  const pad = Math.max(0.02, (high - low) * 0.06);
+  // 하한선 0과 그 아래 하한미달 띠가 늘 보이도록 아래 끝은 0보다 낮게 둔다.
+  const bottom = Math.floor(Math.min(low - pad, -0.1) * 20) / 20;
+  const top = Math.ceil(Math.max(high + pad, 0.1) * 20) / 20;
+  const days = placed.map((row) => dayNumber(dayOf(row.openedAt)));
+  const from = Math.min(...days) - 3;
+  const to = Math.max(...days) + 3;
+  const points: ValuePoint[] = [];
   let outside = 0;
-  valued.forEach((row, index) => {
-    const y = numbers[index] ?? 0;
-    if (y < domain[0] || y > domain[1]) {
+  placed.forEach((row, index) => {
+    const gap = gaps[index] ?? 0;
+    if (gap < bottom || gap > top) {
       outside += 1;
       return;
     }
     const kind = KIND[row.result];
     points.push({
-      key: row.auctionId,
-      x: days[index] ?? 0,
-      y,
+      id: row.auctionId,
+      at: days[index] ?? 0,
+      gap,
       kind,
-      label: `${dayText(dayOf(row.openedAt), today)} ${row.organization.name ?? ''} ${formatValuePercent(row.bidRate.value)} ${KIND_TEXT[kind]}`
+      tip: tipOf(row, kind, today)
     });
   });
-  const binCount = Math.max(1, Math.round((domain[1] - domain[0]) / BIN));
+  const binCount = Math.max(1, Math.round((top - bottom) / VALUE_BIN_PP));
   const bins = Array.from({ length: binCount }, (_, index) => ({
-    from: domain[0] + index * BIN,
+    from: bottom + index * VALUE_BIN_PP,
     count: 0
   }));
   for (const point of points) {
-    const index = Math.min(binCount - 1, Math.floor((point.y - domain[0]) / BIN + 1e-9));
+    const index = Math.min(binCount - 1, Math.floor((point.gap - bottom) / VALUE_BIN_PP + 1e-9));
     const bin = bins[index];
     if (bin !== undefined) bins[index] = { ...bin, count: bin.count + 1 };
   }
-  // 하한선은 공고마다 달라 점마다 그리면 그림이 선으로 덮인다. 가장 최근 낙찰(없으면 가장 최근 공고) 하나에만 눈금을 둔다(05-fixes).
-  const marked =
-    valued.find((row) => row.result === 'awarded' && row.dayFloorBidRate !== null) ??
-    valued.find((row) => row.dayFloorBidRate !== null);
-  const floorMark =
-    marked === undefined || marked.dayFloorBidRate === null
-      ? null
-      : {
-          x: epochDay(marked.openedAt),
-          y: rateNumber(marked.dayFloorBidRate.value),
-          text: `${dayText(dayOf(marked.openedAt), today)} 공고 하한선 ${formatValuePercent(marked.dayFloorBidRate.value)}`
-        };
-  const monthTicks: { x: number; label: string }[] = [];
-  let cursor = Temporal.PlainDate.from('1970-01-01')
-    .add({ days: xDomain[0] })
-    .with({ day: 1 })
-    .add({ months: 1 });
-  const end = Temporal.PlainDate.from('1970-01-01').add({ days: xDomain[1] });
+  const monthTicks: { at: number; label: string }[] = [];
+  let cursor = EPOCH.add({ days: from }).with({ day: 1 }).add({ months: 1 });
+  const end = EPOCH.add({ days: to });
   while (Temporal.PlainDate.compare(cursor, end) <= 0) {
     monthTicks.push({
-      x: cursor.since(Temporal.PlainDate.from('1970-01-01'), { largestUnit: 'days' }).days,
+      at: dayNumber(cursor),
       label: cursor.month === 1 ? `${String(cursor.year).slice(2)}년 1월` : `${cursor.month}월`
     });
     cursor = cursor.add({ months: 1 });
   }
   return {
     points,
-    xDomain,
-    yDomain: domain,
+    from,
+    to,
+    bottom,
+    top,
     outside,
     bins,
-    floorMark,
+    monthTicks,
+    counts,
     summary,
-    tooFew: false,
-    monthTicks
+    tooFew: false
   };
 }
