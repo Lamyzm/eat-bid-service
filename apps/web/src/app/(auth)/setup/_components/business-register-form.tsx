@@ -30,38 +30,47 @@ export function BusinessRegisterForm({ scope, canWrite, primary }: BusinessRegis
         <p className='text-label text-ink-3'>사업장 추가는 관리자만 할 수 있어요.</p>
       )}
       <form.AppForm>
-        <form.FormFrame blocked={register.isPending} className='grid max-w-md gap-3'>
-          <form.AppField
-            name='businessNumber'
-            validators={{ onSubmit: ({ value }) => businessNumberError(value) }}
+        <form.FormFrame blocked={register.isPending} className='grid gap-3'>
+          {/* 사업장 자리에 설 때(사업장 0곳)는 판이 넓어 칸과 단추를 한 줄에 둔다 — 세로로 쌓으면 판 오른쪽 절반이 빈다. 곁 열에서는 쌓는다. */}
+          <div
+            className={
+              primary
+                ? 'flex flex-wrap items-end gap-3 *:first:min-w-64 *:first:flex-1'
+                : 'grid gap-3'
+            }
           >
-            {(field) => (
-              <field.TextField
-                label='사업자등록번호'
-                inputMode='numeric'
-                autoComplete='off'
-                placeholder='123-45-67890'
-                className='font-mono'
-                disabled={!canWrite}
-              />
-            )}
-          </form.AppField>
+            <form.AppField
+              name='businessNumber'
+              validators={{ onSubmit: ({ value }) => businessNumberError(value) }}
+            >
+              {(field) => (
+                <field.TextField
+                  label='사업자등록번호'
+                  inputMode='numeric'
+                  autoComplete='off'
+                  placeholder='123-45-67890'
+                  className='font-mono'
+                  disabled={!canWrite}
+                />
+              )}
+            </form.AppField>
+            <form.Subscribe selector={(state) => state.values.businessNumber.trim() !== ''}>
+              {(filled) => (
+                <form.SubmitButton
+                  variant={primary ? 'default' : 'neutral'}
+                  className={primary ? undefined : 'w-full'}
+                  loading={register.isPending}
+                  loadingLabel='추가하는 중…'
+                  disabled={!canWrite || !filled}
+                >
+                  사업장 추가
+                </form.SubmitButton>
+              )}
+            </form.Subscribe>
+          </div>
           <p role='alert' className='text-label text-destructive empty:hidden'>
             {register.isError ? registerFailureText(register.error) : null}
           </p>
-          <form.Subscribe selector={(state) => state.values.businessNumber.trim() !== ''}>
-            {(filled) => (
-              <form.SubmitButton
-                variant={primary ? 'default' : 'neutral'}
-                className='w-full'
-                loading={register.isPending}
-                loadingLabel='추가하는 중…'
-                disabled={!canWrite || !filled}
-              >
-                사업장 추가
-              </form.SubmitButton>
-            )}
-          </form.Subscribe>
           {/* 알림 줄의 높이는 늘 잡아 둔다. 등록 뒤에 줄이 새로 생기면 아래 판이 밀린다(CLS 0). */}
           <p
             data-slot='register-notice'

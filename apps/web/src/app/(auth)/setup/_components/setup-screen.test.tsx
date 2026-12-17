@@ -102,7 +102,7 @@ describe('설정 화면 상태', () => {
   test('미로그인이면 등록 화면 대신 로그인 안내와 복귀 경로를 담은 링크를 보여 준다', () => {
     const screen = show({ session: { state: 'unauthenticated' } });
 
-    expect(screen.container.textContent).toContain('로그인이 필요합니다');
+    expect(screen.container.textContent).toContain('로그인이 필요해요');
     expect(
       screen.container.querySelector('a:not([data-slot="account-tab"])')?.getAttribute('href')
     ).toBe('/login?next=%2Fsetup');
@@ -112,7 +112,7 @@ describe('설정 화면 상태', () => {
     const screen = show({ session: { state: 'uninitialized', account } });
 
     expect(screen.container.textContent).toContain('시작하기');
-    expect(screen.container.textContent).not.toContain('로그인이 필요합니다');
+    expect(screen.container.textContent).not.toContain('로그인이 필요해요');
     // 내부 사정을 화면에 설명하지 않는다.
     for (const banned of ['초기화', '워크스페이스가 만들어집니다', '의존성']) {
       expect(screen.container.textContent).not.toContain(banned);

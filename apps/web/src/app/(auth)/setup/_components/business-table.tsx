@@ -47,7 +47,8 @@ export function BusinessTable({
 
   return (
     <Table density='kit' aria-label='등록한 사업장'>
-      <TableHeader>
+      {/* 좁은 표는 이름 칸 하나만 남아 머리 줄이 `이름` 하나로 홀로 선다. 보이지 않게 두고 읽기 도구에는 남긴다. */}
+      <TableHeader className='@max-[44rem]/table:sr-only'>
         <TableRow>
           <TableHead scope='col'>이름</TableHead>
           <TableHead scope='col' className={WIDE_ONLY}>
@@ -89,7 +90,11 @@ export function BusinessTable({
                 >
                   {name}
                   <TableCellSub className='@[44rem]/table:hidden'>
-                    {number} · 투찰 기록 {record} · {extension}
+                    <span className='whitespace-nowrap'>{number}</span>
+                    {' · '}
+                    <span className='whitespace-nowrap'>기록 {record}</span>
+                    {' · '}
+                    <span className='whitespace-nowrap'>확장 {extension}</span>
                   </TableCellSub>
                 </TableHead>
                 <TableCell className={WIDE_ONLY}>{number}</TableCell>

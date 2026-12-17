@@ -126,7 +126,7 @@ export function SetupScreen({ returnPath, initialSession }: SetupScreenProps) {
     return (
       <SetupFrame>
         <Alert className='setup-start'>
-          <AlertTitle>로그인이 필요합니다</AlertTitle>
+          <AlertTitle>로그인이 필요해요</AlertTitle>
           <AlertDescription>다시 로그인해 주세요.</AlertDescription>
         </Alert>
         <div>

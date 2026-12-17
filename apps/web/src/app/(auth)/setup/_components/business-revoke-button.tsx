@@ -43,9 +43,10 @@ export function BusinessRevokeButton({ business, scope, canWrite }: BusinessRevo
     return (
       <Button
         type='button'
-        variant='outline'
+        variant='ghost'
         size='sm'
-        className='shrink-0'
+        // 펼친 줄의 저장·고치기와 같은 무게면 실수로 누르기 쉽다. 낮은 강조 글로 둔다(#1065 design-judge).
+        className='shrink-0 text-ink-3 underline underline-offset-4'
         onClick={() => setConfirming(true)}
       >
         목록에서 빼기
