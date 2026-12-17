@@ -34,7 +34,7 @@ export function AreaWinnersTable({
         <p className='px-3 py-2 text-table text-ink-3'>조건에 맞는 낙찰 업체가 없어요</p>
       ) : (
         <MoreRows rest={Math.max(0, winners.rows.length - FIRST_ROWS)} unit='곳' noun='업체'>
-          <Table density='kit' className='w-auto min-w-1/2'>
+          <Table density='kit' className='w-auto'>
             <caption className='sr-only'>이 지역 낙찰 업체별 낙찰 수. 낙찰 많은 순이에요.</caption>
             <TableHeader>
               <TableRow>
@@ -55,7 +55,9 @@ export function AreaWinnersTable({
                 >
                   <TableHead scope='row' className='font-semibold'>
                     <span className='flex min-w-0 items-center gap-1.5'>
-                      <span className='truncate text-ink-1'>{row.name}</span>
+                      <span title={row.name} className='max-w-40 truncate text-ink-1'>
+                        {row.name}
+                      </span>
                       {row.mine ? <Badge variant='kit'>내 사업장</Badge> : null}
                     </span>
                   </TableHead>
