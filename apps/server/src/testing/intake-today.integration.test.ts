@@ -111,10 +111,11 @@ async function seedMarts(owner: TestSql): Promise<{ noticeBuild: string; resultB
     overriding system value values ${attempts.map((id) => `(${id + 9000}, 9303, 'auction.v1', 'external-${id}', '{}', 'eat-v1', '2026-12-13T10:50:40Z')`).join(", ")};
     insert into core.auction_revision
       (auction_revision_id, auction_attempt_id, normalized_record_id, observation_id, content_sha256, display_bid_no, source_status, title,
-       announced_at, deadline_at, opened_at, base_amount, planned_amount, currency, roster_submission_count, source_roster_size, lineage_observed)
+       announced_at, deadline_at, opened_at, base_amount, planned_amount, currency, roster_submission_count, source_roster_size, lineage_observed,
+       source_category_label)
     overriding system value values
     ${attempts.map((id) => `(${id + 9100}, ${id}, ${id + 9000}, 9303, '${id.toString(16).padStart(64, "0")}', 'E261210-${id}-0', 'OPEN',
-      '급식 식재료 구매 ${id}', '2026-12-10T00:00:00Z', null, '2026-12-14T01:00:00Z', 6924920.00, null, 'KRW', null, null, false)`).join(", ")};
+      '급식 식재료 구매 ${id}', '2026-12-10T00:00:00Z', null, '2026-12-14T01:00:00Z', 6924920.00, null, 'KRW', null, null, false, '가금류')`).join(", ")};
     insert into core.supplier_party (supplier_party_id, type, canonical_name) overriding system value values (77, 'company', null);
     insert into ingest.source_release (source_release_id, source, release_name, status, as_of)
     values ('00000000-0000-4000-9000-000000000001', 'eat', 'eat-today', 'planned', '2026-12-14T00:00:00Z');
@@ -137,10 +138,10 @@ async function seedMarts(owner: TestSql): Promise<{ noticeBuild: string; resultB
       await owner`
         insert into mart.open_auction_snapshot
           (build_id, auction_attempt_id, observed_at, observation_id, organization_id, organization_label, closes_at, terms_revision_id, title,
-           base_amount, currency, region_sido_code_value_id, first_visible_at)
+           base_amount, currency, region_sido_code_value_id, first_visible_at, item_label)
         values (${notice}::bigint, ${row.id}, ${Temporal.Instant.from(row.visible).add({ seconds: observation }).toString()}::timestamptz, 9303,
           41, '김해대곡초등학교', '2026-12-16T01:00:00Z', ${row.id + 9100}, ${`새 공고 ${row.id}`}, ${observation === 0 ? "1000000.00" : "2000000.00"}, 'KRW',
-          ${row.sido}, ${row.visible}::timestamptz)`;
+          ${row.sido}, ${row.visible}::timestamptz, '축산물')`;
     }
   }
   await owner`
@@ -222,6 +223,7 @@ describe("오늘 수집 reader·use case(PostgreSQL)", () => {
       const latest = after.rows[0];
       expect(String(latest?.baseAmount?.amount)).toBe("2000000.00");
       expect(latest?.title).toBe("새 공고 712");
+      expect(latest?.itemLabel).toBe("축산물");
       expect(latest?.organization).toEqual({ organizationId: 41n, label: "김해대곡초등학교" });
       expect(latest?.sido).toMatchObject({ codeValueId: BigInt(SIDO.gyeongnam), code: "48", scheme: "eat:auction-location-sido", label: "경남" });
 
@@ -279,8 +281,13 @@ describe("오늘 수집 reader·use case(PostgreSQL)", () => {
       const unawarded = results.rows.find((row) => row.auctionAttemptId === 722n);
       if (unawarded?.kind !== "results") throw new Error("결과 줄이어야 한다");
       expect(unawarded.winner).toBeNull();
+      expect(awarded.itemLabel).toBe("가금류");
       const wire = intakeTodayV1ResponseSchema.parse(toIntakeTodayResponse(results));
       expect(wire.kind).toBe("results");
+      // 품목은 요청한 쪽에만 싣는다 — 옛 web이 모르는 key를 받지 않는다.
+      expect(wire.rows.every((row) => !("itemLabel" in row))).toBe(true);
+      const withItem = intakeTodayV1ResponseSchema.parse(toIntakeTodayResponse(results, true));
+      expect(withItem.rows.find((row) => row.auctionAttemptId === "721")?.itemLabel).toBe("가금류");
     });
   });
 

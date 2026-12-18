@@ -54,6 +54,8 @@ interface IntakeTodayRowBase {
   readonly sigungu: IntakeTodayCodeRecord | null;
   readonly baseAmount: Money | null;
   readonly floorRate: BidRate | null;
+  /** eaT 품목 분류 라벨(관측 문자열)이다. 응답에는 요청이 `include=item`일 때만 싣는다. */
+  readonly itemLabel: string | null;
 }
 
 export interface IntakeTodayNoticeRecord extends IntakeTodayRowBase {

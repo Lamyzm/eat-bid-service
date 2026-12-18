@@ -9756,6 +9756,12 @@
             ],
             "nullable": true
           },
+          "itemLabel": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
           "opensAt": {
             "allOf": [
               {
@@ -9892,6 +9898,12 @@
               }
             ],
             "nullable": true
+          },
+          "itemLabel": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
           },
           "listCount": {
             "allOf": [
@@ -23033,6 +23045,16 @@
                   "$ref": "#/components/schemas/PositiveBigintText"
                 }
               ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "item"
+              ],
+              "type": "string"
             }
           }
         ],

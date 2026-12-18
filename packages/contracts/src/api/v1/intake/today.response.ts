@@ -92,6 +92,8 @@ const intakeTodayRowBaseSchema = z.strictObject({
   region: intakeTodayRegionSchema,
   baseAmount: moneyWireSchema.nullable(),
   floorRate: bidRateWireSchema.nullable(),
+  // eaT가 공고에 붙인 품목 분류 라벨(관측 문자열, 화면 `학교 · 품목`)이다. `include=item`을 보낸 요청에만 싣고, 관측이 없으면 null이다.
+  itemLabel: z.string().min(1).max(512).nullable().optional(),
 });
 
 /** 새 공고 줄이다. 활성 열린 공고 snapshot에서 오늘 처음 보인 공고다. */
