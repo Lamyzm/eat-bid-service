@@ -10,7 +10,7 @@ export const OLD_BROWSER_COPY = {
   title: '이 브라우저로는 eatbid를 쓸 수 없어요',
   /** `{browser}` 자리에 `크롬 96`처럼 이름과 판이 들어간다. 조사가 판 번호에 매이지 않게 `버전은`으로 받는다. */
   knownBrowser: '{browser} 버전은 더 이상 지원하지 않아요.',
-  unknownBrowser: '쓰고 계신 브라우저 버전은 더 이상 지원하지 않아요.',
+  unknownBrowser: '쓰고 계신 브라우저는 더 이상 지원하지 않아요.',
   update: '크롬을 최신 버전으로 업데이트해 주세요.',
   windows: '업데이트가 안 되면 Windows 10 이상 컴퓨터에서 열어 주세요.',
   action: '크롬 받기'

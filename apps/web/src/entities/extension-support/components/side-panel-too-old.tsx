@@ -11,7 +11,7 @@ import { buttonVariants } from '@/shared/ui/button';
 import { useSidePanelSupport } from '../hooks/use-side-panel-support';
 
 export const SIDE_PANEL_TOO_OLD_COPY = {
-  title: '이 크롬에서는 eatbid 확장을 쓸 수 없어요',
+  title: '지금 쓰시는 크롬에서는 eatbid 확장을 쓸 수 없어요',
   update: '크롬을 최신 버전으로 업데이트해 주세요.',
   windows: '업데이트가 안 되면 Windows 10 이상 컴퓨터에서 확장을 추가해 주세요.',
   action: '크롬 받기'

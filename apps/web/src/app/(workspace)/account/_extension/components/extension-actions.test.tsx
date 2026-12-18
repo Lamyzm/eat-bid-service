@@ -77,7 +77,7 @@ describe('준비 순서 크롬 확장 줄의 행동', () => {
     asBrowser(WINDOWS8_CHROME_109);
     const screen = render(<ExtensionActions storeUrl={STORE} primary={false} />);
     expect(screen.queryByRole('link', { name: /크롬에 추가/ })).toBeNull();
-    expect(screen.getByText('이 크롬에서는 eatbid 확장을 쓸 수 없어요')).toBeTruthy();
+    expect(screen.getByText('지금 쓰시는 크롬에서는 eatbid 확장을 쓸 수 없어요')).toBeTruthy();
     expect(screen.getByRole('link', { name: '크롬 받기 (새 탭)' })).toBeTruthy();
   });
 
@@ -85,7 +85,7 @@ describe('준비 순서 크롬 확장 줄의 행동', () => {
     asBrowser(WINDOWS_CHROME, { withoutHints: true });
     const screen = render(<ExtensionActions storeUrl={STORE} primary={false} />);
     expect(screen.queryByRole('link', { name: /크롬에 추가/ })).toBeNull();
-    expect(screen.getByText('이 크롬에서는 eatbid 확장을 쓸 수 없어요')).toBeTruthy();
+    expect(screen.getByText('지금 쓰시는 크롬에서는 eatbid 확장을 쓸 수 없어요')).toBeTruthy();
   });
 
   test('스토어 주소가 비면 줄을 그리지 않는다', () => {
