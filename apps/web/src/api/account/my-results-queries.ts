@@ -18,8 +18,7 @@ function conditionKey(conditions: MyLedgerConditions) {
   return {
     month: conditions.month,
     businessIds: [...conditions.businessIds].toSorted(),
-    result: conditions.result,
-    q: conditions.q
+    result: conditions.result
   };
 }
 
@@ -33,8 +32,8 @@ export const myResultsQueryKeys = {
     [...myResultsQueryKeys.root(scope), 'arrivals', conditionKey(conditions), since] as const,
   reread: (scope: PrivateWorkspaceScope, conditions: MyLedgerConditions, ids: readonly string[]) =>
     [...myResultsQueryKeys.root(scope), 'reread', conditionKey(conditions), [...ids]] as const,
-  awards: (scope: PrivateWorkspaceScope, businessIds: readonly string[], q: string | null) =>
-    [...myResultsQueryKeys.root(scope), 'awards', [...businessIds].toSorted(), q] as const
+  awards: (scope: PrivateWorkspaceScope, businessIds: readonly string[]) =>
+    [...myResultsQueryKeys.root(scope), 'awards', [...businessIds].toSorted()] as const
 };
 
 export function createMyResultsQueries(request: ContractRequest) {
@@ -68,13 +67,12 @@ export function createMyResultsQueries(request: ContractRequest) {
         queryFn: ({ signal }) => getMyLedgerWith(request, { conditions, ids, signal })
       });
     },
-    awards(scope: PrivateWorkspaceScope, businessIds: readonly string[], q: string | null) {
+    awards(scope: PrivateWorkspaceScope, businessIds: readonly string[]) {
       return infiniteQueryOptions({
-        queryKey: myResultsQueryKeys.awards(scope, businessIds, q),
+        queryKey: myResultsQueryKeys.awards(scope, businessIds),
         queryFn: ({ pageParam, signal }) =>
           listMyAreaAwardsWith(request, {
             businessIds,
-            q,
             ...(pageParam === null ? {} : { cursor: pageParam }),
             signal
           }),

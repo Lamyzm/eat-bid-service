@@ -11,11 +11,7 @@ import type { MyAuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 import { queryOptions, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef } from 'react';
 
-import {
-  myResultsQueries,
-  type MyLedgerConditions,
-  type PrivateWorkspaceScope
-} from '@/api/account';
+import { myResultsQueries, type MyLedgerConditions, type PrivateWorkspaceScope } from '@/api/account';
 import {
   useLiveRows,
   type ArrivalRead,
@@ -23,15 +19,11 @@ import {
   type LiveRows
 } from '@/capabilities/live-intake';
 
-import { compareLedgerRows } from '../utils/present-auction';
+import { compareLedgerRows } from '../utils/present-ledger-groups';
 
 /** 즉시 반영이 다루는 줄이다. 결과 칩 밖이 된 줄은 몸 없이 키만 든다 — 끼우지 않고 머리에 건수만 알린다. */
 export type LiveLedgerRow =
-  | {
-      readonly kind: 'row';
-      readonly wire: MyAuctionLedgerRowWire;
-      readonly arrivedAt: string | null;
-    }
+  | { readonly kind: 'row'; readonly wire: MyAuctionLedgerRowWire; readonly arrivedAt: string | null }
   | { readonly kind: 'outside'; readonly key: string };
 
 export const ledgerKeyOf = (row: { readonly auctionId: string; readonly businessId: string }) =>
@@ -78,23 +70,13 @@ export function useLedgerRows(input: LedgerRowsInput): LiveRows<LiveLedgerRow> {
   const arrivals = useCallback(
     (since: string) =>
       queryOptions({
-        queryKey: [
-          'results-live-arrivals',
-          scope.principalId,
-          scope.workspaceId,
-          conditions,
-          since
-        ],
+        queryKey: ['results-live-arrivals', scope.principalId, scope.workspaceId, conditions, since],
         queryFn: async (): Promise<ArrivalRead> => {
           const read = await queryClient.fetchQuery(
             myResultsQueries.arrivals(scope, conditions, since)
           );
           if (read.kind === 'reload') return read;
-          for (const entry of read.ids)
-            arrivedAt.current.set(
-              ledgerKeyOf({ auctionId: entry.auctionId, businessId: entry.businessId }),
-              entry.arrivedAt
-            );
+          for (const entry of read.ids) arrivedAt.current.set(ledgerKeyOf({ auctionId: entry.auctionId, businessId: entry.businessId }), entry.arrivedAt);
           return { ...read, ids: read.ids.map((entry) => ledgerKeyOf(entry)) };
         }
       }),
@@ -104,13 +86,7 @@ export function useLedgerRows(input: LedgerRowsInput): LiveRows<LiveLedgerRow> {
   const rowsByIds = useCallback(
     (keys: readonly string[]) =>
       queryOptions({
-        queryKey: [
-          'results-live-rows',
-          scope.principalId,
-          scope.workspaceId,
-          conditions,
-          [...keys]
-        ],
+        queryKey: ['results-live-rows', scope.principalId, scope.workspaceId, conditions, [...keys]],
         queryFn: async (): Promise<readonly LiveLedgerRow[]> => {
           const auctionIds = [...new Set(keys.map((key) => key.split('-')[0] ?? ''))];
           const read = await queryClient.fetchQuery(

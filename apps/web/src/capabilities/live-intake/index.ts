@@ -13,7 +13,6 @@ export {
   type LiveRowsInput
 } from './hooks/use-live-rows';
 export { usePause, type PauseControl } from './hooks/use-pause';
-export { useReading, type ReadingProbe } from './hooks/use-reading';
 export { streamCountOf, type LiveGroup } from './utils/live-layout';
 export type { LiveRowKeying } from './utils/merge-rows';
 export type { ArrivalBatch, IntakeLaneView, IntakeNoun } from './utils/present-intake';

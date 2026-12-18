@@ -65,14 +65,6 @@ export const intakePoll = Object.freeze({
   arrivalLife: elapsedMinutes(30)
 });
 
-/**
- * 찾기 칸에 치기를 멈춘 뒤 주소(곧 서버 조회)에 쓰기까지 기다리는 시간. 한글은 글자를 조합하는 동안에도 값이 바뀌어 짧으면 반쪽 글로 묻는다
- * (결과 화면 `학교, 공고번호` 찾기).
- */
-export const inputSettle = Object.freeze({
-  search: elapsedSeconds(0.3)
-});
-
 /** 재시도 지수 대기의 첫 칸과 상한. Problem 응답은 Retry-After를 싣지 않아 429도 같은 대기를 쓴다. */
 export const retryWait = Object.freeze({
   first: elapsedSeconds(1),

@@ -8,11 +8,11 @@ import { ForbiddenNotice } from '@/capabilities/account';
 import type { PrivateWorkspaceScope } from '@/api/account';
 import { ReadFailure } from '@/shared/ui/empty-state';
 
+import { ResultsBoard } from '@/app/(workspace)/results/_components/results-board';
 import { useResultsConditions } from '@/app/(workspace)/results/_hooks/use-results-conditions';
 import type { ResultsBusiness } from '@/app/(workspace)/results/_utils/present-results-businesses';
 import { useLedgerBoard } from '../hooks/use-ledger-board';
 import { MineBoard } from './mine-board';
-import { WithHead } from './with-head';
 import { MineScreenSkeleton } from './mine-skeleton';
 
 export function MineLedger({
@@ -29,15 +29,15 @@ export function MineLedger({
       return <MineScreenSkeleton />;
     case 'forbidden':
       return (
-        <WithHead>
+        <ResultsBoard label='내 공고'>
           <ForbiddenNotice />
-        </WithHead>
+        </ResultsBoard>
       );
     case 'failed':
       return (
-        <WithHead>
+        <ResultsBoard label='내 공고'>
           <ReadFailure subject='결과' onRetry={board.retry} />
-        </WithHead>
+        </ResultsBoard>
       );
     case 'ledger':
       return (

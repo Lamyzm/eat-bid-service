@@ -4,7 +4,10 @@
  */
 'use client';
 
-import type { MyAreaAwardRowWire, MyAreaAwardsV1Response } from '@eatbid/contracts/api/v1/me';
+import type {
+  MyAreaAwardRowWire,
+  MyAreaAwardsV1Response
+} from '@eatbid/contracts/api/v1/me';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
@@ -23,10 +26,9 @@ export type AreaAwardsRead =
 
 export function useAreaAwards(
   scope: PrivateWorkspaceScope,
-  businessIds: readonly string[],
-  q: string | null
+  businessIds: readonly string[]
 ): AreaAwardsRead {
-  const query = useInfiniteQuery(myResultsQueries.awards(scope, businessIds, q));
+  const query = useInfiniteQuery(myResultsQueries.awards(scope, businessIds));
   const pages = query.data?.pages;
   const rows = useMemo(
     () => (pages ?? []).flatMap((page) => (page.kind === 'awards' ? page.response.rows : [])),

@@ -1,5 +1,5 @@
 /**
- * @module 책임: 결과 `내 공고` route에서 주소 조건을 읽고, 첫 읽기(장부 첫 쪽·오늘 띠·사업장)를 Suspense 안에서 실행해 브라우저 캐시로
+ * @module 책임: 결과 `내 공고` route에서 주소 조건을 읽고, 첫 읽기(장부 첫 쪽·사업장)를 Suspense 안에서 실행해 브라우저 캐시로
  * 넘긴 뒤 화면을 조립한다.
  */
 import { HydrationBoundary } from '@tanstack/react-query';
@@ -22,11 +22,7 @@ import { constructMetadata } from '@/shell/site/metadata';
 import { MineScreen } from './_mine/components/mine-screen';
 import { MineScreenSkeleton } from './_mine/components/mine-skeleton';
 import { scopeOfSession } from './_utils/results-scope';
-import {
-  ledgerConditionsOf,
-  resultsSearchParsers,
-  todayConditionsOf
-} from './_utils/results-search';
+import { ledgerConditionsOf, resultsSearchParsers } from './_utils/results-search';
 import { loadMyResults, type MyResultsView } from './load-my-results';
 
 export const metadata = constructMetadata({ title: '결과' });
@@ -51,14 +47,6 @@ function hydrationOf(
       queryKey: myResultsQueryKeys.ledger(scope, conditions),
       data: firstPage({ kind: 'ledger', response: reads.ledger })
     },
-    ...(reads.today === null
-      ? []
-      : [
-          {
-            queryKey: myResultsQueryKeys.ledger(scope, todayConditionsOf(conditions)),
-            data: firstPage({ kind: 'ledger', response: reads.today })
-          }
-        ]),
     ...(reads.businesses === null
       ? []
       : [{ queryKey: myBusinessesCacheKey(scope), data: reads.businesses }])

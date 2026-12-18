@@ -18,8 +18,6 @@ export interface MyLedgerConditions {
   readonly month: string | null;
   readonly businessIds: readonly string[];
   readonly result: MyAuctionLedgerResult | null;
-  /** 학교 이름·공고번호 찾기 글이다. 없으면 null이다. 칩 건수도 이 글을 따른다(서버 `summary`). */
-  readonly q: string | null;
 }
 
 export type MyLedgerRead =
@@ -31,7 +29,7 @@ export type MyAreaAwardsRead =
   | { readonly kind: 'awards'; readonly response: MyAreaAwardsV1Response }
   | { readonly kind: 'forbidden' };
 
-function ledgerConditionQuery(conditions: Omit<MyLedgerConditions, 'result' | 'q'>) {
+function ledgerConditionQuery(conditions: Omit<MyLedgerConditions, 'result'>) {
   return {
     ...(conditions.month === null ? {} : { month: conditions.month }),
     ...(conditions.businessIds.length === 0 ? {} : { businessId: [...conditions.businessIds] })
@@ -51,7 +49,6 @@ export async function getMyLedgerWith(
   const query = operation.querySchema.parse({
     ...ledgerConditionQuery(input.conditions),
     ...(input.conditions.result === null ? {} : { result: input.conditions.result }),
-    ...(input.conditions.q === null ? {} : { q: input.conditions.q }),
     ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
     ...(input.ids === undefined ? {} : { ids: [...input.ids] })
   });
@@ -90,7 +87,6 @@ export async function listMyAreaAwardsWith(
   request: ContractRequest,
   input: {
     readonly businessIds: readonly string[];
-    readonly q: string | null;
     readonly cursor?: string;
     readonly signal?: AbortSignal;
   }
@@ -98,7 +94,6 @@ export async function listMyAreaAwardsWith(
   const operation = myAreaAwardsV1Operations.listMyAreaAwards;
   const query = operation.querySchema.parse({
     ...(input.businessIds.length === 0 ? {} : { businessId: [...input.businessIds] }),
-    ...(input.q === null ? {} : { q: input.q }),
     ...(input.cursor === undefined ? {} : { cursor: input.cursor })
   });
   try {

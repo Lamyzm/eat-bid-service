@@ -1,40 +1,29 @@
 /**
- * @module 책임: 결과 `내 공고`를 처음 여는 동안 실제 화면과 같은 자리(머리 판의 제목·탭·오늘 줄, 내 공고 판의 달 칩·주인공·도구 줄·공고 줄)를
- * 잡는다. 머리 판과 주인공 높이를 실제와 같게 두어 장부가 들어와도 아래 칸이 밀리지 않게 한다.
+ * @module 책임: 결과 `내 공고`를 처음 여는 동안 실제 판과 같은 자리(판 머리 탭·답 상자·조건 줄·줄)를 잡는다. 답 상자 높이를 실제와 같게
+ * 두어 장부가 들어와도 아래 칸이 밀리지 않게 한다.
  */
 import { Skeleton } from '@/shared/ui/skeleton';
 
-import { ResultsHead } from '@/app/(workspace)/results/_components/results-head';
+import { ResultsBoard } from '@/app/(workspace)/results/_components/results-board';
 
-const ROWS = [0, 1, 2, 3, 4];
+const ROWS = [0, 1, 2, 3, 4, 5, 6, 7];
 
 export function MineScreenSkeleton() {
   return (
-    <>
-      <ResultsHead tab='mine' meta={null}>
-        <div aria-hidden className='mt-4 flex h-10 items-center gap-4'>
-          <Skeleton className='h-5 w-80' />
+    <ResultsBoard label='내 공고' aside={<Skeleton className='h-chip w-40 rounded-chip' />}>
+      <div aria-hidden>
+        <div className='mx-2 mt-3 h-27 rounded-summary bg-surface max-sm:mx-1 max-sm:mt-2' />
+        <div className='flex items-center gap-3 p-2 pt-3'>
+          <Skeleton className='h-chip w-56 rounded-chip' />
+          <Skeleton className='h-chip w-40 rounded-chip' />
+          <Skeleton className='h-chip w-96 rounded-chip' />
         </div>
-      </ResultsHead>
-      <div aria-hidden className='rounded-summary bg-panel pb-3 shadow-panel'>
-        <div className='flex gap-1 px-2 pt-5'>
-          <Skeleton className='h-8 w-56 rounded-row' />
-        </div>
-        <div className='px-5 pt-3 pb-1'>
-          <Skeleton className='h-5 w-20' />
-          <Skeleton className='mt-1 h-10 w-24' />
-          <Skeleton className='mt-1 h-5 w-72' />
-        </div>
-        <div className='flex gap-2 px-5 pt-4'>
-          <Skeleton className='h-10 w-40 rounded-full' />
-          <Skeleton className='h-10 w-60 rounded-control' />
-        </div>
-        <div className='px-5 pt-5'>
+        <div className='mt-2 grid'>
           {ROWS.map((index) => (
-            <Skeleton key={index} className='my-3 h-24 w-full rounded-control' />
+            <Skeleton key={index} className='my-2 h-6 w-full' />
           ))}
         </div>
       </div>
-    </>
+    </ResultsBoard>
   );
 }

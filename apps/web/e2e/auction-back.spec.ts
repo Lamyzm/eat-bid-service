@@ -58,7 +58,7 @@ test('결과에서 조건을 걸고 들어간 상세의 꺾쇠는 조건과 스�
   page
 }) => {
   await page.goto('/results?result=below-floor');
-  const rows = page.locator('[data-slot="ledger-auction"]');
+  const rows = page.locator('[data-slot="ledger-row"]');
   await expect(rows.first()).toBeVisible();
   const count = await rows.count();
   await roundTrip(page, rows.locator('a[href^="/auctions/"]').nth(1));
