@@ -95,7 +95,8 @@ export function FirmBidsTable({ view }: { readonly view: FirmBidsView }) {
     <section
       aria-labelledby='firm-bids-title'
       data-slot='firm-bids'
-      className='grid min-w-0 grid-cols-1 content-start gap-3 rounded-panel bg-panel px-panel py-5 shadow-panel'
+      // `표에서 보기`가 이 판으로 내린다. 위에 붙은 머리가 제목을 가리지 않게 머리 높이만큼 띄운다.
+      className='scroll-mt-[calc(var(--workspace-header-height)+1rem)] grid min-w-0 grid-cols-1 content-start gap-3 rounded-panel bg-panel px-panel py-5 shadow-panel'
     >
       <div className='flex items-baseline justify-between gap-3'>
         <h2
@@ -131,6 +132,8 @@ export function FirmBidsTable({ view }: { readonly view: FirmBidsView }) {
             onClick={() => {
               void setSchool(null);
               setOpen(false);
+              // 누른 단추가 사라지므로 초점을 표 제목으로 돌린다.
+              document.getElementById('firm-bids-title')?.focus();
             }}
             className='rounded-chip font-semibold text-ink-2 underline-offset-4 hover:text-ink-1 hover:underline focus-visible:underline'
           >
@@ -141,7 +144,9 @@ export function FirmBidsTable({ view }: { readonly view: FirmBidsView }) {
       {rows.length === 0 ? (
         <p className='py-2 text-table text-ink-3'>
           {filter === 'awarded'
-            ? '이 범위에서 낙찰한 공고가 없어요'
+            ? schoolName === null
+              ? '이 범위에서 낙찰한 공고가 없어요'
+              : '이 학교에서 낙찰한 공고가 없어요'
             : '이 범위에 넣은 공고가 없어요'}
         </p>
       ) : (

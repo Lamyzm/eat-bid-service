@@ -28,8 +28,13 @@ export function presentHeading(
   return {
     name,
     areaText: first === undefined ? null : areaName(first.area),
-    // 기관 주소를 아직 받지 않아(profile 계약) 학교 이름으로 지도를 찾는다. 참가제한지역은 위치가 아니라 검색어에 섞지 않는다.
-    mapHref: `${NAVER_MAP_SEARCH_BASE}${encodeURIComponent(name)}`
+    // 기관 주소를 아직 받지 않아(profile 계약) 학교 이름으로 지도를 찾는다. 같은 이름 학교가 흔해 시군구 제한이면 그 지명을 앞에 붙여
+    // 좁힌다 — 검색어일 뿐 위치를 단정하지 않는다. 시도 전체 제한은 좁히지 못해 붙이지 않는다.
+    mapHref: `${NAVER_MAP_SEARCH_BASE}${encodeURIComponent(
+      first?.area.label?.includes('/') === true
+        ? `${first.area.label.replace('/', ' ')} ${name}`
+        : name
+    )}`
   };
 }
 

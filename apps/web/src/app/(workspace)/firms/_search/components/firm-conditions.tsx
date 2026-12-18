@@ -45,10 +45,7 @@ export function FirmConditions({
         appearance='bare'
         title={label}
         render={
-          <Button
-            variant={narrowed(conditions) ? 'chip-brand' : 'chip'}
-            className='max-w-full'
-          />
+          <Button variant={narrowed(conditions) ? 'chip-brand' : 'chip'} className='max-w-full' />
         }
       >
         <span className='truncate'>{label}</span>

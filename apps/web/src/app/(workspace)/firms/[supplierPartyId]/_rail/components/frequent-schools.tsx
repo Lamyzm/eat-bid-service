@@ -11,9 +11,9 @@ import { useSchoolFilter } from '@/app/(workspace)/firms/[supplierPartyId]/_bids
 
 /** 넣은 공고 표 판의 제목이다. 거른 뒤 그리로 스크롤하고 초점을 옮겨, 누른 결과가 화면 밖에서 조용히 바뀌지 않게 한다. */
 function goToTable() {
-  const title = document.getElementById('firm-bids-title');
-  title?.scrollIntoView({ block: 'start' });
-  title?.focus({ preventScroll: true });
+  // 판이 머리 높이만큼 띄워 두었다(scroll-margin). 판을 맞추고 초점은 제목에 둔다.
+  document.querySelector('[data-slot="firm-bids"]')?.scrollIntoView({ block: 'start' });
+  document.getElementById('firm-bids-title')?.focus({ preventScroll: true });
 }
 
 export function FrequentSchools({ lines }: { readonly lines: readonly SchoolLineView[] }) {

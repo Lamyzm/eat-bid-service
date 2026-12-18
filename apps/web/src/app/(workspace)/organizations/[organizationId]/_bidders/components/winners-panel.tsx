@@ -3,7 +3,8 @@
  * 보기` — 을 오른쪽 열의 목록 꼴로 그린다(시안 core9 school).
  *
  * 업체로 묶는 열쇠는 자주 넣는 업체 응답의 업체 id와 그 `wonCount`(eaT 낙찰 결정)다. 장부의 낙찰 업체는 이름뿐이라 그것으로 묶으면 같은
- * 이름의 다른 업체가 합쳐진다(AGENTS 2).
+ * 이름의 다른 업체가 합쳐진다(AGENTS 2). 그래서 이 판은 지난 공고 조건(하한율)을 따르지 않고 지난 12달 모든 하한율을 센다 — 판 꼬리가 그
+ * 범위를 밝힌다. 장부 줄이 업체 id를 실으면 조건으로 거른 공고에서 센다(#1119).
  */
 'use client';
 
@@ -36,7 +37,9 @@ export function WinnersPanel({ view }: { readonly view: BiddersView }) {
           낙찰 업체
         </h2>
         {lines.length === 0 ? null : (
-          <span className='text-table text-ink-3'>{formatCount(lines.length, '곳')}</span>
+          <span className='text-table text-ink-3'>
+            지난 1년 모든 하한율 {formatCount(lines.length, '곳')}
+          </span>
         )}
       </div>
       {view.kind === 'failed' ? (

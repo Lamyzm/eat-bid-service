@@ -34,6 +34,7 @@ export function SearchResults({
         othersCount={isNarrowed ? null : results.totalCount - results.sameNameCount}
         nextHref={results.nextHref}
       />
+      <p className='text-table text-ink-3 tabular-nums'>{results.basisText}</p>
     </>
   );
 }

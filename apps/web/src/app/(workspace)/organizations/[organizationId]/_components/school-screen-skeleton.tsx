@@ -12,9 +12,12 @@ export function SchoolScreenSkeleton() {
       <SchoolFrame
         heading={
           <div className='grid gap-2'>
-            <SchoolTitle>
-              <Skeleton className='h-6 w-48' />
-            </SchoolTitle>
+            <div className='flex items-center gap-1'>
+              <span aria-hidden className='-ml-1.5 size-7 shrink-0' />
+              <SchoolTitle>
+                <Skeleton className='h-6 w-48' />
+              </SchoolTitle>
+            </div>
             <Skeleton className='h-5 w-32' />
           </div>
         }
