@@ -10,8 +10,12 @@ export interface HeadingView {
   readonly schoolHref: SchoolRoute | null;
   readonly baseText: string;
   /** 기초금액 옆 짧은 글들(`3일 1시간 남음`·공고번호)이다. */
-  readonly notes: readonly { readonly text: string; readonly tone: 'plain' | 'soon' | 'quiet' }[];
-  readonly facts: readonly { readonly term: string; readonly detail: string }[];
+  readonly notes: readonly {
+    readonly text: string;
+    readonly tone: 'plain' | 'soon' | 'quiet' | 'badge';
+  }[];
+  /** 오른쪽 사실 칸이다. 값이 null이면 명단이 오기 전이라 자리만 잡아 둔다 — 명단이 들어와도 머리 높이가 그대로다. */
+  readonly facts: readonly { readonly term: string; readonly detail: string | null }[];
   /** 학교 위치 한 줄이다. 시군구를 모르면 null이라 줄을 두지 않는다. */
   readonly location: { readonly text: string; readonly mapHref: string } | null;
 }
@@ -19,7 +23,8 @@ export interface HeadingView {
 export interface SameDayLine {
   readonly auctionId: string;
   readonly href: AuctionRoute;
-  readonly title: string;
+  /** 품목이다. 판 폭에 들어가게 공고 이름 대신 품목을 쓴다(core9 시안). */
+  readonly itemText: string;
   readonly amountText: string;
   readonly detail: string | null;
 }

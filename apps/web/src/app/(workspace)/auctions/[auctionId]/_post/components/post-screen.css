@@ -1,4 +1,11 @@
-/* 개찰 뒤 판 배치다. 좁으면 내 결과가 위, 넓으면 오른쪽에 따라오는 칸이다. */
+/*
+ * 개찰 뒤 판 배치다(확정 시안 core9 notice-post). 판마다 자리 이름이 있고 폭이 배치를 고른다.
+ * - 좁으면 한 줄: 내 결과 → 값이 놓인 자리 → 하한선 둘레 → 명단 → 지난 낙찰.
+ * - 판 폭 1024 이상: 왼쪽에 판을 쌓고 오른쪽 내 결과 칸이 따라 내려온다.
+ * - 판 폭 1600 이상: 위 세 칸(값이 놓인 자리 · 하한선 둘레 · 내 결과), 아래 두 칸(명단 · 이 학교 지난 낙찰). 한 판 아래로 쌓으면 넓은
+ *   화면에서 그림이 옆으로만 늘고 명단과 지난 낙찰이 화면 아래로 밀린다(12-18 대조).
+ * 유찰은 `post-state`가 값이 놓인 자리 자리에 선다.
+ */
 /* container query는 container 자신을 꾸미지 못한다. 그래서 바깥 틀이 container이고 판은 그 안의 grid다. */
 .post-frame {
   container: post-board / inline-size;
@@ -6,21 +13,73 @@
 .post-board {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'rail' 'place' 'spread' 'roster' 'past';
   gap: 1rem;
   align-items: start;
 }
+/* 빈 자리 줄을 두면 그 줄 사이 틈만 남아 판 사이가 벌어지므로 갈래마다 있는 판의 자리만 적는다. */
+.post-board[data-layout='failed'] {
+  grid-template-areas: 'rail' 'state' 'roster' 'past';
+}
+.post-board[data-layout='failed-bare'] {
+  grid-template-areas: 'rail' 'state' 'past';
+}
+.post-rail {
+  grid-area: rail;
+}
+.post-place {
+  grid-area: place;
+}
+.post-spread {
+  grid-area: spread;
+}
+.post-state {
+  grid-area: state;
+}
+.post-roster {
+  grid-area: roster;
+}
+.post-past {
+  grid-area: past;
+}
+
+/*
+ * 내 결과 칸은 여러 줄에 걸친다. 이 칸이 왼쪽 판들보다 길면 남는 높이가 줄마다 나뉘어 판 사이가 벌어지므로, 마지막 줄만 늘어나게
+ * 앞줄은 `auto`, 끝줄은 `1fr`로 둔다.
+ */
 @container post-board (width >= 1024px) {
   .post-board {
     grid-template-columns: minmax(0, 1fr) 22rem;
+    grid-template-areas: 'place rail' 'spread rail' 'roster rail' 'past rail';
+    grid-template-rows: auto auto auto 1fr;
   }
-  .post-main {
-    grid-column: 1;
-    grid-row: 1;
+  .post-board[data-layout='failed'] {
+    grid-template-areas: 'state rail' 'roster rail' 'past rail';
+    grid-template-rows: auto auto 1fr;
+  }
+  .post-board[data-layout='failed-bare'] {
+    grid-template-areas: 'state rail' 'past rail';
+    grid-template-rows: auto 1fr;
   }
   .post-rail {
     position: sticky;
     top: 1rem;
-    grid-column: 2;
-    grid-row: 1;
+  }
+}
+
+@container post-board (width >= 1600px) {
+  .post-board {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 22rem;
+    grid-template-areas: 'place spread rail' 'roster past rail';
+    grid-template-rows: auto 1fr;
+  }
+  /* 유찰은 상태 한 덩이와 지난 낙찰이 위 두 칸을 나눠 쓰고, 명단이 있으면 그 아래 한 칸에 선다. */
+  .post-board[data-layout='failed'] {
+    grid-template-areas: 'state past rail' 'roster past rail';
+    grid-template-rows: auto 1fr;
+  }
+  .post-board[data-layout='failed-bare'] {
+    grid-template-areas: 'state past rail';
+    grid-template-rows: auto;
   }
 }

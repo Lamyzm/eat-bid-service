@@ -17,6 +17,11 @@ export function kstClock(instant: string): string {
   return `${String(at.hour).padStart(2, '0')}:${String(at.minute).padStart(2, '0')}`;
 }
 
+/** 그림 가로축 좌표(1970년부터 밀리초)의 KST 시각 글(`16:00`)이다. */
+export function kstClockOfEpoch(epochMilliseconds: number): string {
+  return kstClock(Temporal.Instant.fromEpochMilliseconds(epochMilliseconds).toString());
+}
+
 export function kstMonthDayClock(instant: string): string {
   return `${kstMonthDay(instant)} ${kstClock(instant)}`;
 }

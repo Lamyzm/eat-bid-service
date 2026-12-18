@@ -28,6 +28,12 @@ export function AuctionScreen({
           body={view.body}
           past={view.past}
           sameDay={sameDay}
+          pastMark={
+            // 유찰 공고는 지난 낙찰에 없어 같은 날 이 학교 공고를 짚는다.
+            view.kind === 'failed'
+              ? { kind: 'same-day', auctionIds: view.sameDay.map((line) => line.auctionId) }
+              : { kind: 'this' }
+          }
           scope={scope}
           auctionId={view.auctionId}
         />

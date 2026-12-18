@@ -64,6 +64,7 @@ export function presentFloorSpread(input: {
       : [
           {
             id: business.businessId,
+            number: business.number,
             name: business.name,
             gapPp: gap,
             under: toUnits(gap, SCALE) < BigInt(0)
@@ -121,6 +122,7 @@ export function presentFloorSpread(input: {
     maxPp: fromUnits(MAX, SCALE),
     totalText: `명단 ${formatCount(gaps.length, '곳')}`,
     outsideText: outside.length === 0 ? null : `범위 밖 · ${outside.join(' · ')}`,
+    winnerGapPp: gaps.find(({ entry }) => entry.state === 'won')?.gap ?? null,
     marks,
     stats
   };
