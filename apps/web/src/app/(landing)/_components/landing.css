@@ -1909,6 +1909,10 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
 [data-shell-width='landing'] .otx .cta {
   flex-wrap: nowrap;
 }
+[data-shell-width='landing'] .otx h1,
+[data-shell-width='landing'] .otx .ln {
+  white-space: nowrap;
+}
 
 /* 그림·글 묶음 안 숫자 */
 [data-shell-width='landing'] .story .who {
