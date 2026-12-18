@@ -1,5 +1,5 @@
 /**
- * @module 책임: 결과 `내 공고` 한 줄(공고 × 사업장) — 개찰 시각·줄 앞 모양과 학교(같은 공고 둘째 줄은 꺾은 선과 흐린 이름)·들어옴 표지·
+ * @module 책임: 결과 `내 공고` 한 줄(공고 × 사업장) — 개찰 시각·줄 앞 모양과 학교(같은 공고 둘째 줄은 꺾은 선만)·들어옴 표지·
  * 사업장·내 값·결과 말과 그 차이·낙찰 값·낙찰 업체·그때 보인 eatbid 값 — 을 그린다.
  */
 import Link from 'next/link';
@@ -26,16 +26,14 @@ const RESULT_TONE: Readonly<Record<LedgerResultTone, string>> = {
 
 function School({ row }: { readonly row: LedgerListRow }) {
   const href = buildSchoolRoute({ organizationId: row.organizationId, firm: row.businessId });
-  // 같은 공고의 둘째 사업장 줄은 꺾은 선 뒤에 학교 이름을 흐리게 둔다. 글자 `└`만 두면 한글 글꼴에서 `ㄴ` 한 글자로 읽혀 빈 줄처럼 보였다(#925).
+  // 같은 공고의 둘째 사업장 줄은 꺾은 선만 두고 학교 이름은 되풀이하지 않는다(core9, 넣을 공고와 같은 기준). 선은 글자 `└` 대신 테두리로
+  // 그려 한글 글꼴에서 `ㄴ`으로 읽히지 않게 하고(#925), 학교 이름은 낭독기에만 남긴다.
   if (row.continued)
     return (
-      <Link
-        href={href}
-        className='flex min-w-0 items-center gap-1.5 font-normal text-ink-3 hover:underline'
-      >
-        <span aria-hidden='true' className='mb-1.5 h-2 w-2 shrink-0 border-b border-l border-ink-3' />
-        <span className='min-w-0 truncate'>{row.school}</span>
-      </Link>
+      <span className='flex min-w-0 items-center'>
+        <span aria-hidden='true' className='mb-1.5 ml-1 h-2 w-2 shrink-0 border-b border-l border-ink-3' />
+        <span className='sr-only'>{row.school}</span>
+      </span>
     );
   return (
     <Link href={href} className='min-w-0 truncate font-semibold text-ink-1 hover:underline'>
@@ -76,16 +74,28 @@ export function LedgerRow({
         )}
       </div>
       <div role='cell' className='ledger-cell-school flex min-w-0 items-center gap-2'>
-        <RowMark kind={row.mark} />
+        {/* 줄 앞 모양은 사업장 이름 앞에 선다(core9 `△ 사업장 1`). 사업장 칸이 없는 계정과 두 줄 꼴(좁은 폭)만 학교 앞에 둔다. */}
+        <span className={cn('inline-flex shrink-0', showBusiness && 'ledger-mark-narrow')}>
+          <RowMark kind={row.mark} />
+        </span>
         <School row={row} />
         <span className='shrink-0'>
           <ArrivedMark arrivedAt={arrivedAt} asOf={asOf} />
         </span>
       </div>
       {showBusiness ? (
-        <div role='cell' title={row.business} className='ledger-cell-business truncate font-semibold'>
-          <span aria-hidden='true'>{shortFirmName(row.business)}</span>
-          <span className='sr-only'>{row.business}</span>
+        <div
+          role='cell'
+          title={row.business}
+          className='ledger-cell-business flex min-w-0 items-center gap-2 font-semibold'
+        >
+          <span className='ledger-mark-wide inline-flex shrink-0'>
+            <RowMark kind={row.mark} />
+          </span>
+          <span className='min-w-0 truncate'>
+            <span aria-hidden='true'>{shortFirmName(row.business)}</span>
+            <span className='sr-only'>{row.business}</span>
+          </span>
         </div>
       ) : null}
       <div role='cell' className='ledger-cell-mine text-right tabular-nums'>
