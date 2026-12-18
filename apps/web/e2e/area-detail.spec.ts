@@ -44,6 +44,9 @@ for (const owner of [1, 3] as const) {
           'href',
           '/analysis/national?sido=4900'
         );
+        // 첫 그림은 낙찰 값 분포 막대이고(core9), 점 그림은 보기 분절로 고른다.
+        await expect(page.getByRole('group', { name: /^낙찰 값 분포 그래프예요/ })).toBeVisible();
+        await page.getByRole('radio', { name: '점 그림' }).click();
         await expect(
           page.getByRole('group', { name: '방향키로 점을 옮기면 공고마다 낙찰 값을 읽어 줘요' })
         ).toBeVisible();
@@ -147,6 +150,7 @@ test.describe('조건·이동·상태', () => {
   test('크게 보기 판을 열면 전국 낙찰 옅은 점이 켜지고 확대 단추가 선다', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto(GIMHAE);
+    await page.getByRole('radio', { name: '점 그림' }).click();
     await page.getByRole('button', { name: '크게 보기' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();

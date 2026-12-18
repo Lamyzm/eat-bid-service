@@ -22,6 +22,8 @@ export interface AreaRowView {
   /** 보통 참여다. 전국 응답의 같은 지역 줄에서 읽고, 못 읽었으면 null이다(넓은 창 지역 표의 열). */
   readonly participants: AreaFigureText | null;
   readonly auctionCount: number;
+  /** 하한율 90% 공고 수다(`90% 공고 N건`, core9). 전국 하한율 응답을 못 읽었거나 그 지역 줄이 없으면 null이다. */
+  readonly floorCount: number | null;
   /** 내 지역 줄만 있다. 같은 시도 다른 지역은 사업장이 넣지 않아 null이다. */
   readonly openCount: number | null;
   readonly businessCount: number | null;
@@ -45,6 +47,8 @@ interface Input {
   readonly overview: MyAreasOverviewV1Response;
   /** 전국 응답이다. 못 읽었으면 null이고 `다른 지역` 묶음을 비운다 — 내 지역 목록은 그대로 선다. */
   readonly national: NationalAreasV1Response | null;
+  /** 하한율 90% 공고만 센 전국 응답이다. 줄의 낙찰 값 가운데와 `90% 공고 N건`을 여기서 읽는다. 못 읽었으면 null이고 전체 숫자로 둔다. */
+  readonly floorNational: NationalAreasV1Response | null;
   /** 고른 사업장 id다. null이면 사업장 전체다. */
   readonly businessId: string | null;
   /** 고른 사업장 이름이다(묶음 머리 `오뚜기축산이 넣을 수 있는 곳`). */
@@ -68,6 +72,7 @@ function mineRow(
     median: aboveFloorText(row.aboveFloorPp),
     participants,
     auctionCount: row.auctionCount,
+    floorCount: null,
     openCount: row.openCount,
     businessCount:
       businessId === null
@@ -84,7 +89,8 @@ function otherRow(row: NationalAreaRow): Omit<AreaRowView, 'current'> {
     sido: name.sido,
     median: aboveFloorText(row.aboveFloorPp),
     participants: participantsText(row.participants),
-    auctionCount: row.auctionCount,
+    auctionCount: row.awardedCount ?? row.auctionCount,
+    floorCount: null,
     openCount: null,
     businessCount: null
   };
@@ -113,7 +119,27 @@ export function subjectParticle(name: string): '이' | '가' {
   return code % 28 === 0 ? '가' : '이';
 }
 
+/** 전국 응답의 지역 줄 전부(시도 전체 줄 포함)를 id로 찾는다. */
+function nationalRowsById(national: NationalAreasV1Response | null): ReadonlyMap<string, NationalAreaRow> {
+  return new Map(
+    (national?.sidos ?? [])
+      .flatMap((sido) => [...(sido.whole === null ? [] : [sido.whole]), ...sido.areas])
+      .map((row) => [row.area.codeValueId, row] as const)
+  );
+}
+
 export function presentAreaList(input: Input): AreaListView {
+  // 낙찰 값 가운데와 `90% 공고 N건`은 하한율 90% 공고만 센 숫자다(core9). 그 응답에 없는 줄은 전체 숫자 그대로다.
+  const floorById = nationalRowsById(input.floorNational);
+  const withFloor = (row: Omit<AreaRowView, 'current'>): Omit<AreaRowView, 'current'> => {
+    const floor = floorById.get(row.id);
+    if (floor === undefined) return row;
+    return {
+      ...row,
+      median: aboveFloorText(floor.aboveFloorPp),
+      floorCount: floor.awardedCount ?? floor.auctionCount
+    };
+  };
   const participantsById = new Map(
     (input.national?.sidos ?? [])
       .flatMap((sido) => [...(sido.whole === null ? [] : [sido.whole]), ...sido.areas])
@@ -122,22 +148,32 @@ export function presentAreaList(input: Input): AreaListView {
   const mineSource = input.overview.areas.filter(
     (row) => input.businessId === null || row.businessIds.includes(input.businessId)
   );
-  // 내 지역은 지금 열린 공고가 많은 곳부터(오늘 할 일이 있는 곳), 같으면 공고 많은 곳부터 둔다(시안). 표본이 모자란 곳은 뒤로.
+  // 내 지역은 사업장이 많이 넣을 수 있는 곳부터, 같으면 지금 열린 공고가 많은 곳(오늘 할 일이 있는 곳), 공고 많은 곳 순이다(core9 #1109).
+  // 표본이 모자란 곳은 뒤로.
   const mine = mineSource
     .map((row) =>
-      mineRow(row, input.businessId, participantsById.get(row.reference.area.codeValueId) ?? null)
+      withFloor(
+        mineRow(row, input.businessId, participantsById.get(row.reference.area.codeValueId) ?? null)
+      )
     )
     .toSorted(
       (a, b) =>
+        (b.businessCount ?? 0) - (a.businessCount ?? 0) ||
         (b.openCount ?? 0) - (a.openCount ?? 0) ||
         tooFewLast(a) - tooFewLast(b) ||
         b.auctionCount - a.auctionCount
     );
   const others = othersOf(input.national, input.overview.areas)
-    .map(otherRow)
+    .map((row) => withFloor(otherRow(row)))
     .toSorted((a, b) => tooFewLast(a) - tooFewLast(b) || b.auctionCount - a.auctionCount);
   const all = [...mine, ...others];
-  const selectedId = all.find((row) => row.id === input.requestedId)?.id ?? all[0]?.id ?? null;
+  // 처음 여는 지역은 사업장이 가장 많은 시군구다(core9). 시도 전체 줄은 공고가 넓게 섞여 내 지역의 첫 답으로 두지 않는다.
+  const wholeIds = new Set(
+    input.overview.areas.filter((row) => row.reference.wholeSido).map((row) => row.reference.area.codeValueId)
+  );
+  const firstSigungu = mine.find((row) => !wholeIds.has(row.id));
+  const selectedId =
+    all.find((row) => row.id === input.requestedId)?.id ?? firstSigungu?.id ?? all[0]?.id ?? null;
   const mark = (rows: typeof all) =>
     rows.map((row) => ({ ...row, current: row.id === selectedId }));
   const sidoNames = [...new Set(others.map((row) => row.sido).filter((sido) => sido !== null))];

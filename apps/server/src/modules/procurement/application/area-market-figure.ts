@@ -68,6 +68,15 @@ export const AREA_DISTRIBUTION_EDGES: readonly PercentagePointDifference[] = [
   5,
 ].map((value) => percentagePointDifference(value.toFixed(4)));
 
+/**
+ * 고운 분포 경계다(`bins=fine`, #1109). 하한선 위 0.3%p까지 0.01%p 칸이고 그 위는 한 칸이다 — 확정 시안 core9의 분포 그림이 0~+0.3%p를
+ * 0.01%p 막대로 그리고 그 위는 `▲ 넘는 공고 N건`으로 접는다. 경계 31개라 구간은 32개로 응답 상한(32)과 같다.
+ */
+export const AREA_DISTRIBUTION_FINE_EDGES: readonly PercentagePointDifference[] = Array.from(
+  { length: 31 },
+  (_, index) => percentagePointDifference((index / 100).toFixed(4)),
+);
+
 export interface AreaToggle<Key> {
   readonly key: Key;
   readonly label: string | null;

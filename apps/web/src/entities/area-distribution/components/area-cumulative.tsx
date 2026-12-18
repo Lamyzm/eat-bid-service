@@ -31,6 +31,7 @@ export function AreaCumulative({
   marks,
   height = 270,
   fill = false,
+  grow = true,
   domain
 }: {
   readonly view: DistributionView;
@@ -40,6 +41,8 @@ export function AreaCumulative({
   readonly height?: number;
   /** 크게 보기 판에서 남은 세로 자리를 채운다. `height`는 그때 최소 높이다. */
   readonly fill?: boolean;
+  /** 넓은 판에서 2:1로 커질지다. 분포 막대와 같은 값을 받아야 보기를 바꿔도 아래 칸이 흔들리지 않는다. */
+  readonly grow?: boolean;
   /** 크게 보기에서 확대한 가로 범위(하한선 위 %p)다. 비우면 표시 모델의 축 그대로다. */
   readonly domain?: readonly [number, number];
 }) {
@@ -82,7 +85,7 @@ export function AreaCumulative({
         {/* 넓은 판에서는 분포 막대와 같은 2:1 꼴로 커진다 — 2560 화면에서 곡선이 납작하게 눌리지 않는다(§9.6). */}
         <PlotFrame
           height={height}
-          grow={!fill}
+          grow={grow && !fill}
           fill={fill}
           label='낙찰 값 누적 곡선'
           onFrame={setFrame}

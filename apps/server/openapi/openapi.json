@@ -19648,6 +19648,16 @@
                 }
               ]
             }
+          },
+          {
+            "in": "query",
+            "name": "bins",
+            "schema": {
+              "enum": [
+                "fine"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
