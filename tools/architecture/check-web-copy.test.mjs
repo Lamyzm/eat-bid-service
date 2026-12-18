@@ -90,6 +90,24 @@ test("화면 글만 보고 주석·import·시험 파일은 보지 않는다", (
   }
 });
 
+test("자주 묻는 질문의 펼침 머리·정의 목록 머리 안 물음은 사용자 질문이라 보지 않고 그 밖의 물음은 막는다", () => {
+  const root = tree({
+    "apps/web/src/app/faq.tsx": "export const F = () => <details><summary>AI가 무엇을 추천하나요?</summary><p>값 하나를 알려드려요.</p></details>;\n",
+    "apps/web/src/app/check.tsx": "export const C = () => <dl><dt><b>자동으로 입찰하나요?</b></dt><dd>아니요.</dd></dl>;\n",
+    "apps/web/src/app/ask.tsx": "export const A = () => <details><summary>질문</summary><p>값을 넣을까요?</p></details>;\n",
+    "apps/web/src/app/word.tsx": "export const W = () => <summary>지난 회차는 어땠나요?</summary>;\n",
+  });
+  try {
+    const report = inspectWebCopy({ repoRoot: root, sourceRoot: "apps/web/src" });
+    assert.deepEqual(report.findings.map((item) => `${item.rule} ${item.path}`).sort(), [
+      `${COPY_RULES.FORBIDDEN_WORD} apps/web/src/app/word.tsx`,
+      `${COPY_RULES.QUESTION} apps/web/src/app/ask.tsx`,
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("넣을 공고 화면에서만 복사·넘겨주기·완료 표시 말을 막고 다른 화면은 보지 않는다", () => {
   const root = tree({
     "apps/web/src/app/(workspace)/work/_bid-values/components/a.tsx": "export const A = () => <button>넘겨주기</button>;\n",

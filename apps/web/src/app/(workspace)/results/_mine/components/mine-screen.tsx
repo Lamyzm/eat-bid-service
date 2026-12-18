@@ -7,6 +7,7 @@ import { ForbiddenNotice } from '@/capabilities/account';
 import { NoBusinessNotice } from '@/entities/business/components/business-notices';
 import { ReadFailure } from '@/shared/ui/empty-state';
 
+import { ResultsBoard } from '@/app/(workspace)/results/_components/results-board';
 import { presentResultsBusinesses } from '@/app/(workspace)/results/_utils/present-results-businesses';
 import type { MyResultsView } from '@/app/(workspace)/results/load-my-results';
 import { MineLedger } from './mine-ledger';
@@ -21,13 +22,30 @@ export function MineScreen({
 }) {
   switch (view.kind) {
     case 'forbidden':
-      return <ForbiddenNotice />;
+      return (
+        <ResultsBoard label='내 공고'>
+          <ForbiddenNotice />
+        </ResultsBoard>
+      );
     case 'failed':
-      return <ReadFailure subject='결과' />;
+      return (
+        <ResultsBoard label='내 공고'>
+          <ReadFailure subject='결과' />
+        </ResultsBoard>
+      );
     case 'no-business':
-      return <NoBusinessNotice />;
+      return (
+        <ResultsBoard label='내 공고'>
+          <NoBusinessNotice />
+        </ResultsBoard>
+      );
     case 'ready':
-      if (scope === null) return <ReadFailure subject='결과' />;
+      if (scope === null)
+        return (
+          <ResultsBoard label='내 공고'>
+            <ReadFailure subject='결과' />
+          </ResultsBoard>
+        );
       return (
         <MineLedger
           scope={scope}

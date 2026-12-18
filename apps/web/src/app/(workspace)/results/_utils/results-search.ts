@@ -46,19 +46,9 @@ export function ledgerConditionsOf(search: ResultsSearch): MyLedgerConditions {
   };
 }
 
-/** 오늘 띠의 조건이다. 사업장 고름은 따르고 달·결과 칩은 따르지 않는다 — 띠는 늘 오늘이 든 달의 모든 결과를 센다. */
-export function todayConditionsOf(conditions: MyLedgerConditions): MyLedgerConditions {
-  return { month: null, businessIds: conditions.businessIds, result: null };
-}
-
-/** 고른 조건이 곧 오늘 띠의 조건이면 띠는 목록과 같은 줄(즉시 반영 포함)을 읽는다. */
-export function isTodayConditions(conditions: MyLedgerConditions): boolean {
-  return conditions.month === null && conditions.result === null;
-}
-
 /**
- * 달 탭의 주소다. 이번 달은 달을 싣지 않는다 — 같은 화면이 두 주소(`/results`·`/results?m=2026-12`)를 가지면 오늘 띠가 목록과 같은
- * 줄을 읽는지 가를 수 없다. 고른 사업장은 이어 가고 결과 칩은 푼다(달마다 칩 건수가 달라 0건 칩에 갇힐 수 있다).
+ * 달 칩의 주소다. 이번 달은 달을 싣지 않는다 — 같은 화면이 두 주소(`/results`·`/results?m=2026-12`)를 가지면 뒤로 가기와 캐시
+ * key가 갈린다. 고른 사업장은 이어 가고 결과 칩은 푼다(달마다 칩 건수가 달라 0건 칩에 갇힐 수 있다).
  */
 export function monthHref(
   month: string,
