@@ -13,9 +13,13 @@ import { Button } from '@/shared/ui/button';
 import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 
 import { ResultsBoard } from '@/app/(workspace)/results/_components/results-board';
+import { ResultsTop } from '@/app/(workspace)/results/_components/results-top';
 import { BusinessFilter } from '@/app/(workspace)/results/_components/business-filter';
 import { useResultsConditions } from '@/app/(workspace)/results/_hooks/use-results-conditions';
-import type { ResultsBusiness } from '@/app/(workspace)/results/_utils/present-results-businesses';
+import {
+  shortFirmName,
+  type ResultsBusiness
+} from '@/app/(workspace)/results/_utils/present-results-businesses';
 import { useAreaAwards } from '../hooks/use-area-awards';
 import { presentAwardGroups, presentAwards } from '../utils/present-awards';
 import { AwardsHero } from './awards-hero';
@@ -45,21 +49,43 @@ export function OthersAwards({
       </ResultsBoard>
     );
   const view = presentAwards(read.response);
+  const picked = businesses.find((business) => business.id === control.conditions.businessIds[0]);
+  const subject = picked === undefined || businesses.length < 2 ? null : shortFirmName(picked.name);
   return (
     <ResultsBoard label='내 지역 다른 공고'>
-      {view.kind === 'ready' ? <AwardsHero total={view.total} areas={view.areas} /> : null}
-      <div className='flex flex-wrap items-center gap-x-4 gap-y-2 px-2 pt-3 pb-1 max-sm:px-1'>
-        {view.kind === 'ready' ? (
-          <span className='text-label text-ink-2 tabular-nums'>{view.period}</span>
-        ) : null}
-        {businesses.length > 1 ? (
-          <BusinessFilter
-            businesses={businesses}
-            selected={control.conditions.businessIds[0] ?? null}
-            onChange={control.setBusiness}
-          />
-        ) : null}
-      </div>
+      <ResultsTop
+        hero={
+          view.kind === 'area-unset' ? null : (
+            <AwardsHero
+              subject={subject}
+              areas={view.areas}
+              answer={
+                view.kind === 'ready'
+                  ? { kind: 'value', number: view.total, unit: '건' }
+                  : // 옛 코드 지역뿐이면 줄이 들어올 수 없다. 0건을 "공고 없음"으로 읽히지 않게 숫자를 비우고 까닭을 말한다.
+                    {
+                      kind: 'empty',
+                      reason: `이 사업장의 참가제한지역(${view.areas})은 요즘 eaT 공고에 나오지 않아요`
+                    }
+              }
+            />
+          )
+        }
+        conditions={
+          <>
+            {view.kind === 'area-unset' ? null : (
+              <span className='text-label text-ink-2 tabular-nums'>{view.period}</span>
+            )}
+            {businesses.length > 1 ? (
+              <BusinessFilter
+                businesses={businesses}
+                selected={control.conditions.businessIds[0] ?? null}
+                onChange={control.setBusiness}
+              />
+            ) : null}
+          </>
+        }
+      />
       <Body view={view} read={read} onClear={() => control.setBusiness(null)} />
     </ResultsBoard>
   );
@@ -80,15 +106,13 @@ function Body({
     return <EmptyState title={copy.title} description={copy.detail[0]} />;
   }
   if (view.kind === 'legacy-area')
+    // 까닭은 답 상자가 말한다. 사업장 지역은 지난 투찰에서 읽으므로 여기서 다시 고를 화면이 없어 전체 사업장으로 돌아가게 한다.
     return (
-      <EmptyState
-        title={`이 사업장의 참가제한지역(${view.areas})은 요즘 eaT 공고에 나오지 않아요`}
-        action={
-          <Button variant='secondary' onClick={onClear}>
-            전체 사업장 보기
-          </Button>
-        }
-      />
+      <div className='flex px-2 pt-3 pb-2 max-sm:px-1'>
+        <Button variant='secondary' onClick={onClear}>
+          전체 사업장 보기
+        </Button>
+      </div>
     );
   if (read.rows.length === 0) return <EmptyState title='최근 30일 동안 내 지역에 낙찰된 다른 공고가 없어요' />;
   return (

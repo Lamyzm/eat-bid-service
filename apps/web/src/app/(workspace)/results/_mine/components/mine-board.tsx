@@ -19,6 +19,7 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import type { ResultsConditionsControl } from '@/app/(workspace)/results/_hooks/use-results-conditions';
 import {
   businessNameOf,
+  shortFirmName,
   type ResultsBusiness
 } from '@/app/(workspace)/results/_utils/present-results-businesses';
 import { useLedgerRows } from '../hooks/use-ledger-rows';
@@ -27,6 +28,7 @@ import { presentMineHead } from '../utils/present-mine-head';
 import { BusinessFilter } from '@/app/(workspace)/results/_components/business-filter';
 import { monthHref } from '@/app/(workspace)/results/_utils/results-search';
 import { ResultsBoard } from '@/app/(workspace)/results/_components/results-board';
+import { ResultsTop } from '@/app/(workspace)/results/_components/results-top';
 import { LedgerList } from './ledger-list';
 import { MineHero } from './mine-hero';
 import { MonthTabs } from './month-tabs';
@@ -78,6 +80,8 @@ export function MineBoard({
   const now = status?.asOf ?? response.meta.asOf;
   const head = presentMineHead(response);
   const latestMonth = head.months.at(-1)?.month ?? response.month;
+  const picked = businesses.find((business) => business.id === conditions.businessIds[0]);
+  const subject = picked === undefined || businesses.length < 2 ? null : shortFirmName(picked.name);
   const groups = presentLedgerGroups({ rows: liveWires, businessName: businessNameOf(businesses), now });
   const header = presentIntakeHeader({
     noun: '결과',
@@ -118,21 +122,25 @@ export function MineBoard({
         />
       }
     >
-      <MineHero head={head} />
-      <div className='flex flex-wrap items-center gap-x-4 gap-y-2 px-2 pt-3 pb-1 max-sm:px-1'>
-        <MonthTabs months={head.months} businessIds={conditions.businessIds} />
-        {businesses.length > 1 ? (
-          <BusinessFilter
-            businesses={businesses}
-            selected={conditions.businessIds[0] ?? null}
-            onChange={control.setBusiness}
-          />
-        ) : null}
-        {/* 넣은 공고가 없는 달은 거를 것이 없어 0건 칩 줄을 세우지 않는다(시안 R3 빈 달). */}
-        {response.summary.total === 0 && conditions.result === null ? null : (
-          <ResultChips chips={head.chips} value={conditions.result} onChange={control.setResult} />
-        )}
-      </div>
+      <ResultsTop
+        hero={<MineHero head={head} subject={subject} />}
+        conditions={
+          <>
+            <MonthTabs months={head.months} businessIds={conditions.businessIds} />
+            {businesses.length > 1 ? (
+              <BusinessFilter
+                businesses={businesses}
+                selected={conditions.businessIds[0] ?? null}
+                onChange={control.setBusiness}
+              />
+            ) : null}
+            {/* 넣은 공고가 없는 달은 거를 것이 없어 0건 칩 줄을 세우지 않는다(시안 R3 빈 달). */}
+            {response.summary.total === 0 && conditions.result === null ? null : (
+              <ResultChips chips={head.chips} value={conditions.result} onChange={control.setResult} />
+            )}
+          </>
+        }
+      />
       {!filtered && response.summary.total === 0 ? (
         // 넣은 공고가 없는 달은 달 이름으로 말하고 앞 달로 건너가게 한다(시안 R3 빈 달). `이번 달`로 말하면 지난달에 틀린다.
         <div className='mt-4'>

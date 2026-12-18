@@ -66,7 +66,7 @@ test.beforeEach(async ({ page }) => {
 async function openResults(page: Page, width: number, path = '/results') {
   await page.setViewportSize({ width, height: width === 400 ? 860 : 900 });
   await page.goto(path);
-  await expect(page.locator('[data-slot="mine-hero"]')).toBeVisible();
+  await expect(page.locator('[data-slot="results-hero"]')).toBeVisible();
 }
 
 /** 표지 읽기 주기(30초)를 시계로 앞당겨 `expected`가 보일 때까지 다음 읽기를 부른다. */
@@ -256,7 +256,7 @@ test.describe('사업장 3곳', () => {
     await page.keyboard.press('Escape');
     await page.screenshot({ path: `${SHOTS}/mine-3-1366.png` });
     await page.setViewportSize({ width: 2560, height: 900 });
-    await expect(page.locator('[data-slot="mine-hero"]')).toBeVisible();
+    await expect(page.locator('[data-slot="results-hero"]')).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/mine-3-2560.png` });
   });
 });

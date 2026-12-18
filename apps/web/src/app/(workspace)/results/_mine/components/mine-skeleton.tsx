@@ -4,6 +4,7 @@
  */
 import { Skeleton } from '@/shared/ui/skeleton';
 
+import { HeroSkeleton } from '@/app/(workspace)/results/_components/hero-skeleton';
 import { ResultsBoard } from '@/app/(workspace)/results/_components/results-board';
 
 const ROWS = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -12,7 +13,7 @@ export function MineScreenSkeleton() {
   return (
     <ResultsBoard label='내 공고' aside={<Skeleton className='h-chip w-40 rounded-chip' />}>
       <div aria-hidden>
-        <div className='mx-2 mt-3 h-27 rounded-summary bg-surface max-sm:mx-1 max-sm:mt-2' />
+        <HeroSkeleton />
         <div className='flex items-center gap-3 p-2 pt-3'>
           <Skeleton className='h-chip w-56 rounded-chip' />
           <Skeleton className='h-chip w-40 rounded-chip' />
