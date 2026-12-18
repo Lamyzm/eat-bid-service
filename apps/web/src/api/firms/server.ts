@@ -19,6 +19,7 @@ export type { FirmBidsRead, FirmProfileRead, FirmSearchRead };
 export async function searchFirmsFromServer(input: {
   readonly q: string;
   readonly cursor?: string;
+  readonly include?: 'main-area';
 }): Promise<FirmSearchRead> {
   return await searchFirmsWith(privateServerRequest, input);
 }

@@ -12,13 +12,23 @@ export type FirmSearchRead =
 
 export async function searchFirmsWith(
   request: ContractRequest,
-  input: { readonly q: string; readonly cursor?: string; readonly signal?: AbortSignal }
+  input: {
+    readonly q: string;
+    readonly cursor?: string;
+    /** 줄마다 주로 낸 지역을 함께 받는다(opt-in, #1110). */
+    readonly include?: 'main-area';
+    readonly signal?: AbortSignal;
+  }
 ): Promise<FirmSearchRead> {
   try {
     const response = await request({
       operation: firmV1Operations.searchFirms,
       path: undefined,
-      query: input.cursor === undefined ? { q: input.q } : { q: input.q, cursor: input.cursor },
+      query: {
+        q: input.q,
+        ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+        ...(input.include === undefined ? {} : { include: input.include })
+      },
       signal: input.signal
     });
     return { kind: 'page', response };

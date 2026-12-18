@@ -23,12 +23,11 @@ import {
   presentHeading,
   presentItems,
   presentMonths,
-  presentSchools,
   presentScope,
   presentSummary,
-  presentWinners,
   type MyFirms
 } from './_utils/present-firm';
+import { presentSchools, presentWinners } from './_rail/utils/present-rail';
 import { presentFirmValues } from './_values/utils/present-firm-values';
 
 export type FirmView =
@@ -140,8 +139,8 @@ export async function loadFirm(dependencies: Dependencies): Promise<FirmView> {
       mine
     }),
     items: presentItems(ready),
-    schools: presentSchools(ready),
-    winners: presentWinners(ready, mine),
+    schools: presentSchools(ready, rows),
+    winners: presentWinners(ready, mine, rows),
     sourceText: '출처 eaT 개찰 결과',
     today: Temporal.Instant.from(ready.meta.asOf)
       .toZonedDateTimeISO('Asia/Seoul')

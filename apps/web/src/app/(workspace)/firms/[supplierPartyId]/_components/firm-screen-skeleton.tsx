@@ -12,7 +12,7 @@ export function FirmScreenSkeleton() {
         slot='firm-screen'
         heading={
           <FirmsTitle>
-            <Skeleton className='h-8 w-56' />
+            <Skeleton className='h-6 w-48' />
           </FirmsTitle>
         }
       >

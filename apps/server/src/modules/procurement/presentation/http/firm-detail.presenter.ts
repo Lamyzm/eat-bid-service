@@ -117,16 +117,27 @@ export function toFirmSearchRowWire(row: FirmSearchRowRecord): FirmSearchRowWire
   };
 }
 
+/**
+ * 업체 찾기 한 쪽이다. 주로 낸 지역은 요청이 `include=main-area`로 원했을 때만(`mainAreas`가 있을 때만) 줄과 근거에 싣는다 — 원하지 않은
+ * 응답에 key가 생기면 그 key를 모르는 옛 web이 strict 응답을 계약 위반으로 읽는다.
+ */
 export function toFirmSearchResponse(gated: Gated<FirmSearchRecord>): FirmSearchV1Response {
   if (gated.kind === "no-pass") return NO_PASS;
   const record = gated.value;
+  const areas = record.mainAreas;
   return {
     state: "ready",
-    rows: record.rows.map(toFirmSearchRowWire),
+    rows: record.rows.map((row) => areas === null
+      ? toFirmSearchRowWire(row)
+      : { ...toFirmSearchRowWire(row), mainArea: codeReferenceWire(areas.byFirm.get(row.supplierPartyId) ?? null) }),
     sameNameCount: record.sameNameCount,
     totalCount: record.totalCount,
     nextCursor: bigintText(record.nextCursor),
     quota: record.quota,
-    meta: { asOf: instantText(record.asOf), lineage: martBuildLineageWire(record.lineage) },
+    meta: {
+      asOf: instantText(record.asOf),
+      lineage: martBuildLineageWire(record.lineage),
+      ...(areas === null ? {} : { mainAreaLineage: martBuildLineageWire(areas.lineage) }),
+    },
   };
 }

@@ -13,7 +13,7 @@ export function SchoolScreenSkeleton() {
         heading={
           <div className='grid gap-2'>
             <SchoolTitle>
-              <Skeleton className='h-8 w-56' />
+              <Skeleton className='h-6 w-48' />
             </SchoolTitle>
             <Skeleton className='h-5 w-32' />
           </div>

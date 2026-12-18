@@ -32,9 +32,21 @@ export interface FirmScopeView {
   readonly widenedNote: string | null;
 }
 
+/** 요약 상자의 칸 하나다. 숫자 칸은 둘째 큰 숫자(24)로, 값을 늘어놓는 칸은 글 한 줄로 선다(시안 core9 firm). */
+export type SummaryCellView =
+  | {
+      readonly kind: 'number';
+      readonly term: string;
+      readonly number: string;
+      readonly unit: string;
+    }
+  | { readonly kind: 'text'; readonly term: string; readonly text: string };
+
 export interface FirmSummaryView {
   readonly auctionNumber: string;
-  readonly stats: readonly { readonly term: string; readonly detail: string }[];
+  /** 넣은 공고 가운데 낙찰 결정이 없던 공고 수 한 줄(`그중 유찰 N건`)이다. */
+  readonly failedText: string;
+  readonly cells: readonly SummaryCellView[];
   /** 근거 한 줄(개찰 기간·이 묶음 공고·모든 묶음 공고·기준 시각)이다. */
   readonly basis: readonly FactItem[];
 }
@@ -68,6 +80,8 @@ export interface FirmItemsView {
 
 export interface SchoolLineView {
   readonly key: string;
+  /** 넣은 공고 표를 이 학교로 거를 때 쓰는 기관 id다. */
+  readonly organizationId: string;
   readonly name: string;
   readonly href: SchoolRoute;
   readonly detail: string;
@@ -80,6 +94,8 @@ export interface WinnerLineView {
   readonly href: FirmRoute | null;
   readonly mine: boolean;
   readonly countText: string;
+  /** 그 업체의 낙찰 값(5건부터 가운데, 아래면 늘어놓음) 한 줄이다. 넣은 공고 줄이 잘려 셀 수 없으면 null이다. */
+  readonly valueText: string | null;
 }
 
 export interface FirmBidRowView {

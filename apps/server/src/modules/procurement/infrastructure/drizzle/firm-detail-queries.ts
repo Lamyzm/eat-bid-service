@@ -75,45 +75,55 @@ export function firmHeadFactsQuery(buildId: bigint, supplierPartyId: bigint): SQ
 }
 
 /**
- * 주로 낸 지역이다(PDR-0027 결정 2). 창 안 이 업체 공고를 참가제한지역 회차 mart의 회차 PK로 짚는다. 시도 전체 제한 줄은 시군구를 가려 주지
- * 않아 빼고, 시군구 줄이 하나라도 있는 공고가 분모다. 여러 시군구에 함께 열린 공고는 그 시군구마다 센다 — 그런 공고에만 낸 업체는 1·2순위가
- * 같아 정하지 않는다.
+ * 업체마다 주로 낸 지역이다(PDR-0027 결정 2). 창 안 그 업체 공고를 참가제한지역 회차 mart의 회차 PK로 짚는다. 시도 전체 제한 줄은 시군구를
+ * 가려 주지 않아 빼고, 시군구 줄이 하나라도 있는 공고가 분모다. 여러 시군구에 함께 열린 공고는 그 시군구마다 센다 — 그런 공고에만 낸 업체는
+ * 1·2순위가 같아 정하지 않는다. 업체마다 따로 순위를 매겨(`partition by`) 업체 상세 한 곳과 업체 찾기 한 쪽이 같은 판정을 한 번에 읽는다.
  */
-export function firmMainAreaQuery(input: {
+export function firmMainAreasQuery(input: {
   readonly firmBuildId: bigint;
   readonly areaBuildId: bigint;
-  readonly supplierPartyId: bigint;
+  readonly supplierPartyIds: readonly bigint[];
   readonly range: FirmOpenedRange;
   readonly minimumAuctions: number;
   readonly minimumShare: number;
 }): SQL {
+  const ids = sql.join(input.supplierPartyIds.map((id) => sql`${id}::bigint`), sql`, `);
   return sql`
     with entries as materialized (
-      select entry.auction_attempt_id
+      select entry.supplier_party_id, entry.auction_attempt_id
         from mart.firm_round_entry entry
-       where ${firmRange(input.firmBuildId, input.supplierPartyId, input.range)}
+       where entry.build_id = ${input.firmBuildId}
+         and entry.supplier_party_id in (${ids})
+         and ${windowPredicate(sql`entry.opened_at`, input.range)}
     ), lines as materialized (
-      select round_row.auction_attempt_id, round_row.eligibility_area_code_value_id as area_id
+      select entries.supplier_party_id, round_row.auction_attempt_id,
+             round_row.eligibility_area_code_value_id as area_id
         from entries
         join mart.eligibility_round round_row
           on round_row.build_id = ${input.areaBuildId}
          and round_row.auction_attempt_id = entries.auction_attempt_id
        where not round_row.whole_sido
-    ), ranked as (
-      select lines.area_id, count(*)::integer as auction_count,
-             row_number() over (order by count(*) desc, lines.area_id) as position
+    ), totals as (
+      select lines.supplier_party_id, count(distinct lines.auction_attempt_id)::integer as auction_count
         from lines
-       group by lines.area_id
+       group by lines.supplier_party_id
+    ), ranked as (
+      select lines.supplier_party_id, lines.area_id, count(*)::integer as auction_count,
+             row_number() over (partition by lines.supplier_party_id order by count(*) desc, lines.area_id) as position
+        from lines
+       group by lines.supplier_party_id, lines.area_id
     ), decided as (
-      select top.area_id
+      select top.supplier_party_id, top.area_id
         from ranked top
-        left join ranked second on second.position = 2
+        join totals on totals.supplier_party_id = top.supplier_party_id
+        left join ranked second on second.supplier_party_id = top.supplier_party_id and second.position = 2
        where top.position = 1
-         and (select count(distinct lines.auction_attempt_id) from lines) >= ${input.minimumAuctions}::integer
-         and top.auction_count >= ${input.minimumShare}::numeric * (select count(distinct lines.auction_attempt_id) from lines)
+         and totals.auction_count >= ${input.minimumAuctions}::integer
+         and top.auction_count >= ${input.minimumShare}::numeric * totals.auction_count
          and (second.auction_count is null or second.auction_count < top.auction_count)
     )
-    select ${codeReferenceJson(sql`decided.area_id`)} as area from decided`;
+    select decided.supplier_party_id::text as supplier_party_id, ${codeReferenceJson(sql`decided.area_id`)} as area
+      from decided`;
 }
 
 /** 창 안 묶음이다. 넣은 공고 많은 순, 같으면 관측된 축 먼저, 그다음 코드·하한율 순이다. */

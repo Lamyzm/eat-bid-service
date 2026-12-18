@@ -53,7 +53,7 @@ import {
   firmBidsQuery,
   firmBundlesQuery,
   firmHeadFactsQuery,
-  firmMainAreaQuery,
+  firmMainAreasQuery,
   firmProfileFactsQuery,
   firmSearchQuery,
 } from "../../src/modules/procurement/infrastructure/drizzle/firm-detail-queries";
@@ -298,8 +298,8 @@ export const planScenarios: readonly PlanScenario[] = [
       await database.execute(firmHeadFactsQuery(1n, samples.supplierPartyId));
       await database.execute(firmBundlesQuery(1n, samples.supplierPartyId, range, 30));
       await database.execute(firmProfileFactsQuery(scope, range.openedFrom.toString(), 5));
-      await database.execute(firmMainAreaQuery({
-        firmBuildId: 1n, areaBuildId: 1n, supplierPartyId: samples.supplierPartyId, range, minimumAuctions: 5, minimumShare: 0.9,
+      await database.execute(firmMainAreasQuery({
+        firmBuildId: 1n, areaBuildId: 1n, supplierPartyIds: [samples.supplierPartyId], range, minimumAuctions: 5, minimumShare: 0.9,
       }));
       await database.execute(firmBidsQuery({ ...scope, awardedOnly: false, organizationId: null, afterAuctionAttemptId: null, limit: 21 }));
       await database.execute(firmSearchQuery({

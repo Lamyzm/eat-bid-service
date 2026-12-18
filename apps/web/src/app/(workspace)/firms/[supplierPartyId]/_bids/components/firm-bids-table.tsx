@@ -1,5 +1,5 @@
 /**
- * @module 책임: 이 업체가 넣은 공고 표 판 — `전체 / 낙찰만` 탭, 처음 20줄과 `N건 모두 보기`, 줄마다 개찰일·학교(공고 상세 링크)·이 업체 값·결과·
+ * @module 책임: 이 업체가 넣은 공고 표 판 — `전체 / 낙찰만` 탭, 오른쪽 열에서 고른 학교 거르기와 `해제`, 처음 20줄과 `N건 모두 보기`, 줄마다 개찰일·학교(공고 상세 링크)·이 업체 값·결과·
  * 낙찰과 차이·낙찰 값·하한선·낙찰 업체·참여 — 를 그린다. 좁은 폭에서는 견줌 칸을 접는다.
  */
 'use client';
@@ -26,6 +26,7 @@ import type {
   FirmBidRowView,
   FirmBidsView
 } from '@/app/(workspace)/firms/[supplierPartyId]/_utils/firm-view';
+import { useSchoolFilter } from '../hooks/use-school-filter';
 
 /** 처음 보이는 줄 수다(#938 인수 기준 "처음 줄 수를 줄이고 모두 보기"). */
 const FIRST_ROWS = 20;
@@ -82,8 +83,13 @@ function Row({ row }: { readonly row: FirmBidRowView }) {
 export function FirmBidsTable({ view }: { readonly view: FirmBidsView }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState(false);
-  const awardedCount = view.rows.filter((row) => row.awarded).length;
-  const rows = filter === 'awarded' ? view.rows.filter((row) => row.awarded) : view.rows;
+  const [school, setSchool] = useSchoolFilter();
+  // 주소의 학교가 이 범위 줄에 없으면(손으로 고친 주소·범위를 바꾼 뒤) 거르지 않는다 — 빈 표로 이유 없이 비우지 않는다.
+  const schoolName = view.rows.find((row) => row.organizationId === school)?.school ?? null;
+  const inSchool =
+    schoolName === null ? view.rows : view.rows.filter((row) => row.organizationId === school);
+  const awardedCount = inSchool.filter((row) => row.awarded).length;
+  const rows = filter === 'awarded' ? inSchool.filter((row) => row.awarded) : inSchool;
   const shown = open ? rows : rows.slice(0, FIRST_ROWS);
   return (
     <section
@@ -92,7 +98,11 @@ export function FirmBidsTable({ view }: { readonly view: FirmBidsView }) {
       className='grid min-w-0 grid-cols-1 content-start gap-3 rounded-panel bg-panel px-panel py-5 shadow-panel'
     >
       <div className='flex items-baseline justify-between gap-3'>
-        <h2 id='firm-bids-title' className='text-label font-bold text-ink-1'>
+        <h2
+          id='firm-bids-title'
+          tabIndex={-1}
+          className='text-label font-bold text-ink-1 outline-none'
+        >
           넣은 공고
         </h2>
         <span className='text-table text-ink-3'>{formatCount(view.totalCount)}</span>
@@ -109,6 +119,23 @@ export function FirmBidsTable({ view }: { readonly view: FirmBidsView }) {
           <TabsTrigger value='awarded'>낙찰만 {formatCount(awardedCount)}</TabsTrigger>
         </TabsList>
       </Tabs>
+      {schoolName === null ? null : (
+        <div data-slot='firm-bids-school' className='flex flex-wrap items-center gap-2 text-table'>
+          <span className='rounded-chip bg-brand-weak px-2.5 py-1 font-semibold text-brand-strong'>
+            {schoolName}
+          </span>
+          <button
+            type='button'
+            onClick={() => {
+              void setSchool(null);
+              setOpen(false);
+            }}
+            className='rounded-chip font-semibold text-ink-2 underline-offset-4 hover:text-ink-1 hover:underline focus-visible:underline'
+          >
+            해제
+          </button>
+        </div>
+      )}
       {rows.length === 0 ? (
         <p className='py-2 text-table text-ink-3'>
           {filter === 'awarded'

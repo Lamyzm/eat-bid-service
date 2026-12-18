@@ -135,17 +135,18 @@ export interface FirmDetailReader {
   readMainAreaLineage(): Promise<MartBuildLineage | null>;
   readHeadFacts(input: { readonly buildId: bigint; readonly supplierPartyId: bigint }): Promise<FirmHeadFacts>;
   /**
-   * 주로 낸 지역이다(PDR-0027 결정 2). 창 안 이 업체 공고를 참가제한지역 회차 mart에서 짚어, 시군구를 가려 주는 공고가 `minimumAuctions`
-   * 이상이고 한 시군구가 `minimumShare` 이상이며 1·2순위가 같지 않을 때만 낸다.
+   * 업체마다 주로 낸 지역이다(PDR-0027 결정 2). 창 안 그 업체 공고를 참가제한지역 회차 mart에서 짚어, 시군구를 가려 주는 공고가
+   * `minimumAuctions` 이상이고 한 시군구가 `minimumShare` 이상이며 1·2순위가 같지 않을 때만 낸다. 정하지 못한 업체는 결과에 없다.
+   * 업체 상세(한 곳)와 업체 찾기(한 쪽 100곳까지)가 같은 판정을 한 번의 질의로 읽는다(#1110).
    */
-  readMainArea(input: {
+  readMainAreas(input: {
     readonly firmBuildId: bigint;
     readonly areaBuildId: bigint;
-    readonly supplierPartyId: bigint;
+    readonly supplierPartyIds: readonly bigint[];
     readonly range: FirmOpenedRange;
     readonly minimumAuctions: number;
     readonly minimumShare: number;
-  }): Promise<CodeReferenceRecord | null>;
+  }): Promise<ReadonlyMap<bigint, CodeReferenceRecord>>;
   /** 창 안 묶음들이다. 넣은 공고 많은 순이고 `limit`까지다. */
   readBundles(input: { readonly buildId: bigint; readonly supplierPartyId: bigint; readonly range: FirmOpenedRange; readonly limit: number }): Promise<readonly FirmBundleRecord[]>;
   /** 낙찰 방식 코드 참조다. 없는 코드면 null이다. */

@@ -1,11 +1,23 @@
 /**
- * @module 책임: 오른쪽 열 `자주 넣은 학교` 판 — 이 범위에서 넣은 공고 많은 학교 다섯(학교 상세 링크, 넣은 공고·낙찰 수) — 을 그린다.
+ * @module 책임: 오른쪽 열 `자주 넣은 학교` 판 — 이 범위에서 넣은 공고 많은 학교 다섯(학교 상세 링크, `표에서 보기`, 넣은 공고·낙찰·마지막 날) — 을
+ * 그린다. `표에서 보기`는 넣은 공고 표를 그 학교로 거르고 표로 초점을 옮긴다(시안 core9 firm).
  */
+'use client';
+
 import Link from 'next/link';
 
 import type { SchoolLineView } from '@/app/(workspace)/firms/[supplierPartyId]/_utils/firm-view';
+import { useSchoolFilter } from '@/app/(workspace)/firms/[supplierPartyId]/_bids/hooks/use-school-filter';
+
+/** 넣은 공고 표 판의 제목이다. 거른 뒤 그리로 스크롤하고 초점을 옮겨, 누른 결과가 화면 밖에서 조용히 바뀌지 않게 한다. */
+function goToTable() {
+  const title = document.getElementById('firm-bids-title');
+  title?.scrollIntoView({ block: 'start' });
+  title?.focus({ preventScroll: true });
+}
 
 export function FrequentSchools({ lines }: { readonly lines: readonly SchoolLineView[] }) {
+  const [, setSchool] = useSchoolFilter();
   return (
     <section
       aria-labelledby='firm-schools-title'
@@ -25,7 +37,7 @@ export function FrequentSchools({ lines }: { readonly lines: readonly SchoolLine
           {lines.map((line, index) => (
             <li
               key={line.key}
-              className={`grid gap-0.5 px-1 py-2 text-table ${index > 0 ? 'border-t border-line' : ''}`}
+              className={`grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 px-1 py-2 text-table ${index > 0 ? 'border-t border-line' : ''}`}
             >
               <Link
                 href={line.href}
@@ -33,7 +45,17 @@ export function FrequentSchools({ lines }: { readonly lines: readonly SchoolLine
               >
                 {line.name}
               </Link>
-              <span className='text-ink-3 tabular-nums'>{line.detail}</span>
+              <button
+                type='button'
+                aria-label={`${line.name} 넣은 공고를 표에서 보기`}
+                onClick={() => {
+                  void setSchool(line.organizationId).then(goToTable);
+                }}
+                className='rounded-chip font-semibold text-brand-strong underline-offset-4 hover:underline focus-visible:underline'
+              >
+                표에서 보기
+              </button>
+              <span className='col-span-2 text-ink-3 tabular-nums'>{line.detail}</span>
             </li>
           ))}
         </ul>
