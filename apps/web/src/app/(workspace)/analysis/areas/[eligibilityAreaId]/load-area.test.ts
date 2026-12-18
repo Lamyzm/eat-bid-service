@@ -122,15 +122,18 @@ describe('지역 상세 조립(loadArea)', () => {
     expect(view.answerSample).toBe('공고 1,988건');
   });
 
-  test('요약 칸은 공고·학교, 보통 참여, 하한미달(정수 %), 다른 지역과 함께 제한한 공고, 시도 전체로 제한한 공고다', async () => {
+  test('요약 칸은 공고·학교, 보통 참여, 하한미달(정수 %), 이 지역만 연 공고, 함께 연 공고, 시도 전체를 연 공고다', async () => {
     const view = await ready(GIMHAE_ID);
     expect(view.stats.map((stat) => stat.term)).toEqual([
       '지난 12달 공고',
       '보통 참여',
       '하한미달',
-      '다른 지역과 함께 제한한 공고',
-      '경남 전체로 제한한 공고'
+      '이 지역만 연 공고',
+      '함께 연 공고',
+      '경남 전체를 연 공고'
     ]);
+    // 경남 전체를 연 공고는 전국 응답의 경남 전체 줄이다.
+    expect(view.stats[5]?.detail).toEqual({ kind: 'value', text: '1,765건' });
     expect(view.stats[0]?.detail).toEqual({ kind: 'value', text: '1,988건 · 학교 221곳' });
     expect(view.stats[1]?.detail).toEqual({ kind: 'value', text: '68곳' });
     expect(view.stats[2]?.detail).toEqual({ kind: 'value', text: '참여 업체 중 45%' });

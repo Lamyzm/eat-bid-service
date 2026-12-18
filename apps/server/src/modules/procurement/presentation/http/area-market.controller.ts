@@ -16,6 +16,7 @@ import {
   areaMarketV1Operations,
   myAreasV1Operations,
   type AreaConditionsQuery,
+  type AreaDistributionQuery,
   type AreaDistributionV1Response,
   type AreaOrganizationsV1Response,
   type AreaSummaryV1Response,
@@ -128,9 +129,12 @@ export class AreaMarketController {
   @ResponseSchema(distribution.successResponses[200].schema)
   async distribution(
     @Param("eligibilityAreaId", areaParam) eligibilityAreaId: string,
-    @Query(new StandardSchemaPipe(distribution.querySchema)) query: AreaConditionsQuery,
+    @Query(new StandardSchemaPipe(distribution.querySchema)) query: AreaDistributionQuery,
   ): Promise<AreaDistributionV1Response> {
-    return toAreaDistributionResponse(await answer(this.runner, this.market.distribution(inputOf(eligibilityAreaId, query))));
+    return toAreaDistributionResponse(await answer(
+      this.runner,
+      this.market.distribution(inputOf(eligibilityAreaId, query), query.bins === "fine" ? "fine" : "standard"),
+    ));
   }
 
   @Get(organizations.handlerPath)

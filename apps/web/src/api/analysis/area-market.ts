@@ -100,7 +100,8 @@ export async function getAreaDistributionWith(
       request({
         operation,
         path: { eligibilityAreaId: input.eligibilityAreaId },
-        query: operation.querySchema.parse(areaQuery(input)),
+        // 분포 그림은 0~+0.3%p를 0.01%p 칸으로 그린다(core9, #1109). 경계는 응답이 싣는다.
+        query: operation.querySchema.parse({ ...areaQuery(input), bins: 'fine' }),
         signal: input.signal
       }),
     request

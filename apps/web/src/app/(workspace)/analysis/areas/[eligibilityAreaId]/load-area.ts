@@ -62,6 +62,8 @@ export interface AreaReady {
   readonly stats: readonly { readonly term: string; readonly detail: AreaFigureText }[];
   readonly conditions: ConditionsView;
   readonly awards: AwardsView;
+  /** 첫 그림(낙찰 값 분포 막대, core9)의 서버 구간이다. 표본이 모자라거나 못 읽었으면 null이고 그림은 점 그림·공고 표로 남는다. */
+  readonly bars: AreaDistributionV1Response | null;
   readonly months: MonthsView;
   readonly schools: Section<{ readonly kind: 'rows'; readonly rows: readonly SchoolRowView[] }>;
   readonly winners: Section<{ readonly kind: 'rows'; readonly rows: readonly WinnerRowView[] }>;
@@ -149,6 +151,18 @@ function recordOf(read: MyAreaRecordRead | null, businesses: readonly AreaBusine
   return presentRecord(read.response, businesses);
 }
 
+/** 같은 시도 `전체` 코드로 연 공고 수다. 전국 응답의 그 시도 전체 줄이고, 못 읽었으면 null이다. */
+function wholeSidoCountOf(
+  national: Awaited<ReturnType<AreaReaders['readNational']>> | null,
+  summary: AreaSummaryV1Response
+): number | null {
+  const sidoId = summary.area.sido?.codeValueId;
+  if (national === null || sidoId === undefined) return null;
+  const sido = national.sidos.find((row) => row.sido.codeValueId === sidoId);
+  if (sido === undefined) return null;
+  return sido.whole?.auctionCount ?? 0;
+}
+
 export async function loadArea(
   eligibilityAreaId: string,
   search: AreaSearch,
@@ -202,13 +216,14 @@ export async function loadArea(
     heading,
     answer: presentAnswer(response),
     answerSample: aboveFloor.kind === 'value' ? `공고 ${formatCount(aboveFloor.count)}` : null,
-    stats: presentStats(response, search.period),
+    stats: presentStats(response, search.period, wholeSidoCountOf(national, response)),
     conditions: presentConditions(response, search),
     awards: presentAwards({
       summary: response,
       points: points?.kind === 'points' ? points.response : null,
       organizations: okOf(organizations)
     }),
+    bars: okOf(distribution)?.tooFew === false ? okOf(distribution) : null,
     months: presentMonths(okOf(distribution)),
     schools: presentSchools(okOf(organizations)),
     winners: presentWinners(okOf(winners), businesses.suppliers),

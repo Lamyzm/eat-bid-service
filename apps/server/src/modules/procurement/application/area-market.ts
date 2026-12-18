@@ -11,6 +11,7 @@ import type { AwardPointPeriodBounds } from "./award-points-reader";
 import { ProcurementDependencyUnavailable } from "./failures";
 import {
   AREA_DISTRIBUTION_EDGES,
+  AREA_DISTRIBUTION_FINE_EDGES,
   AREA_MARKET_CALCULATION_VERSION,
   AREA_TABLE_LIMIT,
   EMPTY_FACET_COUNTS,
@@ -188,17 +189,19 @@ export class AreaMarket {
     });
   }
 
-  distribution(input: AreaMarketInput): Effect.Effect<AreaDistributionResult, AreaMarketFailure> {
+  /** `fine`은 0~+0.3%p를 0.01%p 칸으로 센다(core9 분포 그림). 기본은 0~1%p 0.05%p 칸이다. */
+  distribution(input: AreaMarketInput, scale: "standard" | "fine" = "standard"): Effect.Effect<AreaDistributionResult, AreaMarketFailure> {
+    const edges = scale === "fine" ? AREA_DISTRIBUTION_FINE_EDGES : AREA_DISTRIBUTION_EDGES;
     return this.inArea(input, async (scope) => {
       if (scope.build === null) return { area: scope.area, tooFew: true, bins: [], months: [], meta: areaMetaOf(null, input.period, 0) };
-      const read = await this.reader.distribution({ ...scope, build: scope.build }, AREA_DISTRIBUTION_EDGES);
+      const read = await this.reader.distribution({ ...scope, build: scope.build }, edges);
       const tooFew = figureOf({ value: read.sampleCount, count: read.sampleCount }).kind === "too-few";
       return {
         area: scope.area,
         tooFew,
         bins: tooFew ? [] : read.binCounts.map((count, index) => ({
-          from: AREA_DISTRIBUTION_EDGES[index - 1] ?? null,
-          to: AREA_DISTRIBUTION_EDGES[index] ?? null,
+          from: edges[index - 1] ?? null,
+          to: edges[index] ?? null,
           count,
         })),
         months: read.months.map((month) => ({ ...month, aboveFloorPp: figureOf(month.aboveFloorPp) })),

@@ -122,13 +122,15 @@ export function presentAreaList(input: Input): AreaListView {
   const mineSource = input.overview.areas.filter(
     (row) => input.businessId === null || row.businessIds.includes(input.businessId)
   );
-  // 내 지역은 지금 열린 공고가 많은 곳부터(오늘 할 일이 있는 곳), 같으면 공고 많은 곳부터 둔다(시안). 표본이 모자란 곳은 뒤로.
+  // 내 지역은 사업장이 많이 넣을 수 있는 곳부터, 같으면 지금 열린 공고가 많은 곳(오늘 할 일이 있는 곳), 공고 많은 곳 순이다(core9 #1109).
+  // 표본이 모자란 곳은 뒤로.
   const mine = mineSource
     .map((row) =>
       mineRow(row, input.businessId, participantsById.get(row.reference.area.codeValueId) ?? null)
     )
     .toSorted(
       (a, b) =>
+        (b.businessCount ?? 0) - (a.businessCount ?? 0) ||
         (b.openCount ?? 0) - (a.openCount ?? 0) ||
         tooFewLast(a) - tooFewLast(b) ||
         b.auctionCount - a.auctionCount
@@ -137,7 +139,13 @@ export function presentAreaList(input: Input): AreaListView {
     .map(otherRow)
     .toSorted((a, b) => tooFewLast(a) - tooFewLast(b) || b.auctionCount - a.auctionCount);
   const all = [...mine, ...others];
-  const selectedId = all.find((row) => row.id === input.requestedId)?.id ?? all[0]?.id ?? null;
+  // 처음 여는 지역은 사업장이 가장 많은 시군구다(core9). 시도 전체 줄은 공고가 넓게 섞여 내 지역의 첫 답으로 두지 않는다.
+  const wholeIds = new Set(
+    input.overview.areas.filter((row) => row.reference.wholeSido).map((row) => row.reference.area.codeValueId)
+  );
+  const firstSigungu = mine.find((row) => !wholeIds.has(row.id));
+  const selectedId =
+    all.find((row) => row.id === input.requestedId)?.id ?? firstSigungu?.id ?? all[0]?.id ?? null;
   const mark = (rows: typeof all) =>
     rows.map((row) => ({ ...row, current: row.id === selectedId }));
   const sidoNames = [...new Set(others.map((row) => row.sido).filter((sido) => sido !== null))];

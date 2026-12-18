@@ -28,12 +28,13 @@ import {
   type BidValueCellView
 } from '@/entities/bid-value-cell/utils/present-bid-value';
 import type { OpenNoticeView } from '@/entities/open-notice/components/open-notice-item';
+import { buildAreaDetailRoute, type AreaDetailRoute } from '@/routing/analysis';
 import { buildAuctionRoute } from '@/routing/auction';
 import { ANALYSIS_PERIOD_LABEL, type AnalysisPeriod } from '@/shared/lib/analysis-search';
 import { formatCount } from '@/shared/lib/number-format';
 import type { AnswerNumberView } from '@/shared/ui/answer-number';
 
-import { presentAreaDistribution } from './present-area-distribution';
+import { presentAreaDistribution } from '@/entities/area-distribution/utils/present-area-distribution';
 
 const KST = 'Asia/Seoul';
 const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'] as const;
@@ -69,6 +70,8 @@ export interface AreaPaneView {
   readonly id: string;
   readonly title: string;
   readonly subtitle: string;
+  /** 판 머리 `지역 상세 ›`가 가는 그 지역 상세 화면이다(core9). 고른 기간이 이어진다. */
+  readonly detailHref: AreaDetailRoute;
   readonly answer: AnswerNumberView;
   /** 답 숫자 위 이름의 표본 글 `공고 1,296건`이다. */
   readonly answerSample: string | null;
@@ -259,6 +262,7 @@ export function presentAreaPane(input: Input): AreaPaneView {
     id: input.id,
     title: areaFullTitle(name),
     subtitle: `${reference.wholeSido ? '시도 전체로 참가를 제한한 공고' : '참가제한지역'} · ${period}`,
+    detailHref: buildAreaDetailRoute({ areaId: input.id, period: input.period }),
     answer: answerOf(summary),
     answerSample:
       numbers.aboveFloorPp.kind === 'value'

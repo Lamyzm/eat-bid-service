@@ -90,9 +90,15 @@ export function presentAnswer(summary: AreaSummaryV1Response): AnswerNumberView 
 
 const value = (text: string): AreaFigureText => ({ kind: 'value', text });
 
+/**
+ * 요약 칸이다(core9 `이 지역만 연 · 함께 연 · 경남 전체를 연`). `이 지역만 연`은 이 지역 공고에서 다른 지역과 함께 연 공고를 뺀 수다.
+ * `경남 전체를 연`은 같은 시도 `전체` 코드로 연 공고 수(전국 응답의 그 시도 전체 줄)다 — 이 지역 업체도 넣을 수 있는 공고라 함께 보인다.
+ * 그 줄을 못 읽었으면 칸을 비운다.
+ */
 export function presentStats(
   summary: AreaSummaryV1Response,
-  period: AnalysisPeriod
+  period: AnalysisPeriod,
+  wholeSidoCount: number | null
 ): readonly { readonly term: string; readonly detail: AreaFigureText }[] {
   const numbers = summary.summary;
   const sido = areaName(summary).sido;
@@ -105,13 +111,20 @@ export function presentStats(
     },
     { term: '보통 참여', detail: participantsText(numbers.participants) },
     { term: '하한미달', detail: belowFloorText(numbers.belowFloor) },
-    { term: '다른 지역과 함께 제한한 공고', detail: value(formatCount(numbers.jointAreaCount)) },
+    {
+      term: '이 지역만 연 공고',
+      detail: value(formatCount(Math.max(0, numbers.auctionCount - numbers.jointAreaCount)))
+    },
+    { term: '함께 연 공고', detail: value(formatCount(numbers.jointAreaCount)) },
     ...(summary.area.wholeSido
       ? []
       : [
           {
-            term: `${sido ?? '시도'} 전체로 제한한 공고`,
-            detail: value(formatCount(numbers.withWholeSidoCount))
+            term: `${sido ?? '시도'} 전체를 연 공고`,
+            detail:
+              wholeSidoCount === null
+                ? ({ kind: 'empty', reason: '시도 전체 공고 수를 불러오지 못했어요.' } as const)
+                : value(formatCount(wholeSidoCount))
           }
         ])
   ];

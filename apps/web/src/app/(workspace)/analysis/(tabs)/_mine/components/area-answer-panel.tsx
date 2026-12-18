@@ -1,7 +1,8 @@
 /**
- * @module 책임: 고른 지역 판의 첫 덩이(제목·답 숫자·요약 칸·분포 그림·기준 한 줄)를 그린다.
+ * @module 책임: 고른 지역 판의 첫 덩이(제목과 `지역 상세 ›`·답 숫자·요약 칸·분포 그림·기준 한 줄)를 그린다.
  */
 import { customerStateCopy } from '@eatbid/state-words';
+import Link from 'next/link';
 
 import { AreaFigure } from '@/entities/area-figure/components/area-figure';
 import { AnswerNumber } from '@/shared/ui/answer-number';
@@ -16,16 +17,25 @@ import { AreaDistributionSlot } from './area-distribution-slot';
 export function AreaAnswerPanel({ pane }: { readonly pane: AreaPaneView }) {
   return (
     <Card variant='kit' className='mine-a gap-5 p-5'>
-      <div>
-        {/* 판 안에서 기간을 바꿔 그림이 빠지면 판이 사라지고 초점이 이 제목으로 온다(`ClearChartExpand`). */}
-        <h2
-          id='area-pane-title'
-          tabIndex={-1}
-          className='text-heading font-bold text-ink-1 outline-none'
+      <div className='flex items-start justify-between gap-4'>
+        <div className='min-w-0'>
+          {/* 판 안에서 기간을 바꿔 그림이 빠지면 판이 사라지고 초점이 이 제목으로 온다(`ClearChartExpand`). */}
+          <h2
+            id='area-pane-title'
+            tabIndex={-1}
+            className='text-heading font-bold text-ink-1 outline-none'
+          >
+            {pane.title}
+          </h2>
+          <p className='text-table text-ink-3'>{pane.subtitle}</p>
+        </div>
+        {/* 같은 지역의 달마다·학교·낙찰 업체는 지역 상세가 맡는다(core9 판 머리 오른쪽). */}
+        <Link
+          href={pane.detailHref}
+          className='shrink-0 text-table font-medium text-ink-2 hover:text-brand-strong hover:underline'
         >
-          {pane.title}
-        </h2>
-        <p className='text-table text-ink-3'>{pane.subtitle}</p>
+          지역 상세 ›<span className='sr-only'> {pane.title}</span>
+        </Link>
       </div>
       <div className='flex flex-col gap-1'>
         <h3 className='text-table font-medium text-ink-3'>
