@@ -24,7 +24,7 @@ describe('분포 표시 모델 글(distribution-view)', () => {
     const mark = (gapPp: string) => ({ gapPp, businessName: '한빛미트', dateText: '12-03', won: false });
     expect(
       foldedNote({ ...SAMPLE_DISTRIBUTION, axis, marks: [mark('-0.2'), mark('-0.06'), mark('-0.01')] })
-    ).toBe('하한선보다 0.05%p 넘게 아래로 넣은 값 2건은 맨 왼쪽에 모아 그려요.');
+    ).toBe('하한선보다 0.05%p 넘게 낮게 낸 값 2건은 맨 왼쪽에 모아 그려요.');
     expect(foldedNote({ ...SAMPLE_DISTRIBUTION, axis, marks: [mark('-0.01')] })).toBeNull();
   });
 
