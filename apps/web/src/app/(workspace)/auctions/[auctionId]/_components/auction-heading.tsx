@@ -27,7 +27,10 @@ function pairs(items: readonly Fact[]): readonly (readonly Fact[])[] {
 
 function HeadingFacts({ items }: { readonly items: readonly Fact[] }) {
   return (
-    <dl className='flex flex-wrap gap-y-1 text-table tabular-nums md:justify-end'>
+    <dl
+      data-slot='heading-facts'
+      className='flex flex-wrap gap-y-1 text-table tabular-nums md:justify-end'
+    >
       {pairs(items).map((group) => (
         <div
           key={group[0]?.term}

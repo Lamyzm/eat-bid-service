@@ -9,6 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   AUCTION_FIXTURE_RESET_PATH,
   CROWDED_AUCTION_ID,
+  FAILED_AUCTION_ID,
   ROSTER_ARRIVE_PATH,
   SETTLED_AUCTION_ID,
   UPCOMING_AUCTION_ID,
@@ -269,7 +270,7 @@ test.describe('긴 실명 사업장 10곳 계정', () => {
     await expect(waiting).toHaveRole('status');
     const heights = async () =>
       page.evaluate(() =>
-        ['value-place-panel', 'floor-spread-panel'].map(
+        ['value-place-panel', 'floor-spread-panel', 'heading-facts'].map(
           (slot) =>
             document.querySelector(`[data-slot="${slot}"]`)?.getBoundingClientRect().height ?? 0
         )
@@ -281,6 +282,47 @@ test.describe('긴 실명 사업장 10곳 계정', () => {
     await expect(page.locator('[data-slot="value-place-panel"]')).toContainText('90.048%');
     expect(await heights()).toEqual(before);
     await page.request.get(`${FIXTURE_ORIGIN}${AUCTION_FIXTURE_RESET_PATH}`);
+  });
+
+  test('1920폭 개찰 뒤 화면은 위 세 칸(값이 놓인 자리·하한선 둘레·내 결과)과 아래 두 칸(명단·지난 낙찰)으로 선다', async ({
+    page
+  }) => {
+    await open(page, CROWDED_AUCTION_ID, 1920);
+    await expect(page.locator('[data-slot="floor-spread-panel"]')).toBeVisible();
+    const box = async (selector: string) => {
+      const found = await page.locator(selector).first().boundingBox();
+      if (found === null) throw new Error(`${selector} 없음`);
+      return found;
+    };
+    const place = await box('[data-slot="value-place-panel"]');
+    const spread = await box('[data-slot="floor-spread-panel"]');
+    const rail = await box('[aria-label="내 결과"]');
+    const roster = await box('[data-slot="roster-panel"]');
+    const past = await box('[data-slot="past-awards-mini"]');
+    expect(spread.y).toBe(place.y);
+    expect(rail.y).toBe(place.y);
+    expect(place.x).toBeLessThan(spread.x);
+    expect(spread.x).toBeLessThan(rail.x);
+    expect(past.y).toBe(roster.y);
+    expect(roster.y).toBeGreaterThan(place.y + place.height);
+    expect(roster.x).toBe(place.x);
+    expect(past.x).toBe(spread.x);
+  });
+
+  test('유찰 공고는 유찰 한 덩이와 개찰 시각을 내고 같은 날 공고 줄은 품목·금액 한 줄로 판 안에 든다', async ({
+    page
+  }) => {
+    await open(page, FAILED_AUCTION_ID, 1920);
+    const failed = page.locator('[data-slot="failed-state"]');
+    await expect(failed).toContainText('유찰이에요');
+    await expect(failed).toContainText(/\d+월 \d+일 \d{2}:\d{2} 개찰/u);
+    await expect(page.locator('[data-slot="heading-facts"]')).toContainText('유찰');
+    const sameDay = page.locator('[data-slot="same-day"]');
+    await expect(sameDay).toContainText('같은 날 이 학교 공고');
+    const overflow = await sameDay
+      .locator('a')
+      .evaluateAll((links) => links.map((link) => link.scrollWidth - link.clientWidth));
+    expect(Math.max(...overflow)).toBeLessThanOrEqual(0);
   });
 
   for (const width of [400, 1366]) {

@@ -15,6 +15,11 @@ import { kstClock, kstDate } from './kst-time';
 /** 품목을 모르는 공고다. 긴 공고 이름은 오른쪽 칸에 들어가지 않아 품목 자리를 대신하지 않는다. */
 const UNKNOWN_ITEM = '품목 모름';
 
+/** 품목 줄 글이다. eaT 품목 라벨은 쉼표 앞뒤에 빈칸이 들쭉날쭉해(`육류 , 가금류`) 읽을 때 끊기므로 쉼표 둘레 빈칸만 고른다. 낱말은 바꾸지 않는다. */
+function itemText(label: string | null | undefined): string {
+  return label === null || label === undefined ? UNKNOWN_ITEM : label.replace(/\s*,\s*/gu, ', ');
+}
+
 /**
  * 지역 점을 읽을 참가제한지역이다. 공고의 첫 참가제한지역을 쓴다 — 공고지역(시군구)과 참가제한지역은 다른 코드 체계라 이름으로 짝짓지
  * 않는다(AGENTS 6). 참가제한지역이 여럿인 공고는 eaT가 실은 첫 지역이 대표다.
@@ -40,7 +45,7 @@ export function sameDayFromOpen(
   return rows.map((row) => ({
     auctionId: row.auctionAttemptId,
     href: buildAuctionRoute({ auctionId: row.auctionAttemptId }),
-    itemText: row.itemLabel ?? items.get(row.auctionAttemptId) ?? UNKNOWN_ITEM,
+    itemText: itemText(row.itemLabel ?? items.get(row.auctionAttemptId)),
     amountText: row.baseAmount === null ? '–' : moneyText(row.baseAmount.amount),
     detail: null
   }));
@@ -80,7 +85,7 @@ export function sameDayFromPast(
       return {
         auctionId: row.auctionId,
         href: buildAuctionRoute({ auctionId: row.auctionId }),
-        itemText: items.get(row.auctionId) ?? UNKNOWN_ITEM,
+        itemText: itemText(items.get(row.auctionId)),
         amountText: row.baseText,
         detail: `${openedAt === undefined ? '' : `${kstClock(openedAt)} 개찰 · `}참여 ${row.bidderText} · ${row.gapText}`
       };
