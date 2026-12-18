@@ -9,13 +9,15 @@ import { intakeRunIdSchema, intakeTodayKindSchema, intakeTodayV1ResponseSchema }
 /**
  * 갈래(`kind`)는 필수다 — 새 공고 칸과 개찰 결과 칸을 화면이 따로 부른다. `sido`는 eaT 공고지역 시도 code value id이고, `runId`는 그 회차의
  * 줄만 받을 때 쓴다. `cursor`는 앞 쪽 마지막 줄의 공고 id이며 그 줄이 오늘 줄에서 사라졌으면 400이다 — 빈 쪽으로 위장하면 "끝"과
- * "목록이 바뀜"을 가르지 못한다.
+ * "목록이 바뀜"을 가르지 못한다. `include=item`이면 줄마다 품목 라벨(`itemLabel`)을 싣는다 — 배포 중 옛 web이 모르는 key를 받지 않게
+ * 요청한 쪽에만 싣는다(time-and-value-contracts §7).
  */
 export const intakeTodayQuerySchema = z.strictObject({
   kind: intakeTodayKindSchema,
   sido: positiveBigintTextSchema.optional(),
   runId: intakeRunIdSchema.optional(),
   cursor: positiveBigintTextSchema.optional(),
+  include: z.literal("item").optional(),
 }).meta({ id: "IntakeTodayQuery" });
 export type IntakeTodayQuery = z.infer<typeof intakeTodayQuerySchema>;
 

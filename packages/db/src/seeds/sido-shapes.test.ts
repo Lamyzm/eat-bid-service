@@ -2,19 +2,20 @@ import { describe, expect, test } from "bun:test";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 
-import { ELIGIBILITY_AREA_SCHEME, SIDO_SHAPE_SCHEME } from "./code-schemes";
+import { AUCTION_LOCATION_SIDO_SCHEME, ELIGIBILITY_AREA_SCHEME, SIDO_SHAPE_SCHEME } from "./code-schemes";
 import {
+  auctionLocationSidoShapeMappings,
   eligibilitySidoShapeMappings,
-  seedEligibilitySidoShapes,
+  seedSidoShapes,
   SIDO_SHAPE_VALID_FROM,
   sidoShapeCodes,
-} from "./eligibility-sido-shapes";
+} from "./sido-shapes";
 
 const dialect = new PgDialect();
 
 async function capture(): Promise<Array<{ sql: string; params: unknown[] }>> {
   const statements: Array<{ sql: string; params: unknown[] }> = [];
-  await seedEligibilitySidoShapes({
+  await seedSidoShapes({
     execute: async (query) => {
       const built = dialect.sqlToQuery(query as unknown as SQL);
       statements.push({ sql: built.sql, params: built.params });
@@ -52,6 +53,14 @@ describe("시도 지도 도형 seed 선언", () => {
     for (const row of eligibilitySidoShapeMappings) expect(labelByCode.get(row.eligibilityCode)).toBe(row.wholeAreaLabel);
   });
 
+  test("공고지역 시도 코드도 열일곱 도형을 모두 덮고, 두 도형에 걸친 전남광주만 overlaps다", () => {
+    expect(new Set(auctionLocationSidoShapeMappings.map((row) => row.shapeCode))).toEqual(new Set(sidoShapeCodes));
+    for (const row of auctionLocationSidoShapeMappings) {
+      expect(row.sidoCode).toMatch(/^[1-9]\d?$/);
+      expect(row.relation).toBe(row.sidoCode === "18" ? "overlaps" : "exact");
+    }
+  });
+
   test("시작 경계는 세종 출범일 한국 시각 자정이다", () => {
     expect(SIDO_SHAPE_VALID_FROM.toString()).toBe("2012-06-30T15:00:00Z");
   });
@@ -69,7 +78,7 @@ describe("시도 지도 도형 seed SQL", () => {
     expect(mapping!.sql).toContain("insert into core.code_mapping");
     expect(mapping!.sql).toContain("core.code_label_observation");
     expect(mapping!.sql).toContain("where not exists");
-    expect(mapping!.params).toContain(ELIGIBILITY_AREA_SCHEME);
+    expect(mapping!.params).toContainEqual(expect.arrayContaining([ELIGIBILITY_AREA_SCHEME, AUCTION_LOCATION_SIDO_SCHEME]));
     expect(mapping!.params).toContain(SIDO_SHAPE_SCHEME);
     expect(mapping!.params).toContain("reviewed");
   });

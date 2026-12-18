@@ -35,6 +35,19 @@ describe('오늘 수집 줄 묶음', () => {
     expect(first?.kind === 'row' ? first.school : null).toBe('동천유치원');
   });
 
+  test('같은 회차에서 같은 학교가 이어지면 둘째 줄부터 학교 대신 품목만 보인다', () => {
+    const groups = presentTodayGroups(
+      { rows: NOTICE_ROWS, expansions: none, latestRunId: null, asOf: TODAY_AS_OF },
+      (row) => noticeRowView(row, { latestRunId: null, asOf: TODAY_AS_OF })
+    );
+    const rows = groups.flatMap((group) => group.rows).filter((item) => item.kind === 'row');
+    const daejeon = rows.filter((row) => row.school === '대전신일여자고등학교');
+    // 08:50 회차 셋은 묶이고, 08:40 회차의 넷째 줄은 회차가 달라 다시 학교 이름을 쓴다.
+    expect(daejeon.map((row) => row.sameAsAbove)).toEqual([false, true, true, false]);
+    // 회차 첫 줄은 위 회차의 같은 학교와 묶지 않는다.
+    expect(groups.every((group) => group.rows[0]?.kind !== 'row' || !group.rows[0].sameAsAbove)).toBe(true);
+  });
+
   test('회차 줄이 다 보이지 않으면 끝에 `HH:MM에 받은 N건 중 M건 더 보기` 줄을 둔다', () => {
     const groups = presentTodayGroups(
       { rows: NOTICE_ROWS, expansions: none, latestRunId: null, asOf: TODAY_AS_OF },
