@@ -15,8 +15,12 @@ import { areaOrganizationsV1ResponseSchema, areaWinnersV1ResponseSchema } from "
 /** 지역은 eaT 참가제한지역 code value의 숫자 id다(AGENTS 2·6). */
 const areaPathSchema = z.strictObject({ eligibilityAreaId: positiveBigintTextSchema });
 
-/** 전국 탭은 품목·기초금액 칸이 없다(05 §5.4) — 같은 query family에서 두 축을 뺀다. */
+/**
+ * 전국 탭은 품목·기초금액 칸이 없다(05 §5.4) — 같은 query family에서 두 축을 뺀다. `include=awarded`면 낙찰 공고 수와 시도 낙찰 값 가운데를
+ * 함께 싣는다(core9 전국 표, #1108). 배포 중 옛 web이 모르는 key를 받지 않게 요청한 쪽에만 싣는다(time-and-value-contracts §7).
+ */
 export const nationalAreasQuerySchema = areaConditionsQuerySchema.omit({ item: true, baseAmountBand: true })
+  .safeExtend({ include: z.literal("awarded").optional() })
   .meta({ id: "NationalAreasQuery" });
 
 const areaProblems = {

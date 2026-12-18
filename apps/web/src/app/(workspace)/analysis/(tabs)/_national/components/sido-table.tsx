@@ -1,5 +1,5 @@
 /**
- * @module 책임: 전국 탭 시도 표를 그린다 — 시도마다 공고·보통 참여·시군구 수·시도 전체를 연 공고. 줄 머리 단추가 그 시도를 고른다(지도와 같은 고름).
+ * @module 책임: 전국 탭 시도 표를 그린다 — 시도마다 낙찰 공고·보통 참여·낙찰 값 가운데(core9). 줄 머리 단추가 그 시도를 고른다(지도와 같은 고름).
  */
 'use client';
 
@@ -29,17 +29,20 @@ export function SidoTable({
         </h2>
         <span className='text-table font-medium text-ink-3'>{formatCount(sidos.length, '곳')}</span>
       </div>
-      <Table density='kit' className='w-auto'>
+      <Table density='kit'>
         <caption className='sr-only'>
-          시도별 공고. 시도를 누르면 시군구 표가 그 시도로 바뀌어요.
+          시도별 낙찰 공고. 시도를 누르면 시군구 표가 그 시도로 바뀌어요.
         </caption>
         <TableHeader>
           <TableRow>
             <TableHead scope='col'>시도</TableHead>
-            <TableHead scope='col'>공고</TableHead>
+            <TableHead scope='col'>낙찰 공고</TableHead>
             <TableHead scope='col'>보통 참여</TableHead>
-            <TableHead scope='col'>시군구</TableHead>
-            <TableHead scope='col'>시도 전체</TableHead>
+            <TableHead scope='col'>
+              {/* 좁은 표(375)에서는 머리를 줄여 값의 %p가 잘리지 않게 한다(시군구 표와 같은 꼴). */}
+              <span className='hidden @sm/table:inline'>낙찰 값 가운데</span>
+              <span className='@sm/table:hidden'>가운데 값</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -65,9 +68,8 @@ export function SidoTable({
                 <TableCell className='tabular-nums'>
                   <AreaFigure figure={sido.participants} />
                 </TableCell>
-                <TableCell className='tabular-nums'>{formatCount(sido.areaCount, '곳')}</TableCell>
                 <TableCell className='tabular-nums'>
-                  {sido.wholeCount === null ? '–' : formatCount(sido.wholeCount)}
+                  <AreaFigure figure={sido.median} />
                 </TableCell>
               </TableRow>
             );
@@ -75,8 +77,7 @@ export function SidoTable({
         </TableBody>
       </Table>
       <p className='px-3 pt-2 text-table text-ink-3'>
-        ‘시도 전체’ 칸은 시군구가 아니라 시도 전체로 참가를 제한한 공고 수예요. 공고가 50건이 안
-        되면 –로 비워요.
+        공고 50건 아래는 –로 비워요.
       </p>
     </section>
   );

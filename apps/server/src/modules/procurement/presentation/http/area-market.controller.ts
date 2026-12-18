@@ -99,7 +99,10 @@ export class AreaMarketController {
   @ApiResponse({ status: 503, description: national.problemResponses[503].description })
   @ResponseSchema(national.successResponses[200].schema)
   async national(@Query(new StandardSchemaPipe(national.querySchema)) query: NationalAreasQuery): Promise<NationalAreasV1Response> {
-    return toNationalAreasResponse(await answer(this.runner, this.market.national({ period: query.period, conditions: conditionsOf(query) })));
+    return toNationalAreasResponse(
+      await answer(this.runner, this.market.national({ period: query.period, conditions: conditionsOf(query) })),
+      query.include === "awarded",
+    );
   }
 
   @Get(summary.handlerPath)

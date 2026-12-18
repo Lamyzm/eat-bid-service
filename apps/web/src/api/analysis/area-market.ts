@@ -47,12 +47,21 @@ export async function getNationalAreasWith(
   input: AreaPeriodInput
 ): Promise<NationalAreasV1Response> {
   const operation = areaMarketV1Operations.getNationalAreas;
-  return await request({
-    operation,
-    path: undefined,
-    query: operation.querySchema.parse({ period: input.period }),
-    signal: input.signal
-  });
+  const read = (include: 'awarded' | undefined) =>
+    request({
+      operation,
+      path: undefined,
+      query: operation.querySchema.parse({ period: input.period, include }),
+      signal: input.signal
+    });
+  // 낙찰 공고 수·시도 낙찰 값 가운데(core9 전국 표)를 함께 청한다. 배포 중 1~2분은 이 칸을 모르는 옛 서버가 query를 400으로 거부하므로
+  // 그때만 칸 없이 한 번 더 청한다 — 화면은 공고 수로 그린다(#1108). 옛 서버가 모두 내려가면 이 되묻기는 다시 일어나지 않는다.
+  try {
+    return await read('awarded');
+  } catch (error) {
+    if (request.isProblem(error) && error.status === 400) return await read(undefined);
+    throw error;
+  }
 }
 
 async function readArea<T>(read: () => Promise<T>, request: ContractRequest): Promise<AreaRead<T>> {

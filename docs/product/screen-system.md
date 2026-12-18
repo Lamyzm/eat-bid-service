@@ -707,7 +707,7 @@ state로 표현하지 않는다.
 | 폼 | `@/shared/ui/form`의 `useAppForm`(TanStack Form, ADR 0023) — `form.FormFrame`·`form.SubmitButton`, 칸은 `field.TextField`·`field.TextareaField`(shadcn Field가 이름표·설명·오류·`aria-describedby`·`aria-invalid`를 잇는다). 검증은 계약 Zod를 쓰는 순수 판정 함수를 `validators.onSubmit`에 연결 | 날 `<form>`과 `@tanstack/react-form` import는 `shared/ui/form.tsx`뿐(`form-owner`, #868) |
 | 빈 상태·읽기 실패 | `EmptyState`·`ReadFailure` — 공식 `Empty` 조각 위에 선 판 안 한 덩이(그림 없이 왼쪽 정렬, 그림은 전체 화면 `StatePage`만), 구역·화면 두 크기, "다시 시도" 뒤 초점(#880) | — |
 | 숫자 표기 | `shared/lib/number-format.ts`의 `groupDigits`·`formatCount`·`formatWon`·`formatPercent` | `toLocaleString`·`Intl.NumberFormat` 직접 호출 금지 |
-| 화면 글 | `docs/product/ui-words.md` | `pnpm copy:lint` — 금지 말 사전, 질문형 문구 금지 |
+| 화면 글 | `docs/product/ui-words.md` | `pnpm copy:lint` — 금지 말 사전, 질문형 문구 금지(사장님이 묻는 말의 자리인 펼침 머리 `<summary>`·정의 목록 머리 `<dt>` 안은 제외, #1099) |
 
 옛 화면의 위반은 ADR 0075처럼 줄어들기만 하는 목록(`tools/architecture/web-boundaries/folder-baseline.json`,
 `tools/architecture/web-copy/baseline.json`)에 있고 그 화면을 지울 때 함께 사라진다.

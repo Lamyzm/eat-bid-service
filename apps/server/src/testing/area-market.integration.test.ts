@@ -237,6 +237,19 @@ describe("심화 분석 지역 PostgreSQL 읽기(#926)", () => {
       ]);
       expect(read.sidos.find((sido) => sido.sido.code === "01000")).toMatchObject({ shapeKeys: [], auctionCount: 0, quartile: null, areas: [] });
       expect(read.meta.sampleCount).toBe(101);
+      // 낙찰 숫자는 요청한 쪽에만 싣는다 — 옛 web이 모르는 key를 받지 않는다.
+      expect(gyeongnam && "awarded" in gyeongnam).toBe(false);
+      expect("awardedCount" in read).toBe(false);
+
+      const awarded = nationalAreasV1ResponseSchema.parse(toNationalAreasResponse(
+        await Effect.runPromise(market.national({ period: "12m", conditions: none })), true));
+      const withAwarded = awarded.sidos.find((sido) => sido.sido.code === "15000");
+      // MINE의 8104는 유찰이라 낙찰 공고에서 빠진다. 시도 낙찰 값 가운데는 공고 하나를 한 번만 넣어 100건이다.
+      expect(withAwarded?.awarded).toMatchObject({ count: 100, quartile: 1, aboveFloorPp: { kind: "value", count: 100 } });
+      expect(withAwarded?.areas.map((area) => [area.area.code, area.awardedCount])).toEqual([
+        ["15653", 50], ["15654", 49], ["15655", 1],
+      ]);
+      expect(awarded.awardedCount).toBe(100);
     });
   }, 180_000);
 

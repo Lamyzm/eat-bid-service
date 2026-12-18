@@ -1,5 +1,5 @@
-// 결과 화면(R2 #925) 표시 시험과 브라우저 fixture 서버가 함께 쓰는 합성 장부·내 지역 다른 공고 표본이다. 숫자·학교·업체 이름은 합성
-// 값이며 실측이 아니다. "지금"은 넣을 공고 표본과 같은 날(2026-12-14 월) 11:20이다 — 오늘 띠에 결과·명단 대기·개찰 전이 함께 선다.
+// 결과 화면(확정 시안 core9) 표시 시험과 브라우저 fixture 서버가 함께 쓰는 합성 장부·내 지역 다른 공고 표본이다. 숫자·학교·업체 이름은 합성
+// 값이며 실측이 아니다. "지금"은 넣을 공고 표본과 같은 날(2026-12-14 월) 11:20이다 — 오늘 묶음에 결과·명단 대기·접은 개찰 전이 함께 선다.
 import type {
   MyAreaAwardRowWire,
   MyAreaAwardsV1Response,
@@ -20,6 +20,11 @@ export const RESULTS_TODAY = '2026-12-14';
 export const RESULTS_NOW = kst(RESULTS_TODAY, '11:20');
 export const RESULTS_MONTH = '2026-12';
 export const RESULTS_BUILD_ID = '7301';
+/** 계정 이용권이 시작한 달이다. 그 앞 달 장부는 이용권 밖(`pass: outside-pass`)이고 eatbid 값이 없다. */
+export const RESULTS_PASS_FROM = '2026-12';
+/** 내 지역 다른 공고 표본에서 참가제한지역이 옛 코드뿐인 사업장과 지역 미정 사업장이다. */
+export const RESULTS_LEGACY_AREA_BUSINESS = '109';
+export const RESULTS_UNSET_AREA_BUSINESS = '110';
 
 const pct = (value: string) => ({ value, unit: 'percentage-points' as const });
 const won = (amount: string) => ({ amount, currency: 'KRW' as const });
@@ -89,11 +94,13 @@ function ledgerRow(input: {
   readonly school: string;
   readonly result: MyAuctionLedgerResult;
   readonly seq: number;
+  /** 공고 단위 값(낙찰 값·참여 수)을 정하는 공고 번호다. 같은 공고의 사업장 줄은 같은 값을 갖는다. */
+  readonly auctionSeq: number;
   readonly receiving: boolean;
   readonly winnerName: string;
 }): MyAuctionLedgerRowWire {
   const { result, seq } = input;
-  const winning = `89.${String(400 + (seq % 7) * 37).padStart(3, '0')}0`;
+  const winning = `89.${String(400 + (input.auctionSeq % 7) * 37).padStart(3, '0')}0`;
   const ownRate =
     result === 'won'
       ? winning
@@ -121,7 +128,7 @@ function ledgerRow(input: {
     baseAmount: won('12000000.00'),
     floorRate: pct('90.000'),
     floor: value('89.1000'),
-    bidderCount: 40 + (seq % 50),
+    bidderCount: 40 + (input.auctionSeq % 50),
     outcome,
     own:
       result === 'roster-pending'
@@ -161,6 +168,9 @@ export function myLedgerRows(businessIds: readonly string[]): readonly MyAuction
         businessIds.length > 1 && seq % 4 === 0
           ? [seq % businessIds.length, (seq + 1) % businessIds.length]
           : [seq % businessIds.length];
+      const first: MyAuctionLedgerResult = pending
+        ? 'roster-pending'
+        : (CYCLE[seq % CYCLE.length] ?? 'unknown');
       for (const [order, taker] of takers.entries()) {
         const businessId = businessIds[taker] ?? '';
         rows.push(
@@ -170,12 +180,13 @@ export function myLedgerRows(businessIds: readonly string[]): readonly MyAuction
             openedAt,
             school: SCHOOLS[seq % SCHOOLS.length] ?? '학교',
             // 같은 공고의 둘째 사업장은 낙찰이 아니다 — 한 공고를 두 사업장이 함께 딸 수 없다.
-            result: pending
-              ? 'roster-pending'
-              : order === 0
-                ? (CYCLE[seq % CYCLE.length] ?? 'unknown')
+            // 유찰·결과 모름·명단 대기는 공고 단위라 둘째 사업장도 같다. 낙찰·하한 위·하한미달 공고의 둘째 사업장은 하한 위다.
+            result:
+              order === 0 || first === 'failed' || first === 'unknown' || first === 'roster-pending'
+                ? first
                 : 'above-floor',
             seq: seq + order,
+            auctionSeq: seq,
             receiving: taker < 3,
             winnerName: FIRMS[seq % FIRMS.length] ?? '업체'
           })
@@ -235,8 +246,10 @@ export function myLedgerResponse(query: MyLedgerQuery): MyAuctionLedgerV1Respons
     .filter((row) => query.result === null || row.result === query.result)
     .toSorted(
       (left, right) =>
-        Temporal.Instant.compare(Temporal.Instant.from(right.openedAt), Temporal.Instant.from(left.openedAt)) ||
-        Number(BigInt(right.auctionId) - BigInt(left.auctionId))
+        Temporal.Instant.compare(
+          Temporal.Instant.from(right.openedAt),
+          Temporal.Instant.from(left.openedAt)
+        ) || Number(BigInt(right.auctionId) - BigInt(left.auctionId))
     );
   let rows: readonly MyAuctionLedgerRowWire[];
   let nextCursor: string | null = null;
@@ -256,13 +269,16 @@ export function myLedgerResponse(query: MyLedgerQuery): MyAuctionLedgerV1Respons
     month: entry,
     count: all.filter((row) => row.openedMonth === entry).length
   }));
+  const outsidePass = month < RESULTS_PASS_FROM;
   return {
     month,
     months,
-    pass: { state: 'inside-pass' },
+    pass: { state: outsidePass ? 'outside-pass' : 'inside-pass' },
     businesses: businesses.map((businessId) => ({ businessId, linked: true })),
     summary,
-    rows: [...rows],
+    rows: outsidePass
+      ? rows.map((row) => ({ ...row, eatbid: { state: 'none', reason: 'outside-pass' } }))
+      : [...rows],
     nextCursor,
     meta: {
       asOf: RESULTS_NOW,
@@ -284,6 +300,19 @@ const YANGSAN = {
   code: '15655',
   scheme: 'eat:eligibility-area',
   label: '경남 양산시'
+};
+
+const GWANGJU_ALL = {
+  codeValueId: '4801',
+  code: '15100',
+  scheme: 'eat:eligibility-area',
+  label: '광주 전체'
+};
+const JEONNAM_ALL = {
+  codeValueId: '4802',
+  code: '15200',
+  scheme: 'eat:eligibility-area',
+  label: '전남 전체'
 };
 
 /** 지난 30일(주말 빼고) 날마다 여덟 공고의 내 지역 낙찰 줄이다. 낙찰 업체 이름은 실명 자리의 합성 이름이다. */
@@ -323,6 +352,32 @@ export function myAreaAwardsResponse(input: {
   readonly businessIds: readonly string[];
   readonly cursor: string | null;
 }): MyAreaAwardsV1Response {
+  const only = input.businessIds.length === 1 ? input.businessIds[0] : undefined;
+  if (only === RESULTS_LEGACY_AREA_BUSINESS || only === RESULTS_UNSET_AREA_BUSINESS)
+    return {
+      period: { fromDate: '2026-11-15', throughDate: RESULTS_TODAY },
+      businesses: [
+        {
+          businessId: only,
+          areaSource: only === RESULTS_UNSET_AREA_BUSINESS ? 'unset' : 'past-bids'
+        }
+      ],
+      areas:
+        only === RESULTS_LEGACY_AREA_BUSINESS
+          ? [
+              { area: GWANGJU_ALL, inUse: false },
+              { area: JEONNAM_ALL, inUse: false }
+            ]
+          : [],
+      total: 0,
+      rows: [],
+      nextCursor: null,
+      meta: {
+        asOf: RESULTS_NOW,
+        calculationVersion: 'area-awards-1',
+        roundSummaryBuildId: RESULTS_BUILD_ID
+      }
+    };
   const all = myAreaAwardRows();
   const start =
     input.cursor === null ? 0 : all.findIndex((row) => row.auctionId === input.cursor) + 1;
