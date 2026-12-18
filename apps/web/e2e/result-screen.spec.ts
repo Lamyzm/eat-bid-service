@@ -107,7 +107,7 @@ test.describe('사업장 10곳', () => {
     const head = page.locator('[data-slot="results-board-head"]');
     await expect(head.getByRole('navigation', { name: '결과 보기' })).toBeVisible();
     await expect(head.getByRole('button', { name: '자동 반영 멈춤' })).toBeVisible();
-    await expect(head.getByText(/마지막 수집/)).toBeVisible();
+    await expect(head.getByText(/마지막 수집/).first()).toBeVisible();
     await expect(page.getByRole('navigation', { name: '개찰 달' }).getByRole('link')).toHaveText([
       '9월',
       '10월',

@@ -74,16 +74,28 @@ export function LedgerRow({
         )}
       </div>
       <div role='cell' className='ledger-cell-school flex min-w-0 items-center gap-2'>
-        <RowMark kind={row.mark} />
+        {/* 줄 앞 모양은 사업장 이름 앞에 선다(core9 `△ 사업장 1`). 사업장 칸이 없는 계정과 두 줄 꼴(좁은 폭)만 학교 앞에 둔다. */}
+        <span className={cn('inline-flex shrink-0', showBusiness && 'ledger-mark-narrow')}>
+          <RowMark kind={row.mark} />
+        </span>
         <School row={row} />
         <span className='shrink-0'>
           <ArrivedMark arrivedAt={arrivedAt} asOf={asOf} />
         </span>
       </div>
       {showBusiness ? (
-        <div role='cell' title={row.business} className='ledger-cell-business truncate font-semibold'>
-          <span aria-hidden='true'>{shortFirmName(row.business)}</span>
-          <span className='sr-only'>{row.business}</span>
+        <div
+          role='cell'
+          title={row.business}
+          className='ledger-cell-business flex min-w-0 items-center gap-2 font-semibold'
+        >
+          <span className='ledger-mark-wide inline-flex shrink-0'>
+            <RowMark kind={row.mark} />
+          </span>
+          <span className='min-w-0 truncate'>
+            <span aria-hidden='true'>{shortFirmName(row.business)}</span>
+            <span className='sr-only'>{row.business}</span>
+          </span>
         </div>
       ) : null}
       <div role='cell' className='ledger-cell-mine text-right tabular-nums'>
