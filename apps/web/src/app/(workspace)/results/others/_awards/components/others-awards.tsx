@@ -97,7 +97,8 @@ function Body({
       {read.more === null ? null : (
         <div className='flex justify-center pt-3 pb-1'>
           <Button variant='secondary' disabled={read.more.loading} onClick={read.more.load}>
-            {`30줄 더 보기 · ${formatCount(read.rows.length, '')}/${formatCount(read.response.total, '')}`}
+            {/* 한 쪽은 30건이다. 남은 것이 그보다 적으면 남은 수만 말한다. 괄호 안은 지금 펼친 수/전체 수다. */}
+            {`${formatCount(Math.min(30, read.response.total - read.rows.length))} 더 보기 (${formatCount(read.rows.length, '')}/${formatCount(read.response.total, '')})`}
           </Button>
         </div>
       )}

@@ -136,6 +136,14 @@ test.describe('사업장 10곳', () => {
     await expect(page.getByRole('radio', { name: /하한미달/ })).toBeChecked();
   });
 
+  test('넣은 공고가 없는 달은 그 달 이름으로 말하고 앞 달 결과로 건너가게 한다', async ({ page }) => {
+    await openResults(page, 1366, '/results?m=2026-10');
+    await expect(page.getByText('10월에 넣은 공고가 없어요')).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: '결과로 거르기' })).toHaveCount(0);
+    await page.getByRole('link', { name: '9월 결과 보기' }).click();
+    await expect(page).toHaveURL(/m=2026-09/);
+  });
+
   test('다음 쪽을 펼치면 100줄 뒤 줄이 이어진다', async ({ page }) => {
     await openResults(page, 1366, '/results?m=2026-11');
     const rows = list(page).locator('[data-slot="ledger-row"]');
@@ -152,11 +160,11 @@ test.describe('사업장 10곳', () => {
     await page.getByRole('link', { name: '내 지역 다른 공고' }).click();
     await expect(page).toHaveURL(/\/results\/others/);
     await expect(page.getByText('지난 30일 낙찰')).toBeVisible();
-    await expect(page.getByText(/개찰 기준 지난 30일 · /)).toBeVisible();
+    await expect(page.getByText(/개찰일 기준 지난 30일 · /)).toBeVisible();
     const table = page.getByRole('table', { name: '내 지역 다른 공고 낙찰' });
     await expect(table.locator('[data-slot="award-row"]')).toHaveCount(30);
     await expect(table.getByText('가온축산(주)').first()).toBeVisible();
-    await page.getByRole('button', { name: /^30줄 더 보기 · 30\// }).click();
+    await page.getByRole('button', { name: '30건 더 보기 (30/164)' }).click();
     await expect(table.locator('[data-slot="award-row"]')).toHaveCount(60);
     await expectOneAnswerNumber(page);
     await page.screenshot({ path: `${SHOTS}/others-10-1366.png` });

@@ -13,7 +13,7 @@ describe('내 지역 다른 공고', () => {
       kind: 'ready',
       total: String(response.total),
       areas: '경남 김해시, 경남 양산시',
-      period: '개찰 기준 지난 30일 · 11-15 ~ 12-14'
+      period: '개찰일 기준 지난 30일 · 11-15 ~ 12-14'
     });
     expect(response.rows).toHaveLength(30);
   });

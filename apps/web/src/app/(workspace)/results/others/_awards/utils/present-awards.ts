@@ -57,7 +57,7 @@ export function presentAwards(response: MyAreaAwardsV1Response): AwardsView {
     kind: 'ready',
     total: String(response.total),
     areas: inUse.map((entry) => areaName(entry.area)).join(', '),
-    period: `개찰 기준 지난 30일 · ${fromDate.slice(5)} ~ ${throughDate.slice(5)}`
+    period: `개찰일 기준 지난 30일 · ${fromDate.slice(5)} ~ ${throughDate.slice(5)}`
   };
 }
 

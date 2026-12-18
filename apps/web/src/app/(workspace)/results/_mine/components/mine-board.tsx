@@ -8,11 +8,12 @@
 import type { MyAuctionLedgerRowWire, MyAuctionLedgerV1Response } from '@eatbid/contracts/api/v1/me';
 import { customerStateCopy } from '@eatbid/state-words';
 import { useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import { myResultsQueries, type PrivateWorkspaceScope } from '@/api/account';
 import { IntakeHeader, presentIntakeHeader, useIntakeStatus, usePause } from '@/capabilities/live-intake';
-import { Button } from '@/shared/ui/button';
+import { Button, buttonVariants } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 
 import type { ResultsConditionsControl } from '@/app/(workspace)/results/_hooks/use-results-conditions';
@@ -24,6 +25,7 @@ import { useLedgerRows } from '../hooks/use-ledger-rows';
 import { presentLedgerGroups } from '../utils/present-ledger-groups';
 import { presentMineHead } from '../utils/present-mine-head';
 import { BusinessFilter } from '@/app/(workspace)/results/_components/business-filter';
+import { monthHref } from '@/app/(workspace)/results/_utils/results-search';
 import { ResultsBoard } from '@/app/(workspace)/results/_components/results-board';
 import { LedgerList } from './ledger-list';
 import { MineHero } from './mine-hero';
@@ -75,6 +77,7 @@ export function MineBoard({
   // `개찰 전`과 오늘은 수집 표지를 읽은 서버 시각으로 가른다. 표지를 아직 못 읽었으면 장부를 읽은 시각이다(브라우저 시계를 쓰지 않는다).
   const now = status?.asOf ?? response.meta.asOf;
   const head = presentMineHead(response);
+  const latestMonth = head.months.at(-1)?.month ?? response.month;
   const groups = presentLedgerGroups({ rows: liveWires, businessName: businessNameOf(businesses), now });
   const header = presentIntakeHeader({
     noun: '결과',
@@ -125,9 +128,29 @@ export function MineBoard({
             onChange={control.setBusiness}
           />
         ) : null}
-        <ResultChips chips={head.chips} value={conditions.result} onChange={control.setResult} />
+        {/* 넣은 공고가 없는 달은 거를 것이 없어 0건 칩 줄을 세우지 않는다(시안 R3 빈 달). */}
+        {response.summary.total === 0 && conditions.result === null ? null : (
+          <ResultChips chips={head.chips} value={conditions.result} onChange={control.setResult} />
+        )}
       </div>
-      {groups.length === 0 ? (
+      {!filtered && response.summary.total === 0 ? (
+        // 넣은 공고가 없는 달은 달 이름으로 말하고 앞 달로 건너가게 한다(시안 R3 빈 달). `이번 달`로 말하면 지난달에 틀린다.
+        <div className='mt-4'>
+          <EmptyState
+            title={`${head.monthLabel}에 넣은 공고가 없어요`}
+            action={
+              head.previous === null ? undefined : (
+                <Link
+                  href={monthHref(head.previous.month, latestMonth, conditions.businessIds)}
+                  className={buttonVariants({ variant: 'secondary' })}
+                >
+                  {head.previous.label} 결과 보기
+                </Link>
+              )
+            }
+          />
+        </div>
+      ) : groups.length === 0 ? (
         <div className='mt-4'>
           <EmptyState
             title={

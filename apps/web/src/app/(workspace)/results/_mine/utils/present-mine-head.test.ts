@@ -24,6 +24,8 @@ describe('결과 머리', () => {
     const head = presentMineHead(response);
     expect(head.months.map((month) => month.label)).toEqual(['3월', '9월', '10월', '11월', '12월']);
     expect(head.months[0]?.current).toBe(true);
+    expect(head.monthLabel).toBe('3월');
+    expect(head.previous).toEqual({ month: '2026-02', label: '2월' });
   });
 
   test('해가 다른 달은 해를 붙인다', () => {

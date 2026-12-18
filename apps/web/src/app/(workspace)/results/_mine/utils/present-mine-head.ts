@@ -21,7 +21,11 @@ export interface ResultChipView {
 
 export interface MineHeadView {
   readonly months: readonly MonthTabView[];
+  /** 고른 달 이름(`11월`, 해가 다르면 `2025년 12월`)이다. */
+  readonly monthLabel: string;
   readonly heroLabel: string;
+  /** 고른 달 바로 앞 달이다. 넣은 공고가 없는 달에서 `N월 결과 보기`로 건너간다. 앞 달이 장부 범위 밖이면 null이다. */
+  readonly previous: { readonly month: string; readonly label: string } | null;
   readonly won: string;
   readonly line: readonly { readonly label: string; readonly count: string }[];
   readonly chips: readonly ResultChipView[];
@@ -44,6 +48,9 @@ export function presentMineHead(response: MyAuctionLedgerV1Response): MineHeadVi
       .at(-1) ?? response.month;
   const latestYear = latest.slice(0, 4);
   const { summary } = response;
+  const sorted = response.months.map((entry) => entry.month).toSorted();
+  const before = sorted[sorted.indexOf(response.month) - 1];
+  const label = monthLabel(response.month, latestYear);
   const line = [
     { label: '넣은 공고', count: summary.total },
     { label: '하한 위', count: summary.aboveFloor },
@@ -63,7 +70,12 @@ export function presentMineHead(response: MyAuctionLedgerV1Response): MineHeadVi
         label: monthLabel(entry.month, latestYear),
         current: entry.month === response.month
       })),
-    heroLabel: `${monthLabel(response.month, latestYear)} 낙찰`,
+    monthLabel: label,
+    heroLabel: `${label} 낙찰`,
+    previous:
+      before === undefined || sorted.indexOf(response.month) < 1
+        ? null
+        : { month: before, label: monthLabel(before, latestYear) },
     won: String(summary.won),
     line,
     chips: [
