@@ -55,7 +55,11 @@ describe('오늘 수집 줄 묶음', () => {
     );
     const rows = groups.flatMap((group) => group.rows).filter((item) => item.kind === 'row');
     const dongcheon = rows.find((row) => row.school === '동천유치원');
-    expect(dongcheon).toMatchObject({ item: '육류 외 1', itemFull: '육류, 가금류' });
+    expect(dongcheon).toMatchObject({
+      item: '육류 외 1',
+      itemFull: '육류, 가금류',
+      headTitle: '동천유치원 · 육류, 가금류'
+    });
     const single = rows.find((row) => row.item === '부식류');
     expect(single?.itemFull).toBeNull();
   });

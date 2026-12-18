@@ -53,8 +53,10 @@ interface RowViewBase {
    * (eaT 원문은 `육류 , 가금류`).
    */
   readonly item: string | null;
-  /** 접은 품목의 전문 `육류, 가금류`다. 접지 않았으면 null이다. 링크 title이 쓴다. */
+  /** 접은 품목의 전문 `육류, 가금류`다. 접지 않았으면 null이다. 낭독 글이 쓴다. */
   readonly itemFull: string | null;
+  /** 줄 머리 링크의 title `동천유치원 · 육류, 가금류`다(잘리거나 접힌 글의 전문). */
+  readonly headTitle: string;
   /** 공고 이름 전문이다. 눈에는 쓰지 않고 같은 학교 줄을 낭독으로 가르는 데 쓴다. */
   readonly title: string | null;
   /** 같은 회차 묶음에서 바로 위 줄과 같은 학교다. 학교 이름 대신 `ㄴ 품목`만 보인다(core9, 결과·넣을 공고와 같은 꼴). */
@@ -133,14 +135,16 @@ function baseOf(
   input: Pick<TodayListInput<TodayWireRow>, 'latestRunId' | 'asOf'>
 ) {
   const item = row.itemLabel === undefined || row.itemLabel === null ? null : summarizeItemLabel(row.itemLabel);
+  const school = row.organization?.label ?? '기관 이름 모름';
   return {
     kind: 'row',
     key: todayRowKey(row),
     auctionId: row.auctionAttemptId,
     organizationId: row.organization?.organizationId ?? null,
-    school: row.organization?.label ?? '기관 이름 모름',
+    school,
     item: item?.text ?? null,
     itemFull: item?.full ?? null,
+    headTitle: [school, item?.full ?? item?.text ?? null].filter((part) => part !== null).join(' · '),
     title: row.title,
     sameAsAbove: false,
     region: regionText(row),
