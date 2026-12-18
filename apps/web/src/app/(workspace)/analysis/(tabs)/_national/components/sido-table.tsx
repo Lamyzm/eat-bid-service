@@ -40,8 +40,8 @@ export function SidoTable({
             <TableHead scope='col'>보통 참여</TableHead>
             <TableHead scope='col'>
               {/* 좁은 표(375)에서는 머리를 줄여 값의 %p가 잘리지 않게 한다(시군구 표와 같은 꼴). */}
-              <span className='hidden @md/table:inline'>낙찰 값 가운데</span>
-              <span className='@md/table:hidden'>가운데 값</span>
+              <span className='hidden @sm/table:inline'>낙찰 값 가운데</span>
+              <span className='@sm/table:hidden'>가운데 값</span>
             </TableHead>
           </TableRow>
         </TableHeader>

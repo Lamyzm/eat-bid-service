@@ -46,7 +46,7 @@
     grid-template-areas: 'head head head' 'map sido sgg';
   }
   .national-map .sido-map {
-    max-height: max(20rem, calc(100dvh - var(--workspace-header-height) - 19rem));
+    max-height: max(20rem, calc(100dvh - var(--workspace-header-height) - 21rem));
   }
 }
 
