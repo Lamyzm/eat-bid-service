@@ -28,7 +28,8 @@ const AXIS_RIGHT = 68;
 const SIDE = 72;
 const SIDE_NARROW = 36;
 const GAP = 10;
-const TOP_PAD = 10;
+/** 위 여백이다. 짚은 공고 하한선 글과 가장 많이 넣은 구간 글이 점 자리 위 한 줄에 선다(시안 core9). */
+const TOP_PAD = 24;
 const BOTTOM_PAD = 26;
 /** 달 이름 사이 최소 간격(px)이다. 좁으면 달을 건너뛴다. */
 const TICK_GAP = 44;
@@ -148,12 +149,7 @@ function Layers({
         )
       )}
       {view.mostBin === null || side < SIDE ? null : (
-        <text
-          x={sideLeft + side}
-          y={Math.max(12, y.toPixel(view.mostBin.from + VALUE_BIN) - 6)}
-          textAnchor='end'
-          className='fill-ink-3 text-label'
-        >
+        <text x={sideLeft + side} y={14} textAnchor='end' className='fill-ink-3 text-label'>
           가장 많이 넣은 구간 {formatCount(view.mostBin.count)}
         </text>
       )}
@@ -181,7 +177,7 @@ function Layers({
             className='stroke-danger'
             strokeDasharray='4 3'
           />
-          <text x={4} y={12} className='fill-danger text-label tabular-nums'>
+          <text x={4} y={14} className='fill-danger text-label tabular-nums'>
             {active.floorText}
           </text>
           <line
