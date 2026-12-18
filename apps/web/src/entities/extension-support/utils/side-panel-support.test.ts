@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { sidePanelSupport } from './side-panel-support';
+import { sidePanelAdvice } from './side-panel-support';
 
 const brands = (chromium: string) => [
   { brand: 'Not.A/Brand', version: '8' },
@@ -8,23 +8,42 @@ const brands = (chromium: string) => [
   { brand: 'Google Chrome', version: chromium }
 ];
 
-describe('사이드 패널을 쓸 수 있는 Chrome 판 가르기', () => {
-  test('Chromium 114 이상이면 쓸 수 있다', () => {
-    expect(sidePanelSupport(brands('114'))).toBe('supported');
-    expect(sidePanelSupport(brands('159'))).toBe('supported');
+describe('사이드 패널을 쓸 수 있는지와 할 일 가르기', () => {
+  test('Chromium 114 이상이면 OS와 상관없이 쓸 수 있다', () => {
+    expect(sidePanelAdvice({ brands: brands('114') })).toBe('supported');
+    expect(
+      sidePanelAdvice({ brands: brands('159'), platform: 'Windows', platformVersion: '0.3.0' })
+    ).toBe('supported');
   });
 
-  test('Windows 8의 109와 113은 쓸 수 없다', () => {
-    expect(sidePanelSupport(brands('109'))).toBe('too-old');
-    expect(sidePanelSupport(brands('113'))).toBe('too-old');
+  test('Windows 8의 크롬 109는 업데이트로 114가 되지 않으므로 컴퓨터를 바꾸는 것만 할 일이다', () => {
+    expect(
+      sidePanelAdvice({ brands: brands('109'), platform: 'Windows', platformVersion: '0.3.0' })
+    ).toBe('change-computer');
   });
 
-  test('크롬 계열인데 판 정보가 없으면 90보다 오래된 것으로 본다', () => {
-    expect(sidePanelSupport(undefined)).toBe('too-old');
+  test('Windows 10 이상의 크롬 113은 크롬 업데이트만 할 일이다', () => {
+    expect(
+      sidePanelAdvice({ brands: brands('113'), platform: 'Windows', platformVersion: '10.0.0' })
+    ).toBe('update-chrome');
+    expect(
+      sidePanelAdvice({ brands: brands('113'), platform: 'macOS', platformVersion: '13.5.0' })
+    ).toBe('update-chrome');
+  });
+
+  test('OS 판을 아직 모르면 두 할 일을 함께 보인다', () => {
+    expect(sidePanelAdvice({ brands: brands('109'), platform: 'Windows' })).toBe('either');
+    expect(sidePanelAdvice({ brands: brands('109') })).toBe('either');
+  });
+
+  test('크롬 계열인데 판 정보가 없으면 90보다 오래된 것으로 보고 두 할 일을 함께 보인다', () => {
+    expect(sidePanelAdvice({})).toBe('either');
   });
 
   test('Chromium 이름이 없거나 판을 못 읽으면 막지 않는다', () => {
-    expect(sidePanelSupport([{ brand: 'Microsoft Edge', version: '120' }])).toBe('supported');
-    expect(sidePanelSupport([{ brand: 'Chromium', version: '' }])).toBe('supported');
+    expect(sidePanelAdvice({ brands: [{ brand: 'Microsoft Edge', version: '120' }] })).toBe(
+      'supported'
+    );
+    expect(sidePanelAdvice({ brands: [{ brand: 'Chromium', version: '' }] })).toBe('supported');
   });
 });

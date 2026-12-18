@@ -65,7 +65,8 @@ export function ExtensionActions({ storeUrl, primary }: ExtensionActionsProps) {
     );
   }
   // 사이드 패널(Chrome 114+)을 못 돌리는 크롬이면 스토어도 설치를 막으므로(manifest minimum_chrome_version) 추가 단추 대신 할 일을 준다.
-  if (sidePanel === 'too-old') return <SidePanelTooOld />;
+  if (sidePanel !== 'supported' && sidePanel !== 'unknown')
+    return <SidePanelTooOld advice={sidePanel} />;
   if (storeUrl === null) return null;
   return (
     <NewTabLink href={storeUrl} primary={primary}>
