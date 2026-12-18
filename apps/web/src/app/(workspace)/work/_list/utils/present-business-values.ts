@@ -1,16 +1,19 @@
 /**
- * @module 책임: 공고 한 줄의 사업장 값 칸(서버 union)을 그 줄에 보일 칸·접을 사업장·좁은 폭 한 줄 글·줄 앞 모양으로 가른다.
+ * @module 책임: 공고 한 줄의 사업장 값 칸(서버 union)을 그 줄에 보일 칸·값 안 받는 곳 수·좁은 폭 한 줄 글·줄 앞 모양으로 가른다.
  *
  * 값 칸의 갈래와 글은 entity `bid-value-cell`이 소유한다. 여기서는 어느 사업장 칸을 이 줄에 둘지만 정한다(시안 work.html):
  * - 이 공고 참가 지역 밖의 사업장(`out-of-area`)은 이 공고와 무관하므로 줄에 두지 않는다.
- * - 넣을 지역이 미정인 사업장(`not-receiving`)은 값이 나오는 사업장이 있으면 줄에 두지 않는다(되풀이가 값을 가린다). 그 사실은 조건 판
- *   `지역 미정` 표지가 말한다. 값이 나오는 사업장이 없으면 이름과 `–`를 셋까지 두고 까닭은 `–`의 팁이다.
+ * - 넣을 지역이 미정인 사업장(`not-receiving`)은 값이 나오는 사업장이 있으면 이름을 늘어놓지 않고 값 칸 뒤 `값 안 받는 곳 N곳`
+ *   한 마디로 센다 — 되풀이가 값을 가리지 않으면서 빠진 사업장이 있다는 사실은 줄에 남긴다. 사업장마다의 까닭은 팁이다.
+ *   값이 나오는 사업장이 없으면 이름과 `–`를 셋까지 두고 까닭은 `–`의 팁이다.
  * - 값이 나오는 사업장이 모두 `값을 드리지 않는 공고`(하한 88%)면 사업장마다 `–`를 늘어놓지 않고 `–` 하나로 둔다.
- * - 값이 나오는 사업장 칸은 셋까지 두고 나머지는 `N곳 더보기`로 접는다. 칸 폭이 모자라면 둘·하나만 두는데, 몇 칸이 서는지는 칸 폭을
- *   아는 CSS(container query)가 고르므로 여기서는 1·2·3칸을 둘 때의 `N곳 더보기`을 모두 만든다. 줄 높이가 정해져 있어 넘는 칸은 잘려
- *   말없이 사라지고, 이름을 한두 글자까지 줄이면 읽히지 않는다. 접은 사업장의 이름과 값은 팁·숨은 글로 읽힌다.
+ * - 값이 나오는 사업장 칸은 접지 않고 줄에 잇달아 둔다(12-18 확정 시안 대조). 칸 폭을 넘는 끝 칸은 눈에서 잘리지만 DOM에 남아
+ *   낭독은 모두 읽고, 좁은 폭은 범위 한 줄 옆 단추로 사업장마다의 값을 연다.
  */
-import type { BidBoardBusinessCellWire, BusinessValueModelsWire } from '@eatbid/contracts/api/v1/me';
+import type {
+  BidBoardBusinessCellWire,
+  BusinessValueModelsWire
+} from '@eatbid/contracts/api/v1/me';
 
 import {
   presentBidValue,
@@ -36,13 +39,10 @@ export interface ValueEntry {
   readonly model: string | null;
 }
 
-/** 값이 나오는 사업장이 없는 줄에서 이름을 늘어놓는 상한이다. 넘으면 `N곳 더보기`이다. */
+/** 값이 나오는 사업장이 없는 줄에서 이름을 늘어놓는 상한이다. 넘으면 `외 N곳`이다. */
 export const GRAY_NAMES_SHOWN = 3;
 
-/** 한 줄에 칸으로 두는 값이 나오는 사업장 수다. 넘으면 `N곳 더보기`로 접는다. */
-export const VALUE_ENTRIES_SHOWN = 3;
-
-/** 접은 사업장 한 곳의 팁 한 줄(`이름: 90.114%`)이다. */
+/** 좁은 폭에서 눌러 여는 목록의 사업장 한 줄(이름과 값)이다. */
 export interface FoldedEntry {
   readonly name: string;
   readonly text: string;
@@ -54,13 +54,17 @@ export type BusinessValuesView =
   | {
       readonly kind: 'values';
       readonly entries: readonly ValueEntry[];
-      /** 칸을 k개 둘 때 `N곳 더보기`로 접는 값이 나오는 사업장이다(`folds[k - 1]`). 칸 수는 `entries` 길이까지다. */
-      readonly folds: readonly (readonly FoldedEntry[])[];
+      /** 이 공고에 걸렸지만 넣을 지역이 미정이라 값이 나오지 않는 사업장이다. 칸 뒤 `값 안 받는 곳 N곳`으로 센다. */
+      readonly notReceiving: readonly NotReceivingEntry[];
       /** 값이 나오는 사업장 전부다. 좁은 폭은 칸 대신 범위 한 줄이라 눌러 여는 목록으로 사업장마다의 값에 닿는다. */
       readonly all: readonly FoldedEntry[];
     }
   /** 값이 나오는 사업장이 모두 값을 드리지 않는 공고다. 까닭은 숨은 글로만 읽힌다. */
-  | { readonly kind: 'not-offered'; readonly reason: string }
+  | {
+      readonly kind: 'not-offered';
+      readonly reason: string;
+      readonly notReceiving: readonly NotReceivingEntry[];
+    }
   /** 값이 나오는 사업장이 이 줄에 없다. 지역 미정 사업장 이름을 셋까지 둔다. */
   | {
       readonly kind: 'not-receiving-only';
@@ -94,12 +98,13 @@ export function presentBusinessValues(
     if (wire === undefined || wire.state === 'out-of-area') continue;
     const cell = presentBidValue(wire);
     if (cell.kind === 'not-receiving') gray.push({ name: business.name, reason: cell.reason });
-    else receiving.push({
-      businessId: business.id,
-      name: business.name,
-      cell,
-      model: producingModelName(wire, modelsOf.get(business.id))
-    });
+    else
+      receiving.push({
+        businessId: business.id,
+        name: business.name,
+        cell,
+        model: producingModelName(wire, modelsOf.get(business.id))
+      });
   }
   return {
     view: viewOf(receiving, gray),
@@ -119,18 +124,20 @@ function viewOf(receiving: readonly ValueEntry[], gray: readonly NotReceivingEnt
   }
   const first = receiving[0]!.cell;
   if (first.kind === 'not-offered' && receiving.every((entry) => entry.cell.kind === 'not-offered'))
-    return { kind: 'not-offered', reason: first.reason } as const;
-  const entries = receiving.slice(0, VALUE_ENTRIES_SHOWN);
-  const folded = receiving.map((entry) => ({ name: entry.name, text: foldedText(entry.cell), model: entry.model }));
+    return { kind: 'not-offered', reason: first.reason, notReceiving: gray } as const;
   return {
     kind: 'values',
-    entries,
-    folds: entries.map((_, index) => folded.slice(index + 1)),
-    all: folded
+    entries: receiving,
+    notReceiving: gray,
+    all: receiving.map((entry) => ({
+      name: entry.name,
+      text: foldedText(entry.cell),
+      model: entry.model
+    }))
   } as const;
 }
 
-/** 접은 칸의 글이다. 값이 아닌 칸은 칸에 보이는 글 그대로 둔다 — 까닭 문장을 새로 짓지 않는다. */
+/** 눌러 여는 목록 한 줄의 글이다. 값이 아닌 칸은 칸에 보이는 글 그대로 둔다 — 까닭 문장을 새로 짓지 않는다. */
 function foldedText(cell: BidValueCellView): string {
   switch (cell.kind) {
     case 'value':

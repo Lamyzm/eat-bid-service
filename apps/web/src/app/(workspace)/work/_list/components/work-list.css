@@ -6,8 +6,9 @@
   display: grid;
   align-items: center;
   column-gap: 1rem;
+  /* 학교·품목 칸은 시안(1fr·0.6fr)보다 조금 덜 늘린다. 흐름 꼴 1360 폭에서 사업장 값 칸이 칸 셋을 통째로 담을 자리를 얻는다(#1106). */
   grid-template-columns:
-    minmax(10.625rem, 1fr) minmax(5.625rem, 0.6fr) 3.5rem 6.75rem minmax(26.25rem, 3.4fr)
+    minmax(10.625rem, 0.8fr) minmax(5.625rem, 0.5fr) 3.5rem 6.75rem minmax(26.25rem, 3.4fr)
     7.5rem;
 }
 
@@ -79,67 +80,9 @@
   display: none;
 }
 
-/*
- * 사업장 값 칸은 칸 폭에 따라 하나·둘·셋을 두고 나머지를 `N곳 더보기`로 접는다. 이름은 여섯 글자 폭 아래로 줄지 않는다 — 더 줄이면 한두
- * 글자만 남아 어느 사업장인지 읽히지 않는다. 단계 폭은 이름 6자·값·`전국 값` 표지·간격이 든 칸과 `N곳 더보기`를 더한 값이다.
- */
-.work-cell-values {
-  container-type: inline-size;
-}
-
-.work-value > :first-child {
-  min-width: 6em;
-}
-
-.work-value-from-2,
-.work-value-from-3,
-.work-fold {
-  display: none;
-}
-
-.work-fold.work-fold-at-1 {
-  display: inline-flex;
-}
-
-/*
- * 칸 하나만 서는 가장 좁은 넓은 꼴(값 칸 컨테이너 240px 안팎, 화면 821~950px)에는 이름 6자·값·`N곳 더보기` 옆에 모델 표지(`V6`) 자리가
- * 없다. 표지를 두면 `N곳 더보기` 위로 넘쳐 글이 겹치므로 이 폭에서만 칸 안 표지를 눈에서 가린다(#1004). 트리에서 빼지 않아 낭독은
- * 여전히 `모델 V6`을 읽고, 표지는 `N곳 더보기` 목록과 공고 상세에도 남는다.
- */
-@container (max-width: 16rem) {
-  .work-value [data-model-tag] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
-@container (min-width: 34rem) {
-  .work-value-from-2 {
-    display: inline-flex;
-  }
-  .work-fold.work-fold-at-1 {
-    display: none;
-  }
-  .work-fold.work-fold-at-2 {
-    display: inline-flex;
-  }
-}
-
-@container (min-width: 47rem) {
-  .work-value-from-3 {
-    display: inline-flex;
-  }
-  .work-fold.work-fold-at-2 {
-    display: none;
-  }
-  .work-fold.work-fold-at-3 {
-    display: inline-flex;
-  }
+/* 값이 나오는 사업장이 없는 줄의 사업장 이름은 회색이다(시안 `.gr`) — 값 받는 사업장 이름(진한 글)과 한눈에 갈린다. */
+.work-value-gray > :first-child {
+  color: var(--color-ink-3);
 }
 
 .work-group-head {
@@ -147,7 +90,7 @@
 }
 
 /* 820~1000 사이는 판 안쪽이 730 남짓이다. 칸 최소 합이 그보다 크면 줄이 판 밖으로 넘치고(759에서 25px), 사업장 값 칸이 15rem보다
-   좁으면 값 하나와 `N곳 더보기`가 겹쳤다(#971). 그래서 두 줄 꼴을 820까지 올리고 값 칸은 15rem을 지킨다(칸 최소 합 640 + 간격 80). */
+   좁으면 값 하나가 칸 밖으로 잘렸다(#971). 그래서 두 줄 꼴을 820까지 올리고 값 칸은 15rem을 지킨다(칸 최소 합 640 + 간격 80). */
 @media (max-width: 1000px) {
   .work-cols {
     grid-template-columns:
@@ -182,11 +125,9 @@
   .work-cell-school {
     grid-area: school;
   }
-  /* 폭 질의 틀(inline-size)은 칸의 글 폭을 0으로 친다. 좁은 폭은 칸 수 단계가 없고 열이 글 길이(auto)를 따라야 하므로 끈다. */
   .work-cell-values {
     grid-area: values;
     text-align: right;
-    container-type: normal;
   }
   .work-cell-item {
     grid-area: item;
