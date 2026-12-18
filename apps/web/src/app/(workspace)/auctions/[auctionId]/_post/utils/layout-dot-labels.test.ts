@@ -78,7 +78,10 @@ describe('점 이름표 겹침 규칙(§6.6)', () => {
     ];
     const layout = layoutDotLabels(labels, 330);
     expect(layout.mode).toBe('numbered');
-    const byLane = Map.groupBy(layout.numbered, (mark) => mark.lane);
+    // web tsconfig lib이 지원 하한(ES2023, #1105)이라 ES2024 Map.groupBy 대신 손으로 묶는다.
+    const byLane = new Map<number, typeof layout.numbered>();
+    for (const mark of layout.numbered)
+      byLane.set(mark.lane, [...(byLane.get(mark.lane) ?? []), mark]);
     for (const marks of byLane.values()) {
       for (const [index, mark] of marks.entries()) {
         const next = marks[index + 1];
