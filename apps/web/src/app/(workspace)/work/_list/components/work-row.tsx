@@ -1,5 +1,5 @@
 /**
- * @module 책임: 넣을 공고 한 줄 — 줄 앞 모양·학교(같은 학교가 이어지면 꺾은 선과 흐린 이름)·들어옴 표지·품목·하한율·기초금액·사업장 값·`eaT에서 열기` — 을 그린다.
+ * @module 책임: 넣을 공고 한 줄 — 줄 앞 모양·학교(같은 학교가 이어지면 꺾은 선 하나)·들어옴 표지·품목·하한율·기초금액·사업장 값·`eaT에서 열기` — 을 그린다.
  */
 import Link from 'next/link';
 
@@ -12,18 +12,19 @@ import { BusinessValues } from './business-values';
 import { OpenInEat } from './open-in-eat';
 
 function School({ row }: { readonly row: WorkRowView }) {
-  // 같은 학교가 이어지면 꺾은 선 뒤에 이름을 흐리게 둔다. 글자 `└`만 두면 한글 글꼴에서 `ㄴ` 한 글자로 읽혀 학교 이름이 잘린 것처럼 보였다.
+  // 같은 학교가 이어지면 꺾은 선 하나만 두고 이름은 낭독에만 남긴다(확정 시안 work.html `.cont`). 회색 이름을 되풀이하면 학교 이름이
+  // 줄마다 늘어서 묶음이 한눈에 안 갈린다. 꺾은 선은 글자 `└`가 아니라 테두리로 그린다 — 한글 글꼴에서 글자는 `ㄴ`으로 읽혔다.
   if (row.continued)
     return (
       <Link
         href={row.href}
-        className='flex min-w-0 items-center gap-1.5 font-normal text-ink-3 hover:underline'
+        className='flex min-w-0 items-center self-stretch px-1 text-ink-3 hover:text-ink-1'
       >
         <span
           aria-hidden='true'
-          className='mb-1.5 h-2 w-2 shrink-0 border-b border-l border-ink-3'
+          className='mb-1.5 h-2 w-2 shrink-0 border-b border-l border-current'
         />
-        <span className='min-w-0 truncate'>{row.school}</span>
+        <span className='sr-only'>{row.school}</span>
       </Link>
     );
   return (

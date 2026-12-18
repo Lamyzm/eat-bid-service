@@ -7,29 +7,28 @@ import {
 
 import { WORK_BUSINESSES, WORK_ROWS } from '@/app/(workspace)/work/__fixtures__/work-board';
 import { presentWorkBusinesses } from '@/app/(workspace)/work/_utils/present-work-businesses';
-import {
-  GRAY_NAMES_SHOWN,
-  VALUE_ENTRIES_SHOWN,
-  presentBusinessValues
-} from './present-business-values';
+import { GRAY_NAMES_SHOWN, presentBusinessValues } from './present-business-values';
 
 const businesses = presentWorkBusinesses(WORK_BUSINESSES, []);
 const cellsOf = (auctionId: string) =>
   WORK_ROWS.find((row) => row.auctionId === auctionId)!.businessCells;
 
 describe('줄의 사업장 값 칸(present-business-values)', () => {
-  test('값이 나오는 사업장은 칸으로 두고 지역 미정 사업장은 줄에 두지 않는다', () => {
+  test('값이 나오는 사업장은 넷째부터도 접지 않고 칸으로 두고, 지역 미정 사업장은 값 안 받는 곳으로 센다', () => {
     const values = presentBusinessValues(cellsOf('501'), businesses, []);
     expect(values.view.kind).toBe('values');
     if (values.view.kind !== 'values') return;
-    expect(values.view.entries).toHaveLength(VALUE_ENTRIES_SHOWN);
-    expect(values.view.folds.map((fold) => fold.length)).toEqual([7, 6, 8 - VALUE_ENTRIES_SHOWN]);
+    expect(values.view.entries).toHaveLength(8);
     const shown = [
       ...values.view.entries.map((entry) => entry.name),
       ...values.view.all.map((entry) => entry.name)
     ];
     expect(shown).not.toContain(LONG_BUSINESS_NAMES[8]);
     expect(shown).not.toContain(LONG_BUSINESS_NAMES[9]);
+    expect(values.view.notReceiving.map((entry) => entry.name)).toEqual([
+      LONG_BUSINESS_NAMES[8],
+      LONG_BUSINESS_NAMES[9]
+    ]);
     expect(values.mark).toBe('value-ready');
   });
 
@@ -43,17 +42,19 @@ describe('줄의 사업장 값 칸(present-business-values)', () => {
   test('이 공고 지역 밖 사업장은 줄에 두지 않는다', () => {
     const values = presentBusinessValues(cellsOf('503'), businesses, []);
     if (values.view.kind !== 'values') throw new Error('값 칸이어야 한다');
-    expect(values.view.entries.map((entry) => entry.businessId)).toEqual(['101', '103', '105']);
-    expect(values.view.folds[2]!.map((entry) => entry.name)).toEqual([LONG_BUSINESS_NAMES[6]]);
+    expect(values.view.entries.map((entry) => entry.businessId)).toEqual([
+      '101',
+      '103',
+      '105',
+      '107'
+    ]);
   });
 
-  test('접은 사업장은 이름과 칸에 보일 글을 팁 한 줄로 들고, 칸을 덜 두면 그만큼 더 접는다', () => {
+  test('좁은 폭에서 여는 목록은 사업장마다 이름과 칸에 보일 글을 한 줄로 든다', () => {
     const values = presentBusinessValues(cellsOf('501'), businesses, []);
     if (values.view.kind !== 'values') throw new Error('값 칸이어야 한다');
-    const afterThree = values.view.folds[2]!;
-    expect(afterThree[3]).toEqual({ name: LONG_BUSINESS_NAMES[6], text: '계산 전', model: null });
-    expect(afterThree[4]!.text).toBe('90.044% 전국 값');
-    expect(values.view.folds[0]![0]!.name).toBe(LONG_BUSINESS_NAMES[1]);
+    expect(values.view.all[6]).toEqual({ name: LONG_BUSINESS_NAMES[6], text: '계산 전', model: null });
+    expect(values.view.all[7]!.text).toBe('90.044% 전국 값');
   });
 
   test('값 칸에는 그 값을 낸 모델 이름만 달고, 선정 모델 값과 다른 칸·값이 아닌 칸에는 달지 않는다', () => {
@@ -86,9 +87,11 @@ describe('줄의 사업장 값 칸(present-business-values)', () => {
     expect(notValue?.model).toBeNull();
   });
 
-  test('값이 나오는 사업장이 모두 값을 드리지 않는 공고면 칸 하나로 접는다', () => {
+  test('값이 나오는 사업장이 모두 값을 드리지 않는 공고면 칸 하나로 접고 값 안 받는 곳은 따로 센다', () => {
     const values = presentBusinessValues(cellsOf('505'), businesses, []);
-    expect(values.view.kind).toBe('not-offered');
+    expect(values.view).toMatchObject({ kind: 'not-offered' });
+    if (values.view.kind !== 'not-offered') return;
+    expect(values.view.notReceiving).toHaveLength(2);
     expect(values.mark).toBe('no-value');
     expect(values.summary.dim).toBe(true);
   });
@@ -122,10 +125,7 @@ describe('줄의 사업장 값 칸(present-business-values)', () => {
     }));
     const values = presentBusinessValues(cells, businesses, []);
     if (values.view.kind !== 'values') throw new Error('값 칸이어야 한다');
-    const names = [
-      ...values.view.entries.map((entry) => entry.name),
-      ...values.view.folds[2]!.map((entry) => entry.name)
-    ];
+    const names = values.view.entries.map((entry) => entry.name);
     expect(names.toSorted()).toEqual(LONG_BUSINESS_NAMES.slice(0, 8).toSorted());
   });
 });

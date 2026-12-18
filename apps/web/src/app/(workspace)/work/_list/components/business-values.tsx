@@ -1,25 +1,23 @@
 /**
- * @module 책임: 공고 한 줄의 사업장 값 칸 — 값이 나오는 사업장마다의 값 칸과 눌러 여는 `N곳 더보기`, 좁은 폭의 값 범위 한 줄 — 을 그린다.
+ * @module 책임: 공고 한 줄의 사업장 값 칸 — 값이 나오는 사업장마다의 값 칸과 `값 안 받는 곳 N곳`, 좁은 폭의 값 범위 한 줄 — 을 그린다.
  * 어느 사업장 칸을 둘지는 표시 모델(`present-business-values`)이 정했다.
  */
 import { BidValueCell, ModelTag } from '@/entities/bid-value-cell/components/bid-value-cell';
+import { ReasonTip } from '@/entities/bid-value-cell/components/reason-tip';
 import { cn } from '@/shared/lib/cn';
+import { formatCount } from '@/shared/lib/number-format';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 
-import type { BusinessValuesView, FoldedEntry, RowValues } from '../utils/present-business-values';
+import type {
+  BusinessValuesView,
+  FoldedEntry,
+  NotReceivingEntry,
+  RowValues
+} from '../utils/present-business-values';
 
 const DASH = 'shrink-0 font-normal text-ink-3';
 
-/** 칸을 k개 둘 때 서는 `N곳 더보기`이 맡는 칸 폭 단계다. 칸이 k개뿐이면 더 넓은 단계도 그 `N곳 더보기`이 맡는다. */
-const FOLD_TIERS = [1, 2, 3] as const;
-
-function foldClass(shown: number, total: number): string {
-  return FOLD_TIERS.filter((tier) => Math.min(tier, total) === shown)
-    .map((tier) => `work-fold-at-${tier}`)
-    .join(' ');
-}
-
-/** 사업장 이름과 값 한 줄씩이다. 접은 칸과 좁은 폭의 범위 한 줄이 눌러 여는 목록이다. */
+/** 사업장 이름과 값 한 줄씩이다. 좁은 폭의 범위 한 줄이 눌러 여는 목록이다. */
 function EntryList({ entries }: { readonly entries: readonly FoldedEntry[] }) {
   return (
     <ul className='grid max-w-80 gap-1'>
@@ -36,32 +34,16 @@ function EntryList({ entries }: { readonly entries: readonly FoldedEntry[] }) {
   );
 }
 
-/**
- * 칸에 두지 못한 값이 나오는 사업장이다. 마우스만 닿는 팁이 아니라 단추라서 키보드·터치로도 열어 사업장마다의 값을 읽는다(03 §3.5 `+N곳 더`).
- */
-function FoldedValues({
-  entries,
-  className
-}: {
-  readonly entries: readonly FoldedEntry[];
-  readonly className: string;
-}) {
+/** 값 칸 뒤 `값 안 받는 곳 N곳`이다. 어느 사업장이 왜 빠졌는지는 팁과 숨은 글이 사업장마다 한 줄씩 말한다. */
+function NotReceivingCount({ entries }: { readonly entries: readonly NotReceivingEntry[] }) {
   if (entries.length === 0) return null;
   return (
-    <Popover>
-      <PopoverTrigger
-        appearance='bare'
-        className={cn(
-          'inline-flex h-chip shrink-0 items-center gap-0.5 rounded-chip px-1 text-label font-semibold whitespace-nowrap text-ink-2 hover:text-ink-1',
-          className
-        )}
-      >
-        {entries.length}곳 더보기
-      </PopoverTrigger>
-      <PopoverContent variant='kit' align='end' aria-label='사업장마다의 값'>
-        <EntryList entries={entries} />
-      </PopoverContent>
-    </Popover>
+    <ReasonTip
+      reason={entries.map((entry) => `${entry.name}: ${entry.reason}`).join('\n')}
+      className={DASH}
+    >
+      값 안 받는 곳 {formatCount(entries.length, '곳')}
+    </ReasonTip>
   );
 }
 
@@ -70,34 +52,31 @@ function Entries({ view }: { readonly view: BusinessValuesView }) {
     case 'values':
       return (
         <>
-          {/* 칸 폭 단계(work-list.css)마다 둘째·셋째 칸을 숨기고 그 단계의 `N곳 더보기` 하나만 세운다. 이름은 여섯 글자 폭 아래로 줄지 않는다. */}
-          {view.entries.map((entry, index) => (
-            <BidValueCell
-              key={entry.businessId}
-              cell={entry.cell}
-              name={entry.name}
-              model={entry.model}
-              className={cn(
-                'work-value min-w-0 flex-auto',
-                index > 0 && `work-value-from-${index + 1}`
-              )}
-            />
-          ))}
-          {view.folds.map((fold, index) => (
-            <FoldedValues
-              key={index}
-              entries={fold}
-              className={cn('work-fold', foldClass(index + 1, view.entries.length))}
-            />
-          ))}
+          {/* 값 칸은 접지 않고 줄에 잇달아 둔다(시안 work.html). 칸 폭을 넘는 칸은 반쯤 잘리지 않고 칸째 다음 줄로 넘어가 눈에서
+              숨고(낭독은 다 읽는다), `값 안 받는 곳 N곳`은 그 밖에 서서 늘 보인다. */}
+          <span className='work-value-run'>
+            {view.entries.map((entry) => (
+              <BidValueCell
+                key={entry.businessId}
+                cell={entry.cell}
+                name={entry.name}
+                model={entry.model}
+                className='work-value shrink-0'
+              />
+            ))}
+          </span>
+          <NotReceivingCount entries={view.notReceiving} />
         </>
       );
     case 'not-offered':
       return (
-        <span className={DASH}>
-          <span aria-hidden='true'>–</span>
-          <span className='sr-only'>{view.reason}</span>
-        </span>
+        <>
+          <span className={DASH}>
+            <span aria-hidden='true'>–</span>
+            <span className='sr-only'>{view.reason}</span>
+          </span>
+          <NotReceivingCount entries={view.notReceiving} />
+        </>
       );
     case 'not-receiving-only':
       return (
@@ -107,7 +86,7 @@ function Entries({ view }: { readonly view: BusinessValuesView }) {
               key={entry.name}
               cell={{ kind: 'not-receiving', reason: entry.reason }}
               name={entry.name}
-              className='min-w-0 shrink'
+              className='work-value work-value-gray shrink-0'
             />
           ))}
           {view.more === 0 ? null : <span className={DASH}>외 {view.more}곳</span>}

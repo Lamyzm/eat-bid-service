@@ -127,12 +127,9 @@ for (const width of [1366, 1920, 3840, 400] as const) {
           element.scrollWidth >= element.clientWidth
       );
       expect(clipped, '긴 이름은 끝을 말줄임한다').toBe(true);
-      // 칸 폭에 못 둔 사업장 값은 `N곳 더보기` 단추 하나로 접는다.
-      await expect(
-        list(page)
-          .getByRole('button', { name: /^\d곳 더보기$/ })
-          .first()
-      ).toBeVisible();
+      // 값 칸은 접지 않는다(`N곳 더보기` 없음). 지역 미정 사업장은 줄에서 `값 안 받는 곳 N곳`으로 센다(확정 시안 work.html).
+      await expect(list(page).getByRole('button', { name: /곳 더보기$/ })).toHaveCount(0);
+      await expect(list(page).getByText('값 안 받는 곳 2곳').first()).toBeVisible();
     } else {
       // 좁은 폭은 사업장 칸 대신 값 범위 한 줄이다(소수 셋, 단위 %).
       await expect(list(page).getByText('90.018–90.113%').first()).toBeVisible();
@@ -156,14 +153,14 @@ test('마감 막대는 기본 선 색이고 누른 묶음만 브랜드 색이며
   await expect(page.locator('[id="due-today-10:00"]')).toBeInViewport();
 });
 
-test('같은 학교가 이어지는 줄은 꺾은 선 뒤에 학교 이름을 흐리게 보인다', async ({ page }) => {
+test('같은 학교가 이어지는 줄은 꺾은 선 하나만 보이고 학교 이름은 낭독으로만 읽힌다', async ({ page }) => {
   await openWork(page, 1366);
   const rows = list(page).getByRole('row').filter({ hasText: '김해삼성초등학교' });
   await expect(rows).toHaveCount(2);
-  // 둘째 줄도 학교 이름 전체가 눈에 보이고, 글자 `└`(한글 `ㄴ`처럼 읽힘)는 쓰지 않는다.
-  await expect(
-    rows.nth(1).getByRole('link', { name: '김해삼성초등학교', exact: true })
-  ).toBeVisible();
+  // 둘째 줄의 링크는 학교 이름으로 읽히지만 이름 글은 눈에 보이지 않는다(회색 이름 되풀이 없음). 꺾은 선은 글자 `└`가 아니라 테두리다.
+  const link = rows.nth(1).getByRole('link', { name: '김해삼성초등학교', exact: true });
+  await expect(link).toBeVisible();
+  await expect(link.getByText('김해삼성초등학교')).toHaveClass(/sr-only/);
   await expect(rows.nth(1).getByText('└')).toHaveCount(0);
 });
 
@@ -221,17 +218,17 @@ test('걸어 둔 조건 밖의 새 공고는 끼우지 않고 숨긴 건수와 �
   await page.screenshot({ path: `${SHOTS}/work-outside-1366.png` });
 });
 
-test('접은 `N곳 더보기`는 키보드로 열려 사업장마다의 이름과 값을 보인다', async ({ page }) => {
-  await openWork(page, 1366);
+test('좁은 폭의 값 전체 보기 단추는 키보드로 열려 사업장마다의 이름과 값을 보인다', async ({ page }) => {
+  await openWork(page, 400);
   const fold = list(page)
-    .getByRole('button', { name: /^\d곳 더보기$/ })
+    .getByRole('button', { name: /^사업장 \d+곳 값 전체 보기$/ })
     .first();
   await fold.focus();
   await page.keyboard.press('Enter');
   const panel = page.locator('[data-slot="popover-content"]');
   await expect(panel.getByRole('listitem').first()).toBeVisible();
   await expect(panel.getByText(/\d+\.\d{3}%/).first()).toBeVisible();
-  await page.screenshot({ path: `${SHOTS}/work-fold-open-1366.png` });
+  await page.screenshot({ path: `${SHOTS}/work-fold-open-400.png` });
 });
 
 test('조건 판은 사업장을 한 묶음으로 두고 넣을 지역이 미정인 사업장은 아래쪽에 지역 미정 표지를 단다', async ({
