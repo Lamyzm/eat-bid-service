@@ -176,6 +176,15 @@ export const CHECKS = Object.freeze([
     scope: [/^apps\/web\/(?:package\.json|next\.config\.ts)$/, /^apps\/web\/scripts\/cleanup-templates\//, /^pnpm-workspace\.yaml$/],
   },
   {
+    id: "web-browser-floor",
+    label: "Web 지원 브라우저 하한(Chrome 109)",
+    // next build의 typecheck는 시험 파일 때문에 bun 전역 타입(Promise.withResolvers 등)을 함께 읽어 ES2024+ API가 샌다.
+    // 그래서 src만 bun 타입 없이 ES2023 lib로 한 번 더 본다. 하한과 그 까닭은 ADR 0126이 소유한다.
+    command: "pnpm --filter @eatbid/web typecheck:browser-floor",
+    weight: 6,
+    scope: [/^apps\/web\/src\//, /^apps\/web\/(?:package\.json|tsconfig(?:\.browser-floor)?\.json)$/],
+  },
+  {
     id: "stack-docs",
     label: "stack 문서 drift",
     script: "tools/architecture/check-stack-docs.mjs",

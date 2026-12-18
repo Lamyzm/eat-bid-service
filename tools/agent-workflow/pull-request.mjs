@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 import { describeVerdict, judgeDesignReview } from "./design-review.mjs";
+import { loadLedger } from "./design-sources.mjs";
 import { describeProofVerdict, judgeMigrationProof } from "./migration-proof.mjs";
 import { repositoryContext } from "./runtime.mjs";
 
@@ -35,7 +36,7 @@ export function issueFromBranch(branch) {
  *
  * `main`을 직접 올리는 경로는 여기에 없다. 병합은 pull request의 CI가 정한다(ADR 0050 결정 1).
  */
-export function planPullRequest({ branch, subject, changedPaths = [], extraBody = "", migrationProof = { ok: true } }) {
+export function planPullRequest({ branch, subject, changedPaths = [], extraBody = "", migrationProof = { ok: true }, ledger = null }) {
   if (!branch || branch === BASE_BRANCH) {
     return { ok: false, message: `${BASE_BRANCH}에서는 pull request를 열 수 없습니다. issue branch로 옮기세요.` };
   }
@@ -63,7 +64,7 @@ export function planPullRequest({ branch, subject, changedPaths = [], extraBody 
 
   // 화면을 바꾼 가지는 디자인 리뷰 기록 없이 원격에 닿지 않는다. CI도 같은 함수로 다시 본다(design-review.mjs).
   // 여기서 먼저 막는 이유는 push 뒤 CI에서야 알면 그동안 자동 병합 대기에 걸린 PR이 하나 더 생기기 때문이다.
-  const designReview = judgeDesignReview({ changedPaths, body });
+  const designReview = judgeDesignReview({ changedPaths, body, ledger });
   if (!designReview.ok) {
     return {
       ok: false,
@@ -156,7 +157,9 @@ export async function runPullRequest({ cwd = process.cwd(), args = [] } = {}) {
   const { safety } = await judgeMigrationRange({ base: git(["merge-base", `origin/${BASE_BRANCH}`, "HEAD"]), head: "HEAD", git });
   const migrationProof = judgeMigrationProof({ safety, body: extraBody, now: Date.now() });
 
-  const plan = planPullRequest({ branch: repository.branch, subject, changedPaths, extraBody, migrationProof });
+  // 기준 시안 링크는 이 가지의 장부와 대조한다. CI도 PR 병합 커밋의 장부를 읽으므로 같은 판정이 된다.
+  const ledger = loadLedger(repository.worktreeRoot);
+  const plan = planPullRequest({ branch: repository.branch, subject, changedPaths, extraBody, migrationProof, ledger });
   if (!plan.ok) throw new Error(plan.message);
 
   const exists = () => pullRequestExists(repository.worktreeRoot, repository.branch);
