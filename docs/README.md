@@ -23,6 +23,7 @@ review_trigger: document-authority-location-or-docs-lint-rule-change
 | 각 화면에서 무엇을 보고 어떤 행동을 하는가? | [`product/screen-system.md`](product/screen-system.md) |
 | 문서를 AI 작업의 입력과 결과로 어떻게 운영하는가? | [`governance/ai-driven-documentation.md`](governance/ai-driven-documentation.md) |
 | 가지를 리뷰할 때 무엇을 먼저 읽고 무엇으로 막는가? | [`../REVIEW.md`](../REVIEW.md) |
+| 화면마다 사장님이 확정한 시안(와이어·고해상도)은 무엇인가? | [`product/design-sources.md`](product/design-sources.md) |
 | 화면에 어떤 말을 쓰고 어떤 말을 쓰지 않는가? (초안) | [`product/ui-words.md`](product/ui-words.md) |
 | 첫 외부 고객을 어디서 찾고 무엇을 보여 주는가? (초안) | [`product/sales/first-customers.md`](product/sales/first-customers.md) |
 | 들인 외부 원문 스킬의 출처와 우리 규칙과의 판정은? | [`governance/external-skills.md`](governance/external-skills.md) |

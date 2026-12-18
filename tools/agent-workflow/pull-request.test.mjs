@@ -90,6 +90,8 @@ test("본문 파일에 디자인 리뷰 절을 채우면 열고, 이미 연 PR�
     "- 스크린샷(PC 1366×768): shots/work-1366.png",
     "- 스크린샷(넓은 폭): shots/work-2560.png",
     "- 꼴: 흐름 — 기존 목록 화면, 넓으면 줄기",
+    "- 기준 시안: https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `work.html`",
+    "- 대조 사진: shots/work-compare-1366.png · shots/work-compare-2560.png",
     "- 시안: 없음 — 기존 화면의 간격만 고침",
     "",
     "### 문장 근거",

@@ -25,6 +25,8 @@ description: Eatbid 작업을 Claude 또는 다른 AI에 위임하거나, 구현
    화면·기능을 기획하는 일이면 기획보다 참고 조사(`apps/web/AGENTS.md` "디자인 리뷰")를 먼저 하고 그 링크를 issue에 둔다.
 2. 시작 commit, 필수 명세·결정 원문/상태/적용 절, 디자인 원본 버전, 소비 계약 commit을 명시한다.
    AGENTS 필수 읽기 목록도 실제 경로로 펼쳐 전달한다. 자동 AGENTS 주입을 원문 조회로 세지 않는다.
+   화면을 만들거나 고치는 일이면 확정 시안 장부(`docs/product/design-sources.md`)의 그 화면 줄 — 기준 시안 링크와 판·파일 이름 —
+   을 brief에 그대로 붙인다. 장부에 `확정` 줄이 없으면 brief를 쓰기 전에 사장님께 확인해 장부를 먼저 고친다(#1102, 랜딩 #1097).
 3. issue·별도 worktree·writer·허용 경로와 재사용 컴포넌트를 지정한다. 계약과 경로가 겹치는 writer는 직렬화한다.
 4. acceptance별 검증을 정한다. UI는 같은 fixture·viewport·테마·필터·패널 상태의 비교와 실제 API
    검증을 별개로 적는다. 인프라는 재시작·멱등성·부분 발행 차단을 포함한다.
@@ -33,6 +35,8 @@ description: Eatbid 작업을 Claude 또는 다른 AI에 위임하거나, 구현
 ## 구현자: 문맥 확인부터 제출까지
 
 1. AGENTS 필수 읽기와 위임된 원문을 읽고 적용 예시를 제시한다. 제목·요약·hash만으로 읽었다고 쓰지 않는다.
+   화면 일이면 확정 시안 장부(`docs/product/design-sources.md`)의 그 화면 줄을 먼저 연다. 기준 시안이 brief와 다르거나
+   장부에 그 화면이 없으면 만들기 전에 멈추고 총괄에게 묻는다.
 2. 지정된 issue의 가지 `<type>/<N>-<slug>`와 worktree에서 수정한다. 한 worktree는 한 세션만 쓰고, 다른 세션이
    쓰는 worktree에서는 읽기만 한다(ADR 0073). git hook 실패를 `--no-verify`로 넘기지 않는다.
 3. 지정된 경로에서 기존 구성요소를 재사용한다. 새 계약·범위가 필요하면 해당 변경만 멈추고 총괄에게 알린다.
@@ -44,7 +48,7 @@ description: Eatbid 작업을 Claude 또는 다른 AI에 위임하거나, 구현
    우리에게 옮길 것"으로 모아 Artifact로 올린다. 겉모양만 닮은 사례는 조사로 치지 않는다. 그다음 만든 세션이 아닌 새
    리뷰어가 `ext-interfaces`·`ext-ui-ux-pro-max`·`web-design-guidelines`·`eatbid-web-accessibility`·
    `ext-korean-humanizer` 다섯과 독립 반증 리뷰를 돌리고, 막는 지적을 고치고, PC 1366×768 실기동 스크린샷과
-   시안 Artifact 링크를 남긴다. 회차·지적·처리는 PR 본문 `## 디자인 리뷰` 절에 적어 `pnpm workflow:pr -- --body-file <파일>`로
+   시안 Artifact 링크를 남긴다. 장부의 기준 시안과 구현을 같은 폭(1366과 넓은 폭)에서 나란히 찍어 `기준 시안`·`대조 사진` 줄에 적는다. 회차·지적·처리는 PR 본문 `## 디자인 리뷰` 절에 적어 `pnpm workflow:pr -- --body-file <파일>`로
    넘긴다. 절이 비면 `workflow:pr`과 CI가 막는다(#435). 문구만 바꾼 변경도 같다.
 6. 인계는 commit·변경 경로·검사 결과·증거 위치·잔여 차이·결정 필요 사항만 간결히 제출한다.
    인계는 해당 issue의 댓글로 남긴다.
