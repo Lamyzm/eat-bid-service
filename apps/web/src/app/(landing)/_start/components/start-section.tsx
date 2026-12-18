@@ -25,7 +25,7 @@ export function StartSection() {
               2
             </div>
             <b>승인</b>
-            <span>담당자가 확인하면 이용권이 열려요</span>
+            <span>담당자가 확인하면 이용권을 드려요</span>
           </div>
           <div className='s'>
             <div className='n3' style={cssVars({ '--at': '.92' })}>

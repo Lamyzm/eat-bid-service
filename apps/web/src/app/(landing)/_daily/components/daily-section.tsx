@@ -209,7 +209,7 @@ export function DailySection() {
                 />
               </svg>
             </span>
-            낙찰 예시<b className='num'>+3건</b>
+            예시<b className='num'>낙찰 3건 더</b>
           </div>
           <div
             className='wd'
@@ -234,7 +234,7 @@ export function DailySection() {
             <br />
             AI 추천 값으로 넣어 보세요
           </h2>
-          <p>신청하면 담당자가 확인하고 이용권을 열어 드려요.</p>
+          <p>신청하면 담당자가 확인한 뒤 이용권을 드려요.</p>
           <Link className='btn p' href='/login'>
             이용 신청하기
           </Link>
