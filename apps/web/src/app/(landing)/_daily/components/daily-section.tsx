@@ -209,7 +209,7 @@ export function DailySection() {
                 />
               </svg>
             </span>
-            이번 달 낙찰<b className='num'>+3건</b>
+            낙찰 예시<b className='num'>+3건</b>
           </div>
           <div
             className='wd'

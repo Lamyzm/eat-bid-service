@@ -154,7 +154,7 @@ export function FitSection() {
               />
             </svg>
             <b>입찰을 막 시작했어요</b>
-            <span>처음 넣는 공고에도 추천 값이 나와요</span>
+            <span>첫 입찰부터 추천 값이 나와요</span>
           </div>
         </div>
         <p className='eyebrow' style={{ marginTop: '110px' }}>
@@ -214,7 +214,7 @@ export function FitSection() {
               </svg>
             </span>
             <div>
-              <b>사업장 정보는 내 계정에서만 봐요</b>
+              <b>사업장 정보는 내 계정에서만 보여요</b>
               <span>등록한 사업장과 추천 값은 내 계정에서만 볼 수 있어요.</span>
             </div>
           </div>
