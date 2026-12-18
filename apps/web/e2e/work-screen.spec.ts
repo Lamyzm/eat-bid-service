@@ -133,6 +133,17 @@ for (const width of [1366, 1920, 3840, 400] as const) {
       await expect(
         list(page).getByRole('button', { name: '사업장 8곳 값 전체 보기' }).first()
       ).toBeVisible();
+      // 보이는 값 칸은 통째로 선다 — 칸 오른쪽 끝이 값 칸 줄 밖으로 나가 반쯤 잘리지 않는다(값 숫자가 다른 숫자로 읽힘, #1106).
+      const cut = await list(page).evaluate((table) =>
+        [...table.querySelectorAll('.work-value-run')].flatMap((run) => {
+          const edge = run.getBoundingClientRect().right;
+          return [...run.children]
+            .filter((cell) => getComputedStyle(cell).display !== 'none')
+            .map((cell) => cell.getBoundingClientRect().right - edge)
+            .filter((over) => over > 0.5);
+        })
+      );
+      expect(cut, '반쯤 잘린 값 칸').toEqual([]);
       await expect(list(page).getByText('값 안 받는 곳 2곳').first()).toBeVisible();
     } else {
       // 좁은 폭은 사업장 칸 대신 값 범위 한 줄이다(소수 셋, 단위 %).
