@@ -28,6 +28,7 @@ import {
   type BidValueCellView
 } from '@/entities/bid-value-cell/utils/present-bid-value';
 import type { OpenNoticeView } from '@/entities/open-notice/components/open-notice-item';
+import { MINE_FLOOR_PERCENT } from './mine-floor';
 import { buildAreaDetailRoute, type AreaDetailRoute } from '@/routing/analysis';
 import { buildAuctionRoute } from '@/routing/auction';
 import { ANALYSIS_PERIOD_LABEL, type AnalysisPeriod } from '@/shared/lib/analysis-search';
@@ -92,6 +93,10 @@ interface Input {
   readonly id: string;
   readonly period: AnalysisPeriod;
   readonly summary: AreaSummaryV1Response;
+  /** 하한율 90% 공고만의 요약이다(답 숫자). 못 읽었으면 null이고 답 숫자는 전체 요약으로 낸다. */
+  readonly floorSummary: AreaSummaryV1Response | null;
+  /** 하한율 90% 공고만의 내 성적이다(분포 그림의 내 값 점). 못 읽었으면 null이고 점을 그리지 않는다. */
+  readonly floorRecord: MyAreaRecordV1Response | null;
   readonly distribution: AreaDistributionV1Response | null;
   readonly record: MyAreaRecordV1Response | null;
   readonly board: MyBidBoardV1Response | null;
@@ -156,9 +161,10 @@ function openedDayText(instant: string): string {
 }
 
 function marksOf(input: Input): DistributionMark[] {
-  if (input.record === null) return [];
+  // 분포는 하한율 90% 공고만이라 내 값 점도 같은 공고만이다 — 다른 하한율 공고의 값을 섞으면 하한선 위 %p가 같은 뜻이 아니다.
+  if (input.floorRecord === null) return [];
   const names = new Map(input.businesses.map((business) => [business.businessId, business.name]));
-  return input.record.rows
+  return input.floorRecord.rows
     .filter((row) => input.businessId === null || row.businessId === input.businessId)
     .flatMap((row) =>
       row.bids.flatMap((bid) =>
@@ -180,7 +186,7 @@ function distributionOf(input: Input): PaneDistribution {
   if (input.distribution === null) return { kind: 'unread' };
   if (input.distribution.tooFew)
     return { kind: 'too-few', reason: tooFewReason(input.distribution.meta.sampleCount, '그림') };
-  const median = input.summary.summary.aboveFloorPp;
+  const median = (input.floorSummary ?? input.summary).summary.aboveFloorPp;
   const marks = marksOf(input);
   return {
     kind: 'chart',
@@ -248,6 +254,15 @@ function openOf(input: Input): AreaPaneView['open'] {
   return { kind: 'rows', rows: shown, total: rows.length };
 }
 
+/** 답 숫자 위 표본 글이다. 하한율 90% 요약이면 `하한율 90% 공고 1,296건`(core9), 그것을 못 읽었으면 전체 `공고 N건`이다. */
+function answerSampleOf(input: Input): string | null {
+  const figure = (input.floorSummary ?? input.summary).summary.aboveFloorPp;
+  if (figure.kind !== 'value') return null;
+  return input.floorSummary === null
+    ? `공고 ${formatCount(figure.count)}`
+    : `하한율 ${MINE_FLOOR_PERCENT} 공고 ${formatCount(figure.count)}`;
+}
+
 export function presentAreaPane(input: Input): AreaPaneView {
   const { summary } = input;
   const reference = summary.area;
@@ -263,11 +278,8 @@ export function presentAreaPane(input: Input): AreaPaneView {
     title: areaFullTitle(name),
     subtitle: `${reference.wholeSido ? '시도 전체로 참가를 제한한 공고' : '참가제한지역'} · ${period}`,
     detailHref: buildAreaDetailRoute({ areaId: input.id, period: input.period }),
-    answer: answerOf(summary),
-    answerSample:
-      numbers.aboveFloorPp.kind === 'value'
-        ? `공고 ${formatCount(numbers.aboveFloorPp.count)}`
-        : null,
+    answer: answerOf(input.floorSummary ?? summary),
+    answerSample: answerSampleOf(input),
     stats: [
       { term: `${period} 공고`, detail: value(formatCount(numbers.auctionCount)) },
       { term: '학교', detail: value(formatCount(numbers.organizationCount, '곳')) },

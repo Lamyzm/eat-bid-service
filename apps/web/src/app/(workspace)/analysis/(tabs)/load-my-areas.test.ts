@@ -126,6 +126,40 @@ describe('내 지역 탭 조립(loadMyAreas)', () => {
     expect(view.list.groups.map((group) => group.key)).toEqual(['mine']);
   });
 
+  test('답 숫자·분포·줄의 낙찰 값 가운데는 하한율 90% 공고만이고 요약 칸은 이 지역 공고 전체다', async () => {
+    const asked: (string | null | undefined)[] = [];
+    const view = await loadMyAreas(
+      search,
+      readers(3, {
+        readNational: async ({ period, floorRate }) => {
+          asked.push(floorRate);
+          const response = nationalAreasFixture(period);
+          if (floorRate === undefined || floorRate === null) return response;
+          // 하한율 90% 공고만 세면 지역 줄의 공고 수가 줄어든다.
+          return {
+            ...response,
+            sidos: response.sidos.map((sido) => ({
+              ...sido,
+              areas: sido.areas.map((row) => ({ ...row, awardedCount: Math.round(row.auctionCount * 0.65) }))
+            }))
+          };
+        },
+        readDistribution: async ({ eligibilityAreaId, period, floorRate }) => {
+          asked.push(`distribution:${floorRate ?? 'none'}`);
+          const response = areaDistributionFixture(eligibilityAreaId, period);
+          return response === null ? { kind: 'not-found' } : { kind: 'ok', response };
+        }
+      })
+    );
+    if (view.kind !== 'ready' || 'kind' in view.pane) throw new Error('판이 없다');
+    expect(asked).toContain('90.000');
+    expect(asked).toContain('distribution:90.000');
+    const gimhae = view.list.groups[0]?.rows.find((row) => row.id === GIMHAE_ID);
+    expect(gimhae?.floorCount).toBe(Math.round(1988 * 0.65));
+    expect(view.pane.answerSample).toMatch(/^하한율 90% 공고 /);
+    expect(view.pane.stats[0]).toEqual({ term: '지난 12달 공고', detail: { kind: 'value', text: '1,988건' } });
+  });
+
   test('등록한 사업장이 없으면 사업장 없음 상태다', async () => {
     const view = await loadMyAreas(search, readers(0));
     expect(view.kind).toBe('no-business');

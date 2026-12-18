@@ -104,7 +104,7 @@ export async function listAreaAwardPointsFromServer(
  * 세션 게이트 뒤라 `use cache`를 쓰지 않는다(05 §5.4).
  */
 export async function getNationalAreasFromServer(
-  input: Omit<AreaPeriodInput, 'signal'>
+  input: Omit<AreaPeriodInput, 'signal'> & { readonly floorRate?: string | null }
 ): Promise<NationalAreasV1Response> {
   return await getNationalAreasWith(privateServerHeavyRequest, input);
 }

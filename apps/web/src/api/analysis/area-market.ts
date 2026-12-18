@@ -44,14 +44,18 @@ export type AreaRead<T> =
 
 export async function getNationalAreasWith(
   request: ContractRequest,
-  input: AreaPeriodInput
+  input: AreaPeriodInput & { readonly floorRate?: string | null }
 ): Promise<NationalAreasV1Response> {
   const operation = areaMarketV1Operations.getNationalAreas;
   const read = (include: 'awarded' | undefined) =>
     request({
       operation,
       path: undefined,
-      query: operation.querySchema.parse({ period: input.period, include }),
+      query: operation.querySchema.parse({
+        period: input.period,
+        include,
+        ...(input.floorRate === undefined || input.floorRate === null ? {} : { floorRate: input.floorRate })
+      }),
       signal: input.signal
     });
   // 낙찰 공고 수·시도 낙찰 값 가운데(core9 전국 표)를 함께 청한다. 배포 중 1~2분은 이 칸을 모르는 옛 서버가 query를 400으로 거부하므로
