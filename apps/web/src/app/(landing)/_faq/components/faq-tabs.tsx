@@ -1,15 +1,16 @@
 /**
  * @module 책임: 자주 묻는 질문 묶음 탭의 고름 상태와 키보드 이동(위·아래 화살표, Home·End)을 소유한다. 시안 L1의 탭 동작을 그대로 옮긴 것이고,
- * 묶음과 문장은 `faq-section.tsx`가 넘긴다.
+ * 묶음 이름과 접는 목록은 `faq-section.tsx`가 넘긴다.
  */
 'use client';
 
-import { useState, type KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
 
 export type FaqGroup = {
   readonly id: string;
   readonly name: string;
-  readonly items: ReadonlyArray<{ readonly q: string; readonly a: string }>;
+  /** 묶음의 접는 목록(펼침 머리에 물음, 본문에 답)이다. */
+  readonly panel: ReactNode;
 };
 
 export function FaqTabs({ groups }: { readonly groups: readonly FaqGroup[] }) {
@@ -62,12 +63,7 @@ export function FaqTabs({ groups }: { readonly groups: readonly FaqGroup[] }) {
             aria-labelledby={`faq-tab-${group.id}`}
             hidden={picked !== group.id}
           >
-            {group.items.map((item, index) => (
-              <details key={item.q} open={index === 0}>
-                <summary>{item.q}</summary>
-                <p>{item.a}</p>
-              </details>
-            ))}
+            {group.panel}
           </div>
         ))}
       </div>

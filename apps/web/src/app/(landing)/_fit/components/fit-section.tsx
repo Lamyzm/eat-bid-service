@@ -1,5 +1,5 @@
 /**
- * @module 책임: 랜딩 "이런 사장님께 잘 맞아요" 카드 넷과 "가입 전 확인" 넷을 둔다(확정 시안 L1 ⑥⑦). 화면 글은 묻지 않으므로(copy:lint) 시안의 물음 머리를 답 문장으로 바꿨다.
+ * @module 책임: 랜딩 "이런 사장님께 잘 맞아요" 카드 넷과 "가입 전 확인" 넷을 둔다(확정 시안 L1 ⑥⑦). 시안의 물음과 답을 그대로 두고, 물음은 정의 목록 머리(`<dt>`)에 둔다 — 사장님이 묻는 말의 자리라 화면 글 검사가 질문형으로 보지 않는다.
  */
 import { cssVars } from '@/shared/lib/css-vars';
 
@@ -177,10 +177,14 @@ export function FitSection() {
                 />
               </svg>
             </span>
-            <div>
-              <b>자동으로 입찰하지 않아요</b>
-              <span>입찰금액 칸만 채워 드려요. 제출은 사장님이 직접 해요.</span>
-            </div>
+            <dl>
+              <dt>
+                <b>자동으로 입찰하나요?</b>
+              </dt>
+              <dd>
+                <span>아니요. 입찰금액 칸만 채워 드려요. 제출은 사장님이 직접 해요.</span>
+              </dd>
+            </dl>
           </div>
           <div className='ck'>
             <span className='ci'>
@@ -195,10 +199,14 @@ export function FitSection() {
                 />
               </svg>
             </span>
-            <div>
-              <b>쓰던 프로그램과 같이 써도 돼요</b>
-              <span>같은 공고에서 쓰던 값과 AI 추천 값을 나란히 비교해 보세요.</span>
-            </div>
+            <dl>
+              <dt>
+                <b>쓰던 프로그램과 같이 써도 되나요?</b>
+              </dt>
+              <dd>
+                <span>네. 같은 공고에서 쓰던 값과 AI 추천 값을 나란히 비교해 보세요.</span>
+              </dd>
+            </dl>
           </div>
           <div className='ck'>
             <span className='ci'>
@@ -213,10 +221,14 @@ export function FitSection() {
                 />
               </svg>
             </span>
-            <div>
-              <b>사업장 정보는 내 계정에서만 보여요</b>
-              <span>등록한 사업장과 추천 값은 내 계정에서만 볼 수 있어요.</span>
-            </div>
+            <dl>
+              <dt>
+                <b>우리 업체 정보가 다른 업체에 보이나요?</b>
+              </dt>
+              <dd>
+                <span>아니요. 사업장 정보는 내 계정에서만 볼 수 있어요.</span>
+              </dd>
+            </dl>
           </div>
           <div className='ck'>
             <span className='ci'>
@@ -231,13 +243,17 @@ export function FitSection() {
                 />
               </svg>
             </span>
-            <div>
-              <b>크롬 확장은 보고 있는 eaT 화면만 읽어요</b>
-              <span>
-                공고, 입찰서, 개찰 결과 화면만 읽어요. 버튼을 누를 때만 입찰금액 칸을 채우고, 제출은
-                하지 않아요.
-              </span>
-            </div>
+            <dl>
+              <dt>
+                <b>크롬 확장은 어떤 정보를 읽나요?</b>
+              </dt>
+              <dd>
+                <span>
+                  보고 있는 eaT 공고·입찰서·개찰 결과 화면만 읽어요. 버튼을 누를 때만 입찰금액 칸을
+                  채우고, 제출은 하지 않아요.
+                </span>
+              </dd>
+            </dl>
           </div>
         </div>
       </div>

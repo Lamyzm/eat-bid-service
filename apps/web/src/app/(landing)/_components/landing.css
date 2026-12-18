@@ -2006,3 +2006,9 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
     --landing-zoom: 4.8;
   }
 }
+
+/* 가입 전 확인: 물음은 정의 목록 머리(dt), 답은 dd다. 시안의 b·span 꼴을 그대로 쓰고 목록 여백만 걷는다. */
+[data-shell-width='landing'] .ck dl,
+[data-shell-width='landing'] .ck dd {
+  margin: 0;
+}
