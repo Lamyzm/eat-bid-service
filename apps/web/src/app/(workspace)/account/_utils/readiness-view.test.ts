@@ -8,7 +8,8 @@ describe('준비 순서 이용권 줄', () => {
       status: '이용권 없음',
       done: false,
       expiresOn: null,
-      fact: '이용권이 생기면 eaT 화면에 값이 나와요'
+      fact: '이용권이 생기면 eaT 화면에 값이 나와요',
+      renewal: null
     });
   });
 
@@ -20,6 +21,8 @@ describe('준비 순서 이용권 줄', () => {
     expect(soon.status).toBe('만료 7일 전');
     expect(soon.done).toBe(true);
     expect(soon.expiresOn).toBe('2026-12-20');
+    // 금액·계좌·청구서 없이 연장 길 한 마디만 둔다(10-next-batch §10.5 1번).
+    expect(soon.renewal).toBe('입금 확인 뒤 연장');
   });
 
   test('만료한 이용권은 끝나지 않은 줄이고 만료일을 남긴다', () => {
@@ -27,7 +30,8 @@ describe('준비 순서 이용권 줄', () => {
       status: '이용권 만료',
       done: false,
       expiresOn: '2026-12-01',
-      fact: null
+      fact: null,
+      renewal: '입금 확인 뒤 연장'
     });
   });
 });

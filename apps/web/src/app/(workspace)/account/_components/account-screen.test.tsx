@@ -21,9 +21,9 @@ mock.module('@/capabilities/account', () => ({
   signOutAndDiscardAccountCache: async () => undefined
 }));
 
-const { SetupScreen } = await import('./setup-screen');
-const { BusinessRegisterForm } = await import('./business-register-form');
-const { BusinessLocationForm } = await import('./business-location-form');
+const { AccountScreen } = await import('./account-screen');
+const { BusinessRegisterForm } = await import('../_business/components/business-register-form');
+const { BusinessLocationForm } = await import('../_business/components/business-location-form');
 
 const registered = [
   {
@@ -42,15 +42,21 @@ const registered = [
   }
 ];
 
+type Pass =
+  | { readonly state: 'none' }
+  | { readonly state: 'active'; readonly expiresOn: string; readonly endingSoon: boolean };
+
 interface Seed {
   readonly businesses: typeof registered;
   readonly operatorPhone: string | null;
+  readonly pass: Pass;
 }
 
-let seed: Seed = { businesses: registered, operatorPhone: null };
+const NO_PASS: Pass = { state: 'none' };
+let seed: Seed = { businesses: registered, operatorPhone: null, pass: NO_PASS };
 
 function show(next: Partial<AccountSessionView>, returnPath?: string, nextSeed?: Partial<Seed>) {
-  seed = { businesses: registered, operatorPhone: null, ...nextSeed };
+  seed = { businesses: registered, operatorPhone: null, pass: NO_PASS, ...nextSeed };
   view = {
     session: undefined,
     isPending: false,
@@ -77,13 +83,13 @@ function show(next: Partial<AccountSessionView>, returnPath?: string, nextSeed?:
         businessId: business.businessId,
         firstEatObservedAt: index === 0 ? '2026-12-15T01:00:00Z' : null
       })),
-      pass: { state: 'none' }
+      pass: seed.pass
     });
     client.setQueryData(accountQueries.businesses(scope).queryKey, { businesses: seed.businesses });
   }
   return render(
     <QueryClientProvider client={client}>
-      <SetupScreen returnPath={returnPath} />
+      <AccountScreen returnPath={returnPath} />
     </QueryClientProvider>
   );
 }
@@ -98,14 +104,14 @@ const active: CurrentSessionV1Response = {
   operator: false
 };
 
-describe('설정 화면 상태', () => {
+describe('내 계정 사업장 탭 상태', () => {
   test('미로그인이면 등록 화면 대신 로그인 안내와 복귀 경로를 담은 링크를 보여 준다', () => {
     const screen = show({ session: { state: 'unauthenticated' } });
 
     expect(screen.container.textContent).toContain('로그인이 필요해요');
     expect(
       screen.container.querySelector('a:not([data-slot="account-tab"])')?.getAttribute('href')
-    ).toBe('/login?next=%2Fsetup');
+    ).toBe('/login?next=%2Faccount');
   });
 
   test('초기화 미완료는 미로그인과 다른 화면이며 명시적 시작 버튼을 보여 준다', () => {
@@ -135,16 +141,18 @@ describe('설정 화면 상태', () => {
     expect(screen.container.textContent).not.toContain('돌아가기');
   });
 
-  test('활성 세션은 준비 순서·사업장 추가·사업장 판을 이 순서로 보이고 제목은 내 계정이다', () => {
+  test('활성 세션은 준비 순서 다음에 사업장 판을 두고 추가 칸은 그 판 머리에 서며 옛 제목을 쓰지 않는다', () => {
     const screen = show({ session: active, principalId: active.principalId });
     const text = screen.container.textContent ?? '';
 
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('내 계정');
+    // 화면 제목 `내 계정`은 탭들이 함께 쓰는 layout이 그린다(#317).
     expect(text).not.toContain('내 설정');
-    expect(text.indexOf('준비 순서')).toBeLessThan(text.indexOf('사업장 추가'));
-    expect(text.indexOf('사업장 추가')).toBeLessThan(text.indexOf('사업장 2곳'));
+    expect(text.indexOf('준비 순서')).toBeLessThan(text.indexOf('사업장 2곳'));
+    // 와이어 내 계정 A안: 추가 칸은 사업장 판 머리 오른쪽이다.
+    const panel = screen.getByRole('region', { name: '사업장 2곳' });
+    expect(panel.querySelector('[data-slot="business-add"]')).toBeTruthy();
     expect(screen.getByLabelText('사업자등록번호').getAttribute('placeholder')).toBe(
-      '123-45-67890'
+      '사업자등록번호 123-45-67890'
     );
   });
 
@@ -164,9 +172,33 @@ describe('설정 화면 상태', () => {
       operatorPhone: '010-2222-3333'
     });
 
-    expect(screen.getByRole('link', { name: '010-2222-3333' }).getAttribute('href')).toBe(
-      'tel:010-2222-3333'
-    );
+    // 준비 순서 줄과 넓은 화면 이용권 판이 같은 줄을 갖고, 폭에 따라 하나만 보인다(account-screen.css).
+    for (const link of screen.getAllByRole('link', { name: '010-2222-3333' })) {
+      expect(link.getAttribute('href')).toBe('tel:010-2222-3333');
+    }
+  });
+
+  test('이용 중이면 만료일과 입금 확인 뒤 연장만 말하고 금액·계좌는 보이지 않는다', () => {
+    const screen = show({ session: active, principalId: active.principalId }, undefined, {
+      pass: { state: 'active', expiresOn: '2027-03-31', endingSoon: false }
+    });
+    const text = screen.container.textContent ?? '';
+
+    expect(text).toContain('이용 중');
+    expect(text).toContain('2027-03-31');
+    expect(text).toContain('입금 확인 뒤 연장');
+    // 요금 방식이 정해지기 전에는 금액·입금 계좌를 그리지 않는다(10-next-batch §10.5 1번).
+    expect(text).not.toContain('원');
+    expect(text).not.toContain('계좌');
+    // 이용권이 있으면 대기 그림을 세우지 않는다.
+    expect(text).not.toContain('🤝');
+  });
+
+  test('이용권이 없으면 준비 순서 머리에 대기 그림을 세운다', () => {
+    const screen = show({ session: active, principalId: active.principalId });
+    expect(
+      screen.container.querySelector('#readiness-title')?.parentElement?.textContent
+    ).toContain('🤝');
   });
 
   test('사업장이 둘 이상이면 표로 보이고 확장 연결 수와 사업장별 연결 날짜를 함께 보인다', () => {
@@ -226,15 +258,15 @@ describe('설정 화면 상태', () => {
     expect(screen.getByLabelText('사업장 주소 (선택)')).toBeTruthy();
   });
 
-  test('사업장이 아직 없으면 사업장 자리에 추가 칸이 파란 주 단추로 서고 준비 순서는 등록 전이다', () => {
+  test('사업장이 아직 없으면 사업장 판에 빈 목록 글과 추가 칸이 서고 준비 순서는 등록 전이다', () => {
     const screen = show({ session: active, principalId: active.principalId }, undefined, {
       businesses: []
     });
 
-    expect(screen.getAllByRole('heading', { name: '사업장 추가' })).toHaveLength(1);
-    expect(screen.container.querySelector('.setup-main #business-add-title')).toBeTruthy();
+    const add = screen.getByRole('button', { name: '사업장 추가' });
+    expect(add.closest('[data-slot="business-add"]')).toBeTruthy();
+    expect(screen.container.textContent).toContain('아직 등록한 사업장이 없어요');
     expect(screen.container.textContent).toContain('등록 전');
-    expect(screen.container.querySelector('.setup-add')).toBeNull();
   });
 
   test('member는 등록 입력이 비활성이고 이유를 문장으로 말한다', () => {

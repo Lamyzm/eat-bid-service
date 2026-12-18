@@ -51,11 +51,11 @@ describe('로그인 복귀 경로 검증', () => {
 
   test('안전하지 않은 값은 오류가 아니라 기본 경로로 대체한다', () => {
     expect(safeReturnPath('//evil.example')).toBe(DEFAULT_RETURN_PATH);
-    expect(safeReturnPath('/setup')).toBe('/setup');
+    expect(safeReturnPath('/account')).toBe('/account');
   });
 
   test('redirect 대상은 실제 화면으로 좁히고 query는 보존한다', () => {
-    expect(returnRoute('/setup')).toBe('/setup');
+    expect(returnRoute('/account')).toBe('/account');
     expect(returnRoute('/today?region=1')).toBe('/today?region=1');
     // 오늘 투찰은 주소의 품목 조건이 곧 즐겨찾기라 로그인 뒤 그 조건 그대로 돌아온다.
     expect(returnRoute('/work?items=육류,가금류')).toBe('/work?items=육류,가금류');
@@ -81,14 +81,14 @@ describe('로그인 복귀 경로 검증', () => {
   });
 
   test('로그인 링크는 검증한 경로만 담는다', () => {
-    expect(loginRouteWithReturn('/setup')).toBe('/login?next=%2Fsetup');
+    expect(loginRouteWithReturn('/account')).toBe('/login?next=%2Faccount');
     expect(loginRouteWithReturn('//evil.example')).toBe('/login?next=%2Ftoday');
   });
 
   test('설정 링크는 보던 화면을 그대로 이어 나르고 없으면 만들지 않는다', () => {
-    expect(setupRouteWithReturn('/auctions/5796468')).toBe('/setup?next=%2Fauctions%2F5796468');
-    expect(setupRouteWithReturn(undefined)).toBe('/setup');
+    expect(setupRouteWithReturn('/auctions/5796468')).toBe('/account?next=%2Fauctions%2F5796468');
+    expect(setupRouteWithReturn(undefined)).toBe('/account');
     // 안전하지 않은 값은 기본 경로로 바꾸지 않고 아예 담지 않는다.
-    expect(setupRouteWithReturn('https://evil.example')).toBe('/setup');
+    expect(setupRouteWithReturn('https://evil.example')).toBe('/account');
   });
 });

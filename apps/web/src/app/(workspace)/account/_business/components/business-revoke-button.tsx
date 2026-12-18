@@ -13,7 +13,7 @@ import {
 import { Button } from '@/shared/ui/button';
 import { LoadingButton } from '@/shared/ui/loading-button';
 
-import { businessNumberDisplay } from '../_utils/registered-business-view';
+import { businessNumberDisplay } from '../utils/registered-business-view';
 
 interface BusinessRevokeButtonProps {
   readonly business: RegisteredBusiness;
