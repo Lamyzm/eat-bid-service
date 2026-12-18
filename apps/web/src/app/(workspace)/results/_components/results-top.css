@@ -1,0 +1,27 @@
+/*
+ * 결과 판 윗부분(회색 답 상자 + 조건 줄). 판이 줄기 둘 이상으로 펼쳐지는 넓은 폭(목록과 같은 2172px 경계)에서는 답 상자가 판 폭을 다
+ * 차지하면 상자 안 오른쪽이 빈 회색 면이 된다(#973에서 고친 빈칸). 그 폭에서는 답 상자를 글 폭으로 줄이고 조건 줄을 그 오른쪽에 세워
+ * 판 안을 채운다. 그 아래 폭은 확정 시안 core9대로 상자 아래 조건 줄이다.
+ */
+.results-top {
+  container: results-top / inline-size;
+}
+
+@container results-top (min-width: 2172px) {
+  .results-top > .results-top-in {
+    display: flex;
+    align-items: flex-end;
+    gap: 1.5rem;
+  }
+
+  .results-top-in > [data-slot='results-hero'] {
+    flex: none;
+    min-width: 30rem;
+  }
+
+  .results-top-in > [data-slot='results-conditions'] {
+    flex: 1;
+    min-width: 0;
+    padding-bottom: 0;
+  }
+}

@@ -3,7 +3,7 @@
  * 둘째 사업장 줄 표시를 정한다.
  *
  * 개찰 시각이 아직 오지 않은 줄은 목록에 늘어놓지 않고 오늘 머리의 `개찰 전 N건 · 다음 11:00` 한 조각으로 접는다(시안 R3) — 결과가
- * 없는 줄이 결과 목록 맨 위를 차지하지 않게. 그 줄들은 오늘 띠가 점으로 보인다.
+ * 없는 줄이 결과 목록 맨 위를 차지하지 않게.
  */
 import type { MyAuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 import { Temporal } from '@eatbid/domain';
@@ -91,7 +91,7 @@ export function presentLedgerGroups({
     }));
     const openedWires = dayRows.filter((_row, index) => views[index]?.beforeOpening !== true);
     const auctions = new Set(openedWires.map((row) => row.auctionId));
-    // 공고 하나는 한 갈래로만 센다 — 사업장 여럿이 넣은 공고는 가장 좋은 결과(오늘 띠와 같은 차례)로. 그래야 갈래 수의 합이 머리의
+    // 공고 하나는 한 갈래로만 센다 — 사업장 여럿이 넣은 공고는 가장 좋은 결과(결과 칩과 같은 차례)로. 그래야 갈래 수의 합이 머리의
     // 공고 수와 같다(#925 소리 내 읽기 리뷰: 합이 안 맞으면 바로 걸린다).
     const best = new Map<string, number>();
     for (const row of openedWires) {

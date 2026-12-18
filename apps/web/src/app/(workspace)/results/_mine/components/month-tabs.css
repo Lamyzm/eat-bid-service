@@ -1,9 +1,0 @@
-/*
- * 좁은 폭(휴대폰)은 달 탭 열둘이 한 줄에 들지 않아 고른 달이 가로 스크롤 밖으로 밀린다(#925 리뷰). 최근 넉 달과 고른 달만 두고
- * 나머지는 숨긴다 — 시안 result 400과 같은 꼴이다.
- */
-@media (max-width: 640px) {
-  .results-month-tabs > a:not([aria-current='page']):nth-last-child(n + 5) {
-    display: none;
-  }
-}
