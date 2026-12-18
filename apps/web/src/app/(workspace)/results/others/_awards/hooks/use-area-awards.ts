@@ -26,9 +26,10 @@ export type AreaAwardsRead =
 
 export function useAreaAwards(
   scope: PrivateWorkspaceScope,
-  businessIds: readonly string[]
+  businessIds: readonly string[],
+  q: string | null
 ): AreaAwardsRead {
-  const query = useInfiniteQuery(myResultsQueries.awards(scope, businessIds));
+  const query = useInfiniteQuery(myResultsQueries.awards(scope, businessIds, q));
   const pages = query.data?.pages;
   const rows = useMemo(
     () => (pages ?? []).flatMap((page) => (page.kind === 'awards' ? page.response.rows : [])),

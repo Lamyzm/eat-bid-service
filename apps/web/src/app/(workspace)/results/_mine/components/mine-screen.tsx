@@ -10,6 +10,7 @@ import { ReadFailure } from '@/shared/ui/empty-state';
 import { presentResultsBusinesses } from '@/app/(workspace)/results/_utils/present-results-businesses';
 import type { MyResultsView } from '@/app/(workspace)/results/load-my-results';
 import { MineLedger } from './mine-ledger';
+import { WithHead } from './with-head';
 
 export function MineScreen({
   view,
@@ -21,13 +22,13 @@ export function MineScreen({
 }) {
   switch (view.kind) {
     case 'forbidden':
-      return <ForbiddenNotice />;
+      return <WithHead><ForbiddenNotice /></WithHead>;
     case 'failed':
-      return <ReadFailure subject='결과' />;
+      return <WithHead><ReadFailure subject='결과' /></WithHead>;
     case 'no-business':
-      return <NoBusinessNotice />;
+      return <WithHead><NoBusinessNotice /></WithHead>;
     case 'ready':
-      if (scope === null) return <ReadFailure subject='결과' />;
+      if (scope === null) return <WithHead><ReadFailure subject='결과' /></WithHead>;
       return (
         <MineLedger
           scope={scope}
@@ -41,3 +42,4 @@ export function MineScreen({
       );
   }
 }
+

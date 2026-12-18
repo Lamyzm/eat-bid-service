@@ -12,6 +12,7 @@ import { useResultsConditions } from '@/app/(workspace)/results/_hooks/use-resul
 import type { ResultsBusiness } from '@/app/(workspace)/results/_utils/present-results-businesses';
 import { useLedgerBoard } from '../hooks/use-ledger-board';
 import { MineBoard } from './mine-board';
+import { WithHead } from './with-head';
 import { MineScreenSkeleton } from './mine-skeleton';
 
 export function MineLedger({
@@ -27,9 +28,17 @@ export function MineLedger({
     case 'pending':
       return <MineScreenSkeleton />;
     case 'forbidden':
-      return <ForbiddenNotice />;
+      return (
+        <WithHead>
+          <ForbiddenNotice />
+        </WithHead>
+      );
     case 'failed':
-      return <ReadFailure subject='결과' onRetry={board.retry} />;
+      return (
+        <WithHead>
+          <ReadFailure subject='결과' onRetry={board.retry} />
+        </WithHead>
+      );
     case 'ledger':
       return (
         <MineBoard

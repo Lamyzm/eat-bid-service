@@ -286,9 +286,10 @@ export async function getMyLedgerFromServer(conditions: MyLedgerConditions): Pro
 
 /** 결과 화면 `내 지역 다른 공고` 첫 쪽이다. */
 export async function listMyAreaAwardsFromServer(
-  businessIds: readonly string[]
+  businessIds: readonly string[],
+  q: string | null
 ): Promise<MyAreaAwardsRead> {
-  return await listMyAreaAwardsWith(privateServerHeavyRequest, { businessIds });
+  return await listMyAreaAwardsWith(privateServerHeavyRequest, { businessIds, q });
 }
 
 export type { MyAreaAwardsRead, MyLedgerConditions, MyLedgerRead };

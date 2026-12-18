@@ -20,6 +20,11 @@ export const RESULTS_TODAY = '2026-12-14';
 export const RESULTS_NOW = kst(RESULTS_TODAY, '11:20');
 export const RESULTS_MONTH = '2026-12';
 export const RESULTS_BUILD_ID = '7301';
+/** 계정 이용권이 시작한 달이다. 그 앞 달 장부는 이용권 밖이라 그때 보인 eatbid 값이 `이용권 없음`이다. */
+export const RESULTS_PASS_FROM = '2026-12';
+
+const kstMonthOf = (instant: string) =>
+  Temporal.Instant.from(instant).toZonedDateTimeISO('Asia/Seoul').toPlainDate().toPlainYearMonth().toString();
 
 const pct = (value: string) => ({ value, unit: 'percentage-points' as const });
 const won = (amount: string) => ({ amount, currency: 'KRW' as const });
@@ -45,7 +50,19 @@ const SCHOOLS = [
   '양산물금고등학교'
 ] as const;
 
-const FIRMS = ['가온축산(주)', '나래푸드', '다솜유통', '라온식품', '마루미트', '바른축산'] as const;
+/** 낙찰 업체 자리의 이름이다. eaT 공개 명단에 실제로 나오는 꼴(법인 앞머리·괄호 포함)로 두어 칸이 실제 길이로 잘리는지 본다. */
+const FIRMS = [
+  '너울푸드',
+  '주식회사 젠프',
+  '우리 푸드원',
+  '에프앤에프식품(주)',
+  '푸드라인 주식회사',
+  '청아푸드',
+  '어업회사법인주식회사해광',
+  '네잎클로버',
+  '일구축산',
+  '우진유통'
+] as const;
 
 const TODAY_TIMES = [
   '09:30',
@@ -73,6 +90,15 @@ const CYCLE: readonly Exclude<MyAuctionLedgerResult, 'roster-pending'>[] = [
   'above-floor',
   'below-floor'
 ];
+
+/**
+ * 같은 공고에 함께 넣은 사업장의 결과다. 유찰·결과 모름은 회차 결과라 모두 같고, 낙찰은 한 사업장만이라 나머지는 하한 위다 — 한 공고를 두
+ * 사업장이 함께 딸 수 없다.
+ */
+function resultFor(primary: Exclude<MyAuctionLedgerResult, 'roster-pending'>, order: number): MyAuctionLedgerResult {
+  if (order === 0 || primary === 'failed' || primary === 'unknown') return primary;
+  return primary === 'below-floor' && order % 2 === 1 ? 'below-floor' : 'above-floor';
+}
 
 /** 2026-12-14부터 거꾸로 `days`일(주말 빼고)의 개찰 날이다. */
 function openDays(days: number): readonly string[] {
@@ -110,24 +136,21 @@ function ledgerRow(input: {
     auctionId: input.auctionId,
     businessId: input.businessId,
     openedAt: input.openedAt,
-    openedMonth: Temporal.Instant.from(input.openedAt)
-      .toZonedDateTimeISO('Asia/Seoul')
-      .toPlainDate()
-      .toPlainYearMonth()
-      .toString(),
+    openedMonth: kstMonthOf(input.openedAt),
     organization: { organizationId: String(500 + (seq % SCHOOLS.length)), label: input.school },
     displayBidNo: `E2612${String(input.auctionId).slice(-6)}-0`,
     title: '축산물 구매',
     baseAmount: won('12000000.00'),
     floorRate: pct('90.000'),
-    floor: value('89.1000'),
-    bidderCount: 40 + (seq % 50),
+    // 명단을 받기 전에는 예정가격도 명단 줄도 없어 하한과 참여 수를 모른다.
+    floor: result === 'roster-pending' ? null : value('89.1000'),
+    bidderCount: result === 'roster-pending' ? 0 : 40 + (seq % 50),
     outcome,
     own:
       result === 'roster-pending'
-        ? { value: null, belowFloor: null, won: false }
+        ? null
         : { value: value(ownRate), belowFloor: result === 'below-floor', won: result === 'won' },
-    eatbid: input.receiving
+    eatbid: input.receiving && kstMonthOf(input.openedAt) >= RESULTS_PASS_FROM
       ? {
           state: 'value',
           value: value(seq % 3 === 0 ? ownRate : winning),
@@ -141,7 +164,8 @@ function ledgerRow(input: {
 
 /**
  * 계정 사업장들의 지난 45일 장부 줄이다. 공고마다 사업장 하나가 넣고, 넷에 하나는 다음 사업장도 같은 공고에 넣는다(같은 공고 둘째 줄).
- * 값은 앞 세 사업장만 받는다. 오늘 11:00 공고는 명단 대기, 13:00·14:00 공고는 개찰 전이다.
+ * 아홉에 하나는 사업장 여섯이 함께 넣어 `+N곳 더` 접힘을 본다. 값은 앞 세 사업장만 받는다. 오늘 11:00 공고는 명단 대기이고, 아직
+ * 개찰하지 않은 13:00·14:00 공고는 서버 장부처럼 싣지 않는다(창이 지금에서 잘린다).
  */
 export function myLedgerRows(businessIds: readonly string[]): readonly MyAuctionLedgerRowWire[] {
   const rows: MyAuctionLedgerRowWire[] = [];
@@ -157,10 +181,14 @@ export function myLedgerRows(businessIds: readonly string[]): readonly MyAuction
           Temporal.Instant.from(RESULTS_NOW)
         ) > 0 ||
         (day === RESULTS_TODAY && time === '11:00');
-      const takers =
-        businessIds.length > 1 && seq % 4 === 0
-          ? [seq % businessIds.length, (seq + 1) % businessIds.length]
-          : [seq % businessIds.length];
+      const opened =
+        Temporal.Instant.compare(Temporal.Instant.from(openedAt), Temporal.Instant.from(RESULTS_NOW)) <= 0;
+      const spread = businessIds.length >= 6 && seq % 9 === 4 ? 6 : businessIds.length > 1 && seq % 4 === 0 ? 2 : 1;
+      const takers = Array.from({ length: spread }, (_unused, step) => (seq + step) % businessIds.length);
+      if (!opened) {
+        seq += 1;
+        continue;
+      }
       for (const [order, taker] of takers.entries()) {
         const businessId = businessIds[taker] ?? '';
         rows.push(
@@ -170,11 +198,7 @@ export function myLedgerRows(businessIds: readonly string[]): readonly MyAuction
             openedAt,
             school: SCHOOLS[seq % SCHOOLS.length] ?? '학교',
             // 같은 공고의 둘째 사업장은 낙찰이 아니다 — 한 공고를 두 사업장이 함께 딸 수 없다.
-            result: pending
-              ? 'roster-pending'
-              : order === 0
-                ? (CYCLE[seq % CYCLE.length] ?? 'unknown')
-                : 'above-floor',
+            result: pending ? 'roster-pending' : resultFor(CYCLE[seq % CYCLE.length] ?? 'unknown', order),
             seq: seq + order,
             receiving: taker < 3,
             winnerName: FIRMS[seq % FIRMS.length] ?? '업체'
@@ -205,8 +229,15 @@ export interface MyLedgerQuery {
   readonly allBusinessIds: readonly string[];
   readonly month: string | null;
   readonly result: MyAuctionLedgerResult | null;
+  readonly q?: string | null;
   readonly cursor: string | null;
   readonly ids: readonly string[];
+}
+
+/** 서버 찾기 술어(학교 이름·공고번호에 그 글이 있음)를 흉내 낸다. */
+function matches(q: string | null | undefined, school: string | null, bidNo: string | null): boolean {
+  if (q === null || q === undefined || q === '') return true;
+  return (school ?? '').includes(q) || (bidNo ?? '').includes(q);
 }
 
 /** fixture 서버의 장부 응답이다. 서버 술어를 흉내 낸 최소한이다 — 사업장·달·결과로 거르고 100줄씩 끊는다. */
@@ -216,7 +247,9 @@ export function myLedgerResponse(query: MyLedgerQuery): MyAuctionLedgerV1Respons
     businesses.includes(row.businessId)
   );
   const month = query.month ?? RESULTS_MONTH;
-  const inMonth = all.filter((row) => row.openedMonth === month);
+  const inMonth = all.filter(
+    (row) => row.openedMonth === month && matches(query.q, row.organization.label, row.displayBidNo)
+  );
   const summary = {
     total: 0,
     won: 0,
@@ -259,7 +292,7 @@ export function myLedgerResponse(query: MyLedgerQuery): MyAuctionLedgerV1Respons
   return {
     month,
     months,
-    pass: { state: 'inside-pass' },
+    pass: { state: month >= RESULTS_PASS_FROM ? 'inside-pass' : 'outside-pass' },
     businesses: businesses.map((businessId) => ({ businessId, linked: true })),
     summary,
     rows: [...rows],
@@ -321,9 +354,12 @@ export function myAreaAwardRows(): readonly MyAreaAwardRowWire[] {
 
 export function myAreaAwardsResponse(input: {
   readonly businessIds: readonly string[];
+  readonly q?: string | null;
   readonly cursor: string | null;
 }): MyAreaAwardsV1Response {
-  const all = myAreaAwardRows();
+  const all = myAreaAwardRows().filter((row) =>
+    matches(input.q, row.organization.label, row.displayBidNo)
+  );
   const start =
     input.cursor === null ? 0 : all.findIndex((row) => row.auctionId === input.cursor) + 1;
   const rows = all.slice(start, start + 30);

@@ -19,7 +19,7 @@ import {
   type LiveRows
 } from '@/capabilities/live-intake';
 
-import { compareLedgerRows } from '../utils/present-ledger-groups';
+import { compareLedgerRows } from '../utils/present-auction';
 
 /** 즉시 반영이 다루는 줄이다. 결과 칩 밖이 된 줄은 몸 없이 키만 든다 — 끼우지 않고 머리에 건수만 알린다. */
 export type LiveLedgerRow =

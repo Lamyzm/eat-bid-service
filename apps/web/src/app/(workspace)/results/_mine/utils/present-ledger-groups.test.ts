@@ -1,47 +1,53 @@
 import { describe, expect, test } from 'bun:test';
 
-import { RESULTS_NOW, myLedgerRows } from '@/app/(workspace)/results/__fixtures__/my-results';
+import { RESULTS_TODAY, myLedgerRows } from '@/app/(workspace)/results/__fixtures__/my-results';
 
-import { presentLedgerGroups } from './present-ledger-groups';
+import { presentAuctions } from './present-auction';
+import { groupByDay, groupByResult } from './present-ledger-groups';
 
-const groups = presentLedgerGroups({
-  rows: myLedgerRows(['101', '102', '103']),
-  businessName: (id) => `사업장 ${id}`,
-  now: RESULTS_NOW
-});
+const auctions = presentAuctions(
+  myLedgerRows(['101', '102', '103', '104']),
+  (id) => `사업장 ${id}`
+);
 
-describe('결과 목록 날 묶음', () => {
-  test('개찰 늦은 날이 위이고 오늘 묶음 머리는 오늘을 붙이며 개찰 전 줄을 다음 시각과 함께 접는다', () => {
-    const [today, yesterday] = groups;
-    expect(today?.head.title).toBe('오늘 12-14 (월)');
-    expect(today?.head.folded).toBe('개찰 전 3건 · 다음 개찰은 13:00');
-    expect(today?.rows.some((row) => row.beforeOpening)).toBe(false);
-    expect(yesterday?.head.title).toBe('12-11 (금)');
+describe('결과 묶음', () => {
+  test('개찰일로 묶으면 최근 날이 먼저이고 오늘 머리는 오늘을 붙인다', () => {
+    const groups = groupByDay(auctions, RESULTS_TODAY);
+    expect(groups[0]?.title).toBe('오늘 12-14 (월)');
+    expect(groups[1]?.title).toBe('12-11 (금)');
   });
 
-  test('같은 공고의 둘째 사업장 줄은 이어진 줄이고 첫 줄은 아니다', () => {
-    const rows = groups.flatMap((group) => group.rows);
-    const continued = rows.filter((row) => row.continued);
-    expect(continued.length).toBeGreaterThan(0);
-    for (const row of continued) {
-      const index = rows.indexOf(row);
-      expect(rows[index - 1]?.auctionId).toBe(row.auctionId);
-    }
-  });
-
-  test('머리의 공고 수는 사업장 줄이 아니라 공고를 센다', () => {
-    const [, yesterday] = groups;
-    const auctions = new Set(yesterday?.rows.map((row) => row.auctionId));
-    expect(yesterday?.head.count).toBe(`${auctions.size}건`);
-  });
-
-  test('머리의 갈래 수는 공고 하나를 한 갈래로만 세어 합이 공고 수와 같다', () => {
-    for (const group of groups) {
-      const sum = group.head.summary
+  test('날 묶음 머리의 갈래 수 합은 그 날 공고 수와 같다', () => {
+    for (const group of groupByDay(auctions, RESULTS_TODAY)) {
+      const sum = group.note
         .split(' · ')
         .filter((part) => part !== '')
         .reduce((total, part) => total + Number(part.split(' ').at(-1)), 0);
-      expect(`${sum}건`).toBe(group.head.count);
+      expect(`${sum}건`).toBe(group.count);
     }
+  });
+
+  test('결과로 묶으면 결과 차례이고 하한 위는 낙찰과 차이가 작은 순이다', () => {
+    const groups = groupByResult(auctions);
+    expect(groups.map((group) => group.title)).toEqual([
+      '낙찰',
+      '하한 위',
+      '하한미달',
+      '유찰',
+      '결과 모름',
+      '명단 대기'
+    ]);
+    const above = groups.find((group) => group.key === 'above-floor');
+    expect(above?.note).toBe('낙찰과 차이가 작은 순');
+    const gaps = (above?.auctions ?? []).map((auction) =>
+      Math.min(
+        ...auction.businesses.flatMap((line) =>
+          line.result === 'above-floor' && line.gap !== null
+            ? [Math.abs(Number.parseFloat(line.gap.text.replace('−', '-')))]
+            : []
+        )
+      )
+    );
+    expect(gaps).toEqual(gaps.toSorted((left, right) => left - right));
   });
 });

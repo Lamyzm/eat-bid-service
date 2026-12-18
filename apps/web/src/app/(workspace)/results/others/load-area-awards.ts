@@ -22,7 +22,8 @@ export type AreaAwardsPageView =
 
 export interface AreaAwardsDependencies {
   readonly businessIds: readonly string[];
-  readonly readAwards: (businessIds: readonly string[]) => Promise<MyAreaAwardsRead>;
+  readonly q: string | null;
+  readonly readAwards: (businessIds: readonly string[], q: string | null) => Promise<MyAreaAwardsRead>;
   readonly readBusinesses: () => Promise<MyBusinessesRead>;
 }
 
@@ -33,7 +34,7 @@ export async function loadAreaAwards(
     const businesses = dependencies
       .readBusinesses()
       .catch((): MyBusinessesRead => ({ kind: 'unread' }));
-    const read = await dependencies.readAwards(dependencies.businessIds);
+    const read = await dependencies.readAwards(dependencies.businessIds, dependencies.q);
     if (read.kind === 'forbidden') return { kind: 'forbidden' };
     const listed = await businesses;
     if (listed.kind === 'businesses' && listed.response.businesses.length === 0)

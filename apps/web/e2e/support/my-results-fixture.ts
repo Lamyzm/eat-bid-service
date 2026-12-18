@@ -48,6 +48,7 @@ export function myResultsFixtureResponse(request: Request): Response | undefined
           allBusinessIds: all,
           month: searchParams.get('month'),
           result: resultOf(searchParams.get('result')),
+          q: searchParams.get('q'),
           cursor: searchParams.get('cursor'),
           ids: searchParams.getAll('ids')
         })
@@ -59,6 +60,7 @@ export function myResultsFixtureResponse(request: Request): Response | undefined
       myAreaAwardsV1ResponseSchema.parse(
         myAreaAwardsResponse({
           businessIds: chosen.length === 0 ? all : chosen,
+          q: searchParams.get('q'),
           cursor: searchParams.get('cursor')
         })
       )
