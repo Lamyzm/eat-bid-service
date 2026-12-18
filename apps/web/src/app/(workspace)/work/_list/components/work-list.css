@@ -6,8 +6,9 @@
   display: grid;
   align-items: center;
   column-gap: 1rem;
+  /* 학교·품목 칸은 시안(1fr·0.6fr)보다 조금 덜 늘린다. 흐름 꼴 1360 폭에서 사업장 값 칸이 칸 셋을 통째로 담을 자리를 얻는다(#1106). */
   grid-template-columns:
-    minmax(10.625rem, 1fr) minmax(5.625rem, 0.6fr) 3.5rem 6.75rem minmax(26.25rem, 3.4fr)
+    minmax(10.625rem, 0.8fr) minmax(5.625rem, 0.5fr) 3.5rem 6.75rem minmax(26.25rem, 3.4fr)
     7.5rem;
 }
 

@@ -1,9 +1,13 @@
 /*
  * 사업장 값 칸은 접지 않고 칸을 줄에 잇달아 둔다(시안 work.html `.rw .v`). 칸 폭이 허락하는 만큼만 칸을 통째로 두고, 남은 사업장 값은
  * 뒤의 `전체 N곳` 단추가 연다 — 칸 중간을 자르면 값 숫자가 `90.01`처럼 다른 숫자로 읽힌다(12-18 디자인 리뷰). 몇 칸이 들어가는지는 JS로
- * 재지 않고(`js-viewport-measure`) 값 칸 상자 폭 질의로 고른다. 칸 하나의 최대 폭은 이름 5.5rem(말줄임) + 값 + `전국 값` 표지 + 간격 =
- * 12.5rem이고, 칸 사이 0.625rem, 뒤에 서는 `전체 N곳`(5rem)과 `값 안 받는 곳 N곳`(7rem)을 비워 둔다. 짧은 이름이면 자리가 남지만
- * 칸이 잘리지는 않는다. 값 칸은 시안처럼 왼쪽 안쪽 12를 둔다.
+ * 재지 않고(`js-viewport-measure`) 값 칸 상자 폭 질의로 고른다.
+ *
+ * 칸 하나의 최대 폭 E = 이름 5rem(한글 여섯 자 남짓, 넘으면 말줄임) + 값 + `전국 값` 표지 + 간격 = 11.75rem, 칸 사이 0.625rem.
+ * 뒤 글 자리는 `값 안 받는 곳 N곳`이 서는 줄(data-gray) 7rem, `전체 N곳` 단추 4.75rem이다. 칸 k개 폭 S(k) = k·E + (k-1)·0.625.
+ * - 사업장이 n곳이고 k < n이면 `전체 N곳`이 서므로 k번째 칸은 상자 ≥ 뒤 글 + 4.75 + S(k)일 때 선다.
+ * - k = n이면 다 들어가 `전체 N곳`이 필요 없으므로 상자 ≥ 뒤 글 + S(n)이면 마지막 칸까지 서고 단추는 숨는다.
+ * 숫자는 이 공식으로 만든 값이다. 짧은 이름이면 자리가 남지만 칸이 잘리지는 않는다. 값 칸은 시안처럼 왼쪽 안쪽 12를 둔다.
  */
 .work-values-wide {
   container-type: inline-size;
@@ -24,114 +28,336 @@
   display: none;
 }
 
-@container (min-width: 30.625rem) {
+.work-value > :first-child {
+  max-width: 5rem;
+}
+
+@container (min-width: 28.875rem) {
   .work-value-run:not([data-gray]) > .work-value-n2 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 37.625rem) {
+@container (min-width: 24.125rem) {
+  .work-value-run[data-n='2']:not([data-gray]) > .work-value-n2 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='2']:not([data-gray]) ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 35.875rem) {
   .work-value-run[data-gray] > .work-value-n2 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 43.75rem) {
+@container (min-width: 31.125rem) {
+  .work-value-run[data-n='2'][data-gray] > .work-value-n2 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='2'][data-gray] ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 41.25rem) {
   .work-value-run:not([data-gray]) > .work-value-n3 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 50.75rem) {
+@container (min-width: 36.5rem) {
+  .work-value-run[data-n='3']:not([data-gray]) > .work-value-n3 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='3']:not([data-gray]) ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 48.25rem) {
   .work-value-run[data-gray] > .work-value-n3 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 56.875rem) {
+@container (min-width: 43.5rem) {
+  .work-value-run[data-n='3'][data-gray] > .work-value-n3 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='3'][data-gray] ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 53.625rem) {
   .work-value-run:not([data-gray]) > .work-value-n4 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 63.875rem) {
+@container (min-width: 48.875rem) {
+  .work-value-run[data-n='4']:not([data-gray]) > .work-value-n4 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='4']:not([data-gray]) ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 60.625rem) {
   .work-value-run[data-gray] > .work-value-n4 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 70.0rem) {
+@container (min-width: 55.875rem) {
+  .work-value-run[data-n='4'][data-gray] > .work-value-n4 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='4'][data-gray] ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 66rem) {
   .work-value-run:not([data-gray]) > .work-value-n5 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 77.0rem) {
+@container (min-width: 61.25rem) {
+  .work-value-run[data-n='5']:not([data-gray]) > .work-value-n5 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='5']:not([data-gray]) ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 73rem) {
   .work-value-run[data-gray] > .work-value-n5 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 83.125rem) {
+@container (min-width: 68.25rem) {
+  .work-value-run[data-n='5'][data-gray] > .work-value-n5 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='5'][data-gray] ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 78.375rem) {
   .work-value-run:not([data-gray]) > .work-value-n6 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 90.125rem) {
+@container (min-width: 73.625rem) {
+  .work-value-run[data-n='6']:not([data-gray]) > .work-value-n6 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='6']:not([data-gray]) ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 85.375rem) {
   .work-value-run[data-gray] > .work-value-n6 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 96.25rem) {
+@container (min-width: 80.625rem) {
+  .work-value-run[data-n='6'][data-gray] > .work-value-n6 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='6'][data-gray] ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 90.75rem) {
   .work-value-run:not([data-gray]) > .work-value-n7 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 103.25rem) {
+@container (min-width: 86rem) {
+  .work-value-run[data-n='7']:not([data-gray]) > .work-value-n7 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='7']:not([data-gray]) ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 97.75rem) {
   .work-value-run[data-gray] > .work-value-n7 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 109.375rem) {
+@container (min-width: 93rem) {
+  .work-value-run[data-n='7'][data-gray] > .work-value-n7 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='7'][data-gray] ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 103.125rem) {
   .work-value-run:not([data-gray]) > .work-value-n8 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 116.375rem) {
+@container (min-width: 98.375rem) {
+  .work-value-run[data-n='8']:not([data-gray]) > .work-value-n8 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='8']:not([data-gray]) ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 110.125rem) {
   .work-value-run[data-gray] > .work-value-n8 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 122.5rem) {
+@container (min-width: 105.375rem) {
+  .work-value-run[data-n='8'][data-gray] > .work-value-n8 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='8'][data-gray] ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 115.5rem) {
   .work-value-run:not([data-gray]) > .work-value-n9 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 129.5rem) {
+@container (min-width: 110.75rem) {
+  .work-value-run[data-n='9']:not([data-gray]) > .work-value-n9 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='9']:not([data-gray]) ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 122.5rem) {
   .work-value-run[data-gray] > .work-value-n9 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 135.625rem) {
+@container (min-width: 117.75rem) {
+  .work-value-run[data-n='9'][data-gray] > .work-value-n9 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='9'][data-gray] ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 127.875rem) {
   .work-value-run:not([data-gray]) > .work-value-n10 {
     display: inline-flex;
   }
 }
 
-@container (min-width: 142.625rem) {
+@container (min-width: 123.125rem) {
+  .work-value-run[data-n='10']:not([data-gray]) > .work-value-n10 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='10']:not([data-gray]) ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 134.875rem) {
   .work-value-run[data-gray] > .work-value-n10 {
     display: inline-flex;
   }
 }
 
-.work-value > :first-child {
-  max-width: 5.5rem;
+@container (min-width: 130.125rem) {
+  .work-value-run[data-n='10'][data-gray] > .work-value-n10 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='10'][data-gray] ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 140.25rem) {
+  .work-value-run:not([data-gray]) > .work-value-n11 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 135.5rem) {
+  .work-value-run[data-n='11']:not([data-gray]) > .work-value-n11 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='11']:not([data-gray]) ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 147.25rem) {
+  .work-value-run[data-gray] > .work-value-n11 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 142.5rem) {
+  .work-value-run[data-n='11'][data-gray] > .work-value-n11 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='11'][data-gray] ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 152.625rem) {
+  .work-value-run:not([data-gray]) > .work-value-n12 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 147.875rem) {
+  .work-value-run[data-n='12']:not([data-gray]) > .work-value-n12 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='12']:not([data-gray]) ~ .work-value-all {
+    display: none;
+  }
+}
+
+@container (min-width: 159.625rem) {
+  .work-value-run[data-gray] > .work-value-n12 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 154.875rem) {
+  .work-value-run[data-n='12'][data-gray] > .work-value-n12 {
+    display: inline-flex;
+  }
+  .work-value-run[data-n='12'][data-gray] ~ .work-value-all {
+    display: none;
+  }
 }

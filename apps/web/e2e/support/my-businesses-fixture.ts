@@ -5,6 +5,7 @@
 import { meV1Operations, myBusinessesV1ResponseSchema } from '@eatbid/contracts/api/v1/me';
 
 import { WORK_BUSINESSES } from '../../src/app/(workspace)/work/__fixtures__/work-board';
+import { REAL_BUSINESSES } from '../../src/app/(workspace)/work/__fixtures__/work-board-real';
 import { OWNER_SESSION_COOKIE_PREFIX, SESSION_COOKIE_NAME } from './session-fixture';
 
 const operation = meV1Operations.listMyBusinesses;
@@ -62,7 +63,13 @@ export function businessesFor(request: Request) {
   );
   if (owner === null) return BUSINESSES;
   // 10곳은 넣을 공고(W2)의 긴 이름 10곳 표본이다. 목록 표본의 사업장 칸과 같은 id라야 값 칸이 이름과 맞는다.
-  if (owner[1] === '10') return myBusinessesV1ResponseSchema.parse({ businesses: WORK_BUSINESSES });
+  if (owner[1] === '10')
+    return myBusinessesV1ResponseSchema.parse({
+      // 화면 대조 표본(#1106)을 고르면 그 계정의 사업장 12곳이다(work-board-fixture.ts `EATBID_FIXTURE_WORK_SAMPLE`).
+      businesses: process.env.EATBID_FIXTURE_WORK_SAMPLE?.startsWith('real')
+        ? REAL_BUSINESSES
+        : WORK_BUSINESSES
+    });
   return ownerBusinesses(Number(owner[1]));
 }
 
