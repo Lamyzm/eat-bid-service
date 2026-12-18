@@ -9,12 +9,12 @@
 }
 
 /*
- * 사업장 줄 묶음: 칩 열은 그 공고에서 가장 긴 사업장 이름만큼 넓어진다(172 이상, 22rem에서 말줄임). 실제 상호는 시안의 `사업장 5`보다
- * 길고 앞머리가 같은 지사가 많아 172에서 자르면 어느 사업장인지 가릴 수 없다. 줄마다 subgrid라 세 칸은 한 공고 안에서 같은 자리다.
+ * 사업장 줄 묶음: 칩 열은 16rem 고정이다. 실제 상호는 시안의 `사업장 5`보다 길고 앞머리가 같은 지사가 많아 172에서 자르면 어느
+ * 사업장인지 가릴 수 없다. 이름 길이로 열을 늘이면 공고마다 `그때 보인 eatbid 값` 자리가 흔들려 위아래로 견줄 수 없어 고정 폭에서 말줄임한다.
  */
 .ledger-lines {
   display: grid;
-  grid-template-columns: minmax(172px, max-content) 300px minmax(0, 1fr);
+  grid-template-columns: 16rem 300px minmax(0, 1fr);
   gap: 4px 16px;
 }
 
@@ -29,7 +29,7 @@
 }
 
 .ledger-chip {
-  max-width: 22rem;
+  max-width: 16rem;
 }
 
 /* 넓은 창: 판 안 목록을 줄기(1080 이상)로 나눈다. container는 안쪽 여백 없는 판 자신이라 줄기 경계가 live-list와 같다(틀이 펼쳐지는 띠와 맞물림). 묶음 머리는 첫 공고와 떨어지지 않고, 공고 하나는 줄기 사이에서 갈리지 않는다. */
@@ -92,7 +92,7 @@
   }
 
   .ledger-lines {
-    grid-template-columns: minmax(172px, max-content) minmax(0, 1fr);
+    grid-template-columns: 16rem minmax(0, 1fr);
   }
 
   .ledger-line > [data-slot='ledger-then'] {
