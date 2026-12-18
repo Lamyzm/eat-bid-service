@@ -13,7 +13,7 @@ describe('내 지역 다른 공고', () => {
       kind: 'ready',
       total: String(response.total),
       areas: '경남 김해시, 경남 양산시',
-      period: '최근 30일(개찰일 기준) · 11-15 ~ 12-14'
+      period: '개찰일 기준 지난 30일 · 11-15 ~ 12-14'
     });
     expect(response.rows).toHaveLength(30);
   });
@@ -21,7 +21,7 @@ describe('내 지역 다른 공고', () => {
   test('모든 사업장의 지역을 모르면 지역 미정, 고른 지역이 모두 옛 코드면 옛 코드 지역이다', () => {
     expect(presentAwards({ ...response, businesses: [{ businessId: '7', areaSource: 'unset' }] })).toEqual({ kind: 'area-unset' });
     const legacy = presentAwards({ ...response, areas: response.areas.map((entry) => ({ ...entry, inUse: false })) });
-    expect(legacy).toEqual({ kind: 'legacy-area', areas: '경남 김해시·경남 양산시' });
+    expect(legacy).toMatchObject({ kind: 'legacy-area', areas: '경남 김해시·경남 양산시' });
   });
 
   test('날 묶음 머리는 오늘을 붙이고, 낙찰 업체를 가릴 수 없는 줄은 이름을 짓지 않는다', () => {

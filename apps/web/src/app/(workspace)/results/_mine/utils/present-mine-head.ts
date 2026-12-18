@@ -1,5 +1,5 @@
 /**
- * @module 책임: 결과 `내 공고` 머리의 표시 모델 — 달 탭(개찰 달 칩)·답 숫자(`11월 낙찰 N건`과 한 줄 요약)·결과 칩(0건 막음) — 을
+ * @module 책임: 결과 `내 공고` 머리의 표시 모델 — 달 칩(최근 넉 달과 고른 달)·답 숫자(`11월 낙찰 N건`과 한 줄 요약)·결과 칩(0건 막음) — 을
  * 장부 응답의 `months`·`summary`에서 만든다. 숫자는 서버가 센 것을 그대로 쓰고 화면이 줄을 다시 세지 않는다(쪽 밖 줄도 세어야 한다).
  */
 import type { MyAuctionLedgerResult, MyAuctionLedgerV1Response } from '@eatbid/contracts/api/v1/me';
@@ -21,11 +21,18 @@ export interface ResultChipView {
 
 export interface MineHeadView {
   readonly months: readonly MonthTabView[];
+  /** 고른 달 이름(`11월`, 해가 다르면 `2025년 12월`)이다. */
+  readonly monthLabel: string;
   readonly heroLabel: string;
+  /** 고른 달 바로 앞 달이다. 넣은 공고가 없는 달에서 `N월 결과 보기`로 건너간다. 앞 달이 장부 범위 밖이면 null이다. */
+  readonly previous: { readonly month: string; readonly label: string } | null;
   readonly won: string;
   readonly line: readonly { readonly label: string; readonly count: string }[];
   readonly chips: readonly ResultChipView[];
 }
+
+/** 달 칩은 최근 넉 달만 둔다(확정 시안 core9 `8월 9월 10월 11월`). 더 앞 달을 주소로 골랐으면 그 달을 맨 앞에 더한다. */
+const RECENT_MONTHS = 4;
 
 function monthLabel(month: string, latestYear: string): string {
   const [year = '', number = ''] = month.split('-');
@@ -41,26 +48,34 @@ export function presentMineHead(response: MyAuctionLedgerV1Response): MineHeadVi
       .at(-1) ?? response.month;
   const latestYear = latest.slice(0, 4);
   const { summary } = response;
+  const sorted = response.months.map((entry) => entry.month).toSorted();
+  const before = sorted[sorted.indexOf(response.month) - 1];
+  const label = monthLabel(response.month, latestYear);
   const line = [
     { label: '넣은 공고', count: summary.total },
     { label: '하한 위', count: summary.aboveFloor },
-    { label: '하한미달', count: summary.belowFloor },
-    { label: '유찰', count: summary.failed },
-    { label: '결과 모름', count: summary.unknown },
-    { label: '명단 대기', count: summary.rosterPending }
+    { label: '하한미달', count: summary.belowFloor }
   ]
-    // 넣은 공고 수는 0이어도 둔다 — 답 숫자 아래 한 줄이 비면 무엇을 센 달인지 읽히지 않는다.
-    .filter((entry, index) => index === 0 || entry.count > 0)
+    // 한 줄은 시안대로 넣은 공고·하한 위·하한미달 셋이다. 유찰·결과 모름·명단 대기는 아래 결과 칩이 센다.
     .map((entry) => ({ label: entry.label, count: formatCount(entry.count) }));
   return {
     months: response.months
       .toSorted((left, right) => left.month.localeCompare(right.month))
+      .filter(
+        (entry, index, sorted) =>
+          index >= sorted.length - RECENT_MONTHS || entry.month === response.month
+      )
       .map((entry) => ({
         month: entry.month,
         label: monthLabel(entry.month, latestYear),
         current: entry.month === response.month
       })),
-    heroLabel: `${monthLabel(response.month, latestYear)} 낙찰`,
+    monthLabel: label,
+    heroLabel: `${label} 낙찰`,
+    previous:
+      before === undefined || sorted.indexOf(response.month) < 1
+        ? null
+        : { month: before, label: monthLabel(before, latestYear) },
     won: String(summary.won),
     line,
     chips: [

@@ -8,6 +8,7 @@ import { ForbiddenNotice } from '@/capabilities/account';
 import type { PrivateWorkspaceScope } from '@/api/account';
 import { ReadFailure } from '@/shared/ui/empty-state';
 
+import { ResultsBoard } from '@/app/(workspace)/results/_components/results-board';
 import { useResultsConditions } from '@/app/(workspace)/results/_hooks/use-results-conditions';
 import type { ResultsBusiness } from '@/app/(workspace)/results/_utils/present-results-businesses';
 import { useLedgerBoard } from '../hooks/use-ledger-board';
@@ -27,9 +28,17 @@ export function MineLedger({
     case 'pending':
       return <MineScreenSkeleton />;
     case 'forbidden':
-      return <ForbiddenNotice />;
+      return (
+        <ResultsBoard label='내 공고'>
+          <ForbiddenNotice />
+        </ResultsBoard>
+      );
     case 'failed':
-      return <ReadFailure subject='결과' onRetry={board.retry} />;
+      return (
+        <ResultsBoard label='내 공고'>
+          <ReadFailure subject='결과' onRetry={board.retry} />
+        </ResultsBoard>
+      );
     case 'ledger':
       return (
         <MineBoard
