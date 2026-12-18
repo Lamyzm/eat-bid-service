@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { PastRow } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
-import { overflowLine } from './past-overflow';
+import { overflowLine, overflowSentence } from './past-overflow';
 
 function row(id: string, at: number, gapPp: string, dateText = `d${at}`): PastRow {
   return {
@@ -63,5 +63,25 @@ describe('학교 지난 공고 그림의 넘는 공고 한 줄', () => {
     expect(overflowLine({ rows, from: 0, to: 15, top: 0.3, business: null })).toBe(
       '+0.3%p 넘는 공고 없음'
     );
+  });
+});
+
+describe('낭독기가 읽는 위 끝 밖 문장', () => {
+  test('보이는 줄과 같은 수로 낙찰 공고와 고른 사업장의 넣은 값을 함께 말한다', () => {
+    expect(
+      overflowSentence({
+        rows,
+        from: 0,
+        to: 100,
+        top: 0.3,
+        business: { businessId: 'b1', name: '가야축산' }
+      })
+    ).toBe(
+      '하한선보다 0.3%p 넘게 낙찰된 공고 2건, 가야축산의 값 중 하한선보다 0.3%p 넘는 값 1건은 그림 위 끝 밖이라 그리지 않았어요.'
+    );
+  });
+
+  test('보이는 기간에 넘는 것이 없으면 말하지 않는다', () => {
+    expect(overflowSentence({ rows, from: 0, to: 15, top: 0.3, business: null })).toBeNull();
   });
 });

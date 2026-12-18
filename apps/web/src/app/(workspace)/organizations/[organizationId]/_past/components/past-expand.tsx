@@ -1,6 +1,6 @@
 /**
  * @module 책임: 학교 지난 공고 그림의 크게 보기 판 — 화면 안 띠와 같은 보기 분절(공고별 점·내 값과 낙찰 값, 주소 `plot`)과 회색 조건 단추, 판 안에서만
- * 사는 전국 낙찰 거름 단추와 옅은 점(기본 켬)·고른 품목의 달별 가운데 선, 보이는 기간에서 다시 센 범례 건수·세로 위 끝, 개찰 시각 가로 확대
+ * 사는 전국 낙찰 거름 단추와 옅은 점(기본 켬)·고른 품목의 달별 가운데 선, 보이는 기간에서 다시 센 범례 건수·위 끝 밖 건수, 개찰 시각 가로 확대
  * (끌기·휠·키·띠 단추) — 을 잇는다. 무거운 도구는 화면 안 그림에 두지 않고 여기만 둔다(#998).
  */
 'use client';
@@ -17,6 +17,7 @@ import { PAST_EXPAND_KEEP } from '@/app/(workspace)/organizations/[organizationI
 import type { PastRow } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 import { useNationalLayer } from '../hooks/use-national-layer';
 import { trendLines, trendSummary } from '../utils/national-trend';
+import { overflowSentence } from '../utils/past-overflow';
 import {
   NationalFilterBody,
   NationalFilterChip,
@@ -78,9 +79,15 @@ export function PastExpand({
   const [big] = useQueryState('big');
   const national = useNationalLayer(period, true, big === '1');
   const ready = national.state.kind === 'ready' ? national.state.data : null;
-  // 확대하면 범례 건수만 보이는 기간 안 학교 점에서 다시 센다. 세로 위 끝은 +0.3%p 고정이라 그대로다(#1131). 가운데 값은 화면에서 다시 세지
-  // 않고 전체 기간 값을 둔다(§9.5 — UI가 percentile을 만들지 않는다).
-  const top = plot.top;
+  // 확대하면 범례 건수와 위 끝 밖 건수만 보이는 기간 안 학교 점에서 다시 센다. 세로 위 끝은 +0.3%p 고정이라 그대로다(#1131). 가운데 값은 화면에서
+  // 다시 세지 않고 전체 기간 값을 둔다(§9.5 — UI가 percentile을 만들지 않는다).
+  const overflowSpoken = overflowSentence({
+    rows: plot.rows,
+    from: start,
+    to: end,
+    top: plot.top,
+    business: plot.business
+  });
   const trends = trendLines(ready, national.filter.items);
   // 거름 단추는 전국 점을 켜면 선다(읽는 중·실패도). 끈 동안은 거를 점이 없어 세우지 않는다.
   const model: NationalFilterModel | null =
@@ -132,7 +139,7 @@ export function PastExpand({
           {...plot}
           from={start}
           to={end}
-          top={top}
+          top={plot.top}
           // 범례 건수는 보이는 기간 안에서만 센다 — 확대한 판에 범위 밖 공고까지 세면 그림과 맞지 않는다. 위 끝 밖 건수는 그림이 같은 기간으로 센다.
           legend={[
             ...(zoom.zoomed ? legendOf(inside, plot.medianPp) : plot.legend),
@@ -143,6 +150,7 @@ export function PastExpand({
           trends={trends}
         />
         {summary === '' ? null : <p className='sr-only'>{summary}</p>}
+        {overflowSpoken === null ? null : <p className='sr-only'>{overflowSpoken}</p>}
       </ZoomLayer>
     </ChartExpand>
   );
