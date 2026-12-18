@@ -26,7 +26,7 @@
 ## Decision
 
 1. **Web(`apps/web`)의 지원 하한은 Chrome 109(Windows 8·8.1의 마지막 Chrome·Edge)다.** 하한을 올리려면 그 노트북이 OS를 바꿨는지
-   먼저 확인하고 이 ADR을 대체한다. 확장은 `chrome.sidePanel` 때문에 Chrome 114가 하한이라 이 결정 밖이다. Windows 8에서는 확장을 쓸 수 없다.
+   먼저 확인하고 이 ADR을 대체한다. 확장은 `chrome.sidePanel` 때문에 Chrome 114가 하한이다(결정 6). Windows 8에서는 확장을 쓸 수 없다.
 2. **모자란 메서드는 표준 polyfill로 앱 코드보다 먼저 메운다.** `src/instrumentation-client.ts`의 첫 import가
    `src/shared/lib/browser-floor-polyfills.ts`다. 이 모듈은 core-js 개별 모듈로 ES2023 change-array-by-copy(`toSorted`·`toReversed`·
    `toSpliced`·`with`와 TypedArray 판)만 넣는다. core-js 모듈은 메서드가 이미 있는 브라우저에서 아무것도 바꾸지 않는다. 코드 51파일을
@@ -37,6 +37,9 @@
    예외 목록은 두지 않는다. 시험 파일도 같은 `lib`을 따른다.
 4. 공유 패키지 가운데 브라우저로 가는 `@eatbid/contracts`는 이미 `lib: ["ES2023", "DOM"]`이고, `@eatbid/domain`·`@eatbid/state-words`는
    ES2022 기본 lib이라 이 하한 안에 있다. web은 이 패키지들을 `dist` 선언으로 읽으므로 각 패키지의 `lib`이 그 패키지의 문이다.
+
+5. **하한보다 오래된 브라우저에는 깨진 화면 대신 안내 한 장을 띄운다(#1115).** root layout `<head>` 맨 앞의 ES5 inline script(`shell/site/old-browser-guard.ts`)가 번들이 실제로 쓰는 내장 기능(`structuredClone`·`Array.prototype.findLast`·`at`·`Object.hasOwn`)을 묻고, 없으면 남은 받기를 멈추고 문서를 안내로 바꾼다. 판정에 user agent 문자열을 쓰지 않는다. 브라우저 이름은 안내 문장에만 읽는다. 이 기능들은 Chrome 98에서 다 갖춰지므로 98~108은 안내 없이 열린다. 그 판들은 시험하지 않았다.
+6. **확장의 하한은 Chrome 114다.** manifest에 `minimum_chrome_version: "114"`를 두어 스토어가 설치를 막는다. 웹의 내 계정 크롬 확장 줄과 도움말 확장 추가하기는 `navigator.userAgentData`의 Chromium 판(없으면 90 미만으로 본다)이 114 미만이면 추가 단추 대신 할 일(Chrome 업데이트, 안 되면 Windows 10 이상 컴퓨터)을 보인다.
 
 ## Consequences
 

@@ -28,6 +28,9 @@ export default defineConfig({
     name: 'eatbid',
     description: 'eaT 화면 옆 사이드 패널에 eatbid 값을 띄운다.',
     permissions: ['sidePanel', 'contextMenus'],
+    // 사이드 패널(`chrome.sidePanel.setPanelBehavior`)은 Chrome 114부터 있다. 그보다 낮은 크롬에는 스토어가 설치를 막게 한다.
+    // 웹의 내 계정·도움말은 같은 판(SIDE_PANEL_MIN_CHROMIUM)으로 안내를 띄운다(ADR 0126, #1115).
+    minimum_chrome_version: '114',
     // eaT는 content script matches로만 붙고 host 권한을 주지 않는다. 권한이 있으면 background가 사용자 eaT 쿠키로 eaT에
     // 요청할 수 있게 되어, eaT 저장 주소를 부르지 않는다는 약속(ADR 0077)이 코드 규율에만 기대게 된다.
     host_permissions: [`${SITE_ORIGIN}/*`],

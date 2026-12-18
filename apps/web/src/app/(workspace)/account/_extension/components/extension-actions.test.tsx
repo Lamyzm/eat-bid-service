@@ -15,10 +15,20 @@ const WINDOWS_FIREFOX =
 const ANDROID_CHROME =
   'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
+const WINDOWS8_CHROME_109 =
+  'Mozilla/5.0 (Windows NT 6.3; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36';
+
 const original = navigator.userAgent;
 
-function asBrowser(userAgent: string) {
+// 크롬 계열은 실제 브라우저처럼 user agent와 같은 판의 Client Hints를 함께 낸다. `withoutHints`는 Chromium 90 미만을 흉내 낸다.
+function asBrowser(userAgent: string, { withoutHints = false } = {}) {
   Object.defineProperty(navigator, 'userAgent', { value: userAgent, configurable: true });
+  const major = /Chrome\/(\d+)/.exec(userAgent)?.[1];
+  const hints =
+    major !== undefined && !withoutHints
+      ? { brands: [{ brand: 'Chromium', version: major }] }
+      : undefined;
+  Object.defineProperty(navigator, 'userAgentData', { value: hints, configurable: true });
 }
 
 afterEach(() => {
@@ -61,6 +71,21 @@ describe('준비 순서 크롬 확장 줄의 행동', () => {
     const html = renderToString(<ExtensionActions storeUrl={STORE} primary={false} />);
     expect(html).not.toContain('<a');
     expect(html).not.toContain('열어 주세요');
+  });
+
+  test('사이드 패널을 못 돌리는 크롬 109에서는 크롬에 추가 대신 업데이트 안내를 보인다', () => {
+    asBrowser(WINDOWS8_CHROME_109);
+    const screen = render(<ExtensionActions storeUrl={STORE} primary={false} />);
+    expect(screen.queryByRole('link', { name: /크롬에 추가/ })).toBeNull();
+    expect(screen.getByText('이 컴퓨터의 Chrome에서는 eaT 옆 패널을 쓸 수 없어요')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Chrome 업데이트하기 (새 탭)' })).toBeTruthy();
+  });
+
+  test('판 정보를 내지 않는 오래된 크롬도 업데이트 안내를 보인다', () => {
+    asBrowser(WINDOWS_CHROME, { withoutHints: true });
+    const screen = render(<ExtensionActions storeUrl={STORE} primary={false} />);
+    expect(screen.queryByRole('link', { name: /크롬에 추가/ })).toBeNull();
+    expect(screen.getByText('이 컴퓨터의 Chrome에서는 eaT 옆 패널을 쓸 수 없어요')).toBeTruthy();
   });
 
   test('스토어 주소가 비면 줄을 그리지 않는다', () => {
