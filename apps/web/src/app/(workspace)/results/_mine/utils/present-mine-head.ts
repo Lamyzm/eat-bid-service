@@ -85,7 +85,7 @@ export function presentMineHead(response: MyAuctionLedgerV1Response): MineHeadVi
       { value: 'below-floor', label: '하한미달', count: summary.belowFloor },
       { value: 'failed', label: '유찰', count: summary.failed },
       { value: 'unknown', label: '결과 모름', count: summary.unknown },
-      { value: 'roster-pending', label: '명단 대기', count: summary.rosterPending }
+      { value: 'roster-pending', label: '명단 나오기 전', count: summary.rosterPending }
     ]
   };
 }

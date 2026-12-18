@@ -268,6 +268,8 @@ test.describe('긴 실명 사업장 10곳 계정', () => {
     await open(page, WAITING_AUCTION_ID, 1366);
     const waiting = page.locator('[data-slot="roster-waiting"]');
     await expect(page.locator('[data-slot="roster-waiting-status"]')).toHaveRole('status');
+    // 명단을 기다리는 동안 머리 표지는 무엇을 기다리는지 말한다(#1136).
+    await expect(page.locator('[data-slot="heading-facts"]')).toContainText('명단 나오기 전');
     const heights = async () =>
       page.evaluate(() =>
         ['value-place-panel', 'floor-spread-panel', 'heading-facts'].map(
@@ -284,7 +286,7 @@ test.describe('긴 실명 사업장 10곳 계정', () => {
     await page.request.get(`${FIXTURE_ORIGIN}${AUCTION_FIXTURE_RESET_PATH}`);
   });
 
-  test('1920폭 개찰 뒤 화면은 위 세 칸(값이 놓인 자리·하한선 둘레·내 결과)과 아래 두 칸(명단·지난 낙찰)으로 선다', async ({
+  test('1920폭 개찰 뒤 화면은 위 세 칸(업체들이 넣은 값·하한선 둘레·내 결과)과 아래 두 칸(명단·지난 낙찰)으로 선다', async ({
     page
   }) => {
     await open(page, CROWDED_AUCTION_ID, 1920);
@@ -295,6 +297,11 @@ test.describe('긴 실명 사업장 10곳 계정', () => {
       return found;
     };
     const place = await box('[data-slot="value-place-panel"]');
+    // 첫 판 제목은 사장님 말로, 단위는 작게 따로 선다(#1136).
+    await expect(page.getByRole('heading', { name: '업체들이 넣은 값', level: 2 })).toBeVisible();
+    await expect(page.locator('[data-slot="value-place-panel"]')).toContainText(
+      '단위: 기초금액 대비 %'
+    );
     const spread = await box('[data-slot="floor-spread-panel"]');
     const rail = await box('[aria-label="내 결과"]');
     const roster = await box('[data-slot="roster-panel"]');
@@ -323,6 +330,12 @@ test.describe('긴 실명 사업장 10곳 계정', () => {
     await expect(past).toContainText(/같은 날 \d{2}:\d{2} 공고/u);
     const sameDay = page.locator('[data-slot="same-day"]');
     await expect(sameDay).toContainText('같은 날 이 학교 공고');
+    // 차이 숫자는 무엇과의 차이인지 이름을 달고 개찰 시각·참여 줄 아래 따로 선다(#1136).
+    await expect(sameDay).toContainText(/하한선과 차이 [+-]\d+\.\d+%p/u);
+    await expect(sameDay).not.toContainText(/참여 \d+곳 · /u);
+    // 품목이 없는 공고는 eaT 공고명을 쓰고, 공고명도 모를 때만 `품목 모름`이다.
+    await expect(sameDay).toContainText('1월 소액수의 가금류 납품');
+    await expect(sameDay).toContainText('품목 모름');
     const overflow = await sameDay
       .locator('a')
       .evaluateAll((links) => links.map((link) => link.scrollWidth - link.clientWidth));

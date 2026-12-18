@@ -1,5 +1,5 @@
 /**
- * @module 책임: 오른쪽 칸 아래 `같은 날 이 학교 공고 N건 더` 판(공고마다 품목·금액 한 줄, 개찰 뒤면 그 아래 한 줄 사실, 그 공고 상세 링크)을 그린다.
+ * @module 책임: 오른쪽 칸 아래 `같은 날 이 학교 공고 N건 더` 판(공고마다 품목·금액 한 줄, 개찰 뒤면 그 아래 사실 두 줄, 그 공고 상세 링크)을 그린다.
  */
 import Link from 'next/link';
 
@@ -30,9 +30,11 @@ export function SameDayNotices({ lines }: { readonly lines: readonly SameDayLine
                 <span className='truncate text-label font-semibold text-ink-1'>
                   {line.itemText}
                 </span>
-                {line.detail === null ? null : (
-                  <span className='truncate text-label text-ink-3 tabular-nums'>{line.detail}</span>
-                )}
+                {line.detail.map((text) => (
+                  <span key={text} className='truncate text-label text-ink-3 tabular-nums'>
+                    {text}
+                  </span>
+                ))}
               </span>
               <span className='shrink-0 text-label font-medium text-ink-1 tabular-nums'>
                 {line.amountText}

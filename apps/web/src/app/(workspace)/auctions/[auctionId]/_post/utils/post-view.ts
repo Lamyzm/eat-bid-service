@@ -79,7 +79,7 @@ export interface MyResultView {
   readonly name: string;
   readonly mark: RowMarkKind;
   readonly valueText: string | null;
-  /** 값 자리에 값 대신 서는 상태 글(`명단 대기`)이다. */
+  /** 값 자리에 값 대신 서는 상태 글(`명단 나오기 전`)이다. */
   readonly statusText: string | null;
   readonly lines: readonly string[];
   /** 명단이 오면 채워질 줄 수다. 그만큼 회색 막대로 자리를 잡아 명단이 와도 칸이 덜 늘어난다. */

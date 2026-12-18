@@ -40,11 +40,16 @@ export function ValuePlacePanel({
       className='grid gap-3 rounded-panel bg-panel px-panel py-5 shadow-panel'
     >
       <div className='grid gap-1'>
-        <h2 id='value-place-title' className='text-table text-ink-2'>
-          값이 놓인 자리 · 기초금액 대비 · 낙찰 값
-        </h2>
+        {/* 제목은 사장님 말로 무엇을 보는지만 말하고 단위는 작게 따로 둔다(#1136). 명단 대기 판도 같은 줄이라 판이 바뀌어도 높이가 같다. */}
+        <div className='flex flex-wrap items-baseline gap-x-2'>
+          <h2 id='value-place-title' className='text-table font-semibold text-ink-1'>
+            업체들이 넣은 값
+          </h2>
+          <span className='text-label text-ink-3'>단위: 기초금액 대비 %</span>
+        </div>
         {/* 답 줄과 범례 줄의 높이는 명단 대기 판(`roster-waiting.tsx`)과 같다 — 명단이 들어와 판이 바뀌어도 아래가 밀리지 않게. */}
         <div className='flex min-h-10 items-baseline gap-2'>
+          <span className='text-table text-ink-2'>낙찰 값</span>
           <AnswerNumber
             value={
               view.winningText === null

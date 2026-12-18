@@ -38,7 +38,7 @@ const ORDER = [
   ['below-floor', '하한미달'],
   ['failed', '유찰'],
   ['unknown', '결과 모름'],
-  ['roster-pending', '명단 대기']
+  ['roster-pending', '명단 나오기 전']
 ] as const;
 
 /** 서버 장부와 같은 차례다: 개찰 늦은 순, 같으면 공고 id 큰 순, 같은 공고 안은 사업장 차례. */

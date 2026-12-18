@@ -14,9 +14,12 @@ import { plotNumber } from '@/app/(workspace)/auctions/[auctionId]/_utils/decima
 import type { MonthTick, PastRow } from './past-view';
 
 export const PAST_PLOT_HEIGHT = 340;
-/** 그림 위 끝을 넘어 점 대신 건수로만 말하는 공고 한 줄이다. 위 끝과 문장은 학교 상세와 함께 쓰는 규칙이다. */
-export function pastOverflowText(gaps: readonly string[]): string {
-  return overflowLine(pastOverCount(gaps));
+/**
+ * 그림 위 끝을 넘어 점 대신 건수로만 말하는 공고 한 문장이다. 위 끝과 문장은 학교 상세와 함께 쓰는 규칙이다. 이 그림은 사업장의 넣은 자리를
+ * 그리지 않아 낙찰만 센다. 넘는 공고가 없으면 null이다.
+ */
+export function pastOverflowText(gaps: readonly string[]): string | null {
+  return overflowLine({ awards: pastOverCount(gaps) });
 }
 /**
  * 하한미달 띠의 깊이(px)다. 낙찰 값은 하한선 아래일 수 없어 띠는 자리 표시이므로 세로 위 끝이 바뀌어도 같은 두께로 둔다.

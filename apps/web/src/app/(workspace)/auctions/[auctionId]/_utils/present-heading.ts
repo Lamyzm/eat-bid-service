@@ -117,7 +117,7 @@ export function presentPostHeading(input: {
   return {
     ...common(auction, null),
     notes: [
-      ...(waiting ? [{ text: '명단 대기', tone: 'badge' as const }] : []),
+      ...(waiting ? [{ text: '명단 나오기 전', tone: 'badge' as const }] : []),
       ...bidNumber(auction)
     ],
     facts: POST_TERMS.map((term) => ({

@@ -26,8 +26,10 @@ export const PAST_PLOT_HEIGHT = 340;
  */
 /** 하한미달 띠의 깊이(px)다. 낙찰 값은 하한선 아래일 수 없어 띠는 넣은 값 자리 표시라 위 끝이 바뀌어도 같은 두께다. */
 const BAND_PX = 28;
-// 위 여백은 넘는 공고 한 줄(그림 왼쪽 위)이 위 끝 눈금과 겹치지 않는 높이다(core9 school.html).
-const PAD = { right: 68, top: 24, bottom: 28 } as const;
+/** 넘는 공고 문장 두 줄 사이 간격(px)이다. */
+export const OVERFLOW_LINE_PX = 16;
+// 위 여백은 넘는 공고 두 줄(그림 왼쪽 위)이 위 끝 눈금과 겹치지 않는 높이다(core9 school.html, 두 줄은 #1136).
+const PAD = { right: 68, top: 24 + OVERFLOW_LINE_PX, bottom: 28 } as const;
 /** 같은 날 개찰한 점끼리 옆으로 벌리는 간격(px)이다. 점 지름(9)보다 좁아 살짝 겹치지만 몇 개인지는 셀 수 있다. */
 const SAME_DAY_SPREAD = 5;
 

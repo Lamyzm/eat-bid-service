@@ -23,8 +23,9 @@ export interface HeadingView {
 export interface SameDayLine {
   readonly auctionId: string;
   readonly href: AuctionRoute;
-  /** 품목이다. 판 폭에 들어가게 공고 이름 대신 품목을 쓴다(core9 시안). */
+  /** 품목이다. 판 폭에 들어가게 공고 이름 대신 품목을 쓰고(core9 시안), 품목이 없으면 공고명을 쓴다(#1136). */
   readonly itemText: string;
   readonly amountText: string;
-  readonly detail: string | null;
+  /** 품목 아래 사실 줄이다. 개찰 전에는 없고 개찰 뒤에는 두 줄이다. */
+  readonly detail: readonly string[];
 }

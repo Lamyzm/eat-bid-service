@@ -117,6 +117,8 @@ function auction(input: {
   readonly floor: string;
   readonly base: string;
   readonly title: string;
+  /** 품목이다. null이면 원천에 품목이 없는 공고다. */
+  readonly item?: string | null;
 }) {
   return auctionV1ResponseSchema.parse({
     identity: {
@@ -153,7 +155,7 @@ function auction(input: {
       }
     },
     location: null,
-    classification: { itemLabel: '축산' },
+    classification: input.item === null ? null : { itemLabel: input.item ?? '축산' },
     participation: null,
     latestObservation: { state: 'reflected' }
   });
@@ -210,6 +212,18 @@ function auctionFor(auctionId: string) {
         floor: '90.000',
         base: '2072340.00',
         title: '1월 김치류 구매'
+      });
+    case SAME_DAY_TITLE_ONLY_ID:
+      // eaT 원천에 품목이 빠지고 공고명만 있는 공고다. 같은 날 공고 줄은 품목 자리에 공고명을 쓴다(#1136).
+      return auction({
+        auctionId,
+        openedAt: kstAt(-1),
+        deadlineAt: kstAt(-1, 10),
+        bidNo: null,
+        floor: '90.000',
+        base: '2072340.00',
+        title: '1월 소액수의 가금류 납품',
+        item: null
       });
     default:
       return null;
@@ -470,6 +484,9 @@ function bidValuesFor(auctionId: string, businessIds: readonly string[]) {
   };
 }
 
+/** 같은 날 공고 가운데 품목 없이 공고명만 있는 공고다. */
+const SAME_DAY_TITLE_ONLY_ID = '9002';
+
 /** 어제 개찰한 같은 날 공고 둘(9002·9003)의 표본이다. 유찰 공고(9203)의 같은 날 이 학교 공고 줄이 된다. */
 const YESTERDAY: Readonly<
   Record<
@@ -679,6 +696,11 @@ export async function auctionDetailResponse(request: Request): Promise<Response 
       return body === null ? new Response(null, { status: 404 }) : Response.json(body);
     }
   }
+  // 같은 날 공고 줄이 품목을 읽으려 공고 상세를 부른다. 명단·결과는 없어 상세만 준다. 9003은 상세가 없어 `품목 모름`으로 남는다.
+  if (
+    pathname === auctionV1Operations.find.buildPath({ path: { auctionId: SAME_DAY_TITLE_ONLY_ID } })
+  )
+    return Response.json(auctionFor(SAME_DAY_TITLE_ONLY_ID));
   const outcome = OUTCOME_PATTERN.exec(pathname);
   if (outcome !== null) {
     const auctionId = decodeURIComponent(outcome[1] ?? '');
