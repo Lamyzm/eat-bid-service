@@ -2,6 +2,7 @@
  * @module 책임: 지역 상세 머리(빵부스러기·제목·기간)·답 숫자·요약 칸·같은 시도 다른 지역·기준 한 줄의 표시 모델을 만든다. 칸마다 읽기가
  * 따로 실패할 수 있어 칸마다 `unread`를 둔다.
  */
+import { customerStateCopy } from '@eatbid/state-words';
 import type {
   AreaMeta,
   AreaSummaryV1Response,
@@ -123,7 +124,10 @@ export function presentStats(
             term: `${sido ?? '시도'} 전체를 연 공고`,
             detail:
               wholeSidoCount === null
-                ? ({ kind: 'empty', reason: '시도 전체 공고 수를 불러오지 못했어요.' } as const)
+                ? ({
+                    kind: 'empty',
+                    reason: `${customerStateCopy('cell.read-failed', { subject: '공고 수' }).title}.`
+                  } as const)
                 : value(formatCount(wholeSidoCount))
           }
         ])
