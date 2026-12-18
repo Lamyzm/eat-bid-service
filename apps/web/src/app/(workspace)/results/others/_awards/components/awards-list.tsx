@@ -12,7 +12,7 @@ import { cn } from '@/shared/lib/cn';
 import { buildAuctionRoute } from '@/routing/auction';
 import { buildSchoolRoute } from '@/routing/school';
 
-import { shortFirmName } from '@/app/(workspace)/results/_utils/present-results-businesses';
+import { FirmName } from '@/app/(workspace)/results/_components/firm-name';
 
 import type { AwardGroupView, AwardRowView } from '../utils/present-awards';
 import './awards-list.css';
@@ -23,6 +23,7 @@ const COLUMNS = [
   { label: '학교', right: false },
   { label: '참가제한지역', right: false },
   { label: '낙찰 업체', right: false },
+  { label: '참여', right: true },
   { label: '낙찰 값', right: true }
 ] as const;
 
@@ -35,7 +36,11 @@ function ColumnHead({ copy }: { readonly copy: number }) {
       className='awards-cols awards-list-head h-row px-(--spacing-cell-first) text-table text-ink-3'
     >
       {COLUMNS.map((column) => (
-        <span key={column.label} role={hidden ? undefined : 'columnheader'} className={cn(column.right && 'text-right')}>
+        <span
+          key={column.label}
+          role={hidden ? undefined : 'columnheader'}
+          className={cn(column.right && 'text-right')}
+        >
           {column.label}
         </span>
       ))}
@@ -64,19 +69,23 @@ function AwardRow({ row }: { readonly row: AwardRowView }) {
           {row.school}
         </Link>
         {row.bidNo === null ? null : (
-          <span className='awards-bid-no shrink-0 font-normal text-ink-3 tabular-nums'>{row.bidNo}</span>
+          <span className='awards-bid-no shrink-0 font-normal text-ink-3 tabular-nums'>
+            {row.bidNo}
+          </span>
         )}
       </div>
       <div role='cell' className='awards-cell-area truncate font-normal text-ink-2'>
         {row.areas}
       </div>
-      {/* 참여 수는 낙찰 업체 곁에 둔다(내 공고 탭과 같은 꼴). 칸을 따로 두면 짧은 업체 이름 뒤로 한 줄 안이 크게 빈다. */}
-      <div role='cell' className='awards-cell-winner flex min-w-0 items-baseline gap-1.5'>
-        <span title={row.winner} className='truncate font-semibold'>
-          <span aria-hidden='true'>{shortFirmName(row.winner)}</span>
-          <span className='sr-only'>{row.winner}</span>
+      <div role='cell' className='awards-cell-winner truncate font-semibold' title={row.winner}>
+        <FirmName name={row.winner} />
+      </div>
+      {/* 참여 수는 따로 된 열이다(core9). 두 줄 꼴(좁은 폭)은 열 머리가 눈에서만 숨으므로 칸 안의 `참여` 말은 눈에만 둔다 — 낭독은 열 머리가 말한다. */}
+      <div role='cell' className='awards-cell-part text-right font-normal text-ink-2 tabular-nums'>
+        <span aria-hidden='true' className='awards-part-word'>
+          참여{' '}
         </span>
-        <span className='shrink-0 font-normal text-ink-3 tabular-nums'>· {row.participants}</span>
+        {row.participants}
       </div>
       <div role='cell' className='awards-cell-rate text-right tabular-nums'>
         {row.awarded}
@@ -91,9 +100,15 @@ export function AwardsList({ groups }: { readonly groups: readonly AwardGroupVie
   const heads = new Map(groups.map((group) => [group.key, group.head]));
   const slotCount = groups.reduce((sum, group) => sum + group.rows.length + 1, 0);
   const streamVars: Record<string, string> = {};
-  for (let k = 2; k <= MAX_STREAMS; k += 1) streamVars[`--n${k}`] = String(streamCountOf(slotCount, k));
+  for (let k = 2; k <= MAX_STREAMS; k += 1)
+    streamVars[`--n${k}`] = String(streamCountOf(slotCount, k));
   return (
-    <div role='table' aria-label='내 지역 다른 공고 낙찰' className='awards-streams mt-2' style={streamVars as CSSProperties}>
+    <div
+      role='table'
+      aria-label='내 지역 다른 공고 낙찰'
+      className='awards-streams mt-2'
+      style={streamVars as CSSProperties}
+    >
       <div className='awards-list-heads'>
         {Array.from({ length: MAX_STREAMS }, (_unused, copy) => (
           <ColumnHead key={copy} copy={copy} />
@@ -114,7 +129,10 @@ export function AwardsList({ groups }: { readonly groups: readonly AwardGroupVie
               role={continued ? undefined : 'row'}
               className='flex h-full items-end gap-2 px-(--spacing-cell-first) pb-1.5 text-label font-bold text-ink-1'
             >
-              <span role={continued ? undefined : 'rowheader'} className='flex items-baseline gap-2'>
+              <span
+                role={continued ? undefined : 'rowheader'}
+                className='flex items-baseline gap-2'
+              >
                 {head.title}
                 <span className='text-table font-medium text-ink-3'>{head.count}</span>
               </span>

@@ -1,6 +1,6 @@
 /**
  * @module 책임: 결과 `내 공고` 한 줄(공고 × 사업장) — 개찰 시각·줄 앞 모양과 학교(같은 공고 둘째 줄은 꺾은 선만)·들어옴 표지·
- * 사업장·내 값·결과 말과 그 차이·낙찰 값·낙찰 업체·그때 보인 eatbid 값 — 을 그린다.
+ * 사업장·내 값·결과 말과 그 차이·낙찰 값·낙찰 업체(공고 첫 줄에만)·그때 보인 eatbid 값 — 을 그린다.
  */
 import Link from 'next/link';
 
@@ -13,7 +13,7 @@ import { buildSchoolRoute } from '@/routing/school';
 
 import type { LedgerListRow } from '../utils/present-ledger-groups';
 import type { LedgerResultTone } from '../utils/present-ledger-row';
-import { shortFirmName } from '@/app/(workspace)/results/_utils/present-results-businesses';
+import { FirmName } from '@/app/(workspace)/results/_components/firm-name';
 
 import { ThenValue } from './then-value';
 
@@ -31,7 +31,10 @@ function School({ row }: { readonly row: LedgerListRow }) {
   if (row.continued)
     return (
       <span className='flex min-w-0 items-center'>
-        <span aria-hidden='true' className='mb-1.5 ml-1 h-2 w-2 shrink-0 border-b border-l border-ink-3' />
+        <span
+          aria-hidden='true'
+          className='mb-1.5 ml-1 h-2 w-2 shrink-0 border-b border-l border-ink-3'
+        />
         <span className='sr-only'>{row.school}</span>
       </span>
     );
@@ -58,6 +61,7 @@ export function LedgerRow({
     <div
       role='row'
       data-slot='ledger-row'
+      data-row-continued={row.continued ? 'true' : undefined}
       className={cn(
         'ledger-cols h-full rounded-row border-b border-line px-(--spacing-cell-first) text-table font-medium text-ink-1 hover:bg-press',
         !showBusiness && 'ledger-cols-one'
@@ -93,8 +97,7 @@ export function LedgerRow({
             <RowMark kind={row.mark} />
           </span>
           <span className='min-w-0 truncate'>
-            <span aria-hidden='true'>{shortFirmName(row.business)}</span>
-            <span className='sr-only'>{row.business}</span>
+            <FirmName name={row.business} />
           </span>
         </div>
       ) : null}
@@ -109,25 +112,15 @@ export function LedgerRow({
           </span>
         )}
       </div>
-      {/* 같은 공고의 둘째 줄도 낙찰 값·낙찰 업체를 흐리게 다시 둔다. 비워 두면 결과와 그때 값 사이가 한 줄 안에서 크게 빈다. */}
-      <div
-        role='cell'
-        className={cn('ledger-cell-winning text-right tabular-nums', row.continued && 'font-normal text-ink-3')}
-      >
-        {row.winning}
+      {/* 낙찰 값·낙찰 업체는 공고의 사실이라 같은 공고의 첫 줄에만 둔다(core9). 둘째 줄은 칸만 남겨 열이 어긋나지 않게 한다. */}
+      <div role='cell' className='ledger-cell-winning text-right tabular-nums'>
+        {row.continued ? null : row.winning}
       </div>
-      <div
-        role='cell'
-        className={cn('ledger-cell-winner flex min-w-0 items-center gap-1.5', row.continued && 'text-ink-3')}
-      >
-        {row.winner === null ? null : (
+      <div role='cell' className='ledger-cell-winner flex min-w-0 items-center gap-1.5'>
+        {row.continued || row.winner === null ? null : (
           <>
-            <span
-              title={row.winner.name}
-              className={cn('truncate', row.continued ? 'font-normal' : 'font-semibold')}
-            >
-              <span aria-hidden='true'>{shortFirmName(row.winner.name)}</span>
-              <span className='sr-only'>{row.winner.name}</span>
+            <span title={row.winner.name} className='truncate font-semibold'>
+              <FirmName name={row.winner.name} />
             </span>
             {row.winner.mine ? <Badge variant='kit'>내 사업장</Badge> : null}
             <span className='shrink-0 font-normal text-ink-3'>· {row.winner.bidders}</span>

@@ -4,10 +4,7 @@
  *
  * 답 숫자는 서버의 목록 총수(`total`) 그대로다 — 펼친 쪽의 줄 수가 아니다. 심화 분석의 mart 지역 숫자와 섞지 않는다(ADR 0106 결정 5).
  */
-import type {
-  MyAreaAwardRowWire,
-  MyAreaAwardsV1Response
-} from '@eatbid/contracts/api/v1/me';
+import type { MyAreaAwardRowWire, MyAreaAwardsV1Response } from '@eatbid/contracts/api/v1/me';
 
 import type { LiveGroup } from '@/capabilities/live-intake';
 import { formatCount, formatValuePercent } from '@/shared/lib/number-format';
@@ -46,7 +43,10 @@ function areaName(area: { readonly label: string | null; readonly code: string }
 }
 
 export function presentAwards(response: MyAreaAwardsV1Response): AwardsView {
-  if (response.businesses.length > 0 && response.businesses.every((entry) => entry.areaSource === 'unset'))
+  if (
+    response.businesses.length > 0 &&
+    response.businesses.every((entry) => entry.areaSource === 'unset')
+  )
     return { kind: 'area-unset' };
   const inUse = response.areas.filter((entry) => entry.inUse);
   const { fromDate, throughDate } = response.period;
@@ -75,10 +75,15 @@ function rowOf(row: MyAreaAwardRowWire): AwardRowView {
     time: kstTime(row.openedAt),
     school: row.organization.label ?? '학교 이름 모름',
     bidNo: row.displayBidNo,
-    areas: first === undefined ? '–' : rest.length === 0 ? areaName(first) : `${areaName(first)} 외 ${rest.length}`,
+    areas:
+      first === undefined
+        ? '–'
+        : rest.length === 0
+          ? areaName(first)
+          : `${areaName(first)} 외 ${rest.length}`,
     // 하한 위 최저를 둘 이상이 같은 값으로 내 누가 땄는지 가릴 수 없으면 서버가 null을 준다. 이름을 짓지 않는다.
     winner: row.winner?.name ?? '업체 모름',
-    participants: `참여 ${row.participantCount}곳`,
+    participants: formatCount(row.participantCount, '곳'),
     awarded: row.awardedRate === null ? '–' : formatValuePercent(row.awardedRate.value)
   };
 }

@@ -157,6 +157,8 @@ for (const path of ROUTES) {
             (cell) => cell.children.length === 0 && (cell.textContent ?? '').trim() === '–'
           );
           if (dashOnly) continue;
+          // 같은 공고의 둘째 줄은 공고의 사실(낙찰 값·업체)을 첫 줄에 맡겨 칸을 비운다(core9, #1134). 그 빈칸은 묶음 꼴이라 기준 밖이다.
+          if (row.matches('[data-row-continued]')) continue;
           const boxes = textBoxes(row).toSorted((a, b) => a.left - b.left);
           const panel =
             row.closest('[class*="rounded-panel"], section')?.getBoundingClientRect().width ??

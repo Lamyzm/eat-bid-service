@@ -1,13 +1,19 @@
 /*
  * 결과 `내 지역 다른 공고` 목록 칸(시안 result.html R3 다른 공고 탭). 줄은 live-list 안 절대 자리라 칸 너비는 줄마다 같은 grid 틀로
- * 맞춘다. 820 아래는 두 줄 52px 줄(학교 / 낙찰 값, 공고번호·낙찰 업체)이다.
+ * 맞춘다. 참여 수는 낙찰 업체 다음의 오른쪽 맞춤 열이다(core9). 820 아래는 두 줄 52px 줄(학교 / 낙찰 값, 낙찰 업체 / 참여)이다.
  */
 .awards-cols {
   display: grid;
   align-items: center;
   column-gap: 1rem;
   grid-template-columns:
-    3.25rem minmax(11.875rem, 1fr) minmax(8.125rem, 0.6fr) minmax(11.25rem, 0.8fr) 5.75rem;
+    3.25rem minmax(11.875rem, 1fr) minmax(8.125rem, 0.6fr) minmax(9rem, 0.6fr) 4.5rem
+    5.75rem;
+}
+
+/* 넓은 폭은 열 머리 `참여`가 칸의 이름이라 칸 안에 같은 말을 되풀이하지 않는다. */
+.awards-part-word {
+  display: none;
 }
 
 .awards-cols > * {
@@ -29,7 +35,10 @@
   --n: 1;
   display: grid;
   column-gap: 12px;
-  grid-template-columns: repeat(var(--n), min(85rem, calc((100% - (var(--n) - 1) * 12px) / var(--n))));
+  grid-template-columns: repeat(
+    var(--n),
+    min(85rem, calc((100% - (var(--n) - 1) * 12px) / var(--n)))
+  );
   grid-template-rows: auto;
   grid-auto-rows: 0;
   justify-content: center;
@@ -74,7 +83,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       'school rate'
-      'winner winner';
+      'winner part';
     column-gap: 0.75rem;
     align-content: center;
     padding-inline: 0.25rem;
@@ -97,6 +106,13 @@
     grid-area: winner;
     color: var(--color-ink-3);
     font-weight: 400;
+  }
+  .awards-cell-part {
+    grid-area: part;
+    color: var(--color-ink-3);
+  }
+  .awards-part-word {
+    display: inline;
   }
   .awards-cell-time,
   .awards-cell-area,

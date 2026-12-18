@@ -19,8 +19,13 @@ describe('내 지역 다른 공고', () => {
   });
 
   test('모든 사업장의 지역을 모르면 지역 미정, 고른 지역이 모두 옛 코드면 옛 코드 지역이다', () => {
-    expect(presentAwards({ ...response, businesses: [{ businessId: '7', areaSource: 'unset' }] })).toEqual({ kind: 'area-unset' });
-    const legacy = presentAwards({ ...response, areas: response.areas.map((entry) => ({ ...entry, inUse: false })) });
+    expect(
+      presentAwards({ ...response, businesses: [{ businessId: '7', areaSource: 'unset' }] })
+    ).toEqual({ kind: 'area-unset' });
+    const legacy = presentAwards({
+      ...response,
+      areas: response.areas.map((entry) => ({ ...entry, inUse: false }))
+    });
     expect(legacy).toMatchObject({ kind: 'legacy-area', areas: '경남 김해시·경남 양산시' });
   });
 
@@ -29,6 +34,6 @@ describe('내 지역 다른 공고', () => {
     expect(groups[0]?.head.title).toBe('오늘 12-14 (월)');
     const rows = groups.flatMap((group) => group.rows);
     expect(rows.every((row) => row.winner !== '')).toBe(true);
-    expect(rows[0]?.participants).toMatch(/^참여 \d+곳$/);
+    expect(rows[0]?.participants).toMatch(/^\d+곳$/);
   });
 });

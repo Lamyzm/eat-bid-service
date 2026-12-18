@@ -42,7 +42,10 @@
   --n: 1;
   display: grid;
   column-gap: 12px;
-  grid-template-columns: repeat(var(--n), min(85rem, calc((100% - (var(--n) - 1) * 12px) / var(--n))));
+  grid-template-columns: repeat(
+    var(--n),
+    min(85rem, calc((100% - (var(--n) - 1) * 12px) / var(--n)))
+  );
   grid-template-rows: auto;
   grid-auto-rows: 0;
   justify-content: center;
