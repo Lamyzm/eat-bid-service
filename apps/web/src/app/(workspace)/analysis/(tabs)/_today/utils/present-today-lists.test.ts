@@ -48,6 +48,18 @@ describe('오늘 수집 줄 묶음', () => {
     expect(groups.every((group) => group.rows[0]?.kind !== 'row' || !group.rows[0].sameAsAbove)).toBe(true);
   });
 
+  test('여러 품목은 넣을 공고와 같이 첫 품목 외 N으로 접고 전문은 따로 든다', () => {
+    const groups = presentTodayGroups(
+      { rows: NOTICE_ROWS, expansions: none, latestRunId: null, asOf: TODAY_AS_OF },
+      (row) => noticeRowView(row, { latestRunId: null, asOf: TODAY_AS_OF })
+    );
+    const rows = groups.flatMap((group) => group.rows).filter((item) => item.kind === 'row');
+    const dongcheon = rows.find((row) => row.school === '동천유치원');
+    expect(dongcheon).toMatchObject({ item: '육류 외 1', itemFull: '육류, 가금류' });
+    const single = rows.find((row) => row.item === '부식류');
+    expect(single?.itemFull).toBeNull();
+  });
+
   test('회차 줄이 다 보이지 않으면 끝에 `HH:MM에 받은 N건 중 M건 더 보기` 줄을 둔다', () => {
     const groups = presentTodayGroups(
       { rows: NOTICE_ROWS, expansions: none, latestRunId: null, asOf: TODAY_AS_OF },
