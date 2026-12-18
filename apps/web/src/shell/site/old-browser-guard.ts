@@ -40,7 +40,7 @@ function noticeBody(): string {
   const panel = `display:block;max-width:28rem;margin:15vh auto 0;padding:2rem;border-radius:1rem;background:${BRAND_MARK_COLORS.panel}`;
   const button = `display:inline-block;margin-top:1.5rem;padding:0.75rem 1.25rem;border-radius:0.75rem;background:${BRAND_MARK_COLORS.brand};color:${BRAND_MARK_COLORS.onBrand};font-weight:600;text-decoration:none`;
   return (
-    `<body style="margin:0;padding:0 1rem;background:${META_THEME_COLORS.light};color:${BRAND_MARK_COLORS.ink};font-family:'Malgun Gothic',sans-serif;line-height:1.6">` +
+    `<body style="margin:0;padding:0 1rem;background:${META_THEME_COLORS.light};color:${BRAND_MARK_COLORS.ink};font-family:'Malgun Gothic',sans-serif;line-height:1.6;word-break:keep-all">` +
     `<main id="old-browser-notice" style="${panel}">` +
     `<h1 style="margin:0 0 1rem;font-size:1.375rem;line-height:1.4">${escapeHtml(OLD_BROWSER_COPY.title)}</h1>` +
     `<p id="old-browser-line" style="margin:0 0 0.5rem"></p>` +
@@ -49,6 +49,14 @@ function noticeBody(): string {
     `<a href="${CHROME_DOWNLOAD_URL}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(OLD_BROWSER_COPY.action)} (새 탭)" style="${button}">${escapeHtml(OLD_BROWSER_COPY.action)}</a>` +
     `</main></body>`
   );
+}
+
+/**
+ * script 안에 둘 JS 문자열 글자다. HTML을 그대로 담으면 `</head>`·`</script>` 같은 글자가 생기는데, Next는 응답 HTML의 첫 `</head>` 앞에
+ * 자기 script를 끼우고 브라우저는 `</script>`에서 script를 끊는다. 그래서 `<`를 모두 `\u003c`로 적어 script 안에 태그 모양이 없게 한다.
+ */
+function jsString(text: string): string {
+  return JSON.stringify(text).replace(/</g, '\\u003c');
 }
 
 /**
@@ -66,12 +74,12 @@ export function buildOldBrowserGuardScript(): string {
     'var u=navigator.userAgent,m=/Edg\\/(\\d+)/.exec(u),n=null;',
     "if(m)n='엣지 '+m[1];else if((m=/Chrome\\/(\\d+)/.exec(u)))n='크롬 '+m[1];else if((m=/Firefox\\/(\\d+)/.exec(u)))n='파이어폭스 '+m[1];",
     "else if((m=/Version\\/(\\d+)[^ ]* .*Safari/.exec(u)))n='사파리 '+m[1];",
-    `var known=${JSON.stringify(OLD_BROWSER_COPY.knownBrowser)},unknown=${JSON.stringify(OLD_BROWSER_COPY.unknownBrowser)};`,
+    `var known=${jsString(OLD_BROWSER_COPY.knownBrowser)},unknown=${jsString(OLD_BROWSER_COPY.unknownBrowser)};`,
     'var line=n?known.replace("{browser}",n):unknown;',
-    `var todo=n&&n.indexOf('크롬')===0?${JSON.stringify(OLD_BROWSER_COPY.update)}:${JSON.stringify(OLD_BROWSER_COPY.updateOther)};`,
+    `var todo=n&&n.indexOf('크롬')===0?${jsString(OLD_BROWSER_COPY.update)}:${jsString(OLD_BROWSER_COPY.updateOther)};`,
     'try{window.stop();}catch(e){}',
     // 아주 옛 브라우저(IE9 이하)는 html 요소의 innerHTML을 바꾸지 못하므로 body에라도 넣는다.
-    `try{document.documentElement.innerHTML=${JSON.stringify(head + noticeBody())};}catch(e){if(document.body)document.body.innerHTML=${JSON.stringify(noticeBody().replace(/^<body[^>]*>|<\/body>$/g, ''))};}`,
+    `try{document.documentElement.innerHTML=${jsString(head + noticeBody())};}catch(e){if(document.body)document.body.innerHTML=${jsString(noticeBody().replace(/^<body[^>]*>|<\/body>$/g, ''))};}`,
     "var p=document.getElementById('old-browser-line');if(p)p.textContent=line;",
     "var q=document.getElementById('old-browser-update');if(q)q.textContent=todo;",
     '})();'

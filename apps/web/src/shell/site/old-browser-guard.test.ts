@@ -93,6 +93,10 @@ describe('오래된 브라우저 안내 script', () => {
     expect(page.line).toBe(OLD_BROWSER_COPY.unknownBrowser);
   });
 
+  test('script 안에 태그 모양 글자가 없어 HTML 응답에 끼어드는 글자에 잘리지 않는다', () => {
+    expect(buildOldBrowserGuardScript()).not.toContain('<');
+  });
+
   test('script는 화살표 함수·let·const·전개·class 없이 ES5 문법만 쓴다', () => {
     const script = buildOldBrowserGuardScript();
     expect(script).not.toMatch(/=>|\blet\b|\bconst\b|`|\.\.\.|\bclass\b|\*\*/);
