@@ -55,6 +55,7 @@ export function AreaScreen({
             answerSample={view.answerSample}
             conditions={view.conditions}
             awards={view.awards}
+            bars={view.bars}
             record={view.record}
             businessIds={view.businesses.map((business) => business.businessId)}
           />
