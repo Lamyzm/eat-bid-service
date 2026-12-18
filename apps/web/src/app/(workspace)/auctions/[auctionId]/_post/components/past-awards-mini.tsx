@@ -16,8 +16,24 @@ import { pastOverflowText } from '@/app/(workspace)/auctions/[auctionId]/_past/u
 import type { PastAwardsView } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-view';
 import { PAST_MINI_PLOT_HEIGHT } from '../utils/panel-heights';
 
-export function PastAwardsMini({ view }: { readonly view: PastAwardsView }) {
-  const rows = filterPast(view, { period: '12m', off: ['base-amount'] });
+/** 짚을 공고다. 명단·대기는 이 공고, 유찰은 지난 낙찰에 없으므로 같은 날 이 학교 공고를 짚는다(core9 시안). */
+export interface PastMark {
+  readonly auctionId: string | null;
+  readonly text: string;
+}
+
+export function PastAwardsMini({
+  view,
+  mark
+}: {
+  readonly view: PastAwardsView;
+  readonly mark: PastMark;
+}) {
+  const filtered = filterPast(view, { period: '12m', off: ['base-amount'] });
+  const rows =
+    mark.auctionId === null
+      ? filtered
+      : filtered.map((row) => ({ ...row, isThis: row.auctionId === mark.auctionId }));
   const header = view.floorRateText === null ? '지난 1년' : `지난 1년 하한율 ${view.floorRateText}`;
   return (
     <section
@@ -30,7 +46,7 @@ export function PastAwardsMini({ view }: { readonly view: PastAwardsView }) {
           이 학교 지난 낙찰
         </h2>
         <span className='text-table text-ink-3'>
-          {header} {formatCount(rows.filter((row) => !row.isThis).length)}
+          {header} {formatCount(filtered.filter((row) => !row.isThis).length)}
         </span>
       </div>
       {rows.length === 0 ? (
@@ -44,6 +60,7 @@ export function PastAwardsMini({ view }: { readonly view: PastAwardsView }) {
             area={[]}
             medianPp={medianGap(rows)}
             height={PAST_MINI_PLOT_HEIGHT}
+            thisLabel={mark.text}
             label={`${view.schoolName} 지난 낙찰과 이 공고를 하한선과 견준 점 그림`}
           />
           <PastAwardsTable
@@ -52,6 +69,7 @@ export function PastAwardsMini({ view }: { readonly view: PastAwardsView }) {
             picked={null}
             showFloor={false}
             expandable={false}
+            thisText={mark.text}
           />
         </>
       )}

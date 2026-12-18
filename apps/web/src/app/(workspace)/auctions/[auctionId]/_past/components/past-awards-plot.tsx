@@ -36,7 +36,15 @@ function Tip({ row }: { readonly row: PastRow }) {
   );
 }
 
-function Dot({ dot, active }: { readonly dot: PastDot; readonly active: boolean }) {
+function Dot({
+  dot,
+  active,
+  thisLabel
+}: {
+  readonly dot: PastDot;
+  readonly active: boolean;
+  readonly thisLabel: string | null;
+}) {
   if (dot.kind === 'area')
     return (
       <circle cx={dot.x} cy={dot.y} r={3} className='fill-panel stroke-ink-3' strokeWidth={1.2} />
@@ -46,6 +54,16 @@ function Dot({ dot, active }: { readonly dot: PastDot; readonly active: boolean 
       <g>
         <circle cx={dot.x} cy={dot.y} r={7} className='fill-panel stroke-ink-1' strokeWidth={1.5} />
         <circle cx={dot.x} cy={dot.y} r={3} className='fill-ink-1' />
+        {thisLabel === null ? null : (
+          <text
+            x={dot.x}
+            y={dot.y - 13}
+            textAnchor='end'
+            className='fill-ink-1 text-label font-semibold'
+          >
+            {thisLabel}
+          </text>
+        )}
       </g>
     );
   return <circle cx={dot.x} cy={dot.y} r={active ? 5 : 3.5} className='fill-ink-1' />;
@@ -57,7 +75,8 @@ export function PastAwardsPlot({
   area,
   medianPp,
   label,
-  height = PAST_PLOT_HEIGHT
+  height = PAST_PLOT_HEIGHT,
+  thisLabel = null
 }: {
   readonly view: PastAwardsView;
   readonly rows: readonly PastRow[];
@@ -65,6 +84,8 @@ export function PastAwardsPlot({
   readonly medianPp: string | null;
   readonly label: string;
   readonly height?: number;
+  /** 짚은 점 위 글(`이 공고`)이다. 개찰 전 그림은 짚을 공고가 없어 두지 않는다. */
+  readonly thisLabel?: string | null;
 }) {
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
   return (
@@ -78,6 +99,7 @@ export function PastAwardsPlot({
           area={area}
           medianPp={medianPp}
           frame={frame}
+          thisLabel={thisLabel}
         />
       )}
     </PlotFrame>
@@ -91,7 +113,8 @@ function PlotLayers({
   rows,
   area,
   medianPp,
-  frame
+  frame,
+  thisLabel
 }: {
   readonly width: number;
   readonly height: number;
@@ -100,6 +123,7 @@ function PlotLayers({
   readonly area: readonly AreaDot[];
   readonly medianPp: string | null;
   readonly frame: HTMLDivElement | null;
+  readonly thisLabel: string | null;
 }) {
   const model = pastPlotModel({
     width,
@@ -181,7 +205,12 @@ function PlotLayers({
         </text>
       ))}
       {model.dots.map((dot) => (
-        <Dot key={dot.id} dot={dot} active={focus.active?.id === dot.id} />
+        <Dot
+          key={dot.id}
+          dot={dot}
+          active={focus.active?.id === dot.id}
+          thisLabel={dot.kind === 'this' ? thisLabel : null}
+        />
       ))}
       <text className='sr-only' aria-live='polite'>
         {activeRow === null

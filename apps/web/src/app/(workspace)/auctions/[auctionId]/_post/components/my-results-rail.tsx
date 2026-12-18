@@ -11,6 +11,7 @@ import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible';
 import { Icons } from '@/shared/ui/icons';
+import { Skeleton } from '@/shared/ui/skeleton';
 
 import type { PairedHighlight } from '../hooks/use-paired-highlight';
 import type { MyResultView, MyResultsView } from '../utils/post-view';
@@ -52,6 +53,11 @@ function Result({
               {result.name}
             </span>
           </span>
+          {result.statusText === null ? null : (
+            <span className='shrink-0 text-label font-semibold text-ink-2'>
+              {result.statusText}
+            </span>
+          )}
           {result.valueText === null ? null : (
             <span
               className={cn(
@@ -67,6 +73,9 @@ function Result({
           <span key={line} className='block pl-7 text-table text-ink-2'>
             {line}
           </span>
+        ))}
+        {Array.from({ length: result.pendingLines }, (_unused, index) => (
+          <Skeleton key={index} aria-hidden className='ml-7 h-4 w-30' />
         ))}
         {result.shown === null ? null : (
           <span className='block pl-7 text-table text-ink-3'>

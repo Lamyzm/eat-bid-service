@@ -20,19 +20,28 @@ const NOTE_TONE = {
 
 type Fact = HeadingView['facts'][number];
 
-/** 사실 쌍을 둘씩 묶는다. 묶음 하나가 두 줄 칸이고, 좁으면 묶음째 다음 줄로 내려간다. */
+/**
+ * 사실 쌍을 둘씩 묶는다. 묶음 하나가 두 줄 칸이고, 좁으면 묶음째 다음 줄로 내려간다. 홀수면 첫 묶음을 하나로 두어 뒤 묶음이 시안의 짝
+ * (품목·마감)을 지킨다.
+ */
 function pairs(items: readonly Fact[]): readonly (readonly Fact[])[] {
-  return items.flatMap((item, index) => (index % 2 === 0 ? [items.slice(index, index + 2)] : []));
+  const head = items.length % 2 === 1 ? [items.slice(0, 1)] : [];
+  const rest = items.slice(head.length);
+  return [
+    ...head,
+    ...rest.flatMap((_item, index) => (index % 2 === 0 ? [rest.slice(index, index + 2)] : []))
+  ];
 }
 
+// 묶음마다 `dl` 하나다. `dl` 안 `div` 하나에는 `dt`·`dd` 한 쌍만 들어갈 수 있어 두 쌍 묶음을 `div`로 감쌀 수 없다.
 function HeadingFacts({ items }: { readonly items: readonly Fact[] }) {
   return (
-    <dl
+    <div
       data-slot='heading-facts'
       className='flex flex-wrap gap-y-1 text-table tabular-nums md:justify-end'
     >
       {pairs(items).map((group) => (
-        <div
+        <dl
           key={group[0]?.term}
           className='grid grid-cols-[auto_auto] content-start gap-x-3 gap-y-0.5 border-l border-line px-4 first:border-l-0 first:pl-0 last:pr-0'
         >
@@ -41,19 +50,19 @@ function HeadingFacts({ items }: { readonly items: readonly Fact[] }) {
               <dt className='text-ink-3'>{item.term}</dt>
               <dd className='font-medium text-ink-1'>
                 {item.detail === null ? (
-                  <Skeleton
-                    aria-label='명단이 나오면 보여요'
-                    className='inline-block h-4 w-14 align-middle'
-                  />
+                  <>
+                    <Skeleton className='inline-block h-4 w-14 align-middle' />
+                    <span className='sr-only'>명단 대기</span>
+                  </>
                 ) : (
                   item.detail
                 )}
               </dd>
             </Fragment>
           ))}
-        </div>
+        </dl>
       ))}
-    </dl>
+    </div>
   );
 }
 

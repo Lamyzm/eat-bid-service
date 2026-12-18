@@ -267,7 +267,7 @@ test.describe('긴 실명 사업장 10곳 계정', () => {
     await page.request.get(`${FIXTURE_ORIGIN}${AUCTION_FIXTURE_RESET_PATH}`);
     await open(page, WAITING_AUCTION_ID, 1366);
     const waiting = page.locator('[data-slot="roster-waiting"]');
-    await expect(waiting).toHaveRole('status');
+    await expect(page.locator('[data-slot="roster-waiting-status"]')).toHaveRole('status');
     const heights = async () =>
       page.evaluate(() =>
         ['value-place-panel', 'floor-spread-panel', 'heading-facts'].map(

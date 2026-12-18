@@ -26,12 +26,17 @@ export function RosterWaiting({
   useOutcomeArrival(scope, auctionId);
   return (
     // 판 셋은 실제 판과 같은 자리 이름을 달아 넓은 폭에서도 같은 칸에 선다. 감싼 상태 묶음은 칸을 만들지 않는다(`contents`).
-    <div role='status' aria-label={expectedText} className='contents' data-slot='roster-waiting'>
+    <div className='contents' data-slot='roster-waiting'>
       {/* 줄마다 실제 판(`value-place-panel.tsx`·`floor-spread-panel.tsx`)과 같은 높이다. */}
       <section className={`post-place min-w-0 ${PANEL}`} data-slot='value-place-panel'>
         <div className='grid gap-1'>
           <p className='text-table text-ink-2'>값이 놓인 자리 · 기초금액 대비 · 낙찰 값</p>
-          <p className='flex min-h-10 items-center text-label font-semibold text-ink-1'>
+          {/* 감싼 묶음은 칸을 만들지 않는(`contents`) 요소라 옛 엔진이 그 역할을 지우므로, 알림은 이 글 자체가 맡는다. */}
+          <p
+            role='status'
+            data-slot='roster-waiting-status'
+            className='flex min-h-10 items-center text-label font-semibold text-ink-1'
+          >
             {expectedText}
           </p>
         </div>

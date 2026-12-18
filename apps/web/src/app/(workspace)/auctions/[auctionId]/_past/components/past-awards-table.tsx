@@ -29,7 +29,8 @@ export function PastAwardsTable({
   caption,
   picked,
   showFloor,
-  expandable = true
+  expandable = true,
+  thisText = '이 공고'
 }: {
   readonly rows: readonly PastRow[];
   readonly caption: string;
@@ -38,6 +39,8 @@ export function PastAwardsTable({
   readonly showFloor: boolean;
   /** 개찰 뒤 아래 판은 최근 여섯 줄만 보이는 줄인 판이라(core9 시안) 펴지 않는다. 다 보려면 학교 화면으로 간다. */
   readonly expandable?: boolean;
+  /** 짚은 줄(`isThis`) 표지 글이다. 유찰 공고는 자신이 지난 낙찰에 없어 같은 날 공고를 짚는다. */
+  readonly thisText?: string;
 }) {
   const [open, setOpen] = useState(false);
   const shown = open ? rows : rows.slice(0, FIRST_ROWS);
@@ -81,7 +84,7 @@ export function PastAwardsTable({
                   {row.dateText}
                   {row.isThis ? (
                     <Badge variant='kit' className='ml-2'>
-                      이 공고
+                      {thisText}
                     </Badge>
                   ) : null}
                 </TableCell>

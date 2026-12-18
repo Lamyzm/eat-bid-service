@@ -41,8 +41,12 @@ export interface FloorSpreadView {
   readonly maxPp: string;
   readonly totalText: string;
   readonly outsideText: string | null;
+  /** 낙찰 업체의 하한선과 차이다. 그림 위에 `낙찰` 표지로 선다. 낙찰을 모르면 null이다. */
+  readonly winnerGapPp: string | null;
   readonly marks: readonly {
     readonly id: string;
+    /** 등록 순번이다. 그림 위 표지 이름표이고 오른쪽 내 결과 줄 번호와 같다. */
+    readonly number: number;
     readonly name: string;
     readonly gapPp: string;
     readonly under: boolean;
@@ -75,7 +79,11 @@ export interface MyResultView {
   readonly name: string;
   readonly mark: RowMarkKind;
   readonly valueText: string | null;
+  /** 값 자리에 값 대신 서는 상태 글(`명단 대기`)이다. */
+  readonly statusText: string | null;
   readonly lines: readonly string[];
+  /** 명단이 오면 채워질 줄 수다. 그만큼 회색 막대로 자리를 잡아 명단이 와도 칸이 덜 늘어난다. */
+  readonly pendingLines: number;
   /** 그때 보인 eatbid 값 줄이다(`eatbid 값 90.118% · 다르게 넣음`). 값이 없었으면 까닭 글이다. */
   readonly shown: { readonly valueText: string | null; readonly rest: string } | null;
   readonly under: boolean;

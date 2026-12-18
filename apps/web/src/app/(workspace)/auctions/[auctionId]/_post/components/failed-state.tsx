@@ -14,7 +14,7 @@ export function FailedState({
       data-slot='failed-state'
       className='grid min-h-130 place-content-center gap-1 rounded-panel bg-panel px-panel py-10 text-center shadow-panel'
     >
-      <h2 className='text-title font-bold text-ink-1'>{title}</h2>
+      <h2 className='text-heading font-bold text-ink-1'>{title}</h2>
       {detail === null ? null : <p className='text-table text-ink-3'>{detail}</p>}
     </section>
   );

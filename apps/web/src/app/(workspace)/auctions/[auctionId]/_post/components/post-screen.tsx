@@ -15,7 +15,7 @@ import type { PostBodyView } from '../utils/post-view';
 import { FailedState } from './failed-state';
 import { FloorSpreadPanel } from './floor-spread-panel';
 import { MyResultsRail } from './my-results-rail';
-import { PastAwardsMini } from './past-awards-mini';
+import { PastAwardsMini, type PastMark } from './past-awards-mini';
 import { RosterTable } from './roster-table';
 import { RosterWaiting } from './roster-waiting';
 import { ValuePlacePanel } from './value-place-panel';
@@ -81,12 +81,15 @@ export function PostScreen({
   body,
   past,
   sameDay,
+  pastMark,
   scope,
   auctionId
 }: {
   readonly body: PostBodyView;
   readonly past: PastAwardsView;
   readonly sameDay: ReactNode;
+  /** 지난 낙찰 판에서 짚을 공고다. */
+  readonly pastMark: PastMark;
   readonly scope: PrivateWorkspaceScope | null;
   readonly auctionId: string;
 }) {
@@ -100,7 +103,7 @@ export function PostScreen({
         </aside>
         <Main body={body} scope={scope} auctionId={auctionId} highlight={highlight} />
         <div className='post-past min-w-0'>
-          <PastAwardsMini view={past} />
+          <PastAwardsMini view={past} mark={pastMark} />
         </div>
       </div>
     </div>
