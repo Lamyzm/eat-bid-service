@@ -10,6 +10,7 @@ import {
 } from '@/entities/auction-ledger/__fixtures__/ledger';
 
 import { awardedRows, filterPast, medianGap } from './_past/utils/filter-past';
+import { headingFacts } from './_past/utils/heading-facts';
 import { presentRecord } from './_record/utils/present-record';
 import { loadOrganization, type Dependencies, type SchoolView } from './load-organization';
 
@@ -171,17 +172,27 @@ describe('학교 상세 조립', () => {
     ).toEqual({ kind: 'failed' });
   });
 
-  test('머리는 서버가 센 보통 참여·보통 기초금액을 그대로 쓰고, 지역 라벨이 없으면 원천 코드를 보인다', async () => {
+  test('머리는 학교 이름과 대표 참가제한지역, 학교 이름으로 찾는 지도 주소를 두고 지역 라벨이 없으면 원천 코드를 보인다', async () => {
     const view = ready(await loadOrganization(dependencies()));
     expect(view.heading).toEqual({
       name: '칠산초등학교',
       areaText: '지역 코드 15653',
-      facts: [
-        { term: '지난 1년 공고', detail: '3건' },
-        { term: '보통 참여', detail: '41곳' },
-        { term: '보통 기초금액', detail: '7,262,100원' }
-      ]
+      mapHref: `https://map.naver.com/p/search/${encodeURIComponent('칠산초등학교')}`
     });
+  });
+
+  test('머리 사실 넷은 지난 공고 조건으로 거른 공고에서 하한율·공고·보통 참여·기초금액 가운데를 센다', async () => {
+    const view = ready(await loadOrganization(dependencies()));
+    const conditions = { period: '12m', rate: '90.000' } as const;
+    const pairs = headingFacts(view.past, conditions, filterPast(view.past, conditions));
+    expect(pairs.flat().map((fact) => fact.term)).toEqual([
+      '하한율',
+      '공고',
+      '보통 참여',
+      '기초금액 가운데'
+    ]);
+    expect(pairs[0]?.[0].detail).toBe('90%');
+    expect(pairs[0]?.[1].detail).toBe('2건');
   });
 
   test('칸 하나를 못 읽으면 그 칸만 실패이고 학교 판은 선다', async () => {
@@ -201,7 +212,6 @@ describe('학교 상세 조립', () => {
       )
     );
     expect(view.heading.name).toBe('칠산초등학교');
-    expect(view.heading.facts).toEqual([]);
     expect(view.bidders).toEqual({ kind: 'failed' });
     expect(view.open).toEqual({ kind: 'failed' });
     expect(view.areas).toEqual({ kind: 'failed' });
@@ -239,15 +249,9 @@ describe('학교 상세 조립', () => {
     });
   });
 
-  test('내 사업장이 딴 공고는 낙찰 업체를 사업장 이름과 내 사업장 표지로 둔다', async () => {
+  test('내 사업장이 딴 공고는 낙찰 업체 칸에 사업장 이름과 내 사업장 표지를 둔다', async () => {
     const view = ready(await loadOrganization(dependencies()));
-    expect(view.winners[0]).toEqual({
-      key: '1',
-      dateText: '11-04',
-      name: '오뚜기축산',
-      mine: true,
-      winningText: '89.400%'
-    });
+    expect(view.past.rows[0]).toMatchObject({ winnerName: '오뚜기축산', winnerMine: true });
     expect(view.past.rows[1]?.own['3']).toEqual({
       valueText: '89.000%',
       gapPp: '-0.1000',

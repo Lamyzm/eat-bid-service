@@ -18,7 +18,7 @@ describe('업체 찾기 로더(#1005)', () => {
     });
   });
 
-  test('오늘 횟수를 다 쓰면 한도 상태이고 꼴이 틀린 커서는 첫 쪽으로 읽는다', async () => {
+  test('오늘 횟수를 다 쓰면 한도 상태이고 꼴이 틀린 커서는 첫 쪽으로 읽으며 주로 낸 지역을 함께 묻는다', async () => {
     let asked: unknown = null;
     const view = await loadFirmSearch({
       q: '푸드',
@@ -29,7 +29,7 @@ describe('업체 찾기 로더(#1005)', () => {
       }
     });
     expect(view).toEqual({ kind: 'limit', q: '푸드' });
-    expect(asked).toEqual({ q: '푸드' });
+    expect(asked).toEqual({ q: '푸드', include: 'main-area' });
   });
 
   test('사라진 커서는 첫 쪽으로 다시 읽는다', async () => {
@@ -44,7 +44,10 @@ describe('업체 찾기 로더(#1005)', () => {
           : { kind: 'stale-cursor' };
       }
     });
-    expect(asked).toEqual([{ q: '푸드', cursor: '77' }, { q: '푸드' }]);
+    expect(asked).toEqual([
+      { q: '푸드', cursor: '77', include: 'main-area' },
+      { q: '푸드', include: 'main-area' }
+    ]);
     expect(view.kind).toBe('no-pass');
   });
 

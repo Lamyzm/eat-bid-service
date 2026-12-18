@@ -1,12 +1,14 @@
 /**
  * @module 책임: 업체 찾기(`searchFirms`) use case — 이용권 판정 뒤 계정의 KST 하루 검색 횟수를 원자적으로 쓰고 이름 검색 한 쪽을 읽는다 — 와
- * 머리 찾기 판의 업체 묶음(앞 몇 줄과 전체 수, 횟수를 쓰지 않음)을 소유한다(#936·#1005, ADR 0099 결정 6).
+ * 머리 찾기 판의 업체 묶음(앞 몇 줄과 전체 수, 횟수를 쓰지 않음)을 소유한다(#936·#1005, ADR 0099 결정 6). 부르는 쪽이 원하면 한 쪽 줄의
+ * 주로 낸 지역을 업체 상세와 같은 판정으로 함께 읽는다(#1110).
  */
 import type { Clock, Temporal } from "@eatbid/domain";
 import type { Effect } from "effect";
 
 import { KST_TIME_ZONE } from "../domain/kst-month";
-import { firmWindowOf } from "./firm-detail";
+import { firmWindowOf, MAIN_AREA_MINIMUM_AUCTIONS, MAIN_AREA_MINIMUM_SHARE } from "./firm-detail";
+import type { CodeReferenceRecord } from "./auction-reader";
 import type { FirmDetailReader, FirmSearchRowRecord, FirmSearchUsageStore } from "./firm-detail-reader";
 import {
   attemptFirm,
@@ -31,6 +33,13 @@ export interface FirmSearchRecord {
   readonly nextCursor: bigint | null;
   readonly quota: { readonly day: string; readonly used: number; readonly limit: number };
   readonly lineage: MartBuildLineage | null;
+  /**
+   * 줄마다 주로 낸 지역과 그것을 정한 참가제한지역 회차 mart 계보다. 요청이 원하지 않았으면 null이다. 정하지 못한 업체는 지도에 없다.
+   */
+  readonly mainAreas: {
+    readonly byFirm: ReadonlyMap<bigint, CodeReferenceRecord>;
+    readonly lineage: MartBuildLineage | null;
+  } | null;
 }
 
 /** 머리 찾기 판의 업체 묶음이다. 업체 찾기 첫 쪽의 앞 줄과 같은 순서다. */
@@ -58,6 +67,7 @@ export class SearchFirms {
     readonly text: string;
     readonly afterSupplierPartyId: bigint | null;
     readonly limit: number;
+    readonly includeMainArea: boolean;
   }): Effect.Effect<Gated<FirmSearchRecord>, FirmFailure> {
     return attemptFirm(async () => {
       if (!await this.pass.holdsPass(input.workspaceId)) return { kind: "no-pass" };
@@ -79,6 +89,7 @@ export class SearchFirms {
       if (read.kind === "cursor-missing") throw new FirmQueryInvalid("cursor-missing");
       const rows = read.rows.slice(0, input.limit);
       const nextCursor = read.rows.length > input.limit ? rows.at(-1)?.supplierPartyId ?? null : null;
+      const mainAreas = input.includeMainArea ? await this.readMainAreas(rows, lineage, asOf) : null;
       return {
         kind: "ready",
         value: {
@@ -89,9 +100,29 @@ export class SearchFirms {
           nextCursor,
           quota: { day, used, limit: this.searchDailyLimit },
           lineage,
+          mainAreas,
         },
       };
     });
+  }
+
+  /** 한 쪽 줄의 주로 낸 지역이다. 창은 줄의 `recent`와 같은 지난 12달이다. 두 mart 가운데 하나라도 활성 build가 없으면 아무 업체도 정하지 않는다. */
+  private async readMainAreas(
+    rows: readonly FirmSearchRowRecord[],
+    lineage: MartBuildLineage | null,
+    asOf: Temporal.Instant,
+  ): Promise<NonNullable<FirmSearchRecord["mainAreas"]>> {
+    const areaLineage = await this.reader.readMainAreaLineage();
+    if (lineage === null || areaLineage === null || rows.length === 0) return { byFirm: new Map(), lineage: areaLineage };
+    const byFirm = await this.reader.readMainAreas({
+      firmBuildId: lineage.buildId,
+      areaBuildId: areaLineage.buildId,
+      supplierPartyIds: rows.map((row) => row.supplierPartyId),
+      range: firmWindowOf("12m", asOf).range,
+      minimumAuctions: MAIN_AREA_MINIMUM_AUCTIONS,
+      minimumShare: MAIN_AREA_MINIMUM_SHARE,
+    });
+    return { byFirm, lineage: areaLineage };
   }
 
   /**

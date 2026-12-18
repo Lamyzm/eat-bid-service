@@ -19,7 +19,7 @@ function unusedReader(overrides: Partial<FirmDetailReader> = {}): FirmDetailRead
     readLineage: async () => null,
     readMainAreaLineage: unused,
     readHeadFacts: unused,
-    readMainArea: unused,
+    readMainAreas: unused,
     readBundles: unused,
     readAwardMethod: unused,
     readProfileFacts: unused,
@@ -65,14 +65,14 @@ describe("업체 상세 use case 규칙(#936)", () => {
     };
     const closed = { holdsPass: async () => false };
     const search = new SearchFirms(unusedReader(), usage, closed, fixedClock(NOW), 100);
-    const result = await Effect.runPromise(search.execute({ workspaceId: 1n, principalId: 2n, text: "축산", afterSupplierPartyId: null, limit: 100 }));
+    const result = await Effect.runPromise(search.execute({ workspaceId: 1n, principalId: 2n, text: "축산", afterSupplierPartyId: null, limit: 100, includeMainArea: false }));
     expect(result).toEqual({ kind: "no-pass" });
   });
 
   test("하루 횟수를 다 쓰면 검색을 읽지 않고 한도 실패다", async () => {
     const usage: FirmSearchUsageStore = { consume: async () => null, read: async () => 100 };
     const search = new SearchFirms(unusedReader(), usage, { holdsPass: async () => true }, fixedClock(NOW), 100);
-    const exit = await Effect.runPromise(Effect.flip(search.execute({ workspaceId: 1n, principalId: 2n, text: "축산", afterSupplierPartyId: null, limit: 100 })));
+    const exit = await Effect.runPromise(Effect.flip(search.execute({ workspaceId: 1n, principalId: 2n, text: "축산", afterSupplierPartyId: null, limit: 100, includeMainArea: false })));
     expect(exit).toBeInstanceOf(FirmSearchQuotaExceeded);
   });
 

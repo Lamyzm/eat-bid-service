@@ -1,6 +1,6 @@
 /**
- * @module 책임: 업체 상세 응답(`getFirmProfile`)과 이 계정의 사업장 목록을 머리·보는 범위 칩·요약·달 막대·품목·오른쪽 열(자주 넣은 학교·가져간 업체)
- * 표시 모델로 바꾼다(#1005). 숫자 꼴은 `number-format`이, 날짜 꼴은 상태 사전이 소유한다.
+ * @module 책임: 업체 상세 응답(`getFirmProfile`)과 이 계정의 사업장 목록을 머리·보는 범위 칩·요약·달 막대·품목 표시 모델로 바꾼다(#1005).
+ * 오른쪽 열은 `_rail/utils/present-rail`이 맡는다. 숫자 꼴은 `number-format`이, 날짜 꼴은 상태 사전이 소유한다.
  */
 import type { FirmBidRowWire, FirmProfileReadyWire } from '@eatbid/contracts/api/v1/firms';
 import { Temporal } from '@eatbid/domain';
@@ -8,7 +8,6 @@ import { dayText, timeText } from '@eatbid/state-words';
 
 import { buildAnalysisRoute } from '@/routing/analysis';
 import { buildFirmRoute } from '@/routing/firm';
-import { buildSchoolRoute } from '@/routing/school';
 import { formatCount, formatValuePercent, groupDigits } from '@/shared/lib/number-format';
 import type { FactItem } from '@/shared/ui/fact-list';
 
@@ -18,8 +17,7 @@ import type {
   FirmMonthsView,
   FirmScopeView,
   FirmSummaryView,
-  SchoolLineView,
-  WinnerLineView
+  SummaryCellView
 } from './firm-view';
 
 const KST = 'Asia/Seoul';
@@ -30,11 +28,11 @@ export type MyFirms = ReadonlyMap<string, string>;
 /** 낙찰 값을 하나씩 늘어놓는 문턱이다. 이보다 적으면 가운데값이 뜻을 잃어 값을 그대로 보인다(05-fixes 낙찰 값 규칙). */
 export const LIST_AWARDED_BELOW = 5;
 
-function todayOf(profile: FirmProfileReadyWire): Temporal.PlainDate {
+export function todayOf(profile: FirmProfileReadyWire): Temporal.PlainDate {
   return Temporal.Instant.from(profile.meta.asOf).toZonedDateTimeISO(KST).toPlainDate();
 }
 
-function dateText(at: string, today: Temporal.PlainDate): string {
+export function dateText(at: string, today: Temporal.PlainDate): string {
   return dayText(Temporal.Instant.from(at).toZonedDateTimeISO(KST).toPlainDate(), today);
 }
 
@@ -132,30 +130,38 @@ export function presentScope(profile: FirmProfileReadyWire): FirmScopeView {
 }
 
 /**
- * 요약 넷이다. 낙찰 값은 낙찰이 5건 아래면 넣은 공고 줄에서 값을 그대로 늘어놓고(가운데값이 뜻을 잃는다), 5건부터는 서버의 가운데값이다.
- * 참여는 가운데값 `보통 참여 N곳`이다(#938 숫자 표기).
+ * 요약 상자 셋(낙찰·낙찰 값·보통 참여)과 `그중 유찰 N건`, 근거 줄이다(시안 core9 firm). 낙찰 값은 낙찰이 5건 아래면 넣은 공고 줄에서 값을
+ * 그대로 늘어놓고(가운데값이 뜻을 잃는다), 5건부터는 서버의 가운데값이다. 하한미달 수는 넣은 값 그림 아래 문장이 말한다.
  */
 export function presentSummary(
   profile: FirmProfileReadyWire,
   awardedRows: readonly FirmBidRowWire[]
 ): FirmSummaryView {
   const today = todayOf(profile);
-  const { summary, meta } = profile;
+  const { summary, meta, scope } = profile;
   const awarded = summary.results.awarded;
   const awardedValues = awardedRows.flatMap((row) =>
     row.result === 'awarded' && row.bidRate !== null ? [formatValuePercent(row.bidRate.value)] : []
   );
-  const wonText =
-    awarded === 0
-      ? '–'
-      : awarded < LIST_AWARDED_BELOW
-        ? awardedValues.join(', ') || '–'
-        : summary.wonBidRate.median === null
-          ? '–'
-          : `가운데 ${formatValuePercent(summary.wonBidRate.median.value)}`;
+  const median = summary.wonBidRate.median;
+  const wonCell: SummaryCellView =
+    awarded >= LIST_AWARDED_BELOW && median !== null
+      ? {
+          kind: 'number',
+          term: '낙찰 값 가운데',
+          number: formatValuePercent(median.value).replace(/%$/u, ''),
+          unit: '%'
+        }
+      : {
+          kind: 'text',
+          term: '낙찰 값',
+          text: awarded === 0 ? '–' : awardedValues.join(' · ') || '–'
+        };
   const total = profile.bundles.reduce((sum, bundle) => sum + bundle.auctionCount, 0);
+  const filtered = scope.awardMethod !== null || scope.floorRate !== null;
   const basis: FactItem[] = [
     { term: '개찰 기간', detail: `${meta.window.fromMonth} ~ ${meta.window.throughMonth}` },
+    ...(filtered ? [{ term: '이 묶음 공고', detail: formatCount(summary.auctionCount) }] : []),
     { term: '모든 묶음 공고', detail: formatCount(total) }
   ];
   if (meta.lineage.computedAt !== null)
@@ -168,17 +174,18 @@ export function presentSummary(
     });
   return {
     auctionNumber: groupDigits(summary.auctionCount),
-    stats: [
-      { term: '낙찰', detail: formatCount(awarded) },
-      { term: '낙찰 값', detail: wonText },
-      { term: '하한미달', detail: formatCount(summary.results.belowFloor) },
-      {
-        term: '보통 참여',
-        detail:
-          summary.participants.median === null
-            ? '–'
-            : formatCount(summary.participants.median, '곳')
-      }
+    failedText: `그중 유찰 ${formatCount(summary.results.notAwarded)}`,
+    cells: [
+      { kind: 'number', term: '낙찰', number: groupDigits(awarded), unit: '건' },
+      wonCell,
+      summary.participants.median === null
+        ? { kind: 'text', term: '보통 참여', text: '–' }
+        : {
+            kind: 'number',
+            term: '보통 참여',
+            number: groupDigits(summary.participants.median),
+            unit: '곳'
+          }
     ],
     basis
   };
@@ -219,27 +226,4 @@ export function presentItems(profile: FirmProfileReadyWire): FirmItemsView {
       unknown: row.item === null
     }))
   };
-}
-
-export function presentSchools(profile: FirmProfileReadyWire): SchoolLineView[] {
-  return profile.topOrganizations.map((row) => ({
-    key: row.organization.organizationId,
-    name: row.organization.name ?? '이름 모를 학교',
-    href: buildSchoolRoute({ organizationId: row.organization.organizationId }),
-    detail: `넣은 공고 ${formatCount(row.auctionCount)}, 낙찰 ${formatCount(row.wonCount)}`
-  }));
-}
-
-/** 이 업체가 넣은 공고를 가져간 업체다. 내 사업장은 빼지 않고 그 이름과 표지로 둔다(#938 인수 기준). */
-export function presentWinners(profile: FirmProfileReadyWire, mine: MyFirms): WinnerLineView[] {
-  return profile.topWinners.map((row) => {
-    const own = mine.get(row.supplierPartyId);
-    return {
-      key: row.supplierPartyId,
-      name: own ?? row.name ?? '이름 모름',
-      href: own === undefined ? buildFirmRoute({ supplierPartyId: row.supplierPartyId }) : null,
-      mine: own !== undefined,
-      countText: `낙찰 ${formatCount(row.auctionCount)}`
-    };
-  });
 }

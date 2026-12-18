@@ -134,6 +134,31 @@ describe("업체 상세·업체 찾기 계약(#936)", () => {
     expect(firmSearchV1ResponseSchema.safeParse(withNumber).success).toBe(false);
   });
 
+  test("업체 찾기는 include=main-area로 부를 때만 줄마다 주로 낸 지역과 그 근거를 받고 그 칸이 없는 옛 응답도 그대로 읽는다", () => {
+    expect(firmSearchQuerySchema.parse({ q: "축산", include: "main-area" })).toEqual({ q: "축산", include: "main-area" });
+    expect(firmSearchQuerySchema.safeParse({ q: "축산", include: "winner" }).success).toBe(false);
+    const area = { codeValueId: "7651", code: "15653", scheme: "eat:eligibility-area", label: "경남/양산시" };
+    const row = {
+      supplierPartyId: "3450",
+      name: "동원축산",
+      sameName: true,
+      lastBidAt: "2026-12-14T02:00:00Z",
+      recent: { auctionCount: 40, wonCount: 3, topOrganization: school },
+    };
+    const search = {
+      state: "ready",
+      rows: [{ ...row, mainArea: area }, { ...row, supplierPartyId: "3451", sameName: false, mainArea: null }],
+      sameNameCount: 1,
+      totalCount: 2,
+      nextCursor: null,
+      quota: { day: "2026-12-15", used: 3, limit: 100 },
+      meta: { asOf: "2026-12-15T13:00:00Z", lineage, mainAreaLineage: lineage },
+    };
+    expect(firmSearchV1ResponseSchema.parse(search)).toEqual(search);
+    const old = { ...search, rows: [row], meta: { asOf: "2026-12-15T13:00:00Z", lineage } };
+    expect(firmSearchV1ResponseSchema.parse(old)).toEqual(old);
+  });
+
   test("operation 셋이 공개 registry의 firms resource에 있고 검색은 429를, 넣은 공고는 409를 말한다", () => {
     const ids = publicHttpOperationRegistry.map((operation) => operation.operationId);
     for (const id of ["searchFirms", "getFirmProfile", "listFirmBids"]) expect(ids).toContain(id);

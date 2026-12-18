@@ -181,9 +181,11 @@ describe("업체 상세·업체 찾기 PostgreSQL 읽기(#936)", () => {
         fixedClock(NOW),
         2,
       );
-      const input = { workspaceId: 1n, principalId, text: "동원축산", afterSupplierPartyId: null, limit: 2 };
+      const input = { workspaceId: 1n, principalId, text: "동원축산", afterSupplierPartyId: null, limit: 2, includeMainArea: false };
 
-      const first = firmSearchV1ResponseSchema.parse(toFirmSearchResponse(await Effect.runPromise(searchFirms.execute(input))));
+      const first = firmSearchV1ResponseSchema.parse(toFirmSearchResponse(
+        await Effect.runPromise(searchFirms.execute({ ...input, includeMainArea: true })),
+      ));
       if (first.state !== "ready") throw new Error("이용권이 있는데 no-pass다");
       expect(first.rows.map((row) => [row.supplierPartyId, row.sameName])).toEqual([["7702", true], ["7701", true]]);
       expect(first.sameNameCount).toBe(2);
@@ -191,11 +193,17 @@ describe("업체 상세·업체 찾기 PostgreSQL 읽기(#936)", () => {
       expect(first.nextCursor).toBe("7701");
       expect(first.quota).toEqual({ day: "2026-12-15", used: 1, limit: 2 });
       expect(first.rows[0]?.recent).toMatchObject({ auctionCount: 5, wonCount: 2, topOrganization: { organizationId: "41" } });
+      // include=main-area면 업체 상세와 같은 판정이다. 7702는 12달 다섯 공고가 한 시군구라 정해지고, 7701은 넣은 공고가 없어 정하지 않는다.
+      expect(first.rows.map((row) => row.mainArea?.codeValueId ?? null)).toEqual([AREA.toString(), null]);
+      expect(first.meta.mainAreaLineage?.buildId).toBe("937");
 
       // 같은 검색의 다음 쪽은 횟수를 쓰지 않는다.
       const next = toFirmSearchResponse(await Effect.runPromise(searchFirms.execute({ ...input, afterSupplierPartyId: 7701n })));
       if (next.state !== "ready") throw new Error("이용권이 있는데 no-pass다");
       expect(next.rows.map((row) => [row.supplierPartyId, row.name, row.sameName])).toEqual([["7703", "동원축산유통", false]]);
+      // 원하지 않은 응답에는 주로 낸 지역 key가 없다 — 그 key를 모르는 옛 web이 그대로 읽는다.
+      expect(Object.hasOwn(next.rows[0] ?? {}, "mainArea")).toBe(false);
+      expect(Object.hasOwn(next.meta, "mainAreaLineage")).toBe(false);
       expect(next.quota.used).toBe(1);
 
       await Effect.runPromise(searchFirms.execute({ ...input, text: "축산" }));

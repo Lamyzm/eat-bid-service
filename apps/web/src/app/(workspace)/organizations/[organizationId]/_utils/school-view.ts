@@ -4,10 +4,8 @@
  */
 import type { ResultState } from '@/entities/auction-ledger/utils/ledger-result';
 import type { BidValueCellView } from '@/entities/bid-value-cell/utils/present-bid-value';
-import type { WinnerLineView } from '@/entities/organization-bidders/utils/winners-view';
 import type { RowMarkKind } from '@/entities/row-mark/utils/present-row-mark';
 import type { AuctionRoute } from '@/routing/auction';
-import type { FactItem } from '@/shared/ui/fact-list';
 
 /** 원본 업체로 이어진 내 사업장이다. 이름은 eaT 명단의 업체명이고, 없으면 등록 순번으로 부른다(결과 화면과 같은 규칙). */
 export interface SchoolBusiness {
@@ -19,8 +17,8 @@ export interface SchoolHeading {
   readonly name: string;
   /** 지난 1년 공고가 가장 많이 건 참가제한지역 이름이다. 학교 주소가 아직 없어 위치 대신 쓴다. 모르면 null이다. */
   readonly areaText: string | null;
-  /** 지난 1년 공고 수·보통 참여·보통 기초금액이다. 머리·요약을 못 읽었으면 비어 있다. */
-  readonly facts: readonly FactItem[];
+  /** 학교 이름으로 찾는 바깥 지도 주소다. */
+  readonly mapHref: string;
 }
 
 /** 사업장 하나가 이 공고에 넣은 값이다. 넣지 않은 공고에는 없다. */
@@ -48,7 +46,7 @@ export interface PastRow {
   readonly dateText: string;
   readonly title: string;
   readonly bidNo: string | null;
-  /** 기초금액(원)이다. 산점도 가로 좌표로만 쓴다. */
+  /** 기초금액(원)이다. 산점도 가로 좌표와 머리 `기초금액 가운데`의 줄 고르기 순서로만 쓰고, 보이는 글은 `baseText`다. */
   readonly base: number;
   readonly baseText: string;
   /** 명단 업체 수다. 명단을 관측하지 못해 0이면 null이다(0을 "아무도 안 넣음"으로 읽지 않는다). */
@@ -145,7 +143,6 @@ export interface SchoolBoard {
   readonly businesses: readonly SchoolBusiness[];
   readonly open: OpenNoticesView;
   readonly past: PastView;
-  readonly winners: readonly WinnerLineView[];
   readonly bidders: BiddersView;
   readonly areas: AreasView;
 }

@@ -13,7 +13,7 @@ import type { MyAuctionBidValuesV1Response } from '@eatbid/contracts/api/v1/me';
 
 import { presentBidders } from './_bidders/utils/present-bidders';
 import { presentOpenRow } from './_open/utils/present-open';
-import { presentPast, presentWinners } from './_past/utils/present-past';
+import { presentPast } from './_past/utils/present-past';
 import { presentAreas, presentHeading } from './_utils/present-heading';
 import { gatherAuctions } from './_utils/school-auctions';
 import type { OpenNoticesView, SchoolBoard, SchoolBusiness } from './_utils/school-view';
@@ -144,7 +144,6 @@ export async function loadOrganization(dependencies: Dependencies): Promise<Scho
     businesses,
     open,
     past,
-    winners: presentWinners(past.rows),
     bidders:
       bidders?.kind === 'bidders'
         ? presentBidders(
