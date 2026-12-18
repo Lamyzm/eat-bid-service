@@ -1,6 +1,7 @@
 /**
- * @module 책임: 넣은 값 점 그림 한 장 — 하한미달 빨강 띠·하한선(0)·눈금·달 이름·옆 분포 막대·결과마다 점 꼴, 짚은 점의 고리와 팁 — 을 받은
- * 개찰일 범위(확대 범위)로 그린다. 화면 안 그림과 크게 보기 판이 같은 부품을 쓴다(학교 지난 공고 그림과 같은 문법, screen-system §9.6).
+ * @module 책임: 넣은 값 점 그림 한 장 — 기초금액 대비 % 눈금·달 이름·옆 분포 막대와 가장 많이 넣은 구간·결과마다 점 꼴, 짚은 점의 고리·그 공고
+ * 하한선·팁 — 을 받은 개찰일 범위(확대 범위)로 그린다(시안 core9 firm). 화면 안 그림과 크게 보기 판이 같은 부품을 쓰고, 크게 보기·확대·짚은
+ * 점 팁은 차트 조작부 문법을 따른다(screen-system §9.6).
  */
 'use client';
 
@@ -12,10 +13,11 @@ import { PlotFrame } from '@/shared/ui/plot/plot-frame';
 import { PlotTooltip } from '@/shared/ui/plot/plot-tooltip';
 import { linearScale } from '@/shared/ui/plot/scale';
 
-import type {
-  FirmValuesView,
-  ValueKind,
-  ValuePoint
+import {
+  VALUE_BIN,
+  type FirmValuesView,
+  type ValueKind,
+  type ValuePoint
 } from '@/app/(workspace)/firms/[supplierPartyId]/_values/utils/present-firm-values';
 
 /** 화면 안 그림의 높이다. 넓은 판에서는 2:1로 커진다. */
@@ -33,26 +35,23 @@ const TICK_GAP = 44;
 /** 포인터가 점에서 이만큼 넘게 떨어지면 팁을 닫는다. */
 const HOVER_RADIUS = 24;
 
-/** 점 꼴이다. 낙찰은 검정 큰 점, 하한 위는 회색, 하한미달은 빨강, 유찰·모름은 빈 회색이다. 파랑은 쓰지 않는다(차트 파랑은 내 점뿐, §9.3). */
-const DOT: Record<ValueKind, { readonly r: number; readonly className: string }> = {
+/** 점 꼴이다(시안 core9). 낙찰은 검정 큰 점, 하한 위는 진한 회색, 하한미달은 빨강 테두리 빈 점, 유찰·모름은 회색 테두리 빈 점이다. 파랑은 쓰지 않는다(차트 파랑은 내 점뿐, §9.3). */
+export const DOT: Record<ValueKind, { readonly r: number; readonly className: string }> = {
   awarded: { r: 4.5, className: 'fill-ink-1' },
-  above: { r: 3, className: 'fill-ink-3 opacity-80' },
-  below: { r: 3, className: 'fill-danger opacity-80' },
+  above: { r: 3, className: 'fill-ink-2 opacity-80' },
+  below: { r: 3, className: 'fill-panel stroke-danger' },
   other: { r: 3, className: 'fill-panel stroke-ink-3' }
 };
 /** 그리는 순서다. 낙찰을 맨 위에 그려 하한 위 점 무더기에 묻히지 않게 한다. */
 const ORDER: readonly ValueKind[] = ['other', 'above', 'below', 'awarded'];
 
-/** 세로 눈금 간격(%p)이다. 범위가 넓으면 넓힌다. */
+/** 세로 눈금 간격(%)이다. 범위가 넓으면 넓힌다. */
 function stepOf(span: number): number {
-  if (span <= 0.6) return 0.1;
-  if (span <= 1.5) return 0.25;
-  return 0.5;
+  return span <= 3 ? 0.5 : 1;
 }
 
 function levelText(value: number): string {
-  if (Math.abs(value) < 1e-9) return '0';
-  return `${value > 0 ? '+' : '−'}${Math.abs(value).toFixed((value * 100) % 10 === 0 ? 1 : 2)}%p`;
+  return `${value.toFixed(1)}%`;
 }
 
 interface Placed extends ValuePoint {
@@ -80,7 +79,6 @@ function Layers({
   const plotRight = Math.max(40, width - AXIS_RIGHT - side - GAP);
   const x = linearScale([from, to], [4, plotRight]);
   const y = linearScale([view.bottom, view.top], [height - BOTTOM_PAD, TOP_PAD]);
-  const floorY = y.toPixel(0);
   const step = stepOf(view.top - view.bottom);
   const levels: number[] = [];
   for (let value = Math.ceil(view.bottom / step) * step; value <= view.top + 1e-9; value += step)
@@ -89,7 +87,7 @@ function Layers({
   const placed: Placed[] = ORDER.flatMap((kind) =>
     inside
       .filter((point) => point.kind === kind)
-      .map((point) => ({ ...point, x: x.toPixel(point.at), y: y.toPixel(point.gap) }))
+      .map((point) => ({ ...point, x: x.toPixel(point.at), y: y.toPixel(point.value) }))
   );
   // 같은 거리면 나중에 그린(위에 있는) 점이 이기게 뒤집어 찾는다.
   const active = placed.find((point) => point.id === activeId) ?? null;
@@ -116,58 +114,48 @@ function Layers({
       className='cursor-crosshair'
     >
       <rect x={0} y={0} width={width} height={height} fill='transparent' />
-      <rect
-        x={0}
-        y={floorY}
-        width={plotRight}
-        height={Math.max(0, height - BOTTOM_PAD - floorY)}
-        className='fill-danger-weak'
-      />
-      <text x={8} y={height - BOTTOM_PAD - 8} className='fill-danger text-label'>
-        하한미달
-      </text>
-      {levels.map((level) =>
-        Math.abs(level) < 1e-9 ? null : (
-          <g key={level}>
-            <line
-              x1={0}
-              x2={plotRight}
-              y1={y.toPixel(level)}
-              y2={y.toPixel(level)}
-              className='stroke-line'
-            />
-            <text
-              x={width - AXIS_RIGHT + 8}
-              y={y.toPixel(level) + 4}
-              className='fill-ink-3 text-label tabular-nums'
-            >
-              {levelText(level)}
-            </text>
-          </g>
-        )
-      )}
-      <line
-        x1={0}
-        x2={plotRight}
-        y1={floorY}
-        y2={floorY}
-        className='stroke-danger'
-        strokeWidth={1.5}
-      />
-      <text x={width - AXIS_RIGHT + 8} y={floorY + 4} className='fill-danger text-label'>
-        하한선
-      </text>
+      {levels.map((level) => (
+        <g key={level}>
+          <line
+            x1={0}
+            x2={plotRight}
+            y1={y.toPixel(level)}
+            y2={y.toPixel(level)}
+            className='stroke-line'
+          />
+          <text
+            x={width - AXIS_RIGHT + 8}
+            y={y.toPixel(level) + 4}
+            className='fill-ink-3 text-label tabular-nums'
+          >
+            {levelText(level)}
+          </text>
+        </g>
+      ))}
       {view.bins.map((bin) =>
         bin.count === 0 ? null : (
           <rect
             key={bin.from}
             x={sideLeft}
-            y={y.toPixel(bin.from + 0.05) + 0.5}
+            y={y.toPixel(bin.from + VALUE_BIN) + 0.5}
             width={(bin.count / maxBin) * side}
-            height={Math.max(1, Math.abs(y.toPixel(bin.from) - y.toPixel(bin.from + 0.05)) - 1)}
-            className={bin.from < 0 ? 'fill-danger opacity-40' : 'fill-ink-3 opacity-40'}
+            height={Math.max(
+              1,
+              Math.abs(y.toPixel(bin.from) - y.toPixel(bin.from + VALUE_BIN)) - 1
+            )}
+            className={bin === view.mostBin ? 'fill-ink-3' : 'fill-ink-3 opacity-40'}
           />
         )
+      )}
+      {view.mostBin === null || side < SIDE ? null : (
+        <text
+          x={sideLeft + side}
+          y={Math.max(12, y.toPixel(view.mostBin.from + VALUE_BIN) - 6)}
+          textAnchor='end'
+          className='fill-ink-3 text-label'
+        >
+          가장 많이 넣은 구간 {formatCount(view.mostBin.count)}
+        </text>
       )}
       {ticks.map((tick, index) =>
         index % every === 0 ? (
@@ -184,6 +172,18 @@ function Layers({
       )}
       {active === null ? null : (
         <g aria-hidden='true'>
+          {/* 세로축이 넣은 값 그대로라 하한선은 공고마다 다르다 — 짚은 공고의 것만 그린다. */}
+          <line
+            x1={0}
+            x2={plotRight}
+            y1={y.toPixel(active.floor)}
+            y2={y.toPixel(active.floor)}
+            className='stroke-danger'
+            strokeDasharray='4 3'
+          />
+          <text x={4} y={12} className='fill-danger text-label tabular-nums'>
+            {active.floorText}
+          </text>
           <line
             x1={active.x}
             x2={active.x}

@@ -172,7 +172,7 @@ describe('넣은 공고 표·넣은 값 그림(#1005)', () => {
     expect(view.truncatedNote).toBe('최근 1건만 보여요. 전체는 2,400건이에요.');
   });
 
-  test('넣은 공고가 5건 아래면 그림을 빼고, 5건부터 하한선과의 차이(%p)로 점을 찍으며 하한선 0이 늘 범위 안이다', () => {
+  test('넣은 공고가 5건 아래면 그림을 빼고, 5건부터 넣은 값(기초금액 대비 %)으로 점을 찍으며 짚은 점은 그 공고 하한선을 갖는다', () => {
     expect(presentFirmValues([bid(1), bid(2)], profile.meta.asOf).tooFew).toBe(true);
     const rows = [
       bid(1, {
@@ -199,11 +199,19 @@ describe('넣은 공고 표·넣은 값 그림(#1005)', () => {
     expect(view.tooFew).toBe(false);
     expect(view.points).toHaveLength(6);
     expect(view.counts).toEqual({ awarded: 1, above: 4, below: 1, other: 0 });
-    expect(view.bottom).toBeLessThan(-0.1 + 1e-9);
-    expect(view.top).toBeGreaterThanOrEqual(0.1);
-    expect(view.points.find((point) => point.id === '2')?.tip.lines[1]).toBe(
+    // 값 87.9~88.1%를 0.5% 눈금으로 넓힌다(87.5~88.5, 1% 폭).
+    expect(view.bottom).toBe(87.5);
+    expect(view.top).toBe(88.5);
+    const below = view.points.find((point) => point.id === '2');
+    expect(below?.value).toBeCloseTo(87.9, 6);
+    expect(below?.floor).toBeCloseTo(88, 6);
+    expect(below?.floorText).toBe('10-02 공고 하한선 88.000%');
+    expect(below?.tip.lines).toEqual([
+      '넣은 값 87.900%',
+      '하한선 88.000%',
       '하한보다 0.100%p 아래'
-    );
+    ]);
+    expect(view.mostBin?.count).toBe(4);
     expect(view.bins.reduce((sum, bin) => sum + bin.count, 0)).toBe(6);
   });
 
@@ -217,6 +225,6 @@ describe('넣은 공고 표·넣은 값 그림(#1005)', () => {
     );
     const view = presentFirmValues(rows, profile.meta.asOf);
     expect(view.outside).toBe(0);
-    expect(view.top).toBeGreaterThanOrEqual(1.5);
+    expect(view.top).toBeGreaterThanOrEqual(89.5);
   });
 });
