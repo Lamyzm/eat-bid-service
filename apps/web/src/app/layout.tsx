@@ -1,7 +1,8 @@
-/** @module 책임: 전역 provider·글꼴·toast·navigation progress를 static root HTML에 조립하고 명암 상태는 첫 paint 전 inline script로만 적용한다. */
+/** @module 책임: 전역 provider·글꼴·toast·navigation progress를 static root HTML에 조립하고 명암 상태와 지원 하한 밖 브라우저 안내는 첫 paint 전 inline script로만 적용한다. */
 import { Toaster } from '@/shared/ui/notify';
 import { AppProviders } from '@/shell/providers/app-providers';
 import { constructRootMetadata } from '@/shell/site/metadata';
+import { buildOldBrowserGuardScript } from '@/shell/site/old-browser-guard';
 import { META_THEME_COLORS } from '@/shell/theme/meta-theme-color';
 import { ThemeProvider } from '@/shell/theme/theme-provider';
 import type { Viewport } from 'next';
@@ -27,6 +28,9 @@ const pretendard = localFont({
 // 그 색으로 덮는다 — media 값만으로는 운영체제와 다르게 고른 명암을 알 수 없다.
 const META_THEME_COLOR_SCRIPT = `try{var t=localStorage.theme;if(t==='dark'||t==='light'){var c=t==='dark'?'${META_THEME_COLORS.dark}':'${META_THEME_COLORS.light}';document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content',c)})}}catch(_){}`;
 
+// 지원 하한보다 오래된 브라우저는 안내 한 장으로 바꾼다. head의 첫 사용자 script라 React가 끌어올린 CSS·번들 script 뒤에 서지만, 하이드레이션보다는 먼저 돈다(#1115).
+const OLD_BROWSER_GUARD_SCRIPT = buildOldBrowserGuardScript();
+
 // 사이트 기본 제목·template·공유 카드는 메타데이터 함수 하나가 짓는다. 화면은 같은 함수에 제목만 넘긴다.
 export const metadata = constructRootMetadata();
 
@@ -41,6 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang='ko' className={pretendard.variable} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: OLD_BROWSER_GUARD_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: META_THEME_COLOR_SCRIPT }} />
       </head>
       <body className='bg-background text-foreground overflow-x-clip font-sans antialiased'>
