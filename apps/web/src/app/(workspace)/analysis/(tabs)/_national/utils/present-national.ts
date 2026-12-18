@@ -3,6 +3,7 @@
  * 50건 판정·사분위는 서버가 했고 여기서는 정렬과 글만 정한다. 숫자는 낙찰 공고(core9, #1108)이고, 서버가 낙찰 숫자를 싣지 않은 응답(배포
  * 중 옛 서버)이면 공고 수로 그린다.
  */
+import { customerStateCopy } from '@eatbid/state-words';
 import type { NationalAreaRow, NationalAreasV1Response } from '@eatbid/contracts/api/v1/analysis';
 
 import {
@@ -112,7 +113,10 @@ export function presentNational(
         participants: participantsText(sido.participants),
         median:
           sido.awarded === undefined
-            ? ({ kind: 'empty', reason: '낙찰 값 가운데를 불러오지 못했어요.' } as const)
+            ? ({
+                kind: 'empty',
+                reason: `${customerStateCopy('cell.read-failed', { subject: '낙찰 값 가운데' }).title}.`
+              } as const)
             : aboveFloorText(sido.awarded.aboveFloorPp),
         areaCount: areas.length,
         areas,
