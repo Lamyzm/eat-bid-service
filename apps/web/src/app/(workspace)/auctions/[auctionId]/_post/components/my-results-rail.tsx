@@ -11,7 +11,6 @@ import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible';
 import { Icons } from '@/shared/ui/icons';
-import { Skeleton } from '@/shared/ui/skeleton';
 
 import type { PairedHighlight } from '../hooks/use-paired-highlight';
 import type { MyResultView, MyResultsView } from '../utils/post-view';
@@ -74,8 +73,11 @@ function Result({
             {line}
           </span>
         ))}
+        {/* 명단이 오면 그 자리에 서는 글줄과 같은 높이로 잡는다 — 같은 글자 크기 줄 안에 빈칸 막대를 둔다. 단추 안이라 span이다. */}
         {Array.from({ length: result.pendingLines }, (_unused, index) => (
-          <Skeleton key={index} aria-hidden className='ml-7 h-4 w-30' />
+          <span key={index} aria-hidden className='block pl-7 text-table'>
+            <span className='inline-block w-30 animate-pulse rounded-md bg-muted'>&nbsp;</span>
+          </span>
         ))}
         {result.shown === null ? null : (
           <span className='block pl-7 text-table text-ink-3'>

@@ -33,20 +33,37 @@ interface SpreadMark {
   readonly under: boolean;
 }
 
-/** 이름표를 왼쪽부터 놓으며 앞 이름표와 겹치면 다른 줄로 보낸다. 줄은 둘뿐이라 둘 다 겹치면 덜 겹치는 줄에 둔다. */
+/**
+ * 이름표를 왼쪽부터 놓으며 앞 이름표와 겹치면 다른 줄로 보낸다. 두 줄이 다 차면 그 이름표는 달지 않는다 — 붙은 번호는 `123`처럼 다른
+ * 숫자로 읽히므로 겹쳐 두지 않는다. 이름표 없는 점의 사업장은 오른쪽 내 결과 줄과 명단 표가 말한다.
+ */
 function lanesOf(marks: readonly SpreadMark[]): ReadonlyMap<string, number> {
-  const ends = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
   const lanes = new Map<string, number>();
-  for (const mark of marks.toSorted((left, right) => left.x - right.x)) {
+  // 낙찰 이름표를 먼저 놓아 늘 단다. 내 사업장 번호는 그 뒤 왼쪽부터 빈 줄을 찾는다.
+  const order = [
+    ...marks.filter((mark) => mark.kind === 'winner'),
+    ...marks.filter((mark) => mark.kind !== 'winner').toSorted((left, right) => left.x - right.x)
+  ];
+  const placed: { readonly lane: number; readonly start: number; readonly end: number }[] = [];
+  for (const mark of order) {
     const half = labelWidth(mark.text) / 2;
     const start = mark.x - half;
-    const free = ends.findIndex((end) => start - end >= LABEL_GAP);
-    const lane = free >= 0 ? free : (ends[0] ?? 0) <= (ends[1] ?? 0) ? 0 : 1;
-    ends[lane] = mark.x + half;
+    const end = mark.x + half;
+    const lane = [0, 1].find((candidate) =>
+      placed.every(
+        (other) =>
+          other.lane !== candidate ||
+          start - other.end >= LABEL_GAP ||
+          other.start - end >= LABEL_GAP
+      )
+    );
+    if (lane === undefined) continue;
+    placed.push({ lane, start, end });
     lanes.set(mark.id, lane);
   }
   return lanes;
 }
+
 const TICKS = [-0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6];
 /** 좁은 그림(560px 미만)은 눈금 글이 붙지 않게 하한선(0)부터 0.2%p마다만 둔다. */
 const NARROW_TICKS = [0, 0.2, 0.4, 0.6];
@@ -94,7 +111,15 @@ function Bars({ width, view }: { readonly width: number; readonly view: FloorSpr
         className='stroke-danger'
         strokeWidth={1.5}
       />
-      <text x={floorX + 6} y={TOP_Y + 8} className='fill-danger text-label'>
+      {/* 하한선 바로 위 칸 막대가 높으면 글이 막대 위에 놓이므로 판 색 테두리로 글자를 막대에서 띄운다. */}
+      <text
+        x={floorX + 6}
+        y={TOP_Y + 8}
+        className='fill-danger stroke-panel text-label'
+        strokeWidth={4}
+        paintOrder='stroke'
+        strokeLinejoin='round'
+      >
         하한선
       </text>
       {/* 범위 밖 점은 끝에 눌러 그리면 하한선 가까이 넣은 것처럼 읽히므로 그리지 않는다 — 위 `범위 밖` 줄이 센다. */}
@@ -179,14 +204,16 @@ function SpreadMarks({
               className={mark.under ? 'fill-panel stroke-danger' : 'fill-panel stroke-ink-1'}
             />
           )}
-          <text
-            x={mark.x}
-            y={LABEL_Y[lanes.get(mark.id) ?? 0]}
-            textAnchor='middle'
-            className='fill-ink-1 text-label font-semibold tabular-nums'
-          >
-            {mark.text}
-          </text>
+          {lanes.has(mark.id) ? (
+            <text
+              x={mark.x}
+              y={LABEL_Y[lanes.get(mark.id) ?? 0]}
+              textAnchor='middle'
+              className='fill-ink-1 text-label font-semibold tabular-nums'
+            >
+              {mark.text}
+            </text>
+          ) : null}
         </g>
       ))}
     </g>

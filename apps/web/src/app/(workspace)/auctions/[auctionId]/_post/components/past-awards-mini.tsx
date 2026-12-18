@@ -14,13 +14,16 @@ import {
 } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/filter-past';
 import { pastOverflowText } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-plot';
 import type { PastAwardsView } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-view';
+import { kstClockOfEpoch } from '@/app/(workspace)/auctions/[auctionId]/_utils/kst-time';
 import { PAST_MINI_PLOT_HEIGHT } from '../utils/panel-heights';
 
-/** 짚을 공고다. 명단·대기는 이 공고, 유찰은 지난 낙찰에 없으므로 같은 날 이 학교 공고를 짚는다(core9 시안). */
-export interface PastMark {
-  readonly auctionId: string | null;
-  readonly text: string;
-}
+/**
+ * 짚을 공고다. 명단·대기는 이 공고, 유찰은 자신이 지난 낙찰에 없으므로 같은 날 이 학교 공고를 짚는다(core9 시안). 같은 날 공고는 그림의
+ * 조건(1년·같은 하한율)에 남은 줄 가운데 첫째다 — 걸러진 공고를 고르면 짚을 점이 없다.
+ */
+export type PastMark =
+  | { readonly kind: 'this' }
+  | { readonly kind: 'same-day'; readonly auctionIds: readonly string[] };
 
 export function PastAwardsMini({
   view,
@@ -30,10 +33,17 @@ export function PastAwardsMini({
   readonly mark: PastMark;
 }) {
   const filtered = filterPast(view, { period: '12m', off: ['base-amount'] });
+  const sameDay =
+    mark.kind === 'same-day'
+      ? (filtered.find((row) => mark.auctionIds.includes(row.auctionId)) ?? null)
+      : null;
   const rows =
-    mark.auctionId === null
+    sameDay === null
       ? filtered
-      : filtered.map((row) => ({ ...row, isThis: row.auctionId === mark.auctionId }));
+      : filtered.map((row) => ({ ...row, isThis: row.auctionId === sameDay.auctionId }));
+  // 그림 위 글은 시각까지(`같은 날 16:00 공고`), 표 표지는 짧게(`같은 날 공고`) — 시안 그대로다.
+  const plotLabel = sameDay === null ? '이 공고' : `같은 날 ${kstClockOfEpoch(sameDay.at)} 공고`;
+  const tableLabel = sameDay === null ? '이 공고' : '같은 날 공고';
   const header = view.floorRateText === null ? '지난 1년' : `지난 1년 하한율 ${view.floorRateText}`;
   return (
     <section
@@ -58,9 +68,10 @@ export function PastAwardsMini({
             view={view}
             rows={rows}
             area={[]}
-            medianPp={medianGap(rows)}
+            // 가운데 값은 짚기 전 줄로 센다. 유찰에서 짚은 같은 날 공고는 실제 낙찰이라 빼면 안 된다.
+            medianPp={medianGap(filtered)}
             height={PAST_MINI_PLOT_HEIGHT}
-            thisLabel={mark.text}
+            thisLabel={plotLabel}
             label={`${view.schoolName} 지난 낙찰과 이 공고를 하한선과 견준 점 그림`}
           />
           <PastAwardsTable
@@ -69,7 +80,7 @@ export function PastAwardsMini({
             picked={null}
             showFloor={false}
             expandable={false}
-            thisText={mark.text}
+            thisText={tableLabel}
           />
         </>
       )}

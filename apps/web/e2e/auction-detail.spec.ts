@@ -317,6 +317,10 @@ test.describe('긴 실명 사업장 10곳 계정', () => {
     await expect(failed).toContainText('유찰이에요');
     await expect(failed).toContainText(/\d+월 \d+일 \d{2}:\d{2} 개찰/u);
     await expect(page.locator('[data-slot="heading-facts"]')).toContainText('유찰');
+    // 유찰 공고는 지난 낙찰에 없어 같은 날 이 학교 공고를 그림·표에서 짚는다(core9 시안).
+    const past = page.locator('[data-slot="past-awards-mini"]');
+    await expect(past.locator('[data-slot="past-awards-table"]')).toContainText('같은 날 공고');
+    await expect(past).toContainText(/같은 날 \d{2}:\d{2} 공고/u);
     const sameDay = page.locator('[data-slot="same-day"]');
     await expect(sameDay).toContainText('같은 날 이 학교 공고');
     const overflow = await sameDay

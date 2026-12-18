@@ -19,12 +19,12 @@ import {
 } from '../utils/past-plot';
 import type { PastAwardsView, PastRow } from '../utils/past-view';
 
-function Tip({ row }: { readonly row: PastRow }) {
+function Tip({ row, thisLabel }: { readonly row: PastRow; readonly thisLabel: string | null }) {
   return (
     <div className='grid gap-0.5 text-table tabular-nums'>
       <span className='font-semibold text-ink-1'>
         {row.dateText}
-        {row.isThis ? ' · 이 공고' : ''}
+        {row.isThis ? ` · ${thisLabel ?? '이 공고'}` : ''}
       </span>
       <span>낙찰 값 {row.winningText}</span>
       <span>하한선과 차이 {row.gapText}</span>
@@ -219,7 +219,7 @@ function PlotLayers({
       </text>
       {/* 팁은 body 아래로 띄우는 포털이라 그림 안에 두어도 SVG에 HTML이 들어가지 않는다. */}
       <PlotTooltip frame={frame} point={activeRow === null ? null : focus.active}>
-        {activeRow === null ? null : <Tip row={activeRow} />}
+        {activeRow === null ? null : <Tip row={activeRow} thisLabel={thisLabel} />}
       </PlotTooltip>
     </g>
   );
