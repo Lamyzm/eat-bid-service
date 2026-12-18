@@ -33,13 +33,15 @@ for (const owner of [1, 3, 10] as const) {
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto('/analysis');
-        await expect(
-          page.getByRole('heading', { name: '경남 김해시 제한', level: 2 })
-        ).toBeVisible();
-        await expect(page.getByRole('link', { name: /김해시 제한/ }).first()).toHaveAttribute(
+        // 처음 여는 지역은 사업장이 가장 많은 시군구다(core9) — 시도 전체 줄이 아니다.
+        const title = page.getByRole('heading', { name: /^경남 .+ 제한$/, level: 2 });
+        await expect(title).toBeVisible();
+        const area = ((await title.textContent()) ?? '').replace(/^경남 /, '');
+        await expect(page.getByRole('link', { name: area }).first()).toHaveAttribute(
           'aria-current',
           'true'
         );
+        await expect(page.getByRole('link', { name: /^지역 상세 / })).toBeVisible();
         await expect(page.getByRole('heading', { name: '이 지역 내 성적' })).toBeVisible();
         await expect(page.getByRole('heading', { name: '지금 열린 공고' })).toBeVisible();
         await expectOneAnswerNumber(page);

@@ -33,6 +33,15 @@ const areaProblems = {
 
 const versioning = { kind: "uri", prefix: "api", version: "1" } as const;
 const areaQuery = areaConditionsQuerySchema.default({ period: "12m" });
+
+/**
+ * 분포 query다. `bins=fine`이면 0~+0.3%p를 0.01%p 칸으로 센다(core9 분포 그림, #1109). 응답 꼴은 같고 경계만 다르다 — 경계는 응답이
+ * 싣는다.
+ */
+export const areaDistributionQuerySchema = areaConditionsQuerySchema
+  .safeExtend({ bins: z.literal("fine").optional() })
+  .meta({ id: "AreaDistributionQuery" });
+export type AreaDistributionQuery = z.output<typeof areaDistributionQuerySchema>;
 const noBuild = "활성 build가 없으면 숫자가 0·`too-few`이고 meta 계보가 null이다";
 
 /**
@@ -82,7 +91,7 @@ export const areaMarketV1Operations = {
     summary: "참가제한지역 하나의 낙찰 값을 하한선 기준 구간으로 세고 개찰 달마다 공고 수·낙찰 값 가운데를 조회한다.",
     tags: ["공고와 분석"],
     pathSchema: areaPathSchema,
-    querySchema: areaQuery,
+    querySchema: areaDistributionQuerySchema.default({ period: "12m" }),
     bodySchema: z.undefined(),
     successResponses: { 200: { description: `조회 성공. ${noBuild}`, schema: areaDistributionV1ResponseSchema } },
     problemResponses: areaProblems,
