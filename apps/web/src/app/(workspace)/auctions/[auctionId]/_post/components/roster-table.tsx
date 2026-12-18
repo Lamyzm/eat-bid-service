@@ -11,6 +11,7 @@ import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { Icons } from '@/shared/ui/icons';
 import {
   Table,
   TableBody,
@@ -116,12 +117,16 @@ export function RosterTable({ view }: { readonly view: RosterView }) {
         )}
         {view.below.length === 0 ? null : (
           <Button
-            variant='chip'
-            className='ml-auto'
+            variant='chip-brand'
+            className='ml-auto gap-1'
             aria-expanded={open}
             onClick={() => setOpen((value) => !value)}
           >
             {open ? '하한미달 접기' : `하한미달 ${formatCount(view.below.length, '곳')} 보기`}
+            <Icons.chevronDown
+              aria-hidden
+              className={cn('size-3.5 transition-transform', open && 'rotate-180')}
+            />
           </Button>
         )}
       </div>

@@ -95,7 +95,9 @@ export function presentMyResults(
       name: business.name,
       mark: MARK[result],
       valueText: row.bid === null ? null : formatValuePercent(row.bid.rate.value),
+      statusText: null,
       lines: linesOf(row, result, floor),
+      pendingLines: 0,
       shown: shownOf(row),
       under: result === 'below-floor'
     });
@@ -118,7 +120,10 @@ export function presentWaitingResults(
         name: business.name,
         mark: 'roster-waiting' as const,
         valueText: null,
-        lines: ['명단 대기'],
+        statusText: '명단 대기',
+        // core9 시안: 상태는 오른쪽 `명단 대기`, 줄은 `내 값 –`과 결과 줄 자리 둘.
+        lines: ['내 값 –'],
+        pendingLines: 2,
         shown: null,
         under: false
       })),

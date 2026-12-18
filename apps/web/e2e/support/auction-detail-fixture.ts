@@ -6,6 +6,7 @@
  * - 9105: 내일 개찰할 공고(개찰 전). 같은 날 같은 학교 공고 9106이 열린 공고 줄에 함께 있다.
  * - 9201: 오늘 개찰한 긴 실명 10곳 공고(하한 90%, 낙찰 값 90.048%). 내 값이 몰려 있어 이름표 배치를 시험한다.
  * - 9202: 개찰했지만 명단 대기인 공고. `ROSTER_ARRIVE_PATH`를 부르면 명단이 들어온 상태로 바뀐다.
+ * - 9203: 어제 개찰해 유찰된 공고. 명단이 없다.
  * 그 밖의 공고 id는 내 결과 `not-opened`·값 칸 `not-open`으로 답한다 — 공통 셸 시험의 공고가 개찰 전 화면으로 선다.
  * 예정가격을 기초금액과 같게 두어 명단 투찰률이 그대로 기초금액 대비 %가 된다. 숫자와 업체 이름은 합성이다.
  */
@@ -32,6 +33,7 @@ import { WORK_BUSINESSES } from '../../src/app/(workspace)/work/__fixtures__/wor
 import { ledgerResponse } from '../../src/entities/auction-ledger/__fixtures__/ledger';
 import { ledgerRowsFor } from './auction-ledger-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
+import { schoolHistoryRows } from './school-history-fixture';
 import { OWNER_SESSION_COOKIE_PREFIX, SESSION_COOKIE_NAME } from './session-fixture';
 
 export const SETTLED_AUCTION_ID = '9001';
@@ -39,6 +41,7 @@ export const UPCOMING_AUCTION_ID = '9105';
 export const SAME_DAY_AUCTION_ID = '9106';
 export const CROWDED_AUCTION_ID = '9201';
 export const WAITING_AUCTION_ID = '9202';
+export const FAILED_AUCTION_ID = '9203';
 /** 명단 대기 공고(9202)의 명단을 들인다. 계약 경로가 아니라 시험이 부르는 제어 경로다. */
 export const ROSTER_ARRIVE_PATH = '/__auction-roster-arrive';
 export const AUCTION_FIXTURE_RESET_PATH = '/__auction-reset';
@@ -175,7 +178,7 @@ function auctionFor(auctionId: string) {
         deadlineAt: kstAt(1, 10),
         bidNo: UPCOMING_BID_NO,
         floor: '89.100',
-        base: '1000000.00',
+        base: '15858160.00',
         title: '12월 축산물 구매'
       });
     case CROWDED_AUCTION_ID:
@@ -197,6 +200,16 @@ function auctionFor(auctionId: string) {
         floor: '90.000',
         base: '48190000.00',
         title: '1월 가금류 납품'
+      });
+    case FAILED_AUCTION_ID:
+      return auction({
+        auctionId,
+        openedAt: kstAt(-1, 16),
+        deadlineAt: kstAt(-1, 15),
+        bidNo: null,
+        floor: '90.000',
+        base: '2072340.00',
+        title: '1월 김치류 구매'
       });
     default:
       return null;
@@ -395,6 +408,25 @@ function outcomeFor(auctionId: string, businessIds: readonly string[]) {
       return settledOutcome(businessIds);
     case CROWDED_AUCTION_ID:
       return crowdedOutcome(businessIds, minutesAgo(60));
+    case FAILED_AUCTION_ID:
+      return {
+        state: 'opened',
+        asOf: minutesAgo(0),
+        openedAt: kstAt(-1, 16),
+        outcome: { state: 'failed' },
+        floor: null,
+        bidderCount: 0,
+        rows: businessIds.map((businessId) => ({
+          businessId,
+          result: 'not-bid',
+          bid: null,
+          rank: null,
+          gapPp: null,
+          shownValue: { state: 'none', reason: 'not-computed' },
+          sameAsShown: null
+        })),
+        meta: META
+      };
     case WAITING_AUCTION_ID:
       if (waitingArrived) return crowdedOutcome(businessIds, minutesAgo(5));
       return {
@@ -438,25 +470,87 @@ function bidValuesFor(auctionId: string, businessIds: readonly string[]) {
   };
 }
 
+/** 어제 개찰한 같은 날 공고 둘(9002·9003)의 표본이다. 유찰 공고(9203)의 같은 날 이 학교 공고 줄이 된다. */
+const YESTERDAY: Readonly<
+  Record<
+    string,
+    {
+      readonly floorRate: string;
+      readonly base: string;
+      readonly floor: string;
+      readonly winning: string;
+      readonly bidders: number;
+      readonly winner: string;
+    }
+  >
+> = {
+  '9002': {
+    floorRate: '90.000',
+    base: '2072340.00',
+    floor: '89.5120',
+    winning: '89.6290',
+    bidders: 11,
+    winner: '미진식품'
+  },
+  '9003': {
+    floorRate: '89.100',
+    base: '5422000.00',
+    floor: '89.3000',
+    winning: '89.3820',
+    bidders: 33,
+    winner: '해담푸드'
+  }
+};
+
+function amountOf(base: string, rateText: string) {
+  return {
+    rate: rate(rateText),
+    amount: {
+      amount: Math.floor((Number(base) * Number(rateText)) / 100).toFixed(2),
+      currency: 'KRW' as const
+    }
+  };
+}
+
 function organizationLedger(request: Request) {
   const businessIds = sessionBusinessIds(request);
-  // 장부 표본은 하한율 90 공고다. 짝수 차례는 이 학교 개찰 전 공고(89.1)와, 홀수 차례는 개찰 뒤 공고(90)와 같은 하한율로 두어 두 화면의
-  // 지난 낙찰 판이 모두 줄을 갖게 한다. 9001은 결과 화면과 같은 공고라 그대로 둔다.
-  const rows = businessIds
-    .flatMap((businessId) => ledgerRowsFor(businessId, businessId === '21'))
-    .map((row, index) =>
-      row.auctionId === SETTLED_AUCTION_ID || index % 2 === 0
-        ? { ...row, floorRate: rate('89.100') }
-        : {
-            ...row,
-            floorRate: rate('90.000'),
-            floor: value('90.000'),
-            outcome:
-              row.outcome.state === 'awarded'
-                ? { state: 'awarded' as const, winning: value('90.120') }
-                : row.outcome
-          }
-    );
+  // 9001은 결과 화면과 같은 공고라 그대로 두고(하한율 89.1), 어제 같은 날 공고 둘은 학교 장부처럼 값이 서로 다르게 둔다. 지난 1년 줄은
+  // `school-history-fixture`가 공고마다 기초금액·하한율·낙찰 값·참여 수·낙찰 업체를 다르게 깐다. 개찰 뒤 공고 9201도 장부에 있어 그림이
+  // `이 공고`를 짚는다.
+  const rows = businessIds.flatMap((businessId, index) => [
+    ...ledgerRowsFor(businessId, businessId === '21')
+      .slice(0, 4)
+      .map((row) => {
+        if (row.auctionId === SETTLED_AUCTION_ID) return { ...row, floorRate: rate('89.100') };
+        const spec = YESTERDAY[row.auctionId];
+        if (spec === undefined) return row;
+        return {
+          ...row,
+          baseAmount: { amount: spec.base, currency: 'KRW' as const },
+          floorRate: rate(spec.floorRate),
+          floor: amountOf(spec.base, spec.floor),
+          bidderCount: spec.bidders,
+          outcome: { state: 'awarded' as const, winning: amountOf(spec.base, spec.winning) },
+          own: null,
+          winner: { name: spec.winner }
+        };
+      }),
+    {
+      ...ledgerRowsFor(businessId, false)[0]!,
+      auctionId: CROWDED_AUCTION_ID,
+      openedAt: minutesAgo(60),
+      openedMonth: kstAt(0).slice(0, 7),
+      title: '1월 육류 납품',
+      baseAmount: { amount: '48190000.00', currency: 'KRW' as const },
+      floorRate: rate('90.000'),
+      floor: amountOf('48190000.00', '90.0000'),
+      bidderCount: crowdedLines().length,
+      outcome: { state: 'awarded' as const, winning: amountOf('48190000.00', '90.0480') },
+      own: null,
+      winner: { name: '대성미트' }
+    },
+    ...schoolHistoryRows(businessId, index === 0)
+  ]);
   const response = ledgerResponse(rows, businessIds[0]);
   return auctionLedgerV1ResponseSchema.parse({
     ...response,
@@ -575,7 +669,8 @@ export async function auctionDetailResponse(request: Request): Promise<Response 
     SETTLED_AUCTION_ID,
     UPCOMING_AUCTION_ID,
     CROWDED_AUCTION_ID,
-    WAITING_AUCTION_ID
+    WAITING_AUCTION_ID,
+    FAILED_AUCTION_ID
   ]) {
     if (pathname === auctionV1Operations.find.buildPath({ path: { auctionId } }))
       return Response.json(auctionFor(auctionId));
@@ -597,7 +692,10 @@ export async function auctionDetailResponse(request: Request): Promise<Response 
     const response = bidValuesFor(auctionId, sessionBusinessIds(request));
     const withModels =
       url.searchParams.getAll('include').includes('value-models') && response.state === 'open'
-        ? { ...response, valueModels: valueModelsFor(response.cells as Parameters<typeof valueModelsFor>[0]) }
+        ? {
+            ...response,
+            valueModels: valueModelsFor(response.cells as Parameters<typeof valueModelsFor>[0])
+          }
         : response;
     return Response.json(myAuctionBidValuesV1ResponseSchema.parse(withModels));
   }
