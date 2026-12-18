@@ -194,7 +194,7 @@ export class DrizzleAreaMarketReader implements AreaMarketReader {
   async national(build: AreaBuild, period: AreaPeriod, conditions: AreaConditions): Promise<NationalAreasRead> {
     const rows = await rowsOf<Readonly<{
       kind: string; key: string | null; auction_count: number; pp_count: number | null; pp_median: string | null;
-      participant_sample: number | null; participant_median: string | null;
+      participant_sample: number | null; participant_median: string | null; awarded_count: number | null;
     }>>(this.database, nationalAreasQuery(build.lineage.buildId, period, conditions));
     return {
       areas: rows.filter((row) => row.kind === "area" && row.key !== null).map((row) => ({
@@ -202,13 +202,17 @@ export class DrizzleAreaMarketReader implements AreaMarketReader {
         auctionCount: row.auction_count,
         aboveFloorPp: sample(ppOf(row.pp_median), row.pp_count ?? 0),
         participants: sample(decimalOf(row.participant_median), row.participant_sample ?? 0),
+        awardedCount: row.awarded_count ?? 0,
       })),
       sidos: rows.filter((row) => row.kind === "sido" && row.key !== null).map((row) => ({
         sidoId: bigintValue(row.key!),
         auctionCount: row.auction_count,
         participants: sample(decimalOf(row.participant_median), row.participant_sample ?? 0),
+        awardedCount: row.awarded_count ?? 0,
+        aboveFloorPp: sample(ppOf(row.pp_median), row.pp_count ?? 0),
       })),
       totalAuctionCount: rows.find((row) => row.kind === "total")?.auction_count ?? 0,
+      totalAwardedCount: rows.find((row) => row.kind === "total")?.awarded_count ?? 0,
     };
   }
 

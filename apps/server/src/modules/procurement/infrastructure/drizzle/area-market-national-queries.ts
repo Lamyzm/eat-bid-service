@@ -10,7 +10,7 @@ import { sql, type SQL } from "drizzle-orm";
 
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import type { AreaConditions, AreaPeriod } from "../../application/area-market-reader";
-import { codeLabel, conditionPredicate, exactMedian, PARTICIPANT_SAMPLE, PP_SAMPLE } from "./area-market-queries";
+import { AWARDED, codeLabel, conditionPredicate, exactMedian, PARTICIPANT_SAMPLE, PP_SAMPLE } from "./area-market-queries";
 import { boundsCte, inPeriod } from "./drizzle-award-points-reader";
 import { activeMartBuildId } from "./drizzle-mart-build-reader";
 import { ELIGIBILITY_AREA_ROLE } from "./eligibility-area-sql";
@@ -22,6 +22,8 @@ export const SIDO_SHAPE_SCHEME = "svg-maps:south-korea-sido";
 /**
  * 전국 줄이다. 지역 줄은 지역마다, 시도 줄은 시도 접두사(이 체계의 소스 형식 사실 `앞 두 자리`)마다 공고를 한 번씩 센다 — 한 공고가 시도 안
  * 여러 코드에 열려도 시도 숫자는 한 번이다. 시도 줄은 같은 체계의 `전체` 코드 id로 돌려준다. build 전체를 읽으므로 기간·조건만 건다.
+ * 낙찰 공고 수(`awarded_count`)와 시도 낙찰 값 가운데는 같은 줄에서 함께 센다(#1108) — 낙찰 값은 회차 하나의 값이라 시도 안 여러 코드에
+ * 열린 공고도 한 번만 든다.
  */
 export function nationalAreasQuery(buildId: bigint, period: AreaPeriod, conditions: AreaConditions): SQL {
   return sql`
@@ -43,19 +45,24 @@ export function nationalAreasQuery(buildId: bigint, period: AreaPeriod, conditio
            count(*) filter (where ${PP_SAMPLE})::integer as pp_count,
            ${exactMedian(sql`round_row.above_floor_pp`, PP_SAMPLE, 4)} as pp_median,
            count(*) filter (where ${PARTICIPANT_SAMPLE})::integer as participant_sample,
-           ${exactMedian(sql`round_row.participant_count`, PARTICIPANT_SAMPLE, 1)} as participant_median
+           ${exactMedian(sql`round_row.participant_count`, PARTICIPANT_SAMPLE, 1)} as participant_median,
+           count(*) filter (where ${AWARDED})::integer as awarded_count
       from national_rows round_row
      group by round_row.area_id
     union all
-    select 'sido'::text, whole.code_value_id::text, count(*)::integer, null, null,
+    select 'sido'::text, whole.code_value_id::text, count(*)::integer,
+           count(*) filter (where ${PP_SAMPLE})::integer,
+           ${exactMedian(sql`round_row.above_floor_pp`, PP_SAMPLE, 4)},
            count(*) filter (where ${PARTICIPANT_SAMPLE})::integer,
-           ${exactMedian(sql`round_row.participant_count`, PARTICIPANT_SAMPLE, 1)}
+           ${exactMedian(sql`round_row.participant_count`, PARTICIPANT_SAMPLE, 1)},
+           count(*) filter (where ${AWARDED})::integer
       from sido_rows round_row
       join core.code_value whole on whole.code_scheme_id = round_row.code_scheme_id and whole.code = round_row.prefix || '000'
      group by whole.code_value_id
     union all
-    select 'total'::text, null, count(distinct national_rows.auction_attempt_id)::integer, null, null, null, null
-      from national_rows`;
+    select 'total'::text, null, count(distinct round_row.auction_attempt_id)::integer, null, null, null, null,
+           count(distinct round_row.auction_attempt_id) filter (where ${AWARDED})::integer
+      from national_rows round_row`;
 }
 
 /**

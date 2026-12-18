@@ -12,7 +12,20 @@ describe('전국 탭 모델(presentNational)', () => {
     const gyeongnam = view.sidos.find((sido) => sido.name === '경남');
     expect(gyeongnam?.whole?.name).toBe('경남 전체');
     expect(gyeongnam?.areas.map((row) => row.name)).not.toContain('경남 전체');
-    expect(gyeongnam?.wholeCount).toBe(1765);
+    expect(gyeongnam?.whole?.auctionCount).toBe(1765);
+    expect(gyeongnam?.median).toEqual({ kind: 'value', text: '+0.056%p' });
+  });
+
+  test('머리 숫자와 시도 숫자는 낙찰 공고이고, 낙찰 숫자가 없는 응답(배포 중 옛 서버)이면 공고 수로 그린다', () => {
+    const response = nationalAreasFixture('12m');
+    expect(view.total).toBe(response.awardedCount ?? -1);
+    const { awardedCount: _total, ...old } = response;
+    const fallback = presentNational(
+      { ...old, sidos: old.sidos.map(({ awarded: _awarded, ...sido }) => sido) },
+      '12m'
+    );
+    expect(fallback.total).toBe(response.meta.sampleCount);
+    expect(fallback.sidos[0]?.median.kind).toBe('empty');
   });
 
   test('지역 링크는 그 지역 상세 화면이고 기본 기간은 주소에서 뺀다', () => {
@@ -25,7 +38,7 @@ describe('전국 탭 모델(presentNational)', () => {
   test('두 도형에 걸친 시도는 도형 키 둘을 그대로 싣고 낭독 이름에 공고 수를 말한다', () => {
     const shape = view.shapes.find((item) => item.shapeKeys.length === 2);
     expect(shape?.shapeKeys).toEqual(['gwangju', 'south-jeolla']);
-    expect(shape?.label).toBe('전남광주, 공고 18,764건');
+    expect(shape?.label).toBe('전남광주, 낙찰 공고 18,764건');
   });
 
   test('순위 판은 시도를 넘어 공고 많은 지역부터 서른 줄까지다', () => {
