@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import postgres from "postgres";
 
 import { migrate } from "../migrate";
-import { sidoShapeCodes } from "./eligibility-sido-shapes";
+import { sidoShapeCodes } from "./sido-shapes";
 
 // 서버 통합 검사와 같은 고정 이미지다. 시드는 배포의 migrate Job 경로 그대로(`migrate()`) 부른다.
 const postgresImage = "postgres:16-alpine@sha256:20edbde7749f822887a1a022ad526fde0a47d6b2be9a8364433605cf65099416";
@@ -116,9 +116,10 @@ describe("시도 지도 도형 시드 (PostgreSQL)", () => {
         from core.code_scheme
         cross join unnest(array['15000', '18000', '05000', '01000', '15653']) as area(code)
        where namespace = 'eat:eligibility-area';
-      -- 공고지역 체계에 같은 꼴의 코드가 있어도 참가제한지역 대응의 출발이 되지 않는다.
+      -- 공고지역 체계에 같은 꼴의 코드가 있어도 참가제한지역 대응의 출발이 되지 않는다. 공고지역 시도 15는 자기 선언으로 잇는다.
       insert into core.code_value (code_scheme_id, code)
-      select code_scheme_id, '15000' from core.code_scheme where namespace = 'eat:auction-location-sido';
+      select code_scheme_id, code from core.code_scheme cross join unnest(array['15000', '15', '0']) as sido(code)
+       where namespace = 'eat:auction-location-sido';
       insert into core.code_label_observation (code_value_id, label, language, observed_at, observation_id)
       select v.code_value_id, label.label, 'ko', label.observed_at::timestamptz, label.observation_id
         from core.code_value v
@@ -129,7 +130,10 @@ describe("시도 지도 도형 시드 (PostgreSQL)", () => {
           ('eat:eligibility-area', '15000', '경남/전체', '2026-09-07T00:00:00Z', 9231),
           ('eat:eligibility-area', '18000', '전남광주/전체', '2026-09-07T00:00:00Z', 9232),
           ('eat:eligibility-area', '01000', '서울/강남구', '2026-09-07T00:00:00Z', 9231),
-          ('eat:eligibility-area', '15653', '경남/김해시', '2026-09-07T00:00:00Z', 9231)
+          ('eat:eligibility-area', '15653', '경남/김해시', '2026-09-07T00:00:00Z', 9231),
+          ('eat:auction-location-sido', '15000', '경남/전체', '2026-09-07T00:00:00Z', 9231),
+          ('eat:auction-location-sido', '15', '경남', '2026-09-07T00:00:00Z', 9232),
+          ('eat:auction-location-sido', '0', '기타', '2026-09-07T00:00:00Z', 9232)
         ) as label(namespace, code, label, observed_at, observation_id)
           on label.namespace = s.namespace and label.code = v.code;
     `);
@@ -140,7 +144,9 @@ describe("시도 지도 도형 시드 (PostgreSQL)", () => {
 
     // 15000은 `경남`만 붙은 첫 관측이 아니라 시도 전체 라벨을 처음 붙인 9231이 근거다. 05000은 라벨 관측이 없고
     // 01000은 다른 라벨만 있어 빠진다. 시군구 코드 15653은 선언에 없으니 지도에 오르지 않는다.
+    // 공고지역 `15`는 `경남` 관측(9232)이 근거이고, 공고지역 `15000`·`0 기타`는 선언에 없어 빠진다.
     expect(first).toEqual([
+      { area: "15", shape: "south-gyeongsang", relation: "exact", status: "reviewed", valid_from: "2012-07-01 00:00", observation_id: "9232" },
       { area: "15000", shape: "south-gyeongsang", relation: "exact", status: "reviewed", valid_from: "2012-07-01 00:00", observation_id: "9231" },
       { area: "18000", shape: "gwangju", relation: "overlaps", status: "reviewed", valid_from: "2012-07-01 00:00", observation_id: "9232" },
       { area: "18000", shape: "south-jeolla", relation: "overlaps", status: "reviewed", valid_from: "2012-07-01 00:00", observation_id: "9232" },
@@ -154,7 +160,10 @@ describe("시도 지도 도형 시드 (PostgreSQL)", () => {
         join core.code_scheme fs on fs.code_scheme_id = f.code_scheme_id
         join core.code_value t on t.code_value_id = m.to_code_value_id
         join core.code_scheme ts on ts.code_scheme_id = t.code_scheme_id
-       where fs.namespace <> 'eat:eligibility-area' or ts.namespace <> 'svg-maps:south-korea-sido'
+       where (fs.namespace = 'eat:eligibility-area' and f.code !~ '^[0-9]{2}000$')
+          or (fs.namespace = 'eat:auction-location-sido' and f.code !~ '^[1-9][0-9]?$')
+          or fs.namespace not in ('eat:eligibility-area', 'eat:auction-location-sido')
+          or ts.namespace <> 'svg-maps:south-korea-sido'
     `;
     expect(crossScheme[0]!.count).toBe("0");
   }, 180_000);

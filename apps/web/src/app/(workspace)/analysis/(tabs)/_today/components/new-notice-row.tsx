@@ -1,5 +1,5 @@
 /**
- * @module 책임: 오늘 수집 새 공고 한 줄 — 기관과 공고 이름 / 공고지역, 기초금액 / `HH:MM 받음` — 을 그린다. 줄 앞 링크가 공고 상세로 간다.
+ * @module 책임: 오늘 수집 새 공고 한 줄 — `학교 · 품목` / 공고지역, 기초금액 / `HH:MM 받음` — 을 그린다. 줄 앞 링크가 공고 상세로 간다.
  */
 import Link from 'next/link';
 
@@ -12,18 +12,17 @@ export function NewNoticeRow({ row }: { readonly row: NoticeRowView }) {
   return (
     <div className='today-row h-full rounded-row border-b border-line px-3 text-table hover:bg-press'>
       <div className='flex min-w-0 flex-col gap-0.5'>
-        <p className='flex min-w-0 items-baseline gap-2'>
+        {/* 자르는 일은 링크가 한다 — 감싼 문단이 자르면 키보드 초점 고리가 문단 경계에서 잘린다. 잘린 이름은 title이 다 보인다. */}
+        <p className='min-w-0'>
           <Link
             href={buildAuctionRoute({ auctionId: row.auctionId })}
-            className='min-w-0 shrink-0 truncate font-semibold text-ink-1 hover:underline'
+            title={[row.school, row.item].filter((part) => part !== null).join(' · ')}
+            className='block truncate font-semibold text-ink-1 hover:underline'
           >
-            {row.school}
-            {/* 같은 기관의 공고가 여럿이면 링크 이름이 같아진다. 낭독에는 공고 이름을 붙여 가른다. */}
+            <RowTitle row={row} />
+            {/* 같은 학교·품목의 공고가 여럿이면 링크 이름이 같아진다. 낭독에는 공고 이름을 붙여 가른다. */}
             {row.title === null ? null : <span className='sr-only'> {row.title}</span>}
           </Link>
-          {row.title === null ? null : (
-            <span className='min-w-0 truncate text-ink-2'>{row.title}</span>
-          )}
         </p>
         <p className='truncate text-ink-3'>{row.region}</p>
       </div>
@@ -42,5 +41,26 @@ export function ArrivedTime({ text, fresh }: { readonly text: string; readonly f
       {text}
       {fresh ? <span className='sr-only'>, 새로 들어옴</span> : null}
     </span>
+  );
+}
+
+/**
+ * 줄 머리 글이다. 같은 학교 둘째 줄부터는 `ㄴ 품목`만 보이고 학교 이름은 낭독에만 둔다(core9). 글자 `ㄴ`은 눈에만 둔다 — 낭독기가 자모를
+ * 읽지 않게.
+ */
+export function RowTitle({
+  row
+}: {
+  readonly row: { readonly school: string; readonly item: string | null; readonly sameAsAbove: boolean };
+}) {
+  if (!row.sameAsAbove) return <>{[row.school, row.item].filter((part) => part !== null).join(' · ')}</>;
+  return (
+    <>
+      <span aria-hidden='true' className='text-ink-3'>
+        ㄴ{' '}
+      </span>
+      <span className='sr-only'>{row.school} </span>
+      {row.item ?? '품목 모름'}
+    </>
   );
 }

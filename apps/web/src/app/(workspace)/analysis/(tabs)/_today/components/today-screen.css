@@ -1,9 +1,9 @@
 /*
- * 오늘 수집 판 꼴(05 §5.5, L3·core9): 머리 띠 아래 새 공고 | 개찰 결과, 시도 지도 판, 바닥에 회차 띠.
- * - 휴대폰(틀 640 아래): 한 칸으로 머리 → 새 공고 → 개찰 결과 → 지도 → 띠.
- * - 두 칸(640~1559, PC 1366): 왼쪽은 새 공고가 끝까지, 오른쪽은 개찰 결과 위·지도 아래로 쌓는다. 결과는 줄이 적어 칸 아래가 비고, 지도
- *   판을 아래 줄 한쪽에 두면 다른 쪽이 통째로 빈다(총괄 리뷰) — 두 빈 곳을 서로 메운다.
- * - 세 칸(1560~): 새 공고 | 개찰 결과 | 지도. 네 칸(3300~): 지도 판이 두 칸을 차지하고 지도와 시도 목록이 나란히 선다.
+ * 오늘 수집 판 꼴은 확정 시안 core9 `analysis.html?tab=live`를 따른다(#1107). 틀 폭(container) 기준이다.
+ * - 휴대폰(690 아래): 한 칸으로 머리 → 새 공고 → 개찰 결과 → 지도 → 회차 띠.
+ * - 두 칸(690~1759, PC 1366): 새 공고 | 개찰 결과를 같은 높이로 나란히, 그 아래 지도 판, 맨 아래 회차 띠.
+ * - 세 칸(1760~, PC 1920): 새 공고 | 개찰 결과 | 지도가 한 줄에 서고 회차 띠까지 창 한 화면에 든다 — 띠가 첫 화면에 보여야 한다.
+ * - 네 칸(3300~): 지도 판이 두 칸을 차지하고 지도와 시도 목록이 나란히 선다.
  */
 .today-frame {
   container: today-board / inline-size;
@@ -32,13 +32,13 @@
 }
 
 /*
- * 고정 판(L3): 휴대폰은 페이지 하나만 스크롤하고, 그보다 넓은 틀은 두 칸 높이를 창 높이에 맞춰 고정한 뒤 목록을 칸 안에서 스크롤한다.
- * 줄이 들어와도 칸 높이가 그대로라 아래 시도 판·회차 띠가 밀리지 않고(CLS 0), 내려 읽는 동안에도 칸 머리의 `새 공고 N건 · 맨 위로`가
- * 눈에 남는다. 높이는 창에서 위 머리·탭·머리 띠 몫을 뺀 값이고 짧은 창에서도 줄 여덟이 보이게 하한을 둔다.
+ * 고정 판: 휴대폰은 페이지 하나만 스크롤하고, 그보다 넓은 틀은 두 칸 높이를 고정한 뒤 목록을 칸 안에서 스크롤한다. 줄이 들어와도 칸 높이가
+ * 그대로라 아래 지도 판·회차 띠가 밀리지 않고(CLS 0), 내려 읽는 동안에도 칸 머리의 `새 공고 N건 · 맨 위로`가 눈에 남는다. 두 칸의 높이는
+ * 창에서 위 머리·탭·머리 띠 몫을 뺀 값이고(시안 `100vh − 290px`), 짧은 창에서도 줄 여섯이 보이게 하한을 둔다.
  */
-@container today-board (width >= 640px) {
+@container today-board (width >= 690px) {
   .today-lane {
-    height: clamp(30rem, calc(100dvh - var(--workspace-header-height) - 14rem), 64rem);
+    height: max(22.5rem, calc(100dvh - var(--workspace-header-height) - 14.5rem));
   }
   .today-lane-scroll {
     overflow-y: auto;
@@ -82,58 +82,47 @@
   gap: 0.75rem;
 }
 .today-map-figure .sido-map {
-  max-height: 26.25rem;
+  max-height: 22.5rem;
   width: 100%;
 }
 
-@container today-board (width >= 640px) {
+@container today-board (width >= 690px) {
   .today-board {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: 'head head' 'notices results' 'notices map' 'band band';
+    grid-template-areas: 'head head' 'notices results' 'map map' 'band band';
     align-items: stretch;
   }
   .today-map-inner {
     flex-direction: row;
     align-items: flex-start;
+    gap: 2rem;
   }
   .today-map-figure {
-    width: 20rem;
+    width: min(23.75rem, 50%);
     flex: none;
   }
 }
 
 /*
- * 두 칸에서 새 공고는 오른쪽 두 판(개찰 결과 + 지도) 높이를 따라 늘고 스스로는 줄 높이를 정하지 않는다(size containment) — 정하면 새 공고
- * 줄 수가 오른쪽 판 사이를 벌린다. 개찰 결과는 짧은 고정 높이로 두어 줄이 들어와도 아래 지도가 밀리지 않는다.
+ * 넓은 창은 지도 판이 두 칸 옆 셋째 칸이고 회차 띠까지 창 한 화면에 든다(시안 1800 이상 고정 판). 칸 높이는 창에서 위 머리·탭·머리 띠·
+ * 회차 띠 몫을 뺀 값이다 — 띠 높이는 막대 칸과 눈금이 정해 줄이 들어와도 그대로다.
  */
-@container today-board (640px <= width < 1560px) {
-  .today-notices.today-lane {
-    height: auto;
-    contain: size;
-  }
-  /* 새 공고 칸 자리는 오른쪽 열 높이지만 흰 판은 줄만큼만 선다. 줄이 자리를 넘으면 판이 자리에 닿고 안에서 스크롤한다. */
-  .today-notices .today-lane-card {
-    flex: 0 1 auto;
-  }
-  .today-results.today-lane {
-    height: clamp(24rem, 45dvh, 36rem);
-  }
-}
-
-/* 넓은 창은 지도 판이 두 칸 옆 셋째 칸이다. 세 판이 같은 높이로 서고 지도 판은 셋째 칸 폭을 다 쓴다. */
-@container today-board (width >= 1560px) {
+@container today-board (width >= 1760px) {
   .today-board {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(30rem, 1fr);
     grid-template-areas: 'head head head' 'notices results map' 'band band band';
   }
+  .today-lane {
+    height: max(22.5rem, calc(100dvh - var(--workspace-header-height) - 25rem));
+  }
   .today-map-figure {
-    width: min(26rem, 55%);
+    width: min(23.75rem, 55%);
     flex: 1 1 auto;
   }
 }
 
-/* 아주 넓은 창은 네 칸이다(L3 결정 3440 이상): 새 공고 | 개찰 결과 | 지도 | 시도 목록. 지도 판이 두 칸을 차지하고 그 안에서 지도와 목록이
- * 반씩 선다 — 세 칸으로 두면 칸 하나가 1,200px을 넘어 줄의 이름과 금액 사이가 크게 빈다. */
+/* 아주 넓은 창은 네 칸이다: 새 공고 | 개찰 결과 | 지도 | 시도 목록. 지도 판이 두 칸을 차지하고 그 안에서 지도와 목록이 반씩 선다 — 세 칸으로
+ * 두면 칸 하나가 1,200px을 넘어 줄의 이름과 금액 사이가 크게 빈다. */
 @container today-board (width >= 3300px) {
   .today-board {
     grid-template-columns: repeat(4, minmax(0, 1fr));

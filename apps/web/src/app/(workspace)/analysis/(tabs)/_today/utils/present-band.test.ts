@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { NOTICE_RUNS, RESULT_RUNS, TODAY_AS_OF } from '@/app/(workspace)/analysis/(tabs)/__fixtures__/today-intake';
 import { presentBand } from './present-band';
 
-describe('오늘 수집 시각 띠', () => {
+describe('오늘 회차 띠', () => {
   const band = presentBand({ notices: NOTICE_RUNS, results: RESULT_RUNS, asOf: TODAY_AS_OF });
 
   test('축은 07~21시이고 두 시간마다 눈금을 둔다', () => {

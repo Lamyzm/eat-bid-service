@@ -27,7 +27,7 @@ describe('오늘 수집 머리 띠', () => {
     expect(view.results.count).toEqual({ kind: 'value', number: '7', unit: '건' });
   });
 
-  test('도는 회차가 있으면 `HH:MM부터 수집 중`을 띄운다', () => {
+  test('도는 회차가 있으면 머리 한 줄이 `수집 중 · HH:MM 시작`이다', () => {
     const view = presentTodaySummary({
       status: status(
         { state: 'collecting', lastPublishedAt: '2026-12-11T01:30:40Z', runningSince: '2026-12-11T01:40:00Z' },
@@ -36,8 +36,21 @@ describe('오늘 수집 머리 띠', () => {
       ...lanes,
       paused: false
     });
-    expect(view.notices.header.lane).toEqual({ kind: 'collecting', text: '10:40부터 수집 중' });
+    expect(view.notices.header.lane).toEqual({ kind: 'collecting', text: '수집 중 · 10:40 시작' });
     expect(view.results.header.lane).toEqual({ kind: 'quiet', text: '마지막 수집 1분 전' });
+    expect(view.lane).toEqual({ kind: 'collecting', text: '수집 중 · 10:40 시작' });
+  });
+
+  test('한 갈래만 늦어도 머리 한 줄은 늦음을 말한다', () => {
+    const view = presentTodaySummary({
+      status: status(
+        { state: 'fresh', lastPublishedAt: '2026-12-11T01:39:00Z', runningSince: null },
+        { state: 'late', lastPublishedAt: '2026-12-10T23:40:00Z', runningSince: null }
+      ),
+      ...lanes,
+      paused: false
+    });
+    expect(view.lane).toMatchObject({ kind: 'late', label: '수집 늦음' });
   });
 
   test('늦음은 진한 글과 eaT에서 확인을 낸다', () => {

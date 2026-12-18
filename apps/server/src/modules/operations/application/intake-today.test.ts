@@ -19,7 +19,7 @@ const lineage = {
 function row(id: bigint): IntakeTodayRowRecord {
   return {
     kind: "notices", auctionAttemptId: id, runId: null, runRowCount: 1, arrivedAt: Temporal.Instant.from("2026-12-14T00:05:10Z"),
-    organization: null, title: null, displayBidNo: null, sido: null, sigungu: null, baseAmount: null, floorRate: null,
+    organization: null, title: null, displayBidNo: null, sido: null, sigungu: null, baseAmount: null, floorRate: null, itemLabel: null,
     closesAt: null, opensAt: null,
   };
 }

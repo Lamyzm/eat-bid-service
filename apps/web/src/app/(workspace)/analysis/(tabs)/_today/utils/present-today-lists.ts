@@ -47,7 +47,12 @@ interface RowViewBase {
   readonly auctionId: string;
   readonly organizationId: string | null;
   readonly school: string;
+  /** eaT 품목 분류 라벨이다. 줄 머리는 `학교 · 품목`이고(core9), 품목을 모르면 학교만 쓴다. */
+  readonly item: string | null;
+  /** 공고 이름 전문이다. 눈에는 쓰지 않고 같은 학교 줄을 낭독으로 가르는 데 쓴다. */
   readonly title: string | null;
+  /** 같은 회차 묶음에서 바로 위 줄과 같은 학교다. 학교 이름 대신 `ㄴ 품목`만 보인다(core9, 결과·넣을 공고와 같은 꼴). */
+  readonly sameAsAbove: boolean;
   /** `경남 창원시`. 번역되지 않은 축은 뺀다. 둘 다 없으면 `지역 모름`이다. */
   readonly region: string;
   /** `09:50 받음`. */
@@ -127,7 +132,9 @@ function baseOf(
     auctionId: row.auctionAttemptId,
     organizationId: row.organization?.organizationId ?? null,
     school: row.organization?.label ?? '기관 이름 모름',
+    item: row.itemLabel ?? null,
     title: row.title,
+    sameAsAbove: false,
     region: regionText(row),
     arrived: `${kstClock(row.arrivedAt)} 받음`,
     fresh: isFresh(row, input.latestRunId, input.asOf)
@@ -183,7 +190,13 @@ export function presentTodayGroups<Row extends TodayWireRow, View>(
     const extra = (expansion?.rows ?? []).filter((row) => !seen.has(todayRowKey(row)));
     const rows = runKey === NO_RUN ? preview : [...preview, ...extra].toSorted(compareTodayRows);
     const total = Math.max(0, ...rows.map((row) => row.runRowCount));
-    const items: TodayItem<View>[] = rows.map(view);
+    // 같은 학교가 이어지면 둘째 줄부터 학교 이름을 되풀이하지 않는다. 학교는 기관 id로 가른다 — 이름으로 가르지 않는다(AGENTS 2).
+    const items: TodayItem<View>[] = rows.map((row, index) => {
+      const shown = view(row);
+      const above = rows[index - 1]?.organization?.organizationId;
+      const same = above !== undefined && above === row.organization?.organizationId;
+      return same ? { ...shown, sameAsAbove: true } : shown;
+    });
     const left = total - rows.length;
     const more = runKey !== NO_RUN && left > 0 && expansion?.nextCursor !== null;
     if (more) {
