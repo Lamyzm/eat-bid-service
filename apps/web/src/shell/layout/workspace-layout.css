@@ -116,7 +116,7 @@
 
 /* 줄기로 펼친 흐름: 창에 줄기 k개가 들어가는 띠마다 틀과 머리 안쪽이 줄기 k개 덩이(1360×k + 12×(k-1) + 목록 판 안쪽 24)까지
    펼쳐지고 그 띠 안에서는 그 폭에서 멈춰 가운데에 선다 — 줄기 하나가 1360을 넘지 않고(줄 안 빈칸), 바깥 여백은 띠 끝에서도 각
-   10% 아래다. 목록이 짧아 줄기를 m개만 채우면(live-list 또는 줄 높이가 제각각인 목록의 CSS 단 `[data-flow-columns]`가 단 data-streams-max = m) m개 덩이에서 멈추고, m = 1이면 펼치지 않는다.
+   10% 아래다. 목록이 짧아 줄기를 m개만 채우면(live-list의 data-streams-max = m) m개 덩이에서 멈추고, m = 1이면 펼치지 않는다.
    틀 자신은 제 container 질의로 꾸밀 수 없어 창 폭 질의를 쓴다. 띠 경계 = 목록 줄기 경계(1080×k + 12×(k-1)) + 판 안쪽 24 + 틀
    여백 64 + Windows 스크롤바 17이라, 스크롤바가 있든 없든 틀이 펼쳐진 뒤에는 목록이 늘 그 수의 줄기로 나뉜다. 오른쪽 보조 패널이
    열린 동안은 패널 폭(320)만큼 늦게 펼친다. 숫자는 live-list.css의 줄기 경계와 함께 바꾼다. */
@@ -126,7 +126,7 @@
 @media (min-width: 2277px) {
   @layer components {
     [data-page-frame='flow'][data-page-streams]:has(
-        :is(.live-list, [data-flow-columns]):is(
+        .live-list:is(
           [data-streams-max='2'],
           [data-streams-max='3'],
           [data-streams-max='4'],
@@ -142,7 +142,7 @@
             [style*='display: none'],
             [style*='display: none'] *
           )
-          :is(.live-list, [data-flow-columns]):is(
+          .live-list:is(
             [data-streams-max='2'],
             [data-streams-max='3'],
             [data-streams-max='4'],
@@ -160,7 +160,7 @@
 @media (min-width: 3369px) {
   @layer components {
     [data-page-frame='flow'][data-page-streams]:has(
-        :is(.live-list, [data-flow-columns]):is(
+        .live-list:is(
           [data-streams-max='3'],
           [data-streams-max='4'],
           [data-streams-max='5'],
@@ -175,7 +175,7 @@
             [style*='display: none'],
             [style*='display: none'] *
           )
-          :is(.live-list, [data-flow-columns]):is(
+          .live-list:is(
             [data-streams-max='3'],
             [data-streams-max='4'],
             [data-streams-max='5'],
@@ -192,7 +192,7 @@
 @media (min-width: 4461px) {
   @layer components {
     [data-page-frame='flow'][data-page-streams]:has(
-        :is(.live-list, [data-flow-columns]):is([data-streams-max='4'], [data-streams-max='5'], [data-streams-max='6'])
+        .live-list:is([data-streams-max='4'], [data-streams-max='5'], [data-streams-max='6'])
       ) {
       --page-content-max: calc(4 * var(--container-flow) + 36px + var(--streams-inset));
     }
@@ -202,7 +202,7 @@
             [style*='display: none'],
             [style*='display: none'] *
           )
-          :is(.live-list, [data-flow-columns]):is([data-streams-max='4'], [data-streams-max='5'], [data-streams-max='6'])
+          .live-list:is([data-streams-max='4'], [data-streams-max='5'], [data-streams-max='6'])
       )
       :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
       max-width: calc(
@@ -214,7 +214,7 @@
 @media (min-width: 5553px) {
   @layer components {
     [data-page-frame='flow'][data-page-streams]:has(
-        :is(.live-list, [data-flow-columns]):is([data-streams-max='5'], [data-streams-max='6'])
+        .live-list:is([data-streams-max='5'], [data-streams-max='6'])
       ) {
       --page-content-max: calc(5 * var(--container-flow) + 48px + var(--streams-inset));
     }
@@ -224,7 +224,7 @@
             [style*='display: none'],
             [style*='display: none'] *
           )
-          :is(.live-list, [data-flow-columns]):is([data-streams-max='5'], [data-streams-max='6'])
+          .live-list:is([data-streams-max='5'], [data-streams-max='6'])
       )
       :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
       max-width: calc(
@@ -235,7 +235,7 @@
 }
 @media (min-width: 6645px) {
   @layer components {
-    [data-page-frame='flow'][data-page-streams]:has(:is(.live-list, [data-flow-columns]):is([data-streams-max='6'])) {
+    [data-page-frame='flow'][data-page-streams]:has(.live-list:is([data-streams-max='6'])) {
       --page-content-max: calc(6 * var(--container-flow) + 60px + var(--streams-inset));
     }
     [data-workspace-shell]:has(
@@ -244,7 +244,7 @@
             [style*='display: none'],
             [style*='display: none'] *
           )
-          :is(.live-list, [data-flow-columns]):is([data-streams-max='6'])
+          .live-list:is([data-streams-max='6'])
       )
       :is([data-slot='workspace-header-inner'], [data-slot='site-footer-inner']) {
       max-width: calc(
@@ -266,7 +266,7 @@
       ):has(
         #main-content
           [data-page-frame='flow'][data-page-streams]
-          :is(.live-list, [data-flow-columns]):is(
+          .live-list:is(
             [data-streams-max='2'],
             [data-streams-max='3'],
             [data-streams-max='4'],
