@@ -22,10 +22,10 @@ export function ResultRow({ row }: { readonly row: ResultRowView }) {
             {row.title === null ? null : <span className='sr-only'> {row.title}</span>}
           </Link>
         </p>
-        <p className='flex min-w-0 items-baseline gap-1.5 text-ink-3'>
+        <p className='flex min-w-0 items-baseline gap-1 text-ink-3'>
           <span className='min-w-0 truncate text-ink-2'>{row.winner}</span>
           {row.participants === null ? null : (
-            <span className='shrink-0 tabular-nums'>{row.participants}</span>
+            <span className='shrink-0 tabular-nums'>· {row.participants}</span>
           )}
         </p>
       </div>
