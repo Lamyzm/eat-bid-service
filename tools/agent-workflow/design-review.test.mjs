@@ -7,12 +7,14 @@ import {
   GATE_PULL_REQUEST,
   SECTION_HEADING,
   SENTENCE_GATE_PULL_REQUEST,
+  SOURCE_GATE_PULL_REQUEST,
   WIDTH_GATE_PULL_REQUEST,
   appliesByOpenedTime,
   describeVerdict,
   isScreenPath,
   judgeDesignReview,
 } from "./design-review.mjs";
+import { readLedger } from "./design-sources.mjs";
 
 const SCREEN = ["apps/web/src/app/(workspace)/work/_ui/work-row.tsx"];
 
@@ -38,6 +40,8 @@ function filledSection(overrides = {}, evidence = EVIDENCE) {
     "스크린샷(PC 1366×768)": "F:/eatbid-local/shots/work-1366.png",
     "스크린샷(넓은 폭)": "F:/eatbid-local/shots/work-2560.png · work-3840.png",
     꼴: "흐름 — 마감 시각 순서로 읽는 목록, 넓으면 줄기로 나눔",
+    "기준 시안": "https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `work.html`",
+    "대조 사진": "PR 아래 이미지 — 시안·구현 나란히 1366, 2560, 3840",
     시안: "https://claude.ai/artifacts/abc",
     ...overrides,
   };
@@ -125,7 +129,7 @@ test("템플릿을 비운 채 두면 줄마다 무엇이 비었는지 알려 준
 
   assert.equal(verdict.ok, false);
   const joined = verdict.problems.join("\n");
-  for (const label of ["참고 조사", "리뷰어", "독립 리뷰 회차", ...DESIGN_SKILLS, "소리 내 읽기", "문장 근거", "스크린샷", "시안", "지적과 처리"]) {
+  for (const label of ["참고 조사", "리뷰어", "독립 리뷰 회차", ...DESIGN_SKILLS, "소리 내 읽기", "문장 근거", "스크린샷", "기준 시안", "대조 사진", "시안", "지적과 처리"]) {
     assert.match(joined, new RegExp(label.replace(/[()]/gu, "\\$&"), "u"), label);
   }
 });
@@ -267,4 +271,96 @@ test("꼴·넓은 폭 칸을 들여온 PR 병합 전에 연 화면 PR은 그 둘
   assert.equal(opened(972, "2026-12-16T09:00:00Z"), false);
   assert.equal(opened(980, "2026-12-17T04:00:00Z"), true);
   assert.equal(opened(WIDTH_GATE_PULL_REQUEST, "2026-12-16T09:00:00Z"), true);
+});
+
+const LEDGER = readLedger(
+  [
+    "| 화면 | route | 확정 와이어 | 확정 고해상도 | 확정 날짜 | 근거 | 상태 |",
+    "|---|---|---|---|---|---|---|",
+    "| 넣을 공고 | `/work` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Work` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `work.html` | 2026-12-14 | 사장님 확정, #921 | 확정 |",
+    "| 랜딩 시안 셋 | https://claude.ai/artifact/QjuAQMvkutxsLhrUx4ZkzX | 확정 고해상도를 보지 않고 지음 | 폐기 |",
+    "| 공고 상세 지도 | https://claude.ai/artifact/3FHRUaj5HQLXeQj3JmiQ2e | 고른 안 기록 없음 | 확인 필요 |",
+  ].join("\n"),
+);
+
+test("기준 시안 줄은 장부에서 확정인 링크이거나 까닭이 붙은 없음이어야 한다", () => {
+  const judge = (source) =>
+    judgeDesignReview({ changedPaths: SCREEN, body: filledSection({ "기준 시안": source }), ledger: LEDGER });
+
+  assert.equal(judge("https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `work.html`, 와이어 https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg").ok, true);
+  assert.equal(judge("없음 — 장부의 `시안 없음` 줄(약관)").ok, true);
+  assert.equal(judge("없음").ok, false);
+  assert.equal(judge("F:/local/mock.html").ok, false);
+  assert.match(judge(null).problems.join("\n"), /기준 시안/u);
+});
+
+test("장부에 없거나 확정이 아닌 링크를 기준 시안으로 적으면 상태를 알려 주며 막는다", () => {
+  const judge = (source) =>
+    judgeDesignReview({ changedPaths: SCREEN, body: filledSection({ "기준 시안": source }), ledger: LEDGER });
+
+  const missing = judge("https://claude.ai/artifact/NotInLedger1234567890");
+  assert.equal(missing.ok, false);
+  assert.match(missing.problems.join("\n"), /장부.*에 없습니다/u);
+
+  const retired = judge("https://claude.ai/artifact/QjuAQMvkutxsLhrUx4ZkzX");
+  assert.equal(retired.ok, false);
+  assert.match(retired.problems.join("\n"), /폐기/u);
+
+  const unsure = judge("https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D 와 https://claude.ai/artifact/3FHRUaj5HQLXeQj3JmiQ2e");
+  assert.equal(unsure.ok, false);
+  assert.match(unsure.problems.join("\n"), /확인 필요/u);
+});
+
+test("장부를 넘기지 않으면 링크의 장부 상태는 보지 않고 줄의 꼴만 본다", () => {
+  const body = filledSection({ "기준 시안": "https://claude.ai/artifact/NotInLedger1234567890" });
+
+  assert.equal(judgeDesignReview({ changedPaths: SCREEN, body }).ok, true);
+  assert.equal(judgeDesignReview({ changedPaths: SCREEN, body, ledger: LEDGER }).ok, false);
+});
+
+test("대조 사진은 사진 자리와 1366·넓은 폭을 함께 적어야 한다", () => {
+  const judge = (photo) =>
+    judgeDesignReview({ changedPaths: SCREEN, body: filledSection({ "대조 사진": photo }), ledger: LEDGER });
+
+  assert.equal(judge("https://claude.ai/artifact/compareShots123 — 1366·2560").ok, true);
+  assert.equal(judge("F:/eatbid-local/shots/work-compare-1366.png, work-compare-3840.png").ok, true);
+  assert.equal(judge("PR 아래 이미지 1366과 1920").ok, true);
+  assert.equal(judge("PR 아래 이미지 1366").ok, false, "넓은 폭이 빠짐");
+  assert.equal(judge("1366·2560").ok, false, "사진 자리가 빠짐");
+  assert.equal(judge("해당 없음 — 기준 시안과 같음").ok, false, "기준 시안이 있는데 대조를 건너뜀");
+  assert.match(judge(null).problems.join("\n"), /대조 사진/u);
+});
+
+test("장부에 시안이 없는 화면만 기준 시안 없음과 대조 사진 해당 없음을 함께 쓸 수 있다", () => {
+  const judge = (overrides) => judgeDesignReview({ changedPaths: SCREEN, body: filledSection(overrides), ledger: LEDGER });
+
+  assert.equal(judge({ "기준 시안": "없음 — 장부의 `시안 없음` 줄(약관 화면)", "대조 사진": "해당 없음 — 기준 시안이 없음" }).ok, true);
+  assert.equal(judge({ "기준 시안": "없음 — 장부에 없는 새 화면", "대조 사진": "해당 없음" }).ok, false);
+});
+
+test("기준 시안 칸을 들여온 PR 병합 전에 연 화면 PR은 그 두 줄을 빼고 판정한다", () => {
+  const old = filledSection({ "기준 시안": null, "대조 사진": null });
+  assert.equal(judgeDesignReview({ changedPaths: SCREEN, body: old, sourceEvidence: false, ledger: LEDGER }).ok, true);
+  assert.equal(judgeDesignReview({ changedPaths: SCREEN, body: old, ledger: LEDGER }).ok, false);
+  const gateMergedAt = "2026-12-18T09:00:00Z";
+  const opened = (pullRequestNumber, createdAt) =>
+    appliesByOpenedTime({ pullRequestNumber, createdAt, gateMergedAt, gatePullRequest: SOURCE_GATE_PULL_REQUEST });
+  assert.equal(opened(1101, "2026-12-17T21:00:00Z"), false);
+  assert.equal(opened(1110, "2026-12-18T10:00:00Z"), true);
+  assert.equal(opened(SOURCE_GATE_PULL_REQUEST, "2026-12-18T08:00:00Z"), true);
+});
+
+test("저장소 장부는 사장님이 확정한 기준 시안을 확정으로, 어긋난 랜딩 시안 셋을 폐기로 둔다", () => {
+  const ledger = readLedger(readFileSync(new URL("../../docs/product/design-sources.md", import.meta.url), "utf8"));
+  for (const id of [
+    "WE84pz6aLG1zdvVZg78i4H",
+    "1zGqyCmHQ6ggiLWgk5JPNh",
+    "Q7SA2xfdaGSgvxAjdikZ2k",
+    "S6sts3rXKx3opQrZXx3kUg",
+    "52qpG9JhDWY8z9SHPMjS1D",
+    "EZdfKvKNr4ZpnwS6DrXzCg",
+  ]) {
+    assert.equal(ledger.get(id)?.has("확정"), true, id);
+  }
+  assert.deepEqual([...(ledger.get("QjuAQMvkutxsLhrUx4ZkzX") ?? [])], ["폐기"]);
 });

@@ -1,7 +1,9 @@
-/** @module 책임: 화면을 바꾼 pull request의 본문에 디자인 스킬 다섯·독립 리뷰·소리 내 읽기 리뷰·문장 근거 표·꼴과 넓은 폭 스크린샷을 거친 기록(`## 디자인 리뷰` 절)이 있는지 판정해 `pnpm workflow:pr`과 PR CI가 같은 규칙으로 막게 한다. */
+/** @module 책임: 화면을 바꾼 pull request의 본문에 디자인 스킬 다섯·독립 리뷰·소리 내 읽기 리뷰·문장 근거 표·꼴과 넓은 폭 스크린샷·확정 시안 대조를 거친 기록(`## 디자인 리뷰` 절)이 있는지 판정해 `pnpm workflow:pr`과 PR CI가 같은 규칙으로 막게 한다. */
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+
+import { judgeSourceComparison, loadLedger } from "./design-sources.mjs";
 
 /**
  * 이 게이트를 들여온 pull request 번호다. 적용 시점의 기준이며, 이 PR이 병합된 시각보다 먼저 연 PR은 건너뛴다.
@@ -21,6 +23,12 @@ export const SENTENCE_GATE_PULL_REQUEST = 494;
  * 이 PR이 병합되기 전에 연 화면 PR은 그 둘을 빼고 판정한다 — 리뷰 중인 PR이 병합 직전에 새 칸 때문에 갑자기 막히지 않게 한다.
  */
 export const WIDTH_GATE_PULL_REQUEST = 973;
+
+/**
+ * `기준 시안`·`대조 사진` 줄과 확정 시안 장부를 들여온 pull request 번호다(#1102 — 랜딩 PR #1097이 확정 고해상도를 보지 않고
+ * 만들어져 병합된 뒤 사장님 지시). 이 PR이 병합되기 전에 연 화면 PR은 그 둘을 빼고 판정한다.
+ */
+export const SOURCE_GATE_PULL_REQUEST = 1103;
 
 /** 본문에서 찾는 절 머리. PR 템플릿과 `apps/web/AGENTS.md` "디자인 리뷰"가 같은 글자를 쓴다. */
 export const SECTION_HEADING = "## 디자인 리뷰";
@@ -155,7 +163,14 @@ function hasSentenceEvidence(section) {
  * 문구만 바꾼 작은 변경도 똑같이 적용한다. "작다"를 줄 수로 가르면 경계 바로 아래로 나누어 피할 수 있고, 화면 글은
  * 바로 `ext-korean-humanizer`가 봐야 하는 자리다. 닿지 않는 스킬은 "해당 없음 — 까닭"으로 한 줄이면 된다.
  */
-export function judgeDesignReview({ changedPaths = [], body = "", sentenceEvidence = true, widthEvidence = true }) {
+export function judgeDesignReview({
+  changedPaths = [],
+  body = "",
+  sentenceEvidence = true,
+  widthEvidence = true,
+  sourceEvidence = true,
+  ledger = null,
+}) {
   const screenPaths = changedPaths.filter(isScreenPath);
   if (screenPaths.length === 0) return { applies: false, ok: true, screenPaths, problems: [] };
 
@@ -244,6 +259,9 @@ export function judgeDesignReview({ changedPaths = [], body = "", sentenceEviden
     }
   }
 
+  // 확정 시안 장부와의 대조(#1102). `ledger`는 장부를 읽은 링크 → 상태이고, null이면 링크가 장부에 있는지는 보지 않는다.
+  if (sourceEvidence) problems.push(...judgeSourceComparison({ fields, ledger }));
+
   if (!hasFindingsRecord(section)) {
     problems.push(`\`${FINDINGS_HEADING}\` 표에 회차·지적·처리를 한 줄 이상 적거나 \`지적 없음\`을 적으세요.`);
   }
@@ -327,8 +345,24 @@ function main() {
     gatePullRequest: WIDTH_GATE_PULL_REQUEST,
   });
 
+  // 기준 시안 칸은 그 칸을 들여온 PR(#1102)의 병합 시각을 따로 본다. 장부는 checkout한 병합 커밋의 파일을 읽는다 —
+  // PR이 장부 줄을 함께 고쳤으면 고친 장부로 판정받는다(기획 PR이 장부를 쓰고 같은 PR에서 화면을 고치는 경우).
+  const sourceGateMergedAt = gh([
+    "api",
+    `repos/${repository}/pulls/${SOURCE_GATE_PULL_REQUEST}`,
+    "--jq",
+    ".merged_at // empty",
+  ]);
+  const sourceEvidence = appliesByOpenedTime({
+    pullRequestNumber: number,
+    createdAt: event.pull_request.created_at,
+    gateMergedAt: sourceGateMergedAt,
+    gatePullRequest: SOURCE_GATE_PULL_REQUEST,
+  });
+  const ledger = loadLedger(process.cwd());
+
   const body = gh(["api", `repos/${repository}/pulls/${number}`, "--jq", ".body // empty"]);
-  const verdict = judgeDesignReview({ changedPaths, body, sentenceEvidence, widthEvidence });
+  const verdict = judgeDesignReview({ changedPaths, body, sentenceEvidence, widthEvidence, sourceEvidence, ledger });
   process.stdout.write(`${describeVerdict(verdict)}\n`);
   if (!verdict.ok) {
     process.stdout.write(
