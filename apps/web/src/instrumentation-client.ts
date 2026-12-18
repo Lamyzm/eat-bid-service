@@ -1,3 +1,11 @@
+/**
+ * @module 책임: 브라우저에서 앱 코드보다 먼저 도는 자리로서 지원 하한 polyfill 적용과 Sentry 초기화의 순서를 소유한다.
+ */
+
+// 첫 import여야 한다. Next는 이 파일을 hydration 전에 동기로 실행하고, ESM import는 적힌 순서로 평가되므로
+// 여기서 메운 메서드가 Sentry와 앱 모듈 평가보다 먼저 자리를 잡는다(#1105, Next 문서 instrumentation-client "Polyfills").
+import '@/shared/lib/browser-floor-polyfills';
+
 // This file configures the initialization of Sentry on the client.
 // The added config here will be used whenever a users loads a page in their browser.
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
