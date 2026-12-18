@@ -127,12 +127,24 @@ for (const width of [1366, 1920, 3840, 400] as const) {
           element.scrollWidth >= element.clientWidth
       );
       expect(clipped, '긴 이름은 끝을 말줄임한다').toBe(true);
-      // 칸 폭에 못 둔 사업장 값은 `N곳 더보기` 단추 하나로 접는다.
+      // 값 칸은 접지 않고 잇달아 두고(확정 시안 work.html) 값 칸이 둘 이상인 줄은 `전체 N곳` 단추로 사업장마다의 값을 연다. 지역 미정
+      // 사업장은 `값 안 받는 곳 N곳`이다.
+      await expect(list(page).getByRole('button', { name: /곳 더보기$/ })).toHaveCount(0);
       await expect(
-        list(page)
-          .getByRole('button', { name: /^\d곳 더보기$/ })
-          .first()
+        list(page).getByRole('button', { name: '사업장 8곳 값 전체 보기' }).first()
       ).toBeVisible();
+      // 보이는 값 칸은 통째로 선다 — 칸 오른쪽 끝이 값 칸 줄 밖으로 나가 반쯤 잘리지 않는다(값 숫자가 다른 숫자로 읽힘, #1106).
+      const cut = await list(page).evaluate((table) =>
+        [...table.querySelectorAll('.work-value-run')].flatMap((run) => {
+          const edge = run.getBoundingClientRect().right;
+          return [...run.children]
+            .filter((cell) => getComputedStyle(cell).display !== 'none')
+            .map((cell) => cell.getBoundingClientRect().right - edge)
+            .filter((over) => over > 0.5);
+        })
+      );
+      expect(cut, '반쯤 잘린 값 칸').toEqual([]);
+      await expect(list(page).getByText('값 안 받는 곳 2곳').first()).toBeVisible();
     } else {
       // 좁은 폭은 사업장 칸 대신 값 범위 한 줄이다(소수 셋, 단위 %).
       await expect(list(page).getByText('90.018–90.113%').first()).toBeVisible();
@@ -156,14 +168,14 @@ test('마감 막대는 기본 선 색이고 누른 묶음만 브랜드 색이며
   await expect(page.locator('[id="due-today-10:00"]')).toBeInViewport();
 });
 
-test('같은 학교가 이어지는 줄은 꺾은 선 뒤에 학교 이름을 흐리게 보인다', async ({ page }) => {
+test('같은 학교가 이어지는 줄은 꺾은 선 하나만 보이고 학교 이름은 낭독으로만 읽힌다', async ({ page }) => {
   await openWork(page, 1366);
   const rows = list(page).getByRole('row').filter({ hasText: '김해삼성초등학교' });
   await expect(rows).toHaveCount(2);
-  // 둘째 줄도 학교 이름 전체가 눈에 보이고, 글자 `└`(한글 `ㄴ`처럼 읽힘)는 쓰지 않는다.
-  await expect(
-    rows.nth(1).getByRole('link', { name: '김해삼성초등학교', exact: true })
-  ).toBeVisible();
+  // 둘째 줄의 링크는 학교 이름으로 읽히지만 이름 글은 눈에 보이지 않는다(회색 이름 되풀이 없음). 꺾은 선은 글자 `└`가 아니라 테두리다.
+  const link = rows.nth(1).getByRole('link', { name: '김해삼성초등학교', exact: true });
+  await expect(link).toBeVisible();
+  await expect(link.getByText('김해삼성초등학교')).toHaveClass(/sr-only/);
   await expect(rows.nth(1).getByText('└')).toHaveCount(0);
 });
 
@@ -221,29 +233,30 @@ test('걸어 둔 조건 밖의 새 공고는 끼우지 않고 숨긴 건수와 �
   await page.screenshot({ path: `${SHOTS}/work-outside-1366.png` });
 });
 
-test('접은 `N곳 더보기`는 키보드로 열려 사업장마다의 이름과 값을 보인다', async ({ page }) => {
-  await openWork(page, 1366);
+test('좁은 폭의 값 전체 보기 단추는 키보드로 열려 사업장마다의 이름과 값을 보인다', async ({ page }) => {
+  await openWork(page, 400);
   const fold = list(page)
-    .getByRole('button', { name: /^\d곳 더보기$/ })
+    .getByRole('button', { name: /^사업장 \d+곳 값 전체 보기$/ })
     .first();
   await fold.focus();
   await page.keyboard.press('Enter');
   const panel = page.locator('[data-slot="popover-content"]');
   await expect(panel.getByRole('listitem').first()).toBeVisible();
   await expect(panel.getByText(/\d+\.\d{3}%/).first()).toBeVisible();
-  await page.screenshot({ path: `${SHOTS}/work-fold-open-1366.png` });
+  await page.screenshot({ path: `${SHOTS}/work-fold-open-400.png` });
 });
 
 test('조건 판은 사업장을 한 묶음으로 두고 넣을 지역이 미정인 사업장은 아래쪽에 지역 미정 표지를 단다', async ({
   page
 }) => {
   await openWork(page, 1366);
-  // 사업장을 값이 나오는 곳과 아닌 곳으로 나눠 부르지 않는다(2026-12-15 사장님 결정).
-  await expect(page.getByText(/값 (안 )?받는 곳/)).toHaveCount(0);
+  // 조건 단추와 조건 판은 사업장을 값이 나오는 곳과 아닌 곳으로 나눠 부르지 않는다(2026-12-15 사장님 결정). 줄의 `값 안 받는 곳 N곳`은
+  // 확정 시안 work.html의 값 칸 글이라 목록에만 있다(#1106).
   const chip = page.getByRole('button', { name: /^사업장 10곳/ });
   await expect(chip).toHaveText(/^사업장 10곳$/);
   await chip.click();
   const panel = page.getByRole('dialog', { name: '조건' });
+  await expect(panel.getByText(/값 (안 )?받는 곳/)).toHaveCount(0);
   await expect(panel.getByText('사업장', { exact: true })).toBeVisible();
   const rows = panel.locator('[data-slot="condition-row"]');
   const businessRows = rows.filter({ has: page.locator('[data-slot="badge"]') });

@@ -26,9 +26,25 @@ import {
   WORK_ROW_AREAS,
   workBoardResponse
 } from '../../src/app/(workspace)/work/__fixtures__/work-board';
+import {
+  REAL_ROWS,
+  REAL_ROWS_UNSET,
+  REAL_ROW_AREAS,
+  realBusinessAreas,
+  realFacets
+} from '../../src/app/(workspace)/work/__fixtures__/work-board-real';
 import { OWNER_SESSION_COOKIE_PREFIX, SESSION_COOKIE_NAME } from './session-fixture';
 
 export const WORK_BUILD_ID = WORK_FACETS.openAuctionBuildId;
+
+/**
+ * 시안과 나란히 찍는 화면 대조 표본을 고른다(#1106). `real`은 사업장 12곳이 모두 지역을 정한 계정, `real-unset`은 두 곳이 지역 미정인
+ * 계정이다. 기본은 꺼짐이라 다른 시험의 표본은 그대로다.
+ */
+const SAMPLE = process.env.EATBID_FIXTURE_WORK_SAMPLE;
+export const REAL_SAMPLE = SAMPLE === 'real' || SAMPLE === 'real-unset';
+const REAL_UNSET = SAMPLE === 'real-unset';
+const ROW_AREAS: Readonly<Record<string, string>> = REAL_SAMPLE ? REAL_ROW_AREAS : WORK_ROW_AREAS;
 
 function keeps(row: BidBoardRowWire, search: URLSearchParams): boolean {
   const businesses = search.getAll('businessId');
@@ -41,7 +57,7 @@ function keeps(row: BidBoardRowWire, search: URLSearchParams): boolean {
   )
     return false;
   const areas = search.getAll('eligibilityAreaId');
-  if (areas.length > 0 && !areas.includes(WORK_ROW_AREAS[row.auctionId] ?? '')) return false;
+  if (areas.length > 0 && !areas.includes(ROW_AREAS[row.auctionId] ?? '')) return false;
   const items = search.getAll('items');
   return items.length === 0 || items.some((item) => (row.itemLabel ?? '').includes(item));
 }
@@ -83,7 +99,11 @@ function board(search: URLSearchParams, request: Request): Response {
   const pool =
     ids.length > 0
       ? [...WORK_ROWS, ...ARRIVING_ROWS].filter((row) => ids.includes(row.auctionId))
-      : longPool(WORK_ROWS);
+      : REAL_SAMPLE
+        ? REAL_UNSET
+          ? REAL_ROWS_UNSET
+          : REAL_ROWS
+        : longPool(WORK_ROWS);
   const cells = search.getAll('include').includes('business-cells');
   const models = search.getAll('include').includes('value-models');
   const rows = pool
@@ -95,7 +115,12 @@ function board(search: URLSearchParams, request: Request): Response {
       ...(cells ? { ...row, businessCells } : row),
       ...(models ? { valueModels: valueModelsFor(businessCells ?? []) } : {})
     }));
-  return Response.json(myBidBoardV1ResponseSchema.parse(workBoardResponse(rows)));
+  const response = workBoardResponse(rows);
+  return Response.json(
+    myBidBoardV1ResponseSchema.parse(
+      REAL_SAMPLE ? { ...response, businessAreas: [...realBusinessAreas(REAL_UNSET)] } : response
+    )
+  );
 }
 
 export function workBoardFixtureResponse(request: Request): Response | undefined {
@@ -113,7 +138,9 @@ export function workBoardFixtureResponse(request: Request): Response | undefined
     );
   }
   if (pathname === myBidBoardFacetsV1Operations.getMyBidBoardFacets.openApiPath)
-    return Response.json(myBidBoardFacetsV1ResponseSchema.parse(WORK_FACETS));
+    return Response.json(
+      myBidBoardFacetsV1ResponseSchema.parse(REAL_SAMPLE ? realFacets(REAL_UNSET) : WORK_FACETS)
+    );
   if (pathname === myBidBoardArrivalsV1Operations.listMyBidBoardArrivals.openApiPath)
     return Response.json(
       myBidBoardArrivalsV1ResponseSchema.parse({
