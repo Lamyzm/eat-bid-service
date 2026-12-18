@@ -118,6 +118,29 @@ test.describe('사업장 10곳', () => {
     await expect(list(page).getByText(/개찰 전 3건 · 다음 개찰은 13:00/)).toBeVisible();
   });
 
+  test('사업장 칩은 값 받는 곳을 세고, 같은 공고 둘째 줄은 낙찰 값·업체를 비우며 멈춤은 회색 칩이다', async ({
+    page
+  }) => {
+    await openResults(page, 1366, '/results?m=2026-11');
+    await expect(page.getByRole('button', { name: '사업장 10곳 · 값 받는 곳 10곳' })).toBeVisible();
+    const continued = list(page)
+      .locator('[data-slot="ledger-row"]')
+      .filter({ hasNot: page.locator('.ledger-cell-time a') })
+      .first();
+    await expect(continued).toBeVisible();
+    await expect(continued.locator('.ledger-cell-winning')).toHaveText('');
+    await expect(continued.locator('.ledger-cell-winner')).toHaveText('');
+    const pause = page
+      .locator('[data-slot="results-board-head"]')
+      .getByRole('button', { name: '자동 반영 멈춤' });
+    const look = await pause.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { background: style.backgroundColor, height: element.getBoundingClientRect().height };
+    });
+    expect(look.background).not.toBe('rgba(0, 0, 0, 0)');
+    expect(look.height).toBe(28);
+  });
+
   test('결과 칩을 누르면 그 결과의 줄만 남고 주소에 남는다', async ({ page }) => {
     await openResults(page, 1366);
     await page.getByRole('radio', { name: /하한미달/ }).click();
@@ -136,7 +159,9 @@ test.describe('사업장 10곳', () => {
     await expect(page.getByRole('radio', { name: /하한미달/ })).toBeChecked();
   });
 
-  test('넣은 공고가 없는 달은 그 달 이름으로 말하고 앞 달 결과로 건너가게 한다', async ({ page }) => {
+  test('넣은 공고가 없는 달은 그 달 이름으로 말하고 앞 달 결과로 건너가게 한다', async ({
+    page
+  }) => {
     await openResults(page, 1366, '/results?m=2026-10');
     await expect(page.getByText('10월에 넣은 공고가 없어요')).toBeVisible();
     await expect(page.getByRole('radiogroup', { name: '결과로 거르기' })).toHaveCount(0);
@@ -164,6 +189,13 @@ test.describe('사업장 10곳', () => {
     const table = page.getByRole('table', { name: '내 지역 다른 공고 낙찰' });
     await expect(table.locator('[data-slot="award-row"]')).toHaveCount(30);
     await expect(table.getByText('가온축산(주)').first()).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: '참여' })).toBeVisible();
+    await expect(table.locator('[data-slot="award-row"] .awards-cell-part').first()).toHaveText(
+      /^\d+곳$/,
+      {
+        useInnerText: true
+      }
+    );
     await page.getByRole('button', { name: '30건 더 보기 (30/164)' }).click();
     await expect(table.locator('[data-slot="award-row"]')).toHaveCount(60);
     await expectOneAnswerNumber(page);
