@@ -69,7 +69,7 @@ export function AreaTable({
           <Fragment>
             <TableRow variant='group'>
               <TableHead scope='rowgroup' colSpan={columns} className='whitespace-normal'>
-                시도 전체를 연 공고 · 위 숫자에는 넣지 않았어요
+                시도 전체를 연 공고 · 위 숫자에는 포함되지 않아요
               </TableHead>
             </TableRow>
             {line(whole)}
