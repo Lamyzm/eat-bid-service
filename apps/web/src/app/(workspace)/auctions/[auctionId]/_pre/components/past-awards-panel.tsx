@@ -5,7 +5,7 @@
 
 import { useState } from 'react';
 
-import { formatCount, formatPercentPointDelta } from '@/shared/lib/number-format';
+import { formatPercentPointDelta } from '@/shared/lib/number-format';
 import { AnswerNumber } from '@/shared/ui/answer-number';
 
 import { PastAwardsPlot } from '@/app/(workspace)/auctions/[auctionId]/_past/components/past-awards-plot';
@@ -14,7 +14,7 @@ import {
   medianGap,
   pastCountText
 } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/filter-past';
-import { pastTopPp } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-plot';
+import { pastOverflowText } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-plot';
 import type { PastAwardsView } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-view';
 import { useAreaPoints } from '../hooks/use-area-points';
 import { usePastConditions } from '../hooks/use-past-conditions';
@@ -27,9 +27,6 @@ export function PastAwardsPanel({ view }: { readonly view: PastAwardsView }) {
   const rows = filterPast(view, conditions);
   const median = medianGap(rows);
   const area = useAreaPoints(view, conditions, areaOn);
-  const top = pastTopPp(rows.map((row) => row.gapPp));
-  const topText = `+${top.toFixed(1)}%p`;
-  const over = rows.filter((row) => Number(row.gapPp) > top).length;
   return (
     <div className='grid gap-3 px-panel py-5'>
       <div className='flex flex-wrap items-end justify-between gap-3'>
@@ -56,9 +53,7 @@ export function PastAwardsPanel({ view }: { readonly view: PastAwardsView }) {
         onAreaChange={setAreaOn}
         area={area}
       />
-      <p className='text-table text-ink-3'>
-        {over === 0 ? `${topText} 넘는 공고 없음` : `${topText} 넘는 공고 ${formatCount(over)}`}
-      </p>
+      <p className='text-table text-ink-2'>{pastOverflowText(rows.map((row) => row.gapPp))}</p>
       <PastAwardsPlot
         view={view}
         rows={rows}

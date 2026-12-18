@@ -1,6 +1,6 @@
 /**
  * @module 책임: 이 학교 지난 낙찰 표(개찰·기초금액·하한선·낙찰 값·하한선과 차이·참여·낙찰 업체)를 그림과 같은 줄로 그린다. 처음에는 여섯 줄만
- * 두고 `N건 모두 보기`로 편다. 고른 사업장이 있으면 첫 칸에 그 사업장의 줄 앞 모양을 단다.
+ * 두고 `N건 모두 보기`로 편다(개찰 뒤 줄인 판은 펴지 않는다). 고른 사업장이 있으면 첫 칸에 그 사업장의 줄 앞 모양을 단다.
  */
 'use client';
 
@@ -28,13 +28,16 @@ export function PastAwardsTable({
   rows,
   caption,
   picked,
-  showFloor
+  showFloor,
+  expandable = true
 }: {
   readonly rows: readonly PastRow[];
   readonly caption: string;
   /** 줄 앞 모양을 달 사업장이다. 개찰 뒤 표는 내 결과 칸이 따로 있어 두지 않는다. */
   readonly picked: { readonly businessId: string; readonly name: string } | null;
   readonly showFloor: boolean;
+  /** 개찰 뒤 아래 판은 최근 여섯 줄만 보이는 줄인 판이라(core9 시안) 펴지 않는다. 다 보려면 학교 화면으로 간다. */
+  readonly expandable?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const shown = open ? rows : rows.slice(0, FIRST_ROWS);
@@ -100,7 +103,7 @@ export function PastAwardsTable({
           })}
         </TableBody>
       </Table>
-      {rows.length > FIRST_ROWS ? (
+      {expandable && rows.length > FIRST_ROWS ? (
         <Button
           variant='chip'
           className='w-fit'

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { keyboardOrder, pastPlotModel, pastTopPp } from './past-plot';
+import { keyboardOrder, pastOverflowText, pastPlotModel } from './past-plot';
 import type { PastRow } from './past-view';
 
 function row(auctionId: string, at: number, gapPp: string, isThis = false): PastRow {
@@ -35,27 +35,16 @@ describe('지난 낙찰 점 그림 좌표', () => {
     medianPp: '0.0250'
   });
 
-  test('세로 위 끝은 이 학교 점이 다 들어가는 가장 낮은 칸으로 늘어 점을 하나도 빼지 않는다', () => {
-    expect(pastTopPp(['0.0250', '0.4500', '0.1000'])).toBe(0.6);
-    expect(model.levels.map((level) => level.label)).toEqual(['+0.2', '+0.4', '+0.6']);
-    expect(model.overflowCount).toBe(0);
-    expect(model.dots.map((dot) => dot.id)).toEqual(['area-9', '1', '2', '3']);
+  test('세로 위 끝은 +0.3%p로 고정이고 넘는 공고는 점 대신 건수로만 센다', () => {
+    expect(model.levels.map((level) => level.label)).toEqual(['+0.1', '+0.2', '+0.3']);
+    expect(model.overflowCount).toBe(1);
+    expect(model.dots.map((dot) => dot.id)).toEqual(['area-9', '1', '3']);
   });
 
-  test('하한선 가까이 몰린 학교는 +0.3%p 칸을 쓰고 3%p를 넘는 점만 건수로 센다', () => {
-    expect(pastTopPp(['0.0250', '0.1000'])).toBe(0.3);
-    expect(pastTopPp([])).toBe(0.3);
-    const far = pastPlotModel({
-      width: 600,
-      from: 0,
-      to: 100,
-      monthTicks: [],
-      rows: [row('1', 10, '1.4000'), row('2', 50, '3.5000')],
-      area: [],
-      medianPp: null
-    });
-    expect(far.overflowCount).toBe(1);
-    expect(far.dots.map((dot) => dot.id)).toEqual(['1']);
+  test('넘는 공고 한 줄은 ▲와 건수로 말하고 없으면 없다고 말한다', () => {
+    expect(pastOverflowText(['0.0250', '0.4500', '3.5000'])).toBe('▲ +0.3%p 넘는 공고 2건');
+    expect(pastOverflowText(['0.0250', '0.3000'])).toBe('+0.3%p 넘는 공고 없음');
+    expect(pastOverflowText([])).toBe('+0.3%p 넘는 공고 없음');
   });
 
   test('하한선 위 점은 하한선보다 위에 놓인다', () => {
@@ -65,6 +54,6 @@ describe('지난 낙찰 점 그림 좌표', () => {
   });
 
   test('키보드 순서는 지역 점을 빼고 시각 순이다', () => {
-    expect(keyboardOrder(model.dots).map((dot) => dot.id)).toEqual(['1', '2', '3']);
+    expect(keyboardOrder(model.dots).map((dot) => dot.id)).toEqual(['1', '3']);
   });
 });

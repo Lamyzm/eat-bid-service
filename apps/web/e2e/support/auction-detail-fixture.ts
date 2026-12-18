@@ -6,6 +6,7 @@
  * - 9105: 내일 개찰할 공고(개찰 전). 같은 날 같은 학교 공고 9106이 열린 공고 줄에 함께 있다.
  * - 9201: 오늘 개찰한 긴 실명 10곳 공고(하한 90%, 낙찰 값 90.048%). 내 값이 몰려 있어 이름표 배치를 시험한다.
  * - 9202: 개찰했지만 명단 대기인 공고. `ROSTER_ARRIVE_PATH`를 부르면 명단이 들어온 상태로 바뀐다.
+ * - 9203: 어제 개찰해 유찰된 공고. 명단이 없다.
  * 그 밖의 공고 id는 내 결과 `not-opened`·값 칸 `not-open`으로 답한다 — 공통 셸 시험의 공고가 개찰 전 화면으로 선다.
  * 예정가격을 기초금액과 같게 두어 명단 투찰률이 그대로 기초금액 대비 %가 된다. 숫자와 업체 이름은 합성이다.
  */
@@ -39,6 +40,7 @@ export const UPCOMING_AUCTION_ID = '9105';
 export const SAME_DAY_AUCTION_ID = '9106';
 export const CROWDED_AUCTION_ID = '9201';
 export const WAITING_AUCTION_ID = '9202';
+export const FAILED_AUCTION_ID = '9203';
 /** 명단 대기 공고(9202)의 명단을 들인다. 계약 경로가 아니라 시험이 부르는 제어 경로다. */
 export const ROSTER_ARRIVE_PATH = '/__auction-roster-arrive';
 export const AUCTION_FIXTURE_RESET_PATH = '/__auction-reset';
@@ -197,6 +199,16 @@ function auctionFor(auctionId: string) {
         floor: '90.000',
         base: '48190000.00',
         title: '1월 가금류 납품'
+      });
+    case FAILED_AUCTION_ID:
+      return auction({
+        auctionId,
+        openedAt: kstAt(-1, 16),
+        deadlineAt: kstAt(-1, 15),
+        bidNo: null,
+        floor: '90.000',
+        base: '2072340.00',
+        title: '1월 김치류 구매'
       });
     default:
       return null;
@@ -395,6 +407,25 @@ function outcomeFor(auctionId: string, businessIds: readonly string[]) {
       return settledOutcome(businessIds);
     case CROWDED_AUCTION_ID:
       return crowdedOutcome(businessIds, minutesAgo(60));
+    case FAILED_AUCTION_ID:
+      return {
+        state: 'opened',
+        asOf: minutesAgo(0),
+        openedAt: kstAt(-1, 16),
+        outcome: { state: 'failed' },
+        floor: null,
+        bidderCount: 0,
+        rows: businessIds.map((businessId) => ({
+          businessId,
+          result: 'not-bid',
+          bid: null,
+          rank: null,
+          gapPp: null,
+          shownValue: { state: 'none', reason: 'not-computed' },
+          sameAsShown: null
+        })),
+        meta: META
+      };
     case WAITING_AUCTION_ID:
       if (waitingArrived) return crowdedOutcome(businessIds, minutesAgo(5));
       return {
@@ -575,7 +606,8 @@ export async function auctionDetailResponse(request: Request): Promise<Response 
     SETTLED_AUCTION_ID,
     UPCOMING_AUCTION_ID,
     CROWDED_AUCTION_ID,
-    WAITING_AUCTION_ID
+    WAITING_AUCTION_ID,
+    FAILED_AUCTION_ID
   ]) {
     if (pathname === auctionV1Operations.find.buildPath({ path: { auctionId } }))
       return Response.json(auctionFor(auctionId));
@@ -597,7 +629,10 @@ export async function auctionDetailResponse(request: Request): Promise<Response 
     const response = bidValuesFor(auctionId, sessionBusinessIds(request));
     const withModels =
       url.searchParams.getAll('include').includes('value-models') && response.state === 'open'
-        ? { ...response, valueModels: valueModelsFor(response.cells as Parameters<typeof valueModelsFor>[0]) }
+        ? {
+            ...response,
+            valueModels: valueModelsFor(response.cells as Parameters<typeof valueModelsFor>[0])
+          }
         : response;
     return Response.json(myAuctionBidValuesV1ResponseSchema.parse(withModels));
   }

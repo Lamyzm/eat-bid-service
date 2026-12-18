@@ -12,6 +12,7 @@ import {
   filterPast,
   medianGap
 } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/filter-past';
+import { pastOverflowText } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-plot';
 import type { PastAwardsView } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-view';
 import { PAST_MINI_PLOT_HEIGHT } from '../utils/panel-heights';
 
@@ -36,6 +37,7 @@ export function PastAwardsMini({ view }: { readonly view: PastAwardsView }) {
         <EmptyState title='지난 1년 하한율이 같은 낙찰이 없어요' />
       ) : (
         <>
+          <p className='text-table text-ink-2'>{pastOverflowText(rows.map((row) => row.gapPp))}</p>
           <PastAwardsPlot
             view={view}
             rows={rows}
@@ -49,6 +51,7 @@ export function PastAwardsMini({ view }: { readonly view: PastAwardsView }) {
             caption='이 학교 지난 낙찰. 위 그림과 같은 공고예요.'
             picked={null}
             showFloor={false}
+            expandable={false}
           />
         </>
       )}

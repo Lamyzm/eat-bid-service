@@ -25,11 +25,12 @@ export function RosterWaiting({
 }) {
   useOutcomeArrival(scope, auctionId);
   return (
-    <div role='status' aria-label={expectedText} className='grid gap-4' data-slot='roster-waiting'>
+    // 판 셋은 실제 판과 같은 자리 이름을 달아 넓은 폭에서도 같은 칸에 선다. 감싼 상태 묶음은 칸을 만들지 않는다(`contents`).
+    <div role='status' aria-label={expectedText} className='contents' data-slot='roster-waiting'>
       {/* 줄마다 실제 판(`value-place-panel.tsx`·`floor-spread-panel.tsx`)과 같은 높이다. */}
-      <section className={PANEL} data-slot='value-place-panel'>
+      <section className={`post-place min-w-0 ${PANEL}`} data-slot='value-place-panel'>
         <div className='grid gap-1'>
-          <p className='text-table text-ink-2'>값이 놓인 자리 · 기초금액 대비</p>
+          <p className='text-table text-ink-2'>값이 놓인 자리 · 기초금액 대비 · 낙찰 값</p>
           <p className='flex min-h-10 items-center text-label font-semibold text-ink-1'>
             {expectedText}
           </p>
@@ -42,7 +43,7 @@ export function RosterWaiting({
           style={{ height: VALUE_PLACE_PLOT_HEIGHT }}
         />
       </section>
-      <section className={PANEL} data-slot='floor-spread-panel'>
+      <section className={`post-spread min-w-0 ${PANEL}`} data-slot='floor-spread-panel'>
         <div className='flex flex-wrap items-baseline justify-between gap-3'>
           <p className='text-label font-bold text-ink-1'>하한선 둘레 분포</p>
           <span className='text-table text-ink-3'>&nbsp;</span>
@@ -55,7 +56,7 @@ export function RosterWaiting({
         />
         <Skeleton aria-hidden className='h-16 w-full rounded-summary' />
       </section>
-      <section className={PANEL} data-slot='roster-panel'>
+      <section className={`post-roster min-w-0 ${PANEL}`} data-slot='roster-panel'>
         <p className='text-label font-bold text-ink-1'>명단</p>
         {ROSTER_ROWS.map((row) => (
           <Skeleton key={row} aria-hidden className='h-8 w-full' />
