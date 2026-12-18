@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   binTip,
   distributionSummary,
+  foldedNote,
   markTip,
   medianLabel,
   overflowNote
@@ -16,6 +17,15 @@ describe('분포 표시 모델 글(distribution-view)', () => {
         '우리 사업장이 넣은 값 3건도 함께 표시했어요. 그중 1건은 하한선 아래예요. ' +
         '하한선보다 0.300%p 넘게 높은 공고 4건은 그래프에 담지 않았어요.'
     );
+  });
+
+  test('축 왼쪽 끝보다 아래로 넣은 내 값은 맨 왼쪽에 모아 그린다고 말하고, 없으면 글이 없다', () => {
+    const axis = { minPp: '-0.05', maxPp: '0.3', ticksPp: ['0', '0.1', '0.2', '0.3'] };
+    const mark = (gapPp: string) => ({ gapPp, businessName: '한빛미트', dateText: '12-03', won: false });
+    expect(
+      foldedNote({ ...SAMPLE_DISTRIBUTION, axis, marks: [mark('-0.2'), mark('-0.06'), mark('-0.01')] })
+    ).toBe('하한선보다 0.05%p 넘게 낮춰 낸 값 2건은 맨 왼쪽에 모아 그려요.');
+    expect(foldedNote({ ...SAMPLE_DISTRIBUTION, axis, marks: [mark('-0.01')] })).toBeNull();
   });
 
   test('가운데가 하한선 아래면 낮다고 말한다', () => {

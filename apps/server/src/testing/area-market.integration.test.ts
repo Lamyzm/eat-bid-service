@@ -194,6 +194,14 @@ describe("심화 분석 지역 PostgreSQL 읽기(#926)", () => {
       expect(read.months[0]).toEqual({ month: "2025-12", auctionCount: 0, aboveFloorPp: { kind: "too-few", count: 0 } });
       expect(read.months.find((month) => month.month === "2026-07")?.auctionCount).toBe(30);
 
+      // 고운 칸(core9)은 0~+0.3%p를 0.01%p로 센다. 0.2001은 [0.20, 0.21) 칸이다.
+      const fine = areaDistributionV1ResponseSchema.parse(toAreaDistributionResponse(await Effect.runPromise(
+        market.distribution({ eligibilityAreaId: BIG, period: "12m", conditions: none }, "fine"))));
+      expect(fine.bins).toHaveLength(32);
+      expect(fine.bins.filter((bin) => bin.count > 0).map((bin) => [bin.fromPp?.value, bin.toPp?.value, bin.count])).toEqual([
+        ["0.1000", "0.1100", 25], ["0.2000", "0.2100", 25],
+      ]);
+
       const small = areaDistributionV1ResponseSchema.parse(toAreaDistributionResponse(
         await Effect.runPromise(market.distribution({ eligibilityAreaId: SMALL, period: "12m", conditions: none }))));
       expect([small.tooFew, small.bins, small.meta.sampleCount]).toEqual([true, [], 49]);

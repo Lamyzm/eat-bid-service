@@ -1,11 +1,13 @@
 /**
- * @module 책임: 지역 낙찰 값 판 — 답 숫자(낙찰 값 가운데 · 하한선보다), 그림 띠(조건 단추 ‖ 크게 보기), 그림 위 범례(낙찰 값·내 사업장 넣은
- * 값·가운데·전국 낙찰 켜고 끄기), 점 그림 — 을 조건 하나로 묶어 그린다. 표본이 50건 아래면 그림 대신 공고 표다.
+ * @module 책임: 지역 낙찰 값 판 — 답 숫자(낙찰 값 가운데 · 하한선보다), 그림 띠(조건 단추·보기 분절 ‖ 크게 보기), 첫 그림 낙찰 값 분포 막대
+ * (0~+0.3%p, core9)와 점 그림 보기 — 을 조건 하나로 묶어 그린다. 표본이 50건 아래면 그림 대신 공고 표다.
  */
 'use client';
 
+import type { AreaDistributionV1Response } from '@eatbid/contracts/api/v1/analysis';
 import { customerStateCopy } from '@eatbid/state-words';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
+
 
 import { formatCount, formatPercentPointDelta } from '@/shared/lib/number-format';
 import type { AnalysisPeriod } from '@/shared/lib/analysis-search';
@@ -22,6 +24,7 @@ import { useNationalHaze, type NationalHazeState } from '../hooks/use-national-h
 import { overTopCount, topPp } from '../utils/award-dots';
 import type { ConditionsView } from '../utils/present-conditions';
 import type { AwardsView } from '../utils/present-awards';
+import { AreaBars, type ChartShape, ShapeSegmented } from './area-bars';
 import { AreaConditions } from './area-conditions';
 import { AwardExpand } from './award-expand';
 import { AwardPlot } from './award-plot';
@@ -46,6 +49,7 @@ export function DistributionPanel({
   answerSample,
   conditions,
   awards,
+  bars,
   record,
   businessIds
 }: {
@@ -55,6 +59,8 @@ export function DistributionPanel({
   readonly answerSample: string | null;
   readonly conditions: ConditionsView;
   readonly awards: AwardsView;
+  /** 분포 막대의 서버 구간이다. 없으면 점 그림만 둔다. */
+  readonly bars: AreaDistributionV1Response | null;
   readonly record: RecordView;
   readonly businessIds: readonly string[];
 }) {
@@ -62,7 +68,10 @@ export function DistributionPanel({
   const [showAwards, setShowAwards] = useState(true);
   const [showMine, setShowMine] = useState(true);
   const [hazeOn, setHazeOn] = useState(false);
-  const haze = useNationalHaze(period, hazeOn && awards.kind === 'dots');
+  // 첫 그림은 분포 막대다(core9). 점 그림은 공고 하나하나를 날짜와 함께 보고 싶을 때 고른다.
+  const [shape, setShape] = useState<ChartShape>('bars');
+  const shown: ChartShape = bars === null ? 'dots' : shape;
+  const haze = useNationalHaze(period, hazeOn && awards.kind === 'dots' && shown === 'dots');
   const bids =
     record.kind === 'rows'
       ? record.bids.filter((bid) => businessId === null || bid.businessId === businessId)
@@ -97,8 +106,19 @@ export function DistributionPanel({
             <FewAwardsTable rows={awards.rows} />
           )}
         </>
+      ) : shown === 'bars' && bars !== null ? (
+        <AreaBars
+          response={bars}
+          medianPp={awards.medianPp}
+          bids={bids}
+          conditions={conditions}
+          shapes={<ShapeSegmented value={shown} onChange={setShape} />}
+          showMine={showMine}
+          setShowMine={setShowMine}
+        />
       ) : (
         <Plot
+          shapes={bars === null ? null : <ShapeSegmented value={shown} onChange={setShape} />}
           title={title}
           period={period}
           awards={awards}
@@ -113,6 +133,7 @@ export function DistributionPanel({
 }
 
 function Plot({
+  shapes,
   title,
   period,
   awards,
@@ -121,6 +142,7 @@ function Plot({
   toggles,
   haze
 }: {
+  readonly shapes: ReactNode;
   readonly title: string;
   readonly period: AnalysisPeriod;
   readonly awards: Extract<AwardsView, { kind: 'dots' }>;
@@ -202,6 +224,7 @@ function Plot({
       >
         {/* 조건 단추는 좁은 띠에서도 접지 않는다 — 칩 글(`지난 12달`)이 짧고, `⋯`로 접으면 무엇을 고르는 단추인지 안 보인다. */}
         <AreaConditions view={conditions} />
+        {shapes}
       </PlotBand>
       {plot.overCount === 0 ? null : (
         <p className='sr-only'>{`하한선보다 ${formatPercentPointDelta(top.toFixed(3)).replace(/^\+/, '')} 넘게 낙찰된 공고 ${formatCount(plot.overCount)}은 그림 위 끝 밖이라 그리지 않았어요.`}</p>

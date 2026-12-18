@@ -49,9 +49,10 @@ export function AreaDistributionSlot({
       </PlotBand>
       {/* 두 보기를 같은 자리에 갈아 끼운다. 숨은 보기의 그림은 그리지 않는다(ECharts를 받지 않는다). */}
       {chart === 'curve' ? (
-        <AreaCumulative view={shown} marks={marks} />
+        <AreaCumulative view={shown} marks={marks} grow={false} />
       ) : (
-        <AreaDistribution view={shown} label='낙찰 값 분포' marks={marks} />
+        // 판 안 그림은 시안 높이에 머문다(core9) — 넓게 보는 자리는 크게 보기 판이다.
+        <AreaDistribution view={shown} label='낙찰 값 분포' marks={marks} grow={false} />
       )}
     </div>
   );
