@@ -1,8 +1,8 @@
 /**
- * @module 책임: 공고 한 줄의 사업장 값 칸 — 값이 나오는 사업장마다의 값 칸과 `값 안 받는 곳 N곳`, 좁은 폭의 값 범위 한 줄 — 을 그린다.
+ * @module 책임: 공고 한 줄의 사업장 값 칸 갈래 — 값 칸 줄(`ValueRun`)과 `값 안 받는 곳 N곳`, 값을 드리지 않는 공고의 `–`, 좁은 폭의 값 범위 한 줄 — 를 고른다.
  * 어느 사업장 칸을 둘지는 표시 모델(`present-business-values`)이 정했다.
  */
-import { BidValueCell, ModelTag } from '@/entities/bid-value-cell/components/bid-value-cell';
+import { BidValueCell } from '@/entities/bid-value-cell/components/bid-value-cell';
 import { ReasonTip } from '@/entities/bid-value-cell/components/reason-tip';
 import { cn } from '@/shared/lib/cn';
 import { formatCount } from '@/shared/lib/number-format';
@@ -10,29 +10,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 
 import type {
   BusinessValuesView,
-  FoldedEntry,
   NotReceivingEntry,
   RowValues
 } from '../utils/present-business-values';
+import { EntryList } from './entry-list';
+import { ValueRun } from './value-run';
 
 const DASH = 'shrink-0 font-normal text-ink-3';
-
-/** 사업장 이름과 값 한 줄씩이다. 좁은 폭의 범위 한 줄이 눌러 여는 목록이다. */
-function EntryList({ entries }: { readonly entries: readonly FoldedEntry[] }) {
-  return (
-    <ul className='grid max-w-80 gap-1'>
-      {entries.map((entry) => (
-        <li key={entry.name} className='flex min-w-0 items-baseline justify-between gap-3'>
-          <span className='min-w-0 break-keep text-ink-2'>{entry.name}</span>
-          <span className='inline-flex shrink-0 items-center gap-1.5'>
-            <span className='font-semibold text-ink-1 tabular-nums'>{entry.text}</span>
-            {entry.model === null ? null : <ModelTag name={entry.model} />}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** 값 칸 뒤 `값 안 받는 곳 N곳`이다. 어느 사업장이 왜 빠졌는지는 팁과 숨은 글이 사업장마다 한 줄씩 말한다. */
 function NotReceivingCount({ entries }: { readonly entries: readonly NotReceivingEntry[] }) {
@@ -52,19 +36,7 @@ function Entries({ view }: { readonly view: BusinessValuesView }) {
     case 'values':
       return (
         <>
-          {/* 값 칸은 접지 않고 줄에 잇달아 둔다(시안 work.html). 칸 폭을 넘는 칸은 반쯤 잘리지 않고 칸째 다음 줄로 넘어가 눈에서
-              숨고(낭독은 다 읽는다), `값 안 받는 곳 N곳`은 그 밖에 서서 늘 보인다. */}
-          <span className='work-value-run'>
-            {view.entries.map((entry) => (
-              <BidValueCell
-                key={entry.businessId}
-                cell={entry.cell}
-                name={entry.name}
-                model={entry.model}
-                className='work-value shrink-0'
-              />
-            ))}
-          </span>
+          <ValueRun entries={view.entries} all={view.all} />
           <NotReceivingCount entries={view.notReceiving} />
         </>
       );

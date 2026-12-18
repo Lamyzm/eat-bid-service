@@ -18,7 +18,7 @@ function School({ row }: { readonly row: WorkRowView }) {
     return (
       <Link
         href={row.href}
-        className='flex min-w-0 items-center self-stretch px-1 text-ink-3 hover:text-ink-1'
+        className='flex min-h-6 w-6 shrink-0 items-center self-stretch text-ink-3 hover:text-ink-1'
       >
         <span
           aria-hidden='true'

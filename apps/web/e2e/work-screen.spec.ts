@@ -127,8 +127,12 @@ for (const width of [1366, 1920, 3840, 400] as const) {
           element.scrollWidth >= element.clientWidth
       );
       expect(clipped, '긴 이름은 끝을 말줄임한다').toBe(true);
-      // 값 칸은 접지 않는다(`N곳 더보기` 없음). 지역 미정 사업장은 줄에서 `값 안 받는 곳 N곳`으로 센다(확정 시안 work.html).
+      // 값 칸은 접지 않고 잇달아 두고(확정 시안 work.html) 값 칸이 둘 이상인 줄은 `전체 N곳` 단추로 사업장마다의 값을 연다. 지역 미정
+      // 사업장은 `값 안 받는 곳 N곳`이다.
       await expect(list(page).getByRole('button', { name: /곳 더보기$/ })).toHaveCount(0);
+      await expect(
+        list(page).getByRole('button', { name: '사업장 8곳 값 전체 보기' }).first()
+      ).toBeVisible();
       await expect(list(page).getByText('값 안 받는 곳 2곳').first()).toBeVisible();
     } else {
       // 좁은 폭은 사업장 칸 대신 값 범위 한 줄이다(소수 셋, 단위 %).
@@ -235,12 +239,13 @@ test('조건 판은 사업장을 한 묶음으로 두고 넣을 지역이 미정
   page
 }) => {
   await openWork(page, 1366);
-  // 사업장을 값이 나오는 곳과 아닌 곳으로 나눠 부르지 않는다(2026-12-15 사장님 결정).
-  await expect(page.getByText(/값 (안 )?받는 곳/)).toHaveCount(0);
+  // 조건 단추와 조건 판은 사업장을 값이 나오는 곳과 아닌 곳으로 나눠 부르지 않는다(2026-12-15 사장님 결정). 줄의 `값 안 받는 곳 N곳`은
+  // 확정 시안 work.html의 값 칸 글이라 목록에만 있다(#1106).
   const chip = page.getByRole('button', { name: /^사업장 10곳/ });
   await expect(chip).toHaveText(/^사업장 10곳$/);
   await chip.click();
   const panel = page.getByRole('dialog', { name: '조건' });
+  await expect(panel.getByText(/값 (안 )?받는 곳/)).toHaveCount(0);
   await expect(panel.getByText('사업장', { exact: true })).toBeVisible();
   const rows = panel.locator('[data-slot="condition-row"]');
   const businessRows = rows.filter({ has: page.locator('[data-slot="badge"]') });
