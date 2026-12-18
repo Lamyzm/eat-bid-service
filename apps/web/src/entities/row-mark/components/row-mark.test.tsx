@@ -11,7 +11,7 @@ describe('줄 앞 모양(row-mark)', () => {
     const svg = screen.container.querySelector('svg');
     expect(svg?.getAttribute('aria-hidden')).toBe('true');
     expect(svg?.getAttribute('width')).toBe('16');
-    expect(screen.getByText('명단 대기').className).toContain('sr-only');
+    expect(screen.getByText('명단 나오기 전').className).toContain('sr-only');
   });
 
   test('파랑을 쓰지 않는다: 하한미달만 빨강 표시색이고 나머지는 회색·검정이다', () => {

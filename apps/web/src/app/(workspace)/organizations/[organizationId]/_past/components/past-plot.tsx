@@ -20,8 +20,13 @@ import type {
   MonthTick,
   PastRow
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
-import { keyboardOrder, PAST_PLOT_HEIGHT, pastPlotModel } from '../utils/past-plot';
-import { overflowLine } from '../utils/past-overflow';
+import {
+  keyboardOrder,
+  OVERFLOW_LINE_PX,
+  PAST_PLOT_HEIGHT,
+  pastPlotModel
+} from '../utils/past-plot';
+import { overflowLines } from '../utils/past-overflow';
 import { PAST_LEGEND_HEIGHT, pastPicked } from '../utils/past-legend';
 import { type TrendLine, trendLegendRows } from '../utils/national-trend';
 import { NationalHaze, TrendLines } from './past-national-layers';
@@ -135,10 +140,14 @@ function PlotLayers({
       <text x={model.plotRight + 8} y={model.floorY + 4} className='fill-danger text-label'>
         하한선
       </text>
-      {/* 위 끝을 넘은 공고는 점 대신 그림 왼쪽 위 여백의 한 줄로 센다(core9 school.html). 판 밖 설명 줄이 아니라 그림 안이라 판이 두꺼워지지
-          않는다(사장님 지적 12-16). 낭독기는 판의 숨은 문장이 말한다(SVG 글의 aria-label은 읽히지 않는다). */}
+      {/* 위 끝을 넘은 공고는 점 대신 그림 왼쪽 위 여백의 두 줄로 센다(core9 school.html, 문장은 #1136). 판 밖 설명 줄이 아니라 그림 안이라
+          판이 두꺼워지지 않는다(사장님 지적 12-16). 낭독기는 판의 숨은 문장이 말한다(SVG 글의 aria-label은 읽히지 않는다). */}
       <text x={0} y={13} aria-hidden='true' className='fill-ink-2 text-label tabular-nums'>
-        {overflowLine(props)}
+        {overflowLines(props).map((line, index) => (
+          <tspan key={line} x={0} dy={index === 0 ? 0 : OVERFLOW_LINE_PX}>
+            {line}
+          </tspan>
+        ))}
       </text>
       {props.trends === undefined || props.trends.length === 0 ? null : (
         <TrendLines

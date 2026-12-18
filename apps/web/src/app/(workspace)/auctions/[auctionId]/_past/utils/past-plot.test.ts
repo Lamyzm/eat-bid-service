@@ -41,10 +41,12 @@ describe('지난 낙찰 점 그림 좌표', () => {
     expect(model.dots.map((dot) => dot.id)).toEqual(['area-9', '1', '3']);
   });
 
-  test('넘는 공고 한 줄은 ▲와 건수로 말하고 없으면 없다고 말한다', () => {
-    expect(pastOverflowText(['0.0250', '0.4500', '3.5000'])).toBe('▲ +0.3%p 넘는 공고 2건');
-    expect(pastOverflowText(['0.0250', '0.3000'])).toBe('+0.3%p 넘는 공고 없음');
-    expect(pastOverflowText([])).toBe('+0.3%p 넘는 공고 없음');
+  test('넘게 낙찰된 공고는 기호 없이 한 문장으로 말하고 없으면 문장을 내지 않는다', () => {
+    expect(pastOverflowText(['0.0250', '0.4500', '3.5000'])).toBe(
+      '하한선보다 0.3%p 넘게 낙찰된 2건은 그림에 나오지 않아요'
+    );
+    expect(pastOverflowText(['0.0250', '0.3000'])).toBeNull();
+    expect(pastOverflowText([])).toBeNull();
   });
 
   test('하한선 위 점은 하한선보다 위에 놓인다', () => {

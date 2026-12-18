@@ -52,7 +52,7 @@ function HeadingFacts({ items }: { readonly items: readonly Fact[] }) {
                 {item.detail === null ? (
                   <>
                     <Skeleton className='inline-block h-4 w-14 align-middle' />
-                    <span className='sr-only'>명단 대기</span>
+                    <span className='sr-only'>명단 나오기 전</span>
                   </>
                 ) : (
                   item.detail

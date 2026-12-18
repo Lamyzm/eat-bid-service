@@ -3,9 +3,9 @@ import { describe, expect, test } from 'bun:test';
 import { presentRowMark, type RowMarkKind } from './present-row-mark';
 
 describe('줄 앞 모양 매핑', () => {
-  test('기다리는 상태(계산 전·명단 대기·개찰 전)는 모두 점선 원이고 숨은 낱말은 상태 이름이다', () => {
+  test('기다리는 상태(계산 전·명단 나오기 전·개찰 전)는 모두 점선 원이고 숨은 낱말은 상태 이름이다', () => {
     expect(presentRowMark('value-pending')).toEqual({ shape: 'pending', label: '계산 전' });
-    expect(presentRowMark('roster-waiting')).toEqual({ shape: 'pending', label: '명단 대기' });
+    expect(presentRowMark('roster-waiting')).toEqual({ shape: 'pending', label: '명단 나오기 전' });
     expect(presentRowMark('before-opening')).toEqual({ shape: 'pending', label: '개찰 전' });
   });
 

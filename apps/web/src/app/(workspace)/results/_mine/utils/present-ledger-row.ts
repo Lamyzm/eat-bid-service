@@ -139,7 +139,7 @@ function resultOf(row: MyAuctionLedgerRowWire, before: boolean): LedgerRowView['
     case 'unknown':
       return { text: '결과 모름', tone: 'quiet', sub: null };
     case 'roster-pending':
-      return { text: before ? '개찰 전' : '명단 대기', tone: 'quiet', sub: null };
+      return { text: before ? '개찰 전' : '명단 나오기 전', tone: 'quiet', sub: null };
   }
 }
 

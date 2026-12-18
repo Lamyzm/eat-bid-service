@@ -30,7 +30,10 @@ export function RosterWaiting({
       {/* 줄마다 실제 판(`value-place-panel.tsx`·`floor-spread-panel.tsx`)과 같은 높이다. */}
       <section className={`post-place min-w-0 ${PANEL}`} data-slot='value-place-panel'>
         <div className='grid gap-1'>
-          <p className='text-table text-ink-2'>값이 놓인 자리 · 기초금액 대비 · 낙찰 값</p>
+          <div className='flex flex-wrap items-baseline gap-x-2'>
+            <p className='text-table font-semibold text-ink-1'>업체들이 넣은 값</p>
+            <span className='text-label text-ink-3'>단위: 기초금액 대비 %</span>
+          </div>
           {/* 감싼 묶음은 칸을 만들지 않는(`contents`) 요소라 옛 엔진이 그 역할을 지우므로, 알림은 이 글 자체가 맡는다. */}
           <p
             role='status'

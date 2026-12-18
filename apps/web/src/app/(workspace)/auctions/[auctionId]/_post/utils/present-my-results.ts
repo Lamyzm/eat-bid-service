@@ -34,7 +34,7 @@ const WORD: Record<Exclude<OpenedRow['result'], 'not-bid'>, string> = {
   'below-floor': '하한미달',
   failed: '유찰',
   unknown: '결과 모름',
-  'roster-pending': '명단 대기'
+  'roster-pending': '명단 나오기 전'
 };
 
 /** 부호 없는 %p 글이다. 문장에서는 `아래`·`위` 낱말이 방향을 말한다. */
@@ -105,7 +105,7 @@ export function presentMyResults(
   return { results, notBid };
 }
 
-/** 명단 대기 동안의 내 결과다. 넣었는지도 아직 모르므로 사업장마다 `명단 대기` 한 줄이다. */
+/** 명단 대기 동안의 내 결과다. 넣었는지도 아직 모르므로 사업장마다 `명단 나오기 전` 한 줄이다. */
 export function presentWaitingResults(
   businesses: readonly BusinessRef[],
   businessIds: readonly string[]
@@ -120,8 +120,8 @@ export function presentWaitingResults(
         name: business.name,
         mark: 'roster-waiting' as const,
         valueText: null,
-        statusText: '명단 대기',
-        // core9 시안: 상태는 오른쪽 `명단 대기`, 줄은 `내 값 –`과 결과 줄 자리 둘.
+        statusText: '명단 나오기 전',
+        // core9 시안: 상태는 오른쪽 `명단 나오기 전`(#1136 문장), 줄은 `내 값 –`과 결과 줄 자리 둘.
         lines: ['내 값 –'],
         pendingLines: 2,
         shown: null,

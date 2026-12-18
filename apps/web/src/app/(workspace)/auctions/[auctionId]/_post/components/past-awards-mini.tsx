@@ -12,7 +12,7 @@ import {
   filterPast,
   medianGap
 } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/filter-past';
-import { pastOverflowText } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-plot';
+import { PastOverflowLine } from '@/app/(workspace)/auctions/[auctionId]/_past/components/past-overflow-line';
 import type { PastAwardsView } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-view';
 import { kstClockOfEpoch } from '@/app/(workspace)/auctions/[auctionId]/_utils/kst-time';
 import { PAST_MINI_PLOT_HEIGHT } from '../utils/panel-heights';
@@ -63,7 +63,7 @@ export function PastAwardsMini({
         <EmptyState title='지난 1년 하한율이 같은 낙찰이 없어요' />
       ) : (
         <>
-          <p className='text-table text-ink-2'>{pastOverflowText(rows.map((row) => row.gapPp))}</p>
+          <PastOverflowLine gaps={rows.map((row) => row.gapPp)} />
           <PastAwardsPlot
             view={view}
             rows={rows}

@@ -40,7 +40,7 @@ describe('결과 한 줄 표시', () => {
       (row) => row.result === 'roster-pending' && !isBeforeOpening(row, RESULTS_NOW)
     );
     const before = pick((row) => isBeforeOpening(row, RESULTS_NOW));
-    expect(view(waiting).result.text).toBe('명단 대기');
+    expect(view(waiting).result.text).toBe('명단 나오기 전');
     expect(view(waiting).mark).toBe('roster-waiting');
     expect(view(before).result.text).toBe('개찰 전');
     expect(view(before).beforeOpening).toBe(true);

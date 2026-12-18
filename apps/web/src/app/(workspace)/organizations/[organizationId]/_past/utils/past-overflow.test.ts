@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { PastRow } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
-import { overflowLine, overflowSentence } from './past-overflow';
+import { overflowLines, overflowSentence } from './past-overflow';
 
 function row(id: string, at: number, gapPp: string, dateText = `d${at}`): PastRow {
   return {
@@ -41,33 +41,35 @@ const rows = [
 ];
 
 describe('학교 지난 공고 그림의 넘는 공고 한 줄', () => {
-  test('위 끝 +0.3%p를 넘는 낙찰 공고를 ▲와 건수로 센다', () => {
-    expect(overflowLine({ rows, from: 0, to: 100, top: 0.3, business: null })).toBe(
-      '▲ +0.3%p 넘는 공고 2건'
-    );
+  test('위 끝 +0.3%p를 넘게 낙찰된 공고를 기호 없이 뜻이 끊기지 않는 두 줄로 센다', () => {
+    expect(overflowLines({ rows, from: 0, to: 100, top: 0.3, business: null })).toEqual([
+      '하한선보다 0.3%p 넘게 낙찰된 2건은',
+      '그림에 나오지 않아요'
+    ]);
   });
 
-  test('고른 사업장의 넣은 자리가 위 끝을 넘으면 업체 이름과 함께 덧붙인다', () => {
+  test('고른 사업장의 넣은 자리가 위 끝을 넘으면 업체 이름과 넣은 값 건수를 함께 말한다', () => {
     expect(
-      overflowLine({
+      overflowLines({
         rows,
         from: 0,
         to: 100,
         top: 0.3,
         business: { businessId: 'b1', name: '가야축산' }
       })
-    ).toBe('▲ +0.3%p 넘는 공고 2건 · 가야축산 값 1건은 위 끝 밖');
+    ).toEqual([
+      '하한선보다 0.3%p 넘게 낙찰된 2건과',
+      '가야축산이 넣은 값 1건은 그림에 나오지 않아요'
+    ]);
   });
 
-  test('크게 보기에서 확대한 기간 밖 공고는 세지 않고 없으면 없다고 말한다', () => {
-    expect(overflowLine({ rows, from: 0, to: 15, top: 0.3, business: null })).toBe(
-      '+0.3%p 넘는 공고 없음'
-    );
+  test('크게 보기에서 확대한 기간 밖 공고는 세지 않고 넘는 것이 없으면 줄을 비운다', () => {
+    expect(overflowLines({ rows, from: 0, to: 15, top: 0.3, business: null })).toEqual([]);
   });
 });
 
 describe('낭독기가 읽는 위 끝 밖 문장', () => {
-  test('보이는 줄과 같은 수로 낙찰 공고와 고른 사업장의 넣은 값을 함께 말한다', () => {
+  test('보이는 줄과 같은 문장으로 낙찰 공고와 고른 사업장이 넣은 값을 함께 말한다', () => {
     expect(
       overflowSentence({
         rows,
@@ -76,9 +78,7 @@ describe('낭독기가 읽는 위 끝 밖 문장', () => {
         top: 0.3,
         business: { businessId: 'b1', name: '가야축산' }
       })
-    ).toBe(
-      '하한선보다 0.3%p 넘게 낙찰된 공고 2건, 가야축산의 값 중 하한선보다 0.3%p 넘는 값 1건은 그림 위 끝 밖이라 그리지 않았어요.'
-    );
+    ).toBe('하한선보다 0.3%p 넘게 낙찰된 2건과 가야축산이 넣은 값 1건은 그림에 나오지 않아요.');
   });
 
   test('보이는 기간에 넘는 것이 없으면 말하지 않는다', () => {

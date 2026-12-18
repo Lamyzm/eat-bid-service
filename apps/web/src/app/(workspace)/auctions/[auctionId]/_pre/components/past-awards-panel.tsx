@@ -14,7 +14,7 @@ import {
   medianGap,
   pastCountText
 } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/filter-past';
-import { pastOverflowText } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-plot';
+import { PastOverflowLine } from '@/app/(workspace)/auctions/[auctionId]/_past/components/past-overflow-line';
 import type { PastAwardsView } from '@/app/(workspace)/auctions/[auctionId]/_past/utils/past-view';
 import { useAreaPoints } from '../hooks/use-area-points';
 import { usePastConditions } from '../hooks/use-past-conditions';
@@ -53,7 +53,7 @@ export function PastAwardsPanel({ view }: { readonly view: PastAwardsView }) {
         onAreaChange={setAreaOn}
         area={area}
       />
-      <p className='text-table text-ink-2'>{pastOverflowText(rows.map((row) => row.gapPp))}</p>
+      <PastOverflowLine gaps={rows.map((row) => row.gapPp)} />
       <PastAwardsPlot
         view={view}
         rows={rows}

@@ -38,7 +38,10 @@ export async function readOpenRows(
   );
 }
 
-/** 같은 날 공고마다 품목을 읽는다. 장부 줄에는 품목이 없다. 못 읽은 공고는 품목 모름으로 둔다 — 줄 하나 때문에 화면을 실패로 만들지 않는다. */
+/**
+ * 같은 날 공고마다 품목을 읽는다. 장부 줄에는 품목이 없다. 품목이 없으면 eaT 공고명을 대신 쓴다 — 공고명에 품목 낱말이 드는 일이 많아 사장님이
+ * eaT에서 보던 이름으로 알아본다(#1136). 못 읽은 공고는 품목 모름으로 둔다 — 줄 하나 때문에 화면을 실패로 만들지 않는다.
+ */
 export async function readItems(
   ids: readonly string[],
   readAuction: (input: { readonly auctionId: string }) => Promise<AuctionRead>
@@ -49,7 +52,9 @@ export async function readItems(
       const read = reads[index];
       return [
         auctionId,
-        read?.kind === 'auction' ? (read.response.classification?.itemLabel ?? null) : null
+        read?.kind === 'auction'
+          ? (read.response.classification?.itemLabel ?? read.response.identity.title ?? null)
+          : null
       ];
     })
   );

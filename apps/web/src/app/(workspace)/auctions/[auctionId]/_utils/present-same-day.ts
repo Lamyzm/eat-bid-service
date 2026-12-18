@@ -12,7 +12,7 @@ import { moneyText } from './base-rate';
 import type { SameDayLine } from './heading-view';
 import { kstClock, kstDate } from './kst-time';
 
-/** 품목을 모르는 공고다. 긴 공고 이름은 오른쪽 칸에 들어가지 않아 품목 자리를 대신하지 않는다. */
+/** 품목도 공고명도 모르는 공고다. 공고명은 품목이 없을 때 그 자리를 대신하고, 판 폭보다 길면 말줄임으로 끝난다(#1136). */
 const UNKNOWN_ITEM = '품목 모름';
 
 /** 품목 줄 글이다. eaT 품목 라벨은 쉼표 앞뒤에 빈칸이 들쭉날쭉해(`육류 , 가금류`) 읽을 때 끊기므로 쉼표 둘레 빈칸만 고른다. 낱말은 바꾸지 않는다. */
@@ -37,7 +37,7 @@ export function sameDayOpenRows(
   return rows.filter((row) => row.auctionAttemptId !== auctionId);
 }
 
-/** 개찰 전 줄이다. 목록 줄에 품목이 없으면 공고 상세에서 읽은 품목(`items`)을 쓴다. */
+/** 개찰 전 줄이다. 목록 줄에 품목이 없으면 공고 상세에서 읽은 품목(`items`)을, 그것도 없으면 목록 줄의 공고명을 쓴다. */
 export function sameDayFromOpen(
   rows: readonly OpenAuction[],
   items: ReadonlyMap<string, string | null>
@@ -45,9 +45,9 @@ export function sameDayFromOpen(
   return rows.map((row) => ({
     auctionId: row.auctionAttemptId,
     href: buildAuctionRoute({ auctionId: row.auctionAttemptId }),
-    itemText: itemText(row.itemLabel ?? items.get(row.auctionAttemptId)),
+    itemText: itemText(row.itemLabel ?? items.get(row.auctionAttemptId) ?? row.title),
     amountText: row.baseAmount === null ? '–' : moneyText(row.baseAmount.amount),
-    detail: null
+    detail: []
   }));
 }
 
@@ -70,7 +70,10 @@ export function sameDayIdsFromPast(
     .map((row) => row.auctionId);
 }
 
-/** 개찰 뒤 줄이다. 한 줄 사실은 개찰 시각·참여·하한선과 차이다. */
+/**
+ * 개찰 뒤 줄이다. 사실은 두 줄 — 개찰 시각·참여, 그리고 하한선과 차이 — 이다. 차이 숫자를 `·` 띠 끝에 붙이면 무엇과의 차이인지 말이 없어
+ * 소리 내 읽기에서 막혔다(#1136). 이름은 같은 화면 점그림 팁과 같다.
+ */
 export function sameDayFromPast(
   past: PastAwardsView,
   rows: readonly AuctionLedgerRowWire[],
@@ -87,7 +90,10 @@ export function sameDayFromPast(
         href: buildAuctionRoute({ auctionId: row.auctionId }),
         itemText: itemText(items.get(row.auctionId)),
         amountText: row.baseText,
-        detail: `${openedAt === undefined ? '' : `${kstClock(openedAt)} 개찰 · `}참여 ${row.bidderText} · ${row.gapText}`
+        detail: [
+          `${openedAt === undefined ? '' : `${kstClock(openedAt)} 개찰 · `}참여 ${row.bidderText}`,
+          `하한선과 차이 ${row.gapText}`
+        ]
       };
     });
 }

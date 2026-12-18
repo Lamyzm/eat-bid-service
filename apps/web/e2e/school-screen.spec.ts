@@ -253,22 +253,27 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     ).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('지난 공고 그림 세로 위 끝은 +0.3%p로 서고 넘는 공고는 그림 위 한 줄로 세며 크게 보기에서 확대해도 위 끝은 그대로다', async ({
+  test('지난 공고 그림 세로 위 끝은 +0.3%p로 서고 넘는 공고는 그림 위 문장으로 세며 크게 보기에서 확대해도 위 끝은 그대로다', async ({
     page
   }) => {
     await open(page, 1366);
     const past = page.locator('[data-slot="school-past"]');
     await expect(levels(past)).toHaveText(['+0.1%p', '+0.2%p', '+0.3%p']);
-    await expect(past.locator('svg text', { hasText: /\+0\.3%p 넘는 공고/ })).toHaveCount(1);
+    await expect(
+      past.locator('svg text', { hasText: /하한선보다 0\.3%p 넘게 낙찰된/ })
+    ).toHaveCount(1);
     await past.getByRole('button', { name: '크게 보기' }).click();
     const dialog = page.getByRole('dialog', { name: /지난 공고$/ });
+    const overflow = dialog.locator('svg text', { hasText: /하한선보다 0\.3%p 넘게 낙찰된/ });
+    await expect(overflow).toHaveCount(1);
     await dialog
       .getByRole('group', { name: '방향키로 점을 옮기면 공고마다 낙찰 값을 읽어 줘요' })
       .focus();
     for (let step = 0; step < 4; step += 1) await page.keyboard.press('+');
     for (let step = 0; step < 10; step += 1) await page.keyboard.press('Shift+ArrowLeft');
     await expect(levels(dialog)).toHaveText(['+0.1%p', '+0.2%p', '+0.3%p']);
-    await expect(dialog.locator('svg text', { hasText: /\+0\.3%p 넘는 공고/ })).toHaveCount(1);
+    // 확대한 기간 안에는 위 끝을 넘게 낙찰된 공고가 없어 문장을 비운다(자리는 그림 위 여백이라 그림이 밀리지 않는다).
+    await expect(overflow).toHaveCount(0);
   });
 
   test('지난 공고 점 그림은 방향키로 점을 옮겨 공고마다 낙찰 값을 읽어 준다', async ({ page }) => {
