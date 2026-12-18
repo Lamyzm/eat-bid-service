@@ -18,7 +18,9 @@ export function WorkFrame({
   readonly children: ReactNode;
 }) {
   return (
-    <PageFrame width='flow' streams labelledBy='work-title' slot='work-screen' className='gap-4'>
+    // 폭은 흐름 꼴 1360 + 줄기(screen-system §4, 2026-12-16 사장님 확정 꼴 문법 — 시안 core9의 wide 1760을 대체). 위 여백은 시안처럼
+    // 머리 바로 아래 8이다(머리 52 + 8 = 시안 머리 60 자리).
+    <PageFrame width='flow' streams labelledBy='work-title' slot='work-screen' className='gap-4 pt-2 lg:pt-2'>
       {/* 숨은 글의 -1px 여백을 지워 숨은 제목도 로고와 같은 세로줄(#305)에 선다. */}
       <h1 id='work-title' className='sr-only m-0'>
         넣을 공고
