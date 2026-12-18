@@ -19,7 +19,19 @@ export const nationalAreaRowSchema = z.strictObject({
   auctionCount: nonNegativeCountSchema,
   aboveFloorPp: areaAboveFloorFigureSchema,
   participants: areaParticipantFigureSchema,
+  // 낙찰 판정이 있는 공고 수다(`include=awarded`일 때만). `auctionCount`는 유찰·결과 모름까지 센다.
+  awardedCount: nonNegativeCountSchema.optional(),
 }).meta({ id: "NationalAreaRow" });
+
+/**
+ * 시도 하나의 낙찰 공고 숫자다(`include=awarded`일 때만). `count`는 시도 안 어느 코드든 포함한 낙찰 공고를 한 번씩 세고, `quartile`은 그
+ * 수의 사분위(지도 칠), `aboveFloorPp`는 그 공고들의 낙찰 값 가운데다(50건 판정은 지역 줄과 같다).
+ */
+export const nationalSidoAwardedSchema = z.strictObject({
+  count: nonNegativeCountSchema,
+  quartile: z.number().int().min(1).max(4).nullable(),
+  aboveFloorPp: areaAboveFloorFigureSchema,
+}).meta({ id: "NationalSidoAwarded" });
 
 /**
  * 시도 하나다. `auctionCount`·`participants`는 시도 안 어느 코드든 포함한 공고를 **한 번씩** 센다 — 지역 줄을 더하면 함께 연 공고가 겹쳐
@@ -34,6 +46,7 @@ export const nationalSidoSchema = z.strictObject({
   participants: areaParticipantFigureSchema,
   whole: nationalAreaRowSchema.nullable(),
   areas: z.array(nationalAreaRowSchema).max(maxEligibilityAreaSelection),
+  awarded: nationalSidoAwardedSchema.optional(),
 }).meta({ id: "NationalSido" });
 
 /**
@@ -44,6 +57,8 @@ export const nationalAreasV1ResponseSchema = z.strictObject({
   sidos: z.array(nationalSidoSchema).max(64),
   ungrouped: z.array(nationalAreaRowSchema).max(maxEligibilityAreaSelection),
   meta: areaMetaSchema,
+  // 전국 낙찰 공고 수다(`include=awarded`일 때만). 한 공고를 한 번 센다.
+  awardedCount: nonNegativeCountSchema.optional(),
 }).meta({ id: "NationalAreasV1Response" });
 
 export type NationalAreaRow = z.infer<typeof nationalAreaRowSchema>;

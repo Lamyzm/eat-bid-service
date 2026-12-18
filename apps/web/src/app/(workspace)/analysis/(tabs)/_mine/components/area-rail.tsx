@@ -13,6 +13,7 @@ import { Card } from '@/shared/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 import { buildAnalysisRoute } from '@/routing/analysis';
+import { MINE_FLOOR_PERCENT } from '../utils/mine-floor';
 import type { AreaListView, AreaRowView } from '../utils/present-area-list';
 
 interface AreaRailProps {
@@ -25,7 +26,13 @@ interface AreaRailProps {
 function secondLine(row: AreaRowView): string {
   if (row.businessCount !== null && row.openCount !== null)
     return `사업장 ${formatCount(row.businessCount, '곳')} · 열린 공고 ${formatCount(row.openCount)}`;
-  return `공고 ${formatCount(row.auctionCount)}`;
+  return `낙찰 공고 ${formatCount(row.auctionCount)}`;
+}
+
+/** 줄 오른쪽 아래 글이다. 하한율 90% 공고 수가 있으면 `90% 공고 N건`(core9), 없으면 내 지역 줄만 `공고 N건`이다. */
+function countLine(row: AreaRowView): string | null {
+  if (row.floorCount !== null) return `${MINE_FLOOR_PERCENT} 공고 ${formatCount(row.floorCount)}`;
+  return row.businessCount === null ? null : `공고 ${formatCount(row.auctionCount)}`;
 }
 
 export function AreaRail({ list, period, periodLabel, businessId }: AreaRailProps) {
@@ -71,7 +78,7 @@ export function AreaRail({ list, period, periodLabel, businessId }: AreaRailProp
                     </span>
                     <span className='truncate text-table text-ink-3'>{secondLine(row)}</span>
                     <span className='text-end text-table whitespace-nowrap text-ink-3 tabular-nums'>
-                      {row.businessCount === null ? null : `공고 ${formatCount(row.auctionCount)}`}
+                      {countLine(row)}
                     </span>
                   </Link>
                 </li>

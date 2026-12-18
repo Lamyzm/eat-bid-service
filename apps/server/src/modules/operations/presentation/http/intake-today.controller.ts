@@ -52,7 +52,7 @@ export class IntakeTodayController {
         runId: query.runId ?? null,
         cursor: query.cursor === undefined ? null : BigInt(query.cursor),
       }));
-      return toIntakeTodayResponse(result);
+      return toIntakeTodayResponse(result, query.include === "item");
     } catch (error) {
       throw httpFailure(error);
     }

@@ -41,11 +41,10 @@ export function ValuePlacePanel({
     >
       <div className='grid gap-1'>
         <h2 id='value-place-title' className='text-table text-ink-2'>
-          값이 놓인 자리 · 기초금액 대비
+          값이 놓인 자리 · 기초금액 대비 · 낙찰 값
         </h2>
         {/* 답 줄과 범례 줄의 높이는 명단 대기 판(`roster-waiting.tsx`)과 같다 — 명단이 들어와 판이 바뀌어도 아래가 밀리지 않게. */}
         <div className='flex min-h-10 items-baseline gap-2'>
-          <span className='text-label font-semibold text-ink-2'>낙찰 값</span>
           <AnswerNumber
             value={
               view.winningText === null

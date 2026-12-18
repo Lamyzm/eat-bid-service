@@ -52,6 +52,11 @@ function Result({
               {result.name}
             </span>
           </span>
+          {result.statusText === null ? null : (
+            <span className='shrink-0 text-label font-semibold text-ink-2'>
+              {result.statusText}
+            </span>
+          )}
           {result.valueText === null ? null : (
             <span
               className={cn(
@@ -66,6 +71,12 @@ function Result({
         {result.lines.map((line) => (
           <span key={line} className='block pl-7 text-table text-ink-2'>
             {line}
+          </span>
+        ))}
+        {/* 명단이 오면 그 자리에 서는 글줄과 같은 높이로 잡는다 — 같은 글자 크기 줄 안에 빈칸 막대를 둔다. 단추 안이라 span이다. */}
+        {Array.from({ length: result.pendingLines }, (_unused, index) => (
+          <span key={index} aria-hidden className='block pl-7 text-table'>
+            <span className='inline-block w-30 animate-pulse rounded-md bg-muted'>&nbsp;</span>
           </span>
         ))}
         {result.shown === null ? null : (

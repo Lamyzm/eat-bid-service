@@ -24,15 +24,15 @@ export function NationalMapPanel({
       {/* 판은 옆 표 높이까지 늘고(판 높이 맞춤) 지도는 그 안에서 위에 붙어 내려온다. */}
       <div className='national-map-inner flex flex-col gap-2'>
         <h2 id='national-map-title' className='text-label font-bold text-ink-1'>
-          시도별 공고
+          시도별 낙찰 공고
         </h2>
         <SidoMap
           shapes={view.shapes}
           selected={selected}
           onSelect={onSelect}
-          label='시도별 공고 지도. 시도를 고르면 시군구 표가 그 시도로 바뀌어요.'
+          label='시도별 낙찰 공고 지도. 시도를 고르면 시군구 표가 그 시도로 바뀌어요.'
         />
-        <SidoLegend steps={view.legend} label='색깔별 공고 수' />
+        <SidoLegend steps={view.legend} label='색깔별 낙찰 공고 수' />
       </div>
     </section>
   );

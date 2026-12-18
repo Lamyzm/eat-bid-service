@@ -21,6 +21,7 @@ import type {
 import type { AreaRead } from '@/api/analysis/server';
 import type { AnalysisPeriod, AnalysisSearch } from '@/shared/lib/analysis-search';
 
+import { MINE_FLOOR_RATE } from './_mine/utils/mine-floor';
 import { presentAreaList, type AreaListView } from './_mine/utils/present-area-list';
 import {
   presentAreaPane,
@@ -53,18 +54,22 @@ export interface MineReaders {
   }) => Promise<MyAreasOverviewRead>;
   readonly readNational: (input: {
     readonly period: AnalysisPeriod;
+    readonly floorRate?: string | null;
   }) => Promise<NationalAreasV1Response>;
   readonly readSummary: (input: {
     readonly eligibilityAreaId: string;
     readonly period: AnalysisPeriod;
+    readonly floorRate?: string | null;
   }) => Promise<AreaRead<AreaSummaryV1Response>>;
   readonly readDistribution: (input: {
     readonly eligibilityAreaId: string;
     readonly period: AnalysisPeriod;
+    readonly floorRate?: string | null;
   }) => Promise<AreaRead<AreaDistributionV1Response>>;
   readonly readRecord: (input: {
     readonly eligibilityAreaId: string;
     readonly period: AnalysisPeriod;
+    readonly floorRate?: string | null;
   }) => Promise<MyAreaRecordRead>;
   readonly readBoard: (conditions: WorkBoardConditions) => Promise<WorkBoardRead>;
 }
@@ -87,10 +92,12 @@ function businessesOf(read: Extract<MyBusinessesRead, { kind: 'businesses' }>): 
 
 export async function loadMyAreas(search: AnalysisSearch, readers: MineReaders): Promise<MineView> {
   const period = search.period;
-  const [businessesRead, overviewRead, national] = await Promise.all([
+  // 지역 숫자는 둘로 읽는다: 공고 수는 하한율 거름 없이, 낙찰 값 가운데·`90% 공고 N건`은 하한율 90% 공고만(core9).
+  const [businessesRead, overviewRead, national, floorNational] = await Promise.all([
     readers.readBusinesses(),
     readers.readOverview({ period }),
-    settle(readers.readNational({ period }))
+    settle(readers.readNational({ period })),
+    settle(readers.readNational({ period, floorRate: MINE_FLOOR_RATE }))
   ]);
   if (businessesRead.kind === 'forbidden' || overviewRead.kind === 'forbidden')
     return { kind: 'forbidden' };
@@ -105,6 +112,7 @@ export async function loadMyAreas(search: AnalysisSearch, readers: MineReaders):
   const list = presentAreaList({
     overview: overviewRead.response,
     national,
+    floorNational,
     businessId,
     businessName,
     requestedId: search.r
@@ -112,10 +120,14 @@ export async function loadMyAreas(search: AnalysisSearch, readers: MineReaders):
   const id = list.selectedId;
   if (id === null) return { kind: 'no-area' };
   const area = { eligibilityAreaId: id, period };
-  const [summary, distribution, record, board] = await Promise.all([
+  const floorArea = { ...area, floorRate: MINE_FLOOR_RATE };
+  // 요약 칸·내 성적은 이 지역 공고 전체, 답 숫자·분포·내 값 점은 하한율 90% 공고만이다(core9).
+  const [summary, floorSummary, distribution, record, floorRecord, board] = await Promise.all([
     settle(readers.readSummary(area)),
-    settle(readers.readDistribution(area)),
+    settle(readers.readSummary(floorArea)),
+    settle(readers.readDistribution(floorArea)),
     settle(readers.readRecord(area)),
+    settle(readers.readRecord(floorArea)),
     settle(
       readers.readBoard({
         businessIds: businessId === null ? [] : [businessId],
@@ -135,6 +147,8 @@ export async function loadMyAreas(search: AnalysisSearch, readers: MineReaders):
       id,
       period,
       summary: summary.response,
+      floorSummary: floorSummary?.kind === 'ok' ? floorSummary.response : null,
+      floorRecord: floorRecord?.kind === 'record' ? floorRecord.response : null,
       distribution: distribution?.kind === 'ok' ? distribution.response : null,
       record: record?.kind === 'record' ? record.response : null,
       board: board?.kind === 'board' ? board.response : null,

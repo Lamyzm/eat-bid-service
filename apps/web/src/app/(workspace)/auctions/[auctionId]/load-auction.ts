@@ -5,11 +5,7 @@
  * 조회 함수를 주입받는 이유는 RSC의 서버 요청과 시험이 같은 조립을 지나게 하려는 것이다. 판 하나를 위한 조회가 실패하면 그 판만 비운다 — 지난
  * 낙찰을 못 읽었다고 값 칸까지 실패로 만들지 않는다. 공고 자체와 내 결과를 못 읽으면 화면이 할 말이 없어 던진다(error 경계).
  */
-import type {
-  AuctionRosterV1Response,
-  AuctionV1Response,
-  OpenAuction
-} from '@eatbid/contracts/api/v1/auctions';
+import type { AuctionRosterV1Response, AuctionV1Response } from '@eatbid/contracts/api/v1/auctions';
 import type {
   AuctionLedgerRowWire,
   MyAuctionBidValuesV1Response
@@ -36,10 +32,17 @@ import { presentValueRail } from './_pre/utils/present-value-rail';
 import type { ValueRailView } from './_pre/utils/value-rail-view';
 import { auctionOutcome } from './_utils/auction-outcome';
 import type { HeadingView, SameDayLine } from './_utils/heading-view';
-import { kstClock, kstDate } from './_utils/kst-time';
+import { kstClock, kstMonthDayClock } from './_utils/kst-time';
 import { businessRefs, type BusinessRef } from './_utils/my-businesses';
 import { presentPostHeading, presentPreHeading } from './_utils/present-heading';
-import { areaOf, sameDayFromOpen, sameDayFromPast } from './_utils/present-same-day';
+import {
+  areaOf,
+  sameDayFromOpen,
+  sameDayFromPast,
+  sameDayIdsFromPast,
+  sameDayOpenRows
+} from './_utils/present-same-day';
+import { readItems, readOpenRows, settle } from './load-same-day';
 
 interface Common {
   readonly auctionId: string;
@@ -79,37 +82,8 @@ export interface AuctionDependencies {
   readonly readOpenAuctions: (input: OpenAuctionListInput) => Promise<OpenAuctionListRead>;
 }
 
-/** 판 하나를 위한 조회의 실패는 그 판만 비운다. */
-async function settle<T>(read: Promise<T>): Promise<T | null> {
-  try {
-    return await read;
-  } catch {
-    return null;
-  }
-}
-
 function ledgerRows(read: BusinessAuctionLedgerRead | null): readonly AuctionLedgerRowWire[] {
   return read?.kind === 'ledger' ? read.response.rows : [];
-}
-
-/** 열린 공고 줄은 마감 날 학교 이름으로 찾는다 — 이 공고의 참가제한지역과 같은 날 이 학교 공고가 거기서만 온다. */
-async function readOpenRows(
-  auction: AuctionV1Response,
-  dependencies: AuctionDependencies
-): Promise<readonly OpenAuction[]> {
-  const deadline = auction.schedule.deadlineAt;
-  const organization = auction.organization;
-  if (deadline === null || organization === null || organization.name === null) return [];
-  const read = await settle(
-    dependencies.readOpenAuctions({
-      q: organization.name.slice(0, 64),
-      closesOn: kstDate(deadline)
-    })
-  );
-  if (read?.kind !== 'page') return [];
-  return read.response.auctions.filter(
-    (row) => row.organization?.organizationId === organization.organizationId
-  );
 }
 
 function businessesOf(read: MyBusinessesRead | null): readonly BusinessRef[] {
@@ -136,10 +110,15 @@ async function loadBeforeOpen(
   }
 ): Promise<AuctionScreenView> {
   const [openRows, values] = await Promise.all([
-    readOpenRows(auction, dependencies),
+    readOpenRows(auction, dependencies.readOpenAuctions),
     settle(dependencies.readBidValues({ auctionId: auction.identity.auctionId }))
   ]);
   const mine = openRows.find((row) => row.auctionAttemptId === auction.identity.auctionId) ?? null;
+  const sameDayRows = sameDayOpenRows(openRows, auction.identity.auctionId);
+  const items = await readItems(
+    sameDayRows.filter((row) => row.itemLabel === null).map((row) => row.auctionAttemptId),
+    dependencies.readAuction
+  );
   const businesses = businessesOf(reads.businesses);
   const past = presentPast({
     auction,
@@ -153,7 +132,7 @@ async function loadBeforeOpen(
     kind: 'before-open',
     auctionId: auction.identity.auctionId,
     heading: presentPreHeading({ auction, open: mine, now: dependencies.now }),
-    sameDay: sameDayFromOpen(openRows, auction.identity.auctionId),
+    sameDay: sameDayFromOpen(sameDayRows, items),
     past,
     winners: presentWinners(past.rows),
     rail: railOf(reads.businesses, values)
@@ -201,7 +180,15 @@ export async function loadAuction(dependencies: AuctionDependencies): Promise<Au
     area: null,
     includeThis: true
   });
-  const sameDay = sameDayFromPast(past, ledger, outcome.openedAt);
+  const sameDayIds = sameDayIdsFromPast(past, ledger, outcome.openedAt);
+  // 품목 읽기는 명단 읽기와 겹쳐 돈다 — 줄 몇 개의 품목 때문에 화면 첫 응답을 늦추지 않는다.
+  const [items, rosterRead] = await Promise.all([
+    readItems(sameDayIds, dependencies.readAuction),
+    outcome.state === 'roster-pending'
+      ? Promise.resolve(null)
+      : settle(dependencies.readRoster({ auctionId }))
+  ]);
+  const sameDay = sameDayFromPast(past, ledger, sameDayIds, items);
   if (outcome.state === 'roster-pending') {
     return {
       kind: 'roster-waiting',
@@ -209,6 +196,7 @@ export async function loadAuction(dependencies: AuctionDependencies): Promise<Au
       heading: presentPostHeading({
         auction,
         openedAt: outcome.openedAt,
+        state: 'roster-waiting',
         winnerName: null,
         winning: null,
         floor: null,
@@ -224,7 +212,7 @@ export async function loadAuction(dependencies: AuctionDependencies): Promise<Au
     };
   }
 
-  const roster = observedRoster(await settle(dependencies.readRoster({ auctionId })));
+  const roster = observedRoster(rosterRead);
   const thisRow = ledger.find((row) => row.auctionId === auctionId) ?? null;
   const entries =
     auctionOutcome({ auction, ledger: thisRow, roster, now: dependencies.now }).entries ?? [];
@@ -246,6 +234,7 @@ export async function loadAuction(dependencies: AuctionDependencies): Promise<Au
   const heading = presentPostHeading({
     auction,
     openedAt: outcome.openedAt,
+    state: outcome.outcome.state === 'awarded' ? 'roster' : 'failed',
     winnerName,
     winning,
     floor,
@@ -261,7 +250,10 @@ export async function loadAuction(dependencies: AuctionDependencies): Promise<Au
       body: {
         kind: 'failed',
         title: outcome.outcome.state === 'failed' ? '유찰이에요' : '결과 모름',
-        detail: rosterView === null ? null : `참여 ${formatCount(entries.length, '곳')}`,
+        detail: [
+          `${kstMonthDayClock(outcome.openedAt)} 개찰`,
+          ...(rosterView === null ? [] : [`참여 ${formatCount(entries.length, '곳')}`])
+        ].join(' · '),
         roster: rosterView,
         mine
       }

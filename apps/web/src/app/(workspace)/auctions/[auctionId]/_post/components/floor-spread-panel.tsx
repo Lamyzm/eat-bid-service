@@ -1,5 +1,5 @@
 /**
- * @module 책임: 하한선 둘레 분포 판 — 0.02%p 칸 막대, 하한선·내 사업장 표지, 범위 밖 건수, 아래 숫자 줄 — 을 그린다.
+ * @module 책임: 하한선 둘레 분포 판 — 0.02%p 칸 막대, 하한선·낙찰·내 사업장 표지(번호 이름표), 범위 밖 건수, 아래 숫자 줄 — 을 그린다.
  */
 'use client';
 
@@ -13,7 +13,57 @@ import type { FloorSpreadView } from '../utils/post-view';
 
 const H = FLOOR_SPREAD_PLOT_HEIGHT;
 const BASE_Y = H - 22;
-const TOP_Y = 34;
+const TOP_Y = 56;
+/** 표지 점의 높이다. 그 위 두 줄이 이름표 자리다(가까운 표지는 둘째 줄로 올린다). */
+const MARK_Y = 44;
+const LABEL_Y = [14, 30] as const;
+/** 이름표 사이 최소 틈(px)이다. */
+const LABEL_GAP = 4;
+
+/** 이름표 글 폭(px)의 어림이다. 한글은 숫자보다 넓다. */
+function labelWidth(text: string): number {
+  return [...text].reduce((sum, char) => sum + (/[0-9]/u.test(char) ? 8 : 14), 0);
+}
+
+interface SpreadMark {
+  readonly id: string;
+  readonly x: number;
+  readonly text: string;
+  readonly kind: 'winner' | 'mine';
+  readonly under: boolean;
+}
+
+/**
+ * 이름표를 왼쪽부터 놓으며 앞 이름표와 겹치면 다른 줄로 보낸다. 두 줄이 다 차면 그 이름표는 달지 않는다 — 붙은 번호는 `123`처럼 다른
+ * 숫자로 읽히므로 겹쳐 두지 않는다. 이름표 없는 점의 사업장은 오른쪽 내 결과 줄과 명단 표가 말한다.
+ */
+function lanesOf(marks: readonly SpreadMark[]): ReadonlyMap<string, number> {
+  const lanes = new Map<string, number>();
+  // 낙찰 이름표를 먼저 놓아 늘 단다. 내 사업장 번호는 그 뒤 왼쪽부터 빈 줄을 찾는다.
+  const order = [
+    ...marks.filter((mark) => mark.kind === 'winner'),
+    ...marks.filter((mark) => mark.kind !== 'winner').toSorted((left, right) => left.x - right.x)
+  ];
+  const placed: { readonly lane: number; readonly start: number; readonly end: number }[] = [];
+  for (const mark of order) {
+    const half = labelWidth(mark.text) / 2;
+    const start = mark.x - half;
+    const end = mark.x + half;
+    const lane = [0, 1].find((candidate) =>
+      placed.every(
+        (other) =>
+          other.lane !== candidate ||
+          start - other.end >= LABEL_GAP ||
+          other.start - end >= LABEL_GAP
+      )
+    );
+    if (lane === undefined) continue;
+    placed.push({ lane, start, end });
+    lanes.set(mark.id, lane);
+  }
+  return lanes;
+}
+
 const TICKS = [-0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6];
 /** 좁은 그림(560px 미만)은 눈금 글이 붙지 않게 하한선(0)부터 0.2%p마다만 둔다. */
 const NARROW_TICKS = [0, 0.2, 0.4, 0.6];
@@ -61,35 +111,19 @@ function Bars({ width, view }: { readonly width: number; readonly view: FloorSpr
         className='stroke-danger'
         strokeWidth={1.5}
       />
-      {/* 범위 밖 내 점은 끝에 눌러 그리면 하한선 가까이 넣은 것처럼 읽히므로 그리지 않는다 — 위 `범위 밖` 줄이 센다. */}
-      {view.marks
-        .filter((mark) => {
-          const gap = plotNumber(mark.gapPp);
-          // 범위 밖 셈(`present-floor-spread`)과 같은 경계다 — 아래 끝은 안, 위 끝은 밖.
-          return gap >= plotNumber(view.minPp) && gap < plotNumber(view.maxPp);
-        })
-        .map((mark) => {
-          const markX = x.toPixel(plotNumber(mark.gapPp));
-          return (
-            <g key={mark.id}>
-              <line
-                x1={markX}
-                x2={markX}
-                y1={14}
-                y2={BASE_Y}
-                className='stroke-ink-3'
-                strokeDasharray='2 2'
-              />
-              <circle
-                cx={markX}
-                cy={10}
-                r={4}
-                strokeWidth={1.5}
-                className={mark.under ? 'fill-panel stroke-danger' : 'fill-panel stroke-ink-1'}
-              />
-            </g>
-          );
-        })}
+      {/* 범위 밖 점은 끝에 눌러 그리면 하한선 가까이 넣은 것처럼 읽히므로 그리지 않는다 — 위 `범위 밖` 줄이 센다. */}
+      <SpreadMarks view={view} toPixel={(gap) => x.toPixel(gap)} />
+      {/* 하한선 바로 위 칸 막대가 높으면 글이 막대 위에 놓이므로 판 색 테두리로 글자를 막대에서 띄운다. 표지 점선보다 뒤에 그려 선이 글을 지나지 않는다. */}
+      <text
+        x={floorX + 6}
+        y={TOP_Y + 8}
+        className='fill-danger stroke-panel text-label'
+        strokeWidth={4}
+        paintOrder='stroke'
+        strokeLinejoin='round'
+      >
+        하한선
+      </text>
       {ticks.map((tick) => (
         <text
           key={tick}
@@ -101,6 +135,86 @@ function Bars({ width, view }: { readonly width: number; readonly view: FloorSpr
         >
           {tick === 0 ? '0' : `${tick > 0 ? '+' : '−'}${Math.abs(tick).toFixed(2)}`}
         </text>
+      ))}
+    </g>
+  );
+}
+
+function SpreadMarks({
+  view,
+  toPixel
+}: {
+  readonly view: FloorSpreadView;
+  readonly toPixel: (gap: number) => number;
+}) {
+  // 범위 밖 셈(`present-floor-spread`)과 같은 경계다 — 아래 끝은 안, 위 끝은 밖.
+  const inside = (gapPp: string) => {
+    const gap = plotNumber(gapPp);
+    return gap >= plotNumber(view.minPp) && gap < plotNumber(view.maxPp);
+  };
+  const marks: SpreadMark[] = [
+    ...(view.winnerGapPp === null || !inside(view.winnerGapPp)
+      ? []
+      : [
+          {
+            id: 'winner',
+            x: toPixel(plotNumber(view.winnerGapPp)),
+            text: '낙찰',
+            kind: 'winner' as const,
+            under: false
+          }
+        ]),
+    ...view.marks
+      .filter((mark) => inside(mark.gapPp))
+      .map((mark) => ({
+        id: mark.id,
+        x: toPixel(plotNumber(mark.gapPp)),
+        text: String(mark.number),
+        kind: 'mine' as const,
+        under: mark.under
+      }))
+  ];
+  const lanes = lanesOf(marks);
+  return (
+    <g data-slot='spread-marks'>
+      {marks.map((mark) => (
+        <g key={mark.id} data-slot='spread-mark' data-kind={mark.kind}>
+          <line
+            x1={mark.x}
+            x2={mark.x}
+            y1={MARK_Y + 4}
+            y2={BASE_Y}
+            className='stroke-ink-3'
+            strokeDasharray='2 2'
+          />
+          {mark.kind === 'winner' ? (
+            <circle
+              cx={mark.x}
+              cy={MARK_Y}
+              r={5}
+              strokeWidth={2}
+              className='fill-ink-1 stroke-panel'
+            />
+          ) : (
+            <circle
+              cx={mark.x}
+              cy={MARK_Y}
+              r={4}
+              strokeWidth={1.5}
+              className={mark.under ? 'fill-panel stroke-danger' : 'fill-panel stroke-ink-1'}
+            />
+          )}
+          {lanes.has(mark.id) ? (
+            <text
+              x={mark.x}
+              y={LABEL_Y[lanes.get(mark.id) ?? 0]}
+              textAnchor='middle'
+              className='fill-ink-1 text-label font-semibold tabular-nums'
+            >
+              {mark.text}
+            </text>
+          ) : null}
+        </g>
       ))}
     </g>
   );

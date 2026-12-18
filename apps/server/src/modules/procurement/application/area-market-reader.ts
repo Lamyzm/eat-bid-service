@@ -120,6 +120,8 @@ export interface NationalAreaNumbersRecord {
   readonly auctionCount: number;
   readonly aboveFloorPp: AreaMedianSample<PercentagePointDifference>;
   readonly participants: AreaMedianSample<CanonicalDecimal>;
+  /** 낙찰 판정이 있는 공고 수다. `auctionCount`는 유찰·결과 모름까지 센다. */
+  readonly awardedCount: number;
 }
 
 /** 시도 하나(시도 `전체` 코드 접두사)의 숫자다. 시도 안 어느 코드든 포함한 공고를 한 번씩 센다. */
@@ -127,12 +129,15 @@ export interface NationalSidoNumbersRecord {
   readonly sidoId: bigint;
   readonly auctionCount: number;
   readonly participants: AreaMedianSample<CanonicalDecimal>;
+  readonly awardedCount: number;
+  readonly aboveFloorPp: AreaMedianSample<PercentagePointDifference>;
 }
 
 export interface NationalAreasRead {
   readonly areas: readonly NationalAreaNumbersRecord[];
   readonly sidos: readonly NationalSidoNumbersRecord[];
   readonly totalAuctionCount: number;
+  readonly totalAwardedCount: number;
 }
 
 /** 시도 `전체` 코드와 그 도형 키, 그 시도 아래 코드들이다. */

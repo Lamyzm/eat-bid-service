@@ -6,6 +6,6 @@
 /** 값이 놓인 자리 그림 높이(px)다. 이름표 줄 둘 + 점 줄 + 다른 업체 점 + 눈금. */
 export const VALUE_PLACE_PLOT_HEIGHT = 200;
 /** 하한선 둘레 막대 그림 높이(px)다. */
-export const FLOOR_SPREAD_PLOT_HEIGHT = 150;
+export const FLOOR_SPREAD_PLOT_HEIGHT = 172;
 /** 지난 낙찰 작은 그림 높이(px)다. */
 export const PAST_MINI_PLOT_HEIGHT = 200;

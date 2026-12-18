@@ -224,9 +224,30 @@ function areaRow(
     area: ref(id, code, label),
     auctionCount: n,
     aboveFloorPp: figure(median, n),
-    participants: participants(part, n)
+    participants: participants(part, n),
+    awardedCount: n
   };
 }
+
+/** 시도 낙찰 값 가운데(%p)다. core9 전국 표의 값이다. 세종은 가운데를 내지 않는다. */
+const SIDO_MEDIANS: Readonly<Record<string, string | null>> = {
+  경기: '0.0890',
+  전남광주: '0.0850',
+  서울: '0.0590',
+  전북: '0.3840',
+  부산: '0.0160',
+  경남: '0.0560',
+  대구: '0.0150',
+  대전: '0.0960',
+  인천: '0.0500',
+  경북: '0.3220',
+  강원: '0.2330',
+  울산: '0.0690',
+  제주: '0.4080',
+  충북: '0.2790',
+  충남: '7.7430',
+  세종: null
+};
 
 export function areaMeta(period: Period, sampleCount: number): AreaMeta {
   return {
@@ -259,17 +280,12 @@ export function nationalAreasFixture(period: Period = '12m'): NationalAreasV1Res
       quartile,
       participants: participants(part, n),
       whole,
-      areas: areas.map((seed) => areaRow(seed, period))
+      areas: areas.map((seed) => areaRow(seed, period)),
+      awarded: { count: n, quartile, aboveFloorPp: figure(SIDO_MEDIANS[name] ?? null, n) }
     };
   });
-  return {
-    sidos,
-    ungrouped: [],
-    meta: areaMeta(
-      period,
-      sidos.reduce((sum, sido) => sum + sido.auctionCount, 0)
-    )
-  };
+  const total = sidos.reduce((sum, sido) => sum + sido.auctionCount, 0);
+  return { sidos, ungrouped: [], meta: areaMeta(period, total), awardedCount: total };
 }
 
 const SEED_BY_ID = new Map(
@@ -396,10 +412,11 @@ export function areaSummaryFixture(
   };
 }
 
-/** 하한선 바로 위에 몰리고 오른쪽으로 길게 끄는 꼴이다(시안 김해시 분포). 0.05%p 칸 스무 개 + 넓은 칸 셋. */
+/** 하한선 바로 위에 몰리고 오른쪽으로 길게 끄는 꼴이다(시안 김해시 분포). 0.01%p 칸 서른 개(`bins=fine`) + 그 위 한 칸. */
 const SHAPE = [
-  0.31, 0.17, 0.1, 0.07, 0.05, 0.04, 0.03, 0.025, 0.02, 0.018, 0.015, 0.013, 0.011, 0.01, 0.009,
-  0.008, 0.007, 0.006, 0.005, 0.005
+  0.15, 0.1, 0.075, 0.055, 0.05, 0.04, 0.042, 0.03, 0.022, 0.017, 0.014, 0.015, 0.012, 0.009, 0.008,
+  0.006, 0.007, 0.004, 0.004, 0.005, 0.003, 0.004, 0.003, 0.003, 0.002, 0.003, 0.003, 0.002, 0.004,
+  0.003
 ] as const;
 
 const four = (value: number) => value.toFixed(4);
@@ -417,13 +434,11 @@ export function areaDistributionFixture(
   const bins = [
     { fromPp: null, toPp: pp('0.0000'), count: Math.round(n * 0.01) },
     ...SHAPE.map((share, index) => ({
-      fromPp: pp(four(index * 0.05)),
-      toPp: pp(four((index + 1) * 0.05)),
+      fromPp: pp(four(index / 100)),
+      toPp: pp(four((index + 1) / 100)),
       count: Math.round(n * share)
     })),
-    { fromPp: pp('1.0000'), toPp: pp('2.0000'), count: Math.round(n * 0.03) },
-    { fromPp: pp('2.0000'), toPp: pp('5.0000'), count: Math.round(n * 0.02) },
-    { fromPp: pp('5.0000'), toPp: null, count: Math.round(n * 0.01) }
+    { fromPp: pp('0.3000'), toPp: null, count: Math.round(n * 0.05) }
   ];
   return { area, tooFew: false, bins, months: [], meta };
 }

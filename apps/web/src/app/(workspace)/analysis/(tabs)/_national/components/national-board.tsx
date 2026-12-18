@@ -48,22 +48,22 @@ export function NationalBoard({
           <p className='px-3 pb-2 text-table text-ink-3'>이 기간에 공고가 없어요</p>
         ) : (
           <AreaTable
-            caption={`${sido.name} 참가제한지역별 공고. 공고 많은 순, 50건 아래는 뒤.`}
+            caption={`${sido.name} 참가제한지역별 낙찰 공고. 낙찰 공고 많은 순, 50건 아래는 뒤.`}
             rows={sido.areas}
             whole={sido.whole}
           />
         )}
         <p className='px-3 pt-2 text-table text-ink-3'>
-          낙찰 값 가운데는 하한선보다 몇 %p 높은지 보여 줘요. 지역을 누르면 그 지역 분석으로 가요.
+          낙찰 값 가운데는 하한선보다 몇 %p 높은지 보여 줘요. 지역을 누르면 지역 상세로 가요.
         </p>
       </section>
       {/* 넓은 창에서만 서는 판이다(national-screen.css). 시도를 넘어 공고가 많은 지역을 한눈에 견준다. */}
       <section aria-labelledby='national-rank-title' className={`national-rank ${PANEL}`}>
         <div className={HEAD}>
           <h2 id='national-rank-title' className={TITLE}>
-            공고 많은 지역
+            낙찰 공고 많은 지역
           </h2>
-          <span className={COUNT}>전국 공고 많은 순</span>
+          <span className={COUNT}>전국 낙찰 공고 많은 순</span>
         </div>
         <AreaRank rows={view.ranking} />
       </section>

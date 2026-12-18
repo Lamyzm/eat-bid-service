@@ -66,6 +66,7 @@ type RowJson = Readonly<{
   winner_label: string | null;
   awarded_bid_rate: string | null;
   list_count: number | null;
+  item_label: string | null;
 }>;
 
 type PageRow = Readonly<{ cursor_found: boolean; rows: readonly RowJson[] }>;
@@ -95,6 +96,7 @@ function rowOf(kind: IntakeTodayKind, json: RowJson): IntakeTodayRowRecord {
     // 통화 없는 금액은 해석할 수 없다. 두 mart 모두 DB check가 금액과 통화를 함께 묶는다.
     baseAmount: json.base_amount === null || json.currency === null ? null : moneyValue(json.base_amount, json.currency, false),
     floorRate: bidRateValue(json.floor_rate),
+    itemLabel: observedLabel(json.item_label),
   };
   if (kind === "notices") {
     return { ...base, kind, closesAt: optionalInstant(json.closes_at), opensAt: optionalInstant(json.opens_at) };

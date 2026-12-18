@@ -159,6 +159,6 @@ describe('공고 상세 로더', () => {
     expect(view.kind).toBe('failed');
     if (view.kind !== 'failed' || view.body.kind !== 'failed') return;
     expect(view.body.title).toBe('유찰이에요');
-    expect(view.body.detail).toBe('참여 2곳');
+    expect(view.body.detail).toMatch(/^\d+월 \d+일 \d{2}:\d{2} 개찰 · 참여 2곳$/u);
   });
 });

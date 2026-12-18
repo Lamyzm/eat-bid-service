@@ -9756,6 +9756,12 @@
             ],
             "nullable": true
           },
+          "itemLabel": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
           "opensAt": {
             "allOf": [
               {
@@ -9892,6 +9898,12 @@
               }
             ],
             "nullable": true
+          },
+          "itemLabel": {
+            "maxLength": 512,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
           },
           "listCount": {
             "allOf": [
@@ -13459,6 +13471,13 @@
           "auctionCount": {
             "$ref": "#/components/schemas/NonNegativeCount"
           },
+          "awardedCount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ]
+          },
           "participants": {
             "$ref": "#/components/schemas/AreaParticipantFigure"
           }
@@ -13474,6 +13493,13 @@
       "NationalAreasV1Response": {
         "additionalProperties": false,
         "properties": {
+          "awardedCount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NonNegativeCount"
+              }
+            ]
+          },
           "meta": {
             "$ref": "#/components/schemas/AreaMeta"
           },
@@ -13702,6 +13728,13 @@
           "auctionCount": {
             "$ref": "#/components/schemas/NonNegativeCount"
           },
+          "awarded": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NationalSidoAwarded"
+              }
+            ]
+          },
           "participants": {
             "$ref": "#/components/schemas/AreaParticipantFigure"
           },
@@ -13738,6 +13771,29 @@
           "participants",
           "whole",
           "areas"
+        ],
+        "type": "object"
+      },
+      "NationalSidoAwarded": {
+        "additionalProperties": false,
+        "properties": {
+          "aboveFloorPp": {
+            "$ref": "#/components/schemas/AreaAboveFloorFigure"
+          },
+          "count": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          },
+          "quartile": {
+            "maximum": 4,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "quartile",
+          "aboveFloorPp"
         ],
         "type": "object"
       },
@@ -19261,6 +19317,16 @@
                 }
               ]
             }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "awarded"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -19515,6 +19581,16 @@
                   "$ref": "#/components/schemas/AreaBaseAmountBand"
                 }
               ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "bins",
+            "schema": {
+              "enum": [
+                "fine"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -22979,6 +23055,16 @@
                   "$ref": "#/components/schemas/PositiveBigintText"
                 }
               ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "item"
+              ],
+              "type": "string"
             }
           }
         ],

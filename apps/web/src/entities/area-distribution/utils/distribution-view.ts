@@ -72,6 +72,14 @@ export function overflowNote(view: DistributionView): string | null {
   return `하한선보다 ${edge} 넘게 높은 공고 ${formatCount(view.overflowCount)}은 그래프에 담지 않았어요.`;
 }
 
+/** 축 왼쪽 끝보다 아래로 넣은 내 값 글이다(맨 왼쪽 칸에 모아 그린다). 그런 값이 없으면 null이다. */
+export function foldedNote(view: DistributionView): string | null {
+  const min = Number(view.axis.minPp);
+  const count = view.marks.filter((mark) => Number(mark.gapPp) < min).length;
+  if (count === 0) return null;
+  return `하한선보다 ${unsigned(view.axis.minPp).replace(/0+%p$/, '%p')} 넘게 낮춰 낸 값 ${formatCount(count)}은 맨 왼쪽에 모아 그려요.`;
+}
+
 /** 그림 아래 숨은 요약이다. 팁은 키보드로 닿지 않으므로 같은 사실을 여기서 문장으로 말한다. */
 export function distributionSummary(view: DistributionView): string {
   const sentences = [`낙찰 공고 ${formatCount(view.total)}의 값을 그린 그래프예요.`];

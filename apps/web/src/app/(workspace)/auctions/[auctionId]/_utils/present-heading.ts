@@ -87,38 +87,43 @@ export function presentPreHeading(input: {
   };
 }
 
+/** 개찰 뒤 오른쪽 사실 칸에 늘 서는 항목이다. 명단 대기·유찰에도 같은 칸을 세워 명단이 들어와도 머리가 흔들리지 않는다(core9 시안). */
+const POST_TERMS = ['개찰', '낙찰 업체', '낙찰 값', '하한선', '하한미달', '참여'] as const;
+const DASH = '–';
+
 export function presentPostHeading(input: {
   readonly auction: AuctionV1Response;
   readonly openedAt: string | null;
+  /** 명단 대기·명단·유찰이다. 명단 대기면 값 자리를 비워 두고, 유찰이면 낙찰 업체 칸에 `유찰`을 둔다. */
+  readonly state: 'roster-waiting' | 'roster' | 'failed';
   readonly winnerName: string | null;
   readonly winning: string | null;
   readonly floor: string | null;
   readonly roster: RosterView | null;
 }): HeadingView {
   const { auction, roster } = input;
+  const waiting = input.state === 'roster-waiting';
+  const known: Record<(typeof POST_TERMS)[number], string | null> = {
+    개찰: input.openedAt === null ? DASH : kstMonthDayClock(input.openedAt),
+    '낙찰 업체': input.state === 'failed' ? '유찰' : input.winnerName,
+    '낙찰 값': input.winning === null ? null : formatValuePercent(input.winning),
+    하한선: input.floor === null ? null : formatValuePercent(input.floor),
+    하한미달: roster === null ? null : formatCount(roster.below.length, '곳'),
+    참여:
+      roster === null
+        ? null
+        : `${formatCount(roster.above.length + roster.below.length, '곳')} · 하한 위 ${formatCount(roster.above.length, '곳')}`
+  };
   return {
     ...common(auction, null),
-    notes: bidNumber(auction),
-    facts: [
-      ...(input.openedAt === null
-        ? []
-        : [{ term: '개찰', detail: kstMonthDayClock(input.openedAt) }]),
-      ...(input.winnerName === null ? [] : [{ term: '낙찰 업체', detail: input.winnerName }]),
-      ...(input.winning === null
-        ? []
-        : [{ term: '낙찰 값', detail: formatValuePercent(input.winning) }]),
-      ...(input.floor === null
-        ? []
-        : [{ term: '하한선', detail: formatValuePercent(input.floor) }]),
-      ...(roster === null
-        ? []
-        : [
-            { term: '하한미달', detail: formatCount(roster.below.length, '곳') },
-            {
-              term: '참여',
-              detail: `${formatCount(roster.above.length + roster.below.length, '곳')} · 하한 위 ${formatCount(roster.above.length, '곳')}`
-            }
-          ])
-    ]
+    notes: [
+      ...(waiting ? [{ text: '명단 대기', tone: 'badge' as const }] : []),
+      ...bidNumber(auction)
+    ],
+    facts: POST_TERMS.map((term) => ({
+      term,
+      // 명단 대기는 아직 모르는 값이라 자리만 잡는다. 그 밖에 모르는 값은 모른다고 `–`로 둔다.
+      detail: known[term] ?? (waiting ? null : DASH)
+    }))
   };
 }
