@@ -149,16 +149,22 @@ export function toAreaWinnersResponse(result: AreaTableResult<AreaWinnerRecord>)
   };
 }
 
-function nationalRowWire(row: NationalAreaResult): NationalAreaRow {
+function nationalRowWire(row: NationalAreaResult, includeAwarded: boolean): NationalAreaRow {
   return {
     area: codeReferenceWire(row.area),
     auctionCount: row.auctionCount,
     aboveFloorPp: aboveFloorWire(row.aboveFloorPp),
     participants: participantsWire(row.participants),
+    ...(includeAwarded ? { awardedCount: row.awardedCount } : {}),
   };
 }
 
-export function toNationalAreasResponse(result: NationalAreasResult): NationalAreasV1Response {
+export function toNationalAreasResponse(
+  result: NationalAreasResult,
+  // 낙찰 공고 숫자는 `include=awarded`를 보낸 요청에만 싣는다 — 옛 web이 모르는 key를 받지 않는다(time-and-value-contracts §7).
+  includeAwarded = false,
+): NationalAreasV1Response {
+  const row = (area: NationalAreaResult) => nationalRowWire(area, includeAwarded);
   return {
     sidos: result.sidos.map((sido) => ({
       sido: codeReferenceWire(sido.sido),
@@ -166,11 +172,15 @@ export function toNationalAreasResponse(result: NationalAreasResult): NationalAr
       auctionCount: sido.auctionCount,
       quartile: sido.quartile,
       participants: participantsWire(sido.participants),
-      whole: sido.whole === null ? null : nationalRowWire(sido.whole),
-      areas: sido.areas.map(nationalRowWire),
+      whole: sido.whole === null ? null : row(sido.whole),
+      areas: sido.areas.map(row),
+      ...(includeAwarded
+        ? { awarded: { count: sido.awarded.count, quartile: sido.awarded.quartile, aboveFloorPp: aboveFloorWire(sido.awarded.aboveFloorPp) } }
+        : {}),
     })),
-    ungrouped: result.ungrouped.map(nationalRowWire),
+    ungrouped: result.ungrouped.map(row),
     meta: areaMetaWire(result.meta),
+    ...(includeAwarded ? { awardedCount: result.awardedCount } : {}),
   };
 }
 
