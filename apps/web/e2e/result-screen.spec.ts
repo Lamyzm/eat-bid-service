@@ -1,6 +1,7 @@
 /**
- * @module 책임: 결과 화면(R2 #925, `/results` 두 탭)을 사업장 1·3·10곳 계정으로 띄워 네 폭(1366·1920·3840·400)에서 콘솔 오류·초록·답
- * 숫자 하나·가로 넘침을 보고, 오늘 띠·결과 칩·탭·다음 쪽·즉시 반영(들어옴·멈춤·늦음)·옛 주소 redirect·상세에서 돌아올 때 조건 유지를 검사한다.
+ * @module 책임: 결과 화면(시안 R3 #1103, `/results` 두 탭)을 사업장 1·3·10곳 계정으로 띄워 다섯 폭(1366·1920·2560·3840·400)에서 콘솔 오류·초록·
+ * 답 숫자 하나·가로 넘침을 보고, 머리 판·달 칩·결과 칩·묶기·찾기·열 고르기·접힘·빈 달·탭·다음 쪽·즉시 반영(들어옴·멈춤·늦음)·옛 코드 지역·
+ * 옛 주소 redirect·상세에서 돌아올 때 조건 유지를 검사한다.
  *
  * 첫 읽기는 RSC가 fixture 서버에서 받고 수집 표지·바뀐 줄은 브라우저가 30초마다 읽는다. 표본의 "지금"은 2026-12-14 11:20이라 수집 표지도
  * 그 시각으로 바꿔 둔다. 들어옴은 브라우저 요청을 `page.route`로 바꿔 build를 올리고 시계를 30초 앞당겨 다음 읽기를 부른다.
@@ -29,7 +30,8 @@ const ten = signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}10`
 const three = signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}3`);
 
 const list = (page: Page) =>
-  page.locator('#main-content').getByRole('table', { name: /개찰 결과/ });
+  page.locator('#main-content').getByRole('region', { name: /개찰 결과/ });
+const auctions = (page: Page) => list(page).locator('[data-slot="ledger-auction"]');
 
 type Lane = 'fresh' | 'late';
 
@@ -66,7 +68,7 @@ test.beforeEach(async ({ page }) => {
 async function openResults(page: Page, width: number, path = '/results') {
   await page.setViewportSize({ width, height: width === 400 ? 860 : 900 });
   await page.goto(path);
-  await expect(page.locator('[data-slot="today-band"]')).toBeVisible();
+  await expect(page.locator('[data-slot="results-head"]')).toBeVisible();
 }
 
 /** 표지 읽기 주기(30초)를 시계로 앞당겨 `expected`가 보일 때까지 다음 읽기를 부른다. */
@@ -85,7 +87,7 @@ for (const width of [1366, 1920, 2560, 3840, 400] as const) {
     }) => {
       const console = collectConsoleErrors(page);
       await openResults(page, width);
-      await expect(list(page).getByRole('row').nth(2)).toBeVisible();
+      await expect(auctions(page).nth(2)).toBeVisible();
       await expectOneAnswerNumber(page);
       await expectNoComputedGreen(page);
       expect(
@@ -100,68 +102,125 @@ for (const width of [1366, 1920, 2560, 3840, 400] as const) {
 test.describe('사업장 10곳', () => {
   test.use({ storageState: ten });
 
-  test('오늘 띠는 오늘 공고의 결과·명단 대기·개찰 전을 세고, 목록은 개찰 전 줄을 오늘 머리에 접는다', async ({
+  test('머리 판은 제목·기준 줄·보기 탭과 오늘 개찰 줄(들어온 결과·명단 대기·멈춤)을 한 판에 둔다', async ({
     page
   }) => {
     await openResults(page, 1366);
-    const band = page.locator('[data-slot="today-band"]');
-    await expect(band.getByRole('heading', { name: '오늘 개찰 10건' })).toBeVisible();
-    await expect(band.locator('li', { hasText: '명단 대기 2 · 개찰 전 3' })).toBeVisible();
-    await expect(list(page).getByText(/개찰 전 3건 · 다음 개찰은 13:00/)).toBeVisible();
+    const head = page.locator('[data-slot="results-head"]');
+    await expect(head.getByRole('heading', { name: '결과', level: 1 })).toBeVisible();
+    await expect(head.getByText('12-14 (월) 11:20 기준 · 개찰한 내 공고')).toBeVisible();
+    await expect(head.getByRole('link', { name: '내 공고' })).toHaveAttribute('aria-current', 'page');
+    const today = head.locator('[data-slot="today-line"]');
+    await expect(today.getByRole('status')).toHaveText('결과 5건 들어옴');
+    await expect(today.getByRole('link', { name: '명단 대기 2건' })).toBeVisible();
+    await expect(today.getByRole('button', { name: '자동 반영 멈추기' })).toBeVisible();
   });
 
-  test('결과 칩을 누르면 그 결과의 줄만 남고 주소에 남는다', async ({ page }) => {
+  test('판 맨 위 달 칩은 최근 넉 달이고 주인공 옆에 결과 칩이 선다', async ({ page }) => {
     await openResults(page, 1366);
-    await page.getByRole('radio', { name: /하한미달/ }).click();
+    const months = page.getByRole('navigation', { name: '개찰 달' }).getByRole('link');
+    await expect(months).toHaveText(['9월', '10월', '11월', '12월']);
+    await expect(page.getByRole('heading', { name: '12월 낙찰' })).toBeVisible();
+    await expect(page.getByRole('group', { name: '결과로 거르기' }).getByRole('button')).toHaveCount(7);
+  });
+
+  test('결과 칩을 누르면 그 결과의 공고만 남고 주소에 남는다', async ({ page }) => {
+    await openResults(page, 1366);
+    await page.getByRole('button', { name: /^하한미달/ }).click();
     await expect(page).toHaveURL(/result=below-floor/);
-    const rows = list(page).locator('[data-slot="ledger-row"]');
-    await expect(rows.first()).toBeVisible();
-    await expect(rows.filter({ hasNotText: '하한미달' })).toHaveCount(0);
+    await expect(auctions(page).first()).toBeVisible();
+    await expect(auctions(page).filter({ hasNotText: '하한미달' })).toHaveCount(0);
+  });
+
+  test('결과로 묶으면 결과 차례의 묶음이 서고 주소에 남는다', async ({ page }) => {
+    await openResults(page, 1366);
+    await page.getByRole('button', { name: '결과로' }).click();
+    await expect(page).toHaveURL(/group=result/);
+    await expect(page.getByRole('heading', { name: /^하한 위/ })).toBeVisible();
+    await expect(page.getByText('낙찰과 차이가 작은 순')).toBeVisible();
+  });
+
+  test('학교·공고번호를 찾으면 서버가 거른 공고만 남고, 조건 빼기로 돌아온다', async ({ page }) => {
+    await openResults(page, 1366);
+    await page.getByRole('searchbox', { name: '학교, 공고번호 찾기' }).fill('봉명');
+    await expect(page).toHaveURL(/q=/);
+    await expect(auctions(page).first()).toBeVisible();
+    await expect(auctions(page).filter({ hasNotText: '봉명' })).toHaveCount(0);
+  });
+
+  test('열 고르기로 그때 보인 eatbid 값 칸을 끄면 그 칸이 사라진다', async ({ page }) => {
+    await openResults(page, 1366);
+    await expect(page.getByText('그때 보인 eatbid 값').first()).toBeVisible();
+    await page.getByRole('button', { name: '열 고르기' }).click();
+    await page.getByRole('checkbox', { name: '그때 보인 eatbid 값' }).click();
+    await page.keyboard.press('Escape');
+    await expect(list(page).getByText('그때 보인 eatbid 값')).toHaveCount(0);
+  });
+
+  test('사업장이 넷을 넘는 공고는 +N곳 더로 접히고 펼칠 수 있다', async ({ page }) => {
+    await openResults(page, 1366);
+    const more = list(page).getByRole('button', { name: /^\+\d+곳 더$/ }).first();
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await more.click();
+    await expect(list(page).getByRole('button', { name: '접기' }).first()).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('넣은 공고가 없는 달은 그 사실과 앞 달 길을 낸다', async ({ page }) => {
+    await openResults(page, 1366, '/results?m=2026-10');
+    await expect(page.getByText('10월에 넣은 공고가 없어요')).toBeVisible();
+    await page.getByRole('link', { name: '9월 결과 보기' }).click();
+    await expect(page).toHaveURL(/m=2026-09/);
   });
 
   test('공고 상세로 갔다가 뒤로 오면 고른 결과 칩과 목록이 그대로다', async ({ page }) => {
     await openResults(page, 1366, '/results?result=below-floor');
-    await list(page).locator('[data-slot="ledger-row"]').first().getByRole('link').first().click();
+    await auctions(page).first().getByRole('link').first().click();
     await expect(page).toHaveURL(/\/auctions\//);
     await page.goBack();
     await expect(page).toHaveURL(/result=below-floor/);
-    await expect(page.getByRole('radio', { name: /하한미달/ })).toBeChecked();
+    await expect(page.getByRole('button', { name: /^하한미달/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('다음 쪽을 펼치면 100줄 뒤 줄이 이어진다', async ({ page }) => {
+  test('다음 쪽을 펼치면 100줄 뒤 공고가 이어진다', async ({ page }) => {
     await openResults(page, 1366, '/results?m=2026-11');
-    const rows = list(page).locator('[data-slot="ledger-row"]');
-    await expect(rows).toHaveCount(100);
+    const before = await auctions(page).count();
     await page.getByRole('button', { name: '더 보기' }).click();
-    await expect(async () => expect(await rows.count()).toBeGreaterThan(100)).toPass();
+    await expect(async () => expect(await auctions(page).count()).toBeGreaterThan(before)).toPass();
   });
 
-  test('내 지역 다른 공고 탭은 최근 30일 낙찰 총수와 낙찰 업체 실명을 보이고 30줄씩 더 펼친다', async ({
+  test('내 지역 다른 공고 탭은 지난 30일 낙찰 총수와 낙찰 업체 실명을 보이고 30줄씩 더 펼친다', async ({
     page
   }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto('/results');
     await page.getByRole('link', { name: '내 지역 다른 공고' }).click();
     await expect(page).toHaveURL(/\/results\/others/);
-    await expect(page.getByText('최근 30일 낙찰')).toBeVisible();
-    const table = page.getByRole('table', { name: '내 지역 다른 공고 낙찰' });
+    await expect(page.getByRole('heading', { name: '지난 30일 낙찰' })).toBeVisible();
+    await expect(page.getByText(/^개찰 기준 지난 30일 · 11-15 ~ 12-14$/)).toBeVisible();
+    const table = page.getByRole('table', { name: /내 지역 다른 공고 낙찰/ });
     await expect(table.locator('[data-slot="award-row"]')).toHaveCount(30);
-    await expect(table.getByText('가온축산(주)').first()).toBeVisible();
-    await page.getByRole('button', { name: '더 보기' }).click();
+    await expect(table.getByText('주식회사 젠프').first()).toBeVisible();
+    await page.getByRole('button', { name: /30줄 더 보기/ }).click();
     await expect(table.locator('[data-slot="award-row"]')).toHaveCount(60);
     await expectOneAnswerNumber(page);
     await page.screenshot({ path: `${SHOTS}/others-10-1366.png` });
   });
 
-  test('결과 갈래가 늦으면 수집 머리가 늦음을 말한다', async ({ page }) => {
-    await stageIntake(page, { lane: 'late' });
-    await openResults(page, 1366);
-    await expect(
-      page.locator('[data-slot="intake-header"]').getByText(/마지막 수집 1시간/)
-    ).toBeVisible();
+  test('옛 코드 지역만 가진 사업장은 0건이라 하지 않고 그 사실과 지역 고르기 길을 낸다', async ({ page }) => {
+    await openResults(page, 1366, '/results/others?biz=109');
+    await expect(page.getByText('이 사업장 참가제한지역(광주 전체·전남 전체)은 지금 eaT 공고에 쓰이지 않아요')).toBeVisible();
+    await expect(page.getByRole('link', { name: '사업장 지역 다시 고르기' })).toBeVisible();
   });
 
-  test('명단 대기 줄에 결과가 들어오면 그 줄을 바꿔 끼우고 들어옴 표지를 붙이며, 멈춤이면 기다린다', async ({
+  test('결과 갈래가 늦으면 오늘 줄이 마지막 수집 시각과 eaT 확인 길을 낸다', async ({ page }) => {
+    await stageIntake(page, { lane: 'late' });
+    await openResults(page, 1366);
+    const today = page.locator('[data-slot="today-line"]');
+    await expect(today.getByText(/마지막 수집 1시간/)).toBeVisible();
+    await expect(today.getByRole('link', { name: /eaT에서 확인/ })).toBeVisible();
+  });
+
+  test('명단 대기 공고에 결과가 들어오면 그 공고를 바꿔 끼우고 들어옴 표지를 붙이며, 멈춤이면 기다린다', async ({
     page
   }) => {
     await page.clock.install({ time: new Date(RESULTS_NOW) });
@@ -170,7 +229,7 @@ test.describe('사업장 10곳', () => {
     );
     await openResults(page, 1366);
     await firstIntake;
-    await page.getByRole('button', { name: '자동 반영 멈춤' }).click();
+    await page.getByRole('button', { name: '자동 반영 멈추기' }).click();
     await stageIntake(page, { build: NEXT_BUILD });
     await page.route(
       `**${myAuctionLedgerV1Operations.listMyAuctionLedgerArrivals.openApiPath}?*`,
@@ -196,6 +255,11 @@ test.describe('사업장 10곳', () => {
             rows: body.rows.map((row: Record<string, unknown>) => ({
               ...row,
               result: 'above-floor',
+              floor: {
+                rate: { value: '89.1000', unit: 'percentage-points' },
+                amount: { amount: '1000000.00', currency: 'KRW' }
+              },
+              bidderCount: 18,
               outcome: {
                 state: 'awarded',
                 winning: {
@@ -216,40 +280,38 @@ test.describe('사업장 10곳', () => {
         });
       }
     );
-    const waiting = page.getByRole('button', { name: /새 결과 1건 · 맨 위로/ });
-    await pollUntil(page, waiting);
+    const today = page.locator('[data-slot="today-line"]');
+    await pollUntil(page, today.getByText('결과 5건 들어옴 · 새 결과 1건'));
+    const resume = today.getByRole('button', { name: '자동 반영 다시 켜기' });
     await page.screenshot({ path: `${SHOTS}/mine-paused-1366.png` });
-    await waiting.click();
+    await resume.click();
     await expect(list(page).getByText('방금 들어옴').first()).toBeVisible();
-    await expect(list(page).getByText('낙찰가보다 0.200%p 높아요').first()).toBeVisible();
+    await expect(list(page).getByText('+0.200%p').first()).toBeVisible();
+    await expect(today.getByRole('status')).toHaveText('결과 6건 들어옴');
     await page.screenshot({ path: `${SHOTS}/mine-arrived-1366.png` });
   });
 });
 
 test.describe('사업장 3곳', () => {
   test.use({ storageState: three });
-  test('사업장 고르기로 한 곳을 고르면 그 사업장 줄만 남는다', async ({ page }) => {
+  test('사업장 고르기로 한 곳을 고르면 그 사업장 공고만 남고 내 값이 크게 선다', async ({ page }) => {
     await openResults(page, 1366);
-    await page.getByRole('button', { name: '사업장 3곳' }).click();
-    await page.getByRole('radio', { name: '한빛정육' }).click();
+    await page.getByRole('button', { name: '사업장 전체' }).click();
+    await page.getByRole('button', { name: '한빛정육' }).click();
     await expect(page).toHaveURL(/biz=22/);
-    const rows = list(page).locator('[data-slot="ledger-row"]');
-    await expect(rows.first()).toBeVisible();
-    await expect(rows.filter({ hasNotText: '한빛정육' })).toHaveCount(0);
-    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { name: '한빛정육 · 12월 낙찰' })).toBeVisible();
+    await expect(auctions(page).first()).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/mine-3-1366.png` });
     await page.setViewportSize({ width: 2560, height: 900 });
-    await expect(page.locator('[data-slot="today-band"]')).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/mine-3-2560.png` });
   });
 });
 
 test.describe('사업장 1곳', () => {
-  test('사업장이 하나면 사업장 칸과 고르기 없이 서고 줄은 공고 하나에 하나다', async ({ page }) => {
+  test('사업장이 하나면 사업장 고르기 없이 선다', async ({ page }) => {
     for (const width of [1366, 2560, 400] as const) {
       await openResults(page, width);
-      await expect(page.getByRole('columnheader', { name: '사업장' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /사업장 \d+곳/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: '사업장 전체' })).toHaveCount(0);
       await expectOneAnswerNumber(page);
       await page.screenshot({ path: `${SHOTS}/mine-1-${width}.png` });
     }

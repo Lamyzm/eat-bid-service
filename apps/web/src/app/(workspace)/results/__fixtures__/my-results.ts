@@ -319,6 +319,19 @@ const YANGSAN = {
   label: '경남 양산시'
 };
 
+const GWANGJU_ALL = {
+  codeValueId: '4801',
+  code: '15500',
+  scheme: 'eat:eligibility-area',
+  label: '광주 전체'
+};
+const JEONNAM_ALL = {
+  codeValueId: '4802',
+  code: '15600',
+  scheme: 'eat:eligibility-area',
+  label: '전남 전체'
+};
+
 /** 지난 30일(주말 빼고) 날마다 여덟 공고의 내 지역 낙찰 줄이다. 낙찰 업체 이름은 실명 자리의 합성 이름이다. */
 export function myAreaAwardRows(): readonly MyAreaAwardRowWire[] {
   let seq = 0;
@@ -357,6 +370,19 @@ export function myAreaAwardsResponse(input: {
   readonly q?: string | null;
   readonly cursor: string | null;
 }): MyAreaAwardsV1Response {
+  // 109는 지금 eaT가 쓰지 않는 옛 시도 코드(광주 전체·전남 전체)만 가진 사업장, 110은 넣을 지역을 아직 모르는 사업장이다.
+  const only = input.businessIds.length === 1 ? input.businessIds[0] : undefined;
+  if (only === '109' || only === '110') {
+    return {
+      period: { fromDate: '2026-11-15', throughDate: RESULTS_TODAY },
+      businesses: [{ businessId: only, areaSource: only === '109' ? 'past-bids' : 'unset' }],
+      areas: only === '109' ? [{ area: GWANGJU_ALL, inUse: false }, { area: JEONNAM_ALL, inUse: false }] : [],
+      total: 0,
+      rows: [],
+      nextCursor: null,
+      meta: { asOf: RESULTS_NOW, calculationVersion: 'area-awards-1', roundSummaryBuildId: RESULTS_BUILD_ID }
+    };
+  }
   const all = myAreaAwardRows().filter((row) =>
     matches(input.q, row.organization.label, row.displayBidNo)
   );
