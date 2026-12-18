@@ -142,3 +142,4 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 ## Consequences
 ## Rejected alternatives
 ```
+| [0126](0126-web-browser-floor-chrome-109.md) | Accepted | Web 지원 하한은 Windows 8의 마지막 Chrome 109다. 모자란 ES2023 change-array-by-copy는 `instrumentation-client`의 첫 import에서 core-js 개별 모듈로 메우고, web `lib`을 `es2023`으로 묶는다. 시험용 bun 전역이 새지 않도록 src만 보는 `typecheck:browser-floor`가 `architecture:check`에서 돈다. 예외 목록 없음. 확장은 sidePanel 때문에 114가 하한 |
