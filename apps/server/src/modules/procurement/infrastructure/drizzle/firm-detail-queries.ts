@@ -1,8 +1,8 @@
 /**
  * @module 책임: 업체 상세·업체 찾기가 업체 회차 mart(`mart.firm_round_entry`) 한 build를 업체 PK 범위로 읽는 SQL을 소유한다(#936, ADR 0099).
  *
- * 모든 셈은 업체 하나의 줄 범위(PK `(build_id, supplier_party_id, opened_at, …)`)에서 그 자리에서 센다 — 묶음·기간을 바꿔도 표를 더
- * 훑지 않는다. 이름 라벨·코드 라벨은 셈과 자르기가 끝난 줄에서만 찾는다(lateral이 잘린 줄에서만 돈다).
+ * 셈은 업체 하나(주로 낸 지역은 업체 찾기 한 쪽, 많아야 100곳)의 줄 범위(PK `(build_id, supplier_party_id, opened_at, …)`)에서 그 자리에서
+ * 센다 — 묶음·기간을 바꿔도 표를 더 훑지 않는다. 이름 라벨·코드 라벨은 셈과 자르기가 끝난 줄에서만 찾는다(lateral이 잘린 줄에서만 돈다).
  */
 import { sql, type SQL } from "drizzle-orm";
 
@@ -78,6 +78,7 @@ export function firmHeadFactsQuery(buildId: bigint, supplierPartyId: bigint): SQ
  * 업체마다 주로 낸 지역이다(PDR-0027 결정 2). 창 안 그 업체 공고를 참가제한지역 회차 mart의 회차 PK로 짚는다. 시도 전체 제한 줄은 시군구를
  * 가려 주지 않아 빼고, 시군구 줄이 하나라도 있는 공고가 분모다. 여러 시군구에 함께 열린 공고는 그 시군구마다 센다 — 그런 공고에만 낸 업체는
  * 1·2순위가 같아 정하지 않는다. 업체마다 따로 순위를 매겨(`partition by`) 업체 상세 한 곳과 업체 찾기 한 쪽이 같은 판정을 한 번에 읽는다.
+ * `supplierPartyIds`는 비어 있으면 안 된다(`in ()`는 구문 오류) — reader가 빈 목록을 질의 전에 거른다.
  */
 export function firmMainAreasQuery(input: {
   readonly firmBuildId: bigint;

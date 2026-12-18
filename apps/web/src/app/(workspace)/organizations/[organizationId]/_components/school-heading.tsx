@@ -19,16 +19,19 @@ function Facts({ past }: { readonly past: PastView }) {
   return (
     <dl data-slot='school-facts' className='flex flex-wrap gap-y-1 text-table tabular-nums'>
       {pairs.map((pair, index) => (
+        // dl 안 묶음은 div 한 겹이어야 해서 쌍 둘의 dt·dd를 한 div에 바로 둔다.
         <div
           key={pair[0].term}
           className={`grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5 ${index === 0 ? 'pr-4' : 'border-l border-line px-4 last:pr-0'}`}
         >
-          {pair.map((fact) => (
-            <div key={fact.term} className='contents'>
-              <dt className='text-ink-3'>{fact.term}</dt>
-              <dd className='font-medium text-ink-1'>{fact.detail}</dd>
-            </div>
-          ))}
+          {pair.flatMap((fact) => [
+            <dt key={`${fact.term}-t`} className='text-ink-3'>
+              {fact.term}
+            </dt>,
+            <dd key={`${fact.term}-d`} className='font-medium text-ink-1'>
+              {fact.detail}
+            </dd>
+          ])}
         </div>
       ))}
     </dl>

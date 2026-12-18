@@ -35,6 +35,9 @@ export async function searchFirmsWith(
   } catch (error) {
     // 계정당 하루 검색 횟수 한도다(ADR 0099 결정 6). 화면이 할 말이 정해진 실패라 값으로 돌려준다.
     if (request.isProblem(error) && error.status === 429) return { kind: 'limit' };
+    // `include`를 모르는 옛 server(배포가 web보다 늦은 틈)는 strict 입력이라 400으로 거절한다. 덧붙임 없이 다시 읽어 칸만 비게 한다.
+    if (input.include !== undefined && request.isProblem(error) && error.status === 400)
+      return await searchFirmsWith(request, { ...input, include: undefined });
     // 커서 업체가 결과에서 사라졌다(밤 빌드·손으로 고친 주소). 화면이 첫 쪽으로 다시 읽는다.
     if (input.cursor !== undefined && request.isProblem(error) && error.status === 400)
       return { kind: 'stale-cursor' };

@@ -71,24 +71,22 @@ export function FirmSummaryPanel({
           <Cell key={cell.term} cell={cell} />
         ))}
       </dl>
-      <dl className='flex flex-wrap items-baseline gap-x-5 gap-y-1 text-table tabular-nums'>
-        {summary.basis.map((item) => (
-          <div key={item.term} className='flex min-w-0 items-baseline gap-1.5'>
-            <dt className='shrink-0 text-ink-3'>{item.term}</dt>
-            <dd className='min-w-0 font-medium text-ink-1'>{item.detail}</dd>
-          </div>
-        ))}
-        <div>
-          <dd>
-            <Link
-              href='/help'
-              className='font-semibold text-brand-strong underline-offset-4 hover:underline focus-visible:underline'
-            >
-              도움말
-            </Link>
-          </dd>
-        </div>
-      </dl>
+      <div className='flex flex-wrap items-baseline gap-x-5 gap-y-1 text-table tabular-nums'>
+        <dl className='flex flex-wrap items-baseline gap-x-5 gap-y-1'>
+          {summary.basis.map((item) => (
+            <div key={item.term} className='flex min-w-0 items-baseline gap-1.5'>
+              <dt className='shrink-0 text-ink-3'>{item.term}</dt>
+              <dd className='min-w-0 font-medium text-ink-1'>{item.detail}</dd>
+            </div>
+          ))}
+        </dl>
+        <Link
+          href='/help'
+          className='font-semibold text-brand-strong underline-offset-4 hover:underline focus-visible:underline'
+        >
+          도움말
+        </Link>
+      </div>
     </section>
   );
 }

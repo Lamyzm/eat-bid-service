@@ -18,7 +18,14 @@ function Body({ view }: { readonly view: FirmSearchView }) {
       return <SearchState kind={view.kind} q={view.q} />;
     case 'ready':
       if (view.results.empty) return <SearchState kind='none' q={view.q} />;
-      return <SearchResults q={view.q} results={view.results} />;
+      // 검색어나 쪽이 바뀌면 조건을 새로 시작한다 — 주소만 바뀌는 이동은 컴포넌트를 다시 붙이지 않아 앞 조건이 남는다.
+      return (
+        <SearchResults
+          key={`${view.q}:${view.results.rows[0]?.key ?? ''}`}
+          q={view.q}
+          results={view.results}
+        />
+      );
   }
 }
 

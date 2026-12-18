@@ -122,10 +122,12 @@ export function FirmBidsTable({ view }: { readonly view: FirmBidsView }) {
       {schoolName === null ? null : (
         <div data-slot='firm-bids-school' className='flex flex-wrap items-center gap-2 text-table'>
           <span className='rounded-chip bg-brand-weak px-2.5 py-1 font-semibold text-brand-strong'>
+            <span className='sr-only'>거른 학교 </span>
             {schoolName}
           </span>
           <button
             type='button'
+            aria-label='학교 거르기 해제'
             onClick={() => {
               void setSchool(null);
               setOpen(false);

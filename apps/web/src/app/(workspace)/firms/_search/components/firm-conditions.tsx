@@ -9,7 +9,6 @@ import { formatCount } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
-import { Icons } from '@/shared/ui/icons';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 
 import {
@@ -48,12 +47,11 @@ export function FirmConditions({
         render={
           <Button
             variant={narrowed(conditions) ? 'chip-brand' : 'chip'}
-            className='max-w-full pr-1'
+            className='max-w-full'
           />
         }
       >
         <span className='truncate'>{label}</span>
-        <Icons.chevronDown aria-hidden='true' className='size-4 shrink-0' />
       </PopoverTrigger>
       <PopoverContent
         variant='kit'

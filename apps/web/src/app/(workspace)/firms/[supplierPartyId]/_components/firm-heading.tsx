@@ -41,12 +41,14 @@ export function FirmHeading({ view }: { readonly view: FirmHeadingView }) {
           data-slot='firm-facts'
           className='grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5 text-table tabular-nums'
         >
-          {facts.map((fact) => (
-            <div key={fact.term} className='contents'>
-              <dt className='text-ink-3'>{fact.term}</dt>
-              <dd className='font-medium text-ink-1'>{fact.detail}</dd>
-            </div>
-          ))}
+          {facts.flatMap((fact) => [
+            <dt key={`${fact.term}-t`} className='text-ink-3'>
+              {fact.term}
+            </dt>,
+            <dd key={`${fact.term}-d`} className='font-medium text-ink-1'>
+              {fact.detail}
+            </dd>
+          ])}
         </dl>
       )}
     </div>

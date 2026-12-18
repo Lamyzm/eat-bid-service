@@ -25,7 +25,7 @@ const MEDIUM_ONLY = 'hidden md:table-cell';
 const COLUMNS = 6;
 
 function Row({ row }: { readonly row: FirmResultRowView }) {
-  const unknownArea = row.areaText === AREA_UNKNOWN;
+  const unknownArea = row.areaGroup === AREA_UNKNOWN;
   return (
     <TableRow data-firm-row=''>
       <TableCell className='max-w-0 text-left md:max-w-none'>
