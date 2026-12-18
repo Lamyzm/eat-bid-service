@@ -96,7 +96,9 @@ describe('준비 순서 크롬 확장 줄의 행동', () => {
     expect(
       await screen.findByText('Windows 10 이상 컴퓨터에서 확장을 추가해 주세요.')
     ).toBeTruthy();
-    expect(screen.getByText('이 컴퓨터에서는 크롬을 더 업데이트할 수 없어요.')).toBeTruthy();
+    expect(
+      screen.getByText('Windows 7·8 컴퓨터에서는 크롬을 더 이상 업데이트할 수 없어요.')
+    ).toBeTruthy();
     expect(screen.getByText('지금 쓰시는 크롬에서는 eatbid 확장을 쓸 수 없어요')).toBeTruthy();
     expect(screen.queryByText('크롬을 최신 버전으로 업데이트해 주세요.')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();

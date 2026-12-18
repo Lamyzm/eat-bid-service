@@ -16,7 +16,7 @@ export const SIDE_PANEL_TOO_OLD_COPY = {
   title: '지금 쓰시는 크롬에서는 eatbid 확장을 쓸 수 없어요',
   update: '크롬을 최신 버전으로 업데이트해 주세요.',
   /** 업데이트가 막다른 길인 OS(Windows 7·8)에서만 쓴다. 까닭을 먼저 말해야 사장님이 업데이트를 되풀이하지 않는다. */
-  noUpdate: '이 컴퓨터에서는 크롬을 더 업데이트할 수 없어요.',
+  noUpdate: 'Windows 7·8 컴퓨터에서는 크롬을 더 이상 업데이트할 수 없어요.',
   changeComputer: 'Windows 10 이상 컴퓨터에서 확장을 추가해 주세요.',
   /** OS를 모를 때 업데이트 다음 줄로 쓴다. */
   updateOrChange: '업데이트가 안 되면 Windows 10 이상 컴퓨터에서 확장을 추가해 주세요.',
