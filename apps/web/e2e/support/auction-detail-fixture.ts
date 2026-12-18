@@ -33,6 +33,7 @@ import { WORK_BUSINESSES } from '../../src/app/(workspace)/work/__fixtures__/wor
 import { ledgerResponse } from '../../src/entities/auction-ledger/__fixtures__/ledger';
 import { ledgerRowsFor } from './auction-ledger-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
+import { schoolHistoryRows } from './school-history-fixture';
 import { OWNER_SESSION_COOKIE_PREFIX, SESSION_COOKIE_NAME } from './session-fixture';
 
 export const SETTLED_AUCTION_ID = '9001';
@@ -177,7 +178,7 @@ function auctionFor(auctionId: string) {
         deadlineAt: kstAt(1, 10),
         bidNo: UPCOMING_BID_NO,
         floor: '89.100',
-        base: '1000000.00',
+        base: '15858160.00',
         title: '12월 축산물 구매'
       });
     case CROWDED_AUCTION_ID:
@@ -469,25 +470,87 @@ function bidValuesFor(auctionId: string, businessIds: readonly string[]) {
   };
 }
 
+/** 어제 개찰한 같은 날 공고 둘(9002·9003)의 표본이다. 유찰 공고(9203)의 같은 날 이 학교 공고 줄이 된다. */
+const YESTERDAY: Readonly<
+  Record<
+    string,
+    {
+      readonly floorRate: string;
+      readonly base: string;
+      readonly floor: string;
+      readonly winning: string;
+      readonly bidders: number;
+      readonly winner: string;
+    }
+  >
+> = {
+  '9002': {
+    floorRate: '90.000',
+    base: '2072340.00',
+    floor: '89.5120',
+    winning: '89.6290',
+    bidders: 11,
+    winner: '미진식품'
+  },
+  '9003': {
+    floorRate: '89.100',
+    base: '5422000.00',
+    floor: '89.3000',
+    winning: '89.3820',
+    bidders: 33,
+    winner: '해담푸드'
+  }
+};
+
+function amountOf(base: string, rateText: string) {
+  return {
+    rate: rate(rateText),
+    amount: {
+      amount: Math.floor((Number(base) * Number(rateText)) / 100).toFixed(2),
+      currency: 'KRW' as const
+    }
+  };
+}
+
 function organizationLedger(request: Request) {
   const businessIds = sessionBusinessIds(request);
-  // 장부 표본은 하한율 90 공고다. 짝수 차례는 이 학교 개찰 전 공고(89.1)와, 홀수 차례는 개찰 뒤 공고(90)와 같은 하한율로 두어 두 화면의
-  // 지난 낙찰 판이 모두 줄을 갖게 한다. 9001은 결과 화면과 같은 공고라 그대로 둔다.
-  const rows = businessIds
-    .flatMap((businessId) => ledgerRowsFor(businessId, businessId === '21'))
-    .map((row, index) =>
-      row.auctionId === SETTLED_AUCTION_ID || index % 2 === 0
-        ? { ...row, floorRate: rate('89.100') }
-        : {
-            ...row,
-            floorRate: rate('90.000'),
-            floor: value('90.000'),
-            outcome:
-              row.outcome.state === 'awarded'
-                ? { state: 'awarded' as const, winning: value('90.120') }
-                : row.outcome
-          }
-    );
+  // 9001은 결과 화면과 같은 공고라 그대로 두고(하한율 89.1), 어제 같은 날 공고 둘은 학교 장부처럼 값이 서로 다르게 둔다. 지난 1년 줄은
+  // `school-history-fixture`가 공고마다 기초금액·하한율·낙찰 값·참여 수·낙찰 업체를 다르게 깐다. 개찰 뒤 공고 9201도 장부에 있어 그림이
+  // `이 공고`를 짚는다.
+  const rows = businessIds.flatMap((businessId, index) => [
+    ...ledgerRowsFor(businessId, businessId === '21')
+      .slice(0, 4)
+      .map((row) => {
+        if (row.auctionId === SETTLED_AUCTION_ID) return { ...row, floorRate: rate('89.100') };
+        const spec = YESTERDAY[row.auctionId];
+        if (spec === undefined) return row;
+        return {
+          ...row,
+          baseAmount: { amount: spec.base, currency: 'KRW' as const },
+          floorRate: rate(spec.floorRate),
+          floor: amountOf(spec.base, spec.floor),
+          bidderCount: spec.bidders,
+          outcome: { state: 'awarded' as const, winning: amountOf(spec.base, spec.winning) },
+          own: null,
+          winner: { name: spec.winner }
+        };
+      }),
+    {
+      ...ledgerRowsFor(businessId, false)[0]!,
+      auctionId: CROWDED_AUCTION_ID,
+      openedAt: minutesAgo(60),
+      openedMonth: kstAt(0).slice(0, 7),
+      title: '1월 육류 납품',
+      baseAmount: { amount: '48190000.00', currency: 'KRW' as const },
+      floorRate: rate('90.000'),
+      floor: amountOf('48190000.00', '90.0000'),
+      bidderCount: crowdedLines().length,
+      outcome: { state: 'awarded' as const, winning: amountOf('48190000.00', '90.0480') },
+      own: null,
+      winner: { name: '대성미트' }
+    },
+    ...schoolHistoryRows(businessId, index === 0)
+  ]);
   const response = ledgerResponse(rows, businessIds[0]);
   return auctionLedgerV1ResponseSchema.parse({
     ...response,
