@@ -1,0 +1,16 @@
+{
+  "//": "지원 하한(Chrome 109) 문: web src를 bun 시험 전역 없이 ES2023 lib로 검사한다. 까닭은 docs/adr/0126-web-browser-floor-chrome-109.md.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "incremental": false
+  },
+  "include": [
+    "next-env.d.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": ["node_modules", "src/**/*.test.ts", "src/**/*.test.tsx", "src/**/__fixtures__/**"]
+}

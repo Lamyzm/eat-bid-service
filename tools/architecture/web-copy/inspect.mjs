@@ -1,4 +1,4 @@
-/** @module 책임: web 화면 소스의 문자열·template·JSX 글을 훑어 금지 말과 질문형 문구 finding을 파일 단위 열쇠와 함께 만든다. */
+/** @module 책임: web 화면 소스의 문자열·template·JSX 글을 훑어 금지 말과 질문형 문구 finding을 파일 단위 열쇠와 함께 만든다. 사용자가 묻는 자리(`<summary>`·`<dt>`) 안의 물음은 질문형으로 보지 않는다. */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
@@ -19,17 +19,31 @@ function sourceFiles(root) {
   return files.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
 }
 
+/**
+ * 사용자가 묻는 말의 자리다. 자주 묻는 질문의 펼침 머리(`<summary>`)와 정의 목록의 머리(`<dt>`)는 화면이 사장님께 묻는 글이 아니라
+ * 사장님이 품는 질문을 그대로 적고 펼치면(또는 바로 옆 `<dd>`에) 답이 서는 꼴이다. 질문형 규칙이 막으려는 것은 화면이 할 일·사실 대신
+ * 되묻는 글(#479)이므로 이 두 구조 안의 글은 질문형 판정에서 뺀다. 이름이 아니라 구조로 가르므로 파일·문장 예외 목록이 필요 없다(ADR 0042).
+ */
+const USER_QUESTION_TAGS = new Set(["summary", "dt"]);
+
+function jsxTagName(node, sourceFile) {
+  if (ts.isJsxElement(node)) return node.openingElement.tagName.getText(sourceFile);
+  return undefined;
+}
+
 /** 사용자가 읽을 수 있는 글자만 모은다. 주석·식별자·import 경로는 화면에 나오지 않는다. */
 function visibleTexts(sourceFile) {
   const texts = [];
-  const visit = (node) => {
+  const visit = (node, inUserQuestion) => {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node))) return;
+    const tag = jsxTagName(node, sourceFile);
+    const nested = inUserQuestion || (tag !== undefined && USER_QUESTION_TAGS.has(tag));
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node) || ts.isJsxText(node)) {
-      if (node.text.trim()) texts.push({ text: node.text, position: node.getStart(sourceFile) });
+      if (node.text.trim()) texts.push({ text: node.text, position: node.getStart(sourceFile), userQuestion: nested });
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, (child) => visit(child, nested));
   };
-  visit(sourceFile);
+  visit(sourceFile, false);
   return texts;
 }
 
@@ -43,7 +57,7 @@ export function inspectWebCopy({ repoRoot, sourceRoot }) {
     const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true, filePath.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const displayPath = normalizedPath(repoRoot, filePath);
     const seen = new Set();
-    for (const { text, position } of visibleTexts(sourceFile)) {
+    for (const { text, position, userQuestion } of visibleTexts(sourceFile)) {
       const line = sourceFile.getLineAndCharacterOfPosition(position).line + 1;
       const word = forbiddenWord(text);
       if (word !== undefined && !seen.has(COPY_RULES.FORBIDDEN_WORD)) {
@@ -55,7 +69,7 @@ export function inspectWebCopy({ repoRoot, sourceRoot }) {
         seen.add(COPY_RULES.SCREEN_WORD);
         findings.push({ rule: COPY_RULES.SCREEN_WORD, path: displayPath, key: displayPath, line, phrase: screenWord.word, reason: screenWord.reason });
       }
-      if (isQuestion(text) && !seen.has(COPY_RULES.QUESTION)) {
+      if (!userQuestion && isQuestion(text) && !seen.has(COPY_RULES.QUESTION)) {
         seen.add(COPY_RULES.QUESTION);
         findings.push({ rule: COPY_RULES.QUESTION, path: displayPath, key: displayPath, line, phrase: text.trim().slice(0, 40), reason: "화면 글은 묻지 않고 할 일과 사실을 말합니다(질문형 문구 금지)." });
       }
