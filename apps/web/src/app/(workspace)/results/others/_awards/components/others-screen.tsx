@@ -13,13 +13,10 @@ import { OthersAwards } from './others-awards';
 
 export function OthersScreen({
   view,
-  scope,
-  passActive
+  scope
 }: {
   readonly view: AreaAwardsPageView;
   readonly scope: PrivateWorkspaceScope | null;
-  /** 계정 이용권이 지금 살아 있는가. 사업장 칩이 값 받는 곳을 센다. 못 읽었으면 null이다. */
-  readonly passActive: boolean | null;
 }) {
   switch (view.kind) {
     case 'forbidden':
@@ -52,8 +49,7 @@ export function OthersScreen({
           scope={scope}
           businesses={presentResultsBusinesses(
             view.businesses,
-            view.awards.businesses.map((business) => business.businessId),
-            passActive
+            view.awards.businesses.map((business) => business.businessId)
           )}
         />
       );

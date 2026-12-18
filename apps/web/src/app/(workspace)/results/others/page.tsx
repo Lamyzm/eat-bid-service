@@ -10,7 +10,6 @@ import { Suspense } from 'react';
 import type { PrivateWorkspaceScope } from '@/api/account';
 import {
   getCurrentSessionFromServer,
-  getMyReadinessFromServer,
   listMyAreaAwardsFromServer,
   listMyBusinessesFromServer,
   myBusinessesCacheKey,
@@ -54,24 +53,12 @@ async function OthersLoader({ searchParams }: Props) {
     readAwards: listMyAreaAwardsFromServer,
     readBusinesses: listMyBusinessesFromServer
   });
-  // 준비 상태(이용권)는 사업장 칩이 값 받는 곳을 세는 데 쓴다. 고객 세션이면 업무 문(이용권 없는 계정은 내 계정만)이 같은 요청에서
-  // 이미 묻는 조회라 `cache`로 한 번만 나간다.
-  const [view, session, readiness] = await Promise.all([
-    page,
-    getCurrentSessionFromServer(),
-    getMyReadinessFromServer()
-  ]);
+  const [view, session] = await Promise.all([page, getCurrentSessionFromServer()]);
   const scope = scopeOfSession(session);
   return (
     <NuqsAdapter>
       <HydrationBoundary state={hydrationOf(view, scope, businessIds)}>
-        <OthersScreen
-          view={view}
-          scope={scope}
-          passActive={
-            readiness.kind === 'readiness' ? readiness.response.pass.state === 'active' : null
-          }
-        />
+        <OthersScreen view={view} scope={scope} />
       </HydrationBoundary>
     </NuqsAdapter>
   );

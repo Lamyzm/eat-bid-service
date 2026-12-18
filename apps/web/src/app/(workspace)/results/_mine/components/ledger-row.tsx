@@ -13,7 +13,7 @@ import { buildSchoolRoute } from '@/routing/school';
 
 import type { LedgerListRow } from '../utils/present-ledger-groups';
 import type { LedgerResultTone } from '../utils/present-ledger-row';
-import { shortFirmName } from '@/app/(workspace)/results/_utils/present-results-businesses';
+import { FirmName } from '@/app/(workspace)/results/_components/firm-name';
 
 import { ThenValue } from './then-value';
 
@@ -61,6 +61,7 @@ export function LedgerRow({
     <div
       role='row'
       data-slot='ledger-row'
+      data-row-continued={row.continued ? 'true' : undefined}
       className={cn(
         'ledger-cols h-full rounded-row border-b border-line px-(--spacing-cell-first) text-table font-medium text-ink-1 hover:bg-press',
         !showBusiness && 'ledger-cols-one'
@@ -96,8 +97,7 @@ export function LedgerRow({
             <RowMark kind={row.mark} />
           </span>
           <span className='min-w-0 truncate'>
-            <span aria-hidden='true'>{shortFirmName(row.business)}</span>
-            <span className='sr-only'>{row.business}</span>
+            <FirmName name={row.business} />
           </span>
         </div>
       ) : null}
@@ -120,8 +120,7 @@ export function LedgerRow({
         {row.continued || row.winner === null ? null : (
           <>
             <span title={row.winner.name} className='truncate font-semibold'>
-              <span aria-hidden='true'>{shortFirmName(row.winner.name)}</span>
-              <span className='sr-only'>{row.winner.name}</span>
+              <FirmName name={row.winner.name} />
             </span>
             {row.winner.mine ? <Badge variant='kit'>내 사업장</Badge> : null}
             <span className='shrink-0 font-normal text-ink-3'>· {row.winner.bidders}</span>

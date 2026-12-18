@@ -12,7 +12,7 @@ import { cn } from '@/shared/lib/cn';
 import { buildAuctionRoute } from '@/routing/auction';
 import { buildSchoolRoute } from '@/routing/school';
 
-import { shortFirmName } from '@/app/(workspace)/results/_utils/present-results-businesses';
+import { FirmName } from '@/app/(workspace)/results/_components/firm-name';
 
 import type { AwardGroupView, AwardRowView } from '../utils/present-awards';
 import './awards-list.css';
@@ -78,8 +78,7 @@ function AwardRow({ row }: { readonly row: AwardRowView }) {
         {row.areas}
       </div>
       <div role='cell' className='awards-cell-winner truncate font-semibold' title={row.winner}>
-        <span aria-hidden='true'>{shortFirmName(row.winner)}</span>
-        <span className='sr-only'>{row.winner}</span>
+        <FirmName name={row.winner} />
       </div>
       {/* 참여 수는 따로 된 열이다(core9). 두 줄 꼴(좁은 폭)은 열 머리가 숨으므로 칸 안에 `참여` 말을 함께 둔다. */}
       <div role='cell' className='awards-cell-part text-right font-normal text-ink-2 tabular-nums'>

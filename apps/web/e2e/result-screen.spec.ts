@@ -118,15 +118,13 @@ test.describe('사업장 10곳', () => {
     await expect(list(page).getByText(/개찰 전 3건 · 다음 개찰은 13:00/)).toBeVisible();
   });
 
-  test('사업장 칩은 값 받는 곳을 세고, 같은 공고 둘째 줄은 낙찰 값·업체를 비우며 멈춤은 회색 칩이다', async ({
+  test('사업장 칩은 사업장 수를 말하고, 같은 공고 둘째 줄은 낙찰 값·업체를 비우며 멈춤은 회색 칩이다', async ({
     page
   }) => {
     await openResults(page, 1366, '/results?m=2026-11');
-    await expect(page.getByRole('button', { name: '사업장 10곳 · 값 받는 곳 10곳' })).toBeVisible();
-    const continued = list(page)
-      .locator('[data-slot="ledger-row"]')
-      .filter({ hasNot: page.locator('.ledger-cell-time a') })
-      .first();
+    const chip = page.getByRole('button', { name: '사업장 10곳' });
+    await expect(chip).toHaveText('사업장 10곳');
+    const continued = list(page).locator('[data-slot="ledger-row"][data-row-continued]').first();
     await expect(continued).toBeVisible();
     await expect(continued.locator('.ledger-cell-winning')).toHaveText('');
     await expect(continued.locator('.ledger-cell-winner')).toHaveText('');

@@ -68,6 +68,12 @@ export function IntakeHeader({
         </p>
       </div>
       <div className='flex h-chip max-w-full min-w-0 items-center justify-end gap-3'>
+        {/* 멈춘 동안은 그림(▶)만으로 상태를 말하지 않고 글로도 말한다(core9 paused). 낭독은 단추의 눌림 상태가 이미 말한다. */}
+        {view.paused ? (
+          <span aria-hidden='true' className='shrink-0 text-label font-semibold text-ink-1'>
+            {PAUSE_LABEL}
+          </span>
+        ) : null}
         <IntakeLaneText lane={view.lane} />
         <Tooltip>
           <TooltipTrigger
@@ -95,7 +101,7 @@ export function IntakeHeader({
  * 말한다 — Toggle 기본의 눌림 면을 칠하면 멈춤만 다른 단추처럼 보인다. 초점 고리도 부품판 꼴로 맞춘다.
  */
 const PAUSE_CHIP =
-  'h-chip min-w-7 shrink-0 rounded-chip bg-press px-0 text-ink-1 hover:bg-line aria-pressed:bg-press data-[state=on]:bg-press focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
+  'h-chip min-w-7 shrink-0 rounded-chip bg-press px-0 text-ink-1 hover:bg-line aria-pressed:bg-press aria-pressed:hover:bg-line data-[state=on]:bg-press focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
 
 /**
  * 좁은 폭(손가락)에서만 누름 자리를 넓힌다. 보이는 크기는 그대로다. 위아래는 두 줄 사이 간격(8px)의 절반씩만 넓혀 칩과 멈춤 단추의

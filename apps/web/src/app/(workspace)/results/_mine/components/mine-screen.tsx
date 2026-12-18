@@ -14,14 +14,11 @@ import { MineLedger } from './mine-ledger';
 
 export function MineScreen({
   view,
-  scope,
-  passActive
+  scope
 }: {
   readonly view: MyResultsView;
   /** 개인 캐시 key의 계정·워크스페이스다. 세션을 못 읽었으면 null이다. */
   readonly scope: PrivateWorkspaceScope | null;
-  /** 계정 이용권이 지금 살아 있는가. 사업장 칩이 값 받는 곳을 센다. 못 읽었으면 null이다. */
-  readonly passActive: boolean | null;
 }) {
   switch (view.kind) {
     case 'forbidden':
@@ -56,8 +53,7 @@ export function MineScreen({
             view.reads.businesses,
             view.reads.ledger.businesses
               .filter((business) => business.linked)
-              .map((business) => business.businessId),
-            passActive
+              .map((business) => business.businessId)
           )}
         />
       );

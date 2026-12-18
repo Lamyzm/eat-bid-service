@@ -1,13 +1,8 @@
 /**
- * @module 책임: 등록 사업자 목록 조회(listMyBusinesses)와, 사업장 표본 계정(owner-N)의 준비 상태(getMyReadiness)를 재현하는 브라우저 검증
- * 전용 fixture 응답기다. 설정 화면이 첫 페인트에 목록을 갖는지 보려면 이 응답이 필요하다. 제품 코드는 import하지 않는다.
+ * @module 책임: 등록 사업자 목록 조회(listMyBusinesses) 하나만 재현하는 브라우저 검증 전용 fixture
+ * 응답기다. 설정 화면이 첫 페인트에 목록을 갖는지 보려면 이 응답이 필요하다. 제품 코드는 import하지 않는다.
  */
-import {
-  meV1Operations,
-  myBusinessesV1ResponseSchema,
-  myReadinessV1Operations,
-  myReadinessV1ResponseSchema
-} from '@eatbid/contracts/api/v1/me';
+import { meV1Operations, myBusinessesV1ResponseSchema } from '@eatbid/contracts/api/v1/me';
 
 import { WORK_BUSINESSES } from '../../src/app/(workspace)/work/__fixtures__/work-board';
 import { REAL_BUSINESSES } from '../../src/app/(workspace)/work/__fixtures__/work-board-real';
@@ -82,28 +77,4 @@ export function myBusinessesResponse(request: Request): Response | undefined {
   const { pathname } = new URL(request.url);
   if (pathname !== operation.openApiPath) return undefined;
   return Response.json(businessesFor(request));
-}
-
-/**
- * 사업장 표본 계정(owner-N)의 준비 상태다. 이용권이 살아 있는 고객이라 결과의 사업장 칩이 `값 받는 곳`을 센다. 다른 세션은 답하지 않아
- * 지금처럼 못 읽은 준비 상태(업무 문은 열고 칩은 세지 않음)로 둔다.
- */
-export function myReadinessResponse(request: Request): Response | undefined {
-  const { pathname } = new URL(request.url);
-  if (pathname !== myReadinessV1Operations.getMyReadiness.openApiPath) return undefined;
-  if (
-    !new RegExp(`${SESSION_COOKIE_NAME}=${OWNER_SESSION_COOKIE_PREFIX}\\d+`).test(
-      request.headers.get('cookie') ?? ''
-    )
-  )
-    return undefined;
-  return Response.json(
-    myReadinessV1ResponseSchema.parse({
-      businesses: businessesFor(request).businesses.map((business) => ({
-        businessId: business.businessId,
-        firstEatObservedAt: '2026-11-02T00:00:00Z'
-      })),
-      pass: { state: 'active', expiresOn: '2027-03-31', endingSoon: false }
-    })
-  );
 }

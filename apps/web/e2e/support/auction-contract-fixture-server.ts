@@ -33,7 +33,7 @@ import { operatorFirmLedgerResponse } from './operator-firm-ledger-fixture';
 import { resetValueChecks, valueCheckResponse } from './value-check-fixture';
 import { operatorFirmsResponse } from './operator-firms-fixture';
 import { organizationLedgerResponse } from './organization-ledger-fixture';
-import { myBusinessesResponse, myReadinessResponse } from './my-businesses-fixture';
+import { myBusinessesResponse } from './my-businesses-fixture';
 import { myResultsFixtureResponse } from './my-results-fixture';
 import { nationalAwardPointsResponse } from './national-award-points-fixture';
 import { openAuctionsResponse } from './open-auctions-fixture';
@@ -324,8 +324,6 @@ Bun.serve({
     // 보려면 이 응답이 있어야 한다.
     const businesses = myBusinessesResponse(request);
     if (businesses) return businesses;
-    const readiness = myReadinessResponse(request);
-    if (readiness) return readiness;
 
     // 결과·성적 화면은 연결된 사업장마다 공고 장부 12달을 읽는다.
     const ledger = auctionLedgerResponse(request);
