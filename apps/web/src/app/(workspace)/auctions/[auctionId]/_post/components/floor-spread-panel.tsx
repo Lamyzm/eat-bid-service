@@ -111,7 +111,9 @@ function Bars({ width, view }: { readonly width: number; readonly view: FloorSpr
         className='stroke-danger'
         strokeWidth={1.5}
       />
-      {/* 하한선 바로 위 칸 막대가 높으면 글이 막대 위에 놓이므로 판 색 테두리로 글자를 막대에서 띄운다. */}
+      {/* 범위 밖 점은 끝에 눌러 그리면 하한선 가까이 넣은 것처럼 읽히므로 그리지 않는다 — 위 `범위 밖` 줄이 센다. */}
+      <SpreadMarks view={view} toPixel={(gap) => x.toPixel(gap)} />
+      {/* 하한선 바로 위 칸 막대가 높으면 글이 막대 위에 놓이므로 판 색 테두리로 글자를 막대에서 띄운다. 표지 점선보다 뒤에 그려 선이 글을 지나지 않는다. */}
       <text
         x={floorX + 6}
         y={TOP_Y + 8}
@@ -122,8 +124,6 @@ function Bars({ width, view }: { readonly width: number; readonly view: FloorSpr
       >
         하한선
       </text>
-      {/* 범위 밖 점은 끝에 눌러 그리면 하한선 가까이 넣은 것처럼 읽히므로 그리지 않는다 — 위 `범위 밖` 줄이 센다. */}
-      <SpreadMarks view={view} toPixel={(gap) => x.toPixel(gap)} />
       {ticks.map((tick) => (
         <text
           key={tick}

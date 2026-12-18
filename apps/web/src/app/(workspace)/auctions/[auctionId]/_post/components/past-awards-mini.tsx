@@ -72,7 +72,7 @@ export function PastAwardsMini({
             medianPp={medianGap(filtered)}
             height={PAST_MINI_PLOT_HEIGHT}
             thisLabel={plotLabel}
-            label={`${view.schoolName} 지난 낙찰과 이 공고를 하한선과 견준 점 그림`}
+            label={`${view.schoolName} 지난 낙찰과 ${tableLabel === '이 공고' ? '이 공고' : '같은 날 공고'}를 하한선과 견준 점 그림`}
           />
           <PastAwardsTable
             rows={rows}
