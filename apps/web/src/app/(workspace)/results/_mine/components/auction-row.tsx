@@ -73,7 +73,7 @@ export function AuctionRow({
             </span>
           </p>
           <Facts auction={auction} hidden={hidden} />
-          <div id={listId} className='mt-2 grid gap-1 max-sm:col-span-2 max-sm:gap-1.5'>
+          <div id={listId} className='ledger-lines mt-2 max-sm:col-span-2'>
             {shown.map((line) => (
               <BusinessLine
                 key={line.key}
@@ -93,7 +93,10 @@ export function AuctionRow({
                 {open ? '접기' : `+${lines.length - SHOWN_LINES}곳 더`}
                 <Icons.chevronDown
                   aria-hidden
-                  className={cn('size-3.5 transition-transform duration-(--motion-duration-state)', open && 'rotate-180')}
+                  className={cn(
+                    'size-3.5 transition-transform duration-(--motion-duration-state)',
+                    open && 'rotate-180'
+                  )}
                 />
               </button>
             ) : null}
@@ -200,7 +203,7 @@ function Facts({
           <dt className='flex-none whitespace-nowrap text-ink-3'>{entry.label}</dt>
           <dd
             className={cn(
-              'm-0 min-w-0 truncate text-ink-2 tabular-nums max-sm:whitespace-nowrap',
+              'relative z-1 m-0 min-w-0 truncate text-ink-2 tabular-nums max-sm:whitespace-nowrap',
               entry.strong && 'font-medium text-ink-1'
             )}
           >

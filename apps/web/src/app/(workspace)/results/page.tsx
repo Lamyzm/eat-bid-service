@@ -22,7 +22,11 @@ import { constructMetadata } from '@/shell/site/metadata';
 import { MineScreen } from './_mine/components/mine-screen';
 import { MineScreenSkeleton } from './_mine/components/mine-skeleton';
 import { scopeOfSession } from './_utils/results-scope';
-import { ledgerConditionsOf, resultsSearchParsers, todayConditionsOf } from './_utils/results-search';
+import {
+  ledgerConditionsOf,
+  resultsSearchParsers,
+  todayConditionsOf
+} from './_utils/results-search';
 import { loadMyResults, type MyResultsView } from './load-my-results';
 
 export const metadata = constructMetadata({ title: '결과' });

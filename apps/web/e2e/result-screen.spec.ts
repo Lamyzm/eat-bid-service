@@ -109,7 +109,10 @@ test.describe('사업장 10곳', () => {
     const head = page.locator('[data-slot="results-head"]');
     await expect(head.getByRole('heading', { name: '결과', level: 1 })).toBeVisible();
     await expect(head.getByText('12-14 (월) 11:20 기준 · 개찰한 내 공고')).toBeVisible();
-    await expect(head.getByRole('link', { name: '내 공고' })).toHaveAttribute('aria-current', 'page');
+    await expect(head.getByRole('link', { name: '내 공고' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
     const today = head.locator('[data-slot="today-line"]');
     await expect(today.getByRole('status')).toHaveText('결과 5건 들어옴');
     await expect(today.getByRole('link', { name: '명단 대기 2건' })).toBeVisible();
@@ -121,7 +124,9 @@ test.describe('사업장 10곳', () => {
     const months = page.getByRole('navigation', { name: '개찰 달' }).getByRole('link');
     await expect(months).toHaveText(['9월', '10월', '11월', '12월']);
     await expect(page.getByRole('heading', { name: '12월 낙찰' })).toBeVisible();
-    await expect(page.getByRole('group', { name: '결과로 거르기' }).getByRole('button')).toHaveCount(7);
+    await expect(
+      page.getByRole('group', { name: '결과로 거르기' }).getByRole('button')
+    ).toHaveCount(7);
   });
 
   test('결과 칩을 누르면 그 결과의 공고만 남고 주소에 남는다', async ({ page }) => {
@@ -159,10 +164,15 @@ test.describe('사업장 10곳', () => {
 
   test('사업장이 넷을 넘는 공고는 +N곳 더로 접히고 펼칠 수 있다', async ({ page }) => {
     await openResults(page, 1366);
-    const more = list(page).getByRole('button', { name: /^\+\d+곳 더$/ }).first();
+    const more = list(page)
+      .getByRole('button', { name: /^\+\d+곳 더$/ })
+      .first();
     await expect(more).toHaveAttribute('aria-expanded', 'false');
     await more.click();
-    await expect(list(page).getByRole('button', { name: '접기' }).first()).toHaveAttribute('aria-expanded', 'true');
+    await expect(list(page).getByRole('button', { name: '접기' }).first()).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
   });
 
   test('넣은 공고가 없는 달은 그 사실과 앞 달 길을 낸다', async ({ page }) => {
@@ -178,7 +188,10 @@ test.describe('사업장 10곳', () => {
     await expect(page).toHaveURL(/\/auctions\//);
     await page.goBack();
     await expect(page).toHaveURL(/result=below-floor/);
-    await expect(page.getByRole('button', { name: /^하한미달/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: /^하한미달/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
   });
 
   test('다음 쪽을 펼치면 100줄 뒤 공고가 이어진다', async ({ page }) => {
@@ -206,9 +219,13 @@ test.describe('사업장 10곳', () => {
     await page.screenshot({ path: `${SHOTS}/others-10-1366.png` });
   });
 
-  test('옛 코드 지역만 가진 사업장은 0건이라 하지 않고 그 사실과 지역 고르기 길을 낸다', async ({ page }) => {
+  test('옛 코드 지역만 가진 사업장은 0건이라 하지 않고 그 사실과 지역 고르기 길을 낸다', async ({
+    page
+  }) => {
     await openResults(page, 1366, '/results/others?biz=109');
-    await expect(page.getByText('이 사업장 참가제한지역(광주 전체·전남 전체)은 지금 eaT 공고에 쓰이지 않아요')).toBeVisible();
+    await expect(
+      page.getByText('이 사업장 참가제한지역(광주 전체·전남 전체)은 지금 eaT 공고에 쓰이지 않아요')
+    ).toBeVisible();
     await expect(page.getByRole('link', { name: '사업장 지역 다시 고르기' })).toBeVisible();
   });
 
@@ -294,7 +311,9 @@ test.describe('사업장 10곳', () => {
 
 test.describe('사업장 3곳', () => {
   test.use({ storageState: three });
-  test('사업장 고르기로 한 곳을 고르면 그 사업장 공고만 남고 내 값이 크게 선다', async ({ page }) => {
+  test('사업장 고르기로 한 곳을 고르면 그 사업장 공고만 남고 내 값이 크게 선다', async ({
+    page
+  }) => {
     await openResults(page, 1366);
     await page.getByRole('button', { name: '사업장 전체' }).click();
     await page.getByRole('button', { name: '한빛정육' }).click();

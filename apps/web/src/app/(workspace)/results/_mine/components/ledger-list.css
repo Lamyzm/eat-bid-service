@@ -8,11 +8,28 @@
   gap: 2px 16px;
 }
 
+/*
+ * 사업장 줄 묶음: 칩 열은 그 공고에서 가장 긴 사업장 이름만큼 넓어진다(172 이상, 22rem에서 말줄임). 실제 상호는 시안의 `사업장 5`보다
+ * 길고 앞머리가 같은 지사가 많아 172에서 자르면 어느 사업장인지 가릴 수 없다. 줄마다 subgrid라 세 칸은 한 공고 안에서 같은 자리다.
+ */
+.ledger-lines {
+  display: grid;
+  grid-template-columns: minmax(172px, max-content) 300px minmax(0, 1fr);
+  gap: 4px 16px;
+}
+
+.ledger-lines > * {
+  grid-column: 1 / -1;
+}
+
 .ledger-line {
   display: grid;
-  grid-template-columns: 172px 300px minmax(0, 1fr);
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 4px 16px;
+}
+
+.ledger-chip {
+  max-width: 22rem;
 }
 
 /* 넓은 창: 판 안 목록을 줄기(1080 이상)로 나눈다. container는 안쪽 여백 없는 판 자신이라 줄기 경계가 live-list와 같다(틀이 펼쳐지는 띠와 맞물림). 묶음 머리는 첫 공고와 떨어지지 않고, 공고 하나는 줄기 사이에서 갈리지 않는다. */
@@ -37,6 +54,11 @@
 @container live-streams (min-width: 2172px) {
   .ledger-columns [data-flow-columns] {
     --cols: min(2, var(--n));
+  }
+
+  /* 판이 줄기 여럿으로 펼쳐지면 결과 칩을 판 오른쪽 끝이 아니라 주인공 곁에 둔다 — 답과 칩 사이가 한 줄 안에서 크게 비지 않게. */
+  .ledger-columns [data-slot='mine-hero'] {
+    justify-content: flex-start;
   }
 }
 
@@ -69,8 +91,8 @@
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   }
 
-  .ledger-line {
-    grid-template-columns: 172px minmax(0, 1fr);
+  .ledger-lines {
+    grid-template-columns: minmax(172px, max-content) minmax(0, 1fr);
   }
 
   .ledger-line > [data-slot='ledger-then'] {
@@ -88,9 +110,18 @@
   }
 
   /* 400: 칩과 결과 말·차이는 한 줄, 그때 보인 eatbid 값은 아랫줄. 값이 없던 사업장은 그 줄을 줄인다(까닭은 낭독 글로 남음). */
-  .ledger-line {
-    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
-    gap: 2px 10px;
+  .ledger-lines {
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+    gap: 6px 10px;
+  }
+
+  .ledger-chip {
+    max-width: 11rem;
+  }
+
+  /* 결과 칩은 가로로 미는 한 줄이고 끝을 흐려 칩이 더 있음을 보인다(시안 R3 `.rchips`). */
+  .results-chip-scroll {
+    mask-image: linear-gradient(90deg, currentcolor 85%, transparent);
   }
 
   .ledger-line > [data-slot='ledger-then'] {

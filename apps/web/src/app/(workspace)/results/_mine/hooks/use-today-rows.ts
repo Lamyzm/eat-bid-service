@@ -7,7 +7,11 @@
 import type { MyAuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 import { useInfiniteQuery } from '@tanstack/react-query';
 
-import { myResultsQueries, type MyLedgerConditions, type PrivateWorkspaceScope } from '@/api/account';
+import {
+  myResultsQueries,
+  type MyLedgerConditions,
+  type PrivateWorkspaceScope
+} from '@/api/account';
 import {
   isTodayConditions,
   todayConditionsOf

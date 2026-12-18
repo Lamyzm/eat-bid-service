@@ -22,13 +22,30 @@ export function MineScreen({
 }) {
   switch (view.kind) {
     case 'forbidden':
-      return <WithHead><ForbiddenNotice /></WithHead>;
+      return (
+        <WithHead>
+          <ForbiddenNotice />
+        </WithHead>
+      );
     case 'failed':
-      return <WithHead><ReadFailure subject='결과' /></WithHead>;
+      return (
+        <WithHead>
+          <ReadFailure subject='결과' />
+        </WithHead>
+      );
     case 'no-business':
-      return <WithHead><NoBusinessNotice /></WithHead>;
+      return (
+        <WithHead>
+          <NoBusinessNotice />
+        </WithHead>
+      );
     case 'ready':
-      if (scope === null) return <WithHead><ReadFailure subject='결과' /></WithHead>;
+      if (scope === null)
+        return (
+          <WithHead>
+            <ReadFailure subject='결과' />
+          </WithHead>
+        );
       return (
         <MineLedger
           scope={scope}
@@ -42,4 +59,3 @@ export function MineScreen({
       );
   }
 }
-

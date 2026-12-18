@@ -67,7 +67,9 @@ describe('결과 공고 한 줄 표시', () => {
 
   test('그때 보인 값이 있으면 같게·다르게를, 이용권 밖이면 까닭만 낸다', () => {
     const lines = auctions.flatMap((auction) => auction.businesses);
-    const valued = lines.find((line) => line.thenValue.kind === 'value' && line.thenValue.compare !== null);
+    const valued = lines.find(
+      (line) => line.thenValue.kind === 'value' && line.thenValue.compare !== null
+    );
     expect(valued?.thenValue).toMatchObject({ kind: 'value' });
     const none = lines.find((line) => line.thenValue.kind === 'none');
     expect(none?.thenValue).toEqual({ kind: 'none', reason: '그때는 이용권이 없어서 값이 없어요' });

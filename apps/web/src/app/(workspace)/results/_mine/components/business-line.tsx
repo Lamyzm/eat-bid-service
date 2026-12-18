@@ -28,14 +28,16 @@ export function BusinessLine({
   if (one)
     return (
       <div className='flex flex-wrap items-center gap-x-4 gap-y-1 text-label'>
-        <span
-          className={cn(
-            'inline-block rounded-control bg-press px-3 py-0.5 text-title font-medium tracking-tight tabular-nums group-hover/row:bg-panel',
-            under && 'text-ink-2'
-          )}
-        >
-          {line.mine}
-        </span>
+        {line.mine === '–' ? null : (
+          <span
+            className={cn(
+              'inline-block rounded-control bg-press px-3 py-0.5 text-title font-medium tracking-tight tabular-nums group-hover/row:bg-panel',
+              under && 'text-ink-2'
+            )}
+          >
+            {line.mine}
+          </span>
+        )}
         {word}
         <Gap line={line} />
         {showThen ? <Then view={line.thenValue} /> : null}
@@ -45,7 +47,7 @@ export function BusinessLine({
     <div className='ledger-line text-label'>
       <span
         title={line.name}
-        className='inline-flex h-8 min-w-0 items-baseline justify-between gap-1.5 rounded-row bg-press px-2.5 leading-8 whitespace-nowrap group-hover/row:bg-panel'
+        className='ledger-chip relative z-1 inline-flex h-8 min-w-0 items-baseline justify-between gap-3 rounded-row bg-press px-2.5 leading-8 whitespace-nowrap group-hover/row:bg-panel'
       >
         <span className='min-w-0 truncate text-ink-2'>
           <span aria-hidden='true'>{shortFirmName(line.name)}</span>
@@ -83,7 +85,11 @@ function Gap({ line }: { readonly line: BusinessLineView }) {
 function Then({ view }: { readonly view: ThenValueView }) {
   if (view.kind === 'none')
     return (
-      <span data-slot='ledger-then' data-none='' className='flex items-baseline gap-2 text-ink-2'>
+      <span
+        data-slot='ledger-then'
+        data-none=''
+        className='relative z-1 flex items-baseline gap-2 text-ink-2'
+      >
         <span className='text-ink-3'>{THEN_LABEL}</span>
         <span aria-hidden='true' title={view.reason} className='text-ink-3'>
           –

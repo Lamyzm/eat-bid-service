@@ -6,7 +6,11 @@ import { presentResultsBusinesses, shortFirmName } from './present-results-busin
 
 const listed = {
   businesses: [
-    { businessId: '7', supplierLabel: '오뚜기축산', supplier: { kind: 'linked', supplierPartyId: '1' } },
+    {
+      businessId: '7',
+      supplierLabel: '오뚜기축산',
+      supplier: { kind: 'linked', supplierPartyId: '1' }
+    },
     { businessId: '8', supplierLabel: null, supplier: { kind: 'unobserved' } },
     { businessId: '9', supplierLabel: null, supplier: { kind: 'linked', supplierPartyId: '2' } }
   ]

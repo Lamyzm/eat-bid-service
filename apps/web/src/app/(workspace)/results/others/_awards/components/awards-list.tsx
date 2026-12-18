@@ -110,7 +110,7 @@ export function AwardsList({ groups }: { readonly groups: readonly AwardGroupVie
   return (
     <div
       role='table'
-      aria-label='내 지역 다른 공고 낙찰 · 개찰 시각 순'
+      aria-label='내 지역 다른 공고 낙찰, 개찰 시각 순'
       className='awards-streams mt-2'
       style={streamVars as CSSProperties}
     >

@@ -24,7 +24,11 @@ export const RESULTS_BUILD_ID = '7301';
 export const RESULTS_PASS_FROM = '2026-12';
 
 const kstMonthOf = (instant: string) =>
-  Temporal.Instant.from(instant).toZonedDateTimeISO('Asia/Seoul').toPlainDate().toPlainYearMonth().toString();
+  Temporal.Instant.from(instant)
+    .toZonedDateTimeISO('Asia/Seoul')
+    .toPlainDate()
+    .toPlainYearMonth()
+    .toString();
 
 const pct = (value: string) => ({ value, unit: 'percentage-points' as const });
 const won = (amount: string) => ({ amount, currency: 'KRW' as const });
@@ -95,7 +99,10 @@ const CYCLE: readonly Exclude<MyAuctionLedgerResult, 'roster-pending'>[] = [
  * 같은 공고에 함께 넣은 사업장의 결과다. 유찰·결과 모름은 회차 결과라 모두 같고, 낙찰은 한 사업장만이라 나머지는 하한 위다 — 한 공고를 두
  * 사업장이 함께 딸 수 없다.
  */
-function resultFor(primary: Exclude<MyAuctionLedgerResult, 'roster-pending'>, order: number): MyAuctionLedgerResult {
+function resultFor(
+  primary: Exclude<MyAuctionLedgerResult, 'roster-pending'>,
+  order: number
+): MyAuctionLedgerResult {
   if (order === 0 || primary === 'failed' || primary === 'unknown') return primary;
   return primary === 'below-floor' && order % 2 === 1 ? 'below-floor' : 'above-floor';
 }
@@ -150,13 +157,14 @@ function ledgerRow(input: {
       result === 'roster-pending'
         ? null
         : { value: value(ownRate), belowFloor: result === 'below-floor', won: result === 'won' },
-    eatbid: input.receiving && kstMonthOf(input.openedAt) >= RESULTS_PASS_FROM
-      ? {
-          state: 'value',
-          value: value(seq % 3 === 0 ? ownRate : winning),
-          modelVersion: '207040fa1412'
-        }
-      : { state: 'none', reason: 'outside-pass' },
+    eatbid:
+      input.receiving && kstMonthOf(input.openedAt) >= RESULTS_PASS_FROM
+        ? {
+            state: 'value',
+            value: value(seq % 3 === 0 ? ownRate : winning),
+            modelVersion: '207040fa1412'
+          }
+        : { state: 'none', reason: 'outside-pass' },
     winner: outcome.state === 'awarded' && result !== 'won' ? { name: input.winnerName } : null,
     result
   };
@@ -182,9 +190,20 @@ export function myLedgerRows(businessIds: readonly string[]): readonly MyAuction
         ) > 0 ||
         (day === RESULTS_TODAY && time === '11:00');
       const opened =
-        Temporal.Instant.compare(Temporal.Instant.from(openedAt), Temporal.Instant.from(RESULTS_NOW)) <= 0;
-      const spread = businessIds.length >= 6 && seq % 9 === 4 ? 6 : businessIds.length > 1 && seq % 4 === 0 ? 2 : 1;
-      const takers = Array.from({ length: spread }, (_unused, step) => (seq + step) % businessIds.length);
+        Temporal.Instant.compare(
+          Temporal.Instant.from(openedAt),
+          Temporal.Instant.from(RESULTS_NOW)
+        ) <= 0;
+      const spread =
+        businessIds.length >= 6 && seq % 9 === 4
+          ? 6
+          : businessIds.length > 1 && seq % 4 === 0
+            ? 2
+            : 1;
+      const takers = Array.from(
+        { length: spread },
+        (_unused, step) => (seq + step) % businessIds.length
+      );
       if (!opened) {
         seq += 1;
         continue;
@@ -198,7 +217,9 @@ export function myLedgerRows(businessIds: readonly string[]): readonly MyAuction
             openedAt,
             school: SCHOOLS[seq % SCHOOLS.length] ?? '학교',
             // 같은 공고의 둘째 사업장은 낙찰이 아니다 — 한 공고를 두 사업장이 함께 딸 수 없다.
-            result: pending ? 'roster-pending' : resultFor(CYCLE[seq % CYCLE.length] ?? 'unknown', order),
+            result: pending
+              ? 'roster-pending'
+              : resultFor(CYCLE[seq % CYCLE.length] ?? 'unknown', order),
             seq: seq + order,
             receiving: taker < 3,
             winnerName: FIRMS[seq % FIRMS.length] ?? '업체'
@@ -235,7 +256,11 @@ export interface MyLedgerQuery {
 }
 
 /** 서버 찾기 술어(학교 이름·공고번호에 그 글이 있음)를 흉내 낸다. */
-function matches(q: string | null | undefined, school: string | null, bidNo: string | null): boolean {
+function matches(
+  q: string | null | undefined,
+  school: string | null,
+  bidNo: string | null
+): boolean {
   if (q === null || q === undefined || q === '') return true;
   return (school ?? '').includes(q) || (bidNo ?? '').includes(q);
 }
@@ -268,8 +293,10 @@ export function myLedgerResponse(query: MyLedgerQuery): MyAuctionLedgerV1Respons
     .filter((row) => query.result === null || row.result === query.result)
     .toSorted(
       (left, right) =>
-        Temporal.Instant.compare(Temporal.Instant.from(right.openedAt), Temporal.Instant.from(left.openedAt)) ||
-        Number(BigInt(right.auctionId) - BigInt(left.auctionId))
+        Temporal.Instant.compare(
+          Temporal.Instant.from(right.openedAt),
+          Temporal.Instant.from(left.openedAt)
+        ) || Number(BigInt(right.auctionId) - BigInt(left.auctionId))
     );
   let rows: readonly MyAuctionLedgerRowWire[];
   let nextCursor: string | null = null;
@@ -376,11 +403,21 @@ export function myAreaAwardsResponse(input: {
     return {
       period: { fromDate: '2026-11-15', throughDate: RESULTS_TODAY },
       businesses: [{ businessId: only, areaSource: only === '109' ? 'past-bids' : 'unset' }],
-      areas: only === '109' ? [{ area: GWANGJU_ALL, inUse: false }, { area: JEONNAM_ALL, inUse: false }] : [],
+      areas:
+        only === '109'
+          ? [
+              { area: GWANGJU_ALL, inUse: false },
+              { area: JEONNAM_ALL, inUse: false }
+            ]
+          : [],
       total: 0,
       rows: [],
       nextCursor: null,
-      meta: { asOf: RESULTS_NOW, calculationVersion: 'area-awards-1', roundSummaryBuildId: RESULTS_BUILD_ID }
+      meta: {
+        asOf: RESULTS_NOW,
+        calculationVersion: 'area-awards-1',
+        roundSummaryBuildId: RESULTS_BUILD_ID
+      }
     };
   }
   const all = myAreaAwardRows().filter((row) =>

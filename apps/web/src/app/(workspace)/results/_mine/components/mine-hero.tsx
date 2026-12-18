@@ -50,7 +50,10 @@ export function MineHero({
   readonly chips?: ReactNode;
 }) {
   return (
-    <div className='flex flex-wrap items-end justify-between gap-x-8 gap-y-4 px-5 pt-3 pb-1 max-sm:items-start max-sm:gap-3 max-sm:px-4'>
+    <div
+      data-slot='mine-hero'
+      className='flex flex-wrap items-end justify-between gap-x-8 gap-y-4 px-5 pt-3 pb-1 max-sm:items-start max-sm:gap-3 max-sm:px-4'
+    >
       <div className='min-w-0'>
         <h2 id='mine-hero' className='text-label font-normal text-ink-3'>
           {label}

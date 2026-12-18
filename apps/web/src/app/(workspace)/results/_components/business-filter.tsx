@@ -65,6 +65,9 @@ export function BusinessFilter({
               onPick={() => choose(null)}
             />
           ) : null}
+          {listed.length === 0 ? (
+            <li className='px-3 py-2.5 text-label text-ink-3'>맞는 사업장이 없어요</li>
+          ) : null}
           {listed.map((business) => (
             <BusinessOption
               key={business.id}

@@ -32,13 +32,30 @@ export function OthersScreen({
 }) {
   switch (view.kind) {
     case 'forbidden':
-      return <WithHead><ForbiddenNotice /></WithHead>;
+      return (
+        <WithHead>
+          <ForbiddenNotice />
+        </WithHead>
+      );
     case 'failed':
-      return <WithHead><ReadFailure subject='내 지역 다른 공고' /></WithHead>;
+      return (
+        <WithHead>
+          <ReadFailure subject='내 지역 다른 공고' />
+        </WithHead>
+      );
     case 'no-business':
-      return <WithHead><NoBusinessNotice /></WithHead>;
+      return (
+        <WithHead>
+          <NoBusinessNotice />
+        </WithHead>
+      );
     case 'ready':
-      if (scope === null) return <WithHead><ReadFailure subject='내 지역 다른 공고' /></WithHead>;
+      if (scope === null)
+        return (
+          <WithHead>
+            <ReadFailure subject='내 지역 다른 공고' />
+          </WithHead>
+        );
       return (
         <OthersAwards
           scope={scope}

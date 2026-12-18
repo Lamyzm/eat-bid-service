@@ -45,10 +45,11 @@ export function TodayLine({
       className='mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-label text-ink-2 max-sm:mt-3 max-sm:gap-x-3 max-sm:gap-y-1.5'
     >
       <span className='whitespace-nowrap text-ink-3'>오늘 개찰</span>
-      <p role='status' aria-atomic='true' className='m-0 font-medium text-ink-1 empty:hidden'>
+      {/* 빈 동안에도 낭독 트리에 남겨 그날 첫 결과가 들어오는 순간을 알린다(빈 영역이 새로 생기면 낭독기가 읽지 않는다). */}
+      <p role='status' aria-atomic='true' className='m-0 font-medium text-ink-1 empty:sr-only'>
         {sentence}
       </p>
-      <LaneText lane={lane} />
+      <LaneText lane={lane} dot={sentence !== ''} />
       {pending === null ? null : (
         <Link
           href={pending.href}
@@ -79,8 +80,14 @@ export function TodayLine({
 }
 
 /** 마지막 수집 글. 30분을 넘기면 서버가 `late`라 하고, 글을 한 단 진하게 + eaT 확인 길(수집이 멈춘 것과 결과가 없는 것을 가른다). */
-function LaneText({ lane }: { readonly lane: IntakeLaneView }) {
-  const dot = (
+function LaneText({
+  lane,
+  dot: withDot
+}: {
+  readonly lane: IntakeLaneView;
+  readonly dot: boolean;
+}) {
+  const dot = !withDot ? null : (
     <span aria-hidden='true' className='text-ink-3'>
       ·
     </span>

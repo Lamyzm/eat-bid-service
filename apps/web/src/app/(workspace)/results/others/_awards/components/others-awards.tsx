@@ -61,7 +61,11 @@ export function OthersAwards({
           <span className='ml-2 text-label text-ink-3 max-sm:ml-0'>값 · 기초금액 대비 %</span>
           <span className='flex-1 max-sm:hidden' />
           <Link
-            href={buildAnalysisRoute({ areaId: null, period: '12m', businessId: picked?.id ?? null })}
+            href={buildAnalysisRoute({
+              areaId: null,
+              period: '12m',
+              businessId: picked?.id ?? null
+            })}
             className='inline-flex min-h-6 items-center gap-0.5 text-label font-medium text-ink-1 hover:underline hover:decoration-line hover:underline-offset-4'
           >
             심화 분석에서 보기

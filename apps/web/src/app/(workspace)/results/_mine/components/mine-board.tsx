@@ -191,7 +191,6 @@ function useArriving(
   return shown?.ids ?? EMPTY;
 }
 
-
 /** `다시 켜기`로 끼운 뒤 초점을 그 공고의 상세 링크로 옮긴다. 자동 반영은 초점을 옮기지 않는다. */
 function useFocusArrived(focus: { readonly id: number; readonly key: string } | null) {
   useEffect(() => {

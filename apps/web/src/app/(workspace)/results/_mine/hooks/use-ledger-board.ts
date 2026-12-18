@@ -11,7 +11,11 @@ import type {
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
-import { myResultsQueries, type MyLedgerConditions, type PrivateWorkspaceScope } from '@/api/account';
+import {
+  myResultsQueries,
+  type MyLedgerConditions,
+  type PrivateWorkspaceScope
+} from '@/api/account';
 
 export type LedgerBoardRead =
   | { readonly kind: 'pending' }

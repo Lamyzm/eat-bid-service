@@ -85,7 +85,7 @@ export function MineCard({
           empty ? undefined : (
             <SegButtons<MyAuctionLedgerResult | 'all'>
               label='결과로 거르기'
-              className='flex-wrap justify-end max-sm:-mx-4 max-sm:flex-nowrap max-sm:justify-start max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none]'
+              className='results-chip-scroll flex-wrap justify-end max-sm:-mx-4 max-sm:flex-nowrap max-sm:justify-start max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none]'
               value={conditions.result ?? 'all'}
               onChange={(value) => control.setResult(value === 'all' ? null : value)}
               items={head.chips.map((chip) => ({
@@ -105,7 +105,11 @@ export function MineCard({
           {head.previous === null ? null : (
             <Link
               href={monthHref(head.previous.month, latest, conditions.businessIds)}
-              className={buttonVariants({ variant: 'neutral', size: 'sm', className: 'font-medium text-ink-2' })}
+              className={buttonVariants({
+                variant: 'neutral',
+                size: 'sm',
+                className: 'font-medium text-ink-2'
+              })}
             >
               {head.previous.label} 결과 보기
             </Link>

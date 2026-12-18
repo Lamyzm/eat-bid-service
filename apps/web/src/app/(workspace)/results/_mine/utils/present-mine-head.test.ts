@@ -64,6 +64,8 @@ describe('결과 내 공고 판 머리', () => {
   test('해가 다른 달은 해를 붙인다', () => {
     const response = read('2026-11');
     const months = [{ month: '2025-12', count: 0 }, ...response.months.slice(1)];
-    expect(presentMineHead({ ...response, month: '2025-12', months }, RESULTS_NOW).monthLabel).toBe('2025년 12월');
+    expect(presentMineHead({ ...response, month: '2025-12', months }, RESULTS_NOW).monthLabel).toBe(
+      '2025년 12월'
+    );
   });
 });

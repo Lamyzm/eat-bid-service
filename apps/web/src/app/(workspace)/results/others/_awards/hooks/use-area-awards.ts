@@ -4,10 +4,7 @@
  */
 'use client';
 
-import type {
-  MyAreaAwardRowWire,
-  MyAreaAwardsV1Response
-} from '@eatbid/contracts/api/v1/me';
+import type { MyAreaAwardRowWire, MyAreaAwardsV1Response } from '@eatbid/contracts/api/v1/me';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
