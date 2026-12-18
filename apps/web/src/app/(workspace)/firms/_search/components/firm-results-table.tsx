@@ -105,7 +105,7 @@ export function FirmResultsTable({
       ) : (
         <Table density='kit' data-slot='firm-results-table'>
           <TableCaption className='sr-only'>
-            넣은 공고와 낙찰은 지난 1년 수예요. 업체 이름을 누르면 그 업체 화면으로 가요.
+            넣은 공고와 낙찰은 최근 12달 수예요. 업체 이름을 누르면 그 업체 화면으로 가요.
           </TableCaption>
           <TableHeader>
             <TableRow>
