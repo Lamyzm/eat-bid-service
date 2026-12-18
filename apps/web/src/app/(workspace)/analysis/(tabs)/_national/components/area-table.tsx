@@ -1,5 +1,5 @@
 /**
- * @module 책임: 지역 줄 표(지역·공고·보통 참여·낙찰 값 가운데)를 그린다 — 전국 탭의 시군구 표와 넓은 창 전국 순위 판이 같은 열을 쓴다.
+ * @module 책임: 지역 줄 표(지역·낙찰 공고·보통 참여·낙찰 값 가운데)를 그린다 — 전국 탭의 시군구 표와 넓은 창 전국 순위 판이 같은 열을 쓴다.
  * 지역 이름이 그 지역 판으로 가는 링크다.
  */
 import Link from 'next/link';
@@ -43,8 +43,8 @@ export function AreaTable({
     </TableRow>
   );
   return (
-    // 표는 내용 폭에서 멈춘다 — 칸 넷짜리 표가 넓은 판을 꽉 채우면 이름과 숫자 사이가 판 폭만큼 벌어진다(꼴 문법 줄 안 빈칸).
-    <Table density='kit' className='w-auto'>
+    // 표는 판 폭을 채운다(core9). 판 폭은 판 꼴 CSS가 칸 넷이 읽히는 폭으로 묶어 이름과 숫자 사이가 크게 벌어지지 않는다.
+    <Table density='kit'>
       <caption className='sr-only'>{caption}</caption>
       <TableHeader>
         <TableRow>
@@ -54,7 +54,7 @@ export function AreaTable({
               시도
             </TableHead>
           ) : null}
-          <TableHead scope='col'>공고</TableHead>
+          <TableHead scope='col'>낙찰 공고</TableHead>
           <TableHead scope='col'>보통 참여</TableHead>
           <TableHead scope='col'>
             {/* 좁은 표(375)에서는 머리를 줄여 값의 %p가 잘리지 않게 한다. */}
@@ -69,7 +69,7 @@ export function AreaTable({
           <Fragment>
             <TableRow variant='group'>
               <TableHead scope='rowgroup' colSpan={columns} className='whitespace-normal'>
-                시도 전체로 참가를 제한한 공고 · 위 숫자에는 넣지 않았어요
+                시도 전체를 연 공고 · 위 숫자에는 넣지 않았어요
               </TableHead>
             </TableRow>
             {line(whole)}

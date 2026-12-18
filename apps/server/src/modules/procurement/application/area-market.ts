@@ -98,6 +98,7 @@ export interface NationalAreaResult {
   readonly auctionCount: number;
   readonly aboveFloorPp: AreaFigure<PercentagePointDifference>;
   readonly participants: AreaFigure<CanonicalDecimal>;
+  readonly awardedCount: number;
 }
 
 export interface NationalSidoResult {
@@ -108,12 +109,19 @@ export interface NationalSidoResult {
   readonly participants: AreaFigure<CanonicalDecimal>;
   readonly whole: NationalAreaResult | null;
   readonly areas: readonly NationalAreaResult[];
+  /** 낙찰 공고 수·그 사분위·낙찰 값 가운데다. 응답에는 `include=awarded`일 때만 싣는다. */
+  readonly awarded: {
+    readonly count: number;
+    readonly quartile: 1 | 2 | 3 | 4 | null;
+    readonly aboveFloorPp: AreaFigure<PercentagePointDifference>;
+  };
 }
 
 export interface NationalAreasResult {
   readonly sidos: readonly NationalSidoResult[];
   readonly ungrouped: readonly NationalAreaResult[];
   readonly meta: AreaMetaRecord;
+  readonly awardedCount: number;
 }
 
 export interface AreaMarketInput {
@@ -146,6 +154,7 @@ function nationalRowOf(area: CodeReferenceRecord, numbers: NationalAreaNumbersRe
     auctionCount: numbers?.auctionCount ?? 0,
     aboveFloorPp: figureOf(numbers?.aboveFloorPp ?? noSample()),
     participants: figureOf(numbers?.participants ?? noSample()),
+    awardedCount: numbers?.awardedCount ?? 0,
   };
 }
 
@@ -250,10 +259,11 @@ export class AreaMarket {
   private async readNational(period: AreaPeriod, conditions: AreaConditions): Promise<NationalAreasResult> {
     const build = await this.reader.activeBuild();
     const catalog = await this.reader.catalog(build?.asOf ?? this.clock.now());
-    const read = build === null ? { areas: [], sidos: [], totalAuctionCount: 0 } : await this.reader.national(build, period, conditions);
+    const read = build === null ? { areas: [], sidos: [], totalAuctionCount: 0, totalAwardedCount: 0 } : await this.reader.national(build, period, conditions);
     const byArea = new Map(read.areas.map((row) => [row.areaId, row]));
     const bySido = new Map(read.sidos.map((row) => [row.sidoId, row]));
     const quartiles = quartilesOf(catalog.groups.map((group) => bySido.get(group.sido.codeValueId)?.auctionCount ?? 0));
+    const awardedQuartiles = quartilesOf(catalog.groups.map((group) => bySido.get(group.sido.codeValueId)?.awardedCount ?? 0));
     return {
       sidos: catalog.groups.map((group, index) => {
         const sido = bySido.get(group.sido.codeValueId);
@@ -267,10 +277,16 @@ export class AreaMarket {
           // 시도 전체 코드 줄은 build에 그 코드 공고가 있을 때만 싣는다. 없는 줄을 0으로 지어내면 `제한 없음 0건`이 생긴다.
           whole: whole === undefined ? null : nationalRowOf(group.sido, whole),
           areas: group.parts.filter((part) => byArea.has(part.codeValueId)).map((part) => nationalRowOf(part, byArea.get(part.codeValueId))),
+          awarded: {
+            count: sido?.awardedCount ?? 0,
+            quartile: awardedQuartiles[index] ?? null,
+            aboveFloorPp: figureOf(sido?.aboveFloorPp ?? noSample()),
+          },
         };
       }),
       ungrouped: catalog.ungrouped.filter((area) => byArea.has(area.codeValueId)).map((area) => nationalRowOf(area, byArea.get(area.codeValueId))),
       meta: areaMetaOf(build, period, read.totalAuctionCount),
+      awardedCount: read.totalAwardedCount,
     };
   }
 }

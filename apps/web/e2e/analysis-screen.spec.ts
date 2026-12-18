@@ -60,7 +60,7 @@ for (const owner of [1, 3, 10] as const) {
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto('/analysis/national');
-        await expect(page.getByRole('group', { name: /시도별 공고 지도/ })).toBeVisible();
+        await expect(page.getByRole('group', { name: /시도별 낙찰 공고 지도/ })).toBeVisible();
         // 주소에 시도가 없으면 내 지역의 시도(경남)를 먼저 편다.
         await expect(page.getByRole('heading', { name: '경남 시군구' })).toBeVisible();
         await expectOneAnswerNumber(page);
@@ -314,7 +314,7 @@ test.describe('고름과 이동', () => {
   }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto('/analysis/national');
-    const map = page.getByRole('group', { name: /시도별 공고 지도/ });
+    const map = page.getByRole('group', { name: /시도별 낙찰 공고 지도/ });
     await expect(map.locator('[tabindex="0"]')).toHaveCount(1);
     await map.locator('[tabindex="0"]').focus();
     await page.keyboard.press('ArrowRight');

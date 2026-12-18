@@ -50,7 +50,8 @@ export async function getNationalAreasWith(
   return await request({
     operation,
     path: undefined,
-    query: operation.querySchema.parse({ period: input.period }),
+    // 낙찰 공고 수·시도 낙찰 값 가운데(core9 전국 표)를 함께 청한다. 옛 서버 응답에는 없고, 그때 화면은 공고 수로 그린다.
+    query: operation.querySchema.parse({ period: input.period, include: 'awarded' }),
     signal: input.signal
   });
 }

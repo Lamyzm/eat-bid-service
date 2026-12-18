@@ -1,5 +1,5 @@
 /**
- * @module 책임: 전국 탭 머리 판(전국 공고 수 답 숫자와 기간·시도로 묶지 못한 지역 한 줄)을 그린다.
+ * @module 책임: 전국 탭 머리 판(전국 낙찰 공고 수 답 숫자와 기간·시도로 묶지 못한 지역 한 줄)을 그린다.
  */
 import { formatCount, groupDigits } from '@/shared/lib/number-format';
 import { AnswerNumber } from '@/shared/ui/answer-number';
@@ -21,7 +21,7 @@ export function NationalHead({
     >
       <div>
         <h2 className='text-table font-medium text-ink-3'>
-          전국 공고 <b className='font-semibold text-ink-1'>· {periodLabel}</b>
+          전국 낙찰 공고 <b className='font-semibold text-ink-1'>· {periodLabel}</b>
         </h2>
         <AnswerNumber value={{ kind: 'value', number: groupDigits(view.total), unit: '건' }} />
       </div>

@@ -1,9 +1,9 @@
 /*
- * 전국 탭 판 꼴(screen-system §4): 머리 판 아래에 지도 | 시도 표 | 고른 시도의 시군구 표. 판 높이는 한 줄에서 맞춰(stretch) 지도 판 아래가
- * 비지 않게 하고(#928 인수 기준), 지도는 그 판 안에서 위에 붙어 내려온다. 휴대폰은 시도 표 바로 아래 시군구 표를 둬 고른 결과가
- * 눈앞에 나오고 지도는 맨 아래다. 경계는 창 폭 720·1280·2480을 틀 안쪽 폭으로 옮긴 값이다.
- * 표 판은 표 폭(30rem)에서 멈추고 지도가 남는 폭(최대 960)을 쓴다. 아주 넓은 창(2480)에서는 전국 지역 순위 판이 남는 폭을 다 쓰며
- * 그 안에서 줄기로 나뉜다.
+ * 전국 탭 판 꼴은 확정 시안 core9 `analysis.html?tab=nation`을 따른다(#1108). 틀 폭(container) 기준이다.
+ * - 휴대폰(640 아래): 머리 → 시도 표 → 고른 시도의 시군구 표 → 지도. 고른 결과가 눈앞에 나온다.
+ * - 두 칸(640~1199): 지도 | 시도 표, 그 아래 시군구 표가 한 줄을 다 쓴다.
+ * - 세 칸(1200~, PC 1366·1920): 지도 | 시도 표 | 시군구 표. 표는 판 폭을 채우고, 지도는 범례까지 첫 화면에 들게 창 높이에서 멈춘다.
+ * - 아주 넓은 창(2400~): 전국 지역 순위 판이 넷째 칸이고 그 안에서 줄기로 나뉜다.
  */
 .national-frame {
   container: national-board / inline-size;
@@ -34,29 +34,26 @@
 
 @container national-board (width >= 640px) {
   .national-board {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: 'head head' 'sido sgg' 'map map';
-    align-items: stretch;
+    grid-template-columns: minmax(18.75rem, 0.55fr) minmax(0, 1fr);
+    grid-template-areas: 'head head' 'map sido' 'sgg sgg';
   }
 }
 
-/* 시도·시군구 표 판은 표 폭(30rem)에서 멈추고 지도가 남는 폭을 쓴다. 표를 넓은 판에 펴면 칸 사이가 빈다(꼴 문법 줄 안 빈칸). */
+/* 지도는 위 머리·탭·머리 판·지도 제목·범례 몫을 뺀 창 높이에서 멈춰 범례가 첫 화면에 든다(시안 1920). */
 @container national-board (width >= 1200px) {
   .national-board {
-    grid-template-columns: minmax(18.75rem, 60rem) minmax(0, 30rem) minmax(0, 30rem);
+    grid-template-columns: minmax(18.75rem, 0.8fr) minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas: 'head head head' 'map sido sgg';
-    justify-content: center;
   }
-  .national-map-inner {
-    position: sticky;
-    top: calc(var(--workspace-header-height) + 1rem);
+  .national-map .sido-map {
+    max-height: max(20rem, calc(100dvh - var(--workspace-header-height) - 19rem));
   }
 }
 
-/* 아주 넓은 창은 전국 지역 순위 판이 남는 폭을 쓰고, 그 안에서 줄을 22rem 줄기로 나눈다. 판이 좁으면 앞 줄만 남긴다. */
+/* 아주 넓은 창은 전국 지역 순위 판이 넷째 칸이고, 그 안에서 줄을 22rem 줄기로 나눈다. 판이 좁으면 앞 줄만 남긴다. */
 @container national-board (width >= 2400px) {
   .national-board {
-    grid-template-columns: minmax(0, 60rem) 30rem 30rem minmax(22rem, 1fr);
+    grid-template-columns: minmax(18.75rem, 0.8fr) minmax(0, 1fr) minmax(0, 1fr) minmax(22rem, 1.4fr);
     grid-template-areas: 'head head head head' 'map sido sgg rank';
   }
   .national-rank {

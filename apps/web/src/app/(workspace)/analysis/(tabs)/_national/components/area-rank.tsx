@@ -26,7 +26,7 @@ export function AreaRank({ rows }: { readonly rows: readonly AreaTableRow[] }) {
             <span className='ml-1.5 text-ink-3'>{row.sido}</span>
           </span>
           <span className='text-end font-medium text-ink-1 tabular-nums'>
-            <span className='sr-only'>공고 </span>
+            <span className='sr-only'>낙찰 공고 </span>
             {formatCount(row.auctionCount)}
           </span>
           <span className='w-20 text-end font-medium text-ink-1 tabular-nums'>
