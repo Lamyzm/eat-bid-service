@@ -178,7 +178,7 @@ export const NOTICE_ROWS: readonly IntakeTodayNoticeRow[] = [
     '15168893'
   ),
   noticeRow(
-    { id: '7002', school: '동천유치원', sido: '31', sigungu: '북구', title: '1월 육류', item: '육류' },
+    { id: '7002', school: '동천유치원', sido: '31', sigungu: '북구', title: '1월 육류', item: '육류 , 가금류' },
     noticeRun('09:50'),
     2,
     kst('09:50'),
