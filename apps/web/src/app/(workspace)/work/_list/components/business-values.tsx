@@ -36,7 +36,11 @@ function Entries({ view }: { readonly view: BusinessValuesView }) {
     case 'values':
       return (
         <>
-          <ValueRun entries={view.entries} all={view.all} />
+          <ValueRun
+            entries={view.entries}
+            all={view.all}
+            withGray={view.notReceiving.length > 0}
+          />
           <NotReceivingCount entries={view.notReceiving} />
         </>
       );

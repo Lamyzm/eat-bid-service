@@ -1,0 +1,137 @@
+/*
+ * 사업장 값 칸은 접지 않고 칸을 줄에 잇달아 둔다(시안 work.html `.rw .v`). 칸 폭이 허락하는 만큼만 칸을 통째로 두고, 남은 사업장 값은
+ * 뒤의 `전체 N곳` 단추가 연다 — 칸 중간을 자르면 값 숫자가 `90.01`처럼 다른 숫자로 읽힌다(12-18 디자인 리뷰). 몇 칸이 들어가는지는 JS로
+ * 재지 않고(`js-viewport-measure`) 값 칸 상자 폭 질의로 고른다. 칸 하나의 최대 폭은 이름 5.5rem(말줄임) + 값 + `전국 값` 표지 + 간격 =
+ * 12.5rem이고, 칸 사이 0.625rem, 뒤에 서는 `전체 N곳`(5rem)과 `값 안 받는 곳 N곳`(7rem)을 비워 둔다. 짧은 이름이면 자리가 남지만
+ * 칸이 잘리지는 않는다. 값 칸은 시안처럼 왼쪽 안쪽 12를 둔다.
+ */
+.work-values-wide {
+  container-type: inline-size;
+  padding-left: 0.75rem;
+}
+
+.work-value-run {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  column-gap: 0.625rem;
+  min-width: 0;
+  /* 폭 계산이 어긋나도 칸이 뒤 단추 위로 포개지지 않게 하는 안전판이다. 계산대로면 잘리는 칸이 없다. */
+  overflow: hidden;
+}
+
+.work-value-run > .work-value-more {
+  display: none;
+}
+
+@container (min-width: 30.625rem) {
+  .work-value-run:not([data-gray]) > .work-value-n2 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 37.625rem) {
+  .work-value-run[data-gray] > .work-value-n2 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 43.75rem) {
+  .work-value-run:not([data-gray]) > .work-value-n3 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 50.75rem) {
+  .work-value-run[data-gray] > .work-value-n3 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 56.875rem) {
+  .work-value-run:not([data-gray]) > .work-value-n4 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 63.875rem) {
+  .work-value-run[data-gray] > .work-value-n4 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 70.0rem) {
+  .work-value-run:not([data-gray]) > .work-value-n5 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 77.0rem) {
+  .work-value-run[data-gray] > .work-value-n5 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 83.125rem) {
+  .work-value-run:not([data-gray]) > .work-value-n6 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 90.125rem) {
+  .work-value-run[data-gray] > .work-value-n6 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 96.25rem) {
+  .work-value-run:not([data-gray]) > .work-value-n7 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 103.25rem) {
+  .work-value-run[data-gray] > .work-value-n7 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 109.375rem) {
+  .work-value-run:not([data-gray]) > .work-value-n8 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 116.375rem) {
+  .work-value-run[data-gray] > .work-value-n8 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 122.5rem) {
+  .work-value-run:not([data-gray]) > .work-value-n9 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 129.5rem) {
+  .work-value-run[data-gray] > .work-value-n9 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 135.625rem) {
+  .work-value-run:not([data-gray]) > .work-value-n10 {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 142.625rem) {
+  .work-value-run[data-gray] > .work-value-n10 {
+    display: inline-flex;
+  }
+}
+
+.work-value > :first-child {
+  max-width: 5.5rem;
+}

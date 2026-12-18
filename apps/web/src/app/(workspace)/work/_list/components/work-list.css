@@ -79,29 +79,6 @@
   display: none;
 }
 
-/*
- * 사업장 값 칸은 접지 않고 칸을 줄에 잇달아 둔다(시안 work.html `.rw .v`). 칸 하나는 줄지 않고 사업장 이름만 7rem(한글 여섯 자 남짓)에서
- * 말줄임한다 — 이름이 긴 사업장 하나가 줄을 다 먹으면 뒤 사업장 값이 칸 밖으로 밀린다. 칸 폭을 넘는 칸은 한 줄 끝에서 잘리고, 잘린
- * 값은 뒤의 `전체 N곳` 단추가 연다. 둘째 줄로 넘겨 숨기면 눈에 안 보이는 글이 아래 줄 글과 포개져 꼴 문법 검사(layout-grammar)가 겹친
- * 글로 읽는다. 값 칸은 시안처럼 왼쪽 안쪽 12를 둔다.
- */
-.work-values-wide {
-  padding-left: 0.75rem;
-}
-
-.work-value-run {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  column-gap: 0.625rem;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.work-value > :first-child {
-  max-width: 7rem;
-}
-
 /* 값이 나오는 사업장이 없는 줄의 사업장 이름은 회색이다(시안 `.gr`) — 값 받는 사업장 이름(진한 글)과 한눈에 갈린다. */
 .work-value-gray > :first-child {
   color: var(--color-ink-3);
