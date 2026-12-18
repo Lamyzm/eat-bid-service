@@ -1,9 +1,9 @@
 /**
  * @module 책임: 줄의 값 받는 사업장 칸들을 줄에 잇달아 두고, 둘 이상이면 `전체 N곳` 단추로 사업장마다의 값을 한 판에 열게 한다.
  *
- * 확정 시안 work.html은 값 칸을 접지 않고 잇는다. 칸 폭을 넘는 칸은 반쪽이 잘리지 않고 칸째 둘째 줄로 넘어가 숨는다(높이 한 줄). 몇 칸이
- * 숨었는지는 JS로 재지 않는다(`js-viewport-measure`) — 그래서 숨을 수 있는 줄(값 칸 둘 이상)에는 늘 `전체 N곳` 단추를 두어, 넘친
- * 사업장 값이 말없이 사라지지 않고 한 번 눌러 닿게 한다(12-18 디자인 리뷰).
+ * 확정 시안 work.html은 값 칸을 접지 않고 잇는다. 칸 폭을 넘는 칸은 한 줄 끝에서 잘린다. 몇 칸이 잘렸는지는 JS로 재지 않는다
+ * (`js-viewport-measure`) — 그래서 잘릴 수 있는 줄(값 칸 둘 이상)에는 늘 `전체 N곳` 단추를 두어, 넘친 사업장 값이 말없이 사라지지
+ * 않고 한 번 눌러 닿게 한다(12-18 디자인 리뷰).
  */
 import { BidValueCell } from '@/entities/bid-value-cell/components/bid-value-cell';
 import { formatCount } from '@/shared/lib/number-format';
