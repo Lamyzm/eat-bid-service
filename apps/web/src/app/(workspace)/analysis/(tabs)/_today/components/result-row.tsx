@@ -1,5 +1,5 @@
 /**
- * @module 책임: 오늘 수집 개찰 결과 한 줄 — 기관과 공고 이름 / 낙찰 업체 실명과 참여 수, 낙찰 값 / `10:00 개찰 · 10:05 받음` — 을 그린다.
+ * @module 책임: 오늘 수집 개찰 결과 한 줄 — `학교 · 품목` / 낙찰 업체 실명과 참여 수, 낙찰 값 / `10:00 개찰 · 10:05 받음` — 을 그린다.
  */
 import Link from 'next/link';
 
@@ -12,17 +12,15 @@ export function ResultRow({ row }: { readonly row: ResultRowView }) {
   return (
     <div className='today-row h-full rounded-row border-b border-line px-3 text-table hover:bg-press'>
       <div className='flex min-w-0 flex-col gap-0.5'>
-        <p className='flex min-w-0 items-baseline gap-2'>
+        <p className='min-w-0 truncate'>
           <Link
             href={buildAuctionRoute({ auctionId: row.auctionId })}
-            className='min-w-0 shrink-0 truncate font-semibold text-ink-1 hover:underline'
+            className='font-semibold text-ink-1 hover:underline'
           >
-            {row.school}
+            {row.item === null ? row.school : `${row.school} · ${row.item}`}
+            {/* 같은 학교·품목의 공고가 여럿이면 링크 이름이 같아진다. 낭독에는 공고 이름을 붙여 가른다. */}
             {row.title === null ? null : <span className='sr-only'> {row.title}</span>}
           </Link>
-          {row.title === null ? null : (
-            <span className='min-w-0 truncate text-ink-2'>{row.title}</span>
-          )}
         </p>
         <p className='flex min-w-0 items-baseline gap-1.5 text-ink-3'>
           <span className='min-w-0 truncate text-ink-2'>{row.winner}</span>

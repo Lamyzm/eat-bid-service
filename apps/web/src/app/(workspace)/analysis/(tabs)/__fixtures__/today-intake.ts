@@ -64,6 +64,8 @@ interface Seed {
   readonly sido: SidoId;
   readonly sigungu: string;
   readonly title: string;
+  /** eaT 품목 분류 라벨이다. 없으면 줄이 학교만 쓴다. */
+  readonly item?: string;
 }
 
 const base = (seed: Seed, run: string | null, runRowCount: number, arrivedAt: string) => ({
@@ -73,6 +75,7 @@ const base = (seed: Seed, run: string | null, runRowCount: number, arrivedAt: st
   arrivedAt,
   organization: { organizationId: String(9000 + (Number(seed.id) % 1000)), label: seed.school },
   title: seed.title,
+  itemLabel: seed.item ?? null,
   displayBidNo: `2026${seed.id}-00`,
   region: {
     sido: sidoRef(seed.sido),
@@ -165,7 +168,7 @@ export const NOTICE_ROWS: readonly IntakeTodayNoticeRow[] = [
     '15168893'
   ),
   noticeRow(
-    { id: '7002', school: '동천유치원', sido: '31', sigungu: '북구', title: '1월 육류' },
+    { id: '7002', school: '동천유치원', sido: '31', sigungu: '북구', title: '1월 육류', item: '육류' },
     noticeRun('09:50'),
     2,
     kst('09:50'),
@@ -179,49 +182,49 @@ export const NOTICE_ROWS: readonly IntakeTodayNoticeRow[] = [
     '59000000'
   ),
   noticeRow(
-    { id: '7004', school: '대전신일여자고등학교', sido: '30', sigungu: '중구', title: '수냉동류' },
+    { id: '7004', school: '대전신일여자고등학교', sido: '30', sigungu: '중구', title: '수냉동류', item: '수냉동류' },
     noticeRun('08:50'),
     3,
     kst('08:50'),
     '23472400'
   ),
   noticeRow(
-    { id: '7005', school: '대전신일여자고등학교', sido: '30', sigungu: '중구', title: '부식류' },
+    { id: '7005', school: '대전신일여자고등학교', sido: '30', sigungu: '중구', title: '부식류', item: '부식류' },
     noticeRun('08:50'),
     3,
     kst('08:50'),
     '12066140'
   ),
   noticeRow(
-    { id: '7006', school: '대전신일여자고등학교', sido: '30', sigungu: '중구', title: '김치류' },
+    { id: '7006', school: '대전신일여자고등학교', sido: '30', sigungu: '중구', title: '김치류', item: '김치류' },
     noticeRun('08:50'),
     3,
     kst('08:50'),
     '3173500'
   ),
   noticeRow(
-    { id: '7007', school: '대전신일여자고등학교', sido: '30', sigungu: '중구', title: '곡류' },
+    { id: '7007', school: '대전신일여자고등학교', sido: '30', sigungu: '중구', title: '곡류', item: '곡류' },
     noticeRun('08:40'),
     1,
     kst('08:40'),
     '3441100'
   ),
   noticeRow(
-    { id: '7008', school: '대전삼육중학교', sido: '30', sigungu: '서구', title: '곡류' },
+    { id: '7008', school: '대전삼육중학교', sido: '30', sigungu: '서구', title: '곡류', item: '곡류' },
     runId(1, 0),
     17,
     kst('07:02'),
     '1951900'
   ),
   noticeRow(
-    { id: '7009', school: '대전삼육중학교', sido: '30', sigungu: '서구', title: '냉동류' },
+    { id: '7009', school: '대전삼육중학교', sido: '30', sigungu: '서구', title: '냉동류', item: '냉동류' },
     runId(1, 0),
     17,
     kst('07:02'),
     '12791530'
   ),
   noticeRow(
-    { id: '7010', school: '대전삼육중학교', sido: '30', sigungu: '서구', title: '부식류' },
+    { id: '7010', school: '대전삼육중학교', sido: '30', sigungu: '서구', title: '부식류', item: '부식류' },
     runId(1, 0),
     17,
     kst('07:02'),
@@ -257,7 +260,7 @@ export const RESULT_RUNS: readonly IntakeTodayRun[] = [
 
 export const RESULT_ROWS: readonly IntakeTodayResultRow[] = [
   resultRow(
-    { id: '8001', school: '김해대곡초등학교', sido: '48', sigungu: '김해시', title: '축산물' },
+    { id: '8001', school: '김해대곡초등학교', sido: '48', sigungu: '김해시', title: '축산물', item: '축산물' },
     runId(2, 3),
     3,
     kst('10:22'),
@@ -266,7 +269,7 @@ export const RESULT_ROWS: readonly IntakeTodayResultRow[] = [
     20
   ),
   resultRow(
-    { id: '8002', school: '김해대곡초등학교', sido: '48', sigungu: '김해시', title: '수산물' },
+    { id: '8002', school: '김해대곡초등학교', sido: '48', sigungu: '김해시', title: '수산물', item: '수산물' },
     runId(2, 3),
     3,
     kst('10:22'),
@@ -275,7 +278,7 @@ export const RESULT_ROWS: readonly IntakeTodayResultRow[] = [
     14
   ),
   resultRow(
-    { id: '8003', school: '김해대곡초등학교', sido: '48', sigungu: '김해시', title: '농공산품' },
+    { id: '8003', school: '김해대곡초등학교', sido: '48', sigungu: '김해시', title: '농공산품', item: '농공산품' },
     runId(2, 3),
     3,
     kst('10:22'),
@@ -284,7 +287,7 @@ export const RESULT_ROWS: readonly IntakeTodayResultRow[] = [
     39
   ),
   resultRow(
-    { id: '8004', school: '익산부천중학교', sido: '45', sigungu: '익산시', title: '가금류' },
+    { id: '8004', school: '익산부천중학교', sido: '45', sigungu: '익산시', title: '가금류', item: '가금류' },
     runId(2, 1),
     4,
     kst('09:12'),
@@ -293,7 +296,7 @@ export const RESULT_ROWS: readonly IntakeTodayResultRow[] = [
     3
   ),
   resultRow(
-    { id: '8005', school: '익산부천중학교', sido: '45', sigungu: '익산시', title: '육류' },
+    { id: '8005', school: '익산부천중학교', sido: '45', sigungu: '익산시', title: '육류', item: '육류' },
     runId(2, 1),
     4,
     kst('09:12'),
@@ -302,7 +305,7 @@ export const RESULT_ROWS: readonly IntakeTodayResultRow[] = [
     6
   ),
   resultRow(
-    { id: '8006', school: '익산부천중학교', sido: '45', sigungu: '익산시', title: '수산물' },
+    { id: '8006', school: '익산부천중학교', sido: '45', sigungu: '익산시', title: '수산물', item: '수산물' },
     runId(2, 1),
     4,
     kst('09:12'),

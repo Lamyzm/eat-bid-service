@@ -18,7 +18,8 @@ export interface TodayIntakeInput {
 
 /**
  * 400(사라진 cursor)도 던진다. 오늘 줄은 하루 안에서 줄기만 하므로 cursor가 사라지는 일은 날이 바뀐 순간뿐이고, 그때 화면이 할 말은
- * "다시 읽기" 하나라 실패 갈래와 같다.
+ * "다시 읽기" 하나라 실패 갈래와 같다. 줄의 `학교 · 품목`을 그리려고 품목 라벨을 늘 함께 청한다(`include=item`). 품목이 없는 줄은 학교만
+ * 쓴다.
  */
 export async function listTodayIntakeWith(
   request: ContractRequest,
@@ -30,6 +31,7 @@ export async function listTodayIntakeWith(
     path: undefined,
     query: operation.querySchema.parse({
       kind: input.kind,
+      include: 'item',
       ...(input.sido === null ? {} : { sido: input.sido }),
       ...(input.runId === undefined || input.runId === null ? {} : { runId: input.runId }),
       ...(input.cursor === undefined || input.cursor === null ? {} : { cursor: input.cursor })
