@@ -59,7 +59,7 @@ describe('오래된 브라우저 안내 script', () => {
     expect(page.html).toContain(OLD_BROWSER_COPY.update);
     expect(page.html).toContain(OLD_BROWSER_COPY.windows);
     expect(page.html).toContain(OLD_BROWSER_COPY.action);
-    expect(page.line).toBe(OLD_BROWSER_COPY.knownBrowser.replace('{browser}', 'Chrome 96'));
+    expect(page.line).toBe(OLD_BROWSER_COPY.knownBrowser.replace('{browser}', '크롬 96'));
   });
 
   test('엣지는 크롬 판이 아니라 엣지 판으로 부른다', () => {
@@ -67,7 +67,7 @@ describe('오래된 브라우저 안내 script', () => {
       modern: false,
       userAgent: `${CHROME_96} Edg/96.0.1054.62`
     });
-    expect(page.line).toBe(OLD_BROWSER_COPY.knownBrowser.replace('{browser}', 'Edge 96'));
+    expect(page.line).toBe(OLD_BROWSER_COPY.knownBrowser.replace('{browser}', '엣지 96'));
   });
 
   test('이름을 못 읽는 브라우저는 이름 없는 문장을 쓴다', () => {

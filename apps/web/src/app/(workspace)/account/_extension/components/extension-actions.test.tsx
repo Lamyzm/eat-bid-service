@@ -77,15 +77,15 @@ describe('준비 순서 크롬 확장 줄의 행동', () => {
     asBrowser(WINDOWS8_CHROME_109);
     const screen = render(<ExtensionActions storeUrl={STORE} primary={false} />);
     expect(screen.queryByRole('link', { name: /크롬에 추가/ })).toBeNull();
-    expect(screen.getByText('이 컴퓨터의 Chrome에서는 eaT 옆 패널을 쓸 수 없어요')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Chrome 업데이트하기 (새 탭)' })).toBeTruthy();
+    expect(screen.getByText('이 크롬에서는 eatbid 확장을 쓸 수 없어요')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '크롬 받기 (새 탭)' })).toBeTruthy();
   });
 
   test('판 정보를 내지 않는 오래된 크롬도 업데이트 안내를 보인다', () => {
     asBrowser(WINDOWS_CHROME, { withoutHints: true });
     const screen = render(<ExtensionActions storeUrl={STORE} primary={false} />);
     expect(screen.queryByRole('link', { name: /크롬에 추가/ })).toBeNull();
-    expect(screen.getByText('이 컴퓨터의 Chrome에서는 eaT 옆 패널을 쓸 수 없어요')).toBeTruthy();
+    expect(screen.getByText('이 크롬에서는 eatbid 확장을 쓸 수 없어요')).toBeTruthy();
   });
 
   test('스토어 주소가 비면 줄을 그리지 않는다', () => {

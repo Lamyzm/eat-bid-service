@@ -3,17 +3,17 @@
  * script 글을 소유한다. 하한에서 요구하는 기능이나 안내 문장이 바뀌면 함께 바뀐다(#1115).
  */
 import { BRAND_MARK_COLORS, META_THEME_COLORS } from '@/shell/theme/meta-theme-color';
-import { CHROME_UPDATE_HELP_URL } from '@/shared/lib/external-urls';
+import { CHROME_DOWNLOAD_URL } from '@/shared/lib/external-urls';
 
 /** 안내 한 장의 문장이다. 브라우저 이름을 못 읽으면 `unknownBrowser`를 쓴다. */
 export const OLD_BROWSER_COPY = {
   title: '이 브라우저로는 eatbid를 쓸 수 없어요',
-  /** `{browser}` 자리에 `Chrome 96`처럼 이름과 판이 들어간다. 조사가 판 번호에 매이지 않게 `버전은`으로 받는다. */
+  /** `{browser}` 자리에 `크롬 96`처럼 이름과 판이 들어간다. 조사가 판 번호에 매이지 않게 `버전은`으로 받는다. */
   knownBrowser: '{browser} 버전은 더 이상 지원하지 않아요.',
   unknownBrowser: '쓰고 계신 브라우저 버전은 더 이상 지원하지 않아요.',
-  update: 'Chrome을 최신 버전으로 업데이트해 주세요.',
+  update: '크롬을 최신 버전으로 업데이트해 주세요.',
   windows: '업데이트가 안 되면 Windows 10 이상 컴퓨터에서 열어 주세요.',
-  action: 'Chrome 업데이트하기'
+  action: '크롬 받기'
 } as const;
 
 // 판정은 user agent가 아니라 우리 번들이 실제로 쓰는 내장 기능으로 한다. 하한(Chrome 109)이 가진 것 가운데 가장 늦게 들어온 것들이라
@@ -44,7 +44,7 @@ function noticeBody(): string {
     `<p id="old-browser-line" style="margin:0 0 0.5rem"></p>` +
     `<p style="margin:0 0 0.5rem">${escapeHtml(OLD_BROWSER_COPY.update)}</p>` +
     `<p style="margin:0">${escapeHtml(OLD_BROWSER_COPY.windows)}</p>` +
-    `<a href="${CHROME_UPDATE_HELP_URL}" target="_blank" rel="noopener noreferrer" style="${button}">${escapeHtml(OLD_BROWSER_COPY.action)}</a>` +
+    `<a href="${CHROME_DOWNLOAD_URL}" target="_blank" rel="noopener noreferrer" style="${button}">${escapeHtml(OLD_BROWSER_COPY.action)}</a>` +
     `</main></body>`
   );
 }
@@ -61,8 +61,8 @@ export function buildOldBrowserGuardScript(): string {
     '(function(){',
     `try{if(${FEATURE_TEST})return;}catch(e){}`,
     'var u=navigator.userAgent,m=/Edg\\/(\\d+)/.exec(u),n=null;',
-    "if(m)n='Edge '+m[1];else if((m=/Chrome\\/(\\d+)/.exec(u)))n='Chrome '+m[1];else if((m=/Firefox\\/(\\d+)/.exec(u)))n='Firefox '+m[1];",
-    "else if((m=/Version\\/(\\d+)[^ ]* .*Safari/.exec(u)))n='Safari '+m[1];",
+    "if(m)n='엣지 '+m[1];else if((m=/Chrome\\/(\\d+)/.exec(u)))n='크롬 '+m[1];else if((m=/Firefox\\/(\\d+)/.exec(u)))n='파이어폭스 '+m[1];",
+    "else if((m=/Version\\/(\\d+)[^ ]* .*Safari/.exec(u)))n='사파리 '+m[1];",
     `var known=${JSON.stringify(OLD_BROWSER_COPY.knownBrowser)},unknown=${JSON.stringify(OLD_BROWSER_COPY.unknownBrowser)};`,
     'var line=n?known.replace("{browser}",n):unknown;',
     'try{window.stop();}catch(e){}',
