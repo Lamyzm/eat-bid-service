@@ -68,12 +68,22 @@ interface Seed {
   readonly item?: string;
 }
 
+/** 같은 학교는 같은 기관 id다 — 화면이 같은 학교 줄을 기관 id로 묶는다. */
+const ORGANIZATION_IDS = new Map<string, string>();
+const organizationIdOf = (school: string) => {
+  const known = ORGANIZATION_IDS.get(school);
+  if (known !== undefined) return known;
+  const id = String(9001 + ORGANIZATION_IDS.size);
+  ORGANIZATION_IDS.set(school, id);
+  return id;
+};
+
 const base = (seed: Seed, run: string | null, runRowCount: number, arrivedAt: string) => ({
   auctionAttemptId: seed.id,
   runId: run,
   runRowCount,
   arrivedAt,
-  organization: { organizationId: String(9000 + (Number(seed.id) % 1000)), label: seed.school },
+  organization: { organizationId: organizationIdOf(seed.school), label: seed.school },
   title: seed.title,
   itemLabel: seed.item ?? null,
   displayBidNo: `2026${seed.id}-00`,

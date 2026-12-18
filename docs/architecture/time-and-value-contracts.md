@@ -317,7 +317,10 @@ server와 web은 같은 sync-wave로 롤아웃되어 1~2분 동안 옛 web·새 
 (2026-10-10 EAT-327 세션 응답 — 세션이 거부되면 모든 업무 화면이 오류 경계로 간다).
 
 - 새 key는 선택(optional)으로 두고 opt-in query(`include=`)를 보낸 요청에만 싣는다. 옛 web은 그 query를 보내지 않으므로
-  모르는 key를 받지 않고, 옛 server는 query를 무시해 key를 빼고 답한다.
+  모르는 key를 받지 않는다.
+- 옛 server는 그 query를 무시하지 않는다. query schema가 `strictObject`라 모르는 key를 400(`VALIDATION_ERROR`)으로 거부한다
+  (2026-12-18 #1107~#1109 확인). 그래서 새 web은 opt-in query를 보낸 요청이 400이면 그 query 없이 한 번만 다시 청하고, 새 칸이 없는
+  응답으로 그린다. 쪽 키처럼 다른 까닭의 400은 다시 청해도 400이라 그대로 던진다.
 - 선택이던 key를 필수로 바꾸지 않는다. 필수 key를 지우려면 먼저 선택으로 바꾸고 보내지 않게 배포한 뒤 다음 변경에서 지운다.
 - 새 operation이나 새 status는 옛 web이 부르지 않으므로 해당하지 않는다.
 

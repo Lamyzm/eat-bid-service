@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { buildAuctionRoute } from '@/routing/auction';
 
 import type { ResultRowView } from '../utils/present-today-lists';
-import { ArrivedTime } from './new-notice-row';
+import { ArrivedTime, RowTitle } from './new-notice-row';
 
 export function ResultRow({ row }: { readonly row: ResultRowView }) {
   return (
@@ -16,10 +16,10 @@ export function ResultRow({ row }: { readonly row: ResultRowView }) {
         <p className='min-w-0'>
           <Link
             href={buildAuctionRoute({ auctionId: row.auctionId })}
-            title={row.item === null ? row.school : `${row.school} · ${row.item}`}
+            title={[row.school, row.item].filter((part) => part !== null).join(' · ')}
             className='block truncate font-semibold text-ink-1 hover:underline'
           >
-            {row.item === null ? row.school : `${row.school} · ${row.item}`}
+            <RowTitle row={row} />
             {/* 같은 학교·품목의 공고가 여럿이면 링크 이름이 같아진다. 낭독에는 공고 이름을 붙여 가른다. */}
             {row.title === null ? null : <span className='sr-only'> {row.title}</span>}
           </Link>

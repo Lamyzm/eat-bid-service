@@ -16,10 +16,10 @@ export function NewNoticeRow({ row }: { readonly row: NoticeRowView }) {
         <p className='min-w-0'>
           <Link
             href={buildAuctionRoute({ auctionId: row.auctionId })}
-            title={row.item === null ? row.school : `${row.school} · ${row.item}`}
+            title={[row.school, row.item].filter((part) => part !== null).join(' · ')}
             className='block truncate font-semibold text-ink-1 hover:underline'
           >
-            {row.item === null ? row.school : `${row.school} · ${row.item}`}
+            <RowTitle row={row} />
             {/* 같은 학교·품목의 공고가 여럿이면 링크 이름이 같아진다. 낭독에는 공고 이름을 붙여 가른다. */}
             {row.title === null ? null : <span className='sr-only'> {row.title}</span>}
           </Link>
@@ -41,5 +41,26 @@ export function ArrivedTime({ text, fresh }: { readonly text: string; readonly f
       {text}
       {fresh ? <span className='sr-only'>, 새로 들어옴</span> : null}
     </span>
+  );
+}
+
+/**
+ * 줄 머리 글이다. 같은 학교 둘째 줄부터는 `ㄴ 품목`만 보이고 학교 이름은 낭독에만 둔다(core9). 글자 `ㄴ`은 눈에만 둔다 — 낭독기가 자모를
+ * 읽지 않게.
+ */
+export function RowTitle({
+  row
+}: {
+  readonly row: { readonly school: string; readonly item: string | null; readonly sameAsAbove: boolean };
+}) {
+  if (!row.sameAsAbove) return <>{[row.school, row.item].filter((part) => part !== null).join(' · ')}</>;
+  return (
+    <>
+      <span aria-hidden='true' className='text-ink-3'>
+        ㄴ{' '}
+      </span>
+      <span className='sr-only'>{row.school} </span>
+      {row.item ?? '품목 모름'}
+    </>
   );
 }
