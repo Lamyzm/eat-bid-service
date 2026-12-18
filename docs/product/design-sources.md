@@ -68,7 +68,7 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 | 결과 머리 알림 줄 · 만료 칩 | `/results` 머리, 위 머리 계정 자리(K5) | https://claude.ai/artifact/1zGqyCmHQ6ggiLWgk5JPNh 알림 A안 | — | 2026-12-18 | #1094 | 확정 |
 | 넣을 공고 | `/work` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Work` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `work.html` | 2026-12-14 | #921, PR #960, PDR-0032·0030 | 확정 |
 | 값 모델 이번 달 선정 표시 | `/work` 값 칸, `/auctions/[auctionId]` 값 판 | — | https://claude.ai/artifact/7bV9X2t47uKbZMzYjzL33j 방향 A | 2026-12-16 | 사장님 "추천대로", #1004, PR #1056 | 확정 |
-| 결과 | `/results`, `/results/others` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Result` | https://claude.ai/artifact/EZdfKvKNr4ZpnwS6DrXzCg `result-hd/r3`(R3 — 두 탭·즉시 반영·멈추기) · https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `result.html` | 2026-12-14 · 2026-12-18 | 12-18 사장님 "메인화면 우리 시안이랑 또 다른데?" 뒤 총괄이 R3를 기준으로 대조해 고침(#1103). #925, PR #991, PDR-0032. 둘이 다른 곳은 §5 | 확정 |
+| 결과 | `/results`, `/results/others` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Result` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `result.html` | 2026-12-14 | #925, PR #991, PDR-0032. core9에 없는 상태(들어옴·멈춤 등)는 R3를 참고한다(§4, 총괄 12-18) | 확정 |
 | 심화 분석 내 지역 · 전국 | `/analysis`, `/analysis/national` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Flow` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `analysis.html` | 2026-12-14 | #928, PR #989, PDR-0032 | 확정 |
 | 심화 분석 오늘 수집 | `/analysis/today` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Flow` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `analysis.html` 오늘 수집 탭(부품판의 `l3.html` 바탕) | 2026-12-14 | #929, PR #1075 | 확정 |
 | 지역 상세 | `/analysis/areas/[eligibilityAreaId]` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Region` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `region.html` | 2026-12-14 | #930, PR #1080 | 확정 |
@@ -103,7 +103,7 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 | 요금·청구 | `/account/billing`(K2, 보류) | — | https://claude.ai/artifact/EopvM4sLwuxjpUho388jre 판 A 내 계정 → 요금 · B 청구서 상세 · C 이용권 없음·만료 | — | 요금 방식 미정으로 보류(10 §10.5 1번), PDR-0016 Proposed | 후보 |
 | 수집 관제 | `/admin/collection/**` | — | — | — | 시안 기록 없음 | 시안 없음 |
 
-## 4. 후보 · 폐기 · 확인 필요 시안 (기준으로 쓰지 않음)
+## 4. 후보 · 폐기 · 확인 필요 · 참고 시안 (기준으로 쓰지 않음)
 
 | 링크 | 담은 것 | 대신하는 것 / 까닭 | 상태 |
 |---|---|---|---|
@@ -123,6 +123,7 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 | https://claude.ai/artifact/FxgjJFsRTJVYvBdY788YVb | 확장 다음 버전 패널 시안 v11(#565) | 확장 사이드 패널 B안 고해상도 | 폐기 |
 | https://claude.ai/artifact/VGYmLB77Dhh5kZDiV79xsZ https://claude.ai/artifact/GjKoFtWtMSinDuj35BHkQM https://claude.ai/artifact/4r9pKoofxkfbnkcMJfYZHM https://claude.ai/artifact/PNJrjxGzuJHyo2bk999PdF https://claude.ai/artifact/Ba3qsofyeeRC4fRjt8CuUb https://claude.ai/artifact/QPcLPtXdeLzGBBnejUNmwG https://claude.ai/artifact/CtC8AY8FJbjLdMkBksfxiL https://claude.ai/artifact/KcbVpeC8px1p7YYyvBZHcC https://claude.ai/artifact/52kJxgvDCffuwziFvURo2g https://claude.ai/artifact/NLQ44czt4d9LJV8SWYSR6q https://claude.ai/artifact/2dJorRh2PnoC4jw2TV1mRo | 12-06~12-09 화면 시안(결과·성적·넣을 공고·심화 분석·공고 상세·학교·이용권·내 계정, #444 성적 비교 v2) | 와이어플로우(12-12) → core9(12-14), 다음 묶음 와이어 | 폐기 |
 | https://claude.ai/artifact/ChwyjQDv1CuyDCNL9c3U29 https://claude.ai/artifact/C4fvHwRcHMYw5jh7ZRMG9e https://claude.ai/artifact/ShgtgFMBors6s6evqSQ5KE https://claude.ai/artifact/RLSsC3eTfFuyEpiF4capoU https://claude.ai/artifact/ExeMVwSEVoV8Xe7kWtNDuL https://claude.ai/artifact/AwECPt1xpj5PynBMhKGU8d https://claude.ai/artifact/N2XBjhcf7NCqeAHjXtSmvw | 12-11~12-12 심화 분석 작업대(PR #842 닫음)·화면 아홉 첫 묶음·공고 상세 동면유치원·결과·넣을 공고·심화 분석 세 장·두 안 비교 | 와이어플로우 → core9 | 폐기 |
+| https://claude.ai/artifact/EZdfKvKNr4ZpnwS6DrXzCg | 결과·넣을 공고 — 고른 판 R2·W2와 새 판 R3·W3 비교(`result-hd/r3`·`work-hd/w3`: 두 탭·즉시 반영·멈춤·수집 늦음) | 기준은 뒤 판인 core9 `result.html`·`work.html`(12-14 사장님 확인). core9에 없는 상태(들어옴·멈춤 등)를 그릴 때만 참고한다(총괄 12-18) | 참고 |
 | https://claude.ai/artifact/AQjUKqTP29v92Poe9QydNQ | 값 계산 방법 고르기 시안(#609) | 표시는 값 모델 선정 표시(§3.1)가 맡음. 고르기 화면은 아직 기획 대상이 아님 | 후보 |
 | https://claude.ai/artifact/3FHRUaj5HQLXeQj3JmiQ2e | 공고 상세 지도 시안 A·B·C(12-17) | 사장님 "이거 말고, 예전의 실시간 공고·지도 뷰"라고 답한 뒤 새 버전이 올라옴. 고른 안 기록이 없다 | 확인 필요 |
 | https://claude.ai/artifact/X2MVTDq5KJxqyJChKhb9o7 | #561 월간 성적 리포트 시안(PDR-0018 명세의 시안) | 결정(PDR-0018)은 Active지만 이 시안 자체의 확정 기록과, 다음 묶음 와이어 A안과의 관계가 불분명 | 확인 필요 |
@@ -130,15 +131,13 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 
 ## 5. 확인 필요 목록
 
-총괄이 사장님께 여쭙고, 답을 받으면 이 장부의 상태 칸을 고친다. 고치기 전에는 이 링크를 `기준 시안:`에 쓸 수 없다.
+총괄이 그 화면을 만들게 될 때 사장님께 여쭙고, 답을 받으면 이 장부의 상태 칸을 고친다. 고치기 전에는 이 링크를 `기준 시안:`에 쓸 수 없다.
 
 1. 공고 상세 지도 시안(§4 `3FHRUa…`) — 어느 안으로 가는가, 아니면 폐기인가.
 2. #561 월간 리포트 시안(§4 `X2MVTD…`) — 리포트 화면의 고해상도 기준으로 쓰는가, 다음 묶음 와이어 A안만 기준인가.
 3. 눈에 띄는 기능 회색 시안(§4 `X5icvV…`) — 오늘 개찰 띠(a3) 말고 확정한 방향이 있는가.
 4. 공개 도움말 `/help`(§3.1) — 시안이 있었는가, 없으면 `시안 없음`으로 둔다.
 5. 운영 화면 셋(§3.3: 운영 영역 3판, 어드민 정보 구조, 자리 지도) — 확정 시안으로 볼 것인가.
-6. 결과 화면의 고해상도 기준 — 12-18 총괄은 R3(`EZdfKv…` `result-hd/r3`)로 대조했고, 12-14 확정 core9 `result.html`도 있다. 둘이 다른 곳은
-   어느 쪽을 따르는가. 같은 Artifact의 넣을 공고 W3(`work-hd/w3`)도 기준인가(지금 장부는 넣을 공고를 core9 `work.html`로 둔다).
 
 ## 6. 시안이 아닌 참고 자료
 

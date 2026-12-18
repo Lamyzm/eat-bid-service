@@ -358,9 +358,9 @@ test("저장소 장부는 사장님이 확정한 기준 시안을 확정으로, 
     "Q7SA2xfdaGSgvxAjdikZ2k",
     "S6sts3rXKx3opQrZXx3kUg",
     "52qpG9JhDWY8z9SHPMjS1D",
-    "EZdfKvKNr4ZpnwS6DrXzCg",
   ]) {
     assert.equal(ledger.get(id)?.has("확정"), true, id);
   }
   assert.deepEqual([...(ledger.get("QjuAQMvkutxsLhrUx4ZkzX") ?? [])], ["폐기"]);
+  assert.deepEqual([...(ledger.get("EZdfKvKNr4ZpnwS6DrXzCg") ?? [])], ["참고"], "R3·W3는 core9에 없는 상태만 보는 참고다");
 });
