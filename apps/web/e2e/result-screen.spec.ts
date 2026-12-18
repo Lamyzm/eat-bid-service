@@ -1,6 +1,6 @@
 /**
- * @module 책임: 결과 화면(R2 #925, `/results` 두 탭)을 사업장 1·3·10곳 계정으로 띄워 네 폭(1366·1920·3840·400)에서 콘솔 오류·초록·답
- * 숫자 하나·가로 넘침을 보고, 오늘 띠·결과 칩·탭·다음 쪽·즉시 반영(들어옴·멈춤·늦음)·옛 주소 redirect·상세에서 돌아올 때 조건 유지를 검사한다.
+ * @module 책임: 결과 화면(확정 시안 core9, `/results` 두 탭)을 사업장 1·3·10곳 계정으로 띄워 네 폭(1366·1920·3840·400)에서 콘솔 오류·초록·답
+ * 숫자 하나·가로 넘침을 보고, 판 머리(탭·수집 머리)·달 칩·결과 칩·다음 쪽·즉시 반영(들어옴·멈춤·늦음)·옛 주소 redirect·상세에서 돌아올 때 조건 유지를 검사한다.
  *
  * 첫 읽기는 RSC가 fixture 서버에서 받고 수집 표지·바뀐 줄은 브라우저가 30초마다 읽는다. 표본의 "지금"은 2026-12-14 11:20이라 수집 표지도
  * 그 시각으로 바꿔 둔다. 들어옴은 브라우저 요청을 `page.route`로 바꿔 build를 올리고 시계를 30초 앞당겨 다음 읽기를 부른다.
@@ -66,7 +66,7 @@ test.beforeEach(async ({ page }) => {
 async function openResults(page: Page, width: number, path = '/results') {
   await page.setViewportSize({ width, height: width === 400 ? 860 : 900 });
   await page.goto(path);
-  await expect(page.locator('[data-slot="today-band"]')).toBeVisible();
+  await expect(page.locator('[data-slot="results-hero"]')).toBeVisible();
 }
 
 /** 표지 읽기 주기(30초)를 시계로 앞당겨 `expected`가 보일 때까지 다음 읽기를 부른다. */
@@ -100,13 +100,21 @@ for (const width of [1366, 1920, 2560, 3840, 400] as const) {
 test.describe('사업장 10곳', () => {
   test.use({ storageState: ten });
 
-  test('오늘 띠는 오늘 공고의 결과·명단 대기·개찰 전을 세고, 목록은 개찰 전 줄을 오늘 머리에 접는다', async ({
+  test('판 머리 한 줄에 탭·마지막 수집·멈춤이 서고, 달 칩은 최근 넉 달이며 목록은 개찰 전 줄을 오늘 머리에 접는다', async ({
     page
   }) => {
     await openResults(page, 1366);
-    const band = page.locator('[data-slot="today-band"]');
-    await expect(band.getByRole('heading', { name: '오늘 개찰 10건' })).toBeVisible();
-    await expect(band.locator('li', { hasText: '명단 대기 2 · 개찰 전 3' })).toBeVisible();
+    const head = page.locator('[data-slot="results-board-head"]');
+    await expect(head.getByRole('navigation', { name: '결과 보기' })).toBeVisible();
+    await expect(head.getByRole('button', { name: '자동 반영 멈춤' })).toBeVisible();
+    await expect(head.getByText(/마지막 수집/).first()).toBeVisible();
+    await expect(page.getByRole('navigation', { name: '개찰 달' }).getByRole('link')).toHaveText([
+      '9월',
+      '10월',
+      '11월',
+      '12월'
+    ]);
+    await expect(page.locator('[data-slot="today-band"]')).toHaveCount(0);
     await expect(list(page).getByText(/개찰 전 3건 · 다음 개찰은 13:00/)).toBeVisible();
   });
 
@@ -128,6 +136,14 @@ test.describe('사업장 10곳', () => {
     await expect(page.getByRole('radio', { name: /하한미달/ })).toBeChecked();
   });
 
+  test('넣은 공고가 없는 달은 그 달 이름으로 말하고 앞 달 결과로 건너가게 한다', async ({ page }) => {
+    await openResults(page, 1366, '/results?m=2026-10');
+    await expect(page.getByText('10월에 넣은 공고가 없어요')).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: '결과로 거르기' })).toHaveCount(0);
+    await page.getByRole('link', { name: '9월 결과 보기' }).click();
+    await expect(page).toHaveURL(/m=2026-09/);
+  });
+
   test('다음 쪽을 펼치면 100줄 뒤 줄이 이어진다', async ({ page }) => {
     await openResults(page, 1366, '/results?m=2026-11');
     const rows = list(page).locator('[data-slot="ledger-row"]');
@@ -136,18 +152,19 @@ test.describe('사업장 10곳', () => {
     await expect(async () => expect(await rows.count()).toBeGreaterThan(100)).toPass();
   });
 
-  test('내 지역 다른 공고 탭은 최근 30일 낙찰 총수와 낙찰 업체 실명을 보이고 30줄씩 더 펼친다', async ({
+  test('내 지역 다른 공고 탭은 지난 30일 낙찰 총수와 낙찰 업체 실명을 보이고 30줄씩 더 펼친다', async ({
     page
   }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto('/results');
     await page.getByRole('link', { name: '내 지역 다른 공고' }).click();
     await expect(page).toHaveURL(/\/results\/others/);
-    await expect(page.getByText('최근 30일 낙찰')).toBeVisible();
+    await expect(page.getByText('지난 30일 낙찰')).toBeVisible();
+    await expect(page.getByText(/개찰일 기준 지난 30일 · /)).toBeVisible();
     const table = page.getByRole('table', { name: '내 지역 다른 공고 낙찰' });
     await expect(table.locator('[data-slot="award-row"]')).toHaveCount(30);
     await expect(table.getByText('가온축산(주)').first()).toBeVisible();
-    await page.getByRole('button', { name: '더 보기' }).click();
+    await page.getByRole('button', { name: '30건 더 보기 (30/164)' }).click();
     await expect(table.locator('[data-slot="award-row"]')).toHaveCount(60);
     await expectOneAnswerNumber(page);
     await page.screenshot({ path: `${SHOTS}/others-10-1366.png` });
@@ -239,7 +256,7 @@ test.describe('사업장 3곳', () => {
     await page.keyboard.press('Escape');
     await page.screenshot({ path: `${SHOTS}/mine-3-1366.png` });
     await page.setViewportSize({ width: 2560, height: 900 });
-    await expect(page.locator('[data-slot="today-band"]')).toBeVisible();
+    await expect(page.locator('[data-slot="results-hero"]')).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/mine-3-2560.png` });
   });
 });
