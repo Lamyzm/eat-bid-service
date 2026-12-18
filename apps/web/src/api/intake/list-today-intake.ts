@@ -26,16 +26,25 @@ export async function listTodayIntakeWith(
   input: TodayIntakeInput
 ): Promise<IntakeTodayV1Response> {
   const operation = intakeTodayV1Operations.listTodayIntake;
-  return await request({
-    operation,
-    path: undefined,
-    query: operation.querySchema.parse({
-      kind: input.kind,
-      include: 'item',
-      ...(input.sido === null ? {} : { sido: input.sido }),
-      ...(input.runId === undefined || input.runId === null ? {} : { runId: input.runId }),
-      ...(input.cursor === undefined || input.cursor === null ? {} : { cursor: input.cursor })
-    }),
-    signal: input.signal
-  });
+  const read = (include: 'item' | undefined) =>
+    request({
+      operation,
+      path: undefined,
+      query: operation.querySchema.parse({
+        kind: input.kind,
+        include,
+        ...(input.sido === null ? {} : { sido: input.sido }),
+        ...(input.runId === undefined || input.runId === null ? {} : { runId: input.runId }),
+        ...(input.cursor === undefined || input.cursor === null ? {} : { cursor: input.cursor })
+      }),
+      signal: input.signal
+    });
+  // 배포 중 1~2분은 품목 칸을 모르는 옛 서버가 query를 400으로 거부한다. 그때만 칸 없이 한 번 더 청한다 — 줄은 학교만 쓴다(#1107).
+  // 사라진 쪽 키의 400은 다시 청해도 400이라 그대로 던진다.
+  try {
+    return await read('item');
+  } catch (error) {
+    if (request.isProblem(error) && error.status === 400) return await read(undefined);
+    throw error;
+  }
 }
