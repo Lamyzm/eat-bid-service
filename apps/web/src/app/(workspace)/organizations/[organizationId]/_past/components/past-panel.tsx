@@ -15,9 +15,9 @@ import { ClearChartExpand } from '@/shared/ui/plot/chart-expand';
 import { PlotBand } from '@/shared/ui/plot/plot-band';
 import type { PlotLegendRow } from '@/shared/ui/plot/plot-legend-layout';
 import { PlotSegmented } from '@/shared/ui/plot/plot-segmented';
+import { PAST_TOP_PP } from '@/entities/past-award-axis/utils/past-award-axis';
 
 import { usePickedBusiness } from '@/app/(workspace)/organizations/[organizationId]/_hooks/use-picked-business';
-import { plotNumber } from '@/app/(workspace)/organizations/[organizationId]/_utils/decimal';
 import {
   PAST_EXPAND_KEEP,
   schoolSearchParsers
@@ -31,8 +31,8 @@ import { useNationalLayer } from '../hooks/use-national-layer';
 import { usePastConditions } from '../hooks/use-past-conditions';
 import { awardedRows, filterPast, medianGap, conditionsText } from '../utils/filter-past';
 import { enteredRows, pastLegendEntries } from '../utils/past-legend';
-import { schoolTopPp } from '../utils/past-plot';
 import { PastConditionsBody, PastConditionsChip } from './past-conditions';
+import { overflowSentence } from '../utils/past-overflow';
 import { PastExpand } from './past-expand';
 import { PastPlot } from './past-plot';
 
@@ -66,9 +66,8 @@ export function PastPanel({
   const gapView = plot === 'gap' && tabbed;
   // 내 점을 그리는 사업장이다. 범례에서 내 값을 껐으면 없다(차이 보기는 끄지 않는다).
   const shownBusiness = (showOwn || gapView) && picked !== null ? picked : null;
-  // 세로 위 끝은 그리는 학교 점(낙찰 값·내 점)이 다 드는 칸이다. 전국 옅은 점은 넣지 않는다.
-  const top = schoolTopPp(awarded, shownBusiness?.businessId ?? null);
-  const over = awarded.filter((row) => plotNumber(row.gapPp ?? '0') > top).length;
+  // 세로 위 끝은 공고 상세와 같은 +0.3%p 고정이다(core9). 넘는 공고는 그림 왼쪽 위 한 줄이 센다.
+  const top = PAST_TOP_PP;
   // 범례 건수는 그림에 선 공고에서 센다. 크게 보기 판에서 확대하면 보이는 기간 안의 공고만 다시 센다.
   const legendOf = (shown: readonly PastRow[], medianPp: string | null): readonly PlotLegendRow[] =>
     pastLegendEntries({
@@ -93,6 +92,14 @@ export function PastPanel({
   const conditionsBody = <PastConditionsBody view={view} />;
   const moreLabel = `조건: ${conditionsText(view, conditions)}`;
   const from = conditions.period === '6m' ? view.axis.from6m : view.axis.from12m;
+  // 그림 왼쪽 위 한 줄(SVG 글, 읽히지 않음)과 같은 수를 낭독기에 읽힌다.
+  const overflowSpoken = overflowSentence({
+    rows: awarded,
+    from,
+    to: view.axis.to,
+    top,
+    business: shownBusiness
+  });
   const viewSegment = tabbed ? (
     <PlotSegmented
       label='그림 보기'
@@ -115,7 +122,6 @@ export function PastPanel({
     business: shownBusiness,
     view: gapView ? ('gap' as const) : ('dots' as const),
     label: `${schoolName} 지난 낙찰 값을 하한선과 견준 점 그림`,
-    overCount: over,
     legend
   };
   const plotElement = (
@@ -200,9 +206,7 @@ export function PastPanel({
           >
             {viewSegment}
           </PlotBand>
-          {over === 0 ? null : (
-            <p className='sr-only'>{`하한선보다 ${top.toFixed(1)}%p 넘게 낙찰된 공고 ${formatCount(over)}은 그림 위 끝 밖이라 그리지 않았어요.`}</p>
-          )}
+          {overflowSpoken === null ? null : <p className='sr-only'>{overflowSpoken}</p>}
           {/* 한 칸짜리 줄이어야 그림이 판 폭을 따라 줄어든다 — 칸 폭이 내용(그림 폭)을 따르면 창을 줄여도 그림이 옛 폭을 붙든다. */}
           <div className='grid min-w-0 grid-cols-1'>{plotElement}</div>
         </>

@@ -4,7 +4,7 @@
  * 같은 조건을 따르는지, 사업장을 고르면 주소와 칸이 바뀌는지, 없는 학교는 없는 화면으로 가는지 검사한다. 자료는 fixture 서버의 합성
  * 표본이다(공고 23건, 하한율 90% 17건(유찰 하나)·88% 6건).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Locator, test, type Page } from '@playwright/test';
 
 import { EMPTY_SCHOOL_ID, FIXTURE_SCHOOL_ID } from './support/organization-ledger-fixture';
 import {
@@ -27,6 +27,11 @@ async function open(page: Page, width: number, search = '') {
   await page.setViewportSize({ width, height: width >= 3840 ? 2160 : width <= 400 ? 860 : 900 });
   await page.goto(`/organizations/${FIXTURE_SCHOOL_ID}${search}`);
   await expect(page.getByRole('heading', { name: '진영대창초등학교', level: 1 })).toBeVisible();
+}
+
+/** 지난 공고 그림의 세로 눈금 글(`+0.1%p` 꼴)이다. 넘는 공고 한 줄은 눈금이 아니라 빼고 센다. */
+function levels(scope: Locator): Locator {
+  return scope.locator('svg text').filter({ hasText: /^\+0\.\d%p$/ });
 }
 
 for (const businesses of [1, 3, 10] as const) {
@@ -248,24 +253,22 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     ).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('크게 보기에서 확대하면 세로 위 끝을 보이는 기간 안 학교 점에 맞춰 다시 정한다', async ({
+  test('지난 공고 그림 세로 위 끝은 +0.3%p로 서고 넘는 공고는 그림 위 한 줄로 세며 크게 보기에서 확대해도 위 끝은 그대로다', async ({
     page
   }) => {
     await open(page, 1366);
-    await page
-      .locator('[data-slot="school-past"]')
-      .getByRole('button', { name: '크게 보기' })
-      .click();
+    const past = page.locator('[data-slot="school-past"]');
+    await expect(levels(past)).toHaveText(['+0.1%p', '+0.2%p', '+0.3%p']);
+    await expect(past.locator('svg text', { hasText: /\+0\.3%p 넘는 공고/ })).toHaveCount(1);
+    await past.getByRole('button', { name: '크게 보기' }).click();
     const dialog = page.getByRole('dialog', { name: /지난 공고$/ });
-    const topLabel = (text: string) => dialog.locator('svg text', { hasText: text });
-    await expect(topLabel('+0.6%p')).toHaveCount(1);
     await dialog
       .getByRole('group', { name: '방향키로 점을 옮기면 공고마다 낙찰 값을 읽어 줘요' })
       .focus();
     for (let step = 0; step < 4; step += 1) await page.keyboard.press('+');
     for (let step = 0; step < 10; step += 1) await page.keyboard.press('Shift+ArrowLeft');
-    await expect(topLabel('+0.3%p')).toHaveCount(1);
-    await expect(topLabel('+0.6%p')).toHaveCount(0);
+    await expect(levels(dialog)).toHaveText(['+0.1%p', '+0.2%p', '+0.3%p']);
+    await expect(dialog.locator('svg text', { hasText: /\+0\.3%p 넘는 공고/ })).toHaveCount(1);
   });
 
   test('지난 공고 점 그림은 방향키로 점을 옮겨 공고마다 낙찰 값을 읽어 준다', async ({ page }) => {
