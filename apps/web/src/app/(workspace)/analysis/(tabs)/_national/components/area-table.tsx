@@ -48,7 +48,10 @@ export function AreaTable({
       <caption className='sr-only'>{caption}</caption>
       <TableHeader>
         <TableRow>
-          <TableHead scope='col'>지역</TableHead>
+          {/* 이름 칸은 글자 폭(`w-px`)이고 남는 폭은 숫자 칸들이 나눠 갖는다 — 표가 판을 채워도 이름과 첫 숫자 사이가 크게 벌어지지 않는다. */}
+          <TableHead scope='col' className='w-px'>
+            지역
+          </TableHead>
           {showSido ? (
             <TableHead scope='col' className='text-left'>
               시도

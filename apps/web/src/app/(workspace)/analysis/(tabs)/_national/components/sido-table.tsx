@@ -35,7 +35,10 @@ export function SidoTable({
         </caption>
         <TableHeader>
           <TableRow>
-            <TableHead scope='col'>시도</TableHead>
+            {/* 이름 칸은 글자 폭(`w-px`)이고 남는 폭은 숫자 칸들이 나눠 갖는다 — 표가 판을 채워도 이름과 첫 숫자 사이가 크게 벌어지지 않는다. */}
+            <TableHead scope='col' className='w-px'>
+              시도
+            </TableHead>
             <TableHead scope='col'>낙찰 공고</TableHead>
             <TableHead scope='col'>보통 참여</TableHead>
             <TableHead scope='col'>
