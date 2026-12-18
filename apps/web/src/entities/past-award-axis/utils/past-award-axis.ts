@@ -58,10 +58,17 @@ export function pastOverflowText(input: PastOverflowInput): string | null {
   return lines === null ? null : lines.join(' ');
 }
 
-/** 이름 끝 글자에 받침이 있으면 `이`, 없거나 한글이 아니면 `가`다(`오뚜기축산이`·`장유푸드가`). */
+/**
+ * 이름 끝소리에 받침이 있으면 `이`, 없으면 `가`다(`오뚜기축산이`·`장유푸드가`). 끝의 닫는 괄호 묶음(`(합)`)은 그 안 끝 글자로 보고, 영문·숫자는
+ * 읽는 소리로 가른다(L·M·N·R과 0·1·3·6·7·8은 받침 소리).
+ */
 function subjectParticle(name: string): '이' | '가' {
-  const last = name.trim().at(-1);
+  const last = name
+    .trim()
+    .replace(/[)\]]+$/u, '')
+    .at(-1);
   if (last === undefined) return '가';
+  if (/[LMNRlmnr013678]/u.test(last)) return '이';
   const syllable = last.charCodeAt(0) - 0xac00;
   return syllable >= 0 && syllable <= 11171 && syllable % 28 !== 0 ? '이' : '가';
 }

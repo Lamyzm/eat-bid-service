@@ -29,6 +29,16 @@ describe('지난 낙찰 그림 위 끝', () => {
     );
   });
 
+  test('괄호·영문·숫자로 끝나는 업체 이름은 끝소리로 이와 가를 가른다', () => {
+    const own = (name: string) =>
+      pastOverflowText({ awards: 0, own: { name, count: 1 } })?.split(' 넣은 값')[0];
+    expect(own('청솔푸드(합)')).toBe('청솔푸드(합)이');
+    expect(own('(주)ABC')).toBe('(주)ABC가');
+    expect(own('HACCP푸드')).toBe('HACCP푸드가');
+    expect(own('푸드TEAM')).toBe('푸드TEAM이');
+    expect(own('식자재7')).toBe('식자재7이');
+  });
+
   test('넘는 것이 없으면 문장을 내지 않는다', () => {
     expect(pastOverflowText({ awards: 0 })).toBeNull();
     expect(pastOverflowText({ awards: 0, own: { name: '오뚜기축산', count: 0 } })).toBeNull();
