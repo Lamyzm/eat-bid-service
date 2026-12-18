@@ -77,7 +77,7 @@ export function foldedNote(view: DistributionView): string | null {
   const min = Number(view.axis.minPp);
   const count = view.marks.filter((mark) => Number(mark.gapPp) < min).length;
   if (count === 0) return null;
-  return `하한선보다 ${unsigned(view.axis.minPp).replace(/0+%p$/, '%p')} 넘게 낮게 낸 값 ${formatCount(count)}은 맨 왼쪽에 모아 그려요.`;
+  return `하한선보다 ${unsigned(view.axis.minPp).replace(/0+%p$/, '%p')} 넘게 낮춰 낸 값 ${formatCount(count)}은 맨 왼쪽에 모아 그려요.`;
 }
 
 /** 그림 아래 숨은 요약이다. 팁은 키보드로 닿지 않으므로 같은 사실을 여기서 문장으로 말한다. */
