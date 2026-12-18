@@ -16,7 +16,7 @@ export function NewNoticeRow({ row }: { readonly row: NoticeRowView }) {
         <p className='min-w-0'>
           <Link
             href={buildAuctionRoute({ auctionId: row.auctionId })}
-            title={[row.school, row.item].filter((part) => part !== null).join(' · ')}
+            title={row.headTitle}
             className='block truncate font-semibold text-ink-1 hover:underline'
           >
             <RowTitle row={row} />
@@ -46,21 +46,42 @@ export function ArrivedTime({ text, fresh }: { readonly text: string; readonly f
 
 /**
  * 줄 머리 글이다. 같은 학교 둘째 줄부터는 `ㄴ 품목`만 보이고 학교 이름은 낭독에만 둔다(core9). 글자 `ㄴ`은 눈에만 둔다 — 낭독기가 자모를
- * 읽지 않게.
+ * 읽지 않게. 접은 품목(`육류 외 1`)은 눈에만 두고 낭독에는 전문(`육류, 가금류`)을 준다 — title은 낭독기마다 읽는 방식이 달라 믿지 않는다.
+ * 눈으로 전문을 보는 길은 마우스의 title과 링크가 가는 공고 상세다.
  */
 export function RowTitle({
   row
 }: {
-  readonly row: { readonly school: string; readonly item: string | null; readonly sameAsAbove: boolean };
+  readonly row: {
+    readonly school: string;
+    readonly item: string | null;
+    readonly itemFull: string | null;
+    readonly sameAsAbove: boolean;
+  };
 }) {
-  if (!row.sameAsAbove) return <>{[row.school, row.item].filter((part) => part !== null).join(' · ')}</>;
+  const item =
+    row.item === null ? null : row.itemFull === null ? (
+      row.item
+    ) : (
+      <>
+        <span aria-hidden='true'>{row.item}</span>
+        <span className='sr-only'>{row.itemFull}</span>
+      </>
+    );
+  if (!row.sameAsAbove)
+    return (
+      <>
+        {row.school}
+        {item === null ? null : <> · {item}</>}
+      </>
+    );
   return (
     <>
       <span aria-hidden='true' className='text-ink-3'>
         ㄴ{' '}
       </span>
       <span className='sr-only'>{row.school} </span>
-      {row.item ?? '품목 모름'}
+      {item ?? '품목 모름'}
     </>
   );
 }

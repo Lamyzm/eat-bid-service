@@ -8,6 +8,7 @@ import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
 import { kstDateTextSchema } from "../../../atoms/calendar";
 import { auctionOrganizationSchema } from "../../../resources/procurement/organization";
+import { eligibilityAreaSchema } from "../../../values/eligibility-area";
 import { martBuildLineageSchema } from "../../../values/mart-lineage";
 import { firmNoPassSchema } from "./profile.response";
 import { firmSearchTextSchema } from "./scope";
@@ -23,10 +24,14 @@ export const FIRM_SEARCH_DAILY_LIMIT = 100;
 
 /**
  * 검색 입력이다. `cursor`는 앞 쪽 `nextCursor`(마지막 줄의 업체 id)다. 그 업체가 결과에서 사라졌으면 400이다.
+ *
+ * `include=main-area`면 줄마다 주로 낸 지역(`mainArea`)과 그 근거(`meta.mainAreaLineage`)를 싣는다. 덧붙임을 요청한 쪽만 받게 하는 까닭은
+ * 응답 schema가 strict라 key를 그냥 더하면 그 key를 모르는 옛 web이 응답을 계약 위반으로 읽기 때문이다(#1110).
  */
 export const firmSearchQuerySchema = z.strictObject({
   q: firmSearchTextSchema,
   cursor: positiveBigintTextSchema.optional(),
+  include: z.literal("main-area").optional(),
 }).meta({ id: "FirmSearchQuery" });
 
 export type FirmSearchQuery = z.output<typeof firmSearchQuerySchema>;
@@ -39,6 +44,8 @@ export type FirmSearchQuery = z.output<typeof firmSearchQuerySchema>;
  * - `lastBidAt`: 가장 최근 명단 줄의 개찰 시각이다.
  * - `recent`: 업체 회차 mart의 지난 12달(이번 KST 달 포함) 넣은 공고·낙찰과 자주 넣은 학교 하나다. 활성 build가 없거나 12달에 넣은 공고가
  *   없으면 0과 null이다.
+ * - `mainArea`: `include=main-area`로 부를 때만 싣는다. 업체 상세 머리 `firm.mainArea`와 같은 판정(PDR-0027 결정 2)을 지난 12달에 한 값이고,
+ *   정하지 못하면 null이다(AGENTS 3). 소재지가 아니다.
  */
 export const firmSearchRowSchema = z.strictObject({
   supplierPartyId: positiveBigintTextSchema,
@@ -50,6 +57,7 @@ export const firmSearchRowSchema = z.strictObject({
     wonCount: nonNegativeCountSchema,
     topOrganization: auctionOrganizationSchema.nullable(),
   }),
+  mainArea: eligibilityAreaSchema.nullable().optional(),
 }).meta({ id: "FirmSearchRow" });
 
 /**
@@ -63,7 +71,12 @@ export const firmSearchReadySchema = z.strictObject({
   totalCount: nonNegativeCountSchema,
   nextCursor: positiveBigintTextSchema.nullable(),
   quota: z.strictObject({ day: kstDateTextSchema, used: nonNegativeCountSchema, limit: nonNegativeCountSchema }),
-  meta: z.strictObject({ asOf: instantTextSchema, lineage: martBuildLineageSchema }),
+  meta: z.strictObject({
+    asOf: instantTextSchema,
+    lineage: martBuildLineageSchema,
+    /** `include=main-area`로 부를 때만 싣는 주로 낸 지역의 참가제한지역 회차 mart build 계보다. */
+    mainAreaLineage: martBuildLineageSchema.optional(),
+  }),
 }).meta({ id: "FirmSearchReady" });
 
 export const firmSearchV1ResponseSchema = z.discriminatedUnion("state", [firmSearchReadySchema, firmNoPassSchema])

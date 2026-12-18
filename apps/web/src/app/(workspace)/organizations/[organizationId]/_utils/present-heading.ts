@@ -1,11 +1,10 @@
 /**
- * @module 책임: 학교 머리·요약 응답을 머리(학교 이름·대표 참가제한지역·지난 1년 공고 수·보통 참여·보통 기초금액)와 참가제한지역 목록으로
- * 옮긴다. 가운데 값은 서버가 센 값을 그대로 쓴다 — web에서 다시 구하지 않는다(06 §6.2).
+ * @module 책임: 학교 머리·요약 응답을 머리(학교 이름·대표 참가제한지역·지도 찾기 주소)와 참가제한지역 목록으로 옮긴다. 머리 사실 넷은 지난
+ * 공고 조건을 따라야 해서 브라우저가 장부 줄에서 센다(`_past/utils/heading-facts`).
  */
 import type { OrganizationProfileV1Response } from '@eatbid/contracts/api/v1/organizations';
 
-import { formatCount, formatWon } from '@/shared/lib/number-format';
-import type { FactItem } from '@/shared/ui/fact-list';
+import { NAVER_MAP_SEARCH_BASE } from '@/shared/lib/external-urls';
 
 import type { AreasView, SchoolHeading } from './school-view';
 
@@ -16,33 +15,26 @@ function areaName(area: Area): string {
   return area.label ?? `지역 코드 ${area.code}`;
 }
 
-function facts(summary: OrganizationProfileV1Response['summary']): readonly FactItem[] {
-  const participants = summary.participants.median;
-  const base = summary.baseAmount.median;
-  return [
-    { term: '지난 1년 공고', detail: formatCount(summary.auctionCount) },
-    {
-      term: '보통 참여',
-      detail: participants === null ? '–' : formatCount(participants, '곳')
-    },
-    {
-      term: '보통 기초금액',
-      detail: base === null ? '–' : formatWon(base.amount.split('.')[0] ?? '0')
-    }
-  ];
-}
-
-/** 머리·요약을 못 읽었으면(`profile` null) 장부에서 본 학교 이름만 둔다. */
+/** 머리·요약을 못 읽었으면(`profile` null) 장부에서 본 학교 이름과 지도 찾기만 둔다. */
 export function presentHeading(
   profile: OrganizationProfileV1Response | null,
   ledgerName: string | null
 ): SchoolHeading {
-  if (profile === null) return { name: ledgerName ?? '학교', areaText: null, facts: [] };
-  const first = profile.eligibilityAreas[0];
+  const name =
+    profile === null
+      ? (ledgerName ?? '학교')
+      : (profile.organization.name ?? ledgerName ?? '이름 없는 기관');
+  const first = profile?.eligibilityAreas[0];
   return {
-    name: profile.organization.name ?? ledgerName ?? '이름 없는 기관',
+    name,
     areaText: first === undefined ? null : areaName(first.area),
-    facts: facts(profile.summary)
+    // 기관 주소를 아직 받지 않아(profile 계약) 학교 이름으로 지도를 찾는다. 같은 이름 학교가 흔해 시군구 제한이면 그 지명을 앞에 붙여
+    // 좁힌다 — 검색어일 뿐 위치를 단정하지 않는다. 시도 전체 제한은 좁히지 못해 붙이지 않는다.
+    mapHref: `${NAVER_MAP_SEARCH_BASE}${encodeURIComponent(
+      first?.area.label?.includes('/') === true
+        ? `${first.area.label.replace('/', ' ')} ${name}`
+        : name
+    )}`
   };
 }
 

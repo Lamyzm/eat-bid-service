@@ -31,7 +31,7 @@ import {
   firmBidsQuery,
   firmBundlesQuery,
   firmHeadFactsQuery,
-  firmMainAreaQuery,
+  firmMainAreasQuery,
   firmProfileFactsQuery,
   firmSearchQuery,
 } from "./firm-detail-queries";
@@ -164,9 +164,13 @@ export class DrizzleFirmDetailReader implements FirmDetailReader {
     };
   }
 
-  async readMainArea(input: Parameters<FirmDetailReader["readMainArea"]>[0]): Promise<CodeReferenceRecord | null> {
-    const [row] = await rowsOf<{ area: CodeJson }>(this.database, firmMainAreaQuery(input));
-    return row === undefined ? null : codeOf(row.area);
+  async readMainAreas(input: Parameters<FirmDetailReader["readMainAreas"]>[0]): Promise<ReadonlyMap<bigint, CodeReferenceRecord>> {
+    if (input.supplierPartyIds.length === 0) return new Map();
+    const rows = await rowsOf<{ supplier_party_id: string; area: CodeJson }>(this.database, firmMainAreasQuery(input));
+    return new Map(rows.flatMap((row) => {
+      const area = codeOf(row.area);
+      return area === null ? [] : [[bigintValue(row.supplier_party_id), area] as const];
+    }));
   }
 
   async readBundles(input: {

@@ -15,7 +15,7 @@ export function FirmsFrame({
 }: {
   readonly width: 'flow' | 'panels';
   readonly slot: string;
-  /** 제목(`h1 id='firms-title'`)을 담은 머리다. */
+  /** 제목(`h1 id='firms-title'`)을 담은 머리다. 업체 찾기는 제목이 판 안에 있어 null이다. */
   readonly heading: ReactNode;
   readonly children: ReactNode;
 }) {
@@ -29,10 +29,7 @@ export function FirmsFrame({
 
 export function FirmsTitle({ children }: { readonly children: ReactNode }) {
   return (
-    <h1
-      id='firms-title'
-      className='text-title font-extrabold tracking-tight text-balance text-ink-1'
-    >
+    <h1 id='firms-title' className='text-heading font-bold text-balance text-ink-1'>
       {children}
     </h1>
   );

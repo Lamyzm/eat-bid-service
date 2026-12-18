@@ -1,5 +1,5 @@
 /**
- * @module 책임: 달마다 넣은 공고와 낙찰 판 — 달마다 넣은 공고 회색 막대(위에 건수, 낙찰 있는 달은 파랑 점), 아래 달 이름·낙찰 수 두 줄 — 과 같은
+ * @module 책임: 달마다 넣은 공고와 낙찰 판 — 달마다 넣은 공고 진한 막대(위에 건수, 시안 core9), 아래 달 이름·낙찰 수 두 줄(낙찰 있는 달은 굵게) — 과 같은
  * 숫자의 숨은 표를 그린다.
  *
  * 막대는 누를 것이 없어 그림(`aria-hidden`)으로 두고 숫자는 숨은 표가 낭독기에 준다 — 그림을 `role=img` 하나로 감싸면 달마다 숫자가 사라진다.
@@ -36,11 +36,9 @@ export function FirmMonthBars({ view }: { readonly view: FirmMonthsView }) {
               className='flex flex-col items-center justify-end gap-1'
               style={{ height: BAR_AREA_PX }}
             >
-              {/* 낙찰이 있는 달만 막대 위에 파랑 점을 단다 — 막대는 회색이라 화면에서 가장 무겁지 않고, 눈은 낙찰 달로 간다(총괄 12-17). */}
-              {bar.wonCount > 0 ? <span className='size-2 rounded-full bg-brand' /> : null}
               <span className='font-semibold text-ink-2'>{bar.auctionCount}</span>
               <span
-                className='w-3/5 max-w-12 rounded-t-chip bg-ink-3 opacity-40'
+                className='w-3/5 max-w-12 rounded-t-chip bg-ink-1'
                 style={{
                   height:
                     view.max === 0
@@ -67,9 +65,7 @@ export function FirmMonthBars({ view }: { readonly view: FirmMonthsView }) {
             <span
               key={bar.key}
               className={
-                bar.wonCount > 0
-                  ? 'text-center font-bold text-brand-strong'
-                  : 'text-center text-ink-3'
+                bar.wonCount > 0 ? 'text-center font-bold text-ink-1' : 'text-center text-ink-3'
               }
             >
               {bar.wonCount}

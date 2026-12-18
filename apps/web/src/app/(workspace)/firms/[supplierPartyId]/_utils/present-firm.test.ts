@@ -8,11 +8,17 @@ import {
   presentItems,
   presentMonths,
   presentScope,
-  presentSummary,
-  presentWinners
+  presentSummary
 } from './present-firm';
+import { presentSchools, presentWinners } from '../_rail/utils/present-rail';
 
 const none = new Map<string, string>();
+
+const took = (id: number, value: string) =>
+  bid(id, {
+    awardedBidRate: rate(value),
+    winner: { supplierPartyId: '9001', name: '나래유통' }
+  });
 
 describe('업체 상세 머리·범위·요약(#1005)', () => {
   test('머리는 실명과 주로 낸 지역 링크, 마지막 투찰·이전 이름을 싣고 남의 업체에는 내 사업장 표지가 없다', () => {
@@ -46,7 +52,7 @@ describe('업체 상세 머리·범위·요약(#1005)', () => {
     ).toBe('지난 1년에 넣은 공고가 없어서 2년 기준으로 보여 드려요.');
   });
 
-  test('낙찰이 5건 아래면 낙찰 값을 늘어놓고 5건부터는 가운데값이며 참여는 보통 참여 N곳이다', () => {
+  test('요약 상자는 낙찰·낙찰 값·보통 참여 셋이고, 낙찰이 5건 아래면 값을 늘어놓고 5건부터는 낙찰 값 가운데를 큰 숫자로 둔다', () => {
     const rows = [
       bid(1, { result: 'awarded', value: '88.0290' }),
       bid(2, { result: 'awarded', value: '88.0314' }),
@@ -54,11 +60,11 @@ describe('업체 상세 머리·범위·요약(#1005)', () => {
     ];
     const few = presentSummary(profile, rows);
     expect(few.auctionNumber).toBe('249');
-    expect(few.stats).toEqual([
-      { term: '낙찰', detail: '3건' },
-      { term: '낙찰 값', detail: '88.029%, 88.031%' },
-      { term: '하한미달', detail: '111건' },
-      { term: '보통 참여', detail: '66곳' }
+    expect(few.failedText).toBe('그중 유찰 0건');
+    expect(few.cells).toEqual([
+      { kind: 'number', term: '낙찰', number: '3', unit: '건' },
+      { kind: 'text', term: '낙찰 값', text: '88.029% · 88.031%' },
+      { kind: 'number', term: '보통 참여', number: '66', unit: '곳' }
     ]);
     const many = presentSummary(
       {
@@ -67,7 +73,18 @@ describe('업체 상세 머리·범위·요약(#1005)', () => {
       },
       rows
     );
-    expect(many.stats[1]).toEqual({ term: '낙찰 값', detail: '가운데 88.031%' });
+    expect(many.cells[1]).toEqual({
+      kind: 'number',
+      term: '낙찰 값 가운데',
+      number: '88.031',
+      unit: '%'
+    });
+    expect(few.basis.map((item) => item.term)).toEqual([
+      '개찰 기간',
+      '이 묶음 공고',
+      '모든 묶음 공고',
+      '기준'
+    ]);
     expect(few.basis.at(-1)).toEqual({ term: '기준', detail: '12-11 20:40' });
   });
 
@@ -86,11 +103,42 @@ describe('업체 상세 머리·범위·요약(#1005)', () => {
   });
 
   test('가져간 업체에 내 사업장이 있으면 줄을 빼지 않고 사업장 이름과 표지로 두며 링크를 걸지 않는다', () => {
-    const lines = presentWinners(profile, new Map([['9002', '사업장 2']]));
+    const lines = presentWinners(profile, new Map([['9002', '사업장 2']]), []);
     expect(lines.map((line) => [line.name, line.mine, line.href])).toEqual([
       ['나래유통', false, '/firms/9001'],
       ['사업장 2', true, null]
     ]);
+  });
+
+  test('가져간 업체의 낙찰 값은 넣은 공고 줄에서 세고, 5건부터 아래쪽 가운데이며 줄이 잘려 다 보지 못했으면 비운다', () => {
+    const five = ['87.100', '87.300', '87.200', '87.500', '87.400'].map((value, index) =>
+      took(index + 1, value)
+    );
+    const withFive = {
+      ...profile,
+      topWinners: [{ supplierPartyId: '9001', name: '나래유통', auctionCount: 5 }]
+    };
+    expect(presentWinners(withFive, none, five)[0]?.valueText).toBe('낙찰 값 가운데 87.300%');
+    const two = {
+      ...profile,
+      topWinners: [{ supplierPartyId: '9001', name: '나래유통', auctionCount: 2 }]
+    };
+    expect(presentWinners(two, none, five.slice(0, 2))[0]?.valueText).toBe(
+      '낙찰 값 87.100% · 87.300%'
+    );
+    expect(presentWinners(withFive, none, five.slice(0, 3))[0]?.valueText).toBeNull();
+  });
+
+  test('자주 넣은 학교는 넣은 공고 줄에서 그 학교의 가장 늦은 개찰일을 마지막 날로 쓰고, 줄이 없으면 날을 쓰지 않는다', () => {
+    const rows = [
+      bid(1, { openedAt: '2026-11-24T01:00:00Z' }),
+      bid(2, { openedAt: '2026-10-02T01:00:00Z' })
+    ];
+    expect(presentSchools(profile, rows)[0]).toMatchObject({
+      organizationId: '41',
+      detail: '넣은 공고 7건 · 낙찰 0건 · 마지막 11-24'
+    });
+    expect(presentSchools(profile, [])[0]?.detail).toBe('넣은 공고 7건 · 낙찰 0건');
   });
 });
 
@@ -124,7 +172,7 @@ describe('넣은 공고 표·넣은 값 그림(#1005)', () => {
     expect(view.truncatedNote).toBe('최근 1건만 보여요. 전체는 2,400건이에요.');
   });
 
-  test('넣은 공고가 5건 아래면 그림을 빼고, 5건부터 하한선과의 차이(%p)로 점을 찍으며 하한선 0이 늘 범위 안이다', () => {
+  test('넣은 공고가 5건 아래면 그림을 빼고, 5건부터 넣은 값(기초금액 대비 %)으로 점을 찍으며 짚은 점은 그 공고 하한선을 갖는다', () => {
     expect(presentFirmValues([bid(1), bid(2)], profile.meta.asOf).tooFew).toBe(true);
     const rows = [
       bid(1, {
@@ -151,11 +199,19 @@ describe('넣은 공고 표·넣은 값 그림(#1005)', () => {
     expect(view.tooFew).toBe(false);
     expect(view.points).toHaveLength(6);
     expect(view.counts).toEqual({ awarded: 1, above: 4, below: 1, other: 0 });
-    expect(view.bottom).toBeLessThan(-0.1 + 1e-9);
-    expect(view.top).toBeGreaterThanOrEqual(0.1);
-    expect(view.points.find((point) => point.id === '2')?.tip.lines[1]).toBe(
+    // 값 87.9~88.1%를 0.5% 눈금으로 넓힌다(87.5~88.5, 1% 폭).
+    expect(view.bottom).toBe(87.5);
+    expect(view.top).toBe(88.5);
+    const below = view.points.find((point) => point.id === '2');
+    expect(below?.value).toBeCloseTo(87.9, 6);
+    expect(below?.floor).toBeCloseTo(88, 6);
+    expect(below?.floorText).toBe('10-02 공고 하한선 88.000%');
+    expect(below?.tip.lines).toEqual([
+      '넣은 값 87.900%',
+      '하한선 88.000%',
       '하한보다 0.100%p 아래'
-    );
+    ]);
+    expect(view.mostBin?.count).toBe(4);
     expect(view.bins.reduce((sum, bin) => sum + bin.count, 0)).toBe(6);
   });
 
@@ -169,6 +225,6 @@ describe('넣은 공고 표·넣은 값 그림(#1005)', () => {
     );
     const view = presentFirmValues(rows, profile.meta.asOf);
     expect(view.outside).toBe(0);
-    expect(view.top).toBeGreaterThanOrEqual(1.5);
+    expect(view.top).toBeGreaterThanOrEqual(89.5);
   });
 });

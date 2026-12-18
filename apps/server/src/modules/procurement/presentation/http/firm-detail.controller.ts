@@ -98,6 +98,7 @@ export class FirmDetailController {
         text: query.q,
         afterSupplierPartyId: query.cursor === undefined ? null : BigInt(query.cursor),
         limit: FIRM_SEARCH_PAGE_SIZE,
+        includeMainArea: query.include === "main-area",
       })));
     } catch (error) {
       throw httpFailure(error);

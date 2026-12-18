@@ -1,11 +1,10 @@
 /**
- * @module 책임: 기관별 장부 공고 묶음을 학교 지난 공고 표시 모델(공고마다 한 줄·사업장마다 넣은 값과 결과·축 눈금·하한율 고르기)과 낙찰
- * 업체 목록으로 옮긴다. 시각 셈(Temporal)은 서버에서 끝내고 브라우저에는 글과 밀리초만 넘긴다.
+ * @module 책임: 기관별 장부 공고 묶음을 학교 지난 공고 표시 모델(공고마다 한 줄·사업장마다 넣은 값과 결과·낙찰 업체 이름·축 눈금·
+ * 하한율 고르기)로 옮긴다. 시각 셈(Temporal)은 서버에서 끝내고 브라우저에는 글과 밀리초만 넘긴다.
  */
 import type { AuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 
 import { eatbidStateOf, ownStateOf } from '@/entities/auction-ledger/utils/ledger-result';
-import type { WinnerLineView } from '@/entities/organization-bidders/utils/winners-view';
 import type { RowMarkKind } from '@/entities/row-mark/utils/present-row-mark';
 import { buildAuctionRoute } from '@/routing/auction';
 import {
@@ -142,21 +141,4 @@ export function presentPast(input: {
     },
     rates: rateChoices(rows)
   };
-}
-
-/** 낙찰 업체 목록이다. 낙찰 공고마다 한 줄, 최근 개찰이 위다. 업체로 묶지 않는 까닭은 `WinnerLineView`에 있다. */
-export function presentWinners(rows: readonly PastRow[]): readonly WinnerLineView[] {
-  return rows.flatMap((row) =>
-    row.winnerName === null || row.winningText === null
-      ? []
-      : [
-          {
-            key: row.auctionId,
-            dateText: row.dateText,
-            name: row.winnerName,
-            mine: row.winnerMine,
-            winningText: row.winningText
-          }
-        ]
-  );
 }

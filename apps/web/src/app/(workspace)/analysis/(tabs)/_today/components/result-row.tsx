@@ -16,7 +16,7 @@ export function ResultRow({ row }: { readonly row: ResultRowView }) {
         <p className='min-w-0'>
           <Link
             href={buildAuctionRoute({ auctionId: row.auctionId })}
-            title={[row.school, row.item].filter((part) => part !== null).join(' · ')}
+            title={row.headTitle}
             className='block truncate font-semibold text-ink-1 hover:underline'
           >
             <RowTitle row={row} />
