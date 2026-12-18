@@ -18,7 +18,7 @@ import {
 import { INTAKE_TODAY_CALCULATION_VERSION, type IntakeToday } from "../../application/intake-today";
 import type { IntakeTodayNoticeRecord, IntakeTodayResultRecord, IntakeTodayRowRecord } from "../../application/intake-today-reader";
 
-function rowBase(record: IntakeTodayRowRecord) {
+function rowBase(record: IntakeTodayRowRecord, includeItem: boolean) {
   return {
     auctionAttemptId: bigintText(record.auctionAttemptId),
     runId: record.runId,
@@ -32,16 +32,17 @@ function rowBase(record: IntakeTodayRowRecord) {
     region: { sido: codeReferenceWire(record.sido), sigungu: codeReferenceWire(record.sigungu) },
     baseAmount: record.baseAmount === null ? null : z.encode(moneyCodec, record.baseAmount),
     floorRate: bidRateWire(record.floorRate),
+    ...(includeItem ? { itemLabel: record.itemLabel } : {}),
   };
 }
 
-function noticeRow(record: IntakeTodayNoticeRecord): IntakeTodayNoticeRow {
-  return { ...rowBase(record), closesAt: instantText(record.closesAt), opensAt: instantText(record.opensAt) };
+function noticeRow(record: IntakeTodayNoticeRecord, includeItem: boolean): IntakeTodayNoticeRow {
+  return { ...rowBase(record, includeItem), closesAt: instantText(record.closesAt), opensAt: instantText(record.opensAt) };
 }
 
-function resultRow(record: IntakeTodayResultRecord): IntakeTodayResultRow {
+function resultRow(record: IntakeTodayResultRecord, includeItem: boolean): IntakeTodayResultRow {
   return {
-    ...rowBase(record),
+    ...rowBase(record, includeItem),
     openedAt: instantText(record.openedAt),
     winner: record.winner === null
       ? null
@@ -51,7 +52,11 @@ function resultRow(record: IntakeTodayResultRecord): IntakeTodayResultRow {
   };
 }
 
-export function toIntakeTodayResponse(today: IntakeToday): IntakeTodayV1Response {
+export function toIntakeTodayResponse(
+  today: IntakeToday,
+  // 품목은 `include=item`을 보낸 요청에만 싣는다 — 옛 web이 모르는 key를 받지 않는다(time-and-value-contracts §7).
+  includeItem = false,
+): IntakeTodayV1Response {
   const base = {
     runs: today.overview.runs.map((run) => ({
       runId: run.runId,
@@ -81,11 +86,11 @@ export function toIntakeTodayResponse(today: IntakeToday): IntakeTodayV1Response
   if (today.kind === "notices") {
     return { ...base, kind: "notices", rows: today.rows.map((row) => {
       if (row.kind !== "notices") throw new TypeError("Today intake notices page carried a result row");
-      return noticeRow(row);
+      return noticeRow(row, includeItem);
     }) };
   }
   return { ...base, kind: "results", rows: today.rows.map((row) => {
     if (row.kind !== "results") throw new TypeError("Today intake results page carried a notice row");
-    return resultRow(row);
+    return resultRow(row, includeItem);
   }) };
 }

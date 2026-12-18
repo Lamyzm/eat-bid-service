@@ -154,7 +154,7 @@ for (const width of [1366, 1920, 2560, 3840, 400, 375] as const) {
 }
 
 for (const [name, lane, text] of [
-  ['collecting', COLLECTING, '10:40부터 수집 중'],
+  ['collecting', COLLECTING, '수집 중 · 10:40 시작'],
   ['late', LATE, '수집 늦음']
 ] as const) {
   for (const width of [1366, 2560, 375] as const) {

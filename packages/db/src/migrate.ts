@@ -12,7 +12,7 @@ import { backupHoldingLocksSql, migrationLockRetryPolicy, withLockRetries } from
 import { createDiagnosticClient, withLockWaitDiagnostics } from "./lock-wait-diagnostics.js";
 import { seedAuctionItems } from "./seeds/auction-items.js";
 import { seedCodeSchemes } from "./seeds/code-schemes.js";
-import { seedEligibilitySidoShapes } from "./seeds/eligibility-sido-shapes.js";
+import { seedSidoShapes } from "./seeds/sido-shapes.js";
 import {
   expectedMigration,
   migrationJournalInstant,
@@ -180,7 +180,7 @@ export async function migrate(): Promise<void> {
     seed: async ({ orm }) => {
       await seedCodeSchemes(orm);
       await seedAuctionItems(orm);
-      await seedEligibilitySidoShapes(orm);
+      await seedSidoShapes(orm);
     },
     log: console.log,
   });

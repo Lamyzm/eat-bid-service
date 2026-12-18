@@ -171,7 +171,7 @@ function detailColumns(kind: IntakeTodayKind, buildId: bigint): SQL {
       ) source
       cross join lateral (
         select source.organization_id, source.organization_label as organization_label, source.title, source.display_bid_no,
-               ${utc(sql`source.closes_at`)} as closes_at, ${utc(sql`source.opens_at`)} as opens_at,
+               ${utc(sql`source.closes_at`)} as closes_at, ${utc(sql`source.opens_at`)} as opens_at, source.item_label,
                null::text as opened_at, null::text as winner_party_id, null::text as winner_label,
                null::text as awarded_bid_rate, null::integer as list_count
       ) detail`;
@@ -189,7 +189,8 @@ function detailColumns(kind: IntakeTodayKind, buildId: bigint): SQL {
              source.winner_supplier_party_id::text as winner_party_id,
              case when source.winner_supplier_party_id is null then null
                   else ${supplierPartyLabelSql(sql`source.winner_supplier_party_id`)} end as winner_label,
-             source.awarded_bid_rate::text as awarded_bid_rate, source.list_count
+             source.awarded_bid_rate::text as awarded_bid_rate, source.list_count,
+             revision.source_category_label as item_label
     ) detail`;
 }
 
@@ -253,7 +254,8 @@ export function intakeTodayPageQuery(scope: IntakeTodayScope & { readonly buildI
                       'winner_party_id', page_detail.winner_party_id,
                       'winner_label', page_detail.winner_label,
                       'awarded_bid_rate', page_detail.awarded_bid_rate,
-                      'list_count', page_detail.list_count
+                      'list_count', page_detail.list_count,
+                      'item_label', page_detail.item_label
                     ) order by page_detail.arrived_at desc, page_detail.auction_attempt_id desc)
                from page_detail
            ), '[]'::json) as rows`;

@@ -93,7 +93,7 @@ interface StateEntry {
 | `cell.save-failed` | 칸 | 저장하지 못했어요 | `다시 시도` | 없음 | "…못했습니다. 잠시 뒤…" 등 |
 | `cell.sign-out-failed` | 칸 | 로그아웃하지 못했어요 | — | 없음 | 계정 메뉴·`block.forbidden` 단추가 각자 쓴 글 |
 | `cell.sign-out-unconfirmed` | 칸 | 로그아웃을 확인하지 못했어요 | `새로고침해 주세요` | 없음 | 계정 메뉴가 직접 쓴 "…확인하지 못했어요. 새로고침해 주세요." |
-| `intake.collecting` | 칸 | {시작 시각}부터 수집 중 | 짧은 말 `수집 중`(오늘 수집 머리만 띄움) | 없음 | 없음 |
+| `intake.collecting` | 칸 | 수집 중 · {시작 시각} 시작 | 짧은 말 `수집 중`(오늘 수집 머리만 띄움) | 없음 | 없음 |
 | `intake.late` | 칸 | 마지막 수집 {N분·N시간} 전 | 짧은 말 `수집 늦음`(위험 빨강 한 단) · 새 창 `eaT에서 확인` | 없음 | 없음 |
 | `intake.unknown` | 칸 | 마지막 수집 – | 목록은 그대로 둠 | 없음 | 없음 |
 
