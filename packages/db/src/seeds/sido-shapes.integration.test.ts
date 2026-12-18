@@ -116,7 +116,7 @@ describe("시도 지도 도형 시드 (PostgreSQL)", () => {
         from core.code_scheme
         cross join unnest(array['15000', '18000', '05000', '01000', '15653']) as area(code)
        where namespace = 'eat:eligibility-area';
-      -- 공고지역 체계에 같은 꼴의 코드가 있어도 참가제한지역 대응의 출발이 되지 않는다. 공고지역 시도 `15`는 자기 선언으로 잇는다.
+      -- 공고지역 체계에 같은 꼴의 코드가 있어도 참가제한지역 대응의 출발이 되지 않는다. 공고지역 시도 15는 자기 선언으로 잇는다.
       insert into core.code_value (code_scheme_id, code)
       select code_scheme_id, code from core.code_scheme cross join unnest(array['15000', '15', '0']) as sido(code)
        where namespace = 'eat:auction-location-sido';
@@ -160,8 +160,8 @@ describe("시도 지도 도형 시드 (PostgreSQL)", () => {
         join core.code_scheme fs on fs.code_scheme_id = f.code_scheme_id
         join core.code_value t on t.code_value_id = m.to_code_value_id
         join core.code_scheme ts on ts.code_scheme_id = t.code_scheme_id
-       where (fs.namespace = 'eat:eligibility-area' and f.code !~ '^\d{2}000$')
-          or (fs.namespace = 'eat:auction-location-sido' and f.code !~ '^[1-9]\d?$')
+       where (fs.namespace = 'eat:eligibility-area' and f.code !~ '^[0-9]{2}000$')
+          or (fs.namespace = 'eat:auction-location-sido' and f.code !~ '^[1-9][0-9]?$')
           or fs.namespace not in ('eat:eligibility-area', 'eat:auction-location-sido')
           or ts.namespace <> 'svg-maps:south-korea-sido'
     `;
