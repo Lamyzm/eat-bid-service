@@ -15,9 +15,9 @@ import { ClearChartExpand } from '@/shared/ui/plot/chart-expand';
 import { PlotBand } from '@/shared/ui/plot/plot-band';
 import type { PlotLegendRow } from '@/shared/ui/plot/plot-legend-layout';
 import { PlotSegmented } from '@/shared/ui/plot/plot-segmented';
+import { PAST_TOP_PP, pastOverCount } from '@/entities/past-award-axis/utils/past-award-axis';
 
 import { usePickedBusiness } from '@/app/(workspace)/organizations/[organizationId]/_hooks/use-picked-business';
-import { plotNumber } from '@/app/(workspace)/organizations/[organizationId]/_utils/decimal';
 import {
   PAST_EXPAND_KEEP,
   schoolSearchParsers
@@ -31,7 +31,6 @@ import { useNationalLayer } from '../hooks/use-national-layer';
 import { usePastConditions } from '../hooks/use-past-conditions';
 import { awardedRows, filterPast, medianGap, conditionsText } from '../utils/filter-past';
 import { enteredRows, pastLegendEntries } from '../utils/past-legend';
-import { schoolTopPp } from '../utils/past-plot';
 import { PastConditionsBody, PastConditionsChip } from './past-conditions';
 import { PastExpand } from './past-expand';
 import { PastPlot } from './past-plot';
@@ -66,9 +65,9 @@ export function PastPanel({
   const gapView = plot === 'gap' && tabbed;
   // 내 점을 그리는 사업장이다. 범례에서 내 값을 껐으면 없다(차이 보기는 끄지 않는다).
   const shownBusiness = (showOwn || gapView) && picked !== null ? picked : null;
-  // 세로 위 끝은 그리는 학교 점(낙찰 값·내 점)이 다 드는 칸이다. 전국 옅은 점은 넣지 않는다.
-  const top = schoolTopPp(awarded, shownBusiness?.businessId ?? null);
-  const over = awarded.filter((row) => plotNumber(row.gapPp ?? '0') > top).length;
+  // 세로 위 끝은 공고 상세와 같은 +0.3%p 고정이다(core9). 넘는 공고는 그림 왼쪽 위 한 줄이 센다.
+  const top = PAST_TOP_PP;
+  const over = pastOverCount(awarded.map((row) => row.gapPp));
   // 범례 건수는 그림에 선 공고에서 센다. 크게 보기 판에서 확대하면 보이는 기간 안의 공고만 다시 센다.
   const legendOf = (shown: readonly PastRow[], medianPp: string | null): readonly PlotLegendRow[] =>
     pastLegendEntries({
@@ -115,7 +114,6 @@ export function PastPanel({
     business: shownBusiness,
     view: gapView ? ('gap' as const) : ('dots' as const),
     label: `${schoolName} 지난 낙찰 값을 하한선과 견준 점 그림`,
-    overCount: over,
     legend
   };
   const plotElement = (

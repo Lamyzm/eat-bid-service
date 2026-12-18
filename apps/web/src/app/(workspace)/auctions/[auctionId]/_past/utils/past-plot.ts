@@ -2,23 +2,21 @@
  * @module 책임: 지난 낙찰 점 그림의 좌표(가로 개찰 시각·세로 하한선 대비 %p)와 눈금·범위 밖 건수와 그 한 줄을 폭 하나에서 정한다. 그리는
  * 잎은 이 결과만 읽는다.
  */
-import { formatCount } from '@/shared/lib/number-format';
 import { linearScale } from '@/shared/ui/plot/scale';
+
+import {
+  PAST_TOP_PP,
+  pastOverCount,
+  pastOverflowText as overflowLine
+} from '@/entities/past-award-axis/utils/past-award-axis';
 
 import { plotNumber } from '@/app/(workspace)/auctions/[auctionId]/_utils/decimal';
 import type { MonthTick, PastRow } from './past-view';
 
 export const PAST_PLOT_HEIGHT = 340;
-/**
- * 세로축 위 끝(%p)이다. 확정 시안(core9 공고 상세)대로 하한선~+0.3%p로 고정한다. 학교마다 위 끝을 늘리면 멀리 떨어진 공고 하나 때문에
- * 하한선 가까이 몰린 나머지 점이 바닥에 깔려 읽히지 않았다(12-18 대조). 그 위 공고는 점 대신 `▲ +0.3%p 넘는 공고 N건` 한 줄로 센다.
- */
-export const PAST_TOP_PP = 0.3;
-
-/** 그림 위 끝을 넘어 점 대신 건수로만 말하는 공고 한 줄이다. */
+/** 그림 위 끝을 넘어 점 대신 건수로만 말하는 공고 한 줄이다. 위 끝과 문장은 학교 상세와 함께 쓰는 규칙이다. */
 export function pastOverflowText(gaps: readonly string[]): string {
-  const over = gaps.filter((gap) => plotNumber(gap) > PAST_TOP_PP).length;
-  return over === 0 ? '+0.3%p 넘는 공고 없음' : `▲ +0.3%p 넘는 공고 ${formatCount(over)}`;
+  return overflowLine(pastOverCount(gaps));
 }
 /**
  * 하한미달 띠의 깊이(px)다. 낙찰 값은 하한선 아래일 수 없어 띠는 자리 표시이므로 세로 위 끝이 바뀌어도 같은 두께로 둔다.

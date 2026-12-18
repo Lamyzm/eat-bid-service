@@ -13,12 +13,10 @@ import { ChartExpand, EXPAND_PLOT_MIN_PX } from '@/shared/ui/plot/chart-expand';
 import type { PlotLegendRow } from '@/shared/ui/plot/plot-legend-layout';
 import { useZoomDomain, type XDomain, ZoomLayer } from '@/shared/ui/plot/zoom-layer';
 
-import { plotNumber } from '@/app/(workspace)/organizations/[organizationId]/_utils/decimal';
 import { PAST_EXPAND_KEEP } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-search';
 import type { PastRow } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 import { useNationalLayer } from '../hooks/use-national-layer';
 import { trendLines, trendSummary } from '../utils/national-trend';
-import { schoolTopPp } from '../utils/past-plot';
 import {
   NationalFilterBody,
   NationalFilterChip,
@@ -80,9 +78,9 @@ export function PastExpand({
   const [big] = useQueryState('big');
   const national = useNationalLayer(period, true, big === '1');
   const ready = national.state.kind === 'ready' ? national.state.data : null;
-  // 확대하면 범례 건수와 세로 위 끝만 보이는 기간 안 학교 점에서 다시 정한다 — 전체 기간 위 끝을 그대로 쓰면 범위 밖 공고가 축을 끌어 점이
-  // 아래로 몰린다(총괄 12-16). 가운데 값은 화면에서 다시 세지 않고 전체 기간 값을 둔다(§9.5 — UI가 percentile을 만들지 않는다).
-  const top = zoom.zoomed ? schoolTopPp(inside, plot.business?.businessId ?? null) : plot.top;
+  // 확대하면 범례 건수만 보이는 기간 안 학교 점에서 다시 센다. 세로 위 끝은 +0.3%p 고정이라 그대로다(#1131). 가운데 값은 화면에서 다시 세지
+  // 않고 전체 기간 값을 둔다(§9.5 — UI가 percentile을 만들지 않는다).
+  const top = plot.top;
   const trends = trendLines(ready, national.filter.items);
   // 거름 단추는 전국 점을 켜면 선다(읽는 중·실패도). 끈 동안은 거를 점이 없어 세우지 않는다.
   const model: NationalFilterModel | null =
@@ -135,12 +133,11 @@ export function PastExpand({
           from={start}
           to={end}
           top={top}
-          // 범례 건수와 위 끝 밖 건수는 보이는 기간 안에서만 센다 — 확대한 판에 범위 밖 공고까지 세면 그림과 맞지 않는다.
+          // 범례 건수는 보이는 기간 안에서만 센다 — 확대한 판에 범위 밖 공고까지 세면 그림과 맞지 않는다. 위 끝 밖 건수는 그림이 같은 기간으로 센다.
           legend={[
             ...(zoom.zoomed ? legendOf(inside, plot.medianPp) : plot.legend),
             nationalLegend
           ]}
-          overCount={inside.filter((row) => plotNumber(row.gapPp ?? '0') > top).length}
           fill={{ minHeight: EXPAND_PLOT_MIN_PX }}
           haze={ready === null || !national.filter.on ? null : ready.points}
           trends={trends}

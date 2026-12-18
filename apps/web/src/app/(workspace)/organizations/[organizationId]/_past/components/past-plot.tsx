@@ -9,7 +9,6 @@ import { useState } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 
-import { formatCount } from '@/shared/lib/number-format';
 import { PlotFrame } from '@/shared/ui/plot/plot-frame';
 import { PlotLegend } from '@/shared/ui/plot/plot-legend';
 import { type PlotLegendRow, pickedLegend } from '@/shared/ui/plot/plot-legend-layout';
@@ -22,6 +21,7 @@ import type {
   PastRow
 } from '@/app/(workspace)/organizations/[organizationId]/_utils/school-view';
 import { keyboardOrder, PAST_PLOT_HEIGHT, pastPlotModel } from '../utils/past-plot';
+import { overflowLine } from '../utils/past-overflow';
 import { PAST_LEGEND_HEIGHT, pastPicked } from '../utils/past-legend';
 import { type TrendLine, trendLegendRows } from '../utils/national-trend';
 import { NationalHaze, TrendLines } from './past-national-layers';
@@ -40,8 +40,6 @@ interface PastPlotProps {
   readonly label: string;
   /** 그림 보기다. `gap`이면 고른 사업장이 넣은 공고만 내 점과 낙찰 점을 선으로 잇는다. */
   readonly view: 'dots' | 'gap';
-  /** 세로 위 끝을 넘어 그리지 않은 낙찰 공고 수다. 있을 때만 그림 위 오른쪽 가장자리 안에 `↑ N건`을 둔다. */
-  readonly overCount?: number;
   /** 그림 위 범례 줄(기본 값)이다. 짚은 공고가 있으면 그 공고 값으로 바꿔 보인다. */
   readonly legend: readonly PlotLegendRow[];
   /** 크게 보기 판에서 남은 세로 자리를 채운다. 이때 그림 최소 높이는 `minHeight`다. */
@@ -137,19 +135,11 @@ function PlotLayers({
       <text x={model.plotRight + 8} y={model.floorY + 4} className='fill-danger text-label'>
         하한선
       </text>
-      {props.overCount === undefined || props.overCount === 0 ? null : (
-        // 위 끝을 넘은 공고는 그림 위 오른쪽 가장자리 안 작은 표시로만 둔다(사장님 지적 12-16: 그림 위 설명 줄이 판을 두껍게 했다).
-        // 낭독기는 판의 숨은 문장이 말한다(SVG 글의 aria-label은 읽히지 않는다).
-        <text
-          x={model.plotRight - 8}
-          y={(model.levels.at(-1)?.y ?? 4) + 16}
-          textAnchor='end'
-          aria-hidden='true'
-          className='fill-ink-2 text-label font-semibold tabular-nums'
-        >
-          ↑ {formatCount(props.overCount)}
-        </text>
-      )}
+      {/* 위 끝을 넘은 공고는 점 대신 그림 왼쪽 위 여백의 한 줄로 센다(core9 school.html). 판 밖 설명 줄이 아니라 그림 안이라 판이 두꺼워지지
+          않는다(사장님 지적 12-16). 낭독기는 판의 숨은 문장이 말한다(SVG 글의 aria-label은 읽히지 않는다). */}
+      <text x={0} y={13} aria-hidden='true' className='fill-ink-2 text-label tabular-nums'>
+        {overflowLine(props)}
+      </text>
       {props.trends === undefined || props.trends.length === 0 ? null : (
         <TrendLines
           lines={props.trends}
