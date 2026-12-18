@@ -31,7 +31,7 @@ export function FirmHeading({ view }: { readonly view: FirmHeadingView }) {
   ];
   return (
     <div className='flex flex-wrap items-end justify-between gap-x-8 gap-y-3'>
-      <div className='flex min-w-0 items-center gap-1'>
+      <div className='relative flex min-w-0 items-center gap-1'>
         <FirmBackLink />
         <FirmsTitle>{view.name}</FirmsTitle>
         {view.mine === null ? null : <Badge variant='kit'>내 사업장</Badge>}

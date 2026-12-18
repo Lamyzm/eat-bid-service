@@ -41,7 +41,7 @@ export function FirmBackLink() {
         );
         router.back();
       }}
-      className='-ml-1.5 inline-flex size-7 shrink-0 items-center justify-center rounded-chip text-ink-2 hover:bg-press hover:text-ink-1'
+      className='-ml-1.5 inline-flex size-7 shrink-0 items-center justify-center rounded-chip text-ink-2 hover:bg-press hover:text-ink-1 md:absolute md:top-1/2 md:-left-8 md:ml-0 md:-translate-y-1/2'
     >
       <Icons.chevronLeft aria-hidden className='size-4' />
     </Link>

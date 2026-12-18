@@ -13,7 +13,7 @@ export function FirmScreenSkeleton() {
         heading={
           // 꺾쇠 자리를 먼저 잡아 다 읽힌 뒤 제목이 옆으로 밀리지 않게 한다.
           <div className='flex items-center gap-1'>
-            <span aria-hidden className='-ml-1.5 size-7 shrink-0' />
+            <span aria-hidden className='-ml-1.5 size-7 shrink-0 md:hidden' />
             <FirmsTitle>
               <Skeleton className='h-6 w-48' />
             </FirmsTitle>

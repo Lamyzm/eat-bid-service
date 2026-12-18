@@ -48,7 +48,7 @@ export function SchoolHeading({
   return (
     <div className='flex flex-wrap items-end justify-between gap-x-8 gap-y-3'>
       <div className='grid min-w-0 gap-0.5'>
-        <div className='flex min-w-0 items-center gap-1'>
+        <div className='relative flex min-w-0 items-center gap-1'>
           <SchoolBackLink />
           <SchoolTitle>{view.name}</SchoolTitle>
         </div>

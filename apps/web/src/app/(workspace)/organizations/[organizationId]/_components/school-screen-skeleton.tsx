@@ -13,7 +13,7 @@ export function SchoolScreenSkeleton() {
         heading={
           <div className='grid gap-2'>
             <div className='flex items-center gap-1'>
-              <span aria-hidden className='-ml-1.5 size-7 shrink-0' />
+              <span aria-hidden className='-ml-1.5 size-7 shrink-0 md:hidden' />
               <SchoolTitle>
                 <Skeleton className='h-6 w-48' />
               </SchoolTitle>
