@@ -36,7 +36,8 @@ export function FirmItems({ view }: { readonly view: FirmItemsView }) {
                 <span
                   className={cn(
                     'block h-full rounded-chip',
-                    bar.unknown ? 'bg-ink-3 opacity-20' : 'bg-ink-3 opacity-40'
+                    // 시안 core9: 품목은 진한 면, 모름은 회색이다.
+                    bar.unknown ? 'bg-ink-3' : 'bg-ink-1'
                   )}
                   style={{ width: `${bar.percent}%` }}
                 />

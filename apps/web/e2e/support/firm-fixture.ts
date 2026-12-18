@@ -1,6 +1,7 @@
 /**
  * @module 책임: 업체 찾기·업체 상세(`searchFirms`·`getFirmProfile`·`listFirmBids`, #1005)를 재현하는 브라우저 검증 전용 fixture 응답기다. 제품
- * 코드는 import하지 않는다. 업체 이름·학교는 합성이다. `가람`은 이름 같은 업체 하나를 포함해 열두 곳, 업체 3234는 12달 249건의 넣은 공고를 낸다.
+ * 코드는 import하지 않는다. 업체 이름·학교는 합성이다. `가람`은 이름 같은 업체 하나를 포함해 열두 곳, `영푸드`는 이름이 똑같은 업체가 시도마다
+ * 열한 곳(주로 낸 지역으로만 갈리는 표본, #1110)이고, 업체 3234는 12달 249건의 넣은 공고를 낸다. `include=main-area`면 줄마다 주로 낸 지역을 싣는다.
  */
 import {
   firmBidsV1ResponseSchema,
@@ -223,6 +224,37 @@ function profileBody() {
   };
 }
 
+/** 업체마다 주로 낸 지역이다. null은 서버가 정하지 못한 업체다(넣은 공고가 적거나 한 시군구로 모이지 않음). */
+const AREAS = [
+  '경남/양산시',
+  '경남/김해시',
+  '부산/해운대구',
+  '경남/창원시',
+  null,
+  '경북/경산시',
+  '대구/달서구',
+  '경남/양산시',
+  '울산/남구',
+  '경기/고양시',
+  '광주/북구',
+  '경남/김해시'
+] as const;
+
+function areaOf(index: number) {
+  const label = AREAS[index % AREAS.length] ?? null;
+  return label === null
+    ? null
+    : {
+        codeValueId: String(7600 + index),
+        code: String(15600 + index),
+        scheme: 'eat:eligibility-area',
+        label
+      };
+}
+
+/** `영푸드`로 찾으면 이름이 똑같은 업체 열한 곳과 이름에 든 업체 하나다(시안 core9 firm-search 표본과 같은 꼴). */
+const SAME_NAMES = [...Array.from({ length: 11 }, () => '영푸드'), '(주)영푸드시스템'];
+
 const SEARCH_NAMES = [
   '가람',
   '가람축산',
@@ -242,30 +274,36 @@ const SEARCH_NAMES = [
  * 이름에 `가람`이 든 업체다. 서버와 같은 순서 — 상호가 검색어와 똑같은 업체 먼저, 그다음 마지막 투찰이 늦은 순 — 로 낸다(#1005 업체 찾기 안내
  * 문장과 맞춘다). 넣은 공고 수는 순서와 상관없이 흩는다.
  */
-function searchRows(q: string) {
-  if (!q.includes('가람')) return [];
+function searchRows(q: string, withArea = false) {
+  const names = q.includes('가람') ? SEARCH_NAMES : q.includes('영푸드') ? SAME_NAMES : [];
   const random = seeded(77);
-  return SEARCH_NAMES.map((name, index) => ({
-    supplierPartyId: index === 1 ? FIXTURE_FIRM_ID : String(5000 + index),
-    name,
-    sameName: name === q,
-    lastBidAt: new Date(Date.UTC(2026, 11, 11, 1) - index * 2 * 86_400_000)
-      .toISOString()
-      .replace('.000Z', 'Z'),
-    recent: {
-      auctionCount: 20 + Math.floor(random() * 400),
-      wonCount: Math.floor(random() * 14),
-      topOrganization: {
-        organizationId: '41',
-        name: SCHOOLS[index % SCHOOLS.length] ?? '',
-        type: 'school'
+  return names
+    .map((name, index) => ({
+      supplierPartyId:
+        index === 1 && names === SEARCH_NAMES ? FIXTURE_FIRM_ID : String(5000 + index),
+      name,
+      sameName: name === q,
+      ...(withArea ? { mainArea: areaOf(index) } : {}),
+      lastBidAt: new Date(
+        Date.UTC(2026, 11, 11, 1) - index * (names === SAME_NAMES ? 6 : 2) * 86_400_000
+      )
+        .toISOString()
+        .replace('.000Z', 'Z'),
+      recent: {
+        auctionCount: 20 + Math.floor(random() * 400),
+        wonCount: Math.floor(random() * 14),
+        topOrganization: {
+          organizationId: '41',
+          name: SCHOOLS[index % SCHOOLS.length] ?? '',
+          type: 'school'
+        }
       }
-    }
-  })).toSorted(
-    (left, right) =>
-      Number(right.sameName) - Number(left.sameName) ||
-      Date.parse(right.lastBidAt) - Date.parse(left.lastBidAt)
-  );
+    }))
+    .toSorted(
+      (left, right) =>
+        Number(right.sameName) - Number(left.sameName) ||
+        Date.parse(right.lastBidAt) - Date.parse(left.lastBidAt)
+    );
 }
 
 /** 머리 찾기 업체 묶음(#1005)이다. 업체 찾기 첫 쪽의 앞 다섯 줄과 전체 수다. */
@@ -281,7 +319,8 @@ export function firmResponse(request: Request): Response | null {
     const q = (url.searchParams.get('q') ?? '').trim();
     // 오늘 검색 횟수를 다 쓴 계정을 흉내 낸다(429).
     if (q === '횟수끝') return problem(429);
-    const rows = searchRows(q);
+    const withArea = url.searchParams.get('include') === 'main-area';
+    const rows = searchRows(q, withArea);
     return Response.json(
       firmSearchV1ResponseSchema.parse({
         state: 'ready',
@@ -290,7 +329,7 @@ export function firmResponse(request: Request): Response | null {
         totalCount: rows.length,
         nextCursor: null,
         quota: { day: '2026-12-16', used: 12, limit: 100 },
-        meta: { asOf: AS_OF, lineage }
+        meta: { asOf: AS_OF, lineage, ...(withArea ? { mainAreaLineage: lineage } : {}) }
       })
     );
   }

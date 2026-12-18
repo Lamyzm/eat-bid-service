@@ -8,17 +8,17 @@ import { formatCount } from '@/shared/lib/number-format';
 import { PlotBand } from '@/shared/ui/plot/plot-band';
 
 import type { FirmValuesView } from '@/app/(workspace)/firms/[supplierPartyId]/_values/utils/present-firm-values';
-import { FirmValueCanvas } from './firm-value-canvas';
+import { DOT, FirmValueCanvas } from './firm-value-canvas';
 import { FirmValueExpand } from './firm-value-expand';
 
 /**
- * 범례다. 공용 범례 표지에는 빨강 점이 없어(차트 판 표지는 회색 계열과 내 점 파랑뿐) 그림 점과 같은 꼴을 여기서 그린다 — 범례 표지와 그림 점이
- * 다르면 하한미달을 범례로 찾을 수 없다.
+ * 범례다. 공용 범례 표지에는 빨강 빈 점이 없어(차트 판 표지는 회색 계열과 내 점 파랑뿐) 그림 점과 같은 꼴(`DOT`)을 여기서 그린다 — 범례
+ * 표지와 그림 점이 다르면 하한미달을 범례로 찾을 수 없다.
  */
 const LEGEND = [
-  { id: 'awarded', name: '낙찰', r: 4.5, className: 'fill-ink-1' },
-  { id: 'above', name: '하한 위', r: 3, className: 'fill-ink-3' },
-  { id: 'below', name: '하한미달', r: 3, className: 'fill-danger' }
+  { id: 'awarded', name: '낙찰' },
+  { id: 'above', name: '하한 위' },
+  { id: 'below', name: '하한미달' }
 ] as const;
 
 function ValueLegend({ view }: { readonly view: FirmValuesView }) {
@@ -27,7 +27,7 @@ function ValueLegend({ view }: { readonly view: FirmValuesView }) {
       {LEGEND.map((entry) => (
         <li key={entry.id} className='flex items-center gap-1.5'>
           <svg aria-hidden width='10' height='10'>
-            <circle cx='5' cy='5' r={entry.r} className={entry.className} />
+            <circle cx='5' cy='5' r={DOT[entry.id].r} className={DOT[entry.id].className} />
           </svg>
           {entry.name}
           <span className='font-semibold text-ink-1 tabular-nums'>
@@ -58,7 +58,7 @@ export function FirmValuePlot({
         <h2 id='firm-values-title' className='text-label font-bold text-ink-1'>
           넣은 값
         </h2>
-        <span className='text-table text-ink-3'>하한선보다 %p</span>
+        <span className='text-table text-ink-3'>기초금액 대비 %</span>
       </div>
       {view.tooFew ? (
         <p className='text-table text-ink-3'>넣은 공고가 5건이 안 돼서 표로만 보여요.</p>

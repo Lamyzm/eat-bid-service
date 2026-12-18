@@ -20,7 +20,7 @@ export function SearchForm({ q }: { readonly q: string }) {
         name='q'
         type='search'
         defaultValue={q}
-        placeholder='업체 이름'
+        placeholder='업체 이름 두 글자 이상'
         minLength={2}
         maxLength={64}
         required

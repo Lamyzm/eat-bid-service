@@ -68,15 +68,30 @@ for (const businesses of [1, 3, 10] as const) {
 test.describe('사업장 셋 계정의 조건과 고르기', () => {
   test.use({ storageState: signedInStorageState('127.0.0.1', `${OWNER_SESSION_COOKIE_PREFIX}3`) });
 
-  test('머리는 지난 1년 공고·보통 참여·보통 기초금액을 내고 자주 넣는 업체는 내 사업장 줄에 표지를 단다', async ({
+  test('머리는 꺾쇠·지도에서 보기와 지난 공고 조건을 따르는 하한율·공고·보통 참여·기초금액 가운데를 내고, 낙찰 업체는 업체마다 건수이며 자주 넣는 업체는 내 사업장 줄에 표지를 단다', async ({
     page
   }) => {
     await open(page, 1366);
-    const heading = page.locator('[data-slot="page-frame"], [data-slot="school-screen"]').first();
-    await expect(heading).toContainText('23건');
-    await expect(heading).toContainText('41곳');
-    await expect(heading).toContainText('7,262,100원');
-    await expect(heading).toContainText('경남 김해시');
+    await expect(page.getByRole('link', { name: '돌아가기' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '지도에서 보기, 새 창으로 열림' })).toHaveAttribute(
+      'href',
+      /map\.naver\.com/u
+    );
+    const facts = page.locator('[data-slot="school-facts"]');
+    await expect(facts).toContainText('하한율90%');
+    await expect(facts).toContainText('공고17건');
+    await expect(facts).toContainText('보통 참여64곳');
+    await expect(facts).toContainText('기초금액 가운데12,468,800원');
+    await expect(page.locator('[data-slot="school-screen"]')).toContainText('경남 김해시');
+    // 하한율을 바꾸면 머리 사실도 같은 공고를 센다.
+    await page.getByRole('button', { name: /1년 · 하한율 90%/ }).click();
+    await page.getByRole('radio', { name: /88%/ }).click();
+    await page.keyboard.press('Escape');
+    await expect(facts).toContainText('하한율88%');
+    await expect(facts).toContainText('공고6건');
+    const winners = page.locator('[data-slot="school-winners"]');
+    await expect(winners.getByRole('listitem').first()).toContainText('가야축산');
+    await expect(winners.getByRole('listitem').first()).toContainText('2건');
     const bidders = page.locator('[data-slot="school-bidders"]');
     await expect(bidders).toContainText('참여 명단이 나온 공고 18건 중');
     await expect(bidders.getByText('내 사업장')).toBeVisible();
@@ -192,7 +207,9 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     const dialog = page.getByRole('dialog', { name: /지난 공고$/ });
     await expect(dialog.locator('[data-slot="plot-haze"]')).toHaveCount(1);
     await expect(
-      dialog.getByRole('group', { name: '지난 공고 범례' }).getByRole('button', { name: '전국 낙찰' })
+      dialog
+        .getByRole('group', { name: '지난 공고 범례' })
+        .getByRole('button', { name: '전국 낙찰' })
     ).toHaveAttribute('aria-pressed', 'true');
     const frame = dialog.locator('[data-slot="plot-haze"]');
     const before = await frame.boundingBox();
@@ -216,9 +233,9 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     await expect(filter).not.toContainText('만 그렸어요');
     await page.keyboard.press('Escape');
     await expect(dialog.getByRole('button', { name: /^전국 낙찰: 육류/ })).toBeVisible();
-    await expect(
-      dialog.getByRole('group', { name: '품목별 낙찰 값 가운데 범례' })
-    ).toContainText('전국 육류 낙찰 값 가운데');
+    await expect(dialog.getByRole('group', { name: '품목별 낙찰 값 가운데 범례' })).toContainText(
+      '전국 육류 낙찰 값 가운데'
+    );
     await expect(dialog.locator('[data-slot="school-past-trends"] polyline').first()).toBeVisible();
     // 품목 범례 칸은 처음부터 자리를 잡아 두어 그림이 밀리지 않는다(§9.6).
     expect((await frame.boundingBox())?.y).toBe(before?.y);

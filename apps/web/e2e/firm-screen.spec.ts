@@ -1,7 +1,8 @@
 /**
  * @module 책임: 업체 화면 플래그를 연 web에서(#1005) 머리 찾기 판이 두 글자부터 업체 다섯 줄과 `업체 N곳 모두 보기`를 보이고 모두 보기가 업체 찾기
  * 결과로 가는지, 업체 찾기가 이름 같은 업체를 먼저 묶고 업체 상세로 이어지는지, 업체 상세가 폭 넷(400·1366·1920·3840)에서 콘솔 오류·초록 없이 답
- * 숫자 하나로 서고 넣은 공고 표가 20줄과 모두 보기로 열리는지, 가져간 업체의 내 사업장을 빼지 않고 표지로 두는지 검사한다. 자료는 fixture
+ * 숫자 하나로 서고 넣은 공고 표가 20줄과 모두 보기로 열리는지, 가져간 업체의 내 사업장을 빼지 않고 표지로 두는지, 업체 찾기의 주로 낸 지역·
+ * 조건 칩과 자주 넣은 학교의 `표에서 보기`가 시안(core9, #1110)대로 서는지 검사한다. 자료는 fixture
  * 서버의 합성 표본이다(`firm-fixture`).
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -70,6 +71,28 @@ test.describe('업체 찾기', () => {
     console.expectNone();
   });
 
+  test('이름이 똑같은 업체는 주로 낸 지역으로 갈리고, 조건 칩으로 지역을 끄면 그 업체가 빠지며 찾은 수가 따라 준다', async ({
+    page
+  }) => {
+    const console = collectConsoleErrors(page);
+    await prepare(page, 1366);
+    await page.goto('/firms?q=%EC%98%81%ED%91%B8%EB%93%9C');
+    const table = page.locator('[data-slot="firm-results-table"]');
+    await expect(table.getByRole('columnheader', { name: '주로 낸 지역' })).toBeVisible();
+    await expect(table.getByRole('rowheader', { name: '이름 같은 업체 11곳' })).toBeVisible();
+    await expect(table.getByRole('rowheader', { name: '그 밖의 업체 1곳' })).toBeVisible();
+    await expect(table.locator('[data-firm-row]').first()).toContainText('경남 양산시');
+    const answer = page.locator('[data-slot="firm-search-answer"]');
+    await expect(answer).toContainText('12곳');
+    await page.getByRole('button', { name: '조건 없음' }).click();
+    await page.getByRole('checkbox', { name: /부산/ }).click();
+    await page.keyboard.press('Escape');
+    await expect(table.locator('[data-firm-row]')).toHaveCount(11);
+    await expect(answer).toContainText('11곳');
+    await expect(table).not.toContainText('부산');
+    console.expectNone();
+  });
+
   test('오늘 찾기 횟수를 다 쓰면 결과 대신 내일 다시 찾으라고 말한다', async ({ page }) => {
     await prepare(page, 1366);
     await page.goto('/firms?q=%ED%9A%9F%EC%88%98%EB%81%9D');
@@ -106,6 +129,38 @@ test.describe('업체 상세', () => {
     await expect(bids.locator('[data-firm-bid]')).toHaveCount(249);
     await bids.getByRole('tab', { name: /낙찰만/ }).click();
     await expect(bids.locator('[data-firm-bid]')).toHaveCount(3);
+  });
+
+  test('자주 넣은 학교의 표에서 보기는 넣은 공고 표를 그 학교로 거르고, 해제로 되돌린다', async ({
+    page
+  }) => {
+    await prepare(page, 1366);
+    await page.goto(`/firms/${FIXTURE_FIRM_ID}`);
+    const schools = page.locator('[data-slot="firm-schools"]');
+    await expect(schools.getByRole('listitem').first()).toContainText('마지막');
+    const first = schools.getByRole('listitem').first();
+    const name = (await first.getByRole('link').textContent()) ?? '';
+    await first.getByRole('button', { name: /표에서 보기/ }).click();
+    await expect(page).toHaveURL(/school=/u);
+    const bids = page.locator('[data-slot="firm-bids"]');
+    await expect(bids.locator('[data-slot="firm-bids-school"]')).toContainText(name);
+    const rows = bids.locator('[data-firm-bid]');
+    await expect(rows.first()).toContainText(name);
+    await expect(rows.filter({ hasNotText: name })).toHaveCount(0);
+    await bids.getByRole('button', { name: '학교 거르기 해제' }).click();
+    await expect(bids.locator('[data-firm-bid]')).toHaveCount(20);
+  });
+
+  test('머리에 꺾쇠가 있고 요약은 그중 유찰과 도움말, 낙찰·보통 참여 큰 숫자를 보인다', async ({
+    page
+  }) => {
+    await prepare(page, 1366);
+    await page.goto(`/firms/${FIXTURE_FIRM_ID}`);
+    await expect(page.getByRole('link', { name: '돌아가기' })).toBeVisible();
+    const summary = page.locator('[data-slot="firm-summary"]');
+    await expect(summary).toContainText(/그중 유찰 \d+건/u);
+    await expect(summary.getByRole('link', { name: '도움말' })).toHaveAttribute('href', '/help');
+    await expect(summary.locator('[data-slot="firm-summary-cells"]')).toContainText('보통 참여');
   });
 
   test('가져간 업체 목록은 내 사업장을 빼지 않고 사업장 이름과 표지로 둔다', async ({ page }) => {

@@ -28,8 +28,8 @@ const PERIOD_MONTHS: Readonly<Record<FirmPeriod, number>> = { "12m": 12, "24m": 
 const BUNDLE_LIMIT = 30;
 const TOP_LIMIT = 5;
 /** 주로 낸 지역의 판정 문턱이다(PDR-0027 결정 2). */
-const MAIN_AREA_MINIMUM_AUCTIONS = 5;
-const MAIN_AREA_MINIMUM_SHARE = 0.9;
+export const MAIN_AREA_MINIMUM_AUCTIONS = 5;
+export const MAIN_AREA_MINIMUM_SHARE = 0.9;
 
 export interface FirmWindowRecord {
   readonly asOf: Temporal.Instant;
@@ -169,14 +169,14 @@ export class GetFirmDetail {
       const headFacts = lineage === null
         ? { previousNames: [], lastBidAt: null }
         : await this.reader.readHeadFacts({ buildId: lineage.buildId, supplierPartyId: input.supplierPartyId });
-      const mainArea = lineage === null || mainAreaLineage === null ? null : await this.reader.readMainArea({
+      const mainArea = lineage === null || mainAreaLineage === null ? null : (await this.reader.readMainAreas({
         firmBuildId: lineage.buildId,
         areaBuildId: mainAreaLineage.buildId,
-        supplierPartyId: input.supplierPartyId,
+        supplierPartyIds: [input.supplierPartyId],
         range,
         minimumAuctions: MAIN_AREA_MINIMUM_AUCTIONS,
         minimumShare: MAIN_AREA_MINIMUM_SHARE,
-      });
+      })).get(input.supplierPartyId) ?? null;
       return {
         kind: "ready",
         value: {
