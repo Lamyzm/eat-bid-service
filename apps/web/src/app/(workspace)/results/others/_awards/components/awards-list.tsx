@@ -80,9 +80,11 @@ function AwardRow({ row }: { readonly row: AwardRowView }) {
       <div role='cell' className='awards-cell-winner truncate font-semibold' title={row.winner}>
         <FirmName name={row.winner} />
       </div>
-      {/* 참여 수는 따로 된 열이다(core9). 두 줄 꼴(좁은 폭)은 열 머리가 숨으므로 칸 안에 `참여` 말을 함께 둔다. */}
+      {/* 참여 수는 따로 된 열이다(core9). 두 줄 꼴(좁은 폭)은 열 머리가 눈에서만 숨으므로 칸 안의 `참여` 말은 눈에만 둔다 — 낭독은 열 머리가 말한다. */}
       <div role='cell' className='awards-cell-part text-right font-normal text-ink-2 tabular-nums'>
-        <span className='awards-part-word'>참여 </span>
+        <span aria-hidden='true' className='awards-part-word'>
+          참여{' '}
+        </span>
         {row.participants}
       </div>
       <div role='cell' className='awards-cell-rate text-right tabular-nums'>

@@ -11,6 +11,7 @@ import { Temporal } from '@eatbid/domain';
 import type { RowMarkKind } from '@/entities/row-mark/components/row-mark';
 import {
   formatBidValuePercent,
+  formatCount,
   formatPercentPointDelta,
   formatValuePercent
 } from '@/shared/lib/number-format';
@@ -173,7 +174,7 @@ function thenOf(row: MyAuctionLedgerRowWire): ThenValueView {
 
 function winnerOf(row: MyAuctionLedgerRowWire, business: string): LedgerRowView['winner'] {
   if (row.outcome.state !== 'awarded') return null;
-  const bidders = `참여 ${row.bidderCount}곳`;
+  const bidders = `참여 ${formatCount(row.bidderCount, '곳')}`;
   // 내 사업장이 땄으면 그 사업장 이름에 `내 사업장` 표지를 붙인다. 이름이 관측되지 않았어도 줄은 빼지 않는다(PDR-0032 결정 7).
   if (row.own?.won === true) return { name: business, mine: true, bidders };
   const name = row.winner?.name ?? null;
