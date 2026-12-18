@@ -25,8 +25,10 @@ export function LandingMotion() {
           <i key={index} />
         ))}
       </div>
+      {/* 이름은 고정하고 눌림 상태만 바꾼다. 기호는 낭독기에서 뺀다. */}
       <button className='pause' type='button' aria-pressed={paused} onClick={toggle}>
-        {paused ? '▶ 움직임 다시' : '❚❚ 움직임 멈춤'}
+        <span aria-hidden='true'>{paused ? '▶ ' : '❚❚ '}</span>
+        화면 움직임 멈춤
       </button>
     </>
   );

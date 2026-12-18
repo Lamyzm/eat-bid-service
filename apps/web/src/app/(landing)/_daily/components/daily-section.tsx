@@ -12,7 +12,9 @@ export function DailySection() {
           <h2>
             아침 입찰, 이제{' '}
             <span className='swap' id='swap'>
-              <span className='old'>고민하지 마세요</span>
+              <span className='old' aria-hidden='true'>
+                고민하지 마세요
+              </span>
               <span>확인만 하세요</span>
             </span>
           </h2>

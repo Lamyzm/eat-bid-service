@@ -10,6 +10,7 @@ export function StageSection() {
         <div className='glow' aria-hidden='true'></div>
         <div className='glow b' aria-hidden='true'></div>
         <div className='wrap grid'>
+          <h2 className='sr-only'>AI 추천 값 쓰는 세 단계</h2>
           <div className='panes'>
             <div className='pane' data-step='0'>
               <div className='steps'>

@@ -154,7 +154,7 @@ export function FitSection() {
               />
             </svg>
             <b>입찰을 막 시작했어요</b>
-            <span>입찰 이력이 없어도 첫 공고부터 추천받을 수 있어요</span>
+            <span>처음 넣는 공고에도 추천 값이 나와요</span>
           </div>
         </div>
         <p className='eyebrow' style={{ marginTop: '110px' }}>

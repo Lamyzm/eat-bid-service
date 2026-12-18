@@ -27,11 +27,11 @@ export function SeatsSection() {
           <div className='in'>
             <TileMap />
             <div>
-              <h3>
+              <h2>
                 사업장이 여러 곳이어도
                 <br />
                 이용권은 하나
-              </h3>
+              </h2>
               <p>
                 <span className='ln'>사업장마다 다른 추천 값을</span>
                 <span className='ln'>한 계정에서 모두 볼 수 있어요.</span>

@@ -2,6 +2,8 @@
    (`.open`·`.stage`·`.stories`·`.seats`·`.daily` …) 그대로 옮겼다(#1099). 시안과 구조 단위로 대조하려고 class 이름과 수치를 바꾸지 않는다.
    바꾼 것: 색은 테마 파일의 `--l1-*` 토큰으로, 뷰포트 단위는 넓은 창 배율로 나누고, 스크롤 진행값은 JS 대신 스크롤 타임라인이 채운다.
    랜딩 셸(`data-shell-width='landing'`) 밖에는 닿지 않게 모든 선택자를 그 아래에 둔다. */
+@reference '../../../styles/tokens/breakpoints.css';
+
 [data-shell-width='landing'] {
   --blue: var(--eb-brand);
   --blue2: var(--l1-1b64da);
@@ -114,8 +116,14 @@
   color: var(--g6);
   cursor: pointer;
 }
-html[data-landing-paused] [data-shell-width='landing'] * {
-  animation-play-state: paused !important;
+/* 멈춤 단추는 되풀이 움직임만 멈춘다. 스크롤 타임라인 움직임까지 멈추면 무대 2·3단계가 영영 안 보인다. */
+html[data-landing-paused]
+  [data-shell-width='landing']
+  :is(.cue i, .amt i, .amt span, .firm.a, .val, .fillbtn) {
+  animation-play-state: paused;
+}
+html[data-landing-paused] [data-shell-width='landing'] .cur {
+  animation-play-state: paused, running;
 }
 [data-shell-width='landing'] .eyebrow {
   font-size: 17px;
@@ -1793,14 +1801,26 @@ html[data-landing-paused] [data-shell-width='landing'] * {
   [data-shell-width='landing'] [data-p] {
     --p: 1;
   }
-  [data-shell-width='landing'] .pane[data-step='0'],
-  [data-shell-width='landing'] .scr[data-steps='0'],
+  [data-shell-width='landing'] .panes,
+  [data-shell-width='landing'] .screen {
+    height: auto;
+    display: grid;
+    gap: 32px;
+  }
+  [data-shell-width='landing'] .pane,
+  [data-shell-width='landing'] .scr {
+    position: relative;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  [data-shell-width='landing'] .scr {
+    height: 500px;
+  }
   [data-shell-width='landing'] .bar .url[data-url='site'] {
     opacity: 1;
   }
-  [data-shell-width='landing'] .pane:not([data-step='0']),
-  [data-shell-width='landing'] .scr:not([data-steps='0']),
   [data-shell-width='landing'] .bar .url[data-url='eat'],
+  [data-shell-width='landing'] .chip,
   [data-shell-width='landing'] .cur {
     opacity: 0;
   }
@@ -1841,6 +1861,40 @@ html[data-landing-paused] [data-shell-width='landing'] * {
   transform: none;
 }
 
+/* 좁은 창: 머리 메뉴는 nav 폭부터, 왼쪽 눈금은 본문과 겹치지 않는 폭부터 선다. */
+@variant nav {
+  [data-shell-width='landing'] .l1-nav {
+    display: flex;
+  }
+}
+@media (max-width: 1100px) {
+  [data-shell-width='landing'] .rail {
+    display: none;
+  }
+  [data-shell-width='landing'] .stories {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* 시안은 제목 굵기를 브라우저 기본(굵게)에 맡겼다. 앱의 기본 스타일이 그것을 지우므로 여기서 되돌린다. */
+[data-shell-width='landing'] :is(h1, h2, h3) {
+  font-weight: 700;
+}
+[data-shell-width='landing'] .pill h2 {
+  font-size: 42px;
+  line-height: 1.32;
+  margin: 0;
+  letter-spacing: -0.03em;
+}
+/* 업체 사례는 투찰 수 묶음 넷이라 넓은 창은 한 줄에 넷이다. */
+@media (min-width: 1101px) {
+  [data-shell-width='landing'] .stories {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+[data-shell-width='landing'] .story .who {
+  text-wrap: balance;
+}
+
 /* 그림·글 묶음 안 숫자 */
 [data-shell-width='landing'] .story .who {
   min-height: 56px;
@@ -1858,7 +1912,7 @@ html[data-landing-paused] [data-shell-width='landing'] * {
   gap: 28px;
 }
 [data-shell-width='landing'] .l1-nav {
-  display: flex;
+  display: none;
   gap: 22px;
   font-size: 15px;
   color: var(--g6);

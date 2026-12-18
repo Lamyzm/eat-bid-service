@@ -24,7 +24,7 @@ export function StorySection() {
           <br />
           다시 계산해 봤어요
         </h2>
-        <p className='s num'>{`전국 ${STORY_TOTAL.firms} 가운데 ${STORY_TOTAL.better}은 AI 추천 값으로 계산하면 실제보다 낙찰 건수가 늘어나요.`}</p>
+        <p className='s num'>{`전국 ${STORY_TOTAL.firms} 가운데 ${STORY_TOTAL.better}은 하한율 90% 공고를 AI 추천 값으로 계산하니 실제보다 낙찰 건수가 많았어요.`}</p>
         <div className='stories'>
           {STORY_GROUPS.map((group, index) => {
             const look = LOOKS[index]!;
@@ -46,9 +46,6 @@ export function StorySection() {
                 <p className='how num'>{`${group.firms} 중`}</p>
                 <div className='big num'>
                   <b>{group.better}</b>
-                </div>
-                <div className='src'>
-                  AI 추천 값으로 계산하면 실제보다 낙찰 건수가 늘어나는 업체
                 </div>
               </div>
             );
