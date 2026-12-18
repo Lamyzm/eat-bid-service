@@ -43,7 +43,7 @@ export interface LedgerRowView {
     readonly bidders: string;
   } | null;
   readonly thenValue: ThenValueView;
-  /** 개찰 시각이 아직 오지 않은 줄이다. 목록에서는 접고 오늘 띠·묶음 머리에서만 센다. */
+  /** 개찰 시각이 아직 오지 않은 줄이다. 목록에서는 접고 오늘 묶음 머리에서만 센다. */
   readonly beforeOpening: boolean;
 }
 

@@ -33,7 +33,7 @@ export interface AwardGroupView extends LiveGroup<AwardRowView> {
 
 export type AwardsView =
   | { readonly kind: 'area-unset' }
-  | { readonly kind: 'legacy-area'; readonly areas: string }
+  | { readonly kind: 'legacy-area'; readonly areas: string; readonly period: string }
   | {
       readonly kind: 'ready';
       readonly total: string;
@@ -49,15 +49,20 @@ export function presentAwards(response: MyAreaAwardsV1Response): AwardsView {
   if (response.businesses.length > 0 && response.businesses.every((entry) => entry.areaSource === 'unset'))
     return { kind: 'area-unset' };
   const inUse = response.areas.filter((entry) => entry.inUse);
+  const { fromDate, throughDate } = response.period;
+  const period = `개찰일 기준 지난 30일 · ${fromDate.slice(5)} ~ ${throughDate.slice(5)}`;
   // 고른 사업장의 지역이 모두 eaT가 지금 쓰지 않는 옛 코드면 줄이 들어올 수 없다. 0건을 "공고 없음"으로 읽히지 않게 따로 말한다.
   if (response.areas.length > 0 && inUse.length === 0)
-    return { kind: 'legacy-area', areas: response.areas.map((entry) => areaName(entry.area)).join('·') };
-  const { fromDate, throughDate } = response.period;
+    return {
+      kind: 'legacy-area',
+      areas: response.areas.map((entry) => areaName(entry.area)).join('·'),
+      period
+    };
   return {
     kind: 'ready',
     total: String(response.total),
     areas: inUse.map((entry) => areaName(entry.area)).join(', '),
-    period: `최근 30일(개찰일 기준) · ${fromDate.slice(5)} ~ ${throughDate.slice(5)}`
+    period
   };
 }
 
