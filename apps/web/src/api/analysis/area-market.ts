@@ -95,17 +95,23 @@ export async function getAreaDistributionWith(
   input: AreaInput
 ): Promise<AreaRead<AreaDistributionV1Response>> {
   const operation = areaMarketV1Operations.getAreaDistribution;
-  return await readArea(
-    () =>
-      request({
-        operation,
-        path: { eligibilityAreaId: input.eligibilityAreaId },
-        // 분포 그림은 0~+0.3%p를 0.01%p 칸으로 그린다(core9, #1109). 경계는 응답이 싣는다.
-        query: operation.querySchema.parse({ ...areaQuery(input), bins: 'fine' }),
-        signal: input.signal
-      }),
-    request
-  );
+  const read = (bins: 'fine' | undefined) =>
+    request({
+      operation,
+      path: { eligibilityAreaId: input.eligibilityAreaId },
+      query: operation.querySchema.parse({ ...areaQuery(input), bins }),
+      signal: input.signal
+    });
+  // 분포 그림은 0~+0.3%p를 0.01%p 칸으로 그린다(core9, #1109). 경계는 응답이 싣는다. 배포 중 1~2분은 이 query를 모르는 옛 서버가 400으로
+  // 거부하므로 그때만 기본 칸으로 한 번 더 청한다 — 그림은 0.05%p 막대로 그려진다.
+  return await readArea(async () => {
+    try {
+      return await read('fine');
+    } catch (error) {
+      if (request.isProblem(error) && error.status === 400) return await read(undefined);
+      throw error;
+    }
+  }, request);
 }
 
 export async function listAreaOrganizationsWith(

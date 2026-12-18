@@ -34,7 +34,8 @@ export function AreaAnswerPanel({ pane }: { readonly pane: AreaPaneView }) {
           href={pane.detailHref}
           className='shrink-0 text-table font-medium text-ink-2 hover:text-brand-strong hover:underline'
         >
-          지역 상세 ›<span className='sr-only'> {pane.title}</span>
+          지역 상세<span aria-hidden='true'> ›</span>
+          <span className='sr-only'> {pane.title}</span>
         </Link>
       </div>
       <div className='flex flex-col gap-1'>

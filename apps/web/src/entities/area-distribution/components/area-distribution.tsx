@@ -29,6 +29,7 @@ import {
   binTip,
   type DistributionView,
   distributionSummary,
+  foldedNote,
   markTip,
   zoomAxis
 } from '../utils/distribution-view';
@@ -47,6 +48,11 @@ interface AreaDistributionProps {
   readonly height?: number;
   /** 크게 보기 판에서 남은 세로 자리를 채운다. `height`는 그때 최소 높이다. */
   readonly fill?: boolean;
+  /**
+   * 넓은 판에서 2:1로 커질지다. 기본은 커진다. 판 안 첫 그림(심화 분석 내 지역·지역 상세)은 core9 시안처럼 `height`에 머물러 눈금과 내 값
+   * 점 줄이 첫 화면에 든다(#1109) — 크게 보기 판이 넓게 보는 자리다.
+   */
+  readonly grow?: boolean;
   /** 크게 보기에서 확대한 가로 범위(하한선 위 %p)다. 비우면 표시 모델의 축 그대로다. */
   readonly domain?: readonly [number, number];
 }
@@ -73,6 +79,7 @@ export function AreaDistribution({
   marks,
   height = 270,
   fill = false,
+  grow = true,
   domain
 }: AreaDistributionProps) {
   // 확대하면 축만 바꾼 모델로 그린다. 막대 셈은 그대로이고 범위 밖 막대는 그림 칸이 자른다.
@@ -101,6 +108,7 @@ export function AreaDistribution({
         : markPicked(pickedMark);
   // 범위 밖 건수는 전체 축 기준이라 확대 중에는 두지 않는다 — 판 아래 확대 줄이 범위를 말한다.
   const overflow = domain === undefined ? view.overflowCount : 0;
+  const folded = domain === undefined ? foldedNote(view) : null;
   return (
     <figure
       className={cn(
@@ -132,7 +140,7 @@ export function AreaDistribution({
             // 그림 안 초점 테두리는 검정이다 — 차트 판에 파랑은 내 점뿐이다(§9.6).
             'focus-visible:ring-2 focus-visible:ring-ink-1 focus-visible:ring-offset-2 focus-visible:ring-offset-panel'
           )}
-          style={fill ? { minHeight: height } : growingPlotStyle(height)}
+          style={fill ? { minHeight: height } : grow ? growingPlotStyle(height) : { height }}
         />
         {/* 축 오른쪽 끝을 넘은 공고는 그림 오른쪽 가장자리 안 작은 표시로만 둔다(사장님 지적 12-16: 그림 위 설명 줄이 판을 두껍게 했다). */}
         {overflow === 0 ? null : (
@@ -147,6 +155,8 @@ export function AreaDistribution({
       <p aria-hidden='true' className='text-center text-label text-ink-3'>
         하한선보다 높은 정도(%p)
       </p>
+      {/* 축 왼쪽 끝보다 아래로 넣은 내 값은 맨 왼쪽 칸에 모아 그린다. 점 자리만 보면 값을 오해하므로 글로 말한다(core9). */}
+      {folded === null ? null : <p className='text-table text-ink-3'>{folded}</p>}
       <p className='sr-only' aria-live='polite'>
         {tip === null ? '' : [tip.title, ...tip.lines].join(', ')}
       </p>

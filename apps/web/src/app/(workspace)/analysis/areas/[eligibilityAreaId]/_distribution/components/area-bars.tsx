@@ -76,7 +76,8 @@ export function AreaBars({
         <AreaConditions view={conditions} />
         {shapes}
       </PlotBand>
-      <AreaDistribution view={view} label='낙찰 값 분포' marks={marks} />
+      {/* 판 안 그림은 시안 높이에 머문다(core9) — 눈금과 내 값 점 줄이 첫 화면에 든다. */}
+      <AreaDistribution view={view} label='낙찰 값 분포' marks={marks} grow={false} />
     </>
   );
 }

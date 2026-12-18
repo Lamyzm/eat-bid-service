@@ -41,7 +41,7 @@ for (const owner of [1, 3, 10] as const) {
           'aria-current',
           'true'
         );
-        await expect(page.getByRole('link', { name: /^지역 상세 ›/ })).toBeVisible();
+        await expect(page.getByRole('link', { name: /^지역 상세 / })).toBeVisible();
         await expect(page.getByRole('heading', { name: '이 지역 내 성적' })).toBeVisible();
         await expect(page.getByRole('heading', { name: '지금 열린 공고' })).toBeVisible();
         await expectOneAnswerNumber(page);
