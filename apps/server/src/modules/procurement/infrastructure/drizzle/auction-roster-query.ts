@@ -75,12 +75,22 @@ export function auctionRosterQuery(query: AuctionRosterQuery) {
       join core.bid_submission b on b.auction_revision_id = r.auction_revision_id
         and b.auction_attempt_id = r.auction_attempt_id and b.opened_at is not distinct from r.opened_at
     ), code_labels as (
-      -- 판정·철회 라벨은 (코드 값, 관측) 쌍마다 한 번만 찾는다. 있는 색인이 (코드 값, 라벨, 언어, 관측) 순이라 관측으로 바로 가지
-      -- 못하고 그 코드 값의 라벨 관측 전부를 훑는다. 명단 줄마다 찾으면 같은 쌍을 줄 수만큼 되풀이해 70줄 명단이 4초를 넘었다(#1116).
+      -- 판정·철회 라벨은 (코드 값, 관측) 쌍마다 한 번만 찾는다(#1116). 있는 색인 (코드 값, 라벨, 언어, 관측)은 관측으로 바로 가지
+      -- 못해 그 코드 값의 라벨 관측 전부를 훑는다 — 줄마다 찾으면 70줄 명단이 4초를 넘었고, 쌍마다 한 번이어도 캐시가 식은 첫
+      -- 조회는 쌍마다 1초가 걸렸다. 그래서 먼저 (코드 값, 관측 시각) 색인으로 이 관측의 시각(r.observed_at, 구매기관 라벨과
+      -- 같은 raw 수신 시각)에서 찾는다. 한 관측의 라벨은 모두 같은 수신 시각으로 투영되므로 같은 줄이 나온다. 시각을 모르거나
+      -- 거기서 못 찾으면 예전처럼 관측으로 훑는다 — 빠른 길이 답을 바꾸지 않고 없는 라벨을 지어내지도 않는다.
       select pair.code_value_id, pair.observation_id,
-        (select label from core.code_label_observation
-          where code_value_id = pair.code_value_id and observation_id = pair.observation_id
-          order by code_label_observation_id desc limit 1) as label
+        coalesce(
+          (select label from core.code_label_observation
+            where code_value_id = pair.code_value_id
+              and observed_at = (select observed_at::timestamptz from chosen)
+              and observation_id = pair.observation_id
+            order by code_label_observation_id desc limit 1),
+          (select label from core.code_label_observation
+            where code_value_id = pair.code_value_id and observation_id = pair.observation_id
+            order by code_label_observation_id desc limit 1)
+        ) as label
       from (
         select source_status_code_value_id as code_value_id, observation_id from submissions
         union
