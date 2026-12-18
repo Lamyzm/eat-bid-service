@@ -1901,6 +1901,15 @@ html[data-landing-paused] [data-shell-width='landing'] .cur {
   text-wrap: balance;
 }
 
+/* 여는 칸 글 묶음은 가운데 세로 정렬이라 높이가 바뀌면 통째로 움직인다. 글꼴이 늦게 들어와 단추 줄이 꺾였다 펴지는 일을 막으려고
+   폭을 고정하고 단추 줄은 꺾지 않는다(CLS). */
+[data-shell-width='landing'] .otx {
+  width: min(680px, calc(100% - 2 * max((9vw / var(--landing-zoom)), 72px)));
+}
+[data-shell-width='landing'] .otx .cta {
+  flex-wrap: nowrap;
+}
+
 /* 그림·글 묶음 안 숫자 */
 [data-shell-width='landing'] .story .who {
   min-height: 56px;
