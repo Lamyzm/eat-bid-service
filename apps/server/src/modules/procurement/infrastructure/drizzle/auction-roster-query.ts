@@ -70,6 +70,32 @@ export function auctionRosterQuery(query: AuctionRosterQuery) {
         selected.roster_submission_count as expected_count
       from selected
       ${purchaserObservedAtJoin(sql.raw("selected"))}
+    ), submissions as (
+      select b.* from chosen r
+      join core.bid_submission b on b.auction_revision_id = r.auction_revision_id
+        and b.auction_attempt_id = r.auction_attempt_id and b.opened_at is not distinct from r.opened_at
+    ), code_labels as (
+      -- 판정·철회 라벨은 (코드 값, 관측) 쌍마다 한 번만 찾는다(#1116). 있는 색인 (코드 값, 라벨, 언어, 관측)은 관측으로 바로 가지
+      -- 못해 그 코드 값의 라벨 관측 전부를 훑는다 — 줄마다 찾으면 70줄 명단이 4초를 넘었고, 쌍마다 한 번이어도 캐시가 식은 첫
+      -- 조회는 쌍마다 1초가 걸렸다. 그래서 먼저 (코드 값, 관측 시각) 색인으로 이 관측의 시각(r.observed_at, 구매기관 라벨과
+      -- 같은 raw 수신 시각)에서 찾는다. 한 관측의 라벨은 모두 같은 수신 시각으로 투영되므로 같은 줄이 나온다. 시각을 모르거나
+      -- 거기서 못 찾으면 예전처럼 관측으로 훑는다 — 빠른 길이 답을 바꾸지 않고 없는 라벨을 지어내지도 않는다.
+      select pair.code_value_id, pair.observation_id,
+        coalesce(
+          (select label from core.code_label_observation
+            where code_value_id = pair.code_value_id
+              and observed_at = (select observed_at::timestamptz from chosen)
+              and observation_id = pair.observation_id
+            order by code_label_observation_id desc limit 1),
+          (select label from core.code_label_observation
+            where code_value_id = pair.code_value_id and observation_id = pair.observation_id
+            order by code_label_observation_id desc limit 1)
+        ) as label
+      from (
+        select source_status_code_value_id as code_value_id, observation_id from submissions
+        union
+        select withdrawal_code_value_id, observation_id from submissions where withdrawal_code_value_id is not null
+      ) pair
     )
     select r.auction_attempt_id as auction_id, r.auction_revision_id as revision_id,
       r.observation_id, r.normalized_record_id, r.content_sha256, r.source_system,
@@ -84,22 +110,15 @@ export function auctionRosterQuery(query: AuctionRosterQuery) {
       award.awarded_roster_ordinal, award.awarded_amount, award.currency as award_currency,
       award.awarded_rate, award.runner_up_rate
     from chosen r
-    left join core.bid_submission b on b.auction_revision_id = r.auction_revision_id
-      and b.auction_attempt_id = r.auction_attempt_id and b.opened_at is not distinct from r.opened_at
+    left join submissions b on true
     left join core.code_value status on status.code_value_id = b.source_status_code_value_id
     left join core.code_scheme status_scheme on status_scheme.code_scheme_id = status.code_scheme_id
-    left join lateral (
-      select label from core.code_label_observation
-      where code_value_id = status.code_value_id and observation_id = b.observation_id
-      order by code_label_observation_id desc limit 1
-    ) status_label on true
+    left join code_labels status_label
+      on status_label.code_value_id = status.code_value_id and status_label.observation_id = b.observation_id
     left join core.code_value withdrawal on withdrawal.code_value_id = b.withdrawal_code_value_id
     left join core.code_scheme withdrawal_scheme on withdrawal_scheme.code_scheme_id = withdrawal.code_scheme_id
-    left join lateral (
-      select label from core.code_label_observation
-      where code_value_id = withdrawal.code_value_id and observation_id = b.observation_id
-      order by code_label_observation_id desc limit 1
-    ) withdrawal_label on true
+    left join code_labels withdrawal_label
+      on withdrawal_label.code_value_id = withdrawal.code_value_id and withdrawal_label.observation_id = b.observation_id
     left join core.award_decision award on award.auction_revision_id = r.auction_revision_id
     order by b.roster_ordinal asc
     limit ${ROSTER_QUERY_ROW_LIMIT}
