@@ -1,91 +1,56 @@
 /**
- * @module 책임: 랜딩 '자주 묻는 질문' — 처음 오는 사장님이 시작 전에 묻는 것을 세 묶음(eatbid 값·확장과 eaT·사업장과 가입)으로 답한다.
- * 묶음 목록은 급식 입찰 경쟁사의 질문 묶음에서 가져왔다(사장님 2026-12-13). 화면 글은 묻지 않으므로(copy:lint) 각 줄의 머리는 질문 대신
- * 답을 한 문장으로 말하고, 펼치면 까닭을 덧붙인다. 요금은 방식이 정해지기 전이라 묶음에 두지 않는다(2026-12-18).
+ * @module 책임: 랜딩 '자주 묻는 질문' — 시안 L1의 묶음 탭(왼쪽 묶음 이름, 오른쪽 접는 목록)으로 묶음 넷을 보인다. 화면 글은 묻지 않으므로
+ * (copy:lint) 줄 머리는 질문 대신 답을 한 문장으로 말한다. 요금 질문은 요금 방식이 정해지기 전이라 두지 않는다(사장님 2026-12-18).
  */
-import { Icons } from '@/shared/ui/icons';
+import { FaqTabs, type FaqGroup } from './faq-tabs';
 
-import { LandingBand, LandingTitle } from '@/app/(landing)/_components/landing-band';
-import { LANDING_SECTION } from '@/app/(landing)/_components/landing-header';
-
-const GROUPS = [
+const GROUPS: readonly FaqGroup[] = [
   {
     id: 'value',
-    name: 'eatbid 값',
+    name: 'AI 추천 값',
     items: [
-      {
-        question: '공고마다, 사업장마다 값 하나를 알려 드려요',
-        answer: '기초금액의 몇 %인지, 금액으로는 얼마인지 함께 보여 드려요.'
-      },
-      {
-        question: '값은 바꿔 넣어도 돼요',
-        answer: '최종 금액과 제출은 사장님이 직접 정해요.'
-      },
-      {
-        question: '값이 안 나오는 공고도 있어요',
-        answer: '그런 공고에서는 eatbid 창에 ‘이 공고는 값을 드리지 않아요’라고 나와요.'
-      }
+      { q: '공고마다, 사업장마다 하나씩 추천해요', a: '기초금액의 몇 %로 넣을지 하나씩 알려드려요.' },
+      { q: '추천 값은 마감 전까지 준비돼요', a: '공고가 올라오면 마감 전까지 사업장마다 준비돼요.' },
+      { q: '처음 넣는 품목도 추천받을 수 있어요', a: '입찰 이력이 없는 사업장과 품목도 첫 공고부터 추천받을 수 있어요.' },
+      { q: '추천 값은 바꿔 넣어도 돼요', a: '원하는 대로 바꿔 넣어도 돼요. 최종 금액과 제출은 사장님이 직접 정해요.' }
     ]
   },
   {
     id: 'extension',
     name: '확장 · eaT',
     items: [
-      {
-        question: '확장 프로그램은 PC 크롬에서 써요',
-        answer: 'eatbid 사이트의 넣을 공고와 결과는 휴대폰에서도 볼 수 있어요.'
-      },
-      {
-        question: 'eaT에서 쓰던 방식은 그대로예요',
-        answer: '공고를 찾고 입찰하는 건 지금처럼 eaT에서 해요. eatbid는 eaT 옆 창에만 떠요.'
-      }
+      { q: '크롬 확장은 eatbid 도우미예요', a: '크롬에 설치하는 eatbid 도우미예요. eaT 화면 옆에 AI 추천 값을 보여주고, 버튼을 누르면 입찰금액 칸을 채워요.' },
+      { q: 'PC 크롬에서 써요', a: '확장 프로그램은 PC 크롬에 설치해요.' },
+      { q: 'eaT 화면이 바뀌면 확장을 업데이트해 드려요', a: '그동안에도 eatbid 웹에서 추천 값을 볼 수 있어요.' }
+    ]
+  },
+  {
+    id: 'account',
+    name: '사업장 · 계정',
+    items: [
+      { q: '사업장은 몇 곳이든 등록할 수 있어요', a: '몇 곳이든 이용권 하나로 모두 등록할 수 있어요.' },
+      { q: '사업장마다 값이 달라요', a: '사업장마다 지역과 입찰 이력이 달라서 추천 값도 달라요.' }
     ]
   },
   {
     id: 'signup',
-    name: '사업장 · 가입',
+    name: '가입',
     items: [
-      {
-        question: '사업장이 여러 곳이면 모두 등록해요',
-        answer: '한 계정에서 사업장마다 다른 eatbid 값을 볼 수 있어요.'
-      },
-      {
-        question: '신청하면 담당자가 확인하고 이용권을 드려요',
-        answer: 'Google로 로그인하고 사업장을 등록하면 신청이 끝나요.'
-      }
+      { q: '신청하면 담당자가 확인하고 열어 드려요', a: 'Google 계정으로 로그인하고 사업자등록번호를 입력하면 신청이 끝나요.' },
+      { q: '낙찰을 약속하지 않아요', a: '낙찰 결과는 공고마다 참가 업체와 금액에 따라 달라져요.' }
     ]
   }
-] as const;
+];
 
 export function FaqSection() {
   return (
-    <LandingBand id={LANDING_SECTION.faq} labelledBy='faq-title' tone='surface'>
-      <LandingTitle id='faq-title' eyebrow='자주 묻는 질문'>
-        궁금한 점을 모았어요
-      </LandingTitle>
-      <div className='grid items-start gap-6 lg:grid-cols-3 lg:gap-5'>
-        {GROUPS.map((group) => (
-          <section
-            key={group.name}
-            aria-labelledby={`faq-${group.id}`}
-            className='rounded-panel bg-panel px-5 py-2 md:px-6'
-          >
-            <h3 id={`faq-${group.id}`} className='pt-4 pb-1 text-label font-bold text-ink-2'>{group.name}</h3>
-            {group.items.map((item) => (
-              <details key={item.question} className='group border-b border-line last:border-b-0'>
-                <summary className='flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 rounded-control text-body font-semibold outline-none hover:text-brand-strong focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden'>
-                  {item.question}
-                  <Icons.chevronDown
-                    aria-hidden
-                    className='size-5 shrink-0 text-ink-3 transition-transform group-open:rotate-180'
-                  />
-                </summary>
-                <p className='pb-5 text-body text-ink-2 text-pretty'>{item.answer}</p>
-              </details>
-            ))}
-          </section>
-        ))}
+    <section className='pad' id='s-faq' data-rail='9' aria-labelledby='faq-title'>
+      <div className='wrap'>
+        <h2 className='t' id='faq-title'>
+          자주 묻는 질문
+        </h2>
+        <FaqTabs groups={GROUPS} />
       </div>
-    </LandingBand>
+    </section>
   );
 }
