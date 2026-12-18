@@ -5,13 +5,12 @@
 'use client';
 
 import { SidePanelTooOld } from '@/entities/extension-support/components/side-panel-too-old';
+import { useBrowserKind } from '@/entities/extension-support/hooks/use-browser-kind';
 import { useSidePanelSupport } from '@/entities/extension-support/hooks/use-side-panel-support';
 import { cn } from '@/shared/lib/cn';
 import { CHROME_DOWNLOAD_URL } from '@/shared/lib/external-urls';
 import { buttonVariants } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
-
-import { useBrowserKind } from '../hooks/use-browser-kind';
 
 interface ExtensionActionsProps {
   /** 크롬 웹 스토어 주소. 비면(스토어 항목을 내린 경우) 갈 곳 없는 단추를 두지 않는다. */

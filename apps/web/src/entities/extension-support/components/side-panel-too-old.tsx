@@ -8,14 +8,16 @@ import { cn } from '@/shared/lib/cn';
 import { CHROME_DOWNLOAD_URL } from '@/shared/lib/external-urls';
 import { buttonVariants } from '@/shared/ui/button';
 
+import { useBrowserKind } from '../hooks/use-browser-kind';
 import { useSidePanelSupport } from '../hooks/use-side-panel-support';
 import type { SidePanelAdvice } from '../utils/side-panel-support';
 
 export const SIDE_PANEL_TOO_OLD_COPY = {
   title: '지금 쓰시는 크롬에서는 eatbid 확장을 쓸 수 없어요',
   update: '크롬을 최신 버전으로 업데이트해 주세요.',
-  /** 업데이트가 막다른 길인 OS(Windows 7·8)에서만 쓰는 할 일이다. */
-  changeComputer: 'Windows 10 이상 컴퓨터에서 쓸 수 있어요.',
+  /** 업데이트가 막다른 길인 OS(Windows 7·8)에서만 쓴다. 까닭을 먼저 말해야 사장님이 업데이트를 되풀이하지 않는다. */
+  noUpdate: '이 컴퓨터에서는 크롬을 더 업데이트할 수 없어요.',
+  changeComputer: 'Windows 10 이상 컴퓨터에서 확장을 추가해 주세요.',
   /** OS를 모를 때 업데이트 다음 줄로 쓴다. */
   updateOrChange: '업데이트가 안 되면 Windows 10 이상 컴퓨터에서 확장을 추가해 주세요.',
   action: '크롬 받기'
@@ -38,7 +40,10 @@ export function SidePanelTooOld({
       <p className='text-body font-semibold text-ink-1'>{SIDE_PANEL_TOO_OLD_COPY.title}</p>
       {canUpdate ? <p className='text-body text-ink-2'>{SIDE_PANEL_TOO_OLD_COPY.update}</p> : null}
       {advice === 'change-computer' ? (
-        <p className='text-body text-ink-2'>{SIDE_PANEL_TOO_OLD_COPY.changeComputer}</p>
+        <>
+          <p className='text-body text-ink-2'>{SIDE_PANEL_TOO_OLD_COPY.noUpdate}</p>
+          <p className='text-body text-ink-2'>{SIDE_PANEL_TOO_OLD_COPY.changeComputer}</p>
+        </>
       ) : null}
       {advice === 'either' ? (
         <p className='text-body text-ink-2'>{SIDE_PANEL_TOO_OLD_COPY.updateOrChange}</p>
@@ -58,10 +63,14 @@ export function SidePanelTooOld({
   );
 }
 
-/** 사이드 패널을 못 쓰는 크롬에서만 안내를 그리고, 아니면 아무것도 그리지 않는다. */
+/**
+ * PC의 크롬·엣지가 사이드 패널을 못 돌릴 때만 안내를 그린다. 파이어폭스·사파리·휴대폰에는 Client Hints가 없어 판정이 '오래됨'으로 기울므로
+ * 갈래를 먼저 거른다 — 그 브라우저에는 크롬 업데이트가 할 일이 아니다.
+ */
 export function SidePanelTooOldIfNeeded({ className }: { readonly className?: string }) {
+  const kind = useBrowserKind();
   const advice = useSidePanelSupport();
-  return advice === 'unknown' || advice === 'supported' ? null : (
+  return kind !== 'chromium' || advice === 'unknown' || advice === 'supported' ? null : (
     <SidePanelTooOld advice={advice} className={className} />
   );
 }

@@ -35,7 +35,7 @@ function isTooOld(brands: readonly ClientHintBrand[] | undefined): boolean {
 }
 
 /**
- * 크롬·엣지에서 부른다고 가정한다(다른 브라우저 갈래는 화면이 먼저 거른다). user agent 문자열은 읽지 않는다.
+ * 크롬·엣지에서 부른다고 가정한다(다른 브라우저와 휴대폰은 `classifyBrowser`가 먼저 거른다). user agent 문자열은 읽지 않는다.
  * Windows의 `platformVersion`은 7·8·8.1이 `0.x`이고 10 이상이 `1.0.0` 이상이다(Microsoft의 Client Hints 안내). 크롬은 Windows 7·8에서
  * 109가 마지막이라 그 OS면 컴퓨터를 바꾸는 것만 할 일로 준다.
  */
@@ -45,8 +45,10 @@ export function sidePanelAdvice({
   platformVersion
 }: SidePanelHints): SidePanelAdvice {
   if (!isTooOld(brands)) return 'supported';
-  if (platform === undefined || platformVersion === undefined) return 'either';
+  if (platform === undefined) return 'either';
+  // Windows가 아니면 낮은 엔트로피 값만으로 정해진다 — OS 판을 기다리지 않는다.
   if (platform !== 'Windows') return 'update-chrome';
+  if (platformVersion === undefined) return 'either';
   const major = Number.parseInt(platformVersion, 10);
   if (Number.isNaN(major)) return 'either';
   return major < 1 ? 'change-computer' : 'update-chrome';

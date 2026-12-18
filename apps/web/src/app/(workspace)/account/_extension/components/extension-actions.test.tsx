@@ -28,8 +28,9 @@ function asBrowser(
   userAgent: string,
   {
     withoutHints = false,
+    platform = 'Windows',
     platformVersion
-  }: { withoutHints?: boolean; platformVersion?: string } = {}
+  }: { withoutHints?: boolean; platform?: string; platformVersion?: string } = {}
 ) {
   Object.defineProperty(navigator, 'userAgent', { value: userAgent, configurable: true });
   const major = /Chrome\/(\d+)/.exec(userAgent)?.[1];
@@ -37,7 +38,7 @@ function asBrowser(
     major !== undefined && !withoutHints
       ? {
           brands: [{ brand: 'Chromium', version: major }],
-          platform: 'Windows',
+          platform,
           getHighEntropyValues: () => Promise.resolve({ platformVersion })
         }
       : undefined;
@@ -90,7 +91,12 @@ describe('준비 순서 크롬 확장 줄의 행동', () => {
   test('Windows 8의 크롬 109에서는 업데이트 대신 Windows 10 이상 컴퓨터를 할 일로 보이고 크롬 받기를 두지 않는다', async () => {
     asBrowser(WINDOWS8_CHROME_109, { platformVersion: '0.3.0' });
     const screen = render(<ExtensionActions storeUrl={STORE} primary={false} />);
-    expect(await screen.findByText('Windows 10 이상 컴퓨터에서 쓸 수 있어요.')).toBeTruthy();
+    // OS 판을 받기 전에는 두 할 일을 먼저 그렸다가 지우지 않고 뼈대만 둔다.
+    expect(screen.queryByText(/업데이트/)).toBeNull();
+    expect(
+      await screen.findByText('Windows 10 이상 컴퓨터에서 확장을 추가해 주세요.')
+    ).toBeTruthy();
+    expect(screen.getByText('이 컴퓨터에서는 크롬을 더 업데이트할 수 없어요.')).toBeTruthy();
     expect(screen.getByText('지금 쓰시는 크롬에서는 eatbid 확장을 쓸 수 없어요')).toBeTruthy();
     expect(screen.queryByText('크롬을 최신 버전으로 업데이트해 주세요.')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
@@ -103,6 +109,13 @@ describe('준비 순서 크롬 확장 줄의 행동', () => {
     expect(screen.queryByText(/Windows 10 이상/)).toBeNull();
     expect(screen.queryByRole('link', { name: /크롬에 추가/ })).toBeNull();
     expect(screen.getByRole('link', { name: '크롬 받기 (새 탭)' })).toBeTruthy();
+  });
+
+  test('맥의 크롬 113은 OS 판을 묻지 않고 크롬 업데이트만 할 일로 보인다', () => {
+    asBrowser(WINDOWS_CHROME.replace('Chrome/131', 'Chrome/113'), { platform: 'macOS' });
+    const screen = render(<ExtensionActions storeUrl={STORE} primary={false} />);
+    expect(screen.getByText('크롬을 최신 버전으로 업데이트해 주세요.')).toBeTruthy();
+    expect(screen.queryByText(/Windows 10 이상/)).toBeNull();
   });
 
   test('OS 판을 알 수 없는 오래된 크롬에서는 두 할 일을 함께 보인다', () => {

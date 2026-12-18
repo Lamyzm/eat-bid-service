@@ -10,8 +10,10 @@ export const OLD_BROWSER_COPY = {
   title: '이 브라우저로는 eatbid를 쓸 수 없어요',
   /** `{browser}` 자리에 `크롬 96`처럼 이름과 판이 들어간다. 조사가 판 번호에 매이지 않게 `버전은`으로 받는다. */
   knownBrowser: '{browser} 버전은 더 이상 지원하지 않아요.',
-  unknownBrowser: '쓰고 계신 브라우저는 더 이상 지원하지 않아요.',
+  unknownBrowser: '지금 쓰시는 브라우저는 더 이상 지원하지 않아요.',
+  /** 크롬일 때 할 일이다. 다른 브라우저는 `updateOther`를 쓴다 — 사파리·파이어폭스에 크롬 업데이트를 할 일로 주지 않는다. */
   update: '크롬을 최신 버전으로 업데이트해 주세요.',
+  updateOther: '브라우저를 최신 버전으로 업데이트해 주세요.',
   windows: '업데이트가 안 되면 Windows 10 이상 컴퓨터에서 열어 주세요.',
   action: '크롬 받기'
 } as const;
@@ -35,23 +37,24 @@ function escapeHtml(text: string): string {
 
 // CSS 파일을 받기 전에 문서를 갈아 끼우므로 테마 변수를 쓸 수 없다. 그래서 색 거울(meta-theme-color)의 밝게 색을 직접 쓴다.
 function noticeBody(): string {
-  const panel = `max-width:28rem;margin:15vh auto 0;padding:2rem;border-radius:1rem;background:${BRAND_MARK_COLORS.panel}`;
+  const panel = `display:block;max-width:28rem;margin:15vh auto 0;padding:2rem;border-radius:1rem;background:${BRAND_MARK_COLORS.panel}`;
   const button = `display:inline-block;margin-top:1.5rem;padding:0.75rem 1.25rem;border-radius:0.75rem;background:${BRAND_MARK_COLORS.brand};color:${BRAND_MARK_COLORS.onBrand};font-weight:600;text-decoration:none`;
   return (
     `<body style="margin:0;padding:0 1rem;background:${META_THEME_COLORS.light};color:${BRAND_MARK_COLORS.ink};font-family:'Malgun Gothic',sans-serif;line-height:1.6">` +
     `<main id="old-browser-notice" style="${panel}">` +
     `<h1 style="margin:0 0 1rem;font-size:1.375rem;line-height:1.4">${escapeHtml(OLD_BROWSER_COPY.title)}</h1>` +
     `<p id="old-browser-line" style="margin:0 0 0.5rem"></p>` +
-    `<p style="margin:0 0 0.5rem">${escapeHtml(OLD_BROWSER_COPY.update)}</p>` +
+    `<p id="old-browser-update" style="margin:0 0 0.5rem"></p>` +
     `<p style="margin:0">${escapeHtml(OLD_BROWSER_COPY.windows)}</p>` +
-    `<a href="${CHROME_DOWNLOAD_URL}" target="_blank" rel="noopener noreferrer" style="${button}">${escapeHtml(OLD_BROWSER_COPY.action)}</a>` +
+    `<a href="${CHROME_DOWNLOAD_URL}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(OLD_BROWSER_COPY.action)} (새 탭)" style="${button}">${escapeHtml(OLD_BROWSER_COPY.action)}</a>` +
     `</main></body>`
   );
 }
 
 /**
- * root layout `<head>` 맨 앞에 싣는 script 글이다. 오래된 브라우저도 읽어야 하므로 ES5 문법만 쓴다. 기능이 모자라면 남은 받기를
- * 멈추고(번들이 돌아 "문제가 생겼어요"로 덮지 않게) 문서를 안내 한 장으로 바꾼다. 브라우저 이름은 안내 문장에만 쓴다.
+ * root layout `<head>`의 첫 사용자 script로 싣는 글이다. React가 stylesheet·async 번들 script를 그 앞으로 끌어올리므로 문서의 맨 앞은
+ * 아니다 — 그래서 캐시에서 번들이 먼저 돌 수 있는 재방문도 실제 옛 크롬으로 확인한다(ADR 0126 결정 5). 오래된 브라우저도 읽어야 하므로
+ * ES5 문법만 쓴다. 기능이 모자라면 남은 받기를 멈추고 문서를 안내 한 장으로 바꾼다. 브라우저 이름은 안내 문장과 할 일을 고르는 데만 쓴다.
  */
 export function buildOldBrowserGuardScript(): string {
   const head =
@@ -65,9 +68,12 @@ export function buildOldBrowserGuardScript(): string {
     "else if((m=/Version\\/(\\d+)[^ ]* .*Safari/.exec(u)))n='사파리 '+m[1];",
     `var known=${JSON.stringify(OLD_BROWSER_COPY.knownBrowser)},unknown=${JSON.stringify(OLD_BROWSER_COPY.unknownBrowser)};`,
     'var line=n?known.replace("{browser}",n):unknown;',
+    `var todo=n&&n.indexOf('크롬')===0?${JSON.stringify(OLD_BROWSER_COPY.update)}:${JSON.stringify(OLD_BROWSER_COPY.updateOther)};`,
     'try{window.stop();}catch(e){}',
-    `document.documentElement.innerHTML=${JSON.stringify(head + noticeBody())};`,
+    // 아주 옛 브라우저(IE9 이하)는 html 요소의 innerHTML을 바꾸지 못하므로 body에라도 넣는다.
+    `try{document.documentElement.innerHTML=${JSON.stringify(head + noticeBody())};}catch(e){if(document.body)document.body.innerHTML=${JSON.stringify(noticeBody().replace(/^<body[^>]*>|<\/body>$/g, ''))};}`,
     "var p=document.getElementById('old-browser-line');if(p)p.textContent=line;",
+    "var q=document.getElementById('old-browser-update');if(q)q.textContent=todo;",
     '})();'
   ].join('');
 }
