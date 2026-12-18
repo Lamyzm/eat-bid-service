@@ -5,16 +5,47 @@
 import { cssVars } from '@/shared/lib/css-vars';
 
 const TILES: ReadonlyArray<readonly [string, number, number]> = [
-  ['서울', 1, 0], ['강원', 2, 0], ['인천', 0, 1], ['경기', 1, 1], ['충북', 2, 1], ['경북', 3, 1], ['충남', 0, 2], ['세종', 1, 2],
-  ['대전', 2, 2], ['대구', 3, 2], ['울산', 4, 2], ['전북', 1, 3], ['경남', 3, 3], ['부산', 4, 3], ['광주', 0, 4], ['전남', 1, 4], ['제주', 1, 6]
+  ['서울', 1, 0],
+  ['강원', 2, 0],
+  ['인천', 0, 1],
+  ['경기', 1, 1],
+  ['충북', 2, 1],
+  ['경북', 3, 1],
+  ['충남', 0, 2],
+  ['세종', 1, 2],
+  ['대전', 2, 2],
+  ['대구', 3, 2],
+  ['울산', 4, 2],
+  ['전북', 1, 3],
+  ['경남', 3, 3],
+  ['부산', 4, 3],
+  ['광주', 0, 4],
+  ['전남', 1, 4],
+  ['제주', 1, 6]
 ];
-const SEATS: Readonly<Record<string, number>> = { 경남: 4, 부산: 2, 울산: 1, 대구: 1, 경북: 1, 전남: 1, 경기: 1, 충남: 1 };
+const SEATS: Readonly<Record<string, number>> = {
+  경남: 4,
+  부산: 2,
+  울산: 1,
+  대구: 1,
+  경북: 1,
+  전남: 1,
+  경기: 1,
+  충남: 1
+};
 const STEP = 76;
 
 export function TileMap() {
   let order = 0;
   return (
-    <svg className='tmap' width='380' height='470' viewBox='0 0 380 532' role='img' aria-label='시도별 사업장 수 예시 지도, 모두 12곳'>
+    <svg
+      className='tmap'
+      width='380'
+      height='470'
+      viewBox='0 0 380 532'
+      role='img'
+      aria-label='시도별 사업장 수 예시 지도, 모두 12곳'
+    >
       {TILES.map(([name, column, row]) => {
         const x = column * STEP;
         const y = row * STEP;

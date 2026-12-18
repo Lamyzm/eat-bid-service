@@ -47,14 +47,17 @@ export function StorySection() {
                 <div className='big num'>
                   <b>{group.better}</b>
                 </div>
-                <div className='src'>AI 추천 값으로 계산하면 실제보다 낙찰 건수가 늘어나는 업체</div>
+                <div className='src'>
+                  AI 추천 값으로 계산하면 실제보다 낙찰 건수가 늘어나는 업체
+                </div>
               </div>
             );
           })}
         </div>
         <p className='src'>
-          2025년 9월부터 2026년 11월까지 업체마다 실제로 넣은 하한율 90% 공고에서 값만 AI 추천 값으로 바꿨어요. 다른 업체가 넣은 값과
-          예정가격은 그대로 두고, 그 업체 한 곳만 AI 추천 값을 쓴다고 보고 계산했어요.
+          2025년 9월부터 2026년 11월까지 업체마다 실제로 넣은 하한율 90% 공고에서 값만 AI 추천
+          값으로 바꿨어요. 다른 업체가 넣은 값과 예정가격은 그대로 두고, 그 업체 한 곳만 AI 추천
+          값을 쓴다고 보고 계산했어요.
         </p>
       </div>
     </section>

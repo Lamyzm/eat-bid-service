@@ -5,13 +5,57 @@ import { cssVars } from '@/shared/lib/css-vars';
 
 export function StartSection() {
   return (
-<section className="pad" data-rail="8" data-p=""><div className="wrap">
-<p className="eyebrow">이용 방법</p><h2 className="t">이렇게 시작하면 돼요</h2>
-<div className="three"><div className="line"><i></i></div>
-<div className="s"><div className="n3" style={cssVars({ '--at': '.3' })}>1</div><b>이용 신청</b><span>Google 계정으로 로그인하고 사업자등록번호를 입력해요</span></div>
-<div className="s"><div className="n3" style={cssVars({ '--at': '.6' })}>2</div><b>승인</b><span>담당자가 확인하면 이용권이 열려요</span></div>
-<div className="s"><div className="n3" style={cssVars({ '--at': '.92' })}>3</div><b>사용</b><span>eaT 화면 옆에서 AI 추천 값을 확인해요</span></div></div>
-<div className="tip"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z" style={{ fill: 'var(--l1-f5b400)' }} /><rect x="8.5" y="18.5" width="7" height="2.5" rx="1.2" style={{ fill: 'var(--l1-c08400)' }} /></svg><div><b>알아 두면 좋아요</b> 처음 몇 주는 평소 넣던 값과 AI 추천 값을 함께 기록해 보세요. 우리 업체에 잘 맞는지 확인할 수 있어요.</div></div>
-</div></section>
+    <section className='pad' data-rail='8' data-p=''>
+      <div className='wrap'>
+        <p className='eyebrow'>이용 방법</p>
+        <h2 className='t'>이렇게 시작하면 돼요</h2>
+        <div className='three'>
+          <div className='line'>
+            <i></i>
+          </div>
+          <div className='s'>
+            <div className='n3' style={cssVars({ '--at': '.3' })}>
+              1
+            </div>
+            <b>이용 신청</b>
+            <span>Google 계정으로 로그인하고 사업자등록번호를 입력해요</span>
+          </div>
+          <div className='s'>
+            <div className='n3' style={cssVars({ '--at': '.6' })}>
+              2
+            </div>
+            <b>승인</b>
+            <span>담당자가 확인하면 이용권이 열려요</span>
+          </div>
+          <div className='s'>
+            <div className='n3' style={cssVars({ '--at': '.92' })}>
+              3
+            </div>
+            <b>사용</b>
+            <span>eaT 화면 옆에서 AI 추천 값을 확인해요</span>
+          </div>
+        </div>
+        <div className='tip'>
+          <svg width='28' height='28' viewBox='0 0 24 24' aria-hidden='true'>
+            <path
+              d='M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z'
+              style={{ fill: 'var(--l1-f5b400)' }}
+            />
+            <rect
+              x='8.5'
+              y='18.5'
+              width='7'
+              height='2.5'
+              rx='1.2'
+              style={{ fill: 'var(--l1-c08400)' }}
+            />
+          </svg>
+          <div>
+            <b>알아 두면 좋아요</b> 처음 몇 주는 평소 넣던 값과 AI 추천 값을 함께 기록해 보세요.
+            우리 업체에 잘 맞는지 확인할 수 있어요.
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
