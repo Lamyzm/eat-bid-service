@@ -25,10 +25,10 @@ export const SENTENCE_GATE_PULL_REQUEST = 494;
 export const WIDTH_GATE_PULL_REQUEST = 973;
 
 /**
- * `기준 시안`·`대조 사진` 줄과 확정 시안 장부를 들여온 pull request 번호다(#1102 — 랜딩 PR #1097이 확정 고해상도를 보지 않고
+ * `기준 시안`·`대조 사진` 줄과 확정 시안 장부를 들여온 pull request 번호다(#1102·PR #1104 — 랜딩 PR #1097이 확정 고해상도를 보지 않고
  * 만들어져 병합된 뒤 사장님 지시). 이 PR이 병합되기 전에 연 화면 PR은 그 둘을 빼고 판정한다.
  */
-export const SOURCE_GATE_PULL_REQUEST = 1103;
+export const SOURCE_GATE_PULL_REQUEST = 1104;
 
 /** 본문에서 찾는 절 머리. PR 템플릿과 `apps/web/AGENTS.md` "디자인 리뷰"가 같은 글자를 쓴다. */
 export const SECTION_HEADING = "## 디자인 리뷰";
