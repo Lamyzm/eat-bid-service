@@ -3,6 +3,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 
 import { HeroSkeleton } from '@/app/(workspace)/results/_components/hero-skeleton';
 import { ResultsBoard } from '@/app/(workspace)/results/_components/results-board';
+import { ResultsTop } from '@/app/(workspace)/results/_components/results-top';
 
 const ROWS = [0, 1, 2, 3, 4, 5, 6, 7];
 
@@ -10,11 +11,15 @@ export function OthersScreenSkeleton() {
   return (
     <ResultsBoard label='내 지역 다른 공고'>
       <div aria-hidden>
-        <HeroSkeleton />
-        <div className='flex items-center gap-3 p-2 pt-3'>
-          <Skeleton className='h-chip w-56 rounded-chip' />
-          <Skeleton className='h-chip w-40 rounded-chip' />
-        </div>
+        <ResultsTop
+          hero={<HeroSkeleton />}
+          conditions={
+            <>
+              <Skeleton className='h-chip w-56 rounded-chip' />
+              <Skeleton className='h-chip w-40 rounded-chip' />
+            </>
+          }
+        />
         <div className='mt-2 grid'>
           {ROWS.map((index) => (
             <Skeleton key={index} className='my-2 h-6 w-full' />

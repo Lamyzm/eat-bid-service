@@ -65,7 +65,8 @@ export function OthersAwards({
                   : // 옛 코드 지역뿐이면 줄이 들어올 수 없다. 0건을 "공고 없음"으로 읽히지 않게 숫자를 비우고 까닭을 말한다.
                     {
                       kind: 'empty',
-                      reason: `이 사업장의 참가제한지역(${view.areas})은 요즘 eaT 공고에 나오지 않아요`
+                      // 지역 이름은 바로 아래 지역 줄이 말한다. 까닭에서 되풀이하지 않는다.
+                      reason: '이 지역은 요즘 eaT 공고에 나오지 않아요'
                     }
               }
             />
@@ -114,7 +115,8 @@ function Body({
         </Button>
       </div>
     );
-  if (read.rows.length === 0) return <EmptyState title='최근 30일 동안 내 지역에 낙찰된 다른 공고가 없어요' />;
+  if (read.rows.length === 0)
+    return <EmptyState title='최근 30일 동안 내 지역에 낙찰된 다른 공고가 없어요' />;
   return (
     <>
       <AwardsList groups={presentAwardGroups(read.rows, read.response.period.throughDate)} />

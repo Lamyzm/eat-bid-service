@@ -94,11 +94,13 @@ function ledgerRow(input: {
   readonly school: string;
   readonly result: MyAuctionLedgerResult;
   readonly seq: number;
+  /** 공고 단위 값(낙찰 값·참여 수)을 정하는 공고 번호다. 같은 공고의 사업장 줄은 같은 값을 갖는다. */
+  readonly auctionSeq: number;
   readonly receiving: boolean;
   readonly winnerName: string;
 }): MyAuctionLedgerRowWire {
   const { result, seq } = input;
-  const winning = `89.${String(400 + (seq % 7) * 37).padStart(3, '0')}0`;
+  const winning = `89.${String(400 + (input.auctionSeq % 7) * 37).padStart(3, '0')}0`;
   const ownRate =
     result === 'won'
       ? winning
@@ -126,7 +128,7 @@ function ledgerRow(input: {
     baseAmount: won('12000000.00'),
     floorRate: pct('90.000'),
     floor: value('89.1000'),
-    bidderCount: 40 + (seq % 50),
+    bidderCount: 40 + (input.auctionSeq % 50),
     outcome,
     own:
       result === 'roster-pending'
@@ -166,6 +168,9 @@ export function myLedgerRows(businessIds: readonly string[]): readonly MyAuction
         businessIds.length > 1 && seq % 4 === 0
           ? [seq % businessIds.length, (seq + 1) % businessIds.length]
           : [seq % businessIds.length];
+      const first: MyAuctionLedgerResult = pending
+        ? 'roster-pending'
+        : (CYCLE[seq % CYCLE.length] ?? 'unknown');
       for (const [order, taker] of takers.entries()) {
         const businessId = businessIds[taker] ?? '';
         rows.push(
@@ -175,12 +180,13 @@ export function myLedgerRows(businessIds: readonly string[]): readonly MyAuction
             openedAt,
             school: SCHOOLS[seq % SCHOOLS.length] ?? '학교',
             // 같은 공고의 둘째 사업장은 낙찰이 아니다 — 한 공고를 두 사업장이 함께 딸 수 없다.
-            result: pending
-              ? 'roster-pending'
-              : order === 0
-                ? (CYCLE[seq % CYCLE.length] ?? 'unknown')
+            // 유찰·결과 모름·명단 대기는 공고 단위라 둘째 사업장도 같다. 낙찰·하한 위·하한미달 공고의 둘째 사업장은 하한 위다.
+            result:
+              order === 0 || first === 'failed' || first === 'unknown' || first === 'roster-pending'
+                ? first
                 : 'above-floor',
             seq: seq + order,
+            auctionSeq: seq,
             receiving: taker < 3,
             winnerName: FIRMS[seq % FIRMS.length] ?? '업체'
           })
@@ -240,8 +246,10 @@ export function myLedgerResponse(query: MyLedgerQuery): MyAuctionLedgerV1Respons
     .filter((row) => query.result === null || row.result === query.result)
     .toSorted(
       (left, right) =>
-        Temporal.Instant.compare(Temporal.Instant.from(right.openedAt), Temporal.Instant.from(left.openedAt)) ||
-        Number(BigInt(right.auctionId) - BigInt(left.auctionId))
+        Temporal.Instant.compare(
+          Temporal.Instant.from(right.openedAt),
+          Temporal.Instant.from(left.openedAt)
+        ) || Number(BigInt(right.auctionId) - BigInt(left.auctionId))
     );
   let rows: readonly MyAuctionLedgerRowWire[];
   let nextCursor: string | null = null;
@@ -349,7 +357,10 @@ export function myAreaAwardsResponse(input: {
     return {
       period: { fromDate: '2026-11-15', throughDate: RESULTS_TODAY },
       businesses: [
-        { businessId: only, areaSource: only === RESULTS_UNSET_AREA_BUSINESS ? 'unset' : 'past-bids' }
+        {
+          businessId: only,
+          areaSource: only === RESULTS_UNSET_AREA_BUSINESS ? 'unset' : 'past-bids'
+        }
       ],
       areas:
         only === RESULTS_LEGACY_AREA_BUSINESS
@@ -361,7 +372,11 @@ export function myAreaAwardsResponse(input: {
       total: 0,
       rows: [],
       nextCursor: null,
-      meta: { asOf: RESULTS_NOW, calculationVersion: 'area-awards-1', roundSummaryBuildId: RESULTS_BUILD_ID }
+      meta: {
+        asOf: RESULTS_NOW,
+        calculationVersion: 'area-awards-1',
+        roundSummaryBuildId: RESULTS_BUILD_ID
+      }
     };
   const all = myAreaAwardRows();
   const start =
