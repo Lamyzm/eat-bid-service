@@ -187,7 +187,7 @@ export function presentOpeningBoard(input: {
     }),
     columns: columns.map(({ notices: _notices, start: _start, ...column }) => column),
     ticks: Array.from({ length: (to - from) / 60 + 1 }, (_unused, index) => from + index * 60).map(
-      (minutes) => ({ label: `${minutes / 60}시`, left: left(minutes) })
+      (minutes) => ({ label: `${String(minutes / 60).padStart(2, '0')}시`, left: left(minutes) })
     ),
     now:
       day.today && nowMinutes >= from && nowMinutes <= to

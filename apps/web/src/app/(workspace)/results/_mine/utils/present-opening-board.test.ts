@@ -59,7 +59,7 @@ describe('결과 머리 개표판(#1143)', () => {
     ]);
     expect(view.columns.reduce((sum, column) => sum + column.lines, 0)).toBe(today().total);
     expect(view.ticks.map((tick) => tick.label)).toEqual([
-      '9시',
+      '09시',
       '10시',
       '11시',
       '12시',
