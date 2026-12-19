@@ -24,7 +24,10 @@ describe('다시 계산한 값으로 옮기기', () => {
   });
 
   test('다시 계산한 값이 없으면 이용권과 상관없이 계산 전이다', () => {
-    const row = withReplayValue({ ...ledgerRow({}), replay: { state: 'none', reason: 'not-offered' } });
+    const row = withReplayValue({
+      ...ledgerRow({}),
+      replay: { state: 'none', reason: 'not-offered' }
+    });
 
     expect(row.eatbid).toEqual({ state: 'none', reason: 'not-computed' });
   });

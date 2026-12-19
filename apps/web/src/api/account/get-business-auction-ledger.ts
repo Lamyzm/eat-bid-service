@@ -31,7 +31,12 @@ export interface BusinessAuctionLedgerInput {
 }
 
 function includeOf(input: BusinessAuctionLedgerInput): ('before-pass' | 'report' | 'replay')[] {
-  const base = input.includeReport === true ? (['report'] as const) : input.includeBeforePass === true ? (['before-pass'] as const) : [];
+  const base =
+    input.includeReport === true
+      ? (['report'] as const)
+      : input.includeBeforePass === true
+        ? (['before-pass'] as const)
+        : [];
   return [...base, ...(input.includeReplay === true ? (['replay'] as const) : [])];
 }
 

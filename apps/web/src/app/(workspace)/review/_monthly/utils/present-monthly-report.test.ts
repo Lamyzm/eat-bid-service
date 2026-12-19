@@ -85,7 +85,9 @@ describe('월별 보고 숫자', () => {
     expect(exclusionOf(reportRow({ awardMethod: QUALIFIED }))).toBe('not-lowest-price');
     expect(exclusionOf(reportRow({ outcome: { state: 'failed' } }))).toBe('failed');
     // eatbid 값이 없다는 것은 셈 밖 까닭이 아니다 — 실제 낙찰은 값 유무와 상관없이 센다(PDR-0034).
-    expect(exclusionOf(reportRow({ eatbid: { state: 'none', reason: 'not-computed' } }))).toBeNull();
+    expect(
+      exclusionOf(reportRow({ eatbid: { state: 'none', reason: 'not-computed' } }))
+    ).toBeNull();
     expect(exclusionOf(reportRow({}))).toBeNull();
   });
 
@@ -113,7 +115,10 @@ describe('월별 보고 숫자', () => {
         inSample: true
       }
     });
-    const view = presentMonthlyReport([{ businessId: '3', name: '가온축산', rows: [row] }], '2026-11');
+    const view = presentMonthlyReport(
+      [{ businessId: '3', name: '가온축산', rows: [row] }],
+      '2026-11'
+    );
     const line = view.businesses[0];
     expect(line?.notices[0]?.oursInSample).toBe(true);
     expect(line?.notices[0]?.oursResult).toBe('won');

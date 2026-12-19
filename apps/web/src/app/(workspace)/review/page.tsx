@@ -67,7 +67,10 @@ async function ReviewLoader({ searchParams }: Props) {
         });
         return read.kind !== 'ledger'
           ? read
-          : { ...read, response: { ...read.response, rows: read.response.rows.map(withReplayValue) } };
+          : {
+              ...read,
+              response: { ...read.response, rows: read.response.rows.map(withReplayValue) }
+            };
       },
       // 운영자가 아니면 업체 조회를 보내지 않는다. 권한의 권위는 서버 guard다.
       operator: operator

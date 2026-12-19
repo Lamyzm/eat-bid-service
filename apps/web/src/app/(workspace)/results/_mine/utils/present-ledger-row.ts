@@ -144,7 +144,7 @@ function resultOf(row: MyAuctionLedgerRowWire): LedgerRowView['result'] {
  * eatbid 추천값이 없는 까닭이다. 끝난 공고의 값은 이용권과 상관없이 지금 방식으로 다시 계산해 보이므로(아래 `thenRateOf`, PDR-0034), 값이
  * 없는 줄은 "계산한 값이 없다" 하나다(하한 88% 공고, 아직 다시 계산하지 않은 공고). 이용권 이야기는 앞으로 넣을 공고의 값 칸만 한다(#1150).
  */
-const NO_VALUE_REASON = '계산된 값이 없어요';
+const NO_VALUE_REASON = '값을 계산하지 못했어요';
 
 /**
  * eatbid 추천값이다. 지금 방식으로 다시 계산한 값(`replay`)이 먼저다 — 성적의 `eatbid 값이었다면`과 같은 값이어야 같은 공고가 두 화면에서

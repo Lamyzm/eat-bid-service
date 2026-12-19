@@ -64,7 +64,7 @@ function evidenceText(view: MonthlyReportView): string {
   const unvalued =
     view.withoutValue === 0
       ? ''
-      : ` eatbid 값을 계산하지 못한 ${formatCount(view.withoutValue)}은 eatbid 값 칸에서 뺐어요.`;
+      : ` eatbid 값이 없는 ${formatCount(view.withoutValue)}은 eatbid 값 집계에서 뺐어요.`;
   return `${base}${excluded}${unvalued}`;
 }
 
@@ -116,10 +116,7 @@ export function MonthlyReport({ view }: { readonly view: MonthlyReportView }) {
         <Verdict view={view} />
         <div className='monthly-single'>
           <section aria-labelledby='monthly-months-title' className={`${PANEL} pb-2`}>
-            <PanelTitle
-              id='monthly-months-title'
-              title={`${only.name} · 월별`}
-            />
+            <PanelTitle id='monthly-months-title' title={`${only.name} · 월별`} />
             <MonthLines business={only} />
             <p className='px-4 pt-2 pb-2 text-table text-ink-3'>{evidenceText(view)}</p>
           </section>
@@ -143,10 +140,7 @@ export function MonthlyReport({ view }: { readonly view: MonthlyReportView }) {
           aria-labelledby='monthly-summary-title'
           className={`${PANEL} monthly-summary pb-2`}
         >
-          <PanelTitle
-            id='monthly-summary-title'
-            title={`사업장마다 ${monthText}`}
-          />
+          <PanelTitle id='monthly-summary-title' title={`사업장마다 ${monthText}`} />
           <BusinessLines
             view={view}
             openId={openId}

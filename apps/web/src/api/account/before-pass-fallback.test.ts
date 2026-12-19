@@ -50,9 +50,9 @@ describe('before-pass를 모르는 옛 server의 400(#1150)', () => {
 
   test('400이 아닌 실패는 다시 읽지 않고 그대로 던진다', async () => {
     const queries: unknown[] = [];
-    expect(getMyAuctionOutcomeWith(requestDouble(queries, 503), { auctionId: '7' })).rejects.toBeInstanceOf(
-      HttpProblemError
-    );
+    expect(
+      getMyAuctionOutcomeWith(requestDouble(queries, 503), { auctionId: '7' })
+    ).rejects.toBeInstanceOf(HttpProblemError);
     expect(getMyLedgerWith(requestDouble(queries, 503), { conditions })).rejects.toBeInstanceOf(
       HttpProblemError
     );

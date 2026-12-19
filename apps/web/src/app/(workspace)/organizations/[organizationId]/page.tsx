@@ -40,7 +40,10 @@ async function SchoolLoader({ params }: Props) {
       const read = await getOrganizationAuctionLedgerFromServer({ ...input, replay: true });
       return read.kind !== 'ledger'
         ? read
-        : { ...read, response: { ...read.response, rows: read.response.rows.map(withReplayValue) } };
+        : {
+            ...read,
+            response: { ...read.response, rows: read.response.rows.map(withReplayValue) }
+          };
     },
     readProfile: getOrganizationProfileFromServer,
     readBidders: listOrganizationBiddersFromServer,
