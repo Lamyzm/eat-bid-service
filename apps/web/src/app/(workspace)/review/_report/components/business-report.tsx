@@ -13,9 +13,14 @@ import type { Ratio } from '@/app/(workspace)/review/_utils/report-numbers';
 import { NO_VALUE_WORD } from '@/app/(workspace)/review/_utils/report-period';
 import type { BusinessReport, SeriesLine } from '../utils/present-report';
 
-/** 두 줄 묶음 머리다. 견준 공고 수가 두 줄의 분모이고, 유찰·결과 모름은 섞였을 때만 뺀 수를 붙인다(결과 화면 띠와 같은 말). */
+/**
+ * 두 줄 묶음 머리다. 견준 공고 수가 두 줄의 분모이고, 유찰·결과 모름은 섞였을 때만 뺀 수를 붙인다(결과 화면 띠와 같은 말). eatbid 값이 있던
+ * 공고로 견줄 때는 그 바탕을 머리에 적는다 — 아래 `넣은 공고 전체` 줄의 내 낙찰 수와 다른 까닭이 보이지 않으면 내 낙찰을 줄여 보인 것처럼
+ * 읽힌다(#1150 총괄 지적). 값이 하나도 없던 기간은 낙찰로 끝난 넣은 공고 전체로 세므로 바탕 말을 붙이지 않는다.
+ */
 function compareHead(report: BusinessReport): string {
-  const parts = [`낙찰 · ${formatCount(report.compared)} 중`];
+  const base = report.noValue === null ? 'eatbid 값이 있던 공고 ' : '';
+  const parts = [`낙찰 · ${base}${formatCount(report.compared)} 중`];
   if (report.failedExcluded > 0) parts.push(`유찰 ${formatCount(report.failedExcluded)} 제외`);
   if (report.unknownExcluded > 0)
     parts.push(`결과 모름 ${formatCount(report.unknownExcluded)} 제외`);
@@ -253,7 +258,7 @@ export function BusinessReportTable({
         className='flex flex-wrap items-baseline gap-x-8 gap-y-2 border-t border-line px-4 pt-3'
       >
         {/* 이 줄은 내 값만 센다. 바로 위 eatbid 값 줄과 엮어 읽히지 않게 줄 머리에 이름을 둔다. */}
-        <p className='text-label font-bold text-ink-1'>내 값</p>
+        <p className='text-label font-bold text-ink-1'>내 값 · 넣은 공고 전체</p>
         <RatioFact label='하한 위 비율' ratio={report.floor.above} />
         <p className='flex items-baseline gap-2'>
           <span className='text-label text-ink-2'>하한미달</span>
