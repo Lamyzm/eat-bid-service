@@ -126,7 +126,7 @@ export class FirmDetailController {
         supplierPartyId: BigInt(supplierPartyId),
         scope: scopeOf(query),
         mostEnteredByDefault: query.bundle === "most-entered",
-      })));
+      })), { includeTopDetails: query.include === "top-details" });
     } catch (error) {
       throw httpFailure(error);
     }
