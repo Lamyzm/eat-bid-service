@@ -23618,10 +23618,15 @@
             "in": "query",
             "name": "include",
             "schema": {
-              "enum": [
-                "before-opening"
-              ],
-              "type": "string"
+              "items": {
+                "enum": [
+                  "before-opening"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
             }
           }
         ],

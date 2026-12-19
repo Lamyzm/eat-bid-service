@@ -45,7 +45,7 @@ describe("계정 단위 장부 query(#924)", () => {
   });
 
   test("개찰 전 줄은 include=before-opening 하나로만 부르고 다른 덧붙임 값은 받지 않는다(#1113)", () => {
-    expect(myAuctionLedgerQuerySchema.parse({ include: "before-opening" })).toEqual({ include: "before-opening" });
+    expect(myAuctionLedgerQuerySchema.parse({ include: "before-opening" })).toEqual({ include: ["before-opening"] });
     expect(myAuctionLedgerQuerySchema.safeParse({ include: "winner" }).success).toBe(false);
     expect(myAuctionLedgerQuerySchema.safeParse({ result: "before-opening" }).success).toBe(false);
   });

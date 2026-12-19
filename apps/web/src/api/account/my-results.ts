@@ -60,7 +60,7 @@ export async function getMyLedgerWith(
     ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
     ...(input.ids === undefined ? {} : { ids: [...input.ids] }),
     // 개찰 전 줄은 첫 쪽에서만 묻는다. 서버도 쪽 키·다시 읽기 요청에는 싣지 않는다.
-    ...(firstPage ? { include: 'before-opening' } : {})
+    ...(firstPage ? { include: ['before-opening'] } : {})
   });
   try {
     return {

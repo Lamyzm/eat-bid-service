@@ -50,7 +50,7 @@ export function myResultsFixtureResponse(request: Request): Response | undefined
           result: resultOf(searchParams.get('result')),
           cursor: searchParams.get('cursor'),
           ids: searchParams.getAll('ids'),
-          include: searchParams.get('include') === 'before-opening'
+          include: searchParams.getAll('include').includes('before-opening')
         })
       )
     );
