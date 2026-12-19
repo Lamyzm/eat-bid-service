@@ -13,7 +13,7 @@ export function NoticeMapScreenSkeleton() {
             aria-label='내 지역 낙찰 소식'
             className='map-feed rounded-panel bg-panel shadow-panel'
           >
-            <div className='px-4 pt-3.5 pb-2'>
+            <div className='box-content flex h-chip items-center px-4 pt-3 pb-1'>
               <Skeleton className='h-5 w-32' />
             </div>
             <FeedSkeletonRows />

@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 
-import { myAreaBusinessCounts, tileMapResponse } from '@/app/(workspace)/map/__fixtures__/notice-map';
+import {
+  myAreaBusinessCounts,
+  tileMapResponse
+} from '@/app/(workspace)/map/__fixtures__/notice-map';
 import {
   NATIONAL_KEY,
   presentTileMap,

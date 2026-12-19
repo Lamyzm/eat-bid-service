@@ -12,7 +12,7 @@ export interface FeedRowView {
   readonly key: string;
   readonly organizationId: string;
   readonly school: string;
-  /** 오늘 개찰이면 `10:20`, 앞날이면 `12-18`이다. */
+  /** 오늘 개찰이면 `10:20`, 앞날이면 `12월 18일`이다(같은 화면 기간 글과 같은 꼴). */
   readonly time: string;
   /** 낙찰 업체 실명이다. 같은 값으로 둘 이상이 내 가릴 수 없으면 null이다. */
   readonly winner: string | null;
@@ -25,7 +25,7 @@ const zoned = (instant: string) => Temporal.Instant.from(instant).toZonedDateTim
 function timeOf(openedAt: string, today: string): string {
   const time = zoned(openedAt);
   const day = time.toPlainDate().toString();
-  if (day !== today) return day.slice(5);
+  if (day !== today) return `${time.month}월 ${time.day}일`;
   return `${String(time.hour).padStart(2, '0')}:${String(time.minute).padStart(2, '0')}`;
 }
 

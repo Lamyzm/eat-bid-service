@@ -34,6 +34,11 @@ test('공고 지도가 소식 판·칸 지도·고른 지역 판을 그리고 �
     await expect(picked).toHaveAttribute('data-mine', 'true');
     const name = ((await picked.getAttribute('aria-label')) ?? '').split(' 낙찰 공고')[0] ?? '';
     await expect(page.getByRole('heading', { name, level: 3 })).toBeVisible();
+    // 첫 30줄 뒤 나머지는 결과 탭으로 잇는다.
+    await expect(page.getByRole('link', { name: /건 모두 보기/ })).toHaveAttribute(
+      'href',
+      '/results/others'
+    );
     await expectNoComputedGreen(page);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

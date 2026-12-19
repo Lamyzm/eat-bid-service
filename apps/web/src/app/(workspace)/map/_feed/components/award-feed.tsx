@@ -10,6 +10,7 @@ import type { PrivateWorkspaceScope } from '@/api/account';
 import { ForbiddenNotice } from '@/capabilities/account';
 import { ArrivedMark, queuedText } from '@/capabilities/live-intake';
 import { buildAuctionRoute } from '@/routing/auction';
+import { formatCount } from '@/shared/lib/number-format';
 import { Button } from '@/shared/ui/button';
 import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -101,6 +102,17 @@ function FeedBody({ read }: { readonly read: ReturnType<typeof useAwardFeed> }) 
               </li>
             ))}
           </ul>
+          {/* 이 판은 첫 30줄만 보인다. 머리의 건수가 전부를 말하므로 나머지는 같은 목록을 쪽으로 펼치는 결과 탭으로 잇는다. */}
+          {read.response.total > rows.length ? (
+            <div className='border-t border-line px-4 py-3'>
+              <Link
+                href='/results/others'
+                className='text-label font-semibold text-brand-strong hover:underline'
+              >
+                {formatCount(read.response.total)} 모두 보기 ›
+              </Link>
+            </div>
+          ) : null}
         </>
       );
     }
