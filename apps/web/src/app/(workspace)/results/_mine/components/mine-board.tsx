@@ -35,7 +35,7 @@ import { useLedgerRows } from '../hooks/use-ledger-rows';
 import { presentLedgerGroups } from '../utils/present-ledger-groups';
 import { presentMineHead } from '../utils/present-mine-head';
 import { BusinessFilter } from '@/app/(workspace)/results/_components/business-filter';
-import { monthHref } from '@/app/(workspace)/results/_utils/results-search';
+import { monthHref, othersHref } from '@/app/(workspace)/results/_utils/results-search';
 import { ResultsBoard } from '@/app/(workspace)/results/_components/results-board';
 import { ResultsTop } from '@/app/(workspace)/results/_components/results-top';
 import { LedgerList } from './ledger-list';
@@ -184,18 +184,28 @@ export function MineBoard({
       />
       {!filtered && nothingPut ? (
         // 넣은 공고가 없는 달은 달 이름으로 말하고 앞 달로 건너가게 한다(시안 R3 빈 달). `이번 달`로 말하면 지난달에 틀린다.
+        // 달 초에는 넣은 공고가 없는 날이 많아 첫 화면이 빈 칸으로 끝나지 않게 내 지역 다른 공고로도 이어 준다(2026-12-19 사장님 제보).
         <div className='mt-4'>
           <EmptyState
             title={`${head.monthLabel}에 넣은 공고가 없어요`}
+            description='내 지역에서 다른 업체가 몇 %에 낙찰받았는지는 지금 볼 수 있어요'
             action={
-              head.previous === null ? undefined : (
+              <div className='flex flex-wrap gap-2'>
+                {head.previous === null ? null : (
+                  <Link
+                    href={monthHref(head.previous.month, latestMonth, conditions.businessIds)}
+                    className={buttonVariants({ variant: 'secondary' })}
+                  >
+                    {head.previous.label} 결과 보기
+                  </Link>
+                )}
                 <Link
-                  href={monthHref(head.previous.month, latestMonth, conditions.businessIds)}
+                  href={othersHref(conditions.businessIds)}
                   className={buttonVariants({ variant: 'secondary' })}
                 >
-                  {head.previous.label} 결과 보기
+                  내 지역 다른 공고 보기
                 </Link>
-              )
+              </div>
             }
           />
         </div>

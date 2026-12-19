@@ -48,6 +48,10 @@ function ColumnHead({ copy }: { readonly copy: number }) {
   );
 }
 
+/**
+ * 줄의 링크는 미리 불러오지 않는다. 목록이 화면에 들어오는 순간 줄마다 공고·학교 화면을 서버에서 그려 첫 화면과 서버를 다투었다(2026-12-19
+ * 운영 측정, 탭을 연 직후 미리 불러오기 11건). 누를 때 읽는다.
+ */
 function AwardRow({ row }: { readonly row: AwardRowView }) {
   return (
     <div
@@ -56,7 +60,11 @@ function AwardRow({ row }: { readonly row: AwardRowView }) {
       className='awards-cols h-full rounded-row border-b border-line px-(--spacing-cell-first) text-table font-medium text-ink-1 hover:bg-press'
     >
       <div role='cell' className='awards-cell-time font-normal text-ink-3 tabular-nums'>
-        <Link href={buildAuctionRoute({ auctionId: row.auctionId })} className='hover:text-ink-1'>
+        <Link
+          href={buildAuctionRoute({ auctionId: row.auctionId })}
+          prefetch={false}
+          className='hover:text-ink-1'
+        >
           {row.time}
           <span className='sr-only'> 개찰 {row.school} 공고 상세</span>
         </Link>
@@ -64,6 +72,7 @@ function AwardRow({ row }: { readonly row: AwardRowView }) {
       <div role='cell' className='awards-cell-school flex min-w-0 items-baseline gap-2'>
         <Link
           href={buildSchoolRoute({ organizationId: row.organizationId })}
+          prefetch={false}
           className='min-w-0 truncate font-semibold hover:underline'
         >
           {row.school}
