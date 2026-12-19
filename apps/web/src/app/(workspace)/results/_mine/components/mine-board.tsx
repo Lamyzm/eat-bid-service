@@ -128,7 +128,6 @@ export function MineBoard({
       ? null
       : conditions.result;
   const mode = chosen === null ? 'all' : chosen === 'before-opening' ? 'before' : 'filtered';
-  const latestMonth = head.months.at(-1)?.month ?? response.month;
   const picked = businesses.find((business) => business.id === conditions.businessIds[0]);
   const subject = picked === undefined || businesses.length < 2 ? null : shortFirmName(picked.name);
   const groups = presentLedgerGroups({
@@ -211,7 +210,7 @@ export function MineBoard({
             action={
               head.previous === null ? undefined : (
                 <Link
-                  href={monthHref(head.previous.month, latestMonth, conditions.businessIds)}
+                  href={monthHref(head.previous.month, conditions.businessIds)}
                   className={buttonVariants({ variant: 'secondary' })}
                 >
                   {head.previous.label} 결과 보기
