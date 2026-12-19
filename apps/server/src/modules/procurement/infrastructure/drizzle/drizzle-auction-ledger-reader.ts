@@ -15,13 +15,15 @@ import type {
   AuctionLedgerReader,
   AuctionLedgerWindow,
 } from "../../application/auction-ledger-reader";
+import type { CodeReferenceRecord } from "../../application/auction-reader";
 import { latestRevisionOrder } from "../../../../platform/database/latest-revision-order";
 import { bigintArrayLiteral } from "../../../../platform/database/sql-values";
 import { transactionDatabase, type TransactionHandle } from "../../../../platform/database/unit-of-work";
 import { postgresInstant, type AuctionReadDatabase } from "./drizzle-auction-reader";
 import { activeMartBuildId, ORG_ROUND_SUMMARY } from "./drizzle-mart-build-reader";
 import { organizationLabelSql, supplierPartyLabelSql } from "./organization-label-sql";
-import { bidRateValue, bigintValue, moneyValue, observedBidRateValue, observedLabel } from "./postgres-row-values";
+import { codeLabel } from "./area-market-queries";
+import { bidRateValue, bigintValue, codeReferenceRecord, moneyValue, observedBidRateValue, observedLabel } from "./postgres-row-values";
 
 type PostgresTimestamp = Parameters<typeof postgresInstant>[0];
 
@@ -49,6 +51,8 @@ export type FactRow = Readonly<{
   award_rate: string | null;
   winner_party_id: string | bigint | null;
   winner_label: string | null;
+  /** 장부 사실 SQL만 싣는다. 같은 회차 조각을 쓰는 지도·심화 분석 SQL에는 없다. */
+  award_method_code_value_id?: string | bigint | null;
 }>;
 
 /** 단독입찰 처리 방법 체계다. 코드 뜻은 원천이 함께 준 라벨(`단독입찰 허용함`/`단독입찰 허용안함`)로 확인했다(docs/audit-source census). */
@@ -160,6 +164,7 @@ export function ledgerRoundsCte(
              ${organizationLabelSql(sql`summary.organization_id`)} as organization_label,
              revision.display_bid_no, revision.title,
              summary.base_amount, summary.planned_amount, summary.currency, summary.floor_rate,
+             summary.award_method_code_value_id,
              -- 명단 블록을 관측하지 못한 revision은 줄 수가 null이다. 0곳과 모름을 가른다.
              revision.roster_submission_count is not null as roster_observed,
              roster.bidder_count, roster.lowest_valid_rate, roster.valid_supplier_count,
@@ -220,7 +225,7 @@ function ledgerFactsSql(
            own.lowest_valid_rate::text as own_lowest_valid_rate,
            rounds.valid_supplier_count, rounds.solo_bid_code,
            rounds.award_supplier_party_id, rounds.award_rate::text as award_rate,
-           rounds.winner_party_id, rounds.winner_label
+           rounds.winner_party_id, rounds.winner_label, rounds.award_method_code_value_id
       from rounds
       cross join unnest(${parties}) as party(supplier_party_id)
       left join own
@@ -273,7 +278,12 @@ function instant(value: PostgresTimestamp, column: string): Temporal.Instant {
 }
 
 export function factOf(row: FactRow, withWinner = false): AuctionLedgerFactRecord {
-  return { ...roundFactOf(row, withWinner), supplierPartyId: bigintValue(row.supplier_party_id) };
+  const awardMethod = row.award_method_code_value_id ?? null;
+  return {
+    ...roundFactOf(row, withWinner),
+    supplierPartyId: bigintValue(row.supplier_party_id),
+    awardMethodCodeValueId: awardMethod === null ? null : bigintValue(awardMethod),
+  };
 }
 
 /**
@@ -361,6 +371,21 @@ export class DrizzleAuctionLedgerReader implements AuctionLedgerReader {
     const rows = await rowsOf<{ present: number }>(snapshot, sql`
       select 1 as present from core.organization where organization_id = ${organizationId}::bigint limit 1`);
     return rows.length > 0;
+  }
+
+  async findCodeReferences(snapshot: TransactionHandle, codeValueIds: readonly bigint[]): Promise<ReadonlyMap<bigint, CodeReferenceRecord>> {
+    if (codeValueIds.length === 0) return new Map();
+    const rows = await rowsOf<{ code_value_id: string | bigint; code: string; scheme: string; label: string | null }>(snapshot, sql`
+      select code.code_value_id, code.code, scheme.namespace as scheme, ${codeLabel(sql`code.code_value_id`)} as label
+        from core.code_value code
+        join core.code_scheme scheme on scheme.code_scheme_id = code.code_scheme_id
+       where code.code_value_id = any(${bigintArrayLiteral(codeValueIds)}::bigint[])`);
+    const references = new Map<bigint, CodeReferenceRecord>();
+    for (const row of rows) {
+      const reference = codeReferenceRecord(row.code_value_id, row.code, row.scheme, row.label);
+      if (reference !== null) references.set(reference.codeValueId, reference);
+    }
+    return references;
   }
 
   async listPassPeriods(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly AccountPassPeriod[]> {

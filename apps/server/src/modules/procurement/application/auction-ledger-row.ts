@@ -22,6 +22,7 @@ import { LEARNED_PICK_FLOOR_RATE, learnedPickVersion } from "../domain/learned-p
 import { multipleText } from "../domain/market-position-pick";
 import { plannedComparableToBase } from "../domain/planned-base-comparable";
 import type { AccountPassPeriod, AuctionLedgerFactRecord } from "./auction-ledger-reader";
+import type { CodeReferenceRecord } from "./auction-reader";
 import type { LearnedPickLookup, LearnedPickModelRecord } from "./learned-pick-reader";
 
 /**
@@ -89,6 +90,8 @@ export interface AuctionLedgerRowRecord {
   readonly winner?: LedgerWinner | null;
   /** 이용권 전 값을 물었을 때만 있다. 이용권 안이거나 미리 낸 값이 없으면 null이다. */
   readonly beforePass?: LedgerBeforePass | null;
+  /** 월별 보고 칸(`include=report`)을 물었을 때만 있다. 회차 요약에 낙찰방식이 관측되지 않았으면 null이다. */
+  readonly awardMethod?: CodeReferenceRecord | null;
 }
 
 /** 소수점을 떼어 정수 계수로 만든다. 자리수가 scale보다 길면 던진다 — 조용히 자르면 비교가 틀린다. */

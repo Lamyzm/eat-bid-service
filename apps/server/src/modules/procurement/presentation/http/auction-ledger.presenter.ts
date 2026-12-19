@@ -8,7 +8,7 @@ import {
 } from "@eatbid/contracts";
 import { z } from "zod";
 
-import { baseRelativeBidRateWire, bidRateWire, bigintText, instantText } from "../../../../platform/http/wire";
+import { baseRelativeBidRateWire, bidRateWire, bigintText, codeReferenceWire, instantText } from "../../../../platform/http/wire";
 import type { AuctionLedgerRowRecord, LedgerBeforePass, LedgerRowFacts, LedgerValue, LedgerWinner } from "../../application/auction-ledger-row";
 import type { AuctionLedgerRecord } from "../../application/get-auction-ledger";
 
@@ -64,6 +64,8 @@ export function rowWire(row: AuctionLedgerRowRecord, winnerParty = false): Aucti
       : { state: "none", reason: eatbid.reason },
     ...(row.winner === undefined ? {} : { winner: winnerWire(row.winner, winnerParty) }),
     ...(row.beforePass === undefined ? {} : { beforePass: beforePassWire(row.beforePass) }),
+    // `include=report`를 물은 요청에만 싣는다. 옛 web이 모르는 key를 strict 검증으로 거부하지 않게 한다(#1147).
+    ...(row.awardMethod === undefined ? {} : { awardMethod: codeReferenceWire(row.awardMethod) }),
   };
 }
 

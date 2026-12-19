@@ -72,6 +72,7 @@ function harness(options: {
     findBySupplier: async () => [],
     findByOrganization: async () => [],
     organizationExists: async () => true,
+    findCodeReferences: async () => new Map(),
     listPassPeriods: async () => [],
   };
   const reader: MyAuctionLedgerReader = {

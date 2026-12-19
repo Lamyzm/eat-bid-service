@@ -69,6 +69,7 @@ function harness(options: { readonly rounds?: readonly AreaAwardRoundRecord[] } 
     findBySupplier: async () => [],
     findByOrganization: async () => [],
     organizationExists: async () => true,
+    findCodeReferences: async () => new Map(),
     listPassPeriods: async () => [],
   };
   const reader: AreaAwardsReader = {

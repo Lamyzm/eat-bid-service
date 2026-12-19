@@ -21,7 +21,7 @@ import {
   ComboboxValue
 } from '@/shared/ui/combobox';
 
-import type { BusinessChoice } from '@/app/(workspace)/review/load-review-page';
+import type { BusinessChoice } from '../utils/business-choices';
 
 export function BusinessCombobox({ choices }: { readonly choices: readonly BusinessChoice[] }) {
   const id = useId();

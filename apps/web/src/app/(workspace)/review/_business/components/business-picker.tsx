@@ -4,7 +4,7 @@
  */
 import Link from 'next/link';
 
-import type { BusinessChoice } from '@/app/(workspace)/review/load-review-page';
+import type { BusinessChoice } from '../utils/business-choices';
 
 import { BusinessCombobox } from './business-combobox';
 
