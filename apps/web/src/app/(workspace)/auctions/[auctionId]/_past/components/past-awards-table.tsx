@@ -77,6 +77,10 @@ function PastLine({
   const detailId = useId();
   const mark = picked === null ? undefined : row.marks[picked.businessId];
   const facts = pastFacts(row, showFloor);
+  const winnerName = row.winnerMine ?? row.winnerName;
+  const winner = winnerName ?? '–';
+  // 같은 날 공고가 둘이면 날짜만으로는 단추를 가를 수 없어 업체 이름까지 붙인다.
+  const toggleLabel = [row.dateText, winnerName, '낙찰 자세히 보기'].filter(Boolean).join(' ');
   // 근거 줄은 좁은 표에서만 보이므로 좁은 표의 칸 수(앞 모양·개찰·업체·차이·단추)만큼 잇는다.
   const columns = picked === null ? 4 : 5;
   // 펼친 줄과 그 근거 줄은 한 덩이로 읽히게 사이 선을 지운다. 넓은 표에서는 근거 줄이 없으니 선을 되살린다.
@@ -90,7 +94,7 @@ function PastLine({
             {mark === undefined ? null : <RowMark kind={mark} />}
           </TableCell>
         )}
-        <TableCell className={cn(cell, 'w-32 text-left font-semibold text-ink-1 @lg/table:w-40')}>
+        <TableCell className={cn(cell, 'w-24 text-left font-semibold text-ink-1 @lg/table:w-40')}>
           {row.dateText}
           {row.isThis ? (
             <Badge variant='kit' className='ml-2'>
@@ -99,8 +103,9 @@ function PastLine({
           ) : null}
         </TableCell>
         <TableCell className={cn(cell, 'max-w-0 text-left text-ink-2')}>
-          <span className='flex min-w-0 items-center gap-2'>
-            <span className='truncate'>{row.winnerMine ?? row.winnerName ?? '–'}</span>
+          {/* 이 줄의 주인공은 업체 이름이라 좁은 표에서도 자르지 않고 두 줄까지 감는다(줄 52 안에 14px 두 줄이 든다). */}
+          <span className='flex min-w-0 flex-wrap items-center gap-x-2'>
+            <span className='line-clamp-2 whitespace-normal @lg/table:truncate'>{winner}</span>
             {row.winnerMine === null ? null : <Badge variant='kit'>내 사업장</Badge>}
           </span>
         </TableCell>
@@ -123,7 +128,7 @@ function PastLine({
             type='button'
             aria-expanded={open}
             aria-controls={detailId}
-            aria-label={`${row.dateText} 낙찰 자세히`}
+            aria-label={toggleLabel}
             onClick={() => setOpen((value) => !value)}
             className='inline-flex cursor-pointer items-center justify-center rounded-control after:absolute after:inset-0 after:content-[""] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'
           >
@@ -134,18 +139,10 @@ function PastLine({
           </button>
         </TableCell>
       </TableRow>
-      <TableRow
-        id={detailId}
-        hidden={!open}
-        data-slot='past-awards-detail'
-        className={NARROW_ONLY}
-      >
+      <TableRow id={detailId} hidden={!open} data-slot='past-awards-detail' className={NARROW_ONLY}>
         <TableCell
           colSpan={columns}
-          className={cn(
-            'h-auto bg-press/50 pt-2 pb-4 text-left group-hover/row:bg-press/50',
-            PAD
-          )}
+          className={cn('h-auto bg-press/50 pt-2 pb-4 text-left group-hover/row:bg-press/50', PAD)}
         >
           <dl className='flex flex-wrap gap-x-10 gap-y-2'>
             {facts.map((fact) => (
@@ -202,7 +199,7 @@ export function PastAwardsTable({
             ))}
             <TableHead className={PAD}>하한선과 차이</TableHead>
             <TableHead className={cn('w-10 pl-0 @lg/table:pl-0', NARROW_ONLY)}>
-              <span className='sr-only'>자세히</span>
+              <span className='sr-only'>자세히 보기</span>
             </TableHead>
           </TableRow>
         </TableHeader>

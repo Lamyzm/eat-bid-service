@@ -149,11 +149,11 @@ test.describe('사업장 둘 계정', () => {
     const table = page.locator('section[aria-labelledby="past-table-title"] table');
     await table.scrollIntoViewIfNeeded();
     const heads = table.locator('thead th:visible');
-    await expect(heads).toHaveText([/.+/u, '개찰', '낙찰 업체', '하한선과 차이', '자세히']);
+    await expect(heads).toHaveText([/.+/u, '개찰', '낙찰 업체', '하한선과 차이', '자세히 보기']);
     const first = table.locator('tbody tr').first();
     expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(52);
 
-    const toggle = first.getByRole('button', { name: /낙찰 자세히$/u });
+    const toggle = first.getByRole('button', { name: /낙찰 자세히 보기$/u });
     const detail = table.locator('[data-slot="past-awards-detail"]').first();
     await expect(detail).toBeHidden();
     // 줄 아무 데나 눌러도 열린다 — 끝 칸 단추가 줄 위를 덮는다.
