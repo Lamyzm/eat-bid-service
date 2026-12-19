@@ -29,6 +29,7 @@ import {
   summaryOf,
   type Candidate,
 } from "./my-auction-ledger-candidates";
+import { openingDayOf, type MyAuctionLedgerOpeningDayRecord } from "./my-auction-ledger-opening-day";
 import type { LedgerMonthKeyRecord, MyAuctionLedgerReader, ObservedLedgerRoundRecord } from "./my-auction-ledger-reader";
 import type { MyAuctionLedgerResult } from "./my-auction-ledger-result";
 
@@ -58,6 +59,8 @@ export interface MyAuctionLedgerQuery {
   readonly ids: readonly bigint[] | null;
   /** 이번 달 아직 개찰하지 않은 내 투찰을 함께 읽는다(`include=before-opening`, #1113). 첫 쪽에서만 읽는다. */
   readonly includeBeforeOpening: boolean;
+  /** 결과 머리 개표판의 하루를 함께 낸다(`include=opening-day`, #1143). 첫 쪽에서만 낸다. */
+  readonly includeOpeningDay: boolean;
 }
 
 export type MyAuctionLedgerRowRecord = AuctionLedgerRowRecord & { readonly result: MyAuctionLedgerResult };
@@ -84,6 +87,8 @@ export interface MyAuctionLedgerRecord {
   readonly nextCursor: { readonly auctionAttemptId: bigint; readonly registeredBusinessId: bigint } | null;
   /** 개찰 전 줄이다. 묻지 않았거나 쪽 키·다시 읽기 요청이면 null이다. 줄은 결과 말이 없다 — 결과 union과 섞지 않는다. */
   readonly beforeOpening: { readonly total: number; readonly rows: readonly AuctionLedgerRowRecord[] } | null;
+  /** 개표판 하루다. 묻지 않았거나 첫 쪽이 아니면 `not-asked`, 고른 달에 줄이 없으면 null이다. */
+  readonly openingDay: MyAuctionLedgerOpeningDayRecord | null | "not-asked";
   readonly roundSummaryBuildId: bigint | null;
   readonly learnedValueBuild: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null;
 }
@@ -194,7 +199,7 @@ export class GetMyAuctionLedger {
       : observedCandidatesOf(read.upcoming, read.selected, new Set())
         .filter((candidate) => matchesSearch(candidate.facts, query.searchText))
         .sort(soonestFirst);
-    const before = upcoming?.slice(0, MY_AUCTION_LEDGER_BEFORE_OPENING_ROWS) ?? [];
+    const before = query.includeBeforeOpening ? upcoming?.slice(0, MY_AUCTION_LEDGER_BEFORE_OPENING_ROWS) ?? [] : [];
     const lookups = await this.lookups([...page.rows, ...before], read.passPeriods);
     return {
       asOf,
@@ -206,7 +211,7 @@ export class GetMyAuctionLedger {
       summary,
       rows: page.rows.map((candidate) => rowOf(candidate, read.passPeriods, lookups.byParty)),
       nextCursor: page.nextCursor,
-      beforeOpening: upcoming === null ? null : {
+      beforeOpening: upcoming === null || !query.includeBeforeOpening ? null : {
         total: upcoming.length,
         // 결과 말을 떼어 낸 장부 줄이다. 개찰 전 줄에는 결과가 없다.
         rows: before.map((candidate) => {
@@ -214,6 +219,8 @@ export class GetMyAuctionLedger {
           return row;
         }),
       },
+      // 개표판은 결과 조건을 따르지 않는 그날 줄 전부다 — 결과 칩과 같은 `all`에서 센다.
+      openingDay: upcoming === null || !query.includeOpeningDay ? "not-asked" : openingDayOf({ opened: all, upcoming, month, asOf }),
       roundSummaryBuildId: read.roundSummaryBuildId,
       learnedValueBuild: lookups.valueBuild,
     };
@@ -234,7 +241,8 @@ export class GetMyAuctionLedger {
     const supplierPartyIds = partiesOf(selected);
     const registeredBusinessIds = selected.map((business) => business.registeredBusinessId);
     // 개찰 전 줄은 첫 쪽에만 싣는다. 쪽 키·다시 읽기 요청까지 실으면 쪽마다 같은 줄을 다시 읽는다.
-    const wantsUpcoming = query.includeBeforeOpening && query.cursor === null && query.ids === null;
+    // 개표판의 오늘도 개찰 전 줄을 쓰므로 둘 중 하나만 물어도 읽는다. 무엇을 실을지는 `read`가 가른다.
+    const wantsUpcoming = (query.includeBeforeOpening || query.includeOpeningDay) && query.cursor === null && query.ids === null;
     const empty = { selected, roundSummaryBuildId, roster: [], observed: [], monthKeys: [], passPeriods, upcoming: wantsUpcoming ? [] : null };
     if (roundSummaryBuildId === null || selected.length === 0) return empty;
     const throughMonth = kstMonthOf(asOf);

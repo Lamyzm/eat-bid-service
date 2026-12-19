@@ -12032,6 +12032,94 @@
         ],
         "type": "object"
       },
+      "MyAuctionLedgerOpeningDay": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "$ref": "#/components/schemas/KstDateText"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/MyAuctionLedgerOpeningDayRow"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          },
+          "today": {
+            "type": "boolean"
+          },
+          "total": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "day",
+          "today",
+          "total",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "MyAuctionLedgerOpeningDayRow": {
+        "additionalProperties": false,
+        "properties": {
+          "auctionId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "businessId": {
+            "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "openedAt": {
+            "$ref": "#/components/schemas/InstantText"
+          },
+          "state": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "opened"
+                    ],
+                    "type": "string"
+                  },
+                  "result": {
+                    "$ref": "#/components/schemas/MyAuctionLedgerResult"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "result"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "before-opening"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "auctionId",
+          "businessId",
+          "openedAt",
+          "state"
+        ],
+        "type": "object"
+      },
       "MyAuctionLedgerResult": {
         "enum": [
           "won",
@@ -12311,6 +12399,14 @@
             "minLength": 3,
             "nullable": true,
             "type": "string"
+          },
+          "openingDay": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MyAuctionLedgerOpeningDay"
+              }
+            ],
+            "nullable": true
           },
           "pass": {
             "additionalProperties": false,
@@ -23712,11 +23808,12 @@
             "schema": {
               "items": {
                 "enum": [
-                  "before-opening"
+                  "before-opening",
+                  "opening-day"
                 ],
                 "type": "string"
               },
-              "maxItems": 1,
+              "maxItems": 2,
               "minItems": 1,
               "type": "array"
             }

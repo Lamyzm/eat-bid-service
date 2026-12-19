@@ -59,8 +59,8 @@ export async function getMyLedgerWith(
     ...(result === null || result === 'before-opening' ? {} : { result }),
     ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
     ...(input.ids === undefined ? {} : { ids: [...input.ids] }),
-    // 개찰 전 줄은 첫 쪽에서만 묻는다. 서버도 쪽 키·다시 읽기 요청에는 싣지 않는다.
-    ...(firstPage ? { include: ['before-opening'] } : {})
+    // 개찰 전 줄과 머리 개표판 하루(#1143)는 첫 쪽에서만 묻는다. 서버도 쪽 키·다시 읽기 요청에는 싣지 않는다.
+    ...(firstPage ? { include: ['before-opening', 'opening-day'] } : {})
   });
   try {
     return {

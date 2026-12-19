@@ -1,6 +1,6 @@
 /**
  * @module 책임: 결과 `내 공고` 판 하나를 조립한다 — 어느 읽기(장부 쪽·사업장·수집 표지·즉시 반영 줄)를 어느 칸(판 머리의 수집 글·
- * 멈춤, 답 상자, 달 칩·사업장 고르기·결과 칩 한 줄, 목록, 다음 쪽)에 놓을지와 칸 사이 잇기(멈춤·읽는 중 붙들기)만 맡고, 그리기와 판정은
+ * 멈춤, 머리 개표판 또는 답 상자, 달 칩·사업장 고르기·결과 칩 한 줄, 목록, 다음 쪽)에 놓을지와 칸 사이 잇기(멈춤·읽는 중 붙들기)만 맡고, 그리기와 판정은
  * 자식과 표시 모델이 한다(확정 시안 core9 result.html).
  */
 'use client';
@@ -34,6 +34,7 @@ import { useBeforeOpeningNow } from '../hooks/use-before-opening-now';
 import { useLedgerRows } from '../hooks/use-ledger-rows';
 import { presentLedgerGroups } from '../utils/present-ledger-groups';
 import { presentMineHead } from '../utils/present-mine-head';
+import { presentOpeningBoard } from '../utils/present-opening-board';
 import { BusinessFilter } from '@/app/(workspace)/results/_components/business-filter';
 import { monthHref } from '@/app/(workspace)/results/_utils/results-search';
 import { ResultsBoard } from '@/app/(workspace)/results/_components/results-board';
@@ -41,6 +42,7 @@ import { ResultsTop } from '@/app/(workspace)/results/_components/results-top';
 import { LedgerList } from './ledger-list';
 import { MineHero } from './mine-hero';
 import { MonthTabs } from './month-tabs';
+import { OpeningBoard } from './opening-board';
 import { ResultChips } from './result-chips';
 
 export function MineBoard({
@@ -108,6 +110,17 @@ export function MineBoard({
     onOpened: reloadLedger
   });
   const head = presentMineHead(response);
+  // 개표판은 그날 줄의 결과 말을 즉시 반영 줄로 덧씌운다 — 목록 줄이 바뀌었는데 판 모양이 장부를 다시 읽을 때까지 남지 않게.
+  const liveResults = useMemo(
+    () =>
+      new Map(
+        liveWires.map((wire) => [`${wire.auctionId}-${wire.businessId}`, wire.result] as const)
+      ),
+    [liveWires]
+  );
+  const openingDay = response.openingDay ?? null;
+  const board =
+    openingDay === null ? null : presentOpeningBoard({ day: openingDay, live: liveResults, now });
   // 개찰 전 칩은 이번 달에만 있다. 지난달 주소에 `result=before-opening`이 남아 있으면 칩 없이 고른 값이 되므로 전체로 읽는다.
   const chosen =
     conditions.result === 'before-opening' &&
@@ -164,7 +177,15 @@ export function MineBoard({
       }
     >
       <ResultsTop
-        hero={<MineHero head={head} subject={subject} />}
+        // 개표판이 있으면 머리를 그것으로 키운다(#1143, 시안 A). 달 숫자는 아래 결과 칩이 그대로 센다. 그날 줄이 없는 달은 답 상자다.
+        stacked={board !== null}
+        hero={
+          board === null ? (
+            <MineHero head={head} subject={subject} />
+          ) : (
+            <OpeningBoard view={board} showLines={businesses.length > 1} />
+          )
+        }
         conditions={
           <>
             <MonthTabs months={head.months} businessIds={conditions.businessIds} />
