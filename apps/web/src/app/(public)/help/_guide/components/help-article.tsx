@@ -43,7 +43,7 @@ export function HelpArticle({
       {article.id === HELP_GUIDE_ANCHORS.install ? (
         <SidePanelTooOldIfNeeded className='rounded-panel bg-caution-weak p-4' />
       ) : null}
-      {/* 번호는 시안의 둥근 표로 그린다. 목록 뜻(몇째 단계인가)은 `ol`이 낭독기에 그대로 준다. */}
+      {/* 번호는 시안의 둥근 표로 그린다. 몇째 단계인지는 `ol`이 낭독기에 준다. */}
       <ol className='grid gap-3.5'>
         {article.steps.map((step, index) => (
           <li

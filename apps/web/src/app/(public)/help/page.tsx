@@ -29,7 +29,11 @@ export const metadata = constructMetadata({
   path: '/help'
 });
 
-const ANSWER_IDS = [HELP_START_ID, ...HELP_ARTICLES.map((article) => article.id)];
+// 답 칸이 보일 수 있는 글과 그 제목이다. 시작하기 순서의 제목은 `HelpStartSteps`의 제목과 같다.
+const ANSWER_TITLES: Readonly<Record<string, string>> = Object.fromEntries([
+  [HELP_START_ID, '시작하기'],
+  ...HELP_ARTICLES.map((article) => [article.id, article.title] as const)
+]);
 
 function titled(id: (typeof HELP_ARTICLES)[number]['id']) {
   return { id, title: helpArticle(id).title };
@@ -39,7 +43,7 @@ export default function HelpPage() {
   return (
     <PageFrame width='panels' labelledBy='help-title' slot='help'>
       <PageHeader id='help-title' title='패널에 뜬 글로 찾기' />
-      <HelpSelection ids={ANSWER_IDS} defaultId={HELP_DEFAULT_ID}>
+      <HelpSelection titles={ANSWER_TITLES} defaultId={HELP_DEFAULT_ID}>
         <HelpStartBand startId={HELP_START_ID} />
         <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_26rem]'>
           <div className='grid gap-8'>
@@ -47,7 +51,7 @@ export default function HelpPage() {
             <HelpOtherArticles articles={HELP_OTHER_ARTICLES.map(titled)} />
           </div>
           {/* 답 칸은 넓은 폭에서 위 머리 아래에 붙어, 아래쪽 카드를 눌러도 답이 같은 자리에 열린다. 글이 화면보다 길면 칸 안에서 내린다. */}
-          <aside
+          <section
             aria-label='고른 글'
             className='rounded-panel bg-panel p-6 shadow-panel lg:sticky lg:top-[calc(var(--workspace-header-height)+1rem)] lg:max-h-[calc(100dvh-var(--workspace-header-height)-2rem)] lg:overflow-y-auto'
           >
@@ -66,7 +70,7 @@ export default function HelpPage() {
                 </HelpAnswer>
               );
             })}
-          </aside>
+          </section>
         </div>
       </HelpSelection>
     </PageFrame>

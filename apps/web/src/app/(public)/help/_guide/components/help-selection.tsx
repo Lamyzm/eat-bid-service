@@ -4,7 +4,17 @@
  */
 'use client';
 
-import { createContext, use, useEffect, useMemo, type MouseEvent, type ReactNode } from 'react';
+import {
+  createContext,
+  use,
+  useEffect,
+  useMemo,
+  useState,
+  type MouseEvent,
+  type ReactNode
+} from 'react';
+
+import { atLeastQuery } from '@/shared/lib/breakpoints';
 
 import { useHelpHash } from '../hooks/use-help-hash';
 
@@ -22,43 +32,63 @@ function useSelection(): Selection {
 }
 
 /**
- * 고른 글로 초점을 옮긴다. 브라우저는 초점 받은 글이 화면 밖일 때만(좁은 폭에서 카드 아래로 내려간 답) 그 글로 스크롤하므로, 넓은 폭에서
- * 위에 붙은 답 칸은 카드를 누를 때마다 화면이 튀지 않는다.
+ * 좁은 폭에서는 답 칸이 카드 아래로 내려가 있어 초점을 답 글로 옮긴다 — 브라우저가 그 글로 스크롤하고 낭독기가 제목부터 읽는다.
+ * 넓은 폭에서는 답 칸이 카드 옆에 보이므로 초점을 누른 카드에 두어 키보드로 다른 카드를 바로 견주게 하고, 고른 글 제목은 알림 줄이 읽는다.
  */
-function revealAnswer(id: string): void {
+function answerBesideCards(): boolean {
+  return window.matchMedia(atLeastQuery('lg')).matches;
+}
+
+function focusAnswer(id: string): void {
   document.getElementById(id)?.focus();
 }
 
 export function HelpSelection({
-  ids,
+  titles,
   defaultId,
   children
 }: {
-  readonly ids: readonly string[];
+  /** 고를 수 있는 글 id와 그 제목이다. 제목은 넓은 폭의 알림 줄이 읽는다. */
+  readonly titles: Readonly<Record<string, string>>;
   readonly defaultId: string;
   readonly children: ReactNode;
 }) {
+  const ids = useMemo(() => Object.keys(titles), [titles]);
   const [hash, setHash] = useHelpHash();
+  const [announced, setAnnounced] = useState('');
   const selected = ids.includes(hash) ? hash : defaultId;
   const value = useMemo<Selection>(
     () => ({
       selected,
       select: (id) => {
         setHash(id);
-        // 고른 글이 그려진 다음 틀에서 위치를 잰다. 그 전에는 아직 숨겨진 글이라 자리가 0이다.
-        window.requestAnimationFrame(() => revealAnswer(id));
+        if (answerBesideCards()) {
+          setAnnounced(titles[id] ?? '');
+          return;
+        }
+        // 고른 글이 그려진 다음 틀에서 초점을 옮긴다. 그 전에는 아직 숨겨진 글이라 초점을 받지 못한다.
+        window.requestAnimationFrame(() => focusAnswer(id));
       }
     }),
-    [selected, setHash]
+    [selected, setHash, titles]
   );
 
   // 표지 링크로 들어오면 서버 그림(기본 글)이 주소의 글로 바뀐 뒤 한 번 답을 보인다. 그 뒤의 고르기는 `select`가 옮긴다.
   useEffect(() => {
     const arrived = decodeURIComponent(window.location.hash.slice(1));
-    if (ids.includes(arrived)) window.requestAnimationFrame(() => revealAnswer(arrived));
+    if (ids.includes(arrived) && !answerBesideCards()) {
+      window.requestAnimationFrame(() => focusAnswer(arrived));
+    }
   }, [ids]);
 
-  return <SelectionContext value={value}>{children}</SelectionContext>;
+  return (
+    <SelectionContext value={value}>
+      {children}
+      <p className='sr-only' aria-live='polite'>
+        {announced}
+      </p>
+    </SelectionContext>
+  );
 }
 
 /** 글 하나를 고르는 링크다. 새 탭 열기(⌘·Ctrl·가운데 단추)는 브라우저에 맡긴다. */

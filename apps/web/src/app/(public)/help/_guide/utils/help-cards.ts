@@ -119,7 +119,7 @@ export const HELP_CARD_GROUPS: readonly HelpCardGroup[] = [
   {
     title: '이용권',
     cards: [
-      card('value.pass-waiting', '패널과 내 계정에 떠요'),
+      card('value.pass-waiting', '패널과 내 계정 화면에 떠요'),
       passEndingCard(),
       card('value.pass-ended', '패널에 떠요')
     ]

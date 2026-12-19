@@ -22,8 +22,8 @@ const pickRing =
 
 export function HelpCardGroups({ groups }: { readonly groups: readonly HelpCardGroup[] }) {
   return (
-    // 넓은 창에서는 묶음이 옆으로 늘어서 안쪽 빈 칸을 채운다. 1366에서는 한 줄기다.
-    <div className='grid grid-cols-[repeat(auto-fill,minmax(min(100%,40rem),1fr))] items-start gap-x-6 gap-y-7'>
+    // 넓은 창에서는 묶음이 옆으로 늘어서 안쪽 빈 칸을 채운다(1920 둘, 2560 넷). 1366에서는 한 줄기다.
+    <div className='grid grid-cols-[repeat(auto-fill,minmax(min(100%,31rem),1fr))] items-start gap-x-6 gap-y-7'>
       {groups.map((group, index) => (
         <section key={group.title} aria-labelledby={`help-group-${index}`} className='grid gap-2.5'>
           <h2 id={`help-group-${index}`} className='px-0.5 text-label font-bold text-ink-1'>
@@ -65,7 +65,7 @@ export function HelpOtherArticles({
   return (
     <section aria-labelledby='help-other' className='grid gap-2.5'>
       <h2 id='help-other' className='px-0.5 text-label font-bold text-ink-1'>
-        그 밖의 글
+        기타
       </h2>
       <ul className='flex flex-wrap gap-2'>
         {articles.map((article) => (
