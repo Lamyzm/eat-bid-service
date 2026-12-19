@@ -33,6 +33,10 @@ export async function getOrganizationAuctionLedgerWith(
     return { kind: 'ledger', response };
   } catch (error) {
     if (request.isProblem(error) && error.status === 404) return { kind: 'not-found' };
+    // 배포 중 `winner-party`를 모르는 옛 server는 400이다. 그 몇 분 동안 학교 화면이 실패로 서지 않게 이름만 싣는 `winner`로
+    // 다시 읽는다 — 낙찰 업체 판은 업체 id가 없는 줄을 세지 않을 뿐이다(#1119).
+    if (request.isProblem(error) && error.status === 400 && input.include === 'winner-party')
+      return await getOrganizationAuctionLedgerWith(request, { ...input, include: 'winner' });
     throw error;
   }
 }

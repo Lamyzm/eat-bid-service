@@ -50,7 +50,7 @@ export function WinnersPanel({ view }: { readonly view: PastView }) {
         <p className='py-2 text-table text-ink-3'>{emptyText(view, rows.length)}</p>
       ) : (
         <>
-          <ul className='grid grid-cols-1'>
+          <ul id='school-winners-list' className='grid grid-cols-1'>
             {(open ? lines : lines.slice(0, FIRST_LINES)).map((line, index) => (
               <li
                 key={line.key}
@@ -71,6 +71,7 @@ export function WinnersPanel({ view }: { readonly view: PastView }) {
               variant='chip'
               className='w-full'
               aria-expanded={open}
+              aria-controls='school-winners-list'
               onClick={() => setOpen((value) => !value)}
             >
               {open ? '접기' : `${formatCount(lines.length, '곳')} 모두 보기`}
