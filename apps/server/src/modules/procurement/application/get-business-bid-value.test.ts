@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+
+import { toBusinessBidValueResponse } from "../presentation/http/business-bid-value.presenter";
 import { bidRate, canonicalDecimal, fixedClock, krw, Temporal } from "@eatbid/domain";
 
 import type { ResolvedPrincipal } from "../../../platform/auth/principal-reader";
@@ -177,6 +179,20 @@ describe("사업장 하나·eaT 공고 하나 값 use case", () => {
     const failed = amountAccessGate({ withheld: new Map([[1n, "unavailable"]]) });
     expect(await run(subject({ ledger, access: failed }))).toMatchObject({ value: { kind: "not-computed" } });
     expect(ledger.flat()).toEqual([]);
+  });
+
+  test("값 비전송(#1150): 이용권이 없으면 확장 응답 어디에도 앞으로 넣을 값(%·원)이 없다", async () => {
+    const valued = await run(subject({}));
+    if (valued.state !== "valued" || valued.value.kind !== "value") throw new Error("이용권이 있으면 값이 있어야 한다");
+    const leaks = [valued.value.position.amount.amount, valued.value.position.baseRelativeRate];
+    const noSeat = amountAccessGate({ withheld: new Map([[1n, "no-seat"]]) });
+    const record = await run(subject({ access: noSeat }));
+    const includes = [{ businessValue: true, auctionContext: true }, { businessValue: false, auctionContext: false }];
+    for (const wire of includes.map((include) => toBusinessBidValueResponse(record, include))) {
+      const text = JSON.stringify(wire);
+      for (const leak of leaks) expect(text.includes(leak)).toBe(false);
+    }
+    expect(record).toMatchObject({ value: { kind: "no-pass" } });
   });
 
   test("공고번호가 정확히 같은 열린 공고가 없거나 둘 이상이면 고르지 않는다", async () => {
