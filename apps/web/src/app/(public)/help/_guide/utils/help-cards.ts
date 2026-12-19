@@ -5,13 +5,12 @@
  * 카드에 적는 표지 글은 상태 사전(`CUSTOMER_STATES`)에서 읽는다. 사장님이 패널에서 본 글자와 카드의 글자가 한 글자라도 다르면 카드를
  * 찾지 못하므로 사본을 두지 않는다. 어디에 뜨는지(`where`)만 이 화면이 정한다.
  */
-import { Temporal } from '@eatbid/domain';
+import type { Temporal } from '@eatbid/domain';
 import {
   CUSTOMER_STATES,
   customerStateCopy,
   HELP_GUIDE_ANCHORS,
-  type HelpAnchor,
-  type StateTone
+  type HelpAnchor
 } from '@eatbid/state-words';
 
 import type { HelpArticleId } from './help-guide';
@@ -19,9 +18,11 @@ import type { HelpArticleId } from './help-guide';
 export interface HelpCard {
   /** 표지의 도움말 anchor이자 글 id다. 확장이 `/help#<id>`로 연다. */
   readonly id: HelpAnchor;
-  /** 패널(또는 웹 칸)에 보이는 표지 글 그대로다. */
-  readonly sign: string;
-  readonly tone: StateTone;
+  /**
+   * 패널(또는 웹 칸)에 보이는 표지 글 그대로다. `null`은 오늘 날짜로 그 자리에서 만드는 만료 표지다(`passEndingSign`) — 고정 날짜를
+   * 박으면 며칠 뒤에는 이미 지난 날짜가 되어 사장님 패널과 달라 보인다.
+   */
+  readonly sign: string | null;
   /** `패널에 떠요`처럼 그 표지가 뜨는 자리를 말하는 한 문장이다. */
   readonly where: string;
 }
@@ -54,37 +55,21 @@ function card(code: FixedTitleCode, where: string): HelpCard {
   if (typeof title !== 'string' || state.help === undefined) {
     throw new Error(`상태 사전 ${code}는 고정 제목과 도움말 anchor가 있어야 카드가 된다`);
   }
-  return { id: state.help, sign: title, tone: state.tone, where };
+  return { id: state.help, sign: title, where };
 }
 
 /**
- * 글이 사실에 따라 바뀌는 표지 둘은 보기 사실로 사전 글을 만든다. 날짜·곳 수는 표지 모양을 보이려는 보기일 뿐이고, 글 자체는 사전이 만든다.
- * 만료 표지는 패널이 값 아래에 칩(`label`)으로 그리므로 칩 글을 쓴다.
+ * 만료 표지는 패널이 값 아래에 칩(`label`)으로 그리므로 칩 글을 쓴다. 날짜는 오늘부터 7일 안의 보기 날짜이고, 글 꼴은 사전이 만든다.
  */
-const EXAMPLE_TODAY = Temporal.PlainDate.from('2026-12-08');
-const EXAMPLE_EXPIRES_ON = Temporal.PlainDate.from('2026-12-15');
-
-function passEndingCard(): HelpCard {
-  const copy = customerStateCopy('value.pass-ending', {
-    expiresOn: EXAMPLE_EXPIRES_ON,
-    today: EXAMPLE_TODAY
-  });
-  return {
-    id: 'value-pass-ending',
-    sign: copy.label ?? copy.title,
-    tone: CUSTOMER_STATES['value.pass-ending'].tone,
-    where: '값 아래에 떠요'
-  };
+export function passEndingSign(today: Temporal.PlainDate): string {
+  const copy = customerStateCopy('value.pass-ending', { expiresOn: today.add({ days: 6 }), today });
+  return copy.label ?? copy.title;
 }
 
+/** 곳 수가 바뀌는 표지는 보기 사업장 둘로 사전 글을 만든다. 이름은 제목에 나오지 않는다. */
 function checkingSomeCard(): HelpCard {
   const copy = customerStateCopy('business.checking-some', { businesses: ['보기', '보기'] });
-  return {
-    id: 'business-checking-some',
-    sign: copy.title,
-    tone: CUSTOMER_STATES['business.checking-some'].tone,
-    where: '넣을 공고 화면에 떠요'
-  };
+  return { id: 'business-checking-some', sign: copy.title, where: '넣을 공고 화면에 떠요' };
 }
 
 export const HELP_CARD_GROUPS: readonly HelpCardGroup[] = [
@@ -120,7 +105,7 @@ export const HELP_CARD_GROUPS: readonly HelpCardGroup[] = [
     title: '이용권',
     cards: [
       card('value.pass-waiting', '패널과 내 계정 화면에 떠요'),
-      passEndingCard(),
+      { id: 'value-pass-ending', sign: null, where: '값 아래에 떠요' },
       card('value.pass-ended', '패널에 떠요')
     ]
   }

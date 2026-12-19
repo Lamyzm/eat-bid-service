@@ -2,20 +2,13 @@
  * @module 책임: 패널 표지 카드 묶음과 그 밖의 글 목록을 그린다. 카드는 패널에 뜬 표지를 같은 글자로 보여 사장님이 화면에서 본 것을 눈으로
  * 찾게 하고, 누르면 오른쪽 답 칸에 그 글이 열린다.
  */
-import type { StateTone } from '@eatbid/state-words';
+import { Suspense } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import type { HelpCardGroup } from '../utils/help-cards';
 
 import { HelpPick } from './help-selection';
-
-// 패널 표지 그림 자리의 색이다. 사전의 표지 갈래(tone)를 따라 파랑·주의·회색만 쓴다.
-const TONE_DOT: Readonly<Record<StateTone, string>> = {
-  brand: 'bg-brand-weak',
-  caution: 'bg-caution-weak',
-  danger: 'bg-danger-weak',
-  neutral: 'bg-line'
-};
+import { PassEndingSign } from './pass-ending-sign';
 
 const pickRing =
   'pressable outline-none ring-1 ring-line hover:bg-surface focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=true]:ring-2 aria-[current=true]:ring-brand';
@@ -39,12 +32,16 @@ export function HelpCardGroups({ groups }: { readonly groups: readonly HelpCardG
                     'grid min-h-29 content-start gap-2.5 rounded-panel bg-panel p-3.5'
                   )}
                 >
-                  <span className='flex items-center gap-2.5 rounded-row bg-surface p-2.5'>
-                    <span
-                      aria-hidden='true'
-                      className={cn('size-7 flex-none rounded-full', TONE_DOT[card.tone])}
-                    />
-                    <span className='text-table font-bold break-keep text-ink-1'>{card.sign}</span>
+                  {/* 패널 판처럼 회색 바탕에 표지 글만 둔다. 패널은 이 표지들에 그림을 그리지 않아 카드에도 두지 않는다. */}
+                  <span className='rounded-row bg-surface px-3 py-2.5 text-table font-bold break-keep text-ink-1'>
+                    {card.sign ?? (
+                      // 오늘 날짜로 만드는 표지다. 기다리는 동안 같은 폭의 보이지 않는 글을 두어 카드가 흔들리지 않게 한다.
+                      <Suspense
+                        fallback={<span className='invisible tabular-nums'>00-00 만료</span>}
+                      >
+                        <PassEndingSign />
+                      </Suspense>
+                    )}
                   </span>
                   <span className='text-table text-ink-3'>{card.where}</span>
                 </HelpPick>

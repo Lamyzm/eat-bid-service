@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
+import { Temporal } from '@eatbid/domain';
 import { CUSTOMER_STATES } from '@eatbid/state-words';
 
 import {
@@ -7,7 +8,8 @@ import {
   HELP_OTHER_ARTICLES,
   HELP_START_STEPS,
   helpArticleSection,
-  helpNextStep
+  helpNextStep,
+  passEndingSign
 } from './help-cards';
 import { HELP_ARTICLES } from './help-guide';
 
@@ -25,13 +27,17 @@ describe('도움말 찾는 길', () => {
     const signs = cards.map((card) => card.sign);
     expect(signs).toContain(CUSTOMER_STATES['value.not-yet'].title as string);
     expect(signs).toContain(CUSTOMER_STATES['value.pass-waiting'].title as string);
-    expect(signs).toContain('12-15 만료');
     expect(signs).toContain('사업장 2곳은 확인 중이에요');
+  });
+
+  it('만료 표지는 오늘부터 7일 안의 날짜로 패널 칩 글을 만든다', () => {
+    expect(passEndingSign(Temporal.PlainDate.from('2026-12-19'))).toBe('12-25 만료');
+    expect(passEndingSign(Temporal.PlainDate.from('2026-12-28'))).toBe('2027-01-03 만료');
   });
 
   it('값 없음 표지는 이용권 없음과 계산 전 둘뿐이고 옛 말은 화면에 없다', () => {
     const text = [
-      ...cards.map((card) => card.sign),
+      ...cards.flatMap((card) => (card.sign === null ? [] : [card.sign])),
       ...HELP_ARTICLES.flatMap((article) => [article.title, ...article.steps])
     ].join('\n');
     expect(text).not.toContain('이용권 밖');
