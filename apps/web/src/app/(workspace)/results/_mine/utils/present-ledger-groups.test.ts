@@ -48,6 +48,10 @@ describe('결과 목록 날 묶음', () => {
       rows.every((row) => row.kind === 'row' && row.beforeOpening && row.result.text === '개찰 전')
     ).toBe(true);
     expect(listed.every((group) => group.head.summary === '')).toBe(true);
+    // 머리 수는 칩과 같은 줄 수다.
+    expect(
+      listed.reduce((sum, group) => sum + Number.parseInt(group.head.count, 10), 0)
+    ).toBe(rows.length);
   });
 
   test('다른 결과 칩을 고르면 접은 개찰 전 줄을 두지 않고, 시간이 지나 개찰한 줄은 개찰 전으로 세우지 않는다', () => {

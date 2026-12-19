@@ -174,10 +174,14 @@ export function presentLedgerGroups({
         rows: listed,
         head: {
           title: dayTitle(day, today),
+          // 개찰 전 칩 목록은 줄 수로 센다 — 칩·답 상자 `개찰 전 N`과 같은 단위라야 한 화면에 두 수가 서지 않는다. 전체 목록의 머리는
+          // 갈래 수의 합과 맞게 공고 수로 센다.
           count:
             daySources.length === 0
               ? ''
-              : formatCount(new Set(views.map((view) => view.auctionId)).size),
+              : formatCount(
+                  mode === 'before' ? views.length : new Set(views.map((view) => view.auctionId)).size
+                ),
           summary: summaryOf(opened)
         }
       };

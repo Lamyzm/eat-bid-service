@@ -110,9 +110,11 @@ export function LedgerList({
             <div
               role='row'
               data-slot='ledger-fold'
-              className='flex h-full items-center border-b border-line px-(--spacing-cell-first) text-table font-medium text-ink-2'
+              className='flex h-full items-center px-(--spacing-cell-first) text-table font-semibold text-ink-3 tabular-nums'
             >
-              <span role='cell'>{row.text}</span>
+              <span role='cell' aria-colspan={showBusiness ? 8 : 7}>
+                {row.text}
+              </span>
             </div>
           ) : (
             <LedgerRow

@@ -29,18 +29,19 @@ export function useBeforeOpeningNow({
   const [held, setHeld] = useState(now);
   // 붙들지 않는 동안에는 받은 시각을 따라간다. 렌더 중에 맞추는 것은 이전 값에서 파생한 state라서다(effect로 맞추면 한 번 더 그린다).
   if (!hold && held !== now) setHeld(now);
-  const asked = useRef<string | null>(null);
+  // 다시 읽기를 부른 개찰 시각이다. 서버가 지난 줄을 한 번 더 돌려줘도 그 시각으로는 다시 부르지 않고, 뒤 시각은 막지 않는다.
+  const asked = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => {
     if (hold) return;
-    const next = before
+    const opened = before
       .map((row) => row.openedAt)
-      .toSorted((left, right) =>
-        Temporal.Instant.compare(Temporal.Instant.from(left), Temporal.Instant.from(right))
-      )[0];
-    if (next === undefined || asked.current === next) return;
-    if (Temporal.Instant.compare(Temporal.Instant.from(now), Temporal.Instant.from(next)) < 0)
-      return;
-    asked.current = next;
+      .filter((openedAt) => !asked.current.has(openedAt))
+      .filter(
+        (openedAt) =>
+          Temporal.Instant.compare(Temporal.Instant.from(now), Temporal.Instant.from(openedAt)) >= 0
+      );
+    if (opened.length === 0) return;
+    asked.current = new Set([...asked.current, ...opened]);
     onOpened();
   }, [before, hold, now, onOpened]);
   return hold ? held : now;
