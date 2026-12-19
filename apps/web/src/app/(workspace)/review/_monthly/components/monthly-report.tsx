@@ -55,9 +55,17 @@ function Verdict({ view }: { readonly view: MonthlyReportView }) {
 
 function evidenceText(view: MonthlyReportView): string {
   const base = '칸은 낙찰 건수, 아래 작은 글은 낙찰 금액이에요.';
-  if (view.exclusions.length === 0) return base;
   const reasons = view.exclusions.map((item) => `${item.word} ${formatCount(item.count)}`);
-  return `${base} 셈 밖 ${formatCount(view.excluded)}은 ${reasons.join(', ')}이에요.`;
+  const excluded =
+    view.exclusions.length === 0
+      ? ''
+      : ` 셈 밖 ${formatCount(view.excluded)}은 ${reasons.join(', ')}이에요.`;
+  // 다시 계산한 값이 없는 공고도 실제 낙찰은 센다(PDR-0034). 그 공고 수를 밝혀 두 열의 공고 수가 다른 까닭을 남긴다.
+  const unvalued =
+    view.withoutValue === 0
+      ? ''
+      : ` eatbid 값을 계산하지 못한 ${formatCount(view.withoutValue)}은 eatbid 값 칸에서 뺐어요.`;
+  return `${base}${excluded}${unvalued}`;
 }
 
 function SidePanels({ business }: { readonly business: BusinessLine | null }) {
@@ -111,7 +119,6 @@ export function MonthlyReport({ view }: { readonly view: MonthlyReportView }) {
             <PanelTitle
               id='monthly-months-title'
               title={`${only.name} · 월별`}
-              sub='두 열 모두 같은 공고 기준이에요'
             />
             <MonthLines business={only} />
             <p className='px-4 pt-2 pb-2 text-table text-ink-3'>{evidenceText(view)}</p>
@@ -139,7 +146,6 @@ export function MonthlyReport({ view }: { readonly view: MonthlyReportView }) {
           <PanelTitle
             id='monthly-summary-title'
             title={`사업장마다 ${monthText}`}
-            sub='두 열 모두 같은 공고 기준이에요'
           />
           <BusinessLines
             view={view}

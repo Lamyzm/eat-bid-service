@@ -83,9 +83,9 @@ export function BusinessLines({
                 </TableHead>
                 <TableCell className='align-top pt-1'>{formatCount(business.counted)}</TableCell>
                 <WinCell tally={business.mine} tone='mine' />
-                {/* 넣은 공고가 모두 이용권 밖이면 eatbid 값이 없다. 사업장을 값 받는 곳·안 받는 곳으로 나눠 부르지 않고(2026-12-15 사장님
-                    결정, #921) 그 칸만 비운다. */}
-                {business.outsidePass ? (
+                {/* 셈한 공고 어디에도 다시 계산한 값이 없으면 0건이 아니라 빈칸이다. 사업장을 값 받는 곳·안 받는 곳으로 나눠 부르지
+                    않고(2026-12-15 사장님 결정, #921) 그 칸만 비운다. */}
+                {business.noValue ? (
                   <TableCell className='font-normal text-ink-3'>–</TableCell>
                 ) : (
                   <WinCell tally={business.ours} tone='ours' />

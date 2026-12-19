@@ -17,6 +17,7 @@ import {
   getOrganizationProfileFromServer,
   listOrganizationBiddersFromServer
 } from '@/api/organizations/server';
+import { withReplayValue } from '@/entities/auction-ledger/utils/replay-values';
 import { constructMetadata } from '@/shell/site/metadata';
 
 import { SchoolScreen } from './_components/school-screen';
@@ -34,7 +35,13 @@ async function SchoolLoader({ params }: Props) {
     // 요청 시각은 여기서 한 번 정한다. 열린 공고의 남은 시간이 같은 시각을 본다.
     now: systemClock.now().toString(),
     readBusinesses: listMyBusinessesFromServer,
-    readLedger: getOrganizationAuctionLedgerFromServer,
+    // `이 학교에서 내 성적`의 eatbid 값은 지금 방식으로 다시 계산한 값이다(PDR-0034). 성적·결과 화면과 같은 정의로 센다.
+    readLedger: async (input) => {
+      const read = await getOrganizationAuctionLedgerFromServer({ ...input, replay: true });
+      return read.kind !== 'ledger'
+        ? read
+        : { ...read, response: { ...read.response, rows: read.response.rows.map(withReplayValue) } };
+    },
     readProfile: getOrganizationProfileFromServer,
     readBidders: listOrganizationBiddersFromServer,
     readOpenAuctions: listOpenAuctionsFromServer,

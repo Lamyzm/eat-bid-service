@@ -1,6 +1,7 @@
 /**
  * @module 책임: 사업장 하나가 그 달에 셈한 공고 목록(개찰 날 · 학교 · 낙찰 값 · 내 값과 결과 · eatbid 값과 그 값이면의 결과)을 그린다.
  * 넓은 화면의 셋째 칸이다(#744). 내 금액과 eatbid 값이 원 단위로 다른 공고에 `eatbid 값과 다르게 넣음`을 단다(PDR-0018 결정 3).
+ * eatbid 값은 지금 방식으로 다시 계산한 값이고(PDR-0034), 모델을 고르거나 학습할 때 본 달의 값이면 `학습에 쓴 달` 표지만 단다.
  */
 import { cn } from '@/shared/lib/cn';
 import { formatBidValuePercent, formatValuePercent } from '@/shared/lib/number-format';
@@ -23,7 +24,8 @@ const RESULT_WORD: Record<NoticeResult, string> = {
   lost: '못 땀'
 };
 
-function Result({ result }: { readonly result: NoticeResult }) {
+function Result({ result }: { readonly result: NoticeResult | null }) {
+  if (result === null) return <TableCell className='text-left font-normal text-ink-3'>–</TableCell>;
   return (
     <TableCell
       className={cn(
@@ -80,11 +82,18 @@ export function CountedNotices({ business }: { readonly business: BusinessLine }
             <TableCell>
               {notice.winningRate === null ? '모름' : formatValuePercent(notice.winningRate)}
             </TableCell>
-            <TableCell>{formatValuePercent(notice.mineRate)}</TableCell>
-            <Result result={notice.mineResult} />
-            <TableCell className='font-bold text-brand-strong'>
-              {formatBidValuePercent(notice.oursRate)}
+            <TableCell>
+              {notice.mineRate === null ? '모름' : formatValuePercent(notice.mineRate)}
             </TableCell>
+            <Result result={notice.mineResult} />
+            {notice.oursRate === null ? (
+              <TableCell className='font-normal text-ink-3'>–</TableCell>
+            ) : (
+              <TableCell className='font-bold text-brand-strong'>
+                {formatBidValuePercent(notice.oursRate)}
+                {notice.oursInSample ? <TableCellSub>학습에 쓴 달</TableCellSub> : null}
+              </TableCell>
+            )}
             <Result result={notice.oursResult} />
           </TableRow>
         ))}

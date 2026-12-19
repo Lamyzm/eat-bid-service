@@ -141,19 +141,27 @@ function resultOf(row: MyAuctionLedgerRowWire): LedgerRowView['result'] {
 }
 
 /**
- * eatbid 추천값이 없는 까닭이다. 이용권 밖 달이어도 미리 계산해 둔 값이 있으면 그 값을 보이므로(아래 `thenRateOf`), 값이 없는 줄은
- * 이용권과 상관없이 "그때 계산한 값이 없다" 하나다. 이용권 이야기는 앞으로 넣을 공고의 값 칸만 한다(12-14 결정, #1150).
+ * eatbid 추천값이 없는 까닭이다. 끝난 공고의 값은 이용권과 상관없이 지금 방식으로 다시 계산해 보이므로(아래 `thenRateOf`, PDR-0034), 값이
+ * 없는 줄은 "계산한 값이 없다" 하나다(하한 88% 공고, 아직 다시 계산하지 않은 공고). 이용권 이야기는 앞으로 넣을 공고의 값 칸만 한다(#1150).
  */
-const NO_VALUE_REASON = '당시에는 계산된 값이 없어요';
+const NO_VALUE_REASON = '계산된 값이 없어요';
 
 /**
- * eatbid 추천값이다. 이용권 안이면 받은 값, 밖이면 그 달이 오기 전에 미리 계산해 둔 이용권 전 값이다(서버가 학습 기간을 가려 낸다).
- * `received`는 사장님이 그때 실제로 받은 값인가다 — 받지 않은 값에 `같게 넣음`을 붙이면 그 값을 따라 넣은 것처럼 읽힌다.
+ * eatbid 추천값이다. 지금 방식으로 다시 계산한 값(`replay`)이 먼저다 — 성적의 `eatbid 값이었다면`과 같은 값이어야 같은 공고가 두 화면에서
+ * 다르게 보이지 않는다. 다시 계산한 값을 싣지 않은 응답(배포 중 옛 server)이면 받은 값, 그다음 이용권 전 값이다. `received`는 사장님이 그때
+ * 실제로 받은 값과 보인 값이 같은가다 — 받지 않은 값에 `같게 넣음`을 붙이면 그 값을 따라 넣은 것처럼 읽힌다.
  */
 function thenRateOf(
   row: AuctionLedgerRowWire
 ): { readonly rate: string; readonly received: boolean } | null {
-  if (row.eatbid.state === 'value') return { rate: row.eatbid.value.rate.value, received: true };
+  const received = row.eatbid.state === 'value' ? row.eatbid.value.rate.value : null;
+  const replay = row.replay;
+  if (replay !== undefined) {
+    if (replay.state !== 'value') return null;
+    const rate = replay.value.rate.value;
+    return { rate, received: received !== null && units(received) === units(rate) };
+  }
+  if (received !== null) return { rate: received, received: true };
   const prior = row.beforePass?.value.rate.value ?? null;
   return prior === null ? null : { rate: prior, received: false };
 }

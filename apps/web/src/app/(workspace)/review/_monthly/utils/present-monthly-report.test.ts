@@ -7,6 +7,9 @@ import {
   twelveBusinesses
 } from '@/app/(workspace)/review/__fixtures__/monthly-report';
 
+import { ledgerValue } from '@/entities/auction-ledger/__fixtures__/ledger';
+import { withReplayValue } from '@/entities/auction-ledger/utils/replay-values';
+
 import { presentMonthlyReport } from './present-monthly-report';
 import { exclusionOf } from './report-scope';
 
@@ -19,7 +22,7 @@ const shared = (businessId: string) =>
   });
 
 describe('월별 보고 숫자', () => {
-  test('사업장 12곳을 등록 순서로 세우고 사업장마다 셈한 공고와 내 값·eatbid 값 낙찰 건수를 같은 공고 위에서 센다', () => {
+  test('사업장 12곳을 등록 순서로 세우고 사업장마다 셈한 공고와 내 값·eatbid 값 낙찰 건수를 센다', () => {
     const view = presentMonthlyReport(twelveBusinesses(), '2026-11');
     expect(view.title).toBe('11월 리포트');
     expect(view.periodText).toBe('개찰일 11월 1일~30일');
@@ -29,20 +32,24 @@ describe('월별 보고 숫자', () => {
     expect(fifth?.mine.count).toBe(3);
     expect(fifth?.ours.count).toBe(2);
     expect(fifth?.mine.amountText).toBe('268만 원');
-    // 이용권 밖 사업장은 셈한 공고가 없다 — eatbid 쪽 0건을 진 것으로 세지 않는다.
-    expect(view.businesses[11]?.counted).toBe(0);
+    // eatbid 값이 없는 사업장도 실제 낙찰은 센다(PDR-0034). eatbid 칸은 0건이 아니라 빈칸이다.
+    const last = view.businesses[11];
+    expect(last?.counted).toBe(12);
+    expect(last?.mine.count).toBe(6);
+    expect(last?.noValue).toBe(true);
+    expect(fifth?.noValue).toBe(false);
   });
 
   test('머리 줄은 공고 기준이고 셈 밖 까닭의 합이 넣은 공고 빼기 셈한 공고와 같다', () => {
     const view = presentMonthlyReport(twelveBusinesses(), '2026-11');
-    // 셈할 공고 1+…+11 = 66건, 12번째 사업장의 이용권 밖 12건, 사업장마다 적격심사 1건·결과 모름 1건.
-    expect(view.counted).toBe(66);
-    expect(view.placed).toBe(66 + 12 + 24);
+    // 셈할 공고 1+…+12 = 78건(12번째 사업장 12건은 eatbid 값이 없어도 센다), 사업장마다 적격심사 1건·결과 모름 1건.
+    expect(view.counted).toBe(78);
+    expect(view.placed).toBe(78 + 24);
     expect(view.exclusions.map((item) => [item.word, item.count])).toEqual([
       ['최저가 낙찰이 아닌 공고', 12],
-      ['결과 모름', 12],
-      ['그때 값을 받을 수 없던 공고', 12]
+      ['결과 모름', 12]
     ]);
+    expect(view.withoutValue).toBe(12);
     expect(view.exclusions.reduce((sum, item) => sum + item.count, 0)).toBe(view.excluded);
   });
 
@@ -77,9 +84,8 @@ describe('월별 보고 숫자', () => {
     expect(exclusionOf(reportRow({ awardMethod: null }))).toBe('award-method-unknown');
     expect(exclusionOf(reportRow({ awardMethod: QUALIFIED }))).toBe('not-lowest-price');
     expect(exclusionOf(reportRow({ outcome: { state: 'failed' } }))).toBe('failed');
-    expect(exclusionOf(reportRow({ eatbid: { state: 'none', reason: 'not-computed' } }))).toBe(
-      'no-value'
-    );
+    // eatbid 값이 없다는 것은 셈 밖 까닭이 아니다 — 실제 낙찰은 값 유무와 상관없이 센다(PDR-0034).
+    expect(exclusionOf(reportRow({ eatbid: { state: 'none', reason: 'not-computed' } }))).toBeNull();
     expect(exclusionOf(reportRow({}))).toBeNull();
   });
 
@@ -94,5 +100,23 @@ describe('월별 보고 숫자', () => {
     expect(notices.every((notice) => notice.differs)).toBe(true);
     expect(notices[0]?.mineResult).toBe('won');
     expect(notices[1]?.oursResult).toBe('won');
+  });
+
+  test('다시 계산한 값이 표본 안 달의 값이면 그 공고와 그 달에 표지를 단다', () => {
+    const row = withReplayValue({
+      ...reportRow({ openedMonth: '2026-11', openedAt: '2026-11-03T02:00:00Z' }),
+      replay: {
+        state: 'value',
+        value: ledgerValue('89.3000'),
+        modelId: 'k2',
+        won: true,
+        inSample: true
+      }
+    });
+    const view = presentMonthlyReport([{ businessId: '3', name: '가온축산', rows: [row] }], '2026-11');
+    const line = view.businesses[0];
+    expect(line?.notices[0]?.oursInSample).toBe(true);
+    expect(line?.notices[0]?.oursResult).toBe('won');
+    expect(line?.months[0]?.inSample).toBe(true);
   });
 });
