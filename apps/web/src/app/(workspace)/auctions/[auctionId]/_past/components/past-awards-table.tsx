@@ -18,6 +18,7 @@ import {
   TableBody,
   TableCaption,
   TableCell,
+  TableCellSub,
   TableHead,
   TableHeader,
   TableRow
@@ -36,6 +37,7 @@ const MARK_CELL = 'w-16 text-left @lg/table:w-24';
 // 1464), 그 폭에서는 칸을 다 펴도 빽빽하지 않다. 넓은 표에서는 펼침 단추와 근거 줄이 사라진다.
 const WIDE_ONLY = 'hidden @5xl/table:table-cell';
 const NARROW_ONLY = '@5xl/table:hidden';
+const NAME_COLUMN = 'hidden @lg/table:table-cell';
 
 interface Picked {
   readonly businessId: string;
@@ -94,18 +96,26 @@ function PastLine({
             {mark === undefined ? null : <RowMark kind={mark} />}
           </TableCell>
         )}
-        <TableCell className={cn(cell, 'w-24 text-left font-semibold text-ink-1 @lg/table:w-40')}>
+        <TableCell className={cn(cell, 'text-left font-semibold text-ink-1 @lg/table:w-40')}>
           {row.dateText}
           {row.isThis ? (
             <Badge variant='kit' className='ml-2'>
               {thisText}
             </Badge>
           ) : null}
+          {/* 좁은 표(512 미만)는 업체 열을 숨기고 이름을 첫 칸 둘째 줄에 둔다(09 §9.1 규칙 7) — 열로 두면 이름이 세 글자에서 잘렸다. */}
+          <TableCellSub className='@lg/table:hidden'>
+            {winner}
+            {row.winnerMine === null ? null : (
+              <Badge variant='kit' className='ml-2'>
+                내 사업장
+              </Badge>
+            )}
+          </TableCellSub>
         </TableCell>
-        <TableCell className={cn(cell, 'max-w-0 text-left text-ink-2')}>
-          {/* 이 줄의 주인공은 업체 이름이라 좁은 표에서도 자르지 않고 두 줄까지 감는다(줄 52 안에 14px 두 줄이 든다). */}
-          <span className='flex min-w-0 flex-wrap items-center gap-x-2'>
-            <span className='line-clamp-2 whitespace-normal @lg/table:truncate'>{winner}</span>
+        <TableCell className={cn(cell, NAME_COLUMN, 'max-w-0 text-left text-ink-2')}>
+          <span className='flex min-w-0 items-center gap-2'>
+            <span className='truncate'>{winner}</span>
             {row.winnerMine === null ? null : <Badge variant='kit'>내 사업장</Badge>}
           </span>
         </TableCell>
@@ -187,11 +197,11 @@ export function PastAwardsTable({
           <TableRow>
             {picked === null ? null : (
               <TableHead className={cn(PAD, MARK_CELL)}>
-                <span className='block truncate'>{picked.name}</span>
+                <span className='block max-w-12 truncate @lg/table:max-w-none'>{picked.name}</span>
               </TableHead>
             )}
             <TableHead className={cn(PAD, 'text-left')}>개찰</TableHead>
-            <TableHead className={cn(PAD, 'text-left')}>낙찰 업체</TableHead>
+            <TableHead className={cn(PAD, NAME_COLUMN, 'text-left')}>낙찰 업체</TableHead>
             {pastFactLabels(showFloor).map((label) => (
               <TableHead key={label} className={cn(PAD, WIDE_ONLY)}>
                 {label}
