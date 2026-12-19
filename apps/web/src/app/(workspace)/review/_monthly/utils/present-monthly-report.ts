@@ -66,6 +66,8 @@ export interface BusinessLine {
   readonly name: string;
   /** 그 달 이 사업장이 넣은 공고 수다. */
   readonly placed: number;
+  /** 넣은 공고가 모두 이용권 밖이었다 — eatbid 값을 받지 않은 사업장이라 두 열을 셀 공고가 없다(시안 `값 안 받는 곳`). */
+  readonly outsidePass: boolean;
   readonly counted: number;
   readonly mine: WinTally;
   readonly ours: WinTally;
@@ -197,6 +199,7 @@ function businessLineOf(business: ReportBusiness, month: string, reportYear: num
     businessId: business.businessId,
     name: business.name,
     placed: placed.length,
+    outsidePass: placed.length > 0 && placed.every((row) => exclusionOf(row) === 'outside-pass'),
     counted: counted.length,
     ...tallies(counted),
     months: monthLinesOf(business.rows, month, reportYear),

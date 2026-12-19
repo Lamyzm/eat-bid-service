@@ -36,7 +36,7 @@ export function MonthLines({ business }: { readonly business: BusinessLine }) {
         {business.months.map((month) => (
           <TableRow key={month.month}>
             <TableHead scope='row'>{month.label}</TableHead>
-            <TableCell>{formatCount(month.counted)}건</TableCell>
+            <TableCell>{formatCount(month.counted)}</TableCell>
             <WinCell tally={month.mine} tone='mine' />
             <WinCell tally={month.ours} tone='ours' />
           </TableRow>

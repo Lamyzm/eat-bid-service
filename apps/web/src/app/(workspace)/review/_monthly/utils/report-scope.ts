@@ -34,7 +34,7 @@ export const EXCLUSION_REASONS = [
 export type ExclusionReason = (typeof EXCLUSION_REASONS)[number];
 
 export const EXCLUSION_WORD: Record<ExclusionReason, string> = {
-  'award-method-unknown': '낙찰방식 모름',
+  'award-method-unknown': '낙찰방법 모름',
   'not-lowest-price': '최저가 낙찰이 아닌 공고',
   'result-unknown': '결과 모름',
   failed: '유찰',

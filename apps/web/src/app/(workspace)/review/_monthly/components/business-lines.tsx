@@ -8,6 +8,7 @@ import { Fragment } from 'react';
 import { formatCount } from '@/shared/lib/number-format';
 import { cn } from '@/shared/lib/cn';
 import { Badge } from '@/shared/ui/badge';
+import { Icons } from '@/shared/ui/icons';
 import {
   Table,
   TableBody,
@@ -35,6 +36,15 @@ export function BusinessLines({
   return (
     <Table density='kit'>
       <caption className='sr-only'>사업장마다 {monthText} 낙찰</caption>
+      {/* 사업장 칸은 이름 폭만 쓰고 숫자 칸 넷이 남는 폭을 고루 나눈다. 이름 칸이 남는 폭을 받으면 넓은 판에서 이름과 첫 숫자 사이가
+          판의 4분의 1 넘게 빈다(layout-grammar 줄 안 빈칸). */}
+      <colgroup>
+        <col />
+        <col className='w-1/5' />
+        <col className='w-1/5' />
+        <col className='w-1/5' />
+        <col className='w-1/5' />
+      </colgroup>
       <TableHeader>
         <TableRow>
           <TableHead aria-hidden />
@@ -68,19 +78,38 @@ export function BusinessLines({
                 data-open={open}
                 className={cn(open && '[&>*]:bg-press')}
               >
-                <TableHead scope='row'>{business.name}</TableHead>
-                <TableCell>{formatCount(business.counted)}건</TableCell>
-                <WinCell tally={business.mine} tone='mine' />
-                <WinCell tally={business.ours} tone='ours' />
+                <TableHead scope='row'>
+                  <span className='inline-flex items-center gap-1.5'>
+                    {business.name}
+                    {business.outsidePass ? <Badge variant='kit'>값 안 받는 곳</Badge> : null}
+                  </span>
+                </TableHead>
+                <TableCell>{formatCount(business.counted)}</TableCell>
+                {business.outsidePass ? (
+                  <>
+                    <TableCell className='font-normal text-ink-3'>–</TableCell>
+                    <TableCell className='font-normal text-ink-3'>–</TableCell>
+                  </>
+                ) : (
+                  <>
+                    <WinCell tally={business.mine} tone='mine' />
+                    <WinCell tally={business.ours} tone='ours' />
+                  </>
+                )}
                 <TableCell>
                   <button
                     type='button'
                     aria-expanded={open}
                     aria-controls={panelId}
                     onClick={() => onToggle(business.businessId)}
-                    className='inline-flex h-8 items-center rounded-chip px-2 text-table font-semibold text-ink-3 hover:text-ink-1 focus-visible:outline-2 focus-visible:outline-brand'
+                    className='inline-flex h-8 items-center gap-0.5 rounded-chip px-2 text-table font-semibold text-ink-3 hover:text-ink-1 focus-visible:outline-2 focus-visible:outline-brand'
                   >
                     {open ? '접기' : '펼치기'}
+                    {open ? (
+                      <Icons.chevronUp aria-hidden className='size-4' />
+                    ) : (
+                      <Icons.chevronDown aria-hidden className='size-4' />
+                    )}
                     <span className='sr-only'> {business.name} 달마다 표</span>
                   </button>
                 </TableCell>
@@ -113,7 +142,7 @@ export function BusinessLines({
                 합계 <Badge variant='kit'>공고 기준</Badge>
               </span>
             </TableHead>
-            <TableCell className='font-bold'>{formatCount(view.total.counted)}건</TableCell>
+            <TableCell className='font-bold'>{formatCount(view.total.counted)}</TableCell>
             <WinCell tally={view.total.mine} tone='mine' strong />
             <WinCell tally={view.total.ours} tone='ours' strong />
             <TableCell aria-hidden />

@@ -42,7 +42,7 @@ function Verdict({ view }: { readonly view: MonthlyReportView }) {
         평소 방식 값 없음
       </Badge>
       <StatStrip
-        className='min-w-0 flex-1 basis-96'
+        className='w-fit grid-cols-[repeat(3,minmax(7rem,auto))]'
         items={[
           { term: '넣은 공고', detail: formatCount(view.placed) },
           { term: '셈한 공고', detail: formatCount(view.counted) },

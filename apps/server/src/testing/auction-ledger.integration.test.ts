@@ -24,7 +24,8 @@ const VALUE_BUILD = 712n;
 
 /**
  * 8101(내 업체가 89.001·101.975 두 줄, 다른 업체 89.002)과 8102(다른 업체만 89.002·89.003)를 개찰한 회차로 바꾼다. 요약의 기초금액은
- * 500,000원, 예정가격은 990,000원이라 기초금액 대비 배율이 1.98이다 — 합성 값이며 환산 식을 가르기 쉽게 고른 값이다.
+ * 500,000원, 예정가격은 990,000원이라 기초금액 대비 배율이 1.98이다 — 합성 값이며 환산 식을 가르기 쉽게 고른 값이다. 8101만
+ * 낙찰방식 003을 관측했다(월별 보고 칸, #1147). mart 줄은 build가 building일 때만 쓸 수 있어 활성화 전에 넣는다.
  */
 const openedSeed = `
   update mart.org_round_summary
@@ -33,6 +34,11 @@ const openedSeed = `
   update mart.org_round_summary
      set opened_at = '2026-09-06T05:00:00Z', planned_amount = 990000.00
    where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8102;
+  insert into core.code_scheme (code_scheme_id, namespace, owner, version_policy, valid_time_policy)
+  overriding system value values (7650, 'eat:award-method', 'aT', 'source-managed', 'effective-dated');
+  insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value values (7651, 7650, '003');
+  update mart.org_round_summary set award_method_code_value_id = 7651
+   where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8101;
 `;
 
 /**
@@ -345,15 +351,8 @@ describe("공고 장부 PostgreSQL 읽기", () => {
     });
   }, 240_000);
   test("월별 보고 칸을 물으면 회차 요약의 낙찰방식을 체계·코드와 함께 싣고, 관측되지 않은 회차는 null이다(#1147)", async () => {
-    await ledgerDatabase.withDatabase(async ({ api, owner }) => {
-      // 8101만 낙찰방식 003을 관측했다고 둔다. 8102는 코드가 없다.
-      await owner.unsafe(`
-        insert into core.code_scheme (code_scheme_id, namespace, owner, version_policy, valid_time_policy)
-        overriding system value values (7650, 'eat:award-method', 'aT', 'source-managed', 'effective-dated');
-        insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value values (7651, 7650, '003');
-        update mart.org_round_summary set award_method_code_value_id = 7651
-         where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8101;
-      `);
+    await ledgerDatabase.withDatabase(async ({ api }) => {
+      // 8101만 낙찰방식 003을 관측했다(`openedSeed`). 8102는 코드가 없다.
       const database = drizzle({ client: api });
       const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
       const { workspace, principalId } = await account.initializeAccount({ subject: "ledger-1147-report", workspaceName: "월별 보고 워크스페이스" });

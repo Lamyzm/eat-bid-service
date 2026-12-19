@@ -39,3 +39,9 @@
     display: grid;
   }
 }
+
+/* 월별 보고는 판이 셋까지 나란히 서므로 성적 판의 최대 폭(150rem)을 풀어 아주 넓은 창에서도 안쪽까지 채운다(사장님 2026-12-16,
+   틀만 가운데에 두지 않는다). 판 하나짜리 표가 넓어지는 문제는 셋째 칸이 서는 2300px부터 생기지 않는다. */
+.review-board[data-board='single']:has(> [data-slot='monthly-report']) {
+  max-width: none;
+}

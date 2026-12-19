@@ -21,7 +21,7 @@ export function WinCell({
   return (
     <TableCell className={cn('leading-tight', strong && 'font-bold')}>
       <span className={cn('block', tone === 'ours' && 'font-bold text-brand-strong')}>
-        {formatCount(tally.count)}건
+        {formatCount(tally.count)}
       </span>
       <span className='block text-table font-normal text-ink-3'>{tally.amountText ?? '모름'}</span>
     </TableCell>
