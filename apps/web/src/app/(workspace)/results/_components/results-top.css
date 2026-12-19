@@ -8,7 +8,7 @@
 }
 
 @container results-top (min-width: 2172px) {
-  .results-top > .results-top-in {
+  .results-top:not([data-stacked]) > .results-top-in {
     display: flex;
     align-items: flex-end;
     gap: 1.5rem;

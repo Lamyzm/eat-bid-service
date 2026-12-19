@@ -30,13 +30,13 @@ function requestDouble(queries: unknown[], status: number): ContractRequest {
 const conditions = { month: null, businessIds: [], result: null } as const;
 
 describe('before-pass를 모르는 옛 server의 400(#1150)', () => {
-  test('내 공고 장부는 before-pass 없이 한 번 다시 읽고 개찰 전 줄은 그대로 묻는다', async () => {
+  test('내 공고 장부는 before-pass 없이 한 번 다시 읽고 개찰 전 줄·개표판은 그대로 묻는다', async () => {
     const queries: unknown[] = [];
     const read = await getMyLedgerWith(requestDouble(queries, 400), { conditions });
     expect(read).toEqual({ kind: 'ledger', response } as never);
     expect(queries.map((query) => (query as { include?: unknown }).include)).toEqual([
-      ['before-opening', 'before-pass'],
-      ['before-opening']
+      ['before-opening', 'opening-day', 'before-pass'],
+      ['before-opening', 'opening-day']
     ]);
   });
 

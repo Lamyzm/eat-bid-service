@@ -85,7 +85,12 @@ function compared(left: string, right: string, high: string, low: string): strin
 }
 
 function markOf(row: MyAuctionLedgerRowWire): RowMarkKind {
-  switch (row.result) {
+  return resultMarkOf(row.result);
+}
+
+/** 결과 말의 줄 앞 모양이다. 목록 줄과 머리 개표판이 같은 모양을 쓰게 한 곳에서 정한다. */
+export function resultMarkOf(result: MyAuctionLedgerRowWire['result']): RowMarkKind {
+  switch (result) {
     case 'won':
       return 'my-win';
     case 'above-floor':
