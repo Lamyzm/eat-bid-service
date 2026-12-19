@@ -7,6 +7,7 @@
   grid-template-columns: 16rem minmax(0, 1fr);
 }
 
+/* 높이는 `OPENING_BOARD_STACK_ROWS`(18줄 + 건수 글, 약 348px)와 묶여 있다. 모양 크기·글 줄높이를 바꾸면 둘을 함께 고친다. */
 .opening-board-axis {
   position: relative;
   height: 22rem;
