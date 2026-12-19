@@ -7,9 +7,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Suspense } from 'react';
 
-import { isCurrentRoute } from '@/routing/current-route';
-
-import type { NavItem } from './nav-config';
+import { isCurrentNavItem, type NavItem } from './nav-config';
 
 // 초점 테두리는 안쪽에 그린다 — 좁은 폭에서 메뉴 줄이 가로로 넘치면 바깥 outline이 잘린다.
 // Tailwind의 `aria-current:` 단축은 `[aria-current="true"]`로만 컴파일되어 `page` 값에는 규칙이 없다. 값까지 적는다.
@@ -43,7 +41,7 @@ function LinkList({
           <li key={item.url}>
             <Link
               href={item.url}
-              aria-current={isCurrentRoute(pathname, item.url) ? 'page' : undefined}
+              aria-current={isCurrentNavItem(pathname, item) ? 'page' : undefined}
               data-slot={variant === 'menu' ? 'main-menu-item' : 'account-tab'}
               className={variant === 'menu' ? MENU_LINK : TAB_LINK}
             >

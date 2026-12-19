@@ -19,11 +19,17 @@ export interface NavItem {
    * 그 주소일 때만 켜진다. 다른 메뉴 주소의 앞부분인 입구(`/admin`)는 앞부분 일치로 두면 모든 운영 화면에서 함께 켜진다(admin-ia spec §1.1).
    */
   readonly exact?: boolean;
+  /**
+   * 켜짐을 가르는 주소다. 메뉴가 묶음의 첫 탭(`/analysis/today`)을 열어도 묶음 아래 다른 탭(`/analysis`·`/analysis/national`)에서 켜져야 할 때
+   * 묶음 주소를 둔다. 없으면 `url`로 가른다.
+   */
+  readonly section?: Route;
 }
 
 /** 지금 주소에서 그 메뉴가 켜지는가. `exact` 항목은 같은 주소일 때만, 나머지는 그 아래 주소에서도 켜진다. */
 export function isCurrentNavItem(pathname: string | null, item: NavItem): boolean {
-  return item.exact === true ? pathname === item.url : isCurrentRoute(pathname, item.url);
+  const at = item.section ?? item.url;
+  return item.exact === true ? pathname === at : isCurrentRoute(pathname, at);
 }
 
 /** 메뉴 묶음 하나다. 운영 틀 command palette의 묶음과 머리 찾기 판의 묶음이 같은 꼴을 쓴다. */
@@ -38,14 +44,21 @@ export interface NavGroup {
  * 위 머리 메뉴 넷이다(#281 결정 1: 첫 화면은 결과). 순서와 이름이 메뉴의 정본이다(ui-words).
  *
  * 화면마다 새 주소가 생기기 전까지 각 메뉴는 그 화면이 들어설 옛 주소를 가리킨다 — 결과는 `/results`(#925, 옛 `/today`는 redirect),
- * 성적은 `/review`(#311), 넣을 공고는 `/work`(#312) 자리다. 심화 분석은 `/analysis`로 옮겼다(#928). 화면 issue가 주소를 바꾸면
+ * 성적은 `/review`(#311), 넣을 공고는 `/work`(#312) 자리다. 심화 분석은 `/analysis`로 옮겼고(#928), 메뉴는 묶음 첫 탭인 오늘 수집을 연다
+ * (사장님 12-19, #1142). 화면 issue가 주소를 바꾸면
  * 이 줄도 같은 변경에서 바꾼다. 옛 메뉴(오늘·복기·하한선 자리·시장 자리)는 두지 않는다(#305).
  */
 export const mainMenu: readonly NavItem[] = [
   { title: '결과', url: '/results', icon: 'sun', shortcut: ['g', 'r'] },
   { title: '넣을 공고', url: '/work', icon: 'post', shortcut: ['g', 'w'] },
   { title: '성적', url: '/review', icon: 'trendingUp', shortcut: ['g', 's'] },
-  { title: '심화 분석', url: '/analysis', icon: 'dashboard', shortcut: ['g', 'a'] }
+  {
+    title: '심화 분석',
+    url: '/analysis/today',
+    section: '/analysis',
+    icon: 'dashboard',
+    shortcut: ['g', 'a']
+  }
 ];
 
 /**
@@ -95,11 +108,14 @@ export const resultsTabs: readonly NavItem[] = [
   { title: '내 지역 다른 공고', url: '/results/others' }
 ];
 
-/** 심화 분석 화면 안 탭이다. 화면의 탭 줄과 머리 찾기 판이 이 목록 하나를 읽는다. */
+/**
+ * 심화 분석 화면 안 탭이다. 화면의 탭 줄과 머리 찾기 판이 이 목록 하나를 읽는다. 오늘 수집이 첫 탭이고 위 메뉴가 그 탭을 연다(사장님 12-19,
+ * #1142). 주소는 그대로다 — `/analysis`는 내 지역이라 지역 링크·지역 상세·옛 하한선 주소 이동이 바뀌지 않는다.
+ */
 export const analysisTabs: readonly NavItem[] = [
+  { title: '오늘 수집', url: '/analysis/today' },
   { title: '내 지역', url: '/analysis', exact: true },
-  { title: '전국', url: '/analysis/national' },
-  { title: '오늘 수집', url: '/analysis/today' }
+  { title: '전국', url: '/analysis/national' }
 ];
 
 /**

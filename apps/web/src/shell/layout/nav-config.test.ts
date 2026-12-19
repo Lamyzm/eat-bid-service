@@ -5,6 +5,7 @@ import { accountRoutes, isCurrentRoute } from '@/routing/current-route';
 import {
   accountTabs,
   adminMenu,
+  analysisTabs,
   adminNavGroups,
   isCurrentNavItem,
   mainMenu,
@@ -63,6 +64,25 @@ describe('메뉴 묶음(#997 안 1+2)', () => {
   test('운영 묶음은 운영 왼쪽 메뉴와 같은 줄이고 사용자 화면에 운영자 표지를 달지 않는다', () => {
     expect(operatorMenuGroup.note).toBeUndefined();
     expect(operatorMenuGroup.items).toEqual(adminMenu.flatMap((group) => group.items));
+  });
+});
+
+describe('심화 분석 첫 자리(사장님 12-19, #1142)', () => {
+  test('심화 분석 탭은 오늘 수집이 맨 앞이고 내 지역·전국이 뒤따른다', () => {
+    expect(analysisTabs.map((tab) => tab.title)).toEqual(['오늘 수집', '내 지역', '전국']);
+  });
+
+  test('위 메뉴 심화 분석은 오늘 수집을 열고, 묶음 아래 어느 탭에서도 켜진다', () => {
+    const analysis = mainMenu.find((item) => item.title === '심화 분석');
+    expect(analysis?.url).toBe('/analysis/today');
+    for (const pathname of [
+      '/analysis',
+      '/analysis/today',
+      '/analysis/national',
+      '/analysis/areas/12'
+    ])
+      expect(isCurrentNavItem(pathname, analysis!)).toBe(true);
+    expect(isCurrentNavItem('/results', analysis!)).toBe(false);
   });
 });
 

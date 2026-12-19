@@ -85,7 +85,7 @@ describe('할 일 줄의 말', () => {
         },
         today
       ).content
-    ).toBe('–');
+    ).toBe('함께 넣은 고객이 없어요');
   });
 
   test('만료일은 끝의 KST 날 하루 전이고, 남은 날이나 지난 날을 붙인다', () => {
@@ -192,5 +192,54 @@ describe('할 일 줄의 말', () => {
         today
       ).name
     ).toBe('함안식자재 외 2');
+  });
+
+  test('줄 끝 단추 글은 그 일을 말한다 — 업체가 둘인 사업장은 지역보다 업체를 먼저 정한다', () => {
+    const base = { customer, registeredAt: '2026-12-09T23:00:00Z' };
+    expect(
+      taskRow({ kind: 'new-customer', ...base, sameNumberCustomerCount: 0 }, today).action
+    ).toBe('이용권 발급');
+    expect(
+      taskRow({ kind: 'expiring', customer, endsAt: '2026-12-16T15:00:00Z' } as OperatorTask, today)
+        .action
+    ).toBe('연장');
+    expect(
+      taskRow({ kind: 'expired', customer, endsAt: '2026-12-01T15:00:00Z' } as OperatorTask, today)
+        .action
+    ).toBe('다시 발급');
+    const unset = {
+      kind: 'unset-area',
+      ...base,
+      registeredBusinessId: '31',
+      businessNumber: '1248100998',
+      businessLabel: null,
+      supplier: 'unobserved'
+    } as OperatorTask;
+    expect(taskRow(unset, today).action).toBe('지역 정하기');
+    expect(taskRow({ ...unset, supplier: 'conflict' } as OperatorTask, today).action).toBe(
+      '업체 고르기'
+    );
+    expect(
+      taskRow(
+        { kind: 'follow-up', target: { kind: 'customer', customer }, nextContactOn: '2026-12-11' },
+        today
+      ).action
+    ).toBe('연락 기록 남기기');
+  });
+
+  test('새 고객을 세었는데 함께 넣은 고객이 없으면 그 사실을 쓰고, 옛 서버라 요약이 없으면 줄표다', () => {
+    const base = {
+      kind: 'new-customer' as const,
+      customer,
+      registeredAt: '2026-12-09T23:00:00Z',
+      sameNumberCustomerCount: 0
+    };
+    expect(
+      taskRow(
+        { ...base, shared: { state: 'counted', top: null, otherCount: 0, uncountableCount: 0 } },
+        today
+      ).content
+    ).toBe('함께 넣은 고객이 없어요');
+    expect(taskRow(base, today).content).toBe('–');
   });
 });
