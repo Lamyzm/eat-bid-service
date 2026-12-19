@@ -24,7 +24,7 @@ function emptyText(view: PastView, rowCount: number): string {
   if (view.rows.length === 0) return '지난 1년 낙찰 업체가 없어요';
   return rowCount === 0
     ? '조건에 맞는 공고가 없어요'
-    : '이 조건에서는 낙찰 업체가 나온 공고가 없어요';
+    : '이 조건에서는 낙찰 업체를 알 수 있는 공고가 없어요';
 }
 
 export function WinnersPanel({ view }: { readonly view: PastView }) {
