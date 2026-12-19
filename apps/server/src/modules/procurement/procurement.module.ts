@@ -17,6 +17,7 @@ import { DecideValueModelSelection } from "./application/decide-value-model-sele
 import type { SegmentMarketReader } from "./application/segment-market-reader";
 import type { ValueCheckScoreReader } from "./application/value-check-score-reader";
 import type { LearnedPickFirmsReader, LearnedPickReader } from "./application/learned-pick-reader";
+import type { ReplayValueReader } from "./application/auction-ledger-replay";
 import { AccountLearnedFirmReader } from "./application/account-learned-firm";
 import type { LearnedPickDesignationStore } from "./application/learned-pick-designation-store";
 import type { NumberLinkStore } from "./application/number-link-store";
@@ -134,6 +135,7 @@ import {
   MY_FLOOR_BID_READER,
   AUCTION_READER,
   LEARNED_PICK_READER,
+  REPLAY_VALUE_READER,
   LEARNED_PICK_DESIGNATION_STORE,
   AUCTION_ROSTER_READER,
   BID_DISPLAY_LEDGER,
@@ -456,20 +458,21 @@ const getMyBidReviewProvider = {
 // 공고 장부는 등록 사업장 판정·개찰 사실·이용권 기간을 한 스냅샷에서 읽고, 학습 값은 오늘 투찰과 같은 값 reader로 읽는다(#307, #827).
 const getAuctionLedgerProvider = {
   provide: GetAuctionLedger,
-  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CACHED_AUCTION_LEDGER_READER, LEARNED_PICK_READER, CLOCK],
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, CACHED_AUCTION_LEDGER_READER, LEARNED_PICK_READER, CLOCK, REPLAY_VALUE_READER],
   useFactory: (
     snapshot: UnitOfWork,
     businesses: RegisteredBusinessReader,
     reader: AuctionLedgerReader,
     learned: LearnedPickReader,
     clock: Clock,
-  ) => new GetAuctionLedger(snapshot, businesses, reader, learned, clock),
+    replay: ReplayValueReader,
+  ) => new GetAuctionLedger(snapshot, businesses, reader, learned, clock, replay),
 };
 
 // 결과 화면의 계정 단위 장부·바뀐 줄과 내 지역 다른 공고다(#924). 이용권 기간·활성 회차 요약 build는 캐시 없는 장부 reader로 같은 스냅샷에서 읽는다.
 const getMyAuctionLedgerProvider = {
   provide: GetMyAuctionLedger,
-  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER, LEARNED_PICK_READER, CLOCK],
+  inject: [READ_SNAPSHOT, REGISTERED_BUSINESS_READER, AUCTION_LEDGER_READER, MY_AUCTION_LEDGER_READER, LEARNED_PICK_READER, CLOCK, REPLAY_VALUE_READER],
   useFactory: (
     snapshot: UnitOfWork,
     businesses: RegisteredBusinessReader,
@@ -477,7 +480,8 @@ const getMyAuctionLedgerProvider = {
     reader: MyAuctionLedgerReader,
     learned: LearnedPickReader,
     clock: Clock,
-  ) => new GetMyAuctionLedger(snapshot, businesses, ledger, reader, learned, clock),
+    replay: ReplayValueReader,
+  ) => new GetMyAuctionLedger(snapshot, businesses, ledger, reader, learned, clock, replay),
 };
 
 const listMyAuctionLedgerArrivalsProvider = {

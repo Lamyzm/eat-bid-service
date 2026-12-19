@@ -23,7 +23,7 @@ for (const width of [1366, 1920]) {
     await expect(page.getByRole('heading', { name: /월 리포트$/, level: 1 })).toBeVisible();
     const picker = page.getByRole('navigation', { name: '사업장' });
     await expect(picker.getByRole('link')).toHaveCount(3);
-    await expect(page.locator('[data-slot="monthly-verdict"]')).toContainText('평소 방식 값 없음');
+    await expect(page.locator('[data-slot="monthly-verdict"]')).toContainText('비교한 공고');
     await expect(page.locator('[data-slot="monthly-business-row"]')).toHaveCount(2);
     // 첫 사업장이 펼쳐져 있고, 사업장 판을 아래로 쌓지 않는다.
     await expect(page.locator('[data-slot="monthly-business-row"]').first()).toHaveAttribute(
@@ -84,7 +84,7 @@ test('1366폭에서 요약 표의 펼치기를 누르면 그 줄 아래에 달�
   expect(await documentOverflow(page)).toBeLessThanOrEqual(0);
 });
 
-test('2560폭에서는 요약 표 옆에 펼친 사업장의 달별 표와 그 달 셈한 공고가 함께 선다', async ({
+test('2560폭에서는 요약 표 옆에 펼친 사업장의 달별 표와 그 달 비교한 공고가 함께 선다', async ({
   page
 }) => {
   await page.setViewportSize({ width: 2560, height: 1080 });

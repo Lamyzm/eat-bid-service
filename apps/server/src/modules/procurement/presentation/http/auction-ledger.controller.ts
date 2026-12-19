@@ -34,6 +34,10 @@ import { kstMonth } from "../../domain/kst-month";
 import { toAuctionLedgerResponse } from "./auction-ledger.presenter";
 
 const businessOperation = auctionLedgerV1Operations.getBusinessAuctionLedger;
+
+function has<Value extends string>(include: readonly Value[] | undefined, value: Value): boolean {
+  return include?.includes(value) === true;
+}
 const organizationOperation = auctionLedgerV1Operations.getOrganizationAuctionLedger;
 
 /**
@@ -66,9 +70,10 @@ export class AuctionLedgerController {
       fromMonth: kstMonth(query.fromMonth),
       throughMonth: kstMonth(query.throughMonth),
       // 월별 보고 칸은 성적 화면이 이용권 전 값과 함께 쓴다. 그래서 `report`는 `before-pass`를 품는다(#1147).
-      withBeforePass: query.include === "before-pass" || query.include === "report",
-      withReport: query.include === "report",
-    });
+      withBeforePass: has(query.include, "before-pass") || has(query.include, "report"),
+      withReport: has(query.include, "report"),
+      withReplay: has(query.include, "replay"),
+    }, { replay: has(query.include, "replay") });
   }
 
   @Get(organizationOperation.handlerPath)
@@ -90,14 +95,15 @@ export class AuctionLedgerController {
       kind: "organization",
       organizationId: BigInt(organizationId),
       months: organizationAuctionLedgerMonths,
-      withWinner: query.include !== undefined,
-    }, { winnerParty: query.include === "winner-party" });
+      withWinner: has(query.include, "winner") || has(query.include, "winner-party"),
+      withReplay: has(query.include, "replay"),
+    }, { winnerParty: has(query.include, "winner-party"), replay: has(query.include, "replay") });
   }
 
   private async run(
     principal: ResolvedPrincipal,
     scope: AuctionLedgerScope,
-    wire: { readonly winnerParty?: boolean } = {},
+    wire: { readonly winnerParty?: boolean; readonly replay?: boolean } = {},
   ): Promise<AuctionLedgerV1Response> {
     try {
       return toAuctionLedgerResponse(await this.runner.run(this.getAuctionLedger.execute({

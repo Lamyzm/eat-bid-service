@@ -122,6 +122,8 @@ export const myAuctionLedgerV1ResponseSchema = z.strictObject({
     roundSummaryBuildId: positiveBigintTextSchema.nullable(),
     /** 학습 맞춤 값 활성 build다. 쪽 줄에 값을 물은 적이 없거나 아직 계산한 적이 없으면 null이다. */
     learnedValueBuild: z.strictObject({ buildId: positiveBigintTextSchema, computedAt: instantTextSchema }).nullable(),
+    /** 다시 계산한 값을 읽은 재생 성적 활성 build다. `include=replay`로 부를 때만 싣고, 성적 build가 없으면 null이다. */
+    replayBuild: z.strictObject({ buildId: positiveBigintTextSchema, computedAt: instantTextSchema }).nullable().optional(),
   }),
 }).meta({ id: "MyAuctionLedgerV1Response" });
 

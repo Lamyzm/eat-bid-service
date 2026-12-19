@@ -1833,6 +1833,13 @@
             ],
             "nullable": true
           },
+          "replay": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerReplay"
+              }
+            ]
+          },
           "title": {
             "maxLength": 500,
             "minLength": 1,
@@ -3137,6 +3144,70 @@
         ],
         "type": "object"
       },
+      "AuctionLedgerReplay": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "inSample": {
+                "type": "boolean"
+              },
+              "modelId": {
+                "enum": [
+                  "k2",
+                  "v6",
+                  "b0"
+                ],
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "value"
+                ],
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/components/schemas/AuctionLedgerValue"
+              },
+              "won": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "state",
+              "value",
+              "modelId",
+              "won",
+              "inSample"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "enum": [
+                  "not-offered",
+                  "not-computed"
+                ],
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "none"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "reason"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
       "AuctionLedgerRow": {
         "additionalProperties": false,
         "properties": {
@@ -3229,6 +3300,13 @@
             ],
             "nullable": true
           },
+          "replay": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerReplay"
+              }
+            ]
+          },
           "title": {
             "maxLength": 500,
             "minLength": 1,
@@ -3272,6 +3350,23 @@
             "additionalProperties": false,
             "properties": {
               "learnedValueBuild": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "buildId": {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  },
+                  "computedAt": {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                },
+                "required": [
+                  "buildId",
+                  "computedAt"
+                ],
+                "type": "object"
+              },
+              "replayBuild": {
                 "additionalProperties": false,
                 "nullable": true,
                 "properties": {
@@ -12223,6 +12318,13 @@
             ],
             "nullable": true
           },
+          "replay": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerReplay"
+              }
+            ]
+          },
           "result": {
             "$ref": "#/components/schemas/MyAuctionLedgerResult"
           },
@@ -12338,6 +12440,23 @@
                 "type": "string"
               },
               "learnedValueBuild": {
+                "additionalProperties": false,
+                "nullable": true,
+                "properties": {
+                  "buildId": {
+                    "$ref": "#/components/schemas/PositiveBigintText"
+                  },
+                  "computedAt": {
+                    "$ref": "#/components/schemas/InstantText"
+                  }
+                },
+                "required": [
+                  "buildId",
+                  "computedAt"
+                ],
+                "type": "object"
+              },
+              "replayBuild": {
                 "additionalProperties": false,
                 "nullable": true,
                 "properties": {
@@ -23818,11 +23937,12 @@
                 "enum": [
                   "before-opening",
                   "before-pass",
-                  "opening-day"
+                  "opening-day",
+                  "replay"
                 ],
                 "type": "string"
               },
-              "maxItems": 3,
+              "maxItems": 4,
               "minItems": 1,
               "type": "array"
             }
@@ -25229,11 +25349,17 @@
             "in": "query",
             "name": "include",
             "schema": {
-              "enum": [
-                "before-pass",
-                "report"
-              ],
-              "type": "string"
+              "items": {
+                "enum": [
+                  "before-pass",
+                  "report",
+                  "replay"
+                ],
+                "type": "string"
+              },
+              "maxItems": 3,
+              "minItems": 1,
+              "type": "array"
             }
           }
         ],
@@ -26703,11 +26829,17 @@
             "in": "query",
             "name": "include",
             "schema": {
-              "enum": [
-                "winner",
-                "winner-party"
-              ],
-              "type": "string"
+              "items": {
+                "enum": [
+                  "winner",
+                  "winner-party",
+                  "replay"
+                ],
+                "type": "string"
+              },
+              "maxItems": 3,
+              "minItems": 1,
+              "type": "array"
             }
           }
         ],

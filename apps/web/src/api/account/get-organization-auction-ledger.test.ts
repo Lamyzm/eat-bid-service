@@ -55,4 +55,18 @@ describe('기관별 장부 조회 adapter', () => {
       )
     ).rejects.toBeInstanceOf(HttpProblemError);
   });
+
+  test('다시 계산한 값을 물으면 include를 거듭 보내고, 묻지 않으면 옛 server가 받는 한 값 꼴 그대로다', async () => {
+    const queries: unknown[] = [];
+    await getOrganizationAuctionLedgerWith(requestDouble(queries, null), {
+      organizationId: '41',
+      include: 'winner-party',
+      replay: true
+    });
+    await getOrganizationAuctionLedgerWith(requestDouble(queries, null), {
+      organizationId: '41',
+      include: 'winner-party'
+    });
+    expect(queries).toEqual([{ include: ['winner-party', 'replay'] }, { include: 'winner-party' }]);
+  });
 });

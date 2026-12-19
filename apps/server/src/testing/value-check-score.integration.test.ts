@@ -9,6 +9,10 @@ import {
   DrizzleValueCheckScoreReader,
   type ValueCheckScoreDatabase,
 } from "../modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
+import {
+  DrizzleReplayValueReader,
+  type ReplayValueDatabase,
+} from "../modules/procurement/infrastructure/drizzle/drizzle-replay-value-reader";
 
 const { withDatabase, expectOwnedContainersCleanedUp } = disposableDatabase({
   task: "444-value-check-score",
@@ -83,9 +87,31 @@ describe("확인 대상 성적 reader(PostgreSQL)", () => {
              read_seconds, compute_seconds, source_release_id, calc_version, computed_at)
           values (${live}::bigint, ${supplierPartyId}::bigint, ${live}::bigint, '2025-10-01', '2026-11-01',
                   1, 1, ${releaseId}::uuid, 'value-check-replay-1', now())`;
+        // 공고 줄은 달 성적과 같은 build에 든다(ADR 0128). 묻지 않은 공고(7102)는 읽히지 않아야 한다.
+        for (const [buildId, auction, model, multiple, awarded] of [
+          [live, 7101n, "b0", 9925, true],
+          [live, 7101n, "v6", 9940, false],
+          [live, 7102n, "b0", 9925, false],
+        ] as const) {
+          await dataplane`
+            insert into mart.value_model_score_round
+              (build_id, supplier_party_id, auction_attempt_id, auction_revision_id, award_month_kst, model_id,
+               multiple_ten_thousandths, replay_awarded, in_sample, computed_in_build_id, source_release_id, calc_version, computed_at)
+            values (${buildId}::bigint, ${supplierPartyId}::bigint, ${auction}::bigint, ${auction}::bigint, '2026-10-01', ${model},
+                    ${multiple}, ${awarded}, false, ${buildId}::bigint, ${releaseId}::uuid, 'value-check-replay-1', now())`;
+        }
         await closeBuild(dataplane, live, 4, true);
 
         const reader = new DrizzleValueCheckScoreReader(drizzle({ client: api }) as unknown as ValueCheckScoreDatabase);
+        // 장부의 다시 계산한 값은 API 자격으로 그 build의 물은 공고 줄만 읽고, 선정 입력(끝 12달 성적)을 함께 낸다(PDR-0034).
+        const replays = new DrizzleReplayValueReader(drizzle({ client: api }) as unknown as ReplayValueDatabase, reader);
+        const replayed = await replays.read({ supplierPartyIds: [supplierPartyId, supplierPartyId - 2n], auctionAttemptIds: [7101n] });
+        expect(replayed.build?.buildId).toBe(BigInt(live));
+        const firmReplay = replayed.byParty.get(supplierPartyId);
+        expect([...(firmReplay?.rounds.keys() ?? [])]).toEqual([7101n]);
+        expect(firmReplay?.rounds.get(7101n)?.get("b0")).toEqual({ modelId: "b0", multipleTenThousandths: 9925, won: true, inSample: false });
+        expect(firmReplay?.months.map((row) => `${row.month}:${row.modelId}`)).toEqual(["2026-10:b0", "2026-10:v6", "2026-11:k2"]);
+        expect(replayed.byParty.has(supplierPartyId - 2n)).toBe(false);
         const record = await reader.readActive(targetId);
         expect(record?.buildId).toBe(BigInt(live));
         expect(record?.calculationVersion).toBe("value-check-replay-1");

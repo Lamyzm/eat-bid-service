@@ -76,6 +76,10 @@ import { DrizzleOperatorFirmReader } from "../../src/modules/procurement/infrast
 import { DrizzleSharedCustomerReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-shared-customer-reader";
 import { DrizzleValueCheckScoreReader } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-value-check-score-reader";
 import {
+  DrizzleReplayValueReader,
+  replayRoundsQuery,
+} from "../../src/modules/procurement/infrastructure/drizzle/drizzle-replay-value-reader";
+import {
   businessAreaQuery,
   DrizzleBusinessAreaReader,
 } from "../../src/modules/procurement/infrastructure/drizzle/drizzle-business-area-reader";
@@ -577,6 +581,16 @@ export const planScenarios: readonly PlanScenario[] = [
     name: "운영자 확인 대상 성적",
     // 확인 대상 번호는 표본에 없다. 활성 성적 build의 줄을 PK 앞 두 열로 찾는 모양만 같으면 되므로 첫 번호로 잰다.
     run: ({ database }) => new DrizzleValueCheckScoreReader(database).readActive(1n),
+  },
+  {
+    reader: procurement("drizzle-replay-value-reader.ts"),
+    name: "장부 다시 계산한 값",
+    // 표본에 성적 build가 없으면 reader가 공고 줄 SQL을 부르지 않는다. 같은 문장을 첫 번호 build로 직접 잰다(PK 앞 세 열).
+    run: async ({ database, samples }) => {
+      await new DrizzleReplayValueReader(database, new DrizzleValueCheckScoreReader(database))
+        .read({ supplierPartyIds: [samples.supplierPartyId], auctionAttemptIds: [samples.auctionAttemptId] });
+      await database.execute(replayRoundsQuery(1n, [samples.supplierPartyId], [samples.auctionAttemptId]));
+    },
   },
   {
     reader: procurement("drizzle-business-area-reader.ts"),
