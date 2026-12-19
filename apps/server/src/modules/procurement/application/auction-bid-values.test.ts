@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+
+import { toMyAuctionBidValuesResponse } from "../presentation/http/auction-detail.presenter";
 import { bidRate, canonicalDecimal, fixedClock, Temporal } from "@eatbid/domain";
 
 import { amountAccessGate, type AmountAccessGate } from "../../../../fixtures/amount-access.fixture";
@@ -134,6 +136,25 @@ describe("공고 상세 사업장별 값 칸(getMyAuctionBidValues, #931)", () =
     }));
     expect(kinds(record)).toEqual([[101n, "no-pass"], [102n, "no-pass"]]);
     expect(recorded.flatMap((input) => input.entries)).toEqual([]);
+  });
+
+  test("값 비전송(#1150): 이용권이 없으면 공고 상세 응답(모델별 값 포함) 어디에도 앞으로 넣을 값(%·원)이 없다", async () => {
+    const input = {
+      auctions: [gimhaeAuction()],
+      businesses: [linked(101n), linked(102n)],
+      areas: [
+        { registeredBusinessId: 101n, source: "past-bids" as const, areas: [GIMHAE] },
+        { registeredBusinessId: 102n, source: "past-bids" as const, areas: [GIMHAE] },
+      ],
+    };
+    const valued = await run(subject(input));
+    if (valued.state !== "open") throw new Error("열린 공고여야 한다");
+    const leaks = valued.cells.flatMap((entry) =>
+      entry.cell.kind === "value" ? [entry.cell.value.position.amount.amount, entry.cell.value.position.baseRelativeRate] : []);
+    expect(leaks.length).toBeGreaterThan(0);
+    const hidden = await run(subject({ ...input, access: amountAccessGate({ withheld: new Map([[1n, "no-seat"]]) }) }));
+    const text = JSON.stringify(toMyAuctionBidValuesResponse(hidden));
+    for (const leak of leaks) expect(text.includes(leak)).toBe(false);
   });
 
   test("보인 학습 값은 넣을 공고와 같은 화면 장부에 사업장 업체마다 남는다", async () => {

@@ -29,6 +29,23 @@ export interface StateCardOptions {
   /** 사전의 사실 줄 대신 보일 줄이다. 확인표가 이미 가진 사실(학교·하한율)을 되풀이하지 않을 때 빈 목록을 준다. */
   readonly detail?: readonly (string | Node)[];
   readonly alert?: boolean;
+  /**
+   * 값 자리를 흐린 고정 글로 채운다. 이용권이 없을 때 앞으로 넣을 공고의 값을 가려서 보인다는 12-14 결정이다(#1150). 서버는 이용권 없는
+   * 계정에 값을 싣지 않으므로 이 글은 실제 값이 아니라 칸 모양이다 — 하한 88% 공고의 `값을 드리지 않아요`와 모양으로도 갈린다.
+   */
+  readonly locked?: boolean;
+}
+
+/** 흐린 값 자리의 고정 글이다. 실제 값이 아니다. */
+const LOCKED_PLACEHOLDER = '90.000';
+
+function lockedValue(document: Document): HTMLElement {
+  const node = element(document, 'p', { className: 'big locked', testId: 'panel-locked' }, [
+    element(document, 'span', { className: 'n' }, [LOCKED_PLACEHOLDER]),
+    element(document, 'span', { className: 'u' }, ['%']),
+  ]);
+  node.setAttribute('aria-hidden', 'true');
+  return node;
 }
 
 /**
@@ -43,6 +60,7 @@ export function stateCard(document: Document, copy: CustomerStateCopy, options: 
   const buttons = options.buttons ?? [];
   return element(document, 'section', { className: 'panel vp' }, [
     options.firmName === undefined ? null : firmTitle(document, options.firmName),
+    options.locked === true ? lockedValue(document) : null,
     heading,
     help === undefined ? null : helpLink(document, help, options.openHelp),
     ...(options.detail ?? copy.detail).map((line) => element(document, 'p', { className: 'sub', testId: 'panel-detail' }, [line])),

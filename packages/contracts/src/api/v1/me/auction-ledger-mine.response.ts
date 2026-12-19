@@ -97,7 +97,8 @@ export const myAuctionLedgerOpeningDaySchema = z.strictObject({
  * 계정의 고른 사업장들이 고른 개찰 달에 넣은 공고 장부 한 쪽이다.
  *
  * - `months`는 달 칩이다. 사업장 조건만 따르고 찾기·결과 조건은 따르지 않는다. 0건 달도 싣는다.
- * - `pass`는 고른 달이 계정 이용권 안인지다. 밖이어도 장부는 다 싣는다(줄의 eatbid 칸이 `outside-pass`) — 화면은 표를 흐리게 그린다.
+ * - `pass`는 고른 달이 계정 이용권 안인지다. 밖이어도 장부는 다 싣는다(줄의 eatbid 칸이 `outside-pass`) — 지난 값은 이용권과 상관없이
+ *   보이므로 화면은 `include=before-pass`의 이용권 전 값을 그때 값으로 보인다(#1150).
  * - `rows`는 개찰 늦은 순 쪽이고 `nextCursor`는 다음 쪽 첫 줄 앞 줄의 키다. `ids` 다시 읽기에는 쪽이 없다(`nextCursor` null).
  * - 근거(AGENTS 7): 산출 시각, 장부 계산 판, 읽은 회차 요약 build, 학습 값 build.
  */

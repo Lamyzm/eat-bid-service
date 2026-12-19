@@ -4,7 +4,7 @@
  */
 import type { RowMarkKind } from '@/entities/row-mark/components/row-mark';
 
-/** 값 자리 그림의 표지 하나다. `mine`은 내 사업장이 넣은 값, `shown`은 그때 보인 eatbid 값(넣은 값과 다를 때만)이다. */
+/** 값 자리 그림의 표지 하나다. `mine`은 내 사업장이 넣은 값, `shown`은 eatbid 추천값(넣은 값과 다를 때만)이다. */
 export interface PlaceMark {
   readonly id: string;
   readonly kind: 'mine' | 'shown';
@@ -84,7 +84,7 @@ export interface MyResultView {
   readonly lines: readonly string[];
   /** 명단이 오면 채워질 줄 수다. 그만큼 회색 막대로 자리를 잡아 명단이 와도 칸이 덜 늘어난다. */
   readonly pendingLines: number;
-  /** 그때 보인 eatbid 값 줄이다(`eatbid 값 90.118% · 다르게 넣음`). 값이 없었으면 까닭 글이다. */
+  /** eatbid 추천값 줄이다(`eatbid 값 90.118% · 다르게 넣음`). 값이 없었으면 까닭 글이다. */
   readonly shown: { readonly valueText: string | null; readonly rest: string } | null;
   readonly under: boolean;
 }

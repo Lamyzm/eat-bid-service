@@ -274,6 +274,7 @@ test('값이 없는 공고는 계산 전, 이용권이 없는 계정은 이용�
   const noValue = await openEat({ ...CHEONGSOL, bidNo: 'E261204-702471-0' });
   const noValuePanel = await openPanelFor(browser, noValue);
   await expect(noValuePanel.getByTestId('panel-message')).toHaveText('아직 계산 전이에요');
+  await expect(noValuePanel.getByTestId('panel-locked')).toHaveCount(0);
   await noValuePanel.close();
   await noValue.close();
 
@@ -281,6 +282,9 @@ test('값이 없는 공고는 계산 전, 이용권이 없는 계정은 이용�
   const notEnabledPanel = await openPanelFor(browser, notEnabled);
   await expect(notEnabledPanel.getByTestId('panel-message')).toHaveText('이용권 없음');
   await expect(notEnabledPanel.getByTestId('panel-percent')).toHaveCount(0);
+  // 값 자리는 흐린 고정 글이고 낭독에서 빠진다(#1150). 넣기 단추는 없다.
+  await expect(notEnabledPanel.getByTestId('panel-locked')).toHaveAttribute('aria-hidden', 'true');
+  await expect(notEnabledPanel.getByTestId('panel-fill')).toHaveCount(0);
   await notEnabledPanel.close();
   await notEnabled.close();
 });

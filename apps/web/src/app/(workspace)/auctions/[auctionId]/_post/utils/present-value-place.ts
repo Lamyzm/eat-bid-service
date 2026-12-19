@@ -1,5 +1,5 @@
 /**
- * @module 책임: 개찰 뒤 값이 놓인 자리 그림의 표지(낙찰 값·내 값·그때 보인 eatbid 값·다른 업체 값)와 가로 범위를 정한다. 범위는 하한선 −0.1 ~
+ * @module 책임: 개찰 뒤 값이 놓인 자리 그림의 표지(낙찰 값·내 값·eatbid 추천값·다른 업체 값)와 가로 범위를 정한다. 범위는 하한선 −0.1 ~
  * +0.6%p를 기본으로 내 표지가 모두 들도록 넓히고, 다른 업체 값 중 범위 밖은 점 대신 건수로 센다.
  */
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
@@ -39,16 +39,23 @@ function marksOf(businesses: readonly BusinessRef[], outcome: Opened): PlaceMark
         tail: `내 값 ${formatValuePercent(row.bid.rate.value)}`,
         under: row.result === 'below-floor'
       });
-    // 넣은 값과 같은 eatbid 값은 같은 자리라 표지를 하나 더 두지 않는다.
-    if (row.shownValue.state === 'value' && row.sameAsShown !== true)
+    // 넣은 값과 같은 eatbid 값은 같은 자리라 표지를 하나 더 두지 않는다. 이용권 밖 달이면 미리 계산해 둔 값을 같은 표지로 그린다 — 줄에 보인
+    // 값이 그림에 없으면 한 화면 안에서 말이 어긋난다(#1150). 받은 값이 아니라 같음을 견주지 않았으므로 늘 그린다.
+    const shownRate =
+      row.shownValue.state === 'value'
+        ? row.sameAsShown === true
+          ? null
+          : row.shownValue.value.rate.value
+        : (row.beforePass?.value.rate.value ?? null);
+    if (shownRate !== null)
       marks.push({
         id: `shown-${business.businessId}`,
         kind: 'shown',
         businessId: business.businessId,
         number: business.number,
         name: business.name,
-        rate: row.shownValue.value.rate.value,
-        tail: `eatbid 값 ${formatBidValuePercent(row.shownValue.value.rate.value)}`,
+        rate: shownRate,
+        tail: `eatbid 값 ${formatBidValuePercent(shownRate)}`,
         under: false
       });
     return marks;

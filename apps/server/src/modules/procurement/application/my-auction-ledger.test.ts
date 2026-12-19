@@ -60,6 +60,7 @@ function harness(options: {
   readonly roster?: readonly AuctionLedgerFactRecord[];
   readonly observed?: readonly ObservedLedgerRoundRecord[];
   readonly arrivals?: MyLedgerArrivals;
+  readonly learned?: LearnedPickReader;
 }) {
   const reads: string[] = [];
   const businesses: RegisteredBusinessReader = {
@@ -95,7 +96,7 @@ function harness(options: {
     },
     listChangedKeys: async () => options.arrivals ?? { kind: "rows", keys: [], throughBuildId: 602n },
   };
-  const learned: LearnedPickReader = {
+  const learned: LearnedPickReader = options.learned ?? {
     read: async () => ({ valueBuild: null, byAuction: new Map() }),
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
@@ -107,7 +108,7 @@ function harness(options: {
     searchText: null,
     cursor: null,
     ids: null,
-    includeBeforeOpening: false,
+    includeBeforeOpening: false, includeBeforePass: false,
     includeOpeningDay: false,
     ...overrides,
   });
@@ -135,6 +136,67 @@ describe("결과 말 판정", () => {
     expect(myAuctionLedgerResultOf({ outcome: outcomeAwarded, own: own(false, true) }, true)).toBe("below-floor");
     expect(myAuctionLedgerResultOf({ outcome: outcomeAwarded, own: own(false, false) }, true)).toBe("above-floor");
     expect(myAuctionLedgerResultOf({ outcome: { state: "undetermined" }, own: own(false, false) }, true)).toBe("unknown");
+  });
+});
+
+/** 11월 공고에 9월까지 배운 모형이 미리 낸 값이다. 물은 회차를 남겨 개찰 전 줄을 묻지 않는지 본다. */
+function priorValues(asked: bigint[]): LearnedPickReader {
+  return {
+    read: async (input) => {
+      asked.push(...input.auctionAttemptIds);
+      return {
+        valueBuild: { buildId: 900n, computedAt: Temporal.Instant.from("2026-11-01T00:00:00Z") },
+        byAuction: new Map(input.auctionAttemptIds.map((id) => [id, {
+          kind: "value" as const,
+          multipleTenThousandths: 10000,
+          memoryRounds: 300,
+          model: {
+            modelBuildId: 77n,
+            sha256: "0123456789abcdef".repeat(4),
+            trainedBy: "operational" as const,
+            codeVersion: "learned-pick-2026.12.0",
+            openedMonth: kstMonth("2026-11"),
+            trainingFromMonth: kstMonth("2023-10"),
+            trainingThroughMonth: kstMonth("2026-09"),
+            validationMonth: kstMonth("2026-10"),
+            validationRatioToB0: canonicalDecimal("1.065600", 6),
+          },
+        }])),
+      };
+    },
+  };
+}
+
+describe("이용권 없는 계정의 지난 값(include=before-pass, #1150)", () => {
+  test("물으면 이용권 밖 지난 줄에 미리 낸 값을 싣고 eatbid 칸은 그대로 이용권 밖이다", async () => {
+    const asked: bigint[] = [];
+    const { run } = harness({ roster: [fact(8101n, 7701n)], learned: priorValues(asked) });
+    const result = await run({ includeBeforePass: true });
+    if (result._tag !== "Right") throw new Error("성공해야 한다");
+    const row = result.right.rows[0];
+    expect(row?.eatbid).toEqual({ state: "none", reason: "outside-pass" });
+    expect(row?.beforePass?.modelVersion).toBe("0123456789ab");
+    expect(asked).toEqual([8101n]);
+  });
+
+  test("묻지 않으면 줄에 칸이 없고 학습 값도 읽지 않는다", async () => {
+    const asked: bigint[] = [];
+    const { run } = harness({ roster: [fact(8101n, 7701n)], learned: priorValues(asked) });
+    const result = await run();
+    if (result._tag !== "Right") throw new Error("성공해야 한다");
+    expect(result.right.rows[0] !== undefined && "beforePass" in result.right.rows[0]).toBe(false);
+    expect(asked).toEqual([]);
+  });
+
+  test("개찰 전 줄은 물어도 이용권 없이 값을 읽지 않는다", async () => {
+    const asked: bigint[] = [];
+    const upcoming = { registeredBusinessId: 3n, round: round(8301n, { openedAt: Temporal.Instant.from("2026-11-25T05:00:00Z") }) };
+    const { run } = harness({ observed: [upcoming], learned: priorValues(asked) });
+    const result = await run({ includeBeforeOpening: true, includeBeforePass: true });
+    if (result._tag !== "Right") throw new Error("성공해야 한다");
+    expect(result.right.beforeOpening?.rows).toHaveLength(1);
+    expect(result.right.beforeOpening?.rows[0]?.beforePass).toBeUndefined();
+    expect(asked).toEqual([]);
   });
 });
 

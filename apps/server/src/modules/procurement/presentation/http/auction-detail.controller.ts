@@ -17,6 +17,7 @@ import {
   myAuctionV1Operations,
   type MyAuctionBidValuesQuery,
   type MyAuctionBidValuesV1Response,
+  type MyAuctionOutcomeQuery,
   type MyAuctionOutcomeV1Response,
 } from "@eatbid/contracts";
 
@@ -92,11 +93,13 @@ export class AuctionDetailController {
   async outcome(
     @CurrentPrincipal() principal: ResolvedPrincipal,
     @Param("auctionId", new StandardSchemaPipe(outcome.pathSchema.shape.auctionId)) auctionId: string,
+    @Query(new StandardSchemaPipe(outcome.querySchema)) query: MyAuctionOutcomeQuery,
   ): Promise<MyAuctionOutcomeV1Response> {
     try {
       return toMyAuctionOutcomeResponse(await this.runner.run(this.getOutcome.execute({
         workspaceId: principal.workspace.workspaceId,
         auctionAttemptId: BigInt(auctionId),
+        withBeforePass: query?.include?.includes("before-pass") ?? false,
       })));
     } catch (error) {
       throw httpFailure(error);

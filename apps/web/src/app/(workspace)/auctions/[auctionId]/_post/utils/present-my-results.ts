@@ -1,9 +1,8 @@
 /**
- * @module 책임: 공고 하나의 내 결과 응답(사업장마다 결과 말·넣은 값·개찰 순위·낙찰과 차이·그때 eatbid 값)을 오른쪽 `내 결과` 칸 표시 모델로
+ * @module 책임: 공고 하나의 내 결과 응답(사업장마다 결과 말·넣은 값·개찰 순위·낙찰과 차이·eatbid 추천값)을 오른쪽 `내 결과` 칸 표시 모델로
  * 옮긴다. 결과 말은 서버가 정했고 여기서 다시 판정하지 않는다.
  */
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';
-import { CUSTOMER_STATES } from '@eatbid/state-words';
 
 import type { RowMarkKind } from '@/entities/row-mark/components/row-mark';
 import {
@@ -60,15 +59,18 @@ function linesOf(
 }
 
 /**
- * 그때 보인 eatbid 값 줄이다. 이용권 밖이었으면 그 까닭(상태 사전 `이용권 없음`)을 말하고, 값을 내지 않은 공고(`not-computed` — 88% 공고처럼
- * 원래 값을 드리지 않는 공고도 여기로 온다)는 줄을 두지 않는다. 지난 공고에 `계산 전`이라 쓰면 틀린 말이 된다.
+ * eatbid 추천값 줄이다. 지난 공고의 값은 이용권과 상관없이 보인다(12-14 결정, #1150) — 이용권 밖 달이었으면 그 달이 오기 전에 미리 계산해 둔
+ * 이용권 전 값을 보이고, 받은 값이 아니므로 같게·다르게는 견주지 않는다. 값이 없는 줄(88% 공고처럼 원래 값을 드리지 않는 공고, 미리 낸 값이
+ * 없는 달)은 줄을 두지 않는다. 지난 공고에 `계산 전`·`이용권 없음`이라 쓰면 틀린 말이 된다.
  */
 function shownOf(row: OpenedRow): MyResultView['shown'] {
   const shown = row.shownValue;
-  if (shown.state === 'none')
-    return shown.reason === 'outside-pass'
-      ? { valueText: null, rest: `eatbid 값 · ${CUSTOMER_STATES['value.pass-waiting'].label}` }
-      : null;
+  if (shown.state === 'none') {
+    const prior = row.beforePass ?? null;
+    return prior === null
+      ? null
+      : { valueText: formatBidValuePercent(prior.value.rate.value), rest: '' };
+  }
   const same = row.sameAsShown === null ? '' : row.sameAsShown ? ' · 같게 넣음' : ' · 다르게 넣음';
   return { valueText: formatBidValuePercent(shown.value.rate.value), rest: same };
 }

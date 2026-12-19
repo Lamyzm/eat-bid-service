@@ -70,6 +70,9 @@ main { display: flex; flex-direction: column; gap: var(--gap); }
 .big { display: flex; align-items: baseline; gap: 2px; margin: 12px 0 4px; color: var(--eb-brand-strong); font-weight: 700; letter-spacing: -.02em; }
 .big .n { font-size: 32px; line-height: 40px; }
 .big .u { font-size: 17px; font-weight: 600; }
+/* 이용권이 없을 때 값 자리의 흐린 고정 글이다(#1150). 서버가 값을 주지 않으므로 실제 값이 아니고, 낭독·고르기에서 빠진다. */
+.big.locked { filter: blur(8px); user-select: none; pointer-events: none; margin-bottom: 0; }
+@media print, (forced-colors: active) { .big.locked { visibility: hidden; } }
 .when { font-size: 13px; line-height: 20px; color: var(--eb-ink-3); }
 
 /* 넣은 뒤: eaT 칸을 다시 읽은 한 줄. 줄 앞 모양은 `넣음`(빈 원 + 화살촉, 회색)이다 — 파랑 체크는 사이트에서 `낙찰` 전용이다. */

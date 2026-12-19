@@ -28,9 +28,11 @@ export const myAuctionLedgerRereadIdsSchema = z.preprocess(
  * 장부 응답에 덧붙일 칸이다. 옛 web이 모르는 key를 받으면 strict parse에서 깨지므로 덧붙임은 보낸 요청에만 싣는다(메모 "응답 key 추가는
  * opt-in query로"). 한 값도 배열로 편다.
  * - `before-opening` 이번 달 아직 개찰하지 않은 내 투찰(`beforeOpening`, #1113). 첫 쪽에만 싣고 쪽 키·다시 읽기 요청에는 싣지 않는다.
+ * - `before-pass` 이용권 밖 달 줄의 이용권 전 값(줄의 `beforePass`, 사업장별 장부와 같은 칸, #1150). 지난 공고의 eatbid 값은 이용권과
+ *   상관없이 보인다는 12-14 결정을 위한 칸이다. 이용권 안 줄과 개찰 전 줄은 늘 null이다.
  * - `opening-day` 결과 머리 개표판의 하루(`openingDay`, #1143). 같은 첫 쪽 규칙이다.
  */
-export const MY_AUCTION_LEDGER_INCLUDES = ["before-opening", "opening-day"] as const;
+export const MY_AUCTION_LEDGER_INCLUDES = ["before-opening", "before-pass", "opening-day"] as const;
 export const myAuctionLedgerIncludeSchema = z.preprocess(
   (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
   z.array(z.enum(MY_AUCTION_LEDGER_INCLUDES)).min(1).max(MY_AUCTION_LEDGER_INCLUDES.length),

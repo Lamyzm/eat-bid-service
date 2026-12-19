@@ -26,7 +26,7 @@
 - 지금 `getBusinessAuctionLedger`는 사업장 하나씩이다. 업체 10곳+ 계정에서 사업장마다 부르면 요청이 10배가 되고 한 표로 합치는 정렬·쪽 나눔을
   web이 하게 된다. 그래서 계정 단위 읽기를 새로 둔다. 줄 schema는 같은 `auction-ledger` family의 줄을 그대로 쓴다.
 - 200 `MyAuctionLedgerV1Response`: `{ month, months: [{ month, count }], summary: { total, won, aboveFloor, belowFloor, failed, unknown, rosterPending }, rows, nextCursor, meta }`.
-  401·403 Problem. 이용권 없음은 200 + `pass` 갈래(표는 흐림, 32는 보임 — R3).
+  401·403 Problem. 이용권 없음은 200 + `pass` 갈래(R3에서는 표를 흐리게 했으나, 12-14 사장님 결정으로 표와 지난 eatbid 값을 그대로 보인다 — 이용권 밖 달 값은 `include=before-pass`, #1150).
 - 결과 다섯 말과 `결과 모름`·`명단 대기`는 서버 union 값이다(`unknown`은 유효 상태, AGENTS 3). 화면이 문자열로 다시 판정하지 않는다.
 
 **② 바뀐 줄 `listMyAuctionLedgerArrivals`** — §2.3 꼴(id만). 결과 탭에서는 "새 줄"보다 **명단 대기 → 결과로 바뀐 줄**이 대부분이라 줄 존재가 아니라

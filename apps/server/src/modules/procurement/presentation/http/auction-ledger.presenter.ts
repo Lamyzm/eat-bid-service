@@ -42,7 +42,7 @@ export function ledgerRowBaseWire(row: Omit<AuctionLedgerRowRecord, "eatbid">): 
   return { ...ledgerRowFactsWire(row), businessId: bigintText(row.registeredBusinessId) };
 }
 
-function beforePassWire(beforePass: LedgerBeforePass | null): AuctionLedgerBeforePassWire | null {
+export function beforePassWire(beforePass: LedgerBeforePass | null): AuctionLedgerBeforePassWire | null {
   return beforePass === null ? null : {
     value: valueWire(beforePass.value),
     modelVersion: beforePass.modelVersion,

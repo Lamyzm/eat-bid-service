@@ -16,10 +16,13 @@ import { rateDifference, type PercentagePointDifference } from "../domain/percen
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
 import {
   AUCTION_LEDGER_CALCULATION_VERSION,
+  beforePassOf,
   eatbidOf,
   insidePass,
   ledgerRoundRowFacts,
   ledgerRowFacts,
+  ledgerShareOf,
+  type LedgerBeforePass,
   type LedgerEatbid,
   type LedgerOutcome,
   type LedgerRowFacts,
@@ -63,6 +66,8 @@ export interface MyAuctionOutcomeRowRecord {
   readonly gapPp: PercentagePointDifference | null;
   readonly shownValue: LedgerEatbid;
   readonly sameAsShown: boolean | null;
+  /** 물었을 때만 있다(`include=before-pass`, #1150). 개찰 달에 이용권이 없던 줄의 이용권 전 값이고, 없으면 null이다. */
+  readonly beforePass?: LedgerBeforePass | null;
 }
 
 export type MyAuctionOutcomeRecord =
@@ -111,17 +116,17 @@ export class GetMyAuctionOutcome {
     private readonly clock: Clock,
   ) {}
 
-  execute(input: { readonly workspaceId: bigint; readonly auctionAttemptId: bigint }): Effect.Effect<
+  execute(input: { readonly workspaceId: bigint; readonly auctionAttemptId: bigint; readonly withBeforePass?: boolean }): Effect.Effect<
     MyAuctionOutcomeRecord,
     AuctionNotFound | ProcurementDependencyUnavailable
   > {
     return Effect.tryPromise({
-      try: () => this.read(input.workspaceId, input.auctionAttemptId),
+      try: () => this.read(input.workspaceId, input.auctionAttemptId, input.withBeforePass === true),
       catch: (cause) => cause instanceof AuctionNotFound ? cause : new ProcurementDependencyUnavailable(cause),
     });
   }
 
-  private async read(workspaceId: bigint, auctionAttemptId: bigint): Promise<MyAuctionOutcomeRecord> {
+  private async read(workspaceId: bigint, auctionAttemptId: bigint, withBeforePass: boolean): Promise<MyAuctionOutcomeRecord> {
     // 요청당 한 번 읽는다. 개찰·명단 공개 경계와 이용권 달이 같은 시각을 쓴다(AGENTS 17).
     const asOf = this.clock.now();
     const auction = await this.auctions.findById(auctionId(auctionAttemptId));
@@ -142,7 +147,7 @@ export class GetMyAuctionOutcome {
     // 명단 공개 전, 회차가 아직 활성 요약에 없음, 요약 개정본이 명단을 관측하지 못함 — 셋 다 넣었는지조차 모르는 상태다.
     if (!published || round === undefined || !round.rosterObserved || read.roundSummaryBuildId === null) return pending;
     const roundFacts = ledgerRoundRowFacts(round);
-    const [ranks, lookups] = await Promise.all([this.ranks(auctionAttemptId, read, roundFacts.bidderCount), this.lookups(read)]);
+    const [ranks, lookups] = await Promise.all([this.ranks(auctionAttemptId, read, roundFacts.bidderCount), this.lookups(read, withBeforePass)]);
     return {
       state: "opened",
       asOf,
@@ -150,7 +155,7 @@ export class GetMyAuctionOutcome {
       outcome: roundFacts.outcome,
       floor: roundFacts.floor,
       bidderCount: roundFacts.bidderCount,
-      rows: read.selected.map((business) => rowOf(business, read, ranks, lookups.byParty, roundFacts.bidderCount)),
+      rows: read.selected.map((business) => rowOf(business, read, ranks, lookups.byParty, roundFacts.bidderCount, withBeforePass)),
       calculationVersion: AUCTION_LEDGER_CALCULATION_VERSION,
       roundSummaryBuildId: read.roundSummaryBuildId,
       learnedValueBuild: lookups.valueBuild,
@@ -211,15 +216,19 @@ export class GetMyAuctionOutcome {
     return ranks;
   }
 
-  /** eatbid 값은 하한율 90이고 이용권 안인 업체 줄만 묻는다(결과 화면 장부와 같은 규칙). 읽기 실패는 503이다 — 값이 있는 공고를 없다고 말하지 않는다. */
-  private async lookups(read: RoundRead): Promise<{
+  /**
+   * eatbid 값은 하한율 90이고 이용권 안인 업체 줄만 묻는다(결과 화면 장부와 같은 규칙). 이용권 전 값을 물었으면 이용권 밖 줄도 묻는다 — 개찰된
+   * 지난 공고라 앞으로 넣을 값이 아니다. 읽기 실패는 503이다 — 값이 있는 공고를 없다고 말하지 않는다.
+   */
+  private async lookups(read: RoundRead, withBeforePass: boolean): Promise<{
     readonly byParty: ReadonlyMap<bigint, LearnedPickLookup | undefined>;
     readonly valueBuild: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null;
   }> {
     const byParty = new Map<bigint, LearnedPickLookup | undefined>();
     let valueBuild: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null = null;
     for (const fact of read.facts) {
-      if (!read.parties.has(fact.supplierPartyId) || fact.floorRate !== LEARNED_PICK_FLOOR_RATE || !insidePass(read.passPeriods, fact.openedAt)) continue;
+      if (!read.parties.has(fact.supplierPartyId) || fact.floorRate !== LEARNED_PICK_FLOOR_RATE) continue;
+      if (!insidePass(read.passPeriods, fact.openedAt) && !withBeforePass) continue;
       const values = await this.learned.read({ supplierPartyId: fact.supplierPartyId, auctionAttemptIds: [fact.auctionAttemptId] });
       byParty.set(fact.supplierPartyId, values.byAuction.get(fact.auctionAttemptId));
       valueBuild ??= values.valueBuild;
@@ -240,6 +249,7 @@ function rowOf(
   ranks: ReadonlyMap<bigint, number>,
   byParty: ReadonlyMap<bigint, LearnedPickLookup | undefined>,
   bidderCount: number,
+  withBeforePass = false,
 ): MyAuctionOutcomeRowRecord {
   const passed = read.facts[0] !== undefined && insidePass(read.passPeriods, read.facts[0].openedAt);
   const fact = business.supplierPartyId === null
@@ -248,12 +258,16 @@ function rowOf(
   const shownValue: LedgerEatbid = fact === undefined
     ? { state: "none", reason: passed ? "not-computed" : "outside-pass" }
     : eatbidOf(fact, passed, byParty.get(fact.supplierPartyId));
+  // 이용권 전 값은 물었을 때만 칸을 싣는다. 업체로 이어지지 않았거나 명단에 그 업체 줄이 없으면 물을 사실이 없어 null이다.
+  const beforePass = !withBeforePass
+    ? {}
+    : { beforePass: fact === undefined ? null : beforePassOf(fact, ledgerShareOf(read.passPeriods, fact.openedAt), byParty.get(fact.supplierPartyId)) };
   const facts: LedgerRowFacts | null = fact === undefined || fact.ownBidCount === 0 ? null : ledgerRowFacts(fact);
   const own = facts?.own ?? null;
   if (facts === null || own === null) {
     // 명단을 관측한 회차라 장부 규칙으로는 `결과 모름`이다(myAuctionLedgerResultOf 1번).
     const result: MyAuctionOutcomeResult = read.observed.has(business.registeredBusinessId) ? "unknown" : "not-bid";
-    return { registeredBusinessId: business.registeredBusinessId, result, bid: null, rank: null, gapPp: null, shownValue, sameAsShown: null };
+    return { registeredBusinessId: business.registeredBusinessId, result, bid: null, rank: null, gapPp: null, shownValue, sameAsShown: null, ...beforePass };
   }
   const rank = fact === undefined ? undefined : ranks.get(fact.supplierPartyId);
   const winning = facts.outcome.state === "awarded" ? facts.outcome.winning : null;
@@ -267,5 +281,6 @@ function rowOf(
     shownValue,
     // 넣은 금액은 원으로 입력하므로 원 금액으로 견준다. 같은 %라도 원 단위 올림이 다르면 다르게 넣은 것이다.
     sameAsShown: bid === null || shownValue.state !== "value" ? null : bid.amount.amount === shownValue.value.amount.amount,
+    ...beforePass,
   };
 }

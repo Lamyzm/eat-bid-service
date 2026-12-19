@@ -4,6 +4,7 @@
 import { cn } from '@/shared/lib/cn';
 import { AnswerNumber } from '@/shared/ui/answer-number';
 import { Badge } from '@/shared/ui/badge';
+import { Icons } from '@/shared/ui/icons';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 
 import type { BidValueCellView } from '../utils/present-bid-value';
@@ -66,6 +67,44 @@ function BusinessName({ name }: { readonly name: string }) {
 
 const DIM = 'shrink-0 font-normal text-ink-3';
 
+/**
+ * 이용권이 없을 때 값 자리에 흐리게 까는 고정 글이다(12-14 사장님 결정 — 앞으로 넣을 공고의 값은 가려서 보인다). 서버는 이용권 없는 칸에
+ * 값을 싣지 않으므로(`no-pass`) 이 글은 실제 값이 아니라 칸 모양을 지키는 장식이다. 낭독·복사에서 빼고(`aria-hidden`·`select-none`),
+ * 곁에 사전 글 `이용권 없음` 표지를 둔다. 흐림을 그리지 못하는 인쇄·강제 색 모드에서는 글을 감춘다 — 모든 칸이 같은 진짜 값처럼 드러나지 않게. 하한 88% 공고의 `–`(글 없는 빈 칸)와 섞이지 않게 숫자 꼴을 남긴다(PDR-0032 결정 9).
+ */
+const LOCKED_PLACEHOLDER = '90.000%';
+
+function LockedValue({ text, size }: { readonly text: string; readonly size: 'row' | 'hero' }) {
+  return (
+    <span
+      data-value-locked=''
+      className={cn(
+        'inline-flex shrink-0 items-center',
+        size === 'hero' ? 'flex-wrap gap-x-3 gap-y-1' : 'gap-1.5'
+      )}
+    >
+      <span
+        aria-hidden='true'
+        className={cn(
+          'pointer-events-none font-semibold text-brand-strong blur-[4px] select-none print:invisible forced-colors:invisible',
+          size === 'hero' && 'text-title font-bold blur-[7px]'
+        )}
+      >
+        {LOCKED_PLACEHOLDER}
+      </span>
+      <span
+        className={cn(
+          'inline-flex items-center gap-1 font-semibold whitespace-nowrap text-ink-2',
+          size === 'hero' ? 'text-label' : 'text-table'
+        )}
+      >
+        <Icons.lock aria-hidden='true' className='size-3.5 shrink-0 text-ink-3' />
+        {text}
+      </span>
+    </span>
+  );
+}
+
 /** 이 값을 낸 모델 이름이다. 값보다 낮은 위계(회색 작은 표지)이고, 낭독은 `모델 K2`로 읽는다. */
 export function ModelTag({ name }: { readonly name: string }) {
   return (
@@ -89,8 +128,9 @@ function CellMark({ cell }: { readonly cell: BidValueCellView }) {
         </>
       );
     case 'not-computed':
-    case 'no-pass':
       return <span className={DIM}>{cell.text}</span>;
+    case 'no-pass':
+      return <LockedValue text={cell.text} size='row' />;
     case 'not-offered':
       // 값을 내지 않는 공고(하한 88%)는 보이는 글 없이 `–` 하나다(PDR-0031 결정 10). 낭독은 사전의 까닭을 읽는다.
       return (
@@ -126,6 +166,13 @@ function HeroValue({
         {cell.national === null ? null : (
           <NationalValueBadge national={cell.national} reasonAs='line' />
         )}
+      </div>
+    );
+  }
+  if (cell.kind === 'no-pass') {
+    return (
+      <div data-slot='bid-value-cell' className={cn('flex flex-col gap-1', className)}>
+        <LockedValue text={cell.text} size='hero' />
       </div>
     );
   }

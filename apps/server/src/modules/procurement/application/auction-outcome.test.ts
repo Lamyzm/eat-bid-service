@@ -66,6 +66,8 @@ function harness(options: {
   readonly observed?: readonly ObservedLedgerRoundRecord[];
   readonly reads?: string[];
   readonly businesses?: readonly RegisteredBusinessRecord[];
+  readonly noPass?: boolean;
+  readonly withBeforePass?: boolean;
 }) {
   const reads = options.reads ?? [];
   const businesses: RegisteredBusinessReader = { find: async () => { throw new Error("쓰지 않는다"); }, list: async () => options.businesses ?? BUSINESSES };
@@ -87,7 +89,7 @@ function harness(options: {
     },
     organizationExists: async () => true,
     findCodeReferences: async () => new Map(),
-    listPassPeriods: async () => [{ startsAt: Temporal.Instant.from("2026-10-01T00:00:00Z"), endsAt: Temporal.Instant.from("2027-01-01T00:00:00Z") }],
+    listPassPeriods: async () => options.noPass === true ? [] : [{ startsAt: Temporal.Instant.from("2026-10-01T00:00:00Z"), endsAt: Temporal.Instant.from("2027-01-01T00:00:00Z") }],
   };
   const myLedger = {
     findObservedRounds: async (_snapshot: unknown, input: { readonly registeredBusinessIds: readonly bigint[] }) =>
@@ -132,7 +134,7 @@ function harness(options: {
   const subject = new GetMyAuctionOutcome(
     snapshot, businesses, auctions, ledger, myLedger, roster, learned, fixedClock(Temporal.Instant.from(options.now)),
   );
-  return Effect.runPromise(Effect.match(subject.execute({ workspaceId: WORKSPACE, auctionAttemptId: AUCTION }), {
+  return Effect.runPromise(Effect.match(subject.execute({ workspaceId: WORKSPACE, auctionAttemptId: AUCTION, withBeforePass: options.withBeforePass }), {
     onFailure: (left) => ({ _tag: "Left" as const, left }),
     onSuccess: (right) => ({ _tag: "Right" as const, right }),
   }));
@@ -193,6 +195,19 @@ describe("공고 상세 사업장별 결과(getMyAuctionOutcome, #931)", () => {
     if (record.state !== "opened") throw new Error("개찰 결과여야 한다");
     expect(record.outcome.state).toBe("awarded");
     expect(record.rows.map((row) => [row.registeredBusinessId, row.result, row.bid])).toEqual([[4n, "not-bid", null], [5n, "not-bid", null]]);
+  });
+
+  test("이용권이 없던 계정도 물으면 지난 공고의 이용권 전 값을 받고, 받은 값 칸은 그대로 이용권 밖이다(#1150)", async () => {
+    const asked = await right(harness({ now: "2026-11-05T06:00:00Z", noPass: true, withBeforePass: true }));
+    if (asked.state !== "opened") throw new Error("개찰 결과여야 한다");
+    const [won, lost] = asked.rows;
+    expect(won!.shownValue).toEqual({ state: "none", reason: "outside-pass" });
+    expect(won!.beforePass?.modelVersion).toBe("0123456789ab");
+    expect(won!.sameAsShown).toBeNull();
+    expect(lost!.beforePass).toBeNull();
+    const plain = await right(harness({ now: "2026-11-05T06:00:00Z", noPass: true }));
+    if (plain.state !== "opened") throw new Error("개찰 결과여야 한다");
+    expect(plain.rows.some((row) => "beforePass" in row)).toBe(false);
   });
 
   test("개찰 전 공고는 아직 열리지 않음이고, 없는 공고는 404 실패다", async () => {

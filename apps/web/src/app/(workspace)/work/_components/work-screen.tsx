@@ -23,10 +23,12 @@ import { WorkBoardSkeleton } from './work-screen-skeleton';
 
 function StateBody({
   view,
-  scope
+  scope,
+  passLine
 }: {
   readonly view: WorkView;
   readonly scope: PrivateWorkspaceScope | null;
+  readonly passLine: ReactNode;
 }) {
   switch (view.kind) {
     case 'forbidden':
@@ -48,6 +50,7 @@ function StateBody({
       if (scope === null) return <ReadFailure subject='넣을 공고' />;
       return (
         <>
+          {passLine}
           <CheckingSomeNotice businesses={view.checkingSome} />
           <WorkBoard scope={scope} pending={<WorkBoardSkeleton />} />
         </>
@@ -58,20 +61,23 @@ function StateBody({
 export function WorkScreen({
   view,
   scope,
-  tools = null
+  tools = null,
+  passLine = null
 }: {
   readonly view: WorkView;
   /** 개인 캐시 key의 계정·워크스페이스다. 세션을 못 읽었으면 null이다. */
   readonly scope: PrivateWorkspaceScope | null;
   /** 운영자 업체 막대다. */
   readonly tools?: ReactNode;
+  /** 이용권이 없을 때 목록 위에 두는 한 줄이다(#1150). 값 칸이 가려진 까닭을 말한다. */
+  readonly passLine?: ReactNode;
 }) {
   return (
     <WorkFrame
       tools={tools}
       line={view.kind === 'browse' ? <BrowseLineText line={view.line} /> : null}
     >
-      <StateBody view={view} scope={scope} />
+      <StateBody view={view} scope={scope} passLine={passLine} />
     </WorkFrame>
   );
 }

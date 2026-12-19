@@ -1,6 +1,6 @@
 /**
  * @module 책임: 계정 장부 한 줄(공고 × 사업장)을 결과 목록 한 줄의 표시 모델 — 줄 앞 모양·개찰 시각·학교·사업장·내 값·결과 말과 그 곁
- * 차이·낙찰 값·낙찰 업체·그때 보인 eatbid 값 — 로 옮긴다.
+ * 차이·낙찰 값·낙찰 업체·eatbid 추천값 — 로 옮긴다.
  *
  * 결과 말은 서버 union(`result`) 하나만 읽는다(AGENTS 3). `개찰 전` 줄은 서버가 결과 말 없이 따로 싣는 줄(`beforeOpening`, #1113)이라
  * 줄 종류로 받는다 — 화면이 시각을 견주어 결과 말을 다시 판정하지 않는다.
@@ -47,7 +47,7 @@ export interface LedgerRowView {
   readonly beforeOpening: boolean;
 }
 
-/** 그때 보인 eatbid 값 칸이다. 값이 없으면 `–`와 까닭(마우스·낭독)만 둔다. */
+/** eatbid 추천값 칸이다. 값이 없으면 `–`와 까닭(마우스·낭독)만 둔다. */
 export type ThenValueView =
   | {
       readonly kind: 'value';
@@ -140,13 +140,26 @@ function resultOf(row: MyAuctionLedgerRowWire): LedgerRowView['result'] {
   }
 }
 
-const NONE_REASON = {
-  'outside-pass': '그때는 이용권이 없어서 값이 없어요',
-  'not-computed': '그때는 계산된 값이 없어요'
-} as const;
+/**
+ * eatbid 추천값이 없는 까닭이다. 이용권 밖 달이어도 미리 계산해 둔 값이 있으면 그 값을 보이므로(아래 `thenRateOf`), 값이 없는 줄은
+ * 이용권과 상관없이 "그때 계산한 값이 없다" 하나다. 이용권 이야기는 앞으로 넣을 공고의 값 칸만 한다(12-14 결정, #1150).
+ */
+const NO_VALUE_REASON = '당시에는 계산된 값이 없어요';
 
 /**
- * eaT 칸 옆 투찰률처럼 셋째 자리에서 버린 값이다(#1058). 그때 eatbid 값은 넷째 자리까지 올 수 있고 넣은 투찰률은 셋째 자리까지라, 넷째
+ * eatbid 추천값이다. 이용권 안이면 받은 값, 밖이면 그 달이 오기 전에 미리 계산해 둔 이용권 전 값이다(서버가 학습 기간을 가려 낸다).
+ * `received`는 사장님이 그때 실제로 받은 값인가다 — 받지 않은 값에 `같게 넣음`을 붙이면 그 값을 따라 넣은 것처럼 읽힌다.
+ */
+function thenRateOf(
+  row: AuctionLedgerRowWire
+): { readonly rate: string; readonly received: boolean } | null {
+  if (row.eatbid.state === 'value') return { rate: row.eatbid.value.rate.value, received: true };
+  const prior = row.beforePass?.value.rate.value ?? null;
+  return prior === null ? null : { rate: prior, received: false };
+}
+
+/**
+ * eaT 칸 옆 투찰률처럼 셋째 자리에서 버린 값이다(#1058). eatbid 추천값은 넷째 자리까지 올 수 있고 넣은 투찰률은 셋째 자리까지라, 넷째
  * 자리를 남긴 채 견주면 그 값을 그대로 넣어도 `0.001%p 낮게 넣음`이 된다. 견주기는 eaT에 보이는 값끼리 한다.
  */
 function eatShown(rate: string): string {
@@ -155,8 +168,10 @@ function eatShown(rate: string): string {
 }
 
 function thenOf(row: AuctionLedgerRowWire): ThenValueView {
-  if (row.eatbid.state === 'none') return { kind: 'none', reason: NONE_REASON[row.eatbid.reason] };
-  const rate = row.eatbid.value.rate.value;
+  const then = thenRateOf(row);
+  if (then === null) return { kind: 'none', reason: NO_VALUE_REASON };
+  const { rate } = then;
+  if (!then.received) return { kind: 'value', rate: formatBidValuePercent(rate), compare: null };
   const own = row.own?.value ?? null;
   const ownShown = own === null ? null : eatShown(own.rate.value);
   const rateShown = eatShown(rate);

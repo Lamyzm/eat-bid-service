@@ -177,7 +177,7 @@ describe("결과 화면 PostgreSQL 읽기", () => {
       );
       const arrivals = new ListMyAuctionLedgerArrivals(snapshot, new DrizzleRegisteredBusinessReader(), reader, clock);
       const query = (overrides: Partial<MyAuctionLedgerQuery> = {}): MyAuctionLedgerQuery => ({
-        month: kstMonth("2026-09"), businessIds: null, result: null, searchText: null, cursor: null, ids: null, includeBeforeOpening: false, includeOpeningDay: false, ...overrides,
+        month: kstMonth("2026-09"), businessIds: null, result: null, searchText: null, cursor: null, ids: null, includeBeforeOpening: false, includeBeforePass: false, includeOpeningDay: false, ...overrides,
       });
       const read = async (overrides: Partial<MyAuctionLedgerQuery> = {}) =>
         myAuctionLedgerV1ResponseSchema.parse(toMyAuctionLedgerResponse(await Effect.runPromise(ledger.execute({

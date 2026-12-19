@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
-import { opensOnlyAccount } from './pass-door';
+import { opensOnlyAccount, passMissing } from './pass-door';
 
 const account = { displayName: null, maskedEmail: 'k***@example.com' } as const;
 const workspace = { workspaceId: '1', name: '내 워크스페이스', role: 'owner' } as const;
@@ -52,5 +52,29 @@ describe('이용권 문 판정', () => {
 
   it('준비 상태를 못 읽었으면 닫지 않는다', () => {
     expect(opensOnlyAccount(customer, { kind: 'unread' })).toBe(false);
+  });
+});
+
+describe('이용권 없음 한 줄 판정(#1150)', () => {
+  it('운영자도 자기 계정에 이용권이 없으면 한 줄을 받는다', () => {
+    expect(
+      passMissing(operator, {
+        kind: 'readiness',
+        response: { businesses: [], pass: { state: 'none' } }
+      })
+    ).toBe(true);
+  });
+
+  it('이용 중이거나 준비 상태를 못 읽었으면 한 줄을 두지 않는다', () => {
+    expect(
+      passMissing(customer, {
+        kind: 'readiness',
+        response: {
+          businesses: [],
+          pass: { state: 'active', expiresOn: '2027-03-31', endingSoon: false }
+        }
+      })
+    ).toBe(false);
+    expect(passMissing(customer, { kind: 'unread' })).toBe(false);
   });
 });
