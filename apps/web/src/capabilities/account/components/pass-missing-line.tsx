@@ -8,9 +8,12 @@ import { Icons } from '@/shared/ui/icons';
 
 export function PassMissingLine() {
   return (
-    <p data-slot='pass-missing' className='flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-ink-2'>
+    <p
+      data-slot='pass-missing'
+      className='flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-ink-2'
+    >
       <Icons.lock aria-hidden='true' className='size-4 shrink-0 text-ink-3' />
-      <span>이용권이 생기면 넣을 공고의 값이 보여요.</span>
+      <span>이용권이 있으면 넣을 공고에 값이 나와요.</span>
       <Link href='/account' className='font-semibold text-ink-1 underline underline-offset-4'>
         내 계정
       </Link>

@@ -70,7 +70,7 @@ const DIM = 'shrink-0 font-normal text-ink-3';
 /**
  * 이용권이 없을 때 값 자리에 흐리게 까는 고정 글이다(12-14 사장님 결정 — 앞으로 넣을 공고의 값은 가려서 보인다). 서버는 이용권 없는 칸에
  * 값을 싣지 않으므로(`no-pass`) 이 글은 실제 값이 아니라 칸 모양을 지키는 장식이다. 낭독·복사에서 빼고(`aria-hidden`·`select-none`),
- * 곁에 사전 글 `이용권 없음` 표지를 둔다. 하한 88% 공고의 `–`(글 없는 빈 칸)와 섞이지 않게 숫자 꼴을 남긴다(PDR-0032 결정 9).
+ * 곁에 사전 글 `이용권 없음` 표지를 둔다. 흐림을 그리지 못하는 인쇄·강제 색 모드에서는 글을 감춘다 — 모든 칸이 같은 진짜 값처럼 드러나지 않게. 하한 88% 공고의 `–`(글 없는 빈 칸)와 섞이지 않게 숫자 꼴을 남긴다(PDR-0032 결정 9).
  */
 const LOCKED_PLACEHOLDER = '90.000%';
 
@@ -86,7 +86,7 @@ function LockedValue({ text, size }: { readonly text: string; readonly size: 'ro
       <span
         aria-hidden='true'
         className={cn(
-          'pointer-events-none font-semibold text-brand-strong blur-[4px] select-none',
+          'pointer-events-none font-semibold text-brand-strong blur-[4px] select-none print:invisible forced-colors:invisible',
           size === 'hero' && 'text-title font-bold blur-[7px]'
         )}
       >

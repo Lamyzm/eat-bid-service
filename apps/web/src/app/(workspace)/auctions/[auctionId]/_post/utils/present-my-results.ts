@@ -67,7 +67,9 @@ function shownOf(row: OpenedRow): MyResultView['shown'] {
   const shown = row.shownValue;
   if (shown.state === 'none') {
     const prior = row.beforePass ?? null;
-    return prior === null ? null : { valueText: formatBidValuePercent(prior.value.rate.value), rest: '' };
+    return prior === null
+      ? null
+      : { valueText: formatBidValuePercent(prior.value.rate.value), rest: '' };
   }
   const same = row.sameAsShown === null ? '' : row.sameAsShown ? ' · 같게 넣음' : ' · 다르게 넣음';
   return { valueText: formatBidValuePercent(shown.value.rate.value), rest: same };

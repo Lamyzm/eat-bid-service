@@ -84,7 +84,7 @@ export interface MyResultView {
   readonly lines: readonly string[];
   /** 명단이 오면 채워질 줄 수다. 그만큼 회색 막대로 자리를 잡아 명단이 와도 칸이 덜 늘어난다. */
   readonly pendingLines: number;
-  /** 그때 보인 eatbid 값 줄이다(`eatbid 값 90.118% · 다르게 넣음`). 값이 없었으면 까닭 글이다. */
+  /** 개찰 당시 eatbid 값 줄이다(`eatbid 값 90.118% · 다르게 넣음`). 값이 없었으면 까닭 글이다. */
   readonly shown: { readonly valueText: string | null; readonly rest: string } | null;
   readonly under: boolean;
 }

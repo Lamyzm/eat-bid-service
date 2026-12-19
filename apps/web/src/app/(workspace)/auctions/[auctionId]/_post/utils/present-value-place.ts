@@ -39,16 +39,23 @@ function marksOf(businesses: readonly BusinessRef[], outcome: Opened): PlaceMark
         tail: `내 값 ${formatValuePercent(row.bid.rate.value)}`,
         under: row.result === 'below-floor'
       });
-    // 넣은 값과 같은 eatbid 값은 같은 자리라 표지를 하나 더 두지 않는다.
-    if (row.shownValue.state === 'value' && row.sameAsShown !== true)
+    // 넣은 값과 같은 eatbid 값은 같은 자리라 표지를 하나 더 두지 않는다. 이용권 밖 달이면 미리 계산해 둔 값을 같은 표지로 그린다 — 줄에 보인
+    // 값이 그림에 없으면 한 화면 안에서 말이 어긋난다(#1150). 받은 값이 아니라 같음을 견주지 않았으므로 늘 그린다.
+    const shownRate =
+      row.shownValue.state === 'value'
+        ? row.sameAsShown === true
+          ? null
+          : row.shownValue.value.rate.value
+        : (row.beforePass?.value.rate.value ?? null);
+    if (shownRate !== null)
       marks.push({
         id: `shown-${business.businessId}`,
         kind: 'shown',
         businessId: business.businessId,
         number: business.number,
         name: business.name,
-        rate: row.shownValue.value.rate.value,
-        tail: `eatbid 값 ${formatBidValuePercent(row.shownValue.value.rate.value)}`,
+        rate: shownRate,
+        tail: `eatbid 값 ${formatBidValuePercent(shownRate)}`,
         under: false
       });
     return marks;

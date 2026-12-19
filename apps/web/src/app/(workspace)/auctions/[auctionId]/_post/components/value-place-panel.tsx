@@ -70,7 +70,7 @@ export function ValuePlacePanel({
         {hasShown ? (
           <span className='inline-flex items-center gap-1.5'>
             <Swatch className='fill-brand stroke-brand' />
-            그때 보인 eatbid 값
+            개찰 당시 eatbid 값
           </span>
         ) : null}
         <Toggle variant='legend' pressed={showOthers} onPressedChange={setShowOthers}>
