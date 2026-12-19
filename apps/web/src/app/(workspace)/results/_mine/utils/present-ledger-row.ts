@@ -47,7 +47,7 @@ export interface LedgerRowView {
   readonly beforeOpening: boolean;
 }
 
-/** 그때 보인 eatbid 값 칸이다. 값이 없으면 `–`와 까닭(마우스·낭독)만 둔다. */
+/** 개찰 당시 eatbid 값 칸이다. 값이 없으면 `–`와 까닭(마우스·낭독)만 둔다. */
 export type ThenValueView =
   | {
       readonly kind: 'value';
@@ -136,7 +136,7 @@ function resultOf(row: MyAuctionLedgerRowWire): LedgerRowView['result'] {
 }
 
 /**
- * 그때 eatbid 값이 없는 까닭이다. 이용권 밖 달이어도 미리 계산해 둔 값이 있으면 그 값을 보이므로(아래 `thenRateOf`), 값이 없는 줄은
+ * 개찰 당시 eatbid 값이 없는 까닭이다. 이용권 밖 달이어도 미리 계산해 둔 값이 있으면 그 값을 보이므로(아래 `thenRateOf`), 값이 없는 줄은
  * 이용권과 상관없이 "그때 계산한 값이 없다" 하나다. 이용권 이야기는 앞으로 넣을 공고의 값 칸만 한다(12-14 결정, #1150).
  */
 const NO_VALUE_REASON = '당시에는 계산된 값이 없어요';
@@ -154,7 +154,7 @@ function thenRateOf(
 }
 
 /**
- * eaT 칸 옆 투찰률처럼 셋째 자리에서 버린 값이다(#1058). 그때 eatbid 값은 넷째 자리까지 올 수 있고 넣은 투찰률은 셋째 자리까지라, 넷째
+ * eaT 칸 옆 투찰률처럼 셋째 자리에서 버린 값이다(#1058). 개찰 당시 eatbid 값은 넷째 자리까지 올 수 있고 넣은 투찰률은 셋째 자리까지라, 넷째
  * 자리를 남긴 채 견주면 그 값을 그대로 넣어도 `0.001%p 낮게 넣음`이 된다. 견주기는 eaT에 보이는 값끼리 한다.
  */
 function eatShown(rate: string): string {

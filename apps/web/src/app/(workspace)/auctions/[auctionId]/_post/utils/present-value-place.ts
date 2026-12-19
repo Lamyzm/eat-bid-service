@@ -1,5 +1,5 @@
 /**
- * @module 책임: 개찰 뒤 값이 놓인 자리 그림의 표지(낙찰 값·내 값·그때 보인 eatbid 값·다른 업체 값)와 가로 범위를 정한다. 범위는 하한선 −0.1 ~
+ * @module 책임: 개찰 뒤 값이 놓인 자리 그림의 표지(낙찰 값·내 값·개찰 당시 eatbid 값·다른 업체 값)와 가로 범위를 정한다. 범위는 하한선 −0.1 ~
  * +0.6%p를 기본으로 내 표지가 모두 들도록 넓히고, 다른 업체 값 중 범위 밖은 점 대신 건수로 센다.
  */
 import type { MyAuctionOutcomeV1Response } from '@eatbid/contracts/api/v1/me';

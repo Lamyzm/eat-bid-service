@@ -4,7 +4,7 @@
  */
 import type { RowMarkKind } from '@/entities/row-mark/components/row-mark';
 
-/** 값 자리 그림의 표지 하나다. `mine`은 내 사업장이 넣은 값, `shown`은 그때 보인 eatbid 값(넣은 값과 다를 때만)이다. */
+/** 값 자리 그림의 표지 하나다. `mine`은 내 사업장이 넣은 값, `shown`은 개찰 당시 eatbid 값(넣은 값과 다를 때만)이다. */
 export interface PlaceMark {
   readonly id: string;
   readonly kind: 'mine' | 'shown';
