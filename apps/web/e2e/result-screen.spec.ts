@@ -152,7 +152,9 @@ test.describe('사업장 10곳', () => {
     page
   }) => {
     await openResults(page, 1366);
-    await expect(page.locator('#main-content [data-slot="results-hero"]')).toContainText(/개찰 전 \d+건/);
+    await expect(page.locator('#main-content [data-slot="results-hero"]')).toContainText(
+      /개찰 전 \d+건/
+    );
     const chip = page.getByRole('radio', { name: /개찰 전/ });
     await expect(chip).toBeEnabled();
     await chip.click();
@@ -190,7 +192,7 @@ test.describe('사업장 10곳', () => {
     await page.getByRole('link', { name: '내 지역 다른 공고 보기' }).click();
     await expect(page).toHaveURL(/\/results\/others$/);
     await expect(page.locator('#main-content [data-slot="results-hero"]:visible')).toContainText(
-      '공고 가운데 넣지 않은 공고가 어느 업체에 몇 %에 낙찰됐는지 볼 수 있어요'
+      '에서 내가 안 넣은 공고를 어느 업체가 몇 %에 낙찰받았는지 볼 수 있어요'
     );
   });
 

@@ -35,7 +35,7 @@ import { useLedgerRows } from '../hooks/use-ledger-rows';
 import { presentLedgerGroups } from '../utils/present-ledger-groups';
 import { presentMineHead } from '../utils/present-mine-head';
 import { BusinessFilter } from '@/app/(workspace)/results/_components/business-filter';
-import { monthHref, othersHref } from '@/app/(workspace)/results/_utils/results-search';
+import { monthHref } from '@/app/(workspace)/results/_utils/results-search';
 import { ResultsBoard } from '@/app/(workspace)/results/_components/results-board';
 import { ResultsTop } from '@/app/(workspace)/results/_components/results-top';
 import { LedgerList } from './ledger-list';
@@ -188,11 +188,11 @@ export function MineBoard({
         <div className='mt-4'>
           <EmptyState
             title={`${head.monthLabel}에 넣은 공고가 없어요`}
-            description='대신 내 지역 공고가 어느 업체에 몇 %에 낙찰됐는지 볼 수 있어요'
+            description='대신 내 지역 공고를 어느 업체가 몇 %에 낙찰받았는지 볼 수 있어요'
             action={
               // 설명 문장과 짝인 단추가 주 행동이다. 앞 달 단추는 그 뒤에 한 단계 약하게 둔다.
               <div className='flex flex-wrap gap-2'>
-                <Link href={othersHref(conditions.businessIds)} className={buttonVariants()}>
+                <Link href='/results/others' className={buttonVariants()}>
                   내 지역 다른 공고 보기
                 </Link>
                 {head.previous === null ? null : (

@@ -65,12 +65,3 @@ export function monthHref(
   const text = query.toString();
   return text === '' ? '/results' : `/results?${text}`;
 }
-
-/** `내 지역 다른 공고` 탭의 주소다. 고른 사업장은 이어 간다 — 같은 사업장의 지역을 본다. */
-export function othersHref(
-  businessIds: readonly string[]
-): `/results/others` | `/results/others?${string}` {
-  const [business] = businessIds;
-  if (business === undefined) return '/results/others';
-  return `/results/others?${new URLSearchParams({ biz: business }).toString()}`;
-}
