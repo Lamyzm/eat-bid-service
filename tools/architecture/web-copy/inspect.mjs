@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { isTestOrFixture, isTypeScriptSource, normalizedPath } from "../decision-vocabulary/policy.mjs";
-import { COPY_RULES, forbiddenWord, isQuestion, screenForbiddenWord } from "./policy.mjs";
+import { COPY_RULES, countUnit, forbiddenWord, internalWord, isQuestion, screenForbiddenWord } from "./policy.mjs";
 
 const IGNORED_DIRECTORIES = new Set(["node_modules", ".next", "dist", "coverage", "generated"]);
 
@@ -31,6 +31,13 @@ function jsxTagName(node, sourceFile) {
   return undefined;
 }
 
+function previousIsExpression(node) {
+  const siblings = node.parent && "children" in node.parent ? node.parent.children : undefined;
+  if (!siblings) return false;
+  const index = siblings.indexOf(node);
+  return index > 0 && ts.isJsxExpression(siblings[index - 1]);
+}
+
 /** 사용자가 읽을 수 있는 글자만 모은다. 주석·식별자·import 경로는 화면에 나오지 않는다. */
 function visibleTexts(sourceFile) {
   const texts = [];
@@ -39,7 +46,9 @@ function visibleTexts(sourceFile) {
     const tag = jsxTagName(node, sourceFile);
     const nested = inUserQuestion || (tag !== undefined && USER_QUESTION_TAGS.has(tag));
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node) || ts.isJsxText(node)) {
-      if (node.text.trim()) texts.push({ text: node.text, position: node.getStart(sourceFile), userQuestion: nested });
+      // template 가운데·꼬리와 식 뒤의 JSX 글은 값 바로 뒤에 붙는 조각이다. 건수 단위(`${n}줄`)는 이 자리에서만 낱말과 갈린다.
+      const afterValue = ts.isTemplateMiddle(node) || ts.isTemplateTail(node) || (ts.isJsxText(node) && previousIsExpression(node));
+      if (node.text.trim()) texts.push({ text: node.text, position: node.getStart(sourceFile), userQuestion: nested, kind: afterValue ? "after-value" : "text" });
     }
     ts.forEachChild(node, (child) => visit(child, nested));
   };
@@ -57,12 +66,22 @@ export function inspectWebCopy({ repoRoot, sourceRoot }) {
     const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true, filePath.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const displayPath = normalizedPath(repoRoot, filePath);
     const seen = new Set();
-    for (const { text, position, userQuestion } of visibleTexts(sourceFile)) {
+    for (const { text, position, userQuestion, kind } of visibleTexts(sourceFile)) {
       const line = sourceFile.getLineAndCharacterOfPosition(position).line + 1;
       const word = forbiddenWord(text);
       if (word !== undefined && !seen.has(COPY_RULES.FORBIDDEN_WORD)) {
         seen.add(COPY_RULES.FORBIDDEN_WORD);
         findings.push({ rule: COPY_RULES.FORBIDDEN_WORD, path: displayPath, key: displayPath, line, phrase: word, reason: "우리 연구·코드 말은 사용자 화면에 쓰지 않습니다. 대신 쓸 말은 docs/product/ui-words.md \"쓰지 않는 말\" 표에 있습니다." });
+      }
+      const internal = internalWord(text);
+      if (internal !== undefined && !seen.has(COPY_RULES.INTERNAL_WORD)) {
+        seen.add(COPY_RULES.INTERNAL_WORD);
+        findings.push({ rule: COPY_RULES.INTERNAL_WORD, path: displayPath, key: displayPath, line, phrase: internal, reason: "우리끼리 부르는 말은 화면에 쓰지 않습니다. 무엇이 왜 빠졌는지 사실로 말합니다(docs/product/ui-words.md \"쓰지 않는 말\")." });
+      }
+      const unit = countUnit(text, kind);
+      if (unit !== undefined && !seen.has(COPY_RULES.COUNT_UNIT)) {
+        seen.add(COPY_RULES.COUNT_UNIT);
+        findings.push({ rule: COPY_RULES.COUNT_UNIT, path: displayPath, key: displayPath, line, phrase: unit, reason: "건수는 `건`·`곳`으로 셉니다. 표의 `줄`은 우리 말입니다(docs/product/ui-words.md \"쓰지 않는 말\")." });
       }
       const screenWord = screenForbiddenWord(displayPath, text);
       if (screenWord !== undefined && !seen.has(COPY_RULES.SCREEN_WORD)) {

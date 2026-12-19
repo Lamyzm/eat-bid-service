@@ -7,11 +7,16 @@
   "color-literal": [
     "apps/web/src/shared/lib/chart-colors.ts"
   ],
+  "control-primitive-import": [],
   "entity-cross-import": [],
   "feature-cycle": [],
   "frame-bypass": [
     "apps/web/src/app/(auth)/login/_ui/login-screen-skeleton.tsx",
     "apps/web/src/app/(auth)/login/_ui/login-screen.tsx"
+  ],
+  "hand-made-control": [
+    "apps/web/src/app/(landing)/_faq/components/faq-tabs.tsx",
+    "apps/web/src/app/(workspace)/review/_check/components/check-custom-range.tsx"
   ],
   "kind-folder": [
     "apps/web/src/app/(auth)/login/_model/dev-login.test.ts",
@@ -44,5 +49,8 @@
   "slice-cycle": [],
   "text-arbitrary-size": [
     "apps/web/src/shared/ui/copy-value.tsx"
+  ],
+  "trigger-extra-arrow": [
+    "apps/web/src/app/(workspace)/organizations/[organizationId]/_past/components/national-filter.tsx"
   ]
 }
