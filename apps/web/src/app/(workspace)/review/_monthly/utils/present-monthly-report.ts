@@ -66,7 +66,7 @@ export interface BusinessLine {
   readonly name: string;
   /** 그 달 이 사업장이 넣은 공고 수다. */
   readonly placed: number;
-  /** 넣은 공고가 모두 이용권 밖이었다 — eatbid 값을 받지 않은 사업장이라 두 열을 셀 공고가 없다(시안 `값 안 받는 곳`). */
+  /** 넣은 공고가 모두 이용권 밖이었다 — 그 달 eatbid 값이 없어 화면은 eatbid 값 칸을 비운다. */
   readonly outsidePass: boolean;
   readonly counted: number;
   readonly mine: WinTally;

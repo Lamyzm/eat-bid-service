@@ -35,6 +35,37 @@ for (const width of [1366, 1920]) {
   });
 }
 
+for (const width of [1366, 1920]) {
+  test(`${width}폭에서 리포트 머리 줄(제목·지난 리포트·사업장 고르기)과 운영자 업체 막대가 겹치지 않는다`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 768 });
+    await page.goto('/review');
+    await expect(page.getByRole('heading', { name: /월 리포트$/, level: 1 })).toBeVisible();
+    const boxes = await Promise.all(
+      [
+        page.getByRole('heading', { level: 1 }),
+        page.getByRole('button', { name: '지난 리포트' }),
+        page.getByRole('navigation', { name: '사업장' }),
+        page.getByRole('group', { name: '업체 둘러보기' })
+      ].map(async (locator) => {
+        const box = await locator.boundingBox();
+        if (box === null) throw new Error('머리 줄 요소가 화면에 없다');
+        return box;
+      })
+    );
+    const overlaps = (a: (typeof boxes)[number], b: (typeof boxes)[number]) =>
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    for (let i = 0; i < boxes.length; i += 1)
+      for (let j = i + 1; j < boxes.length; j += 1)
+        expect(overlaps(boxes[i]!, boxes[j]!), `${i}·${j} 겹침`).toBe(false);
+    // 위 머리(sticky)와도 겹치지 않는다.
+    const header = await page.locator('[data-slot="workspace-header"]').boundingBox();
+    if (header !== null)
+      for (const box of boxes) expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
+  });
+}
+
 test('1366폭에서 요약 표의 펼치기를 누르면 그 줄 아래에 달별 표가 펼쳐지고 다시 누르면 접힌다', async ({
   page
 }) => {

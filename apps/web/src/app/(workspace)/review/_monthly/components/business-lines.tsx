@@ -79,22 +79,16 @@ export function BusinessLines({
                 className={cn(open && '[&>*]:bg-press')}
               >
                 <TableHead scope='row' className='align-top pt-1'>
-                  <span className='inline-flex items-center gap-1.5'>
-                    {business.name}
-                    {business.outsidePass ? <Badge variant='kit'>값 안 받는 곳</Badge> : null}
-                  </span>
+                  {business.name}
                 </TableHead>
                 <TableCell className='align-top pt-1'>{formatCount(business.counted)}</TableCell>
+                <WinCell tally={business.mine} tone='mine' />
+                {/* 넣은 공고가 모두 이용권 밖이면 eatbid 값이 없다. 사업장을 값 받는 곳·안 받는 곳으로 나눠 부르지 않고(2026-12-15 사장님
+                    결정, #921) 그 칸만 비운다. */}
                 {business.outsidePass ? (
-                  <>
-                    <TableCell className='font-normal text-ink-3'>–</TableCell>
-                    <TableCell className='font-normal text-ink-3'>–</TableCell>
-                  </>
+                  <TableCell className='font-normal text-ink-3'>–</TableCell>
                 ) : (
-                  <>
-                    <WinCell tally={business.mine} tone='mine' />
-                    <WinCell tally={business.ours} tone='ours' />
-                  </>
+                  <WinCell tally={business.ours} tone='ours' />
                 )}
                 {/* 한 줄 칸(이름·셈한 공고·단추)은 두 줄 칸(건수 위·금액 아래)의 건수 줄에 맞춘다. 가운데에 두면 이름·셈한 공고·단추만
                     한 줄이 되어 셈한 공고와 단추 사이가 넓은 판에서 한 줄 안 빈칸으로 읽힌다(layout-grammar). */}
