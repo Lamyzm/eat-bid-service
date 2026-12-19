@@ -1750,6 +1750,14 @@
           "auctionId": {
             "$ref": "#/components/schemas/PositiveBigintText"
           },
+          "awardMethod": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CodeReference"
+              }
+            ],
+            "nullable": true
+          },
           "baseAmount": {
             "$ref": "#/components/schemas/Money"
           },
@@ -3134,6 +3142,14 @@
         "properties": {
           "auctionId": {
             "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "awardMethod": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CodeReference"
+              }
+            ],
+            "nullable": true
           },
           "baseAmount": {
             "$ref": "#/components/schemas/Money"
@@ -12033,6 +12049,14 @@
           "auctionId": {
             "$ref": "#/components/schemas/PositiveBigintText"
           },
+          "awardMethod": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CodeReference"
+              }
+            ],
+            "nullable": true
+          },
           "baseAmount": {
             "$ref": "#/components/schemas/Money"
           },
@@ -16134,6 +16158,14 @@
         "properties": {
           "auctionId": {
             "$ref": "#/components/schemas/PositiveBigintText"
+          },
+          "awardMethod": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CodeReference"
+              }
+            ],
+            "nullable": true
           },
           "baseAmount": {
             "$ref": "#/components/schemas/Money"
@@ -25077,7 +25109,8 @@
             "name": "include",
             "schema": {
               "enum": [
-                "before-pass"
+                "before-pass",
+                "report"
               ],
               "type": "string"
             }

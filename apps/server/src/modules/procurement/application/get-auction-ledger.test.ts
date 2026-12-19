@@ -11,6 +11,7 @@ import {
 import type { RegisteredBusinessLookup, RegisteredBusinessReader } from "../../account/application/registered-business-reader";
 import { kstMonth } from "../domain/kst-month";
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
+import type { CodeReferenceRecord } from "./auction-reader";
 import { AuctionLedgerWindowInvalid, GetAuctionLedger, type AuctionLedgerScope } from "./get-auction-ledger";
 import type { LearnedPickLookup, LearnedPickReader } from "./learned-pick-reader";
 import { OrganizationNotFound } from "./organization-not-found";
@@ -60,6 +61,7 @@ interface Calls {
   bySupplier: { supplierPartyId: bigint; openedFrom: string; openedBefore: string }[];
   byOrganization: { organizationId: bigint; supplierPartyIds: readonly bigint[] }[];
   learned: { supplierPartyId: bigint; auctionAttemptIds: readonly bigint[] }[];
+  codes: (readonly bigint[])[];
 }
 
 function harness(options: {
@@ -70,8 +72,10 @@ function harness(options: {
   readonly organizationExists?: boolean;
   /** 학습 값이 있는 업체다. 주지 않으면 모든 공고가 값 없음이다. */
   readonly valuedParties?: readonly bigint[];
+  /** 코드 값 id → 공개 참조다. 주지 않으면 아무 코드도 찾지 못한다. */
+  readonly codes?: ReadonlyMap<bigint, CodeReferenceRecord>;
 }) {
-  const calls: Calls = { bySupplier: [], byOrganization: [], learned: [] };
+  const calls: Calls = { bySupplier: [], byOrganization: [], learned: [], codes: [] };
   const businesses: RegisteredBusinessReader = {
     find: async () => options.lookup ?? { kind: "found", business: options.businesses?.[0] ?? linked(3n, 7701n) },
     list: async () => options.businesses ?? [linked(3n, 7701n)],
@@ -92,6 +96,10 @@ function harness(options: {
       return facts.filter((row) => input.supplierPartyIds.includes(row.supplierPartyId));
     },
     organizationExists: async () => options.organizationExists ?? true,
+    findCodeReferences: async (_snapshot, ids) => {
+      calls.codes.push(ids);
+      return options.codes ?? new Map();
+    },
     listPassPeriods: async () => options.passPeriods ?? [],
   };
   const learned: LearnedPickReader = {
@@ -283,5 +291,29 @@ describe("이용권 전 값", () => {
     expect(result.right.rows.map((row) => [row.registeredBusinessId, row.eatbid, row.beforePass?.trainingThroughMonth])).toEqual([
       [5n, { state: "none", reason: "outside-pass" }, kstMonth("2026-08")],
     ]);
+  });
+  test("월별 보고 칸을 물으면 서로 다른 낙찰방식 코드만 한 번 읽어 줄마다 싣고, 관측되지 않은 낙찰방식은 null이다(#1147)", async () => {
+    const lowest: CodeReferenceRecord = { codeValueId: 71n, code: "003", scheme: "eat:award-method", label: "최저가" };
+    const { calls, run } = harness({
+      facts: [
+        fact(9001n, 7701n, { awardMethodCodeValueId: 71n }),
+        fact(9002n, 7701n, { awardMethodCodeValueId: 71n }),
+        fact(9003n, 7701n, { awardMethodCodeValueId: null }),
+        fact(9004n, 7701n, { awardMethodCodeValueId: 99n }),
+      ],
+      codes: new Map([[71n, lowest]]),
+    });
+    const result = await run(businessScope({ withReport: true, withBeforePass: true }));
+    if (result._tag !== "Right") throw new Error("장부를 읽지 못했다");
+    expect(calls.codes).toEqual([[71n, 99n]]);
+    expect(result.right.rows.map((row) => row.awardMethod?.code ?? row.awardMethod)).toEqual(["003", "003", null, null]);
+  });
+
+  test("월별 보고 칸을 묻지 않으면 코드를 읽지 않고 줄에 낙찰방식 칸도 없다", async () => {
+    const { calls, run } = harness({ facts: [fact(9001n, 7701n, { awardMethodCodeValueId: 71n })] });
+    const result = await run(businessScope());
+    if (result._tag !== "Right") throw new Error("장부를 읽지 못했다");
+    expect(calls.codes).toEqual([]);
+    expect("awardMethod" in (result.right.rows[0] ?? {})).toBe(false);
   });
 });

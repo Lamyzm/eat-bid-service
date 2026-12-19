@@ -344,4 +344,44 @@ describe("공고 장부 PostgreSQL 읽기", () => {
       expect(ledger.learnedValueBuild).not.toBeNull();
     });
   }, 240_000);
+  test("월별 보고 칸을 물으면 회차 요약의 낙찰방식을 체계·코드와 함께 싣고, 관측되지 않은 회차는 null이다(#1147)", async () => {
+    await ledgerDatabase.withDatabase(async ({ api, owner }) => {
+      // 8101만 낙찰방식 003을 관측했다고 둔다. 8102는 코드가 없다.
+      await owner.unsafe(`
+        insert into core.code_scheme (code_scheme_id, namespace, owner, version_policy, valid_time_policy)
+        overriding system value values (7650, 'eat:award-method', 'aT', 'source-managed', 'effective-dated');
+        insert into core.code_value (code_value_id, code_scheme_id, code) overriding system value values (7651, 7650, '003');
+        update mart.org_round_summary set award_method_code_value_id = 7651
+         where build_id = ${ACTIVE_BUILD_ID} and auction_attempt_id = 8101;
+      `);
+      const database = drizzle({ client: api });
+      const account = new DrizzleAccountRepository(database as unknown as AccountDatabase);
+      const { workspace, principalId } = await account.initializeAccount({ subject: "ledger-1147-report", workspaceName: "월별 보고 워크스페이스" });
+      const registered = await account.registerBusiness({ workspaceId: workspace.workspaceId, principalId, businessNumber: myBusinessNumber });
+      if (registered.kind !== "registered") throw new Error("픽스처 사업장 등록이 실패했다");
+      const snapshot = createUnitOfWork({ transaction: (work) => database.transaction((transaction) => work(transaction)) });
+      const useCase = new GetAuctionLedger(
+        snapshot,
+        new DrizzleRegisteredBusinessReader(),
+        new DrizzleAuctionLedgerReader(),
+        new DrizzleLearnedPickReader(database),
+        fixedClock(Temporal.Instant.from("2026-12-08T00:00:00Z")),
+      );
+      const ledger = await Effect.runPromise(useCase.execute({
+        workspaceId: workspace.workspaceId,
+        scope: {
+          kind: "business",
+          registeredBusinessId: registered.business.registeredBusinessId,
+          fromMonth: kstMonth("2026-09"),
+          throughMonth: kstMonth("2026-09"),
+          withBeforePass: true,
+          withReport: true,
+        },
+      }));
+      const rows = auctionLedgerV1ResponseSchema.parse(toAuctionLedgerResponse(ledger)).rows;
+      const byAuction = new Map(rows.map((row) => [row.auctionId, row.awardMethod]));
+      expect(byAuction.get("8101")).toEqual({ codeValueId: "7651", code: "003", scheme: "eat:award-method", label: null });
+      expect([...byAuction.entries()].filter(([id]) => id !== "8101").every(([, method]) => method === null)).toBe(true);
+    });
+  }, 240_000);
 });
