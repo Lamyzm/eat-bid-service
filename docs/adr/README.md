@@ -143,3 +143,4 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 ## Rejected alternatives
 ```
 | [0126](0126-web-browser-floor-chrome-109.md) | Accepted | Web 지원 하한은 Windows 8의 마지막 Chrome 109다. 모자란 ES2023 change-array-by-copy는 `instrumentation-client`의 첫 import에서 core-js 개별 모듈로 메우고, web `lib`을 `es2023`으로 묶는다. 시험용 bun 전역이 새지 않도록 src만 보는 `typecheck:browser-floor`가 `architecture:check`에서 돈다. 예외 목록 없음. 확장은 sidePanel 때문에 114가 하한 |
+| [0127](0127-area-tile-layout-in-core-seed.md) | Accepted | 공고 지도(PDR-0033)의 같은 크기 칸 배치는 `core.code_value_tile`(배치 이름·code_value_id·행·열)이 소유하고, eaT 코드 키의 검토된 선언 seed(`seeds/area-tiles.ts`)가 배포마다 멱등하게 심는다. 좌표 표·web 상수·release 적재 기각, 옛 시도 전체 코드는 `unplaced`, 숫자는 `getAreaTileMap`이 활성 `eligibility_round`의 지난 30일 낙찰로 붙인다 (0121의 "칸 배치표 쓸 곳 없음" 대체, 0106 결정 3 원칙 되살림) |

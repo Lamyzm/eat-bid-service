@@ -52,6 +52,9 @@ import { AreaMarketController, MyAreasController } from "./presentation/http/are
 import { AreaMarket } from "./application/area-market";
 import { MyAreaMarket } from "./application/area-market-mine";
 import type { AreaMarketReader } from "./application/area-market-reader";
+import { AreaTileMap } from "./application/area-tile-map";
+import type { AreaTileMapReader } from "./application/area-tile-map-reader";
+import { AreaTileMapController } from "./presentation/http/area-tile-map.controller";
 import { AwardPointsController } from "./presentation/http/award-points.controller";
 import { NationalAwardPointsController } from "./presentation/http/national-award-points.controller";
 import { OrganizationDetailController } from "./presentation/http/organization-detail.controller";
@@ -151,6 +154,7 @@ import {
   MY_AUCTION_LEDGER_READER,
   AREA_AWARDS_READER,
   AREA_MARKET_READER,
+  AREA_TILE_MAP_READER,
   AWARD_POINTS_READER,
   NATIONAL_AWARD_POINTS_READER,
   ORGANIZATION_DETAIL_READER,
@@ -521,6 +525,13 @@ const areaMarketProvider = {
   useFactory: (reader: AreaMarketReader, clock: Clock) => new AreaMarket(reader, clock),
 };
 
+// 공고 지도 칸 지도는 검토된 칸 배치에 활성 지역 mart build 하나의 지난 30일 낙찰 숫자를 얹는다(#1148).
+const areaTileMapProvider = {
+  provide: AreaTileMap,
+  inject: [AREA_TILE_MAP_READER],
+  useFactory: (reader: AreaTileMapReader) => new AreaTileMap(reader),
+};
+
 // 내 지역은 넣을 공고·결과와 같은 사업장 지역 규칙으로 정한다(#926).
 const myAreaMarketProvider = {
   provide: MyAreaMarket,
@@ -690,6 +701,7 @@ const findMyBidObservationsProvider = {
     AwardPointsController,
     NationalAwardPointsController,
     AreaMarketController,
+    AreaTileMapController,
     MyAreasController,
     OrganizationDetailController,
     FirmDetailController,
@@ -724,6 +736,7 @@ const findMyBidObservationsProvider = {
     listAreaAwardPointsProvider,
     listNationalAwardPointsProvider,
     areaMarketProvider,
+    areaTileMapProvider,
     myAreaMarketProvider,
     getOrganizationDetailProvider,
     getFirmDetailProvider,

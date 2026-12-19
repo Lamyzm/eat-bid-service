@@ -83,6 +83,7 @@ export const operationSamples: Readonly<Record<string, Sample>> = {
   // 크게 보기가 보내는 가장 무거운 꼴이다 — 전국, 열두 달, 품목 거름과 달별 가운데까지.
   listNationalAwardPoints: () => ({ query: { period: "12m", items: ["육류"], itemUnrestricted: "include", include: ["monthly"] } }),
   getNationalAreas: () => ({}),
+  getAreaTileMap: () => ({}),
   getAreaSummary: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
   getAreaDistribution: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),
   listAreaOrganizations: (context) => ({ path: { eligibilityAreaId: id(context.samples.eligibilityAreaCodeValueId) } }),

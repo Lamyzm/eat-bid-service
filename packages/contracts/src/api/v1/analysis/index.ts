@@ -30,3 +30,5 @@ export * from "./areas/area-national.response";
 export * from "./areas/area-detail.response";
 export * from "./areas/area-tables.response";
 export * from "./areas/area-market.operations";
+export * from "./areas/area-tile-map.response";
+export * from "./areas/area-tile-map.operations";

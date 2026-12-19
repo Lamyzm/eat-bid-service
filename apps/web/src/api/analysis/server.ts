@@ -7,6 +7,7 @@ import type {
   AreaDistributionV1Response,
   AreaOrganizationsV1Response,
   AreaSummaryV1Response,
+  AreaTileMapV1Response,
   AreaWinnersV1Response,
   NationalAreasV1Response
 } from '@eatbid/contracts/api/v1/analysis';
@@ -24,6 +25,7 @@ import {
   type AreaPeriodInput,
   type AreaRead
 } from './area-market';
+import { AREA_PANE_WINNER_PERIOD, getAreaTileMapWith } from './area-tile-map';
 import { findAnalysisDistributionWith } from './find-analysis-distribution';
 import {
   listAreaAwardPointsWith,
@@ -137,5 +139,21 @@ export async function listAreaWinnersFromServer(
   return await listAreaWinnersWith(privateServerRequest, input);
 }
 
+/** 공고 지도 칸 지도다. 칸 배치와 지난 30일 숫자를 한 번에 읽어 무거운 읽기 예산을 쓴다. */
+export async function getAreaTileMapFromServer(): Promise<AreaTileMapV1Response> {
+  return await getAreaTileMapWith(privateServerHeavyRequest);
+}
+
+/** 공고 지도 판의 첫 지역 낙찰 많은 업체다. 브라우저가 같은 key(`areaPaneQueryKeys`)로 이어 받는다. */
+export async function listAreaPaneWinnersFromServer(
+  eligibilityAreaId: string
+): Promise<AreaRead<AreaWinnersV1Response>> {
+  return await listAreaWinnersWith(privateServerRequest, {
+    eligibilityAreaId,
+    period: AREA_PANE_WINNER_PERIOD
+  });
+}
+
 export type { AreaAwardPointsInput, AreaAwardPointsRead, AreaInput, AreaRead };
+export { areaPaneQueryKeys } from './area-tile-map';
 export { awardPointsQueryKeys } from './award-points-queries';

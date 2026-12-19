@@ -26,6 +26,7 @@ describe("canonical OpenAPI 산출물", () => {
     expect(Object.keys(document.paths).sort()).toEqual([
       // 조건 사전 조회다. 비교 지역·품목·기관 여닫이 셋이 같은 조건을 세 번 묻지 않도록 한 응답을 나눠 쓴다.
       // 심화 분석 전국 탭이다(#926). 시도마다 도형 키와 시군구 지역 숫자를 한 응답으로 싣는다.
+      "/api/v1/analysis/area-tiles",
       "/api/v1/analysis/areas",
       // 공고 상세 `이 지역 낙찰 점`이다(#931). 조건 칸마다 켜고 끈 건수를 같은 build에서 센다.
       "/api/v1/analysis/areas/{eligibilityAreaId}/award-points",
@@ -220,6 +221,7 @@ describe("canonical OpenAPI 산출물", () => {
         "findMyFloorRegion",
         "getAreaDistribution",
         "getAreaSummary",
+        "getAreaTileMap",
         "getAuctionBidPosition",
         "getAuctionItemCells",
         "getAuctionRoster",

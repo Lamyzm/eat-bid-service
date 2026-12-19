@@ -63,6 +63,7 @@ import { DrizzleMyAuctionLedgerReader } from "../../modules/procurement/infrastr
 import { DrizzleAwardPointsReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-award-points-reader";
 import { DrizzleNationalAwardPointsReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-national-award-points-reader";
 import { DrizzleAreaMarketReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-area-market-reader";
+import { DrizzleAreaTileMapReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-area-tile-map-reader";
 import { DrizzleOrganizationDetailReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-organization-detail-reader";
 import { DrizzleFirmDetailReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-firm-detail-reader";
 import { DrizzleHeadSearchReader } from "../../modules/procurement/infrastructure/drizzle/drizzle-head-search-reader";
@@ -174,6 +175,7 @@ import {
   AWARD_POINTS_READER,
   NATIONAL_AWARD_POINTS_READER,
   AREA_MARKET_READER,
+  AREA_TILE_MAP_READER,
   ORGANIZATION_DETAIL_READER,
   FIRM_DETAIL_READER,
   FIRM_SEARCH_USAGE_STORE,
@@ -352,6 +354,12 @@ export class DatabaseModule {
         provide: AREA_MARKET_READER,
         inject: [DATABASE_CONNECTION],
         useFactory: (connection: ManagedDatabase) => new DrizzleAreaMarketReader(connection.database),
+      },
+      {
+        // 공고 지도 칸 지도도 활성 지역 mart build 하나를 고정해 읽는다(#1148).
+        provide: AREA_TILE_MAP_READER,
+        inject: [DATABASE_CONNECTION],
+        useFactory: (connection: ManagedDatabase) => new DrizzleAreaTileMapReader(connection.database),
       },
       {
         provide: ORGANIZATION_DETAIL_READER,
@@ -688,6 +696,7 @@ export class DatabaseModule {
         AWARD_POINTS_READER,
         NATIONAL_AWARD_POINTS_READER,
         AREA_MARKET_READER,
+        AREA_TILE_MAP_READER,
         ORGANIZATION_DETAIL_READER,
         FIRM_DETAIL_READER,
         FIRM_SEARCH_USAGE_STORE,

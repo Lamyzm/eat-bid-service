@@ -51,6 +51,7 @@ import {
   IconInfoCircle,
   IconItalic,
   IconLayoutDashboard,
+  IconMap,
   IconLayoutKanban,
   IconLayoutSidebar,
   IconLoader2,
@@ -139,6 +140,7 @@ export const Icons = {
 
   // Layout
   dashboard: IconLayoutDashboard,
+  map: IconMap,
   inbox: IconInbox,
   kanban: IconLayoutKanban,
   panelLeft: IconLayoutSidebar,
