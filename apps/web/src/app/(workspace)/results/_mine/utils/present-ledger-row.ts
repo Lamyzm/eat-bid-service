@@ -2,11 +2,10 @@
  * @module 책임: 계정 장부 한 줄(공고 × 사업장)을 결과 목록 한 줄의 표시 모델 — 줄 앞 모양·개찰 시각·학교·사업장·내 값·결과 말과 그 곁
  * 차이·낙찰 값·낙찰 업체·그때 보인 eatbid 값 — 로 옮긴다.
  *
- * 결과 말은 서버 union(`result`) 하나만 읽는다(AGENTS 3). `명단 대기`(roster-pending) 중 개찰 시각이 아직 오지 않은 줄만 `개찰 전`으로
- * 부르는데, 그 비교는 수집 표지를 읽은 서버 시각으로 한다 — 브라우저 시계를 쓰지 않는다.
+ * 결과 말은 서버 union(`result`) 하나만 읽는다(AGENTS 3). `개찰 전` 줄은 서버가 결과 말 없이 따로 싣는 줄(`beforeOpening`, #1113)이라
+ * 줄 종류로 받는다 — 화면이 시각을 견주어 결과 말을 다시 판정하지 않는다.
  */
-import type { MyAuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
-import { Temporal } from '@eatbid/domain';
+import type { AuctionLedgerRowWire, MyAuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 
 import type { RowMarkKind } from '@/entities/row-mark/components/row-mark';
 import {
@@ -44,7 +43,7 @@ export interface LedgerRowView {
     readonly bidders: string;
   } | null;
   readonly thenValue: ThenValueView;
-  /** 개찰 시각이 아직 오지 않은 줄이다. 목록에서는 접고 오늘 묶음 머리에서만 센다. */
+  /** 서버가 개찰 전 줄로 실은 줄이다. */
   readonly beforeOpening: boolean;
 }
 
@@ -85,14 +84,7 @@ function compared(left: string, right: string, high: string, low: string): strin
   return `${size} ${diff < BigInt(0) ? low : high}`;
 }
 
-export function isBeforeOpening(row: MyAuctionLedgerRowWire, now: string): boolean {
-  return (
-    row.result === 'roster-pending' &&
-    Temporal.Instant.compare(Temporal.Instant.from(row.openedAt), Temporal.Instant.from(now)) > 0
-  );
-}
-
-function markOf(row: MyAuctionLedgerRowWire, before: boolean): RowMarkKind {
+function markOf(row: MyAuctionLedgerRowWire): RowMarkKind {
   switch (row.result) {
     case 'won':
       return 'my-win';
@@ -105,11 +97,11 @@ function markOf(row: MyAuctionLedgerRowWire, before: boolean): RowMarkKind {
     case 'unknown':
       return 'result-unknown';
     case 'roster-pending':
-      return before ? 'before-opening' : 'roster-waiting';
+      return 'roster-waiting';
   }
 }
 
-function resultOf(row: MyAuctionLedgerRowWire, before: boolean): LedgerRowView['result'] {
+function resultOf(row: MyAuctionLedgerRowWire): LedgerRowView['result'] {
   const own = row.own?.value ?? null;
   switch (row.result) {
     case 'won':
@@ -139,7 +131,7 @@ function resultOf(row: MyAuctionLedgerRowWire, before: boolean): LedgerRowView['
     case 'unknown':
       return { text: '결과 모름', tone: 'quiet', sub: null };
     case 'roster-pending':
-      return { text: before ? '개찰 전' : '명단 나오기 전', tone: 'quiet', sub: null };
+      return { text: '명단 나오기 전', tone: 'quiet', sub: null };
   }
 }
 
@@ -157,7 +149,7 @@ function eatShown(rate: string): string {
   return text(value - (value % BigInt(10)));
 }
 
-function thenOf(row: MyAuctionLedgerRowWire): ThenValueView {
+function thenOf(row: AuctionLedgerRowWire): ThenValueView {
   if (row.eatbid.state === 'none') return { kind: 'none', reason: NONE_REASON[row.eatbid.reason] };
   const rate = row.eatbid.value.rate.value;
   const own = row.own?.value ?? null;
@@ -172,7 +164,7 @@ function thenOf(row: MyAuctionLedgerRowWire): ThenValueView {
   return { kind: 'value', rate: formatBidValuePercent(rate), compare };
 }
 
-function winnerOf(row: MyAuctionLedgerRowWire, business: string): LedgerRowView['winner'] {
+function winnerOf(row: AuctionLedgerRowWire, business: string): LedgerRowView['winner'] {
   if (row.outcome.state !== 'awarded') return null;
   const bidders = `참여 ${formatCount(row.bidderCount, '곳')}`;
   // 내 사업장이 땄으면 그 사업장 이름에 `내 사업장` 표지를 붙인다. 이름이 관측되지 않았어도 줄은 빼지 않는다(PDR-0032 결정 7).
@@ -181,22 +173,32 @@ function winnerOf(row: MyAuctionLedgerRowWire, business: string): LedgerRowView[
   return name === null ? null : { name, mine: false, bidders };
 }
 
+/** 줄 종류다. 개찰한 줄은 결과 말이 있고, 개찰 전 줄은 결과 말이 없다. */
+export type LedgerRowSource =
+  | { readonly kind: 'opened'; readonly row: MyAuctionLedgerRowWire }
+  | { readonly kind: 'before-opening'; readonly row: AuctionLedgerRowWire };
+
 export interface LedgerRowInput {
-  readonly row: MyAuctionLedgerRowWire;
+  readonly source: LedgerRowSource;
   /** 사업장 이름(eaT 명단 상호, 없으면 등록 순번)이다. */
   readonly business: string;
-  /** `개찰 전`을 가르는 서버 시각이다. */
-  readonly now: string;
 }
 
-export function presentLedgerRow({ row, business, now }: LedgerRowInput): LedgerRowView {
-  const before = isBeforeOpening(row, now);
+const BEFORE_OPENING_RESULT: LedgerRowView['result'] = {
+  text: '개찰 전',
+  tone: 'quiet',
+  sub: null
+};
+
+export function presentLedgerRow({ source, business }: LedgerRowInput): LedgerRowView {
+  const { row } = source;
+  const before = source.kind === 'before-opening';
   return {
     key: `${row.auctionId}-${row.businessId}`,
     auctionId: row.auctionId,
     organizationId: row.organization.organizationId,
     businessId: row.businessId,
-    mark: markOf(row, before),
+    mark: before ? 'before-opening' : markOf(source.row),
     time: kstTime(row.openedAt),
     school: row.organization.label ?? '학교 이름 모름',
     business,
@@ -204,7 +206,7 @@ export function presentLedgerRow({ row, business, now }: LedgerRowInput): Ledger
       row.own?.value === null || row.own === null
         ? '–'
         : formatValuePercent(row.own.value.rate.value),
-    result: resultOf(row, before),
+    result: before ? BEFORE_OPENING_RESULT : resultOf(source.row),
     winning:
       row.outcome.state === 'awarded' && row.outcome.winning !== null
         ? formatValuePercent(row.outcome.winning.rate.value)

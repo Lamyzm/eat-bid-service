@@ -9,7 +9,7 @@ import type { CSSProperties } from 'react';
 import { LiveList, streamCountOf } from '@/capabilities/live-intake';
 import { cn } from '@/shared/lib/cn';
 
-import type { LedgerGroupView, LedgerListRow } from '../utils/present-ledger-groups';
+import type { LedgerGroupView, LedgerListItem } from '../utils/present-ledger-groups';
 import { LedgerRow } from './ledger-row';
 import './ledger-list.css';
 
@@ -38,7 +38,13 @@ const COLUMNS = [
   { label: '그때 보인 eatbid 값', business: false, right: false }
 ] as const;
 
-function ColumnHead({ copy, showBusiness }: { readonly copy: number; readonly showBusiness: boolean }) {
+function ColumnHead({
+  copy,
+  showBusiness
+}: {
+  readonly copy: number;
+  readonly showBusiness: boolean;
+}) {
   // 둘째 줄기부터의 열 머리는 눈으로 줄기를 읽게 돕는 사본이다. 낭독에는 첫 머리 하나만 남긴다.
   const hidden = copy > 0;
   return (
@@ -76,29 +82,49 @@ export function LedgerList({
   // 열 머리 사본도 목록과 같은 줄기 수로 선다(--n{k}). 목록이 짧으면 넓은 창에서도 줄기가 적다(live-list와 같은 계산).
   const slotCount = groups.reduce((sum, group) => sum + group.rows.length + 1, 0);
   const streamVars: Record<string, string> = {};
-  for (let k = 2; k <= MAX_STREAMS; k += 1) streamVars[`--n${k}`] = String(streamCountOf(slotCount, k));
+  for (let k = 2; k <= MAX_STREAMS; k += 1)
+    streamVars[`--n${k}`] = String(streamCountOf(slotCount, k));
   return (
-    <div role='table' aria-label={label} className='ledger-streams mt-2' style={streamVars as CSSProperties}>
+    <div
+      role='table'
+      aria-label={label}
+      className='ledger-streams mt-2'
+      style={streamVars as CSSProperties}
+    >
       <div className='ledger-list-heads'>
         {Array.from({ length: MAX_STREAMS }, (_unused, copy) => (
           <ColumnHead key={copy} copy={copy} showBusiness={showBusiness} />
         ))}
       </div>
-      <LiveList<LedgerListRow>
+      <LiveList<LedgerListItem>
         semantics='rowgroup'
         className='ledger-list'
         streams={MAX_STREAMS}
-        keepWithPrevious={(row) => row.continued}
+        // 접은 개찰 전 한 줄은 오늘 묶음의 끝이라 앞 줄과 같은 줄기에 남긴다.
+        keepWithPrevious={(row) => row.continued || row.kind === 'fold'}
         groups={groups}
         rowKey={(row) => row.key}
-        renderRow={(row) => (
-          <LedgerRow
-            row={row}
-            asOf={asOf}
-            arrivedAt={arrived.get(row.key) ?? null}
-            showBusiness={showBusiness}
-          />
-        )}
+        renderRow={(row) =>
+          row.kind === 'fold' ? (
+            // 열 칸이 없는 줄이라 칸 하나짜리 줄로 읽힌다(core9 `sep` 줄).
+            <div
+              role='row'
+              data-slot='ledger-fold'
+              className='flex h-full items-center px-(--spacing-cell-first) text-table font-semibold text-ink-3 tabular-nums'
+            >
+              <span role='cell' aria-colspan={showBusiness ? 8 : 7}>
+                {row.text}
+              </span>
+            </div>
+          ) : (
+            <LedgerRow
+              row={row}
+              asOf={asOf}
+              arrivedAt={arrived.get(row.key) ?? null}
+              showBusiness={showBusiness}
+            />
+          )
+        }
         renderHead={(group, { continued }) => {
           const head = heads.get(group.key);
           if (head === undefined) return null;
@@ -107,14 +133,16 @@ export function LedgerList({
               role={continued ? undefined : 'row'}
               className='flex h-full items-end gap-2 px-(--spacing-cell-first) pb-1.5 text-label font-bold text-ink-1'
             >
-              <span role={continued ? undefined : 'rowheader'} className='flex min-w-0 items-baseline gap-2'>
+              <span
+                role={continued ? undefined : 'rowheader'}
+                className='flex min-w-0 items-baseline gap-2'
+              >
                 <span className='shrink-0'>{head.title}</span>
-                <span className='shrink-0 text-table font-medium text-ink-3'>{head.count}</span>
+                {head.count === '' ? null : (
+                  <span className='shrink-0 text-table font-medium text-ink-3'>{head.count}</span>
+                )}
                 {head.summary === '' ? null : (
                   <span className='truncate text-table font-medium text-ink-3'>{head.summary}</span>
-                )}
-                {head.folded === null ? null : (
-                  <span className='shrink-0 text-table font-semibold text-ink-2'>{head.folded}</span>
                 )}
               </span>
             </div>

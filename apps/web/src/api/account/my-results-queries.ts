@@ -13,12 +13,15 @@ import {
 } from './my-results';
 import { accountQueryKeys, type PrivateWorkspaceScope } from './queries';
 
-/** key 자리의 조건이다. 순서만 다른 같은 사업장 묶음이 다른 캐시가 되지 않게 정렬해 싣는다. */
+/**
+ * key 자리의 조건이다. 순서만 다른 같은 사업장 묶음이 다른 캐시가 되지 않게 정렬해 싣는다. `before-opening`은 서버에 결과 조건으로 가지
+ * 않는 화면 값이라 전체(null)와 같은 key다 — 칩을 바꿀 때 같은 응답을 다시 읽지 않는다.
+ */
 function conditionKey(conditions: MyLedgerConditions) {
   return {
     month: conditions.month,
     businessIds: [...conditions.businessIds].toSorted(),
-    result: conditions.result
+    result: conditions.result === 'before-opening' ? null : conditions.result
   };
 }
 

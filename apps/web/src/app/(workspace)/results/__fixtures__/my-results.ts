@@ -148,7 +148,8 @@ function ledgerRow(input: {
 
 /**
  * 계정 사업장들의 지난 45일 장부 줄이다. 공고마다 사업장 하나가 넣고, 넷에 하나는 다음 사업장도 같은 공고에 넣는다(같은 공고 둘째 줄).
- * 값은 앞 세 사업장만 받는다. 오늘 11:00 공고는 명단 대기, 13:00·14:00 공고는 개찰 전이다.
+ * 값은 앞 세 사업장만 받는다. 오늘 11:00 공고는 명단 대기, 13:00·14:00 공고는 개찰 전이다 — 개찰 전 줄은 장부 응답이 `rows`가 아니라
+ * `beforeOpening`에 싣는다(`myLedgerResponse`, #1113).
  */
 export function myLedgerRows(businessIds: readonly string[]): readonly MyAuctionLedgerRowWire[] {
   const rows: MyAuctionLedgerRowWire[] = [];
@@ -218,7 +219,15 @@ export interface MyLedgerQuery {
   readonly result: MyAuctionLedgerResult | null;
   readonly cursor: string | null;
   readonly ids: readonly string[];
+  /** `include=before-opening`을 보냈다. 첫 쪽(쪽 키·다시 읽기 없음)에만 개찰 전 줄을 싣는다. */
+  readonly include?: boolean;
 }
+
+const isAhead = (row: MyAuctionLedgerRowWire) =>
+  Temporal.Instant.compare(
+    Temporal.Instant.from(row.openedAt),
+    Temporal.Instant.from(RESULTS_NOW)
+  ) > 0;
 
 /** fixture 서버의 장부 응답이다. 서버 술어를 흉내 낸 최소한이다 — 사업장·달·결과로 거르고 100줄씩 끊는다. */
 export function myLedgerResponse(query: MyLedgerQuery): MyAuctionLedgerV1Response {
@@ -227,7 +236,17 @@ export function myLedgerResponse(query: MyLedgerQuery): MyAuctionLedgerV1Respons
     businesses.includes(row.businessId)
   );
   const month = query.month ?? RESULTS_MONTH;
-  const inMonth = all.filter((row) => row.openedMonth === month);
+  // 서버 장부 창은 지금에서 잘린다. 아직 개찰하지 않은 줄은 장부 줄이 아니라 개찰 전 줄이다.
+  const inMonth = all.filter((row) => row.openedMonth === month && !isAhead(row));
+  const ahead = all
+    .filter((row) => row.openedMonth === month && isAhead(row))
+    .toSorted(
+      (left, right) =>
+        Temporal.Instant.compare(
+          Temporal.Instant.from(left.openedAt),
+          Temporal.Instant.from(right.openedAt)
+        ) || Number(BigInt(left.auctionId) - BigInt(right.auctionId))
+    );
   const summary = {
     total: 0,
     won: 0,
@@ -267,7 +286,7 @@ export function myLedgerResponse(query: MyLedgerQuery): MyAuctionLedgerV1Respons
       .toString()
   ).map((entry) => ({
     month: entry,
-    count: all.filter((row) => row.openedMonth === entry).length
+    count: all.filter((row) => row.openedMonth === entry && !isAhead(row)).length
   }));
   const outsidePass = month < RESULTS_PASS_FROM;
   return {
@@ -280,6 +299,19 @@ export function myLedgerResponse(query: MyLedgerQuery): MyAuctionLedgerV1Respons
       ? rows.map((row) => ({ ...row, eatbid: { state: 'none', reason: 'outside-pass' } }))
       : [...rows],
     nextCursor,
+    ...(query.include === true && query.cursor === null && query.ids.length === 0
+      ? {
+          beforeOpening: {
+            total: ahead.length,
+            rows: ahead.slice(0, 100).map(({ result: _result, ...row }) => ({
+              ...row,
+              outcome: { state: 'undetermined' as const },
+              own: null,
+              winner: null
+            }))
+          }
+        }
+      : {}),
     meta: {
       asOf: RESULTS_NOW,
       calculationVersion: 'auction-ledger-2',

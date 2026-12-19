@@ -5,14 +5,22 @@
  */
 'use client';
 
-import type { MyAuctionLedgerRowWire, MyAuctionLedgerV1Response } from '@eatbid/contracts/api/v1/me';
+import type {
+  MyAuctionLedgerRowWire,
+  MyAuctionLedgerV1Response
+} from '@eatbid/contracts/api/v1/me';
 import { customerStateCopy } from '@eatbid/state-words';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { myResultsQueries, type PrivateWorkspaceScope } from '@/api/account';
-import { IntakeHeader, presentIntakeHeader, useIntakeStatus, usePause } from '@/capabilities/live-intake';
+import {
+  IntakeHeader,
+  presentIntakeHeader,
+  useIntakeStatus,
+  usePause
+} from '@/capabilities/live-intake';
 import { Button, buttonVariants } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 
@@ -22,6 +30,7 @@ import {
   shortFirmName,
   type ResultsBusiness
 } from '@/app/(workspace)/results/_utils/present-results-businesses';
+import { useBeforeOpeningNow } from '../hooks/use-before-opening-now';
 import { useLedgerRows } from '../hooks/use-ledger-rows';
 import { presentLedgerGroups } from '../utils/present-ledger-groups';
 import { presentMineHead } from '../utils/present-mine-head';
@@ -68,21 +77,57 @@ export function MineBoard({
     polledAt: status?.asOf ?? null,
     hold: pause.paused || reading
   });
+  const before = response.beforeOpening?.rows ?? [];
+  const reloadLedger = useCallback(
+    () =>
+      void queryClient.refetchQueries({
+        queryKey: myResultsQueries.ledger(scope, conditions).queryKey
+      }),
+    [queryClient, scope, conditions]
+  );
   const liveWires = useMemo(
     () => live.rows.flatMap((row) => (row.kind === 'row' ? [row.wire] : [])),
     [live.rows]
   );
   const arrived = useMemo(
-    () => new Map(live.rows.flatMap((row) => (row.kind === 'row' ? [[`${row.wire.auctionId}-${row.wire.businessId}`, row.arrivedAt] as const] : []))),
+    () =>
+      new Map(
+        live.rows.flatMap((row) =>
+          row.kind === 'row'
+            ? [[`${row.wire.auctionId}-${row.wire.businessId}`, row.arrivedAt] as const]
+            : []
+        )
+      ),
     [live.rows]
   );
   // `개찰 전`과 오늘은 수집 표지를 읽은 서버 시각으로 가른다. 표지를 아직 못 읽었으면 장부를 읽은 시각이다(브라우저 시계를 쓰지 않는다).
-  const now = status?.asOf ?? response.meta.asOf;
+  const now = useBeforeOpeningNow({
+    now: status?.asOf ?? response.meta.asOf,
+    hold: pause.paused || reading,
+    before,
+    onOpened: reloadLedger
+  });
   const head = presentMineHead(response);
+  // 개찰 전 칩은 이번 달에만 있다. 지난달 주소에 `result=before-opening`이 남아 있으면 칩 없이 고른 값이 되므로 전체로 읽는다.
+  const chosen =
+    conditions.result === 'before-opening' &&
+    !head.chips.some((chip) => chip.value === 'before-opening')
+      ? null
+      : conditions.result;
+  const mode = chosen === null ? 'all' : chosen === 'before-opening' ? 'before' : 'filtered';
   const latestMonth = head.months.at(-1)?.month ?? response.month;
   const picked = businesses.find((business) => business.id === conditions.businessIds[0]);
   const subject = picked === undefined || businesses.length < 2 ? null : shortFirmName(picked.name);
-  const groups = presentLedgerGroups({ rows: liveWires, businessName: businessNameOf(businesses), now });
+  const groups = presentLedgerGroups({
+    rows: liveWires,
+    before,
+    mode,
+    businessName: businessNameOf(businesses),
+    now,
+    businessOrder
+  });
+  // 넣은 공고가 하나도 없는 달은 결과가 난 줄도 개찰 전 줄도 없는 달이다. 이달 초에 개찰 전 줄만 있으면 빈 달이 아니다.
+  const nothingPut = response.summary.total === 0 && (response.beforeOpening?.total ?? 0) === 0;
   const header = presentIntakeHeader({
     noun: '결과',
     lane: 'results',
@@ -99,7 +144,7 @@ export function MineBoard({
     if (pause.paused) live.release();
     pause.toggle();
   };
-  const filtered = conditions.result !== null || conditions.businessIds.length > 0;
+  const filtered = chosen !== null || conditions.businessIds.length > 0;
 
   return (
     <ResultsBoard
@@ -114,11 +159,7 @@ export function MineBoard({
           onTogglePause={togglePause}
           onRelease={live.release}
           // 비교할 수 없게 바뀐 장부는 같은 조건으로 다시 읽는다. 새 응답이 오면 쌓은 줄과 기다림 칩이 함께 비워진다.
-          onReload={() =>
-            void queryClient.refetchQueries({
-              queryKey: myResultsQueries.ledger(scope, conditions).queryKey
-            })
-          }
+          onReload={reloadLedger}
         />
       }
     >
@@ -135,13 +176,13 @@ export function MineBoard({
               />
             ) : null}
             {/* 넣은 공고가 없는 달은 거를 것이 없어 0건 칩 줄을 세우지 않는다(시안 R3 빈 달). */}
-            {response.summary.total === 0 && conditions.result === null ? null : (
-              <ResultChips chips={head.chips} value={conditions.result} onChange={control.setResult} />
+            {nothingPut && chosen === null ? null : (
+              <ResultChips chips={head.chips} value={chosen} onChange={control.setResult} />
             )}
           </>
         }
       />
-      {!filtered && response.summary.total === 0 ? (
+      {!filtered && nothingPut ? (
         // 넣은 공고가 없는 달은 달 이름으로 말하고 앞 달로 건너가게 한다(시안 R3 빈 달). `이번 달`로 말하면 지난달에 틀린다.
         <div className='mt-4'>
           <EmptyState
@@ -162,7 +203,8 @@ export function MineBoard({
         <div className='mt-4'>
           <EmptyState
             title={
-              customerStateCopy(filtered ? 'block.empty.work-filtered' : 'block.empty.results').title
+              customerStateCopy(filtered ? 'block.empty.work-filtered' : 'block.empty.results')
+                .title
             }
             action={
               filtered ? (
@@ -180,11 +222,13 @@ export function MineBoard({
           arrived={arrived}
           asOf={status?.asOf ?? null}
           showBusiness={businesses.length > 1}
-          focus={live.focus}
+          // 개찰 전 칩을 고른 목록에는 즉시 반영 줄이 서지 않는다 — 들어온 줄로 초점을 옮기면 그려지지 않은 줄을 가리킨다.
+          focus={mode === 'before' ? null : live.focus}
           onReadingChange={setReading}
         />
       )}
-      {more === null ? null : (
+      {/* 다음 쪽은 개찰한 줄의 쪽이라 개찰 전 칩을 고른 목록에는 두지 않는다 — 눌러도 목록이 바뀌지 않는다. */}
+      {more === null || mode === 'before' ? null : (
         <div className='flex justify-center pt-3 pb-1'>
           <Button variant='secondary' disabled={more.loading} onClick={more.load}>
             더 보기
