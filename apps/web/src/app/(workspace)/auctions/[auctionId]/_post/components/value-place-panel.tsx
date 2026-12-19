@@ -5,6 +5,7 @@
 
 import { useState } from 'react';
 
+import { PAST_VALUE_LABEL } from '@/entities/auction-ledger/utils/ledger-score-words';
 import { formatCount } from '@/shared/lib/number-format';
 import { AnswerNumber } from '@/shared/ui/answer-number';
 import { Toggle } from '@/shared/ui/toggle';
@@ -70,7 +71,7 @@ export function ValuePlacePanel({
         {hasShown ? (
           <span className='inline-flex items-center gap-1.5'>
             <Swatch className='fill-brand stroke-brand' />
-            개찰 당시 eatbid 값
+            {PAST_VALUE_LABEL}
           </span>
         ) : null}
         <Toggle variant='legend' pressed={showOthers} onPressedChange={setShowOthers}>

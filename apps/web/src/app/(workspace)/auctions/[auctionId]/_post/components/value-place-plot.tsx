@@ -87,7 +87,7 @@ function Layers({
   ];
   const markById = new Map(view.marks.map((mark) => [mark.id, mark]));
   const layout = layoutDotLabels(labels, width);
-  // 번호 모드에서는 내 점에만 번호를 단다. 개찰 당시 eatbid 값 점(채운 점)에 같은 번호를 달면 두 점을 색으로만 가르게 되고
+  // 번호 모드에서는 내 점에만 번호를 단다. eatbid 추천값 점(채운 점)에 같은 번호를 달면 두 점을 색으로만 가르게 되고
   // 좁은 폭에서 같은 번호가 겹쳐 쌓인다. 그 점과 내 점의 짝은 오른쪽 줄을 가리킬 때 함께 커지는 강조가 잇는다.
   const numbered = layout.numbered.filter((item) => markById.get(item.id)?.kind !== 'shown');
   return (

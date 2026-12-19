@@ -6,6 +6,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { buildResultsRoute } from '@/routing/results';
+import { PAST_VALUE_LABEL } from '@/entities/auction-ledger/utils/ledger-score-words';
 import { formatCount } from '@/shared/lib/number-format';
 
 import type { WinTally } from '@/app/(workspace)/review/_utils/report-numbers';
@@ -42,7 +44,7 @@ function MonthRow({
       <th scope='row' className='pl-4 text-start font-semibold'>
         {link ? (
           <Link
-            href={`/today?month=${cell.month}`}
+            href={buildResultsRoute({ businessId: null, month: cell.month })}
             aria-label={`${cell.yearText ?? ''}${cell.yearText === null ? '' : ' '}${cell.monthText} 결과`}
             className='text-brand-strong hover:underline'
           >
@@ -130,7 +132,7 @@ export function MonthTable({
               내 값
             </th>
             <th scope='col' className='text-end font-semibold'>
-              eatbid 값
+              {PAST_VALUE_LABEL}
             </th>
             <th scope='col' className='pr-4 text-end font-semibold'>
               하한 위 비율
