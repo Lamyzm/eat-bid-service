@@ -188,7 +188,7 @@ export function MineBoard({
         <div className='mt-4'>
           <EmptyState
             title={`${head.monthLabel}에 넣은 공고가 없어요`}
-            description='대신 내 지역에서 안 넣은 공고를 어느 업체가 몇 %에 낙찰받았는지 볼 수 있어요'
+            description='대신 내 지역 공고를 다른 업체가 몇 %에 낙찰받았는지 볼 수 있어요'
             action={
               // 설명 문장과 짝인 단추가 주 행동이다. 앞 달 단추는 그 뒤에 한 단계 약하게 둔다.
               <div className='flex flex-wrap gap-2'>

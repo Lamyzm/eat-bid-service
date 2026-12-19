@@ -30,8 +30,8 @@ export function AwardsHero({
       <p className='text-label text-pretty text-ink-2'>
         {answer.kind === 'value' ? (
           <>
-            참가제한지역이 <b className='font-semibold text-ink-1'>{areas}</b>인 공고 중 내가 안
-            넣은 공고를 어느 업체가 몇 %에 낙찰받았는지 볼 수 있어요
+            참가제한지역이 <b className='font-semibold text-ink-1'>{areas}</b>인 공고에서 다른
+            업체가 몇 %에 낙찰받았는지 볼 수 있어요
           </>
         ) : (
           <>
