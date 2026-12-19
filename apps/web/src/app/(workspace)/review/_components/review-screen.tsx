@@ -17,12 +17,13 @@ import { EmptyState, ReadFailure } from '@/shared/ui/empty-state';
 
 import { CheckPanel } from '../_check/components/check-panel';
 import { BusinessPicker } from '../_business/components/business-picker';
-import { BusinessSummary } from '../_business/components/business-summary';
 import { FirmHeadLine } from '../_firm/components/firm-head';
 import { PresentationOff } from '../_firm/components/presentation';
 import { ValueKindChips } from '../_firm/components/value-kind-chips';
 import { hiddenWhilePresenting } from '../_firm/utils/presenting';
 import { BusinessReportHead, BusinessReportTable } from '../_report/components/business-report';
+import { MonthlyReport } from '../_monthly/components/monthly-report';
+import { ReportMonthPicker } from '../_monthly/components/report-month-picker';
 import { MonthTable } from '../_trend/components/month-table';
 import { MonthTrend } from '../_trend/components/month-trend';
 import type { BusinessBoard, ReviewBoard, ReviewView } from '../load-review-page';
@@ -89,6 +90,29 @@ function BusinessCard({
   );
 }
 
+/**
+ * 내 사업장 판의 달별 그림이다. 위 석 달 칸과 달별 표는 월별 보고가 대신한다 — 같은 화면에 같은 달을 다른 정의로 센 숫자 둘을 두지
+ * 않는다(PDR-0018 결정 2). 그림은 보고와 같은 공고만 센 줄로 그린다.
+ */
+function OwnTrendCard({
+  board,
+  view
+}: {
+  readonly board: BusinessBoard;
+  readonly view: ReviewBoard;
+}) {
+  const id = `business-${board.report.businessId}`;
+  return (
+    <section
+      aria-labelledby={`${id}-trend`}
+      data-slot='review-business'
+      className='grid gap-4 rounded-panel bg-panel px-panel py-5 shadow-panel'
+    >
+      <MonthTrend trend={board.trend} options={view.trendOptions} titleId={`${id}-trend`} />
+    </section>
+  );
+}
+
 function ReviewFocusView({ view }: { readonly view: ReviewBoard }) {
   switch (view.focus.kind) {
     case 'firm':
@@ -111,13 +135,14 @@ function ReviewFocusView({ view }: { readonly view: ReviewBoard }) {
     case 'all':
       return (
         <Board kind='single'>
-          <BusinessSummary rows={view.focus.rows} rangeText={view.rangeText} />
+          {view.report === undefined ? null : <MonthlyReport view={view.report.view} />}
         </Board>
       );
     case 'business':
       return (
         <Board kind='single'>
-          <BusinessCard board={view.focus.board} view={view} />
+          {view.report === undefined ? null : <MonthlyReport view={view.report.view} />}
+          <OwnTrendCard board={view.focus.board} view={view} />
         </Board>
       );
     case 'missing':
@@ -167,9 +192,19 @@ export function ReviewScreen({
     return (
       <ReviewFrame
         tools={tools}
+        title={view.report?.view.title}
         aside={
           <div className='flex flex-wrap items-center justify-end gap-x-4 gap-y-2'>
-            <span>{view.todayText}</span>
+            {view.report === undefined ? (
+              <span>{view.todayText}</span>
+            ) : (
+              <>
+                <span>
+                  {view.report.view.periodText} · {view.report.asOfText}
+                </span>
+                <ReportMonthPicker choices={view.report.monthChoices} />
+              </>
+            )}
             <BusinessPicker choices={view.choices} />
           </div>
         }

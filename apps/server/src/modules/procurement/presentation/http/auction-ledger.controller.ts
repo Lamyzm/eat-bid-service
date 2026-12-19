@@ -65,7 +65,9 @@ export class AuctionLedgerController {
       registeredBusinessId: BigInt(businessId),
       fromMonth: kstMonth(query.fromMonth),
       throughMonth: kstMonth(query.throughMonth),
-      withBeforePass: query.include === "before-pass",
+      // 월별 보고 칸은 성적 화면이 이용권 전 값과 함께 쓴다. 그래서 `report`는 `before-pass`를 품는다(#1147).
+      withBeforePass: query.include === "before-pass" || query.include === "report",
+      withReport: query.include === "report",
     });
   }
 

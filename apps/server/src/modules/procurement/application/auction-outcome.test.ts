@@ -86,6 +86,7 @@ function harness(options: {
       return input.supplierPartyIds.map((party) => facts.find((row) => row.supplierPartyId === party) ?? { ...facts[0]!, ...fact(party), rosterObserved: facts[0]!.rosterObserved });
     },
     organizationExists: async () => true,
+    findCodeReferences: async () => new Map(),
     listPassPeriods: async () => [{ startsAt: Temporal.Instant.from("2026-10-01T00:00:00Z"), endsAt: Temporal.Instant.from("2027-01-01T00:00:00Z") }],
   };
   const myLedger = {

@@ -15,6 +15,7 @@ import { KST_TIME_ZONE, kstMonthFirstDayText, kstMonthOf, kstMonthSpan, shiftKst
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import { organizationId as toOrganizationId } from "../domain/organization-id";
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader } from "./auction-ledger-reader";
+import type { CodeReferenceRecord } from "./auction-reader";
 import {
   AUCTION_LEDGER_CALCULATION_VERSION,
   beforePassOf,
@@ -38,6 +39,8 @@ export type AuctionLedgerScope =
     readonly throughMonth: KstMonth;
     /** 참이면 이용권 밖 줄에 이용권 전 값을 싣는다(`include=before-pass`, #394). */
     readonly withBeforePass: boolean;
+    /** 참이면 줄마다 낙찰방식을 싣는다(`include=report`, #1147). 월별 보고가 셈할 공고를 고른다. */
+    readonly withReport?: boolean;
   }
   | {
     readonly kind: "organization";
@@ -83,6 +86,8 @@ interface SnapshotFacts {
   readonly roundSummaryBuildId: bigint | null;
   readonly facts: readonly AuctionLedgerFactRecord[];
   readonly passPeriods: readonly AccountPassPeriod[];
+  /** 월별 보고 칸을 물었을 때만 있다. 사실들의 낙찰방식 코드 값 id → 공개 참조다. */
+  readonly awardMethods?: ReadonlyMap<bigint, CodeReferenceRecord>;
 }
 
 function monthStart(month: KstMonth): Temporal.Instant {
@@ -129,8 +134,11 @@ export class GetAuctionLedger {
       const lookup = lookups.byParty.get(fact.supplierPartyId)?.get(fact.auctionAttemptId);
       const eatbid = eatbidOf(fact, share === "inside-pass", lookup);
       const beforePass = withBeforePass ? beforePassOf(fact, share, lookup) : undefined;
-      return (byParty.get(fact.supplierPartyId) ?? [])
-        .map((business) => ledgerRow(fact, business.registeredBusinessId, eatbid, beforePass));
+      const awardMethod = read.awardMethods === undefined ? undefined : awardMethodOf(fact, read.awardMethods);
+      return (byParty.get(fact.supplierPartyId) ?? []).map((business) => {
+        const row = ledgerRow(fact, business.registeredBusinessId, eatbid, beforePass);
+        return awardMethod === undefined ? row : { ...row, awardMethod };
+      });
     });
     return {
       asOf,
@@ -191,7 +199,11 @@ export class GetAuctionLedger {
       });
     // 줄은 이 계정이 등록한 사업장의 것뿐이다. 등록한 사업장은 모두 값을 받으므로 몫은 이용권 기간만으로 가른다(#827).
     const passPeriods = await this.reader.listPassPeriods(handle, workspaceId);
-    return { businesses, linked, roundSummaryBuildId, facts, passPeriods };
+    if (scope.kind !== "business" || scope.withReport !== true) return { businesses, linked, roundSummaryBuildId, facts, passPeriods };
+    // 같은 스냅샷에서 읽는다. 코드 라벨은 화면 근거일 뿐이고, 고르는 열쇠는 체계와 코드다(AGENTS 2).
+    const ids = [...new Set(facts.flatMap((fact) => fact.awardMethodCodeValueId ?? []))];
+    const awardMethods = await this.reader.findCodeReferences(handle, ids);
+    return { businesses, linked, roundSummaryBuildId, facts, passPeriods, awardMethods };
   }
 
   /**
@@ -217,6 +229,12 @@ export class GetAuctionLedger {
     }
     return { byParty, valueBuild };
   }
+}
+
+/** 관측되지 않은 낙찰방식은 null이다. 코드 값 id가 있는데 참조가 없으면 같은 스냅샷이 어긋난 것이라 모름(null)으로 둔다(AGENTS 3). */
+function awardMethodOf(fact: AuctionLedgerFactRecord, references: ReadonlyMap<bigint, CodeReferenceRecord>): CodeReferenceRecord | null {
+  const id = fact.awardMethodCodeValueId ?? null;
+  return id === null ? null : references.get(id) ?? null;
 }
 
 /**

@@ -14,6 +14,7 @@ import type {
   AuctionLedgerReader,
   AuctionLedgerWindow,
 } from "../../application/auction-ledger-reader";
+import type { CodeReferenceRecord } from "../../application/auction-reader";
 import { kstMonthOf, kstMonthStart } from "../../domain/kst-month";
 import { BoundedLifetimeCache } from "./bounded-lifetime-cache";
 
@@ -44,6 +45,10 @@ export class CachedAuctionLedgerReader implements AuctionLedgerReader {
 
   activeRoundSummaryBuildId(snapshot: TransactionHandle): Promise<bigint | null> {
     return this.source.activeRoundSummaryBuildId(snapshot);
+  }
+
+  findCodeReferences(snapshot: TransactionHandle, codeValueIds: readonly bigint[]): Promise<ReadonlyMap<bigint, CodeReferenceRecord>> {
+    return this.source.findCodeReferences(snapshot, codeValueIds);
   }
 
   /**
