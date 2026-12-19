@@ -80,11 +80,76 @@ export function ledgerRowsFor(businessId: string, second: boolean) {
   ];
 }
 
+/** 월별 보고(`include=report`)가 읽는 낙찰방식이다. 합성 id다. */
+const LOWEST_PRICE = {
+  codeValueId: '71',
+  code: '003',
+  scheme: 'eat:award-method',
+  label: '예정가격의 90% 이상 입찰가 중 최저가 낙찰'
+} as const;
+
+const SCHOOLS = [
+  '구산초등학교',
+  '경운초등학교',
+  '관동중학교',
+  '사천초등학교',
+  '중부초등학교',
+  '진영고등학교'
+];
+
+/**
+ * 월별 보고 화면이 사업장마다 다른 숫자를 보이도록 지난달에 사업장마다 2~7건을 더 깐다. 사업장 id에 따라 건수와 딴 공고가 갈린다 —
+ * 첫째·넷째… 공고는 내 값으로 땄고, 둘째·다섯째…는 eatbid 값만 딴 자리, 나머지는 둘 다 못 땄다.
+ */
+function lastMonthRowsFor(businessId: string) {
+  const seed = [...businessId].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  const kst = new Date(Date.now() + KST_OFFSET_MILLISECONDS);
+  const firstOfMonth = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), 1);
+  return Array.from({ length: (seed % 6) + 2 }, (_unused, index) => {
+    const day = new Date(firstOfMonth - (index * 3 + 2) * DAY_MILLISECONDS)
+      .toISOString()
+      .slice(0, 10);
+    const kind = index % 3;
+    return ledgerRow({
+      businessId,
+      auctionId: `96${businessId}${index}`,
+      openedAt: `${day}T02:00:00Z`,
+      openedMonth: day.slice(0, 7),
+      label: SCHOOLS[(seed + index) % SCHOOLS.length] ?? null,
+      outcome: { state: 'awarded', winning: ledgerValue(kind === 0 ? '89.2500' : '89.4000') },
+      own:
+        kind === 0
+          ? { value: ledgerValue('89.2500', '892500.00'), belowFloor: false, won: true }
+          : { value: ledgerValue('89.6000', '896000.00'), belowFloor: false, won: false },
+      eatbid: {
+        state: 'value',
+        value: ledgerValue(
+          kind === 2 ? '89.5000' : '89.3000',
+          kind === 2 ? '895000.00' : '893000.00'
+        ),
+        modelVersion: '207040fa1412'
+      }
+    });
+  });
+}
+
 export function auctionLedgerResponse(request: Request): Response | undefined {
-  const match = LEDGER_PATH_PATTERN.exec(new URL(request.url).pathname);
+  const url = new URL(request.url);
+  const match = LEDGER_PATH_PATTERN.exec(url.pathname);
   if (match === null) return undefined;
   const businessId = decodeURIComponent(match[1] ?? '');
   // 등록 순서가 둘째인 사업장(합성 id 21)은 넣지 않은 공고가 있게 한다.
-  const body = ledgerResponse(ledgerRowsFor(businessId, businessId === '21'), businessId);
+  const rows = ledgerRowsFor(businessId, businessId === '21');
+  // 월별 보고 칸을 물으면 줄마다 낙찰방식을 싣고 지난달 줄을 더한다. 묻지 않은 요청에는 그 key를 싣지 않는다(옛 응답 꼴).
+  const body =
+    url.searchParams.get('include') === 'report'
+      ? ledgerResponse(
+          [...rows, ...lastMonthRowsFor(businessId)].map((row) => ({
+            ...row,
+            awardMethod: LOWEST_PRICE
+          })),
+          businessId
+        )
+      : ledgerResponse(rows, businessId);
   return Response.json(auctionLedgerV1ResponseSchema.parse(body));
 }

@@ -93,4 +93,15 @@ describe("공고 장부 계약", () => {
     expect(() => auctionLedgerV1ResponseSchema.parse(withWinner({ name: "외부 업체", supplierPartyId: "042" }))).toThrow();
     expect(() => auctionLedgerV1ResponseSchema.parse(withWinner({ name: "외부 업체", supplierPartyId: 42 }))).toThrow();
   });
+  test("사업장별 장부는 include=report로 줄마다 낙찰방식 참조를 받고 그 칸이 없는 옛 응답도 그대로 읽는다", () => {
+    expect(businessAuctionLedgerQuerySchema.parse({ fromMonth: "2026-09", throughMonth: "2026-11", include: "report" }).include)
+      .toBe("report");
+    expect(() => businessAuctionLedgerQuerySchema.parse({ fromMonth: "2026-09", throughMonth: "2026-11", include: "winner" })).toThrow();
+    const withRow = (patch: Record<string, unknown>) => ({ ...response, rows: [{ ...row, ...patch }] });
+    const lowest = { codeValueId: "71", code: "003", scheme: "eat:award-method", label: "예정가격의 90% 이상 입찰가 중 최저가 낙찰" };
+    expect(auctionLedgerV1ResponseSchema.parse(response).rows[0]?.awardMethod).toBeUndefined();
+    expect(auctionLedgerV1ResponseSchema.parse(withRow({ awardMethod: lowest })).rows[0]?.awardMethod?.code).toBe("003");
+    expect(auctionLedgerV1ResponseSchema.parse(withRow({ awardMethod: null })).rows[0]?.awardMethod).toBeNull();
+    expect(() => auctionLedgerV1ResponseSchema.parse(withRow({ awardMethod: { code: "003" } }))).toThrow();
+  });
 });

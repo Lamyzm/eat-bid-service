@@ -58,9 +58,9 @@ async function ReviewLoader({ searchParams }: Props) {
       today: systemClock.now().toZonedDateTimeISO('Asia/Seoul').toPlainDate().toString(),
       readBusinesses: listMyBusinessesFromServer,
       // 지난 공고의 eatbid 값은 이용권과 상관없이 보인다(12-14·12-19 결정, #1150). 이용권 밖 달은 미리 계산해 둔 값을 받아 eatbid
-      // 값으로 옮긴다 — `이용권 없음`은 앞으로 넣을 공고에만 붙는다.
+      // 값으로 옮긴다 — `이용권 없음`은 앞으로 넣을 공고에만 붙는다. report는 이용권 전 값에 월별 보고의 낙찰방식(#1147)을 더한다.
       readLedger: async (input) => {
-        const read = await getBusinessAuctionLedgerFromServer({ ...input, includeBeforePass: true });
+        const read = await getBusinessAuctionLedgerFromServer({ ...input, includeReport: true });
         return read.kind !== 'ledger'
           ? read
           : { ...read, response: { ...read.response, rows: read.response.rows.map(withPastValue) } };

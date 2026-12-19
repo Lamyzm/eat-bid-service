@@ -8,6 +8,7 @@
 import type { BidRate, Money, ObservedBidRate, Temporal } from "@eatbid/domain";
 
 import type { TransactionHandle } from "../../../platform/database/unit-of-work";
+import type { CodeReferenceRecord } from "./auction-reader";
 
 /** 회차 하나 × 업체 하나의 개찰 사실이다. 판정 재료만 싣고 판정은 하지 않는다. */
 export interface AuctionLedgerFactRecord {
@@ -56,6 +57,11 @@ export interface AuctionLedgerFactRecord {
    * 못하므로 null이다. 이름은 그 업체의 가장 최근 명단 줄 라벨이다. 기관별 장부에 낙찰 업체를 물을 때만 읽고 그 밖에는 undefined다.
    */
   readonly winnerParty?: { readonly supplierPartyId: bigint; readonly label: string | null } | null;
+  /**
+   * 회차 요약의 낙찰방식 코드 값 id다. 관측되지 않았으면 null이다. 장부 사실(`findBySupplier`·`findByOrganization`)은 늘 싣고, 같은 SQL
+   * 조각을 쓰는 지도·심화 분석 회차 사실에는 없다(undefined). 월별 보고가 셈할 공고를 이 코드로 고른다(PDR-0018 결정 1, #1147).
+   */
+  readonly awardMethodCodeValueId?: bigint | null;
 }
 
 /**
@@ -99,6 +105,11 @@ export interface AuctionLedgerReader {
     readonly withWinner: boolean;
   }): Promise<readonly AuctionLedgerFactRecord[]>;
   organizationExists(snapshot: TransactionHandle, organizationId: bigint): Promise<boolean>;
+  /**
+   * 코드 값 id들의 공개 참조(코드·체계·최근 관측 라벨)다. 없는 id는 지도에 없다. 장부 사실마다 라벨을 찾으면 줄 수만큼 라벨 표를 훑으므로
+   * 서로 다른 id(낙찰방식은 몇 개뿐)만 따로 읽는다.
+   */
+  findCodeReferences(snapshot: TransactionHandle, codeValueIds: readonly bigint[]): Promise<ReadonlyMap<bigint, CodeReferenceRecord>>;
   /** 워크스페이스의 살아 있는 이용권 기간 전부다. 시작 순이다 — 계정마다 몇 줄 안 된다. */
   listPassPeriods(snapshot: TransactionHandle, workspaceId: bigint): Promise<readonly AccountPassPeriod[]>;
 }

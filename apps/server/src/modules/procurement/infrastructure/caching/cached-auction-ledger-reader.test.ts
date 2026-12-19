@@ -38,6 +38,9 @@ function countingReader(): AuctionLedgerReader & { readonly calls: Call[]; build
     async organizationExists() {
       return true;
     },
+    async findCodeReferences() {
+      return new Map();
+    },
     async listPassPeriods() {
       this.userStateReads += 1;
       return [];

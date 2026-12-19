@@ -23,6 +23,8 @@ export interface BusinessAuctionLedgerInput {
   readonly throughMonth: string;
   /** 참이면 입금 확인 전 줄에 미리 낸 값(`beforePass`)을 함께 받는다. 그 칸을 그리는 화면만 켠다(#394). */
   readonly includeBeforePass?: boolean;
+  /** 참이면 이용권 전 값에 더해 줄마다 낙찰방식(`awardMethod`)을 받는다. 월별 보고가 셈할 공고를 고른다(#1147). */
+  readonly includeReport?: boolean;
   readonly signal?: AbortSignal;
 }
 
@@ -38,7 +40,11 @@ export async function getBusinessAuctionLedgerWith(
       query: {
         fromMonth: input.fromMonth,
         throughMonth: input.throughMonth,
-        ...(input.includeBeforePass === true ? { include: 'before-pass' as const } : {})
+        ...(input.includeReport === true
+          ? { include: 'report' as const }
+          : input.includeBeforePass === true
+            ? { include: 'before-pass' as const }
+            : {})
       },
       signal: input.signal
     });

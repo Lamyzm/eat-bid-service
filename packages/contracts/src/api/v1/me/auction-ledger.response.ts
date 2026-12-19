@@ -7,6 +7,7 @@ import { kstMonthTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
+import { codeReferenceSchema } from "../../../values/code-reference";
 import { moneyWireSchema } from "../../../values/money";
 import { baseRelativeBidRateWireSchema, bidRateWireSchema } from "../../../values/rate";
 import { maxRegisteredBusinesses } from "./business.resource";
@@ -113,6 +114,9 @@ export const auctionLedgerRowSchema = z.strictObject({
   winner: auctionLedgerWinnerSchema.nullable().optional(),
   // 사업장별 장부를 `include=before-pass`로 부를 때만 싣는다. 이용권 안이거나 미리 낸 값이 없으면 null이다.
   beforePass: auctionLedgerBeforePassSchema.nullable().optional(),
+  // 사업장별 장부를 `include=report`로 부를 때만 싣는다. 그 회차 요약에 낙찰방식 코드가 관측되지 않았으면 null이다 — 월별 보고는
+  // 그 공고를 셈 밖으로 두고 낙찰방식을 추측하지 않는다(AGENTS 3). 코드는 체계와 함께 읽는다(AGENTS 2·6).
+  awardMethod: codeReferenceSchema.nullable().optional(),
 }).meta({ id: "AuctionLedgerRow" });
 
 /** 한 번에 싣는 줄의 상한이다. 창이 12달이고 사업장이 50곳이어도 기관 하나의 공고 수로는 넘지 않는다. */

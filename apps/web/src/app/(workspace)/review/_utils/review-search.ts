@@ -17,6 +17,8 @@ export const DEFAULT_TREND_MONTHS: TrendMonths = 6;
 export const reviewSearchParsers = {
   months: parseAsNumberLiteral(TREND_MONTHS),
   business: parseAsString,
+  // 월별 보고의 개찰 달(`YYYY-MM`)이다(#1147). 없거나 창 밖이면 조립이 지난달로 읽는다.
+  month: parseAsString,
   // 다시 계산한 성적을 볼 개찰 달 범위다(#1041). 둘 다 없으면 지난 1년이다. 형식이 틀리면 조립이 지난 1년으로 읽는다.
   checkFrom: parseAsString,
   checkTo: parseAsString,
@@ -28,6 +30,8 @@ export interface ReviewSearch {
   readonly months: TrendMonths | null;
   /** 고른 사업장 id다. null이면 고르지 않은 것이다(사업장이 여럿이면 전체). 목록에 없는 id는 조립이 가른다. */
   readonly business: string | null;
+  /** 월별 보고의 개찰 달(`YYYY-MM`)이다. 없으면 지난달이다. 형식이 틀리거나 창 밖이면 조립이 지난달로 읽는다. */
+  readonly month?: string | null;
   /** 운영자가 둘러보는 eaT 업체 id다. 운영자가 아니면 조립이 읽지 않는다. 없으면 고르지 않은 것이다. */
   readonly firm?: string | null;
   /** 다시 계산한 성적의 개찰 달 범위(`YYYY-MM`)다. 운영자가 업체를 둘러볼 때만 읽는다. */
@@ -47,15 +51,18 @@ export interface TrendOption {
 export function buildReviewRoute(search: {
   readonly months: TrendMonths;
   readonly business: string | null;
+  readonly month?: string | null;
   readonly firm?: string | null;
   readonly checkFrom?: string | null;
   readonly checkTo?: string | null;
 }): ReviewRoute {
   const query = new URLSearchParams();
   if (search.business !== null) query.set('business', search.business);
+  if (search.month !== undefined && search.month !== null) query.set('month', search.month);
   if (search.firm !== undefined && search.firm !== null) query.set('firm', search.firm);
   if (search.months !== DEFAULT_TREND_MONTHS) query.set('months', String(search.months));
-  if (search.checkFrom !== undefined && search.checkFrom !== null) query.set('checkFrom', search.checkFrom);
+  if (search.checkFrom !== undefined && search.checkFrom !== null)
+    query.set('checkFrom', search.checkFrom);
   if (search.checkTo !== undefined && search.checkTo !== null) query.set('checkTo', search.checkTo);
   const text = query.toString();
   return text === '' ? '/review' : `/review?${text}`;

@@ -94,6 +94,7 @@ function harness(options: {
     },
     findByOrganization: async () => [],
     organizationExists: async () => true,
+    findCodeReferences: async () => new Map(),
     listPassPeriods: async () => {
       throw new Error("운영자 장부는 이용권 기간을 읽지 않는다");
     },

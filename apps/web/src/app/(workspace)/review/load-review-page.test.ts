@@ -29,7 +29,8 @@ function ready(view: ReviewView) {
 function summary(view: ReviewView) {
   const board = ready(view);
   if (board.focus.kind !== 'all') throw new Error(`전체 표여야 하는데 ${board.focus.kind}이다.`);
-  return board.focus.rows;
+  if (board.report === undefined) throw new Error('월별 보고가 있어야 한다.');
+  return board.report;
 }
 
 function single(view: ReviewView) {
@@ -130,10 +131,32 @@ describe('성적 화면 조립', () => {
       },
       { businessId: '4', label: '신성유통', href: '/review?business=4&months=12', selected: false }
     ]);
-    expect(summary(view).map((row) => row.href)).toEqual([
-      '/review?business=3&months=12',
-      '/review?business=4&months=12'
+    // 월별 보고는 사업장을 등록 순서로 한 줄씩 세우고, 지난 리포트 고르기는 지난달을 주소에서 뺀다.
+    const report = summary(view);
+    expect(report.view.businesses.map((line) => line.name)).toEqual(['(주)오뚜기축산', '신성유통']);
+    expect(report.view.title).toBe('11월 리포트');
+    expect(report.monthChoices.slice(0, 2)).toEqual([
+      { month: '2026-11', label: '11월 리포트', href: '/review?months=12', selected: true },
+      {
+        month: '2026-10',
+        label: '10월 리포트',
+        href: '/review?month=2026-10&months=12',
+        selected: false
+      }
     ]);
+  });
+
+  test('주소의 보고 달이 창 안이면 그 달 리포트이고, 형식이 틀리거나 창 밖이면 지난달이다', async () => {
+    const at = (month: string) =>
+      loadReviewPage({
+        search: { months: null, business: null, month },
+        today: '2026-12-07',
+        readBusinesses,
+        readLedger
+      });
+    expect(summary(await at('2026-10')).view.title).toBe('10월 리포트');
+    expect(summary(await at('2026-12')).view.title).toBe('11월 리포트');
+    expect(summary(await at('2026-1')).view.title).toBe('11월 리포트');
   });
 
   test('사업장이 하나뿐이면 고르개 없이 바로 그 사업장 판이다', async () => {
