@@ -169,8 +169,8 @@ test.describe('사업장 10곳', () => {
           json: { kind: 'rows', ids: [], throughBuildId: NEXT_BUILD, asOf: ARRIVED_AT }
         })
     );
-    await page.clock.fastForward('00:31');
-    await expect(board).toContainText('지금 11:31');
+    // 느린 기계에서는 한 번 당긴 읽기가 늦게 끝난다. 다른 들어옴 시험처럼 보일 때까지 다음 읽기를 부른다.
+    await pollUntil(page, board.locator('.opening-board-now').getByText('지금 11:31'));
     expect(
       await page.evaluate(() => (window as unknown as { boardShift: string[] }).boardShift)
     ).toEqual([]);
