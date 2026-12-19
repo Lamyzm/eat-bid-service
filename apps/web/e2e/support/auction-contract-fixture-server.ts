@@ -19,6 +19,7 @@ import {
   areaDetailPointsResponse
 } from './analysis-area-detail-fixture';
 import { analysisAreasFixtureResponse } from './analysis-areas-fixture';
+import { areaTileMapFixtureResponse } from './area-tile-map-fixture';
 import { auctionDetailResponse } from './auction-detail-fixture';
 import { auctionItemCellsResponse } from './auction-item-cells-fixture';
 import { auctionLedgerResponse } from './auction-ledger-fixture';
@@ -332,6 +333,10 @@ Bun.serve({
     // 지역 상세는 조건이 걸린 요약·달마다 숫자가 든 분포·학교 표·낙찰 업체 표를 더 읽는다(#930). 세 탭보다 먼저 답한다.
     const areaDetail = areaDetailFixtureResponse(request);
     if (areaDetail) return areaDetail;
+
+    // 공고 지도는 칸 지도 하나를 읽는다(#1148).
+    const tileMap = areaTileMapFixtureResponse(request);
+    if (tileMap) return tileMap;
 
     // 심화 분석은 내 지역 목록·전국 지역과 고른 지역의 요약·분포·내 성적을 읽는다.
     const analysisAreas = analysisAreasFixtureResponse(request);

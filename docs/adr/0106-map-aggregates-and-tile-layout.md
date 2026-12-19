@@ -5,6 +5,7 @@
 - Date: 2026-12-10
 - Supersedes: 없음
 - 일부 대체됨: [ADR 0121](0121-map-merged-and-intake-shown-by-polling.md) — 결정 1의 `학교와 공고` 갈래, 결정 3(칸 배치표·`/map` 화면), "화면을 열 때 한 번 읽고 실시간 갱신은 하지 않는다". 이 부분은 효력을 잃었다(0121 Accepted, 2026-12-14)
+- 되살림: 결정 3의 원칙(칸 배치는 `core`의 코드 값에 붙는 표시 배치, web은 선언하지 않음)은 [ADR 0127](0127-area-tile-layout-in-core-seed.md)이 공고 지도를 위해 되살렸다. 적재는 release가 아니라 검토된 선언 seed다(2026-12-19)
 - 함께 보는 결정: [ADR 0035](0035-administrative-region-canonical-and-mapping.md)(행정구역 canonical·좌표), [ADR 0089](0089-account-pass-gates-values.md)(넣을 공고 목록의 사업장 지역, #419),
   [PDR-0027](../product/decisions/0027-other-firms-main-area-and-contacts.md)(다른 업체 주로 낸 지역·연락처), PDR-0001
 - 관련 작업: #553, 설계 [`docs/product/map-design.md`](../product/map-design.md) §14

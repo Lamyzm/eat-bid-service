@@ -1,0 +1,232 @@
+/*
+ * 공고 지도 판 꼴은 확정 시안 A(지도를 크게)를 따른다. 틀 폭(container) 기준이다.
+ * - 좁은 틀(1000 아래): 칸 지도 판 → 소식 판. 지도가 1차 질문(어디에 몰리나)이라 위에 둔다.
+ * - PC(1000~): 소식 판 1/3 | 칸 지도 판 2/3(시안 392 | 나머지). 칸 지도 판 안은 지도 | 고른 지역 판(300).
+ * - 넓은 창(2000~): 같은 비율로 늘고 칸은 비율(6:5)을 지켜 커진다 — 틀만 늘고 안이 비지 않게 칸 크기가 폭을 따른다.
+ */
+.map-frame {
+  container: map-body / inline-size;
+}
+.map-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'board' 'feed';
+  gap: 1rem;
+  align-items: start;
+}
+.map-feed {
+  grid-area: feed;
+}
+.map-board {
+  grid-area: board;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container map-body (width >= 1000px) {
+  .map-body {
+    grid-template-columns: minmax(20rem, 1fr) minmax(0, 2fr);
+    grid-template-areas: 'feed board';
+  }
+}
+@container map-body (width >= 760px) {
+  .map-board {
+    grid-template-columns: minmax(0, 1fr) 18.75rem;
+  }
+}
+@container map-body (width >= 2000px) {
+  .map-board {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+}
+
+/* 소식 줄: 학교 | 시각, 업체·지역 | 값(시안 `.feed li`). */
+.map-feed-list > li + li {
+  border-top: 1px solid var(--color-line);
+}
+.map-feed-list > li[data-arrived] {
+  background: var(--color-brand-weak);
+}
+.map-feed-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.125rem 0.75rem;
+  padding: 0.625rem 1rem;
+}
+.map-feed-school {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-label);
+  font-weight: 600;
+  color: var(--color-ink-1);
+}
+.map-feed-time {
+  text-align: right;
+  font-size: var(--text-table);
+  color: var(--color-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.map-feed-fact {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-table);
+  color: var(--color-ink-2);
+}
+.map-feed-fact b {
+  font-weight: 700;
+  color: var(--color-ink-1);
+}
+.map-feed-value {
+  text-align: right;
+  font-size: var(--text-label);
+  font-weight: 700;
+  color: var(--color-ink-1);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 칸 지도(시안 `.tmap`). 칸 크기는 칸 폭을 따라 6:5를 지킨다. */
+.map-tiles {
+  display: grid;
+  gap: 0.25rem;
+}
+.map-tile {
+  position: relative;
+  font-size: var(--text-table);
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 6 / 5;
+  min-height: 3.5rem;
+  gap: 0.125rem;
+  border-radius: 0.5rem;
+  padding: 0.375rem 0.5rem;
+  text-align: left;
+  font-weight: 600;
+  color: var(--color-ink-1);
+  cursor: pointer;
+}
+.map-tile-count {
+  /* 이름·표지는 위에 붙고 숫자만 바닥으로 간다. 넓은 창에서 칸이 커져도 표지가 칸 가운데에 뜨지 않는다. */
+  margin-top: auto;
+  font-size: var(--text-label);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.map-tile-none {
+  background: var(--color-press);
+  color: var(--color-ink-3);
+}
+.map-tile-map-1 {
+  background: var(--eb-map-1);
+}
+.map-tile-map-2 {
+  background: var(--eb-map-2);
+}
+/*
+ * 칸 글자는 바탕과 4.5:1을 넘게 고른다(밝게 기준, WCAG 식으로 셈). 시안은 50건부터 흰 글자였으나 map-3 위 흰 글자는 2.84:1이라
+ * map-3까지 글자 1(5.84:1)이다. map-4는 흰 글자 4.43:1·글자 1 3.74:1로 둘 다 모자라 이 화면 칸만 map-5를 30% 섞어 한 단계
+ * 진하게 한다(흰 글자 5.14:1). color-mix를 모르는 Chrome 109(ADR 0126)는 앞 줄의 map-4로 돌아간다.
+ */
+.map-tile-map-3 {
+  background: var(--eb-map-3);
+}
+.map-tile-map-4 {
+  background: var(--eb-map-4);
+  background: color-mix(in srgb, var(--eb-map-4) 70%, var(--eb-map-5));
+  color: var(--color-on-brand);
+}
+.map-tile-map-5 {
+  background: var(--eb-map-5);
+  color: var(--color-on-brand);
+}
+/* 어둡게는 진한 단계가 밝은 파랑이라 map-3부터 지면 색(어두움) 글자다(map-3 4.61:1, map-4 6.86:1, map-5 10.27:1). */
+:where(.dark) .map-tile-map-3,
+:where(.dark) .map-tile-map-4,
+:where(.dark) .map-tile-map-5 {
+  color: var(--color-surface);
+}
+.map-tile[data-mine] {
+  box-shadow: inset 0 0 0 2px var(--color-ink-1);
+}
+/*
+ * 고른 칸은 칸 바깥 윤곽이다. 안쪽 선(내 지역)과 모양이 달라야 하고, 칸 색과 무관하게 판 바탕(흰색) 위에서 보여야 한다 — 글자 1 윤곽은
+ * 판 바탕과 16:1이다. 칸 사이 틈(0.25rem) 안에 들게 굵기 2px·띄움 1px로 둔다.
+ */
+.map-tile[aria-pressed='true'] {
+  outline: 2px solid var(--color-ink-1);
+  outline-offset: 1px;
+}
+.map-tile:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .map-tile:hover {
+    filter: brightness(0.94);
+  }
+}
+/* 표지는 이름과 숫자 사이 줄에 따로 둔다. 같은 줄에 겹쳐 두면 1366의 칸 폭(약 84px)에서 이름(`양산시`)이나 숫자(`467`)를 가린다. */
+.map-tile-mine {
+  align-self: flex-start;
+  padding: 0 0.25rem;
+  border-radius: 0.25rem;
+  background: var(--color-panel);
+  color: var(--color-ink-1);
+  font-weight: 700;
+}
+/* 휴대폰 폭은 칸이 낮아 세 줄이 들지 않는다. 표지는 접고 굵은 테두리와 낭독 이름(`, 내 지역`)이 같은 사실을 말한다. */
+@container map-body (width < 640px) {
+  .map-tile-mine {
+    display: none;
+  }
+}
+.map-legend-swatch {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.625rem;
+  border-radius: 0.1875rem;
+}
+
+/* 고른 지역 판(시안 `.a-side`). */
+.map-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-top: 1px solid var(--color-line);
+}
+@container map-body (width >= 760px) {
+  .map-pane {
+    border-top: 0;
+    border-left: 1px solid var(--color-line);
+  }
+}
+.map-pane-sum {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  font-size: var(--text-label);
+}
+.map-pane-sum dt {
+  font-size: var(--text-table);
+  color: var(--color-ink-3);
+}
+.map-pane-sum dd {
+  font-weight: 700;
+  color: var(--color-ink-1);
+  font-variant-numeric: tabular-nums;
+}
+.map-pane-winners > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  height: 2.125rem;
+  font-size: var(--text-label);
+}
+.map-pane-winners > li + li {
+  border-top: 1px solid var(--color-line);
+}

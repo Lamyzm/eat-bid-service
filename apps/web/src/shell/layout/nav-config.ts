@@ -1,5 +1,5 @@
 /**
- * @module 책임: 위 머리 메뉴 넷, 내 계정 아래 탭, command palette가 함께 읽는 탐색 항목을 선언한다.
+ * @module 책임: 위 머리 메뉴 다섯, 내 계정 아래 탭, command palette가 함께 읽는 탐색 항목을 선언한다.
  */
 import type { Route } from 'next';
 
@@ -35,7 +35,7 @@ export interface NavGroup {
 }
 
 /**
- * 위 머리 메뉴 넷이다(#281 결정 1: 첫 화면은 결과). 순서와 이름이 메뉴의 정본이다(ui-words).
+ * 위 머리 메뉴 다섯이다(#281 결정 1: 첫 화면은 결과, PDR-0033: 다섯째 공고 지도). 순서와 이름이 메뉴의 정본이다(ui-words).
  *
  * 화면마다 새 주소가 생기기 전까지 각 메뉴는 그 화면이 들어설 옛 주소를 가리킨다 — 결과는 `/results`(#925, 옛 `/today`는 redirect),
  * 성적은 `/review`(#311), 넣을 공고는 `/work`(#312) 자리다. 심화 분석은 `/analysis`로 옮겼다(#928). 화면 issue가 주소를 바꾸면
@@ -45,7 +45,9 @@ export const mainMenu: readonly NavItem[] = [
   { title: '결과', url: '/results', icon: 'sun', shortcut: ['g', 'r'] },
   { title: '넣을 공고', url: '/work', icon: 'post', shortcut: ['g', 'w'] },
   { title: '성적', url: '/review', icon: 'trendingUp', shortcut: ['g', 's'] },
-  { title: '심화 분석', url: '/analysis', icon: 'dashboard', shortcut: ['g', 'a'] }
+  { title: '심화 분석', url: '/analysis', icon: 'dashboard', shortcut: ['g', 'a'] },
+  // 공고 지도는 위 메뉴 다섯째다(PDR-0033, 사장님 2026-12-19 A안). 메뉴 넷 유지(#975 M1)를 이 한 줄이 대체한다.
+  { title: '공고 지도', url: '/map', icon: 'map', shortcut: ['g', 'm'] }
 ];
 
 /**
@@ -56,7 +58,7 @@ export const accountOnlyMenu: readonly NavItem[] = [
 ];
 
 /**
- * 운영자에게만 보이는 메뉴다. 메뉴 넷 오른쪽 세로 구분선 뒤에 선다(admin-area §4). 운영자인지는 세션이 답하므로 이 목록을 그리는
+ * 운영자에게만 보이는 메뉴다. 메뉴 다섯 오른쪽 세로 구분선 뒤에 선다(admin-area §4). 운영자인지는 세션이 답하므로 이 목록을 그리는
  * 자리는 세션을 읽는 계정 쪽 leaf다 — 위 머리는 세션을 모른다.
  */
 export const operatorMenu: readonly NavItem[] = [{ title: '운영', url: '/admin' }];
@@ -77,7 +79,7 @@ export const adminMenu: readonly NavGroup[] = [
   }
 ];
 
-/** 운영 틀에서 사장님 화면으로 돌아가는 자리다. 메뉴 넷의 첫 화면(결과)을 가리킨다. */
+/** 운영 틀에서 사장님 화면으로 돌아가는 자리다. 메뉴 다섯의 첫 화면(결과)을 가리킨다. */
 export const ownerHome: NavItem = { title: '사장님 화면', url: '/today', icon: 'arrowRight' };
 
 /**
@@ -103,7 +105,7 @@ export const analysisTabs: readonly NavItem[] = [
 ];
 
 /**
- * 메뉴 묶음이다(#997 안 1+2, 사장님 12-16). 묶음 이름은 위 메뉴 넷과 내 계정이고, 묶음 안 줄은 그 화면 안 탭이다. 탭이 하나뿐인 화면(넣을
+ * 메뉴 묶음이다(#997 안 1+2, 사장님 12-16). 묶음 이름은 위 메뉴 다섯과 내 계정이고, 묶음 안 줄은 그 화면 안 탭이다. 탭이 하나뿐인 화면(넣을
  * 공고·성적)은 화면 안 탭 줄을 그리지 않고 이 묶음에만 그 화면 이름 한 줄을 둔다. 머리 찾기 판이 빈 칸·한 글자에서 이 묶음을 그린다.
  *
  * 주소가 아직 없는 탭(`upcomingTabs`)은 넣지 않는다 — 없는 화면으로 가는 줄을 만들지 않는다. 그 화면을 만드는 변경이 주소와 함께 이 묶음에
@@ -114,6 +116,7 @@ export const menuGroups: readonly NavGroup[] = [
   { label: '넣을 공고', items: [{ title: '넣을 공고', url: '/work' }] },
   { label: '성적', items: [{ title: '사업장별 성적', url: '/review' }] },
   { label: '심화 분석', items: analysisTabs },
+  { label: '공고 지도', items: [{ title: '공고 지도', url: '/map' }] },
   { label: '내 계정', items: accountTabs }
 ];
 
@@ -136,7 +139,7 @@ export const operatorMenuGroup: NavGroup = {
   items: adminMenu.flatMap((group) => group.items)
 };
 
-/** 운영 틀의 command palette 묶음이다. 운영 메뉴 다음에 사장님 화면 메뉴 넷을 둔다. */
+/** 운영 틀의 command palette 묶음이다. 운영 메뉴 다음에 사장님 화면 메뉴 다섯을 둔다. */
 export const adminNavGroups: readonly NavGroup[] = [
   ...adminMenu,
   { label: '사장님 화면', items: mainMenu }

@@ -36,11 +36,11 @@ import type { PercentagePointDifference } from "../../domain/percentage-point-di
 
 const pp = (value: PercentagePointDifference) => ({ value, unit: "percentage-points" as const });
 
-function aboveFloorWire(figure: AreaFigure<PercentagePointDifference>): AreaAboveFloorFigure {
+export function aboveFloorWire(figure: AreaFigure<PercentagePointDifference>): AreaAboveFloorFigure {
   return figure.kind === "value" ? { kind: "value", value: pp(figure.value), count: figure.count } : figure;
 }
 
-function participantsWire(figure: AreaFigure<CanonicalDecimal>): AreaParticipantFigure {
+export function participantsWire(figure: AreaFigure<CanonicalDecimal>): AreaParticipantFigure {
   return figure.kind === "value" ? { kind: "value", value: figure.value, count: figure.count } : figure;
 }
 

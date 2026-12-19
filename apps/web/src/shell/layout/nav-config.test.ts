@@ -14,8 +14,14 @@ import {
 } from './nav-config';
 
 describe('위 머리 메뉴', () => {
-  test('메뉴는 결과·넣을 공고·성적·심화 분석 넷이고 결과가 맨 앞이다', () => {
-    expect(mainMenu.map((item) => item.title)).toEqual(['결과', '넣을 공고', '성적', '심화 분석']);
+  test('메뉴는 결과·넣을 공고·성적·심화 분석·공고 지도 다섯이고 결과가 맨 앞이다', () => {
+    expect(mainMenu.map((item) => item.title)).toEqual([
+      '결과',
+      '넣을 공고',
+      '성적',
+      '심화 분석',
+      '공고 지도'
+    ]);
   });
 
   test('옛 메뉴 이름(오늘·복기·하한선 자리·시장 자리)은 메뉴와 내 계정 탭에 없다', () => {
@@ -31,12 +37,13 @@ describe('위 머리 메뉴', () => {
 });
 
 describe('메뉴 묶음(#997 안 1+2)', () => {
-  test('묶음은 위 메뉴 넷과 내 계정이고 묶음 첫 줄은 그 메뉴의 주소다', () => {
+  test('묶음은 위 메뉴 다섯과 내 계정이고 묶음 첫 줄은 그 메뉴의 주소다', () => {
     expect(menuGroups.map((group) => group.label)).toEqual([
       '결과',
       '넣을 공고',
       '성적',
       '심화 분석',
+      '공고 지도',
       '내 계정'
     ]);
     for (const menu of mainMenu) {

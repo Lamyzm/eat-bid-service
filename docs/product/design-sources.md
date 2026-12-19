@@ -72,6 +72,7 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 | 심화 분석 내 지역 · 전국 | `/analysis`, `/analysis/national` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Flow` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `analysis.html` | 2026-12-14 | #928, PR #989, PDR-0032 | 확정 |
 | 심화 분석 오늘 수집 | `/analysis/today` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Flow` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `analysis.html` 오늘 수집 탭(부품판의 `l3.html` 바탕) | 2026-12-14 | #929, PR #1075 | 확정 |
 | 지역 상세 | `/analysis/areas/[eligibilityAreaId]` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `Region` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `region.html` | 2026-12-14 | #930, PR #1080 | 확정 |
+| 공고 지도 | `/map`(위 메뉴 다섯째) | — | https://claude.ai/artifact/2cvJozgCA9Cx8uCiGHKe6i **A안 `지도를 크게`만 기준**(B·C안은 기각) — 왼쪽 1/3 내 지역 낙찰 소식 줄, 오른쪽 2/3 시군구 같은 크기 칸 지도와 고른 지역 판 | 2026-12-19 | 사장님 A안 선택(총괄 전달), PDR-0033, ADR 0127, #1148 | 확정 |
 | 공고 상세 (개찰 전·뒤·명단 대기) | `/auctions/[auctionId]` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `DetailPre` · `DetailPost` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `notice-pre.html` · `notice-post.html` | 2026-12-14 · 문장 2026-12-19 | #932, PR #962. 문장 다섯(그림 위 넘침 안내·같은 날 공고 품목과 사실 줄·첫 판 제목·`명단 나오기 전`)은 core9 글 대신 사장님이 12-19 고른 추천안을 따른다(#1136) | 확정 |
 | 학교 상세 | `/organizations/[organizationId]` | https://claude.ai/artifact/S6sts3rXKx3opQrZXx3kUg `School` | https://claude.ai/artifact/52qpG9JhDWY8z9SHPMjS1D `school.html` | 2026-12-14 · 문장 2026-12-19 | #934, PR #985. 그림 위 넘침 안내 문장은 공고 상세와 같은 12-19 추천안을 따른다(#1136) | 확정 |
 | 분석 그림 보기 탭 · 전국 배경 점 · 품목별 달 선 | 학교 상세·심화 분석의 그림 칸 | — | https://claude.ai/artifact/1KrwDUR44PjH5DVm1woXA1 — 새 차트 후보 시안(누적 곡선, 내 값↔낙찰 값, 전국 배경, 축 고정) | 2026-12-16 | 사장님 "모든 아이디어 다 채용, 탭이나 옵션으로", #998·#1044, PR #999·#1048 | 확정 |
@@ -126,7 +127,7 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 | https://claude.ai/artifact/ChwyjQDv1CuyDCNL9c3U29 https://claude.ai/artifact/C4fvHwRcHMYw5jh7ZRMG9e https://claude.ai/artifact/ShgtgFMBors6s6evqSQ5KE https://claude.ai/artifact/RLSsC3eTfFuyEpiF4capoU https://claude.ai/artifact/ExeMVwSEVoV8Xe7kWtNDuL https://claude.ai/artifact/AwECPt1xpj5PynBMhKGU8d https://claude.ai/artifact/N2XBjhcf7NCqeAHjXtSmvw | 12-11~12-12 심화 분석 작업대(PR #842 닫음)·화면 아홉 첫 묶음·공고 상세 동면유치원·결과·넣을 공고·심화 분석 세 장·두 안 비교 | 와이어플로우 → core9 | 폐기 |
 | https://claude.ai/artifact/EZdfKvKNr4ZpnwS6DrXzCg | 결과·넣을 공고 — 고른 판 R2·W2와 새 판 R3·W3 비교(`result-hd/r3`·`work-hd/w3`: 두 탭·즉시 반영·멈춤·수집 늦음) | 기준은 뒤 판인 core9 `result.html`·`work.html`(12-14 사장님 확인). core9에 없는 상태(들어옴·멈춤 등)를 그릴 때만 참고한다(총괄 12-18) | 참고 |
 | https://claude.ai/artifact/AQjUKqTP29v92Poe9QydNQ | 값 계산 방법 고르기 시안(#609) | 표시는 값 모델 선정 표시(§3.1)가 맡음. 고르기 화면은 아직 기획 대상이 아님 | 후보 |
-| https://claude.ai/artifact/3FHRUaj5HQLXeQj3JmiQ2e | 공고 상세 지도 시안 A·B·C(12-17) | 사장님 "이거 말고, 예전의 실시간 공고·지도 뷰"라고 답한 뒤 새 버전이 올라옴. 고른 안 기록이 없다 | 확인 필요 |
+| https://claude.ai/artifact/3FHRUaj5HQLXeQj3JmiQ2e | 공고 상세 지도 시안 A·B·C(12-17) | 사장님 "이거 말고, 예전의 실시간 공고·지도 뷰" — 다시 그린 공고 지도 A안(§3.1 공고 지도, 12-19)이 대신한다 | 폐기 |
 | https://claude.ai/artifact/X2MVTDq5KJxqyJChKhb9o7 | #561 월간 성적 리포트 시안(PDR-0018 명세의 시안) | 결정(PDR-0018)은 Active지만 이 시안 자체의 확정 기록과, 다음 묶음 와이어 A안과의 관계가 불분명 | 확인 필요 |
 | https://claude.ai/artifact/X5icvVUcXX6med6NA4Aqmd | 눈에 띄는 기능 회색 시안(#975). `v.html#a3` 오늘 개찰 띠가 결과 PR #991에 들어감 | 방향 여섯 가운데 무엇을 확정했는지 기록이 없다 | 확인 필요 |
 
@@ -134,7 +135,7 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 
 총괄이 그 화면을 만들게 될 때 사장님께 여쭙고, 답을 받으면 이 장부의 상태 칸을 고친다. 고치기 전에는 이 링크를 `기준 시안:`에 쓸 수 없다.
 
-1. 공고 상세 지도 시안(§4 `3FHRUa…`) — 어느 안으로 가는가, 아니면 폐기인가.
+1. ~~공고 상세 지도 시안(§4 `3FHRUa…`)~~ — 풀림(12-19): 폐기, 공고 지도 A안이 대신한다(#1148).
 2. #561 월간 리포트 시안(§4 `X2MVTD…`) — 리포트 화면의 고해상도 기준으로 쓰는가, 다음 묶음 와이어 A안만 기준인가.
 3. 눈에 띄는 기능 회색 시안(§4 `X5icvV…`) — 오늘 개찰 띠(a3) 말고 확정한 방향이 있는가.
 4. ~~공개 도움말 `/help`(§3.1)~~ — 2026-12-19 B안으로 확정(§3.1).

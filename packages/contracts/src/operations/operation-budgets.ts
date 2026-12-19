@@ -155,6 +155,8 @@ export const operationBudgets: Readonly<Record<string, OperationBudget>> = Objec
   listAreaAwardPoints: tier("detail"),
   listNationalAwardPoints: tier("analysis"),
   getNationalAreas: tier("list"),
+  // 공고 지도 칸 지도(#1148). 전국 지역 숫자와 같이 활성 지역 mart build의 지난 30일 낙찰 줄과 칸 배치를 읽는다.
+  getAreaTileMap: tier("list"),
   getAreaSummary: tier("detail"),
   getAreaDistribution: tier("detail"),
   listAreaOrganizations: tier("detail"),

@@ -6,7 +6,7 @@
   - [PDR-0027](0027-other-firms-main-area-and-contacts.md) 결정 3의 끝 문장("투찰만 한 업체의 이름 목록은 두지 않는다"), 결정 7(지도 기본 갈래), 결정 8(참가제한지역별 업체 갈래)
   - [PDR-0028](0028-explore-flow-one-search-and-related-links.md) 중 "학교의 업체 표는 낙찰한 업체만"(학교 상세에 자주 넣는 업체를 더함)
   - [PDR-0012](0012-work-screen-values-only.md) 결정 4(마감일 칩은 내일부터)
-- Superseded-by: 없음
+- Superseded-by: 일부 — 결정 1(지도 화면 없음)과 결정 3의 시군구 같은 크기 칸 지도를 막는 뜻은 [PDR-0033](0033-notice-map-screen-fifth-menu.md)(2026-12-19)이 대체한다
 - Issue: #908
 - 승인: 사장님 결정 2026-12-13("한번 해봐", 지도 합침)·2026-12-14(결정 열둘 "추천안으로", 질문 일곱 "추천대로할게", 업체 실명·"전부 다 넣는다"). 총괄 세션 전달.
 - 근거 아키텍처: [ADR 0121](../../adr/0121-map-merged-and-intake-shown-by-polling.md)(Accepted)

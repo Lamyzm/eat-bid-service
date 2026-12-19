@@ -5,6 +5,7 @@
 - Date: 2026-12-14
 - Supersedes: [ADR 0106](0106-map-aggregates-and-tile-layout.md)의 일부만 대체 — 결정 1의 `학교와 공고` 갈래, 결정 3(칸 배치표·`/map` 화면),
   Decision 끝의 "화면을 열 때 한 번 읽고 실시간 갱신은 하지 않는다". 결정 1의 참가제한지역 셈 규칙·결정 2의 mart 원칙·결정 4·5는 그대로다.
+- 일부 대체됨: [ADR 0127](0127-area-tile-layout-in-core-seed.md) — Context 2의 "칸 배치표는 쓸 곳이 없다"(공고 지도 A안으로 칸 지도가 다시 필요해짐, 2026-12-19)
 - 제품 결정: [PDR-0032](../product/decisions/0032-results-and-analysis-tabs-no-map-screen.md)
 - 구현 계획: `docs/plans/2026-12-14-web-redesign/`(#908, PR #909) — 조각 L1·M0·M1·M3·A1·A2
 - 관련 작업: #908, #907(성수기 수집 지연), #811~#817(지도 4~10, 이 결정 뒤 다시 쓰거나 닫음)

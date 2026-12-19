@@ -67,6 +67,8 @@ export const AWARD_POINTS_READER = Symbol("AWARD_POINTS_READER");
 /** 전국 낙찰 옅은 점의 활성 지역 mart build 읽기다(#1044). */
 export const NATIONAL_AWARD_POINTS_READER = Symbol("NATIONAL_AWARD_POINTS_READER");
 export const AREA_MARKET_READER = Symbol("AREA_MARKET_READER");
+/** 공고 지도 칸 지도의 칸 배치·지난 30일 낙찰 숫자 읽기다(#1148). */
+export const AREA_TILE_MAP_READER = Symbol("AREA_TILE_MAP_READER");
 /** 학교 상세의 머리·요약·자주 넣는 업체 읽기다(#933). */
 export const ORGANIZATION_DETAIL_READER = Symbol("ORGANIZATION_DETAIL_READER");
 /** 머리 찾기의 기관 목록·공고번호 읽기다(#938). */

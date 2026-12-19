@@ -10,6 +10,7 @@ import { minutes, toMilliseconds } from "@eatbid/domain";
 
 import { backupHoldingLocksSql, migrationLockRetryPolicy, withLockRetries } from "./lock-retry.js";
 import { createDiagnosticClient, withLockWaitDiagnostics } from "./lock-wait-diagnostics.js";
+import { seedAreaTiles } from "./seeds/area-tiles.js";
 import { seedAuctionItems } from "./seeds/auction-items.js";
 import { seedCodeSchemes } from "./seeds/code-schemes.js";
 import { seedSidoShapes } from "./seeds/sido-shapes.js";
@@ -176,11 +177,12 @@ export async function migrate(): Promise<void> {
       ),
     ),
     assertVersion: async ({ orm }, expected) => assertSchemaVersion(orm, expected),
-    // 순서가 있다. 품목 원자와 시도 도형은 자기 체계 행을 골라 심으므로 체계가 먼저 있어야 한다.
+    // 순서가 있다. 품목 원자와 시도 도형은 자기 체계 행을 골라 심으므로 체계가 먼저 있어야 한다. 칸 배치는 참가제한지역 체계 행을 고른다.
     seed: async ({ orm }) => {
       await seedCodeSchemes(orm);
       await seedAuctionItems(orm);
       await seedSidoShapes(orm);
+      await seedAreaTiles(orm);
     },
     log: console.log,
   });

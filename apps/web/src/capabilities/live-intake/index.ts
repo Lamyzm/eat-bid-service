@@ -16,6 +16,7 @@ export { usePause, type PauseControl } from './hooks/use-pause';
 export { streamCountOf, type LiveGroup } from './utils/live-layout';
 export type { LiveRowKeying } from './utils/merge-rows';
 export type { ArrivalBatch, IntakeLaneView, IntakeNoun } from './utils/present-intake';
+export { presentIntakeLane, queuedText } from './utils/present-intake';
 export {
   presentIntakeHeader,
   type IntakeHeaderInput,
