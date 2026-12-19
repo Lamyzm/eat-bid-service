@@ -48,7 +48,7 @@ describe('할 일 첫 화면 요약 네 칸', () => {
     expect(taskSummaryCells(tasks, customers, boardWith([]))).toEqual([
       { term: '남은 할 일', value: '12건', href: null },
       { term: '이용 중 고객', value: '6곳', href: '/admin/customers?state=active' },
-      { term: '7일 안 만료', value: '3곳', href: '/admin?kind=expiring' },
+      { term: '7일 안에 만료', value: '3곳', href: '/admin?kind=expiring' },
       { term: '마지막 수집', value: '아직 없음', href: '/admin/collection' }
     ]);
     expect(taskSummaryCells(tasks, { kind: 'forbidden' }, boardWith([]))[1]?.value).toBe('–');

@@ -66,7 +66,7 @@ export function TasksScreen({ read, kind, summary }: TasksScreenProps) {
               aside={
                 <span className='flex flex-wrap items-baseline gap-x-3'>
                   <span>{asOfText(response.asOf, today)}</span>
-                  <span className='font-medium'>처리하면 줄이 빠져요</span>
+                  <span className='font-medium'>처리하면 목록에서 사라져요</span>
                 </span>
               }
             />
@@ -85,11 +85,12 @@ export function TasksScreen({ read, kind, summary }: TasksScreenProps) {
           data-slot='task-list'
           className='@container rounded-panel border border-line bg-panel'
         >
-          {/* 넓은 창에서는 묶음이 여러 단으로 흐른다. 한 단이 창 끝까지 늘어나면 단추가 대상에서 멀어진다. */}
+          {/* 넓은 창에서는 묶음이 여러 단으로 흐른다. 한 단이 창 끝까지 늘어나면 단추가 대상에서 멀어진다. 단 하나가 이름·판단 재료·단추로
+              서는 폭(약 44rem)을 넘으면 다음 단을 연다 — 1920 PC부터 두 단이다. */}
           <div
             className={
               kind === null
-                ? '[column-rule:1px_solid_var(--color-line)] @min-[110rem]:columns-2 @min-[110rem]:gap-0 @min-[165rem]:columns-3'
+                ? '[column-rule:1px_solid_var(--color-line)] @min-[88rem]:columns-2 @min-[88rem]:gap-0 @min-[132rem]:columns-3 @min-[176rem]:columns-4'
                 : undefined
             }
           >

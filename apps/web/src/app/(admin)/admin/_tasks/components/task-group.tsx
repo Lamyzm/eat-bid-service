@@ -30,26 +30,28 @@ interface TaskGroupProps {
 }
 
 function TaskLine({ row, lead }: { readonly row: TaskRow; readonly lead: boolean }) {
-  const facts = [row.content, row.lastContact === '–' ? null : `마지막 연락 ${row.lastContact}`]
-    .filter((fact): fact is string => fact !== null && fact !== '–')
+  // 내용(그 일의 까닭)과 마지막 연락은 따로 잇는다. 하나로 합쳐 빈 쪽을 다른 글로 메우면 내용이 없는 줄과 연락이 없는 줄이 같은 말이 된다.
+  const facts = [
+    row.content === '–' ? null : row.content,
+    row.lastContact === '–' ? '마지막 연락 없음' : `마지막 연락 ${row.lastContact}`
+  ]
+    .filter((fact): fact is string => fact !== null)
     .join(' · ');
   return (
     <li
       className={cn(
-        'grid break-inside-avoid grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5',
+        'grid break-inside-avoid grid-cols-[minmax(10rem,16rem)_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5',
         lead ? null : 'border-t border-line'
       )}
     >
       <div className='grid min-w-0'>
         <b className='truncate text-label font-bold text-ink-1'>{row.name}</b>
-        <span className='truncate text-table text-ink-3 tabular-nums'>
+        <span className='line-clamp-2 text-table break-keep text-ink-3 tabular-nums'>
           {row.who} ·{' '}
           <span className={cn(row.overdue && 'font-semibold text-caution')}>{row.date}</span>
         </span>
       </div>
-      <p className='line-clamp-2 text-table break-keep text-ink-2'>
-        {facts === '' ? '마지막 연락 없음' : facts}
-      </p>
+      <p className='line-clamp-2 text-table break-keep text-ink-2'>{facts}</p>
       {/* 단추 글이 줄마다 같으므로 읽는 이름에 대상을 앞세운다. 쓰기는 간 화면의 기존 동작이 한다. */}
       <Link
         href={row.href}
@@ -86,7 +88,7 @@ export function TaskGroup({ kind, count, items, today, overview, limit, footer }
         className={cn(
           'list-none',
           !overview &&
-            '[column-rule:1px_solid_var(--color-line)] @min-[110rem]:columns-2 @min-[110rem]:gap-0'
+            '[column-rule:1px_solid_var(--color-line)] @min-[88rem]:columns-2 @min-[88rem]:gap-0 @min-[176rem]:columns-3'
         )}
       >
         {shown.map((item, index) => {
@@ -96,11 +98,13 @@ export function TaskGroup({ kind, count, items, today, overview, limit, footer }
         })}
         {overview && more > 0 ? (
           <li className='border-t border-line px-4 py-1.5'>
+            {/* 보이는 글은 시안대로 짧게 두고, 읽는 이름에 묶음 이름을 붙여 어느 목록의 나머지인지 말한다. */}
             <Link
               href={taskListHref(kind)}
+              aria-label={`${title} ${more}건 더 보기`}
               className='inline-flex min-h-9 items-center rounded-control px-1 text-table font-semibold text-brand-strong hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none'
             >
-              {title} {more}건 더 보기
+              {more}건 더 보기
             </Link>
           </li>
         ) : null}

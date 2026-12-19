@@ -1,5 +1,5 @@
 /**
- * @module 책임: 할 일 첫 화면 머리 아래 요약 네 칸(남은 할 일·이용 중 고객·7일 안 만료·마지막 수집)을 이미 읽은 운영 응답 셋에서 만든다
+ * @module 책임: 할 일 첫 화면 머리 아래 요약 네 칸(남은 할 일·이용 중 고객·7일 안에 만료·마지막 수집)을 이미 읽은 운영 응답 셋에서 만든다
  * (운영자 화면 A안, #1144). 새 판정을 만들지 않고 각 응답이 이미 센 수를 옮긴다.
  */
 import { Temporal } from '@eatbid/domain';
@@ -61,7 +61,7 @@ export function taskSummaryCells(
       value: customers.kind === 'customers' ? `${customers.response.counts.active}곳` : UNKNOWN,
       href: ACTIVE_CUSTOMERS_ROUTE
     },
-    { term: '7일 안 만료', value: `${expiring}곳`, href: taskListHref('expiring') },
+    { term: '7일 안에 만료', value: `${expiring}곳`, href: taskListHref('expiring') },
     { term: '마지막 수집', value: lastCollectedText(board), href: '/admin/collection' }
   ];
 }

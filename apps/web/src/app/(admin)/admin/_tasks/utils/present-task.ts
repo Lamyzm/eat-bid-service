@@ -22,7 +22,10 @@ import {
 } from '@/routing/admin';
 import { businessNumberDisplay } from '@/shared/lib/business-number-display';
 
-import { sharedSummaryText } from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
+import {
+  NO_COUNTERPART_TEXT,
+  sharedSummaryText
+} from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
 
 const KST = 'Asia/Seoul';
 
@@ -211,7 +214,8 @@ function newCustomerContent(task: Extract<OperatorTask, { kind: 'new-customer' }
     task.sameNumberCustomerCount > 0
       ? `같은 사업자번호 다른 고객 ${task.sameNumberCustomerCount}곳`
       : null,
-    task.shared === undefined ? null : sharedSummaryText(task.shared)
+    // 세었는데 함께 넣은 고객이 없으면 그 사실을 쓴다 — 받을지 정할 때 가장 좋은 재료다. 옛 서버라 요약이 없을 때(`undefined`)와 같은 글이면 안 된다.
+    task.shared === undefined ? null : (sharedSummaryText(task.shared) ?? NO_COUNTERPART_TEXT)
   ].filter((part): part is string => part !== null);
   return parts.length === 0 ? '–' : parts.join(' · ');
 }
@@ -252,7 +256,7 @@ export function taskRow(task: OperatorTask, today: Temporal.PlainDate): TaskRow 
         date: `등록 ${dayText(zonedOf(task.registeredAt).toPlainDate(), today)}`,
         overdue: false,
         href: unsetHref(task.customer.workspaceId, task.supplier),
-        action: task.supplier === 'conflict' ? '업체 정하기' : '지역 정하기',
+        action: task.supplier === 'conflict' ? '업체 고르기' : '지역 정하기',
         primary: false
       };
     case 'follow-up': {
