@@ -188,9 +188,16 @@ export function MineBoard({
         <div className='mt-4'>
           <EmptyState
             title={`${head.monthLabel}에 넣은 공고가 없어요`}
-            description='내 지역에서 다른 업체가 몇 %에 낙찰받았는지 볼 수 있어요'
+            description='대신 내 지역에서 다른 업체가 몇 %에 낙찰받았는지 볼 수 있어요'
             action={
+              // 설명 문장과 짝인 단추를 앞에 둔다. 앞 달 단추는 그 뒤다.
               <div className='flex flex-wrap gap-2'>
+                <Link
+                  href={othersHref(conditions.businessIds)}
+                  className={buttonVariants({ variant: 'secondary' })}
+                >
+                  내 지역 다른 공고 보기
+                </Link>
                 {head.previous === null ? null : (
                   <Link
                     href={monthHref(head.previous.month, latestMonth, conditions.businessIds)}
@@ -199,12 +206,6 @@ export function MineBoard({
                     {head.previous.label} 결과 보기
                   </Link>
                 )}
-                <Link
-                  href={othersHref(conditions.businessIds)}
-                  className={buttonVariants({ variant: 'secondary' })}
-                >
-                  내 지역 다른 공고 보기
-                </Link>
               </div>
             }
           />

@@ -185,6 +185,15 @@ test.describe('사업장 10곳', () => {
     await expect(page).toHaveURL(/m=2026-09/);
   });
 
+  test('넣은 공고가 없는 달은 내 지역 다른 공고로도 이어 준다(#1151)', async ({ page }) => {
+    await openResults(page, 1366, '/results?m=2026-10');
+    await page.getByRole('link', { name: '내 지역 다른 공고 보기' }).click();
+    await expect(page).toHaveURL(/\/results\/others$/);
+    await expect(page.locator('[data-slot="results-hero-note"]')).toHaveText(
+      '넣지 않은 공고가 누구에게 몇 %에 낙찰됐는지 볼 수 있어요'
+    );
+  });
+
   test('다음 쪽을 펼치면 100줄 뒤 줄이 이어진다', async ({ page }) => {
     await openResults(page, 1366, '/results?m=2026-11');
     const rows = list(page).locator('[data-slot="ledger-row"]');
