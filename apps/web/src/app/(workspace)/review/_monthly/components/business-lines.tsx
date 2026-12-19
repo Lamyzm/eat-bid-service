@@ -53,13 +53,13 @@ export function BusinessLines({
             <span className='block border-b border-line pb-1'>실제 낙찰</span>
           </TableHead>
           <TableHead scope='col' className='text-center'>
-            <span className='block border-b border-line pb-1'>값만 바꿔 센 낙찰</span>
+            <span className='block border-b border-line pb-1'>eatbid 값이었다면</span>
           </TableHead>
           <TableHead aria-hidden />
         </TableRow>
         <TableRow>
           <TableHead scope='col'>사업장</TableHead>
-          <TableHead scope='col'>셈한 공고</TableHead>
+          <TableHead scope='col'>비교한 공고</TableHead>
           <TableHead scope='col'>내 값</TableHead>
           <TableHead scope='col'>eatbid 값</TableHead>
           <TableHead scope='col'>

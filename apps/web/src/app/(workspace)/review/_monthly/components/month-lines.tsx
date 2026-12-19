@@ -18,7 +18,7 @@ import { WinCell } from './win-cell';
 
 export function MonthLines({ business }: { readonly business: BusinessLine }) {
   if (business.months.length === 0)
-    return <p className='px-3 py-4 text-table text-ink-3'>셈한 공고가 있는 달이 없어요.</p>;
+    return <p className='px-3 py-4 text-table text-ink-3'>비교한 공고가 있는 달이 없어요.</p>;
   return (
     // 넓은 판에서 네 칸이 판 끝까지 벌어지면 달과 숫자 사이가 판의 4분의 1 넘게 빈다(layout-grammar 줄 안 빈칸). 그래서 표 폭을
     // 묶고, 달·셈한 공고는 내용 폭으로 두며 두 낙찰 칸이 남는 폭을 나눈다. 한 줄 칸(달·셈한 공고)은 두 줄 칸의 건수 줄에 맞춘다.
@@ -38,12 +38,12 @@ export function MonthLines({ business }: { readonly business: BusinessLine }) {
             <span className='block border-b border-line pb-1'>실제 낙찰</span>
           </TableHead>
           <TableHead scope='col' className='text-center'>
-            <span className='block border-b border-line pb-1'>값만 바꿔 센 낙찰</span>
+            <span className='block border-b border-line pb-1'>eatbid 값이었다면</span>
           </TableHead>
         </TableRow>
         <TableRow>
           <TableHead scope='col'>달</TableHead>
-          <TableHead scope='col'>셈한 공고</TableHead>
+          <TableHead scope='col'>비교한 공고</TableHead>
           <TableHead scope='col'>내 값</TableHead>
           <TableHead scope='col'>eatbid 값</TableHead>
         </TableRow>

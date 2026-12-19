@@ -102,6 +102,9 @@ describe('월별 보고 숫자', () => {
     expect(notices.every((notice) => notice.differs)).toBe(true);
     expect(notices[0]?.mineResult).toBe('won');
     expect(notices[1]?.oursResult).toBe('won');
+    // 결과 말은 결과 화면 칩과 같은 낱말 갈래다(낙찰·하한 위·하한미달).
+    expect(notices[1]?.mineResult).toBe('above');
+    expect(notices[0]?.oursResult).toBe('above');
   });
 
   test('다시 계산한 값이 표본 안 달의 값이면 그 공고와 그 달에 표지를 단다', () => {

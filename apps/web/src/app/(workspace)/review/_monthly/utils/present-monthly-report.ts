@@ -17,6 +17,7 @@ import { sumAtScale } from '@/shared/lib/decimal-sum';
 
 import { amountText, type WinTally } from '@/app/(workspace)/review/_utils/report-numbers';
 
+import { noticeOf, type CountedNotice } from './counted-notice';
 import {
   EXCLUSION_REASONS,
   EXCLUSION_WORD,
@@ -26,6 +27,7 @@ import {
 } from './report-scope';
 
 export type { ReportRow } from './report-scope';
+export type { CountedNotice, NoticeResult } from './counted-notice';
 
 /** 원 금액 문자열의 소수 자리다(계약 moneyWire는 소수 둘째까지). */
 const MONEY_SCALE = 2;
@@ -35,27 +37,6 @@ export interface ReportBusiness {
   readonly name: string;
   readonly rows: readonly ReportRow[];
 }
-
-export interface CountedNotice {
-  readonly auctionId: string;
-  /** "11.24 (화)" 꼴 개찰 날이다. */
-  readonly dayText: string;
-  readonly organization: string;
-  /** 낙찰 값(기초금액 대비 %)이다. 예정가격을 몰라 옮길 수 없으면 null이다. */
-  readonly winningRate: string | null;
-  /** 넣은 값이다. 예정가격을 몰라 옮길 수 없으면 null이다. */
-  readonly mineRate: string | null;
-  readonly mineResult: NoticeResult;
-  /** 다시 계산한 eatbid 값이다. 계산한 값이 없으면 null이고 결과도 null이다. */
-  readonly oursRate: string | null;
-  readonly oursResult: NoticeResult | null;
-  /** 그 값이 표본 안 달의 값이다. */
-  readonly oursInSample: boolean;
-  /** 내 금액과 eatbid 값 금액이 원 단위로 다르다. */
-  readonly differs: boolean;
-}
-
-export type NoticeResult = 'won' | 'below' | 'lost';
 
 export interface MonthLine {
   readonly month: string;
@@ -112,17 +93,6 @@ export interface MonthlyReportView {
   } | null;
 }
 
-const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'] as const;
-
-function kstDate(instant: string): Temporal.PlainDate {
-  return Temporal.Instant.from(instant).toZonedDateTimeISO('Asia/Seoul').toPlainDate();
-}
-
-function dayText(instant: string): string {
-  const date = kstDate(instant);
-  return `${date.month}.${String(date.day).padStart(2, '0')} (${WEEKDAYS[date.dayOfWeek - 1]})`;
-}
-
 export function monthLabel(month: string, reportYear: number): string {
   const value = Temporal.PlainYearMonth.from(month);
   return value.year === reportYear ? `${value.month}월` : `${value.year}년 ${value.month}월`;
@@ -158,30 +128,8 @@ function tallies(rows: readonly ReportRow[]): { mine: WinTally; ours: WinTally }
   };
 }
 
-function resultOf(state: ReturnType<typeof eatbidStateOf>): NoticeResult {
-  if (state === 'won') return 'won';
-  return state === 'below' ? 'below' : 'lost';
-}
-
-function hasValue(row: ReportRow): boolean {
+export function hasValue(row: ReportRow): boolean {
   return row.eatbid.state === 'value';
-}
-
-function noticeOf(row: ReportRow): CountedNotice {
-  const mineValue = row.own?.value ?? null;
-  const ours = row.eatbid.state === 'value' ? row.eatbid.value : null;
-  return {
-    auctionId: row.auctionId,
-    dayText: dayText(row.openedAt),
-    organization: row.organization.label ?? '이름 모름',
-    winningRate: row.outcome.state === 'awarded' ? (row.outcome.winning?.rate.value ?? null) : null,
-    mineRate: mineValue?.rate.value ?? null,
-    mineResult: row.own?.won === true ? 'won' : row.own?.belowFloor === true ? 'below' : 'lost',
-    oursRate: ours?.rate.value ?? null,
-    oursResult: ours === null ? null : resultOf(eatbidStateOf(row)),
-    oursInSample: inSampleOf(row),
-    differs: mineValue !== null && ours !== null && mineValue.amount.amount !== ours.amount.amount
-  };
 }
 
 function monthLinesOf(

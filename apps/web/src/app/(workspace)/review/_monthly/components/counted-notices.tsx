@@ -20,8 +20,9 @@ import type { BusinessLine, NoticeResult } from '../utils/present-monthly-report
 
 const RESULT_WORD: Record<NoticeResult, string> = {
   won: '낙찰',
+  above: '하한 위',
   below: '하한미달',
-  lost: '못 땀'
+  unknown: '결과 모름'
 };
 
 function Result({ result }: { readonly result: NoticeResult | null }) {
@@ -38,7 +39,7 @@ function Result({ result }: { readonly result: NoticeResult | null }) {
         'text-left',
         result === 'won' && 'font-bold',
         result === 'below' && 'font-semibold text-danger',
-        result === 'lost' && 'font-normal text-ink-3'
+        (result === 'above' || result === 'unknown') && 'font-normal text-ink-3'
       )}
     >
       {RESULT_WORD[result]}
@@ -48,10 +49,10 @@ function Result({ result }: { readonly result: NoticeResult | null }) {
 
 export function CountedNotices({ business }: { readonly business: BusinessLine }) {
   if (business.notices.length === 0)
-    return <p className='px-3 py-4 text-table text-ink-3'>이 달에 셈한 공고가 없어요.</p>;
+    return <p className='px-3 py-4 text-table text-ink-3'>이 달에 비교한 공고가 없어요.</p>;
   return (
     <Table density='kit'>
-      <caption className='sr-only'>{business.name} 셈한 공고</caption>
+      <caption className='sr-only'>{business.name} 비교한 공고</caption>
       {/* 학교 칸은 이름 폭만 쓰고 값·결과 칸 다섯이 남는 폭을 나눈다. 학교 칸이 남는 폭을 받으면 이름과 첫 값 사이가 빈다. */}
       <colgroup>
         <col />
