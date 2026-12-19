@@ -14,14 +14,13 @@ export function MonthTabs({
   readonly months: readonly MonthTabView[];
   readonly businessIds: readonly string[];
 }) {
-  const latest = months.at(-1)?.month ?? '';
   return (
     <LinkTabs
       label='개찰 달'
       size='sm'
       className='min-w-0'
       items={months.map((month) => ({
-        href: monthHref(month.month, latest, businessIds),
+        href: monthHref(month.month, businessIds),
         label: month.label,
         current: month.current
       }))}
