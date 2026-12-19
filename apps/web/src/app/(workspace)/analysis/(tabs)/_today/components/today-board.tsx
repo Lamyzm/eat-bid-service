@@ -151,6 +151,8 @@ export function TodayBoard({
           onExpand={notices.expand}
           renderRow={(row) => <NewNoticeRow row={row} />}
           more={notices.more}
+          extended={notices.extended}
+          endText='오늘 새 공고는 여기까지예요'
           empty={emptyOf('block.empty.today-notices')}
         />
         <TodayLanePanel<ResultRowView>
@@ -167,6 +169,8 @@ export function TodayBoard({
           onExpand={results.expand}
           renderRow={(row) => <ResultRow row={row} />}
           more={results.more}
+          extended={results.extended}
+          endText='오늘 개찰 결과는 여기까지예요'
           empty={emptyOf('block.empty.today-results')}
         />
         <SidoFilterPanel view={sidos} onToggle={filter.toggle} onClear={filter.clear} />
