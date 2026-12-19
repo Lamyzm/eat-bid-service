@@ -2,14 +2,11 @@ import { describe, expect, it } from 'bun:test';
 
 import { CUSTOMER_STATES, HELP_GUIDE_ANCHORS } from '@eatbid/state-words';
 
-import { HELP_GROUPS } from './help-guide';
+import { HELP_START_ID } from './help-cards';
+import { HELP_ARTICLES } from './help-guide';
 
-const articles = HELP_GROUPS.flatMap((group) => group.articles);
-const ids = [
-  ...HELP_GROUPS.map((group) => group.id),
-  ...articles.map((article) => article.id),
-  'contact'
-];
+const articles = HELP_ARTICLES;
+const ids = [HELP_START_ID, ...articles.map((article) => article.id)];
 
 describe('도움말 글 목록', () => {
   it('상태 사전에서 도움말이 있는 표지마다 같은 id의 글이 있다', () => {
@@ -28,7 +25,7 @@ describe('도움말 글 목록', () => {
     }
   });
 
-  it('묶음·글·문의 id가 서로 겹치지 않는다', () => {
+  it('시작하기 순서와 글 id가 서로 겹치지 않는다', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
