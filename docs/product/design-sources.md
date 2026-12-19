@@ -82,7 +82,7 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 | 성적 — 다시 계산한 성적의 모델별 줄 · 기간 고르기 | `/review` | — | https://claude.ai/artifact/N7Tfu7XK9X4LfvNACyGeXy A안 | 2026-12-16 | 사장님 "추천대로 해", #1041·#1049, PR #1043·#1059·#1070 | 확정 |
 | 성적 — 말 옆 물음표 풀이(아래 도움말 접기 대신) | `/review` | — | https://claude.ai/artifact/6NYEYG3qTeNebUKS77Teor A안 | 2026-12-17 | 위임(추천 A), #981, PR #993 | 확정 |
 | 성적 — 월간 리포트(사업장 10곳 이상 꼴) | `/review` 맨 위(R) | https://claude.ai/artifact/1zGqyCmHQ6ggiLWgk5JPNh 월간 리포트 A안 | — (#561 시안은 §4 `확인 필요`) | 2026-12-18 | PDR-0018, 10 §10.2, #744 | 확정 |
-| 도움말 | `/help` | — | — | — | 공개 도움말이 운영에 떠 있으나 시안 기록을 찾지 못함. §5 | 확인 필요 |
+| 도움말 | `/help` | — | https://claude.ai/artifact/CkCNL9XkeHLc1X5Da1m3PK B안 '패널에 뜬 표지로 찾기' | 2026-12-19 | 사장님이 세 방향(A 목차·B 표지·C 순서)에서 B안을 고름, PDR-0017 결정 7, #1145 | 확정 |
 | 약관 · 개인정보 처리방침 | `/terms`, `/privacy` | — | — | — | 글 화면. 문구 권위는 `docs/product/legal/` | 시안 없음 |
 | 로그인 뒤 계정 갈림 · 옛 주소 redirect | `/setup`·`/today`·`/floor` → 새 주소 | — | — | — | 화면이 없는 주소 이동 | 시안 없음 |
 
@@ -137,7 +137,7 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 1. 공고 상세 지도 시안(§4 `3FHRUa…`) — 어느 안으로 가는가, 아니면 폐기인가.
 2. #561 월간 리포트 시안(§4 `X2MVTD…`) — 리포트 화면의 고해상도 기준으로 쓰는가, 다음 묶음 와이어 A안만 기준인가.
 3. 눈에 띄는 기능 회색 시안(§4 `X5icvV…`) — 오늘 개찰 띠(a3) 말고 확정한 방향이 있는가.
-4. 공개 도움말 `/help`(§3.1) — 시안이 있었는가, 없으면 `시안 없음`으로 둔다.
+4. ~~공개 도움말 `/help`(§3.1)~~ — 2026-12-19 B안으로 확정(§3.1).
 5. 운영 화면 셋(§3.3: 운영 영역 3판, 어드민 정보 구조, 자리 지도) — 확정 시안으로 볼 것인가. 할 일 첫 화면은 2026-12-19 A안으로 확정했다.
 
 ## 6. 시안이 아닌 참고 자료
