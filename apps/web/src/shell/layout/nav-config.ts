@@ -49,13 +49,6 @@ export const mainMenu: readonly NavItem[] = [
 ];
 
 /**
- * 이용권이 없는 계정의 위 머리 메뉴다. 사이트에서 `내 계정`만 열리므로(ADR 0089 사용자 결정 F) 메뉴도 그 하나다(10-next-batch §10.2 이용권 대기).
- */
-export const accountOnlyMenu: readonly NavItem[] = [
-  { title: '내 계정', url: '/account', icon: 'settings' }
-];
-
-/**
  * 운영자에게만 보이는 메뉴다. 메뉴 넷 오른쪽 세로 구분선 뒤에 선다(admin-area §4). 운영자인지는 세션이 답하므로 이 목록을 그리는
  * 자리는 세션을 읽는 계정 쪽 leaf다 — 위 머리는 세션을 모른다.
  */

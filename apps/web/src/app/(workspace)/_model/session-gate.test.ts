@@ -8,7 +8,7 @@ const active = {
   kind: 'session',
   response: { state: 'active', account, principalId: '7', workspace, operator: false }
 } as const;
-const OPEN = { requested: '/results', onlyAccount: false } as const;
+const OPEN = { requested: '/results' } as const;
 
 describe('업무 route 세션 게이트 판정', () => {
   it('미로그인은 로그인 화면으로 보낸다', () => {
@@ -34,13 +34,12 @@ describe('업무 route 세션 게이트 판정', () => {
     } as const;
     expect(
       workspaceGateDecision(uninitialized, {
-        requested: '/account?next=%2Fwork',
-        onlyAccount: false
+        requested: '/account?next=%2Fwork'
       })
     ).toEqual({ kind: 'allow' });
     // 내 계정 아래 다른 탭은 계정이 있어야 읽으므로 시작하기로 보낸다.
     expect(
-      workspaceGateDecision(uninitialized, { requested: '/account/reports', onlyAccount: false })
+      workspaceGateDecision(uninitialized, { requested: '/account/reports' })
     ).toEqual({ kind: 'setup' });
   });
 
@@ -48,20 +47,9 @@ describe('업무 route 세션 게이트 판정', () => {
     expect(workspaceGateDecision(active, OPEN)).toEqual({ kind: 'allow' });
   });
 
-  it('이용권 없는 계정은 업무 화면 대신 내 계정으로 보내고 내 계정 탭들은 연다', () => {
-    expect(workspaceGateDecision(active, { requested: '/results', onlyAccount: true })).toEqual({
-      kind: 'account'
-    });
-    expect(workspaceGateDecision(active, { requested: '/account', onlyAccount: true })).toEqual({
-      kind: 'allow'
-    });
-    expect(
-      workspaceGateDecision(active, { requested: '/account/contact', onlyAccount: true })
-    ).toEqual({ kind: 'allow' });
-    // 앞만 같은 다른 주소는 내 계정이 아니다.
-    expect(workspaceGateDecision(active, { requested: '/accountx', onlyAccount: true })).toEqual({
-      kind: 'account'
-    });
+  it('이용권은 문을 닫지 않는다 — 활성 세션이면 어느 업무 화면이든 통과한다(#1157)', () => {
+    for (const requested of ['/results', '/work', '/review', '/analysis', '/account'])
+      expect(workspaceGateDecision(active, { requested })).toEqual({ kind: 'allow' });
   });
 
   it('인증 의존성이 없는 배포는 업무 화면을 열지 않고 진입 화면으로 보낸다', () => {
