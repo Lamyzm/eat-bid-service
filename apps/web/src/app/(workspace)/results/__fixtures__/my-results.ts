@@ -221,6 +221,47 @@ export interface MyLedgerQuery {
   readonly ids: readonly string[];
   /** `include=before-opening`을 보냈다. 첫 쪽(쪽 키·다시 읽기 없음)에만 개찰 전 줄을 싣는다. */
   readonly include?: boolean;
+  /** `include=opening-day`를 보냈다. 첫 쪽에만 머리 개표판 하루를 싣는다(#1143). */
+  readonly openingDay?: boolean;
+}
+
+const dayOf = (row: MyAuctionLedgerRowWire) =>
+  Temporal.Instant.from(row.openedAt).toZonedDateTimeISO('Asia/Seoul').toPlainDate().toString();
+
+/** 서버 개표판 하루를 흉내 낸다 — 이번 달이고 오늘 줄이 있으면 오늘, 아니면 그 달 장부 줄의 마지막 개찰 날이다. */
+function openingDayOf(input: {
+  readonly month: string;
+  readonly opened: readonly MyAuctionLedgerRowWire[];
+  readonly ahead: readonly MyAuctionLedgerRowWire[];
+}): MyAuctionLedgerV1Response['openingDay'] {
+  const hasToday =
+    input.month === RESULTS_MONTH &&
+    [...input.opened, ...input.ahead].some((row) => dayOf(row) === RESULTS_TODAY);
+  const latest = input.opened.map(dayOf).toSorted().at(-1) ?? null;
+  const day = hasToday ? RESULTS_TODAY : latest;
+  if (day === null) return null;
+  const rows = [
+    ...input.opened
+      .filter((row) => dayOf(row) === day)
+      .map((row) => ({ row, state: { kind: 'opened' as const, result: row.result } })),
+    ...input.ahead
+      .filter((row) => dayOf(row) === day)
+      .map((row) => ({ row, state: { kind: 'before-opening' as const } }))
+  ]
+    .toSorted(
+      (left, right) =>
+        Temporal.Instant.compare(
+          Temporal.Instant.from(left.row.openedAt),
+          Temporal.Instant.from(right.row.openedAt)
+        ) || Number(BigInt(left.row.auctionId) - BigInt(right.row.auctionId))
+    )
+    .map(({ row, state }) => ({
+      auctionId: row.auctionId,
+      businessId: row.businessId,
+      openedAt: row.openedAt,
+      state
+    }));
+  return { day, today: day === RESULTS_TODAY, total: rows.length, rows };
 }
 
 const isAhead = (row: MyAuctionLedgerRowWire) =>
@@ -311,6 +352,9 @@ export function myLedgerResponse(query: MyLedgerQuery): MyAuctionLedgerV1Respons
             }))
           }
         }
+      : {}),
+    ...(query.openingDay === true && query.cursor === null && query.ids.length === 0
+      ? { openingDay: openingDayOf({ month, opened: inMonth, ahead }) }
       : {}),
     meta: {
       asOf: RESULTS_NOW,

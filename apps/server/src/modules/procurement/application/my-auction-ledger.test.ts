@@ -109,6 +109,7 @@ function harness(options: {
     cursor: null,
     ids: null,
     includeBeforeOpening: false, includeBeforePass: false,
+    includeOpeningDay: false,
     ...overrides,
   });
   const run = (overrides: Partial<MyAuctionLedgerQuery> = {}) => Effect.runPromise(Effect.match(useCase.execute({ workspaceId: WORKSPACE, query: query(overrides) }), {
@@ -322,6 +323,50 @@ describe("계정 단위 장부의 개찰 전 줄(#1113)", () => {
     const reread = await run({ includeBeforeOpening: true, ids: [8201n] });
     if (reread._tag !== "Right") throw new Error("장부 읽기가 실패했다");
     expect(reread.right.beforeOpening).toBeNull();
+  });
+});
+
+describe("결과 머리 개표판의 하루(#1143)", () => {
+  const at = (text: string) => Temporal.Instant.from(text);
+  // 지금은 2026-11-20 12:00 KST다.
+  const observed: readonly ObservedLedgerRoundRecord[] = [
+    { registeredBusinessId: 3n, round: round(8301n, { rosterObserved: false, openedAt: at("2026-11-20T01:00:00Z") }) },
+    { registeredBusinessId: 3n, round: round(8302n, { rosterObserved: false, openedAt: at("2026-11-20T05:00:00Z") }) },
+    { registeredBusinessId: 3n, round: round(8303n, { rosterObserved: false, openedAt: at("2026-11-21T02:00:00Z") }) },
+  ];
+  const roster = [
+    fact(8401n, 7701n, { openedAt: at("2026-11-19T02:00:00Z"), awardDecision: null }),
+    // KST 11월 20일 08:30은 UTC로 19일이다 — 날은 KST로 묶는다.
+    fact(8402n, 7701n, { openedAt: at("2026-11-19T23:30:00Z") }),
+  ];
+
+  test("오늘 열렸거나 열릴 줄이 있으면 오늘이고, 결과 칩과 같은 결과 말과 개찰 전 표지를 이른 순으로 싣는다", async () => {
+    const { run } = harness({ observed, roster });
+    const result = await run({ includeOpeningDay: true, result: "won" });
+    if (result._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    const day = result.right.openingDay;
+    if (day === "not-asked" || day === null) throw new Error("개표판이 없다");
+    expect(day).toMatchObject({ day: "2026-11-20", today: true, total: 3 });
+    expect(day.rows.map((row) => [row.auctionAttemptId, row.state.kind])).toEqual([[8402n, "opened"], [8301n, "opened"], [8302n, "before-opening"]]);
+    expect(day.rows[1]?.state).toEqual({ kind: "opened", result: "roster-pending" });
+    // 개표판만 물으면 개찰 전 줄 칸은 싣지 않는다.
+    expect(result.right.beforeOpening).toBeNull();
+  });
+
+  test("지난달은 그 달 마지막 개찰 날이고, 줄이 없으면 null, 묻지 않거나 쪽 키 요청이면 싣지 않는다", async () => {
+    const { run } = harness({ roster: [fact(8501n, 7701n, { openedAt: at("2026-10-28T02:00:00Z") }), fact(8502n, 7701n, { openedAt: at("2026-10-14T02:00:00Z") })] });
+    const past = await run({ includeOpeningDay: true, month: kstMonth("2026-10") });
+    if (past._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(past.right.openingDay).toMatchObject({ day: "2026-10-28", today: false, total: 1 });
+    const empty = await harness({}).run({ includeOpeningDay: true });
+    if (empty._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(empty.right.openingDay).toBeNull();
+    const plain = await run();
+    if (plain._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(plain.right.openingDay).toBe("not-asked");
+    const reread = await run({ includeOpeningDay: true, ids: [8501n] });
+    if (reread._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(reread.right.openingDay).toBe("not-asked");
   });
 });
 

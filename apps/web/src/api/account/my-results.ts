@@ -58,7 +58,7 @@ export async function getMyLedgerWith(
   const firstPage = input.cursor === undefined && input.ids === undefined;
   const beforePass = input.beforePass !== false;
   const include = [
-    ...(firstPage ? (['before-opening'] as const) : []),
+    ...(firstPage ? (['before-opening', 'opening-day'] as const) : []),
     ...(beforePass ? (['before-pass'] as const) : [])
   ];
   const query = operation.querySchema.parse({
@@ -66,8 +66,8 @@ export async function getMyLedgerWith(
     ...(result === null || result === 'before-opening' ? {} : { result }),
     ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
     ...(input.ids === undefined ? {} : { ids: [...input.ids] }),
-    // 개찰 전 줄은 첫 쪽에서만 묻는다. 서버도 쪽 키·다시 읽기 요청에는 싣지 않는다. 지난 줄의 이용권 전 값은 쪽마다 묻는다 — 지난
-    // 공고의 eatbid 값은 이용권과 상관없이 보인다(12-14 결정, #1150).
+    // 개찰 전 줄과 머리 개표판 하루(#1143)는 첫 쪽에서만 묻는다. 서버도 쪽 키·다시 읽기 요청에는 싣지 않는다. 지난 줄의 이용권 전
+    // 값은 쪽마다 묻는다 — 지난 공고의 eatbid 값은 이용권과 상관없이 보인다(12-14 결정, #1150).
     ...(include.length === 0 ? {} : { include })
   });
   try {

@@ -19,6 +19,19 @@ export function toMyAuctionLedgerResponse(record: MyAuctionLedgerRecord): MyAuct
     ...(record.beforeOpening === null ? {} : {
       beforeOpening: { total: record.beforeOpening.total, rows: record.beforeOpening.rows.map((row) => rowWire(row)) },
     }),
+    ...(record.openingDay === "not-asked" ? {} : {
+      openingDay: record.openingDay === null ? null : {
+        day: record.openingDay.day,
+        today: record.openingDay.today,
+        total: record.openingDay.total,
+        rows: record.openingDay.rows.map((row) => ({
+          auctionId: bigintText(row.auctionAttemptId),
+          businessId: bigintText(row.registeredBusinessId),
+          openedAt: instantText(row.openedAt),
+          state: row.state.kind === "opened" ? { kind: "opened", result: row.state.result } : { kind: "before-opening" },
+        })),
+      },
+    }),
     meta: {
       asOf: instantText(record.asOf),
       calculationVersion: record.calculationVersion,

@@ -50,6 +50,11 @@ describe("계정 단위 장부 query(#924)", () => {
     expect(myAuctionLedgerQuerySchema.safeParse({ result: "before-opening" }).success).toBe(false);
   });
 
+  test("개표판 하루는 include=opening-day로 부르고 개찰 전과 함께 보낼 수 있다(#1143)", () => {
+    expect(myAuctionLedgerQuerySchema.parse({ include: "opening-day" })).toEqual({ include: ["opening-day"] });
+    expect(myAuctionLedgerQuerySchema.parse({ include: ["before-opening", "opening-day"] })).toEqual({ include: ["before-opening", "opening-day"] });
+  });
+
   test("바뀐 줄은 보낸 회차 요약 build가 있어야 한다", () => {
     expect(myAuctionLedgerArrivalsQuerySchema.safeParse({ month: "2026-11" }).success).toBe(false);
     expect(myAuctionLedgerArrivalsQuerySchema.parse({ sinceBuildId: "40", businessId: "101" })).toEqual({ sinceBuildId: "40", businessId: ["101"] });
@@ -83,6 +88,21 @@ describe("계정 단위 장부 응답(#924)", () => {
     const withBefore = { ...response, beforeOpening: before };
     expect(myAuctionLedgerV1ResponseSchema.parse(withBefore)).toEqual(withBefore);
     expect(myAuctionLedgerV1ResponseSchema.safeParse({ ...response, beforeOpening: { total: 1, rows: [row] } }).success).toBe(false);
+
+    // 개표판 줄은 결과 말이 난 줄과 개찰 전 줄을 kind로 가른다. 개찰 전 줄에 결과 말을 붙이면 거른다(#1143).
+    const openingDay = {
+      day: "2026-11-18",
+      today: true,
+      total: 2,
+      rows: [
+        { auctionId: "7", businessId: "101", openedAt: "2026-11-18T02:00:00Z", state: { kind: "opened", result: "won" } },
+        { auctionId: "8", businessId: "101", openedAt: "2026-11-18T04:00:00Z", state: { kind: "before-opening" } },
+      ],
+    };
+    expect(myAuctionLedgerV1ResponseSchema.parse({ ...response, openingDay })).toEqual({ ...response, openingDay });
+    expect(myAuctionLedgerV1ResponseSchema.parse({ ...response, openingDay: null }).openingDay).toBeNull();
+    const mixed = { ...openingDay, rows: [{ ...openingDay.rows[1], state: { kind: "before-opening", result: "won" } }] };
+    expect(myAuctionLedgerV1ResponseSchema.safeParse({ ...response, openingDay: mixed }).success).toBe(false);
   });
 
   test("바뀐 줄은 공고·사업장 키만 싣거나 다시 읽기 하나다", () => {

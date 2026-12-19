@@ -3,7 +3,7 @@
  */
 import { z } from "zod";
 
-import { kstMonthTextSchema } from "../../../atoms/calendar";
+import { kstDateTextSchema, kstMonthTextSchema } from "../../../atoms/calendar";
 import { nonNegativeCountSchema } from "../../../atoms/count";
 import { positiveBigintTextSchema } from "../../../atoms/identifier";
 import { instantTextSchema } from "../../../atoms/instant";
@@ -60,6 +60,39 @@ export const myAuctionLedgerBeforeOpeningSchema = z.strictObject({
   rows: z.array(auctionLedgerRowSchema).max(myAuctionLedgerBeforeOpeningMaxRows),
 }).meta({ id: "MyAuctionLedgerBeforeOpening" });
 
+/** 개표판 하루에 싣는 줄 상한이다. 성수기 하루 계정 10곳 × 공고 수십이 수백 줄이라 넉넉히 두고, 넘으면 `total`로 잘린 것을 알린다. */
+export const myAuctionLedgerOpeningDayMaxRows = 1000;
+
+/**
+ * 개표판 줄 하나(공고 × 사업장)의 자리다. 결과가 난 줄은 장부와 같은 결과 말을 싣고, 아직 개찰하지 않은 줄은 결과 말 없이 `before-opening`이다 —
+ * 개찰 전 줄을 결과 union에 섞지 않는 규칙(#1113)을 그대로 지킨다.
+ */
+export const myAuctionLedgerOpeningDayRowSchema = z.strictObject({
+  auctionId: positiveBigintTextSchema,
+  businessId: positiveBigintTextSchema,
+  openedAt: instantTextSchema,
+  state: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("opened"), result: myAuctionLedgerResultSchema }),
+    z.strictObject({ kind: z.literal("before-opening") }),
+  ]),
+}).meta({ id: "MyAuctionLedgerOpeningDayRow" });
+
+/**
+ * 결과 `내 공고` 머리 개표판의 하루다(`include=opening-day`, #1143). 고른 달이 이번 달이고 오늘 개찰하는(했거나 할) 내 줄이 있으면 오늘,
+ * 아니면 고른 달에서 내 줄이 마지막으로 개찰한 날이다.
+ *
+ * - 사업장·찾기 조건은 따르고 결과 조건은 따르지 않는다(결과 칩과 같다). 그날 줄은 쪽과 상관없이 다 센다 — 쪽 줄로 세면 쪽 밖 줄이 빠진다.
+ * - `rows`는 개찰 이른 순이다. `total`이 `rows` 수보다 크면 상한에서 잘렸다.
+ * - 고른 달에 내 줄이 하나도 없으면 null이다.
+ */
+export const myAuctionLedgerOpeningDaySchema = z.strictObject({
+  day: kstDateTextSchema,
+  /** 그날이 서버 시계의 오늘인가다. 오늘이면 화면이 지금 선을 긋는다. */
+  today: z.boolean(),
+  total: nonNegativeCountSchema,
+  rows: z.array(myAuctionLedgerOpeningDayRowSchema).max(myAuctionLedgerOpeningDayMaxRows),
+}).meta({ id: "MyAuctionLedgerOpeningDay" });
+
 /**
  * 계정의 고른 사업장들이 고른 개찰 달에 넣은 공고 장부 한 쪽이다.
  *
@@ -80,6 +113,8 @@ export const myAuctionLedgerV1ResponseSchema = z.strictObject({
   nextCursor: z.string().min(3).max(64).nullable(),
   /** `include=before-opening`을 보낸 첫 쪽에만 싣는다. */
   beforeOpening: myAuctionLedgerBeforeOpeningSchema.optional(),
+  /** `include=opening-day`를 보낸 첫 쪽에만 싣는다. 고른 달에 내 줄이 없으면 null이다. */
+  openingDay: myAuctionLedgerOpeningDaySchema.nullable().optional(),
   meta: z.strictObject({
     asOf: instantTextSchema,
     calculationVersion: z.string().min(1).max(32),
@@ -93,4 +128,6 @@ export const myAuctionLedgerV1ResponseSchema = z.strictObject({
 export type MyAuctionLedgerResult = z.infer<typeof myAuctionLedgerResultSchema>;
 export type MyAuctionLedgerRowWire = z.output<typeof myAuctionLedgerRowSchema>;
 export type MyAuctionLedgerBeforeOpeningWire = z.output<typeof myAuctionLedgerBeforeOpeningSchema>;
+export type MyAuctionLedgerOpeningDayWire = z.output<typeof myAuctionLedgerOpeningDaySchema>;
+export type MyAuctionLedgerOpeningDayRowWire = z.output<typeof myAuctionLedgerOpeningDayRowSchema>;
 export type MyAuctionLedgerV1Response = z.output<typeof myAuctionLedgerV1ResponseSchema>;

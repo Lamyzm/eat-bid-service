@@ -66,8 +66,12 @@ test.beforeEach(async ({ page }) => {
 async function openResults(page: Page, width: number, path = '/results') {
   await page.setViewportSize({ width, height: width === 400 ? 860 : 900 });
   await page.goto(path);
-  await expect(page.locator('[data-slot="results-hero"]')).toBeVisible();
+  // 이번 달·그날 줄이 있는 달은 머리가 개표판이고(#1143) 그 밖은 답 상자다.
+  await expect(head(page)).toBeVisible();
 }
+
+const head = (page: Page) =>
+  page.locator('[data-slot="results-hero"], section[data-slot="opening-board"]');
 
 /** 표지 읽기 주기(30초)를 시계로 앞당겨 `expected`가 보일 때까지 다음 읽기를 부른다. */
 async function pollUntil(page: Page, expected: Locator) {
@@ -118,6 +122,62 @@ test.describe('사업장 10곳', () => {
     await expect(list(page).getByText(/개찰 전 4건 · 다음 개찰은 13:00/)).toBeVisible();
   });
 
+  test('머리 개표판은 오늘 열린 내 공고와 결과별 줄 수, 시각 칸과 지금 선을 그리고 들어오는 결과가 판 아래를 밀지 않는다(#1143)', async ({
+    page
+  }) => {
+    await page.clock.install({ time: new Date(RESULTS_NOW) });
+    await openResults(page, 1366);
+    const board = page.locator('section[data-slot="opening-board"]');
+    await expect(board.getByRole('heading', { name: '12월 14일(월) 개찰' })).toBeVisible();
+    await expect(board).toContainText('오늘 개찰하는 내 공고');
+    await expect(board).toContainText('지금 11:20');
+    await expect(board).toContainText('10시 정각에 내 공고 4건이 한꺼번에 개찰됐어요.');
+    await expect(board.locator('.opening-board-col')).toHaveCount(5);
+    const top = await list(page).boundingBox();
+    // 화면 흔들림: 첫 화면 뒤에 쌓인 결과 판 안의 layout-shift를 센다(위 머리 셸·판 머리 수집 글은 뺀다). 들어옴이 판을 키우면 목록 머리가 움직인다. 실패하면 움직인 요소를 함께 낸다.
+    await page.evaluate(() => {
+      const store = window as unknown as { boardShift: string[] };
+      store.boardShift = [];
+      new PerformanceObserver((entries) => {
+        for (const entry of entries.getEntries() as unknown as {
+          value: number;
+          hadRecentInput: boolean;
+          sources: {
+            node?: Element;
+            previousRect: DOMRectReadOnly;
+            currentRect: DOMRectReadOnly;
+          }[];
+        }[])
+          if (!entry.hadRecentInput)
+            for (const source of entry.sources)
+              // 결과 판 안(개표판과 그 아래 조건 줄·목록)만 센다. 위 머리 셸과 판 머리 수집 글(`마지막 수집 N분 전`)의 글 폭
+              // 흔들림은 개표판 밖의 기존 부품이라 따로 본다.
+              if (
+                source.node?.closest('[data-slot="results-board"]') != null &&
+                source.node.closest('[data-slot="intake-header"]') == null
+              )
+                store.boardShift.push(
+                  `${entry.value} ${source.node?.outerHTML.slice(0, 160)} ${source.previousRect.x},${source.previousRect.y} → ${source.currentRect.x},${source.currentRect.y}`
+                );
+      }).observe({ type: 'layout-shift', buffered: false });
+    });
+    await stageIntake(page, { build: NEXT_BUILD });
+    await page.route(
+      `**${myAuctionLedgerV1Operations.listMyAuctionLedgerArrivals.openApiPath}*`,
+      (route) =>
+        route.fulfill({
+          json: { kind: 'rows', ids: [], throughBuildId: NEXT_BUILD, asOf: ARRIVED_AT }
+        })
+    );
+    // 느린 기계에서는 한 번 당긴 읽기가 늦게 끝난다. 다른 들어옴 시험처럼 보일 때까지 다음 읽기를 부른다.
+    await pollUntil(page, board.locator('.opening-board-now').getByText('지금 11:31'));
+    expect(
+      await page.evaluate(() => (window as unknown as { boardShift: string[] }).boardShift)
+    ).toEqual([]);
+    expect((await list(page).boundingBox())?.y).toBe(top?.y);
+    await page.screenshot({ path: `${SHOTS}/board-10-1366.png` });
+  });
+
   test('사업장 칩은 사업장 수를 말하고, 같은 공고 둘째 줄은 낙찰 값·업체를 비우며 멈춤은 회색 칩이다', async ({
     page
   }) => {
@@ -152,7 +212,9 @@ test.describe('사업장 10곳', () => {
     page
   }) => {
     await openResults(page, 1366);
-    await expect(page.locator('[data-slot="results-hero"]')).toContainText(/개찰 전 \d+건/);
+    await expect(
+      page.getByRole('group', { name: '결과별 사업장 줄' }).locator('dl > div').last()
+    ).toContainText(/개찰 전\s*\d+줄/);
     const chip = page.getByRole('radio', { name: /개찰 전/ });
     await expect(chip).toBeEnabled();
     await chip.click();
@@ -304,7 +366,7 @@ test.describe('사업장 3곳', () => {
     await page.keyboard.press('Escape');
     await page.screenshot({ path: `${SHOTS}/mine-3-1366.png` });
     await page.setViewportSize({ width: 2560, height: 900 });
-    await expect(page.locator('[data-slot="results-hero"]')).toBeVisible();
+    await expect(head(page)).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/mine-3-2560.png` });
   });
 });
