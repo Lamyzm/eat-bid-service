@@ -1,7 +1,7 @@
-<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261216231438_value_check_target_period/snapshot.json -->
+<!-- 생성물이다. 직접 편집하지 않고 `pnpm architecture:erd:write`로 다시 만든다. 원천: packages/db/drizzle/20261219201253_value_model_score_round/snapshot.json -->
 # `mart` 스키마 ERD
 
-Drizzle 마이그레이션 `20261216231438_value_check_target_period`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 18개.
+Drizzle 마이그레이션 `20261219201253_value_model_score_round`의 snapshot에서 만든 표·컬럼·외래키 그림이다. 표 19개.
 다른 스키마의 표는 관계선에만 `schema__table`로 나타난다. 의미와 불변식은
 [domain-and-data.md](../domain-and-data.md)와 [수집 쓰기 지도](../ingestion-write-map.md)가 설명한다.
 
@@ -246,6 +246,22 @@ erDiagram
         varchar_32 calc_version
         timestamptz computed_at
     }
+    value_model_score_round {
+        bigint build_id PK, FK
+        bigint supplier_party_id PK
+        bigint auction_attempt_id PK
+        bigint auction_revision_id
+        date award_month_kst
+        varchar_8 model_id PK
+        integer multiple_ten_thousandths
+        boolean replay_awarded
+        boolean in_sample
+        bigint computed_in_build_id
+        uuid source_release_id
+        uuid publication_id
+        varchar_32 calc_version
+        timestamptz computed_at
+    }
     value_model_score_target {
         bigint build_id PK, FK
         bigint supplier_party_id PK
@@ -286,6 +302,7 @@ erDiagram
     build ||--o{ open_auction_snapshot : "build_id"
     build ||--o{ org_round_summary : "build_id"
     build ||--o{ value_model_score : "build_id"
+    build ||--o{ value_model_score_round : "build_id"
     build ||--o{ value_model_score_target : "build_id"
     build ||--o{ win_rate_distribution_monthly : "build_id"
     core__auction_attempt ||--o{ build_stale_auction : "auction_attempt_id"

@@ -11,6 +11,7 @@
    달만 보므로 한 시장으로 열두 달을 재생해도 미래가 새지 않는다(`learned_pick/features.py`). 덩이를 나누는 까닭은 메모리다 — 시장을
    한 번에 42달 읽으면 재생 단계 한도(3Gi)를 넘을 수 있고, 덩이마다 같은 창이면 기간이 길어도 최대 메모리는 지금과 같다.
 4. 달마다 업체가 실제로 낸 하한 90% 공고를 B0(지금 서버 계산식), V6(서버와 같은 실험실 동결본), 그 달의 K2 보관 모형으로 다시 굴리고, 업체 실제 값의 같은 숫자를 함께 낸다.
+   값을 낸 모델은 공고마다의 배수·재생 낙찰·표본 안 여부도 함께 낸다(`mart.value_model_score_round`, ADR 0128) — 화면의 `eatbid 값이었다면`이 읽는다.
 5. 채움·검증·활성화. 도중에 실패하면 build를 `failed`로 남긴다 — 그 대상은 운영자가 빼고 다시 넣을 때까지 다시 집지 않는다.
 
 `calc_version`은 (규칙 판, 새로 계산할 대상, 옮길 대상, 뺄 대상, 직전 활성 build)의 지문이다. 직전 활성 build를 싣는 까닭은 값 build와
@@ -57,6 +58,7 @@ from eatbid.value_check.replay import (
     actual_score,
     b0_pick,
     compare,
+    outcome_of,
     replay_rounds,
 )
 from eatbid.value_check.results import ValueCheckReplayResult
@@ -64,6 +66,7 @@ from eatbid.value_check.segment import V6_MODEL_VERSION, v6_pick
 from eatbid.value_check.store import (
     ComputeTarget,
     PsycopgValueCheckStore,
+    RoundRow,
     ScoreBuildPlan,
     ScoreRow,
 )
@@ -76,6 +79,10 @@ CHUNK_MONTHS = 12
 # 덩이의 가장 이른 재생 달의 K2 기억(석 달)과 그 기억의 시장 특징(석 달)까지 읽는다.
 READ_WINDOW_MONTHS = CHUNK_MONTHS + 2 * WINDOW_MONTHS
 _KST = ZoneInfo("Asia/Seoul")
+# 모델 구조·상수를 고른 실험실 개발 달의 끝(2026-04)이다. 확인 달 2026-05~11은 봉인 채점이었다(ADR 0076 Context, ADR 0122). 이 달까지의
+# 재생은 그 모델을 고를 때 본 달이라 표본 안이다(ADR 0128). B0는 고른 달이 없는 기준 규칙이라 늘 표본 밖이다. K2 달 보관 모형은 그 달
+# 앞(M−2)까지만 학습했으므로 학습 기간이 그 달에 닿지 않는다.
+DEVELOPMENT_THROUGH_MONTH: dict[str, int] = {"k2": 2026 * 12 + 3, "v6": 2026 * 12 + 3}
 
 
 class ValueCheckComputeError(RuntimeError):
@@ -201,6 +208,43 @@ def _row(
     )
 
 
+def in_sample(model_id: str, month: int) -> bool:
+    """그 달 재생이 모델을 고를 때 본 달인가(모듈 상수 `DEVELOPMENT_THROUGH_MONTH`)."""
+    through = DEVELOPMENT_THROUGH_MONTH.get(model_id)
+    return through is not None and month <= through
+
+
+@dataclass(frozen=True, slots=True)
+class FirmScore:
+    """업체 하나의 달 성적 줄과 그 줄을 만든 공고마다의 재생 값이다. 둘은 같은 계산의 두 모습이다(ADR 0128)."""
+
+    rows: list[ScoreRow]
+    rounds: list[RoundRow]
+
+
+def _round_rows(
+    month: int,
+    model_id: Any,
+    rounds: Sequence[ReplayRound],
+    multiples: Sequence[int],
+    revisions: Mapping[int, int],
+) -> list[RoundRow]:
+    """모델 값 하나하나를 달 성적과 같은 판정(eaT 올림 금액, #1061)으로 다시 굴린 공고 줄이다."""
+    sample = in_sample(str(model_id), month)
+    return [
+        RoundRow(
+            auction_attempt_id=round_.attempt_id,
+            auction_revision_id=revisions[round_.attempt_id],
+            award_month=month_first_day(month),
+            model_id=model_id,
+            multiple_ten_thousandths=int(multiple),
+            replay_awarded=outcome_of(round_, multiple / 10000, eat_amount=True).won,
+            in_sample=sample,
+        )
+        for round_, multiple in zip(rounds, multiples, strict=True)
+    ]
+
+
 def score_firm(
     market: PastMarket,
     firm: int,
@@ -209,11 +253,18 @@ def score_firm(
     auctions: Mapping[int, AuctionInput],
     planned_ratios: Mapping[int, Decimal],
     base_amounts: Mapping[int, Decimal],
-) -> list[ScoreRow]:
-    """달마다 B0·V6·K2 세 줄을 낸다. 공고 사전은 공고 번호로 찾는다."""
+) -> FirmScore:
+    """달마다 B0·V6·K2 세 줄과, 값을 낸 모델의 공고 줄을 낸다. 공고 사전은 공고 번호로 찾는다."""
     rows: list[ScoreRow] = []
+    round_rows: list[RoundRow] = []
+    attempt_column = market.int_column("attempt_id")
+    revision_column = market.int_column("revision_id")
     for month in months:
         cells = market.firm_rounds(firm, [month])
+        revisions = {
+            int(attempt_column[cell]): int(revision_column[cell])
+            for cell in cells.tolist()
+        }
         rounds: list[ReplayRound] = replay_rounds(
             market, firm, cells, dict(planned_ratios), dict(base_amounts)
         )
@@ -228,6 +279,9 @@ def score_firm(
         else:
             score = compare(rounds, [b0 / 10000] * len(rounds))
             rows.append(_row(month, "b0", B0_MODEL_VERSION, actual, score, "computed"))
+            round_rows.extend(
+                _round_rows(month, "b0", rounds, [b0] * len(rounds), revisions)
+            )
         v6 = v6_pick(market, firm, month, cells.tolist())
         if v6 is None:
             rows.append(
@@ -238,6 +292,7 @@ def score_firm(
         else:
             score = compare(rounds, [multiple / 10000 for multiple in v6])
             rows.append(_row(month, "v6", V6_MODEL_VERSION, actual, score, "computed"))
+            round_rows.extend(_round_rows(month, "v6", rounds, v6, revisions))
         model = models.get(month)
         if model is None:
             rows.append(_row(month, "k2", None, actual, None, "no-model"))
@@ -256,7 +311,12 @@ def score_firm(
                 )
         score = compare(rounds, [pick.multiple / 10000 for pick in picks])
         rows.append(_row(month, "k2", model.version, actual, score, "computed"))
-    return rows
+        round_rows.extend(
+            _round_rows(
+                month, "k2", rounds, [pick.multiple for pick in picks], revisions
+            )
+        )
+    return FirmScore(rows=rows, rounds=round_rows)
 
 
 @dataclass(frozen=True, slots=True)
@@ -375,6 +435,7 @@ def run_value_check_replay(
     try:
         if opened.status == "building":
             rows: list[ScoreRow] = []
+            round_rows: list[RoundRow] = []
             if compute is not None:
                 firm = compute.supplier_party_id
                 for chunk_first, chunk_last in month_chunks(first, last):
@@ -384,17 +445,17 @@ def run_value_check_replay(
                     )
                     read_seconds += time.monotonic() - started
                     started = time.monotonic()
-                    rows.extend(
-                        score_firm(
-                            chunk.market,
-                            firm,
-                            list(range(chunk_first, chunk_last + 1)),
-                            {m: replay_model_of(a) for m, a in chunk.models.items()},
-                            chunk.auctions,
-                            chunk.planned,
-                            chunk.bases,
-                        )
+                    scored = score_firm(
+                        chunk.market,
+                        firm,
+                        list(range(chunk_first, chunk_last + 1)),
+                        {m: replay_model_of(a) for m, a in chunk.models.items()},
+                        chunk.auctions,
+                        chunk.planned,
+                        chunk.bases,
                     )
+                    rows.extend(scored.rows)
+                    round_rows.extend(scored.rounds)
                     compute_seconds += time.monotonic() - started
                     # 다음 덩이를 읽기 전에 이 덩이의 시장을 놓는다. 둘을 함께 쥐면 최대 메모리가 두 배가 된다.
                     del chunk
@@ -405,6 +466,7 @@ def run_value_check_replay(
                 keep=keep_ids,
                 compute=compute,
                 rows=rows,
+                rounds=round_rows,
                 read_seconds=read_seconds,
                 compute_seconds=compute_seconds,
             )
