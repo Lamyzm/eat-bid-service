@@ -43,7 +43,7 @@ export type AuctionLedgerScope =
     readonly kind: "organization";
     readonly organizationId: bigint;
     readonly months: number;
-    /** 참이면 줄마다 낙찰 업체를 싣는다(`include=winner`). */
+    /** 참이면 줄마다 낙찰 업체를 싣는다(`include=winner`·`include=winner-party`). */
     readonly withWinner: boolean;
   };
 

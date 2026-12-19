@@ -249,6 +249,31 @@ describe('학교 상세 조립', () => {
     });
   });
 
+  test('장부를 include=winner-party로 읽어 낙찰 업체 id를 지난 공고 줄의 묶는 열쇠로 옮긴다', async () => {
+    const asked: string[] = [];
+    const winnerRows = rows().map((line) =>
+      line.auctionId === '2'
+        ? { ...line, winner: { name: '가야축산', supplierPartyId: '900' } }
+        : line
+    );
+    const view = ready(
+      await loadOrganization(
+        dependencies({
+          readLedger: async (input) => {
+            asked.push(input.include);
+            return ledger(winnerRows);
+          }
+        })
+      )
+    );
+    expect(asked).toEqual(['winner-party']);
+    expect(view.past.rows.find((line) => line.auctionId === '2')).toMatchObject({
+      winnerName: '가야축산',
+      winnerKey: '900'
+    });
+    expect(view.past.rows.find((line) => line.auctionId === '3')?.winnerKey).toBeNull();
+  });
+
   test('내 사업장이 딴 공고는 낙찰 업체 칸에 사업장 이름과 내 사업장 표지를 둔다', async () => {
     const view = ready(await loadOrganization(dependencies()));
     expect(view.past.rows[0]).toMatchObject({ winnerName: '오뚜기축산', winnerMine: true });

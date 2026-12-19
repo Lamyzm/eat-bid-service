@@ -102,6 +102,7 @@ function pastRow(
     gapPp,
     gapText: gapPp === null ? null : formatPercentPointDelta(gapPp),
     winnerName: winnerMine ?? row.winner?.name ?? null,
+    winnerKey: row.winner?.supplierPartyId ?? null,
     winnerMine: winnerMine !== null,
     recent: withinMonths(row.openedAt, asOf, 6),
     own,

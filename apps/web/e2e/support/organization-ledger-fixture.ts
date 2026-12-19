@@ -131,7 +131,22 @@ function own(value: string | null, floor: string, won: boolean) {
   return { value: ledgerValue(value), belowFloor: Number(value) < Number(floor), won };
 }
 
-function ledgerRows(businessIds: readonly string[]) {
+/**
+ * 낙찰 업체 칸이다. 업체 id는 `include=winner-party`로 물었을 때만 싣는다(서버와 같은 opt-in). 바깥 업체 id는 자주 넣는 업체 응답과 같은
+ * `5100 + 차례`이고, 첫 사업장이 딴 공고는 그 사업장의 업체 id다.
+ */
+function winnerOf(winner: number, firstParty: string | undefined, withParty: boolean) {
+  const name = winner === -1 ? '오뚜기축산' : (WINNERS[winner] ?? null);
+  const supplierPartyId = winner === -1 ? firstParty : String(5100 + winner);
+  return withParty && supplierPartyId !== undefined ? { name, supplierPartyId } : { name };
+}
+
+function ledgerRows(
+  businesses: readonly { businessId: string; supplierPartyId: string }[],
+  withParty: boolean
+) {
+  const businessIds = businesses.map((business) => business.businessId);
+  const firstParty = businesses[0]?.supplierPartyId;
   return NOTICES.flatMap(
     ([day, floorRate, floor, winning, bidders, base, winner, first, second], index) =>
       businessIds.map((businessId, position) => {
@@ -167,10 +182,7 @@ function ledgerRows(businessIds: readonly string[]) {
           baseAmount: { amount: `${base}.00`, currency: 'KRW' as const },
           floorRate: { value: floorRate, unit: 'percentage-points' as const },
           bidderCount: bidders,
-          winner:
-            winning === 'failed'
-              ? null
-              : { name: winner === -1 ? '오뚜기축산' : (WINNERS[winner] ?? null) }
+          winner: winning === 'failed' ? null : winnerOf(winner, firstParty, withParty)
         };
       })
   );
@@ -192,7 +204,14 @@ function notFound(operation: {
 function ledger(request: Request, empty: boolean): Response {
   const businesses = sessionBusinesses(request);
   const body = {
-    ...ledgerResponse(empty ? [] : ledgerRows(businesses.map((business) => business.businessId))),
+    ...ledgerResponse(
+      empty
+        ? []
+        : ledgerRows(
+            businesses,
+            new URL(request.url).searchParams.get('include') === 'winner-party'
+          )
+    ),
     asOf: AS_OF,
     window: WINDOW,
     businesses: businesses.map((business) => ({ businessId: business.businessId, linked: true }))

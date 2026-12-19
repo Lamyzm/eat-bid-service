@@ -9,7 +9,7 @@ import {
 import { z } from "zod";
 
 import { baseRelativeBidRateWire, bidRateWire, bigintText, instantText } from "../../../../platform/http/wire";
-import type { AuctionLedgerRowRecord, LedgerBeforePass, LedgerRowFacts, LedgerValue } from "../../application/auction-ledger-row";
+import type { AuctionLedgerRowRecord, LedgerBeforePass, LedgerRowFacts, LedgerValue, LedgerWinner } from "../../application/auction-ledger-row";
 import type { AuctionLedgerRecord } from "../../application/get-auction-ledger";
 
 export function valueWire(value: LedgerValue): AuctionLedgerValueWire;
@@ -51,21 +51,32 @@ function beforePassWire(beforePass: LedgerBeforePass | null): AuctionLedgerBefor
   };
 }
 
-/** 장부 줄 하나의 공개 꼴이다. 계정 단위 장부(#924)도 같은 변환으로 싣는다. */
-export function rowWire(row: AuctionLedgerRowRecord): AuctionLedgerRowWire {
+/**
+ * 장부 줄 하나의 공개 꼴이다. 계정 단위 장부(#924)도 같은 변환으로 싣는다. 낙찰 업체 id는 `winnerParty`가 참일 때만 싣는다 — 그 key를
+ * 모르는 옛 web이 strict 응답 검증으로 장부를 거부하지 않게 `include=winner-party`를 물은 요청에만 낸다(#1119).
+ */
+export function rowWire(row: AuctionLedgerRowRecord, winnerParty = false): AuctionLedgerRowWire {
   const { eatbid } = row;
   return {
     ...ledgerRowBaseWire(row),
     eatbid: eatbid.state === "value"
       ? { state: "value", value: valueWire(eatbid.value), modelVersion: eatbid.modelVersion }
       : { state: "none", reason: eatbid.reason },
-    ...(row.winner === undefined ? {} : { winner: row.winner === null ? null : { name: row.winner.label } }),
+    ...(row.winner === undefined ? {} : { winner: winnerWire(row.winner, winnerParty) }),
     ...(row.beforePass === undefined ? {} : { beforePass: beforePassWire(row.beforePass) }),
   };
 }
 
-export function toAuctionLedgerResponse(record: AuctionLedgerRecord): AuctionLedgerV1Response {
-  const rows = record.rows.map(rowWire);
+function winnerWire(winner: LedgerWinner | null, winnerParty: boolean): AuctionLedgerRowWire["winner"] {
+  if (winner === null) return null;
+  return winnerParty ? { name: winner.label, supplierPartyId: bigintText(winner.supplierPartyId) } : { name: winner.label };
+}
+
+export function toAuctionLedgerResponse(
+  record: AuctionLedgerRecord,
+  options: { readonly winnerParty?: boolean } = {},
+): AuctionLedgerV1Response {
+  const rows = record.rows.map((row) => rowWire(row, options.winnerParty === true));
   const outcomes = (state: AuctionLedgerRowRecord["outcome"]["state"]) => record.rows.filter((row) => row.outcome.state === state).length;
   return {
     asOf: instantText(record.asOf),

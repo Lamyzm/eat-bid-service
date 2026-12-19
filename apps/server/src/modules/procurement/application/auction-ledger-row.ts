@@ -46,8 +46,9 @@ export interface LedgerOwnBid {
   readonly won: boolean;
 }
 
-/** 낙찰 업체다. 이름은 표시용 관측 라벨이라 없을 수 있다. */
+/** 낙찰 업체다. 업체 id가 묶는 열쇠이고, 이름은 표시용 관측 라벨이라 없을 수 있다(AGENTS 2). */
 export interface LedgerWinner {
+  readonly supplierPartyId: bigint;
   readonly label: string | null;
 }
 
@@ -198,7 +199,7 @@ export function roundWinnerOf(
 ): LedgerWinner | null | undefined {
   if (fact.winnerParty === undefined) return undefined;
   if (outcome.state !== "awarded" || fact.winnerParty === null) return null;
-  return { label: fact.winnerParty.label };
+  return { supplierPartyId: fact.winnerParty.supplierPartyId, label: fact.winnerParty.label };
 }
 
 function monthStart(month: KstMonth): Temporal.Instant {

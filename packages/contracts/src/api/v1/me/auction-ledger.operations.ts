@@ -21,10 +21,11 @@ export const businessAuctionLedgerQuerySchema = z.strictObject({
 
 /**
  * 기관별 장부의 덧붙일 칸이다. `include=winner`면 줄마다 낙찰 업체 이름(`winner`)을 싣는다 — 학교 화면의 지난 공고가 쓴다(#315).
- * 명단을 한 번 더 읽어 무거우므로 켤 때만 받고, 늘 실으면 배포 중 옛 web이 응답을 통째로 거부한다.
+ * `include=winner-party`면 이름에 업체 id(`winner.supplierPartyId`)까지 싣는다 — 학교 화면 낙찰 업체 판이 지난 공고 조건으로 거른
+ * 공고를 업체마다 센다(#1119). 명단을 한 번 더 읽어 무거우므로 켤 때만 받고, 늘 실으면 배포 중 옛 web이 응답을 통째로 거부한다.
  */
 export const organizationAuctionLedgerQuerySchema = z.strictObject({
-  include: z.literal("winner").optional(),
+  include: z.enum(["winner", "winner-party"]).optional(),
 }).meta({ id: "OrganizationAuctionLedgerQuery" });
 
 /** 기관별 장부가 싣는 창의 달 수다. 학교·공고 상세·확장 학교 줄이 밝히는 "지난 12달"이다. */

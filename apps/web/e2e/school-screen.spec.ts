@@ -94,9 +94,11 @@ test.describe('사업장 셋 계정의 조건과 고르기', () => {
     await page.keyboard.press('Escape');
     await expect(facts).toContainText('하한율88%');
     await expect(facts).toContainText('공고6건');
+    // 낙찰 업체 판도 같은 조건(하한율 88%, 공고 6건)에서 센다 — 율하푸드 2건이 맨 위이고 업체는 다섯 곳이다.
     const winners = page.locator('[data-slot="school-winners"]');
-    await expect(winners.getByRole('listitem').first()).toContainText('가야축산');
+    await expect(winners.getByRole('listitem').first()).toContainText('율하푸드');
     await expect(winners.getByRole('listitem').first()).toContainText('2건');
+    await expect(winners).toContainText('5곳');
     const bidders = page.locator('[data-slot="school-bidders"]');
     await expect(bidders).toContainText('참여 명단이 나온 공고 18건 중');
     await expect(bidders.getByText('내 사업장')).toBeVisible();

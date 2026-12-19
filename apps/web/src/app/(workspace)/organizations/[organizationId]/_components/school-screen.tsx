@@ -70,7 +70,7 @@ function Board({ board }: { readonly board: SchoolBoard }) {
           </div>
         )}
         <aside className='school-rail' aria-label='이 학교 정보'>
-          <WinnersPanel view={board.bidders} />
+          <WinnersPanel view={board.past} />
           <FrequentBidders view={board.bidders} />
           {/* 지난 공고가 없으면 셀 공고도, 견줄 조건도 없다 — 빈 숫자만 남는 판을 세우지 않는다. */}
           {empty ? null : <MyRecordPanel view={board.past} businesses={board.businesses} />}

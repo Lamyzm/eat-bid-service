@@ -31,10 +31,10 @@ export interface Dependencies {
   /** 요청 시각이다. 열린 공고의 남은 시간을 센다. */
   readonly now: string;
   readonly readBusinesses: () => Promise<MyBusinessesRead>;
-  /** 지난 공고 줄에 낙찰 업체 이름이 있어야 하므로 `include: 'winner'`로 읽는다. */
+  /** 지난 공고 줄과 낙찰 업체 판이 낙찰 업체 이름과 업체 id를 쓰므로 `include: 'winner-party'`로 읽는다. */
   readonly readLedger: (input: {
     readonly organizationId: string;
-    readonly include: 'winner';
+    readonly include: 'winner-party';
   }) => Promise<BusinessAuctionLedgerRead>;
   readonly readProfile: (input: {
     readonly organizationId: string;
@@ -109,7 +109,7 @@ export async function loadOrganization(dependencies: Dependencies): Promise<Scho
   if (!ORGANIZATION_ID.test(organizationId)) return { kind: 'not-found' };
   const [listed, ledger, profile, bidders, open] = await Promise.all([
     settle(dependencies.readBusinesses()),
-    settle(dependencies.readLedger({ organizationId, include: 'winner' })),
+    settle(dependencies.readLedger({ organizationId, include: 'winner-party' })),
     settle(dependencies.readProfile({ organizationId })),
     settle(dependencies.readBidders({ organizationId })),
     readOpen(dependencies)

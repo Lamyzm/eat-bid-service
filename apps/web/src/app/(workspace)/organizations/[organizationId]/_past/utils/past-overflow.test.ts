@@ -23,6 +23,7 @@ function row(id: string, at: number, gapPp: string, dateText = `d${at}`): PastRo
     gapText: `+${gapPp}%p`,
     winnerName: null,
     winnerMine: false,
+    winnerKey: null,
     recent: true,
     own: {},
     results: {}
