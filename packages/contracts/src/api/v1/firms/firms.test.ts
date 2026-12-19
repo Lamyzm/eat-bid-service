@@ -75,6 +75,23 @@ describe("업체 상세·업체 찾기 계약(#936)", () => {
     expect(query.safeParse({ period: "36m" }).success).toBe(false);
   });
 
+  test("include=top-details만 받고 그때 학교 마지막 날과 가져간 업체 낙찰 값 가운데를 싣는다(#1118)", () => {
+    const query = firmV1Operations.getFirmProfile.querySchema;
+    expect(query.parse({ include: "top-details" })).toEqual({ bundle: "most-entered", include: "top-details" });
+    expect(query.safeParse({ include: "everything" }).success).toBe(false);
+    const detailed = {
+      ...profile,
+      topOrganizations: [{ ...profile.topOrganizations[0], lastOpenedAt: "2026-12-11T02:00:00Z" }],
+      topWinners: [{
+        ...profile.topWinners[0],
+        awardedBidRate: { median: pp("87.3000"), sampleCount: 7, latest: [pp("87.1000"), pp("87.9000"), pp("86.5000")] },
+      }],
+    };
+    expect(firmProfileV1ResponseSchema.parse(detailed)).toEqual(detailed);
+    const four = { ...detailed.topWinners[0], awardedBidRate: { median: null, sampleCount: 0, latest: [pp("87.1000"), pp("87.2000"), pp("87.3000"), pp("87.4000")] } };
+    expect(firmProfileV1ResponseSchema.safeParse({ ...profile, topWinners: [four] }).success).toBe(false);
+  });
+
   test("넣은 공고 query는 기본 12달·전체·20줄이고 한 쪽은 1,000줄까지다", () => {
     expect(firmBidsQuerySchema.parse({})).toEqual({ period: "12m", result: "all", limit: 20 });
     expect(firmBidsQuerySchema.parse({ cursor: "9001", build: "51", limit: "100", result: "awarded", organization: "41" }))
