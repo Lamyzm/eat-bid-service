@@ -134,7 +134,7 @@ test.describe('사업장 10곳', () => {
     await expect(board).toContainText('10시 정각에 내 공고 4건이 한꺼번에 개찰됐어요.');
     await expect(board.locator('.opening-board-col')).toHaveCount(5);
     const top = await list(page).boundingBox();
-    // 화면 흔들림: 첫 화면 뒤에 쌓인 layout-shift를 센다(판 머리 수집 글은 뺀다). 들어옴이 판을 키우면 목록 머리가 움직인다. 실패하면 움직인 요소를 함께 낸다.
+    // 화면 흔들림: 첫 화면 뒤에 쌓인 결과 판 안의 layout-shift를 센다(위 머리 셸·판 머리 수집 글은 뺀다). 들어옴이 판을 키우면 목록 머리가 움직인다. 실패하면 움직인 요소를 함께 낸다.
     await page.evaluate(() => {
       const store = window as unknown as { boardShift: string[] };
       store.boardShift = [];
@@ -150,8 +150,12 @@ test.describe('사업장 10곳', () => {
         }[])
           if (!entry.hadRecentInput)
             for (const source of entry.sources)
-              // 판 머리 오른쪽 수집 글(`마지막 수집 N분 전`)의 글 폭 흔들림은 개표판 밖의 기존 부품이라 따로 본다.
-              if (source.node?.closest('[data-slot="intake-header"]') == null)
+              // 결과 판 안(개표판과 그 아래 조건 줄·목록)만 센다. 위 머리 셸과 판 머리 수집 글(`마지막 수집 N분 전`)의 글 폭
+              // 흔들림은 개표판 밖의 기존 부품이라 따로 본다.
+              if (
+                source.node?.closest('[data-slot="results-board"]') != null &&
+                source.node.closest('[data-slot="intake-header"]') == null
+              )
                 store.boardShift.push(
                   `${entry.value} ${source.node?.outerHTML.slice(0, 160)} ${source.previousRect.x},${source.previousRect.y} → ${source.currentRect.x},${source.currentRect.y}`
                 );
