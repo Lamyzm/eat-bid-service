@@ -2,18 +2,18 @@
  * @module 책임: 결과 `내 공고` 목록 줄을 개찰 KST 날 묶음으로 나누고, 묶음 머리(날·공고 수·결과 갈래 수·접은 개찰 전 줄)와 같은 공고의
  * 둘째 사업장 줄 표시를 정한다.
  *
- * 개찰 시각이 아직 오지 않은 줄은 목록에 늘어놓지 않고 오늘 머리의 `개찰 전 N건 · 다음 11:00` 한 조각으로 접는다(시안 R3) — 결과가
- * 없는 줄이 결과 목록 맨 위를 차지하지 않게.
+ * 개찰 전 줄(서버 `beforeOpening`, #1113)은 결과 칩 `개찰 전`을 고르기 전에는 목록에 늘어놓지 않고 오늘 머리의 `개찰 전 N건 · 다음
+ * 개찰은 11:00` 한 조각으로 접는다(확정 시안 core9 result.html) — 결과가 없는 줄이 결과 목록 맨 위를 차지하지 않게.
  */
-import type { MyAuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
+import type { AuctionLedgerRowWire, MyAuctionLedgerRowWire } from '@eatbid/contracts/api/v1/me';
 import { Temporal } from '@eatbid/domain';
 
 import type { LiveGroup } from '@/capabilities/live-intake';
 import { formatCount } from '@/shared/lib/number-format';
 
-import { dayTitle, kstDay } from '@/app/(workspace)/results/_utils/present-kst';
+import { dayTitle, kstDay, kstTime } from '@/app/(workspace)/results/_utils/present-kst';
 
-import { presentLedgerRow, type LedgerRowView } from './present-ledger-row';
+import { presentLedgerRow, type LedgerRowSource, type LedgerRowView } from './present-ledger-row';
 
 export interface LedgerListRow extends LedgerRowView {
   /** 앞 줄과 같은 공고다. 학교·개찰·낙찰 칸을 비우고 꺾은 선을 둔다. */
@@ -24,7 +24,7 @@ export interface LedgerGroupHead {
   readonly title: string;
   readonly count: string;
   readonly summary: string;
-  /** 오늘 묶음에만: 접은 개찰 전 줄 `개찰 전 15건 · 다음 11:00`. */
+  /** 오늘 묶음에만: 접은 개찰 전 줄 `개찰 전 15건 · 다음 개찰은 11:00`. */
   readonly folded: string | null;
 }
 
@@ -43,8 +43,8 @@ const ORDER = [
 
 /** 서버 장부와 같은 차례다: 개찰 늦은 순, 같으면 공고 id 큰 순, 같은 공고 안은 사업장 차례. */
 export function compareLedgerRows(
-  left: MyAuctionLedgerRowWire,
-  right: MyAuctionLedgerRowWire,
+  left: AuctionLedgerRowWire,
+  right: AuctionLedgerRowWire,
   businessOrder: ReadonlyMap<string, number>
 ): number {
   const opened = Temporal.Instant.compare(
@@ -59,63 +59,106 @@ export function compareLedgerRows(
 
 export interface LedgerGroupsInput {
   readonly rows: readonly MyAuctionLedgerRowWire[];
+  /** 서버가 따로 실은 개찰 전 줄이다(묻지 않았으면 빈 배열). */
+  readonly before: readonly AuctionLedgerRowWire[];
+  /** 결과 칩 `개찰 전`을 골랐다. 개찰 전 줄을 목록에 늘어놓고, 개찰한 줄은 늘어놓지 않는다. */
+  readonly listBefore: boolean;
   readonly businessName: (businessId: string) => string;
+  /** 오늘을 가르는 서버 시각이다(브라우저 시계를 쓰지 않는다). */
   readonly now: string;
+  readonly businessOrder: ReadonlyMap<string, number>;
+}
+
+/** 묶음 머리의 결과 갈래 수다. 공고 하나는 가장 좋은 결과 한 갈래로만 센다. */
+function summaryOf(rows: readonly MyAuctionLedgerRowWire[]): string {
+  // 사업장 여럿이 넣은 공고는 가장 좋은 결과(결과 칩과 같은 차례)로 센다. 그래야 갈래 수의 합이 머리의 공고 수와 같다(#925 소리 내 읽기
+  // 리뷰: 합이 안 맞으면 바로 걸린다).
+  const best = new Map<string, number>();
+  for (const row of rows) {
+    const rank = ORDER.findIndex(([result]) => result === row.result);
+    best.set(row.auctionId, Math.min(best.get(row.auctionId) ?? rank, rank));
+  }
+  return ORDER.flatMap(([, label], rank) => {
+    const count = [...best.values()].filter((value) => value === rank).length;
+    return count === 0 ? [] : [`${label} ${count}`];
+  }).join(' · ');
+}
+
+/** 오늘 남은 개찰 전 공고를 접은 한 조각이다. 공고 수로 센다 — 같은 머리의 공고 수와 같은 단위다. */
+function foldedOf(
+  before: readonly AuctionLedgerRowWire[],
+  today: string,
+  now: string
+): string | null {
+  const ahead = before
+    .filter((row) => kstDay(row.openedAt) === today)
+    .filter(
+      (row) =>
+        Temporal.Instant.compare(Temporal.Instant.from(row.openedAt), Temporal.Instant.from(now)) >
+        0
+    )
+    .toSorted((left, right) =>
+      Temporal.Instant.compare(
+        Temporal.Instant.from(left.openedAt),
+        Temporal.Instant.from(right.openedAt)
+      )
+    );
+  const first = ahead[0];
+  if (first === undefined) return null;
+  return `개찰 전 ${formatCount(new Set(ahead.map((row) => row.auctionId)).size)} · 다음 개찰은 ${kstTime(first.openedAt)}`;
 }
 
 export function presentLedgerGroups({
   rows,
+  before,
+  listBefore,
   businessName,
-  now
+  now,
+  businessOrder
 }: LedgerGroupsInput): readonly LedgerGroupView[] {
   const today = kstDay(now);
-  const byDay = new Map<string, MyAuctionLedgerRowWire[]>();
-  for (const row of rows) {
-    const day = kstDay(row.openedAt);
-    byDay.set(day, [...(byDay.get(day) ?? []), row]);
+  const sources: readonly LedgerRowSource[] = listBefore
+    ? before
+        .toSorted((left, right) => compareLedgerRows(left, right, businessOrder))
+        .map((row) => ({ kind: 'before-opening', row }))
+    : rows.map((row) => ({ kind: 'opened', row }));
+  const byDay = new Map<string, LedgerRowSource[]>();
+  for (const source of sources) {
+    const day = kstDay(source.row.openedAt);
+    byDay.set(day, [...(byDay.get(day) ?? []), source]);
   }
-  return [...byDay].map(([day, dayRows]) => {
-    const views = dayRows.map((row) =>
-      presentLedgerRow({ row, business: businessName(row.businessId), now })
-    );
-    const opened = views.filter((view) => !view.beforeOpening);
-    const before = views.filter((view) => view.beforeOpening);
-    // 낙찰 업체는 공고의 첫 줄에만 둔다. 둘째 줄의 내 사업장이 땄으면 첫 줄에도 그 사업장과 `내 사업장` 표지가 선다.
-    const mineWinner = new Map(
-      opened.flatMap((view) => (view.winner?.mine === true ? [[view.auctionId, view.winner]] : []))
-    );
-    const listed = opened.map((view, index) => ({
-      ...view,
-      winner: mineWinner.get(view.auctionId) ?? view.winner,
-      continued: index > 0 && opened[index - 1]?.auctionId === view.auctionId
-    }));
-    const openedWires = dayRows.filter((_row, index) => views[index]?.beforeOpening !== true);
-    const auctions = new Set(openedWires.map((row) => row.auctionId));
-    // 공고 하나는 한 갈래로만 센다 — 사업장 여럿이 넣은 공고는 가장 좋은 결과(결과 칩과 같은 차례)로. 그래야 갈래 수의 합이 머리의
-    // 공고 수와 같다(#925 소리 내 읽기 리뷰: 합이 안 맞으면 바로 걸린다).
-    const best = new Map<string, number>();
-    for (const row of openedWires) {
-      const rank = ORDER.findIndex(([result]) => result === row.result);
-      best.set(row.auctionId, Math.min(best.get(row.auctionId) ?? rank, rank));
-    }
-    const summary = ORDER.flatMap(([, label], rank) => {
-      const count = [...best.values()].filter((value) => value === rank).length;
-      return count === 0 ? [] : [`${label} ${count}`];
-    }).join(' · ');
-    const nextTime = before.map((view) => view.time).toSorted()[0];
-    return {
-      key: day,
-      hasHead: true,
-      rows: listed,
-      head: {
-        title: dayTitle(day, today),
-        count: formatCount(auctions.size),
-        summary,
-        folded:
-          before.length === 0
-            ? null
-            : `개찰 전 ${formatCount(new Set(before.map((view) => view.auctionId)).size)} · 다음 개찰은 ${nextTime ?? ''}`
-      }
-    };
-  });
+  const folded = listBefore ? null : foldedOf(before, today, now);
+  // 오늘 개찰한 줄이 아직 없어도 접은 개찰 전 한 조각은 오늘 머리에 선다.
+  if (folded !== null && !byDay.has(today)) byDay.set(today, []);
+  return [...byDay]
+    .toSorted(([left], [right]) => right.localeCompare(left))
+    .map(([day, daySources]) => {
+      const views = daySources.map((source) =>
+        presentLedgerRow({ source, business: businessName(source.row.businessId) })
+      );
+      // 낙찰 업체는 공고의 첫 줄에만 둔다. 둘째 줄의 내 사업장이 땄으면 첫 줄에도 그 사업장과 `내 사업장` 표지가 선다.
+      const mineWinner = new Map(
+        views.flatMap((view) => (view.winner?.mine === true ? [[view.auctionId, view.winner]] : []))
+      );
+      const listed = views.map((view, index) => ({
+        ...view,
+        winner: mineWinner.get(view.auctionId) ?? view.winner,
+        continued: index > 0 && views[index - 1]?.auctionId === view.auctionId
+      }));
+      const opened = daySources.flatMap((source) => (source.kind === 'opened' ? [source.row] : []));
+      return {
+        key: day,
+        hasHead: true,
+        rows: listed,
+        head: {
+          title: dayTitle(day, today),
+          count:
+            daySources.length === 0
+              ? ''
+              : formatCount(new Set(views.map((view) => view.auctionId)).size),
+          summary: summaryOf(opened),
+          folded: day === today ? folded : null
+        }
+      };
+    });
 }

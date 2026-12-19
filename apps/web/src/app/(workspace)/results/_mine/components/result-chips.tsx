@@ -1,9 +1,9 @@
 /**
- * @module 책임: 결과 칩 줄(전체·낙찰·하한 위·하한미달·유찰·결과 모름·명단 대기)에서 하나를 고르게 하고, 0건 칩은 막는다.
+ * @module 책임: 결과 칩 줄(전체·낙찰·하한 위·하한미달·유찰·결과 모름·명단 나오기 전·개찰 전)에서 하나를 고르게 하고, 0건 칩은 막는다.
  */
 'use client';
 
-import type { MyAuctionLedgerResult } from '@eatbid/contracts/api/v1/me';
+import type { MyLedgerResultFilter } from '@/api/account';
 
 import { RadioGroup, RadioGroupChip } from '@/shared/ui/radio-group';
 
@@ -15,8 +15,8 @@ export function ResultChips({
   onChange
 }: {
   readonly chips: readonly ResultChipView[];
-  readonly value: MyAuctionLedgerResult | null;
-  readonly onChange: (value: MyAuctionLedgerResult | null) => void;
+  readonly value: MyLedgerResultFilter | null;
+  readonly onChange: (value: MyLedgerResultFilter | null) => void;
 }) {
   return (
     <RadioGroup
@@ -37,7 +37,9 @@ export function ResultChips({
           className='h-chip gap-1 rounded-chip px-chip text-table font-semibold'
         >
           {chip.label}
-          <span className='font-semibold text-ink-2 tabular-nums in-data-checked:text-brand-strong'>{chip.count}</span>
+          <span className='font-semibold text-ink-2 tabular-nums in-data-checked:text-brand-strong'>
+            {chip.count}
+          </span>
         </RadioGroupChip>
       ))}
     </RadioGroup>

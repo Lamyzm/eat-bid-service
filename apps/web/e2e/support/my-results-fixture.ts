@@ -49,7 +49,8 @@ export function myResultsFixtureResponse(request: Request): Response | undefined
           month: searchParams.get('month'),
           result: resultOf(searchParams.get('result')),
           cursor: searchParams.get('cursor'),
-          ids: searchParams.getAll('ids')
+          ids: searchParams.getAll('ids'),
+          include: searchParams.get('include') === 'before-opening'
         })
       )
     );

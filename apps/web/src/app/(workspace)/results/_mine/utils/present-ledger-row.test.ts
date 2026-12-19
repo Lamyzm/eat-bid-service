@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 
 import { RESULTS_NOW, myLedgerRows } from '@/app/(workspace)/results/__fixtures__/my-results';
+import { Temporal } from '@eatbid/domain';
 
-import { isBeforeOpening, presentLedgerRow } from './present-ledger-row';
+import { presentLedgerRow } from './present-ledger-row';
 
 const rows = myLedgerRows(['101', '102', '103', '104']);
 const pick = (predicate: (row: (typeof rows)[number]) => boolean) => {
@@ -11,7 +12,12 @@ const pick = (predicate: (row: (typeof rows)[number]) => boolean) => {
   return row;
 };
 const view = (row: (typeof rows)[number]) =>
-  presentLedgerRow({ row, business: '오뚜기축산', now: RESULTS_NOW });
+  presentLedgerRow({ source: { kind: 'opened', row }, business: '오뚜기축산' });
+const ahead = (row: (typeof rows)[number]) =>
+  Temporal.Instant.compare(
+    Temporal.Instant.from(row.openedAt),
+    Temporal.Instant.from(RESULTS_NOW)
+  ) > 0;
 
 describe('결과 한 줄 표시', () => {
   test('하한 위 줄은 내 값과 낙찰 값의 차이를 부호 붙은 %p로 곁에 둔다', () => {
@@ -35,16 +41,20 @@ describe('결과 한 줄 표시', () => {
     expect(line.winner).toMatchObject({ name: '오뚜기축산', mine: true });
   });
 
-  test('명단 대기 중 개찰 시각이 아직 오지 않은 줄만 개찰 전이다', () => {
-    const waiting = pick(
-      (row) => row.result === 'roster-pending' && !isBeforeOpening(row, RESULTS_NOW)
-    );
-    const before = pick((row) => isBeforeOpening(row, RESULTS_NOW));
+  test('개찰 전은 서버가 따로 실은 줄 종류로만 정하고, 결과 말 명단 대기는 시각과 무관하게 명단 나오기 전이다(#1113)', () => {
+    const waiting = pick((row) => row.result === 'roster-pending' && !ahead(row));
+    const { result: _result, ...beforeRow } = pick(ahead);
+    const before = presentLedgerRow({
+      source: { kind: 'before-opening', row: beforeRow },
+      business: '오뚜기축산'
+    });
     expect(view(waiting).result.text).toBe('명단 나오기 전');
     expect(view(waiting).mark).toBe('roster-waiting');
-    expect(view(before).result.text).toBe('개찰 전');
-    expect(view(before).beforeOpening).toBe(true);
-    expect(view(before).mine).toBe('–');
+    expect(view(waiting).beforeOpening).toBe(false);
+    expect(before.result).toEqual({ text: '개찰 전', tone: 'quiet', sub: null });
+    expect(before.mark).toBe('before-opening');
+    expect(before.beforeOpening).toBe(true);
+    expect(before.mine).toBe('–');
   });
 
   test('그때 보인 값이 있으면 같게·다르게를, 이용권 밖이면 까닭만 낸다', () => {

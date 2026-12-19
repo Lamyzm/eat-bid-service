@@ -38,6 +38,11 @@ export const myAuctionLedgerQuerySchema = myAuctionLedgerConditionQuerySchema.sa
   q: bidBoardSearchSchema.optional(),
   cursor: myAuctionLedgerCursorSchema.optional(),
   ids: myAuctionLedgerRereadIdsSchema.optional(),
+  /**
+   * `include=before-opening`이면 응답에 이번 달 아직 개찰하지 않은 내 투찰(`beforeOpening`)을 싣는다(#1113). 옛 web이 모르는 key를 받으면
+   * parse에서 깨지므로 보낸 요청에만 싣는다. 첫 쪽에만 싣고 쪽 키·다시 읽기 요청에는 싣지 않는다.
+   */
+  include: z.literal("before-opening").optional(),
 }).meta({ id: "MyAuctionLedgerQuery" });
 
 /** `sinceBuildId`는 화면이 마지막으로 맞춘 활성 회차 요약 build다(수집 표지의 `visible.roundSummaryBuildId`). */

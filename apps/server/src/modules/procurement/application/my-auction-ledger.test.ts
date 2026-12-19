@@ -80,7 +80,10 @@ function harness(options: {
     },
     findObservedRounds: async (_snapshot, input) => {
       reads.push("observed");
-      return (options.observed ?? []).filter((row) => input.registeredBusinessIds.includes(row.registeredBusinessId));
+      // 창은 실제 reader처럼 개찰 시각으로 자른다 — 장부 창과 개찰 전 창이 같은 회차를 두 번 내지 않는지 본다.
+      return (options.observed ?? []).filter((row) => input.registeredBusinessIds.includes(row.registeredBusinessId)
+        && Temporal.Instant.compare(row.round.openedAt, input.openedFrom) >= 0
+        && Temporal.Instant.compare(row.round.openedAt, input.openedBefore) < 0);
     },
     listMonthKeys: async () => {
       reads.push("months");
@@ -103,6 +106,7 @@ function harness(options: {
     searchText: null,
     cursor: null,
     ids: null,
+    includeBeforeOpening: false,
     ...overrides,
   });
   const run = (overrides: Partial<MyAuctionLedgerQuery> = {}) => Effect.runPromise(Effect.match(useCase.execute({ workspaceId: WORKSPACE, query: query(overrides) }), {
@@ -208,6 +212,53 @@ describe("계정 단위 공고 장부", () => {
     if (second._tag !== "Right") throw new Error("장부 읽기가 실패했다");
     expect(second.right.rows.map((row) => row.auctionAttemptId)).toEqual([9004n, 9003n, 9002n, 9001n, 9000n]);
     expect(second.right.nextCursor).toBeNull();
+  });
+});
+
+describe("계정 단위 장부의 개찰 전 줄(#1113)", () => {
+  const at = (text: string) => Temporal.Instant.from(text);
+  const observed: readonly ObservedLedgerRoundRecord[] = [
+    // 이미 개찰했고 명단을 기다리는 회차는 장부 줄(명단 대기)이다.
+    { registeredBusinessId: 3n, round: round(8201n, { rosterObserved: false, openedAt: at("2026-11-20T02:00:00Z") }) },
+    // 지금 뒤 회차는 개찰 전 줄이다. 가까운 순으로 선다.
+    { registeredBusinessId: 3n, round: round(8203n, { rosterObserved: false, openedAt: at("2026-11-25T02:00:00Z"), title: "수산물" }) },
+    { registeredBusinessId: 3n, round: round(8202n, { rosterObserved: false, openedAt: at("2026-11-20T04:00:00Z") }) },
+    // 다음 달 회차는 이번 달 개찰 전 줄이 아니다.
+    { registeredBusinessId: 3n, round: round(8204n, { rosterObserved: false, openedAt: at("2026-12-01T02:00:00Z") }) },
+  ];
+
+  test("묻지 않으면 개찰 전 줄을 읽지도 싣지도 않고 장부는 그대로다", async () => {
+    const { run, reads } = harness({ observed });
+    const result = await run();
+    if (result._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(result.right.beforeOpening).toBeNull();
+    expect(result.right.rows.map((row) => row.auctionAttemptId)).toEqual([8201n]);
+    expect(reads.filter((read) => read === "observed")).toHaveLength(1);
+  });
+
+  test("물으면 지금부터 달 끝까지의 관측 회차를 개찰 가까운 순으로 싣고 결과 칩 건수에는 넣지 않는다", async () => {
+    const { run } = harness({ observed });
+    const result = await run({ includeBeforeOpening: true });
+    if (result._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(result.right.rows.map((row) => row.auctionAttemptId)).toEqual([8201n]);
+    expect(result.right.summary.total).toBe(1);
+    expect(result.right.beforeOpening?.total).toBe(2);
+    expect(result.right.beforeOpening?.rows.map((row) => row.auctionAttemptId)).toEqual([8202n, 8203n]);
+    // 개찰 전 줄은 결과 말이 없다 — 결과 union과 섞지 않는다.
+    expect(result.right.beforeOpening?.rows.some((row) => "result" in row)).toBe(false);
+  });
+
+  test("개찰 전 줄도 찾기 조건을 따르고, 지난달·쪽 키 요청에는 비거나 싣지 않는다", async () => {
+    const { run } = harness({ observed });
+    const searched = await run({ includeBeforeOpening: true, searchText: "수산" });
+    if (searched._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(searched.right.beforeOpening?.rows.map((row) => row.auctionAttemptId)).toEqual([8203n]);
+    const past = await run({ includeBeforeOpening: true, month: kstMonth("2026-10") });
+    if (past._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(past.right.beforeOpening).toEqual({ total: 0, rows: [] });
+    const reread = await run({ includeBeforeOpening: true, ids: [8201n] });
+    if (reread._tag !== "Right") throw new Error("장부 읽기가 실패했다");
+    expect(reread.right.beforeOpening).toBeNull();
   });
 });
 

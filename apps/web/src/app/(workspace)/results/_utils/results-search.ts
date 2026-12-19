@@ -11,18 +11,21 @@ import { parseAsString, parseAsStringLiteral } from 'nuqs/server';
 
 import type { MyLedgerConditions } from '@/api/account';
 
+const RESULT_FILTERS = [...MY_AUCTION_LEDGER_RESULTS, 'before-opening'] as const;
+
 export const resultsSearchParsers = {
   /** 개찰 KST 달 `YYYY-MM`. 없으면 이번 달이다. */
   m: parseAsString,
   /** 고른 사업장 id 하나. 없으면 계정의 모든 사업장이다. */
   biz: parseAsString,
-  result: parseAsStringLiteral(MY_AUCTION_LEDGER_RESULTS)
+  /** 결과 칩이다. 서버 결과 말 여섯과 화면 값 `before-opening`(개찰 전)이다. */
+  result: parseAsStringLiteral(RESULT_FILTERS)
 };
 
 export interface ResultsSearch {
   readonly m: string | null;
   readonly biz: string | null;
-  readonly result: (typeof MY_AUCTION_LEDGER_RESULTS)[number] | null;
+  readonly result: (typeof RESULT_FILTERS)[number] | null;
 }
 
 const shape = myAuctionLedgerConditionQuerySchema.shape;

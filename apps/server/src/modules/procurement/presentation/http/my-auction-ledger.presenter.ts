@@ -15,6 +15,10 @@ export function toMyAuctionLedgerResponse(record: MyAuctionLedgerRecord): MyAuct
     summary: { ...record.summary },
     rows: record.rows.map((row) => ({ ...rowWire(row), result: row.result })),
     nextCursor: record.nextCursor === null ? null : `${record.nextCursor.auctionAttemptId}-${record.nextCursor.registeredBusinessId}`,
+    // 묻지 않은 요청에는 key 자체를 싣지 않는다 — 옛 web의 strict parse가 모르는 key에서 깨진다(#1113).
+    ...(record.beforeOpening === null ? {} : {
+      beforeOpening: { total: record.beforeOpening.total, rows: record.beforeOpening.rows.map((row) => rowWire(row)) },
+    }),
     meta: {
       asOf: instantText(record.asOf),
       calculationVersion: record.calculationVersion,

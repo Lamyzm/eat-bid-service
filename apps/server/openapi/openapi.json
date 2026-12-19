@@ -11946,6 +11946,26 @@
         ],
         "type": "object"
       },
+      "MyAuctionLedgerBeforeOpening": {
+        "additionalProperties": false,
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AuctionLedgerRow"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "total",
+          "rows"
+        ],
+        "type": "object"
+      },
       "MyAuctionLedgerResult": {
         "enum": [
           "won",
@@ -12117,6 +12137,13 @@
       "MyAuctionLedgerV1Response": {
         "additionalProperties": false,
         "properties": {
+          "beforeOpening": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MyAuctionLedgerBeforeOpening"
+              }
+            ]
+          },
           "businesses": {
             "items": {
               "additionalProperties": false,
@@ -23585,6 +23612,16 @@
               "maxItems": 100,
               "minItems": 1,
               "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "before-opening"
+              ],
+              "type": "string"
             }
           }
         ],
