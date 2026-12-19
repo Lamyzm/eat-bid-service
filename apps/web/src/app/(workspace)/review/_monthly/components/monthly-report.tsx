@@ -64,7 +64,7 @@ function evidenceText(view: MonthlyReportView): string {
   const unvalued =
     view.withoutValue === 0
       ? ''
-      : ` eatbid 값이 없는 ${formatCount(view.withoutValue)}은 eatbid 값 집계에서 뺐어요.`;
+      : ` eatbid 값이 없는 공고 ${formatCount(view.withoutValue)}은 내 값만 셌어요.`;
   return `${base}${excluded}${unvalued}`;
 }
 

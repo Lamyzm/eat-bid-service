@@ -145,6 +145,8 @@ function resultOf(row: MyAuctionLedgerRowWire): LedgerRowView['result'] {
  * 없는 줄은 "계산한 값이 없다" 하나다(하한 88% 공고, 아직 다시 계산하지 않은 공고). 이용권 이야기는 앞으로 넣을 공고의 값 칸만 한다(#1150).
  */
 const NO_VALUE_REASON = '값을 계산하지 못했어요';
+/** 하한 90%가 아닌 공고는 지난 공고여도 값을 드리지 않는다(ADR 0089 결정 7). 공고 상세의 같은 상태 글과 같다. */
+const NOT_OFFERED_REASON = '이 공고는 값을 드리지 않아요';
 
 /**
  * eatbid 추천값이다. 지금 방식으로 다시 계산한 값(`replay`)이 먼저다 — 성적의 `eatbid 값이었다면`과 같은 값이어야 같은 공고가 두 화면에서
@@ -177,7 +179,14 @@ function eatShown(rate: string): string {
 
 function thenOf(row: AuctionLedgerRowWire): ThenValueView {
   const then = thenRateOf(row);
-  if (then === null) return { kind: 'none', reason: NO_VALUE_REASON };
+  if (then === null)
+    return {
+      kind: 'none',
+      reason:
+        row.replay?.state === 'none' && row.replay.reason === 'not-offered'
+          ? NOT_OFFERED_REASON
+          : NO_VALUE_REASON
+    };
   const { rate } = then;
   if (!then.received) return { kind: 'value', rate: formatBidValuePercent(rate), compare: null };
   const own = row.own?.value ?? null;

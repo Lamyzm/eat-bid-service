@@ -145,8 +145,17 @@ describe('결과 한 줄 표시', () => {
         inSample: false
       }
     }).thenValue;
-    expect(replayed).toEqual({ kind: 'value', rate: formatBidValuePercent('89.9000'), compare: null });
-    const missing = view({ ...base, replay: { state: 'none', reason: 'not-offered' } }).thenValue;
+    expect(replayed).toEqual({
+      kind: 'value',
+      rate: formatBidValuePercent('89.9000'),
+      compare: null
+    });
+    const notOffered = view({
+      ...base,
+      replay: { state: 'none', reason: 'not-offered' }
+    }).thenValue;
+    expect(notOffered).toEqual({ kind: 'none', reason: '이 공고는 값을 드리지 않아요' });
+    const missing = view({ ...base, replay: { state: 'none', reason: 'not-computed' } }).thenValue;
     expect(missing).toEqual({ kind: 'none', reason: '값을 계산하지 못했어요' });
   });
 });
