@@ -56,10 +56,11 @@ export function presentMineHead(response: MyAuctionLedgerV1Response): MineHeadVi
   const label = monthLabel(response.month, latestYear);
   const beforeTotal = response.beforeOpening?.total ?? 0;
   const line = [
-    { label: '넣은 공고', count: summary.total },
+    // 넣은 공고는 개찰 전 공고까지 센다(core9 `넣은 공고 59건 · … · 개찰 전 15건`, 결과 칩 `전체 44`). 결과 칩 `전체`는 결과가 난 줄만이다.
+    { label: '넣은 공고', count: summary.total + beforeTotal },
     { label: '하한 위', count: summary.aboveFloor },
     { label: '하한미달', count: summary.belowFloor },
-    // 개찰 전 공고가 있을 때만 넷째로 선다(core9 `· 개찰 전 N건`). 넣은 공고 수에는 들지 않는다 — 결과가 난 공고만 센다.
+    // 개찰 전 공고가 있을 때만 넷째로 선다(core9 `· 개찰 전 N건`).
     ...(beforeTotal === 0 ? [] : [{ label: '개찰 전', count: beforeTotal }])
   ]
     // 한 줄은 시안대로 넣은 공고·하한 위·하한미달이다. 유찰·결과 모름·명단 대기는 아래 결과 칩이 센다.

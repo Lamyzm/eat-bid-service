@@ -26,7 +26,7 @@ describe('결과 머리', () => {
     expect(head.months.at(-1)).toMatchObject({ month: '2026-12', label: '12월', current: true });
   });
 
-  test('개찰 전 줄을 물은 이번 달은 한 줄 끝에 개찰 전을 더하고 개찰 전 칩을 두며, 넣은 공고 수에는 넣지 않는다(#1113)', () => {
+  test('개찰 전 줄을 물은 이번 달은 넣은 공고에 개찰 전까지 세고 한 줄 끝에 개찰 전을 더하며, 결과 칩 전체는 결과가 난 줄만 센다(#1113)', () => {
     const response = myLedgerResponse({
       businessIds: [],
       allBusinessIds: ids,
@@ -40,6 +40,10 @@ describe('결과 머리', () => {
     expect(before).toBeGreaterThan(0);
     const head = presentMineHead(response);
     expect(head.line.at(-1)).toEqual({ label: '개찰 전', count: `${before}건` });
+    expect(head.line[0]).toEqual({
+      label: '넣은 공고',
+      count: `${response.summary.total + before}건`
+    });
     expect(head.chips.at(-1)).toEqual({ value: 'before-opening', label: '개찰 전', count: before });
     expect(head.chips.find((chip) => chip.value === 'all')?.count).toBe(response.summary.total);
     // 지난달은 개찰 전 칩이 없다.

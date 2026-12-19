@@ -9,7 +9,7 @@ import type { CSSProperties } from 'react';
 import { LiveList, streamCountOf } from '@/capabilities/live-intake';
 import { cn } from '@/shared/lib/cn';
 
-import type { LedgerGroupView, LedgerListRow } from '../utils/present-ledger-groups';
+import type { LedgerGroupView, LedgerListItem } from '../utils/present-ledger-groups';
 import { LedgerRow } from './ledger-row';
 import './ledger-list.css';
 
@@ -96,21 +96,33 @@ export function LedgerList({
           <ColumnHead key={copy} copy={copy} showBusiness={showBusiness} />
         ))}
       </div>
-      <LiveList<LedgerListRow>
+      <LiveList<LedgerListItem>
         semantics='rowgroup'
         className='ledger-list'
         streams={MAX_STREAMS}
-        keepWithPrevious={(row) => row.continued}
+        // 접은 개찰 전 한 줄은 오늘 묶음의 끝이라 앞 줄과 같은 줄기에 남긴다.
+        keepWithPrevious={(row) => row.continued || row.kind === 'fold'}
         groups={groups}
         rowKey={(row) => row.key}
-        renderRow={(row) => (
-          <LedgerRow
-            row={row}
-            asOf={asOf}
-            arrivedAt={arrived.get(row.key) ?? null}
-            showBusiness={showBusiness}
-          />
-        )}
+        renderRow={(row) =>
+          row.kind === 'fold' ? (
+            // 열 칸이 없는 줄이라 칸 하나짜리 줄로 읽힌다(core9 `sep` 줄).
+            <div
+              role='row'
+              data-slot='ledger-fold'
+              className='flex h-full items-center border-b border-line px-(--spacing-cell-first) text-table font-medium text-ink-2'
+            >
+              <span role='cell'>{row.text}</span>
+            </div>
+          ) : (
+            <LedgerRow
+              row={row}
+              asOf={asOf}
+              arrivedAt={arrived.get(row.key) ?? null}
+              showBusiness={showBusiness}
+            />
+          )
+        }
         renderHead={(group, { continued }) => {
           const head = heads.get(group.key);
           if (head === undefined) return null;
@@ -129,11 +141,6 @@ export function LedgerList({
                 )}
                 {head.summary === '' ? null : (
                   <span className='truncate text-table font-medium text-ink-3'>{head.summary}</span>
-                )}
-                {head.folded === null ? null : (
-                  <span className='shrink-0 text-table font-semibold text-ink-2'>
-                    {head.folded}
-                  </span>
                 )}
               </span>
             </div>

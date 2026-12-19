@@ -115,7 +115,7 @@ test.describe('사업장 10곳', () => {
       '12월'
     ]);
     await expect(page.locator('[data-slot="today-band"]')).toHaveCount(0);
-    await expect(list(page).getByText(/개찰 전 3건 · 다음 개찰은 13:00/)).toBeVisible();
+    await expect(list(page).getByText(/개찰 전 4건 · 다음 개찰은 13:00/)).toBeVisible();
   });
 
   test('사업장 칩은 사업장 수를 말하고, 같은 공고 둘째 줄은 낙찰 값·업체를 비우며 멈춤은 회색 칩이다', async ({
