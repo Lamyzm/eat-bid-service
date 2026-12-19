@@ -122,6 +122,70 @@ test.describe('사업장 둘 계정', () => {
     await expect.poll(async () => await winners.boundingBox()).toEqual(box);
   });
 
+  test('1366폭 지난 낙찰 표는 줄에 개찰·낙찰 업체·하한선과 차이만 두고 줄을 누르면 근거가 열리며, 1920폭에서는 근거 칸을 줄에 펴고, 처음 그릴 때 흔들리지 않는다', async ({
+    page
+  }) => {
+    // 처음 그려질 때 이 판이 흔들리지 않는지 보려고 문서가 열리기 전에 관찰을 건다. 이동 출처가 이 판 안에 있는 것만 센다 — 위 머리의
+    // 가로 흔들림은 이 판과 무관하다. 누른 뒤 0.5초 안의 이동(hadRecentInput)은 사용자가 부른 것이라 세지 않는다.
+    await page.addInitScript(() => {
+      const shifts: number[] = [];
+      Object.assign(window, { panelShifts: shifts });
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries() as (PerformanceEntry & {
+          value: number;
+          hadRecentInput: boolean;
+          sources: readonly { node: Node | null }[];
+        })[]) {
+          const panel = document.querySelector('section[aria-labelledby="past-table-title"]');
+          const inPanel = entry.sources.some(
+            (source) => panel !== null && source.node !== null && panel.contains(source.node)
+          );
+          if (!entry.hadRecentInput && inPanel) shifts.push(entry.value);
+        }
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
+    await open(page, UPCOMING_AUCTION_ID, 1366);
+    await page.waitForLoadState('networkidle');
+    const table = page.locator('section[aria-labelledby="past-table-title"] table');
+    await table.scrollIntoViewIfNeeded();
+    const heads = table.locator('thead th:visible');
+    await expect(heads).toHaveText([/.+/u, '개찰', '낙찰 업체', '하한선과 차이', '자세히 보기']);
+    const first = table.locator('tbody tr').first();
+    expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(52);
+
+    const toggle = first.getByRole('button', { name: /낙찰 자세히 보기$/u });
+    const detail = table.locator('[data-slot="past-awards-detail"]').first();
+    await expect(detail).toBeHidden();
+    // 줄 아무 데나 눌러도 열린다 — 끝 칸 단추가 줄 위를 덮는다.
+    await first.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(detail).toBeVisible();
+    for (const label of ['기초금액', '하한선', '낙찰 값', '참여']) {
+      await expect(detail.getByText(label, { exact: true })).toBeVisible();
+    }
+    await toggle.press('Enter');
+    await expect(detail).toBeHidden();
+
+    // 넓은 판(표 1024 이상)은 근거 칸을 줄에 펴고 펼침 단추를 거둔다.
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await expect(heads).toHaveText([
+      /.+/u,
+      '개찰',
+      '낙찰 업체',
+      '기초금액',
+      '하한선',
+      '낙찰 값',
+      '참여',
+      '하한선과 차이'
+    ]);
+    await expect(toggle).toBeHidden();
+
+    const shifts = await page.evaluate(
+      () => (window as unknown as { panelShifts: number[] }).panelShifts
+    );
+    expect(shifts.reduce((sum, value) => sum + value, 0)).toBe(0);
+  });
+
   test('개찰 뒤 명단은 내 사업장 두 줄을 사업장 번호와 표지로 남긴다', async ({ page }) => {
     await open(page, SETTLED_AUCTION_ID, 1366);
     const roster = page.locator('[data-slot="roster-panel"]');
