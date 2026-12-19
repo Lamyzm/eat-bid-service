@@ -3395,6 +3395,13 @@
             "minLength": 1,
             "nullable": true,
             "type": "string"
+          },
+          "supplierPartyId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PositiveBigintText"
+              }
+            ]
           }
         },
         "required": [
@@ -26448,7 +26455,8 @@
             "name": "include",
             "schema": {
               "enum": [
-                "winner"
+                "winner",
+                "winner-party"
               ],
               "type": "string"
             }

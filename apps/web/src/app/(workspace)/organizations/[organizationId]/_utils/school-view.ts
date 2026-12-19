@@ -62,6 +62,11 @@ export interface PastRow {
   readonly gapText: string | null;
   /** 낙찰 업체 실명이다. 내 사업장이면 계정이 부르는 사업장 이름이고 `winnerMine`이 참이다. */
   readonly winnerName: string | null;
+  /**
+   * 낙찰 업체를 묶는 열쇠(원본 업체 id)다. 이름으로 묶으면 같은 이름의 다른 업체가 합쳐진다(AGENTS 2). 낙찰이 아니거나 누가 땄는지
+   * 가릴 수 없으면 null이다.
+   */
+  readonly winnerKey: string | null;
   readonly winnerMine: boolean;
   /** 지난 6달(KST) 안인가. */
   readonly recent: boolean;

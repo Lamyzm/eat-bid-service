@@ -88,16 +88,20 @@ export class AuctionLedgerController {
       kind: "organization",
       organizationId: BigInt(organizationId),
       months: organizationAuctionLedgerMonths,
-      withWinner: query.include === "winner",
-    });
+      withWinner: query.include !== undefined,
+    }, { winnerParty: query.include === "winner-party" });
   }
 
-  private async run(principal: ResolvedPrincipal, scope: AuctionLedgerScope): Promise<AuctionLedgerV1Response> {
+  private async run(
+    principal: ResolvedPrincipal,
+    scope: AuctionLedgerScope,
+    wire: { readonly winnerParty?: boolean } = {},
+  ): Promise<AuctionLedgerV1Response> {
     try {
       return toAuctionLedgerResponse(await this.runner.run(this.getAuctionLedger.execute({
         workspaceId: principal.workspace.workspaceId,
         scope,
-      })));
+      })), wire);
     } catch (error) {
       if (error instanceof AuctionLedgerWindowInvalid) throw new BadRequestException({ code: "VALIDATION_ERROR" });
       if (error instanceof RegisteredBusinessForbidden) throw new ForbiddenException();

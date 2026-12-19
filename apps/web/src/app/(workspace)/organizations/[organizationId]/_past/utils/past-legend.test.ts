@@ -23,6 +23,7 @@ function row(id: string, gapPp: string, ownGap: string | null = null): PastRow {
     gapText: `+${gapPp}%p`,
     winnerName: null,
     winnerMine: false,
+    winnerKey: null,
     recent: true,
     own:
       ownGap === null

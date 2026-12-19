@@ -82,4 +82,15 @@ describe("공고 장부 계약", () => {
     expect(auctionLedgerV1ResponseSchema.parse(withRow({ winner: null })).rows[0]?.winner).toBeNull();
     expect(() => auctionLedgerV1ResponseSchema.parse(withRow({ winner: { name: "" } }))).toThrow();
   });
+
+  test("기관별 장부는 include=winner-party로 낙찰 업체 id를 받고 id는 선행 0 없는 양의 정수 글만 읽는다", () => {
+    expect(organizationAuctionLedgerQuerySchema.parse({ include: "winner-party" })).toEqual({ include: "winner-party" });
+    const withWinner = (winner: Record<string, unknown>) => ({ ...response, rows: [{ ...row, winner }] });
+    expect(auctionLedgerV1ResponseSchema.parse(withWinner({ name: "외부 업체", supplierPartyId: "42" })).rows[0]?.winner)
+      .toEqual({ name: "외부 업체", supplierPartyId: "42" });
+    expect(auctionLedgerV1ResponseSchema.parse(withWinner({ name: null, supplierPartyId: "42" })).rows[0]?.winner)
+      .toEqual({ name: null, supplierPartyId: "42" });
+    expect(() => auctionLedgerV1ResponseSchema.parse(withWinner({ name: "외부 업체", supplierPartyId: "042" }))).toThrow();
+    expect(() => auctionLedgerV1ResponseSchema.parse(withWinner({ name: "외부 업체", supplierPartyId: 42 }))).toThrow();
+  });
 });
