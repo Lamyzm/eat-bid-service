@@ -192,7 +192,7 @@ test.describe('사업장 10곳', () => {
     await page.getByRole('link', { name: '내 지역 다른 공고 보기' }).click();
     await expect(page).toHaveURL(/\/results\/others$/);
     await expect(page.locator('#main-content [data-slot="results-hero"]:visible')).toContainText(
-      '에서 내가 안 넣은 공고를 어느 업체가 몇 %에 낙찰받았는지 볼 수 있어요'
+      '인 공고 중 내가 안 넣은 공고를 어느 업체가 몇 %에 낙찰받았는지 볼 수 있어요'
     );
   });
 

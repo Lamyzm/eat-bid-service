@@ -25,12 +25,19 @@ export function AwardsHero({
       <AnswerNumber value={answer} />
       {/* 숫자만 보고는 이 목록을 왜 보는지 알 수 없었다(2026-12-19 사장님 제보). 답 상자는 이름표·숫자·한 줄이라(ui-words 짧게 쓰기 1)
           설명 줄을 더하지 않고, 지역을 말하던 한 줄이 쓸모까지 한 문장으로 말한다. */}
+      {/* 옛 코드 지역뿐이면 볼 공고가 없어 쓸모를 말하지 않고 지역만 남긴다. 참가제한지역은 공고가 나온 곳이 아니라 참가 조건이라
+          `…에서`로 받지 않는다(소리 내 읽기 4회차). */}
       <p className='text-label text-pretty text-ink-2'>
-        참가제한지역 <b className='font-semibold text-ink-1'>{areas}</b>
-        {/* 옛 코드 지역뿐이면 볼 공고가 없어 쓸모를 말하지 않는다. 지역만 남긴다. */}
-        {answer.kind === 'value'
-          ? '에서 내가 안 넣은 공고를 어느 업체가 몇 %에 낙찰받았는지 볼 수 있어요'
-          : null}
+        {answer.kind === 'value' ? (
+          <>
+            참가제한지역이 <b className='font-semibold text-ink-1'>{areas}</b>인 공고 중 내가 안
+            넣은 공고를 어느 업체가 몇 %에 낙찰받았는지 볼 수 있어요
+          </>
+        ) : (
+          <>
+            참가제한지역 <b className='font-semibold text-ink-1'>{areas}</b>
+          </>
+        )}
       </p>
     </div>
   );
