@@ -2,7 +2,7 @@
 id: PRODUCT-DESIGN-SOURCES
 status: active
 canonical_for: confirmed-screen-design-sources
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-19
 review_trigger: owner-confirms-or-retires-a-screen-design
 ---
 
@@ -98,7 +98,8 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 | 화면 | route | 확정 와이어 | 확정 고해상도 | 확정 날짜 | 근거 | 상태 |
 |---|---|---|---|---|---|---|
 | 운영 영역 — 고객·이용권·연결 계정·중복 투찰·설정 | `/admin/customers/**`, `/admin/settings` | — | https://claude.ai/artifact/Q7JefwxcAu4jnuCcyotGWN 운영 영역 시안 3판(장 열셋, ⑩ 고객 쪽 확장·⑫ 상태 그림 포함) | — | `admin-area.md`(초안), 사장님 결정 Q18~ 반영 3판(12-08). 문서가 초안이라 확정 기록이 불분명 | 확인 필요 |
-| 어드민 메뉴 지도 · 할 일 · 업체 · 연락 기록 | `/admin`, `/admin/firms/**` | — | https://claude.ai/artifact/WkJbWPjhtBr8eknPsKTFAE 어드민 정보 구조 시안(PC) | — | `admin-ia/README.md`(초안), PDR-0015 Proposed | 확인 필요 |
+| 운영 첫 화면 · 할 일 | `/admin` | — | https://claude.ai/artifact/KpRf3NVYPQYTLdi6mqaMNQ `A · 할 일 먼저` 판(세 방향 고르기 판의 첫 칸) | 2026-12-19 | 사장님이 세 방향(A 할 일 먼저·B 고객 표 먼저·C 자리 지도 먼저) 가운데 A를 고름. PDR-0015 Active 결정 1, #1144 | 확정 |
+| 어드민 메뉴 지도 · 업체 · 연락 기록 | `/admin/firms/**` | — | https://claude.ai/artifact/WkJbWPjhtBr8eknPsKTFAE 어드민 정보 구조 시안(PC) | — | `admin-ia/README.md`(초안), PDR-0015. 할 일 첫 화면은 위 줄(A안)이 대신한다 | 확인 필요 |
 | 운영 자리 지도 · 업체로 찾기 | 운영 `자리`(아직 없음) | — | https://claude.ai/artifact/FsJEXcmgkJmiRqyLMK5Fp2 A. 운영 `자리` · B. 고객 이용권 자리 | — | `seat-map.md`, PDR-0029 Proposed(12-11 추천안 채택) | 확인 필요 |
 | 요금·청구 | `/account/billing`(K2, 보류) | — | https://claude.ai/artifact/EopvM4sLwuxjpUho388jre 판 A 내 계정 → 요금 · B 청구서 상세 · C 이용권 없음·만료 | — | 요금 방식 미정으로 보류(10 §10.5 1번), PDR-0016 Proposed | 후보 |
 | 수집 관제 | `/admin/collection/**` | — | — | — | 시안 기록 없음 | 시안 없음 |
@@ -137,7 +138,7 @@ review_trigger: owner-confirms-or-retires-a-screen-design
 2. #561 월간 리포트 시안(§4 `X2MVTD…`) — 리포트 화면의 고해상도 기준으로 쓰는가, 다음 묶음 와이어 A안만 기준인가.
 3. 눈에 띄는 기능 회색 시안(§4 `X5icvV…`) — 오늘 개찰 띠(a3) 말고 확정한 방향이 있는가.
 4. 공개 도움말 `/help`(§3.1) — 시안이 있었는가, 없으면 `시안 없음`으로 둔다.
-5. 운영 화면 셋(§3.3: 운영 영역 3판, 어드민 정보 구조, 자리 지도) — 확정 시안으로 볼 것인가.
+5. 운영 화면 셋(§3.3: 운영 영역 3판, 어드민 정보 구조, 자리 지도) — 확정 시안으로 볼 것인가. 할 일 첫 화면은 2026-12-19 A안으로 확정했다.
 
 ## 6. 시안이 아닌 참고 자료
 
