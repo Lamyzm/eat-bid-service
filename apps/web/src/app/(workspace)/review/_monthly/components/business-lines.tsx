@@ -40,10 +40,10 @@ export function BusinessLines({
           판의 4분의 1 넘게 빈다(layout-grammar 줄 안 빈칸). */}
       <colgroup>
         <col />
-        <col className='w-1/5' />
-        <col className='w-1/5' />
-        <col className='w-1/5' />
-        <col className='w-1/5' />
+        <col className='w-1/4' />
+        <col className='w-1/4' />
+        <col className='w-1/4' />
+        <col className='w-1/4' />
       </colgroup>
       <TableHeader>
         <TableRow>
@@ -78,13 +78,13 @@ export function BusinessLines({
                 data-open={open}
                 className={cn(open && '[&>*]:bg-press')}
               >
-                <TableHead scope='row'>
+                <TableHead scope='row' className='align-top pt-1'>
                   <span className='inline-flex items-center gap-1.5'>
                     {business.name}
                     {business.outsidePass ? <Badge variant='kit'>값 안 받는 곳</Badge> : null}
                   </span>
                 </TableHead>
-                <TableCell>{formatCount(business.counted)}</TableCell>
+                <TableCell className='align-top pt-1'>{formatCount(business.counted)}</TableCell>
                 {business.outsidePass ? (
                   <>
                     <TableCell className='font-normal text-ink-3'>–</TableCell>
@@ -96,13 +96,15 @@ export function BusinessLines({
                     <WinCell tally={business.ours} tone='ours' />
                   </>
                 )}
-                <TableCell>
+                {/* 한 줄 칸(이름·셈한 공고·단추)은 두 줄 칸(건수 위·금액 아래)의 건수 줄에 맞춘다. 가운데에 두면 이름·셈한 공고·단추만
+                    한 줄이 되어 셈한 공고와 단추 사이가 넓은 판에서 한 줄 안 빈칸으로 읽힌다(layout-grammar). */}
+                <TableCell className='align-top pt-0'>
                   <button
                     type='button'
                     aria-expanded={open}
-                    aria-controls={panelId}
+                    aria-controls={open ? panelId : undefined}
                     onClick={() => onToggle(business.businessId)}
-                    className='inline-flex h-8 items-center gap-0.5 rounded-chip px-2 text-table font-semibold text-ink-3 hover:text-ink-1 focus-visible:outline-2 focus-visible:outline-brand'
+                    className='inline-flex h-6 items-center gap-0.5 rounded-chip px-2 text-table font-semibold text-ink-3 hover:text-ink-1 focus-visible:outline-2 focus-visible:outline-brand'
                   >
                     {open ? '접기' : '펼치기'}
                     {open ? (
@@ -110,7 +112,7 @@ export function BusinessLines({
                     ) : (
                       <Icons.chevronDown aria-hidden className='size-4' />
                     )}
-                    <span className='sr-only'> {business.name} 달마다 표</span>
+                    <span className='sr-only'> {business.name} 월별 표</span>
                   </button>
                 </TableCell>
               </TableRow>
@@ -119,11 +121,11 @@ export function BusinessLines({
                   <td colSpan={5} className='border-b border-line p-0'>
                     <section
                       id={panelId}
-                      aria-label={`${business.name} 달마다 낙찰`}
+                      aria-label={`${business.name} 월별 낙찰`}
                       className='mx-3 mb-3 rounded-panel bg-surface px-1 pt-1 pb-2'
                     >
                       <h4 className='px-3 pt-2.5 text-label font-bold text-ink-1'>
-                        {business.name} · 달마다
+                        {business.name} · 월별
                       </h4>
                       <MonthLines business={business} />
                     </section>

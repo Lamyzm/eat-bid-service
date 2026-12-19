@@ -22,7 +22,7 @@ describe('월별 보고 숫자', () => {
   test('사업장 12곳을 등록 순서로 세우고 사업장마다 셈한 공고와 내 값·eatbid 값 낙찰 건수를 같은 공고 위에서 센다', () => {
     const view = presentMonthlyReport(twelveBusinesses(), '2026-11');
     expect(view.title).toBe('11월 리포트');
-    expect(view.periodText).toBe('개찰 11월 1일~30일');
+    expect(view.periodText).toBe('개찰일 11월 1일~30일');
     expect(view.businesses.map((line) => line.name)).toEqual([...BUSINESS_NAMES]);
     const fifth = view.businesses[4];
     expect(fifth?.counted).toBe(5);

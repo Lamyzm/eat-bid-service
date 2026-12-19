@@ -44,17 +44,26 @@ export function CountedNotices({ business }: { readonly business: BusinessLine }
   return (
     <Table density='kit'>
       <caption className='sr-only'>{business.name} 셈한 공고</caption>
+      {/* 학교 칸은 이름 폭만 쓰고 값·결과 칸 다섯이 남는 폭을 나눈다. 학교 칸이 남는 폭을 받으면 이름과 첫 값 사이가 빈다. */}
+      <colgroup>
+        <col />
+        <col className='w-1/7' />
+        <col className='w-1/7' />
+        <col className='w-1/7' />
+        <col className='w-1/7' />
+        <col className='w-1/7' />
+      </colgroup>
       <TableHeader>
         <TableRow>
           <TableHead scope='col'>학교</TableHead>
           <TableHead scope='col'>낙찰 값</TableHead>
           <TableHead scope='col'>내 값</TableHead>
           <TableHead scope='col' className='text-left'>
-            실제
+            내 값 결과
           </TableHead>
           <TableHead scope='col'>eatbid 값</TableHead>
           <TableHead scope='col' className='text-left'>
-            eatbid 값이면
+            eatbid 값 결과
           </TableHead>
         </TableRow>
       </TableHeader>

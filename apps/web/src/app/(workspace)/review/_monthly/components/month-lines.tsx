@@ -10,10 +10,18 @@ import { WinCell } from './win-cell';
 
 export function MonthLines({ business }: { readonly business: BusinessLine }) {
   if (business.months.length === 0)
-    return <p className='px-3 py-4 text-table text-ink-3'>셈한 공고가 있던 달이 없어요.</p>;
+    return <p className='px-3 py-4 text-table text-ink-3'>셈한 공고가 있는 달이 없어요.</p>;
   return (
-    <Table density='kit'>
-      <caption className='sr-only'>{business.name} 달마다 낙찰</caption>
+    // 넓은 판에서 네 칸이 판 끝까지 벌어지면 달과 숫자 사이가 판의 4분의 1 넘게 빈다(layout-grammar 줄 안 빈칸). 그래서 표 폭을
+    // 묶고, 달·셈한 공고는 내용 폭으로 두며 두 낙찰 칸이 남는 폭을 나눈다. 한 줄 칸(달·셈한 공고)은 두 줄 칸의 건수 줄에 맞춘다.
+    <Table density='kit' className='max-w-lg'>
+      <caption className='sr-only'>{business.name} 월별 낙찰</caption>
+      <colgroup>
+        <col />
+        <col />
+        <col className='w-1/3' />
+        <col className='w-1/3' />
+      </colgroup>
       <TableHeader>
         <TableRow>
           <TableHead aria-hidden />
@@ -35,8 +43,10 @@ export function MonthLines({ business }: { readonly business: BusinessLine }) {
       <TableBody>
         {business.months.map((month) => (
           <TableRow key={month.month}>
-            <TableHead scope='row'>{month.label}</TableHead>
-            <TableCell>{formatCount(month.counted)}</TableCell>
+            <TableHead scope='row' className='align-top pt-1'>
+              {month.label}
+            </TableHead>
+            <TableCell className='align-top pt-1'>{formatCount(month.counted)}</TableCell>
             <WinCell tally={month.mine} tone='mine' />
             <WinCell tally={month.ours} tone='ours' />
           </TableRow>

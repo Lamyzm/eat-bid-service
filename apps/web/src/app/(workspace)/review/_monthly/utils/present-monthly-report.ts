@@ -121,7 +121,7 @@ export function monthLabel(month: string, reportYear: number): string {
 
 function periodTextOf(month: string): string {
   const value = Temporal.PlainYearMonth.from(month);
-  return `개찰 ${value.month}월 1일~${value.daysInMonth}일`;
+  return `개찰일 ${value.month}월 1일~${value.daysInMonth}일`;
 }
 
 function isCounted(row: ReportRow): boolean {

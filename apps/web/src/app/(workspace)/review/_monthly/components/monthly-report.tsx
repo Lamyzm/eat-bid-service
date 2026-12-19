@@ -65,7 +65,7 @@ function SidePanels({ business }: { readonly business: BusinessLine | null }) {
     return (
       <section className={`${PANEL} monthly-side monthly-months`} aria-label='사업장 달마다'>
         <p className='px-4 py-6 text-label text-ink-3'>
-          줄을 누르면 그 사업장의 달마다 표가 열려요.
+          펼치기를 누르면 그 사업장의 월별 표가 열려요.
         </p>
       </section>
     );
@@ -75,7 +75,7 @@ function SidePanels({ business }: { readonly business: BusinessLine | null }) {
         aria-labelledby='monthly-months-title'
         className={`${PANEL} monthly-side monthly-months pb-2`}
       >
-        <PanelTitle id='monthly-months-title' title={`${business.name} · 달마다`} />
+        <PanelTitle id='monthly-months-title' title={`${business.name} · 월별`} />
         <MonthLines business={business} />
       </section>
       <section
@@ -85,7 +85,7 @@ function SidePanels({ business }: { readonly business: BusinessLine | null }) {
         <PanelTitle
           id='monthly-notices-title'
           title={`${business.name} · 셈한 공고 ${formatCount(business.notices.length)}`}
-          sub='값은 모두 기초금액 대비예요'
+          sub='값은 모두 기초금액 대비 비율이에요'
         />
         <CountedNotices business={business} />
       </section>
@@ -110,8 +110,8 @@ export function MonthlyReport({ view }: { readonly view: MonthlyReportView }) {
           <section aria-labelledby='monthly-months-title' className={`${PANEL} pb-2`}>
             <PanelTitle
               id='monthly-months-title'
-              title={`${only.name} · 달마다`}
-              sub='두 열은 늘 같은 공고 위에서 셌어요'
+              title={`${only.name} · 월별`}
+              sub='두 열 모두 같은 공고 기준이에요'
             />
             <MonthLines business={only} />
             <p className='px-4 pt-2 pb-2 text-table text-ink-3'>{evidenceText(view)}</p>
@@ -120,7 +120,7 @@ export function MonthlyReport({ view }: { readonly view: MonthlyReportView }) {
             <PanelTitle
               id='monthly-notices-title'
               title={`${monthText} 셈한 공고 ${formatCount(only.notices.length)}`}
-              sub='값은 모두 기초금액 대비예요'
+              sub='값은 모두 기초금액 대비 비율이에요'
             />
             <CountedNotices business={only} />
           </section>
@@ -139,7 +139,7 @@ export function MonthlyReport({ view }: { readonly view: MonthlyReportView }) {
           <PanelTitle
             id='monthly-summary-title'
             title={`사업장마다 ${monthText}`}
-            sub='두 열은 늘 같은 공고 위에서 셌어요'
+            sub='두 열 모두 같은 공고 기준이에요'
           />
           <BusinessLines
             view={view}
