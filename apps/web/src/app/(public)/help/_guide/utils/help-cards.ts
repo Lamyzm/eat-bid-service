@@ -83,7 +83,7 @@ function checkingSomeCard(): HelpCard {
     id: 'business-checking-some',
     sign: copy.title,
     tone: CUSTOMER_STATES['business.checking-some'].tone,
-    where: '넣을 공고에 떠요'
+    where: '넣을 공고 화면에 떠요'
   };
 }
 
@@ -91,9 +91,9 @@ export const HELP_CARD_GROUPS: readonly HelpCardGroup[] = [
   {
     title: '값이 안 뜰 때',
     cards: [
-      card('value.not-yet', '공고 상세에 떠요'),
-      card('value.not-offered', '공고 상세에 떠요'),
-      card('value.area-unset', '넣을 공고에 떠요')
+      card('value.not-yet', '공고 상세 화면에 떠요'),
+      card('value.not-offered', '공고 상세 화면에 떠요'),
+      card('value.area-unset', '넣을 공고 화면에 떠요')
     ]
   },
   {
@@ -110,10 +110,10 @@ export const HELP_CARD_GROUPS: readonly HelpCardGroup[] = [
     title: '사업장',
     cards: [
       card('business.unregistered', '패널에 떠요'),
-      card('business.checking', '패널과 넣을 공고에 떠요'),
+      card('business.checking', '패널과 넣을 공고 화면에 떠요'),
       checkingSomeCard(),
       card('business.other-owner', '패널에 떠요'),
-      card('firm.unobserved', '내 계정에 떠요')
+      card('firm.unobserved', '내 계정 화면에 떠요')
     ]
   },
   {

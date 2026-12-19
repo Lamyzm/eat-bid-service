@@ -42,7 +42,7 @@ function titled(id: (typeof HELP_ARTICLES)[number]['id']) {
 export default function HelpPage() {
   return (
     <PageFrame width='panels' labelledBy='help-title' slot='help'>
-      <PageHeader id='help-title' title='패널에 뜬 글로 찾기' />
+      <PageHeader id='help-title' title='패널에 뜬 문구로 찾기' />
       <HelpSelection titles={ANSWER_TITLES} defaultId={HELP_DEFAULT_ID}>
         <HelpStartBand startId={HELP_START_ID} />
         <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_26rem]'>

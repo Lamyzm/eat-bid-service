@@ -16,7 +16,7 @@ export function HelpStartBand({ startId }: { readonly startId: string }) {
         <b className='font-bold text-ink-1'>처음이면</b> 로그인부터 확장 열기까지 네 단계예요
       </p>
       <HelpPick id={startId} className={buttonVariants({ variant: 'neutral' })}>
-        시작하기 순서 보기
+        시작하는 순서 보기
       </HelpPick>
     </section>
   );

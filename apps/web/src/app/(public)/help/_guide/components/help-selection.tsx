@@ -84,7 +84,7 @@ export function HelpSelection({
   return (
     <SelectionContext value={value}>
       {children}
-      <p className='sr-only' aria-live='polite'>
+      <p role='status' className='sr-only' aria-live='polite'>
         {announced}
       </p>
     </SelectionContext>
