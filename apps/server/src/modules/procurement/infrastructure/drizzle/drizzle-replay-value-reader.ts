@@ -36,6 +36,17 @@ function rows<Row>(result: unknown): readonly Row[] {
   return Array.isArray(result) ? result as Row[] : [];
 }
 
+/** PK(build, 업체, 공고, 모델)의 앞 세 열로 닿는다. 읽기 계획 검사(#375)가 같은 문장을 잰다. */
+export function replayRoundsQuery(buildId: bigint, supplierPartyIds: readonly bigint[], auctionAttemptIds: readonly bigint[]): SQL {
+  return sql`
+      select round.supplier_party_id::text as supplier_party_id, round.auction_attempt_id::text as auction_attempt_id,
+             round.model_id, round.multiple_ten_thousandths, round.replay_awarded, round.in_sample
+        from mart.value_model_score_round round
+       where round.build_id = ${buildId}::bigint
+         and round.supplier_party_id = any(${bigintArrayLiteral(supplierPartyIds)}::bigint[])
+         and round.auction_attempt_id = any(${bigintArrayLiteral(auctionAttemptIds)}::bigint[])`;
+}
+
 export class DrizzleReplayValueReader implements ReplayValueReader {
   constructor(private readonly database: ReplayValueDatabase, private readonly scores: ValueCheckScoreReader) {}
 
@@ -47,13 +58,7 @@ export class DrizzleReplayValueReader implements ReplayValueReader {
     const first = found[0];
     if (first === undefined) return { build: null, byParty: new Map() };
     const computedAt = found.reduce((late, record) => record.computedAt.epochMilliseconds > late.epochMilliseconds ? record.computedAt : late, first.computedAt);
-    const result = await this.database.execute(sql`
-      select round.supplier_party_id::text as supplier_party_id, round.auction_attempt_id::text as auction_attempt_id,
-             round.model_id, round.multiple_ten_thousandths, round.replay_awarded, round.in_sample
-        from mart.value_model_score_round round
-       where round.build_id = ${first.buildId}::bigint
-         and round.supplier_party_id = any(${bigintArrayLiteral(input.supplierPartyIds)}::bigint[])
-         and round.auction_attempt_id = any(${bigintArrayLiteral(input.auctionAttemptIds)}::bigint[])`);
+    const result = await this.database.execute(replayRoundsQuery(first.buildId, input.supplierPartyIds, input.auctionAttemptIds));
     const rounds = new Map<bigint, Map<bigint, Map<SelectableValueModel, ReplayRoundRecord>>>();
     for (const row of rows<RoundRow>(result)) {
       const party = bigintValue(row.supplier_party_id);
