@@ -45,6 +45,8 @@ export async function getMyAuctionOutcomeWith(
     const response = await request({
       operation: myAuctionV1Operations.getMyAuctionOutcome,
       path: { auctionId: input.auctionId },
+      // 이용권이 없던 달의 지난 공고에도 그때 미리 계산해 둔 eatbid 값을 받는다(12-14 결정, #1150).
+      query: { include: ['before-pass'] },
       signal: input.signal
     });
     return { kind: 'outcome', response };

@@ -9,7 +9,7 @@ import { bigintText, instantText } from "../../../../platform/http/wire";
 import type { MyAuctionBidValuesRecord } from "../../application/auction-bid-values";
 import type { LedgerEatbid } from "../../application/auction-ledger-row";
 import type { MyAuctionOutcomeRecord } from "../../application/auction-outcome";
-import { valueWire } from "./auction-ledger.presenter";
+import { beforePassWire, valueWire } from "./auction-ledger.presenter";
 import { businessCellWire } from "./bid-board-cell.presenter";
 
 export function toMyAuctionBidValuesResponse(record: MyAuctionBidValuesRecord): MyAuctionBidValuesV1Response {
@@ -58,6 +58,8 @@ export function toMyAuctionOutcomeResponse(record: MyAuctionOutcomeRecord): MyAu
       gapPp: row.gapPp === null ? null : { value: row.gapPp, unit: "percentage-points" },
       shownValue: eatbidWire(row.shownValue),
       sameAsShown: row.sameAsShown,
+      // 묻지 않은 요청에는 key 자체를 싣지 않는다 — 옛 web의 strict parse가 모르는 key에서 깨진다.
+      ...(row.beforePass === undefined ? {} : { beforePass: beforePassWire(row.beforePass) }),
     })),
     meta: {
       calculationVersion: record.calculationVersion,

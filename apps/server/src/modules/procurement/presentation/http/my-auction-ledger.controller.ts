@@ -93,6 +93,7 @@ export class MyAuctionLedgerController {
           cursor: cursorOf(query.cursor),
           ids: ids(query.ids),
           includeBeforeOpening: query.include?.includes("before-opening") === true,
+          includeBeforePass: query.include?.includes("before-pass") === true,
         },
       })));
     } catch (error) {

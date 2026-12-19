@@ -54,10 +54,25 @@ describe('값 칸(bid-value-cell)', () => {
     expect(screen.container.textContent).toContain('넣을 지역이 정해지면 값이 나와요');
   });
 
-  test('계산 전·이용권 없음은 회색 글로 둔다', () => {
+  test('계산 전은 회색 글로 둔다', () => {
     expect(render(<BidValueCell cell={view(6).cell} />).getByText('계산 전').className).toContain(
       'text-ink-3'
     );
-    expect(render(<BidValueCell cell={view(7).cell} />).getByText('이용권 없음')).toBeDefined();
+  });
+
+  test('이용권 없음은 흐린 자리값 위에 표지를 얹고 자리값은 낭독에서 뺀다', () => {
+    const screen = render(<BidValueCell cell={view(7).cell} />);
+    expect(screen.getByText('이용권 없음')).toBeDefined();
+    const placeholder = screen.getByText('90.000%');
+    expect(placeholder.getAttribute('aria-hidden')).toBe('true');
+    expect(placeholder.className).toContain('blur-');
+    expect(screen.container.querySelector('[data-value-locked]')).not.toBeNull();
+  });
+
+  test('큰 값 칸의 이용권 없음도 흐린 자리값이고 88% 공고의 `–`와 다르다', () => {
+    const screen = render(<BidValueCell cell={view(7).cell} size='hero' />);
+    expect(screen.queryByText('–')).toBeNull();
+    expect(screen.getByText('이용권 없음')).toBeDefined();
+    expect(screen.getByText('90.000%').getAttribute('aria-hidden')).toBe('true');
   });
 });

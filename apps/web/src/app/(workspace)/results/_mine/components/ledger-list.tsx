@@ -35,7 +35,7 @@ const COLUMNS = [
   { label: '결과', business: false, right: false },
   { label: '낙찰 값', business: false, right: true },
   { label: '낙찰 업체', business: false, right: false },
-  { label: '그때 보인 eatbid 값', business: false, right: false }
+  { label: '그때 eatbid 값', business: false, right: false }
 ] as const;
 
 function ColumnHead({

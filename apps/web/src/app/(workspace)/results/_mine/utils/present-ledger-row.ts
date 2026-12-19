@@ -135,10 +135,17 @@ function resultOf(row: MyAuctionLedgerRowWire): LedgerRowView['result'] {
   }
 }
 
-const NONE_REASON = {
-  'outside-pass': '그때는 이용권이 없어서 값이 없어요',
-  'not-computed': '그때는 계산된 값이 없어요'
-} as const;
+/**
+ * 그때 eatbid 값이 없는 까닭이다. 이용권 밖 달이어도 미리 계산해 둔 값이 있으면 그 값을 보이므로(아래 `thenRateOf`), 값이 없는 줄은
+ * 이용권과 상관없이 "그때 계산한 값이 없다" 하나다. 이용권 이야기는 앞으로 넣을 공고의 값 칸만 한다(12-14 결정, #1150).
+ */
+const NO_VALUE_REASON = '그때는 계산된 값이 없어요';
+
+/** 그때 eatbid 값이다. 이용권 안이면 받은 값, 밖이면 그 달이 오기 전에 미리 계산해 둔 이용권 전 값이다(서버가 학습 기간을 가려 낸다). */
+function thenRateOf(row: AuctionLedgerRowWire): string | null {
+  if (row.eatbid.state === 'value') return row.eatbid.value.rate.value;
+  return row.beforePass?.value.rate.value ?? null;
+}
 
 /**
  * eaT 칸 옆 투찰률처럼 셋째 자리에서 버린 값이다(#1058). 그때 eatbid 값은 넷째 자리까지 올 수 있고 넣은 투찰률은 셋째 자리까지라, 넷째
@@ -150,8 +157,8 @@ function eatShown(rate: string): string {
 }
 
 function thenOf(row: AuctionLedgerRowWire): ThenValueView {
-  if (row.eatbid.state === 'none') return { kind: 'none', reason: NONE_REASON[row.eatbid.reason] };
-  const rate = row.eatbid.value.rate.value;
+  const rate = thenRateOf(row);
+  if (rate === null) return { kind: 'none', reason: NO_VALUE_REASON };
   const own = row.own?.value ?? null;
   const ownShown = own === null ? null : eatShown(own.rate.value);
   const rateShown = eatShown(rate);

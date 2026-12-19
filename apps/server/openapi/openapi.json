@@ -12342,6 +12342,14 @@
       "MyAuctionOutcomeRow": {
         "additionalProperties": false,
         "properties": {
+          "beforePass": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuctionLedgerBeforePass"
+              }
+            ],
+            "nullable": true
+          },
           "bid": {
             "allOf": [
               {
@@ -23680,11 +23688,12 @@
             "schema": {
               "items": {
                 "enum": [
-                  "before-opening"
+                  "before-opening",
+                  "before-pass"
                 ],
                 "type": "string"
               },
-              "maxItems": 1,
+              "maxItems": 2,
               "minItems": 1,
               "type": "array"
             }
@@ -23971,6 +23980,21 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/AuctionId"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "items": {
+                "enum": [
+                  "before-pass"
+                ],
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "type": "array"
             }
           }
         ],

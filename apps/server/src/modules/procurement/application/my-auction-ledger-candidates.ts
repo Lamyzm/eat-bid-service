@@ -5,7 +5,16 @@
 import { Temporal } from "@eatbid/domain";
 
 import type { AccountPassPeriod, AuctionLedgerFactRecord } from "./auction-ledger-reader";
-import { eatbidOf, insidePass, ledgerRoundRowFacts, ledgerRowFacts, roundWinnerOf, type LedgerRowFacts } from "./auction-ledger-row";
+import {
+  beforePassOf,
+  eatbidOf,
+  insidePass,
+  ledgerRoundRowFacts,
+  ledgerRowFacts,
+  ledgerShareOf,
+  roundWinnerOf,
+  type LedgerRowFacts,
+} from "./auction-ledger-row";
 import type { LearnedPickLookup } from "./learned-pick-reader";
 import type { MyAuctionLedgerRowRecord, MyAuctionLedgerSummary, MyLedgerBusiness } from "./my-auction-ledger";
 import type { LedgerRowKey, ObservedLedgerRoundRecord } from "./my-auction-ledger-reader";
@@ -78,18 +87,25 @@ export function rowOf(
   candidate: Candidate,
   passPeriods: readonly AccountPassPeriod[],
   byParty: ReadonlyMap<bigint, ReadonlyMap<bigint, LearnedPickLookup>>,
+  withBeforePass = false,
 ): MyAuctionLedgerRowRecord {
   const passed = insidePass(passPeriods, candidate.facts.openedAt);
   const { partyFact } = candidate;
+  const lookup = partyFact === null ? undefined : byParty.get(partyFact.supplierPartyId)?.get(partyFact.auctionAttemptId);
   const eatbid = partyFact === null
     ? passed ? { state: "none", reason: "not-computed" } as const : { state: "none", reason: "outside-pass" } as const
-    : eatbidOf(partyFact, passed, byParty.get(partyFact.supplierPartyId)?.get(partyFact.auctionAttemptId));
+    : eatbidOf(partyFact, passed, lookup);
   const winner = roundWinnerOf({ winnerParty: candidate.winnerOf }, candidate.facts.outcome);
+  // 이용권 전 값은 물었을 때만 칸을 싣는다. 업체로 이어지지 않은 관측 줄은 물을 업체가 없어 null이다.
+  const beforePass = !withBeforePass
+    ? undefined
+    : partyFact === null ? null : beforePassOf(partyFact, ledgerShareOf(passPeriods, partyFact.openedAt), lookup);
   return {
     ...candidate.facts,
     registeredBusinessId: candidate.registeredBusinessId,
     eatbid,
     ...(winner === undefined ? {} : { winner }),
+    ...(beforePass === undefined ? {} : { beforePass }),
     result: candidate.result,
   };
 }

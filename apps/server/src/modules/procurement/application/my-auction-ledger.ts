@@ -58,6 +58,11 @@ export interface MyAuctionLedgerQuery {
   readonly ids: readonly bigint[] | null;
   /** 이번 달 아직 개찰하지 않은 내 투찰을 함께 읽는다(`include=before-opening`, #1113). 첫 쪽에서만 읽는다. */
   readonly includeBeforeOpening: boolean;
+  /**
+   * 이용권 밖 달 줄에 이용권 전 값(`beforePass`)을 싣는다(`include=before-pass`, #1150). 묻지 않으면 줄에 칸 자체가 없다 — 옛 web의 strict
+   * parse가 모르는 key에서 깨진다. 지난 공고만 대상이며 개찰 전 줄에는 싣지 않는다(앞으로 넣을 값은 이용권이 있어야 보인다).
+   */
+  readonly includeBeforePass: boolean;
 }
 
 export type MyAuctionLedgerRowRecord = AuctionLedgerRowRecord & { readonly result: MyAuctionLedgerResult };
@@ -195,7 +200,7 @@ export class GetMyAuctionLedger {
         .filter((candidate) => matchesSearch(candidate.facts, query.searchText))
         .sort(soonestFirst);
     const before = upcoming?.slice(0, MY_AUCTION_LEDGER_BEFORE_OPENING_ROWS) ?? [];
-    const lookups = await this.lookups([...page.rows, ...before], read.passPeriods);
+    const lookups = await this.lookups(page.rows, before, read.passPeriods, query.includeBeforePass);
     return {
       asOf,
       calculationVersion: AUCTION_LEDGER_CALCULATION_VERSION,
@@ -204,7 +209,7 @@ export class GetMyAuctionLedger {
       insidePass: insidePass(read.passPeriods, kstMonthStart(month)),
       businesses: read.selected.map((business) => ({ registeredBusinessId: business.registeredBusinessId, linked: business.supplierPartyId !== null })),
       summary,
-      rows: page.rows.map((candidate) => rowOf(candidate, read.passPeriods, lookups.byParty)),
+      rows: page.rows.map((candidate) => rowOf(candidate, read.passPeriods, lookups.byParty, query.includeBeforePass)),
       nextCursor: page.nextCursor,
       beforeOpening: upcoming === null ? null : {
         total: upcoming.length,
@@ -255,16 +260,24 @@ export class GetMyAuctionLedger {
   }
 
   /**
-   * 학습 값은 쪽 줄 중 하한율 90이고 이용권 안인 회차만 묻는다 — 장부 한 달 전체가 아니라 보일 줄만이다. 값 읽기가 실패하면 503이다.
-   * "계산 안 됨"으로 삼키면 값이 있는 공고를 없다고 말한다(AGENTS 3).
+   * 학습 값은 쪽 줄 중 하한율 90이고 이용권 안인 회차만 묻는다 — 장부 한 달 전체가 아니라 보일 줄만이다. 이용권 전 값을 물었으면 지난 줄의
+   * 이용권 밖 회차도 묻는다. 개찰 전 줄은 이용권 밖이면 묻지 않는다 — 앞으로 넣을 값을 이용권 없이 내보내지 않는다. 값 읽기가 실패하면
+   * 503이다. "계산 안 됨"으로 삼키면 값이 있는 공고를 없다고 말한다(AGENTS 3).
    */
-  private async lookups(rows: readonly Candidate[], passPeriods: readonly AccountPassPeriod[]): Promise<{
+  private async lookups(
+    rows: readonly Candidate[],
+    upcoming: readonly Candidate[],
+    passPeriods: readonly AccountPassPeriod[],
+    withBeforePass: boolean,
+  ): Promise<{
     readonly byParty: ReadonlyMap<bigint, ReadonlyMap<bigint, LearnedPickLookup>>;
     readonly valueBuild: MyAuctionLedgerRecord["learnedValueBuild"];
   }> {
     const wanted = new Map<bigint, Set<bigint>>();
-    for (const { partyFact } of rows) {
-      if (partyFact === null || partyFact.floorRate !== LEARNED_PICK_FLOOR_RATE || !insidePass(passPeriods, partyFact.openedAt)) continue;
+    const asked = [...rows.map((row) => ({ row, past: true })), ...upcoming.map((row) => ({ row, past: false }))];
+    for (const { row: { partyFact }, past } of asked) {
+      if (partyFact === null || partyFact.floorRate !== LEARNED_PICK_FLOOR_RATE) continue;
+      if (!insidePass(passPeriods, partyFact.openedAt) && !(past && withBeforePass)) continue;
       wanted.set(partyFact.supplierPartyId, (wanted.get(partyFact.supplierPartyId) ?? new Set()).add(partyFact.auctionAttemptId));
     }
     const byParty = new Map<bigint, ReadonlyMap<bigint, LearnedPickLookup>>();
