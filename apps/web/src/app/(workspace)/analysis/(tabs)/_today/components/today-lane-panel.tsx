@@ -1,6 +1,6 @@
 /**
  * @module 책임: 오늘 수집 한 칸의 판 — 칸 머리(제목·기준 글·기다림 칩·건수 문장), 안쪽에서 스크롤하는 회차 묶음 즉시 반영 목록, 빈 칸,
- * 다음 쪽 — 을 그리고, 더 받기를 마치면 초점을 새로 받은 첫 줄로 옮긴다. 줄의 생김새는 칸(새 공고·개찰 결과)이 `renderRow`로 준다.
+ * 끝 자리(무한 스크롤·끝 표시·맨 위로) — 를 그리고, 단추로 더 받기를 마치면 초점을 새로 받은 첫 줄로 옮긴다. 줄의 생김새는 칸(새 공고·개찰 결과)이 `renderRow`로 준다.
  *
  * 판에 `data-live-region`을 단다 — 초점이 목록에서 머리 칩으로 옮겨도 읽는 중으로 보아야 칩을 누르는 동안 자동 반영이 칩을 지우지 않는다.
  * 판 높이는 넓은 창에서 고정이고 목록은 안에서 스크롤한다(L3 고정 판) — 줄이 들어와도 판 아래 시도 판·회차 띠가 밀리지 않는다(CLS 0).
@@ -13,9 +13,9 @@ import { LiveList, type IntakeHeaderView, type LiveGroup } from '@/capabilities/
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
-import { LoadingButton } from '@/shared/ui/loading-button';
 
 import type { RunMoreView, TodayItem } from '../utils/present-today-lists';
+import { LaneTail } from './lane-tail';
 import { RunMoreRow } from './run-more-row';
 
 export interface TodayLanePanelProps<View extends { readonly key: string }> {
@@ -31,7 +31,16 @@ export interface TodayLanePanelProps<View extends { readonly key: string }> {
   readonly onReadingChange: (reading: boolean) => void;
   readonly onExpand: (runId: string) => void;
   readonly renderRow: (row: View) => ReactNode;
-  readonly more: { readonly loading: boolean; readonly load: () => void } | null;
+  /** 다음 쪽(더 이른 회차들)이 있으면 받기, 없으면 null이다. 끝에 닿으면 스스로 받는다(`LaneTail`). */
+  readonly more: {
+    readonly loading: boolean;
+    readonly failed: boolean;
+    readonly load: () => void;
+  } | null;
+  /** 다 받았을 때 목록 끝 문장 `오늘 새 공고는 여기까지예요`. */
+  readonly endText: string;
+  /** 다음 쪽을 이어 받았다. 끝 자리에 `맨 위로`를 둔다. */
+  readonly extended: boolean;
   readonly empty: { readonly title: string; readonly action?: ReactNode };
   readonly className?: string;
 }
@@ -54,6 +63,8 @@ export function TodayLanePanel<View extends { readonly key: string }>({
   onExpand,
   renderRow,
   more,
+  endText,
+  extended,
   empty,
   className
 }: TodayLanePanelProps<View>) {
@@ -145,20 +156,16 @@ export function TodayLanePanel<View extends { readonly key: string }>({
               onReadingChange={onReadingChange}
             />
           )}
-          {more === null || rows.length === 0 ? null : (
-            <div className='flex justify-center pt-3 pb-1'>
-              <LoadingButton
-                variant='neutral'
-                size='md'
-                loading={more.loading}
-                onClick={() => {
-                  remember();
-                  more.load();
-                }}
-              >
-                더 보기
-              </LoadingButton>
-            </div>
+          {rows.length === 0 ? null : (
+            // 줄 수가 바뀌면 끝 자리를 새 요소로 세운다 — 옛 끝 자리가 새 줄에 밀려 내려가면 흔들림으로 센다.
+            <LaneTail
+              key={rows.length}
+              more={more}
+              scrollRef={scrollRef}
+              endText={endText}
+              extended={extended}
+              onButtonLoad={remember}
+            />
           )}
         </div>
       </div>

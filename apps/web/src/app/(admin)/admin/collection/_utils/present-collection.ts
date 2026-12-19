@@ -12,8 +12,12 @@ import type {
   CollectionTick,
   CollectionUnfinishedTick
 } from '@/api/operator';
+import { agoText, elapsedMinutes } from '@/shared/lib/elapsed-text';
 import { groupDigits } from '@/shared/lib/number-format';
 import type { Tone } from '@/shared/ui/tone-tag';
+
+// 경과 글은 할 일 요약도 같은 말로 써서 shared로 올렸다. 보드·상세는 지금처럼 이 파일에서 부른다.
+export { agoText, elapsedMinutes };
 
 const SEOUL = 'Asia/Seoul';
 /** 기준 값이 이만큼(분) 이상이면 경과와 기준을 함께 시간으로 쓴다. */
@@ -21,22 +25,6 @@ const HOUR_BASIS_FROM = 120;
 
 function twoDigits(value: number): string {
   return String(value).padStart(2, '0');
-}
-
-/** 내림한 경과 분. 반올림하면 44.6분이 기준 45분과 같아 보인다. */
-export function elapsedMinutes(from: string, observedAt: string): number {
-  const span = Temporal.Instant.from(observedAt).since(Temporal.Instant.from(from));
-  return Math.max(0, Math.floor(span.total({ unit: 'minutes' })));
-}
-
-/** `방금`·`12분 전`·`8시간 전`·`3일 전`. */
-export function agoText(instant: string, observedAt: string): string {
-  const minutes = elapsedMinutes(instant, observedAt);
-  if (minutes < 1) return '방금';
-  if (minutes < 120) return `${minutes}분 전`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours}시간 전`;
-  return `${Math.floor(hours / 24)}일 전`;
 }
 
 /** 기준 값 `45분`·`50시간`. 120분 이상이면 시간이다. 없으면 `없음`. */

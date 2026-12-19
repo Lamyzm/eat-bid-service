@@ -1,5 +1,5 @@
 /**
- * @module 책임: 할 일 줄 하나를 표의 네 칸(대상·내용·마지막 연락·날짜)과 갈 곳으로 옮긴다(admin-ia README §5.1, spec §1.2, #701·#707·#712).
+ * @module 책임: 할 일 줄 하나를 대상·판단 재료(내용·마지막 연락·날짜)·단추 글과 갈 곳으로 옮긴다(admin-ia README §5.1, spec §1.2, #701·#707·#712).
  *
  * 날은 서버가 답한 `today`(KST)로 잰다. 화면이 시계를 읽으면 같은 응답이 자정 근처에서 `오늘`과 `1일 지남`으로 갈린다.
  */
@@ -22,7 +22,10 @@ import {
 } from '@/routing/admin';
 import { businessNumberDisplay } from '@/shared/lib/business-number-display';
 
-import { sharedSummaryText } from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
+import {
+  NO_COUNTERPART_TEXT,
+  sharedSummaryText
+} from '@/app/(admin)/admin/_shared-customers/utils/present-shared';
 
 const KST = 'Asia/Seoul';
 
@@ -57,6 +60,10 @@ export interface TaskRow {
   /** 날짜가 지났으면 주의 색을 쓴다. 색만으로 말하지 않게 글에도 `지남`이 있다. */
   readonly overdue: boolean;
   readonly href: TaskHref;
+  /** 줄 끝 단추 글이다. 단추는 그 일을 하는 화면으로 갈 뿐이고, 쓰기는 그 화면의 기존 동작이 한다(PDR-0015 결정 1). */
+  readonly action: string;
+  /** 새 고객의 이용권 발급만 파란 단추다 — 받을지 정하는 일이 고객이 기다리는 유일한 일이다(시안 A). */
+  readonly primary: boolean;
 }
 
 function twoDigits(value: number): string {
@@ -207,10 +214,13 @@ function newCustomerContent(task: Extract<OperatorTask, { kind: 'new-customer' }
     task.sameNumberCustomerCount > 0
       ? `같은 사업자번호 다른 고객 ${task.sameNumberCustomerCount}곳`
       : null,
-    task.shared === undefined ? null : sharedSummaryText(task.shared)
+    // 세었는데 함께 넣은 고객이 없으면 그 사실을 쓴다 — 받을지 정할 때 가장 좋은 재료다. 옛 서버라 요약이 없을 때(`undefined`)와 같은 글이면 안 된다.
+    task.shared === undefined ? null : (sharedSummaryText(task.shared) ?? NO_COUNTERPART_TEXT)
   ].filter((part): part is string => part !== null);
   return parts.length === 0 ? '–' : parts.join(' · ');
 }
+
+const FOLLOW_UP_ACTION = '연락 기록 남기기';
 
 export function taskRow(task: OperatorTask, today: Temporal.PlainDate): TaskRow {
   switch (task.kind) {
@@ -221,7 +231,9 @@ export function taskRow(task: OperatorTask, today: Temporal.PlainDate): TaskRow 
         content: newCustomerContent(task),
         date: `등록 ${momentText(task.registeredAt, today)}`,
         overdue: false,
-        href: buildCustomerRoute(task.customer.workspaceId)
+        href: buildCustomerRoute(task.customer.workspaceId),
+        action: '이용권 발급',
+        primary: true
       };
     case 'expiring':
     case 'expired':
@@ -231,7 +243,9 @@ export function taskRow(task: OperatorTask, today: Temporal.PlainDate): TaskRow 
         content: '–',
         date: expiryDate(task.endsAt, today),
         overdue: false,
-        href: buildCustomerRoute(task.customer.workspaceId)
+        href: buildCustomerRoute(task.customer.workspaceId),
+        action: task.kind === 'expiring' ? '연장' : '다시 발급',
+        primary: false
       };
     case 'unset-area':
       return {
@@ -241,7 +255,9 @@ export function taskRow(task: OperatorTask, today: Temporal.PlainDate): TaskRow 
         lastContact: lastContactText(task.customer.lastContact, today),
         date: `등록 ${dayText(zonedOf(task.registeredAt).toPlainDate(), today)}`,
         overdue: false,
-        href: unsetHref(task.customer.workspaceId, task.supplier)
+        href: unsetHref(task.customer.workspaceId, task.supplier),
+        action: task.supplier === 'conflict' ? '업체 고르기' : '지역 정하기',
+        primary: false
       };
     case 'follow-up': {
       const date = followUpDate(task.nextContactOn, today);
@@ -253,7 +269,9 @@ export function taskRow(task: OperatorTask, today: Temporal.PlainDate): TaskRow 
           content: '–',
           date: date.text,
           overdue: date.overdue,
-          href: buildCustomerRoute(customer.workspaceId)
+          href: buildCustomerRoute(customer.workspaceId),
+          action: FOLLOW_UP_ACTION,
+          primary: false
         };
       }
       const { firm } = task.target;
@@ -266,7 +284,9 @@ export function taskRow(task: OperatorTask, today: Temporal.PlainDate): TaskRow 
         date: date.text,
         overdue: date.overdue,
         // 업체에 잡은 날은 업체 화면에서 기록을 남겨 푼다(spec §1.4). 그 업체가 고객 사업장이어도 고객 화면이 아니다.
-        href: buildFirmRoute(firm.supplierPartyId)
+        href: buildFirmRoute(firm.supplierPartyId),
+        action: FOLLOW_UP_ACTION,
+        primary: false
       };
     }
   }

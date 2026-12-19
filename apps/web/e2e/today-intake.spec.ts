@@ -1,6 +1,7 @@
 /**
  * @module 책임: 심화 분석 오늘 수집(A4, #929)을 띄워 폭마다 화면 공통 검사(콘솔 오류 0·초록 0·32 숫자 하나·가로 넘침 0)를 보고, 수집 상태
- * 셋(보통·수집 중·늦음)의 머리 글, 회차 들어옴·맨 위로 대기·흔들림 0(CLS), `이 회차 N건` 펼치기, 시도 거름이 사용자 눈에 맞게 움직이는지 본다.
+ * 셋(보통·수집 중·늦음)의 머리 글, 회차 들어옴·맨 위로 대기·흔들림 0(CLS), `이 회차 N건` 펼치기, 시도 거름, 심화 분석 첫 탭 자리와 칸 끝
+ * 무한 스크롤(이어 붙기·끝 표시·맨 위로·단추 길)이 사용자 눈에 맞게 움직이는지 본다.
  *
  * 첫 읽기는 RSC가 fixture 서버에서 받고, 수집 표지와 표지 시점 첫 쪽은 브라우저가 읽는다. 들어옴은 브라우저 요청을 `page.route`로 바꿔
  * build와 마지막 발행 회차를 올리고 시계를 30초 앞당겨 다음 표지 읽기를 부른다.
@@ -13,6 +14,7 @@ import {
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
+  longDayNoticeRows,
   NOTICE_ROWS,
   NOTICE_RUNS,
   noticeRow,
@@ -304,4 +306,150 @@ test('시도를 누르면 두 칸이 그 시도로 걸러지고 다시 누르면
 
   await daejeon.click();
   await expect(school(notices(page), '동천유치원')).toBeVisible();
+});
+
+test('심화 분석 탭 줄은 오늘 수집이 맨 앞이고, 위 메뉴 심화 분석이 오늘 수집을 열며 켜져 있다', async ({
+  page
+}) => {
+  await page.clock.install({ time: START });
+  await serveStatus(page, () => statusOf(FRESH));
+  await openToday(page, 1366, 768);
+  await expect(page.getByText('마지막 수집 9분 전').first()).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: '심화 분석 보기' }).getByRole('link')
+  ).toHaveText(['오늘 수집', '내 지역', '전국']);
+  const menu = page
+    .getByRole('navigation', { name: '주 메뉴' })
+    .getByRole('link', { name: '심화 분석' });
+  await expect(menu).toHaveAttribute('href', '/analysis/today');
+  await expect(menu).toHaveAttribute('aria-current', 'page');
+  await page.screenshot({ path: `${SHOTS}/today-first-tab-1366.png` });
+});
+
+const LONG_DAY = longDayNoticeRows(35);
+const FIRST_PAGE = 20;
+
+/**
+ * 대전을 고른 새 공고 읽기를 두 쪽(20줄·15줄)으로 답한다. 첫 읽기(시도 거름 없음)는 RSC가 fixture 서버에서 받아 바꿀 수 없으므로, 브라우저가
+ * 읽는 시도 거름 목록으로 이어 붙기를 본다. 둘째 쪽은 `delay`만큼 늦게 답해 받는 동안의 끝 자리를 볼 수 있게 한다.
+ */
+async function serveLongDaejeon(page: Page, delay = 0) {
+  await page.route(`**${intakeTodayV1Operations.listTodayIntake.openApiPath}?*`, async (route) => {
+    const url = new URL(route.request().url());
+    if (
+      url.searchParams.get('kind') !== 'notices' ||
+      url.searchParams.get('sido') !== '30' ||
+      url.searchParams.has('runId')
+    )
+      return route.fallback();
+    const cursor = url.searchParams.get('cursor');
+    if (cursor === null)
+      return route.fulfill({
+        json: todayResponse('notices', {
+          rows: LONG_DAY.slice(0, FIRST_PAGE),
+          nextCursor: LONG_DAY[FIRST_PAGE - 1]!.auctionAttemptId
+        })
+      });
+    if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+    return route.fulfill({
+      json: todayResponse('notices', { rows: LONG_DAY.slice(FIRST_PAGE), nextCursor: null })
+    });
+  });
+}
+
+const noticeScroll = (page: Page) => page.locator('.today-notices .today-lane-scroll');
+
+/** 오늘 수집 판 안에서 일어난 레이아웃 흔들림을 모은다. 흔들린 요소를 함께 적어 실패하면 무엇이 밀렸는지 메시지가 말한다. */
+async function watchTodayShift(page: Page) {
+  await page.evaluate(() => {
+    const store = window as unknown as { tailShift: number; tailShiftSources: string[] };
+    store.tailShift = 0;
+    store.tailShiftSources = [];
+    type Shift = PerformanceEntry & {
+      value: number;
+      hadRecentInput: boolean;
+      sources: { node: Element | null }[];
+    };
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as Shift[]) {
+        if (entry.hadRecentInput) continue;
+        if (!entry.sources.some((source) => source.node?.closest('.today-frame'))) continue;
+        store.tailShift += entry.value;
+        for (const source of entry.sources)
+          store.tailShiftSources.push(String(source.node?.outerHTML.slice(0, 120)));
+      }
+    }).observe({ type: 'layout-shift', buffered: false });
+  });
+  return async () =>
+    page.evaluate(() => {
+      const store = window as unknown as { tailShift: number; tailShiftSources: string[] };
+      return { value: store.tailShift, sources: store.tailShiftSources };
+    });
+}
+
+test('1366×768에서 칸 끝에 닿으면 다음 쪽을 이어 붙이고, 다 받으면 끝 표시와 맨 위로를 두며 흔들림이 0이다', async ({
+  page
+}) => {
+  await serveStatus(page, () => statusOf(FRESH));
+  await serveLongDaejeon(page, 600);
+  await openToday(page, 1366, 768);
+  await page
+    .getByRole('list', { name: '시도' })
+    .getByRole('button', { name: /대전/ })
+    .click();
+  await expect(school(notices(page), '대전 학교 1')).toBeVisible();
+  await expect(school(notices(page), '대전 학교 21')).toHaveCount(0);
+  await page.waitForLoadState('networkidle');
+  const readShift = await watchTodayShift(page);
+
+  // 칸 안을 끝까지 내린다. 받는 동안 끝 자리는 같은 높이의 뼈대로 선다.
+  await noticeScroll(page).evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(page.locator('.today-notices [aria-busy="true"]')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/today-tail-loading-1366.png` });
+  await expect(school(notices(page), '대전 학교 35')).toBeAttached();
+  // 앞 쪽 줄은 그대로이고 둘째 쪽이 그 아래 이어 붙는다 — 같은 줄이 두 번 서지 않는다.
+  await expect(school(notices(page), '대전 학교 21')).toHaveCount(1);
+
+  await noticeScroll(page).evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  const end = page.locator('.today-notices').getByText('오늘 새 공고는 여기까지예요');
+  await expect(end).toBeVisible();
+  await expect(page.locator('.today-notices').getByRole('button', { name: '더 보기' })).toHaveCount(
+    0
+  );
+  await page.screenshot({ path: `${SHOTS}/today-tail-end-1366.png` });
+  const shift = await readShift();
+  expect(shift.value, shift.sources.join('\n')).toBe(0);
+
+  await page.locator('.today-notices').getByRole('button', { name: '맨 위로' }).click();
+  await expect(school(notices(page), '대전 학교 1')).toBeFocused();
+  expect(await noticeScroll(page).evaluate((element) => element.scrollTop)).toBe(0);
+});
+
+test('키보드로 칸 끝 더 보기를 누르면 다음 쪽을 받고 초점이 새로 받은 첫 줄로 간다', async ({
+  page
+}) => {
+  await serveStatus(page, () => statusOf(FRESH));
+  await serveLongDaejeon(page);
+  // 휴대폰 폭은 쪽 하나가 스크롤해 칸 아래 개찰 결과가 이어지므로 끝에 닿아도 스스로 받지 않는다 — 단추가 길이다.
+  await openToday(page, 375, 860);
+  await page
+    .getByRole('list', { name: '시도' })
+    .getByRole('button', { name: /대전/ })
+    .click();
+  await expect(school(notices(page), '대전 학교 1')).toBeVisible();
+  const more = page.locator('.today-notices').getByRole('button', { name: '더 보기' });
+  await more.scrollIntoViewIfNeeded();
+  await page.waitForLoadState('networkidle');
+  await expect(school(notices(page), '대전 학교 21')).toHaveCount(0);
+
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(school(notices(page), '대전 학교 21')).toBeFocused();
+  await expect(
+    page.locator('.today-notices').getByText('오늘 새 공고는 여기까지예요')
+  ).toBeAttached();
 });
