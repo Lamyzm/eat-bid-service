@@ -24,6 +24,7 @@ import {
   ledgerRow,
   type AuctionLedgerRowRecord,
 } from "./auction-ledger-row";
+import { readReplayValues, REPLAY_NOT_COMPUTED, replayKey, type ReplayValueReader } from "./auction-ledger-replay";
 import { ProcurementDependencyUnavailable } from "./failures";
 import type { LearnedPickLookup, LearnedPickReader } from "./learned-pick-reader";
 import { OrganizationNotFound } from "./organization-not-found";
@@ -41,6 +42,8 @@ export type AuctionLedgerScope =
     readonly withBeforePass: boolean;
     /** 참이면 줄마다 낙찰방식을 싣는다(`include=report`, #1147). 월별 보고가 셈할 공고를 고른다. */
     readonly withReport?: boolean;
+    /** 참이면 줄마다 지금 방식으로 다시 계산한 값을 싣는다(`include=replay`, PDR-0034). */
+    readonly withReplay?: boolean;
   }
   | {
     readonly kind: "organization";
@@ -48,6 +51,8 @@ export type AuctionLedgerScope =
     readonly months: number;
     /** 참이면 줄마다 낙찰 업체를 싣는다(`include=winner`·`include=winner-party`). */
     readonly withWinner: boolean;
+    /** 참이면 줄마다 지금 방식으로 다시 계산한 값을 싣는다(`include=replay`, PDR-0034). */
+    readonly withReplay?: boolean;
   };
 
 export interface AuctionLedgerRecord {
@@ -56,6 +61,8 @@ export interface AuctionLedgerRecord {
   readonly window: { readonly fromMonth: KstMonth; readonly throughMonth: KstMonth };
   readonly roundSummaryBuildId: bigint | null;
   readonly learnedValueBuild: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null;
+  /** 다시 계산한 값을 물었을 때만 있다. 읽은 재생 성적 활성 build이고, 아직 없으면 null이다(AGENTS 7). */
+  readonly replayBuild?: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null;
   readonly businesses: readonly { readonly registeredBusinessId: bigint; readonly linked: boolean }[];
   readonly rows: readonly AuctionLedgerRowRecord[];
 }
@@ -110,6 +117,8 @@ export class GetAuctionLedger {
     private readonly reader: AuctionLedgerReader,
     private readonly learned: LearnedPickReader,
     private readonly clock: Clock,
+    /** 다시 계산한 값의 재료다. 묻지 않는 호출만 있는 조립(시험)은 비워 둔다 — 비운 채 물으면 503이다(값을 없다고 말하지 않는다). */
+    private readonly replay: ReplayValueReader | null = null,
   ) {}
 
   execute(input: { readonly workspaceId: bigint; readonly scope: AuctionLedgerScope }): Effect.Effect<AuctionLedgerRecord, AuctionLedgerFailure> {
@@ -127,6 +136,7 @@ export class GetAuctionLedger {
     const read = await this.snapshot.run((handle) => this.readSnapshot(handle, input, range));
     const withBeforePass = input.scope.kind === "business" && input.scope.withBeforePass;
     const lookups = await this.lookups(read, withBeforePass);
+    const replay = input.scope.withReplay === true ? await readReplayValues(this.replay, read.facts) : undefined;
     const byParty = new Map<bigint, LinkedBusiness[]>();
     for (const business of read.linked) byParty.set(business.supplierPartyId, [...byParty.get(business.supplierPartyId) ?? [], business]);
     const rows = read.facts.flatMap((fact) => {
@@ -137,7 +147,12 @@ export class GetAuctionLedger {
       const awardMethod = read.awardMethods === undefined ? undefined : awardMethodOf(fact, read.awardMethods);
       return (byParty.get(fact.supplierPartyId) ?? []).map((business) => {
         const row = ledgerRow(fact, business.registeredBusinessId, eatbid, beforePass);
-        return awardMethod === undefined ? row : { ...row, awardMethod };
+        const replayed = replay?.values.get(replayKey(fact.supplierPartyId, fact.auctionAttemptId));
+        return {
+          ...row,
+          ...(awardMethod === undefined ? {} : { awardMethod }),
+          ...(replay === undefined ? {} : { replay: replayed ?? REPLAY_NOT_COMPUTED }),
+        };
       });
     });
     return {
@@ -146,6 +161,7 @@ export class GetAuctionLedger {
       window,
       roundSummaryBuildId: read.roundSummaryBuildId,
       learnedValueBuild: lookups.valueBuild,
+      ...(replay === undefined ? {} : { replayBuild: replay.build }),
       businesses: read.businesses,
       rows,
     };

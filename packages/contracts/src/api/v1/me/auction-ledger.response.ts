@@ -75,6 +75,28 @@ export const auctionLedgerBeforePassSchema = z.strictObject({
 }).meta({ id: "AuctionLedgerBeforePass" });
 
 /**
+ * 지금 방식으로 다시 계산한 eatbid 값이다(PDR-0034, ADR 0128). 개찰이 끝난 공고마다 그 개찰 달의 `이번 달 선정` 모델(그 달 앞 6달 재생
+ * 성적으로 정한다, ADR 0124)이 그 공고에 냈을 값이고, 그 모델 값이 없으면 그 업체 B0 값이다. 모델은 그 공고 마감 전에 관측할 수 있던
+ * 자료만 쓴다(ADR 0027·0062). `won`은 실제 예정가격과 다른 업체의 실제 투찰을 그대로 두고 이 값을 넣었다면 낙찰했나이고, `inSample`은
+ * 그 개찰 달이 그 모델을 고르거나 학습할 때 본 달이라는 뜻이다(표본 안, 낙관이 끼어 있다).
+ *
+ * 이용권과 상관없이 싣는다 — 지난 공고의 값이다. 값이 없을 때의 까닭은 둘이다: `not-offered`는 하한 90%가 아닌 공고(eatbid가 값을
+ * 드리지 않는 공고, ADR 0089 결정 7), `not-computed`는 재생 성적이 그 공고를 아직 다시 계산하지 않았거나 기록이 모자라 모델이 값을 내지
+ * 못한 공고다. 실제로 화면에 보인 값(`eatbid`)과 섞지 않는다.
+ */
+export const auctionLedgerReplaySchema = z.discriminatedUnion("state", [
+  z.strictObject({
+    state: z.literal("value"),
+    value: auctionLedgerValueSchema,
+    /** 값을 낸 모델이다. 모델 목록의 권위는 값 모델 장부다(ADR 0090 결정 4). */
+    modelId: z.enum(["k2", "v6", "b0"]),
+    won: z.boolean(),
+    inSample: z.boolean(),
+  }),
+  z.strictObject({ state: z.literal("none"), reason: z.enum(["not-offered", "not-computed"]) }),
+]).meta({ id: "AuctionLedgerReplay" });
+
+/**
  * 낙찰 업체다. 관측된 낙찰 결정이 있으면 그 업체, 없으면 하한 위 최저를 낸 업체다 — 결과(`outcome`)와 같은 길로 고른다. 이름은 그
  * 업체의 가장 최근 명단 줄 라벨이며 표시용이다(AGENTS 2). 관측되지 않았으면 null이다.
  *
@@ -117,6 +139,8 @@ export const auctionLedgerRowSchema = z.strictObject({
   // 사업장별 장부를 `include=report`로 부를 때만 싣는다. 그 회차 요약에 낙찰방식 코드가 관측되지 않았으면 null이다 — 월별 보고는
   // 그 공고를 셈 밖으로 두고 낙찰방식을 추측하지 않는다(AGENTS 3). 코드는 체계와 함께 읽는다(AGENTS 2·6).
   awardMethod: codeReferenceSchema.nullable().optional(),
+  // `include=replay`로 부를 때만 싣는다. 늘 실으면 이 key를 모르는 옛 web이 strict 응답 검증으로 장부를 통째로 거부한다.
+  replay: auctionLedgerReplaySchema.optional(),
 }).meta({ id: "AuctionLedgerRow" });
 
 /** 한 번에 싣는 줄의 상한이다. 창이 12달이고 사업장이 50곳이어도 기관 하나의 공고 수로는 넘지 않는다. */
@@ -135,6 +159,10 @@ export const auctionLedgerV1ResponseSchema = z.strictObject({
     roundSummaryBuildId: positiveBigintTextSchema.nullable(),
     /** 학습 맞춤 값 활성 build다. 읽을 사업장이 없었거나 아직 계산한 적이 없으면 null이다. */
     learnedValueBuild: z.strictObject({ buildId: positiveBigintTextSchema, computedAt: instantTextSchema }).nullable(),
+    /**
+     * 다시 계산한 값(`replay`)을 읽은 재생 성적 활성 build다. `include=replay`로 부를 때만 싣고, 아직 성적 build가 없으면 null이다(AGENTS 7).
+     */
+    replayBuild: z.strictObject({ buildId: positiveBigintTextSchema, computedAt: instantTextSchema }).nullable().optional(),
   }),
   /** 장부가 다룬 사업장이다. 원본 업체로 이어지지 않은 사업장은 줄이 없고 `linked`가 거짓이다 — 줄 없음을 미참여로 읽지 않게 한다. */
   businesses: z.array(z.strictObject({ businessId: positiveBigintTextSchema, linked: z.boolean() })).max(maxRegisteredBusinesses),
@@ -151,3 +179,4 @@ export type AuctionLedgerV1Response = z.output<typeof auctionLedgerV1ResponseSch
 export type AuctionLedgerRowWire = z.output<typeof auctionLedgerRowSchema>;
 export type AuctionLedgerValueWire = z.output<typeof auctionLedgerValueSchema>;
 export type AuctionLedgerBeforePassWire = z.output<typeof auctionLedgerBeforePassSchema>;
+export type AuctionLedgerReplayWire = z.output<typeof auctionLedgerReplaySchema>;

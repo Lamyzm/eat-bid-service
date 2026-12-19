@@ -95,6 +95,7 @@ export class MyAuctionLedgerController {
           includeBeforeOpening: query.include?.includes("before-opening") === true,
           includeBeforePass: query.include?.includes("before-pass") === true,
           includeOpeningDay: query.include?.includes("opening-day") === true,
+          includeReplay: query.include?.includes("replay") === true,
         },
       })));
     } catch (error) {
