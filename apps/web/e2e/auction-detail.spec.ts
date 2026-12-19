@@ -122,7 +122,7 @@ test.describe('사업장 둘 계정', () => {
     await expect.poll(async () => await winners.boundingBox()).toEqual(box);
   });
 
-  test('1366폭 지난 낙찰 표는 줄에 개찰·낙찰 업체·하한선과 차이만 두고 줄을 누르면 근거가 열리며 처음 그릴 때 흔들리지 않는다', async ({
+  test('1366폭 지난 낙찰 표는 줄에 개찰·낙찰 업체·하한선과 차이만 두고 줄을 누르면 근거가 열리며, 1920폭에서는 근거 칸을 줄에 펴고, 처음 그릴 때 흔들리지 않는다', async ({
     page
   }) => {
     // 처음 그려질 때 이 판이 흔들리지 않는지 보려고 문서가 열리기 전에 관찰을 건다. 이동 출처가 이 판 안에 있는 것만 센다 — 위 머리의
@@ -148,7 +148,7 @@ test.describe('사업장 둘 계정', () => {
     await page.waitForLoadState('networkidle');
     const table = page.locator('section[aria-labelledby="past-table-title"] table');
     await table.scrollIntoViewIfNeeded();
-    const heads = table.locator('thead th');
+    const heads = table.locator('thead th:visible');
     await expect(heads).toHaveText([/.+/u, '개찰', '낙찰 업체', '하한선과 차이', '자세히']);
     const first = table.locator('tbody tr').first();
     expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(52);
@@ -165,6 +165,20 @@ test.describe('사업장 둘 계정', () => {
     }
     await toggle.press('Enter');
     await expect(detail).toBeHidden();
+
+    // 넓은 판(표 1024 이상)은 근거 칸을 줄에 펴고 펼침 단추를 거둔다.
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await expect(heads).toHaveText([
+      /.+/u,
+      '개찰',
+      '낙찰 업체',
+      '기초금액',
+      '하한선',
+      '낙찰 값',
+      '참여',
+      '하한선과 차이'
+    ]);
+    await expect(toggle).toBeHidden();
 
     const shifts = await page.evaluate(
       () => (window as unknown as { panelShifts: number[] }).panelShifts
