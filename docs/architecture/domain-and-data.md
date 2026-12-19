@@ -551,6 +551,21 @@ unique(workspace_id, supplier_party_id, auction_attempt_id)
   번호를 남길 업무 이유가 없다. owner만 바꾼다.
 - 전화번호는 하이픈 넣은 canonical 꼴(`010-1234-5678`)로 저장한다. 꼴은 `packages/contracts`의 `PhoneNumberText`가 정한다.
 
+#### 가입 동의·수신 동의·첫 화면 (`app.terms_consent`, `app.marketing_consent_event`, `app.principal.welcomed_at`)
+
+가입 때 받는 이용약관 동의와 광고성 정보(새 기능과 이용권 안내) 수신 동의, 그리고 첫 화면을 한 번만 보이는 사실이다
+([PDR-0025](../product/decisions/0025-legal-disclosure.md) 결정 4·7, #1090). 셋 다 사람(principal) 한 명의 사실이라 워크스페이스가
+아니라 `principal_id`에 건다. 개인정보 처리방침은 동의가 아니라 확인이라 기록하지 않는다.
+
+- **약관 동의는 (사람, 약관 시행일) 한 줄이다**(unique). 약관의 판은 시행일 하나로 가리고, 지금 판은 `packages/contracts`의
+  `currentTermsEffectiveDate`가 정한다. 다른 판의 동의는 409로 돌려보낸다. 약관이 바뀌면 새 시행일 줄이 더해지고 옛 줄은 남는다.
+- **동의 줄은 계정 만들기(`initializeCurrentAccount`)와 같은 transaction에 쓴다.** 계정과 동의 줄은 함께 생기거나 함께 안 생긴다.
+  이미 만든 계정은 다시 불러도 동의 줄을 쓰지 않는다 — 지금 고객에게 다시 동의를 받는 길은 약관 개정(#680) 때 정한다.
+- **수신 동의는 켠 줄·끈 줄을 쌓기만 한다**(append-only). 가장 큰 `marketing_consent_event_id` 줄이 지금 상태이고, 줄이 없으면 받지
+  않는 중이다(기본 꺼짐). 지금 상태와 같은 값은 줄을 더하지 않는다. 언제 켜고 껐는지가 남아야 하므로 현재값 표로 덮어쓰지 않는다.
+- **`welcomed_at`은 처음 본 시각만 남는다.** 비어 있을 때만 채우고 다시 불러도 바꾸지 않는다. 브라우저 저장소에 두면 다른 PC에서 다시
+  뜨고, Better Auth가 모양을 소유하는 `auth_user`에는 열을 더하지 않으므로 `app.principal`에 둔다.
+
 #### 운영자 연락 기록과 다시 연락할 날 (`app.operator_note`, `app.operator_follow_up_change`)
 
 운영자가 고객(워크스페이스)이나 업체와 연락한 줄과, 그때 정한 다음 연락 날의 바뀜 이력이다(#695). 운영자 경로(`OperatorGuard`)만 쓴다.

@@ -19,6 +19,7 @@ import {
 import { ApiOperation, ApiResponse } from "@nestjs/swagger";
 import {
   meV1Operations,
+  type AccountInitializationCommand,
   type AccountInitializationV1Response,
   type MyBusinessRevocationV1Response,
   type MyBusinessesQuery,
@@ -39,6 +40,7 @@ import {
   RegisteredBusinessConflict,
   RegisteredBusinessForbidden,
   RegisteredBusinessNotFound,
+  TermsVersionStale,
   WorkspaceRoleForbidden,
 } from "../../application/account-repository";
 import { InitializeCurrentAccount } from "../../application/initialize-current-account";
@@ -68,6 +70,8 @@ function translate(error: unknown): never {
     throw new ServiceUnavailableException({ code: "DEPENDENCY_UNAVAILABLE" });
   }
   if (error instanceof RegisteredBusinessConflict) throw new ConflictException({ code: "CONFLICT" });
+  // 옛 판 약관을 읽고 누른 가입이다. 화면은 409를 받으면 새 판을 다시 보여 준다.
+  if (error instanceof TermsVersionStale) throw new ConflictException({ code: "CONFLICT" });
   // 403 본문에 어떤 워크스페이스·사업자인지, 역할 부족인지 적지 않는다. ProblemDetails는 strict object라
   // 애초에 추가 필드가 불가능하고, 세 원인을 응답에서 갈라 주면 남의 자원의 존재가 새어 나간다.
   if (error instanceof RegisteredBusinessForbidden || error instanceof WorkspaceRoleForbidden) {
@@ -97,16 +101,19 @@ export class MeController {
   @UseGuards(ProviderSessionGuard)
   @ApiOperation({ operationId: initialize.operationId, summary: initialize.summary })
   @ApiResponse({ status: 200, description: initialize.successResponses[200].description })
+  @ApiResponse({ status: 400, description: initialize.problemResponses[400].description })
   @ApiResponse({ status: 401, description: initialize.problemResponses[401].description })
   @ApiResponse({ status: 403, description: initialize.problemResponses[403].description })
+  @ApiResponse({ status: 409, description: initialize.problemResponses[409].description })
   @ResponseSchema(initialize.successResponses[200].schema)
   async initialize(
     @ProviderSubject() subject: AuthenticatedSubject,
+    @Body(new StandardSchemaPipe(initialize.bodySchema)) body: AccountInitializationCommand | undefined,
   ): Promise<AccountInitializationV1Response> {
     try {
       // use case는 내부 record를 돌려주고 wire 직렬화는 presenter가 한다(ADR 0045 결정 1).
       return toAccountInitializationResponse(
-        await this.effectRunner.run(this.initializeCurrentAccount.execute(subject.subject)),
+        await this.effectRunner.run(this.initializeCurrentAccount.execute(subject.subject, body)),
       );
     } catch (error) {
       return translate(error);

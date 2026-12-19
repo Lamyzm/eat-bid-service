@@ -59,10 +59,30 @@ export type RevokeBusinessResult =
   | { readonly kind: "forbidden" }
   | { readonly kind: "not-found" };
 
+/**
+ * 가입 때 받은 동의다. 약관 판은 시행일(KST 달력일 `YYYY-MM-DD`)로 가리고, 수신 동의는 따로 켠 선택 칸이다(PDR-0025 결정 4·7).
+ * 개인정보 처리방침은 동의가 아니라 확인이라 여기 없다.
+ */
+export interface SignupConsentRecord {
+  readonly termsEffectiveDate: string;
+  readonly marketingConsent: boolean;
+}
+
 export interface InitializeAccountInput {
   readonly subject: string;
   /** 조직 이름을 묻지 않기 위해 서버가 정한 초기 이름이다. 이름 변경은 owner의 나중 선택이다. */
   readonly workspaceName: string;
+  /**
+   * principal을 이 호출이 새로 만들 때만 계정과 같은 transaction에 남긴다. 이미 있는 계정에는 쓰지 않는다 — 다시 부르는 일은 복구
+   * 경로이고, 지금 고객에게 다시 동의를 받는 길은 약관 개정(#680) 때 정한다.
+   */
+  readonly consent?: SignupConsentRecord | null;
+}
+
+/** 광고성 정보 수신 동의의 지금 상태다. 기록이 없으면 받지 않는 중이고 `changedAt`은 null이다. */
+export interface MarketingConsentRecord {
+  readonly granted: boolean;
+  readonly changedAt: Temporal.Instant | null;
 }
 
 export interface RegisterBusinessInput {
@@ -96,6 +116,12 @@ export interface AccountRepository {
    * 덕분에 같은 번호를 다시 등록할 수 있다. 이미 회수됐거나 없는 등록은 `not-found`다.
    */
   revokeBusiness(input: RevokeBusinessInput): Promise<RevokeBusinessResult>;
+  readMarketingConsent(principalId: bigint): Promise<MarketingConsentRecord>;
+  /** 지금 상태와 다를 때만 켠 줄·끈 줄을 하나 더한다. 같은 값을 다시 보내면 기록이 늘지 않는다. */
+  recordMarketingConsent(input: { readonly principalId: bigint; readonly granted: boolean }): Promise<MarketingConsentRecord>;
+  readWelcomedAt(principalId: bigint): Promise<Temporal.Instant | null>;
+  /** 처음 본 시각만 남는다. 이미 남았으면 바꾸지 않는다. */
+  markWelcomed(principalId: bigint): Promise<void>;
 }
 
 export class AccountDependencyUnavailable extends Error {
@@ -104,6 +130,19 @@ export class AccountDependencyUnavailable extends Error {
   constructor(cause: unknown) {
     super("Account repository is unavailable", { cause });
     this.name = "AccountDependencyUnavailable";
+  }
+}
+
+/**
+ * 사용자가 동의한 약관 판이 지금 시행 중인 판이 아니다. 옛 판의 동의를 지금 판으로 적으면 사용자가 읽지 않은 약관에 동의한 기록이
+ * 되므로 받지 않고, 화면이 새 판을 다시 읽게 한다.
+ */
+export class TermsVersionStale extends Error {
+  readonly code = "CONFLICT" as const;
+
+  constructor() {
+    super("Consented terms effective date is not the current one");
+    this.name = "TermsVersionStale";
   }
 }
 

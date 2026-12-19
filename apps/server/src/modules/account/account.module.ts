@@ -41,6 +41,13 @@ import {
   ReplaceOperatorContactSetting,
 } from "./application/manage-contacts";
 import { MyContactController } from "./presentation/http/my-contact.controller";
+import {
+  GetMyMarketingConsent,
+  GetMyWelcome,
+  MarkWelcomed,
+  ReplaceMyMarketingConsent,
+} from "./application/manage-signup-consent";
+import { MySignupConsentController } from "./presentation/http/my-signup-consent.controller";
 import { GetMyReadiness } from "./application/get-my-readiness";
 import type { ReadinessReader } from "./application/readiness-reader";
 import { MyReadinessController } from "./presentation/http/my-readiness.controller";
@@ -94,6 +101,7 @@ const contactUseCase = <UseCase>(create: (repository: ContactRepository) => UseC
     FilterCombinationController,
     SessionController,
     MyContactController,
+    MySignupConsentController,
     MyReadinessController,
     OperatorContactSettingController,
     OperatorCustomerController,
@@ -111,6 +119,10 @@ const contactUseCase = <UseCase>(create: (repository: ContactRepository) => UseC
     { provide: RegisterMyBusiness, ...repositoryUseCase((repository) => new RegisterMyBusiness(repository)) },
     { provide: ChangeMyBusinessLocation, ...repositoryUseCase((repository) => new ChangeMyBusinessLocation(repository)) },
     { provide: RevokeMyBusiness, ...repositoryUseCase((repository) => new RevokeMyBusiness(repository)) },
+    { provide: GetMyMarketingConsent, ...repositoryUseCase((repository) => new GetMyMarketingConsent(repository)) },
+    { provide: ReplaceMyMarketingConsent, ...repositoryUseCase((repository) => new ReplaceMyMarketingConsent(repository)) },
+    { provide: GetMyWelcome, ...repositoryUseCase((repository) => new GetMyWelcome(repository)) },
+    { provide: MarkWelcomed, ...repositoryUseCase((repository) => new MarkWelcomed(repository)) },
     { provide: GetMyRegionPreference, ...regionPreferenceUseCase((repository) => new GetMyRegionPreference(repository)) },
     { provide: ReplaceMyRegionPreference, ...regionPreferenceUseCase((repository) => new ReplaceMyRegionPreference(repository)) },
     { provide: GetOperatorContactSetting, ...contactUseCase((repository) => new GetOperatorContactSetting(repository)) },

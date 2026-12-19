@@ -12,6 +12,7 @@ import {
 import type { ResolvedPrincipal } from "../../../../platform/auth/principal-reader";
 import type { InitializeAccountInput } from "../../application/account-repository";
 import { identifier, isUniqueViolation, rows, type AccountDatabase } from "./account-sql";
+import { recordSignupConsent } from "./signup-consent-queries";
 
 type PrincipalRow = Readonly<{
   principal_id: string | bigint;
@@ -60,10 +61,11 @@ export async function readPrincipal(
     : null;
 }
 
+/** `created`는 이 호출이 principal을 새로 만들었는지다. 가입 동의는 새로 만들 때만 남긴다. */
 async function resolveOrCreatePrincipal(
   transaction: AccountDatabase,
   subject: string,
-): Promise<bigint> {
+): Promise<{ readonly principalId: bigint; readonly created: boolean }> {
   const existing = rows<{ principal_id: string | bigint }>(await transaction.execute(sql`
     select principal_id
     from app.identity_subject
@@ -71,7 +73,7 @@ async function resolveOrCreatePrincipal(
       and issuer = ${AUTH_IDENTITY_ISSUER}
       and subject = ${subject}
   `))[0];
-  if (existing) return identifier(existing.principal_id);
+  if (existing) return { principalId: identifier(existing.principal_id), created: false };
 
   const created = rows<{ principal_id: string | bigint }>(await transaction.execute(sql`
     insert into app.principal default values returning principal_id
@@ -82,7 +84,7 @@ async function resolveOrCreatePrincipal(
     insert into app.identity_subject (principal_id, provider, issuer, subject)
     values (${principalId}, ${AUTH_IDENTITY_PROVIDER}, ${AUTH_IDENTITY_ISSUER}, ${subject})
   `);
-  return principalId;
+  return { principalId, created: true };
 }
 
 async function ensureDefaultWorkspace(
@@ -114,7 +116,7 @@ async function ensureDefaultWorkspace(
  * 두 단계 모두 멱등하다. identity가 없으면 principal과 identity를 만들고, 기본 워크스페이스가 없으면
  * 워크스페이스·owner membership·기본 관계를 만든다. 두 unique 제약 중 하나라도 경쟁에서 지면 트랜잭션
  * 전체가 되돌아가므로 주인 없는 principal도 워크스페이스도 남지 않고, 그때는 이긴 쪽이 이미 커밋돼
- * 있으므로 한 번 더 읽으면 끝난다.
+ * 있으므로 한 번 더 읽으면 끝난다. 가입 동의도 같은 transaction에 쓰므로 계정과 동의 줄은 함께 생기거나 함께 안 생긴다.
  */
 export async function initializeAccount(
   database: AccountDatabase,
@@ -123,7 +125,8 @@ export async function initializeAccount(
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       return await database.transaction(async (transaction) => {
-        const principalId = await resolveOrCreatePrincipal(transaction, input.subject);
+        const { principalId, created } = await resolveOrCreatePrincipal(transaction, input.subject);
+        if (created && input.consent) await recordSignupConsent(transaction, principalId, input.consent);
         await ensureDefaultWorkspace(transaction, principalId, input.workspaceName);
         const principal = await readPrincipal(transaction, input.subject);
         if (principal === null) throw new TypeError("Account initialization did not produce a workspace");
