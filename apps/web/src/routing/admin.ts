@@ -1,5 +1,5 @@
 /**
- * @module 책임: 운영 고객 한 명 화면·업체 한 곳 화면·수집 관제 모드 상세와 운영자 업체 둘러보기(넣을 공고·성적의 `?firm=`)로 가는 주소를 만든다. 고객 목록·고객 화면이 같은 주소를 쓴다.
+ * @module 책임: 운영 고객 한 명 화면·업체 한 곳 화면·수집 관제 모드 상세·`이용 중` 고객 목록과 운영자 업체 둘러보기(넣을 공고·성적의 `?firm=`)로 가는 주소를 만든다. 고객 목록·고객 화면이 같은 주소를 쓴다.
  *
  * 주소의 식별자는 계정의 내부 숫자 ID다. 고객 이름은 표시용이라 주소에 넣지 않는다(AGENTS 2, admin-area §3.1).
  */
@@ -8,6 +8,14 @@ export type CustomerRoute = `/admin/customers/${string}`;
 export function buildCustomerRoute(workspaceId: string): CustomerRoute {
   return `/admin/customers/${encodeURIComponent(workspaceId)}`;
 }
+
+export type CustomerListRoute = '/admin/customers' | `/admin/customers?${string}`;
+
+/**
+ * `이용 중` 칩을 켠 고객 목록이다. 할 일 요약의 `이용 중 고객` 칸이 이 목록의 수를 세므로 같은 목록으로 간다(#1144). 주소 이름(`state`)은
+ * 고객 목록 주소 parser가 소유하며 그 이름을 바꾸면 여기도 함께 바꾼다.
+ */
+export const ACTIVE_CUSTOMERS_ROUTE: CustomerListRoute = '/admin/customers?state=active';
 
 /** 고객 화면의 `넣을 지역` 판으로 바로 간다(#482). 할 일의 지역 정할 사업장 줄이 쓴다(#701). */
 export function buildCustomerAreaRoute(workspaceId: string): CustomerRoute {
