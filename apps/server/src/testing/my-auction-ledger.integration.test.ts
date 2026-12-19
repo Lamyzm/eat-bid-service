@@ -177,7 +177,7 @@ describe("결과 화면 PostgreSQL 읽기", () => {
       );
       const arrivals = new ListMyAuctionLedgerArrivals(snapshot, new DrizzleRegisteredBusinessReader(), reader, clock);
       const query = (overrides: Partial<MyAuctionLedgerQuery> = {}): MyAuctionLedgerQuery => ({
-        month: kstMonth("2026-09"), businessIds: null, result: null, searchText: null, cursor: null, ids: null, ...overrides,
+        month: kstMonth("2026-09"), businessIds: null, result: null, searchText: null, cursor: null, ids: null, includeBeforeOpening: false, ...overrides,
       });
       const read = async (overrides: Partial<MyAuctionLedgerQuery> = {}) =>
         myAuctionLedgerV1ResponseSchema.parse(toMyAuctionLedgerResponse(await Effect.runPromise(ledger.execute({
@@ -198,6 +198,27 @@ describe("결과 화면 PostgreSQL 읽기", () => {
       expect(before.months.find((chip) => chip.month === "2026-09")?.count).toBe(4);
       const filtered = await read({ result: "roster-pending" });
       expect(filtered.rows.map((row) => row.auctionId)).toEqual(["8103"]);
+
+      // 개찰 전 줄(#1113): 묻지 않은 응답에는 key가 없다 — 옛 web의 strict parse가 그대로 통과한다.
+      expect("beforeOpening" in before).toBe(false);
+      // 09-17T01:00Z에 물으면 금액을 관측한 8259(09-17T14:00Z 개찰)만 개찰 전 줄이고, 금액 없는 8258(09-17T11:00Z)은 넣은 공고가 아니다.
+      // 장부 창은 지금에서 잘린다 — 8259는 두 쪽에 서지 않고, 아직 개찰하지 않은 명단 회차 8257(09-17T08:00Z)도 장부에 없다.
+      const earlier = new GetMyAuctionLedger(
+        snapshot,
+        new DrizzleRegisteredBusinessReader(),
+        new DrizzleAuctionLedgerReader(),
+        reader,
+        new DrizzleLearnedPickReader(database),
+        fixedClock(Temporal.Instant.from("2026-09-17T01:00:00Z")),
+      );
+      const ahead = myAuctionLedgerV1ResponseSchema.parse(toMyAuctionLedgerResponse(await Effect.runPromise(earlier.execute({
+        workspaceId: workspace.workspaceId,
+        query: query({ includeBeforeOpening: true }),
+      }))));
+      expect(ahead.beforeOpening?.total).toBe(1);
+      expect(ahead.beforeOpening?.rows.map((row) => [row.auctionId, row.businessId])).toEqual([["8259", businessId.toString()]]);
+      expect(ahead.rows.map((row) => row.auctionId)).not.toContain("8259");
+      expect(ahead.rows.map((row) => row.auctionId)).toEqual(["8103", "8101"]);
 
       await publishNextBuild(owner);
       const changed = await Effect.runPromise(arrivals.execute({

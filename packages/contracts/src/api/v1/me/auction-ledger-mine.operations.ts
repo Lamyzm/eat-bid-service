@@ -25,6 +25,17 @@ export const myAuctionLedgerRereadIdsSchema = z.preprocess(
 );
 
 /**
+ * 장부 응답에 덧붙일 칸이다. 옛 web이 모르는 key를 받으면 strict parse에서 깨지므로 덧붙임은 보낸 요청에만 싣는다(메모 "응답 key 추가는
+ * opt-in query로"). 한 값도 배열로 편다.
+ * - `before-opening` 이번 달 아직 개찰하지 않은 내 투찰(`beforeOpening`, #1113). 첫 쪽에만 싣고 쪽 키·다시 읽기 요청에는 싣지 않는다.
+ */
+export const MY_AUCTION_LEDGER_INCLUDES = ["before-opening"] as const;
+export const myAuctionLedgerIncludeSchema = z.preprocess(
+  (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
+  z.array(z.enum(MY_AUCTION_LEDGER_INCLUDES)).min(1).max(MY_AUCTION_LEDGER_INCLUDES.length),
+);
+
+/**
  * 장부 조건이다. 달을 보내지 않으면 서버 시계의 이번 KST 달이다. 사업장은 요청 계정의 활성 등록 사업장이어야 하며 하나라도 아니면 403이다.
  * `cursor`와 `ids`는 함께 오지 못한다(400).
  */
@@ -38,6 +49,7 @@ export const myAuctionLedgerQuerySchema = myAuctionLedgerConditionQuerySchema.sa
   q: bidBoardSearchSchema.optional(),
   cursor: myAuctionLedgerCursorSchema.optional(),
   ids: myAuctionLedgerRereadIdsSchema.optional(),
+  include: myAuctionLedgerIncludeSchema.optional(),
 }).meta({ id: "MyAuctionLedgerQuery" });
 
 /** `sinceBuildId`는 화면이 마지막으로 맞춘 활성 회차 요약 build다(수집 표지의 `visible.roundSummaryBuildId`). */

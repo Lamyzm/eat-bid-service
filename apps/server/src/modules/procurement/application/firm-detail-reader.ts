@@ -59,8 +59,29 @@ export interface FirmProfileFacts {
   readonly months: readonly { readonly month: KstMonth; readonly auctionCount: number; readonly wonCount: number }[];
   readonly items: readonly { readonly item: CodeReferenceRecord | null; readonly auctionCount: number }[];
   readonly itemSampleCount: number;
-  readonly topOrganizations: readonly { readonly organization: FirmOrganizationRecord; readonly auctionCount: number; readonly wonCount: number }[];
-  readonly topWinners: readonly { readonly supplierPartyId: bigint; readonly name: string | null; readonly auctionCount: number }[];
+  readonly topOrganizations: readonly FirmTopOrganizationRecord[];
+  readonly topWinners: readonly FirmTopWinnerRecord[];
+}
+
+/** 자주 넣은 학교 한 줄이다. `lastOpenedAt`은 같은 범위에서 그 학교 공고에 넣은 마지막 개찰 시각이다(#1118). */
+export interface FirmTopOrganizationRecord {
+  readonly organization: FirmOrganizationRecord;
+  readonly auctionCount: number;
+  readonly wonCount: number;
+  readonly lastOpenedAt: Temporal.Instant;
+}
+
+/**
+ * 가져간 업체 한 줄이다. 낙찰 값은 같은 범위 전체에서 센다(#1118) — 넣은 공고 한 쪽에서 세면 줄이 잘린 업체는 일부로 가운데를 낸다.
+ * `latestAwardedBidRates`는 낙찰 값을 아는 공고의 늦은 개찰부터 셋까지다.
+ */
+export interface FirmTopWinnerRecord {
+  readonly supplierPartyId: bigint;
+  readonly name: string | null;
+  readonly auctionCount: number;
+  readonly awardedBidRateMedian: BaseRelativeBidRate | null;
+  readonly awardedBidRateSampleCount: number;
+  readonly latestAwardedBidRates: readonly BaseRelativeBidRate[];
 }
 
 /** 업체 머리의 mart 쪽 사실이다. 창과 묶음과 무관하게 build 전체(24달)에서 읽는다. */

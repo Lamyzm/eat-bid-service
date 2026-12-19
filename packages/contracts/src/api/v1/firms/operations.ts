@@ -14,9 +14,15 @@ import { firmSearchQuerySchema, firmSearchV1ResponseSchema } from "./search-firm
 /** 업체는 `core.supplier_party`의 숫자 id다. 이름·사업자번호 문자열은 받지 않는다(AGENTS 2, ADR 0099 결정 4). */
 const firmPathSchema = z.strictObject({ supplierPartyId: positiveBigintTextSchema });
 
-/** 머리·요약의 입력이다. 축을 보내지 않으면 `bundle`이 기본 묶음을 정하고, 기간을 보내지 않으면 12달(넣은 공고가 없으면 2년)이다. */
+/**
+ * 머리·요약의 입력이다. 축을 보내지 않으면 `bundle`이 기본 묶음을 정하고, 기간을 보내지 않으면 12달(넣은 공고가 없으면 2년)이다.
+ *
+ * `include=top-details`면 자주 넣은 학교 줄에 `lastOpenedAt`, 가져간 업체 줄에 `awardedBidRate`를 싣는다(#1118). 덧붙임을 요청한 쪽만
+ * 받게 하는 까닭은 응답 schema가 strict라 key를 그냥 더하면 그 key를 모르는 옛 web이 응답을 계약 위반으로 읽기 때문이다.
+ */
 export const firmProfileQuerySchema = firmScopeQuerySchema.safeExtend({
   bundle: firmBundleDefaultSchema.default("most-entered"),
+  include: z.literal("top-details").optional(),
 }).meta({ id: "FirmProfileQuery" });
 
 export type FirmProfileQuery = z.output<typeof firmProfileQuerySchema>;

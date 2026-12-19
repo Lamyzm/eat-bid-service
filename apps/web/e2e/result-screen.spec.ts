@@ -115,7 +115,7 @@ test.describe('사업장 10곳', () => {
       '12월'
     ]);
     await expect(page.locator('[data-slot="today-band"]')).toHaveCount(0);
-    await expect(list(page).getByText(/개찰 전 3건 · 다음 개찰은 13:00/)).toBeVisible();
+    await expect(list(page).getByText(/개찰 전 4건 · 다음 개찰은 13:00/)).toBeVisible();
   });
 
   test('사업장 칩은 사업장 수를 말하고, 같은 공고 둘째 줄은 낙찰 값·업체를 비우며 멈춤은 회색 칩이다', async ({
@@ -146,6 +146,24 @@ test.describe('사업장 10곳', () => {
     const rows = list(page).locator('[data-slot="ledger-row"]');
     await expect(rows.first()).toBeVisible();
     await expect(rows.filter({ hasNotText: '하한미달' })).toHaveCount(0);
+  });
+
+  test('이번 달은 한 줄 끝에 개찰 전 수를 말하고, 개찰 전 칩을 누르면 개찰 전 줄만 늘어놓는다(#1113)', async ({
+    page
+  }) => {
+    await openResults(page, 1366);
+    await expect(page.locator('[data-slot="results-hero"]')).toContainText(/개찰 전 \d+건/);
+    const chip = page.getByRole('radio', { name: /개찰 전/ });
+    await expect(chip).toBeEnabled();
+    await chip.click();
+    await expect(page).toHaveURL(/result=before-opening/);
+    const rows = list(page).locator('[data-slot="ledger-row"]');
+    await expect(rows.first()).toBeVisible();
+    await expect(rows.filter({ hasNotText: '개찰 전' })).toHaveCount(0);
+    await expect(list(page).getByText(/다음 개찰은/)).toHaveCount(0);
+    // 지난달에는 개찰 전 칩이 없다.
+    await openResults(page, 1366, '/results?m=2026-11');
+    await expect(page.getByRole('radio', { name: /개찰 전/ })).toHaveCount(0);
   });
 
   test('공고 상세로 갔다가 뒤로 오면 고른 결과 칩과 목록이 그대로다', async ({ page }) => {

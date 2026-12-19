@@ -13,11 +13,17 @@ import {
 
 import type { ContractRequest } from '../_transport/request-contract';
 
+/**
+ * 결과 칩이 고르는 값이다. `before-opening`(개찰 전)은 서버 결과 말이 아니라 응답의 개찰 전 줄(`beforeOpening`)을 고르는 화면 값이라 서버에
+ * 결과 조건으로 보내지 않는다(#1113).
+ */
+export type MyLedgerResultFilter = MyAuctionLedgerResult | 'before-opening';
+
 /** 장부 조건이다. 달이 null이면 서버 시계의 이번 KST 달이고, 빈 사업장 배열은 계정의 모든 사업장이다. */
 export interface MyLedgerConditions {
   readonly month: string | null;
   readonly businessIds: readonly string[];
-  readonly result: MyAuctionLedgerResult | null;
+  readonly result: MyLedgerResultFilter | null;
 }
 
 export type MyLedgerRead =
@@ -46,11 +52,15 @@ export async function getMyLedgerWith(
   }
 ): Promise<MyLedgerRead> {
   const operation = myAuctionLedgerV1Operations.getMyAuctionLedger;
+  const { result } = input.conditions;
+  const firstPage = input.cursor === undefined && input.ids === undefined;
   const query = operation.querySchema.parse({
     ...ledgerConditionQuery(input.conditions),
-    ...(input.conditions.result === null ? {} : { result: input.conditions.result }),
+    ...(result === null || result === 'before-opening' ? {} : { result }),
     ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
-    ...(input.ids === undefined ? {} : { ids: [...input.ids] })
+    ...(input.ids === undefined ? {} : { ids: [...input.ids] }),
+    // 개찰 전 줄은 첫 쪽에서만 묻는다. 서버도 쪽 키·다시 읽기 요청에는 싣지 않는다.
+    ...(firstPage ? { include: ['before-opening'] } : {})
   });
   try {
     return {

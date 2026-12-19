@@ -14,12 +14,6 @@ import { presentSchools, presentWinners } from '../_rail/utils/present-rail';
 
 const none = new Map<string, string>();
 
-const took = (id: number, value: string) =>
-  bid(id, {
-    awardedBidRate: rate(value),
-    winner: { supplierPartyId: '9001', name: '나래유통' }
-  });
-
 describe('업체 상세 머리·범위·요약(#1005)', () => {
   test('머리는 실명과 주로 낸 지역 링크, 마지막 투찰·이전 이름을 싣고 남의 업체에는 내 사업장 표지가 없다', () => {
     const heading = presentHeading(profile, none);
@@ -103,42 +97,51 @@ describe('업체 상세 머리·범위·요약(#1005)', () => {
   });
 
   test('가져간 업체에 내 사업장이 있으면 줄을 빼지 않고 사업장 이름과 표지로 두며 링크를 걸지 않는다', () => {
-    const lines = presentWinners(profile, new Map([['9002', '사업장 2']]), []);
+    const lines = presentWinners(profile, new Map([['9002', '사업장 2']]));
     expect(lines.map((line) => [line.name, line.mine, line.href])).toEqual([
       ['나래유통', false, '/firms/9001'],
       ['사업장 2', true, null]
     ]);
   });
 
-  test('가져간 업체의 낙찰 값은 넣은 공고 줄에서 세고, 5건부터 아래쪽 가운데이며 줄이 잘려 다 보지 못했으면 비운다', () => {
-    const five = ['87.100', '87.300', '87.200', '87.500', '87.400'].map((value, index) =>
-      took(index + 1, value)
-    );
-    const withFive = {
+  test('가져간 업체의 낙찰 값은 서버가 센 값을 쓰고, 5건부터 가운데이며 아래면 늦은 값을 늘어놓는다(#1118)', () => {
+    const winner = (
+      awardedBidRate: NonNullable<(typeof profile.topWinners)[number]['awardedBidRate']>
+    ) => ({
       ...profile,
-      topWinners: [{ supplierPartyId: '9001', name: '나래유통', auctionCount: 5 }]
-    };
-    expect(presentWinners(withFive, none, five)[0]?.valueText).toBe('낙찰 값 가운데 87.300%');
-    const two = {
-      ...profile,
-      topWinners: [{ supplierPartyId: '9001', name: '나래유통', auctionCount: 2 }]
-    };
-    expect(presentWinners(two, none, five.slice(0, 2))[0]?.valueText).toBe(
-      '낙찰 값 87.100% · 87.300%'
-    );
-    expect(presentWinners(withFive, none, five.slice(0, 3))[0]?.valueText).toBeNull();
+      topWinners: [
+        { supplierPartyId: '9001', name: '나래유통', auctionCount: 1200, awardedBidRate }
+      ]
+    });
+    const many = winner({
+      median: rate('87.300'),
+      sampleCount: 1180,
+      latest: [rate('87.100'), rate('87.500'), rate('87.200')]
+    });
+    expect(presentWinners(many, none)[0]?.valueText).toBe('낙찰 값 가운데 87.300%');
+    const two = winner({
+      median: rate('87.100'),
+      sampleCount: 2,
+      latest: [rate('87.300'), rate('87.100')]
+    });
+    expect(presentWinners(two, none)[0]?.valueText).toBe('낙찰 값 87.300% · 87.100%');
+    const unknown = winner({ median: null, sampleCount: 0, latest: [] });
+    expect(presentWinners(unknown, none)[0]?.valueText).toBeNull();
+    expect(presentWinners(profile, none)[0]?.valueText).toBeNull();
   });
 
-  test('자주 넣은 학교는 넣은 공고 줄에서 그 학교의 가장 늦은 개찰일을 마지막 날로 쓰고, 줄이 없으면 날을 쓰지 않는다', () => {
-    const rows = [
-      bid(1, { openedAt: '2026-11-24T01:00:00Z' }),
-      bid(2, { openedAt: '2026-10-02T01:00:00Z' })
-    ];
-    expect(presentSchools(profile, rows)[0]).toMatchObject({
+  test('자주 넣은 학교는 서버가 실은 마지막 개찰일을 쓰고, 싣지 않았으면 날을 쓰지 않는다(#1118)', () => {
+    const [school] = profile.topOrganizations;
+    if (school === undefined) throw new Error('fixture에 학교가 없다');
+    const dated = {
+      ...profile,
+      topOrganizations: [{ ...school, lastOpenedAt: '2026-11-24T01:00:00Z' }]
+    };
+    expect(presentSchools(dated)[0]).toMatchObject({
       organizationId: '41',
       detail: '넣은 공고 7건 · 낙찰 0건 · 마지막 11-24'
     });
-    expect(presentSchools(profile, [])[0]?.detail).toBe('넣은 공고 7건 · 낙찰 0건');
+    expect(presentSchools(profile)[0]?.detail).toBe('넣은 공고 7건 · 낙찰 0건');
   });
 });
 

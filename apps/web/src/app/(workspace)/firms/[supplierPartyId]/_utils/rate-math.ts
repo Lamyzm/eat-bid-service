@@ -25,12 +25,6 @@ export function rateDifference(left: string, right: string): string {
   return text(units(left) - units(right));
 }
 
-/** 두 값을 견준다. 왼쪽이 작으면 음수다. */
-export function compareRate(left: string, right: string): number {
-  const difference = units(left) - units(right);
-  return difference < ZERO ? -1 : difference > ZERO ? 1 : 0;
-}
-
 /** 그림 좌표용 근삿값이다. 화면에 글로 내는 값은 이 수를 쓰지 않는다. */
 export function rateNumber(value: string): number {
   return Number(units(value)) / 10 ** SCALE;

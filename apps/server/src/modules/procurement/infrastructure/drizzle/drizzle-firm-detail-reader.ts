@@ -80,8 +80,15 @@ type FactsRow = Readonly<{
   months: readonly Readonly<{ month: string; auction_count: number; won_count: number }>[] | null;
   item_sample: Count;
   items: readonly Readonly<{ item: CodeJson; auction_count: number }>[] | null;
-  top_organizations: readonly Readonly<{ organization: OrganizationJson; auction_count: number; won_count: number }>[] | null;
-  top_winners: readonly Readonly<{ supplier_party_id: string; name: string | null; auction_count: number }>[] | null;
+  top_organizations: readonly Readonly<{ organization: OrganizationJson; auction_count: number; won_count: number; last_opened_at: string }>[] | null;
+  top_winners: readonly Readonly<{
+    supplier_party_id: string;
+    name: string | null;
+    auction_count: number;
+    awarded_median: string | null;
+    awarded_sample: number;
+    awarded_latest: readonly string[];
+  }>[] | null;
 }>;
 
 type BidRow = Readonly<{
@@ -214,11 +221,20 @@ export class DrizzleFirmDetailReader implements FirmDetailReader {
         organization: organizationOf(top.organization),
         auctionCount: top.auction_count,
         wonCount: top.won_count,
+        lastOpenedAt: instantOf(top.last_opened_at),
       })),
       topWinners: (row.top_winners ?? []).map((top) => ({
         supplierPartyId: bigintValue(top.supplier_party_id),
         name: observedLabel(top.name),
         auctionCount: top.auction_count,
+        awardedBidRateMedian: baseRelativeBidRateValue(top.awarded_median),
+        awardedBidRateSampleCount: top.awarded_sample,
+        // SQL이 null 값을 걸렀다. 여기서 null이 나오면 mart 값이 기초금액 대비 비율 꼴을 어긴 결함이다.
+        latestAwardedBidRates: top.awarded_latest.map((rate) => {
+          const value = baseRelativeBidRateValue(rate);
+          if (value === null) throw new TypeError("Firm winner latest awarded bid rate is empty");
+          return value;
+        }),
       })),
     };
   }

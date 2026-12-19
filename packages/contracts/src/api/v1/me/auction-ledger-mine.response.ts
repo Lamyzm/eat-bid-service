@@ -44,6 +44,22 @@ export const myAuctionLedgerSummarySchema = z.strictObject({
   rosterPending: nonNegativeCountSchema,
 }).meta({ id: "MyAuctionLedgerSummary" });
 
+/** 개찰 전 줄을 싣는 상한이다. 개찰 가까운 순으로 자르므로 오늘·내일 줄이 먼저 실린다. */
+export const myAuctionLedgerBeforeOpeningMaxRows = 100;
+
+/**
+ * 이번 달 아직 개찰하지 않은 내 투찰이다(`include=before-opening`, #1113). 확장이 넣은 금액을 관측한 회차 중 예정 개찰 시각이 지금 뒤인
+ * 공고 × 사업장이다.
+ *
+ * - 결과 말 union과 섞지 않는다 — 결과가 아직 없는 줄이라 `result`를 싣지 않는 장부 줄 꼴이고, `summary`의 갈래 수에도 들지 않는다.
+ * - `total`은 사업장·찾기 조건을 따르는 전체 줄 수, `rows`는 개찰 가까운 순 앞 줄이다. 결과 조건은 따르지 않는다.
+ * - 고른 달이 이번 달이 아니면 0건이다(지난달은 개찰 전 줄이 없다).
+ */
+export const myAuctionLedgerBeforeOpeningSchema = z.strictObject({
+  total: nonNegativeCountSchema,
+  rows: z.array(auctionLedgerRowSchema).max(myAuctionLedgerBeforeOpeningMaxRows),
+}).meta({ id: "MyAuctionLedgerBeforeOpening" });
+
 /**
  * 계정의 고른 사업장들이 고른 개찰 달에 넣은 공고 장부 한 쪽이다.
  *
@@ -61,6 +77,8 @@ export const myAuctionLedgerV1ResponseSchema = z.strictObject({
   summary: myAuctionLedgerSummarySchema,
   rows: z.array(myAuctionLedgerRowSchema).max(myAuctionLedgerPageSize),
   nextCursor: z.string().min(3).max(64).nullable(),
+  /** `include=before-opening`을 보낸 첫 쪽에만 싣는다. */
+  beforeOpening: myAuctionLedgerBeforeOpeningSchema.optional(),
   meta: z.strictObject({
     asOf: instantTextSchema,
     calculationVersion: z.string().min(1).max(32),
@@ -73,4 +91,5 @@ export const myAuctionLedgerV1ResponseSchema = z.strictObject({
 
 export type MyAuctionLedgerResult = z.infer<typeof myAuctionLedgerResultSchema>;
 export type MyAuctionLedgerRowWire = z.output<typeof myAuctionLedgerRowSchema>;
+export type MyAuctionLedgerBeforeOpeningWire = z.output<typeof myAuctionLedgerBeforeOpeningSchema>;
 export type MyAuctionLedgerV1Response = z.output<typeof myAuctionLedgerV1ResponseSchema>;

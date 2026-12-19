@@ -96,7 +96,8 @@ export function useLedgerRows(input: LedgerRowsInput): LiveRows<LiveLedgerRow> {
           if (read.kind !== 'ledger') throw new Error('바뀐 줄 다시 읽기 권한 없음');
           const found = new Map(read.response.rows.map((wire) => [ledgerKeyOf(wire), wire]));
           // 다시 읽기에서 빠진 키는 결과 칩 밖으로 바뀐 줄이다. 칩을 걸지 않았으면 칩 밖일 수 없으므로 셈하지 않고 버린다.
-          const filtered = conditions.result !== null;
+          // `개찰 전`은 서버 결과 조건이 아니라(전체와 같은 장부를 읽는다) 칩 밖이 될 줄이 없다.
+          const filtered = conditions.result !== null && conditions.result !== 'before-opening';
           return keys.flatMap((key): LiveLedgerRow[] => {
             const wire = found.get(key);
             if (wire === undefined) return filtered ? [{ kind: 'outside', key }] : [];

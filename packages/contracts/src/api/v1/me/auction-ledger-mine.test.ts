@@ -44,6 +44,12 @@ describe("계정 단위 장부 query(#924)", () => {
     expect(myAuctionLedgerQuerySchema.safeParse({ ids: Array.from({ length: 101 }, (_, index) => String(index + 1)) }).success).toBe(false);
   });
 
+  test("개찰 전 줄은 include=before-opening 하나로만 부르고 다른 덧붙임 값은 받지 않는다(#1113)", () => {
+    expect(myAuctionLedgerQuerySchema.parse({ include: "before-opening" })).toEqual({ include: ["before-opening"] });
+    expect(myAuctionLedgerQuerySchema.safeParse({ include: "winner" }).success).toBe(false);
+    expect(myAuctionLedgerQuerySchema.safeParse({ result: "before-opening" }).success).toBe(false);
+  });
+
   test("바뀐 줄은 보낸 회차 요약 build가 있어야 한다", () => {
     expect(myAuctionLedgerArrivalsQuerySchema.safeParse({ month: "2026-11" }).success).toBe(false);
     expect(myAuctionLedgerArrivalsQuerySchema.parse({ sinceBuildId: "40", businessId: "101" })).toEqual({ sinceBuildId: "40", businessId: ["101"] });
@@ -70,6 +76,13 @@ describe("계정 단위 장부 응답(#924)", () => {
     };
     expect(myAuctionLedgerV1ResponseSchema.parse(response)).toEqual(response);
     expect(myAuctionLedgerV1ResponseSchema.safeParse({ ...response, pass: { state: "no-pass" } }).success).toBe(false);
+
+    // 개찰 전 줄은 결과 말 없이 따로 싣는다. 결과 말을 붙이면 거른다 — 결과 union과 섞이지 않게(#1113).
+    const { result: _result, ...beforeRow } = row;
+    const before = { total: 3, rows: [{ ...beforeRow, outcome: { state: "undetermined" }, own: null }] };
+    const withBefore = { ...response, beforeOpening: before };
+    expect(myAuctionLedgerV1ResponseSchema.parse(withBefore)).toEqual(withBefore);
+    expect(myAuctionLedgerV1ResponseSchema.safeParse({ ...response, beforeOpening: { total: 1, rows: [row] } }).success).toBe(false);
   });
 
   test("바뀐 줄은 공고·사업장 키만 싣거나 다시 읽기 하나다", () => {

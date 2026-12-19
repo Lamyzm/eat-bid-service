@@ -55,6 +55,20 @@ describe('업체 상세 로더(#1005)', () => {
     expect(asked).toEqual({ period: '12m', awardMethod: '31', floorRate: '88.000', limit: 1000 });
   });
 
+  test('머리·요약은 학교 마지막 날·가져간 업체 낙찰 값을 서버가 싣도록 top-details를 함께 요청한다(#1118)', async () => {
+    const asked: unknown[] = [];
+    await loadFirm(
+      dependencies({
+        search: { period: '24m' },
+        readProfile: async (input) => {
+          asked.push(input.query);
+          return dependencies().readProfile(input);
+        }
+      })
+    );
+    expect(asked).toEqual([{ period: '24m', bundle: 'most-entered', include: 'top-details' }]);
+  });
+
   test('이용권이 없으면 업체 조회 없음, 첫 계산 전이면 이름만 든 상태다', async () => {
     expect(
       await loadFirm(

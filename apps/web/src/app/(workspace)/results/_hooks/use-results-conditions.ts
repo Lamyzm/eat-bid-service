@@ -6,11 +6,10 @@
  */
 'use client';
 
-import type { MyAuctionLedgerResult } from '@eatbid/contracts/api/v1/me';
 import { useQueryStates } from 'nuqs';
 import { useCallback, useMemo } from 'react';
 
-import type { MyLedgerConditions } from '@/api/account';
+import type { MyLedgerConditions, MyLedgerResultFilter } from '@/api/account';
 import {
   ledgerConditionsOf,
   resultsSearchParsers
@@ -19,7 +18,7 @@ import {
 export interface ResultsConditionsControl {
   readonly conditions: MyLedgerConditions;
   readonly setBusiness: (businessId: string | null) => void;
-  readonly setResult: (result: MyAuctionLedgerResult | null) => void;
+  readonly setResult: (result: MyLedgerResultFilter | null) => void;
   readonly clear: () => void;
 }
 
@@ -31,7 +30,7 @@ export function useResultsConditions(): ResultsConditionsControl {
     [setSearch]
   );
   const setResult = useCallback(
-    (result: MyAuctionLedgerResult | null) => void setSearch({ result }),
+    (result: MyLedgerResultFilter | null) => void setSearch({ result }),
     [setSearch]
   );
   const clear = useCallback(() => void setSearch({ biz: null, result: null }), [setSearch]);

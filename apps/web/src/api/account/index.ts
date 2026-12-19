@@ -54,7 +54,12 @@ export type {
 } from '@eatbid/contracts/api/v1/me';
 export type { MyBidBoardInput, MyBidBoardRead } from './get-my-bid-board';
 export type { WorkBoardConditions, WorkBoardRead, WorkFacetsRead } from './work-board';
-export type { MyAreaAwardsRead, MyLedgerConditions, MyLedgerRead } from './my-results';
+export type {
+  MyAreaAwardsRead,
+  MyLedgerConditions,
+  MyLedgerRead,
+  MyLedgerResultFilter
+} from './my-results';
 export type { MyBidObservationsInput } from './find-my-bid-observations';
 export type { MyAuctionOutcomeRead } from './my-auction';
 export type {

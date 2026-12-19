@@ -14,25 +14,32 @@ import type { RegisteredBusinessReader } from "../../account/application/registe
 import { kstMonthOf, kstMonthsBetween, kstMonthStart, shiftKstMonth, type KstMonth } from "../domain/kst-month";
 import { LEARNED_PICK_FLOOR_RATE } from "../domain/learned-pick-table";
 import type { AccountPassPeriod, AuctionLedgerFactRecord, AuctionLedgerReader, AuctionLedgerWindow } from "./auction-ledger-reader";
-import {
-  AUCTION_LEDGER_CALCULATION_VERSION,
-  eatbidOf,
-  insidePass,
-  ledgerRoundRowFacts,
-  ledgerRowFacts,
-  roundWinnerOf,
-  type AuctionLedgerRowRecord,
-  type LedgerRowFacts,
-} from "./auction-ledger-row";
+import { AUCTION_LEDGER_CALCULATION_VERSION, insidePass, type AuctionLedgerRowRecord } from "./auction-ledger-row";
 import { ProcurementDependencyUnavailable } from "./failures";
 import type { LearnedPickLookup, LearnedPickReader } from "./learned-pick-reader";
-import type { LedgerMonthKeyRecord, LedgerRowKey, MyAuctionLedgerReader, ObservedLedgerRoundRecord } from "./my-auction-ledger-reader";
-import { myAuctionLedgerResultOf, type MyAuctionLedgerResult } from "./my-auction-ledger-result";
+import {
+  candidatesOf,
+  keyText,
+  matchesSearch,
+  newestFirst,
+  observedCandidatesOf,
+  rowKeysOf,
+  rowOf,
+  soonestFirst,
+  summaryOf,
+  type Candidate,
+} from "./my-auction-ledger-candidates";
+import type { LedgerMonthKeyRecord, MyAuctionLedgerReader, ObservedLedgerRoundRecord } from "./my-auction-ledger-reader";
+import type { MyAuctionLedgerResult } from "./my-auction-ledger-result";
+
+export { rowKeysOf } from "./my-auction-ledger-candidates";
 
 /** 한 쪽의 줄 수다. 공개 계약 `myAuctionLedgerPageSize`와 같다. */
 export const MY_AUCTION_LEDGER_PAGE_SIZE = 100;
 /** 달 칩이 싣는 달 수다. 공개 계약 `myAuctionLedgerChipMonths`와 같다. */
 export const MY_AUCTION_LEDGER_CHIP_MONTHS = 12;
+/** 개찰 전 줄의 상한이다. 공개 계약 `myAuctionLedgerBeforeOpeningMaxRows`와 같다. */
+export const MY_AUCTION_LEDGER_BEFORE_OPENING_ROWS = 100;
 
 export interface MyLedgerBusiness {
   readonly registeredBusinessId: bigint;
@@ -49,6 +56,8 @@ export interface MyAuctionLedgerQuery {
   readonly searchText: string | null;
   readonly cursor: { readonly auctionAttemptId: bigint; readonly registeredBusinessId: bigint } | null;
   readonly ids: readonly bigint[] | null;
+  /** 이번 달 아직 개찰하지 않은 내 투찰을 함께 읽는다(`include=before-opening`, #1113). 첫 쪽에서만 읽는다. */
+  readonly includeBeforeOpening: boolean;
 }
 
 export type MyAuctionLedgerRowRecord = AuctionLedgerRowRecord & { readonly result: MyAuctionLedgerResult };
@@ -73,6 +82,8 @@ export interface MyAuctionLedgerRecord {
   readonly summary: MyAuctionLedgerSummary;
   readonly rows: readonly MyAuctionLedgerRowRecord[];
   readonly nextCursor: { readonly auctionAttemptId: bigint; readonly registeredBusinessId: bigint } | null;
+  /** 개찰 전 줄이다. 묻지 않았거나 쪽 키·다시 읽기 요청이면 null이다. 줄은 결과 말이 없다 — 결과 union과 섞지 않는다. */
+  readonly beforeOpening: { readonly total: number; readonly rows: readonly AuctionLedgerRowRecord[] } | null;
   readonly roundSummaryBuildId: bigint | null;
   readonly learnedValueBuild: { readonly buildId: bigint; readonly computedAt: Temporal.Instant } | null;
 }
@@ -116,12 +127,13 @@ export function partiesOf(businesses: readonly MyLedgerBusiness[]): bigint[] {
   return [...new Set(businesses.flatMap((business) => business.supplierPartyId === null ? [] : [business.supplierPartyId]))];
 }
 
-/** 열쇠 하나를 고른 사업장의 줄 키로 편다. 업체 하나가 사업장 둘에 이어져 있으면 줄도 둘이다(사업장별 장부와 같다). */
-export function rowKeysOf(key: LedgerRowKey, businesses: readonly MyLedgerBusiness[]): bigint[] {
-  if (key.source === "observation") {
-    return businesses.some((business) => business.registeredBusinessId === key.registeredBusinessId) ? [key.registeredBusinessId] : [];
-  }
-  return businesses.filter((business) => business.supplierPartyId === key.supplierPartyId).map((business) => business.registeredBusinessId);
+/**
+ * 개찰 전 창은 지금부터 고른 달 끝까지다. 장부 창(`monthWindow`)과 지금에서 맞닿아 같은 회차가 두 쪽에 서지 않는다. 지난달이면 빈 창이다.
+ */
+export function beforeOpeningWindow(month: KstMonth, asOf: Temporal.Instant): AuctionLedgerWindow {
+  const end = kstMonthStart(shiftKstMonth(month, 1));
+  const start = kstMonthStart(month);
+  return { openedFrom: Temporal.Instant.compare(start, asOf) >= 0 ? start : asOf, openedBefore: end };
 }
 
 /** 창은 고른 달이고 끝을 지금으로 자른다 — 아직 개찰하지 않은 회차(예정 개찰 시각만 있는 회차)는 결과가 없다. */
@@ -132,15 +144,6 @@ export function monthWindow(month: KstMonth, asOf: Temporal.Instant): AuctionLed
 
 const isEmpty = (window: AuctionLedgerWindow) => Temporal.Instant.compare(window.openedFrom, window.openedBefore) >= 0;
 
-interface Candidate {
-  readonly registeredBusinessId: bigint;
-  readonly facts: LedgerRowFacts;
-  readonly result: MyAuctionLedgerResult;
-  /** 학습 값을 물을 업체 사실이다. 업체로 이어지지 않은 사업장의 확장 관측 줄은 없다. */
-  readonly partyFact: AuctionLedgerFactRecord | null;
-  readonly winnerOf: AuctionLedgerFactRecord["winnerParty"];
-}
-
 interface SnapshotRead {
   readonly selected: readonly MyLedgerBusiness[];
   readonly roundSummaryBuildId: bigint | null;
@@ -148,6 +151,8 @@ interface SnapshotRead {
   readonly observed: readonly ObservedLedgerRoundRecord[];
   readonly monthKeys: readonly LedgerMonthKeyRecord[];
   readonly passPeriods: readonly AccountPassPeriod[];
+  /** 개찰 전 창의 확장 관측 회차다. 묻지 않았으면 null이다. */
+  readonly upcoming: readonly ObservedLedgerRoundRecord[] | null;
 }
 
 function isFailure(cause: unknown): cause is RegisteredBusinessForbidden | MyAuctionLedgerQueryInvalid {
@@ -176,7 +181,7 @@ export class GetMyAuctionLedger {
     // 요청당 한 번 읽는다. 창의 끝과 이용권 달, 달 칩의 끝 달이 같은 시각을 쓴다(AGENTS 17).
     const asOf = this.clock.now();
     const month = query.month ?? kstMonthOf(asOf);
-    const read = await this.snapshot.run((handle) => this.readSnapshot(handle, workspaceId, query.businessIds, month, asOf));
+    const read = await this.snapshot.run((handle) => this.readSnapshot(handle, workspaceId, query, month, asOf));
     const all = candidatesOf(read).filter((candidate) => matchesSearch(candidate.facts, query.searchText));
     const summary = summaryOf(all);
     const ordered = all
@@ -184,7 +189,13 @@ export class GetMyAuctionLedger {
       .filter((candidate) => query.result === null || candidate.result === query.result)
       .sort(newestFirst);
     const page = pageOf(ordered, query);
-    const lookups = await this.lookups(page.rows, read.passPeriods);
+    const upcoming = read.upcoming === null
+      ? null
+      : observedCandidatesOf(read.upcoming, read.selected, new Set())
+        .filter((candidate) => matchesSearch(candidate.facts, query.searchText))
+        .sort(soonestFirst);
+    const before = upcoming?.slice(0, MY_AUCTION_LEDGER_BEFORE_OPENING_ROWS) ?? [];
+    const lookups = await this.lookups([...page.rows, ...before], read.passPeriods);
     return {
       asOf,
       calculationVersion: AUCTION_LEDGER_CALCULATION_VERSION,
@@ -195,6 +206,14 @@ export class GetMyAuctionLedger {
       summary,
       rows: page.rows.map((candidate) => rowOf(candidate, read.passPeriods, lookups.byParty)),
       nextCursor: page.nextCursor,
+      beforeOpening: upcoming === null ? null : {
+        total: upcoming.length,
+        // 결과 말을 떼어 낸 장부 줄이다. 개찰 전 줄에는 결과가 없다.
+        rows: before.map((candidate) => {
+          const { result: _result, ...row } = rowOf(candidate, read.passPeriods, lookups.byParty);
+          return row;
+        }),
+      },
       roundSummaryBuildId: read.roundSummaryBuildId,
       learnedValueBuild: lookups.valueBuild,
     };
@@ -203,17 +222,20 @@ export class GetMyAuctionLedger {
   private async readSnapshot(
     handle: TransactionHandle,
     workspaceId: bigint,
-    businessIds: readonly bigint[] | null,
+    query: MyAuctionLedgerQuery,
     month: KstMonth,
     asOf: Temporal.Instant,
   ): Promise<SnapshotRead> {
+    const { businessIds } = query;
     // 소유 판정을 사실 조회보다 먼저 한다.
     const selected = await selectMyLedgerBusinesses(this.businesses, handle, workspaceId, businessIds);
     const passPeriods = await this.ledger.listPassPeriods(handle, workspaceId);
     const roundSummaryBuildId = await this.ledger.activeRoundSummaryBuildId(handle);
     const supplierPartyIds = partiesOf(selected);
     const registeredBusinessIds = selected.map((business) => business.registeredBusinessId);
-    const empty = { selected, roundSummaryBuildId, roster: [], observed: [], monthKeys: [], passPeriods };
+    // 개찰 전 줄은 첫 쪽에만 싣는다. 쪽 키·다시 읽기 요청까지 실으면 쪽마다 같은 줄을 다시 읽는다.
+    const wantsUpcoming = query.includeBeforeOpening && query.cursor === null && query.ids === null;
+    const empty = { selected, roundSummaryBuildId, roster: [], observed: [], monthKeys: [], passPeriods, upcoming: wantsUpcoming ? [] : null };
     if (roundSummaryBuildId === null || selected.length === 0) return empty;
     const throughMonth = kstMonthOf(asOf);
     const monthKeys = await this.reader.listMonthKeys(handle, {
@@ -222,11 +244,14 @@ export class GetMyAuctionLedger {
       supplierPartyIds,
       registeredBusinessIds,
     });
+    const ahead = beforeOpeningWindow(month, asOf);
+    // 개찰 전 회차는 명단이 없어 확장 관측에서만 온다 — 넣은 금액을 관측한 회차만 넣은 공고다.
+    const upcoming = !wantsUpcoming ? null : isEmpty(ahead) ? [] : await this.reader.findObservedRounds(handle, { ...ahead, registeredBusinessIds });
     const window = monthWindow(month, asOf);
-    if (isEmpty(window)) return { ...empty, monthKeys };
+    if (isEmpty(window)) return { ...empty, monthKeys, upcoming };
     const roster = await this.reader.findRosterFacts(handle, { ...window, supplierPartyIds });
     const observed = await this.reader.findObservedRounds(handle, { ...window, registeredBusinessIds });
-    return { selected, roundSummaryBuildId, roster, observed, monthKeys, passPeriods };
+    return { selected, roundSummaryBuildId, roster, observed, monthKeys, passPeriods, upcoming };
   }
 
   /**
@@ -251,88 +276,6 @@ export class GetMyAuctionLedger {
     }
     return { byParty, valueBuild };
   }
-}
-
-/**
- * 명단 줄과 확장 관측 줄을 한 장부로 합친다. 같은 (공고, 사업장)에 명단 줄이 있으면 그것이 줄이다 — 관측 줄은 명단이 아직 없거나 명단에 그
- * 업체 줄이 없을 때만 남는다.
- */
-function candidatesOf(read: SnapshotRead): Candidate[] {
-  const candidates: Candidate[] = [];
-  const seen = new Set<string>();
-  for (const fact of read.roster) {
-    const facts = ledgerRowFacts(fact);
-    for (const registeredBusinessId of rowKeysOf({ source: "roster", auctionAttemptId: fact.auctionAttemptId, supplierPartyId: fact.supplierPartyId }, read.selected)) {
-      seen.add(keyText(fact.auctionAttemptId, registeredBusinessId));
-      candidates.push({ registeredBusinessId, facts, result: myAuctionLedgerResultOf(facts, fact.rosterObserved), partyFact: fact, winnerOf: fact.winnerParty });
-    }
-  }
-  for (const { registeredBusinessId, round } of read.observed) {
-    const key = keyText(round.auctionAttemptId, registeredBusinessId);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const party = read.selected.find((business) => business.registeredBusinessId === registeredBusinessId)?.supplierPartyId ?? null;
-    const facts = ledgerRoundRowFacts(round);
-    candidates.push({
-      registeredBusinessId,
-      facts,
-      result: myAuctionLedgerResultOf(facts, round.rosterObserved),
-      // 업체로 이어진 사업장이면 그 업체의 사실이다 — 이 업체는 이 회차 명단에 줄이 없다(넣은 줄 0).
-      partyFact: party === null ? null : { ...round, supplierPartyId: party },
-      winnerOf: round.winnerParty,
-    });
-  }
-  return candidates;
-}
-
-function rowOf(
-  candidate: Candidate,
-  passPeriods: readonly AccountPassPeriod[],
-  byParty: ReadonlyMap<bigint, ReadonlyMap<bigint, LearnedPickLookup>>,
-): MyAuctionLedgerRowRecord {
-  const passed = insidePass(passPeriods, candidate.facts.openedAt);
-  const { partyFact } = candidate;
-  const eatbid = partyFact === null
-    ? passed ? { state: "none", reason: "not-computed" } as const : { state: "none", reason: "outside-pass" } as const
-    : eatbidOf(partyFact, passed, byParty.get(partyFact.supplierPartyId)?.get(partyFact.auctionAttemptId));
-  const winner = roundWinnerOf({ winnerParty: candidate.winnerOf }, candidate.facts.outcome);
-  return {
-    ...candidate.facts,
-    registeredBusinessId: candidate.registeredBusinessId,
-    eatbid,
-    ...(winner === undefined ? {} : { winner }),
-    result: candidate.result,
-  };
-}
-
-/** 학교·기관 이름, 공고 제목, 공고번호 안의 부분일치다. 대소문자를 가리지 않는다. */
-function matchesSearch(facts: LedgerRowFacts, searchText: string | null): boolean {
-  if (searchText === null) return true;
-  const needle = searchText.toLocaleLowerCase("ko-KR");
-  return [facts.organizationLabel, facts.title, facts.displayBidNo]
-    .some((text) => text !== null && text.toLocaleLowerCase("ko-KR").includes(needle));
-}
-
-function summaryOf(candidates: readonly Candidate[]): MyAuctionLedgerSummary {
-  const count = (result: MyAuctionLedgerResult) => candidates.filter((candidate) => candidate.result === result).length;
-  return {
-    total: candidates.length,
-    won: count("won"),
-    aboveFloor: count("above-floor"),
-    belowFloor: count("below-floor"),
-    failed: count("failed"),
-    unknown: count("unknown"),
-    rosterPending: count("roster-pending"),
-  };
-}
-
-/** 개찰 늦은 순이다. 같은 시각이면 공고 id, 같은 공고면 사업장 id 큰 순 — 쪽 키가 줄 하나를 정확히 가리키게 끝까지 정한다. */
-function newestFirst(left: Candidate, right: Candidate): number {
-  const byTime = Temporal.Instant.compare(right.facts.openedAt, left.facts.openedAt);
-  if (byTime !== 0) return byTime;
-  if (left.facts.auctionAttemptId !== right.facts.auctionAttemptId) return left.facts.auctionAttemptId < right.facts.auctionAttemptId ? 1 : -1;
-  if (left.registeredBusinessId === right.registeredBusinessId) return 0;
-  return left.registeredBusinessId < right.registeredBusinessId ? 1 : -1;
 }
 
 function pageOf(ordered: readonly Candidate[], query: MyAuctionLedgerQuery): {
@@ -369,6 +312,3 @@ function monthsOf(read: SnapshotRead, asOf: Temporal.Instant): MyAuctionLedgerRe
   return months.map((month) => ({ month, count: keys.get(month)?.size ?? 0 }));
 }
 
-function keyText(auctionAttemptId: bigint, registeredBusinessId: bigint): string {
-  return `${auctionAttemptId}-${registeredBusinessId}`;
-}

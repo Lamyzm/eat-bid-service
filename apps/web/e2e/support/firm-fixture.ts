@@ -131,7 +131,25 @@ const BIDS = (() => {
   });
 })();
 
-function profileBody() {
+/** 서버처럼 같은 범위 전체에서 학교 마지막 개찰과 가져간 업체 낙찰 값(아래쪽 가운데·늦은 셋)을 센다(#1118). */
+function schoolLastOpenedAt(organizationId: string): string | undefined {
+  return BIDS.find((row) => row.organization.organizationId === organizationId)?.openedAt;
+}
+
+function winnerAwardedBidRate(supplierPartyId: string) {
+  const values = BIDS.filter((row) => row.winner.supplierPartyId === supplierPartyId).map(
+    (row) => row.awardedBidRate.value
+  );
+  const sorted = values.toSorted((left, right) => Number(left) - Number(right));
+  const middle = sorted[Math.floor((sorted.length - 1) / 2)];
+  return {
+    median: middle === undefined ? null : rate(middle),
+    sampleCount: values.length,
+    latest: values.slice(0, 3).map(rate)
+  };
+}
+
+function profileBody(includeTopDetails: boolean) {
   const months = Array.from({ length: 12 }, (_, index) => {
     const month = `${index === 0 ? 2025 : 2026}-${String(index === 0 ? 12 : index).padStart(2, '0')}`;
     const rows = BIDS.filter((row) => row.openedAt.startsWith(month));
@@ -206,7 +224,8 @@ function profileBody() {
     topOrganizations: SCHOOLS.slice(0, 5).map((name, index) => ({
       organization: { organizationId: String(41 + index), name, type: 'school' },
       auctionCount: 42 - index,
-      wonCount: index === 0 ? 1 : 0
+      wonCount: index === 0 ? 1 : 0,
+      ...(includeTopDetails ? { lastOpenedAt: schoolLastOpenedAt(String(41 + index)) } : {})
     })),
     topWinners: [
       { supplierPartyId: '9001', name: '나래유통', auctionCount: 50 },
@@ -214,7 +233,11 @@ function profileBody() {
       { supplierPartyId: '9002', name: '다솜푸드', auctionCount: 48 },
       { supplierPartyId: '9003', name: '마루식품', auctionCount: 47 },
       { supplierPartyId: '9004', name: '바다상회', auctionCount: 47 }
-    ],
+    ].map((winner) =>
+      includeTopDetails
+        ? { ...winner, awardedBidRate: winnerAwardedBidRate(winner.supplierPartyId) }
+        : winner
+    ),
     meta: {
       asOf: AS_OF,
       window: { fromMonth: '2025-12', throughMonth: '2026-11' },
@@ -339,7 +362,7 @@ export function firmResponse(request: Request): Response | null {
     return Response.json(
       firmBidsV1ResponseSchema.parse({
         state: 'ready',
-        scope: profileBody().scope,
+        scope: profileBody(false).scope,
         rows: BIDS,
         totalCount: BIDS.length,
         nextCursor: null,
@@ -350,7 +373,11 @@ export function firmResponse(request: Request): Response | null {
   const profile = PROFILE_PATTERN.exec(url.pathname);
   if (profile !== null) {
     if (profile[1] !== FIXTURE_FIRM_ID) return problem(404);
-    return Response.json(firmProfileV1ResponseSchema.parse(profileBody()));
+    return Response.json(
+      firmProfileV1ResponseSchema.parse(
+        profileBody(url.searchParams.get('include') === 'top-details')
+      )
+    );
   }
   return null;
 }
