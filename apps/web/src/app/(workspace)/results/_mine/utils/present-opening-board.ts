@@ -18,6 +18,11 @@ const BUCKET_MINUTES = 10;
 /** 축은 적어도 09시~15시다(시안). 그 밖에 열린 줄이 있으면 그 시까지 넓힌다. */
 const AXIS_FROM_HOUR = 9;
 const AXIS_TO_HOUR = 15;
+/**
+ * 한 열에 위로 쌓는 모양 수다. 축 높이(22rem)에서 건수 글 자리를 뺀 만큼이고 시안의 정각 18줄이 한 열에 든다. 넘치면 옆으로 한 열 더
+ * 서되, 열마다 바닥부터 쌓고 낙찰·하한 위가 든 첫 열이 왼쪽이다.
+ */
+export const OPENING_BOARD_STACK_ROWS = 18;
 
 export type OpeningBoardTally =
   | 'won'
@@ -28,14 +33,11 @@ export type OpeningBoardTally =
   | 'roster-pending'
   | 'before-opening';
 
-/** 요약 칸 여섯이다. 칸 수는 날·결과와 상관없이 같다 — 들어온 결과로 칸이 생기거나 사라지면 판 높이가 바뀐다. */
-export type OpeningBoardCell =
-  | 'won'
-  | 'above-floor'
-  | 'below-floor'
-  | 'no-answer'
-  | 'roster-pending'
-  | 'before-opening';
+/**
+ * 요약 칸은 결과 말 일곱 하나씩이다. 칸 수는 날·결과와 상관없이 같다 — 들어온 결과로 칸이 생기거나 사라지면 판 높이가 바뀐다. 모양이
+ * 같은 둘(유찰·결과 모름, 명단 나오기 전·개찰 전)도 한 칸에 묶지 않는다 — 실제 서비스는 상태 하나에 이름 하나를 쓴다.
+ */
+export type OpeningBoardCell = OpeningBoardTally;
 
 export interface OpeningBoardCellView {
   readonly key: OpeningBoardCell;
@@ -50,8 +52,8 @@ export interface OpeningBoardColumnView {
   /** 축 왼쪽 끝에서의 자리(0~100)다. */
   readonly left: number;
   readonly lines: number;
-  /** 아래부터 쌓는 모양이다. 낙찰·하한 위·하한미달·답 없음·기다림 차례다. */
-  readonly marks: readonly { readonly key: string; readonly mark: RowMarkKind }[];
+  /** 왼쪽 열부터, 열마다 아래부터 쌓는 모양이다. 낙찰·하한 위·하한미달·답 없음·기다림 차례다. */
+  readonly stacks: readonly (readonly { readonly key: string; readonly mark: RowMarkKind }[])[];
 }
 
 export interface OpeningBoardView {
@@ -66,23 +68,21 @@ export interface OpeningBoardView {
   readonly now: { readonly label: string; readonly left: number } | null;
   /** 가장 많이 한꺼번에 열린 덩어리를 말하는 문장이다. 둘 이상 열린 덩어리가 없으면 null이다. */
   readonly peak: string | null;
-  /** 상한에서 잘린 줄 수다. 다 실렸으면 null이다. */
-  readonly cut: string | null;
+  /** 상한에서 잘렸으면 전체 줄 수와 그린 줄 수다. 다 실렸으면 null이다. */
+  readonly cut: { readonly total: string; readonly shown: string } | null;
 }
 
-const CELLS: readonly {
-  readonly key: OpeningBoardCell;
-  readonly label: string;
-  readonly of: readonly OpeningBoardTally[];
-}[] = [
-  { key: 'won', label: '낙찰', of: ['won'] },
-  { key: 'above-floor', label: '하한 위', of: ['above-floor'] },
-  { key: 'below-floor', label: '하한미달', of: ['below-floor'] },
-  // 유찰과 결과 모름은 줄 앞 모양(막대 원)이 같아 한 칸에 센다.
-  { key: 'no-answer', label: '유찰·결과 모름', of: ['failed', 'unknown'] },
-  { key: 'roster-pending', label: '명단 나오기 전', of: ['roster-pending'] },
-  { key: 'before-opening', label: '개찰 전', of: ['before-opening'] }
-];
+const CELL_LABEL: Readonly<Record<OpeningBoardTally, string>> = {
+  won: '낙찰',
+  'above-floor': '하한 위',
+  'below-floor': '하한미달',
+  failed: '유찰',
+  unknown: '결과 모름',
+  'roster-pending': '명단 나오기 전',
+  'before-opening': '개찰 전'
+};
+
+const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'] as const;
 
 const STACK_ORDER: readonly OpeningBoardTally[] = [
   'won',
@@ -96,6 +96,12 @@ const STACK_ORDER: readonly OpeningBoardTally[] = [
 
 function markOfTally(tally: OpeningBoardTally): RowMarkKind {
   return tally === 'before-opening' ? 'before-opening' : resultMarkOf(tally);
+}
+
+function chunks<T>(items: readonly T[], size: number): T[][] {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_unused, index) =>
+    items.slice(index * size, (index + 1) * size)
+  );
 }
 
 function minutesOf(instant: string): number {
@@ -119,8 +125,8 @@ function peakSentence(
 ): string {
   const count = formatCount(peak.notices);
   return ahead
-    ? `${spoken(peak.start)}에 내 공고 ${count}이 한꺼번에 열려요.`
-    : `${spoken(peak.start)}에 내 공고 ${count}이 한꺼번에 열렸어요.`;
+    ? `${spoken(peak.start)}에 내 공고 ${count}이 한꺼번에 개찰돼요.`
+    : `${spoken(peak.start)}에 내 공고 ${count}이 한꺼번에 개찰됐어요.`;
 }
 
 export function presentOpeningBoard(input: {
@@ -156,12 +162,15 @@ export function presentOpeningBoard(input: {
       left: left(start),
       lines: entries.length,
       notices: new Set(entries.map((entry) => entry.auctionId)).size,
-      marks: entries
-        .toSorted((a, b) => STACK_ORDER.indexOf(a.tally) - STACK_ORDER.indexOf(b.tally))
-        .map((entry) => ({
-          key: `${entry.auctionId}-${entry.businessId}`,
-          mark: markOfTally(entry.tally)
-        }))
+      stacks: chunks(
+        entries
+          .toSorted((a, b) => STACK_ORDER.indexOf(a.tally) - STACK_ORDER.indexOf(b.tally))
+          .map((entry) => ({
+            key: `${entry.auctionId}-${entry.businessId}`,
+            mark: markOfTally(entry.tally)
+          })),
+        OPENING_BOARD_STACK_ROWS
+      )
     }));
   const peak = columns.reduce<(typeof columns)[number] | null>(
     (best, column) => (best === null || column.notices > best.notices ? column : best),
@@ -172,17 +181,17 @@ export function presentOpeningBoard(input: {
   const counts = new Map<OpeningBoardTally, number>();
   for (const row of rows) counts.set(row.tally, (counts.get(row.tally) ?? 0) + 1);
   return {
-    title: `${date.month}월 ${date.day}일 개찰`,
+    title: `${date.month}월 ${date.day}일(${WEEKDAYS[date.dayOfWeek - 1]}) 개찰`,
     today: day.today,
     notices: formatCount(new Set(day.rows.map((row) => row.auctionId)).size, ''),
     lines: formatCount(day.total, '줄'),
-    cells: CELLS.map((cell) => {
-      const count = cell.of.reduce((sum, tally) => sum + (counts.get(tally) ?? 0), 0);
+    cells: STACK_ORDER.map((key) => {
+      const count = counts.get(key) ?? 0;
       return {
-        key: cell.key,
-        label: cell.label,
+        key,
+        label: CELL_LABEL[key],
         count: formatCount(count, '줄'),
-        danger: cell.key === 'below-floor' && count > 0
+        danger: key === 'below-floor' && count > 0
       };
     }),
     columns: columns.map(({ notices: _notices, start: _start, ...column }) => column),
@@ -197,6 +206,9 @@ export function presentOpeningBoard(input: {
       peak === null || peak.notices < 2
         ? null
         : peakSentence(peak, day.today && peak.start > nowMinutes),
-    cut: day.total > day.rows.length ? formatCount(day.total - day.rows.length, '줄') : null
+    cut:
+      day.total > day.rows.length
+        ? { total: formatCount(day.total, '줄'), shown: formatCount(day.rows.length, '줄') }
+        : null
   };
 }

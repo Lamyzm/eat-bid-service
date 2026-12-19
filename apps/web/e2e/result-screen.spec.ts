@@ -128,10 +128,10 @@ test.describe('사업장 10곳', () => {
     await page.clock.install({ time: new Date(RESULTS_NOW) });
     await openResults(page, 1366);
     const board = page.locator('section[data-slot="opening-board"]');
-    await expect(board.getByRole('heading', { name: '12월 14일 개찰' })).toBeVisible();
+    await expect(board.getByRole('heading', { name: '12월 14일(월) 개찰' })).toBeVisible();
     await expect(board).toContainText('오늘 개찰하는 내 공고');
     await expect(board).toContainText('지금 11:20');
-    await expect(board).toContainText('10시 정각에 내 공고 4건이 한꺼번에 열렸어요.');
+    await expect(board).toContainText('10시 정각에 내 공고 4건이 한꺼번에 개찰됐어요.');
     await expect(board.locator('.opening-board-col')).toHaveCount(5);
     const top = await list(page).boundingBox();
     // 화면 흔들림: 첫 화면 뒤에 쌓인 layout-shift를 센다(판 머리 수집 글은 뺀다). 들어옴이 판을 키우면 목록 머리가 움직인다. 실패하면 움직인 요소를 함께 낸다.
@@ -208,9 +208,9 @@ test.describe('사업장 10곳', () => {
     page
   }) => {
     await openResults(page, 1366);
-    await expect(page.locator('dl[aria-label="결과별 사업장 줄"] > div').last()).toContainText(
-      /개찰 전\s*\d+줄/
-    );
+    await expect(
+      page.getByRole('group', { name: '결과별 사업장 줄' }).locator('dl > div').last()
+    ).toContainText(/개찰 전\s*\d+줄/);
     const chip = page.getByRole('radio', { name: /개찰 전/ });
     await expect(chip).toBeEnabled();
     await chip.click();

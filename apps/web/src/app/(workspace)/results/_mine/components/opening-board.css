@@ -1,6 +1,6 @@
 /*
  * 결과 `내 공고` 머리 개표판(#1143, 시안 A 아침 개표판). 시각 축의 높이는 줄 수와 상관없이 고정이다 — 결과가 들어와 모양이 쌓여도 판
- * 아래 목록이 밀리지 않는다(화면 흔들림 0). 한 칸에 쌓을 수 있는 모양보다 많으면 칸이 옆으로 한 줄 더 선다(`--rows`).
+ * 아래 목록이 밀리지 않는다(화면 흔들림 0). 한 칸에 쌓을 수 있는 모양보다 많으면 칸이 옆으로 한 줄 더 선다(열마다 바닥부터).
  */
 .opening-board {
   display: grid;
@@ -9,12 +9,14 @@
 
 .opening-board-axis {
   position: relative;
-  height: 21rem;
+  height: 22rem;
   border-bottom: 1px solid var(--color-line);
 }
 
+/* 칸은 지금 선 위 층이다 — 막 열린 칸 옆을 지나는 선이 모양을 가르지 않는다. */
 .opening-board-col {
   position: absolute;
+  z-index: 1;
   bottom: 0.25rem;
   display: flex;
   flex-direction: column;
@@ -23,11 +25,10 @@
   transform: translateX(-50%);
 }
 
+/* 열 하나는 바닥부터 쌓는다 — 목록의 첫 모양(낙찰)이 축에 붙는다. */
 .opening-board-stack {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(var(--rows), 1rem);
-  grid-auto-columns: 1rem;
+  display: flex;
+  flex-direction: column-reverse;
   gap: 0.125rem;
 }
 

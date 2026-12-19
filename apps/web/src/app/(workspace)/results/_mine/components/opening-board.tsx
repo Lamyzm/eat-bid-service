@@ -12,16 +12,18 @@ import type { OpeningBoardView } from '../utils/present-opening-board';
 
 import './opening-board.css';
 
-/** 한 칸에 위로 쌓는 모양 수다. 축 높이(21rem)에서 건수 글 자리를 뺀 만큼이고, 넘치면 옆으로 한 줄 더 선다. */
-const STACK_ROWS = 17;
-
-/** 모양 뜻이다. 모양은 `RowMark` 일곱 가운데 결과 말이 쓰는 다섯이고, 기다림 둘(명단 나오기 전·개찰 전)은 점선 원 하나를 나눠 쓴다. */
+/**
+ * 모양 뜻이다. 결과 말 일곱을 하나씩 적는다 — 모양을 나눠 쓰는 둘(유찰·결과 모름은 막대 원, 명단 나오기 전·개찰 전은 점선 원)도
+ * 이름을 묶지 않는다.
+ */
 const LEGEND: readonly { readonly mark: RowMarkKind; readonly label: string }[] = [
   { mark: 'my-win', label: '낙찰' },
   { mark: 'above-floor', label: '하한 위' },
   { mark: 'under-floor', label: '하한미달' },
-  { mark: 'failed', label: '유찰·결과 모름' },
-  { mark: 'roster-waiting', label: '명단 나오기 전·개찰 전' }
+  { mark: 'failed', label: '유찰' },
+  { mark: 'result-unknown', label: '결과 모름' },
+  { mark: 'roster-waiting', label: '명단 나오기 전' },
+  { mark: 'before-opening', label: '개찰 전' }
 ];
 
 function Legend() {
@@ -59,29 +61,31 @@ export function OpeningBoard({
         </h3>
         <div className='flex flex-col gap-0.5'>
           <p className='text-label text-ink-2'>
-            {view.today ? '오늘 개찰하는 내 공고' : '이날 개찰한 내 공고'}
+            {view.today ? '오늘 개찰하는 내 공고' : '개찰한 내 공고'}
           </p>
           <AnswerNumber value={{ kind: 'value', number: view.notices, unit: '건' }} />
-          {showLines ? <p className='text-label text-ink-3'>사업장 줄로 {view.lines}</p> : null}
+          {showLines ? <p className='text-label text-ink-3'>사업장별로는 {view.lines}</p> : null}
+          {/* 그림 위 지금 선은 눈으로만 보인다. 낭독기에는 같은 시각을 글로 준다. */}
+          {view.now === null ? null : <p className='sr-only'>{view.now.label}</p>}
         </div>
-        <dl
-          aria-label='결과별 사업장 줄'
-          className='grid grid-cols-2 gap-x-3 gap-y-2 rounded-control bg-surface px-4 py-3'
-        >
-          {view.cells.map((cell) => (
-            <div key={cell.key} className='flex min-w-0 flex-col'>
-              <dt className='truncate text-label text-ink-2'>{cell.label}</dt>
-              <dd
-                className={cn(
-                  'text-label font-bold text-ink-1 tabular-nums',
-                  cell.danger && 'text-danger'
-                )}
-              >
-                {cell.count}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        {/* `dl`은 역할이 없어 이름이 붙지 않는다. 이름은 감싼 group이 갖는다. */}
+        <div role='group' aria-label='결과별 사업장 줄'>
+          <dl className='grid grid-cols-2 gap-x-3 gap-y-2 rounded-control bg-surface px-4 py-3'>
+            {view.cells.map((cell) => (
+              <div key={cell.key} className='flex min-w-0 flex-col'>
+                <dt className='truncate text-label text-ink-2'>{cell.label}</dt>
+                <dd
+                  className={cn(
+                    'text-label font-bold text-ink-1 tabular-nums',
+                    cell.danger && 'text-danger'
+                  )}
+                >
+                  {cell.count}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
         <Legend />
       </div>
       <div className='min-w-0 px-6 pt-4 pb-2 max-sm:px-4'>
@@ -96,12 +100,13 @@ export function OpeningBoard({
               <span className='text-label font-bold whitespace-nowrap text-ink-1 tabular-nums'>
                 {column.lines}줄
               </span>
-              <div
-                className='opening-board-stack'
-                style={{ '--rows': Math.min(column.marks.length, STACK_ROWS) } as CSSProperties}
-              >
-                {column.marks.toReversed().map((entry) => (
-                  <RowMark key={entry.key} kind={entry.mark} />
+              <div className='flex items-end gap-0.5'>
+                {column.stacks.map((chunk) => (
+                  <div key={chunk[0]?.key} className='opening-board-stack'>
+                    {chunk.map((entry) => (
+                      <RowMark key={entry.key} kind={entry.mark} />
+                    ))}
+                  </div>
                 ))}
               </div>
             </div>
@@ -128,9 +133,13 @@ export function OpeningBoard({
           ))}
         </div>
         <p className='opening-board-note pt-1 pb-2 text-label text-ink-3'>
-          모양 하나가 사업장 줄 하나예요.
+          {showLines
+            ? '모양 하나는 사업장 한 곳이 넣은 공고 한 건이에요.'
+            : '모양 하나는 공고 한 건이에요.'}
           {view.peak === null ? '' : ` ${view.peak}`}
-          {view.cut === null ? '' : ` 줄이 많아 ${view.cut}은 그리지 않았어요.`}
+          {view.cut === null
+            ? ''
+            : ` 전체 ${view.cut.total} 가운데 ${view.cut.shown}까지만 보여 드려요.`}
         </p>
       </div>
     </section>
@@ -152,7 +161,7 @@ export function OpeningBoardSkeleton() {
           <span className='text-label'>&nbsp;</span>
         </div>
         <div className='grid grid-cols-2 gap-x-3 gap-y-2 rounded-control bg-surface px-4 py-3'>
-          {[0, 1, 2, 3, 4, 5].map((index) => (
+          {[0, 1, 2, 3, 4, 5, 6].map((index) => (
             <span key={index} className='flex flex-col text-label'>
               <span>&nbsp;</span>
               <span>&nbsp;</span>
