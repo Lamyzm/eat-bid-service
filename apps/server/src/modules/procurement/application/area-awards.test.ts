@@ -27,7 +27,6 @@ const business = (registeredBusinessId: bigint, supplierPartyId: bigint | null):
 
 function awarded(auctionAttemptId: bigint, overrides: Partial<AreaAwardRoundRecord["round"]> = {}): AreaAwardRoundRecord {
   return {
-    participantCount: 4,
     round: {
       auctionAttemptId,
       openedAt: Temporal.Instant.from("2026-11-10T05:00:00Z"),
@@ -47,7 +46,6 @@ function awarded(auctionAttemptId: bigint, overrides: Partial<AreaAwardRoundReco
       validSupplierCount: 3,
       soloBid: "not-allowed",
       awardDecision: null,
-      winnerParty: { supplierPartyId: 7702n, label: "외부 업체" },
       ...overrides,
     },
   };
@@ -55,6 +53,7 @@ function awarded(auctionAttemptId: bigint, overrides: Partial<AreaAwardRoundReco
 
 function harness(options: { readonly rounds?: readonly AreaAwardRoundRecord[] } = {}) {
   const queries: AreaAwardRoundQuery[] = [];
+  const winnerAsks: (readonly bigint[])[] = [];
   const businesses: RegisteredBusinessReader = {
     find: async () => { throw new Error("쓰지 않는다"); },
     list: async () => [business(3n, 7701n), business(5n, null)],
@@ -77,6 +76,10 @@ function harness(options: { readonly rounds?: readonly AreaAwardRoundRecord[] } 
       return options.rounds ?? [];
     },
     findRoundAreas: async (_snapshot, ids) => new Map(ids.map((id) => [id, [GYEONGNAM]])),
+    findRoundWinners: async (_snapshot, query) => {
+      winnerAsks.push(query.auctionAttemptIds);
+      return new Map(query.auctionAttemptIds.map((id) => [id, { winner: { supplierPartyId: 7702n, label: "외부 업체" }, participantCount: 4 }]));
+    },
     findAreaUse: async (_snapshot, input) => input.areaIds.map((id) => id === GWANGJU.codeValueId ? { area: GWANGJU, inUse: false } : { area: GYEONGNAM, inUse: true }),
   };
   const snapshot = createUnitOfWork({ transaction: (work) => work({} as never) });
@@ -85,7 +88,7 @@ function harness(options: { readonly rounds?: readonly AreaAwardRoundRecord[] } 
     useCase.execute({ workspaceId: WORKSPACE, query: { businessIds: null, searchText: null, cursor: null, ...query } }),
     { onFailure: (left) => ({ _tag: "Left" as const, left }), onSuccess: (right) => ({ _tag: "Right" as const, right }) },
   ));
-  return { queries, run };
+  return { queries, winnerAsks, run };
 }
 
 describe("내 지역 다른 공고", () => {
@@ -114,7 +117,7 @@ describe("내 지역 다른 공고", () => {
       rounds: [
         awarded(8101n),
         // 하한 위 투찰이 없으면 유찰이다.
-        awarded(8102n, { lowestValidRate: null, validSupplierCount: 0, winnerParty: null }),
+        awarded(8102n, { lowestValidRate: null, validSupplierCount: 0 }),
       ],
     });
     const result = await run();
@@ -130,10 +133,12 @@ describe("내 지역 다른 공고", () => {
 
   test("한 쪽은 30줄이고 쪽 키 다음부터 이어 읽으며 사라진 쪽 키는 입력 오류다", async () => {
     const rounds = Array.from({ length: AREA_AWARDS_PAGE_SIZE + 3 }, (_row, index) => awarded(BigInt(9100 - index)));
-    const { run } = harness({ rounds });
+    const { run, winnerAsks } = harness({ rounds });
     const first = await run();
     if (first._tag !== "Right") throw new Error("목록 읽기가 실패했다");
     expect(first.right.rows).toHaveLength(AREA_AWARDS_PAGE_SIZE);
+    // 낙찰 업체·참여 수는 명단을 다시 훑으므로 보이는 쪽의 회차만 묻는다.
+    expect(winnerAsks[0]).toEqual(first.right.rows.map((row) => row.auctionAttemptId));
     expect(first.right.nextCursor).toBe(9071n);
     const second = await run({ cursor: 9071n });
     if (second._tag !== "Right") throw new Error("목록 읽기가 실패했다");

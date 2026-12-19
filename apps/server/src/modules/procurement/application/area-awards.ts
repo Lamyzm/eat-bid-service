@@ -115,22 +115,31 @@ export class ListMyAreaAwards {
         areaIds,
         usedSince: today.subtract({ days: AREA_IN_USE_DAYS }).toZonedDateTime(KST_TIME_ZONE).toInstant(),
       });
-      const rounds = roundSummaryBuildId === null ? [] : await this.reader.findRounds(handle, {
+      const roundQuery = {
         openedFrom: from.toZonedDateTime(KST_TIME_ZONE).toInstant(),
         openedBefore: asOf,
         areaIds,
         // "내가 넣은 공고"는 고른 사업장이 아니라 계정 전체다 — 다른 사업장으로 넣은 공고를 "다른 공고"로 보이지 않는다.
         supplierPartyIds: partiesOf(all),
         registeredBusinessIds: all.map((business) => business.registeredBusinessId),
-      });
+      };
+      const rounds = roundSummaryBuildId === null ? [] : await this.reader.findRounds(handle, roundQuery);
       const awarded = rounds.flatMap((round) => awardRowOf(round) ?? []).filter((row) => matchesSearch(row, query.searchText));
       const page = pageOf(awarded, query.cursor);
-      const roundAreas = await this.reader.findRoundAreas(handle, page.rows.map((row) => row.auctionAttemptId));
+      const pageIds = page.rows.map((row) => row.auctionAttemptId);
+      const roundAreas = await this.reader.findRoundAreas(handle, pageIds);
+      const winners = await this.reader.findRoundWinners(handle, { ...roundQuery, auctionAttemptIds: pageIds });
       return {
         chosen,
         areas,
         total: awarded.length,
-        rows: page.rows.map((row) => ({ ...row, eligibilityAreas: roundAreas.get(row.auctionAttemptId) ?? [] })),
+        rows: page.rows.map((row) => ({
+          ...row,
+          eligibilityAreas: roundAreas.get(row.auctionAttemptId) ?? [],
+          // 낙찰 회차라 후보가 곧 낙찰 업체다. 후보가 없으면(같은 값 둘 이상) 가릴 수 없다.
+          winner: winners.get(row.auctionAttemptId)?.winner ?? null,
+          participantCount: winners.get(row.auctionAttemptId)?.participantCount ?? 0,
+        })),
         nextCursor: page.nextCursor,
         roundSummaryBuildId,
       };
@@ -155,10 +164,10 @@ function selectedAreas(records: readonly BusinessAreaRecord[], businessIds: read
 }
 
 /**
- * 장부와 같은 판정(`roundOutcomeOf`)이 낙찰로 본 회차만 줄이 된다. 낙찰 업체는 같은 길로 고른 후보이고, 같은 값을 둘 이상이 내 가릴 수 없으면
- * null이다. 낙찰 값은 기초금액 대비 %다.
+ * 장부와 같은 판정(`roundOutcomeOf`)이 낙찰로 본 회차만 줄이 된다. 낙찰 값은 기초금액 대비 %다. 낙찰 업체와 참여 수는 보이는 쪽에서만
+ * 붙인다.
  */
-function awardRowOf(record: AreaAwardRoundRecord): Omit<AreaAwardRowRecord, "eligibilityAreas"> | null {
+function awardRowOf(record: AreaAwardRoundRecord): Omit<AreaAwardRowRecord, "eligibilityAreas" | "winner" | "participantCount"> | null {
   const { round } = record;
   const outcome = roundOutcomeOf(round);
   if (outcome.state !== "awarded") return null;
@@ -169,15 +178,12 @@ function awardRowOf(record: AreaAwardRoundRecord): Omit<AreaAwardRowRecord, "eli
     organizationLabel: round.organizationLabel,
     displayBidNo: round.displayBidNo,
     title: round.title,
-    // 낙찰 회차라 후보가 곧 낙찰 업체다. 후보가 없으면(같은 값 둘 이상) 가릴 수 없다.
-    winner: round.winnerParty ?? null,
-    participantCount: record.participantCount,
     awarded: outcome.winning,
   };
 }
 
 /** 학교·기관 이름, 공고 제목, 공고번호 안의 부분일치다. 대소문자를 가리지 않는다. */
-function matchesSearch(row: Omit<AreaAwardRowRecord, "eligibilityAreas">, searchText: string | null): boolean {
+function matchesSearch(row: Pick<AreaAwardRowRecord, "organizationLabel" | "title" | "displayBidNo">, searchText: string | null): boolean {
   if (searchText === null) return true;
   const needle = searchText.toLocaleLowerCase("ko-KR");
   return [row.organizationLabel, row.title, row.displayBidNo].some((text) => text !== null && text.toLocaleLowerCase("ko-KR").includes(needle));

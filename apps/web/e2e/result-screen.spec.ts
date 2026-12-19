@@ -152,7 +152,9 @@ test.describe('사업장 10곳', () => {
     page
   }) => {
     await openResults(page, 1366);
-    await expect(page.locator('[data-slot="results-hero"]')).toContainText(/개찰 전 \d+건/);
+    await expect(page.locator('#main-content [data-slot="results-hero"]')).toContainText(
+      /개찰 전 \d+건/
+    );
     const chip = page.getByRole('radio', { name: /개찰 전/ });
     await expect(chip).toBeEnabled();
     await chip.click();
@@ -183,6 +185,15 @@ test.describe('사업장 10곳', () => {
     await expect(page.getByRole('radiogroup', { name: '결과로 거르기' })).toHaveCount(0);
     await page.getByRole('link', { name: '9월 결과 보기' }).click();
     await expect(page).toHaveURL(/m=2026-09/);
+  });
+
+  test('넣은 공고가 없는 달은 내 지역 다른 공고로도 이어 준다(#1151)', async ({ page }) => {
+    await openResults(page, 1366, '/results?m=2026-10');
+    await page.getByRole('link', { name: '내 지역 다른 공고 보기' }).click();
+    await expect(page).toHaveURL(/\/results\/others$/);
+    await expect(page.locator('#main-content [data-slot="results-hero"]:visible')).toContainText(
+      '인 공고에서 다른 업체가 몇 %에 낙찰받았는지 볼 수 있어요'
+    );
   });
 
   test('다음 쪽을 펼치면 100줄 뒤 줄이 이어진다', async ({ page }) => {
