@@ -32,8 +32,12 @@ export interface TodayLanePanelProps<View extends { readonly key: string }> {
   readonly onExpand: (runId: string) => void;
   readonly renderRow: (row: View) => ReactNode;
   /** 다음 쪽(더 이른 회차들)이 있으면 받기, 없으면 null이다. 끝에 닿으면 스스로 받는다(`LaneTail`). */
-  readonly more: { readonly loading: boolean; readonly load: () => void } | null;
-  /** 다 받았을 때 목록 끝 문장 `오늘 받은 공고를 모두 봤어요`. */
+  readonly more: {
+    readonly loading: boolean;
+    readonly failed: boolean;
+    readonly load: () => void;
+  } | null;
+  /** 다 받았을 때 목록 끝 문장 `오늘 새 공고는 여기까지예요`. */
   readonly endText: string;
   /** 다음 쪽을 이어 받았다. 끝 자리에 `맨 위로`를 둔다. */
   readonly extended: boolean;

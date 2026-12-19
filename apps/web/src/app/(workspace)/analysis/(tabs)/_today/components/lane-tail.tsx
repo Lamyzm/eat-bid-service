@@ -18,10 +18,14 @@ import { LoadingButton } from '@/shared/ui/loading-button';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 export interface LaneTailProps {
-  readonly more: { readonly loading: boolean; readonly load: () => void } | null;
+  readonly more: {
+    readonly loading: boolean;
+    readonly failed: boolean;
+    readonly load: () => void;
+  } | null;
   /** 칸 안 스크롤 자리. 이 자리가 스스로 스크롤할 때만 자동으로 받는다. */
   readonly scrollRef: RefObject<HTMLDivElement | null>;
-  /** 끝 표시 문장 `오늘 받은 공고를 모두 봤어요`. */
+  /** 끝 표시 문장 `오늘 새 공고는 여기까지예요`. */
   readonly endText: string;
   /** 다음 쪽을 이어 받은 칸이다. 끝에 `맨 위로`를 둔다 — 크기를 재지 않고 받은 쪽 수로 가른다. */
   readonly extended: boolean;
@@ -44,7 +48,12 @@ export function LaneTail({ more, scrollRef, endText, extended, onButtonLoad }: L
       ) : more.loading ? (
         <LaneLoading />
       ) : (
-        <LaneNext load={more.load} scrollRef={scrollRef} onButtonLoad={onButtonLoad} />
+        <LaneNext
+          load={more.load}
+          auto={!more.failed}
+          scrollRef={scrollRef}
+          onButtonLoad={onButtonLoad}
+        />
       )}
     </div>
   );
@@ -52,10 +61,13 @@ export function LaneTail({ more, scrollRef, endText, extended, onButtonLoad }: L
 
 function LaneNext({
   load,
+  auto,
   scrollRef,
   onButtonLoad
 }: {
   readonly load: () => void;
+  /** 거짓이면 끝에 닿아도 받지 않고 단추만 둔다(받기 실패 뒤). */
+  readonly auto: boolean;
   readonly scrollRef: RefObject<HTMLDivElement | null>;
   readonly onButtonLoad: () => void;
 }) {
@@ -69,7 +81,7 @@ function LaneNext({
   useEffect(() => {
     const root = scrollRef.current;
     const target = sentinel.current;
-    if (root === null || target === null || !scrollsItself(root)) return;
+    if (!auto || root === null || target === null || !scrollsItself(root)) return;
     // 끝에서 줄 셋쯤 남았을 때 미리 받아 기다림이 눈에 덜 띄게 한다.
     const observer = new IntersectionObserver(
       (entries) => {
@@ -81,7 +93,7 @@ function LaneNext({
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [scrollRef]);
+  }, [auto, scrollRef]);
 
   return (
     <div ref={sentinel} className='flex w-full justify-center'>

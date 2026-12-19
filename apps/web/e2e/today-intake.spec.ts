@@ -311,8 +311,10 @@ test('시도를 누르면 두 칸이 그 시도로 걸러지고 다시 누르면
 test('심화 분석 탭 줄은 오늘 수집이 맨 앞이고, 위 메뉴 심화 분석이 오늘 수집을 열며 켜져 있다', async ({
   page
 }) => {
+  await page.clock.install({ time: START });
   await serveStatus(page, () => statusOf(FRESH));
   await openToday(page, 1366, 768);
+  await expect(page.getByText('마지막 수집 9분 전').first()).toBeVisible();
   await expect(
     page.getByRole('navigation', { name: '심화 분석 보기' }).getByRole('link')
   ).toHaveText(['오늘 수집', '내 지역', '전국']);
@@ -413,7 +415,7 @@ test('1366×768에서 칸 끝에 닿으면 다음 쪽을 이어 붙이고, 다 �
   await noticeScroll(page).evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
-  const end = page.locator('.today-notices').getByText('오늘 받은 공고를 모두 봤어요');
+  const end = page.locator('.today-notices').getByText('오늘 새 공고는 여기까지예요');
   await expect(end).toBeVisible();
   await expect(page.locator('.today-notices').getByRole('button', { name: '더 보기' })).toHaveCount(
     0
@@ -448,6 +450,6 @@ test('키보드로 칸 끝 더 보기를 누르면 다음 쪽을 받고 초점�
   await page.keyboard.press('Enter');
   await expect(school(notices(page), '대전 학교 21')).toBeFocused();
   await expect(
-    page.locator('.today-notices').getByText('오늘 받은 공고를 모두 봤어요')
+    page.locator('.today-notices').getByText('오늘 새 공고는 여기까지예요')
   ).toBeAttached();
 });

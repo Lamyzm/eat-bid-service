@@ -45,7 +45,12 @@ export interface TodayLane<Row> extends RunExpansions<Row> {
   /** 둘째 쪽부터의 줄(더 이른 회차들). 즉시 반영 틀 밖에 따로 둔다 — 쪽을 더 받을 때 끼운 줄이 되돌려지지 않게. */
   readonly tail: readonly Row[];
   /** 다음 쪽(더 이른 회차들)이 있으면 받기, 없으면 null이다. */
-  readonly more: { readonly loading: boolean; readonly load: () => void } | null;
+  readonly more: {
+    readonly loading: boolean;
+    /** 마지막 받기가 실패했다. 끝 자리가 스스로 다시 받지 않는다 — 실패할 때마다 바로 다시 부르게 된다. */
+    readonly failed: boolean;
+    readonly load: () => void;
+  } | null;
   /** 둘째 쪽부터 받았다. 끝 자리가 `맨 위로`를 둘지 이것으로 가른다. */
   readonly extended: boolean;
 }
@@ -133,7 +138,11 @@ export function useTodayLane<Row extends TodayRow>(input: TodayLaneInput<Row>): 
     live,
     tail,
     more: list.hasNextPage
-      ? { loading: list.isFetchingNextPage, load: () => void list.fetchNextPage() }
+      ? {
+          loading: list.isFetchingNextPage,
+          failed: list.isFetchNextPageError,
+          load: () => void list.fetchNextPage()
+        }
       : null,
     extended: (pages?.length ?? 0) > 1
   };
