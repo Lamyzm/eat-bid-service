@@ -143,3 +143,4 @@ ADR은 이미 내린 결정과 그 대가를 보존한다. 목표 구조를 바�
 ## Rejected alternatives
 ```
 | [0126](0126-web-browser-floor-chrome-109.md) | Accepted | Web 지원 하한은 Windows 8의 마지막 Chrome 109다. 모자란 ES2023 change-array-by-copy는 `instrumentation-client`의 첫 import에서 core-js 개별 모듈로 메우고, web `lib`을 `es2023`으로 묶는다. 시험용 bun 전역이 새지 않도록 src만 보는 `typecheck:browser-floor`가 `architecture:check`에서 돈다. 예외 목록 없음. 확장은 sidePanel 때문에 114가 하한 |
+| [0128](0128-replay-values-per-auction-in-score-build.md) | Accepted | 업체 재생 성적 build가 공고마다의 재생 값(모델별 배수·재생 낙찰·표본 안)을 `mart.value_model_score_round`에 달 성적과 같은 build로 쓰고 옮기며 함께 공개한다(재생 규칙 `vcr4`). 장부는 opt-in `include=replay`로 그 개찰 달 선정 모델의 값(없으면 B0, 88%는 not-offered)을 `eatbid 값이었다면`으로 낸다. 선정은 그 달 앞 6달 성적만 써 누출이 없다 |
