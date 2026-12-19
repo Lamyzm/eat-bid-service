@@ -120,21 +120,44 @@ export const firmItemsSchema = z.strictObject({
   rows: z.array(z.strictObject({ item: codeReferenceSchema.nullable(), auctionCount: nonNegativeCountSchema })).max(maxFirmItems),
 }).meta({ id: "FirmItems" });
 
-/** 자주 넣은 학교 한 줄이다. 넣은 공고 많은 순, 같으면 낙찰 많은 순, 그다음 기관 id 순이다. */
+/** 가져간 업체 줄의 낙찰 값 가운데가 늘어놓는 늦은 낙찰 값의 상한이다. */
+export const maxFirmWinnerLatestRates = 3;
+
+/**
+ * 자주 넣은 학교 한 줄이다. 넣은 공고 많은 순, 같으면 낙찰 많은 순, 그다음 기관 id 순이다.
+ *
+ * - `lastOpenedAt`: 같은 범위에서 이 업체가 그 학교 공고에 넣은 마지막 개찰 시각이다. `include=top-details`로 부를 때만 싣는다(#1118).
+ */
 export const firmTopOrganizationSchema = z.strictObject({
   organization: auctionOrganizationSchema,
   auctionCount: nonNegativeCountSchema,
   wonCount: nonNegativeCountSchema,
+  lastOpenedAt: instantTextSchema.optional(),
 }).meta({ id: "FirmTopOrganization" });
 
 /**
+ * 가져간 업체가 이 업체가 넣은 공고에서 딴 낙찰 값(기초금액 대비 %)이다. 같은 범위 전체에서 센다 — 넣은 공고 한 쪽에서 세면 줄이 잘린 업체는
+ * 일부만 보고 가운데를 낸다(#1118).
+ *
+ * - `median`: 아래쪽 가운데(`percentile_disc(0.5)`)라 늘 실제 공고 하나의 값이다. 요약 `wonBidRate`와 같은 정의다. 표본이 없으면 null이다.
+ * - `sampleCount`: 낙찰 값을 아는 공고 수다. 가져간 공고 수보다 작을 수 있다.
+ * - `latest`: 낙찰 값을 아는 공고를 늦은 개찰부터 셋까지다. 표본이 적어 가운데가 뜻을 잃을 때 화면이 값을 그대로 늘어놓는 재료다.
+ */
+export const firmWinnerAwardedBidRateSchema = z.strictObject({
+  median: baseRelativeBidRateWireSchema.nullable(),
+  sampleCount: nonNegativeCountSchema,
+  latest: z.array(baseRelativeBidRateWireSchema).max(maxFirmWinnerLatestRates),
+}).meta({ id: "FirmWinnerAwardedBidRate" });
+
+/**
  * 이 업체가 넣은 공고를 가져간 다른 업체 한 줄이다. 실명이다(PDR-0027 결정 6). 가져간 공고 많은 순, 그다음 업체 id 순이다. 이 업체 자신은
- * 넣지 않는다.
+ * 넣지 않는다. `awardedBidRate`는 `include=top-details`로 부를 때만 싣는다(#1118).
  */
 export const firmTopWinnerSchema = z.strictObject({
   supplierPartyId: positiveBigintTextSchema,
   name: firmNameSchema.nullable(),
   auctionCount: nonNegativeCountSchema,
+  awardedBidRate: firmWinnerAwardedBidRateSchema.optional(),
 }).meta({ id: "FirmTopWinner" });
 
 /**

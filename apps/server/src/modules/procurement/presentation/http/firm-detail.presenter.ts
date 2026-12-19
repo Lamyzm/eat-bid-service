@@ -29,8 +29,13 @@ function scopeWire(scope: FirmScopeRecord) {
   };
 }
 
-export function toFirmProfileResponse(gated: Gated<FirmProfileRecord>): FirmProfileV1Response {
+/**
+ * 업체 머리·요약이다. 학교 마지막 날과 가져간 업체 낙찰 값은 요청이 `include=top-details`로 원했을 때만 싣는다(#1118) — 원하지 않은 응답에
+ * key가 생기면 그 key를 모르는 옛 web이 strict 응답을 계약 위반으로 읽는다.
+ */
+export function toFirmProfileResponse(gated: Gated<FirmProfileRecord>, options: { readonly includeTopDetails: boolean }): FirmProfileV1Response {
   if (gated.kind === "no-pass") return NO_PASS;
+  const details = options.includeTopDetails;
   const record = gated.value;
   const facts = record.facts;
   return {
@@ -64,8 +69,22 @@ export function toFirmProfileResponse(gated: Gated<FirmProfileRecord>): FirmProf
       organization: organizationWire(top.organization),
       auctionCount: top.auctionCount,
       wonCount: top.wonCount,
+      ...(details ? { lastOpenedAt: instantText(top.lastOpenedAt) } : {}),
     })),
-    topWinners: facts.topWinners.map((top) => ({ supplierPartyId: bigintText(top.supplierPartyId), name: top.name, auctionCount: top.auctionCount })),
+    topWinners: facts.topWinners.map((top) => ({
+      supplierPartyId: bigintText(top.supplierPartyId),
+      name: top.name,
+      auctionCount: top.auctionCount,
+      ...(details
+        ? {
+            awardedBidRate: {
+              median: baseRelativeBidRateWire(top.awardedBidRateMedian),
+              sampleCount: top.awardedBidRateSampleCount,
+              latest: top.latestAwardedBidRates.slice(0, 3).map((rate) => baseRelativeBidRateWire(rate)),
+            },
+          }
+        : {}),
+    })),
     meta: {
       asOf: instantText(record.asOf),
       window: record.window,

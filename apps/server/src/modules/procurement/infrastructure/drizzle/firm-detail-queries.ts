@@ -156,7 +156,7 @@ export function firmProfileFactsQuery(scope: FirmReadScope, itemsFrom: string, t
   return sql`
     with entries as materialized (
       select entry.auction_attempt_id, entry.opened_at, entry.organization_id, entry.item_class_code_value_id,
-             entry.roster_size, entry.bid_base_rate, entry.result, entry.winner_supplier_party_id
+             entry.roster_size, entry.bid_base_rate, entry.awarded_bid_rate, entry.result, entry.winner_supplier_party_id
         from mart.firm_round_entry entry
        where ${firmRange(scope.buildId, scope.supplierPartyId, scope.range)}${bundlePredicate(scope)}
     ), months as (
@@ -171,12 +171,18 @@ export function firmProfileFactsQuery(scope: FirmReadScope, itemsFrom: string, t
        limit 100
     ), organizations as (
       select entries.organization_id, count(*)::integer as auction_count,
-             count(*) filter (where entries.result = 'awarded')::integer as won_count
+             count(*) filter (where entries.result = 'awarded')::integer as won_count,
+             max(entries.opened_at) as last_opened_at
         from entries group by entries.organization_id
        order by auction_count desc, won_count desc, entries.organization_id
        limit ${topLimit}
     ), winners as (
-      select entries.winner_supplier_party_id, count(*)::integer as auction_count
+      select entries.winner_supplier_party_id, count(*)::integer as auction_count,
+             -- percentile_disc는 null을 건너뛴다. 표본이 없으면 null이다.
+             (percentile_disc(0.5) within group (order by entries.awarded_bid_rate))::text as awarded_median,
+             count(entries.awarded_bid_rate)::integer as awarded_sample,
+             (array_agg(entries.awarded_bid_rate::text order by entries.opened_at desc, entries.auction_attempt_id desc)
+                filter (where entries.awarded_bid_rate is not null))[1:3] as awarded_latest
         from entries
        where entries.winner_supplier_party_id is not null and entries.winner_supplier_party_id <> ${scope.supplierPartyId}
        group by entries.winner_supplier_party_id
@@ -202,12 +208,15 @@ export function firmProfileFactsQuery(scope: FirmReadScope, itemsFrom: string, t
                             order by items.auction_count desc, items.item_class_code_value_id nulls last)
               from items) as items,
            (select json_agg(json_build_object('organization', ${organizationJson(sql`organizations.organization_id`)},
-                                              'auction_count', organizations.auction_count, 'won_count', organizations.won_count)
+                                              'auction_count', organizations.auction_count, 'won_count', organizations.won_count,
+                                              'last_opened_at', ${instantText(sql`organizations.last_opened_at`)})
                             order by organizations.auction_count desc, organizations.won_count desc, organizations.organization_id)
               from organizations) as top_organizations,
            (select json_agg(json_build_object('supplier_party_id', winners.winner_supplier_party_id::text,
                                               'name', ${supplierPartyLabelSql(sql`winners.winner_supplier_party_id`)},
-                                              'auction_count', winners.auction_count)
+                                              'auction_count', winners.auction_count,
+                                              'awarded_median', winners.awarded_median, 'awarded_sample', winners.awarded_sample,
+                                              'awarded_latest', coalesce(winners.awarded_latest, array[]::text[]))
                             order by winners.auction_count desc, winners.winner_supplier_party_id)
               from winners) as top_winners`;
 }

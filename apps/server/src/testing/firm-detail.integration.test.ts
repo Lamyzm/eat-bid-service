@@ -61,15 +61,15 @@ const martSeed = `
       'eat:eligibility-area', 'building', '2026-12-14T03:00:00Z', '2026-12-14T03:00:00Z');
   insert into mart.firm_round_entry
     (build_id, supplier_party_id, opened_at, auction_attempt_id, organization_id, award_method_code_value_id, floor_rate,
-     roster_size, submission_count, bid_base_rate, result, winner_supplier_party_id, supplier_label)
+     roster_size, submission_count, bid_base_rate, awarded_bid_rate, result, winner_supplier_party_id, supplier_label)
   values
-    (936, 7702, '2026-09-05T05:00:00Z', 8101, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 3, 1, 88.1000, 'awarded', 7702, '동원축산'),
-    (936, 7702, '2026-09-06T05:00:00Z', 8102, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 4, 1, 88.0500, 'above-floor', 7701, '동원축산'),
-    (936, 7702, '2026-09-08T05:00:00Z', 8104, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 5, 2, 87.9000, 'below-floor', 7701, '동원축산'),
-    (936, 7702, '2026-09-09T05:00:00Z', 8105, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 6, 1, 88.3000, 'awarded', 7702, '동원축산'),
-    (936, 7702, '2026-09-10T05:00:00Z', 8106, 43, ${METHOD}, 90.000, 2, 1, null, 'not-awarded', null, '동원축산'),
-    (936, 7702, '2025-03-01T05:00:00Z', 8109, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 2, 1, 88.2000, 'awarded', 7702, '동원식품'),
-    (936, 7703, '2025-06-01T05:00:00Z', 8110, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 2, 1, 88.4000, 'awarded', 7703, '동원축산유통');
+    (936, 7702, '2026-09-05T05:00:00Z', 8101, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 3, 1, 88.1000, 88.1000, 'awarded', 7702, '동원축산'),
+    (936, 7702, '2026-09-06T05:00:00Z', 8102, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 4, 1, 88.0500, 88.0200, 'above-floor', 7701, '동원축산'),
+    (936, 7702, '2026-09-08T05:00:00Z', 8104, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 5, 2, 87.9000, 87.9500, 'below-floor', 7701, '동원축산'),
+    (936, 7702, '2026-09-09T05:00:00Z', 8105, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 6, 1, 88.3000, 88.3000, 'awarded', 7702, '동원축산'),
+    (936, 7702, '2026-09-10T05:00:00Z', 8106, 43, ${METHOD}, 90.000, 2, 1, null, null, 'not-awarded', null, '동원축산'),
+    (936, 7702, '2025-03-01T05:00:00Z', 8109, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 2, 1, 88.2000, 88.2000, 'awarded', 7702, '동원식품'),
+    (936, 7703, '2025-06-01T05:00:00Z', 8110, ${TARGET_ORGANIZATION_ID}, ${METHOD}, 88.000, 2, 1, 88.4000, 88.4000, 'awarded', 7703, '동원축산유통');
   insert into mart.eligibility_round
     (build_id, auction_attempt_id, eligibility_area_code_value_id, opened_at, organization_id, result, joint_area, whole_sido)
   select 937, attempt, ${AREA}, '2026-09-05T05:00:00Z', ${TARGET_ORGANIZATION_ID}, 'awarded', false, false
@@ -99,7 +99,7 @@ describe("업체 상세·업체 찾기 PostgreSQL 읽기(#936)", () => {
         supplierPartyId: 7702n,
         scope: { period: null, awardMethodId: null, floorRate: null },
         mostEnteredByDefault: true,
-      }))));
+      })), { includeTopDetails: false }));
       if (profile.state !== "ready") throw new Error("이용권이 있는데 no-pass다");
 
       expect(profile.firm.name).toBe("동원축산");
@@ -121,18 +121,39 @@ describe("업체 상세·업체 찾기 PostgreSQL 읽기(#936)", () => {
     });
   });
 
+  test("include=top-details면 학교 마지막 개찰과 가져간 업체 낙찰 값 가운데·늦은 값을 같은 범위 전체에서 센다(#1118)", async () => {
+    await firmDatabase.withDatabase(async ({ api }) => {
+      const detail = new GetFirmDetail(new DrizzleFirmDetailReader(drizzle({ client: api })), PASS, fixedClock(NOW));
+      const profile = firmProfileV1ResponseSchema.parse(toFirmProfileResponse(await Effect.runPromise(detail.profile({
+        workspaceId: 1n,
+        supplierPartyId: 7702n,
+        scope: { period: null, awardMethodId: null, floorRate: null },
+        mostEnteredByDefault: true,
+      })), { includeTopDetails: true }));
+      if (profile.state !== "ready") throw new Error("이용권이 있는데 no-pass다");
+      // 88% 묶음 안에서 학교 41의 마지막 공고는 09-09다. 90% 묶음의 09-10 공고는 다른 학교다.
+      expect(profile.topOrganizations.map((top) => top.lastOpenedAt)).toEqual(["2026-09-09T05:00:00Z"]);
+      // 7701이 딴 두 공고의 낙찰 값 88.02·87.95의 아래쪽 가운데이고, 늦은 개찰(09-08)부터 늘어놓는다.
+      expect(profile.topWinners[0]?.awardedBidRate).toEqual({
+        median: { value: "87.9500", unit: "percentage-points" },
+        sampleCount: 2,
+        latest: [{ value: "87.9500", unit: "percentage-points" }, { value: "88.0200", unit: "percentage-points" }],
+      });
+    });
+  });
+
   test("기간을 보내지 않았는데 12달에 넣은 공고가 없으면 2년으로 열고, 이용권이 없으면 아무것도 싣지 않는다", async () => {
     await firmDatabase.withDatabase(async ({ api }) => {
       const reader = new DrizzleFirmDetailReader(drizzle({ client: api }));
       const input = { workspaceId: 1n, supplierPartyId: 7703n, scope: { period: null, awardMethodId: null, floorRate: null }, mostEnteredByDefault: true };
-      const widened = toFirmProfileResponse(await Effect.runPromise(new GetFirmDetail(reader, PASS, fixedClock(NOW)).profile(input)));
+      const widened = toFirmProfileResponse(await Effect.runPromise(new GetFirmDetail(reader, PASS, fixedClock(NOW)).profile(input)), { includeTopDetails: false });
       if (widened.state !== "ready") throw new Error("이용권이 있는데 no-pass다");
       expect(widened.scope).toMatchObject({ period: "24m", widened: true });
       expect(widened.summary.auctionCount).toBe(1);
       expect(widened.months).toHaveLength(24);
 
       const closed = new GetFirmDetail(reader, { holdsPass: async () => false }, fixedClock(NOW));
-      expect(toFirmProfileResponse(await Effect.runPromise(closed.profile(input)))).toEqual({ state: "no-pass" });
+      expect(toFirmProfileResponse(await Effect.runPromise(closed.profile(input)), { includeTopDetails: true })).toEqual({ state: "no-pass" });
     });
   });
 

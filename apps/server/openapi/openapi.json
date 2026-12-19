@@ -9237,6 +9237,13 @@
           "auctionCount": {
             "$ref": "#/components/schemas/NonNegativeCount"
           },
+          "lastOpenedAt": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstantText"
+              }
+            ]
+          },
           "organization": {
             "$ref": "#/components/schemas/AuctionOrganization"
           },
@@ -9257,6 +9264,13 @@
           "auctionCount": {
             "$ref": "#/components/schemas/NonNegativeCount"
           },
+          "awardedBidRate": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FirmWinnerAwardedBidRate"
+              }
+            ]
+          },
           "name": {
             "maxLength": 512,
             "minLength": 1,
@@ -9271,6 +9285,35 @@
           "supplierPartyId",
           "name",
           "auctionCount"
+        ],
+        "type": "object"
+      },
+      "FirmWinnerAwardedBidRate": {
+        "additionalProperties": false,
+        "properties": {
+          "latest": {
+            "items": {
+              "$ref": "#/components/schemas/BaseRelativeBidRate"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "median": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BaseRelativeBidRate"
+              }
+            ],
+            "nullable": true
+          },
+          "sampleCount": {
+            "$ref": "#/components/schemas/NonNegativeCount"
+          }
+        },
+        "required": [
+          "median",
+          "sampleCount",
+          "latest"
         ],
         "type": "object"
       },
@@ -22765,6 +22808,16 @@
                 }
               ],
               "default": "most-entered"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "enum": [
+                "top-details"
+              ],
+              "type": "string"
             }
           }
         ],
