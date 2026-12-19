@@ -383,3 +383,25 @@ export function todayResponse(
     }
   });
 }
+
+/**
+ * 공고가 한 쪽(20줄)을 넘는 날의 대전 새 공고 줄이다. 무한 스크롤 e2e가 시도 거름 읽기를 두 쪽으로 답할 때 쓴다. 줄마다 회차 하나라
+ * `N건 중 M건 더 보기` 줄이 끼지 않는다. 받은 시각은 10:30부터 1분씩 이르다.
+ */
+export function longDayNoticeRows(count: number): readonly IntakeTodayNoticeRow[] {
+  return Array.from({ length: count }, (_unused, index) =>
+    noticeRow(
+      {
+        id: String(7501 + index),
+        school: `대전 학교 ${index + 1}`,
+        sido: '30',
+        sigungu: '중구',
+        title: `1월 식재료 ${index + 1}`
+      },
+      runId(3, index + 1),
+      1,
+      Temporal.Instant.from(kst('10:30')).subtract({ minutes: index }).toString(),
+      String(1000000 + index * 10000)
+    )
+  );
+}

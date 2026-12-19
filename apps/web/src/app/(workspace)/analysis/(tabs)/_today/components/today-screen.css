@@ -64,6 +64,11 @@
   align-items: center;
 }
 
+/* 목록 끝 자리(더 보기·받는 중 뼈대·끝 표시)는 상태가 바뀌어도 높이가 같다 — 받는 동안·다 받은 뒤 칸 안이 흔들리지 않게. */
+.today-lane-tail {
+  height: 5.5rem;
+}
+
 /* 시도 목록 9×2. 좁은 판은 지도 아래로 내려온다. */
 .today-sido-list {
   display: grid;
