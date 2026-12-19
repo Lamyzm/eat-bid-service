@@ -1,0 +1,41 @@
+/*
+ * 월별 보고의 폭별 배치다(#744). 판 틀(`review-body`)이 container이고 이 배치는 그 폭을 읽는다.
+ * - 좁은 판(1366 등): 요약 표 하나. 줄을 누르면 표 안 그 줄 아래로 달별 표가 펼쳐진다. 옆 판은 감춘다.
+ * - 1700px부터: 요약 표 왼쪽, 펼친 사업장의 달별 표 오른쪽. 표 안 펼침 줄은 감춘다.
+ * - 2300px부터: 셋째 칸에 그 사업장의 그 달 셈한 공고 목록을 더한다.
+ * 사업장 하나인 계정은 달별 표와 공고 목록 두 판이고, 1700px부터 나란히 선다.
+ */
+.monthly-layout,
+.monthly-single {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+.monthly-side {
+  display: none;
+}
+
+@container review-board (width >= 1700px) {
+  .monthly-layout {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .monthly-single {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .monthly-layout .monthly-inline {
+    display: none;
+  }
+  .monthly-layout .monthly-months {
+    display: grid;
+  }
+}
+
+@container review-board (width >= 2300px) {
+  .monthly-layout {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 6fr);
+  }
+  .monthly-layout .monthly-notices {
+    display: grid;
+  }
+}
