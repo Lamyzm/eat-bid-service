@@ -12,6 +12,8 @@ export const COPY_RULES = Object.freeze({
   FORBIDDEN_WORD: "copy-forbidden-word",
   QUESTION: "copy-question",
   SCREEN_WORD: "copy-screen-word",
+  COUNT_UNIT: "copy-count-unit",
+  INTERNAL_WORD: "copy-internal-word",
 });
 
 /**
@@ -81,6 +83,14 @@ export const FORBIDDEN_WORDS = Object.freeze([
 ]);
 
 /**
+ * 2026-12-20 사장님이 운영 화면에서 읽고 걸린 내부어다(#1166). 금지 말 사전과 규칙을 나눈 까닭은 기준 목록이다 — 이미 있는 규칙에
+ * 낱말을 더하면 지금 쓰는 화면이 "손으로 늘린 열쇠"로 읽혀 옛 위반을 실을 수 없다. `셈 밖`은 띄어쓰기를 무시하고, `못담`은 우리끼리
+ * 줄여 부른 붙여 쓴 꼴만 막는다(띄어 쓴 `못 담았어요`는 사장님 말로 쓸 수 있다).
+ */
+export const INTERNAL_WORDS = Object.freeze(["셈 밖"]);
+export const JOINED_INTERNAL_WORDS = Object.freeze(["못담"]);
+
+/**
  * 띄어 쓴 꼴만 금지하는 말이다. `하한미달`은 쓰는 말이고 `하한 미달`만 같은 대상의 두 번째 이름이라, 띄어쓰기를 무시하는
  * 위 사전에 넣으면 쓰는 말까지 막는다.
  */
@@ -95,6 +105,27 @@ const FORBIDDEN_PATTERN = new RegExp(
 );
 // 한글 문장 뒤의 물음표만 질문형으로 본다. 주소의 `?q=`나 코드 기호는 한글 뒤에 오지 않는다.
 const QUESTION_PATTERN = /[가-힣][)"'」]?\s*[?？]/u;
+
+/**
+ * 건수 단위 `줄`이다(#1166). 사장님에게 공고·사업장은 `건`·`곳`이지 표의 `줄`이 아니다 — 줄은 우리가 표를 짜며 쓴 말이다. 낱말 `줄`
+ * 자체(한 줄 요약·줄이다)는 막지 않고, 숫자 뒤에 붙은 단위 꼴만 본다: 글자값 `'줄'`(단위 인자), `3줄`, 그리고 `${n}줄`·`{n}줄`처럼
+ * 값 바로 뒤에 오는 template·JSX 조각.
+ */
+const COUNT_UNIT_AFTER_NUMBER = /\d\s*줄(?=$|[\s,.)·을은과만도에])/u;
+const COUNT_UNIT_AFTER_VALUE = /^줄(?=$|[\s,.)·을은과만도에])/u;
+
+export function countUnit(text, kind) {
+  if (text.trim() === "줄") return "줄";
+  if (COUNT_UNIT_AFTER_NUMBER.test(text)) return "줄";
+  if (kind === "after-value" && COUNT_UNIT_AFTER_VALUE.test(text)) return "줄";
+  return undefined;
+}
+
+const INTERNAL_PATTERN = new RegExp([...INTERNAL_WORDS.map((word) => word.replace(/\s+/gu, "\\s*")), ...JOINED_INTERNAL_WORDS].join("|"), "u");
+
+export function internalWord(text) {
+  return INTERNAL_PATTERN.exec(text)?.[0];
+}
 
 export function forbiddenWord(text) {
   return FORBIDDEN_PATTERN.exec(text)?.[0];
