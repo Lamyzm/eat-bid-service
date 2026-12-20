@@ -112,8 +112,11 @@ export function appliedOnClose(
   return pending;
 }
 
-/** 펼침 머리·아래 줄의 고른 수 글이다. 하나도 없으면 홈·결과는 안내를, 공고 상세는 빈 글을 낸다. */
+/**
+ * 펼침 머리·아래 줄의 고른 수 글이다. 하나도 없으면 홈·결과는 안내를, 공고 상세는 빈 글을 낸다. 시안의 `N곳 고름`은 소리 내 읽으면 상처의
+ * `고름`으로 들려(#1177 소리 내 읽기 리뷰) 국내 서비스가 쓰는 `N곳 선택`으로 쓴다.
+ */
 export function pendingCountText(mode: PickerMode, pending: readonly string[]): string {
-  if (pending.length > 0) return `${formatCount(pending.length, '곳')} 고름`;
+  if (pending.length > 0) return `${formatCount(pending.length, '곳')} 선택`;
   return mode === 'account' ? '한 곳 이상 고르세요' : '';
 }

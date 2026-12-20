@@ -52,7 +52,7 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
     expect(rows[0]?.textContent).toBe('전체 사업장12곳');
     expect(rows.every((row) => row.getAttribute('aria-checked') === 'true')).toBe(true);
     expect(within(dialog).getAllByText('기록 없음')).toHaveLength(9);
-    expect(within(dialog).getByText('12곳 고름')).toBeTruthy();
+    expect(within(dialog).getByText('12곳 선택')).toBeTruthy();
   });
 
   test('찾기 칸에 글을 넣으면 이름에 그 글이 든 줄만 남고 전체 줄은 숨는다', async () => {
@@ -137,21 +137,22 @@ describe('여러 곳 사업장 고르기(홈·결과)', () => {
   });
 });
 
+function renderAuction(value: readonly string[], businesses = TWELVE) {
+  const changes: (readonly string[])[] = [];
+  const screen = render(
+    <MultiBusinessPicker
+      mode='auction'
+      businesses={businesses}
+      value={value}
+      onChange={(next) => changes.push(next)}
+      resetValue={['101']}
+      marker={(order) => <i data-order={order ?? ''} />}
+    />
+  );
+  return { screen, changes };
+}
+
 describe('여러 곳 사업장 고르기(공고 상세)', () => {
-  function renderAuction(value: readonly string[], businesses = TWELVE) {
-    const changes: (readonly string[])[] = [];
-    const screen = render(
-      <MultiBusinessPicker
-        mode='auction'
-        businesses={businesses}
-        value={value}
-        onChange={(next) => changes.push(next)}
-        resetValue={['101']}
-        marker={(order) => <i data-order={order ?? ''} />}
-      />
-    );
-    return { screen, changes };
-  }
 
   test('한 곳이면 기준 사업장 이름표와 이름이고, 펼치면 이 공고에 넣은 곳이 앞에 서며 전체 줄이 없다', async () => {
     const { screen } = renderAuction(['101']);
@@ -159,7 +160,7 @@ describe('여러 곳 사업장 고르기(공고 상세)', () => {
     await userEvent.click(trigger);
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText('결론은 처음 고른 사업장 기준이에요')).toBeTruthy();
-    expect(within(dialog).getByText('1곳 고름')).toBeTruthy();
+    expect(within(dialog).getByText('1곳 선택')).toBeTruthy();
     const names = options(dialog).map((row) => row.textContent);
     expect(names.slice(0, 3)).toEqual([
       '청솔푸드이 공고에 넣음',
@@ -188,7 +189,7 @@ describe('여러 곳 사업장 고르기(공고 상세)', () => {
     await userEvent.click(screen.getByRole('button', { name: /사업장 3곳/ }));
     const dialog = screen.getByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: '초기화' }));
-    expect(within(dialog).getByText('1곳 고름')).toBeTruthy();
+    expect(within(dialog).getByText('1곳 선택')).toBeTruthy();
   });
 
   test('하나도 고르지 않고 바깥을 누르면 적용하지 않는다', async () => {

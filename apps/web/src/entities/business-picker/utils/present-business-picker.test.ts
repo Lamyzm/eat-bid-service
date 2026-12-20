@@ -122,8 +122,8 @@ describe('여러 곳 사업장 고르기 규칙', () => {
     expect(appliedOnClose('auction', ['103', '101'], TWELVE)).toEqual(['103', '101']);
   });
 
-  test('고른 수 글은 N곳 고름이고, 홈·결과에서 하나도 없으면 한 곳 이상 고르라고 한다', () => {
-    expect(pendingCountText('account', ['101', '102'])).toBe('2곳 고름');
+  test('고른 수 글은 N곳 선택이고, 홈·결과에서 하나도 없으면 한 곳 이상 고르라고 한다', () => {
+    expect(pendingCountText('account', ['101', '102'])).toBe('2곳 선택');
     expect(pendingCountText('account', [])).toBe('한 곳 이상 고르세요');
     expect(pendingCountText('auction', [])).toBe('');
   });
